@@ -78,16 +78,16 @@ CURSOR_WHITE = 0xFFFFFF
 # '.' transparent, 'B' black outline, 'W' white fill, row major
 SPRITE_ROWS = [
     'BB..........',
-    'BWBBBB......',
-    '.BWWWWBBBBB.',
-    '.BWWWWWWWB..',
-    '.BWWWWWWB...',
-    '.BWWWWWB....',
+    'BBBB........',
+    '.BWWBBB.....',
+    '.BWWWWWBBBB.',
+    '..BWWWWWWWB.',
+    '..BWWWWWWB..',
     '..BWWWWWB...',
-    '..BWWBWWWB..',
-    '..BWB.BWWWB.',
-    '..BB...BWWWB',
-    '..B.....BWWB',
+    '...BWWWWWB..',
+    '...BWWBWWWB.',
+    '...BWB.BWWWB',
+    '...BB...BWWB',
     '.........BB.',
     '............',
     '............',
@@ -98,7 +98,7 @@ SPRITE_ROWS = [
 ]
 SPRITE = bytes({'.': 0, 'B': 1, 'W': 2}[ch]
                for row in SPRITE_ROWS for ch in row)
-SPRITE_SHA256 = 'f52a399c4986723b620472433c41bf483e4b44aa15c09080d28e9e172b7caabc'
+SPRITE_SHA256 = '4c660cc2cf29a41cbf6342a026a7a4e2612bbda7ad0b8f491970d5402dd780b8'
 
 # the initial cursor position DERIVES from the input self test exit
 # coordinates (512+5, 384+3), never magic

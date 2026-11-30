@@ -245,7 +245,7 @@ PPM_COMMON_PROBES = (
 # the echo frame: the cursor sprite at the frozen initial (517,387)
 PPM_ECHO_PROBES = (
     (517, 387, 0x000000),               # sprite row 0 col 0 outline
-    (519, 392, 0xFFFFFF),               # sprite row 5 col 2 white fill
+    (520, 392, 0xFFFFFF),               # sprite row 5 col 3 white fill
     (528, 387, WALLPAPER_BG),           # sprite row 0 col 11 transparent
 )
 # the final frame: the cursor moved to (557,411), the old position
@@ -253,11 +253,11 @@ PPM_ECHO_PROBES = (
 # T1 JSON gray band, the transparent sprite column shows the band
 PPM_FINAL_PROBES = (
     (557, 411, 0x000000),               # sprite row 0 col 0 outline
-    (559, 416, 0xFFFFFF),               # sprite row 5 col 2 white fill
+    (560, 416, 0xFFFFFF),               # sprite row 5 col 3 white fill
     (562, 416, 0xFFFFFF),               # sprite row 5 col 5 white fill
     (568, 411, WALLPAPER_BAND),         # sprite row 0 col 11 transparent
     (517, 387, WALLPAPER_BG),           # old outline pixel restored
-    (519, 392, WALLPAPER_BG),           # old white fill pixel restored
+    (520, 392, WALLPAPER_BG),           # old white fill pixel restored
     (528, 397, WALLPAPER_BG),           # old row 10 outline pixel restored
 )
 
@@ -314,7 +314,7 @@ PPM_MENU_OPEN_PROBES = (
     (117, 43, DESKTOP_BAR),             # '8' row 2 col 1 off
     # the cursor sprite on the start button (32,16)
     (32, 16, 0x000000),                 # sprite row 0 col 0 outline
-    (34, 21, 0xFFFFFF),                 # sprite row 5 col 2 white fill
+    (35, 21, 0xFFFFFF),                 # sprite row 5 col 3 white fill
     # the echo survives below the menu rectangle
     (17, 69, 0xFFFFFF), (18, 69, WALLPAPER_BG),
 )
@@ -330,7 +330,7 @@ PPM_MENU_LAUNCH_PROBES = (
     (900, 700, WALLPAPER_BG),
     (500, 16, DESKTOP_BAR), (10, 31, WALLPAPER_BAND),
     (100, 49, 0x000000),                # sprite row 0 col 0 outline
-    (102, 54, 0xFFFFFF),                # sprite row 5 col 2 white fill
+    (103, 54, 0xFFFFFF),                # sprite row 5 col 3 white fill
 )
 # the close frame: the blank click at (700,600) closed the menu, the
 # rectangle (including the two echo rows y=64,65 it covered) is
@@ -344,7 +344,7 @@ PPM_MENU_CLOSE_PROBES = (
     (900, 700, WALLPAPER_BG),
     (10, 31, WALLPAPER_BAND),
     (700, 600, 0x000000),               # sprite row 0 col 0 outline
-    (702, 605, 0xFFFFFF),               # sprite row 5 col 2 white fill
+    (703, 605, 0xFFFFFF),               # sprite row 5 col 3 white fill
     # task 125: the ENOENT launch cleanup erased the running indicator
     (1000, 12, DESKTOP_BAR),
 )
@@ -763,7 +763,7 @@ APP_EXIT_PROBES = (
 # residue-free and the old cursor positions restored to the asset truth
 PPM_FIVE_EXIT_PROBES = (
     (100, 49, 0x000000),                # sprite row 0 col 0 outline
-    (102, 54, 0xFFFFFF),                # sprite row 5 col 2 white fill
+    (103, 54, 0xFFFFFF),                # sprite row 5 col 3 white fill
     (111, 49, WALLPAPER_BG),            # sprite row 0 col 11 transparent
     (992, 8, DESKTOP_BAR), (1015, 23, DESKTOP_BAR),
     (1000, 12, DESKTOP_BAR),            # the running indicator erased
