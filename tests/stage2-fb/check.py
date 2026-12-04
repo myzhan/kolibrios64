@@ -1022,9 +1022,12 @@ FIXTURES = [
     # the mapping bound is gone: an oversized framebuffer maps past the
     # FB window into the LAPIC MMIO region
     ('map-bound-removed', 'kernel/drivers/video/gop-framebuffer.inc',
+     'else\n'
      '        cmp     r15, VIDEO_FB_MAX_PAGES\n'
+     'end if\n'
      '        ja      .notsup\n',
-     ''),
+     '        ja      .notsup\n'
+     'end if\n'),
     # a bswap sneaks back into the color path: the store byte order
     # becomes R,G,B,X and every red/blue probe pixel swaps
     ('bgrx-byteswap', 'kernel/video/draw.inc',
@@ -1038,9 +1041,12 @@ FIXTURES = [
     # task-85: the size window guard is gone, a size near 2^64 wraps
     # the round up to 0 pages and ready publishes over unmapped VAs
     ('size-wrap-unguarded', 'kernel/drivers/video/gop-framebuffer.inc',
+     'else\n'
      '        cmp     r14, VIDEO_FB_MAX_SIZE\n'
+     'end if\n'
      '        ja      .notsup\n',
-     ''),
+     '        ja      .notsup\n'
+     'end if\n'),
     # task-85: the blit source row compensation is gone, row 2+ reads
     # the wrong source pixels after a right edge clip
     ('blit-src-stride', 'kernel/video/draw.inc',

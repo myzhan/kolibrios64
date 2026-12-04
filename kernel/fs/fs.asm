@@ -45,6 +45,7 @@ include 'mbr.inc'
 include 'write.inc'
 include 'lfn-write.inc'
 include 'copy-tree.inc'
+include 'metadata.inc'
 end if
 include 'selftest.inc'
 include 'data.inc'

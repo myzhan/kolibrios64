@@ -469,7 +469,7 @@ class Assembler:
 
 def find_assembler(root, explicit_fasm2):
     """Locate fasmg and the fasm2 include directory."""
-    fasm2_dir = Path(explicit_fasm2) if explicit_fasm2 else (root / '..' / 'fasm2').resolve()
+    fasm2_dir = Path(explicit_fasm2 or os.environ.get('FASM2_DIR') or (root.parent / 'fasm2')).resolve()
     candidates = []
     if os.environ.get('FASMG'):
         candidates.append(Path(os.environ['FASMG']))
@@ -2103,7 +2103,7 @@ def check_sources(rep, root):
     order = re.findall(r"^include\s+'([^']+)'", asm_text, re.M)
     rep.equal('source.include_order', order,
               ['api.inc', 'fs.inc', 'lfn.inc', 'volumes.inc', 'gpt.inc', 'mbr.inc', 'write.inc', 'lfn-write.inc', 'copy-tree.inc',
-               'selftest.inc', 'data.inc'])
+               'metadata.inc', 'selftest.inc', 'data.inc'])
     rep.check('source.fs_asm_end_assertion',
               'if $ <> fs_data_end' in asm_text)
 
@@ -2191,7 +2191,7 @@ def check_sources(rep, root):
                'fs_norm_comp', 'fs_dir_find', 'fs_resolve', 'fs_open',
                'fs_read', 'fs_seek', 'fs_close', 'fs_stat', 'fs_readdir',
                'fs_init', 'fs_selftest', 'blk_read', 'cpu_com1_puts',
-               'cpu_com1_puthex', 'fs_path_volume', 'fs_select_volume',
+               'cpu_com1_puthex', 'fs_path_volume', 'fs_select_volume', 'fs_select_fd_volume',
                'fs_fat_sector', 'fs_lfn_prepare', 'fs_lfn_take', 'fs_lfn_match',
                'fs_lfn_export', 'fs_lfn_equal', 'fs_image_pin', 'fs_iso_resolve',
                'fs_iso_read_data', 'fs_iso_readdir', 'fs_optical_mount_selected',

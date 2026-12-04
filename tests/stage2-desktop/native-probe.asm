@@ -11,6 +11,7 @@ include '../../user/common/pipe.inc'
 include '../../user/common/library.inc'
 include '../../user/common/process.inc'
 include '../../user/common/tmpdisk.inc'
+include '../../user/common/file-info.inc'
 include '../../user/common/clipboard.inc'
 include '../../user/common/screen.inc'
 org APP_BASE
@@ -23,6 +24,8 @@ done            rb 1
 worker_gate     rb 1
 worker_count    rb 1
 result          rb 8
+file_metadata   rb FILE_INFO_SIZE
+file_metadata_copy rb FILE_INFO_SIZE
 payload         rb PAYLOAD_SIZE
                 align 4096
 clipboard_data  rb 8192
@@ -576,6 +579,11 @@ directory_copy_probe:
         mov     edi, 1
         lea     rsi, [copy_source_dir]
         call    mutate_ok
+        mov     edi, MUTATE_SET_FILE_INFO
+        lea     rsi, [copy_source_dir]
+        lea     rdx, [copy_root_metadata]
+        mov     r10d, FILE_INFO_SET_ALL
+        call    mutate_ok
         mov     edi, 1
         lea     rsi, [copy_source_child]
         call    mutate_ok
@@ -619,6 +627,15 @@ directory_copy_probe:
         lea     rsi, [copy_source_dir]
         lea     rdx, [copy_target_dir]
         call    mutate_ok
+        mov     edi, MUTATE_GET_FILE_INFO
+        lea     rsi, [copy_target_dir]
+        lea     rdx, [file_metadata]
+        call    mutate_ok
+        lea     rsi, [copy_root_metadata]
+        lea     rdi, [file_metadata]
+        mov     ecx, FILE_INFO_SIZE / 8
+        repe    cmpsq
+        jne     failure
         lea     rdi, [copy_target_file]
         call    verify_move_marker
         lea     rdi, [copy_source_file]
@@ -1197,6 +1214,8 @@ check_tmpdisk:
         call    temporary_disk
         cmp     rax, -12
         jne     failure
+        call    check_file_metadata
+        mov     r14b, '~'
         mov     edi, r12d
         mov     eax, 6
         syscall
@@ -1273,6 +1292,99 @@ check_tmpdisk:
         test    rax, rax
         jnz     failure
         ret
+
+; A first file in a second 33 MiB RAM disk has the same on-disk
+; coordinates as the currently pinned file in TMP0.
+check_file_metadata:
+        mov     r14b,'V'
+        mov     esi,TMPDISK_CREATE
+        mov     edx,1
+        mov     r10d,33
+        call    temporary_disk
+        test    rax,rax
+        jnz     failure
+        lea     rsi,[tmp1_file]
+        call    create_move_marker
+        mov     edi,MUTATE_SET_FILE_INFO
+        lea     rdx,[file_metadata_input]
+        mov     r10d,FILE_INFO_SET_ALL
+        call    file_metadata_ok
+        mov     edi,MUTATE_GET_FILE_INFO
+        lea     rdx,[file_metadata]
+        call    file_metadata_ok
+        lea     rsi,[file_metadata_input]
+        lea     rdi,[file_metadata]
+        mov     ecx,FILE_INFO_SIZE/8
+        repe    cmpsq
+        jne     failure
+        mov     edi,2
+        lea     rsi,[tmp1_file]
+        call    mutate
+        cmp     rax,-5
+        jne     failure
+        lea     rdi,[tmp1_file]
+        call    open_volume_file
+        mov     r13d,eax
+        and     dword [file_metadata+FILE_INFO_ATTRIBUTES],not FILE_INFO_READ_ONLY
+        mov     edi,MUTATE_SET_FILE_INFO
+        lea     rsi,[tmp1_file]
+        lea     rdx,[file_metadata]
+        mov     r10d,FILE_INFO_SET_ATTRIBUTES
+        call    mutate
+        cmp     rax,-12
+        jne     failure
+        mov     edi,r13d
+        mov     eax,6
+        syscall
+        test    rax,rax
+        jnz     failure
+        mov     edi,MUTATE_SET_FILE_INFO
+        lea     rdx,[file_metadata]
+        mov     r10d,FILE_INFO_SET_ATTRIBUTES
+        call    file_metadata_ok
+        mov     edi,MUTATE_GET_FILE_INFO
+        lea     rdx,[file_metadata]
+        call    file_metadata_ok
+        cmp     dword [file_metadata+FILE_INFO_ATTRIBUTES],FILE_INFO_HIDDEN or FILE_INFO_ARCHIVE
+        jne     failure
+        cmp     dword [file_metadata+FILE_INFO_MODIFIED],4aa15564h
+        jne     failure
+        mov     edi,4
+        lea     rsi,[tmp1_file]
+        lea     rdx,[tmp0_copy]
+        call    mutate_ok
+        mov     edi,MUTATE_GET_FILE_INFO
+        lea     rsi,[tmp0_copy]
+        lea     rdx,[file_metadata_copy]
+        call    mutate_ok
+        lea     rsi,[file_metadata]
+        lea     rdi,[file_metadata_copy]
+        mov     ecx,FILE_INFO_SIZE/8
+        repe    cmpsq
+        jne     failure
+        mov     edi,MUTATE_GET_FILE_INFO
+        lea     rsi,[tmp1_file]
+        xor     edx,edx
+        call    mutate
+        cmp     rax,-11
+        jne     failure
+        push    r12
+        lea     rdi,[tmp1_file]
+        call    verify_move_marker
+        pop     r12
+        mov     edi,2
+        lea     rsi,[tmp1_file]
+        call    mutate_ok
+        mov     esi,TMPDISK_REMOVE
+        mov     edx,1
+        call    temporary_disk
+        test    rax,rax
+        jnz     failure
+        ret
+file_metadata_ok:
+        lea     rsi,[tmp1_file]
+        jmp     mutate_ok
+
 temporary_disk:
         mov     edi, SYSTEM_TMPDISK
         jmp     system
@@ -2101,7 +2213,21 @@ heap_argument   db 'h', 0
 invalid_image   db '/README.TXT', 0
 missing_program db '/PROGRAMS/MISSING.BIN', 0
 tmp0_file       db '/tmp0/DATA.TXT', 0
+tmp1_file       db '/tmp1/DATA.TXT', 0
 tmp9_file       db '/TMP9/COPY.TXT', 0
+file_metadata_input:
+        dd FILE_INFO_READ_ONLY or FILE_INFO_HIDDEN or FILE_INFO_ARCHIVE
+        dd 4aa35200h
+        dw 4aa2h
+        db 145,0
+        dd 4aa15564h
+copy_root_metadata:
+        dd FILE_INFO_HIDDEN or FILE_INFO_SYSTEM or FILE_INFO_DIRECTORY
+        dd 4aa35200h
+        dw 4aa2h
+        db 145,0
+        dd 4aa15564h
+tmp0_copy db '/tmp0/DUP.TXT',0
 message         db 'DATA'
 folder          db '/TEMP', 0
 first_file      db '/TEMP/ONE.TXT', 0

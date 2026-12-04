@@ -162,6 +162,8 @@ python3 tests/stage2-desktop/check-native.py --near-full "$art" "$art/disk.img"
 
 主探针还检查父进程把管道写端移交给子进程、阻塞收发、缓冲回卷、读完后 EOF、断管和坏地址拒绝。它从测试镜像装载两页的 `K64LIB01` 模块，调用导出函数，验证非法模块及序号拒绝、卸载和过期句柄。
 
+文件信息检查在两个几何相同的临时 FAT32 卷上使用位置相同的短目录项。它验证跨卷句柄隔离、同卷已打开文件拒绝修改、属性与时间戳读回、单文件跨卷复制保留元数据、无效缓冲拒绝，以及 Files F10 的保存和取消。递归复制用例另检查目标根目录的属性和时间戳。
+
 
 原生探针失败时，镜像根目录的 `FAIL.TXT` 记录单字符阶段标识，可在 `native-probe.asm` 和它引用的探针文件中搜索对应的 `r14b` 赋值。桌面像素失败时查看同名 PPM 截图及检查输出。重跑失败项前换一份磁盘副本，避免上次留下的文件影响预期状态。
 
@@ -445,6 +447,8 @@ python3 tests/stage2-desktop/check-hddinfo.py build/test-hdd/session \
 运行 `python3 tests/stage2-desktop/check-network.py /tmp/k64-dhcp --bin-dir build/fasm2 --dhcp`。用例通过 Network devices 发起 DHCP 请求，检查二层和 IPv4 广播、校验和、请求选项、异常或过期回复、NAK、有限重试，以及 ACK 后界面显示的 IPv4 地址、子网掩码、网关和 DNS。
 
 运行 `python3 tests/stage2-desktop/check-dhcp-boot.py --bin-dir build/fasm2` 验证保存和冷启动。用例通过桌面切换 DHCP、静态、禁用和 Auto 模式，每次使用同一份可写 FAT32 磁盘冷启动，核对 DHCP 自动发包、静态 DNS 覆盖、手动恢复和 INI 注释保留。Auto 用例分别提供和省略 DHCP 回复，检查选择顺序、ARP 探测与通告、两种地址冲突、本链路 ICMP 和手动配置接管。
+
+运行 `python3 tests/stage2-desktop/check-dhcp-renew.py --bin-dir build/fasm2` 验证有限租约。隔离 Ethernet 对端使用短租约检查 T1 单播、T2 广播、不同服务器的重绑定回复、续租校验和、重新获取租约，以及旧地址撤销后的 ARP 行为。
 
 ## SNTP 与 RTC 校时
 

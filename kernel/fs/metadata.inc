@@ -1,0 +1,103 @@
+include '../../user/common/file-info.inc'
+
+; RCX is the local path, RDX receives a native FAT32 metadata record.
+fs_get_file_info:
+        fs_enter
+        mov     rbx,rdx
+        call    fs_resolve
+        test    eax,eax
+        jnz     .out
+        cmp     dword [fs_iso_blocks],0
+        jne     .unsupported
+        cmp     qword [fs_entry_lba],0
+        je      .unsupported
+        movzx   eax,byte [fs_ent_buf+11]
+        mov     [rbx+FILE_INFO_ATTRIBUTES],eax
+        mov     eax,[fs_ent_buf+14]
+        mov     [rbx+FILE_INFO_CREATED],eax
+        movzx   eax,word [fs_ent_buf+18]
+        mov     [rbx+FILE_INFO_ACCESSED],eax
+        mov     al,[fs_ent_buf+13]
+        mov     [rbx+FILE_INFO_CREATE_FRACTION],al
+        mov     byte [rbx+FILE_INFO_RESERVED],0
+        mov     eax,[fs_ent_buf+22]
+        mov     [rbx+FILE_INFO_MODIFIED],eax
+        xor     eax,eax
+        jmp     .out
+.unsupported:
+        mov     eax,FS_ENOTSUP
+.out:
+        fs_leave
+        ret
+
+; RCX is the local path, RDX the record, R8D the selected fields.
+fs_set_file_info:
+        fs_enter
+        mov     r12,rdx
+        mov     r13d,r8d
+        test    r13d,r13d
+        jz      .invalid
+        test    r13d,not FILE_INFO_SET_ALL
+        jnz     .invalid
+        cmp     byte [r12+FILE_INFO_RESERVED],0
+        jne     .invalid
+        test    r13d,FILE_INFO_SET_ATTRIBUTES
+        jz      .validate_created
+        test    dword [r12+FILE_INFO_ATTRIBUTES],not (FILE_INFO_EDITABLE or FILE_INFO_DIRECTORY)
+        jnz     .invalid
+.validate_created:
+        test    r13d,FILE_INFO_SET_CREATED
+        jz      .lookup
+        cmp     byte [r12+FILE_INFO_CREATE_FRACTION],199
+        ja      .invalid
+.lookup:
+        call    fs_write_find
+        test    eax,eax
+        jnz     .out
+        test    byte [fs_ent_buf+11],FS_ATTR_VOLUME_ID
+        jnz     .invalid
+        ; Metadata can clear read-only. Open descriptors and mounted images
+        ; still pin the entry and any aliases to its data chain.
+        call    fs_tree_root_cluster
+        mov     rax,[fs_entry_lba]
+        mov     rcx,[fs_entry_offset]
+        mov     r10d,[fs_active_volume]
+        xor     r8d,r8d
+        call    fs_check_entry_access
+        test    eax,eax
+        jnz     .out
+        lea     rdi,[fs_write_entry]
+        lea     rsi,[fs_ent_buf]
+        mov     ecx,FS_ENTRY_SIZE/8
+        rep movsq
+        test    r13d,FILE_INFO_SET_ATTRIBUTES
+        jz      .created
+        mov     al,[r12+FILE_INFO_ATTRIBUTES]
+        and     al,FILE_INFO_EDITABLE
+        and     byte [fs_write_entry+11],not FILE_INFO_EDITABLE
+        or      [fs_write_entry+11],al
+.created:
+        test    r13d,FILE_INFO_SET_CREATED
+        jz      .accessed
+        mov     eax,[r12+FILE_INFO_CREATED]
+        mov     [fs_write_entry+14],eax
+        mov     al,[r12+FILE_INFO_CREATE_FRACTION]
+        mov     [fs_write_entry+13],al
+.accessed:
+        test    r13d,FILE_INFO_SET_ACCESSED
+        jz      .modified
+        mov     ax,[r12+FILE_INFO_ACCESSED]
+        mov     [fs_write_entry+18],ax
+.modified:
+        test    r13d,FILE_INFO_SET_MODIFIED
+        jz      .commit
+        mov     eax,[r12+FILE_INFO_MODIFIED]
+        mov     [fs_write_entry+22],eax
+.commit:
+        call    fs_publish_short_entry
+        jmp     .out
+.invalid:
+        mov     eax,FS_EINVAL
+.out:
+        fs_leave
+        ret

@@ -48,7 +48,7 @@ def check(art,disk):
             row=[]
             for x in range(9):
                 left,top=110+24*x,150+24*y
-                pixels=list(im.crop((left,top,left+8,top+16)).get_flattened_data())
+                pixels=list(im.crop((left,top,left+8,top+16)).getdata())
                 raw=tuple(sum(1<<(7-col) for col in range(8) if pixels[i*8+col] in [(0,0,0),(51,85,51)])
                           for i in range(16))
                 row.append(shapes.get(raw,'?'))

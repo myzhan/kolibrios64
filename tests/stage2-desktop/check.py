@@ -684,7 +684,7 @@ class Assembler:
 
 
 def find_assembler(root, explicit_fasm2):
-    fasm2_dir = Path(explicit_fasm2) if explicit_fasm2 else (root / '..' / 'fasm2').resolve()
+    fasm2_dir = Path(explicit_fasm2 or os.environ.get('FASM2_DIR') or (root.parent / 'fasm2')).resolve()
     candidates = []
     if os.environ.get('FASMG'):
         candidates.append(Path(os.environ['FASMG']))
@@ -1655,7 +1655,7 @@ def check_sources(rep, root):
     module_files = ['api.inc', 'background.inc', 'classic-catalog.inc', 'classic.inc',
                     'cursor.inc', 'data.inc', 'desktop.asm',
                     'desktop.inc', 'echo.inc', 'hotkeys.inc', 'menu.inc', 'mouse-config.inc', 'notify.inc', 'screensaver.inc', 'selftest.inc',
-                    'taskbar.inc', 'wallpaper.inc']
+                    'taskbar.inc', 'volume-hotkey.inc', 'wallpaper.inc']
     exempt = set()
     files = sorted(p.name for p in module.glob('*')
                    if p.is_file() and p.name not in exempt)
@@ -1696,7 +1696,8 @@ def check_sources(rep, root):
     rep.equal('source.include_order', order, [
         'api.inc', 'desktop.inc', 'cursor.inc', 'echo.inc', 'menu.inc',
         'taskbar.inc', 'selftest.inc', 'wallpaper.inc', 'classic.inc',
-        'background.inc', 'screensaver.inc', 'notify.inc', 'mouse-config.inc', '../../user/common/hotkeys.inc', 'hotkeys.inc', 'data.inc'])
+        'background.inc', 'screensaver.inc', 'notify.inc', 'mouse-config.inc',
+        '../../user/common/hotkeys.inc', 'hotkeys.inc', 'volume-hotkey.inc', 'data.inc'])
     wp_text = (module / 'wallpaper.inc').read_text(encoding='utf-8')
     rep.check('source.wallpaper_incbin',
               re.search(r"^\s*file\s+'assets/wallpaper\.bgrx'", wp_text, re.M)

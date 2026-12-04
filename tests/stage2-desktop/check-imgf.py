@@ -61,7 +61,7 @@ def check(art, disk):
 
     def verify_file(name, expected):
         with Image.open(BytesIO(Fat32(disk.read_bytes()).read(name))) as image:
-            assert image.size == SIZE and list(image.convert('RGB').get_flattened_data()) == expected
+            assert image.size == SIZE and list(image.convert('RGB').getdata()) == expected
 
     ui.click(32, 754)
     ui.click(100, 414)                  # Graphics

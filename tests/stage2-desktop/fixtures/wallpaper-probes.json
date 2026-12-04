@@ -1,0 +1,125 @@
+{
+  "source": "kolibrios/data/common/wallpapers/T_Home.png",
+  "source_sha256": "d576c022dc94fd38e8aa20a91020ccc73f295ea4fa851232c6864299dab56e65",
+  "source_size": [
+    1920,
+    1080
+  ],
+  "asset": "kernel/desktop/assets/wallpaper.bgrx",
+  "asset_sha256": "f9f8a12e5406e04b2007028bd168f72e9c25386d5bf92ef5ecb1aaeb18f36fec",
+  "asset_size": 3145728,
+  "crop": {
+    "x": 0,
+    "y": 0,
+    "w": 1024,
+    "h": 768
+  },
+  "pixel_format": "little-endian dword B,G,R,0 (BGRX)",
+  "palette": [
+    {
+      "idx": 0,
+      "rgb": [
+        24,
+        32,
+        40
+      ],
+      "hex": "0x182028"
+    },
+    {
+      "idx": 1,
+      "rgb": [
+        149,
+        148,
+        162
+      ],
+      "hex": "0x9594A2"
+    },
+    {
+      "idx": 2,
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "hex": "0xFFFFFF"
+    },
+    {
+      "idx": 3,
+      "rgb": [
+        0,
+        0,
+        0
+      ],
+      "hex": "0x000000"
+    }
+  ],
+  "histogram_asset": {
+    "0x182028": 745951,
+    "0x9594A2": 40462,
+    "0xFFFFFF": 19,
+    "0x000000": 0
+  },
+  "histogram_source": {
+    "0x182028": 2032315,
+    "0x9594A2": 41201,
+    "0xFFFFFF": 30,
+    "0x000000": 54
+  },
+  "probes": [
+    {
+      "x": 900,
+      "y": 700,
+      "rgb": "0x182028"
+    },
+    {
+      "x": 16,
+      "y": 767,
+      "rgb": "0x182028"
+    },
+    {
+      "x": 500,
+      "y": 32,
+      "rgb": "0x182028"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "rgb": "0x182028"
+    },
+    {
+      "x": 517,
+      "y": 387,
+      "rgb": "0x182028"
+    },
+    {
+      "x": 519,
+      "y": 392,
+      "rgb": "0x182028"
+    },
+    {
+      "x": 16,
+      "y": 64,
+      "rgb": "0x182028"
+    },
+    {
+      "x": 557,
+      "y": 411,
+      "rgb": "0x9594A2"
+    },
+    {
+      "x": 568,
+      "y": 411,
+      "rgb": "0x9594A2"
+    },
+    {
+      "x": 559,
+      "y": 416,
+      "rgb": "0x9594A2"
+    },
+    {
+      "x": 562,
+      "y": 416,
+      "rgb": "0x9594A2"
+    }
+  ]
+}

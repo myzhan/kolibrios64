@@ -24,7 +24,7 @@ def prepare(disk):
     manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     with Image.open(ROOT / 'user/webview/signs.png') as signs:
         width = signs.width
-        pixels = list(map(bytes, signs.convert('RGB').get_flattened_data()))
+        pixels = list(map(bytes, signs.convert('RGB').getdata()))
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / 'signs.png'
         path.write_bytes(adam_rgb([pixels[i:i+width] for i in range(0, len(pixels), width)]))

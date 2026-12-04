@@ -19,7 +19,8 @@ net_ipv4ll_tick:
         cmp     al, DHCP_REJECTED
         jne     .idle
 .begin:
-        call    net_config_clear
+        cmp     dword [net_ipv4], 0
+        jne     .idle
         mov     byte [net_ipv4ll_conflicts], 0
         jmp     net_ipv4ll_select
 .announcing:

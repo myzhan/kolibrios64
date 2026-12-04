@@ -324,7 +324,7 @@ class Assembler:
 
 def find_assembler(root, explicit_fasm2):
     """Locate fasmg and the fasm2 include directory."""
-    fasm2_dir = Path(explicit_fasm2) if explicit_fasm2 else (root / '..' / 'fasm2').resolve()
+    fasm2_dir = Path(explicit_fasm2 or os.environ.get('FASM2_DIR') or (root.parent / 'fasm2')).resolve()
     candidates = []
     if os.environ.get('FASMG'):
         candidates.append(Path(os.environ['FASMG']))
@@ -1525,7 +1525,8 @@ def check_sources(rep, root):
                'fs_write_file', 'fs_make_dir', 'fs_delete_path', 'fs_delete_tree',
                'fs_copy_path', 'fs_move_path', 'fs_move_between_volumes', 'fs_prepare_file',
                'fs_append_write', 'fs_publish_write', 'fs_discard_write',
-               'fs_path_volume', 'fs_select_volume'}
+               'fs_path_volume', 'fs_select_volume', 'fs_get_file_info', 'fs_set_file_info',
+               'fs_optical_discover'}
     stray = []
     text = (root / 'kernel' / 'fsys' / 'fsys.inc').read_text(encoding='utf-8')
     for m in re.finditer(r'^\s*call\s+(\S+)', text, re.M):

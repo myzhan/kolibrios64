@@ -87,6 +87,7 @@ net_receive:
         mov     ax, [r12 + 26]
         cmp     [r12 + 10], ax
         jne     .out
+        call    net_dhcp_arp_reply
         call    net_udp_arp_reply
         call    net_tcp_arp_reply
         cmp     byte [net_ping_phase], PING_RESOLVE
@@ -126,9 +127,12 @@ net_receive:
         ; DHCP is the only protocol admitted before a local address
         ; exists for this datagram. All other traffic stays unicast-only.
         movzx   eax, byte [net_dhcp_state]
+        cmp     eax, DHCP_RENEW
+        jae     .dhcp_ports
         dec     eax
         cmp     eax, DHCP_REQUEST - DHCP_DISCOVER
         ja      .local
+.dhcp_ports:
         cmp     byte [r14 + 9], IP_UDP
         jne     .local
         cmp     dword [r14 + IP_HEADER], 0x44004300

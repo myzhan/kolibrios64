@@ -36,10 +36,18 @@ net_tcp_port_next: dw 0xc000
         align 8
 net_dhcp_when:     dq 0
 net_dhcp_started:  dq 0
+net_dhcp_expiry:   dq 0
+net_dhcp_t1:       dq 0
+net_dhcp_t2:       dq 0
 net_dhcp_xid:      dd 0
 net_dhcp_server:   dd 0
+net_dhcp_bound_server: dd 0
+net_dhcp_offer_lease: dd 0
 net_dhcp_lease:    dd 0
+net_dhcp_hop:      dd 0
 net_dhcp_offer:    dd 4 dup 0
+net_dhcp_mac:      db 6 dup 0
+net_dhcp_has_mac:  db 0
 net_dhcp_state:    db DHCP_IDLE
 net_dhcp_tries:    db 0
         align 4

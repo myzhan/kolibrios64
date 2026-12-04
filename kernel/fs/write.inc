@@ -435,6 +435,8 @@ fs_entry_in_table:
 .next:
         cmp     qword [rdx + FS_FD_IN_USE], 0
         je      .advance
+        cmp     [rdx + FS_FD_VOLUME], r10
+        jne     .advance
         cmp     [rdx + FS_FD_ENTRY_LBA], rax
         jne     .chain
         cmp     [rdx + FS_FD_ENTRY_OFFSET], rcx
@@ -444,8 +446,7 @@ fs_entry_in_table:
         jz      .advance
         cmp     [rdx + FS_FD_CLUSTER], r9
         jne     .advance
-        cmp     [rdx + FS_FD_VOLUME], r10
-        je      .busy
+        jmp     .busy
 .advance:
         add     rdx, FS_FD_SIZE
         dec     r8d
@@ -861,7 +862,7 @@ fs_validate_copy_chain:
         ret
 
 ; RCX = local path on the active source volume, RDX = local target
-; path, R8D = target volume, R9D requests metadata preservation for a move.
+; path, R8D = target volume.
 fs_copy_resolved:
         mov     r11d, 1
         jmp     fs_copy_path.begin
@@ -871,7 +872,6 @@ fs_copy_path:
         fs_enter
         sub     rsp, 64
         lea     rbp, [rsp + 32]
-        mov     [rsp + 96], r9d
         fs_init_staged rbp
         mov     eax, [fs_active_volume]
         mov     [rbp + FS_STAGED_SIZE], eax
@@ -893,7 +893,9 @@ fs_copy_path:
         movzx   r13d, word [fs_ent_buf + 20]
         shl     r13d, 16
         mov     r13w, [fs_ent_buf + 26]
-        cmp     dword [fs_iso_blocks], 0
+        mov     eax, [fs_iso_blocks]
+        mov     [rsp + 96], eax
+        test    eax, eax
         jne     .iso_file
         and     r13d, FS_FAT32_MASK
         mov     rcx, r13
@@ -922,7 +924,7 @@ fs_copy_path:
         test    eax, eax
         jnz     .out
         cmp     dword [rsp + 96], 0
-        je      .copy
+        jne     .copy
         lea     rcx, [rsp + 64]
         call    fs_copy_entry_metadata
 .copy:
@@ -974,8 +976,8 @@ fs_copy_path:
         fs_leave
         ret
 
-; RCX = original short entry. Keep timestamps and attributes when
-; changing volumes. The new alias determines its short-name case.
+; RCX = original FAT short entry. Publish its timestamps and attributes
+; with the destination name. The new alias determines its short-name case.
 fs_copy_entry_metadata:
         mov     al, [rcx + 11]
         mov     [fs_write_entry + 11], al

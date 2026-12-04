@@ -572,7 +572,7 @@ fsys_h_mutate:
         cmp     rdx, [fs_sdhci_generation]
         jne     .io
 .operation:
-        cmp     rax, 11
+        cmp     rax, MUTATE_GET_FILE_INFO
         ja      .invalid
         mov     ebx, eax
         mov     rbp, [app_task_running]
@@ -595,6 +595,8 @@ fsys_h_mutate:
         call    fs_select_volume
         cmp     ebx, 4                  ; copying may read a read-only source
         je      .second
+        cmp     ebx, MUTATE_GET_FILE_INFO
+        je      .get_info
         cmp     byte [blk_readonly], 0
         jne     .readonly
         cmp     qword [fs_ready], 0
@@ -605,6 +607,8 @@ fsys_h_mutate:
         je      .second
         cmp     ebx, 11
         je      .commit_as
+        cmp     ebx, MUTATE_SET_FILE_INFO
+        je      .set_info
         cmp     ebx, 6
         je      .begin
         cmp     ebx, 1
@@ -638,6 +642,41 @@ fsys_h_mutate:
 .delete_tree:
         call    fs_delete_tree
         jmp     .out
+.get_info:
+        mov     r15,rcx
+        mov     r13,[r12+CPU_FRAME_RDX]
+        mov     rcx,r13
+        mov     edx,FILE_INFO_SIZE
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r15
+        lea     rdx,[fsys_stat_buf]
+        call    fs_get_file_info
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r13
+        lea     rdx,[fsys_stat_buf]
+        mov     r8d,FILE_INFO_SIZE
+        call    fsys_copy_to_user
+        jmp     .out
+.set_info:
+        mov     r15,rcx
+        mov     r13,[r12+CPU_FRAME_RDX]
+        mov     rcx,r13
+        mov     edx,FILE_INFO_SIZE
+        xor     r8d,r8d
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .out
+        mov     r8,[r12+CPU_FRAME_R10]
+        cmp     r8,FILE_INFO_SET_ALL
+        ja      .invalid
+        mov     rcx,r15
+        mov     rdx,r13
+        call    fs_set_file_info
+        jmp     .out
 .second:
         lea     rsi, [fsys_path_buf]
         lea     rdi, [fs_mutation_path]
@@ -668,7 +707,6 @@ fsys_h_mutate:
         mov     rcx, r15
         cmp     ebx, 3
         je      .move
-        xor     r9d, r9d
         call    fs_copy_path
         jmp     .out
 .move:

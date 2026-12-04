@@ -197,6 +197,19 @@ def check_directory_move(volume, fault, moved_back=False):
         print('PASS: nonempty directories move between parents and through root, and reject self/descendant moves')
 
 
+def check_copied_root_metadata(volume):
+    expected = struct.pack('<BBIHI', 0x16, 145, 0x4aa35200, 0x4aa2, 0x4aa15564)
+    entries = {}
+    for cluster in volume.cluster_chain(volume.root_cluster):
+        start = volume.cluster_off(cluster)
+        for offset in range(start, start + volume.cluster_bytes, 32):
+            entry = volume.data[offset:offset + 32]
+            entries[entry[:11]] = entry[11:12] + entry[13:20] + entry[22:26]
+    for name in (b'K64~0001   ', b'K64~0002   '):
+        if entries.get(name) != expected:
+            raise ValueError(f'{name!r}: FAT32 directory metadata differs from the fixture')
+
+
 def check_native(art, disk, near_full=False, long_names=False,
                  rename_fault=False, directory_move=False, directory_copy=False):
     before = Fat32(disk.read_bytes()) if near_full or (rename_fault and not directory_move) else None
@@ -324,8 +337,9 @@ def check_native(art, disk, near_full=False, long_names=False,
         for suffix in ('', '/EMPTY', '/K64~0001', '/K64~0001/K64~0001.TXT'):
             if volume.resolve(source + suffix).cluster == volume.resolve(target + suffix).cluster:
                 raise ValueError('directory copy shares data clusters with the source')
+        check_copied_root_metadata(volume)
         check_mirrors(volume)
-        print('PASS: recursive copy preserves long names, empty entries and independent chains')
+        print('PASS: recursive copy preserves metadata, long names, empty entries and independent chains')
         if volume.read('/ROMS/IBM.CH8') != (REPO / 'user/chip8/roms/ibm.ch8').read_bytes():
             raise ValueError('denied recursive deletion changed a read-only file')
         print('PASS: recursive delete refuses root, read-only descendants and open directory aliases')
@@ -403,6 +417,7 @@ def check_native(art, disk, near_full=False, long_names=False,
     else:
         print('PASS: checked spawn, process and thread capacity, reaping, NX faults, preemption, x87/SSE, IPC, private and shared futexes, shared memory, pipes, native libraries, clipboard and system snapshot validation')
         print('PASS: temporary FAT32 mount, cross-volume copy, busy handles and streams, detach and empty slot reuse')
+        print('PASS: FAT32 attributes and timestamps, handle pinning scoped to the same volume')
         keys('backspace', 'f7', 'u', 'i', 'ret', 'f4', 'u', 'i',
              'slash', 'n', 'o', 't', 'e', 'dot', 't', 'x', 't', 'ret',
              'h', 'i', 'ret')
@@ -411,6 +426,15 @@ def check_native(art, disk, near_full=False, long_names=False,
             raise ValueError('Files F7/F4 did not write the expected new file')
         root_names = [entry.name for entry in volume.readdir()]
         keys(*(['down'] * root_names.index('UI')), 'ret')
+        keys('f10', 'r', 'ret')
+        if not Fat32(disk.read_bytes()).resolve('/UI/NOTE.TXT').attr & 1:
+            raise ValueError('Files F10 failed to set the read-only attribute')
+        keys('f10', 'r', 'esc')
+        if not Fat32(disk.read_bytes()).resolve('/UI/NOTE.TXT').attr & 1:
+            raise ValueError('Files saved a canceled attribute edit')
+        keys('f10', 'r', 'ret')
+        if Fat32(disk.read_bytes()).resolve('/UI/NOTE.TXT').attr & 1:
+            raise ValueError('Files F10 failed to clear the read-only attribute')
         keys('f5', 'c', 'o', 'p', 'y', 'dot', 't', 'x', 't', 'ret')
         volume = Fat32(disk.read_bytes())
         if volume.read('/UI/COPY.TXT') != b'hi':
@@ -490,9 +514,12 @@ if __name__ == '__main__':
                       help='use this boot build to test a failed directory move')
     mode.add_argument('--directory-parent-fault-bin', type=Path,
                       help='test an I/O error reported after updating the parent link')
-    mode.add_argument('--boot-bin-dir', type=Path,
-                      help='boot this build with a disposable native test disk')
+    parser.add_argument('--boot-bin-dir', type=Path,
+                        help='boot this build with a disposable native test disk')
     args = parser.parse_args()
+    if args.boot_bin_dir and (args.rename_fault_bin or args.directory_move_fault_bin
+                              or args.directory_parent_fault_bin):
+        parser.error('fault modes supply their own boot build')
     try:
         if args.prepare_near_full:
             prepare_near_full(args.disk.resolve())
@@ -507,7 +534,8 @@ if __name__ == '__main__':
                                      serial=f'file:{art / "serial.log"}',
                                      drives=(f'if=none,id=blk0,file={disk},format=raw',),
                                      devices=('virtio-blk-pci-transitional,drive=blk0',)):
-                check_native(art, disk)
+                check_native(art, disk, near_full=args.near_full, long_names=args.long_names,
+                             directory_move=args.directory_move, directory_copy=args.directory_copy)
         elif args.rename_fault_bin:
             check_rename_fault(args.artifact_dir.resolve(), args.disk.resolve(),
                                args.rename_fault_bin.resolve())

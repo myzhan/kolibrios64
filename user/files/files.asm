@@ -22,6 +22,7 @@ SYS_PROCESS = 10
 SYS_MUTATE = 11
 include '../common/volumes.inc'
 include '../common/dirent.inc'
+include '../common/file-info.inc'
 include '../common/disk.inc'
 include '../common/tmpdisk.inc'
 include '../common/virtdisk.inc'
@@ -103,6 +104,9 @@ more_pages      rb 1
 show_preview    rb 1
 delete_tree     rb 1
 prompt_mode     rb 1
+file_info_open  rb 1
+file_info       rb FILE_INFO_SIZE
+file_info_line  rb 24
 prompt_length   rd 1
 picker_pid      rq 1
 folder_picker   db 1
@@ -242,6 +246,8 @@ start:
         jne     .prompt_key
         cmp     byte [assoc_choosing], 0
         jne     .association_key
+        cmp     byte [file_info_open], 0
+        jne     .info_key
         mov     dword [last_click_row], -1
         cmp     edx, 0x01               ; Esc
         je      .exit
@@ -274,6 +280,8 @@ start:
         je      .open
         cmp     qword [picker_pid], 0
         jne     .key
+        cmp     edx, 0x44               ; F10
+        je      .file_info
         cmp     edx, 0x42              ; F8
         je      .choose_handler
         cmp     edx, 0x3e               ; F4
@@ -303,6 +311,15 @@ start:
         jmp     .paint
 .association_key:
         call    association_key
+        jmp     .paint
+.file_info:
+        call    selected_path
+        test    rax,rax
+        jz      .paint
+        call    begin_file_info
+        jmp     .paint
+.info_key:
+        call    file_info_key
         jmp     .paint
 .open:
         call    open_selection
@@ -334,6 +351,8 @@ start:
         jne     .key
         cmp     byte [assoc_choosing], 0
         jne     .association_click
+        cmp     byte [file_info_open], 0
+        jne     .key
         cmp     byte [show_preview], 0
         jne     .key
         mov     ecx, eax                ; packed client position
@@ -720,6 +739,7 @@ refresh_physical_volumes:
         mov     [physical_volumes], r8d
         mov     byte [prompt_mode], 0
         mov     byte [assoc_choosing], 0
+        mov     byte [file_info_open], 0
         mov     dword [last_click_row], -1
         lea     rsi, [directory]
         call    temporary_volume_id
@@ -1192,6 +1212,11 @@ paint:
         mov     eax, COLOR_BACK
         mov     ecx, CLIENT_W * CLIENT_H
         rep     stosd
+        cmp     byte [file_info_open], 0
+        je      .check_association
+        call    paint_file_info
+        jmp     .blit
+.check_association:
         cmp     byte [prompt_mode], 0
         jne     .main_view
         cmp     byte [assoc_choosing], 0
@@ -1459,6 +1484,7 @@ include '../common/file-association-config.inc'
 include '../common/fileio.inc'
 include '../common/ini-edit.inc'
 include 'association-dialog.inc'
+include 'file-info-dialog.inc'
 folder_title db 'Choose folder'
 .end:
 text_folder_keys db 'ENTER Open folder    F4 Choose this folder    F6 Change volume    ESC Cancel',0
@@ -1472,7 +1498,7 @@ text_read_error   db 'Could not read this path.', 0
 text_long_path    db 'Path is too long.', 0
 text_empty_dir    db 'Empty folder.', 0
 text_empty_file   db 'Empty file.', 0
-text_browse_keys  db 'UP/DOWN Select   LEFT/RIGHT Page   ENTER Open   BACKSPACE Parent   ESC Exit', 0
+text_browse_keys  db 'UP/DOWN Select   LEFT/RIGHT Page   ENTER Open   BACKSPACE Parent   F10 Info', 0
 text_preview_keys db 'LEFT/RIGHT or PGUP/PGDN Page   HOME/END   BACKSPACE Folder   ESC Exit', 0
 text_offset       db 'Offset 0x'
 text_offset_end:

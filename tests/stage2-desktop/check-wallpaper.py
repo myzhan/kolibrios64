@@ -8,8 +8,7 @@ byte for byte by WALLPAPER_SHA256 below, mirrored as big-endian qword
 constants in kernel/desktop/wallpaper.inc (the user/chip8/api.inc ROM
 digest convention).
 
-The probe truth build/desktop-wallpaper/wallpaper-probes.json (the
-build/user-chip8/ibm-probes.json organisation) is re-derived here by an
+The checked-in wallpaper-probes.json is re-derived here by an
 INDEPENDENT third PNG decoder written from the PNG spec, sharing no
 code with tools/gen-wallpaper.py: every probe coordinate, the palette
 and both histograms must match the JSON exactly.
@@ -29,8 +28,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ASSET = ROOT / "kernel" / "desktop" / "assets" / "wallpaper.bgrx"
 INC = ROOT / "kernel" / "desktop" / "wallpaper.inc"
-PROBES_JSON = ROOT / "build" / "desktop-wallpaper" / "wallpaper-probes.json"
-SRC = ROOT.parent / "kolibrios" / "data" / "common" / "wallpapers" / "T_Home.png"
+FIXTURES = Path(__file__).with_name("fixtures")
+PROBES_JSON = FIXTURES / "wallpaper-probes.json"
+SRC = FIXTURES / "wallpaper-source.png"
 
 WALLPAPER_W, WALLPAPER_H = 1024, 768
 WALLPAPER_BYTES = 3145728
@@ -149,6 +149,8 @@ def main():
           palette[0] == PALETTE_IDX0)
 
     truth = json.loads(PROBES_JSON.read_text())
+    check('source PNG matches the frozen source digest',
+          hashlib.sha256(SRC.read_bytes()).hexdigest() == truth['source_sha256'])
     check('probe JSON asset_sha256 matches the frozen digest',
           truth['asset_sha256'] == WALLPAPER_SHA256)
     check('probe JSON asset_size is 3145728',

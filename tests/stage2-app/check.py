@@ -430,7 +430,7 @@ class Assembler:
 
 def find_assembler(root, explicit_fasm2):
     """Locate fasmg and the fasm2 include directory."""
-    fasm2_dir = Path(explicit_fasm2) if explicit_fasm2 else (root / '..' / 'fasm2').resolve()
+    fasm2_dir = Path(explicit_fasm2 or os.environ.get('FASM2_DIR') or (root.parent / 'fasm2')).resolve()
     candidates = []
     if os.environ.get('FASMG'):
         candidates.append(Path(os.environ['FASMG']))
@@ -2489,8 +2489,11 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             shutil.copy2(root / 'build' / 'user-fsprobe' / 'fsprobe.bin',
                          tree / 'build' / 'user-fsprobe' / 'fsprobe.bin')
             (tree / 'build' / 'user-chip8').mkdir(parents=True)
-            shutil.copy2(root / 'build' / 'user-chip8' / 'chip8.bin',
-                         tree / 'build' / 'user-chip8' / 'chip8.bin')
+            for artifact in ('chip8.bin', 'ibm-probes.json', 'ibm-expected-frame.bin',
+                             'tetris-int-probes.json', 'tetris-int-frame-20.bin',
+                             'tetris-int-frame-71-key.bin', 'tetris-int-frame-71-nokey.bin'):
+                shutil.copy2(root / 'build' / 'user-chip8' / artifact,
+                             tree / 'build' / 'user-chip8' / artifact)
             (tree / 'build' / 'fs-v1').mkdir(parents=True)
             for img in ('disk.img', 'disk-big.img', 'disk-app.img'):
                 shutil.copy2(root / 'build' / 'fs-v1' / img,

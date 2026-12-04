@@ -32,17 +32,17 @@ jobs:
           ref: 0253b7f7abf443a28cbdda1d5bcbde6fe7306ee5
           path: .ci-fasm2
           persist-credentials: false
-      - name: Install QEMU
+      - name: Install QEMU and image verification tools
         if: matrix.suite == 'qemu'
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y qemu-system-x86
+          sudo apt-get install --no-install-recommends -y qemu-system-x86 python3-pil
       - name: Build the release image
         env:
           K64_NATIVE_TEST: ${{ matrix.suite == 'qemu' && '1' || '0' }}
         run: ./build_fasm2.sh
       - name: Run regression checks
-        run: bash tools/check-ci.sh "$SUITE"
+        run: PATH="/usr/bin:$PATH" bash tools/check-ci.sh "$SUITE"
         env:
           SUITE: ${{ matrix.suite }}
       - name: Package the tested image and checksum

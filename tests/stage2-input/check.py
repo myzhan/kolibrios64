@@ -504,7 +504,7 @@ class Assembler:
 
 def find_assembler(root, explicit_fasm2):
     """Locate fasmg and the fasm2 include directory."""
-    fasm2_dir = Path(explicit_fasm2) if explicit_fasm2 else (root / '..' / 'fasm2').resolve()
+    fasm2_dir = Path(explicit_fasm2 or os.environ.get('FASM2_DIR') or (root.parent / 'fasm2')).resolve()
     candidates = []
     if os.environ.get('FASMG'):
         candidates.append(Path(os.environ['FASMG']))

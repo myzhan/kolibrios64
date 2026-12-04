@@ -33,6 +33,8 @@ app_h_net_config:
         call    net_config_apply
         mov     byte [net_dhcp_dns_fixed], 0
         mov     byte [net_dhcp_auto], 0
+        mov     qword [net_dhcp_expiry], 0
+        mov     dword [net_dhcp_lease], 0
         mov     byte [net_dhcp_state], DHCP_IDLE
         xor     eax, eax
         jmp     .signed

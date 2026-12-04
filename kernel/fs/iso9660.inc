@@ -739,7 +739,6 @@ fs_iso_copy_directory:
         jnz     .subdirectory
         lea     rdx,[r12+ISO_TREE_FRAME+iso_tree_path]
         mov     r8d,r14d
-        xor     r9d,r9d
         call    fs_copy_resolved
         test    eax,eax
         jz      .next

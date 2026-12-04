@@ -19,13 +19,40 @@ run_check() {
     fi
 }
 
+wait_host_slot() {
+    local index
+    while :; do
+        for index in "${!pending[@]}"; do
+            if ! kill -0 "${pending[index]}" 2>/dev/null; then
+                wait "${pending[index]}" || status=1
+                unset 'pending[index]'
+                return
+            fi
+        done
+        sleep 0.1
+    done
+}
+
 case ${1:-} in
     host)
+        run_check chip8_model python3 tests/stage2-app/chip8_model.py
+        pending=()
         for check in tests/stage2-*/check.py; do
             suite=$(basename "$(dirname "$check")")
-            run_check "$suite" python3 "$check" --out "$art/$suite"
+            (
+                status=0
+                run_check "$suite" python3 "$check" --out "$art/$suite"
+                exit "$status"
+            ) &
+            pending+=("$!")
+            if (( ${#pending[@]} == 4 )); then
+                wait_host_slot
+            fi
         done
-        for check in tests/stage2-app/chip8_model.py tests/stage2-blk/virtqueue_model.py \
+        for pid in "${pending[@]}"; do
+            wait "$pid" || status=1
+        done
+        for check in tests/stage2-blk/virtqueue_model.py \
                      tests/stage2-fs/fat32_model.py tests/stage2-desktop/check-wallpaper.py \
                      tests/stage2-fb/check-gui-judge.py tools/test-boot-contract-checker.py; do
             run_check "$(basename "$check" .py)" python3 "$check"
@@ -60,6 +87,11 @@ case ${1:-} in
         cp build/native-test/disk.img "$art/native/disk.img"
         run_check native python3 tests/stage2-desktop/check-native.py "$art/native" \
             "$art/native/disk.img" --boot-bin-dir "$bin"
+        mkdir -p "$art/native-directory-copy"
+        cp build/native-test/disk.img "$art/native-directory-copy/disk.img"
+        run_check native-directory-copy python3 tests/stage2-desktop/check-native.py \
+            "$art/native-directory-copy" "$art/native-directory-copy/disk.img" \
+            --boot-bin-dir "$bin" --directory-copy
         run_check serial python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin"
         run_check serial-terminal python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --terminal
         run_check thermals python3 tests/stage2-cpu/check-thermal.py
@@ -89,6 +121,7 @@ case ${1:-} in
         run_check sntp python3 tests/stage2-desktop/check-network.py "$art/sntp" --bin-dir "$bin" --sntp
         run_check dhcp python3 tests/stage2-desktop/check-network.py "$art/dhcp" --bin-dir "$bin" --dhcp
         run_check dhcp-boot python3 tests/stage2-desktop/check-dhcp-boot.py --bin-dir "$bin"
+        run_check dhcp-renew python3 tests/stage2-desktop/check-dhcp-renew.py --bin-dir "$bin"
         run_check ftpd python3 tests/stage2-desktop/check-ftpd.py "$art/ftpd" --bin-dir "$bin"
         run_check rtl8139-cplus python3 tests/stage2-desktop/check-network.py "$art/rtl8139-cplus" --bin-dir "$bin" --nic rtl8139 --config
         run_check tulip python3 tests/stage2-desktop/check-network.py "$art/tulip" --bin-dir "$bin" --nic tulip --config

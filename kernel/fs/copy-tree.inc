@@ -45,7 +45,6 @@ fs_move_between_volumes:
         mov     rcx, r12
         mov     rdx, r13
         mov     r8d, r14d
-        mov     r9d, 1
         call    fs_copy_path
         test    eax, eax
         jnz     .out
@@ -233,13 +232,8 @@ fs_copy_directory:
         test    eax, eax
         jnz     .discard
         call    fs_prepare_entry
-        mov     al, [rsp + 32 + 11]
-        mov     [fs_write_entry + 11], al
-        cmp     byte [fs_tree_mode], TREE_MOVE
-        jne     .link
         lea     rcx, [rsp + 32]
         call    fs_copy_entry_metadata
-.link:
         mov     [fs_write_entry + 26], r14w
         shr     r14d, 16
         mov     [fs_write_entry + 20], r14w

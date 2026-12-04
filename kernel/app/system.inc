@@ -380,6 +380,9 @@ app_h_system:
         jmp     .out
 .dhcp_status:
         movzx   eax, byte [net_dhcp_state]
+        mov     edx, DHCP_BOUND
+        cmp     eax, DHCP_RENEW
+        cmovae  eax, edx
         xor     edx, edx
         cmp     eax, DHCP_BOUND
         cmove   edx, [net_dhcp_lease]
