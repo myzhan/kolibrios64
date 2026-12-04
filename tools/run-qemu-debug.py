@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Reusable QEMU boot-debug workflow for kolibrios64 (Darwin arm64, TCG).
 
-Builds with build_fasm2.sh into a private per-session artifact directory,
-assembles an ESP (EFI/BOOT/BOOTX64.EFI, EFI/KERNEL64.BIN, startup.nsh) and
-starts QEMU with the repository OVMF.fd, a vvfat ESP, COM1 captured to
-serial.log and a gdbstub bound to 127.0.0.1 only.
+Builds with build_fasm2.sh and starts QEMU with the repository OVMF.fd
+and COM1 captured to serial.log. Debug sessions build a private ESP
+and bind the gdbstub to 127.0.0.1.
 
 Modes:
+  --desktop      boot build/fasm2/KolibriOS64.img, the same image used by Ventoy.
+                 An explicit --disk selects a writable development/test disk.
   default        debug mode: QEMU starts frozen (-S); attach lldb or gdb,
                  set a hardware breakpoint at the kernel entry VA (computed
                  from KERNEL64.BIN header offset 8 of THIS build) and
@@ -64,7 +65,7 @@ Modes:
                  after the terminal marker the blk counters plus both
                  512-byte guest test buffers are read through the
                  gdbstub and compared byte for byte against the image
-                 sectors (LBA0 BPB and the LBA101 ROM pattern); the
+                 sectors (LBA0 BPB and the LBA1123 ROM pattern); the
                  evidence stays in blk-evidence.log in the artifact
                  directory.
                  FS-v1 M2 appends the twelfth marker K64-FS-OK between
@@ -99,8 +100,7 @@ Modes:
                  video_fb_state is read through the gdbstub as geometry
                  evidence. Used with a loader built with GOP_MAX_MODES=0.
 
-Nothing outside the artifact directory is written; build.sh, build_fasm2.sh
-and the kernel/loader sources are never modified. QEMU runs in its own
+Build outputs go under build/, and emulator artifacts go in the artifact directory. QEMU runs in its own
 session and is killed on exit/interrupt, so no stray process survives.
 
 Minimum kernel CPU features: long mode (x86_64), NX (EFER.NXE) and POPCNT.
@@ -123,6 +123,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import select
 import shutil
 import signal
@@ -615,12 +616,11 @@ INPUT_FORENSIC_SYMBOLS = (("input_test_mouse_last", 8),
 # MARKERS / COUNTER_SYMBOLS / EXPECTED_COUNTERS on purpose: the frozen
 # ten-marker judge fixtures (tests/stage2-fb/check-gui-judge.py) stay
 # untouched; judge() asserts the blk verdict only when blk= is passed.
-# The image hash is the frozen task-130 build-fat16-image.py output.
+# The image hash is the frozen task-130 build-fat32-image.py output.
 BLK_OK_MARKER = "K64-BLK-OK"
-BLK_IMAGE_SHA256 = ("e9e83dad3f6d5193ac15c7a35834cc51"
-                    "90ca34e978b537d80be9fa9beb7bc42b")
-BLK_TEST_DATA_LBA = 101
-BLK_TEST_CAPACITY = 16384
+BLK_IMAGE_SHA256 = "782754247ae09745afa98c98c3e3c81283c5288cd0f43d596758577128b4fe16"
+BLK_TEST_DATA_LBA = 1123
+BLK_TEST_CAPACITY = 69632
 BLK_TEST_READS = 7
 BLK_COUNTER_SYMBOLS = (("blk_test_mask", 8), ("blk_test_reads", 8),
                        ("blk_capacity", 8), ("blk_ready", 8),
@@ -637,27 +637,27 @@ BLK_DIAG_SYMBOLS = (("blk_iobase", 8), ("blk_pci_addr", 8),
 # block: the frozen ten-marker judge fixtures stay untouched; judge()
 # asserts the fs verdict only when fs= is passed (--fs). The foundation
 # runs fs_init/fs_selftest unconditionally after the blk leg, so the
-# blk_test_reads total now includes the fs init chunks (1 BPB + 4 FAT)
-# and every fs single-sector cache miss: 7 + 5 + 22 = 34 on the plain
-# image, 7 + 5 + 46 = 58 on the BIG.BIN image (the stage2-fs gate mirror
-# derives the same totals sector for sector).
+# blk_test_reads total includes the FS init chunks (1 BPB + 68 FAT)
+# and every FS single-sector cache miss: 7 + 69 + 22 = 98 on the plain
+# image and 7 + 69 + 46 = 122 on the BIG.BIN image.
 FS_OK_MARKER = "K64-FS-OK"
-FS_IMAGE_SHA256 = ("e9e83dad3f6d5193ac15c7a35834cc51"
-                   "90ca34e978b537d80be9fa9beb7bc42b")
-FS_BIG_IMAGE_SHA256 = ("a810280509cd05f67dce37dc46e67cbf"
-                       "eb2e9432b73a105108f9a2d298500543")
+FS_IMAGE_SHA256 = BLK_IMAGE_SHA256
+FS_BIG_IMAGE_SHA256 = "237f7f4d713e104e3d488daecbdfdfc8732e13564d90efddd6edc96b21b47c7d"
 FS_TEST_IBM_SIZE = 132
 FS_TEST_TETRIS_SIZE = 494
 FS_TEST_BIG_SIZE = 8229
-FS_TEST_CLUSTERS = 8143
+FS_TEST_CLUSTERS = 68512
+FS_ROMS_LBA = 1121
+FS_PROGRAMS_LBA = 1122
+FS_BIG_DATA_LBA = 1125
 FS_TEST_READS = 24
 FS_TEST_READS_BIG = 48
-FS_INIT_BLK_CHUNKS = 5
+FS_INIT_BLK_CHUNKS = 69
 FS_MISS_PLAIN = 22
 FS_MISS_BIG = 46
 BLK_TEST_READS_FS = BLK_TEST_READS + FS_INIT_BLK_CHUNKS + FS_MISS_PLAIN
 BLK_TEST_READS_FS_BIG = BLK_TEST_READS + FS_INIT_BLK_CHUNKS + FS_MISS_BIG
-# the frozen BIG.BIN payload formula of tools/build-fat16-image.py
+# the frozen BIG.BIN payload formula of tools/build-fat32-image.py
 FS_BIG_DATA = bytes(((i * 7 + 3) & 0xFF) for i in range(FS_TEST_BIG_SIZE))
 FS_COUNTER_SYMBOLS = (("fs_test_mask", 8), ("fs_test_reads", 8),
                       ("fs_test_big_present", 8), ("fs_ready", 8),
@@ -668,12 +668,12 @@ FS_COUNTER_SYMBOLS = (("fs_test_mask", 8), ("fs_test_reads", 8),
                       ("fs_test_dirents", 96),
                       ("fs_test_stat", 64))
 # the ROM source files the guest buffers are compared against, plus the
-# cluster-2 LBA of each file on the frozen geometry (IBM cluster 4 =
-# LBA 101, TETRIS1 cluster 5 = LBA 103)
+# first-sector LBA of each file on the frozen geometry (IBM cluster 4 =
+# LBA 1123, TETRIS1 cluster 5 = LBA 1124)
 FS_ROM_SOURCES = (("ibm", "user/chip8/roms/ibm.ch8",
-                   FS_TEST_IBM_SIZE, 101, "fs_test_ibm_buf"),
+                   FS_TEST_IBM_SIZE, BLK_TEST_DATA_LBA, "fs_test_ibm_buf"),
                   ("tetris", "user/chip8/roms/tetris1.ch8",
-                   FS_TEST_TETRIS_SIZE, 103, "fs_test_tetris_buf"))
+                   FS_TEST_TETRIS_SIZE, BLK_TEST_DATA_LBA + 1, "fs_test_tetris_buf"))
 
 # FS-v1 M3: the thirteenth OK marker and its evidence symbols. Kept OUT
 # of MARKERS / COUNTER_SYMBOLS / EXPECTED_COUNTERS exactly like the M1/M2
@@ -720,8 +720,7 @@ FSYS_GUEST_DIRENTS = (704, 256)
 # so the restored fs/blk finals are the plain ones (24 / 34).
 APP_OK_MARKER = "K64-APP-OK"
 APP_SKIP_MARKER = "K64-APP-SKIP"
-APP_IMAGE_SHA256 = ("a846e27f77057ab5a31c83dcc2894818"
-                    "e550d5bcc8876c3337ea07a5ac7090b3")
+APP_IMAGE_SHA256 = "372c68896fc6ad9d94a97123ae42f85eb914b84619431471026b84bbff2e7a9c"
 APP_TABLE_BUDGET = 3
 APP_LAUNCH_PAGES = 516
 APP_PROGRAM_SIZE = 3315
@@ -830,11 +829,13 @@ def on_signal(signum, frame):
     sys.exit(128 + signum)
 
 
-def build(art):
-    bin_dir = os.path.join(art, "bin")
+def build(art, *, packaged_desktop=False):
+    bin_dir = os.path.join(REPO, "build", "fasm2") if packaged_desktop else os.path.join(art, "bin")
     os.makedirs(bin_dir, exist_ok=True)
-    r = subprocess.run(["sh", os.path.join(REPO, "build_fasm2.sh")],
-                       env=dict(os.environ, OUTDIR=bin_dir), cwd=REPO)
+    command = ["sh", os.path.join(REPO, "build_fasm2.sh")]
+    if not packaged_desktop:
+        command.append("--no-image")
+    r = subprocess.run(command, env=dict(os.environ, OUTDIR=bin_dir), cwd=REPO)
     if r.returncode != 0:
         print(f"run-qemu-debug: build_fasm2.sh failed (exit {r.returncode})",
               file=sys.stderr)
@@ -865,19 +866,25 @@ def entry_va(bin_path):
 def make_esp(art, bin_dir):
     esp = os.path.join(art, "esp")
     os.makedirs(os.path.join(esp, "EFI", "BOOT"), exist_ok=True)
-    # a stale OVMF NvVars from a SIGTERM'd session can trap the next
-    # boot in a UEFI shell clear-screen loop; always start clean
-    try:
-        os.remove(os.path.join(esp, "NvVars"))
-    except FileNotFoundError:
-        pass
     shutil.copyfile(os.path.join(bin_dir, "BOOTX64.EFI"),
                     os.path.join(esp, "EFI", "BOOT", "BOOTX64.EFI"))
     shutil.copyfile(os.path.join(bin_dir, "KERNEL64.BIN"),
                     os.path.join(esp, "EFI", "KERNEL64.BIN"))
-    with open(os.path.join(esp, "startup.nsh"), "w", encoding="ascii") as f:
-        f.write("fs0:\\EFI\\BOOT\\BOOTX64.EFI\n")
     return esp
+
+
+def esp_drive(esp):
+    """Create a fresh raw EFI system partition with the staged boot files."""
+    builder = runpy.run_path(os.path.join(REPO, "tools", "build-fat32-image.py"))
+    paths = ("EFI/BOOT/BOOTX64.EFI", "EFI/KERNEL64.BIN", "EFI/RAMDISK.IMG")
+    manifest = {}
+    for path in paths:
+        host = os.path.join(esp, path)
+        if os.path.isfile(host):
+            manifest["/" + path] = os.path.abspath(host)
+    image = os.path.abspath(esp) + ".img"
+    builder["write_efi_disk"](image, manifest)
+    return f"file={image},format=raw"
 
 
 def gen_symbols(art, bin_dir):
@@ -1080,7 +1087,7 @@ def collect_blk_evidence(args, art, counter_addrs):
     """FS-v1 M1 evidence: the blk counters plus both 512-byte guest test
     buffers, read through the gdbstub while the halted kernel still
     lives, compared byte for byte against the matching disk.img sectors
-    (LBA0 BPB and the LBA101 ROM pattern). Returns a verdict dict for
+    (LBA0 BPB and the LBA1123 ROM pattern). Returns a verdict dict for
     judge(); every read failure is recorded, never silently skipped.
     blk-evidence.log stays in the artifact directory as evidence.
     """
@@ -1236,7 +1243,7 @@ def collect_fs_evidence(args, art, counter_addrs):
         if not ok:
             ev["errors"].append(f"{bufname} vs {rel} / image LBA {lba}")
     # BIG.BIN leg: on the big image the 8229 payload bytes must match
-    # the formula and the contiguous cluster 6..14 span (LBA 105..122),
+    # the formula and the contiguous cluster 7..23 span (LBA 1125..1141),
     # the buffer tail stays zero; on the plain image the whole buffer
     # was never written and must be all zero
     big = ev.get("fs_test_big_buf")
@@ -1244,7 +1251,7 @@ def collect_fs_evidence(args, art, counter_addrs):
         ok = (big is not None and image is not None
               and big[:FS_TEST_BIG_SIZE] == FS_BIG_DATA
               and big[:FS_TEST_BIG_SIZE] ==
-              image[105 * 512:105 * 512 + FS_TEST_BIG_SIZE]
+              image[FS_BIG_DATA_LBA * 512:][:FS_TEST_BIG_SIZE]
               and big[FS_TEST_BIG_SIZE:] ==
               b"\x00" * (9216 - FS_TEST_BIG_SIZE))
         ev["big_match"] = ok
@@ -1283,14 +1290,14 @@ def collect_fs_evidence(args, art, counter_addrs):
     # bytes 32..63 keep the TETRIS1 entry and 64..96 stay zero
     dirents = ev.get("fs_test_dirents")
     if dirents is not None and image is not None:
-        ibm_ent = fs_dirent(image, 97, 2)     # /ROMS slot 2: IBM.CH8
-        tetris_ent = fs_dirent(image, 97, 3)  # /ROMS slot 3: TETRIS1.CH8
+        ibm_ent = fs_dirent(image, FS_ROMS_LBA, 2)     # /ROMS slot 2: IBM.CH8
+        tetris_ent = fs_dirent(image, FS_ROMS_LBA, 3)  # /ROMS slot 3: TETRIS1.CH8
         if ev.get("expect_big"):
-            big_ent = fs_dirent(image, 99, 2)  # /PROGRAMS slot 2: BIG.BIN
+            big_ent = fs_dirent(image, FS_PROGRAMS_LBA, 2)  # /PROGRAMS slot 2: BIG.BIN
             want = big_ent + tetris_ent + b"\x00" * 32
         elif ev.get("expect_app"):
             # APP-v1 third state: leg 4 (10) leaves the CHIP8.BIN entry
-            chip8_ent = fs_dirent(image, 99, 2)  # /PROGRAMS slot 2
+            chip8_ent = fs_dirent(image, FS_PROGRAMS_LBA, 2)  # /PROGRAMS slot 2
             want = chip8_ent + tetris_ent + b"\x00" * 32
         else:
             want = ibm_ent + tetris_ent + b"\x00" * 32
@@ -1334,7 +1341,7 @@ def collect_fsprobe_evidence(args, art, counter_addrs):
     gdbstub while the halted kernel still lives. The guest page is
     supervisor-readable through the shared page tables: the IBM.CH8
     landing buffer is compared byte for byte against the ROM source and
-    image LBA 101, the stat buffer against size 132 / attr 1, the readdir
+    image LBA 1123, the stat buffer against size 132 / attr 1, the readdir
     buffer against the raw image /ROMS entries, and the four errno
     verdicts against the frozen K64 values. fsprobe-evidence.log stays
     in the artifact directory as evidence.
@@ -1426,12 +1433,12 @@ def collect_fsprobe_evidence(args, art, counter_addrs):
               and len(src) == FS_TEST_IBM_SIZE
               and buf[:FS_TEST_IBM_SIZE] == src
               and buf[:FS_TEST_IBM_SIZE] ==
-              image[101 * 512:101 * 512 + FS_TEST_IBM_SIZE]
+              image[BLK_TEST_DATA_LBA * 512:][:FS_TEST_IBM_SIZE]
               and buf[FS_TEST_IBM_SIZE:] ==
               b"\x00" * (size - FS_TEST_IBM_SIZE))
         ev["read_match"] = ok
         if not ok:
-            ev["errors"].append("guest read buffer vs ROM source / LBA 101")
+            ev["errors"].append("guest read buffer vs ROM source / LBA 1123")
         off, size = FSYS_GUEST_STATBUF
         want = struct.pack("<QI", FS_TEST_IBM_SIZE, 1) + b"\x00" * 52
         ev["stat_match"] = page[off:off + size] == want
@@ -1439,7 +1446,7 @@ def collect_fsprobe_evidence(args, art, counter_addrs):
             ev["errors"].append("guest stat buffer vs size 132 / attr 1")
         off, size = FSYS_GUEST_DIRENTS
         if image is not None:
-            want = (fs_dirent(image, 97, 2) + fs_dirent(image, 97, 3)
+            want = (fs_dirent(image, FS_ROMS_LBA, 2) + fs_dirent(image, FS_ROMS_LBA, 3)
                     + b"\x00" * (size - 64))
             ev["dirents_match"] = page[off:off + size] == want
             if not ev["dirents_match"]:
@@ -2331,10 +2338,10 @@ def judge(serial, debug, counters, early_exit, gui_mode="ok", ppm=None,
                 f"{name} = {got if got is None else hex(got)} "
                 f"(need {want:#x})")
         req(fs.get("ibm_match") is True,
-            "guest IBM.CH8 buffer == ROM source and image LBA 101 "
+            "guest IBM.CH8 buffer == ROM source and image LBA 1123 "
             "byte for byte")
         req(fs.get("tetris_match") is True,
-            "guest TETRIS1.CH8 buffer == ROM source and image LBA 103 "
+            "guest TETRIS1.CH8 buffer == ROM source and image LBA 1124 "
             "byte for byte")
         if expect_big:
             req(fs.get("big_match") is True,
@@ -2390,7 +2397,7 @@ def judge(serial, debug, counters, early_exit, gui_mode="ok", ppm=None,
             "guest mask/fail page head == the kernel evidence copy")
         req(fsprobe.get("read_match") is True,
             "guest IBM.CH8 landing buffer == ROM source and image "
-            "LBA 101 byte for byte")
+            "LBA 1123 byte for byte")
         req(fsprobe.get("stat_match") is True,
             "guest stat buffer == size 132 / attr 1 / zero reserved")
         req(fsprobe.get("dirents_match") is True,
@@ -2616,7 +2623,7 @@ def judge(serial, debug, counters, early_exit, gui_mode="ok", ppm=None,
     return ok, lines
 
 
-def qemu_argv(args, art, esp):
+def qemu_argv(args, art, esp, *, boot_drive=None):
     # the kernel needs long mode, NX and POPCNT; bare "qemu64" has no
     # POPCNT and the MM module would take #UD, hence the +popcnt default
     argv = [args.qemu,
@@ -2625,19 +2632,41 @@ def qemu_argv(args, art, esp):
             "-cpu", args.cpu,
             "-smp", "1",
             "-bios", os.path.join(REPO, "OVMF.fd"),
-            "-drive", f"driver=vvfat,rw=on,dir={esp}",
-            # FS-v1 M1: the transitional virtio-blk device is mandatory
-            # in the smoke matrix, there is no blk skip path; FS-v1 M2
-            # adds --disk to select the plain or BIG.BIN frozen image
-            "-drive", ("if=none,id=blk0,file=" + args.disk
-                       + ",format=raw"),
-            "-device", "virtio-blk-pci-transitional,drive=blk0",
-            "-nic", "none",
+            "-drive", boot_drive or esp_drive(esp)]
+    if args.disk is not None:
+        argv.extend(["-drive", f"if=none,id=blk0,file={args.disk},format=raw",
+                     "-device", "virtio-blk-pci-transitional,drive=blk0"])
+    argv.extend([
             "-display", args.display or ("cocoa,zoom-to-fit=on" if args.desktop else "none"),
             "-monitor", ("unix:" + os.path.join(art, "monitor.sock")
                          + ",server=on,wait=off"),
             "-serial", "file:" + os.path.join(art, "serial.log"),
-            "-no-reboot", "-no-shutdown"]
+            ])
+    if not args.desktop or getattr(args, "hold_power", False):
+        argv.extend(["-no-reboot", "-no-shutdown"])
+    pcm_audio = getattr(args, "pcm_audio", None)
+    pcm_device = getattr(args, "pcm_device", None)
+    if pcm_audio or pcm_device or (args.desktop and args.display != "none"):
+        audio_option = ""
+        if pcm_audio:
+            argv.extend(["-audiodev", pcm_audio + ",id=k64pcm"])
+            audio_option = ",audiodev=k64pcm"
+        if pcm_device == "hda":
+            argv.extend(["-device", "intel-hda,id=k64hda",
+                         "-device", "hda-output,bus=k64hda.0" + audio_option])
+        else:
+            argv.extend(["-device", "AC97" + audio_option])
+    if getattr(args, "speaker_audio", None):
+        argv.extend(["-audiodev", args.speaker_audio + ",id=k64speaker",
+                     "-machine", "pcspk-audiodev=k64speaker"])
+    if getattr(args, "network", False):
+        argv.extend(["-netdev", "user,id=knet,ipv6=off",
+                     "-device", "virtio-net-pci-non-transitional,netdev=knet"])
+    else:
+        argv.extend(["-nic", "none"])
+    rtc_base = getattr(args, "rtc_base", None)
+    if rtc_base:
+        argv.extend(["-rtc", f"base={rtc_base}"])
     if args.desktop:
         return argv + ["-vga", "none", "-device", "virtio-vga,xres=2048,yres=1536"]
     argv.extend(["-d", "int,guest_errors,cpu_reset",
@@ -3329,12 +3358,22 @@ def main():
                       help="boot the regular desktop with CHIP-8 and Files")
     ap.add_argument("--display",
                     help="QEMU display backend (desktop default: resizable Cocoa)")
+    ap.add_argument("--network", action="store_true",
+                    help="enable a VirtIO NIC with QEMU user networking in desktop mode")
+    ap.add_argument("--pcm-audio", metavar="BACKEND",
+                    help="route PCM output to a QEMU audio backend, e.g. coreaudio")
+    ap.add_argument("--pcm-device", choices=("ac97", "hda"),
+                    help="select an emulated PCM controller (desktop default: AC97)")
+    ap.add_argument("--speaker-audio", metavar="BACKEND",
+                    help="route the guest PC speaker to a QEMU audio backend, e.g. coreaudio")
+    ap.add_argument("--rtc-base",
+                    help="set QEMU RTC base, for example 2024-02-29T12:34:00")
     ap.add_argument("--gui-skip", action="store_true",
                     help="expect the non-fatal GUI skip path "
                          "(K64-GUI-SKIP) instead of K64-GUI-OK; no pixel "
                          "assertions, video_fb_state is read as evidence")
-    ap.add_argument("--mem", type=int, default=128,
-                    help="guest RAM in MiB (default 128)")
+    ap.add_argument("--mem", type=int,
+                    help="guest RAM in MiB (default 256 for desktop, 128 for diagnostics)")
     ap.add_argument("--port", type=int, default=1234,
                     help="gdbstub port on 127.0.0.1 (default 1234)")
     ap.add_argument("--timeout", type=float, default=120.0,
@@ -3347,10 +3386,7 @@ def main():
                     help="QEMU -cpu model (default qemu64,+popcnt: the "
                          "kernel needs long mode, NX and POPCNT)")
     ap.add_argument("--disk",
-                    default=os.path.join(REPO, "build", "fs-v1", "disk.img"),
-                    help="virtio-blk backing image (default "
-                         "build/fs-v1/disk.img; the BIG.BIN cross-cluster "
-                         "leg uses build/fs-v1/disk-big.img)")
+                    help="writable virtio-blk disk for desktop tests or diagnostics")
     ap.add_argument("--fs", action="store_true",
                     help="assert the FS-v1 M2 verdict: the twelfth marker "
                          "K64-FS-OK, the fs counters and the guest file "
@@ -3397,27 +3433,32 @@ def main():
                          "game2/exit2.ppm and assert the relaunch (runs 3 "
                          "/ exits 3, pixel-identical exit frames)")
     args = ap.parse_args()
+    if args.mem is None:
+        args.mem = 256 if args.desktop else 128
+    if args.network and not args.desktop:
+        ap.error("--network requires --desktop")
     if args.desktop and any((args.gui_skip, args.fs, args.fsprobe,
                              args.app, args.app_interactive, args.menu, args.five)):
         ap.error("--desktop cannot be combined with smoke diagnostics")
     if args.app_interactive:
         args.app = True
+    default_disk = os.path.join(REPO, "build", "fs-v1", "disk.img")
     if args.five:
         args.app = True
-        # the five-frame leg needs /PROGRAMS/CHIP8.BIN on the disk; the
-        # default plain image would ENOENT every click round
-        if args.disk == os.path.join(REPO, "build", "fs-v1", "disk.img"):
+        if args.disk in (None, default_disk):
             args.disk = os.path.join(REPO, "build", "fs-v1", "disk-app.img")
+    if not args.desktop and args.disk is None:
+        args.disk = default_disk
 
     if shutil.which(args.qemu) is None and not os.path.exists(args.qemu):
         print(f"run-qemu-debug: {args.qemu} not found", file=sys.stderr)
         sys.exit(1)
-    args.disk = os.path.abspath(args.disk)
-    default_disk = os.path.join(REPO, "build", "fs-v1", "disk.img")
-    desktop_default_disk = args.desktop and args.disk == default_disk
-    if not desktop_default_disk and not os.path.isfile(args.disk):
+    if args.disk is not None:
+        args.disk = os.path.abspath(args.disk)
+    packaged_desktop = args.desktop and args.disk is None
+    if args.disk not in (None, default_disk) and not os.path.isfile(args.disk):
         print(f"run-qemu-debug: {args.disk} missing; run "
-              "tools/build-fat16-image.py first (FS-v1 M1/M2)",
+              "tools/build-fat32-image.py first (FS-v1 M1/M2)",
               file=sys.stderr)
         sys.exit(1)
 
@@ -3443,12 +3484,12 @@ def main():
     print(f"run-qemu-debug: session artifacts: {art}")
 
     os.environ["K64_SMOKE_TEST"] = "0" if args.desktop else "1"
-    bin_dir = build(art)
-    esp = make_esp(art, bin_dir)
-    if desktop_default_disk:
-        args.disk = os.path.join(art, "disk-desktop.img")
-        shutil.copyfile(os.path.join(REPO, "build", "fs-v1", "disk-desktop.img"),
-                        args.disk)
+    bin_dir = build(art, packaged_desktop=packaged_desktop)
+    esp = None if packaged_desktop else make_esp(art, bin_dir)
+    boot_drive = None
+    if packaged_desktop:
+        image = os.path.join(bin_dir, "KolibriOS64.img")
+        boot_drive = f"file={image},format=raw,snapshot=on"
     if not args.desktop:
         va, off = entry_va(os.path.join(bin_dir, "KERNEL64.BIN"))
         elf = gen_symbols(art, bin_dir)
@@ -3471,7 +3512,7 @@ def main():
         for e in counter_errors:
             print("run-qemu-debug: WARNING: " + e, file=sys.stderr)
 
-    argv = qemu_argv(args, art, esp)
+    argv = qemu_argv(args, art, esp, boot_drive=boot_drive)
     print("run-qemu-debug: " + " ".join(argv))
 
     global _qemu_proc

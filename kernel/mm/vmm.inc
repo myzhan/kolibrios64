@@ -541,6 +541,7 @@ vmm_map_user_page:
         cmp     r15, rax
         jb      .permitted
         mov     rax, MM_USER_VA_LIMIT
+        mm_native_range_limit r15
         cmp     r15, rax
         jae     .permitted
         test    r13, MM_MAP_US
@@ -573,6 +574,24 @@ vmm_map_user_page:
         cmp     rax, rcx
         jne     .invalid
 .flags_ok:
+if defined K64_RUNTIME
+        mov     rax,MM_NATIVE_HEAP_BASE
+        cmp     r15,rax
+        jb      .owned_frame
+        mov     rax,MM_NATIVE_LIBRARY_BASE
+        cmp     r15,rax
+        jae     .library
+        mov     rax,MM_NATIVE_SHARED_LIMIT
+        cmp     r15,rax
+        jae     .invalid
+        test    r13,MM_MAP_RW
+        jz      .invalid
+        jmp     .owned_frame
+.library:
+        test    r13,MM_MAP_RW
+        jnz     .invalid
+.owned_frame:
+end if
 
         ; ownership: allocated by the public allocator and not pinned
         mov     rbx, r14
@@ -811,6 +830,7 @@ vmm_unmap_user_page:
         cmp     r12, rax
         jb      .permitted
         mov     rax, MM_USER_VA_LIMIT
+        mm_native_range_limit r12
         cmp     r12, rax
         jae     .permitted
         test    r12, MM_PAGE_SIZE-1

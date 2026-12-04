@@ -1,0 +1,429 @@
+; Native Unarchiver Unz.
+use64
+APP_BASE = 0x100400000
+org APP_BASE
+        db 'K64APP01'
+        dd 24, start - APP_BASE
+        dq 0
+
+include '../common/window.inc'
+include '../common/events.inc'
+
+SYS_OPEN = 4
+SYS_READ = 5
+SYS_CLOSE = 6
+SYS_SEEK = 7
+SYS_STAT = 8
+SYS_MUTATE = 11
+PATH_BYTES = 128
+CHUNK_BYTES = 4096
+MEMBER_LIMIT = 2048
+TAIL_BYTES = 65535 + 22
+ROWS = 12
+ROW_TOP = 76
+ROW_HEIGHT = 16
+CLI_TOKENS = PATH_BYTES / 2
+
+virtual at 0
+        member_offset rd 1
+        member_packed rd 1
+        member_size   rd 1
+        member_crc    rd 1
+        member_flags  rw 1
+        member_method rw 1
+        member_length rw 1
+        member_path_length rw 1
+        member_mode   rw 1
+        member_dir    db 1
+        member_selected db 1
+        member_zip64  db 1
+        member_name   rb PATH_BYTES
+        member_path   rb PATH_BYTES
+        align 8
+        MEMBER_BYTES = $
+end virtual
+
+virtual at 0x100600000
+frame        rd CLIENT_W * CLIENT_H
+members      rb MEMBER_LIMIT * MEMBER_BYTES
+tail         rb TAIL_BYTES
+header       rb 46
+zip64_record rb 56
+zip_extra    rb 65535
+zip_extra_len rd 1
+local_name   rb PATH_BYTES
+zip_input    rb CHUNK_BYTES
+zip_output   rb CHUNK_BYTES
+archive_path rb PATH_BYTES
+output_path  rb PATH_BYTES
+edit_path    rb PATH_BYTES
+target       rb PATH_BYTES
+short_text   rb 64
+size_text    rb 22
+stat_buffer  rb 64
+cli_text     rb PATH_BYTES
+cli_values   rq CLI_TOKENS
+cli_kinds    rb CLI_TOKENS
+cli_filters  rq CLI_TOKENS
+cli_count    rd 1
+filter_count rd 1
+archive_fd   rd 1
+dir_begin    rd 1
+dir_end      rd 1
+entry_count  rd 1
+selection    rd 1
+first_entry  rd 1
+edit_length  rd 1
+message      rq 1
+stream_at    rd 1
+stream_end   rd 1
+buffer_at    rd 1
+buffer_end   rd 1
+bytes_left   rd 1
+output_crc   rd 1
+edit_mode    db 1
+batch_hidden db 1
+filter_failed db 1
+output_explicit db 1
+inflate_storage
+end virtual
+
+start:
+        cld
+        mov     dword [archive_fd], -1
+        mov     word [output_path], '/'
+        cmp     byte [rdi], 0
+        je      .paint
+        cmp     byte [rdi], '/'
+        je      .check_path
+        cmp     word [rdi+1], ':/'
+        jne     .arguments
+.check_path:
+        push    rdi
+        lea     rsi, [stat_buffer]
+        mov     eax, SYS_STAT
+        syscall
+        pop     rdi
+        test    rax, rax
+        jnz     .arguments
+        mov     rsi, rdi
+        lea     rdi, [archive_path]
+        mov     ecx, PATH_BYTES-1
+        call    copy_bounded_text
+        jmp     .initial_archive
+.arguments:
+        call    unz_arguments
+        test    eax, eax
+        jnz     .usage
+        cmp     byte [archive_path], 0
+        je      .paint
+.initial_archive:
+        call    zip_open
+        test    eax, eax
+        jnz     .startup_failed
+        call    zip_filter_members
+        test    eax, eax
+        jnz     .missing_filter
+        cmp     byte [batch_hidden], 0
+        je      .paint
+        call    zip_extract_batch
+        test    eax, eax
+        setnz   al
+        movzx   edi, al
+        jmp     .terminate
+.usage:
+        mov     byte [archive_path], 0
+        mov     word [output_path], '/'
+        mov     byte [output_explicit], 0
+        mov     dword [filter_count], 0
+        mov     edi, 2
+        lea     rdx, [usage_text]
+        jmp     .startup_status
+.missing_filter:
+        lea     rdx, [missing_member]
+        mov     [message], rdx
+.startup_failed:
+        mov     edi, 1
+        mov     rdx, [message]
+.startup_status:
+        cmp     byte [batch_hidden], 0
+        jne     .terminate
+        mov     [message], rdx
+.paint:
+        call    unz_paint
+.wait:
+        mov     edi, EVENT_MASK
+        mov     rsi, EVENT_FOREVER
+        mov     eax, SYS_WAIT_EVENT
+        syscall
+        test    eax, EVENT_KEY
+        jnz     .key
+        mov     edi, POLL_CLIENT
+        mov     eax, SYS_POLL
+        syscall
+        cmp     byte [edit_mode], 0
+        jne     .wait
+        test    edx, POLL_PRESS
+        jz      .wait
+        shr     eax, 16
+        sub     eax, ROW_TOP
+        cmp     eax, ROWS * ROW_HEIGHT
+        jae     .wait
+        shr     eax, 4
+        add     eax, [first_entry]
+        cmp     eax, [entry_count]
+        jae     .wait
+        jmp     .select
+.key:
+        mov     eax, SYS_READ_KEY
+        syscall
+        test    edx, 0x80
+        jnz     .wait
+        cmp     byte [edit_mode], 0
+        jne     .edit
+        cmp     edx, 1
+        je      .exit
+        cmp     edx, 0x3d              ; F3
+        je      .archive
+        cmp     edx, 0x3e              ; F4
+        je      .destination
+        cmp     dword [entry_count], 0
+        je      .wait
+        cmp     edx, 0x3c              ; F2
+        je      .extract
+        cmp     edx, 0x1c
+        je      .extract
+        cmp     edx, 0x3f              ; F5
+        je      .extract_all
+        mov     eax, [selection]
+        cmp     edx, 0x148
+        je      .up
+        cmp     edx, 0x150
+        je      .down
+        cmp     edx, 0x149
+        je      .page_up
+        cmp     edx, 0x151
+        jne     .wait
+        add     eax, ROWS - 1
+        jmp     .select
+.page_up:
+        sub     eax, ROWS - 1
+        jmp     .select
+.up:
+        dec     eax
+        jmp     .select
+.down:
+        inc     eax
+.select:
+        xor     edx, edx
+        test    eax, eax
+        cmovs   eax, edx
+        mov     edx, [entry_count]
+        dec     edx
+        cmp     eax, edx
+        cmova   eax, edx
+        mov     [selection], eax
+        mov     edx, [first_entry]
+        cmp     eax, edx
+        cmovb   edx, eax
+        lea     ecx, [rdx + ROWS]
+        sub     eax, ROWS - 1
+        cmp     [selection], ecx
+        cmovae  edx, eax
+        mov     [first_entry], edx
+        jmp     .paint
+.archive:
+        mov     byte [edit_mode], 1
+        jmp     .prompt
+.destination:
+        mov     byte [edit_mode], 2
+.prompt:
+        mov     byte [edit_path], 0
+        mov     dword [edit_length], 0
+        jmp     .paint
+.edit:
+        cmp     edx, 1
+        je      .dismiss
+        cmp     edx, 0x1c
+        je      .submit
+        mov     ecx, [edit_length]
+        cmp     edx, 0x0e
+        je      .erase
+        cmp     al, 32
+        jb      .wait
+        cmp     al, 126
+        ja      .wait
+        cmp     ecx, PATH_BYTES - 1
+        jae     .wait
+        lea     rdi, [edit_path]
+        mov     [rdi + rcx], al
+        inc     ecx
+        jmp     .changed
+.erase:
+        test    ecx, ecx
+        jz      .wait
+        dec     ecx
+.changed:
+        lea     rdi, [edit_path]
+        mov     byte [rdi + rcx], 0
+        mov     [edit_length], ecx
+        jmp     .paint
+.submit:
+        lea     rsi, [edit_path]
+        lea     rdi, [archive_path]
+        cmp     byte [edit_mode], 1
+        je      .open
+        lea     rdi, [output_path]
+        mov     ecx, PATH_BYTES - 1
+        call    copy_bounded_text
+        test    eax, eax
+        setnz   [output_explicit]
+        jnz     .destination_ready
+        call    zip_default_output
+.destination_ready:
+        mov     qword [message], 0
+        jmp     .dismiss
+.open:
+        mov     ecx, PATH_BYTES - 1
+        call    copy_bounded_text
+        mov     dword [filter_count], 0
+        mov     byte [filter_failed], 0
+        call    zip_open
+.dismiss:
+        mov     byte [edit_mode], 0
+        jmp     .paint
+.extract:
+        mov     eax, [selection]
+        call    member_at
+        call    zip_extract
+        jmp     .result
+.extract_all:
+        call    zip_extract_batch
+.result:
+        lea     rdx, [extract_ok]
+        lea     rcx, [extract_failed]
+        test    eax, eax
+        cmovnz  rdx, rcx
+        mov     [message], rdx
+        jmp     .paint
+.exit:
+        xor     edi, edi
+.terminate:
+        mov     eax, SYS_EXIT
+        syscall
+        ud2
+
+unz_paint:
+        mov     eax, COLOR_BACK
+        call    clear_canvas
+        canvas_box 0, 0, CLIENT_W, 63, COLOR_PANEL
+        canvas_text 12, 8, COLOR_TITLE, archive_label
+        lea     rsi, [archive_path]
+        mov     edi, 60
+        mov     r14d, 8
+        call    .path
+        canvas_text 12, 34, COLOR_TITLE, output_label
+        lea     rsi, [output_path]
+        mov     edi, 60
+        mov     r14d, 34
+        call    .path
+        mov     r12d, [first_entry]
+        mov     r14d, ROW_TOP
+.row:
+        cmp     r12d, [entry_count]
+        jae     .foot
+        cmp     r12d, [selection]
+        jne     .text
+        canvas_box 8, r14d, 624, ROW_HEIGHT, COLOR_SELECTED
+.text:
+        mov     eax, r12d
+        call    member_at
+        lea     rsi, [rbp + member_path]
+        lea     rdi, [short_text]
+        mov     ecx, 55
+        call    copy_bounded_text
+        ; Truncate on a character boundary if the next source byte
+        ; would complete a glyph cut off by the byte budget.
+.short_name:
+        movzx   edx, byte [rsi + rax]
+        xor     edx, 0x80
+        cmp     edx, 0x40
+        jae     .name_ready
+        dec     eax
+        jmp     .short_name
+.name_ready:
+        mov     byte [rdi + rax], 0
+        canvas_text 12, r14d, COLOR_TEXT, short_text
+        cmp     byte [rbp + member_selected], 0
+        je      .size
+        canvas_text 486, r14d, COLOR_TITLE, filter_mark
+.size:
+        mov     eax, [rbp + member_size]
+        lea     rdi, [size_text]
+        call    format_decimal
+        canvas_text 503, r14d, COLOR_MUTED, size_text
+        add     r14d, ROW_HEIGHT
+        inc     r12d
+        cmp     r14d, ROW_TOP + ROWS * ROW_HEIGHT
+        jb      .row
+.foot:
+        cmp     byte [edit_mode], 0
+        jne     .edit_line
+        mov     rcx, [message]
+        test    rcx, rcx
+        jz      .help
+        mov     edi, 12
+        mov     esi, 274
+        mov     edx, COLOR_TEXT
+        call    draw_text
+.help:
+        canvas_text 12, 300, COLOR_MUTED, help_text
+        jmp     present_canvas
+.edit_line:
+        lea     rcx, [archive_prompt]
+        lea     rax, [output_prompt]
+        cmp     byte [edit_mode], 2
+        cmove   rcx, rax
+        mov     edi, 12
+        mov     esi, 274
+        mov     edx, COLOR_TITLE
+        call    draw_text
+        lea     rsi, [edit_path]
+        mov     edi, 12
+        mov     r14d, 300
+        call    .path
+        jmp     present_canvas
+.path:
+        push    rdi
+        lea     rdi, [short_text]
+        mov     ecx, 63
+        call    copy_bounded_text
+        pop     rdi
+        mov     esi, r14d
+        mov     edx, COLOR_TEXT
+        lea     rcx, [short_text]
+        jmp     draw_text
+
+archive_label  db 'ZIP', 0
+output_label   db 'To', 0
+archive_prompt db 'Open ZIP (Enter)', 0
+output_prompt  db 'Extraction directory (Enter)', 0
+help_text      db 'F3 Open  F4 Destination  F2 Extract selected  F5 Extract all', 0
+extract_ok     db 'Extraction complete.', 0
+extract_failed db 'Extraction stopped. Check the member and destination.', 0
+bad_archive    db 'Could not open ZIP archive.', 0
+usage_text     db 'unz [-h] [-o directory] [-f member ...] archive.zip', 0
+missing_member db 'A requested member was not found in this ZIP.', 0
+filter_mark    db '*', 0
+
+include 'arguments.inc'
+include 'zip.inc'
+include 'zip64.inc'
+include 'names.inc'
+include 'extract.inc'
+include '../common/fileio.inc'
+TEXT_UNICODE_UTF8 = 1
+include '../common/canvas.inc'
+INFLATE_ZLIB = 0
+include '../common/inflate.inc'
+include '../common/crc32-table.inc'

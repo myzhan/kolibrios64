@@ -1,0 +1,13 @@
+; Native process-private futex operations on a writable, aligned 32-bit word.
+PROCESS_FUTEX_WAIT = 12         ; sys 10: RSI word, RDX expected u32, R10 timeout ticks
+PROCESS_FUTEX_WAKE = 13         ; sys 10: RSI word, RDX maximum u32, RAX woken count
+PROCESS_FUTEX_FOREVER = -1
+PROCESS_FUTEX_CHANGED = -12     ; word differs, so the caller may retry
+PROCESS_FUTEX_TIMED_OUT = -17   ; deadline elapsed, including a zero timeout
+; WAIT returns zero after an explicit wake or -11 if the word was unmapped.
+; The caller updates the word before waking and always rechecks its condition.
+
+; Same arguments and results for a word on a mapped shared-memory page.
+PROCESS_SHARED_FUTEX_WAIT = 16
+PROCESS_SHARED_FUTEX_WAKE = 17
+; The process-private operations still address only the caller's threads.

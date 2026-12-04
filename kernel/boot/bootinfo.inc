@@ -46,9 +46,10 @@ K64_IDENTITY_MAP_LIMIT = 0x100000000
 ; GOP handover really captured a usable linear framebuffer.
 K64BOOTINFO_FLAG_MEMORY_MAP  = 0x01
 K64BOOTINFO_FLAG_FRAMEBUFFER = 0x02 ; GOP framebuffer captured before ExitBootServices
-K64BOOTINFO_FLAG_RSDP        = 0x04 ; reserved, not implemented by loader v1
-K64BOOTINFO_FLAG_INITRAMFS   = 0x08 ; reserved, not implemented by loader v1
+K64BOOTINFO_FLAG_RSDP        = 0x04 ; ACPI configuration table pointer is present
+K64BOOTINFO_FLAG_INITRAMFS   = 0x08 ; FAT32 disk image copied by firmware
 K64BOOTINFO_FLAG_KNOWN       = 0x0F
+K64_BOOT_RAMDISK_MAX         = 0x4000000
 
 ; Size of the UEFI EFI_MEMORY_DESCRIPTOR that memmap_addr points to:
 ; Type(4) Pad(4) PhysicalStart(8) VirtualStart(8) NumberOfPages(8)
@@ -84,9 +85,9 @@ struct K64BOOTINFO
         gop_pixel_format     dd ? ; EFI_GRAPHICS_PIXEL_FORMAT as reported, never BltOnly, zero without the flag
         gop_pixels_per_line  dd ? ; scanline stride in pixels, zero without the flag
 
-        rsdp_addr            dq ? ; zero while ACPI handover is not implemented
-        initramfs_addr       dq ? ; zero while initramfs loading is not implemented
-        initramfs_size       dq ? ; zero
+        rsdp_addr            dq ? ; optional physical ACPI root pointer
+        initramfs_addr       dq ? ; optional page-aligned disk image
+        initramfs_size       dq ? ; optional size in bytes
 
         reserved             rq 8 ; must stay zero in version 1
 ends

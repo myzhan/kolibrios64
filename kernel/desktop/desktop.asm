@@ -67,6 +67,16 @@ include 'menu.inc'
 include 'taskbar.inc'
 include 'selftest.inc'
 include 'wallpaper.inc'
+if defined K64_RUNTIME
+include 'classic.inc'
+include 'background.inc'
+include 'screensaver.inc'
+include 'notify.inc'
+include 'mouse-config.inc'
+include '../../user/common/hotkeys.inc'
+include 'hotkeys.inc'
+include 'volume-hotkey.inc'
+end if
 
 desktop_code_end:
 

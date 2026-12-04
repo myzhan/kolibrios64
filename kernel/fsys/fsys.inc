@@ -71,6 +71,9 @@ fsys_check_range:
         cmp     r12, rax
         jb      .fault
         mov     rax, FSYS_USER_VA_LIMIT
+if defined K64_RUNTIME
+        mm_native_range_limit r12
+end if
         cmp     r13, rax
         ja      .fault
 .loop:
@@ -105,7 +108,7 @@ fsys_check_range:
         ret
 
 ; ------------------------------------------------------------------
-; copy an ASCIIZ user path into the kernel bounce path buffer
+; copy a NUL-terminated user path into the kernel bounce path buffer
 ; in
 ; rcx = user path VA
 ; out
@@ -116,6 +119,14 @@ fsys_check_range:
 ; ------------------------------------------------------------------
 
 fsys_copy_path:
+if defined K64_RUNTIME
+        call    fsys_copy_string
+        test    eax, eax
+        jnz     .done
+        jmp     fsys_expand_system_dir
+.done:  ret
+fsys_copy_string:
+end if
         fsys_enter
         mov     r12, rcx                ; user cursor
         mov     r13, fsys_path_buf
@@ -423,16 +434,35 @@ fsys_h_stat:
 ; READ handler (task 138 S1/S2).
 ; ------------------------------------------------------------------
 
+if defined K64_RUNTIME
+fsys_h_readdir_utf8:
+        fsys_enter
+        mov     r15, [rcx + CPU_FRAME_RSI]
+        mov     r13, [rcx + CPU_FRAME_RDX]
+        mov     r14, [rcx + CPU_FRAME_R10]
+        mov     ebp, UTF8_DIRENT_SIZE
+        jmp     fsys_h_readdir.check
+end if
 fsys_h_readdir:
         fsys_enter
         mov     r15, [rcx + CPU_FRAME_RDI]      ; fd
         mov     r13, [rcx + CPU_FRAME_RSI]      ; buffer cursor
         mov     r14, [rcx + CPU_FRAME_RDX]      ; bytes left
+if defined K64_RUNTIME
+        mov     ebp, FS_DIRENT_SIZE
+.check:
+        mov     esi, ebp
+        neg     rsi                    ; mask for whole records
+end if
         cmp     r15, FS_MAX_FDS
         jae     .einval
         test    r14, r14
         js      .einval
+if defined K64_RUNTIME
+        cmp     r14, rbp
+else
         cmp     r14, FS_DIRENT_SIZE
+end if
         jb      .einval
         mov     rcx, r13
         mov     rdx, r14
@@ -449,12 +479,26 @@ fsys_h_readdir:
         jbe     .cap
         mov     ebx, FSYS_BOUNCE_SIZE
 .cap:
-        and     rbx, -FS_DIRENT_SIZE    ; whole entries only
+if defined K64_RUNTIME
+        and     rbx, rsi
+else
+        and     rbx, -FS_DIRENT_SIZE
+end if
         jz      .done
         mov     ecx, r15d
         mov     rdx, fsys_bounce
         mov     r8, rbx
+if defined K64_RUNTIME
+        cmp     ebp, UTF8_DIRENT_SIZE
+        jne     .short_records
+        call    fs_readdir_utf8
+        jmp     .records_ready
+.short_records:
+end if
         call    fs_readdir
+if defined K64_RUNTIME
+.records_ready:
+end if
         test    eax, eax
         jnz     .fs_error
         mov     rbx, rdx                ; n, a multiple of 32
@@ -474,7 +518,11 @@ fsys_h_readdir:
         jbe     .small
         mov     eax, FSYS_BOUNCE_SIZE
 .small:
+if defined K64_RUNTIME
+        and     rax, rsi
+else
         and     rax, -FS_DIRENT_SIZE
+end if
         cmp     rbx, rax
         jb      .done
         jmp     .loop
@@ -505,6 +553,274 @@ fsys_h_readdir:
 ; kernel context instead of SYSRETing, so the foundation leg continues
 ; on its own stack with IF = 0.
 ; ------------------------------------------------------------------
+
+if defined K64_RUNTIME
+include '../../user/common/volumes.inc'
+
+; Syscall 11: RDI operation. Path operations use RSI as the path,
+; RDX as the second path or data and R10 as the length. Stream operations
+; 6/7/8/9 begin, append, commit and abort one staged write per process.
+; Operation 10 recursively removes a directory. Operation 11 commits an open
+; stream to an alternate path (RSI) on its original volume.
+fsys_h_mutate:
+        fsys_enter
+        mov     r12, rcx
+        mov     rax, [rcx + CPU_FRAME_RDI]
+        btr     rax, MUTATE_CHECK_MEDIA_BIT
+        jnc     .operation
+        mov     rdx, [rcx + CPU_FRAME_R8]
+        cmp     rdx, [fs_sdhci_generation]
+        jne     .io
+.operation:
+        cmp     rax, 11
+        ja      .invalid
+        mov     ebx, eax
+        mov     rbp, [app_task_running]
+        lea     rbp, [rbp + task_fs_stream]
+        cmp     ebx, 7
+        jb      .path
+        cmp     ebx, 9
+        jbe     .stream
+.path:
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        call    fsys_copy_path
+        test    eax, eax
+        jnz     .out
+        lea     rcx, [fsys_path_buf]
+        call    fs_path_volume
+        test    eax, eax
+        jnz     .out
+        mov     r14d, edx
+        mov     eax, edx
+        call    fs_select_volume
+        cmp     ebx, 4                  ; copying may read a read-only source
+        je      .second
+        cmp     byte [blk_readonly], 0
+        jne     .readonly
+        cmp     qword [fs_ready], 0
+        je      .notready
+        cmp     byte [fs_write_failed], 0
+        jne     .io
+        cmp     ebx, 3
+        je      .second
+        cmp     ebx, 11
+        je      .commit_as
+        cmp     ebx, 6
+        je      .begin
+        cmp     ebx, 1
+        je      .mkdir
+        cmp     ebx, 2
+        je      .delete
+        cmp     ebx, 10
+        je      .delete_tree
+        mov     r15, rcx
+        mov     r13, [r12 + CPU_FRAME_R10]
+        mov     rcx, [r12 + CPU_FRAME_RDX]
+        mov     rdx, r13
+        xor     r8d, r8d
+        call    fsys_check_range
+        test    eax, eax
+        jnz     .out
+        mov     rcx, r15
+        mov     rdx, [r12 + CPU_FRAME_RDX]
+        mov     r8, r13
+        xor     r9d, r9d
+        cmp     ebx, 5
+        sete    r9b
+        call    fs_write_file
+        jmp     .out
+.mkdir:
+        call    fs_make_dir
+        jmp     .out
+.delete:
+        call    fs_delete_path
+        jmp     .out
+.delete_tree:
+        call    fs_delete_tree
+        jmp     .out
+.second:
+        lea     rsi, [fsys_path_buf]
+        lea     rdi, [fs_mutation_path]
+        sub     rcx, rsi
+        lea     r15, [rdi + rcx]
+        mov     ecx, FS_PATH_MAX / 8
+        rep     movsq
+        mov     rcx, [r12 + CPU_FRAME_RDX]
+        call    fsys_copy_path
+        test    eax, eax
+        jnz     .out
+        lea     rcx, [fsys_path_buf]
+        call    fs_path_volume
+        test    eax, eax
+        jnz     .out
+        mov     r8d, edx
+        mov     eax, edx
+        call    fs_select_volume
+        cmp     byte [blk_readonly], 0
+        jne     .readonly
+        cmp     qword [fs_ready], 0
+        je      .notready
+        cmp     byte [fs_write_failed], 0
+        jne     .io
+        mov     eax, r14d
+        call    fs_select_volume
+        mov     rdx, rcx
+        mov     rcx, r15
+        cmp     ebx, 3
+        je      .move
+        xor     r9d, r9d
+        call    fs_copy_path
+        jmp     .out
+.move:
+        cmp     byte [fs_write_failed], 0
+        jne     .io
+        cmp     r14d, r8d
+        jne     .cross_volume
+        call    fs_move_path
+        jmp     .out
+.cross_volume:
+        call    fs_move_between_volumes
+        jmp     .out
+.begin:
+        cmp     byte [rbp + FS_STREAM_PATH], 0
+        jne     .busy
+        cmp     byte [rcx], 0
+        je      .invalid
+        mov     rax, [r12 + CPU_FRAME_RDX]
+        cmp     rax, 1
+        ja      .invalid
+        mov     [rbp + FS_STREAM_CREATE_ONLY], eax
+        mov     [rbp + FS_STREAM_VOLUME], r14b
+        mov     rsi, rcx
+        lea     rdi, [rbp + FS_STREAM_PATH]
+.save_path:
+        lodsb
+        stosb
+        test    al, al
+        jnz     .save_path
+        xor     eax, eax
+        jmp     .out
+.stream:
+        cmp     byte [rbp + FS_STREAM_PATH], 0
+        je      .invalid
+        movzx   eax, byte [rbp + FS_STREAM_VOLUME]
+        call    fs_select_volume
+        cmp     ebx, 9
+        je      .abort
+        cmp     byte [blk_readonly], 0
+        jne     .readonly
+        cmp     qword [fs_ready], 0
+        je      .notready
+        cmp     byte [fs_write_failed], 0
+        jne     .io
+        cmp     ebx, 8
+        je      .commit
+.append:
+        mov     r13, [r12 + CPU_FRAME_RSI]
+        mov     r14, [r12 + CPU_FRAME_RDX]
+        mov     rcx, r13
+        mov     rdx, r14
+        xor     r8d, r8d
+        call    fsys_check_range
+        test    eax, eax
+        jnz     .out
+        mov     rcx, rbp
+        mov     rdx, r13
+        mov     r8, r14
+        call    fs_append_write
+        test    eax, eax
+        jnz     .discard
+        jmp     .out
+.commit_as:
+        ; Publish the same staged chain under a new name after a collision.
+        ; Preserve it on a prepare error; a chain belongs to exactly one volume.
+        cmp     byte [rbp + FS_STREAM_PATH], 0
+        je      .invalid
+        cmp     [rbp + FS_STREAM_VOLUME], r14b
+        jne     .invalid
+        jmp     .prepare_commit
+.commit:
+        lea     rcx, [rbp + FS_STREAM_PATH]
+.prepare_commit:
+        mov     edx, [rbp + FS_STREAM_CREATE_ONLY]
+        call    fs_prepare_file
+        test    eax, eax
+        jnz     .out
+        mov     rcx, rbp
+        call    fs_publish_write
+        test    eax, eax
+        jnz     .discard
+        mov     byte [rbp + FS_STREAM_PATH], 0
+        jmp     .out
+.discard:
+        mov     ebx, eax
+        mov     byte [rbp + FS_STREAM_PATH], 0
+        mov     rcx, rbp
+        call    fs_discard_write
+        mov     eax, ebx
+        jmp     .out
+.abort:
+        mov     byte [rbp + FS_STREAM_PATH], 0
+        mov     rcx, rbp
+        call    fs_discard_write
+        jmp     .out
+.busy:
+        mov     eax, FS_EBUSY
+        jmp     .out
+.invalid:
+        mov     eax, FS_EINVAL
+        jmp     .out
+.notready:
+        mov     eax, FS_ENOTREADY
+        jmp     .out
+.readonly:
+        mov     eax, FS_EPERM
+        jmp     .out
+.io:
+        mov     eax, FS_EIO
+.out:
+        cdqe
+        fsys_leave
+        ret
+; The legacy query discovers optical media and returns assigned slots.
+; The opt-in snapshot is side-effect free and distinguishes vacant SD slots.
+fsys_h_volumes:
+        cmp     qword [rcx + CPU_FRAME_RDI], VOLUMES_SNAPSHOT
+        je      .snapshot
+        sub     rsp,40
+        call    fs_optical_discover
+        add     rsp,40
+        mov     eax, [fs_volume_count]
+        ret
+.snapshot:
+        mov     eax, [fs_volume_count]
+        mov     r10, rcx
+        xor     edx, edx
+        xor     r8d, r8d
+        xor     ecx, ecx
+        lea     r9, [fs_volume_geometry]
+.volume:
+        cmp     ecx, eax
+        jae     .result
+        movzx   r11d, byte [fs_volume_medium + rcx]
+        cmp     r11d, [sdhci_medium]
+        jne     .available
+        bts     edx, ecx
+        cmp     qword [r9], 0
+        je      .next
+.available:
+        bts     r8d, ecx
+.next:
+        inc     ecx
+        add     r9, FS_VOLUME_GEOMETRY
+        jmp     .volume
+.result:
+        mov     [r10 + CPU_FRAME_RDX], rdx
+        mov     [r10 + CPU_FRAME_R8], r8
+        mov     r9, [fs_sdhci_generation]
+        mov     [r10 + CPU_FRAME_R9], r9
+        ret
+end if
 
 fsys_h_exit:
         mov     rax, [rcx + CPU_FRAME_RDI]

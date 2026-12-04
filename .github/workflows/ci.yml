@@ -1,0 +1,99 @@
+name: Build, regress and release
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Regression (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [host, qemu]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      FASM2_DIR: ${{ github.workspace }}/.ci-fasm2
+      FASMG: ${{ github.workspace }}/.ci-fasm2/fasmg.x64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: myzhan/fasm2
+          ref: 0253b7f7abf443a28cbdda1d5bcbde6fe7306ee5
+          path: .ci-fasm2
+          persist-credentials: false
+      - name: Install QEMU
+        if: matrix.suite == 'qemu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y qemu-system-x86
+      - name: Build the release image
+        env:
+          K64_NATIVE_TEST: ${{ matrix.suite == 'qemu' && '1' || '0' }}
+        run: ./build_fasm2.sh
+      - name: Run regression checks
+        run: bash tools/check-ci.sh "$SUITE"
+        env:
+          SUITE: ${{ matrix.suite }}
+      - name: Package the tested image and checksum
+        if: matrix.suite == 'qemu'
+        working-directory: build/fasm2
+        run: sha256sum KolibriOS64.img > KolibriOS64.img.sha256
+      - uses: actions/upload-artifact@v5
+        if: matrix.suite == 'qemu'
+        with:
+          name: KolibriOS64
+          path: |
+            build/fasm2/KolibriOS64.img
+            build/fasm2/KolibriOS64.img.sha256
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: regression-logs-${{ matrix.suite }}
+          path: |
+            build/ci/**/*.log
+            build/ci/**/*.txt
+          if-no-files-found: ignore
+
+  release:
+    needs: regression
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: KolibriOS64
+      - name: Publish tested Ventoy image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum --check KolibriOS64.img.sha256
+          if assets=$(gh release view --json assets --jq '.assets[].name' -- "$RELEASE_TAG"); then
+            for asset in KolibriOS64.img KolibriOS64.img.sha256; do
+              if grep -Fxq -- "$asset" <<< "$assets"; then
+                gh release download --pattern "$asset" --output "existing-$asset" -- "$RELEASE_TAG"
+                cmp "$asset" "existing-$asset"
+              else
+                gh release upload -- "$RELEASE_TAG" "$asset"
+              fi
+            done
+          else
+            gh release create --verify-tag --generate-notes -- "$RELEASE_TAG" KolibriOS64.img KolibriOS64.img.sha256
+          fi

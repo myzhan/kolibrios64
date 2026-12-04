@@ -54,9 +54,21 @@ msg_input_nl        db 13, 10, 0
 align 8
 input_kbd_head:            dq 0         ; oldest unread keyboard sequence
 if defined K64_RUNTIME
+input_ps2_devices:         db 0
+input_mouse_wheel_id:      db 0
+input_mouse_b3:            db 0
+input_mouse_wheel:         db 0
+align 8
+input_pointer_settings:    dq 4,3,64,0,0
+input_numpad_tick:         dq 0
+input_pointer_physical:    db 0
+input_numpad_button:       db 0
+include '../drivers/input/serial-mouse-data.inc'
+align 8
+input_activity_sequence:   dq 0         ; decoded input, including pointer movement
 input_mouse_buttons:       dq 0         ; buttons from the last complete packet
 input_mouse_edge_write:    dq 0
-; Each edge is x | y<<16 | left<<32, followed by the APIC tick count.
+; Each edge is x | y<<16 | presses<<32 | changes<<35 | held<<40 | signed wheel<<48, then tick.
 input_mouse_edges:         dq INPUT_MOUSE_EDGE_CAP * 2 dup 0
 end if
 

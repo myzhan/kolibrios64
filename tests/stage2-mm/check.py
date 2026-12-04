@@ -3266,8 +3266,10 @@ FIXTURES = [
     # vmm_unmap_user_page pins the same limit with r12)
     ('user-domain-drift', 'kernel/mm/vmm.inc',
      '        mov     rax, MM_USER_VA_LIMIT\n'
+     '        mm_native_range_limit r15\n'
      '        cmp     r15, rax\n',
      '        mov     rax, MM_WINDOW_LIMIT\n'
+     '        mm_native_range_limit r15\n'
      '        cmp     r15, rax\n'),
     # FS-v1 task 138 W3: drop the effective US requirement, so a
     # supervisor leaf planted inside the domain could be torn down
@@ -3291,8 +3293,10 @@ FIXTURES = [
     # r12 compare is unique to vmm_unmap_user_page)
     ('unmap-user-domain-drift', 'kernel/mm/vmm.inc',
      '        mov     rax, MM_USER_VA_LIMIT\n'
+     '        mm_native_range_limit r12\n'
      '        cmp     r12, rax\n',
      '        mov     rax, MM_WINDOW_LIMIT\n'
+     '        mm_native_range_limit r12\n'
      '        cmp     r12, rax\n'),
     # drop the CR3 flush after an intermediate unlink
     ('unmap-user-flush-drop', 'kernel/mm/vmm.inc',

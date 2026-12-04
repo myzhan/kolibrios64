@@ -1,0 +1,64 @@
+; Cubeline, native port of iadn's TinyGL demo.
+use64
+APP_BASE = 0x100400000
+org APP_BASE
+        db 'K64APP01'
+        dd 24,entry-APP_BASE
+        dq 0
+include '../common/window.inc'
+include '../common/events.inc'
+include '../common/screen.inc'
+include '../common/system.inc'
+virtual at 0x100600000
+frame rd 400*400
+window_depth rd 400*400
+align 16
+cubeline_bss = $
+end virtual
+entry:
+        cld
+        and rsp,-16
+        set_native_caption caption
+        mov edi,SYSTEM_WINDOW_PLACE
+        mov esi,400 or (400 shl 16)
+        mov edx,100 or (100 shl 16)
+        xor r10d,r10d
+        mov eax,SYS_SYSTEM
+        syscall
+        test rax,rax
+        js .exit
+        call cubeline_main
+.exit:
+        xor edi,edi
+        mov eax,SYS_EXIT
+        syscall
+; SysV takes the angle in XMM0 and the two output addresses in RDI/RSI.
+angle_sincos:
+        sub rsp,8
+        movss [rsp],xmm0
+        fld dword [rsp]
+        fsincos
+        fstp dword [rsi]
+        fstp dword [rdi]
+        add rsp,8
+        ret
+clear_pixels:
+        mov rcx,rsi
+        xor eax,eax
+        rep stosd
+        ret
+upload_full:
+        mov rdx,rdi
+        xor r10d,r10d
+        mov r8d,768
+        mov esi,FULLSCREEN_UPLOAD
+        mov edi,SYSTEM_FULLSCREEN
+        mov eax,SYS_SYSTEM
+        syscall
+        ret
+include '../common/native-calls.inc'
+include 'core.inc'
+caption db 'TinyGL in KolibriOS'
+.end:
+font file '../charsets/fonts/cp866-8x16.raw'
+small_font file '../charsets/fonts/cp866-6x9.raw'

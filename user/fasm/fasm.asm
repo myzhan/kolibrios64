@@ -1,0 +1,75 @@
+; Native frontend for the fork's x86-64 fasmg engine.
+use64
+APP_BASE = 0x100400000
+org APP_BASE
+        db 'K64APP01'
+        dd 24,start-APP_BASE
+        dq 0
+include '../common/window.inc'
+include '../common/events.inc'
+include '../common/screen.inc'
+include '../common/system.inc'
+include 'macro/struct.inc'
+virtual at 0x100600000
+frame rd 450*326
+dialog_pid rq 1
+dialog_arg rb 32
+dialog_path rb 128
+align 16
+ui_bss = $
+end virtual
+start:
+        cld
+        and rsp,-16
+        mov r12,rdi
+        set_native_caption caption
+        mov edi,SYSTEM_WINDOW_PLACE
+        mov esi,450 or (326 shl 16)
+        mov edx,150 or (150 shl 16)
+        xor r10d,r10d
+        mov eax,SYS_SYSTEM
+        syscall
+        mov rdi,r12
+        call fasm_ui
+        xor edi,edi
+        mov eax,SYS_EXIT
+        syscall
+compile_source:
+        jmp engine.run+engine_bias
+engine_version:
+        mov rax,engine.version_string+engine_bias
+        ret
+log_text:
+        mov rax,engine.log_data+engine_bias
+        ret
+include '../common/native-calls.inc'
+include '../common/decimal.inc'
+include '../common/open-dialog.inc'
+pick_pending:
+        xor eax,eax
+        cmp qword [dialog_pid],0
+        setne al
+        ret
+pick_result:
+        call poll_file_dialog
+        test eax,eax
+        jz .out
+        lea rax,[dialog_path]
+.out:   ret
+memcpy:
+        mov rax,rdi
+        mov rcx,rdx
+        rep movsb
+        ret
+memset:
+        mov r8,rdi
+        mov rcx,rdx
+        mov eax,esi
+        rep stosb
+        mov rax,r8
+        ret
+include 'ui.inc'
+caption db 'Flat Assembler'
+.end:
+font file '../charsets/fonts/cp866-6x9.raw'
+include 'engine-host.inc'

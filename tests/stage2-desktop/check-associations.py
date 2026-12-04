@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Check original-format associations, Open with, and default persistence."""
+import argparse
+from pathlib import Path
+import runpy
+import tempfile
+
+from fixture_manifest import fixture_manifest
+
+HERE = Path(__file__).resolve().parent
+desktop = runpy.run_path(str(HERE / 'demo-session.py'))
+runtime = desktop['runtime']
+ROOT = desktop['ROOT']
+builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
+Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
+INI_PATH = '/SETTINGS/ASSOC.INI'
+
+
+def prepare(disk):
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    with tempfile.TemporaryDirectory(prefix='k64-assoc-input-') as directory:
+        path = Path(directory)
+        ini = path / 'assoc.ini'
+        ini.write_bytes(b'; preserve this comment\r\n[Assoc]\r\ntxt=$Missing\r\n'
+                        b'bbb=$Loop\r\n[Missing]\r\nexec=/PROGRAMS/NOFILE.BIN\r\nnext=$Editor\r\n'
+                        b'[Editor]\r\nexec=/sys/tinypad\r\n[Loop]\r\nnext=$Loop\r\n'
+                        b'[Other]\r\nkeep=1\r\n')
+        text = path / 'sample.txt'
+        text.write_bytes(b'Association test line\n')
+        manifest.update({INI_PATH: ini, '/ASSOC.TXT': text, '/MANUAL.BBB': text})
+        disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+
+
+def check(art, disk):
+    ui = desktop['Desktop'](art)
+
+    def keys(*values):
+        for key in values:
+            ui.key(key)
+
+    def see(label, x, y, value, fg='ade8f4', bg='182532', height=16):
+        glyphs = runtime['glyph_line'](value, bytes.fromhex(fg), bytes.fromhex(bg))
+        width = len(value) * 8 * 3
+        start = 3 * (y * 1024 + x)
+        ui.wait(label, lambda rgb: all(rgb[start + i * 3072:start + i * 3072 + width] ==
+                                       glyphs[i * width:(i + 1) * width] for i in range(height)))
+
+    def select(name):
+        # The media has no extra mounted volume, so Files lists FAT root entries in place.
+        index = next(i for i, item in enumerate(Fat32(disk.read_bytes()).root()) if item.name == name)
+        for _ in range(index // 11):
+            ui.key('right')
+        for _ in range(index % 11):
+            ui.key('down')
+
+    def reopen_files(name):
+        ui.click(34, 28)
+        ui.click(34, 28)
+        see('Files root', 204, 232, '/')
+        select(name)
+
+    def tinypad():
+        see('Tinypad opens associated text', 334, 389, 'Association test line',
+            'e9edf2', '263b4c', height=14)
+
+    def expect_ini(key, value):
+        content = Fat32(disk.read_bytes()).read(INI_PATH)
+        assert key + b'=' + value + b'\r\n' in content
+        assert b'; preserve this comment\r\n' in content
+        assert b'[Other]\r\nkeep=1\r\n' in content
+
+    reopen_files('ASSOC.TXT')
+    keys('ret')
+    tinypad()
+    keys('esc', 'f8')
+    see('chooser', 216, 236, 'Open with')
+    see('INI alias entry', 216, 294, '/PROGRAMS/TINYPAD.BIN', 'e9edf2')
+    keys('down', 'down', 'spc')
+    see('always selected', 216, 480, '[x] Always use this program', 'e9edf2')
+    keys('ret')
+    # This tab is rendered by CEdit. Tinypad uses a different frame and colors.
+    see('CEdit chosen for TXT', 158, 150, 'ASSOC.TXT', '000000', 'ffffff')
+    expect_ini(b'txt', b'/PROGRAMS/CEDIT.BIN')
+    keys('esc', 'ret')
+    see('saved association used after reopening', 158, 150, 'ASSOC.TXT', '000000', 'ffffff')
+    keys('esc', 'esc')
+
+    reopen_files('MANUAL.BBB')
+    keys('ret')
+    see('cycle falls back to byte preview', 204, 232, '/MANUAL.BBB')
+    keys('backspace', 'f8', 'f4')
+    see('manual path field', 204, 268, 'Native program path')
+    command = '/programs/tinypad.bin'
+    keys(*({'/': 'slash', '.': 'dot'}.get(ch, ch) for ch in command), 'ret', 'spc', 'ret')
+    tinypad()
+    expect_ini(b'bbb', b'/PROGRAMS/TINYPAD.BIN')
+    print('PASS: ASSOC.INI aliases, missing-handler fallback, cycles, chooser, native program path and persisted defaults')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('path', type=Path)
+    parser.add_argument('disk', type=Path, nargs='?')
+    parser.add_argument('--prepare', action='store_true')
+    args = parser.parse_args()
+    if args.prepare:
+        prepare(args.path)
+    else:
+        check(args.path, args.disk)

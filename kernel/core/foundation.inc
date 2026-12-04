@@ -49,8 +49,10 @@ macro k64_report msg*, fail*
         mov     rcx, msg
         mov     rdx, CPU_PUTS_MAX
         call    cpu_com1_puts
+if ~ defined K64_RUNTIME
         test    eax, eax
         jnz     fail
+end if
 end macro
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -102,8 +104,10 @@ k64_foundation_init:
         ; the console the rest of this path reports through
         mov     qword [rbp-16], kmsg_fail_com1
         call    cpu_com1_init
+if ~ defined K64_RUNTIME
         test    eax, eax
         jnz     .fail
+end if
 
         k64_report kmsg_cpu_ok, .fail
 
@@ -218,7 +222,17 @@ if defined K64_SMOKE_TEST
         jnz     .fail
 end if
 
+if defined K64_RUNTIME
+        cmp     byte [input_ps2_devices], INPUT_PS2_KBD or INPUT_PS2_MOUSE
+        je      .input_ok
+        k64_report kmsg_input_degraded, .fail
+        jmp     .input_reported
+.input_ok:
+end if
         k64_report kmsg_input_ok, .fail
+if defined K64_RUNTIME
+.input_reported:
+end if
 
         ; ---------------- GUI-G1: the framebuffer closed loop ----------------
         ; Runs AFTER core_selftest on purpose: the framebuffer mapping
@@ -341,11 +355,43 @@ end if
         test    eax, eax
         jnz     .fail
 
+if defined K64_RUNTIME
+        call    video_gop_present
+end if
         k64_report kmsg_desktop_ok, .fail
         jmp     .desktop_done
 .desktop_skip:
         k64_report kmsg_desktop_skip, .fail
 .desktop_done:
+
+if defined K64_RUNTIME
+        ; Storage can share this controller with an independent 8042.
+        ; The driver checks firmware ownership before taking over.
+        mov     qword [rbp-16], kmsg_fail_protect
+        mov     rcx, xhci_data_start
+        mov     rdx, (xhci_data_end - xhci_data_start) / K64_PAGE_SIZE
+        mov     r8, MM_MAP_RW or MM_MAP_NX
+        call    vmm_boot_protect
+        test    eax, eax
+        jnz     .fail
+        call    xhci_init
+        cmp     eax, XHCI_READY
+        jne     .usb_optional
+        k64_report kmsg_xhci_ok, .fail
+        test    byte [input_usb_devices], -1
+        jz      .usb_done
+        k64_report kmsg_usb_hid_ok, .fail
+        cmp     qword [desktop_state], 0
+        je      .usb_done
+        call    desktop_show             ; repaint input status after USB setup
+        call    video_gop_present
+        jmp     .usb_done
+.usb_optional:
+        cmp     eax, XHCI_FAILED
+        jne     .usb_done
+        k64_report kmsg_xhci_unavailable, .fail
+.usb_done:
+end if
 
         ; ---------------- FS-v1 M1: the block layer ----------------
         ; Runs AFTER core_selftest like the input/GUI/desktop stages:
@@ -358,7 +404,49 @@ end if
         ; used ring is polled with a bounded pause budget.
         mov     qword [rbp-16], kmsg_fail_blk
         mov     rcx, [rbp-8]            ; BootInfo, identity mapped
+if defined K64_RUNTIME
+        test    qword [rcx + MM_BOOTINFO.flags], MM_BOOTINFO_FLAG_INITRAMFS
+        jz      .external_blk
+        call    blk_ramdisk_init
+        jmp     .blk_status
+.external_blk:
+        call    fs_find_virtio_disk
+else
         call    blk_init
+end if
+if defined K64_RUNTIME
+        cmp     eax, BLK_ENOENT
+        jne     .blk_status
+        cmp     qword [usb_bot_capacity], 0
+        je      .ide_disk
+        call    blk_usb_init
+        test    eax, eax
+        jnz     .blk_status
+        k64_report kmsg_usb_disk_ok, .fail
+        jmp     .disk_ready
+.ide_disk:
+        call    fs_find_ata_disk
+        cmp     eax, BLK_ENOENT
+        je      .sdcard_disk
+        test    eax, eax
+        jnz     .blk_status
+        lea     rax, [ahci_read]
+        cmp     [blk_backend], rax
+        jne     .pio_disk
+        k64_report kmsg_ahci_disk_ok, .fail
+        jmp     .disk_ready
+.pio_disk:
+        k64_report kmsg_ata_disk_ok, .fail
+        jmp     .disk_ready
+.sdcard_disk:
+        call    sdhci_init
+        test    eax, eax
+        jnz     .blk_status
+        k64_report kmsg_sdhci_disk_ok, .fail
+.disk_ready:
+        xor     eax, eax
+.blk_status:
+end if
         test    eax, eax
         jnz     .fail
 
@@ -384,11 +472,11 @@ end if
 
         k64_report kmsg_blk_ok, .fail
 
-        ; ---------------- FS-v1 M2: the read-only FAT16 mount ----------------
+        ; ---------------- FS-v1 M2: the read-only FAT32 mount ----------------
         ; Runs right after the blk stage, still after the leg 7
         ; accounting baseline: the fs data region protection allocates
         ; its page tables late, the frozen 3/3/3 delta stays untouched.
-        ; fs_init mounts the frozen FAT16 image through blk_read; an
+        ; fs_init mounts the frozen FAT32 image through blk_read; an
         ; illegal BPB is the fs self test failure path (EIO), never a
         ; module panic. IF stays 0 and no interrupt line is wired.
         mov     qword [rbp-16], kmsg_fail_fs
@@ -465,6 +553,9 @@ end if
         cmp     qword [desktop_state], 0
         je      .app_skip
 
+if defined K64_RUNTIME
+        call    platform_power_init
+end if
         mov     qword [rbp-16], kmsg_fail_app
         call    app_init
         test    eax, eax
@@ -542,6 +633,11 @@ end if
 
 .fail:
         ; eax = the status of the failed step, [rbp-16] = its message
+if defined K64_RUNTIME
+        mov     [rbp-24], eax
+        call    foundation_show_failure
+        mov     eax, [rbp-24]
+end if
         movsxd  r8, eax
         xor     edx, edx
         mov     rcx, [rbp-16]
@@ -550,6 +646,68 @@ end if
         jmp     cpu_halt_forever
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+if defined K64_RUNTIME
+; The foundation still owns the GOP surface. If this failure preceded
+; normal video initialization, try to map it once the VMM is available.
+foundation_show_failure:
+        sub     rsp, 72
+        cmp     dword [video_fb_state + VIDEO_FB_STATE.ready], 0
+        jne     .paint
+        cmp     dword [mm_vmm_state + MM_VMM_STATE.ready], 0
+        je      .out
+        mov     rcx, [rbp-8]
+        call    video_init
+        test    eax, eax
+        jnz     .out
+.paint:
+        xor     ecx, ecx
+        xor     edx, edx
+        mov     r8d, [video_fb_state + VIDEO_FB_STATE.width]
+        mov     r9d, [video_fb_state + VIDEO_FB_STATE.height]
+        mov     dword [rsp+32], 0x231a2a
+        call    video_fill_rect
+        mov     ecx, 16
+        mov     edx, 16
+        mov     r8d, 0xffffff
+        lea     r9, [kmsg_boot_screen]
+        call    video_puts
+        mov     ecx, 16
+        mov     edx, 44
+        mov     r8d, 0xffffff
+        mov     r9, [rbp-16]
+        call    video_puts
+
+        lea     r9, [rsp+32]
+        mov     rax, 'Status 0'
+        mov     [r9], rax
+        mov     byte [r9+8], 'x'
+        movsxd  rax, dword [rbp-24]
+        lea     r10, [kmsg_boot_hex]
+        lea     r11, [r9+9]
+        mov     ecx, 60
+.digit:
+        mov     rdx, rax
+        shr     rdx, cl
+        and     edx, 15
+        mov     dl, [r10+rdx]
+        mov     [r11], dl
+        inc     r11
+        sub     ecx, 4
+        jns     .digit
+        mov     byte [r11], 0
+        mov     ecx, 16
+        mov     edx, 66
+        mov     r8d, 0xffffff
+        call    video_puts
+        call    video_gop_present
+.out:
+        add     rsp, 72
+        ret
+
+kmsg_boot_screen db 'K64-BOOT-ERROR', 0
+kmsg_boot_hex db '0123456789ABCDEF'
+end if
+
 ; GUI-G1 messages, read only constants emitted with the foundation code
 ; like the first stage kmsg_* block of kernel64.asm; the mutable core
 ; data region stays the last bytes of the image in core/selftest.inc.
@@ -561,6 +719,16 @@ kmsg_fail_gui         db 'foundation: video bring-up failed', 0
 ; IRQ-v2 messages, same read only convention; there is no input skip
 ; marker, the IOAPIC and the 8042 are mandatory platform devices
 kmsg_input_ok         db 'K64-INPUT-OK', 13, 10, 0
+if defined K64_RUNTIME
+kmsg_xhci_ok          db 'K64-XHCI-OK', 13, 10, 0
+kmsg_usb_hid_ok       db 'K64-USB-HID-OK', 13, 10, 0
+kmsg_ahci_disk_ok     db 'K64-AHCI-DISK-OK', 13, 10, 0
+kmsg_sdhci_disk_ok    db 'K64-SDHCI-DISK-OK', 13, 10, 0
+kmsg_ata_disk_ok      db 'K64-ATA-DISK-OK', 13, 10, 0
+kmsg_usb_disk_ok      db 'K64-USB-DISK-OK', 13, 10, 0
+kmsg_xhci_unavailable db 'K64-XHCI-UNAVAILABLE', 13, 10, 0
+kmsg_input_degraded   db 'K64-INPUT-DEGRADED', 13, 10, 0
+end if
 kmsg_fail_input       db 'foundation: input bring-up failed', 0
 
 ; DESKTOP-v1 messages, same read only convention; the skip marker
@@ -576,7 +744,7 @@ kmsg_blk_ok           db 'K64-BLK-OK', 13, 10, 0
 kmsg_fail_blk         db 'foundation: blk bring-up failed', 0
 
 ; FS-v1 M2 messages, same read only convention; there is no fs skip
-; marker, the frozen FAT16 image is mandatory in the smoke matrix
+; marker, the frozen FAT32 image is mandatory in the smoke matrix
 kmsg_fs_ok            db 'K64-FS-OK', 13, 10, 0
 kmsg_fail_fs          db 'foundation: fs bring-up failed', 0
 

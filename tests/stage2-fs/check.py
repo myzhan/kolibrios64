@@ -11,13 +11,13 @@ consumes) and appends a manifest of label addresses. This script then
     the fixed values of contract FS-v1 fs, repeated here independently
     of the assembly sources;
   * decodes the emitted bytes: the full register frames, the single
-    sector cache hit/miss shape, the BPB validation chain, the FAT16
+    sector cache hit/miss shape, the BPB validation chain, the FAT32
     EOC/bad/range guards, the hop budget cycle guard, the kanji fold,
     the read-only open refusal, the readdir slot walk and the eight
     self test leg trampolines; every call target must stay inside the
     module or name blk_read / the CPU console, and every RIP relative
     write must land inside the fs data region;
-  * imports tests/stage2-fs/fat16_model.py, re-runs its 15 self tests,
+  * imports tests/stage2-fs/fat32_model.py, re-runs its 15 self tests,
     then replays the exact kernel leg sequence through KernelFsMirror,
     a call-for-call mirror of kernel/fs/fs.inc with the same cache
     discipline: the derived sector fetch totals (24 plain, 48 BIG)
@@ -87,15 +87,15 @@ BPB_RESERVED = 14
 BPB_NFATS = 16
 BPB_ROOT_ENTRIES = 17
 BPB_TOTAL16 = 19
-BPB_SPF = 22
+BPB_SPF = 36
 BPB_TOTAL32 = 32
 BPB_SIG = 510
 BPB_SIG_VALUE = 0xAA55
 
-FAT16_MIN_CLUSTERS = 4085
-FAT16_MAX_CLUSTERS = 65524
-FAT16_BAD = 0xFFF7
-FAT16_EOC_MIN = 0xFFF8
+FAT32_MIN_CLUSTERS = 65525
+FAT32_MAX_CLUSTERS = 0x0ffffff5
+FAT32_BAD = 0x0ffffff7
+FAT32_EOC_MIN = 0x0ffffff8
 
 ATTR_READ_ONLY = 0x01
 ATTR_VOLUME_ID = 0x08
@@ -114,7 +114,7 @@ FD_IS_DIR = 8
 FD_CLUSTER = 16
 FD_SIZE_OFF = 24
 FD_POS = 32
-FAT_CACHE_SECTORS = 32
+FAT_CACHE_SECTORS = 1024
 
 O_RDONLY = 0
 O_WRONLY = 1
@@ -127,11 +127,11 @@ DIRENT_SIZE = 32
 STAT_SIZE = 64
 
 # frozen images: build/fs-v1/disk.img and the --manifest BIG.BIN image
-IMAGE_SHA = 'e9e83dad3f6d5193ac15c7a35834cc5190ca34e978b537d80be9fa9beb7bc42b'
-BIG_IMAGE_SHA = 'a810280509cd05f67dce37dc46e67cbfeb2e9432b73a105108f9a2d298500543'
+IMAGE_SHA = '782754247ae09745afa98c98c3e3c81283c5288cd0f43d596758577128b4fe16'
+BIG_IMAGE_SHA = '237f7f4d713e104e3d488daecbdfdfc8732e13564d90efddd6edc96b21b47c7d'
 # APP-v1 hosted-program image: /PROGRAMS/CHIP8.BIN instead of BIG.BIN,
 # the same ROMS and geometry, so the plain sector totals still hold
-APP_IMAGE_SHA = 'a846e27f77057ab5a31c83dcc2894818e550d5bcc8876c3337ea07a5ac7090b3'
+APP_IMAGE_SHA = '372c68896fc6ad9d94a97123ae42f85eb914b84619431471026b84bbff2e7a9c'
 TEST_CHIP8_SIZE = 3315
 
 TEST_IBM_SIZE = 132
@@ -140,16 +140,16 @@ TEST_BIG_SIZE = 8229
 TEST_ROM_PREFIX = 0x08610C602AA2E000
 TEST_BIG_PREFIX = 0x342D261F18110A03
 
-TEST_SPC = 2
-TEST_RESERVED = 1
+TEST_SPC = 1
+TEST_RESERVED = 32
 TEST_NFATS = 2
-TEST_SPF = 32
-TEST_ROOT_ENTRIES = 512
-TEST_CLUSTERS = 8143
-TEST_TOTAL = 16384
-TEST_FAT_LBA = 1
-TEST_ROOT_LBA = 65
-TEST_DATA_LBA = 97
+TEST_SPF = 544
+TEST_ROOT_CLUSTER = 2
+TEST_CLUSTERS = 68512
+TEST_TOTAL = 69632
+TEST_FAT_LBA = 32
+TEST_ROOT_LBA = 1120
+TEST_DATA_LBA = 1120
 
 ST_BPB = 0x01
 ST_IBM = 0x02
@@ -165,13 +165,13 @@ ST_COUNT = 0x80
 # counter sees 7 self test chunks + 5 init chunks + the same misses
 TEST_READS_FINAL = 24
 TEST_READS_FINAL_BIG = 48
-BLK_READS_FINAL = 34
-BLK_READS_FINAL_BIG = 58
+BLK_READS_FINAL = 98
+BLK_READS_FINAL_BIG = 122
 
 # the data layout, offsets from fs_data_start
 DATA_LABELS = {
     'ready': 0, 'spc': 8, 'reserved': 16, 'nfats': 24, 'spf': 32,
-    'root_entries': 40, 'root_sectors': 48, 'total': 56, 'clusters': 64,
+    'root_cluster': 40, 'current_fat_lba': 48, 'total': 56, 'clusters': 64,
     'fat_lba': 72, 'root_lba': 80, 'data_lba': 88,
     'sec_tag': 96, 'sec_valid': 104,
     'test_mask': 112, 'test_reads': 120, 'test_big_present': 128,
@@ -180,7 +180,7 @@ DATA_LABELS = {
     'test_big_buf': 2744, 'test_scratch': 11960, 'test_dirents': 12472,
     'test_stat': 12568, 'fat_cache': 16384,
 }
-DATA_SIZE = 32768
+DATA_SIZE = 16384 + FAT_CACHE_SECTORS * SECTOR_SIZE
 
 MSG_SELFTEST = b'fs selftest mask = \x00'
 MSG_NL = b'\r\n\x00'
@@ -224,8 +224,8 @@ M = [
     'p_ibm_lower', 'p_ibm', 'p_tetris', 'p_missing', 'p_ibm_x',
     'p_nope', 'p_roms', 'p_root', 'p_programs', 'p_big',
     'n_roms', 'n_programs', 'n_ibm', 'n_tetris', 'n_big', 'n_chip8',
-    'ready', 'spc', 'reserved', 'nfats', 'spf', 'root_entries',
-    'root_sectors', 'total', 'clusters', 'fat_lba', 'root_lba',
+    'ready', 'spc', 'reserved', 'nfats', 'spf', 'root_cluster',
+    'current_fat_lba', 'total', 'clusters', 'fat_lba', 'root_lba',
     'data_lba', 'sec_tag', 'sec_valid', 'test_mask', 'test_reads',
     'test_big_present', 'fd_table', 'ent_buf', 'name_buf', 'bpb_buf',
     'sec_cache', 'test_ibm_buf', 'test_tetris_buf', 'test_big_buf',
@@ -239,8 +239,8 @@ M = [
     'entries_per_sector',
     'bpb_bps', 'bpb_spc', 'bpb_reserved', 'bpb_nfats', 'bpb_root_entries',
     'bpb_total16', 'bpb_spf', 'bpb_total32', 'bpb_sig', 'bpb_sig_value',
-    'fat16_min_clusters', 'fat16_max_clusters', 'fat16_bad',
-    'fat16_eoc_min',
+    'fat32_min_clusters', 'fat32_max_clusters', 'fat32_bad',
+    'fat32_eoc_min',
     'attr_read_only', 'attr_volume_id', 'attr_lfn', 'attr_directory',
     'dir_end', 'dir_deleted', 'dir_kanji',
     'max_fds', 'fd_size', 'path_max', 'comp_max',
@@ -252,7 +252,7 @@ M = [
     'test_ibm_size', 'test_tetris_size', 'test_big_size',
     'test_rom_prefix', 'test_big_prefix',
     'test_spc', 'test_reserved', 'test_nfats', 'test_spf',
-    'test_root_entries', 'test_clusters', 'test_total',
+    'test_root_cluster', 'test_clusters', 'test_total',
     'test_fat_lba', 'test_root_lba', 'test_data_lba',
     'st_bpb', 'st_ibm', 'st_tetris', 'st_seek', 'st_neg', 'st_big',
     'st_stat', 'st_count',
@@ -274,9 +274,9 @@ CONSTANTS = {
     'bpb_total16': BPB_TOTAL16, 'bpb_spf': BPB_SPF,
     'bpb_total32': BPB_TOTAL32, 'bpb_sig': BPB_SIG,
     'bpb_sig_value': BPB_SIG_VALUE,
-    'fat16_min_clusters': FAT16_MIN_CLUSTERS,
-    'fat16_max_clusters': FAT16_MAX_CLUSTERS,
-    'fat16_bad': FAT16_BAD, 'fat16_eoc_min': FAT16_EOC_MIN,
+    'fat32_min_clusters': FAT32_MIN_CLUSTERS,
+    'fat32_max_clusters': FAT32_MAX_CLUSTERS,
+    'fat32_bad': FAT32_BAD, 'fat32_eoc_min': FAT32_EOC_MIN,
     'attr_read_only': ATTR_READ_ONLY, 'attr_volume_id': ATTR_VOLUME_ID,
     'attr_lfn': ATTR_LFN, 'attr_directory': ATTR_DIRECTORY,
     'dir_end': DIR_END, 'dir_deleted': DIR_DELETED, 'dir_kanji': DIR_KANJI,
@@ -294,7 +294,7 @@ CONSTANTS = {
     'test_rom_prefix': TEST_ROM_PREFIX, 'test_big_prefix': TEST_BIG_PREFIX,
     'test_spc': TEST_SPC, 'test_reserved': TEST_RESERVED,
     'test_nfats': TEST_NFATS, 'test_spf': TEST_SPF,
-    'test_root_entries': TEST_ROOT_ENTRIES, 'test_clusters': TEST_CLUSTERS,
+    'test_root_cluster': TEST_ROOT_CLUSTER, 'test_clusters': TEST_CLUSTERS,
     'test_total': TEST_TOTAL, 'test_fat_lba': TEST_FAT_LBA,
     'test_root_lba': TEST_ROOT_LBA, 'test_data_lba': TEST_DATA_LBA,
     'st_bpb': ST_BPB, 'st_ibm': ST_IBM, 'st_tetris': ST_TETRIS,
@@ -311,6 +311,10 @@ RET = 0xC3
 # ----------------------------------------------------------------------
 # tiny binary helpers
 # ----------------------------------------------------------------------
+
+
+def u16(data, off):
+    return struct.unpack_from('<H', data, off)[0]
 
 
 def u32(data, off):
@@ -666,8 +670,8 @@ def check_fat_leaves(rep, img):
               d.find(bytes.fromhex('48 83 C0 02 48 39 C1'), at, end) >= 0,
               'add rax, 2 / cmp rcx, rax')
     rep.check('fat.entry_load',
-              d.find(bytes.fromhex('0F B7 14 48'), at, end) >= 0,
-              'movzx edx, word [rax + rcx*2]')
+              d.find(bytes.fromhex('8B 14 88'), at, end) >= 0,
+              'mov edx, [rax + rcx*4]')
     at, end = region(img, 'cluster_lba', 'norm_comp')
     rep.check('lba.cluster_minus_two',
               d.find(bytes.fromhex('48 83 E8 02'), at, end) >= 0)
@@ -725,11 +729,11 @@ def check_dir_find(rep, img):
     j = jcc_after(img, dec_at + 3) if dec_at >= 0 else None
     rep.check('dir.hop_budget_guarded', j is not None)
     rep.check('dir.eoc_compare',
-              d.find(bytes.fromhex('81 FA F8 FF 00 00'), at, end) >= 0,
-              'cmp edx, 0xFFF8')
+              d.find(bytes.fromhex('81 FA F8 FF FF 0F'), at, end) >= 0,
+              'cmp edx, 0x0FFFFFF8')
     rep.check('dir.bad_compare',
-              d.find(bytes.fromhex('81 FA F7 FF 00 00'), at, end) >= 0,
-              'cmp edx, 0xFFF7')
+              d.find(bytes.fromhex('81 FA F7 FF FF 0F'), at, end) >= 0,
+              'cmp edx, 0x0FFFFFF7')
     rep.check('dir.reserved_compare',
               d.find(bytes.fromhex('83 FA 02'), at, end) >= 0,
               'cmp edx, 2')
@@ -754,10 +758,10 @@ def check_read(rep, img):
               d.find(bytes.fromhex('4D 39 F5'), at, end) >= 0,
               'cmp r13, r14: pos vs size')
     rep.equal('read.chain_eoc_guards',
-              len(find_all(d[at:end], bytes.fromhex('81 FA F8 FF 00 00'))), 2,
+              len(find_all(d[at:end], bytes.fromhex('81 FA F8 FF FF 0F'))), 2,
               'the advance walk and the cross cluster step both refuse EOC')
     rep.equal('read.chain_bad_guards',
-              len(find_all(d[at:end], bytes.fromhex('81 FA F7 FF 00 00'))), 2)
+              len(find_all(d[at:end], bytes.fromhex('81 FA F7 FF FF 0F'))), 2)
     rep.check('read.sector_fetch_call',
               any(t == img.at('sec_read')
                   for _, t in call_sites(img, at, end)))
@@ -853,7 +857,7 @@ def check_readdir(rep, img):
               d.find(bytes.fromhex('88 44 29 10'), at, end) >= 0,
               'mov [rbp + rcx + 16], al')
     rep.check('readdir.chain_eoc_ends',
-              d.find(bytes.fromhex('81 FA F8 FF 00 00'), at, end) >= 0)
+              d.find(bytes.fromhex('81 FA F8 FF FF 0F'), at, end) >= 0)
 
 
 def check_init(rep, img):
@@ -883,20 +887,20 @@ def check_init(rep, img):
               d.find(bytes.fromhex('3D 80 00 00 00'), at, end) >= 0,
               'cmp eax, 128')
     rep.check('init.spf_cache_cap',
-              d.find(bytes.fromhex('83 F8 20'), at, end) >= 0,
-              'cmp eax, 32')
-    rep.check('init.root_whole_sectors',
-              d.find(bytes.fromhex('F7 C2 FF 01 00 00'), at, end) >= 0,
-              'test edx, 511')
+              d.find(bytes.fromhex('3D 00 04 00 00'), at, end) >= 0,
+              'cmp eax, 1024')
+    rep.check('init.fat32_root_cluster', any(
+        target == img.at('bpb_buf') + 44
+        for _, target, _ in rip_sites(img, at, end, b'\x8b', 0x05, 0)))
     rep.check('init.capacity_compare',
               any(t == img.at('blk_capacity')
                   for _, t, _ in rip_sites(img, at, end, b'\x48\x3B', 0x05, 0)),
               'cmp rax, [blk_capacity]')
     rep.check('init.cluster_range_low',
-              d.find(bytes.fromhex('48 3D F5 0F 00 00'), at, end) >= 0,
+              d.find(bytes.fromhex('48 3D F5 FF 00 00'), at, end) >= 0,
               'cmp rax, 4085')
     rep.check('init.cluster_range_high',
-              d.find(bytes.fromhex('48 3D F4 FF 00 00'), at, end) >= 0,
+              d.find(bytes.fromhex('48 3D F5 FF FF 0F'), at, end) >= 0,
               'cmp rax, 65524')
     # task 138 W2: clusters + 2 <= spf * 256, the cached FAT must cover
     # every cluster entry or fs_fat_entry could index past the cache
@@ -904,7 +908,7 @@ def check_init(rep, img):
               len(rip_refs(img, at, end, b'\x48\x8B', 0x15, 0, 'spf')), 1)
     rep.check('init.fat_covers_clusters',
               d.find(bytes.fromhex(
-                  '48 C1 E2 08 48 89 C1 48 83 C1 02 48 39 D1'), at, end) >= 0,
+                  '48 C1 E2 07 48 8D 48 02 48 39 D1'), at, end) >= 0,
               'shl rdx,8 / mov rcx,rax / add rcx,2 / cmp rcx,rdx')
     cmp_at = d.find(bytes.fromhex('48 39 D1'), at, end)
     rep.check('init.fat_covers_clusters_guard',
@@ -913,8 +917,8 @@ def check_init(rep, img):
     rep.check('init.ready_store_last',
               len(rip_refs(img, at, end, b'\x48\xC7', 0x05, 4, 'ready')) == 1)
     # every geometry field is published exactly once
-    for name in ('spc', 'reserved', 'nfats', 'spf', 'root_entries',
-                 'root_sectors', 'total', 'clusters', 'fat_lba',
+    for name in ('spc', 'reserved', 'nfats', 'spf', 'root_cluster',
+                 'current_fat_lba', 'total', 'clusters', 'fat_lba',
                  'root_lba', 'data_lba'):
         stores = []
         for modrm in (0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x35, 0x3D):
@@ -1119,35 +1123,37 @@ class KernelFsMirror:
         nfats = bpb[BPB_NFATS]
         if nfats == 0:
             return EIO
-        root_entries = struct.unpack_from('<H', bpb, BPB_ROOT_ENTRIES)[0]
-        if root_entries == 0 or (root_entries * ENTRY_SIZE) % SECTOR_SIZE:
+        if any(u16(bpb, offset) for offset in (BPB_ROOT_ENTRIES, BPB_TOTAL16, 22, 42)):
             return EIO
-        spf = struct.unpack_from('<H', bpb, BPB_SPF)[0]
-        if spf == 0 or spf > FAT_CACHE_SECTORS:
+        spf = u32(bpb, BPB_SPF)
+        total = u32(bpb, BPB_TOTAL32)
+        if not 0 < spf <= FAT_CACHE_SECTORS or not 0 < total <= self.capacity:
             return EIO
-        total = struct.unpack_from('<H', bpb, BPB_TOTAL16)[0]
-        if total == 0:
-            total = u32(bpb, BPB_TOTAL32)
-        if total == 0 or total > self.capacity:
-            return EIO
-        root_sectors = root_entries * ENTRY_SIZE // SECTOR_SIZE
         fat_lba = reserved
-        root_lba = reserved + nfats * spf
-        data_lba = root_lba + root_sectors
+        data_lba = reserved + nfats * spf
         if data_lba >= total:
             return EIO
         clusters = (total - data_lba) // spc
-        if not FAT16_MIN_CLUSTERS <= clusters <= FAT16_MAX_CLUSTERS:
+        if not FAT32_MIN_CLUSTERS <= clusters <= FAT32_MAX_CLUSTERS:
             return EIO
-        # task 138 W2: the cached FAT must cover every cluster entry,
-        # clusters + 2 <= spf * 256, exactly the new fs_init guard
-        if clusters + 2 > spf * (SECTOR_SIZE // 2):
+        if clusters + 2 > spf * (SECTOR_SIZE // 4):
             return EIO
+        root_cluster = u32(bpb, 44)
+        if not 2 <= root_cluster < clusters + 2:
+            return EIO
+        root_lba = data_lba + (root_cluster - 2) * spc
+        flags = u16(bpb, 40)
+        active = flags & 15 if flags & 128 else 0
+        if active >= nfats:
+            return EIO
+        current_fat_lba = fat_lba + active * spf
+        if flags & 128:
+            nfats = 1
         self.g = dict(spc=spc, reserved=reserved, nfats=nfats, spf=spf,
-                      root_entries=root_entries, root_sectors=root_sectors,
+                      root_cluster=root_cluster, current_fat_lba=current_fat_lba,
                       total=total, clusters=clusters, fat_lba=fat_lba,
                       root_lba=root_lba, data_lba=data_lba)
-        st, fat = self.blk_read(fat_lba, spf)
+        st, fat = self.blk_read(current_fat_lba, spf)
         if st:
             return EIO
         self.reads += 1
@@ -1160,7 +1166,7 @@ class KernelFsMirror:
     def fat_entry(self, c):
         if c < 2 or c >= self.g['clusters'] + 2:
             return EIO, None
-        return OK, struct.unpack_from('<H', self.fat, 2 * c)[0]
+        return OK, u32(self.fat, 4 * c) & 0x0fffffff
 
     def cluster_lba(self, c):
         return self.g['data_lba'] + (c - 2) * self.g['spc']
@@ -1168,7 +1174,7 @@ class KernelFsMirror:
     def chain_guard(self, nxt):
         """The shared advance guard: EOC/BAD/reserved/range are all EIO
         on the read path (dir_find maps EOC to ENOENT instead)."""
-        return (nxt >= FAT16_EOC_MIN or nxt == FAT16_BAD or nxt < 2 or
+        return (nxt >= FAT32_EOC_MIN or nxt == FAT32_BAD or nxt < 2 or
                 nxt >= self.g['clusters'] + 2)
 
     # ---- names and directories ----------------------------------------
@@ -1217,17 +1223,7 @@ class KernelFsMirror:
         return None
 
     def dir_find(self, cluster, name):
-        if cluster == 0:
-            for k in range(self.g['root_sectors']):
-                st = self.sec_read(self.g['root_lba'] + k)
-                if st:
-                    return st
-                r = self._scan_sector(name)
-                if r == 'end':
-                    return ENOENT
-                if r == 'found':
-                    return OK
-            return ENOENT
+        cluster = cluster or self.g['root_cluster']
         budget = self.g['clusters']
         while True:
             if cluster < 2 or cluster >= self.g['clusters'] + 2:
@@ -1248,9 +1244,9 @@ class KernelFsMirror:
             st, nxt = self.fat_entry(cluster)
             if st:
                 return st
-            if nxt >= FAT16_EOC_MIN:
+            if nxt >= FAT32_EOC_MIN:
                 return ENOENT
-            if nxt == FAT16_BAD or nxt < 2 or nxt >= self.g['clusters'] + 2:
+            if nxt == FAT32_BAD or nxt < 2 or nxt >= self.g['clusters'] + 2:
                 return EIO
             cluster = nxt
 
@@ -1281,7 +1277,7 @@ class KernelFsMirror:
             if j < len(path):
                 if not self.ent[11] & ATTR_DIRECTORY:
                     return EPERM
-                cur = struct.unpack_from('<H', self.ent, 26)[0]
+                cur = ((u16(self.ent, 20) << 16) | u16(self.ent, 26)) & 0x0fffffff
             i = j
         if not matched:
             self.ent = (bytes(11) + bytes((ATTR_DIRECTORY,)) + bytes(20))
@@ -1303,7 +1299,7 @@ class KernelFsMirror:
             if self.fds[slot] is None:
                 self.fds[slot] = {
                     'dir': bool(self.ent[11] & ATTR_DIRECTORY),
-                    'cluster': struct.unpack_from('<H', self.ent, 26)[0],
+                    'cluster': ((u16(self.ent, 20) << 16) | u16(self.ent, 26)) & 0x0fffffff,
                     'size': u32(self.ent, 28), 'pos': 0}
                 return OK, slot
         return ENOMEM, None
@@ -1331,7 +1327,7 @@ class KernelFsMirror:
         n = min(length, size - pos)
         total = n
         cb = self.g['spc'] * SECTOR_SIZE
-        cluster, base = f['cluster'], 0
+        cluster, base = f['cluster'] or self.g['root_cluster'], 0
         if cluster < 2 or cluster >= self.g['clusters'] + 2:
             return EIO, 0
         while pos >= base + cb:
@@ -1418,33 +1414,27 @@ class KernelFsMirror:
             return EFAULT, 0
         cap = (length // DIRENT_SIZE) * DIRENT_SIZE
         written, pos = 0, f['pos']
-        cluster, base = f['cluster'], 0
+        cluster, base = f['cluster'] or self.g['root_cluster'], 0
         out = bytearray()
         ended = False
         while written < cap and pos != -1 and not ended:
-            if cluster != 0:
-                spc16 = self.g['spc'] * ENTRIES_PER_SECTOR
-                while pos >= base + spc16:
-                    st, nxt = self.fat_entry(cluster)
-                    if st:
-                        return st, 0
-                    if nxt >= FAT16_EOC_MIN:
-                        ended = True
-                        break
-                    if (nxt == FAT16_BAD or nxt < 2 or
-                            nxt >= self.g['clusters'] + 2):
-                        return EIO, 0
-                    cluster, base = nxt, base + spc16
-                if ended:
-                    break
-                if cluster < 2 or cluster >= self.g['clusters'] + 2:
-                    return EIO, 0
-                lba = self.cluster_lba(cluster) + ((pos - base) >> 4)
-            else:
-                if pos >= self.g['root_entries']:
+            spc16 = self.g['spc'] * ENTRIES_PER_SECTOR
+            while pos >= base + spc16:
+                st, nxt = self.fat_entry(cluster)
+                if st:
+                    return st, 0
+                if nxt >= FAT32_EOC_MIN:
                     ended = True
                     break
-                lba = self.g['root_lba'] + (pos >> 4)
+                if (nxt == FAT32_BAD or nxt < 2 or
+                        nxt >= self.g['clusters'] + 2):
+                    return EIO, 0
+                cluster, base = nxt, base + spc16
+            if ended:
+                break
+            if cluster < 2 or cluster >= self.g['clusters'] + 2:
+                return EIO, 0
+            lba = self.cluster_lba(cluster) + ((pos - base) >> 4)
             st = self.sec_read(lba)
             if st:
                 return st, 0
@@ -1493,7 +1483,7 @@ def replay_selftest(m):
     # leg 0: geometry + BIG.BIN probe
     def leg0():
         want = dict(spc=TEST_SPC, reserved=TEST_RESERVED, nfats=TEST_NFATS,
-                    spf=TEST_SPF, root_entries=TEST_ROOT_ENTRIES,
+                    spf=TEST_SPF, root_cluster=TEST_ROOT_CLUSTER,
                     clusters=TEST_CLUSTERS, total=TEST_TOTAL,
                     fat_lba=TEST_FAT_LBA, root_lba=TEST_ROOT_LBA,
                     data_lba=TEST_DATA_LBA)
@@ -1782,8 +1772,8 @@ def replay_selftest(m):
 
 
 def load_model(root):
-    path = root / 'tests' / 'stage2-fs' / 'fat16_model.py'
-    spec = importlib.util.spec_from_file_location('fat16_model', path)
+    path = root / 'tests' / 'stage2-fs' / 'fat32_model.py'
+    spec = importlib.util.spec_from_file_location('fat32_model', path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -1822,7 +1812,7 @@ def check_model(rep, root, img, out):
     rep.equal('model.big_image_sha', hashlib.sha256(big).hexdigest(),
               BIG_IMAGE_SHA)
 
-    # the 15 independent oracle self tests, on the frozen images
+    # independent oracle checks on the frozen images and VFAT import fixture
     model.BIMG = disk
     model.BIMG_BIG = big
     model.MINI = model.mini_image()
@@ -1837,10 +1827,10 @@ def check_model(rep, root, img, out):
         lines.append('%-4s %s%s' % ('ok' if ok else 'FAIL', name,
                                     (': ' + detail) if detail else ''))
     (out / 'model-selftest.log').write_text('\n'.join(lines) + '\n')
-    rep.equal('model.selftest_count', len(model.TESTS), 15)
+    rep.equal('model.selftest_count', len(model.TESTS), 16)
 
-    oracle = model.Fat16(disk)
-    oracle_big = model.Fat16(big)
+    oracle = model.Fat32(disk)
+    oracle_big = model.Fat32(big)
 
     # the plain image replay: mask, counters and every payload byte
     m = KernelFsMirror(disk)
@@ -1867,9 +1857,12 @@ def check_model(rep, root, img, out):
               ev.get('stat_ibm') ==
               struct.pack('<QQ', st['size'], st['attr']) + bytes(48))
     # the miss trace is frozen too: it is the cache discipline evidence
-    plain_misses = ([65, 99] + [65, 97, 101] + [65, 97, 103] + [101] +
-                    [65, 97, 65, 97, 65, 97, 65, 97, 65, 99] +
-                    [65, 97, 65])
+    root_lba, roms, programs = TEST_ROOT_LBA, TEST_DATA_LBA + 1, TEST_DATA_LBA + 2
+    ibm, tetris = TEST_DATA_LBA + 3, TEST_DATA_LBA + 4
+    root_roms = [root_lba, roms]
+    plain_misses = ([root_lba, programs] + root_roms + [ibm] + root_roms +
+                    [tetris, ibm] + root_roms * 4 + [root_lba, programs] +
+                    root_roms + [root_lba])
     rep.equal('mirror.plain_miss_trace', ev['misses'], plain_misses)
 
     # the big image replay: the cross cluster leg runs in full
@@ -1887,9 +1880,11 @@ def check_model(rep, root, img, out):
     rep.check('mirror.big_prog_dirents',
               dirent_rows(evb.get('prog_dirents', b'')) ==
               oracle_rows(oracle_big.readdir('/PROGRAMS')))
-    big_misses = (plain_misses[:-3] +
-                  [65, 99] + list(range(105, 122)) +
-                  [106, 107, 108, 109, 121] + [65, 97, 65])
+    big_first = TEST_DATA_LBA + 5
+    big_misses = (plain_misses[:-3] + [root_lba, programs] +
+                  list(range(big_first, big_first + 17)) +
+                  list(range(big_first + 1, big_first + 5)) +
+                  [big_first + 16] + root_roms + [root_lba])
     rep.equal('mirror.big_miss_trace', evb['misses'], big_misses)
 
     # the APP-v1 image replay: /PROGRAMS/CHIP8.BIN instead of BIG.BIN.
@@ -1903,7 +1898,7 @@ def check_model(rep, root, img, out):
         app = app_path.read_bytes()
         rep.equal('model.app_image_sha', hashlib.sha256(app).hexdigest(),
                   APP_IMAGE_SHA)
-        oracle_app = model.Fat16(app)
+        oracle_app = model.Fat32(app)
         ma = KernelFsMirror(app)
         eva = replay_selftest(ma)
         rep.equal('mirror.app_mask', eva['mask'], 0)
@@ -1996,18 +1991,18 @@ def check_model(rep, root, img, out):
         ('spc_0', p(disk, BPB_SPC, b'\x00')),
         ('reserved_0', p(disk, BPB_RESERVED, struct.pack('<H', 0))),
         ('nfats_0', p(disk, BPB_NFATS, b'\x00')),
-        ('root_entries_0', p(disk, BPB_ROOT_ENTRIES, struct.pack('<H', 0))),
-        ('spf_0', p(disk, BPB_SPF, struct.pack('<H', 0))),
-        ('spf_33', p(disk, BPB_SPF, struct.pack('<H', 33))),
+        ('legacy_root_entries', p(disk, BPB_ROOT_ENTRIES, struct.pack('<H', 512))),
+        ('spf_0', p(disk, BPB_SPF, struct.pack('<I', 0))),
+        ('spf_33', p(disk, BPB_SPF, struct.pack('<I', 33))),
         # task 138 W2: spf inside the cache cap but too small for the
         # cluster count, the FAT would not cover clusters + 2 entries
-        ('spf_clusters_mismatch', p(disk, BPB_SPF, struct.pack('<H', 16))),
+        ('spf_clusters_mismatch', p(disk, BPB_SPF, struct.pack('<I', 16))),
         ('total_small', p(disk, BPB_TOTAL16, struct.pack('<H', 2000))),
         ('total_zero', p(p(disk, BPB_TOTAL16, struct.pack('<H', 0)),
                          BPB_TOTAL32, struct.pack('<I', 0))),
         ('total_over_capacity',
          p(p(disk, BPB_TOTAL16, struct.pack('<H', 0)),
-           BPB_TOTAL32, struct.pack('<I', 20000))),
+           BPB_TOTAL32, struct.pack('<I', TEST_TOTAL + 1))),
     ]
     for name, bad in bpb_neg:
         mm = KernelFsMirror(bad)
@@ -2018,15 +2013,15 @@ def check_model(rep, root, img, out):
 
     # chain corruption classes. The ROMS directory cluster is filled
     # with deleted slots so the scan must walk the chain and hit the
-    # corrupted FAT[2]; the hop budget bounds the loop leg.
-    fat2_off = TEST_FAT_LBA * SECTOR_SIZE + 2 * 2
-    roms_off = TEST_DATA_LBA * SECTOR_SIZE
+    # corrupted FAT[3]; the hop budget bounds the loop leg.
+    fat3_off = TEST_FAT_LBA * SECTOR_SIZE + 3 * 4
+    roms_off = (TEST_DATA_LBA + 1) * SECTOR_SIZE
     wiped = p(disk, roms_off, b'\xE5' * (TEST_SPC * SECTOR_SIZE))
     chain_neg = [
-        ('loop', p(wiped, fat2_off, struct.pack('<H', 2))),
-        ('out_of_range', p(wiped, fat2_off, struct.pack('<H', 9000))),
-        ('bad_marker', p(wiped, fat2_off, struct.pack('<H', FAT16_BAD))),
-        ('reserved_value', p(wiped, fat2_off, struct.pack('<H', 1))),
+        ('loop', p(wiped, fat3_off, struct.pack('<I', 3))),
+        ('out_of_range', p(wiped, fat3_off, struct.pack('<I', TEST_CLUSTERS + 2))),
+        ('bad_marker', p(wiped, fat3_off, struct.pack('<I', FAT32_BAD))),
+        ('reserved_value', p(wiped, fat3_off, struct.pack('<I', 1))),
     ]
     for name, bad in chain_neg:
         mm = KernelFsMirror(bad)
@@ -2035,7 +2030,10 @@ def check_model(rep, root, img, out):
         rep.equal('mirror.neg_chain_%s' % name, st, EIO)
     # an out of range first cluster in a root entry
     root_roms_cluster = TEST_ROOT_LBA * SECTOR_SIZE + ENTRY_SIZE + 26
-    mm = KernelFsMirror(p(disk, root_roms_cluster, struct.pack('<H', 60000)))
+    bad_cluster = TEST_CLUSTERS + 2
+    bad_root = p(disk, root_roms_cluster, struct.pack('<H', bad_cluster & 0xffff))
+    bad_root = p(bad_root, root_roms_cluster - 6, struct.pack('<H', bad_cluster >> 16))
+    mm = KernelFsMirror(bad_root)
     mm.init()
     rep.equal('mirror.neg_root_cluster_range',
               mm.open('/ROMS/IBM.CH8', O_RDONLY)[0], EIO)
@@ -2072,7 +2070,7 @@ def check_model(rep, root, img, out):
     st, n = mm.readdir(fd, 'dirents', 96)
     rep.check('mirror.mini_root_readdir',
               st == OK and dirent_rows(bytes(mm.bufs['dirents'][:n])) ==
-              oracle_rows(model.Fat16(mini).readdir('/')))
+              oracle_rows(model.Fat32(mini).readdir('/')))
     mm.close(fd)
     st, fd = mm.open('/EMPTY', O_RDONLY)
     rep.equal('mirror.mini_empty_dir', mm.readdir(fd, 'dirents', 96), (OK, 0))
@@ -2082,14 +2080,17 @@ def check_model(rep, root, img, out):
     rep.check('mirror.mini_subdir_file',
               st == OK and bytes(mm.bufs['scratch'][:n]) == model.MINI_B_DATA)
     mm.close(fd)
-    # any EOC marker >= 0xFFF8 terminates the chain
-    eoc_img = p(mini, 512 + 2 * 4, struct.pack('<H', 0xFFF8))
+    # any EOC marker >= 0x0ffffff8 terminates the chain
+    eoc_img = p(mini, model.Fat32(mini).fat_start + 4 * 4, struct.pack('<I', 0x0ffffff8))
     mm = KernelFsMirror(eoc_img)
     mm.init()
     st, fd = mm.open('/A.TXT', O_RDONLY)
     st, n = mm.read(fd, 'big', 4096)
     rep.check('mirror.mini_eoc_variant',
-              st == OK and bytes(mm.bufs['big'][:n]) == model.MINI_A_DATA)# ----------------------------------------------------------------------
+              st == OK and bytes(mm.bufs['big'][:n]) == model.MINI_A_DATA)
+
+
+# ----------------------------------------------------------------------
 # source hygiene and the closing files
 # ----------------------------------------------------------------------
 
@@ -2101,7 +2102,8 @@ def check_sources(rep, root):
               'format binary' in asm_text)
     order = re.findall(r"^include\s+'([^']+)'", asm_text, re.M)
     rep.equal('source.include_order', order,
-              ['api.inc', 'fs.inc', 'selftest.inc', 'data.inc'])
+              ['api.inc', 'fs.inc', 'lfn.inc', 'volumes.inc', 'gpt.inc', 'mbr.inc', 'write.inc', 'lfn-write.inc', 'copy-tree.inc',
+               'selftest.inc', 'data.inc'])
     rep.check('source.fs_asm_end_assertion',
               'if $ <> fs_data_end' in asm_text)
 
@@ -2112,14 +2114,14 @@ def check_sources(rep, root):
 
     # the kernel include order: fs sits between blk and fsys, the M3
     # file-syscall module that consumes the fs API; task 115 inserted
-    # app right after fsys, contracts closes the module chain after app
+    # app right after fsys, contracts follows app and any independent drivers
     k64 = (root / 'kernel' / 'kernel64.asm').read_text(encoding='utf-8')
     incs = re.findall(r"^include\s+'([^']+)'", k64, re.M)
     ok = ('fs/fs.asm' in incs and
           incs.index('fs/fs.asm') == incs.index('blk/blk.asm') + 1 and
           incs.index('fsys/fsys.asm') == incs.index('fs/fs.asm') + 1 and
           incs.index('app/app.asm') == incs.index('fsys/fsys.asm') + 1 and
-          incs.index('core/contracts.inc') == incs.index('app/app.asm') + 1)
+          incs.index('core/contracts.inc') > incs.index('app/app.asm'))
     rep.check('source.kernel64_include_position', ok, repr(incs[-6:]))
     rep.check('source.kernel64_fs_hosted',
               re.search(r"^FS_HOSTED = 1\ninclude 'fs/fs\.asm'", k64, re.M)
@@ -2136,7 +2138,7 @@ def check_sources(rep, root):
               'K64_FS_SECTOR_SIZE <> K64_BLK_SECTOR_SIZE' in contracts)
     rep.check('source.contracts_fs_blk_geometry',
               'K64_BLK_TEST_DATA_LBA <> K64_FS_TEST_DATA_LBA + '
-              '2 * K64_FS_TEST_SPC' in contracts)
+              '3 * K64_FS_TEST_SPC' in contracts)
     rep.check('source.contracts_leg7_refrozen',
               contracts.rfind('K64_CORE_ACCOUNT_TABLES <> 3') >
               contracts.find('K64_FS_'))
@@ -2170,7 +2172,7 @@ def check_sources(rep, root):
         for m in re.finditer(r'^\s*sti\b', text, re.M):
             hits.append(str(path.relative_to(root)))
     rep.equal('source.kernel_sti_sites', hits,
-              ['kernel/app/app.inc'] * 3 +
+              ['kernel/app/app.inc'] +
               ['kernel/desktop/desktop.inc', 'kernel/irq/selftest.inc'])
 
     # the IRQ dispatch table is byte frozen and never mentions fs
@@ -2189,7 +2191,11 @@ def check_sources(rep, root):
                'fs_norm_comp', 'fs_dir_find', 'fs_resolve', 'fs_open',
                'fs_read', 'fs_seek', 'fs_close', 'fs_stat', 'fs_readdir',
                'fs_init', 'fs_selftest', 'blk_read', 'cpu_com1_puts',
-               'cpu_com1_puthex'}
+               'cpu_com1_puthex', 'fs_path_volume', 'fs_select_volume',
+               'fs_fat_sector', 'fs_lfn_prepare', 'fs_lfn_take', 'fs_lfn_match',
+               'fs_lfn_export', 'fs_lfn_equal', 'fs_image_pin', 'fs_iso_resolve',
+               'fs_iso_read_data', 'fs_iso_readdir', 'fs_optical_mount_selected',
+               'fs_optical_validate_fd', 'fs_iso_read_multi'}
     stray = []
     for name in ('fs.inc', 'selftest.inc'):
         text = (root / 'kernel' / 'fs' / name).read_text(encoding='utf-8')
@@ -2300,7 +2306,7 @@ FIXTURES = [
     # defect class: chain loop. The EOC guard of the directory walk
     # may not disappear: an exhausted chain is ENOENT, not a fallthrough
     ('dir-eoc-guard-removed', 'kernel/fs/fs.inc',
-     '        cmp     edx, FS_FAT16_EOC_MIN\n        jae     .enoent\n',
+     '        cmp     edx, FS_FAT32_EOC_MIN\n        jae     .enoent\n',
      '', 'check'),
     # defect class: kanji lead byte. A leading 0x05 must compare as
     # 0xE5 or deleted-slot names leak into resolution
@@ -2361,15 +2367,21 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             tree = Path(tmp)
             (tree / 'tests').mkdir(parents=True)
             shutil.copytree(root / 'kernel', tree / 'kernel')
+            shutil.copytree(root / 'user' / 'common', tree / 'user' / 'common')
+            fsprobe = Path('build/user-fsprobe/fsprobe.bin')
+            (tree / fsprobe.parent).mkdir(parents=True)
+            shutil.copy2(root / fsprobe, tree / fsprobe)
             shutil.copytree(root / 'tests' / 'stage2-fs',
                             tree / 'tests' / 'stage2-fs')
             # the oracle self tests need the builder, the ROM sources
             # and the frozen images inside the sandbox too
             (tree / 'tools').mkdir()
-            shutil.copy2(root / 'tools' / 'build-fat16-image.py',
-                         tree / 'tools' / 'build-fat16-image.py')
+            shutil.copy2(root / 'tools' / 'build-fat32-image.py',
+                         tree / 'tools' / 'build-fat32-image.py')
             shutil.copytree(root / 'user' / 'chip8', tree / 'user' / 'chip8')
-            shutil.copytree(root / 'build' / 'fs-v1', tree / 'build' / 'fs-v1')
+            (tree / 'build' / 'fs-v1').mkdir()
+            for image in ('disk.img', 'disk-big.img', 'disk-app.img'):
+                shutil.copy2(root / 'build' / 'fs-v1' / image, tree / 'build' / 'fs-v1' / image)
             # the APP-v1 replay compares the hosted program bytes against
             # the build product, so the sandbox needs chip8.bin too
             (tree / 'build' / 'user-chip8').mkdir(parents=True)

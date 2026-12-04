@@ -5,7 +5,7 @@
 ;;                                                              ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;; FS-v1 M2 read-only FAT16 over the blk_read seam, task 132.
+;; FS-v1 M2 read-only FAT32 over the blk_read seam, task 132.
 ;;
 ;; This file is the single aggregation point of the module. It emits
 ;; nothing but the code and the data of the sub files, in this order:
@@ -37,6 +37,15 @@ end if
 include 'api.inc'
 
 include 'fs.inc'
+if defined K64_RUNTIME
+include 'lfn.inc'
+include 'volumes.inc'
+include 'gpt.inc'
+include 'mbr.inc'
+include 'write.inc'
+include 'lfn-write.inc'
+include 'copy-tree.inc'
+end if
 include 'selftest.inc'
 include 'data.inc'
 

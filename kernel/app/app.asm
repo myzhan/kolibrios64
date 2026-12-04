@@ -27,7 +27,7 @@
 ;; stage2-app probe both do. The program image is NOT embedded: it is
 ;; prebuilt by build_fasm2.sh into build/user-chip8/chip8.bin and put
 ;; onto the app disk image as /PROGRAMS/CHIP8.BIN by
-;; tools/build-fat16-image.py --manifest.
+;; tools/build-fat32-image.py --manifest.
 ;;
 ;; Standalone assembly sets APP_HOSTED and supplies the origin; a
 ;; kernel include leaves both alone.
@@ -42,8 +42,43 @@ include 'api.inc'
 
 include 'app.inc'
 if defined K64_RUNTIME
+include '../../user/common/system.inc'
+include '../../user/common/notify.inc'
+include '../../user/common/console.inc'
+include '../../user/common/events.inc'
+include '../../user/common/clipboard.inc'
+include '../../user/common/screen.inc'
+include '../../user/common/keypanel.inc'
+include '../../user/common/network.inc'
+include '../../user/common/pci.inc'
+include '../../user/common/disk.inc'
+include '../../user/common/tmpdisk.inc'
+include '../../user/common/virtdisk.inc'
+include '../../user/common/library.inc'
+include '../../user/common/serial.inc'
 include 'tasks.inc'
+include 'events.inc'
+include 'clipboard.inc'
+include 'screen.inc'
+include 'fullscreen.inc'
+include 'disk.inc'
+include 'keypanel.inc'
+include 'system.inc'
+include 'debuglog.inc'
+include 'workspace.inc'
+include '../../user/common/futex.inc'
+include 'process.inc'
+include 'futex.inc'
+include '../../user/common/shared-memory.inc'
+include 'shared-memory.inc'
+include '../../user/common/pipe.inc'
+include 'pipe.inc'
+include 'library.inc'
+include 'console.inc'
 include 'window.inc'
+include 'serial.inc'
+include '../drivers/serial/uart-service.inc'
+include '../net/net.inc'
 end if
 include 'selftest.inc'
 include 'data.inc'

@@ -127,6 +127,8 @@ desktop_cursor_sync:
         je      .out
 .move:
 if defined K64_RUNTIME
+        cmp     byte [app_fullscreen_hidden], 0
+        jne     .publish
         mov     byte [video_gpu_dirty], 1
 end if
         ; restore the background under the OLD position first
@@ -140,6 +142,7 @@ end if
         mov     rcx, r12
         mov     rdx, r13
         call    desktop_cursor_place
+.publish:
         mov     [desktop_cursor_x], r12
         mov     [desktop_cursor_y], r13
 .out:

@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Open DocPack's full upstream manual, edit across CEdit tabs and inspect FAT32."""
+import argparse
+from fixture_manifest import fixture_manifest
+from pathlib import Path
+import runpy
+import tempfile
+
+h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
+Fat32 = runpy.run_path(str(h['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
+FONT = (h['ROOT']/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
+KEYS = {'/':'slash','.':'dot',' ':'spc','!':'shift-1'}
+
+
+BOM_SOURCE = b'\xef\xbb\xbf'+'First line\r\nПример\r\n'.encode()
+
+
+def prepare(disk):
+    builder=runpy.run_path(str(h['ROOT']/'tools/build-fat32-image.py'))
+    manifest=fixture_manifest(builder, h['ROOT']/'user/desktop-manifest.json')
+    with tempfile.TemporaryDirectory() as tmp:
+        doc=Path(tmp)/'bom.txt'
+        doc.write_bytes(BOM_SOURCE)
+        image,_=builder['build_image'](manifest={**manifest,'/BOM.TXT':str(doc)},
+                                       writable_paths=('/SETTINGS/SYSTEM.INI','/BOM.TXT'))
+        disk.write_bytes(image)
+
+
+def check(art,disk):
+    d = h['Desktop'](art)
+    def typed(text):
+        for ch in text:
+            d.key(KEYS.get(ch,ch))
+    def text(frame, x, y, string, ink='000000', bg='eaeaea'):
+        expected=h['runtime']['glyph_line'](string,bytes.fromhex(ink),bytes.fromhex(bg))
+        n=len(string)*24
+        pos=3*(1024*y+x)
+        return all(frame[pos+r*3072:pos+r*3072+n]==expected[r*n:(r+1)*n] for r in range(12 if string == "System functions" else 16))
+    def doc_text(frame, x, y, string, ink='cfd0d1', bg='1f2227'):
+        return all(h['pixels'](frame,[(x+i*8+c,y+r)])[0] == tuple(bytes.fromhex(ink if FONT[ord(ch)*16+r]&(1<<c) else bg))
+                   for i,ch in enumerate(string) for r in range(16) for c in range(8))
+    def status(line, col=None):
+        d.wait('line '+str(line), lambda f:text(f,199,648,str(line)) and
+               (col is None or text(f,325,648,str(col))))
+    def prompt(value):
+        d.wait(value,lambda f:text(f,159,88+545-51,value))
+    def tab(name,idx=0):
+        d.wait('tab '+name,lambda f:text(f,158+idx*152,150,name,'000000','ffffff'))
+    d.click(990,95)
+    d.click(990,95)
+    width=412
+    ox=(1024-width)//2
+    oy=(768-300-24)//2+24
+    d.wait('DocPack English system functions',lambda f:text(f,ox+226+12,oy+34+36+4,'System functions','000000','fafafa'))
+    d.key('s')
+    tab('SYSFUNCS.TXT')
+    raw = (h['ROOT']/'user/docpack/sysfuncs.txt').read_bytes()
+    lines = raw.decode('cp866').split('\n')
+    status(1,1)
+    d.wait('actual manual body',lambda f:doc_text(f,199,171+18*7,'SYSTEM FUNCTIONS'))
+    # Colour toolbar pixels against the imported, original sprite sheet.
+    sheet = (h['ROOT']/'user/cedit/toolbar.bgr').read_bytes()
+    samples=[(1,2),(6,8),(12,10),(16,14)]
+    d.wait('original Open toolbar art',lambda f:all(h['pixels'](f,[(150+37+4+x,88+30+y)])[0]==
+        tuple(sheet[(18*18+18*y+x)*3:(18*18+18*y+x)*3+3][::-1]) for x,y in samples))
+    d.key('ctrl-end')
+    status(len(lines))
+    d.key('ctrl-g')
+    prompt('Go to line')
+    typed('1500')
+    d.key('ret')
+    status(1500,1)
+    d.key('ctrl-home')
+    d.key('ctrl-f')
+    prompt('Find')
+    typed('eax')
+    d.key('ret')
+    first=next(i+1 for i,line in enumerate(lines) if 'eax' in line)
+    status(first)
+    d.key('f3')
+    d.key('ctrl-n')
+    tab('Untitled',1)
+    typed('alpha')
+    for _ in range(3):
+        d.key('ctrl-z')
+    status(1,3)
+    for _ in range(3):
+        d.key('ctrl-y')
+    status(1,6)
+    d.key('ret')
+    typed('beta')
+    d.key('ctrl-a')
+    d.key('ctrl-c')
+    d.key('ctrl-u')
+    d.key('ctrl-z')
+    d.key('ctrl-y')
+    d.key('ctrl-end')
+    d.key('ret')
+    d.key('ctrl-v')
+    d.key('ctrl-s')
+    prompt('Save as')
+    typed('/edited.txt')
+    d.key('ret')
+    tab('edited.txt',1)
+    expected=b'ALPHA\nBETA\nalpha\nbeta'
+    assert Fat32(disk.read_bytes()).read('/EDITED.TXT')==expected
+    d.key('ctrl-tab')
+    tab('SYSFUNCS.TXT')
+    d.key('ctrl-tab')
+    d.key('ctrl-h')
+    prompt('Find text to replace')
+    typed('beta')
+    d.key('ret')
+    prompt('Replace with')
+    typed('gamma')
+    d.key('ret')
+    d.key('ctrl-s')
+    assert Fat32(disk.read_bytes()).read('/EDITED.TXT')==expected[:-4]+b'gamma'
+    d.key('ctrl-w')
+    tab('SYSFUNCS.TXT')
+    d.key('ctrl-w')
+    d.wait('DocPack remains open',lambda f:text(f,ox+226+12,oy+34+36+4,'System functions','000000','fafafa'))
+    d.key('i')
+    tab('INI.TXT')
+    d.click(32,754)
+    d.click(100,699)
+    typed('cedit /bom.txt')
+    d.key('ret')
+    tab('bom.txt')
+    d.key('down')
+    status(2,1)
+    d.wait('UTF-8 BOM hidden in first column',lambda f:doc_text(f,199,171,'First line'))
+    d.key('ctrl-home')
+    d.key('end')
+    typed('!')
+    d.key('ctrl-s')
+    assert Fat32(disk.read_bytes()).read('/BOM.TXT')==BOM_SOURCE.replace(b'line',b'line!')
+    print('PASS: DocPack menu and full stock syscall manual, source toolbar and glyphs, navigation, search and replace, multiple tabs, clipboard, undo/redo and exact FAT32 edits')
+
+
+if __name__ == '__main__':
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('art',type=Path)
+    ap.add_argument('disk',type=Path,nargs='?')
+    ap.add_argument('--prepare',action='store_true')
+    args=ap.parse_args()
+    if args.prepare:
+        prepare(args.art)
+    else:
+        check(args.art,args.disk)

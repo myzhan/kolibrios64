@@ -47,6 +47,9 @@ app_check_range:
         cmp     r12, rax
         jb      .fault
         mov     rax, APP_USER_VA_LIMIT
+if defined K64_RUNTIME
+        mm_native_range_limit r12
+end if
         cmp     r13, rax
         ja      .fault
 .loop:
@@ -181,23 +184,29 @@ app_h_blit:
         mov     eax, r14d
         add     eax, ebx
         jc      .einval
+if ~ defined K64_RUNTIME
         cmp     eax, APP_SCREEN_W
         ja      .einval
-if defined K64_RUNTIME
+else
+        mov     rcx, [app_task_running]
         cmp     r14d, APP_BLIT_DST_X
         jb      .einval
-        cmp     eax, APP_BLIT_DST_X + APP_FB_WIDTH
+        sub     eax, APP_BLIT_DST_X
+        cmp     eax, [rcx + window_width]
         ja      .einval
 end if
         mov     eax, r15d
         add     eax, ebp
         jc      .einval
+if ~ defined K64_RUNTIME
         cmp     eax, APP_SCREEN_H
         ja      .einval
-if defined K64_RUNTIME
+else
+        ; Runtime BLIT uses client coordinates relative to the ABI origin.
         cmp     r15d, APP_BLIT_DST_Y
         jb      .einval
-        cmp     eax, APP_BLIT_DST_Y + APP_FB_HEIGHT
+        sub     eax, APP_BLIT_DST_Y
+        cmp     eax, [rcx + window_height]
         ja      .einval
 end if
         ; full source range validation, read-only
@@ -420,12 +429,21 @@ if defined K64_RUNTIME
         jmp     app_h_exit
 .input_snapshot:
         mov     r8, [irq_tick_count]
-        cmp     rbp, [app_window_front]
-        jne     .inactive
         cmp     qword [desktop_menu_flag], 0
         jne     .inactive
+        cmp     rbp, [app_window_front]
+        je      .front_pointer
+        cmp     rbp, [app_input_panel]
+        jne     .inactive
+        cmp     byte [rbp + window_mode], APP_WINDOW_MIN
+        je      .inactive
+        cmp     qword [r12 + CPU_FRAME_RDI], APP_POLL_CLIENT
+        jne     .inactive
+        jmp     .client_pointer
+.front_pointer:
         cmp     qword [r12 + CPU_FRAME_RDI], APP_POLL_CLIENT
         jne     .raw_pointer
+.client_pointer:
         call    app_window_poll_client
         jmp     .return_input
 .raw_pointer:
@@ -553,7 +571,11 @@ app_launch:
         jne     .enotready
         cmp     qword [fsys_ready], 1
         jne     .enotready
+if defined K64_RUNTIME
+        cmp     qword [fs_volume_geometry], 1 ; boot volume, independent of the last active disk
+else
         cmp     qword [fs_ready], 1
+end if
         jne     .enotready
         cmp     qword [desktop_state], 1
         jne     .enotready
@@ -596,9 +618,9 @@ end if
         mov     [app_table_base], rax
         mov     rax, [mm_vmm_state + MM_VMM_STATE.table_drops]
         mov     [app_drops_base], rax
-        ; the program size gate: 0 < size <= the frozen 16 KiB domain
+        ; Check the image size against this build's code reservation.
 if defined K64_RUNTIME
-        mov     rcx, [rbp + task_path]
+        lea     rcx, [rbp + task_path]
 else
         lea     rcx, [app_program_path]
 end if
@@ -613,10 +635,29 @@ end if
         mov     rax, [app_stat_buf]
         test    rax, rax
         jz      .early_eio
+if defined K64_RUNTIME
+        cmp     rax, APP_NATIVE_CODE_SIZE
+        ja      .early_eio
+else
         cmp     rax, APP_USER_CODE_SIZE
         ja      .early_eio
+end if
         mov     [app_image_size], rax
-        ; 516 zeroed leaf pages from the public allocator
+        ; Allocate only the image's pages plus the data domain. Preserve
+        ; the original workspace base for all existing small programs.
+if defined K64_RUNTIME
+        add     eax,MM_PAGE_SIZE-1
+        shr     eax,MM_PAGE_SHIFT
+        mov     [rbp+task_code_pages],eax
+        lea     r14d,[rax+APP_DATA_PAGES]
+        shl     eax,MM_PAGE_SHIFT
+        mov     ecx,0x10000
+        cmp     eax,ecx
+        cmovb   eax,ecx
+        mov     rcx,APP_USER_CODE_BASE
+        add     rax,rcx
+        mov     [rbp+task_workspace_base],rax
+end if
         xor     r12d, r12d
 .alloc:
         call    pmm_alloc_page
@@ -628,7 +669,11 @@ else
         mov     [app_pages + r12*8], rdx
 end if
         inc     r12d
-        cmp     r12d, APP_LAUNCH_PAGES
+if defined K64_RUNTIME
+        cmp     r12d,r14d
+else
+        cmp     r12d,APP_LOAD_PAGES
+end if
         jb      .alloc
         mov     [app_pages_held], r12
         ; read the program straight into the code frames: the leaf
@@ -636,7 +681,7 @@ end if
         ; frame IS its physical address, the fs core never sees a
         ; user pointer
 if defined K64_RUNTIME
-        mov     rcx, [rbp + task_path]
+        lea     rcx, [rbp + task_path]
 else
         lea     rcx, [app_program_path]
 end if
@@ -680,7 +725,31 @@ end if
         call    fs_close
         test    eax, eax
         jnz     .fail_eio
-        ; four code pages, pure US = read-only executable
+if defined K64_RUNTIME
+        mov     rax, APP_USER_CODE_BASE
+        cmp     byte [rbp + task_legacy], 0
+        jne     .save_entry
+        mov     rdx, [rbp + task_pages]
+        mov     rcx, APP_EXEC_MAGIC
+        cmp     [rdx], rcx
+        jne     .bad_image
+        cmp     dword [rdx + 8], APP_EXEC_HEADER_SIZE
+        jne     .bad_image
+        cmp     qword [rdx + 16], 0
+        jne     .bad_image
+        mov     ecx, [rdx + 12]
+        cmp     ecx, APP_EXEC_HEADER_SIZE
+        jb      .bad_image
+        cmp     rcx, [app_image_size]
+        jae     .bad_image
+        add     rax, rcx
+.save_entry:
+        mov     qword [rbp + task_threads + thread_ip], rax
+end if
+        ; Code pages, pure US = read-only executable.
+if defined K64_RUNTIME
+        mov     r13d,[rbp+task_code_pages]
+end if
         xor     r12d, r12d
 .code_loop:
         mov     rcx, APP_USER_CODE_BASE
@@ -697,7 +766,11 @@ end if
         test    eax, eax
         jnz     .fail
         inc     r12d
-        cmp     r12d, APP_CODE_PAGES
+if defined K64_RUNTIME
+        cmp     r12d,r13d
+else
+        cmp     r12d,APP_LOAD_CODE_PAGES
+end if
         jb      .code_loop
         ; the whole 2 MiB data domain, 512 pages, US|RW|NX; the frozen
         ; stack is the domain tail (mm/api.inc "stack at the top"), the
@@ -709,7 +782,8 @@ end if
         shl     rax, 12
         add     rcx, rax
 if defined K64_RUNTIME
-        mov     rdx, [rbp + task_pages + APP_CODE_PAGES*8 + r12*8]
+        lea     eax,[r13+r12]
+        mov     rdx,[rbp+task_pages+rax*8]
 else
         mov     rdx, [app_pages + APP_CODE_PAGES*8 + r12*8]
 end if
@@ -786,6 +860,17 @@ end if
         mov     [app_launch_rsp], rsp
         lea     rax, [.resume]
         mov     [app_launch_rip], rax
+if defined K64_RUNTIME
+        call    app_task_record_start
+        lea     rsi, [rbp + task_argument]
+        mov     rdi, APP_USER_ARGUMENT
+        mov     ecx, APP_ARGUMENT_MAX / 8
+        rep     movsq
+        mov     r13, [app_thread_running]
+        mov     rax, APP_USER_ARGUMENT
+        mov     [r13 + thread_argument], rax
+        jmp     app_thread_enter
+else
         push    APP_USER_SS
         mov     rax, APP_USER_STACK_TOP
         push    rax
@@ -793,25 +878,8 @@ end if
         push    APP_USER_CS
         mov     rax, APP_USER_CODE_BASE
         push    rax
-if defined K64_RUNTIME
-        ; Ring 3 sees a fresh register set on first entry.
-        xor     eax, eax
-        xor     ecx, ecx
-        xor     edx, edx
-        xor     ebx, ebx
-        xor     ebp, ebp
-        xor     esi, esi
-        xor     edi, edi
-        xor     r8d, r8d
-        xor     r9d, r9d
-        xor     r10d, r10d
-        xor     r11d, r11d
-        xor     r12d, r12d
-        xor     r13d, r13d
-        xor     r14d, r14d
-        xor     r15d, r15d
-end if
         iretq
+end if
 .resume:
         ; ring 0 again, IF = 0, rsp restored by app_h_exit/app_h_fault
 if defined K64_RUNTIME
@@ -861,13 +929,21 @@ if ~ defined K64_RUNTIME
         mov     [fs_test_reads], rax
         mov     rax, [app_saved_blk_reads]
         mov     [blk_test_reads], rax
-end if
         cmp     qword [app_exit_code], 0
         jne     .fail_eio
+else
+        jmp     .fault_verdict
+.bad_image:
+        mov     r15d, APP_EINVAL
+        jmp     .teardown
+.fault_verdict:
+end if
         cmp     qword [app_fault_vector], 0
         jne     .fail_eio
+if ~ defined K64_RUNTIME
         cmp     qword [app_blit_count], 1
         jb      .fail_eio
+end if
         xor     r15d, r15d
         jmp     .teardown
 .enomem:
@@ -931,24 +1007,60 @@ end if
         mov     r15d, eax
 .teardown:
 if defined K64_RUNTIME
+        call    app_library_release
+        test    eax, eax
+        jnz     .teardown_eio
+        call    app_shared_release_all
+        test    eax, eax
+        jnz     .teardown_eio
         ; Other tasks can allocate and free tables between this task's
         ; launch and exit. Check the attached subtree in isolation.
+        ; The optional heap has its own PTs. Shrink it first, then account
+        ; for the original launch tables independently of the peak heap size.
+        lea     rsi,[rbp+task_heap_pages]
+        mov     rdi,MM_NATIVE_HEAP_BASE
+        xor     ecx,ecx
+        call    app_region_release
+        test    eax,eax
+        jnz     .teardown_eio
         mov     rax, [mm_vmm_state + MM_VMM_STATE.table_drops]
         mov     [app_drops_base], rax
+        lea     rsi,[rbp+task_workspace_pages]
+        mov     rdi,[rbp+task_workspace_base]
+        xor     ecx, ecx
+        call    app_region_release
+        test    eax, eax
+        jnz     .teardown_eio
 end if
         ; release every leaf mapping; ENOENT is tolerated so the
         ; partial allocation and partial map failure paths share the
         ; same loop, exactly the fsys W3 discipline
+if defined K64_RUNTIME
+        mov     r13d,[rbp+task_code_pages]
+        lea     r14d,[r13+APP_DATA_PAGES]
+end if
         xor     r12d, r12d
 .unmap_loop:
-        cmp     r12d, APP_LAUNCH_PAGES
+if defined K64_RUNTIME
+        cmp     r12d,r14d
+else
+        cmp     r12d,APP_LOAD_PAGES
+end if
         jae     .unmapped
-        cmp     r12d, APP_CODE_PAGES
+if defined K64_RUNTIME
+        cmp     r12d,r13d
+else
+        cmp     r12d,APP_LOAD_CODE_PAGES
+end if
         jb      .code_va
         ; data domain tail includes the stack pages, one linear walk
         mov     rcx, APP_USER_DATA_BASE
         mov     eax, r12d
-        sub     eax, APP_CODE_PAGES
+if defined K64_RUNTIME
+        sub     eax,r13d
+else
+        sub     eax,APP_LOAD_CODE_PAGES
+end if
         shl     rax, 12
         add     rcx, rax
         jmp     .unmap_call
@@ -1042,11 +1154,308 @@ end if
 if defined K64_RUNTIME
 app_files_path:
         db      '/PROGRAMS/FILES.BIN', 0
+app_calendar_path db '/PROGRAMS/CALENDAR.BIN', 0
+app_cpu_path      db '/PROGRAMS/CPU.BIN', 0
+app_calendar_title db 'Calendar', 0
+app_cpu_title      db 'Processes', 0
+app_run_path       db '/PROGRAMS/RUN.BIN', 0
+app_run_title      db 'Run', 0
+app_tinypad_path   db '/PROGRAMS/TINYPAD.BIN', 0
+app_tinypad_title  db 'Tinypad', 0
+app_terminal_path  db '/PROGRAMS/TERM.BIN', 0
+app_terminal_title db 'Terminal', 0
+app_timer_path     db '/PROGRAMS/TIMER.BIN', 0
+app_timer_title    db 'Timer', 0
+app_base_path      db '/PROGRAMS/H2D2B.BIN', 0
+app_base_title     db 'Base Converter', 0
+app_aclock_path     db '/PROGRAMS/ACLOCK.BIN', 0
+app_aclock_title    db 'Analog clock', 0
+app_bcdclk_path     db '/PROGRAMS/BCDCLK.BIN', 0
+app_bcdclk_title    db 'Binary clock', 0
+app_scancode_path   db '/PROGRAMS/SCANCODE.BIN', 0
+app_scancode_title  db 'Key SCAN-codes', 0
+app_clipview_path  db '/PROGRAMS/CLIPVIEW.BIN', 0
+app_clipview_title db 'Clipboard Viewer', 0
+app_magnify_path   db '/PROGRAMS/MAGNIFY.BIN', 0
+app_magnify_title  db 'Screen magnifier', 0
+app_scrshoot_path  db '/PROGRAMS/SCRSHOOT.BIN', 0
+app_scrshoot_title db 'Screenshooter', 0
+app_easyshot_path  db '/PROGRAMS/EASYSHOT.BIN', 0
+app_easyshot_title db 'EasyShot', 0
+app_zkey_path       db '/PROGRAMS/ZKEY.BIN', 0
+app_zkey_title      db 'Screen keyboard', 0
+app_calcplus_path  db '/PROGRAMS/CALCPLUS.BIN', 0
+app_calcplus_title db 'Calculator+', 0
+app_calc_path      db '/PROGRAMS/CALC.BIN', 0
+app_calc_title     db 'Calculator', 0
+app_heed_path      db '/PROGRAMS/HEED.BIN', 0
+app_heed_title     db 'Hex editor', 0
+app_diff_path      db '/PROGRAMS/DIFF.BIN', 0
+app_diff_title     db 'Diff Tool', 0
+app_search_path    db '/PROGRAMS/SEARCH.BIN', 0
+app_search_title   db 'Search', 0
+app_ping_path      db '/PROGRAMS/PING.BIN', 0
+app_ping_title     db 'Ping', 0
+app_netstat_path   db '/PROGRAMS/NETSTAT.BIN', 0
+app_netstat_title  db 'Network status', 0
+app_nslookup_path  db '/PROGRAMS/NSLOOKUP.BIN', 0
+app_nslookup_title db 'DNS lookup', 0
+app_tftpc_path     db '/PROGRAMS/TFTPC.BIN', 0
+app_tftpc_title    db 'TFTP', 0
+app_netcfg_path    db '/PROGRAMS/NETCFG.BIN', 0
+app_netcfg_title   db 'Network devices', 0
+app_charsets_path  db '/PROGRAMS/CHARSETS.BIN', 0
+app_charsets_title db 'Charsets Viewer', 0
+app_syspanel_path  db '/PROGRAMS/SYSPANEL.BIN', 0
+app_syspanel_title db 'KolibriOS System Panel', 0
+app_pipet_path     db '/PROGRAMS/PIPET.BIN', 0
+app_pipet_title    db 'Pipet', 0
+app_palitra_path   db '/PROGRAMS/PALITRA.BIN', 0
+app_palitra_title  db 'Palitra v0.8', 0
+app_kiv_path       db '/PROGRAMS/KIV.BIN', 0
+app_kiv_title      db 'Kolibri Image Viewer', 0
+app_unz_path       db '/PROGRAMS/UNZ.BIN', 0
+app_unz_title      db 'Unarchiver Unz', 0
+app_mykey_path     db '/PROGRAMS/MYKEY.BIN', 0
+app_mykey_title    db 'Hotkeys', 0
+app_board_path     db '/PROGRAMS/BOARD.BIN', 0
+app_board_title    db 'Debug Board', 0
+app_plasma_path     db '/PROGRAMS/PLASMA.BIN', 0
+app_plasma_title    db 'Plasma', 0
+app_unvwater_path   db '/PROGRAMS/UNVWATER.BIN', 0
+app_unvwater_title  db 'UnvWater demo', 0
+app_movback_path    db '/PROGRAMS/MOVBACK.BIN', 0
+app_movback_title   db 'MoveBack', 0
+app_tube_path       db '/PROGRAMS/TUBE.BIN', 0
+app_tube_title      db 'Tube - FPU', 0
+app_tinyfrac_path db '/PROGRAMS/TINYFRAC.BIN', 0
+app_tinyfrac_title db 'Move by Arrows, zoom +/-, cycle O/I, bgr W, color R/G/B', 0
+app_firework_path db '/PROGRAMS/FIREWORK.BIN', 0
+app_firework_title db 'Firework', 0
+app_trantest_path db '/PROGRAMS/TRANTEST.BIN', 0
+app_trantest_title db '3D TEST SAMPLE', 0
+app_web_path db '/PROGRAMS/WEB.BIN', 0
+app_web_title db 'Web', 0
+app_3dcube2_path db '/PROGRAMS/3DCUBE2.BIN', 0
+app_3dcube2_title db '3D Cube Sample', 0
+app_eyes_path db '/PROGRAMS/EYES.BIN', 0
+app_eyes_title db 'Eyes', 0
+app_spiral_path db '/PROGRAMS/SPIRAL.BIN', 0
+app_spiral_title db 'Spiral', 0
+app_budhbrot_path db '/PROGRAMS/BUDHBROT.BIN', 0
+app_budhbrot_title db 'Buddhabrot - Calculating, please wait...', 0
+app_3dwav_path db '/PROGRAMS/3DWAV.BIN', 0
+app_3dwav_title db 'Waved 3d form', 0
 align 8
+app_crownscr_path   db '/PROGRAMS/CROWNSCR.BIN', 0
+app_crownscr_title  db 'Crown Screensaver', 0
+app_ray_path        db '/PROGRAMS/RAY.BIN', 0
+app_ray_title       db 'Ray tracing', 0
+
+app_free3d04_path   db '/PROGRAMS/FREE3D04.BIN', 0
+app_free3d04_title  db 'Fisheye Raycasting Engine Etc. FREE3D', 0
+
+app_piano_path      db '/PROGRAMS/PIANO.BIN', 0
+app_piano_title     db 'Toy Piano [Escape - Open Help]', 0
+
+app_game15_path     db '/PROGRAMS/15.BIN', 0
+app_game15_title    db 'Game 15', 0
+
+app_games_config     db '/SETTINGS/GAMES.INI', 0
+app_games_title      db 'KolibriOS Game Center', 0
+
+app_flood_path       db '/PROGRAMS/FLOOD-IT.BIN', 0
+app_flood_title      db 'Flood-it!', 0
+
+app_rdsave_path      db '/PROGRAMS/RDSAVE.BIN', 0
+app_rdsave_title     db 'RDsave', 0
+app_dl_path          db '/PROGRAMS/DL.BIN', 0
+app_dl_title         db 'Download Manager', 0
+app_webview_path     db '/PROGRAMS/WEBVIEW.BIN', 0
+app_webview_title    db 'WebView', 0
+app_welcome_page     db '/SYS/WELCOME.HTM', 0
+app_snake_path       db '/PROGRAMS/SNAKE.BIN', 0
+app_snake_title      db 'Snake', 0
+app_tetris_path      db '/PROGRAMS/TETRIS.BIN', 0
+app_tetris_title     db 'Tetris 1.62', 0
+app_telnet_path     db '/PROGRAMS/TELNET.BIN', 0
+app_telnet_title    db 'Telnet', 0
+app_ftpc_path       db '/PROGRAMS/FTPC.BIN', 0
+app_ftpc_title      db 'FTP client for KolibriOS', 0
+app_ftpd_path       db '/PROGRAMS/FTPD.BIN', 0
+app_ftpd_title      db 'KolibriOS FTP Server', 0
+app_iconedit_path  db '/PROGRAMS/ICONEDIT.BIN', 0
+app_iconedit_title db 'IconEdit', 0
+app_imgf_path      db '/PROGRAMS/IMGF.BIN', 0
+app_imgf_title     db 'Image filtering', 0
+app_ircc_path      db '/PROGRAMS/IRCC.BIN', 0
+app_ircc_title     db 'IRC client', 0
+app_midamp_path    db '/PROGRAMS/MIDAMP.BIN', 0
+app_midamp_title   db 'MidAMP', 0
+app_xonix_path      db '/PROGRAMS/XONIX.BIN', 0
+app_xonix_title     db 'Xonix', 0
+app_kosilka_path    db '/PROGRAMS/KOSILKA.BIN', 0
+app_kosilka_title   db 'Kosilka', 0
+app_extra_path      db '/PROGRAMS/APPPLUS.BIN', 0
+app_extra_title     db 'APP+', 0
+app_fasm_path       db '/PROGRAMS/FASM.BIN', 0
+app_fasm_title      db 'Flat Assembler', 0
+app_animage_path    db '/PROGRAMS/ANIMAGE.BIN', 0
+app_animage_title   db 'ANIMAGE graphics editor v1.53', 0
+app_table_path      db '/PROGRAMS/TABLE.BIN', 0
+app_table_title     db 'KolibriTable 0.99.3', 0
+app_tmpdisk_path    db '/PROGRAMS/TMPDISK.BIN', 0
+app_tmpdisk_title   db 'Virtual disks', 0
+app_kpack_path      db '/PROGRAMS/KPACK.BIN', 0
+app_kpack_title     db 'KPack - Kolibri Packer', 0
+app_dino_path       db '/PROGRAMS/DINO.BIN', 0
+app_dino_title      db 'DINO', 0
+app_flpybird_path    db '/PROGRAMS/FLPYBIRD.BIN', 0
+app_flpybird_title   db 'FLOPPY BIRD', 0
+app_sw_path          db '/PROGRAMS/SW.BIN', 0
+app_sw_title         db 'Sea war 0.4', 0
+app_cedit_path       db '/PROGRAMS/CEDIT.BIN', 0
+app_cedit_title      db 'CEdit', 0
+app_docpack_path     db '/PROGRAMS/DOCPACK.BIN', 0
+app_docpack_title    db 'KolibriOS Documentation', 0
+app_httpget_path     db '/PROGRAMS/HTTPGET.BIN', 0
+app_httpget_title    db 'HTTPGet', 0
+app_graph_path       db '/PROGRAMS/GRAPH.BIN', 0
+app_graph_title      db 'Graph', 0
+app_fb2read_path     db '/PROGRAMS/FB2READ.BIN', 0
+app_fb2read_title    db 'FB2 Reader', 0
+app_pipes_path       db '/PROGRAMS/PIPES.BIN', 0
+app_pipes_title      db 'Pipes', 0
+app_rtfread_path     db '/PROGRAMS/RTFREAD.BIN', 0
+app_rtfread_title    db 'RtfRead v1.5', 0
+app_end_path         db '/PROGRAMS/END.BIN', 0
+app_end_title        db 'Shut down', 0
+app_sudoku_path      db '/PROGRAMS/SUDOKU.BIN', 0
+app_sudoku_title     db 'Sudoku', 0
+
+app_clicks_path      db '/PROGRAMS/CLICKS.BIN', 0
+app_clicks_title     db 'Just Clicks v2.2', 0
+
+app_gomoku_path      db '/PROGRAMS/GOMOKU.BIN', 0
+app_gomoku_title     db 'Gomoku', 0
+
+app_pong3_path       db '/PROGRAMS/PONG3.BIN', 0
+app_pong3_title      db 'PONG: use Arrow Keys and Space', 0
+
+app_mine_path        db '/PROGRAMS/MINE.BIN', 0
+app_mine_title       db 'MineSweeper', 0
+
+app_view3ds_path     db '/PROGRAMS/VIEW3DS.BIN', 0
+app_view3ds_title    db 'View3DS 0.077', 0
+
+app_gears_path       db '/PROGRAMS/GEARS.BIN', 0
+app_gears_title      db 'TinyGL in KolibriOS', 0
+
+app_example_source  db '/EXAMPLE.ASM', 0
+app_example_title   db 'Example.asm', 0
+
+; A launcher may pass a document path to an existing editor.
+macro menu_app path, title, argument:0
+        dq path, title, argument
+end macro
+APP_CATALOG_ENTRY_BYTES = 24
 app_catalog:
-        dq      app_program_path, desktop_menu_text
-        dq      app_files_path, desktop_files_text
-if $ - app_catalog <> DESKTOP_APP_COUNT * 16
+        menu_app app_program_path, desktop_menu_text
+        menu_app app_files_path, desktop_files_text
+        menu_app app_calendar_path, app_calendar_title
+        menu_app app_cpu_path, app_cpu_title
+        menu_app app_run_path, app_run_title
+        menu_app app_tinypad_path, app_tinypad_title
+        menu_app app_terminal_path, app_terminal_title
+        menu_app app_timer_path, app_timer_title
+        menu_app app_base_path, app_base_title
+        menu_app app_aclock_path, app_aclock_title
+        menu_app app_bcdclk_path, app_bcdclk_title
+        menu_app app_scancode_path, app_scancode_title
+        menu_app app_clipview_path, app_clipview_title
+        menu_app app_magnify_path, app_magnify_title
+        menu_app app_scrshoot_path, app_scrshoot_title
+        menu_app app_easyshot_path, app_easyshot_title
+        menu_app app_zkey_path, app_zkey_title
+        menu_app app_calcplus_path, app_calcplus_title
+        menu_app app_calc_path, app_calc_title
+        menu_app app_heed_path, app_heed_title
+        menu_app app_diff_path, app_diff_title
+        menu_app app_search_path, app_search_title
+        menu_app app_ping_path, app_ping_title
+        menu_app app_netstat_path, app_netstat_title
+        menu_app app_nslookup_path, app_nslookup_title
+        menu_app app_tftpc_path, app_tftpc_title
+        menu_app app_netcfg_path, app_netcfg_title
+        menu_app app_charsets_path, app_charsets_title
+        menu_app app_syspanel_path, app_syspanel_title
+        menu_app app_pipet_path, app_pipet_title
+        menu_app app_palitra_path, app_palitra_title
+        menu_app app_kiv_path, app_kiv_title
+        menu_app app_unz_path, app_unz_title
+        menu_app app_mykey_path, app_mykey_title
+        menu_app app_board_path, app_board_title
+        menu_app app_plasma_path, app_plasma_title
+        menu_app app_unvwater_path, app_unvwater_title
+        menu_app app_movback_path, app_movback_title
+        menu_app app_tube_path, app_tube_title
+        menu_app app_tinyfrac_path, app_tinyfrac_title
+        menu_app app_firework_path, app_firework_title
+        menu_app app_trantest_path, app_trantest_title
+        menu_app app_web_path, app_web_title
+        menu_app app_3dcube2_path, app_3dcube2_title
+        menu_app app_eyes_path, app_eyes_title
+        menu_app app_spiral_path, app_spiral_title
+        menu_app app_budhbrot_path, app_budhbrot_title
+        menu_app app_3dwav_path, app_3dwav_title
+        menu_app app_tinypad_path, app_example_title, app_example_source
+        menu_app app_crownscr_path, app_crownscr_title
+        menu_app app_ray_path, app_ray_title
+        menu_app app_free3d04_path, app_free3d04_title
+        menu_app app_piano_path, app_piano_title
+        menu_app app_game15_path, app_game15_title
+        menu_app app_syspanel_path, app_games_title, app_games_config
+        menu_app app_flood_path, app_flood_title
+        menu_app app_gears_path, app_gears_title
+        menu_app app_view3ds_path, app_view3ds_title
+        menu_app app_mine_path, app_mine_title
+        menu_app app_pong3_path, app_pong3_title
+        menu_app app_gomoku_path, app_gomoku_title
+        menu_app app_clicks_path, app_clicks_title
+        menu_app app_sudoku_path, app_sudoku_title
+        menu_app app_end_path, app_end_title
+        menu_app app_rdsave_path, app_rdsave_title
+        menu_app app_rtfread_path, app_rtfread_title
+        menu_app app_pipes_path, app_pipes_title
+        menu_app app_fb2read_path, app_fb2read_title
+        menu_app app_graph_path, app_graph_title
+        menu_app app_httpget_path, app_httpget_title
+        menu_app app_cedit_path, app_cedit_title
+        menu_app app_docpack_path, app_docpack_title
+        menu_app app_dl_path, app_dl_title
+        menu_app app_webview_path, app_webview_title
+        menu_app app_webview_path, app_webview_title, app_welcome_page
+        menu_app app_snake_path, app_snake_title
+        menu_app app_tetris_path, app_tetris_title
+        menu_app app_flpybird_path, app_flpybird_title
+        menu_app app_sw_path, app_sw_title
+        menu_app app_dino_path, app_dino_title
+        menu_app app_telnet_path, app_telnet_title
+        menu_app app_ftpc_path, app_ftpc_title
+        menu_app app_xonix_path, app_xonix_title
+        menu_app app_kosilka_path, app_kosilka_title
+        menu_app app_kpack_path, app_kpack_title
+        menu_app app_animage_path, app_animage_title
+        menu_app app_fasm_path, app_fasm_title
+        menu_app app_extra_path, app_extra_title
+        menu_app app_table_path, app_table_title
+        menu_app app_tmpdisk_path, app_tmpdisk_title
+        menu_app app_ftpd_path, app_ftpd_title
+        menu_app app_iconedit_path, app_iconedit_title
+        menu_app app_imgf_path, app_imgf_title
+        menu_app app_ircc_path, app_ircc_title
+        menu_app app_midamp_path, app_midamp_title
+if $ - app_catalog <> DESKTOP_APP_COUNT * APP_CATALOG_ENTRY_BYTES
         err 'the desktop menu and application tables disagree'
 end if
 end if

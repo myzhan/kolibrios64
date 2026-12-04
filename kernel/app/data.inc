@@ -50,6 +50,7 @@ app_resolve_rec:     db 64 dup 0  ; +176
 ; the fs_stat output buffer for the program size gate
 app_stat_buf:        db FS_STAT_SIZE dup 0   ; +240
 if defined K64_RUNTIME
+include '../drivers/platform/acpi-power-state.inc'
 APP_TASK_STATE_SIZE = app_resolve_rec - app_stage
 end if
 
@@ -78,6 +79,25 @@ app_syscall_stack:   db APP_SYSCALL_STACK dup 0
 app_syscall_stack_top:
 if defined K64_RUNTIME
 app_task_running:     dq 0
+app_thread_running:   dq 0
+app_next_pid:         dq 0
+app_next_exit:        dq 0
+app_exit_records:     db APP_EXIT_COUNT * APP_EXIT_SIZE dup 0
+app_proc_buffer:      db APP_ARGUMENT_MAX dup 0
+app_process_snapshot: db SYSTEM_MAX_PROCESSES * SYSTEM_PROCESS_SIZE dup 0
+app_clip_slots:       db CLIPBOARD_MAX_ITEMS * CLIP_SLOT_SIZE dup 0
+app_screen_readback:  rd SCREEN_READ_MAX_PIXELS
+app_screen_capture:   rd APP_SCREEN_W * APP_SCREEN_H
+app_screen_owner:     dq 0
+app_fullscreen_pixels: rd APP_SCREEN_W * APP_SCREEN_H
+app_fullscreen_owner: dq 0
+app_fullscreen_rows:  dd 0
+app_fullscreen_visible: db 0
+app_fullscreen_hidden: db 0
+app_input_panel:      dq 0
+app_clip_revision:    dq 0
+app_clip_count:       dd 0
+app_thread_id:        dd 0
 app_task_host_rsp:    dq 0
 app_task_host_rsp0:   dq 0
 app_task_aperture:    dq 0
@@ -86,12 +106,24 @@ app_window_dirty:    db 0
         align 8
 app_window_edge_read: dq 0
 app_window_front:     dq 0
+app_window_order:     dq 0
 app_window_drag_owner: dq 0
 app_window_row:      dd APP_SCREEN_W dup 0
         align 16
 app_task_host_fx:
         db APP_TASK_FX_SIZE dup 0
-app_task_slots:      db APP_TASK_SIZE * DESKTOP_APP_COUNT dup 0
+; Each task is 16-byte aligned. Emit its initial zeros in machine words.
+app_large_surfaces:   dq 2 dup 0
+        align 16
+app_task_slots:      dq (APP_TASK_SIZE / 8) * APP_PROCESS_LIMIT dup 0
+app_shared_slots:    db MM_NATIVE_SHARED_SLOTS * APP_SHARED_SLOT_BYTES dup 0
+        align 8
+app_pipe_next:     dq 0
+app_pipe_slots:    db APP_PIPE_LIMIT * APP_PIPE_SIZE dup 0
+app_library_next:  dq 0
+app_library_image: db LIBRARY_MAX_BYTES dup 0
+include '../drivers/serial/uart-service-data.inc'
+include '../net/data.inc'
         db (4096 - (($ - app_data_start) and 4095)) and 4095 dup 0
 end if
 app_data_end:

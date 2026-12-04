@@ -1,0 +1,156 @@
+; Select one PCM output device and keep the stream on that adapter.
+PCM_AC97 = 1
+PCM_SB16 = 2
+PCM_HDA = 3
+PCM_ES137X = 4
+PCM_CMI8X38 = 5
+
+pcm_prepare:
+        cmp     byte [pcm_backend], 0
+        jne     .ready
+        call    ac97_init
+        test    eax, eax
+        jnz     .probe_hda
+        mov     byte [pcm_backend], PCM_AC97
+        ret
+.probe_hda:
+        push    rax
+        call    hda_init
+        pop     rdx
+        test    eax,eax
+        jz      .hda
+        cmp     eax,APP_ENOENT
+        cmove   eax,edx
+        push    rax
+        call    es137x_init
+        pop     rdx
+        test    eax,eax
+        jz      .es137x
+        cmp     eax,APP_ENOENT
+        cmove   eax,edx
+        push    rax
+        call    cmi_init
+        pop     rdx
+        test    eax, eax
+        jz      .cmi
+        cmp     eax, APP_ENOENT
+        cmove   eax, edx
+        push    rax
+        call    sb16_init
+        pop     rdx
+        test    eax, eax
+        jz      .sb16
+        cmp     eax, APP_ENOENT
+        cmove   eax, edx                ; return the PCI error if no ISA card exists
+        ret
+.sb16:
+        mov     byte [pcm_backend], PCM_SB16
+        jmp     .ready
+.es137x:
+        mov     byte [pcm_backend], PCM_ES137X
+        jmp     .ready
+.cmi:
+        mov     byte [pcm_backend], PCM_CMI8X38
+        jmp     .ready
+.hda:
+        mov     byte [pcm_backend], PCM_HDA
+.ready:
+        xor     eax, eax
+        ret
+
+; Return pending blocks and their owner in EAX and RDX respectively.
+pcm_pending:
+        cmp     byte [pcm_backend], PCM_AC97
+        je      .ac97
+        cmp     byte [pcm_backend], PCM_HDA
+        je      .hda
+        cmp     byte [pcm_backend], PCM_ES137X
+        je      .es137x
+        cmp     byte [pcm_backend], PCM_CMI8X38
+        je      .cmi
+        cmp     byte [pcm_backend], PCM_SB16
+        jne     .none
+        call    sb16_pending
+        mov     rdx, [sb16_owner]
+        ret
+.ac97:
+        call    ac97_pending
+        mov     rdx, [ac97_owner]
+        ret
+.hda:
+        call    hda_pending
+        mov     rdx, [hda_owner]
+        ret
+.es137x:
+        call    es137x_pending
+        mov     rdx, [es137x_owner]
+        ret
+.cmi:
+        call    cmi_pending
+        mov     rdx, [cmi_owner]
+        ret
+.none:
+        xor     eax, eax
+        xor     edx, edx
+        ret
+
+pcm_write:
+        cmp     byte [pcm_backend], PCM_AC97
+        je      ac97_write
+        cmp     byte [pcm_backend], PCM_HDA
+        je      hda_write
+        cmp     byte [pcm_backend], PCM_ES137X
+        je      es137x_write
+        cmp     byte [pcm_backend], PCM_CMI8X38
+        je      cmi_write
+        jmp     sb16_write
+
+; Only the submitting process may discard its device queue.
+pcm_stop:
+        app_enter
+        mov     r12, rcx
+        call    pcm_pending
+        test    rdx, rdx
+        jz      .done
+        cmp     rdx, r12
+        jne     .busy
+        cmp     byte [pcm_backend], PCM_AC97
+        je      .ac97
+        cmp     byte [pcm_backend], PCM_HDA
+        je      .hda
+        cmp     byte [pcm_backend], PCM_ES137X
+        je      .es137x
+        cmp     byte [pcm_backend], PCM_CMI8X38
+        je      .cmi
+        call    sb16_stop
+        mov     dword [sb16_queued], 0
+        mov     dword [sb16_head], 0
+        mov     qword [sb16_owner], 0
+        jmp     .done
+.ac97:
+        mov     rdx, [ac97_bus]
+        add     rdx, 0x1b
+        xor     eax, eax
+        ac97_out al
+        mov     qword [ac97_owner], 0
+        jmp     .done
+.hda:
+        mov     rdx, [hda_stream]
+        mov     byte [rdx], 0
+        mov     qword [hda_owner], 0
+        jmp     .done
+.es137x:
+        call    es137x_stop
+        jmp     .done
+.cmi:
+        call    cmi_stop
+.done:
+        xor     eax, eax
+        jmp     .out
+.busy:
+        mov     eax, FS_EBUSY
+.out:
+        app_leave
+        ret
+
+include 'volume.inc'

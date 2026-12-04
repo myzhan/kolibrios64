@@ -13,17 +13,17 @@
 ;; the gdbstub and compare them byte by byte against build/fs-v1/disk.img.
 ;;
 ;; Legs (failure bits of blk_test_mask):
-;;   0  the config capacity equals the frozen image geometry (16384)
+;;   0  the config capacity equals the frozen image geometry (69632)
 ;;   1  LBA0 reads back the BPB: 55 AA signature, 512 bytes per sector
 ;;      and the KOLIBR64 OEM id; the sector stays in blk_test_lba0_buf
-;;   2  LBA101 reads back the first 8 ROM bytes of IBM.CH8; the sector
+;;   2  LBA1123 reads back the first 8 ROM bytes of IBM.CH8; the sector
 ;;      stays in blk_test_data_buf
 ;;   3  argument and range refusal without device traffic: LBA at the
 ;;      capacity and a partial overrun return EOVERFLOW, n = 0 returns
 ;;      EINVAL, a null buffer returns EFAULT
 ;;   4  the last LBA (capacity - 1) reads OK
-;;   5  multi chunk copy: 9 sectors from LBA101 (chunks 8+1, the ROM
-;;      prefix lands in chunk 1) and 9 sectors from LBA93 (chunks 8+1,
+;;   5  multi chunk copy: 9 sectors from LBA1123 (chunks 8+1, the ROM
+;;      prefix lands in chunk 1) and 9 sectors from LBA1115 (chunks 8+1,
 ;;      the ROM prefix lands in chunk 2 at offset 8*512)
 ;;   6  the completed request counter equals the frozen 7
 ;;
@@ -67,7 +67,7 @@ blk_st_cap_done:
         jne     blk_st_fail_bpb
 blk_st_bpb_done:
 
-        ; ---------------- leg 2: the LBA101 ROM prefix ----------------
+        ; ---------------- leg 2: the LBA1123 ROM prefix ----------------
         mov     rcx, BLK_TEST_DATA_LBA
         mov     rdx, blk_test_data_buf
         mov     r8d, 1
@@ -119,7 +119,7 @@ blk_st_range_done:
 blk_st_last_done:
 
         ; ---------------- leg 5: multi chunk copy ----------------
-        ; 9 sectors from LBA101: chunk 1 carries the ROM prefix
+        ; 9 sectors from LBA1123: chunk 1 carries the ROM prefix
         mov     rcx, BLK_TEST_DATA_LBA
         mov     rdx, blk_test_scratch
         mov     r8d, 9
@@ -129,7 +129,7 @@ blk_st_last_done:
         mov     rax, BLK_TEST_ROM_PREFIX
         cmp     rax, [blk_test_scratch]
         jne     blk_st_fail_chunk
-        ; 9 sectors from LBA93: the ROM prefix lands in chunk 2
+        ; 9 sectors from LBA1115: the ROM prefix lands in chunk 2
         mov     rcx, BLK_TEST_DATA_LBA - 8
         mov     rdx, blk_test_scratch
         mov     r8d, 9

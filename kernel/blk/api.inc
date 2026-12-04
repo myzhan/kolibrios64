@@ -73,10 +73,6 @@ BLK_BOOTINFO_INITRAMFS_SIZE    = 136
 
 BLK_PCI_ADDR_PORT = 0xCF8
 BLK_PCI_DATA_PORT = 0xCFC
-BLK_PCI_ENABLE    = 0x80000000
-BLK_PCI_BUS       = 0           ; QEMU puts the device on bus 0
-BLK_PCI_MAX_DEV   = 32          ; devices 0..31, function 0 only
-BLK_PCI_DEV_SHIFT = 11
 
 BLK_PCI_REG_ID       = 0x00     ; vendor u16 | device u16
 BLK_PCI_REG_COMMAND  = 0x04     ; u16, IO space + bus master
@@ -211,11 +207,11 @@ BLK_REQ_STATUS_OFF = 16
 BLK_POLL_MAX = 0x1000000
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-; self test evidence, frozen against build/fs-v1/disk.img (8 MiB
-; FAT16, sha256 e9e83dad3f6d5193ac15c7a35834cc5190ca34e978b537d80be9fa9beb7bc42b)
+; self test evidence, frozen against build/fs-v1/disk.img (34 MiB
+; FAT32, sha256 782754247ae09745afa98c98c3e3c81283c5288cd0f43d596758577128b4fe16)
 
-BLK_TEST_CAPACITY  = 16384      ; sectors of the frozen image
-BLK_TEST_DATA_LBA  = 101        ; first sector of IBM.CH8, cluster 4
+BLK_TEST_CAPACITY  = 69632      ; sectors of the frozen image
+BLK_TEST_DATA_LBA  = 1123        ; first sector of IBM.CH8, cluster 4
 BLK_TEST_BPB_SIG   = 0xAA55     ; word at LBA0 + 510
 BLK_TEST_OEM_ID    = 'KOLIBR64' ; 8 bytes at LBA0 + 3
 ; the first 8 ROM bytes of IBM.CH8: 00 E0 A2 2A 60 0C 61 08
@@ -224,7 +220,7 @@ BLK_TEST_ROM_PREFIX = 0x08610C602AA2E000
 ; leg failure bits of blk_test_mask
 BLK_ST_CAP      = 0x01          ; leg 0: config capacity
 BLK_ST_BPB      = 0x02          ; leg 1: LBA0 BPB signature/OEM
-BLK_ST_ROM      = 0x04          ; leg 2: LBA101 ROM prefix
+BLK_ST_ROM      = 0x04          ; leg 2: LBA1123 ROM prefix
 BLK_ST_RANGE    = 0x08          ; leg 3: argument and range refusal
 BLK_ST_LAST     = 0x10          ; leg 4: last LBA reads OK
 BLK_ST_CHUNK    = 0x20          ; leg 5: multi chunk copy, both chunks

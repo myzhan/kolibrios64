@@ -1,0 +1,570 @@
+; Native port of Kolibri Image Viewer.
+use64
+APP_BASE = 0x100400000
+org APP_BASE
+        db 'K64APP01'
+        dd 24, start - APP_BASE
+        dq 0
+
+include '../common/window.inc'
+include '../common/events.inc'
+include '../common/system.inc'
+include '../common/screen.inc'
+include '../common/dirent.inc'
+
+SYS_OPEN = 4
+SYS_READ = 5
+SYS_CLOSE = 6
+SYS_SEEK = 7
+PATH_BYTES = 128
+HEADER_BYTES = 4096
+IMAGE_INPUT_BYTES = 4096
+MAX_DIMENSION = 8192
+VIEW_X = 16
+VIEW_Y = 46
+VIEW_W = 608
+VIEW_H = 228
+KEYBOARD_STEP = 32
+FULL_W = 1024
+FULL_H = 768
+FULL_BATCH = 8
+TOOL_STEP = 51
+TOOL_WIDTH = 49
+TOOL_COUNT = 12
+
+virtual at 0x100600000
+frame         rd CLIENT_W * CLIENT_H
+tile          rd BACKGROUND_TILE_MAX * BACKGROUND_TILE_MAX
+full_pixels   rd FULL_W * FULL_BATCH
+file_header   rb HEADER_BYTES
+kiv_png_bytes rq 1
+scanline      rb MAX_DIMENSION * 8 + 1
+png_storage
+inflate_storage
+gif_storage
+gif_lzw_storage
+image_rows_a  rq MAX_DIMENSION
+image_rows_b  rq MAX_DIMENSION
+image_input:
+  .data       rb IMAGE_INPUT_BYTES + 3
+  .fd         rd 1
+  .start      rd 1
+  .end        rd 1
+current       rb IMAGE_RECORD_BYTES
+pending       rb IMAGE_RECORD_BYTES
+request       rb PATH_BYTES
+path          rb PATH_BYTES
+directory     rb PATH_BYTES
+record        rb UTF8_DIRENT_SIZE
+alias_name    rb 13
+best_name     rb PATH_BYTES
+end_name      rb PATH_BYTES
+rgb_dim       rb 24
+status_text   rq 1
+gif_deadline  rq 1
+slide_deadline rq 1
+render_dst    rq 1
+render_stride rd 1
+render_width  rd 1
+render_height rd 1
+source_width  rd 1
+source_height rd 1
+source_x      rd 1
+source_y      rd 1
+full_left     rd 1
+full_top      rd 1
+full_first    rd 1
+full_row      rd 1
+full_reverse  db 1
+cache_y       rd 1
+pan_x         rd 1
+pan_y         rd 1
+path_length   rd 1
+wall_mode     rd 1
+turn_buffer   rq 1
+view_width    rd 1
+view_height   rd 1
+raster_width  rd 1
+raster_height rd 1
+crop_x        rd 1
+crop_y        rd 1
+selection_x0  rd 1
+selection_y0  rd 1
+selection_x1  rd 1
+selection_y1  rd 1
+viewport_x    rd 1
+viewport_y    rd 1
+selection_ink rd VIEW_W
+export_storage
+icon_storage
+selection     db 1
+turn          db 1
+direction     rd 1
+dir_fd        rd 1
+edit_open     db 1
+native_size   db 1
+flip_x        db 1
+flip_y        db 1
+slideshow     db 1
+end virtual
+
+start:
+        cld
+        lea     rbp, [current]
+        mov     dword [rbp + image_fd], -1
+        mov     rsi, rdi
+        cmp     byte [rsi], 0
+        je      .await_path
+        cmp     byte [rsi], 92
+        jne     .copy_arg
+        mov     al, [rsi + 1]
+        or      al, 0x20
+        cmp     al, 't'
+        je      .tile_arg
+        cmp     al, 's'
+        jne     .copy_arg
+        mov     dword [wall_mode], BACKGROUND_STRETCH
+        jmp     .wall_arg
+.tile_arg:
+        mov     dword [wall_mode], BACKGROUND_TILE
+.wall_arg:
+        add     rsi, 2
+.prefix:
+        cmp     byte [rsi], ' '
+        je      .skip_prefix
+        cmp     byte [rsi], '_'
+        jne     .copy_arg
+.skip_prefix:
+        inc     rsi
+        jmp     .prefix
+.copy_arg:
+        lea     rdi, [request]
+        mov     ecx, PATH_BYTES - 1
+        xor     ah, ah
+        cmp     byte [rsi], '"'
+        jne     .arg_char
+        inc     rsi
+        mov     ah, '"'
+.arg_char:
+        lodsb
+        test    al, al
+        jz      .open_arg
+        cmp     al, ah
+        je      .open_arg
+        stosb
+        loop    .arg_char
+.open_arg:
+        mov     byte [rdi], 0
+        call    open_image
+        cmp     dword [wall_mode], 0
+        je      .paint
+        test    eax, eax
+        jnz     .exit
+        call    apply_wallpaper
+        jmp     .exit
+.await_path:
+        mov     byte [edit_open], 1
+.paint:
+        mov     byte [selection], 0
+        call    paint_viewer
+.wait:
+        mov     edi, EVENT_MASK
+        call    viewer_wait
+        test    eax, EVENT_KEY
+        jnz     .key
+        test    eax, EVENT_POINTER
+        jnz     .click
+        cmp     byte [selection], 1
+        je      .drag_selection
+        call    viewer_due
+        cmp     eax, 1
+        je      .next
+        cmp     eax, 2
+        jne     .wait
+        call    gif_advance
+        call    refresh_turn
+        jmp     .paint
+.key:
+        mov     eax, SYS_READ_KEY
+        syscall
+        test    edx, 0x80
+        jnz     .wait
+        cmp     byte [edit_open], 0
+        jne     .input
+        cmp     edx, 1
+        jne     .crop_key
+        cmp     byte [selection], 0
+        jne     .paint
+        jmp     .exit_ok
+.crop_key:
+        cmp     edx, 0x1c
+        je      .crop
+        cmp     edx, 0x3d
+        je      .open
+        cmp     edx, 0x3c
+        je      .save
+        cmp     edx, 0x149
+        je      .previous
+        cmp     edx, 0x151
+        je      .next
+        cmp     edx, 0x14b
+        je      .left
+        cmp     edx, 0x14d
+        je      .right
+        cmp     edx, 0x148
+        je      .up
+        cmp     edx, 0x150
+        je      .down
+        cmp     edx, 0x57
+        je      .fullscreen
+        or      al, 0x20
+        cmp     al, 'f'
+        je      .scale
+        cmp     al, 'h'
+        je      .flip_h
+        cmp     al, 'v'
+        je      .flip_v
+        cmp     al, 's'
+        je      .slide
+        cmp     al, 'w'
+        je      .wall
+        cmp     al, 'r'
+        je      .rotate_right
+        cmp     al, 'l'
+        je      .rotate_left
+        cmp     al, 'c'
+        je      .crop
+        jmp     .wait
+.click:
+        mov     edi, POLL_CLIENT
+        mov     eax, SYS_POLL
+        syscall
+        test    edx, POLL_PRESS
+        jz      .wait
+        cmp     byte [edit_open], 0
+        jne     .wait
+        mov     r10d, eax
+        movzx   ecx, ax
+        shr     eax, 16
+        sub     eax, 8
+        cmp     eax, 24
+        jae     .select
+        lea     eax, [rcx - 16]
+        cmp     eax, TOOL_STEP * TOOL_COUNT
+        jae     .wait
+        xor     edx, edx
+        mov     ecx, TOOL_STEP
+        div     ecx
+        cmp     edx, TOOL_WIDTH
+        jae     .wait
+        lea     rcx, [actions]
+        jmp     qword [rcx + rax*8]
+.select:
+        mov     eax, r10d
+        call    select_start
+        jmp     .wait
+.drag_selection:
+        call    select_motion
+        jmp     .wait
+.crop:
+        cmp     byte [selection], 2
+        jne     .wait
+        call    apply_crop
+        jmp     .paint
+.open:
+        mov     byte [edit_open], 1
+        jmp     .prepare_prompt
+.save:
+        cmp     dword [rbp + image_fd], 0
+        jl      .wait
+        mov     byte [edit_open], 2
+.prepare_prompt:
+        mov     byte [slideshow], 0
+        mov     dword [path_length], 0
+        mov     byte [request], 0
+        jmp     .paint
+.input:
+        cmp     edx, 1
+        je      .cancel
+        cmp     edx, 0x1c
+        je      .submit
+        mov     ecx, [path_length]
+        lea     rdi, [request]
+        cmp     edx, 0x0e
+        je      .erase
+        cmp     al, 32
+        jb      .wait
+        cmp     al, 126
+        ja      .wait
+        cmp     ecx, PATH_BYTES - 1
+        jae     .wait
+        mov     [rdi + rcx], al
+        inc     ecx
+        jmp     .edit
+.erase:
+        test    ecx, ecx
+        jz      .wait
+        dec     ecx
+.edit:
+        mov     [path_length], ecx
+        mov     byte [rdi + rcx], 0
+        jmp     .paint
+.cancel:
+        mov     byte [edit_open], 0
+        jmp     .paint
+.submit:
+        cmp     byte [edit_open], 2
+        mov     byte [edit_open], 0
+        je      .export
+        call    open_image
+        jmp     .paint
+.export:
+        call    export_image
+        jmp     .paint
+.left:
+        cmp     byte [native_size], 0
+        je      .previous
+        sub     dword [pan_x], KEYBOARD_STEP
+        jmp     .paint
+.right:
+        cmp     byte [native_size], 0
+        je      .next
+        add     dword [pan_x], KEYBOARD_STEP
+        jmp     .paint
+.up:
+        sub     dword [pan_y], KEYBOARD_STEP
+        jmp     .paint
+.down:
+        add     dword [pan_y], KEYBOARD_STEP
+        jmp     .paint
+.previous:
+        mov     edi, -1
+        jmp     .neighbor
+.next:
+        mov     edi, 1
+.neighbor:
+        mov     qword [slide_deadline], 0
+        call    navigate_image
+        jmp     .paint
+.scale:
+        xor     byte [native_size], 1
+        jmp     .paint
+.flip_h:
+        xor     byte [flip_x], 1
+        jmp     .paint
+.flip_v:
+        xor     byte [flip_y], 1
+        jmp     .paint
+.rotate_right:
+        mov     eax, 1
+        jmp     .rotate
+.rotate_left:
+        mov     eax, -1
+.rotate:
+        cmp     dword [rbp + image_fd], 0
+        jl      .wait
+        call    turn_image
+        jmp     .paint
+.slide:
+        cmp     dword [rbp + image_fd], 0
+        jl      .wait
+        xor     byte [slideshow], 1
+        mov     qword [slide_deadline], 0
+        jmp     .paint
+.wall:
+        mov     dword [wall_mode], BACKGROUND_STRETCH
+        call    apply_wallpaper
+        jmp     .paint
+.fullscreen:
+        cmp     dword [rbp + image_fd], 0
+        jl      .wait
+        mov     esi, FULLSCREEN_ACQUIRE
+        call    fullscreen_call
+        test    eax, eax
+        jnz     .full_error
+        mov     byte [selection], 0
+.full_draw:
+        call    paint_fullscreen
+        test    eax, eax
+        jnz     .full_release_error
+.full_wait:
+        mov     edi, EVENT_KEY
+        call    viewer_wait
+        test    eax, EVENT_KEY
+        jnz     .full_key
+        call    viewer_due
+        cmp     eax, 1
+        je      .full_next
+        cmp     eax, 2
+        jne     .full_wait
+        call    gif_advance
+        call    refresh_turn
+        jmp     .full_draw
+.full_key:
+        mov     eax, SYS_READ_KEY
+        syscall
+        cmp     edx, 1
+        je      .full_leave
+        cmp     edx, 0x57
+        je      .full_leave
+        cmp     edx, 0x14b
+        je      .full_previous
+        cmp     edx, 0x14d
+        jne     .full_wait
+.full_next:
+        mov     edi, 1
+        jmp     .full_browse
+.full_previous:
+        mov     edi, -1
+.full_browse:
+        mov     qword [slide_deadline], 0
+        call    navigate_image
+        jmp     .full_draw
+.full_leave:
+        mov     esi, FULLSCREEN_RELEASE
+        call    fullscreen_call
+        jmp     .paint
+.full_release_error:
+        mov     esi, FULLSCREEN_RELEASE
+        call    fullscreen_call
+.full_error:
+        lea     rax, [fullscreen_error]
+        mov     [status_text], rax
+        jmp     .paint
+.exit_ok:
+        xor     eax, eax
+.exit:
+        mov     edi, eax
+        mov     eax, SYS_EXIT
+        syscall
+        ud2
+
+paint_viewer:
+        cmp     byte [edit_open], 0
+        je      .canvas
+        cmp     dword [rbp + image_fd], 0
+        jge     .prompt
+.canvas:
+        call    clear_canvas
+        lea     rbx, [buttons]
+        mov     r12d, 16
+.button:
+        canvas_box r12d, 8, TOOL_WIDTH, 24, COLOR_PANEL
+        lea     edi, [r12 + 3]
+        mov     esi, 12
+        mov     edx, COLOR_TEXT
+        mov     rcx, [rbx]
+        call    draw_text
+        add     rbx, 8
+        add     r12d, TOOL_STEP
+        cmp     r12d, 16 + TOOL_STEP * TOOL_COUNT
+        jb      .button
+        cmp     dword [rbp + image_fd], 0
+        jl      .empty
+        canvas_box VIEW_X, VIEW_Y, VIEW_W, VIEW_H, 0x11191f
+        call    setup_view
+        call    render_image
+        test    eax, eax
+        jz      .preview_path
+        lea     rax, [read_error]
+        mov     [status_text], rax
+.preview_path:
+        canvas_text 16, 280, COLOR_TITLE, path
+        call    draw_dimensions
+        jmp     .bottom
+.empty:
+        canvas_text 16, 72, COLOR_TITLE, empty_text
+.bottom:
+        cmp     byte [edit_open], 0
+        jne     .prompt
+        mov     rcx, [status_text]
+        test    rcx, rcx
+        jnz     .hint
+        lea     rcx, [help]
+        cmp     byte [native_size], 0
+        je      .slide_hint
+        lea     rcx, [pan_help]
+.slide_hint:
+        cmp     byte [slideshow], 0
+        je      .hint
+        lea     rcx, [sliding]
+.hint:
+        mov     edi, 16
+        mov     esi, 301
+        mov     edx, COLOR_MUTED
+        call    draw_text
+        jmp     present_canvas
+.prompt:
+        canvas_box 0, 263, CLIENT_W, 57, COLOR_PANEL
+        lea     rcx, [prompt_text]
+        lea     rax, [save_prompt]
+        cmp     byte [edit_open], 2
+        cmove   rcx, rax
+        mov     edi, 16
+        mov     esi, 267
+        mov     edx, COLOR_TITLE
+        call    draw_text
+        canvas_text 16, 291, COLOR_TEXT, request
+        jmp     present_canvas
+
+draw_dimensions:
+        mov     eax, [view_width]
+        lea     rdi, [rgb_dim]
+        call    format_decimal
+        dec     rdi
+        mov     byte [rdi], 'x'
+        inc     rdi
+        mov     eax, [view_height]
+        call    format_decimal
+        canvas_box 535, 280, 89, 16, COLOR_BACK
+        canvas_text 536, 280, COLOR_TEXT, rgb_dim
+        ret
+
+actions dq start.open, start.previous, start.next, start.scale
+        dq start.flip_h, start.flip_v, start.slide, start.wall
+        dq start.rotate_left, start.rotate_right, start.save, start.crop
+buttons dq open_button, prev_button, next_button, scale_button
+        dq flip_h_button, flip_v_button, slide_button, wall_button
+        dq ccw_button, cw_button, save_button, crop_button
+open_button    db 'Open', 0
+prev_button    db 'Prev', 0
+next_button    db 'Next', 0
+scale_button   db 'Fit', 0
+flip_h_button  db 'HFlip', 0
+flip_v_button  db 'VFlip', 0
+slide_button   db 'Slide', 0
+wall_button    db 'Wall', 0
+ccw_button     db 'CCW', 0
+cw_button      db 'CW', 0
+save_button    db 'Save', 0
+crop_button    db 'Crop', 0
+empty_text     db 'Open a GIF, PNG, BMP, PGM or PPM image.', 0
+prompt_text    db 'Image path (Enter to open, Esc to cancel)', 0
+open_error     db 'Could not open this image.', 0
+read_error     db 'Could not read the image pixels.', 0
+no_neighbor    db 'No other supported images in this directory.', 0
+wall_saved     db 'Desktop background saved.', 0
+wall_error     db 'Could not apply or save the desktop background.', 0
+fullscreen_error db 'Could not show the image full screen.', 0
+help           db 'Drag to select  C Crop  F2 Save  L/R Rotate  F11 Fullscreen', 0
+pan_help       db 'Arrows Pan  PgUp/PgDn Browse  F Fit/1:1  F2 Save  L/R Rotate', 0
+sliding        db 'Slideshow active. Press S to stop.', 0
+
+include 'image.inc'
+include 'pcx.inc'
+include 'wbmp.inc'
+include 'icon.inc'
+include 'tga.inc'
+include 'pnm.inc'
+include 'render.inc'
+include 'browse.inc'
+include 'png.inc'
+INFLATE_ZLIB = 1
+include '../common/inflate.inc'
+include 'gif.inc'
+include 'gif-lzw.inc'
+include 'timing.inc'
+include 'edit.inc'
+include 'export.inc'
+include 'crop.inc'
+include '../common/canvas.inc'

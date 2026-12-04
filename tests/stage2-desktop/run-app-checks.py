@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Run desktop application checks against one build, with a fresh temporary VM per case."""
+import argparse
+import os
+from fixture_manifest import snapshot_manifest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+launcher = runpy.run_path(str(ROOT / 'tools/run-qemu-debug.py'))
+CASES = ('classic', 'clipboard', 'tinypad', 'associations', 'table', 'tmpdisk', 'virtdisk', 'indexed-demos', 'polygon-demos', 'orbit-demos', 'buddhabrot', 'example', 'kiv-png',
+         'playnote-hda', 'playnote-hda-ich9', 'playnote-es1370', 'virtdisk-iso', 'atapi-ide', 'atapi-mixed', 'atapi-tray', 'notify',
+         'board', 'labyrinth', 'screensaver', 'piano', 'midamp', 'fifteen', 'games', 'games-custom', 'flood', 'gears',
+         'view3ds', 'view3ds-asc', 'view3ds-stl', 'view3ds-multi', 'view3ds-bad', 'view3ds-files', 'mine', 'pong', 'gomoku', 'clicks', 'sudoku', 'poweroff', 'reboot', 'rdsave', 'rdsave-no-image', 'lights', 'mblocks', '2048', 'rtfread', 'rsquare', 'pipes', 'msquare', 'fb2read', 'graph', 'httpget', 'cedit', 'dl', 'webview', 'snake', 'tetris', 'flpybird', 'sw', 'mousecfg', 'mousecfg-serial', 'dino', 'usb-wheel', 'telnet', 'ircc', 'ftpc', 'reversi', 'xonix', 'kosilka', 'kosilka-pack', 'kpack', 'c4', 'animage', 'iconedit', 'imgf', 'fasm', 'appplus', 'appplus-choose', 'appplus-volume', 'donkey', 'notes', 'playnote', 'playnote-sb16', 'playnote-sb16-alt', 'beat', 'lines', 'ataka', 'freecell', 'thashview', 'cubeline', 'nsider', 'colorref', 'asciivju')
+
+
+def run_script(script, *args, manifest=None):
+    subprocess.run([sys.executable, HERE / ('check-'+script+'.py'), *args], cwd=ROOT, check=True,
+                   env=dict(os.environ,K64_TEST_DESKTOP_MANIFEST=str(manifest)) if manifest else None)
+
+
+def run_case(name, qemu, boot_drive, base_disk, source_esp, manifest):
+    with tempfile.TemporaryDirectory(prefix='kolibri-'+name+'-') as tmp:
+        art = Path(tmp)
+        disk = art / 'disk.img'
+        script = {'games-custom':'games','appplus-choose':'appplus'}.get(name,name)
+        if name.startswith('playnote-'):
+            script = 'playnote'
+        model = name.removeprefix('view3ds-') if name.startswith('view3ds-') else 'house'
+        if name in ('rdsave','appplus-volume'):
+            builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
+            files = {}
+            if name == 'appplus-volume':
+                files['/KOLIBRIOS/media/zsea/zsea'] = builder['load_manifest'](manifest)['/PROGRAMS/EXAMPLE.BIN']
+            disk.write_bytes(builder['build_image'](38, files, include_roms=False)[0])
+            esp = Path(shutil.copytree(source_esp,art/'esp'))
+            shutil.copyfile(base_disk, esp/'EFI/RAMDISK.IMG')
+            boot_drive = launcher['esp_drive'](str(esp)) + ',snapshot=on'
+            shutil.rmtree(esp)
+        elif name=='kosilka-pack':
+            run_script('kosilka',disk,'--prepare',manifest=manifest)
+        elif name == 'virtdisk-iso':
+            run_script('virtdisk', disk, '--prepare', '--iso', manifest=manifest)
+        elif name in ('kiv-png', 'webview'):
+            run_script(script, disk, '--prepare', manifest=manifest)
+        elif name.startswith('atapi-'):
+            run_script('atapi', art, disk, '--prepare', manifest=manifest)
+        elif name.startswith('view3ds-'):
+            run_script('view3ds', disk, model, '--prepare',manifest=manifest)
+        elif script == 'playnote' or name in ('virtdisk', 'table', 'associations', 'appplus-choose', 'board', 'screensaver', 'games-custom', 'sudoku', '2048', 'rtfread', 'fb2read', 'graph', 'cedit', 'snake', 'kpack', 'animage', 'iconedit', 'imgf', 'midamp', 'fasm'):
+            flag = '--prepare-custom' if name == 'games-custom' else '--prepare'
+            run_script(script, disk, flag,manifest=manifest)
+        else:
+            shutil.copyfile(base_disk, disk)
+        opts = SimpleNamespace(qemu=qemu, cpu='qemu64,+popcnt', mem=128, disk=str(disk),
+                               desktop=True, display='none', hold_power=True, rtc_base='2026-02-11T12:00:00')
+        if name in ('rdsave','appplus-volume'):
+            opts.mem = 256
+        if name in ('httpget', 'dl', 'webview', 'telnet', 'ircc', 'ftpc'):
+            opts.network = True
+        if name in ('piano','midamp','donkey','ataka'):
+            opts.speaker_audio = 'wav,path='+str(art / 'notes.wav')
+        if name == 'playnote-hda':
+            opts.pcm_device = 'hda'
+            opts.pcm_audio = 'wav,path='+str(art/'notes.wav')+',out.frequency=48000'
+        argv = launcher['qemu_argv'](opts, str(art), None, boot_drive=boot_drive)
+        if name.startswith('atapi-'):
+            argv.extend(('-drive', f'if=none,id=opticalide,file={art / "ide.iso"},format=raw,media=cdrom,readonly=on',
+                         '-device', 'ide-cd,drive=opticalide,bus=ide.1,unit=0'))
+        if name in ('atapi-mixed', 'atapi-tray'):
+            argv.extend(('-device', 'ich9-ahci,id=opticalsata',
+                         '-drive', 'if=none,id=emptytray,media=cdrom,readonly=on',
+                         '-device', 'ide-cd,drive=emptytray,bus=opticalsata.0',
+                         '-drive', f'if=none,id=opticaldisc,file={art / "sata.iso"},format=raw,media=cdrom,readonly=on',
+                         '-device', 'ide-cd,drive=opticaldisc,bus=opticalsata.1'))
+        test_audio = name != 'playnote-hda' and (script == 'playnote' or name == 'beat')
+        if test_audio:
+            argv.extend(('-audiodev', 'wav,id=pcm,path='+str(art/'notes.wav')+',out.frequency=48000'))
+        if name == 'playnote-hda-ich9':
+            argv.extend(('-device', 'ich9-intel-hda,id=hda',
+                         '-device', 'hda-micro,cad=2,bus=hda.0,audiodev=pcm'))
+        elif test_audio:
+            audio_device = {
+                'playnote-es1370': 'ES1370',
+                'playnote-sb16': 'sb16',
+                'playnote-sb16-alt': 'sb16,iobase=0x240,dma16=6,irq=7',
+            }.get(name, 'AC97')
+            argv.extend(('-device', audio_device+',audiodev=pcm'))
+            if name == 'playnote-sb16-alt':
+                argv.extend(('-device', 'intel-hda'))  # no codec: fall back to SB16
+        if name == 'usb-wheel':
+            argv.extend(('-machine','pc,i8042=off','-device','qemu-xhci,id=usb',
+                         '-device','usb-kbd,bus=usb.0','-device','usb-mouse,bus=usb.0'))
+        if name == 'mousecfg-serial':
+            argv.extend(('-serial','msmouse'))
+        if name in ('reboot','mousecfg'):
+            argv.remove('-no-reboot')
+        if name == 'mine':
+            argv.append('-snapshot')   # compare both outcomes from one randomly generated field
+        with (art/'qemu.log').open('w') as log:
+            proc = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT)
+            try:
+                deadline = time.monotonic()+60
+                serial = art/'serial.log'
+                while time.monotonic() < deadline:
+                    if proc.poll() is not None:
+                        raise RuntimeError((art/'qemu.log').read_text(errors='replace'))
+                    if serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text(errors='replace'):
+                        break
+                    time.sleep(.1)
+                else:
+                    raise RuntimeError('boot timed out')
+                if name.startswith('view3ds'):
+                    run_script('view3ds', art, model)
+                elif name in ('lights', 'mblocks'):
+                    run_script('logic-games', art, name)
+                elif name in ('rdsave', 'rdsave-no-image'):
+                    run_script('rdsave', art, disk, *([base_disk] if name == 'rdsave' else []))
+                elif name in ('poweroff', 'reboot'):
+                    run_script('power', art, name)
+                elif name=='kosilka-pack':
+                    run_script('kosilka',art,'--pack')
+                elif name == 'usb-wheel':
+                    run_script('webview',art,'--wheel-only')
+                elif name in ('mousecfg','mousecfg-serial'):
+                    run_script('mousecfg',art,disk,*(['--serial'] if name.endswith('-serial') else []))
+                elif name in ('board', 'kiv-png'):
+                    run_script(script, disk, '--art-dir', art)
+                elif name == 'virtdisk-iso':
+                    run_script('virtdisk', art, disk, '--iso')
+                elif name.startswith('atapi-'):
+                    extra_args = {'atapi-mixed': ('--mixed',), 'atapi-tray': ('--tray',)}
+                    run_script('atapi', art, disk, *extra_args.get(name, ()))
+                elif name in ('nsider', 'thashview', 'notes', 'classic', 'tinypad', 'associations', 'table', 'virtdisk', 'sudoku', '2048', 'httpget', 'cedit', 'dl', 'snake', 'ftpc', 'kpack', 'animage', 'iconedit', 'imgf', 'midamp', 'fasm'):
+                    run_script(script, art, disk)
+                elif name == 'appplus-volume':
+                    run_script('appplus',art,'--volume')
+                elif name == 'appplus-choose':
+                    run_script(script, art, '--choose')
+                elif name == 'games-custom':
+                    run_script(script, art, '--custom')
+                else:
+                    run_script(script, art)
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+        if script == 'playnote' or name in ('piano','midamp','donkey','ataka','beat'):
+            audio_flags = ('--resampled',) if name.startswith('playnote-sb16') or name == 'playnote-es1370' else ()
+            run_script(script, '--audio', art/'notes.wav', *audio_flags)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('cases', nargs='*', metavar='CASE', help=', '.join(CASES))
+    ap.add_argument('--jobs', type=int, default=2)
+    ap.add_argument('--qemu', default='qemu-system-x86_64')
+    ap.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
+    args = ap.parse_args()
+    names = args.cases or CASES
+    unknown = set(names)-set(CASES)
+    if unknown or args.jobs < 1:
+        ap.error('use listed case names and a positive --jobs')
+    failed = []
+    with tempfile.TemporaryDirectory(prefix='kolibri-app-checks-') as tmp:
+        esp = launcher['make_esp'](tmp, str(args.bin_dir.resolve()))
+        # Each VM gets a private copy-on-write EFI overlay; kernel bytes are shared.
+        boot_drive = launcher['esp_drive'](esp) + ',snapshot=on'
+        base_disk = Path(tmp) / 'desktop.img'
+        shutil.copyfile(ROOT / 'build/fs-v1/disk-desktop.img', base_disk)
+        manifest=snapshot_manifest(base_disk,Path(tmp)/'fixtures',ROOT)
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            work = [(name, pool.submit(run_case, name, args.qemu, boot_drive, base_disk, esp, manifest)) for name in names]
+            for name, result in work:
+                try:
+                    result.result()
+                except (subprocess.SubprocessError, OSError, RuntimeError) as exc:
+                    failed.append(name)
+                    print(f'FAIL {name}: {exc}', file=sys.stderr, flush=True)
+    print(f'{len(names)-len(failed)}/{len(names)} application checks passed', flush=True)
+    return bool(failed)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

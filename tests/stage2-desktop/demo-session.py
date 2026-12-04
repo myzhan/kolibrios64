@@ -1,0 +1,65 @@
+"""QEMU menu and pixel helpers for the classic desktop demo checks."""
+from pathlib import Path
+import runpy
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+runtime = runpy.run_path(str(Path(__file__).with_name('check-runtime.py')))
+
+
+def pixels(rgb, xy):
+    return tuple(tuple(rgb[i:i + 3]) for x, y in xy for i in [3 * (1024 * y + x)])
+
+
+def editor_title(rgb, name):
+    glyphs = runtime['glyph_line'](name, bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+    row_bytes = len(name)*8*3
+    for x, y in ((204, 234), (332, 354)):
+        start = 3*(y*1024+x)
+        if all(rgb[start+i*3072:start+i*3072+row_bytes] == glyphs[i*row_bytes:(i+1)*row_bytes]
+               for i in range(16)):
+            return True
+    return False
+
+
+class Desktop:
+    def __init__(self, art):
+        self.art = art
+        self.cursor = [517, 387]
+
+    def move(self, x, y):
+        while self.cursor != [x, y]:
+            dx, dy = (max(-127, min(127, a - b)) for a, b in zip((x, y), self.cursor))
+            runtime['monitor'](self.art, f'mouse_move {dx} {dy}')
+            self.cursor[0] += dx
+            self.cursor[1] += dy
+            time.sleep(.05)
+
+    def click(self, x, y):
+        self.move(x, y)
+        for state in (1, 0):
+            runtime['monitor'](self.art, f'mouse_button {state}')
+            time.sleep(.15)
+
+    def key(self, name):
+        runtime['monitor'](self.art, f'sendkey {name} 35')
+        time.sleep(.15)
+
+    def wait(self, label, check_frame, timeout=30, interval=.1):
+        until = time.monotonic() + timeout
+        while time.monotonic() < until:
+            try:
+                frame = runtime['logical_capture'](self.art, 'demo.ppm')
+                result = check_frame(runtime['parse_ppm'](frame)[2])
+                if result:
+                    return result
+            except (OSError, ValueError):
+                pass
+            time.sleep(interval)
+        raise ValueError('timed out waiting for ' + label)
+
+    def menu(self, page, row):
+        self.click(32, 754)
+        self.click(100, 362 + (page - 1) * 26)
+        rows = {1: 11, 2: 7, 4: 4}[page]
+        self.click(300, 740 - (rows - row) * 26 + 13)

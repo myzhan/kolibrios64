@@ -34,6 +34,7 @@
 cpu_code_start:
 
 include 'api.inc'
+include '../drivers/platform/pic8259.inc'
 include 'gdt_tss.inc'
 include 'idt_traps.inc'
 include 'syscall.inc'
@@ -144,9 +145,7 @@ cpu_init:
         jne     .ealready
         ; ---------------- the 8259 pair must stop delivering ----------------
         ; from here on the IDT owns every vector, the PIC is not part of it
-        mov     al, 0xFF
-        out     0x21, al
-        out     0xA1, al
+        pic8259_mask_early
         ; ---------------- descriptors, TSS, IDT ----------------
         call    cpu_gdt_init
         test    eax, eax

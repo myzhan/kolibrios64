@@ -1,0 +1,532 @@
+paint:
+        mov     rbp, [active]
+        call    select_span
+        mov     [sel_start], eax
+        mov     [sel_end], edx
+        canvas_box 0,0,CLIENT_W,CLIENT_H,0xeaeaea
+        lea     r12, [menu_names]
+        lea     r13, [menus]
+        mov     r14d, MENU_COUNT
+.menu:
+        mov     edi, [r13]
+        add     edi, 3
+        mov     esi, 3
+        xor     edx, edx
+        mov     rcx, [r12]
+        call    draw_text
+        add     r12, 8
+        add     r13, 16
+        dec     r14d
+        jnz     .menu
+        lea     r12, [tools_table]
+        mov     r13d, TOOL_COUNT
+.tool:
+        mov     edi, [r12]
+        mov     esi, 26
+        mov     edx, 26
+        mov     r8d, 26
+        mov     ecx, 0xc8c8c8
+        call    fill_box
+        mov     eax, [r12+4]
+        cmp     eax, 8
+        jae     .case_button
+        imul    eax, 18*18*3
+        lea     rsi, [tool_icons]
+        add     rsi, rax
+        mov     edi, [r12]
+        add     edi, 4
+        mov     ebx, 30
+        mov     ecx, 18
+        mov     edx, 18
+        call    bgr_sprite
+        jmp     .next
+.case_button:
+        lea     rcx, [upper_text]
+        lea     rdx, [lower_text]
+        cmp     eax, 8
+        cmovne  rcx, rdx
+        mov     edi, [r12]
+        add     edi, 4
+        mov     esi, 31
+        xor     edx, edx
+        call    draw_text
+.next:
+        add     r12, 16
+        dec     r13d
+        jnz     .tool
+        lea     r12, [tabs]
+        mov     r13d, TABS
+        mov     r14d, 2
+.tab:
+        cmp     byte [r12+t_used], 0
+        je      .next_tab
+        mov     ecx, 0xc8c8c8
+        mov     eax, 0xffffff
+        cmp     r12, rbp
+        cmove   ecx, eax
+        mov     edi, r14d
+        mov     esi, 59
+        mov     edx, 150
+        mov     r8d, 22
+        call    fill_box
+        lea     rsi, [r12+t_name]
+        cmp     byte [rsi], 0
+        jne     .filename
+        lea     rsi, [untitled]
+.filename:
+        mov     rdx, rsi
+.basename:
+        lodsb
+        test    al, al
+        jz      .copy_name
+        cmp     al, '/'
+        cmove   rdx, rsi
+        jmp     .basename
+.copy_name:
+        mov     rsi, rdx
+        lea     rdi, [tab_caption]
+        cmp     byte [r12+t_dirty], 0
+        je      .copy
+        mov     al, '*'
+        stosb
+.copy:
+        mov     ecx, 16
+        call    copy_bounded_text
+        lea     edi, [r14+6]
+        mov     esi, 62
+        xor     edx, edx
+        lea     rcx, [tab_caption]
+        call    draw_text
+        add     r14d, 152
+.next_tab:
+        add     r12, TAB_BYTES
+        dec     r13d
+        jnz     .tab
+        canvas_box 0,EDIT_TOP,CLIENT_W-16,EDIT_BOTTOM-EDIT_TOP,DOC_BACK
+        canvas_box 0,EDIT_TOP,GUTTER-3,EDIT_BOTTOM-EDIT_TOP,0xe6e6e6
+        mov     r15d, [rbp+t_top]
+        mov     eax, r15d
+        call    line_start
+        mov     r12d, eax
+        mov     dword [paint_y], EDIT_TOP
+.row:
+        cmp     r15d, [line_count]
+        jae     .status
+        cmp     dword [paint_y], EDIT_TOP+VISIBLE_ROWS*18
+        jae     .status
+        cmp     r15d, [row]
+        jne     .number
+        mov     edi, GUTTER
+        mov     esi, [paint_y]
+        mov     edx, CLIENT_W-GUTTER-16
+        mov     r8d, 18
+        mov     ecx, LINE_BACK
+        call    fill_box
+.number:
+        cmp     byte [line_numbers], 0
+        je      .line
+        lea     eax, [r15+1]
+        lea     rdi, [status_number]
+        call    format_decimal
+        mov     edi, 1
+        mov     esi, [paint_y]
+        mov     edx, 0x4b4d51
+        lea     rcx, [status_number]
+        call    draw_text
+.line:
+        mov     dword [paint_col], 0
+        mov     byte [lex_comment], 0
+        mov     byte [lex_quote], 0
+.char:
+        cmp     r12d, [rbp+t_len]
+        jae     .next_row
+        mov     rsi, [rbp+t_buf]
+        add     rsi, r12
+        mov     eax, [rbp+t_left]
+        add     eax, VISIBLE_COLS
+        cmp     [paint_col], eax
+        jb      .visible_range
+        mov     rdi, rsi                 ; syntax state is local to this row
+        mov     ecx, [rbp+t_len]
+        sub     ecx, r12d
+        mov     al, 10
+        repne scasb
+        sub     rdi, [rbp+t_buf]
+        mov     r12d, edi
+        jmp     .next_row
+.visible_range:
+        movzx   r14d, byte [rsi]
+        cmp     r14d, 10
+        je      .newline
+        call    token_color
+        mov     r13d, eax
+        mov     eax, r12d
+        mov     edx, [paint_col]
+        call    step_char
+        push    rax                     ; next offset and tab-expanded column
+        push    rdx
+        mov     edi, [paint_col]
+        sub     edi, [rbp+t_left]
+        cmp     edi, VISIBLE_COLS
+        jae     .skip
+        lea     edi, [rdi*8+GUTTER]
+        cmp     r12d, [sel_start]
+        jb      .ink
+        cmp     r12d, [sel_end]
+        jae     .ink
+        push    rdi
+        mov     esi, [paint_y]
+        mov     edx, 8
+        mov     r8d, 18
+        mov     ecx, SELECT_BACK
+        call    fill_box
+        pop     rdi
+        mov     r13d, 0xffffff
+.ink:
+        cmp     r14d, 32
+        jb      .skip
+        mov     rsi, [rbp+t_buf]
+        add     rsi, r12
+        call    draw_doc_glyph
+.skip:
+        pop     rdx
+        pop     rax
+        mov     [paint_col], edx
+        mov     r12d, eax
+        jmp     .char
+.newline:
+        inc     r12d
+.next_row:
+        add     dword [paint_y], 18
+        inc     r15d
+        jmp     .row
+.status:
+        mov     edi, [column]
+        sub     edi, [rbp+t_left]
+        lea     edi, [rdi*8+GUTTER]
+        mov     esi, [row]
+        sub     esi, [rbp+t_top]
+        imul    esi, 18
+        add     esi, EDIT_TOP
+        mov     edx, 1
+        mov     r8d, 16
+        mov     ecx, 0xffffff
+        call    fill_box
+        canvas_text 8,CLIENT_H-20,0,line_label
+        mov     eax, [row]
+        inc     eax
+        lea     rdi, [status_number]
+        call    format_decimal
+        canvas_text 49,CLIENT_H-20,0,status_number
+        canvas_text 110,CLIENT_H-20,0,col_label
+        mov     eax, [column]
+        inc     eax
+        lea     rdi, [status_number]
+        call    format_decimal
+        canvas_text 175,CLIENT_H-20,0,status_number
+        mov     rcx, [status]
+        test    rcx, rcx
+        jz      .popup
+        mov     edi, 224
+        mov     esi, CLIENT_H-20
+        xor     edx, edx
+        call    draw_text
+.popup:
+        cmp     dword [mode], 0
+        jne     paint_prompt
+        cmp     dword [menu], 0
+        jne     paint_menu
+        jmp     present_canvas
+
+; R14D first byte, RSI token pointer. Track quotes and line comments.
+token_color:
+        mov     eax, PLAIN_INK
+        cmp     byte [rbp+t_lang], 0
+        je      .out
+        cmp     byte [lex_comment], 0
+        jne     .comment
+        mov     cl, [lex_quote]
+        test    cl, cl
+        jz      .outside
+        cmp     r14b, cl
+        jne     .string
+        mov     byte [lex_quote], 0
+.string:
+        mov     eax, 0xf5eea2
+        ret
+.outside:
+        cmp     r14b, '"'
+        je      .quote
+        cmp     r14b, 39
+        je      .quote
+        cmp     byte [rbp+t_lang], 1
+        jne     .slash
+        cmp     r14b, ';'
+        je      .comment
+        jmp     .number
+.slash:
+        lea     edx, [r12+1]
+        cmp     edx, [rbp+t_len]
+        jae     .number
+        cmp     word [rsi], '//'
+        je      .comment
+.number:
+        lea     edx, [r14-'0']
+        cmp     edx, 9
+        ja      .out
+        mov     eax, 0xed6e55
+.out:
+        ret
+.quote:
+        mov     [lex_quote], r14b
+        jmp     .string
+.comment:
+        mov     byte [lex_comment], 1
+        mov     eax, 0x4e6a87
+        ret
+
+; EDI screen x, RSI character bytes, R13D ink. Draw the original 8x16 font.
+draw_doc_glyph:
+        movzx   eax, byte [rsi]
+        cmp     byte [rbp+t_utf8], 0
+        je      .oem
+        cmp     eax, 128
+        jb      .unicode
+        mov     ecx, 1
+        cmp     al, 0xc2
+        jb      .unknown
+        cmp     al, 0xe0
+        jb      .two
+        inc     ecx
+        cmp     al, 0xf0
+        jb      .three
+        inc     ecx
+        and     eax, 7
+        jmp     .decode
+.three:
+        and     eax, 15
+        jmp     .decode
+.two:
+        and     eax, 31
+.decode:
+        inc     rsi
+        movzx   edx, byte [rsi]
+        and     edx, 63
+        shl     eax, 6
+        or      eax, edx
+        loop    .decode
+        cmp     eax, (unicode_font_end-unicode_font)/16
+        jb      .unicode
+.unknown:
+        mov     eax, '?'
+.unicode:
+        lea     rsi, [unicode_font]
+        jmp     .position
+.oem:
+        lea     rsi, [font866]
+.position:
+        shl     eax, 4
+        add     rsi, rax
+        imul    eax, [paint_y], CLIENT_W
+        add     eax, edi
+        lea     rdi, [frame]
+        lea     rdi, [rdi+rax*4]
+        mov     edx, 16
+.row:
+        lodsb
+        mov     ecx, 8
+.bit:
+        test    al, 1
+        jz      .skip
+        mov     [rdi], r13d
+.skip:
+        shr     al, 1
+        add     rdi, 4
+        loop    .bit
+        add     rdi, STRIDE-32
+        dec     edx
+        jnz     .row
+        ret
+
+paint_menu:
+        mov     eax, [menu]
+        dec     eax
+        shl     eax, 4
+        lea     r12, [menus]
+        add     r12, rax
+        mov     edi, [r12]
+        mov     esi, 23
+        mov     edx, 148
+        imul    r8d, [r12+4], 20
+        mov     ecx, 0xeaeaea
+        call    fill_box
+        mov     r13d, [r12+4]
+        mov     r14, [r12+8]
+        mov     r15d, 25
+.next:
+        mov     edi, [r12]
+        add     edi, 5
+        mov     esi, r15d
+        xor     edx, edx
+        mov     rcx, [r14]
+        call    draw_text
+        add     r14, 16
+        add     r15d, 20
+        dec     r13d
+        jnz     .next
+        jmp     present_canvas
+paint_prompt:
+        canvas_box 2,EDIT_BOTTOM-54,CLIENT_W-20,54,0xeaeaea
+        mov     eax, [mode]
+        lea     rcx, [prompt_titles]
+        mov     rcx, [rcx+rax*8]
+        mov     edi, 9
+        mov     esi, EDIT_BOTTOM-51
+        xor     edx, edx
+        call    draw_text
+        cmp     dword [mode], M_DISCARD
+        je      .show
+        canvas_box 9,EDIT_BOTTOM-29,CLIENT_W-46,22,0xffffff
+        lea     rcx, [input_text]
+        mov     eax, [input_len]
+        sub     eax, 72
+        jbe     .text
+        add     rcx, rax
+.text:
+        mov     edi, 13
+        mov     esi, EDIT_BOTTOM-26
+        xor     edx, edx
+        call    draw_text
+.show:
+        jmp     present_canvas
+
+include '../common/bgr-sprite.inc'
+line_label db 'Line',0
+col_label db 'Column',0
+upper_text db 'AB',0
+lower_text db 'ab',0
+prompt_save db 'Save as',0
+prompt_find db 'Find',0
+prompt_replace db 'Find text to replace',0
+prompt_with db 'Replace with',0
+prompt_goto db 'Go to line',0
+prompt_close db 'Discard changes and close this tab?  Y / N',0
+prompt_prog db 'Run native program with this document (absolute path)',0
+align 8
+prompt_titles dq empty,empty,prompt_save,prompt_find,prompt_replace,prompt_goto,prompt_close,empty,empty,prompt_with,prompt_prog
+
+; Header positions and toolbar slot order follow the stock English CEdit.
+macro tool x, icon, fn
+        dd x, icon
+        dq fn
+end macro
+tools_table:
+        tool 6,0,new_tab
+        tool 37,1,open_document
+        tool 68,2,save_current
+        tool 106,3,find_prompt
+        tool 144,4,undo_edit
+        tool 175,5,redo_edit
+        tool 213,8,upper_selection
+        tool 244,9,lower_selection
+        tool 282,6,program_prompt
+        tool 313,7,program_prompt
+TOOL_COUNT = ($-tools_table)/16
+menu_file db 'file',0
+item_file_0 db 'New',0
+item_file_1 db 'Open',0
+item_file_2 db 'Save',0
+item_file_3 db 'Save as',0
+item_file_4 db 'Close',0
+menu_edit db 'edit',0
+item_edit_0 db 'Undo',0
+item_edit_1 db 'Redo',0
+item_edit_2 db 'Cut',0
+item_edit_3 db 'Copy',0
+item_edit_4 db 'Paste',0
+item_edit_5 db 'Select all',0
+menu_search db 'search',0
+item_search_0 db 'Find',0
+item_search_1 db 'Find next',0
+item_search_2 db 'Replace',0
+item_search_3 db 'Go to line',0
+item_search_4 db 'Set bookmark',0
+item_search_5 db 'Go to bookmark',0
+menu_encoding db 'encoding',0
+item_encoding_0 db 'Line endings: LF',0
+item_encoding_1 db 'Line endings: CRLF',0
+item_encoding_2 db 'Line endings: CR',0
+menu_view db 'view',0
+item_view_0 db 'Line numbers',0
+menu_language db 'language',0
+item_language_0 db 'Plain text',0
+item_language_1 db 'Fasm',0
+item_language_2 db 'C / C++',0
+menu_program db 'program',0
+item_program_0 db 'Run program',0
+menu_tools db 'tools',0
+item_tools_0 db 'Duplicate line',0
+item_tools_1 db 'Uppercase',0
+item_tools_2 db 'Lowercase',0
+menu_options db 'options',0
+item_options_0 db 'Auto-indent',0
+align 8
+menu_names dq menu_file, menu_edit, menu_search, menu_encoding, menu_view, menu_language, menu_program, menu_tools, menu_options
+menus:
+        dd 2, 5
+        dq actions_file
+        dd 43, 6
+        dq actions_edit
+        dd 84, 6
+        dq actions_search
+        dd 141, 3
+        dq actions_encoding
+        dd 214, 1
+        dq actions_view
+        dd 255, 3
+        dq actions_language
+        dd 328, 1
+        dq actions_program
+        dd 393, 3
+        dq actions_tools
+        dd 442, 1
+        dq actions_options
+MENU_COUNT = ($-menus)/16
+actions_file:
+        dq item_file_0, new_tab
+        dq item_file_1, open_document
+        dq item_file_2, save_current
+        dq item_file_3, save_as
+        dq item_file_4, close_current
+actions_edit:
+        dq item_edit_0, undo_edit
+        dq item_edit_1, redo_edit
+        dq item_edit_2, cut_selection
+        dq item_edit_3, copy_selection
+        dq item_edit_4, paste_selection
+        dq item_edit_5, select_all
+actions_search:
+        dq item_search_0, find_prompt
+        dq item_search_1, find_command
+        dq item_search_2, replace_prompt
+        dq item_search_3, goto_prompt
+        dq item_search_4, toggle_bookmark
+        dq item_search_5, goto_bookmark
+actions_encoding:
+        dq item_encoding_0, set_lf
+        dq item_encoding_1, set_crlf
+        dq item_encoding_2, set_cr
+actions_view:
+        dq item_view_0, toggle_numbers
+actions_language:
+        dq item_language_0, lang_plain
+        dq item_language_1, lang_fasm
+        dq item_language_2, lang_c
+actions_program:
+        dq item_program_0, program_prompt
+actions_tools:
+        dq item_tools_0, duplicate_line
+        dq item_tools_1, upper_selection
+        dq item_tools_2, lower_selection
+actions_options:
+        dq item_options_0, toggle_indent

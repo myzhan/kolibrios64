@@ -98,15 +98,23 @@ def check_resize(art, socket_path, logical_frame):
             left = (width - fit_w) // 2
             top = (height - fit_h) // 2
             columns = [x * 1024 // fit_w * 3 for x in range(fit_w)]
+            # The tray clock can advance a minute between frame captures.
+            clock_left = (left + (987 * fit_w + 1023) // 1024) * 3
+            clock_right = (left + (1017 * fit_w + 1023) // 1024) * 3
             for y in range(height):
                 expected = bytes(width * 3)
+                observed = actual[y * width * 3:(y + 1) * width * 3]
                 if top <= y < top + fit_h:
-                    row = (y - top) * 768 // fit_h * 1024 * 3
+                    source_y = (y - top) * 768 // fit_h
+                    row = source_y * 1024 * 3
                     pixels = b''.join(source[row + x:row + x + 3] for x in columns)
                     expected = bytes(left * 3) + pixels + bytes((width - left - fit_w) * 3)
-                if actual[y * width * 3:(y + 1) * width * 3] != expected:
+                    if 750 <= source_y < 759:
+                        observed = observed[:clock_left] + observed[clock_right:]
+                        expected = expected[:clock_left] + expected[clock_right:]
+                if observed != expected:
                     raise ValueError(f'{width}x{height}: altered or stale pixels on row {y}')
-            print(f'PASS: QEMU resized the guest to {width}x{height}, all pixels match')
+            print(f'PASS: QEMU resized the guest to {width}x{height}, static pixels match')
 
 
 def check_desktop(art, vnc_socket=None):
@@ -162,47 +170,52 @@ def check_desktop(art, vnc_socket=None):
         send('mouse_button 0', delay=0.20)
 
     def launch_app():
-        click(32, 16)
-        click(100, 49)
+        click(32, 754)
+        click(100, 570)                # Other
+        click(300, 727)                # CHIP-8
 
+    def launch_files():
+        double_click(34, 25)
+
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        raw = capture(art, name='runtime-scanout.ppm')
+        if parse_ppm(raw)[:2] == (2048, 1536):
+            break
+        time.sleep(0.15)
+    else:
+        raise ValueError('desktop did not switch to 2048x1536 VirtIO scanout')
     initial = logical_capture(art, 'runtime-initial.ppm')
     print('PASS: initial 2048x1536 output with exact 2x2 logical pixels')
     send('sendkey ret 10')
     for _ in range(70):
         send('sendkey a 10', delay=0.05)
-    last_cell = (16 + 69 * 8, 80, 8, 16)
-    wait_frame('runtime-queue.ppm', lambda frame:
-               crop(frame, *last_cell) != crop(initial, *last_cell))
-    print('PASS: 140 keyboard events reach the second echo row')
-
-    # Put text inside the region that CHIP-8 will paint over.
-    for _ in range(9):
-        send('sendkey ret 10')
-    for _ in range(26):
-        send('sendkey w 10', delay=0.05)
+    idle = logical_capture(art, 'runtime-idle-keyboard.ppm')
+    if crop(idle, 0, 0, 1024, 740) != crop(initial, 0, 0, 1024, 740):
+        raise ValueError('keyboard input changed the unfocused desktop')
+    print('PASS: idle desktop stays clean after 140 keyboard events')
     game_rect = tuple(runner[key] for key in
                       ('APP_FB_X', 'APP_FB_Y', 'APP_FB_W', 'APP_FB_H'))
-    game_echo = (*game_rect[:3], 16)
-    echo = wait_frame('runtime-echo.ppm', lambda frame:
-                      crop(frame, *game_echo) != crop(initial, *game_echo))
+    game_background = (*game_rect[:3], 16)
 
     launch_app()
 
-    app_running = (1000, 12, 1, 1)
-    run_pixel = runner['PPM_RUN_LIT_PROBES'][0][2].to_bytes(3, 'big')
+    def app_running(frame):
+        return any(crop(frame, x, 744, 1, 1) != crop(initial, x, 744, 1, 1)
+                   for x in (79, 165))
     ibm_colors = b'\xad\xe8\xf4'
     ibm = wait_frame('runtime-ibm.ppm', lambda frame:
-                     crop(frame, *app_running) == run_pixel
+                     app_running(frame)
                      and ibm_colors in crop(frame, *game_rect))
     send('sendkey ret 10')
     wait_frame('runtime-tetris.ppm', lambda frame:
-               crop(frame, *app_running) == run_pixel
+               app_running(frame)
                and crop(frame, *game_rect) != crop(ibm, *game_rect)
                and runner['app_frame_lit'](frame))
-    print('PASS: menu launch after multiline echo and PS/2 Enter into Tetris')
+    print('PASS: menu launch and focused PS/2 Enter into Tetris')
 
     normal_title = (193, 201, 1, 1)
-    max_title = (1, 33, 1, 1)
+    max_title = (1, 1, 1, 1)
     title_color = b'\x34\x46\x5a'
     wait_frame('runtime-window.ppm', lambda frame:
                crop(frame, *normal_title) == title_color)
@@ -210,51 +223,49 @@ def check_desktop(art, vnc_socket=None):
     moved_title = (313, 261, 1, 1)
     wait_frame('runtime-dragged.ppm', lambda frame:
                crop(frame, *moved_title) == title_color
-               and crop(frame, *normal_title) == crop(echo, *normal_title))
+               and crop(frame, *normal_title) == crop(initial, *normal_title))
     drag(420, 270, 1010, 750)
     wait_frame('runtime-drag-clamped.ppm', lambda frame:
-               crop(frame, 385, 425, 1, 1) == title_color)
-    drag(500, 434, 428, 270)
+               crop(frame, 385, 397, 1, 1) == title_color)
+    drag(500, 406, 428, 270)
     wait_frame('runtime-drag-repositioned.ppm', lambda frame:
                crop(frame, *moved_title) == title_color)
     click(915, 270)
     wait_frame('runtime-maximized.ppm', lambda frame:
                crop(frame, *max_title) == title_color)
-    click(960, 42)
+    click(960, 10)
     wait_frame('runtime-minimized.ppm', lambda frame:
                crop(frame, *max_title) == crop(initial, *max_title)
-               and crop(frame, *game_echo) == crop(echo, *game_echo)
-               and crop(frame, *app_running) == run_pixel)
-    click(940, 16)
+               and crop(frame, *game_background) == crop(initial, *game_background)
+               and app_running(frame))
+    click(100, 754)
     wait_frame('runtime-restored.ppm', lambda frame:
                crop(frame, *max_title) == title_color)
-    click(985, 42)
+    click(985, 10)
     wait_frame('runtime-unmaximized.ppm', lambda frame:
                crop(frame, *moved_title) == title_color
-               and crop(frame, *normal_title) == crop(echo, *normal_title))
+               and crop(frame, *normal_title) == crop(initial, *normal_title))
     print('PASS: title drag, screen-edge clamp and restore to the dragged position')
 
     send('sendkey esc 10')
-    wait_frame('runtime-exit.ppm', lambda frame:
-               crop(frame, *app_running) == crop(initial, *app_running)
-               and crop(frame, *last_cell) == crop(echo, *last_cell)
-               and crop(frame, *game_echo) == crop(echo, *game_echo))
+    exited = wait_frame('runtime-exit.ppm', lambda frame:
+                        not app_running(frame)
+                        and crop(frame, *game_background) == crop(initial, *game_background))
     send('sendkey z 10')
-    next_cell = (16 + 26 * 8, 224, 8, 16)
-    wait_frame('runtime-resumed.ppm', lambda frame:
-               crop(frame, *next_cell) != crop(echo, *next_cell))
-    print('PASS: PS/2 Esc restores multiline echo and leaves keyboard input live')
+    idle = logical_capture(art, 'runtime-idle-after-exit.ppm')
+    if crop(idle, 0, 0, 1024, 740) != crop(exited, 0, 0, 1024, 740):
+        raise ValueError('desktop echoes input after the focused app closes')
+    print('PASS: PS/2 Esc closes the app and leaves a clean desktop')
     launch_app()
     wait_frame('runtime-relaunched.ppm', lambda frame:
                crop(frame, *normal_title) == title_color)
     click(820, 210)
     wait_frame('runtime-closed.ppm', lambda frame:
                crop(frame, *normal_title) == crop(initial, *normal_title)
-               and crop(frame, *app_running) == crop(initial, *app_running))
+               and not app_running(frame))
     print('PASS: title-bar close exits the relaunched app')
 
-    click(32, 16)
-    click(100, 81)
+    launch_files()
     title = glyph_line('Files', b'\xff\xff\xff', title_color)
     wait_frame('runtime-files-root.ppm', lambda frame:
                crop(frame, 200, 204, 40, 16) == title)
@@ -284,38 +295,66 @@ def check_desktop(art, vnc_socket=None):
     click(867, 250)                    # maximize the moved window
     wait_frame('runtime-files-maximized.ppm', lambda frame:
                crop(frame, *max_title) == title_color)
-    double_click(160, 228)              # client (100,45) in the scaled frame
+    double_click(160, 198)              # client (100,45) in the scaled frame
     # The header glyphs are scaled too, so look at the logical client
     # after restoring the frame to its dragged position.
-    click(985, 42)
+    click(985, 10)
     wait_path('runtime-files-roms.ppm', '/ROMS')
     send('sendkey backspace 30', delay=0.25)
-    double_click(460, 350)
+    readme_name = 'README.TXT'
+    readme_glyphs = tuple(glyph_line(readme_name, b'\xe9\xed\xf2', fill)
+                          for fill in (background, b'\x30\x4b\x65'))
+
+    def readme_rows(frame):
+        return [y for y in range(305, 525, 20)
+                if crop(frame, 340, y, len(readme_name) * 8, 16) in readme_glyphs]
+
+    root = wait_path('runtime-files-parent.ppm', '/')
+    if not readme_rows(root):
+        send('sendkey right 30')
+        root = wait_frame('runtime-files-readme-row.ppm', readme_rows)
+    click(460, readme_rows(root)[0] + 5)
+    send('sendkey f3 30', delay=0.25)
     wait_path('runtime-files-preview.ppm', '/README.TXT')
-    prefix = (REPO / 'README.md').read_bytes()[:16]
-    preview = ''.join(chr(ch) if 32 <= ch <= 126 else '.' for ch in prefix)
-    expected = glyph_line(preview, b'\xe9\xed\xf2', background)
-    wait_frame('runtime-files-preview.ppm', lambda frame:
-               crop(frame, 676, 300, len(preview) * 8, 16) == expected)
+    readme = (REPO / 'README.md').read_bytes()
+    last = (len(readme) - 1) // 160 * 160
+
+    def wait_preview(name, offset):
+        page = readme[offset:offset + 160]
+        rows = [''.join(chr(ch) if 32 <= ch <= 126 else '.' for ch in page[i:i + 16])
+                for i in range(0, len(page), 16)]
+        ascii_rows = [glyph_line(row.ljust(16), b'\xe9\xed\xf2', background)
+                      for row in rows]
+        position = f'Offset 0x{offset:08X}'
+        offset_pixels = glyph_line(position, primary, background)
+        wait_frame(name, lambda frame:
+                   crop(frame, 276, 527, len(position) * 8, 16) == offset_pixels
+                   and all(crop(frame, 676, 300 + row * 21, 128, 16) == expected
+                           for row, expected in enumerate(ascii_rows)))
+
+    wait_preview('runtime-files-preview.ppm', 0)
+    for key, offset in [('left', 0), ('right', 160), ('pgdn', 320),
+                        ('pgup', 160), ('end', last), ('right', last),
+                        ('home', 0), ('end', last)]:
+        send(f'sendkey {key} 30', delay=0.20)
+        wait_preview(f'runtime-files-preview-{key}.ppm', offset)
     click(844, 250)
     wait_frame('runtime-files-minimized.ppm', lambda frame:
                crop(frame, *files_title) == crop(initial, *files_title)
-               and crop(frame, *app_running) == run_pixel)
-    click(840, 16)
-    wait_frame('runtime-files-restored.ppm', lambda frame:
-               crop(frame, 676, 300, len(preview) * 8, 16) == expected)
+               and app_running(frame))
+    click(190, 754)
+    wait_preview('runtime-files-restored.ppm', last)
     send('sendkey esc 30', delay=0.25)
     wait_frame('runtime-files-exit.ppm', lambda frame:
-               crop(frame, *app_running) == crop(initial, *app_running))
-    print('PASS: Files selects by mouse, distinguishes slow clicks, opens in both window modes and restores its preview')
+               not app_running(frame))
+    print('PASS: Files selects by mouse, distinguishes slow clicks, opens in both window modes, pages through EOF and restores its last page')
 
     launch_app()
     exposed_game = (192, 224, 640, 96)
     first = wait_frame('runtime-dual-ibm.ppm', lambda frame:
                        ibm_colors in crop(frame, *exposed_game))
     chip_title = glyph_line('CHIP-8', b'\xff\xff\xff', title_color)
-    click(32, 16)
-    click(100, 81)
+    launch_files()
     dual = wait_frame('runtime-dual-open.ppm', lambda frame:
                       crop(frame, 200, 204, 48, 16) == chip_title
                       and crop(frame, 328, 324, 40, 16) == title)
@@ -354,15 +393,14 @@ def check_desktop(art, vnc_socket=None):
     wait_frame('runtime-dual-minimized.ppm', lambda frame:
                crop(frame, *moved_files_title) != title
                and crop(frame, 200, 204, 48, 16) == chip_title)
-    click(840, 16)
+    click(190, 754)
     wait_path('runtime-dual-restored.ppm', '/ROMS', 0, 56)
     send('sendkey esc 30', delay=0.25)
     wait_frame('runtime-dual-files-closed.ppm', lambda frame:
                crop(frame, *moved_files_title) != title
                and crop(frame, 200, 204, 48, 16) == chip_title
-               and crop(frame, *app_running) == run_pixel)
-    click(32, 16)
-    click(100, 81)
+               and app_running(frame))
+    launch_files()
     wait_path('runtime-dual-relaunched.ppm', '/', 320, 344)
     click(820, 210)
     wait_frame('runtime-dual-game-closed.ppm', lambda frame:
@@ -372,7 +410,7 @@ def check_desktop(art, vnc_socket=None):
     wait_path('runtime-dual-survivor.ppm', '/ROMS', 320, 344)
     send('sendkey esc 30', delay=0.25)
     wait_frame('runtime-dual-last-closed.ppm', lambda frame:
-               crop(frame, *app_running) == crop(initial, *app_running))
+               not app_running(frame))
     print('PASS: per-window minimize, restore, relaunch and close leave the other task running')
 
 

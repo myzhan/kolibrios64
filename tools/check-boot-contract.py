@@ -1428,9 +1428,9 @@ def check_gop_handover(model):
     check(find(body, r"EFI_GRAPHICS_PIXEL_FORMAT\.PixelBltOnly") is not None,
           "BltOnly is refused: it has no linear framebuffer")
 
-    # SetMode may only run behind a validated exact match. The scan has
-    # three miss paths (budget spent, QueryMode failure, empty Info) that
-    # share .scan_done with the hit path, so a textual check is not enough:
+    # SetMode may only run behind a validated candidate. Walk the paths
+    # after the bounded scan and every retry, rather than trusting the
+    # marker's presence in the source:
     # walk the local flow with the gop_match staging byte as a two valued
     # abstract state and prove the switch is unreachable with the marker
     # clear. Anything the little model cannot decode fails closed.
@@ -1454,14 +1454,14 @@ def check_gop_handover(model):
     raised = find_all(body, r"mov\s+\[gop_match\],\s*1$")
     check(len(raised) == 1,
           "exactly one site raises the GOP match marker (%d)" % len(raised))
-    width_cmp = find(body, r"cmp\s+eax,\s*GOP_TARGET_WIDTH")
-    height_cmp = find(body, r"cmp\s+eax,\s*GOP_TARGET_HEIGHT")
+    score_call = find(body, r"call\s+gop_mode_score")
+    score_test = find(body, r"test\s+r15d,\s*r15d$")
     dom = local_dominators(edges, len(body))
-    check(len(raised) == 1 and width_cmp is not None
-          and height_cmp is not None
-          and width_cmp in dom.get(raised[0], set())
-          and height_cmp in dom.get(raised[0], set()),
-          "the match marker is only raised behind both resolution comparisons")
+    score_branch = score_test is not None and score_test + 1 < len(body) and \
+        re.match(r"jz\s+\.candidate$", body[score_test + 1])
+    check(score_call is not None and score_branch and len(raised) == 1
+          and score_test in dom.get(raised[0], set()),
+          "only a nonzero validated GOP mode score raises the match marker")
     states = set()
     work = [(0, 0)]
     while work:
@@ -1484,7 +1484,7 @@ def check_gop_handover(model):
         for j in edges.get(i, []):
             work.append((j, flag))
     check(setmode is not None and (setmode, 0) not in states,
-          "SetMode is unreachable without a validated exact match")
+          "SetMode is unreachable without a validated candidate")
     check(setmode is not None and (setmode, 1) in states,
           "the validated match path still reaches SetMode")
 
@@ -1731,8 +1731,8 @@ def check_bootstrap_outdir(root):
         sandbox_build = os.path.join(tmp, "build_fasm2.sh")
         shutil.copy2(build, sandbox_build)
         os.makedirs(os.path.join(tmp, "tools"))
-        shutil.copy2(os.path.join(root, "tools", "build-fat16-image.py"),
-                     os.path.join(tmp, "tools", "build-fat16-image.py"))
+        shutil.copy2(os.path.join(root, "tools", "build-fat32-image.py"),
+                     os.path.join(tmp, "tools", "build-fat32-image.py"))
         for stub_src in ("user/fsprobe/fsprobe.asm", "user/chip8/chip8.asm",
                          "kernel/boot/bootx64.asm", "kernel/kernel64.asm"):
             path = os.path.join(tmp, stub_src)

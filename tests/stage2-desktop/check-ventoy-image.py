@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Check the packaged UEFI disk against the inputs used by the desktop build."""
+import argparse
+from pathlib import Path
+import runpy
+import struct
+
+ROOT = Path(__file__).resolve().parents[2]
+Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    args = parser.parse_args()
+    disk = (args.bin_dir / 'KolibriOS64.img').read_bytes()
+    assert disk[510:512] == b'\x55\xaa' and disk[450] == 0xef
+    lba, sectors = struct.unpack_from('<II', disk, 454)
+    assert lba > 0 and (lba + sectors) * 512 == len(disk)
+    volume = disk[lba * 512:]
+    for sector in (0, 6):
+        assert struct.unpack_from('<II', volume, sector * 512 + 28) == (lba, sectors)
+    esp = Fat32(volume)
+    for path, host in [
+        ('/EFI/BOOT/BOOTX64.EFI', args.bin_dir / 'BOOTX64.EFI'),
+        ('/EFI/KERNEL64.BIN', args.bin_dir / 'KERNEL64.BIN'),
+    ]:
+        assert esp.read(path) == host.read_bytes(), path
+    ramdisk = esp.read('/EFI/RAMDISK.IMG')
+    assert ramdisk == (ROOT / 'build/fs-v1/disk-desktop.img').read_bytes()
+    desktop = Fat32(ramdisk)
+    associations = '/SETTINGS/ASSOC.INI'
+    assert desktop.read(associations) == (ROOT / 'user/settings/assoc.ini').read_bytes()
+    assert not desktop.resolve(associations).attr & 1, associations
+    print('PASS EFI partition geometry, bootloader, kernel and desktop RAM disk with writable ASSOC.INI')
+
+
+if __name__ == '__main__':
+    main()

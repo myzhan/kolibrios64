@@ -11,7 +11,7 @@
 ;; suspend/redraw coordination.
 ;;
 ;; The program bytes are NEVER embedded: app_launch reads
-;; /PROGRAMS/CHIP8.BIN from the mounted FAT16 image through
+;; /PROGRAMS/CHIP8.BIN from the mounted FAT32 image through
 ;; fs_stat/fs_open/fs_read/fs_close (EAX status / RDX result, MS x64),
 ;; validates the size against the frozen 16 KiB code domain and maps
 ;; the frozen 516 page footprint (4 code + 512 data, the data domain
@@ -93,6 +93,16 @@ APP_STACK_PAGES  = 4            ; descriptive: the data domain tail
 APP_LAUNCH_PAGES = APP_CODE_PAGES + APP_DATA_PAGES
 APP_TABLE_BUDGET = 3
 
+; Native applications use a larger code reservation in the same page table.
+; Diagnostic builds retain the frozen four-page code layout.
+if defined K64_RUNTIME
+        APP_NATIVE_CODE_SIZE = APP_USER_DATA_BASE - APP_USER_CODE_BASE
+        APP_LOAD_CODE_PAGES = APP_NATIVE_CODE_SIZE / 0x1000
+else
+        APP_LOAD_CODE_PAGES = APP_CODE_PAGES
+end if
+APP_LOAD_PAGES = APP_LOAD_CODE_PAGES + APP_DATA_PAGES
+
 ; ring 3 selectors of the frozen GDT plan A, loaded form
 APP_USER_CS      = 0x33         ; 0x30 | 3
 APP_USER_SS      = 0x2B         ; 0x28 | 3
@@ -107,6 +117,8 @@ APP_BLIT_DST_X = 192
 APP_BLIT_DST_Y = 224
 APP_FB_WIDTH   = 640
 APP_FB_HEIGHT  = 320
+APP_SURFACE_PIXELS = APP_FB_WIDTH * 400
+APP_MEDIUM_SURFACE_PIXELS = 600 * 600
 APP_SCREEN_W   = 1024
 APP_SCREEN_H   = 768
 

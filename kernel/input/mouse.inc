@@ -36,18 +36,17 @@
 ;;
 
 input_mouse_irq:
-        in      al, INPUT_PS2_STATUS
-        test    al, INPUT_PS2_STAT_OBF
-        jz      .out                    ; phantom delivery, nothing to read
-        test    al, INPUT_PS2_STAT_AUX
-        jz      .out                    ; keyboard byte: leave it for the kbd IRQ
-        in      al, INPUT_PS2_DATA
+        i8042_read_irq_byte 1, .out
         movzx   r9d, al
         mov     rax, [input_mouse_state]
         cmp     rax, 1
         je      .byte2
         cmp     rax, 2
         je      .byte3
+if defined K64_RUNTIME
+        cmp     eax,3
+        je      .byte4
+end if
         ; byte 1: the sync bit is mandatory, overflow bits 6/7 poison
         ; the whole packet
         test    r9d, INPUT_MOUSE_SYNC
@@ -62,6 +61,17 @@ input_mouse_irq:
         mov     qword [input_mouse_state], 2
         ret
 .byte3:
+if defined K64_RUNTIME
+        cmp     byte [input_mouse_wheel_id],0
+        je      .complete
+        mov     [input_mouse_b3],r9b
+        mov     qword [input_mouse_state],3
+        ret
+.byte4:
+        mov     [input_mouse_wheel],r9b
+        movzx   r9d,byte [input_mouse_b3]
+.complete:
+end if
         ; complete packet: b1 in r10, b2 in r11, b3 in r9
         mov     r10, [input_mouse_b1]
         mov     r11, [input_mouse_b2]
@@ -89,9 +99,49 @@ input_mouse_irq:
         jz      .dy_ready
         sub     rcx, 256
 .dy_ready:
+if defined K64_RUNTIME
+        call    .motion
+        jmp     .finish_packet
+; RDX = dx, RCX = upward-positive dy, R10D = buttons in bits 0..2.
+.motion:
+        mov     [input_pointer_physical],r10b
+.relative:
+        cmp     qword [input_pointer_settings+POINTER_SPEED*8],4
+        jne     .scale
+        cmp     qword [input_pointer_settings+POINTER_SENSITIVITY*8],3
+        je      .unscaled
+.scale:
+        push    rsi
+        push    rcx
+        mov     rax,rdx
+        call    input_pointer_scale
+        xchg    rax,[rsp]
+        call    input_pointer_scale
+        mov     rcx,rax
+        pop     rdx
+        pop     rsi
+.unscaled:
+        or      r10b,[input_numpad_button]
+        or      r10b,[serial_mouse_buttons]
+        mov     eax, r10d
+        xor     eax, [input_mouse_buttons]
+        and     eax, 7
+        or      rax, rdx
+        or      rax, rcx
+        jz      .no_activity
+        inc     qword [input_activity_sequence]
+.no_activity:
+end if
         ; x += dx, clamp [0, 1023]
         mov     rax, [input_mouse_x]
         add     rax, rdx
+if defined K64_RUNTIME
+        cmp     byte [input_pointer_settings+POINTER_WRAP*8],0
+        je      .clamp_x
+        and     eax,INPUT_MOUSE_XMAX    ; 1024 logical columns
+        jmp     .x_store
+.clamp_x:
+end if
         test    rax, rax
         jns     .x_high
         xor     eax, eax
@@ -105,6 +155,18 @@ input_mouse_irq:
         ; y -= dy (PS/2 Y is up positive, screen Y is down), clamp [0, 767]
         mov     rax, [input_mouse_y]
         sub     rax, rcx
+if defined K64_RUNTIME
+        cmp     byte [input_pointer_settings+POINTER_WRAP*8],0
+        je      .clamp_y
+        cqo
+        mov     ecx,INPUT_MOUSE_YMAX+1
+        idiv    rcx
+        lea     rax,[rdx+INPUT_MOUSE_YMAX+1]
+        test    rdx,rdx
+        cmovns  rax,rdx
+        jmp     .y_store
+.clamp_y:
+end if
         test    rax, rax
         jns     .y_high
         xor     eax, eax
@@ -116,29 +178,25 @@ input_mouse_irq:
 .y_store:
         mov     [input_mouse_y], rax
 if defined K64_RUNTIME
-        ; Record left edges only after a complete PS/2 packet, even when
+        ; Record button edges only after a complete PS/2 packet, even when
         ; the app is drawing and a full click occurs before its next POLL.
         mov     edx, r10d
         and     edx, 7
         mov     rcx, [input_mouse_buttons]
         mov     [input_mouse_buttons], rdx
         xor     ecx, edx
-        test    cl, 1
+        test    cl, 7
         jz      .packet_done
-        shl     rax, 16
-        or      rax, [input_mouse_x]
-        and     edx, 1
-        shl     rdx, 32
-        or      rax, rdx
-        mov     rcx, [input_mouse_edge_write]
-        and     ecx, INPUT_MOUSE_EDGE_CAP - 1
-        shl     ecx, 4
-        lea     rdx, [input_mouse_edges]
-        mov     [rdx + rcx], rax
-        mov     rax, [irq_tick_count]
-        mov     [rdx + rcx + 8], rax
-        inc     qword [input_mouse_edge_write]
+        call    input_mouse_publish_buttons
 .packet_done:
+        ret
+.finish_packet:
+        xor     eax,eax
+        xchg    al,[input_mouse_wheel]
+        test    al,al
+        jz      .count
+        call    input_mouse_publish_wheel
+.count:
 end if
         mov     qword [input_mouse_state], 0
         inc     qword [input_test_mouse_count]

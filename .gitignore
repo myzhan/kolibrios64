@@ -7,3 +7,11 @@ image/
 */*.bin
 build/
 __pycache__/
+
+# Binary app assets embedded directly by fasm2 in a clean build.
+!/user/animage/masks.bin
+!/user/ataka/art.bin
+!/user/dino/sprites.bin
+!/user/flpybird/sprites.bin
+!/user/gears/mesh.bin
+!/user/rsquare/rlevels.bin

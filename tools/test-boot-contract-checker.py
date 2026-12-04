@@ -813,13 +813,12 @@ FIXTURES = [
                   "EFI_SYSTEM_TABLE.BootServices",
     },
     # ------------------------------------------------------------------
-    # task 81: the scan miss paths share .scan_done with the hit path, so
-    # SetMode must be provably unreachable without a validated exact match
+    # SetMode must be provably unreachable without a validated candidate.
     {
         "name": "a SetMode reachable without a match fails",
         "expect": 1,
         "edits": [(BOOT, GOP_MATCH_GUARD, "        nop\n        nop")],
-        "needle": "FAIL  SetMode is unreachable without a validated exact match",
+        "needle": "FAIL  SetMode is unreachable without a validated candidate",
     },
     {
         "name": "a match marker that is never raised fails",
@@ -880,10 +879,10 @@ def sandbox_repo(prefix, build_script=None):
     os.makedirs(os.path.join(sandbox, "tools"))
     shutil.copy(CHECKER, os.path.join(sandbox, "tools",
                                      os.path.basename(CHECKER)))
-    # The full checker builds a nested bootstrap fixture with the FAT16
+    # The full checker builds a nested bootstrap fixture with the FAT32
     # builder and ROM inputs from its own repository root.
-    shutil.copy(os.path.join(REPO, "tools", "build-fat16-image.py"),
-                os.path.join(sandbox, "tools", "build-fat16-image.py"))
+    shutil.copy(os.path.join(REPO, "tools", "build-fat32-image.py"),
+                os.path.join(sandbox, "tools", "build-fat32-image.py"))
     chip8 = os.path.join(sandbox, "user", "chip8")
     shutil.copytree(os.path.join(REPO, "user", "chip8", "roms"),
                     os.path.join(chip8, "roms"))

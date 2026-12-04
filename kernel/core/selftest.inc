@@ -409,6 +409,13 @@ core_cleanup:
 
         align K64_DATA_ALIGN
 core_data_start:
+if defined K64_RUNTIME
+early_com1_ready:       db 0
+        align 8
+debug_log_sequence:     dq 0
+debug_log_ring:         db DEBUG_LOG_BYTES dup 0
+debug_log_snapshot:     db DEBUG_LOG_BYTES dup 0
+end if
 
 ; the shared handover parameters, filled by k64_foundation_init
 core_init_params:       db K64_INIT_SIZE dup 0

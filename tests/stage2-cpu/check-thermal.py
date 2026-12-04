@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Exercise AMD and Intel temperature drivers with UEFI register fixtures."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+FORK = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
+HOST = os.environ.get('FASMG', FORK / 'build/fasm2-bootstrap/fasmg-macos-x64')
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='k64-thermals-') as tmp:
+        esp = Path(tmp)
+        boot = esp / 'EFI' / 'BOOT'
+        boot.mkdir(parents=True)
+        subprocess.run([HOST, "-iInclude 'fasm2.inc'", Path(__file__).with_name('thermal.asm'),
+                        boot / 'BOOTX64.EFI'], env={**os.environ, 'INCLUDE': str(FORK / 'include')},
+                       check=True)
+        result = subprocess.run(['qemu-system-x86_64', '-accel', 'tcg', '-m', '128',
+                                 '-bios', ROOT / 'OVMF.fd', '-drive', f'format=raw,file=fat:rw:{esp}',
+                                 '-device', 'isa-debug-exit,iobase=0xf4,iosize=4', '-display', 'none',
+                                 '-serial', 'none', '-monitor', 'none', '-nic', 'none', '-no-reboot'],
+                                timeout=30)
+        if result.returncode != 67:
+            raise SystemExit(f'Thermal fixture exited with status {result.returncode}')
+        print('PASS K10 direct PCI, family 15h indexed access, Zen SMN, range and absent devices; Intel DTS validity, TjMax and missing MSRs')
+
+
+if __name__ == '__main__':
+    main()

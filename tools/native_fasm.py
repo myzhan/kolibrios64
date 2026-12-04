@@ -1,0 +1,82 @@
+"""Convert freestanding Clang x86-64 Intel output into a native fasm2 include."""
+import ast
+import re
+import subprocess
+
+
+def compile_c(source, clang, *, extra_flags=()):
+    flags = []
+    if source.suffix == '.cpp':
+        flags = ['-std=c++17', '-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics',
+                 '-fno-use-cxa-atexit', '-fvisibility=hidden', '-Wno-mismatched-new-delete']
+    subprocess.run([clang, '--target=x86_64-none-elf', '-ffreestanding', '-fpie',
+                    '-fno-asynchronous-unwind-tables', '-fno-stack-protector', '-mno-red-zone',
+                    '-ffp-contract=off', '-fno-jump-tables', '-Oz', '-S', '-masm=intel',
+                    *flags, *extra_flags, source.name, '-o', 'native.s'], cwd=source.parent, check=True)
+    return (source.parent / 'native.s').read_text()
+
+
+def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initialized_data=False):
+    text, bss, initial, constructors = [], [], [], []
+    dest = text
+    ignore = {'.intel_syntax', '.file', '.type', '.size', '.globl', '.ident', '.hidden',
+              '.weak', '.addrsig', '.addrsig_sym', '.local'}
+    data = {'.byte': 'db', '.short': 'dw', '.long': 'dd', '.quad': 'dq'}
+    for raw in assembly.splitlines():
+        line = raw.strip()
+        if not line.startswith(('.asciz', '.ascii')):
+            line = line.partition('#')[0].strip()
+        if not line:
+            continue
+        op, *args = line.split(None, 1)
+        arg = args[0] if args else ''
+        if op in ignore or op.startswith('.Lfunc_end'):
+            continue
+        if op in ('.section', '.text', '.data', '.bss'):
+            section = arg.split(',')[0].strip('"') if op=='.section' else op
+            if section.startswith(('.rodata', '.data.rel.ro', '.text')) or section=='.note.GNU-stack':
+                dest = text
+            elif section.startswith('.bss'):
+                dest = bss
+            elif section.startswith('.init_array'):
+                dest = constructors
+            elif section.startswith('.data') and (read_only_tables or initialized_data):
+                dest = text if read_only_tables else initial
+            else:
+                raise ValueError(line)
+            continue
+        if op == '.comm':
+            symbol, count, alignment = arg.split(',')
+            bss += ['        align ' + alignment, symbol + ':', '        rb ' + count]
+            continue
+        if op == '.p2align':
+            line = 'align ' + str(1 << int(arg.split(',')[0]))
+        elif op in ('.asciz', '.ascii'):
+            literal = ast.literal_eval('b' + arg) + (bytes(1) if op == '.asciz' else b'')
+            line = 'db ' + ','.join(str(b) for b in literal)
+        elif op == '.zero':
+            line = ('rb ' + arg) if dest is bss else ('db ' + arg + ' dup 0')
+        elif op in data:
+            line = data[op] + ' ' + arg
+        elif not line.endswith(':'):
+            if op.startswith('.'):
+                raise ValueError(line)
+            arg = arg.replace('@PLT', '').replace('rip + ', '').replace(' ptr ', '')
+            arg = re.sub(r'\bxmmword\b', 'dqword', arg)
+            if op in ('shl', 'shr', 'sar', 'rol', 'ror') and ',' not in arg:
+                arg += ', 1'
+            line = ('rep ' + arg.split()[0]) if op == 'rep' and re.match(r'(movs|stos)[bwdq] ', arg) else (
+                ('mov' if op == 'movabs' else op) + (' ' + arg if arg else ''))
+        line = re.sub(r'\.L[\w.]+', lambda m: prefix+'_'+m[0][1:].replace('.','_'),line)
+        if dest is initial and line.endswith(':'):
+            # Initial bytes live in RX; references address their per-task RW copy.
+            line = line[:-1]+' = '+prefix+'_rw + ($ - '+prefix+'_initial)'
+        dest.append(line if line.endswith(':') else '        ' + line)
+    if initialized_data:
+        text += ['align 16', prefix+'_initial:', *initial, prefix+'_initial_end:',
+                 'align 8',prefix+'_constructors:',*constructors,prefix+'_constructors_end:']
+        bss += ['align 16',prefix+'_rw:', '        rb '+prefix+'_initial_end - '+prefix+'_initial']
+    elif constructors:
+        raise ValueError('global constructors need a startup table')
+    return ('; Generated native x86-64 assembly.\n' + '\n'.join(text) +
+            f'\nvirtual at {bss_base}\n' + '\n'.join(bss) + '\nend virtual\n')

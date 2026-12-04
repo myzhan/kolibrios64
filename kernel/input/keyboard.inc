@@ -7,7 +7,7 @@
 ;;
 ;; The keyboard IRQ handler and the frozen en_US set 1 key maps.
 ;;
-;; input_keyboard_irq is a leaf called by irq_dispatch with RCX = frame
+;; input_keyboard_irq is called by irq_dispatch with RCX = frame
 ;; (unused) inside the interrupt frame: IF = 0, caller saved registers
 ;; only, no heap, no unbounded wait, no serial output, no EOI. One call
 ;; consumes at most one data byte.
@@ -38,13 +38,9 @@
 ;;
 
 input_keyboard_irq:
-        in      al, INPUT_PS2_STATUS
-        test    al, INPUT_PS2_STAT_OBF
-        jz      .out                    ; phantom delivery, nothing to read
-        test    al, INPUT_PS2_STAT_AUX
-        jnz     .out                    ; mouse byte: leave it for the mouse IRQ
-        in      al, INPUT_PS2_DATA
+        i8042_read_irq_byte 0, .out
         inc     qword [input_test_kbd_count]
+.decode:
         cmp     al, INPUT_SCANCODE_E1
         jne     .not_e1
         mov     qword [input_kbd_e1], 2 ; Pause: two payload bytes follow
@@ -70,6 +66,13 @@ input_keyboard_irq:
         jmp     .store
 .plain:
         mov     r11, [input_kbd_mods]
+if defined K64_RUNTIME
+        cmp     r9d, 0x45
+        jne     .not_num
+        xor     r11, INPUT_MOD_NUM
+        jmp     .mod_done
+.not_num:
+end if
         cmp     r9d, INPUT_SC_CAPS
         je      .caps
         cmp     r9d, INPUT_SC_LSHIFT
@@ -139,6 +142,22 @@ input_keyboard_irq:
         ja      .store
         xor     r8d, 0x20
 .store:
+if defined K64_RUNTIME
+        inc     qword [input_activity_sequence]
+        call    desktop_hotkey_input
+        jc      .out
+        call    input_numpad_key
+        jc      .out
+        mov     al, [input_ps2_devices]
+        or      al, [input_usb_devices]
+        test    al, INPUT_PS2_MOUSE
+        jnz     .queue
+        test    qword [input_kbd_mods], INPUT_MOD_ALT
+        jz      .queue
+        call    input_pointer_key
+        jc      .out
+.queue:
+end if
         mov     rax, [input_kbd_used]
         sub     rax, [input_kbd_head]
         cmp     rax, INPUT_KBD_CAP

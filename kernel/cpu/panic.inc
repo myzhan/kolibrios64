@@ -19,119 +19,7 @@
 ;; only halts without touching the UART again.
 ;;
 
-; ------------------------------------------------------------------
-; bring COM1 to 115200 8N1 and prove that it answers a local loopback
-; in
-; out
-; eax = 0 on success, EIO when the UART does not answer in time
-; ------------------------------------------------------------------
-
-cpu_com1_init:
-        push    rbp
-        mov     rbp, rsp
-        sub     rsp, CPU_STACK_FRAME
-        ; no interrupts, DLAB on, divisor 1, 8N1
-        mov     dx, CPU_COM1_PORT + 1
-        xor     al, al
-        out     dx, al
-        mov     dx, CPU_COM1_PORT + 3
-        mov     al, 0x80
-        out     dx, al
-        mov     dx, CPU_COM1_PORT + 0
-        mov     al, 1
-        out     dx, al
-        mov     dx, CPU_COM1_PORT + 1
-        xor     al, al
-        out     dx, al
-        mov     dx, CPU_COM1_PORT + 3
-        mov     al, 0x03
-        out     dx, al
-        mov     dx, CPU_COM1_PORT + 2
-        mov     al, 0xC7
-        out     dx, al
-        ; local loopback: MCR = OUT2 | LOOPBACK
-        mov     dx, CPU_COM1_PORT + 4
-        mov     al, 0x1E
-        out     dx, al
-        ; bounded wait for an empty transmit register
-        mov     ecx, CPU_COM1_TX_SPIN
-.wait_tx:
-        mov     dx, CPU_COM1_PORT + 5
-        in      al, dx
-        test    al, 0x20
-        jnz     .tx_ready
-        dec     ecx
-        jnz     .wait_tx
-        jmp     .failed
-.tx_ready:
-        mov     dx, CPU_COM1_PORT
-        mov     al, 0xAE
-        out     dx, al
-        ; bounded wait for the byte to come back
-        mov     ecx, CPU_COM1_RX_SPIN
-.wait_rx:
-        mov     dx, CPU_COM1_PORT + 5
-        in      al, dx
-        test    al, 0x01
-        jnz     .rx_ready
-        dec     ecx
-        jnz     .wait_rx
-        jmp     .failed
-.rx_ready:
-        mov     dx, CPU_COM1_PORT
-        in      al, dx
-        cmp     al, 0xAE
-        jne     .failed
-        ; back to normal operation: DTR | RTS | OUT2
-        mov     dx, CPU_COM1_PORT + 4
-        mov     al, 0x0F
-        out     dx, al
-        mov     byte [cpu_com1_ready], 1
-        xor     eax, eax
-        leave
-        ret
-.failed:
-        mov     dx, CPU_COM1_PORT + 4
-        mov     al, 0x0F
-        out     dx, al
-        mov     eax, CPU_EIO
-        leave
-        ret
-
-; ------------------------------------------------------------------
-; write one byte, waiting for the transmit register within a bound
-; in
-; rcx = byte to write
-; out
-; eax = 0 on success, EIO when the transmitter stays busy
-; rdx = 1 when the byte was written, 0 otherwise
-; ------------------------------------------------------------------
-
-cpu_com1_putc:
-        push    rbp
-        mov     rbp, rsp
-        sub     rsp, CPU_STACK_FRAME
-        mov     [rbp-8], rcx
-        mov     ecx, CPU_COM1_TX_SPIN
-.wait:
-        mov     dx, CPU_COM1_PORT + 5
-        in      al, dx
-        test    al, 0x20
-        jnz     .ready
-        dec     ecx
-        jnz     .wait
-        mov     eax, CPU_EIO
-        xor     edx, edx
-        leave
-        ret
-.ready:
-        mov     rax, [rbp-8]
-        mov     dx, CPU_COM1_PORT
-        out     dx, al
-        xor     eax, eax
-        mov     edx, 1
-        leave
-        ret
+include '../drivers/serial/uart16550-panic.inc'
 
 ; ------------------------------------------------------------------
 ; write a zero terminated string, never more than the caller allows
@@ -152,6 +40,19 @@ cpu_com1_puts:
         jz      .invalid
         test    rdx, rdx
         jz      .invalid
+if defined K64_RUNTIME
+        mov     r8, rcx
+        mov     r9, rdx
+.mirror:
+        mov     al, [r8]
+        test    al, al
+        jz      .mirrored
+        debug_log_char al, DEBUG_KERNEL
+        inc     r8
+        dec     r9
+        jnz     .mirror
+.mirrored:
+end if
         mov     [rbp-8], rcx
         mov     [rbp-16], rdx
         mov     qword [rbp-24], 0
@@ -162,7 +63,11 @@ cpu_com1_puts:
         jz      .done
         cmp     qword [rbp-16], 0
         je      .overflow
+if defined K64_RUNTIME
+        call    cpu_com1_putc_serial
+else
         call    cpu_com1_putc
+end if
         test    eax, eax
         jnz     .fail
         inc     qword [rbp-8]

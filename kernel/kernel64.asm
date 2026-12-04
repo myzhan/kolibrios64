@@ -39,19 +39,6 @@ if ($ - kernel_header) <> sizeof.KERNEL64_HEADER
         err
 end if
 
-PORT_COM1 = 0x3f8
-
-macro outb port_, byte_
-        mov     dx, port_
-        mov     al, byte_
-        out     dx, al
-end macro
-
-macro inb port_
-        mov     dx, port_
-        in      al, dx
-end macro
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; stop the machine for good; every path that cannot continue ends here
 
@@ -61,55 +48,10 @@ halt_forever:
         hlt
         jmp     @b
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-; initialise COM1 (115200 8N1, FIFO on, no interrupts) and test the UART
-; out
-; eax = 1 on success, 0 if the UART does not answer the loopback test
-; destroys al, dx, ecx
-com1_init:
-        outb    PORT_COM1 + 1, 0x00 ; no interrupts
-        outb    PORT_COM1 + 3, 0x80 ; DLAB on
-        outb    PORT_COM1 + 0, 0x01 ; divisor = 1, 115200 baud
-        outb    PORT_COM1 + 1, 0x00
-        outb    PORT_COM1 + 3, 0x03 ; 8 bits, no parity, one stop bit
-        outb    PORT_COM1 + 2, 0xC7 ; FIFO on, cleared
-        outb    PORT_COM1 + 4, 0x03 ; DTR, RTS, OUT2
-        ; loopback: the byte we send must come back unchanged
-        outb    PORT_COM1 + 4, 0x1E
-        outb    PORT_COM1 + 0, 0xAE
-        mov     ecx, 0x10000
-.wait_rx:
-        inb     PORT_COM1 + 5
-        test    al, 0x01
-        jnz     .rx_ready
-        dec     ecx
-        jnz     .wait_rx
-        jmp     .failed
-.rx_ready:
-        inb     PORT_COM1 + 0
-        cmp     al, 0xAE
-        jne     .failed
-        ; back to normal operation
-        outb    PORT_COM1 + 4, 0x0F
-        mov     eax, 1
-        ret
-.failed:
-        outb    PORT_COM1 + 4, 0x0F
-        xor     eax, eax
-        ret
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-; write one byte to COM1, waiting for the transmit register
-; in
-; r8b = byte to write
-; destroys al, dx
-com1_putc:
-.wait_tx:
-        inb     PORT_COM1 + 5
-        test    al, 0x20
-        jz      .wait_tx
-        outb    PORT_COM1, r8b
-        ret
+if defined K64_RUNTIME
+include 'core/debuglog.inc'
+end if
+include 'drivers/serial/uart16550.inc'
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; write a zero terminated string to COM1
@@ -167,8 +109,12 @@ k64_entry:
         mov     r15, rcx
 
         call    com1_init
+if defined K64_RUNTIME
+        mov     [early_com1_ready], al
+else
         test    eax, eax
-        jz      halt_forever ; no console, nothing to report
+        jz      halt_forever ; diagnostic builds require the serial judge
+end if
 
         ; the loader must have passed a complete version 1 BootInfo
         test    r15, r15
@@ -392,7 +338,7 @@ include 'desktop/desktop.asm'
 BLK_HOSTED = 1
 include 'blk/blk.asm'
 
-; FS-v1 M2: the read-only FAT16 mount over blk_read, 8.3 short names,
+; FS-v1 M2: the read-only FAT32 mount over blk_read, 8.3 short names,
 ; a static eight slot fd table and a deterministic sector cache; it
 ; calls only blk_read and the CPU console, never wires an interrupt
 ; and has no write path. FS_HOSTED keeps fs.asm from emitting its
@@ -419,6 +365,12 @@ include 'fsys/fsys.asm'
 ; RW/NX by the foundation app leg; the core files still close the image.
 APP_HOSTED = 1
 include 'app/app.asm'
+
+if defined K64_RUNTIME
+include 'drivers/platform/acpi-power.inc'
+include 'drivers/usb/xhci.asm'
+include 'drivers/usb/xhci-data.inc'
+end if
 
 include 'core/contracts.inc'
 include 'core/foundation.inc'

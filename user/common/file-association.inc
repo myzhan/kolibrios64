@@ -1,0 +1,84 @@
+; Resolve installed handlers for the stock associations. RSI is a NUL-
+; terminated path (maximum 127 bytes), RAX the executable or zero. Entries
+; end with a second NUL; groups share one executable path.
+native_file_handler:
+        xor     r8d, r8d
+        mov     ecx, 128
+.scan:
+        lodsb
+        test    al, al
+        jz      .suffix
+        cmp     al, '/'
+        jne     .dot
+        xor     r8d, r8d
+.dot:
+        cmp     al, '.'
+        cmove   r8, rsi
+        loop    .scan
+        jmp     .missing
+.suffix:
+        test    r8, r8
+        jz      .missing
+        lea     r9, [file_handlers]
+.group:
+        mov     eax, [r9]
+        test    eax, eax
+        jz      .missing
+        lea     r10, [file_handlers]
+        add     r10, rax
+        add     r9, 4
+.extension:
+        mov     rsi, r8
+        mov     rdi, r9
+.compare:
+        lodsb
+        test    al, al
+        jz      .end
+        or      al, 32
+        scasb
+        je      .compare
+        jmp     .next
+.end:
+        cmp     byte [rdi], 0
+        je      .found
+.next:
+        cmp     byte [r9], 0
+        lea     r9, [r9+1]
+        jne     .next
+        cmp     byte [r9], 0
+        jne     .extension
+        inc     r9
+        jmp     .group
+.found:
+        mov     rax, r10
+        ret
+.missing:
+        xor     eax, eax
+        ret
+
+file_handlers:
+        dd assoc_webview-file_handlers
+        db 'htm',0,'html',0,0
+        dd assoc_unz-file_handlers
+        db 'zip',0,0
+        dd assoc_graph-file_handlers
+        db 'grf',0,0
+        dd assoc_fb2read-file_handlers
+        db 'fb2',0,0
+        dd assoc_rtfread-file_handlers
+        db 'rtf',0,0
+        dd assoc_view3ds-file_handlers
+        db '3ds',0,'asc',0,'stl',0,0
+        dd assoc_kiv-file_handlers
+        db 'gif',0,'png',0,'bmp',0,'pgm',0,'ppm',0,0
+        dd assoc_cedit-file_handlers
+        db 'txt',0,'log',0,'ini',0,'c',0,'cpp',0,'h',0,'pas',0,'pp',0,'lua',0,'ob07',0,'json',0,'asm',0,'inc',0,'mac',0,'inf',0,'conf',0,0
+        dd 0
+assoc_graph db '/PROGRAMS/GRAPH.BIN',0
+assoc_fb2read db '/PROGRAMS/FB2READ.BIN',0
+assoc_rtfread db '/PROGRAMS/RTFREAD.BIN',0
+assoc_view3ds db '/PROGRAMS/VIEW3DS.BIN',0
+assoc_kiv db '/PROGRAMS/KIV.BIN',0
+assoc_cedit db '/PROGRAMS/CEDIT.BIN',0
+assoc_unz db '/PROGRAMS/UNZ.BIN',0
+assoc_webview db '/PROGRAMS/WEBVIEW.BIN',0

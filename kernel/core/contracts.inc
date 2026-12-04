@@ -1447,8 +1447,8 @@ end if
 
 ; ---------------- frozen self test evidence ----------------
 
-K64_BLK_TEST_CAPACITY   = 16384
-K64_BLK_TEST_DATA_LBA   = 101
+K64_BLK_TEST_CAPACITY   = 69632
+K64_BLK_TEST_DATA_LBA   = 1123
 K64_BLK_TEST_ROM_PREFIX = 0x08610C602AA2E000
 K64_BLK_TEST_READS_FINAL = 7
 
@@ -1468,10 +1468,10 @@ end if
 ; ==================================================================
 ; FS-v1 M2 fs contract, task 132, pure append after the BLK block.
 ;
-; The shared K64_FS_* spelling of the frozen read-only FAT16 values;
+; The shared K64_FS_* spelling of the frozen read-only FAT32 values;
 ; the private FS_* copy lives in kernel/fs/api.inc and the stage2-fs
 ; gate compares both against hand written expectations and the pure
-; Python oracle tests/stage2-fs/fat16_model.py. Emits no bytes.
+; Python oracle tests/stage2-fs/fat32_model.py. Emits no bytes.
 ; ==================================================================
 
 ; ---------------- status codes, the shared set ----------------
@@ -1529,7 +1529,7 @@ K64_FS_BPB_RESERVED     = 14
 K64_FS_BPB_NFATS        = 16
 K64_FS_BPB_ROOT_ENTRIES = 17
 K64_FS_BPB_TOTAL16      = 19
-K64_FS_BPB_SPF          = 22
+K64_FS_BPB_SPF          = 36
 K64_FS_BPB_TOTAL32      = 32
 K64_FS_BPB_SIG          = 510
 K64_FS_BPB_SIG_VALUE    = 0xAA55
@@ -1550,16 +1550,16 @@ if K64_FS_BPB_SIG <> FS_BPB_SIG | K64_FS_BPB_SIG_VALUE <> FS_BPB_SIG_VALUE
         err 'the FS boot signature contract disagrees with the module copy'
 end if
 
-; FAT16 cluster count range and chain markers
-K64_FS_FAT16_MIN_CLUSTERS = 4085
-K64_FS_FAT16_MAX_CLUSTERS = 65524
-K64_FS_FAT16_BAD          = 0xFFF7
-K64_FS_FAT16_EOC_MIN      = 0xFFF8
+; FAT32 cluster count range and chain markers
+K64_FS_FAT32_MIN_CLUSTERS = 65525
+K64_FS_FAT32_MAX_CLUSTERS = 0x0ffffff5
+K64_FS_FAT32_BAD          = 0x0ffffff7
+K64_FS_FAT32_EOC_MIN      = 0x0ffffff8
 
-if K64_FS_FAT16_MIN_CLUSTERS <> FS_FAT16_MIN_CLUSTERS | K64_FS_FAT16_MAX_CLUSTERS <> FS_FAT16_MAX_CLUSTERS
-        err 'the FS FAT16 cluster range disagrees with the module copy'
+if K64_FS_FAT32_MIN_CLUSTERS <> FS_FAT32_MIN_CLUSTERS | K64_FS_FAT32_MAX_CLUSTERS <> FS_FAT32_MAX_CLUSTERS
+        err 'the FS FAT32 cluster range disagrees with the module copy'
 end if
-if K64_FS_FAT16_BAD <> FS_FAT16_BAD | K64_FS_FAT16_EOC_MIN <> FS_FAT16_EOC_MIN
+if K64_FS_FAT32_BAD <> FS_FAT32_BAD | K64_FS_FAT32_EOC_MIN <> FS_FAT32_EOC_MIN
         err 'the FS chain markers disagree with the module copy'
 end if
 
@@ -1610,7 +1610,7 @@ if K64_FS_FD_CLUSTER <> FS_FD_CLUSTER | K64_FS_FD_SIZE_OFF <> FS_FD_SIZE_OFF | K
 end if
 
 ; the whole first FAT is cached at init, four whole pages
-K64_FS_FAT_CACHE_SECTORS = 32
+K64_FS_FAT_CACHE_SECTORS = 1024
 
 if K64_FS_FAT_CACHE_SECTORS <> FS_FAT_CACHE_SECTORS
         err 'the FS FAT cache budget disagrees with the module copy'
@@ -1658,21 +1658,21 @@ if K64_FS_TEST_ROM_PREFIX <> K64_BLK_TEST_ROM_PREFIX
         err 'the FS and BLK ROM prefixes disagree'
 end if
 
-K64_FS_TEST_SPC          = 2
-K64_FS_TEST_RESERVED     = 1
+K64_FS_TEST_SPC          = 1
+K64_FS_TEST_RESERVED     = 32
 K64_FS_TEST_NFATS        = 2
-K64_FS_TEST_SPF          = 32
-K64_FS_TEST_ROOT_ENTRIES = 512
-K64_FS_TEST_CLUSTERS     = 8143
-K64_FS_TEST_TOTAL        = 16384
-K64_FS_TEST_FAT_LBA      = 1
-K64_FS_TEST_ROOT_LBA     = 65
-K64_FS_TEST_DATA_LBA     = 97
+K64_FS_TEST_SPF          = 544
+K64_FS_TEST_ROOT_CLUSTER = 2
+K64_FS_TEST_CLUSTERS     = 68512
+K64_FS_TEST_TOTAL        = 69632
+K64_FS_TEST_FAT_LBA      = 32
+K64_FS_TEST_ROOT_LBA     = 1120
+K64_FS_TEST_DATA_LBA     = 1120
 
 if K64_FS_TEST_SPC <> FS_TEST_SPC | K64_FS_TEST_RESERVED <> FS_TEST_RESERVED | K64_FS_TEST_NFATS <> FS_TEST_NFATS
         err 'the FS test geometry disagrees with the module copy'
 end if
-if K64_FS_TEST_SPF <> FS_TEST_SPF | K64_FS_TEST_ROOT_ENTRIES <> FS_TEST_ROOT_ENTRIES | K64_FS_TEST_CLUSTERS <> FS_TEST_CLUSTERS
+if K64_FS_TEST_SPF <> FS_TEST_SPF | K64_FS_TEST_ROOT_CLUSTER <> FS_TEST_ROOT_CLUSTER | K64_FS_TEST_CLUSTERS <> FS_TEST_CLUSTERS
         err 'the FS test geometry disagrees with the module copy'
 end if
 if K64_FS_TEST_TOTAL <> FS_TEST_TOTAL | K64_FS_TEST_FAT_LBA <> FS_TEST_FAT_LBA
@@ -1685,7 +1685,7 @@ if K64_FS_TEST_TOTAL <> K64_BLK_TEST_CAPACITY
         err 'the FS test geometry disagrees with the frozen BLK evidence'
 end if
 ; the BLK ROM leg reads IBM.CH8 directly: cluster 4 of the FS geometry
-if K64_BLK_TEST_DATA_LBA <> K64_FS_TEST_DATA_LBA + 2 * K64_FS_TEST_SPC
+if K64_BLK_TEST_DATA_LBA <> K64_FS_TEST_DATA_LBA + 3 * K64_FS_TEST_SPC
         err 'the BLK ROM LBA is not cluster 4 of the FS test geometry'
 end if
 
@@ -1858,7 +1858,7 @@ end if
 ; never -errno; only a failure before the first delivered byte returns
 ; the negative errno. EOF keeps returning the count, 0 at a fresh EOF.
 ;
-; W2 fs_init geometry guard: after the FAT16 cluster range check the
+; W2 fs_init geometry guard: after the FAT32 cluster range check the
 ; cached FAT must cover every entry, clusters + 2 <= spf * 256 (512 B
 ; sectors, 2 B entries). A corrupt BPB violating it is EIO with
 ; fs_ready left 0; the read path algorithm itself is untouched.

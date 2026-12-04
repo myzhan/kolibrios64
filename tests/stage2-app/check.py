@@ -145,9 +145,9 @@ VIDEO_FB_STATE_READY = 0
 
 # the frozen disk finals: the two FS-v1 images stay untouched, the app
 # image is a new independent freeze (task 115)
-DISK_SHA = 'e9e83dad3f6d5193ac15c7a35834cc5190ca34e978b537d80be9fa9beb7bc42b'
-DISK_BIG_SHA = 'a810280509cd05f67dce37dc46e67cbfeb2e9432b73a105108f9a2d298500543'
-DISK_APP_SHA = 'a846e27f77057ab5a31c83dcc2894818e550d5bcc8876c3337ea07a5ac7090b3'
+DISK_SHA = '782754247ae09745afa98c98c3e3c81283c5288cd0f43d596758577128b4fe16'
+DISK_BIG_SHA = '237f7f4d713e104e3d488daecbdfdfc8732e13564d90efddd6edc96b21b47c7d'
+DISK_APP_SHA = '372c68896fc6ad9d94a97123ae42f85eb914b84619431471026b84bbff2e7a9c'
 
 # the data layout, offsets from app_data_start
 DATA_LABELS = {
@@ -1758,74 +1758,11 @@ def check_model(rep, img):
 # ----------------------------------------------------------------------
 
 
-class Fat16:
-    """A minimal read-only FAT16 reader, independent of the builder."""
-
-    def __init__(self, data):
-        self.data = data
-        self.bps = u16(data, 11)
-        self.spc = data[13]
-        reserved = u16(data, 14)
-        nfats = data[16]
-        root_entries = u16(data, 17)
-        fat_size = u16(data, 22)
-        self.fat_start = reserved * self.bps
-        self.root_start = self.fat_start + nfats * fat_size * self.bps
-        self.root_size = root_entries * 32
-        self.data_start = self.root_start + self.root_size
-        self.cluster_size = self.spc * self.bps
-
-    def chain(self, cluster):
-        while 2 <= cluster < 0xFFF8:
-            yield cluster
-            cluster = u16(self.data, self.fat_start + cluster * 2)
-
-    def cluster_bytes(self, cluster):
-        off = self.data_start + (cluster - 2) * self.cluster_size
-        return self.data[off:off + self.cluster_size]
-
-    def dir_bytes(self, cluster):
-        if cluster == 0:
-            return self.data[self.root_start:self.root_start + self.root_size]
-        return b''.join(self.cluster_bytes(c) for c in self.chain(cluster))
-
-    @staticmethod
-    def name83(part):
-        if '.' in part:
-            base, ext = part.split('.', 1)
-        else:
-            base, ext = part, ''
-        return (base.ljust(8) + ext.ljust(3)).encode('ascii')
-
-    def find(self, dir_bytes, part):
-        want = self.name83(part)
-        for off in range(0, len(dir_bytes), 32):
-            entry = dir_bytes[off:off + 32]
-            if entry[0] == 0x00:
-                break
-            if entry[0] == 0xE5 or entry[11] == 0x0F:
-                continue
-            if entry[0:11] == want:
-                return entry[11], u16(entry, 26), u32(entry, 28)
-        raise KeyError(part)
-
-    def read(self, path):
-        parts = path.strip('/').split('/')
-        cluster = 0
-        for part in parts[:-1]:
-            attr, cluster, _ = self.find(self.dir_bytes(cluster), part)
-            if not attr & 0x10:
-                raise KeyError(part + ' is not a directory')
-        attr, cluster, size = self.find(self.dir_bytes(cluster), parts[-1])
-        if attr & 0x10:
-            raise KeyError(path + ' is a directory')
-        blob = b''.join(self.cluster_bytes(c) for c in self.chain(cluster))
-        return blob[:size]
-
-
 def check_disk_and_model(rep, root, fresh_chip8):
     import chip8_model as cm
+    import runpy
 
+    Fat32 = runpy.run_path(str(root / 'tests/stage2-fs/fat32_model.py'))['Fat32']
     fs_dir = root / 'build' / 'fs-v1'
     images = {}
     for name, want in (('disk.img', DISK_SHA), ('disk-big.img', DISK_BIG_SHA),
@@ -1838,15 +1775,15 @@ def check_disk_and_model(rep, root, fresh_chip8):
         rep.equal('disk.%s_sha256_frozen' % name,
                   hashlib.sha256(data).hexdigest(), want)
 
-    app = Fat16(images['disk-app.img'])
-    plain = Fat16(images['disk.img'])
+    app = Fat32(images['disk-app.img'])
+    plain = Fat32(images['disk.img'])
     ibm = app.read('/ROMS/IBM.CH8')
     tetris = app.read('/ROMS/TETRIS1.CH8')
     program = app.read('/PROGRAMS/CHIP8.BIN')
     rom_dir = root / 'user' / 'chip8' / 'roms'
     rep.check('disk.ibm_matches_rom_file',
               ibm == (rom_dir / 'ibm.ch8').read_bytes(),
-              '%d bytes read through the FAT16 chain' % len(ibm))
+              '%d bytes read through the FAT32 chain' % len(ibm))
     rep.check('disk.tetris_matches_rom_file',
               tetris == (rom_dir / 'tetris1.ch8').read_bytes(),
               '%d bytes' % len(tetris))
@@ -1994,7 +1931,20 @@ def check_sources(rep, root):
               'format binary' in asm_text)
     order = re.findall(r"^include\s+'([^']+)'", asm_text, re.M)
     rep.equal('source.include_order', order,
-              ['api.inc', 'app.inc', 'tasks.inc', 'window.inc', 'selftest.inc', 'data.inc'])
+              ['api.inc', 'app.inc', '../../user/common/system.inc', '../../user/common/notify.inc',
+               '../../user/common/console.inc', '../../user/common/events.inc',
+               '../../user/common/clipboard.inc', '../../user/common/screen.inc',
+               '../../user/common/keypanel.inc', '../../user/common/network.inc',
+               '../../user/common/pci.inc', '../../user/common/disk.inc',
+               '../../user/common/tmpdisk.inc', '../../user/common/virtdisk.inc',
+               '../../user/common/library.inc', '../../user/common/serial.inc',
+               'tasks.inc', 'events.inc',
+               'clipboard.inc', 'screen.inc', 'fullscreen.inc', 'disk.inc', 'keypanel.inc', 'system.inc',
+               'debuglog.inc', 'workspace.inc', '../../user/common/futex.inc', 'process.inc', 'futex.inc', '../../user/common/shared-memory.inc', 'shared-memory.inc',
+               '../../user/common/pipe.inc', 'pipe.inc', 'library.inc',
+               'console.inc', 'window.inc', 'serial.inc', '../drivers/serial/uart-service.inc',
+               '../net/net.inc',
+               'selftest.inc', 'data.inc'])
     rep.check('source.app_asm_end_assertion',
               'if $ <> app_data_end' in asm_text)
 
@@ -2011,12 +1961,12 @@ def check_sources(rep, root):
                 embedded.append(path.name)
     rep.check('source.app_no_file_directive', not embedded, repr(embedded))
 
-    # the kernel include order: app sits between fsys and contracts
+    # app directly follows fsys, and contracts follows any independent drivers
     k64 = (root / 'kernel' / 'kernel64.asm').read_text(encoding='utf-8')
     incs = re.findall(r"^include\s+'([^']+)'", k64, re.M)
     ok = ('app/app.asm' in incs and
           incs.index('app/app.asm') == incs.index('fsys/fsys.asm') + 1 and
-          incs.index('core/contracts.inc') == incs.index('app/app.asm') + 1)
+          incs.index('core/contracts.inc') > incs.index('app/app.asm'))
     rep.check('source.kernel64_include_position', ok, repr(incs[-6:]))
     rep.check('source.kernel64_app_hosted',
               re.search(r"^APP_HOSTED = 1\ninclude 'app/app\.asm'", k64, re.M)
@@ -2159,9 +2109,10 @@ def check_sources(rep, root):
                'cpu_user_fault_set_handler',
                'video_fill_rect', 'video_blit_rect', 'video_readback_rect',
                'video_puts', 'desktop_cursor_sync', 'desktop_cursor_place',
-               'desktop_repaint_base', 'desktop_repaint_echo',
+               'desktop_repaint_base',
                'input_ioapic_write', 'app_window_copy_row', 'app_window_present',
-               'app_task_yield', 'app_window_poll_client'}
+               'app_task_yield', 'app_task_record_start', 'app_window_poll_client', 'app_region_release',
+               'app_shared_release_all', 'app_library_release'}
     stray = []
     text = (root / 'kernel' / 'app' / 'app.inc').read_text(encoding='utf-8')
     poll_start = text.index('app_h_poll:')
@@ -2257,7 +2208,7 @@ def check_sources(rep, root):
     # task 141 S3: the build also rebuilds the app disk image so a clean
     # checkout can run the gate without a manual image step
     rep.check('source.build_prebuilds_app_image',
-              'tools/build-fat16-image.py' in build and
+              'tools/build-fat32-image.py' in build and
               'tests/stage2-app/app-manifest.json' in build and
               'build/fs-v1/disk-app.img' in build)
 
@@ -2527,6 +2478,10 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             # the model, the disk images and the fresh program image
             # need the user sources and the build artifacts too
             shutil.copytree(root / 'user' / 'chip8', tree / 'user' / 'chip8')
+            shutil.copytree(root / 'user' / 'common', tree / 'user' / 'common')
+            model = Path('tests/stage2-fs/fat32_model.py')
+            (tree / model.parent).mkdir()
+            shutil.copy2(root / model, tree / model)
             # fsys.inc embeds the fsprobe image: the sandbox needs the
             # source and the prebuilt artifact exactly like stage2-fsys
             shutil.copytree(root / 'user' / 'fsprobe', tree / 'user' / 'fsprobe')

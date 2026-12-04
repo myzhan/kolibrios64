@@ -12,12 +12,12 @@
 ;; nothing but the code and the data of the sub files, in this order:
 ;;
 ;;   api.inc      private copy of the contract and the pattern spec
-;;   fb.inc       video_init, the GOP handover and the MMIO mapping
+;;   drivers/video/gop-framebuffer.inc  GOP handover and MMIO mapping
 ;;   draw.inc     putpixel / fill_rect / blit_rect and their helpers
 ;;   text.inc     video_puts, the clipped 8x16 text renderer
 ;;   font.inc     the constant ASCII font subset, 1520 bytes
 ;;   selftest.inc the frozen deterministic pattern
-;;   virtio-gpu.inc  regular desktop scanout and PCI control queue
+;;   drivers/video/virtio-gpu.inc  desktop scanout and PCI control queue
 ;;   data.inc     every mutable byte, 4 KiB aligned at both ends
 ;;
 ;; data.inc must stay last: it ends on a page boundary and no code may
@@ -42,12 +42,13 @@ end if
 
 include 'api.inc'
 
-include 'fb.inc'
+include '../drivers/video/gop-framebuffer.inc'
 include 'draw.inc'
 include 'text.inc'
 include 'font.inc'
 include 'selftest.inc'
 if defined K64_RUNTIME
-include 'virtio-gpu.inc'
+include 'scanout.inc'
+include '../drivers/video/virtio-gpu.inc'
 end if
 include 'data.inc'

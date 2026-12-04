@@ -1,0 +1,56 @@
+include '../drivers/net/ethernet-data.inc'
+        align 4
+net_config:
+net_ipv4:         db 10, 0, 2, 15
+net_mask:         db 255, 255, 255, 0
+net_gateway:      db 10, 0, 2, 2
+net_dns:          db 10, 0, 2, 3
+net_config_candidate: dd 4 dup 0
+        align 8
+net_info:          db NET_INFO_SIZE dup 0
+net_ping_owner:    dq 0
+net_ping_deadline: dq 0
+net_ping_next_try: dq 0
+net_ping_sent:     dq 0
+net_ping_elapsed:  dq 0
+net_ping_target:   dd 0
+net_ping_next_hop: dd 0
+net_ping_sequence: dw 0
+net_ping_mac:      db 6 dup 0
+net_ping_phase:    db 0
+        align 8
+net_udp_sockets:   db UDP_SOCKETS * UDP_SOCKET_SIZE dup 0
+net_transport_pseudo:    db UDP_PSEUDO + UDP_HEADER + NET_UDP_PAYLOAD dup 0
+net_udp_cursor:    dd 0
+net_udp_port_next: dw 0xc000
+        align 8
+net_tcp_handle_next: dq 0
+net_tcp_sockets: db TCP_SOCKETS * TCP_SOCKET_SIZE dup 0
+        align 8
+net_tcp_time_wait: db TCP_TIME_WAIT_SLOTS * TCP_TIME_WAIT_SIZE dup 0
+net_tcp_time_wait_pending: db 0
+        align 4
+net_tcp_cursor: dd 0
+net_tcp_port_next: dw 0xc000
+
+        align 8
+net_dhcp_when:     dq 0
+net_dhcp_started:  dq 0
+net_dhcp_xid:      dd 0
+net_dhcp_server:   dd 0
+net_dhcp_lease:    dd 0
+net_dhcp_offer:    dd 4 dup 0
+net_dhcp_state:    db DHCP_IDLE
+net_dhcp_tries:    db 0
+        align 4
+net_dhcp_fixed_dns: dd 0
+net_dhcp_dns_fixed: db 0
+net_dhcp_auto:      db 0
+        align 8
+net_ipv4ll_when:   dq 0
+net_ipv4ll_addr:   dd 0
+net_ipv4ll_probes: db 0
+net_ipv4ll_announce: db 0
+net_ipv4ll_conflicts: db 0
+net_boot_ini:       db NET_INI_CAP dup 0
+net_boot_ipv4:      db 16 dup 0

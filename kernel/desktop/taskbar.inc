@@ -40,6 +40,9 @@
 ; ------------------------------------------------------------------
 
 desktop_repaint_base:
+if defined K64_RUNTIME
+        jmp     desktop_classic_paint
+else
         desktop_enter
         cld
         ; the full screen wallpaper, the embedded BGRX asset
@@ -87,6 +90,7 @@ desktop_repaint_base:
 .out:
         desktop_leave
         ret
+end if
 
 ; ------------------------------------------------------------------
 ; consume the launch request and run the hosted program
@@ -198,6 +202,7 @@ if defined K64_RUNTIME
 ; Paint the initial desktop without the diagnostic input handshake.
 desktop_show:
         desktop_enter
+        call    desktop_classic_clock
         call    desktop_repaint_base
         test    eax, eax
         jnz     .out

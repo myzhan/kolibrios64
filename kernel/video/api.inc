@@ -129,6 +129,15 @@ if VIDEO_MAX_WIDTH * VIDEO_MAX_HEIGHT * VIDEO_BPP > VIDEO_FB_MAX_SIZE
         err
 end if
 
+if defined K64_RUNTIME
+include 'gop-limits.inc'
+; Separate from the diagnostic FB window and the VirtIO pixel aperture.
+VIDEO_GOP_VA = 0xFFFFC00028000000
+VIDEO_GOP_LIMIT = VIDEO_GOP_VA + GOP_MAX_SURFACE_BYTES
+assert VIDEO_GOP_VA mod VIDEO_PAGE_SIZE = 0
+assert VIDEO_GOP_VA >= VIDEO_HEAP_LIMIT & VIDEO_GOP_LIMIT <= VIDEO_WINDOW_LIMIT
+end if
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; GOP pixel formats of the BootInfo handover, G1 accepts BGRX only
 

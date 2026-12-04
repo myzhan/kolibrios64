@@ -429,6 +429,68 @@ pmm_alloc_page:
         ret
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; Allocate an aligned 16 KiB ISA DMA buffer between 1 and 16 MiB.
+; Its four frames are ordinary allocated PFNs and do not cross a DMA boundary.
+; Return EAX status and RDX physical address, with the buffer zeroed.
+pmm_alloc_isa_dma:
+        mov     ecx, 0x1000000 / MM_PAGE_SIZE
+        jmp     pmm_alloc_dma16k
+
+; A 32-bit PCI bus master can use any identity-mapped physical frame.
+pmm_alloc_pci_dma16k:
+        mov     ecx, MM_PFN_COUNT
+
+; ECX is the exclusive PFN limit, aligned to the four-frame buffer size.
+pmm_alloc_dma16k:
+        mm_enter
+        cmp     qword [mm_pmm_state + MM_PMM_STATE.ready], 0
+        je      .notready
+        mov     r8d, ecx
+        mov     ebx, 0x100000 / MM_PAGE_SIZE
+.candidate:
+        mov     rdx, rbx
+.page:
+        bt      qword [mm_bitmap_eligible], rdx
+        jnc     .advance
+        bt      qword [mm_bitmap_pinned], rdx
+        jc      .advance
+        bt      qword [mm_bitmap_allocated], rdx
+        jc      .advance
+        inc     rdx
+        lea     rax, [rbx + 4]
+        cmp     rdx, rax
+        jb      .page
+        mov     rdx, rbx
+.commit:
+        bts     qword [mm_bitmap_allocated], rdx
+        inc     rdx
+        cmp     rdx, rax
+        jb      .commit
+        add     qword [mm_pmm_state + MM_PMM_STATE.allocated_pages], 4
+        sub     qword [mm_pmm_state + MM_PMM_STATE.free_pages], 4
+        shl     rbx, MM_PAGE_SHIFT
+        mov     rdi, rbx
+        mov     ecx, 4 * MM_PAGE_SIZE / 8
+        xor     eax, eax
+        cld
+        rep     stosq
+        mov     rdx, rbx
+        jmp     .out
+.advance:
+        add     ebx, 4
+        cmp     ebx, r8d
+        jb      .candidate
+        mov     eax, MM_ENOMEM
+        jmp     .error
+.notready:
+        mov     eax, MM_ENOTREADY
+.error:
+        xor     edx, edx
+.out:
+        mm_leave
+        ret
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; release one page
 ; in
 ; rcx = physical address, page aligned

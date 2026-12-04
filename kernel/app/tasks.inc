@@ -1,53 +1,118 @@
-; A cooperative scheduler for the regular desktop. Applications keep the
+; A single-CPU scheduler for the regular desktop. Processes keep the
 ; APP-v1 virtual addresses. Only the user PDPT entry is swapped, and it
 ; is absent whenever the desktop owns the CPU.
 
 APP_TASK_EMPTY = 0
 APP_TASK_LIVE = 1
 APP_TASK_FAILED = 2
+APP_PROCESS_LIMIT = SYSTEM_MAX_PROCESSES
+; The original desktop apps retain dedicated slots. Further catalog
+; entries use the same pool as apps launched by Files, Run or Shell.
+APP_MENU_RESERVED = 7
+APP_THREAD_LINK_WAIT = 1
+APP_THREAD_EVENT_WAIT = 2
+APP_THREAD_FUTEX_WAIT = 3
+APP_THREAD_PIPE_WAIT = 4
+APP_THREAD_LIMIT = 4
+APP_ARGUMENT_MAX = 128
+APP_USER_ARGUMENT = APP_USER_STACK_TOP - APP_THREAD_LIMIT * APP_USER_STACK_SIZE - MM_PAGE_SIZE
+APP_EXEC_MAGIC = 'K64APP01'
+APP_EXEC_HEADER_SIZE = 24
 APP_TASK_KEY_WORDS = 6
 APP_TASK_FX_SIZE = 512
 APP_TASK_FX_MXCSR = 24
 
 virtual at 0
-        task_id          dd ?
+        thread_live      db ?
+        thread_blocked   db ?
+        thread_futex_shared db ?
+        thread_event_mask dw ?
+        align 4
+        thread_futex_result dd ?
+        align 8
+        thread_rsp       dq ?
+        thread_wake      dq ?
+        thread_pcm_volume_seen dq ?
+        thread_ip        dq ?
+        thread_user_rsp  dq ?
+        thread_argument  dq ?
+        thread_futex_word dq ?
+        thread_pipe_handle dq ?
+        thread_event_child dq ?
+        align 16
+        thread_fx:
+                         rb APP_TASK_FX_SIZE
+        thread_stack     rb APP_SYSCALL_STACK
+        THREAD_SIZE = $
+end virtual
+
+virtual at 0
+        task_pid         dq ?
+        task_parent      dq ?
+        task_console_owner dq ?
+        task_console_child dq ?
+        task_console_input rb CONSOLE_QUEUE_SIZE
+        task_console_output rb CONSOLE_QUEUE_SIZE
         task_status      db ?
+        task_legacy      db ?
         task_focus_lost  db ?
         window_mode      db ?
         window_restore   db ?
         window_close     db ?
         window_pressed   db ?
         window_dirty     db ?
+        window_flags     db ?
+        window_close_events db ?
+        window_close_pending db ?
+        task_started     db ?
+        window_withdrawn db ?
         align 4
+        window_pixels    dq ?
+        window_pool      dd ?            ; 0 embedded, 1 medium, 2 full desktop
         window_left      dd ?
         window_top       dd ?
+        window_width     dd ?
+        window_height    dd ?
         window_grab_x    dd ?
         window_grab_y    dd ?
+        window_scroll    dd ?            ; unread signed wheel steps
+        window_scroll_xy dd ?
         window_click_xy  dd ?
         align 8
         window_click_tick dq ?
+        window_behind    dq ?
         task_title       dq ?
-        task_path        dq ?
+        window_caption   rb WINDOW_TITLE_MAX + 1
         task_pdpt_entry  dq ?
-        task_poll_rsp    dq ?
+        task_workspace_base dq ?
+        task_code_pages  dd ?
+        task_workspace_pages dd ?
+        task_heap_pages  dd ?
+        task_thread_next dd ?
+        task_shared_pages dd ?
+        align 8
+        task_libraries   rb MM_NATIVE_LIBRARY_SLOTS * APP_LIBRARY_SLOT_BYTES
         task_last_tick   dq ?
         task_keys        rq APP_TASK_KEY_WORDS
+        task_path        rb FS_PATH_MAX
+        task_argument    rb APP_ARGUMENT_MAX
+        task_message     rb APP_ARGUMENT_MAX
+        task_message_size dq ?
+        task_message_sender dq ?
         task_loader      rb APP_TASK_STATE_SIZE
         task_fds         rb FS_MAX_FDS * FS_FD_SIZE
-        task_pages       rq APP_LAUNCH_PAGES
+        task_fs_stream   rb FS_STREAM_SIZE
+        task_pages       rq APP_LOAD_PAGES
         align 16
-        task_fx:
-                         rb APP_TASK_FX_SIZE
-        task_surface     rd APP_FB_WIDTH * APP_FB_HEIGHT
+        task_threads     rb THREAD_SIZE * APP_THREAD_LIMIT
+        task_surface     rd APP_SURFACE_PIXELS
         align 16
         task_loader_stack rb 16384
         task_loader_top:
-        task_syscall_stack rb APP_SYSCALL_STACK
-        task_syscall_top:
         APP_TASK_SIZE = $
 end virtual
 
-; Hooks are installed once before either task enters ring 3.
+; Install runtime hooks before any process enters ring 3.
 app_runtime_init:
         app_enter
         mov     rax, [cpu_tss_rsp0]
@@ -62,13 +127,14 @@ app_runtime_init:
         lea     r12, [app_runtime_handlers]
         xor     ebx, ebx
 .install:
-        mov     ecx, ebx
-        mov     rdx, [r12 + rbx*8]
+        mov     ecx, [r12]
+        mov     rdx, [r12 + 8]
         call    cpu_syscall_set_handler
         test    eax, eax
         jnz     .rollback
+        add     r12, 16
         inc     ebx
-        cmp     ebx, APP_SYS_POLL + 1
+        cmp     ebx, APP_RUNTIME_HANDLER_COUNT
         jb      .install
         lea     rcx, [app_h_fault]
         call    cpu_user_fault_set_handler
@@ -88,7 +154,8 @@ app_runtime_init:
         test    ebx, ebx
         jz      .out
         dec     ebx
-        mov     ecx, ebx
+        sub     r12, 16
+        mov     ecx, [r12]
         xor     edx, edx
         call    cpu_syscall_set_handler
         jmp     .rollback
@@ -102,50 +169,156 @@ app_task_start:
         lea     eax, [ecx - 1]
         cmp     eax, DESKTOP_APP_COUNT
         jae     .out
-        cmp     byte [app_tasks_ready], 1
-        jne     .out
+        imul    ebx, eax, APP_CATALOG_ENTRY_BYTES
+        lea     rdx, [app_catalog]
+        mov     rcx, [rdx + rbx]
+        mov     r8, [rdx + rbx + 8]
+        mov     rdx, [rdx + rbx + 16]
+        cmp     eax, APP_MENU_RESERVED
+        jae     .shared
         imul    eax, APP_TASK_SIZE
-        lea     rbp, [app_task_slots]
-        add     rbp, rax
+        lea     rbp, [app_task_slots + rax]
         cmp     byte [rbp + task_status], APP_TASK_LIVE
         je      .raise
+        mov     r9, rbp
+        jmp     .launch
+.shared:
+        lea     rbp, [app_task_slots + APP_MENU_RESERVED * APP_TASK_SIZE]
+        mov     ebx, APP_PROCESS_LIMIT - APP_MENU_RESERVED
+.find:
+        cmp     byte [rbp + task_status], APP_TASK_LIVE
+        jne     .next
+        cmp     [rbp + task_title], r8
+        je      .raise
+.next:
+        add     rbp, APP_TASK_SIZE
+        dec     ebx
+        jnz     .find
+        xor     r9d, r9d
+.launch:
+        xor     r10d, r10d
+        call    app_task_start_path
+        jmp     .out
+.raise:
+        call    app_window_raise
+.out:
+        app_leave
+        ret
+
+; Kernel path, optional argument/title, preferred slot, R10D console flag.
+; Returns a PID or a signed error. Executable validation runs in the
+; child, with its own address space and descriptors.
+app_task_start_path:
+        app_enter
+        mov     r12, rcx
+        mov     r13, rdx
+        mov     r14, r8
+        mov     [rsp + 32], r10d
+        cmp     byte [app_tasks_ready], 1
+        jne     .notready
+        mov     rbp, r9
+        test    rbp, rbp
+        jnz     .preferred
+        lea     rbp, [app_task_slots + APP_MENU_RESERVED * APP_TASK_SIZE]
+        mov     ebx, APP_PROCESS_LIMIT - APP_MENU_RESERVED
+.find:
         cmp     byte [rbp + task_status], APP_TASK_EMPTY
-        jne     .out
-        mov     ebx, ecx
+        je      .initialize
+        add     rbp, APP_TASK_SIZE
+        dec     ebx
+        jnz     .find
+        jmp     .full
+.preferred:
+        cmp     byte [rbp + task_status], APP_TASK_EMPTY
+        jne     .full
+.initialize:
         mov     rdi, rbp
         mov     ecx, task_loader_stack / 8
         xor     eax, eax
         cld
         rep     stosq
-        mov     [rbp + task_id], ebx
-        lea     eax, [rbx - 1]
-        shl     eax, 4
-        lea     rdx, [app_catalog]
-        mov     rcx, [rdx + rax]
-        mov     [rbp + task_path], rcx
-        mov     rax, [rdx + rax + 8]
-        mov     [rbp + task_title], rax
-        mov     word [rbp + task_fx], 0x037f
-        mov     dword [rbp + task_fx + APP_TASK_FX_MXCSR], 0x1f80
+        lea     rdi, [rbp + task_path]
+        mov     rsi, r12
+        mov     r15, rdi
+.path:
+        lodsb
+        stosb
+        test    al, al
+        jz      .argument
+        cmp     al, '/'
+        jne     .path
+        mov     r15, rdi
+        jmp     .path
+.argument:
+        test    r13, r13
+        jz      .title
+        mov     rsi, r13
+        lea     rdi, [rbp + task_argument]
+.copy_arg:
+        lodsb
+        stosb
+        test    al, al
+        jnz     .copy_arg
+.title:
+        test    r14, r14
+        cmovz   r14, r15
+        mov     [rbp + task_title], r14
+        ; Only the original CHIP-8 binary on the system volume has
+        ; a legacy headerless entry, including an explicit 0: prefix.
+        mov     rcx, r12
+        call    fs_path_volume
+        test    eax, eax
+        jnz     .parent
+        test    edx, edx
+        jnz     .parent
+        mov     rsi, rcx
+        lea     rdi, [app_program_path]
+        mov     ecx, app_program_path_end - app_program_path
+        repe cmpsb
+        sete    [rbp + task_legacy]
+.parent:
+        mov     rax, [app_task_running]
+        test    rax, rax
+        jz      .main
+        mov     rax, [rax + task_pid]
+        mov     [rbp + task_parent], rax
+        cmp     dword [rsp + 32], 0
+        je      .main
+        mov     [rbp + task_console_owner], rax
+.main:
+        lea     rcx, [rbp + task_threads]
+        call    app_thread_reset
+        mov     byte [rcx + thread_live], 1
+        mov     rax, APP_USER_STACK_TOP
+        mov     [rcx + thread_user_rsp], rax
         mov     dword [rbp + window_left], APP_BLIT_DST_X
         mov     dword [rbp + window_top], APP_WINDOW_TITLE_Y
-        call    app_window_other
-        cmp     byte [rax + task_status], APP_TASK_LIVE
-        jne     .timer
+        lea     rax, [rbp + task_surface]
+        mov     [rbp + window_pixels], rax
+        mov     dword [rbp + window_width], APP_FB_WIDTH
+        mov     dword [rbp + window_height], APP_FB_HEIGHT
+        cmp     qword [app_window_front], 0
+        je      .publish
         mov     dword [rbp + window_left], 320
         mov     dword [rbp + window_top], 320
-        jmp     .publish
-.timer:
-        cmp     byte [video_gpu_online], 0
-        jne     .publish
-        call    desktop_start_timer
 .publish:
+        inc     qword [app_next_pid]
+        mov     rax, [app_next_pid]
+        mov     [rbp + task_pid], rax
         mov     byte [rbp + task_status], APP_TASK_LIVE
         inc     qword [desktop_test_app_runs]
-.raise:
+        cmp     qword [rbp + task_console_owner], 0
+        jne     .pid
         call    app_window_raise
+.pid:
+        mov     rax, [rbp + task_pid]
+        jmp     .out
+.full:
+        mov     rax, APP_ENOMEM
+        jmp     .out
+.notready:
+        mov     rax, APP_ENOTREADY
 .out:
-        xor     eax, eax
         app_leave
         ret
 
@@ -154,11 +327,11 @@ app_task_start:
 app_tasks_pump:
         app_enter
         lea     rbp, [app_task_slots]
-        mov     ebx, DESKTOP_APP_COUNT
+        mov     ebx, APP_PROCESS_LIMIT
 .next:
         cmp     byte [rbp + task_status], APP_TASK_LIVE
         jne     .advance
-        cmp     qword [rbp + task_poll_rsp], 0
+        cmp     qword [rbp + task_pdpt_entry], 0
         je      .dispatch
         cmp     byte [rbp + window_close], 0
         jne     .dispatch
@@ -168,6 +341,41 @@ app_tasks_pump:
         cmp     [rbp + task_last_tick], rax
         je      .advance
 .dispatch:
+        mov     r14d, APP_THREAD_LIMIT
+.thread:
+        mov     eax, [rbp + task_thread_next]
+        lea     edx, [rax + 1]
+        and     edx, APP_THREAD_LIMIT - 1
+        mov     [rbp + task_thread_next], edx
+        imul    eax, THREAD_SIZE
+        lea     r13, [rbp + task_threads + rax]
+        cmp     byte [rbp + window_close], 0
+        jne     .run
+        cmp     byte [r13 + thread_live], 0
+        je      .next_thread
+        cmp     byte [r13 + thread_blocked], APP_THREAD_EVENT_WAIT
+        je      .event_wait
+        cmp     byte [r13 + thread_blocked], APP_THREAD_FUTEX_WAIT
+        je      .check_deadline
+        cmp     byte [r13 + thread_blocked], 0
+        jne     .next_thread
+.check_deadline:
+        mov     rax, [irq_tick_count]
+        cmp     [r13 + thread_wake], rax
+        jbe     .run
+        jmp     .next_thread
+.event_wait:
+        call    app_event_status
+        jnc     .run
+.next_thread:
+        dec     r14d
+        jnz     .thread
+        jmp     .advance
+.run:
+        mov     eax, [rbp + task_thread_next]
+        dec     eax
+        and     eax, APP_THREAD_LIMIT - 1
+        mov     [app_thread_id], eax
         call    app_task_run
 .advance:
         add     rbp, APP_TASK_SIZE
@@ -182,6 +390,7 @@ app_task_run:
         app_enter
         mov     [app_task_host_rsp], rsp
         mov     [app_task_running], rbp
+        mov     [app_thread_running], r13
         mov     rax, [irq_tick_count]
         mov     [rbp + task_last_tick], rax
         cld
@@ -195,13 +404,17 @@ app_task_run:
         rep     movsq
         mov     rcx, [rbp + task_pdpt_entry]
         call    app_task_install_domain
-        lea     rcx, [rbp + task_syscall_top]
+        lea     rcx, [r13 + THREAD_SIZE]
         call    cpu_set_rsp0
         fxsave64 [app_task_host_fx]
-        fxrstor64 [rbp + task_fx]
-        mov     rax, [rbp + task_poll_rsp]
+        fxrstor64 [r13 + thread_fx]
+        cmp     byte [rbp + window_close], 0
+        jne     .kill
+        mov     rax, [r13 + thread_rsp]
         test    rax, rax
-        jnz     .resume_poll
+        jnz     .resume_thread
+        cmp     qword [r13 + thread_ip], 0
+        jne     app_thread_enter
         lea     rsp, [rbp + task_loader_top - 32]
         call    app_launch
         mov     rbp, [app_task_running]
@@ -209,6 +422,27 @@ app_task_run:
         jnz     .finished
         inc     qword [desktop_test_app_exits]
 .finished:
+        mov     r12, rax
+        test    r12, r12
+        cmovz   r12, [app_exit_code]
+        mov     rsp, [app_task_host_rsp]
+        call    app_task_record_exit
+        call    app_console_close
+        call    app_screen_release
+        call    app_input_release
+        call    net_ping_release
+        call    net_udp_release
+        call    net_tcp_release
+        call    app_pipe_release
+        mov     rcx, rbp
+        call    serial_release_task
+        cmp     byte [rbp + task_fs_stream + FS_STREAM_PATH], 0
+        je      .stream_closed
+        movzx   eax, byte [rbp + task_fs_stream + FS_STREAM_VOLUME]
+        call    fs_select_volume
+        lea     rcx, [rbp + task_fs_stream]
+        call    fs_discard_write
+.stream_closed:
         mov     byte [rbp + task_status], APP_TASK_EMPTY
         cmp     qword [app_pages_held], 0
         je      .closed
@@ -216,15 +450,25 @@ app_task_run:
         ; task's state so a later launch cannot reuse its slot.
         mov     byte [rbp + task_status], APP_TASK_FAILED
 .closed:
-        mov     rsp, [app_task_host_rsp]
+        cmp     qword [rbp + task_console_owner], 0
+        jne     .park
         call    app_window_remove
         jmp     .park
-.resume_poll:
+.kill:
+        cmp     qword [app_launch_rsp], 0
+        jne     .abort
+        xor     eax, eax
+        jmp     .finished
+.abort:
+        mov     rsp, [app_launch_rsp]
+        jmp     qword [app_launch_rip]
+.resume_thread:
         mov     rsp, rax
         jmp     app_task_yield.resume
 .park:
         mov     rbp, [app_task_running]
-        fxsave64 [rbp + task_fx]
+        mov     rax, [app_thread_running]
+        fxsave64 [rax + thread_fx]
         fxrstor64 [app_task_host_fx]
         mov     rax, [app_task_aperture]
         mov     rcx, [rax]
@@ -247,15 +491,16 @@ app_task_run:
         xor     eax, eax
         rep     stosq
         mov     qword [app_task_running], 0
+        mov     qword [app_thread_running], 0
         app_leave
         ret
 
-; SYSCALL has already saved user state on the task's own kernel stack.
-; Park the handler here and finish the same POLL when selected again.
+; SYSCALL or the timer IRQ has saved state on this thread's own stack.
+; Resume through that entry's normal return path on the next slice.
 app_task_yield:
         app_enter
-        mov     rax, [app_task_running]
-        mov     [rax + task_poll_rsp], rsp
+        mov     rax, [app_thread_running]
+        mov     [rax + thread_rsp], rsp
         mov     rsp, [app_task_host_rsp]
         jmp     app_task_run.park
 .resume:
@@ -269,6 +514,61 @@ app_task_install_domain:
         mov     cr3, rax
         ret
 
+app_thread_reset:
+        push    rdi
+        mov     r8, rcx
+        lea     rdi, [rcx + thread_fx]
+        mov     ecx, APP_TASK_FX_SIZE / 8
+        xor     eax, eax
+        cld
+        rep     stosq
+        mov     rcx, r8
+        pop     rdi
+        mov     qword [rcx + thread_rsp], 0
+        mov     qword [rcx + thread_wake], 0
+        mov     rax, [pcm_volume_sequence]
+        mov     [rcx + thread_pcm_volume_seen], rax
+        mov     qword [rcx + thread_futex_word], 0
+        mov     dword [rcx + thread_futex_result], 0
+        mov     byte [rcx + thread_blocked], 0
+        mov     word [rcx + thread_fx], 0x037f
+        mov     dword [rcx + thread_fx + APP_TASK_FX_MXCSR], 0x1f80
+        ret
+
+; RBP = process, R13 = thread. User arguments go in RDI, RSI and RDX.
+app_thread_enter:
+        push    APP_USER_SS
+        push    qword [r13 + thread_user_rsp]
+        push    APP_USER_RFLAGS or CPU_RFLAGS_IF
+        push    APP_USER_CS
+        push    qword [r13 + thread_ip]
+        mov     rdi, [r13 + thread_argument]
+        mov     rsi, [rbp + task_pid]
+        mov     edx, [app_thread_id]
+        xor     eax, eax
+        xor     ecx, ecx
+        xor     ebx, ebx
+        xor     ebp, ebp
+        xor     r8d, r8d
+        xor     r9d, r9d
+        xor     r10d, r10d
+        xor     r11d, r11d
+        xor     r12d, r12d
+        xor     r13d, r13d
+        xor     r14d, r14d
+        xor     r15d, r15d
+        iretq
+
 align 8
 app_runtime_handlers:
-        dq app_h_exit, app_h_blit, app_h_read_key, app_h_poll
+        dq APP_SYS_EXIT, app_h_exit
+        dq APP_SYS_BLIT, app_h_blit
+        dq APP_SYS_READ_KEY, app_h_read_key
+        dq APP_SYS_POLL, app_h_poll
+        dq 10, app_h_process
+        dq 11, fsys_h_mutate
+        dq 12, fsys_h_volumes
+        dq SYS_SYSTEM, app_h_system
+        dq SYS_CONSOLE, app_h_console
+        dq SYS_WAIT_EVENT, app_h_wait_event
+APP_RUNTIME_HANDLER_COUNT = ($ - app_runtime_handlers) / 16

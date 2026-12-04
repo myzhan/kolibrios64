@@ -84,7 +84,7 @@ PCI_CMD_IO = 0x01
 PCI_CMD_MASTER = 0x04
 PCI_BAR_IO = 0x01
 PCI_BAR_MASK = 0xFFFC
-PCI_MAX_DEV = 32
+PCI_BDF_LIMIT = 65536
 
 PIO_HOST_FEATURES = 0x00
 PIO_GUEST_FEATURES = 0x04
@@ -135,8 +135,8 @@ REQ_HDR_OFF = 0
 REQ_STATUS_OFF = 16
 POLL_MAX = 0x1000000
 
-TEST_CAPACITY = 16384
-TEST_DATA_LBA = 101
+TEST_CAPACITY = 69632
+TEST_DATA_LBA = 1123
 TEST_BPB_SIG = 0xAA55
 TEST_OEM_ID = 0x34365242494C4F4B      # 'KOLIBR64' little endian
 TEST_ROM_PREFIX = 0x08610C602AA2E000
@@ -182,7 +182,7 @@ M = [
     'magic', 'version',
     'code_start', 'code_end', 'data_start', 'data_end',
     'pio_in32', 'pio_in16', 'pio_in8', 'pio_out32', 'pio_out16', 'pio_out8',
-    'pci_cfg_read', 'pci_cfg_write', 'pci_scan',
+    'pci_cfg_read', 'pci_cfg_write', 'pci_next_function', 'pci_scan',
     'init', 'read', 'virtio_read', 'selftest',
     'st_fail_cap', 'st_fail_bpb', 'st_fail_rom', 'st_fail_range',
     'st_fail_last', 'st_fail_chunk', 'st_fail_count',
@@ -197,7 +197,7 @@ M = [
     'pci_reg_id', 'pci_reg_command', 'pci_reg_revision',
     'pci_reg_bar0', 'pci_reg_subsys',
     'pci_cmd_io', 'pci_cmd_master', 'pci_bar_io', 'pci_bar_mask',
-    'pci_max_dev',
+    'pci_bdf_limit',
     'pio_host_features', 'pio_guest_features', 'pio_queue_pfn',
     'pio_queue_num', 'pio_queue_sel', 'pio_queue_notify',
     'pio_status', 'pio_isr', 'pio_config_off',
@@ -244,7 +244,7 @@ CONSTANTS = {
     'pci_reg_subsys': PCI_REG_SUBSYS,
     'pci_cmd_io': PCI_CMD_IO, 'pci_cmd_master': PCI_CMD_MASTER,
     'pci_bar_io': PCI_BAR_IO, 'pci_bar_mask': PCI_BAR_MASK,
-    'pci_max_dev': PCI_MAX_DEV,
+    'pci_bdf_limit': PCI_BDF_LIMIT,
     'pio_host_features': PIO_HOST_FEATURES,
     'pio_guest_features': PIO_GUEST_FEATURES,
     'pio_queue_pfn': PIO_QUEUE_PFN, 'pio_queue_num': PIO_QUEUE_NUM,
@@ -506,7 +506,7 @@ def region(img, start, stop):
 def check_manifest(rep, img):
     rep.check('manifest.magic', True, MAGIC.decode())
     rep.equal('manifest.version', img['version'], MANIFEST_VERSION)
-    rep.equal('manifest.entry_count', len(M), 133)
+    rep.equal('manifest.entry_count', len(M), 134)
     for name, want in CONSTANTS.items():
         # negative status codes live in the manifest as two's complement
         rep.equal('manifest.%s' % name, img[name], want & 0xFFFFFFFFFFFFFFFF)
@@ -519,7 +519,7 @@ def check_manifest(rep, img):
     rep.check('layout.code_non_empty', hi > lo, '%#x..%#x' % (lo, hi))
     rep.equal('layout.api_emits_no_code', img['pio_in32'], lo)
     order = ['pio_in32', 'pio_in16', 'pio_in8', 'pio_out32', 'pio_out16',
-             'pio_out8', 'pci_cfg_read', 'pci_cfg_write', 'pci_scan',
+             'pio_out8', 'pci_cfg_read', 'pci_cfg_write', 'pci_next_function', 'pci_scan',
              'init', 'read', 'virtio_read', 'selftest',
              'st_fail_cap', 'st_fail_bpb', 'st_fail_rom', 'st_fail_range',
              'st_fail_last', 'st_fail_chunk', 'st_fail_count',
@@ -614,9 +614,12 @@ def check_pci_scan(rep, img):
     at, end = region(img, 'pci_scan', 'init')
     d = img.data
     rep.check('scan.full_frame', d[at:at + len(BLK_ENTER)] == BLK_ENTER)
-    rep.check('scan.enable_bit', d.find(b'\xBB\x00\x00\x00\x80', at, end) >= 0,
-              'mov ebx, 0x80000000')
-    rep.check('scan.dev_shift_11', d.find(b'\xC1\xE0\x0B', at, end) >= 0)
+    walks = [target for _, target in call_sites(img, at, end)
+             if target == img.at('pci_next_function')]
+    rep.equal('scan.uses_shared_pci_walk', len(walks), 1)
+    walk, walk_end = region(img, 'pci_next_function', 'pci_scan')
+    rep.check('scan.walk_bounded_to_bdf_range',
+              bytes.fromhex('41 81 FA 00 00 01 00') in d[walk:walk_end])
     rep.equal('scan.vendor_and_subvendor_compare',
               len(find_all(d[at:end], b'\x81\xFA\xF4\x1A\x00\x00')), 2)
     rep.check('scan.device_compare',
@@ -638,8 +641,6 @@ def check_pci_scan(rep, img):
     j = jcc_after(img, d.find(b'\x83\xF8\x05', at, end) + 3) \
         if d.find(b'\x83\xF8\x05', at, end) >= 0 else None
     rep.check('scan.command_readback_guarded', j is not None)
-    rep.check('scan.bounded_32_devices',
-              d.find(b'\x41\x83\xFC\x20', at, end) >= 0, 'cmp r12d, 32')
     rep.check('scan.enoent_status',
               d.find(b'\xB8\xFD\xFF\xFF\xFF', at, end) >= 0)
     rep.check('scan.eio_status',
@@ -648,7 +649,7 @@ def check_pci_scan(rep, img):
              if t == img.at('pci_cfg_read')]
     writes = [t for _, t in call_sites(img, at, end)
               if t == img.at('pci_cfg_write')]
-    rep.check('scan.config_reads', len(reads) >= 6, '%d reads' % len(reads))
+    rep.check('scan.config_reads', len(reads) >= 5, '%d reads' % len(reads))
     rep.equal('scan.config_command_write', len(writes), 1)
     rep.equal('scan.iobase_store',
               len(rip_refs(img, at, end, b'\x48\x89', 0x05, 0, 'iobase')), 1)
@@ -946,10 +947,11 @@ def check_selftest(rep, img):
                        ('test_scratch', 8 * SECTOR_SIZE)):
         hit = [s for s, t, _ in rom if t == img.at(label) + off]
         rep.check('selftest.rom_compare_%s_%d' % (label, off), len(hit) == 1)
-    rep.equal('selftest.lba101_immediates',
-              len(find_all(d[at:end], b'\x48\xC7\xC1\x65\x00\x00\x00')), 2)
-    rep.equal('selftest.lba93_immediate',
-              len(find_all(d[at:end], b'\x48\xC7\xC1\x5D\x00\x00\x00')), 1)
+    mov_rcx_imm = b'\x48\xC7\xC1'
+    rep.equal('selftest.rom_lba_immediates',
+              len(find_all(d[at:end], mov_rcx_imm + struct.pack('<I', TEST_DATA_LBA))), 2)
+    rep.equal('selftest.rom_lba_minus_eight_immediate',
+              len(find_all(d[at:end], mov_rcx_imm + struct.pack('<I', TEST_DATA_LBA - 8))), 1)
     rep.equal('selftest.nine_sector_requests',
               len(find_all(d[at:end], b'\x41\xB8\x09\x00\x00\x00')), 2)
 
@@ -997,12 +999,12 @@ def check_module_hygiene(rep, img):
     # or the CPU console; the module is otherwise self contained
     allowed = {img[n] for n in (
         'pio_in32', 'pio_in16', 'pio_in8', 'pio_out32', 'pio_out16',
-        'pio_out8', 'pci_cfg_read', 'pci_cfg_write', 'pci_scan',
+        'pio_out8', 'pci_cfg_read', 'pci_cfg_write', 'pci_next_function', 'pci_scan',
         'init', 'read', 'virtio_read', 'selftest',
         'cpu_com1_puts', 'cpu_com1_puthex')}
     foreign = [(s, t) for s, t in call_sites(img, at, end)
                if t not in allowed and
-               any(t == img[n] for n in M[2:46])]
+               any(t == img[n] for n in M[2:M.index('cpu_com1_puts')])]
     rep.check('hygiene.no_foreign_label_calls', not foreign, repr(foreign))
 
 
@@ -1173,15 +1175,17 @@ def check_sources(rep, root):
     rep.check('source.api_asserts_the_contract', api_asserts >= 8,
               '%d explicit assertions' % api_asserts)
     data_text = (module / 'data.inc').read_text(encoding='utf-8')
+    driver_dir = root / 'kernel' / 'drivers' / 'block'
+    dma_text = (driver_dir / 'virtio-blk-dma.inc').read_text(encoding='utf-8')
     data_asserts = len(re.findall(r'\berr\b', data_text))
     rep.check('source.data_asserts_the_layout', data_asserts >= 4,
               '%d explicit assertions' % data_asserts)
     rep.check('source.data_no_uninitialised_reservation',
-              not re.search(r"^\s*(?:[A-Za-z_][\w.]*:\s*)?rb\b", data_text, re.M))
+              not re.search(r"^\s*(?:[A-Za-z_][\w.]*:\s*)?rb\b", data_text + dma_text, re.M))
     rep.check('source.data_tail_padding_formula',
               'BLK_PAGE_SIZE - (($ - blk_data_start)' in data_text)
 
-    for path in sorted(module.glob('*')):
+    for path in sorted(module.glob('*')) + sorted(driver_dir.glob('*.inc')):
         text = path.read_text(encoding='utf-8')
         rep.check('source.%s.no_tabs' % path.name, '\t' not in text)
         rep.check('source.%s.trailing_newline' % path.name, text.endswith('\n'))
@@ -1216,7 +1220,7 @@ def check_sources(rep, root):
         for m in re.finditer(r'^\s*sti\b', text, re.M):
             hits.append(str(path.relative_to(root)))
     rep.equal('source.kernel_sti_sites', hits,
-              ['kernel/app/app.inc'] * 3 +
+              ['kernel/app/app.inc'] +
               ['kernel/desktop/desktop.inc', 'kernel/irq/selftest.inc'])
 
     # the kernel include order: blk sits between desktop and fs, the
@@ -1229,7 +1233,7 @@ def check_sources(rep, root):
           incs.index('fs/fs.asm') == incs.index('blk/blk.asm') + 1 and
           incs.index('fsys/fsys.asm') == incs.index('fs/fs.asm') + 1 and
           incs.index('app/app.asm') == incs.index('fsys/fsys.asm') + 1 and
-          incs.index('core/contracts.inc') == incs.index('app/app.asm') + 1)
+          incs.index('core/contracts.inc') > incs.index('app/app.asm'))
     rep.check('source.kernel64_include_position', ok, repr(incs[-6:]))
     rep.check('source.kernel64_blk_hosted',
               re.search(r"^BLK_HOSTED = 1\ninclude 'blk/blk\.asm'", k64, re.M)
@@ -1287,7 +1291,7 @@ def check_position_independence(rep, asm_, root, out, low):
         return
     hi = load_image(hi_path, KERNEL_BASE)
     delta = KERNEL_BASE
-    labels = M[2:48]      # every address label, code and data and cpu
+    labels = M[2:M.index('pci_addr_port')]      # every address label, code and data and cpu
     shifted = all(hi[n] == low[n] + delta for n in labels)
     rep.check('reloc.labels_shift_by_kernel_base', shifted)
     for name in CONSTANTS:
@@ -1347,12 +1351,12 @@ def check_position_independence(rep, asm_, root, out, low):
 FIXTURES = [
     # defect class: bad desc idx. The chain must name desc 1 after the
     # header; a stray next field breaks the frozen three desc chain
-    ('read-bad-desc-idx', 'kernel/blk/blk.inc',
+    ('read-bad-desc-idx', 'kernel/drivers/block/virtio-blk-io.inc',
      '        mov     word [rsi + 14], BLK_DESC_DATA\n',
      '        mov     word [rsi + 14], 3\n', 'check'),
     # defect class: out of range LBA. The capacity precheck may not
     # disappear: refused reads must never reach the device
-    ('read-lba-range-guard-removed', 'kernel/blk/blk.inc',
+    ('read-lba-range-guard-removed', 'kernel/drivers/block/virtio-blk-io.inc',
      '        cmp     rax, [blk_capacity]\n        ja      .erange\n',
      '', 'check'),
     # defect class: missing device. The frozen transitional device id
@@ -1361,23 +1365,23 @@ FIXTURES = [
      'BLK_PCI_DEVICE    = 0x1001', 'BLK_PCI_DEVICE    = 0x1000', 'assemble'),
     # defect class: timeout. An unbounded poll would hang the boot
     # instead of failing with EIO after the frozen budget
-    ('poll-unbounded', 'kernel/blk/blk.inc',
+    ('poll-unbounded', 'kernel/drivers/block/virtio-blk-io.inc',
      '        pause\n        dec     r9d\n        jnz     .poll\n'
      '        jmp     .eio\n',
      '        pause\n        jmp     .poll\n', 'check'),
     # every bring-up write needs its exact read back
-    ('status-readback-removed', 'kernel/blk/blk.inc',
+    ('status-readback-removed', 'kernel/drivers/block/virtio-blk-init.inc',
      '        cmp     eax, BLK_STATUS_ACK\n        jne     .fail_eio\n',
      '', 'check'),
     # queue_pfn is the physical page frame number, not the address
-    ('queue-pfn-shift-removed', 'kernel/blk/blk.inc',
+    ('queue-pfn-shift-removed', 'kernel/drivers/block/virtio-blk-init.inc',
      '        shr     rax, BLK_PAGE_SHIFT\n', '', 'check'),
     # the DMA pages must be real image bytes, never a BSS promise
-    ('data-rb-reservation', 'kernel/blk/data.inc',
+    ('data-rb-reservation', 'kernel/drivers/block/virtio-blk-dma.inc',
      'blk_dma:                db BLK_PAGE_SIZE dup 0',
      'blk_dma:                rb BLK_PAGE_SIZE', 'check'),
     # a sti anywhere in the module breaks the frozen two owner contract
-    ('sti-leak', 'kernel/blk/blk.inc',
+    ('sti-leak', 'kernel/drivers/block/virtio-blk-init.inc',
      'blk_pci_scan:\n        blk_enter\n',
      'blk_pci_scan:\n        sti\n        blk_enter\n', 'check'),
     # the frozen ROM evidence may not drift from the model image
@@ -1385,9 +1389,12 @@ FIXTURES = [
      'BLK_TEST_ROM_PREFIX = 0x08610C602AA2E000',
      'BLK_TEST_ROM_PREFIX = 0x08610C602AA2E001', 'check'),
     # a desynchronised ring must disarm the seam, never serve again
-    ('read-failstop-removed', 'kernel/blk/blk.inc',
+    ('read-failstop-removed', 'kernel/drivers/block/virtio-blk-io.inc',
      '        mov     qword [blk_ready], 0\n'
      '        mov     qword [blk_backend], 0\n'
+     'if defined K64_RUNTIME\n'
+     '        mov     qword [blk_write_backend], 0\n'
+     'end if\n'
      '        mov     eax, BLK_EIO\n',
      '        mov     eax, BLK_EIO\n', 'check'),
 ]
@@ -1400,6 +1407,10 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             tree = Path(tmp)
             (tree / 'tests').mkdir(parents=True)
             shutil.copytree(root / 'kernel', tree / 'kernel')
+            shutil.copytree(root / 'user' / 'common', tree / 'user' / 'common')
+            fsprobe = Path('build/user-fsprobe/fsprobe.bin')
+            (tree / fsprobe.parent).mkdir(parents=True)
+            shutil.copy2(root / fsprobe, tree / fsprobe)
             shutil.copytree(root / 'tests' / 'stage2-blk',
                             tree / 'tests' / 'stage2-blk')
             target = tree / rel

@@ -36,6 +36,9 @@ end if
 include 'api.inc'
 
 include 'fsys.inc'
+if defined K64_RUNTIME
+include 'system-dir.inc'
+end if
 include 'data.inc'
 
 if $ <> fsys_data_end

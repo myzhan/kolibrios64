@@ -1404,7 +1404,9 @@ def check_sources(rep, root):
               'if ~ defined FSYS_HOSTED' in asm_text and
               'format binary' in asm_text)
     order = re.findall(r"^include\s+'([^']+)'", asm_text, re.M)
-    rep.equal('source.include_order', order, ['api.inc', 'fsys.inc', 'data.inc'])
+    rep.equal('source.include_order', order, ['api.inc', 'fsys.inc', 'system-dir.inc', 'data.inc'])
+    rep.check('source.system_directory_runtime_only',
+              "if defined K64_RUNTIME\ninclude 'system-dir.inc'\nend if" in asm_text)
     rep.check('source.fsys_asm_end_assertion',
               'if $ <> fsys_data_end' in asm_text)
 
@@ -1415,13 +1417,13 @@ def check_sources(rep, root):
 
     # the kernel include order: fsys sits between fs and app, the
     # task 115 hosted loader that consumes the frozen file syscalls;
-    # contracts closes the module chain right after app
+    # contracts follows app and any independent drivers
     k64 = (root / 'kernel' / 'kernel64.asm').read_text(encoding='utf-8')
     incs = re.findall(r"^include\s+'([^']+)'", k64, re.M)
     ok = ('fsys/fsys.asm' in incs and
           incs.index('fsys/fsys.asm') == incs.index('fs/fs.asm') + 1 and
           incs.index('app/app.asm') == incs.index('fsys/fsys.asm') + 1 and
-          incs.index('core/contracts.inc') == incs.index('app/app.asm') + 1)
+          incs.index('core/contracts.inc') > incs.index('app/app.asm'))
     rep.check('source.kernel64_include_position', ok, repr(incs[-6:]))
     rep.check('source.kernel64_fsys_hosted',
               re.search(r"^FSYS_HOSTED = 1\ninclude 'fsys/fsys\.asm'", k64, re.M)
@@ -1505,7 +1507,7 @@ def check_sources(rep, root):
         for m in re.finditer(r'^\s*sti\b', text, re.M):
             hits.append(str(path.relative_to(root)))
     rep.equal('source.kernel_sti_sites', hits,
-              ['kernel/app/app.inc'] * 3 +
+              ['kernel/app/app.inc'] +
               ['kernel/desktop/desktop.inc', 'kernel/irq/selftest.inc'])
 
     # the data region is real zero bytes, never a BSS promise
@@ -1513,13 +1515,17 @@ def check_sources(rep, root):
     rep.check('source.data_no_rb',
               re.search(r'^\s*(\w+:)?\s*rb\s', data, re.M) is None)
 
-    # every call in the module names its own code or a frozen seam
-    allowed = {'fsys_map_error', 'fsys_check_range', 'fsys_copy_path',
+    # every call in the module names its own code or an allowed seam
+    allowed = {'fsys_map_error', 'fsys_check_range', 'fsys_copy_string', 'fsys_copy_path',
                'fsys_copy_to_user', 'fs_open', 'fs_read', 'fs_seek',
-               'fs_close', 'fs_stat', 'fs_readdir', 'mm_vmm_resolve',
+               'fs_close', 'fs_stat', 'fs_readdir', 'fs_readdir_utf8', 'mm_vmm_resolve',
                'vmm_map_user_page', 'pmm_alloc_page',
                'vmm_unmap_user_page', 'pmm_free_page',
-               'cpu_syscall_set_handler', 'cpu_set_rsp0'}
+               'cpu_syscall_set_handler', 'cpu_set_rsp0',
+               'fs_write_file', 'fs_make_dir', 'fs_delete_path', 'fs_delete_tree',
+               'fs_copy_path', 'fs_move_path', 'fs_move_between_volumes', 'fs_prepare_file',
+               'fs_append_write', 'fs_publish_write', 'fs_discard_write',
+               'fs_path_volume', 'fs_select_volume'}
     stray = []
     text = (root / 'kernel' / 'fsys' / 'fsys.inc').read_text(encoding='utf-8')
     for m in re.finditer(r'^\s*call\s+(\S+)', text, re.M):
@@ -1639,9 +1645,8 @@ FIXTURES = [
     # defect class: domain escape. The upper bound compare is the only
     # thing keeping a buffer inside the frozen user domain
     ('domain-upper-guard-removed', 'kernel/fsys/fsys.inc',
-     '        mov     rax, FSYS_USER_VA_LIMIT\n'
      '        cmp     r13, rax\n        ja      .fault\n',
-     '        mov     rax, FSYS_USER_VA_LIMIT\n', 'check'),
+     '        cmp     r13, rax\n', 'check'),
     # defect class: supervisor page leak. A kernel page inside the
     # domain window must still be refused
     ('us-guard-removed', 'kernel/fsys/fsys.inc',
@@ -1702,7 +1707,7 @@ FIXTURES = [
      '', 'check'),
     # defect class: dirent geometry. A ragged chunk would tear entries
     ('readdir-align-removed', 'kernel/fsys/fsys.inc',
-     '        and     rbx, -FS_DIRENT_SIZE    ; whole entries only\n        jz      .done\n',
+     '        and     rbx, -FS_DIRENT_SIZE\n',
      '', 'check'),
     # defect class: RSP0 collision. Without the private stack switch
     # the SYSCALL frame lands on the live foundation stack
@@ -1737,6 +1742,7 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             tree = Path(tmp)
             (tree / 'tests').mkdir(parents=True)
             shutil.copytree(root / 'kernel', tree / 'kernel')
+            shutil.copytree(root / 'user' / 'common', tree / 'user' / 'common')
             shutil.copytree(root / 'tests' / 'stage2-fsys',
                             tree / 'tests' / 'stage2-fsys')
             # the embedded image and the ROM reference need the user

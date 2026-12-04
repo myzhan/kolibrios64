@@ -105,8 +105,8 @@ fs_probe:
         dq      fs_reserved
         dq      fs_nfats
         dq      fs_spf
-        dq      fs_root_entries
-        dq      fs_root_sectors
+        dq      fs_root_cluster
+        dq      fs_current_fat_lba
         dq      fs_total
         dq      fs_clusters
         dq      fs_fat_lba
@@ -165,10 +165,10 @@ fs_probe:
         dq      FS_BPB_TOTAL32
         dq      FS_BPB_SIG
         dq      FS_BPB_SIG_VALUE
-        dq      FS_FAT16_MIN_CLUSTERS
-        dq      FS_FAT16_MAX_CLUSTERS
-        dq      FS_FAT16_BAD
-        dq      FS_FAT16_EOC_MIN
+        dq      FS_FAT32_MIN_CLUSTERS
+        dq      FS_FAT32_MAX_CLUSTERS
+        dq      FS_FAT32_BAD
+        dq      FS_FAT32_EOC_MIN
         dq      FS_ATTR_READ_ONLY
         dq      FS_ATTR_VOLUME_ID
         dq      FS_ATTR_LFN
@@ -204,7 +204,7 @@ fs_probe:
         dq      FS_TEST_RESERVED
         dq      FS_TEST_NFATS
         dq      FS_TEST_SPF
-        dq      FS_TEST_ROOT_ENTRIES
+        dq      FS_TEST_ROOT_CLUSTER
         dq      FS_TEST_CLUSTERS
         dq      FS_TEST_TOTAL
         dq      FS_TEST_FAT_LBA

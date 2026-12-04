@@ -103,10 +103,19 @@ desktop_wait_count:
 desktop_pump:
 if defined K64_RUNTIME
         desktop_enter
+        call    desktop_notify_expire
         call    app_window_pump
+        cmp     qword [desktop_menu_flag], 0
+        jne     .menu_keys
         cmp     qword [app_window_front], 0
-        jne     .done
-        call    desktop_echo_pump
+        je      .discard_keys
+        jmp     .done
+.menu_keys:
+        call    desktop_classic_menu_keys
+        jmp     .done
+.discard_keys:
+        mov     rax, [input_kbd_used]
+        mov     [input_kbd_head], rax
 .done:
         xor     eax, eax
         desktop_leave
@@ -185,6 +194,9 @@ desktop_run:
         ; must never advance, the loop wakes on keyboard/mouse only
         mov     rax, DESKTOP_LAPIC_VA
         mov     dword [rax + DESKTOP_LAPIC_LVT_TIMER], DESKTOP_LVT_MASK
+if defined K64_RUNTIME
+        call    input_ps2_enable_irqs
+else
         ; confirm both device RTEs live (the self test froze them masked)
         mov     ecx, DESKTOP_IOAPIC_IDX_KBD_LO
         mov     edx, DESKTOP_RTE_KBD_LIVE
@@ -192,40 +204,63 @@ desktop_run:
         mov     ecx, DESKTOP_IOAPIC_IDX_MOUSE_LO
         mov     edx, DESKTOP_RTE_MOUSE_LIVE
         call    input_ioapic_write
+end if
 if defined K64_RUNTIME
+        call    sb16_init               ; reserve low ISA DMA memory before apps run
         call    app_runtime_init
+        call    net_init
+        call    net_configure_boot
         mov     rax, [input_mouse_edge_write]
         mov     [app_window_edge_read], rax
         call    video_gpu_init
-        cmp     byte [video_gpu_online], 0
-        je      .loop
+        call    xhci_hid_start
+        call    desktop_background_restore
+        call    pcm_volume_restore
+        call    desktop_hotkey_restore
+        call    desktop_saver_configure
         call    desktop_start_timer
+        movzx   r15d, byte [input_usb_devices]
 end if
 .loop:
         sti
         hlt                             ; sleep until a device IRQ wakes us
         cli
+if defined K64_RUNTIME
+        call    serial_mouse_poll
+        call    serial_uart_pump
+        call    xhci_poll
+        call    fs_sdhci_poll
+        cmp     r15b, [input_usb_devices]
+        je      .input_ready
+        movzx   r15d, byte [input_usb_devices]
+        mov     byte [app_window_dirty], 1
+.input_ready:
+end if
         call    desktop_pump
         ; task 125: consume a CHIP-8 launch request in the same IF = 0
         ; window (click mode: publish the APP_RUNNING/APP_EXIT stages)
         mov     ecx, 1
         call    desktop_launch_pump
 if defined K64_RUNTIME
+        call    desktop_hotkey_pump
+        call    desktop_saver_pump
+        call    pc_speaker_tick
+        call    hda_jack_tick
+        call    pcm_pending              ; drain accepted PCM after its owner exits
         call    app_tasks_pump
+        call    desktop_classic_clock
         call    app_window_flush
+        call    net_pump
+        call    net_dhcp_tick
+        call    net_ipv4ll_tick
+        call    net_ping_tick
+        call    net_udp_tick
+        call    net_tcp_tick
         call    video_gpu_pump
+        call    video_gop_pump
 end if
         jmp     .loop
 
 if defined K64_RUNTIME
-; The 100 Hz timer paces user tasks and polls the graphics config event.
-desktop_start_timer:
-        mov     rax, [irq_calib_hz]
-        xor     edx, edx
-        mov     ecx, IRQ_TICK_HZ
-        div     rcx
-        mov     rdx, IRQ_LAPIC_VA
-        mov     dword [rdx + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
-        mov     [rdx + IRQ_LAPIC_INIT_COUNT], eax
-        ret
+include '../drivers/platform/lapic-desktop-timer.inc'
 end if

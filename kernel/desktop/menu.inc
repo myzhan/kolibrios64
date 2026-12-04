@@ -44,40 +44,7 @@
 
 desktop_click_pump:
 if defined K64_RUNTIME
-        desktop_enter
-        inc     qword [desktop_test_clicks]
-        cmp     ecx, DESKTOP_START_W
-        jae     .other
-        cmp     edx, DESKTOP_START_H
-        jae     .other
-        inc     qword [desktop_test_start_clicks]
-        cmp     qword [desktop_menu_flag], 0
-        jne     .toggle
-        inc     qword [desktop_test_menu_opens]
-        jmp     .toggle
-.other:
-        cmp     qword [desktop_menu_flag], 0
-        je      .unused
-        cmp     ecx, DESKTOP_MENU_W
-        jae     .toggle
-        sub     edx, DESKTOP_MENU_Y
-        shr     edx, 5
-        cmp     edx, DESKTOP_APP_COUNT
-        jae     .toggle
-        inc     edx
-        mov     [desktop_app_launch_requested], rdx
-        inc     qword [desktop_test_entry_clicks]
-.toggle:
-        xor     qword [desktop_menu_flag], 1
-        call    app_window_suspend_input
-        mov     byte [app_window_dirty], 1
-        mov     eax, 1
-        jmp     .out
-.unused:
-        xor     eax, eax
-.out:
-        desktop_leave
-        ret
+        jmp     desktop_classic_menu_click
 else
         desktop_enter
         cld
@@ -149,6 +116,9 @@ end if
 ; ------------------------------------------------------------------
 
 desktop_menu_open:
+if defined K64_RUNTIME
+        jmp     desktop_classic_menu_draw
+else
         desktop_enter
         cld
 if ~ defined K64_RUNTIME
@@ -187,7 +157,7 @@ if defined K64_RUNTIME
         mov     r8d, DESKTOP_TITLE_COLOR
         mov     r9, [r12]
         call    video_puts
-        add     r12, 16
+        add     r12, APP_CATALOG_ENTRY_BYTES
         add     r13d, 32
         dec     ebx
         jnz     .label
@@ -214,6 +184,8 @@ end if
 ; out
 ; eax = the video status of the restore; desktop_menu_flag = 0
 ; ------------------------------------------------------------------
+
+end if
 
 desktop_menu_close:
         desktop_enter

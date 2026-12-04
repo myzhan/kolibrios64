@@ -1,0 +1,115 @@
+"""Controlled Ethernet peer for the native HTTP client and active-open TCP."""
+from pathlib import Path
+import runpy
+import struct
+
+h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
+MASK = 0xffffffff
+BODY = bytes(range(255)) * 7 + b'end'
+
+
+def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, dns_ip):
+    d = h['Desktop'](art)
+    d.click(32,754)
+    d.click(100,544)
+    d.click(300,648)
+    d.click(500,648)
+    for c in 'http://fixture.test/wire.bin':
+        d.key({':':'shift-semicolon','/':'slash','.':'dot'}.get(c,c))
+    d.key('ret')
+    d.key('ret')
+    client = None
+
+    def deliver(proto, data, src=peer_ip):
+        header = struct.pack('!BBHHHBBH4s4s',0x45,0,20+len(data),1,0x4000,64,proto,0,src,guest_ip)
+        header = header[:10] + struct.pack('!H',checksum(header)) + header[12:]
+        send(guest_mac+peer_mac+b'\x08\x00'+header+data)
+
+    def next_tcp(predicate):
+        nonlocal client
+        for packet in frames(8):
+            if packet[12:14] == b'\x08\x06':
+                target = packet[38:42]
+                if target in (dns_ip,peer_ip):
+                    send(guest_mac + peer_mac + b'\x08\x06' + struct.pack('!HHBBH',1,0x800,6,4,2)
+                         +peer_mac+target+guest_mac+guest_ip)
+                continue
+            if packet[12:14] != b'\x08\x00':
+                continue
+            ip = packet[14:34]
+            payload = packet[34:14+int.from_bytes(ip[2:4],'big')]
+            if ip[9] == 17 and ip[16:20] == dns_ip:
+                port = int.from_bytes(payload[:2],'big')
+                question = payload[20:]
+                assert question == b'\x07fixture\x04test\0\0\x01\0\x01'
+                reply = payload[8:10]+struct.pack('!5H',0x8180,1,1,0,0)+question
+                reply += b'\xc0\x0c'+struct.pack('!HHIH',1,1,4,4)+peer_ip
+                datagram = struct.pack('!4H',53,port,8+len(reply),0)+reply
+                deliver(17,datagram,dns_ip)
+                continue
+            if ip[9] != 6:
+                continue
+            assert packet[:12] == peer_mac+guest_mac and ip[12:20] == guest_ip+peer_ip
+            assert not checksum(ip)
+            assert not checksum(guest_ip+peer_ip+struct.pack('!BBH',0,6,len(payload))+payload)
+            source, dest, seq, ack, offset, flags, window, _, _ = struct.unpack('!HHIIBBHHH',payload[:20])
+            data = payload[(offset>>4)*4:]
+            assert dest == 80
+            if client is None:
+                client = source
+            assert source == client
+            if predicate(seq,ack,flags,data):
+                return seq,ack,flags,data,window
+        raise AssertionError('timed out waiting for TCP segment')
+
+    def segment(seq, ack, flags, data=b'', options=b'', corrupt=False, window=1024):
+        assert len(options)%4 == 0
+        header = struct.pack('!HHIIBBHHH',80,client,seq&MASK,ack&MASK,
+                             (5+len(options)//4)<<4,flags,window,0,0)
+        data = header + options + data
+        check = checksum(peer_ip+guest_ip+struct.pack('!BBH',0,6,len(data))+data) ^ int(corrupt)
+        deliver(6,data[:16]+struct.pack('!H',check)+data[18:])
+
+    first = next_tcp(lambda s,a,f,b:f == 2)
+    assert next_tcp(lambda s,a,f,b:f == 2)[:4] == first[:4]
+    ours = first[0]+1
+    theirs = 0xfffffff0
+    segment(theirs,ours,0x12,options=struct.pack('!BBH',2,4,35),window=0)
+    theirs += 1
+    probe = next_tcp(lambda s,a,f,b:bool(b))
+    assert probe[3] == b'G' and probe[0] == (ours&MASK)
+    assert next_tcp(lambda s,a,f,b:bool(b))[:4] == probe[:4]
+    ours += 1
+    segment(theirs,ours,0x10)
+    # Drop the first full request segment, then acknowledge only its first 16 bytes.
+    first = next_tcp(lambda s,a,f,b: bool(b))
+    assert first[0] == (ours&MASK) and first[1] == (theirs&MASK) and len(first[3]) == 35
+    assert next_tcp(lambda s,a,f,b: bool(b))[:4] == first[:4]
+    request = b'G'+first[3][:16]
+    ours += 16
+    segment(theirs,ours,0x10)
+    while not request.endswith(b'\r\n\r\n'):
+        part = next_tcp(lambda s,a,f,b:s == (ours&MASK) and bool(b))[3]
+        assert len(part) <= 35
+        request += part
+        ours += len(part)
+        segment(theirs,ours,0x10)
+    assert request == b'GET /wire.bin HTTP/1.1\r\nHost: fixture.test\r\nConnection: close\r\n\r\n'
+    reply = b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n'+BODY
+    segment(theirs+128,ours,0x18,reply[128:256])
+    next_tcp(lambda s,a,f,b:a == (theirs&MASK) and f == 0x10)
+    segment(theirs,ours,0x18,b'Bad',corrupt=True)
+    segment(theirs,ours,0x18,reply[:417])
+    next_tcp(lambda s,a,f,b:a == ((theirs+417)&MASK))
+    segment(theirs,ours,0x18,reply[:417])  # same bytes must be acknowledged only once
+    next_tcp(lambda s,a,f,b:a == ((theirs+417)&MASK))
+    segment(theirs+400,ours,0x18,reply[400:1070])
+    next_tcp(lambda s,a,f,b:a == ((theirs+1070)&MASK))
+    segment(theirs+1070,ours,0x19,reply[1070:])
+    fin = next_tcp(lambda s,a,f,b:f == 0x11)
+    assert fin[0] == (ours&MASK) and fin[1] == ((theirs+len(reply)+1)&MASK)
+    segment(theirs+len(reply)+1,ours+1,0x10)
+    fat = runpy.run_path(str(h['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
+    assert fat((art/'disk.img').read_bytes()).read('/WIRE.BIN') == BODY
+    d.key('esc')
+    print('PASS: HTTP hostname, SYN and data retries, peer MSS, zero-window persist, partial ACK, wraparound, overlap, duplicate/out-of-order segments, checksum, FIN and exact FAT32 bytes')

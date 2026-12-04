@@ -972,8 +972,7 @@ def check_sources(rep, root):
     module = root / 'kernel' / 'irq'
     files = sorted(p.name for p in module.glob('*'))
     rep.equal('source.file_set', files, [
-        'api.inc', 'calib.inc', 'data.inc', 'dispatch.inc',
-        'irq.asm', 'lapic.inc', 'selftest.inc'])
+        'api.inc', 'data.inc', 'dispatch.inc', 'irq.asm', 'selftest.inc'])
 
     api = (module / 'api.inc').read_text(encoding='utf-8')
     rep.check('source.api_standalone',
@@ -992,7 +991,9 @@ def check_sources(rep, root):
               re.search(r"^irq_test_skip_eoi:\s+dq\s+0\b", data_text, re.M)
               is not None)
 
-    for path in sorted(module.glob('*')):
+    driver_paths = [root / 'kernel' / 'drivers' / 'platform' / name
+                    for name in ('lapic.inc', 'pic8259.inc', 'pit-calibration.inc')]
+    for path in sorted(module.glob('*')) + driver_paths:
         text = path.read_text(encoding='utf-8')
         rep.check('source.%s.no_tabs' % path.name, '\t' not in text)
         rep.check('source.%s.trailing_newline' % path.name, text.endswith('\n'))
@@ -1006,7 +1007,8 @@ def check_sources(rep, root):
     order = re.findall(r"^include\s+'([^']+)'",
                        (module / 'irq.asm').read_text(encoding='utf-8'), re.M)
     rep.equal('source.include_order', order, [
-        'api.inc', 'lapic.inc', 'calib.inc', 'dispatch.inc',
+        'api.inc', '../drivers/platform/lapic.inc',
+        '../drivers/platform/pit-calibration.inc', 'dispatch.inc',
         'selftest.inc', 'data.inc'])
 
     # the frozen STI ownership across the whole kernel source tree:
@@ -1022,7 +1024,7 @@ def check_sources(rep, root):
         for m in re.finditer(r'^\s*sti\b', text, re.M):
             hits.append(str(path.relative_to(root)))
     rep.equal('source.kernel_sti_sites', hits,
-              ['kernel/app/app.inc'] * 3 +
+              ['kernel/app/app.inc'] +
               ['kernel/desktop/desktop.inc', 'kernel/irq/selftest.inc'])
     st = (module / 'selftest.inc').read_text(encoding='utf-8')
     rep.check('source.selftest_owns_cli',
@@ -1126,7 +1128,7 @@ FIXTURES = [
     ('keyboard-vector-drift', 'kernel/irq/api.inc',
      'IRQ_VEC_KEYBOARD    = 0x21', 'IRQ_VEC_KEYBOARD    = 0x22', 'assemble'),
     # the bring-up must start with the timer masked
-    ('bringup-mask-removed', 'kernel/irq/lapic.inc',
+    ('bringup-mask-removed', 'kernel/drivers/platform/lapic.inc',
      '        mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK\n',
      '', 'check'),
     # the frozen vector may not drift: the private assertion fires
@@ -1137,11 +1139,11 @@ FIXTURES = [
      'irq_init:\n        push    rbp\n',
      'irq_init:\n        sti\n        push    rbp\n', 'check'),
     # the division needs its explicit zero-divisor guard
-    ('calib-divguard-removed', 'kernel/irq/calib.inc',
+    ('calib-divguard-removed', 'kernel/drivers/platform/pit-calibration.inc',
      '        test    rcx, rcx                ; explicit zero-divisor guard\n'
      '        jz      .fail\n', '', 'check'),
     # an unbounded poll would hang the boot instead of failing the leg
-    ('calib-unbounded', 'kernel/irq/calib.inc',
+    ('calib-unbounded', 'kernel/drivers/platform/pit-calibration.inc',
      '        dec     ecx\n        jnz     .poll\n        jmp     .fail\n',
      '        jmp     .poll\n', 'check'),
     # the leg 5 hook must default to zero: the normal path always EOIs
@@ -1153,7 +1155,7 @@ FIXTURES = [
     # the ISR flush must descend ISR7..ISR0: an ascending walk spends
     # each EOI on the highest in-service vector and never drains the
     # low bits (e.g. ISR0.bit5 survives while ISR7.bit31 eats its EOI)
-    ('bringup-ascending-flush', 'kernel/irq/lapic.inc',
+    ('bringup-ascending-flush', 'kernel/drivers/platform/lapic.inc',
      '        mov     r8d, IRQ_ISR_REGS - 1\n'
      '.reg_loop:\n'
      '        mov     eax, r8d\n'
@@ -1200,6 +1202,7 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             shutil.copytree(root / 'kernel' / 'cpu', tree / 'kernel' / 'cpu')
             shutil.copytree(root / 'kernel' / 'mm', tree / 'kernel' / 'mm')
             shutil.copytree(root / 'kernel' / 'irq', tree / 'kernel' / 'irq')
+            shutil.copytree(root / 'kernel' / 'drivers', tree / 'kernel' / 'drivers')
             shutil.copytree(root / 'tests' / 'stage2-irq', tree / 'tests' / 'stage2-irq')
             target = tree / rel
             text = target.read_text(encoding='utf-8')

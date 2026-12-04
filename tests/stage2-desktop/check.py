@@ -1651,13 +1651,10 @@ def check_wallpaper(rep, img, root):
 
 def check_sources(rep, root):
     module = root / 'kernel' / 'desktop'
-    # the frozen nine-file module set of DESKTOP-v2 (task 124 added
-    # menu.inc and wallpaper.inc). Whitelist style (task 138 W4): only
-    # directory entries (the assets/ tree) are exempt; any other foreign
-    # file stays in the list and fails file_set instead of silently
-    # passing a name filter.
-    module_files = ['api.inc', 'cursor.inc', 'data.inc', 'desktop.asm',
-                    'desktop.inc', 'echo.inc', 'menu.inc', 'selftest.inc',
+    # Match the complete module file set. Asset directories are separate.
+    module_files = ['api.inc', 'background.inc', 'classic-catalog.inc', 'classic.inc',
+                    'cursor.inc', 'data.inc', 'desktop.asm',
+                    'desktop.inc', 'echo.inc', 'hotkeys.inc', 'menu.inc', 'mouse-config.inc', 'notify.inc', 'screensaver.inc', 'selftest.inc',
                     'taskbar.inc', 'wallpaper.inc']
     exempt = set()
     files = sorted(p.name for p in module.glob('*')
@@ -1698,7 +1695,8 @@ def check_sources(rep, root):
     order = re.findall(r"^include\s+'([^']+)'", agg, re.M)
     rep.equal('source.include_order', order, [
         'api.inc', 'desktop.inc', 'cursor.inc', 'echo.inc', 'menu.inc',
-        'taskbar.inc', 'selftest.inc', 'wallpaper.inc', 'data.inc'])
+        'taskbar.inc', 'selftest.inc', 'wallpaper.inc', 'classic.inc',
+        'background.inc', 'screensaver.inc', 'notify.inc', 'mouse-config.inc', '../../user/common/hotkeys.inc', 'hotkeys.inc', 'data.inc'])
     wp_text = (module / 'wallpaper.inc').read_text(encoding='utf-8')
     rep.check('source.wallpaper_incbin',
               re.search(r"^\s*file\s+'assets/wallpaper\.bgrx'", wp_text, re.M)
@@ -1864,19 +1862,11 @@ FIXTURES = [
     # task 125: the resident loop must consume the launch request; a
     # dropped launch pump call leaves the menu entry dead
     ('run-loop-launch-removed', 'kernel/desktop/desktop.inc',
-     '        call    desktop_pump\n'
-     '        ; task 125: consume a CHIP-8 launch request in the same IF = 0\n'
      '        ; window (click mode: publish the APP_RUNNING/APP_EXIT stages)\n'
      '        mov     ecx, 1\n'
-     '        call    desktop_launch_pump\n'
-     'if defined K64_RUNTIME\n'
-     '        call    app_tasks_pump\n'
-     '        call    app_window_flush\n'
-     '        call    video_gpu_pump\n'
-     'end if\n'
-     '        jmp     .loop\n',
-     '        call    desktop_pump\n'
-     '        jmp     .loop\n', 'check'),
+     '        call    desktop_launch_pump\n',
+     '        ; window (click mode: publish the APP_RUNNING/APP_EXIT stages)\n'
+     '        mov     ecx, 1\n', 'check'),
     # task 125: the running indicator geometry is frozen; the private
     # api assertion fires on drift
     ('run-indicator-drift', 'kernel/desktop/api.inc',
@@ -1911,7 +1901,7 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             tree = Path(tmp)
             (tree / 'kernel').mkdir(parents=True)
             (tree / 'tests').mkdir(parents=True)
-            for mod in ('cpu', 'mm', 'irq', 'input', 'video', 'desktop'):
+            for mod in ('cpu', 'mm', 'irq', 'input', 'video', 'desktop', 'drivers'):
                 shutil.copytree(root / 'kernel' / mod, tree / 'kernel' / mod)
             shutil.copytree(root / 'tests' / 'stage2-desktop',
                             tree / 'tests' / 'stage2-desktop')

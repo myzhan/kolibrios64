@@ -1160,7 +1160,9 @@ def check_ownership(rep, img, root):
     rep.check('ownership.no_eoi_write_r13',
               d.find(lapic_write_r13(LAPIC_EOI, 0), at, end) < 0)
     hits = []
-    for path in sorted((root / 'kernel' / 'input').rglob('*')):
+    driver_paths = [root / 'kernel' / 'drivers' / path
+                    for path in ('input/i8042.inc', 'input/i8042-runtime.inc', 'platform/ioapic.inc')]
+    for path in sorted((root / 'kernel' / 'input').rglob('*')) + driver_paths:
         if path.suffix not in ('.asm', '.inc') or not path.is_file():
             continue
         text = path.read_text(encoding='utf-8')
@@ -1183,8 +1185,8 @@ def check_sources(rep, root):
     module = root / 'kernel' / 'input'
     files = sorted(p.name for p in module.glob('*'))
     rep.equal('source.file_set', files, [
-        'api.inc', 'data.inc', 'input.asm', 'ioapic.inc',
-        'keyboard.inc', 'mouse.inc', 'ps2.inc', 'selftest.inc'])
+        'api.inc', 'data.inc', 'input.asm', 'keyboard.inc', 'mouse.inc',
+        'pointer-config.inc', 'pointer-keys.inc', 'selftest.inc'])
 
     api = (module / 'api.inc').read_text(encoding='utf-8')
     rep.check('source.api_standalone',
@@ -1200,7 +1202,9 @@ def check_sources(rep, root):
     rep.check('source.data_no_uninitialised_reservation',
               not re.search(r"^\s*rb\b", data_text, re.M))
 
-    for path in sorted(module.glob('*')):
+    driver_paths = [root / 'kernel' / 'drivers' / path
+                    for path in ('input/i8042.inc', 'input/i8042-runtime.inc', 'platform/ioapic.inc')]
+    for path in sorted(module.glob('*')) + driver_paths:
         text = path.read_text(encoding='utf-8')
         rep.check('source.%s.no_tabs' % path.name, '\t' not in text)
         rep.check('source.%s.trailing_newline' % path.name, text.endswith('\n'))
@@ -1217,8 +1221,9 @@ def check_sources(rep, root):
               'if ~ defined INPUT_HOSTED' in agg)
     order = re.findall(r"^include\s+'([^']+)'", agg, re.M)
     rep.equal('source.include_order', order, [
-        'api.inc', 'ioapic.inc', 'ps2.inc', 'keyboard.inc',
-        'mouse.inc', 'selftest.inc', 'data.inc'])
+        'api.inc', '../drivers/platform/ioapic.inc', '../drivers/input/i8042.inc',
+        '../drivers/input/i8042-runtime.inc', 'pointer-keys.inc', '../../user/common/pointer-config.inc',
+        'pointer-config.inc', '../drivers/input/serial-mouse.inc', 'keyboard.inc', 'mouse.inc', 'selftest.inc', 'data.inc'])
 
 
 def check_position_independence(rep, asm_, root, out, low):
@@ -1287,7 +1292,7 @@ def check_position_independence(rep, asm_, root, out, low):
 FIXTURES = [
     # the bring-up RTE must carry mask = 1: a live pin at bring-up would
     # let firmware noise race the configuration
-    ('ioapic-rte-mask-removed', 'kernel/input/ioapic.inc',
+    ('ioapic-rte-mask-removed', 'kernel/drivers/platform/ioapic.inc',
      '        mov     ecx, INPUT_IOAPIC_IDX_KBD_LO\n'
      '        mov     edx, INPUT_RTE_KBD_MASKED\n'
      '        call    input_ioapic_write\n',
@@ -1299,11 +1304,11 @@ FIXTURES = [
      'INPUT_VEC_KEYBOARD  = 0x21', 'INPUT_VEC_KEYBOARD  = 0x22', 'assemble'),
     # the CCB must force the translation bit 6 on: dropping it from the
     # OR assembles fine, the byte gate must catch the weakened sequence
-    ('translation-bit-drift', 'kernel/input/ps2.inc',
+    ('translation-bit-drift', 'kernel/drivers/input/i8042.inc',
      '        or      eax, INPUT_CCB_SET\n',
      '        or      eax, INPUT_CCB_SET and not 0x40\n', 'check'),
     # the ACK protocol must accept 0xFA, nothing else
-    ('mouse-ack-missing', 'kernel/input/ps2.inc',
+    ('mouse-ack-missing', 'kernel/drivers/input/i8042.inc',
      '        cmp     eax, INPUT_MOUSE_ACK\n',
      '        cmp     eax, INPUT_MOUSE_RESET_OK\n', 'check'),
     # the keyboard dispatch branch may not disappear
@@ -1332,14 +1337,18 @@ FIXTURES = [
     # the polarities differ (keyboard jnz, mouse jz), so each guard is
     # pinned and fixture-broken separately: removing either one alone
     # must be caught, a shared pin could not prove both handlers
-    ('keyboard-aux-check-removed', 'kernel/input/keyboard.inc',
-     '        test    al, INPUT_PS2_STAT_AUX\n'
-     '        jnz     .out                    ; mouse byte: leave it for the mouse IRQ\n',
-     '', 'check'),
-    ('mouse-aux-check-removed', 'kernel/input/mouse.inc',
-     '        test    al, INPUT_PS2_STAT_AUX\n'
-     '        jz      .out                    ; keyboard byte: leave it for the kbd IRQ\n',
-     '', 'check'),
+    ('keyboard-aux-check-removed', 'kernel/drivers/input/i8042.inc',
+     '        else\n'
+     '                jnz     empty\n'
+     '        end if\n',
+     '        else\n'
+     '        end if\n', 'check'),
+    ('mouse-aux-check-removed', 'kernel/drivers/input/i8042.inc',
+     '        if auxiliary\n'
+     '                jz      empty\n'
+     '        else\n',
+     '        if auxiliary\n'
+     '        else\n', 'check'),
     # the Pause payload must never reach the modifier state machine:
     # disarming the swallow counter lets E1 1D set CTRL
     ('pause-e1-guard-disarmed', 'kernel/input/keyboard.inc',
@@ -1360,7 +1369,7 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             tree = Path(tmp)
             (tree / 'kernel').mkdir(parents=True)
             (tree / 'tests').mkdir(parents=True)
-            for mod in ('cpu', 'mm', 'irq', 'input'):
+            for mod in ('cpu', 'mm', 'irq', 'input', 'drivers'):
                 shutil.copytree(root / 'kernel' / mod, tree / 'kernel' / mod)
             shutil.copytree(root / 'tests' / 'stage2-input', tree / 'tests' / 'stage2-input')
             target = tree / rel

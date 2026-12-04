@@ -127,6 +127,34 @@ MM_USER_STACK_SIZE   = 0x4000           ; 16 KiB at [LIMIT-16K, LIMIT)
 MM_USER_PML4_SLOT    = 0                ; shared with the identity map
 MM_USER_PDPT_INDEX   = 4                ; empty slot of the identity PDPT
 MM_USER_TABLE_BUDGET = 3                ; 1 PD + 2 PT, frozen
+; A native process may also request RW/NX pages above its fixed stack.
+; Leave a full 2 MiB guard between the legacy layout and the heap. The
+; scheduler continues to switch one PDPT slot for the whole private space.
+if defined K64_RUNTIME
+        MM_NATIVE_HEAP_BASE = MM_USER_VA_LIMIT + 0x200000
+        MM_NATIVE_HEAP_LIMIT = MM_NATIVE_HEAP_BASE + 64*1024*1024
+        MM_NATIVE_SHARED_BASE = MM_NATIVE_HEAP_LIMIT
+        MM_NATIVE_SHARED_SLOTS = 16
+        MM_NATIVE_SHARED_LIMIT = MM_NATIVE_SHARED_BASE + MM_NATIVE_SHARED_SLOTS * MM_PAGE_SIZE
+        MM_NATIVE_LIBRARY_BASE = (MM_NATIVE_SHARED_LIMIT + 0x1fffff) and -0x200000
+        MM_NATIVE_LIBRARY_SLOTS = 4
+        MM_NATIVE_LIBRARY_SLOT_BYTES = 4 * MM_PAGE_SIZE
+        MM_NATIVE_LIBRARY_LIMIT = MM_NATIVE_LIBRARY_BASE + MM_NATIVE_LIBRARY_SLOTS * MM_NATIVE_LIBRARY_SLOT_BYTES
+        if ((MM_NATIVE_LIBRARY_LIMIT-1) shr 30) <> MM_USER_PDPT_INDEX
+                err 'native extensions cross the private PDPT slot'
+        end if
+end if
+
+; RAX initially holds the end of the fixed user domain, R10 is scratch.
+macro mm_native_range_limit cursor
+        if defined K64_RUNTIME
+                mov     r10,MM_NATIVE_HEAP_BASE
+                cmp     cursor,r10
+                mov     r10,MM_NATIVE_LIBRARY_LIMIT
+                cmovae  rax,r10
+        end if
+end macro
+
 
 if MM_USER_VA_BASE mod 0x200000 | MM_USER_VA_LIMIT mod 0x200000
         display "user VA domain bounds must be 2 MiB aligned", 13, 10
@@ -305,6 +333,7 @@ end if
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; UEFI memory map constants needed by the BootInfo parser
 
+MM_EFI_LOADER_DATA         = 2
 MM_EFI_CONVENTIONAL_MEMORY = 7
 MM_EFI_DESC_MIN_SIZE       = 40
 MM_MAP_MAX_SIZE            = 0x40000   ; 256 KiB, the contract limit

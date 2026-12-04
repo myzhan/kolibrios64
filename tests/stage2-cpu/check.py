@@ -2034,8 +2034,8 @@ def check_sources(rep, root):
 
     order = re.findall(r"^include\s+'([^']+)'", (module / 'cpu.asm').read_text(encoding='utf-8'), re.M)
     rep.equal('source.include_order', order, [
-        'api.inc', 'gdt_tss.inc', 'idt_traps.inc', 'syscall.inc', 'panic.inc',
-        'selftest.inc', 'data.inc'])
+        'api.inc', '../drivers/platform/pic8259.inc', 'gdt_tss.inc',
+        'idt_traps.inc', 'syscall.inc', 'panic.inc', 'selftest.inc', 'data.inc'])
 
 
 def check_position_independence(rep, asm_, root, out, low):
@@ -2340,6 +2340,7 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             tree = Path(tmp)
             (tree / 'kernel').mkdir(parents=True)
             shutil.copytree(root / 'kernel' / 'cpu', tree / 'kernel' / 'cpu')
+            shutil.copytree(root / 'kernel' / 'drivers', tree / 'kernel' / 'drivers')
             shutil.copytree(root / 'tests' / 'stage2-cpu', tree / 'tests' / 'stage2-cpu')
             target = tree / rel
             text = target.read_text(encoding='utf-8')

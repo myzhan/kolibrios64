@@ -38,7 +38,7 @@ fs_selftest:
         jne     fs_st_fail_bpb
         cmp     qword [fs_spf], FS_TEST_SPF
         jne     fs_st_fail_bpb
-        cmp     qword [fs_root_entries], FS_TEST_ROOT_ENTRIES
+        cmp     qword [fs_root_cluster], FS_TEST_ROOT_CLUSTER
         jne     fs_st_fail_bpb
         cmp     qword [fs_clusters], FS_TEST_CLUSTERS
         jne     fs_st_fail_bpb

@@ -1,0 +1,487 @@
+#!/usr/bin/env python3
+"""Exercise PCI Ethernet, ARP and IPv4 echo on an isolated QEMU link."""
+
+import argparse
+from pathlib import Path
+import runpy
+import shutil
+import socket
+import struct
+import subprocess
+import time
+from types import SimpleNamespace
+
+REPO = Path(__file__).resolve().parents[2]
+launcher = runpy.run_path(str(REPO / 'tools/run-qemu-debug.py'))
+runtime = runpy.run_path(str(Path(__file__).with_name('check-runtime.py')))
+GUEST_MAC = bytes.fromhex('525400123456')
+PEER_MAC = bytes.fromhex('525400aabb01')
+GUEST_IP = bytes((10, 0, 2, 15))
+PEER_IP = bytes((10, 0, 2, 2))
+DNS_IP = bytes((10, 0, 2, 3))
+ARP = b'\x08\x06'
+IPV4 = b'\x08\x00'
+
+
+def checksum(data):
+    if len(data) & 1:
+        data += b'\x00'
+    total = sum(struct.unpack(f'!{len(data) // 2}H', data))
+    while total >> 16:
+        total = (total & 0xffff) + (total >> 16)
+    return (~total) & 0xffff
+
+
+def arp_request(target=GUEST_IP):
+    return (b'\xff' * 6 + PEER_MAC + ARP + struct.pack('!HHBBH', 1, 0x800, 6, 4, 1)
+            + PEER_MAC + PEER_IP + b'\x00' * 6 + target)
+
+
+def echo_request(sequence, payload, flags=0, corrupt=False):
+    message = struct.pack('!BBHHH', 8, 0, 0, 0x2345, sequence) + payload
+    check = checksum(message) ^ int(corrupt)
+    message = message[:2] + struct.pack('!H', check) + message[4:]
+    header = (struct.pack('!BBHHHBBH', 0x45, 0, 20 + len(message), 0x3456,
+                          flags, 64, 1, 0) + PEER_IP + GUEST_IP)
+    header = header[:10] + struct.pack('!H', checksum(header)) + header[12:]
+    return GUEST_MAC + PEER_MAC + IPV4 + header + message
+
+
+NIC_NAMES = {'tulip': 'DEC 21143 Tulip', 'virtio-net-pci': 'VirtIO Ethernet', 'rtl8139': 'Realtek RTL8139C+', 'pcnet': 'AMD PCnet-PCI',
+             'ne2k_pci': 'Realtek RTL8029', 'e1000': 'Intel 8254x Ethernet',
+             'e1000-82544gc': 'Intel 8254x Ethernet', 'e1000-82545em': 'Intel 8254x Ethernet'}
+
+NIC_NAMES['virtio-net-pci-non-transitional'] = 'VirtIO Ethernet'
+NIC_NAMES['e1000e'] = 'Intel 82574L Ethernet'
+NIC_NAMES['igb'] = 'Intel 82576 Ethernet'
+NIC_NAMES.update(dict.fromkeys(('i82550', 'i82551', 'i82557a', 'i82557b', 'i82557c',
+                                'i82558a', 'i82558b', 'i82559a', 'i82559b', 'i82559c',
+                                'i82559er', 'i82562', 'i82801'), 'Intel PRO/100'))
+
+
+def packet_link(peer):
+    buffer = bytearray()
+
+    def send(frame):
+        peer.sendall(struct.pack('!I', len(frame)) + frame)
+
+    def frames(seconds):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            while len(buffer) >= 4:
+                size = struct.unpack_from('!I', buffer)[0]
+                if size > 65536:
+                    raise ValueError('QEMU socket frame exceeded its length limit')
+                if len(buffer) < size + 4:
+                    break
+                packet = bytes(buffer[4:size + 4])
+                del buffer[:size + 4]
+                yield packet
+            peer.settimeout(min(0.20, max(0.01, deadline - time.monotonic())))
+            try:
+                chunk = peer.recv(65536)
+            except socket.timeout:
+                continue
+            if not chunk:
+                raise ValueError('QEMU closed the NIC link')
+            buffer.extend(chunk)
+
+    return send, frames
+
+
+def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', listen=False, sntp=False, dhcp=False):
+    send, frames = packet_link(peer)
+    wanted = (PEER_MAC + GUEST_MAC + ARP + struct.pack('!HHBBH', 1, 0x800, 6, 4, 2)
+              + GUEST_MAC + GUEST_IP + PEER_MAC + PEER_IP)
+    begin = time.monotonic() + 10
+    while time.monotonic() < begin:
+        send(arp_request(bytes((10, 0, 2, 99))))
+        send(arp_request())
+        answers = [packet for packet in frames(0.4) if len(packet) >= 42 and packet[12:14] == ARP]
+        if any(packet[:42] != wanted for packet in answers):
+            raise ValueError('incorrect ARP reply or reply for another address')
+        if answers:
+            break
+    else:
+        raise ValueError('no ARP reply from the selected NIC')
+    print(f'PASS: {nic} receives and transmits ARP')
+
+    send(echo_request(1, b'bad-checksum', corrupt=True))
+    send(echo_request(2, b'fragment', flags=0x2000))
+    payload = b'odd-payload'
+    send(echo_request(3, payload, flags=0x4000))
+    found = False
+    for packet in frames(2):
+        if len(packet) < 42 or packet[12:14] != IPV4:
+            continue
+        length = struct.unpack_from('!H', packet, 16)[0]
+        if length > len(packet) - 14 or length < 28:
+            raise ValueError('invalid length on an IPv4 reply')
+        header, message = packet[14:34], packet[34:14 + length]
+        if packet[:12] != PEER_MAC + GUEST_MAC or header[12:20] != GUEST_IP + PEER_IP:
+            raise ValueError('IPv4 reply has incorrect endpoints')
+        if checksum(header) or checksum(message):
+            raise ValueError('IPv4 reply has an incorrect checksum')
+        if message[:2] != b'\x00\x00' or message[4:8] != struct.pack('!HH', 0x2345, 3):
+            raise ValueError('guest replied to corrupted or fragmented input')
+        if message[8:] != payload:
+            raise ValueError('ICMP reply payload differs')
+        found = True
+    if not found:
+        raise ValueError('no valid IPv4 echo reply')
+    print('PASS: IPv4 and odd-length ICMP checksums, echo payload, fragment and checksum rejection')
+
+    # Exercise ring boundary crossings, odd-length PIO and all four RTL8139 TX slots.
+    for seq in range(4, 36):
+        data = bytes((i + seq) % 256 for i in range(1459 + seq % 8))
+        send(echo_request(seq, data))
+        for packet in frames(2):
+            if (packet[:14] == PEER_MAC + GUEST_MAC + IPV4 and packet[34:36] == b'\0\0'
+                    and packet[38:42] == struct.pack('!HH', 0x2345, seq)):
+                if packet[42:42+len(data)] != data or checksum(packet[34:42+len(data)]):
+                    raise ValueError(f'{nic} corrupted echo {seq}')
+                break
+        else:
+            raise ValueError(f'{nic} lost echo {seq}')
+    print(f'PASS: {nic} sustained bidirectional near-MTU frames')
+
+    if dhcp:
+        check_dhcp = runpy.run_path(str(Path(__file__).with_name('dhcp-peer.py')))['check']
+        check_dhcp(art, send, frames, checksum, GUEST_MAC, PEER_MAC)
+        return
+    if sntp:
+        check_sntp = runpy.run_path(str(Path(__file__).with_name('sntp-peer.py')))['check']
+        check_sntp(art, send, frames, checksum, GUEST_MAC, PEER_MAC, GUEST_IP, PEER_IP, DNS_IP)
+        return
+    if listen:
+        check_server = runpy.run_path(str(Path(__file__).with_name('tcp-listen-peer.py')))['check']
+        check_server(art, send, frames, checksum, GUEST_MAC, PEER_MAC, GUEST_IP, PEER_IP)
+        return
+    if tcp:
+        check_tcp = runpy.run_path(str(Path(__file__).with_name('tcp-peer.py')))['check']
+        check_tcp(art, send, frames, checksum, GUEST_MAC, PEER_MAC, GUEST_IP, PEER_IP, DNS_IP)
+        if not (dns or tftp or config):
+            return
+    check_apps(art, send, frames, dns, tftp, config, nic)
+
+
+def check_apps(art, send, frames, dns, tftp, config, nic):
+    monitor = runtime['monitor']
+    mouse_x, mouse_y = 517, 387
+
+    def click(x, y):
+        nonlocal mouse_x, mouse_y
+        while (mouse_x, mouse_y) != (x, y):
+            dx = min(127, max(-127, x - mouse_x))
+            dy = min(127, max(-127, y - mouse_y))
+            monitor(art, f'mouse_move {dx} {dy}')
+            mouse_x += dx
+            mouse_y += dy
+            time.sleep(0.05)
+        for button in (1, 0):
+            monitor(art, f'mouse_button {button}')
+            time.sleep(0.18)
+
+    def keys(*names):
+        for name in names:
+            if 'invalid parameter' in monitor(art, f'sendkey {name} 30').lower():
+                raise ValueError(f'QEMU rejected {name}')
+            time.sleep(0.13)
+
+    def expect(name, x, y, value, ink='ade8f4'):
+        goal = runtime['glyph_line'](value, bytes.fromhex(ink), bytes.fromhex('182532'))
+        until = time.monotonic() + 15
+        while time.monotonic() < until:
+            image = runtime['logical_capture'](art, 'network-current.ppm')
+            if runtime['crop'](image, x, y, len(value) * 8, 16) == goal:
+                return
+            time.sleep(0.12)
+        raise ValueError(f'missing {value!r} in {name}')
+
+    click(32, 754)
+    click(100, 544)
+    click(300, 648)
+    click(500, 518)
+    expect('ping', 216, 240, 'Ping')
+    keys('ret')
+
+    answered = False
+    for packet in frames(2):
+        if len(packet) >= 42 and packet[12:14] == ARP and packet[38:42] == PEER_IP:
+            send(GUEST_MAC + PEER_MAC + ARP + struct.pack('!HHBBH', 1, 0x800, 6, 4, 2)
+                 + PEER_MAC + PEER_IP + GUEST_MAC + GUEST_IP)
+        elif len(packet) >= 50 and packet[12:14] == IPV4 and packet[34] == 8:
+            length = struct.unpack_from('!H', packet, 16)[0]
+            ip = packet[14:34]
+            icmp = packet[34:14 + length]
+            if packet[:12] != PEER_MAC + GUEST_MAC or ip[12:20] != GUEST_IP + PEER_IP:
+                raise ValueError('outbound ping has incorrect endpoints')
+            if checksum(ip) or checksum(icmp) or icmp[8:] != b'K64PING!':
+                raise ValueError('outbound ping has an incorrect checksum or payload')
+            reply = b'\x00' * 4 + icmp[4:]
+            reply = reply[:2] + struct.pack('!H', checksum(reply)) + reply[4:]
+            ip_reply = ip[:10] + b'\x00\x00' + PEER_IP + GUEST_IP
+            ip_reply = ip_reply[:10] + struct.pack('!H', checksum(ip_reply)) + ip_reply[12:]
+            send(GUEST_MAC + PEER_MAC + IPV4 + ip_reply + reply)
+            answered = True
+            break
+    if not answered:
+        raise ValueError('guest Ping sent no IPv4 echo')
+    expect('ping-reply', 216, 345, 'Echo reply:')
+    keys('delete', '1', '0', 'dot', '0', 'dot', '2', 'dot', '9', '9', 'ret')
+    expect('ping-timeout', 216, 345, 'Request timed out.')
+    keys('esc')
+
+    click(32, 754)
+    click(100, 544)
+    click(300, 726)
+    expect('netstat', 216, 240, 'Network status')
+    expect('netstat-device', 216, 271, NIC_NAMES[nic], 'e9edf2')
+    expect('netstat-mac', 397, 308, '52:54:00:12:34:56', 'e9edf2')
+    expect('netstat-ipv4', 397, 336, '10.0.2.15', 'e9edf2')
+    keys('esc')
+    print('PASS: menu Ping crafts echo traffic, reports reply and timeout, and Network status lists the NIC')
+    if not (dns or tftp or config):
+        return
+
+    click(32, 754)
+    click(100, 544)
+    click(300, 648)
+    click(500, 596)
+    expect('dns', 216, 240, 'DNS lookup')
+
+    def dns_query(labels, resolver=DNS_IP, next_hop=DNS_IP):
+        keys(*labels[0], 'dot', *labels[1], 'ret')
+        for packet in frames(2):
+            if len(packet) >= 42 and packet[12:14] == ARP and packet[38:42] == next_hop:
+                send(GUEST_MAC + PEER_MAC + ARP + struct.pack('!HHBBH', 1, 0x800, 6, 4, 2)
+                     + PEER_MAC + next_hop + GUEST_MAC + GUEST_IP)
+            elif len(packet) >= 54 and packet[12:14] == IPV4 and packet[23] == 17:
+                ip = packet[14:34]
+                src, dst, length, _ = struct.unpack_from('!HHHH', packet, 34)
+                udp = packet[34:34 + length]
+                question = b''.join(bytes((len(label),)) + label.encode() for label in labels)
+                question += b'\x00\x00\x01\x00\x01'
+                if dst != 53 or src < 49152 or ip[12:20] != GUEST_IP + resolver:
+                    raise ValueError('DNS query has incorrect endpoints')
+                if checksum(ip) or checksum(ip[12:20] + struct.pack('!BBH', 0, 17, length) + udp):
+                    raise ValueError('DNS query has an incorrect checksum')
+                if udp[10:20] != b'\x01\x00\x00\x01' + b'\x00' * 6 or udp[20:] != question:
+                    raise ValueError('incorrect DNS question')
+                return src, udp[8:10], question
+        raise ValueError('guest sent no DNS query')
+
+    def send_dns(port, payload, corrupt=False, resolver=DNS_IP):
+        length = 8 + len(payload)
+        header = (struct.pack('!BBHHHBBH', 0x45, 0, 20 + length, 0, 0, 64, 17, 0) + resolver + GUEST_IP)
+        header = header[:10] + struct.pack('!H', checksum(header)) + header[12:]
+        udp = struct.pack('!HHHH', 53, port, length, 0) + payload
+        check = checksum(resolver + GUEST_IP + struct.pack('!BBH', 0, 17, length) + udp) or 0xffff
+        check ^= int(corrupt)
+        udp = udp[:6] + struct.pack('!H', check) + udp[8:]
+        send(GUEST_MAC + PEER_MAC + IPV4 + header + udp)
+
+    port, transaction, question = dns_query(('example', 'test'))
+    header = transaction + struct.pack('!HHHHH', 0x8180, 1, 2, 0, 0)
+    answer = b''.join(b'\xc0\x0c' + struct.pack('!HHIH', 1, 1, 60, 4) + ip
+                      for ip in (bytes((192, 0, 2, 4)), bytes((198, 51, 100, 8))))
+    send_dns(port, header + question + answer, corrupt=True)
+    time.sleep(0.15)
+    send_dns(port, header + question + answer[:-1])
+    time.sleep(0.15)
+    send_dns(port, header + question + answer)
+    expect('dns-first-address', 220, 381, '192.0.2.4', 'e9edf2')
+    expect('dns-second-address', 220, 403, '198.51.100.8', 'e9edf2')
+    keys('delete')
+    port, transaction, question = dns_query(('missing', 'test'))
+    send_dns(port, transaction + struct.pack('!HHHHH', 0x8183, 1, 0, 0, 0) + question)
+    expect('dns-nxdomain', 216, 354, 'Host name not found.')
+    keys('esc')
+    print('PASS: UDP pseudo-header checksums, DNS compressed records, malformed reply rejection and NXDOMAIN')
+    if not (tftp or config):
+        return
+
+    click(32, 754)
+    click(100, 544)
+    click(300, 648)
+    click(500, 492)
+    expect('tftp', 216, 240, 'TFTP')
+    keys('tab', *'fixture', 'dot', *'bin', 'ret')
+
+    def tftp_packet(destination, matches):
+        for packet in frames(4):
+            if len(packet) >= 42 and packet[12:14] == ARP and packet[38:42] == PEER_IP:
+                send(GUEST_MAC + PEER_MAC + ARP + struct.pack('!HHBBH', 1, 0x800, 6, 4, 2)
+                     + PEER_MAC + PEER_IP + GUEST_MAC + GUEST_IP)
+                continue
+            if len(packet) < 42 or packet[12:14] != IPV4 or packet[23] != 17:
+                continue
+            ip = packet[14:34]
+            source_port, port, length, _ = struct.unpack_from('!HHHH', packet, 34)
+            udp = packet[34:34 + length]
+            if port != destination or not matches(udp[8:]):
+                continue
+            if ip[12:20] != GUEST_IP + PEER_IP or checksum(ip):
+                raise ValueError('incorrect TFTP IPv4 frame')
+            if checksum(ip[12:20] + struct.pack('!BBH', 0, 17, length) + udp):
+                raise ValueError('incorrect TFTP UDP checksum')
+            return source_port, udp[8:]
+        raise ValueError(f'expected TFTP packet to port {destination} was not sent')
+
+    def tftp_reply(source, port, opcode, block, data=b''):
+        payload = struct.pack('!HH', opcode, block) + data
+        length = 8 + len(payload)
+        ip = (struct.pack('!BBHHHBBH', 0x45, 0, 20 + length, 0, 0, 64, 17, 0) + PEER_IP + GUEST_IP)
+        ip = ip[:10] + struct.pack('!H', checksum(ip)) + ip[12:]
+        udp = struct.pack('!HHHH', source, port, length, 0) + payload
+        check = checksum(PEER_IP + GUEST_IP + struct.pack('!BBH', 0, 17, length) + udp) or 0xffff
+        send(GUEST_MAC + PEER_MAC + IPV4 + ip + udp[:6] + struct.pack('!H', check) + udp[8:])
+
+    def request(opcode):
+        wanted = struct.pack('!H', opcode) + b'fixture.bin\x00octet\x00'
+        return tftp_packet(69, lambda data: data == wanted)[0]
+
+    def ack(destination, block):
+        tftp_packet(destination, lambda data: data == struct.pack('!HH', 4, block))
+
+    first = bytes(range(256)) * 2
+    last = b'final data block'
+    client = request(1)
+    tftp_reply(41001, client, 3, 1, first)
+    ack(41001, 1)
+    tftp_reply(41001, client, 3, 1, first)
+    ack(41001, 1)
+    tftp_reply(41001, client, 3, 2, last)
+    ack(41001, 2)
+    expect('tftp-downloaded', 216, 433, 'Transfer complete.')
+
+    keys('f5', 'ret')
+    client = request(2)
+    tftp_reply(41002, client, 4, 0)
+
+    def upload_block(number, expected):
+        def matches(data):
+            if not data.startswith(struct.pack('!HH', 3, number)):
+                return False
+            if data[4:] != expected:
+                raise ValueError(f'upload block {number} differs from the local file')
+            return True
+        tftp_packet(41002, matches)
+
+    upload_block(1, first)
+    upload_block(1, first)  # suppress the first reply to exercise retransmission
+    tftp_reply(41002, client, 4, 1)
+    upload_block(2, last)
+    tftp_reply(41002, client, 4, 2)
+    expect('tftp-uploaded', 216, 433, 'Transfer complete.')
+
+    keys('f5', 'ret')
+    client = request(1)
+    tftp_reply(41003, client, 3, 1, b'Z' * 512)
+    ack(41003, 1)
+    keys('esc')
+    expect('tftp-aborted', 216, 433, 'Transfer cancelled.')
+    fat = runpy.run_path(str(REPO / 'tests/stage2-fs/fat32_model.py'))['Fat32']
+    volume = fat((art / 'disk.img').read_bytes())
+    if volume.read('/TRANSFER.BIN') != first + last:
+        raise ValueError('a duplicate block or cancelled transfer changed the FAT32 file')
+    keys('esc')
+    print('PASS: TFTP download and upload, negotiated transfer port, retries, duplicate blocks and rollback')
+    if not config:
+        return
+
+    click(32, 754)
+    click(100, 544)
+    click(300, 700)
+    expect('netcfg', 216, 240, 'Network devices')
+    keys('tab', 'delete', *'255', 'dot', '0', 'dot', *'255', 'dot', '0', 'f2')
+    expect('netcfg-invalid', 216, 502, 'Invalid address, mask, gateway or DNS.')
+    keys('f3')
+    click(440, 410)
+    keys('delete', *'192', 'dot', '0', 'dot', '2', 'dot', *'53', 'f2')
+    expect('netcfg-saved', 216, 502, 'Static settings applied.')
+    keys('esc')
+
+    click(32, 754)
+    click(100, 544)
+    click(300, 648)
+    click(500, 596)
+    expect('netcfg-resolver', 314, 262, '192.0.2.53', 'e9edf2')
+    remote_dns = bytes((192, 0, 2, 53))
+    port, transaction, question = dns_query(('routed', 'test'), remote_dns, PEER_IP)
+    send_dns(port, transaction + struct.pack('!HHHHH', 0x8180, 1, 1, 0, 0) + question
+             + b'\xc0\x0c' + struct.pack('!HHIH', 1, 1, 60, 4) + bytes((203, 0, 113, 5)),
+             resolver=remote_dns)
+    expect('netcfg-routed-dns', 220, 381, '203.0.113.5', 'e9edf2')
+    keys('esc')
+    print('PASS: network settings reject a noncontiguous mask, and DNS uses the new resolver through the gateway')
+
+
+def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='virtio-net-pci',
+          listen=False, sntp=False, dhcp=False, *, existing_disk=None, peer_check=None):
+    art.mkdir(parents=True, exist_ok=True)
+    disk = existing_disk if existing_disk is not None else art / 'disk.img'
+    if existing_disk is None:
+        if listen:
+            builder = runpy.run_path(str(REPO / 'tools/build-fat32-image.py'))
+            manifest = builder['load_manifest'](REPO / 'user/desktop-manifest.json')
+            manifest['/PROGRAMS/TCPSERVE.BIN'] = REPO / 'build/native-test/tcpserve.bin'
+            disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+        else:
+            shutil.copy2(REPO / 'build/fs-v1/disk-desktop.img', disk)
+    esp = launcher['make_esp'](str(art), str(bin_dir))
+    args = SimpleNamespace(qemu='qemu-system-x86_64', mem=128, cpu='qemu64,+popcnt',
+                           disk=str(disk), desktop=True, display='none')
+    with socket.socket() as host, (art / 'qemu.log').open('w') as log:
+        host.bind(('127.0.0.1', 0))
+        host.listen(1)
+        host.settimeout(25)
+        addr, port = host.getsockname()
+        argv = launcher['qemu_argv'](args, str(art), esp)
+        index = argv.index('-nic')
+        del argv[index:index + 2]
+        device = nic + (',disable-modern=on' if nic == 'virtio-net-pci' else '')
+        argv.extend(['-netdev', f'socket,id=knet,connect={addr}:{port}',
+                     '-device', device + ',netdev=knet,mac=52:54:00:12:34:56,romfile='])
+        proc = subprocess.Popen(argv, cwd=art, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            peer, _ = host.accept()
+            with peer:
+                serial = art / 'serial.log'
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    if serial.is_file() and 'K64-FOUNDATION-OK' in serial.read_text():
+                        break
+                    time.sleep(0.1)
+                else:
+                    raise ValueError('desktop did not boot')
+                if peer_check is not None:
+                    peer_check(peer, art)
+                else:
+                    check_link(peer, art, dns, tftp, config, tcp, nic, listen, sntp, dhcp)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            proc.wait(timeout=15)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('art_dir', type=Path)
+    parser.add_argument('--bin-dir', type=Path, required=True)
+    parser.add_argument('--nic', choices=NIC_NAMES, default='virtio-net-pci')
+    parser.add_argument('--dns', action='store_true', help='also test UDP and DNS lookup')
+    parser.add_argument('--tftp', action='store_true', help='also test DNS and TFTP transfers')
+    parser.add_argument('--config', action='store_true', help='also test DNS, TFTP and static network settings')
+    parser.add_argument('--tcp', action='store_true', help='exercise HTTP over a controlled IPv4/TCP peer')
+    parser.add_argument('--listen', action='store_true', help='exercise the native TCP listener')
+    parser.add_argument('--sntp', action='store_true', help='exercise the SNTP client and RTC adjustment')
+    parser.add_argument('--dhcp', action='store_true', help='exercise DHCP acquisition in Network devices')
+    args = parser.parse_args()
+    standalone = sum((args.listen, args.sntp, args.dhcp))
+    if standalone > 1 or (standalone and (args.tcp or args.dns or args.tftp or args.config)):
+        parser.error('--listen, --sntp and --dhcp each use a separate VM')
+    try:
+        check(args.art_dir.resolve(), args.bin_dir.resolve(), args.dns, args.tftp, args.config, args.tcp, args.nic, args.listen, args.sntp, args.dhcp)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f'FAIL: {error}\n')

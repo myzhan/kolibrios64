@@ -16,7 +16,7 @@
 ;; aligned inside this block on purpose: the device addresses them by
 ;; guest physical address through the loader identity map, so they must
 ;; be real image bytes in low RAM, never a BSS promise. The evidence
-;; buffers keep the LBA0 and LBA101 sectors for the host gdbstub audit.
+;; buffers keep the LBA0 and LBA1123 sectors for the host gdbstub audit.
 ;;
 
         align 4096
@@ -25,14 +25,7 @@ blk_data_start:
 ; driver state, all zero until blk_init succeeds
 blk_ready:              dq 0    ; 1 only after DRIVER_OK read back
 blk_backend:            dq 0    ; the blk_read seam, 0 = disarmed
-blk_iobase:             dq 0    ; measured legacy PIO BAR0 base
-blk_pci_addr:           dq 0    ; CF8 address of the found function
-blk_qnum:               dq 0    ; measured queue size, a power of two
-blk_capacity:           dq 0    ; config capacity in 512 B sectors
-blk_vring_phys:         dq 0    ; guest physical base of the vring
-blk_dma_phys:           dq 0    ; guest physical base of the bounce page
-blk_req_phys:           dq 0    ; guest physical base of the request page
-blk_last_used:          dq 0    ; driver side free running u16 consume idx
+include '../drivers/block/virtio-blk-state.inc'
 
 ; test hooks and evidence, zero in a production boot:
 ;  - blk_test_mask: which self test legs reported a failure;
@@ -46,17 +39,53 @@ blk_test_data_buf:      db BLK_SECTOR_SIZE dup 0
 ; self test scratch, 16 sectors so the 9 sector chunk legs fit
 blk_test_scratch:       db 16 * BLK_SECTOR_SIZE dup 0
 
-; the split virtqueue: desc table, avail ring, used ring padded to the
-; legacy 4096 align; 3 pages cover the worst layout at qnum 256
-        align 4096
-blk_vring:              db BLK_VRING_PAGES * BLK_PAGE_SIZE dup 0
+if defined K64_RUNTIME
+BLK_MAX_MEDIA = 6
+TMPDISK_COUNT = 10
+IMAGE_DISK_COUNT = 4
+IMAGE_MEDIUM_FIRST = BLK_MAX_MEDIA + TMPDISK_COUNT
+BLK_MEDIA_SLOTS = IMAGE_MEDIUM_FIRST + IMAGE_DISK_COUNT
+end if
+include '../drivers/block/virtio-blk-dma.inc'
 
-; the DMA bounce page, at most 8 sectors per request
-blk_dma:                db BLK_PAGE_SIZE dup 0
-
-; the request scratch page: 16 B header at +0, 1 B status at +16,
-; both device addressed through the identity map
-blk_req:                db BLK_PAGE_SIZE dup 0
+if defined K64_RUNTIME
+include '../drivers/block/ata-pio-state.inc'
+include '../drivers/block/ata-dma-state.inc'
+include '../drivers/block/ahci-state.inc'
+include '../drivers/block/sdhci-state.inc'
+blk_write_backend:      dq 0
+blk_ramdisk_base:       dq 0
+blk_ramdisk_bytes:      dq 0
+blk_ramdisk_generation: dq 0
+BLK_MEDIUM_READY = 0
+BLK_MEDIUM_READ = 8
+BLK_MEDIUM_WRITE = 16
+BLK_MEDIUM_CAPACITY = 24
+BLK_MEDIUM_READONLY = 32
+BLK_MEDIUM_ATA = 40
+BLK_MEDIUM_VIRTIO = BLK_MEDIUM_ATA + ata_device_end - ata_capacity
+BLK_MEDIUM_BYTES = BLK_MEDIUM_VIRTIO + blk_virtio_state_end - blk_iobase
+blk_media:              db BLK_MEDIA_SLOTS * BLK_MEDIUM_BYTES dup 0
+blk_active_medium:      dd 0
+align 8
+tmpdisk_roots:          dq TMPDISK_COUNT dup 0
+virtual at 0
+        image_map      dq ?     ; three levels indexed by logical host cluster
+        image_spc      dq ?     ; host sectors per cluster
+        image_host_vol dq ?
+        image_host_dev dq ?
+        image_entry    dq ?
+        image_offset   dq ?
+        image_first    dq ?
+        image_sectors  dq ?
+        image_parts    dd ?
+        image_ro       db ?
+        image_name     rb 128
+        align 8
+        IMAGE_DISK_BYTES = $
+end virtual
+image_disks:            db IMAGE_DISK_COUNT * IMAGE_DISK_BYTES dup 0
+end if
 
 ; tail padding, emitted as data so the file keeps every zero byte
         db (BLK_PAGE_SIZE - (($ - blk_data_start) and (BLK_PAGE_SIZE-1))) and (BLK_PAGE_SIZE-1) dup 0

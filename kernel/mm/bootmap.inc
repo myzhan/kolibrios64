@@ -531,11 +531,45 @@ mm_bootmap_build:
         test    rax, MM_BOOTINFO_FLAG_MAP
         jz      .invalid
 
-        ; features without an implementation must stay explicit zeros
+        ; Optional firmware tables live in the low physical mapping.
         mov     rdx, qword [rdi + MM_BOOTINFO.rsdp_addr]
+if defined K64_RUNTIME
+        test    rax, MM_BOOTINFO_FLAG_RSDP
+        jz      .no_rsdp
+        test    rdx, rdx
+        jz      .invalid
+        shr     rdx, 32
+.no_rsdp:
+        test    rdx, rdx
+        jnz     .invalid
+        test    rax, MM_BOOTINFO_FLAG_INITRAMFS
+        jnz     .initramfs
+end if
         or      rdx, qword [rdi + MM_BOOTINFO.initramfs_addr]
         or      rdx, qword [rdi + MM_BOOTINFO.initramfs_size]
         jnz     .invalid
+if defined K64_RUNTIME
+        jmp     .initramfs_done
+.initramfs:
+        mov     r8, [rdi + MM_BOOTINFO.initramfs_addr]
+        cmp     r8, 0x100000
+        jb      .invalid
+        test    r8d, MM_PAGE_SIZE - 1
+        jnz     .invalid
+        mov     r9, [rdi + MM_BOOTINFO.initramfs_size]
+        test    r9, r9
+        jz      .invalid
+        cmp     r9, K64_BOOT_RAMDISK_MAX
+        ja      .invalid
+        test    r9d, 511
+        jnz     .invalid
+        add     r9, r8
+        jc      .invalid
+        mov     rdx, MM_PHYS_LIMIT
+        cmp     r9, rdx
+        ja      .invalid
+.initramfs_done:
+end if
 
         ; the GOP block is conditional on the framebuffer flag
         test    rax, MM_BOOTINFO_FLAG_FRAMEBUFFER
@@ -694,6 +728,53 @@ mm_bootmap_build:
         test    eax, eax
         jnz     .done
 
+if defined K64_RUNTIME
+        mov     r8, [rdi + MM_BOOTINFO.initramfs_addr]
+        test    r8, r8
+        jz      .mark_memory
+        mov     r9, [rdi + MM_BOOTINFO.initramfs_size]
+        add     r9, r8
+        cmp     r8, [mm_boot_state + MM_BOOT_STATE.kernel_end]
+        jae     .check_map_overlap
+        cmp     r9, [mm_boot_state + MM_BOOT_STATE.kernel_start]
+        ja      .invalid
+.check_map_overlap:
+        mov     r10, [rdi + MM_BOOTINFO.memmap_addr]
+        mov     r11, [rdi + MM_BOOTINFO.memmap_size]
+        add     r11, r10
+        cmp     r8, r11
+        jae     .check_bootinfo_overlap
+        cmp     r9, r10
+        ja      .invalid
+.check_bootinfo_overlap:
+        lea     r10, [rdi + MM_BOOTINFO_SIZE]
+        cmp     r8, r10
+        jae     .pin_ramdisk
+        cmp     r9, rdi
+        ja      .invalid
+.pin_ramdisk:
+        ; The loader allocates contiguous EfiLoaderData pages.
+        mov     r10, [rdi + MM_BOOTINFO.memmap_addr]
+        mov     ecx, [rdi + MM_BOOTINFO.memmap_desc_count]
+        mov     edx, [rdi + MM_BOOTINFO.memmap_desc_size]
+.descriptor:
+        cmp     dword [r10 + MM_MEM_DESC.type], MM_EFI_LOADER_DATA
+        jne     .next_desc
+        mov     r11, [r10 + MM_MEM_DESC.phys_start]
+        cmp     r8, r11
+        jb      .next_desc
+        mov     rax, [r10 + MM_MEM_DESC.pages]
+        shl     rax, MM_PAGE_SHIFT
+        add     rax, r11
+        cmp     r9, rax
+        jbe     .mark_memory
+.next_desc:
+        add     r10, rdx
+        dec     ecx
+        jnz     .descriptor
+        jmp     .invalid
+.mark_memory:
+end if
         ; conventional WB memory becomes the allocatable set
         mov     rbx, qword [mm_boot_state + MM_BOOT_STATE.memmap_phys]
         mov     rbp, qword [mm_boot_state + MM_BOOT_STATE.desc_count]
@@ -721,6 +802,12 @@ mm_bootmap_build:
         and     rcx, -MM_PAGE_SIZE
         call    mm_pin_range
 
+if defined K64_RUNTIME
+        mov     rcx, [rdi + MM_BOOTINFO.initramfs_addr]
+        mov     rdx, [rdi + MM_BOOTINFO.initramfs_size]
+        add     rdx, rcx
+        call    mm_pin_range
+end if
         ; and the page tables the current CR3 can still reach
         mov     rcx, qword [mm_boot_state + MM_BOOT_STATE.cr3_phys]
         call    mm_pin_tables

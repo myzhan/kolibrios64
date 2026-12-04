@@ -86,7 +86,50 @@ desktop_menu_save:            dd (DESKTOP_MENU_W * DESKTOP_MENU_ACTIVE_H) dup 0
 ; tail padding, emitted as data so the file keeps every zero byte
         db (DESKTOP_PAGE_SIZE - (($ - desktop_data_start) and (DESKTOP_PAGE_SIZE - 1))) and (DESKTOP_PAGE_SIZE - 1) dup 0
 if defined K64_RUNTIME
-desktop_echo_text:            db (DESKTOP_ECHO_ROWS * (DESKTOP_ECHO_COLS + 1)) dup 0
+        align 8
+desktop_notices: rb NOTICE_SLOTS * NOTICE_BYTES
+desktop_notice_scratch: rb NOTICE_BYTES
+desktop_notice_request: rb NOTICE_REQ_TEXT + NOTICE_TEXT_MAX
+desktop_notice_serial: rq 1
+classic_unavailable:   dq 0
+classic_last_shortcut: dq 0
+classic_shortcut_tick: dq 0
+classic_clock_next:    dq 0
+classic_clock_minute:  dd -1
+classic_clock_text:    db '00:00', 0
+        align 4
+classic_page:          dd 0
+classic_depth:         dd 0
+classic_hover_point:   dd -1
+classic_parents:       dd CLASSIC_MENU_PANELS - 1 dup 0
+align 8
+classic_selection:     dq CLASSIC_MENU_PANELS dup 0
+align 8
+desktop_saver_interval dq 0
+desktop_saver_deadline dq 0
+desktop_saver_last     dq 0
+desktop_saver_pid      dq 0
+desktop_saver_program  db FS_PATH_MAX dup 0
+desktop_saver_text     db 4097 dup 0
+align 8
+include '../drivers/audio/state.inc'
+desktop_background_buffer dq 0
+desktop_background_active db 0
+align 4
+desktop_background_header dd BACKGROUND_HEADER_BYTES / 4 dup 0
+align 8
+desktop_hotkey_table dd HOTKEY_MAGIC, HOTKEY_LIMIT
+        db HOTKEY_TABLE_BYTES - 8 dup 0
+desktop_hotkey_stage db HOTKEY_TABLE_BYTES + 1 dup 0
+align 8
+desktop_hotkey_owner dq 0
+desktop_hotkey_captured dd 0
+desktop_hotkey_mods dd 0
+desktop_hotkey_read dd 0
+desktop_hotkey_write dd 0
+desktop_hotkey_capture_mode db 0
+desktop_hotkey_queue db HOTKEY_QUEUE_SIZE dup 0
+desktop_hotkey_down db HOTKEY_KEY_COUNT dup 0
         db (DESKTOP_PAGE_SIZE - (($ - desktop_data_start) and (DESKTOP_PAGE_SIZE - 1))) and (DESKTOP_PAGE_SIZE - 1) dup 0
 end if
 desktop_data_end:
@@ -178,11 +221,7 @@ end if
 if desktop_menu_save - desktop_data_start <> DESKTOP_DATA_OFF_MENU_SAVE
         err 'the DESKTOP v2 menu save must own data page 2'
 end if
-if defined K64_RUNTIME
-        if desktop_echo_text - desktop_menu_save < DESKTOP_MENU_W * DESKTOP_MENU_ACTIVE_H * 4
-                err 'runtime echo storage overlaps the menu backing buffer'
-        end if
-else if desktop_data_end - desktop_data_start <> DESKTOP_DATA_PAGES * DESKTOP_PAGE_SIZE
+if ~ defined K64_RUNTIME & desktop_data_end - desktop_data_start <> DESKTOP_DATA_PAGES * DESKTOP_PAGE_SIZE
         err 'the DESKTOP v2 data region is exactly 8 pages'
 end if
 if desktop_data_end <= desktop_data_start

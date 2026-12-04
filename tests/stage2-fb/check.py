@@ -977,7 +977,7 @@ def check_reloc(chk, images, mans):
 # ------------------------------------------------------------------
 # section 5: negative fixtures, a weakened module must be caught
 # ------------------------------------------------------------------
-# Each fixture copies kernel/video, kernel/mm and tests/stage2-fb into
+# Each fixture copies the video, driver and memory modules into
 # a sandbox, applies one single site mutation and re-runs this checker
 # against the sandbox. The detection comes from the static assertions
 # of sections 1-2: every mutated clause is pinned there and must FAIL
@@ -991,10 +991,10 @@ FIXTURES = [
      '        call    video_clip_rect\n'
      '        test    eax, eax\n'
      '        jz      .clipped\n'
-     '        mov     r13, rcx                ; x\n',
+     '        mov     r13, rcx',
      '        cmp     dword [video_fb_state + VIDEO_FB_STATE.ready], 0\n'
      '        je      .notready\n'
-     '        mov     r13, rcx                ; x\n'),
+     '        mov     r13, rcx'),
     # the putpixel row offset uses width instead of stride = pitch * 4
     ('pitch-as-width', 'kernel/video/draw.inc',
      '        mov     eax, dword [video_fb_state + VIDEO_FB_STATE.stride]\n'
@@ -1014,13 +1014,14 @@ FIXTURES = [
      '        imul    eax, VIDEO_FONT_STRIDE\n',
      '        imul    eax, 9\n'),
     # the format gate is gone: RGBX/BitMask/BltOnly slip through
-    ('format-check-removed', 'kernel/video/fb.inc',
-     '        cmp     r11d, VIDEO_FMT_BGRX\n'
-     '        jne     .notsup\n',
-     ''),
+    ('format-check-removed', 'kernel/drivers/video/gop-framebuffer.inc',
+     'else\n'
+     '        jne     .notsup\n'
+     'end if\n',
+     'end if\n'),
     # the mapping bound is gone: an oversized framebuffer maps past the
     # FB window into the LAPIC MMIO region
-    ('map-bound-removed', 'kernel/video/fb.inc',
+    ('map-bound-removed', 'kernel/drivers/video/gop-framebuffer.inc',
      '        cmp     r15, VIDEO_FB_MAX_PAGES\n'
      '        ja      .notsup\n',
      ''),
@@ -1036,7 +1037,7 @@ FIXTURES = [
      '        dd      VIDEO_ST_BAR1\n'),
     # task-85: the size window guard is gone, a size near 2^64 wraps
     # the round up to 0 pages and ready publishes over unmapped VAs
-    ('size-wrap-unguarded', 'kernel/video/fb.inc',
+    ('size-wrap-unguarded', 'kernel/drivers/video/gop-framebuffer.inc',
      '        cmp     r14, VIDEO_FB_MAX_SIZE\n'
      '        ja      .notsup\n',
      ''),
@@ -1076,7 +1077,7 @@ FIXTURES = [
      '        mov     rdi, r12\n'),
     # task-85: the mapping fault passes the raw MM status through again,
     # MM_ENOTSUP would reach foundation as a non-fatal geometry skip
-    ('map-fail-passthrough', 'kernel/video/fb.inc',
+    ('map-fail-passthrough', 'kernel/drivers/video/gop-framebuffer.inc',
      '        jnz     .map_fail',
      '        jnz     .done'),
     # task-108: the renderer walks the bitmap MSB-first again, every
@@ -1095,7 +1096,7 @@ FIXTURES = [
      '        shl     r9b, 1\n'),
     # the post-map geometry reload is gone: the published width/height/
     # pitch/format are whatever vmm_map_mmio left in caller-saved r8..r11
-    ('stale-geometry', 'kernel/video/fb.inc',
+    ('stale-geometry', 'kernel/drivers/video/gop-framebuffer.inc',
      '        ; r12 still holds before anything is published\n'
      '        mov     r8d, dword [r12 + VIDEO_BOOTINFO.gop_width]\n'
      '        mov     r9d, dword [r12 + VIDEO_BOOTINFO.gop_height]\n'
@@ -1115,6 +1116,7 @@ def run_fixtures(chk, root):
             tree = Path(tmp)
             (tree / 'kernel').mkdir(parents=True)
             shutil.copytree(root / 'kernel' / 'video', tree / 'kernel' / 'video')
+            shutil.copytree(root / 'kernel' / 'drivers', tree / 'kernel' / 'drivers')
             shutil.copytree(root / 'kernel' / 'mm', tree / 'kernel' / 'mm')
             shutil.copytree(root / 'tests' / 'stage2-fb',
                             tree / 'tests' / 'stage2-fb',

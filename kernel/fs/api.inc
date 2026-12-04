@@ -5,16 +5,16 @@
 ;;                                                              ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;; FS-v1 M2 read-only FAT16: the private copy of the shared handover
+;; FS-v1 M2 read-only FAT32: the private copy of the shared handover
 ;; contract plus the frozen FS-v1 fs contract, task 132.
 ;;
 ;; The shared values are duplicated here with the FS_ prefix exactly
 ;; like BLK_: the assembly time checks keep the local copy self
 ;; consistent, core/contracts.inc proves the copies agree and the
 ;; stage2-fs gate compares everything against hand written expectations
-;; and the independent oracle tests/stage2-fs/fat16_model.py.
+;; and the independent oracle tests/stage2-fs/fat32_model.py.
 ;;
-;; The module is a single read-only FAT16 mount over blk_read (8.3 short
+;; The module is a single read-only FAT32 mount over blk_read (8.3 short
 ;; names only, no LFN, no write path of any kind). It calls nothing
 ;; outside its own files except blk_read and the CPU console for the
 ;; self test failure report; it never panics and never executes STI.
@@ -34,6 +34,9 @@
 ;;   fs_stat(rcx=path, rdx=out64)      -> eax 0, size qword@0, attr dword@8
 ;;   fs_readdir(ecx=fd, rdx=buf, r8=len)-> eax 0, edx = bytes of 32B entries
 ;;   fs_init()                         -> eax 0, mounts LBA0 of the blk
+if defined K64_RUNTIME
+include '../../user/common/dirent.inc'
+end if
 ;;   fs_selftest()                     -> eax 0, or EIO with rdx = leg mask
 ;;
 
@@ -86,10 +89,16 @@ FS_BPB_BPS          = 11        ; u16 bytes per sector
 FS_BPB_SPC          = 13        ; u8 sectors per cluster
 FS_BPB_RESERVED     = 14        ; u16 reserved sectors
 FS_BPB_NFATS        = 16        ; u8 FAT copies
-FS_BPB_ROOT_ENTRIES = 17        ; u16 fixed root entry count
-FS_BPB_TOTAL16      = 19        ; u16 total sectors (small images)
-FS_BPB_SPF          = 22        ; u16 sectors per FAT, nonzero on FAT16
-FS_BPB_TOTAL32      = 32        ; u32 total sectors (large images)
+FS_BPB_ROOT_ENTRIES = 17        ; u16, must be zero on FAT32
+FS_BPB_TOTAL16      = 19        ; u16, must be zero on FAT32
+FS_BPB_SPF_LEGACY   = 22        ; u16, must be zero on FAT32
+FS_BPB_SPF          = 36        ; u32 sectors per FAT
+FS_BPB_EXT_FLAGS    = 40        ; u16 FAT mirroring and active FAT
+FS_BPB_VERSION      = 42        ; u16, this driver supports 0.0
+FS_BPB_ROOT_CLUSTER = 44        ; u32 first root directory cluster
+FS_BPB_INFO_SECTOR  = 48        ; u16 FSInfo sector relative to volume
+FS_BPB_BACKUP_BOOT  = 50        ; u16 backup boot sector relative to volume
+FS_BPB_TOTAL32      = 32        ; u32 total sectors
 FS_BPB_SIG          = 510       ; u16 0xAA55
 FS_BPB_SIG_VALUE    = 0xAA55
 
@@ -101,26 +110,27 @@ if FS_BPB_RESERVED >= FS_BPB_NFATS | FS_BPB_NFATS >= FS_BPB_ROOT_ENTRIES
         display "BPB offset map out of order", 13, 10
         err
 end if
-if FS_BPB_ROOT_ENTRIES >= FS_BPB_TOTAL16 | FS_BPB_TOTAL16 >= FS_BPB_SPF
+if FS_BPB_ROOT_ENTRIES >= FS_BPB_TOTAL16 | FS_BPB_TOTAL16 >= FS_BPB_SPF_LEGACY
         display "BPB offset map out of order", 13, 10
         err
 end if
-if FS_BPB_SPF >= FS_BPB_TOTAL32 | FS_BPB_TOTAL32 >= FS_BPB_SIG
+if FS_BPB_SPF_LEGACY >= FS_BPB_TOTAL32 | FS_BPB_ROOT_CLUSTER >= FS_BPB_SIG
         display "BPB offset map out of order", 13, 10
         err
 end if
 
-; FAT16 cluster count range and chain markers
-FS_FAT16_MIN_CLUSTERS = 4085
-FS_FAT16_MAX_CLUSTERS = 65524
-FS_FAT16_BAD          = 0xFFF7
-FS_FAT16_EOC_MIN      = 0xFFF8  ; any entry >= this ends the chain
+; FAT32 cluster count range and chain markers
+FS_FAT32_MIN_CLUSTERS = 65525
+FS_FAT32_MAX_CLUSTERS = 0x0ffffff5
+FS_FAT32_BAD          = 0x0ffffff7
+FS_FAT32_MASK         = 0x0fffffff
+FS_FAT32_EOC_MIN      = 0x0ffffff8  ; any entry >= this ends the chain
 
-if FS_FAT16_MIN_CLUSTERS >= FS_FAT16_MAX_CLUSTERS
-        display "FAT16 cluster range inverted", 13, 10
+if FS_FAT32_MIN_CLUSTERS >= FS_FAT32_MAX_CLUSTERS
+        display "FAT32 cluster range inverted", 13, 10
         err
 end if
-if FS_FAT16_BAD >= FS_FAT16_EOC_MIN
+if FS_FAT32_BAD >= FS_FAT32_EOC_MIN
         display "bad cluster marker inside the EOC range", 13, 10
         err
 end if
@@ -164,10 +174,10 @@ if FS_COMP_MAX <> 8 + 1 + 3
         err
 end if
 
-; the whole first FAT is cached at init: spf above this is an init EIO
-FS_FAT_CACHE_SECTORS = 32
-if FS_FAT_CACHE_SECTORS * FS_SECTOR_SIZE <> 4 * FS_PAGE_SIZE
-        display "FAT cache is not four whole pages", 13, 10
+; the diagnostic build preloads the selected FAT and rejects larger FATs
+FS_FAT_CACHE_SECTORS = 1024
+if (FS_FAT_CACHE_SECTORS * FS_SECTOR_SIZE) mod FS_PAGE_SIZE
+        display "diagnostic FAT cache is not page aligned", 13, 10
         err
 end if
 
@@ -198,10 +208,10 @@ if FS_DIRENT_SIZE and (FS_DIRENT_SIZE - 1)
 end if
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-; self test evidence, frozen against build/fs-v1/disk.img (8 MiB FAT16,
-; sha256 e9e83dad3f6d5193ac15c7a35834cc5190ca34e978b537d80be9fa9beb7bc42b)
+; self test evidence, frozen against build/fs-v1/disk.img (34 MiB FAT32,
+; sha256 782754247ae09745afa98c98c3e3c81283c5288cd0f43d596758577128b4fe16)
 ; and the --manifest BIG.BIN image (same geometry, one 9 cluster file,
-; sha256 a810280509cd05f67dce37dc46e67cbfeb2e9432b73a105108f9a2d298500543)
+; sha256 237f7f4d713e104e3d488daecbdfdfc8732e13564d90efddd6edc96b21b47c7d)
 
 FS_TEST_IBM_SIZE    = 132
 FS_TEST_TETRIS_SIZE = 494
@@ -209,16 +219,16 @@ FS_TEST_BIG_SIZE    = 8229      ; 8 * 1024 + 37, nine clusters
 FS_TEST_ROM_PREFIX  = 0x08610C602AA2E000        ; IBM.CH8 first 8 bytes
 FS_TEST_BIG_PREFIX  = 0x342D261F18110A03        ; ((i*7+3)&0xFF), i=0..7
 
-FS_TEST_SPC          = 2
-FS_TEST_RESERVED     = 1
+FS_TEST_SPC          = 1
+FS_TEST_RESERVED     = 32
 FS_TEST_NFATS        = 2
-FS_TEST_SPF          = 32
-FS_TEST_ROOT_ENTRIES = 512
-FS_TEST_CLUSTERS     = 8143
-FS_TEST_TOTAL        = 16384
-FS_TEST_FAT_LBA      = 1
-FS_TEST_ROOT_LBA     = 65
-FS_TEST_DATA_LBA     = 97
+FS_TEST_SPF          = 544
+FS_TEST_ROOT_CLUSTER = 2
+FS_TEST_CLUSTERS     = 68512
+FS_TEST_TOTAL        = 69632
+FS_TEST_FAT_LBA      = 32
+FS_TEST_ROOT_LBA     = 1120
+FS_TEST_DATA_LBA     = 1120
 
 if FS_TEST_FAT_LBA <> FS_TEST_RESERVED
         display "frozen FAT LBA disagrees with the reserved count", 13, 10
@@ -228,7 +238,7 @@ if FS_TEST_ROOT_LBA <> FS_TEST_RESERVED + FS_TEST_NFATS * FS_TEST_SPF
         display "frozen root LBA disagrees with the FAT area", 13, 10
         err
 end if
-if FS_TEST_DATA_LBA <> FS_TEST_ROOT_LBA + FS_TEST_ROOT_ENTRIES * FS_ENTRY_SIZE / FS_SECTOR_SIZE
+if FS_TEST_DATA_LBA <> FS_TEST_ROOT_LBA
         display "frozen data LBA disagrees with the root area", 13, 10
         err
 end if

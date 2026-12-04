@@ -1,0 +1,263 @@
+; Clipboard entries own a forward chain of resident pages. Calls run on the
+; single CPU with interrupts disabled, like the process mailbox.
+CLIP_PAGE_BYTES = MM_PAGE_SIZE - 8
+virtual at 0
+        clip_page dq ?
+        clip_size dd ?
+        clip_type dd ?
+        CLIP_SLOT_SIZE = $
+end virtual
+
+app_h_clipboard:
+        app_enter
+        mov     r12, rcx
+        mov     eax, [r12 + CPU_FRAME_RDI]
+        cmp     eax, SYSTEM_CLIP_COUNT
+        je      .count
+        cmp     eax, SYSTEM_CLIP_SLICE
+        je      .slice
+        cmp     eax, SYSTEM_CLIP_READ
+        je      .read
+        cmp     eax, SYSTEM_CLIP_PUSH
+        je      .push
+        cmp     eax, SYSTEM_CLIP_POP
+        je      .pop
+        call    app_clipboard_clear
+        jmp     .out
+.count:
+        mov     eax, [app_clip_count]
+        mov     rdx, [app_clip_revision]
+        jmp     .with_metadata
+.slice:
+        mov     r9,[r12+CPU_FRAME_R8]
+        test    r9,r9
+        jns     .get
+        mov     rax,APP_EINVAL
+        jmp     .out
+.read:
+        mov     r9,-1
+.get:
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        mov     rdx, [r12 + CPU_FRAME_RDX]
+        mov     r8, [r12 + CPU_FRAME_R10]
+        call    app_clipboard_get
+.with_metadata:
+        test    rax, rax
+        js      .out
+        mov     [r12 + CPU_FRAME_RDX], rdx
+        jmp     .out
+.push:
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        mov     rdx, [r12 + CPU_FRAME_RDX]
+        mov     r8, [r12 + CPU_FRAME_R10]
+        call    app_clipboard_push
+        jmp     .out
+.pop:
+        call    app_clipboard_pop
+.out:
+        app_leave
+        ret
+
+; RCX user source, RDX length, R8 item type. Publish only after copying.
+app_clipboard_push:
+        app_enter
+        mov     eax,CLIPBOARD_MAX_BYTES
+        cmp     r8,CLIPBOARD_IMAGE
+        jne     .limit
+        mov     eax,CLIPBOARD_MAX_IMAGE_BYTES
+.limit:
+        test    rdx,rdx
+        jz      .invalid
+        cmp     rdx,rax
+        ja      .invalid
+        cmp     r8,CLIPBOARD_RAW
+        ja      .invalid
+        cmp     dword [app_clip_count],CLIPBOARD_MAX_ITEMS
+        jae     .full
+        mov     r12,rcx                 ; user cursor
+        mov     r13,rdx                 ; bytes remaining
+        mov     r14d,r8d
+        xor     r8d,r8d
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        mov     ecx,[app_clip_count]
+        imul    ecx,CLIP_SLOT_SIZE
+        lea     rbp,[app_clip_slots+rcx]
+        mov     [rbp+clip_size],r13d
+        mov     [rbp+clip_type],r14d
+        lea     r15,[rbp+clip_page]     ; location to publish the next link
+        mov     qword [r15],0
+.page:
+        call    pmm_alloc_page
+        test    eax,eax
+        jnz     .exhausted
+        mov     [r15],rdx
+        mov     r15,rdx
+        mov     qword [r15],0
+        add     rdx,8
+        mov     ebx,CLIP_PAGE_BYTES
+        cmp     r13,rbx
+        cmovb   rbx,r13
+        mov     rcx,r12
+        mov     r8,rbx
+        call    app_copy_from_user
+        test    eax,eax
+        jnz     .release
+        add     r12,rbx
+        sub     r13,rbx
+        jnz     .page
+        inc     dword [app_clip_count]
+        inc     qword [app_clip_revision]
+        jmp     .out
+.exhausted:
+        mov     eax,APP_ENOMEM
+.release:
+        mov     ebx,eax
+        mov     rcx,[rbp+clip_page]
+        call    app_clip_free_chain
+        mov     eax,ebx
+        jmp     .signed
+.invalid:
+        mov     eax, APP_EINVAL
+        jmp     .signed
+.full:
+        mov     eax, APP_ENOMEM
+.signed:
+        cdqe
+.out:
+        app_leave
+        ret
+
+; RCX index, RDX user destination, R8 capacity. RDX=0/R8=0 queries metadata.
+app_clipboard_read:
+        mov     r9,-1
+; R9=-1 requests the complete entry. A slice returns at most R8 bytes.
+app_clipboard_get:
+        app_enter
+        mov     eax,[app_clip_count]
+        cmp     rcx,rax
+        jae     .missing
+        imul    ecx,CLIP_SLOT_SIZE
+        lea     rbp,[app_clip_slots+rcx]
+        mov     r13d,[rbp+clip_size]
+        mov     r14,rdx
+        mov     r15,[rbp+clip_page]
+        mov     rdi,r9
+        cmp     rdi,-1
+        jne     .slice
+        mov     rax,rdx
+        or      rax,r8
+        jz      .result
+        cmp     r8,r13
+        jb      .overflow
+        xor     edi,edi
+        jmp     .range
+.slice:
+        cmp     rdi,r13
+        ja      .invalid
+        sub     r13,rdi
+        cmp     r13,r8
+        cmova   r13,r8
+        test    r13,r13
+        jz      .result
+.range:
+        mov     rcx,r14
+        mov     rdx,r13
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        mov     r12,r13
+.skip:
+        cmp     rdi,CLIP_PAGE_BYTES
+        jb      .copy
+        sub     rdi,CLIP_PAGE_BYTES
+        mov     r15,[r15]
+        jmp     .skip
+.copy:
+        mov     ebx,CLIP_PAGE_BYTES
+        sub     rbx,rdi
+        cmp     rbx,r12
+        cmova   rbx,r12
+        lea     rdx,[r15+rdi+8]
+        mov     rcx,r14
+        mov     r8,rbx
+        call    fsys_copy_to_user
+        test    eax,eax
+        jnz     .signed
+        xor     edi,edi
+        mov     r15,[r15]
+        add     r14,rbx
+        sub     r12,rbx
+        jnz     .copy
+.result:
+        mov     eax,r13d
+        mov     edx,[rbp+clip_type]
+        jmp     .out
+.invalid:
+        mov     eax,APP_EINVAL
+        jmp     .signed
+.missing:
+        mov     eax, APP_ENOENT
+        jmp     .signed
+.overflow:
+        mov     eax, FS_EOVERFLOW
+.signed:
+        cdqe
+.out:
+        app_leave
+        ret
+
+app_clipboard_pop:
+        app_enter
+        mov     ebx, [app_clip_count]
+        test    ebx, ebx
+        jz      .missing
+        dec     ebx
+        imul    eax, ebx, CLIP_SLOT_SIZE
+        mov     rcx, [app_clip_slots + rax + clip_page]
+        call    app_clip_free_chain
+        test    eax, eax
+        jnz     .fault
+        mov     [app_clip_count], ebx
+        inc     qword [app_clip_revision]
+        jmp     .out
+.missing:
+        mov     rax, APP_ENOENT
+        jmp     .out
+.fault:
+        mov     rax, APP_EIO
+.out:
+        app_leave
+        ret
+
+app_clipboard_clear:
+        app_enter
+.next:
+        xor     eax, eax
+        cmp     dword [app_clip_count], 0
+        je      .out
+        call    app_clipboard_pop
+        test    eax, eax
+        jz      .next
+.out:
+        app_leave
+        ret
+
+; RCX=head. The next link must be read before PMM returns the page.
+app_clip_free_chain:
+        app_enter
+        xor     eax,eax
+.next:
+        test    rcx,rcx
+        jz      .out
+        mov     rbx,[rcx]
+        call    pmm_free_page
+        test    eax,eax
+        jnz     .out
+        mov     rcx,rbx
+        jmp     .next
+.out:
+        app_leave
+        ret

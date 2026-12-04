@@ -3,8 +3,8 @@
 #
 # The 64-bit sources load the native fasm2 macro headers, see
 # kernel/fasm2_compat.inc, so the fasm2 checkout next to this repository is
-# required. This script only assembles the two artifacts: it never touches
-# image/ and never starts QEMU, the boot test is a separate step.
+# required. This script builds the loader, kernel, applications and
+# FAT32 images. Booting QEMU is a separate step.
 #
 # Environment:
 #   FASMG      fasm2 host executable, overrides the default location
@@ -22,17 +22,20 @@
 # When no usable host exists at <fasm2>/build/fasm2-bootstrap/fasmg-macos-x64,
 # the official <fasm2>/tools/bootstrap-macos.sh is called to create one. The
 # bootstrap builds into <fasm2>/build/fasm2-bootstrap, never into OUTDIR, so the
-# kernel build tree only ever receives the two artifacts below.
+# kernel build tree receives the artifacts below.
 #
 # Artifacts:
 #   $OUTDIR/BOOTX64.EFI   PE32+ EFI application, machine 0x8664, subsystem 10
 #   $OUTDIR/KERNEL64.BIN  flat binary linked at VIRT_KERNEL_BASE
+#   $OUTDIR/KolibriOS64.img  desktop boot image for QEMU and Ventoy (x86-64 UEFI)
+#   --no-image skips packaging for development. --ventoy remains accepted.
 
 set -eu
 
-# Print the usage block above.
 usage() {
-        sed -n '2,28p' "$0"
+        printf '%s\n' 'Usage: build_fasm2.sh [--no-image | --ventoy]' \
+                'Builds build/fasm2/KolibriOS64.img by default.' \
+                'Use --no-image to build intermediate files only.'
 }
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -76,8 +79,12 @@ abspath_or_name() {
 fasm2_dir=$(normalise "${FASM2_DIR:-$root/../fasm2}")
 outdir=$(normalise "${OUTDIR:-$root/build/fasm2}")
 
+package_image=1
+ventoy_requested=0
 for arg in "$@"; do
         case $arg in
+                --ventoy) ventoy_requested=1; package_image=1 ;;
+                --no-image) package_image=0 ;;
                 -h|--help)
                         usage
                         exit 0
@@ -88,6 +95,11 @@ for arg in "$@"; do
                         ;;
         esac
 done
+
+if [ "$ventoy_requested" = 1 ] && [ "$package_image" = 1 ] && [ "${K64_SMOKE_TEST:-0}" = 1 ]; then
+        echo "build_fasm2.sh: --ventoy requires a desktop build" >&2
+        exit 2
+fi
 
 # The macro headers are part of the fasm2 include directory.
 if [ ! -f "$fasm2_dir/include/macro/struct.inc" ] || \
@@ -161,25 +173,55 @@ mkdir -p "$root/build/user-fsprobe"
 assemble user/fsprobe/fsprobe.asm "$root/build/user-fsprobe/fsprobe.bin"
 
 # APP-v1 task 115: prebuild the Ring 3 chip8 image. It is no longer
-# embedded in the kernel: tools/build-fat16-image.py --manifest puts
+# embedded in the kernel: tools/build-fat32-image.py --manifest puts
 # build/user-chip8/chip8.bin onto the app disk image as /PROGRAMS/CHIP8.BIN
 # and kernel/app loads it through the fs API at launch time.
 mkdir -p "$root/build/user-chip8"
 assemble user/chip8/chip8.asm "$root/build/user-chip8/chip8.bin"
 
-# APP-v1 task 141 S3: rebuild the app disk image right after chip8.bin so
-# a clean checkout can run tests/stage2-app without a manual image step.
+# Generate the diagnostic FAT32 disks from the same image builder.
+python3 "$root/tools/build-fat32-image.py" --out "$root/build/fs-v1/disk.img"
+python3 "$root/tools/build-fat32-image.py" --diagnostic-big --out "$root/build/fs-v1/disk-big.img"
 # The builder resolves the manifest host paths against the repo root.
-python3 "$root/tools/build-fat16-image.py" \
+python3 "$root/tools/build-fat32-image.py" \
         --manifest "$root/tests/stage2-app/app-manifest.json" \
         --out "$root/build/fs-v1/disk-app.img"
 
 if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         mkdir -p "$root/build/user-files"
         assemble user/files/files.asm "$root/build/user-files/files.bin"
-        python3 "$root/tools/build-fat16-image.py" \
+        mkdir -p "$root/build/user-calendar" "$root/build/user-cpu"
+        assemble user/calendar/calendar.asm "$root/build/user-calendar/calendar.bin"
+        assemble user/cpu/cpu.asm "$root/build/user-cpu/cpu.bin"
+        mkdir -p "$root/build/user-run" "$root/build/user-tinypad"
+        assemble user/run/run.asm "$root/build/user-run/run.bin"
+        assemble user/tinypad/tinypad.asm "$root/build/user-tinypad/tinypad.bin"
+        mkdir -p "$root/build/user-terminal" "$root/build/user-shell"
+        assemble user/terminal/terminal.asm "$root/build/user-terminal/term.bin"
+        assemble user/shell/shell.asm "$root/build/user-shell/shell.bin"
+        mkdir -p "$root/build/user-timer" "$root/build/user-h2d2b"
+        assemble user/timer/timer.asm "$root/build/user-timer/timer.bin"
+        assemble user/h2d2b/h2d2b.asm "$root/build/user-h2d2b/h2d2b.bin"
+        python3 "$root/tools/gen-fasm.py" "$fasm2_dir" "$root/build/user-fasm/engine.inc"
+        for app in aclock bcdclk scancode clipview magnify scrshoot easyshot zkey calcplus calc heed diff search ping netstat nslookup tftpc netcfg charsets pcidev syspanel cpuid disptest hddinfo entropyview kruler mousepos pipet palitra kiv unz mykey board plasma unvwater movback tube tinyfrac firework trantest web 3dcube2 eyes spiral budhbrot 3dwav example crownscr ray free3d04 piano midamp 15 flood-it gears view3ds mine pong pong3 gomoku clicks sudoku end rdsave lights mblocks 2048 rtfread rsquare pipes msquare fb2read graph httpget cedit docpack dl webview snake tetris flpybird sw mousecfg dino telnet ircc ftpc ftpd reversi xonix kosilka kpack c4 animage iconedit imgf fasm appplus donkey notes playnote mp3info ac97snd beat volume lines ataka freecell thashview cubeline nsider colorref asciivju sntp table tmpdisk virtdisk cd_tray notify; do
+                mkdir -p "$root/build/user-$app"
+                assemble "user/$app/$app.asm" "$root/build/user-$app/$app.bin"
+        done
+        python3 "$root/tools/build-fat32-image.py" \
                 --manifest "$root/user/desktop-manifest.json" \
                 --out "$root/build/fs-v1/disk-desktop.img"
+        if [ "${K64_NATIVE_TEST:-0}" = 1 ]; then
+                mkdir -p "$root/build/native-test"
+                assemble tests/stage2-desktop/sample-library.asm "$root/build/native-test/sample.k64"
+                assemble tests/stage2-desktop/native-probe.asm "$root/build/native-test/probe.bin"
+                assemble tests/stage2-desktop/serial-probe.asm "$root/build/native-test/serprobe.bin"
+                assemble tests/stage2-desktop/board-probe.asm "$root/build/native-test/logprobe.bin"
+                assemble tests/stage2-desktop/tcp-listen-probe.asm "$root/build/native-test/tcpserve.bin"
+                assemble tests/stage2-desktop/optical-probe.asm "$root/build/native-test/optprobe.bin"
+                python3 "$root/tools/build-fat32-image.py" \
+                        --manifest "$root/tests/stage2-desktop/native-manifest.json" \
+                        --out "$root/build/native-test/disk.img"
+        fi
 fi
 
 assemble kernel/boot/bootx64.asm "$outdir/BOOTX64.EFI"
@@ -195,4 +237,7 @@ done
 echo "build_fasm2.sh: host     $host"
 echo "build_fasm2.sh: BOOTX64.EFI  $(wc -c < "$outdir/BOOTX64.EFI" | tr -d ' ') bytes"
 echo "build_fasm2.sh: KERNEL64.BIN $(wc -c < "$outdir/KERNEL64.BIN" | tr -d ' ') bytes"
+if [ "$package_image" = 1 ] && [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
+        python3 "$root/tools/build-ventoy-image.py" "$outdir" "$root/build/fs-v1/disk-desktop.img"
+fi
 echo "build_fasm2.sh: done"

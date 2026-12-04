@@ -55,8 +55,9 @@ blk_probe:
         dq      blk_pio_out32
         dq      blk_pio_out16
         dq      blk_pio_out8
-        dq      blk_pci_cfg_read
-        dq      blk_pci_cfg_write
+        dq      pci_cfg_read
+        dq      pci_cfg_write
+        dq      pci_next_function
         dq      blk_pci_scan
         dq      blk_init
         dq      blk_read
@@ -107,7 +108,7 @@ blk_probe:
         dq      BLK_PCI_CMD_MASTER
         dq      BLK_PCI_BAR_IO
         dq      BLK_PCI_BAR_MASK
-        dq      BLK_PCI_MAX_DEV
+        dq      PCI_BDF_LIMIT
         dq      BLK_PIO_HOST_FEATURES
         dq      BLK_PIO_GUEST_FEATURES
         dq      BLK_PIO_QUEUE_PFN
@@ -178,6 +179,6 @@ blk_probe:
         dq      BLK_KERNEL_BASE
 blk_probe_end:
 
-if (blk_probe_end - blk_probe) <> 133 * 8
+if (blk_probe_end - blk_probe) <> 134 * 8
         err 'the manifest must keep its fixed entry count'
 end if

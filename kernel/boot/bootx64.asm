@@ -26,6 +26,7 @@ include '../const.inc'
 include 'uefi64.inc'
 include 'uefi_prints.inc'
 include 'bootinfo.inc'
+include '../video/gop-limits.inc'
 
 ; page table entry bits
 PAGE_PRESENT = 0x1
@@ -59,16 +60,7 @@ MEMORY_MAP_MAX_PAGES     = 64
 ; how many times ExitBootServices may be retried with a fresh memory map
 EXIT_BOOT_SERVICES_RETRIES = 4
 
-; GOP handover: the loader looks for this exact mode and keeps the current
-; one when the firmware does not offer it. The mode walk is bounded twice,
-; by MaxMode and by GOP_MAX_MODES, so a lying MaxMode cannot spin forever.
-if defined K64_SMOKE_TEST
-        GOP_TARGET_WIDTH  = 1024
-        GOP_TARGET_HEIGHT = 768
-else
-        GOP_TARGET_WIDTH  equ r14d
-        GOP_TARGET_HEIGHT equ r15d
-end if
+; Bound the walk both by MaxMode and by the size of the local score table.
 GOP_MAX_MODES     = 64
 
 ; COM1 is the only console that survives ExitBootServices, so the loader
@@ -411,7 +403,8 @@ endp
 ; rdx = file path
 ; out
 ; rax = file size in bytes, any error is fatal
-proc get_file_size uses r12 r13
+proc get_file_size uses r12 r13 r14
+        mov     r14, r8                 ; nonzero permits EFI_NOT_FOUND
         mov     [file_handle], 0
         mov     [info_ptr], 0
         mov     [info_size], 0
@@ -421,6 +414,14 @@ proc get_file_size uses r12 r13
         fstcall qword [r10 + EFI_FILE_PROTOCOL.Open], r10, file_handle, r11, EFI_FILE_MODE_READ, 0
         test    rax, rax
         jz      .opened
+        test    r14, r14
+        jz      .open_failed
+        mov     r12, EFI_NOT_FOUND
+        cmp     rax, r12
+        jne     .open_failed
+        mov     rax, -1
+        ret
+.open_failed:
         fstcall boot_fail_status, msg_error_open_file, rax
 .opened:
         ; a null buffer makes GetInfo report the required size
@@ -699,7 +700,6 @@ endp
 proc gop_handover uses rbx r12 r13 r14 r15
         mov     [gop_valid], 0
         mov     [gop_interface], 0
-        mov     [gop_match], 0
 
         ; the only GOP instance the firmware offers, through the same boot
         ; services pointer path every other firmware call uses
@@ -721,65 +721,92 @@ proc gop_handover uses rbx r12 r13 r14 r15
         test    r11, r11
         jz      .no_framebuffer
 if ~ defined K64_SMOKE_TEST
-        mov     GOP_TARGET_WIDTH, 2048
-        mov     GOP_TARGET_HEIGHT, 1536
+        fstcall gop_read_preferred
+        mov     r10, [gop_interface]
+        mov     r11, qword [r10 + EFI_GRAPHICS_OUTPUT_PROTOCOL.Mode]
+        test    r11, r11
+        jz      .no_framebuffer
+        cmp     dword [gop_preferred_width], 0
+        jne     .enumerate
+        cmp     qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.SizeOfInfo], sizeof.EFI_GRAPHICS_OUTPUT_MODE_INFORMATION
+        jb      .enumerate
+        mov     rcx, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.Info]
+        test    rcx, rcx
+        jz      .enumerate
+        mov     r13, rcx
+        call    gop_mode_score
+        test    eax, eax
+        jz      .no_preference
+        mov     eax, dword [r13 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.HorizontalResolution]
+        cmp     eax, GOP_DESKTOP_WIDTH
+        jb      .no_preference
+        mov     edx, dword [r13 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.VerticalResolution]
+        cmp     edx, GOP_DESKTOP_HEIGHT
+        jb      .no_preference
+        mov     [gop_preferred_width], eax
+        mov     [gop_preferred_height], edx
+.no_preference:
+        mov     r10, [gop_interface]
+        mov     r11, qword [r10 + EFI_GRAPHICS_OUTPUT_PROTOCOL.Mode]
+.enumerate:
 end if
-
-        ; walk the mode table from mode 0 looking for the exact target size;
-        ; the first failure ends the walk and keeps the current mode
-.scan_modes:
-        xor     r12d, r12d    ; candidate mode number
+        xor     r12d, r12d
         mov     ebx, GOP_MAX_MODES
         mov     eax, dword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.MaxMode]
-        cmp     rbx, rax
-        jbe     .bound_ok
-        mov     ebx, eax      ; never walk past the modes the firmware has
-.bound_ok:
+        cmp     ebx, eax
+        cmova   ebx, eax
 .scan:
-        test    rbx, rbx
-        jz      .scan_done
+        cmp     r12d, ebx
+        jae     .pick_mode
+        xor     r13d, r13d
+        mov     [gop_query_info], 0
         mov     r10, [gop_interface]
         fstcall qword [r10 + EFI_GRAPHICS_OUTPUT_PROTOCOL.QueryMode], \
                 r10, r12, gop_query_size, gop_query_info
         test    rax, rax
-        jnz     .scan_done
-        mov     r10, [gop_query_info]
-        test    r10, r10
-        jz      .scan_done
-        mov     eax, dword [r10 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.HorizontalResolution]
-        cmp     eax, GOP_TARGET_WIDTH
-        jne     .next_mode
-        mov     eax, dword [r10 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.VerticalResolution]
-        cmp     eax, GOP_TARGET_HEIGHT
-        jne     .next_mode
-        mov     [gop_match], 1 ; only this path validates r12 as a mode number
-        jmp     .scan_done    ; exact match, r12 carries the mode number
-.next_mode:
-        inc     r12
-        dec     rbx
+        jnz     .record
+        mov     rcx, [gop_query_info]
+        test    rcx, rcx
+        jz      .record
+        cmp     [gop_query_size], sizeof.EFI_GRAPHICS_OUTPUT_MODE_INFORMATION
+        jb      .free_info
+        call    gop_mode_score
+        mov     r13d, eax
+.free_info:
+        mov     r10, [efi_table]
+        mov     r10, qword [r10 + EFI_SYSTEM_TABLE.BootServices]
+        fstcall qword [r10 + EFI_BOOT_SERVICES.FreePool], [gop_query_info]
+.record:
+        lea     r10, [gop_scores]
+        mov     dword [r10 + r12*4], r13d
+        inc     r12d
         jmp     .scan
-.scan_done:
-if ~ defined K64_SMOKE_TEST
-        cmp     [gop_match], 0
-        jne     .select_mode
-        cmp     GOP_TARGET_WIDTH, 1024
-        je      .select_mode
-        mov     GOP_TARGET_WIDTH, 1024
-        mov     GOP_TARGET_HEIGHT, 768
-        mov     r10, [gop_interface]
-        mov     r11, qword [r10 + EFI_GRAPHICS_OUTPUT_PROTOCOL.Mode]
-        jmp     .scan_modes
-.select_mode:
-end if
 
-        ; only a validated exact match may switch modes: the miss paths
-        ; (budget spent, QueryMode failure, empty Info) arrive here with
-        ; gop_match clear and keep the current mode; a failed SetMode keeps
-        ; it too, and the handover still reports the live mode truthfully
+.pick_mode:
+        mov     [gop_match], 0
+        xor     r14d, r14d
+        xor     r15d, r15d
+        lea     r10, [gop_scores]
+.best:
+        cmp     r14d, ebx
+        jae     .best_done
+        mov     eax, dword [r10 + r14*4]
+        cmp     eax, r15d
+        cmova   r12d, r14d
+        cmova   r15d, eax
+        inc     r14d
+        jmp     .best
+.best_done:
+        test    r15d, r15d
+        jz      .candidate
+        mov     [gop_match], 1
+.candidate:
         cmp     [gop_match], 0
         je      .mode_ready
         mov     r10, [gop_interface]
         mov     r11, qword [r10 + EFI_GRAPHICS_OUTPUT_PROTOCOL.Mode]
+        test    r11, r11
+        jz      .no_framebuffer
         mov     eax, dword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.Mode]
         cmp     eax, r12d
         je      .mode_ready
@@ -788,35 +815,63 @@ end if
         jz      .mode_ready
         fstcall efi_puts, msg_gop_setmode_failed
         fstcall efi_puts, msg_newline
+.reject_mode:
+        lea     r10, [gop_scores]
+        mov     dword [r10 + r12*4], 0
+        jmp     .pick_mode
 .mode_ready:
 
-        ; copy the live Mode/Info description before boot services die
+        ; Revalidate the live mode, including the physical aperture reported
+        ; only after SetMode. A bad winner must not hide other usable modes.
         mov     r10, [gop_interface]
         mov     r11, qword [r10 + EFI_GRAPHICS_OUTPUT_PROTOCOL.Mode]
+        test    r11, r11
+        jz      .no_framebuffer
         mov     r13, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.Info]
         test    r13, r13
-        jz      .no_framebuffer
-        mov     rax, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.FrameBufferBase]
-        test    rax, rax
-        jz      .no_framebuffer
-        mov     rdx, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.FrameBufferSize]
-        test    rdx, rdx
-        jz      .no_framebuffer
-        ; BltOnly has no linear framebuffer at all, and the kernel reaches
-        ; the memory through the identity map: both cases leave zeros
+        jz      .unusable_mode
+        cmp     qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.SizeOfInfo], sizeof.EFI_GRAPHICS_OUTPUT_MODE_INFORMATION
+        jb      .unusable_mode
         mov     ecx, dword [r13 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelFormat]
         cmp     ecx, EFI_GRAPHICS_PIXEL_FORMAT.PixelBltOnly
-        je      .no_framebuffer
-        add     rax, rdx
-        jc      .no_framebuffer
-        mov     rcx, IDENTITY_MAP_LIMIT
-        cmp     rax, rcx
-        ja      .no_framebuffer
-
+        je      .unusable_mode
+if ~ defined K64_SMOKE_TEST
+        mov     rcx, r13
+        call    gop_mode_score
+        test    eax, eax
+        jz      .unusable_mode
+        mov     r10, [gop_interface]
+        mov     r11, qword [r10 + EFI_GRAPHICS_OUTPUT_PROTOCOL.Mode]
+        cmp     qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.FrameBufferSize], rdx
+        jb      .unusable_mode
         mov     rax, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.FrameBufferBase]
+        mov     ecx, eax
+        and     ecx, PAGE_SIZE-1
+        add     rcx, rdx
+        cmp     rcx, GOP_MAX_SURFACE_BYTES
+        ja      .unusable_mode
+        add     rdx, rax
+        jc      .unusable_mode
+        mov     rcx, 1 shl 52
+        cmp     rdx, rcx
+        ja      .unusable_mode
+end if
+        mov     rax, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.FrameBufferBase]
+        mov     rdx, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.FrameBufferSize]
+        test    rax, rax
+        jz      .unusable_mode
+        test    rdx, rdx
+        jz      .unusable_mode
+        mov     rcx, rax
+        add     rcx, rdx
+        jc      .unusable_mode
+if defined K64_SMOKE_TEST
+        mov     r8, IDENTITY_MAP_LIMIT
+        cmp     rcx, r8
+        ja      .unusable_mode
+end if
         mov     [gop_fb_addr], rax
-        mov     rax, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.FrameBufferSize]
-        mov     [gop_fb_size], rax
+        mov     [gop_fb_size], rdx
         mov     eax, dword [r13 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.HorizontalResolution]
         mov     [gop_width], eax
         mov     eax, dword [r13 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.VerticalResolution]
@@ -845,12 +900,189 @@ end if
         fstcall efi_print_hex_fixed, [gop_fb_addr]
         fstcall efi_puts, msg_newline
         ret
+.unusable_mode:
+        cmp     [gop_match], 0
+        jne     .reject_mode
 .no_framebuffer:
         mov     [gop_valid], 0
         fstcall efi_puts, msg_gop_no_fb
         fstcall efi_puts, msg_newline
         ret
 endp
+
+
+; RCX: validated-size GOP mode information. Return zero for an unusable
+; mode, otherwise EAX is its preference and RDX is the visible byte span.
+proc gop_mode_score
+        mov     eax, dword [rcx + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.HorizontalResolution]
+        mov     edx, dword [rcx + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.VerticalResolution]
+if defined K64_SMOKE_TEST
+        cmp     eax, 1024
+        jne     .reject
+        cmp     edx, 768
+        jne     .reject
+        mov     eax, 1
+        ret
+else
+        cmp     dword [rcx + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelFormat], EFI_GRAPHICS_PIXEL_FORMAT.PixelBlueGreenRedReserved8BitPerColor
+        ja      .reject
+        cmp     eax, GOP_MIN_WIDTH
+        jb      .reject
+        cmp     edx, GOP_MIN_HEIGHT
+        jb      .reject
+        mov     r8d, dword [rcx + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelsPerScanLine]
+        cmp     r8d, eax
+        jb      .reject
+        ; Two uint32 values fit in the 64-bit product. Check the pixel
+        ; count before converting it to bytes.
+        imul    r8, rdx
+        cmp     r8, GOP_MAX_SURFACE_BYTES / 4
+        ja      .reject
+        shl     r8, 2
+        ; Prefer the display's exact mode, then the largest mode that
+        ; fits its native dimensions. If only larger modes are offered,
+        ; try the smallest one first. Without a preference, favor integer
+        ; scaling of the standard desktop and then the largest usable area.
+        mov     r9d, eax
+        imul    eax, edx
+        cmp     dword [gop_preferred_width], 0
+        je      .integer_scale
+        cmp     r9d, [gop_preferred_width]
+        ja      .larger
+        cmp     edx, [gop_preferred_height]
+        ja      .larger
+        add     eax, 1 shl 25
+        cmp     r9d, [gop_preferred_width]
+        jne     .ready
+        cmp     edx, [gop_preferred_height]
+        jne     .ready
+        add     eax, 1 shl 25
+        jmp     .ready
+.larger:
+        neg     eax
+        add     eax, (GOP_MAX_SURFACE_BYTES / 4) + 1
+        jmp     .ready
+.integer_scale:
+        test    r9d, GOP_DESKTOP_WIDTH-1
+        jnz     .ready
+        imul    r9d, GOP_DESKTOP_HEIGHT
+        imul    edx, GOP_DESKTOP_WIDTH
+        cmp     r9d, edx
+        jne     .ready
+        add     eax, 1 shl 25
+.ready:
+        mov     rdx, r8
+        ret
+end if
+.reject:
+        xor     eax, eax
+        ret
+endp
+
+if ~ defined K64_SMOKE_TEST
+; Read active or discovered EDID on the handle that owns the selected GOP.
+; Reading another output's EDID could select a mode this display cannot show.
+proc gop_read_preferred uses rbx r12 r13
+        mov     dword [gop_preferred_width], 0
+        mov     dword [gop_preferred_height], 0
+        mov     r10, [efi_table]
+        mov     r10, qword [r10 + EFI_SYSTEM_TABLE.BootServices]
+        fstcall qword [r10 + EFI_BOOT_SERVICES.LocateHandleBuffer], \
+                2, gop_guid, 0, gop_handle_count, gop_handles  ; ByProtocol
+        test    rax, rax
+        jnz     .done
+        mov     rbx, [gop_handles]
+        test    rbx, rbx
+        jz      .done
+        mov     r12d, GOP_MAX_MODES
+        cmp     r12, [gop_handle_count]
+        cmova   r12, [gop_handle_count]
+        mov     r13, rbx
+.next:
+        test    r12, r12
+        jz      .free
+        mov     r10, [efi_table]
+        mov     r10, qword [r10 + EFI_SYSTEM_TABLE.BootServices]
+        fstcall qword [r10 + EFI_BOOT_SERVICES.HandleProtocol], \
+                [r13], gop_guid, gop_probe_interface
+        test    rax, rax
+        jnz     .advance
+        mov     rax, [gop_probe_interface]
+        cmp     rax, [gop_interface]
+        je      .matched
+.advance:
+        add     r13, 8
+        dec     r12
+        jmp     .next
+.matched:
+        lea     r12, [gop_edid_guid]
+.probe_edid:
+        mov     r10, [efi_table]
+        mov     r10, qword [r10 + EFI_SYSTEM_TABLE.BootServices]
+        fstcall qword [r10 + EFI_BOOT_SERVICES.HandleProtocol], \
+                [r13], r12, gop_edid_interface
+        test    rax, rax
+        jnz     .retry_edid
+        mov     r10, [gop_edid_interface]
+        test    r10, r10
+        jz      .retry_edid
+        cmp     dword [r10], 128         ; SizeOfEdid
+        jb      .retry_edid
+        mov     rcx, qword [r10 + 8]    ; Edid
+        call    gop_parse_edid
+        cmp     dword [gop_preferred_width], 0
+        jne     .free
+.retry_edid:
+        lea     rax, [gop_edid_discovered_guid]
+        cmp     r12, rax
+        je      .free
+        mov     r12, rax
+        jmp     .probe_edid
+.free:
+        mov     r10, [efi_table]
+        mov     r10, qword [r10 + EFI_SYSTEM_TABLE.BootServices]
+        fstcall qword [r10 + EFI_BOOT_SERVICES.FreePool], rbx
+.done:
+        ret
+endp
+
+; RCX: at least one EDID base block. Its first detailed timing, when
+; present, describes the preferred active width and height.
+proc gop_parse_edid
+        test    rcx, rcx
+        jz      .done
+        mov     rax, 0x00FFFFFFFFFFFF00
+        cmp     [rcx], rax
+        jne     .done
+        xor     eax, eax
+        xor     edx, edx
+.checksum:
+        add     al, [rcx + rdx]
+        inc     edx
+        cmp     edx, 128
+        jb      .checksum
+        test    al, al
+        jnz     .done
+        cmp     word [rcx + 54], 0       ; first descriptor has a pixel clock
+        je      .done
+        movzx   eax, byte [rcx + 58]
+        and     eax, 0xf0
+        shl     eax, 4
+        mov     al, [rcx + 56]
+        cmp     eax, GOP_MIN_WIDTH
+        jb      .done
+        movzx   edx, byte [rcx + 61]
+        and     edx, 0xf0
+        shl     edx, 4
+        mov     dl, [rcx + 59]
+        cmp     edx, GOP_MIN_HEIGHT
+        jb      .done
+        mov     [gop_preferred_width], eax
+        mov     [gop_preferred_height], edx
+.done:
+        ret
+endp
+end if
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; publish the staged GOP description to the kernel
@@ -1105,7 +1337,7 @@ proc main _efi_handle, _efi_table
         fstcall efi_puts, msg_reading_kernel_size
         mov     rcx, [volume_root]
         mov     rdx, kernel_file_path
-        fstcall get_file_size, rcx, rdx
+        fstcall get_file_size, rcx, rdx, 0
         mov     [kernel_file_size], rax
         test    rax, rax
         jz      .empty_file
@@ -1259,6 +1491,9 @@ proc main _efi_handle, _efi_table
 ;;;;;;;;;;;;;;;;; stage the GOP handover while boot services still run;
 ;;;;;;;;;;;;;;;;; SetMode may allocate, so this stays before the map fetch
         fstcall gop_handover
+if ~ defined K64_SMOKE_TEST
+        fstcall load_boot_ramdisk
+end if
 
 ;;;;;;;;;;;;;;;;; keep a copy of the memory map for the kernel
         fstcall get_memory_map
@@ -1310,11 +1545,63 @@ proc main _efi_handle, _efi_table
         mov     rax, [kernel_phys_end]
         mov     qword [bootinfo + K64BOOTINFO.stack_phys_end], rax
 
-        ; RSDP and initramfs stay zero: the matching flags are clear and the
-        ; kernel must not expect them in version 1. The GOP field group is
-        ; published from the staging area, zeros with a clear flag when the
-        ; handover failed or the firmware has no usable framebuffer.
+        ; Publish only handover fields supplied by the firmware.
         fstcall store_bootinfo_gop
+if ~ defined K64_SMOKE_TEST
+        ; The firmware configuration table is still owned by boot services.
+        ; Prefer ACPI 2.0. The kernel validates the table bytes against the
+        ; final memory descriptors before it uses any firmware address.
+        mov     rax, [efi_table]
+        mov     rcx, [rax + EFI_SYSTEM_TABLE.NumberOfTableEntries]
+        mov     rsi, [rax + EFI_SYSTEM_TABLE.ConfigurationTable]
+        test    rsi, rsi
+        jz      .no_acpi
+        cmp     rcx, 4096
+        ja      .no_acpi
+        xor     edi, edi
+.acpi_guid:
+        test    rcx, rcx
+        jz      .publish_acpi
+        mov     rdx, [rsi+16]
+        test    rdx, rdx
+        jz      .next_guid
+        mov     rax, rdx
+        shr     rax, 32
+        jnz     .next_guid
+        mov     rax, 0x11d3e4f18868e871
+        cmp     [rsi], rax
+        jne     .acpi_v1
+        mov     rax, 0x81883cc7800022bc
+        cmp     [rsi+8], rax
+        jne     .next_guid
+        mov     rdi, rdx
+        jmp     .publish_acpi
+.acpi_v1:
+        mov     rax, 0x11d32d88eb9d2d30
+        cmp     [rsi], rax
+        jne     .next_guid
+        mov     rax, 0x4dc13f279000169a
+        cmp     [rsi+8], rax
+        cmove   rdi, rdx
+.next_guid:
+        add     rsi, sizeof.EFI_CONFIGURATION_TABLE
+        dec     rcx
+        jmp     .acpi_guid
+.publish_acpi:
+        test    rdi, rdi
+        jz      .no_acpi
+        mov     qword [bootinfo + K64BOOTINFO.rsdp_addr], rdi
+        or      qword [bootinfo + K64BOOTINFO.flags], K64BOOTINFO_FLAG_RSDP
+.no_acpi:
+        mov     rax, [ramdisk_size]
+        test    rax, rax
+        jz      .no_ramdisk
+        mov     qword [bootinfo + K64BOOTINFO.initramfs_size], rax
+        mov     rax, [ramdisk_base]
+        mov     qword [bootinfo + K64BOOTINFO.initramfs_addr], rax
+        or      qword [bootinfo + K64BOOTINFO.flags], K64BOOTINFO_FLAG_INITRAMFS
+.no_ramdisk:
+end if
         fstcall efi_puts, msg_bootinfo
         lea     rax, [bootinfo]
         fstcall efi_print_hex_fixed, rax
@@ -1341,6 +1628,41 @@ proc main _efi_handle, _efi_table
         jmp     halt_forever
 endp
 
+if ~ defined K64_SMOKE_TEST
+; Allocate LoaderData below the low identity map and before the map snapshot.
+proc load_boot_ramdisk uses r12
+        mov     qword [ramdisk_size], 0
+        fstcall get_file_size, [volume_root], ramdisk_path, 1
+        cmp     rax, -1
+        je      .done
+        test    rax, rax
+        jz      .invalid
+        cmp     rax, K64_BOOT_RAMDISK_MAX
+        ja      .invalid
+        test    eax, 511
+        jnz     .invalid
+        mov     [ramdisk_size], rax
+        add     rax, PAGE_SIZE - 1
+        shr     rax, 12
+        mov     r12, rax
+        mov     rax, IDENTITY_MAP_LIMIT - 1
+        mov     [ramdisk_base], rax
+        mov     r10, [efi_table]
+        mov     r10, [r10 + EFI_SYSTEM_TABLE.BootServices]
+        fstcall qword [r10 + EFI_BOOT_SERVICES.AllocatePages], EFI_ALLOCATE_MAX_ADDRESS, \
+            EFI_LOADER_DATA, r12, ramdisk_base
+        test    rax, rax
+        jz      .read
+        fstcall boot_fail_status, msg_error_allocate_pages, rax
+.read:
+        fstcall load_file, [volume_root], ramdisk_path, [ramdisk_base], [ramdisk_size]
+.done:
+        ret
+.invalid:
+        fstcall boot_fail, msg_ramdisk_invalid
+endp
+end if
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 section '.data' data readable writeable
 efi_handle  dq 0
@@ -1356,10 +1678,24 @@ hex_codes:
 section '.rodata' data readable
 
 gop_guid        db EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID
+if ~ defined K64_SMOKE_TEST
+gop_edid_guid:  dd 0xbd8c1056
+                dw 0x9f36, 0x44ec
+                db 0x92, 0xa8, 0xa6, 0x33, 0x7f, 0x81, 0x79, 0x86
+gop_edid_discovered_guid:
+                dd 0x1c0c34f6
+                dw 0xd380, 0x41fa
+                db 0xa0, 0x49, 0x8a, 0xd0, 0x6c, 0x1a, 0x66, 0xaa
+end if
 lip_guid        db EFI_LOADED_IMAGE_PROTOCOL_GUID
 sfsp_guid       db EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID
 pcirbiop_guid   db EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL_GUID
 fid_guid        db EFI_FILE_INFO_ID
+
+if ~ defined K64_SMOKE_TEST
+ramdisk_path du '\EFI\RAMDISK.IMG', 0
+msg_ramdisk_invalid du 'RAMDISK.IMG must be sector-aligned and at most 64 MiB', 0
+end if
 
 kernel_file_path du '\EFI\KERNEL64.BIN', 0
 
@@ -1379,7 +1715,7 @@ msg_bootinfo du "BootInfo: ", 0
 msg_comma du ", ", 0
 
 msg_gop_absent du "GOP: no graphics output protocol, framebuffer handover skipped", 0
-msg_gop_setmode_failed du "GOP: SetMode failed, keeping the current mode", 0
+msg_gop_setmode_failed du "GOP: SetMode failed, trying another mode", 0
 msg_gop_no_fb du "GOP: no usable linear framebuffer, handover skipped", 0
 msg_gop_mode du "GOP: mode ", 0
 msg_gop_res du ", ", 0
@@ -1453,6 +1789,14 @@ info_size               dq ? ; for get_file_size
 gop_interface           dq ? ; the located EFI_GRAPHICS_OUTPUT_PROTOCOL
 gop_query_size          dq ? ; QueryMode: size of the returned Info
 gop_query_info          dq ? ; QueryMode: the returned Info pointer
+if ~ defined K64_SMOKE_TEST
+gop_handle_count        dq ?
+gop_handles             dq ?
+gop_probe_interface     dq ?
+gop_edid_interface      dq ?
+gop_preferred_width     dd ?
+gop_preferred_height    dd ?
+end if
 gop_valid               dq ? ; 1 when the staging area holds a framebuffer
 gop_fb_addr             dq ?
 gop_fb_size             dq ?
@@ -1460,7 +1804,9 @@ gop_width               dd ?
 gop_height              dd ?
 gop_format              dd ?
 gop_ppl                 dd ?
-gop_match               db ? ; 1 only after the exact target mode was found
+gop_match               db ? ; 1 when the score table supplied a candidate
+align 4
+gop_scores              rd GOP_MAX_MODES
 
 ; the staging byte above must not drag the 8 byte aligned variables that
 ; follow it (lf_*, kernel_*, and especially bootinfo, whose physical address
@@ -1473,6 +1819,10 @@ lf_expected             dq ?
 lf_read_size            dq ?
 
 kernel_header_buf        KERNEL64_HEADER
+if ~ defined K64_SMOKE_TEST
+ramdisk_base             dq ?
+ramdisk_size             dq ?
+end if
 kernel_file_size         dq ?
 kernel_file_pages        dq ?
 kernel_stack_pages       dq ?

@@ -250,6 +250,20 @@ cpu_trap_dispatch:
         mov     rax, [rcx + CPU_FRAME_CS]
         test    al, 3
         jnz     .not_kernel
+if defined K64_RUNTIME
+        ; Only the optional kernel RDMSR instruction can recover from #GP(0).
+        cmp     qword [rcx + CPU_FRAME_VECTOR], 13
+        jne     .expectation
+        cmp     qword [rcx + CPU_FRAME_ERROR], 0
+        jne     .expectation
+        lea     rax, [cpu_rdmsr_optional.read]
+        cmp     [rcx + CPU_FRAME_RIP], rax
+        jne     .expectation
+        lea     rax, [cpu_rdmsr_optional.unavailable]
+        mov     [rcx + CPU_FRAME_RIP], rax
+        jmp     .return_ok
+.expectation:
+end if
         cmp     byte [cpu_trap_armed], 0
         je      .try_async
         ; the vector must be the one that was armed
@@ -323,6 +337,10 @@ cpu_trap_dispatch:
         call    cpu_panic
         jmp     cpu_halt_forever
 .not_kernel:
+if defined K64_RUNTIME
+        cmp     qword [rcx + CPU_FRAME_VECTOR], CPU_IRQ_VECTOR_MIN
+        jae     .try_async
+end if
         ; a user frame goes to the registered user fault handler with
         ; RCX = frame; the stub restores and iretqs afterwards. Without a
         ; handler the pre APP-v1 panic stays, byte for byte.
@@ -398,3 +416,16 @@ cpu_irq_set_handler:
         xor     edx, edx
         leave
         ret
+
+
+if defined K64_RUNTIME
+; ECX = model-specific register. CF clear with EDX:EAX on success.
+cpu_rdmsr_optional:
+.read:
+        rdmsr
+        clc
+        ret
+.unavailable:
+        stc
+        ret
+end if

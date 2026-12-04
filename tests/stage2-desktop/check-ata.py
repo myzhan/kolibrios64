@@ -1,0 +1,425 @@
+#!/usr/bin/env python3
+"""Persist files on MBR and GPT FAT32 disks through PCI IDE and AHCI."""
+import argparse
+import binascii
+from pathlib import Path
+import re
+import runpy
+import struct
+import tempfile
+import time
+from uuid import UUID
+
+HERE = Path(__file__).resolve().parent
+usb = runpy.run_path(str(HERE / 'check-usb-storage.py'))
+hw = usb['hardware']
+root = hw['REPO']
+fat32 = runpy.run_path(str(root/'tests/stage2-fs/fat32_model.py'))['Fat32']
+
+
+def make_gpt(output, lba, sectors):
+    # Store another FAT32 partition under the EFI GUID. It stays reserved
+    # even when it is the first table entry and has a valid boot sector.
+    entries = bytearray(128 * 128)
+    esp = UUID('c12a7328-f81f-11d2-ba4b-00a0c93ec93b').bytes_le
+    basic = UUID('ebd0a0a2-b9e5-4433-87c0-68b6b72699c7').bytes_le
+    for slot, kind, start in ((0, esp, 2048), (1, basic, lba)):
+        struct.pack_into('<16s16sQQQ', entries, slot * 128, kind,
+                         UUID(int=slot + 1).bytes_le, start, start + sectors - 1, 0)
+
+    last = lba + sectors + 2048
+    array_sectors = len(entries) // 512
+    for local, alternate, table in ((1, last, 2), (last, 1, last - array_sectors)):
+        header = bytearray(512)
+        struct.pack_into('<8sIIIIQQQQ16sQIII', header, 0, b'EFI PART', 0x10000, 92,
+                         0, 0, local, alternate, 34, last - array_sectors - 1,
+                         UUID(int=5).bytes_le, table, 128, 128, binascii.crc32(entries))
+        struct.pack_into('<I', header, 16, binascii.crc32(header[:92]))
+        output.seek(local * 512)
+        output.write(header)
+        output.seek(table * 512)
+        output.write(entries)
+    return last, last - array_sectors
+
+
+def damage_table(disk, table):
+    with disk.open('r+b') as output:
+        output.seek(table * 512 + 64)
+        output.write(b'\xff')
+
+
+def check_dma_recovery(directory):
+    # Keep the pattern outside the FAT32 partition. Force the same IDENTIFY
+    # decoder to select LBA28 so both ATA DMA command families are exercised.
+    with tempfile.TemporaryDirectory(prefix='kolibri-ide-dma-') as work:
+        work = Path(work)
+        payload = (root/'build/fs-v1/disk-desktop.img').read_bytes()
+        disk = work/'dma.raw'
+        with disk.open('wb') as output:
+            mbr = bytearray(512)
+            struct.pack_into('<B3xB3xII', mbr, 446, 0, 0x0c, 2048, len(payload)//512)
+            mbr[510:512] = bytes.fromhex('55aa')
+            output.write(mbr)
+            output.seek(16*512)
+            output.write(b''.join(bytes([i])*512 for i in range(1, 131)))
+            output.seek(2048*512)
+            output.write(payload)
+
+        identify = '        mov     dx, word [ata_ident + 83*2]'
+        probe = '        call    ata_dma_probe'
+        complete = '.completed:\n        mov     dx,r12w'
+        fixture = hw['fixture_kernel'](work/'fixture', directory, [
+            ('drivers/block/ata-identify.inc', identify, identify+'\n        and dx,not 0x400'),
+            ('drivers/block/ata-pio.inc', probe, probe+'\n        call ata_dma_test'),
+            ('drivers/block/ata-dma-state.inc',
+             'ata_dma_buffers: db BLK_MAX_MEDIA * ATA_DMA_STRIDE dup 0',
+             'ata_dma_buffers: db BLK_MAX_MEDIA * ATA_DMA_STRIDE dup 0\n'
+             'ata_dma_test_data: db 130*512 dup 0\nata_dma_test_fail: db 0'),
+            ('drivers/block/ata-dma.inc', complete, '''.completed:
+        cmp byte [ata_dma_test_fail],0
+        jne .error
+        mov dx,r12w'''),
+            ('drivers/block/ata-dma.inc', 'ata_dma_area:', r'''
+ata_dma_test:
+        blk_enter
+        cmp word [ata_dma_port],0
+        je .failed
+        cmp byte [ata_lba48],0
+        jne .failed
+        mov ecx,16
+        lea rdx,[ata_dma_test_data]
+        mov r8d,130
+        call ata_read
+        test eax,eax
+        jnz .failed
+        lea rdi,[ata_dma_test_data]
+        mov al,1
+        cld
+.pattern:
+        mov ecx,512
+        repe scasb
+        jne .failed
+        inc al
+        cmp al,131
+        jb .pattern
+        mov byte [ata_dma_test_fail],1
+        mov byte [ata_dma_test_data],0xa5
+        mov ecx,16
+        lea rdx,[ata_dma_test_data]
+        mov r8d,1
+        call ata_read
+        mov byte [ata_dma_test_fail],0
+        cmp eax,BLK_EIO
+        jne .failed
+        cmp word [ata_dma_port],0
+        jne .failed
+        cmp byte [ata_dma_test_data],0xa5
+        jne .failed
+        mov ecx,16
+        lea rdx,[ata_dma_test_data]
+        mov r8d,1
+        call ata_read
+        test eax,eax
+        jnz .failed
+        cmp byte [ata_dma_test_data],1
+        jne .failed
+        lea rsi,[ata_dma_test_ok]
+        call com1_puts
+.failed:
+        blk_leave
+        ret
+ata_dma_test_ok db 'K64-ATA-DMA-RECOVERY-OK',13,10,0
+
+ata_dma_area:'''),
+        ])
+        art = work/'qemu'
+        serial = art/'serial.log'
+        drive = f'if=ide,index=1,media=disk,format=raw,file={disk}'
+        with hw['machine'](art, fixture, memory=256, serial=f'file:{serial}', drives=(drive,)):
+            hw['wait_frame'](art, 'boot',
+                             lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
+            report = serial.read_text()
+            if 'K64-ATA-DMA-RECOVERY-OK' not in report:
+                raise ValueError(f'LBA28 DMA, burst read or PIO recovery failed:\n{report}')
+            ui = runpy.run_path(str(HERE/'demo-session.py'))['Desktop'](art)
+            ui.click(32, 754)
+            ui.click(100, 699)
+            usb['keys'](art, *'hddinfo', 'ret')
+            hw['text'](art, 'pio-after-error', 552, 414, 'PCI IDE (ATA PIO)', '142537', 'ffffff')
+    print('PASS: LBA28 DMA across 130 sectors, failed DMA read leaves buffer intact, next read uses PIO')
+
+
+def check(directory, ahci, external, gpt=False):
+    source = root / 'build/fs-v1/disk-desktop.img'
+    with tempfile.TemporaryDirectory(prefix='kolibri-ide-') as work:
+        work = Path(work)
+        disk = work / 'ide.raw'
+        # An MBR partition beyond the LBA28 limit forces an actual high-byte
+        # register transfer. The gap is sparse on the host.
+        lba = (1 << (32 if gpt else 28)) + 2048
+        payload = source.read_bytes()
+        sectors = len(payload) // 512
+        with disk.open('wb') as output:
+            mbr = bytearray(512)
+            if gpt:
+                struct.pack_into('<B3xB3xII', mbr, 446, 0, 0xee, 1, 0xffffffff)
+                # A hybrid MBR offers the EFI FAT32 as a decoy. Neither a
+                # valid nor a rejected GPT may mount this MBR entry.
+                struct.pack_into('<B3xB3xII', mbr, 462, 0, 0x0c, 2048, sectors)
+            else:
+                struct.pack_into('<B3xB3xII', mbr, 446, 0, 0x0c, lba, sectors)
+            mbr[510:512] = bytes.fromhex('55aa')
+            output.write(mbr)
+            output.seek(lba * 512)
+            output.write(payload)
+            if gpt:
+                output.seek(2048 * 512)
+                output.write(payload)
+                _, backup_table = make_gpt(output, lba, sectors)
+        blank = work / 'usb.raw'
+        if external:
+            with blank.open('wb') as f:
+                f.truncate(4*1024*1024)
+        if gpt:
+            # EDK II can repair the table before ExitBootServices. Inject
+            # corruption in the kernel buffer so the backup path is exercised.
+            before = '        lea     rsi, [fs_gpt_entries]\n        mov     ecx, ebx'
+            after = ('        lea     rsi, [fs_gpt_entries]\n'
+                     '        cmp     rbp, 1\n'
+                     '        jne     .fixture_crc\n'
+                     '        xor     byte [rsi + 64], 0x80\n'
+                     '.fixture_crc:\n        mov     ecx, ebx')
+            recovery = hw['fixture_kernel'](work / 'fixture', directory,
+                                            [('fs/gpt.inc', before, after)])
+        for index in (1, 3):
+            art = work / f'ide{index}'
+            serial = art / 'serial.log'
+            drive = f'if=ide,index={index},media=disk,format=raw,file={disk}'
+            devices = ()
+            marker = 'K64-ATA-DISK-OK'
+            if ahci:
+                drive = f'if=none,id=data,format=raw,file={disk}'
+                devices = ('ich9-ahci,id=sata', f'ide-hd,bus=sata.{index},drive=data')
+                marker = 'K64-AHCI-DISK-OK'
+            drives = (drive,)
+            if external:
+                drives += (f'if=none,id=emptyusb,format=raw,file={blank}',)
+                devices += ('qemu-xhci,id=xhci','usb-storage,bus=xhci.0,drive=emptyusb')
+            boot_files = recovery if gpt and index == 3 else directory
+            with hw['machine'](art,boot_files,source if external else None,memory=256,
+                               serial=f'file:{serial}',drives=drives,devices=devices):
+                hw['wait_frame'](art,'boot',lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
+                if not external:
+                    assert marker in serial.read_text()
+                if not ahci:
+                    log = hw['monitor'](art,'trace-event ide_dma_cb on')
+                    assert 'unknown' not in log.lower(), log
+                def filename(shortcut):
+                    prefix = ('1','shift-semicolon') if external else ()
+                    usb['keys'](art,shortcut,*prefix,'slash',*'idelba','dot',*'txt','ret')
+                usb['open_tinypad'](art)
+                if index == 1:
+                    usb['keys'](art,*'idepersist')
+                    filename('f2')
+                    usb['status'](art,'saved','Saved.')
+                else:
+                    filename('f3')
+                    usb['contents'](art,'cold-read','idepersist')
+            if not ahci:
+                trace = (art/'qemu.log').read_text()
+                operation = 'WRITE' if index == 1 else 'READ'
+                transfers = re.findall(r'sector_num=(\d+) n=(\d+) cmd=DMA '+operation, trace)
+                if not any(int(start) >= lba for start, _ in transfers):
+                    raise ValueError(f'PCI IDE {operation} above LBA28 did not use bus-master DMA')
+        if gpt:
+            damage_table(disk, 2)
+            damage_table(disk, backup_table)
+            rejected = work / 'corrupt'
+            serial = rejected / 'serial.log'
+            with hw['machine'](rejected, directory, None, memory=256, serial=f'file:{serial}',
+                               drives=(drive,), devices=devices[:2]):
+                limit = time.monotonic() + 30
+                report = ''
+                while time.monotonic() < limit:
+                    if serial.exists():
+                        report = serial.read_text()
+                        if 'foundation: blk bring-up failed' in report:
+                            break
+                        if 'K64-FOUNDATION-OK' in report:
+                            raise ValueError('corrupt GPT booted from the hybrid MBR')
+                    time.sleep(.1)
+                else:
+                    raise ValueError(f'expected GPT rejection, got:\n{report}\n'
+                                     + (rejected / 'qemu.log').read_text())
+        with disk.open('rb') as image:
+            assert image.read(512) == mbr
+            if gpt:
+                image.seek(2048 * 512)
+                assert image.read(sectors * 512) == payload
+            image.seek(lba * 512)
+            assert fat32(image.read(sectors * 512)).read('/IDELBA.TXT').rstrip(b'\r\n') == b'idepersist'
+        print('PASS', 'AHCI SATA ports 1/3' if ahci else 'PCI IDE DMA on primary/secondary slave',
+              'GPT FAT32 beyond LBA32, backup CRC recovery and hybrid rejection' if gpt
+              else 'FAT32 beyond LBA28, write, flush and cold read')
+
+
+def check_ebr(directory, ahci):
+    payload = (root / 'build/fs-v1/disk-desktop.img').read_bytes()
+    sectors = len(payload) // 512
+    spacing = sectors + 8
+    extended = 2048
+    table_lbas = [extended + index * spacing for index in range(3)]
+    end = extended + 3 * spacing
+
+    def table(*records):
+        block = bytearray(512)
+        for index, (kind, start, length) in enumerate(records):
+            struct.pack_into('<B3xB3xII', block, 446 + index * 16, 0, kind, start, length)
+        block[510:] = b'\x55\xaa'
+        return block
+
+    records = (
+        table((0x0f, extended, end - extended)),
+        table((0x0c, 1, sectors), (0x05, spacing, end - table_lbas[1])),
+        # The FAT volume is valid, but its declared partition covers
+        # the next EBR. It must be skipped before consuming a drive letter.
+        table((0x0b, 1, spacing), (0xc5, 2 * spacing, end - table_lbas[2])),
+        # A backwards link reuses a previous EBR. Keep this volume and stop.
+        table((0x0c, 1, sectors), (0xd5, spacing, end - table_lbas[1])),
+    )
+    with tempfile.TemporaryDirectory(prefix='k64-ebr-') as work:
+        work = Path(work)
+        disk = work / 'logical.raw'
+        with disk.open('wb') as image:
+            image.truncate(end * 512)
+            image.write(records[0])
+            for lba, record in zip(table_lbas, records[1:]):
+                image.seek(lba * 512)
+                image.write(record)
+                image.write(payload)
+        art = work / 'guest'
+        serial = art / 'serial.log'
+        if ahci:
+            drives = (f'if=none,id=data,format=raw,file={disk}',)
+            devices = ('ich9-ahci,id=sata', 'ide-hd,bus=sata.2,drive=data')
+            marker = 'K64-AHCI-DISK-OK'
+        else:
+            drives = (f'if=ide,index=3,media=disk,format=raw,file={disk}',)
+            devices = ()
+            marker = 'K64-ATA-DISK-OK'
+        with hw['machine'](art, directory, drives=drives, devices=devices,
+                           serial=f'file:{serial}'):
+            hw['wait_frame'](art, 'boot',
+                             lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
+            assert marker in serial.read_text()
+            usb['open_tinypad'](art)
+            for index, char in enumerate('ab'):
+                usb['keys'](art, char, 'f4', str(index), 'shift-semicolon', 'slash',
+                            *'logical', 'dot', *'txt', 'ret')
+                usb['status'](art, f'save-logical-{index}', 'Saved.')
+            usb['keys'](art, 'f3', '0', 'shift-semicolon', 'slash', *'logical', 'dot', *'txt', 'ret')
+            usb['contents'](art, 'read-first-logical', 'a')
+            usb['keys'](art, 'f3', '2', 'shift-semicolon', 'slash', *'readme', 'dot', *'txt', 'ret')
+            usb['status'](art, 'no-third-logical', 'Could not open as a text file (8 KiB maximum).')
+        with disk.open('rb') as image:
+            for lba, record in zip((0, *table_lbas), records):
+                image.seek(lba * 512)
+                assert image.read(512) == record
+            for lba, expected in zip(table_lbas, (b'a', None, b'ab')):
+                image.seek((lba + 1) * 512)
+                data = image.read(len(payload))
+                if expected is None:
+                    assert data == payload, 'the overlapping logical partition was changed'
+                else:
+                    assert fat32(data).read('/LOGICAL.TXT').rstrip(b'\r\n') == expected
+        print('PASS', 'AHCI' if ahci else 'PCI IDE',
+              'EBR-only boot, logical FAT32 writes, overlap rejection and backwards link')
+
+
+def check_multiple(directory, ahci_only=False):
+    source = root / 'build/fs-v1/disk-desktop.img'
+    data = source.read_bytes()
+    with tempfile.TemporaryDirectory(prefix='k64-disks-') as work:
+        work = Path(work)
+        art = work / 'guest'
+        serial = art / 'serial.log'
+        disks = [work / f'{name}.raw' for name in ('sata', 'primary', 'secondary')]
+        drives = []
+        for index, disk in enumerate(disks):
+            disk.write_bytes(data)
+            drives.append(f'if=none,id=data{index},format=raw,file={disk}')
+        if ahci_only:
+            identities = ('SATA-FIRST', 'SATA-SECOND', 'SATA-OTHER-HBA')
+            devices = (
+                'ich9-ahci,id=sata',
+                f'ide-hd,bus=sata.0,drive=data0,serial={identities[0]}',
+                f'ide-hd,bus=sata.4,drive=data1,serial={identities[1]}',
+                'ich9-ahci,id=extra',
+                f'ide-hd,bus=extra.2,drive=data2,serial={identities[2]}',
+            )
+        else:
+            identities = ('SATA-FAT32', 'PRIMARY-FAT32', 'SECONDARY-FAT32')
+            devices = (
+                'ich9-ahci,id=sata',
+                f'ide-hd,bus=sata.0,drive=data0,serial={identities[0]}',
+                f'ide-hd,bus=ide.0,unit=1,drive=data1,serial={identities[1]}',
+                f'ide-hd,bus=ide.1,unit=1,drive=data2,serial={identities[2]}',
+            )
+        with hw['machine'](art, directory, source, memory=256, serial=f'file:{serial}',
+                           drives=drives, devices=devices):
+            hw['wait_frame'](art, 'boot',
+                             lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
+            ui = runpy.run_path(str(HERE / 'demo-session.py'))['Desktop'](art)
+            ui.click(34, 92)
+            ui.click(34, 92)
+            hw['text'](art, 'tinypad', 204, 234, 'Untitled', 'ade8f4', '182532')
+            for volume, char in enumerate('abc', 1):
+                usb['keys'](art, char, 'f4', str(volume), 'shift-semicolon', 'slash',
+                            *'multi', 'dot', *'txt', 'ret')
+                usb['status'](art, f'saved-{volume}', 'Saved.')
+            for volume in (3, 1, 2):
+                usb['keys'](art, 'f3', str(volume), 'shift-semicolon', 'slash',
+                            *'multi', 'dot', *'txt', 'ret')
+                usb['contents'](art, f'read-{volume}', 'abc'[:volume])
+            usb['keys'](art, 'esc')
+
+            ui.click(32, 754)
+            ui.click(100, 699)
+            usb['keys'](art, *'hddinfo', 'ret')
+            hw['text'](art, 'ram-disk', 552, 414, 'Firmware RAM disk (volatile)',
+                       '142537', 'ffffff')
+            for index, identity in enumerate(identities):
+                usb['keys'](art, 'f6')
+                hw['text'](art, f'identify-{index}', 552, 434, identity, '142537', 'ffffff')
+            usb['keys'](art, 'f6')
+            hw['text'](art, 'cycle-to-ram', 552, 414, 'Firmware RAM disk (volatile)',
+                       '142537', 'ffffff')
+
+        for volume, disk in enumerate(disks, 1):
+            content = fat32(disk.read_bytes()).read('/MULTI.TXT').rstrip(b'\r\n')
+            if content != b'abc'[:volume]:
+                raise ValueError(f'wrong disk contents at volume {volume}: {content!r}')
+        topology = 'three SATA disks across two AHCI controllers' if ahci_only else 'one AHCI disk and two IDE disks'
+        print(f'PASS: boot RAM disk, {topology}, per-disk writes and HDD Info cycling')
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--bin-dir',type=Path,default=root/'build/fasm2')
+    p.add_argument('--ebr', action='store_true', help='boot from logical FAT32 partitions')
+    p.add_argument('--multiple', action='store_true', help='mount three data disks, using only AHCI with --ahci')
+    p.add_argument('--ahci', action='store_true')
+    p.add_argument('--external', action='store_true', help='boot from RAM and mount the disk beside a non-FAT32 USB drive')
+    p.add_argument('--gpt', action='store_true', help='test GPT partitions and backup recovery')
+    p.add_argument('--dma-recovery', action='store_true', help='test multi-sector LBA28 DMA and fault recovery')
+    args=p.parse_args()
+    if args.gpt and not args.ahci:
+        p.error('--gpt requires --ahci')
+    if args.dma_recovery:
+        check_dma_recovery(args.bin_dir.resolve())
+    elif args.ebr:
+        check_ebr(args.bin_dir.resolve(), args.ahci)
+    elif args.multiple:
+        check_multiple(args.bin_dir.resolve(), args.ahci)
+    else:
+        check(args.bin_dir.resolve(),args.ahci,args.external,args.gpt)

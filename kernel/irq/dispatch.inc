@@ -42,6 +42,10 @@ irq_dispatch:
         je      .keyboard
         cmp     rax, IRQ_VEC_MOUSE
         je      .mouse
+if defined K64_RUNTIME
+        cmp     rax, SERIAL_IRQ_VECTOR
+        je      .serial
+end if
         ; unknown vector: panic here, returning would iretq into the wild
         mov     rcx, msg_irq_unknown
         mov     rdx, [rbp-8]
@@ -76,6 +80,12 @@ irq_dispatch:
         mov     edx, dword [rsi + IRQ_LAPIC_ISR + ((IRQ_VEC_TIMER shr 5) * 0x10)]
         and     edx, 1 shl (IRQ_VEC_TIMER and 31)
         mov     [irq_test_isr_after], rdx
+if defined K64_RUNTIME
+        mov     rcx, [rbp-8]
+        test    byte [rcx + CPU_FRAME_CS], 3
+        jz      .done
+        call    app_task_yield
+end if
         jmp     .done
 .spurious:
         inc     qword [irq_spurious_count]
@@ -94,6 +104,11 @@ irq_dispatch:
 .mouse:
         mov     rcx, [rbp-8]
         call    input_mouse_irq
+if defined K64_RUNTIME
+        jmp     .input_eoi
+.serial:
+        call    serial_uart_pump
+end if
 .input_eoi:
         mov     dword [rsi + IRQ_LAPIC_EOI], 0
         jmp     .done

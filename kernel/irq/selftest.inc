@@ -25,7 +25,7 @@
 ;;   6  the handler runs with RFLAGS.IF = 0: the evidence pair is the
 ;;      CURRENT RFLAGS bit 9 read inside the handler (interrupt gate, 0)
 ;;      and frame.RFLAGS bit 9 (the interrupted STI window context, 0x200)
-;;   7  the calibration result sits inside the 5 percent sanity band
+;;   7  calibration is nonzero (within the TCG band in diagnostics)
 ;;   8  final leg: reset, periodic exactly 10 ticks, mask + cli freeze
 ;;
 ;; Every wait is bounded; a timeout or a wrong count sets the leg bit,
@@ -104,14 +104,7 @@ irq_selftest:
         mov     r14, rax
 
         ; ---------------- leg 0: the PIC stays fully masked ----------------
-        mov     dx, IRQ_PIC1_DATA
-        in      al, dx
-        cmp     al, IRQ_PIC_OCW1_MASK
-        jne     irq_st_fail_pic
-        mov     dx, IRQ_PIC2_DATA
-        in      al, dx
-        cmp     al, IRQ_PIC_OCW1_MASK
-        jne     irq_st_fail_pic
+        pic8259_check_masked irq_st_fail_pic
 
         ; ---------------- leg 1: SVR, spurious vector, ID/VER ----------------
         mov     eax, dword [rsi + IRQ_LAPIC_SVR]
@@ -249,12 +242,14 @@ irq_selftest:
         mov     rax, [irq_calib_hz]
         test    rax, rax
         jz      irq_st_fail_calib
+if ~ defined K64_RUNTIME
         sub     rax, IRQ_CALIB_NOMINAL
         jns     irq_st_calib_band
         neg     rax
 irq_st_calib_band:
         cmp     rax, IRQ_CALIB_TOL
         ja      irq_st_fail_calib
+end if
 
         ; ---------------- leg 8: final freeze at exactly 10 ticks ----------
         mov     qword [irq_test_ticks], 0

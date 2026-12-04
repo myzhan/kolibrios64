@@ -197,6 +197,7 @@ INPUT_MOD_RSHIFT    = 0x02
 INPUT_MOD_CTRL      = 0x04
 INPUT_MOD_ALT       = 0x08
 INPUT_MOD_CAPS      = 0x10
+INPUT_MOD_NUM       = 0x20
 
 ; set 1 make codes of the modifiers, breaks are make | 0x80
 INPUT_SC_LSHIFT     = 0x2A

@@ -1,0 +1,6 @@
+; Shared by the normal EFI loader and the kernel's GOP output driver.
+GOP_MIN_WIDTH = 320
+GOP_MIN_HEIGHT = 200
+GOP_MAX_SURFACE_BYTES = 64 * 1024 * 1024
+GOP_DESKTOP_WIDTH = 1024
+GOP_DESKTOP_HEIGHT = 768

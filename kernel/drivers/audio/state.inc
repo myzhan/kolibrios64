@@ -1,0 +1,94 @@
+; PIT channel 2 is shared by every process. Zero means the gate is closed.
+pc_speaker_deadline dq 0
+pc_speaker_owner dq 0
+
+pc_speaker_sequence rb 32*3
+pc_speaker_pending rb 32*3
+pc_speaker_count dd 0
+pc_speaker_index dd 0
+
+align 8
+ac97_owner dq 0
+ac97_probed dd 0
+ac97_next dd 0
+ac97_mix dq 0
+ac97_bus dq 0
+align 8
+ac97_pages rq 33                 ; BDL followed by one physical page per slot
+
+align 8
+sb16_owner dq 0
+sb16_dma_buffer dq 0
+sb16_progress dq 0
+sb16_probed dd 0
+sb16_head dd 0
+sb16_queued dd 0
+sb16_valid dd 0
+sb16_phase dd 0
+sb16_previous_left dd 0
+sb16_previous_right dd 0
+sb16_base dw 0
+sb16_dma_channel db 0
+sb16_active db 0
+sb16_half db 0
+pcm_backend db 0
+align 8
+pcm_volume_level dd 5
+pcm_volume_mute dd 0
+pcm_volume_sequence dq 0
+align 4
+sb16_input rb 4096
+sb16_queue rb 32768
+
+align 8
+hda_owner dq 0
+hda_stream dq 0
+hda_dma dq 0
+hda_samples rq HDA_SLOTS
+hda_visited dq 0,0
+hda_probed dd 0
+hda_codec dd 0
+hda_group dd 0
+hda_first_node dd 0
+hda_end_node dd 0
+hda_corb_mask dd 0
+hda_rirb_mask dd 0
+hda_speaker dd 0
+hda_headphone dd 0
+hda_jack_ctl dd 0
+hda_jack_polled dd 0
+hda_route_input rw 128
+hda_jack_active db 0
+align 4
+hda_read_pos dd 0
+hda_write_pos dd 0
+hda_cleared dd 0
+hda_polled dd 0
+hda_input rb HDA_BUF_BYTES
+
+align 8
+es137x_owner dq 0
+es137x_ring dq 0
+es137x_last_poll dq 0
+es137x_last_motion dq 0
+es137x_probed dd 0
+es137x_base dd 0
+es137x_id dd 0
+es137x_control dd 0
+es137x_play_pos dd 0
+es137x_write_pos dd 0
+es137x_phase dd 0
+es137x_previous_left dd 0
+es137x_previous_right dd 0
+es137x_input rb 4096
+
+align 8
+cmi_owner dq 0
+cmi_ring dq 0
+cmi_last_poll dq 0
+cmi_last_motion dq 0
+cmi_probed dd 0
+cmi_base dd 0
+cmi_play_pos dd 0
+cmi_write_pos dd 0
+cmi_input rb 4096

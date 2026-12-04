@@ -9,8 +9,8 @@
 ;;
 ;; Contents, in this order:
 ;;   api.inc       constants, layout assertions, register helper macros
-;;   lapic.inc     irq_lapic_bringup (masked start + bounded ISR flush)
-;;   calib.inc     irq_calibrate (PIT ch2 window, median of three)
+;;   drivers/platform/lapic.inc  masked start and bounded ISR flush
+;;   drivers/platform/pit-calibration.inc  PIT channel 2 calibration
 ;;   dispatch.inc  irq_dispatch (0x20 tick + EOI, 0xFF count, else panic)
 ;;   selftest.inc  irq_selftest, the only STI owner of the kernel
 ;;   this file     irq_init
@@ -19,6 +19,7 @@
 ;; The includer sets use64 and org and must include cpu/cpu.asm and
 ;; mm/mm.asm first: this module calls vmm_map_mmio, cpu_irq_set_handler,
 ;; cpu_panic and the bounded console, and nothing else outside itself.
+;; The CPU module also supplies the PIC driver macros.
 ;; The data region stays last, no code may follow irq_data_end.
 ;;
 ;; Include it exactly once per image.
@@ -27,8 +28,8 @@
 irq_code_start:
 
 include 'api.inc'
-include 'lapic.inc'
-include 'calib.inc'
+include '../drivers/platform/lapic.inc'
+include '../drivers/platform/pit-calibration.inc'
 include 'dispatch.inc'
 include 'selftest.inc'
 
@@ -73,80 +74,9 @@ irq_init:
         test    eax, eax
         jnz     .fail
 
-        ; ---------------- b: the 8259 pair ----------------
-        ; ICW1: edge triggered, cascade, ICW4 needed
-        mov     dx, IRQ_PIC1_CMD
-        mov     al, IRQ_PIC_ICW1
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        mov     dx, IRQ_PIC2_CMD
-        mov     al, IRQ_PIC_ICW1
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        ; ICW2: the vector bases
-        mov     dx, IRQ_PIC1_DATA
-        mov     al, IRQ_PIC_ICW2_MASTER
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        mov     dx, IRQ_PIC2_DATA
-        mov     al, IRQ_PIC_ICW2_SLAVE
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        ; ICW3: the cascade wiring
-        mov     dx, IRQ_PIC1_DATA
-        mov     al, IRQ_PIC_ICW3_MASTER
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        mov     dx, IRQ_PIC2_DATA
-        mov     al, IRQ_PIC_ICW3_SLAVE
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        ; ICW4: 8086 mode
-        mov     dx, IRQ_PIC1_DATA
-        mov     al, IRQ_PIC_ICW4
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        mov     dx, IRQ_PIC2_DATA
-        mov     al, IRQ_PIC_ICW4
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        ; OCW1: mask every line, then prove it by read back
-        mov     dx, IRQ_PIC1_DATA
-        mov     al, IRQ_PIC_OCW1_MASK
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        mov     dx, IRQ_PIC2_DATA
-        mov     al, IRQ_PIC_OCW1_MASK
-        out     dx, al
-        out     IRQ_PIC_IO_DELAY, al
-        mov     dx, IRQ_PIC1_DATA
-        in      al, dx
-        cmp     al, IRQ_PIC_OCW1_MASK
-        jne     .eio
-        mov     dx, IRQ_PIC2_DATA
-        in      al, dx
-        cmp     al, IRQ_PIC_OCW1_MASK
-        jne     .eio
+        pic8259_mask_all .eio
 
-        ; ---------------- c: the APIC base MSR ----------------
-        mov     ecx, IRQ_APIC_BASE_MSR
-        rdmsr
-        shl     rdx, 32
-        or      rax, rdx
-        mov     rdx, rax
-        mov     r8, IRQ_APIC_BASE_MASK
-        and     rdx, r8
-        mov     r8, IRQ_APIC_BASE_PA
-        cmp     rdx, r8
-        jne     .eio
-        test    eax, IRQ_APIC_BASE_ENABLE
-        jz      .eio
-        ; write the enable bit back explicitly
-        or      rax, IRQ_APIC_BASE_ENABLE
-        mov     rdx, rax
-        shr     rdx, 32
-        mov     ecx, IRQ_APIC_BASE_MSR
-        wrmsr
+        lapic_enable_base .eio
 
         ; ---------------- d: LAPIC bring-up ----------------
         call    irq_lapic_bringup

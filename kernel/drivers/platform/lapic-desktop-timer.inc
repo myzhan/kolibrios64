@@ -1,0 +1,10 @@
+; The 100 Hz timer paces user tasks and polls the graphics config event.
+desktop_start_timer:
+        mov     rax, [irq_calib_hz]
+        xor     edx, edx
+        mov     ecx, IRQ_TICK_HZ
+        div     rcx
+        mov     rdx, IRQ_LAPIC_VA
+        mov     dword [rdx + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+        mov     [rdx + IRQ_LAPIC_INIT_COUNT], eax
+        ret
