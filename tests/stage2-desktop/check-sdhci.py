@@ -140,7 +140,7 @@ sdhci_swap_new   db 'K64-SD-REPLACEMENT-OK',13,10,0
         hardware['wait_frame'](case, marker, lambda _: serial.exists() and
                                marker in serial.read_text())
 
-    with hardware['machine'](case, fixture, ramdisk, serial=f'file:{serial}',
+    with hardware['machine'](case, fixture, ramdisk, memory=256, serial=f'file:{serial}',
                              drives=('if=none,id=sddata',), devices=devices):
         wait('K64-FOUNDATION-OK')
         monitor = hardware['monitor']
@@ -261,7 +261,7 @@ def check_case(art, bin_dir, high_capacity):
             caps = QEMU_HOST_CAPS & ~(CAP_ADMA2 | CAP_HIGH_SPEED)
         host = f'sdhci-pci,id=sdhost,capareg={caps}'
         devices = (host, 'sd-card,bus=sd-bus,drive=sddata')
-        return hardware['machine'](case, boot_bin, None if high_capacity else ramdisk,
+        return hardware['machine'](case, boot_bin, None if high_capacity else ramdisk, memory=256,
                                    serial=f'file:{serial}', drives=(drive,), devices=devices,
                                    trace=TRACE)
 

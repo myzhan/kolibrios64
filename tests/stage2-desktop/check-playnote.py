@@ -36,12 +36,15 @@ def prepare(disk):
         files['/SETTINGS/GAMES.INI']=str(ini)
         disk.write_bytes(b['build_image'](manifest=files)[0])
 
-def check(art):
+def check(art, capture=None):
     d=h['Desktop'](art)
     d.click(32,754);d.click(100,596)
     d.wait('sample launcher',lambda f:h['pixels'](f,[(145,285)])==((240,240,240),))
     d.key('home');d.key('ret')
-    time.sleep(3.4)
+    if capture is None:
+        time.sleep(3.4)
+    else:
+        wait_for_sweep(capture)
     d.key('right');d.key('ret')
     time.sleep(.8)
 
@@ -55,7 +58,7 @@ def resample(samples, source_rate, target_rate):
     return result
 
 
-def audio(path, resampled=False):
+def read_audio(path):
     payload=bytearray(path.read_bytes())
     if payload[:8]==b'RIFF\0\0\0\0' and payload[36:44]==b'data\0\0\0\0':
         struct.pack_into('<I',payload,4,len(payload)-8)
@@ -66,14 +69,39 @@ def audio(path, resampled=False):
         raw=array.array('h',w.readframes(w.getnframes()))
         channels=w.getnchannels()
         if channels==2: assert raw[::2]==raw[1::2]
-        data=raw[::channels]
-    def pitches(width,step):
-        for i in range(0,len(data)-width,step):
-            piece=data[i:i+width]
-            if max(piece)-min(piece)<600:continue
-            crossings=[k for k in range(1,width) if piece[k-1]<=0<piece[k]]
-            if len(crossings)>=4:yield i,sr*(len(crossings)-1)/(crossings[-1]-crossings[0])
-    windows=list(pitches(sr//25,sr//100))
+        return sr, raw[::channels]
+
+
+def pitches(data, sample_rate):
+    width = sample_rate // 25
+    step = sample_rate // 100
+    for start in range(0, len(data) - width, step):
+        piece = data[start:start + width]
+        if max(piece) - min(piece) < 600:
+            continue
+        crossings = [index for index in range(1, width) if piece[index - 1] <= 0 < piece[index]]
+        if len(crossings) >= 4:
+            yield start, sample_rate * (len(crossings) - 1) / (crossings[-1] - crossings[0])
+
+
+def wait_for_sweep(path):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        try:
+            sample_rate, samples = read_audio(path)
+        except (OSError, EOFError, wave.Error, ValueError):
+            time.sleep(.25)
+            continue
+        if sum(abs(pitch / rates[-1] - 1) < .012
+               for _, pitch in pitches(samples[-sample_rate:], sample_rate)) >= 12:
+            return
+        time.sleep(.25)
+    raise ValueError(f'PCM sweep did not reach its final {rates[-1]} Hz tone')
+
+
+def audio(path, resampled=False):
+    sr, data = read_audio(path)
+    windows = list(pitches(data, sr))
     previous=-1
     for rate in rates:
         positions=[n for n,freq in windows if n>previous and abs(freq/rate-1)<.012]
@@ -118,9 +146,12 @@ def audio(path, resampled=False):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('path',type=Path)
     p.add_argument('--prepare',action='store_true');p.add_argument('--audio',action='store_true')
+    p.add_argument('--capture', type=Path, help='wait for the sweep to finish in the live WAV recording')
     p.add_argument('--resampled', '--sb16', action='store_true', help='account for 44.1 kHz guest playback')
     args=p.parse_args()
     if args.audio:
         audio(args.path, args.resampled)
+    elif args.prepare:
+        prepare(args.path)
     else:
-        (prepare if args.prepare else check)(args.path)
+        check(args.path, args.capture)

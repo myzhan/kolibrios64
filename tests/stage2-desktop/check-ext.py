@@ -9,6 +9,7 @@ import runpy
 import struct
 import subprocess
 import tempfile
+import time
 from uuid import UUID
 
 HERE = Path(__file__).resolve().parent
@@ -610,17 +611,32 @@ def check(art, bin_dir):
     with hw['machine'](launch, bin_dir, serial=f'file:{serial}', memory=256,
                        devices=('virtio-blk-pci,drive=boot', devices[-1], *devices[:-1]),
                        drives=(f'if=none,id=boot,format=raw,file={boot}', *drives)):
-        wallpaper = (ROOT / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
-        x, y = 500, 300
-        offset = (1024 * y + x) * 4
-        hw['wait_frame'](launch, 'desktop', lambda ppm:
-                         hw['crop'](ppm, x, y, 1, 1) == wallpaper[offset:offset + 3][::-1])
+        deadline = time.monotonic() + 90
+        while not serial.exists() or b'K64-FOUNDATION-OK' not in serial.read_bytes():
+            if time.monotonic() >= deadline:
+                details = serial.read_text() if serial.exists() else 'no serial output'
+                raise ValueError(f'EXT guest did not boot\n{details}\n{(launch / "qemu.log").read_text()}')
+            time.sleep(0.1)
         ui = image_test['ImageDesktop'](launch)
 
         def run(command):
             ui.click(32, 754)
             ui.click(100, 699)
+            title = 'Open a program'
+            row_bytes = len(title) * 24
+            glyphs = hw['glyph_line'](title, bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+
+            def run_origin(frame):
+                for x, y in ((214, 252), (342, 372)):
+                    start = (y * 1024 + x) * 3
+                    if all(frame[start + row * 3072:start + row * 3072 + row_bytes] ==
+                           glyphs[row * row_bytes:(row + 1) * row_bytes] for row in range(16)):
+                        return x, y
+                return None
+
+            x, y = ui.wait('Run dialog', run_origin)
             ui.type_line(command)
+            ui.text('Run command', x + 2, y + 73, command, 'e9edf2', '263b4c')
             ui.keys('ret')
             ui.move(990, 700)
 

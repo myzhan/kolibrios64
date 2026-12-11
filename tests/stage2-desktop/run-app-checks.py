@@ -142,6 +142,8 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
                     run_script('passwordgen', art, *(['--no-rng'] if name.endswith('-no-rng') else []))
                 elif name=='kosilka-pack':
                     run_script('kosilka',art,'--pack')
+                elif script == 'playnote':
+                    run_script(script, art, '--capture', art / 'notes.wav')
                 elif name == 'usb-wheel':
                     run_script('webview',art,'--wheel-only')
                 elif name in ('mousecfg','mousecfg-serial'):
