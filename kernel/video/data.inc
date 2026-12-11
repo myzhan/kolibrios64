@@ -11,10 +11,8 @@
 ;; framebuffer state must exist before video_init fills it, and the
 ;; module must not depend on a BSS loader. The block is 4 KiB aligned at
 ;; both ends and nothing may follow it, so video.asm includes this file
-;; last. Every field is written with "db N dup 0" instead of "rb": this
-;; fasm2 build drops a trailing uninitialised area from the output file.
-;; The block closes with an explicit tail of zero bytes up to the page
-;; boundary, which keeps the last page in the file.
+;; last. Explicit zeros at the end of the canvas and at the page
+;; boundary keep the whole region in the flat binary.
 ;;
 
         align 4096
@@ -42,7 +40,8 @@ video_scanout_columns:  dd VIDEO_SCANOUT_COLUMNS dup 0
 assert VIDEO_GOP_LIMIT <= GPU_PIXELS_VA
 assert GOP_DESKTOP_WIDTH = VIDEO_ST_WIDTH & GOP_DESKTOP_HEIGHT = VIDEO_ST_HEIGHT
         align 4096
-video_canvas:           dd VIDEO_ST_WIDTH * VIDEO_ST_HEIGHT dup 0
+video_canvas:           rb VIDEO_ST_WIDTH * VIDEO_ST_HEIGHT * VIDEO_BPP - 1
+                        db 0
 include '../drivers/video/virtio-gpu-data.inc'
 end if
 

@@ -133,10 +133,12 @@ app_window_row:      dd APP_SCREEN_W dup 0
         align 16
 app_task_host_fx:
         db APP_TASK_FX_SIZE dup 0
-; Each task is 16-byte aligned. Emit its initial zeros in machine words.
+; Each task is 16-byte aligned. The final byte makes fasm2 emit the gap
+; as zeros in one operation, instead of evaluating one operand per word.
 app_large_surfaces:   dq 2 dup 0
         align 16
-app_task_slots:      dq (APP_TASK_SIZE / 8) * APP_PROCESS_LIMIT dup 0
+app_task_slots:      rb APP_TASK_SIZE * APP_PROCESS_LIMIT - 1
+                     db 0
 app_shared_slots:    db MM_NATIVE_SHARED_SLOTS * APP_SHARED_SLOT_BYTES dup 0
         align 8
 app_sized_regions:   db MM_NATIVE_REGION_SLOTS * APP_SIZED_REGION_BYTES dup 0
