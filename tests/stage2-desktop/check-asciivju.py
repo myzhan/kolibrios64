@@ -73,7 +73,9 @@ def check(art):
     tile = (icons / 'gameicons.bgrx').read_bytes()[offset:offset + 4096]
     zsea = b''.join(tile[i:i + 3][::-1] for i in range(0, len(tile), 4))
     d.wait('APP+ panel', lambda f: pixels(f, 162 - CLIENT_X, 282 - CLIENT_Y, 32, 32) == zsea)
+    # FTP Client and CD Tray follow ASCII View in the stock catalog.
     d.key('end')
+    d.key('left')
     d.key('left')
     d.key('ret')
     d.move(810, 565)

@@ -64,6 +64,7 @@ FS_EIO        = -9
 FS_EOVERFLOW  = -10
 FS_EFAULT     = -11
 FS_EBUSY      = -12
+FS_ELOOP      = -13
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; on-disk geometry, FS-v1 supports 512 byte sectors only (the frozen
@@ -140,6 +141,7 @@ FS_ATTR_READ_ONLY = 0x01
 FS_ATTR_VOLUME_ID = 0x08
 FS_ATTR_LFN       = 0x0F
 FS_ATTR_DIRECTORY = 0x10
+FS_ATTR_SYMLINK   = 0x40
 
 FS_DIR_END     = 0x00           ; end of directory mark
 FS_DIR_DELETED = 0xE5           ; deleted slot, skipped
@@ -155,7 +157,11 @@ end if
 
 FS_MAX_FDS   = 8
 FS_FD_SIZE   = 64
-FS_PATH_MAX  = 128              ; NUL terminated path byte budget
+if defined K64_RUNTIME
+FS_PATH_MAX  = 4096             ; NUL-terminated native path byte budget
+else
+FS_PATH_MAX  = 128              ; standalone foundation probe
+end if
 FS_COMP_MAX  = 12               ; one 8.3 component: 8 + '.' + 3
 
 ; fd slot field offsets inside one FS_FD_SIZE slot
@@ -193,8 +199,8 @@ FS_SEEK_CUR = 1
 FS_SEEK_END = 2
 
 ; readdir fixed 32 byte entry: attr u32@0, pad@4, size u64@8, raw 8.3
-; name@16, pad@27..31; stat output: size qword@0, attr dword@8, 52
-; reserved zero bytes
+; name@16, pad@27..31. Stat output: size qword@0, attr dword@8,
+; runtime packed modification time dword@16, other bytes zero.
 FS_DIRENT_SIZE = 32
 FS_STAT_SIZE   = 64
 

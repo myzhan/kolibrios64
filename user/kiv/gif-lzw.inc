@@ -39,7 +39,11 @@ gif_decode:
         mov     dword [gif_block], 0
         mov     dword [gif_bits], 0
         mov     dword [gif_nbits], 0
+if defined GIF_STILL_IMAGE
+        mov     r12,[gif_indices]
+else
         lea     r12, [gif_indices]
+end if
         mov     eax, [gif_frame_w]
         imul    eax, [gif_frame_h]
         lea     r13, [r12 + rax]

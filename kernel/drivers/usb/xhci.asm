@@ -120,7 +120,11 @@ xhci_init:
         ; The IRQ self-test leaves a masked periodic timer. The waits
         ; below require a masked one-shot which stays at zero on expiry.
         mov     rax, IRQ_LAPIC_VA
+if defined K64_RUNTIME
+        lapic_write rax, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
+else
         mov     dword [rax + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
+end if
         call    xhci_take_ownership
         cmp     eax, 1
         je      .firmware_input
@@ -214,11 +218,13 @@ xhci_init:
         call    xhci_enumerate
         test    eax, eax
         jnz     .stop
-        mov     eax, XHCI_READY
+        mov     byte [xhci_online],1
+        mov     eax,XHCI_READY
         jmp     .out
 .stop:
-        mov     qword [usb_bot_capacity], 0
+        call    usb_bot_abandon_init
         mov     byte [input_usb_devices], 0
+        mov     qword [xhci_hub_probe_mask],0
         ; Reclaim scratchpads only after the controller confirms its halt.
         mov     dword [r13 + XHCI_USBCMD], 0
         lea     rcx, [r13 + XHCI_USBSTS]
@@ -263,7 +269,20 @@ include 'xhci-pci.inc'
 include 'xhci-rings.inc'
 include 'xhci-enumeration.inc'
 include 'xhci-control.inc'
+include 'xhci-hub.inc'
+include 'xhci-hub-runtime.inc'
+include 'xhci-slots.inc'
+include 'xhci-root-runtime.inc'
 include 'xhci-hid.inc'
 include 'hid-boot-keys.inc'
 include 'xhci-ctl-clock.inc'
 include 'mass-storage-bot.inc'
+include 'xhci-bulk.inc'
+include 'serial-bulk.inc'
+include 'ftdi-serial.inc'
+include 'cdc-acm.inc'
+include 'cdc-ecm.inc'
+include 'cdc-ncm.inc'
+include 'rndis.inc'
+include 'network-bulk.inc'
+include 'network-notify.inc'

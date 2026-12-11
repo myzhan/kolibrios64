@@ -27,7 +27,13 @@ fs_write_find:
         mov     byte [fs_write_lfn_count], 0
         mov     qword [fs_free_lba], 0
         mov     qword [fs_parent], -1
+        cmp     dword [fs_ext_inodes],0
+        jne     .denied
         cmp     dword [fs_iso_blocks], 0
+        jne     .denied
+        cmp     dword [fs_exfat_active],0
+        jne     .denied
+        cmp     dword [fs_ntfs_active],0
         jne     .denied
         mov     rsi, rcx
         xor     ebx, ebx
@@ -183,12 +189,21 @@ fs_fat_store:
         test    eax, eax
         jnz     .failed
         lea     r13, [fs_fat_window]
-        and     ebx, 127
-        mov     eax, [r13 + rbx*4]
+        mov     edi, ebx
+        and     edi, 127
+        mov     eax, [r13 + rdi*4]
+        xor     ecx, ecx
+        test    eax, FS_FAT32_MASK
+        setz    cl
         and     eax, not FS_FAT32_MASK
         and     r15d, FS_FAT32_MASK
+        xor     edx, edx
+        test    r15d, r15d
+        setz    dl
+        sub     edx, ecx
+        mov     [rsp+32], edx           ; new free flag minus old free flag
         or      eax, r15d
-        mov     [r13 + rbx*4], eax
+        mov     [r13 + rdi*4], eax
         mov     r14, [fs_nfats]
 .mirror:
         mov     rcx, r12
@@ -200,6 +215,11 @@ fs_fat_store:
         add     r12, [fs_spf]
         dec     r14
         jnz     .mirror
+        mov     ecx,[fs_active_volume]
+        cmp     rbx,[fs_space_cursor+rcx*8]
+        jae     .out
+        movsxd  rdx,dword [rsp+32]
+        add     [fs_space_free+rcx*8],rdx
         jmp     .out
 .failed:
         mov     qword [fs_fat_sector_tag], -1
@@ -439,10 +459,12 @@ fs_entry_in_table:
         jne     .advance
         cmp     [rdx + FS_FD_ENTRY_LBA], rax
         jne     .chain
+        cmp     dword [fs_exfat_active],0
+        jne     .busy
         cmp     [rdx + FS_FD_ENTRY_OFFSET], rcx
         je      .busy
 .chain:
-        test    r9d, r9d
+        test    r9, r9
         jz      .advance
         cmp     [rdx + FS_FD_CLUSTER], r9
         jne     .advance
@@ -470,9 +492,14 @@ fs_check_entry_access:
         fs_enter
         test    r8b, FS_ATTR_READ_ONLY
         jnz     .readonly
+        cmp     dword [fs_ntfs_active],0
+        jne     .descriptors
+        cmp     dword [fs_exfat_active],0
+        jne     .descriptors
         call    fs_image_pin
         test    edx, edx
         jnz     .result
+.descriptors:
         lea     rdx, [fs_fd_table]
         call    fs_entry_in_table
         test    edx, edx
@@ -502,7 +529,7 @@ fs_check_entry_access:
         ret
 
 ; RCX = path, EDX = create-only. Prepare the directory entry and
-; return any chain being replaced in RDX.
+; return any chain being replaced in RDX. R8D is 1 for a new entry.
 fs_prepare_file:
         fs_enter
         mov     ebx, edx
@@ -526,6 +553,7 @@ fs_prepare_file:
         lea     rdi, [fs_write_entry]
         mov     ecx, FS_ENTRY_SIZE / 8
         rep movsq
+        xor     r8d,r8d
         jmp     .ready
 .new:
         cmp     qword [fs_parent], -1
@@ -535,6 +563,7 @@ fs_prepare_file:
         jnz     .out
         xor     ebx, ebx
         call    fs_prepare_entry
+        mov     r8d,1
 .ready:
         mov     edx, ebx
         xor     eax, eax
@@ -548,7 +577,7 @@ fs_prepare_file:
         fs_leave
         ret
 
-; RCX = staged chain, RDX = buffer, R8 = bytes. Extend a detached
+; RCX = staged chain, RDX = buffer (NULL for zeros), R8 = bytes. Extend a detached
 ; chain in sector-sized pieces. Read back the tail on unaligned appends.
 ; The caller discards the staged write if an append fails.
 fs_append_write:
@@ -605,7 +634,14 @@ fs_append_write:
         cmp     r12, rbx
         cmovb   rbx, r12
         mov     ecx, ebx
+        test    rsi,rsi
+        jz      .zero_bytes
         rep     movsb
+        jmp     .pad_sector
+.zero_bytes:
+        xor     eax,eax
+        rep     stosb
+.pad_sector:
         mov     ecx, FS_SECTOR_SIZE
         sub     ecx, r15d
         sub     ecx, ebx
@@ -663,20 +699,43 @@ fs_discard_write:
         mov     eax, FS_EIO
         ret
 
-; RCX = path, RDX = contents, R8 = length, R9D = create-only flag.
+; RCX = path, RDX = contents, R8 = length.
+; R9D mode: 0 replace, 1 create-only, 2 append or create.
 fs_write_file:
+        cmp     dword [fs_ntfs_active],0
+        jne     fs_ntfs_write_file
+        cmp     dword [fs_ext_inodes],0
+        jne     fs_ext_write_file
         fs_enter
         sub     rsp, 32
         lea     rbp, [rsp + 32]
         fs_init_staged rbp
-        mov     r12, rdx
-        mov     r13, r8
-        mov     edx, r9d
+        mov     r12,rdx
+        mov     r13,r8
+        mov     r15d,r9d
+        mov     edx,r9d
+        and     edx,1
         call    fs_prepare_file
-        test    eax, eax
+        test    eax,eax
         jnz     .out
-        mov     r14, rdx
-        mov     rcx, rbp
+        mov     r14,rdx
+        cmp     r15d,2
+        jne     .write
+        ; The old data stays reachable until the appended copy commits.
+        mov     rcx,r14
+        mov     edx,[fs_write_entry+28]
+        call    fs_validate_copy_chain
+        test    eax,eax
+        jnz     .out
+        mov     rcx,rbp
+        mov     rdx,r14
+        mov     r8d,[fs_write_entry+28]
+        mov     r9d,[fs_active_volume]
+        call    fs_copy_chain_data
+        test    eax,eax
+        jnz     .discard
+.write:
+        mov     rcx,rbp
         mov     rdx, r12
         mov     r8, r13
         call    fs_append_write
@@ -712,6 +771,10 @@ fs_prepare_entry:
 
 ; RCX = path. Initialise dot entries in a fresh directory cluster.
 fs_make_dir:
+        cmp     dword [fs_ntfs_active],0
+        jne     fs_ntfs_make_dir
+        cmp     dword [fs_ext_inodes],0
+        jne     fs_ext_make_dir
         fs_enter
         call    fs_write_find
         test    eax, eax
@@ -782,9 +845,53 @@ fs_make_dir:
         fs_leave
         ret
 
-; RCX = path. Remove a file or an empty directory.
-fs_delete_path:
+; RCX = path, EDX = packed date/time. Existing data and creation
+; metadata stay in place. A new empty file is published with its dates.
+fs_touch_path:
+        cmp     dword [fs_ntfs_active],0
+        jne     fs_ntfs_touch
+        cmp     dword [fs_ext_inodes],0
+        jne     fs_ext_touch
+        cmp     dword [fs_exfat_active],0
+        jne     fs_exfat_touch
         fs_enter
+        mov     r12d,edx
+        xor     edx,edx
+        call    fs_prepare_file
+        test    eax,eax
+        jnz     .out
+        mov     [fs_write_entry+22],r12d
+        mov     eax,r12d
+        shr     eax,16
+        mov     [fs_write_entry+18],ax
+        test    r8d,r8d
+        jnz     .create
+        call    fs_publish_short_entry
+        jmp     .out
+.create:
+        mov     [fs_write_entry+14],r12d
+        call    fs_commit_entry
+.out:
+        fs_leave
+        ret
+
+; RCX = path. Remove a file or an empty directory.
+fs_remove_dir:
+        cmp     dword [fs_ext_inodes],0
+        jne     fs_ext_remove_dir
+        mov     edx,1
+        jmp     fs_delete_path.format
+fs_delete_path:
+        cmp     dword [fs_ext_inodes],0
+        jne     fs_ext_delete_file
+        xor     edx,edx
+.format:
+        cmp     dword [fs_ntfs_active],0
+        jne     fs_ntfs_delete
+        cmp     dword [fs_exfat_active],0
+        jne     fs_exfat_delete
+        fs_enter
+        mov     r12d,edx
         call    fs_write_find
         test    eax, eax
         jnz     .out
@@ -796,7 +903,11 @@ fs_delete_path:
         mov     bx, [fs_ent_buf + 26]
         and     ebx, FS_FAT32_MASK
         test    byte [fs_ent_buf + 11], FS_ATTR_DIRECTORY
-        jz      .detach
+        jnz     .directory
+        test    r12d,r12d
+        jnz     .not_directory
+        jmp     .detach
+.directory:
         cmp     ebx, 2
         jb      .bad_dir
         mov     rcx, rbx
@@ -819,12 +930,16 @@ fs_delete_path:
         jmp     .out
 .bad_dir:
         mov     eax, FS_EIO
+        jmp     .out
+.not_directory:
+        mov     eax, FS_EPERM
 .out:
         fs_leave
         ret
 
 ; RCX = first cluster, RDX = size. Check that the directory size and
 ; source chain agree before the destination allocator can claim a free link.
+; On success RCX is the last cluster, or zero for an empty file.
 fs_validate_copy_chain:
         mov     r9, [fs_spc]
         shl     r9, FS_SECTOR_SHIFT
@@ -895,6 +1010,12 @@ fs_copy_path:
         mov     r13w, [fs_ent_buf + 26]
         mov     eax, [fs_iso_blocks]
         mov     [rsp + 96], eax
+        cmp     dword [fs_ext_inodes],0
+        jne     .ext_file
+        cmp     dword [fs_ntfs_active],0
+        jne     .stream_file
+        cmp     dword [fs_exfat_active],0
+        jne     .stream_file
         test    eax, eax
         jne     .iso_file
         and     r13d, FS_FAT32_MASK
@@ -903,6 +1024,22 @@ fs_copy_path:
         call    fs_validate_copy_chain
         test    eax, eax
         jnz     .out
+        jmp     .target
+.ext_file:
+        mov     dword [rsp+96],-1
+        mov     r12,[fs_ext_size]
+        mov     eax,0xffffffff
+        cmp     r12,rax
+        ja      .too_large
+        jmp     .target
+.stream_file:
+        mov     dword [rsp+96],-1
+        mov     r12,[fs_stream_object_bytes]
+        mov     eax,0xffffffff
+        cmp     r12,rax
+        ja      .too_large
+        mov     r13,[fs_stream_object_id]
+        mov     r14,[fs_stream_valid_bytes]
         jmp     .target
 .iso_file:
         mov     r12,[fs_iso_bytes]
@@ -932,9 +1069,15 @@ fs_copy_path:
         mov     rdx, r13
         mov     r8, r12
         mov     r9d, [rbp + FS_STAGED_SIZE]
+        cmp     dword [rsp+96],-1
+        je      .copy_ext
         test    r13,r13
         js      .copy_sections
         call    fs_copy_chain_data
+        jmp     .copy_result
+.copy_ext:
+        mov     r10,r14
+        call    fs_ro_copy_data
         jmp     .copy_result
 .copy_sections:
         mov     r8,r14
@@ -954,17 +1097,23 @@ fs_copy_path:
         mov     eax, ebx
         jmp     .out
 .directory:
+        cmp     dword [fs_ntfs_active],0
+        jne     .readonly_directory
+        cmp     dword [fs_exfat_active],0
+        jne     .readonly_directory
+        cmp     dword [fs_ext_inodes],0
+        jne     .readonly_directory
         cmp     dword [fs_iso_blocks], 0
-        jne     .iso_directory
+        jne     .readonly_directory
         mov     rcx, r15
         mov     edx, [rbp + FS_STAGED_SIZE + 4]
         xor     r8d, r8d
         call    fs_copy_directory
         jmp     .out
-.iso_directory:
+.readonly_directory:
         mov     rcx, r15
         mov     edx, [rbp + FS_STAGED_SIZE + 4]
-        call    fs_iso_copy_directory
+        call    fs_ro_copy_directory
         jmp     .out
 .io:
         mov     eax, FS_EIO
@@ -989,7 +1138,8 @@ fs_copy_entry_metadata:
         ret
 
 ; Copy a validated file chain to a detached chain on the active volume.
-; RCX = staged chain, RDX = source cluster, R8 = length, R9D = source volume.
+; RCX = staged chain, RDX = source cluster or encoded ISO extent,
+; R8 = length, R9D = source volume.
 fs_copy_chain_data:
         fs_enter
         mov     rbp, rcx
@@ -1006,8 +1156,7 @@ fs_copy_chain_data:
         call    fs_select_volume
         cmp     dword [fs_iso_blocks], 0
         je      .fat_chain
-        mov     r14, r13
-        shl     r14, ISO_SHIFT-FS_SECTOR_SHIFT
+        xor     r14d,r14d
         mov     r15, -1
         jmp     .sector
 .fat_chain:
@@ -1024,6 +1173,11 @@ fs_copy_chain_data:
         mov     eax, [rsp + 32]         ; the source LBA belongs to this device
         call    fs_select_volume
         mov     rcx, r14
+        cmp     dword [fs_iso_blocks],0
+        je      .read_sector
+        mov     rdx,r13
+        call    fs_iso_sector_lba
+.read_sector:
         lea     rdx, [fs_copy_sector]
         mov     r8d, 1
         call    blk_read
@@ -1058,6 +1212,8 @@ fs_copy_chain_data:
 
 ; RCX = source, RDX = destination on the selected volume.
 fs_move_path:
+        cmp     dword [fs_ext_inodes],0
+        jne     fs_ext_rename_file
         fs_enter
         mov     qword [fs_move_parent_lba], 0
         mov     r13, rdx

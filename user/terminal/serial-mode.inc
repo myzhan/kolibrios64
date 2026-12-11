@@ -485,7 +485,7 @@ serial_one_and_half db '1.5', 0
 serial_labels dq serial_port_label, serial_baud_label, serial_bits_label, serial_stop_label
               dq serial_parity_label, serial_echo_label, serial_open_label
 serial_minimums db 2, 0, 5, 1, 0, 0
-serial_maximums db 4, 0, 8, 2, 4, 1
+serial_maximums db SERIAL_ACM_PORT, 0, 8, 2, 4, 1
 serial_bauds dd 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200
 serial_baud_count = ($ - serial_bauds) / 4
 serial_parities dq serial_none, serial_odd, serial_even, serial_mark, serial_space

@@ -1,4 +1,4 @@
-; Native port of Kolibri Image Viewer.
+; Native image viewer shared by Kolibri Image Viewer and zSea.
 use64
 APP_BASE = 0x100400000
 org APP_BASE
@@ -16,6 +16,7 @@ SYS_OPEN = 4
 SYS_READ = 5
 SYS_CLOSE = 6
 SYS_SEEK = 7
+SYS_STAT = 8
 PATH_BYTES = 128
 HEADER_BYTES = 4096
 IMAGE_INPUT_BYTES = 4096
@@ -37,7 +38,8 @@ frame         rd CLIENT_W * CLIENT_H
 tile          rd BACKGROUND_TILE_MAX * BACKGROUND_TILE_MAX
 full_pixels   rd FULL_W * FULL_BATCH
 file_header   rb HEADER_BYTES
-kiv_png_bytes rq 1
+kiv_raster_bytes rq 1
+kiv_decoded_image rb 32
 scanline      rb MAX_DIMENSION * 8 + 1
 png_storage
 inflate_storage
@@ -58,10 +60,32 @@ directory     rb PATH_BYTES
 record        rb UTF8_DIRENT_SIZE
 alias_name    rb 13
 best_name     rb PATH_BYTES
+if defined ZSEA_VIEWER
+best_key      rq 1
+end if
 end_name      rb PATH_BYTES
+if defined ZSEA_VIEWER
+end_key       rq 1
+current_key   rq 1
+candidate_key rq 1
+file_stat     rb 64
+sort_mode     db 1
+sort_choice   db 1
+zsea_options  rd 3
+zsea_pending  rd 3
+zsea_option   rd 1
+zsea_number   rb 16
+zsea_zoom_text rb 16
+zsea_ini      rb ZSEA_INI_CAPACITY
+zsea_row_keys rd 2
+zsea_rows     rd 2 * MAX_DIMENSION
+end if
 rgb_dim       rb 24
 status_text   rq 1
 gif_deadline  rq 1
+spectrum_phase db 1
+spectrum_raw  rb SPECTRUM_BYTES
+spectrum_pending rb SPECTRUM_BYTES
 slide_deadline rq 1
 render_dst    rq 1
 render_stride rd 1
@@ -103,15 +127,27 @@ direction     rd 1
 dir_fd        rd 1
 edit_open     db 1
 native_size   db 1
+if defined ZSEA_VIEWER
+zoom_percent  rd 1
+end if
 flip_x        db 1
 flip_y        db 1
 slideshow     db 1
+align 16
 end virtual
 
 start:
         cld
         lea     rbp, [current]
         mov     dword [rbp + image_fd], -1
+if defined ZSEA_VIEWER
+        push    rdi
+        mov     byte [sort_mode], ZSEA_SORT_TYPE
+        mov     dword [zsea_options + ZSEA_DELAY], 500
+        mov     dword [zsea_options + ZSEA_PAN], 10
+        call    zsea_load_settings
+        pop     rdi
+end if
         mov     rsi, rdi
         cmp     byte [rsi], 0
         je      .await_path
@@ -181,7 +217,7 @@ start:
         je      .next
         cmp     eax, 2
         jne     .wait
-        call    gif_advance
+        call    viewer_advance
         call    refresh_turn
         jmp     .paint
 .key:
@@ -193,12 +229,50 @@ start:
         jne     .input
         cmp     edx, 1
         jne     .crop_key
+if defined ZSEA_VIEWER
+        cmp     byte [slideshow], 0
+        jne     .slide
+end if
         cmp     byte [selection], 0
         jne     .paint
         jmp     .exit_ok
 .crop_key:
+if defined ZSEA_VIEWER
+        cmp     edx, 0x1c
+        je      .fullscreen
+        cmp     edx, 0x147
+        je      .first
+        cmp     edx, 0x14f
+        je      .last
+        cmp     edx, 0x137
+        je      .slide
+        cmp     edx, 0x1f               ; S
+        je      .sort_mode
+        cmp     edx, 0x18               ; O
+        je      .options
+        cmp     al, '0'
+        je      .fit
+        cmp     al, '/'
+        je      .actual
+        cmp     al, '|'
+        je      .actual
+        cmp     al, '+'
+        je      .zoom_in
+        cmp     al, '-'
+        je      .zoom_out
+        cmp     al, 'i'
+        je      .file_info
+        cmp     al, 'I'
+        je      .file_info
+        cmp     edx, 0x39
+        jne     .open_key
+        cmp     byte [slideshow], 0
+        jne     .slide
+.open_key:
+else
         cmp     edx, 0x1c
         je      .crop
+end if
         cmp     edx, 0x3d
         je      .open
         cmp     edx, 0x3c
@@ -241,6 +315,12 @@ start:
         syscall
         test    edx, POLL_PRESS
         jz      .wait
+if defined ZSEA_VIEWER
+        cmp     byte [edit_open], 4
+        je      .sort_pointer
+        cmp     byte [edit_open], 5
+        je      .option_pointer
+end if
         cmp     byte [edit_open], 0
         jne     .wait
         mov     r10d, eax
@@ -283,7 +363,42 @@ start:
         mov     dword [path_length], 0
         mov     byte [request], 0
         jmp     .paint
+if defined ZSEA_VIEWER
+.file_info:
+        cmp     dword [rbp + image_fd], 0
+        jl      .wait
+        mov     byte [edit_open], 3
+        jmp     .paint
+.sort_mode:
+        mov     al,[sort_mode]
+        mov     [sort_choice],al
+        mov     byte [edit_open],4
+        jmp     .paint
+.sort_key:
+        call    zsea_sort_key
+        jmp     .paint
+.sort_pointer:
+        call    zsea_sort_click
+        jmp     .paint
+.options:
+        call    zsea_open_options
+        jmp     .paint
+.option_key:
+        call    zsea_option_key
+        jmp     .paint
+.option_pointer:
+        call    zsea_option_click
+        jmp     .paint
+end if
 .input:
+if defined ZSEA_VIEWER
+        cmp     byte [edit_open], 3
+        je      .cancel
+        cmp     byte [edit_open], 4
+        je      .sort_key
+        cmp     byte [edit_open], 5
+        je      .option_key
+end if
         cmp     edx, 1
         je      .cancel
         cmp     edx, 0x1c
@@ -322,21 +437,68 @@ start:
         call    export_image
         jmp     .paint
 .left:
+if defined ZSEA_VIEWER
+        mov     eax, -1
+        imul    eax, [zsea_options + ZSEA_PAN]
+        add     [pan_x], eax
+else
         cmp     byte [native_size], 0
         je      .previous
         sub     dword [pan_x], KEYBOARD_STEP
+end if
         jmp     .paint
 .right:
+if defined ZSEA_VIEWER
+        mov     eax, [zsea_options + ZSEA_PAN]
+        add     [pan_x], eax
+else
         cmp     byte [native_size], 0
         je      .next
         add     dword [pan_x], KEYBOARD_STEP
+end if
         jmp     .paint
 .up:
+if defined ZSEA_VIEWER
+        mov     eax, [zsea_options + ZSEA_PAN]
+        sub     [pan_y], eax
+else
         sub     dword [pan_y], KEYBOARD_STEP
+end if
         jmp     .paint
 .down:
+if defined ZSEA_VIEWER
+        mov     eax, [zsea_options + ZSEA_PAN]
+        add     [pan_y], eax
+else
         add     dword [pan_y], KEYBOARD_STEP
+end if
         jmp     .paint
+if defined ZSEA_VIEWER
+.first:
+        mov     edi, 2
+        jmp     .neighbor
+.last:
+        mov     edi, -2
+        jmp     .neighbor
+.fit:
+        xor     eax, eax
+        jmp     .set_zoom
+.actual:
+        mov     eax, 100
+        jmp     .set_zoom
+.zoom_in:
+        mov     ecx, 1
+        jmp     .adjust_zoom
+.zoom_out:
+        mov     ecx, -1
+.adjust_zoom:
+        call    zsea_next_zoom
+.set_zoom:
+        mov     [zoom_percent], eax
+        mov     dword [pan_x], 0
+        mov     dword [pan_y], 0
+        jmp     .paint
+end if
 .previous:
         mov     edi, -1
         jmp     .neighbor
@@ -347,8 +509,14 @@ start:
         call    navigate_image
         jmp     .paint
 .scale:
+if defined ZSEA_VIEWER
+        cmp     dword [zoom_percent], 0
+        je      .actual
+        jmp     .fit
+else
         xor     byte [native_size], 1
         jmp     .paint
+end if
 .flip_h:
         xor     byte [flip_x], 1
         jmp     .paint
@@ -397,7 +565,7 @@ start:
         je      .full_next
         cmp     eax, 2
         jne     .full_wait
-        call    gif_advance
+        call    viewer_advance
         call    refresh_turn
         jmp     .full_draw
 .full_key:
@@ -407,6 +575,17 @@ start:
         je      .full_leave
         cmp     edx, 0x57
         je      .full_leave
+if defined ZSEA_VIEWER
+        cmp     edx, 0x1c
+        je      .full_leave
+        cmp     edx, 0x137
+        je      .full_slide
+        cmp     edx, 0x39
+        jne     .full_browse_keys
+        cmp     byte [slideshow], 0
+        jne     .full_slide
+.full_browse_keys:
+end if
         cmp     edx, 0x14b
         je      .full_previous
         cmp     edx, 0x14d
@@ -420,6 +599,12 @@ start:
         mov     qword [slide_deadline], 0
         call    navigate_image
         jmp     .full_draw
+if defined ZSEA_VIEWER
+.full_slide:
+        xor     byte [slideshow], 1
+        mov     qword [slide_deadline], 0
+        jmp     .full_wait
+end if
 .full_leave:
         mov     esi, FULLSCREEN_RELEASE
         call    fullscreen_call
@@ -440,6 +625,14 @@ start:
         ud2
 
 paint_viewer:
+if defined ZSEA_VIEWER
+        cmp     byte [edit_open], 3
+        je      zsea_file_info
+        cmp     byte [edit_open], 4
+        je      zsea_sort_panel
+        cmp     byte [edit_open], 5
+        je      zsea_options_panel
+end if
         cmp     byte [edit_open], 0
         je      .canvas
         cmp     dword [rbp + image_fd], 0
@@ -465,9 +658,20 @@ paint_viewer:
         call    setup_view
         call    render_image
         test    eax, eax
-        jz      .preview_path
+        jnz     .preview_error
+if defined ZSEA_VIEWER
+        test    dword [zsea_options + ZSEA_FLAGS], ZSEA_FILENAME
+        jnz     .file_label
+end if
+        jmp     .preview_path
+.preview_error:
         lea     rax, [read_error]
         mov     [status_text], rax
+if defined ZSEA_VIEWER
+        jmp     .preview_path
+.file_label:
+        call    zsea_filename_overlay
+end if
 .preview_path:
         canvas_text 16, 280, COLOR_TITLE, path
         call    draw_dimensions
@@ -481,10 +685,12 @@ paint_viewer:
         test    rcx, rcx
         jnz     .hint
         lea     rcx, [help]
+if ~ defined ZSEA_VIEWER
         cmp     byte [native_size], 0
         je      .slide_hint
         lea     rcx, [pan_help]
 .slide_hint:
+end if
         cmp     byte [slideshow], 0
         je      .hint
         lea     rcx, [sliding]
@@ -518,14 +724,32 @@ draw_dimensions:
         call    format_decimal
         canvas_box 535, 280, 89, 16, COLOR_BACK
         canvas_text 536, 280, COLOR_TEXT, rgb_dim
+if defined ZSEA_VIEWER
+        call    zsea_draw_zoom
+end if
         ret
 
+if defined ZSEA_VIEWER
+actions dq start.open, start.previous, start.next, start.first
+        dq start.last, start.zoom_out, start.zoom_in, start.actual
+        dq start.fit, start.fullscreen, start.slide, start.wall
+buttons dq open_button, prev_button, next_button, first_button
+        dq last_button, minus_button, plus_button, actual_button
+        dq scale_button, full_button, slide_button, wall_button
+first_button   db 'First', 0
+last_button    db 'Last', 0
+minus_button   db ' -', 0
+plus_button    db ' +', 0
+actual_button  db '100%', 0
+full_button    db 'Full', 0
+else
 actions dq start.open, start.previous, start.next, start.scale
         dq start.flip_h, start.flip_v, start.slide, start.wall
         dq start.rotate_left, start.rotate_right, start.save, start.crop
 buttons dq open_button, prev_button, next_button, scale_button
         dq flip_h_button, flip_v_button, slide_button, wall_button
         dq ccw_button, cw_button, save_button, crop_button
+end if
 open_button    db 'Open', 0
 prev_button    db 'Prev', 0
 next_button    db 'Next', 0
@@ -538,7 +762,7 @@ ccw_button     db 'CCW', 0
 cw_button      db 'CW', 0
 save_button    db 'Save', 0
 crop_button    db 'Crop', 0
-empty_text     db 'Open a GIF, PNG, BMP, PGM or PPM image.', 0
+empty_text     db 'Open an image file (JPEG, PNG, GIF, BMP or others).', 0
 prompt_text    db 'Image path (Enter to open, Esc to cancel)', 0
 open_error     db 'Could not open this image.', 0
 read_error     db 'Could not read the image pixels.', 0
@@ -546,9 +770,14 @@ no_neighbor    db 'No other supported images in this directory.', 0
 wall_saved     db 'Desktop background saved.', 0
 wall_error     db 'Could not apply or save the desktop background.', 0
 fullscreen_error db 'Could not show the image full screen.', 0
+if defined ZSEA_VIEWER
+help           db 'PgUp/PgDn Browse   0 Fit   +/- Zoom   S Sort   O Options', 0
+sliding        db 'Slideshow active. Press Esc or Space to stop.', 0
+else
 help           db 'Drag to select  C Crop  F2 Save  L/R Rotate  F11 Fullscreen', 0
 pan_help       db 'Arrows Pan  PgUp/PgDn Browse  F Fit/1:1  F2 Save  L/R Rotate', 0
 sliding        db 'Slideshow active. Press S to stop.', 0
+end if
 
 include 'image.inc'
 include 'pcx.inc'
@@ -559,12 +788,22 @@ include 'pnm.inc'
 include 'render.inc'
 include 'browse.inc'
 include 'png.inc'
+include 'raster-load.inc'
 INFLATE_ZLIB = 1
 include '../common/inflate.inc'
 include 'gif.inc'
 include 'gif-lzw.inc'
 include 'timing.inc'
+include 'spectrum.inc'
 include 'edit.inc'
 include 'export.inc'
 include 'crop.inc'
+if defined ZSEA_VIEWER
+include '../zsea/info.inc'
+include '../zsea/sort.inc'
+include '../zsea/options.inc'
+include '../zsea/bilinear.inc'
+include '../zsea/settings.inc'
+include '../zsea/zoom.inc'
+end if
 include '../common/canvas.inc'

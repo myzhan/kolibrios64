@@ -1,10 +1,11 @@
 ; Native Download Manager, based on programs/cmm/downloader.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 WINDOW_CLIENT_WIDTH = 526
 WINDOW_CLIENT_HEIGHT = 195
 include '../common/window.inc'
@@ -68,22 +69,35 @@ start:
         mov     byte [autoclose], 1
         add     r12, 3
 .argument:
-        lea     rdi, [url]
-        mov     rsi, r12
-        mov     ecx, URL_MAX
+        xor     r13d,r13d
+        lea     rdi,[url]
+        mov     rsi,r12
+        mov     ecx,URL_MAX
+.copy_url:
+        lodsb
+        test    al,al
+        jz      .end_url
+        cmp     al,'|'
+        je      .destination
+        test    ecx,ecx
+        jz      .argument_limit
+        stosb
+        dec     ecx
+        jmp     .copy_url
+.end_url:
+        mov     [rdi],al
+        jmp     .place
+.destination:
+        mov     byte [rdi],0
+        lea     rdi,[explicit_path]
+        mov     ecx,127
         call    copy_bounded_text
-        lea     rdi, [url]
-        mov     ecx, eax
-        mov     al, '|'
-        test    ecx, ecx
-        jz      .place
-        repne scasb
-        jne     .place
-        mov     byte [rdi-1], 0
-        mov     rsi, rdi
-        lea     rdi, [explicit_path]
-        mov     ecx, 127
-        call    copy_bounded_text
+        cmp     byte [rsi+rax],0
+        je      .place
+.argument_limit:
+        mov     byte [url],0
+        mov     byte [explicit_path],0
+        mov     r13b,1
 .place:
         cmp     byte [silent], 0
         je      .window
@@ -101,6 +115,13 @@ start:
         xor     r10d, r10d
         syscall
 .ready:
+        test    r13b,r13b
+        jz      .valid
+        lea     rax,[argument_error]
+        mov     [message],rax
+        mov     dword [phase],FAILED
+        jmp     .result
+.valid:
         cmp     byte [url], 0
         je      .new
         lea     rsi, [url]
@@ -396,3 +417,5 @@ http_error db 'Download interrupted, nothing saved.',0
 file_error db 'Could not create the destination file.',0
 disk_full db 'Could not write to disk.',0
 dns_error db 'Host name lookup failed.',0
+
+argument_error db 'Download address or destination is too long.',0

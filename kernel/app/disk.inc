@@ -113,6 +113,8 @@ app_h_disk_info:
         inc     dword [r13 + DISK_VOLUME_COUNT]
         mov     rax, [rsi + fs_fat_lba - fs_ready]
         sub     rax, [rsi + fs_reserved - fs_ready]
+        cmp     dword [rsi + fs_ext_inodes - fs_ready],0
+        cmovne  rax,[rsi + fs_ext_base - fs_ready]
         mov     [rdi + DISK_VOLUME_LBA], rax
         mov     rax, [rsi + fs_total - fs_ready]
         mov     [rdi + DISK_VOLUME_SECTORS], rax
@@ -188,13 +190,14 @@ app_h_ramdisk_read:
 .volume:
         cmp     r13d, [fs_volume_count]
         jae     .query_done
-        movzx   ecx, byte [fs_volume_medium+r13]
-        cmp     ecx, [sdhci_medium]
-        jne     .check_external
-        imul    eax, r13d, FS_VOLUME_GEOMETRY
-        cmp     qword [fs_volume_geometry+rax], 0
+        imul    eax,r13d,FS_VOLUME_GEOMETRY
+        cmp     qword [fs_volume_geometry+rax],0
         je      .next
-.check_external:
+        cmp     dword [fs_volume_geometry+rax+fs_ext_inodes-fs_ready],0
+        jne     .next
+        cmp     dword [fs_volume_geometry+rax+fs_iso_blocks-fs_ready],0
+        jne     .next
+        movzx   ecx,byte [fs_volume_medium+r13]
         test    ecx, ecx             ; index 0 is the firmware RAM disk
         jz      .next
         call    blk_select_medium
@@ -277,6 +280,7 @@ app_h_optical_tray:
         test    eax,eax
         jnz     .restore
         call    fs_optical_forget_medium
+        inc     qword [fs_media_generation]
         xor     eax,eax
         jmp     .restore
 .absent:

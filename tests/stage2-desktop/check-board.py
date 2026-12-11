@@ -117,9 +117,10 @@ def check(art, disk, no_serial=False):
     log_line('boot-marker', rows, 'K64-FOUNDATION-OK')
     key('esc')
 
-    click(922, 25)
-    click(922, 25)
-    text('shortcut', [925], [60], 'User', TITLE, SELECTED)
+    click(32, 754)
+    click(100, 466)
+    click(300, 570)
+    text('reopen', [925], [60], 'User', TITLE, SELECTED)
     click(32, 754)
     click(100, 699)
     key(*'logprobe', 'ret')
@@ -136,7 +137,7 @@ def check(art, disk, no_serial=False):
     key('f2')
     text('tinypad', [204, 332], [234, 354], '/BOARDLOG.TXT')
     key('f3', 'slash', 'o', 'e', 'm', 'dot', 't', 'x', 't', 'ret')
-    text('tinypad-oem', [332], [354], '/oem.txt')
+    text('tinypad-oem-tab', [362, 490], [234, 354], 'oem.txt', bytes.fromhex('e9edf2'), SELECTED)
     font = (ROOT / 'user/charsets/fonts/cp866-8x16.raw').read_bytes()
     glyphs = b''.join(bytes.fromhex('e9edf2') if font[ch * 16 + row] & (128 >> bit)
                       else bytes.fromhex('263b4c')
@@ -144,7 +145,8 @@ def check(art, disk, no_serial=False):
 
     def tinypad_glyphs():
         image = runtime['logical_capture'](art, 'board-tinypad-oem-glyphs.ppm')
-        return runtime['crop'](image, 334, 389, len(OEM_LINE) * 8, 14) == glyphs
+        return any(runtime['crop'](image, x, y, len(OEM_LINE) * 8, 14) == glyphs
+                   for x, y in ((206, 269), (334, 389)))
 
     wait('Tinypad CP866 glyphs', tinypad_glyphs)
     key('end', 'x', 'f4', 'slash', *'edited', 'dot', *'txt', 'ret')

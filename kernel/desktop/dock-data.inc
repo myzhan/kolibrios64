@@ -1,0 +1,32 @@
+macro dock_pin icon, caption, program
+        local name, path
+        dd icon,0
+name:   db caption,0
+        db DOCK_NAME_BYTES-($-name) dup 0
+path:   db program,0
+        db DOCK_TEXT_BYTES-($-path) dup 0
+        db DOCK_TEXT_BYTES dup 0
+end macro
+
+align 8
+desktop_dock dd DOCK_MAGIC,DOCK_DISABLED,0,9
+        dock_pin 29,'IRC','/PROGRAMS/IRCC.BIN'
+        dock_pin 89,'Unz','/PROGRAMS/UNZ.BIN'
+        dock_pin 65,'Pixie','/PROGRAMS/PIXIE.BIN'
+        dock_pin 74,'MidAmp','/PROGRAMS/MIDAMP.BIN'
+        dock_pin 70,'KIV','/PROGRAMS/KIV.BIN'
+        dock_pin 38,'KGB',''
+        dock_pin 37,'CPU Info','/PROGRAMS/CPUID.BIN'
+        dock_pin 64,'Volume','/PROGRAMS/VOLUME.BIN'
+        dock_pin 6,'System Panel','/PROGRAMS/SYSPANEL.BIN'
+        db DOCK_BYTES-($-desktop_dock) dup 0
+desktop_dock_stage db DOCK_BYTES+1 dup 0
+align 4
+dock_left dd 0
+dock_top dd 0
+dock_width dd 0
+dock_height dd 0
+dock_first dd 0
+dock_cell_size dd DOCK_CELL
+dock_hover_index dd -1
+dock_visible db 0

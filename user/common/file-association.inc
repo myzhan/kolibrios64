@@ -58,7 +58,7 @@ native_file_handler:
 
 file_handlers:
         dd assoc_webview-file_handlers
-        db 'htm',0,'html',0,0
+        db 'htm',0,'html',0,'docx',0,0
         dd assoc_unz-file_handlers
         db 'zip',0,0
         dd assoc_graph-file_handlers
@@ -70,7 +70,8 @@ file_handlers:
         dd assoc_view3ds-file_handlers
         db '3ds',0,'asc',0,'stl',0,0
         dd assoc_kiv-file_handlers
-        db 'gif',0,'png',0,'bmp',0,'pgm',0,'ppm',0,0
+        db 'gif',0,'png',0,'jpg',0,'jpe',0,'jpeg',0,'bmp',0,'ico',0,'cur',0,'pcx',0
+        db 'pbm',0,'pgm',0,'pnm',0,'ppm',0,'tga',0,'tif',0,'tiff',0,'wbmp',0,'xbm',0,'xcf',0,'z80',0,0
         dd assoc_cedit-file_handlers
         db 'txt',0,'log',0,'ini',0,'c',0,'cpp',0,'h',0,'pas',0,'pp',0,'lua',0,'ob07',0,'json',0,'asm',0,'inc',0,'mac',0,'inf',0,'conf',0,0
         dd 0

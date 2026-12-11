@@ -55,3 +55,9 @@ ATA_HEALTH_DISABLED = 2
 ; length, R8 expected generation. Returns bytes or a negative error.
 SYSTEM_RAMDISK_READ = 44
 RAMDISK_READ_MAX = 32768
+
+; RSI = FAT32 volume slot (0 = boot, 4..13 = tmp0..tmp9).
+; RAX = usable byte capacity, RDX = free bytes, or negative errno in RAX.
+; EBUSY means the kernel has more of the FAT to scan.
+SYSTEM_VOLUME_SPACE = 92
+VOLUME_SPACE_TMP_FIRST = 4

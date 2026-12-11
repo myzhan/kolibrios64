@@ -1,15 +1,13 @@
 ; Backed process windows share the desktop. Window helpers take the task
-; record in RBP. The front visible window owns keyboard and pointer input.
+; record in RBP. Focus and the compositor's layer determine input routing.
 
 APP_WINDOW_NORMAL = 0
 APP_WINDOW_MAX = 1
 APP_WINDOW_MIN = 2
 APP_WINDOW_TITLE_H = 24
-APP_LARGE_SURFACE_PIXELS = APP_SCREEN_W * (CLASSIC_BAR_Y - APP_WINDOW_TITLE_H)
+APP_LARGE_SURFACE_PIXELS = APP_SCREEN_W * (APP_SCREEN_H - APP_WINDOW_TITLE_H)
 APP_WINDOW_BUTTON_W = 24
 APP_WINDOW_TITLE_Y = APP_BLIT_DST_Y - APP_WINDOW_TITLE_H
-APP_WINDOW_MAX_CLIENT_Y = APP_WINDOW_TITLE_H
-APP_WINDOW_MAX_H = CLASSIC_BAR_Y - APP_WINDOW_MAX_CLIENT_Y
 APP_WINDOW_TASK_X = 78
 APP_WINDOW_TASK_W = 74
 APP_WINDOW_TASK_STEP = 78
@@ -41,20 +39,46 @@ app_window_geometry:
         mov     r11d, [rbp + window_top]
         mov     r9d, [rbp + window_width]
         cmp     byte [rbp + window_mode], APP_WINDOW_MAX
-        jne     .done
+        jne     .normal
         xor     r10d, r10d
-        xor     r11d, r11d
+        mov     r11d,[desktop_work_top]
         mov     r9d, APP_SCREEN_W
+        ret
+.normal:
+        mov     eax,[desktop_work_bottom]
+        sub     eax,APP_WINDOW_TITLE_H
+        sub     eax,[rbp+window_height]
+        cmp     r11d,eax
+        cmovg   r11d,eax
+        mov     eax,[desktop_work_top]
+        cmp     r11d,eax
+        cmovl   r11d,eax
 .done:
+        ret
+
+; Normal client geometry after clamping the title and clipping the bottom.
+app_window_normal_client:
+        sub     rsp,40
+        call    app_window_geometry
+        add     rsp,40
+        add     r11d,APP_WINDOW_TITLE_H
+        mov     r8d,r9d
+        mov     r9d,[desktop_work_bottom]
+        sub     r9d,r11d
+        cmp     r9d,[rbp+window_height]
+        cmova   r9d,[rbp+window_height]
         ret
 
 ; Fit the backed client into the maximized viewport without changing its
 ; aspect ratio. R8D/R9D = fitted width/height, R10D/R11D = screen origin.
 app_window_max_client:
         mov     r8d, APP_SCREEN_W
-        mov     r9d, APP_WINDOW_MAX_H
+        mov     r9d,[desktop_work_bottom]
+        sub     r9d,[desktop_work_top]
+        sub     r9d,APP_WINDOW_TITLE_H
         imul    eax, [rbp + window_height], APP_SCREEN_W
-        imul    ecx, [rbp + window_width], APP_WINDOW_MAX_H
+        mov     ecx,[rbp+window_width]
+        imul    ecx,r9d
         xor     edx, edx
         cmp     eax, ecx
         ja      .fit_height
@@ -69,10 +93,13 @@ app_window_max_client:
         mov     r10d, APP_SCREEN_W
         sub     r10d, r8d
         shr     r10d, 1
-        mov     r11d, APP_WINDOW_MAX_H
+        mov     r11d,[desktop_work_bottom]
+        sub     r11d,[desktop_work_top]
+        sub     r11d,APP_WINDOW_TITLE_H
         sub     r11d, r9d
         shr     r11d, 1
-        add     r11d, APP_WINDOW_MAX_CLIENT_Y
+        add     r11d,[desktop_work_top]
+        add     r11d,APP_WINDOW_TITLE_H
         ret
 
 ; Unlink RBP from the window order. The link can be the list head.
@@ -92,23 +119,6 @@ app_window_unlink:
 .out:
         ret
 
-; Restore the background saved under the pointer before changing pixels.
-app_window_erase_pointer:
-        app_enter
-        lea     rcx, [desktop_cursor_save]
-        mov     rdx, [desktop_cursor_x]
-        mov     r8, [desktop_cursor_y]
-        mov     r9d, DESKTOP_SPRITE_W
-        mov     dword [rsp+32], DESKTOP_SPRITE_H
-        call    video_blit_rect
-        app_leave
-        ret
-
-app_window_place_pointer:
-        mov     rcx, [desktop_cursor_x]
-        mov     rdx, [desktop_cursor_y]
-        jmp     desktop_cursor_place
-
 ; Defer drawing until all applications have yielded this tick.
 app_window_present:
         mov     rax, [app_task_running]
@@ -123,6 +133,8 @@ app_window_flush:
         cmp     byte [app_fullscreen_visible], 0
         jne     .out
         mov     r12, [app_window_front]
+        call    app_window_layer_floor
+        mov     r15d,eax
         cmp     byte [app_window_dirty], 0
         jne     .full
         mov     rax, [app_input_panel]
@@ -132,47 +144,54 @@ app_window_flush:
         je      .ordinary
         cmp     byte [rax + window_dirty], 0
         jne     .full
-        test    r12, r12
-        jz      .out
-        cmp     byte [r12 + window_dirty], 0
-        jne     .full
 .ordinary:
-        test    r12, r12
-        jz      .out
-        xor     r13d, r13d
-        mov     rax, [app_window_order]
+        xor     r13d,r13d
+        mov     rax,[app_window_order]
 .background:
-        test    rax, rax
+        test    rax,rax
         jz      .front
-        cmp     rax, r12
+        cmp     rax,r12
         je      .behind
-        cmp     byte [rax + window_mode], APP_WINDOW_MIN
+        cmp     byte [rax+window_mode],APP_WINDOW_MIN
         je      .behind
-        test    byte [rax + window_flags], WINDOW_TOPMOST
-        jnz     .topmost_visible
-        cmp     byte [r12 + window_mode], APP_WINDOW_MAX
+        test    r12,r12
+        jz      .background_dirty
+        movsx   edx,byte [rax+window_layer]
+        cmp     edx,r15d
+        jl      .behind
+        cmp     dl,[r12+window_layer]
+        jg      .upper_layer
+        cmp     byte [r12+window_mode],APP_WINDOW_MAX
+        jne     .background_dirty
+        cmp     qword [r12+window_shape_mask],0
         je      .behind
         jmp     .background_dirty
-.topmost_visible:
-        mov     r13d, 1
+.upper_layer:
+        mov     r13d,1
 .background_dirty:
-        cmp     byte [rax + window_dirty], 0
+        cmp     byte [rax+window_dirty],0
         jne     .full
 .behind:
-        mov     rax, [rax + window_behind]
+        mov     rax,[rax+window_behind]
         jmp     .background
 .front:
+        test    r12,r12
+        jz      .out
         mov     rbp, r12
         cmp     byte [rbp + window_dirty], 0
         je      .out
         test    r13d, r13d
         jnz     .full
+        cmp     qword [rbp+window_shape_mask],0
+        jne     .full
         call    app_window_erase_pointer
         call    app_window_draw_client
         jmp     .overlay
 .full:
         mov     byte [app_window_dirty], 0
         call    desktop_repaint_base
+        cmp     dword [desktop_bar_h],0
+        je      .windows
         lea     rbp, [app_task_slots]
         mov     ebx, APP_PROCESS_LIMIT
 .task:
@@ -187,23 +206,15 @@ app_window_flush:
         add     rbp, APP_TASK_SIZE
         dec     ebx
         jnz     .task
-        test    r12, r12
-        jz      .panel
-        cmp     byte [r12 + window_mode], APP_WINDOW_MAX
-        je      .draw_front
-        mov     rcx, [app_window_order]
-        xor     edx, edx
+.windows:
+        mov     r13d,r15d
+.layer:
+        mov     rcx,[app_window_order]
+        mov     edx,r13d
         call    app_window_paint_order
-        jmp     .topmost
-.draw_front:
-        mov     rbp, r12
-        test    byte [rbp + window_flags], WINDOW_TOPMOST
-        jnz     .topmost
-        call    app_window_draw
-.topmost:
-        mov     rcx, [app_window_order]
-        mov     edx, WINDOW_TOPMOST
-        call    app_window_paint_order
+        inc     r13d
+        cmp     r13d,WINDOW_LAYER_TOP
+        jle     .layer
 .panel:
         mov     rbp, [app_input_panel]
         test    rbp, rbp
@@ -214,6 +225,7 @@ app_window_flush:
         je      .pointer
         call    desktop_menu_open
 .pointer:
+        call    desktop_dock_draw
         call    desktop_notify_draw
         mov     byte [video_gpu_dirty], 1
         call    app_window_place_pointer
@@ -238,7 +250,7 @@ app_window_paint_order:
         call    app_window_paint_order
         cmp     rbp, [app_input_panel]
         je      .skip
-        cmp     [rbp + window_flags], bl
+        cmp     [rbp + window_layer], bl
         jne     .skip
         call    app_window_draw
 .skip:
@@ -260,10 +272,16 @@ app_window_task_x:
 app_window_draw_task:
         app_enter
         call    app_window_task_x
-        mov     edx, CLASSIC_BAR_Y + 3
+        mov     edx,[desktop_bar_button_y]
         mov     r8d, APP_WINDOW_TASK_W
-        mov     r9d, 22
+        mov     r9d,[desktop_bar_button_h]
         mov     eax, 0x475676
+        mov     r10,[rbp+task_pid]
+        cmp     r10,[desktop_switch_pid]
+        jne     .focused
+        mov     eax,0xff8000
+        jmp     .draw
+.focused:
         cmp     rbp, [app_window_front]
         jne     .draw
         mov     eax, 0x7484a5
@@ -272,7 +290,8 @@ app_window_draw_task:
         call    video_fill_rect
         call    app_window_task_x
         add     ecx, 4
-        mov     edx, CLASSIC_BAR_Y + 9
+        mov     edx,[desktop_bar_button_y]
+        add     edx,6
         mov     r8d, DESKTOP_TITLE_COLOR
         mov     r9, [rbp + task_title]
         lea     rax, [rbp + window_caption]
@@ -300,27 +319,68 @@ app_window_draw_task:
         app_leave
         ret
 
-app_window_hide_all:
+app_window_toggle_desktop:
         app_enter
         xor     ecx, ecx
         call    app_window_focus
         mov     qword [app_window_drag_owner], 0
-        lea     rbp, [app_task_slots]
-        mov     ebx, APP_PROCESS_LIMIT
+        mov     rbp,[app_window_order]
+        xor     ebx,ebx
 .next:
-        cmp     byte [rbp + task_status], APP_TASK_LIVE
-        jne     .advance
+        test    rbp,rbp
+        jz      .hidden
+        mov     rax,rbp
+        call    app_window_switchable
+        jc      .advance
         mov     al, [rbp + window_mode]
         cmp     al, APP_WINDOW_MIN
         je      .advance
         mov     [rbp + window_restore], al
         mov     byte [rbp + window_mode], APP_WINDOW_MIN
+        inc     ebx
 .advance:
-        add     rbp, APP_TASK_SIZE
-        dec     ebx
-        jnz     .next
+        mov     rbp,[rbp+window_behind]
+        jmp     .next
+.hidden:
+        test    ebx,ebx
+        jnz     .done
+        mov     rax,[app_window_order]
+        xor     ecx,ecx
+.restore:
+        test    rax,rax
+        jz      .focus
+        call    app_window_switchable
+        jc      .below
+        mov     dl,[rax+window_restore]
+        mov     [rax+window_mode],dl
+        test    rcx,rcx
+        cmovz   rcx,rax
+.below:
+        mov     rax,[rax+window_behind]
+        jmp     .restore
+.focus:
+        call    app_window_focus
+.done:
         mov     byte [app_window_dirty], 1
         app_leave
+        ret
+
+; RAX is a window from app_window_order. CF skips non-interactive entries.
+app_window_switchable:
+        cmp     rax,[app_input_panel]
+        je      .skip
+        cmp     byte [rax+task_status],APP_TASK_LIVE
+        jne     .skip
+        cmp     byte [rax+window_close],0
+        jne     .skip
+        cmp     byte [rax+window_withdrawn],0
+        jne     .skip
+        cmp     qword [rax+task_console_owner],0
+        jne     .skip
+        clc
+        ret
+.skip:
+        stc
         ret
 
 app_window_draw:
@@ -331,12 +391,20 @@ app_window_draw:
         cmp     byte [rbp + window_mode], APP_WINDOW_MIN
         je      .hidden
         app_enter
+        cmp     qword [rbp+window_shape_mask],0
+        je      .frame
+        call    app_window_shape_save
+        test    eax,eax
+        jz      .done
+.frame:
         cmp     byte [rbp + window_mode], APP_WINDOW_MAX
         jne     .title
         xor     ecx, ecx
-        mov     edx, APP_WINDOW_MAX_CLIENT_Y
+        mov     edx,[desktop_work_top]
+        add     edx,APP_WINDOW_TITLE_H
         mov     r8d, APP_SCREEN_W
-        mov     r9d, CLASSIC_BAR_Y - APP_WINDOW_MAX_CLIENT_Y
+        mov     r9d,[desktop_work_bottom]
+        sub     r9d,edx
         mov     dword [rsp+32], 0
         call    video_fill_rect
 .title:
@@ -399,6 +467,10 @@ app_window_draw:
         dec     ebx
         jnz     .button
         call    app_window_draw_client
+        cmp     qword [rbp+window_shape_mask],0
+        je      .done
+        call    app_window_shape_restore
+.done:
         app_leave
 .hidden:
         ret
@@ -407,13 +479,12 @@ app_window_draw_client:
         app_enter
         cmp     byte [rbp + window_mode], APP_WINDOW_MAX
         je      .maximized
-        mov     rcx, [rbp + window_pixels]
-        mov     edx, [rbp + window_left]
-        mov     r8d, [rbp + window_top]
-        add     r8d, APP_WINDOW_TITLE_H
-        mov     r9d, [rbp + window_width]
-        mov     eax, [rbp + window_height]
-        mov     [rsp+32], eax
+        call    app_window_normal_client
+        mov     rcx,[rbp+window_pixels]
+        mov     edx,r10d
+        mov     [rsp+32],r9d
+        mov     r9d,r8d
+        mov     r8d,r11d
         call    video_blit_rect
         jmp     .done
 .maximized:
@@ -529,18 +600,22 @@ app_window_pump:
         call    app_window_client_point
         cmp     eax,-1
         je      .edge
-        mov     [rbp+window_scroll_xy],eax
+        lea     rdx,[rbp+window_scroll]
+        lea     rcx,[rbp+window_hscroll]
+        bt      r12,56
+        cmovc   rdx,rcx
+        mov     [rdx+4],eax
         mov     rax,r12
         shr     rax,48
         movsx   eax,al
-        add     eax,[rbp+window_scroll]
+        add     eax,[rdx]
         mov     ecx,127
         cmp     eax,ecx
         cmovg   eax,ecx
         neg     ecx
         cmp     eax,ecx
         cmovl   eax,ecx
-        mov     [rbp+window_scroll],eax
+        mov     [rdx],eax
         jmp     .edge
 .move:
         call    desktop_classic_menu_hover
@@ -580,8 +655,14 @@ app_window_route_click:
         call    desktop_click_pump
         test    eax, eax
         jnz     .ignored
-        cmp     r13d, CLASSIC_BAR_Y
-        jae     .taskbar
+        mov     ecx,r12d
+        mov     edx,r13d
+        call    desktop_dock_click
+        test    eax,eax
+        jnz     .ignored
+        mov     edx,r13d
+        call    desktop_taskbar_contains
+        jc      .taskbar
 .windows:
         mov     ecx, r12d
         mov     edx, r13d
@@ -635,8 +716,10 @@ app_window_route_click:
 ; ECX/EDX = screen coordinates. RAX = visible window or zero.
 app_window_at_point:
         app_enter
-        cmp     edx, CLASSIC_BAR_Y
-        jae     .desktop
+        call    desktop_taskbar_contains
+        jc      .desktop
+        call    desktop_dock_contains
+        jc      .desktop
         mov     r12d, ecx
         mov     r13d, edx
         mov     rbp, [app_input_panel]
@@ -645,30 +728,22 @@ app_window_at_point:
         call    .hit
         jnc     .found
 .topmost:
-        mov     r14d, WINDOW_TOPMOST
+        call    app_window_layer_floor
+        mov     r15d,eax
+        mov     r14d,WINDOW_LAYER_TOP
+.layers:
         call    .layer
         jnc     .found
-        mov     rbp, [app_window_front]
-        test    rbp, rbp
-        jz      .desktop
-        cmp     byte [rbp + window_mode], APP_WINDOW_MAX
-        jne     .ordinary
-        test    byte [rbp + window_flags], WINDOW_TOPMOST
-        jnz     .desktop
-        call    .hit
-        jnc     .found
-        jmp     .desktop
-.ordinary:
-        xor     r14d, r14d
-        call    .layer
-        jnc     .found
+        dec     r14d
+        cmp     r14d,r15d
+        jge     .layers
         jmp     .desktop
 .layer:
         mov     rbp, [app_window_order]
 .next:
         test    rbp, rbp
         jz      .miss
-        cmp     [rbp + window_flags], r14b
+        cmp     [rbp + window_layer], r14b
         jne     .lower
         call    .hit
         jnc     .layer_hit
@@ -698,45 +773,50 @@ app_window_at_point:
         sub     eax, [rbp + window_left]
         cmp     eax, [rbp + window_width]
         jae     .miss
+        call    app_window_geometry
         mov     eax, r13d
-        sub     eax, [rbp + window_top]
+        sub     eax,r11d
         mov     ecx, [rbp + window_height]
         add     ecx, APP_WINDOW_TITLE_H
         cmp     eax, ecx
         jae     .miss
-        clc
-        ret
+        mov     ecx,r12d
+        sub     ecx,r10d
+        mov     edx,eax
+        jmp     .shape
 .maximized:
-        ; The caller has already excluded the bottom taskbar.
+        mov     ecx,r12d
+        mov     edx,r13d
+        sub     edx,[desktop_work_top]
+.shape:
+        cmp     qword [rbp+window_shape_mask],0
+        jne     app_window_shape_point
         clc
         ret
 .miss:
         stc
         ret
 
-; Give a visible window focus and put it above the other window. Keys
+; Give a visible window focus and put it in front within its layer. Keys
 ; already queued for the old focus cannot be delivered to its successor.
 app_window_raise:
         cmp     byte [rbp + window_close], 0
         jne     .done
         cmp     byte [rbp + window_withdrawn], 0
         jne     .done
-        cmp     byte [rbp + window_mode], APP_WINDOW_MIN
-        jne     .focus
-        mov     al, [rbp + window_restore]
-        mov     [rbp + window_mode], al
-        mov     byte [app_window_dirty], 1
-.focus:
-        cmp     rbp, [app_input_panel]
-        je      .done
-        sub     rsp, 40
+        sub     rsp,40
+        call    app_window_restore
+        cmp     rbp,[app_input_panel]
+        je      .panel
         call    app_window_unlink
-        add     rsp, 40
+        add     rsp,40
         mov     rax, [app_window_order]
         mov     [rbp + window_behind], rax
         mov     [app_window_order], rbp
         mov     rcx, rbp
         jmp     app_window_focus
+.panel:
+        add     rsp,40
 .done:
         ret
 
@@ -752,6 +832,16 @@ app_window_focus:
         mov     byte [app_window_dirty], 1
 .done:
         ret
+
+; RBP is the target window. Use the same close notification as its button.
+app_window_request_close:
+        cmp     byte [rbp+window_close_events],0
+        je      .force
+        mov     byte [rbp+window_close_pending],1
+        ret
+.force:
+        mov     byte [rbp+window_close],1
+        jmp     app_window_unfocus
 
 ; Called on focus change and when the Start menu intercepts input.
 ; Preserves RCX (the next focus, if any).
@@ -771,6 +861,7 @@ app_window_suspend_input:
 app_window_unfocus:
         app_enter
         mov     dword [rbp+window_scroll],0
+        mov     dword [rbp+window_hscroll],0
         call    app_fullscreen_release
         cmp     rbp, [app_window_drag_owner]
         jne     .focus
@@ -829,6 +920,30 @@ app_window_remove:
         app_leave
         ret
 
+; Restore the saved geometry without changing the input focus.
+app_window_restore:
+        cmp     byte [rbp+window_mode],APP_WINDOW_MIN
+        jne     .done
+        mov     al,[rbp+window_restore]
+        mov     [rbp+window_mode],al
+        mov     byte [app_window_dirty],1
+.done:
+        ret
+
+; A focused maximized window covers all lower layers in the work area.
+app_window_layer_floor:
+        mov     eax,WINDOW_LAYER_DESKTOP
+        mov     rcx,[app_window_front]
+        test    rcx,rcx
+        jz      .out
+        cmp     byte [rcx+window_mode],APP_WINDOW_MAX
+        jne     .out
+        cmp     qword [rcx+window_shape_mask],0
+        jne     .out
+        movsx   eax,byte [rcx+window_layer]
+.out:
+        ret
+
 app_window_hide:
         mov     al, [rbp + window_mode]
         cmp     al, APP_WINDOW_MIN
@@ -867,13 +982,7 @@ app_window_press:
         mov     byte [app_window_dirty], 1
         jmp     .done
 .close:
-        cmp     byte [rbp + window_close_events], 0
-        je      .force_close
-        mov     byte [rbp + window_close_pending], 1
-        jmp     .done
-.force_close:
-        mov     byte [rbp + window_close], 1
-        call    app_window_unfocus
+        call    app_window_request_close
         jmp     .done
 .pickup:
         cmp     byte [rbp + window_mode], APP_WINDOW_NORMAL
@@ -904,13 +1013,14 @@ app_window_drag:
         sub     eax, [rbp + window_width]
         cmp     ecx, eax
         cmovg   ecx, eax
-        xor     eax, eax
-        cmp     edx, eax
-        cmovl   edx, eax
-        mov     eax, CLASSIC_BAR_Y - APP_WINDOW_TITLE_H
+        mov     eax,[desktop_work_bottom]
+        sub     eax,APP_WINDOW_TITLE_H
         sub     eax, [rbp + window_height]
         cmp     edx, eax
         cmovg   edx, eax
+        mov     eax,[desktop_work_top]
+        cmp     edx,eax
+        cmovl   edx,eax
         cmp     ecx, [rbp + window_left]
         jne     .changed
         cmp     edx, [rbp + window_top]
@@ -929,12 +1039,16 @@ app_window_client_point:
         je      .outside
         cmp     byte [rbp + window_mode], APP_WINDOW_MAX
         je      .maximized
-        sub     ecx, [rbp + window_left]
-        sub     edx, [rbp + window_top]
-        sub     edx, APP_WINDOW_TITLE_H
-        cmp     ecx, [rbp + window_width]
+        sub     rsp,40
+        mov     [rsp+32],r8
+        call    app_window_normal_client
+        sub     ecx,r10d
+        sub     edx,r11d
+        cmp     ecx,r8d
+        mov     r8,[rsp+32]
+        lea     rsp,[rsp+40]
         jae     .outside
-        cmp     edx, [rbp + window_height]
+        cmp     edx,r9d
         jae     .outside
         jmp     .pack
 .maximized:
@@ -999,6 +1113,7 @@ app_window_poll_client:
         cmp     rax, -1
         je      .done
         mov     edx, [input_mouse_buttons]
+        and     edx,7
 .done:
         ret
 

@@ -4,7 +4,6 @@ ISO_SHIFT = 11
 ISO_FIRST_DESCRIPTOR = 16
 ISO_DESCRIPTOR_LIMIT = 256
 ISO_ROOT_RECORD = 156
-ISO_COPY_DEPTH = 24
 ISO_FILE_MORE = 80h
 ISO_FILE_COMMON_FLAGS = 6fh     ; existence, directory, associated, record, reserved
 
@@ -125,6 +124,8 @@ fs_iso_mount:
         lea     rdi,[fs_ready]
         mov     ecx,FS_VOLUME_GEOMETRY/8
         rep     stosq
+        mov     dword [fs_exfat_active],0
+        mov     dword [fs_ntfs_active],0
         mov     [fs_iso_blocks],r13d
         mov     [fs_iso_joliet],r10d
         mov     [fs_root_cluster],rdx
@@ -143,11 +144,9 @@ fs_iso_mount:
         ret
 
 ; RCX directory record, R9D volume size in logical blocks.
-; Return EDX extent LBA, R8D data size. Ext attributes precede file data.
+; Return RDX with the data LBA in bits 0–31, file unit in 32–39 and gap in
+; 40–47. R8D is the byte size. Directory data must remain contiguous.
 fs_iso_extent:
-        mov     eax,FS_ENOTSUP
-        cmp     word [rcx+26],0
-        jne     .out
         mov     eax,FS_EIO
         cmp     dword [rcx+28],01000001h
         jne     .out
@@ -156,13 +155,17 @@ fs_iso_extent:
         bswap   r10d
         cmp     edx,r10d
         jne     .out
-        movzx   r10d,byte [rcx+1]
-        add     rdx,r10
         mov     r8d,[rcx+10]
         mov     r10d,[rcx+14]
         bswap   r10d
         cmp     r8d,r10d
         jne     .out
+        cmp     byte [rcx+26],0
+        jne     .interleaved
+        cmp     byte [rcx+27],0
+        jne     .out
+        movzx   r10d,byte [rcx+1]
+        add     rdx,r10
         lea     r10,[r8+ISO_BLOCK-1]
         shr     r10,ISO_SHIFT
         add     r10,rdx
@@ -170,6 +173,50 @@ fs_iso_extent:
         ja      .out
         xor     eax,eax
 .out:
+        ret
+.interleaved:
+        test    byte [rcx+25],2
+        jnz     .out
+        push    rbx
+        movzx   ebx,byte [rcx+26]       ; file unit in logical blocks
+        movzx   r10d,byte [rcx+27]      ; gap between consecutive units
+        movzx   ecx,byte [rcx+1]
+        mov     r11,rdx
+        test    ecx,ecx
+        jz      .data_units
+        cmp     ecx,ebx                ; the extended attributes fill one unit
+        jne     .bad_interleave
+        test    r8d,r8d
+        jz      .data_units           ; an empty section has no following data unit
+        add     r11,rbx
+        add     r11,r10
+.data_units:
+        lea     rax,[r8+ISO_BLOCK-1]
+        shr     rax,ISO_SHIFT
+        test    eax,eax
+        jnz     .round_units
+        inc     eax                   ; account for an assigned empty unit
+.round_units:
+        dec     eax
+        xor     edx,edx
+        div     ebx                   ; index of the last file unit
+        lea     rdx,[rbx+r10]
+        imul    rax,rdx
+        add     rax,rbx
+        add     rax,r11               ; end of the last unit, without a trailing gap
+        cmp     rax,r9
+        ja      .bad_interleave
+        mov     rdx,r10
+        shl     rdx,8
+        or      rdx,rbx
+        shl     rdx,32
+        or      rdx,r11
+        xor     eax,eax
+        pop     rbx
+        ret
+.bad_interleave:
+        mov     eax,FS_EIO
+        pop     rbx
         ret
 
 ; RCX ISO logical block. Read into the descriptor/directory scratch.
@@ -517,11 +564,10 @@ fs_iso_attributes:
         or      ebx,FS_ATTR_READ_ONLY
         ret
 
-; RCX extent, RDX destination, R8 byte count, R9 file position.
+; RCX encoded extent, RDX destination, R8 byte count, R9 file position.
 fs_iso_read_data:
         fs_enter
         mov     r13,rcx
-        shl     r13,ISO_SHIFT-FS_SECTOR_SHIFT
         mov     rbp,rdx
         mov     r12,r8
         mov     r14,r9
@@ -529,7 +575,8 @@ fs_iso_read_data:
 .next:
         mov     rcx,r14
         shr     rcx,FS_SECTOR_SHIFT
-        add     rcx,r13
+        mov     rdx,r13
+        call    fs_iso_sector_lba
         call    fs_sec_read
         test    eax,eax
         jnz     .out
@@ -550,6 +597,28 @@ fs_iso_read_data:
         xor     eax,eax
 .out:
         fs_leave
+        ret
+
+; RCX is a 512-byte sector within the payload, RDX is the encoded extent.
+; Return the backend sector in RCX. The directory parser checked its bound.
+fs_iso_sector_lba:
+        mov     r8,rdx
+        shr     r8,32
+        mov     r9d,edx
+        shl     r9,ISO_SHIFT-FS_SECTOR_SHIFT
+        test    r8b,r8b
+        jz      .linear
+        movzx   r10d,r8b
+        shl     r10d,ISO_SHIFT-FS_SECTOR_SHIFT
+        mov     rax,rcx
+        xor     edx,edx
+        div     r10
+        shr     r8d,8
+        shl     r8d,ISO_SHIFT-FS_SECTOR_SHIFT
+        imul    rax,r8
+        add     rcx,rax
+.linear:
+        add     rcx,r9
         ret
 
 ; RBX = open directory descriptor, RDX = output, R8 = capacity, R9 = stride.
@@ -604,6 +673,7 @@ fs_iso_readdir:
         movzx   eax,byte [fs_ent_buf+11]
         mov     [rbp],eax
         lea     rcx,[fs_iso_utf8]
+        mov     edx,UTF8_DIRENT_LONG_SIZE-UTF8_DIRENT_NAME
         call    fs_lfn_export
         cmp     byte [fs_iso_utf8],0
         je      .advance
@@ -615,6 +685,7 @@ fs_iso_readdir:
         inc     edx
         jmp     .length
 .alias:
+        mov     [rsp+40],rdx
         mov     rcx,rsi
         call    fs_norm_comp
         test    eax,eax
@@ -624,8 +695,14 @@ fs_iso_readdir:
         mov     ecx,11
         rep     movsb
 .long:
-        cmp     r15d,UTF8_DIRENT_SIZE
-        jne     .emit
+        cmp     r15d,FS_DIRENT_SIZE
+        je      .emit
+        mov     eax,r15d
+        sub     eax,UTF8_DIRENT_NAME
+        cmp     [rsp+40],rax
+        jae     .emit
+        mov     eax,[fs_ent_buf+22]
+        mov     [rbp+UTF8_DIRENT_MODIFIED],eax
         lea     rsi,[fs_iso_utf8]
         lea     rdi,[rbp+UTF8_DIRENT_NAME]
 .copy:
@@ -648,162 +725,9 @@ fs_iso_readdir:
         fs_leave
         ret
 
-; Destination path and iterator for each open source directory. Store the
-; frames in filesystem scratch so image depth cannot exhaust a syscall stack.
-virtual at 0
-        iso_tree_extent dd ?
-        iso_tree_size dd ?
-        iso_tree_pos dq ?
-        iso_tree_path rb FS_PATH_MAX
-        ISO_TREE_FRAME = $
-end virtual
-
-; RCX target path, EDX target volume. The source directory is resolved.
-fs_iso_copy_directory:
-        fs_enter
-        mov     r13d,[fs_active_volume]
-        mov     r14d,edx
-        xor     r15d,r15d
-        lea     r12,[fs_iso_tree_frames]
-        mov     rsi,rcx
-        lea     rdi,[r12+iso_tree_path]
-        mov     ecx,FS_PATH_MAX
-.root_path:
-        lodsb
-        stosb
-        test    al,al
-        jz      .root
-        loop    .root_path
-        mov     eax,FS_EINVAL
-        jmp     .out
-.root:
-        call    .remember
-        call    .mkdir
-        test    eax,eax
-        jnz     .out
-.next:
-        mov     eax,r13d
-        call    fs_select_volume
-        mov     ecx,[r12+iso_tree_extent]
-        mov     edx,[r12+iso_tree_size]
-        mov     r8,[r12+iso_tree_pos]
-        call    fs_iso_next
-        test    eax,eax
-        jnz     .failed
-        test    rdx,rdx
-        jz      .finished_directory
-        mov     [r12+iso_tree_pos],r8
-        mov     [rsp+32],r9
-        mov     rbp,rdx
-        mov     rcx,rdx
-        call    fs_iso_name
-        mov     ebx,eax
-        mov     rcx,rbp
-        mov     rdx,qword [r12+iso_tree_extent] ; adjacent extent and size
-        mov     r8,[r12+iso_tree_pos]
-        mov     r9,[rsp+32]
-        call    fs_iso_object
-        test    eax,eax
-        jnz     .failed
-        mov     [r12+iso_tree_pos],r8
-        test    ebx,ebx
-        jz      .next
-        lea     rcx,[fs_iso_utf8]
-        call    fs_lfn_export
-        cmp     byte [fs_iso_utf8],0
-        je      .next
-        movzx   ebx,byte [fs_ent_buf+11]
-        lea     rsi,[r12+iso_tree_path]
-        lea     rdi,[r12+ISO_TREE_FRAME+iso_tree_path]
-        lea     rbp,[rdi+FS_PATH_MAX]
-.prefix:
-        lodsb
-        test    al,al
-        jz      .separator
-        stosb
-        jmp     .prefix
-.separator:
-        cmp     rdi,rbp
-        jae     .too_long
-        mov     al,'/'
-        stosb
-        lea     rsi,[fs_iso_utf8]
-.child_name:
-        cmp     rdi,rbp
-        jae     .too_long
-        lodsb
-        stosb
-        test    al,al
-        jnz     .child_name
-        test    ebx,FS_ATTR_DIRECTORY
-        jnz     .subdirectory
-        lea     rdx,[r12+ISO_TREE_FRAME+iso_tree_path]
-        mov     r8d,r14d
-        call    fs_copy_resolved
-        test    eax,eax
-        jz      .next
-        jmp     .failed
-.subdirectory:
-        inc     r15d
-        cmp     r15d,ISO_COPY_DEPTH
-        jae     .too_long
-        add     r12,ISO_TREE_FRAME
-        call    .remember
-        mov     rdx,r12
-.ancestor:
-        sub     rdx,ISO_TREE_FRAME
-        cmp     [rdx+iso_tree_extent],eax
-        je      .cycle
-        cmp     rdx,fs_iso_tree_frames
-        ja      .ancestor
-        call    .mkdir
-        test    eax,eax
-        jz      .next
-        jmp     .failed
-.finished_directory:
-        test    r15d,r15d
-        jz      .out
-        sub     r12,ISO_TREE_FRAME
-        dec     r15d
-        jmp     .next
-.too_long:
-        mov     eax,FS_EINVAL
-        jmp     .failed
-.cycle:
-        mov     eax,FS_EIO
-.failed:
-        mov     ebx,eax
-        mov     eax,r14d
-        call    fs_select_volume
-        lea     rcx,[fs_iso_tree_frames+iso_tree_path]
-        call    fs_delete_tree
-        test    eax,eax
-        cmovz   eax,ebx
-.out:
-        fs_leave
-        ret
-.remember:
-        mov     eax,[fs_ent_buf+28]
-        mov     [r12+iso_tree_size],eax
-        mov     qword [r12+iso_tree_pos],0
-        movzx   eax,word [fs_ent_buf+20]
-        shl     eax,16
-        mov     ax,[fs_ent_buf+26]
-        mov     [r12+iso_tree_extent],eax
-        ret
-.mkdir:
-        sub     rsp,40
-        mov     eax,r14d
-        call    fs_select_volume
-        lea     rcx,[r12+iso_tree_path]
-        call    fs_make_dir
-        add     rsp,40
-        ret
-
-
 ; RCX record, RDX packed containing directory (size:extent), R8 next
 ; record offset, R9 record start. Consume a complete file and publish one
-; scratch entry. Bit 63 in the stored record offset tags a section locator;
+; scratch entry. Bit 63 tags a multi-section or interleaved file locator;
 ; the other word holds the containing directory's size and extent.
 fs_iso_object:
         fs_enter
@@ -867,9 +791,14 @@ fs_iso_object:
         mov     edx,r14d
         mov     r8d,ebx
         call    fs_iso_synthesize
+        call    fs_iso_pack_date
+        mov     [fs_ent_buf+22],eax
         mov     [fs_iso_bytes],r14
         test    esi,ISO_FILE_MORE
+        jnz     .locator
+        cmp     byte [r12+26],0
         jz      .next_offset
+.locator:
         mov     rax,[rsp+32]
         bts     rax,63
         mov     [fs_entry_offset],rax
@@ -889,10 +818,51 @@ fs_iso_object:
         fs_leave
         ret
 
-; RCX packed directory, R8 offset. Return EDX extent, R8 next offset,
+; R12 = ISO directory record. Pack the local recording date/time like FAT.
+fs_iso_pack_date:
+        movzx   eax,byte [r12+18]
+        sub     eax,80                  ; ISO year starts at 1900
+        cmp     eax,127
+        ja      .unknown
+        shl     eax,9
+        movzx   ecx,byte [r12+19]
+        dec     ecx
+        cmp     ecx,11
+        ja      .unknown
+        inc     ecx
+        shl     ecx,5
+        or      eax,ecx
+        movzx   ecx,byte [r12+20]
+        dec     ecx
+        cmp     ecx,30
+        ja      .unknown
+        inc     ecx
+        or      eax,ecx
+        shl     eax,16
+        movzx   ecx,byte [r12+21]
+        cmp     ecx,23
+        ja      .unknown
+        shl     ecx,11
+        or      eax,ecx
+        movzx   ecx,byte [r12+22]
+        cmp     ecx,59
+        ja      .unknown
+        shl     ecx,5
+        or      eax,ecx
+        movzx   ecx,byte [r12+23]
+        cmp     ecx,59
+        ja      .unknown
+        shr     ecx,1
+        or      eax,ecx
+        ret
+.unknown:
+        xor     eax,eax
+        ret
+
+; RCX packed directory, R8 offset. Return RDX encoded extent, R8 next offset,
 ; R9 data bytes and R11 flags for one section of a validated file.
 fs_iso_get_section:
-        sub     rsp,40
+        sub     rsp,56
         mov     rdx,rcx
         shr     rdx,32
         mov     ecx,ecx
@@ -903,16 +873,18 @@ fs_iso_get_section:
         jz      .invalid
         mov     [rsp+32],r8
         mov     rcx,rdx
-        movzx   r11d,byte [rcx+25]
+        mov     al,[rcx+25]
+        mov     [rsp+40],al
         mov     r9d,[fs_iso_blocks]
         call    fs_iso_extent
+        movzx   r11d,byte [rsp+40]
         mov     r9,r8
         mov     r8,[rsp+32]
         jmp     .out
 .invalid:
         mov     eax,FS_EIO
 .out:
-        add     rsp,40
+        add     rsp,56
         ret
 
 ; Like fs_iso_read_data, with RCX the tagged directory record offset
@@ -942,7 +914,7 @@ fs_iso_read_multi:
         cmp     r9,rbx
         cmova   r9,rbx
         mov     [rsp+32],r9
-        mov     ecx,edx
+        mov     rcx,rdx
         mov     rdx,rbp
         mov     r8,r9
         mov     r9,r15

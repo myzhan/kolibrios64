@@ -5,6 +5,8 @@ INPUT_PS2_MOUSE = 2
 INPUT_KBD_DISABLE_SCAN = 0xf5
 INPUT_KBD_SCAN_SET = 0xf0
 INPUT_KBD_ENABLE_SCAN = 0xf4
+INPUT_MOUSE_ID_WHEEL = 3
+INPUT_MOUSE_ID_EXPLORER = 4
 
 input_ps2_probe:
         input_enter
@@ -58,34 +60,25 @@ input_ps2_probe:
         call    input_ps2_mouse_ack
         test    eax, eax
         jnz     .isolate_aux
-        ; IntelliMouse negotiation. A standard mouse returns ID 0 and
-        ; keeps its original three-byte report. Only ID 3 adds a wheel.
         lea     rsi,[input_ps2_wheel_rates]
-        mov     ebx,3
-.rate:
-        mov     r9b,0xf3
-        call    input_ps2_mouse_ack
-        test    eax,eax
-        jnz     .reset_aux
-        mov     r9b,[rsi]
-        inc     rsi
-        call    input_ps2_mouse_ack
-        test    eax,eax
-        jnz     .reset_aux
-        dec     ebx
-        jnz     .rate
-        mov     r9b,0xf2
-        call    input_ps2_mouse_ack
-        test    eax,eax
-        jnz     .reset_aux
-        call    input_ps2_read_data
+        call    .read_mouse_protocol
         test    eax,eax
         jz      .enable_aux
-        cmp     eax,3
+        cmp     eax,INPUT_MOUSE_ID_EXPLORER
+        je      .save_protocol
+        cmp     eax,INPUT_MOUSE_ID_WHEEL
         jne     .reset_aux
+        lea     rsi,[input_ps2_explorer_rates]
+        call    .read_mouse_protocol
+        cmp     eax,INPUT_MOUSE_ID_EXPLORER
+        je      .save_protocol
+        cmp     eax,INPUT_MOUSE_ID_WHEEL
+        jne     .reset_aux
+.save_protocol:
         mov     [input_mouse_wheel_id],al
         jmp     .enable_aux
 .reset_aux:
+        mov     byte [input_mouse_wheel_id],0
         mov     r9b,INPUT_MOUSE_CMD_RESET
         call    input_ps2_mouse_ack
         test    eax,eax
@@ -158,7 +151,74 @@ input_ps2_probe:
 .write_done:
         ret
 
+.read_mouse_protocol:
+        sub     rsp,40
+        mov     ebx,3
+.rate:
+        mov     r9b,0xf3
+        call    input_ps2_mouse_ack
+        test    eax,eax
+        jnz     .rate_error
+        mov     r9b,[rsi]
+        inc     rsi
+        call    input_ps2_mouse_ack
+        test    eax,eax
+        jnz     .rate_error
+        dec     ebx
+        jnz     .rate
+        mov     r9b,0xf2
+        call    input_ps2_mouse_ack
+        test    eax,eax
+        jnz     .rate_error
+        call    input_ps2_read_data
+        add     rsp,40
+        ret
+.rate_error:
+        mov     eax,-1
+        add     rsp,40
+        ret
+
 input_ps2_wheel_rates db 200,100,80
+input_ps2_explorer_rates db 200,200,80
+
+; AL = fourth packet byte. Tagged six-bit wheel packets leave the side
+; buttons at their previous state. The usual Explorer byte carries both.
+input_ps2_mouse_extension:
+        cmp     byte [input_mouse_wheel_id],INPUT_MOUSE_ID_EXPLORER
+        jne     .vertical
+        mov     edx,eax
+        and     edx,0xc0
+        cmp     edx,0x40
+        je      .horizontal
+        cmp     edx,0x80
+        je      .vertical_tag
+        mov     edx,eax
+        and     edx,0x30
+        shr     edx,1
+        mov     [input_ps2_side_buttons],dl
+        shl     al,4
+        sar     al,4
+        cmp     byte [input_pointer_settings+POINTER_PS2_LEGACY_WHEELS*8],0
+        je      .vertical
+        ; The original dual-wheel driver interprets even untagged
+        ; displacements as horizontal double steps.
+        test    al,1
+        jnz     .vertical
+        sar     al,1
+        jmp     .store_horizontal
+.vertical_tag:
+        shl     al,2
+        sar     al,2
+.vertical:
+        mov     [input_mouse_wheel],al
+        ret
+.horizontal:
+        shl     al,2
+        sar     al,2
+        neg     al                     ; native horizontal positive to the right
+.store_horizontal:
+        mov     [input_mouse_hwheel],al
+        ret
 
 ; R9B = command or argument. Follow the keyboard resend response.
 input_ps2_keyboard_ack:

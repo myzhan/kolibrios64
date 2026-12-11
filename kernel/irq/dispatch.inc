@@ -45,6 +45,18 @@ irq_dispatch:
 if defined K64_RUNTIME
         cmp     rax, SERIAL_IRQ_VECTOR
         je      .serial
+        cmp     rax, SMP_IPI_VECTOR
+        je      .smp
+        cmp     rax, SMP_TLB_VECTOR
+        je      .tlb
+        cmp     rax, SMP_PROBE_TIMER
+        je      .probe_tick
+        cmp     rax, APP_SMP_TIMER
+        je      .app_tick
+        cmp     rax, APP_SMP_STOP
+        je      .app_tick
+        cmp     rax, APP_SMP_NOTIFY
+        je      .input_eoi
 end if
         ; unknown vector: panic here, returning would iretq into the wild
         mov     rcx, msg_irq_unknown
@@ -69,26 +81,42 @@ end if
         and     eax, IRQ_RFLAGS_IF
         mov     [irq_test_frame_if], rax
         ; evidence: the timer vector must be in service before the EOI
+if defined K64_RUNTIME
+        lapic_read edx, rsi, IRQ_LAPIC_ISR, ((IRQ_VEC_TIMER shr 5) * 0x10)
+else
         mov     edx, dword [rsi + IRQ_LAPIC_ISR + ((IRQ_VEC_TIMER shr 5) * 0x10)]
+end if
         and     edx, 1 shl (IRQ_VEC_TIMER and 31)
         mov     [irq_test_isr_seen], rdx
         ; leg 5 hook: skip exactly the EOI while the switch is set
         cmp     qword [irq_test_skip_eoi], 0
         jne     .done
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_EOI, 0
+else
         mov     dword [rsi + IRQ_LAPIC_EOI], 0
+end if
         ; evidence: after the EOI the in-service bit must be gone
+if defined K64_RUNTIME
+        lapic_read edx, rsi, IRQ_LAPIC_ISR, ((IRQ_VEC_TIMER shr 5) * 0x10)
+else
         mov     edx, dword [rsi + IRQ_LAPIC_ISR + ((IRQ_VEC_TIMER shr 5) * 0x10)]
+end if
         and     edx, 1 shl (IRQ_VEC_TIMER and 31)
         mov     [irq_test_isr_after], rdx
 if defined K64_RUNTIME
         mov     rcx, [rbp-8]
         test    byte [rcx + CPU_FRAME_CS], 3
         jz      .done
-        call    app_task_yield
+        call    app_task_preempt_frame
 end if
         jmp     .done
 .spurious:
+if defined K64_RUNTIME
+        lock inc qword [irq_spurious_count]
+else
         inc     qword [irq_spurious_count]
+end if
         ; the spurious vector gets no EOI, that is the LAPIC contract
 .done:
         leave
@@ -108,7 +136,34 @@ if defined K64_RUNTIME
         jmp     .input_eoi
 .serial:
         call    serial_uart_pump
+        jmp     .input_eoi
+.smp:
+        call    smp_ipi_ack
+        jmp     .input_eoi
+.tlb:
+        call    smp_tlb_ipi
+        jmp     .done
+.probe_tick:
+        mov     rcx, [rbp-8]
+        call    smp_probe_preempt
+        jmp     .done
+.app_tick:
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_EOI, 0
+else
+        mov     dword [rsi+IRQ_LAPIC_EOI], 0
+end if
+        mov     rcx, [rbp-8]
+        test    byte [rcx+CPU_FRAME_CS], 3
+        jz      .done
+        mov     qword [rcx+CPU_FRAME_VECTOR], APP_SMP_TIMER
+        call    app_smp_capture
+        jmp     .done
 end if
 .input_eoi:
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_EOI, 0
+else
         mov     dword [rsi + IRQ_LAPIC_EOI], 0
+end if
         jmp     .done

@@ -22,6 +22,7 @@ end virtual
 
 start:
         lea     r12,[ide_root]
+        lea     r15,[ide_drive]
         lea     r13,[ide_old]
         lea     r14,[ide_new]
         cmp     byte [rdi],'t'
@@ -29,9 +30,16 @@ start:
         cmp     byte [rdi],'s'
         jne     .open
         lea     r12,[sata_root]
+        lea     r15,[sata_drive]
         lea     r13,[sata_old]
         lea     r14,[sata_new]
 .open:
+        mov     rdi,r15
+        call    stat
+        test    rax,rax
+        jnz     fail
+        test    byte [buffer+8],0x10
+        jz      fail
         mov     rdi,r13
         call    open
         test    rax,rax
@@ -151,10 +159,12 @@ mark:
         syscall
         ret
 
-ide_root db '/cd0/1/',0
+ide_drive db '/cd0',0
+ide_root db '/cd0/1',0
 ide_old db '/cd0/1/NOTICE.TXT',0
 ide_new db '/cd0/1/JOLIET.TXT',0
-sata_root db '/sr0/1/',0
+sata_drive db '/sr0',0
+sata_root db '/sr0/1',0
 sata_old db '/sr0/1/JOLIET.TXT',0
 sata_new db '/sr0/1/NOTICE.TXT',0
 held db '/HELD.TXT',0

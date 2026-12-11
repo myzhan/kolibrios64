@@ -92,7 +92,11 @@ irq_selftest:
         cli
         xor     r12d, r12d              ; failure mask
         mov     rsi, IRQ_LAPIC_VA
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
+end if
 
         ; derive the 10 ms tick count from the measured frequency:
         ; r14 = irq_calib_hz / IRQ_TICK_HZ (nominal 62.5 MHz -> 625000),
@@ -107,13 +111,21 @@ irq_selftest:
         pic8259_check_masked irq_st_fail_pic
 
         ; ---------------- leg 1: SVR, spurious vector, ID/VER ----------------
+if defined K64_RUNTIME
+        lapic_read eax, rsi, IRQ_LAPIC_SVR
+else
         mov     eax, dword [rsi + IRQ_LAPIC_SVR]
+end if
         test    eax, IRQ_SVR_ENABLE
         jz      irq_st_fail_svr
         and     eax, 0xFF
         cmp     eax, IRQ_VEC_SPURIOUS
         jne     irq_st_fail_svr
+if defined K64_RUNTIME
+        lapic_read eax, rsi, IRQ_LAPIC_VER
+else
         mov     eax, dword [rsi + IRQ_LAPIC_VER]
+end if
         mov     edx, eax
         and     edx, 0xFF
         cmp     edx, 0x10               ; a real LAPIC version, not 0/FF
@@ -122,8 +134,12 @@ irq_selftest:
         and     eax, 0xFF
         cmp     eax, 4                  ; max LVT covers timer..error
         jb      irq_st_fail_svr
+if defined K64_RUNTIME
+        lapic_id eax, rsi
+else
         mov     eax, dword [rsi + IRQ_LAPIC_ID]
         shr     eax, 24
+end if
         cmp     eax, 0xFE               ; the BSP id is not the broadcast id
         ja      irq_st_fail_svr
 
@@ -131,16 +147,32 @@ irq_selftest:
         mov     qword [irq_test_ticks], 0
         mov     qword [irq_test_isr_seen], 0
         mov     qword [irq_test_isr_after], 0
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_DIVIDE, IRQ_DIVIDE_16
+else
         mov     dword [rsi + IRQ_LAPIC_DIVIDE], IRQ_DIVIDE_16
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_VEC_TIMER or IRQ_LVT_ONESHOT
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_ONESHOT
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_INIT_COUNT, r14d
+else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], r14d
+end if
         mov     rcx, 1
         mov     rdx, IRQ_WAIT_SPIN
         xor     r8d, r8d
         call    irq_sti_wait
         test    eax, eax
         jnz     irq_st_fail_oneshot
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
+end if
         cmp     qword [irq_test_ticks], 1
         jne     irq_st_fail_oneshot
         cmp     qword [irq_test_isr_seen], 1
@@ -150,15 +182,27 @@ irq_selftest:
 
         ; ---------------- leg 3: periodic, exactly 20 ticks ----------------
         mov     qword [irq_test_ticks], 0
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_INIT_COUNT, r14d
+else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], r14d
+end if
         mov     rcx, IRQ_ST_PERIODIC_N
         mov     rdx, IRQ_WAIT_SPIN
         xor     r8d, r8d
         call    irq_sti_wait
         test    eax, eax
         jnz     irq_st_fail_periodic
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_PERIODIC or IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_PERIODIC or IRQ_LVT_MASK
+end if
         cmp     qword [irq_test_ticks], IRQ_ST_PERIODIC_N
         jne     irq_st_fail_periodic
 
@@ -170,7 +214,11 @@ irq_selftest:
         call    irq_sti_wait
         cmp     qword [irq_test_ticks], r13
         jne     irq_st_fail_mask
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+end if
         mov     rcx, r13
         inc     rcx
         mov     rdx, IRQ_WAIT_SPIN
@@ -178,13 +226,25 @@ irq_selftest:
         call    irq_sti_wait
         test    eax, eax
         jnz     irq_st_fail_mask
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_PERIODIC or IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_PERIODIC or IRQ_LVT_MASK
+end if
 
         ; ---------------- leg 5: no EOI blocks the second tick ----------------
         mov     qword [irq_test_ticks], 0
         mov     qword [irq_test_skip_eoi], 1
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_VEC_TIMER or IRQ_LVT_ONESHOT
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_ONESHOT
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_INIT_COUNT, r14d
+else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], r14d
+end if
         mov     rcx, 1
         mov     rdx, IRQ_WAIT_SPIN
         xor     r8d, r8d
@@ -193,7 +253,11 @@ irq_selftest:
         jnz     irq_st_fail_noeoi
         ; re-arm while the first tick is still in service: the second
         ; expiry may latch in IRR but must never be delivered
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_INIT_COUNT, r14d
+else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], r14d
+end if
         mov     rcx, 2
         mov     rdx, IRQ_ST_WINDOW
         mov     r8d, 2
@@ -205,14 +269,22 @@ irq_selftest:
         ; recovery: clear the hook and send the missing EOI, the pending
         ; tick must now arrive
         mov     qword [irq_test_skip_eoi], 0
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_EOI, 0
+else
         mov     dword [rsi + IRQ_LAPIC_EOI], 0
+end if
         mov     rcx, 2
         mov     rdx, IRQ_WAIT_SPIN
         xor     r8d, r8d
         call    irq_sti_wait
         test    eax, eax
         jnz     irq_st_fail_noeoi
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
+end if
         cmp     qword [irq_test_ticks], 2
         jne     irq_st_fail_noeoi
 
@@ -224,15 +296,27 @@ irq_selftest:
         mov     qword [irq_test_ticks], 0
         mov     qword [irq_test_if_value], -1
         mov     qword [irq_test_frame_if], -1
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_VEC_TIMER or IRQ_LVT_ONESHOT
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_ONESHOT
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_INIT_COUNT, r14d
+else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], r14d
+end if
         mov     rcx, 1
         mov     rdx, IRQ_WAIT_SPIN
         xor     r8d, r8d
         call    irq_sti_wait
         test    eax, eax
         jnz     irq_st_fail_if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
+end if
         cmp     qword [irq_test_if_value], 0
         jne     irq_st_fail_if
         cmp     qword [irq_test_frame_if], IRQ_RFLAGS_IF
@@ -253,15 +337,27 @@ end if
 
         ; ---------------- leg 8: final freeze at exactly 10 ticks ----------
         mov     qword [irq_test_ticks], 0
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_INIT_COUNT, r14d
+else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], r14d
+end if
         mov     rcx, IRQ_ST_FINAL_N
         mov     rdx, IRQ_WAIT_SPIN
         xor     r8d, r8d
         call    irq_sti_wait
         test    eax, eax
         jnz     irq_st_fail_final
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_PERIODIC or IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_PERIODIC or IRQ_LVT_MASK
+end if
         cmp     qword [irq_test_ticks], IRQ_ST_FINAL_N
         jne     irq_st_fail_final
 
@@ -301,7 +397,11 @@ irq_st_fail_final:
 irq_st_failed:
         ; freeze everything, then report the mask before returning EIO
         cli
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
+end if
         mov     qword [irq_test_skip_eoi], 0
         mov     [irq_test_selftest_mask], r12
         mov     rcx, msg_irq_selftest

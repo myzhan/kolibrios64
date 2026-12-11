@@ -39,6 +39,11 @@ irq_test_frame_if:      dq 0            ; interrupted frame RFLAGS bit 9 (want 0
 msg_irq_unknown   db 'irq: unexpected vector', 0
 msg_irq_selftest  db 'K64-IRQ-SELFTEST failed legs = ', 0
 msg_irq_nl        db 13, 10, 0
+if defined K64_RUNTIME
+irq_lapic_x2      db 0
+        align 4
+irq_bsp_apic_id   dd 0
+end if
 
 ; tail padding, emitted as data so the file keeps every zero byte
         db (IRQ_PAGE_SIZE - (($ - irq_data_start) and (IRQ_PAGE_SIZE - 1))) and (IRQ_PAGE_SIZE - 1) dup 0

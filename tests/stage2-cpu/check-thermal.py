@@ -19,6 +19,7 @@ def main():
                         boot / 'BOOTX64.EFI'], env={**os.environ, 'INCLUDE': str(FORK / 'include')},
                        check=True)
         result = subprocess.run(['qemu-system-x86_64', '-accel', 'tcg', '-m', '128',
+                                 '-cpu', 'qemu64,family=23,model=1,model-id=AMD Ryzen 7 1700X',
                                  '-bios', ROOT / 'OVMF.fd', '-drive', f'format=raw,file=fat:rw:{esp}',
                                  '-device', 'isa-debug-exit,iobase=0xf4,iosize=4', '-display', 'none',
                                  '-serial', 'none', '-monitor', 'none', '-nic', 'none', '-no-reboot'],
@@ -26,6 +27,7 @@ def main():
         if result.returncode != 67:
             raise SystemExit(f'Thermal fixture exited with status {result.returncode}')
         print('PASS K10 direct PCI, family 15h indexed access, Zen SMN, range and absent devices; Intel DTS validity, TjMax and missing MSRs')
+        print('PASS AMD node 1 limits and hysteresis, Ryzen Tdie offset, signed CCD readings and absent CCDs')
 
 
 if __name__ == '__main__':

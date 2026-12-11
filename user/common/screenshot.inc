@@ -52,6 +52,15 @@ end virtual
 start:
         cld
         mov     dword [sequence], 1
+if SHOT_PNG
+        cmp     dword [rdi],'DIRE'
+        jne     .interactive
+        cmp     word [rdi+4],'CT'
+        jne     .interactive
+        cmp     byte [rdi+6],0
+        je      .direct
+.interactive:
+end if
         mov     dword [delay], 1
         lea     rax, [ready]
         mov     [message], rax
@@ -193,9 +202,29 @@ end if
         jmp     .paint
 .exit:
         xor     edi, edi
+.exit_status:
         mov     eax, SYS_EXIT
         syscall
         ud2
+
+if SHOT_PNG
+.direct:
+        mov     edi,SYSTEM_WINDOW_VISIBLE
+        xor     esi,esi
+        call    system_call
+        xor     edi,edi
+        mov     esi,1                   ; allow the desktop to recompose
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        mov     edi,SYSTEM_SCREEN_CAPTURE
+        call    system_call
+        test    eax,eax
+        jnz     .direct_status
+        call    save_shot
+.direct_status:
+        mov     edi,eax
+        jmp     .exit_status
+end if
 
 system_call:
         mov     eax, SYS_SYSTEM

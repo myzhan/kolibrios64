@@ -11,6 +11,12 @@ gpu_next_frame:         dq 0
 gpu_pages:              dd 0
 gpu_width:              dd 0
 gpu_height:             dd 0
+gpu_host_size:          dd 0
+gpu_manual_size:        dd 0
+gpu_preview_manual:     dd 0
+gpu_preview_fallback:   dd 0
+gpu_preview_owner:      dq 0
+gpu_preview_deadline:   dq 0
         align 4096
 gpu_descriptors:        db GPU_QUEUE_SIZE * 16 dup 0
 gpu_available:          db 4 + GPU_QUEUE_SIZE * 2 dup 0

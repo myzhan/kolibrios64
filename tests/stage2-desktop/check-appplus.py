@@ -13,9 +13,15 @@ ftp = runpy.run_path(str(here / 'check-ftpc.py'))
 root = h['ROOT']
 
 
-def prepare(path):
+def prepare(path, choose=False):
     builder = runpy.run_path(str(root/'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, root/'user/desktop-manifest.json')
+    # This case starts without a distribution and binds the selected folder.
+    manifest = {name: source for name, source in manifest.items()
+                if not name.upper().startswith('/KOLIBRIOS/')}
+    if not choose:
+        path.write_bytes(builder['build_image'](manifest=manifest)[0])
+        return
     with tempfile.TemporaryDirectory() as tmp:
         ini = Path(tmp)/'extra.ini'
         ini.write_text('[Config]\ntitle=External software\nwin_width=600\ncell_w=73\ncell_h=71\n'
@@ -89,5 +95,5 @@ if __name__ == '__main__':
     parser.add_argument('--choose',action='store_true')
     parser.add_argument('--volume',action='store_true')
     args=parser.parse_args()
-    if args.prepare: prepare(args.path)
+    if args.prepare: prepare(args.path, args.choose)
     else: check(args.path,args.choose,args.volume)

@@ -1,0 +1,17 @@
+; System call 13, operation 89. RSI = writable record, RDX = hardware node.
+; RAX = status. Temperatures are signed millidegrees Celsius.
+SYSTEM_AMD_THERMAL = 89
+AMD_THERMAL_NODES = 8
+AMD_THERMAL_FLAGS = 0
+AMD_THERMAL_TCTL = 4
+AMD_THERMAL_TDIE = 8
+AMD_THERMAL_MAX = 12
+AMD_THERMAL_CRIT = 16
+AMD_THERMAL_HYST = 20
+AMD_THERMAL_CCD_MASK = 24       ; bit zero = CCD 1
+AMD_THERMAL_CCD = 32
+AMD_THERMAL_CCD_COUNT = 8
+AMD_THERMAL_SIZE = AMD_THERMAL_CCD + AMD_THERMAL_CCD_COUNT*4
+AMD_THERMAL_HAVE_DIE = 1
+AMD_THERMAL_HAVE_MAX = 2
+AMD_THERMAL_HAVE_CRIT = 4       ; Tcrit and its absolute hysteresis threshold

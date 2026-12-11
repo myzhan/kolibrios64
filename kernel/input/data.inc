@@ -58,18 +58,32 @@ input_ps2_devices:         db 0
 input_mouse_wheel_id:      db 0
 input_mouse_b3:            db 0
 input_mouse_wheel:         db 0
+input_mouse_hwheel:        db 0
+input_ps2_side_buttons:    db 0
 align 8
-input_pointer_settings:    dq 4,3,64,0,0
+input_pointer_settings:    dq 4,3,64,0,0,0,0
 input_numpad_tick:         dq 0
+input_numpad_owner:        dq 0
 input_pointer_physical:    db 0
 input_numpad_button:       db 0
 include '../drivers/input/serial-mouse-data.inc'
 align 8
 input_activity_sequence:   dq 0         ; decoded input, including pointer movement
 input_mouse_buttons:       dq 0         ; buttons from the last complete packet
+input_usb_pointer_buttons: dd 0
+align 8
 input_mouse_edge_write:    dq 0
-; Each edge is x | y<<16 | presses<<32 | changes<<35 | held<<40 | signed wheel<<48, then tick.
+; Each edge packs x/y in bits 0..31, presses/changes/held from bit 32,
+; and the signed wheel byte at bit 48. Bit 56 marks horizontal scrolling.
+; The following qword is the tick.
 input_mouse_edges:         dq INPUT_MOUSE_EDGE_CAP * 2 dup 0
+align 8
+input_stock_keymaps_active dq input_stock_keymaps
+input_keymap_overrides     dd 0
+input_custom_stock_loaded  db 0
+input_custom_stock_keymaps db KEYBOARD_STOCK_BYTES dup 0
+input_custom_keymaps       db KEYBOARD_LAYOUT_BYTES dup 0
+input_keymap_staging       db KEYBOARD_MAP_BYTES dup 0
 end if
 
 ; tail padding, emitted as data so the file keeps every zero byte

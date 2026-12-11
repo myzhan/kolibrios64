@@ -2,64 +2,9 @@
 ; are retained by the syscall path. All accepted registers are System I/O.
 platform_power_init:
         app_enter
-        mov     r15, [mm_boot_state + MM_BOOT_STATE.bootinfo_phys]
-        test    byte [r15 + K64BOOTINFO.flags], K64BOOTINFO_FLAG_RSDP
-        jz      .done
-        mov     rsi, [r15 + K64BOOTINFO.rsdp_addr]
-        mov     ecx, 20
-        call    acpi_readable
+        mov     ecx, 'FACP'
+        call    acpi_find_table
         jc      .done
-        mov     rax, 'RSD PTR '
-        cmp     [rsi], rax
-        jne     .done
-        call    acpi_checksum
-        jnz     .done
-        mov     ebp, [rsi+16]          ; RSDT fallback
-        mov     ebx, 4
-        cmp     byte [rsi+15], 2
-        jb      .root
-        mov     ecx, 36
-        call    acpi_readable
-        jc      .root
-        mov     ecx, [rsi+20]
-        cmp     ecx, 36
-        jb      .root
-        cmp     ecx, 4096
-        ja      .root
-        call    acpi_readable
-        jc      .root
-        call    acpi_checksum
-        jnz     .root
-        mov     rsi, [rsi+24]
-        mov     edi, 'XSDT'
-        call    acpi_table
-        jc      .root
-        mov     ebx, 8
-        jmp     .entries
-.root:
-        mov     rsi, rbp
-        mov     edi, 'RSDT'
-        call    acpi_table
-        jc      .done
-.entries:
-        sub     ecx, 36
-        test    ecx, 3
-        jnz     .done
-        lea     r12, [rsi+36]
-        lea     r13, [r12+rcx]
-.next:
-        lea     rax, [r12+rbx]
-        cmp     rax, r13
-        ja      .done
-        mov     esi, [r12]
-        cmp     ebx, 8
-        jne     .match
-        mov     rsi, [r12]
-.match:
-        mov     r12, rax
-        mov     edi, 'FACP'
-        call    acpi_table
-        jc      .next
         cmp     ecx, 116
         jb      .done
         cmp     ecx, 129
@@ -177,6 +122,81 @@ platform_power_init:
         mov     [acpi_pm1_port], bp
 .done:
         app_leave
+        ret
+
+; ECX = table signature. Return RSI and ECX = validated table address and
+; length with CF clear, or CF set. RSI is the sole nonvolatile output.
+acpi_find_table:
+        app_enter
+        mov     ebp, ecx
+        mov     r15, [mm_boot_state + MM_BOOT_STATE.bootinfo_phys]
+        test    byte [r15 + K64BOOTINFO.flags], K64BOOTINFO_FLAG_RSDP
+        jz      .done
+        mov     rsi, [r15 + K64BOOTINFO.rsdp_addr]
+        mov     ecx, 20
+        call    acpi_readable
+        jc      .done
+        mov     rax, 'RSD PTR '
+        cmp     [rsi], rax
+        jne     .done
+        call    acpi_checksum
+        jnz     .done
+        mov     r14d, [rsi+16]          ; RSDT fallback
+        mov     ebx, 4
+        cmp     byte [rsi+15], 2
+        jb      .root
+        mov     ecx, 36
+        call    acpi_readable
+        jc      .root
+        mov     ecx, [rsi+20]
+        cmp     ecx, 36
+        jb      .root
+        cmp     ecx, 4096
+        ja      .root
+        call    acpi_readable
+        jc      .root
+        call    acpi_checksum
+        jnz     .root
+        mov     rsi, [rsi+24]
+        mov     edi, 'XSDT'
+        call    acpi_table
+        jc      .root
+        mov     ebx, 8
+        jmp     .entries
+.root:
+        mov     rsi, r14
+        mov     edi, 'RSDT'
+        call    acpi_table
+        jc      .done
+.entries:
+        sub     ecx, 36
+        lea     eax, [rbx-1]
+        test    ecx, eax
+        jnz     .done
+        lea     r12, [rsi+36]
+        lea     r13, [r12+rcx]
+.next:
+        lea     rax, [r12+rbx]
+        cmp     rax, r13
+        ja      .done
+        mov     esi, [r12]
+        cmp     ebx, 8
+        jne     .match
+        mov     rsi, [r12]
+.match:
+        mov     r12, rax
+        mov     edi, ebp
+        call    acpi_table
+        jc      .next
+        mov     rax, rsi
+        xor     edx, edx
+        jmp     .return
+.done:
+        mov     edx, 1
+.return:
+        app_leave
+        mov     rsi, rax
+        bt      edx, 0
         ret
 
 ; RSI address, ECX length. Accept a complete span inside a firmware ACPI

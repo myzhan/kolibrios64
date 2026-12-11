@@ -26,11 +26,13 @@ volume last until reboot.
 
 - The desktop follows the original English layout with the Home wallpaper, shortcut grid, bottom taskbar and grouped Menu.
 - **CHIP-8** runs Tetris. Press Enter to start, use the arrow keys to play, and press Esc to close.
-- The system requires FAT32 disks. **Files** browses directories, previews files, and creates, copies, moves, renames, and deletes files. F9 runs a selected executable.
+- The system volume uses FAT32. **Files** also opens data volumes formatted as exFAT, EXT, NTFS, or ISO 9660. File operations depend on the volume format.
 - **Calendar** browses dates. **Processes** manages application tasks. **Run** launches programs, and **Tinypad** edits and saves text.
 - **Timer** shows system uptime. **Base Converter** converts and shifts 64-bit values.
 - **Shell** runs file and process commands in **Terminal**, with scrollback and child exit status.
 - Apps run together with timer-preempted threads. Drag windows by their title bars and switch between them from the taskbar.
 - On physical hardware, UEFI boot selects an available display mode using the monitor's advertised preference when available. In QEMU, drag the window edge to resize the guest while it runs. The desktop keeps its 4:3 aspect ratio.
+
+This software is based in part on the work of the Independent JPEG Group.
 
 [Porting notes and verification](docs/PORTING-32TO64.md)

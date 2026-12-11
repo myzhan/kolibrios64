@@ -87,20 +87,13 @@ DESKTOP_TITLE_COLOR = 0xFFFFFF
 DESKTOP_TITLE_LEN   = 16                ; "K64 Desktop v0.1"
 
 ; ------------------------------------------------------------------
-; the frozen cursor sprite: 12x18 arrow, white fill, black outline,
-; one byte per pixel (0 transparent, 1 black, 2 white). The pattern
-; data lives in cursor.inc and is pinned byte for byte plus sha256 by
-; the stage2-desktop gate.
+; The original cursor fits a padded 12x18 save rectangle. Each sprite
+; byte is zero for transparency or one plus the original palette index.
 ; ------------------------------------------------------------------
 
 DESKTOP_SPRITE_W     = 12
 DESKTOP_SPRITE_H     = 18
 DESKTOP_SPRITE_BYTES = DESKTOP_SPRITE_W * DESKTOP_SPRITE_H
-DESKTOP_SPRITE_TRANSPARENT = 0
-DESKTOP_SPRITE_BLACK = 1
-DESKTOP_SPRITE_WHITE = 2
-DESKTOP_CURSOR_BLACK = 0x000000
-DESKTOP_CURSOR_WHITE = 0xFFFFFF
 
 ; the initial cursor position DERIVES from the input self test frozen
 ; exit coordinates (512+5, 384+3): the first pump synchronises to the
@@ -441,7 +434,7 @@ DESKTOP_MENU_Y      = 32
 DESKTOP_MENU_W      = 200
 DESKTOP_MENU_H      = 34
 if defined K64_RUNTIME
-        DESKTOP_APP_COUNT = 95
+        DESKTOP_APP_COUNT = 103
 end if
 DESKTOP_MENU_ACTIVE_H = DESKTOP_MENU_H
 DESKTOP_MENU_COLOR  = 0x2C3E50          ; the inner panel, the bar color

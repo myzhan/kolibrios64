@@ -97,7 +97,7 @@ draw_panel:
         xor     edx,edx
         call    draw_text
         inc     r12d
-        cmp     r12d,3
+        cmp     r12d,CHECK_COUNT
         jb      .box
         mov     rcx,[message]
         test    rcx,rcx
@@ -110,7 +110,7 @@ draw_panel:
         jmp     present_canvas
 mouse_image file 'mouse.raw'
 base_palette dd FIELD,0xabb0b2,0x2d353d,0xffffff,0xffffff,0x2d353d,0xffffff
-labels dq speed_label,sens_label,delay_label,key_label,com_label,wrap_label
+labels dq speed_label,sens_label,delay_label,key_label,com_label,wrap_label,ps2_legacy_label
 plus db '+',0
 minus db '-',0
 try_1 db 'Click on this area to',0
@@ -121,3 +121,4 @@ delay_label db 'Mouse double click delay',0
 key_label db 'Enable mouse emulation using keyboard NumPad (F1)',0
 com_label db 'Load mouse driver for COM-port (F2)',0
 wrap_label db 'Through screen sides for pointer',0
+ps2_legacy_label db 'Legacy PS/2 dual-wheel encoding (F3)',0

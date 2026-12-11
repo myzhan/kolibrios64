@@ -417,9 +417,9 @@ end if
 if defined K64_RUNTIME
         cmp     eax, BLK_ENOENT
         jne     .blk_status
-        cmp     qword [usb_bot_capacity], 0
+        call    fs_find_usb_disk
+        cmp     eax,BLK_ENOENT
         je      .ide_disk
-        call    blk_usb_init
         test    eax, eax
         jnz     .blk_status
         k64_report kmsg_usb_disk_ok, .fail
@@ -603,6 +603,23 @@ end if
 .app_skip:
         k64_report kmsg_app_skip, .fail
 .app_done:
+if defined K64_RUNTIME
+        call    smp_init
+        cmp     dword [smp_online_count], 1
+        jbe     .smp_done
+        mov     qword [rbp-16], smp_msg_tlb_fail
+        call    smp_tlb_selftest
+        test    eax, eax
+        jnz     .fail
+        k64_report smp_msg_tlb_ok, .fail
+        mov     qword [rbp-16], smp_msg_user_fail
+        call    smp_user_selftest
+        test    eax, eax
+        jnz     .fail
+        k64_report smp_msg_user_ok, .fail
+        mov     byte [app_smp_enabled], 1
+.smp_done:
+end if
 
         k64_report kmsg_foundation_ok, .fail
         ; FOUNDATION-OK stays the terminal judge marker, printed BEFORE

@@ -17,13 +17,32 @@ virtual at 0x100600000
 out_data rb TOTAL
 in_data  rb TOTAL
 mark     rb 1
+port     rd 1
 end virtual
 
 start:
         cld
+        cmp     byte [rdi], 'd'
+        je      removed_port_probe
+        cmp     byte [rdi], 'r'
+        je      replacement_port_probe
+        mov     dword [port],COM
+        cmp     byte [rdi],'u'
+        je      .select_usb
+        cmp     byte [rdi],'C'
+        je      .select_usb
+        cmp     byte [rdi],'H'
+        jne     .role
+.select_usb:
+        mov     dword [port],SERIAL_USB_PORT
+.role:
         cmp     byte [rdi], 'c'
         je      competing_child
+        cmp     byte [rdi], 'C'
+        je      competing_child
         cmp     byte [rdi], 'h'
+        je      exiting_child
+        cmp     byte [rdi], 'H'
         je      exiting_child
         mov     r14b, 'A'
         mov     r8d, SERIAL_INFO
@@ -37,7 +56,11 @@ start:
         cmp     eax, SERIAL_PRESENT
         jne     fail
         mov     r8d, SERIAL_OPEN
-        mov     edx, 12345
+        mov     edx, 115201
+        cmp     dword [port],SERIAL_USB_PORT
+        jne     .invalid_baud
+        mov     edx,1
+.invalid_baud:
         mov     r10d, SERIAL_8N1
         call    serial_port_call
         cmp     rax, -1
@@ -46,6 +69,9 @@ start:
         test    rax, rax
         jnz     fail
         lea     rdx, [competitor]
+        lea     rax, [usb_competitor]
+        cmp     dword [port],SERIAL_USB_PORT
+        cmove   rdx,rax
         call    spawn
         cmp     rdx, 41
         jne     fail
@@ -164,13 +190,76 @@ start:
         test    rax, rax
         jnz     fail
         lea     rdx, [late_owner]
+        lea     rax, [usb_late_owner]
+        cmp     dword [port],SERIAL_USB_PORT
+        cmove   rdx,rax
         call    spawn
         cmp     rdx, 42
         jne     fail
         call    open_port
         test    rax, rax
         jnz     fail
+        cmp     dword [port],SERIAL_USB_PORT
+        jne     .passed
+        mov     r14b,'N'
+        mov     byte [mark],'W'
+        call    write_marker
+        test    rax,rax
+        jnz     fail
+        xor     ebx,ebx
+.after_reopen:
+        mov     r8d,SERIAL_READ
+        lea     rdx,[in_data]
+        add     rdx,rbx
+        mov     r10d,4
+        sub     r10d,ebx
+        call    serial_port_call
+        cmp     rax,SERIAL_AGAIN
+        jne     .received_reopen
+        call    sleep
+        jmp     .after_reopen
+.received_reopen:
+        test    rax,rax
+        jle     fail
+        add     ebx,eax
+        cmp     ebx,4
+        jb      .after_reopen
+        cmp     dword [in_data],'NEXT'
+        jne     fail
+.passed:
         mov     byte [mark], 'P'
+        jmp     report
+
+removed_port_probe:
+        mov     dword [port],SERIAL_USB_PORT
+        mov     r14b,'U'
+        call    open_port
+        test    rax,rax
+        jnz     fail
+        mov     byte [mark],'D'
+        call    write_marker
+        test    rax,rax
+        jnz     fail
+.wait_remove:
+        call    sleep
+        mov     r8d,SERIAL_INFO
+        call    serial_port_call
+        test    eax,eax
+        jnz     .wait_remove
+        mov     r8d,SERIAL_STATUS
+        call    serial_port_call
+        cmp     rax,-3
+        jne     fail
+        mov     byte [mark],'Q'
+        jmp     report
+
+replacement_port_probe:
+        mov     dword [port],SERIAL_USB_PORT
+        mov     r14b,'V'
+        call    open_port
+        test    rax,rax
+        jnz     fail
+        mov     byte [mark],'B'
         jmp     report
 
 competing_child:
@@ -214,7 +303,7 @@ open_port:
         mov     edx, 115200
         mov     r10d, SERIAL_8N1
 serial_port_call:
-        mov     esi, COM
+        mov     esi, [port]
 serial_call:
         mov     edi, SYSTEM_SERIAL
         mov     eax, SYS_SYSTEM
@@ -223,19 +312,24 @@ serial_call:
 fail:
         mov     [mark], r14b
 report:
+        call    write_marker
+        xor     edi, edi
+exit:
+        xor     eax, eax
+        syscall
+        ud2
+write_marker:
         xor     edi, edi
         lea     rsi, [marker]
         lea     rdx, [mark]
         mov     r10d, 1
         mov     eax, 11
         syscall
-        xor     edi, edi
-exit:
-        xor     eax, eax
-        syscall
-        ud2
+        ret
 
 program db '/PROGRAMS/SERPROBE.BIN', 0
 marker  db '/SERIAL.TXT', 0
 competitor db 'c', 0
 late_owner db 'h', 0
+usb_competitor db 'C', 0
+usb_late_owner db 'H', 0

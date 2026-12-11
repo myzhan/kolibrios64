@@ -2,6 +2,13 @@
 ; For SET, R10 selects fields to update. GET returns all fields.
 MUTATE_SET_FILE_INFO = 12
 MUTATE_GET_FILE_INFO = 13
+; RSI = path, RDX = output, R10 = capacity. Return the copied byte count or
+; a negative status. A nonzero capacity includes space for a trailing NUL.
+MUTATE_READ_LINK = 19
+; SYMBOLIC_LINK: RSI = new name, RDX = verbatim target string.
+; HARD_LINK: RSI = existing name, RDX = new name on the same volume.
+MUTATE_SYMBOLIC_LINK = 20
+MUTATE_HARD_LINK = 21
 FILE_INFO_ATTRIBUTES = 0
 FILE_INFO_CREATED = 4              ; FAT date in high word, time in low word
 FILE_INFO_ACCESSED = 8             ; FAT date word

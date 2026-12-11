@@ -289,19 +289,25 @@ end if
         cmp     eax, BLK_STATUS_ACK or BLK_STATUS_DRIVER
         jne     .fail_eio
 
-        ; features: accept none, the frozen read-only path needs no bit
+        ; Diagnostics retain the original queue feature mask.
+        xor     edx,edx
 if defined K64_RUNTIME
-        mov     ecx, BLK_PIO_HOST_FEATURES
+        mov     ecx,BLK_PIO_HOST_FEATURES
         call    blk_pio_in32
-        and     eax, 1 shl 5           ; VIRTIO_BLK_F_RO
-        mov     [blk_readonly], al
+        and     eax,(1 shl 5) or VIRTIO_BLK_F_FLUSH
+        mov     [blk_readonly],al
+        mov     [blk_virtio_features],eax
+        mov     edx,eax
 end if
-        mov     ecx, BLK_PIO_GUEST_FEATURES
-        xor     edx, edx
+        mov     ecx,BLK_PIO_GUEST_FEATURES
         call    blk_pio_out32
-        mov     ecx, BLK_PIO_GUEST_FEATURES
+        mov     ecx,BLK_PIO_GUEST_FEATURES
         call    blk_pio_in32
-        test    eax, eax
+if defined K64_RUNTIME
+        cmp     eax,[blk_virtio_features]
+else
+        test    eax,eax
+end if
         jnz     .fail_eio
 
         ; select queue 0 and measure its size: a power of two <= 256

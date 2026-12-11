@@ -1,0 +1,15 @@
+; SYS_SYSTEM, RSI = display operation. Sizes are width | height << 16.
+SYSTEM_DISPLAY_MODE = 94
+DISPLAY_QUERY = 0              ; RAX scanout, RDX backend and flags, R8 host size, R9 ticks left
+DISPLAY_PREVIEW = 1            ; RDX requested size, zero selects the host's preferred size
+DISPLAY_KEEP = 2
+DISPLAY_REVERT = 3
+DISPLAY_VIRTIO = 1
+DISPLAY_GOP = 2
+DISPLAY_MANUAL = 0x100
+DISPLAY_PENDING = 0x200
+DISPLAY_OWN_PREVIEW = 0x400
+DISPLAY_MIN_WIDTH = 320
+DISPLAY_MIN_HEIGHT = 240
+DISPLAY_MAX_WIDTH = 4096
+DISPLAY_MAX_HEIGHT = 3072

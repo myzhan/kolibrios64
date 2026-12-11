@@ -1,6 +1,19 @@
+if defined TEXT_CELL_ATTRIBUTES
+; As draw_text, with R8 pointing to two palette indices per character.
+draw_styled_text:
+        push    rbx
+        mov     rbx,r8
+        jmp     draw_text.init
+end if
+
 ; Draw a clipped sequence of 8x16 glyphs, leaving the background intact.
 ; edi = x, esi = y, edx = color, rcx = terminated string.
 draw_text:
+if defined TEXT_CELL_ATTRIBUTES
+        push    rbx
+        xor     ebx,ebx
+.init:
+end if
         push    r12
         push    r13
         push    r14
@@ -80,10 +93,20 @@ if defined TEXT_CYRILLIC_UTF8 | defined TEXT_UNICODE_UTF8
         mov     r12, r10
 if defined TEXT_UNICODE_UTF8
         cmp     eax, (text_unicode_font_end - text_unicode_font) / 16
+if defined TEXT_UNICODE_EXTRA
+        jae     .extra
+else
         jae     .unknown
+end if
         shl     eax, 4
         lea     rsi, [text_unicode_font]
         add     rsi, rax
+if defined TEXT_UNICODE_EXTRA
+        jmp     .render
+.extra:
+        call    TEXT_UNICODE_EXTRA
+        jc      .unknown
+end if
 else
         sub     eax, 0x400
         cmp     eax, 0x60
@@ -95,6 +118,10 @@ end if
 .render:
 end if
 .draw_glyph:
+if defined TEXT_CELL_ATTRIBUTES
+        test    rbx,rbx
+        jnz     .styled_glyph
+end if
         mov     rdi, r13
         mov     ecx, 16
 .glyph_row:
@@ -111,6 +138,7 @@ end if
         jnz     .bit
         add     rdi, STRIDE - 8 * 4
         loop    .glyph_row
+.advance:
         inc     r12
         add     r13, 8 * 4
         dec     r15d
@@ -120,7 +148,36 @@ end if
         pop     r14
         pop     r13
         pop     r12
+if defined TEXT_CELL_ATTRIBUTES
+        pop     rbx
+end if
         ret
+
+if defined TEXT_CELL_ATTRIBUTES
+.styled_glyph:
+        movzx   eax,byte [rbx]
+        lea     rdx,[console_colors]
+        mov     r14d,[rdx+rax*4]
+        movzx   eax,byte [rbx+1]
+        mov     r9d,[rdx+rax*4]
+        add     rbx,2
+        mov     rdi,r13
+        mov     ecx,16
+.styled_row:
+        lodsb
+        mov     edx,8
+.styled_bit:
+        mov     r10d,r9d
+        shr     al,1
+        cmovc   r10d,r14d
+        mov     [rdi],r10d
+        add     rdi,4
+        dec     edx
+        jnz     .styled_bit
+        add     rdi,STRIDE-32
+        loop    .styled_row
+        jmp     .advance
+end if
 
 VIDEO_FONT_BYTES = 1520
 include '../../kernel/video/font.inc'

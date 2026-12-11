@@ -19,6 +19,8 @@ app_h_network:
         je      .result
         cmp     byte [net_ready], 0
         je      .not_ready
+        cmp     byte [net_carrier_down],0
+        jne     .not_ready
         cmp     qword [net_ping_owner], 0
         jne     .busy
         mov     rax, [r12 + CPU_FRAME_RSI]
@@ -74,6 +76,9 @@ app_h_network:
         jnz     .signed
         lea     rdi, [net_info]
         movzx   eax, byte [net_ready]
+        movzx   edx, byte [net_carrier_down]
+        shl     edx,1
+        or      eax,edx
         mov     [rdi + NET_INFO_FLAGS], rax
         mov     eax, [net_mac]
         mov     [rdi + NET_INFO_MAC], eax
@@ -133,6 +138,8 @@ net_ping_tick:
         jae     .expired
         cmp     byte [net_ready], 0
         je      .expired
+        cmp     byte [net_carrier_down],0
+        jne     .expired
         call    net_reap_tx
         cmp     byte [net_tx_busy], 0
         jne     .out

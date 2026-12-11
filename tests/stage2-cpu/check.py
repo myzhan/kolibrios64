@@ -1990,7 +1990,8 @@ def check_sources(rep, root):
     files = sorted(p.name for p in module.glob('*'))
     rep.equal('source.file_set', files, [
         'api.inc', 'cpu.asm', 'data.inc', 'gdt_tss.inc',
-        'idt_traps.inc', 'panic.inc', 'selftest.inc', 'syscall.inc'])
+        'idt_traps.inc', 'panic.inc', 'selftest.inc', 'smp-user-probe.inc',
+        'smp.inc', 'syscall.inc'])
 
     api = (module / 'api.inc').read_text(encoding='utf-8')
     rep.check('source.api_standalone',
@@ -2025,12 +2026,16 @@ def check_sources(rep, root):
         rep.check('source.%s.no_org' % path.name,
                   not re.search(r'^\s*org\b', text, re.M),
                   'the includer owns the link base')
-        rep.check('source.%s.no_use64' % path.name,
-                  not re.search(r'^\s*use64\b', text, re.M),
-                  'the includer selects the mode')
-        rep.check('source.%s.no_interrupt_enable' % path.name,
-                  not re.search(r'^\s*sti\b', text, re.M),
-                  'the module never enables interrupts on its own')
+        modes = re.findall(r'^\s*use(16|32|64)\b', text, re.M)
+        rep.equal('source.%s.mode_switches' % path.name, modes,
+                  ['16', '32', '64'] if path.name == 'smp.inc' else [])
+        enables = re.findall(r'^\s*sti\b', text, re.M)
+        if path.name == 'smp-user-probe.inc':
+            rep.check('source.%s.idle_interrupt_enable' % path.name,
+                      len(enables) == 1 and re.search(r'^\s*sti\s*\n\s*hlt\b', text, re.M),
+                      'AP idle must enable interrupts immediately before HLT')
+        else:
+            rep.equal('source.%s.interrupt_enables' % path.name, len(enables), 0)
 
     order = re.findall(r"^include\s+'([^']+)'", (module / 'cpu.asm').read_text(encoding='utf-8'), re.M)
     rep.equal('source.include_order', order, [

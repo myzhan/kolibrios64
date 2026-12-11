@@ -66,7 +66,12 @@ input_ioapic_bringup:
 
         ; pin 1 (keyboard): destination 0 first, then the masked RTE
         mov     ecx, INPUT_IOAPIC_IDX_KBD_HI
+if defined K64_RUNTIME
+        mov     edx, [irq_bsp_apic_id]
+        shl     edx, 24
+else
         xor     edx, edx
+end if
         call    input_ioapic_write
         mov     ecx, INPUT_IOAPIC_IDX_KBD_LO
         mov     edx, INPUT_RTE_KBD_MASKED
@@ -74,7 +79,12 @@ input_ioapic_bringup:
 
         ; pin 12 (mouse): same frozen order
         mov     ecx, INPUT_IOAPIC_IDX_MOUSE_HI
+if defined K64_RUNTIME
+        mov     edx, [irq_bsp_apic_id]
+        shl     edx, 24
+else
         xor     edx, edx
+end if
         call    input_ioapic_write
         mov     ecx, INPUT_IOAPIC_IDX_MOUSE_LO
         mov     edx, INPUT_RTE_MOUSE_MASKED
@@ -84,7 +94,12 @@ input_ioapic_bringup:
         ; and destination must be exactly what was written
         mov     ecx, INPUT_IOAPIC_IDX_KBD_HI
         call    input_ioapic_read
+if defined K64_RUNTIME
+        shr     eax, 24
+        cmp     eax, [irq_bsp_apic_id]
+else
         test    eax, eax
+end if
         jnz     .eio
         mov     ecx, INPUT_IOAPIC_IDX_KBD_LO
         call    input_ioapic_read
@@ -92,7 +107,12 @@ input_ioapic_bringup:
         jne     .eio
         mov     ecx, INPUT_IOAPIC_IDX_MOUSE_HI
         call    input_ioapic_read
+if defined K64_RUNTIME
+        shr     eax, 24
+        cmp     eax, [irq_bsp_apic_id]
+else
         test    eax, eax
+end if
         jnz     .eio
         mov     ecx, INPUT_IOAPIC_IDX_MOUSE_LO
         call    input_ioapic_read

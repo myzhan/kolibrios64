@@ -3,6 +3,7 @@
 HOTKEY_QUEUE_SIZE = 16
 HOTKEY_KEY_COUNT = HOTKEY_RAW_MASK + 1
 HOTKEY_VOLUME_BASE = HOTKEY_LIMIT
+HOTKEY_CLASSIC_BASE = HOTKEY_VOLUME_BASE + PCM_VOLUME_TOGGLE + 1
 
 ; EAX make code. Return modifier bit index or -1.
 desktop_hotkey_modifier:
@@ -43,6 +44,7 @@ desktop_hotkey_modifier:
 ; R10D is the decoded Set 1 event. Preserve R8 and R10. CF marks a
 ; consumed event, including repeats and release of a matched key.
 desktop_hotkey_input:
+        call    desktop_angle_key
         mov     eax, r10d
         and     eax, HOTKEY_RAW_MASK
         jz      .pass
@@ -51,10 +53,36 @@ desktop_hotkey_input:
         js      .key
         test    r10b, INPUT_SCANCODE_BREAK
         jnz     .release_modifier
+        mov     eax,[desktop_hotkey_mods]
         bts     [desktop_hotkey_mods], edx
+        jc      .pass
+        mov     ecx,[desktop_hotkey_mods]
+        test    ecx,48
+        jnz     .pass
+        cmp     ecx,3                   ; both Shift keys, without Ctrl or Alt
+        je      .cycle_layout
+        test    ecx,3
+        jz      .pass
+        test    ecx,12
+        jz      .pass
+        test    eax,3
+        jz      .cycle_layout
+        test    eax,12
+        jnz     .pass
+.cycle_layout:
+        call    desktop_keyboard_cycle
         jmp     .pass
 .release_modifier:
         btr     [desktop_hotkey_mods], edx
+        cmp     edx,4
+        jb      .pass
+        test    dword [desktop_hotkey_mods],48
+        jnz     .pass
+        test    byte [desktop_switch_release_pending],1
+        jz      .pass
+        mov     eax,[desktop_hotkey_write]
+        mov     [desktop_switch_release_at],eax
+        mov     byte [desktop_switch_release_pending],2
         jmp     .pass
 .key:
         lea     rcx, [desktop_hotkey_down]
@@ -66,6 +94,10 @@ desktop_hotkey_input:
         test    edx, edx
         jnz     .previous
         mov     byte [rcx + rax], 1
+        cmp     byte [desktop_super_down],0
+        je      .plain_make
+        mov     byte [desktop_super_used],1
+.plain_make:
         cmp     eax, 0x3a              ; Caps Lock keeps its normal role
         je      .pass
         cmp     eax, 0x12a             ; synthetic Shift around Print Screen
@@ -95,12 +127,46 @@ desktop_hotkey_input:
         call    desktop_hotkey_find
         jc      .enqueue
         test    eax, HOTKEY_SIDE_MASK
-        jz      .pass
+        jz      .classic
         ; Exact bindings take precedence over the matching generic one,
         ; regardless of which slot was configured first.
         call    desktop_hotkey_generic
         call    desktop_hotkey_find
         jc      .enqueue
+.classic:
+        mov     edx,eax
+        and     edx,HOTKEY_RAW_MASK
+        cmp     edx,0x15b
+        je      .super
+        cmp     edx,0x15c
+        je      .super
+        call    desktop_classic_hotkey
+        jc      .enqueue
+        cmp     eax,HOTKEY_CTRL or 1
+        jne     .volume
+        cmp     qword [app_fullscreen_owner],0
+        jne     .pass
+        mov     byte [desktop_menu_key_pending],1
+        mov     byte [rcx+1],2
+        jmp     .consume
+.super:
+        mov     eax,edx
+        mov     byte [rcx+rax],2
+        jmp     desktop_super_key
+.volume:
+        mov     edx,eax
+        and     edx,HOTKEY_GROUP_MASK
+        cmp     edx,HOTKEY_ALT
+        jne     .volume_only
+        bt      dword [desktop_hotkey_mods],4  ; left Alt; preserve AltGr characters
+        jnc     .volume_only
+        call    desktop_keyboard_alt_layout
+        jnc     .volume_only
+        mov     eax,r10d
+        and     eax,HOTKEY_RAW_MASK
+        mov     byte [rcx+rax],2
+        jmp     .consume
+.volume_only:
         call    desktop_hotkey_volume_chord
         jnc     .pass
         jmp     .enqueue_volume
@@ -116,18 +182,17 @@ desktop_hotkey_input:
         and     eax, HOTKEY_RAW_MASK
         mov     byte [rcx + rax], 2
 .queue:
-        mov     eax, [desktop_hotkey_write]
-        mov     edx, eax
-        sub     edx, [desktop_hotkey_read]
-        cmp     edx, HOTKEY_QUEUE_SIZE
-        jae     .consume
-        and     eax, HOTKEY_QUEUE_SIZE - 1
-        lea     rdx, [desktop_hotkey_queue]
-        mov     [rdx + rax], r11b
-        inc     dword [desktop_hotkey_write]
+        call    desktop_hotkey_queue_event
         jmp     .consume
 .release:
         mov     byte [rcx + rax], 0
+        cmp     eax,0x15b
+        je      .super_release
+        cmp     eax,0x15c
+        jne     .previous
+.super_release:
+        cmp     byte [desktop_super_down],0
+        jne     desktop_super_key
 .previous:
         cmp     edx, 2
         jae     .consume
@@ -136,6 +201,21 @@ desktop_hotkey_input:
         ret
 .consume:
         stc
+        ret
+
+; R11B = action, CF clear on return. Modifier release remains visible to apps.
+desktop_hotkey_queue_event:
+        mov     eax, [desktop_hotkey_write]
+        mov     edx, eax
+        sub     edx, [desktop_hotkey_read]
+        cmp     edx, HOTKEY_QUEUE_SIZE
+        jae     .done
+        and     eax, HOTKEY_QUEUE_SIZE - 1
+        lea     rdx, [desktop_hotkey_queue]
+        mov     [rdx + rax], r11b
+        inc     dword [desktop_hotkey_write]
+.done:
+        clc
         ret
 
 ; EAX is an exact chord. Return the same key with either-side groups.
@@ -175,12 +255,21 @@ desktop_hotkey_find:
 
 desktop_hotkey_pump:
         mov     eax, [desktop_hotkey_read]
+        cmp     byte [desktop_switch_release_pending],2
+        jne     .queued
+        cmp     eax,[desktop_switch_release_at]
+        jne     .queued
+        mov     byte [desktop_switch_release_pending],0
+        jmp     desktop_switch_commit
+.queued:
         cmp     eax, [desktop_hotkey_write]
         je      .done
         inc     dword [desktop_hotkey_read]
         and     eax, HOTKEY_QUEUE_SIZE - 1
         lea     rdx, [desktop_hotkey_queue]
         movzx   eax, byte [rdx + rax]
+        cmp     eax,HOTKEY_CLASSIC_BASE
+        jae     desktop_classic_hotkey_pump
         cmp     eax, HOTKEY_VOLUME_BASE
         jae     desktop_volume_hotkey
         imul    eax, HOTKEY_RECORD_BYTES

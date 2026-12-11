@@ -1,10 +1,11 @@
 ; Native Unarchiver Unz.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/window.inc'
 include '../common/events.inc'
@@ -61,12 +62,13 @@ target       rb PATH_BYTES
 short_text   rb 64
 size_text    rb 22
 stat_buffer  rb 64
-cli_text     rb PATH_BYTES
+cli_text     rb PROCESS_ARGUMENT_BYTES
 cli_values   rq CLI_TOKENS
 cli_kinds    rb CLI_TOKENS
 cli_filters  rq CLI_TOKENS
 cli_count    rd 1
 filter_count rd 1
+member_ceiling rd 1
 archive_fd   rd 1
 dir_begin    rd 1
 dir_end      rd 1
@@ -412,7 +414,7 @@ help_text      db 'F3 Open  F4 Destination  F2 Extract selected  F5 Extract all'
 extract_ok     db 'Extraction complete.', 0
 extract_failed db 'Extraction stopped. Check the member and destination.', 0
 bad_archive    db 'Could not open ZIP archive.', 0
-usage_text     db 'unz [-h] [-o directory] [-f member ...] archive.zip', 0
+usage_text     db 'unz [-h] [-o directory] [-f member ...] [-m bytes] archive.zip', 0
 missing_member db 'A requested member was not found in this ZIP.', 0
 filter_mark    db '*', 0
 

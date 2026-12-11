@@ -29,10 +29,14 @@ def main():
     ramdisk = esp.read('/EFI/RAMDISK.IMG')
     assert ramdisk == (ROOT / 'build/fs-v1/disk-desktop.img').read_bytes()
     desktop = Fat32(ramdisk)
-    associations = '/SETTINGS/ASSOC.INI'
-    assert desktop.read(associations) == (ROOT / 'user/settings/assoc.ini').read_bytes()
-    assert not desktop.resolve(associations).attr & 1, associations
-    print('PASS EFI partition geometry, bootloader, kernel and desktop RAM disk with writable ASSOC.INI')
+    for path, source in [
+        ('/SETTINGS/ASSOC.INI', 'user/settings/assoc.ini'),
+        ('/SETTINGS/LANG.INI', 'user/settings/lang.ini'),
+        ('/SETTINGS/KEYMAP.KEY', 'kernel/desktop/assets/classic-keymaps.raw'),
+    ]:
+        assert desktop.read(path) == (ROOT / source).read_bytes(), path
+        assert not desktop.resolve(path).attr & 1, path
+    print('PASS EFI partition geometry, bootloader, kernel and desktop RAM disk with writable settings')
 
 
 if __name__ == '__main__':

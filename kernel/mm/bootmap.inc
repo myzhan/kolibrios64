@@ -674,7 +674,7 @@ end if
 
         ; kernel image and stack ranges; the kernel may sit above 4 GiB,
         ; only the pages this allocator hands out are limited to the low
-        ; 4 GiB, so the range is checked against the 32 MiB loader limit
+        ; 4 GiB, so the range is checked against the loader image limit
         mov     rax, qword [rdi + MM_BOOTINFO.kernel_phys_start]
         mov     rdx, qword [rdi + MM_BOOTINFO.kernel_phys_end]
         test    rax, rax

@@ -15,6 +15,7 @@ ac97_mix dq 0
 ac97_bus dq 0
 align 8
 ac97_pages rq 33                 ; BDL followed by one physical page per slot
+ac97_sis db 0
 
 align 8
 sb16_owner dq 0
@@ -92,3 +93,29 @@ cmi_base dd 0
 cmi_play_pos dd 0
 cmi_write_pos dd 0
 cmi_input rb 4096
+
+align 8
+fm801_owner dq 0
+fm801_ring dq 0
+fm801_last_poll dq 0
+fm801_last_motion dq 0
+fm801_probed dd 0
+fm801_base dd 0
+fm801_play_pos dd 0
+fm801_write_pos dd 0
+fm801_input rb FM801_WRITE_BLOCK
+
+align 8
+via_owner dq 0
+via_ring dq 0
+via_table dq 0
+via_last_poll dq 0
+via_last_motion dq 0
+via_probed dd 0
+via_base dd 0
+via_channel dd 0
+via_play_pos dd 0
+via_write_pos dd 0
+via_revision db 0
+align 4
+via_input rb VIA_PERIOD

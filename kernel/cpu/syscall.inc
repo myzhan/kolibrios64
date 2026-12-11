@@ -10,12 +10,10 @@
 ;;
 ;; The entry does not go through the IDT. SYSCALL lands here with IF
 ;; cleared by SFMASK, the return RIP in RCX and the return RFLAGS in R11.
-;; The user stack is untrusted, so the very first act is a switch to
-;; TSS.RSP0; the old user RSP parks in a private scratch slot because one
-;; CPU runs with IF = 0 for the whole entry and a syscall can never nest.
-;;
-;; No swapgs anywhere: this kernel never programs the GS base and never
-;; uses GS relative addressing, so there is no per CPU state to swap.
+;; The entry parks the untrusted user RSP and switches to TSS.RSP0. In
+;; runtime builds it uses SWAPGS only while accessing the local scratch
+;; slot and TSS pointer. Before dispatch it restores the incoming GS base,
+;; including when the handler yields or exits instead of using SYSRET.
 ;;
 ;; The entry builds the same 184 byte frame the trap stubs build, with
 ;; VECTOR = CPU_SYS_VECTOR (0x100), a sentinel past every IDT vector, and
@@ -48,6 +46,30 @@
 ; preservation. STAR, LSTAR and SFMASK are written whole and read back.
 ; ------------------------------------------------------------------
 
+if defined K64_RUNTIME
+CPU_SYSCALL_LOCAL_RSP = 0
+CPU_SYSCALL_LOCAL_TSS = 8
+CPU_SYSCALL_LOCAL_SIZE = 16
+CPU_KERNEL_GS_BASE_MSR = 0xc0000102
+
+; The BSP context points to its static high-half TSS. AP TSS objects
+; reside in their identity-mapped CPU blocks. Preserve incoming user GS.
+macro smp_local_ap target*
+        local valid, done
+        swapgs
+        mov     target, [gs:CPU_SYSCALL_LOCAL_TSS]
+        swapgs
+        test    target, target
+        jle     done
+        sub     target, SMP_CPU_TSS
+        jmp     valid
+done:
+        xor     target, target
+valid:
+end macro
+
+end if
+
 cpu_syscall_init:
         push    rbp
         mov     rbp, rsp
@@ -63,6 +85,22 @@ cpu_syscall_init:
         jnz     .eperm
         cmp     byte [cpu_syscall_ready], 0
         jne     .ealready
+if defined K64_RUNTIME
+        call    .program_local
+        test    eax, eax
+        jnz     .fail
+        lea     rcx, [cpu_bsp_syscall_context]
+        call    cpu_syscall_set_context
+        test    eax, eax
+        jnz     .fail
+        jmp     .ready
+
+; Also used by a newly started AP, before it enables interrupts.
+.program_local:
+        push    rbp
+        mov     rbp, rsp
+        sub     rsp, CPU_STACK_FRAME
+end if
         ; EFER: set SCE, preserve everything else, verify the whole value
         mov     ecx, CPU_EFER_MSR
         rdmsr
@@ -116,11 +154,19 @@ cpu_syscall_init:
         or      rax, rdx
         cmp     rax, CPU_SFMASK_VALUE
         jne     .eio
+if defined K64_RUNTIME
+        xor     eax, eax
+        xor     edx, edx
+        leave
+        ret
+.ready:
+end if
         mov     byte [cpu_syscall_ready], 1
         xor     eax, eax
         xor     edx, edx
         leave
         ret
+
 .eperm:
         mov     eax, CPU_EPERM
         jmp     .fail
@@ -133,6 +179,27 @@ cpu_syscall_init:
         xor     edx, edx
         leave
         ret
+
+if defined K64_RUNTIME
+; RCX = this CPU's scratch slot and TSS pointer. Incoming GS is retained.
+cpu_syscall_set_context:
+        mov     r8, rcx
+        mov     rax, rcx
+        mov     rdx, rcx
+        shr     rdx, 32
+        mov     ecx, CPU_KERNEL_GS_BASE_MSR
+        wrmsr
+        rdmsr
+        shl     rdx, 32
+        or      rax, rdx
+        cmp     rax, r8
+        jne     .failed
+        xor     eax, eax
+        ret
+.failed:
+        mov     eax, CPU_EIO
+        ret
+end if
 
 ; ------------------------------------------------------------------
 ; register, or clear, the handler of one syscall number
@@ -272,12 +339,22 @@ cpu_user_fault_set_handler:
 ; ------------------------------------------------------------------
 
 cpu_syscall_entry:
+if defined K64_RUNTIME
+        swapgs
+        mov     [gs:CPU_SYSCALL_LOCAL_RSP], rsp
+        mov     rsp, [gs:CPU_SYSCALL_LOCAL_TSS]
+        mov     rsp, [rsp + CPU_TSS_OFF_RSP0]
+        push    CPU_SYSRET_SS
+        push    qword [gs:CPU_SYSCALL_LOCAL_RSP]
+        swapgs
+else
         ; the user stack is untrusted: park it and switch to TSS.RSP0
         mov     [cpu_syscall_scratch_rsp], rsp
         mov     rsp, [cpu_tss_rsp0]
         ; the hardware part of the frame, highest address first
         push    CPU_SYSRET_SS
         push    qword [cpu_syscall_scratch_rsp]
+end if
         push    r11
         push    CPU_SYSRET_CS
         push    rcx
@@ -302,6 +379,16 @@ cpu_syscall_entry:
         mov     rax, cr2
         push    rax
         cld
+if defined K64_RUNTIME
+        mov     rbp, rsp
+        and     rsp, -16
+        sub     rsp, 32
+        mov     rcx, rbp
+        call    app_smp_capture
+        call    app_smp_bsp_gate
+        mov     rsp, rbp
+cpu_syscall_resume_frame:
+end if
         mov     rbp, rsp
         and     rsp, not 15
         sub     rsp, 32
@@ -319,9 +406,16 @@ cpu_syscall_entry:
 .unknown:
         mov     qword [rbp + CPU_FRAME_RAX], CPU_ENOTSUP
 .return_user:
+if defined K64_RUNTIME
+        mov     rcx, rbp
+        call    app_smp_offer
+end if
         ; restore the frame; RCX and R11 come from RIP and RFLAGS, the
         ; two facts SYSRET needs, and RSP is popped back to the user stack
         mov     rsp, rbp
+if defined K64_RUNTIME
+cpu_sysret_user_frame:
+end if
         add     rsp, 8
         pop     r15
         pop     r14
@@ -344,3 +438,72 @@ cpu_syscall_entry:
         pop     r11
         pop     rsp
         sysretq
+
+if defined K64_RUNTIME
+; First user entry. RCX = RIP, RDX = RSP, RDI/RSI/R8 = process arguments.
+; The caller installs its CR3 and local TSS before jumping here.
+cpu_enter_user:
+        push    CPU_SYSRET_SS
+        push    rdx
+        push    CPU_RFLAGS_IF or 2
+        push    CPU_SYSRET_CS
+        push    rcx
+        mov     rdx, r8
+        xor     eax, eax
+        xor     ecx, ecx
+        xor     ebx, ebx
+        xor     ebp, ebp
+        xor     r8d, r8d
+        xor     r9d, r9d
+        xor     r10d, r10d
+        xor     r11d, r11d
+        xor     r12d, r12d
+        xor     r13d, r13d
+        xor     r14d, r14d
+        xor     r15d, r15d
+        push    qword 0                 ; error and vector for a new user frame
+        push    qword 0
+        push    rax
+        push    rcx
+        push    rdx
+        push    rbx
+        push    rbp
+        push    rsi
+        push    rdi
+        push    r8
+        push    r9
+        push    r10
+        push    r11
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        push    qword 0                 ; CR2
+        mov     rbp, rsp
+        and     rsp, -16
+        sub     rsp, 32
+        mov     rcx, rbp
+        call    app_smp_offer
+        mov     rsp, rbp
+
+; RSP points at the same frame layout as the interrupt stubs.
+cpu_iret_user_frame:
+        add     rsp, 8
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     r11
+        pop     r10
+        pop     r9
+        pop     r8
+        pop     rdi
+        pop     rsi
+        pop     rbp
+        pop     rbx
+        pop     rdx
+        pop     rcx
+        pop     rax
+        add     rsp, 16
+        iretq
+end if

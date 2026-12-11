@@ -357,6 +357,15 @@ paint:
         mov     eax, [logical]
         mov     r14d, 196
         call    decimal_field
+        canvas_text 22, 268, MUTED, online_label
+        mov     edi, SYSTEM_CPU_ONLINE
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax
+        js      .hypervisor
+        mov     r14d, 268
+        call    decimal_field
+.hypervisor:
         canvas_text 22, 220, MUTED, hyper_label
         lea     rcx, [hypervisor]
         lea     rax, [unknown]
@@ -496,6 +505,7 @@ family_label   db 'Family', 0
 model_label    db 'Model', 0
 stepping_label db 'Stepping', 0
 logical_label  db 'Logical processors', 0
+online_label   db 'Online OS processors', 0
 hyper_label    db 'Hypervisor', 0
 unknown        db 'Unavailable', 0
 no_caches      db 'No cache geometry reported by CPUID.', 0

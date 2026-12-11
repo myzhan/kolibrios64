@@ -7,11 +7,9 @@
 ;;
 ;; FS-v1 M3 mutable data region. Every byte is a real zero byte in the
 ;; image (db dup, never rb). The region starts page aligned and ends
-;; page aligned, three pages total:
-;;   page 0  state, the resolve record, the bounce path/stat buffers,
-;;           the probe page array and the read-back evidence
-;;   page 1  the 4 KiB payload bounce page
-;;   page 2  the private SYSCALL stack, its top is fsys_data_end
+;; page aligned. The first page keeps the probe state and its buffers.
+;; Page 1 is the payload bounce page. The runtime path buffer follows it
+;; in its own page. The private diagnostic SYSCALL stack ends the region.
 ;; Nothing may follow it; the foundation maps the whole region RW/NX.
 ;;
 
@@ -35,7 +33,11 @@ fsys_probe_fail:      dq 0          ; +80   read-back failing leg, -1
 fsys_resolve_rec:     db 64 dup 0   ; +88
 
 ; bounce buffers for the user path and the stat record
+if defined K64_RUNTIME
+                     db 128 dup 0              ; reserved probe path slot
+else
 fsys_path_buf:        db FS_PATH_MAX dup 0     ; +152
+end if
 fsys_stat_buf:        db FS_STAT_SIZE dup 0    ; +280
 
 ; the nine probe leaf frames, physical addresses
@@ -56,7 +58,11 @@ fsys_table_released:  dq 0          ; +496  tables reclaimed, budget on OK
 ; page 1: the payload bounce page
 fsys_bounce:          db FSYS_BOUNCE_SIZE dup 0
 
-; page 2: the private SYSCALL stack, growing down from fsys_data_end
+if defined K64_RUNTIME
+fsys_path_buf:        db FS_PATH_MAX dup 0
+end if
+
+; The private SYSCALL stack grows down from fsys_data_end.
 fsys_syscall_stack:   db FSYS_SYSCALL_STACK dup 0
 fsys_syscall_stack_top:
 fsys_data_end:
@@ -66,15 +72,15 @@ if (fsys_data_end - fsys_data_start) mod 4096
         err
 end if
 if fsys_data_end - fsys_data_start <> FSYS_DATA_PAGES_TOTAL * 4096
-        display "fsys data budget changed from the frozen three pages", 13, 10
+        display "fsys data budget disagrees with its page layout", 13, 10
         err
 end if
 if (fsys_bounce - fsys_data_start) <> 4096
         display "the bounce page must be the second page", 13, 10
         err
 end if
-if (fsys_syscall_stack - fsys_data_start) <> 2 * 4096
-        display "the syscall stack must be the third page", 13, 10
+if (fsys_syscall_stack - fsys_data_start) <> (2 + FSYS_PATH_PAGES) * 4096
+        display "the syscall stack must be the final page", 13, 10
         err
 end if
 if fsys_syscall_stack_top <> fsys_data_end

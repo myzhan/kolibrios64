@@ -104,6 +104,14 @@ desktop_pump:
 if defined K64_RUNTIME
         desktop_enter
         call    desktop_notify_expire
+        cmp     byte [desktop_menu_key_pending],0
+        je      .dock
+        mov     byte [desktop_menu_key_pending],0
+        call    desktop_classic_toggle_state
+        call    app_window_suspend_input
+        mov     byte [app_window_dirty],1
+.dock:
+        call    desktop_dock_update
         call    app_window_pump
         cmp     qword [desktop_menu_flag], 0
         jne     .menu_keys
@@ -193,7 +201,11 @@ desktop_run:
         ; mask the LVT timer BEFORE the STI: the frozen tick count 11
         ; must never advance, the loop wakes on keyboard/mouse only
         mov     rax, DESKTOP_LAPIC_VA
+if defined K64_RUNTIME
+        lapic_write rax, DESKTOP_LAPIC_LVT_TIMER, DESKTOP_LVT_MASK
+else
         mov     dword [rax + DESKTOP_LAPIC_LVT_TIMER], DESKTOP_LVT_MASK
+end if
 if defined K64_RUNTIME
         call    input_ps2_enable_irqs
 else
@@ -208,28 +220,46 @@ end if
 if defined K64_RUNTIME
         call    sb16_init               ; reserve low ISA DMA memory before apps run
         call    app_runtime_init
+        call    fsys_start_system_dir_search
         call    net_init
         call    net_configure_boot
         mov     rax, [input_mouse_edge_write]
         mov     [app_window_edge_read], rax
         call    video_gpu_init
         call    xhci_hid_start
+        mov     byte [xhci_ports_live],1
         call    desktop_background_restore
         call    pcm_volume_restore
         call    desktop_hotkey_restore
+        call    desktop_angles_restore
+        call    desktop_keyboard_restore
+        call    desktop_taskbar_restore
+        call    desktop_dock_restore
         call    desktop_saver_configure
         call    desktop_start_timer
+        call    desktop_start_autorun
         movzx   r15d, byte [input_usb_devices]
 end if
 .loop:
+if defined K64_RUNTIME
+        call    desktop_read_tsc
+        mov     [desktop_idle_start],rax
+end if
         sti
         hlt                             ; sleep until a device IRQ wakes us
         cli
 if defined K64_RUNTIME
+        call    desktop_read_tsc
+        sub     rax,[desktop_idle_start]
+        add     [desktop_idle_tsc],rax
         call    serial_mouse_poll
         call    serial_uart_pump
+        call    fs_usb_poll
         call    xhci_poll
+        call    net_usb_refresh
         call    fs_sdhci_poll
+        call    fs_ahci_poll
+        call    fsys_poll_system_dir_search
         cmp     r15b, [input_usb_devices]
         je      .input_ready
         movzx   r15d, byte [input_usb_devices]
@@ -243,11 +273,13 @@ end if
         call    desktop_launch_pump
 if defined K64_RUNTIME
         call    desktop_hotkey_pump
+        call    desktop_angles_pump
         call    desktop_saver_pump
         call    pc_speaker_tick
         call    hda_jack_tick
         call    pcm_pending              ; drain accepted PCM after its owner exits
         call    app_tasks_pump
+        call    desktop_cpu_meter_update
         call    desktop_classic_clock
         call    app_window_flush
         call    net_pump
@@ -262,5 +294,29 @@ end if
         jmp     .loop
 
 if defined K64_RUNTIME
+desktop_start_autorun:
+        sub     rsp,40+FS_STAT_SIZE
+        lea     rcx,[desktop_autorun_config]
+        lea     rdx,[rsp+32]
+        call    fs_stat
+        test    eax,eax
+        jnz     .out
+        test    byte [rsp+32+8],FS_ATTR_DIRECTORY
+        jnz     .out
+        cmp     qword [rsp+32],0
+        je      .out
+        lea     rcx,[desktop_autorun_program]
+        xor     edx,edx
+        xor     r8d,r8d
+        xor     r9d,r9d
+        xor     r10d,r10d
+        call    app_task_start_path
+.out:
+        add     rsp,40+FS_STAT_SIZE
+        ret
+
+desktop_autorun_config db '/SETTINGS/AUTORUN.DAT',0
+desktop_autorun_program db '/PROGRAMS/LAUNCHER.BIN',0
+
 include '../drivers/platform/lapic-desktop-timer.inc'
 end if

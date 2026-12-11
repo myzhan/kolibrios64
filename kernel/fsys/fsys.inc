@@ -441,6 +441,9 @@ fsys_h_readdir_utf8:
         mov     r13, [rcx + CPU_FRAME_RDX]
         mov     r14, [rcx + CPU_FRAME_R10]
         mov     ebp, UTF8_DIRENT_SIZE
+        cmp     qword [rcx + CPU_FRAME_RDI], SYSTEM_READDIR_UTF8_LONG
+        jne     fsys_h_readdir.check
+        mov     ebp, UTF8_DIRENT_LONG_SIZE
         jmp     fsys_h_readdir.check
 end if
 fsys_h_readdir:
@@ -490,7 +493,12 @@ end if
         mov     r8, rbx
 if defined K64_RUNTIME
         cmp     ebp, UTF8_DIRENT_SIZE
+        je      .utf8_records
+        cmp     ebp, UTF8_DIRENT_LONG_SIZE
         jne     .short_records
+        call    fs_readdir_utf8_long
+        jmp     .records_ready
+.utf8_records:
         call    fs_readdir_utf8
         jmp     .records_ready
 .short_records:
@@ -556,6 +564,7 @@ end if
 
 if defined K64_RUNTIME
 include '../../user/common/volumes.inc'
+include '../../user/common/file-write.inc'
 
 ; Syscall 11: RDI operation. Path operations use RSI as the path,
 ; RDX as the second path or data and R10 as the length. Stream operations
@@ -567,12 +576,20 @@ fsys_h_mutate:
         mov     r12, rcx
         mov     rax, [rcx + CPU_FRAME_RDI]
         btr     rax, MUTATE_CHECK_MEDIA_BIT
-        jnc     .operation
+        setc    r11b
+        cmp     rax,MUTATE_WRITE_AT
+        jne     .media
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        mov     [rsp+32],rdx
+        mov     qword [r12+CPU_FRAME_RDX],0
+.media:
+        test    r11b,r11b
+        jz      .operation
         mov     rdx, [rcx + CPU_FRAME_R8]
-        cmp     rdx, [fs_sdhci_generation]
+        cmp     rdx, [fs_media_generation]
         jne     .io
 .operation:
-        cmp     rax, MUTATE_GET_FILE_INFO
+        cmp     rax, MUTATE_HARD_LINK
         ja      .invalid
         mov     ebx, eax
         mov     rbp, [app_task_running]
@@ -597,6 +614,41 @@ fsys_h_mutate:
         je      .second
         cmp     ebx, MUTATE_GET_FILE_INFO
         je      .get_info
+        cmp     ebx, MUTATE_READ_LINK
+        je      .read_link
+        cmp     ebx, MUTATE_SYMBOLIC_LINK
+        jae     .link_access
+        cmp     ebx,MUTATE_WRITE_AT
+        je      .write_access
+        cmp     ebx,MUTATE_RESIZE_FILE
+        je      .write_access
+        cmp     ebx,MUTATE_WRITE_FILE
+        je      .write_access
+        cmp     ebx,5                  ; create-only file write
+        je      .write_access
+        cmp     ebx,MUTATE_APPEND_FILE
+        je      .write_access
+        cmp     ebx,MUTATE_TOUCH
+        je      .write_access
+        cmp     ebx,1                  ; create a directory
+        je      .write_access
+        cmp     ebx,MUTATE_RMDIR
+        je      .write_access
+        cmp     ebx,2                  ; unlink an ordinary file
+        je      .write_access
+        cmp     ebx,10                 ; recursive removal
+        je      .write_access
+        cmp     ebx,3                  ; same-volume rename
+        je      .write_access
+        cmp     dword [fs_ext_inodes],0
+        jne     .readonly
+        jmp     .write_access
+.link_access:
+        cmp     dword [fs_ext_inodes],0
+        je      .link_unsupported
+.write_access:
+        cmp     dword [fs_iso_blocks],0
+        jne     .readonly
         cmp     byte [blk_readonly], 0
         jne     .readonly
         cmp     qword [fs_ready], 0
@@ -605,6 +657,8 @@ fsys_h_mutate:
         jne     .io
         cmp     ebx, 3
         je      .second
+        cmp     ebx,MUTATE_SYMBOLIC_LINK
+        jae     .second
         cmp     ebx, 11
         je      .commit_as
         cmp     ebx, MUTATE_SET_FILE_INFO
@@ -617,6 +671,14 @@ fsys_h_mutate:
         je      .delete
         cmp     ebx, 10
         je      .delete_tree
+        cmp     ebx, MUTATE_RMDIR
+        je      .rmdir
+        cmp     ebx, MUTATE_TOUCH
+        je      .touch
+        cmp     ebx, MUTATE_RESIZE_FILE
+        je      .resize
+        cmp     ebx, MUTATE_WRITE_AT
+        je      .write_at
         mov     r15, rcx
         mov     r13, [r12 + CPU_FRAME_R10]
         mov     rcx, [r12 + CPU_FRAME_RDX]
@@ -629,8 +691,12 @@ fsys_h_mutate:
         mov     rdx, [r12 + CPU_FRAME_RDX]
         mov     r8, r13
         xor     r9d, r9d
-        cmp     ebx, 5
+        cmp     ebx,5
         sete    r9b
+        cmp     ebx,MUTATE_APPEND_FILE
+        jne     .write_file
+        mov     r9d,2
+.write_file:
         call    fs_write_file
         jmp     .out
 .mkdir:
@@ -641,6 +707,77 @@ fsys_h_mutate:
         jmp     .out
 .delete_tree:
         call    fs_delete_tree
+        jmp     .out
+.rmdir:
+        call    fs_remove_dir
+        jmp     .out
+.touch:
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        mov     eax,edx
+        cmp     rax,rdx
+        jne     .invalid
+        call    fs_touch_path
+        jmp     .out
+.resize:
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        call    fs_resize_file
+        jmp     .out
+.write_at:
+        mov     r15,rcx
+        mov     r13,[r12+CPU_FRAME_R10]
+        mov     r14,[r12+CPU_FRAME_R9]
+        mov     rax,r13
+        add     rax,r14
+        jc      .file_overflow
+        cmp     dword [fs_ext_inodes],0
+        jne     .write_buffer
+        cmp     dword [fs_ntfs_active],0
+        jne     .write_buffer
+        shr     rax,32
+        jnz     .file_overflow
+.write_buffer:
+        mov     rcx,[rsp+32]
+        mov     rdx,r13
+        xor     r8d,r8d
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r15
+        mov     rdx,[rsp+32]
+        mov     r8,r13
+        mov     r9,r14
+        call    fs_write_at
+        mov     [r12+CPU_FRAME_RDX],rdx
+        jmp     .out
+.file_overflow:
+        mov     eax,FS_EOVERFLOW
+        jmp     .out
+.read_link:
+        lea     rdx,[fsys_bounce]
+        call    fs_read_link
+        test    eax,eax
+        jnz     .out
+        mov     r13,[r12+CPU_FRAME_R10]
+        test    r13,r13
+        jz      .out
+        lea     r14,[rdx+1]
+        cmp     r14,r13
+        cmova   r14,r13
+        mov     byte [fsys_bounce+r14-1],0
+        mov     r13,[r12+CPU_FRAME_RDX]
+        mov     rcx,r13
+        mov     rdx,r14
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r13
+        lea     rdx,[fsys_bounce]
+        mov     r8,r14
+        call    fsys_copy_to_user
+        test    eax,eax
+        jnz     .out
+        lea     eax,[r14-1]
         jmp     .out
 .get_info:
         mov     r15,rcx
@@ -685,6 +822,8 @@ fsys_h_mutate:
         mov     ecx, FS_PATH_MAX / 8
         rep     movsq
         mov     rcx, [r12 + CPU_FRAME_RDX]
+        cmp     ebx,MUTATE_SYMBOLIC_LINK
+        je      .symbolic_link
         call    fsys_copy_path
         test    eax, eax
         jnz     .out
@@ -692,9 +831,20 @@ fsys_h_mutate:
         call    fs_path_volume
         test    eax, eax
         jnz     .out
+        cmp     ebx,MUTATE_HARD_LINK
+        je      .hard_link
         mov     r8d, edx
         mov     eax, edx
         call    fs_select_volume
+        cmp     dword [fs_ext_inodes],0
+        je      .target_access
+        cmp     ebx,3
+        jne     .readonly
+        cmp     r14d,r8d
+        jne     .readonly
+.target_access:
+        cmp     dword [fs_iso_blocks],0
+        jne     .readonly
         cmp     byte [blk_readonly], 0
         jne     .readonly
         cmp     qword [fs_ready], 0
@@ -708,6 +858,24 @@ fsys_h_mutate:
         cmp     ebx, 3
         je      .move
         call    fs_copy_path
+        jmp     .out
+.symbolic_link:
+        call    fsys_copy_string
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r15
+        lea     rdx,[fsys_path_buf]
+        call    fs_ext_make_symlink
+        jmp     .out
+.hard_link:
+        cmp     edx,r14d
+        jne     .link_unsupported
+        mov     rdx,rcx
+        mov     rcx,r15
+        call    fs_ext_make_hardlink
+        jmp     .out
+.link_unsupported:
+        mov     eax,FS_ENOTSUP
         jmp     .out
 .move:
         cmp     byte [fs_write_failed], 0
@@ -745,6 +913,10 @@ fsys_h_mutate:
         call    fs_select_volume
         cmp     ebx, 9
         je      .abort
+        cmp     dword [fs_ext_inodes],0
+        jne     .readonly
+        cmp     dword [fs_iso_blocks],0
+        jne     .readonly
         cmp     byte [blk_readonly], 0
         jne     .readonly
         cmp     qword [fs_ready], 0
@@ -821,14 +993,26 @@ fsys_h_mutate:
         fsys_leave
         ret
 ; The legacy query discovers optical media and returns assigned slots.
-; The opt-in snapshot is side-effect free and distinguishes vacant SD slots.
+; The opt-in snapshot is side-effect free and distinguishes vacant SD/USB slots.
 fsys_h_volumes:
         cmp     qword [rcx + CPU_FRAME_RDI], VOLUMES_SNAPSHOT
         je      .snapshot
+        cmp     qword [rcx + CPU_FRAME_RDI], VOLUMES_MEDIUM
+        je      .medium
         sub     rsp,40
         call    fs_optical_discover
         add     rsp,40
         mov     eax, [fs_volume_count]
+        ret
+.medium:
+        mov     rcx, [rcx + CPU_FRAME_RSI]
+        mov     eax, [fs_volume_count]
+        cmp     rcx, rax
+        jae     .invalid_volume
+        movzx   eax, byte [fs_volume_medium + rcx]
+        ret
+.invalid_volume:
+        mov     rax, FS_ENOENT
         ret
 .snapshot:
         mov     eax, [fs_volume_count]
@@ -840,9 +1024,8 @@ fsys_h_volumes:
 .volume:
         cmp     ecx, eax
         jae     .result
-        movzx   r11d, byte [fs_volume_medium + rcx]
-        cmp     r11d, [sdhci_medium]
-        jne     .available
+        bt      dword [fs_volume_removable],ecx
+        jnc     .available
         bts     edx, ecx
         cmp     qword [r9], 0
         je      .next
@@ -855,7 +1038,7 @@ fsys_h_volumes:
 .result:
         mov     [r10 + CPU_FRAME_RDX], rdx
         mov     [r10 + CPU_FRAME_R8], r8
-        mov     r9, [fs_sdhci_generation]
+        mov     r9, [fs_media_generation]
         mov     [r10 + CPU_FRAME_R9], r9
         ret
 end if

@@ -99,6 +99,17 @@ xhci_free_scratch:
 ; or EAX = -1 for timeout, a mismatched command, or an xHCI error.
 xhci_command:
         input_enter
+        call    xhci_command_submit
+        mov     ecx,XHCI_TRB_COMPLETE
+        xor     r8d,r8d
+        xor     r9d,r9d
+        call    xhci_wait_event
+        input_leave
+        ret
+
+; Queue a command and return its physical TRB address in RDX.
+xhci_command_submit:
+        input_enter
         mov     eax, [xhci_command_index]
         shl     eax, 4
         mov     r15, [xhci_command_phys]
@@ -123,11 +134,7 @@ xhci_command:
         mov     rax, [xhci_doorbells]
         mov     dword [rax], 0
 
-        mov     ecx, XHCI_TRB_COMPLETE
-        mov     rdx, r15
-        xor     r8d, r8d
-        xor     r9d, r9d
-        call    xhci_wait_event
+        mov     rdx,r15
         input_leave
         ret
 
@@ -140,6 +147,10 @@ xhci_wait_event:
         mov     r12d, ecx
         mov     r13d, r8d
         mov     ebp, r9d
+        and     ebp,31
+        and     r9d,XHCI_WAIT_SHORT_DATA or XHCI_WAIT_CONTROL_STALL
+        mov     [rsp+32],r9d
+        mov     dword [rsp+36],0
         lfence
         rdtsc
         shl     rdx, 32
@@ -176,8 +187,39 @@ xhci_wait_event:
         cmp     eax, ebp
         jne     .other
 .check:
-        cmp     rdx, r15
+        test    dword [rsp+32],XHCI_WAIT_CONTROL_STALL
+        jz      .check_address
+        mov     ecx,r8d
+        shr     ecx,24
+        cmp     ecx,XHCI_TRB_STALL
+        jne     .check_address
+        cmp     rdx,r15
+        ja      .error
+        lea     rcx,[r15-2*XHCI_TRB_BYTES]
+        cmp     rdx,rcx
+        jae     .stall
+.check_address:
+        cmp     rdx,r15
+        je      .matched
+        cmp     eax,XHCI_TRB_COMPLETE
+        jne     .data_short
+        cmp     rdx,[xhci_retire_trb]
+        je      .other
+        jmp     .error
+.data_short:
+        test    dword [rsp+32],XHCI_WAIT_SHORT_DATA
+        je      .error
+        lea     rax,[r15-XHCI_TRB_BYTES]
+        cmp     rdx,rax
         jne     .error
+        mov     eax,r8d
+        shr     eax,24
+        cmp     eax,XHCI_TRB_SHORT
+        jne     .error
+        and     r8d,0xffffff
+        mov     [rsp+36],r8d
+        jmp     .poll
+.matched:
         mov     eax, r8d
         shr     eax, 24
         cmp     eax, XHCI_TRB_SUCCESS
@@ -191,6 +233,7 @@ xhci_wait_event:
 .ok:
         mov     ecx, r8d
         and     ecx, 0xffffff
+        or      ecx,[rsp+36]
         mov     edx, r9d
         shr     edx, 24
         xor     eax, eax

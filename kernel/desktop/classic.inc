@@ -12,10 +12,22 @@ CLASSIC_CELL = 68
 
 desktop_classic_paint:
         desktop_enter
+        xor     ebx,ebx
         lea     rcx, [classic_frame]
-        mov     rax, [desktop_background_buffer]
-        cmp     byte [desktop_background_active], 0
-        cmovne  rcx, rax
+        cmp     byte [desktop_background_active],0
+        je      .stock
+        mov     rcx,[desktop_background_buffer]
+        jmp     .with_shortcuts
+.stock:
+        cmp     dword [desktop_work_top],0
+        jne     .adjusted
+        cmp     dword [desktop_work_bottom],CLASSIC_BAR_Y
+        je      .base
+.adjusted:
+        lea     rcx,[desktop_wallpaper]
+.with_shortcuts:
+        mov     ebx,1
+.base:
         xor     edx, edx
         xor     r8d, r8d
         mov     r9d, DESKTOP_SCREEN_W
@@ -23,28 +35,31 @@ desktop_classic_paint:
         call    video_blit_rect
         test    eax, eax
         jnz     .out
-        mov     ecx, 987
-        mov     edx, 750
-        mov     r8d, 0xffffff
-        lea     r9, [classic_clock_text]
-        call    classic_text
+        test    ebx,ebx
+        jz      .input
+        call    desktop_shortcuts_draw
+.input:
+        call    desktop_taskbar_draw
         call    classic_input_status
         mov     r12, [classic_unavailable]
         test    r12, r12
         jz      .ok
         mov     ecx, 12
-        mov     edx, 710
+        mov     edx,[desktop_work_bottom]
+        sub     edx,30
         mov     r8d, 264
         mov     r9d, 24
         mov     dword [rsp+32], 0x36455b
         call    video_fill_rect
         mov     ecx, 20
-        mov     edx, 717
+        mov     edx,[desktop_work_bottom]
+        sub     edx,23
         mov     r8d, 0xffffff
         lea     r9, [classic_missing_text]
         call    classic_text
         mov     ecx, 116
-        mov     edx, 717
+        mov     edx,[desktop_work_bottom]
+        sub     edx,23
         mov     r8d, 0xffffff
         mov     r9, r12
         call    classic_text
@@ -75,13 +90,15 @@ classic_input_status:
         cmovnz  r12, rdx
 .draw_status:
         mov     ecx, 324
-        mov     edx, 10
+        mov     edx,[desktop_work_top]
+        add     edx,10
         mov     r8d, 376
         mov     r9d, 20
         mov     dword [rsp+32], 0x36455b
         call    video_fill_rect
         mov     ecx, 334
-        mov     edx, 15
+        mov     edx,[desktop_work_top]
+        add     edx,15
         mov     r8d, 0xffffff
         mov     r9, r12
         call    classic_text
@@ -101,8 +118,13 @@ classic_menu_geometry:
         mov     r12, [rdx + rax]
         mov     r13d, [rdx + rax + 8]
         imul    eax, r13d, CLASSIC_ROW_H
-        mov     r14d, CLASSIC_BAR_Y - 1
+        mov     r14d,[desktop_work_top]
+        test    r14d,r14d
+        jnz     .positioned
+        mov     r14d,[desktop_work_bottom]
+        dec     r14d
         sub     r14d, eax
+.positioned:
         ret
 
 desktop_classic_menu_draw:
@@ -120,8 +142,8 @@ desktop_classic_menu_draw:
         mov     ecx, r15d
         mov     edx, r14d
         mov     r8d, CLASSIC_MENU_W
-        mov     r9d, CLASSIC_BAR_Y
-        sub     r9d, r14d
+        imul    r9d,r13d,CLASSIC_ROW_H
+        inc     r9d
         mov     dword [rsp+32], 0xbcb5aa
         call    video_fill_rect
         inc     r14d
@@ -248,14 +270,43 @@ desktop_classic_menu_click:
         mov     edi, edx
         test    ecx, ecx
         js      .unused
-        cmp     edx, CLASSIC_BAR_Y
-        jb      .item
+        call    desktop_taskbar_contains
+        jnc     .item
         cmp     ecx, 55
-        jb      .toggle
+        jae     .min_left
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MENU
+        jnz     .toggle
+        jmp     .panel_empty
+.min_left:
         cmp     ecx, 76
-        jb      .hide
+        jae     .min_right
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MIN_LEFT
+        jnz     .hide
+        jmp     .panel_empty
+.min_right:
+        lea     eax,[rcx-933]
+        cmp     eax,15
+        jae     .clock
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MIN_RIGHT
+        jnz     .hide
+.clock:
+        lea     eax,[rcx-953]
+        cmp     eax,18
+        jae     .cpu_meter
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_LANGUAGE
+        jnz     .language
+.cpu_meter:
+        lea     eax,[rcx-973]
+        cmp     eax,8
+        jae     .calendar_region
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CPU
+        jnz     .cpu_monitor
+.calendar_region:
         cmp     ecx, 983
-        jae     .calendar
+        jb      .panel_empty
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CLOCK
+        jnz     .calendar
+.panel_empty:
         cmp     qword [desktop_menu_flag], 0
         je      .unused
         jmp     .close
@@ -268,18 +319,24 @@ desktop_classic_menu_click:
         call    classic_menu_activate
         jmp     .changed
 .hide:
-        call    app_window_hide_all
+        call    app_window_toggle_desktop
         jmp     .close
 .calendar:
         mov     qword [desktop_app_launch_requested], 3
         jmp     .close
+.language:
+        call    desktop_keyboard_cycle
+        jmp     .close
+.cpu_monitor:
+        lea     rcx,[taskbar_monitor_path]
+        xor     edx,edx
+        xor     r8d,r8d
+        xor     r9d,r9d
+        xor     r10d,r10d
+        call    app_task_start_path
+        jmp     .close
 .toggle:
-        xor     qword [desktop_menu_flag], 1
-        mov     dword [classic_page], 0
-        mov     dword [classic_depth], 0
-        mov     dword [classic_hover_point], -1
-        mov     qword [classic_selection], 0
-        mov     qword [classic_unavailable], 0
+        call    desktop_classic_toggle_state
         jmp     .changed
 .close:
         mov     qword [desktop_menu_flag], 0
@@ -295,12 +352,21 @@ desktop_classic_menu_click:
         desktop_leave
         ret
 
+desktop_classic_toggle_state:
+        xor     qword [desktop_menu_flag], 1
+        mov     dword [classic_page], 0
+        mov     dword [classic_depth], 0
+        mov     dword [classic_hover_point], -1
+        mov     qword [classic_selection], 0
+        mov     qword [classic_unavailable], 0
+        ret
+
 ; ECX/EDX = screen coordinates. Return whether the classic menu covers them.
 desktop_classic_menu_contains:
         cmp     qword [desktop_menu_flag], 0
         je      .no
-        cmp     edx, CLASSIC_BAR_Y
-        jae     .no
+        call    desktop_taskbar_contains
+        jc      .no
         desktop_enter
         mov     esi, ecx
         mov     edi, edx
@@ -325,8 +391,6 @@ desktop_classic_menu_hover:
         cmp     eax, [classic_hover_point]
         je      .out
         mov     [classic_hover_point], eax
-        cmp     edi, CLASSIC_BAR_Y
-        jae     .out
         call    classic_menu_item_at
         jc      .out
         cmp     ebx, [classic_depth]
@@ -502,6 +566,13 @@ desktop_classic_shortcut:
         jae     .skip
         mov     eax, edx
         movzx   r10d, word [r12 + 2]
+        mov     r11d,[desktop_work_top]
+        cmp     word [r12+6],0
+        je      .position_y
+        mov     r11d,[desktop_work_bottom]
+        sub     r11d,CLASSIC_BAR_Y
+.position_y:
+        add     r10d,r11d
         sub     eax, r10d
         cmp     eax, CLASSIC_CELL
         jb      .clicked

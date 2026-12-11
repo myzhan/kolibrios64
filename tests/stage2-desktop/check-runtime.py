@@ -2,6 +2,7 @@
 """Drive a fresh --desktop QEMU session through its emulated PS/2 devices."""
 
 import argparse
+from contextlib import contextmanager
 import re
 import runpy
 import socket
@@ -50,9 +51,8 @@ def glyph_line(text, fg, bg):
                     for y in range(16) for ch in text.encode('ascii') for x in range(8))
 
 
-def check_resize(art, socket_path, logical_frame):
-    _, _, source = parse_ppm(logical_frame)
-
+@contextmanager
+def rfb_display(socket_path):
     def read_exact(stream, count):
         value = stream.read(count)
         if len(value) != count:
@@ -78,11 +78,19 @@ def check_resize(art, socket_path, logical_frame):
             read_exact(stream, int.from_bytes(header[20:24], 'big'))
             client.sendall(struct.pack('!BBHi', 2, 0, 1, -308))  # ExtendedDesktopSize
 
-        sizes = ((1280, 800), (901, 677), (1600, 900), (4096, 3072), (2048, 1536))
-        for width, height in sizes:
+        def resize(width, height):
             client.sendall(struct.pack('!BBHHBBIHHHHI',
                                        251, 0, width, height, 1, 0,
                                        0, 0, 0, width, height, 0))
+        yield resize
+
+
+def check_resize(art, socket_path, logical_frame):
+    _, _, source = parse_ppm(logical_frame)
+    with rfb_display(socket_path) as resize:
+        sizes = ((1280, 800), (901, 677), (1600, 900), (4096, 3072), (2048, 1536))
+        for width, height in sizes:
+            resize(width, height)
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
                 frame = capture(art, name=f'runtime-resize-{width}x{height}.ppm')

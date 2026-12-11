@@ -1661,8 +1661,10 @@ def check_artifact(path):
         return
     outs = len(re.findall(r"\bout[bwl]?\s", dump))
     ins = len(re.findall(r"\bin[bwl]?\s", dump))
-    # objdump prints the UART port as "movw $1016, %dx # imm = 0x3F8"
-    ports = len(re.findall(r"imm = 0x3[fF][89a-fA-F]", dump))
+    # GNU and LLVM use different annotations. Match the actual operand.
+    port_operands = re.findall(r"\bmovw?\s+\$(0x[0-9a-f]+|[0-9]+),\s*%dx\b",
+                               dump, re.IGNORECASE)
+    ports = sum(0x3f8 <= int(operand, 0) <= 0x3ff for operand in port_operands)
     check(outs >= 8 and ins >= 1,
           "the image drives the UART itself (%d out, %d in)" % (outs, ins))
     check(ports >= 8, "the UART port pair is spelled out (%d references)" % ports)

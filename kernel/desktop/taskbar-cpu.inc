@@ -1,0 +1,96 @@
+desktop_read_tsc:
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        ret
+
+; The BSP includes time outside the desktop HLT, including kernel work.
+; The AP scheduler contributes completed user slices without cross-CPU TSC
+; subtraction. Short AP interrupt handlers are outside this estimate.
+desktop_cpu_meter_update:
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CPU
+        jz      .out
+        mov     rax,[irq_tick_count]
+        cmp     rax,[desktop_cpu_next_tick]
+        jb      .out
+        add     rax,100
+        mov     [desktop_cpu_next_tick],rax
+        desktop_enter
+        call    desktop_read_tsc
+        mov     r12,rax
+        mov     r13,[desktop_idle_tsc]
+        call    app_runtime_cycles
+        mov     r15d,eax
+        sub     r8,[app_bsp_runtime_tsc]
+        mov     r14,r8
+        xor     ebx,ebx
+        cmp     r15d,[desktop_cpu_last_count]
+        jne     .sample
+        mov     rcx,r12
+        sub     rcx,[desktop_cpu_last_tsc]
+        jbe     .sample
+        mov     rdx,r13
+        sub     rdx,[desktop_cpu_last_idle]
+        jb      .sample
+        mov     rax,rcx
+        sub     rax,rdx
+        cmovc   rax,rbx
+        mov     rdx,r14
+        sub     rdx,[desktop_cpu_last_ap]
+        jb      .sample
+        add     rax,rdx
+        imul    rcx,r15
+        jo      .sample
+        test    rcx,rcx
+        jz      .sample
+        cmp     rax,rcx
+        cmova   rax,rcx
+        mov     edx,100
+        mul     rdx
+        div     rcx
+        mov     ebx,eax
+.sample:
+        mov     [desktop_cpu_last_tsc],r12
+        mov     [desktop_cpu_last_idle],r13
+        mov     [desktop_cpu_last_ap],r14
+        mov     [desktop_cpu_last_count],r15d
+        cmp     [desktop_cpu_percent],ebx
+        je      .same
+        mov     [desktop_cpu_percent],ebx
+        mov     byte [app_window_dirty],1
+.same:
+        desktop_leave
+.out:
+        ret
+
+desktop_cpu_meter_draw:
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CPU
+        jz      .out
+        desktop_enter
+        mov     ecx,973
+        mov     edx,[desktop_bar_button_y]
+        mov     r8d,7
+        mov     r9d,[desktop_bar_button_h]
+        mov     dword [rsp+32],0xb02326
+        call    video_fill_rect
+        mov     eax,[desktop_cpu_percent]
+        imul    eax,[desktop_bar_button_h]
+        add     eax,99
+        xor     edx,edx
+        mov     ecx,100
+        div     ecx
+        test    eax,eax
+        jz      .done
+        mov     r9d,eax
+        mov     edx,[desktop_bar_button_y]
+        add     edx,[desktop_bar_button_h]
+        sub     edx,eax
+        mov     ecx,973
+        mov     r8d,7
+        mov     dword [rsp+32],0x3cb05c
+        call    video_fill_rect
+.done:
+        desktop_leave
+.out:
+        ret

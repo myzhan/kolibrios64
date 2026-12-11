@@ -7,9 +7,8 @@
 ;;
 ;; LAPIC bring-up behind vmm_map_mmio.
 ;;
-;; Every LAPIC access in this module uses RSI = IRQ_LAPIC_VA and a dword
-;; mov with a plain displacement, so the layout test can decode the write
-;; sequence straight out of the emitted bytes.
+;; The diagnostic path uses MMIO and keeps its dword instructions for
+;; the binary layout tests. The runtime path also supports x2APIC MSRs.
 ;;
 ;; The bring-up order is frozen: TPR = 0, SVR = 0x1FF (enable + spurious
 ;; vector 0xFF), then timer/LINT0/LINT1/error masked, then a bounded flush
@@ -41,13 +40,37 @@ irq_lapic_bringup:
         cld
         mov     rsi, IRQ_LAPIC_VA
         ; accept every priority, then enable with the spurious vector
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_TPR, 0
+else
         mov     dword [rsi + IRQ_LAPIC_TPR], 0
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_SVR, IRQ_SVR_VALUE
+else
         mov     dword [rsi + IRQ_LAPIC_SVR], IRQ_SVR_VALUE
+end if
         ; every real source starts masked
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_LINT0, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_LINT0], IRQ_LVT_MASK
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_LINT1, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_LINT1], IRQ_LVT_MASK
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_ERROR, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_ERROR], IRQ_LVT_MASK
+end if
         ; flush the firmware leftovers: one EOI per in-service bit,
         ; descending ISR7..ISR0 so every EOI clears a bit of the register
         ; being scanned (EOI always clears the highest in-service vector);
@@ -56,12 +79,20 @@ irq_lapic_bringup:
 .reg_loop:
         mov     eax, r8d
         shl     eax, 4
+if defined K64_RUNTIME
+        lapic_read edx, rsi, IRQ_LAPIC_ISR, rax
+else
         mov     edx, dword [rsi + rax + IRQ_LAPIC_ISR]
+end if
         mov     ecx, IRQ_ISR_BITS
 .bit_loop:
         test    edx, 1
         jz      .next_bit
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_EOI, 0
+else
         mov     dword [rsi + IRQ_LAPIC_EOI], 0
+end if
 .next_bit:
         shr     edx, 1
         dec     ecx
@@ -93,3 +124,36 @@ macro lapic_enable_base failure
         mov     ecx, IRQ_APIC_BASE_MSR
         wrmsr
 end macro
+
+if defined K64_RUNTIME
+irq_lapic_select_mode:
+        push    rbx
+        mov     ecx, IRQ_APIC_BASE_MSR
+        rdmsr
+        test    eax, IRQ_X2APIC_ENABLE
+        jnz     .x2
+        mov     eax, 1
+        cpuid
+        test    ecx, 1 shl 21
+        jz      .record
+        mov     ecx, IRQ_APIC_BASE_MSR
+        rdmsr
+        or      eax, IRQ_X2APIC_ENABLE
+        wrmsr
+.x2:
+        mov     byte [irq_lapic_x2], 1
+.record:
+        mov     r8, IRQ_LAPIC_VA
+        lapic_id eax, r8
+        mov     [irq_bsp_apic_id], eax
+        ; Device interrupts still use the I/O APIC's physical destination.
+        cmp     eax, 0xfe
+        ja      .no_route
+        xor     eax, eax
+        pop     rbx
+        ret
+.no_route:
+        mov     eax, IRQ_EIO
+        pop     rbx
+        ret
+end if

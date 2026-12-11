@@ -630,10 +630,10 @@ align 8
 fx_stktop2_boot:
         fx_bootinfo_ks fx_stride40_map, fx_stride40_end - fx_stride40_map, 40, 4, 0x00500000, 0x00502000, 0x00501000, 0x00502000, 1
 
-; fixture 18: kernel plus stack larger than the 32 MiB contract limit
+; fixture 18: kernel plus stack one page larger than the contract limit
 align 8
 fx_bigimg_boot:
-        fx_bootinfo_ks fx_stride40_map, fx_stride40_end - fx_stride40_map, 40, 4, 0x00500000, 0x02501000, 0x00500000, 0x02501000, 1
+        fx_bootinfo_ks fx_stride40_map, fx_stride40_end - fx_stride40_map, 40, 4, 0x00500000, 0x04501000, 0x00500000, 0x04501000, 1
 
 ; fixture 19: a legal kernel image above 4 GiB, outside the managed pool
 align 8

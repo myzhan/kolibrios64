@@ -23,6 +23,7 @@ COLS = 75
 ROWS = 14
 EDIT_Y = 45
 LINE_H = 16
+MAX_ZOOM = 8
 PROMPT_OPEN = 1
 PROMPT_SAVE = 2
 PROMPT_CLOSE = 3
@@ -32,6 +33,13 @@ PROMPT_REPLACE_TEXT = 6
 SHIFT_MASK = 3
 CTRL_MASK = 12
 EDIT_X = 14
+SCROLL_SIZE = 5
+HSCROLL_Y = EDIT_Y + ROWS * LINE_H
+HSCROLL_W = COLS * 8
+VSCROLL_X = 625
+VSCROLL_H = ROWS * LINE_H
+DRAG_HSCROLL = 2
+DRAG_VSCROLL = 3
 TAB_LIMIT = 8
 TAB_VISIBLE = 4
 TAB_X = 12
@@ -54,6 +62,7 @@ length          rd 1
 cursor          rd 1
 selection       rd 1
 page_row        rd 1
+page_col        rd 1
 search_length   rd 1
 dirty           db 1
         align 8
@@ -71,12 +80,24 @@ edit_tail       rb FILE_CAPACITY
 rows            rd FILE_CAPACITY + 2
 input_path      rb PATH_CAPACITY + 1
 line            rb COLS + 1
+        align 4
+line_end        rd 1
+zoom            rd 1
+cell_width      rd 1
+line_height     rd 1
+visible_cols    rd 1
+visible_rows    rd 1
 modifiers       rd 1
 replace_offset  rd 1
 dragging        db 1
 typed_byte      db 1
 row_count       rd 1
 cursor_row      rd 1
+last_row        rd 1
+last_col        rd 1
+scrollbar_grab  rd 1
+reveal          db 1
+overwrite       db 1
 path_length     rd 1
 prompt          db 1
 end virtual
@@ -84,6 +105,8 @@ end virtual
 start:
         cld
         mov     r12, rdi
+        mov     eax, 1
+        call    set_zoom
         set_native_caption editor_caption
         mov     edi, SYSTEM_WINDOW_CLOSE_EVENTS
         mov     esi, 1
@@ -108,9 +131,14 @@ start:
         call    load_file
 .paint:
         call    index_rows
+        cmp     byte [reveal], 0
+        je      .redraw
+        mov     byte [reveal], 0
+        call    reveal_cursor
+.redraw:
         call    paint_editor
 .wait:
-        mov     edi, EVENT_MASK or EVENT_WINDOW_CLOSE
+        mov     edi, EVENT_MASK or EVENT_WINDOW_CLOSE or EVENT_SCROLL or EVENT_HSCROLL
         mov     rsi, EVENT_FOREVER
         cmp     byte [dragging], 0
         je      .sleep
@@ -122,10 +150,60 @@ start:
         jnz     .exit_request
         test    eax, EVENT_KEY
         jnz     .key
+        test    eax, EVENT_SCROLL or EVENT_HSCROLL
+        jnz     .wheel
         test    eax, EVENT_POINTER
         jnz     .pointer
         cmp     byte [dragging], 0
         je      .wait
+        jmp     .pointer
+.wheel:
+        mov     r12d, eax
+        mov     edi, SYSTEM_INPUT_ACTIVITY
+        mov     eax, SYS_SYSTEM
+        syscall
+        mov     r13d, edx
+        xor     r14d, r14d
+        test    r12d, EVENT_SCROLL
+        jz      .horizontal
+        mov     edi, SYSTEM_POINTER_SCROLL
+        mov     eax, SYS_SYSTEM
+        syscall
+        call    wheel_allowed
+        jc      .horizontal
+        test    r13d, INPUT_ACTIVITY_CTRL
+        jnz     .wheel_zoom
+        lea     eax, [rax + rax * 2]
+        add     eax, [page_row]
+        mov     edx, [last_row]
+        call    clamp_scroll
+        mov     [page_row], eax
+        jmp     .horizontal
+.wheel_zoom:
+        test    eax, eax
+        jz      .horizontal
+        mov     r14d, 1
+        jns     .horizontal
+        neg     r14d
+.horizontal:
+        test    r12d, EVENT_HSCROLL
+        jz      .wheel_finish
+        mov     edi, SYSTEM_POINTER_HSCROLL
+        mov     eax, SYS_SYSTEM
+        syscall
+        call    wheel_allowed
+        jc      .wheel_finish
+        test    r13d, INPUT_ACTIVITY_CTRL
+        jnz     .wheel_finish
+        lea     eax, [rax + rax * 2]
+        add     eax, [page_col]
+        mov     edx, [last_col]
+        call    clamp_scroll
+        mov     [page_col], eax
+.wheel_finish:
+        test    r14d, r14d
+        jnz     .zoom
+        jmp     .redraw
 .pointer:
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
@@ -137,9 +215,11 @@ start:
         cmp     byte [dragging], 0
         je      .wait
         test    edx, 1
-        setnz   byte [dragging]
+        jz      .end_drag
         test    rax, rax
         js      .end_drag
+        cmp     byte [dragging], DRAG_HSCROLL
+        jae     .scroll_drag
         call    pointer_offset
         cmp     eax, [cursor]
         je      .wait
@@ -153,6 +233,8 @@ start:
         jc      .wait
         jmp     .paint
 .editor_press:
+        call    scrollbar_hit
+        jc      .scroll_drag
         call    pointer_offset
         jc      .wait
         mov     byte [dragging], 1
@@ -160,6 +242,9 @@ start:
         jnz     .move
         mov     [selection], eax
         jmp     .move
+.scroll_drag:
+        call    scrollbar_drag
+        jmp     .redraw
 .end_drag:
         mov     byte [dragging], 0
         jmp     .wait
@@ -230,6 +315,8 @@ start:
         je      .backspace
         cmp     edx, 0x153
         je      .delete
+        cmp     edx, 0x152
+        je      .toggle_overwrite
         cmp     edx, 0x1c
         je      .newline
         cmp     edx, 0x0f
@@ -238,8 +325,24 @@ start:
         jb      .wait
         cmp     al, 127
         je      .wait
-        jmp     .insert
+        jmp     .type_byte
 .shortcut:
+        cmp     edx, 0x14b
+        je      .previous_word
+        cmp     edx, 0x14d
+        je      .next_word
+        cmp     edx, 0x15              ; Ctrl+Y
+        je      .delete_line
+        cmp     edx, 0x20              ; Ctrl+D
+        je      .insert_separator
+        cmp     edx, 0x0d              ; Ctrl+= or Ctrl++
+        je      .zoom_in
+        cmp     edx, 0x4e              ; numeric keypad +
+        je      .zoom_in
+        cmp     edx, 0x0c
+        je      .zoom_out
+        cmp     edx, 0x4a              ; numeric keypad -
+        je      .zoom_out
         cmp     edx, 0x31              ; Ctrl+N
         je      .new_tab
         cmp     edx, 0x0f
@@ -276,6 +379,49 @@ start:
 .select_all:
         mov     dword [selection], 0
         mov     eax, [length]
+        jmp     .move
+.previous_word:
+        call    previous_word
+        jmp     .position
+.next_word:
+        call    next_word
+        jmp     .position
+.delete_line:
+        mov     eax, [cursor_row]
+        inc     eax
+        cmp     eax, [row_count]
+        jae     .wait
+        call    row_end
+        lea     r8, [rows]
+        mov     edx, [cursor_row]
+        mov     ecx, [r8 + rdx * 4]
+        mov     edx, [r8 + rdx * 4 + 4]
+        mov     r12d, [cursor]
+        add     r12d, edx
+        sub     r12d, ecx
+        cmp     r12d, eax
+        cmova   r12d, eax
+        sub     r12d, edx
+        add     r12d, ecx
+        xor     edi, edi
+        lea     rsi, [buffer]
+        call    replace_range
+        mov     eax, r12d
+        jmp     .line_edit_done
+.insert_separator:
+        lea     r8, [rows]
+        mov     eax, [cursor_row]
+        mov     ecx, [r8 + rax * 4]
+        mov     edx, ecx
+        mov     r12d, [cursor]
+        lea     rsi, [separator_line]
+        mov     edi, separator_line.end - separator_line
+        add     r12d, edi
+        call    replace_range
+        jc      .full
+        mov     eax, r12d
+.line_edit_done:
+        mov     [selection], eax
         jmp     .move
 .left:
         mov     eax, [cursor]
@@ -319,10 +465,12 @@ start:
         mov     ebx, 1
         jmp     .vertical
 .page_up:
-        mov     ebx, -(ROWS - 1)
+        mov     ebx, 1
+        sub     ebx, [visible_rows]
         jmp     .vertical
 .page_down:
-        mov     ebx, ROWS - 1
+        mov     ebx, [visible_rows]
+        dec     ebx
 .vertical:
         mov     eax, [cursor_row]
         xor     ecx, ecx
@@ -346,12 +494,44 @@ start:
         mov     [selection], eax
 .move:
         mov     [cursor], eax
+        mov     byte [reveal], 1
+        jmp     .paint
+.zoom_in:
+        mov     r14d, 1
+        jmp     .zoom
+.zoom_out:
+        mov     r14d, -1
+.zoom:
+        mov     eax, [zoom]
+        add     eax, r14d
+        sub     eax, 1
+        cmp     eax, MAX_ZOOM - 1
+        ja      .wait
+        inc     eax
+        call    set_zoom
+        mov     byte [reveal], 1
         jmp     .paint
 .tab:
         mov     al, 9
         jmp     .insert
 .newline:
         mov     al, 10
+        jmp     .insert
+.toggle_overwrite:
+        xor     byte [overwrite], 1
+        jmp     .redraw
+.type_byte:
+        cmp     byte [overwrite], 0
+        je      .insert
+        mov     ecx, [cursor]
+        cmp     ecx, [selection]
+        jne     .insert
+        cmp     ecx, [length]
+        jae     .insert
+        lea     rdx, [buffer]
+        cmp     byte [rdx + rcx], 10
+        je      .insert
+        inc     dword [selection]
 .insert:
         mov     [typed_byte], al
         lea     rsi, [typed_byte]
@@ -633,6 +813,7 @@ install_candidate:
         mov     dword [cursor], 0
         mov     dword [selection], 0
         mov     dword [page_row], 0
+        mov     dword [page_col], 0
         mov     dword [search_length], 0
         mov     byte [dirty], 0
         mov     qword [message], 0
@@ -782,21 +963,19 @@ index_rows:
         xor     edx, edx
         xor     ebx, ebx
         xor     eax, eax
-        xor     r9d, r9d
+        xor     r9d, r9d               ; cursor row
+        xor     r10d, r10d             ; longest physical line
 .scan:
         cmp     eax, ecx
         jae     .done
-        inc     edx
         inc     eax
         cmp     byte [rsi + rax - 1], 10
         je      .next_row
-        cmp     edx, COLS
-        jne     .scan
-        cmp     eax, ecx
-        jae     .done
-        cmp     byte [rsi + rax], 10
-        je      .scan
+        inc     edx
+        jmp     .scan
 .next_row:
+        cmp     r10d, edx
+        cmovb   r10d, edx
         inc     ebx
         mov     [rdi + rbx * 4], eax
         cmp     eax, r8d
@@ -804,23 +983,83 @@ index_rows:
         xor     edx, edx
         jmp     .scan
 .done:
+        cmp     r10d, edx
+        cmovb   r10d, edx
         inc     ebx
         mov     [row_count], ebx
         mov     [cursor_row], r9d
+        xor     ecx, ecx
+        sub     ebx, [visible_rows]
+        cmovs   ebx, ecx
+        mov     [last_row], ebx
+        sub     r10d, [visible_cols]
+        cmovs   r10d, ecx
+        mov     [last_col], r10d
+        mov     edx, ebx
+        mov     eax, [page_row]
+        call    clamp_scroll
+        mov     [page_row], eax
+        mov     edx, r10d
+        mov     eax, [page_col]
+        call    clamp_scroll
+        mov     [page_col], eax
+        ret
+
+; EAX requested origin, EDX largest valid origin.
+clamp_scroll:
+        xor     ecx, ecx
+        test    eax, eax
+        cmovs   eax, ecx
+        cmp     eax, edx
+        cmova   eax, edx
+        ret
+
+reveal_cursor:
+        mov     r9d, [cursor_row]
         mov     eax, [page_row]
         cmp     r9d, eax
         cmovb   eax, r9d
-        lea     edx, [r9d - ROWS + 1]
+        mov     edx, r9d
+        sub     edx, [visible_rows]
+        inc     edx
         test    edx, edx
         js      .position
         cmp     edx, eax
         cmova   eax, edx
 .position:
         mov     [page_row], eax
+        lea     rdx, [rows]
+        mov     r8d, [cursor]
+        sub     r8d, [rdx + r9 * 4]
+        mov     eax, [page_col]
+        cmp     r8d, eax
+        cmovb   eax, r8d
+        mov     edx, r8d
+        sub     edx, [visible_cols]
+        cmp     edx, eax
+        cmovg   eax, edx
+        mov     [page_col], eax
         ret
 
-; EAX row -> EAX last cursor offset in that row. A soft break has
-; no newline byte, so the next row's first offset belongs to it.
+; A modal prompt owns the client. Only the editor body scrolls the view.
+wheel_allowed:
+        cmp     byte [prompt], 0
+        jne     .ignore
+        movzx   ecx, dx
+        sub     ecx, 8
+        cmp     ecx, 624
+        jae     .ignore
+        shr     edx, 16
+        sub     edx, EDIT_Y
+        cmp     edx, ROWS * LINE_H
+        jae     .ignore
+        clc
+        ret
+.ignore:
+        stc
+        ret
+
+; EAX physical row -> EAX last cursor offset before its newline or EOF.
 row_end:
         lea     ecx, [rax + 1]
         cmp     ecx, [row_count]
@@ -857,23 +1096,24 @@ paint_editor:
         mov     ebp, edx
         mov     r12d, [page_row]
         mov     r13d, EDIT_Y
-        mov     r14d, ROWS
+        mov     r14d, [visible_rows]
 .row:
         cmp     r12d, [row_count]
         jae     .footer
         lea     rdx, [rows]
         mov     ebx, [rdx + r12 * 4]
-        cmp     r15d, ebp
-        je      .row_text
-        mov     eax, [length]
-        lea     ecx, [r12d + 1]
-        cmp     ecx, [row_count]
-        jae     .row_limit
-        mov     eax, [rdx + rcx * 4]
-.row_limit:
-        lea     ecx, [ebx + COLS]
+        add     ebx, [page_col]
+        mov     eax, r12d
+        call    row_end
+        cmp     ebx, eax
+        ja      .next_row
+        mov     ecx, [visible_cols]
+        add     ecx, ebx
         cmp     eax, ecx
         cmova   eax, ecx
+        mov     [line_end], eax
+        cmp     r15d, ebp
+        je      .row_text
         cmp     eax, ebp
         cmova   eax, ebp
         mov     ecx, ebx
@@ -882,27 +1122,24 @@ paint_editor:
         sub     eax, ecx
         jbe     .row_text
         sub     ecx, ebx
-        lea     edi, [EDIT_X + rcx * 8]
-        lea     edx, [rax * 8]
+        imul    ecx, [cell_width]
+        lea     edi, [EDIT_X + rcx]
+        imul    eax, [cell_width]
+        mov     edx, eax
         mov     esi, r13d
-        mov     r8d, LINE_H
+        mov     r8d, [line_height]
         mov     ecx, COLOR_SELECTED
         call    fill_box
 .row_text:
         lea     rsi, [buffer]
         add     rsi, rbx
         lea     rdi, [line]
-        mov     ecx, COLS
-        mov     eax, [length]
-        sub     eax, ebx
-        cmp     eax, ecx
-        cmovb   ecx, eax
+        mov     ecx, [line_end]
+        sub     ecx, ebx
 .copy:
         test    ecx, ecx
         jz      .draw
         lodsb
-        cmp     al, 10
-        je      .draw
         cmp     al, 9
         jne     .store_char
         mov     al, ' '
@@ -912,20 +1149,38 @@ paint_editor:
         jmp     .copy
 .draw:
         mov     byte [rdi], 0
-        canvas_text 14, r13d, COLOR_TEXT, line
+        mov     edi, EDIT_X
+        mov     esi, r13d
+        lea     rcx, [line]
+        call    draw_editor_text
         cmp     r12d, [cursor_row]
         jne     .next_row
         mov     eax, [cursor]
         sub     eax, ebx
-        lea     edi, [rax * 8 + 14]
-        lea     esi, [r13d + 14]
-        canvas_box edi, esi, 7, 1, COLOR_TITLE
+        cmp     eax, [visible_cols]
+        ja      .next_row
+        imul    eax, [cell_width]
+        lea     edi, [rax + EDIT_X]
+        mov     edx, [cell_width]
+        dec     edx
+        mov     esi, [zoom]
+        imul    esi, 14
+        add     esi, r13d
+        mov     r8d, 1
+        cmp     byte [overwrite], 0
+        je      .caret
+        mov     r8d, [zoom]
+        shl     r8d, 1
+.caret:
+        mov     ecx, COLOR_TITLE
+        call    fill_box
 .next_row:
         inc     r12d
-        add     r13d, LINE_H
+        add     r13d, [line_height]
         dec     r14d
         jnz     .row
 .footer:
+        call    paint_scrollbars
         cmp     byte [prompt], PROMPT_CLOSE
         je      .confirm_close
         cmp     byte [prompt], 0
@@ -968,7 +1223,12 @@ paint_editor:
         canvas_text 12, 298, COLOR_TITLE, close_hint
         jmp     present_canvas
 
+include 'scrollbars.inc'
+include 'zoom.inc'
+
 editor_caption  db 'Tinypad'
+.end:
+separator_line db ';', 79 dup '-', 10 dup ' ', 10
 .end:
 untitled        db 'Untitled', 0
 edited          db '*', 0

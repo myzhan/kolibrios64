@@ -1,4 +1,4 @@
-; Drive the native PCM syscalls in the CMI register-model fixture.
+; Drive the native PCM syscalls in the PCI audio register-model fixtures.
 use64
 APP_BASE = 0x100400000
 org APP_BASE

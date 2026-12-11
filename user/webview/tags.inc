@@ -23,6 +23,17 @@ T_ROW=21
 T_CELL=22
 T_DIV=23
 T_HR=24
+T_SPAN=25
+T_STRIKE=26
+T_H4=27
+T_CENTER=28
+T_OL=29
+T_UL=30
+T_Q=31
+T_CODE=32
+T_META=33
+T_IFRAME=34
+T_TABLE_HEADER=35
 
 read_tag:
         mov     r12, rsi
@@ -46,6 +57,10 @@ read_tag:
         je      .declaration
         cmp     byte [rsi], '?'
         je      .declaration
+        cmp     byte [encoding_probe],0
+        jne     .out
+        cmp     byte [table_probe],0
+        jne     .out
         cmp     dword [skip_tag], 0
         jne     .out
         mov     eax, '<'
@@ -54,6 +69,8 @@ read_tag:
         lea     rdi, [tag_name]
         mov     ecx, 23
 .word:
+        cmp     rsi,[html_end]
+        jae     .truncated
         movzx   eax, byte [rsi]
         cmp     al, 32
         jbe     .end_name
@@ -100,7 +117,12 @@ read_tag:
         cmp     byte [r12], '!'
         je      .out
         cmp     byte [r12], '?'
-        je      .out
+        je      probe_xml_encoding
+        cmp     byte [encoding_probe],0
+        jne     .html
+        cmp     byte [document_docx],0
+        jne     docx_layout_tag
+.html:
         lea     rbx, [tag_table]
 .lookup:
         movzx   r14d, byte [rbx]
@@ -131,8 +153,44 @@ read_tag:
         mov     dword [skip_tag], 0
         ret
 .dispatch:
+        cmp     byte [table_probe],0
+        jne     table_measure_tag
+        cmp     byte [encoding_probe],0
+        jne     probe_meta_encoding
+        cmp     r14d,T_META
+        je      .out
         cmp     byte [close_tag], 0
         jne     closing_tag
+        cmp     r14d,T_TABLE
+        jb      .ordinary
+        cmp     r14d,T_CELL
+        jbe     .table_open
+        cmp     r14d,T_TABLE_HEADER
+        je      .table_open
+.ordinary:
+        call    record_tag_anchor
+        jmp     opening_tag
+.table_open:
+        call    opening_tag
+        jmp     record_tag_anchor
+
+.comment:
+        add     rsi, 3
+.comment_byte:
+        cmp     rsi, [html_end]
+        jae     .truncated
+        mov     eax, [rsi]
+        and     eax, 0xffffff
+        inc     rsi
+        cmp     eax, '-->'
+        jne     .comment_byte
+        add     rsi, 2
+.truncated:
+        mov     [html_cursor], rsi
+.out:
+        ret
+
+record_tag_anchor:
         lea     rsi, [attr_id]
         call    attribute
         jnc     .anchor
@@ -155,21 +213,6 @@ read_tag:
         mov     [rdi+8], ecx
         inc     dword [anchor_count]
 .open:
-        jmp     opening_tag
-.comment:
-        add     rsi, 3
-.comment_byte:
-        cmp     rsi, [html_end]
-        jae     .truncated
-        mov     eax, [rsi]
-        and     eax, 0xffffff
-        inc     rsi
-        cmp     eax, '-->'
-        jne     .comment_byte
-        add     rsi, 2
-.truncated:
-        mov     [html_cursor], rsi
-.out:
         ret
 
 ; Return RSI, ECX for a bounded attribute value. Supports single/double quotes,
@@ -273,7 +316,7 @@ read_color:
         test    ecx, ecx
         jz      .bad
         cmp     byte [rsi], '#'
-        jne     .length
+        jne     .name
         inc     rsi
         dec     ecx
 .length:
@@ -303,6 +346,12 @@ read_color:
 .bad:
         stc
         ret
+.name:
+        call    named_style_color
+        jnc     .named
+        jmp     .length
+.named:
+        ret
 
 ; Only inline formatting and indentation need a saved style. Closing a
 ; mismatched element may pop its nested descendants, but never underflows.
@@ -310,7 +359,7 @@ push_style:
         mov     eax, [depth]
         cmp     eax, 64
         jae     .full
-        imul    eax, 24
+        imul    eax,STYLE_ENTRY_BYTES
         lea     rdi, [style_stack]
         add     rdi, rax
         mov     eax, r14d
@@ -319,6 +368,8 @@ push_style:
         mov     ecx, 4
         rep movsd
         mov     eax, [margin]
+        stosd
+        mov     eax,[layout_align]
         stosd
         inc     dword [depth]
         clc
@@ -337,40 +388,26 @@ opening_tag:
         cmp     r14d, T_B
         jne     .italic
         or      dword [style], STYLE_BOLD
-        ret
+        jmp     apply_inline_style
 .italic:
         cmp     r14d, T_I
         jne     .underline
         or      dword [style], STYLE_ITALIC
-        ret
+        jmp     apply_inline_style
 .underline:
         cmp     r14d, T_U
         jne     .a
         or      dword [style], STYLE_UNDERLINE
-        ret
+        jmp     apply_inline_style
 .a:
         cmp     r14d, T_A
         jne     .font
         lea     rsi, [attr_href]
         call    attribute
+        jc      apply_inline_style
+        call    register_link
         jc      tag_done
-        test    ecx, ecx
-        jz      tag_done
-        cmp     ecx, URL_MAX
-        ja      tag_done
-        mov     eax, [link_count]
-        cmp     eax, LINK_MAX
-        jae     tag_done
-        lea     rdi, [links]
-        sub     rsi, [raw]
-        mov     [rdi+rax*8], esi
-        mov     [rdi+rax*8+4], ecx
-        inc     eax
-        mov     [link_count], eax
-        mov     [link_id], eax
-        or      dword [style], STYLE_UNDERLINE
-        mov     dword [foreground], 0x0000ff
-        ret
+        jmp     apply_inline_style
 .font:
         cmp     r14d, T_FONT
         jne     .block
@@ -383,17 +420,17 @@ opening_tag:
 .bg:
         lea     rsi, [attr_bg]
         call    attribute
-        jc      tag_done
+        jc      apply_inline_style
         call    read_color
-        jc      tag_done
+        jc      apply_inline_style
         mov     [background], eax
-        ret
+        jmp     apply_inline_style
 .block:
         call    block_break
         cmp     r14d, T_PRE
         jne     .indent
         or      dword [style], STYLE_PRE
-        ret
+        jmp     apply_inline_style
 .indent:
         cmp     r14d, T_DD
         jne     .heading
@@ -404,23 +441,63 @@ opening_tag:
         add     dword [margin], 28
         mov     eax, [margin]
         mov     [layout_x], eax
-        ret
+        jmp     apply_inline_style
 .heading:
         add     dword [layout_y], 8
         or      dword [style], STYLE_BOLD
         cmp     r14d, T_H1
         jne     .medium
         or      dword [style], STYLE_BIG
-        ret
+        jmp     apply_inline_style
 .medium:
         or      dword [style], STYLE_MEDIUM
-        ret
+        jmp     apply_inline_style
 .other:
         cmp     r14d, T_P
-        jne     .br
-        call    block_break
+        jne     .scope
+        call    closing_tag            ; new paragraphs implicitly close the last
         add     dword [layout_y], 8
-        ret
+        jmp     .block_style
+.scope:
+        cmp     r14d,T_DIV
+        je      .block_style
+        cmp     r14d,T_CENTER
+        je      .block_style
+        cmp     r14d,T_H4
+        je      .block_style
+        cmp     r14d,T_SPAN
+        je      .inline
+        cmp     r14d,T_STRIKE
+        je      .inline
+        cmp     r14d,T_CODE
+        je      .inline
+        jmp     .br
+.block_style:
+        call    block_break
+        call    push_style
+        jc      tag_done
+        cmp     r14d,T_CENTER
+        jne     .heading_four
+        mov     dword [layout_align],1
+        jmp     apply_inline_style
+.heading_four:
+        cmp     r14d,T_H4
+        jne     apply_inline_style
+        or      dword [style],STYLE_BOLD
+        jmp     apply_inline_style
+.inline:
+        call    push_style
+        jc      tag_done
+        cmp     r14d,T_STRIKE
+        jne     .code
+        or      dword [style],STYLE_STRIKE
+        jmp     apply_inline_style
+.code:
+        cmp     r14d,T_CODE
+        jne     apply_inline_style
+        or      dword [style],STYLE_PRE
+        mov     dword [background],0xe4ffcb
+        jmp     apply_inline_style
 .br:
         cmp     r14d, T_BR
         je      newline
@@ -433,12 +510,35 @@ opening_tag:
         jne     .hide
         lea     rsi, [attr_bgcolor]
         call    attribute
-        jc      tag_done
+        jc      .body_text
         call    read_color
-        jc      tag_done
+        jc      .body_text
         mov     [paper_color], eax
+.body_text:
+        lea     rsi,[attr_text]
+        call    attribute
+        jc      .body_link
+        call    read_color
+        jc      .body_link
+        mov     [foreground],eax
+.body_link:
+        lea     rsi,[attr_link]
+        call    attribute
+        jc      .body_css
+        call    read_color
+        jc      .body_css
+        mov     [link_color],eax
+.body_css:
+        call    apply_inline_style
+        mov     eax,[background]
+        cmp     eax,-1
+        je      tag_done
+        mov     [paper_color],eax
+        mov     dword [background],-1
         ret
 .hide:
+        cmp     r14d,T_IFRAME
+        je      layout_frame_link
         cmp     r14d, T_SKIP_SCRIPT
         je      .skip
         cmp     r14d, T_SKIP_STYLE
@@ -463,78 +563,84 @@ opening_tag:
         jmp     layout_image
 .li:
         cmp     r14d, T_LI
-        jne     .table
-        call    block_break
-        mov     eax, 0x2022
-        call    emit_character
-        mov     eax, ' '
-        jmp     emit_character
-.table:
-        cmp     r14d, T_TABLE
-        jne     .row
-        call    block_break
-        mov     byte [table_mode], 1
-        mov     eax, [layout_y]
-        mov     [table_row], eax
-        mov     [table_bottom], eax
-        mov     eax, [margin]
-        mov     [table_left], eax
-        mov     [table_column], eax
-        mov     eax, [right_margin]
-        mov     [table_right], eax
-        ret
-.row:
-        cmp     r14d, T_ROW
-        jne     .cell
-        cmp     byte [table_mode], 0
-        je      block_break
-        call    table_end_cell
-        mov     eax, [table_bottom]
-        mov     [table_row], eax
-        mov     eax, [table_left]
-        mov     [table_column], eax
-        ret
-.cell:
-        cmp     r14d, T_CELL
-        jne     block_break
-        cmp     byte [table_mode], 0
-        je      block_break
-        call    table_end_cell
-        mov     eax, [table_column]
-        mov     ecx, [table_right]
-        sub     ecx, 16
-        cmp     eax, ecx
-        cmova   eax, ecx
-        mov     [layout_x], eax
-        mov     [margin], eax
-        mov     eax, [table_row]
-        mov     [layout_y], eax
-        mov     eax, [table_right]
-        mov     [right_margin], eax
-        lea     rsi, [attr_width]
-        call    attribute
-        jc      .next_cell
-        call    decimal_attr
-        cmp     eax, 16
-        jb      .next_cell
-        add     eax, [margin]
-        jc      .next_cell
-        cmp     eax, [table_right]
-        ja      .next_cell
-        mov     [right_margin], eax
-.next_cell:
-        mov     eax, [right_margin]
-        mov     [table_column], eax
-        ret
+        je      layout_list_item
+        cmp     r14d,T_OL
+        je      layout_list_open
+        cmp     r14d,T_UL
+        je      layout_list_open
+        cmp     r14d,T_HR
+        je      layout_rule
+        cmp     r14d,T_Q
+        je      layout_quote
+        cmp     r14d,T_TABLE
+        je      layout_table_open
+        cmp     r14d,T_ROW
+        je      layout_table_row
+        cmp     r14d,T_CELL
+        je      layout_table_cell
+        cmp     r14d,T_TABLE_HEADER
+        je      layout_table_cell
+        jmp     block_break
 
-table_end_cell:
-        call    block_break
-        mov     eax, [layout_y]
-        cmp     eax, [table_bottom]
-        jbe     tag_done
-        mov     [table_bottom], eax
 tag_done:
         ret
+
+; Record the span without changing the source pointer or length.
+register_link:
+        test    ecx,ecx
+        jz      .full
+        cmp     ecx,URL_MAX
+        jbe     .space
+        cmp     byte [history_listing],0
+        je      .full                ; generated history links use the original URL slot
+.space:
+        mov     eax,[link_count]
+        cmp     eax,LINK_MAX
+        jae     .full
+        lea     rdi,[links]
+        mov     rdx,rsi
+        sub     rdx,[raw]
+        mov     [rdi+rax*8],edx
+        mov     [rdi+rax*8+4],ecx
+        inc     eax
+        mov     [link_count],eax
+        mov     [link_id],eax
+        or      dword [style],STYLE_UNDERLINE
+        mov     eax,[link_color]
+        mov     [foreground],eax
+        clc
+        ret
+.full:
+        stc
+        ret
+
+layout_frame_link:
+        lea     rsi,[attr_src]
+        call    attribute
+        jc      .done
+        test    ecx,ecx
+        jz      .done
+        cmp     ecx,URL_MAX
+        ja      .done
+        mov     r12,rsi
+        mov     r13d,ecx
+        call    push_style
+        jc      .done
+        call    block_break
+        lea     rsi,[iframe_prefix]
+        mov     ecx,iframe_prefix.end-iframe_prefix
+        call    emit_text_span
+        mov     rsi,r12
+        mov     ecx,r13d
+        call    register_link
+        call    emit_text_span
+        call    closing_tag
+        mov     [skip_tag],r14d
+        jmp     newline
+.done:
+        ret
+iframe_prefix db 'IFRAME: '
+.end:
 
 closing_tag:
         cmp     r14d, T_TITLE
@@ -542,39 +648,60 @@ closing_tag:
         mov     byte [title_mode], 0
         ret
 .table:
-        cmp     r14d, T_TABLE
-        jne     .format
-        cmp     byte [table_mode], 0
-        je      tag_done
-        call    table_end_cell
-        mov     eax, [table_left]
-        mov     [margin], eax
-        mov     [layout_x], eax
-        mov     eax, [table_right]
-        mov     [right_margin], eax
-        mov     eax, [table_bottom]
-        mov     [layout_y], eax
-        mov     byte [table_mode], 0
-        ret
+        cmp     r14d,T_TABLE
+        je      layout_table_close
+        cmp     r14d,T_ROW
+        je      layout_table_end_row
+        cmp     r14d,T_CELL
+        je      layout_table_end_cell
+        cmp     r14d,T_TABLE_HEADER
+        je      layout_table_end_cell
 .format:
         cmp     r14d, T_P
-        je      block_break
+        je      .block_restore
         cmp     r14d, T_DIV
+        je      .block_restore
+        cmp     r14d,T_CENTER
+        je      .block_restore
+        cmp     r14d,T_H4
+        je      .block_restore
+        cmp     r14d,T_LI
         je      block_break
-        cmp     r14d, T_DD
-        ja      tag_done
-        cmp     r14d, T_PRE
+        cmp     r14d,T_OL
+        je      layout_list_close
+        cmp     r14d,T_UL
+        je      layout_list_close
+        cmp     r14d,T_Q
+        je      layout_quote
+        cmp     r14d,T_PRE
         jb      .restore
+        cmp     r14d,T_DD
+        jbe     .block_restore
+        cmp     r14d,T_SPAN
+        je      .restore
+        cmp     r14d,T_STRIKE
+        je      .restore
+        cmp     r14d,T_CODE
+        je      .restore
+        cmp     r14d,T_IFRAME
+        jne     tag_done
+        jmp     .restore
+.block_restore:
         call    block_break
 .restore:
         mov     ecx, [depth]
         lea     rsi, [style_stack]
-        imul    eax, ecx, 24
+        imul    eax,ecx,STYLE_ENTRY_BYTES
         add     rsi, rax
 .search:
         test    ecx, ecx
         jz      tag_done
-        sub     rsi, 24
+        cmp     byte [table_cell_open],0
+        je      .next_style
+        cmp     ecx,[table_cell_depth]
+        jbe     tag_done
+.next_style:
+        sub     rsi,STYLE_ENTRY_BYTES
         dec     ecx
         cmp     [rsi], r14d
         jne     .search
@@ -585,8 +712,17 @@ closing_tag:
         rep movsd
         lodsd
         mov     [margin], eax
-        cmp     r14d, T_PRE
+        lodsd
+        mov     [layout_align],eax
+        cmp     r14d,T_PRE
         jb      tag_done
+        cmp     r14d,T_SPAN
+        je      tag_done
+        cmp     r14d,T_STRIKE
+        je      tag_done
+        cmp     r14d,T_CODE
+        je      tag_done
+        mov     eax,[margin]
         mov     [layout_x], eax
         ret
 
@@ -611,6 +747,9 @@ decimal_attr:
         ret
 
 jump_anchor:
+        lea     rsi,[reference+1]
+jump_anchor_name:
+        mov     r8,rsi
         mov     r10d, [anchor_count]
         lea     r9, [anchors]
 .next:
@@ -618,7 +757,7 @@ jump_anchor:
         jz      .done
         mov     esi, [r9]
         add     rsi, [raw]
-        lea     rdi, [reference+1]
+        mov     rdi,r8
         mov     ecx, [r9+4]
         test    ecx, ecx
         jz      .advance
@@ -641,13 +780,19 @@ tag_table:
         db T_DD,'dd',0,T_DD,'blockquote',0,T_P,'p',0,T_BR,'br',0,T_TITLE,'title',0
         db T_BODY,'body',0,T_SKIP_SCRIPT,'script',0,T_SKIP_STYLE,'style',0,T_ICON,'kosicon',0
         db T_IMG,'img',0,T_LI,'li',0,T_TABLE,'table',0,T_ROW,'tr',0,T_CELL,'td',0
-        db T_CELL,'th',0,T_DIV,'div',0,T_HR,'hr',0,0
+        db T_TABLE_HEADER,'th',0,T_DIV,'div',0,T_HR,'hr',0,T_SPAN,'span',0
+        db T_STRIKE,'s',0,T_STRIKE,'strike',0,T_STRIKE,'del',0,T_U,'ins',0,T_B,'big',0
+        db T_H4,'h4',0,T_H4,'caption',0,T_CENTER,'center',0,T_OL,'ol',0,T_UL,'ul',0
+        db T_Q,'q',0,T_CODE,'code',0,T_DIV,'header',0,T_DIV,'article',0,T_DIV,'footer',0
+        db T_DIV,'figure',0,T_DIV,'nav',0,T_DIV,'dl',0,T_DIV,'dt',0,T_META,'meta',0,T_IFRAME,'iframe',0,0
 attr_id db 'id',0
 attr_name db 'name',0
 attr_href db 'href',0
 attr_color db 'color',0
 attr_bg db 'bg',0
 attr_bgcolor db 'bgcolor',0
+attr_text db 'text',0
+attr_link db 'link',0
 attr_n db 'n',0
 attr_width db 'width',0
 attr_src db 'src',0

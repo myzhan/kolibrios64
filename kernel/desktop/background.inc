@@ -170,7 +170,6 @@ desktop_background_publish:
 .gradient:
         call    desktop_background_gradient
 .compose:
-        call    desktop_background_overlay
         mov     byte [desktop_background_active], 1
         mov     byte [app_window_dirty], 1
         desktop_leave
@@ -204,7 +203,7 @@ desktop_background_stretch:
 .next:
         loop    .pixel
         inc     r14d
-        cmp     r14d, CLASSIC_BAR_Y
+        cmp     r14d, DESKTOP_SCREEN_H
         jb      .row
         ret
 
@@ -213,7 +212,7 @@ desktop_background_repeat:
         cld
         lea     r11, [rdi + BACKGROUND_TILE_OFFSET]
         xor     r14d, r14d
-        mov     r15d, CLASSIC_BAR_Y
+        mov     r15d, DESKTOP_SCREEN_H
 .row:
         mov     eax, r14d
         imul    eax, r12d
@@ -272,19 +271,30 @@ desktop_background_gradient:
         cmp     esi, DESKTOP_SCREEN_W
         jb      .pixel
         inc     r15d
-        cmp     r15d, CLASSIC_BAR_Y
+        cmp     r15d, DESKTOP_SCREEN_H
         jb      .row
         ret
 
-; RDI follows the generated backdrop. Draw the stock taskbar and composite
-; spans containing the shortcut icons and captions over the new backdrop.
-desktop_background_overlay:
+desktop_shortcuts_draw:
+        desktop_enter
         cld
-        lea     rsi, [classic_frame + CLASSIC_BAR_Y * DESKTOP_SCREEN_W * 4]
-        mov     ecx, (DESKTOP_SCREEN_H - CLASSIC_BAR_Y) * DESKTOP_SCREEN_W
-        rep movsd
         lea     rsi, [desktop_overlay_spans]
-        mov     r12, [desktop_background_buffer]
+        mov     r13d,[desktop_work_top]
+        sub     rsp,32
+        call    .overlay
+        add     rsp,32
+        lea     rsi, [desktop_overlay_bottom]
+        mov     r13d,[desktop_work_bottom]
+        sub     r13d,CLASSIC_BAR_Y
+        sub     rsp,32
+        call    .overlay
+        add     rsp,32
+        desktop_leave
+        ret
+.overlay:
+        movsxd  r13,r13d
+        imul    r13,DESKTOP_SCREEN_W*4
+        lea     r12,[video_canvas+r13]
 .span:
         lodsd
         cmp     eax, -1
@@ -333,3 +343,5 @@ desktop_blend_bgr:
 
 desktop_overlay_spans:
         file 'assets/classic-overlay.runs'
+desktop_overlay_bottom:
+        file 'assets/classic-overlay-bottom.runs'

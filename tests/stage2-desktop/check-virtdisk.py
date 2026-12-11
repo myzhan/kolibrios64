@@ -73,6 +73,10 @@ def prepare(disk):
             stream.seek(STARTS[0]*SECTOR)
             stream.write(inner[STARTS[0]*SECTOR:])
         manifest['/GUID.IMG'] = gpt
+        script = root/'vdroot.shs'
+        script.write_text('#SHS\ncd /vd0\ncp first.txt 0:/VDFIRST.TXT\n'
+                          'cd /vd0/2\ncp second.txt 0:/VDSECOND.TXT\n', encoding='ascii')
+        manifest['/VDROOT.SHS'] = script
         outer, _ = builder['build_image'](184, manifest, writable_paths=(IMG_PATH, '/SETTINGS/SYSTEM.INI'))
         outer = bytearray(outer)
         fragment(outer)
@@ -116,6 +120,21 @@ def check(art, disk):
     keys('ret')
     ui.move(990,700)
     text('CLI mounted the image read-only',410,389,'RO','acbccd','365672')
+    ui.click(32,754)
+    ui.click(100,699)
+    type_line('term /vdroot.shs')
+    keys('ret')
+
+    def shell_copied_both_partitions(_):
+        volume = Fat32(disk.read_bytes())
+        try:
+            return (volume.read('/VDFIRST.TXT'), volume.read('/VDSECOND.TXT')) == (b'one', b'two')
+        except Fat32Error:
+            return False
+
+    ui.wait('Shell can enter both image partition roots without a trailing slash',
+            shell_copied_both_partitions)
+    keys('esc')
     keys('ret')
     browse(1)
     text('First FAT32 partition',396,385,'FIRST.TXT',bg='304b65')
@@ -192,13 +211,15 @@ def iso_number(number, width):
     return number.to_bytes(width, 'little') + number.to_bytes(width, 'big')
 
 
-def iso_record(extent, size, name, directory=False, *, continued=False):
+def iso_record(extent, size, name, directory=False, *, continued=False, unit=0, gap=0, xar=0):
     record = bytearray(33 + len(name) + (1 - len(name) % 2))
     record[0] = len(record)
+    record[1] = xar
     record[2:10] = iso_number(extent, 4)
     record[10:18] = iso_number(size, 4)
     record[18:25] = bytes((126, 1, 1, 0, 0, 0, 0))
     record[25] = (2 if directory else 0) | (0x80 if continued else 0)
+    record[26:28] = bytes((unit, gap))
     record[28:32] = iso_number(1, 2)
     record[32] = len(name)
     record[33:33+len(name)] = name
@@ -275,6 +296,49 @@ def make_split_iso(broken=False):
     return volume
 
 
+WEAVE_DATA = b'A' * 4096 + b'B' * 907
+MIXED_DATA = WEAVE_DATA + b'C' * 701 + b'D' * 2048 + b'E' * 559
+
+
+def make_weave_iso(broken=False):
+    blocks = 64
+    image = make_iso(True)
+    image.extend(bytes(blocks * ISO_BLOCK - len(image)))
+    for descriptor in (16, 17):
+        start = descriptor * ISO_BLOCK + 80
+        image[start:start+8] = iso_number(blocks, 4)
+
+    def put(block, payload):
+        start = block * ISO_BLOCK
+        image[start:start+ISO_BLOCK] = payload.ljust(ISO_BLOCK, b'~')
+
+    # A two-block extended attribute unit at 32 is followed by a gap.
+    # Two data units start at 35 and 38. The final section uses a different
+    # layout to make a reader that reuses the first section's layout fail.
+    for block in range(32, 50):
+        put(block, b'!' * ISO_BLOCK)
+    for block in (32, 33):
+        put(block, b'X' * ISO_BLOCK)
+    for block, payload in ((35, WEAVE_DATA[:2048]), (36, WEAVE_DATA[2048:4096]),
+                           (38, WEAVE_DATA[4096:]), (42, b'C' * 701),
+                           (45, b'D' * 2048), (48, b'E' * 559)):
+        put(block, payload)
+
+    for root, directory, encoding in ((20, 22, 'ascii'), (24, 26, 'utf-16-be')):
+        mixed = 'MIXED.TXT;1'.encode(encoding)
+        single = 'WEAVE.TXT;1'.encode(encoding)
+        records = (iso_record(32, len(WEAVE_DATA), mixed, continued=True, unit=2, gap=1, xar=2) +
+                   iso_record(42, 701, mixed, continued=True) +
+                   iso_record(45, 2607, mixed, unit=1, gap=2) +
+                   iso_record(61 if broken else 32, len(WEAVE_DATA), single, unit=2, gap=1,
+                              xar=0 if broken else 2))
+        image[(root+1)*ISO_BLOCK:(root+2)*ISO_BLOCK] = records.ljust(ISO_BLOCK, b'\0')
+        entries = (iso_record(directory, ISO_BLOCK, b'\0', True) +
+                   iso_record(root, ISO_BLOCK*2, b'\1', True) + records)
+        image[directory*ISO_BLOCK:(directory+1)*ISO_BLOCK] = entries.ljust(ISO_BLOCK, b'\0')
+    return image
+
+
 def prepare_iso(disk):
     manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     with tempfile.TemporaryDirectory() as directory:
@@ -284,7 +348,8 @@ def prepare_iso(disk):
         broken[16*ISO_BLOCK+162:16*ISO_BLOCK+166] = bytes(4)
         for name, image in (('PLAIN.ISO', plain), ('UNICODE.ISO', make_iso(True)),
                             ('BROKEN.ISO', broken), ('SPLIT.ISO', make_split_iso()),
-                            ('BADCHAIN.ISO', make_split_iso(broken=True))):
+                            ('BADCHAIN.ISO', make_split_iso(broken=True)),
+                            ('WEAVE.ISO', make_weave_iso()), ('BADWEAVE.ISO', make_weave_iso(broken=True))):
             path = root / name
             path.write_bytes(image)
             manifest['/'+name] = path
@@ -380,6 +445,36 @@ def check_iso(art, disk):
     keys('esc','delete','ret')
     text('Multi-section image detached',344,636,'Image detached.','ade8f4')
 
+    attach('weave')
+    text('Interleaved image mounted',344,636,'Image attached.','ade8f4')
+    keys('ret')
+    ui.browse(1)
+    text('Mixed file is listed once',396,405,'MIXED.TXT')
+    text('Single interleaved section is listed',396,425,'WEAVE.TXT')
+    keys('down','f3')
+    text('Extended attribute unit and its gap are skipped',732,380,'A'*16)
+    keys('end')
+    text('Seek past the gap in the final section',732,380,'E'*16)
+    keys('backspace','f5')
+    type_line('/mixed.txt')
+    keys('ret')
+    wait_for_copy('/MIXED.TXT', MIXED_DATA)
+    keys('f5')
+    type_line('/weavetree')
+    keys('ret')
+    wait_for_copy('/WEAVETREE/MIXED.TXT', MIXED_DATA)
+    wait_for_copy('/WEAVETREE/WEAVE.TXT', WEAVE_DATA)
+    keys('esc','delete','ret')
+    text('Interleaved image detached',344,636,'Image detached.','ade8f4')
+
+    attach('badweave')
+    text('Image with out-of-volume interleave mounted',344,636,'Image attached.','ade8f4')
+    keys('ret')
+    ui.browse(1)
+    text('Interleave outside declared volume is rejected',332,607,'Could not read this path.','ade8f4')
+    keys('esc','delete','ret')
+    text('Image with invalid interleave detached',344,636,'Image detached.','ade8f4')
+
     attach('badchain')
     text('Malformed directory image mounted',344,636,'Image attached.','ade8f4')
     keys('ret')
@@ -403,7 +498,7 @@ def check_iso(art, disk):
     text('Files hands the ISO to Disk images',344,536,'Absolute path to a RAW or ISO image','ade8f4')
     keys('ret')
     text('Files association mounts the chosen ISO',344,636,'Image attached.','ade8f4')
-    print('PASS: ISO 9660/Joliet, multi-section seek and copy, invalid chains, Unicode folders, read-only and Files association')
+    print('PASS: ISO 9660/Joliet, interleaved and multi-section seek/copy, invalid chains, Unicode folders and read-only access')
 
 
 if __name__ == '__main__':

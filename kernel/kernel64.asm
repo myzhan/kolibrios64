@@ -368,6 +368,8 @@ include 'app/app.asm'
 
 if defined K64_RUNTIME
 include 'drivers/platform/acpi-power.inc'
+include 'cpu/smp.inc'
+include 'cpu/smp-user-probe.inc'
 include 'drivers/usb/xhci.asm'
 include 'drivers/usb/xhci-data.inc'
 end if

@@ -45,7 +45,7 @@ IDENTITY_MAP_2M_TABLES = IDENTITY_MAP_2M_PAGES/512
 
 ; Kernel image and its stack are mapped with 4 KiB pages taken from a fixed
 ; pool, so the number of mappable pages is bounded and never wraps a P1 table.
-P1_POOL_PAGES = 16
+P1_POOL_PAGES = K64_BOOT_IMAGE_MAX/(512*PAGE_SIZE)
 MAX_KERNEL_IMAGE_PAGES = P1_POOL_PAGES*512
 MAX_KERNEL_FILE_SIZE   = MAX_KERNEL_IMAGE_PAGES*PAGE_SIZE
 

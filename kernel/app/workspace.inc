@@ -75,6 +75,16 @@ app_h_workspace:
 app_region_release:
         app_enter
         mov     r12d,ecx
+        xor     ebx,ebx                ; ordinary regions have no cached prefix
+        jmp     app_region_release_frames
+
+; RDI = library base, RSI = library page count followed by RX page count.
+app_region_release_library:
+        app_enter
+        xor     r12d,r12d
+        mov     ebx,[rsi+APP_LIBRARY_RX_PAGES-APP_LIBRARY_PAGES]
+
+app_region_release_frames:
 .next:
         mov     eax,[rsi]
         cmp     eax,r12d
@@ -91,7 +101,13 @@ app_region_release:
         mov     rdx,r14
         call    app_futex_cancel_page
         mov     rcx,r15
+        cmp     [rsi],ebx
+        jae     .free_private
+        call    app_library_cache_release
+        jmp     .released
+.free_private:
         call    pmm_free_page
+.released:
         test    eax,eax
         jnz     .out
         jmp     .next

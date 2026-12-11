@@ -2,6 +2,7 @@
 ; The BDL and its 32 buffers use kernel-owned low physical pages. A busy
 ; descriptor cannot be reused until CIV advances or the last buffer drains.
 include 'ich-ac97.inc'
+include 'sis-ac97.inc'
 AC97_SLOTS = 32
 AC97_BUF_BYTES = 4096
 ac97_init:
@@ -16,6 +17,9 @@ ac97_init:
         jz      .absent
         lea     r12d,[rdx+1]
         mov     ebx,r8d
+        cmp     eax,AC97_SIS_7012
+        sete    [ac97_sis]
+        je      .ports
         lea     rdi,[ac97_io_ids]
         mov     ecx,(ac97_io_ids.end-ac97_io_ids)/4
         repne scasd
@@ -58,7 +62,12 @@ ac97_init:
         jz      .scan
         and     eax,-4
         jz      .scan
-        cmp     eax,0ffc0h
+        mov     ecx,0ffc0h
+        cmp     byte [ac97_sis],0
+        je      .bus_range
+        mov     ecx,0ffb0h              ; SiS output gate occupies offset 4Ch
+.bus_range:
+        cmp     eax,ecx
         ja      .scan
         mov     [ac97_bus],rax
         mov     r15d,405h
@@ -71,6 +80,8 @@ ac97_init:
         or      eax,r15d                  ; decoding + bus master, polled INTx
         mov     edx,eax
         call    pci_cfg_write
+        cmp     byte [ac97_sis],0
+        jne     .sis_codec
         mov     rdx,[ac97_bus]
         add     rdx,2ch
         ac97_in  eax
@@ -94,6 +105,12 @@ ac97_init:
         ac97_out ax                     ; master volume unmuted
         add     rdx,16h
         ac97_out ax                     ; front PCM volume unmuted
+        jmp     .codec_ready
+.sis_codec:
+        call    ac97_sis_init_codec
+        test    eax,eax
+        jnz     .codec_error
+.codec_ready:
         xor     ebx,ebx
 .alloc:
         call    pmm_alloc_page
@@ -123,6 +140,9 @@ ac97_init:
         call    pmm_free_page
         jmp     .unwind
 .nomem: mov     esi,APP_ENOMEM
+        jmp     .rollback
+.codec_error:
+        mov     esi,eax
 .rollback:
         lea     ecx,[rbp+4]
         mov     edx,r14d
@@ -151,11 +171,13 @@ ac97_pending:
         cmp     qword [ac97_owner],0
         je      .idle
         mov     rdx,[ac97_bus]
-        add     rdx,16h
+        movzx   eax,[ac97_sis]
+        lea     rdx,[rdx+rax*2+16h]
         ac97_in  ax
         test    al,1
         jnz     .drained
-        sub     rdx,2
+        mov     rdx,[ac97_bus]
+        add     rdx,14h
         ac97_in  al
         movzx   edx,al
         mov     eax,[ac97_next]
@@ -163,7 +185,8 @@ ac97_pending:
         and     eax,31
         ret
 .drained:
-        add     rdx,5
+        mov     rdx,[ac97_bus]
+        add     rdx,1bh
         xor     eax,eax
         ac97_out al
         mov     qword [ac97_owner],0
@@ -205,6 +228,9 @@ ac97_write:
         jnz     .expand
         add     ecx,ecx
 .publish:
+        movzx   eax,[ac97_sis]
+        inc     eax
+        imul    ecx,eax                  ; SiS measures descriptors in bytes
         mov     rax,[ac97_pages]
         mov     [rax+rbx*8+4],ecx
         mfence

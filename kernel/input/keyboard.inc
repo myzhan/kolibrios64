@@ -69,9 +69,16 @@ input_keyboard_irq:
 if defined K64_RUNTIME
         cmp     r9d, 0x45
         jne     .not_num
+        cmp     byte [desktop_hotkey_down+0x45],0
+        jne     .store
         xor     r11, INPUT_MOD_NUM
         jmp     .mod_done
 .not_num:
+        cmp     r9d, 0x46
+        jne     .not_scroll
+        xor     r11, INPUT_MOD_SCROLL
+        jmp     .mod_done
+.not_scroll:
 end if
         cmp     r9d, INPUT_SC_CAPS
         je      .caps
@@ -94,6 +101,9 @@ end if
         jmp     .key
 .caps:
         xor     r11, INPUT_MOD_CAPS     ; toggle on make only
+if defined K64_RUNTIME
+        mov     byte [app_window_dirty],1
+end if
         jmp     .mod_done
 .set_lshift:
         or      r11, INPUT_MOD_LSHIFT
@@ -125,6 +135,11 @@ end if
         test    r9d, INPUT_SCANCODE_BREAK
         jnz     .store                  ; break: ascii 0, raw keeps 0x80
         ; make: translate through the active map
+if defined K64_RUNTIME
+        mov     r11,[input_kbd_mods]
+        call    input_translate_layout
+        jmp     .store
+else
         lea     rax, [input_keymap]
         mov     r11, [input_kbd_mods]
         test    r11, INPUT_MOD_LSHIFT or INPUT_MOD_RSHIFT
@@ -141,6 +156,7 @@ end if
         cmp     eax, 25
         ja      .store
         xor     r8d, 0x20
+end if
 .store:
 if defined K64_RUNTIME
         inc     qword [input_activity_sequence]
@@ -217,4 +233,137 @@ if input_keymap_end - input_keymap <> 128
 end if
 if input_keymap_shift_end - input_keymap_shift <> 128
         err 'the en_US shift map must stay 128 bytes'
+end if
+
+if defined K64_RUNTIME
+include '../../user/common/keyboard-layout.inc'
+; R9D = plain Set 1 make code, R11D = effective modifiers, R8D = OEM byte.
+; Stock layouts replace printable keyboard rows. Control keys and the
+; keypad retain their native event contract, including zero for function keys.
+input_translate_layout:
+        mov     edx,[input_keymap_overrides]
+        test    edx,edx
+        jz      .stock
+        test    r11d,INPUT_MOD_ALT
+        jnz     .alt_selected
+        test    dword [desktop_hotkey_mods],32
+        jnz     .alt_selected
+.custom_pair:
+        xor     ecx,ecx
+        test    r11d,INPUT_MOD_LSHIFT or INPUT_MOD_RSHIFT
+        setnz   cl
+        test    r11d,INPUT_MOD_CAPS
+        jz      .custom_selected
+        xor     ecx,1
+.custom_selected:
+        bt      edx,ecx
+        jnc     .stock
+        shl     ecx,7
+        lea     rax,[input_custom_keymaps+rcx]
+        movzx   r8d,byte [rax+r9]
+        test    ecx,ecx
+        jnz     .done
+        test    dword [desktop_hotkey_mods],12 ; either Ctrl
+        jz      .done
+        sub     r8b,0x60
+        ret
+.alt_selected:
+        test    edx,1 shl (KEYBOARD_MAP_ALT-1)
+        jz      .stock
+        movzx   r8d,byte [input_custom_keymaps+r9+2*KEYBOARD_MAP_BYTES]
+        ret
+.stock:
+        mov     edx,[desktop_keyboard_layout]
+        test    edx,edx
+        jnz     .stock_printable
+        cmp     byte [input_custom_stock_loaded],0
+        je      .english
+.stock_printable:
+        cmp     r9d,0x02
+        jb      .english
+        cmp     r9d,0x0d
+        jbe     .mapped
+        cmp     r9d,0x10
+        jb      .english
+        cmp     r9d,0x1b
+        jbe     .mapped
+        cmp     r9d,0x1e
+        jb      .english
+        cmp     r9d,0x35
+        ja      .english
+        cmp     r9d,0x2a
+        je      .english
+.mapped:
+        imul    edx,KEYBOARD_LAYOUT_BYTES
+        mov     rax,[input_stock_keymaps_active]
+        add     rax,rdx
+        test    r11d,INPUT_MOD_ALT
+        jnz     .alternate
+        test    dword [desktop_hotkey_mods],32  ; right Alt / AltGr
+        jz      .pair
+.alternate:
+        movzx   r8d,byte [rax+r9+256]
+        test    r8d,r8d
+        jnz     .done
+.pair:
+        movzx   r8d,byte [rax+r9]
+        movzx   edx,byte [rax+r9+128]
+        xor     ecx,ecx
+        test    r11d,INPUT_MOD_LSHIFT or INPUT_MOD_RSHIFT
+        setnz   cl
+        test    r11d,INPUT_MOD_CAPS
+        jz      .choose
+        ; Caps affects letters. Compare the two OEM table entries so
+        ; booleans on punctuation and keypad events stay unaffected.
+        lea     eax,[r8d-'a']
+        cmp     eax,25
+        ja      .cyrillic
+        lea     eax,[r8d-32]
+        jmp     .case_pair
+.cyrillic:
+        lea     eax,[r8d-0xa0]
+        cmp     eax,15
+        jbe     .lower_first
+        lea     eax,[r8d-0xe0]
+        cmp     eax,15
+        jbe     .lower_last
+        lea     eax,[r8d-0xf1]
+        cmp     eax,6
+        ja      .choose
+        test    r8b,1
+        jz      .choose
+        lea     eax,[r8d-1]
+        jmp     .case_pair
+.lower_first:
+        lea     eax,[r8d-0x20]
+        jmp     .case_pair
+.lower_last:
+        lea     eax,[r8d-0x50]
+.case_pair:
+        cmp     eax,edx
+        jne     .choose
+        xor     ecx,1
+.choose:
+        test    ecx,ecx
+        cmovnz  r8d,edx
+.done:
+        ret
+.english:
+        lea     rax,[input_keymap]
+        lea     rdx,[input_keymap_shift]
+        test    r11d,INPUT_MOD_LSHIFT or INPUT_MOD_RSHIFT
+        cmovnz  rax,rdx
+        movzx   r8d,byte [rax+r9]
+        test    r11d,INPUT_MOD_CAPS
+        jz      .done
+        mov     eax,r8d
+        or      eax,0x20
+        sub     eax,'a'
+        cmp     eax,25
+        ja      .done
+        xor     r8d,0x20
+        ret
+
+input_stock_keymaps file '../desktop/assets/classic-keymaps.raw'
+assert $-input_stock_keymaps = KEYBOARD_STOCK_BYTES
 end if

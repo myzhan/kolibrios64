@@ -2,7 +2,9 @@
 SYSTEM_NET_INFO = 18           ; RSI = writable NET_INFO_SIZE record
 SYSTEM_NET_PING = 19           ; RSI = four IPv4 octets, first in low byte
 SYSTEM_NET_RESULT = 20         ; RAX result, RDX round-trip ticks on reply
-NET_INFO_FLAGS = 0             ; qword bit 0 marks a ready device
+NET_INFO_FLAGS = 0             ; qword flags
+NET_FLAG_READY = 1             ; an interface is available
+NET_FLAG_LINK_DOWN = 2         ; an attached interface reported loss of carrier
 NET_INFO_MAC = 8               ; six wire-order bytes
 NET_INFO_IPV4 = 16             ; four wire-order bytes
 NET_INFO_DRIVER = 20           ; dword in the existing record padding
@@ -17,6 +19,23 @@ NET_CARD_RTL8139_CP = 8
 NET_CARD_RTL8169 = 9
 NET_CARD_I82574 = 10
 NET_CARD_I82576 = 11
+NET_CARD_USB_ECM = 12
+NET_CARD_USB_RNDIS = 13
+NET_CARD_USB_NCM = 14
+NET_CARD_RHINE = 15
+NET_CARD_R6040 = 16
+NET_CARD_MTD80X = 17
+NET_CARD_SIS900 = 18
+NET_CARD_RTL8168 = 19
+NET_CARD_RTL810X = 20
+NET_CARD_3C59X = 21
+NET_CARD_3C59X_VORTEX = 22
+NET_CARD_DEC21040 = 23
+NET_CARD_DEC21041 = 24
+NET_CARD_DEC21140 = 25
+NET_CARD_I82542 = 26
+NET_CARD_I8254X_FIBER = 27
+NET_CARD_I218 = 28
 NET_INFO_RX = 24               ; qword count of received Ethernet frames
 NET_INFO_TX = 32               ; qword count of transmitted Ethernet frames
 NET_INFO_SIZE = 40

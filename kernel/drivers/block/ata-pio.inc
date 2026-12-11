@@ -7,6 +7,7 @@ ata_find:
         blk_enter
         mov     rbp, rcx
         mov     [rsp + 32], edx
+        mov     dword [rsp + 36],-1    ; IDE controller ordinal
         xor     r12d, r12d
 .scan:
         mov     ecx, r12d
@@ -25,6 +26,7 @@ ata_find:
         call    pci_cfg_read
         test    al, 1                   ; firmware assigned and enabled port I/O
         jz      .scan
+        inc     dword [rsp + 36]
         shr     r13d, 8
         xor     r14d, r14d
 .channel:
@@ -114,6 +116,13 @@ ata_find:
         jb      .channel
         jmp     .scan
 .found:
+        mov     eax,[rsp+36]
+        shl     eax,2
+        lea     eax,[rax+r14*2]
+        mov     edx,r15d
+        shr     edx,4
+        add     eax,edx
+        mov     [ata_legacy_index],eax
         mov     [ata_pci], ebx
         mov     edx,r14d
         call    ata_dma_probe

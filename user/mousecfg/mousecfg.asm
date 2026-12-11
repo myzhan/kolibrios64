@@ -1,6 +1,6 @@
 ; Native port of Mouse Configuration Utility 1.71, including its indexed artwork.
 WINDOW_CLIENT_WIDTH=450
-WINDOW_CLIENT_HEIGHT=338
+WINDOW_CLIENT_HEIGHT=365
 DEMO_X=430
 DEMO_Y=150
 include '../common/rgb-demo.inc'
@@ -9,7 +9,7 @@ WORK=0xddd7cf
 FIELD=0xf0f2f3
 INI_CAP=16384
 virtual at RGB_DATA_END
-values rd 6
+values rd POINTER_SETTING_COUNT
 held rd 1
 wheel_until rq 1
 message rq 1
@@ -28,7 +28,7 @@ main:
         lea     rdi,[values]
         mov     [rdi+rbx*4],eax
         inc     ebx
-        cmp     ebx,6
+        cmp     ebx,POINTER_SETTING_COUNT
         jb      .read
 paint:
         call    draw_panel
@@ -43,13 +43,16 @@ wait_events:
 .timer:
         mov     esi,4
 .wait:
-        mov     edi,EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL
+        mov     edi,EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL
         mov     eax,SYS_WAIT_EVENT
         syscall
-        test    eax,EVENT_SCROLL
+        test    eax,EVENT_SCROLL or EVENT_HSCROLL
         jz      .expiry
         lea     rbx,[rdx+10]
         mov     edi,SYSTEM_POINTER_SCROLL
+        mov     ecx,SYSTEM_POINTER_HSCROLL
+        test    eax,EVENT_SCROLL
+        cmovz   edi,ecx
         mov     eax,SYS_SYSTEM
         syscall
         movzx   edi,dx
@@ -81,6 +84,9 @@ wait_events:
         je      toggle
         mov     ebx,POINTER_SERIAL
         cmp     dl,0x3c
+        je      toggle
+        mov     ebx,POINTER_PS2_LEGACY_WHEELS
+        cmp     dl,0x3d
         je      toggle
         jmp     wait_events
 .poll:
@@ -149,7 +155,7 @@ wait_events:
         jmp     change
 .boxes:
         sub     eax,256
-        cmp     eax,68
+        cmp     eax,27*CHECK_COUNT
         jae     wait_events
         cmp     edi,17
         jb      wait_events
@@ -273,7 +279,8 @@ include '../common/fileio.inc'
 include '../common/ini.inc'
 include '../common/ini-edit.inc'
 include '../common/mouse-ini.inc'
-check_order db POINTER_NUMPAD,POINTER_SERIAL,POINTER_WRAP
+check_order db POINTER_NUMPAD,POINTER_SERIAL,POINTER_WRAP,POINTER_PS2_LEGACY_WHEELS
+CHECK_COUNT = $-check_order
 config_path db '/SETTINGS/SYSTEM.INI',0
 caption db 'Mouse testing and configuration'
 .end:

@@ -3,36 +3,46 @@
 pointer_offset:
         movzx   ecx, ax
         shr     eax, 16
-        mov     edx, [page_row]
         sub     eax, EDIT_Y
+        mov     esi, [visible_rows]
+        imul    esi, [line_height]
         cmp     byte [dragging], 0
         jne     .clamp_row
-        cmp     eax, ROWS * LINE_H
+        cmp     eax, esi
         jae     .outside
         cmp     ecx, 8
         jb      .outside
         cmp     ecx, 632
         jae     .outside
 .clamp_row:
-        xor     esi, esi
+        xor     edx, edx
         test    eax, eax
-        cmovs   eax, esi
-        mov     esi, ROWS * LINE_H - 1
+        cmovs   eax, edx
+        dec     esi
         cmp     eax, esi
         cmova   eax, esi
-        shr     eax, 4
-        add     eax, edx
+        div     dword [line_height]
+        add     eax, [page_row]
         mov     edx, [row_count]
         dec     edx
         cmp     eax, edx
         cmova   eax, edx
+        mov     r9d, eax
         xor     edx, edx
-        sub     ecx, EDIT_X - 4
+        mov     eax, [cell_width]
+        shr     eax, 1
+        lea     ecx, [ecx + eax - EDIT_X]
+        test    ecx, ecx
         cmovs   ecx, edx
-        shr     ecx, 3
+        mov     eax, ecx
+        div     dword [cell_width]
+        cmp     eax, [visible_cols]
+        cmova   eax, [visible_cols]
+        add     eax, [page_col]
         lea     rdx, [rows]
-        add     ecx, [rdx + rax*4]
-        mov     r8d, ecx
+        add     eax, [rdx + r9*4]
+        mov     r8d, eax
+        mov     eax, r9d
         call    row_end
         cmp     eax, r8d
         cmova   eax, r8d
@@ -56,6 +66,8 @@ selection_range:
 ; Commit only after the entire replacement is known to fit.
 replace_selection:
         call    selection_range
+; ECX and EDX may also designate an explicit range to replace.
+replace_range:
         mov     r8d, ecx
         mov     r9d, edx
         mov     r10d, [length]
@@ -67,6 +79,7 @@ replace_selection:
         mov     [length], eax
         mov     [cursor], r11d
         mov     [selection], r11d
+        mov     byte [reveal], 1
         mov     r11d, edi
         mov     byte [dirty], 1
         mov     qword [message], 0
@@ -90,6 +103,58 @@ replace_selection:
 .full:
         stc
         ret
+
+previous_word:
+        mov     edx, [cursor]
+        lea     rsi, [buffer]
+.skip:
+        test    edx, edx
+        jz      .done
+        dec     edx
+        call    word_separator
+        je      .skip
+.word:
+        test    edx, edx
+        jz      .done
+        dec     edx
+        call    word_separator
+        jne     .word
+        inc     edx
+.done:
+        mov     eax, edx
+        ret
+
+next_word:
+        mov     edx, [cursor]
+        lea     rsi, [buffer]
+.word:
+        cmp     edx, [length]
+        jae     .done
+        call    word_separator
+        je      .skip
+        inc     edx
+        jmp     .word
+.skip:
+        inc     edx
+        cmp     edx, [length]
+        jae     .done
+        call    word_separator
+        je      .skip
+.done:
+        mov     eax, edx
+        ret
+
+; ZF set for the original code punctuation and physical line separators.
+; OEM letters, including CP866 bytes, stay part of a word.
+word_separator:
+        mov     al, [rsi + rdx]
+        lea     rdi, [word_delimiters]
+        mov     ecx, word_delimiters.end - word_delimiters
+        repne   scasb
+        ret
+
+word_delimiters db ' .;?%"#&*\:/<>|{}()[]=+-,', 39, 9, 10
+.end:
 
 copy_selection:
         call    selection_range
@@ -204,6 +269,7 @@ select_match:
         mov     [selection], eax
         add     eax, [search_length]
         mov     [cursor], eax
+        mov     byte [reveal], 1
         ret
 
 ; Try candidate starts from the caret through EOF, then wrap once.

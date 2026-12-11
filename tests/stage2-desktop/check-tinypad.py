@@ -18,6 +18,7 @@ def check(art, disk):
             ui.key(key)
 
     def path(name):
+        ui.key('alt-1')
         keys(*({'/': 'slash', '.': 'dot'}.get(char, char) for char in name), 'ret')
 
     def see(label, x, y, text, fg='ade8f4', bg='182532', height=16):

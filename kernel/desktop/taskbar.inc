@@ -210,9 +210,7 @@ desktop_show:
         mov     qword [input_mouse_y], DESKTOP_CURSOR_Y0
         mov     qword [desktop_cursor_x], DESKTOP_CURSOR_X0
         mov     qword [desktop_cursor_y], DESKTOP_CURSOR_Y0
-        mov     ecx, DESKTOP_CURSOR_X0
-        mov     edx, DESKTOP_CURSOR_Y0
-        call    desktop_cursor_place
+        call    app_window_place_pointer
 .out:
         desktop_leave
         ret

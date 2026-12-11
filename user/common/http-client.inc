@@ -185,6 +185,10 @@ parse_url:
 begin_download:
         mov     dword [redirects], 0
 start_http_request:
+if defined HTTP_CAPTURE_CONTENT_TYPE
+        mov     byte [http_text_plain],0
+        mov     byte [http_content_type],0
+end if
         mov     byte [location], 0
         mov     byte [content_name], 0
         mov     qword [total_read], 0

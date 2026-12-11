@@ -255,11 +255,11 @@ PPM_ECHO_PROBES = (
 PPM_FINAL_PROBES = (
     (557, 411, 0x000000),               # sprite row 0 col 0 outline
     (560, 416, 0xFFFFFF),               # sprite row 5 col 3 white fill
-    (562, 416, 0xFFFFFF),               # sprite row 5 col 5 white fill
+    (562, 416, 0xC0C0C0),               # sprite row 5 col 5 light gray
     (568, 411, WALLPAPER_BAND),         # sprite row 0 col 11 transparent
     (517, 387, WALLPAPER_BG),           # old outline pixel restored
     (520, 392, WALLPAPER_BG),           # old white fill pixel restored
-    (528, 397, WALLPAPER_BG),           # old row 10 outline pixel restored
+    (527, 397, WALLPAPER_BG),           # old row 10 outline pixel restored
 )
 
 
@@ -1169,7 +1169,7 @@ def collect_blk_evidence(args, art, counter_addrs):
     return ev
 
 
-def gdb_read_bytes(port, addr, size, chunk=4096):
+def gdb_read_bytes(port, addr, size, chunk=1024):
     """Read `size` guest bytes as a bytes object, chunked so every 'm'
     reply stays well under the QEMU gdbstub packet buffer (the 9216
     byte BIG.BIN buffer would otherwise overflow a single reply)."""
@@ -2626,13 +2626,19 @@ def judge(serial, debug, counters, early_exit, gui_mode="ok", ppm=None,
 def qemu_argv(args, art, esp, *, boot_drive=None):
     # the kernel needs long mode, NX and POPCNT; bare "qemu64" has no
     # POPCNT and the MM module would take #UD, hence the +popcnt default
+    cpus = getattr(args, "smp", 1)
+    cpu = args.cpu
+    if cpus > 255 and cpu == "qemu64,+popcnt":
+        cpu += ",+x2apic,enforce=on"
     argv = [args.qemu,
             "-accel", "tcg",
             "-m", str(args.mem),
-            "-cpu", args.cpu,
-            "-smp", "1",
+            "-cpu", cpu,
+            "-smp", str(cpus),
             "-bios", os.path.join(REPO, "OVMF.fd"),
             "-drive", boot_drive or esp_drive(esp)]
+    if cpus > 255:
+        argv.extend(["-machine", "q35"])
     if args.disk is not None:
         argv.extend(["-drive", f"if=none,id=blk0,file={args.disk},format=raw",
                      "-device", "virtio-blk-pci-transitional,drive=blk0"])
@@ -3382,6 +3388,8 @@ def main():
                     help="artifact directory (default: "
                          "build/qemu-debug/<timestamp>-<pid>)")
     ap.add_argument("--qemu", default="qemu-system-x86_64")
+    ap.add_argument("--smp", type=int, default=1, metavar="CPUS",
+                    help="number of x86-64 virtual CPUs (default 1)")
     ap.add_argument("--cpu", default="qemu64,+popcnt",
                     help="QEMU -cpu model (default qemu64,+popcnt: the "
                          "kernel needs long mode, NX and POPCNT)")
@@ -3433,6 +3441,8 @@ def main():
                          "game2/exit2.ppm and assert the relaunch (runs 3 "
                          "/ exits 3, pixel-identical exit frames)")
     args = ap.parse_args()
+    if args.smp < 1:
+        ap.error("--smp must be positive")
     if args.mem is None:
         args.mem = 256 if args.desktop else 128
     if args.network and not args.desktop:

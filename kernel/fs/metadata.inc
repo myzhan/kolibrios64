@@ -1,16 +1,26 @@
 include '../../user/common/file-info.inc'
 
-; RCX is the local path, RDX receives a native FAT32 metadata record.
+; RCX is the local path, RDX receives a native file metadata record.
 fs_get_file_info:
         fs_enter
         mov     rbx,rdx
         call    fs_resolve
         test    eax,eax
         jnz     .out
+        cmp     dword [fs_ext_inodes],0
+        je      .other_format
+        call    fs_ext_inode_times
+        jmp     .record
+.other_format:
+        cmp     dword [fs_exfat_active],0
+        jne     .record
+        cmp     dword [fs_ntfs_active],0
+        jne     .record
         cmp     dword [fs_iso_blocks],0
         jne     .unsupported
         cmp     qword [fs_entry_lba],0
         je      .unsupported
+.record:
         movzx   eax,byte [fs_ent_buf+11]
         mov     [rbx+FILE_INFO_ATTRIBUTES],eax
         mov     eax,[fs_ent_buf+14]
@@ -51,6 +61,16 @@ fs_set_file_info:
         cmp     byte [r12+FILE_INFO_CREATE_FRACTION],199
         ja      .invalid
 .lookup:
+        cmp     dword [fs_ntfs_active],0
+        je      .other_format
+        call    fs_ntfs_set_info
+        jmp     .out
+.other_format:
+        cmp     dword [fs_exfat_active],0
+        je      .fat_lookup
+        call    fs_exfat_set_info
+        jmp     .out
+.fat_lookup:
         call    fs_write_find
         test    eax,eax
         jnz     .out

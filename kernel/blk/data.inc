@@ -80,7 +80,7 @@ virtual at 0
         image_sectors  dq ?
         image_parts    dd ?
         image_ro       db ?
-        image_name     rb 128
+        image_name     rb FS_PATH_MAX
         align 8
         IMAGE_DISK_BYTES = $
 end virtual

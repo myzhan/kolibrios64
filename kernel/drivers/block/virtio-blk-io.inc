@@ -19,6 +19,8 @@
 
 if defined K64_RUNTIME
 ; RDX points to a 20-byte kernel output buffer.
+VIRTIO_BLK_F_FLUSH = 1 shl 9
+VIRTIO_BLK_T_FLUSH = 4
 VIRTIO_BLK_T_GET_ID = 8
 VIRTIO_BLK_ID_BYTES = 20
 
@@ -27,6 +29,18 @@ blk_get_id:
         mov     r8d, 1
         mov     r9d, VIRTIO_BLK_T_GET_ID
         jmp     blk_virtio_transfer
+
+blk_virtio_flush:
+        test    dword [blk_virtio_features],VIRTIO_BLK_F_FLUSH
+        jz      .unsupported
+        xor     ecx,ecx
+        xor     edx,edx
+        mov     r8d,1
+        mov     r9d,VIRTIO_BLK_T_FLUSH
+        jmp     blk_virtio_transfer
+.unsupported:
+        mov     eax,BLK_ENOTSUP
+        ret
 
 blk_virtio_write:
         cmp     byte [blk_readonly], 0
@@ -50,6 +64,10 @@ end if
         cld
         cmp     qword [blk_ready], 0
         je      .notready
+if defined K64_RUNTIME
+        cmp     r9d,VIRTIO_BLK_T_FLUSH
+        je      .prepare
+end if
         test    r8, r8
         jz      .einval
         test    rdx, rdx
@@ -60,6 +78,7 @@ end if
         cmp     rax, [blk_capacity]
         ja      .erange
 
+.prepare:
         mov     r13, rcx                ; current LBA
         mov     r14, r8                 ; sectors left
         mov     r15, rdx                ; caller cursor
@@ -113,6 +132,14 @@ end if
         mov     dword [rsi + 8], BLK_HEADER_SIZE
         mov     word [rsi + 12], BLK_DESC_F_NEXT
         mov     word [rsi + 14], BLK_DESC_DATA
+if defined K64_RUNTIME
+        cmp     dword [rsp+32],VIRTIO_BLK_T_FLUSH
+        jne     .data_descriptor
+        mov     word [rsi+14],BLK_DESC_STATUS
+        mov     dword [rsi+24],0
+        jmp     .status_descriptor
+.data_descriptor:
+end if
         ; desc 1: the bounce page, device writable, chains to status
         mov     rax, [blk_dma_phys]
         mov     [rsi + 16], rax
@@ -223,6 +250,8 @@ end if
 if defined K64_RUNTIME
         cmp     dword [rsp + 32], BLK_T_OUT
         je      .advance
+        cmp     dword [rsp + 32], VIRTIO_BLK_T_FLUSH
+        je      .success
 end if
 
         ; copy the bounce page into the caller buffer, DF = 0

@@ -59,8 +59,9 @@ blk_modern_init:
         mov     dword [r13 + VIRTIO_PCI_DRIVER_FEATURE], 1
         mov     dword [r13 + VIRTIO_PCI_DEVICE_FEATURE_SELECT], 0
         mov     eax, [r13 + VIRTIO_PCI_DEVICE_FEATURE]
-        and     eax, VIRTIO_BLK_F_RO
-        mov     [blk_readonly], al
+        and     eax,VIRTIO_BLK_F_RO or VIRTIO_BLK_F_FLUSH
+        mov     [blk_readonly],al
+        mov     [blk_virtio_features],eax
         mov     dword [r13 + VIRTIO_PCI_DRIVER_FEATURE_SELECT], 0
         mov     [r13 + VIRTIO_PCI_DRIVER_FEATURE], eax
         mov     byte [r13 + VIRTIO_PCI_DEVICE_STATUS], BLK_STATUS_ACK or BLK_STATUS_DRIVER or VIRTIO_PCI_STATUS_FEATURES_OK

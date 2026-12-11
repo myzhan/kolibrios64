@@ -15,12 +15,38 @@ gif_trans       rd 1
 gif_delay       rd 1
 gif_disposal    db 1
 gif_interlace   db 1
+if defined GIF_STILL_IMAGE
+gif_indices     rq 1
+else
 gif_indices     rb GIF_MAX_PIXELS
+end if
 end macro
 
+if ~ defined GIF_STILL_IMAGE
 ; The first frame is decoded into staging before replacing an open image.
 ; RSI header, RAX number of buffered header bytes.
 parse_gif:
+        call    gif_decode_first
+        test    eax,eax
+        jnz     gif_bad
+        cmp     dword [gif_trans], -1
+        je      .workspace
+        mov     dword [rbp + image_gif_bg], 0
+.workspace:
+        mov     esi, [rbp + image_gif_bytes]
+        add     esi, esi
+        mov     edi, SYSTEM_WORKSPACE
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax
+        js      gif_bad
+        mov     [gif_canvas], rax
+        xor     eax, eax
+        ret
+end if
+
+; Decode the first graphic using the caller's input and palette workspace.
+gif_decode_first:
         cmp     rax, 13
         jb      gif_bad
         cmp     word [rsi + 4], '7a'
@@ -75,18 +101,6 @@ parse_gif:
         call    gif_read_frame
         cmp     eax, 1
         jne     gif_bad
-        cmp     dword [gif_trans], -1
-        je      .workspace
-        mov     dword [rbp + image_gif_bg], 0
-.workspace:
-        mov     esi, [rbp + image_gif_bytes]
-        add     esi, esi
-        mov     edi, SYSTEM_WORKSPACE
-        mov     eax, SYS_SYSTEM
-        syscall
-        test    rax, rax
-        js      gif_bad
-        mov     [gif_canvas], rax
         xor     eax, eax
         ret
 
@@ -344,6 +358,7 @@ gif_skip_bytes:
         pop     rbx
         ret
 
+if ~ defined GIF_STILL_IMAGE
 gif_install:
         mov     rdi, [gif_canvas]
         mov     ecx, [rbp + image_width]
@@ -417,6 +432,7 @@ gif_dispose_frame:
         loop    .row
 .done:
         ret
+end if
 
 gif_fill_pixels:
         mov     r8d, eax
@@ -428,6 +444,7 @@ gif_fill_pixels:
         loop    .pixel
         ret
 
+if ~ defined GIF_STILL_IMAGE
 gif_draw_frame:
         mov     al, [gif_disposal]
         mov     [rbp + image_gif_disposal], al
@@ -450,7 +467,13 @@ gif_draw_frame:
         mov     [rbp + image_gif_delay], eax
         mov     qword [gif_deadline], 0
         mov     dword [cache_y], -1
+end if
+gif_render_frame:
+if defined GIF_STILL_IMAGE
+        mov     rsi,[gif_indices]
+else
         lea     rsi, [gif_indices]
+end if
         mov     rbx, [gif_active]
         xor     r14d, r14d
         xor     r15d, r15d
@@ -499,6 +522,7 @@ gif_draw_frame:
 .done:
         ret
 
+if ~ defined GIF_STILL_IMAGE
 gif_scanline:
         mov     [cache_y], eax
         imul    eax, [rbp + image_stride]
@@ -509,6 +533,7 @@ gif_scanline:
         rep movsb
         xor     eax, eax
         ret
+end if
 
 gif_steps  db 8, 8, 4, 2
 gif_starts db 0, 4, 2, 1

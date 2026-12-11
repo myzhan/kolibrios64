@@ -21,43 +21,43 @@ classic_shortcuts:
         dq classic_shortcut_7
         dw 956, 0, 85, 0
         dq classic_shortcut_8
-        dw 888, 604, 76, 0
+        dw 888, 604, 76, 1
         dq classic_shortcut_9
-        dw 956, 672, 59, 0
+        dw 956, 672, 59, 1
         dq classic_shortcut_10
-        dw 888, 672, 79, 0
+        dw 888, 672, 79, 1
         dq classic_shortcut_11
-        dw 956, 604, 77, 0
+        dw 956, 604, 77, 1
         dq classic_shortcut_12
-        dw 820, 672, 60, 0
+        dw 820, 672, 60, 1
         dq classic_shortcut_13
-        dw 956, 536, 54, 0
+        dw 956, 536, 54, 1
         dq classic_shortcut_14
         dw 956, 68, 72, 0
         dq classic_shortcut_15
-        dw 888, 0, 35, 0
+        dw 888, 0, 102, 0
         dq classic_shortcut_16
         dw 888, 136, 20, 0
         dq classic_shortcut_17
         dw 820, 0, 0, 0
         dq classic_shortcut_18
-        dw 0, 604, 67, 0
+        dw 0, 604, 67, 1
         dq classic_shortcut_19
-        dw 0, 672, 63, 0
+        dw 0, 672, 63, 1
         dq classic_shortcut_20
-        dw 68, 672, 61, 0
+        dw 68, 672, 61, 1
         dq classic_shortcut_21
-        dw 68, 604, 83, 0
+        dw 68, 604, 83, 1
         dq classic_shortcut_22
-        dw 888, 536, 78, 0
+        dw 888, 536, 78, 1
         dq classic_shortcut_23
-        dw 136, 672, 84, 0
+        dw 136, 672, 84, 1
         dq classic_shortcut_24
-        dw 136, 604, 56, 0
+        dw 136, 604, 56, 1
         dq classic_shortcut_25
         dw 888, 68, 87, 0
         dq classic_shortcut_26
-        dw 820, 604, 62, 0
+        dw 820, 604, 62, 1
         dq classic_shortcut_27
         dw 136, 136, 74, 0
         dq classic_shortcut_28
@@ -73,7 +73,7 @@ classic_shortcuts:
         dq classic_shortcut_33
         dw 204, 136, 0, 0
         dq classic_shortcut_34
-        dw 820, 536, 80, 0
+        dw 820, 536, 80, 1
         dq classic_shortcut_35
 classic_shortcut_0 db 75,70,77,50,0
 classic_shortcut_1 db 84,73,78,89,80,65,68,0
@@ -205,7 +205,7 @@ classic_item_2_6 db 87,97,118,101,100,32,97,114,101,97,0
 align 8
 classic_page_3:
         dq classic_item_3_0, 32, 6
-        dq classic_item_3_1, 0, 6
+        dq classic_item_3_1, 96, 6
         dq classic_item_3_2, 86, 38
         dq classic_item_3_3, 92, 38
         dq classic_item_3_4, 93, 40
@@ -220,10 +220,10 @@ classic_item_3_5 db 80,97,108,105,116,114,97,0
 classic_item_3_6 db 80,105,112,101,116,0
 align 8
 classic_page_4:
-        dq classic_item_4_0, 0, 53
+        dq classic_item_4_0, 101, 53
         dq classic_item_4_1, 95, 7
         dq classic_item_4_2, 53, 22
-        dq classic_item_4_3, 0, 11
+        dq classic_item_4_3, 103, 11
 classic_item_4_0 db 80,105,120,105,101,32,65,117,100,105,111,0
 classic_item_4_1 db 77,105,100,65,77,80,0
 classic_item_4_2 db 84,111,121,32,112,105,97,110,111,0
@@ -237,7 +237,7 @@ classic_page_5:
         dq classic_item_5_4, 35, 13
         dq classic_item_5_5, 85, 9
         dq classic_item_5_6, 21, 20
-        dq classic_item_5_7, 0, 52
+        dq classic_item_5_7, 97, 52
         dq classic_item_5_8, 9, 34
         dq classic_item_5_9, 28, 59
         dq classic_item_5_10, 12, 59
@@ -255,7 +255,7 @@ classic_item_5_10 db 75,101,121,32,83,67,65,78,45,99,111,100,101,115,0
 align 8
 classic_page_6:
         dq classic_item_6_0, 0, 24
-        dq classic_item_6_1, 0, 16
+        dq classic_item_6_1, 100, 16
         dq classic_item_6_2, 0, 23
         dq classic_item_6_3, 0, 23
         dq classic_item_6_4, 0, 23
@@ -299,7 +299,7 @@ classic_page_8:
         dq classic_item_8_2, 2, 64
         dq classic_item_8_3, 0, 20
         dq classic_item_8_4, 0, 65
-        dq classic_item_8_5, 0, 5
+        dq classic_item_8_5, 98, 5
 classic_item_8_0 db 69,111,108,105,116,101,0
 classic_item_8_1 db 75,70,77,50,0
 classic_item_8_2 db 75,70,65,82,0
@@ -349,7 +349,7 @@ classic_page_12:
         dq classic_item_12_4, 81, 24
         dq classic_item_12_5, 0, 24
         dq classic_item_12_6, 25, 24
-        dq classic_item_12_7, 0, 61
+        dq classic_item_12_7, 99, 61
         dq classic_item_12_8, 70, 33
         dq classic_item_12_9, 73, 33
         dq classic_item_12_10, 74, 12

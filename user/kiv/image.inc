@@ -36,6 +36,13 @@ open_image:
         cmp     rax, 3
         jl      .bad
         lea     rsi, [file_header]
+        push    rax
+        push    rsi
+        call    request_extension
+        cmp     edx,'.z80'
+        pop     rsi
+        pop     rax
+        je      .spectrum
         cmp     word [rsi], 'BM'
         jne     .anymap
         call    parse_bmp
@@ -43,6 +50,35 @@ open_image:
         jnz     .bad
         jmp     .raster_bounds
 .anymap:
+        cmp     word [rsi],0xd8ff
+        jne     .tiff
+        mov     dword [cache_y],-1
+        call    kiv_parse_jpeg
+        test    eax,eax
+        jnz     .bad
+        jmp     .install
+.tiff:
+        cmp     rax,8
+        jb      .gif
+        cmp     dword [rsi],0x002a4949
+        je      .decode_tiff
+        cmp     dword [rsi],0x2a004d4d
+        jne     .xcf
+.decode_tiff:
+        call    kiv_parse_tiff
+        test    eax,eax
+        jnz     .bad
+        jmp     .install
+.xcf:
+        cmp     dword [rsi],'gimp'
+        jne     .gif
+        cmp     dword [rsi+4],' xcf'
+        jne     .gif
+        call    kiv_parse_xcf
+        test    eax,eax
+        jnz     .bad
+        jmp     .install
+.gif:
         cmp     rax, 13
         jb      .check_png
         cmp     dword [rsi], 'GIF8'
@@ -88,6 +124,18 @@ open_image:
         jmp     .install
 .legacy:
         mov     dword [cache_y], -1
+        push    rax
+        push    rsi
+        call    request_extension
+        cmp     edx,'.xbm'
+        pop     rsi
+        pop     rax
+        jne     .pcx
+        call    kiv_parse_xbm
+        test    eax,eax
+        jnz     .bad
+        jmp     .install
+.pcx:
         cmp     byte [rsi], 0x0a
         jne     .check_icon
         cmp     byte [rsi + 1], 1       ; this value would be a TGA palette flag
@@ -132,18 +180,23 @@ open_image:
         call    parse_icon
         test    eax, eax
         jnz     .bad
+        jmp     .install
+.spectrum:
+        call    parse_spectrum
+        test    eax,eax
+        jnz     .bad
 .install:
-        mov     rsi,[rbp+image_png_pixels]
-        or      rsi,[kiv_png_bytes]
+        mov     rsi,[rbp+image_decoded_pixels]
+        or      rsi,[kiv_raster_bytes]
         jz      .close_old
         xor     esi,esi
-        cmp     qword [rbp+image_png_pixels],0
+        cmp     qword [rbp+image_decoded_pixels],0
         je      .trim
         mov     esi,[rbp+image_width]
         imul    esi,[rbp+image_height]
         shl     esi,2
 .trim:
-        mov     [kiv_png_bytes],rsi
+        mov     [kiv_raster_bytes],rsi
         mov     edi,SYSTEM_HEAP_RESIZE
         mov     eax,SYS_SYSTEM
         syscall
@@ -174,6 +227,7 @@ open_image:
         call    reset_view
         mov     qword [status_text], 0
         mov     qword [slide_deadline], 0
+        mov     qword [gif_deadline], 0
         cmp     byte [rbp + image_gif], 0
         je      .opened
         call    gif_install
@@ -205,7 +259,7 @@ kiv_parse_png:
         mov     ebx,[rbp+image_width]
         imul    ebx,[rbp+image_height]
         shl     ebx,2
-        mov     r13,[kiv_png_bytes]
+        mov     r13,[kiv_raster_bytes]
         lea     rsi,[r13+rbx]
         mov     edi,SYSTEM_HEAP_RESIZE
         mov     eax,SYS_SYSTEM
@@ -223,7 +277,7 @@ kiv_parse_png:
         mov     ecx,ebx
         shr     ecx,2
         rep movsd
-        mov     [rbp+image_png_pixels],r14
+        mov     [rbp+image_decoded_pixels],r14
         xor     eax,eax
         jmp     .out
 .rollback:
@@ -336,7 +390,9 @@ load_scanline:
         jne     icon_scanline
         cmp     byte [rbp + image_gif], 0
         jne     gif_scanline
-        cmp     qword [rbp+image_png_pixels],0
+        cmp     byte [rbp + image_spectrum],0
+        jne     spectrum_scanline
+        cmp     qword [rbp+image_decoded_pixels],0
         jne     .decoded
         cmp     byte [rbp + image_png], 0
         jne     png_scanline
@@ -377,7 +433,7 @@ load_scanline:
         mov     [cache_y],eax
         mov     ecx,[rbp+image_width]
         imul    eax,ecx
-        mov     rsi,[rbp+image_png_pixels]
+        mov     rsi,[rbp+image_decoded_pixels]
         lea     rsi,[rsi+rax*4]
         lea     rdi,[scanline]
         rep movsd
@@ -391,7 +447,9 @@ read_pixel:
         jne     read_pcx_pixel
         cmp     byte [rbp + image_tga], 0
         jne     read_tga_pixel
-        cmp     qword [rbp+image_png_pixels],0
+        cmp     byte [rbp + image_spectrum],0
+        jne     .bgrx
+        cmp     qword [rbp+image_decoded_pixels],0
         jne     .bgrx
         cmp     byte [rbp + image_png], 0
         jne     read_png_pixel

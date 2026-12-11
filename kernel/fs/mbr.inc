@@ -1,4 +1,4 @@
-; Walk primary records first, then logical FAT32 volumes in extended
+; Walk primary records first, then logical data volumes in extended
 ; partitions. Use the same walker for ATA discovery and real mounts.
 FS_MBR_TABLE_OFFSET = 446
 FS_MBR_RECORD_SIZE = 16
@@ -29,7 +29,7 @@ fs_mbr_scan:
         jz      .next
         test    ebx, ebx
         jnz     .extended
-        call    fs_mbr_is_fat32
+        call    fs_mbr_is_data
         jmp     .wanted
 .extended:
         call    fs_mbr_is_extended
@@ -103,11 +103,18 @@ fs_mbr_record:
         xor     eax, eax
         ret
 
-fs_mbr_is_fat32:
+fs_mbr_is_data:
+        cmp     eax,0x07                  ; IFS, including exFAT
+        je      .yes
+        cmp     eax,0x83                  ; Linux filesystem
+        je      .yes
         sub     eax, 0x0b
         cmp     eax, 1
         setbe   al
         movzx   eax, al
+        ret
+.yes:
+        mov     eax,1
         ret
 
 fs_mbr_is_extended:
@@ -165,7 +172,7 @@ fs_ebr_scan:
         jnz     .done
         inc     r11d
         movzx   eax, byte [rsi + 4]
-        call    fs_mbr_is_fat32
+        call    fs_mbr_is_data
         test    eax, eax
         jz      .advance
         lea     r8, [r14 + rcx]

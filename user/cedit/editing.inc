@@ -103,7 +103,7 @@ edit_key:
         cmp     al, ' '
         jb      ignore_key
         cmp     al, 127
-        jae     ignore_key
+        je      ignore_key
 insert_char:
         mov     [key_input], al
         mov     ecx, 1

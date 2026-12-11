@@ -24,6 +24,8 @@ net_rx_seen:      dw 0
 net_tx_expected:  dw 0
 net_iobase:       dw 0
 net_ready:        db 0
+net_carrier_down: db 0
+net_carrier_recovered: db 0
 net_dma_blocked:  db 0
 net_tx_busy:      db 0
 net_mac:          db 6 dup 0

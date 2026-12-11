@@ -153,7 +153,8 @@ fi
 assemble() {
         src=$1
         out=$2
-        set -- "-iInclude 'fasm2.inc'"
+        shift 2
+        set -- "-iInclude 'fasm2.inc'" "$@"
         if [ "${K64_SMOKE_TEST:-0}" = 1 ]; then
                 case "$src" in
                         kernel/kernel64.asm|kernel/boot/bootx64.asm)
@@ -203,7 +204,9 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         assemble user/timer/timer.asm "$root/build/user-timer/timer.bin"
         assemble user/h2d2b/h2d2b.asm "$root/build/user-h2d2b/h2d2b.bin"
         python3 "$root/tools/gen-fasm.py" "$fasm2_dir" "$root/build/user-fasm/engine.inc"
-        for app in aclock bcdclk scancode clipview magnify scrshoot easyshot zkey calcplus calc heed diff search ping netstat nslookup tftpc netcfg charsets pcidev syspanel cpuid disptest hddinfo entropyview kruler mousepos pipet palitra kiv unz mykey board plasma unvwater movback tube tinyfrac firework trantest web 3dcube2 eyes spiral budhbrot 3dwav example crownscr ray free3d04 piano midamp 15 flood-it gears view3ds mine pong pong3 gomoku clicks sudoku end rdsave lights mblocks 2048 rtfread rsquare pipes msquare fb2read graph httpget cedit docpack dl webview snake tetris flpybird sw mousecfg dino telnet ircc ftpc ftpd reversi xonix kosilka kpack c4 animage iconedit imgf fasm appplus donkey notes playnote mp3info ac97snd beat volume lines ataka freecell thashview cubeline nsider colorref asciivju sntp table tmpdisk virtdisk cd_tray notify; do
+        mkdir -p "$root/build/user-libunicode"
+        assemble user/libunicode/libunicode.asm "$root/build/user-libunicode/unicode.k64"
+        for app in aclock bcdclk scancode keyascii clipview magnify scrshoot easyshot zkey calcplus calc heed diff search ping netstat nslookup tftpc netcfg charsets pcidev syspanel sysmon haconfig vmode barscfg cpuid amdtemp open beep searchap launcher disptest hddinfo entropyview passwordgen tinybasic kruler mousepos mstate mousemul pipet palitra fillscr period kiv scrv zsea unz mykey board dbgboard plasma unvwater movback tube tinyfrac firework trantest web 3dcube2 eyes spiral budhbrot 3dwav example crownscr ray free3d04 piano midamp 15 flood-it gears view3ds mine pong pong3 gomoku clicks sudoku end rdsave lights mblocks 2048 rtfread rsquare pipes msquare fb2read graph httpget cedit docpack reshare kfm dl webview snake tetris flpybird sw mousecfg dino telnet ircc ftpc ftpd reversi xonix kosilka kpack c4 animage iconedit imgf fasm appplus donkey notes playnote mp3info ac97snd pixie fplay fliplayer vncc e80 uxn beat volume lines ataka freecell thashview tinfo cubeline nsider colorref asciivju sntp table tmpdisk virtdisk cd_tray notify; do
                 mkdir -p "$root/build/user-$app"
                 assemble "user/$app/$app.asm" "$root/build/user-$app/$app.bin"
         done
@@ -213,7 +216,18 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         if [ "${K64_NATIVE_TEST:-0}" = 1 ]; then
                 mkdir -p "$root/build/native-test"
                 assemble tests/stage2-desktop/sample-library.asm "$root/build/native-test/sample.k64"
+                assemble tests/stage2-desktop/sample-library-v2.asm "$root/build/native-test/sample2.k64"
+                assemble tests/stage2-desktop/bad-library-v2.asm "$root/build/native-test/badlib.k64"
+                for fixture in libroot:0 libleft:1 libright:2 libmiss:3 libcycle:4; do
+                        assemble tests/stage2-desktop/library-link-fixture.asm \
+                                "$root/build/native-test/${fixture%:*}.k64" "-iLINK_CASE = ${fixture#*:}"
+                done
+                for fixture in exeimp:0 exemiss:1 exebad:2; do
+                        assemble tests/stage2-desktop/executable-link-fixture.asm \
+                                "$root/build/native-test/${fixture%:*}.bin" "-iEXEC_LINK_CASE = ${fixture#*:}"
+                done
                 assemble tests/stage2-desktop/native-probe.asm "$root/build/native-test/probe.bin"
+                assemble tests/stage2-desktop/long-path-probe.asm "$root/build/native-test/longpath.bin"
                 assemble tests/stage2-desktop/serial-probe.asm "$root/build/native-test/serprobe.bin"
                 assemble tests/stage2-desktop/board-probe.asm "$root/build/native-test/logprobe.bin"
                 assemble tests/stage2-desktop/tcp-listen-probe.asm "$root/build/native-test/tcpserve.bin"

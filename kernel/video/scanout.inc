@@ -10,24 +10,7 @@ video_render_scanout:
         mov     r10, r8                 ; current physical row
         mov     r12d, ecx                ; output dimensions
         mov     r13d, edx
-        mov     r14d, ecx                ; fitted dimensions
-        mov     r15d, edx
-        imul    eax, ecx, VIDEO_ST_HEIGHT
-        imul    ebx, edx, VIDEO_ST_WIDTH
-        cmp     eax, ebx
-        ja      .fit_width
-        xor     edx, edx
-        mov     ecx, VIDEO_ST_WIDTH
-        div     ecx
-        mov     r15d, eax
-        jmp     .columns
-.fit_width:
-        mov     eax, ebx
-        xor     edx, edx
-        mov     ecx, VIDEO_ST_HEIGHT
-        div     ecx
-        mov     r14d, eax
-.columns:
+        call    video_fit_scanout
         lea     rbp, [video_scanout_columns]
         xor     ebx, ebx
 .map_x:
@@ -113,4 +96,26 @@ video_render_scanout:
         dec     ebx
         jnz     .black_row
 .done:
+        ret
+
+
+; R12D/R13D = active physical dimensions. Return fitted dimensions in
+; R14D/R15D. Rendering and absolute input use the same rectangle.
+video_fit_scanout:
+        mov     r14d,r12d
+        mov     r15d,r13d
+        imul    eax,r12d,VIDEO_ST_HEIGHT
+        imul    ebx,r13d,VIDEO_ST_WIDTH
+        xor     edx,edx
+        cmp     eax,ebx
+        ja      .fit_width
+        mov     ecx,VIDEO_ST_WIDTH
+        div     ecx
+        mov     r15d,eax
+        ret
+.fit_width:
+        mov     eax,ebx
+        mov     ecx,VIDEO_ST_HEIGHT
+        div     ecx
+        mov     r14d,eax
         ret

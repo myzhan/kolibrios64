@@ -5,12 +5,36 @@ setup_view:
         mov     r13d, [view_height]
         mov     dword [source_x], 0
         mov     dword [source_y], 0
+if defined ZSEA_VIEWER
+        cmp     dword [zoom_percent], 0
+        jne     .zoom
+else
         cmp     byte [native_size], 0
         jne     .native
+end if
         mov     r8d, VIEW_W
         mov     r9d, VIEW_H
         call    fit_image
         jmp     .center
+if defined ZSEA_VIEWER
+.zoom:
+        mov     eax, [pan_x]
+        mov     edx, r12d
+        mov     ecx, VIEW_W
+        call    zoom_axis
+        mov     [source_x], eax
+        mov     [pan_x], eax
+        mov     [source_width], edx
+        mov     r12d, ecx
+        mov     eax, [pan_y]
+        mov     edx, r13d
+        mov     ecx, VIEW_H
+        call    zoom_axis
+        mov     [source_y], eax
+        mov     [pan_y], eax
+        mov     [source_height], edx
+        mov     r13d, ecx
+else
 .native:
         mov     eax, [pan_x]
         mov     edx, r12d
@@ -28,6 +52,7 @@ setup_view:
         mov     [pan_y], eax
         mov     [source_height], edx
         mov     r13d, edx
+end if
 .center:
         mov     [render_width], r12d
         mov     [render_height], r13d
@@ -47,6 +72,38 @@ setup_view:
         add     rdi, rdx
         mov     [render_dst], rdi
         ret
+
+if defined ZSEA_VIEWER
+; EAX pan, EDX image size, ECX viewport size. Preserve at least one
+; source pixel and return clipped pan (EAX), source (EDX), output (ECX).
+zoom_axis:
+        mov     r10d, eax
+        mov     r11d, edx
+        mov     r9d, ecx
+        imul    eax, ecx, 100
+        mov     ecx, [zoom_percent]
+        lea     eax, [rax+rcx-1]
+        xor     edx, edx
+        div     ecx
+        mov     ecx, eax
+        mov     eax, r10d
+        mov     edx, r11d
+        call    clip_axis
+        mov     r10d, eax
+        mov     r11d, edx
+        mov     eax, edx
+        imul    eax, [zoom_percent]
+        add     eax, 99
+        xor     edx, edx
+        mov     ecx, 100
+        div     ecx
+        cmp     eax, r9d
+        cmova   eax, r9d
+        mov     ecx, eax
+        mov     eax, r10d
+        mov     edx, r11d
+        ret
+end if
 
 ; R12D/R13D image dimensions, R8D/R9D viewport. Return a nonempty fit size.
 fit_image:
@@ -90,6 +147,9 @@ clip_axis:
         ret
 
 render_image:
+if defined ZSEA_VIEWER
+        call    zsea_reset_filter
+end if
         mov     r12, [render_dst]
         xor     r13d, r13d
         cmp     byte [rbp + image_png], 0
@@ -127,6 +187,10 @@ render_image:
 
 ; R12 destination row, R13D row within the fitted image.
 render_image_row:
+if defined ZSEA_VIEWER
+        test    dword [zsea_options + ZSEA_FLAGS], ZSEA_BILINEAR
+        jnz     zsea_bilinear_row
+end if
         mov     eax, r13d
         imul    eax, [source_height]
         xor     edx, edx
@@ -165,6 +229,9 @@ render_image_row:
         ret
 
 paint_fullscreen:
+if defined ZSEA_VIEWER
+        call    zsea_reset_filter
+end if
         mov     r12d, [view_width]
         mov     r13d, [view_height]
         mov     r8d, FULL_W

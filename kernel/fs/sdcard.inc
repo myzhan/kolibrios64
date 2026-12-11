@@ -40,7 +40,8 @@ fs_sdhci_poll:
         cmp     byte [sdhci_online], 0
         je      .probe
         call    sdhci_disconnect
-        call    fs_sdhci_forget
+        mov     ecx,[sdhci_medium]
+        call    fs_forget_removable_medium
 .probe:
         test    ebp, ebp
         jz      .restore
@@ -57,16 +58,17 @@ fs_sdhci_poll:
         ; An image transfer may have temporarily selected a backing disk.
         mov     ecx, r15d
         call    blk_select_medium
-        inc     qword [fs_sdhci_generation]
+        inc     qword [fs_media_generation]
 .out:
         fs_leave
 .idle:
         ret
 
-fs_sdhci_forget:
+; ECX = physical medium whose files, volumes and image disks are stale.
+fs_forget_removable_medium:
         fs_enter
         xor     ebx, ebx
-        mov     r14d, [sdhci_medium]
+        mov     r14d,ecx
 .physical:
         cmp     ebx, [fs_volume_count]
         jae     .images
@@ -112,9 +114,14 @@ fs_sdhci_forget:
 fs_retire_removable_volume:
         fs_enter
         mov     ebx, ecx
+        call    fsys_retire_system_dir
         mov     byte [fs_volume_failed + rbx], 0
         mov     byte [fs_volume_hints_clear + rbx], 0
         mov     dword [fs_volume_scan + rbx*4], 2
+        cmp     ebx,FS_MAX_VOLUMES
+        jae     .clear_geometry
+        mov     dword [fs_volume_device+rbx*4],0
+.clear_geometry:
         imul    eax, ebx, FS_VOLUME_GEOMETRY
         lea     rdi, [fs_volume_geometry + rax]
         mov     ecx, FS_VOLUME_GEOMETRY / 8
@@ -167,8 +174,15 @@ fs_select_fd_volume:
         call    fs_select_volume
         add     rsp, 40
         cmp     qword [blk_backend], sdhci_read
-        jne     .optical
+        jne     .sata
         call    sdhci_check_card
+        jc      .stale
+        jmp     .optical
+.sata:
+        cmp     qword [blk_backend],ahci_read
+        jne     .optical
+        mov     eax,[blk_active_medium]
+        call    ahci_check_index
         jc      .stale
 .optical:
         jmp     fs_optical_validate_fd

@@ -1508,7 +1508,8 @@ def check_sources(rep, root):
             hits.append(str(path.relative_to(root)))
     rep.equal('source.kernel_sti_sites', hits,
               ['kernel/app/app.inc'] +
-              ['kernel/desktop/desktop.inc', 'kernel/irq/selftest.inc'])
+              ['kernel/cpu/smp-user-probe.inc', 'kernel/desktop/desktop.inc',
+               'kernel/irq/selftest.inc'])
 
     # the data region is real zero bytes, never a BSS promise
     data = (root / 'kernel' / 'fsys' / 'data.inc').read_text(encoding='utf-8')
@@ -1526,7 +1527,8 @@ def check_sources(rep, root):
                'fs_copy_path', 'fs_move_path', 'fs_move_between_volumes', 'fs_prepare_file',
                'fs_append_write', 'fs_publish_write', 'fs_discard_write',
                'fs_path_volume', 'fs_select_volume', 'fs_get_file_info', 'fs_set_file_info',
-               'fs_optical_discover'}
+               'fs_optical_discover', 'fs_readdir_utf8_long', 'fs_remove_dir',
+               'fs_touch_path', 'fs_resize_file', 'fs_write_at'}
     stray = []
     text = (root / 'kernel' / 'fsys' / 'fsys.inc').read_text(encoding='utf-8')
     for m in re.finditer(r'^\s*call\s+(\S+)', text, re.M):

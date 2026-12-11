@@ -5,6 +5,14 @@ desktop_start_timer:
         mov     ecx, IRQ_TICK_HZ
         div     rcx
         mov     rdx, IRQ_LAPIC_VA
+if defined K64_RUNTIME
+        lapic_write rdx, IRQ_LAPIC_LVT_TIMER, IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+else
         mov     dword [rdx + IRQ_LAPIC_LVT_TIMER], IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
+end if
+if defined K64_RUNTIME
+        lapic_write rdx, IRQ_LAPIC_INIT_COUNT, eax
+else
         mov     [rdx + IRQ_LAPIC_INIT_COUNT], eax
+end if
         ret

@@ -1,18 +1,21 @@
-; First available Boot keyboard and mouse on directly attached devices.
-XHCI_HID_CANDIDATE_SIZE = 16
+; First available keyboard and pointer on directly attached devices.
+XHCI_HID_CANDIDATE_SIZE = 24
 XHCI_CAND_DCI      = 0
 XHCI_CAND_PACKET   = 4
 XHCI_CAND_INTERVAL = 8
 XHCI_CAND_IFACE    = 12
+XHCI_CAND_REPORT_ONLY = 16
+XHCI_CAND_LAYOUT   = 20
 
-XHCI_HID_ENDPOINT_SIZE = 32
+XHCI_HID_ENDPOINT_SIZE = 40
 XHCI_HID_SLOT      = 0
 XHCI_HID_DCI       = 4
-XHCI_HID_PORT      = 8
+XHCI_HID_RING_OWNER = 8
 XHCI_HID_INDEX     = 12
 XHCI_HID_CYCLE     = 16
 XHCI_HID_LENGTH    = 20
 XHCI_HID_PENDING   = 24
+XHCI_HID_LAYOUT    = 32
 XHCI_HID_TRBS      = 16
 XHCI_HID_REPORT    = XHCI_HID_TRBS * XHCI_TRB_BYTES
 
@@ -25,7 +28,8 @@ USB_SET_CONFIG     = 9 shl 8
 USB_SET_BOOT       = (11 shl 8) or 0x21
 
 ; Configuration descriptor is already length-checked by enumeration.
-; Collect interrupt IN endpoints for alternate zero Boot interfaces.
+; Collect interrupt IN endpoints for alternate zero HID interfaces.
+; Prefer a Boot pointer over a report-only interface on the same device.
 xhci_hid_candidates_read:
         input_enter
         mov     word [xhci_mouse_desc_length],0
@@ -48,23 +52,49 @@ xhci_hid_candidates_read:
         xor     edi, edi
         cmp     byte [rsi + 3], 0
         jne     .advance
-        cmp     word [rsi + 5], 0x0103
+        cmp     byte [rsi + 5], 3       ; HID interface
+        jne     .advance
+        xor     r9d,r9d
+        cmp     word [rsi + 6], 0
+        je      .report_pointer
+        cmp     byte [rsi + 6], 1
         jne     .advance
         movzx   eax, byte [rsi + 7]
         dec     eax
         cmp     eax, 1
         ja      .advance
+        jmp     .profile
+.report_pointer:
+        mov     eax,1
+        mov     r9d,1
+.profile:
         movzx   edx, byte [input_usb_devices]
         or      dl, [input_ps2_devices]
         bt      edx, eax
         jc      .advance
-        shl     eax, 4
+        imul    ecx,eax,XHCI_HID_ENDPOINT_SIZE
+        lea     rdx,[xhci_hid_endpoints]
+        cmp     dword [rdx+rcx+XHCI_HID_RING_OWNER],0
+        jne     .advance
+        imul    eax,XHCI_HID_CANDIDATE_SIZE
         lea     rdi, [xhci_hid_candidates]
         add     rdi, rax
         cmp     dword [rdi + XHCI_CAND_DCI], 0
-        jne     .clear
+        je      .candidate
+        test    r9d,r9d
+        jnz     .clear
+        cmp     dword [rdi + XHCI_CAND_REPORT_ONLY],0
+        je      .clear
+        mov     dword [rdi + XHCI_CAND_DCI],0
+        mov     word [xhci_mouse_desc_length],0
+.candidate:
         movzx   eax, byte [rsi + 2]
         mov     [rdi + XHCI_CAND_IFACE], eax
+        mov     [rdi + XHCI_CAND_REPORT_ONLY],r9d
+        lea     rax,[xhci_hid_candidates+XHCI_HID_CANDIDATE_SIZE]
+        cmp     rdi,rax
+        jne     .advance
+        mov     word [xhci_mouse_desc_length],0
         jmp     .advance
 .endpoint:
         cmp     eax,0x21                ; HID descriptor on this interface
@@ -107,7 +137,11 @@ xhci_hid_candidates_read:
         lea     rcx, [xhci_hid_candidates]
         cmp     rdi, rcx
         je      .advance
-        cmp     edx, 3
+        test    edx,edx
+        jz      .advance
+        cmp     dword [rdi + XHCI_CAND_REPORT_ONLY],0
+        jne     .interval
+        cmp     edx,3
         jb      .advance
 .interval:
         movzx   ecx, byte [rsi + 6]
@@ -186,6 +220,13 @@ xhci_hid_attach:
         shl     eax, 12
         lea     r8, [xhci_hid_pages]
         add     r8, rax
+        ; A previously occupied profile reached its Disable Slot fence.
+        push    rdi
+        mov     rdi,r8
+        xor     eax,eax
+        mov     ecx,4096/8
+        rep stosq
+        pop     rdi
         add     r8, [xhci_dma_delta]
         or      r8, 1
         mov     [r9 + 8], r8
@@ -225,32 +266,49 @@ xhci_hid_attach:
         je      .protocol_next
         test    edi,edi
         jz      .boot_protocol
-        mov     byte [xhci_mouse_has_wheel],0
         movzx   ecx,word [xhci_mouse_desc_length]
         test    ecx,ecx
-        jz      .boot_protocol
+        jz      .report_missing
         shl     rcx,48
         mov     eax,[rsi+XHCI_CAND_IFACE]
         shl     rax,32
         or      rcx,rax
         or      rcx,0x22000681          ; interface GET_DESCRIPTOR(report)
         mov     r8d,r15d
-        call    xhci_control_request
+        call    xhci_control_request_short
         test    eax,eax
-        jnz     .boot_protocol
+        jnz     .report_missing
+        movzx   eax,word [xhci_mouse_desc_length]
+        sub     eax,ecx
+        jbe     .report_missing
+        mov     ecx,eax
+        mov     r8d,[rsi + XHCI_CAND_PACKET]
         push    rsi
+        sub     rsp,8
         lea     rsi,[xhci_descriptor]
-        movzx   ecx,word [xhci_mouse_desc_length]
         call    xhci_mouse_report_layout
+        add     rsp,8
         pop     rsi
-        mov     [xhci_mouse_has_wheel],al
+        test    eax,eax
+        jz      .report_missing
+        mov     [rsi + XHCI_CAND_LAYOUT],eax
+        cmp     dword [rsi + XHCI_CAND_REPORT_ONLY],0
+        jne     .protocol_next          ; report-only HID has no SET_PROTOCOL
+        jmp     .boot_protocol
+.report_missing:
+        cmp     dword [rsi + XHCI_CAND_REPORT_ONLY],0
+        je      .boot_protocol
+        mov     dword [rsi + XHCI_CAND_DCI],0
+        cmp     dword [xhci_hid_candidates + XHCI_CAND_DCI],0
+        je      .unused
+        jmp     .protocol_next
 .boot_protocol:
         mov     ecx, [rsi + XHCI_CAND_IFACE]
         shl     rcx, 32
         or      rcx, USB_SET_BOOT
         test    edi,edi
         jz      .set_protocol
-        cmp     byte [xhci_mouse_has_wheel],0
+        cmp     dword [rsi + XHCI_CAND_LAYOUT],0
         je      .set_protocol
         bts     rcx,16                  ; SET_PROTOCOL(report)
 .set_protocol:
@@ -273,17 +331,48 @@ xhci_hid_attach:
         jz      .publish_next
         mov     [r12 + XHCI_HID_DCI], eax
         mov     [r12 + XHCI_HID_SLOT], r15d
-        mov     [r12 + XHCI_HID_PORT], r13d
+        mov     [r12 + XHCI_HID_RING_OWNER],r15d
         mov     dword [r12 + XHCI_HID_CYCLE], 1
-        mov     eax, [rsi + XHCI_CAND_PACKET]
-        mov     edx, 8
-        cmp     eax, edx
-        cmova   eax, edx
+        mov     dword [r12 + XHCI_HID_INDEX],0
+        mov     qword [r12 + XHCI_HID_PENDING],0
+        mov     eax, [rsi + XHCI_CAND_LAYOUT]
+        mov     [r12 + XHCI_HID_LAYOUT], eax
+        test    eax,eax
+        jz      .boot_length
+        ; Preserve the active report table during future device enumeration.
+        mov     rax,[xhci_hid_candidate_pointer]
+        xchg    rax,[xhci_hid_active_pointer]
+        mov     [xhci_hid_candidate_pointer],rax
+        push    rdi
+        lea     rdi,[xhci_hid_digitizer_state]
+        mov     ecx,HID_DIGITIZER_STATE_BYTES / 4
+        xor     eax,eax
+        cld
+        rep stosd
+        pop     rdi
+        mov     eax,[rsi + XHCI_CAND_PACKET]
+        jmp     .length
+.boot_length:
+        mov     eax,[rsi + XHCI_CAND_PACKET]
+        mov     edx,8
+        cmp     eax,edx
+        cmova   eax,edx
+.length:
         mov     [r12 + XHCI_HID_LENGTH], eax
         mov     ecx, edi
         mov     eax, 1
         shl     eax, cl
         or      [input_usb_devices], al
+        test    edi,edi
+        jnz     .publish_next
+        mov     eax,[rsi + XHCI_CAND_IFACE]
+        mov     [xhci_keyboard_iface],eax
+        mov     rax,[xhci_current_device]
+        mov     [xhci_keyboard_control],rax
+        mov     rax,[xhci_control_index]
+        mov     [xhci_keyboard_cursor],rax
+        mov     byte [xhci_keyboard_led_sent],-1
+        mov     byte [xhci_keyboard_led_failed],0
 .publish_next:
         add     rsi, XHCI_HID_CANDIDATE_SIZE
         add     r12, XHCI_HID_ENDPOINT_SIZE
@@ -344,6 +433,8 @@ xhci_hid_start:
 .next:
         cmp     dword [r12 + XHCI_HID_SLOT], 0
         je      .skip
+        cmp     qword [r12 + XHCI_HID_PENDING],0
+        jne     .skip
         call    xhci_hid_submit
 .skip:
         add     r12, XHCI_HID_ENDPOINT_SIZE
@@ -353,11 +444,11 @@ xhci_hid_start:
         input_leave
         ret
 
-; Called with IF clear in the desktop loop, never waits for DMA.
+; Desktop pump with IF clear. Removal and hub status reads are asynchronous;
+; debounced insertions use the bounded device enumeration path.
 xhci_poll:
-        movzx   eax, byte [input_usb_devices]
-        or      eax, [usb_bot_slot]
-        jz      .idle
+        cmp     byte [xhci_online],0
+        je      .idle
         input_enter
         mov     r15d, XHCI_RING_TRBS
 .next:
@@ -368,7 +459,17 @@ xhci_poll:
         dec     r15d
         jnz     .next
 .repeat:
+        call    xhci_retire_poll
+        call    xhci_root_poll
+        call    xhci_downstream_rebind_poll
+        call    xhci_hub_poll
         call    xhci_boot_repeat
+        call    xhci_keyboard_led_poll
+        call    usb_net_notify_poll
+        lea     rcx,[usb_serial_ftdi]
+        call    usb_serial_service
+        lea     rcx,[usb_serial_acm]
+        call    usb_serial_service
         input_leave
 .idle:
         ret
@@ -379,6 +480,8 @@ xhci_dispatch_event:
         mov     eax, r9d
         shr     eax, 10
         and     eax, 0x3f
+        cmp     eax,XHCI_TRB_COMPLETE
+        je      .command_event
         cmp     eax, XHCI_TRB_PORT_EVENT
         je      .port_event
         cmp     eax, XHCI_TRB_TRANSFER
@@ -387,6 +490,23 @@ xhci_dispatch_event:
         shr     eax, 24
         shr     r9d, 16
         and     r9d, 31
+        cmp     r9d,1
+        jne     .input_event
+        cmp     eax,[usb_net_slot]
+        jne     .keyboard_control
+        cmp     dword [usb_net_kind],NET_CARD_USB_RNDIS
+        jne     .out
+        call    rndis_runtime_event
+        jmp     .out
+.keyboard_control:
+        cmp     eax,[xhci_hid_endpoints + XHCI_HID_SLOT]
+        jne     .hub_control
+        call    xhci_keyboard_led_event
+        jmp     .out
+.hub_control:
+        call    xhci_hub_control_event
+        jmp     .out
+.input_event:
         xor     edi, edi
         lea     r12, [xhci_hid_endpoints]
 .find:
@@ -399,6 +519,21 @@ xhci_dispatch_event:
         inc     edi
         cmp     edi, 2
         jb      .find
+        cmp     eax,[usb_net_slot]
+        jne     .serial_event
+        call    usb_net_event
+        jmp     .out
+.serial_event:
+        lea     rcx,[usb_serial_ftdi]
+        cmp     eax,[rcx+usb_serial_slot]
+        je      .serial
+        lea     rcx,[usb_serial_acm]
+        cmp     eax,[rcx+usb_serial_slot]
+        jne     .out
+.serial:
+        test    eax,eax
+        jz      .out
+        call    usb_serial_event
         jmp     .out
 .transfer:
         cmp     rdx, [r12 + XHCI_HID_PENDING]
@@ -425,25 +560,19 @@ xhci_dispatch_event:
         call    xhci_boot_keyboard
         jmp     .resubmit
 .mouse:
-        cmp     edx, 3
+        cmp     dword [r12 + XHCI_HID_LAYOUT],0
+        je      .boot_mouse
+        call    xhci_pointer_report
+        jmp     .resubmit
+.boot_mouse:
+        cmp     edx,3
         jb      .resubmit
-        xor     ebx,ebx
-        cmp     edx,4
-        jb      .motion
-        cmp     byte [xhci_mouse_has_wheel],0
-        je      .motion
-        movsx   ebx,byte [rcx+3]
-        neg     ebx                     ; HID wheel is positive upwards
-.motion:
-        movsx   rdx, byte [rcx + 1]
-        movzx   r10d, byte [rcx]
-        movsx   rcx, byte [rcx + 2]
+        movsx   rdx,byte [rcx+1]
+        movzx   r10d,byte [rcx]
+        and     r10d,7
+        movsx   rcx,byte [rcx+2]
         neg     rcx
-        call    input_mouse_irq.motion
-        mov     eax,ebx
-        test    al,al
-        jz      .resubmit
-        call    input_mouse_publish_wheel
+        call    xhci_pointer_relative
 .resubmit:
         call    xhci_hid_submit
         jmp     .out
@@ -460,27 +589,36 @@ xhci_dispatch_event:
         mov     r8d, eax
         and     r8d, XHCI_PORT_POWER or XHCI_PORT_INDICATOR or XHCI_PORT_CHANGES
         mov     [rcx + XHCI_PORTSC], r8d
-        test    eax, XHCI_PORT_CONNECT
+        cmp     byte [xhci_ports_live],0
+        je      .boot_disconnect
+        test    eax,XHCI_PORT_CONNECT_CHANGE
+        jz      .out
+        mov     r14d,edx
+        test    eax,XHCI_PORT_CONNECT
+        jz      .cancel_attach
+        bts     qword [xhci_root_pending],r14
+        mov     rax,[irq_tick_count]
+        add     rax,10                  ; debounce the root port before reset
+        mov     [xhci_root_due],rax
+        jmp     .remove_root
+.cancel_attach:
+        btr     qword [xhci_root_pending],r14
+        jmp     .remove_root
+.boot_disconnect:
+        test    eax,XHCI_PORT_CONNECT
         jnz     .out
-        mov     r14d, edx
-        cmp     r14d, [usb_bot_port]
-        jne     .input_ports
-        call    usb_bot_media_lost
-.input_ports:
-        xor     edi, edi
-        lea     r12, [xhci_hid_endpoints]
-.port_endpoint:
-        cmp     r14d, [r12 + XHCI_HID_PORT]
-        jne     .port_next
-        call    xhci_hid_disconnect
-.port_next:
-        add     r12, XHCI_HID_ENDPOINT_SIZE
-        inc     edi
-        cmp     edi, 2
-        jb      .port_endpoint
+        mov     r14d,edx
+.remove_root:
+        mov     ecx,r14d
+        shl     ecx,24
+        mov     edx,0xff000000
+        call    xhci_usb_remove_branch
         jmp     .out
 .disconnect:
         call    xhci_hid_disconnect
+        jmp     .out
+.command_event:
+        call    xhci_retire_event
 .out:
         input_leave
         ret
@@ -488,7 +626,7 @@ xhci_dispatch_event:
 xhci_hid_disconnect:
         sub     rsp, 40
         mov     dword [r12 + XHCI_HID_SLOT], 0
-        mov     dword [r12 + XHCI_HID_PORT], 0
+        mov     dword [r12 + XHCI_HID_LAYOUT], 0
         mov     ecx, edi
         mov     eax, 1
         shl     eax, cl
@@ -496,6 +634,7 @@ xhci_hid_disconnect:
         and     [input_usb_devices], al
         test    edi, edi
         jnz     .mouse
+        mov     qword [xhci_keyboard_led_pending],0
         lea     rcx, [xhci_empty_report]
         call    xhci_boot_keyboard
         jmp     .out
@@ -503,10 +642,12 @@ xhci_hid_disconnect:
         xor     edx, edx
         xor     ecx, ecx
         xor     r10d, r10d
-        call    input_mouse_irq.motion
+        call    xhci_pointer_relative
 .out:
         add     rsp, 40
         ret
 xhci_empty_report dq 0
 
-include 'hid-wheel.inc'
+include 'hid-pointer.inc'
+
+include 'hid-absolute.inc'

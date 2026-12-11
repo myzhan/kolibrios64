@@ -1,5 +1,7 @@
 ; SYS_SYSTEM / SYSTEM_SERIAL. R8 selects the operation, RSI the COM number.
 SYSTEM_SERIAL = 71
+SERIAL_USB_PORT = 5   ; FT232 USB serial bridge, if present
+SERIAL_ACM_PORT = 6   ; CDC-ACM USB serial port, if present
 SERIAL_INFO = 0       ; RAX presence/ownership flags (COM1 may be queried)
 SERIAL_OPEN = 1       ; RDX baud, R10 16550 framing bits, returns status
 SERIAL_CONFIGURE = 2  ; RDX baud, R10 framing (drain TX first)
@@ -24,4 +26,5 @@ SERIAL_PARITY_MARK = 0x28
 SERIAL_PARITY_SPACE = 0x38
 SERIAL_8N1 = SERIAL_8_BITS
 SERIAL_RX_QUEUE_OVERRUN = 0x100
+SERIAL_USB_IO_ERROR = 0x200
 SERIAL_AGAIN = -12

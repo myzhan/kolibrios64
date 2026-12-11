@@ -16,9 +16,8 @@
 ;; runs in the main loop with IF = 0; the IRQ handlers only accumulate
 ;; coordinates, they never draw.
 ;;
-;; The sprite is a frozen 12x18 arrow, white fill with a black outline,
-;; one byte per pixel: 0 transparent, 1 black, 2 white. The pattern
-;; below is pinned byte for byte plus sha256 by the stage2-desktop gate.
+;; The default sprite is the visible part of the original 32-bit arrow.cur,
+;; including its palette and transparency mask.
 ;;
 
 ; ------------------------------------------------------------------
@@ -57,7 +56,7 @@ desktop_cursor_place:
 
 ; ------------------------------------------------------------------
 ; composite the sprite over the save buffer into the draw buffer:
-; a transparent code keeps the saved pixel, black/white replace it
+; a transparent code keeps the saved pixel, other codes select a CUR color
 ; in
 ; nothing; reads desktop_cursor_sprite and desktop_cursor_save
 ; out
@@ -70,17 +69,14 @@ desktop_cursor_composite:
         lea     rsi, [desktop_cursor_sprite]
         lea     rdi, [desktop_cursor_save]
         lea     rdx, [desktop_cursor_draw]
+        lea     r8, [desktop_cursor_palette]
         mov     ecx, DESKTOP_SPRITE_BYTES
 .loop:
         movzx   eax, byte [rsi]
         test    eax, eax
         jz      .keep
-        cmp     eax, DESKTOP_SPRITE_BLACK
-        je      .black
-        mov     dword [rdx], DESKTOP_CURSOR_WHITE
-        jmp     .next
-.black:
-        mov     dword [rdx], DESKTOP_CURSOR_BLACK
+        mov     eax, [r8+rax*4-4]
+        mov     [rdx], eax
         jmp     .next
 .keep:
         mov     eax, [rdi]
@@ -107,6 +103,9 @@ desktop_cursor_composite:
 ; ------------------------------------------------------------------
 
 desktop_cursor_sync:
+if defined K64_RUNTIME
+        jmp     app_window_sync_pointer
+else
         desktop_enter
         cld
         mov     r12, [input_mouse_x]
@@ -126,11 +125,6 @@ desktop_cursor_sync:
         cmp     r13, [desktop_cursor_y]
         je      .out
 .move:
-if defined K64_RUNTIME
-        cmp     byte [app_fullscreen_hidden], 0
-        jne     .publish
-        mov     byte [video_gpu_dirty], 1
-end if
         ; restore the background under the OLD position first
         lea     rcx, [desktop_cursor_save]
         mov     rdx, [desktop_cursor_x]
@@ -142,45 +136,77 @@ end if
         mov     rcx, r12
         mov     rdx, r13
         call    desktop_cursor_place
-.publish:
         mov     [desktop_cursor_x], r12
         mov     [desktop_cursor_y], r13
 .out:
         xor     eax, eax
         desktop_leave
         ret
+end if
 
-; ------------------------------------------------------------------
-; The arrowhead and stem share the same 45-degree axis from the hotspot.
-; One byte per pixel, row major:
-;   0 = transparent (keep the saved background pixel)
-;   1 = black outline (0x000000)
-;   2 = white fill (0xFFFFFF)
-; sha256 of the 216 bytes:
-;   4c660cc2cf29a41cbf6342a026a7a4e2612bbda7ad0b8f491970d5402dd780b8
-; ------------------------------------------------------------------
+
+; The original 32-bit kernel embeds video/arrow.cur as def_arrow. Convert
+; its bottom-up DIB at assembly time to the desktop's padded sprite.
+virtual at 0
+        file 'assets/arrow.cur'
+        load cursor_kind:word from 2
+        load cursor_count:word from 4
+        load cursor_hotspot:dword from 10
+        load cursor_dib:dword from 18
+        load cursor_header:dword from cursor_dib
+        load cursor_width:dword from cursor_dib+4
+        load cursor_height:dword from cursor_dib+8
+        load cursor_depth:word from cursor_dib+14
+        load cursor_compression:dword from cursor_dib+16
+
+        if cursor_kind <> 2 | cursor_count <> 1 | cursor_hotspot <> 0
+                err 'unexpected classic arrow resource or hotspot'
+        end if
+        if cursor_header <> 40 | cursor_width <> 32 | cursor_height <> 64 | cursor_depth <> 4 | cursor_compression <> 0
+                err 'unexpected classic arrow bitmap format'
+        end if
+
+        cursor_palette_offset = cursor_dib + cursor_header
+        cursor_xor_offset = cursor_palette_offset + 16*4
+        cursor_and_offset = cursor_xor_offset + 32*16
+
+        repeat 16, index:0
+                load cursor_color_#index:dword from cursor_palette_offset+index*4
+        end repeat
+
+        repeat 32, y:0
+                repeat 32, x:0
+                        load cursor_mask:byte from cursor_and_offset+(31-y)*4+(x shr 3)
+                        load cursor_nibbles:byte from cursor_xor_offset+(31-y)*16+(x shr 1)
+                        cursor_pixel = (cursor_nibbles shr ((1-(x and 1))*4)) and 15
+                        if cursor_mask and (0x80 shr (x and 7))
+                                if cursor_pixel <> 0
+                                        err 'classic arrow uses an unsupported background XOR pixel'
+                                end if
+                                cursor_index_#y#_#x = 0
+                        else
+                                if x >= DESKTOP_SPRITE_W | y >= DESKTOP_SPRITE_H
+                                        err 'classic arrow does not fit the desktop sprite'
+                                end if
+                                cursor_index_#y#_#x = cursor_pixel + 1
+                        end if
+                end repeat
+        end repeat
+end virtual
 
 desktop_cursor_sprite:
-        db 1,1,0,0,0,0,0,0,0,0,0,0      ; BB..........
-        db 1,1,1,1,0,0,0,0,0,0,0,0      ; BBBB........
-        db 0,1,2,2,1,1,1,0,0,0,0,0      ; .BWWBBB.....
-        db 0,1,2,2,2,2,2,1,1,1,1,0      ; .BWWWWWBBBB.
-        db 0,0,1,2,2,2,2,2,2,2,1,0      ; ..BWWWWWWWB.
-        db 0,0,1,2,2,2,2,2,2,1,0,0      ; ..BWWWWWWB..
-        db 0,0,1,2,2,2,2,2,1,0,0,0      ; ..BWWWWWB...
-        db 0,0,0,1,2,2,2,2,2,1,0,0      ; ...BWWWWWB..
-        db 0,0,0,1,2,2,1,2,2,2,1,0      ; ...BWWBWWWB.
-        db 0,0,0,1,2,1,0,1,2,2,2,1      ; ...BWB.BWWWB
-        db 0,0,0,1,1,0,0,0,1,2,2,1      ; ...BB...BWWB
-        db 0,0,0,0,0,0,0,0,0,1,1,0      ; .........BB.
-        db 0,0,0,0,0,0,0,0,0,0,0,0      ; ............
-        db 0,0,0,0,0,0,0,0,0,0,0,0      ; ............
-        db 0,0,0,0,0,0,0,0,0,0,0,0      ; ............
-        db 0,0,0,0,0,0,0,0,0,0,0,0      ; ............
-        db 0,0,0,0,0,0,0,0,0,0,0,0      ; ............
-        db 0,0,0,0,0,0,0,0,0,0,0,0      ; ............
+        repeat DESKTOP_SPRITE_H, y:0
+                repeat DESKTOP_SPRITE_W, x:0
+                        db cursor_index_#y#_#x
+                end repeat
+        end repeat
 desktop_cursor_sprite_end:
 
 if desktop_cursor_sprite_end - desktop_cursor_sprite <> DESKTOP_SPRITE_BYTES
-        err 'the cursor sprite must stay 216 bytes'
+        err 'the classic cursor sprite has the wrong size'
 end if
+
+desktop_cursor_palette:
+        repeat 16, index:0
+                dd cursor_color_#index and 0x00ffffff
+        end repeat

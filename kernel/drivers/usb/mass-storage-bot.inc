@@ -1,12 +1,49 @@
 ; USB Mass Storage Bulk-Only Transport, SCSI transparent command set.
-; One directly attached device, LUN 0.
-USB_BULK_PIPE_SIZE = 16
-USB_BULK_DCI       = 0
-USB_BULK_PACKET    = 4
-USB_BULK_INDEX     = 8
-USB_BULK_CYCLE     = 12
-USB_BULK_TRBS      = 64
+; Each interface has its own rings and one command in flight.
+; Capacity and block bindings belong to individual logical units.
+USB_BOT_LIMIT      = 4
+USB_BOT_MAX_LUN    = 15
+USB_BOT_UNIT_LIMIT = USB_BOT_LIMIT * (USB_BOT_MAX_LUN + 1)
 USB_BOT_SECTORS    = 8
+
+virtual at 0
+usb_unit_device        rq 1
+usb_unit_capacity      rq 1
+usb_unit_poll_due      rq 1
+usb_unit_medium        rd 1          ; physical slot plus one; zero is unbound
+usb_unit_number        rd 1          ; usbhdN
+usb_unit_lun           rb 1
+usb_unit_readonly      rb 1
+usb_unit_fs_insert     rb 1
+usb_unit_fs_remove     rb 1
+usb_unit_removable     rb 1
+usb_unit_detached      rb 1
+align 8
+USB_BOT_UNIT_BYTES = $
+end virtual
+
+virtual at 0
+usb_bot_rings          rb 8192
+usb_bot_data           rb 4096
+usb_bot_cbw            rb 31
+usb_bot_csw            rb 13
+align 8
+usb_bot_control_device rq 1
+usb_bot_control_index  rd 1
+usb_bot_control_cycle  rd 1
+usb_bot_context_size   rd 1
+usb_bot_interface      rd 1
+usb_bot_slot           rd 1
+usb_bot_retired_slot   rd 1
+usb_bot_tag            rd 1
+usb_bot_lun            rb 1          ; LUN for the serialized command
+usb_bot_probe_readonly rb 1
+usb_bot_check_condition rb 1
+align 8
+usb_bot_pipes          rb 2*USB_BULK_PIPE_SIZE
+align 4096
+USB_BOT_DEVICE_BYTES = $
+end virtual
 USB_BOT_STALL      = -2
 XHCI_TRB_STALL     = 6
 XHCI_TRB_RESET_EP  = 14
@@ -16,266 +53,415 @@ XHCI_EP_HALTED    = 2
 XHCI_EP_STOPPED   = 3
 XHCI_EP_ERROR     = 4
 USB_BOT_RESET     = 0xff21
+USB_BOT_GET_MAX_LUN = 0x000100000000fea1
 USB_BOT_CBW_SIG    = 0x43425355
 USB_BOT_CSW_SIG    = 0x53425355
 USB_BOT_CDB        = 15
 SCSI_READ10        = 0x28
 SCSI_WRITE10       = 0x2a
+SCSI_READ16        = 0x88
+SCSI_WRITE16       = 0x8a
+SCSI_CAPACITY10    = 0x25
+SCSI_CAPACITY16    = 0x109e           ; SERVICE ACTION IN(16), READ CAPACITY
 SCSI_SYNC_CACHE10  = 0x35
 SCSI_MODE_WP       = 0x80
-
-; Find a complete pair of bulk endpoints on one alternate-zero BOT interface.
-usb_bot_find:
-        input_enter
-        movzx   r12d, word [xhci_descriptor + 2]
-        lea     rsi, [xhci_descriptor]
-        add     r12, rsi
-        add     rsi, 9
-        xor     edi, edi
-        lea     r13, [usb_bot_pipes]
-.next:
-        cmp     rsi, r12
-        jae     .missing
-        movzx   ebp, byte [rsi]
-        mov     al, [rsi + 1]
-        cmp     al, USB_DESCRIPTOR_INTERFACE
-        jne     .endpoint
-        xor     edi, edi
-        cmp     byte [rsi + 3], 0
-        jne     .advance
-        cmp     word [rsi + 5], 0x0608
-        jne     .advance
-        cmp     byte [rsi + 7], 0x50
-        jne     .advance
-        mov     edi, 1
-        movzx   eax, byte [rsi + 2]
-        mov     [usb_bot_interface], eax
-        mov     dword [r13], 0
-        mov     dword [r13 + USB_BULK_PIPE_SIZE], 0
-        jmp     .advance
-.endpoint:
-        cmp     al, USB_DESC_ENDPOINT
-        jne     .advance
-        test    edi, edi
-        jz      .advance
-        cmp     ebp, 7
-        jb      .advance
-        movzx   eax, byte [rsi + 3]
-        and     eax, 3
-        cmp     eax, 2
-        jne     .advance
-        movzx   eax, byte [rsi + 2]
-        mov     ecx, eax
-        and     eax, 15
-        jz      .advance
-        shr     ecx, 7
-        lea     eax, [rax*2 + rcx]
-        shl     ecx, 4
-        movzx   edx, word [rsi + 4]
-        test    edx, edx
-        jz      .advance
-        cmp     edx, 1024
-        ja      .advance
-        mov     [r13 + rcx + USB_BULK_DCI], eax
-        mov     [r13 + rcx + USB_BULK_PACKET], edx
-        cmp     dword [r13], 0
-        je      .advance
-        cmp     dword [r13 + USB_BULK_PIPE_SIZE], 0
-        jne     .found
-.advance:
-        add     rsi, rbp
-        jmp     .next
-.found:
-        xor     eax, eax
-        jmp     .out
-.missing:
-        mov     eax, 1
-.out:
-        input_leave
-        ret
 
 ; During enumeration EBX = context size, R15D = addressed slot.
 ; EAX = 0 retained, 1 unmatched, -1 failed after matching.
 usb_bot_attach:
         input_enter
-        cmp     qword [usb_bot_capacity], 0
-        jne     .unmatched
-        call    usb_bot_find
+        lea     rbp,[usb_bot_devices]
+        mov     edi,USB_BOT_LIMIT
+.free:
+        cmp     dword [rbp+usb_bot_slot],0
+        jne     .next
+        cmp     dword [rbp+usb_bot_retired_slot],0
+        jne     .next
+        jmp     .candidate
+.next:
+        add     rbp,USB_BOT_DEVICE_BYTES
+        dec     edi
+        jnz     .free
+        jmp     .unmatched
+.candidate:
+        lea     rcx, [rbp+usb_bot_pipes]
+        mov     edx, 0x500608
+        mov     r8d, 0xffffff
+        call    xhci_bulk_find
         test    eax, eax
         jnz     .unmatched
-        movzx   ebp, byte [xhci_descriptor + 5]
-        test    ebp, ebp
+        mov     [rbp+usb_bot_interface], edx
+        movzx   r14d, byte [xhci_descriptor + 5]
+        test    r14d, r14d
         jz      .unmatched
 
-        lea     rdi, [xhci_bulk_rings]
-        xor     eax, eax
-        mov     ecx, 8192 / 8
-        rep stosq
-        lea     rdi, [xhci_input_ctx]
-        mov     ecx, 4096 / 8
-        rep stosq
-        lea     r12, [xhci_input_ctx]
-        mov     rax, [xhci_current_device]
-        mov     edx, [rax]
-        and     edx, not (31 shl 27)
-        mov     [r12 + rbx], edx
-        mov     edx, [rax + 4]
-        mov     [r12 + rbx + 4], edx
-        mov     edx, [rax + 8]
-        mov     [r12 + rbx + 8], edx
-        mov     edx, 1
-        xor     edi, edi
-        xor     r10d, r10d
-        lea     rsi, [usb_bot_pipes]
-.pipe:
-        mov     eax, [rsi + USB_BULK_DCI]
-        bts     edx, eax
-        cmp     eax, r10d
-        cmova   r10d, eax
-        inc     eax
-        imul    eax, ebx
-        lea     r9, [r12 + rax]
-        mov     eax, [rsi + USB_BULK_PACKET]
-        shl     eax, 16
-        or      eax, (2 shl 3) or (3 shl 1)
-        mov     ecx, edi
-        shl     ecx, 5                 ; Bulk Out = 2, Bulk In = 6
-        or      eax, ecx
-        mov     [r9 + 4], eax
-        mov     eax, edi
-        shl     eax, 12
-        lea     rcx, [xhci_bulk_rings]
-        add     rcx, rax
-        add     rcx, [xhci_dma_delta]
-        or      rcx, 1
-        mov     [r9 + 8], rcx
-        mov     dword [r9 + 16], 512
-        mov     dword [rsi + USB_BULK_INDEX], 0
-        mov     dword [rsi + USB_BULK_CYCLE], 1
-        add     rsi, USB_BULK_PIPE_SIZE
-        inc     edi
-        cmp     edi, 2
-        jb      .pipe
-        shl     r10d, 27
-        or      [r12 + rbx], r10d
-        mov     [r12 + 4], edx
-        mov     rcx, r12
-        add     rcx, [xhci_dma_delta]
-        xor     edx, edx
-        mov     r8d, r15d
-        shl     r8d, 24
-        or      r8d, XHCI_TRB_CONFIGURE shl 10
-        call    xhci_command
+        mov     [rbp+usb_bot_slot],r15d
+        lea     rcx, [rbp+usb_bot_pipes]
+        lea     rdx, [rbp+usb_bot_rings]
+        call    xhci_bulk_configure
         test    eax, eax
         jnz     .failed
-        mov     ecx, ebp
+        mov     ecx, r14d
         shl     ecx, 16
         or      ecx, USB_SET_CONFIG
         mov     r8d, r15d
         call    xhci_control_request
         test    eax, eax
         jnz     .failed
-        mov     [usb_bot_slot], r15d
+        mov     ecx,[rbp+usb_bot_interface]
+        shl     rcx,32
+        mov     rax,USB_BOT_GET_MAX_LUN
+        or      rcx,rax
+        mov     r8d,r15d
+        call    xhci_control_request_optional
+        test    eax,eax
+        jz      .max_lun
+        cmp     eax,USB_BOT_STALL
+        jne     .failed
+        call    usb_bot_ep0_continue
+        test    eax,eax
+        jnz     .failed
+        xor     r13d,r13d             ; a single-LUN interface may stall
+        jmp     .control_state
+.max_lun:
+        test    ecx,ecx
+        jnz     .failed
+        movzx   r13d,byte [xhci_descriptor]
+        cmp     r13d,USB_BOT_MAX_LUN
+        ja      .failed
+.control_state:
         mov     rax, [xhci_current_device]
-        mov     [usb_bot_control_device], rax
+        mov     [rbp+usb_bot_control_device], rax
         mov     eax, [xhci_control_index]
-        mov     [usb_bot_control_index], eax
+        mov     [rbp+usb_bot_control_index], eax
         mov     eax, [xhci_control_cycle]
-        mov     [usb_bot_control_cycle], eax
-        mov     [usb_bot_context_size], ebx
-        mov     edi, 3
-.capacity:
-        mov     qword [usb_bot_cbw + USB_BOT_CDB], 0x25
-        mov     dword [usb_bot_cbw + USB_BOT_CDB + 8], 0
-        mov     ecx, 8
-        mov     edx, 10
-        mov     r8d, 1
-        call    usb_bot_command
-        test    eax, eax
-        jz      .size
-        cmp     dword [usb_bot_slot], 0
+        mov     [rbp+usb_bot_control_cycle], eax
+        mov     [rbp+usb_bot_context_size], ebx
+        xor     r14d,r14d
+        mov     byte [rbp+usb_bot_lun],0
+.probe:
+        call    usb_bot_probe_unit
+        cmp     dword [rbp+usb_bot_slot],0
         je      .failed
-        mov     rax, 0x1200000003       ; REQUEST SENSE
-        mov     [usb_bot_cbw + USB_BOT_CDB], rax
-        mov     ecx, 18
-        mov     edx, 6
-        mov     r8d, 1
+        test    eax,eax
+        jnz     .next_lun
+        inc     r14d
+.next_lun:
+        inc     byte [rbp+usb_bot_lun]
+        cmp     [rbp+usb_bot_lun],r13b
+        jbe     .probe
+        test    r14d,r14d
+        jz      .failed
+        inc     dword [xhci_retained_slots]
+        xor     eax,eax
+        jmp     .out
+.unmatched:
+        mov     eax,1
+        jmp     .out
+.failed:
+        call    usb_bot_media_lost
+        mov     eax,-1
+.out:
+        input_leave
+        ret
+
+; Reset the halted default endpoint and skip the failed control TD.
+; R15D = slot under enumeration, xHCI's EP0 cursor is still selected.
+usb_bot_ep0_continue:
+        input_enter
+        mov     ebx,r15d
+        shl     ebx,24
+        or      ebx,1 shl 16
+        xor     ecx,ecx
+        xor     edx,edx
+        mov     r8d,ebx
+        or      r8d,XHCI_TRB_RESET_EP shl 10
+        call    xhci_command
+        test    eax,eax
+        jnz     .out
+        mov     ecx,[xhci_control_index]
+        shl     ecx,4
+        add     rcx,[xhci_current_device]
+        add     rcx,4096
+        add     rcx,[xhci_dma_delta]
+        mov     eax,[xhci_control_cycle]
+        or      rcx,rax
+        xor     edx,edx
+        mov     r8d,ebx
+        or      r8d,XHCI_TRB_SET_DEQ shl 10
+        call    xhci_command
+.out:
+        input_leave
+        ret
+
+; Discover the selected LUN even when its card slot is empty.
+usb_bot_probe_unit:
+        input_enter
+        xor     r14d,r14d
+        mov     rax,0x2400000012      ; INQUIRY, 36-byte standard response
+        mov     qword [rbp+usb_bot_cbw+USB_BOT_CDB],rax
+        mov     ecx,36
+        mov     edx,6
+        mov     r8d,1
         call    usb_bot_command
-        cmp     dword [usb_bot_slot], 0
+        test    eax,eax
+        jnz     .capacity
+        cmp     edx,2
+        jb      .capacity
+        test    byte [rbp+usb_bot_data],0xe0 ; unsupported or disconnected LUN
+        jnz     .failed
+        movzx   r14d,byte [rbp+usb_bot_data+1]
+        shr     r14d,7                ; removable-media bit
+.capacity:
+        call    usb_bot_probe_capacity
+        mov     r12,rax
+        or      rax,r14
+        jz      .failed
+        cmp     dword [rbp+usb_bot_slot],0
+        je      .failed
+
+        lea     rax,[usb_bot_units]
+        xor     edx,edx
+.free:
+        cmp     qword [rax+usb_unit_device],0
+        je      .register
+        add     rax,USB_BOT_UNIT_BYTES
+        inc     edx
+        cmp     edx,USB_BOT_UNIT_LIMIT
+        jb      .free
+        jmp     .failed
+.register:
+        mov     [rax+usb_unit_device],rbp
+        mov     [rax+usb_unit_number],edx
+        mov     [rax+usb_unit_removable],r14b
+        mov     byte [rax+usb_unit_detached],0
+        mov     cl,[rbp+usb_bot_lun]
+        mov     [rax+usb_unit_lun],cl
+        mov     rcx,[irq_tick_count]
+        mov     [rax+usb_unit_poll_due],rcx
+        mov     r8,rax
+        mov     rax,r12
+        call    usb_bot_publish_medium
+        xor     eax,eax
+        jmp     .out
+.failed:
+        mov     eax,BLK_ENOTREADY
+.out:
+        input_leave
+        ret
+
+; Return the sector count, or zero when the medium is unavailable.
+; The transport keeps the selected LUN and discovered write-protect bit.
+usb_bot_probe_capacity:
+        input_enter
+        mov     edi,3
+.capacity:
+        mov     qword [rbp+usb_bot_cbw + USB_BOT_CDB],SCSI_CAPACITY10
+        mov     dword [rbp+usb_bot_cbw + USB_BOT_CDB + 8],0
+        mov     ecx,8
+        mov     edx,10
+        mov     r8d,1
+        call    usb_bot_command
+        test    eax,eax
+        jz      .size
+        cmp     byte [rbp+usb_bot_check_condition],0
+        je      .failed
+        call    usb_bot_request_sense
+        cmp     eax,0x3a              ; medium absent: wait for the next poll
         je      .failed
         dec     edi
         jnz     .capacity
         jmp     .failed
 .size:
-        cmp     edx, 8
+        cmp     edx,8
         jne     .failed
-        cmp     dword [usb_bot_data + 4], 0x00020000 ; 512 bytes, big endian
-        jne     .failed
-        mov     eax, [usb_bot_data]
+        mov     eax,dword [rbp+usb_bot_data]
         bswap   eax
-        cmp     eax, -1                ; needs READ CAPACITY(16)
+        cmp     eax,-1
+        je      .capacity16
+        cmp     dword [rbp+usb_bot_data+4],0x00020000 ; 512 bytes, big endian
+        jne     .failed
+        jmp     .last_lba
+.capacity16:
+        mov     qword [rbp+usb_bot_cbw+USB_BOT_CDB],SCSI_CAPACITY16
+        mov     qword [rbp+usb_bot_cbw+USB_BOT_CDB+8],0
+        mov     byte [rbp+usb_bot_cbw+USB_BOT_CDB+13],32
+        mov     ecx,32
+        mov     edx,16
+        mov     r8d,1
+        call    usb_bot_command
+        test    eax,eax
+        jnz     .failed
+        cmp     edx,32
+        jne     .failed
+        cmp     dword [rbp+usb_bot_data+8],0x00020000
+        jne     .failed
+        mov     rax,qword [rbp+usb_bot_data]
+        bswap   rax
+.last_lba:
+        inc     rax
         je      .failed
-        lea     r12, [rax + 1]
+        mov     r12,rax
         call    usb_bot_probe_write
-        cmp     dword [usb_bot_slot], 0
+        cmp     dword [rbp+usb_bot_slot],0
         je      .failed
-        mov     [usb_bot_capacity], r12
-        mov     [usb_bot_port], r13d
-        inc     dword [xhci_retained_slots]
-        xor     eax, eax
-        jmp     .out
-.unmatched:
-        mov     eax, 1
+
+        mov     rax,r12
         jmp     .out
 .failed:
-        mov     dword [usb_bot_slot], 0
-        mov     eax, -1
+        xor     eax,eax
 .out:
         input_leave
+        ret
+
+; R8 = unit, RAX = capacity. An empty slot retains only its logical identity.
+usb_bot_publish_medium:
+        mov     [r8+usb_unit_capacity],rax
+        test    rax,rax
+        jz      .done
+        mov     cl,[rbp+usb_bot_probe_readonly]
+        mov     [r8+usb_unit_readonly],cl
+        mov     byte [r8+usb_unit_fs_insert],1
+.done:
+        ret
+
+; Query one due removable LUN per pass, on the serialized desktop path.
+usb_bot_poll_media:
+        cmp     byte [xhci_online],0
+        je      .done
+        mov     rax,[irq_tick_count]
+        cmp     rax,[usb_bot_poll_due]
+        jb      .done
+        input_enter
+        lea     rdx,[rax+2]
+        mov     [usb_bot_poll_due],rdx
+        mov     ecx,[usb_bot_poll_index]
+        mov     edx,USB_BOT_UNIT_LIMIT
+.next:
+        imul    ebx,ecx,USB_BOT_UNIT_BYTES
+        lea     rsi,[usb_bot_units]
+        add     rbx,rsi
+        inc     ecx
+        and     ecx,USB_BOT_UNIT_LIMIT-1
+        mov     rbp,[rbx+usb_unit_device]
+        test    rbp,rbp
+        jz      .advance
+        cmp     byte [rbx+usb_unit_removable],0
+        je      .advance
+        cmp     byte [rbx+usb_unit_fs_remove],0
+        jne     .advance
+        cmp     rax,[rbx+usb_unit_poll_due]
+        jae     .probe
+.advance:
+        dec     edx
+        jnz     .next
+        jmp     .out
+.probe:
+        mov     [usb_bot_poll_index],ecx
+        add     rax,IRQ_TICK_HZ
+        mov     [rbx+usb_unit_poll_due],rax
+        mov     al,[rbx+usb_unit_lun]
+        mov     [rbp+usb_bot_lun],al
+        mov     qword [rbp+usb_bot_cbw+USB_BOT_CDB],0 ; TEST UNIT READY
+        xor     ecx,ecx
+        mov     edx,6
+        xor     r8d,r8d
+        call    usb_bot_command
+        test    eax,eax
+        jnz     .sense
+        cmp     qword [rbx+usb_unit_capacity],0
+        jne     .out
+        call    usb_bot_probe_capacity
+        cmp     [rbx+usb_unit_device],rbp
+        jne     .out
+        mov     r8,rbx
+        call    usb_bot_publish_medium
+        jmp     .out
+.sense:
+        mov     r8,rbx
+        call    usb_bot_check_medium
+.out:
+        input_leave
+.done:
+        ret
+
+; Return the additional sense code, or -1 if unavailable.
+usb_bot_request_sense:
+        sub     rsp,40
+        mov     rax,0x1200000003      ; REQUEST SENSE
+        mov     qword [rbp+usb_bot_cbw+USB_BOT_CDB],rax
+        mov     ecx,18
+        mov     edx,6
+        mov     r8d,1
+        call    usb_bot_command
+        test    eax,eax
+        jnz     .unknown
+        cmp     edx,4
+        jb      .unknown
+        mov     al,[rbp+usb_bot_data]
+        and     al,0x7e               ; ignore VALID and current/deferred bits
+        cmp     al,0x72
+        je      .descriptor
+        cmp     al,0x70
+        jne     .unknown
+        cmp     edx,14
+        jb      .unknown
+        cmp     byte [rbp+usb_bot_data+7],6
+        jb      .unknown
+        movzx   eax,byte [rbp+usb_bot_data+12]
+        jmp     .out
+.descriptor:
+        movzx   eax,byte [rbp+usb_bot_data+2]
+        jmp     .out
+.unknown:
+        mov     eax,-1
+.out:
+        add     rsp,40
+        ret
+
+; R8 = current unit. Consume a failed command's sense before another SCSI
+; command can replace it, including when the first failure is a read/write.
+usb_bot_check_medium:
+        cmp     byte [rbp+usb_bot_check_condition],0
+        je      .done
+        cmp     byte [r8+usb_unit_removable],0
+        je      .done
+        input_enter
+        mov     rbx,r8
+        call    usb_bot_request_sense
+        cmp     eax,0x3a              ; medium not present
+        je      .withdraw
+        cmp     eax,0x28              ; medium may have changed
+        jne     .out
+        mov     qword [rbx+usb_unit_poll_due],0
+.withdraw:
+        mov     r8,rbx
+        call    usb_bot_withdraw_medium
+.out:
+        input_leave
+.done:
         ret
 
 ; RCX buffer, EDX size, R8D direction (0 OUT, 1 IN). One queued TRB.
 usb_bot_transfer:
         input_enter
-        cmp     dword [usb_bot_slot], 0
+        cmp     dword [rbp+usb_bot_slot], 0
         je      .absent
         mov     r13, rcx
         mov     r14d, edx
         mov     eax, r8d
         shl     eax, 4
-        lea     r12, [usb_bot_pipes]
+        lea     r12, [rbp+usb_bot_pipes]
         add     r12, rax
         shl     eax, 8
-        lea     rdi, [xhci_bulk_rings]
+        lea     rdi, [rbp+usb_bot_rings]
         add     rdi, rax
-        mov     rsi, [xhci_dma_delta]
-        mov     eax, [r12 + USB_BULK_INDEX]
-        shl     eax, 4
-        lea     rbx, [rdi + rax]
-        lea     rax, [rsi + r13]
-        mov     [rbx], rax
-        mov     [rbx + 8], r14d
-        mov     ecx, [r12 + USB_BULK_CYCLE]
-        inc     dword [r12 + USB_BULK_INDEX]
-        cmp     dword [r12 + USB_BULK_INDEX], USB_BULK_TRBS - 1
-        jb      .publish
-        lea     rax, [rdi + rsi]
-        mov     [rbx + XHCI_TRB_BYTES], rax
-        mov     eax, ecx
-        or      eax, (XHCI_TRB_LINK shl 10) or XHCI_TRB_TOGGLE
-        mov     [rbx + XHCI_TRB_BYTES + 12], eax
-        mov     dword [r12 + USB_BULK_INDEX], 0
-        xor     dword [r12 + USB_BULK_CYCLE], 1
-.publish:
-        or      ecx, (XHCI_TRB_NORMAL shl 10) or XHCI_TRB_IOC or XHCI_TRB_ISP
-        sfence
-        mov     [rbx + 12], ecx
-        sfence
-        mov     rax, [xhci_doorbells]
-        mov     r8d, [usb_bot_slot]
-        mov     r9d, [r12 + USB_BULK_DCI]
-        mov     [rax + r8*4], r9d
-        lea     rdx, [rbx + rsi]
+        mov     rcx, r13
+        mov     edx, r14d
+        mov     r8d, [rbp+usb_bot_slot]
+        mov     r9, r12
+        mov     r10, rdi
+        call    xhci_bulk_submit
         mov     ecx, XHCI_TRB_TRANSFER
         call    xhci_wait_event
         jmp     .out
@@ -289,23 +475,23 @@ usb_bot_transfer:
 ; while using the retained storage slot's own ring state.
 usb_bot_control:
         input_enter
-        mov     r8d, [usb_bot_slot]
+        mov     r8d, [rbp+usb_bot_slot]
         test    r8d, r8d
         jz      .lost
         mov     r13, [xhci_current_device]
         mov     r14d, [xhci_control_index]
         mov     r15d, [xhci_control_cycle]
-        mov     rax, [usb_bot_control_device]
+        mov     rax, [rbp+usb_bot_control_device]
         mov     [xhci_current_device], rax
-        mov     eax, [usb_bot_control_index]
+        mov     eax, [rbp+usb_bot_control_index]
         mov     [xhci_control_index], eax
-        mov     eax, [usb_bot_control_cycle]
+        mov     eax, [rbp+usb_bot_control_cycle]
         mov     [xhci_control_cycle], eax
         call    xhci_control_request
         mov     edx, [xhci_control_index]
-        mov     [usb_bot_control_index], edx
+        mov     [rbp+usb_bot_control_index], edx
         mov     edx, [xhci_control_cycle]
-        mov     [usb_bot_control_cycle], edx
+        mov     [rbp+usb_bot_control_cycle], edx
         mov     [xhci_control_index], r14d
         mov     [xhci_control_cycle], r15d
         mov     [xhci_current_device], r13
@@ -319,17 +505,17 @@ usb_bot_control:
 ; ECX = direction. EAX = xHCI endpoint state, R8D = slot/DCI bits.
 usb_bot_pipe_state:
         xor     eax, eax
-        mov     r8d, [usb_bot_slot]
+        mov     r8d, [rbp+usb_bot_slot]
         test    r8d, r8d
         jz      .absent
         shl     ecx, 4
-        lea     rdx, [usb_bot_pipes]
+        lea     rdx, [rbp+usb_bot_pipes]
         mov     eax, [rdx + rcx + USB_BULK_DCI]
         shl     r8d, 8
         or      r8d, eax
         shl     r8d, 16
-        imul    eax, [usb_bot_context_size]
-        mov     rdx, [usb_bot_control_device]
+        imul    eax, [rbp+usb_bot_context_size]
+        mov     rdx, [rbp+usb_bot_control_device]
         mov     eax, [rdx + rax]
         and     eax, 7
 .absent:
@@ -394,15 +580,15 @@ usb_bot_clear_halt:
         call    xhci_command
         test    eax, eax
         jnz     .out
-        cmp     dword [usb_bot_slot], 0
+        cmp     dword [rbp+usb_bot_slot], 0
         je      .lost
 .dequeue:
         mov     eax, edi
         shl     eax, 4
-        lea     r12, [usb_bot_pipes]
+        lea     r12, [rbp+usb_bot_pipes]
         add     r12, rax
         shl     eax, 8
-        lea     rcx, [xhci_bulk_rings]
+        lea     rcx, [rbp+usb_bot_rings]
         add     rcx, rax
         add     rcx, [xhci_dma_delta]
         mov     eax, [r12 + USB_BULK_INDEX]
@@ -433,7 +619,7 @@ usb_bot_reset_recovery:
         call    usb_bot_stop_pipe
         test    eax, eax
         jnz     .out
-        mov     ecx, [usb_bot_interface]
+        mov     ecx, [rbp+usb_bot_interface]
         shl     rcx, 32
         or      rcx, USB_BOT_RESET
         call    usb_bot_control
@@ -454,21 +640,24 @@ usb_bot_reset_recovery:
 ; bytes processed when the CSW is valid and successful.
 usb_bot_command:
         input_enter
-        cmp     dword [usb_bot_slot], 0
+        mov     byte [rbp+usb_bot_check_condition],0
+        cmp     dword [rbp+usb_bot_slot], 0
         je      .command_failed
         mov     r12d, ecx
         mov     r14d, r8d
         xor     r13d, r13d
-        mov     byte [usb_bot_cbw + 14], dl
-        inc     dword [usb_bot_tag]
-        mov     eax, [usb_bot_tag]
-        mov     dword [usb_bot_cbw], USB_BOT_CBW_SIG
-        mov     [usb_bot_cbw + 4], eax
-        mov     [usb_bot_cbw + 8], ecx
+        mov     al,[rbp+usb_bot_lun]
+        mov     [rbp+usb_bot_cbw+13],al
+        mov     byte [rbp+usb_bot_cbw + 14], dl
+        inc     dword [rbp+usb_bot_tag]
+        mov     eax, [rbp+usb_bot_tag]
+        mov     dword [rbp+usb_bot_cbw], USB_BOT_CBW_SIG
+        mov     dword [rbp+usb_bot_cbw + 4], eax
+        mov     dword [rbp+usb_bot_cbw + 8], ecx
         mov     eax, r14d
         shl     eax, 7
-        mov     [usb_bot_cbw + 12], al
-        lea     rcx, [usb_bot_cbw]
+        mov     [rbp+usb_bot_cbw + 12], al
+        lea     rcx, [rbp+usb_bot_cbw]
         mov     edx, 31
         xor     r8d, r8d
         call    usb_bot_transfer
@@ -478,7 +667,7 @@ usb_bot_command:
         jnz     .transport_failed
         test    r12d, r12d
         jz      .status
-        lea     rcx, [usb_bot_data]
+        lea     rcx, [rbp+usb_bot_data]
         mov     edx, r12d
         mov     r8d, r14d
         call    usb_bot_transfer
@@ -504,7 +693,7 @@ usb_bot_command:
 .status:
         xor     edi, edi
 .status_retry:
-        lea     rcx, [usb_bot_csw]
+        lea     rcx, [rbp+usb_bot_csw]
         mov     edx, 13
         mov     r8d, 1
         call    usb_bot_transfer
@@ -523,16 +712,16 @@ usb_bot_command:
         jnz     .transport_failed
         test    ecx, ecx
         jnz     .transport_failed
-        cmp     dword [usb_bot_csw], USB_BOT_CSW_SIG
+        cmp     dword [rbp+usb_bot_csw], USB_BOT_CSW_SIG
         jne     .transport_failed
-        mov     eax, [usb_bot_tag]
-        cmp     eax, [usb_bot_csw + 4]
+        mov     eax, [rbp+usb_bot_tag]
+        cmp     eax, dword [rbp+usb_bot_csw + 4]
         jne     .transport_failed
-        mov     edx, [usb_bot_csw + 8]
+        mov     edx, dword [rbp+usb_bot_csw + 8]
         cmp     edx, r12d
         ja      .transport_failed
-        cmp     byte [usb_bot_csw + 12], 1
-        je      .command_failed
+        cmp     byte [rbp+usb_bot_csw + 12], 1
+        je      .check_condition
         ja      .transport_failed
         cmp     edx, r13d
         jb      .transport_failed
@@ -551,6 +740,9 @@ usb_bot_command:
         test    eax, eax
         jz      .command_failed
         call    usb_bot_media_lost
+        jmp     .command_failed
+.check_condition:
+        mov     byte [rbp+usb_bot_check_condition],1
 .command_failed:
         mov     eax, BLK_EIO
 .out:
@@ -559,29 +751,91 @@ usb_bot_command:
 
 ; Withdraw the backend before a cached filesystem read can use it again.
 usb_bot_media_lost:
-        mov     qword [usb_bot_capacity], 0
-        mov     dword [usb_bot_slot], 0
-        mov     dword [usb_bot_port], 0
-        lea     rax, [blk_usb_read]
-        cmp     [blk_backend], rax
-        jne     .inactive
-        mov     qword [blk_ready], 0
+        xor     eax,eax
+        xchg    eax,[rbp+usb_bot_slot]
+        test    eax,eax
+        jz      .done
+        mov     [rbp+usb_bot_retired_slot],eax
+        lea     r8,[usb_bot_units]
+        mov     r9d,USB_BOT_UNIT_LIMIT
+.next:
+        cmp     [r8+usb_unit_device],rbp
+        jne     .advance
+        mov     byte [r8+usb_unit_detached],1
+        call    usb_bot_withdraw_medium
+        cmp     dword [r8+usb_unit_medium],0
+        jne     .advance
+        mov     qword [r8+usb_unit_device],0
+.advance:
+        add     r8,USB_BOT_UNIT_BYTES
+        dec     r9d
+        jnz     .next
+.done:
         ret
-.inactive:
-        ; With an initramfs, volume selection can leave USB in the saved slot.
-        cmp     [blk_media+BLK_MEDIUM_BYTES+BLK_MEDIUM_READ], rax
-        jne     .out
-        mov     qword [blk_media+BLK_MEDIUM_BYTES+BLK_MEDIUM_READY], 0
-.out:
+
+; R8 = logical unit. Keep its name until the USB device itself goes away.
+usb_bot_withdraw_medium:
+        mov     byte [r8+usb_unit_fs_insert],0
+        mov     qword [r8+usb_unit_capacity],0
+        mov     edx,[r8+usb_unit_medium]
+        sub     edx,1
+        jb      .done
+        mov     byte [r8+usb_unit_fs_remove],1
+        cmp     edx,[blk_active_medium]
+        jne     .saved
+        mov     qword [blk_ready],0
+.saved:
+        imul    edx,BLK_MEDIUM_BYTES
+        mov     qword [blk_media+rdx+BLK_MEDIUM_READY],0
+.done:
+        ret
+
+; ECX = route prefix, EDX = route mask. Leave other disks attached.
+usb_bot_remove_branch:
+        input_enter
+        mov     ebx,ecx
+        mov     edi,edx
+        lea     rbp,[usb_bot_devices]
+        mov     r12d,USB_BOT_LIMIT
+.next:
+        mov     eax,[rbp+usb_bot_slot]
+        test    eax,eax
+        jz      .advance
+        mov     eax,[xhci_slot_paths+rax*4]
+        and     eax,edi
+        cmp     eax,ebx
+        jne     .advance
+        call    usb_bot_media_lost
+.advance:
+        add     rbp,USB_BOT_DEVICE_BYTES
+        dec     r12d
+        jnz     .next
+        input_leave
+        ret
+
+; ECX = slot whose Disable Slot command completed. Only then may a
+; replacement reuse a device's transfer rings and command buffers.
+usb_bot_release_slot:
+        lea     rax,[usb_bot_devices]
+        mov     edx,USB_BOT_LIMIT
+.next:
+        cmp     [rax+usb_bot_retired_slot],ecx
+        jne     .advance
+        mov     dword [rax+usb_bot_retired_slot],0
+        ret
+.advance:
+        add     rax,USB_BOT_DEVICE_BYTES
+        dec     edx
+        jnz     .next
         ret
 
 ; A missing or ambiguous mode header leaves the medium read-only.
 ; Require a successful flush before publishing write support.
 usb_bot_probe_write:
         sub     rsp, 40
-        mov     byte [usb_bot_readonly], 1
+        mov     byte [rbp+usb_bot_probe_readonly], 1
         mov     rax, 0x00000004003f081a ; MODE SENSE(6), DBD, all pages
-        mov     [usb_bot_cbw + USB_BOT_CDB], rax
+        mov     qword [rbp+usb_bot_cbw + USB_BOT_CDB], rax
         mov     ecx, 4
         mov     edx, 6
         mov     r8d, 1
@@ -590,15 +844,15 @@ usb_bot_probe_write:
         jnz     .mode10
         cmp     edx, 4
         jne     .mode10
-        cmp     byte [usb_bot_data], 3
+        cmp     byte [rbp+usb_bot_data], 3
         jb      .mode10
-        test    byte [usb_bot_data + 2], SCSI_MODE_WP
+        test    byte [rbp+usb_bot_data + 2], SCSI_MODE_WP
         jmp     .protect
 .mode10:
-        cmp     dword [usb_bot_slot], 0
+        cmp     dword [rbp+usb_bot_slot], 0
         je      .out
-        mov     qword [usb_bot_cbw + USB_BOT_CDB], 0x003f085a
-        mov     qword [usb_bot_cbw + USB_BOT_CDB + 8], 8
+        mov     qword [rbp+usb_bot_cbw + USB_BOT_CDB], 0x003f085a
+        mov     qword [rbp+usb_bot_cbw + USB_BOT_CDB + 8], 8
         mov     ecx, 8
         mov     edx, 10
         mov     r8d, 1
@@ -607,24 +861,25 @@ usb_bot_probe_write:
         jnz     .out
         cmp     edx, 8
         jne     .out
-        movzx   eax, word [usb_bot_data]
+        movzx   eax, word [rbp+usb_bot_data]
         xchg    al, ah
         cmp     eax, 6
         jb      .out
-        test    byte [usb_bot_data + 3], SCSI_MODE_WP
+        test    byte [rbp+usb_bot_data + 3], SCSI_MODE_WP
 .protect:
         jnz     .out
         call    usb_bot_flush
         test    eax, eax
         jnz     .out
-        mov     byte [usb_bot_readonly], 0
+        mov     byte [rbp+usb_bot_probe_readonly], 0
 .out:
         add     rsp, 40
         ret
 
 usb_bot_flush:
-        mov     qword [usb_bot_cbw + USB_BOT_CDB], SCSI_SYNC_CACHE10
-        mov     qword [usb_bot_cbw + USB_BOT_CDB + 8], 0
+        ; A zero LBA and length synchronize the full logical unit.
+        mov     qword [rbp+usb_bot_cbw + USB_BOT_CDB], SCSI_SYNC_CACHE10
+        mov     qword [rbp+usb_bot_cbw + USB_BOT_CDB + 8], 0
         xor     ecx, ecx
         mov     edx, 10
         xor     r8d, r8d
@@ -635,19 +890,32 @@ blk_usb_read:
         xor     r9d, r9d
         jmp     blk_usb_transfer
 
-blk_usb_write:
-        cmp     byte [usb_bot_readonly], 0
-        jne     .protected
-        mov     r9d, 1
+blk_usb_flush:
+        mov     r9d,2
         jmp     blk_usb_transfer
-.protected:
-        mov     eax, BLK_EPERM
-        ret
 
+blk_usb_write:
+        mov     r9d, 1
 blk_usb_transfer:
         input_enter
-        cmp     dword [usb_bot_slot], 0
+        mov     eax,[blk_active_medium]
+        mov     r10,[blk_usb_context+rax*8]
+        test    r10,r10
+        jz      .absent
+        mov     rbp,[r10+usb_unit_device]
+        test    rbp,rbp
+        jz      .absent
+        cmp     dword [rbp+usb_bot_slot],0
         je      .absent
+        test    r9d,r9d
+        jz      .validate
+        cmp     byte [r10+usb_unit_readonly],0
+        jne     .protected
+.validate:
+        mov     al,[r10+usb_unit_lun]
+        mov     [rbp+usb_bot_lun],al
+        cmp     r9d,2
+        je      .flush
         test    rdx, rdx
         jz      .fault
         test    r8, r8
@@ -655,7 +923,7 @@ blk_usb_transfer:
         mov     rax, rcx
         add     rax, r8
         jc      .range
-        cmp     rax, [usb_bot_capacity]
+        cmp     rax,[r10+usb_unit_capacity]
         ja      .range
         mov     ebx, r9d
         mov     r12, rcx
@@ -667,34 +935,48 @@ blk_usb_transfer:
         cmovb   r14, r13
         mov     r15d, r14d
         shl     r15d, 9
-        mov     qword [usb_bot_cbw + USB_BOT_CDB], SCSI_READ10
-        mov     qword [usb_bot_cbw + USB_BOT_CDB + 8], 0
         test    ebx, ebx
-        jz      .request
-        mov     byte [usb_bot_cbw + USB_BOT_CDB], SCSI_WRITE10
+        jz      .cdb
         mov     rsi, rdi
-        lea     rdi, [usb_bot_data]
+        lea     rdi, [rbp+usb_bot_data]
         mov     ecx, r15d
         shr     ecx, 3
         rep movsq
         mov     rdi, rsi
-.request:
+.cdb:
+        mov     qword [rbp+usb_bot_cbw+USB_BOT_CDB],0
+        mov     qword [rbp+usb_bot_cbw+USB_BOT_CDB+8],0
+        lea     rax,[r12+r14-1]
+        shr     rax,32
+        jnz     .cdb16
+        lea     eax,[rbx*2+SCSI_READ10]
+        mov     [rbp+usb_bot_cbw+USB_BOT_CDB],al
         mov     eax, r12d
         bswap   eax
-        mov     [usb_bot_cbw + USB_BOT_CDB + 2], eax
-        mov     [usb_bot_cbw + USB_BOT_CDB + 8], r14b
-        mov     ecx, r15d
+        mov     dword [rbp+usb_bot_cbw + USB_BOT_CDB + 2], eax
+        mov     [rbp+usb_bot_cbw + USB_BOT_CDB + 8], r14b
         mov     edx, 10
+        jmp     .request
+.cdb16:
+        lea     eax,[rbx*2+SCSI_READ16]
+        mov     [rbp+usb_bot_cbw+USB_BOT_CDB],al
+        mov     rax,r12
+        bswap   rax
+        mov     qword [rbp+usb_bot_cbw+USB_BOT_CDB+2],rax
+        mov     [rbp+usb_bot_cbw+USB_BOT_CDB+13],r14b
+        mov     edx,16
+.request:
+        mov     ecx, r15d
         mov     r8d, ebx
         xor     r8d, 1
         call    usb_bot_command
         test    eax, eax
-        jnz     .out
+        jnz     .command_failed
         cmp     edx, r15d
         jne     .transfer_failed
         test    ebx, ebx
         jnz     .advance
-        lea     rsi, [usb_bot_data]
+        lea     rsi, [rbp+usb_bot_data]
         mov     ecx, r15d
         shr     ecx, 3
         rep movsq
@@ -705,7 +987,20 @@ blk_usb_transfer:
         xor     eax, eax
         test    ebx, ebx
         jz      .out
+.flush:
         call    usb_bot_flush
+        test    eax,eax
+        jz      .out
+.command_failed:
+        cmp     byte [rbp+usb_bot_check_condition],0
+        je      .out
+        mov     eax,[blk_active_medium]
+        mov     r8,[blk_usb_context+rax*8]
+        call    usb_bot_check_medium
+        mov     eax,BLK_EIO
+        jmp     .out
+.protected:
+        mov     eax,BLK_EPERM
         jmp     .out
 .absent:
         mov     eax, BLK_ENOTREADY
@@ -725,20 +1020,67 @@ blk_usb_transfer:
         input_leave
         ret
 
+; Select the next initialized, unbound disk for a physical-medium slot.
 blk_usb_init:
-        mov     rax, [usb_bot_capacity]
-        test    rax, rax
-        jz      .absent
-        mov     [blk_capacity], rax
-        lea     rax, [blk_usb_read]
-        mov     [blk_backend], rax
-        lea     rax, [blk_usb_write]
-        mov     [blk_write_backend], rax
-        mov     al, [usb_bot_readonly]
-        mov     [blk_readonly], al
-        mov     qword [blk_ready], 1
-        xor     eax, eax
+        lea     rcx,[usb_bot_units]
+        mov     edx,USB_BOT_UNIT_LIMIT
+.next:
+        cmp     qword [rcx+usb_unit_capacity],0
+        je      .advance
+        cmp     byte [rcx+usb_unit_fs_insert],0
+        je      .advance
+        cmp     dword [rcx+usb_unit_medium],0
+        je      blk_usb_bind
+.advance:
+        add     rcx,USB_BOT_UNIT_BYTES
+        dec     edx
+        jnz     .next
+        mov     eax,BLK_ENOENT
         ret
-.absent:
-        mov     eax, BLK_ENOTREADY
+
+; RCX = ready BOT disk. Associate it with the active physical-medium slot.
+blk_usb_bind:
+        mov     eax,[blk_active_medium]
+        mov     [blk_usb_context+rax*8],rcx
+        inc     eax
+        mov     [rcx+usb_unit_medium],eax
+        mov     byte [rcx+usb_unit_fs_insert],0
+        mov     rax,[rcx+usb_unit_capacity]
+        mov     [blk_capacity],rax
+        mov     qword [blk_backend],blk_usb_read
+        mov     qword [blk_write_backend],blk_usb_write
+        mov     al,[rcx+usb_unit_readonly]
+        mov     [blk_readonly],al
+        mov     qword [blk_ready],1
+        xor     eax,eax
+        ret
+
+; RCX = BOT disk bound to the active physical-medium slot.
+blk_usb_unbind:
+        mov     eax,[blk_active_medium]
+        mov     qword [blk_usb_context+rax*8],0
+        mov     dword [rcx+usb_unit_medium],0
+        mov     byte [rcx+usb_unit_fs_remove],0
+        cmp     byte [rcx+usb_unit_detached],0
+        je      .clear_backend
+        mov     qword [rcx+usb_unit_device],0
+.clear_backend:
+        xor     eax,eax
+        mov     [blk_ready],rax
+        mov     [blk_backend],rax
+        mov     [blk_write_backend],rax
+        mov     [blk_capacity],rax
+        mov     [blk_readonly],al
+        ret
+
+; Controller initialization failed before any disk could be bound.
+usb_bot_abandon_init:
+        lea     rax,[usb_bot_units]
+        mov     ecx,USB_BOT_UNIT_LIMIT
+.next:
+        mov     qword [rax+usb_unit_capacity],0
+        mov     byte [rax+usb_unit_fs_insert],0
+        add     rax,USB_BOT_UNIT_BYTES
+        dec     ecx
+        jnz     .next
         ret

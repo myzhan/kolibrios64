@@ -1,10 +1,11 @@
-; Enumerate devices directly attached to root ports. Keep successful
-; input slots. Other slots release their DMA buffers after Disable Slot.
+; Enumerate the root ports and hand USB 2.0 hubs to the downstream driver.
+; Release unused device contexts only after Disable Slot.
 XHCI_PORT_CONNECT  = 1
 XHCI_PORT_ENABLED  = 2
 XHCI_PORT_RESET    = 1 shl 4
 XHCI_PORT_POWER    = 1 shl 9
 XHCI_PORT_CHANGES  = 0x00fe0000
+XHCI_PORT_CONNECT_CHANGE = 1 shl 17
 XHCI_PORT_RESET_CHANGE = 1 shl 21
 XHCI_PORT_WARM_RESET = 1 shl 31
 XHCI_PORT_INDICATOR = 3 shl 14
@@ -21,6 +22,10 @@ USB_DESCRIPTOR_INTERFACE = 4
 USB_BOOT_KEYBOARD  = 1
 USB_BOOT_MOUSE     = 2
 USB_MASS_STORAGE   = 4
+USB_HUB_DEVICE     = 8
+XHCI_ROUTE_MASK    = 0xfffff
+XHCI_SLOT_PUBLISHED = 20
+XHCI_DEVICE_CONTEXTS = 6 + USB_BOT_LIMIT + XHCI_HUB_LIMIT
 
 xhci_enumerate:
         input_enter
@@ -55,16 +60,28 @@ xhci_enumerate:
         mov     ecx, edx
         xor     edx, edx
         div     rcx
+if defined K64_RUNTIME
+        lapic_write r8, IRQ_LAPIC_INIT_COUNT, eax
+else
         mov     [r8 + IRQ_LAPIC_INIT_COUNT], eax
+end if
         mov     ecx, 0x1000000
 .debounce:
+if defined K64_RUNTIME
+        lapic_cmp r8, IRQ_LAPIC_CUR_COUNT, 0
+else
         cmp     dword [r8 + IRQ_LAPIC_CUR_COUNT], 0
+end if
         je      .start
         pause
         dec     ecx
         jnz     .debounce
 .start:
+if defined K64_RUNTIME
+        lapic_write r8, IRQ_LAPIC_INIT_COUNT, 0
+else
         mov     dword [r8 + IRQ_LAPIC_INIT_COUNT], 0
+end if
         mov     r14d, 1
 .port:
         mov     eax, [r12]
@@ -167,7 +184,7 @@ xhci_enumerate_port:
         mov     rcx, r12
         mov     edx, XHCI_PORT_RESET or XHCI_PORT_RESET_CHANGE
         mov     r8d, XHCI_PORT_RESET_CHANGE
-        call    xhci_wait
+        call    xhci_wait_tsc
         test    eax, eax
         jnz     .skip
         mov     eax, [r12]
@@ -187,16 +204,35 @@ xhci_enumerate_port:
         cmp     bl, 3
         jae     .superspeed
         cmp     edx, 3
-        jb      .slot
+        jb      .root_slot
         je      .high_speed
         test    bl, bl
         jnz     .skip                    ; unsupported USB2 speed ID
 .superspeed:
         mov     ebp, 512
-        jmp     .slot
+        jmp     .root_slot
 .high_speed:
         mov     ebp, 64
-.slot:
+.root_slot:
+        xor     r12d,r12d                ; no route string on a root port
+        xor     edi,edi                  ; no transaction translator
+        call    xhci_enumerate_device
+        jmp     .out
+.skip:
+        xor     eax,eax
+.out:
+        input_leave
+        ret
+
+; EBX = root port protocol/slot type, EBP = initial EP0 packet size,
+; R12D = route string, R13D = root port, R14D = speed, EDI = TT fields.
+xhci_enumerate_device:
+        input_enter
+        mov     eax,[xhci_retained_slots]
+        cmp     eax,[xhci_slots]
+        jae     .skip
+        cmp     dword [xhci_device_used],(1 shl XHCI_DEVICE_CONTEXTS)-1
+        je      .skip
         mov     r8d, ebx
         shr     r8d, 8
         shl     r8d, 16
@@ -220,17 +256,45 @@ xhci_enumerate_port:
         call    xhci_address_port
         test    eax, eax
         jnz     .release
+        mov     eax,r13d
+        shl     eax,24
+        or      eax,r12d
+        lea     rcx,[xhci_slot_paths]
+        mov     [rcx+r15*4],eax
         call    xhci_identify_device
         test    eax, eax
         jnz     .abort_control
+        test    edx,USB_HUB_DEVICE
+        jz      .endpoint
+        call    xhci_hub_attach
+        test    eax,eax
+        jz      .skip
+        js      .fatal
+        jmp     .release
+.endpoint:
         call    usb_bot_attach
         test    eax, eax
-        jz      .skip
+        jz      .published
+        js      .release
+        call    usb_ftdi_attach
+        test    eax,eax
+        jz      .published
+        js      .release
+        call    usb_acm_attach
+        test    eax,eax
+        jz      .published
+        js      .release
+        call    usb_net_attach
+        test    eax,eax
+        jz      .published
         js      .release
         call    xhci_hid_attach
         test    eax, eax
-        jz      .skip                   ; slot and endpoints are owned by HID
-        jmp     .release
+        jnz     .release
+.published:
+        lea     rax,[xhci_slot_paths]
+        bts     dword [rax+r15*4],XHCI_SLOT_PUBLISHED
+        jmp     .skip
 .abort_control:
         ; A timeout may leave EP0 active, so request Stop Endpoint before
         ; disabling the slot. Disable Slot is the final DMA lifetime fence.
@@ -249,8 +313,8 @@ xhci_enumerate_port:
         call    xhci_command
         test    eax, eax
         jnz     .fatal
-        lea     rax, [xhci_dcbaa]
-        mov     qword [rax + r15*8], 0
+        mov     ecx,r15d
+        call    xhci_free_device_context
 .skip:
         xor     eax, eax
         jmp     .out
@@ -261,15 +325,26 @@ xhci_enumerate_port:
         ret
 
 ; Shared register convention during enumeration: EBX = context size,
-; EBP = EP0 MaxPacket, R13D = root port, R14D = speed, R15D = slot.
+; EBP = EP0 MaxPacket, R12D = route, R13D = root port,
+; R14D = speed, R15D = slot, EDI = transaction translator context.
 xhci_address_port:
         input_enter
+        mov     esi,edi
         xor     eax, eax
         lea     rdi, [xhci_input_ctx]
         mov     ecx, 4096 / 8
         rep stosq
-        mov     edx, [xhci_retained_slots]
-        shl     edx, 13
+        mov     edx,[xhci_device_used]
+        not     edx
+        bsf     edx,edx
+        bts     dword [xhci_device_used],edx
+        lea     rax,[xhci_device_slots]
+        mov     [rax+rdx*4],r15d
+        lea     rcx,[xhci_slot_context]
+        lea     eax,[rdx+1]
+        mov     [rcx+r15],al
+        shl     edx,13
+        xor     eax,eax
         lea     rdi, [xhci_device_pages]
         add     rdi, rdx
         mov     [xhci_current_device], rdi
@@ -282,10 +357,12 @@ xhci_address_port:
         mov     eax, r14d
         shl     eax, 20
         or      eax, 1 shl 27
+        or      eax,r12d
         mov     [r10 + rbx], eax
         mov     eax, r13d
         shl     eax, 16
         mov     [r10 + rbx + 4], eax
+        mov     [r10 + rbx + 8], esi
         lea     r9, [r10 + rbx*2]
         mov     eax, ebp
         shl     eax, 16

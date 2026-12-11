@@ -22,14 +22,19 @@ app_h_virtdisk:
         cmp     rax,VIRTDISK_PATH
         jne     .invalid
         mov     rcx,[r12+CPU_FRAME_R10]
-        mov     edx,FS_PATH_MAX
+        mov     edx,VIRTDISK_PATH_BYTES
         mov     r8d,1
         call    fsys_check_range
         test    eax,eax
         jnz     .signed
+        lea     rsi,[r13+image_name]
+        lea     rdi,[fsys_bounce]
+        mov     ecx,VIRTDISK_PATH_BYTES/8
+        rep     movsq
+        mov     byte [fsys_bounce+VIRTDISK_PATH_BYTES-1],0
         mov     rcx,[r12+CPU_FRAME_R10]
-        lea     rdx,[r13+image_name]
-        mov     r8d,FS_PATH_MAX
+        lea     rdx,[fsys_bounce]
+        mov     r8d,VIRTDISK_PATH_BYTES
         call    fsys_copy_to_user
         jmp     .signed
 .info:

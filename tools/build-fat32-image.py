@@ -223,7 +223,8 @@ def prepare_directory(node):
 def build_image(size_mib=DEFAULT_SIZE_MIB, manifest=None, *,
                 include_roms=True, diagnostic_big=False, hidden_sectors=HIDDEN_SECTORS,
                 writable_paths=("/SETTINGS/SYSTEM.INI", "/SETTINGS/NETWORK.INI",
-                                "/SETTINGS/ASSOC.INI", "/SYS/NOTES.TXT")):
+                                "/SETTINGS/ASSOC.INI", "/SETTINGS/LANG.INI",
+                                "/SETTINGS/KEYMAP.KEY", "/SYS/NOTES.TXT")):
     writable = {path.upper() for path in writable_paths}
     geo = pick_geometry(size_mib)
     cb = geo["cluster_bytes"]

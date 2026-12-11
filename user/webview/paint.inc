@@ -71,16 +71,12 @@ paint:
 .tab_box:
         call    fill_box
         imul    eax, r12d, TAB_BYTES
-        lea     rsi, [tab_store+tab_title]
-        add     rsi, rax
-        lea     rdi, [menu_title]
-        mov     ecx, 15
-        call    copy_bounded_text
+        lea     rcx, [tab_store+tab_title]
+        add     rcx,rax
         imul    edi, r12d, 158
         add     edi, 7
         mov     esi, 47
         xor     edx, edx
-        lea     rcx, [menu_title]
         call    draw_text
         imul    edi, r12d, 158
         add     edi, 139
@@ -160,18 +156,15 @@ paint:
         mov     eax, [focus_link]
         test    eax, eax
         jz      .status
-        dec     eax
-        lea     rdi, [links]
-        mov     esi, [rdi+rax*8]
-        add     rsi, [raw]
-        mov     ecx, [rdi+rax*8+4]
-        cmp     ecx, 70
-        mov     eax, 70
-        cmova   ecx, eax
+        call    read_link_reference
+        jc      .link_gone
         lea     rdi, [address_view]
-        rep movsb
-        mov     byte [rdi], 0
+        mov     ecx,70
+        call    copy_bounded_text
         lea     rcx, [address_view]
+        jmp     .status
+.link_gone:
+        mov     rcx,[message]
 .status:
         test    rcx, rcx
         jz      .encoding
@@ -180,15 +173,31 @@ paint:
         mov     edx, 0x404040
         call    draw_text
 .encoding:
-        canvas_text CLIENT_W-51,BOTTOM_Y+1,0x404040,encoding_text
+        movzx   eax,byte [document_encoding]
+        test    eax,eax
+        jz      .popup
+        lea     rcx,[encoding_labels]
+        mov     rcx,[rcx+rax*8]
+        mov     edi,ENCODING_X+12
+        mov     esi,BOTTOM_Y+1
+        mov     edx,0x404040
+        call    draw_text
+.popup:
+        cmp     byte [popup],3
+        je      paint_link_menu
+        cmp     byte [popup],2
+        je      paint_encoding_menu
         cmp     byte [popup], 0
         je      .present
-        canvas_box CLIENT_W-181,36,174,96,0x555555
-        canvas_box CLIENT_W-180,37,172,94,0xf2f2f2
+        canvas_box CLIENT_W-181,36,174,162,0x555555
+        canvas_box CLIENT_W-180,37,172,160,0xf2f2f2
         canvas_text CLIENT_W-172,41,0,menu_open
         canvas_text CLIENT_W-172,63,0,menu_home
         canvas_text CLIENT_W-172,85,0,menu_find
         canvas_text CLIENT_W-172,107,0,menu_new
+        canvas_text CLIENT_W-172,129,0,menu_source
+        canvas_text CLIENT_W-172,151,0,menu_edit_source
+        canvas_text CLIENT_W-172,173,0,menu_history
 .present:
         jmp     present_canvas
 
@@ -196,6 +205,8 @@ paint:
 draw_record:
         mov     r12d, esi
         movzx   eax, word [r15+2]
+        cmp     eax,HTML_RULE_GLYPH
+        je      draw_rule
         cmp     eax, 0xf000
         jb      .font
         cmp     eax, 0xf04b
@@ -223,29 +234,18 @@ draw_record:
 .big:
         mov     r13d, 2
 .large_font:
-        cmp     eax, 160
-        jne     .bullet
-        mov     eax, 32
-.bullet:
-        cmp     eax, 0x2022
-        jne     .dash
-        mov     eax, 0x2022
-        lea     rsi, [bullet_font]
-        jmp     .rows
-.dash:
-        cmp     eax, 0x2013
-        je      .hyphen
-        cmp     eax, 0x2014
+        cmp     eax,160
         jne     .unicode
-.hyphen:
-        mov     eax, '-'
+        mov     eax,32
 .unicode:
-        cmp     eax, (large_font_end-large_font)/16
+        cmp     eax,(text_unicode_font_end-text_unicode_font)/16
         jb      .valid
-        mov     eax, '?'
+        call    webview_extra_glyph
+        jnc     .rows
+        mov     eax,'?'
 .valid:
         shl     eax, 4
-        lea     rsi, [large_font]
+        lea     rsi, [text_unicode_font]
         add     rsi, rax
 .rows:
         mov     [paint_bitmap], rsi
@@ -283,6 +283,14 @@ draw_record:
         mov     ecx, eax
         shl     r10d, cl
 .underline:
+        test    byte [r15+16],STYLE_STRIKE
+        jz      .bottom
+        mov     eax,ebx
+        shr     eax,1
+        cmp     eax,r11d
+        jne     .bottom
+        mov     r10d,-1
+.bottom:
         lea     eax, [rbx-2]
         cmp     eax, r11d
         jne     .colors
@@ -323,6 +331,20 @@ draw_record:
         cmp     r11d, ebx
         jb      .row
 .done:
+        ret
+
+draw_rule:
+        add     esi,8
+        cmp     esi,TOP_Y
+        jl      .out
+        cmp     esi,BOTTOM_Y
+        jge     .out
+        movzx   edi,word [r15]
+        mov     edx,[r15+12]
+        mov     r8d,1
+        mov     ecx,[r15+8]
+        jmp     fill_box
+.out:
         ret
 
 draw_icon:
@@ -367,13 +389,83 @@ icon_pixels:
 .done:
         ret
 small_font file '../../kernel/desktop/assets/classic-font.raw':0,256*9
-large_font file '../charsets/fonts/Unicode-8x16.raw'
-large_font_end:
-bullet_font db 0,0,0,0,0,0x18,0x3c,0x3c,0x18,0,0,0,0,0,0,0
 tab_x db 'x',0
 plus db '+',0
-encoding_text db 'UTF-8',0
 menu_open db 'Open file    Ctrl+O',0
 menu_home db 'Home',0
 menu_find db 'Find         Ctrl+F',0
 menu_new db 'New tab      Ctrl+T',0
+menu_source db 'View source  Ctrl+U',0
+menu_edit_source db 'Edit source      F2',0
+menu_history db 'History      Ctrl+H',0
+source_title db 'Page source',0
+
+; Return RSI for a missing Unicode font glyph, or carry if unavailable.
+webview_extra_glyph:
+        cmp     eax,0xffff
+        ja      .unknown
+        lea     rsi,[extra_page_glyphs]
+        lea     rdx,[extra_page_glyphs.end]
+.next:
+        cmp     rsi,rdx
+        jae     .cp866
+        cmp     ax,[rsi]
+        je      .found
+        add     rsi,18
+        jmp     .next
+.found:
+        add     rsi,2
+        clc
+        ret
+.cp866:
+        ; CP866 supplies box drawing and other symbols outside the Unicode font.
+        lea     rdi,[cp866_table]
+        mov     ecx,128
+        repne scasw
+        jne     .unknown
+        mov     eax,127
+        sub     eax,ecx
+        shl     eax,4
+        lea     rsi,[cp866_page_font]
+        add     rsi,rax
+        clc
+        ret
+.unknown:
+        stc
+        ret
+
+macro page_glyph scalar, rows&
+        dw scalar
+        db rows
+end macro
+
+; Supplement Latin punctuation missing from the distribution font.
+extra_page_glyphs:
+        page_glyph 0x2013, 0,0,0,0,0,0,0,0x3e,0,0,0,0,0,0,0,0
+        page_glyph 0x2014, 0,0,0,0,0,0,0,0x7f,0,0,0,0,0,0,0,0
+        page_glyph 0x2018, 0,0,0x10,8,8,0x18,0x18,0,0,0,0,0,0,0,0,0
+        page_glyph 0x2019, 0,0,0x18,0x18,0x10,0x10,8,0,0,0,0,0,0,0,0,0
+        page_glyph 0x201a, 0,0,0,0,0,0,0,0,0,0,0x18,0x18,0x10,8,0,0
+        page_glyph 0x201c, 0,0,0x24,0x12,0x12,0x36,0x36,0,0,0,0,0,0,0,0,0
+        page_glyph 0x201d, 0,0,0x36,0x36,0x24,0x24,0x12,0,0,0,0,0,0,0,0,0
+        page_glyph 0x201e, 0,0,0,0,0,0,0,0,0,0,0x36,0x36,0x24,0x12,0,0
+        page_glyph 0x2020, 0,0,8,8,8,0x3e,8,8,8,8,8,8,8,0,0,0
+        page_glyph 0x2021, 0,0,8,8,8,0x3e,8,8,8,0x3e,8,8,8,0,0,0
+        page_glyph 0x2022, 0,0,0,0,0,0x18,0x3c,0x3c,0x18,0,0,0,0,0,0,0
+        page_glyph 0x2026, 0,0,0,0,0,0,0,0,0,0,0,0x2a,0x2a,0,0,0
+        page_glyph 0x2030, 0,0,0x43,0x23,0x20,0x10,8,8,4,0x62,0x92,0x91,0x60,0,0,0
+        page_glyph 0x2039, 0,0,0,0,0,0x10,8,4,8,0x10,0,0,0,0,0,0
+        page_glyph 0x203a, 0,0,0,0,0,4,8,0x10,8,4,0,0,0,0,0,0
+        page_glyph 0x20ac, 0,0,0,0x38,0x44,4,0x1f,4,0x0f,4,0x44,0x38,0,0,0,0
+        page_glyph 0x2122, 0,0,0xff,0x52,0x52,0x52,0x52,0,0,0,0,0,0,0,0,0
+.end:
+
+cp866_page_font:
+        file '../charsets/fonts/cp866-8x16.raw':128 * 16, 128 * 16
+        repeat 128 * 16
+                load row byte from cp866_page_font + % - 1
+                row = ((row and 0x55) shl 1) or ((row shr 1) and 0x55)
+                row = ((row and 0x33) shl 2) or ((row shr 2) and 0x33)
+                row = ((row and 0x0f) shl 4) or ((row shr 4) and 0x0f)
+                store byte row at cp866_page_font + % - 1
+        end repeat

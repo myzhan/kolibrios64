@@ -84,11 +84,25 @@ app_next_pid:         dq 0
 app_next_exit:        dq 0
 app_exit_records:     db APP_EXIT_COUNT * APP_EXIT_SIZE dup 0
 app_proc_buffer:      db APP_ARGUMENT_MAX dup 0
-app_process_snapshot: db SYSTEM_MAX_PROCESSES * SYSTEM_PROCESS_SIZE dup 0
+        align 8
+app_bsp_runtime_tsc:  dq 0
+app_process_snapshot: db SYSTEM_MAX_PROCESSES * SYSTEM_PROCESS_RUNTIME_SIZE dup 0
 app_clip_slots:       db CLIPBOARD_MAX_ITEMS * CLIP_SLOT_SIZE dup 0
 app_screen_readback:  rd SCREEN_READ_MAX_PIXELS
 app_screen_capture:   rd APP_SCREEN_W * APP_SCREEN_H
 app_screen_owner:     dq 0
+app_cursor_saved:       dq 0
+app_cursor_saved_x:     dd 0
+app_cursor_saved_y:     dd 0
+app_cursor_saved_w:     dd 0
+app_cursor_saved_h:     dd 0
+app_cursor_input_x:     dd -1
+app_cursor_input_y:     dd -1
+app_cursor_dirty:       db 0
+        align 4
+app_cursor_background:  rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
+app_cursor_composite:   rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
+app_cursor_staging:     rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
 app_fullscreen_pixels: rd APP_SCREEN_W * APP_SCREEN_H
 app_fullscreen_owner: dq 0
 app_fullscreen_rows:  dd 0
@@ -100,14 +114,21 @@ app_clip_count:       dd 0
 app_thread_id:        dd 0
 app_task_host_rsp:    dq 0
 app_task_host_rsp0:   dq 0
-app_task_aperture:    dq 0
 app_tasks_ready:      db 0
+app_smp_enabled:      db 0
+app_smp_reported:     db 0
 app_window_dirty:    db 0
+        align 8
+app_smp_pending_cpu:  dq 0
+app_smp_pending_id:   dd 0
         align 8
 app_window_edge_read: dq 0
 app_window_front:     dq 0
 app_window_order:     dq 0
 app_window_drag_owner: dq 0
+app_window_shape_scratch: dq 0
+app_window_shape_slots:   dq APP_PROCESS_LIMIT dup 0
+app_window_shape_xmap:    dd APP_SCREEN_W dup 0
 app_window_row:      dd APP_SCREEN_W dup 0
         align 16
 app_task_host_fx:
@@ -118,10 +139,14 @@ app_large_surfaces:   dq 2 dup 0
 app_task_slots:      dq (APP_TASK_SIZE / 8) * APP_PROCESS_LIMIT dup 0
 app_shared_slots:    db MM_NATIVE_SHARED_SLOTS * APP_SHARED_SLOT_BYTES dup 0
         align 8
+app_sized_regions:   db MM_NATIVE_REGION_SLOTS * APP_SIZED_REGION_BYTES dup 0
 app_pipe_next:     dq 0
 app_pipe_slots:    db APP_PIPE_LIMIT * APP_PIPE_SIZE dup 0
 app_library_next:  dq 0
-app_library_image: db LIBRARY_MAX_BYTES dup 0
+app_library_cache: db APP_LIBRARY_CACHE_LIMIT * APP_LIBRARY_CACHE_BYTES dup 0
+app_library_images: db MM_NATIVE_LIBRARY_SLOTS * LIBRARY_MAX_BYTES dup 0
+app_library_paths: db MM_NATIVE_LIBRARY_SLOTS * FS_PATH_MAX dup 0
+app_library_tx_mask: dd 0
 include '../drivers/serial/uart-service-data.inc'
 include '../net/data.inc'
         db (4096 - (($ - app_data_start) and 4095)) and 4095 dup 0

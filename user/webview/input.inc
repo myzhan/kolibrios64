@@ -8,13 +8,37 @@ browser_key:
         ret
 .alt:
         cmp     ecx, 0x38
-        jne     .press
+        jne     .shift
         test    dl, 0x80
         setz    [alt_down]
+        ret
+.shift:
+        cmp     ecx,0x2a
+        je      .left_shift
+        cmp     ecx,0x36
+        jne     .press
+        mov     ecx,1
+        jmp     .shift_state
+.left_shift:
+        xor     ecx,ecx
+.shift_state:
+        test    dl,0x80
+        jnz     .release_shift
+        bts     [shift_down],ecx
+        ret
+.release_shift:
+        btr     [shift_down],ecx
         ret
 .press:
         test    dl, 0x80
         jnz     .out
+        cmp     byte [popup],3
+        je      link_menu_key
+        cmp     dl,15
+        jne     .escape
+        cmp     dword [shift_down],0
+        jne     previous_tab
+.escape:
         cmp     dl, 1
         jne     .shortcut
         cmp     byte [popup], 0
@@ -41,6 +65,18 @@ browser_key:
         je      open_file_dialog
         cmp     dl, 0x14
         je      new_tab
+        cmp     dl, 0x31                   ; Ctrl+N
+        je      new_browser_window
+        cmp     dl, 0x24                   ; Ctrl+J
+        je      open_download_manager
+        cmp     dl, 0x23                   ; Ctrl+H
+        je      show_history
+        cmp     dl, 0x4b
+        je      history_back
+        cmp     dl, 0x4d
+        je      history_forward
+        cmp     dl, 0x16
+        je      view_source
         cmp     dl, 0x11
         je      close_tab
         cmp     dl, 0x21
@@ -65,6 +101,10 @@ browser_key:
         cmp     dl, 0x47
         je      open_home
 .focus:
+        cmp     dl, 0x3c                   ; F2
+        je      edit_source
+        cmp     dl, 0x57                   ; F11
+        je      toggle_images
         cmp     dl, 0x3f                   ; F5 refresh
         je      reload
         cmp     dl, 0x40                   ; F6 address
@@ -175,14 +215,25 @@ browser_key:
 .out:
         ret
 
+previous_tab:
+        mov     eax,[tab_index]
+        test    eax,eax
+        cmovz   eax,[tab_total]
+        dec     eax
+        jmp     switch_tab
+
 click_page:
+        cmp     byte [popup],3
+        je      link_menu_click
+        cmp     byte [popup],2
+        je      encoding_menu_click
         cmp     byte [popup], 0
         je      .normal
         mov     byte [popup], 0
         cmp     edi, CLIENT_W-181
         jb      .normal
         sub     esi, 36
-        cmp     esi, 96
+        cmp     esi,162
         jae     .out
         cmp     esi, 24
         jb      open_file_dialog
@@ -190,7 +241,13 @@ click_page:
         jb      open_home
         cmp     esi, 68
         jb      find_prompt
-        jmp     new_tab
+        cmp     esi,90
+        jb      new_tab
+        cmp     esi,112
+        jb      view_source
+        cmp     esi,134
+        jb      edit_source
+        jmp     show_history
 .normal:
         cmp     esi, 44
         jae     .tabs
@@ -240,10 +297,10 @@ click_page:
         jmp     close_tab
 .body:
         cmp     esi, BOTTOM_Y
-        jae     .out
-        sub     esi, TOP_Y
+        jae     open_encoding_menu
         cmp     edi, RIGHT_X
-        jb      .hits
+        jb      .link
+        sub     esi, TOP_Y
         mov     eax, [page_height]
         imul    eax, esi
         xor     edx, edx
@@ -251,13 +308,25 @@ click_page:
         div     ecx
         sub     eax, VIEW_HEIGHT/2
         jmp     set_scroll
-.hits:
+.link:
+        call    find_page_link
+        jmp     open_link
+.out:
+        ret
+
+; Find a link at client coordinates, using the document's scroll position.
+find_page_link:
+        cmp     edi,RIGHT_X
+        jae     .miss
+        sub     esi,TOP_Y
+        cmp     esi,VIEW_HEIGHT
+        jae     .miss
         add     esi, [scroll_y]
         mov     rbx, [records]
         mov     ecx, [total_glyphs]
 .hit:
         test    ecx, ecx
-        jz      .out
+        jz      find_image_link
         movzx   eax, word [rbx+18]
         test    eax, eax
         jz      .next
@@ -281,17 +350,30 @@ click_page:
         mov     edx, esi
         sub     edx, [rbx+4]
         cmp     edx, r9d
-        jb      open_link
+        jb      .found
 .next:
         add     rbx, RECORD_SIZE
         dec     ecx
         jmp     .hit
-.out:
+.miss:
+        xor     eax,eax
+.found:
         ret
 
 reload:
         call    remember_scroll
         jmp     load_current
+toggle_images:
+        xor     byte [images_hidden],1
+        jmp     reload
+new_browser_window:
+        lea     rsi,[browser_program]
+        jmp     launch_browser_tool
+open_download_manager:
+        lea     rsi,[link_downloader]
+launch_browser_tool:
+        xor     edx,edx
+        jmp     launch_webview_tool
 open_home:
         lea     rsi, [home_uri]
         jmp     navigate

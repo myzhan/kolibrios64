@@ -1,4 +1,5 @@
 #include "raster-bmp.h"
+#include "raster-image.h"
 static int load_file(const char *name) {
     int fd=OS(4,name,0,0,0);
     if(fd<0) return 0;
@@ -6,6 +7,19 @@ static int load_file(const char *name) {
     Byte h[54];
     int ok=0;
     if(size>=54 && OS(7,fd,0,0,0)==0 && read_exact(fd,h,sizeof(h))) {
+        if (get16(h)==0xd8ff) {
+            struct k64_decoded_image jpeg;
+            unsigned long preserve=12UL*area+scratch_capacity;
+            if (!k64_jpeg_file(fd,size,preserve,&jpeg,MAX_SIDE,MAX_PIXELS) &&
+                !k64_install_image(&jpeg,16UL*jpeg.width*jpeg.height+28,preserve)) {
+                arena=(Pixel *)jpeg.heap;
+                install(jpeg.width,jpeg.height);
+                copy_name(filename,name);
+                status=0;
+                ok=1;
+            }
+            goto close;
+        }
         int png=get32(h)==0x474e5089 && get32(h+4)==0x0a1a0a0d;
         unsigned w=png?__builtin_bswap32(get32(h+16)):get32(h+18);
         unsigned ht=png?__builtin_bswap32(get32(h+20)):get32(h+22);
@@ -24,6 +38,7 @@ static int load_file(const char *name) {
             }
         }
     }
+close:
     OS(6,fd,0,0,0); return ok;
 }
 static int suffix(const char *s,const char *ext) {

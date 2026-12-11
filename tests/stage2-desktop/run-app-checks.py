@@ -16,10 +16,11 @@ from types import SimpleNamespace
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 launcher = runpy.run_path(str(ROOT / 'tools/run-qemu-debug.py'))
-CASES = ('classic', 'clipboard', 'tinypad', 'associations', 'table', 'tmpdisk', 'virtdisk', 'indexed-demos', 'polygon-demos', 'orbit-demos', 'buddhabrot', 'example', 'kiv-png',
-         'playnote-hda', 'playnote-hda-ich9', 'playnote-es1370', 'virtdisk-iso', 'atapi-ide', 'atapi-mixed', 'atapi-tray', 'notify',
+CASES = ('classic', 'clipboard', 'passwordgen', 'passwordgen-no-rng', 'tinybasic', 'tinypad', 'associations', 'table', 'tmpdisk', 'virtdisk', 'indexed-demos', 'polygon-demos', 'orbit-demos', 'buddhabrot', 'example', 'kiv-png', 'kiv-jpeg', 'zsea', 'reshare', 'kfm',
+         'playnote-hda', 'playnote-hda-ich9', 'playnote-es1370', 'virtdisk-iso', 'atapi-ide', 'atapi-mixed', 'atapi-tray', 'notify', 'scrv', 'fliplayer',
          'board', 'labyrinth', 'screensaver', 'piano', 'midamp', 'fifteen', 'games', 'games-custom', 'flood', 'gears',
-         'view3ds', 'view3ds-asc', 'view3ds-stl', 'view3ds-multi', 'view3ds-bad', 'view3ds-files', 'mine', 'pong', 'gomoku', 'clicks', 'sudoku', 'poweroff', 'reboot', 'rdsave', 'rdsave-no-image', 'lights', 'mblocks', '2048', 'rtfread', 'rsquare', 'pipes', 'msquare', 'fb2read', 'graph', 'httpget', 'cedit', 'dl', 'webview', 'snake', 'tetris', 'flpybird', 'sw', 'mousecfg', 'mousecfg-serial', 'dino', 'usb-wheel', 'telnet', 'ircc', 'ftpc', 'reversi', 'xonix', 'kosilka', 'kosilka-pack', 'kpack', 'c4', 'animage', 'iconedit', 'imgf', 'fasm', 'appplus', 'appplus-choose', 'appplus-volume', 'donkey', 'notes', 'playnote', 'playnote-sb16', 'playnote-sb16-alt', 'beat', 'lines', 'ataka', 'freecell', 'thashview', 'cubeline', 'nsider', 'colorref', 'asciivju')
+         'shell-poweroff', 'shell-reboot',
+         'view3ds', 'view3ds-asc', 'view3ds-stl', 'view3ds-multi', 'view3ds-bad', 'view3ds-files', 'mine', 'pong', 'gomoku', 'clicks', 'sudoku', 'poweroff', 'reboot', 'rdsave', 'rdsave-no-image', 'lights', 'mblocks', '2048', 'rtfread', 'rsquare', 'pipes', 'msquare', 'fb2read', 'graph', 'httpget', 'cedit', 'dl', 'webview', 'snake', 'tetris', 'flpybird', 'sw', 'mousecfg', 'mousecfg-serial', 'dino', 'usb-wheel', 'telnet', 'vncc', 'ircc', 'ftpc', 'reversi', 'xonix', 'kosilka', 'kosilka-pack', 'kpack', 'c4', 'animage', 'iconedit', 'imgf', 'fasm', 'appplus', 'appplus-choose', 'appplus-volume', 'donkey', 'notes', 'playnote', 'playnote-sb16', 'playnote-sb16-alt', 'beat', 'lines', 'ataka', 'freecell', 'thashview', 'cubeline', 'nsider', 'colorref', 'asciivju')
 
 
 def run_script(script, *args, manifest=None):
@@ -27,7 +28,7 @@ def run_script(script, *args, manifest=None):
                    env=dict(os.environ,K64_TEST_DESKTOP_MANIFEST=str(manifest)) if manifest else None)
 
 
-def run_case(name, qemu, boot_drive, base_disk, source_esp, manifest):
+def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
     with tempfile.TemporaryDirectory(prefix='kolibri-'+name+'-') as tmp:
         art = Path(tmp)
         disk = art / 'disk.img'
@@ -42,29 +43,37 @@ def run_case(name, qemu, boot_drive, base_disk, source_esp, manifest):
                 files['/KOLIBRIOS/media/zsea/zsea'] = builder['load_manifest'](manifest)['/PROGRAMS/EXAMPLE.BIN']
             disk.write_bytes(builder['build_image'](38, files, include_roms=False)[0])
             esp = Path(shutil.copytree(source_esp,art/'esp'))
-            shutil.copyfile(base_disk, esp/'EFI/RAMDISK.IMG')
+            if name == 'appplus-volume':
+                run_script('appplus', esp/'EFI/RAMDISK.IMG', '--prepare', manifest=manifest)
+            else:
+                shutil.copyfile(base_disk, esp/'EFI/RAMDISK.IMG')
             boot_drive = launcher['esp_drive'](str(esp)) + ',snapshot=on'
             shutil.rmtree(esp)
         elif name=='kosilka-pack':
             run_script('kosilka',disk,'--prepare',manifest=manifest)
         elif name == 'virtdisk-iso':
             run_script('virtdisk', disk, '--prepare', '--iso', manifest=manifest)
-        elif name in ('kiv-png', 'webview'):
+        elif name in ('kiv-png', 'kiv-jpeg', 'webview', 'zsea', 'kfm', 'scrv', 'fliplayer'):
             run_script(script, disk, '--prepare', manifest=manifest)
         elif name.startswith('atapi-'):
             run_script('atapi', art, disk, '--prepare', manifest=manifest)
         elif name.startswith('view3ds-'):
             run_script('view3ds', disk, model, '--prepare',manifest=manifest)
-        elif script == 'playnote' or name in ('virtdisk', 'table', 'associations', 'appplus-choose', 'board', 'screensaver', 'games-custom', 'sudoku', '2048', 'rtfread', 'fb2read', 'graph', 'cedit', 'snake', 'kpack', 'animage', 'iconedit', 'imgf', 'midamp', 'fasm'):
+        elif script == 'appplus':
+            flags = ('--choose',) if name == 'appplus-choose' else ()
+            run_script('appplus', disk, '--prepare', *flags, manifest=manifest)
+        elif script == 'playnote' or name in ('virtdisk', 'table', 'associations', 'board', 'screensaver', 'games-custom', 'sudoku', '2048', 'rtfread', 'fb2read', 'graph', 'cedit', 'snake', 'kpack', 'animage', 'iconedit', 'imgf', 'midamp', 'fasm', 'tinybasic'):
             flag = '--prepare-custom' if name == 'games-custom' else '--prepare'
             run_script(script, disk, flag,manifest=manifest)
         else:
             shutil.copyfile(base_disk, disk)
-        opts = SimpleNamespace(qemu=qemu, cpu='qemu64,+popcnt', mem=128, disk=str(disk),
+        opts = SimpleNamespace(qemu=qemu, cpu='qemu64,+popcnt', smp=cpus, mem=128, disk=str(disk),
                                desktop=True, display='none', hold_power=True, rtc_base='2026-02-11T12:00:00')
+        if name == 'passwordgen':
+            opts.cpu += ',+rdrand'
         if name in ('rdsave','appplus-volume'):
             opts.mem = 256
-        if name in ('httpget', 'dl', 'webview', 'telnet', 'ircc', 'ftpc'):
+        if name in ('httpget', 'dl', 'webview', 'telnet', 'vncc', 'ircc', 'ftpc'):
             opts.network = True
         if name in ('piano','midamp','donkey','ataka'):
             opts.speaker_audio = 'wav,path='+str(art / 'notes.wav')
@@ -97,11 +106,12 @@ def run_case(name, qemu, boot_drive, base_disk, source_esp, manifest):
             if name == 'playnote-sb16-alt':
                 argv.extend(('-device', 'intel-hda'))  # no codec: fall back to SB16
         if name == 'usb-wheel':
-            argv.extend(('-machine','pc,i8042=off','-device','qemu-xhci,id=usb',
+            machine = 'q35' if cpus > 255 else 'pc'
+            argv.extend(('-machine', f'{machine},i8042=off', '-device', 'qemu-xhci,id=usb',
                          '-device','usb-kbd,bus=usb.0','-device','usb-mouse,bus=usb.0'))
         if name == 'mousecfg-serial':
             argv.extend(('-serial','msmouse'))
-        if name in ('reboot','mousecfg'):
+        if name in ('reboot','shell-reboot','mousecfg'):
             argv.remove('-no-reboot')
         if name == 'mine':
             argv.append('-snapshot')   # compare both outcomes from one randomly generated field
@@ -126,6 +136,10 @@ def run_case(name, qemu, boot_drive, base_disk, source_esp, manifest):
                     run_script('rdsave', art, disk, *([base_disk] if name == 'rdsave' else []))
                 elif name in ('poweroff', 'reboot'):
                     run_script('power', art, name)
+                elif name in ('shell-poweroff', 'shell-reboot'):
+                    run_script('power', art, name.removeprefix('shell-'), '--shell')
+                elif name.startswith('passwordgen'):
+                    run_script('passwordgen', art, *(['--no-rng'] if name.endswith('-no-rng') else []))
                 elif name=='kosilka-pack':
                     run_script('kosilka',art,'--pack')
                 elif name == 'usb-wheel':
@@ -139,7 +153,7 @@ def run_case(name, qemu, boot_drive, base_disk, source_esp, manifest):
                 elif name.startswith('atapi-'):
                     extra_args = {'atapi-mixed': ('--mixed',), 'atapi-tray': ('--tray',)}
                     run_script('atapi', art, disk, *extra_args.get(name, ()))
-                elif name in ('nsider', 'thashview', 'notes', 'classic', 'tinypad', 'associations', 'table', 'virtdisk', 'sudoku', '2048', 'httpget', 'cedit', 'dl', 'snake', 'ftpc', 'kpack', 'animage', 'iconedit', 'imgf', 'midamp', 'fasm'):
+                elif name in ('kfm', 'nsider', 'thashview', 'notes', 'classic', 'tinypad', 'associations', 'table', 'virtdisk', 'sudoku', '2048', 'httpget', 'cedit', 'dl', 'snake', 'ftpc', 'kpack', 'animage', 'iconedit', 'imgf', 'midamp', 'fasm', 'tinybasic', 'fliplayer'):
                     run_script(script, art, disk)
                 elif name == 'appplus-volume':
                     run_script('appplus',art,'--volume')
@@ -166,9 +180,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('cases', nargs='*', metavar='CASE', help=', '.join(CASES))
     ap.add_argument('--jobs', type=int, default=2)
+    ap.add_argument('--cpus', type=int, default=1, metavar='CPUS')
     ap.add_argument('--qemu', default='qemu-system-x86_64')
     ap.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
     args = ap.parse_args()
+    if args.cpus < 1:
+        ap.error('--cpus must be positive')
     names = args.cases or CASES
     unknown = set(names)-set(CASES)
     if unknown or args.jobs < 1:
@@ -182,7 +199,8 @@ def main():
         shutil.copyfile(ROOT / 'build/fs-v1/disk-desktop.img', base_disk)
         manifest=snapshot_manifest(base_disk,Path(tmp)/'fixtures',ROOT)
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            work = [(name, pool.submit(run_case, name, args.qemu, boot_drive, base_disk, esp, manifest)) for name in names]
+            work = [(name, pool.submit(run_case, name, args.qemu, args.cpus, boot_drive, base_disk, esp, manifest))
+                    for name in names]
             for name, result in work:
                 try:
                     result.result()

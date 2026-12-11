@@ -1,6 +1,8 @@
 ; Streaming DEFLATE. The caller supplies inflate_source_byte.
 ; INFLATE_ZLIB selects the RFC 1950 wrapper.
 ; Return EAX = 0..255, -1 for malformed input, or -2 at validated stream end.
+; INFLATE_BLOCK_EVENTS additionally returns -3 after a Huffman block and
+; -4 after a non-final empty stored block. Both preserve the stream state.
 INF_TREE_BYTES = 32 + 288 * 2
 INF_WSIZE = 32768
 
@@ -13,7 +15,7 @@ inf_lengths   rb 320
 inf_code_lens rb 19
 inf_bits      rd 1
 inf_nbits     rd 1
-inf_count     rd 1
+inf_count     rq 1
 inf_adler_a   rd 1
 inf_adler_b   rd 1
 inf_remain    rd 1
@@ -25,7 +27,7 @@ end macro
 inflate_start:
         mov     dword [inf_bits], 0
         mov     dword [inf_nbits], 0
-        mov     dword [inf_count], 0
+        mov     qword [inf_count], 0
         mov     dword [inf_adler_a], 1
         mov     dword [inf_adler_b], 0
         mov     dword [inf_remain], 0
@@ -123,14 +125,14 @@ inflate_next:
         test    eax, eax
         js      inflate_bad
         add     eax, edx
-        cmp     eax, [inf_count]
+        cmp     rax, [inf_count]
         ja      inflate_bad
         mov     [inf_back], eax
 .run:
         dec     dword [inf_remain]
         cmp     byte [inf_state], 1
         je      .plain
-        mov     eax, [inf_count]
+        mov     eax, dword [inf_count]
         sub     eax, [inf_back]
         and     eax, INF_WSIZE - 1
         lea     rdx, [inf_window]
@@ -142,10 +144,10 @@ inflate_next:
         js      inflate_bad
 .emit:
         lea     rcx, [inf_window]
-        mov     edx, [inf_count]
+        mov     edx, dword [inf_count]
         and     edx, INF_WSIZE - 1
         mov     [rcx + rdx], al
-        inc     dword [inf_count]
+        inc     qword [inf_count]
 if INFLATE_ZLIB
         mov     ecx, [inf_adler_a]
         add     ecx, eax
@@ -162,7 +164,12 @@ end if
         ret
 .end_block:
         mov     byte [inf_state], 0
+if defined INFLATE_BLOCK_EVENTS
+        mov     eax, -3
+        ret
+else
         jmp     inflate_next
+end if
 .stored:
         mov     dword [inf_nbits], 0
         mov     dword [inf_bits], 0
@@ -181,7 +188,16 @@ end if
         jne     inflate_bad
         mov     [inf_remain], edx
         mov     byte [inf_state], 1
+if defined INFLATE_BLOCK_EVENTS
+        test    edx, edx
+        jnz     inflate_next
+        cmp     byte [inf_final], 0
+        jne     .trailer
+        mov     eax, -4
+        ret
+else
         jmp     inflate_next
+end if
 .trailer:
 if INFLATE_ZLIB
         mov     dword [inf_bits], 0

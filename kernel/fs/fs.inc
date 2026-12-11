@@ -502,6 +502,19 @@ if defined K64_RUNTIME
         call    fs_iso_resolve
         jmp     .out
 .fat_path:
+        cmp     dword [fs_ext_inodes],0
+        je      .fat_ready
+        call    fs_ext_resolve
+        jmp     .out
+.fat_ready:
+        cmp     dword [fs_ntfs_active],0
+        jne     .stream_path
+        cmp     dword [fs_exfat_active],0
+        je      .fat_present
+.stream_path:
+        call    fs_stream_resolve
+        jmp     .out
+.fat_present:
         cmp     qword [fs_ready],0
         je      .enotready
 end if
@@ -513,7 +526,7 @@ end if
         inc     rax
         inc     edx
         cmp     edx, FS_PATH_MAX
-        ja      .einval
+        jae     .einval
         jmp     .len
 .lenok:
         mov     r12, rcx                ; path cursor
@@ -635,6 +648,9 @@ end if
         and     eax, FS_O_ACCMODE
         jnz     .eperm
 if defined K64_RUNTIME
+        call    fs_device_directory
+        test    r12d,r12d
+        jnz     .allocate
         call    fs_path_volume
         test    eax, eax
         jnz     .out
@@ -645,6 +661,12 @@ end if
         test    eax, eax
         jnz     .out
 if defined K64_RUNTIME
+        cmp     dword [fs_ntfs_active],0
+        jne     .allocate
+        cmp     dword [fs_exfat_active],0
+        jne     .allocate
+        cmp     dword [fs_ext_inodes],0
+        jne     .allocate
         mov     rax, [fs_entry_lba]
         mov     rcx, [fs_entry_offset]
         mov     r10d, [fs_active_volume]
@@ -656,6 +678,7 @@ if defined K64_RUNTIME
         mov     eax, edx
         test    eax, eax
         jnz     .out
+.allocate:
 end if
         mov     r8, fs_fd_table
         xor     r9d, r9d
@@ -670,6 +693,10 @@ end if
         jmp     .out
 .found:
         mov     qword [r8 + FS_FD_IN_USE], 1
+if defined K64_RUNTIME
+        test    r12d,r12d
+        jnz     .device_descriptor
+end if
         xor     edx, edx
         test    byte [fs_ent_buf + 11], FS_ATTR_DIRECTORY
         setne   dl
@@ -678,6 +705,8 @@ end if
         shl     edx, 16
         mov     dx, [fs_ent_buf + 26]
 if defined K64_RUNTIME
+        cmp     dword [fs_ext_inodes],0
+        jne     .store_descriptor
         cmp     dword [fs_iso_blocks],0
         jne     .iso_descriptor
 end if
@@ -689,12 +718,22 @@ if defined K64_RUNTIME
         test    rax,rax
         cmovs   rdx,rax
 .store_descriptor:
+        cmp     dword [fs_exfat_active],0
+        cmovne  rdx,[fs_stream_object_id]
+        cmp     dword [fs_ntfs_active],0
+        cmovne  rdx,[fs_stream_object_id]
 end if
         mov     [r8 + FS_FD_CLUSTER], rdx
         mov     edx, [fs_ent_buf + 28]
 if defined K64_RUNTIME
         cmp     dword [fs_iso_blocks],0
         cmovne  rdx,[fs_iso_bytes]
+        cmp     dword [fs_ext_inodes],0
+        cmovne  rdx,[fs_ext_size]
+        cmp     dword [fs_exfat_active],0
+        cmovne  rdx,[fs_stream_object_bytes]
+        cmp     dword [fs_ntfs_active],0
+        cmovne  rdx,[fs_stream_object_bytes]
 end if
         mov     [r8 + FS_FD_SIZE_OFF], rdx
         mov     qword [r8 + FS_FD_POS], 0
@@ -702,6 +741,8 @@ if defined K64_RUNTIME
         mov     rax, [fs_entry_lba]
         mov     [r8 + FS_FD_ENTRY_LBA], rax
         mov     rax, [fs_entry_offset]
+        cmp     dword [fs_exfat_active],0
+        cmovne  rax,[fs_stream_valid_bytes]
         cmp     qword [blk_backend],atapi_read
         cmove   rax,[ata_disc_epoch]
         mov     [r8 + FS_FD_ENTRY_OFFSET], rax
@@ -712,9 +753,21 @@ else
         mov     qword [r8 + 48], 0
         mov     qword [r8 + 56], 0
 end if
+.descriptor_done:
         mov     edx, r9d
         xor     eax, eax
         jmp     .out
+if defined K64_RUNTIME
+.device_descriptor:
+        lea     rdi,[r8+FS_FD_IS_DIR]
+        mov     ecx,(FS_FD_SIZE-FS_FD_IS_DIR)/8
+        xor     eax,eax
+        rep stosq
+        mov     qword [r8+FS_FD_IS_DIR],FS_FD_DEVICE_DIRECTORY
+        mov     [r8+FS_FD_SIZE_OFF],r12
+        mov     [r8+FS_FD_VOLUME],rdx
+        jmp     .descriptor_done
+end if
 .enotready:
         mov     eax, FS_ENOTREADY
         jmp     .out
@@ -794,6 +847,34 @@ if defined K64_RUNTIME
         xor     r12d, r12d
         jmp     .done
 .fat_read:
+        cmp     dword [fs_ext_inodes],0
+        je      .read_chain
+        mov     rcx,[rbx+FS_FD_CLUSTER]
+        mov     rdx,rbp
+        mov     r8,r12
+        mov     r9,r13
+        call    fs_ext_read_data
+        jmp     .iso_result
+.read_chain:
+        cmp     dword [fs_ntfs_active],0
+        jne     .ntfs_read
+        cmp     dword [fs_exfat_active],0
+        je      .fat_chain
+        mov     rcx,[rbx+FS_FD_CLUSTER]
+        mov     rdx,rbp
+        mov     r8,r12
+        mov     r9,r13
+        mov     r10,[rbx+FS_FD_ENTRY_OFFSET]
+        call    fs_exfat_read_file
+        jmp     .iso_result
+.ntfs_read:
+        mov     rcx,[rbx+FS_FD_CLUSTER]
+        mov     rdx,rbp
+        mov     r8,r12
+        mov     r9,r13
+        call    fs_ntfs_read_file
+        jmp     .iso_result
+.fat_chain:
 end if
         mov     r15, [fs_spc]
         shl     r15, FS_SECTOR_SHIFT    ; cluster bytes
@@ -1002,7 +1083,7 @@ fs_close:
 ; rcx = path, rdx = FS_STAT_SIZE byte output buffer
 ; out
 ; eax = FS_OK or a negative status; on success size qword@0, attr
-; dword@8, the remaining 52 bytes are zero
+; dword@8, runtime modification time dword@16, other bytes zero
 ; ------------------------------------------------------------------
 
 fs_stat:
@@ -1017,6 +1098,9 @@ end if
         jz      .efault
         mov     rbx, rdx
 if defined K64_RUNTIME
+        call    fs_device_directory
+        test    r12d,r12d
+        jnz     .clear_record
         call    fs_path_volume
         test    eax, eax
         jnz     .out
@@ -1026,20 +1110,45 @@ end if
         call    fs_resolve
         test    eax, eax
         jnz     .out
+if defined K64_RUNTIME
+        cmp     dword [fs_ext_inodes],0
+        je      .clear_record
+        call    fs_ext_inode_times
+end if
+.clear_record:
         mov     rdi, rbx
         xor     eax, eax
         mov     ecx, FS_STAT_SIZE / 8
         rep stosq
+if defined K64_RUNTIME
+        test    r12d,r12d
+        jnz     .device_record
+end if
         mov     eax, [fs_ent_buf + 28]
 if defined K64_RUNTIME
         cmp     dword [fs_iso_blocks],0
         cmovne  rax,[fs_iso_bytes]
+        cmp     dword [fs_ext_inodes],0
+        cmovne  rax,[fs_ext_size]
+        cmp     dword [fs_exfat_active],0
+        cmovne  rax,[fs_stream_object_bytes]
+        cmp     dword [fs_ntfs_active],0
+        cmovne  rax,[fs_stream_object_bytes]
 end if
         mov     [rbx], rax
         movzx   eax, byte [fs_ent_buf + 11]
         mov     [rbx + 8], rax
+if defined K64_RUNTIME
+        mov     eax, [fs_ent_buf + 22]
+        mov     [rbx + FILE_STAT_MODIFIED], eax
+end if
         xor     eax, eax
         jmp     .out
+if defined K64_RUNTIME
+.device_record:
+        mov     byte [rbx+8],FS_ATTR_DIRECTORY or FS_ATTR_READ_ONLY
+        jmp     .out
+end if
 .enotready:
         mov     eax, FS_ENOTREADY
         jmp     .out
@@ -1064,6 +1173,9 @@ end if
 if defined K64_RUNTIME
 fs_readdir_utf8:
         mov     r9d, UTF8_DIRENT_SIZE
+        jmp     fs_readdir.frame
+fs_readdir_utf8_long:
+        mov     r9d, UTF8_DIRENT_LONG_SIZE
         jmp     fs_readdir.frame
 end if
 fs_readdir:
@@ -1096,6 +1208,8 @@ end if
         test    rdx, rdx
         jz      .efault
 if defined K64_RUNTIME
+        cmp     qword [rbx+FS_FD_IS_DIR],FS_FD_DEVICE_DIRECTORY
+        je      .device_directory
         call    fs_select_fd_volume
         test    eax,eax
         jnz     .out
@@ -1104,7 +1218,28 @@ if defined K64_RUNTIME
         mov     r9, [rsp + 48]
         call    fs_iso_readdir
         jmp     .out
+.device_directory:
+        cmp     qword [rbx+FS_FD_VOLUME],-1
+        je      .eio
+        mov     r9,[rsp+48]
+        call    fs_device_readdir
+        jmp     .out
 .fat_directory:
+        cmp     dword [fs_ext_inodes],0
+        je      .read_directory_chain
+        mov     r9,[rsp+48]
+        call    fs_ext_readdir
+        jmp     .out
+.read_directory_chain:
+        cmp     dword [fs_ntfs_active],0
+        jne     .stream_directory
+        cmp     dword [fs_exfat_active],0
+        je      .fat_directory_chain
+.stream_directory:
+        mov     r9,[rsp+48]
+        call    fs_stream_readdir
+        jmp     .out
+.fat_directory_chain:
 end if
         mov     rbp, rdx                ; output cursor
         mov     rax, r8
@@ -1187,8 +1322,8 @@ if defined K64_RUNTIME
         mov     al, [rdx + 11]
         cmp     al, FS_ATTR_LFN
         jne     .short_entry
-        cmp     qword [rsp + 48], UTF8_DIRENT_SIZE
-        jne     .nextslot
+        cmp     qword [rsp + 48], FS_DIRENT_SIZE
+        je      .nextslot
         mov     rcx, rdx
         mov     edx, 1
         call    fs_lfn_take
@@ -1241,11 +1376,15 @@ end if
         mov     dword [rbp + 27], 0
         mov     byte [rbp + 31], 0
 if defined K64_RUNTIME
-        cmp     qword [rsp + 48], UTF8_DIRENT_SIZE
-        jne     .advance_record
+        cmp     qword [rsp + 48], FS_DIRENT_SIZE
+        je      .advance_record
+        mov     eax, [rdx + 22]
+        mov     [rbp + UTF8_DIRENT_MODIFIED], eax
         mov     [rsp + 40], rdi
         lea     rdi, [rbp + UTF8_DIRENT_NAME]
-        mov     ecx, (UTF8_DIRENT_SIZE - UTF8_DIRENT_NAME) / 8
+        mov     ecx, [rsp + 48]
+        sub     ecx, UTF8_DIRENT_NAME
+        shr     ecx, 3
         xor     eax, eax
         ; RDI holds the cluster base slot outside the zero-fill.
         rep stosq
@@ -1255,6 +1394,8 @@ if defined K64_RUNTIME
         test    eax, eax
         jz      .advance_record
         lea     rcx, [rbp + UTF8_DIRENT_NAME]
+        mov     edx, [rsp + 48]
+        sub     edx, UTF8_DIRENT_NAME
         call    fs_lfn_export
 .advance_record:
         add     rbp, [rsp + 48]
@@ -1302,8 +1443,14 @@ end if
 
 if defined K64_RUNTIME
 ; RCX = physical start LBA, RDX = partition length.
-fs_mount_at:
+fs_fat32_mount_at:
         fs_enter
+        mov     dword [fs_ntfs_active],0
+        call    fs_ntfs_mft_reset
+        mov     dword [fs_exfat_active],0
+        mov     byte [fs_stream_upcase_ready],0
+        mov     dword [fs_ext_inodes],0
+        mov     dword [fs_iso_blocks],0
         mov     r12, rcx
         mov     r13, rdx
         mov     qword [fs_ready], 0

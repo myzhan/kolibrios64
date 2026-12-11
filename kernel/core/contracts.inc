@@ -48,7 +48,7 @@ K64_PAGE_SIZE       = 0x1000
 K64_LARGE_PAGE_SIZE = 0x200000
 K64_PHYS_LIMIT      = 0x100000000           ; exclusive, low 4 GiB only
 K64_LOW_RESERVED_END = 0x100000             ; [0, 1 MiB) permanently reserved
-K64_IMAGE_MAX       = 0x2000000             ; loader image + stack, 32 MiB
+K64_IMAGE_MAX       = K64_BOOT_IMAGE_MAX
 K64_DATA_ALIGN      = 0x1000
 K64_STACK_FRAME     = 128                   ; shadow space plus locals
 
@@ -1586,7 +1586,11 @@ end if
 
 K64_FS_MAX_FDS   = 8
 K64_FS_FD_SIZE   = 64
+if defined K64_RUNTIME
+K64_FS_PATH_MAX  = 4096
+else
 K64_FS_PATH_MAX  = 128
+end if
 K64_FS_COMP_MAX  = 12
 
 if K64_FS_MAX_FDS <> FS_MAX_FDS | K64_FS_FD_SIZE <> FS_FD_SIZE
@@ -1833,7 +1837,11 @@ end if
 ; and its stage runs after core_selftest like blk/fs: the probe user
 ; domain tables and the data protection allocate late, the leg 7
 ; accounting baseline stays frozen at three
+if defined K64_RUNTIME
+K64_FSYS_DATA_PAGES = 4
+else
 K64_FSYS_DATA_PAGES = 3
+end if
 
 if K64_FSYS_DATA_PAGES <> FSYS_DATA_PAGES_TOTAL
         err 'the FSYS data budget disagrees with the module copy'

@@ -33,10 +33,20 @@ serial_uart_route:
         cmp     byte [serial_irq_ready], 0
         jne     .update
         mov     ecx, SERIAL_RTE_IRQ3 + 1
+if defined K64_RUNTIME
+        mov     edx, [irq_bsp_apic_id]
+        shl     edx, 24
+else
         xor     edx, edx
+end if
         call    input_ioapic_write
         mov     ecx, SERIAL_RTE_IRQ4 + 1
+if defined K64_RUNTIME
+        mov     edx, [irq_bsp_apic_id]
+        shl     edx, 24
+else
         xor     edx, edx
+end if
         call    input_ioapic_write
         mov     byte [serial_irq_ready], 1
 .update:
@@ -198,6 +208,16 @@ serial_uart_close:
 serial_release_task:
         app_enter
         mov     r12, rcx
+        cmp     [serial_ftdi + serial_owner],r12
+        jne     .acm
+        lea     rcx,[usb_serial_ftdi]
+        call    usb_serial_close
+.acm:
+        cmp     [serial_acm + serial_owner],r12
+        jne     .isa
+        lea     rcx,[usb_serial_acm]
+        call    usb_serial_close
+.isa:
         lea     r13, [serial_ports]
         lea     r14, [serial_mouse_ports]
         mov     r15d, SERIAL_PORT_COUNT

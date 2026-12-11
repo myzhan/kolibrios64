@@ -88,7 +88,12 @@ FSYS_USER_RFLAGS  = 0x2         ; IF stays 0 for the whole probe
 ; data region layout, three pages: state, bounce, syscall stack
 ; ------------------------------------------------------------------
 
-FSYS_DATA_PAGES_TOTAL = 3
+if defined K64_RUNTIME
+FSYS_PATH_PAGES = 1
+else
+FSYS_PATH_PAGES = 0
+end if
+FSYS_DATA_PAGES_TOTAL = 3 + FSYS_PATH_PAGES
 FSYS_BOUNCE_SIZE      = 4096
 FSYS_SYSCALL_STACK    = 4096
 
@@ -127,8 +132,8 @@ if defined MM_USER_VA_BASE
 end if
 
 if defined FS_MAX_FDS
-        if FS_MAX_FDS <> 8 | FS_PATH_MAX <> 128
-                err 'the fsys adapter assumes the frozen fd table and path budget'
+        if FS_MAX_FDS <> 8
+                err 'the fsys adapter assumes the frozen fd table'
         end if
         if FS_STAT_SIZE <> 64 | FS_DIRENT_SIZE <> 32
                 err 'the fsys adapter assumes the frozen stat/dirent sizes'

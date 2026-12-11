@@ -4,21 +4,34 @@ format pe64 efi
 entry start
 section '.text' code readable executable
 macro app_enter
+        push    rbp
+        push    rbx
         push    rdi
         push    rsi
+        push    r12
+        push    r13
+        push    r14
+        push    r15
         sub     rsp, 40
 end macro
 macro app_leave
         add     rsp, 40
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
         pop     rsi
         pop     rdi
+        pop     rbx
+        pop     rbp
 end macro
 APP_ENOENT = -3
+include '../../user/common/amd-thermal.inc'
 start:
         cld
         lea     r12, [cases]
 .next:
-        xor     r13d, r13d               ; indirect selector write count
+        mov     dword [writes],0
         call    k10temp_read
         movsxd  rcx, dword [r12 + 20]
         cmp     rax, rcx
@@ -26,12 +39,50 @@ start:
         xor     ecx, ecx
         cmp     dword [r12 + 8], 0
         setne   cl
-        cmp     r13d, ecx
+        cmp     [writes],ecx
         jne     failed
         add     r12, 24
         lea     rax, [end_cases]
         cmp     r12, rax
         jb      .next
+        mov     dword [snapshot_case],1
+        lea     rcx,[sample]
+        mov     edx,1
+        call    k10temp_snapshot
+        test    eax,eax
+        jnz     failed
+        cmp     dword [sample+AMD_THERMAL_TCTL],42125
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_FLAGS],AMD_THERMAL_HAVE_MAX or AMD_THERMAL_HAVE_CRIT
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_MAX],70000
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_CRIT],82000
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_HYST],78500
+        jne     failed
+        lea     rdi,[sample]
+        mov     ecx,AMD_THERMAL_SIZE/8
+        xor     eax,eax
+        rep stosq
+        mov     dword [snapshot_case],2
+        lea     rcx,[sample]
+        xor     edx,edx
+        call    k10temp_snapshot
+        test    eax,eax
+        jnz     failed
+        cmp     dword [sample+AMD_THERMAL_TCTL],70000
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_TDIE],50000
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_FLAGS],AMD_THERMAL_HAVE_DIE
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_CCD_MASK],5
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_CCD],6000
+        jne     failed
+        cmp     dword [sample+AMD_THERMAL_CCD+8],-1000
+        jne     failed
         lea     r12, [intel_cases]
 .intel:
         call    coretemp_read_dts
@@ -52,6 +103,10 @@ finish:
         hlt
         jmp     finish
 pci_cfg_read:
+        cmp     dword [snapshot_case],1
+        je      .legacy_snapshot
+        cmp     dword [snapshot_case],2
+        je      .zen_snapshot
         cmp     ecx, 0x8000c300
         je      .northbridge
         cmp     ecx, 0x80000000
@@ -66,13 +121,60 @@ pci_cfg_read:
 .root:
         mov     eax, [r12 + 4]
         ret
+.legacy_snapshot:
+        mov     eax,0x12031022
+        cmp     ecx,0x8000cb00
+        je      .done
+        mov     eax,337 shl 21
+        cmp     ecx,0x8000cba4
+        je      .done
+        mov     eax,1 shl 10
+        cmp     ecx,0x8000cbe8
+        je      .done
+        mov     eax,0x073c0001
+        cmp     ecx,0x8000cb64
+        je      .done
+        jmp     failed
+.zen_snapshot:
+        mov     eax,0x14631022
+        cmp     ecx,0x8000c300
+        je      .done
+        mov     eax,0x14501022
+        cmp     ecx,0x80000000
+        je      .done
+        cmp     ecx,0x80000064
+        jne     failed
+        mov     eax,560 shl 21
+        cmp     dword [index],0x59800
+        je      .done
+        mov     eax,440 or (1 shl 11)
+        cmp     dword [index],0x59954
+        je      .done
+        xor     eax,eax
+        cmp     dword [index],0x59958
+        je      .done
+        mov     eax,384 or (1 shl 11)
+        cmp     dword [index],0x5995c
+        je      .done
+        mov     eax,-1
+        cmp     dword [index],0x59960
+        jne     failed
+.done:
+        ret
 pci_cfg_write:
+        cmp     dword [snapshot_case],2
+        je      .zen_snapshot
         lea     eax, [rcx + 4]
         cmp     eax, [r12 + 12]
         jne     failed
         cmp     edx, [r12 + 8]
         jne     failed
-        inc     r13d
+        inc     dword [writes]
+        ret
+.zen_snapshot:
+        cmp     ecx,0x80000060
+        jne     failed
+        mov     [index],edx
         ret
 cpu_rdmsr_optional:
         cmp     ecx, 0x19c
@@ -109,4 +211,9 @@ intel_cases:
         dd 0x80160000,0x00640000,2,-3
         dd 0x80650000,0x00640000,0,-3
 end_intel_cases:
+section '.data' data readable writeable
+writes dd 0
+snapshot_case dd 0
+index dd 0
+sample rb AMD_THERMAL_SIZE
 section '.reloc' data readable discardable fixups

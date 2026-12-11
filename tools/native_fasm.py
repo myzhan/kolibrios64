@@ -55,7 +55,13 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
             literal = ast.literal_eval('b' + arg) + (bytes(1) if op == '.asciz' else b'')
             line = 'db ' + ','.join(str(b) for b in literal)
         elif op == '.zero':
-            line = ('rb ' + arg) if dest is bss else ('db ' + arg + ' dup 0')
+            count, separator, fill = arg.partition(',')
+            if dest is bss:
+                if separator and int(fill, 0) != 0:
+                    raise ValueError(line)
+                line = 'rb ' + count
+            else:
+                line = f'db {count.strip()} dup {fill.strip() if separator else "0"}'
         elif op in data:
             line = data[op] + ' ' + arg
         elif not line.endswith(':'):

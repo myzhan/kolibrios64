@@ -38,6 +38,31 @@ fs_backup_info_lba:  dq 0
 fs_iso_blocks:       dd 0
 fs_iso_joliet:       dd 0
 fs_iso_root_size:    dq 0
+fs_ext_base:         dq 0
+fs_ext_blocks:       dq 0
+fs_ext_inodes:       dd 0
+fs_ext_inodes_group: dd 0
+fs_ext_inode_size:   dd 0
+fs_ext_ro_features:  dd 0
+fs_ext_block_size:   dd 0
+fs_ext_desc_size:    dd 0
+fs_ext_desc_block:   dd 0
+fs_ext_features:     dd 0
+fs_ext_csum_seed:    dd 0
+fs_ext_can_overwrite: dd 0
+fs_exfat_active:     dd 0
+fs_exfat_cluster_shift: dd 0
+fs_exfat_root_bytes: dq 0
+fs_exfat_base:       dq 0
+fs_exfat_writable:   dq 0
+fs_ntfs_active:      dd 0
+fs_ntfs_cluster_shift: dd 0
+fs_ntfs_record_bytes: dd 0
+fs_ntfs_index_bytes: dd 0
+fs_ntfs_base:        dq 0
+fs_ntfs_mft_offset:  dq 0
+fs_ntfs_mirror_offset: dq 0
+fs_ntfs_writable:    dq 0
 end if
 
 ; the single sector direct mapped cache bookkeeping
@@ -77,25 +102,158 @@ fs_fat_sector_tag:   dq -1
 fs_fat_window:       db FS_SECTOR_SIZE dup 0
 fs_active_volume:    dd -1
 fs_volume_count:     dd 0
+fs_volume_device:    dd FS_MAX_VOLUMES dup 0
+fs_volume_removable: dd 0              ; retains type while the slot is vacant
 fs_volume_publish_count: dd 0
-fs_sdhci_generation: dq 0
+fs_media_generation: dq 0
 fs_volume_medium:    db FS_VOLUME_SLOTS dup 0
 align 8
 fs_volume_geometry:  db FS_VOLUME_SLOTS * FS_VOLUME_GEOMETRY dup 0
 align 8
 fs_gpt_header:       db FS_SECTOR_SIZE dup 0
 fs_gpt_entries:      db FS_GPT_MAX_BYTES dup 0
+fs_ext_size:         dq 0
+fs_ext_inode_location: dq 0
+fs_ext_dir_index:    dq 0
+fs_ext_dir_inode:    dd 0
+fs_ext_name_size:    dd 0
+fs_ext_pointer:      dd 0
+fs_ext_inode_seed:   dd 0
+fs_ext_desc:         db 4096 dup 0
+fs_ext_inode:        db 4096 dup 0
+fs_ext_name:         db 256 dup 0
+fs_ext_saved_name:   db 256 dup 0
+fs_ext_link_path:    db 2*FS_PATH_MAX dup 0
+fs_ext_super_buf:    db 2*FS_SECTOR_SIZE dup 0
+align 8
+fs_jbd_pages:        dq 0
+fs_jbd_pending:      dq 0
+fs_jbd_super_block:  dq 0
+fs_jbd_page_used:    dd 0
+fs_jbd_features:     dd 0
+fs_jbd_compat:       dd 0
+fs_jbd_crc_v1:       dd 0
+fs_jbd_length:       dd 0
+fs_jbd_first:        dd 0
+fs_jbd_cursor:       dd 0
+fs_jbd_head:         dd 0
+fs_jbd_remaining:    dd 0
+fs_jbd_sequence:     dd 0
+fs_jbd_transaction:  dd 0
+fs_jbd_seed:         dd 0
+fs_jbd_tag_size:     dd 0
+fs_jbd_header_limit: dd 0
+align 8
+fs_jbd_hash:         dq JBD_BUCKETS dup 0
+fs_jbd_super:        db 4096 dup 0
+fs_jbd_header:       db 4096 dup 0
+fs_jbd_data:         db 4096 dup 0
+fs_jbd_home_super:   db 4096 dup 0
+fs_ext_tree:         db 4096 dup 0
+fs_ext_extent_nodes: dq 6 dup 0
+fs_ext_extent_slots: dw 6 dup 0
+fs_ext_extent_full:  db 6 dup 0
+fs_ext_extent_key:   dd 0
+fs_ext_htree_path:    dd 3 dup 0
+fs_ext_htree_slots:   dw 3 dup 0
+fs_ext_htree_full:    db 3 dup 0
+fs_ext_htree_levels:  db 0
+fs_ext_htree_version: db 0
+fs_ext_htree_hash:    dd 0
+fs_ext_htree_leaf:    dd 0
+fs_ext_htree_map:     db 4096 dup 0
+fs_ext_htree_left:    db 4096 dup 0
+fs_ext_htree_right:   db 4096 dup 0
+fs_ext_dir_data:     db 4096 dup 0
+fs_ext_alloc_desc:   dq 0
+fs_ext_alloc_bitmap: dq 0
+fs_ext_alloc_group:  dd 0
+fs_ext_alloc_bit:    dd 0
+fs_ext_alloc_bitmap_data: db 4096 dup 0
+fs_ext_alloc_data:   db 4096 dup 0
+fs_ext_new_inode:    dq 0               ; on-disk byte offset
+fs_ext_create_dir:   dq 0               ; directory block byte offset
+fs_ext_parent_path:  db FS_PATH_MAX dup 0
+fs_ext_rename_dir:   db 4096 dup 0
+fs_ext_rename_dotdot: db 4096 dup 0
+fs_ext_delete_buckets: dq 0
+fs_ext_delete_log:     dq 0
+fs_ext_namespace_dirty: db 0
+fs_ext_new_number:   dd 0
+fs_ext_dir_slot:     dd 0
+fs_ext_dir_slot_len: dd 0
+fs_ext_dir_previous: dd 0               ; bytes retained by the preceding entry
+fs_ro_copy_buffer:   db FS_RO_COPY_CHUNK dup 0
+fs_ntfs_boot:        db 512 dup 0
+fs_ntfs_mft_ready:   db 0
+fs_ntfs_mft_mirror_used: db 0
+fs_ntfs_mft_head:    dq 0
+fs_ntfs_mft_tail:    dq 0
+fs_ntfs_mft_vcns:    dq 0
+fs_ntfs_mft_init:    dq 0
+fs_ntfs_mft_extent:  db NTFS_MAX_RECORD dup 0
+fs_ntfs_mft:         db NTFS_MAX_RECORD dup 0
+fs_ntfs_record:      db NTFS_MAX_RECORD dup 0
+fs_ntfs_directory:   db NTFS_MAX_RECORD dup 0
+fs_ntfs_index:       db NTFS_MAX_RECORD dup 0
+fs_ntfs_list_bytes:  dd 0
+fs_ntfs_list_base:   dq 0
+fs_ntfs_list_record: dq 0
+fs_ntfs_attr_list:   db NTFS_MAX_ATTRIBUTE_LIST dup 0
+fs_ntfs_selected_ref: dq 0
+fs_ntfs_log_page:    db NTFS_MAX_RECORD dup 0
+fs_ntfs_bitmap_window: db NTFS_BITMAP_WINDOW dup 0
+fs_ntfs_resize_record: db NTFS_MAX_RECORD dup 0
+fs_ntfs_resize_index: db NTFS_MAX_RECORD dup 0
+fs_ntfs_resize_spans: db (NTFS_INDEX_MAX_SPANS*NTFS_INDEX_SPAN_BYTES) dup 0
+fs_ntfs_resize_index_plan: dq 0
+fs_ntfs_resize_pairs: db NTFS_MAX_RECORD dup 0
+fs_ntfs_resize_payload: db NTFS_MAX_RECORD dup 0
+fs_ntfs_split_entries:  db (NTFS_MAX_RECORD+1024) dup 0
+fs_ntfs_split_parent:   db NTFS_MAX_RECORD dup 0
+fs_ntfs_split_branch:   db NTFS_MAX_RECORD dup 0
+fs_ntfs_insert_ancestors: dd 0
+fs_ntfs_insert_path:     db (NTFS_INDEX_MAX_DEPTH*NTFS_INDEX_PATH_ENTRY) dup 0
+fs_ntfs_split_slots:     dq (2*NTFS_INDEX_MAX_DEPTH+1) dup 0
+fs_ntfs_cow_entries:     db (NTFS_MAX_RECORD+1024) dup 0
+fs_ntfs_cow_pivot:       db 608 dup 0
+fs_ntfs_cow_branch_tail: dq 0
+fs_ntfs_cow_slot_count:  dd 0
+fs_ntfs_data_first:  db NTFS_MAX_RECORD dup 0
+fs_ntfs_data_extent: db NTFS_MAX_RECORD dup 0
+fs_ntfs_index_root_record: db NTFS_MAX_RECORD dup 0
+fs_ntfs_index_alloc_record: db NTFS_MAX_RECORD dup 0
+fs_ntfs_index_bitmap_record: db NTFS_MAX_RECORD dup 0
+fs_exfat_boot:       db 512 dup 0
+fs_exfat_sector:     db 512 dup 0
+fs_exfat_set:        db 8192 dup 0
+fs_exfat_set_lbas:   dq 256 dup 0
+fs_exfat_set_pos:    dq 0
+fs_exfat_io_lba:     dq 0
+fs_exfat_bitmap:     dq 0
+fs_stream_name_length: dd 0
+fs_stream_upcase_ready: db 0
+fs_exfat_upcase_first: dq 0
+fs_stream_object_id:  dq 0
+fs_stream_object_bytes: dq 0
+fs_stream_valid_bytes: dq 0
+fs_exfat_upcase_disk: db 131072 dup 0
+fs_stream_upcase:     dw 65536 dup 0
+fs_stream_path_stack: db (FS_PATH_MAX/2)*16 dup 0
+fs_stream_utf8:       db (UTF8_DIRENT_LONG_SIZE-UTF8_DIRENT_NAME) dup 0
 fs_iso_buffer:       db ISO_BLOCK dup 0
-fs_iso_utf8:         db (UTF8_DIRENT_SIZE-UTF8_DIRENT_NAME) dup 0
+fs_iso_utf8:         db (UTF8_DIRENT_LONG_SIZE-UTF8_DIRENT_NAME) dup 0
 fs_iso_cached:       dq -1
 fs_iso_bytes:        dq 0
 fs_iso_identifier:   db 255 dup 0
-fs_iso_tree_frames:  db (ISO_COPY_DEPTH+1)*ISO_TREE_FRAME dup 0
+fs_ro_tree_frames:   db (FS_RO_COPY_DEPTH+1)*FS_RO_TREE_FRAME dup 0
 fs_volume_failed:    db FS_VOLUME_SLOTS dup 0
 fs_volume_hints_clear: db FS_VOLUME_SLOTS dup 0
 fs_volume_scan:      dd FS_VOLUME_SLOTS dup 2
+fs_space_cursor:      rq FS_VOLUME_SLOTS
+fs_space_free:        rq FS_VOLUME_SLOTS
 tmpdisk_present:     dd 0
-fs_lfn_units:        dw (FS_PATH_MAX + FS_LFN_SLOT_UNITS) dup 0
+fs_lfn_units:        dw (FS_LFN_MAX_SLOTS * FS_LFN_SLOT_UNITS) dup 0
 fs_lfn_slots:        db 0
 fs_lfn_next:         db FS_LFN_INACTIVE
 fs_lfn_sum:          db 0
@@ -128,6 +286,7 @@ fs_system_dir:       db "0:/kolibrios",0
                      db FS_PATH_MAX-($-fs_system_dir) dup 0
 fs_aux_path:         db FS_PATH_MAX dup 0
 fs_aux_stat:         db FS_STAT_SIZE dup 0
+fs_aux_retry:        dq 0
 fs_mutation_path:    db FS_PATH_MAX dup 0
 fs_write_name:       db 11 dup 0
 fs_write_entry:      db FS_ENTRY_SIZE dup 0

@@ -11,6 +11,7 @@ EVENT_PCM_VOLUME = 32           ; PCM setting changed, including global volume s
 EVENT_MESSAGE = 64              ; process mailbox contains a message until PROC_RECEIVE
 EVENT_PIPE_READ = 128           ; RDX = owned read endpoint. Data or EOF is ready.
 EVENT_CHILD_EXIT = 256          ; R10 = direct child PID. PROC_WAIT still reaps the exit status.
+EVENT_HSCROLL = 512             ; horizontal wheel input over the window client
 ; For a watched endpoint or child, losing access after the wait begins
 ; also wakes the caller. The corresponding read or wait reports the error.
 EVENT_MASK = EVENT_KEY or EVENT_POINTER

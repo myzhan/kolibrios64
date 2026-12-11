@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""Exercise PCI Ethernet, ARP and IPv4 echo on an isolated QEMU link."""
+"""Exercise Ethernet, ARP and IPv4 echo on an isolated QEMU link."""
 
 import argparse
+import os
 from pathlib import Path
 import runpy
 import shutil
 import socket
 import struct
 import subprocess
+import tempfile
 import time
 from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parents[2]
 launcher = runpy.run_path(str(REPO / 'tools/run-qemu-debug.py'))
 runtime = runpy.run_path(str(Path(__file__).with_name('check-runtime.py')))
-GUEST_MAC = bytes.fromhex('525400123456')
+DEFAULT_GUEST_MAC = bytes.fromhex('525400123456')
+LEGACY_ECM_MAC = bytes.fromhex('400102030405')
+REPLACEMENT_ECM_MAC = bytes.fromhex('525400123457')
+GUEST_MAC = DEFAULT_GUEST_MAC
 PEER_MAC = bytes.fromhex('525400aabb01')
 GUEST_IP = bytes((10, 0, 2, 15))
 PEER_IP = bytes((10, 0, 2, 2))
@@ -54,6 +59,9 @@ NIC_NAMES = {'tulip': 'DEC 21143 Tulip', 'virtio-net-pci': 'VirtIO Ethernet', 'r
 NIC_NAMES['virtio-net-pci-non-transitional'] = 'VirtIO Ethernet'
 NIC_NAMES['e1000e'] = 'Intel 82574L Ethernet'
 NIC_NAMES['igb'] = 'Intel 82576 Ethernet'
+NIC_NAMES['usb-net'] = 'USB RNDIS'
+NIC_NAMES['usb-ecm'] = 'USB CDC-ECM'
+USB_NICS = ('usb-net', 'usb-ecm')
 NIC_NAMES.update(dict.fromkeys(('i82550', 'i82551', 'i82557a', 'i82557b', 'i82557c',
                                 'i82558a', 'i82558b', 'i82559a', 'i82559b', 'i82559c',
                                 'i82559er', 'i82562', 'i82801'), 'Intel PRO/100'))
@@ -89,15 +97,25 @@ def packet_link(peer):
     return send, frames
 
 
-def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', listen=False, sntp=False, dhcp=False):
+def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', listen=False,
+               sntp=False, dhcp=False, *, link_toggle=False):
+    global GUEST_MAC
     send, frames = packet_link(peer)
-    wanted = (PEER_MAC + GUEST_MAC + ARP + struct.pack('!HHBBH', 1, 0x800, 6, 4, 2)
-              + GUEST_MAC + GUEST_IP + PEER_MAC + PEER_IP)
+
+    def arp_reply(mac):
+        return (PEER_MAC + mac + ARP + struct.pack('!HHBBH', 1, 0x800, 6, 4, 2)
+                + mac + GUEST_IP + PEER_MAC + PEER_IP)
+
+    wanted = arp_reply(GUEST_MAC)
     begin = time.monotonic() + 10
     while time.monotonic() < begin:
         send(arp_request(bytes((10, 0, 2, 99))))
         send(arp_request())
         answers = [packet for packet in frames(0.4) if len(packet) >= 42 and packet[12:14] == ARP]
+        # Older QEMU versions expose a fixed MAC in the ECM string descriptor.
+        if nic == 'usb-ecm' and answers and answers[0][:42] == arp_reply(LEGACY_ECM_MAC):
+            GUEST_MAC = LEGACY_ECM_MAC
+            wanted = arp_reply(GUEST_MAC)
         if any(packet[:42] != wanted for packet in answers):
             raise ValueError('incorrect ARP reply or reply for another address')
         if answers:
@@ -132,8 +150,13 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
     print('PASS: IPv4 and odd-length ICMP checksums, echo payload, fragment and checksum rejection')
 
     # Exercise ring boundary crossings, odd-length PIO and all four RTL8139 TX slots.
-    for seq in range(4, 36):
-        data = bytes((i + seq) % 256 for i in range(1459 + seq % 8))
+    for seq in range(4, 72 if nic in USB_NICS else 36):
+        size = 1459 + seq % 8
+        if seq == 4 and nic in USB_NICS:
+            # End the ECM Ethernet frame or the RNDIS message on a USB packet
+            # boundary, exercising the required ZLP or in-message padding.
+            size = 22 if nic == 'usb-ecm' else 42
+        data = bytes((i + seq) % 256 for i in range(size))
         send(echo_request(seq, data))
         for packet in frames(2):
             if (packet[:14] == PEER_MAC + GUEST_MAC + IPV4 and packet[34:36] == b'\0\0'
@@ -162,10 +185,36 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
         check_tcp(art, send, frames, checksum, GUEST_MAC, PEER_MAC, GUEST_IP, PEER_IP, DNS_IP)
         if not (dns or tftp or config):
             return
-    check_apps(art, send, frames, dns, tftp, config, nic)
+    check_apps(art, send, frames, dns, tftp, config, nic, link_toggle=link_toggle)
+    if nic in USB_NICS:
+        monitor = runtime['monitor']
+        serial = art / 'serial.log'
+        before = serial.read_text().count('K64-USB-SLOT-RELEASED')
+        monitor(art, 'device_del usbnic')
+        deadline = time.monotonic() + 10
+        while serial.read_text().count('K64-USB-SLOT-RELEASED') <= before:
+            if time.monotonic() >= deadline:
+                raise ValueError('USB network slot was not retired')
+            time.sleep(.05)
+        send(arp_request())
+        if any(packet[:42] == wanted for packet in frames(.4)):
+            raise ValueError('removed USB adapter still answered ARP')
+        reply = monitor(art, 'device_add usb-net,id=usbnic2,netdev=knet,bus=usbnet.0,port=1,mac=52:54:00:12:34:57')
+        if 'error' in reply.lower():
+            raise ValueError(reply)
+        replacement_mac = LEGACY_ECM_MAC if GUEST_MAC == LEGACY_ECM_MAC else REPLACEMENT_ECM_MAC
+        wanted = arp_reply(replacement_mac)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            send(arp_request())
+            if any(packet[:42] == wanted for packet in frames(.4)):
+                print(f'PASS: {NIC_NAMES[nic]} stops on removal and resumes after replacement')
+                break
+        else:
+            raise ValueError('replacement USB adapter did not answer ARP')
 
 
-def check_apps(art, send, frames, dns, tftp, config, nic):
+def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False):
     monitor = runtime['monitor']
     mouse_x, mouse_y = 517, 387
 
@@ -237,8 +286,13 @@ def check_apps(art, send, frames, dns, tftp, config, nic):
     click(300, 726)
     expect('netstat', 216, 240, 'Network status')
     expect('netstat-device', 216, 271, NIC_NAMES[nic], 'e9edf2')
-    expect('netstat-mac', 397, 308, '52:54:00:12:34:56', 'e9edf2')
+    expect('netstat-mac', 397, 308, GUEST_MAC.hex(':').upper(), 'e9edf2')
     expect('netstat-ipv4', 397, 336, '10.0.2.15', 'e9edf2')
+    if link_toggle:
+        runtime['monitor'](art, 'set_link knet off')
+        expect('carrier-loss', 397, 271, 'Link down', 'acbccd')
+        runtime['monitor'](art, 'set_link knet on')
+        expect('carrier-return', 397, 271, '         ', 'acbccd')
     keys('esc')
     print('PASS: menu Ping crafts echo traffic, reports reply and timeout, and Network status lists the NIC')
     if not (dns or tftp or config):
@@ -417,8 +471,44 @@ def check_apps(art, send, frames, dns, tftp, config, nic):
     print('PASS: network settings reject a noncontiguous mask, and DNS uses the new resolver through the gateway')
 
 
+def ecm_fixture_esp(art, bin_dir):
+    # QEMU advertises RNDIS first. Exercise its second configuration with
+    # the same image and a kernel that skips RNDIS discovery.
+    fork = Path(os.environ.get('FASM2_DIR', REPO.parent / 'fasm2')).resolve()
+    host = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
+    with tempfile.TemporaryDirectory(prefix='k64-ecm-') as work:
+        fixture = Path(work)
+        shutil.copyfile(bin_dir / 'BOOTX64.EFI', fixture / 'BOOTX64.EFI')
+        subprocess.run([host, "-iInclude 'fasm2.inc'", '-iK64_TEST_USB_ECM = 1',
+                        REPO / 'kernel/kernel64.asm', fixture / 'KERNEL64.BIN'],
+                       cwd=REPO, env={**os.environ, 'INCLUDE': str(fork / 'include')}, check=True)
+        return launcher['make_esp'](str(art), str(fixture))
+
+
+def check_ncm_fixture():
+    fork = Path(os.environ.get('FASM2_DIR', REPO.parent / 'fasm2')).resolve()
+    host = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
+    with tempfile.TemporaryDirectory(prefix='k64-ncm-') as work:
+        esp = Path(work)
+        boot = esp / 'EFI' / 'BOOT'
+        boot.mkdir(parents=True)
+        subprocess.run([host, "-iInclude 'fasm2.inc'", Path(__file__).with_name('cdc-ncm-fixture.asm'),
+                        boot / 'BOOTX64.EFI'], env={**os.environ, 'INCLUDE': str(fork / 'include')},
+                       check=True)
+        result = subprocess.run(['qemu-system-x86_64', '-accel', 'tcg', '-m', '128',
+                                 '-bios', REPO / 'OVMF.fd', '-drive', f'format=raw,file=fat:rw:{esp}',
+                                 '-device', 'isa-debug-exit,iobase=0xf4,iosize=4', '-display', 'none',
+                                 '-serial', 'none', '-monitor', 'none', '-nic', 'none', '-no-reboot'],
+                                timeout=30)
+        if result.returncode != 67:
+            raise ValueError(f'CDC-NCM fixture exited with status {result.returncode}')
+    print('PASS CDC-NCM NTB16 and chained RX, carrier changes, RNDIS notifications and device keepalive')
+
+
 def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='virtio-net-pci',
           listen=False, sntp=False, dhcp=False, *, existing_disk=None, peer_check=None):
+    global GUEST_MAC
+    GUEST_MAC = DEFAULT_GUEST_MAC
     art.mkdir(parents=True, exist_ok=True)
     disk = existing_disk if existing_disk is not None else art / 'disk.img'
     if existing_disk is None:
@@ -429,7 +519,7 @@ def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='vir
             disk.write_bytes(builder['build_image'](manifest=manifest)[0])
         else:
             shutil.copy2(REPO / 'build/fs-v1/disk-desktop.img', disk)
-    esp = launcher['make_esp'](str(art), str(bin_dir))
+    esp = ecm_fixture_esp(art, bin_dir) if nic == 'usb-ecm' else launcher['make_esp'](str(art), str(bin_dir))
     args = SimpleNamespace(qemu='qemu-system-x86_64', mem=128, cpu='qemu64,+popcnt',
                            disk=str(disk), desktop=True, display='none')
     with socket.socket() as host, (art / 'qemu.log').open('w') as log:
@@ -441,8 +531,12 @@ def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='vir
         index = argv.index('-nic')
         del argv[index:index + 2]
         device = nic + (',disable-modern=on' if nic == 'virtio-net-pci' else '')
-        argv.extend(['-netdev', f'socket,id=knet,connect={addr}:{port}',
-                     '-device', device + ',netdev=knet,mac=52:54:00:12:34:56,romfile='])
+        argv.extend(['-netdev', f'socket,id=knet,connect={addr}:{port}'])
+        if nic in USB_NICS:
+            argv.extend(['-device', 'qemu-xhci,id=usbnet',
+                         '-device', 'usb-net,id=usbnic,netdev=knet,bus=usbnet.0,port=1,mac=52:54:00:12:34:56'])
+        else:
+            argv.extend(['-device', device + ',netdev=knet,mac=52:54:00:12:34:56,romfile='])
         proc = subprocess.Popen(argv, cwd=art, stdout=log, stderr=subprocess.STDOUT)
         try:
             peer, _ = host.accept()
@@ -467,8 +561,9 @@ def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='vir
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('art_dir', type=Path)
-    parser.add_argument('--bin-dir', type=Path, required=True)
+    parser.add_argument('art_dir', nargs='?', type=Path)
+    parser.add_argument('--bin-dir', type=Path)
+    parser.add_argument('--ncm-fixture', action='store_true', help='exercise CDC-NCM control and NTB16 in a fixture')
     parser.add_argument('--nic', choices=NIC_NAMES, default='virtio-net-pci')
     parser.add_argument('--dns', action='store_true', help='also test UDP and DNS lookup')
     parser.add_argument('--tftp', action='store_true', help='also test DNS and TFTP transfers')
@@ -481,7 +576,13 @@ if __name__ == '__main__':
     standalone = sum((args.listen, args.sntp, args.dhcp))
     if standalone > 1 or (standalone and (args.tcp or args.dns or args.tftp or args.config)):
         parser.error('--listen, --sntp and --dhcp each use a separate VM')
+    if not args.ncm_fixture and (args.art_dir is None or args.bin_dir is None):
+        parser.error('art_dir and --bin-dir are required for network peer checks')
     try:
-        check(args.art_dir.resolve(), args.bin_dir.resolve(), args.dns, args.tftp, args.config, args.tcp, args.nic, args.listen, args.sntp, args.dhcp)
+        if args.ncm_fixture:
+            check_ncm_fixture()
+        else:
+            check(args.art_dir.resolve(), args.bin_dir.resolve(), args.dns, args.tftp, args.config, args.tcp,
+                  args.nic, args.listen, args.sntp, args.dhcp)
     except (OSError, ValueError) as error:
         parser.exit(1, f'FAIL: {error}\n')

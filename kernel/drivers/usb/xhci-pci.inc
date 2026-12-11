@@ -161,7 +161,11 @@ xhci_take_ownership:
 xhci_wait:
         mov     r9, IRQ_LAPIC_VA
         mov     eax, [irq_calib_hz]
+if defined K64_RUNTIME
+        lapic_write r9, IRQ_LAPIC_INIT_COUNT, eax
+else
         mov     [r9 + IRQ_LAPIC_INIT_COUNT], eax
+end if
         mov     r10d, 0x1000000
 .poll:
         mov     eax, [rcx]
@@ -169,7 +173,11 @@ xhci_wait:
         cmp     eax, r8d
         je      .ready
         pause
+if defined K64_RUNTIME
+        lapic_cmp r9, IRQ_LAPIC_CUR_COUNT, 0
+else
         cmp     dword [r9 + IRQ_LAPIC_CUR_COUNT], 0
+end if
         je      .timeout
         dec     r10d
         jnz     .poll
@@ -179,5 +187,9 @@ xhci_wait:
 .ready:
         xor     eax, eax
 .done:
+if defined K64_RUNTIME
+        lapic_write r9, IRQ_LAPIC_INIT_COUNT, 0
+else
         mov     dword [r9 + IRQ_LAPIC_INIT_COUNT], 0
+end if
         ret

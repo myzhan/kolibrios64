@@ -1,9 +1,10 @@
-; Share KIV's PNG chunk/CRC, filter and DEFLATE implementation. The browser
-; keeps downsampled pixels in its per-process workspace while preserving the
+; Share KIV's PNG, JPEG and GIF decoders. The browser
+; keeps downsampled pixels in its private heap while preserving the
 ; layout dimensions of the source. Failed decodes leave no visible record.
 layout_image:
-        lea     rsi, [attr_src]
-        call    attribute
+        cmp     byte [images_hidden],0
+        jne     image_alt_text
+        call    image_source
         jc      .alt
         test    ecx, ecx
         jz      .alt
@@ -23,6 +24,19 @@ layout_image:
 .uncached:
         cmp     dword [img_count], IMAGE_LIMIT
         jae     .alt
+        cmp     ecx,5
+        jb      .file_or_remote
+        mov     eax,[rsi]
+        or      eax,0x20202020
+        cmp     eax,'data'
+        jne     .file_or_remote
+        cmp     byte [rsi+4],':'
+        jne     .file_or_remote
+        call    decode_image_data
+        test    eax,eax
+        jnz     .alt
+        jmp     place_image
+.file_or_remote:
         cmp     byte [page_path], 0
         je      .remote
         cmp     word [rsi], '//'
@@ -105,9 +119,6 @@ layout_image:
         syscall
         cmp     rax, 8
         jne     .close_error
-        mov     rax, PNG_SIGNATURE
-        cmp     [img_sig], rax
-        jne     .close_error
         call    decode_image
         push    rax
         mov     edi, [rbp+image_fd]
@@ -125,67 +136,146 @@ layout_image:
         jmp     image_alt_text
 
 decode_image:
+        mov     rax, PNG_SIGNATURE
+        cmp     [img_sig], rax
+        je      .png
+        cmp     word [img_sig], 0xd8ff
+        je      decode_jpeg
+        cmp     dword [img_sig],'GIF8'
+        je      decode_gif
+        mov     eax, -1
+        ret
+.png:
         call    png_reset
         test    eax, eax
         jnz     .close_error
-        mov     eax, [img_count]
-        imul    eax, IMG_BYTES
-        lea     r15, [images]
-        add     r15, rax
-        mov     eax, [img_used]
-        mov     rcx, [image_pixels]
-        lea     rcx, [rcx+rax*4]
-        mov     [r15+img_pointer], rcx
-        mov     ecx, IMAGE_CAPACITY
-        sub     ecx, eax
-        jz      .close_error
-        mov     ebx, 1
-.budget:
-        mov     eax, [rbp+image_width]
-        lea     eax, [rax+rbx-1]
-        xor     edx, edx
-        div     ebx
-        mov     [r15+img_w], eax
-        mov     eax, [rbp+image_height]
-        lea     eax, [rax+rbx-1]
-        xor     edx, edx
-        div     ebx
-        mov     [r15+img_h], eax
-        imul    eax, [r15+img_w]
-        cmp     eax, ecx
-        jbe     .decode
-        shl     ebx, 1
-        jmp     .budget
-.decode:
+        call    image_sample_dimensions
+        jc      .close_error
         mov     rdi,[r15+img_pointer]
         mov     esi,ebx
         call    png_decode_raster
         test    eax, eax
         jnz     .close_error
-        mov     eax, [img_key]
-        mov     [r15+img_tag], eax
         mov     eax, [rbp+image_width]
         mov     [r15+img_original_w], eax
         mov     eax, [rbp+image_height]
         mov     [r15+img_original_h], eax
+        jmp     image_cache_commit
+.close_error:
+        mov     eax, -1
+        ret
+
+decode_jpeg:
+        call    image_cache_reserve
+        test    ecx,ecx
+        jz      .failed
+        mov     r9d,ecx
+        mov     edi,[rbp+image_fd]
+        mov     rsi,[rbp+image_size]
+        xor     edx,edx
+        cmp     edi,-2
+        cmove   rdx,[img_memory]
+        lea     rcx,[jpeg_thumb]
+        mov     r8d,WEBVIEW_HEAP_BYTES
+        push    r14
+        mov     r14,rsp
+        and     rsp,-16
+        call    k64_jpeg_preview
+        mov     rsp,r14
+        pop     r14
+        test    eax,eax
+        jnz     .failed
+        mov     eax,dword [jpeg_thumb+jpeg_original_w]
+        mov     [r15+img_original_w],eax
+        mov     eax,dword [jpeg_thumb+jpeg_original_h]
+        mov     [r15+img_original_h],eax
+        mov     ecx,dword [jpeg_thumb+jpeg_w]
+        mov     [r15+img_w],ecx
+        mov     eax,dword [jpeg_thumb+jpeg_h]
+        mov     [r15+img_h],eax
+        imul    ecx,eax
+        mov     rsi,qword [jpeg_thumb+jpeg_pixels]
+        mov     rdi,[r15+img_pointer]
+        rep movsd
+        mov     edi,WEBVIEW_HEAP_BYTES
+        call    k64_image_resize
+        jmp     image_cache_commit
+.failed:
+        mov     eax,-1
+        ret
+
+; Choose a power-of-two sample step (EBX) that fits the image cache.
+image_sample_dimensions:
+        call    image_cache_reserve
+        test    ecx,ecx
+        jz      .full
+        mov     ebx,1
+.budget:
+        mov     eax,[rbp+image_width]
+        lea     eax,[rax+rbx-1]
+        xor     edx,edx
+        div     ebx
+        mov     [r15+img_w],eax
+        mov     eax,[rbp+image_height]
+        lea     eax,[rax+rbx-1]
+        xor     edx,edx
+        div     ebx
+        mov     [r15+img_h],eax
+        imul    eax,[r15+img_w]
+        cmp     eax,ecx
+        jbe     .fit
+        shl     ebx,1
+        jmp     .budget
+.fit:
+        clc
+        ret
+.full:
+        stc
+        ret
+
+; R15 = next unpublished image record, ECX = remaining cache pixels.
+image_cache_reserve:
+        mov     eax,[img_count]
+        imul    eax,IMG_BYTES
+        lea     r15,[images]
+        add     r15,rax
+        mov     eax,[img_used]
+        mov     rcx,[image_pixels]
+        lea     rcx,[rcx+rax*4]
+        mov     [r15+img_pointer],rcx
+        mov     ecx,IMAGE_CAPACITY
+        sub     ecx,eax
+        ret
+
+image_cache_commit:
+        mov     eax,[img_key]
+        mov     [r15+img_tag],eax
         mov     eax, [r15+img_w]
         imul    eax, [r15+img_h]
         add     [img_used], eax
         inc     dword [img_count]
         xor     eax, eax
         ret
-.close_error:
-        mov     eax, -1
-        ret
 
 place_image:
         call    block_break
         mov     eax, [margin]
-        mov     [r15+img_x], eax
         mov     ecx, [right_margin]
         sub     ecx, eax
         cmp     ecx, [r15+img_original_w]
         cmova   ecx, [r15+img_original_w]
+        cmp     dword [layout_align],0
+        je      .image_x
+        mov     edx,[right_margin]
+        sub     edx,eax
+        sub     edx,ecx
+        cmp     dword [layout_align],1
+        jne     .shift
+        shr     edx,1
+.shift:
+        add     eax,edx
+.image_x:
+        mov     [r15+img_x],eax
         mov     eax, [layout_y]
         mov     [r15+img_y], eax
         mov     eax, [r15+img_original_h]
@@ -197,24 +287,55 @@ place_image:
         mov     ecx, 1
         cmovz   eax, ecx
         mov     [r15+img_view_h], eax
+        mov     edx,[link_id]
+        mov     [r15+img_link],edx
         add     [layout_y], eax
+        ret
+
+clear_image_links:
+        lea     rax,[images]
+        mov     ecx,[img_count]
+.next:
+        test    ecx,ecx
+        jz      .done
+        mov     dword [rax+img_link],0
+        add     rax,IMG_BYTES
+        dec     ecx
+        jmp     .next
+.done:
+        ret
+
+; Text is above images in the painter, so the caller checks text first.
+find_image_link:
+        lea     rbx,[images]
+        mov     ecx,[img_count]
+.next:
+        test    ecx,ecx
+        jz      .miss
+        mov     eax,[rbx+img_link]
+        test    eax,eax
+        jz      .skip
+        mov     edx,edi
+        sub     edx,[rbx+img_x]
+        cmp     edx,[rbx+img_view_w]
+        jae     .skip
+        mov     edx,esi
+        sub     edx,[rbx+img_y]
+        cmp     edx,[rbx+img_view_h]
+        jb      .found
+.skip:
+        add     rbx,IMG_BYTES
+        dec     ecx
+        jmp     .next
+.miss:
+        xor     eax,eax
+.found:
         ret
 
 image_alt_text:
         lea     rsi, [attr_alt]
         call    attribute
-        jc      .done
-        mov     r12, rsi
-        mov     r13d, ecx
-.alt_char:
-        test    r13d, r13d
-        jz      .done
-        movzx   eax, byte [r12]
-        call    emit_character
-        inc     r12
-        dec     r13d
-        jmp     .alt_char
-.done:
+        jnc     emit_text_span
         ret
 
 seek_image:
@@ -288,7 +409,7 @@ png_read_input:
         ret
 .memory:
         mov     rdi, rsi
-        mov     rsi, [wire]
+        mov     rsi, [img_memory]
         add     rsi, [png_file_end]
         mov     rcx, rdx
         mov     rax, rdx
@@ -330,15 +451,8 @@ pump_images:
         cmp     dword [wire_size], 8
         jb      .finished
         mov     rsi, [wire]
-        mov     rax, PNG_SIGNATURE
-        cmp     [rsi], rax
-        jne     .finished
-        lea     rbp, [img_temp]
-        mov     dword [rbp+image_fd], -2
-        mov     eax, [wire_size]
-        mov     [rbp+image_size], rax
-        mov     qword [rbp+image_png_start], 0
-        mov     dword [rbp+image_png_matte], 0xffffff
+        mov     edx,[wire_size]
+        call    setup_memory_image
         mov     eax, [asset_next]
         dec     eax
         lea     rdi, [asset_list]

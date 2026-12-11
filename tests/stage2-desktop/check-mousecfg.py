@@ -29,7 +29,7 @@ def check(art,disk,serial):
     def open_panel():
         d.click(990,161)
         d.click(990,161)
-        d.click(571,303)
+        d.click(655,303)
         d.wait('configuration artwork',lambda f:h['pixels'](f,[(X+48+26,Y+34),(X+48+24,Y+34)]) ==
                ((45,53,61),(171,176,178)))
     def cfg():
@@ -93,6 +93,8 @@ def check(art,disk,serial):
     d.wait('keypad release',lambda f:h['pixels'](f,[mouse_field(0)])==((255,255,255),))
     d.click(X+23,Y+318)
     wait_value('wrap_edges',1)
+    d.key('f3')
+    wait_value('ps2_legacy_wheels',1)
     assert cfg()['screensaver']['program']=='/sys/demos/spiral'
     # Start over with the same disk; the program reloads settings via the kernel.
     before=(art/'serial.log').read_bytes().count(b'K64-FOUNDATION-OK')
@@ -104,8 +106,9 @@ def check(art,disk,serial):
         time.sleep(.1)
     d=h['Desktop'](art)
     open_panel()
-    d.wait('persisted NumPad and wrap checkboxes',lambda f:h['pixels'](f,[(X+24,Y+263),(X+24,Y+317)])
-           ==((88,103,134),(88,103,134)))
+    d.wait('persisted NumPad, wrap and legacy-wheel checkboxes',
+           lambda f:h['pixels'](f,[(X+24,Y+263),(X+24,Y+317),(X+24,Y+344)])
+           ==((88,103,134),)*3)
     print('PASS: three button colours, live motion divider, double-click delay, keypad click, INI preservation and reboot')
 
 

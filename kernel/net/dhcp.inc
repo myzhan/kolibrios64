@@ -55,6 +55,8 @@ net_dhcp_transaction:
         ret
 
 net_dhcp_tick:
+        cmp     byte [net_carrier_down],0
+        jne     .idle
         mov     rax, [irq_tick_count]
         movzx   ecx, byte [net_dhcp_state]
         mov     rdx, [net_dhcp_expiry]

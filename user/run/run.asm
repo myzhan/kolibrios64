@@ -1,37 +1,58 @@
 ; Native port of the KolibriOS Run dialog.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/window.inc'
-include '../common/process.inc'
+include '../common/system.inc'
+include '../common/clipboard.inc'
+include '../common/events.inc'
+TEXT_UNICODE_UTF8 = 1
 
 SYS_PROCESS = 10
-MAX_COMMAND = 127
+PATH_MAX = 4095
+MAX_COMMAND = PROCESS_ARGUMENT_BYTES-1+PATH_MAX+3
+FIELD_COLUMNS = 73
 
 virtual at 0x100600000
 frame           rd CLIENT_W * CLIENT_H
 command         rb MAX_COMMAND + 1
-target          rb MAX_COMMAND + 1
-length          rd 1
+target          rb PATH_MAX + 1
+input_len       rd 1
+cursor          rd 1
+first_col       rd 1
+select_all      db 1
+control_down    db 1
+display_command rb FIELD_COLUMNS*4+1
+paste_buffer    rb CLIPBOARD_MAX_BYTES
 error           rq 1
 end virtual
 
 start:
         cld
+        cmp     byte [rdi],0
+        je      .paint
+        mov     rsi,rdi
+        lea     rdi,[command]
+        mov     ecx,MAX_COMMAND
+        call    copy_bounded_text
+        lea     rsi,[command]
+        call    field_from_string
+        jmp     .run
 .paint:
         call    clear_canvas
         canvas_text 22, 28, COLOR_TITLE, title
         canvas_text 22, 64, COLOR_MUTED, hint
         canvas_box 20, 96, 600, 25, COLOR_PANEL
-        canvas_text 24, 101, COLOR_TEXT, command
-        mov     eax, [length]
-        cmp     eax, 73
-        jae     .status
-        lea     edi, [rax * 8 + 24]
+        call    command_view
+        push    rax
+        canvas_text 24, 101, COLOR_TEXT, display_command
+        pop     rax
+        lea     edi,[rax*8+24]
         canvas_box edi, 117, 7, 2, COLOR_TITLE
 .status:
         mov     rcx, [error]
@@ -44,44 +65,45 @@ start:
 .footer:
         canvas_text 22, 288, COLOR_MUTED, controls
         call    present_canvas
-.key:
-        mov     eax, SYS_READ_KEY
+.wait:
+        mov     edi,EVENT_KEY
+        mov     rsi,EVENT_FOREVER
+        mov     eax,SYS_WAIT_EVENT
         syscall
-        test    edx, edx
-        jz      .poll
-        test    edx, 0x80
-        jnz     .key
-        cmp     edx, 1
+        mov     eax,SYS_READ_KEY
+        syscall
+        test    edx,edx
+        jz      .wait
+        mov     ecx,edx
+        and     ecx,0x7f
+        cmp     ecx,0x1d
+        jne     .pressed
+        test    dl,0x80
+        setz    [control_down]
+        jmp     .wait
+.pressed:
+        test    dl,0x80
+        jnz     .wait
+        cmp     dl,1
         je      .exit
-        cmp     edx, 0x1c
+        cmp     dl,0x1c
         je      .run
-        mov     ecx, [length]
-        cmp     edx, 0x0e
-        je      .erase
-        cmp     al, 32
-        jb      .key
-        cmp     al, 126
-        ja      .key
-        cmp     ecx, MAX_COMMAND
-        jae     .key
-        lea     rdi, [command]
-        mov     [rdi + rcx], al
-        inc     ecx
-        jmp     .edit
-.erase:
-        test    ecx, ecx
-        jz      .key
-        dec     ecx
-        lea     rdi, [command]
-.edit:
-        mov     [length], ecx
-        mov     byte [rdi + rcx], 0
-        mov     qword [error], 0
+        cmp     byte [control_down],0
+        jne     .control
+        call    edit_command
         jmp     .paint
-.poll:
-        mov     eax, SYS_POLL
-        syscall
-        jmp     .key
+.control:
+        cmp     dl,0x2f
+        je      .paste
+        cmp     dl,0x1e
+        jne     .wait
+        mov     byte [select_all],1
+        mov     eax,[input_len]
+        mov     [cursor],eax
+        jmp     .paint
+.paste:
+        call    paste_command
+        jmp     .paint
 .run:
         call    parse_command
         jc      .invalid
@@ -91,7 +113,7 @@ start:
         mov     eax, SYS_PROCESS
         syscall
         cmp     rax, -1
-        je      .invalid
+        je      .arguments
         test    rax, rax
         js      .missing
 .exit:
@@ -101,6 +123,9 @@ start:
         ud2
 .invalid:
         lea     rax, [invalid]
+        jmp     .report
+.arguments:
+        lea     rax,[argument_error]
         jmp     .report
 .missing:
         lea     rax, [missing]
@@ -113,8 +138,11 @@ start:
 parse_command:
         lea     rsi, [command]
 .leading:
+        cmp     byte [rsi],9
+        je      .skip_space
         cmp     byte [rsi], ' '
         jne     .start
+.skip_space:
         inc     rsi
         jmp     .leading
 .start:
@@ -137,6 +165,8 @@ parse_command:
         je      .found_quote
         jmp     .component
 .unquoted:
+        cmp     al,9
+        je      .end
         cmp     al, ' '
         je      .end
 .component:
@@ -154,6 +184,8 @@ parse_command:
         lea     r12, [rsi + rcx + 1]
         cmp     byte [r12], 0
         je      .size
+        cmp     byte [r12],9
+        je      .args
         cmp     byte [r12], ' '
         je      .args
         jmp     .bad
@@ -162,17 +194,27 @@ parse_command:
         jnz     .bad
         lea     r12, [rsi + rcx]
 .args:
+        cmp     byte [r12],9
+        je      .skip_arg_space
         cmp     byte [r12], ' '
         jne     .size
+.skip_arg_space:
         inc     r12
         jmp     .args
 .size:
         test    ecx, ecx
         jz      .bad
-        lea     rdi, [target]
-        test    r10b, 1
+        cmp     ecx,PATH_MAX
+        ja      .bad
+        lea     rdi,[target]
+        test    r10b,1
         jnz     .copy
-        cmp     ecx, MAX_COMMAND - 14
+        mov     eax,PATH_MAX-10
+        test    r10b,2
+        jnz     .alias_size
+        sub     eax,4
+.alias_size:
+        cmp     ecx,eax
         ja      .bad
         mov     rax, '/PROGRAM'
         stosq
@@ -204,8 +246,16 @@ parse_command:
 
 title           db 'Open a program', 0
 hint            db 'Enter a program name or an absolute path, optionally followed by arguments.', 0
-controls        db 'ENTER Run   ESC Close', 0
+controls        db 'ENTER Run   ESC Close   CTRL+V Paste', 0
+argument_error  db 'Program rejected the command or arguments.',0
+paste_error     db 'Clipboard item is too large or is not single-line UTF-8 text.',0
 invalid         db 'Enter a native application path or name.', 0
 missing         db 'Could not open or start this program.', 0
 
 include '../common/canvas.inc'
+
+include 'edit-command.inc'
+include '../common/line-edit.inc'
+include '../common/clipboard-snapshot.inc'
+include '../common/utf8.inc'
+include '../common/fileio.inc'

@@ -30,10 +30,10 @@ import_ini:
         add     r12, 3
         inc     r15d                     ; explicit UTF-8 BOM
 .validate_text:
-        mov     rsi, r12
-        mov     rcx, r13
-        sub     rcx, r12
-        call    utf8_validate
+        mov     rdi, r12
+        mov     rsi, r13
+        sub     rsi, r12
+        call    qword [unicode_validate]
         test    eax, eax
         jz      .reset
         test    r15d, r15d
@@ -463,8 +463,6 @@ ini_resolve:
 .bad:
         xor     eax, eax
         ret
-
-include '../common/utf8.inc'
 
 ; Convert paths, arguments and labels together into native UTF-8.
 ; R12/R13 delimit the input and the converted output.

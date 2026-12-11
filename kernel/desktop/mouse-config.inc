@@ -34,8 +34,8 @@ desktop_mouse_configure:
         call    input_pointer_config
 .next:
         inc     ebx
-        cmp     ebx,POINTER_SERIAL
-        jbe     .entry
+        cmp     ebx,POINTER_SETTING_COUNT
+        jb      .entry
         desktop_leave
         ret
 include '../../user/common/ini.inc'

@@ -26,6 +26,8 @@ app_h_screen:
         je      .title
         cmp     eax, SYSTEM_WINDOW_VISIBLE
         je      .visibility
+        cmp     eax, SYSTEM_WINDOW_CONTROL
+        je      .control_window
         mov     rax, [r12 + CPU_FRAME_RDX]
         mov     rdx, [r12 + CPU_FRAME_R10]
         mov     rcx, rax
@@ -135,11 +137,7 @@ app_h_screen:
         call    app_window_max_client
         jmp     .geometry_result
 .normal_geometry:
-        mov     r10d, [rbp + window_left]
-        mov     r11d, [rbp + window_top]
-        add     r11d, APP_WINDOW_TITLE_H
-        mov     r8d, [rbp + window_width]
-        mov     r9d, [rbp + window_height]
+        call    app_window_normal_client
 .geometry_result:
         shl     r9d, 16
         or      r9d, r8d
@@ -173,6 +171,65 @@ app_h_screen:
 .visibility_done:
         xor     eax, eax
         jmp     .out
+.control_window:
+        mov     rbx,[r12+CPU_FRAME_RSI]
+        cmp     rbx,WINDOW_ACTIVATE
+        ja      .invalid
+        mov     rcx,[r12+CPU_FRAME_RDX]
+        mov     rbp,[app_task_running]
+        test    rcx,rcx
+        jz      .window_target
+        call    app_task_lookup
+        test    rax,rax
+        jz      .no_window
+        mov     rbp,rax
+.window_target:
+        cmp     qword [rbp+task_console_owner],0
+        jne     .unsupported
+        cmp     rbp,[app_input_panel]
+        je      .unsupported
+        cmp     byte [rbp+window_close],0
+        jne     .no_window
+        test    ebx,ebx
+        jz      .get_layer
+        cmp     ebx,WINDOW_SET_LAYER
+        je      .set_layer
+        cmp     ebx,WINDOW_MINIMIZE
+        je      .hide
+        cmp     ebx,WINDOW_RESTORE
+        je      .restore_window
+        cmp     byte [rbp+window_withdrawn],0
+        jne     .no_window
+        mov     rax,[app_fullscreen_owner]
+        test    rax,rax
+        jz      .activate_window
+        cmp     rax,rbp
+        jne     .busy
+        jmp     .visibility_done
+.activate_window:
+        call    app_window_raise
+        jmp     .visibility_done
+.restore_window:
+        call    app_window_restore
+        jmp     .visibility_done
+.get_layer:
+        movsx   rax,byte [rbp+window_layer]
+        mov     [r12+CPU_FRAME_RDX],rax
+        jmp     .visibility_done
+.set_layer:
+        mov     rax,[r12+CPU_FRAME_R10]
+        cmp     rax,WINDOW_LAYER_DESKTOP
+        jl      .invalid
+        cmp     rax,WINDOW_LAYER_TOP
+        jg      .invalid
+        cmp     [rbp+window_layer],al
+        je      .visibility_done
+        mov     [rbp+window_layer],al
+        mov     byte [app_window_dirty],1
+        jmp     .visibility_done
+.no_window:
+        mov     eax,APP_ENOENT
+        jmp     .signed
 .pointer:
         movzx   eax, word [input_mouse_y]
         shl     eax, 16
@@ -308,7 +365,7 @@ app_h_screen:
         cmp     eax, APP_SCREEN_W
         ja      .invalid
         lea     eax, [r15 + r13 + APP_WINDOW_TITLE_H]
-        cmp     eax, CLASSIC_BAR_Y
+        cmp     eax,APP_SCREEN_H
         ja      .invalid
         cmp     ebx, [rbp + window_width]
         jne     .new_surface
@@ -353,6 +410,7 @@ app_h_screen:
 .small:
         call    app_window_release_large
 .clear_surface:
+        mov     qword [rbp+window_shape_mask],0
         mov     [rbp + window_width], ebx
         mov     [rbp + window_height], r13d
         mov     rdi, [rbp + window_pixels]
@@ -363,7 +421,7 @@ app_h_screen:
         rep stosd
 .position:
         mov     al, [r12 + CPU_FRAME_R10]
-        mov     [rbp + window_flags], al
+        mov     [rbp + window_layer], al
         mov     [rbp + window_left], r14d
         mov     [rbp + window_top], r15d
         mov     byte [rbp + window_pressed], 0
@@ -436,11 +494,13 @@ app_h_screen:
 ; Replace cursor pixels in the sampled rectangle with their saved background.
 ; EBX/R13D = width/height, R14D/EBP = rectangle origin.
 .without_cursor:
-        mov     r8d, [desktop_cursor_x]
-        sub     r8d, r14d
-        mov     r9d, [desktop_cursor_y]
-        sub     r9d, ebp
-        lea     rsi, [desktop_cursor_save]
+        mov     rsi,[app_cursor_saved]
+        test    rsi,rsi
+        jz      .cursor_done
+        mov     r8d,[app_cursor_saved_x]
+        sub     r8d,r14d
+        mov     r9d,[app_cursor_saved_y]
+        sub     r9d,ebp
         lea     rdi, [app_screen_readback]
         xor     r10d, r10d
 .cursor_row:
@@ -458,13 +518,15 @@ app_h_screen:
         mov     [rdx + rax*4], ecx
 .next_cursor_pixel:
         inc     r11d
-        cmp     r11d, DESKTOP_SPRITE_W
+        cmp     r11d,[app_cursor_saved_w]
         jb      .cursor_pixel
 .next_cursor_row:
-        add     rsi, DESKTOP_SPRITE_W * 4
+        mov     eax,[app_cursor_saved_w]
+        lea     rsi,[rsi+rax*4]
         inc     r10d
-        cmp     r10d, DESKTOP_SPRITE_H
+        cmp     r10d,[app_cursor_saved_h]
         jb      .cursor_row
+.cursor_done:
         ret
 
 ; EBX width, R13D height, R14D x, EBP y. Caller validated the bounds.

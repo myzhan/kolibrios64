@@ -47,6 +47,46 @@ static void set_names(Tab *t, char *names) {
     }
     dirty = 1;
 }
+static void send_ctcp_reply(const char *sender, const char *payload) {
+    char prefix[76];
+    if (!token(sender, 63)) return;
+    unsigned n = copy(prefix, sizeof(prefix), "NOTICE ");
+    n += copy(prefix + n, sizeof(prefix) - n, sender);
+    copy(prefix + n, sizeof(prefix) - n, " :\001");
+    send_parts(prefix, payload, "\001", "");
+}
+static void receive_ctcp(int index, const char *sender, char *request, int reply) {
+    char *end = request;
+    while (*end && *end != '\001') ++end;
+    if (*end != '\001' || end[1]) return;
+    *end = 0;
+    char *arg = request;
+    while (*arg && *arg != ' ') ++arg;
+    char delimiter = *arg;
+    *arg = 0;
+    if (equal(request, "ACTION") && delimiter) {
+        log_event(index, TITLE, "* ", sender, " ", arg + 1);
+        return;
+    }
+    int ping = equal(request, "PING"), version = equal(request, "VERSION");
+    int time = equal(request, "TIME");
+    *arg = delimiter;
+    log_event(index, MUTED, "CTCP from ", sender, ": ", request);
+    if (!reply) return;
+    if (ping) send_ctcp_reply(sender, request);
+    else if (version) send_ctcp_reply(sender, "VERSION IRCC for KolibriOS64");
+    else if (time) {
+        long packed = OS(13, 3, 0, 0, 0);
+        if (packed < 0) return;
+        char clock[] = "TIME 00:00:00";
+        for (unsigned i = 0; i < 3; ++i) {
+            unsigned value = (packed >> (16 - i * 8)) & 255;
+            clock[5 + i * 3] += value / 10;
+            clock[6 + i * 3] += value % 10;
+        }
+        send_ctcp_reply(sender, clock);
+    }
+}
 static void receive_message(char *line) {
     Message m = parse_message(line);
     if (!*m.command) return;
@@ -75,16 +115,7 @@ static void receive_message(char *line) {
         int index = find_tab(route, !notice && *route && (is_channel(route) || *sender));
         if (index < 0) index = 0;
         if ((unsigned char)*body == 1) {
-            const char *action = "\001ACTION ";
-            const char *p = body;
-            while (*action && *p == *action) { ++p; ++action; }
-            if (!*action) {
-                for (char *end = (char *)p; *end; ++end)
-                    if ((unsigned char)*end == 1) { *end = 0; break; }
-                log_event(index, TITLE, "* ", sender, " ", p);
-            } else {
-                log_event(index, MUTED, "CTCP from ", sender, ": ", body + 1);
-            }
+            receive_ctcp(index, sender, m.params[1] + 1, !notice && !own && equal(target, nick));
         } else if (notice) {
             log_event(index, MUTED, "-", sender, "- ", body);
         } else {
@@ -176,7 +207,12 @@ static void feed(const char *bytes, unsigned count) {
                 if (rx_len && rx_line[rx_len - 1] == '\r') --rx_len;
                 if (rx_len <= LINE_CAPACITY) {
                     rx_line[rx_len] = 0;
-                    receive_message(rx_line);
+                    if (wire_encoding == IRC_UTF8) receive_message(rx_line);
+                    else {
+                        char decoded[3 * LINE_CAPACITY + 1];
+                        decode_wire(decoded, (const unsigned char *)rx_line, rx_len);
+                        receive_message(decoded);
+                    }
                 }
             }
             rx_len = 0;

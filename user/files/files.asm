@@ -7,7 +7,7 @@ org APP_CODE_BASE
 
         db 'K64APP01'
         dd 24, start - APP_CODE_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS ; Open with prefix plus a full path
 
 SYS_EXIT = 0
 SYS_BLIT = 1
@@ -26,6 +26,7 @@ include '../common/file-info.inc'
 include '../common/disk.inc'
 include '../common/tmpdisk.inc'
 include '../common/virtdisk.inc'
+include '../common/pipe.inc'
 SYS_SYSTEM = 13
 MUT_MKDIR = 1
 MUT_DELETE = 2
@@ -52,11 +53,12 @@ CLIENT_W = 640
 CLIENT_H = 320
 STRIDE = CLIENT_W * 4
 PAGE_ROWS = 11
-DIRENT_SIZE = UTF8_DIRENT_SIZE
+DIRENT_SIZE = UTF8_DIRENT_LONG_SIZE
 DIR_ATTR = 0x10
 SEEK_SET = 0
 SEEK_END = 2
-PATH_BYTES = 128
+PATH_BYTES = 4096
+PICKER_MESSAGE_BYTES = 128
 PREVIEW_BYTES = 160
 VOLUME_TOP = 24
 VOLUME_X = 76
@@ -110,6 +112,8 @@ file_info_line  rb 24
 prompt_length   rd 1
 picker_pid      rq 1
 folder_picker   db 1
+picker_pipe     db 1
+startup_chooser db 1
 association_storage
 assoc_choosing  db 1
 assoc_remember  db 1
@@ -131,6 +135,21 @@ start:
         jbe     .initial_dir
         mov     dword [directory], '0:/'
 .initial_dir:
+        cmp     dword [r14], '@dir'
+        jne     .pipe_picker
+        cmp     word [r14+4], 'p:'
+        jne     .normal
+        mov     byte [folder_picker], 1
+        jmp     .read_pipe
+.pipe_picker:
+        cmp     dword [r14], '@pip'
+        jne     .legacy_picker
+        cmp     word [r14+4], 'e:'
+        jne     .normal
+.read_pipe:
+        mov     byte [picker_pipe], 1
+        jmp     .read_pid
+.legacy_picker:
         cmp     dword [r14], '@fol'
         jne     .file_picker
         cmp     word [r14+4], 'd:'
@@ -153,14 +172,19 @@ start:
         cmp     ecx, 9
         ja      .exit
         imul    rax, 10
+        jo      .exit
         add     rax, rcx
-        cmp     rax, 0x7fffffff
-        ja      .exit
+        jo      .exit
         inc     rsi
         jmp     .pid
 .picker:
-        test    eax, eax
+        test    rax, rax
         jz      .exit
+        cmp     byte [picker_pipe], 0
+        jne     .save_picker
+        cmp     rax, 0x7fffffff
+        ja      .exit
+.save_picker:
         mov     [picker_pid], rax
         mov     edi, 35                 ; SYSTEM_WINDOW_TITLE
         lea     rsi, [picker_title]
@@ -174,6 +198,11 @@ start:
         syscall
         jmp     .load_initial
 .normal:
+        cmp     byte [r14],'~'
+        jne     .absolute
+        inc     r14
+        mov     byte [startup_chooser],1
+.absolute:
         cmp     byte [r14], '/'
         je      .argument_directory
         cmp     byte [r14], 0
@@ -183,8 +212,13 @@ start:
 .argument_directory:
         mov     rsi, r14
         lea     rdi, [directory]
-        mov     ecx, PATH_BYTES
-        rep movsb                       ; the loader supplies a bounded parameter page
+        mov     ecx, PATH_BYTES-1
+        call    copy_bounded_text
+        cmp     byte [r14+rax],0
+        je      .volume_argument
+        mov     dword [directory],'/'
+        jmp     .load_initial
+.volume_argument:
         lea     rsi, [directory]
         call    temporary_volume_id
         test    eax, eax
@@ -201,8 +235,8 @@ start:
         jnz     .load_initial
         mov     rsi, r14
         lea     rdi, [target]
-        mov     ecx, PATH_BYTES
-        rep movsb
+        mov     ecx, PATH_BYTES-1
+        call    copy_bounded_text
         lea     rsi, [directory]
         mov     r12, rsi
 .parent_slash:
@@ -228,6 +262,12 @@ start:
         call    load_directory
         cmp     byte [show_preview], 0
         je      .paint
+        cmp     byte [startup_chooser],0
+        je      .initial_preview
+        mov     byte [show_preview],0
+        call    begin_association
+        jmp     .paint
+.initial_preview:
         xor     eax, eax
         call    load_preview
 .paint:
@@ -723,7 +763,7 @@ query_physical_volumes:
         syscall
         ret
 
-; Discard screen state tied to a removed card before accepting more input.
+; Discard screen state tied to removed media before accepting more input.
 ; A replacement can retain the same volume number even across one poll.
 refresh_physical_volumes:
         call    query_physical_volumes
@@ -744,7 +784,7 @@ refresh_physical_volumes:
         lea     rsi, [directory]
         call    temporary_volume_id
         test    eax, eax
-        jns     .redraw
+        jns     .check_temporary
         call    image_volume_index
         test    eax, eax
         jns     .check_image
@@ -761,18 +801,26 @@ refresh_physical_volumes:
         bt      [physical_volumes], eax
         jc      .reload
         jmp     .first_available
+.check_temporary:
+        push    rax
+        call    query_virtual_volumes
+        pop     rax
+        bt      [temporary_volumes], eax
+        jc      .reload_directory
+        jmp     .first_available
 .check_image:
         push    rax
         call    query_virtual_volumes
         pop     rax
         bt      [image_volumes], eax
-        jc      .redraw
+        jc      .reload_directory
 .first_available:
         xor     eax, eax
         bsf     edx, [physical_volumes]
         cmovnz  eax, edx
 .reload:
         call    set_physical_root
+.reload_directory:
         mov     byte [show_preview], 0
         mov     dword [page_number], 0
         call    load_directory
@@ -817,7 +865,7 @@ load_directory:
         call    read_entries
         test    rax, rax
         js      .close_with_error
-        shr     eax, 8
+        shr     eax, 10
         cmp     eax, PAGE_ROWS
         jbe     .count
         mov     byte [more_pages], 1
@@ -943,7 +991,7 @@ volume_root_offset:
         ret
 
 read_entries:
-        mov     edi, SYSTEM_READDIR_UTF8
+        mov     edi, SYSTEM_READDIR_UTF8_LONG
         mov     esi, r12d
         lea     rdx, [entries]
         mov     eax, SYS_SYSTEM
@@ -1006,17 +1054,39 @@ open_selection:
 
 send_picker_path:
         mov     rdi, rdx
+        mov     ecx, PICKER_MESSAGE_BYTES
+        cmp     byte [picker_pipe], 0
+        je      .measure
         mov     ecx, PATH_BYTES
+.measure:
         xor     eax, eax
         repne scasb
+        jne     .long_path
         mov     r10, rdi
         sub     r10, rdx
+        cmp     byte [picker_pipe], 0
+        jne     .pipe
         mov     edi, 6                  ; PROC_SEND includes sender PID in the reply
         mov     eax, SYS_PROCESS
         syscall
         cmp     rax, -12                ; caller's single-message inbox is busy
         jne     start.exit
+.busy:
         lea     rax, [text_picker_busy]
+        mov     [message], rax
+        ret
+.pipe:
+        mov     edi, PROCESS_PIPE_WRITE
+        mov     r8d, PROCESS_PIPE_NONBLOCK
+        mov     eax, SYS_PROCESS
+        syscall
+        cmp     rax, r10
+        je      start.exit
+        cmp     rax, PROCESS_PIPE_BROKEN
+        je      start.exit
+        jmp     .busy
+.long_path:
+        lea     rax, [text_picker_long]
         mov     [message], rax
         ret
 
@@ -1032,7 +1102,7 @@ selected_path:
         mov     eax, [selected]
         cmp     eax, [entry_count]
         jae     .done
-        shl     eax, 8
+        imul    eax, DIRENT_SIZE
         lea     r12, [entries]
         add     r12, rax
         lea     r13, [r12 + UTF8_DIRENT_NAME]
@@ -1277,7 +1347,7 @@ paint:
         rep     stosd
 .label:
         mov     eax, r12d
-        shl     eax, 8
+        imul    eax, DIRENT_SIZE
         lea     rsi, [entries]
         add     rsi, rax
         lea     rcx, [text_file]
@@ -1492,6 +1562,7 @@ picker_title      db 'Open file'
 .end:
 text_picker_keys  db 'F3 Preview    F6 Change volume    ENTER Choose file    ESC Cancel', 0
 text_picker_busy  db 'The application is busy. Press Enter to retry.', 0
+text_picker_long  db 'This file picker accepts paths up to 127 bytes.', 0
 text_dir          db '[DIR]', 0
 text_file         db '[FILE]', 0
 text_read_error   db 'Could not read this path.', 0

@@ -32,13 +32,9 @@ app_h_process:
         mov     rcx, [r12 + CPU_FRAME_RDX]
         test    rcx, rcx
         jz      .spawn_path
-        call    fsys_copy_string
-        test    eax, eax
+        call    app_read_argument
+        test    eax,eax
         jnz     .signed
-        lea     rsi, [fsys_path_buf]
-        lea     rdi, [app_proc_buffer]
-        mov     ecx, APP_ARGUMENT_MAX / 8
-        rep     movsq
 .spawn_path:
         mov     rcx, [r12 + CPU_FRAME_RSI]
         call    fsys_copy_path
@@ -183,7 +179,7 @@ app_h_process:
         mov     r14, [r12 + CPU_FRAME_R10]
         test    r14, r14
         jz      .invalid
-        cmp     r14, APP_ARGUMENT_MAX
+        cmp     r14, APP_MESSAGE_MAX
         ja      .invalid
         mov     rcx, [r12 + CPU_FRAME_RDX]
         lea     rdx, [r13 + task_message]
@@ -207,7 +203,7 @@ app_h_process:
         jmp     .out
 .clipboard_set:
         mov     rdx, [r12 + CPU_FRAME_RDX]
-        cmp     rdx, APP_ARGUMENT_MAX
+        cmp     rdx, APP_MESSAGE_MAX
         ja      .invalid
         test    rdx, rdx
         jz      .clipboard_clear
@@ -382,4 +378,42 @@ app_process_ops:
         dq app_pipe_close, app_pipe_transfer
         dq app_library_open, app_library_resolve, app_library_close
         dq app_h_process.spawn         ; APP_PROCESS_SPAWN_CHECKED
+        dq app_sized_region_open, app_sized_region_close
+        dq app_library_resolve_name
 APP_PROCESS_OP_COUNT = ($ - app_process_ops) / 8
+
+
+; Copy a NUL-terminated argument a page at a time. Once a terminator is
+; found, the following page need not be mapped. The loader copies only
+; the bytes through the terminator to the child.
+app_read_argument:
+        app_enter
+        cld
+        mov     r12,rcx
+        lea     r13,[app_proc_buffer]
+        mov     r14d,APP_ARGUMENT_MAX
+.next:
+        mov     ebx,r12d
+        and     ebx,MM_PAGE_SIZE-1
+        neg     ebx
+        add     ebx,MM_PAGE_SIZE
+        cmp     ebx,r14d
+        cmova   ebx,r14d
+        mov     rcx,r12
+        mov     rdx,r13
+        mov     r8d,ebx
+        call    app_copy_from_user
+        test    eax,eax
+        jnz     .out
+        mov     rdi,r13
+        mov     ecx,ebx
+        repne scasb
+        je      .out
+        add     r12,rbx
+        add     r13,rbx
+        sub     r14d,ebx
+        jnz     .next
+        mov     eax,APP_EINVAL
+.out:
+        app_leave
+        ret

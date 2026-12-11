@@ -3,16 +3,53 @@
 I8254X_VA = 0xffffc00023000000
 I8254X_SLOTS = 8                        ; RDLEN/TDLEN must be multiples of 128
 I8254X_BUFFER = 2048
+I8254X_TX_BUFFER = 256
+I8254X_STATUS_PCIX = 1 shl 13
 I8254X_RX_QUEUE = 0x2800
 I8254X_TX_QUEUE = 0x3800
+I82542_RX_QUEUE = 0x0110
+I82542_TX_QUEUE = 0x0420
 I82576_RX_QUEUE = 0xc000
 I82576_TX_QUEUE = 0xe000
 INTEL_QUEUE_ENABLE = 1 shl 25
+; These driver helpers return CF across the ordinary kernel epilogue.
+macro intel_leave_status
+        setc    dl
+        app_leave
+        bt      edx, 0
+end macro
 if I8254X_SLOTS * I8254X_BUFFER > NET_RX_COUNT * NET_FRAME_CAP
         err 'Intel RX buffers exceed Ethernet DMA area'
 end if
+if I8254X_TX_BUFFER + NET_FRAME_CAP + 4 > NET_Q_PAGES * MM_PAGE_SIZE | NET_FRAME_CAP > 2015
+        err 'Intel TX staging area exceeds PCI-X descriptor limits'
+end if
 i8254x_init:
         app_enter
+        mov     ecx, ebx
+        call    pci_cfg_read
+        mov     r12d, eax
+        xor     r13d, r13d
+        mov     ecx, r12d
+        shr     ecx, 16
+        cmp     r14d, NET_CARD_I8254X
+        jne     .optical_variant
+        call    i8254x_match_copper
+        jmp     .variant
+.optical_variant:
+        cmp     r14d, NET_CARD_I218
+        je      .wake
+        cmp     r14d, NET_CARD_I8254X_FIBER
+        jne     .bar
+        call    i8254x_match_fiber
+.variant:
+        test    eax, eax
+        jz      .fail
+        mov     r13d, eax
+.wake:
+        call    net_pci_wake
+        jc      .fail
+.bar:
         lea     ecx, [rbx + 0x10]
         call    pci_cfg_read
         mov     esi, eax
@@ -45,11 +82,16 @@ i8254x_init:
         add     ebp, 4096
         cmp     ebp, r15d
         jb      .page
+        cmp     r14d, NET_CARD_I218
+        je      .pch
         mov     dword [rdi + 0xd8], -1 ; mask interrupts before resetting firmware state
         mov     dword [rdi + 0x100], 0
         mov     dword [rdi + 0x400], 0
-        cmp     r14d, NET_CARD_I8254X
-        je      .start_reset
+        cmp     r14d, NET_CARD_I82574
+        je      .drain_master
+        cmp     r14d, NET_CARD_I82576
+        jne     .start_reset
+.drain_master:
         or      dword [rdi], 1 shl 2    ; block PCIe master requests before reset
         mov     ecx, 1000000
 .drain:
@@ -59,7 +101,49 @@ i8254x_init:
         loop    .drain
         jmp     .unmap
 .start_reset:
+        cmp     r14d, NET_CARD_I8254X
+        je      .conventional_reset
+        cmp     r14d, NET_CARD_I82542
+        je      .conventional_reset
+        cmp     r14d, NET_CARD_I8254X_FIBER
+        jne     .mmio_reset
+.conventional_reset:
+        mov     eax, [rdi]             ; flush engine disable before reset
+        mov     ecx, 11932
+        call    pit_poll_delay
+        jc      .unmap
+        test    r13d, INTEL_COPPER_IGP_EARLY
+        jz      .reset_kind
+        mov     ecx, 5966               ; hold the early PHY in reset for 5 ms
+        call    i82541_phy_hw_reset
+        jc      .unmap
+.reset_kind:
+        test    r13d, INTEL_COPPER_82543
+        jnz     .mmio_reset
+        test    r13d, INTEL_COPPER_82547
+        jnz     .fifo_partition
+        test    r13d, INTEL_DEVICE_SHADOW_RESET
+        jnz     .shadow_reset
+        test    r13d, INTEL_DEVICE_NVM_GRANT
+        jnz     .io_reset
+        cmp     r14d, NET_CARD_I8254X
+        je      .io_reset
+        cmp     r12d, 0x10098086
+        jne     .mmio_reset
+.io_reset:
+        call    i8254x_io_reset
+        jc      .unmap
+        jmp     .wait_reset
+.shadow_reset:
+        mov     eax, [rdi]
+        or      eax, 1 shl 26
+        mov     [rdi + 4], eax         ; CTRL_DUP
+        jmp     .wait_reset
+.fifo_partition:
+        mov     dword [rdi + 0x1000], I82547_RX_KIB ; PBA takes effect at MAC reset
+.mmio_reset:
         or      dword [rdi], 1 shl 26
+.wait_reset:
         mov     ecx, 1000000
 .reset:
         test    dword [rdi], 1 shl 26
@@ -68,6 +152,21 @@ i8254x_init:
         loop    .reset
         jmp     .unmap
 .mac:
+        cmp     r14d, NET_CARD_I8254X
+        jne     .fiber_mac
+        call    i8254x_init_copper
+        jc      .unmap
+        jmp     .dma
+.fiber_mac:
+        cmp     r14d, NET_CARD_I82542
+        je      .early_fiber
+        cmp     r14d, NET_CARD_I8254X_FIBER
+        jne     .mask_interrupts
+.early_fiber:
+        call    i8254x_init_fiber
+        jc      .unmap
+        jmp     .dma
+.mask_interrupts:
         mov     dword [rdi + 0xd8], -1
         mov     eax, [rdi + 0xc0]      ; clear pending interrupt causes
         cmp     r14d, NET_CARD_I82576
@@ -101,11 +200,15 @@ i8254x_init:
         jne     .dma
         ; Restart copper negotiation after resetting the MAC and PHY.
         mov     eax, 0x08200000         ; MDIC read, PHY 1, basic control register 0
-        call    i82576_mdic
+        call    i8254x_mdic
         jc      .unmap
         and     eax, 0x73ff             ; preserve speed/duplex, release reset, isolation and power down
         or      eax, 0x04201200         ; MDIC write, enable and restart negotiation
-        call    i82576_mdic
+        call    i8254x_mdic
+        jc      .unmap
+        jmp     .dma
+.pch:
+        call    i218_init
         jc      .unmap
 .dma:
         call    net_dma_base
@@ -114,6 +217,12 @@ i8254x_init:
         jnz     .unmap
         lea     r10, [rdi + I8254X_RX_QUEUE]
         lea     r11, [rdi + I8254X_TX_QUEUE]
+        cmp     r14d, NET_CARD_I82542
+        jne     .advanced_ring
+        lea     r10, [rdi + I82542_RX_QUEUE]
+        lea     r11, [rdi + I82542_TX_QUEUE]
+        jmp     .set_ring_base
+.advanced_ring:
         cmp     r14d, NET_CARD_I82576
         jne     .set_ring_base
         lea     r10, [rdi + I82576_RX_QUEUE]
@@ -134,7 +243,8 @@ i8254x_init:
         mov     [intel_rx_dma], rax
         lea     rdx, [net_rx_ring]
         lea     r8, [net_tx_ring]
-        lea     r9, [rbx + net_tx_ring + 256 - net_rx_ring]
+        lea     r9, [rbx + net_tx_ring + I8254X_TX_BUFFER - net_rx_ring]
+        mov     [intel_tx_dma], r9
         mov     ecx, I8254X_SLOTS
 .descriptor:
         mov     [rdx], rax
@@ -166,11 +276,67 @@ i8254x_init:
         mov     dword [r11 + 0x28], 0
         jmp     .unmap
 .publish_tail:
-        mov     dword [rdi + 0x410], 0x0060200a
-        mov     dword [rdi + 0x400], 0x010400fa
-        mov     dword [r10 + 0x18], I8254X_SLOTS - 1
-        mov     dword [r11 + 0x18], 0
-        mov     dword [rdi + 0x100], 0x04008002 ; strip FCS, accept broadcast, enable RX
+        mov     eax, 0x0060200a
+        cmp     r14d, NET_CARD_I82542
+        jne     .fiber_ipg
+        mov     eax, 0x00a0080a        ; IPGT 10, IPGR1 2, IPGR2 10
+        jmp     .write_ipg
+.fiber_ipg:
+        cmp     r14d, NET_CARD_I8254X
+        jne     .optical_ipg
+        sub     eax, 2                 ; copper IPGT 8
+        jmp     .write_ipg
+.optical_ipg:
+        cmp     r14d, NET_CARD_I8254X_FIBER
+        jne     .write_ipg
+        dec     eax                    ; fiber IPGT 9
+.write_ipg:
+        mov     [rdi + 0x410], eax
+        mov     eax, 0x010400fa
+        test    r13d, INTEL_COPPER_82543
+        jz      .write_tctl
+        sub     eax, 1 shl 12           ; 82543 collision distance is 63
+.write_tctl:
+        mov     [rdi + 0x400], eax
+        lea     rax, [r10 + 0x18]
+        mov     [intel_rx_tail], rax
+        mov     dword [rax], I8254X_SLOTS - 1
+        lea     rax, [r11 + 0x18]
+        mov     [intel_tx_tail], rax
+        mov     dword [rax], 0
+        mov     eax, 0x04008002        ; strip FCS, accept broadcast, enable RX
+        mov     byte [intel_gpio_mdio], 0
+        test    r13d, INTEL_COPPER_82543
+        jz      .check_fiber_fcs
+        mov     byte [intel_gpio_mdio], 1
+        mov     byte [net_carrier_down], 1
+        mov     qword [intel_phy_due], 0
+        jmp     .retain_fcs
+.check_fiber_fcs:
+        cmp     r14d, NET_CARD_I82542
+        je      .retain_fcs
+        cmp     r14d, NET_CARD_I8254X_FIBER
+        jne     .enable_rx
+.retain_fcs:
+        btr     eax, 26                ; old fiber MACs deliver FCS to software
+.enable_rx:
+        mov     [rdi + 0x100], eax
+        cmp     r14d, NET_CARD_I218
+        jne     .pci_quirks
+        or      dword [rdi + 0x18], 1 shl 28 ; CTRL_EXT.DRV_LOAD
+.pci_quirks:
+        mov     byte [intel_pcix_82544], 0
+        test    r13d, INTEL_DEVICE_82544
+        jz      .fifo_guard
+        test    dword [rdi + 8], I8254X_STATUS_PCIX
+        setnz   byte [intel_pcix_82544]
+.fifo_guard:
+        mov     ecx, r13d
+        and     ecx, INTEL_COPPER_82547 or INTEL_COPPER_IGP_EARLY
+        cmp     ecx, INTEL_COPPER_82547 or INTEL_COPPER_IGP_EARLY
+        sete    byte [intel_fifo_guard]
+        mov     dword [intel_fifo_head], 0
+        mov     dword [intel_fifo_pending], 0
         mov     eax, 1
         jmp     .out
 .unmap:
@@ -187,7 +353,7 @@ i8254x_init:
         ret
 
 ; RDI = BAR0, EAX = MDIC command. Returns the result or CF on failure.
-i82576_mdic:
+i8254x_mdic:
         mov     [rdi + 0x20], eax
         mov     ecx, 1000000
 .poll:
@@ -205,37 +371,57 @@ i82576_mdic:
 i8254x_send:
         app_enter
         mov     ebx, ecx
+        xor     edx, edx
+        cmp     byte [intel_pcix_82544], 0
+        je      .copy
+        ; In PCI-X mode an 82544 DMA read must end in an odd DWORD.
+        ; The staging base is aligned, so slide the whole frame by one
+        ; DWORD when needed. A single legacy descriptor still suffices.
+        mov     edx, ecx
+        neg     edx                    ; ~(length - 1)
+        and     edx, 4
+        mov     eax, [intel_tx_slot]
+        shl     eax, 4
+        mov     r8, [intel_tx_dma]
+        add     r8, rdx
+        mov     [net_tx_ring + rax], r8
+.copy:
         lea     rsi, [net_tx_frame]
-        lea     rdi, [net_tx_ring + 256]
+        lea     rdi, [net_tx_ring + I8254X_TX_BUFFER + rdx]
         rep movsb
+        mov     ecx, ebx
+        app_leave
+        cmp     byte [intel_fifo_guard], 0
+        jne     i82547_reserve_tx
+i8254x_publish_tx:
         mov     edx, [intel_tx_slot]
         mov     eax, edx
         shl     eax, 4
-        lea     rdi, [net_tx_ring + rax]
+        lea     r10, [net_tx_ring + rax]
         xor     r8d, r8d
-        mov     rax, I8254X_VA + I8254X_TX_QUEUE
         cmp     dword [net_driver_kind], NET_CARD_I82576
         jne     .legacy
-        mov     r8d, ebx
+        mov     r8d, ecx
         shl     r8d, 14                ; advanced PAYLEN, no checksum or segmentation
-        or      ebx, 0x20300000         ; DEXT and data descriptor type
-        mov     rax, I8254X_VA + I82576_TX_QUEUE
+        or      ecx, 0x20300000         ; DEXT and data descriptor type
 .legacy:
-        or      ebx, 0x0b000000         ; report status, insert FCS, end of packet
-        mov     [rdi + 8], ebx
-        mov     [rdi + 12], r8d
+        or      ecx, 0x0b000000         ; report status, insert FCS, end of packet
+        mov     [r10 + 8], ecx
+        mov     [r10 + 12], r8d
         inc     edx
         and     edx, I8254X_SLOTS - 1
         sfence
-        mov     [rax + 0x18], edx
+        mov     rax, [intel_tx_tail]
+        mov     [rax], edx
         mov     byte [net_tx_busy], 1
         inc     qword [net_tx_packets]
-        app_leave
         ret
 
 i8254x_reap:
         cmp     byte [net_tx_busy], 0
         je      .out
+        cmp     dword [intel_fifo_pending], 0
+        jne     i82547_resume_tx
         mov     eax, [intel_tx_slot]
         shl     eax, 4
         test    byte [net_tx_ring + rax + 12], 1
@@ -252,10 +438,16 @@ i8254x_pump:
         xor     r14d, r14d
         cmp     dword [net_driver_kind], NET_CARD_I82576
         sete    r14b
-        mov     r15, I8254X_VA + I8254X_RX_QUEUE
-        test    r14d, r14d
-        jz      .next
-        mov     r15, I8254X_VA + I82576_RX_QUEUE
+        mov     r15, [intel_rx_tail]
+        cmp     byte [intel_gpio_mdio], 0
+        je      .mac_status
+        call    i82543_update_link
+        jmp     .next
+.mac_status:
+        mov     rax, I8254X_VA
+        test    dword [rax + 8], 2      ; STATUS.LU
+        setz    cl
+        call    net_set_carrier
 .next:
         call    i8254x_reap
         mov     r12d, [intel_rx_slot]
@@ -290,6 +482,17 @@ i8254x_pump:
         jnz     .release
         test    eax, 0x97000000         ; frame errors, ignore checksum offload flags
         jnz     .release
+        cmp     byte [intel_gpio_mdio], 0
+        jne     .strip_fcs
+        mov     eax, [net_driver_kind]
+        cmp     eax, NET_CARD_I82542
+        je      .strip_fcs
+        cmp     eax, NET_CARD_I8254X_FIBER
+        jne     .length
+.strip_fcs:
+        sub     ecx, 4
+        jc      .release
+.length:
         cmp     ecx, 14
         jb      .release
         cmp     ecx, NET_FRAME_CAP
@@ -308,7 +511,7 @@ i8254x_pump:
 .clear_status:
         mov     qword [r13 + 8], 0
         sfence
-        mov     [r15 + 0x18], r12d
+        mov     [r15], r12d
         inc     r12d
         and     r12d, I8254X_SLOTS - 1
         mov     [intel_rx_slot], r12d
@@ -317,3 +520,11 @@ i8254x_pump:
 .out:
         app_leave
         ret
+
+include 'i8254x-fiber.inc'
+include 'i8254x-copper.inc'
+include 'i82543-mdio.inc'
+include 'i82541-igp.inc'
+include 'i82547.inc'
+include 'i218.inc'
+include 'i8254x-nvm.inc'

@@ -22,7 +22,12 @@ viewer_wait:
         je      .gif
         cmp     qword [slide_deadline], 0
         jne     .slide_ready
+if defined ZSEA_VIEWER
+        mov     eax, [zsea_options + ZSEA_DELAY]
+        add     rax, rdx
+else
         lea     rax, [rdx + 3 * EVENT_TICKS_PER_SECOND]
+end if
         mov     [slide_deadline], rax
 .slide_ready:
         mov     r8, [slide_deadline]
@@ -54,7 +59,7 @@ viewer_wait:
         pop     rbx
         ret
 
-; RDX wake time, EAX = 1 next slideshow file, 2 next GIF frame, 0 idle.
+; RDX wake time, EAX = 1 next slideshow file, 2 next animation frame, 0 idle.
 viewer_due:
         xor     eax, eax
         cmp     byte [slideshow], 0
@@ -70,4 +75,12 @@ viewer_due:
         jb      .out
         mov     eax, 2
 .out:
+        ret
+
+viewer_advance:
+        cmp     byte [rbp+image_spectrum],0
+        je      gif_advance
+        xor     byte [spectrum_phase],1
+        mov     qword [gif_deadline],0
+        mov     dword [cache_y],-1
         ret

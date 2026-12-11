@@ -1,6 +1,7 @@
         align 8
 ata_capacity: dq 0
 ata_pci:      dd 0
+ata_legacy_index: dd 0                 ; hdN position, or sdN discovery index
 ata_io:       dw 0
 ata_control:  dw 0
 ata_drive:    db 0

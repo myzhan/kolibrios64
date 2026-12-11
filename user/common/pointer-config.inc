@@ -7,3 +7,9 @@ POINTER_DOUBLE_CLICK = 2
 POINTER_NUMPAD = 3
 POINTER_WRAP = 4
 POINTER_SERIAL = 5
+POINTER_PS2_LEGACY_WHEELS = 6
+POINTER_SETTING_COUNT = 7
+
+; SYS_SYSTEM: claim the temporary NumLock pointer service for this process.
+; The claim is released automatically on exit.
+SYSTEM_NUMPAD_POINTER = 98

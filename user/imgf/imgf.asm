@@ -64,24 +64,13 @@ imgf_picker_pending:
         cmp     qword [dialog_pid], 0
         setne   al
         ret
-memcpy:
-        mov     rax, rdi
-        mov     rcx, rdx
-        rep     movsb
-        ret
-memset:
-        mov     r8, rdi
-        mov     eax, esi
-        mov     rcx, rdx
-        rep     stosb
-        mov     rax, r8
-        ret
-
 include '../common/native-calls.inc'
 include '../common/canvas.inc'
 font = video_font
 include '../common/open-dialog.inc'
 include '../common/raster-png.inc'
+include '../common/jpeg/runtime.inc'
+include '../common/jpeg/decoder.inc'
 include 'core.inc'
 caption db 'Image filtering'
 .end:

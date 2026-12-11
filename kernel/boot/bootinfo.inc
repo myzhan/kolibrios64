@@ -40,6 +40,7 @@ K64BOOTINFO_VERSION   = 1
 ; CR3 switch, so every pointer handed over (K64BOOTINFO itself, the memory map
 ; copy, the loader code that jumps into the kernel) must stay below this limit.
 K64_IDENTITY_MAP_LIMIT = 0x100000000
+K64_BOOT_IMAGE_MAX = 0x4000000 ; kernel image and boot stack, 64 MiB
 
 ; Feature flags. A flag may only be set when the matching data is valid,
 ; so the loader always sets MEMORY_MAP and sets FRAMEBUFFER only when the

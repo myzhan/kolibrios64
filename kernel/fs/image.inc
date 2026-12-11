@@ -47,6 +47,12 @@ fs_image_attach:
         jae     .unsupported            ; never recurse through another virtual device
         mov     eax, edx
         call    fs_select_volume
+        cmp     dword [fs_ext_inodes],0
+        jne     .unsupported
+        cmp     dword [fs_exfat_active],0
+        jne     .unsupported
+        cmp     dword [fs_ntfs_active],0
+        jne     .unsupported
         cmp     qword [blk_backend], atapi_read
         je      .optical_source
         call    fs_resolve
@@ -183,6 +189,7 @@ fs_image_attach:
         test    eax,eax
         jnz     .detach
 .attached:
+        inc     qword [fs_media_generation]
         mov     eax,r14d
         jmp     .restore
 
@@ -218,7 +225,7 @@ fs_image_attach:
         jmp     .restore
 .unsupported:
         mov     eax,FS_ENOTSUP
-        jmp     .out
+        jmp     .restore
 .optical_source:
         mov     eax,FS_ENOTSUP
 .restore:
@@ -347,6 +354,7 @@ fs_image_detach:
 .reset:
         mov     ecx,r12d
         call    fs_image_reset
+        inc     qword [fs_media_generation]
         xor     eax,eax
         jmp     .out
 .invalid:

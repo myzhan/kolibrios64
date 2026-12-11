@@ -31,14 +31,17 @@ class Fat32Error(Exception):
 
 
 class DirEntry:
-    __slots__ = ("name", "attr", "cluster", "size", "alias")
+    __slots__ = ("name", "attr", "cluster", "size", "alias", "created", "accessed", "modified")
 
-    def __init__(self, name, attr, cluster, size, alias=None):
+    def __init__(self, name, attr, cluster, size, alias=None, *, created=0, accessed=0, modified=0):
         self.alias = alias or name
         self.name = name
         self.attr = attr
         self.cluster = cluster
         self.size = size
+        self.created = created
+        self.accessed = accessed
+        self.modified = modified
 
     @property
     def is_dir(self):
@@ -199,7 +202,10 @@ class Fat32:
             cluster, size = struct.unpack_from("<HI", e, 26)
             cluster |= struct.unpack_from("<H", e, 20)[0] << 16
             cluster &= 0x0fffffff
-            entries.append(DirEntry(long_name or name, attr, cluster, size, name))
+            created, accessed = struct.unpack_from("<IH", e, 14)
+            modified, = struct.unpack_from("<I", e, 22)
+            entries.append(DirEntry(long_name or name, attr, cluster, size, name,
+                                    created=created, accessed=accessed, modified=modified))
         return entries
 
     def root(self):

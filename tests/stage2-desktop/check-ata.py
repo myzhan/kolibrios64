@@ -149,7 +149,7 @@ ata_dma_area:'''),
     print('PASS: LBA28 DMA across 130 sectors, failed DMA read leaves buffer intact, next read uses PIO')
 
 
-def check(directory, ahci, external, gpt=False):
+def check(directory, ahci, external, gpt=False, no_ncq=False):
     source = root / 'build/fs-v1/disk-desktop.img'
     with tempfile.TemporaryDirectory(prefix='kolibri-ide-') as work:
         work = Path(work)
@@ -191,6 +191,13 @@ def check(directory, ahci, external, gpt=False):
                      '.fixture_crc:\n        mov     ecx, ebx')
             recovery = hw['fixture_kernel'](work / 'fixture', directory,
                                             [('fs/gpt.inc', before, after)])
+        if no_ncq:
+            before = '        test    dword [rax],AHCI_CAP_NCQ'
+            directory = hw['fixture_kernel'](work / 'no-ncq', directory, [
+                ('drivers/block/ahci-hotplug.inc', before, '        jmp     .number'),
+            ])
+        ncq = ahci and not no_ncq
+        ncq_events = ('execute_ncq_command_read', 'execute_ncq_command_write')
         for index in (1, 3):
             art = work / f'ide{index}'
             serial = art / 'serial.log'
@@ -207,11 +214,12 @@ def check(directory, ahci, external, gpt=False):
                 devices += ('qemu-xhci,id=xhci','usb-storage,bus=xhci.0,drive=emptyusb')
             boot_files = recovery if gpt and index == 3 else directory
             with hw['machine'](art,boot_files,source if external else None,memory=256,
-                               serial=f'file:{serial}',drives=drives,devices=devices):
+                               serial=f'file:{serial}',drives=drives,devices=devices,
+                               trace=ncq_events if ahci else ()):
                 hw['wait_frame'](art,'boot',lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
                 if not external:
                     assert marker in serial.read_text()
-                if not ahci:
+                if not ncq:
                     log = hw['monitor'](art,'trace-event ide_dma_cb on')
                     assert 'unknown' not in log.lower(), log
                 def filename(shortcut):
@@ -225,12 +233,19 @@ def check(directory, ahci, external, gpt=False):
                 else:
                     filename('f3')
                     usb['contents'](art,'cold-read','idepersist')
-            if not ahci:
-                trace = (art/'qemu.log').read_text()
-                operation = 'WRITE' if index == 1 else 'READ'
+            trace = (art/'qemu.log').read_text()
+            operation = 'WRITE' if index == 1 else 'READ'
+            if ncq:
+                event = ncq_events[1] if index == 1 else ncq_events[0]
+                transfers = re.findall(rf'{event}[^\n]*\[{index}\]\[tag:0\][^\n]*LBA (\d+)', trace)
+                if not any(int(start) >= lba for start in transfers):
+                    raise ValueError(f'AHCI {operation} above LBA28 did not use NCQ')
+            else:
+                if no_ncq and any(event in trace for event in ncq_events):
+                    raise ValueError('AHCI used NCQ with controller support disabled')
                 transfers = re.findall(r'sector_num=(\d+) n=(\d+) cmd=DMA '+operation, trace)
                 if not any(int(start) >= lba for start, _ in transfers):
-                    raise ValueError(f'PCI IDE {operation} above LBA28 did not use bus-master DMA')
+                    raise ValueError(f'{marker} {operation} above LBA28 did not use DMA')
         if gpt:
             damage_table(disk, 2)
             damage_table(disk, backup_table)
@@ -258,7 +273,8 @@ def check(directory, ahci, external, gpt=False):
                 assert image.read(sectors * 512) == payload
             image.seek(lba * 512)
             assert fat32(image.read(sectors * 512)).read('/IDELBA.TXT').rstrip(b'\r\n') == b'idepersist'
-        print('PASS', 'AHCI SATA ports 1/3' if ahci else 'PCI IDE DMA on primary/secondary slave',
+        controller = ('AHCI NCQ' if ncq else 'AHCI DMA') if ahci else 'PCI IDE DMA'
+        print('PASS', controller,
               'GPT FAT32 beyond LBA32, backup CRC recovery and hybrid rejection' if gpt
               else 'FAT32 beyond LBA28, write, flush and cold read')
 
@@ -350,6 +366,7 @@ def check_multiple(directory, ahci_only=False):
             drives.append(f'if=none,id=data{index},format=raw,file={disk}')
         if ahci_only:
             identities = ('SATA-FIRST', 'SATA-SECOND', 'SATA-OTHER-HBA')
+            paths = ('sd0', 'sd1', 'sd2')
             devices = (
                 'ich9-ahci,id=sata',
                 f'ide-hd,bus=sata.0,drive=data0,serial={identities[0]}',
@@ -359,6 +376,7 @@ def check_multiple(directory, ahci_only=False):
             )
         else:
             identities = ('SATA-FAT32', 'PRIMARY-FAT32', 'SECONDARY-FAT32')
+            paths = ('sd0', 'hd1', 'hd3')
             devices = (
                 'ich9-ahci,id=sata',
                 f'ide-hd,bus=sata.0,drive=data0,serial={identities[0]}',
@@ -373,8 +391,8 @@ def check_multiple(directory, ahci_only=False):
             ui.click(34, 92)
             ui.click(34, 92)
             hw['text'](art, 'tinypad', 204, 234, 'Untitled', 'ade8f4', '182532')
-            for volume, char in enumerate('abc', 1):
-                usb['keys'](art, char, 'f4', str(volume), 'shift-semicolon', 'slash',
+            for volume, (path, char) in enumerate(zip(paths, 'abc'), 1):
+                usb['keys'](art, char, 'f4', 'slash', *path, 'slash', '1', 'slash',
                             *'multi', 'dot', *'txt', 'ret')
                 usb['status'](art, f'saved-{volume}', 'Saved.')
             for volume in (3, 1, 2):
@@ -394,13 +412,33 @@ def check_multiple(directory, ahci_only=False):
             usb['keys'](art, 'f6')
             hw['text'](art, 'cycle-to-ram', 552, 414, 'Firmware RAM disk (volatile)',
                        '142537', 'ffffff')
+            usb['keys'](art, 'esc')
+
+            ui.click(854, 160)
+            ui.click(854, 160)
+
+            def shell_text(name, label):
+                expected = hw['glyph_line'](label, b'\xe9\xed\xf2', b'\x10\x17\x1f')
+                hw['wait_frame'](art, name, lambda ppm: any(
+                    hw['crop'](ppm, 204, 234 + 16 * row, len(label) * 8, 16) == expected
+                    for row in range(17)))
+
+            shell_text('shell', '0:/> ')
+            usb['keys'](art, 'c', 'd', 'spc', '3', 'shift-semicolon', 'slash', 'ret')
+            shell_text('other-volume', '3:/> ')
+            usb['keys'](art, 'c', 'd', 'spc', 'slash', *paths[-1], 'ret')
+            shell_text('device-directory', f'0:/{paths[-1]}> ')
+            usb['keys'](art, 'l', 's', 'spc', 'minus', '1', 'ret')
+            shell_text('device-partitions', '1/')
+            usb['keys'](art, 'c', 'd', 'spc', '1', 'ret')
+            shell_text('partition-root', f'0:/{paths[-1]}/1> ')
 
         for volume, disk in enumerate(disks, 1):
             content = fat32(disk.read_bytes()).read('/MULTI.TXT').rstrip(b'\r\n')
             if content != b'abc'[:volume]:
                 raise ValueError(f'wrong disk contents at volume {volume}: {content!r}')
         topology = 'three SATA disks across two AHCI controllers' if ahci_only else 'one AHCI disk and two IDE disks'
-        print(f'PASS: boot RAM disk, {topology}, per-disk writes and HDD Info cycling')
+        print(f'PASS: {topology}, writes via native device paths, partition listing and HDD Info')
 
 
 if __name__ == '__main__':
@@ -409,12 +447,15 @@ if __name__ == '__main__':
     p.add_argument('--ebr', action='store_true', help='boot from logical FAT32 partitions')
     p.add_argument('--multiple', action='store_true', help='mount three data disks, using only AHCI with --ahci')
     p.add_argument('--ahci', action='store_true')
+    p.add_argument('--no-ncq', action='store_true', help='mask AHCI controller NCQ support')
     p.add_argument('--external', action='store_true', help='boot from RAM and mount the disk beside a non-FAT32 USB drive')
     p.add_argument('--gpt', action='store_true', help='test GPT partitions and backup recovery')
     p.add_argument('--dma-recovery', action='store_true', help='test multi-sector LBA28 DMA and fault recovery')
     args=p.parse_args()
     if args.gpt and not args.ahci:
         p.error('--gpt requires --ahci')
+    if args.no_ncq and (not args.ahci or args.gpt or args.ebr or args.multiple or args.dma_recovery):
+        p.error('--no-ncq requires the standard --ahci disk check')
     if args.dma_recovery:
         check_dma_recovery(args.bin_dir.resolve())
     elif args.ebr:
@@ -422,4 +463,4 @@ if __name__ == '__main__':
     elif args.multiple:
         check_multiple(args.bin_dir.resolve(), args.ahci)
     else:
-        check(args.bin_dir.resolve(),args.ahci,args.external,args.gpt)
+        check(args.bin_dir.resolve(),args.ahci,args.external,args.gpt,args.no_ncq)

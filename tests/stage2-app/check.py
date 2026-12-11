@@ -1938,7 +1938,7 @@ def check_sources(rep, root):
                '../../user/common/pci.inc', '../../user/common/disk.inc',
                '../../user/common/tmpdisk.inc', '../../user/common/virtdisk.inc',
                '../../user/common/library.inc', '../../user/common/serial.inc',
-               'tasks.inc', 'events.inc',
+               'tasks.inc', 'smp-sched.inc', 'events.inc',
                'clipboard.inc', 'screen.inc', 'fullscreen.inc', 'disk.inc', 'keypanel.inc', 'system.inc',
                'debuglog.inc', 'workspace.inc', '../../user/common/futex.inc', 'process.inc', 'futex.inc', '../../user/common/shared-memory.inc', 'shared-memory.inc',
                '../../user/common/pipe.inc', 'pipe.inc', 'library.inc',
@@ -2079,7 +2079,8 @@ def check_sources(rep, root):
             hits.append(str(path.relative_to(root)))
     rep.equal('source.kernel_sti_sites', hits,
               ['kernel/app/app.inc'] +
-              ['kernel/desktop/desktop.inc', 'kernel/irq/selftest.inc'])
+              ['kernel/cpu/smp-user-probe.inc', 'kernel/desktop/desktop.inc',
+               'kernel/irq/selftest.inc'])
 
     # the data region is real zero bytes, never a BSS promise
     data = (root / 'kernel' / 'app' / 'data.inc').read_text(encoding='utf-8')
@@ -2342,7 +2343,7 @@ FIXTURES = [
     ('fabricated-key-counter-advance', 'kernel/app/app.inc',
      '        mov     qword [r12 + CPU_FRAME_RDX], APP_SC_ESC\n',
      '        inc     qword [app_key_count]\n'
-     '        mov     qword [r12 + CPU_FRAME_RDX], APP_SC_ESC\n', 'check'),
+     '        mov     qword [r12 + CPU_FRAME_RDX], APP_SC_ESC\n', 'check:read_key.fabrication_never_advances'),
     # defect class: BLIT range guard. A bad source pointer must abort
     # before the bounce copy, never read an unmapped user page
     ('blit-range-guard-removed', 'kernel/app/app.inc',
@@ -2516,12 +2517,17 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             failed = proc.returncode != 0
             if where == 'assemble':
                 ok = failed and 'assembler' in output.lower()
+            elif where.startswith('check:'):
+                assertion = where.split(':', 1)[1]
+                ok = failed and any(line.startswith('FAIL ' + assertion + ':')
+                                    for line in output.splitlines())
             elif where == 'check':
                 ok = failed and 'FAIL' in output and 'assembler' not in output.lower()
             else:
                 ok = failed
             rep.check('fixture.%s.detected' % name, ok,
-                      'exit %d, expected %s' % (proc.returncode, where))
+                      'exit %d, expected %s%s' % (proc.returncode, where,
+                          '' if ok else '\n' + output[-2400:]))
 
 
 # ----------------------------------------------------------------------

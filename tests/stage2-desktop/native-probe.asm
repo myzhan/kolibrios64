@@ -12,12 +12,13 @@ include '../../user/common/library.inc'
 include '../../user/common/process.inc'
 include '../../user/common/tmpdisk.inc'
 include '../../user/common/file-info.inc'
+include '../../user/common/file-write.inc'
 include '../../user/common/clipboard.inc'
 include '../../user/common/screen.inc'
 org APP_BASE
         db      'K64APP01'
         dd      24, start - APP_BASE
-        dq      0
+        dq      PROCESS_IMAGE_LONG_ARGUMENTS
 
 virtual at 0x100600000
 done            rb 1
@@ -29,21 +30,38 @@ file_metadata_copy rb FILE_INFO_SIZE
 payload         rb PAYLOAD_SIZE
                 align 4096
 clipboard_data  rb 8192
-system_snapshot rb SYSTEM_MAX_PROCESSES * SYSTEM_PROCESS_SIZE
+system_snapshot rb SYSTEM_MAX_PROCESSES * SYSTEM_PROCESS_DETAILS_SIZE
                 align 4
 futex_word      rd 1
 futex_ready     rd 1
 futex_done      rd 1
 futex_result    rq 1
 pipe_probe_buffer rb PROCESS_PIPE_BYTES
+                align 8
+smp_probe_page  rq 1
+smp_probe_stage rd 1
+                align 4096
+spawn_test_pages rb 8192
 end virtual
 
 start:
         cld
+        cmp     byte [rdi], 'J'
+        je      long_argument_child
         cmp     byte [rdi], 'i'
         je      pipe_child
         cmp     byte [rdi], 'm'
         je      shared_child
+        cmp     byte [rdi], 'R'
+        je      sized_region_reader
+        cmp     byte [rdi], 'N'
+        je      sized_region_nx_fault
+        cmp     byte [rdi], 'j'
+        je      library_nx_fault
+        cmp     byte [rdi], 'M'
+        je      library_sharing_probe
+        cmp     byte [rdi], 'G'
+        je      library_sharing_child
         cmp     byte [rdi], 'f'
         je      futex_child
         cmp     byte [rdi], 'h'
@@ -76,6 +94,8 @@ start:
         je      directory_copy_probe
         cmp     byte [rdi], 'y'
         je      volume_move_full_probe
+        cmp     byte [rdi], 's'
+        je      smp_parallel_probe
         mov     r14b, 'A'
         mov     edi, 1
         call    process
@@ -124,15 +144,21 @@ start:
         call    check_image_workspace
         call    check_process_errors
         call    check_checked_spawn
+        call    check_long_arguments
         call    check_bad_headers
         call    check_system
+        call    check_resource_stats
         call    check_notice_errors
         call    check_event_wait
         call    check_clipboard
         call    check_screen
         call    check_futex
         call    check_shared_memory
+        call    check_sized_region
         call    check_pipe
+        call    check_library_link
+        call    check_executable_link
+        call    check_unicode_library
         call    check_library
         call    check_thread_slots
         call    check_tmpdisk
@@ -969,6 +995,88 @@ child_error:
         mov     edi, 99
         jmp     exit
 
+; The host observes both user threads before asking us to replace a mapping.
+smp_parallel_probe:
+        mov     r14b, 'S'
+        mov     edi, PROCESS_SHARED_OPEN
+        mov     esi, 0x534d5011
+        mov     edx, PROCESS_SHARED_CREATE
+        call    process
+        test    rax, rax
+        js      failure
+        mov     [smp_probe_page], rax
+        mov     dword [rax], 0x13579bdf
+        mov     edi, 2
+        lea     rsi, [smp_parallel_worker]
+        xor     edx, edx
+        call    process
+        cmp     eax, 1
+        jne     failure
+        mov     r15d, 0x534d5001
+.poll:
+        mov     ecx, 65536
+.spin:
+        pause
+        dec     ecx
+        jnz     .spin
+        mov     eax, 2
+        syscall
+        cmp     al, ' '
+        jne     .poll
+        cmp     dword [smp_probe_stage], 1
+        jne     failure
+        mov     edi, PROCESS_SHARED_CLOSE
+        mov     rsi, [smp_probe_page]
+        call    process
+        test    eax, eax
+        jnz     failure
+        ; Occupy recently freed frames before opening a different object
+        ; at the shared aperture's first slot.
+        mov     edi, SYSTEM_HEAP_RESIZE
+        mov     esi, 16 * PROCESS_SHARED_PAGE_BYTES
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax
+        js      failure
+        mov     edi, PROCESS_SHARED_OPEN
+        mov     esi, 0x534d5022
+        mov     edx, PROCESS_SHARED_CREATE
+        call    process
+        cmp     rax, [smp_probe_page]
+        jne     failure
+        cmp     dword [rax], 0
+        jne     failure
+        mov     dword [rax], 0x2468ace0
+        mov     dword [smp_probe_stage], 2
+.wait_remap:
+        pause
+        cmp     dword [smp_probe_stage], 3
+        jne     .wait_remap
+        mov     edi, 5
+        lea     rsi, [marker_pass]
+        lea     rdx, [message]
+        mov     r10d, 4
+        call    mutate_ok
+        xor     edi, edi
+        jmp     exit
+smp_parallel_worker:
+        mov     r14b, 's'
+        mov     rbx, [smp_probe_page]
+        cmp     dword [rbx], 0x13579bdf
+        jne     failure
+        mov     dword [smp_probe_stage], 1
+        mov     r15d, 0x534d5002
+.spin:
+        pause
+        cmp     dword [smp_probe_stage], 2
+        jne     .spin
+        cmp     dword [rbx], 0x2468ace0
+        jne     failure
+        mov     dword [smp_probe_stage], 3
+        mov     edi, 3
+        call    process
+        ud2
+
 check_process_errors:
         mov     r14b, 'J'
         mov     edi, 3                      ; the main thread cannot use thread-exit
@@ -1168,6 +1276,91 @@ check_checked_spawn:
         jne     failure
         ret
 
+check_long_arguments:
+        mov     r14b,'J'
+        ; A maximum-length argument spanning two source pages.
+        lea     r15,[spawn_test_pages+2048]
+        mov     rdi,r15
+        mov     ecx,PROCESS_ARGUMENT_BYTES
+        mov     al,'~'
+        rep stosb
+        mov     byte [r15],'J'
+        mov     byte [r15+PROCESS_ARGUMENT_BYTES-1],0
+        mov     edi,PROCESS_SPAWN_CHECKED
+        lea     rsi,[probe_path]
+        mov     rdx,r15
+        call    process
+        test    rax,rax
+        jle     failure
+        mov     rbx,rax
+        call    wait_child
+        cmp     rdx,42
+        jne     failure
+
+        ; An unflagged program retains the short argument ABI.
+        mov     r14b,'j'
+        mov     edi,PROCESS_SPAWN_CHECKED
+        lea     rsi,[short_argument_program]
+        mov     rdx,r15
+        call    process
+        cmp     rax,-1
+        jne     failure
+
+        ; A terminator one byte beyond the capacity must not be accepted.
+        mov     r14b,'k'
+        mov     byte [r15+PROCESS_ARGUMENT_BYTES-1],'~'
+        mov     byte [r15+PROCESS_ARGUMENT_BYTES],0
+        mov     edi,PROCESS_SPAWN_CHECKED
+        lea     rsi,[probe_path]
+        mov     rdx,r15
+        call    process
+        cmp     rax,-1
+        jne     failure
+
+        ; The byte following the end of this heap page is unmapped.
+        mov     r14b,'K'
+        mov     edi,SYSTEM_HEAP_RESIZE
+        mov     esi,4096
+        call    system
+        test    rax,rax
+        js      failure
+        lea     r15,[rax+4094]
+        mov     word [r15],'z'
+        mov     edi,PROCESS_SPAWN_CHECKED
+        lea     rsi,[probe_path]
+        mov     rdx,r15
+        call    process
+        test    rax,rax
+        jle     failure
+        mov     rbx,rax
+        call    wait_child
+        cmp     rdx,41
+        jne     failure
+        mov     byte [r15+1],'~'
+        mov     edi,PROCESS_SPAWN_CHECKED
+        lea     rsi,[probe_path]
+        mov     rdx,r15
+        call    process
+        cmp     rax,-11
+        jne     failure
+        mov     edi,SYSTEM_HEAP_RESIZE
+        xor     esi,esi
+        call    system
+        test    rax,rax
+        js      failure
+        ret
+
+long_argument_child:
+        inc     rdi
+        mov     al,'~'
+        mov     ecx,PROCESS_ARGUMENT_BYTES-2
+        repe scasb
+        jne     child_error
+        cmp     byte [rdi],0
+        jne     child_error
+        mov     edi,42
+        jmp     exit
+
 check_tmpdisk:
         mov     r14b, '~'
         mov     esi, TMPDISK_CREATE
@@ -1192,6 +1385,14 @@ check_tmpdisk:
         call    temporary_disk
         cmp     rax, 0x201
         jne     failure
+        lea     rdi, [tmp0_root]
+        lea     rsi, [file_metadata]
+        mov     eax, 8                  ; SYS_STAT
+        syscall
+        test    rax, rax
+        jnz     failure
+        test    byte [file_metadata+8], 0x10
+        jz      failure
 
         xor     edi, edi
         lea     rsi, [tmp0_file]
@@ -1241,6 +1442,12 @@ check_tmpdisk:
         lea     rdi, [tmp0_file]
         xor     esi, esi
         mov     eax, 4
+        syscall
+        cmp     rax, -3
+        jne     failure
+        lea     rdi, [tmp0_root]
+        lea     rsi, [file_metadata]
+        mov     eax, 8
         syscall
         cmp     rax, -3
         jne     failure
@@ -1460,6 +1667,77 @@ system:
         syscall
         ret
 
+check_resource_stats:
+        mov     r14b,'P'
+        mov     edi,SYSTEM_MEMORY
+        call    system
+        test    rax,rax
+        jle     failure
+        cmp     rdx,rax
+        ja      failure
+        or      rdx,rax
+        test    edx,4095
+        jnz     failure
+        mov     edi,SYSTEM_PROCESS_DETAILS
+        lea     rsi,[system_snapshot]
+        xor     edx,edx
+        call    system
+        cmp     rax,-10
+        jne     failure
+        mov     edi,SYSTEM_PROCESS_DETAILS
+        lea     rsi,[message]
+        mov     edx,SYSTEM_MAX_PROCESSES*SYSTEM_PROCESS_DETAILS_SIZE
+        call    system
+        cmp     rax,-11
+        jne     failure
+
+        mov     edi,1
+        call    process
+        mov     r12,rax
+        call    own_private_kib
+        cmp     rax,2048
+        jb      failure
+        mov     r13,rax
+        mov     edi,SYSTEM_HEAP_RESIZE
+        mov     esi,4096
+        call    system
+        test    rax,rax
+        js      failure
+        call    own_private_kib
+        sub     rax,r13
+        cmp     rax,4
+        jne     failure
+        mov     edi,SYSTEM_HEAP_RESIZE
+        xor     esi,esi
+        call    system
+        test    rax,rax
+        js      failure
+        call    own_private_kib
+        cmp     rax,r13
+        jne     failure
+        ret
+
+own_private_kib:
+        mov     edi,SYSTEM_PROCESS_DETAILS
+        lea     rsi,[system_snapshot]
+        mov     edx,SYSTEM_MAX_PROCESSES*SYSTEM_PROCESS_DETAILS_SIZE
+        call    system
+        test    rax,rax
+        jle     failure
+        cmp     eax,SYSTEM_MAX_PROCESSES
+        ja      failure
+        mov     ecx,eax
+        lea     rdx,[system_snapshot]
+.next:
+        cmp     [rdx+SYSTEM_PROCESS_PID],r12
+        je      .self
+        add     rdx,SYSTEM_PROCESS_DETAILS_SIZE
+        loop    .next
+        jmp     failure
+.self:
+        mov     rax,[rdx+SYSTEM_PROCESS_PRIVATE_KIB]
+        ret
+
 ; No rejected request may occupy a notification slot or dereference a bad pointer.
 check_notice_errors:
         mov     edi,SYSTEM_NOTIFY
@@ -1625,7 +1903,7 @@ check_clipboard:
 
 check_event_wait:
         mov     r14b, 'Q'
-        mov     edi, EVENT_CHILD_EXIT shl 1 ; first undefined event bit
+        mov     edi, EVENT_HSCROLL shl 1 ; first undefined event bit
         xor     esi, esi
         mov     eax, SYS_WAIT_EVENT
         syscall
@@ -2028,6 +2306,7 @@ shared_child:
 shared_child_arg db 'm', 0
 
 include 'pipe-probe.inc'
+include 'region-probe.inc'
 include 'library-probe.inc'
 
 check_cross_process_fd:
@@ -2084,6 +2363,15 @@ low_space:
         lea     rdx, [message]
         mov     r10d, 4
         call    mutate_ok
+        mov     r14b,'q'
+        mov     edi,MUTATE_APPEND_FILE
+        lea     rsi,[rollback_file]
+        lea     rdx,[payload]
+        mov     r10d,PAYLOAD_SIZE
+        call    mutate
+        cmp     rax,-2
+        jne     failure
+        mov     r14b,'M'
         mov     edi, 6
         lea     rsi, [rollback_file]
         xor     edx, edx
@@ -2207,11 +2495,13 @@ exit:
         ud2
 
 probe_path      db '/PROGRAMS/PROBE.BIN', 0
+short_argument_program db '/PROGRAMS/CALENDAR.BIN',0
 child_argument  db 'c', 0
 instant_argument db 'z', 0
 heap_argument   db 'h', 0
 invalid_image   db '/README.TXT', 0
 missing_program db '/PROGRAMS/MISSING.BIN', 0
+tmp0_root       db '/tmp0', 0
 tmp0_file       db '/tmp0/DATA.TXT', 0
 tmp1_file       db '/tmp1/DATA.TXT', 0
 tmp9_file       db '/TMP9/COPY.TXT', 0
@@ -2260,7 +2550,7 @@ bad_headers:
         db 0xCC
         db 'K64APP01'
         dd 24, 24
-        dq 1
+        dq PROCESS_IMAGE_LONG_ARGUMENTS shl 1
         db 0xCC
 bad_headers_end:
 volume_zero_mark db '0:/MARK.TXT', 0

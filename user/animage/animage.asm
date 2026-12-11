@@ -84,19 +84,9 @@ pointer_state:
         mov     eax,eax
         or      rax,rdx
         ret
-memcpy:
-        mov     rax,rdi
-        mov     rcx,rdx
-        rep movsb
-        ret
-memset:
-        mov     r8,rdi
-        mov     eax,esi
-        mov     rcx,rdx
-        rep stosb
-        mov     rax,r8
-        ret
 include '../common/raster-png.inc'
+include '../common/jpeg/runtime.inc'
+include '../common/jpeg/decoder.inc'
 include 'core.inc'
 caption db 'ANIMAGE graphics editor v1.53'
 .end:

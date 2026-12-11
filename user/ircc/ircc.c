@@ -31,11 +31,6 @@ static char nick[32], realname[64], server[254], input[401];
 static char rx_line[LINE_CAPACITY + 2], tx[TX_CAPACITY];
 static unsigned rx_len, rx_discard, tx_start, tx_end;
 
-static unsigned str_length(const char *s) {
-    unsigned n = 0;
-    while (s[n]) ++n;
-    return n;
-}
 static unsigned copy(char *out, unsigned cap, const char *s) {
     unsigned n = 0;
     while (n + 1 < cap && s[n]) { out[n] = s[n]; ++n; }
@@ -144,18 +139,28 @@ static void log_event(unsigned index, unsigned color, const char *a, const char 
 }
 static void info(const char *message) { log_event(active, MUTED, message, "", "", ""); }
 
+#include "encoding.c"
+
 static int send_parts(const char *a, const char *b, const char *c, const char *d) {
     const char *parts[] = {a,b,c,d};
-    unsigned n = str_length(a) + str_length(b) + str_length(c) + str_length(d);
-    if (!n || n > LINE_CAPACITY || n + 2 > TX_CAPACITY - (tx_end - tx_start)) return 0;
+    char wire[LINE_CAPACITY];
+    unsigned n = 0;
+    for (unsigned i = 0; i < 4; ++i) {
+        const unsigned char *p = (const unsigned char *)parts[i];
+        while (*p) {
+            if (n == sizeof(wire)) return 0;
+            wire[n++] = encode_wire(&p);
+        }
+    }
+    if (!n || n + 2 > TX_CAPACITY - (tx_end - tx_start)) return 0;
     if (tx_end + n + 2 > TX_CAPACITY) {
         unsigned remaining = tx_end - tx_start;
         for (unsigned i = 0; i < remaining; ++i) tx[i] = tx[tx_start + i];
         tx_start = 0;
         tx_end = remaining;
     }
-    for (unsigned i = 0; i < 4; ++i)
-        for (const char *p = parts[i]; *p; ++p) tx[tx_end++] = *p;
+    memcpy(tx + tx_end, wire, n);
+    tx_end += n;
     tx[tx_end++] = '\r';
     tx[tx_end++] = '\n';
     return 1;
@@ -280,6 +285,15 @@ static void help(void) {
     info("/server host[:port] /nick name /real name /join #room /part");
     info("/query nick /msg nick text /me action /ctcp nick request");
     info("/quit [reason] /close /help . Tab switches tabs.");
+    info("/code cp866|cp1251|utf8 . Change the server code page.");
+}
+static void change_codepage(const char *name) {
+    if (equal(name, "cp866")) wire_encoding = IRC_CP866;
+    else if (equal(name, "cp1251")) wire_encoding = IRC_CP1251;
+    else if (equal(name, "utf8") || equal(name, "utf-8")) wire_encoding = IRC_UTF8;
+    else { info("Use /code cp866, cp1251 or utf8."); return; }
+    static const char *const labels[] = {"UTF-8", "CP866", "CP1251"};
+    log_event(active, MUTED, "Code page: ", labels[wire_encoding], "", "");
 }
 static void submit(void) {
     if (!input_len) return;
@@ -296,6 +310,7 @@ static void submit(void) {
     while (*args == ' ') ++args;
     if (equal(command, "server") || equal(command, "serv")) { connect_to(args); return; }
     if (equal(command, "help")) { help(); return; }
+    if (equal(command, "code")) { change_codepage(args); return; }
     if (equal(command, "quit")) { quit_session(args); return; }
     if (equal(command, "close")) {
         if (active && !(t->channel && t->joined)) { t->name[0] = 0; active = 0; }

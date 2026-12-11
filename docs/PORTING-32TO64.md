@@ -2378,17 +2378,17 @@ CHIP-8 模型 16 项断言均无失败，boot contract 为 FAILURES: 0。
 ## 39. USB 根端口设备枚举
 
 - xHCI 驱动根据 Supported Protocol 标记 USB 2 和 USB 3 根端口。启动时对已连接设备复位，分配临时 Slot，建立对应的 32 或 64 字节 Context，并通过 EP0 读取 Device Descriptor 和 Configuration Descriptor。全速设备可用 Evaluate Context 更新 EP0 最大包长。[Intel xHCI 规范 §4.3、§4.6、§4.11](https://cdrdv2-public.intel.com/625472/625472_xHCI_Rev1_2b.pdf)
-- 驱动核对描述符边界和控制传输完成事件，按接口描述符识别 HID Boot 键盘、HID Boot 鼠标和大容量存储接口。串口 `K64-USB-DEVICE` 记录端口、VID、PID 与类型位。位 `01`、`02`、`04` 分别代表键盘、鼠标和大容量存储。枚举完成后释放 Slot，确认释放后才复用 DMA 缓冲。
-- 启动枚举覆盖直连根端口、标准速度 ID 和第一组配置。Boot HID 输入报告见 §40。USB BOT 存储见 §41。Hub 子设备和热插入仍待接入。可用 PS/2 路径仍由普通内核优先保留。
+- 驱动核对描述符边界和控制传输完成事件，按接口描述符识别 HID Boot 键盘、HID Boot 鼠标和大容量存储接口。串口 `K64-USB-DEVICE` 记录端口、VID、PID 与类型位。位 `01`、`02`、`04`、`08` 分别代表键盘、鼠标、大容量存储和 Hub。枚举完成后释放 Slot，确认释放后才复用 DMA 缓冲。
+- 启动枚举覆盖根端口、标准速度 ID 和第一组配置。Boot HID 输入报告见 §40。USB BOT 存储见 §41。USB 2.0 Hub 下游枚举见 §185。可用 PS/2 路径仍由普通内核优先保留。
 - QEMU 场景核对 USB 2 根端口上的键盘、鼠标和普通 HID 平板，以及 USB 3 根端口上的 UAS 大容量存储接口。实机、64 字节 Context 和非默认全速 EP0 包长仍待验证。[QEMU HID 描述符](https://github.com/qemu/qemu/blob/master/hw/usb/dev-hid.c) [QEMU UAS 描述符](https://github.com/qemu/qemu/blob/master/hw/usb/dev-uas.c)
 
 - 17 组宿主检查和 33 组 QEMU 场景最终通过。PS/2 单鼠标场景首轮出现一次 IRQ 初始化失败，定向复测通过，原因尚未定位。诊断内核与上一版逐字节一致。
 
-## 40. 原生 USB Boot 键盘和鼠标
+## 40. 原生 USB 键盘和指针
 
 - xHCI 在已寻址设备的第一组配置中查找 Boot 键盘和鼠标的中断 IN 端点，配置 Endpoint Context，发送 Set Configuration 和 Set Protocol，并保留成功设备的 Slot。普通构建优先保持已经可用的 PS/2 路径。纯 USB 场景支持直连根端口上的一套键盘和鼠标，可来自同一复合设备或两个设备。[USB HID 1.11 §7.2、附录 B](https://www.usb.org/sites/default/files/hid1_11.pdf)
 - 桌面循环消费 xHCI 完成事件，复用现有键盘解码和鼠标事件队列。键盘支持修饰键、方向键和长按重复，鼠标支持相对移动与按键。检测到设备移除时清理其状态并刷新桌面提示。鼠标移除且键盘可用时，左 Alt 加方向键和左 Alt+Enter 继续提供指针控制。
-- QEMU 定向验证覆盖纯 USB 启动、鼠标双击打开 Tinypad、带 Shift 和方向键的文本编辑、传输环和事件环回绕，以及鼠标移除后的键盘指针控制。PS/2 保留路径和 xHCI 初始化失败回退仍在同一测试中验证。通用 HID Report 解析、平板绝对坐标、滚轮、Hub 子设备、热插入、多控制器及实机验证仍待完成。全量回归留待本批功能完成后统一执行。[测试文档](TESTING.md#xhci-枚举与-usb-键鼠)
+- QEMU 定向验证覆盖纯 USB 启动、鼠标双击打开 Tinypad、带 Shift 和方向键的文本编辑、传输环和事件环回绕，以及鼠标移除后的键盘指针控制。PS/2 保留路径和 xHCI 初始化失败回退仍在同一测试中验证。根端口和 Hub 下游设备的热插拔见 §185，多控制器及实机验证仍待完成。滚轮见 §101，绝对坐标见 §183。[测试文档](TESTING.md#xhci-枚举与-usb-键鼠)
 
 ## 41. USB Mass Storage BOT 只读磁盘
 
@@ -2503,7 +2503,7 @@ CHIP-8 模型 16 项断言均无失败，boot contract 为 FAILURES: 0。
 - **Graphics → Kolibri Image Viewer** 打开 BMP 和二进制 PGM、PPM。可用 F3 输入路径，也可在 Run 输入 `kiv /路径`。支持带调色板的 1、4、8 位 BMP、未压缩的 24、32 位 BMP，以及每通道最多 16 位的 PGM、PPM。图像按行读取，单边最多 8192 像素。
 - 左右键按文件名在同目录循环浏览。F 切换适应窗口和 1:1，原尺寸下方向键平移，Page Up 和 Page Down 继续浏览。H 和 V 翻转，S 播放幻灯片，F11 全屏查看。
 - W 把当前图像拉伸为墙纸。启动参数 `\T /路径` 和 `\S /路径` 可后台平铺或拉伸。背景保存在 FAT32 启动卷。平铺保留最多 256×256 像素的原图块，拉伸使用最多 256×256 像素的采样图块。
-- 原版 libimg 的 JPEG 等格式仍待移植。PNG、GIF、TGA、Netpbm P1 至 P6、ICO、CUR、PCX、WBMP、旋转、另存及裁剪见第 59 至 67 节。[验证入口](TESTING.md#qemu-kolibri-image-viewer)
+- JPEG 和 XBM 见 §184，其他图像格式仍按原版清单逐项移植。PNG、GIF、TGA、Netpbm P1 至 P6、ICO、CUR、PCX、WBMP、旋转、另存及裁剪见第 59 至 67 节。[验证入口](TESTING.md#qemu-kolibri-image-viewer)
 
 ## 59. KIV 原生 PNG 解码
 
@@ -2612,7 +2612,7 @@ CHIP-8 模型 16 项断言均无失败，boot contract 为 FAILURES: 0。
 
 ## 76. 原生 Debug Board 与系统消息缓冲
 
-- **Development → Debug Board** 和桌面 **DBGBOARD** 快捷方式启动原生程序。默认显示应用消息，Tab、空格或单击顶部切换内核消息，Page Up 和 Page Down 翻页，End 回到最新消息。
+- **Development → Debug Board** 启动原生程序。默认显示应用消息，Tab、空格或单击顶部切换内核消息，Page Up 和 Page Down 翻页，End 回到最新消息。桌面 **DBGBOARD** 快捷方式见第 245 节。
 - 系统调用 13 子功能 38 和 39 读取诊断快照和写入应用消息。内核保留最近 8192 个带来源的字节，回绕后按时间顺序读取。内核的 COM1 消息同时进入缓冲，应用可一次写入最多 1024 字节。
 - Debug Board 自动把近期内容保存到 `/BOARDLOG.TXT`，也可给程序传入另一个路径。F4 立即保存，F2 保存后用 Tinypad 打开。日志正文保留原始字节。CP866 字形和窗口布局见第 77 节。
 - QEMU 定向验证通过了双消息页、无 COM1 启动时的内核日志、回绕后逐字节核对 FAT32 日志、F2 打开 Tinypad，以及从原版 MyKey 配置导入 System Message Board 后通过左 Alt+S 启动原生程序。[验证入口](TESTING.md#qemu-debug-board)
@@ -2745,7 +2745,7 @@ USB 存储现在可与独立的 PS/2 键鼠共存。固件仍拥有 xHCI 且已�
 
 原版英文开始菜单的 Welcome 直接把发行版自带的 HTML 交给 `WEBVIEW.BIN`。同一程序也从 WEBVIEW 桌面图标、Network → Clients 以及 Files 的 HTM/HTML 关联启动。首页、系统图标、字库和署名 PNG 均取自原发行版。文档按标签和可用宽度排版，支持标题、预格式文本、缩进、颜色、链接、锚点和简单表格，以及四个标签页、前进后退、搜索和 Files 打开对话框。[原版 WebView 源码](https://git.kolibrios.org/KolibriOS/cmm_apps/src/commit/d8a5b5d16d0b94a5c8103af1b562bc676172b529/browser/WebView.c)
 
-浏览器通过 DNS/TCP 读取 HTTP 页面，并在后台逐个获取 PNG。图片与 KIV 共用分块校验、DEFLATE 和像素解码，图片重定向保留文档本身的地址。QEMU 已对照原字库和署名图片检查实际屏幕像素，并从宿主测试站点打开重定向页面、页面内图片和相对链接。HTML 正文有 256 KiB 限制，单份网络图片的压缩数据有 128 KiB 限制。CSS 完整布局、表单提交、更多图片格式、缓存与 HTTPS 仍需补齐。
+浏览器通过 DNS/TCP 读取 HTTP 页面，并在后台逐个获取内嵌图片。PNG、JPEG 和 GIF 共用原生解码器，见 §194 和 §196。图片重定向保留文档本身的地址。QEMU 已对照原字库和署名图片检查实际屏幕像素，并从宿主测试站点打开重定向页面、页面内图片和相对链接。HTML 正文有 256 KiB 限制，单份网络图片最多 1 MiB。CSS 完整布局、表单提交、更多图片格式、缓存与 HTTPS 仍需补齐。
 
 ## 99. Snake、Tetris、Floppy Bird 与桌面游戏图标
 
@@ -2909,7 +2909,7 @@ RTL8139C+ 和首代 RTL8169 共用 16 字节收发描述符。QEMU 已验证 RTL
 
 系统调用 10 的子功能 23–25 支持从文件打开、按序号解析导出函数和关闭 `K64LIB01` 模块。装载器检查文件大小和导出偏移，再把位置无关的 x86-64 代码映射成进程私有、只读可执行的页面。进程退出时释放映射。同一进程最多同时装载 4 个模块，每个最多 16 KiB。
 
-模块格式见 [library.inc](../user/common/library.inc)。可写库数据段、重定位、按名称链接和进程间共享代码页仍待实现。
+模块格式见 [library.inc](../user/common/library.inc)。可写数据段、重定位及按名称查找见第 310 节。
 
 ## 130. 多个物理磁盘与 HDD Info
 
@@ -2953,7 +2953,7 @@ Network devices 的 F6 选择开机模式，F5 保存到 INI 并保留其它节�
 
 参考原版 serial 服务，为 COM2–4 提供原生打开、重配、缓冲读写、查询和关闭。进程独占所打开的端口，退出时释放。串口鼠标在探测和使用期间保留自己的 UART，双方互斥。COM1 继续提供引导和内核诊断。每端口的收发环形队列由 UART 中断和桌面轮询服务，支持原版 16550 的波特率除数以及位宽、校验和停止位设置。
 
-原生接口见 [serial.inc](../user/common/serial.inc)。当前覆盖传统 ISA UART。USB CDC 串口仍待移植。
+原生接口见 [serial.inc](../user/common/serial.inc)。传统 ISA UART 的实现见本节，USB 串口的实现见 §187 和 §190。
 
 ## 138. 桌面 Terminal 串口模式
 
@@ -3073,7 +3073,7 @@ QEMU 原生光驱只报告单会话。专项用例替换实际 ATAPI 命令返�
 
 ## 157. ISO9660 多区段文件
 
-ISO9660 和 Joliet 将同一文件的连续目录记录合并为一项，支持列目录、查询大小、跨区段读取、随机定位，以及复制文件或目录树。文件偏移按各区段的实际字节数计算，跳过物理块填充。内核保留 64 位的文件总长度，复制到 FAT32 时检查目标格式的文件大小上限。文件区段须位于同一卷，交错区段仍待支持。[ECMA-119 §7.5 与 §10.2](https://ecma-international.org/publications-and-standards/standards/ecma-119/)
+ISO9660 和 Joliet 将同一文件的连续目录记录合并为一项，支持列目录、查询大小、跨区段读取、随机定位，以及复制文件或目录树。文件偏移按各区段的实际字节数计算，跳过物理块填充。内核保留 64 位的文件总长度，复制到 FAT32 时检查目标格式的文件大小上限。文件区段须位于同一卷，交错区段见第 254 节。[ECMA-119 §7.5 与 §10.2](https://ecma-international.org/publications-and-standards/standards/ecma-119/)
 
 ## 158. CD Tray 光驱托盘控制
 
@@ -3185,7 +3185,9 @@ BMP 和 PNG 编解码管线同 ANIMAGE 共用。单边上限 2048 像素，总�
 
 原版 **Network → Clients → IRC** 启动原生 `IRCC.BIN`。通过 `/server host[:port]` 连接，默认端口 6667，支持 IPv4 和 DNS。支持频道及私聊标签页、主题、成员列表、入退频道、昵称变化、普通消息和 `/me` 动作。未识别的斜杠命令可直接发给服务器。客户端保留每个标签页的聊天记录，可用 Tab 切换，也可点成员名开启私聊。
 
-客户端通过原生非阻塞 TCP 处理分段、合并和过长的 IRC 行。服务器握手、PING/PONG 和注销走同一发送队列。当前支持明文 IRC 和 UTF-8 接收，TLS、SASL、DCC 和原版的 CP866／CP1251 切换仍待移植。 [IRC 客户端协议](https://www.rfc-editor.org/rfc/rfc2812)
+客户端通过原生非阻塞 TCP 处理分段、合并和过长的 IRC 行。服务器握手、PING/PONG 和注销走同一发送队列。默认使用 UTF-8，原版 `/code cp866`、`/code cp1251`、`/code utf8` 可切换收发编码。界面和已显示的历史继续使用 UTF-8。TLS、SASL 和 DCC 仍待移植。 [IRC 客户端协议](https://www.rfc-editor.org/rfc/rfc2812)
+
+收到针对本机昵称的 CTCP `PING`、`VERSION` 或 `TIME` 请求时，通过 `NOTICE` 返回原始令牌、客户端版本或系统时钟。频道请求、CTCP 回复和不完整的帧不会触发自动回复。
 
 ## 175. MidAMP
 
@@ -3225,15 +3227,1335 @@ KIV 在私有堆中重建完整图像，校验全部数据后才替换原图。�
 
 租约到期或维护期间收到有效 NAK 后，内核撤销旧地址及相关连接并重新获取租约。QEMU 用短租约检查单播续租、广播重绑定、服务器切换、续租 NAK 和旧地址撤销。
 
+## 181. 辅助处理器启动与核间中断
+
+普通内核在每次启动时读取 ACPI MADT，按表大小分配处理器记录，枚举并去重已启用的本地 APIC 和 x2APIC 条目。CPU 支持 x2APIC 时使用 32 位物理 APIC ID，旧平台继续使用 xAPIC 的 0–254 号目标。启动处理器用 INIT／SIPI 逐个唤醒辅助处理器。辅助处理器从低内存引导页进入长模式，建立各自的内核栈、异常栈、GDT 和 TSS，加载共享 IDT，再应答定向核间中断。每个处理器通过应答才计入在线数。串口 `K64-SMP` 和 CPUID 的 `Online OS processors` 显示结果。单个辅助处理器启动超时后，启动处理器会继续尝试剩余条目。
+
+设备中断目前通过传统 I/O APIC 投递给启动处理器，因此它的 APIC ID 须在 0–254 范围内。其他处理器可使用更大的 x2APIC ID。QEMU q35 已验证 256 和 288 个逻辑处理器全部上线，并通过每核用户态和 TLB 自检。
+
+辅助处理器独立初始化并校验系统调用 MSR。运行内核在系统调用入口短暂使用 `SWAPGS`，通过当前 CPU 的暂存区和 TSS 切换到内核栈，随后恢复原来的 GS 基址再分派。每个原生进程有自己的 PML4 和低地址 PDPT，保留独立的用户页表并共享内核映射。切换进程时加载其 CR3，返回桌面后才回收退出进程的页表根。
+
+启动处理器解除共享内核页映射后，会向各在线辅助处理器发出定向 TLB 失效请求，收到全部应答才返回可回收的物理页。超时会恢复原映射并返回 I/O 错误。多核启动自检让每个辅助处理器先读取旧页，再从同一个虚拟地址读取替换后的物理页。`K64-SMP-TLB-OK` 表示所有辅助处理器都通过了检查。
+
+多核启动时，每个辅助处理器在自己的 CR3 和用户栈上运行一个用户态探针。探针执行 `SYSCALL` 并检查 `SYSRET` 后的返回值和栈。每核本地 LAPIC 定时器各抢占一次，保存中断现场后切入该核的空闲栈，再用定向中断唤醒并恢复用户态。探针按每批最多八个辅助处理器运行。所有探针都返回后才回收页表和栈，串口报告 `K64-SMP-USER-OK`。
+
+普通原生应用的用户态时间片已接入辅助处理器。同一进程的多个线程可以在不同核心上同时运行。每个辅助处理器有独立的待运行槽、本地定时器和中断栈，切换时保存通用寄存器、x87／SSE 和 FS／GS 状态。系统调用和用户异常由运行该线程的核心捕获，再将现场交回启动处理器，由它执行现有内核服务。
+
+启动处理器在服务进程前会等该进程所有辅助核心退出其 CR3。随后才能修改映射、释放内存或结束进程，重派线程时重新装入 CR3。内存、文件系统和设备服务继续在启动处理器上串行执行。其他进程的用户线程仍可在辅助核心运行。2 核和 4 核 QEMU 均观测到同一 CR3 下的两个用户线程在不同核心同时运行，并验证一个线程重映射共享页后另一个线程读到新映射。原版 32 位内核只在特定平台唤醒辅助处理器进入空闲循环，应用并行调度属于 64 位版新增能力。
+
+## 182. zSea 图像查看器
+
+原版 Graphics 菜单的 **zSea Image Viewer** 启动原生 `ZSEA.BIN`。它与 KIV 共用图像解码及渲染，带独立的浏览工具栏。Page Up／Down 浏览目录中的图像，Home／End 跳到首尾，`0` 适应窗口，`/` 显示 100%，`+`／`-` 按原版的 1% 至 5000% 档位调节。方向键移动放大的视图，Enter 在窗口和全屏间切换。按 `I` 查看文件路径、字节数、原始宽高和解码色深。按 `S` 可选择名称、类型、日期、大小四种目录排序，默认按类型，主排序键相同时按名称。FAT32 使用最后写入时间，ISO 9660 使用目录记录的本地时间。JPEG 和 XBM 解码见 §184。
+
+按 `O` 可调整幻灯片间隔、方向键步长、预览文件名叠加及双线性缩放。方向键或鼠标选项，Enter 或 OK 应用，Esc 或 Cancel 放弃。排序和这些选项使用原版的 `Variables` 键名，保存到 64 位版的 `/SETTINGS/ZSEA.INI`。双线性缩放覆盖预览和全屏。原版的外部插件仍待移植。
+
+## 183. USB HID 绝对坐标
+
+xHCI 可以接管报告模式指针，包括 QEMU 的 `usb-tablet`。驱动从 HID 描述符识别无 Report ID 的按钮字节、16 位绝对 X/Y 和可选滚轮，用当前输出尺寸和合成器共用的缩放计算将坐标映射到桌面。已有 PS/2 和 USB Boot 鼠标继续沿用各自的输入路径。QEMU 在禁用 8042 和 USB 相对鼠标的场景下，在 1280×768 的输出中用绝对坐标跨过左右留边，双击打开 Tinypad。
+
+报告模式指针也支持带 Report ID 的布局。驱动按 ID 分别累计输入字段偏移，支持按钮字节加 8 位相对轴或 16 位绝对轴，以及可选滚轮。读取时核对包首 ID，跳过同接口的其他报告。QEMU 夹具给平板加入第二个报告 ID，验证无关报告不移动指针、正确 ID 仍能双击打开 Tinypad。任意位偏移与更宽字段见 §228。
+
+USB Boot 键盘通过异步控制 OUT 报告更新 Caps Lock、Num Lock 和 Scroll Lock 指示灯。锁定状态跨普通按键和键盘重接保留。QEMU 验证了三盏指示灯的组合变化及设备对输出报告的确认。
+
+## 184. 原生 JPEG 和 XBM 解码
+
+KIV、zSea、ANIMAGE 和 Image Filtering 共用原生 JPEG 解码器，覆盖 8 位灰度、RGB／YCbCr、CMYK／YCCK、基线及渐进扫描。`JPG`、`JPE` 和 `JPEG` 文件关联到 KIV，两个查看器也可翻页浏览这些扩展名。解码在各进程的私有堆中完成，文件完整读入且解码成功后才替换旧图，错误时收回临时堆空间。
+
+解码器来自原版源码树中 MuPDF 随附的 Independent JPEG Group libjpeg 9d。移植添加了原生文件读取、堆分配和错误处理，生成配置去掉了桌面应用未使用的内部 IDCT 缩放、快速／浮点 IDCT 和调色板量化。日常构建使用已生成的 x86-64 汇编，由 fasm2 汇编。修改绑定后用 `python3 tools/gen-jpeg.py` 重新生成。授权随源码和镜像提供。[IJG 原始说明](../user/common/jpeg/README.ijg)
+
+QEMU 校验了基线、渐进、灰度和 CMYK 图像的像素，覆盖超出单次读取的 JPEG 注释段、损坏文件回退、zSea、ANIMAGE 转出 BMP 和 Image Filtering 滤镜处理。
+
+KIV 和 zSea 也可打开、浏览和缩放 XBM。解码支持 X11 字节数组与 X10 短整数数组，按每行边界跳过填充位。`XBM` 文件关联到 KIV。QEMU 逐像素核对两种数组的输出，并验证截断数据保留旧图。修改解码器后用 `python3 tools/gen-xbm.py` 重新生成。
+
+## 185. xHCI 的 USB 2.0 Hub 枚举
+
+开机读取 Hub 描述符，为下游端口供电并等待去抖，再复位已连接端口。xHCI 保留各 Hub 的设备上下文和 EP0 控制环，按级联拓扑给下游设备填写 Route String 和根端口号。高速 Hub 后面的低速或全速设备携带事务转换器的 Hub Slot ID 和端口号。现有 HID 和 Mass Storage BOT 驱动沿用原来的绑定流程。 [Intel xHCI 规范](https://cdrdv2-public.intel.com/625472/625472_xHCI_Rev1_2b.pdf)
+
+本版同时支持最多四个 USB 2.0 Hub，覆盖每个 Hub 的 1–15 号下游端口。QEMU 验证了两个带独立端口供电的级联全速 Hub，键盘、鼠标和 FAT32 BOT 磁盘可在同一拓扑下使用。测试用鼠标打开 Tinypad，用键盘修改磁盘文件，退出后直接核对磁盘镜像中的写入。USB 3.x Hub 尚待移植，高速 Hub 的事务转换尚待真机验证。
+
+桌面运行中，驱动通过控制器端口事件处理根端口变化，用异步 EP0 请求轮询各 Hub 的下游端口。每个 Hub 有自己的 DMA 状态缓冲区。设备或级联 Hub 拔出时，驱动按根端口和路由前缀撤销对应分支的输入和存储后端，保留兄弟分支。控制器确认 Disable Slot 后才释放设备上下文，先释放子设备，再释放其 Hub。新设备经去抖、复位和枚举后绑定可用的 HID 或 BOT 驱动，运行时接入的 Hub 也会扫描其下游。
+
+USB 磁盘拔出时，文件系统撤销卷、缓存和旧句柄。插入替换磁盘后重新识别 FAT32，优先复用所撤销的物理槽和卷号。QEMU 覆盖了 Hub 持续轮询、级联 Hub 拔出和同级键盘保留、根端口热插拔、新 Hub 下游鼠标接入、替换磁盘读回，以及 USB 磁盘与 RAM、VirtIO 盘共存。[测试文档](TESTING.md#usb-20-hub)
+
+卷快照会标记空的 USB 和 SD 卷槽。USB、SD、临时盘及文件镜像的挂载变动会更新介质序号，使用快照的文件管理器据此作废待确认操作，避免把旧盘的文件请求作用于替换介质。QEMU 验证了 Files 从被拔出的 USB 卷退回系统卷，SD 更换仍能复用原卷号。
+
+## 186. 多页共享内存与 Shared resources
+
+系统调用 10 的子功能 27、28 打开和关闭按 64 位键命名的共享区。创建独占键名，最大 1 MiB，共有 16 个对象槽。创建者有写权限，其他进程以只读方式访问，所有映射均禁止执行。打开时返回虚拟基址和实际字节数。显式关闭、正常退出和异常退出都撤销映射，最后一个引用释放时归还物理页。原有单页共享内存及其 futex 继续使用原接口。
+
+Development 菜单的 **Shared resources** 启动原生查看器。首次打开会按需启动隐藏的后台发布进程。它将原版的 `ICONS32`、`ICONS18`、`ICONS18W`、`CHECKBOX` 和 `RESHMETA` 发布到共享区。查看器可用鼠标或 Tab 切换资源，关闭查看器后服务继续运行。当前工作色来自原生桌面配色。资源通过 `python3 tools/gen-reshare-assets.py` 从原版工作树重生成。[测试文档](TESTING.md#shared-resources)
+
+## 187. FT232 USB 串口
+
+xHCI 识别单接口 FT232（`0403:6001`），以 COM5 提供给 Terminal 和已有的原生串口系统调用。支持波特率、数据位、校验、停止位和进程独占。驱动用异步 USB bulk 传输接收和发送，接收时解释 FTDI 的两个状态字节，软件队列沿用原生串口接口。关闭拥有者时撤销挂起的接收，防止上一个进程的接收占用新会话。拔出时使打开的端口失效，等控制器释放旧设备槽后才复用传输环。当前支持一只 FT232。
+
+QEMU 验证了运行时接入、超过队列容量的双向传输、帧格式、独占、进程退出重开、关闭后收到的新数据，以及拔出后由替换设备接管同一端口。真机 FTDI 和其他芯片型号仍待验证和移植。[测试文档](TESTING.md#原生串口)
+
+## 188. Classic KFM 双栏文件管理器
+
+System → File Managers → **Classic KFM** 启动独立的原生程序。左右栏保留各自目录、光标和排序方式。Tab 切换活动栏，Alt+F1／F2 选择物理卷、临时盘或文件镜像，Ctrl+F3 至 F6 依次按名称、类型、大小和修改日期排序，Insert 标记条目。Enter 使用系统文件关联打开，F4 用 Tinypad 编辑。F5、F6 将文件或目录树复制、移动到另一栏，F7 新建文件夹，F8 和 Delete 先确认再删除。
+
+Alt+Enter 统计所选条目的大小、文件数和目录数，Shift+W 与 Ctrl+W 分别请求 KIV 平铺、拉伸壁纸。当前每栏显示至多 1024 个条目，目录统计递归到第八层。QEMU 从原版菜单进入，验证两栏浏览、选卷和排序、目录统计、复制标记文件、移动目录树、新建与确认删除。原版尚有其他交互和样式细节待对照。[测试文档](TESTING.md#classic-kfm)
+
+选盘菜单同时列出 PCI IDE 和 AHCI 上的 ATAPI 光驱。按 Insert 关闭托盘，Delete 弹出光盘，Enter 尝试打开光驱对应的挂载卷。QEMU 验证了从 KFM 操作 IDE 光驱，并在托盘重新装入后打开其卷。
+
+## 189. USB CDC-ECM 以太网
+
+xHCI 从 USB 配置描述符查找 CDC-ECM 接口，通过 Union 描述符选择对应的数据接口，再从 USB 字符串读取网卡的 MAC。收发通过异步 bulk 传输接入现有 IPv4 栈，支持 1500 字节 MTU 和整包长度的 USB 短包终止。网络状态和设置窗口显示 USB CDC-ECM。系统择一使用网卡，启动时优先绑定可用的 PCI 网卡。
+
+拔出 USB 网卡会让现有网络会话失效。xHCI 禁用设备槽后才回收 DMA 传输环，新网卡接入时重新读取网络设置。QEMU 验证了 ARP、ICMP、整包长度、连续近 MTU 收发、桌面 Ping、DNS、TFTP、静态网络设置和网卡替换。链路通知见 §193。[测试文档](TESTING.md#usb-网卡)
+
+## 190. CDC-ACM USB 串口
+
+xHCI 从 CDC Union 描述符选择 ACM 控制接口对应的数据接口，并将串口注册为 COM6。Terminal 和原生串口系统调用可设置波特率、数据位、停止位和校验，打开时置位 DTR 和 RTS，关闭时撤销。COM5 上的 FT232 与 COM6 共用串口收发实现，每路各有独立的控制端点游标、软件队列和 DMA 缓冲。进程退出或设备拔出时收回串口所有权。
+
+QEMU 夹具验证了 CDC 接口选择、xHCI 控制请求和数据阶段、双向 bulk 数据、队列回卷及关闭时撤销接收。QEMU 也验证了 FT232 的原有收发和热插拔，以及 Terminal 的 COM2 行为。当前接入一路 CDC-ACM。CDC 串口通知、多路设备及实物仍待支持或验证。[测试文档](TESTING.md#原生串口)
+
+## 191. USB RNDIS 以太网
+
+xHCI 识别原版支持的三类 RNDIS 控制接口，使用第一个支持的 USB 网络配置。驱动经控制端点完成初始化、读取当前 MAC、打开定向和广播接收。设备经 USB 传来的以太网帧经过长度和偏移检查后交给原生 IPv4 栈。RNDIS 与 CDC-ECM 共用 DMA 传输和热拔插处理，PCI 网卡仍优先。
+
+QEMU 验证了 USB 包边界、连续近 MTU 收发、桌面 Ping、DNS、TFTP、静态网络设置和更换 USB 网卡。CDC-ECM 的原有收发和热插拔也通过。实体 USB 网卡和手机 USB 网络共享仍待验证，链路通知及设备端 Keepalive 见 §193。[测试文档](TESTING.md#usb-网卡)
+
+## 192. USB CDC-NCM 以太网
+
+xHCI 识别 CDC-NCM，读取 MAC，协商 NTB16 和输入块容量，再启用数据接口。接收可在一个最多 64 KiB 的块中解析链式数据报表，将多帧以太网数据逐帧交给 IPv4 栈。发送沿用原版每块单帧的路径，并按设备要求对齐数据报及其指针表。
+
+QEMU 夹具执行真实驱动，验证枚举、控制请求、物理 DMA 对齐、包边界终止、多帧接收及越界和循环表处理。CDC-ECM 与 RNDIS 的虚拟网卡收发、桌面 Ping 和热插拔回归通过。CDC-NCM 的实体设备与 NCM 1.1 扩展仍待验证或移植。[测试文档](TESTING.md#usb-网卡) [USB-IF NCM 规范](https://www.usb.org/sites/default/files/NCM11.pdf)
+
+## 193. USB 网卡链路状态
+
+CDC-ECM、CDC-NCM 和 RNDIS 共用独立的 xHCI 中断 IN 端点。前两者处理 CDC 载波通知，RNDIS 在收到通知后异步读取控制端点消息，处理介质连接、断开和设备发起的 Keepalive。
+
+网卡仍连接而载波断开时，Network status 保留网卡名称并显示 `Link down`。内核暂停收发与 DHCP，保留已有 IP 配置。载波恢复后恢复收发，尚未完成的 DHCP 获取重新发起。QEMU 夹具可注入载波变化和 RNDIS 控制消息。实体拔插网线、USB 手机共享和连接速率显示仍待验证或移植。[测试文档](TESTING.md#usb-网卡) [Microsoft RNDIS 保活协议](https://learn.microsoft.com/en-us/windows-hardware/drivers/network/remote-ndis-keepalive-cmplt)
+
+## 194. WebView 内嵌 JPEG
+
+WebView 的 `<img>` 支持本地和 HTTP JPEG，以文件签名识别图片，兼容无扩展名的 URL。浏览器沿用原生 IJG 解码器，按剩余缓存容量保留像素样本，并使用原图比例排版。成功后才发布缓存条目，损坏文件继续显示替代文本。HTTP 图片上限从 128 KiB 提高到 1 MiB。
+
+QEMU 从桌面启动 WebView，验证损坏图片后的本地渐进 JPEG，以及超过旧上限的 HTTP JPEG。原 Welcome 页面、远程 PNG、重定向、相对链接和浏览历史继续通过。[测试文档](TESTING.md#jpeg-和-xbm-解码)
+
+## 195. WebView 排版与纯文本
+
+补齐原版有序列表、删除线、代码文本、水平分隔线和正文颜色。已知的段落与文字元素可设置行内前景色、背景色、粗体、斜体、下划线、保留空白与文字对齐。自动换行可以在连字符后断开，链接和图片继续使用排版后的坐标。[原版 WebView 标签实现](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/TWB/set_style.h)
+
+本地非 HTML 文件与 `Content-Type: text/plain` 的 HTTP 响应按纯文本显示，保留换行，并原样显示标签与实体。CSS 样式表和复杂布局仍待移植。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 196. WebView 延迟加载与内嵌图片
+
+图片地址按原版顺序查找 `data-large-image`、`data-src` 和 `src`。支持 Base64 内嵌的 PNG、JPEG 和 GIF，按文件签名选择解码器。内嵌图片使用单独缓冲，页面重排时可以继续解码已下载的图片。GIF 与 KIV 共用 LZW、调色板和交错行代码，WebView 显示首帧，透明区域显示页面底色。[原版 WebView 图片实现](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/TWB/set_style.h)
+
+QEMU 验证本地、HTTP 和内嵌 GIF，无填充的 Base64 PNG、损坏 Base64 的替代文本以及延迟加载地址的优先级。KIV 的动画、有限与无限循环、透明度、交错扫描和全屏播放回归通过。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 197. WebView 字符编码
+
+WebView 可以按 UTF-8、CP866、Windows-1251、KOI8-R、KOI8-U 和 ISO-8859-5 解码正文、标签页标题与图片替代文本。自动模式依次检查 UTF-8 BOM、HTTP Content-Type 参数、HTML meta 或 XML 声明，再验证 UTF-8，最后回退到 CP866。HTML 声明在文档开头的 1024 字节内识别。CP866 框线字符复用原版字库，图片和链接地址仍取自页面原始字节。[原版 WebView 编码处理](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/TWB/set_style.h#L133-L158)
+
+点击窗口右下角的编码标签可切换编码或恢复自动识别。页面在原滚动位置重排，手动设置随当前标签页的历史条目保存。WebView、HTTPGet 和 Downloader 的 QEMU 定向用例全部通过，更新后的 Ventoy 镜像通过 EFI 分区与桌面 RAM 盘检查。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 198. WebView 源代码、框架链接与 Internet Shortcut
+
+主菜单的 View source 和 Ctrl+U 在独立标签页打开当前文件或 HTTP 页面的原始文本。启动参数 `-source <地址>` 可以直接进入源代码视图。源代码视图使用页面编码、保留标签和换行，历史项记录当前显示模式。编码菜单补齐 Windows-1252，页面与标题可以显示欧元符号及西欧常见标点。[原版 WebView 菜单与源代码入口](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/WebView.c#L773-L823)
+
+iframe 按原版显示为 IFRAME 链接，通过页面地址解析相对路径。Files 可将 `.url` 交给 WebView，浏览器读取 InternetShortcut 的 URL 并在同一个历史项里打开目标。连续跟随四次后停止，避免文件之间循环跳转。原版已禁用 HTML meta refresh，当前版本保持该行为。[原版 iframe](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/TWB/set_style.h#L104-L117) · [原版 Internet Shortcut](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/WebView.c#L491-L509) · [原版跳转逻辑](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/WebView.c#L707-L726)
+
+QEMU 的 WebView 和 Files 关联用例通过，更新后的 Ventoy 镜像通过 EFI 分区与桌面 RAM 盘检查。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 199. WebView 链接菜单
+
+右键链接可在新标签页或新窗口打开、复制解析后的地址，或将普通 HTTP 下载交给原生 Downloader。中键直接打开新标签页，菜单可用方向键、Enter 和 Esc 操作。正文、iframe 链接及带链接的图片共用命中检测。下载图片引发页面重排时，菜单继续使用打开时解析出的地址。[原版 WebView 链接菜单](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/WebView.c#L758-L771)
+
+跨文档链接和新标签页可定位目标页面的锚点。复制地址使用系统剪贴板，下载保留相对链接解析出的 HTTP 主机和路径，并在调用 Downloader 前编码其参数分隔符。这一批沿用当时的 127 字节进程启动参数上限，第 200 节补充了长参数支持。
+
+WebView、剪贴板和 Downloader 的 QEMU 定向用例通过，核对了复制出的地址、独立窗口、图片链接的目标锚点及下载后的 FAT32 文件。更新后的 Ventoy 镜像通过结构与应用载荷检查。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 200. 原生进程长启动参数
+
+系统调用 10 的进程启动操作逐页复制 NUL 结尾的参数，读取到终止符即结束。声明 `K64APP01` 程序头偏移 16 的位 0 后，启动参数最多 4095 字节加一个 NUL，入口仍从 RDI 读取参数。未声明该位的程序及原有 CHIP-8 装载路径沿用 127 字节上限。超过容量或跨入无效用户页返回错误，路径与进程消息沿用各自的原有容量。
+
+WebView 和 Downloader 声明该标志。浏览器可以把长链接完整传给新窗口和 Downloader，下载仍按 HTTP 客户端的 2047 字节 URL 容量检查编码后的地址。[测试文档](TESTING.md#qemu-原生程序和可写-fat32)
+
+四核 QEMU 原生探针通过跨页、边界和兼容性用例。WebView 与 Downloader 的定向用例也通过，宿主 HTTP 服务核对了完整的长查询参数，下载文件从 FAT32 读回一致。Ventoy 镜像已更新并通过结构和应用载荷检查。
+
+## 201. Run 长命令与剪贴板
+
+桌面 Run 对话框使用第 200 节的长启动参数接口。Ctrl+V 粘贴单行 UTF-8 文本，Ctrl+A 可整行替换。方向键、Home、End、Backspace 和 Delete 按字符边界编辑，输入框会随光标横向滚动。可输入带引号的路径和参数，程序名仍可简写。Run 本身也接受命令参数并尝试直接启动。
+
+程序路径最多 127 字节，目标应用声明支持长参数时可接收最长 4095 字节的参数。WebView 和 Downloader 的 QEMU 定向用例通过，覆盖剪贴板替换后启动长地址以及原有短命令。Ventoy 镜像已更新并通过结构检查。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 202. Terminal 与 Shell 长命令
+
+Terminal 的本地 Shell 会话支持 Ctrl+V 粘贴单行 UTF-8 文本。输入通过原有的非阻塞 console 接口分批送入，Shell 回显和 Terminal 读取输出可同时推进。Shell 命令行可容纳带引号的程序路径和 4095 字节参数，超过命令行容量时丢弃该行并给出提示。
+
+本地会话的 UTF-8 解码状态跨 console 读取保存，显示按字符换行，Backspace 按字符回退。串口会话继续使用其 ANSI 和 CP866 渲染路径。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU 用例通过了超过 1 KiB 的剪贴板命令、跨读取边界的 UTF-8 字形、Shell 文件操作与退出状态，以及 COM2 串口 Terminal 的回归检查。Ventoy 镜像已更新并通过结构与应用载荷检查。
+
+## 203. Shell 长文件名与命令历史
+
+`ls` 通过 UTF-8 目录枚举显示长文件名，旧的 8.3 名称用于没有长名的目录项。默认按 Terminal 的可见宽度排列多列，`ls -1 [目录]` 启用单列。Shell 可将带空格的路径放在引号中交给 `cat`、`cd`、`cp`、`mv` 等命令。
+
+Shell 最多保存十条不同的非空命令，可用上、下方向键调出后编辑或执行，也可用 `history` 从旧到新查看。Terminal 把方向键通过本地 console 输入传给 Shell，回显擦除按 UTF-8 字符和换行处理。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU 本地控制台用例通过了西里尔字母文件名、带空格路径、单列和多列表格、方向键召回及修改后执行。原有文件操作、输出滚动、会话重启和 COM2 串口用例继续通过。Ventoy 镜像已更新并通过结构及应用载荷检查。
+
+## 204. Shell 批处理
+
+Shell 可直接执行以 `#SHS` 开头的脚本，`run 路径` 也支持该格式。脚本按行读取，支持 UTF-8 BOM、LF、CRLF、CR、注释和末尾无换行的命令。脚本与调用者共享当前目录，文件按流读取，最多同时嵌套六层。无效文本或超长命令会终止当前脚本并给出错误。
+
+裸命令依次查找当前目录、`/sys`、`/k/PROGRAMS` 和镜像根目录的 `/PROGRAMS`。Shell 和 Terminal 可转交启动命令。空启动先查找 `PROGRAMS/.shell`，再查找 `SETTINGS/.shell`，两者都支持 `/k` 绑定和镜像根目录。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU 通过了启动配置、混合换行、嵌套、当前目录共享、末行执行和启动参数转交检查。非法行没有执行，递归脚本在第六层停止继续嵌套。原有 Shell 操作和 COM2 串口用例均通过，Ventoy 镜像已更新并核对应用载荷。
+
+## 205. Shell echo 文件重定向
+
+按原版语法，`echo 文本 > 文件` 覆盖文件，`echo 文本 >> 文件` 追加到原内容。引号内的 `>` 按普通字符输出，目标路径可用引号包住。文件输出沿用原版的 LF CR 行尾，交互显示沿用 Terminal 换行。脚本和交互命令使用同一实现。
+
+系统调用 11 的子操作 14 按路径追加到 FAT32 文件，或创建缺失的目标。现有 FAT 链经校验后复制到暂存链，追加的数据写入同一条暂存链。新内容提交前保留旧链、目录项和文件属性，空间不足时回收暂存链。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU 控制台用例通过了文件创建、覆盖、跨扇区追加、只读拒绝和脚本重定向。近满 FAT32 用例核对追加失败后旧文件内容、已分配簇和两份 FAT。更新后的 Ventoy 镜像已核对内核和 Shell 载荷。
+
+## 206. Shell 系统查询
+
+`date` 显示 RTC 日期和时间，`uptime` 读取系统启动后的单调节拍，`sleep` 沿用原版的百分之一秒单位。`free` 显示页分配器管理的总量、空闲量和已用量。`ps [名称]` 显示 PID、进程名和私有用户内存，名称过滤忽略 ASCII 大小写。
+
+系统调用 13 增加子操作 85 和 86。85 在 RAX 与 RDX 返回受管理和空闲的物理字节数。86 按 56 字节返回扩展进程快照，新增字段为私有用户内存 KiB，计入代码、数据、堆、工作区和原生库页。进程控制块、页表和共享映射不计入该字段。原进程查看器继续使用子操作 1 的 48 字节快照。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU 控制台用例通过了五个查询与休眠命令及原有 Shell 行为。四核原生探针核对了内存接口、扩展进程快照的缓冲区错误，以及堆增减一页时的私有内存计数。更新后的 Ventoy 镜像已核对内核和 Shell 载荷。
+
+## 207. Shell 文件维护命令
+
+`mkdir PATH` 逐层创建缺失的目录，接受原版的两种路径分隔符。`ren PATH NAME` 在原目录内改名，支持带空格的长文件名。`rmdir PATH` 只删除空目录，内核在同一次操作中检查对象类型。`touch FILE` 创建空文件，或原地更新现有文件的访问日期和修改时间，保留文件数据、创建时间和属性。
+
+系统调用 11 增加子操作 15 和 16，分别用于删除空目录和执行 FAT32 文件时间更新。Shell 在子操作 16 中传入按系统时间转换的 FAT 日期和时间。创建空文件时，内核在发布目录项时一并写入时间字段。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU Shell 与 Terminal 用例通过。宿主直接读取测试镜像，核对目录结构、长文件名、FAT32 日期字段、现有文件簇号和原始字节。Ventoy 镜像已更新并通过引导分区与载荷检查。
+
+## 208. Shell 进程控制
+
+`kill PID` 请求退出指定进程，`kill all` 向当前 Shell 之外的进程发送退出请求，`pkill NAME` 按忽略 ASCII 大小写的完整进程名请求退出所有匹配项。命令沿用进程查看器的退出接口。
+
+`waitfor [PID]` 每十个系统节拍检查目标是否仍在运行，省略 PID 时使用最近一次后台启动或 `ps NAME` 匹配的 PID。直接输入可执行文件路径以及 `run -b PATH` 均在后台启动并显示 PID。`run PATH` 会等待程序结束并显示退出状态。直接输入脚本路径仍在当前 Shell 执行脚本。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU Shell 与 Terminal 用例通过。新增用例确认目标窗口退出后脚本才继续，并用大小写混合的名称结束两个同名进程，同时覆盖已退出 PID、无匹配项和参数溢出。Ventoy 镜像已重新打包并通过载荷检查。
+
+## 209. Shell 别名和文件查看
+
+`alias NAME=COMMAND` 在当前 Shell 会话定义一条别名，`alias` 按定义顺序列出全部条目。别名匹配去掉首尾空白的完整命令行，允许连续展开，遇到循环时报告错误。内置命令先于别名解析。启动配置、脚本和交互输入共用同一张别名表。
+
+`more FILE` 沿用原版的连续文本输出行为。文件经 Shell 的流式读取路径输出，可以用 Terminal 的 Page Up 和 Page Down 回看。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU Shell 与 Terminal 用例通过，覆盖启动配置中的别名、完整命令行匹配、多级展开、循环和大文件滚动。Ventoy 镜像已更新，内嵌的 Shell 与本次汇编产物逐字节一致。
+
+## 210. 启动 RAM 盘路径
+
+原生文件接口支持原版的 `/rd/1` 和 `/rd/1/...`。路径按包含启动 RAM 盘的块设备查找实际分区，Shell 生成的 `0:/rd/1/...` 也可使用。直接从 VirtIO 等外部介质启动且未加载 RAM 盘时，访问该路径会返回不存在。RAM 盘读写继续使用同一 FAT32 卷及缓存，改动仅保留在本次运行中。
+
+QEMU 用例通过 `/rd/1` 写入启动 RAM 盘，再从卷 0 回读。未加载 RAM 盘的用例在外部盘放置同名目录，确认该目录不会被当作 RAM 盘。
+
+`/rd` 本身现在也能作为只读设备目录打开和查询。短目录记录与 UTF-8 目录记录均按挂载顺序返回编号分区，编号与文件查找共用同一张挂载表。当前验证覆盖单分区 RAM 盘。
+
+## 211. KIV 的 ZX Spectrum 屏幕文件
+
+KIV 和共用查看器核心的 zSea 可打开 `.z80` 屏幕文件。支持原版的 6912 字节转储及带 17 字节前缀的 6929 字节变体。查看器解码 256×192 的交错位图和字符格色彩属性，支持亮色及周期性交换前景、背景的 FLASH 属性。桌面文件关联与查看器的同目录浏览均识别该扩展名。
+
+QEMU 通过 KIV 核对两种布局、像素颜色、两个 FLASH 相位及损坏文件回退。zSea 的菜单、缩放、全屏和设置专项用例通过。Ventoy 镜像已更新并通过载荷检查。[测试文档](TESTING.md)
+
+## 212. KIV 与 zSea 的 TIFF 解码
+
+两款查看器共用原生 TIFF 解码器，桌面关联 `.tif` 和 `.tiff`。读取经典 TIFF 的首幅图像，支持大小端、条带存储、原始数据、PackBits、LZW 和水平差分还原。可显示灰度、索引色及 RGB 图像，处理平面分离和方向标记。文件越界、条带解压不完整时保留当前图像。[Adobe TIFF 6.0 规范](https://pdfa.org/wp-content/uploads/2020/07/TIFF6.pdf)
+
+分块 TIFF、BigTIFF 和多页浏览尚未实现。
+
+QEMU 已核对三种编码的像素、多条带、水平差分、同目录浏览和损坏文件回退。宿主验证补充覆盖了大端平面 RGB、方向转换和 16 位水平差分。Ventoy 镜像已更新并通过载荷检查。
+
+后续补齐原版的 CCITT 1D 压缩方式。支持两种字节内位序、两种黑白样本解释、逐行字节对齐和连续长游程。条带遇到非法码字、游程超出图宽或读到末尾时会中止装载。[TIFF 6.0 §10](https://www.itu.int/itudoc/itu-t/com16/tiff-fx/docs/tiff6.pdf#page=43)
+
+宿主用 libtiff 编码后逐像素对照两种位序、黑白样本解释和超过 2560 像素的长游程。QEMU 验证了四条带 CCITT 1D 图像和非法码字回退，zSea 专项用例通过。
+
+## 213. IDE 和 SATA 设备路径
+
+原生文件接口支持原版的 `/hdN` 和 `/sdN`。IDE 盘号来自控制器、通道和主从位置，保留空位。SATA 盘按发现顺序编号，ATAPI 光驱单独编号。设备目录列出该盘已挂载的分区，例如 `/hd1/1`。设备路径和原有数字卷路径共用同一个 FAT32 卷、缓存和句柄状态。Shell 在其他卷时也可通过绝对路径进入设备目录。
+
+设备目录中的分区号按当前可挂载分区排列。混有原版可识别而 64 位版尚未支持的文件系统时，分区号可能与原版不同。
+
+QEMU 双拓扑验证通过。混合拓扑核对 `/sd0`、`/hd1`、`/hd3`，双 AHCI 控制器拓扑核对 `/sd0` 至 `/sd2`。两项均验证设备路径写入、数字卷回读、分区目录和实际磁盘内容。RAM 盘启动与 `/rd` 用例通过，Ventoy 镜像已更新。
+
+## 214. USB 存储设备路径
+
+当前 BOT 驱动挂载的 USB 磁盘可通过原版路径 `/usbhd0` 浏览分区，通过 `/usbhd0/1` 访问第一个 FAT32 分区。设备路径和数字卷路径共用卷状态。拔盘时撤销设备路径，并让已打开的文件和设备目录句柄返回 I/O 错误。装入替换盘后重新发布路径，应用重新打开即可读到新盘。
+
+此阶段的实现使用单磁盘 BOT。多盘支持见 §215。
+
+QEMU 通过设备路径写入原盘，拔出后用 Ring 3 探针确认旧文件和目录句柄均返回 I/O 错误，再通过同一路径读回替换盘的不同内容。USB 写保护和冷启动回读用例通过，Ventoy 镜像已更新。
+
+## 215. USB BOT 多盘挂载
+
+每块 USB BOT 磁盘拥有独立的 Bulk 环、命令和状态缓冲区、数据缓冲区及写保护状态。块层按介质槽分发 I/O，文件系统以 `/usbhdN` 发布对应磁盘。拔出一块磁盘时只撤销它的卷和句柄。控制器确认释放该设备槽后，替换盘才可复用对应的 DMA 内存。
+
+驱动可保留四个 BOT 设备上下文，实际挂载数量还受系统的物理介质槽和 FAT32 卷数限制。此阶段只使用 LUN 0，多 LUN 见 §216。
+
+QEMU 验证两块 USB 盘分别落盘、拔掉首盘后次盘仍可读、旧句柄失效及替换盘复用路径。USB 独立启动、只读保护、冷启动回读、BOT 错误恢复及级联 Hub 下游更换均通过。运行时插入用例同时核对 RAM、VirtIO 和 USB 盘，确认 Files 隐藏拔出的卷而保留其余卷。
+
+## 216. USB BOT 多 LUN
+
+驱动用 GET MAX LUN 发现同一 BOT 接口上的逻辑单元，最多检查 LUN 0–15。若设备对该可选请求返回 STALL，恢复默认控制端点后继续探测 LUN 0。每个可用逻辑单元有独立的容量、写保护状态和 `/usbhdN` 名称，同一接口共享 Bulk 环。拔出接口会一起撤销它的逻辑单元及句柄。当前仍受物理介质槽和 FAT32 卷数限制。读卡器空槽和换卡见 §218。UAS 仍待实现。[USB BOT 规范](https://www.usb.org/sites/default/files/usbmassbulk_10.pdf#page=7)
+
+QEMU 验证同一接口的三个 LUN，前两个可独立写入，第三个拒绝写入。拔出接口后旧句柄失效，替换盘可重用路径。独立双盘和 EP0 STALL、BOT 错误恢复专项也通过。Ventoy 镜像已更新并通过载荷检查。
+
+## 217. USB BOT 的 64 位扇区地址
+
+当 READ CAPACITY(10) 返回饱和值时，驱动改用 READ CAPACITY(16) 查询末尾扇区，并以 64 位保存扇区总数。单批传输的最后一个扇区超出 32 位地址范围时，使用 READ(16) 或 WRITE(16)。可用 32 位地址表示的请求继续使用原有命令。当前块层仍使用 512 字节逻辑扇区。[T10 SCSI Block Commands](https://t10.org/ftp/t10/document.05/05-344r0.pdf)
+
+QEMU 从位于 LBA 2³² 之后的 GPT FAT32 分区独立引导，完成文件读取、写入、宿主字节核对和冷启动回读。Ventoy 镜像已更新并通过载荷检查。
+
+## 218. USB BOT 读卡器换卡
+
+驱动按 SCSI INQUIRY 的 RMB 位发现可移除介质，空槽保留 LUN 和 `/usbhdN` 编号。后台轮询 TEST UNIT READY。收到无介质或介质变化的 sense 后，只撤销对应 LUN 的 FAT32 卷和旧句柄。检测到介质就绪后重新检查容量和写保护，再按原编号挂载。读写先遇到介质变化时也会立即撤销该卷。[T10 SCSI ASC/ASCQ 列表](https://www.t10.org/lists/asc-num.htm)
+
+QEMU 验证了同一 BOT 接口的空槽启动、插卡、拔卡和直接换卡。拔卡后旧文件与目录句柄均失效，同接口另一 LUN 的已打开句柄继续可读。三 LUN、只读保护、冷启动回读和 BOT 错误恢复专项均通过。真机读卡器仍待验证。
+
+## 219. 原生 VNC Viewer
+
+经典菜单 **Network → Clients → VNC Viewer** 启动 `/PROGRAMS/VNCC.BIN`。连接地址接受 IPv4 或主机名，可指定 TCP 端口，默认 5900。程序支持 RFB 3.3、3.7、3.8，无认证和原版 VNC 密码认证，支持 Raw、CopyRect、RRE、TRLE 和远端桌面尺寸变化。画面按比例缩放，键盘、指针和滚轮转发给远端，F12 断开并返回地址输入。ZRLE 见 §220。远端光标见 §221。剪贴板同步及 TLS 仍待补齐。[RFC 6143](https://www.rfc-editor.org/rfc/rfc6143.html)
+
+QEMU 验证了经典菜单启动、三个协议版本、DES 响应、四种编码的画面混合、键盘和鼠标报文、远端调整尺寸、异常更新拒绝和重新连接。Ventoy 镜像已更新并通过载荷校验。
+
+## 220. VNC Viewer 的 ZRLE 压缩画面
+
+VNC Viewer 可以与服务端协商 ZRLE。每个连接使用一个增量 zlib 解码流，跨矩形保留 32 KiB 字典；压缩数据可以分多次到达。解码器复用 TRLE 的颜色、调色板和游程处理，按 64×64 像素分块写入。每个矩形单独校验压缩边界及像素数量。[RFC 6143 §7.7.6](https://www.rfc-editor.org/rfc/rfc6143.html#section-7.7.6)
+
+QEMU 专项验证首个 ZRLE 矩形跨 TCP 接收窗口，后续矩形复用字典，并拒绝像素数据之后的额外字节。还用打包镜像内的 VNC Viewer 连接真实 QEMU VNC 服务，逐点核对远端画面。 共用解码器的 KIV PNG、WebView、Shared resources 和 Unz 专项通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 221. 原生窗口光标与 VNC 远端光标
+
+系统调用 13 的操作 87 可为调用者的窗口上传最大 64×64 的 BGRA 指针，设置热点和生效的客户区范围。桌面按窗口层级选择形状，绘制前保存光标下的像素，移动或换形状时恢复原图。Pipet 也使用这份背景取样。
+
+默认光标直接使用 32 位内核加载的 `arrow.cur`。构建时解码原始调色板和透明遮罩，沿用左上角 `(0, 0)` 热点。[原版光标资源](../../kolibrios/kernel/trunk/video/arrow.cur)
+
+VNC Viewer 接收服务端的 Cursor 更新，在远端画面范围内显示其热点和透明遮罩。超过 64×64 的形状围绕热点裁切；空形状隐藏该范围内的指针。指针移出远端画面或会话断开时显示本地箭头。[RFC 6143 §7.8.1](https://www.rfc-editor.org/rfc/rfc6143.html#section-7.8.1)
+
+QEMU 验证了远端光标的热点、透明遮罩、空形状、背景恢复和区域外默认箭头。经典桌面、Pipet、Color Reference 和 zSea 全屏专项通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 222. VIA Rhine PCI 网卡
+
+64 位驱动绑定原版列出的五个 VIA Rhine I、II、III PCI ID。启动时复位控制器、读取 EEPROM 中的 MAC 和 PHY 配置，使用 32 位链式 DMA 描述符收发。驱动通过 MII 轮询链路和双工状态，丢弃不完整或长度异常的接收描述符，发送超时后重建 DMA 环。Network status 和 Network devices 显示实际绑定的 VIA Rhine。[Linux VIA Rhine 驱动](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/via/via-rhine.c)
+
+QEMU 寄存器夹具覆盖 Rhine I、II、III 的代表性修订，验证了 PCI 枚举、MII、异常接收丢弃、描述符回卷、发送超时和链路恢复。DEC Tulip 与 USB RNDIS 的网络回归通过。Ventoy 镜像已重建并通过载荷校验，实体 Rhine 网卡仍待验证。
+
+## 223. RDC R6040 PCI 网卡
+
+原生驱动绑定 `17f3:6040`，用 32 字节链式描述符收发，轮询 MII 并按协商结果更新双工模式。初始化从固件读 MAC 和 MDC 时钟设置，发送挂起六秒后停掉 PCI 总线主控，再复位控制器和重建收发环。Rhine 和 R6040 共用链路协商判定。[Linux RDC R6040 驱动](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/rdc/r6040.c)
+
+QEMU 寄存器夹具验证了非默认 PHY 地址、异常接收丢弃、收发环回卷、看门狗复位及从全双工到半双工的链路重连。三代 Rhine 的共用 MII 回归通过。Ventoy 镜像已重建并通过载荷校验，实体 R6040 网卡仍待验证。
+
+## 224. Myson MTD80x PCI 网卡
+
+原生驱动覆盖原版的 MTD800、MTD803 和 MTD891。三种型号共用 32 字节链式 DMA 描述符，MTD803 读取片内 PHY 状态，MTD800 和 MTD891 通过 Clause 22 MDIO 扫描外接 PHY。MTD891 还启用增强描述符模式并处理千兆协商。DMA 错误或发送超时触发复位和收发环重建。[Linux Myson fealnx 驱动](https://linux.googlesource.com/linux/kernel/git/torvalds/linux/%2B/b341c1176f2e001b3adf0b47154fc31589f7410e/drivers/net/ethernet/fealnx.c)
+
+三种型号均通过 QEMU PCI、MDIO 与 DMA 夹具，覆盖异常帧丢弃、描述符回卷、发送超时复位和断线后重新协商。三代 Rhine 与 R6040 的共用 MII 回归通过。Ventoy 镜像已重建并通过载荷校验。实体 Myson 网卡待验证。
+
+## 225. SiS 900／7016 PCI 网卡
+
+原生驱动绑定 `1039:0900` 和 `1039:7016`，覆盖原版启用的普通 EEPROM、APC 地址重载和共享 EEPROM 仲裁。通过 Clause 22 MDIO 探测 PHY 并更新速率与双工，使用 32 位链式 DMA 描述符收发。DMA 故障及发送超时触发复位与收发环重建。[Linux SiS 900 驱动](https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux/+/69050f8d6d075dc01af7a5f2f550a8067510366f/drivers/net/ethernet/sis/sis900.c)
+
+QEMU 夹具通过 `03`、`84`、`91` 三个修订的测试，覆盖三种 MAC 读取路径、MDIO 读写、异常帧丢弃、DMA 回卷和发送超时后的重连。共用 PCI 电源唤醒逻辑的三代 Rhine 回归通过。Ventoy 镜像已重建并通过载荷校验。实体 SiS 网卡待验证。
+
+## 226. e80 ZX Spectrum 模拟器
+
+经典 **Other → Emulators → e80 (ZX Spectrum)** 启动原生 `E80.BIN`。移植复用原版 Z80 解释器和 48K ROM，通过原生窗口与输入接口提供 50 Hz 画面、两倍缩放、边框、亮色、FLASH 和键盘矩阵。Shift、Ctrl 和 Alt 对应原版的 CAPS SHIFT、SYMBOL SHIFT 和两者组合。
+
+Files 关联 `.SNA`，启动参数或 F1 文件选择器可打开 48K 快照。F2 保存 `/BACKUP.SNA`，F3 恢复，F4 导出 `/SCREEN.SCR`，F12 复位。损坏或超出 48K 格式的快照会被拒绝，原运行状态保留。ROM 和解释器授权见随附说明。[e80 源码说明](../user/e80/UPSTREAM.md)
+
+QEMU 验证了经典菜单启动、自制快照执行、键盘按下与释放、无效快照拒绝、备份恢复、SCR 导出和 ROM 复位。Ventoy 镜像已重建并通过载荷校验。
+
+## 227. Uxn／Varvara 模拟器
+
+原生 `UXN.BIN` 可从 Run 用 `uxn /路径/文件.rom` 启动，也可在 Files 打开 `.ROM`。保留原版的四颜色双图层画面、精灵混色、帧回调、F1 缩放和键鼠输入。Uxn 内存可通过 System 扩展端口访问 16 个 64 KiB bank。四路采样音频使用原生 48 kHz PCM，支持包络、循环和结束向量。两个 File 设备支持普通文件读取、写入、追加和删除，目录枚举待补。日期时间从系统 RTC 读取，控制台输出进入系统调试日志。[原版与上游接口](../user/uxn/UPSTREAM.md)
+
+QEMU 验证了 ROM 加载、帧回调、精灵、普通文件读取、键鼠按下与释放、缩放和四路音频结束向量。宿主检查确认 PCM 左右声道独立输出。Ventoy 镜像已重建并通过载荷校验。
+
+## 228. USB HID 指针位字段
+
+xHCI 从 HID Report Descriptor 获取 X、Y、滚轮和前三个按钮各自的位偏移与位宽。坐标支持 1–32 位，相对位移按描述符做符号扩展，绝对 X/Y 分别按各自的逻辑最小值和最大值映射，并保留合成器的留边处理。解析器处理 Global Push／Pop、Usage 列表和范围以及 Report ID。报告模式按端点最大包长接收，忽略其他 ID 和截断报告。Boot 键鼠和 PS/2 保留原有路径。[USB HID 1.11 §6.2.2](https://www.usb.org/sites/default/files/hid1_11.pdf)
+
+QEMU 专项通过，覆盖非字节对齐坐标、独立轴范围、按钮重排、未知 ID 和短包，以及普通相对鼠标、绝对平板、热插拔、键盘指示灯和 PS/2 回退。宿主用例验证了 12 位相对轴、跨字节滚轮和 32 位绝对轴。Ventoy 镜像已重建并通过载荷检查。
+
+跨 Report ID 的指针字段见 §229。
+
+## 229. USB HID 跨报告指针字段
+
+同一个 Mouse Application 下，X、Y、滚轮和前三个按钮可以分属不同 Report ID。驱动只更新当前报告携带的轴和按钮，单轴绝对报告保留另一轴的位置，滚轮或坐标报告保留其他报告送来的按键状态。报告表在指针绑定成功时启用，后续设备枚举使用独立缓冲。其他 HID 应用、未选 ID 和截断包不会改动指针。[USB HID 1.11 §8.1–8.2](https://www.usb.org/sites/default/files/hid1_11.pdf)
+
+QEMU 夹具把同一平板的 X、Y、按钮和滚轮分为四份报告，验证了双击、按键保持、未知 ID 和短包拒绝。宿主用例还覆盖不同应用集合之间的隔离。Ventoy 镜像已重建并通过载荷检查。实体组合设备仍待验证。数字化笔见 §230。
+
+## 230. USB HID 数字化笔与单点触摸
+
+xHCI 支持标准 HID Pen 和 Touch Screen 应用集合。笔的悬停更新坐标，笔尖和侧键映射为桌面指针按钮，离开感应范围时释放按键。单点触摸使用有效接触的位置，抬手时释放按键并保留最后位置。坐标和开关可分不同 Report ID 到达，缺少坐标时延后按下，避免点击旧位置。检测到无效触点时丢弃输入。[USB HID Usage Tables §16](https://usb.org/sites/default/files/hut1_21_0.pdf#page=162)
+
+宿主用例覆盖笔尖和侧键分包、出范围释放、无效触点和延后点击。QEMU 笔与单点触摸夹具均能在宽屏留边模式下打开 Tinypad。Ventoy 镜像已重建并通过载荷检查。
+
+压感、倾角、多指手势、I²C HID 和实体设备验证仍待完成。
+
+## 231. SATA AHCI 运行时插拔
+
+AHCI 保留已接管的控制器，包括启动时没有磁盘的控制器。桌面轮询端口的链路状态和 SATA 错误寄存器。拔盘时撤销受影响的卷及其镜像挂载，旧文件和目录句柄返回 I/O 错误。命令引擎停止后才允许复用 DMA 缓冲区。端口重新连接后分阶段执行 COMRESET 和 IDENTIFY，SATA 磁盘按原来的 `/sdN` 重新发布。另一个端口可以继续使用。[AHCI 1.3.1 规范](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/serial-ata-ahci-spec-rev1-3-1.pdf)
+
+QEMU ICH9 测试夹具模拟链路状态变化，使用 ICH9 的复位、命令和 DMA 执行读写。用例覆盖旧句柄失效、另一块盘上的句柄继续可读、同端口替换后复用数字卷及宿主落盘核对。Ventoy 镜像已重建并通过载荷校验。实体控制器的插拔待验证，NCQ 待实现。[测试入口](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 232. Realtek PCI RTL8169 和 RTL8110 修订
+
+PCI ID `10ec:8169` 按 `TxConfig` 区分原版的六种 MAC 修订。RTL8169S 和 RTL8110S 使用分页面 PHY 初始化并启用模拟 PLL，SB 与两种 SC 各有对应的 PHY 寄存器配置。SC 还根据 PCI 时钟选择队列时序。铜缆继续使用自动协商，首代的 TBI 光纤路径保留。RTL8139C+ 共用 DMA 描述符逻辑。[Linux MAC 配置](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/realtek/r8169_main.c) · [Linux PHY 配置](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/realtek/r8169_phy_config.c)
+
+六种修订均通过 QEMU 定向用例。夹具提供 PHY 和签名寄存器，使用实际的 RTL8139C+ 描述符 DMA 验证 ARP、ICMP、近 MTU 双向传输和桌面驱动名称。独立 RTL8139C+ 网络配置、DNS 与 TFTP 回归通过。Ventoy 镜像已重建并通过载荷校验。实体 PCI 网卡仍待验证，PCIe RTL8168／8111 和 RTL810x 见第 252 节。[测试入口](TESTING.md#realtek-rtl8169-pci-网卡)
+
+## 233. Thread Info 和原生线程快照
+
+从 Run 启动 `tinfo [pid [thread]]`。省略参数时显示当前线程，仅给出其他进程的 PID 时显示它的主线程。窗口每 280 毫秒刷新进程名、线程状态、等待事件、私有内存、代码基址、窗口层级和窗口及客户区几何。目标退出后显示不可用，Esc 关闭。
+
+原生系统调用 13 的操作 88 按 PID 和线程索引返回固定长度记录。BSP 和 AP 在各自执行的调度片上累计 TSC 计数，窗口状态在 BSP 上读取。计数表示该线程已累计的 CPU 调度时间刻度。应用参数和内存输出沿用原生 ABI。[记录定义](../user/common/thread-info.inc) · [测试入口](TESTING.md#thread-info)
+
+单核和双核 QEMU 专项通过，覆盖后台工作线程、等待掩码、调度计数、无效线程、只读输出缓冲区以及 Run 启动后的窗口和不可用状态。四核 SMP 回归通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 234. AMD Temperature 和原生温度快照
+
+在 Run 输入 `amdtemp` 查看 AMD 温度。数字键 0–7 选择北桥节点，Tab 切换简洁和详细显示，Esc 关闭。原生系统调用 13 的操作 89 返回节点快照，记录有效的 Tctl、Tdie、CCD、旧北桥的标称上限以及已启用的硬件临界和滞回温度。旧北桥直接访问可区分多个节点，Family 15h 索引路径和 Zen SMN 当前查询节点 0。早期 Ryzen 和 Threadripper 的 Tdie 按品牌修正偏移，CCD 仅显示硬件标为有效的值。[记录定义](../user/common/amd-thermal.inc) · [Linux k10temp](https://raw.githubusercontent.com/torvalds/linux/master/drivers/hwmon/k10temp.c)
+
+QEMU 寄存器夹具通过传统北桥多节点、Zen Tdie、CCD 负值和无效通道验证。桌面专项通过节点切换、临界值、滞回温度和简洁模式验证。Ventoy 镜像已重建并通过载荷校验。原版驱动对应用导出的是温度及阈值。实体传感器待验证，Zen 多节点待接入。[测试入口](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 235. AMD Temperature 的 Graph 日志
+
+`L` 启停录制，`S` 打开保存路径栏，默认保存到 `/AMDTEMP.GRF`。原版的 `amdtemp -s/path.grf` 启动方式会自动录制并更新目标文件，路径含空格时可用双引号。启动录制时固定采样节点，查看其他节点时仍记录原节点 Tctl。录制开始时取样一次，之后按单调时钟每分钟采样，横轴为经过的分钟数。单次会话保留最多 4096 个采样点，保存失败后保留内存中的数据。
+
+QEMU 用例缩短采样周期，核对手动保存和自动保存的 FAT32 内容、递增横轴以及原节点温度，并用原生 Graph 打开保存文件验证曲线。Ventoy 镜像已重建并通过载荷校验。[测试入口](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 236. Open 关联启动器与 Beep 扬声器诊断
+
+在 Run 输入 `open /路径`，可通过 `ASSOC.INI` 打开文档、在 Files 中浏览目录，或直接启动原生程序。带空格的路径可加双引号。`open ~"/路径"` 打开 Files 的 **Open with** 选择器，沿用原有的程序选择和默认关联保存。找不到可用的关联程序时也会进入选择器。
+
+`beep` 从 Run 启动后在后台使用 PC 扬声器，每 1.5 秒播放一次原版诊断音。它可用于显示故障时确认系统仍在运行。可以从 Shell 执行 `pkill beep.bin` 结束诊断。
+
+QEMU 验证了配置关联回退、强制选择程序、打开目录和启动原生程序。录音中检测到 Beep 的重复诊断音，已有的 Files 关联和默认设置回归通过。Ventoy 镜像已更新并通过载荷校验。[测试命令](TESTING.md#open-和-beep)
+
+## 237. SearchAP 附加软件卷
+
+桌面启动时检查已挂载的卷，找到包含非空 `/kolibrios/res/system/kolibri.lbl` 文件的第一个卷后，将其 `kolibrios` 目录绑定到 `/k` 和 `/kolibrios`。首次未找到时，五秒后再扫描一次。绑定的可移除卷被撤销后，两个别名立即失效，替换盘复用卷号时需要重新绑定。
+
+在 Run 输入 `searchap` 可重新扫描，`searchap -d100` 将失败后的重试间隔设为一秒。也可用 `searchap /usbhd0/1/kolibrios` 或 `searchap 1:/kolibrios` 显式选择目录。显式绑定会取消启动时尚未执行的重试。Shell 将 `cd /k` 保留为 `k:/` 工作目录，使相对路径和程序启动继续通过别名解析。数字卷路径始终访问对应的物理卷。[测试命令](TESTING.md#searchap-附加软件卷)
+
+QEMU 验证了开机发现、延迟插盘重试、别名下的程序启动、拔盘后别名失效、卷号复用和用设备路径重新绑定。APP+ 手动选择目录和第二卷发现回归通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 238. AUTORUN.DAT 启动列表
+
+原生 Launcher 随桌面启动读取 `/SETTINGS/AUTORUN.DAT`，按文件顺序启动原生程序。每行填写程序路径、一个参数字符串和延时。带空格的路径和参数可加双引号，`""` 表示空参数。非负延时以百分之一秒计，负值等到该行启动的进程退出后再继续。注释、空行和无效记录会被跳过。
+
+System Panel 的 **Autorun** 入口用 CEdit 打开这份配置，**Background** 和 **RAM Disks** 也已接到现有原生工具。默认启动列表提供注释示例。系统已有的启动工作继续由各内核组件负责。在 Run 输入 `launcher` 可手动执行列表。[测试命令](TESTING.md#autorun-启动列表)
+
+QEMU 已验证带引号的路径和参数、空参数、正延时、等待子进程退出、跳过无效记录，以及从 System Panel 用 CEdit 打开配置。APP+ 软件卷回归通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 239. ForteMedia FM801 声卡
+
+ForteMedia FM801（PCI `1319:0801`）按原版 `drivers/audio/fm801.asm` 接入 64 位 PCM 服务。驱动复位 AC-link，使用主 AC’97 编解码器与 32 位 PCI 双缓冲 DMA 输出 48 kHz、16 位模拟立体声。单声道样本复制到左右声道，沿用系统主音量、静音和进程队列控制。[Linux FM801 驱动](https://raw.githubusercontent.com/torvalds/linux/master/sound/pci/fm801.c)
+
+QEMU 寄存器夹具已验证 PCI 探测、编解码器初始化、双缓冲切换、连续提交单声道数据、无效 DMA 计数停机和立体声恢复。已有的 C-Media PCM 专项通过。Ventoy 镜像已重建，通过载荷校验和 QEMU 桌面启动测试。录音、次级编解码器及实体声卡验证待完成。[测试命令](TESTING.md#fortemedia-fm801)
+
+## 240. SiS 7012 AC’97 声卡
+
+SiS 7012（PCI `1039:7012`）按原版 `drivers/audio/sis.asm` 接入原生 AC’97 播放队列。驱动通过 I/O BAR 启动主编解码器，经硬件信号量访问混音器并打开模拟输出。48 kHz、16 位立体声沿用系统音量和静音。SiS 路径使用其独有的状态寄存器偏移和以字节计的 DMA 描述符长度。[Linux AC’97 驱动](https://raw.githubusercontent.com/torvalds/linux/master/sound/pci/intel8x0.c)
+
+SiS 寄存器夹具与普通 Intel AC’97 均通过 PlayNote 录音校验，覆盖连续 DMA 补充与原版 KPCK 样本。Ventoy 镜像已重建并通过载荷校验。录音、次级编解码器和真机播放待完成或验证。[测试命令](TESTING.md#sis-7012-ac97)
+
+## 241. VIA VT82C686 和 VT823x AC’97 声卡
+
+按原版 `drivers/audio/vt823x.asm` 接入 PCI `1106:3058` 和 `1106:3059` 的 48 kHz、16 位原生 PCM 播放。驱动建立 AC-link、配置主编解码器并通过描述符环输出模拟立体声。VT82C686 从当前描述符指针计算 DMA 位置，VT823x 使用硬件描述符索引。VT8233A 使用多声道引擎的前置左右输出，VT8251 在环末重新触发 DMA。各变体共用系统主音量、静音和进程 PCM 队列。[Linux VIA AC’97 驱动](https://raw.githubusercontent.com/torvalds/linux/master/sound/pci/via82xx.c)
+
+VT82C686、VT8233A 和 VT8251 的 QEMU 寄存器夹具通过，覆盖 DMA 回卷、单声道展开及故障后恢复立体声。SB16 播放回归通过。Ventoy 镜像已重建并通过载荷校验。VIA 的录音、实体模拟输出、多声道和 S/PDIF 待移植或验证。[测试命令](TESTING.md#via-ac97)
+
+## 242. Pixie Audio 目录播放器
+
+Multimedia 的 **Pixie Audio** 和 Files 的 MP3、WAV、XM 默认关联启动原生 `PIXIE.BIN`。从 Run 可传入文件或目录，`O` 打开文件，`F4` 选择目录。列表按名称排序，指定的文件移到首位并开始播放。Pixie 调用镜像中的原生 AC97snd 后台子进程解码和播放，子进程正常结束后自动换曲。M3U 和 M3U8 继续使用 AC97snd 的独立播放列表功能。[原版 Pixie 源码](https://git.kolibrios.org/KolibriOS/cmm_apps/src/commit/d8a5b5d16d0b94a5c8103af1b562bc676172b529/pixie2)
+
+支持上下一曲、单曲重复、随机次序、音量、静音和 MP3 信息。`Delete` 从当前列表移除曲目，`Shift+Delete` 须确认后才删除磁盘文件。原版位图绘制播放、重复、随机和紧凑模式控件，窗口继续使用系统标题栏。可点皮肤按钮或按 `F2` 切换模式。`/SETTINGS/PIXIE.INI` 保存工作目录、上次模式及普通和紧凑窗口各自的位置，并可读取新增位置字段前的配置。[测试命令](TESTING.md#pixie-audio)
+
+QEMU 录音核对了指定曲目和自动换曲的音调顺序。桌面用例验证菜单、WAV 关联、目录恢复和列表删除操作，并逐像素比对原版播放条与紧凑皮肤，验证拖动后两种模式的位置均能恢复。AC97snd 的混合格式和后台播放回归通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 243. KIV 与 zSea 的 GIMP XCF 解码
+
+两款查看器共享经典 XCF 解码器，支持原版 `file`、`v001`、`v002` 及同布局的 `v003`。读取 RGB、灰度和索引色的原始或 RLE 分块，按图层顺序合成可见图层，处理负偏移、不透明度、蒙版和旧版混合模式。完整栅格通过验证后才替换正在查看的图像。XCF 组、浮动选区、zlib 分块和较新版本的精度及偏移布局仍待支持。[GIMP XCF 规范](https://developer.gimp.org/core/standards/xcf/) · [旧版图层合成](https://developer.gimp.org/core/algorithm/compositing/)
+
+Files 接回 `.xcf` 及原版已有解码实现的 ICO、CUR、PCX、PBM、PNM、TGA、WBMP 关联。同目录浏览包含 XCF。QEMU 已核对两款查看器的 XCF 像素、目录切换和损坏文件回退。已有的 JPEG、TIFF、XBM 和 zSea 回归通过。Ventoy 镜像已重建，内含通过测试的查看器和文件关联。[测试命令](TESTING.md#xcf-图像)
+
+## 244. 原生 System Monitor
+
+System Panel 的 **Monitoring → System Monitor** 启动原生 `SYSMON.BIN`。进程列表显示私有内存和 CPU 百分比，可切换系统进程过滤、打开 Thread Info，并在确认后终止选中的其他进程。右键或中键点击进程行也可打开 Thread Info。按 Space 切换 CPU、内存和磁盘监控面板。窗口位置和面板模式保存在 `/SETTINGS/SYSMON.DAT`。
+
+进程 CPU 数据累计各核心已结束的调度时间片，并按采样间隔及在线逻辑处理器数换算。FAT32 空间查询按批扫描分配表，显示可分配数据区的总量与空闲量。已扫描部分在分配表写入后同步更新，可用于系统盘和已挂载的临时盘。
+
+双核 QEMU 已验证 System Panel 入口、系统盘容量、监控面板切换和右键打开 Thread Info。原生探针比较整机、进程和工作线程的累计时间，检查临时盘在扫描途中分配簇、删除文件及重新创建后的精确空闲字节数。此用例已加入 CI。Ventoy 镜像已重建并通过载荷校验。[测试命令](TESTING.md#system-monitor)
+
+## 245. 原生 Console Board
+
+桌面 **DBGBOARD** 和 System Panel 的 **Monitoring → Console Board** 启动原生 `DBGBOARD.BIN`。原版的 Debug Board 在 Development 和 Monitoring 保留单独入口。Console Board 使用 80×32 大字控制台布局，Tab 在应用、内核和合并视图之间切换，支持滚轮、方向键、翻页和 Home／End。内核消息显示为黄色，应用消息按 `K:`、`L:`、`I:`、`W:`、`E:`、`S:` 前缀着色。两个程序共用原生诊断环，并使用记录的来源字段区分应用和内核。
+
+Console Board 可接收自定义日志路径，默认写入 `/tmp0/BOARDLOG.TXT`，启动时没有临时盘则写入 `/CONSOLE.LOG`。F2 保存后用 CEdit 打开。每次启动从当前诊断环取历史，再追加新的原始字节。重开时仍在环中的消息可再次写入日志。
+
+QEMU 已验证桌面和 System Panel 两个入口、三种过滤模式、消息颜色、分段写入后的 FAT32 日志，以及通过 F2 打开 CEdit。专项已加入 CI。Ventoy 镜像已重建并通过载荷校验。[测试命令](TESTING.md#console-board)
+
+## 246. Hot Angles 与桌面启动手势
+
+System Panel 的 **Configuration → Hot Angles** 打开原生 `HACONFIG.BIN`。每个角可设置程序路径和参数，留空或填 `-` 可禁用该角。F3 调用 Files 选取程序，F4 捕获激活键，F2 保存并立即应用。经典模式在指针进入屏幕角落时启动程序，热键模式要求同时按住激活键，手势模式按住键以后从按下时的位置斜向移动，超过设置的半径后按方向执行一次。
+
+桌面事件循环负责启动程序，按键处理记录手势起点。设置默认关闭，保存到系统盘 `/SETTINGS/HA64.CFG`，启动时恢复。配置采用原生记录格式。窗口处于独占全屏时暂停触发。
+
+QEMU 验证了 System Panel 入口、经典模式的单次触发和重新触发、按住 Shift 触发，以及重启后从手势启动 Tinypad 并传入文件参数。用例覆盖单个角禁用，并已加入 CI。System Monitor 回归通过。Ventoy 镜像已重建并通过载荷校验。[测试命令](TESTING.md#hot-angles)
+
+## 247. 原生 Video Mode
+
+System Panel 的 **Configuration → Video Mode** 显示当前输出尺寸。VirtIO GPU 可选预设或输入自定义宽高，范围为 320×240 到 4096×3072。新模式先预览 12 秒，可以确认或撤回。内核在超时后恢复先前设置，即使配置窗口已经退出。手动模式保留所选尺寸，**Follow host** 恢复按 QEMU 宿主窗口调整。桌面与输入继续使用同一套 4:3 缩放。手动设置作用于当前启动。
+
+UEFI GOP 显示固件设定的输出尺寸，启动时仍按显示器 EDID 和固件支持的模式自适应。GOP 在进入内核后使用已映射的帧缓冲，真机运行时切换分辨率仍需原生显示驱动。
+
+QEMU 验证了手动预览、确认、撤回、超时恢复、跟随宿主与 GOP 模式显示。桌面回归在两个窗口重叠时请求 1280×800、901×677、1600×900、4096×3072 和 2048×1536，按独立计算的输出逐像素核对静态画面。Hot Angles 回归通过。Ventoy 镜像已重建并通过载荷校验。[测试命令](TESTING.md#video-mode)
+
+## 248. Docky 与 Panels 配置工具
+
+System Panel 的 **Configuration → Panels** 启动原生 `BARSCFG.BIN`，可设置 Docky 停靠在上、下、左、右，选择贴边唤出或始终显示，以及紧凑或铺满对应边。底部停靠条位于现有任务栏上方。默认关闭。Docky 随桌面合成，在菜单打开或独占全屏期间隐藏。
+
+Docky 使用原版 32×32 图标与默认快捷方式顺序。快捷方式支持编辑名称、原生程序路径、参数和图标，可添加或删除，最多 16 个。配置保存至 `/SETTINGS/DOCKY64.CFG`，保存后即时生效。原版 KGB 保留图标和名称，待对应应用移植后接通。任务栏设置见第 249 节。
+
+QEMU 验证了四边停靠、自动隐藏、铺满对应边、鼠标提示，以及重启后点击自定义快捷方式打开 Tinypad 文档。专项已加入 CI，System Panel 回归通过。Ventoy 镜像已重建并通过载荷校验。[测试命令](TESTING.md#docky)
+
+## 249. 可配置任务栏与桌面工作区
+
+**Panels → Taskbar** 可启停任务栏、在顶部和底部之间切换，并调整高度、上下边缘渐变、按钮偏移、菜单、时钟、两侧的全部最小化按钮及语言标签。面板高度支持 20–99 个逻辑像素，默认仍是原版底部 28 像素布局。配置写入 `/SETTINGS/TASKBAR64.CFG`，即时生效并在重启后恢复。`Ctrl+Esc` 可在任务栏隐藏时打开主菜单。
+
+窗口最大化、拖动、点击判定、线程窗口快照和 Docky 共用实时工作区。靠顶和靠底的桌面快捷方式分别沿对应工作区边缘移动，自定义背景继续覆盖整个逻辑桌面。
+
+QEMU 验证了顶部 30 像素任务栏、向下展开的菜单及启动项、移动后的桌面快捷方式、避开任务栏的最大化窗口、重启恢复，以及隐藏后的 Ctrl+Esc。Docky、Palitra 背景和默认桌面回归通过。Ventoy 镜像已重建并通过载荷校验。[测试命令](TESTING.md#任务栏)
+
+## 250. 任务栏键盘布局与 CPU 仪表
+
+任务栏语言标签显示当前键盘布局，Caps Lock 开启时显示大写。点击标签或按 `Ctrl+Shift` 在英文和俄文之间切换。左 `Alt+1` 到 `Alt+9` 按原版顺序选择英文、俄文、乌克兰文、德文、法文、爱沙尼亚文、芬兰文、意大利文和白俄罗斯文。内核使用原版 `KEYMAP.KEY` 中的九套映射，向应用提供字符并保留物理键码。CEdit 可以输入并保存高位 CP866 字符。
+
+**Panels → Taskbar** 可设置启动时使用的布局，并启用 CPU 仪表。两项均保存在 `/SETTINGS/TASKBAR64.CFG`。CPU 仪表按启动核心的非空闲时间与其他在线核心已结束的应用时间片估算负载，点击可打开 System Monitor。[测试命令](TESTING.md#任务栏)
+
+双核 QEMU 已验证布局切换、CEdit 保存俄文字节、启动布局恢复，以及仪表随负载变化和打开 System Monitor。任务栏布局回归和宿主输入检查通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 251. 原版全局快捷键和 MouseMul
+
+按一下 Win 打开主菜单，Win+R 打开或切换到 Run，Win+D 最小化窗口或恢复桌面，Alt+F4 沿用标题栏关闭按钮的事件路径，Ctrl+Alt+F12 打开或切换到关机对话框。Alt+Tab 和 Alt+Shift+Tab 按窗口顺序预选，任务栏以橙色标出目标，松开 Alt 后切换焦点并恢复已最小化的窗口。MyKey 已登记的精确或通用绑定优先处理。
+
+Ctrl+Print Screen 按原版向 EasyShot 传入 `DIRECT`。程序隐藏自己的窗口，等桌面合成后保存编号 PNG 并退出。Alt+Shift+NumLock 启动原生 MouseMul，也可从 Run 打开 `/SYS/MOUSEMUL`。NumLock 开启时用数字键盘移动光标，按住数字键盘 5 等同于按住左键。MouseMul 退出时释放占用和模拟按键，MouseCfg 保存的数字键盘设置独立生效。[测试命令](TESTING.md#桌面全局快捷键)
+
+修复了 PS/2 数字键盘移动时覆盖中断分派器 LAPIC 基址的问题。移动后的中断现在仍按原路径发送 EOI，键鼠可以继续接收事件。xHCI Boot 键盘也可发送 Print Screen。
+
+PS/2 和关闭 i8042 后的 xHCI QEMU 专项均通过，并已接入 CI。任务栏布局、MouseCfg、宿主输入及 EasyShot 手动与定时截图回归通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 252. Realtek RTL8168／8111 和 RTL810x
+
+PCIe 网卡按原版 `netcfg` 的 PCI ID 和 `RTL8169.asm` 的 MAC 签名识别。RTL8168／8111 通告千兆全双工，RTL810x 通告 10／100 Mbps。较早的修订用 PHYAR，G 代及后续修订用 OCP，首版 RTL8168DP 使用独立的两阶段 OCP 命令。驱动先停用 DMA，再布置收发描述符，最后重新打开 bus mastering。网络状态窗口显示对应系列和链路状态。PCI RTL8169／8110 同时接回原版登记的三个附加 PCI ID。[Linux r8169 的 PHY 管理实现](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/realtek/r8169_main.c#L1164-L1187) · [RTL8168DP 的 PHY 管理实现](https://github.com/torvalds/linux/blob/v4.19/drivers/net/ethernet/realtek/r8169.c#L900-L928)
+
+本阶段先接通了端口 I/O，MMIO 见第 253 节。部分修订专用的 PHY 固件和板级初始化仍待补齐，实体设备的收发和断线恢复仍待验证。[驱动对照](DRIVER-COMPATIBILITY.md#以太网) · [测试命令](TESTING.md#realtek-rtl8169-pci-网卡)
+
+PCIe 签名表的 55 项逐项与原版核对。五种 PCIe 夹具通过 PHY 命令和 DMA 顺序检查，并用 QEMU RTL8139C+ 验证 ARP、ICMP、近 MTU 双向传输和桌面驱动名称。旧 RTL8169 的六种修订及独立 RTL8139C+ 回归通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 253. Realtek MMIO 寄存器窗口
+
+RTL8168／8111 和 RTL810x 优先使用第一个可用的 PCI 内存 BAR。没有合适内存 BAR 或映射失败时，使用已分配的 I/O BAR。RTL8169／8110 和 RTL8139C+ 保留端口 I/O 优先级，也可使用仅提供内存 BAR 的配置。PHYAR、OCP、链路状态和 DMA 队列共用支持 8、16、32 位访问的寄存器接口。[Linux r8169 的 BAR 选择](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/realtek/r8169_main.c#L6435-L6454)
+
+探测 BAR 时暂时关闭 PCI 地址解码和 bus mastering，恢复 BAR 内容后再映射。识别失败时撤下映射，避免将该窗口留给随后枚举到的设备。[测试命令](TESTING.md#realtek-rtl8169-pci-网卡)
+
+QEMU 的 RTL8139C+ 内存 BAR 验证了关闭端口 I/O 解码后的双向收发。五种 PCIe 夹具和六种旧 RTL8169 签名的回归通过，包括内存 BAR 过小后的端口回退。测试核对 ARP、ICMP、近 MTU 帧和桌面驱动名称。Ventoy 镜像已重建并通过载荷校验，实体板卡和 4 GiB 以上的 BAR 仍待验证。[QEMU RTL8139 的 BAR 定义](https://github.com/qemu/qemu/blob/master/hw/net/rtl8139.c#L3179-L3186)
+
+## 254. ISO9660／Joliet 交错区段
+
+光盘镜像与 ATAPI 数据盘共用文件定位逻辑。读取器按目录记录的文件单元和间隙大小换算块地址，跳过交错间隙及扩展属性单元。一个文件可同时包含连续区段和具有不同交错布局的区段。随机定位、复制单个文件、复制目录树均使用同一块地址换算。[ECMA-119 §7.4.3](https://ecma-international.org/wp-content/uploads/ECMA-119_5th_edition_december_2024.pdf#page=16)
+
+解析时检查扩展属性的单元长度和最后一个文件单元的卷边界。测试镜像在间隙、扩展属性和块填充中写入不同内容，从 FAT32 读回复制结果并逐字节核对。[测试命令](TESTING.md#一次构建批量验证桌面应用)
+
+QEMU 的 RAW 磁盘镜像、ISO9660／Joliet 镜像和 ATAPI 多会话回归均通过。ATAPI 用例还通过 IDE 换入交错 Joliet 光盘并读到文件头和末尾。Ventoy 镜像已重建并通过载荷校验。
+
+## 255. AHCI 冷启动链路恢复
+
+BIOS 或 UEFI 交接后，AHCI 能继续探测已检测到设备但尚未建立链路的端口、处于低功耗状态的端口，以及链路已建立但设备签名缺失的端口。内核先安装 FIS 接收区并保持命令引擎停止，再按需发出 COMRESET，等待有效签名与任务文件就绪。超时后继续枚举其他端口。冷启动暂时无法恢复的设备可以由桌面热插拔轮询再次探测。
+
+支持分批起转的控制器会先请求端口起转。冷启动与运行时的恢复共用链路判断、复位和状态清理逻辑。启动阶段通过 PIT 提供有界等待，运行时继续按桌面节拍推进。[测试命令](TESTING.md#pci-网卡和-ata-磁盘)
+
+QEMU 的 ICH9 夹具验证了跳过持续超时的端口、复位后直接从 SATA 系统盘进入桌面，以及从另一块复位后才获得有效签名的磁盘读取 FAT32 文件。AHCI 大盘读写、热插拔、ATAPI 光盘多会话回归和 Ventoy 镜像载荷校验通过。热插拔用例使用与桌面启动器相同的 256 MiB 内存，原 128 MiB 配置下固件无法为该用例分配启动 RAM 盘。
+
+## 256. 3Com EtherLink XL 网卡
+
+原生 `3c59x` 驱动接入原版的 22 个 3Com EtherLink XL PCI ID，覆盖 Boomerang、Cyclone 和 Tornado 的全总线主控路径。驱动通过窗口化端口 I/O 访问寄存器，从 EEPROM 读取 MAC 和板卡能力，按板卡配置选择物理介质。MII 与 NWay 型号读取 Clause 22 PHY 链路和协商结果，再更新 MAC 双工配置。[Linux 3c59x 驱动](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/3com/3c59x.c)
+
+接收环和发送描述符使用 32 位物理地址。内核在挂接 DMA 环前停止固件可能遗留的总线主控，丢弃错误或越界的接收描述符，发送超时和主机总线错误触发引擎重置。桌面网络状态显示 `3Com EtherLink XL`。CardBus 扩展见第 257 节。[驱动对照](DRIVER-COMPATIBILITY.md#以太网)
+
+3c900、3c905B 和 3c555 的 QEMU 夹具验证了 ARP、ICMP、错误接收、接收环回卷、发送超时及重新连线。3c905B 还验证了通过 Clause 22 从全双工切换到半双工。QEMU RTL8139C+ 的双向收发、DNS、TFTP 和网络设置回归通过。[测试命令](TESTING.md#3com-etherlink-xl-pci-网卡)
+
+## 257. 3Com CardBus 网卡和笔记本型号
+
+加入 3c575、3c556／3c556B 与 3CCFE575／656 系列的九个 PCI ID。固件已枚举的板卡沿用原生链式 DMA。需要 CardBus 功能寄存器的型号单独映射 BAR2，初始化、轮询完成事件后清除功能状态。3c556B 按偏移读取 EEPROM 并启用收发器供电。复位后按型号恢复 LED 和 MII 供电极性，指定型号在碰撞次数超限时只重置发送接口并保留下载链路。[Linux 3c59x 的板卡能力与功能寄存器](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/3com/3c59x.c)
+
+3Com 和 Realtek 共用 PCI 内存 BAR 大小探测。探测时暂停地址解码与 bus mastering，恢复 BAR 后才继续配置。31 个 PCI ID 已与原版的 Boomerang、Cyclone 和 Tornado 表项逐一比对。Vortex FIFO 见第 258 节。[测试命令](TESTING.md#3com-etherlink-xl-pci-网卡)
+
+七种 3Com 夹具通过，其中 3c556B、3CCFE575CT 和 3CCFE656 使用 QEMU 分配的 64 位 BAR2 并回读功能状态应答。3CCFE575CT 还验证了碰撞超限后保留下载链。Realtek RTL8139C+ 的内存 BAR 与 RTL8105E 的端口回退通过定向回归。Ventoy 镜像已重建并通过载荷校验。
+
+## 258. 3Com Vortex FIFO 网卡
+
+3c590、3c592、3c597 和 3c595 系列的六个 Vortex 标识接入 PCI 探测，`3c59x` 的 PCI ID 表与原版的 37 项逐一对应。早期型号使用 32 位端口 FIFO，沿用窗口化寄存器、EEPROM、物理介质选择和链路维护。设备保持 PCI bus mastering 关闭，并设置 Vortex 的 PCI 延迟定时器。[Linux 3c59x 的 FIFO 实现](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/3com/3c59x.c)
+
+发送在 FIFO 可容纳长度字和完整帧后提交，最后一个 DWORD 的填充清零。接收端保留尚未完整到达的帧，丢弃错误或越界帧。超时由现有看门狗恢复。网络状态显示 `3Com Fast EtherLink Vortex`。EISA 插槽探测见第 259 节。[测试命令](TESTING.md#3com-etherlink-xl-pci-网卡)
+
+3c590 和 3c595-MII 的 QEMU 夹具通过了 FIFO 收发、发送空间不足、坏帧丢弃、超时恢复和重新连线测试。夹具检查延迟定时器写入参数，兼容 QEMU 测试设备上的只读实现。3CCFE575CT 的链式 DMA 与 CardBus 回归通过，Ventoy 镜像已重建并通过载荷校验。
+
+## 259. 原生 EISA 3Com 3c592／3c597
+
+网络初始化在 PCI 网卡扫描结束后检查 EISA 零号主板槽的厂商编码，再读取 1–8 号插槽的产品 ID 和启用位。已启用的 `TCM5920` 和 `TCM5970` 直接用插槽基址访问寄存器，沿用 Vortex 的 EEPROM、FIFO 收发和超时恢复。损坏的 EEPROM 或初始化失败时继续扫描后续槽位。现有 PCI 网卡仍优先绑定，EISA 之后仍可接入 USB 网卡。[Linux EISA 插槽识别](https://raw.githubusercontent.com/torvalds/linux/master/drivers/eisa/eisa-bus.c) · [Linux 3c59x 的 EISA 入口](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/3com/3c59x.c)
+
+两个 EISA 型号的 QEMU 夹具验证了跳过禁用槽、无关设备和 EEPROM 无效的卡，以及绑定可用槽后的 ARP、ICMP、FIFO 和链路恢复。PCI 3c590 定向回归通过。Ventoy 镜像通过载荷校验，并在没有 EISA 主板和网卡的 QEMU 中完成内核启动。实体 EISA 总线和板卡仍待验证。[测试命令](TESTING.md#3com-etherlink-xl-pci-网卡)
+
+## 260. WebView 表格列宽与表头
+
+WebView 在绘制一行之前统计其单元格，按表格和单元格的像素宽度或百分比分配空间，并把剩余宽度分给自动列。每行独立处理列数，表格随父级或自身的对齐方式摆放。表头默认居中和加粗，可以通过行内样式覆盖。[原版 WebView 表格布局](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/TWB/set_style.h#L337-L493)
+
+省略 `tr` 或 `td` 结束标记时可以继续排版。嵌套表格的内容沿外层单元格流动，保留分行。单元格结束时恢复样式，表格结束时恢复父级边距与对齐。过多列会折到后续行。跨行和跨列布局仍待支持。[测试文档](TESTING.md#webview-排版与纯文本)
+
+QEMU 逐像素核对了自动列、混合宽度、表头、嵌套内容及表格后的正文。WebView 的图片、字符编码、链接、HTTP 跳转和下载回归通过，Ventoy 镜像已重建并通过载荷校验。
+
+## 261. 原生窗口层级与跨进程窗口控制
+
+原生系统调用 13 的操作 99 支持按 64 位 PID 查询和设置窗口层级，以及最小化、还原和激活窗口。层级对应原版的桌面、永远在后、普通和永远在前，层内沿用窗口激活顺序。还原保留当前键盘焦点，激活会同时还原并移交焦点。原有窗口创建的置顶参数继续使用同一个顶层。[接口定义](../user/common/screen.inc) · [原版系统调用 18](../../kolibrios/kernel/trunk/docs/sysfuncs.txt)
+
+桌面绘制和鼠标命中共用窗口层级。普通窗口即使取得键盘焦点，也保持在置顶窗口下方，其最大化状态会遮住较低层。Thread Info 的顺序字段按层级和层内顺序计算。[测试文档](TESTING.md#窗口层级与控制)
+
+双核 QEMU 验证了层级变化、同层激活顺序、跨进程最小化与还原，以及最大化后键盘焦点与鼠标命中的分离。Thread Info 和 PS/2 桌面快捷键定向回归通过，Ventoy 镜像已重建并通过载荷校验。
+
+## 262. 原生非矩形窗口
+
+原生系统调用 13 的操作 100 接收调用者窗口的二值遮罩。遮罩按普通窗口的完整外框取样，含标题栏，一个字节覆盖边长为 2 的整数次幂的方块。内核验证并复制遮罩，传入空指针可恢复矩形。窗口移动保留遮罩，调整客户区尺寸会清除旧遮罩，供应用按新尺寸重新上传。[接口定义](../user/common/screen.inc) · [原版系统调用 50](../../kolibrios/kernel/trunk/docs/sysfuncs.txt)
+
+透明区域会露出已合成的下层窗口，并把鼠标命中交给下层。最大化时，按显示外框的宽、高分别映射到原遮罩坐标。遮罩储存按进程槽复用，应用退出或清除后可给后续窗口使用。[测试文档](TESTING.md#非矩形窗口)
+
+双核 QEMU 验证普通和最大化窗口的透明像素、标题栏遮罩、下层点击、无效上传保留旧遮罩和清除后恢复矩形。窗口层级、跨进程窗口控制和 Thread Info 定向回归通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 263. 原生键盘映射读写
+
+原生系统调用 13 的操作 101 可按表读取、替换或恢复普通、Shift、Alt 键盘映射，每张表为 128 个按 Set 1 通码索引的 OEM 字节。替换作用于当前桌面会话，切换内置布局时恢复该布局的原始表。无效的用户地址会保留已有映射。九套内置表来自原版任务栏的 `KEYMAP.KEY`。[接口定义](../user/common/keyboard-layout.inc) · [原版系统调用 21.2 和 26.2](../../kolibrios/kernel/trunk/docs/sysfuncs.txt)
+
+PS/2 和 USB Boot 键盘共用映射入口。替换表保留零字节，Alt 表优先于 Shift。替换的普通表支持 Ctrl 控制码转换，Caps Lock 与 Shift 共同选择普通或 Shift 表。修饰键事件、原始扫描码和桌面快捷键继续沿用原生输入接口。[测试文档](TESTING.md#原生键盘映射)
+
+双核 QEMU 的 PS/2 和 USB 键盘用例均通过。原有任务栏布局切换、CP866 文件写入及重启恢复用例也通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 264. 任务栏 LANG.INI 与 KEYMAP.KEY
+
+桌面启动时从 `/SETTINGS/LANG.INI` 读取默认布局、最多三个轮换项及十个 Alt 数字键绑定。托盘按钮、Ctrl+Shift 和左右 Shift 同按使用同一个轮换表。绑定值 0 禁用对应位置，缺失或无效值沿用默认设置。已保存的 Panels 设置优先决定启动布局。[原版任务栏配置](../../kolibrios/data/en_US/settings/lang.ini)
+
+`/SETTINGS/KEYMAP.KEY` 沿用原版九套布局的二进制格式。桌面只在完整读到九组三张表时加载文件，缺失或长度无效时使用内置表。原生键盘映射查询返回当前文件中的对应表，应用仍可为本次会话临时替换单张表。默认配置和原版映射随镜像一起打包。[测试文档](TESTING.md#原生键盘映射)
+
+双核 QEMU 验证了三布局轮换、绑定禁用和重分配、CEdit 将自定义字符存到 FAT32，以及重启时原生设置优先。原有任务栏和 USB 键盘映射专项通过。Ventoy 镜像已重建，载荷校验会核对两份设置的内容及可写属性。
+
+## 265. Keyboard ASCII codes 与 MouseState
+
+Run 可启动两个原生输入诊断工具。`keyascii` 显示最新按下键的 OEM 字节与 Set 1 扫描码，两者均提供十进制和十六进制值。扩展键保留原生的第 8 位标志，释放事件保留当前显示，Esc 作为普通测试键。`mstate` 显示左、中、右键的实时按下状态及二进制、十六进制掩码，也可从原版 `/SYS/DEVELOP/MSTATE` 路径启动。[原版 Keyboard ASCII codes](../../kolibrios/programs/develop/keyascii/keyascii.asm) · [原版 MouseState](../../kolibrios/programs/develop/mstate/mstate.asm)
+
+QEMU 从打包的桌面启动两个工具，核对 Shift、俄语 CP866、扩展键和 Esc 的读数，以及三键单独和同时按下与释放时的数值和颜色。Ventoy 镜像已重建并核对两份原生应用载荷。[测试文档](TESTING.md#输入诊断工具)
+
+## 266. Period 元素周期表
+
+Run 输入 `period` 或原版路径 `/kolibrios/utils/period` 可启动原生周期表。应用保留原版的七周期、镧系和锕系布局，并随选中元素显示序号、俄文和英文名称、原子质量、密度、氧化态、电负性、熔点、沸点、地壳丰度及发现者。可点击全部 118 个元素。镧、镥、锕和铹按各自符号打开对应资料，114 号元素使用符号 Fl。资料沿用原版内置数据。[原版源码](../../kolibrios/programs/other/period/period.asm) · [测试文档](TESTING.md#period-元素周期表)
+
+QEMU 验证了主表、两个分离系列、118 号元素、俄文与英文资料和空白格行为。Ventoy 镜像已重建并通过载荷校验。
+
+## 267. FAT32 调整文件长度
+
+原生系统调用 11 的操作 17 可按路径收缩或扩展 FAT32 文件，支持最长 4 GiB 减 1 字节。收缩时先发布新长度，再回收尾部簇。扩展保留原数据，将新增字节清零，空间不足时发布已成功扩展的部分并返回 `-2`。调整保留原目录项、VFAT 长名和已有属性，拒绝修改目录、只读文件及仍被打开或挂载的文件。[原生接口](../user/common/file-write.inc) · [原版系统调用 70.4](../../kolibrios/kernel/trunk/docs/sysfuncs.txt)
+
+双核 QEMU 的调整长度用例验证了同簇和跨簇操作、部分扩展、满盘收缩后重新分配及两份 FAT 的一致性。既有近满卷写入回滚、重命名和目录复制回归通过。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#fat32-调整文件长度与按偏移写入)
+
+## 268. FAT32 按文件偏移写入
+
+原生系统调用 11 的操作 18 支持向现有 FAT32 文件的指定字节偏移写入，保留写入范围之外的数据。越过原文件尾时复用长度调整逻辑，将空隙填零。调用返回状态和已写入的字节数，磁盘空间不足时仍可写入落在可用范围内的前缀。零字节写入使用 RTC 更新访问日期和修改时间，保留文件长度与内容。[原生接口](../user/common/file-write.inc) · [原版系统调用 70.3](../../kolibrios/kernel/trunk/docs/sysfuncs.txt)
+
+双核 QEMU 验证了跨扇区覆盖、EOF 后零填充、满盘短写计数、时间戳和两份 FAT 的一致性。更新后的 Ventoy 镜像已通过载荷校验。[测试文档](TESTING.md#fat32-调整文件长度与按偏移写入)
+
+## 269. PS/2 IntelliMouse Explorer
+
+PS/2 驱动在 IntelliMouse 协商后尝试 Explorer 协议。普通三字节鼠标和 ID 3 竖向滚轮仍可使用。ID 4 的普通滚轮包同时更新两个侧键，带轴标记的滚轮包保留侧键状态。侧键通过 `SYSTEM_SCREEN_POINTER` 查询，MouseState 显示完整按键掩码。横向滚轮使用独立的 `EVENT_HSCROLL` 和 `SYSTEM_POINTER_HSCROLL`，返回窗口客户区坐标和有符号步数。[原版 PS/2 驱动](../../kolibrios/drivers/mouse/ps2mouse4d/ps2mouse.asm) · [Explorer 报告格式](https://github.com/torvalds/linux/blob/master/drivers/input/mouse/psmouse-base.c#L148-L179)
+
+双核 QEMU 验证了两个侧键、横滚时保持按键状态、左右方向、连续两步竖滚及窗口坐标。原生输入诊断工具回归通过。只协商 ID 3 的夹具通过原有鼠标设置和重启恢复用例。Ventoy 镜像已重建并通过载荷校验。Explorer 实体设备仍待验证。[测试文档](TESTING.md#输入诊断工具)
+
+## 270. 旧式 PS/2 双滚轮
+
+Mouse 设置面板的 `Legacy PS/2 dual-wheel encoding (F3)` 可立即启用旧式双滚轮编码，并通过 `/SETTINGS/SYSTEM.INI` 的 `[mouse] ps2_legacy_wheels` 设置保存。启用后，Explorer ID 4 的无轴标记包按原版驱动解释，奇数位移保持竖向，偶数位移减半并作为横向滚动。带轴标记的 Explorer 包继续按其轴处理，其它设备沿用各自的报告格式。标准 Explorer 解码是默认值。[原版双滚轮解码](../../kolibrios/drivers/mouse/ps2mouse4d/ps2m_irqh.inc)
+
+QEMU 验证了标准和旧式模式的滚动方向、侧键和客户区坐标，以及 Mouse 设置保存和重启恢复。Ventoy 镜像已重建并通过载荷校验，旧式双滚轮实体设备仍待验证。[测试文档](TESTING.md#输入诊断工具)
+
+## 271. USB HID 鼠标横滚和完整按键掩码
+
+xHCI 鼠标报告解析器识别相对 Consumer AC Pan 字段，并从同一鼠标应用集合读取编号 1–32 的按键。横滚、竖滚、运动和按键可分布在不同的报告 ID 上。USB、PS/2 和串口鼠标分别保存按键状态，桌面合并后发布。移除 USB 鼠标时清除该设备的按键。应用通过现有指针查询获得 32 位掩码，MouseState 以八位十六进制显示。横向滚轮仍使用窗口的 `EVENT_HSCROLL` 和 `SYSTEM_POINTER_HSCROLL`。[原版 USB 鼠标驱动](../../kolibrios/drivers/usb/usbhid/mouse.inc)
+
+双核 QEMU 的 xHCI 夹具验证第 32 键、分离报告、双轴方向和在按住按键时拔出设备。PS/2 Explorer、USB 键盘和笔输入回归通过。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#输入诊断工具)
+
+## 272. Tinypad 长行和双轴滚动
+
+Tinypad 按换行符划分文本行，长行通过横向视口查看。横滚每步移动三列，竖滚每步移动三行，界面提供可点击和拖动的滚动条。每个标签页独立保存两个视口偏移。鼠标定位和选择考虑当前偏移，键盘移动、查找和编辑会把光标带回可见区域。[原版 Tinypad 滚轮处理](../../kolibrios/programs/develop/tinypad/tp-mouse.asm)
+
+QEMU 验证了滚轮、滚动条拖动、标签页恢复、光标自动定位及滚动后编辑保存的 FAT32 字节。原有标签页、保存与关闭流程的定向回归通过。Ventoy 镜像已重建并校验。[测试文档](TESTING.md#tinypad-长行滚动)
+
+## 273. Tinypad 编辑区缩放
+
+Tinypad 支持按住左或右 Ctrl 滚动竖向滚轮，或按住 Ctrl 使用等号、减号或数字键盘的加减键，以八档整数倍缩放编辑区。文字、光标、选区、鼠标定位和滚动条使用缩放后的字符尺寸。窗口、标签页和提示栏保持原有尺寸。[原版 Tinypad 缩放](../../kolibrios/programs/develop/tinypad/tp-key.asm)
+
+双核 QEMU 逐像素核对了两倍字形和行距，验证右 Ctrl 滚轮、键盘缩放、放大后的鼠标定位以及还原后的滚动和保存。PS/2 键盘专项通过，Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#tinypad-长行滚动)
+
+## 274. Tinypad 按词导航和源码编辑快捷键
+
+Ctrl+左右方向键按原版的标点分隔词语，配合 Shift 扩展选区。Ctrl+Y 删除当前行并尽量保持列位置，Ctrl+D 在当前行前插入原版注释分隔线。Insert 切换覆盖模式，输入普通字符时可覆盖该位置的字符，行尾输入会保留换行。[原版 Tinypad 键盘操作](../../kolibrios/programs/develop/tinypad/tp-key.asm)
+
+双核 QEMU 验证了新增编辑操作和 FAT32 保存字节。滚动用例通过点击标签页验证视口恢复，独立标签页用例覆盖键盘切换和取消关闭。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#tinypad-长行滚动)
+
+## 275. Shell 系统摘要和电源命令
+
+原生 Shell 增加 `about`、`ver cpu`、`ver kernel` 和 `kfetch`。系统调用 13 的子操作 103 从内核返回当前原生程序格式标识。系统摘要在原版字符图案旁显示系统、ABI、单调运行时间、实际扫描输出尺寸、CPU 厂商及物理内存用量，沿用本地 Terminal 的文字配色。
+
+`shutdown` 和 `reboot` 分别通过现有 ACPI 接口关机和整机重启。内核会核对前台窗口与调用方的控制台关系，并检查是否还有未提交的 FAT32 流式写入。原版 `reboot kernel` 所需的内核单独重启路径仍待移植。[原版 Shell 命令](../../kolibrios/programs/system/shell/cmd) · [测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU 核对了系统摘要字段，并验证 Shell 和原有桌面电源对话框都能触发关机和整机重启。Ventoy 镜像已重新打包并通过载荷校验。
+
+## 276. Shell 命令帮助与本地 Terminal 彩色输出
+
+`help` 从命令表生成三列内置命令清单，`help COMMAND` 显示指定命令的参数和说明。未知命令会给出提示并列出可用命令。
+
+本地 Terminal 在 UTF-8 回滚缓冲里为每个字符保留前景色与背景色。支持 ANSI SGR 的基本色、亮色、粗体色、反显及复位，转义序列可跨 console 读取。Shell 的 `kfetch` 恢复原版字符图的颜色。串口模式仍使用其原有的 CP866 渲染路径。[测试文档](TESTING.md#qemu-shell-与-terminal)
+
+Shell 与 Terminal 的双核 QEMU 专项通过，覆盖命令帮助、彩色系统摘要、跨数据块的 SGR 序列及回滚后的颜色。COM2 和 FT232 COM5 的串口终端专项也通过。Ventoy 镜像已更新，并逐字节核对了内嵌的 Shell 和 Terminal。
+
+## 277. 原生驱动清单与 Shell lsmod
+
+`lsmod` 从内核读取当前绑定的原生驱动，按驱动汇总设备实例。系统调用 13 的子操作 104 在 `RSI` 接收输出缓冲，在 `RDX` 接收字节容量，在 `RAX` 返回记录数。两个参数均为零时仅查询数量。每条记录依次包含 4 字节类别、4 字节实例数及 32 字节以 NUL 结尾的名称。清单根据显示、输入、存储、网络、音频、USB、串口及 ACPI 子系统的运行状态生成。多块同类磁盘会汇总到一行，USB 设备被移除后在下一次查询中消失。
+
+原版 `lsmod` 遍历已装载的驱动服务链表。64 位内核目前静态链接驱动，原生接口公开名称和状态，驱动的运行时装载和卸载仍待移植。[驱动对照](DRIVER-COMPATIBILITY.md) · [测试文档](TESTING.md#原生驱动清单)
+
+双核 QEMU 验证了两块 VirtIO 磁盘汇总计数、Intel 网卡显示及 FT232 插入后出现、拔出后消失。Shell 关机和重启专项继续通过，Ventoy 镜像已重建并通过载荷校验。
+
+## 278. 原生 Fplay Video
+
+原版 Multimedia 菜单中的 **Fplay Video**、Files 的 `.avi` 关联和 `fplay /路径.avi` 均可启动原生播放器。支持 AVI 的 MJPEG 与无压缩 24／32 位 RGB 视频，以及 8／16 位单声道或立体声 PCM 轨道。图像解码复用原生 JPEG 模块，PCM 重采样到 48 kHz 并送入内核音频队列。支持文件选择、播放和暂停、进度条定位、方向键前后跳转，以及音量和静音。
+
+本阶段实现独立的 AVI 读取和播放，原版 FFmpeg 支持的其他容器、编解码器、全屏行为和完整皮肤仍待移植。[原版 Fplay 源码](../../kolibrios/contrib/media/fplay) · [测试文档](TESTING.md#fplay-视频播放器)
+
+QEMU 验证了菜单和文件关联、RGB／MJPEG 画面、按时钟推进、暂停与跳转、损坏文件报错，并在 48 kHz 输出录音中检出了源自 AVI 的 32 kHz PCM 音调。Ventoy 镜像已重新打包并校验。
+
+## 279. Fplay 全屏和原版播放面板
+
+Fplay 保留原生窗口标题栏，播放面板使用原版的播放、暂停、停止、进度条和音量素材。按 Enter、鼠标中键或面板全屏按钮可切换全屏，Esc 先返回窗口。全屏按视频宽高比放大，使用逻辑屏幕扫描线接口提交完整画面。
+
+按住进度条可预览目标帧，拖出客户区时仍可定位到起点或终点。拖动期间暂停音频，松开后根据拖动前的播放状态恢复。停止按钮回到首帧，滚轮调节窗口模式下的音量。[原版播放面板源码](../../kolibrios/contrib/media/fplay/winlib/panel.c) · [测试文档](TESTING.md#fplay-视频播放器)
+
+QEMU 逐像素核对了播放图标、全屏画面和黑边、窗口恢复以及拖动时的预览帧，并复测了带音频的 AVI 播放。Ventoy 镜像已重打包并核对 Fplay 载荷。
+
+## 280. Fplay 的 AVI YUV 视频和 MP3 音轨
+
+AVI 播放器增加 YUY2、UYVY、I420／IYUV、YV12 和 NV12。打包及平面 YUV 按自顶向下的行顺序读取，并依照 BT.601 转换为桌面像素。AVI 的 MPEG Layer III 音轨复用原生 minimp3，允许音频帧跨越容器的数据块。跳转按 MPEG 帧索引定位，提前解码一小段以恢复解码器状态，再重采样到 48 kHz 输出。
+
+QEMU 验证了 UYVY、NV12、缺省标准 Huffman 表的 MJPEG、跨数据块的 MP3 及跳转后的声音。用 FFmpeg 生成的 UYVY／44.1 kHz MP3 AVI 也从 Run 打开，画面和录音频率均已核对。其他容器和视频编解码器仍待移植。[测试文档](TESTING.md#fplay-视频播放器)
+
+## 281. Fplay 的 QuickTime MOV
+
+Files 的 `.mov` 关联使用原生 Fplay。播放器可读取带常规采样表的自包含 MOV，按 `stts` 时间表播放和定位可变帧率视频，按 `stsc`、`stsz`、`stco` 或 `co64` 读取媒体样本。支持 JPEG、raw RGB 和 `2vuy` 视频，以及 PCM 和 MPEG Layer III 音轨。16 位大端 PCM 在播放时转换，单段音频编辑可跳过开头样本。
+
+此阶段的容器支持限于本地、未分片的媒体和单段编辑。[测试文档](TESTING.md#fplay-quicktime-mov)
+
+QEMU 的 MOV 与 AVI 专项均通过。另从 Run 播放了 FFmpeg 生成的 fast-start MOV，核对了 MJPEG 画面和 32 kHz 大端 PCM 的输出音调。Ventoy 镜像已重建并通过载荷校验。
+
+## 282. Fplay 的 H.264 Baseline MP4 和 MOV
+
+Files 的 `.mp4` 关联使用原生 Fplay。播放器从 `avcC` 读取参数集和 NAL 单元长度，调用 x86-64 h264bsd 解码 I 帧和 P 帧，并按参数集的可见区域裁剪宏块边缘。跳转使用 `stss` 同步样本表定位关键帧，再向前解码到目标帧。解码内存随影片关闭释放。
+
+H.264 支持 Baseline、逐行 4:2:0 和最大 2048 × 2048 的编码画面。Main、High、AAC、分片容器及多段编辑待补齐。[h264bsd 来源与许可证](../user/fplay/h264bsd/UPSTREAM.md) · [测试文档](TESTING.md#fplay-h264-baseline)
+
+QEMU 通过 H.264 MP4、H.264 MOV 及原 AVI/MOV 专项。更新后的 Ventoy 镜像通过 EFI 分区和桌面载荷校验。
+
+## 283. Fplay 的 MPEG-4 AAC-LC 音轨
+
+MP4/MOV 可播放 MPEG-4 AAC-LC 的单声道和立体声音轨。Fplay 从 `esds` 读取 AudioSpecificConfig，并按 `stsc`、`stsz` 和 `stts` 分别读取和定位访问单元。定点 FAAD2 解码后的 PCM 沿用已有的 48 kHz 输出队列、音量控制和媒体编辑。跳转时重新初始化解码状态，并从目标前两个访问单元预解码以恢复重叠缓冲。
+
+解码调用使用独立的 64 KiB 用户栈，容纳 FAAD2 的变换临时缓冲区。汇编生成器保留 Clang `.zero` 指令的显式填充值，使 Huffman 表在生成的 x86-64 应用中保持原始字节布局。
+
+此阶段支持每访问单元 1024 个样本、最后一单元可缩短的 AAC-LC。HE-AAC、960 样本帧和多声道仍待补齐。[FAAD2 来源与许可证](../user/fplay/faad2/UPSTREAM.md) · [测试文档](TESTING.md#fplay-h264-baseline)
+
+QEMU 验证了 MP4 单声道和 MOV 立体声 AAC-LC 的播放及跳转后音频，AVI 与既有 MOV 专项通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 284. Fplay 的 HE-AAC 与 960 样本 AAC-LC
+
+MP4/MOV 通过 AudioSpecificConfig 区分 AAC-LC、HE-AAC v1 和带参数立体声的 HE-AAC v2。容器媒体时钟、AAC 核心采样率和输出 PCM 采样率分别处理。Fplay 按配置和样本表读取每帧 960、1024、1920 或 2048 个输出样本，单段编辑仍可修剪编码器延迟或结尾填充。
+
+定点 FAAD2 复原 SBR 高频和参数立体声。HE-AAC 双倍采样率音轨跳转时最多预解码 24 个访问单元，为重建滤波器和立体声状态留出时间。解码调用使用独立的 160 KiB 用户栈，以容纳参数立体声的变换缓冲。多声道、AAC-LD 和 xHE-AAC 仍待移植。[测试文档](TESTING.md#fplay-h264-baseline)
+
+QEMU 验证了 HE-AAC v1/v2 的 MP4 播放和跳转、v2 左右声道电平差异，以及 960 和 1024 样本 AAC-LC。原 AVI 与 MOV 专项通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 285. Fplay 的多声道 AAC
+
+Fplay 从 MPEG-4 声道配置或 Program Config Element 读取最多八个源声道，并使用 FAAD2 返回的声道位置混成立体声。前置左右声道保留各自方向，中置进入两侧，侧环绕和后环绕进入相应一侧。混音按权重和统一留出余量，LFE 权重为零，再沿用系统的 48 kHz 双声道队列、音量和跳转行为。原版 Fplay 也通过 libswresample 将多声道解码结果转换成双声道。[原版音频输出](../../kolibrios/contrib/media/fplay/audio.c) · [测试文档](TESTING.md#fplay-h264-baseline)
+
+PCE 的位置表按编码元素顺序生成，支持前置左右声道对排在中置之前的排列。FFmpeg 生成的 5.1 PCE 将低频单声道写为侧组的单个元素，原生解码按这类布局还原低频位置。[FFmpeg AAC 编码器源码](https://github.com/FFmpeg/FFmpeg/blob/n8.0.1/libavcodec/aacenc.c#L174)
+
+QEMU 回放验证了 5.1 PCE 和 7.1 编号配置的中置分配、LFE 抑制和跳转后的左右环绕路由。更新后的 Ventoy 镜像通过载荷校验。
+
+## 286. Fplay 的分片 MP4
+
+Fplay 从本地文件的 `moov` 读取轨道、原有采样表和 `trex` 默认值，再将各 `moof` 中的 `tfhd`、`tfdt` 和 `trun` 合入原有视频及音频索引。支持相对 `moof`、绝对文件位置以及继承前轨末尾的寻址。每个分片分别核对媒体区边界，H.264 跳转按分片样本同步标志重新解码。
+
+此阶段支持同一文件内的初始化区和媒体区、连续解码时间以及单段编辑。独立媒体段、加密、分片内重排序和跨分片解码时间缺口仍待移植。[ISO BMFF 分片寻址说明](https://www.w3.org/TR/mse-byte-stream-format-isobmff/#media-segments) · [测试文档](TESTING.md#fplay-分片-mp4)
+
+QEMU 验证了 48 段相对寻址 MP4、绝对寻址 MP4、混合采样表文件及非法偏移。另用含 32 kHz 大端 PCM 的分片 MOV 核对播放和跳转。更新后的 Ventoy 镜像通过载荷校验。
+
+## 287. 原生文件系统长路径
+
+普通运行版的原生文件路径缓冲扩到 4096 字节，包含结尾的 NUL，与原版文件系统接口的路径预算一致。FAT32 单个名称仍按 VFAT 限制为 255 个 UTF-16 单元。系统调用 13 的子操作 105 提供 1024 字节的 UTF-8 目录记录，Files 和 Shell 通过该入口读取完整名称。原有的短目录记录及 256 字节 UTF-8 记录继续使用各自的 ABI。
+
+Files 和 Shell 的导航、复制、移动和预览路径缓冲随之扩展。使用旧消息接口的文件选择对话框仍按 127 字节路径返回，虚拟磁盘的旧路径查询也沿用固定 128 字节输出。[原版文件系统入口](../../kolibrios/kernel/trunk/fs/fs_lfn.inc) · [测试文档](TESTING.md#原生文件系统长路径)
+
+QEMU 核对了 4095 字节路径的创建、改名和读回、跨用户页读取、超长路径拒绝，以及新旧目录记录对同一 VFAT 文件的读取。Files 预览、Shell 文件操作和 ISO 虚拟盘专项通过。Ventoy 镜像已重建并通过载荷校验。
+
+## 288. Run 启动错误和长路径
+
+Run 发起启动请求后，内核会为缺失的程序返回 `ENOENT`。此前下一次空键盘读取会清除提示。现在程序会保留提示，直到用户实际修改命令或重新提交。方向键移动光标以及无关按键也会保留提示。
+
+Run 的可执行文件路径上限扩到 4095 字节，与原生文件系统一致。QEMU 通过桌面菜单核对了缺失程序提示、按键后的提示保留和有效应用的启动。长路径探针也确认 Run 可以启动位于 4095 字节 FAT32 路径上的原生程序。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#原生文件系统长路径)
+
+原生 ABI 探针改用短参数程序验证参数长度限制，并把非法事件位移到横向滚轮事件之后。4 核 QEMU 的原生 ABI 检查通过。
+
+## 289. 原生文件选择器的长路径返回
+
+APP+ 和 Fplay 的文件选择流程通过原生进程管道接收 Files 返回的 UTF-8 路径。调用进程创建管道并将写端转交给 Files。Files 一次写入完整路径及结尾的 NUL，调用者通过管道结束识别取消。管道容纳 4095 字节路径和结尾的 NUL。两款应用的直接启动参数也接受整个参数页。仍使用旧消息协议的应用接收最多 127 字节路径。
+
+长路径探针从 Files 选择 756 字节 UTF-8 路径的 VFAT 文件，并逐字节核对调用者收到的路径。QEMU 验证了 Fplay 取消选择后重开并播放文件、APP+ 选择目录并通过两个系统目录别名启动程序，以及旧消息模式下的 RTF Reader。APP+ 的测试镜像会按场景移除主盘自带的发行目录，覆盖手动绑定和从第二块盘发现目录两条路径。Ventoy 镜像通过载荷校验。[测试文档](TESTING.md#原生文件系统长路径)
+
+## 290. Shell 的长路径规范化
+
+Shell 在默认卷上直接使用绝对路径，给文件系统保留完整的 4095 字节路径预算。相对路径沿用当前目录的寻址方式。显式卷号和系统目录别名保留各自的寻址方式。提示符继续显示默认卷号，`pwd` 输出可以直接用作参数的实际路径。
+
+QEMU 验证了 4095 字节绝对路径和显式卷路径的复制、深目录内通过 `..` 访问上一级、相对路径启动原生程序和超长路径拒绝。常规 Shell 回归覆盖文件命令、脚本和进程生命周期。无 VirtIO 的 RAM 磁盘启动测试也验证了 `/rd` 设备目录和分区访问。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#原生文件系统长路径)
+
+## 291. 临时盘、镜像盘和光盘的卷根路径
+
+文件系统接受有无末尾斜杠的 `/tmpN`、`/vdN`、`/vdN/P`、`/cdN` 和 `/srN`。镜像盘的设备名指向第一个分区，分区号可以显式指定。IDE 和 SATA 光盘的 `/1` 指向同一光盘根目录。Shell 从显式选择的物理卷切换到这些路径时，仍按全局设备别名解析。
+
+QEMU 验证了 Shell 从镜像盘两个分区复制文件、从已选择的数字卷进入 IDE 和 SATA 光盘，以及介质更换后的重新挂载。4 核原生 ABI 探针确认无末尾斜杠的临时盘路径在挂载时返回目录，卸载后返回找不到。Ventoy 镜像通过载荷校验。[测试文档](TESTING.md#临时盘镜像盘和光盘路径)
+
+## 292. 原生 PasswordGen
+
+PasswordGen v0.2 已移植到原生 x86-64，可从 APP+ 或 Run 启动。保留 1 至 253 字符的长度设置、大小写字母、数字和符号选择，以及编辑结果和复制到剪贴板。生成时先检测 CPU 的 `RDRAND` 能力，检查每次取样的返回标志，并用拒绝采样消除字母表映射的取模偏差。CPU 未提供该指令或连续取样失败时，应用显示错误。[原版源码](../../kolibrios/programs/other/PasswordGen/passwordgen.c) · [Intel 指令指南](https://www.intel.com/content/www/us/en/developer/articles/guide/intel-digital-random-number-generator-drng-software-implementation-guide.html)
+
+两种 QEMU CPU 配置分别验证了 APP+ 启动、字符集与长度限制、剪贴板文本长度为 253 字节，以及 CPU 随机数功能缺失时的提示。更新后的 Ventoy 镜像通过载荷校验。[测试文档](TESTING.md#passwordgen)
+
+## 293. 原生 TinyBasic 和 Terminal 程序模式
+
+原版 TinyBasic 的 IL 解释器及内置 IL 以原生 x86-64 编译。APP+ 和 Run 可以启动交互控制台。`-i` 可以读取 BASIC 输入文件，`-b` 可以选用外部 IL 文本清单，`-o` 可以把会话记录写到 FAT32。输入支持 CRLF 和结尾没有换行的脚本。解释器限制 IL 清单大小，并检查对 64 KiB 虚拟内存的索引。交互时用 Ctrl+D 正常结束并提交会话记录。[原版解释器](../../kolibrios/programs/develop/tinybasic/TinyBasic.c)
+
+Terminal 增加 `--exec <程序路径> [参数]` 模式，可以给原生程序附加控制台，带空格的程序路径可加引号。程序退出后，Enter 使用原有参数再启动一次。QEMU 验证了标准脚本、外部 IL 和会话记录，也通过了默认 Shell、COM2 串口和电源操作回归。Ventoy 镜像通过载荷校验。[测试文档](TESTING.md#tinybasic)
+
+## 294. DEC 21040 和 21041
+
+DEC 21040 和 21041 接入原生 Tulip 驱动，使用现有的 32 位 DMA 描述符。21040 通过字节 PROM 获取网卡地址，21041 根据兼容模式选择字节 PROM 或串行 EEPROM。串行读取也用于 21143，识别 6 位和 8 位字地址，并处理早期板卡的重复 MAC 布局。21040 和 21041 配置 10BASE-T，通过各自的 SIA 状态检测载波。驱动在描述符准备完毕后启用总线主控。[原版驱动](../../kolibrios/drivers/ethernet/dec21x4x.asm) · [Linux Tulip 驱动](https://kernel.googlesource.com/pub/scm/linux/kernel/git/history/history/%2B/refs/tags/2.3.36pre2/drivers/net/tulip.c)
+
+QEMU 的原生 21143 通过收发、桌面 Ping、DNS 和 TFTP 回归。21040 和 21041 的四种启动路径通过寄存器夹具和 Tulip DMA 验证，覆盖网卡名称和连续近 MTU 帧。实体板卡与 BNC／AUI 介质仍待验证。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md)
+
+## 295. DEC 21140 的板载介质配置
+
+DEC 21140 接入 Tulip DMA 收发。驱动读取 SROM 介质表，校验各记录长度，并按板卡配置写入 GPIO 方向、PHY 复位和初始化序列。MII 路径通过 Clause 22 选择响应的 PHY，结合板卡声明与 PHY 能力配置自动协商。链路状态轮询会根据协商结果更新 MAC 的双工与发送门限。固定 10BASE-T 和 100BASE-TX 配置使用 SROM 提供的 GPIO 状态和链路检测位。[原版驱动](../../kolibrios/drivers/ethernet/dec21x4x.asm) · [Linux Tulip 介质初始化](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/dec/tulip/media.c)
+
+固定 100BASE-TX 和 MII 两个 QEMU 夹具均通过桌面 Ping、网卡识别、ARP、ICMP 和连续近 MTU 帧验证。MII 夹具检查第二个响应的 PHY 以及协商后 MAC 的 100 Mbps 全双工配置。21040／21041 的四个夹具及原生 QEMU 21143 回归通过。Ventoy 镜像已重建并通过载荷校验，实体板卡有待验证。[测试文档](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 296. DEC 21142／21143 的外置 PHY
+
+同一 Tulip 驱动解析 21142／21143 的 3 型 SROM 介质记录，经 CSR15 高 16 位按顺序写入板级复位和初始化序列，再通过 Clause 22 选择外置 PHY 并跟踪链路速率和双工。没有介质表时可探测标准外置 PHY。QEMU Tulip 的 MDIO 模型会提前移出响应首位，驱动用 PCI 子系统 ID 和 PHY 寄存器特征识别该模型，再校正后续读取。[Linux Tulip 的介质配置](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/dec/tulip/media.c) · [QEMU Tulip 的 MDIO 模型](https://raw.githubusercontent.com/qemu/qemu/master/hw/net/tulip.c)
+
+原生 QEMU 21143 通过桌面 Ping、DNS、TFTP、网络设置和连续近 MTU 帧验证。包含 21143 CSR15 初始化在内的七个 Tulip 夹具均通过。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 297. DEC 21142／21143 的固定 SIA 和 SYM 介质
+
+21142／21143 可以按 SROM 的 2 型记录配置 10BASE-T、BNC 或 AUI。显式 SIA 参数覆盖芯片的默认值。21143 的 4 型记录提供 100 Mb/s SYM 媒体设置、双工和板载链路信号的极性。5 型记录的板级复位在选择介质前执行。固定双绞线可从 SIA 链路位读取状态，有板载活动信号的 SYM 介质从 CSR15 读取状态。[Intel 21X4 SROM 格式](https://bitsavers.trailing-edge.com/components/intel/ethernet/21X4_Serial_ROM_Format_199903.pdf) · [DEC 21143 寄存器参考](https://manualzz.com/doc/37144430/digital-equipment-21143-reference-manual)
+
+三个新增夹具检查显式 10BASE-T、默认 BNC、板级复位后的活动低 SYM 链路，均通过桌面 Ping 和描述符 DMA 验证。其他七个 Tulip 夹具和原生 QEMU 21143 回归通过。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 298. DEC 21142／21143 内置 NWay
+
+驱动为 SROM 自动介质模式收集板卡声明的铜缆能力。外置 MII 可用时优先使用外置 PHY，否则启动内置 NWay。协商后按双方能力选择速率和双工，切换时先停止 DMA 引擎，再沿用原有描述符环。链路断开会重新协商，传统 10BASE-T 可通过链路脉冲选为半双工，超时后可探测板卡支持的固定 100BASE-TX 半双工。显式固定介质仍按 SROM 选择。BNC、AUI、光纤之间的动态自动切换和实体板卡验证仍待完成。[DEC 21143 寄存器参考](https://manualzz.com/doc/37144430/digital-equipment-21143-reference-manual) · [Linux NWay 实现](https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/dec/tulip/21142.c)
+
+QEMU 寄存器夹具依次验证 100 Mbps 全双工协商、断链后检测旧式 10BASE-T 半双工、协商超时后检测固定 100BASE-TX 半双工。随后通过桌面 Ping、ARP、ICMP 和连续近 MTU 帧。其余十个 Tulip 夹具和原生 QEMU 21143 回归通过，Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 299. WebView 源文件编辑和快捷键
+
+F2 和菜单里的 Edit source 可从 WebView 启动原生 CEdit。浏览本地文件时直接打开该文件。浏览 HTTP 页面时，将完整响应正文按原始字节存到 FAT32 的 `/TMP/WV-*.HTM`，每次创建独立副本，同名文件保留。F11 切换当前浏览器窗口的图片显示，重新加载当前页面。隐藏时仍显示替代文本，并跳过图片读取、解码和 HTTP 请求。Ctrl+N 打开新浏览器窗口，Ctrl+J 打开下载管理器。[原版 WebView 快捷键和源文件编辑](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/WebView.c)
+
+QEMU 验证了本地源文件、两份 HTTP 源文件副本、图片请求开关、新窗口和下载管理器。WebView、CEdit 和 Downloader 定向回归通过，Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 300. WebView 浏览历史
+
+Ctrl+H 和主菜单的 History 打开当前标签页的 `WebView:history`，按访问顺序列出历史地址，过滤历史页自身。地址中的 HTML 特殊字符会安全显示，点击、复制及在新标签页打开时使用完整原地址。历史页可通过前进和后退重访。Shift+Tab 切到上一个标签页，Ctrl+方向键左右对应后退和前进。沿用每个标签页现有的八条导航记录。[原版 WebView 内部页面和快捷键](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/WebView.c)
+
+QEMU 验证了标签页历史隔离、访问内部主页、通过 Internet Shortcut 打开历史页，以及重访带长查询参数的 HTTP 页面。宿主服务器收到的地址与首次访问一致。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 301. WebView 打开 DOCX 文档
+
+WebView 可以通过地址栏和原生文件关联打开本地 DOCX。沿用原版读取 `word/document.xml` 的路径，经原生 Unz 校验并提取该成员，读取后清理专用临时目录。Unz 的 `-m` 参数限制单个成员的解包大小，WebView 使用与正文缓冲一致的 256 KiB 上限。正文显示段落、连续文本片段、换行和制表符。Ctrl+U 查看主 XML，F2 将 XML 副本交给 CEdit。Word 的图像、样式继承和完整页面布局有待移植。[原版 WebView 的 DOCX 入口](https://raw.githubusercontent.com/KolibriOS/kolibrios/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/WebView.c#L590-L600) · [WordprocessingML 文档结构](https://learn.microsoft.com/en-us/office/open-xml/word/structure-of-a-wordprocessingml-document)
+
+Unz 声明支持 4095 字节的原生启动参数，源和目标路径仍分别限制在 127 字节，足以从 WebView 传入带空格的文档路径和提取选项。QEMU 验证了两种 ZIP 压缩方式、原生文件关联、XML 副本字节一致、失败后临时目录清理。WebView、文件关联和 Unz 定向回归通过。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 302. WebView 的 DOCX 行内格式和表格
+
+WebView 读取 Word 正文中直接设置的粗体、斜体、下划线、删除线和 RGB 文字颜色，识别显式关闭格式的值，样式随文本片段结束而重置。段落支持左对齐、居中和右对齐。表格复用现有页面排版，按 `tblGrid` 的相对列宽分配空间，缺失网格时平分逻辑列。横向合并的单元格占据其所跨的网格列，后续单元格与相邻行对齐。[WordprocessingML 文档结构](https://learn.microsoft.com/en-us/office/open-xml/word/structure-of-a-wordprocessingml-document) · [WordprocessingML 表格与网格](https://learn.microsoft.com/en-us/office/open-xml/word/working-with-wordprocessingml-tables)
+
+QEMU 逐像素验证了直接格式、格式重置、段落右对齐、三列不等宽和横向合并。WebView 的 HTML 表格、DOCX 打开、图片、浏览历史和下载定向回归通过。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 303. WebView 的 DOCX 纵向合并
+
+DOCX 表格按逻辑列及横向跨度识别 `vMerge` 的起点和续接。续接单元格保留所在列的位置，其内容由合并起点提供。合并区域内的多行文字可占用后续行的高度，普通单元格的行距照常计算，合并结束后正文从区域底部继续。缺失起点或跨度不一致的续接按普通单元格显示，保留其中的内容。[WordprocessingML 的纵向合并](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.verticalmerge?view=openxml-3.0.1)
+
+QEMU 像素用例验证了横纵组合并、合并延伸到末行的情况，以及紧接表格的正文位置。WebView 定向回归通过，Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#webview-排版与纯文本)
+
+## 304. AHCI 的 FPDMA 读写和错误恢复
+
+AHCI 同时检查控制器和 SATA 盘的 NCQ 能力。在双方支持时用 READ／WRITE FPDMA QUEUED 传输，按 AHCI 规定先提交 PxSACT，再写 PxCI。数据就绪后才复用 DMA 缓冲区。现有同步块设备接口每端口使用一个 tag，普通 DMA 和 ATAPI 沿用各自路径。端口命令发生不可恢复的错误时，注销受影响的卷，通过 COMRESET 重新探测及挂载。已失败的写入由调用者决定是否重试。[Intel AHCI 1.3.1 §§5.4.1、5.6.4、6.2.2](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/serial-ata-ahci-spec-rev1-3-1.pdf)
+
+QEMU 验证了高位 LBA 的实际 NCQ 指令、普通 DMA 回退、越界命令错误后的重新挂载、冷启动和热插拔，以及 ATAPI 光驱回归。Ventoy 镜像已重建并通过载荷校验。多命令并发及实体控制器验证待完成。[测试文档](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 305. 原生 ScrV 和 FillScr
+
+ScrV 0.2 从 Run 读取 6912 字节的 ZX Spectrum 屏幕文件，或带 17 字节头的 6929 字节屏幕文件。沿用原版 256×192 的显示区域、调色板和 Esc 退出键。ScrV 和 KIV 共用屏幕行解码，ScrV 显示原版的静态相位，KIV 继续显示 FLASH 动画。[原版 ScrV](../../kolibrios/programs/media/scrv/scrv.asm)
+
+FillScr 接受逗号分隔的 RGB 三元组和 `rnd`。最多使用 36 个颜色，按原版取可组成的最大正方形，铺展到当前桌面。在 Run 输入 `fillscr` 或原版路径 `/sys/media/fillscr` 均可启动。背景在当前会话生效，无效参数保持现有背景。[原版 FillScr](../../kolibrios/programs/media/FillScr/fillscr.asm)
+
+QEMU 检查两种屏幕文件、无效长度、Esc、RGB 背景和随机背景。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#scrv-与-fillscr)
+
+## 306. 原生 FLI Player
+
+FLI Player v0.31 接入 Run 和 Files 的 `.fli`、`.flc` 文件关联。窗口保留路径输入和播放、暂停、停止按钮，播放区为 320×200，较大的 FLC 按比例缩放。按 Enter 开始播放，Esc 退出。播放器按帧读取 8 位索引动画，支持 6 位和 8 位调色板、BRUN、LC、SS2、COPY 和 BLACK 块，按 FLI 的 1/70 秒单位或 FLC 的毫秒单位计时。文件尺寸、帧和行的写入范围均在解码前检查。[原版播放器](../../kolibrios/programs/media/fliplayer/fliplayer.asm) · [Autodesk Animator 格式文档](https://files.mpoli.fi/unpacked/software/programm/general/fli.zip/flidoc.txt) · [FLC 扩展说明](https://steve.hollasch.net/cgindex/formats/fli.html)
+
+QEMU 验证了调色板与增量帧、暂停、停止、循环和损坏帧提示。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#fli-player)
+
+## 307. Intel 82542、82543GC 和 82544EI 光纤网卡
+
+接入原版 NetConfig 列出的三种千兆光纤型号 `8086:1000/1001/1009`。82542 使用早期的接收地址、散列表和收发队列寄存器布局，初始化时禁用 PCI Memory Write and Invalidate（MWI），在接收器复位期间写入地址过滤器。82544EI 通过 PCI I/O 窗口发出复位。三种型号均读取 Microwire EEPROM 的硬件地址，配置 1000BASE-X 全双工自动协商，并在收包长度中扣除 FCS。网络状态显示实际绑定的驱动和载波状态。[原版 NetConfig PCI 列表](../../kolibrios/programs/network/netcfg/drivers.inc) · [Linux Intel e1000 硬件驱动](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/intel/e1000/e1000_hw.c)
+
+QEMU 夹具复用 e1000 的 EEPROM 与描述符 DMA，覆盖三种早期初始化路径、ARP、Ping 和连续近 MTU 收发。夹具转接了 82542 的寄存器地址及 82544EI 的 I/O 复位写入。物理光学链路和其他原版 Intel PCI ID 仍待验证或移植。[测试文档](TESTING.md#intel-82542-82543gc-和-82544ei-光纤网卡)
+
+## 308. Intel 8254x 铜缆型号
+
+Intel 千兆驱动补齐 82540EM／EP 板载及低功耗版、82544EI／GC 板载版、82545GM 和 82546EB／GB 铜缆版的 11 个 PCI ID。较早型号通过 PCI I/O 窗口复位，82545GM 和 82546GB 通过 CTRL_DUP 复位。驱动通过 Microwire 读取 MAC，支持两种 EEPROM 地址宽度和访问仲裁。双口 82546 根据硬件功能号生成第二端口的地址。MDIC 配置 10／100 半双工与全双工及 1000BASE-T 全双工自协商，桌面通过链路状态显示断开和恢复。[原版 NetConfig PCI 列表](../../kolibrios/programs/network/netcfg/drivers.inc) · [Intel 8254x 开发手册](https://www.intel.com/content/dam/doc/manual/pci-pci-x-family-gbe-controllers-software-dev-manual.pdf) · [FreeBSD e1000 的 PCI 变体](https://github.com/freebsd/freebsd-src/blob/main/sys/dev/e1000/e1000_82540.c)
+
+验证分为原生 QEMU 82540EM、82544GC、82545EM 和四种变体夹具。夹具转发 I/O 和影子寄存器复位，复用模拟器的 Microwire、MDIC 与描述符 DMA。Ventoy 镜像已重建并校验载荷。实体 PHY、双口板卡及剩余原版 PCI ID 待验证或移植。[测试文档](TESTING.md#intel-8254x-铜缆网卡)
+
+## 309. Intel 82545／82546 光纤与内部 SerDes
+
+接入原版 NetConfig 列出的 82545EM、82546EB、82545GM、82546GB 光纤型号及 GM／GB 内部 SerDes 变体，共六个 PCI ID。EM／EB 通过 I/O 寄存器发出复位，GM／GB 使用 CTRL_DUP。驱动复用 Microwire 仲裁、双口 MAC 分配、地址过滤和普通描述符 DMA。GM／GB 的光纤路径调整 PHY 的 VCO 控制位并恢复原页，内部 SerDes 另从 EEPROM 读取输出幅度。PCS 使用 1000BASE-X 全双工自协商。[Intel 82545／82546 链路模式](https://www.intel.com/content/dam/doc/application-note/82545-82546-dynamically-changing-link-modes-appl-note.pdf) · [Linux e1000 光纤初始化](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/intel/e1000/e1000_hw.c)
+
+QEMU 夹具核对了 SerDes 幅度、VCO 的 MDIC 指令顺序和原页恢复，模拟复位寄存器及双口功能号。通过 QEMU 的 EEPROM 与 DMA 执行 ARP、桌面 Ping、持续近 MTU 收发及链路变化验证。原版 NetConfig 的 I8254X 项列出 39 个 PCI ID，现有原生驱动可识别其中 23 个。模拟器未覆盖实际光学信号和板级误码表现。[测试文档](TESTING.md#intel-8254x-光纤和-serdes-网卡)
+
+## 310. 原生库的可写数据、重定位与命名导出
+
+`K64LIB02` 把库的可执行前缀和可写数据按页分开。文件中未存储的数据尾部在装载时清零。装载器检查导出偏移、符号名和每个 64 位重定位位置，在内核暂存区将相对偏移转换为进程地址，然后映射代码和数据。代码页可读和执行，数据页可读写并禁止执行。进程系统调用 10 的子功能 29 可按区分大小写的符号名查找导出。旧版 `K64LIB01` 及按序号查找的 ABI 继续可用。[原生库格式](../user/common/library.inc) · [原版库装载器](../../kolibrios/kernel/trunk/core/dll.inc)
+
+每进程仍可同时装载四份模块，每份映射包含最多 16 KiB 的代码、数据和零填充区。QEMU 探针覆盖同一库的两份独立实例、跨进程的数据隔离、卸载后地址复用与清零、非法重定位、过期句柄及代码与数据页权限。进程间共享代码页见第 311 节，模块间自动导入见第 312 节。[测试文档](TESTING.md#qemu-原生程序和可写-fat32)
+
+## 311. 跨进程共享原生库代码页
+
+`K64LIB01` 和 `K64LIB02` 的只读可执行页可在不同进程及不同装载地址之间复用。内核在重定位和页尾清零后按页计算哈希，再逐字节确认内容相同才复用物理页。重定位后字节发生变化的代码页保留独立映射，可写数据与零初始化数据继续由各库实例独占。卸载、进程退出和装载回滚都会释放引用，最后一个引用释放后归还物理页。进程的私有内存统计排除由库缓存管理的只读页。
+
+4 核 QEMU 用例读取两个进程的页表，比较不同槽位下的物理页及权限，并验证其中一个进程卸载、退出后另一进程仍能调用库函数。[测试文档](TESTING.md#qemu-原生程序和可写-fat32)
+
+## 312. 原生库的依赖装载和符号导入
+
+`K64LIB03` 可以声明依赖库的绝对路径，以及需要写入模块的命名导出地址。装载器递归解析依赖，在同一次打开中按路径复用已装载的模块，并在创建最终页映射前填入导入地址。循环依赖、缺失符号或槽位不足会中止本次打开并回收已装载的依赖。应用通过原有的打开、解析和关闭接口管理根库。关闭根库会释放本次打开的依赖，分别打开的根库拥有独立的可写数据。依赖计入每进程四个库槽位。[原生库格式](../user/common/library.inc)
+
+4 核 QEMU 探针用两个分支共享一个底层库的调用结果验证依赖复用，并覆盖循环拒绝、缺失符号后的槽位回收、超过库槽位容量、按名称和序号解析以及关闭后重新装载。[测试文档](TESTING.md#qemu-原生程序和可写-fat32)
+
+## 313. 原生可执行文件的启动时导入
+
+`K64APP01` 新增可选导入表，程序入口执行前复用原生库装载器解析依赖及命名符号。导入表及字符串放在映像第一页，导入地址可写入映像中任意已初始化且对齐的零值槽。`K64LIB03` 还可导出初始化数据和 BSS 符号。程序退出或启动失败时统一释放进程持有的库，未启用导入表的程序仍使用原有 24 字节头。[可执行文件格式](../user/common/process.inc) · [库格式](../user/common/library.inc) · [原版依赖装载器](../../kolibrios/programs/develop/libraries/dll/dll.asm)
+
+4 核 QEMU 验证了位于映像第二页的函数和 BSS 导入槽、重新启动时 BSS 清零，以及启动前返回缺失符号和非法导入槽错误。原生程序探针及跨进程共享代码页专项均通过。[测试文档](TESTING.md#qemu-原生程序和可写-fat32)
+
+## 314. 原生 libunicode 与桌面程序导入
+
+桌面镜像新增 `/LIB/UNICODE.K64`，通过 64 位 ABI 提供原版的码点计数、字素计数和单字符有效性检查，并增加整段 UTF-8 校验。字素计数沿用原版对组合附加符和零宽连接符的规则。MyKey 导入旧快捷键配置和 WebView 检测未声明编码的文档时，均调用启动时导入的 `utf8.validate`。[原版 libunicode](../../kolibrios/programs/develop/libraries/libunicode/libunicode.asm) · [原生实现](../user/libunicode/libunicode.asm)
+
+4 核 QEMU 原生探针核对了四个导出。MyKey 的导入用例覆盖 UTF-8 与 CP866 的显示和落盘。WebView 的本地与 HTTP 浏览用例通过，涵盖自动编码识别、手动切换和文档导航。Ventoy 镜像已重建并通过载荷校验。[测试文档](TESTING.md#qemu-原生程序和可写-fat32)
+
+## 315. Intel 82543GC 铜缆网卡
+
+接入原版 NetConfig 列出的 `8086:1004`。驱动通过 MMIO 复位 MAC，通过 Microwire 读取硬件地址，并用 GPIO 复位和控制外置 Marvell M88E1000 PHY。线缆接入后，驱动按 PHY 协商出的速率和双工设置 MAC。收发沿用传统描述符，接收时由软件扣除 FCS。原版 NetConfig 列出的 39 个 I8254X PCI ID 中，已有 24 个接入原生驱动。[原版 PCI 列表](../../kolibrios/programs/network/netcfg/drivers.inc) · [Intel e1000 驱动中的 82543 实现](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/intel/e1000/e1000_hw.c)
+
+QEMU 夹具从 GPIO 时钟边沿和数据方向解码 Clause 22 帧，并用模拟网卡执行 Microwire 和描述符 DMA。用例覆盖 ARP、Ping、持续近 MTU 流量和载波恢复。实体板卡的 PHY 时序和协商仍待真机验证。[测试文档](TESTING.md#intel-8254x-铜缆网卡)
+
+## 316. Intel 82541 IGP 铜缆网卡
+
+接入原版 NetConfig 列出的 82541EI、ER、GI、PI 及移动和板载变体，共七个 PCI ID。驱动用 PCI I/O 复位 MAC，从 EEPROM 自动装载的 RAL0／RAH0 取站点地址，通过 MDIC 分页校准 IGP PHY。早期 PHY 使用固定 MDI，第二版启用自动 MDI／MDIX。收发复用传统描述符，链路状态由 MAC 报告。原版 I8254X 清单中的 39 个 PCI ID 已接入 31 个。[8254x 开发手册](https://www.intel.com/content/dam/doc/manual/pci-pci-x-family-gbe-controllers-software-dev-manual.pdf) · [Intel e1000 的 IGP 初始化](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/intel/e1000/e1000_hw.c)
+
+QEMU 分别用早期 82541EI 和第二版 82541GI 夹具检查分页访问、校准和恢复 PHY 发射，再经模拟网卡验证收发。实体板卡的 PHY 校准、长线缆协商及不同供电状态仍需真机验证。[测试文档](TESTING.md#intel-8254x-铜缆网卡)
+
+## 317. Intel 82547EI／GI 铜缆网卡
+
+接入 82547EI、EI Mobile 和 GI 的三个 PCI ID，原版 NetConfig 的 I8254X 清单已有 34／39 个接入。驱动通过 MMIO 复位 MAC，按 30 KiB 接收和 10 KiB 发送分配片上缓冲。EI 使用早期 IGP 校准，按备用熔丝状态决定是否应用软件模拟熔丝修正。早期型号在半双工发送可能跨越 FIFO 边界的大帧时，会保留原帧并等待描述符和 FIFO 排空，复位 FIFO 指针后再提交。GI 使用第二版 IGP 初始化。[8254x 开发手册](https://www.intel.com/content/dam/doc/manual/pci-pci-x-family-gbe-controllers-software-dev-manual.pdf) · [Intel e1000 FIFO 规避实现](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/intel/e1000/e1000_main.c)
+
+QEMU 的 EI 夹具验证了模拟熔丝修正，以及半双工跨界时暂缓提交并完整发送原帧。EI 和 GI 夹具均验证 ARP、Ping、近 MTU 数据和载波恢复。实体半双工 FIFO 与 PHY 协商待真机验证。[测试文档](TESTING.md#intel-8254x-铜缆网卡)
+
+## 318. Intel 8254x 铜缆变体与 82544 PCI-X 发送
+
+按原版 NetConfig 清单接入 82540EM（`100a`）、82546GB（`105b`）以及 82544EI／GC 的 MAC 默认 ID（`1107`、`1112`）。82546GB 复用 CTRL_DUP 复位与双端口 MAC 地址分配。82544 铜缆和光纤型号在 PCI-X 模式下按帧长选择 DMA 缓冲起点，使最后一个字节落在奇数 DWORD，规避 82544 的发送勘误。原版清单已有 38／39 个 ID 接入，I218-V（`15a1`）仍待移植。[原版 PCI 列表](../../kolibrios/programs/network/netcfg/drivers.inc) · [8254x 开发手册](https://www.intel.com/content/dam/doc/manual/pci-pci-x-family-gbe-controllers-software-dev-manual.pdf#page=108) · [Intel e1000 的 PCI-X 发送规避](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/intel/e1000/e1000_main.c)
+
+四个 ID 使用 QEMU 夹具验证。82546GB 夹具模拟第二功能号并检查其 MAC 和载波。82544 用例模拟 PCI-X 状态，逐帧核对 DMA 的末字节位置，并实际收发变长近 MTU 帧。PCI-X 总线和实体板卡仍待真机验证。[测试文档](TESTING.md#intel-8254x-铜缆网卡)
+
+## 319. Intel I218-V (2) PCH 铜缆网卡
+
+接入原版 NetConfig I8254X 清单的最后一个 PCI ID `8086:15a1`。D0 初始化用 PCH 软件信号量协调 PHY 访问，复位 MAC，继续使用固件提供的站点地址和板级校准，支持 PHY 从 SMBus 恢复。设备通过 I218 的分页 MDIO 配置 MDI／MDIX 和 10／100／1000 自协商，并复用原有 Intel 描述符收发。Network status 显示实际驱动型号。原版清单的 39 个 ID 现均有对应驱动入口。[原版 PCI 列表](../../kolibrios/programs/network/netcfg/drivers.inc) · [Linux e1000e 的 PCH 初始化](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/intel/e1000e/ich8lan.c)
+
+两个 QEMU 夹具验证 D0、SMBus 恢复、ARP、Ping、持续近 MTU 流量和载波切换，已加入 CI。实体 PCH 的 PHY 供电时序和管理固件共用待验证。PCH Flash 启动回退见第 320 节。[测试文档](TESTING.md#intel-8254x-铜缆网卡)
+
+## 320. I218-V 的 PCH Flash 启动回退
+
+I218-V 在固件装载的站点地址不可用时，可通过 PCI BAR1 的硬件序列器读取 GbE Flash。驱动检查两个 bank 的签名和基础区校验和，从有效 bank 读取 MAC。硬件启用软件 PHY 配置时，驱动按 bank 边界读取并暂存板级配置表，持有 PHY 信号量时应用分页寄存器设置。固件持有管理功能时继续使用固件配置。Flash 访问仅发出读周期。PHY 和 NVM 底层错误经进位标志传给初始化，失败时释放信号量与临时 Flash 映射。[Linux e1000e 的 PCH Flash 实现](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/intel/e1000e/ich8lan.c)
+
+QEMU 夹具模拟首 bank 校验失败、第二 bank 读错误后重试，以及回放板级 PHY 配置。用例以恢复的 MAC 发送和接收流量。实体板卡的 Flash 布局和板级配置仍待真机验证。[测试文档](TESTING.md#intel-8254x-铜缆网卡)
+
 ## 当前对标概况
 
 移植目标是用原生 x86-64 实现原版 KolibriOS 的应用行为、系统能力和硬件覆盖。用户态程序和系统组件使用 64 位 ABI。原版 32 位可执行文件及 32 位运行环境不在兼容范围内。
 
-普通桌面镜像打包了 129 个原生 x86-64 程序。按英文桌面生成的目录计数，15 个菜单页包含 14 个进入子菜单的条目和 102 个末级条目，其中 82 个末级条目已路由到原生程序。去掉 64 位版增设的 CHIP-8，原版菜单覆盖 81/101，其中 2D Demos 为 11/11，3D 菜单为 7/7。在 36 个桌面快捷方式中，34 个已有路由。Game Center 的 56 个原版条目中有 28 个能启动对应游戏。文件管理器等入口会共享实现。应用行为、界面和硬件覆盖需分别验收。
+普通桌面镜像打包了 157 个原生 x86-64 程序。按英文桌面生成的目录计数，15 个菜单页包含 14 个进入子菜单的条目和 102 个末级条目，其中 89 个末级条目已路由到原生程序。去掉 64 位版增设的 CHIP-8，原版菜单覆盖 88/101，其中 2D Demos 为 11/11，3D 菜单为 7/7。在 36 个桌面快捷方式中，34 个已有路由。Game Center 的 56 个原版条目中有 28 个能启动对应游戏。文件管理器等入口会共享实现。应用行为、界面和硬件覆盖需分别验收。
 
 - 桌面具备原版英文入口布局、窗口管理、文件编辑和终端。窗口皮肤、许多快捷方式和应用仍待逐项对照。
 - 应用差距包括 WebView 的完整排版、NetSurf、多媒体播放器、更多图像格式、7z 与其他归档功能、开发工具及大量游戏和演示。
 - 内核已有原生进程、线程、进程间管道、程序与位置无关库装载、可写 FAT32 与 IPv4 基础网络。原版的更多磁盘控制器、更多网络服务和协议特性、显卡与声卡驱动、USB 外设及驱动装卸机制仍待移植。
+
+## 321. 原生 EXT 数据卷
+
+64 位内核可只读挂载整盘 EXT、MBR 0x83 主分区和逻辑分区，以及 GPT Linux Filesystem Data 分区。Files 和 Shell 可按区分大小写的路径浏览、打开文件，并将普通文件复制到 FAT32。内核支持 1、2、4 KiB 块、直接和多级间接块、EXT4 extent 树和稀疏文件。HDD Info 显示 EXT 卷的起始 LBA 和块大小。需要重放日志的卷会在探测时跳过。[EXT 磁盘格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/index.html)
+
+本阶段验证 EXT2 和常见 EXT4 磁盘布局。[测试命令](TESTING.md#ext-数据卷)
+
+## 322. EXT 符号链接与目录复制
+
+原生路径解析会跟随 inode 内联和数据块中的符号链接。绝对目标从同一 EXT 卷的根目录查找，相对目标从链接所在目录查找，路径末尾尚未处理的部分会继续解析。内核限制每次查找最多跟随 40 个链接。目录枚举保留链接属性，Files 可以进入指向目录的链接。[EXT inode 块格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/ifork.html)
+
+EXT 与 ISO9660 共用只读目录树复制逻辑。复制到 FAT32 时展开链接目标并保留原链接在目录中的名称。遇到失效链接、目录循环或复制错误时撤销本次创建的目标目录树。EXT 日志重放仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 323. EXT 元数据校验
+
+读取带 `metadata_csum` 的卷时，内核验证超级块、块组描述符、inode、外部 extent 节点、目录叶块及 HTree 索引块。支持用卷 UUID 派生 CRC32C 种子、使用超级块保存的种子，以及旧式 `gdt_csum` 块组描述符的 CRC16。损坏的挂载元数据会阻止挂载，后续读取遇到校验错误会返回 I/O 错误。[EXT4 校验格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/checksums.html)
+
+目录查找仍按块枚举 HTree 的叶节点。位图和扩展属性尚未进入读取路径，日志重放和写入仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 324. EXT 文件属性和链接目标读取
+
+原生 `SYS_MUTATE` 操作 19 读取最后一个符号链接存储的目标字符串，路径前面的链接照常解析。调用返回实际复制的字节数，非空缓冲区总会留一个字节写入 NUL。Shell 的 `readlink PATH` 通过该接口读取目标，包括目标已经不存在的链接。
+
+Files 属性窗口读取 EXT 文件的最后访问日期、修改时间和 inode 中存在的创建时间。原生 `STAT` 与扩展目录记录也返回修改时间。时间按 UTC 转换为现有的 FAT 打包格式，超出其表示范围的时间显示为未知。带扩展时间字段的 inode 可以表示 2038 年以后的日期。[EXT inode 时间字段](https://www.kernel.org/doc/html/latest/filesystems/ext4/inodes.html)
+
+此阶段的 EXT 修改操作在系统调用入口拒绝。[测试命令](TESTING.md#ext-数据卷)
+
+## 325. EXT 已分配数据块的原位写入
+
+原生 `MUTATE_WRITE_AT` 可以覆盖干净、无日志、可写介质上的 EXT 普通文件。写入前先验证整个请求范围，遇到文件尾、空洞或未初始化的 extent 会在写入任何字节前返回错误。RTC 可读时，成功写入会更新 inode 时间和相应的元数据校验值。设备写入失败时，接口返回已写入的字节数。[EXT4 超级块状态和特性](https://www.kernel.org/doc/html/latest/filesystems/ext4/super.html)
+
+Hex editor 用 F2 保存已经打开的等长文件时，可以通过原位写入保存发生变化的字节区间。带日志的卷、标记为只读的卷以及受 inode 标志保护的文件继续拒绝写入。创建、删除、重命名、扩容、空洞分配和日志重放仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 326. EXT 稀疏扩容与文件长度更新
+
+原生 `MUTATE_RESIZE_FILE` 在可写的 EXT 卷上支持稀疏扩容。内核跳过空洞和未初始化的 extent，清零扩容区间内已初始化的块，再一次写入 inode 的长度、时间和校验字段。EXT 文件格式允许时可扩容至 4 GiB 以上。缩短文件时，若被裁掉的范围只含空洞，可以更新长度。需要释放块的缩短请求仍会被拒绝。[EXT4 inode 与块映射](https://www.kernel.org/doc/html/latest/filesystems/ext4/ifork.html)
+
+`MUTATE_WRITE_AT` 可在请求范围已经映射的情况下跨原文件尾写入。内核清零写入起点与原文件尾之间的间隔，成功写完后发布新长度。活动文件句柄会同步新长度并保留当前位置。这一阶段处理文件长度和已分配的数据块。[测试命令](TESTING.md#ext-数据卷)
+
+## 327. EXT 文件数据块分配
+
+`MUTATE_WRITE_AT` 可以在干净、无日志且不使用配额的 EXT 卷上填充空洞。当前支持 EXT2 inode 的直接块和 EXT4 inode 内的叶级 extent，顺序分配的相邻块可合并为一个 extent。分配器从已初始化的块位图查找空闲块，检查位图校验和已知元数据范围，初始化整块数据，再更新位图、超级块与块组空闲计数、inode 块数和校验值。[EXT 块位图](https://www.kernel.org/doc/html/latest/filesystems/ext4/bitmaps.html) · [EXT 块组描述符](https://www.kernel.org/doc/html/latest/filesystems/ext4/group_descr.html)
+
+每个新块先写入超级块的非干净状态，再提交分配信息和 inode，最后恢复干净状态。设备写入失败后，本次挂载拒绝继续修改该卷。空间耗尽时返回已提交的字节数。块回收、创建与删除文件、重命名、更新间接块或外部 extent 树、转换已预分配但未写入的 extent，以及日志重放仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 328. EXT 缩短文件时回收数据块
+
+`MUTATE_RESIZE_FILE` 支持回收 EXT2 文件末尾的直接块，以及 EXT4 内联 extent 中被截掉的块。已初始化块和未写入的预分配块都可回收。内核先提交缩短后的 inode 长度、块映射和块数，再清除块位图并更新空闲计数和校验值。设备错误会停止后续写入，每个已经回收的块都处于可见文件尾之外。[EXT 块映射](https://www.kernel.org/doc/html/latest/filesystems/ext4/ifork.html)
+
+外部 extent 树和间接块的回收仍待实现。这两类文件可以缩短纯空洞的尾部。文件创建、删除、重命名和日志重放也仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 329. 在 EXT 目录中创建普通文件
+
+干净、无日志且未启用配额的 EXT 卷支持通过原生文件写入和 Shell 的 `touch`、`echo >` 创建普通文件。内核从已初始化的 inode 位图选择空闲 inode，更新块组和超级块的空闲 inode 计数，写入 inode 后发布目录项。带元数据校验的卷会同步更新位图、inode 和目录块的校验值。[EXT4 目录项](https://www.kernel.org/doc/html/latest/filesystems/ext4/directory.html) · [EXT4 块组描述符](https://www.kernel.org/doc/html/latest/filesystems/ext4/group_descr.html)
+
+创建需要线性目录的现有块内有空间。创建完成后，文件数据通过原生偏移写入提交，追加现有文件也走这条路径。写入中途失败时，已经提交的内容仍可读回。覆写现有路径、扩展目录、更新 HTree、创建目录、删除和重命名仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 330. EXT 普通文件与符号链接的重命名和删除
+
+可写 EXT 卷的线性目录支持普通文件和符号链接的同目录重命名。名称变长时，可移到目录中已有的空位。操作保留原 inode，完成目录项更新后重算目录校验值。[EXT4 目录项](https://www.kernel.org/doc/html/latest/filesystems/ext4/directory.html)
+
+删除符号链接时移除链接自己的目录项。删除有多个硬链接的文件时减少 inode 的链接计数，其余名称仍可访问原文件。删除最后一个链接会回收支持的数据块和 inode。当前仅回收直接映射及内联 extent，打开的文件描述符会阻止删除。跨目录重命名、目录删除、HTree 更新和日志重放仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 331. EXT 同卷跨目录移动
+
+普通文件、符号链接及线性目录可以在同一可写 EXT 卷的线性目录之间移动。移动保留 inode 和文件数据。移动目录时更新该目录的 `..`、两个父目录的链接计数和受影响的目录块校验值。内核沿目标父目录的祖先链查找，拒绝把目录移到自己的子树中。[EXT4 目录项](https://www.kernel.org/doc/html/latest/filesystems/ext4/directory.html)
+
+目标目录需要有可用的目录项空间。带索引的目录跨父目录移动、目标覆盖、跨卷移动、目录删除及日志恢复仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 332. EXT 新建目录和删除空目录
+
+Shell 的 `mkdir` 和 `rmdir` 可操作符合现有写入条件的 EXT2 和 EXT4 卷。新目录分配首块，写入 `.`、`..` 和所需的 EXT4 校验尾，并更新父目录链接数、块组目录计数和空闲计数。删除前验证目录为空且没有打开的描述符，删除后归还目录 inode 和数据块。[EXT4 目录项](https://www.kernel.org/doc/html/latest/filesystems/ext4/directory.html)
+
+父目录需要是线性目录且有可用的目录项空间。空目录回收覆盖直接块和内联 extent。递归删除、HTree 修改和日志恢复仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 333. EXT 线性目录扩容
+
+普通文件创建、`mkdir` 和同卷移动会先复用已有目录项空间。没有空位时，内核为线性父目录追加一个有效的目录块，再发布新目录项。EXT4 目录块包含校验尾。父目录扩容后，已打开的目录描述符也能读取新块。父目录和子目录都需要分配块时，`mkdir` 会先检查两个可用块和一个可用 inode。
+
+扩容适用于直接块和可继续插入的内联 extent。间接块追加、extent 树分裂、HTree 写入和日志恢复仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 334. EXT 一级间接块写入和回收
+
+使用传统块映射的可写 EXT 卷可在 12 个直接块之后继续写入一级间接块。首次写入需要同时有间接表块和数据块的空间。内核先清零并分配间接表，再分配数据块、发布间接指针和文件长度。截断和删除会回收一级间接数据块，表清空后也释放表块，并更新 inode 的块计数。使用传统映射的线性目录扩容共用该分配路径。
+
+二级、三级间接块的读路径保持可用，分配和回收仍待移植。带日志恢复需求的卷仍按现有只读规则处理。[测试命令](TESTING.md#ext-数据卷)
+
+## 335. EXT 二级和三级间接块写入和回收
+
+可写 EXT 卷的传统块映射现可分配一级、二级和三级间接块。读取和分配共用逻辑块索引的计算。新增一个分支前，内核先检查空闲空间是否足以容纳缺失的间接表和数据块，再逐级写入清零后的表。截断从最大的逻辑块回收数据，向上释放空表，保留截断边界以内的映射。最后一个链接删除和目录回收也使用这条路径。
+
+现有写入条件继续适用。外部 extent 树的写入、HTree 更新和日志恢复仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 336. EXT 递归删除
+
+Files 的递归删除和 Shell 的 `rm -r` 已接入可写 EXT 卷。内核先遍历整棵线性目录树，验证目录的父子关系和链接计数，检查占用、不可变标记和受支持的回收映射。通过检查后，从叶到根删除目录项。符号链接只删除链接本身，树外仍有硬链接的文件继续保留。遍历帧和删除列表使用页分配，目录深度不占用系统调用栈。
+
+操作复用逐项提交的 EXT 写入路径。介质写入错误可能使树只删除一部分。索引目录的递归修改、外部 extent 树写入和日志恢复仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 337. EXT 创建符号链接和硬链接
+
+Shell 的 `ln -s TARGET LINK` 和 `ln TARGET LINK` 已接入原生文件系统调用。符号链接原样保存目标，支持相对路径、卷内绝对路径和暂时不存在的目标。短目标保存在 inode 中，较长目标使用一个数据块。[EXT4 inode 布局](https://www.kernel.org/doc/html/latest/filesystems/ext4/ifork.html#symbolic-links)
+
+硬链接可指向同一卷的普通文件或符号链接 inode。创建时增加 inode 的链接计数并更新状态变更时间。目的名称已存在时会拒绝覆盖。目标父目录需要符合现有 EXT 写入条件。索引目录修改仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 338. EXT4 外部 extent 叶节点分配
+
+可写 EXT4 文件可在已有外部 extent 叶节点内为稀疏区分配数据块。新映射可以并入相邻的已初始化 extent，也可以插入有剩余空间的叶节点。内核沿原索引定位叶节点，检查现有范围和校验值，分配数据后更新叶校验、inode 长度和块数。[EXT4 extent 树格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/ifork.html#extent-tree)
+
+本阶段要求保留索引键。叶节点分裂、索引键回写、外部树的块回收和未写入 extent 的转换仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 339. EXT4 未写入 extent 转换
+
+偏移写入可以复用未写入 extent 的物理块。内核先补零本次写入未覆盖的字节，提交数据后再发布已初始化的映射。其余区间保持未写入状态。可合并的相邻已初始化区间会合并。转换适用于内联和外部叶节点，保留索引键、块位图和 inode 块数。[EXT4 extent 格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/ifork.html#extent-tree)
+
+叶内拆分需要可用记录槽位。叶节点分裂和外部树的块回收仍待实现。[测试命令](TESTING.md#ext-数据卷)
+
+## 340. EXT4 外部 extent 树回收
+
+截断和最后一个链接的删除可以回收外部 extent 树。内核从最大的逻辑块开始，缩短或移除已初始化和未写入的 extent，释放空叶及空索引节点。保留的映射仍可读取。最后一个索引项被移除后，inode 恢复为空的内联 extent 根。更新后的节点重新计算校验值。[EXT4 extent 格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/ifork.html#extent-tree)
+
+回收期间保持超级块未清洁，直到本次树更新完成。叶节点分裂、写入时改变索引键和日志恢复仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 341. EXT4 extent 树增长与索引键更新
+
+内联 extent 根写满后可提升到外部节点。外部叶节点或其上层索引节点缺少空间时，内核从有空间的父节点向下拆分，并发布新右侧节点的索引项。写入落在原首键之前时会沿路径更新受影响的索引键。未写入 extent 的转换也能使用这条增长路径取得记录槽位。[EXT4 extent 树格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/ifork.html#extent-tree)
+
+增长仍受 EXT4 最大树深度和卷剩余空间限制。HTree 目录更新和日志恢复仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 342. EXT4 HTree 目录条目写入
+
+已有 HTree 索引的可写目录支持创建文件和链接、移动、改名及删除条目。内核用 Legacy、Half-MD4 和 TEA 哈希定位目标叶，按超级块配置解释字节符号。跨哈希范围改名时将名称迁入对应叶块。移动有索引的目录时更新其 `..` 和根节点校验值。[EXT4 HTree 格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/directory.html#hash-tree-directories)
+
+写入需要目标叶已有可用空间。叶分裂、索引节点增长和日志恢复仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 343. EXT4 HTree 分裂和索引增长
+
+已有索引的目录在目标叶写满时会按名称哈希重新分配条目，向目录文件追加叶块并写入新的分界键。分界两侧有相同哈希时会记录延续位。满根可以提升到内部节点，满内部节点可以在父节点有空间时分裂。改名遇到同目录分裂时会重新查找旧条目。[EXT4 HTree 格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/directory.html#hash-tree-directories)
+
+提交期间保持超级块未清洁，直到新叶和索引全部写入。普通线性目录自动转 HTree、LARGEDIR 扩展以及日志恢复仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 344. EXT4 线性目录自动转换与 LARGEDIR
+
+启用目录索引的卷在单块线性目录写满时，可以在同一次修改中把首块转成 HTree 根，并将原条目迁入一到两个叶块。根节点采用超级块指定的哈希版本。超级块在根和叶提交前保持未清洁。
+
+识别 LARGEDIR 卷并读取其 64 位目录长度。这类卷可以把 HTree 提升到两层内部索引。普通卷沿用原来的索引深度限制。日志恢复仍待移植。[测试命令](TESTING.md#ext-数据卷)
+
+## 345. EXT4 内部 JBD2 日志恢复
+
+挂载带恢复标志的卷时，内核先扫描内部 JBD2 环形日志。支持无校验日志、CRC32C v2 和 v3，以及 32 位和 64 位块号。按事务提交记录选取要恢复的块，处理撤销和转义，并保护日志区域。所有待重放记录校验通过后才开始写回。写回普通块、清空日志和清除 EXT 恢复标志之间通过块设备刷新隔开。VirtIO 块设备在传统和现代 PCI 路径上协商并发送刷新请求。[JBD2 磁盘格式](https://www.kernel.org/doc/html/latest/filesystems/ext4/journal.html)
+
+恢复后，带日志的卷以只读方式挂载。外置日志、异步提交、快速提交和孤儿 inode 清理仍待实现。恢复需要底层介质提供持久化刷新。[测试命令](TESTING.md#ext4-内部日志恢复)
+
+## 346. USB 磁盘日志恢复与 JBD2 校验 v1
+
+通过写入能力探测的 USB BOT 逻辑单元向块层开放显式刷新。挂载恢复用该接口发送同步的 SCSI SYNCHRONIZE CACHE，沿用原有 LUN 选择、写保护检查和命令失败处理。定向用例通过 QEMU xHCI 恢复 EXT4 分区，并在同一 USB 磁盘上确认损坏分区保持原样。[测试命令](TESTING.md#ext4-内部日志恢复)
+
+JBD2 v1 使用事务级 CRC32，依次累计描述符及其数据块，提交记录必须带有匹配的类型、长度和值。校验失败的事务不会写回。带 v1 标志但提交记录未填校验字段的旧记录仍会被拒绝。[JBD2 恢复实现](https://github.com/torvalds/linux/blob/master/fs/jbd2/recovery.c)
+
+## 347. EXT4 异步提交恢复
+
+内部 JBD2 日志支持带校验的异步提交。扫描遇到校验错误时会检查日志中是否还有更晚的提交。错误只出现在尾部时，先前通过校验的事务仍可重放。发现后续提交时，恢复会失败，磁盘内容保持原样。同步日志仍要求其提交记录和数据通过校验。
+
+CRC32C 提交块若保有完整头部，可以在其余字节视为零时重新检查校验值，兼容提交头已落盘而块尾保留旧字节的情形。无校验的异步日志、快速提交和外置日志仍不支持。[Linux JBD2 恢复实现](https://github.com/torvalds/linux/blob/master/fs/jbd2/recovery.c) · [测试命令](TESTING.md#ext4-内部日志恢复)
+
+## 348. 原生 exFAT 数据卷读取
+
+整盘和数据分区可挂载 512 字节逻辑扇区、单 FAT 的 exFAT 卷。驱动校验主引导区，必要时使用备份。文件查找使用卷内的大小写转换表，目录读取校验完整目录项集，并向原生文件接口提供 UTF-8 名称、64 位长度和时间戳。连续分配和 FAT 簇链均可读取，文件初始化长度之后按零返回。
+
+文件和目录可以复制到 FAT32。本阶段先提供只读挂载，原版 `kernel/trunk/fs/exfat.inc` 中的删除和元数据修改见第 349 节。[exFAT 格式](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification) · [测试命令](TESTING.md#exfat)
+
+## 349. exFAT 元数据修改与删除
+
+原生文件接口支持修改 exFAT 文件和目录的属性及时间戳，`touch` 可以更新时间戳。修改后重算目录项集校验值。删除普通文件或空目录时，先检查打开的描述符、目录是否为空、簇链长度和分配位图，再撤销目录项并回收簇。连续区域清除位图位，碎片化区域同时清理 FAT 链。删除限于包含标准流记录和文件名记录的目录项集。
+
+写入需要通过校验的主引导区、干净的卷和支持持久化刷新的块设备。写入前设置卷的 dirty 标志，撤销目录项后刷新再释放簇，最终刷新成功才清除标志。用备份引导区挂载的卷继续只读。[exFAT 格式](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification) · [测试命令](TESTING.md#exfat)
+
+## 350. 原生 NTFS 数据卷读取
+
+NTFS 卷以只读方式挂载。驱动读取 MFT 簇映射，检查 FILE 和 INDX 记录的扇区更新序列，并在首个 MFT 记录损坏时尝试镜像。目录扫描覆盖驻留索引根和由位图标记的索引块。文件名称按卷内 `$UpCase` 表比较，DOS 别名可用于查找。原生应用可查询文件长度和时间戳、读取驻留及非驻留数据，以及复制目录到 FAT32。稀疏区和未初始化的文件尾读为零。
+
+本阶段适用 512 字节逻辑扇区。跨 MFT 记录的属性列表见第 351 节。压缩、加密、重解析点及写入功能仍待移植。[MFT 记录和属性](https://learn.microsoft.com/en-us/windows/win32/devnotes/master-file-table) · [测试命令](TESTING.md#ntfs)
+
+## 351. NTFS 属性列表与扩展记录
+
+通过驻留或非驻留的 `$ATTRIBUTE_LIST` 查找普通文件的无名 `$DATA`，以及目录的 `$I30` 索引根、索引分配和位图。卷的 `$UpCase` 表也可经扩展记录读取。读文件和目录时按虚拟簇选择扩展记录，验证记录序号、所属基记录、属性实例号和区间边界。稀疏区及未初始化尾部保持原有的读零语义。
+
+本阶段的属性列表缓冲上限为 256 KiB。MFT 自身的跨记录映射见第 352 节。命名数据流仍待移植。[NTFS 属性类型](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-fscc/a82e9105-2405-4e37-b2c3-28c773902d85) · [测试命令](TESTING.md#ntfs)
+
+## 352. NTFS 分段 MFT 引导
+
+MFT 的无名数据属性可以分布在基记录和多个扩展记录中。内核先解析首个 MFT 记录或其镜像，再按虚拟簇顺序加载各个记录。加载过程中只允许读取已映射范围内的记录，并检查连续覆盖、记录归属和序号。已验证的簇映射保存在按需分配的页中，切换卷或加载失败时回收。
+
+QEMU 夹具把后一个扩展记录放在前一个扩展刚映射的区域，并从映射占用第二页的范围读取文件记录。指向尚未映射区域的引导引用会被拒绝。[MFT 格式](https://learn.microsoft.com/en-us/windows/win32/devnotes/master-file-table) · [测试命令](TESTING.md#ntfs)
+
+## 353. NTFS 原位覆写
+
+原生文件覆写接口可改写已有的驻留数据和已分配、已初始化的簇。内核在写前验证整个请求的簇映射。写入驻留属性时，内核重建并递增所属 MFT 记录的更新序列，包含数据位于扩展记录的情况。完成后刷新块设备。
+
+写入要求主 MFT 可用、卷标记正常、日志最近的重启页状态干净，且没有检测到 Windows 休眠。卷元数据、`$Extend` 子树和只读文件受写入保护。新增文件、扩容、填补稀疏洞、时间戳更新和日志回放仍待移植。[原版 NTFS 驱动](../../kolibrios/kernel/trunk/fs/ntfs.inc) · [测试命令](TESTING.md#ntfs)
+
+QEMU 核对了跨簇和跨更新序列位置的写入、拒绝请求后的源盘完整性，以及通过桌面 Shell 导出的文件字节。exFAT 和 EXT 存储专项通过。
+
+## 354. NTFS 分配位图与空日志
+
+容量查询读取 MFT 第 6 号记录的 `$Bitmap` 数据流，支持驻留数据、非驻留游程和属性扩展记录。系统分批统计有效簇，短位图和含稀疏洞的位图返回错误，末字节的填充位不参与统计。原生容量接口可查询只读 NTFS 卷。[NTFS 元数据记录](https://raw.githubusercontent.com/tuxera/ntfs-3g/edge/include/ntfs-3g/layout.h) · [测试命令](TESTING.md#ntfs)
+
+原位覆写允许使用已清空的 `$LogFile`。内核检查所有可能的重启页位置，确认对应扇区均为 `0xff`，并继续检查卷状态和休眠标志。只有首个页头被擦除的日志仍会阻止写入。[NTFS-3G 日志检查](https://raw.githubusercontent.com/tuxera/ntfs-3g/edge/libntfs-3g/logfile.c)
+
+## 355. NTFS 已初始化长度与故障保护
+
+已有文件可在逻辑长度内写入已分配区域中尚未初始化的字节。写入前检查整个目标区和需要补零的间隙。补零时跳过稀疏洞，数据刷盘后才更新无名数据属性的已初始化长度。属性扩展记录和跨游程路径沿用同一规则。
+
+修改 MFT 前，内核在主 `$Volume` 和 `$MFTMirr` 中的副本设置待修复标记。成功刷盘后先清除镜像标记，再清除主记录标记。当前写入要求两份卷记录可读取且序列号与卷标记一致，并要求镜像的首个游程连续覆盖前四个记录。[测试命令](TESTING.md#ntfs)
+
+## 356. NTFS 文件扩容和簇分配
+
+原生文件长度接口支持 MFT 记录内的驻留数据改长，以及普通非驻留数据扩容。扩容计划可以从多个空闲区选簇，并写入新的映射对。空间不足时保留原始记录与分配位图。新增区在实际写入前按未初始化数据读为零。
+
+扩容先刷盘 `$Bitmap`，再提交文件记录、`$FILE_NAME` 以及父目录 `$I30` 中的长度。提交中断后，卷保持待修复状态，已分配的簇仍保留。长度更新要求数据和文件名属性位于基记录。目录索引和多文件名布局见第 360、361 节。[测试命令](TESTING.md#ntfs)
+
+## 357. NTFS 截短和磁盘空间回收
+
+截短可切分最后一个保留的游程并回收余下的簇。内核先核对待释放簇已在 `$Bitmap` 中分配，并拒绝同一数据流中重复引用待释放簇的游程。文件记录和父目录索引刷盘后才清除分配位。截到零长度会转为空的驻留数据属性。重新增长时，新增长度仍按未初始化数据读为零。
+
+释放位图时发生 I/O 错误，卷保留待修复标记。重挂载后可读取已提交的较短文件，尚未释放的簇继续保留。[测试命令](TESTING.md#ntfs)
+
+## 358. NTFS 驻留文件转为非驻留
+
+文件增长超过 MFT 记录可用空间时，内核把原来的驻留值暂存，规划可分散的簇游程，并保留同一记录内的后续属性。内核先刷盘簇分配位图，再复制并刷盘原有内容。文件记录及目录长度更新完成后，新增区按未初始化数据读为零。空驻留文件转换时也遵循该规则。
+
+复制阶段发生块写错误时，转换保留原驻留记录和两份待修复标记。重新挂载可读取原始文件，转存所用的簇仍保持占用，等待恢复。日志回放仍待移植。[测试命令](TESTING.md#ntfs)
+
+## 359. NTFS 写入越过文件尾
+
+原生 `MUTATE_WRITE_AT` 可以扩展普通 NTFS 文件。驻留数据能在同一记录内增长，也可以转存到新分配的簇。非驻留文件扩展时保留原来的预分配簇，需要额外空间时再追加游程。内核先验证可分配空间，补零写入起点与原已初始化长度之间的间隙，再刷盘并提交新文件长度。待更新的数据和文件名属性须位于基记录。
+
+扩展前的空间不足不会改变原文件或位图。数据 I/O 在提交新长度前失败时，调用返回原已初始化范围内已写入的字节数，旧文件尾保持有效。卷保留待修复标记，以及未发布游程的分配位。[测试命令](TESTING.md#ntfs)
+
+## 360. NTFS 外部分配目录索引写入
+
+文件长度变更可同步位于基记录、MFT 扩展记录或 `$INDEX_ALLOCATION` 中的 `$I30` 目录键。内核按文件引用、父引用、文件名和命名空间匹配目录键。对于 `INDX` 块，先解析并校验每段物理映射，再重建更新序列并写回。一个索引块可以分布在不同的数据游程和属性扩展记录中。
+
+文件记录刷盘后再提交目录索引。如果索引块只写入一部分，主卷与镜像保留待修复标记。再次挂载时，读取会拒绝更新序列不一致的块。[测试命令](TESTING.md#ntfs)
+
+## 361. NTFS 多文件名和现有硬链接的长度同步
+
+截短、扩容和写入越过文件尾会更新基记录内的每个 `$FILE_NAME`，以及对应父目录中的索引键。长文件名、DOS 短文件名和各硬链接按完整引用与命名空间逐一校验。属于同一个索引容器的修改合并写回。跨页索引块的暂存页在完成或失败后都会回收。
+
+缺失或过期的索引引用，以及修复数组与目录键重叠的索引块，都会在写盘前阻止整个请求。创建和删除 NTFS 硬链接仍待移植。[测试命令](TESTING.md#ntfs)
+
+## 362. NTFS 新建普通文件和目录
+
+`mkdir`、`touch` 和文件写入可以在可写 NTFS 卷的驻留叶目录索引中创建条目。内核从已初始化的 MFT 区域分配记录，更新驻留或非驻留的 `$MFT::$BITMAP`。复用记录会换用新的引用序列。创建的 `FILE` 记录使用父目录的安全描述符 ID，目录键按卷的 `$UpCase` 顺序插入。
+
+先刷盘待修复标记和 MFT 分配位，再刷盘新记录和父目录索引。中途写入失败时保留待修复状态。MFT 扩容和目录索引分裂仍待移植。[测试命令](TESTING.md#ntfs)
+
+## 363. NTFS 覆盖保存已有文件
+
+文件写入的覆盖模式可替换基记录中的未压缩、非稀疏、未加密的未命名数据流，包括同长度替换、缩短和清空。其他命名数据流保留，长文件名、短文件名和已有硬链接共享新内容及长度。新的非驻留数据写入独立的簇，待新 MFT 记录及其目录索引刷盘后才释放旧簇。
+
+空间不足会在写盘前返回。发布文件记录前发生数据写入故障，旧文件仍可读，卷保留待修复标记和新簇的分配位。[测试命令](TESTING.md#ntfs)
+
+## 364. NTFS 删除文件名和驻留空目录
+
+删除命令可以从驻留索引或外部索引的叶节点摘除目录键。可唯一配对的 Win32 长名和 DOS 短名一起删除，其他硬链接继续访问同一文件。删除最后一个链接时，先刷盘目录索引，再回收文件记录和普通数据簇。驻留索引为空的目录也可以删除。已打开的对象会阻止删除。
+
+这一阶段覆盖基记录内的普通数据流及驻留属性。外部空目录、稀疏和命名流的回收见第 373、374 节。内部索引键删除、树重平衡、递归删除、扩展记录回收和 NTFS 硬链接创建仍待移植。[测试命令](TESTING.md#ntfs)
+
+## 365. NTFS 文件属性和时间
+
+文件属性接口可修改只读、隐藏、系统、归档标志及创建、修改、访问时间。内核校验日历字段，把原生时间格式转换成 NTFS 的 UTC 时间，同时更新 `$STANDARD_INFORMATION`、各个 `$FILE_NAME` 和目录索引键。创建时间的小数部分可以往返读取。
+
+`touch` 可以更新已有文件的修改和访问时间，也可按传入时间创建空文件。零字节写入只更新时间。现有项的元数据更新要求相关标准信息和完整文件名列表位于基记录，打开的描述符仍会阻止修改。[测试命令](TESTING.md#ntfs)
+
+## 366. NTFS 外部目录索引中新建条目
+
+新建路径使用卷的 `$UpCase` 表比较名称，按分隔键逐层选择叶节点。现有 `$INDEX_ALLOCATION` 块有空位时，可在其中插入文件或目录键。内核会检查子块分配位、虚拟簇号和更新序列。驻留索引根位于 MFT 扩展记录时，写回实际持有索引的记录。
+
+外部叶节点可能跨不同的数据游程。文件记录刷盘后，内核重建索引块的更新序列并按区段写入。子块无效或空间不足会在写盘前返回。直接挂在驻留根下的满叶节点可以分裂，见第 368 节。[测试命令](TESTING.md#ntfs)
+
+## 367. NTFS 驻留目录索引扩容
+
+驻留索引的新增键放不进 MFT 基记录时，内核可以把原有键和新增键迁到第一个外部 `INDX` 块。父记录新增 `$INDEX_ALLOCATION` 和 `$I30` 位图，索引根指向新块。分配可以跨多个游程，父记录后续属性保留。
+
+先刷盘新块及其分配位，再切换父记录的索引根。若新块写入中断，重启后仍可读取原有驻留索引，卷保持待修复状态。当前扩容要求全部键能放入一个外部块，且索引根与新属性能放在基记录中。[测试命令](TESTING.md#ntfs)
+
+## 368. NTFS 驻留根直属叶节点分裂
+
+驻留根直接指向的外部叶节点写满后，内核按键字节数选择分隔键，把两半写入新索引块。两块刷盘后，同一次 MFT 基记录写入发布分隔键、新子块和位图，并把旧叶节点的位图位清零。写入新块中断时，旧叶及父索引仍可读取，卷保持待修复状态。
+
+当前要求驻留根、索引分配和位图位于同一个 MFT 基记录。驻留根增高和外部父节点分裂分别见第 370 节和第 372 节。[测试命令](TESTING.md#ntfs)
+
+## 369. NTFS 分裂时复用索引空槽
+
+分裂时优先从现有索引流的位图选择未使用的槽位，两个槽位可以不相邻。内核会核对复用位置的物理映射，避免稀疏或互相重叠的游程。还缺一个槽位时只追加一个块，两个槽位都可复用时索引流长度和卷分配位图保持原样。
+
+原叶节点保持占用到父记录发布。写入复用块发生故障时，重启仍可读取当前有效的目录索引。两个新槽位都刷盘后，父记录才同时发布新引用和旧槽的释放状态。[测试命令](TESTING.md#ntfs)
+
+## 370. NTFS 满索引根增高
+
+直属叶节点分裂时，如果驻留根或其后续属性放不进 MFT 基记录，内核把分隔键和原根的子引用迁到新的外部分支块。缩小后的驻留根只保留指向该分支的入口。原有兄弟节点保持原来的引用，创建路径能继续向下一层查找和插入键。
+
+新叶和分支全部刷盘后才发布父记录。分支写入故障时，原索引树仍可读取。当前要求分隔键及原根所有键能放入一个外部分支块。[测试命令](TESTING.md#ntfs)
+
+## 371. NTFS 多层索引中的叶节点分裂
+
+已有外部分支的子叶写满时，如果直接父节点还有空间接收分隔键，内核会分裂该叶节点，并从下往上写出替换后的外部祖先节点。旁支保留原引用。新路径全部刷盘后，一次写入 MFT 基记录切换驻留根和索引位图，再允许复用旧路径的槽位。
+
+任意新节点写入失败时，旧路径仍可读取。当前要求驻留根、索引分配和位图位于同一基记录。[测试命令](TESTING.md#ntfs)
+
+## 372. NTFS 多层索引向上分裂
+
+叶节点和外部父节点同时写满时，分隔键继续向上提升。内核从下往上准备分支快照，为新叶和外部分支选择空槽或分配新簇。已经接纳分隔键的分支以上只需替换子引用。驻留根空间不足时仍可增高。
+
+写入过程中，旧叶、旧分支和旁支保持可读。新路径全部刷盘后，父记录一次发布新根入口及索引位图。新节点写入失败时卷保留待修复标记，重启仍能读取原目录。当前要求索引根、索引分配和位图位于同一 MFT 基记录。[测试命令](TESTING.md#ntfs)
+
+## 373. NTFS 删除带外部索引的空目录
+
+`rmdir` 可删除仍保留外部索引的空目录。内核沿终止键验证每层索引，并核对位图的全部占用位。仍有文件名、引用未分配块或出现游离索引块时会拒绝删除。
+
+提交前检查索引流和非驻留位图的游程、簇重叠及卷分配位。先刷盘父目录和已退役的文件记录，再释放簇和 MFT 位图。回收写入中断时保留卷待修复标记。当前回收要求索引属性位于目录的 MFT 基记录，且父目录中的名称可从叶节点摘除。[测试命令](TESTING.md#ntfs)
+
+## 374. NTFS 稀疏文件和命名数据流回收
+
+删除文件的最后一个链接时，内核可回收 MFT 基记录内多个数据流的分配，包括稀疏的默认流、普通命名流和稀疏命名流。内核独立校验虚拟长度和磁盘簇数，只把实际映射的簇加入释放计划。全空洞的文件可直接回收文件记录。
+
+所有数据流共享同一份释放计划。游程重叠、分配计数错误或簇在卷位图中未分配时，内核会在摘除目录键前返回错误。压缩、加密和通过属性列表跨 MFT 记录的流仍待支持。[测试命令](TESTING.md#ntfs)
 
 ---
 

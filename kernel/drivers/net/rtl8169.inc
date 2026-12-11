@@ -1,5 +1,6 @@
-; Original PCI RTL8169 and RTL8139C+ share 16-byte DMA descriptors.
-; Later RTL8111/RTL8168 and RTL8169 derivatives require their own PHY setup.
+include 'rtl-registers.inc'
+
+; RTL8169/8110, RTL8168/8111, RTL810x and RTL8139C+ use 16-byte descriptors.
 RTL_DESC_COUNT = 8
 RTL_DESC_BUFFER = 2048
 RTL_DESC_OWN = 1 shl 31
@@ -15,48 +16,93 @@ end if
 
 rtl8169_init:
         mov     ecx, 0x38               ; original RTL8169 transmit poll
+        xor     edx,edx
         jmp     rtl_desc_init
 rtl_cp_init:
         mov     ecx, 0xd9               ; RTL8139C+ transmit poll
+        xor     edx,edx
+        jmp     rtl_desc_init
+rtl8168_init:
+        mov     ecx,0x38
+        mov     edx,RTL_PCIE_GIGABIT
+        jmp     rtl_desc_init
+rtl810x_init:
+        mov     ecx,0x38
+        mov     edx,RTL_PCIE_FAST
 rtl_desc_init:
         app_enter
         mov     ebp, ecx
-        cmp     ebp, 0x38
-        jne     .reset_device
-        nic_port 0x40
-        in      eax, dx
-        test    eax, 0xfc800000         ; original RTL8169 MAC version
-        jnz     .fail
-.reset_device:
-        nic_port 0x3c
+        mov     r13d,edx
+        mov     r15d,ebx
+        xor     r12d,r12d
+        test    r13d,r13d
+        jz      .reset_chip
+        lea     ecx,[r15+4]
+        call    pci_cfg_read
+        movzx   edx,ax
+        and     edx,not 4              ; stop any previous owner's DMA
+        call    pci_cfg_write
+        call    net_pci_wake
+        jc      .fail
+.reset_chip:
+        rtl_reg 0x3c
         xor     eax, eax
-        out     dx, ax
-        nic_port 0x37
+        rtl_write ax
+        rtl_reg 0x37
         mov     al, 0x10
-        out     dx, al
+        rtl_write al
         mov     ecx, 65536
 .reset:
-        in      al, dx
+        rtl_read al
         test    al, 0x10
-        jz      .mac
+        jz      .identify
         pause
         loop    .reset
         jmp     .fail
+.identify:
+        cmp     ebp,0xd9
+        je      .mac
+        rtl_reg 0x40
+        rtl_read eax
+        test    r13d,r13d
+        jnz     .pcie_version
+        and     eax,0xfc800000
+        lea     rdi,[rtl8169_versions]
+        mov     ecx,RTL8169_VERSION_COUNT
+        cld
+        repne scasd
+        jne     .fail
+        mov     r12d,RTL8169_VERSION_COUNT
+        sub     r12d,ecx               ; 1–6 in original driver order
+        jmp     .mac
+.pcie_version:
+        call    rtl_pcie_identify
+        test    eax,eax
+        jz      .fail
+        mov     r12d,eax
 .mac:
-        mov     dx, [net_iobase]
-        in      eax, dx
+        rtl_reg 0
+        rtl_read eax
         mov     [net_mac], eax
-        add     dx, 4
-        in      ax, dx
+        add     rdx,4
+        rtl_read ax
         mov     [net_mac + 4], ax
         mov     eax, [net_mac]
-        or      ax, [net_mac + 4]
+        movzx   ecx, word [net_mac + 4]
+        or      eax,ecx
         jz      .fail
         test    byte [net_mac], 1
         jnz     .fail
         cmp     ebp, 0xd9
         je      .dma
-        call    rtl8169_negotiate
+        test    r13d,r13d
+        jnz     .pcie_phy
+        mov     ecx,r12d
+        call    rtl8169_configure_phy
+        jc      .fail
+        jmp     .dma
+.pcie_phy:
+        call    rtl_pcie_phy
         jc      .fail
 .dma:
         call    net_dma_base
@@ -81,89 +127,108 @@ rtl_desc_init:
         mov     [rtl_desc_poll], bp
         mov     dword [rtl_desc_rx_slot], 0
         sfence
-        nic_port 0x50
+        rtl_reg 0x50
         mov     al, 0xc0                ; unlock configuration
-        out     dx, al
-        nic_port 0xe0
+        rtl_write al
+        rtl_reg 0xe0
         mov     ax, 3                   ; C+ RX and TX enables
         cmp     ebp, 0xd9
         je      .set_cp
         mov     ax, 8                   ; RTL8169 PCI multiple-read/write
+        cmp     r12d,2
+        jb      .set_cp
+        cmp     r12d,3
+        ja      .set_cp
+        or      ax,1 shl 14             ; analog PLL on RTL8169S/8110S
 .set_cp:
-        out     dx, ax
-        nic_port 0xe2
+        rtl_write ax
+        test    r13d,r13d
+        jnz     .coalesce
+        cmp     r12d,5
+        jb      .coalesce
+        mov     ecx,0x000fff00
+        mov     eax,0x00ffff00
+        cmp     r12d,6
+        cmove   ecx,eax
+        rtl_reg 0x53
+        rtl_read al
+        test    al,1                    ; Config2.PCI_Clock_66MHz
+        jz      .write_magic
+        or      ecx,0xff
+.write_magic:
+        rtl_reg 0x7c
+        mov     eax,ecx
+        rtl_write eax
+.coalesce:
+        rtl_reg 0xe2
         xor     eax, eax
-        out     dx, ax
-        nic_port 0xe4
+        rtl_write ax
+        rtl_reg 0xe4
         mov     eax, ebx
-        out     dx, eax
-        add     dx, 4
+        rtl_write eax
+        add     rdx,4
         mov     rax, rbx
         shr     rax, 32
-        out     dx, eax
-        nic_port 0x20
+        rtl_write eax
+        rtl_reg 0x20
         lea     rax, [rbx + net_tx_ring - net_rx_ring]
-        out     dx, eax
-        add     dx, 4
+        rtl_write eax
+        add     rdx,4
         shr     rax, 32
-        out     dx, eax
-        nic_port 0xda
+        rtl_write eax
+        rtl_reg 0xda
         mov     ax, RTL_DESC_BUFFER
-        out     dx, ax
-        nic_port 0xec
+        rtl_write ax
+        rtl_reg 0xec
         mov     al, 0x3f                ; early transmit threshold
-        out     dx, al
-        nic_port 0x37
+        rtl_write al
+        test    r13d,r13d
+        jz      .enable_queues
+        cmp     r12d,40
+        jb      .enable_bus_master
+        rtl_reg 0xf0
+        rtl_read eax
+        and     eax,not (1 shl 19)    ; release RXDV gating on OCP revisions
+        rtl_write eax
+.enable_bus_master:
+        lea     ecx,[r15+4]
+        call    pci_cfg_read
+        movzx   edx,ax
+        or      edx,4
+        call    pci_cfg_write
+.enable_queues:
+        rtl_reg 0x37
         mov     al, 0x0c
-        out     dx, al
-        nic_port 0x40
+        rtl_write al
+        rtl_reg 0x40
         mov     eax, 0x03000700         ; interframe gap, transmit DMA burst
-        out     dx, eax
-        nic_port 0x44
+        rtl_write eax
+        rtl_reg 0x44
         mov     eax, 0x0000e70a         ; physical match, broadcast, RX DMA burst
-        out     dx, eax
-        nic_port 0x50
+        rtl_write eax
+        rtl_reg 0x50
         xor     eax, eax
-        out     dx, al
+        rtl_write al
+        test    r13d,r13d
+        jz      .ready
+        call    rtl_pcie_carrier
+.ready:
         mov     eax, 1
         jmp     .out
 .fail:
+        cmp     qword [rtl_desc_regs],0
+        jns     .clear_regs
+        mov     rcx,RTL_MMIO_VA
+        call    vmm_unmap_page
+.clear_regs:
+        mov     qword [rtl_desc_regs],0
         xor     eax, eax
 .out:
         app_leave
         ret
 
-; Preserve the PHY's 10/100 advertisement. Use the original 8169 copper
-; gigabit advertisement and let autonegotiation continue after binding.
-rtl8169_negotiate:
-        nic_port 0x6c
-        in      al, dx
-        test    al, 0x80                ; TBI fibre uses its existing SIA link
-        jnz     .fibre
-        nic_port 0x60
-        mov     eax, 0x80090300         ; MII CTRL1000, advertise full and half
-        call    rtl8169_phy_write
-        jc      .out
-        mov     eax, 0x80001200         ; BMCR: enable and restart negotiation
-        jmp     rtl8169_phy_write
-.fibre:
-        clc
-.out:
-        ret
-rtl8169_phy_write:
-        out     dx, eax
-        mov     ecx, 65536
-.wait:
-        in      eax, dx
-        test    eax, eax
-        jns     .done
-        pause
-        loop    .wait
-        stc
-        ret
-.done:
-        clc
-        ret
+include 'rtl8169-phy.inc'
+include 'rtl8168-pcie.inc'
 
 rtl_desc_send:
         app_enter
@@ -176,10 +241,10 @@ rtl_desc_send:
         sfence
         mov     [net_tx_ring], ebx
         sfence
-        mov     dx, [net_iobase]
-        add     dx, [rtl_desc_poll]
+        movzx   edx,word [rtl_desc_poll]
+        add     rdx,[rtl_desc_regs]
         mov     al, 0x40                ; normal-priority queue
-        out     dx, al
+        rtl_write al
         mov     byte [net_tx_busy], 1
         inc     qword [net_tx_packets]
         app_leave
@@ -234,8 +299,8 @@ rtl_desc_pump:
         dec     ebx
         jnz     .next
 .out:
-        nic_port 0x3e
+        rtl_reg 0x3e
         mov     ax, 0xffff
-        out     dx, ax
+        rtl_write ax
         app_leave
         ret

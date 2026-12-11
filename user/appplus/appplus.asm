@@ -1,21 +1,24 @@
 ; Native APP+ distribution selector, following the English stock app_plus form.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 WINDOW_CLIENT_WIDTH = 570
 WINDOW_CLIENT_HEIGHT = 300
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
+FILE_DIALOG_LONG = 1
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 dialog_pid rq 1
+dialog_reader rq 1
 dialog_arg rb 32
-dialog_path rb 128
+dialog_path rb PROCESS_PIPE_BYTES
 dir_stat rb 64
 volume_count rd 1
 selected rd 1

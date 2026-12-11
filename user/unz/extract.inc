@@ -3,6 +3,12 @@
 zip_extract:
         cmp     word [rbp + member_path_length], 0
         je      zip_error
+        mov     eax,[member_ceiling]
+        test    eax,eax
+        jz      .flags
+        cmp     [rbp+member_size],eax
+        ja      zip_error
+.flags:
         test    word [rbp + member_flags], not 0x080e and 0xffff
         jnz     zip_error
         movzx   eax, word [rbp + member_mode]

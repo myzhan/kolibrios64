@@ -2,16 +2,26 @@
 ; link index. Link and anchor strings refer to slices of the original page.
 layout_document:
         mov     rsi, [raw]
-        mov     [html_cursor], rsi
         mov     eax, [raw_size]
         add     rax, rsi
         mov     [html_end], rax
+        movzx   eax, byte [document_bom]
+        add     rsi, rax
+        mov     [html_cursor], rsi
+        call    clear_image_links
         mov     dword [total_glyphs], 0
         mov     dword [link_count], 0
         mov     dword [anchor_count], 0
         mov     dword [depth], 0
         mov     dword [style], 0
+        mov     al,[document_plain]
+        or      al,[source_mode]
+        mov     [plain_render],al
+        jz      .page_style
+        mov     dword [style],STYLE_PRE
+.page_style:
         mov     dword [link_id], 0
+        mov     dword [link_color],0x0000ff
         mov     dword [foreground], 0
         mov     dword [background], -1
         mov     dword [paper_color], 0xffffff
@@ -19,17 +29,34 @@ layout_document:
         mov     dword [right_margin], RIGHT_X-4
         mov     dword [layout_x], 8
         mov     dword [layout_y], 8
+        mov     dword [layout_align],0
+        mov     dword [list_depth],0
         mov     dword [line_height], 19
         mov     dword [title_len], 0
+        mov     byte [title_columns], 0
         mov     byte [doc_title], 0
         mov     byte [title_mode], 0
         mov     dword [skip_tag], 0
-        mov     byte [table_mode], 0
+        mov     dword [table_depth],0
+        mov     byte [table_row_open],0
+        mov     byte [table_cell_open],0
+        mov     byte [table_probe],0
         mov     byte [need_space], 0
         mov     dword [word_start], 0
         mov     dword [line_start], 0
         mov     byte [wrap_word], 0
         mov     byte [overflowed], 0
+        mov     byte [docx_root],0
+        mov     byte [docx_body],0
+        mov     byte [docx_text],0
+        cmp     byte [document_docx],0
+        je      .loop
+        mov     dword [style],STYLE_PRE
+        mov     byte [docx_run],0
+        mov     byte [docx_run_properties],0
+        mov     byte [docx_paragraph_properties],0
+        mov     byte [docx_grid_open],0
+        mov     byte [docx_cell_merge],0
 .loop:
         mov     rsi, [html_cursor]
         cmp     rsi, [html_end]
@@ -39,36 +66,36 @@ layout_document:
         mov     [html_cursor], rsi
         cmp     al, '<'
         jne     .character
+        cmp     byte [plain_render],0
+        jne     .character
         call    read_tag
         jmp     .loop
 .character:
+        cmp     byte [document_docx],0
+        je      .skip
+        cmp     byte [plain_render],0
+        jne     .skip
+        cmp     byte [docx_text],0
+        je      .loop
+.skip:
         cmp     dword [skip_tag], 0
         jne     .loop
         cmp     al, '&'
+        jne     .utf8
+        cmp     byte [plain_render],0
         jne     .utf8
         call    read_entity
         jmp     .scalar
 .utf8:
         cmp     al, 0x80
         jb      .scalar
-        call    read_scalar
+        call    decode_document_byte
 .scalar:
         cmp     byte [title_mode], 0
         je      .visible
         cmp     eax, 32
         jb      .loop
-        cmp     eax, 126
-        jbe     .title_char
-        mov     eax, '?'
-.title_char:
-        mov     ecx, [title_len]
-        cmp     ecx, 63
-        jae     .loop
-        lea     rdi, [doc_title]
-        mov     [rdi+rcx], al
-        inc     ecx
-        mov     byte [rdi+rcx], 0
-        mov     [title_len], ecx
+        call    append_title_scalar
         jmp     .loop
 .visible:
         cmp     eax, 32
@@ -81,18 +108,7 @@ layout_document:
         je      .newline
         cmp     al, 9
         jne     .pre_space
-        mov     ecx, [layout_x]
-        sub     ecx, [margin]
-        shr     ecx, 3
-        and     ecx, 3
-        neg     ecx
-        add     ecx, 4
-.tab:
-        push    rcx
-        mov     eax, 32
-        call    emit_character
-        pop     rcx
-        loop    .tab
+        call    emit_tab_spaces
         jmp     .loop
 .pre_space:
         cmp     al, 32
@@ -121,9 +137,12 @@ layout_document:
         cmp     byte [overflowed], 0
         je      .loop
 .done:
+        mov     eax,[layout_x]
+        mov     ecx,[total_glyphs]
+        call    align_line
         mov     eax, [layout_y]
         add     eax, [line_height]
-        cmp     byte [table_mode], 0
+        cmp     dword [table_depth],0
         je      .bottom
         cmp     eax, [table_bottom]
         cmovb   eax, [table_bottom]
@@ -132,7 +151,27 @@ layout_document:
         mov     [page_height], eax
         ret
 
+emit_tab_spaces:
+        mov     ecx, [layout_x]
+        sub     ecx, [margin]
+        shr     ecx, 3
+        and     ecx, 3
+        neg     ecx
+        add     ecx, 4
+.tab:
+        push    rcx
+        mov     eax, 32
+        call    emit_character
+        pop     rcx
+        loop    .tab
+        ret
+
 newline:
+        push    rcx
+        mov     eax,[layout_x]
+        mov     ecx,[total_glyphs]
+        call    align_line
+        pop     rcx
         mov     eax, [line_height]
         add     [layout_y], eax
         mov     eax, [margin]
@@ -147,6 +186,38 @@ block_break:
         mov     eax, [layout_x]
         cmp     eax, [margin]
         jne     newline
+        ret
+
+; EAX is the right edge of a completed line segment, ECX its exclusive
+; glyph index. During a word wrap only the preceding glyphs are finalized.
+align_line:
+        cmp     dword [layout_align],0
+        je      .out
+        cmp     ecx,[line_start]
+        jbe     .out
+        neg     eax
+        add     eax,[right_margin]
+        jle     .out
+        cmp     dword [layout_align],1
+        jne     .move
+        shr     eax,1
+.move:
+        push    rdx
+        push    rbx
+        push    rcx
+        mov     edx,[line_start]
+        sub     ecx,edx
+        imul    edx,RECORD_SIZE
+        mov     rbx,[records]
+        add     rbx,rdx
+.glyph:
+        add     [rbx],ax
+        add     rbx,RECORD_SIZE
+        loop    .glyph
+        pop     rcx
+        pop     rbx
+        pop     rdx
+.out:
         ret
 
 ; Move the current word to the next line when it fits on a fresh line.
@@ -195,6 +266,11 @@ emit_character:
         add     eax, r8d
         cmp     eax, [right_margin]
         ja      .break
+        push    rcx
+        movzx   eax,word [rbx]
+        mov     ecx,esi
+        call    align_line
+        pop     rcx
         mov     eax, [line_height]
         add     [layout_y], eax
         mov     edx, [layout_y]
@@ -238,12 +314,40 @@ emit_character:
         inc     ecx
         mov     [total_glyphs], ecx
         cmp     r10d, ' '
+        je      .next_word
+        cmp     r10d,'-'
         jne     .done
+.next_word:
         mov     [word_start], ecx
 .done:
         ret
 .limit:
         mov     byte [overflowed], 1
+        ret
+
+; Decode literal text without letting a multibyte sequence escape its span.
+emit_text_span:
+        push    qword [html_cursor]
+        push    qword [html_end]
+        lea     rax,[rsi+rcx]
+        mov     [html_end],rax
+        mov     [html_cursor],rsi
+.next:
+        mov     rsi,[html_cursor]
+        cmp     rsi,[html_end]
+        jae     .restore
+        movzx   eax,byte [rsi]
+        inc     rsi
+        mov     [html_cursor],rsi
+        cmp     al,0x80
+        jb      .emit
+        call    decode_document_byte
+.emit:
+        call    emit_character
+        jmp     .next
+.restore:
+        pop     qword [html_end]
+        pop     qword [html_cursor]
         ret
 
 read_scalar:

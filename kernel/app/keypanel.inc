@@ -60,26 +60,21 @@ app_h_keypanel:
         mov     r10d, ebx
         test    ebx, INPUT_RAW_E0_FLAG
         jnz     .make
-        lea     rcx, [input_keymap_shift]
-        test    r13b, PANEL_SHIFT
-        jnz     .translate
-        test    r15b, INPUT_MOD_LSHIFT or INPUT_MOD_RSHIFT
-        jnz     .translate
-        lea     rcx, [input_keymap]
-.translate:
-        movzx   r8d, byte [rcx + rbx]
-        mov     eax, r8d
-        or      eax, 0x20
-        sub     eax, 'a'
-        cmp     eax, 25
-        ja      .make
-        test    r15b, INPUT_MOD_CAPS
+        mov     r11d,r15d
+        test    r13b,PANEL_SHIFT
+        jz      .alt_layout
+        or      r11d,INPUT_MOD_LSHIFT
+.alt_layout:
+        test    r13b,PANEL_ALT
         jz      .caps
-        xor     r13d, PANEL_CAPS
+        or      r11d,INPUT_MOD_ALT
 .caps:
-        test    r13b, PANEL_CAPS
-        jz      .make
-        xor     r8b, 0x20
+        test    r13b,PANEL_CAPS
+        jz      .translate
+        xor     r11d,INPUT_MOD_CAPS
+.translate:
+        mov     r9d,ebx
+        call    input_translate_layout
 .make:
         call    .enqueue
         xor     r8d, r8d
@@ -112,7 +107,9 @@ app_h_keypanel:
         jnz     .busy
         mov     [app_input_panel], rbp
         mov     dword [rbp + window_left], APP_BLIT_DST_X
-        mov     dword [rbp + window_top], CLASSIC_BAR_Y - APP_FB_HEIGHT - APP_WINDOW_TITLE_H
+        mov     eax,[desktop_work_bottom]
+        sub     eax,APP_FB_HEIGHT+APP_WINDOW_TITLE_H
+        mov     [rbp+window_top],eax
         call    app_window_unfocus
 .ok:
         xor     eax, eax

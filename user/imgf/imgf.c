@@ -19,6 +19,7 @@ enum { MAX_SIDE = 2048, MAX_AREA = 1024*1024, WIDTH = 640, HEIGHT = 320, PATH = 
 static unsigned min(unsigned a, unsigned b) { return a < b ? a : b; }
 
 #include "raster-bmp.h"
+#include "raster-image.h"
 #include "filters.c"
 
 static Pixel *arena;
@@ -48,9 +49,24 @@ static void load_image_file(const char *name) {
     if (fd < 0) { status = "Cannot open image."; return; }
     long size = OS(7, fd, 0, 2, 0);
     Byte header[54];
-    status = "Unsupported or damaged BMP/PNG.";
+    status = "Unsupported or damaged image.";
     if (size < (long)sizeof(header) || OS(7, fd, 0, 0, 0) != 0 ||
         !read_exact(fd, header, sizeof(header))) goto close;
+    if (get16(header) == 0xd8ff) {
+        struct k64_decoded_image jpeg;
+        unsigned long preserve = 3UL * area * sizeof(Pixel);
+        if (!k64_jpeg_file(fd, size, preserve, &jpeg, MAX_SIDE, MAX_AREA) &&
+            !k64_install_image(&jpeg, 3UL * jpeg.width * jpeg.height * sizeof(Pixel), preserve)) {
+            width = jpeg.width;
+            height = jpeg.height;
+            area = width * height;
+            arena = (Pixel *)jpeg.heap;
+            memcpy(arena + area, arena, area * sizeof(Pixel));
+            copy_path(filename, name);
+            status = "Image loaded.";
+        }
+        goto close;
+    }
     int png = get32(header) == 0x474e5089 && get32(header + 4) == 0x0a1a0a0d;
     if (!png && get16(header) != 0x4d42) goto close;
     unsigned w = png ? __builtin_bswap32(get32(header + 16)) : get32(header + 18);

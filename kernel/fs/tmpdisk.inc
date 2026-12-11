@@ -53,6 +53,7 @@ fs_tmpdisk_create:
         bts     dword [tmpdisk_present], r12d
         mov     eax, r15d
         call    fs_select_volume
+        inc     qword [fs_media_generation]
         xor     eax, eax
         jmp     .out
 .rollback:
@@ -236,6 +237,7 @@ fs_tmpdisk_remove:
         btr     dword [tmpdisk_present], ebx
         mov     ecx, ebx
         call    fs_tmpdisk_reset_slot
+        inc     qword [fs_media_generation]
         jmp     .out
 .invalid:
         mov     eax, FS_EINVAL

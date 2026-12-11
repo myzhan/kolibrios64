@@ -398,7 +398,11 @@ else
         jmp     .snapshot
 .interactive:
         mov     rax, APP_LAPIC_VA
+if defined K64_RUNTIME
+        lapic_write rax, APP_LAPIC_LVT_TIMER, APP_LVT_MASK
+else
         mov     dword [rax + APP_LAPIC_LVT_TIMER], APP_LVT_MASK
+end if
         mov     ecx, APP_IOAPIC_IDX_KBD_LO
         mov     edx, APP_RTE_KBD_LIVE
         call    input_ioapic_write
@@ -455,6 +459,7 @@ end if
         or      rax, rdx
 if defined K64_RUNTIME
         mov     rdx, [input_mouse_buttons]
+        and     edx,7
         jmp     .return_input
 .inactive:
         mov     rax, -1
@@ -728,21 +733,31 @@ end if
 if defined K64_RUNTIME
         mov     rax, APP_USER_CODE_BASE
         cmp     byte [rbp + task_legacy], 0
-        jne     .save_entry
+        jne     .short_argument
         mov     rdx, [rbp + task_pages]
         mov     rcx, APP_EXEC_MAGIC
         cmp     [rdx], rcx
         jne     .bad_image
-        cmp     dword [rdx + 8], APP_EXEC_HEADER_SIZE
+        test    qword [rdx + 16], not (APP_EXEC_LONG_ARGUMENTS or PROCESS_IMAGE_IMPORTS)
+        jnz     .bad_image
+        mov     ecx, APP_EXEC_HEADER_SIZE
+        test    byte [rdx + 16], PROCESS_IMAGE_IMPORTS
+        jz      .header_size
+        mov     ecx, PROCESS_IMAGE_IMPORT_HEADER
+.header_size:
+        cmp     [rdx + 8], ecx
         jne     .bad_image
-        cmp     qword [rdx + 16], 0
-        jne     .bad_image
-        mov     ecx, [rdx + 12]
-        cmp     ecx, APP_EXEC_HEADER_SIZE
+        cmp     [rdx + 12], ecx
         jb      .bad_image
+        mov     ecx, [rdx + 12]
         cmp     rcx, [app_image_size]
         jae     .bad_image
         add     rax, rcx
+        test    byte [rdx + 16],APP_EXEC_LONG_ARGUMENTS
+        jnz     .save_entry
+.short_argument:
+        cmp     dword [rbp + task_argument_bytes],APP_SHORT_ARGUMENT_MAX
+        ja      .bad_image
 .save_entry:
         mov     qword [rbp + task_threads + thread_ip], rax
 end if
@@ -800,6 +815,17 @@ end if
         mov     [app_table_delta], rax
         cmp     rax, APP_TABLE_BUDGET
         jne     .fail_eio
+if defined K64_RUNTIME
+        cmp     byte [rbp + task_legacy], 0
+        jne     .linked
+        mov     rcx, [rbp + task_pages]
+        test    byte [rcx + 16], PROCESS_IMAGE_IMPORTS
+        jz      .linked
+        call    app_link_executable
+        test    eax, eax
+        jnz     .fail
+.linked:
+end if
 if ~ defined K64_RUNTIME
         ; save the echo first line through the only legal FB read path
         mov     dword [rsp+32], APP_ECHO_SAVE_H
@@ -864,8 +890,8 @@ if defined K64_RUNTIME
         call    app_task_record_start
         lea     rsi, [rbp + task_argument]
         mov     rdi, APP_USER_ARGUMENT
-        mov     ecx, APP_ARGUMENT_MAX / 8
-        rep     movsq
+        mov     ecx,[rbp + task_argument_bytes]
+        rep movsb
         mov     r13, [app_thread_running]
         mov     rax, APP_USER_ARGUMENT
         mov     [r13 + thread_argument], rax
@@ -1013,6 +1039,9 @@ if defined K64_RUNTIME
         call    app_shared_release_all
         test    eax, eax
         jnz     .teardown_eio
+        call    app_sized_region_release_all
+        test    eax, eax
+        jnz     .teardown_eio
         ; Other tasks can allocate and free tables between this task's
         ; launch and exit. Check the attached subtree in isolation.
         ; The optional heap has its own PTs. Shrink it first, then account
@@ -1080,8 +1109,8 @@ end if
         jmp     .unmap_loop
 .unmapped:
 if defined K64_RUNTIME
-        mov     rax, [app_task_aperture]
-        cmp     qword [rax], 0
+        mov     rax, [rbp + task_low_pdpt]
+        cmp     qword [rax + MM_USER_PDPT_INDEX * 8], 0
         jne     .teardown_eio
 else
         ; the net table count must be back at the snapshot baseline
@@ -1220,6 +1249,8 @@ app_mykey_path     db '/PROGRAMS/MYKEY.BIN', 0
 app_mykey_title    db 'Hotkeys', 0
 app_board_path     db '/PROGRAMS/BOARD.BIN', 0
 app_board_title    db 'Debug Board', 0
+app_dbgboard_path  db '/PROGRAMS/DBGBOARD.BIN', 0
+app_dbgboard_title db 'Console Board', 0
 app_plasma_path     db '/PROGRAMS/PLASMA.BIN', 0
 app_plasma_title    db 'Plasma', 0
 app_unvwater_path   db '/PROGRAMS/UNVWATER.BIN', 0
@@ -1292,6 +1323,20 @@ app_ircc_path      db '/PROGRAMS/IRCC.BIN', 0
 app_ircc_title     db 'IRC client', 0
 app_midamp_path    db '/PROGRAMS/MIDAMP.BIN', 0
 app_midamp_title   db 'MidAMP', 0
+app_zsea_path     db '/PROGRAMS/ZSEA.BIN', 0
+app_zsea_title    db 'zSea Image Viewer', 0
+app_reshare_path  db '/PROGRAMS/RESHARE.BIN', 0
+app_reshare_title db '@RESHARE - Shared resources service', 0
+app_kfm_path      db '/PROGRAMS/KFM.BIN', 0
+app_kfm_title     db 'Classic KFM', 0
+app_vncc_path     db '/PROGRAMS/VNCC.BIN', 0
+app_vncc_title    db 'VNC Viewer', 0
+app_e80_path      db '/PROGRAMS/E80.BIN', 0
+app_e80_title     db 'e80 v0.5.1', 0
+app_pixie_path    db '/PROGRAMS/PIXIE.BIN', 0
+app_pixie_title   db 'Pixie Audio', 0
+app_fplay_path    db '/PROGRAMS/FPLAY.BIN', 0
+app_fplay_title   db 'Fplay Video', 0
 app_xonix_path      db '/PROGRAMS/XONIX.BIN', 0
 app_xonix_title     db 'Xonix', 0
 app_kosilka_path    db '/PROGRAMS/KOSILKA.BIN', 0
@@ -1364,6 +1409,7 @@ app_catalog:
         menu_app app_files_path, desktop_files_text
         menu_app app_calendar_path, app_calendar_title
         menu_app app_cpu_path, app_cpu_title
+app_catalog_run:
         menu_app app_run_path, app_run_title
         menu_app app_tinypad_path, app_tinypad_title
         menu_app app_terminal_path, app_terminal_title
@@ -1423,6 +1469,7 @@ app_catalog:
         menu_app app_gomoku_path, app_gomoku_title
         menu_app app_clicks_path, app_clicks_title
         menu_app app_sudoku_path, app_sudoku_title
+app_catalog_end:
         menu_app app_end_path, app_end_title
         menu_app app_rdsave_path, app_rdsave_title
         menu_app app_rtfread_path, app_rtfread_title
@@ -1455,6 +1502,14 @@ app_catalog:
         menu_app app_imgf_path, app_imgf_title
         menu_app app_ircc_path, app_ircc_title
         menu_app app_midamp_path, app_midamp_title
+        menu_app app_zsea_path, app_zsea_title
+        menu_app app_reshare_path, app_reshare_title
+        menu_app app_kfm_path, app_kfm_title
+        menu_app app_vncc_path, app_vncc_title
+        menu_app app_e80_path, app_e80_title
+        menu_app app_pixie_path, app_pixie_title
+        menu_app app_dbgboard_path, app_dbgboard_title
+        menu_app app_fplay_path, app_fplay_title
 if $ - app_catalog <> DESKTOP_APP_COUNT * APP_CATALOG_ENTRY_BYTES
         err 'the desktop menu and application tables disagree'
 end if

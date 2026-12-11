@@ -9,6 +9,9 @@ XHCI_TRB_IOC          = 1 shl 5
 XHCI_TRB_IMMEDIATE    = 1 shl 6
 XHCI_TRB_DIR_IN       = 1 shl 16
 XHCI_TRB_TRT_IN       = 3 shl 16
+XHCI_TRB_TRT_OUT      = 2 shl 16
+XHCI_WAIT_SHORT_DATA  = 1 shl 8
+XHCI_WAIT_CONTROL_STALL = 1 shl 9
 
 xhci_get_descriptor:
         shl     ecx, 24                 ; wValue high byte
@@ -21,7 +24,31 @@ xhci_get_descriptor:
 ; RCX = setup packet, R8D = slot. Supports no-data requests and exact
 ; length descriptor reads. Data buffers are serialized during boot.
 xhci_control_request:
+        lea     rdx,[xhci_descriptor]
+        xor     r9d,r9d
+        jmp     xhci_control_queue
+
+; A short IN Data Stage may precede the Status Stage. ECX returns residue.
+xhci_control_request_short:
+        lea     rdx,[xhci_descriptor]
+        mov     r9d,XHCI_WAIT_SHORT_DATA
+        jmp     xhci_control_queue
+
+; Report an optional class request's EP0 stall to the caller.
+xhci_control_request_optional:
+        lea     rdx,[xhci_descriptor]
+        mov     r9d,XHCI_WAIT_CONTROL_STALL
+        jmp     xhci_control_queue
+
+; Same arguments, with RDX pointing to a dedicated DMA buffer. Return
+; the Status TRB address in RDX for matching the asynchronous completion.
+xhci_control_submit:
+        mov     r9d,1
+xhci_control_queue:
         input_enter
+        sub     rsp,16
+        mov     [rsp+32],rdx
+        mov     [rsp+40],r9d
         mov     r12, rcx
         mov     r15d, r8d
         mov     r13, rcx
@@ -59,22 +86,39 @@ xhci_control_request:
         or      ebx, (XHCI_TRB_STATUS_STAGE shl 10) or XHCI_TRB_IOC or XHCI_TRB_DIR_IN
         test    r13d, r13d
         jz      .status
+        test    r12b,0x80
+        jz      .data_out
         xor     eax, eax
-        mov     ecx, 4096 / 8
-        lea     rdi, [xhci_descriptor]
-        rep stosq
-        lea     rax, [xhci_descriptor]
+        mov     ecx,4096
+        test    dword [rsp+40],1
+        cmovnz  ecx,r13d
+        mov     rdi,[rsp+32]
+        cld
+        rep stosb
+        or      ebp, XHCI_TRB_TRT_IN
+        and     ebx, not XHCI_TRB_DIR_IN
+        mov     edx,XHCI_TRB_DIR_IN or XHCI_TRB_ISP
+        jmp     .data
+.data_out:
+        or      ebp,XHCI_TRB_TRT_OUT
+        xor     edx,edx
+.data:
+        mov     rax,[rsp+32]
         add     rax, [xhci_dma_delta]
         mov     [rsi], rax
         mov     [rsi + 8], r13d
         mov     eax, [xhci_control_cycle]
-        or      eax, (XHCI_TRB_DATA_STAGE shl 10) or XHCI_TRB_DIR_IN or XHCI_TRB_ISP
+        or      eax, XHCI_TRB_DATA_STAGE shl 10
+        or      eax,edx
         mov     [rsi + 12], eax
         add     rsi, XHCI_TRB_BYTES
-        or      ebp, XHCI_TRB_TRT_IN
-        and     ebx, not XHCI_TRB_DIR_IN
         inc     dword [xhci_control_index]
 .status:
+        ; Only one TD is active on this control ring. Stop the controller
+        ; after its Status TRB, including slots skipped by an earlier Link.
+        mov     eax,[xhci_control_cycle]
+        xor     eax,1
+        mov     [rsi+XHCI_TRB_BYTES+12],eax
         mov     qword [rsi], 0
         mov     dword [rsi + 8], 0
         mov     [rsi + 12], ebx
@@ -87,16 +131,23 @@ xhci_control_request:
         mov     rax, [xhci_doorbells]
         mov     dword [rax + r15*4], 1
 
-        mov     ecx, XHCI_TRB_TRANSFER
         mov     rdx, rsi
         add     rdx, [xhci_dma_delta]
+        test    dword [rsp+40],1
+        jnz     .submitted
+        mov     ecx, XHCI_TRB_TRANSFER
         mov     r8d, r15d
-        mov     r9d, 1
+        mov     r9d,[rsp+40]
+        or      r9d,1
         call    xhci_wait_event
+        jmp     .out
+.submitted:
+        xor     eax,eax
         jmp     .out
 .error:
         mov     eax, -1
 .out:
+        add     rsp,16
         input_leave
         ret
 
@@ -155,32 +206,21 @@ xhci_identify_device:
         cmp     byte [xhci_descriptor + 17], 0
         je      .error
         mov     r12d, [xhci_descriptor + 8]
-
-        mov     ecx, USB_DESCRIPTOR_CONFIG
-        mov     edx, 9
-        mov     r8d, r15d
-        call    xhci_get_descriptor
-        test    eax, eax
+        mov     [xhci_current_id],r12d
+        mov     al,[xhci_descriptor + 17]
+        mov     [xhci_config_count],al
+        xor     esi,esi
+        cmp     byte [xhci_descriptor + 4],9
+        jne     .config_header
+        or      esi,USB_HUB_DEVICE
+.config_header:
+        xor     ecx,ecx
+        call    xhci_read_config
+        test    eax,eax
         jnz     .error
-        cmp     word [xhci_descriptor], 0x0209
-        jne     .error
-        movzx   edi, word [xhci_descriptor + 2]
-        cmp     edi, 9
-        jb      .error
-        mov     edx, edi
-        mov     ecx, USB_DESCRIPTOR_CONFIG
-        mov     r8d, r15d
-        call    xhci_get_descriptor
-        test    eax, eax
-        jnz     .error
-        cmp     word [xhci_descriptor], 0x0209
-        jne     .error
-        cmp     [xhci_descriptor + 2], di
-        jne     .error
-
+        movzx   edi,word [xhci_descriptor+2]
         lea     rdx, [xhci_descriptor + 9]
         sub     edi, 9
-        xor     esi, esi
 .descriptor:
         test    edi, edi
         jz      .record
@@ -197,6 +237,10 @@ xhci_identify_device:
         jb      .error
         cmp     byte [rdx + 3], 0         ; only the default alternate setting
         jne     .next
+        cmp     byte [rdx + 5],9
+        jne     .storage
+        or      esi,USB_HUB_DEVICE
+.storage:
         cmp     byte [rdx + 5], 8
         jne     .hid
         or      esi, USB_MASS_STORAGE
@@ -216,10 +260,68 @@ xhci_identify_device:
         jmp     .descriptor
 .record:
         call    xhci_report_device
+        mov     edx,esi
         xor     eax, eax
         jmp     .out
 .error:
         mov     eax, -1
+.out:
+        input_leave
+        ret
+
+; ECX = configuration index, R15D = slot. Validate every descriptor
+; before returning the complete configuration in xhci_descriptor.
+xhci_read_config:
+        input_enter
+        mov     ebp,ecx
+        shl     ebp,16
+        or      ebp,0x02000680
+        mov     rcx,(9 shl 48)
+        or      rcx,rbp
+        mov     r8d,r15d
+        call    xhci_control_request
+        test    eax,eax
+        jnz     .invalid
+        cmp     word [xhci_descriptor],0x0209
+        jne     .invalid
+        movzx   edi,word [xhci_descriptor+2]
+        cmp     edi,9
+        jb      .invalid
+        cmp     edi,4096
+        ja      .invalid
+        mov     ecx,edi
+        shl     rcx,48
+        or      rcx,rbp
+        mov     r8d,r15d
+        call    xhci_control_request
+        test    eax,eax
+        jnz     .invalid
+        cmp     word [xhci_descriptor],0x0209
+        jne     .invalid
+        cmp     [xhci_descriptor+2],di
+        jne     .invalid
+        lea     rsi,[xhci_descriptor+9]
+        sub     edi,9
+.next:
+        test    edi,edi
+        jz      .out
+        cmp     edi,2
+        jb      .invalid
+        movzx   ecx,byte [rsi]
+        cmp     ecx,2
+        jb      .invalid
+        cmp     ecx,edi
+        ja      .invalid
+        cmp     byte [rsi+1],USB_DESCRIPTOR_INTERFACE
+        jne     .advance
+        cmp     ecx,9
+        jb      .invalid
+.advance:
+        add     rsi,rcx
+        sub     edi,ecx
+        jmp     .next
+.invalid:
+        mov     eax,-1
 .out:
         input_leave
         ret

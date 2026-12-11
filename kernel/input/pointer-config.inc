@@ -2,7 +2,8 @@
 input_pointer_config:
         cmp     ecx,POINTER_SERIAL
         je      serial_mouse_config
-        ja      .invalid
+        cmp     ecx,POINTER_SETTING_COUNT
+        jae     .invalid
         lea     r8,[input_pointer_settings]
         cmp     rdx,-1
         je      .get
@@ -14,14 +15,10 @@ input_pointer_config:
         jne     .get
         test    edx,edx
         jnz     .get
-        cmp     byte [input_numpad_button],0
-        je      .get
-        mov     byte [input_numpad_button],0
+        cmp     qword [input_numpad_owner],0
+        jne     .get
         push    rcx
-        xor     edx,edx
-        xor     ecx,ecx
-        movzx   r10d,byte [input_pointer_physical]
-        call    input_mouse_irq.unscaled
+        call    input_numpad_release_button
         pop     rcx
         lea     r8,[input_pointer_settings]
 .get:
@@ -69,7 +66,10 @@ input_pointer_scale:
 ; R10=raw scan including the E0 flag. CF=1 if a NumLock keypad key was used.
 input_numpad_key:
         cmp     qword [input_pointer_settings+POINTER_NUMPAD*8],0
+        jne     .enabled
+        cmp     qword [input_numpad_owner],0
         je      .pass
+.enabled:
         cmp     r10d,0xcc                ; release a held KP5 even after NumLock toggles
         jne     .numlock
         cmp     byte [input_numpad_button],0
@@ -94,9 +94,9 @@ input_numpad_key:
         movsx   ecx,byte [rdx+rax*2+1]
         movsx   edx,byte [rdx+rax*2]
         mov     rax,[irq_tick_count]
-        mov     rsi,rax
+        mov     r11,rax                 ; RSI belongs to the IRQ dispatcher's LAPIC base
         sub     rax,[input_numpad_tick]
-        mov     [input_numpad_tick],rsi
+        mov     [input_numpad_tick],r11
         cmp     rax,[input_pointer_settings+POINTER_SENSITIVITY*8]
         ja      .motion
         mov     eax,[input_pointer_settings+POINTER_SPEED*8]
@@ -114,7 +114,6 @@ input_numpad_key:
 .motion:
         movsxd  rdx,edx
         movsxd  rcx,ecx
-        movzx   r10d,byte [input_pointer_physical]
         call    input_mouse_irq.unscaled
 .used:
         stc
@@ -123,5 +122,25 @@ input_numpad_key:
         clc
         ret
 
-input_pointer_maxima dq 64,64,999,1,1
+; RBP identifies the exiting MouseMul task. MouseCfg provides an independent
+; persistent way to enable the same keypad service.
+input_numpad_release_owner:
+        cmp     qword [input_numpad_owner],rbp
+        jne     input_numpad_release_button.done
+        mov     qword [input_numpad_owner],0
+        cmp     qword [input_pointer_settings+POINTER_NUMPAD*8],0
+        jne     input_numpad_release_button.done
+
+input_numpad_release_button:
+        cmp     byte [input_numpad_button],0
+        je      .done
+        mov     byte [input_numpad_button],0
+        xor     edx,edx
+        xor     ecx,ecx
+        jmp     input_mouse_irq.unscaled
+.done:
+        ret
+
+input_pointer_maxima dq 64,64,999,1,1,0,1
+assert $-input_pointer_maxima = POINTER_SETTING_COUNT*8
 input_numpad_vectors db -1,1, 0,1, 1,1, 0,0, -1,0, 0,0, 1,0, 0,0, -1,-1, 0,-1, 1,-1

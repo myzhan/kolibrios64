@@ -9,8 +9,11 @@ GPU_CONFIG_VA = GPU_COMMON_VA + 0x2000
 ; Reserve the full 48 MiB backing range apart from PCI MMIO windows.
 GPU_PIXELS_VA = 0xFFFFC00030000000
 GPU_QUEUE_SIZE = 8
-GPU_MAX_WIDTH = 4096
-GPU_MAX_HEIGHT = 3072
+GPU_MAX_WIDTH = DISPLAY_MAX_WIDTH
+GPU_MAX_HEIGHT = DISPLAY_MAX_HEIGHT
+GPU_DEFAULT_WIDTH = VIDEO_ST_WIDTH * 2
+GPU_DEFAULT_HEIGHT = VIDEO_ST_HEIGHT * 2
+GPU_DEFAULT_SIZE = GPU_DEFAULT_WIDTH or (GPU_DEFAULT_HEIGHT shl 16)
 GPU_MAX_PAGES = GPU_MAX_WIDTH * GPU_MAX_HEIGHT * 4 / MM_PAGE_SIZE
 GPU_RESPONSE_BYTES = 24 + 16 * 24
 GPU_REQUEST_BYTES = 32 + GPU_MAX_PAGES * 16
@@ -232,6 +235,24 @@ gpu_query_mode:
         jnz     .out
         mov     ecx, [gpu_response + 32]
         mov     edx, [gpu_response + 36]
+        mov     eax, VIDEO_ENOTREADY
+        cmp     ecx,4
+        jb      .out
+        cmp     edx,4
+        jb      .out
+        mov     r8d,GPU_MAX_WIDTH
+        cmp     ecx,r8d
+        cmova   ecx,r8d
+        mov     r8d,GPU_MAX_HEIGHT
+        cmp     edx,r8d
+        cmova   edx,r8d
+        mov     eax,edx
+        shl     eax,16
+        or      eax,ecx
+        mov     [gpu_host_size],eax
+        xor     eax,eax
+        cmp     dword [gpu_manual_size],0
+        jne     .out
         call    gpu_set_mode
 .out:
         video_leave
@@ -439,6 +460,7 @@ gpu_set_mode:
         mov     [gpu_output_id], r12d
         mov     [gpu_width], r13d
         mov     [gpu_height], r14d
+        mov     byte [video_gpu_dirty], 1
         call    gpu_flush
         test    eax, eax
         jnz     .cleanup
@@ -477,8 +499,8 @@ video_gpu_init:
         call    gpu_query_mode
         test    eax, eax
         jz      .enable
-        mov     ecx, VIDEO_ST_WIDTH * 2
-        mov     edx, VIDEO_ST_HEIGHT * 2
+        mov     ecx, GPU_DEFAULT_WIDTH
+        mov     edx, GPU_DEFAULT_HEIGHT
         call    gpu_set_mode
         test    eax, eax
         jnz     .out
@@ -499,6 +521,7 @@ video_gpu_pump:
         jz      .present
         call    gpu_query_mode
 .present:
+        call    video_display_expire
         cmp     byte [video_gpu_dirty], 0
         je      .out
         cmp     byte [video_gpu_inflight], 0

@@ -44,6 +44,59 @@ blk_write:
         mov     eax, BLK_ENOTREADY
         ret
 
+; Return nonzero when the active backend can make completed writes durable.
+blk_can_flush:
+        xor     eax,eax
+        cmp     qword [blk_ready],0
+        je      .out
+        cmp     byte [blk_readonly],0
+        jne     .out
+        mov     rdx,[blk_write_backend]
+        lea     rcx,[blk_virtio_write]
+        cmp     rdx,rcx
+        je      .virtio
+        lea     rcx,[blk_usb_write]
+        cmp     rdx,rcx
+        je      .usb
+        lea     rcx,[ata_write]
+        cmp     rdx,rcx
+        je      .ata
+        lea     rcx,[ahci_write]
+        cmp     rdx,rcx
+        jne     .out
+.ata:
+        ; Both ATA write paths issue FLUSH CACHE before returning.
+        cmp     byte [ata_flush],0
+        setne   al
+        ret
+.usb:
+        ; Writable BOT LUNs have passed a synchronous cache flush probe.
+        mov     eax,1
+        ret
+.virtio:
+        test    dword [blk_virtio_features],VIRTIO_BLK_F_FLUSH
+        setnz   al
+.out:
+        ret
+
+blk_flush:
+        sub     rsp,40
+        call    blk_can_flush
+        add     rsp,40
+        test    eax,eax
+        jz      .unsupported
+        xor     eax,eax
+        lea     rcx,[blk_virtio_write]
+        cmp     [blk_write_backend],rcx
+        je      blk_virtio_flush
+        lea     rcx,[blk_usb_write]
+        cmp     [blk_write_backend],rcx
+        je      blk_usb_flush
+        ret
+.unsupported:
+        mov     eax,BLK_ENOTSUP
+        ret
+
 include '../drivers/block/ata-identify.inc'
 include '../drivers/block/ata-pio.inc'
 include '../drivers/block/ata-dma.inc'

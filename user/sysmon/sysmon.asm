@@ -1,0 +1,102 @@
+; Original System Monitor on the native scheduler and FAT32 services.
+use64
+APP_BASE = 0x100400000
+org APP_BASE
+        db 'K64APP01'
+        dd 24,start-APP_BASE
+        dq 0
+WINDOW_CLIENT_WIDTH = 700
+WINDOW_CLIENT_HEIGHT = 460
+include '../common/window.inc'
+include '../common/system.inc'
+include '../common/screen.inc'
+include '../common/events.inc'
+include '../common/disk.inc'
+include '../common/decimal.inc'
+
+virtual at 0x100600000
+frame rd CLIENT_W * CLIENT_H
+align 16
+sysmon_bss = $
+end virtual
+pixels = frame
+
+start:
+        cld
+        and     rsp,-16
+        call    sysmon_main
+        mov     edi,eax
+        xor     eax,eax
+        syscall
+        ud2
+
+; Read the snapshot and return the additional registers in a C record.
+monitor_snapshot:
+        mov     r10,rdx
+        mov     rdx,rsi
+        mov     rsi,rdi
+        mov     edi,SYSTEM_PROCESS_RUNTIME
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     [r10],rdx
+        mov     [r10+8],r8
+        mov     [r10+16],r9
+        ret
+
+monitor_volume:
+        mov     r10,rsi
+        mov     rsi,rdi
+        mov     edi,SYSTEM_VOLUME_SPACE
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     [r10],rdx
+        ret
+
+monitor_memory:
+        mov     r10,rdi
+        mov     edi,SYSTEM_MEMORY
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     [r10],rdx
+        ret
+
+monitor_wheel:
+        mov     r10,rdi
+        mov     edi,SYSTEM_POINTER_SCROLL
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     [r10],edx
+        ret
+
+monitor_pointer:
+        mov     r10,rdi
+        mov     edi,POLL_CLIENT
+        mov     eax,SYS_POLL
+        syscall
+        mov     [r10],eax
+        mov     eax,edx
+        and     eax,POLL_PRESS or POLL_RIGHT_PRESS or POLL_MIDDLE_PRESS
+        shr     eax,8
+        ret
+
+; Ignore snapped/maximized geometry when storing the normal position.
+monitor_origin:
+        mov     r10,rdi
+        mov     edi,SYSTEM_WINDOW_GEOMETRY
+        mov     eax,SYS_SYSTEM
+        syscall
+        cmp     rdx,r10
+        mov     rcx,-1
+        cmovne  rax,rcx
+        ret
+
+memcpy:
+        mov     rax,rdi
+        mov     rcx,rdx
+        rep movsb
+        ret
+
+include '../common/native-calls.inc'
+include '../common/text.inc'
+font = video_font
+include 'core.inc'

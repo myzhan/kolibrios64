@@ -1221,7 +1221,8 @@ def check_sources(rep, root):
             hits.append(str(path.relative_to(root)))
     rep.equal('source.kernel_sti_sites', hits,
               ['kernel/app/app.inc'] +
-              ['kernel/desktop/desktop.inc', 'kernel/irq/selftest.inc'])
+              ['kernel/cpu/smp-user-probe.inc', 'kernel/desktop/desktop.inc',
+               'kernel/irq/selftest.inc'])
 
     # the kernel include order: blk sits between desktop and fs, the
     # core trio closes after app (FS-v1 M2 inserted fs right after blk,
@@ -1387,7 +1388,7 @@ FIXTURES = [
     # the frozen ROM evidence may not drift from the model image
     ('rom-prefix-drift', 'kernel/blk/api.inc',
      'BLK_TEST_ROM_PREFIX = 0x08610C602AA2E000',
-     'BLK_TEST_ROM_PREFIX = 0x08610C602AA2E001', 'check'),
+     'BLK_TEST_ROM_PREFIX = 0x08610C602AA2E001', 'check:manifest.test_rom_prefix'),
     # a desynchronised ring must disarm the seam, never serve again
     ('read-failstop-removed', 'kernel/drivers/block/virtio-blk-io.inc',
      '        mov     qword [blk_ready], 0\n'
@@ -1430,12 +1431,17 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             failed = proc.returncode != 0
             if where == 'assemble':
                 ok = failed and 'assembler' in output.lower()
+            elif where.startswith('check:'):
+                assertion = where.split(':', 1)[1]
+                ok = failed and any(line.startswith('FAIL ' + assertion + ':')
+                                    for line in output.splitlines())
             elif where == 'check':
                 ok = failed and 'FAIL' in output and 'assembler' not in output.lower()
             else:
                 ok = failed
             rep.check('fixture.%s.detected' % name, ok,
-                      'exit %d, expected %s' % (proc.returncode, where))
+                      'exit %d, expected %s%s' % (proc.returncode, where,
+                          '' if ok else '\n' + output[-2400:]))
 
 
 # ----------------------------------------------------------------------

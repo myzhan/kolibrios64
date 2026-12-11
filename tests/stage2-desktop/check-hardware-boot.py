@@ -20,7 +20,8 @@ glyph_line = runtime['glyph_line']
 
 @contextmanager
 def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
-            devices=(), drives=(), memory=128, vga='std', trace=()):
+            devices=(), drives=(), memory=128, vga='std', trace=(), nodefaults=False,
+            cpus=1, x2apic=False, qmp=False, speaker_audio=None, vnc_socket=None):
     art.mkdir(parents=True, exist_ok=True)
     esp = Path(launcher['make_esp'](str(art), str(bin_dir)))
     payload = esp / 'EFI/RAMDISK.IMG'
@@ -28,13 +29,27 @@ def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
         shutil.copyfile(ramdisk, payload)
     else:
         payload.unlink(missing_ok=True)
+    cpu = 'qemu64,+popcnt'
+    if x2apic or cpus > 255:
+        cpu += ',+x2apic,enforce=on'
+    if speaker_audio is not None:
+        machine += ',pcspk-audiodev=k64speaker'
     argv = [
-        'qemu-system-x86_64', '-machine', machine, '-accel', 'tcg', '-m', str(memory), '-cpu', 'qemu64,+popcnt',
+        'qemu-system-x86_64', '-machine', machine, '-accel', 'tcg', '-m', str(memory), '-cpu', cpu,
+        '-smp', str(cpus),
         '-bios', str(REPO / 'OVMF.fd'), '-drive', launcher['esp_drive'](str(esp)),
         '-display', 'none', '-vga', vga, '-serial', serial, '-nic', 'none',
         '-monitor', f'unix:{art / "monitor.sock"},server=on,wait=off',
         '-no-reboot', '-no-shutdown',
     ]
+    if qmp:
+        argv.extend(('-qmp', f'unix:{art / "qmp.sock"},server=on,wait=off'))
+    if vnc_socket is not None:
+        argv.extend(('-vnc', f'unix:{vnc_socket}'))
+    if speaker_audio is not None:
+        argv.extend(('-audiodev', f'wav,id=k64speaker,path={speaker_audio}'))
+    if nodefaults:
+        argv.append('-nodefaults')
     for drive in drives:
         argv.extend(('-drive', drive))
     for device in devices:
@@ -136,30 +151,55 @@ def check(art, bin_dir):
                 time.sleep(0.13)
 
         x, y = 517, 387
-        while (x, y) != (34, 92):
-            dx = min(127, max(-127, 34 - x))
-            dy = min(127, max(-127, 92 - y))
-            monitor(good, f'mouse_move {dx} {dy}')
-            x += dx
-            y += dy
-            time.sleep(0.06)
-        def open_tinypad(label):
+        def open_icon(target_x, target_y):
+            nonlocal x, y
+            while (x, y) != (target_x, target_y):
+                dx = min(127, max(-127, target_x - x))
+                dy = min(127, max(-127, target_y - y))
+                monitor(good, f'mouse_move {dx} {dy}')
+                x += dx
+                y += dy
+                time.sleep(0.06)
             for state in (1, 0, 1, 0):
                 monitor(good, f'mouse_button {state}')
                 time.sleep(0.10)
+
+        def open_tinypad(label):
+            open_icon(34, 92)
             text(good, label, 204, 234, 'Untitled', 'ade8f4', '182532')
 
         open_tinypad('tinypad')
-        key(*'volatile', 'f2', *'ramtest', 'dot', *'txt', 'ret')
+        key(*'volatile', 'f2', 'slash', 'r', 'd', 'slash', '1', 'slash',
+            *'ramtest', 'dot', *'txt', 'ret')
         text(good, 'saved', 204, 499, 'Saved.', 'ade8f4', '182532')
         key('esc')
         wait_frame(good, 'closed', desktop)
         open_tinypad('new-process')
         key('f3', *'ramtest', 'dot', *'txt', 'ret')
         text(good, 'reopened', 206, 269, 'volatile', 'e9edf2', '263b4c', rows=14)
+        key('esc')
+        wait_frame(good, 'done-editing', desktop)
+        open_icon(854, 160)
+
+        def shell_text(name, label):
+            expected = glyph_line(label, b'\xe9\xed\xf2', b'\x10\x17\x1f')
+            wait_frame(good, name, lambda ppm: any(
+                crop(ppm, 204, 234 + 16 * row, len(label) * 8, 16) == expected
+                for row in range(17)))
+
+        shell_text('root-shell', '0:/> ')
+        key('c', 'd', 'spc', 'slash', 'r', 'd', 'ret')
+        shell_text('stat-rd', '0:/rd> ')
+        key('l', 's', 'spc', 'minus', '1', 'ret')
+        shell_text('rd-entries', '1/')
+        key('r', 'm', 'spc', 'slash', 'r', 'd', 'ret')
+        shell_text('rd-readonly', 'Operation failed.')
+        key('c', 'd', 'spc', '1', 'ret')
+        shell_text('rd-partition', '0:/rd/1> ')
     if payload.read_bytes() != image.read_bytes():
         raise ValueError('runtime RAM disk writes modified the source image')
-    print('PASS: normal FAT32 save/read with the firmware disk image unchanged')
+    print('PASS: FAT32 save via /rd/1 and reopen via volume 0, with the firmware image unchanged')
+    print('PASS: /rd is a read-only directory listing its mounted partition')
 
     missing = art / 'no-disk'
     with machine(missing, bin_dir):

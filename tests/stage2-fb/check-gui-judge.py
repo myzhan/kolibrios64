@@ -121,7 +121,7 @@ def stamp_sprite(ppm, x0, y0):
             v = dt.SPRITE[r * dt.SPRITE_W + c]
             if v == 0:
                 continue
-            rgb = 0x000000 if v == 1 else 0xFFFFFF
+            rgb = dt.SPRITE_PALETTE[v - 1]
             off = len(PPM_HEADER) + ((y0 + r) * 1024 + (x0 + c)) * 3
             bad[off] = (rgb >> 16) & 0xFF
             bad[off + 1] = (rgb >> 8) & 0xFF
@@ -174,10 +174,8 @@ def place_cursor(rows, cursor_xy):
     for r in range(dt.SPRITE_H):
         for c in range(dt.SPRITE_W):
             v = dt.SPRITE[r * dt.SPRITE_W + c]
-            if v == 1:
-                rows[cy + r][cx + c] = dt.CURSOR_BLACK
-            elif v == 2:
-                rows[cy + r][cx + c] = dt.CURSOR_WHITE
+            if v:
+                rows[cy + r][cx + c] = dt.SPRITE_PALETTE[v - 1]
 
 
 def desktop_frame(font, cursor_xy, echo_text=b'hi', menu_open=False):

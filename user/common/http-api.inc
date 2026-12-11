@@ -47,6 +47,10 @@ macro http_client_storage
         deadline rq 1
         line_len rd 1
         header_bytes rd 1
+if defined HTTP_CAPTURE_CONTENT_TYPE
+        http_text_plain rb 1
+        http_content_type rb HTTP_LINE_MAX+1
+end if
         status_code rd 1
         phase rd 1
         body_state rd 1

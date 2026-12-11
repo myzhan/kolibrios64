@@ -74,6 +74,14 @@ input_mouse_publish_buttons:
 input_mouse_publish_wheel:
         movzx   edx,al
         shl     edx,16
+        jmp     input_mouse_wheel_edge
+
+; AL is the signed horizontal displacement, positive towards the right.
+input_mouse_publish_hwheel:
+        movzx   edx,al
+        shl     edx,16
+        or      edx,1 shl 24
+input_mouse_wheel_edge:
         inc     qword [input_activity_sequence]
 input_mouse_publish_edge:
         mov     rax, [input_mouse_y]

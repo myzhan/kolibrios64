@@ -1255,7 +1255,7 @@ class KernelFsMirror:
             return EFAULT
         if isinstance(path, str):
             path = path.encode('ascii')
-        if len(path) > PATH_MAX:
+        if len(path) >= PATH_MAX:
             return EINVAL
         cur, matched, i = 0, False, 0
         while i < len(path):
@@ -2102,8 +2102,9 @@ def check_sources(rep, root):
               'format binary' in asm_text)
     order = re.findall(r"^include\s+'([^']+)'", asm_text, re.M)
     rep.equal('source.include_order', order,
-              ['api.inc', 'fs.inc', 'lfn.inc', 'volumes.inc', 'gpt.inc', 'mbr.inc', 'write.inc', 'lfn-write.inc', 'copy-tree.inc',
-               'metadata.inc', 'selftest.inc', 'data.inc'])
+              ['api.inc', 'fs.inc', 'lfn.inc', 'volumes.inc', 'gpt.inc', 'mbr.inc', 'write.inc',
+               'space.inc', 'lfn-write.inc', 'copy-tree.inc', 'metadata.inc', 'resize.inc',
+               'write-at.inc', 'selftest.inc', 'data.inc'])
     rep.check('source.fs_asm_end_assertion',
               'if $ <> fs_data_end' in asm_text)
 
@@ -2173,7 +2174,8 @@ def check_sources(rep, root):
             hits.append(str(path.relative_to(root)))
     rep.equal('source.kernel_sti_sites', hits,
               ['kernel/app/app.inc'] +
-              ['kernel/desktop/desktop.inc', 'kernel/irq/selftest.inc'])
+              ['kernel/cpu/smp-user-probe.inc', 'kernel/desktop/desktop.inc',
+               'kernel/irq/selftest.inc'])
 
     # the IRQ dispatch table is byte frozen and never mentions fs
     dispatch = (root / 'kernel' / 'irq' / 'dispatch.inc').read_text(
@@ -2195,7 +2197,8 @@ def check_sources(rep, root):
                'fs_fat_sector', 'fs_lfn_prepare', 'fs_lfn_take', 'fs_lfn_match',
                'fs_lfn_export', 'fs_lfn_equal', 'fs_image_pin', 'fs_iso_resolve',
                'fs_iso_read_data', 'fs_iso_readdir', 'fs_optical_mount_selected',
-               'fs_optical_validate_fd', 'fs_iso_read_multi'}
+               'fs_optical_validate_fd', 'fs_iso_read_multi', 'fs_device_directory',
+               'fs_device_readdir'}
     stray = []
     for name in ('fs.inc', 'selftest.inc'):
         text = (root / 'kernel' / 'fs' / name).read_text(encoding='utf-8')
@@ -2302,7 +2305,7 @@ FIXTURES = [
     # not move without re-deriving the mirror and the QEMU judge
     ('reads-final-drift', 'kernel/fs/api.inc',
      'FS_TEST_READS_FINAL     = 24', 'FS_TEST_READS_FINAL     = 25',
-     'check'),
+     'check:manifest.test_reads_final'),
     # defect class: chain loop. The EOC guard of the directory walk
     # may not disappear: an exhausted chain is ENOENT, not a fallthrough
     ('dir-eoc-guard-removed', 'kernel/fs/fs.inc',
@@ -2404,12 +2407,17 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             failed = proc.returncode != 0
             if where == 'assemble':
                 ok = failed and 'assembler' in output.lower()
+            elif where.startswith('check:'):
+                assertion = where.split(':', 1)[1]
+                ok = failed and any(line.startswith('FAIL ' + assertion + ':')
+                                    for line in output.splitlines())
             elif where == 'check':
                 ok = failed and 'FAIL' in output and 'assembler' not in output.lower()
             else:
                 ok = failed
             rep.check('fixture.%s.detected' % name, ok,
-                      'exit %d, expected %s' % (proc.returncode, where))
+                      'exit %d, expected %s%s' % (proc.returncode, where,
+                          '' if ok else '\n' + output[-2400:]))
 
 
 # ----------------------------------------------------------------------

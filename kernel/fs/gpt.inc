@@ -45,10 +45,19 @@ fs_gpt_scan:
 .entry:
         mov     rax, 0x4433b9e5ebd0a0a2 ; Basic Data GUID, as stored on disk
         cmp     [rsi], rax
-        jne     .next
+        jne     .linux
         mov     rax, 0xc79926b7b668c087
         cmp     [rsi + 8], rax
         jne     .next
+        jmp     .attributes
+.linux:
+        mov     rax,0x477284830fc63daf    ; Linux filesystem data GUID
+        cmp     [rsi],rax
+        jne     .next
+        mov     rax,0xe47d47d8693d798e
+        cmp     [rsi+8],rax
+        jne     .next
+.attributes:
         test    byte [rsi + 55], 0xd0   ; read-only, hidden or no automount
         jnz     .next
         mov     rcx, [rsi + 32]

@@ -1,10 +1,11 @@
 ; Native frontend for the KolibriOS Shell and serial consoles.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/window.inc'
 include '../common/console.inc'
@@ -12,13 +13,16 @@ include '../common/system.inc'
 include '../common/events.inc'
 include '../common/screen.inc'
 include '../common/serial.inc'
+include '../common/clipboard.inc'
+TEXT_UNICODE_UTF8 = 1
+TEXT_CELL_ATTRIBUTES = 1
 
 COLS = 80
 ROWS = 25
 SERIAL_H = ROWS * 16
 
-TEXT_COLS = 74
-TEXT_PITCH = TEXT_COLS + 1
+TEXT_COLS = CONSOLE_TEXT_COLUMNS
+TEXT_PITCH = TEXT_COLS*4 + 1
 DISPLAY_ROWS = 17
 HISTORY_ROWS = 128
 CONSOLE_CHUNK = 512
@@ -26,12 +30,32 @@ CONSOLE_CHUNK = 512
 virtual at 0x100600000
 frame           rd CLIENT_W * SERIAL_H
 history         rb HISTORY_ROWS * TEXT_PITCH
+history_styles  rw HISTORY_ROWS * TEXT_COLS
+wrapped_rows    rb HISTORY_ROWS
+shell_fg        db 1
+shell_bg        db 1
+shell_bold      db 1
+shell_inverse   db 1
+shell_escape    db 1
+shell_sgr_index db 1
+shell_sgr       rd 8
+row_bytes       rd 1
+utf8_bytes      rb 4
+utf8_needed     db 1
+utf8_count      db 1
+paste_buffer    rb CLIPBOARD_MAX_BYTES
+paste_offset    rd 1
+paste_size      rd 1
+shell_control   db 1
 out_buffer      rb CONSOLE_CHUNK
 decimal         rb 21
 tail_row        rq 1
 column          rd 1
 scroll_rows     rd 1
 child_pid       rq 1
+shell_argument  rq 1
+program_mode    db 1
+program_path    rb PROCESS_ARGUMENT_BYTES
 pending_key     db 1
 finished        db 1
 redraw          db 1
@@ -62,6 +86,15 @@ start:
         cld
         mov     r12, rdi
         set_native_caption terminal_caption
+        cmp     dword [r12], '--ex'
+        jne     .serial_arg
+        cmp     word [r12+4], 'ec'
+        jne     .serial_arg
+        cmp     byte [r12+6], ' '
+        jne     .serial_arg
+        call    parse_program
+        jmp     .shell
+.serial_arg:
         cmp     dword [r12], 'seri'
         jne     .shell
         cmp     word [r12 + 4], 'al'
@@ -69,7 +102,9 @@ start:
         cmp     byte [r12 + 6], 0
         jne     .shell
         call    serial_session
+        xor     r12d,r12d
 .shell:
+        mov     [shell_argument],r12
         call    start_shell
 .main:
         call    read_output
@@ -78,7 +113,7 @@ start:
         call    paint_terminal
 .input:
         cmp     byte [pending_key], 0
-        je      .keyboard
+        je      .paste_input
         mov     edi, CONSOLE_WRITE
         lea     rsi, [pending_key]
         mov     edx, 1
@@ -87,13 +122,27 @@ start:
         syscall
         cmp     rax, CONSOLE_BUSY
         je      .park
-        mov     byte [pending_key], 0
+        mov     byte [pending_key],0
+.paste_input:
+        mov     eax,[paste_offset]
+        cmp     eax,[paste_size]
+        jae     .keyboard
+        call    send_paste
+        jmp     .park
 .keyboard:
         mov     eax, SYS_READ_KEY
         syscall
-        test    edx, edx
+        test    edx,edx
         jz      .park
-        test    edx, 0x80
+        mov     ecx,edx
+        and     ecx,0x7f
+        cmp     ecx,0x1d
+        jne     .key_press
+        test    dl,0x80
+        setz    [shell_control]
+        jmp     .main
+.key_press:
+        test    dl,0x80
         jnz     .main
         cmp     edx, 1
         je      .exit
@@ -103,12 +152,30 @@ start:
         je      .older
         cmp     edx, 0x151
         je      .newer
-        cmp     byte [finished], 0
+        cmp     byte [finished],0
         jne     .restart
+        cmp     byte [shell_control],0
+        je      .ordinary
+        cmp     byte [program_mode],0
+        je      .paste_key
+        cmp     dl,0x20                ; Ctrl+D supplies EOF to console programs
+        jne     .paste_key
+        mov     al,4
+        jmp     .queue
+.paste_key:
+        cmp     dl,0x2f
+        jne     .main
+        call    read_paste
+        jmp     .main
+.ordinary:
         cmp     edx, 0x1c
         je      .enter
         cmp     edx, 0x0e
         je      .backspace
+        cmp     edx,0x148
+        je      .history_up
+        cmp     edx,0x150
+        je      .history_down
         cmp     al, 32
         jb      .main
         cmp     al, 126
@@ -123,6 +190,22 @@ start:
         mov     [pending_key], al
         mov     dword [scroll_rows], 0
         mov     byte [redraw], 1
+        jmp     .main
+.history_up:
+        cmp     byte [program_mode],0
+        jne     .main
+        mov     eax,0x00415b1b        ; ESC [ A
+        jmp     .history
+.history_down:
+        cmp     byte [program_mode],0
+        jne     .main
+        mov     eax,0x00425b1b        ; ESC [ B
+.history:
+        mov     dword [paste_buffer],eax
+        mov     dword [paste_offset],0
+        mov     dword [paste_size],3
+        mov     dword [scroll_rows],0
+        mov     byte [redraw],1
         jmp     .main
 .older:
         mov     eax, [scroll_rows]
@@ -152,6 +235,7 @@ start:
         jmp     .main
 .serial:
         call    serial_session
+        mov     byte [shell_control],0
         mov     byte [redraw], 1
         jmp     .main
 .park:
@@ -164,12 +248,75 @@ start:
         syscall
         ud2
 
+; Interpret --exec followed by a path and the child's raw argument string.
+parse_program:
+        mov     byte [program_mode],1
+        lea     rsi,[r12+7]
+.spaces:
+        cmp     byte [rsi],' '
+        jne     .path
+        inc     rsi
+        jmp     .spaces
+.path:
+        lea     rdi,[program_path]
+        mov     dl,' '
+        cmp     byte [rsi],'"'
+        jne     .copy
+        inc     rsi
+        mov     dl,'"'
+.copy:
+        lodsb
+        test    al,al
+        jz      .end_string
+        cmp     al,dl
+        je      .delimiter
+        stosb
+        jmp     .copy
+.end_string:
+        dec     rsi
+        cmp     dl,'"'
+        je      .invalid
+        jmp     .tail
+.delimiter:
+        cmp     dl,' '
+        jne     .tail
+        dec     rsi
+.tail:
+        mov     byte [rdi],0
+        cmp     byte [rsi],' '
+        je      .skip_tail
+        cmp     byte [rsi],0
+        jne     .invalid
+        jmp     .done
+.skip_tail:
+        inc     rsi
+        cmp     byte [rsi],' '
+        je      .skip_tail
+.done:
+        mov     r12,rsi
+        ret
+.invalid:
+        mov     byte [program_path],0
+        xor     r12d,r12d
+        ret
+
 start_shell:
+        mov     dword [paste_size],0
+        mov     byte [pending_key],0
         call    clear_history
         mov     edi, PROC_SPAWN_CONSOLE
-        lea     rsi, [shell_path]
-        xor     edx, edx
-        mov     eax, SYS_PROCESS
+        lea     rsi,[shell_path]
+        mov     rdx,[shell_argument]
+        cmp     byte [program_mode],0
+        jne     .program
+        mov     qword [shell_argument],0
+        jmp     .spawn
+.program:
+        lea     rsi,[program_path]
+        cmp     byte [rsi],0
+        je      .failed
+.spawn:
+        mov     eax,SYS_PROCESS
         syscall
         test    rax, rax
         js      .failed
@@ -179,6 +326,9 @@ start_shell:
 .failed:
         mov     byte [finished], 1
         lea     rsi, [launch_failed]
+        lea     rax, [program_failed]
+        cmp     byte [program_mode],0
+        cmovne  rsi,rax
         jmp     append_string
 
 read_output:
@@ -212,6 +362,9 @@ read_output:
         mov     r14, rdx
         mov     byte [finished], 1
         lea     rsi, [exit_prefix]
+        lea     rax, [program_exit]
+        cmp     byte [program_mode],0
+        cmovne  rsi,rax
         call    append_string
         mov     rax, r14
         test    rax, rax
@@ -228,95 +381,8 @@ read_output:
 .out:
         ret
 
-clear_history:
-        lea     rdi, [history]
-        mov     ecx, HISTORY_ROWS * TEXT_PITCH
-        xor     eax, eax
-        rep     stosb
-        mov     [tail_row], rax
-        mov     [column], eax
-        mov     [scroll_rows], eax
-        mov     byte [redraw], 1
-        ret
-
-append_string:
-        lodsb
-        test    al, al
-        jz      .out
-        call    append_byte
-        jmp     append_string
-.out:
-        ret
-
-; AL byte. Preserve the source iterator. Interpret the small shared
-; control set and keep text rows independent of viewport position.
-append_byte:
-        mov     byte [redraw], 1
-        cmp     al, 12                 ; clear screen
-        je      .clear
-        cmp     al, 10
-        je      .line
-        cmp     al, 13
-        je      .return
-        mov     edx, [column]
-        cmp     al, 8
-        je      .erase
-        cmp     al, 9
-        jne     .printable
-        mov     al, ' '
-.printable:
-        cmp     al, 32
-        jb      .out
-        cmp     al, 126
-        jbe     .place
-        mov     al, '?'
-.place:
-        cmp     edx, TEXT_COLS
-        jb      .slot
-        push    rax
-        call    .line
-        pop     rax
-        xor     edx, edx
-.slot:
-        call    .address
-        mov     [rdi + rdx], al
-        mov     byte [rdi + rdx + 1], 0
-        inc     dword [column]
-        ret
-.erase:
-        test    edx, edx
-        jz      .out
-        dec     edx
-        mov     [column], edx
-        call    .address
-        mov     byte [rdi + rdx], 0
-.out:
-        ret
-.line:
-        inc     qword [tail_row]
-        cmp     dword [scroll_rows], 0
-        je      .reset
-        cmp     dword [scroll_rows], HISTORY_ROWS - DISPLAY_ROWS
-        jae     .reset
-        inc     dword [scroll_rows]
-.reset:
-        call    .address
-        mov     byte [rdi], 0
-.return:
-        mov     dword [column], 0
-        ret
-.clear:
-        push    rsi
-        call    clear_history
-        pop     rsi
-        ret
-.address:
-        mov     rcx, [tail_row]
-        and     ecx, HISTORY_ROWS - 1
-        imul    ecx, TEXT_PITCH
-        lea     rdi, [history]
-        add     rdi, rcx
-        ret
+include 'shell-text.inc'
+include 'shell-color.inc'
 
 paint_terminal:
         call    clear_canvas
@@ -333,13 +399,15 @@ paint_terminal:
 .row:
         mov     eax, r12d
         and     eax, HISTORY_ROWS - 1
+        imul    r8d, eax, TEXT_COLS * 2
+        lea     r9, [history_styles]
+        add     r8, r9
         imul    eax, TEXT_PITCH
         lea     rcx, [history]
         add     rcx, rax
         mov     edi, 12
         mov     esi, r14d
-        mov     edx, COLOR_TEXT
-        call    draw_text
+        call    draw_styled_text
         inc     r12
         add     r14d, 16
         cmp     r12, r13
@@ -349,18 +417,30 @@ paint_terminal:
         canvas_text 12, 298, COLOR_MUTED, help_keys
         jmp     .present
 .finished:
+        cmp     byte [program_mode],0
+        jne     .finished_program
         canvas_text 12, 298, COLOR_MUTED, restart_keys
+        jmp     .present
+.finished_program:
+        canvas_text 12, 298, COLOR_MUTED, program_restart_keys
 .present:
         mov     byte [redraw], 0
         jmp     present_canvas
 
 shell_path    db '/PROGRAMS/SHELL.BIN', 0
 launch_failed db 'Could not launch Shell.', 0
+program_failed db 'Could not launch console program.', 0
 exit_prefix   db 10, '[Shell exited] Status ', 0
-help_keys     db 'PGUP / PGDN Scroll   F2 Serial   ESC Close', 0
+program_exit  db 10, '[Program exited] Status ', 0
+help_keys     db 'PGUP / PGDN Scroll   CTRL+V Paste   F2 Serial   ESC Close', 0
 restart_keys  db 'ENTER Restart Shell   PGUP / PGDN Scroll   F2 Serial   ESC Close', 0
+program_restart_keys db 'ENTER Restart Program   PGUP / PGDN Scroll   ESC Close',0
 
 include '../common/canvas.inc'
 
 include 'serial-mode.inc'
 include '../common/ansi-console.inc'
+
+include 'shell-paste.inc'
+include '../common/clipboard-snapshot.inc'
+include '../common/utf8.inc'

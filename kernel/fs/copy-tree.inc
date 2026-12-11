@@ -74,6 +74,8 @@ fs_move_between_volumes:
 
 ; RCX = path. Verify the entire tree before withdrawing its root.
 fs_delete_tree:
+        cmp     dword [fs_ext_inodes],0
+        jne     fs_ext_delete_tree
         fs_enter
         mov     r12, rcx
         call    fs_write_find

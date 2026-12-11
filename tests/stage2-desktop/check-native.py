@@ -3,6 +3,7 @@
 
 import argparse
 from pathlib import Path
+import re
 import runpy
 import struct
 import tempfile
@@ -210,8 +211,59 @@ def check_copied_root_metadata(volume):
             raise ValueError(f'{name!r}: FAT32 directory metadata differs from the fixture')
 
 
-def check_native(art, disk, near_full=False, long_names=False,
-                 rename_fault=False, directory_move=False, directory_copy=False):
+def check_library_ptes(art):
+    """Read the real QEMU page tables of both ring-3 probe processes."""
+    markers = (0x4c494201, 0x4c494202)
+    registers = {}
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        blocks = re.split(r'CPU#\d+\r?\n', monitor(art, 'info registers -a'))
+        for block in blocks:
+            if 'CPL=3' not in block:
+                continue
+            snapshot = {key: int(value, 16) for key, value in re.findall(
+                r'\b(R12|R13|R14|R15|CR3)=([0-9a-fA-F]+)', block)}
+            marker = snapshot.get('R15')
+            if marker in markers and len(snapshot) == 5:
+                registers[marker] = snapshot
+        if len(registers) == 2:
+            break
+        time.sleep(.1)
+    else:
+        raise ValueError('library sharing probes did not reach the comparison gate')
+
+    frame_mask = 0x000ffffffffff000
+
+    def leaf(root, address):
+        table = root & frame_mask
+        for shift in (39, 30, 21, 12):
+            slot = table + 8 * ((address >> shift) & 511)
+            output = monitor(art, f'xp /1gx {slot:#x}')
+            value = re.search(r':\s+(0x[0-9a-fA-F]+)', output)
+            if not value:
+                raise ValueError(f'cannot read page table entry at {slot:#x}')
+            entry = int(value.group(1), 16)
+            if entry & 5 != 5 or (shift != 12 and entry & 128):
+                raise ValueError(f'{address:#x} is not a 4 KiB user mapping')
+            table = entry & frame_mask
+        return entry
+
+    parent, child = (registers[marker] for marker in markers)
+    if parent['CR3'] == child['CR3'] or parent['R12'] == child['R12']:
+        raise ValueError('sharing probes did not use different address spaces and slots')
+    mask = 2 | (1 << 63)
+    for register, flags, shared in (('R12', 0, True), ('R13', mask, False), ('R14', 0, False)):
+        first = leaf(parent['CR3'], parent[register])
+        second = leaf(child['CR3'], child[register])
+        if first & mask != flags or second & mask != flags:
+            raise ValueError(f'unexpected library page permissions for {register}')
+        if ((first & frame_mask) == (second & frame_mask)) != shared:
+            raise ValueError(f'unexpected physical frame sharing for {register}')
+    print('PASS: distinct process slots share identical RX pages, with private RW/NX and relocated RX frames')
+
+
+def check_native(art, disk, near_full=False, long_names=False, rename_fault=False,
+                 directory_move=False, directory_copy=False, smp_parallel=False, library_sharing=False):
     before = Fat32(disk.read_bytes()) if near_full or (rename_fault and not directory_move) else None
     serial = art / 'serial.log'
     deadline = time.monotonic() + 30
@@ -241,9 +293,25 @@ def check_native(art, disk, near_full=False, long_names=False,
         for name in names:
             command(f'sendkey {name} 30', delay)
 
+    def wait_disk(label, ready):
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            try:
+                current = Fat32(disk.read_bytes())
+                if ready(current):
+                    return current
+            except Fat32Error:
+                pass                     # a directory entry may not be visible yet
+            time.sleep(.15)
+        raise ValueError(label)
+
     # Programs is the second root directory. PROBE.BIN is third.
     keys('down', 'ret', 'down', 'down', 'f9', delay=0.25)
-    if near_full:
+    if library_sharing:
+        keys('shift-m')
+    elif smp_parallel:
+        keys('s')
+    elif near_full:
         keys('l')
     elif long_names:
         keys('u')
@@ -254,6 +322,32 @@ def check_native(art, disk, near_full=False, long_names=False,
     elif rename_fault:
         keys('e')
     keys('ret', delay=0.25)
+
+    if library_sharing:
+        check_library_ptes(art)
+        keys('spc')
+
+    if smp_parallel:
+        markers = ('00000000534d5001', '00000000534d5002')
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            blocks = re.split(r'CPU#(\d+)\r?\n', monitor(art, 'info registers -a'))
+            seen = {}
+            require_two_aps = len(blocks[1::2]) > 2
+            for cpu, registers in zip(blocks[1::2], blocks[2::2]):
+                if (require_two_aps and cpu == '0') or 'CPL=3' not in registers:
+                    continue
+                root = re.search(r'\bCR3=([a-f0-9]+)', registers)
+                value = re.search(r'\bR15=([a-f0-9]+)', registers)
+                if root and value and value[1] in markers:
+                    seen[value[1]] = root[1]
+            if len(seen) == 2 and len(set(seen.values())) == 1:
+                print('PASS: two ordinary threads of one process ran in ring 3 on distinct CPUs')
+                keys('spc')
+                break
+            time.sleep(.1)
+        else:
+            raise ValueError('the two user threads were not observed together on separate CPUs')
 
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
@@ -266,6 +360,14 @@ def check_native(art, disk, near_full=False, long_names=False,
         time.sleep(0.20)
     else:
         raise ValueError('probe did not complete after launching through Files')
+
+    if library_sharing:
+        print('PASS: surviving library mappings work after the other process unloads and exits')
+        return
+
+    if smp_parallel:
+        print('PASS: a sibling AP read the replacement mapping')
+        return
 
     if long_names:
         print('PASS: native UTF-8 enumeration, open, stat and spawn, alias fallback and malformed VFAT records')
@@ -360,10 +462,9 @@ def check_native(art, disk, near_full=False, long_names=False,
         if allocated(Fat32(disk.read_bytes())) != allocated(volume):
             raise ValueError('cancelling recursive deletion changed FAT allocation')
         keys('delete', 'ret')
-        volume = Fat32(disk.read_bytes())
-        if ('K64~0003' in {entry.name for entry in volume.root()}
-                or allocated(volume) != before_copy):
-            raise ValueError('Files recursive deletion hid the tree without freeing its clusters')
+        volume = wait_disk('Files recursive deletion did not release the tree and its clusters',
+                           lambda current: 'K64~0003' not in {entry.name for entry in current.root()}
+                           and allocated(current) == before_copy)
         for parent in (source, target):
             if volume.read(parent + '/K64~0001/K64~0001.TXT') != b'DATA':
                 raise ValueError('Files recursive deletion changed another copy')
@@ -415,15 +516,25 @@ def check_native(art, disk, near_full=False, long_names=False,
         print('PASS: a file larger than the remaining free space can be renamed twice')
         print('PASS: an incomplete directory copy is hidden and its detached chains are freed')
     else:
-        print('PASS: checked spawn, process and thread capacity, reaping, NX faults, preemption, x87/SSE, IPC, private and shared futexes, shared memory, pipes, native libraries, clipboard and system snapshot validation')
+        print('PASS: checked spawn, process and thread capacity, reaping, NX faults, preemption, x87/SSE, IPC, private and shared futexes, shared pages and read-only multi-page regions, pipes, native libraries, clipboard and system snapshot validation')
+        print('PASS: K64LIB02 named exports, relocations, private data, slot reuse and W^X')
+        print('PASS: K64LIB03 recursive imports, shared dependencies, cycle rejection and rollback')
+        print('PASS: executable startup links functions and BSS, rejects bad imports and starts with fresh BSS')
+        print('PASS: libunicode exports count codepoints and graphemes and reject malformed UTF-8')
         print('PASS: temporary FAT32 mount, cross-volume copy, busy handles and streams, detach and empty slot reuse')
         print('PASS: FAT32 attributes and timestamps, handle pinning scoped to the same volume')
-        keys('backspace', 'f7', 'u', 'i', 'ret', 'f4', 'u', 'i',
-             'slash', 'n', 'o', 't', 'e', 'dot', 't', 'x', 't', 'ret',
-             'h', 'i', 'ret')
-        volume = Fat32(disk.read_bytes())
-        if volume.read('/UI/NOTE.TXT') != b'hi':
-            raise ValueError('Files F7/F4 did not write the expected new file')
+        visuals = runpy.run_path(str(Path(__file__).with_name('check-hardware-boot.py')))
+        keys('backspace', 'f7')
+        visuals['text'](art, 'new-folder-prompt', 204, 268, 'New folder path', 'ade8f4', '182532')
+        keys('u', 'i', 'ret')
+        wait_disk('Files F7 did not create /UI', lambda current: current.resolve('/UI').is_dir)
+        keys('f4')
+        visuals['text'](art, 'new-file-prompt', 204, 268, 'New file path', 'ade8f4', '182532')
+        keys('u', 'i', 'slash', 'n', 'o', 't', 'e', 'dot', 't', 'x', 't', 'ret')
+        visuals['text'](art, 'new-file-contents', 204, 268, 'File contents (one line)', 'ade8f4', '182532')
+        keys('h', 'i', 'ret')
+        volume = wait_disk('Files F4 did not write /UI/NOTE.TXT',
+                           lambda current: current.read('/UI/NOTE.TXT') == b'hi')
         root_names = [entry.name for entry in volume.readdir()]
         keys(*(['down'] * root_names.index('UI')), 'ret')
         keys('f10', 'r', 'ret')
@@ -510,12 +621,17 @@ if __name__ == '__main__':
                       help='verify native directory moves on the ordinary native image')
     mode.add_argument('--directory-copy', action='store_true',
                       help='verify native recursive copying on the ordinary native image')
+    mode.add_argument('--smp-parallel', action='store_true',
+                      help='observe two threads of one process running on different APs')
+    mode.add_argument('--library-sharing', action='store_true',
+                      help='inspect two processes sharing immutable native library frames')
     mode.add_argument('--directory-move-fault-bin', type=Path,
                       help='use this boot build to test a failed directory move')
     mode.add_argument('--directory-parent-fault-bin', type=Path,
                       help='test an I/O error reported after updating the parent link')
     parser.add_argument('--boot-bin-dir', type=Path,
                         help='boot this build with a disposable native test disk')
+    parser.add_argument('--cpus', type=int, default=1)
     args = parser.parse_args()
     if args.boot_bin_dir and (args.rename_fault_bin or args.directory_move_fault_bin
                               or args.directory_parent_fault_bin):
@@ -530,12 +646,14 @@ if __name__ == '__main__':
         elif args.boot_bin_dir:
             hardware = runpy.run_path(str(Path(__file__).with_name('check-hardware-boot.py')))
             art, disk = args.artifact_dir.resolve(), args.disk.resolve()
-            with hardware['machine'](art, args.boot_bin_dir.resolve(),
-                                     serial=f'file:{art / "serial.log"}',
+            machine = 'q35' if args.cpus > 255 else 'pc'
+            with hardware['machine'](art, args.boot_bin_dir.resolve(), machine=machine,
+                                     serial=f'file:{art / "serial.log"}', cpus=args.cpus,
                                      drives=(f'if=none,id=blk0,file={disk},format=raw',),
                                      devices=('virtio-blk-pci-transitional,drive=blk0',)):
                 check_native(art, disk, near_full=args.near_full, long_names=args.long_names,
-                             directory_move=args.directory_move, directory_copy=args.directory_copy)
+                             directory_move=args.directory_move, directory_copy=args.directory_copy,
+                             smp_parallel=args.smp_parallel, library_sharing=args.library_sharing)
         elif args.rename_fault_bin:
             check_rename_fault(args.artifact_dir.resolve(), args.disk.resolve(),
                                args.rename_fault_bin.resolve())
@@ -549,6 +667,7 @@ if __name__ == '__main__':
         else:
             check_native(args.artifact_dir.resolve(), args.disk.resolve(),
                          args.near_full, args.long_names,
-                         directory_move=args.directory_move, directory_copy=args.directory_copy)
+                         directory_move=args.directory_move, directory_copy=args.directory_copy,
+                         library_sharing=args.library_sharing)
     except (OSError, ValueError, Fat32Error) as exc:
         parser.exit(1, f'FAIL: {exc}\n')

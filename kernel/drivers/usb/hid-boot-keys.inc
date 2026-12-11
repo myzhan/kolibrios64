@@ -103,7 +103,7 @@ xhci_boot_keyboard:
         jb      .modifier
         ; Shift sides stay distinct. The input ABI merges Ctrl and Alt.
         mov     rax, [input_kbd_mods]
-        and     eax, INPUT_MOD_CAPS
+        and     eax, INPUT_MOD_CAPS or INPUT_MOD_NUM or INPUT_MOD_SCROLL
         xor     edx, edx
         test    r13b, 0x02
         setnz   dl
@@ -156,9 +156,97 @@ xhci_hid_set1:
         dw 0x39, 0x0c, 0x0d, 0x1a, 0x1b, 0x2b, 0x2b, 0x27
         dw 0x28, 0x29, 0x33, 0x34, 0x35, 0x3a, 0x3b, 0x3c
         dw 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44
-        dw 0x57, 0x58, 0, 0x46, 0, 0x152, 0x147, 0x149
+        dw 0x57, 0x58, 0x137, 0x46, 0, 0x152, 0x147, 0x149
         dw 0x153, 0x14f, 0x151, 0x14d, 0x14b, 0x150, 0x148, 0x45
         dw 0x135, 0x37, 0x4a, 0x4e, 0x11c, 0x4f, 0x50, 0x51
         dw 0x4b, 0x4c, 0x4d, 0x47, 0x48, 0x49, 0x52, 0x53
         dw 0x56, 0x15d
 xhci_hid_set1_end:
+
+; Update the Boot output report through EP0. One outstanding request owns
+; the DMA byte until completion or a Disable Slot fence.
+xhci_keyboard_led_poll:
+        mov     r8d,[xhci_hid_endpoints + XHCI_HID_SLOT]
+        test    r8d,r8d
+        jz      .idle
+        cmp     byte [xhci_keyboard_led_failed],0
+        jne     .idle
+        mov     rax,[irq_tick_count]
+        cmp     qword [xhci_keyboard_led_pending],0
+        je      .value
+        cmp     rax,[xhci_keyboard_led_deadline]
+        jb      .idle
+        mov     byte [xhci_keyboard_led_failed],1
+.idle:
+        ret
+.value:
+        mov     edx,[input_kbd_mods]
+        mov     ecx,edx
+        and     ecx,INPUT_MOD_NUM
+        shr     ecx,5
+        mov     eax,edx
+        and     eax,INPUT_MOD_CAPS
+        shr     eax,3
+        or      ecx,eax
+        and     edx,INPUT_MOD_SCROLL
+        shr     edx,4
+        or      ecx,edx
+        cmp     cl,[xhci_keyboard_led_sent]
+        je      .idle
+        input_enter
+        mov     [xhci_keyboard_led_data],cl
+        mov     r13,[xhci_current_device]
+        mov     r14,[xhci_control_index]
+        mov     rax,[xhci_keyboard_control]
+        mov     [xhci_current_device],rax
+        mov     rax,[xhci_keyboard_cursor]
+        mov     [xhci_control_index],rax
+        mov     ecx,[xhci_keyboard_iface]
+        shl     rcx,32
+        mov     rax,(1 shl 48) or (0x0200 shl 16) or 0x0921
+        or      rcx,rax
+        lea     rdx,[xhci_keyboard_led_data]
+        call    xhci_control_submit
+        mov     rcx,[xhci_control_index]
+        mov     [xhci_keyboard_cursor],rcx
+        mov     [xhci_current_device],r13
+        mov     [xhci_control_index],r14
+        test    eax,eax
+        jnz     .failed
+        mov     [xhci_keyboard_led_pending],rdx
+        mov     rax,[irq_tick_count]
+        add     rax,100
+        mov     [xhci_keyboard_led_deadline],rax
+        jmp     .out
+.failed:
+        mov     byte [xhci_keyboard_led_failed],1
+.out:
+        input_leave
+        ret
+
+xhci_keyboard_led_event:
+        mov     rax,[xhci_keyboard_led_pending]
+        test    rax,rax
+        jz      .out
+        cmp     rdx,rax
+        je      .complete
+        sub     rax,2 * XHCI_TRB_BYTES
+        cmp     rdx,rax
+        jb      .out
+        add     rax,XHCI_TRB_BYTES
+        cmp     rdx,rax
+        ja      .out
+        mov     byte [xhci_keyboard_led_failed],1
+        ret
+.complete:
+        mov     qword [xhci_keyboard_led_pending],0
+        shr     r8d,24
+        cmp     r8d,XHCI_TRB_SUCCESS
+        jne     .bad
+        mov     al,[xhci_keyboard_led_data]
+        mov     [xhci_keyboard_led_sent],al
+.out:
+        ret
+.bad:
+        mov     byte [xhci_keyboard_led_failed],1
+        ret

@@ -20,6 +20,10 @@ def prepare(art, disk):
     root = image_test['ROOT']
     manifest = image_test['fixture_manifest'](builder, root / 'user/desktop-manifest.json')
     manifest['/PROGRAMS/OPTPROBE.BIN'] = root / 'build/native-test/optprobe.bin'
+    script = art / 'cdroots.shs'
+    script.write_text('#SHS\ncd 1:/\ncd /cd0/1\ncp notice.txt 0:/CDROOT.TXT\n'
+                      'cd 2:/\ncd /sr0\ncp joliet.txt 0:/SRROOT.TXT\n', encoding='ascii')
+    manifest['/CDROOTS.SHS'] = script
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
 
@@ -139,6 +143,17 @@ def check(art, disk, mixed, tray):
         ui.keys('down', 'f3')
         ui.text('New SATA descriptor reads the loaded disc', 732, 380, SATA_PAYLOAD[:16].decode('ascii'))
         print('PASS: CD Tray controls IDE and AHCI, retires old descriptors and remounts after loading')
+
+        ui.keys('backspace', 'esc')
+        run('kfm')
+        ui.text('Classic KFM started', 124, 168, '0:/', 'ade8f4', '365672')
+        ui.keys('alt-f1', 'up', 'delete')
+        wait_tray('opticalide', True)
+        ui.keys('insert')
+        wait_tray('opticalide', False)
+        ui.keys('ret')
+        ui.text('Selecting the IDE drive opens its assigned volume', 124, 168, '2:/', 'ade8f4', '365672')
+        print('PASS: Classic KFM ejects and reloads an optical tray and opens the corresponding volume')
         return
 
     if mixed:
@@ -155,6 +170,17 @@ def check(art, disk, mixed, tray):
         # the same file system. The empty SATA tray publishes no volume.
         browse('1:/')
         ui.text('Numeric volume points to the SATA disc', 396, 405, 'JOLIET.TXT')
+        ui.keys('esc')
+        run('term /cdroots.shs')
+
+        def shell_copied_both_discs(_):
+            volume = Fat32(disk.read_bytes())
+            try:
+                return (volume.read('/CDROOT.TXT'), volume.read('/SRROOT.TXT')) == (IDE_PAYLOAD, SATA_PAYLOAD)
+            except Fat32Error:
+                return False
+
+        ui.wait('Shell enters optical aliases from another selected volume', shell_copied_both_discs)
         ui.keys('esc')
         swap('opticaldisc', 's', 'ide.iso')
         browse('2:/')

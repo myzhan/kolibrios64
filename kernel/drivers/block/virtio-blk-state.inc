@@ -13,6 +13,7 @@ blk_virtio_ring_va:     dq 0
 blk_modern_common:      dq 0
 blk_modern_notify:      dq 0
 blk_modern_config:      dq 0
+blk_virtio_features:     dq 0
 blk_virtio_state_end:
 blk_virtio_next_bdf:    dd 0    ; enumeration cursor, shared by all media slots
         align 8

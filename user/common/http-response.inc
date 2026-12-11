@@ -165,6 +165,10 @@ process_line:
         mov     byte [rdi], 0
         jmp     .trailing
 .field:
+if defined HTTP_CAPTURE_CONTENT_TYPE
+        cmp     edx,12
+        je      .content_type
+end if
         cmp     edx, 8
         je      .location
         cmp     edx, 19
@@ -220,6 +224,34 @@ process_line:
         mov     rsi, r9
         call    read_attachment_name
         jmp     .ok
+if defined HTTP_CAPTURE_CONTENT_TYPE
+.content_type:
+        lea     rdi,[type_field]
+        call    field_equals
+        jne     .ok
+        mov     byte [http_text_plain],0
+        mov     rsi,r9
+        lea     rdi,[http_content_type]
+        mov     ecx,HTTP_LINE_MAX
+        call    copy_bounded_text
+        mov     r8,r9
+        mov     edx,10
+        lea     rdi,[plain_type]
+        call    field_equals
+        jne     .ok
+        mov     al,[r9+10]
+        test    al,al
+        jz      .plain
+        cmp     al,';'
+        je      .plain
+        cmp     al,' '
+        je      .plain
+        cmp     al,9
+        jne     .ok
+.plain:
+        mov     byte [http_text_plain],1
+        jmp     .ok
+end if
 .transfer:
         cmp     edx, 17
         jne     .ok
@@ -302,6 +334,10 @@ process_line:
         mov     dword [body_state], H_STATUS
         mov     byte [has_length], 0
         mov     byte [chunked], 0
+if defined HTTP_CAPTURE_CONTENT_TYPE
+        mov     byte [http_text_plain],0
+        mov     byte [http_content_type],0
+end if
         jmp     .ok
 .final:
         cmp     dword [status_code], 300
@@ -393,6 +429,10 @@ field_equals:
 
 length_field db 'content-length'
 transfer_field db 'transfer-encoding'
+if defined HTTP_CAPTURE_CONTENT_TYPE
+type_field db 'content-type'
+plain_type db 'text/plain'
+end if
 chunked_field db 'chunked'
 token_punctuation db "!#$%&'*+-.^_",96,'|~'
 .end:

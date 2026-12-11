@@ -91,7 +91,7 @@ sdhci_swap_probe:
         lea     rcx, [rsp + 32]
         mov     rax, (1 shl MUTATE_CHECK_MEDIA_BIT) or 2
         mov     [rcx + CPU_FRAME_RDI], rax
-        mov     rax, [fs_sdhci_generation]
+        mov     rax, [fs_media_generation]
         dec     rax
         mov     [rcx + CPU_FRAME_R8], rax
         call    fsys_h_mutate

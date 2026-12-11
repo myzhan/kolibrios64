@@ -1,6 +1,7 @@
 ; Match a UTF-8 path component against a VFAT directory entry set.
 FS_LFN_SLOT_UNITS = 13
 FS_LFN_MAX_SLOTS = 20
+FS_LFN_MAX_UNITS = 255
 FS_LFN_LAST_SLOT = 0x40
 FS_LFN_INACTIVE = 0xff
 
@@ -84,9 +85,15 @@ fs_lfn_prepare:
         cmp     eax, 0xffff
         je      .invalid
 .store:
+        lea     rdx,[rbx+FS_LFN_MAX_UNITS*2]
+        cmp     rdi,rdx
+        jae     .invalid
         stosw
         jmp     .next
 .surrogates:
+        lea     rdx,[rbx+(FS_LFN_MAX_UNITS-2)*2]
+        cmp     rdi,rdx
+        ja      .invalid
         cmp     eax, 0x10ffff
         ja      .invalid
         sub     eax, 0x10000
@@ -257,17 +264,17 @@ fs_lfn_checksum:
         jb      .sum
         ret
 
-; RCX = UTF-8 output. Export a complete collected name. Return an
+; RCX = UTF-8 output, RDX = capacity. Export the collected name. Return an
 ; empty string for malformed UTF-16, invalid padding or excess length.
 fs_lfn_export:
         fs_enter
         mov     rbx, rcx
         mov     rdi, rcx
-        lea     r13, [rcx + UTF8_DIRENT_SIZE - UTF8_DIRENT_NAME - 1]
+        lea     r13, [rcx + rdx - 1]
         lea     rsi, [fs_lfn_disk_units]
         movzx   r12d, byte [fs_lfn_disk_slots]
         imul    r12d, FS_LFN_SLOT_UNITS
-        mov     r14d, 255
+        mov     r14d, FS_LFN_MAX_UNITS
 .next:
         test    r12d, r12d
         jz      .finish

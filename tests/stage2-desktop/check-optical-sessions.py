@@ -119,7 +119,18 @@ def check(art, bin_dir):
         ui.text('Out-of-range TOC falls back to session zero', 396, 405, 'NOTICE.TXT')
         ui.keys('down')
         preview(OLD_DATA)
-    print('PASS: ATAPI last-session Joliet, absolute extents across sessions and malformed TOC fallback')
+        ui.keys('esc')
+
+        interleaved = art / 'interleaved.iso'
+        interleaved.write_bytes(image['make_weave_iso']())
+        monitor(art, 'eject -f bogus')
+        output = monitor(art, f'change bogus "{interleaved}" raw')
+        assert 'error' not in output.lower() and 'not found' not in output.lower(), output
+        browse('/cd0/1/')
+        ui.text('Interleaved disc mounted after replacement', 396, 405, 'MIXED.TXT')
+        ui.keys('down')
+        preview(image['MIXED_DATA'])
+    print('PASS: ATAPI last-session Joliet, absolute extents, malformed TOC fallback and interleaved reads')
 
 
 if __name__ == '__main__':

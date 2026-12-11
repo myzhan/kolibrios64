@@ -59,7 +59,11 @@ mm_vmm_resolve:
         cmp     rax, 1
         ja      .invalid
 
+if defined K64_RUNTIME
+        mov     r13, cr3
+else
         mov     r13, qword [mm_vmm_state + MM_VMM_STATE.root_phys]
+end if
         mov     r8d, 1                  ; RW accumulator
         mov     r9d, 1                  ; US accumulator
         xor     r10d, r10d              ; NX accumulator
@@ -289,6 +293,32 @@ vmm_query:
         add     rsp, 96
         mm_leave
         ret
+
+if defined K64_RUNTIME
+; RCX = private PML4, RDX = private low PDPT. Retain its user subtree
+; while refreshing the shared supervisor mappings from the desktop root.
+vmm_prepare_user_root:
+        push    rsi
+        push    rdi
+        mov     r9, rcx
+        mov     r10, rdx
+        mov     rsi, [mm_vmm_state + MM_VMM_STATE.root_phys]
+        mov     rdx, [rsi + MM_USER_PML4_SLOT * 8]
+        and     rdx, [mm_vmm_state + MM_VMM_STATE.pa_mask]
+        mov     rdi, r9
+        mov     ecx, MM_PAGE_SIZE / 8
+        cld
+        rep movsq
+        mov     rsi, rdx
+        mov     rdi, r10
+        mov     ecx, MM_USER_PDPT_INDEX
+        rep movsq
+        or      r10, MM_PTE_P or MM_PTE_RW or MM_PTE_US
+        mov     [r9 + MM_USER_PML4_SLOT * 8], r10
+        pop     rdi
+        pop     rsi
+        ret
+end if
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; map one 4 KiB page inside the public window
@@ -572,9 +602,25 @@ vmm_map_user_page:
         je      .flags_ok
         mov     rcx, MM_MAP_US or MM_MAP_RW or MM_MAP_NX
         cmp     rax, rcx
+if defined K64_RUNTIME
+        je      .flags_ok
+        mov     rcx, MM_MAP_US or MM_MAP_NX
+        cmp     rax, rcx
+end if
         jne     .invalid
 .flags_ok:
 if defined K64_RUNTIME
+        mov     rax, MM_NATIVE_REGION_BASE
+        cmp     r15, rax
+        jb      .smaller
+        mov     rax, MM_MAP_NX
+        test    r13, rax
+        jz      .invalid
+        jmp     .owned_frame
+.smaller:
+        mov     rax, MM_MAP_US or MM_MAP_NX
+        cmp     r13, rax
+        je      .invalid
         mov     rax,MM_NATIVE_HEAP_BASE
         cmp     r15,rax
         jb      .owned_frame
@@ -588,8 +634,11 @@ if defined K64_RUNTIME
         jz      .invalid
         jmp     .owned_frame
 .library:
-        test    r13,MM_MAP_RW
-        jnz     .invalid
+        mov     rax, MM_NATIVE_LIBRARY_LIMIT
+        cmp     r15, rax
+        jae     .invalid
+        ; Native modules have an RX prefix and may have a RW/NX tail.
+        ; The library loader validates the page boundary before mapping.
 .owned_frame:
 end if
 
@@ -609,7 +658,11 @@ end if
         test    r14, rax
         jnz     .overflow
 
+if defined K64_RUNTIME
+        mov     rbx, cr3
+else
         mov     rbx, qword [mm_vmm_state + MM_VMM_STATE.root_phys]
+end if
         mov     r12, 39
 .level_loop:
         mov     rax, r15
@@ -687,7 +740,11 @@ end if
 .published:
         ; anchor 0: the shared identity PML4 slot gains US once, on the
         ; success path only; the identity levels below stay supervisor
+if defined K64_RUNTIME
+        mov     rbx, cr3
+else
         mov     rbx, qword [mm_vmm_state + MM_VMM_STATE.root_phys]
+end if
         mov     rax, r15
         shr     rax, 39
         and     eax, 0x1FF
@@ -770,8 +827,25 @@ vmm_unmap_page:
         cmp     qword [rsp+32+8], MM_PAGE_SIZE
         jne     .notsup
         mov     rsi, qword [rsp+32]
+if defined K64_RUNTIME
+        mov     r13, [rsi]
+end if
         mov     qword [rsi], 0
         invlpg  [r12]
+if defined K64_RUNTIME
+        cmp     dword [smp_online_count], 1
+        jbe     .released
+        mov     rcx, r12
+        mov     edx, SMP_TLB_INVALIDATE
+        call    smp_tlb_command
+        test    eax, eax
+        jz      .released
+        ; The caller retains the frame if any CPU missed the invalidation.
+        mov     [rsi], r13
+        invlpg  [r12]
+        jmp     .fail
+.released:
+end if
         mov     rdx, qword [rsp+32+48]  ; the released physical address
         xor     eax, eax
         jmp     .done
@@ -862,7 +936,11 @@ vmm_unmap_user_page:
         jb      .pt_scan
 
         ; locate the PD through PML4[slot] -> PDPT[index], identity VAs
+if defined K64_RUNTIME
+        mov     rbx, cr3
+else
         mov     rbx, qword [mm_vmm_state + MM_VMM_STATE.root_phys]
+end if
         mov     rax, r12
         shr     rax, 39
         and     eax, 0x1FF

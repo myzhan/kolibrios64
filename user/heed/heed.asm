@@ -10,6 +10,7 @@ include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/clipboard.inc'
+include '../common/file-write.inc'
 
 CAPACITY = 512 * 1024
 PATH_MAX = 127
@@ -612,16 +613,64 @@ load_file:
         mov     [message], rax
         ret
 
-; RSI path. The file system commits replacement atomically.
+; RSI path. Save as uses replacement, while saving the current path
+; can also write a same-length change to an existing file.
 write_file:
         mov     r12, rsi
-        xor     edi, edi
+        mov     edi,MUTATE_WRITE_FILE
         lea     rdx, [bytes]
         mov     r10d, [length]
         mov     eax, 11
         syscall
-        test    eax, eax
+        test    eax,eax
+        jz      .saved
+        cmp     eax,-5                 ; replacement refused
+        jne     .error
+        lea     rax,[path]
+        cmp     r12,rax
+        jne     .error
+        mov     rdi,r12
+        lea     rsi,[candidate]
+        mov     edx,CAPACITY
+        call    load_bounded
+        mov     r10d,[length]
+        cmp     rax,r10
+        jne     .error
+
+        ; Omit the unchanged prefix and suffix so one byte can be saved
+        ; without requiring every block of a sparse file to be allocated.
+        lea     r8,[bytes]
+        lea     rsi,[candidate]
+        xor     r9d,r9d
+.prefix:
+        cmp     r9d,r10d
+        jae     .patch
+        mov     al,[r8+r9]
+        cmp     al,[rsi+r9]
+        jne     .suffix
+        inc     r9d
+        jmp     .prefix
+.suffix:
+        lea     ecx,[r10-1]
+        cmp     ecx,r9d
+        jbe     .patch
+        mov     al,[r8+rcx]
+        cmp     al,[rsi+rcx]
+        jne     .patch
+        dec     r10d
+        jmp     .suffix
+.patch:
+        sub     r10d,r9d
+        lea     rdx,[r8+r9]
+        mov     rsi,r12
+        mov     edi,MUTATE_WRITE_AT
+        mov     eax,11
+        syscall
+        test    eax,eax
         jnz     .error
+        cmp     rdx,r10
+        jne     .error
+.saved:
         mov     rsi, r12
         lea     rdi, [path]
         mov     ecx, PATH_MAX

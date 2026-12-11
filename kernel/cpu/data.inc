@@ -227,9 +227,8 @@ end if
 ; no handler, and only cpu_irq_set_handler ever writes it. The syscall state
 ; follows the same rules: cpu_syscall_ready is written only by
 ; cpu_syscall_init, the handler table only by cpu_syscall_set_handler and
-; the user fault pointer only by cpu_user_fault_set_handler. The scratch
-; RSP slot belongs to cpu_syscall_entry alone: one CPU, IF = 0 for the whole
-; entry, so a syscall can never nest.
+; the user fault pointer only by cpu_user_fault_set_handler. The diagnostic
+; entry uses a fixed scratch slot, while the runtime entry uses local state.
 ; ------------------------------------------------------------------
 
 align 8
@@ -292,6 +291,10 @@ cpu_syscall_handlers:
         dq      CPU_SYS_CALL_MAX dup 0
 cpu_syscall_scratch_rsp:
         dq      0
+if defined K64_RUNTIME
+cpu_bsp_syscall_context:
+        dq      0, cpu_tss
+end if
 
 ; ------------------------------------------------------------------
 ; the dispatcher's private copy of the accepted frame, the self test's output

@@ -317,6 +317,10 @@ desktop_notify_expire:
 desktop_notify_hit:
         cmp     ecx,NOTICE_RIGHT
         jae     .miss
+        cmp     edx,[desktop_work_bottom]
+        jae     .miss
+        sub     edx,[desktop_work_top]
+        jb      .miss
         sub     edx,NOTICE_TOP
         jb      .miss
         lea     r8,[desktop_notices]
@@ -330,6 +334,11 @@ desktop_notify_hit:
         jb      .skip
         imul    r10d,[r8+NOTICE_ROWS],NOTICE_PITCH
         lea     eax,[rax+r10-NOTICE_PITCH]
+        mov     r11d,[desktop_work_bottom]
+        sub     r11d,[desktop_work_top]
+        sub     r11d,NOTICE_TOP
+        cmp     eax,r11d
+        ja      .skip
         cmp     edx,eax
         jae     .skip
         test    r9b,8
@@ -357,8 +366,12 @@ desktop_notify_draw:
         je      .skip
         imul    ebx,[rbp+NOTICE_ROW],NOTICE_PITCH
         add     ebx,NOTICE_TOP
+        add     ebx,[desktop_work_top]
         imul    r14d,[rbp+NOTICE_ROWS],NOTICE_PITCH
         sub     r14d,NOTICE_PITCH
+        lea     eax,[rbx+r14]
+        cmp     eax,[desktop_work_bottom]
+        ja      .skip
         mov     r12d,[rbp+NOTICE_X]
         mov     r13d,NOTICE_RIGHT
         sub     r13d,r12d

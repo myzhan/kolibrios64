@@ -53,9 +53,21 @@ irq_calibrate:
         mov     al, (IRQ_PIT_COUNT shr 8) and 0xFF
         out     dx, al
         ; LAPIC counter: divide 16, masked one-shot, maximum initial count
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_DIVIDE, IRQ_DIVIDE_16
+else
         mov     dword [rsi + IRQ_LAPIC_DIVIDE], IRQ_DIVIDE_16
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
+else
         mov     dword [rsi + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
+end if
+if defined K64_RUNTIME
+        lapic_write rsi, IRQ_LAPIC_INIT_COUNT, 0xFFFFFFFF
+else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], 0xFFFFFFFF
+end if
         ; bounded wait for OUT2: the window is over when bit 5 rises
         mov     ecx, IRQ_CALIB_SPIN
 .poll:
@@ -68,7 +80,11 @@ irq_calibrate:
         jmp     .fail
 .window_done:
         ; read the elapsed LAPIC ticks immediately, then close the gate
+if defined K64_RUNTIME
+        lapic_read edx, rsi, IRQ_LAPIC_CUR_COUNT
+else
         mov     edx, dword [rsi + IRQ_LAPIC_CUR_COUNT]
+end if
         mov     dx, IRQ_PIT_CTRL
         in      al, dx
         and     al, not IRQ_PIT_GATE

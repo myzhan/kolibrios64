@@ -862,7 +862,7 @@ queue_label        db 'Queue descriptors', 0
 access_label       db 'Access', 0
 read_write         db 'Read / write', 0
 readonly           db 'Read only', 0
-volumes_label      db 'FAT32   Start LBA           Sectors                 Sectors/cluster', 0
+volumes_label      db 'Volume  Start LBA           Sectors                 Sectors/block', 0
 id_empty           db 'F3 opens an IDENTIFY dump.', 0
 smart_empty        db 'No SMART attributes available. F4 opens a dump.', 0
 health_passed      db 'SMART health: passed',0

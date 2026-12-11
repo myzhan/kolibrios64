@@ -1,11 +1,16 @@
-; FAT32 volumes on the boot medium and discovered external media. Each volume owns its
-; geometry and FAT. Directory and sector scratch are shared in ring 0.
+; Filesystem geometry for the boot medium and discovered external media.
+; Directory and sector scratch are shared in ring 0.
 FS_MAX_VOLUMES = 4
 FS_IMAGE_FIRST = FS_MAX_VOLUMES + TMPDISK_COUNT
 FS_IMAGE_PARTS = 4
 FS_VOLUME_SLOTS = FS_IMAGE_FIRST + IMAGE_DISK_COUNT * FS_IMAGE_PARTS
 FS_VOLUME_GEOMETRY = fs_sec_tag - fs_ready
 FS_FD_VOLUME = 56
+FS_FD_DEVICE_DIRECTORY = 2      ; synthetic partition directory
+FS_DEVICE_RAM = 1
+FS_DEVICE_IDE = 0x10000
+FS_DEVICE_SATA = 0x20000
+FS_DEVICE_USB = 0x30000
 
 fs_init:
         fs_enter
@@ -31,12 +36,20 @@ fs_init:
         call    blk_virtio_discard
         jmp     .virtio
 .usb:
-        lea     rax, [blk_usb_read]
-        cmp     r13, rax
-        je      .ahci
         call    blk_usb_init
-        call    .scan_optional
-        jc      .first
+        test    eax,eax
+        jnz     .ahci
+        call    fs_scan_medium
+        test    eax,eax
+        jnz     .usb_unmountable
+        call    .next_medium
+        jnc     .usb
+        jmp     .first
+.usb_unmountable:
+        mov     eax,[blk_active_medium]
+        mov     rcx,[blk_usb_context+rax*8]
+        call    blk_usb_unbind
+        jmp     .usb
 .ahci:
         lea     rcx, [fs_ata_candidate]
         mov     edx, 1
@@ -56,7 +69,7 @@ fs_init:
         test    eax, eax
         jnz     .sdcard
         ; An accepted IDE candidate has its own slot, even if the full
-        ; FAT32 mount later rejects its geometry. Advance past the disk.
+        ; filesystem mount rejects its geometry. Advance past the disk.
         call    fs_scan_medium
         call    .next_medium
         jnc     .ide
@@ -76,25 +89,6 @@ fs_init:
         fs_leave
         ret
 
-; Optional removable media without data volumes do not occupy a slot.
-.scan_optional:
-        sub     rsp, 40
-        test    eax, eax
-        jnz     .discard
-        call    fs_scan_medium
-        test    eax, eax
-        jnz     .discard
-        call    .next_medium
-        jmp     .scanned
-.discard:
-        mov     qword [blk_ready], 0
-        mov     qword [blk_backend], 0
-        mov     qword [blk_write_backend], 0
-        clc
-.scanned:
-        lea     rsp, [rsp + 40]       ; retain the capacity carry flag
-        ret
-
 .next_medium:
         cmp     dword [fs_volume_count], FS_MAX_VOLUMES
         jae     .full
@@ -112,7 +106,7 @@ fs_init:
         ret
 
 ; Skip unformatted or unreadable VirtIO devices even when the root volume
-; itself is external. Share the FAT32 candidate test with ATA and AHCI.
+; itself is external. Share the filesystem probe with ATA and AHCI.
 fs_find_virtio_disk:
         fs_enter
         sub     rsp, FS_SECTOR_SIZE
@@ -149,6 +143,38 @@ fs_find_virtio_disk:
         fs_leave
         ret
 
+; A device without supported data partitions is not a USB boot volume.
+fs_find_usb_disk:
+        fs_enter
+        sub     rsp,FS_SECTOR_SIZE
+.next:
+        call    blk_usb_init
+        test    eax,eax
+        jnz     .out
+        xor     ecx,ecx
+        lea     rdx,[rsp+32]
+        mov     r8d,1
+        call    blk_read
+        test    eax,eax
+        jnz     .discard
+        lea     rdx,[rsp+32]
+        lea     r8,[blk_usb_read]
+        mov     r9,[blk_capacity]
+        call    fs_ata_candidate
+        test    eax,eax
+        jz      .discard
+        xor     eax,eax
+        jmp     .out
+.discard:
+        mov     eax,[blk_active_medium]
+        mov     rcx,[blk_usb_context+rax*8]
+        call    blk_usb_unbind
+        jmp     .next
+.out:
+        add     rsp,FS_SECTOR_SIZE
+        fs_leave
+        ret
+
 ; A firmware ESP may occupy the first IDE position. Choose a data disk
 ; using the same FAT32 partition types the mount code understands.
 fs_find_ata_disk:
@@ -172,7 +198,7 @@ fs_ata_candidate:
         mov     r13, r9
         xor     eax, eax
         cmp     word [rsi + FS_BPB_SIG], FS_BPB_SIG_VALUE
-        jne     .out
+        jne     .whole_ext
         call    fs_has_protective_mbr
         test    eax, eax
         jnz     .gpt
@@ -184,6 +210,25 @@ fs_ata_candidate:
         mov     rdx, r12
         lea     r8, [fs_probe_partition]
         call    fs_mbr_scan
+        test    eax,eax
+        jnz     .out
+.whole_ext:
+        xor     ecx,ecx
+        mov     rdx,r13
+        mov     r8,r12
+        call    fs_exfat_probe
+        test    eax,eax
+        jnz     .out
+        xor     ecx,ecx
+        mov     rdx,r13
+        mov     r8,r12
+        call    fs_ntfs_probe
+        test    eax,eax
+        jnz     .out
+        xor     ecx,ecx
+        mov     rdx,r13
+        mov     r8,r12
+        call    fs_ext_probe
         jmp     .out
 .gpt:
         mov     rcx, r13
@@ -235,7 +280,7 @@ fs_scan_medium:
         test    eax, eax
         jnz     .error
         cmp     word [rsp + 32 + FS_BPB_SIG], FS_BPB_SIG_VALUE
-        jne     .error
+        jne     .whole_ext
         lea     rsi, [rsp + 32]
         call    fs_has_protective_mbr
         test    eax, eax
@@ -250,6 +295,13 @@ fs_scan_medium:
         lea     r8, [fs_mount_partition]
         call    fs_mbr_scan
         jmp     .scanned
+.whole_ext:
+        xor     ecx,ecx
+        mov     rdx,[blk_capacity]
+        call    fs_mount_at
+        test    eax,eax
+        jz      .superfloppy
+        jmp     .error
 .gpt:
         mov     rcx, [blk_capacity]
         lea     rdx, [blk_read]
@@ -298,6 +350,8 @@ fs_mount_partition:
         xor     eax, eax
         cmp     qword [blk_backend], sdhci_read
         je      .return
+        cmp     qword [blk_backend],blk_usb_read
+        je      .return
         cmp     dword [fs_volume_count], FS_MAX_VOLUMES
         setae   al
 .return:
@@ -310,18 +364,35 @@ fs_mount_partition:
 fs_probe_partition:
         fs_enter
         sub     rsp, FS_SECTOR_SIZE
+        mov     r12,rcx
+        mov     r13,r8
         mov     rdi, rdx
         lea     rsi, [rsp + 32]
         mov     rdx, rsi
-        mov     rax, r8
         mov     r8d, 1
-        call    rax
+        call    r13
         test    eax, eax
-        jnz     .skip
+        jnz     .try_ext
         call    fs_fat32_probe
-        jmp     .out
-.skip:
-        xor     eax, eax
+        test    eax,eax
+        jnz     .out
+.try_ext:
+        mov     rcx,r12
+        mov     rdx,rdi
+        mov     r8,r13
+        call    fs_exfat_probe
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r12
+        mov     rdx,rdi
+        mov     r8,r13
+        call    fs_ntfs_probe
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r12
+        mov     rdx,rdi
+        mov     r8,r13
+        call    fs_ext_probe
 .out:
         add     rsp, FS_SECTOR_SIZE
         fs_leave
@@ -329,7 +400,16 @@ fs_probe_partition:
 
 fs_save_geometry:
         cmp     qword [blk_backend], sdhci_read
+        je      .removable
+        cmp     qword [blk_backend],blk_usb_read
+        je      .removable
+        cmp     qword [blk_backend],ahci_read
+        je      .removable
+        cmp     qword [blk_backend],atapi_read
         jne     .append
+        cmp     qword [ata_packet_exec],atapi_sata_packet
+        jne     .append
+.removable:
         xor     eax, eax
         mov     edx, [blk_active_medium]
         lea     rcx, [fs_volume_geometry]
@@ -338,7 +418,7 @@ fs_save_geometry:
         jae     .append
         cmp     [fs_volume_medium + rax], dl
         jne     .advance
-        cmp     qword [rcx], 0         ; vacant partition slot for this SD host
+        cmp     qword [rcx], 0         ; vacant partition slot for this medium
         je      .publish
 .advance:
         inc     eax
@@ -351,6 +431,53 @@ fs_save_geometry:
         inc     dword [fs_volume_count]
 .publish:
         inc     dword [fs_volume_publish_count]
+        btr     dword [fs_volume_removable],eax
+        cmp     qword [blk_backend],sdhci_read
+        je      .mark_removable
+        cmp     qword [blk_backend],blk_usb_read
+        je      .mark_removable
+        cmp     qword [blk_backend],ahci_read
+        je      .mark_removable
+        cmp     qword [blk_backend],atapi_read
+        jne     .device_name
+        cmp     qword [ata_packet_exec],atapi_sata_packet
+        jne     .device_name
+.mark_removable:
+        bts     dword [fs_volume_removable],eax
+.device_name:
+        xor     ecx,ecx
+        cmp     qword [blk_backend],blk_ramdisk_read
+        jne     .ide_name
+        mov     ecx,FS_DEVICE_RAM
+        jmp     .store
+.ide_name:
+        cmp     qword [blk_backend],ata_read
+        jne     .sata_name
+        mov     ecx,FS_DEVICE_IDE
+        jmp     .disk_name
+.sata_name:
+        cmp     qword [blk_backend],ahci_read
+        jne     .usb_name
+        mov     ecx,FS_DEVICE_SATA
+        jmp     .disk_name
+.usb_name:
+        cmp     qword [blk_backend],blk_usb_read
+        jne     .store
+        mov     ecx,[blk_active_medium]
+        mov     rcx,[blk_usb_context+rcx*8]
+        mov     ecx,[rcx+usb_unit_number]
+        or      ecx,FS_DEVICE_USB
+        jmp     .store
+.disk_name:
+        mov     edx,[ata_legacy_index]
+        cmp     edx,0xffff
+        ja      .no_name
+        or      ecx,edx
+        jmp     .store
+.no_name:
+        xor     ecx,ecx
+.store:
+        mov     [fs_volume_device+rax*4],ecx
         sub     rsp, 40
         call    fs_store_geometry
         add     rsp, 40
@@ -362,6 +489,12 @@ fs_save_geometry:
 
 ; EAX = volume slot to which the currently mounted geometry belongs.
 fs_store_geometry:
+        xor     ecx,ecx
+        cmp     dword [fs_ntfs_active],0
+        sete    cl
+        add     ecx,ecx                ; FAT clusters start at two, NTFS at zero
+        mov     [fs_space_cursor+rax*8],rcx
+        mov     qword [fs_space_free+rax*8],0
         mov     ecx, [blk_active_medium]
         mov     [fs_volume_medium+rax], cl
         imul    eax, FS_VOLUME_GEOMETRY
@@ -393,6 +526,9 @@ fs_select_volume:
         mov     qword [fs_fat_sector_tag], -1
         mov     qword [fs_iso_cached], -1
 .geometry:
+        call    fs_ntfs_mft_reset
+        mov     byte [fs_stream_upcase_ready],0
+        mov     dword [fs_ext_dir_inode],0
         mov     [fs_active_volume], eax
         mov     cl, [fs_volume_failed + rax]
         mov     [fs_write_failed], cl
@@ -413,6 +549,44 @@ fs_path_volume:
         xor     edx, edx
         cmp     byte [rcx], 0
         je      .present
+        call    fs_device_prefix
+        test    eax,eax
+        jz      .tmpdisk
+        cmp     byte [r9],0
+        je      .device_directory
+        inc     r9
+        cmp     byte [r9],0
+        je      .device_directory
+        movzx   r8d,byte [r9]
+        sub     r8d,'1'
+        cmp     r8d,FS_MAX_VOLUMES
+        jae     .missing
+        inc     r9
+        cmp     byte [r9],0
+        je      .device_partition
+        cmp     byte [r9],'/'
+        jne     .missing
+.device_partition:
+        cmp     edx,[fs_volume_count]
+        jae     .missing
+        cmp     eax,[fs_volume_device+rdx*4]
+        jne     .device_next
+        test    r8d,r8d
+        je      .device_local
+        dec     r8d
+.device_next:
+        inc     edx
+        jmp     .device_partition
+.device_local:
+        mov     rcx,r9
+        jmp     .present
+.device_directory:
+        call    fs_device_partitions
+        test    eax,eax
+        je      .missing
+        mov     eax,FS_EPERM
+        ret
+.tmpdisk:
         mov     eax, [rcx]
         or      eax, 20202000h
         cmp     eax, '/tmp'
@@ -422,7 +596,10 @@ fs_path_volume:
         cmp     eax, TMPDISK_COUNT
         jae     .present
         cmp     byte [rcx+5], '/'
+        je      .tmp_root
+        cmp     byte [rcx+5], 0
         jne     .present
+.tmp_root:
         bt      dword [tmpdisk_present], eax
         jnc     .missing
         lea     edx, [rax+FS_MAX_VOLUMES]
@@ -440,13 +617,23 @@ fs_path_volume:
         cmp     eax, IMAGE_DISK_COUNT
         jae     .present
         cmp     byte [rcx+4], '/'
+        je      .image_root
+        cmp     byte [rcx+4], 0
         jne     .present
+.image_root:
         imul    r8d, eax, IMAGE_DISK_BYTES
         lea     r8, [image_disks+r8]
         xor     edx, edx
         add     rcx, 4
+        cmp     byte [rcx], 0
+        je      .image_part
+        cmp     byte [rcx+1], 0
+        je      .image_part
         cmp     byte [rcx+2], '/'
+        je      .image_partition
+        cmp     byte [rcx+2], 0
         jne     .image_part
+.image_partition:
         movzx   edx, byte [rcx+1]
         sub     edx, '1'
         cmp     edx, FS_IMAGE_PARTS
@@ -475,7 +662,10 @@ fs_path_volume:
         cmp     r8d, FS_MAX_VOLUMES
         jae     .present
         cmp     byte [rcx+4], '/'
+        je      .optical_root
+        cmp     byte [rcx+4], 0
         jne     .present
+.optical_root:
         sub     rsp, 56
         mov     [rsp+32], rcx
         mov     [rsp+40], r8
@@ -503,8 +693,15 @@ fs_path_volume:
         jmp     .optical_volume
 .optical_local:
         add     rcx, 4
-        cmp     word [rcx+1], '1/'
+        cmp     byte [rcx], '/'
         jne     .present
+        cmp     byte [rcx+1], '1'
+        jne     .present
+        cmp     byte [rcx+2], '/'
+        je      .optical_partition
+        cmp     byte [rcx+2], 0
+        jne     .present
+.optical_partition:
         add     rcx, 2
         jmp     .present
 .numeric:
@@ -520,13 +717,27 @@ fs_path_volume:
 .present:
         cmp     edx, [fs_volume_count]
         jae     .missing
+        bt      dword [fs_volume_removable],edx
+        jnc     .ok
         movzx   eax, byte [fs_volume_medium + rdx]
-        cmp     eax, [sdhci_medium]
-        jne     .ok
-        imul    eax, edx, FS_VOLUME_GEOMETRY
-        cmp     qword [fs_volume_geometry + rax], 0
+        imul    r10d,eax,BLK_MEDIUM_BYTES
+        ; An optical tray keeps its volume while empty so a pathname
+        ; lookup can mount the disc when it is reloaded.
+        cmp     qword [blk_media+r10+BLK_MEDIUM_READ],atapi_read
+        je      .sata_present
+        imul    r10d,edx,FS_VOLUME_GEOMETRY
+        cmp     qword [fs_volume_geometry+r10],0
         je      .missing
+        cmp     eax, [sdhci_medium]
+        jne     .sata_present
         call    sdhci_check_card
+        jc      .missing
+        jmp     .ok
+.sata_present:
+        imul    r10d,eax,AHCI_DEVICE_BYTES
+        cmp     byte [ahci_devices+r10+AHCI_DEVICE_PHASE],AHCI_PHASE_BOUND
+        jne     .ok
+        call    ahci_check_index
         jc      .missing
 .ok:
         xor     eax, eax
@@ -541,5 +752,11 @@ fs_path_volume:
 include 'tmpdisk.inc'
 include 'image.inc'
 include 'iso9660.inc'
+include 'ext.inc'
+include 'ext-checksum.inc'
+include 'ro-copy.inc'
 include 'optical.inc'
 include 'sdcard.inc'
+include 'device-directory.inc'
+include 'usb-media.inc'
+include 'ahci-media.inc'

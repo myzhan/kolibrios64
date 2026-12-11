@@ -29,13 +29,16 @@ def prepare(disk):
         p=Path(tmp); src=source()
         for ext in ('png','bmp'):
             path=p/('pattern.'+ext); src.save(path); manifest['/PATTERN.'+ext.upper()]=str(path)
+        photo=p/'pattern.jpg'
+        Image.new('RGB',src.size,(73,139,196)).save(photo,progressive=True)
+        manifest['/PATTERN.JPG']=str(photo)
         damaged=p/'bad.png'
         blob=bytearray((p/'pattern.png').read_bytes())
         blob[-5]^=1
         damaged.write_bytes(blob)
         manifest['/BAD.PNG']=str(damaged)
         cfg=p/'games.ini'
-        cfg.write_text('[Config]\ntitle=Edit\ndefault_icon=15\n[Edit]\nPNG=/PROGRAMS/ANIMAGE.BIN|/PATTERN.PNG,15\nBMP=/PROGRAMS/ANIMAGE.BIN|/PATTERN.BMP,15\n')
+        cfg.write_text('[Config]\ntitle=Edit\ndefault_icon=15\n[Edit]\nPNG=/PROGRAMS/ANIMAGE.BIN|/PATTERN.PNG,15\nBMP=/PROGRAMS/ANIMAGE.BIN|/PATTERN.BMP,15\nJPEG=/PROGRAMS/ANIMAGE.BIN|/PATTERN.JPG,15\n')
         manifest['/SETTINGS/GAMES.INI']=str(cfg)
         disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
@@ -61,7 +64,7 @@ def check(art,disk):
             except (OSError,ValueError,Fat32Error): time.sleep(.1)
         raise AssertionError('Missing or invalid '+name)
     d.click(170,92); d.click(170,92); d.move(710,540)
-    with Image.open(root.parent/'kolibrios/programs/media/animage/panel_buttons.png') as im:
+    with Image.open(Path(__file__).with_name('fixtures')/'animage-panel-buttons.png') as im:
         reference=im.convert('RGB').crop((0,0,410,20)).tobytes()
     def toolbar(f):
         return all(f[3*((97+y)*1024+52):3*((97+y)*1024+462)]==reference[1230*y:1230*(y+1)]
@@ -133,16 +136,20 @@ def check(art,disk):
     fresh=save('SMALL.BMP'); assert fresh.size==(32,24) and fresh.getextrema()==((255,255),)*3
     menu(0,4)
     d.click(32,754); d.click(100,596)
-    for n,ext in enumerate(('PNG','BMP')):
+    for n,ext in enumerate(('PNG','BMP','JPEG')):
         d.key('home')
-        if n: d.key('right')
+        for _ in range(n): d.key('right')
         d.key('ret'); d.move(732,550)
-        color_wait(22,18,source().getpixel((22,18)))
+        expected=source()
+        if ext=='JPEG':
+            encoded=fat(disk.read_bytes()).read('/PATTERN.JPG')
+            with Image.open(BytesIO(encoded)) as image: expected=image.convert('RGB')
+        color_wait(22,18,expected.getpixel((22,18)))
         result=save('FROM'+ext+'.BMP')
-        assert result.size==source().size and result.tobytes()==source().tobytes()
+        assert result.size==expected.size and result.tobytes()==expected.tobytes()
         menu(0,4)
     print('PASS: ANIMAGE stock toolbar, pencil, undo/redo, palette, rectangle, fill, full-image clipboard, '
-          'Clipboard Viewer pixel preview, BMP and PNG export, editable New dimensions and independent imports of both formats')
+          'Clipboard Viewer pixel preview, BMP and PNG export, editable New dimensions and independent BMP, PNG and JPEG imports')
 
 
 if __name__=='__main__':

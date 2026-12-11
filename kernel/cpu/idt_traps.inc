@@ -340,6 +340,8 @@ end if
 if defined K64_RUNTIME
         cmp     qword [rcx + CPU_FRAME_VECTOR], CPU_IRQ_VECTOR_MIN
         jae     .try_async
+        call    app_smp_capture
+        call    app_smp_bsp_gate
 end if
         ; a user frame goes to the registered user fault handler with
         ; RCX = frame; the stub restores and iretqs afterwards. Without a

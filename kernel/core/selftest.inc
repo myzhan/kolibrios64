@@ -415,6 +415,10 @@ early_com1_ready:       db 0
 debug_log_sequence:     dq 0
 debug_log_ring:         db DEBUG_LOG_BYTES dup 0
 debug_log_snapshot:     db DEBUG_LOG_BYTES dup 0
+        align 8
+smp_cpu_table:          dq 0
+smp_cpu_count:          dd 1
+smp_online_count:       dd 1
 end if
 
 ; the shared handover parameters, filled by k64_foundation_init

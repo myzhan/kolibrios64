@@ -329,3 +329,6 @@ paint_console_cells:
 console_font file '../charsets/fonts/cp866-8x16.raw'
 console_colors dd 0,0xaa0000,0x00aa00,0xaa5500,0x0000aa,0xaa00aa,0x00aaaa,0xaaaaaa
                dd 0x555555,0xff5555,0x55ff55,0xffff55,0x5555ff,0xff55ff,0x55ffff,0xffffff
+if defined TEXT_CELL_ATTRIBUTES
+               dd COLOR_TEXT,0x10171f
+end if

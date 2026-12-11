@@ -32,10 +32,11 @@ virtual at 0
         image_tga_right  db 1
         image_tga_bytes  db 1
         image_tga_alpha  db 1
+        image_spectrum   db 1
         align   4
         image_tga_first  rd 1
         image_rows   rq 1
-        image_png_pixels rq 1
+        image_decoded_pixels rq 1
         image_palette_size rd 1
         image_gif_bytes  rd 1
         image_gif_bg     rd 1

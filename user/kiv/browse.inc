@@ -3,6 +3,9 @@ navigate_image:
         cmp     dword [rbp + image_fd], 0
         jl      .none
         mov     [direction], edi
+if defined ZSEA_VIEWER
+        call    zsea_current_sort_key
+end if
         lea     rsi, [path]
         mov     r13, rsi
 .find_slash:
@@ -75,6 +78,22 @@ navigate_image:
         jb      .short_extension
         mov     edx, [rsi + rax - 5]
         or      edx, 0x20202020
+        cmp     edx, '.jpe'
+        jne     .long_wbmp
+        mov     dl,[rsi+rax-1]
+        or      dl,0x20
+        cmp     dl,'g'
+        je      .compare
+        jmp     .short_extension
+.long_wbmp:
+        cmp     edx,'.tif'
+        jne     .wbmp
+        mov     dl,[rsi+rax-1]
+        or      dl,0x20
+        cmp     dl,'f'
+        je      .compare
+        jmp     .short_extension
+.wbmp:
         cmp     edx, '.wbm'
         jne     .short_extension
         mov     dl, [rsi + rax - 1]
@@ -86,6 +105,18 @@ navigate_image:
         jb      .entry
         mov     edx, [rsi + rax - 4]
         or      edx, 0x20202020
+        cmp     edx, '.jpg'
+        je      .compare
+        cmp     edx, '.jpe'
+        je      .compare
+        cmp     edx, '.xbm'
+        je      .compare
+        cmp     edx, '.z80'
+        je      .compare
+        cmp     edx, '.tif'
+        je      .compare
+        cmp     edx, '.xcf'
+        je      .compare
         cmp     edx, '.bmp'
         je      .compare
         cmp     edx, '.ppm'
@@ -109,8 +140,25 @@ navigate_image:
         cmp     edx, '.pnm'
         jne     .entry
 .compare:
+if defined ZSEA_VIEWER
+        mov     rax,qword [record+8]
+        cmp     byte [sort_mode],ZSEA_SORT_DATE
+        jne     .save_key
+        mov     eax,dword [record+UTF8_DIRENT_MODIFIED]
+.save_key:
+        mov     [candidate_key],rax
+        mov     eax, [direction]
+        imul    eax, eax
+        cmp     eax, 1
+        ja      .wrap_candidate
+end if
         mov     rdi, r13
+if defined ZSEA_VIEWER
+        mov     rax,[current_key]
+        call    zsea_compare_sort
+else
         call    compare_names
+end if
         test    eax, eax
         jz      .entry
         imul    eax, [direction]
@@ -129,6 +177,12 @@ navigate_image:
         lea     r12, [best_name]
         cmp     byte [r12], 0
         jne     .join
+if defined ZSEA_VIEWER
+        mov     eax, [direction]
+        imul    eax, eax
+        cmp     eax, 1
+        je      .none
+end if
         lea     r12, [end_name]
         cmp     byte [r12], 0
         je      .none
@@ -148,6 +202,21 @@ navigate_image:
 
 ; RSI candidate, RDI target. Keep the earliest forward or latest backward name.
 remember_name:
+if defined ZSEA_VIEWER
+        cmp     byte [rdi],0
+        je      .remember
+        mov     rax,[rdi+PATH_BYTES]
+        call    zsea_compare_sort
+        imul    eax,[direction]
+        test    eax,eax
+        jns     .out
+.remember:
+        mov     rax,[candidate_key]
+        mov     [rdi+PATH_BYTES],rax
+        jmp     copy_name
+.out:
+        ret
+else
         cmp     byte [rdi], 0
         je      copy_name
         call    compare_names
@@ -155,6 +224,7 @@ remember_name:
         test    eax, eax
         js      copy_name
         ret
+end if
 
 copy_name:
         lodsb

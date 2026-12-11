@@ -156,7 +156,11 @@ desktop_selftest:
 
         ; ---------------- leg 5: the final freeze ----------------
         cli
+if defined K64_RUNTIME
+        lapic_write r13, DESKTOP_LAPIC_LVT_TIMER, DESKTOP_LVT_MASK
+else
         mov     dword [r13 + DESKTOP_LAPIC_LVT_TIMER], DESKTOP_LVT_MASK
+end if
         mov     ecx, DESKTOP_IOAPIC_IDX_KBD_LO
         mov     edx, DESKTOP_RTE_KBD_MASKED
         call    input_ioapic_write
@@ -224,7 +228,11 @@ desktop_st_fail_final:
 desktop_st_failed:
         ; freeze everything, then report the mask before returning EIO
         cli
+if defined K64_RUNTIME
+        lapic_write r13, DESKTOP_LAPIC_LVT_TIMER, DESKTOP_LVT_MASK
+else
         mov     dword [r13 + DESKTOP_LAPIC_LVT_TIMER], DESKTOP_LVT_MASK
+end if
         mov     ecx, DESKTOP_IOAPIC_IDX_KBD_LO
         mov     edx, DESKTOP_RTE_KBD_MASKED
         call    input_ioapic_write

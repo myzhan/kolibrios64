@@ -412,3 +412,137 @@ macro irq_leave
         pop     rbx
         pop     rbp
 end macro
+
+; Runtime local APIC accesses. Keep the diagnostic image on its frozen
+; MMIO path. x2APIC gives each register an MSR at 800h + offset/16.
+IRQ_X2APIC_ENABLE = 1 shl 10
+IRQ_X2APIC_BASE   = 0x800
+
+macro lapic_read target*, base*, offset*, index:0
+        local mmio, done
+if defined K64_RUNTIME
+        pushfq
+        cmp     byte [irq_lapic_x2], 0
+        je      mmio
+        push    rax
+        push    rcx
+        push    rdx
+        if index eq rax
+                lea     ecx, [rax+offset]
+                shr     ecx, 4
+                add     ecx, IRQ_X2APIC_BASE
+        else
+                mov     ecx, IRQ_X2APIC_BASE + ((offset + index) shr 4)
+        end if
+        rdmsr
+        if target eq eax
+                mov     [rsp+16], rax
+        else if target eq ecx
+                mov     [rsp+8], rax
+        else if target eq edx
+                mov     [rsp], rax
+        else
+                mov     target, eax
+        end if
+        pop     rdx
+        pop     rcx
+        pop     rax
+        popfq
+        jmp     done
+mmio:
+        popfq
+end if
+        mov     target, dword [base+offset+index]
+done:
+end macro
+
+macro lapic_write base*, offset*, value*
+        local mmio, done
+if defined K64_RUNTIME
+        pushfq
+        cmp     byte [irq_lapic_x2], 0
+        je      mmio
+        push    rax
+        push    rcx
+        push    rdx
+        mov     eax, value
+        mov     ecx, IRQ_X2APIC_BASE + (offset shr 4)
+        xor     edx, edx
+        wrmsr
+        pop     rdx
+        pop     rcx
+        pop     rax
+        popfq
+        jmp     done
+mmio:
+        popfq
+end if
+        mov     dword [base+offset], value
+done:
+end macro
+
+macro lapic_cmp base*, offset*, value*
+if defined K64_RUNTIME
+        push    r11
+        lapic_read r11d, base, offset
+        cmp     r11d, value
+        pop     r11
+else
+        cmp     dword [base+offset], value
+end if
+end macro
+
+macro lapic_id target*, base*
+        local done
+        lapic_read target, base, IRQ_LAPIC_ID
+if defined K64_RUNTIME
+        cmp     byte [irq_lapic_x2], 0
+        jne     done
+end if
+        shr     target, 24
+done:
+end macro
+
+if defined K64_RUNTIME
+; x2APIC has no ICR Delivery Status bit. A single WRMSR posts the IPI.
+macro lapic_icr_test base*
+        local mmio, done
+        cmp     byte [irq_lapic_x2], 0
+        je      mmio
+        test    byte [irq_lapic_x2], 0
+        jmp     done
+mmio:
+        test    dword [base+SMP_ICR_LOW], SMP_ICR_BUSY
+done:
+end macro
+
+; Caller has already waited for the previous xAPIC delivery.
+macro lapic_ipi base*, destination*, command*
+        local mmio, done
+        cmp     byte [irq_lapic_x2], 0
+        je      mmio
+        push    rax
+        push    rcx
+        push    rdx
+        ; Save the unshifted destination even when the command is EDX.
+        push    r11
+        mov     r11d, destination
+        mov     eax, command
+        mov     edx, r11d
+        mov     ecx, IRQ_X2APIC_BASE + (SMP_ICR_LOW shr 4)
+        wrmsr
+        pop     r11
+        pop     rdx
+        pop     rcx
+        pop     rax
+        jmp     done
+mmio:
+        push    r11
+        mov     r11d, destination
+        shl     r11d, 24
+        mov     [base+SMP_ICR_HIGH], r11d
+        mov     dword [base+SMP_ICR_LOW], command
+        pop     r11
+done:
+end macro
+end if

@@ -48,8 +48,12 @@ app_event_status:
         cmp     qword [desktop_menu_flag], 0
         jne     .focus_lost
         cmp     dword [rbp+window_scroll],0
-        je      .focus
+        je      .horizontal
         or      eax,EVENT_SCROLL
+.horizontal:
+        cmp     dword [rbp+window_hscroll],0
+        je      .focus
+        or      eax,EVENT_HSCROLL
 .focus:
         cmp     rbp, [app_window_front]
         je      .pointer
@@ -93,7 +97,7 @@ app_h_wait_event:
         mov     rbp, [app_task_running]
         mov     r13, [app_thread_running]
         mov     r14, [r12 + CPU_FRAME_RDI]
-        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_PIPE_READ or EVENT_CHILD_EXIT)
+        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_PIPE_READ or EVENT_CHILD_EXIT)
         jnz     .invalid
         mov     r15, [r12 + CPU_FRAME_RSI]
         cmp     r15, EVENT_FOREVER

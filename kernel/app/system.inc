@@ -36,12 +36,20 @@ app_h_system:
         cmp     rdx, SYSTEM_NET_TCP_CLOSE - SYSTEM_NET_TCP_CONNECT
         jbe     .tcp
         cmp     rax,SYSTEM_POINTER_SCROLL
+        je      .vertical_scroll
+        cmp     rax,SYSTEM_POINTER_HSCROLL
         jne     .config
         mov     rcx,[app_task_running]
+        add     rcx,window_hscroll
+        jmp     .scroll
+.vertical_scroll:
+        mov     rcx,[app_task_running]
+        add     rcx,window_scroll
+.scroll:
         xor     eax,eax
-        xchg    eax,[rcx+window_scroll]
+        xchg    eax,[rcx]
         cdqe
-        mov     edx,[rcx+window_scroll_xy]
+        mov     edx,[rcx+4]
         mov     [r12+CPU_FRAME_RDX],rdx
         jmp     .out
 .config:
@@ -74,29 +82,66 @@ app_h_system:
         call    desktop_notice_close
         jmp     .out
 .aux_dir:
+        cmp     rax,SYSTEM_FIND_AUX_DIR
+        je      .find_aux_dir
         cmp     rax,SYSTEM_SET_AUX_DIR
         jne     .pointer_config
         mov     rcx,[r12+CPU_FRAME_RSI]
         call    fsys_set_system_dir
         jmp     .signed
+.find_aux_dir:
+        call    fsys_find_system_dir
+        jmp     .signed
 .pointer_config:
         cmp     rax, SYSTEM_POINTER_CONFIG
         jne     .not_pointer_config
         mov     rcx,[r12+CPU_FRAME_RSI]
-        cmp     rcx,POINTER_SERIAL
-        ja      .invalid
+        cmp     rcx,POINTER_SETTING_COUNT
+        jae     .invalid
         mov     rdx,[r12+CPU_FRAME_RDX]
         call    input_pointer_config
-        jmp     .out
+        jmp     .signed
 .not_pointer_config:
         cmp     rax, SYSTEM_CPU_DTS
         je      .cpu_dts
         cmp     rax, SYSTEM_CPU_TCTL
         je      .cpu_tctl
+        cmp     rax, SYSTEM_AMD_THERMAL
+        je      .amd_thermal
+        cmp     rax, SYSTEM_CPU_ONLINE
+        je      .cpu_online
         cmp     rax, SYSTEM_DATE
         je      .date
-        cmp     rax, SYSTEM_PROCESSES
+        cmp     rax,SYSTEM_PROCESSES
         je      .processes
+        cmp     rax,SYSTEM_PROCESS_DETAILS
+        je      .process_details
+        cmp     rax,SYSTEM_PROCESS_RUNTIME
+        je      .process_runtime
+        cmp     rax,SYSTEM_VOLUME_SPACE
+        je      .volume_space
+        cmp     rax,SYSTEM_HOT_ANGLES
+        je      .hot_angles
+        cmp     rax,SYSTEM_DISPLAY_MODE
+        je      .display_mode
+        cmp     rax,SYSTEM_DOCK
+        je      .dock
+        cmp     rax,SYSTEM_TASKBAR
+        je      .taskbar_config
+        cmp     rax,SYSTEM_KEYBOARD_LAYOUT
+        je      .keyboard_layout
+        cmp     rax,SYSTEM_KEYBOARD_MAP
+        je      .keyboard_map
+        cmp     rax,SYSTEM_NUMPAD_POINTER
+        je      .numpad_pointer
+        cmp     rax,SYSTEM_THREAD_INFO
+        je      .thread_info
+        cmp     rax,SYSTEM_MEMORY
+        je      .memory
+        cmp     rax,SYSTEM_NATIVE_ABI
+        je      .native_abi
+        cmp     rax,SYSTEM_DRIVER_SNAPSHOT
+        je      .drivers
         cmp     rax, SYSTEM_TERMINATE
         je      .terminate
         cmp     rax, SYSTEM_TIME
@@ -119,6 +164,10 @@ app_h_system:
         je      .ata_diag
         cmp     rax, SYSTEM_READDIR_UTF8
         je      .readdir
+        cmp     rax, SYSTEM_READDIR_UTF8_LONG
+        je      .readdir
+        cmp     rax, SYSTEM_WINDOW_CURSOR
+        je      .window_cursor
         cmp     rax, SYSTEM_WINDOW_PLACE
         je      .screen
         cmp     rax, SYSTEM_POINTER_WINDOW
@@ -146,6 +195,11 @@ app_h_system:
         cmp     rax, SYSTEM_INPUT_ACTIVITY
         jne     .not_activity
         mov     rdx, [input_kbd_mods]
+        and     edx,not INPUT_MOD_CTRL
+        test    dword [desktop_hotkey_mods],12
+        jz      .activity_ready
+        or      edx,INPUT_MOD_CTRL
+.activity_ready:
         mov     [r12 + CPU_FRAME_RDX], rdx
         mov     rax, [input_activity_sequence]
         jmp     .out
@@ -156,6 +210,10 @@ app_h_system:
         je      .screen
         cmp     rax, SYSTEM_WINDOW_VISIBLE
         je      .screen
+        cmp     rax, SYSTEM_WINDOW_CONTROL
+        je      .screen
+        cmp     rax, SYSTEM_WINDOW_SHAPE
+        je      .window_shape
         cmp     rax, SYSTEM_WINDOW_CLOSE_EVENTS
         je      .window_close_events
         cmp     rax, SYSTEM_TMPDISK
@@ -208,8 +266,23 @@ app_h_system:
 .close_events_ok:
         xor     eax, eax
         jmp     .out
+.window_shape:
+        mov     rcx,r12
+        call    app_h_window_shape
+        jmp     .out
 .power:
-        mov     rax, [app_task_running]
+        mov     rbp, [app_task_running]
+        mov     rax, rbp
+        mov     rcx, [rbp + task_console_owner]
+        test    rcx, rcx
+        jz      .power_focus
+        call    app_task_lookup
+        test    rax, rax
+        jz      .denied
+        mov     rcx, [rbp + task_pid]
+        cmp     [rax + task_console_child], rcx
+        jne     .denied
+.power_focus:
         cmp     rax, [app_window_front]
         jne     .denied
         cmp     qword [desktop_menu_flag], 0
@@ -232,11 +305,51 @@ app_h_system:
 .power_busy:
         mov     rax, FS_EBUSY
         jmp     .out
+.native_abi:
+        mov     rax, APP_EXEC_MAGIC
+        jmp     .out
+.drivers:
+        mov     rcx,r12
+        call    app_h_drivers
+        jmp     .out
 .cpu_dts:
         call    coretemp_read
         jmp     .out
 .cpu_tctl:
         call    k10temp_read
+        jmp     .out
+.amd_thermal:
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        cmp     rdx,AMD_THERMAL_NODES
+        jae     .invalid
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     edx,AMD_THERMAL_SIZE
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        sub     rsp,AMD_THERMAL_SIZE
+        lea     rdi,[rsp+32]
+        mov     ecx,AMD_THERMAL_SIZE/8
+        xor     eax,eax
+        cld
+        rep stosq
+        lea     rcx,[rsp+32]
+        call    k10temp_snapshot
+        test    eax,eax
+        jnz     .amd_thermal_done
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        lea     rdx,[rsp+32]
+        mov     r8d,AMD_THERMAL_SIZE
+        call    fsys_copy_to_user
+.amd_thermal_done:
+        add     rsp,AMD_THERMAL_SIZE
+        jmp     .signed
+.cpu_online:
+        mov     eax, [smp_online_count]
+        mov     edx, [smp_cpu_count]
+        mov     [r12+CPU_FRAME_RDX], rdx
         jmp     .out
 .pcm_pending:
         call    pcm_prepare
@@ -345,6 +458,91 @@ app_h_system:
 .hotkeys:
         call    desktop_hotkey_system
         jmp     .out
+.hot_angles:
+        call    desktop_angles_system
+        jmp     .out
+.display_mode:
+        call    video_display_mode
+        jmp     .out
+.dock:
+        call    desktop_dock_system
+        jmp     .out
+.taskbar_config:
+        call    desktop_taskbar_system
+        jmp     .out
+.keyboard_layout:
+        mov     rax,[r12+CPU_FRAME_RSI]
+        cmp     rax,-1
+        je      .layout_current
+        cmp     rax,KEYBOARD_LAYOUT_COUNT
+        jae     .invalid
+        call    desktop_keyboard_select
+.layout_current:
+        mov     eax,[desktop_keyboard_layout]
+        jmp     .out
+.keyboard_map:
+        mov     r13,[r12+CPU_FRAME_RDX]
+        sub     r13,KEYBOARD_MAP_NORMAL
+        cmp     r13,KEYBOARD_MAP_ALT-KEYBOARD_MAP_NORMAL
+        ja      .invalid
+        mov     r14,[r12+CPU_FRAME_RSI]
+        cmp     r14,KEYBOARD_MAP_RESET
+        ja      .invalid
+        je      .map_reset
+        mov     r15,r13
+        shl     r15,7
+        mov     rcx,[r12+CPU_FRAME_R10]
+        mov     edx,KEYBOARD_MAP_BYTES
+        xor     r8d,r8d
+        cmp     r14d,KEYBOARD_MAP_GET
+        sete    r8b
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        cmp     r14d,KEYBOARD_MAP_GET
+        je      .map_get
+        mov     rcx,[r12+CPU_FRAME_R10]
+        lea     rdx,[input_keymap_staging]
+        mov     r8d,KEYBOARD_MAP_BYTES
+        call    app_copy_from_user
+        test    eax,eax
+        jnz     .signed
+        lea     rsi,[input_keymap_staging]
+        lea     rdi,[input_custom_keymaps+r15]
+        mov     ecx,KEYBOARD_MAP_BYTES/8
+        cld
+        rep     movsq
+        bts     [input_keymap_overrides],r13d
+        jmp     .out
+.map_get:
+        lea     rdx,[input_custom_keymaps+r15]
+        bt      [input_keymap_overrides],r13d
+        jc      .map_copy
+        imul    edx,[desktop_keyboard_layout],KEYBOARD_LAYOUT_BYTES
+        add     rdx,[input_stock_keymaps_active]
+        add     rdx,r15
+.map_copy:
+        mov     rcx,[r12+CPU_FRAME_R10]
+        mov     r8d,KEYBOARD_MAP_BYTES
+        call    fsys_copy_to_user
+        jmp     .signed
+.map_reset:
+        btr     [input_keymap_overrides],r13d
+        xor     eax,eax
+        jmp     .out
+.numpad_pointer:
+        mov     rdx,[app_task_running]
+        mov     rax,[input_numpad_owner]
+        test    rax,rax
+        jz      .claim_numpad
+        cmp     rax,rdx
+        je      .claim_numpad
+        mov     rax,FS_EBUSY
+        jmp     .out
+.claim_numpad:
+        mov     [input_numpad_owner],rdx
+        xor     eax,eax
+        jmp     .out
 .ramdisk:
         mov     rcx, r12
         call    app_h_ramdisk_read
@@ -418,6 +616,10 @@ app_h_system:
         mov     rcx, r12
         call    app_h_keypanel
         jmp     .out
+.window_cursor:
+        mov     rcx,r12
+        call    app_h_window_cursor
+        jmp     .out
 .screen:
         mov     rcx, r12
         call    app_h_screen
@@ -450,9 +652,31 @@ app_h_system:
 .date:
         call    app_rtc_date
         jmp     .out
+.memory:
+        ; Fast allocator counters, sampled together on the BSP.
+        cmp     qword [mm_pmm_state+MM_PMM_STATE.ready],0
+        je      .memory_not_ready
+        mov     rax,[mm_pmm_state+MM_PMM_STATE.total_pages]
+        mov     rdx,[mm_pmm_state+MM_PMM_STATE.free_pages]
+        shl     rax,MM_PAGE_SHIFT
+        shl     rdx,MM_PAGE_SHIFT
+        mov     [r12+CPU_FRAME_RDX],rdx
+        jmp     .out
+.memory_not_ready:
+        mov     eax,APP_ENOTREADY
+        jmp     .signed
 .processes:
-        lea     rdi, [app_process_snapshot]
-        mov     ecx, SYSTEM_MAX_PROCESSES * SYSTEM_PROCESS_SIZE / 8
+        mov     r15d,SYSTEM_PROCESS_SIZE
+        jmp     .snapshot
+.process_details:
+        mov     r15d,SYSTEM_PROCESS_DETAILS_SIZE
+        jmp     .snapshot
+.process_runtime:
+        mov     r15d,SYSTEM_PROCESS_RUNTIME_SIZE
+.snapshot:
+        lea     rdi,[app_process_snapshot]
+        imul    ecx,r15d,SYSTEM_MAX_PROCESSES
+        shr     ecx,3
         xor     eax, eax
         rep     stosq
         lea     rdi, [app_process_snapshot]
@@ -494,14 +718,24 @@ app_h_system:
         je      .mode
         mov     eax, SYSTEM_PROCESS_CLOSING
 .mode:
-        mov     [rdi + SYSTEM_PROCESS_MODE], eax
+        mov     [rdi+SYSTEM_PROCESS_MODE],eax
+        cmp     r15d,SYSTEM_PROCESS_DETAILS_SIZE
+        jb      .record_ready
+        call    app_task_private_kib
+        mov     [rdi+SYSTEM_PROCESS_PRIVATE_KIB],rax
+        cmp     r15d,SYSTEM_PROCESS_RUNTIME_SIZE
+        jne     .record_ready
+        mov     rax,[rbp+task_runtime_tsc]
+        mov     [rdi+SYSTEM_PROCESS_CYCLES],rax
+.record_ready:
         inc     r14d
-        add     rdi, SYSTEM_PROCESS_SIZE
+        add     rdi,r15
 .next:
         add     rbp, APP_TASK_SIZE
         dec     r13d
         jnz     .task
-        imul    r13d, r14d, SYSTEM_PROCESS_SIZE
+        mov     r13d,r14d
+        imul    r13d,r15d
         cmp     [r12 + CPU_FRAME_RDX], r13
         jb      .overflow
         mov     rcx, [r12 + CPU_FRAME_RSI]
@@ -516,8 +750,21 @@ app_h_system:
         call    fsys_copy_to_user
         test    eax, eax
         jnz     .signed
+        cmp     r15d,SYSTEM_PROCESS_RUNTIME_SIZE
+        jne     .snapshot_ready
+        call    app_runtime_clock
+.snapshot_ready:
         mov     eax, r14d
         jmp     .out
+.volume_space:
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        call    fs_volume_space
+        mov     [r12+CPU_FRAME_RDX],rdx
+        jmp     .out
+.thread_info:
+        mov     rcx,r12
+        call    app_thread_info
+        jmp     .signed
 .virtdisk:
         mov     rcx, r12
         call    app_h_virtdisk
@@ -582,6 +829,8 @@ app_h_system:
         ret
 
 include '../drivers/sensors/k10temp.inc'
+include 'thread-info.inc'
+include 'runtime-clock.inc'
 include '../drivers/sensors/coretemp.inc'
 include '../drivers/rtc/cmos.inc'
 include '../drivers/audio/pc-speaker.inc'
@@ -592,6 +841,8 @@ include '../drivers/audio/pcm-resample.inc'
 include '../drivers/audio/sb16.inc'
 include '../drivers/audio/es137x.inc'
 include '../drivers/audio/cmi8x38.inc'
+include '../drivers/audio/fm801.inc'
+include '../drivers/audio/via-ac97.inc'
 include '../drivers/audio/pcm.inc'
 include 'virtdisk.inc'
 

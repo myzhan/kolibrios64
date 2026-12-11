@@ -125,11 +125,55 @@ align 8
 desktop_hotkey_owner dq 0
 desktop_hotkey_captured dd 0
 desktop_hotkey_mods dd 0
+desktop_super_down dd 0
+desktop_super_used db 0
+desktop_switch_release_pending db 0
+align 8
+desktop_switch_release_at dd 0
+desktop_switch_count dd 0
+desktop_switch_index dd 0
+desktop_switch_pid dq 0
+desktop_switch_list dq APP_PROCESS_LIMIT dup 0
 desktop_hotkey_read dd 0
 desktop_hotkey_write dd 0
 desktop_hotkey_capture_mode db 0
 desktop_hotkey_queue db HOTKEY_QUEUE_SIZE dup 0
 desktop_hotkey_down db HOTKEY_KEY_COUNT dup 0
+align 4
+desktop_angles dd HOT_ANGLES_MAGIC, HOT_ANGLES_OFF, 57, 10
+repeat HOT_ANGLES_COUNT
+        db '/PROGRAMS/HACONFIG.BIN',0
+        db HOT_ANGLES_ACTION_BYTES-23 dup 0
+end repeat
+desktop_angles_stage db HOT_ANGLES_BYTES+1 dup 0
+align 4
+desktop_angle_x dd 0
+desktop_angle_y dd 0
+desktop_angle_state db 0
+include 'dock-data.inc'
+align 8
+desktop_taskbar dd TASKBAR_MAGIC,TASKBAR_DEFAULT,TASKBAR_DEFAULT_HEIGHT,4,3,0
+desktop_taskbar_stage db TASKBAR_BYTES+1 dup 0
+align 4
+desktop_bar_y dd CLASSIC_BAR_Y
+desktop_bar_h dd TASKBAR_DEFAULT_HEIGHT
+desktop_bar_button_y dd CLASSIC_BAR_Y+3
+desktop_bar_button_h dd 22
+desktop_work_top dd 0
+desktop_work_bottom dd CLASSIC_BAR_Y
+desktop_keyboard_layout dd KEYBOARD_EN
+desktop_keyboard_cycle_keys db KEYBOARD_EN,KEYBOARD_RU,-1
+desktop_keyboard_alt_keys db KEYBOARD_EN,KEYBOARD_RU,KEYBOARD_UA,KEYBOARD_DE,KEYBOARD_FR,KEYBOARD_ET,KEYBOARD_FI,KEYBOARD_IT,KEYBOARD_BE,-1
+desktop_menu_key_pending db 0
+align 8
+desktop_idle_start dq 0
+desktop_idle_tsc dq 0
+desktop_cpu_next_tick dq 0
+desktop_cpu_last_tsc dq 0
+desktop_cpu_last_idle dq 0
+desktop_cpu_last_ap dq 0
+desktop_cpu_last_count dd 0
+desktop_cpu_percent dd 0
         db (DESKTOP_PAGE_SIZE - (($ - desktop_data_start) and (DESKTOP_PAGE_SIZE - 1))) and (DESKTOP_PAGE_SIZE - 1) dup 0
 end if
 desktop_data_end:

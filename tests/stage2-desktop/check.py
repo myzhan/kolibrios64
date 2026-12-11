@@ -74,31 +74,29 @@ SPRITE_H = 18
 SPRITE_BYTES = SPRITE_W * SPRITE_H
 CURSOR_BLACK = 0x000000
 CURSOR_WHITE = 0xFFFFFF
-# the frozen arrow, an independent copy of the cursor.inc pattern:
-# '.' transparent, 'B' black outline, 'W' white fill, row major
-SPRITE_ROWS = [
-    'BB..........',
-    'BBBB........',
-    '.BWWBBB.....',
-    '.BWWWWWBBBB.',
-    '..BWWWWWWWB.',
-    '..BWWWWWWB..',
-    '..BWWWWWB...',
-    '...BWWWWWB..',
-    '...BWWBWWWB.',
-    '...BWB.BWWWB',
-    '...BB...BWWB',
-    '.........BB.',
-    '............',
-    '............',
-    '............',
-    '............',
-    '............',
-    '............',
-]
-SPRITE = bytes({'.': 0, 'B': 1, 'W': 2}[ch]
-               for row in SPRITE_ROWS for ch in row)
-SPRITE_SHA256 = '4c660cc2cf29a41cbf6342a026a7a4e2612bbda7ad0b8f491970d5402dd780b8'
+# Decode the original bottom-up CUR independently from the assembler.
+_CURSOR_RESOURCE = (Path(__file__).resolve().parents[2] /
+                    'kernel/desktop/assets/arrow.cur').read_bytes()
+CURSOR_SHA256 = 'b70a3396edc2496944a6b3e83a673ed6318879d323f0e193d737e9a5a5b5e90a'
+_, _, _, _, hot_x, hot_y, _, _cursor_dib = struct.unpack_from('<BBBBHHII', _CURSOR_RESOURCE, 6)
+assert (hot_x, hot_y) == (0, 0)
+_cursor_palette = _cursor_dib + 40
+SPRITE_PALETTE = tuple(color & 0xffffff for color in
+                       struct.unpack_from('<16I', _CURSOR_RESOURCE, _cursor_palette))
+_cursor_pixels = _cursor_palette + 16 * 4
+_cursor_mask = _cursor_pixels + 32 * 16
+
+
+def cursor_index(x, y):
+    row = 31 - y
+    mask = _CURSOR_RESOURCE[_cursor_mask + row * 4 + x // 8]
+    value = _CURSOR_RESOURCE[_cursor_pixels + row * 16 + x // 2]
+    color = (value >> (4 if x % 2 == 0 else 0)) & 15
+    return 0 if mask & (0x80 >> (x % 8)) else color + 1
+
+
+SPRITE = bytes(cursor_index(x, y) for y in range(SPRITE_H) for x in range(SPRITE_W))
+SPRITE_SHA256 = hashlib.sha256(SPRITE).hexdigest()
 
 # the initial cursor position DERIVES from the input self test exit
 # coordinates (512+5, 384+3), never magic
@@ -861,10 +859,12 @@ def check_sprite(rep, img):
     at, end = img.at('sprite'), img.at('sprite_end')
     got = d[at:end]
     rep.equal('sprite.length', len(got), SPRITE_BYTES)
+    rep.equal('sprite.resource_sha256', hashlib.sha256(_CURSOR_RESOURCE).hexdigest(), CURSOR_SHA256)
     rep.check('sprite.bytes_frozen', got == SPRITE,
-              'the 12x18 arrow pattern, byte for byte')
+              'the original CUR indices and transparency, byte for byte')
+    rep.equal('sprite.palette', struct.unpack_from('<16I', d, end), SPRITE_PALETTE)
     rep.equal('sprite.sha256', hashlib.sha256(got).hexdigest(), SPRITE_SHA256)
-    rep.check('sprite.codes_valid', set(got) <= {0, 1, 2})
+    rep.check('sprite.codes_valid', all(code <= len(SPRITE_PALETTE) for code in got))
     t = d[img.at('title'):img.at('title_end')]
     rep.check('sprite.title_text_frozen', t == TITLE_TEXT)
 
@@ -1095,7 +1095,7 @@ def check_cursor(rep, img):
         rep.check('cursor.save_lea_before_readback', saves[0] < reads[0])
         rep.check('cursor.draw_lea_before_blit', comps[0] < draws[0] < blits[0])
 
-    # composite: transparent keeps the saved pixel, black/white replace
+    # composite: transparent keeps the saved pixel, palette entries replace
     at, end = region(img, 'cursor_composite', 'cursor_sync')
     rep.check('cursor.composite_full_frame', d[at:at + len(FRAME_ENTER)] == FRAME_ENTER)
     rep.equal('cursor.composite_sprite_lea',
@@ -1106,10 +1106,9 @@ def check_cursor(rep, img):
               len(rip_refs(img, at, end, b'\x48\x8D', 0x15, 0, 'cursor_draw')), 1)
     rep.check('cursor.composite_pixel_count',
               d.find(mov_ecx(SPRITE_BYTES), at, end) >= 0)
-    rep.check('cursor.white_store',
-              d.find(b'\xC7\x02' + struct.pack('<I', CURSOR_WHITE), at, end) >= 0)
-    rep.check('cursor.black_store',
-              d.find(b'\xC7\x02' + struct.pack('<I', CURSOR_BLACK), at, end) >= 0)
+    rep.equal('cursor.composite_palette_lea',
+              len(rip_refs(img, at, end, b'\x4C\x8D', 0x05, 0, 'sprite_end')), 1)
+    rep.check('cursor.palette_store', d.find(b'\x41\x8B\x44\x80\xFC\x89\x02', at, end) >= 0)
     rep.check('cursor.transparent_keeps_saved',
               d.find(b'\x8B\x07\x89\x02', at, end) >= 0)
     dec = d.find(b'\xFF\xC9', at, end)
@@ -1652,10 +1651,13 @@ def check_wallpaper(rep, img, root):
 def check_sources(rep, root):
     module = root / 'kernel' / 'desktop'
     # Match the complete module file set. Asset directories are separate.
-    module_files = ['api.inc', 'background.inc', 'classic-catalog.inc', 'classic.inc',
-                    'cursor.inc', 'data.inc', 'desktop.asm',
-                    'desktop.inc', 'echo.inc', 'hotkeys.inc', 'menu.inc', 'mouse-config.inc', 'notify.inc', 'screensaver.inc', 'selftest.inc',
-                    'taskbar.inc', 'volume-hotkey.inc', 'wallpaper.inc']
+    module_files = ['api.inc', 'background.inc', 'classic-catalog.inc',
+                    'classic-hotkeys.inc', 'classic.inc', 'cursor.inc', 'data.inc',
+                    'desktop.asm', 'desktop.inc', 'dock-data.inc', 'dock.inc',
+                    'echo.inc', 'hot-angles.inc', 'hotkeys.inc', 'keyboard-layout.inc',
+                    'menu.inc', 'mouse-config.inc', 'notify.inc', 'screensaver.inc',
+                    'selftest.inc', 'settings-io.inc', 'taskbar-config.inc',
+                    'taskbar-cpu.inc', 'taskbar.inc', 'volume-hotkey.inc', 'wallpaper.inc']
     exempt = set()
     files = sorted(p.name for p in module.glob('*')
                    if p.is_file() and p.name not in exempt)
@@ -1697,7 +1699,11 @@ def check_sources(rep, root):
         'api.inc', 'desktop.inc', 'cursor.inc', 'echo.inc', 'menu.inc',
         'taskbar.inc', 'selftest.inc', 'wallpaper.inc', 'classic.inc',
         'background.inc', 'screensaver.inc', 'notify.inc', 'mouse-config.inc',
-        '../../user/common/hotkeys.inc', 'hotkeys.inc', 'volume-hotkey.inc', 'data.inc'])
+        '../../user/common/hotkeys.inc', 'hotkeys.inc', 'classic-hotkeys.inc',
+        '../../user/common/hot-angles.inc', 'hot-angles.inc', 'settings-io.inc',
+        '../../user/common/dock.inc', 'dock.inc', '../../user/common/taskbar-config.inc',
+        'keyboard-layout.inc', 'taskbar-config.inc', 'taskbar-cpu.inc',
+        'volume-hotkey.inc', 'data.inc'])
     wp_text = (module / 'wallpaper.inc').read_text(encoding='utf-8')
     rep.check('source.wallpaper_incbin',
               re.search(r"^\s*file\s+'assets/wallpaper\.bgrx'", wp_text, re.M)
@@ -1807,8 +1813,8 @@ FIXTURES = [
      '        mov     dword [rsp+32], 1\n', 'check'),
     # the sprite pattern is frozen byte for byte plus sha256
     ('sprite-data-drift', 'kernel/desktop/cursor.inc',
-     '        db 0,0,0,0,0,0,0,0,0,1,1,0',
-     '        db 0,0,0,0,0,0,0,0,0,1,0,0', 'check'),
+     '                        db cursor_index_#y#_#x',
+     '                        db cursor_index_#y#_#x xor 1', 'check'),
     # the frozen keys count derives from the injection, the private
     # assertion fires on drift
     ('desktop-final-count-drift', 'kernel/desktop/api.inc',

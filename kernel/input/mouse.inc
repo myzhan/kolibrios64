@@ -68,7 +68,8 @@ if defined K64_RUNTIME
         mov     qword [input_mouse_state],3
         ret
 .byte4:
-        mov     [input_mouse_wheel],r9b
+        mov     eax,r9d
+        call    input_ps2_mouse_extension
         movzx   r9d,byte [input_mouse_b3]
 .complete:
 end if
@@ -100,9 +101,11 @@ end if
         sub     rcx, 256
 .dy_ready:
 if defined K64_RUNTIME
+        and     r10d,7
+        or      r10b,[input_ps2_side_buttons]
         call    .motion
         jmp     .finish_packet
-; RDX = dx, RCX = upward-positive dy, R10D = buttons in bits 0..2.
+; RDX = dx, RCX = upward-positive dy, R10D = PS/2 buttons.
 .motion:
         mov     [input_pointer_physical],r10b
 .relative:
@@ -121,11 +124,9 @@ if defined K64_RUNTIME
         pop     rdx
         pop     rsi
 .unscaled:
-        or      r10b,[input_numpad_button]
-        or      r10b,[serial_mouse_buttons]
+        call    .combined_buttons
         mov     eax, r10d
         xor     eax, [input_mouse_buttons]
-        and     eax, 7
         or      rax, rdx
         or      rax, rcx
         jz      .no_activity
@@ -178,24 +179,53 @@ end if
 .y_store:
         mov     [input_mouse_y], rax
 if defined K64_RUNTIME
-        ; Record button edges only after a complete PS/2 packet, even when
-        ; the app is drawing and a full click occurs before its next POLL.
+        jmp     .buttons
+; EDX/ECX = logical X/Y from an absolute USB device, R10D = USB buttons.
+.absolute:
+        mov     [input_usb_pointer_buttons],r10d
+        call    .combined_buttons
+        mov     eax,r10d
+        xor     eax,[input_mouse_buttons]
+        mov     r8,[input_mouse_x]
+        xor     r8,rdx
+        or      rax,r8
+        mov     r8,[input_mouse_y]
+        xor     r8,rcx
+        or      rax,r8
+        jz      .packet_done
+        mov     [input_mouse_x],rdx
+        mov     [input_mouse_y],rcx
+        inc     qword [input_activity_sequence]
+.buttons:
+        ; Preserve complete clicks even if both edges precede the next POLL.
         mov     edx, r10d
-        and     edx, 7
         mov     rcx, [input_mouse_buttons]
         mov     [input_mouse_buttons], rdx
         xor     ecx, edx
-        test    cl, 7
+        and     ecx,7
         jz      .packet_done
+        and     edx,7
         call    input_mouse_publish_buttons
 .packet_done:
+        ret
+.combined_buttons:
+        movzx   r10d,byte [input_pointer_physical]
+        or      r10d,[input_usb_pointer_buttons]
+        or      r10b,[input_numpad_button]
+        or      r10b,[serial_mouse_buttons]
         ret
 .finish_packet:
         xor     eax,eax
         xchg    al,[input_mouse_wheel]
         test    al,al
-        jz      .count
+        jz      .horizontal_wheel
         call    input_mouse_publish_wheel
+.horizontal_wheel:
+        xor     eax,eax
+        xchg    al,[input_mouse_hwheel]
+        test    al,al
+        jz      .count
+        call    input_mouse_publish_hwheel
 .count:
 end if
         mov     qword [input_mouse_state], 0

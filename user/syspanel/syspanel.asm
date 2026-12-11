@@ -285,6 +285,9 @@ start:
         test    edx, edx
         jz      .no_argument
         lea     rax, [game_ini]
+        lea     rcx, [catalog]
+        cmp     [item_base],rcx
+        cmove   rax,rcx
         add     rdx, rax
 .no_argument:
         mov     rsi, [rsi + 32]

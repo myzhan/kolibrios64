@@ -18,6 +18,10 @@ SYSTEM_SPEAKER_NOTE = 42       ; RSI = octave << 4 | semitone (1..12), RDX = 1..
 
 SYSTEM_MAX_PROCESSES = 11
 SYSTEM_PROCESS_SIZE = 48
+SYSTEM_PROCESS_DETAILS_SIZE = 56
+SYSTEM_PROCESS_RUNTIME_SIZE = 64
+SYSTEM_PROCESS_CYCLES = 56
+SYSTEM_PROCESS_PRIVATE_KIB = 48
 SYSTEM_PROCESS_PID = 0
 SYSTEM_PROCESS_NAME = 8
 SYSTEM_PROCESS_NAME_BYTES = 32
@@ -27,6 +31,7 @@ SYSTEM_PROCESS_CLOSING = 3
 SYSTEM_PROCESS_CONSOLE = 4
 
 SYSTEM_SET_AUX_DIR = 59        ; RSI = existing physical directory, binds /k and /kolibrios
+SYSTEM_FIND_AUX_DIR = 90       ; discover and bind the mounted distribution with kolibri.lbl
 
 SYSTEM_SPEAKER_SEQUENCE = 60   ; RSI = records (ticks u8, PIT divisor u16 LE), RDX = count 1..32
 SPEAKER_SEQUENCE_IF_IDLE = 0x53455131 ; optional R10, EBUSY when another process owns a sequence
@@ -40,6 +45,11 @@ SYSTEM_PCM_PENDING = 62        ; unconsumed buffers, ENOENT without hardware, EB
 
 SYSTEM_CPU_TCTL = 64           ; RAX = AMD node 0 Tctl in millidegrees, ENOENT if unavailable
 SYSTEM_CPU_DTS = 65            ; RAX = Intel current core temperature in millidegrees, ENOENT if unavailable
+SYSTEM_CPU_ONLINE = 84         ; RAX = logical CPUs online, RDX = logical CPUs found by the kernel
+SYSTEM_MEMORY = 85             ; RAX = managed physical bytes, RDX = free bytes
+SYSTEM_PROCESS_DETAILS = 86    ; like SYSTEM_PROCESSES, using extended records
+SYSTEM_PROCESS_RUNTIME = 91    ; records plus RDX clock, R8 total scheduler cycles, R9 online CPUs
+SYSTEM_NATIVE_ABI = 103        ; RAX = eight ASCII bytes of the native executable ABI
 
 SYSTEM_RTC_SET = 68              ; RSI date (zero keeps), RDX time, R10 flags
 RTC_KEEP_HOUR = 1

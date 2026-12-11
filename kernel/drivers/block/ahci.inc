@@ -1,4 +1,4 @@
-; PCI class 01:06:01. One non-NCQ command in flight per disk.
+; PCI class 01:06:01. The synchronous block API uses slot zero only.
 ; All DMA is confined to permanently pinned kernel memory, including on error.
 AHCI_VA = 0xffffc00024000000
 AHCI_VA_STRIDE = 8192
@@ -6,7 +6,19 @@ AHCI_CMD = 0x18
 AHCI_TFD = 0x20
 AHCI_IS  = 0x10
 AHCI_CI  = 0x38
+AHCI_SIG = 0x24
+AHCI_SSTS = 0x28
+AHCI_SCTL = 0x2c
+AHCI_SERR = 0x30
+AHCI_SACT = 0x34
+AHCI_CAP_NCQ = 1 shl 30
+AHCI_READ_FPDMA = 0x60
+AHCI_WRITE_FPDMA = 0x61
+AHCI_LINK_CHANGE = (1 shl 16) or (1 shl 26) ; SATA SError PhyRdy / exchanged
 AHCI_BUSY_ERROR = 0x7d000000            ; fatal/taskfile/overflow causes
+AHCI_ATA_SIG = 0x101
+AHCI_SEMB_SIG = 0xc33c0101
+AHCI_PM_SIG = 0x96690101
 
 ; Resume the controller scan after publishing a disk. The block layer
 ; selects a fresh medium slot before discovery resumes.
@@ -17,26 +29,134 @@ ahci_find:
         jne     .error
         mov     rbp, rcx
         mov     [rsp + 32], edx
-        call    ahci_medium
-        mov     r12, rax
-        mov     rcx, rdx
-        sub     rsp, 96
-        lea     rdx, [rsp + 32]
-        call    mm_vmm_resolve
-        mov     rdx, [rsp + 80]
-        add     rsp, 96
-        test    eax, eax
+        call    ahci_prepare_medium
+        test    eax,eax
         jnz     .absent
-        mov     [r12 + AHCI_DEVICE_PHYS], rdx
-        mov     rdi, [ahci_scan_abar]
-        test    rdi, rdi
+        call    ahci_medium
+        mov     r12,rax
+        mov     r14,[ahci_scan_hba]
+        test    r14,r14
         jz      .scan
-        cmp     dword [rsp + 32], 0
+        mov     rdi,[r14+AHCI_HBA_ABAR]
+        cmp     dword [rsp+32],0
         je      .port
-        xor     eax, eax
-        xchg    eax, [ahci_scan_deferred]
-        or      [ahci_scan_pending], eax
+        xor     eax,eax
+        xchg    eax,[ahci_scan_deferred]
+        or      [ahci_scan_pending],eax
         jmp     .port
+.scan:
+        call    ahci_scan_next
+        test    rax,rax
+        jz      .absent
+        mov     [ahci_scan_hba],rax
+        mov     r14,rax
+        mov     rdi,[r14+AHCI_HBA_ABAR]
+        mov     eax,[rdi+0x0c]
+        mov     [ahci_scan_pending],eax
+        mov     dword [ahci_scan_deferred],0
+.port:
+        mov     ecx,[ahci_scan_pending]
+        test    ecx,ecx
+        jz      .finish_controller
+        bsf     eax,ecx
+        btr     [ahci_scan_pending],eax
+        mov     [rsp+36],eax
+        shl     eax,7
+        lea     r11,[rdi+rax+0x100]
+        mov     eax,[r11+AHCI_CI]
+        or      eax,[r11+AHCI_SACT]
+        jnz     .port                   ; leave firmware commands alone
+        mov     rdx,r14
+        call    ahci_spinup_port
+        test    eax,eax
+        jz      .candidate
+        mov     ecx,59660               ; settle staggered spin-up for 50 ms
+        call    pit_poll_delay
+        jc      .port
+        mov     ecx,59660
+        call    pit_poll_delay
+        jc      .port
+.candidate:
+        call    ahci_link_candidate
+        test    eax,eax
+        jz      .port
+        cmp     dword [r11+AHCI_SIG],AHCI_SEMB_SIG
+        je      .port
+        cmp     dword [r11+AHCI_SIG],AHCI_PM_SIG
+        je      .port
+        cmp     dword [r11+AHCI_SIG],ATAPI_SATA_SIGNATURE
+        jne     .probe
+        cmp     dword [rsp+32],0
+        jne     .probe
+        mov     r10d,[rsp+36]
+        bts     dword [ahci_scan_deferred],r10d
+        jmp     .port
+.probe:
+        mov     r10d,[rsp+36]
+        bts     dword [r14+AHCI_HBA_SEEN],r10d
+        mov     [r12+AHCI_DEVICE_HBA],r14
+        mov     [r12+AHCI_DEVICE_PORT],r11
+        call    ahci_start_fis
+        test    eax,eax
+        jnz     .reject
+        call    ahci_boot_link
+        test    eax,eax
+        jz      .retry_runtime
+        cmp     eax,ATAPI_SATA_SIGNATURE
+        jne     .identify
+        cmp     dword [rsp+32],0
+        jne     .identify
+        ; An unknown signature recovered as ATAPI. Finish it in the
+        ; second pass, when the filesystem is ready for optical media.
+        mov     r10d,[rsp+36]
+        bts     dword [ahci_scan_deferred],r10d
+.retry_runtime:
+        mov     r10d,[rsp+36]
+        btr     dword [r14+AHCI_HBA_SEEN],r10d
+        jmp     .reject
+.identify:
+        call    ahci_probe_device
+        test    eax,eax
+        jnz     .reject
+        cmp     qword [ata_packet_exec],atapi_sata_packet
+        je      .found
+        xor     ecx,ecx
+        lea     rdx,[ata_sector]
+        mov     r8d,1
+        call    ahci_read
+        test    eax,eax
+        jnz     .reject
+        lea     rdx,[ata_sector]
+        lea     r8,[ahci_read]
+        mov     r9,[ata_capacity]
+        call    rbp
+        test    eax,eax
+        jnz     .found
+.reject:
+        call    ahci_release_port
+        test    eax,eax
+        jz      .port
+        mov     byte [ahci_scan_failed],1
+        jmp     .error
+.finish_controller:
+        mov     qword [ahci_scan_hba],0
+        jmp     .scan
+.found:
+        call    ahci_publish
+        jmp     .out
+.error:
+        mov     eax,BLK_EIO
+        jmp     .out
+.absent:
+        mov     eax,BLK_ENOENT
+.out:
+        blk_leave
+        ret
+
+; Find and retain one controller, even when none of its ports have a disk.
+; RAX is the retained controller record, or zero when discovery is exhausted.
+ahci_scan_next:
+        blk_enter
 .scan:
         cmp     dword [ahci_scan_aperture], BLK_MAX_MEDIA
         jae     .absent
@@ -112,172 +232,26 @@ ahci_find:
         and     eax, -3                 ; no HBA interrupts
         or      eax, 0x80000000
         mov     [rdi + 4], eax
-        mov     [ahci_scan_abar], rdi
-        mov     [ahci_scan_pci], ebx
-        mov     [ahci_scan_command], si
-        mov     [ahci_scan_two_pages], r15b
-        mov     byte [ahci_scan_keep], 0
-        mov     eax, [rdi + 0x0c]
-        mov     [ahci_scan_pending], eax
-        mov     dword [ahci_scan_deferred], 0
-.port:
-        mov     r14d, [ahci_scan_pending]
-        test    r14d, r14d
-        jz      .finish_controller
-        bsf     eax, r14d
-        btr     r14d, eax
-        mov     [ahci_scan_pending], r14d
-        mov     r10d, eax
-        shl     eax, 7
-        lea     r11, [rdi + rax + 0x100]
-        mov     eax, [r11 + 0x28]        ; established link to device
-        and     eax, 0xf
-        cmp     eax, 3
-        jne     .port
-        mov     byte [rsp + 36], 0
-        cmp     dword [r11 + 0x24], 0x101
-        je      .validate_port
-        cmp     dword [r11 + 0x24], ATAPI_SATA_SIGNATURE
-        jne     .port
-        cmp     dword [rsp + 32], 0
-        jne     .packet_port
-        bts     dword [ahci_scan_deferred], r10d
-        jmp     .port
-.packet_port:
-        mov     byte [rsp + 36], 1
-.validate_port:
-        mov     eax, [r11 + AHCI_CI]
-        or      eax, [r11 + 0x34]
-        jnz     .port                   ; leave firmware commands alone
-        mov     rax, [r12 + AHCI_DEVICE_PHYS]
-        add     rax, AHCI_DMA_BYTES - 1
-        shr     rax, 32
-        jz      .stop
-        test    dword [rdi], 0x80000000  ; CAP.S64A
-        jz      .port
-.stop:
-        mov     [r12 + AHCI_DEVICE_PORT], r11
-        call    ahci_stop
-        test    eax, eax
-        jnz     .port
-        mov     r11, [r12 + AHCI_DEVICE_PORT]
-        mov     dword [r11 + 0x14], 0
-        mov     dword [r11 + AHCI_IS], -1
-        mov     dword [r11 + 0x30], -1
-        mov     rax, [r12 + AHCI_DEVICE_PHYS]
-        mov     [r11], eax
-        mov     rdx, rax
-        shr     rdx, 32
-        mov     [r11 + 4], edx
-        add     rax, AHCI_DMA_RECEIVED
-        mov     [r11 + 8], eax
-        shr     rax, 32
-        mov     [r11 + 12], eax
-        and     dword [r11 + AHCI_CMD], not (1 shl 24)
-        cmp     byte [rsp + 36], 0
-        je      .start
-        or      dword [r11 + AHCI_CMD], 1 shl 24
-.start:
-        or      dword [r11 + AHCI_CMD], 0x10
-        or      dword [r11 + AHCI_CMD], 1
-        mov     byte [r12 + AHCI_DEVICE_LIVE], 1
-        mov     eax, 0xec
-        cmp     byte [rsp + 36], 0
-        je      .identify
-        mov     eax, ATAPI_IDENTIFY
-.identify:
-        xor     ecx, ecx
-        mov     r8d, 1
-        xor     r9d, r9d
-        call    ahci_issue
-        test    eax, eax
-        jnz     .reject
-        call    ahci_medium
-        push    rdi
-        lea     rdi, [ata_ident]
-        lea     rsi, [rdx + AHCI_DMA_BUFFER]
-        mov     ecx, 64
-        cld
-        rep     movsq
-        pop     rdi
-        cmp     byte [rsp + 36], 0
-        jne     .setup_packet
-        call    ata_decode_identify
-        test    eax, eax
-        jnz     .reject
-        xor     ecx, ecx
-        lea     rdx, [ata_sector]
-        mov     r8d, 1
-        call    ahci_read
-        test    eax, eax
-        jnz     .reject
-        lea     rdx, [ata_sector]
-        lea     r8, [ahci_read]
-        mov     r9, [ata_capacity]
-        call    rbp
-        test    eax, eax
-        jnz     .found
-        jmp     .reject
-.setup_packet:
-        lea     rcx, [atapi_sata_packet]
-        call    atapi_setup
-        test    eax, eax
-        jz      .found
-.reject:
-        mov     byte [r12 + AHCI_DEVICE_LIVE], 0
-        mov     r11, [r12 + AHCI_DEVICE_PORT]
-        call    ahci_stop
-        test    eax, eax
-        jz      .port
-        ; The active DMA slot belongs to an engine we could not stop.
-        ; Leave the aperture mapped and forbid further discovery.
-        mov     byte [ahci_scan_failed], 1
-        jmp     .error
-.finish_controller:
-        mov     qword [ahci_scan_abar], 0
-        cmp     byte [ahci_scan_keep], 0
-        je      .restore
+        imul    eax,[ahci_scan_aperture],AHCI_HBA_BYTES
+        lea     rax,[ahci_controllers+rax]
+        mov     [rax+AHCI_HBA_ABAR],rdi
+        mov     [rax+AHCI_HBA_PCI],ebx
         inc     dword [ahci_scan_aperture]
-        jmp     .scan
-.restore:
-        mov     ecx, [ahci_scan_pci]
-        add     ecx, 4
-        movzx   edx, word [ahci_scan_command]
-        call    pci_cfg_write
-        movzx   r15d, byte [ahci_scan_two_pages]
+        jmp     .out
 .unmap:
-        test    r15d, r15d
+        test    r15d,r15d
         jz      .unmap_one
         call    ahci_aperture
-        lea     rcx, [rax + 4096]
+        lea     rcx,[rax+4096]
         call    vmm_unmap_page
 .unmap_one:
         call    ahci_aperture
-        mov     rcx, rax
+        mov     rcx,rax
         call    vmm_unmap_page
         jmp     .scan
-.found:
-        mov     byte [ahci_scan_keep], 1
-        mov     eax, [ahci_scan_pci]
-        mov     [ata_pci], eax
-        cmp     byte [rsp + 36], 0
-        je      .ata_disk
-        call    atapi_publish
-        jmp     .out
-.ata_disk:
-        mov     rax, [ata_capacity]
-        mov     [blk_capacity], rax
-        mov     qword [blk_backend], ahci_read
-        mov     qword [blk_write_backend], ahci_write
-        mov     byte [blk_readonly], 0
-        mov     qword [blk_ready], 1
-        xor     eax, eax
-        jmp     .out
-.error:
-        mov     eax, BLK_EIO
-        jmp     .out
 .absent:
-        mov     eax, BLK_ENOENT
+        mov     dword [ahci_scan_cursor],PCI_BDF_LIMIT
+        xor     eax,eax
 .out:
         blk_leave
         ret
@@ -329,6 +303,7 @@ ahci_stop:
 ahci_issue:
         blk_enter
         mov     ebx, eax
+        xor     ebp, ebp                ; set for an FPDMA command
         mov     r12, rcx
         mov     r13d, r8d
         cmp     bl, ATAPI_PACKET
@@ -339,10 +314,16 @@ ahci_issue:
         mov     r14, rax
         mov     r15, rdx
         mov     r11, [r14 + AHCI_DEVICE_PORT]
+        call    ahci_check_link
+        jc      .error
         mov     ecx, 2000000
 .idle:
         test    dword [r11 + AHCI_TFD], 0x88
+        jnz     .busy
+        mov     eax, [r11 + AHCI_CI]
+        or      eax, [r11 + AHCI_SACT]
         jz      .build
+.busy:
         pause
         loop    .idle
         jmp     .error
@@ -376,7 +357,20 @@ ahci_issue:
 .count:
         cmp     bl, 0xec
         je      .header
+        cmp     bl, AHCI_READ_FPDMA
+        je      .queued_count
+        cmp     bl, AHCI_WRITE_FPDMA
+        je      .queued_count
         mov     word [r15 + AHCI_DMA_TABLE + 12], r8w
+        jmp     .header
+.queued_count:
+        ; FPDMA carries the count in Features instead of Sector Count.
+        ; The tag and priority stay zero in the precleared Sector Count.
+        mov     eax, r8d
+        mov     byte [r15 + AHCI_DMA_TABLE + 3], al
+        shr     eax, 8
+        mov     byte [r15 + AHCI_DMA_TABLE + 11], al
+        mov     ebp, 1
         jmp     .header
 .smart_fis:
         mov     byte [r15 + AHCI_DMA_TABLE + 3], r12b
@@ -418,8 +412,14 @@ ahci_issue:
         mov     rax, [r14 + AHCI_DEVICE_PHYS]
         add     rax, AHCI_DMA_TABLE
         mov     qword [r15 + AHCI_DMA_COMMANDS + 8], rax
+        call    ahci_check_link
+        jc      .error
         mov     dword [r11 + AHCI_IS], -1
         sfence
+        test    ebp, ebp
+        jz      .doorbell
+        mov     dword [r11 + AHCI_SACT], 1
+.doorbell:
         mov     dword [r11 + AHCI_CI], 1
         mov     ecx, 2000000
 .wait:
@@ -428,7 +428,14 @@ ahci_issue:
         jnz     .error
         test    eax, 1 shl 30
         jnz     .taskfile_error
-        test    dword [r11 + AHCI_CI], 1
+        call    ahci_check_link
+        jc      .error
+        mov     eax, [r11 + AHCI_CI]
+        test    ebp, ebp
+        jz      .check_slot
+        or      eax, [r11 + AHCI_SACT]  ; CI alone only acknowledges delivery
+.check_slot:
+        test    eax, 1
         jz      .result
         pause
         loop    .wait
@@ -451,18 +458,29 @@ ahci_issue:
         jnz     .error
         cmp     dword [r11 + AHCI_CI], 0
         jne     .error
-        mov     dword [r11 + 0x30], -1
+        call    ahci_check_link
+        jc      .error
         mov     dword [r11 + AHCI_IS], -1
         or      dword [r11 + AHCI_CMD], 0x10
         or      dword [r11 + AHCI_CMD], 1
         mov     eax, BLK_EIO
         jmp     .out
 .result:
+        mov     eax, [r11 + AHCI_IS]
+        test    eax, AHCI_BUSY_ERROR and not (1 shl 30)
+        jnz     .error
+        test    eax, 1 shl 30
+        jnz     .taskfile_error
+        call    ahci_check_link
+        jc      .error
         test    dword [r11 + AHCI_TFD], 0x21
         jnz     .error
         lfence
+        test    ebp, ebp
+        jnz     .success               ; AHCI does not define PRDBC for NCQ
         cmp     dword [r15 + AHCI_DMA_COMMANDS + 4], r13d
         jne     .error
+.success:
         xor     eax, eax
 .out:
         blk_leave
@@ -513,6 +531,8 @@ ahci_transfer:
         lea     rbp, [rdx + AHCI_DMA_BUFFER]
         cmp     byte [rax + AHCI_DEVICE_LIVE], 0
         je      .unavailable
+        movzx   eax, byte [rax + AHCI_DEVICE_NCQ]
+        mov     [rsp + 32], eax
         test    r13, r13
         jz      .fault
         test    r14, r14
@@ -534,6 +554,11 @@ ahci_transfer:
         mov     rsi, r13
         rep movsq
 .opcode:
+        cmp     dword [rsp + 32], 0
+        je      .legacy_dma
+        lea     eax, [r15d + AHCI_READ_FPDMA]
+        jmp     .execute
+.legacy_dma:
         mov     eax, 0xc8               ; READ/WRITE DMA or DMA EXT
         test    r15d, r15d
         jz      .read_opcode
@@ -591,3 +616,5 @@ ahci_transfer:
 .out:
         blk_leave
         ret
+
+include 'ahci-hotplug.inc'

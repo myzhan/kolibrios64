@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Exercise the native Docky panel and persistent shortcuts in QEMU."""
+
+import argparse
+from pathlib import Path
+import runpy
+import struct
+import tempfile
+import time
+
+
+HERE = Path(__file__).resolve().parent
+HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
+ROOT = HW['REPO']
+DESKTOP = runpy.run_path(str(HERE / 'demo-session.py'))['Desktop']
+FAT = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))
+BORDER = bytes.fromhex('8499ad')
+
+
+def text(frame, x, y, label, ink='121212', paper='f0f0f0'):
+    glyphs = HW['glyph_line'](label, bytes.fromhex(ink), bytes.fromhex(paper))
+    return HW['crop'](frame, x, y, len(label)*8, 16) == glyphs
+
+
+def border(frame, x, y):
+    return HW['crop'](frame, x, y, 1, 1) == BORDER
+
+
+def check(work, bin_dir):
+    builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
+    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    sample = work / 'dock.txt'
+    sample.write_text('Pinned document\n')
+    manifest['/DOCK.TXT'] = sample
+    disk = work / 'desktop.img'
+    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    drive = f'if=none,id=desktop,format=raw,file={disk}'
+
+    def boot(guest):
+        return HW['machine'](guest, bin_dir, serial=f'file:{guest / "serial.log"}', drives=(drive,),
+                             devices=('virtio-blk-pci,drive=desktop',))
+
+    def wait_boot(guest):
+        serial = guest / 'serial.log'
+        HW['wait_frame'](guest, 'boot', lambda _: serial.is_file() and 'K64-FOUNDATION-OK' in serial.read_text())
+
+    guest = work / 'configure'
+    with boot(guest):
+        wait_boot(guest)
+        ui = DESKTOP(guest)
+
+        def wait(label, predicate):
+            HW['wait_frame'](guest, label, predicate)
+
+        def edge(pos):
+            ui.click(321+105*pos, 160)
+            ui.key('f2')
+            wait('applied', lambda f: text(f, 167, 543, 'Settings applied.', '326684'))
+
+        ui.click(990, 161)
+        ui.click(990, 161)
+        wait('system-panel', lambda f: text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
+        ui.click(739, 315)
+        wait('panels', lambda f: text(f, 167, 153, 'Dock position'))
+        for pos, point, sample_point in ((2, (0, 260), (0, 190)),
+                                         (4, (1023, 260), (1023, 190)),
+                                         (3, (360, 739), (350, 696))):
+            edge(pos)
+            ui.move(*point)
+            wait(f'edge-{pos}-shown', lambda f: border(f, *sample_point))
+            ui.move(498, 595)
+            wait(f'edge-{pos}-hidden', lambda f: not border(f, *sample_point))
+
+        ui.key('f5')
+        special = {'/': 'slash', '.': 'dot'}
+        for value in ('/programs/tinypad.bin', '/dock.txt'):
+            for key in value:
+                ui.key(special.get(key, key))
+            ui.key('tab')
+        ui.click(215, 195)
+        ui.click(365, 195)
+        edge(1)
+        wait('full-top-dock', lambda f: border(f, 25, 0) and border(f, 990, 0) and not border(f, 525, 44))
+        ui.key('esc')
+        ui.key('esc')
+
+    saved = FAT['Fat32'](disk.read_bytes()).read('/SETTINGS/DOCKY64.CFG')
+    assert len(saved) == 4752 and struct.unpack_from('<4sIII', saved) == (b'KDK1', 1, 3, 10)
+    last = 16+9*296
+    assert saved[last+40:last+168].split(b'\0')[0] == b'/programs/tinypad.bin'
+    assert saved[last+168:last+296].split(b'\0')[0] == b'/dock.txt'
+
+    guest = work / 'reboot'
+    with boot(guest):
+        wait_boot(guest)
+        ui = DESKTOP(guest)
+        HW['wait_frame'](guest, 'dock-restored', lambda f: border(f, 25, 0) and border(f, 990, 0))
+        ui.move(711, 22)
+        HW['wait_frame'](guest, 'hover-label', lambda f:
+                         HW['crop'](f, 681, 48, 1, 1) == bytes.fromhex('34465a'))
+        ui.click(711, 22)
+        HW['wait_frame'](guest, 'pinned-document', lambda f: any(
+            text(f, x, y, '/dock.txt', 'ade8f4', '182532')
+            for x, y in ((204, 234), (332, 354), (268, 294), (396, 414))))
+        ui.move(512, 615)
+        time.sleep(.2)
+        assert border(HW['capture'](guest, name='always-visible.ppm'), 25, 0)
+    print('PASS: Docky four edges, auto-hide, full size, tooltip and persistent custom shortcut')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    options = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='k64-dock.', dir='/tmp') as work:
+        check(Path(work), options.bin_dir.resolve())

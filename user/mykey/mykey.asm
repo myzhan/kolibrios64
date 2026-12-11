@@ -1,10 +1,19 @@
 ; Native MyKey editor for desktop-wide launch shortcuts.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
 org APP_BASE
         db 'K64APP01'
-        dd 24, start - APP_BASE
-        dq 0
+        dd PROCESS_IMAGE_IMPORT_HEADER, start - APP_BASE
+        dq PROCESS_IMAGE_IMPORTS
+        dd 1, 1, unicode_metadata_end - APP_BASE, 0
+        dd unicode_path - APP_BASE
+        dd unicode_validate - APP_BASE, 0, unicode_symbol - APP_BASE
+unicode_path db '/LIB/UNICODE.K64', 0
+unicode_symbol db 'utf8.validate', 0
+unicode_metadata_end:
+        align 8
+unicode_validate dq 0
 
 TEXT_CYRILLIC_UTF8 = 1
 include '../common/window.inc'

@@ -68,13 +68,21 @@ ACTIONS = {
     'app_plus': 88, '/sys/app_plus': 88,
     'develop/fasm': 87, '/sys/develop/fasm': 87,
     'media/animage': 86, '/sys/media/animage': 86,
-    'develop/board': 35, '/sys/develop/dbgboard': 35,
+    'develop/board': 35,
+    'develop/dbgboard': 102, '/sys/develop/dbgboard': 102,
     'table': 89,
     'tmpdisk': 90, 'network/ftpd': 91,
     'media/iconedit': 92,
     '/kolibrios/media/imgf/imgf': 93,
     'network/ircc': 94,
     'media/midamp': 95,
+    '/kolibrios/media/zsea/zsea': 96,
+    '/sys/@reshare': 97,
+    '/kolibrios/utils/kfm/kfm': 98,
+    'network/vncc': 99,
+    '/kolibrios/emul/e80/e80': 100,
+    'media/pixie': 101,
+    '/kolibrios/media/fplay': 103,
 }
 NAVIGATION = 256
 
@@ -97,7 +105,7 @@ def emit_string(lines, label, value):
 def overlay_runs(image):
     pixels = image.tobytes('raw', 'BGRA')
     stream = bytearray()
-    for y in range(BAR_Y):
+    for y in range(image.height):
         x = 0
         while x < WIDTH:
             start = y * WIDTH + x
@@ -118,7 +126,7 @@ def build(source, out):
     settings = source / 'data/en_US/settings'
     font = (source / 'kernel/trunk/gui/char.mt').read_bytes()
     frame = Image.open(common / 'wallpapers/T_Home.png').convert('RGBA').crop((0, 0, WIDTH, HEIGHT))
-    overlay = Image.new('RGBA', (WIDTH, BAR_Y))
+    overlays = [Image.new('RGBA', (WIDTH, HEIGHT)) for _ in range(2)]
     icons = Image.open(common / 'icons32.png').convert('RGBA')
     icon_ini = configparser.ConfigParser()
     icon_ini.read(settings / 'icon.ini', encoding='utf-8-sig')
@@ -129,6 +137,8 @@ def build(source, out):
         entry = icon_ini[section]
         target = entry['path'].lower()
         x, y = entry.getint('x'), entry.getint('y')
+        bottom = int(y < 0)
+        overlay = overlays[bottom]
         x = x if x >= 0 else WIDTH + x - 1
         y = y if y >= 0 else BAR_Y + y - 1
         icon = entry.getint('ico')
@@ -140,7 +150,7 @@ def build(source, out):
         label = entry['name']
         draw_text(frame, x + (CELL - 6 * len(label)) // 2, y + 53, label, font)
         draw_text(overlay, x + (CELL - 6 * len(label)) // 2, y + 53, label, font)
-        entries.append((x, y, label, ACTIONS.get(target, 0)))
+        entries.append((x, y, label, ACTIONS.get(target, 0), bottom))
 
     # Stock Shkvorka taskbar base color with four-row soft edges.
     for y in range(HEIGHT - BAR_Y):
@@ -177,9 +187,9 @@ def build(source, out):
              f'CLASSIC_PAGE_COUNT = {len(groups)}',
              f'CLASSIC_MAX_ROWS = {max(len(group) for group in groups.values())}',
              'classic_shortcuts:']
-    for n, (x, y, _label, action) in enumerate(entries):
-        lines.extend([f'        dw {x}, {y}, {action}, 0', f'        dq classic_shortcut_{n}'])
-    for n, (_x, _y, label, _action) in enumerate(entries):
+    for n, (x, y, _label, action, bottom) in enumerate(entries):
+        lines.extend([f'        dw {x}, {y}, {action}, {bottom}', f'        dq classic_shortcut_{n}'])
+    for n, (_x, _y, label, _action, _bottom) in enumerate(entries):
         emit_string(lines, f'classic_shortcut_{n}', label)
     lines.extend(('align 8', 'classic_pages:'))
     for n in range(len(groups)):
@@ -192,11 +202,18 @@ def build(source, out):
             emit_string(lines, f'classic_item_{n}_{i}', label)
     out.mkdir(parents=True, exist_ok=True)
     (out / 'classic-base.bgrx').write_bytes(frame.convert('RGB').tobytes('raw', 'BGRX'))
-    (out / 'classic-overlay.runs').write_bytes(overlay_runs(overlay))
+    (out / 'classic-overlay.runs').write_bytes(overlay_runs(overlays[0]))
+    (out / 'classic-overlay-bottom.runs').write_bytes(overlay_runs(overlays[1]))
     (out / 'classic-font.raw').write_bytes(font)
     small = Image.open(common / 'icons18.png').convert('RGBA')
     (out / 'classic-menu.bgrx').write_bytes(
         bytes(ch for r, g, b, a in small.get_flattened_data() for ch in (b, g, r, 0 if a >= 128 else 255)))
+    with Image.open(common / 'icons32.png') as dock_icons:
+        (out / 'dock-icons.bgra').write_bytes(dock_icons.convert('RGBA').tobytes('raw', 'BGRA'))
+    keymaps = (source / 'programs/system/taskbar/KEYMAP.KEY').read_bytes()
+    if len(keymaps) != 9 * 3 * 128:
+        raise ValueError('unexpected geometry of the original taskbar keyboard maps')
+    (out / 'classic-keymaps.raw').write_bytes(keymaps)
     (out.parent / 'classic-catalog.inc').write_text('\n'.join(lines) + '\n')
 
 

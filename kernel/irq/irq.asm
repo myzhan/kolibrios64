@@ -30,6 +30,9 @@ irq_code_start:
 include 'api.inc'
 include '../drivers/platform/lapic.inc'
 include '../drivers/platform/pit-calibration.inc'
+if defined K64_RUNTIME
+include '../drivers/platform/pit-delay.inc'
+end if
 include 'dispatch.inc'
 include 'selftest.inc'
 
@@ -77,6 +80,11 @@ irq_init:
         pic8259_mask_all .eio
 
         lapic_enable_base .eio
+if defined K64_RUNTIME
+        call    irq_lapic_select_mode
+        test    eax, eax
+        jnz     .fail
+end if
 
         ; ---------------- d: LAPIC bring-up ----------------
         call    irq_lapic_bringup

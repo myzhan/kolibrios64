@@ -58,8 +58,10 @@ def check(bin_dir, external, transport):
             keys(art, shortcut, volume, 'shift-semicolon', 'slash', *name, 'dot', *'txt', 'ret')
 
         machine = 'q35' if transport == 'modern' else 'pc'
+        # Keep the implicit QEMU ATAPI tray out of this VirtIO device list.
         with HW['machine'](art, bin_dir, None if external else source, machine=machine,
-                           memory=256, serial=f'file:{serial}', drives=drives, devices=devices):
+                           memory=256, serial=f'file:{serial}', drives=drives, devices=devices,
+                           nodefaults=True):
             HW['wait_frame'](art, 'boot',
                              lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
             USB['open_tinypad'](art)

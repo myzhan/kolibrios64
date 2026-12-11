@@ -71,7 +71,9 @@ def check_desktop(art):
     icon = b''.join(tile[index:index + 3][::-1] for index in range(0, 4096, 4))
     frame('date-icon', lambda image: runtime['crop'](image, 307, 290, 32, 32) == icon)
     click(230, 303)
-    text('unported', 202, 526, 'This tool has not been ported yet.')
+    text('autorun-cedit', 158, 150, 'autorun.dat', bytes(3), b'\xff' * 3)
+    keys('esc')
+    text('back-from-autorun', 202, 264, 'Configuration')
 
     keys('pgdn')
     text('diagnostics', 202, 419, 'Diagnostics')
@@ -97,6 +99,7 @@ def check_desktop(art):
 
 def check(art, bin_dir):
     art.mkdir(parents=True, exist_ok=True)
+    (art / 'serial.log').unlink(missing_ok=True)
     disk = art / 'disk.img'
     shutil.copy2(REPO / 'build/fs-v1/disk-desktop.img', disk)
     esp = launcher['make_esp'](str(art), str(bin_dir))

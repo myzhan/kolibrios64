@@ -20,10 +20,19 @@ NATIVE = {
     'network/webview': 'WEBVIEW',
     'file managers/eolite': 'FILES',
     'calendar': 'CALENDAR',
+    '/k/utils/vmode': 'VMODE',
+    'develop/cedit': 'CEDIT',
+    'media/palitra': 'PALITRA',
     'mousecfg': 'MOUSECFG',
+    'barscfg': 'BARSCFG',
+    'haconfig': 'HACONFIG',
+    'tmpdisk': 'TMPDISK',
     '@volume': 'VOLUME',
     'network/netcfg': 'NETCFG',
     'cpu': 'CPU',
+    'sysmon': 'SYSMON',
+    'develop/board': 'BOARD',
+    'develop/dbgboard': 'DBGBOARD',
     'network/netstat': 'NETSTAT',
     'pcidev': 'PCIDEV',
     'cpuid': 'CPUID',
@@ -102,22 +111,28 @@ def build(source, out, games=False):
             target, sep, icon = value.rpartition(',')
             if not sep:
                 target, icon = value, panel['Config']['default_icon']
-            if not games and target.lower().startswith(('/kolibrios/', '/k/', '/kg/')):
+            argument = ''
+            if not games:
+                target, _, argument = target.partition('|')
+                if argument.lower().startswith('/sys/settings/'):
+                    argument = argument[4:]
+            binary = NATIVE.get(target.lower())
+            if not games and target.lower().startswith(('/kolibrios/', '/k/', '/kg/')) and not binary:
                 continue
             index = int(icon)
             if index not in tiles:
                 if not 0 <= index < atlas.height // 32:
                     raise ValueError(f'icon {index} is outside the atlas')
                 tiles[index] = len(tiles)
-            binary = NATIVE.get(target.lower())
-            tools.append((label, tiles[index], f'/PROGRAMS/{binary}.BIN' if binary else None))
+            tools.append((label, tiles[index], f'/PROGRAMS/{binary}.BIN' if binary else None,
+                          argument if binary else ''))
         if not tools:
             continue
         sections.append((y, name))
         y += 29
-        for index, (label, tile, path) in enumerate(tools):
+        for index, (label, tile, path, argument) in enumerate(tools):
             x = 6 + (index % columns) * CELL
-            entries.append((x, y + (index // columns) * CELL, tile, split_label(label), path))
+            entries.append((x, y + (index // columns) * CELL, tile, split_label(label), path, argument))
         y += (len(tools) + columns - 1) // columns * CELL
 
     if games:
@@ -133,18 +148,21 @@ def build(source, out, games=False):
     for index, (top, name) in enumerate(sections):
         lines.extend((f'        dd {top}, {len(name)}', f'        dq section_{index}'))
     lines.append('catalog:')
-    for index, (x, top, tile, _label, path) in enumerate(entries):
+    for index, (x, top, tile, _label, path, argument) in enumerate(entries):
         path_label = f'path_{index}' if path else '0'
-        lines.extend((f'        dd {x}, {top}, {tile} * 4096, 0',
+        arg_offset = f'argument_{index} - catalog' if argument else '0'
+        lines.extend((f'        dd {x}, {top}, {tile} * 4096, {arg_offset}',
                       f'        dq item_{index}_first, item_{index}_second, {path_label}'))
     lines.append(asm_string('heading', panel['Config']['title']))
     for index, (_top, name) in enumerate(sections):
         lines.append(asm_string(f'section_{index}', name))
-    for index, (_x, _top, _tile, (first, second), path) in enumerate(entries):
+    for index, (_x, _top, _tile, (first, second), path, argument) in enumerate(entries):
         lines.append(asm_string(f'item_{index}_first', first))
         lines.append(asm_string(f'item_{index}_second', second))
         if path:
             lines.append(asm_string(f'path_{index}', path))
+        if argument:
+            lines.append(asm_string(f'argument_{index}', argument))
 
     if games:
         lines.extend(('align 4', 'icon_offsets:'))

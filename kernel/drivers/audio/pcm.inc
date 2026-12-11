@@ -4,6 +4,8 @@ PCM_SB16 = 2
 PCM_HDA = 3
 PCM_ES137X = 4
 PCM_CMI8X38 = 5
+PCM_FM801 = 6
+PCM_VIA_AC97 = 7
 
 pcm_prepare:
         cmp     byte [pcm_backend], 0
@@ -36,6 +38,20 @@ pcm_prepare:
         cmp     eax, APP_ENOENT
         cmove   eax, edx
         push    rax
+        call    fm801_init
+        pop     rdx
+        test    eax, eax
+        jz      .fm801
+        cmp     eax, APP_ENOENT
+        cmove   eax, edx
+        push    rax
+        call    via_init
+        pop     rdx
+        test    eax, eax
+        jz      .via
+        cmp     eax, APP_ENOENT
+        cmove   eax, edx
+        push    rax
         call    sb16_init
         pop     rdx
         test    eax, eax
@@ -51,6 +67,12 @@ pcm_prepare:
         jmp     .ready
 .cmi:
         mov     byte [pcm_backend], PCM_CMI8X38
+        jmp     .ready
+.fm801:
+        mov     byte [pcm_backend], PCM_FM801
+        jmp     .ready
+.via:
+        mov     byte [pcm_backend], PCM_VIA_AC97
         jmp     .ready
 .hda:
         mov     byte [pcm_backend], PCM_HDA
@@ -68,6 +90,10 @@ pcm_pending:
         je      .es137x
         cmp     byte [pcm_backend], PCM_CMI8X38
         je      .cmi
+        cmp     byte [pcm_backend], PCM_FM801
+        je      .fm801
+        cmp     byte [pcm_backend], PCM_VIA_AC97
+        je      .via
         cmp     byte [pcm_backend], PCM_SB16
         jne     .none
         call    sb16_pending
@@ -89,6 +115,14 @@ pcm_pending:
         call    cmi_pending
         mov     rdx, [cmi_owner]
         ret
+.fm801:
+        call    fm801_pending
+        mov     rdx, [fm801_owner]
+        ret
+.via:
+        call    via_pending
+        mov     rdx, [via_owner]
+        ret
 .none:
         xor     eax, eax
         xor     edx, edx
@@ -103,6 +137,10 @@ pcm_write:
         je      es137x_write
         cmp     byte [pcm_backend], PCM_CMI8X38
         je      cmi_write
+        cmp     byte [pcm_backend], PCM_FM801
+        je      fm801_write
+        cmp     byte [pcm_backend], PCM_VIA_AC97
+        je      via_write
         jmp     sb16_write
 
 ; Only the submitting process may discard its device queue.
@@ -122,6 +160,10 @@ pcm_stop:
         je      .es137x
         cmp     byte [pcm_backend], PCM_CMI8X38
         je      .cmi
+        cmp     byte [pcm_backend], PCM_FM801
+        je      .fm801
+        cmp     byte [pcm_backend], PCM_VIA_AC97
+        je      .via
         call    sb16_stop
         mov     dword [sb16_queued], 0
         mov     dword [sb16_head], 0
@@ -144,6 +186,13 @@ pcm_stop:
         jmp     .done
 .cmi:
         call    cmi_stop
+        jmp     .done
+.fm801:
+        call    fm801_stop
+        jmp     .done
+.via:
+        call    via_stop
+        jmp     .out
 .done:
         xor     eax, eax
         jmp     .out

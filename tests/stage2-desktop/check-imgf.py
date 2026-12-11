@@ -35,6 +35,9 @@ def prepare(disk):
         pixels = list(map(bytes, sample()))
         adam.write_bytes(adam_rgb([pixels[i:i+SIZE[0]] for i in range(0, len(pixels), SIZE[0])]))
         manifest['/SAMPLE.PNG'] = adam
+        photo = Path(directory) / 'sample.jpg'
+        Image.new('RGB', SIZE, (73, 139, 196)).save(photo, progressive=True)
+        manifest['/SAMPLE.JPG'] = photo
         disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
 
@@ -91,7 +94,17 @@ def check(art, disk):
     preview('reset restores the original', 3, 4, original[index])
     path('f4', '/gray.png')
     preview('PNG reload reproduces the saved pixels', 3, 4, gray[index])
-    print('PASS: Image Filtering menu, BMP/PNG, reset and chained filters, exact grayscale and mirrored pixels')
+    photo = Fat32(disk.read_bytes()).read('/SAMPLE.JPG')
+    with Image.open(BytesIO(photo)) as image:
+        photo_pixels = list(image.convert('RGB').getdata())
+    path('f4', '/sample.jpg')
+    preview('progressive JPEG preview', 3, 4, photo_pixels[index])
+    select(1)
+    inverted_photo = [tuple(255 - channel for channel in pixel) for pixel in photo_pixels]
+    preview('JPEG inversion', 3, 4, inverted_photo[index])
+    path('f2', '/photo.png')
+    verify_file('/PHOTO.PNG', inverted_photo)
+    print('PASS: Image Filtering menu, BMP/PNG/JPEG, reset and chained filters, exact exported pixels')
 
 
 if __name__ == '__main__':

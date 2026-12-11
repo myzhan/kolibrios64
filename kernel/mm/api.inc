@@ -140,7 +140,12 @@ if defined K64_RUNTIME
         MM_NATIVE_LIBRARY_SLOTS = 4
         MM_NATIVE_LIBRARY_SLOT_BYTES = 4 * MM_PAGE_SIZE
         MM_NATIVE_LIBRARY_LIMIT = MM_NATIVE_LIBRARY_BASE + MM_NATIVE_LIBRARY_SLOTS * MM_NATIVE_LIBRARY_SLOT_BYTES
-        if ((MM_NATIVE_LIBRARY_LIMIT-1) shr 30) <> MM_USER_PDPT_INDEX
+        MM_NATIVE_REGION_LOG2 = 20
+        MM_NATIVE_REGION_BYTES = 1 shl MM_NATIVE_REGION_LOG2
+        MM_NATIVE_REGION_SLOTS = 16
+        MM_NATIVE_REGION_BASE = (MM_NATIVE_LIBRARY_LIMIT + 0x1fffff) and -0x200000
+        MM_NATIVE_REGION_LIMIT = MM_NATIVE_REGION_BASE + MM_NATIVE_REGION_SLOTS * MM_NATIVE_REGION_BYTES
+        if ((MM_NATIVE_REGION_LIMIT-1) shr 30) <> MM_USER_PDPT_INDEX
                 err 'native extensions cross the private PDPT slot'
         end if
 end if
@@ -150,7 +155,7 @@ macro mm_native_range_limit cursor
         if defined K64_RUNTIME
                 mov     r10,MM_NATIVE_HEAP_BASE
                 cmp     cursor,r10
-                mov     r10,MM_NATIVE_LIBRARY_LIMIT
+                mov     r10,MM_NATIVE_REGION_LIMIT
                 cmovae  rax,r10
         end if
 end macro
@@ -339,7 +344,7 @@ MM_EFI_DESC_MIN_SIZE       = 40
 MM_MAP_MAX_SIZE            = 0x40000   ; 256 KiB, the contract limit
 MM_MAP_MAX_DESCS           = 6553      ; the frozen descriptor count limit
 MM_DESC_RECORD_SIZE        = 16        ; start/end pair in the scratch list
-MM_IMAGE_MAX               = 0x2000000 ; loader image+stack limit, 32 MiB
+MM_IMAGE_MAX               = 0x4000000 ; loader image+stack limit, 64 MiB
 
 MM_EFI_MEMORY_WB      = 0x0000000000000008
 MM_EFI_MEMORY_WP      = 0x0000000000001000

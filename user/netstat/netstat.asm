@@ -64,7 +64,7 @@ start:
 paint_status:
         call    clear_canvas
         canvas_text 24, 16, COLOR_TITLE, heading
-        test    byte [info + NET_INFO_FLAGS], 1
+        test    byte [info + NET_INFO_FLAGS], NET_FLAG_READY
         jz      .disconnected
         mov     eax, dword [info + NET_INFO_DRIVER]
         call    net_device_name
@@ -72,6 +72,10 @@ paint_status:
         mov     esi, 47
         mov     edx, COLOR_TEXT
         call    draw_text
+        test    byte [info + NET_INFO_FLAGS], NET_FLAG_LINK_DOWN
+        jz      .address
+        canvas_text 205, 47, COLOR_MUTED, no_link
+.address:
         call    format_mac
         lea     rsi, [info + NET_INFO_IPV4]
         lea     rdi, [ipv4_text]
@@ -122,6 +126,7 @@ format_mac:
 heading      db 'Network status', 0
 include '../common/net-device.inc'
 no_device    db 'No supported network device is connected.', 0
+no_link      db 'Link down', 0
 mac_label    db 'MAC address', 0
 ipv4_label   db 'IPv4 address', 0
 rx_label     db 'Received frames', 0

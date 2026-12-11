@@ -509,7 +509,7 @@ icon_adam_row:
         test    rax,rax
         js      .out
         mov     [icon_adam_pixels],rax
-        mov     [kiv_png_bytes],rsi
+        mov     [kiv_raster_bytes],rsi
         mov     rdi,rax
         mov     esi,1
         call    png_decode_raster

@@ -4,7 +4,8 @@ CLI_VALUE = 0
 CLI_HIDE = 1
 CLI_OUTPUT = 2
 CLI_FILE = 3
-CLI_INVALID = 4
+CLI_MAX_SIZE = 4
+CLI_INVALID = 5
 
 unz_arguments:
         mov     r12, rdi
@@ -38,6 +39,8 @@ unz_arguments:
         lea     rdi, [archive_path]
         mov     ecx, PATH_BYTES - 1
         call    copy_bounded_text
+        cmp     byte [rsi+rax],0
+        jne     zip_error
         xor     ebx, ebx
 .option:
         cmp     ebx, [cli_count]
@@ -48,6 +51,8 @@ unz_arguments:
         je      .option
         cmp     eax, CLI_OUTPUT
         je      .output
+        cmp     eax, CLI_MAX_SIZE
+        je      .max_size
         cmp     eax, CLI_FILE
         jne     zip_error
         cmp     ebx, [cli_count]
@@ -77,7 +82,38 @@ unz_arguments:
         lea     rdi, [output_path]
         mov     ecx, PATH_BYTES - 1
         call    copy_bounded_text
+        cmp     byte [rsi+rax],0
+        jne     zip_error
         mov     byte [output_explicit], 1
+        inc     ebx
+        jmp     .option
+.max_size:
+        cmp     dword [member_ceiling],0
+        jne     zip_error
+        cmp     ebx,[cli_count]
+        jae     zip_error
+        cmp     byte [r15+rbx],CLI_VALUE
+        jne     zip_error
+        mov     rsi,[r14+rbx*8]
+        xor     eax,eax
+.digit:
+        movzx   edx,byte [rsi]
+        inc     rsi
+        test    edx,edx
+        jz      .limit
+        sub     edx,'0'
+        cmp     edx,9
+        ja      zip_error
+        imul    rax,10
+        add     rax,rdx
+        mov     ecx,eax
+        cmp     rcx,rax
+        jne     zip_error
+        jmp     .digit
+.limit:
+        test    eax,eax
+        jz      zip_error
+        mov     [member_ceiling],eax
         inc     ebx
         jmp     .option
 .done:
@@ -86,7 +122,7 @@ unz_arguments:
 
 ; R12 input cursor, R13 compact token storage. Returns pointer and kind,
 ; zero at end, or -1 on malformed quoting. Input is bounded by the ABI
-; to PATH_BYTES including its terminator.
+; to PROCESS_ARGUMENT_BYTES including its terminator.
 cli_next:
 .space:
         mov     al, [r12]
@@ -160,6 +196,8 @@ cli_next:
         je      .hide
         cmp     byte [rax + 1], 'o'
         je      .output
+        cmp     byte [rax + 1], 'm'
+        je      .limit
         cmp     byte [rax + 1], 'f'
         jne     .out
         mov     edx, CLI_FILE
@@ -170,6 +208,9 @@ cli_next:
 .output:
         mov     edx, CLI_OUTPUT
 .out:
+        ret
+.limit:
+        mov     edx, CLI_MAX_SIZE
         ret
 .end:
         xor     eax, eax
