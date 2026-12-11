@@ -167,6 +167,7 @@ sdhci_swap_new   db 'K64-SD-REPLACEMENT-OK',13,10,0
         monitor(case, f'change sddata {cards[0]} raw')
         hardware['text'](case, 'files-shows-inserted-card', 308, 248, '1:', 'acbccd', '182532')
         ui.click(312, 252)
+        ui.move(925, 565)
         hardware['text'](case, 'files-opens-replacement', 204, 232, '1:/', 'ade8f4', '182532')
         hardware['text'](case, 'replacement-file-preserved', 268, 265,
                          'MARK.TXT', 'e9edf2', '304b65')
