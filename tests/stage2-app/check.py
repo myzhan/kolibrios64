@@ -1931,18 +1931,22 @@ def check_sources(rep, root):
               'format binary' in asm_text)
     order = re.findall(r"^include\s+'([^']+)'", asm_text, re.M)
     rep.equal('source.include_order', order,
-              ['api.inc', 'app.inc', '../../user/common/system.inc', '../../user/common/notify.inc',
+              ['api.inc', 'app.inc', '../../user/common/system.inc', '../../user/common/thread-info.inc',
+               '../../user/common/amd-thermal.inc', '../../user/common/notify.inc',
                '../../user/common/console.inc', '../../user/common/events.inc',
                '../../user/common/clipboard.inc', '../../user/common/screen.inc',
                '../../user/common/keypanel.inc', '../../user/common/network.inc',
-               '../../user/common/pci.inc', '../../user/common/disk.inc',
+               '../../user/common/pci.inc', '../../user/common/drivers.inc', '../../user/common/disk.inc',
                '../../user/common/tmpdisk.inc', '../../user/common/virtdisk.inc',
-               '../../user/common/library.inc', '../../user/common/serial.inc',
+               '../../user/common/library.inc', '../../user/common/process.inc', '../../user/common/serial.inc',
                'tasks.inc', 'smp-sched.inc', 'events.inc',
                'clipboard.inc', 'screen.inc', 'fullscreen.inc', 'disk.inc', 'keypanel.inc', 'system.inc',
-               'debuglog.inc', 'workspace.inc', '../../user/common/futex.inc', 'process.inc', 'futex.inc', '../../user/common/shared-memory.inc', 'shared-memory.inc',
+               'drivers.inc', '../drivers/inventory.inc', 'debuglog.inc', 'workspace.inc',
+               '../../user/common/futex.inc', 'process.inc', 'futex.inc',
+               '../../user/common/shared-memory.inc', 'shared-memory.inc', 'shared-region.inc',
                '../../user/common/pipe.inc', 'pipe.inc', 'library.inc',
-               'console.inc', 'window.inc', 'serial.inc', '../drivers/serial/uart-service.inc',
+               'console.inc', 'window.inc', 'window-shape.inc', 'cursor.inc', 'serial.inc',
+               '../drivers/serial/uart-service.inc',
                '../net/net.inc',
                'selftest.inc', 'data.inc'])
     rep.check('source.app_asm_end_assertion',
@@ -2082,10 +2086,12 @@ def check_sources(rep, root):
               ['kernel/cpu/smp-user-probe.inc', 'kernel/desktop/desktop.inc',
                'kernel/irq/selftest.inc'])
 
-    # the data region is real zero bytes, never a BSS promise
+    # The explicitly initialized end byte retains the reserved slot bytes.
     data = (root / 'kernel' / 'app' / 'data.inc').read_text(encoding='utf-8')
+    zero_slots = (r'^app_task_slots:[ \t]+rb APP_TASK_SIZE \* APP_PROCESS_LIMIT - 1\n'
+                  r'[ \t]+db 0\n')
     rep.check('source.data_no_rb',
-              re.search(r'^\s*(\w+:)?\s*rb\s', data, re.M) is None)
+              re.search(r'^\s*(\w+:)?\s*rb\s', re.sub(zero_slots, '', data, flags=re.M), re.M) is None)
 
     # task 115 adjudication: the fsprobe guest evidence snapshot page.
     # The hosted program's file syscalls reuse fsys_bounce as their
@@ -2113,7 +2119,8 @@ def check_sources(rep, root):
                'desktop_repaint_base',
                'input_ioapic_write', 'app_window_copy_row', 'app_window_present',
                'app_task_yield', 'app_task_record_start', 'app_window_poll_client', 'app_region_release',
-               'app_shared_release_all', 'app_library_release'}
+               'app_shared_release_all', 'app_library_release', 'app_link_executable',
+               'app_sized_region_release_all'}
     stray = []
     text = (root / 'kernel' / 'app' / 'app.inc').read_text(encoding='utf-8')
     poll_start = text.index('app_h_poll:')

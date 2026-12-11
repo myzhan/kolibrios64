@@ -72,7 +72,7 @@ def show_volume(ui):
     ui.click(32, 754)
     ui.click(100, 623)
     ui.wait('System Panel', lambda rgb: desktop['pixels'](rgb, [(210, 260)]) == ((240, 240, 240),))
-    ui.click(229, 389)
+    ui.click(319, 389)
     ui.move(730, 510)
 
 

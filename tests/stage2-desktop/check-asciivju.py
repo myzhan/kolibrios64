@@ -61,23 +61,14 @@ def check(art):
                     and glyph(frame, value, big))
         return shown
 
-    d.click(237, 94)
-    d.click(237, 94)
-    d.wait('APP+ prompt', lambda f: h['pixels'](f, [(257, 344), (257, 381)]) ==
-           ((181, 215, 241), (216, 216, 216)))
-    d.key('tab')
-    d.key('ret')
+    h['open_additional_panel'](d)
     icons = ROOT / 'user/syspanel'
     index = (icons / 'games.inc').read_text().split('icon_offsets:\n')[1].splitlines()
     offset = int(index[46].split()[1]) * 4096
     tile = (icons / 'gameicons.bgrx').read_bytes()[offset:offset + 4096]
     zsea = b''.join(tile[i:i + 3][::-1] for i in range(0, len(tile), 4))
     d.wait('APP+ panel', lambda f: pixels(f, 162 - CLIENT_X, 282 - CLIENT_Y, 32, 32) == zsea)
-    # FTP Client and CD Tray follow ASCII View in the stock catalog.
-    d.key('end')
-    d.key('left')
-    d.key('left')
-    d.key('ret')
+    h['launch_additional_app'](d, 'ASCII View')
     d.move(810, 565)
     d.wait('ASCII View in APP+', lambda f: selection(0)(f) and glyph(f, 65, False)
            and label(f, 10, '000-127', BUTTON) and label(f, 130, 'Font1 6x9', BUTTON))

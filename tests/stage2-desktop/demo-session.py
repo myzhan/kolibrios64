@@ -1,4 +1,5 @@
 """QEMU menu and pixel helpers for the classic desktop demo checks."""
+from configparser import ConfigParser
 from pathlib import Path
 import runpy
 import time
@@ -20,6 +21,35 @@ def editor_title(rgb, name):
                for i in range(16)):
             return True
     return False
+
+
+def open_additional_panel(desktop):
+    desktop.click(237, 94)
+    desktop.click(237, 94)
+
+    def state(frame):
+        if pixels(frame, [(257, 344), (257, 381)]) == ((181, 215, 241), (216, 216, 216)):
+            return 'prompt'
+        if pixels(frame, [(145, 285)]) == ((240, 240, 240),):
+            return 'panel'
+        return None
+
+    if desktop.wait('APP+ prompt or panel', state) == 'prompt':
+        desktop.key('tab')
+        desktop.key('ret')
+        desktop.wait('additional software panel', lambda frame: state(frame) == 'panel')
+
+
+def launch_additional_app(desktop, name):
+    settings = ConfigParser(interpolation=None, delimiters=('=',))
+    settings.read(ROOT / 'user/settings/app_plus.ini')
+    programs = [item for section in settings.sections() if section != 'Config'
+                for item in settings[section]]
+    left = len(programs) - programs.index(name.lower()) - 1
+    desktop.key('end')
+    for _ in range(left):
+        desktop.key('left')
+    desktop.key('ret')
 
 
 class Desktop:

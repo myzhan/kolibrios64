@@ -1528,7 +1528,8 @@ def check_sources(rep, root):
                'fs_append_write', 'fs_publish_write', 'fs_discard_write',
                'fs_path_volume', 'fs_select_volume', 'fs_get_file_info', 'fs_set_file_info',
                'fs_optical_discover', 'fs_readdir_utf8_long', 'fs_remove_dir',
-               'fs_touch_path', 'fs_resize_file', 'fs_write_at'}
+               'fs_touch_path', 'fs_resize_file', 'fs_write_at', 'fs_read_link',
+               'fs_ext_make_symlink', 'fs_ext_make_hardlink'}
     stray = []
     text = (root / 'kernel' / 'fsys' / 'fsys.inc').read_text(encoding='utf-8')
     for m in re.finditer(r'^\s*call\s+(\S+)', text, re.M):

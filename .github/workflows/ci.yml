@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [host, qemu]
+        suite: [host, qemu-desktop, qemu-storage, qemu-platform, qemu-network]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -33,24 +33,24 @@ jobs:
           path: .ci-fasm2
           persist-credentials: false
       - name: Install QEMU and image verification tools
-        if: matrix.suite == 'qemu'
+        if: startsWith(matrix.suite, 'qemu-')
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y qemu-system-x86 python3-pil
       - name: Build the release image
         env:
-          K64_NATIVE_TEST: ${{ matrix.suite == 'qemu' && '1' || '0' }}
+          K64_NATIVE_TEST: ${{ startsWith(matrix.suite, 'qemu-') && '1' || '0' }}
         run: ./build_fasm2.sh
       - name: Run regression checks
         run: PATH="/usr/bin:$PATH" bash tools/check-ci.sh "$SUITE"
         env:
           SUITE: ${{ matrix.suite }}
       - name: Package the tested image and checksum
-        if: matrix.suite == 'qemu'
+        if: matrix.suite == 'qemu-desktop'
         working-directory: build/fasm2
         run: sha256sum KolibriOS64.img > KolibriOS64.img.sha256
       - uses: actions/upload-artifact@v5
-        if: matrix.suite == 'qemu'
+        if: matrix.suite == 'qemu-desktop'
         with:
           name: KolibriOS64
           path: |

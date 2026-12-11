@@ -992,7 +992,7 @@ def check_sources(rep, root):
               is not None)
 
     driver_paths = [root / 'kernel' / 'drivers' / 'platform' / name
-                    for name in ('lapic.inc', 'pic8259.inc', 'pit-calibration.inc')]
+                    for name in ('lapic.inc', 'pic8259.inc', 'pit-calibration.inc', 'pit-delay.inc')]
     for path in sorted(module.glob('*')) + driver_paths:
         text = path.read_text(encoding='utf-8')
         rep.check('source.%s.no_tabs' % path.name, '\t' not in text)
@@ -1008,7 +1008,8 @@ def check_sources(rep, root):
                        (module / 'irq.asm').read_text(encoding='utf-8'), re.M)
     rep.equal('source.include_order', order, [
         'api.inc', '../drivers/platform/lapic.inc',
-        '../drivers/platform/pit-calibration.inc', 'dispatch.inc',
+        '../drivers/platform/pit-calibration.inc', '../drivers/platform/pit-delay.inc',
+        'dispatch.inc',
         'selftest.inc', 'data.inc'])
 
     # the frozen STI ownership across the whole kernel source tree:
@@ -1107,13 +1108,35 @@ def check_position_independence(rep, asm_, root, out, low):
 # negative fixtures
 # ----------------------------------------------------------------------
 
+EOI_WRITE = ('if defined K64_RUNTIME\n'
+             '        lapic_write rsi, IRQ_LAPIC_EOI, 0\n'
+             'else\n'
+             '        mov     dword [rsi + IRQ_LAPIC_EOI], 0\n'
+             'end if\n')
+
+ISR_SCAN = ('.reg_loop:\n'
+            '        mov     eax, r8d\n'
+            '        shl     eax, 4\n'
+            'if defined K64_RUNTIME\n'
+            '        lapic_read edx, rsi, IRQ_LAPIC_ISR, rax\n'
+            'else\n'
+            '        mov     edx, dword [rsi + rax + IRQ_LAPIC_ISR]\n'
+            'end if\n'
+            '        mov     ecx, IRQ_ISR_BITS\n'
+            '.bit_loop:\n'
+            '        test    edx, 1\n'
+            '        jz      .next_bit\n' + EOI_WRITE +
+            '.next_bit:\n'
+            '        shr     edx, 1\n'
+            '        dec     ecx\n'
+            '        jnz     .bit_loop\n')
+
 FIXTURES = [
     # the timer path must EOI before it returns, or the second tick never
     # comes (the jne .done context pins the guarded timer site, IRQ-v2
     # added a second EOI write at .input_eoi)
     ('dispatch-eoi-removed', 'kernel/irq/dispatch.inc',
-     '        jne     .done\n'
-     '        mov     dword [rsi + IRQ_LAPIC_EOI], 0\n',
+     '        jne     .done\n' + EOI_WRITE,
      '        jne     .done\n', 'check'),
     # IRQ-v2: the keyboard dispatch branch may not disappear
     ('dispatch-kbd-branch-removed', 'kernel/irq/dispatch.inc',
@@ -1121,8 +1144,7 @@ FIXTURES = [
      '        je      .keyboard\n', '', 'check'),
     # IRQ-v2: the input EOI site may not disappear either
     ('dispatch-input-eoi-removed', 'kernel/irq/dispatch.inc',
-     '.input_eoi:\n'
-     '        mov     dword [rsi + IRQ_LAPIC_EOI], 0\n',
+     '.input_eoi:\n' + EOI_WRITE,
      '.input_eoi:\n', 'check'),
     # IRQ-v2: the frozen keyboard vector may not drift, the private
     # assertion fires
@@ -1157,36 +1179,10 @@ FIXTURES = [
     # each EOI on the highest in-service vector and never drains the
     # low bits (e.g. ISR0.bit5 survives while ISR7.bit31 eats its EOI)
     ('bringup-ascending-flush', 'kernel/drivers/platform/lapic.inc',
-     '        mov     r8d, IRQ_ISR_REGS - 1\n'
-     '.reg_loop:\n'
-     '        mov     eax, r8d\n'
-     '        shl     eax, 4\n'
-     '        mov     edx, dword [rsi + rax + IRQ_LAPIC_ISR]\n'
-     '        mov     ecx, IRQ_ISR_BITS\n'
-     '.bit_loop:\n'
-     '        test    edx, 1\n'
-     '        jz      .next_bit\n'
-     '        mov     dword [rsi + IRQ_LAPIC_EOI], 0\n'
-     '.next_bit:\n'
-     '        shr     edx, 1\n'
-     '        dec     ecx\n'
-     '        jnz     .bit_loop\n'
+     '        mov     r8d, IRQ_ISR_REGS - 1\n' + ISR_SCAN +
      '        dec     r8d\n'
      '        jns     .reg_loop\n',
-     '        xor     r8d, r8d\n'
-     '.reg_loop:\n'
-     '        mov     eax, r8d\n'
-     '        shl     eax, 4\n'
-     '        mov     edx, dword [rsi + rax + IRQ_LAPIC_ISR]\n'
-     '        mov     ecx, IRQ_ISR_BITS\n'
-     '.bit_loop:\n'
-     '        test    edx, 1\n'
-     '        jz      .next_bit\n'
-     '        mov     dword [rsi + IRQ_LAPIC_EOI], 0\n'
-     '.next_bit:\n'
-     '        shr     edx, 1\n'
-     '        dec     ecx\n'
-     '        jnz     .bit_loop\n'
+     '        xor     r8d, r8d\n' + ISR_SCAN +
      '        inc     r8d\n'
      '        cmp     r8d, IRQ_ISR_REGS\n'
      '        jb      .reg_loop\n', 'check'),

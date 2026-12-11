@@ -685,7 +685,7 @@ def check_init(rep, img):
         b'\x83\xF8\x01',                                    # ACK read back
         b'\xB9\x12\x00\x00\x00\xBA\x03\x00\x00\x00',        # ACK|DRIVER
         b'\x83\xF8\x03',                                    # read back
-        b'\xB9\x04\x00\x00\x00\x31\xD2',                    # features 0
+        b'\x31\xD2\xB9\x04\x00\x00\x00',                    # features 0
         b'\xB9\x0E\x00\x00\x00\xBA\x00\x00\x00\x00',        # queue_sel 0
         b'\xB9\x0C\x00\x00\x00',                            # queue_num
         b'\x3D\x00\x01\x00\x00',                            # <= 256

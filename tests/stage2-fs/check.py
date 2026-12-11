@@ -2104,7 +2104,15 @@ def check_sources(rep, root):
     rep.equal('source.include_order', order,
               ['api.inc', 'fs.inc', 'lfn.inc', 'volumes.inc', 'gpt.inc', 'mbr.inc', 'write.inc',
                'space.inc', 'lfn-write.inc', 'copy-tree.inc', 'metadata.inc', 'resize.inc',
-               'write-at.inc', 'selftest.inc', 'data.inc'])
+               'write-at.inc', 'ext-write.inc', 'exfat.inc', 'ntfs.inc', 'ntfs-mft.inc',
+               'ntfs-mft-bitmap.inc', 'ntfs-bitmap.inc', 'ntfs-transaction.inc',
+               'ntfs-index-write.inc', 'ntfs-index-grow.inc', 'ntfs-index-split.inc',
+               'ntfs-index-cascade.inc', 'ntfs-resize.inc', 'ntfs-write.inc', 'ntfs-info.inc',
+               'ntfs-create.inc', 'ntfs-delete.inc', 'ntfs-attribute-list.inc',
+               'stream-directory.inc', 'exfat-write.inc', 'ext-alloc.inc', 'ext-journal.inc',
+               'ext-unwritten.inc', 'ext-extent-tree.inc', 'ext-free.inc', 'ext-dirhash.inc',
+               'ext-htree.inc', 'ext-htree-grow.inc', 'ext-create.inc', 'ext-namespace.inc',
+               'ext-delete-tree.inc', 'selftest.inc', 'data.inc'])
     rep.check('source.fs_asm_end_assertion',
               'if $ <> fs_data_end' in asm_text)
 
@@ -2198,7 +2206,9 @@ def check_sources(rep, root):
                'fs_lfn_export', 'fs_lfn_equal', 'fs_image_pin', 'fs_iso_resolve',
                'fs_iso_read_data', 'fs_iso_readdir', 'fs_optical_mount_selected',
                'fs_optical_validate_fd', 'fs_iso_read_multi', 'fs_device_directory',
-               'fs_device_readdir'}
+               'fs_device_readdir', 'fs_ext_resolve', 'fs_stream_resolve', 'fs_ext_read_data',
+               'fs_exfat_read_file', 'fs_ntfs_read_file', 'fs_ext_inode_times', 'fs_ext_readdir',
+               'fs_stream_readdir', 'fs_ntfs_mft_reset'}
     stray = []
     for name in ('fs.inc', 'selftest.inc'):
         text = (root / 'kernel' / 'fs' / name).read_text(encoding='utf-8')

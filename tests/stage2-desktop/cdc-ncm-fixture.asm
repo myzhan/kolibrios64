@@ -347,6 +347,7 @@ include '../../kernel/drivers/usb/cdc-ncm.inc'
 include '../../kernel/drivers/usb/rndis.inc'
 include '../../kernel/drivers/usb/network-bulk.inc'
 include '../../kernel/drivers/usb/network-notify.inc'
+include '../../kernel/drivers/net/link-state.inc'
 
 setups dq 0x0004000003000680, 0x001a040903010680, 0x0000000000010900
        dq 0x001c0003000080a1, 0x0000000300008421, 0x0004000300008621

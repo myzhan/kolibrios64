@@ -103,7 +103,7 @@ def compare(ppm, wallpaper, size, rgbx):
         texture_row = source_y * CANVAS_WIDTH * 4
         for column, source_x in enumerate(source_columns, left):
             if (750 <= source_y <= 758 and 987 <= source_x < 1017
-                    or 387 <= source_y < 399 and 517 <= source_x < 529):
+                    or 387 <= source_y < 405 and 517 <= source_x < 529):
                 continue
             start = texture_row + source_x * 4
             expected = wallpaper[start:start + 3]

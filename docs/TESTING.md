@@ -37,7 +37,7 @@ K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 
 ## GitHub Actions
 
-分支推送、Pull Request 和手动触发都会执行构建及回归。Ubuntu runner 使用固定版本的 `myzhan/fasm2`，检查宿主契约、UEFI 镜像、QEMU 桌面交互、温度传感器、磁盘、网络和诊断启动。成功后可从 Actions 工件下载 `KolibriOS64.img` 及 SHA-256。推送 `v*` 版本标签时，回归通过后会将这两个文件上传到同标签的 GitHub Release。
+分支推送、Pull Request 和手动触发都会执行构建及回归。Ubuntu runner 使用固定版本的 `myzhan/fasm2`，宿主契约和 QEMU 的桌面、存储、平台、网络用例分作五个并行作业。本地运行 `bash tools/check-ci.sh qemu` 仍会执行全部四组 QEMU 用例。全部回归通过后，推送 `v*` 标签会把桌面作业校验的 `KolibriOS64.img` 和 SHA-256 上传到同标签的 GitHub Release。
 
 本地复跑 CI 的检查入口如下。两个阶段共用已构建的镜像。
 

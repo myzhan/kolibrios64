@@ -3253,12 +3253,6 @@ FIXTURES = [
     # drop anchor 0, so the shared PML4 slot stays supervisor and every
     # Ring 3 access to a freshly mapped user page would fault
     ('user-anchor0-drop', 'kernel/mm/vmm.inc',
-     '        ; anchor 0: the shared identity PML4 slot gains US once, on the\n'
-     '        ; success path only; the identity levels below stay supervisor\n'
-     '        mov     rbx, qword [mm_vmm_state + MM_VMM_STATE.root_phys]\n'
-     '        mov     rax, r15\n'
-     '        shr     rax, 39\n'
-     '        and     eax, 0x1FF\n'
      '        or      qword [rbx + rax*8], MM_PTE_US\n',
      ''),
     # widen the frozen domain limit to the public window limit (the
