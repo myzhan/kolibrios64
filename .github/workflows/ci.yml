@@ -21,7 +21,6 @@ jobs:
     timeout-minutes: 60
     env:
       FASM2_DIR: ${{ github.workspace }}/.ci-fasm2
-      FASMG: ${{ github.workspace }}/.ci-fasm2/fasmg.x64
     steps:
       - uses: actions/checkout@v5
         with:
@@ -32,6 +31,14 @@ jobs:
           ref: 0253b7f7abf443a28cbdda1d5bcbde6fe7306ee5
           path: .ci-fasm2
           persist-credentials: false
+      - name: Serialize fasm2 assemblies within the runner
+        run: |
+          cat > "$RUNNER_TEMP/k64-fasmg" <<'EOF'
+          #!/bin/sh
+          exec flock "$RUNNER_TEMP/k64-fasmg.lock" "$FASM2_DIR/fasmg.x64" "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/k64-fasmg"
+          echo "FASMG=$RUNNER_TEMP/k64-fasmg" >> "$GITHUB_ENV"
       - name: Install QEMU and image verification tools
         if: startsWith(matrix.suite, 'qemu-')
         run: |

@@ -2192,8 +2192,9 @@ def check_sources(rep, root):
 
     # the data region is real zero bytes, never a BSS promise
     data = (root / 'kernel' / 'fs' / 'data.inc').read_text(encoding='utf-8')
+    zero_buffer = 'macro ntfs_zero_buffer length*\n        rb length - 1\n        db 0\nend macro\n'
     rep.check('source.data_no_rb',
-              re.search(r'^\s*(\w+:)?\s*rb\s', data, re.M) is None)
+              re.search(r'^\s*(\w+:)?\s*rb\s', data.replace(zero_buffer, ''), re.M) is None)
 
     # every call in the module names its own code, blk_read or the
     # CPU console; nothing else is reachable

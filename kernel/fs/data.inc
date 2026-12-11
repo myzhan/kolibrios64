@@ -191,39 +191,44 @@ fs_ntfs_mft_head:    dq 0
 fs_ntfs_mft_tail:    dq 0
 fs_ntfs_mft_vcns:    dq 0
 fs_ntfs_mft_init:    dq 0
-fs_ntfs_mft_extent:  db NTFS_MAX_RECORD dup 0
-fs_ntfs_mft:         db NTFS_MAX_RECORD dup 0
-fs_ntfs_record:      db NTFS_MAX_RECORD dup 0
-fs_ntfs_directory:   db NTFS_MAX_RECORD dup 0
-fs_ntfs_index:       db NTFS_MAX_RECORD dup 0
+; Keep scratch buffers file-backed while emitting their zeros in bulk.
+macro ntfs_zero_buffer length*
+        rb length - 1
+        db 0
+end macro
+fs_ntfs_mft_extent:  ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_mft:         ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_record:      ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_directory:   ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_index:       ntfs_zero_buffer NTFS_MAX_RECORD
 fs_ntfs_list_bytes:  dd 0
 fs_ntfs_list_base:   dq 0
 fs_ntfs_list_record: dq 0
-fs_ntfs_attr_list:   db NTFS_MAX_ATTRIBUTE_LIST dup 0
+fs_ntfs_attr_list:   ntfs_zero_buffer NTFS_MAX_ATTRIBUTE_LIST
 fs_ntfs_selected_ref: dq 0
-fs_ntfs_log_page:    db NTFS_MAX_RECORD dup 0
+fs_ntfs_log_page:    ntfs_zero_buffer NTFS_MAX_RECORD
 fs_ntfs_bitmap_window: db NTFS_BITMAP_WINDOW dup 0
-fs_ntfs_resize_record: db NTFS_MAX_RECORD dup 0
-fs_ntfs_resize_index: db NTFS_MAX_RECORD dup 0
+fs_ntfs_resize_record: ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_resize_index: ntfs_zero_buffer NTFS_MAX_RECORD
 fs_ntfs_resize_spans: db (NTFS_INDEX_MAX_SPANS*NTFS_INDEX_SPAN_BYTES) dup 0
 fs_ntfs_resize_index_plan: dq 0
-fs_ntfs_resize_pairs: db NTFS_MAX_RECORD dup 0
-fs_ntfs_resize_payload: db NTFS_MAX_RECORD dup 0
-fs_ntfs_split_entries:  db (NTFS_MAX_RECORD+1024) dup 0
-fs_ntfs_split_parent:   db NTFS_MAX_RECORD dup 0
-fs_ntfs_split_branch:   db NTFS_MAX_RECORD dup 0
+fs_ntfs_resize_pairs: ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_resize_payload: ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_entries:  ntfs_zero_buffer (NTFS_MAX_RECORD+1024)
+fs_ntfs_split_parent:   ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_branch:   ntfs_zero_buffer NTFS_MAX_RECORD
 fs_ntfs_insert_ancestors: dd 0
 fs_ntfs_insert_path:     db (NTFS_INDEX_MAX_DEPTH*NTFS_INDEX_PATH_ENTRY) dup 0
 fs_ntfs_split_slots:     dq (2*NTFS_INDEX_MAX_DEPTH+1) dup 0
-fs_ntfs_cow_entries:     db (NTFS_MAX_RECORD+1024) dup 0
+fs_ntfs_cow_entries:     ntfs_zero_buffer (NTFS_MAX_RECORD+1024)
 fs_ntfs_cow_pivot:       db 608 dup 0
 fs_ntfs_cow_branch_tail: dq 0
 fs_ntfs_cow_slot_count:  dd 0
-fs_ntfs_data_first:  db NTFS_MAX_RECORD dup 0
-fs_ntfs_data_extent: db NTFS_MAX_RECORD dup 0
-fs_ntfs_index_root_record: db NTFS_MAX_RECORD dup 0
-fs_ntfs_index_alloc_record: db NTFS_MAX_RECORD dup 0
-fs_ntfs_index_bitmap_record: db NTFS_MAX_RECORD dup 0
+fs_ntfs_data_first:  ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_data_extent: ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_index_root_record: ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_index_alloc_record: ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_index_bitmap_record: ntfs_zero_buffer NTFS_MAX_RECORD
 fs_exfat_boot:       db 512 dup 0
 fs_exfat_sector:     db 512 dup 0
 fs_exfat_set:        db 8192 dup 0
