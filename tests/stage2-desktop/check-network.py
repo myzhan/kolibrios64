@@ -18,6 +18,7 @@ launcher = runpy.run_path(str(REPO / 'tools/run-qemu-debug.py'))
 runtime = runpy.run_path(str(Path(__file__).with_name('check-runtime.py')))
 DEFAULT_GUEST_MAC = bytes.fromhex('525400123456')
 LEGACY_ECM_MAC = bytes.fromhex('400102030405')
+QEMU_8_ECM_MAC = b'\x40' + DEFAULT_GUEST_MAC[1:]
 REPLACEMENT_ECM_MAC = bytes.fromhex('525400123457')
 GUEST_MAC = DEFAULT_GUEST_MAC
 PEER_MAC = bytes.fromhex('525400aabb01')
@@ -112,12 +113,17 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
         send(arp_request(bytes((10, 0, 2, 99))))
         send(arp_request())
         answers = [packet for packet in frames(0.4) if len(packet) >= 42 and packet[12:14] == ARP]
-        # Older QEMU versions expose a fixed MAC in the ECM string descriptor.
-        if nic == 'usb-ecm' and answers and answers[0][:42] == arp_reply(LEGACY_ECM_MAC):
-            GUEST_MAC = LEGACY_ECM_MAC
-            wanted = arp_reply(GUEST_MAC)
-        if any(packet[:42] != wanted for packet in answers):
-            raise ValueError('incorrect ARP reply or reply for another address')
+        # QEMU 8 replaces the first MAC byte in its ECM string descriptor.
+        # Some earlier releases use a fixed descriptor instead.
+        if nic == 'usb-ecm' and answers:
+            for mac in (LEGACY_ECM_MAC, QEMU_8_ECM_MAC):
+                if answers[0][:42] == arp_reply(mac):
+                    GUEST_MAC = mac
+                    wanted = arp_reply(mac)
+                    break
+        for packet in answers:
+            if packet[:42] != wanted:
+                raise ValueError(f'incorrect ARP reply: {packet[:42].hex()}, expected {wanted.hex()}')
         if answers:
             break
     else:
@@ -202,7 +208,10 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
         reply = monitor(art, 'device_add usb-net,id=usbnic2,netdev=knet,bus=usbnet.0,port=1,mac=52:54:00:12:34:57')
         if 'error' in reply.lower():
             raise ValueError(reply)
-        replacement_mac = LEGACY_ECM_MAC if GUEST_MAC == LEGACY_ECM_MAC else REPLACEMENT_ECM_MAC
+        replacement_mac = {
+            LEGACY_ECM_MAC: LEGACY_ECM_MAC,
+            QEMU_8_ECM_MAC: QEMU_8_ECM_MAC[:1] + REPLACEMENT_ECM_MAC[1:],
+        }.get(GUEST_MAC, REPLACEMENT_ECM_MAC)
         wanted = arp_reply(replacement_mac)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:

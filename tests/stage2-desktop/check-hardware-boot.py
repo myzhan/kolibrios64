@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import time
 from contextlib import contextmanager
+from threading import BoundedSemaphore
 
 REPO = Path(__file__).resolve().parents[2]
 runtime = runpy.run_path(str(Path(__file__).with_name('check-runtime.py')))
@@ -16,6 +17,8 @@ launcher = runtime['runner']
 capture = runtime['capture']
 monitor = runtime['monitor']
 glyph_line = runtime['glyph_line']
+# Parallel QEMU fixtures can share a runner, but each full assembly uses GiBs.
+kernel_assemblies = BoundedSemaphore(2)
 
 
 @contextmanager
@@ -86,9 +89,10 @@ def fixture_kernel(case, bin_dir, edits):
     shutil.copyfile(bin_dir / 'BOOTX64.EFI', output / 'BOOTX64.EFI')
     fork = Path(os.environ.get('FASM2_DIR', str(REPO.parent / 'fasm2'))).resolve()
     assembler = os.environ.get('FASMG', str(fork / 'build/fasm2-bootstrap/fasmg-macos-x64'))
-    subprocess.run([assembler, "-iInclude 'fasm2.inc'", str(tree / 'kernel/kernel64.asm'),
-                    str(output / 'KERNEL64.BIN')],
-                   env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
+    with kernel_assemblies:
+        subprocess.run([assembler, "-iInclude 'fasm2.inc'", str(tree / 'kernel/kernel64.asm'),
+                        str(output / 'KERNEL64.BIN')],
+                       env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     return output
 
 
