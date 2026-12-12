@@ -295,6 +295,8 @@ python3 tests/stage2-desktop/check-console.py "$art/disk.img" --art-dir "$art"
 
 Shell 用例也检查 `about`、`ver cpu`、`ver kernel` 和 `kfetch` 的六个信息字段。电源用例从前台 Terminal 发送命令，检查 QEMU 报告关机或重新进入桌面。
 
+电源回归还要求串口出现 `K64-POWER-EFI-RESET` 且没有 `K64-POWER-EFI-RETURNED`，以区分 UEFI `ResetSystem` 和原有的 QEMU ACPI 回退。真机关机无效时，请保留这两条标记（若存在）和固件版本。
+
 同一 Shell 用例检查内置命令清单、按命令查帮助和未知命令提示。彩色夹具让 SGR 转义跨两个数据块，并在向上翻页后逐像素核对亮红字、蓝底、复位及反显。系统摘要用例同时核对标签与字段使用各自的颜色。
 
 ```sh
@@ -734,7 +736,7 @@ GPT 用例在超过 2 TiB 偏移处放置 FAT32 数据分区。首次启动写�
 
 可用 `python3 tests/stage2-desktop/check-ventoy-image.py` 检查最终镜像的分区边界及内嵌文件是否与本次构建一致。已在 QEMU 的 Q35、xHCI USB 存储和 OVMF 环境，从 Ventoy 1.1.18 菜单启动到桌面。真机反馈请附上 Ventoy 版本以及菜单左下角显示的固件模式。
 
-普通引导器按显示器的 EDID 在固件提供的 RGBX 或 BGRX GOP 模式中选择输出。可用分辨率取决于固件提供的模式和 64 MiB 帧缓冲映射预算。没有有效 EDID 时会参考固件当前模式及可用的整数缩放模式。桌面以 4:3 等比显示。黑屏反馈请注明使用的主机输出接口和转接器，以及画面是否在选择镜像后消失。
+普通引导器按显示器的 EDID 在固件提供的 RGBX 或 BGRX GOP 模式中选择输出。可用分辨率取决于固件提供的模式和 64 MiB 帧缓冲映射预算。没有有效 EDID 时会参考固件当前模式及可用的整数缩放模式。GOP 桌面默认 4:3 等比显示，`Ctrl+Alt+F9` 可实时在等比、铺满（拉伸）、安全区（每边预留 5%）之间循环；不会改变物理信号或逻辑分辨率，设定只保留到本次关机。黑屏或裁切反馈请注明主机输出接口、转接器，以及显示器 OSD 报告的输入分辨率和缩放设置。
 
 手工制作独立 EFI 介质时，将以下文件放入 FAT EFI 系统分区。
 
@@ -774,7 +776,26 @@ python3 tests/stage2-desktop/check-input-fallback.py build/test-ps2/input \
 
 ### xHCI 枚举与 USB 键鼠
 
-QEMU 将 USB 键盘、鼠标、平板和 UAS 控制器直接接到 xHCI 根端口。关闭 8042 时，普通构建应完成命令往返，读取设备和配置描述符，并在串口逐条报告端口、VID、PID 和接口类型。用例核对 USB 3 根端口上的 UAS、USB 2 根端口上的键鼠，以及平板的普通 HID 接口。纯 USB 场景用鼠标双击打开 Tinypad，经键盘输入带 Shift 和方向键的文本。输入跨过传输环与事件环边界。平板用例只保留 USB 键盘和绝对指针，在 1280×768 的输出中，通过 QMP 发送带左右边距的绝对坐标并双击打开 Tinypad。移除鼠标后检查提示，并用左 Alt 和方向键移动指针、左 Alt+Enter 打开开始菜单。启用且检测到 PS/2 输入时，应继续使用该路径。另一场景会把测得的 LAPIC 频率减半，并发送无效的 Disable Slot 命令，检查失败提示和桌面启动。
+真机在 UEFI 菜单有鼠标、进入 KolibriOS64 后鼠标无响应时，保持鼠标插在主机上冷启动，优先比较同一端口在固件菜单和桌面的行为。若桌面缺少鼠标，拍下顶部的 `USB xHCI: ...` 状态行；有 COM1 则保存 `K64-USB-HOST`、`K64-USB-PORTS` 和 `K64-USB-DEVICE`。主控记录的阶段为 `00` 未发现 PCI xHCI、`01` BAR0、`02` 寄存器、`03` 固件交接、`04` 就绪/复位、`05` DMA/启动、`06` 命令环、`07` 枚举、`08` 就绪。端口记录的 `total`、`pp`、`conn`、`oc` 分别为根端口总数、PORTSC 报告已供电、已连接、过流的数量（十六进制），`ppc` 表示主控是否支持独立控制根端口电源。`pp` 是寄存器读数，不是实测 USB 口的 5 V 电压。
+
+没有 COM1 或普通镜像没有状态行时，使用诊断镜像。顶端的 `USB-DIAG` 与 PS/2 探测结果无关，始终可见；先冷启动拍一次，再移动鼠标或拔插后拍一次。`S` 是主控阶段，`PP` 是 PORTSC 报告已供电数/端口总数，`C` 是连接数，`OC` 是过流数，`HID` 和 `PS2` 分别是 USB 和 PS/2 已匹配的输入位掩码（`01` 键盘、`02` 鼠标），`RX=1` 表示当前 USB 鼠标端点收到过非空数据包。USB 鼠标与物理 PS/2 鼠标可以同时使用；键盘仍优先保留已工作的 PS/2 路径。
+
+```sh
+K64_USB_DIAG=1 OUTDIR=build/usb-diag ./build_fasm2.sh
+python3 tests/stage2-desktop/check-xhci.py build/test-xhci/diag \
+    --bin-dir build/usb-diag --diagnostic-only
+```
+
+Intel xHCI 在 `HCRST` 后等至少 1 ms 才读控制器寄存器。根端口电源夹具在 QEMU 实际寄存器中清除所有 PP 位，再启用 PPC 路径，检查内核重新置位以及 USB 键鼠在真实传输环上工作。夹具使用替代的 Intel PCI ID 检查复位等待路径，不等于真机电压或复位时序验证。
+
+```sh
+python3 tests/stage2-desktop/check-xhci.py build/test-xhci/root-power \
+    --bin-dir build/fasm2 --root-power-only
+```
+
+固件接管夹具在 xHCI 交接前模拟一个可工作的 PS/2 键鼠。原生驱动取得控制权后，该模拟输入消失；用例关闭 QEMU 的 i8042，并用真正经过 xHCI 的 USB 键鼠打开 Tinypad 和输入文字。
+
+QEMU 将 USB 键盘、鼠标、平板和 UAS 控制器直接接到 xHCI 根端口。关闭 8042 时，普通构建应完成命令往返，读取设备和配置描述符，并在串口逐条报告端口、VID、PID 和接口类型。用例核对 USB 3 根端口上的 UAS、USB 2 根端口上的键鼠，以及平板的普通 HID 接口。纯 USB 场景用鼠标双击打开 Tinypad，经键盘输入带 Shift 和方向键的文本。输入跨过传输环与事件环边界。平板用例只保留 USB 键盘和绝对指针，在 1280×768 的输出中，通过 QMP 发送带左右边距的绝对坐标并双击打开 Tinypad。移除鼠标后检查提示，并用左 Alt 和方向键移动指针、左 Alt+Enter 打开开始菜单。启用 8042 时，用例会显式切换 QEMU 的鼠标输入，确认 USB 与 PS/2 两只鼠标都能操作。另一场景会把测得的 LAPIC 频率减半，并发送无效的 Disable Slot 命令，检查失败提示和桌面启动。
 
 编号平板夹具通过真实 xHCI 完成事件送入非字节对齐的 17 位有符号 X、20 位无符号 Y、独立坐标范围、重排按钮和 12 位滚轮字段。四个 Report ID 分别携带 X、Y、按钮和滚轮，用例同时检查按键状态保留、未知 Report ID 与截断包，并在宽屏留边模式下双击打开 Tinypad。同一会话切换 Caps Lock、Num Lock 和 Scroll Lock，核对指示灯报告及完成事件。
 
@@ -966,11 +987,13 @@ DOCX 夹具覆盖 Store 和 DEFLATE 两种 ZIP 成员、Word 正文的段落和�
 
 用例在 QEMU 标准 VGA 上逐像素核对 800×600、1920×1080、2560×1440、3840×2160 和 3200×2400 下的桌面与留边。允许 4K 输出的环境分别注入 1080p 首选模式和仅由探测协议提供的 1080p EDID，确认两条路径都能选中 1080p。其他用例验证缺失或无效 EDID 的回退、模式切换失败时尝试其他模式，以及 RGBX 物理红蓝通道顺序。
 
+4K 与 RGBX 用例还连续移动光标，检查新位置的缩放像素和旧位置恢复后的背景。4K 用例在同一启动中通过 `Ctrl+Alt+F9` 切换三种视口，逐像素检查画面、清空或重绘留边以及安全区中的局部刷新。16:9 的铺满和安全区用完整 Home 原图作为默认背景，等比模式仍使用旧的 4:3 裁片；宿主从原始 PNG 独立解码并叠加快捷方式作为期望。另用只有 USB 键盘和平板的 GOP 夹具，从安全区缩放后的物理坐标点击底部开始菜单。模拟器不能重现实体显示器的过扫描或测量真机帧率。
+
 另用 `check-packaged-desktop.py --resize` 启动发布镜像，通过 RFB 调整 VirtIO GPU 的扫描输出，覆盖长宽比变化、901×677 的奇数尺寸、4096×3072 大尺寸和恢复原尺寸。每次调整后逐像素比较画面。
 
 ```sh
 ./build_fasm2.sh
-python3 tests/stage2-desktop/check-gop-scanout.py build/test-gop-wide/session \
+python3 tests/stage2-desktop/check-gop-scanout.py build/gop \
     --bin-dir build/fasm2
 ```
 

@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import runpy
 import socket
 import time
@@ -79,9 +80,7 @@ def expect(messages, input_status, controller_status=None, *, records=()):
         raise ValueError(f'expected USB records {records}, got {enumerated}')
 
 
-def exercise_hid(case, messages):
-    if 'K64-USB-HID-OK' not in messages:
-        raise ValueError('missing USB HID initialization')
+def open_tinypad_with_pointer(case):
     monitor = hardware['monitor']
     x, y = 517, 387
     while (x, y) != (34, 92):
@@ -97,6 +96,13 @@ def exercise_hid(case, messages):
     text = hardware['text']
     text(case, 'hid-tinypad', 204, 234, 'Untitled', 'ade8f4', '182532')
 
+
+def exercise_hid(case, messages):
+    if 'K64-USB-HID-OK' not in messages:
+        raise ValueError('missing USB HID initialization')
+    open_tinypad_with_pointer(case)
+    monitor = hardware['monitor']
+    text = hardware['text']
     # Exercise modifier translation, a cursor key and both hardware ring wraps.
     tail = 'abcdefghijklmnopqrstuvwxyzabcdefghi'
     for key in ('shift-u', 's', 'b', 'left', 'x', 'end', *tail):
@@ -315,7 +321,7 @@ test_pointer_lost_message db 'HID fixture lost a held button',13,10,0
         mov     rcx,rsp
         mov     edx,3
         call    xhci_pointer_report
-        cmp     [input_pointer_physical],bpl
+        cmp     [input_usb_pointer_buttons],ebp
         je      .test_done
         test    byte [test_pointer_lost_buttons],1
         jnz     .test_done
@@ -401,10 +407,140 @@ test_pen_hid_end:
     ])
 
 
+def legacy_handoff_fixture(case, bin_dir):
+    # QEMU has no USB Legacy Support capability. Emulate its semaphores
+    # only during ownership; enumerate and exercise the real xHCI rings.
+    return hardware['fixture_kernel'](case, bin_dir, [
+        ('drivers/usb/xhci-pci.inc', 'xhci_take_ownership:\n        sub     rsp, 40',
+         '''xhci_take_ownership:
+        sub     rsp, 40
+        lea     rcx, [test_usb_legacy]
+        mov     edx, [rcx]
+        jmp     .legacy'''),
+        ('drivers/usb/xhci-pci.inc', '        mov     [rcx], edx\n        mov     edx, XHCI_BIOS_OWNED',
+         '''        mov     [rcx], edx
+        and     dword [rcx], not XHCI_BIOS_OWNED ; firmware releases on request
+        mov     edx, XHCI_BIOS_OWNED'''),
+        ('drivers/usb/xhci-data.inc', 'xhci_tsc_hz:',
+         '''test_usb_legacy dd XHCI_LEGACY_ID or XHCI_BIOS_OWNED, 0
+xhci_tsc_hz:'''),
+        ('drivers/input/i8042-runtime.inc', 'input_ps2_probe:\n        input_enter',
+         '''input_ps2_probe:
+        test    dword [test_usb_legacy], XHCI_BIOS_OWNED
+        jz      .test_physical
+        mov     eax, INPUT_PS2_KBD or INPUT_PS2_MOUSE
+        ret
+.test_physical:
+        input_enter'''),
+    ])
+
+
+def check_legacy_handoff(art, bin_dir):
+    fixture = legacy_handoff_fixture(art, bin_dir)
+    messages = boot(art, fixture, ps2=False, exercise=exercise_hid)
+    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS)
+    print('PASS: xHCI takes ownership before probing firmware-emulated PS/2 input')
+
+
+def check_root_power(art, bin_dir):
+    # QEMU starts with PORTSC.PP set and doesn't advertise PPC. Clear its
+    # real PP bits and advertise PPC to exercise the driver's power writes.
+    # Present an Intel PCI ID to cover the reset guard on the same boot.
+    fixture = hardware['fixture_kernel'](art, bin_dir, [
+        ('drivers/usb/xhci.asm', '        mov     [xhci_host_id], eax',
+         '        mov     dword [xhci_host_id], 0xa36d8086'),
+        ('drivers/usb/xhci.asm', '        call    xhci_delay_ms\n.wait_reset:',
+         '''        call    xhci_delay_ms
+        mov     byte [xhci_ports_ppc], 0xff
+.wait_reset:
+        cmp     byte [xhci_ports_ppc], 0xff
+        jne     .restore
+        mov     byte [xhci_ports_ppc], 0'''),
+        ('drivers/usb/xhci-enumeration.inc',
+         '        test    dword [rax + XHCI_HCCPARAMS1], XHCI_CAP_PPC\n        jz      .settle',
+         '''        xor     ecx, ecx
+.test_power_off:
+        mov     rdx, rcx
+        shl     rdx, 4
+        mov     eax, [r12 + rdx]
+        and     eax, XHCI_PORT_INDICATOR
+        mov     [r12 + rdx], eax
+        test    dword [r12 + rdx], XHCI_PORT_POWER
+        jnz     .test_power_failed
+        inc     ecx
+        cmp     ecx, r13d
+        jb      .test_power_off
+        jmp     .test_power_ok
+.test_power_failed:
+        mov     eax, -1
+        jmp     .out
+.test_power_ok:'''),
+    ])
+    messages = boot(art, fixture, ps2=False, exercise=exercise_hid)
+    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS)
+    ports = [line for line in messages if line.startswith('K64-USB-PORTS ')]
+    if ports != ['K64-USB-PORTS total=08 pp=08 conn=04 oc=00 ppc=1']:
+        raise ValueError(f'root ports were not powered after reset: {ports}')
+    if not any('id=8086:A36D stage=08' in line for line in messages):
+        raise ValueError('Intel xHCI did not finish initialization')
+    print('PASS: Intel reset guard runs and all QEMU root-port PP bits are restored')
+
+
+def select_mouse(case, name):
+    monitor = hardware['monitor']
+    table = monitor(case, 'info mice')
+    for line in table.splitlines():
+        match = re.search(r'Mouse #(\d+):', line)
+        if match and re.search(name, line, re.IGNORECASE):
+            monitor(case, f'mouse_set {match[1]}')
+            return
+    raise ValueError(f'missing QEMU mouse {name}: {table!r}')
+
+
+def exercise_coexistence(case, messages):
+    if 'K64-USB-HID-OK' not in messages:
+        raise ValueError('missing USB HID initialization alongside PS/2')
+    select_mouse(case, r'(?:USB|HID) Mouse')
+    open_tinypad_with_pointer(case)
+    select_mouse(case, 'PS/2 Mouse')
+    crop = hardware['crop']
+    before = crop((case / 'hid-tinypad.ppm').read_bytes(), 34, 92, 12, 18)
+    hardware['monitor'](case, 'mouse_move 48 0')
+    hardware['wait_frame'](case, 'ps2-mouse-moved',
+                           lambda frame: crop(frame, 34, 92, 12, 18) != before)
+    print('PASS: USB mouse remains usable when a physical PS/2 mouse also probes successfully')
+
+
+def check_diagnostic_display(art, bin_dir):
+    prefix = 'USB-DIAG 1B36:000D S=08 PP=08/08 C=04 OC=00 HID=02 PS2=03 RX='
+    font = (REPO / 'kernel/desktop/assets/classic-font.raw').read_bytes()
+
+    def pixel_text(label):
+        return b''.join(
+            b'\xff\xff\xff' if c < 5 and font[ord(ch) * 9 + r] & (1 << c)
+            else bytes.fromhex('36455b')
+            for r in range(9) for ch in label for c in range(6)
+        )
+
+    initial = pixel_text(prefix + '0'), pixel_text(prefix + '1')
+
+    def crop_status(frame):
+        return hardware['crop'](frame, 334, 48, (len(prefix) + 1) * 6, 9)
+
+    with hardware['machine'](art, bin_dir, RAMDISK, devices=DEVICES):
+        hardware['wait_frame'](art, 'diagnostic-initial', lambda f: crop_status(f) in initial)
+        select_mouse(art, r'(?:USB|HID) Mouse')
+        open_tinypad_with_pointer(art)
+        hardware['wait_frame'](art, 'diagnostic-status', lambda f: crop_status(f) == initial[1])
+    print('PASS: no-serial USB-DIAG row is visible with healthy PS/2 and actual USB reports')
+
+
 def check(art, bin_dir):
     messages = boot(art / 'xhci', bin_dir, ps2=False, exercise=exercise_hid)
     expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS)
     print('PASS: xHCI command round-trips and USB 2/3 device descriptor enumeration')
+    check_legacy_handoff(art / 'legacy-handoff', bin_dir)
+    check_root_power(art / 'root-power', bin_dir)
 
     messages = boot(art / 'tablet', bin_dir, ps2=False, exercise=exercise_tablet,
                     tablet_only=True)
@@ -426,11 +562,8 @@ def check(art, bin_dir):
         expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK',
                records=[entry for entry in USB_RECORDS if 'port=06' not in entry])
 
-    messages = boot(art / 'ps2', bin_dir, ps2=True)
+    messages = boot(art / 'ps2', bin_dir, ps2=True, exercise=exercise_coexistence)
     expect(messages, 'K64-INPUT-OK', 'K64-XHCI-OK', records=USB_RECORDS)
-    if 'K64-USB-HID-OK' in messages:
-        raise ValueError('USB claimed duplicate PS/2 input')
-    print('PASS: the desktop preserves a live PS/2 input path')
 
     failure = art / 'err'
     fixture = hardware['fixture_kernel'](failure, bin_dir, [
@@ -441,6 +574,8 @@ def check(art, bin_dir):
     ])
     messages = boot(failure, fixture, ps2=False)
     expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-UNAVAILABLE')
+    if not any(line.startswith('K64-USB-HOST ') and 'stage=06' in line for line in messages):
+        raise ValueError('the xHCI failure did not identify the command-ring stage')
     if 'K64-IRQ-OK' not in messages:
         raise ValueError('missing IRQ bring-up with half-rate calibration fixture')
     print('PASS: the IRQ and desktop paths survive a non-nominal rate and xHCI command error')
@@ -450,5 +585,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('art_dir', type=Path)
     parser.add_argument('--bin-dir', required=True, type=Path)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--root-power-only', action='store_true')
+    modes.add_argument('--diagnostic-only', action='store_true')
     options = parser.parse_args()
-    check(options.art_dir.resolve(), options.bin_dir.resolve())
+    test = check
+    if options.root_power_only:
+        test = check_root_power
+    elif options.diagnostic_only:
+        test = check_diagnostic_display
+    test(options.art_dir.resolve(), options.bin_dir.resolve())

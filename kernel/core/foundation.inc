@@ -222,16 +222,8 @@ if defined K64_SMOKE_TEST
         jnz     .fail
 end if
 
-if defined K64_RUNTIME
-        cmp     byte [input_ps2_devices], INPUT_PS2_KBD or INPUT_PS2_MOUSE
-        je      .input_ok
-        k64_report kmsg_input_degraded, .fail
-        jmp     .input_reported
-.input_ok:
-end if
+if ~ defined K64_RUNTIME
         k64_report kmsg_input_ok, .fail
-if defined K64_RUNTIME
-.input_reported:
 end if
 
         ; ---------------- GUI-G1: the framebuffer closed loop ----------------
@@ -311,6 +303,39 @@ end if
         k64_report kmsg_gui_skip, .fail
 .gui_done:
 
+if defined K64_RUNTIME
+        ; Take xHCI from the firmware before probing for physical PS/2.
+        mov     qword [rbp-16], kmsg_fail_protect
+        mov     rcx, xhci_data_start
+        mov     rdx, (xhci_data_end - xhci_data_start) / K64_PAGE_SIZE
+        mov     r8, MM_MAP_RW or MM_MAP_NX
+        call    vmm_boot_protect
+        test    eax, eax
+        jnz     .fail
+        call    xhci_init
+        mov     ebx, eax
+        call    input_ps2_probe_once
+        cmp     byte [input_ps2_devices], INPUT_PS2_KBD or INPUT_PS2_MOUSE
+        je      .input_ok
+        k64_report kmsg_input_degraded, .fail
+        jmp     .input_reported
+.input_ok:
+        k64_report kmsg_input_ok, .fail
+.input_reported:
+        cmp     ebx, XHCI_READY
+        jne     .usb_optional
+        k64_report kmsg_xhci_ok, .fail
+        cmp     byte [input_usb_devices], 0
+        je      .usb_done
+        k64_report kmsg_usb_hid_ok, .fail
+        jmp     .usb_done
+.usb_optional:
+        cmp     ebx, XHCI_FAILED
+        jne     .usb_done
+        k64_report kmsg_xhci_unavailable, .fail
+.usb_done:
+end if
+
         ; ---------------- DESKTOP-v1: the minimal shell ----------------
         ; Runs AFTER the GUI stage: no MMIO mapping of its own (it reuses
         ; the video FB window, the IRQ LAPIC page and the input IOAPIC
@@ -355,43 +380,11 @@ end if
         test    eax, eax
         jnz     .fail
 
-if defined K64_RUNTIME
-        call    video_gop_present
-end if
         k64_report kmsg_desktop_ok, .fail
         jmp     .desktop_done
 .desktop_skip:
         k64_report kmsg_desktop_skip, .fail
 .desktop_done:
-
-if defined K64_RUNTIME
-        ; Storage can share this controller with an independent 8042.
-        ; The driver checks firmware ownership before taking over.
-        mov     qword [rbp-16], kmsg_fail_protect
-        mov     rcx, xhci_data_start
-        mov     rdx, (xhci_data_end - xhci_data_start) / K64_PAGE_SIZE
-        mov     r8, MM_MAP_RW or MM_MAP_NX
-        call    vmm_boot_protect
-        test    eax, eax
-        jnz     .fail
-        call    xhci_init
-        cmp     eax, XHCI_READY
-        jne     .usb_optional
-        k64_report kmsg_xhci_ok, .fail
-        test    byte [input_usb_devices], -1
-        jz      .usb_done
-        k64_report kmsg_usb_hid_ok, .fail
-        cmp     qword [desktop_state], 0
-        je      .usb_done
-        call    desktop_show             ; repaint input status after USB setup
-        call    video_gop_present
-        jmp     .usb_done
-.usb_optional:
-        cmp     eax, XHCI_FAILED
-        jne     .usb_done
-        k64_report kmsg_xhci_unavailable, .fail
-.usb_done:
-end if
 
         ; ---------------- FS-v1 M1: the block layer ----------------
         ; Runs AFTER core_selftest like the input/GUI/desktop stages:

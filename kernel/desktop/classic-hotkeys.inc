@@ -6,6 +6,7 @@ HOTKEY_HIDE_ALL = HOTKEY_MOUSEMUL+1
 HOTKEY_CLOSE_WINDOW = HOTKEY_HIDE_ALL+1
 HOTKEY_SWITCH_FORWARD = HOTKEY_CLOSE_WINDOW+1
 HOTKEY_SWITCH_REVERSE = HOTKEY_SWITCH_FORWARD+1
+HOTKEY_GOP_VIEWPORT = HOTKEY_SWITCH_REVERSE+1
 
 ; A lone Super toggles the menu on release. A chord suppresses that gesture.
 desktop_super_key:
@@ -54,12 +55,23 @@ desktop_classic_hotkey:
         je      .match
         add     rdx,4
         inc     r11d
-        cmp     r11d,HOTKEY_SWITCH_REVERSE
+        cmp     r11d,HOTKEY_GOP_VIEWPORT
         jbe     .find
 .none:
         clc
         ret
 .match:
+        cmp     r11d,HOTKEY_GOP_VIEWPORT
+        jne     .switch
+        cmp     byte [video_gpu_online],0
+        jne     .none
+        mov     edx,[video_gop_width]
+        test    edx,edx
+        jz      .none
+        cmp     edx,VIDEO_SCANOUT_COLUMNS
+        ja      .none
+        jmp     .ordinary_match
+.switch:
         cmp     r11d,HOTKEY_SWITCH_FORWARD
         jb      .ordinary_match
         or      byte [desktop_switch_release_pending],1
@@ -75,10 +87,11 @@ desktop_classic_chords:
         dd HOTKEY_ALT or 0x3e
         dd HOTKEY_ALT or 0x0f
         dd HOTKEY_ALT or HOTKEY_SHIFT or 0x0f
+        dd HOTKEY_CTRL or HOTKEY_ALT or 0x43 ; F9, UEFI GOP scaling
 
 desktop_classic_hotkey_pump:
         sub     eax,HOTKEY_RUN
-        cmp     eax,HOTKEY_SWITCH_REVERSE-HOTKEY_RUN
+        cmp     eax,HOTKEY_GOP_VIEWPORT-HOTKEY_RUN
         ja      .done
         jmp     qword [desktop_classic_actions+rax*8]
 .done:
@@ -88,6 +101,7 @@ desktop_classic_actions:
         dq desktop_classic_run,desktop_classic_end,desktop_classic_easyshot
         dq desktop_classic_mousemul,desktop_classic_hide,desktop_classic_close
         dq desktop_switch_forward,desktop_switch_reverse
+        dq video_gop_cycle_viewport
 
 desktop_classic_run:
         mov     ecx,1+(app_catalog_run-app_catalog)/APP_CATALOG_ENTRY_BYTES

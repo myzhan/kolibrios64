@@ -13,12 +13,17 @@ CLASSIC_CELL = 68
 desktop_classic_paint:
         desktop_enter
         xor     ebx,ebx
-        lea     rcx, [classic_frame]
         cmp     byte [desktop_background_active],0
         je      .stock
         mov     rcx,[desktop_background_buffer]
         jmp     .with_shortcuts
 .stock:
+        ; The stock 4:3 frame embeds a crop. On a 16:9 GOP viewport,
+        ; take the complete original wallpaper and draw shortcuts separately.
+        call    desktop_wide_wallpaper
+        test    eax, eax
+        jnz     .wide
+        lea     rcx, [classic_frame]
         cmp     dword [desktop_work_top],0
         jne     .adjusted
         cmp     dword [desktop_work_bottom],CLASSIC_BAR_Y
@@ -37,6 +42,7 @@ desktop_classic_paint:
         jnz     .out
         test    ebx,ebx
         jz      .input
+.wide:
         call    desktop_shortcuts_draw
 .input:
         call    desktop_taskbar_draw
@@ -74,7 +80,7 @@ classic_input_status:
         movzx   eax, byte [input_ps2_devices]
         or      al, [input_usb_devices]
         cmp     eax, INPUT_PS2_KBD or INPUT_PS2_MOUSE
-        je      .out
+        je      .usb_status
         lea     r12, [classic_no_input]
         lea     rdx, [classic_pointer_keys]
         test    al, INPUT_PS2_KBD
@@ -102,7 +108,61 @@ classic_input_status:
         mov     r8d, 0xffffff
         mov     r9, r12
         call    classic_text
-.out:
+.usb_status:
+        test    byte [input_usb_devices], INPUT_PS2_MOUSE
+        jnz     .diag
+        cmp     byte [xhci_host_stage], XHCI_STAGE_ABSENT
+        jne     .check_usb
+        test    byte [input_ps2_devices], INPUT_PS2_MOUSE
+        jnz     .diag
+.check_usb:
+        ; Useful on physical systems with no COM1: distinguish missing
+        ; controller, failed startup, and a running host without a mouse.
+        movzx   eax, byte [xhci_host_stage]
+        lea     rcx, [classic_usb_status]
+        mov     r12, [rcx+rax*8]
+        cmp     eax, XHCI_STAGE_READY
+        jne     .draw_usb
+        cmp     byte [xhci_ports_ppc], 0
+        je      .draw_usb
+        mov     eax, [xhci_ports]
+        cmp     al, [xhci_ports_powered]
+        je      .draw_usb
+        lea     r12, [classic_usb_power]
+.draw_usb:
+        mov     ecx, 324
+        mov     edx, [desktop_work_top]
+        add     edx, 30
+        mov     r8d, 376
+        mov     r9d, 14
+        mov     dword [rsp+32], 0x36455b
+        call    video_fill_rect
+        mov     ecx, 334
+        mov     edx, [desktop_work_top]
+        add     edx, 32
+        mov     r8d, 0xffffff
+        mov     r9, r12
+        call    classic_text
+.diag:
+if defined K64_USB_DIAG
+        sub     rsp, 96
+        lea     rcx, [rsp+40]
+        call    xhci_format_desktop_diag
+        mov     ecx, 324
+        mov     edx, [desktop_work_top]
+        add     edx, 46
+        mov     r8d, 416
+        mov     r9d, 14
+        mov     dword [rsp+32], 0x36455b
+        call    video_fill_rect
+        mov     ecx, 334
+        mov     edx, [desktop_work_top]
+        add     edx, 48
+        mov     r8d, 0xffffff
+        lea     r9, [rsp+40]
+        call    classic_text
+        add     rsp, 96
+end if
         desktop_leave
         ret
 classic_no_input      db 'PS/2 keyboard and mouse unavailable', 0
@@ -110,6 +170,20 @@ classic_no_keyboard   db 'PS/2 keyboard unavailable', 0
 classic_usb_pointer_keys db 'Mouse unavailable: Alt+arrows move, Alt+Enter clicks', 0
 classic_usb_no_keyboard db 'Keyboard unavailable', 0
 classic_pointer_keys  db 'No PS/2 mouse: Alt+arrows move, Alt+Enter clicks', 0
+
+classic_usb_status dq classic_usb_absent, classic_usb_bar, classic_usb_regs, classic_usb_handoff
+                   dq classic_usb_reset, classic_usb_dma, classic_usb_commands, classic_usb_enum, classic_usb_no_mouse
+assert $ - classic_usb_status = (XHCI_STAGE_READY + 1) * 8
+classic_usb_absent   db 'USB: no PCI xHCI controller found', 0
+classic_usb_bar      db 'USB xHCI: could not map PCI BAR0', 0
+classic_usb_regs     db 'USB xHCI: invalid controller registers', 0
+classic_usb_handoff  db 'USB xHCI: firmware handoff failed', 0
+classic_usb_reset    db 'USB xHCI: controller reset failed', 0
+classic_usb_dma      db 'USB xHCI: controller or DMA setup failed', 0
+classic_usb_commands db 'USB xHCI: command ring failed', 0
+classic_usb_enum     db 'USB xHCI: enumeration failed', 0
+classic_usb_no_mouse db 'USB xHCI: running, no USB mouse detected', 0
+classic_usb_power    db 'USB xHCI: some root ports report power off', 0
 
 ; EAX = page id. Return its table and height at the bottom of the screen.
 classic_menu_geometry:

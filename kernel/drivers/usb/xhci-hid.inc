@@ -69,7 +69,12 @@ xhci_hid_candidates_read:
         mov     r9d,1
 .profile:
         movzx   edx, byte [input_usb_devices]
-        or      dl, [input_ps2_devices]
+        ; A working-looking 8042 AUX probe must not suppress native USB
+        ; pointers. The shared mouse path keeps the two button states apart.
+        test    eax, eax
+        jnz     .profile_available
+        or      dl, [input_ps2_devices]  ; retain the existing keyboard policy
+.profile_available:
         bt      edx, eax
         jc      .advance
         imul    ecx,eax,XHCI_HID_ENDPOINT_SIZE
@@ -554,7 +559,19 @@ xhci_dispatch_event:
         shl     eax, 12
         add     rcx, rax
         test    edi, edi
+if defined K64_USB_DIAG
+        jz      .packet_keyboard
+        test    edx, edx
+        jz      .resubmit
+        cmp     byte [xhci_mouse_report_seen], 0
+        jne     .mouse
+        mov     byte [xhci_mouse_report_seen], 1
+        mov     byte [app_window_dirty], 1
+        jmp     .mouse
+.packet_keyboard:
+else
         jnz     .mouse
+end if
         cmp     edx, 8
         jb      .resubmit
         call    xhci_boot_keyboard
@@ -591,6 +608,17 @@ xhci_dispatch_event:
         mov     [rcx + XHCI_PORTSC], r8d
         cmp     byte [xhci_ports_live],0
         je      .boot_disconnect
+if defined K64_USB_DIAG
+        test    eax, XHCI_PORT_CONNECT_CHANGE or XHCI_PORT_OVERCURRENT_CHANGE
+        jz      .sampled
+        mov     [rsp+32], eax
+        mov     [rsp+36], edx
+        call    xhci_capture_ports
+        mov     eax, [rsp+32]
+        mov     edx, [rsp+36]
+        mov     byte [app_window_dirty],1
+.sampled:
+end if
         test    eax,XHCI_PORT_CONNECT_CHANGE
         jz      .out
         mov     r14d,edx
@@ -639,6 +667,9 @@ xhci_hid_disconnect:
         call    xhci_boot_keyboard
         jmp     .out
 .mouse:
+if defined K64_USB_DIAG
+        mov     byte [xhci_mouse_report_seen],0
+end if
         xor     edx, edx
         xor     ecx, ecx
         xor     r10d, r10d

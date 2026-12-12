@@ -1,8 +1,10 @@
 ; Render the shared BGRX desktop into a physical surface.
 ; ECX/EDX = visible width/height, R8 = base, R9D = pitch in pixels,
-; fifth argument = physical pixel format. Callers validate the geometry.
+; fifth argument = physical pixel format, sixth = GOP_VIEW_*.
+; Callers validate the geometry and column-map capacity.
 video_render_scanout:
         mov     eax, [rsp+40]
+        mov     r11d, [rsp+48]
         video_enter
         cld
         mov     [rsp+4], eax
@@ -10,7 +12,8 @@ video_render_scanout:
         mov     r10, r8                 ; current physical row
         mov     r12d, ecx                ; output dimensions
         mov     r13d, edx
-        call    video_fit_scanout
+        mov     ecx, r11d
+        call    video_scale_viewport
         lea     rbp, [video_scanout_columns]
         xor     ebx, ebx
 .map_x:
@@ -100,7 +103,28 @@ video_render_scanout:
 
 
 ; R12D/R13D = active physical dimensions. Return fitted dimensions in
-; R14D/R15D. Rendering and absolute input use the same rectangle.
+; R14D/R15D. ECX selects the viewport policy. Callers center the result.
+video_scale_viewport:
+        cmp     ecx, GOP_VIEW_FIT
+        je      video_fit_scanout
+        mov     r14d, r12d
+        mov     r15d, r13d
+        cmp     ecx, GOP_VIEW_SAFE
+        jne     .done
+        mov     ecx, GOP_SAFE_INSET_DIVISOR
+        mov     eax, r12d
+        xor     edx, edx
+        div     ecx
+        add     eax, eax
+        sub     r14d, eax
+        mov     eax, r13d
+        xor     edx, edx
+        div     ecx
+        add     eax, eax
+        sub     r15d, eax
+.done:
+        ret
+
 video_fit_scanout:
         mov     r14d,r12d
         mov     r15d,r13d

@@ -97,6 +97,18 @@ xhci_runtime:     dq 0
 xhci_command_phys: dq 0
 xhci_event_phys:  dq 0
 xhci_pci_command: dd 0
+xhci_host_id:     dd 0
+xhci_host_status: dd 0
+xhci_host_bdf:    dw 0
+xhci_host_stage:  db XHCI_STAGE_ABSENT
+xhci_ports_powered: db 0
+xhci_ports_connected: db 0
+xhci_ports_overcurrent: db 0
+xhci_ports_ppc:   db 0
+if defined K64_USB_DIAG
+xhci_mouse_report_seen: db 0
+end if
+        align 4
 xhci_slots:       dd 0
 xhci_ports:       dd 0
 xhci_scratch_count: dd 0

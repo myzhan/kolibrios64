@@ -106,7 +106,8 @@ def check_gop(guest, bin_dir, disk):
     with HW['machine'](guest, bin_dir, disk, serial=f'file:{guest / "serial.log"}'):
         ui = open_panel(guest)
         HW['wait_frame'](guest, 'gop-panel', lambda f: matches(f, 196, 148, 'UEFI GOP') and
-                         matches(f, 196, 210, 'Firmware selects the output mode at boot.'))
+                         matches(f, 196, 210, 'Firmware selects the output mode at boot.') and
+                         matches(f, 196, 236, 'Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.'))
         ui.key('esc')
         HW['wait_frame'](guest, 'back-to-panel', lambda f:
                          matches(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))

@@ -32,12 +32,12 @@
 | 类别 | 64 位已有实现 | 32 位对照与剩余工作 |
 | --- | --- | --- |
 | 磁盘 | PCI IDE 的 ATA PIO 和总线主控 DMA，SATA AHCI 的 ATA DMA、单命令 NCQ、冷启动链路恢复和端口热插拔，LBA28/LBA48，及两类控制器的只读 ATAPI 数据光盘、运行时换盘和多会话目录定位。另有启动 RAM 盘、FAT32 临时盘、RAW 文件镜像、只读 ISO9660／Joliet 镜像、VirtIO 和 USB BOT | `trunk/blkdev` 的软驱和 AHCI 多命令队列待实现。AHCI 冷启动链路恢复、热插拔和 ATAPI 多会话已用 QEMU 夹具验证，真机仍待验证 |
-| USB 主控制器 | PCI xHCI，根端口和 USB 2.0 Hub 下游的枚举与热插拔 | `drivers/usb` 的 UHCI、OHCI、EHCI，多 xHCI 控制器及真机高速 Hub 的事务转换验证 |
+| USB 主控制器 | PCI xHCI，根端口和 USB 2.0 Hub 下游的枚举与热插拔；先向固件申请控制权，再探测物理 PS/2 | `drivers/usb` 的 UHCI、OHCI、EHCI，多 xHCI 控制器及真机高速 Hub 的事务转换验证 |
 | USB 外设 | 引导协议键鼠、报告协议指针的 1–32 位坐标、32 键掩码及跨 Report ID 的双轴滚轮、HID 笔与单点触摸、BOT 存储、FT232 和 CDC-ACM USB 串口、CDC-ECM、CDC-NCM 与 RNDIS 网卡 | 笔压、多点触摸及其他通用 `usbhid` 用法、CDC-ACM 通知与多路设备、FTDI 其他型号、`usbother` 与原版设备绑定接口 |
 | 键鼠与串口 | 8042、PS/2、IntelliMouse、Explorer 侧键和双轴滚轮、可选旧式双滚轮编码、串口鼠标，16550 COM1 诊断、COM2–4、FT232 COM5 和 CDC-ACM COM6 原生串口服务 | Explorer 与旧式双滚轮真机验证、DesignWare I²C HID、CDC-ACM 真机验证 |
 | 声音 | PC 扬声器、Intel ICH 与 NVIDIA nForce/MCP 的 AC’97 PCM 输出，含 ICH4–ICH7 的 MMIO 路径。SiS 7012 支持主 AC’97 编解码器和 48 kHz 模拟立体声输出。Intel HDA 支持 48 kHz 模拟立体声，耳机和扬声器或线路输出共用一条 PCM 流，具备检测能力时随耳机插拔切换。QEMU 覆盖 ICH6 和 ICH9 播放。Sound Blaster 16 支持 DSP 4.x、ISA DMA 5–7 和 44.1 kHz 立体声输出。AudioPCI 支持 ES1370 播放，并接入 ES1371、CT5880 和 EV1938 的 AC-link/SRC 初始化。CMI8338／CMI8738 支持原生 PCI DMA 和 48 kHz 模拟立体声输出。ForteMedia FM801 支持主 AC’97 编解码器、双缓冲 DMA 和 48 kHz 模拟立体声输出。VIA VT82C686／VT823x 支持 AC-link、描述符 DMA 和 48 kHz 模拟立体声输出。各 PCM 输出共用持久化主音量和静音 | HDA 的录音、数字输出、多声道和型号专用配置，AC’97 录音与其余控制器，CMI8x38 的数字输出、多声道和录音，Geode A5536、EMU10K1X、ES1371 系列播放待真机验证，ES137x 录音、FM801、SiS 和 VIA 的录音及次级编解码器、VIA 多声道和 S/PDIF，以及原版 sound/Infinity 混音服务。实体声卡有待验证 |
-| 显示 | UEFI GOP 按显示器首选分辨率和固件提供的 RGBX 或 BGRX 模式自适应，帧缓冲映射预算为 64 MiB。QEMU 另支持 VirtIO GPU | `drivers/video` 的 RDC、Intel 显示、i915、Radeon KMS、VMware SVGA，以及其 DRM、TTM、Gallium 接口；原版 VGA/VESA 显示路径 |
-| 平台与总线 | PCI 枚举、PIC、I/O APIC、LAPIC、PIT、CMOS、ACPI 电源操作 | `devman` 的完整 ACPICA 设备树、PCI 资源和中断路由、驱动注册/卸载，`gpio` 中的 86Duino |
+| 显示 | UEFI GOP 按显示器首选分辨率和固件提供的 RGBX 或 BGRX 模式自适应，帧缓冲映射预算为 64 MiB；首帧后按变化的行区间更新。QEMU 另支持 VirtIO GPU | `drivers/video` 的 RDC、Intel 显示、i915、Radeon KMS、VMware SVGA，以及其 DRM、TTM、Gallium 接口；原版 VGA/VESA 显示路径 |
+| 平台与总线 | PCI 枚举、PIC、I/O APIC、LAPIC、PIT、CMOS；低 4 GiB 内可完整映射的 UEFI `ResetSystem` 用于关机和重启，另保留原有的有限 ACPI 回退 | `devman` 的完整 ACPICA 设备树、PCI 资源和中断路由、驱动注册/卸载，`gpio` 中的 86Duino；运行时映射超出低 4 GiB 或不支持 `EfiResetShutdown` 的固件仍可能无法关机 |
 | 温度传感器 | AMD K10Temp 支持旧北桥多个直接访问节点、Family 15h 60h／70h 的索引寄存器及部分 Zen 的节点 0 SMN。AMD Temperature 显示 Tctl、支持型号的 Tdie 和 CCD、旧北桥上限和启用的硬件临界及滞回温度。Intel CoreTemp 按当前核心的有效 DTS 和 TjMax 计算读数 | 模拟寄存器已验证访问和换算。实体传感器、Zen 多节点、Hygon、其他 Zen 型号和 Intel 每核枚举待补 |
 | SD 主控 | 标准 PCI SDHCI 的 SD 内存卡。支持 SDSC／SDHC／SDXC、FAT32、ADMA2 和 PIO、四线 50 MHz High Speed 及单槽热换卡 | 原版目录含打包的 `sdhci.sys`。UHS 和实体控制器待移植或验证 |
 

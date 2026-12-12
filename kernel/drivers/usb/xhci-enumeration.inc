@@ -2,10 +2,12 @@
 ; Release unused device contexts only after Disable Slot.
 XHCI_PORT_CONNECT  = 1
 XHCI_PORT_ENABLED  = 2
+XHCI_PORT_OVERCURRENT = 1 shl 3
 XHCI_PORT_RESET    = 1 shl 4
 XHCI_PORT_POWER    = 1 shl 9
 XHCI_PORT_CHANGES  = 0x00fe0000
 XHCI_PORT_CONNECT_CHANGE = 1 shl 17
+XHCI_PORT_OVERCURRENT_CHANGE = 1 shl 20
 XHCI_PORT_RESET_CHANGE = 1 shl 21
 XHCI_PORT_WARM_RESET = 1 shl 31
 XHCI_PORT_INDICATOR = 3 shl 14
@@ -38,14 +40,18 @@ xhci_enumerate:
         mov     rax, XHCI_MMIO_VA
         test    dword [rax + XHCI_HCCPARAMS1], XHCI_CAP_PPC
         jz      .settle
+        mov     byte [xhci_ports_ppc], 1
         xor     ecx, ecx
 .power:
         mov     rdx, rcx
         shl     rdx, 4
         mov     eax, [r12 + rdx]
+        test    eax, XHCI_PORT_POWER
+        jnz     .next_power
         and     eax, XHCI_PORT_INDICATOR
         or      eax, XHCI_PORT_POWER
         mov     [r12 + rdx], eax
+.next_power:
         inc     ecx
         cmp     ecx, r13d
         jb      .power
@@ -100,7 +106,43 @@ end if
 .done:
         xor     eax, eax
 .out:
+        mov     ebx, eax
+        ; Sample after enumeration, before a failed controller is halted.
+        call    xhci_capture_ports
+        call    xhci_report_ports
+        mov     eax, ebx
         input_leave
+        ret
+
+; Caller has validated the PORTSC aperture. PP is reported state, not a
+; measurement of VBUS. Only volatile registers are used.
+xhci_capture_ports:
+        mov     byte [xhci_ports_powered], 0
+        mov     byte [xhci_ports_connected], 0
+        mov     byte [xhci_ports_overcurrent], 0
+        mov     ecx, [xhci_ports]
+        test    ecx, ecx
+        jz      .done
+        mov     rdx, [xhci_operational]
+        add     rdx, XHCI_PORTSC
+.next:
+        mov     eax, [rdx]
+        cmp     eax, -1
+        je      .advance
+        test    eax, XHCI_PORT_POWER
+        setnz   r8b
+        add     [xhci_ports_powered], r8b
+        test    eax, XHCI_PORT_CONNECT
+        setnz   r8b
+        add     [xhci_ports_connected], r8b
+        test    eax, XHCI_PORT_OVERCURRENT
+        setnz   r8b
+        add     [xhci_ports_overcurrent], r8b
+.advance:
+        add     rdx, XHCI_PORT_STRIDE
+        dec     ecx
+        jnz     .next
+.done:
         ret
 
 ; Read the Supported Protocol ranges before interpreting PORTSC speed IDs.
@@ -191,6 +233,14 @@ xhci_enumerate_port:
         mov     edx, eax
         and     edx, XHCI_PORT_POWER or XHCI_PORT_INDICATOR or XHCI_PORT_CHANGES
         mov     [r12], edx
+        ; USB 2.0 requires reset recovery before the host sends SET_ADDRESS.
+        ; Re-read PORTSC afterwards: the device may drop off during recovery.
+        cmp     bl, 3
+        jae     .read_status
+        mov     ecx, 10
+        call    xhci_delay_ms
+.read_status:
+        mov     eax, [r12]
         mov     edx, eax
         and     eax, XHCI_PORT_CONNECT or XHCI_PORT_ENABLED
         cmp     eax, XHCI_PORT_CONNECT or XHCI_PORT_ENABLED

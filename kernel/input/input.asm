@@ -76,7 +76,7 @@ include 'selftest.inc'
 ;
 ;   a  map the IOAPIC page (PCD|RW|NX) at the frozen MMIO VA
 ;   b  IOAPIC bring-up: measured VER, both RTEs masked, read back
-;   c  detect each PS/2 device (runtime) or run the fixed diagnostic setup
+;   c  run the fixed diagnostic setup (runtime probes PS/2 after USB handoff)
 ; ------------------------------------------------------------------
 
 input_init:
@@ -103,10 +103,7 @@ input_init:
         jnz     .fail
 
         ; ---------------- c: the 8042 and the mouse ----------------
-if defined K64_RUNTIME
-        call    input_ps2_probe
-        mov     [input_ps2_devices], al
-else
+if ~ defined K64_RUNTIME
         call    input_ps2_bringup
         test    eax, eax
         jnz     .fail

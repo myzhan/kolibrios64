@@ -1548,6 +1548,24 @@ end if
         ; Publish only handover fields supplied by the firmware.
         fstcall store_bootinfo_gop
 if ~ defined K64_SMOKE_TEST
+        mov     rax, [efi_table]
+        mov     rax, [rax + EFI_SYSTEM_TABLE.RuntimeServices]
+        test    rax, rax
+        jz      .no_efi_reset
+        mov     rdx, 'RUNTSERV'
+        cmp     [rax], rdx
+        jne     .no_efi_reset
+        cmp     dword [rax+12], EFI_RUNTIME_SERVICES.ResetSystem + 8
+        jb      .no_efi_reset
+        mov     rax, [rax + EFI_RUNTIME_SERVICES.ResetSystem]
+        test    rax, rax
+        jz      .no_efi_reset
+        mov     rdx, rax
+        shr     rdx, 32
+        jnz     .no_efi_reset
+        mov     qword [bootinfo + K64BOOTINFO.efi_reset_system], rax
+        or      qword [bootinfo + K64BOOTINFO.flags], K64BOOTINFO_FLAG_EFI_RESET
+.no_efi_reset:
         ; The firmware configuration table is still owned by boot services.
         ; Prefer ACPI 2.0. The kernel validates the table bytes against the
         ; final memory descriptors before it uses any firmware address.

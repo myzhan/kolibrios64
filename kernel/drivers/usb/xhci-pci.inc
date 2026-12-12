@@ -125,15 +125,6 @@ xhci_take_ownership:
         jnz     .next
         jmp     .bad
 .legacy:
-        test    edx, XHCI_BIOS_OWNED
-        jz      .claim
-        cmp     byte [input_ps2_devices], 0
-        je      .claim
-        ; The BIOS may be using SMI to emulate this working 8042.
-        mov     eax, 1
-        add     rsp, 40
-        ret
-.claim:
         or      edx, XHCI_OS_OWNED
         mov     [rcx], edx
         mov     edx, XHCI_BIOS_OWNED

@@ -49,7 +49,8 @@ K64BOOTINFO_FLAG_MEMORY_MAP  = 0x01
 K64BOOTINFO_FLAG_FRAMEBUFFER = 0x02 ; GOP framebuffer captured before ExitBootServices
 K64BOOTINFO_FLAG_RSDP        = 0x04 ; ACPI configuration table pointer is present
 K64BOOTINFO_FLAG_INITRAMFS   = 0x08 ; FAT32 disk image copied by firmware
-K64BOOTINFO_FLAG_KNOWN       = 0x0F
+K64BOOTINFO_FLAG_EFI_RESET   = 0x10 ; physical-mode UEFI ResetSystem entry
+K64BOOTINFO_FLAG_KNOWN       = 0x1F
 K64_BOOT_RAMDISK_MAX         = 0x4000000
 
 ; Size of the UEFI EFI_MEMORY_DESCRIPTOR that memmap_addr points to:
@@ -90,7 +91,8 @@ struct K64BOOTINFO
         initramfs_addr       dq ? ; optional page-aligned disk image
         initramfs_size       dq ? ; optional size in bytes
 
-        reserved             rq 8 ; must stay zero in version 1
+        efi_reset_system     dq ? ; optional runtime entry, never a boot service
+        reserved             rq 7 ; must stay zero in version 1
 ends
 
 ; the layout above must stay 8-byte aligned and stable within the version

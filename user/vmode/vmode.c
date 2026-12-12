@@ -73,7 +73,7 @@ static void draw(void)
     }
     if (backend == GOP && scanout > 0) {
         draw_text(16, 78, INK, "Firmware selects the output mode at boot.");
-        draw_text(16, 104, INK, "The desktop fits the selected mode at 4:3.");
+        draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
     } else if (backend == VIRTIO && scanout > 0) {
         draw_text(296, 16, ACCENT, display_info.flags & MANUAL ? "Manual size" : "Follow host");
         if (display_info.host) {

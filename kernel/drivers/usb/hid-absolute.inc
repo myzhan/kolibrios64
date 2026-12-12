@@ -9,17 +9,19 @@ xhci_pointer_absolute:
         mov     [rsp+36],r9d
         mov     r12d,[video_gop_width]
         mov     r13d,[video_gop_height]
+        movzx   ecx, byte [video_gop_viewport]
         cmp     byte [video_gpu_online],0
         je      .dimensions
         mov     r12d,[gpu_width]
         mov     r13d,[gpu_height]
+        mov     ecx, GOP_VIEW_FIT
 .dimensions:
         test    r12d,r12d
         jnz     .fit
         mov     r12d,INPUT_MOUSE_XMAX+1
         mov     r13d,INPUT_MOUSE_YMAX+1
 .fit:
-        call    video_fit_scanout
+        call    video_scale_viewport
         mov     ecx,ebp
         mov     r8d,[rsp+32]
         mov     r9d,r12d

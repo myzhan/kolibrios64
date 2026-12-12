@@ -8,6 +8,19 @@ INPUT_KBD_ENABLE_SCAN = 0xf4
 INPUT_MOUSE_ID_WHEEL = 3
 INPUT_MOUSE_ID_EXPLORER = 4
 
+; The xHCI driver calls this after ownership and before HID enumeration.
+; The foundation also calls it when xHCI is absent or cannot start.
+input_ps2_probe_once:
+        cmp     byte [input_ps2_probed], 0
+        jne     .done
+        sub     rsp, 40
+        call    input_ps2_probe
+        mov     [input_ps2_devices], al
+        mov     byte [input_ps2_probed], 1
+        add     rsp, 40
+.done:
+        ret
+
 input_ps2_probe:
         input_enter
         xor     r13d, r13d
@@ -257,5 +270,11 @@ input_ps2_enable_irqs:
         mov     edx, INPUT_RTE_MOUSE_LIVE
         call    input_ioapic_write
 .out:
+        ; An edge raised while the route was masked can leave a stale
+        ; byte blocking the 8042 output buffer. Drain it with IF still clear.
+        cmp     byte [input_ps2_devices], 0
+        je      .done
+        call    input_ps2_flush
+.done:
         input_leave
         ret

@@ -37,10 +37,20 @@ VIDEO_SCANOUT_COLUMNS = 8192
 assert GOP_MAX_SURFACE_BYTES / VIDEO_BPP * VIDEO_ST_WIDTH < (VIDEO_SCANOUT_COLUMNS - 1) * (VIDEO_SCANOUT_COLUMNS - 1) * VIDEO_ST_HEIGHT
 assert GPU_MAX_WIDTH <= VIDEO_SCANOUT_COLUMNS
 video_scanout_columns:  dd VIDEO_SCANOUT_COLUMNS dup 0
+video_gop_origin:       dq 0
+video_gop_fit_width:    dd 0
+video_gop_fit_height:   dd 0
+video_gop_seeded:       db 0
+video_gop_viewport:     db GOP_VIEW_FIT
+        align 8
+video_gop_columns:      dd VIDEO_SCANOUT_COLUMNS dup 0
+video_gop_row:          dd VIDEO_SCANOUT_COLUMNS dup 0
 assert VIDEO_GOP_LIMIT <= GPU_PIXELS_VA
 assert GOP_DESKTOP_WIDTH = VIDEO_ST_WIDTH & GOP_DESKTOP_HEIGHT = VIDEO_ST_HEIGHT
         align 4096
 video_canvas:           rb VIDEO_ST_WIDTH * VIDEO_ST_HEIGHT * VIDEO_BPP - 1
+                        db 0
+video_gop_shadow:       rb VIDEO_ST_WIDTH * VIDEO_ST_HEIGHT * VIDEO_BPP - 1
                         db 0
 include '../drivers/video/virtio-gpu-data.inc'
 end if

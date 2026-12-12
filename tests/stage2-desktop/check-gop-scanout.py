@@ -3,11 +3,15 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 from pathlib import Path
 import runpy
 import shutil
+import socket
+import struct
 import subprocess
+import time
 
 REPO = Path(__file__).resolve().parents[2]
 hardware = runpy.run_path(str(Path(__file__).with_name('check-hardware-boot.py')))
@@ -76,14 +80,23 @@ def build_loader(art, bin_dir, preferred=None, rgbx=False, reject_4k=False,
     return output
 
 
-def compare(ppm, wallpaper, size, rgbx):
+def viewport(size, policy):
+    width, height = size
+    if policy == 'fill':
+        return 0, 0, width, height
+    if policy == 'safe':
+        x, y = width // 20, height // 20
+        return x, y, width - 2 * x, height - 2 * y
+    fit_width = min(width, height * CANVAS_WIDTH // CANVAS_HEIGHT)
+    fit_height = min(height, width * CANVAS_HEIGHT // CANVAS_WIDTH)
+    return (width - fit_width) // 2, (height - fit_height) // 2, fit_width, fit_height
+
+
+def compare(ppm, wallpaper, size, rgbx, policy='fit'):
     width, height, pixels = hardware['runtime']['parse_ppm'](ppm)
     if (width, height) != size:
         return False
-    fit_width = min(width, height * CANVAS_WIDTH // CANVAS_HEIGHT)
-    fit_height = min(height, width * CANVAS_HEIGHT // CANVAS_WIDTH)
-    left = (width - fit_width) // 2
-    top = (height - fit_height) // 2
+    left, top, fit_width, fit_height = viewport(size, policy)
     left_margin = bytes(left * 3)
     right_margin = bytes((width - left - fit_width) * 3)
     black_row = bytes(width * 3)
@@ -114,8 +127,162 @@ def compare(ppm, wallpaper, size, rgbx):
     return True
 
 
+def check_cursor_damage(art, wallpaper, size, rgbx, policy='fit'):
+    width, _ = size
+    left, top, fit_width, fit_height = viewport(size, policy)
+    x0, y0 = 517, 387
+    dx, dy = 37, -26
+    parse = hardware['runtime']['parse_ppm']
+
+    def x_edge(x):
+        return left + (x * fit_width + CANVAS_WIDTH - 1) // CANVAS_WIDTH
+
+    def y_edge(y):
+        return top + (y * fit_height + CANVAS_HEIGHT - 1) // CANVAS_HEIGHT
+
+    def background(x, y):
+        offset = (y * CANVAS_WIDTH + x) * 4
+        bgr = wallpaper[offset:offset + 3]
+        return bgr if rgbx else bgr[::-1]
+
+    def pixel(rgb, x, y):
+        offset = (y * width + x) * 3
+        return rgb[offset:offset + 3]
+
+    initial_frame = 'desktop.ppm' if policy == 'fit' else f'desktop-{policy}.ppm'
+    _, _, initial = parse((art / initial_frame).read_bytes())
+    sprite = {}
+    for j in range(18):
+        for i in range(12):
+            x, y = x0 + i, y0 + j
+            color = pixel(initial, x_edge(x), y_edge(y))
+            if color != background(x, y):
+                sprite[i, j] = color
+    if not sprite:
+        raise ValueError('initial GOP cursor is missing')
+
+    def patch_matches(rgb, x, y, cursor):
+        for py in range(y_edge(y), y_edge(y + 18)):
+            sy = (py - top) * CANVAS_HEIGHT // fit_height
+            for px in range(x_edge(x), x_edge(x + 12)):
+                sx = (px - left) * CANVAS_WIDTH // fit_width
+                expected = cursor.get((sx - x, sy - y), background(sx, sy))
+                if pixel(rgb, px, py) != expected:
+                    return False
+        return True
+
+    def patches(ppm, old, new):
+        w, h, rgb = parse(ppm)
+        return ((w, h) == size and patch_matches(rgb, *old, {})
+                and patch_matches(rgb, *new, sprite))
+
+    a, b = (x0, y0), (x0 + dx, y0 + dy)
+    hardware['monitor'](art, f'mouse_move {dx} {dy}')
+    hardware['wait_frame'](art, f'{policy}-cursor-moved', lambda ppm: patches(ppm, a, b))
+    hardware['monitor'](art, f'mouse_move {-dx} {-dy}')
+    hardware['wait_frame'](art, f'{policy}-cursor-restored', lambda ppm: patches(ppm, b, a))
+    print(f'PASS: {art.name}, {policy} viewport damage updates restore the old pixels')
+
+
+def wide_desktop(classic):
+    """Compose the complete Home fixture and the unchanged shortcut overlays."""
+    oracle = runpy.run_path(str(Path(__file__).with_name('check-wallpaper.py')))
+    frame = bytearray(oracle['wide_wallpaper_oracle'](*oracle['independent_decode']()))
+    assets = REPO / 'kernel/desktop/assets'
+    for name in ('classic-overlay.runs', 'classic-overlay-bottom.runs'):
+        source = (assets / name).read_bytes()
+        offset = 0
+        while True:
+            (start,) = struct.unpack_from('<I', source, offset)
+            offset += 4
+            if start == 0xffffffff:
+                break
+            (count,) = struct.unpack_from('<I', source, offset)
+            offset += 4
+            for target in range(start * 4, (start + count) * 4, 4):
+                b, g, r, alpha = source[offset:offset + 4]
+                offset += 4
+                weight = alpha + 1
+                for channel, overlay in enumerate((b, g, r)):
+                    index = target + channel
+                    frame[index] = (frame[index] * (256 - weight) + overlay * weight) // 256
+    # The original taskbar is painted on top of any background.
+    bar = 740 * CANVAS_WIDTH * 4
+    frame[bar:] = classic[bar:]
+    return bytes(frame)
+
+
+def check_viewport_cycle(case, wallpaper, wide, size, rgbx):
+    for policy in ('fill', 'safe', 'fit'):
+        background = wallpaper if policy == 'fit' else wide
+        hardware['monitor'](case, 'sendkey ctrl-alt-f9 60')
+        hardware['wait_frame'](case, f'desktop-{policy}',
+                               lambda frame: compare(frame, background, size, rgbx, policy))
+        if policy == 'safe':
+            check_cursor_damage(case, background, size, rgbx, policy)
+    print('PASS: 4K in-place Fit / Fill / Safe Area cycle and full desktop boundaries')
+
+
+def check_viewport_tablet(art, bin_dir, ramdisk, wallpaper, wide):
+    size = (1920, 1080)
+    loader = build_loader(art, bin_dir, size)
+    devices = ('VGA,vgamem_mb=64,xres=1920,yres=1080', 'qemu-xhci,id=usb',
+               'usb-kbd,bus=usb.0', 'usb-tablet,bus=usb.0')
+    with hardware['machine'](art, loader, ramdisk, machine='pc,i8042=off',
+                             vga='none', devices=devices, qmp=True):
+        hardware['wait_frame'](art, 'desktop', lambda f: compare(f, wallpaper, size, False))
+        for policy in ('fill', 'safe'):
+            hardware['monitor'](art, 'sendkey ctrl-alt-f9 60')
+            hardware['wait_frame'](art, policy,
+                                   lambda f: compare(f, wide, size, False, policy))
+        left, top, width, height = viewport(size, 'safe')
+        x = left + 32 * width // CANVAS_WIDTH
+        y = top + 754 * height // CANVAS_HEIGHT
+
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(10)
+            connection.connect(str(art / 'qmp.sock'))
+            with connection.makefile('rwb') as stream:
+                if 'QMP' not in json.loads(stream.readline()):
+                    raise ValueError('missing QMP greeting')
+
+                def command(name, **arguments):
+                    stream.write(json.dumps({'execute': name, 'arguments': arguments}).encode() + b'\n')
+                    stream.flush()
+                    for line in stream:
+                        response = json.loads(line)
+                        if 'error' in response:
+                            raise ValueError(response['error'])
+                        if 'return' in response:
+                            return
+                    raise ValueError(f'missing QMP reply to {name}')
+
+                command('qmp_capabilities')
+                command('input-send-event', events=[
+                    {'type': 'abs', 'data': {'axis': 'x', 'value': x * 32767 // (size[0] - 1)}},
+                    {'type': 'abs', 'data': {'axis': 'y', 'value': y * 32767 // (size[1] - 1)}},
+                ])
+                for down in (True, False):
+                    time.sleep(0.12)
+                    command('input-send-event', events=[
+                        {'type': 'btn', 'data': {'button': 'left', 'down': down}},
+                    ])
+
+        def menu(frame):
+            w, h, rgb = hardware['runtime']['parse_ppm'](frame)
+            # Select the first output pixel sampling logical (197, 734).
+            mx = left + (197 * width + CANVAS_WIDTH - 1) // CANVAS_WIDTH
+            my = top + (734 * height + CANVAS_HEIGHT - 1) // CANVAS_HEIGHT
+            offset = (w * my + mx) * 3
+            return (w, h) == size and rgb[offset:offset + 3] == bytes.fromhex('ddd7cf')
+
+        hardware['wait_frame'](art, 'safe-area-start-menu', menu)
+    print('PASS: absolute USB tablet clicks the taskbar after an in-place Safe Area transition')
+
+
 def check(art, bin_dir):
     wallpaper = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    wide = wide_desktop(wallpaper)
     ramdisk = REPO / 'build/fs-v1/disk-desktop.img'
     def verify(label, size, *, preferred=None, rgbx=False, firmware_mode=None,
                reject_4k=False, bad_edid=False, discovered=False, firmware_edid=True):
@@ -133,6 +300,10 @@ def check(art, bin_dir):
         with hardware['machine'](case, loader, ramdisk, **options):
             hardware['wait_frame'](case, 'desktop',
                                    lambda frame: compare(frame, wallpaper, size, rgbx))
+            if size == (3840, 2160) or rgbx:
+                check_cursor_damage(case, wallpaper, size, rgbx)
+            if size == (3840, 2160):
+                check_viewport_cycle(case, wallpaper, wide, size, rgbx)
         width, height = size
         print(f'PASS: {label}, {width}x{height}, desktop pixels and output boundaries')
 
@@ -156,6 +327,7 @@ def check(art, bin_dir):
                            preferred=(800, 600), firmware_mode=(2048, 1536), bad_edid=True),
             workers.submit(verify, 'firmware-without-edid', (2048, 1536),
                            firmware_mode=(1920, 1080), firmware_edid=False),
+            workers.submit(check_viewport_tablet, art/'viewport-tablet', bin_dir, ramdisk, wallpaper, wide),
         )
         for result in cases:
             result.result()

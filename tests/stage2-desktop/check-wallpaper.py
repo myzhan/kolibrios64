@@ -27,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSET = ROOT / "kernel" / "desktop" / "assets" / "wallpaper.bgrx"
+WIDE_ASSET = ASSET.with_name('wallpaper-wide.rle')
 INC = ROOT / "kernel" / "desktop" / "wallpaper.inc"
 FIXTURES = Path(__file__).with_name("fixtures")
 PROBES_JSON = FIXTURES / "wallpaper-probes.json"
@@ -125,6 +126,28 @@ def parse_inc_digest():
     return digest
 
 
+def wide_wallpaper_oracle(palette, pixel):
+    colors = {(r, g, b): bytes((b, g, r, 0)) for r, g, b in palette}
+    return b''.join(colors[pixel(x * 1920 // WALLPAPER_W, y * 1080 // WALLPAPER_H)]
+                    for y in range(WALLPAPER_H) for x in range(WALLPAPER_W))
+
+
+def decode_wide_asset(data):
+    if len(data) <= 16 or len(data) % 4:
+        raise ValueError('invalid wide asset size')
+    decoded = bytearray()
+    remaining = WALLPAPER_W * WALLPAPER_H
+    for (run,) in struct.iter_unpack('<I', data[16:]):
+        length, color = run & 0xffffff, run >> 24
+        if not 0 < length <= remaining or color >= 4:
+            raise ValueError('invalid wide asset run')
+        decoded.extend(data[color * 4:(color + 1) * 4] * length)
+        remaining -= length
+    if remaining:
+        raise ValueError('wide asset does not cover the entire logical canvas')
+    return decoded
+
+
 def main():
     failed = 0
 
@@ -147,6 +170,8 @@ def main():
     palette, pixel = independent_decode()
     check('independent decode: palette idx0 = (24,32,40)',
           palette[0] == PALETTE_IDX0)
+    check('wide asset samples the full uncropped 16:9 wallpaper',
+          decode_wide_asset(WIDE_ASSET.read_bytes()) == wide_wallpaper_oracle(palette, pixel))
 
     truth = json.loads(PROBES_JSON.read_text())
     check('source PNG matches the frozen source digest',

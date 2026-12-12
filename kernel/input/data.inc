@@ -55,6 +55,7 @@ align 8
 input_kbd_head:            dq 0         ; oldest unread keyboard sequence
 if defined K64_RUNTIME
 input_ps2_devices:         db 0
+input_ps2_probed:          db 0
 input_mouse_wheel_id:      db 0
 input_mouse_b3:            db 0
 input_mouse_wheel:         db 0

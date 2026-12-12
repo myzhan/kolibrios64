@@ -50,6 +50,7 @@ include 'selftest.inc'
 if defined K64_RUNTIME
 include '../../user/common/display-mode.inc'
 include 'scanout.inc'
+include 'gop-update.inc'
 include '../drivers/video/virtio-gpu.inc'
 include 'display-mode.inc'
 end if

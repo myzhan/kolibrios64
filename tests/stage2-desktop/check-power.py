@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the original END artwork and a real guest-initiated ACPI transition."""
+"""Exercise the original END artwork and a guest-initiated UEFI power transition."""
 import argparse
 from pathlib import Path
 import runpy
@@ -48,12 +48,17 @@ def check(art, mode, shell=False):
     source = 'Shell' if shell else 'END dialog'
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
+        serial = (art / 'serial.log').read_bytes()
         if mode == 'reboot':
-            if (art / 'serial.log').read_bytes().count(b'K64-FOUNDATION-OK') >= 2:
-                print(f'PASS: {source} cold reboot reached a second guest desktop')
-                return
+            complete = serial.count(b'K64-FOUNDATION-OK') >= 2
         elif 'shutdown' in monitor(art, 'info status').lower():
-            print(f'PASS: {source} guest ACPI poweroff')
+            complete = True
+        else:
+            complete = False
+        if complete:
+            if b'K64-POWER-EFI-RESET' not in serial or b'K64-POWER-EFI-RETURNED' in serial:
+                raise ValueError(f'guest {mode} did not use UEFI ResetSystem')
+            print(f'PASS: {source} guest UEFI {mode}')
             return
         time.sleep(.2)
     raise ValueError(f'guest {mode} did not complete')

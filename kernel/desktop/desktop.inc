@@ -239,6 +239,8 @@ if defined K64_RUNTIME
         call    desktop_start_timer
         call    desktop_start_autorun
         movzx   r15d, byte [input_usb_devices]
+        ; The first desktop frame is submitted by the running input loop.
+        mov     byte [video_gpu_dirty], 1
 end if
 .loop:
 if defined K64_RUNTIME

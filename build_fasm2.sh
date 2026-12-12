@@ -12,6 +12,7 @@
 #   FASM1      flat assembler 1.x executable used when the host is bootstrapped
 #   OUTDIR     output directory (default: <repo>/build/fasm2)
 #   K64_SMOKE_TEST=1 enables the host-driven kernel boot diagnostics
+#   K64_USB_DIAG=1 keeps a USB diagnostics row visible on the desktop
 #
 # All three may be given as a relative path. They are made absolute against
 # the directory this script was started from before any other path is used,
@@ -160,6 +161,9 @@ assemble() {
                         kernel/kernel64.asm|kernel/boot/bootx64.asm)
                                 set -- "$@" "-iK64_SMOKE_TEST = 1" ;;
                 esac
+        fi
+        if [ "${K64_USB_DIAG:-0}" = 1 ] && [ "$src" = kernel/kernel64.asm ]; then
+                set -- "$@" "-iK64_USB_DIAG = 1"
         fi
         echo "build_fasm2.sh: $src -> $out"
         INCLUDE="$fasm2_dir/include" "$host" -e100 \

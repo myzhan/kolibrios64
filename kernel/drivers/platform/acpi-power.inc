@@ -1,7 +1,7 @@
-; Called once after MM has checked the UEFI memory map. No firmware pointers
-; are retained by the syscall path. All accepted registers are System I/O.
+; Called once after MM has checked the UEFI memory map.
 platform_power_init:
         app_enter
+        call    platform_efi_reset_init
         mov     ecx, 'FACP'
         call    acpi_find_table
         jc      .done
@@ -122,6 +122,42 @@ platform_power_init:
         mov     [acpi_pm1_port], bp
 .done:
         app_leave
+        ret
+
+; No SetVirtualAddressMap: runtime code and its dependencies must be
+; covered by the loader's supervisor-only low physical map. Runtime pages
+; are excluded from PMM. Accept an entry only inside runtime code, not RAM
+; advertised as boot services or conventional memory.
+platform_efi_reset_init:
+        mov     r11, [mm_boot_state + MM_BOOT_STATE.bootinfo_phys]
+        test    byte [r11 + K64BOOTINFO.flags], K64BOOTINFO_FLAG_EFI_RESET
+        jz      .out
+        mov     r8, [r11 + K64BOOTINFO.efi_reset_system]
+        mov     rdx, [r11 + K64BOOTINFO.memmap_addr]
+        mov     rcx, [r11 + K64BOOTINFO.memmap_desc_count]
+        mov     r10d, [r11 + K64BOOTINFO.memmap_desc_size]
+        xor     r9d, r9d
+.descriptor:
+        bt      qword [rdx + MM_MEM_DESC.attributes], 63
+        jnc     .next
+        mov     rax, [rdx + MM_MEM_DESC.pages]
+        shl     rax, MM_PAGE_SHIFT     ; span checked by the memory map parser
+        add     rax, [rdx + MM_MEM_DESC.phys_start]
+        mov     r11, K64_IDENTITY_MAP_LIMIT
+        cmp     rax, r11
+        ja      .out
+        cmp     dword [rdx + MM_MEM_DESC.type], MM_EFI_RUNTIME_CODE
+        jne     .next
+        cmp     r8, [rdx + MM_MEM_DESC.phys_start]
+        jb      .next
+        cmp     r8, rax
+        cmovb   r9, r8
+.next:
+        add     rdx, r10
+        dec     ecx
+        jnz     .descriptor
+        mov     [platform_efi_reset_system], r9
+.out:
         ret
 
 ; ECX = table signature. Return RSI and ECX = validated table address and
@@ -276,9 +312,41 @@ acpi_table:
 
 platform_power:
         cmp     rcx, POWER_OFF
-        je      .off
+        je      .try_firmware
         cmp     rcx, POWER_RESTART
         jne     .invalid
+.try_firmware:
+        mov     rax, [platform_efi_reset_system]
+        test    rax, rax
+        jz      .acpi
+        ; UEFI x64 uses the Win64 ABI, including shadow space. Save the
+        ; caller's FPU/SSE state in case the call does not reset the system.
+        sub     rsp, 552
+        mov     [rsp+544], rcx
+        lea     rcx, [platform_efi_reset_message]
+        mov     edx, CPU_PUTS_MAX
+        call    cpu_com1_puts
+        mov     ecx, [rsp+544]
+        fxsave64 [rsp+32]
+        xor     edx, edx              ; EFI_SUCCESS
+        xor     r8d, r8d               ; DataSize = 0
+        xor     r9d, r9d               ; ResetData = NULL
+        cmp     ecx, POWER_OFF
+        mov     ecx, 0                 ; EfiResetCold
+        jne     .reset_system
+        mov     ecx, 2                 ; EfiResetShutdown
+.reset_system:
+        cld
+        call    [platform_efi_reset_system]
+        fxrstor64 [rsp+32]
+        lea     rcx, [platform_efi_return_message]
+        mov     edx, CPU_PUTS_MAX
+        call    cpu_com1_puts
+        mov     rcx, [rsp+544]
+        add     rsp, 552
+.acpi:
+        cmp     rcx, POWER_OFF
+        je      .off
         movzx   edx, word [acpi_reset_port]
         test    edx, edx
         jz      .unavailable
@@ -300,3 +368,6 @@ platform_power:
 .invalid:
         mov     rax, APP_EINVAL
         ret
+
+platform_efi_reset_message  db 'K64-POWER-EFI-RESET', 13, 10, 0
+platform_efi_return_message db 'K64-POWER-EFI-RETURNED', 13, 10, 0

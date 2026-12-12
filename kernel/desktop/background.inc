@@ -5,6 +5,61 @@ BACKGROUND_TILE_OFFSET = BACKGROUND_FRAME_BYTES + BACKGROUND_HEADER_BYTES
 BACKGROUND_BUFFER_BYTES = BACKGROUND_TILE_OFFSET + BACKGROUND_MAX_WIDTH * BACKGROUND_MAX_HEIGHT * 4 + 1
 BACKGROUND_MAGIC = 'KBG1'
 
+; Paint the complete stock source on a near-16:9 GOP Fill/Safe viewport.
+; EAX = 1 on success. Otherwise the caller paints the original crop.
+desktop_wide_wallpaper:
+        xor     eax, eax
+        cmp     byte [video_gpu_online], 0
+        jne     .skip
+        cmp     byte [video_gop_viewport], GOP_VIEW_FIT
+        je      .skip
+        imul    edx, [video_gop_width], 9
+        imul    ecx, [video_gop_height], 16
+        sub     edx, ecx
+        add     edx, 16                 ; include 1366x768 and rounding
+        cmp     edx, 32
+        ja      .skip
+        desktop_enter
+        cld
+        lea     rdi, [video_canvas]
+        lea     r9, [desktop_wide_palette]
+        lea     rsi, [r9+16]
+        lea     r10, [desktop_wide_end]
+        mov     r8d, DESKTOP_SCREEN_W * DESKTOP_SCREEN_H
+.run:
+        cmp     rsi, r10
+        jae     .done
+        lodsd
+        mov     ecx, eax
+        shr     eax, 24
+        cmp     eax, 3
+        ja      .invalid
+        and     ecx, 0xffffff
+        jz      .invalid
+        sub     r8d, ecx
+        jb      .invalid
+        mov     eax, [r9+rax*4]
+        rep     stosd
+        jmp     .run
+.done:
+        xor     eax, eax
+        test    r8d, r8d
+        setz    al
+        jmp     .out
+.invalid:
+        xor     eax, eax
+.out:
+        desktop_leave
+.skip:
+        ret
+
+align 4
+desktop_wide_palette:
+        file 'assets/wallpaper-wide.rle'
+desktop_wide_end:
+assert desktop_wide_end - desktop_wide_palette > 16
+assert (desktop_wide_end - desktop_wide_palette) mod 4 = 0
+
 desktop_background_set:
         desktop_enter
         mov     r14, rcx

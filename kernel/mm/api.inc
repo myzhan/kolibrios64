@@ -339,6 +339,7 @@ end if
 ; UEFI memory map constants needed by the BootInfo parser
 
 MM_EFI_LOADER_DATA         = 2
+MM_EFI_RUNTIME_CODE        = 5
 MM_EFI_CONVENTIONAL_MEMORY = 7
 MM_EFI_DESC_MIN_SIZE       = 40
 MM_MAP_MAX_SIZE            = 0x40000   ; 256 KiB, the contract limit
@@ -372,8 +373,9 @@ MM_BOOTINFO_FLAG_MAP  = 1
 MM_BOOTINFO_FLAG_FRAMEBUFFER = 2
 MM_BOOTINFO_FLAG_RSDP        = 4
 MM_BOOTINFO_FLAG_INITRAMFS   = 8
-MM_BOOTINFO_FLAG_KNOWN       = 0x0F
-MM_BOOTINFO_RESERVED_QWORDS = 8
+MM_BOOTINFO_FLAG_EFI_RESET   = 16
+MM_BOOTINFO_FLAG_KNOWN       = 0x1F
+MM_BOOTINFO_RESERVED_QWORDS = 7
 
 ; GOP pixel formats of the framebuffer handover: RGBX8888, BGRX8888 and
 ; BitMask carry a linear framebuffer, BltOnly does not and is refused.
@@ -383,8 +385,8 @@ MM_GOP_PIXEL_BITMASK      = 2
 MM_GOP_PIXEL_BLT_ONLY     = 3
 MM_GOP_PIXEL_FORMAT_MAX   = MM_GOP_PIXEL_BITMASK
 
-if MM_BOOTINFO_FLAG_KNOWN <> (MM_BOOTINFO_FLAG_MAP or MM_BOOTINFO_FLAG_FRAMEBUFFER or MM_BOOTINFO_FLAG_RSDP or MM_BOOTINFO_FLAG_INITRAMFS)
-        display "known BootInfo flags must cover exactly the four features", 13, 10
+if MM_BOOTINFO_FLAG_KNOWN <> (MM_BOOTINFO_FLAG_MAP or MM_BOOTINFO_FLAG_FRAMEBUFFER or MM_BOOTINFO_FLAG_RSDP or MM_BOOTINFO_FLAG_INITRAMFS or MM_BOOTINFO_FLAG_EFI_RESET)
+        display "known BootInfo flags must match the defined features", 13, 10
         err
 end if
 if MM_GOP_PIXEL_FORMAT_MAX <> 2 | MM_GOP_PIXEL_BLT_ONLY <> 3
@@ -414,7 +416,8 @@ MM_BOOTINFO.gop_pixels_per_line  = 116
 MM_BOOTINFO.rsdp_addr            = 120
 MM_BOOTINFO.initramfs_addr       = 128
 MM_BOOTINFO.initramfs_size       = 136
-MM_BOOTINFO.reserved             = 144
+MM_BOOTINFO.efi_reset_system     = 144
+MM_BOOTINFO.reserved             = 152
 
 if MM_BOOTINFO.reserved + MM_BOOTINFO_RESERVED_QWORDS * 8 <> MM_BOOTINFO_SIZE
         display "private BootInfo copy is not 208 bytes", 13, 10

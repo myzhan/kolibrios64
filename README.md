@@ -31,7 +31,8 @@ volume last until reboot.
 - **Timer** shows system uptime. **Base Converter** converts and shifts 64-bit values.
 - **Shell** runs file and process commands in **Terminal**, with scrollback and child exit status.
 - Apps run together with timer-preempted threads. Drag windows by their title bars and switch between them from the taskbar.
-- On physical hardware, UEFI boot selects an available display mode using the monitor's advertised preference when available. In QEMU, drag the window edge to resize the guest while it runs. The desktop keeps its 4:3 aspect ratio.
+- On physical hardware, UEFI boot selects a display mode using the monitor's advertised preference when available. On GOP displays, press **Ctrl+Alt+F9** to cycle **Fit** (4:3), **Fill** (stretched), and **Safe Area** (5% inset on each edge) without changing the physical resolution or rebooting. QEMU's VirtIO GPU still keeps the 4:3 aspect ratio when you resize its window.
+- On 16:9 GOP displays, **Fill** and **Safe Area** use the complete 16:9 Home wallpaper instead of stretching the old 4:3 crop. To use a custom widescreen wallpaper, open a 16:9 image in **KIV** and press **W** or click **Wall**.
 
 This software is based in part on the work of the Independent JPEG Group.
 

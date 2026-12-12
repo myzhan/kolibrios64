@@ -52,6 +52,16 @@ XHCI_ABSENT        = 0
 XHCI_READY         = 1
 XHCI_FAILED        = 2
 
+XHCI_STAGE_ABSENT  = 0
+XHCI_STAGE_BAR     = 1
+XHCI_STAGE_REGS    = 2
+XHCI_STAGE_HANDOFF = 3
+XHCI_STAGE_RESET   = 4
+XHCI_STAGE_DMA     = 5
+XHCI_STAGE_COMMAND = 6
+XHCI_STAGE_ENUM    = 7
+XHCI_STAGE_READY   = 8
+
 ; Return XHCI_ABSENT, XHCI_READY or XHCI_FAILED. Activate one controller.
 xhci_init:
         input_enter
@@ -69,12 +79,20 @@ xhci_init:
         cmp     eax, XHCI_PCI_CLASS
         jne     .scan
 
+        mov     ecx, ebx
+        call    pci_cfg_read
+        mov     [xhci_host_id], eax
+        mov     eax, ebx
+        shr     eax, 8
+        mov     [xhci_host_bdf], ax
+        mov     byte [xhci_host_stage], XHCI_STAGE_BAR
         call    xhci_map_bar
         test    eax, eax
         jnz     .fail
         mov     r12, XHCI_MMIO_VA
 
         ; Validate each register block before taking ownership.
+        mov     byte [xhci_host_stage], XHCI_STAGE_REGS
         mov     eax, [r12]
         cmp     eax, -1
         je      .restore
@@ -125,9 +143,8 @@ if defined K64_RUNTIME
 else
         mov     dword [rax + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
 end if
+        mov     byte [xhci_host_stage], XHCI_STAGE_HANDOFF
         call    xhci_take_ownership
-        cmp     eax, 1
-        je      .firmware_input
         test    eax, eax
         jnz     .restore
         mov     [xhci_operational], r13
@@ -137,6 +154,10 @@ end if
         or      edx, XHCI_PCI_MEMORY or XHCI_PCI_NO_INTX
         call    pci_cfg_write
 
+        mov     byte [xhci_host_stage], XHCI_STAGE_RESET
+        call    xhci_calibrate_tsc
+        test    eax, eax
+        jnz     .restore
         lea     rcx, [r13 + XHCI_USBSTS]
         mov     edx, XHCI_NOT_READY
         xor     r8d, r8d
@@ -151,6 +172,13 @@ end if
         test    eax, eax
         jnz     .restore
         mov     dword [r13 + XHCI_USBCMD], XHCI_RESET
+        ; Intel xHC can hang if any register is accessed immediately after
+        ; HCRST. Use the boot-calibrated TSC, with no xHC reads in the delay.
+        cmp     word [xhci_host_id], 0x8086
+        jne     .wait_reset
+        mov     ecx, 1
+        call    xhci_delay_ms
+.wait_reset:
         lea     rcx, [r13 + XHCI_USBCMD]
         mov     edx, XHCI_RESET
         xor     r8d, r8d
@@ -167,6 +195,7 @@ end if
         jz      .restore
 
         ; ERSTBA publication can trigger DMA before Run is set.
+        mov     byte [xhci_host_stage], XHCI_STAGE_DMA
         lea     ecx, [rbx + 4]
         mov     edx, [xhci_pci_command]
         or      edx, XHCI_PCI_MEMORY or XHCI_PCI_MASTER or XHCI_PCI_NO_INTX
@@ -184,10 +213,7 @@ end if
         test    eax, eax
         jnz     .stop
 
-        call    xhci_calibrate_tsc
-        test    eax, eax
-        jnz     .stop
-
+        mov     byte [xhci_host_stage], XHCI_STAGE_COMMAND
         xor     ecx, ecx
         xor     edx, edx
         mov     r8d, XHCI_TRB_NOP shl 10
@@ -215,13 +241,22 @@ end if
         test    eax, eax
         jnz     .stop
 
+        ; Probe after legacy USB emulation has stopped. A real PS/2
+        ; keyboard takes precedence; the two pointer sources can coexist.
+        call    input_ps2_probe_once
+        mov     byte [xhci_host_stage], XHCI_STAGE_ENUM
         call    xhci_enumerate
         test    eax, eax
         jnz     .stop
         mov     byte [xhci_online],1
+        mov     byte [xhci_host_stage], XHCI_STAGE_READY
+        mov     eax, [r13 + XHCI_USBSTS]
+        mov     [xhci_host_status], eax
         mov     eax,XHCI_READY
         jmp     .out
 .stop:
+        mov     eax, [r13 + XHCI_USBSTS]
+        mov     [xhci_host_status], eax
         call    usb_bot_abandon_init
         mov     byte [input_usb_devices], 0
         mov     qword [xhci_hub_probe_mask],0
@@ -241,17 +276,14 @@ end if
         jnz     .fail
         call    xhci_free_scratch
         jmp     .fail
-.firmware_input:
-        lea     ecx, [rbx + 4]
-        mov     edx, [xhci_pci_command]
-        call    pci_cfg_write
-        jmp     .absent
 .restore:
         lea     ecx, [rbx + 4]
         mov     edx, [xhci_pci_command]
         ; After ownership, old firmware DMA rings are no longer valid.
         cmp     qword [xhci_operational], 0
         je      .write_command
+        mov     eax, [r13 + XHCI_USBSTS]
+        mov     [xhci_host_status], eax
         and     edx, not XHCI_PCI_MASTER
         or      edx, XHCI_PCI_NO_INTX
 .write_command:
@@ -262,6 +294,9 @@ end if
 .absent:
         mov     eax, XHCI_ABSENT
 .out:
+        mov     r15d, eax
+        call    xhci_report_host
+        mov     eax, r15d
         input_leave
         ret
 
@@ -269,6 +304,7 @@ include 'xhci-pci.inc'
 include 'xhci-rings.inc'
 include 'xhci-enumeration.inc'
 include 'xhci-control.inc'
+include 'xhci-diagnostics.inc'
 include 'xhci-hub.inc'
 include 'xhci-hub-runtime.inc'
 include 'xhci-slots.inc'

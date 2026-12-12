@@ -390,7 +390,7 @@ end if
 
 ; ------------------------------------------------------------------
 ; BootInfo feature flags: the loader copy (boot/bootinfo.inc) and the
-; private MM copy must agree, the known mask covers exactly the four
+; private MM copy must agree, the known mask covers exactly the declared
 ; features, and the GOP format ceiling stays below BltOnly. Pure
 ; constant math, zero bytes emitted.
 ; ------------------------------------------------------------------
@@ -407,11 +407,14 @@ end if
 if K64BOOTINFO_FLAG_INITRAMFS <> MM_BOOTINFO_FLAG_INITRAMFS
         err 'BootInfo INITRAMFS flag disagrees with the MM copy'
 end if
+if K64BOOTINFO_FLAG_EFI_RESET <> MM_BOOTINFO_FLAG_EFI_RESET | K64BOOTINFO.efi_reset_system <> MM_BOOTINFO.efi_reset_system | K64BOOTINFO.reserved <> MM_BOOTINFO.reserved
+        err 'BootInfo EFI reset fields disagree with the MM copy'
+end if
 if K64BOOTINFO_FLAG_KNOWN <> MM_BOOTINFO_FLAG_KNOWN
         err 'BootInfo known flag mask disagrees with the MM copy'
 end if
-if K64BOOTINFO_FLAG_KNOWN <> (K64BOOTINFO_FLAG_MEMORY_MAP or K64BOOTINFO_FLAG_FRAMEBUFFER or K64BOOTINFO_FLAG_RSDP or K64BOOTINFO_FLAG_INITRAMFS)
-        err 'the known flag mask must cover exactly the four features'
+if K64BOOTINFO_FLAG_KNOWN <> (K64BOOTINFO_FLAG_MEMORY_MAP or K64BOOTINFO_FLAG_FRAMEBUFFER or K64BOOTINFO_FLAG_RSDP or K64BOOTINFO_FLAG_INITRAMFS or K64BOOTINFO_FLAG_EFI_RESET)
+        err 'the known flag mask must cover exactly the declared features'
 end if
 if K64BOOTINFO.gop_width <> MM_BOOTINFO.gop_width | K64BOOTINFO.gop_height <> MM_BOOTINFO.gop_height
         err 'GOP geometry offsets disagree with the MM copy'

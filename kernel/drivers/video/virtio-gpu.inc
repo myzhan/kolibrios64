@@ -483,12 +483,13 @@ gpu_set_mode:
 
 ; ECX/EDX = physical output dimensions.
 gpu_render:
-        sub     rsp, 40
+        sub     rsp, 56
         mov     r8, GPU_PIXELS_VA
         mov     r9d, ecx
         mov     dword [rsp+32], VIDEO_FMT_BGRX
+        mov     dword [rsp+40], GOP_VIEW_FIT
         call    video_render_scanout
-        add     rsp, 40
+        add     rsp, 56
         ret
 
 video_gpu_init:

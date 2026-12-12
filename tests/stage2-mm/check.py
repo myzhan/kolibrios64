@@ -108,7 +108,8 @@ BOOTINFO_FLAG_MAP = 0x01
 BOOTINFO_FLAG_FRAMEBUFFER = 0x02
 BOOTINFO_FLAG_RSDP = 0x04
 BOOTINFO_FLAG_INITRAMFS = 0x08
-BOOTINFO_FLAG_KNOWN = 0x0F
+BOOTINFO_FLAG_EFI_RESET = 0x10
+BOOTINFO_FLAG_KNOWN = 0x1F
 GOP_PIXEL_RGBX8888 = 0
 GOP_PIXEL_BGRX8888 = 1
 GOP_PIXEL_BITMASK = 2
@@ -182,7 +183,8 @@ EXPECT_OFFSETS = {
     'MM_BOOTINFO.rsdp_addr': 120,
     'MM_BOOTINFO.initramfs_addr': 128,
     'MM_BOOTINFO.initramfs_size': 136,
-    'MM_BOOTINFO.reserved': 144,
+    'MM_BOOTINFO.efi_reset_system': 144,
+    'MM_BOOTINFO.reserved': 152,
     'MM_MEM_DESC.type': 0,
     'MM_MEM_DESC.phys_start': 8,
     'MM_MEM_DESC.virt_start': 16,
@@ -293,7 +295,8 @@ EXPECT_CONSTANTS = {
     'MM_BOOTINFO_FLAG_FRAMEBUFFER': 0x02,
     'MM_BOOTINFO_FLAG_RSDP': 0x04,
     'MM_BOOTINFO_FLAG_INITRAMFS': 0x08,
-    'MM_BOOTINFO_FLAG_KNOWN': 0x0F,
+    'MM_BOOTINFO_FLAG_EFI_RESET': 0x10,
+    'MM_BOOTINFO_FLAG_KNOWN': 0x1F,
     'MM_GOP_PIXEL_FORMAT_MAX': 2,
     'MM_USER_VA_BASE': 0x100400000,
     'MM_USER_VA_LIMIT': 0x100800000,
@@ -345,7 +348,7 @@ MM_BOOTINFO.memmap_desc_count MM_BOOTINFO.kernel_phys_start
 MM_BOOTINFO.kernel_phys_end MM_BOOTINFO.stack_phys_start
 MM_BOOTINFO.stack_phys_end MM_BOOTINFO.gop_framebuffer_addr
 MM_BOOTINFO.rsdp_addr MM_BOOTINFO.initramfs_addr MM_BOOTINFO.initramfs_size
-MM_BOOTINFO.reserved MM_MEM_DESC.type MM_MEM_DESC.phys_start
+MM_BOOTINFO.efi_reset_system MM_BOOTINFO.reserved MM_MEM_DESC.type MM_MEM_DESC.phys_start
 MM_MEM_DESC.virt_start MM_MEM_DESC.pages MM_MEM_DESC.attributes
 MM_INIT_PARAMS.version MM_INIT_PARAMS.size MM_INIT_PARAMS.bootinfo_va
 MM_INIT_PARAMS.bootinfo_phys MM_INIT_PARAMS.cr3_phys
@@ -377,7 +380,7 @@ kern_pml4 kern_pt
 vmm_map_mmio MM_MMIO_LAPIC_VA MM_MMIO_FLAGS MM_CORE_TEST_SLOT
 mmio_count mmio_table
 MM_BOOTINFO_FLAG_MAP MM_BOOTINFO_FLAG_FRAMEBUFFER MM_BOOTINFO_FLAG_RSDP
-MM_BOOTINFO_FLAG_INITRAMFS MM_BOOTINFO_FLAG_KNOWN MM_GOP_PIXEL_FORMAT_MAX
+MM_BOOTINFO_FLAG_INITRAMFS MM_BOOTINFO_FLAG_EFI_RESET MM_BOOTINFO_FLAG_KNOWN MM_GOP_PIXEL_FORMAT_MAX
 vmm_map_user_page MM_USER_VA_BASE MM_USER_VA_LIMIT MM_USER_VA_SIZE
 MM_USER_CODE_BASE MM_USER_CODE_SIZE MM_USER_DATA_BASE MM_USER_DATA_SIZE
 MM_USER_STACK_SIZE MM_USER_PML4_SLOT MM_USER_PDPT_INDEX MM_USER_TABLE_BUDGET
@@ -844,7 +847,8 @@ def mm_bootmap_build(chk, mem, state, ip):
     if not flags & BOOTINFO_FLAG_MAP:
         return EINVAL
     # features without an implementation must stay explicit zeros
-    if mem.q(b + 120) or mem.q(b + 128) or mem.q(b + 136):
+    if (mem.q(b + 120) or mem.q(b + 128) or mem.q(b + 136)
+            or flags & BOOTINFO_FLAG_EFI_RESET or mem.q(b + 144)):
         return EINVAL
     if not flags & BOOTINFO_FLAG_FRAMEBUFFER:
         features = 0
@@ -867,8 +871,8 @@ def mm_bootmap_build(chk, mem, state, ip):
         # size >= pixels_per_line * height * 4, the 32bpp budget
         if fb_size < pitch * height * 4:
             return EINVAL
-    for i in range(8):
-        if mem.q(b + 144 + i * 8):
+    for i in range(7):
+        if mem.q(b + 152 + i * 8):
             return EINVAL
 
     map_addr, map_size = mem.q(b + 24), mem.q(b + 32)
@@ -970,8 +974,8 @@ def check_fixtures(chk, mem, man):
     chk.start('BootInfo fixtures')
     chk.eq(BOOTINFO_FLAG_KNOWN,
            BOOTINFO_FLAG_MAP | BOOTINFO_FLAG_FRAMEBUFFER
-           | BOOTINFO_FLAG_RSDP | BOOTINFO_FLAG_INITRAMFS,
-           'the known flag mask covers exactly the four features')
+           | BOOTINFO_FLAG_RSDP | BOOTINFO_FLAG_INITRAMFS | BOOTINFO_FLAG_EFI_RESET,
+           'the known flag mask covers exactly the declared features')
     chk.ok(GOP_PIXEL_FORMAT_MAX < GOP_PIXEL_BLT_ONLY,
            'the GOP format ceiling refuses BltOnly')
     count = mem.q(man['fx_count'])
@@ -2991,7 +2995,8 @@ def check_bodies(chk, man, img, org, label):
     # pitch >= width, the format ceiling and the 32bpp size budget.
     body = bodies['mm_bootmap_build'][1]
     for pattern, what in (
-            (b'\x48\xC7\xC2\x0F\x00\x00\x00\x48\xF7\xD2\x48\x85\xD0\x0F\x85',
+            (b'\x48\xC7\xC2' + BOOTINFO_FLAG_KNOWN.to_bytes(4, 'little')
+             + b'\x48\xF7\xD2\x48\x85\xD0\x0F\x85',
              'mov rdx, KNOWN / not / test / jnz refuses unknown flag bits'),
             (b'\x48\xA9\x01\x00\x00\x00',
              'test rax, MEMORY_MAP makes the memory map mandatory'),

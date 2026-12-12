@@ -23,6 +23,7 @@ Usage:
 
 Outputs:
   kernel/desktop/assets/wallpaper.bgrx      # the frozen kernel asset
+  kernel/desktop/assets/wallpaper-wide.rle  # the full 16:9 stock image for GOP
   build/desktop-wallpaper/wallpaper-probes.json
                                             # host probe truth, follows the
                                             # build/user-chip8/ibm-probes.json
@@ -31,6 +32,7 @@ Outputs:
 
 import argparse
 import hashlib
+from itertools import groupby
 import json
 import struct
 import sys
@@ -40,6 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT.parent / "kolibrios" / "data" / "common" / "wallpapers" / "T_Home.png"
 ASSET = ROOT / "kernel" / "desktop" / "assets" / "wallpaper.bgrx"
+WIDE_ASSET = ASSET.with_name("wallpaper-wide.rle")
 OUT = ROOT / "build" / "desktop-wallpaper"
 PROBES_JSON = OUT / "wallpaper-probes.json"
 
@@ -210,6 +213,23 @@ def pack_asset(palette, rows):
     return bytes(out)
 
 
+def pack_wide_asset(palette, rows):
+    """Store the whole source in logical coordinates, with no cropping.
+
+    The GOP 16:9 projection undoes the non-uniform logical sampling. This
+    keeps the stock image aspect ratio without enlarging the canvas or
+    touching the frozen 4:3 asset. Each run stores index:8 | length:24.
+    """
+    out = bytearray()
+    for red, green, blue in palette:
+        out.extend((blue, green, red, 0))
+    columns = [x * SRC_W // CROP_W for x in range(CROP_W)]
+    pixels = (rows[y * SRC_H // CROP_H][x] for y in range(CROP_H) for x in columns)
+    for index, run in groupby(pixels):
+        out.extend(struct.pack('<I', (index << 24) | sum(1 for _ in run)))
+    return bytes(out)
+
+
 def rgb_hex(rgb):
     return "0x%02X%02X%02X" % rgb
 
@@ -252,9 +272,12 @@ def generate():
     palette, rows, asset, truth, js = build_outputs()
     ASSET.parent.mkdir(parents=True, exist_ok=True)
     ASSET.write_bytes(asset)
+    wide = pack_wide_asset(palette, rows)
+    WIDE_ASSET.write_bytes(wide)
     OUT.mkdir(parents=True, exist_ok=True)
     PROBES_JSON.write_text(js)
     print(f"asset  {ASSET.relative_to(ROOT)}  {len(asset)} bytes")
+    print(f"wide   {WIDE_ASSET.relative_to(ROOT)}  {len(wide)} bytes")
     print(f"sha256 {truth['asset_sha256']}")
     print(f"probes {PROBES_JSON.relative_to(ROOT)}")
     for p in truth["probes"]:
@@ -283,6 +306,8 @@ def check():
     # 1. determinism: a fresh recomputation matches the on-disk bytes
     require(ASSET.read_bytes() == asset,
             "on-disk asset is byte-identical to a fresh recomputation")
+    require(WIDE_ASSET.read_bytes() == pack_wide_asset(palette, rows),
+            "wide asset is byte-identical to a fresh recomputation")
     require(PROBES_JSON.read_text() == js,
             "on-disk probe JSON is byte-identical to a fresh recomputation")
 

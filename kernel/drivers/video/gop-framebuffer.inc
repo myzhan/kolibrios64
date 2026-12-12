@@ -247,15 +247,36 @@ video_gop_pump:
 video_gop_present:
         cmp     dword [video_gop_width], 0
         je      .out
-        sub     rsp, 40
+        cmp     byte [video_gop_seeded], 0
+        jne     video_gop_update
+        sub     rsp, 56
         mov     ecx, [video_gop_width]
         mov     edx, [video_gop_height]
         mov     r8, [video_gop_va]
         mov     r9d, [video_gop_pitch]
         mov     eax, [video_gop_format]
         mov     [rsp+32], eax
+        movzx   eax, byte [video_gop_viewport]
+        mov     [rsp+40], eax
         call    video_render_scanout
-        add     rsp, 40
+        call    video_gop_seed
+        add     rsp, 56
 .out:
+        ret
+
+; Desktop-loop action. A one-time full redraw clears the old margins
+; and reseeds the damage map. The physical mode and canvas never change.
+video_gop_cycle_viewport:
+        movzx   eax, byte [video_gop_viewport]
+        inc     eax
+        cmp     eax, GOP_VIEW_SAFE
+        jbe     .apply
+        mov     eax, GOP_VIEW_FIT
+.apply:
+        mov     [video_gop_viewport], al
+        mov     byte [video_gop_seeded], 0
+        mov     byte [app_window_dirty], 1 ; choose the appropriate stock artwork
+        mov     byte [video_gpu_dirty], 1
+        mov     qword [video_gop_next_frame], 0
         ret
 end if

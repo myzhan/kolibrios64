@@ -571,6 +571,21 @@ if defined K64_RUNTIME
 .initramfs_done:
 end if
 
+        mov     rdx, [rdi + MM_BOOTINFO.efi_reset_system]
+if defined K64_RUNTIME
+        test    rax, MM_BOOTINFO_FLAG_EFI_RESET
+        jz      .no_efi_reset
+        test    rdx, rdx
+        jz      .invalid
+        shr     rdx, 32
+.no_efi_reset:
+else
+        test    rax, MM_BOOTINFO_FLAG_EFI_RESET
+        jnz     .invalid
+end if
+        test    rdx, rdx
+        jnz     .invalid
+
         ; the GOP block is conditional on the framebuffer flag
         test    rax, MM_BOOTINFO_FLAG_FRAMEBUFFER
         jnz     .gop_present
