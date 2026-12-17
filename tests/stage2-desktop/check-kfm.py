@@ -11,7 +11,8 @@ from fixture_manifest import fixture_manifest
 
 UI = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 ROOT = UI['ROOT']
-Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
+FAT = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))
+Fat32, Fat32Error = FAT['Fat32'], FAT['Fat32Error']
 CLIENT_X, CLIENT_Y = 112, 156
 LARGE = bytes(range(256)) * 145 + b'last block'
 FIXTURES = {'/AAA/A.TXT': b'alpha', '/AAA/B.TXT': LARGE, '/AAA/FOLDER/DATA.DAT': b'nested',
@@ -72,12 +73,12 @@ def check(art, disk):
     def disk_wait(label, predicate, *, long_names=False):
         end = time.monotonic() + 15
         while time.monotonic() < end:
-            volume = Fat32(disk.read_bytes(), long_names=long_names)
             try:
+                volume = Fat32(disk.read_bytes(), long_names=long_names)
                 if predicate(volume):
                     return
-            except ValueError:
-                pass
+            except (Fat32Error, ValueError):
+                pass  # A batch copy can publish its directory entries separately.
             time.sleep(.15)
         raise ValueError(label)
 
