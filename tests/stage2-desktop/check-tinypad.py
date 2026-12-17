@@ -41,10 +41,20 @@ def check(art, disk):
         see(f'tab {index} {title}', 210 + index * 152, 234, title,
             'e9edf2', '365672' if active else '263b4c')
 
-    title_pixel = 3 * (212 * 1024 + 500)
-    original = runtime['parse_ppm'](runtime['logical_capture'](art, 'tinypad-before.ppm'))[2]
-    wallpaper = original[title_pixel:title_pixel + 3]
+    # The boot marker can precede the final desktop repaint. Check the
+    # actual wallpaper under the title, tab strip and client on every close.
+    base = (desktop['ROOT']/'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    patches = []
+    for x, y in ((500, 212), (204, 234), (392, 338)):
+        for row in range(y, y + 12):
+            pos = 1024 * row + x
+            pixels = b''.join(base[i:i+3][::-1] for i in range(4*pos, 4*(pos+80), 4))
+            patches.append((3 * pos, pixels))
 
+    def restored(rgb):
+        return all(rgb[pos:pos+len(pixels)] == pixels for pos, pixels in patches)
+
+    ui.wait('desktop painted before Tinypad launch', restored)
     ui.click(34, 92)
     ui.click(34, 92)
     see('Tinypad launched', 204, 234, 'Untitled')
@@ -106,7 +116,7 @@ def check(art, disk):
     body('other document still waiting to save', 'beta')
     keys('s')
     path('/tabtwo.txt')
-    ui.wait('Tinypad has closed after saving', lambda rgb: rgb[title_pixel:title_pixel + 3] == wallpaper)
+    ui.wait('Tinypad has closed after saving', restored)
     disk_now = Fat32(disk.read_bytes())
     assert disk_now.read('/TABONE.TXT') == b'alpha'
     assert disk_now.read('/TABTWO.TXT') == b'beta'
@@ -132,7 +142,7 @@ def check(art, disk):
     for setting in (b'auto_braces=1', b'line_nums=1', b'optim_save=1'):
         assert setting in ini, (setting, ini)
     keys('esc')
-    ui.wait('close before reloading options', lambda rgb: rgb[title_pixel:title_pixel+3] == wallpaper)
+    ui.wait('close before reloading options', restored)
     ui.click(34, 92)
     ui.click(34, 92)
     see('restored numbers', 238, 269, '1', 'ade8f4', '263b4c', height=14)

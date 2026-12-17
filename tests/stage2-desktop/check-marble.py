@@ -2,7 +2,6 @@
 """Launch Marble Match 3 via Game Center, solve a move and verify the score."""
 import runpy
 import sys
-import time
 from pathlib import Path
 
 helpers = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
@@ -82,8 +81,30 @@ d.wait('Marble Match 3 title screen',menu,timeout=65,interval=.5)
 d.click(512,548)
 d.move(930,700)
 d.wait('11 by 8 playfield',board)
-time.sleep(2)  # let automatic matches in the starting layout settle
-frame = d.wait('settled board',lambda f:f if board(f) else None)
+# Automatic matches drop cells every four guest frames. Require a complete
+# game-clock second with unchanged cells instead of sleeping on the host.
+def settled_board():
+    previous = clock = None
+    ticks = 0
+
+    def settled(frame):
+        nonlocal previous, clock, ticks
+        if not board(frame):
+            previous = None
+            return None
+        cells = region(frame, 292, 268, 440, 320)
+        timer = region(frame, 466, 172, 96, 32)
+        if cells != previous:
+            ticks = 0
+        elif timer != clock:
+            ticks += 1
+        previous, clock = cells, timer
+        return frame if ticks >= 2 else None
+
+    return settled
+
+
+frame = d.wait('settled board', settled_board())
 score = region(frame,466,204,69,32)
 first,second = move(frame)
 d.click(*center(first))
