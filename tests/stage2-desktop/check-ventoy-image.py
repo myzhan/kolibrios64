@@ -30,7 +30,9 @@ def main():
     assert ramdisk == (ROOT / 'build/fs-v1/disk-desktop.img').read_bytes()
     desktop = Fat32(ramdisk)
     for path, source in [
+        ('/SETTINGS/APP.INI', 'user/settings/app.ini'),
         ('/SETTINGS/ASSOC.INI', 'user/settings/assoc.ini'),
+        ('/SETTINGS/TASKBAR.INI', 'user/settings/taskbar.ini'),
         ('/SETTINGS/LANG.INI', 'user/settings/lang.ini'),
         ('/SETTINGS/KEYMAP.KEY', 'kernel/desktop/assets/classic-keymaps.raw'),
     ]:

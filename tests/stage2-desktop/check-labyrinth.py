@@ -68,12 +68,42 @@ def check(art):
         d.key('down')
     # The northern boundary blocks the next step from this position.
     state('wall collision', 0, px, py - ((py-65536)//sines[900])*sines[900])
-    before = walls(0, px, py - ((py-65536)//sines[900])*sines[900])
-    d.move(590, 310)
-    d.wait('mouse steers', lambda rgb: observe(rgb) not in (before, desktop))
+    py -= ((py-65536)//sines[900])*sines[900]
+    # Each relative packet is consumed exactly once. A second packet
+    # starts from the same center, including after a blocked movement.
+    def motion(dx, dy):
+        helpers['runtime']['monitor'](art, f'mouse_move {dx} {dy}')
+
+    motion(-50, 0)
+    state('relative left', 50, px, py)
+    motion(50, 0)
+    state('relative right', 0, px, py)
+    motion(0, -18)
+    state('double stride', 0, px, py + 2*sines[900])
+    motion(0, -36)
+    state('quadruple stride', 0, px, py + 6*sines[900])
+    motion(0, -52)
+    state('maximum stride', 0, px, py + 14*sines[900])
+    d.key('spc')
+    motion(75, 0)
+    d.key('spc')
+    d.key('left')
+    state('recapture ignores released motion', 50, px, py + 14*sines[900])
+    # Run has keyboard focus. A background game must not consume the
+    # pointer, nor replay the displacement when focus returns.
+    d.key('meta_l-r')
+    text = runpy.run_path(str(Path(__file__).with_name('check-mp3info.py')))['matches']
+    d.wait('foreground dialog', lambda f: any(text(f, x, y, 'Open a program',
+                                                   bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+                                              for x, y in ((214, 252), (342, 372))))
+    motion(70, 0)
+    d.key('esc')
+    state('focus restored', 50, px, py + 14*sines[900])
+    d.key('right')
+    state('no stale motion', 0, px, py + 14*sines[900])
     d.key('esc')
     d.wait('desktop restored', lambda rgb: observe(rgb) == desktop)
-    print('PASS: FREE3D wall projection, textures, movement, collision, mouse steering and exit')
+    print('PASS: FREE3D wall projection, textures, movement, collision, relative steering, focus and exit')
 
 
 if __name__ == '__main__':

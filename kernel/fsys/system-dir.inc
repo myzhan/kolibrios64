@@ -5,6 +5,32 @@ fsys_expand_system_dir:
         lea     rsi,[fsys_path_buf]
         cmp     byte [rsi],'/'
         jne     .qualified
+        cmp     byte [fs_alias_path],0
+        je      .stock
+        inc     rsi
+        lea     rdi,[fs_alias_name+1]
+.alias:
+        cmp     byte [rdi],0
+        je      .delimiter
+        lodsb
+        cmp     al,'A'
+        jb      .compare
+        cmp     al,'Z'
+        ja      .compare
+        or      al,20h
+.compare:
+        scasb
+        je      .alias
+        jmp     .fallback
+.delimiter:
+        lea     rbx,[fs_alias_path]
+        cmp     byte [rsi],0
+        je      .bound
+        cmp     byte [rsi],'/'
+        je      .bound
+.fallback:
+        lea     rsi,[fsys_path_buf]
+.stock:
         mov     al,[rsi+1]
         or      al,20h
         cmp     al,'k'
@@ -38,8 +64,9 @@ fsys_expand_system_dir:
 .expand:
         cmp     byte [fs_system_dir],0
         je      .missing
-        lea     rdi,[fs_aux_path]
         lea     rbx,[fs_system_dir]
+.bound:
+        lea     rdi,[fs_aux_path]
         mov     ecx,FS_PATH_MAX
 .prefix:
         mov     al,[rbx]
@@ -81,7 +108,17 @@ fsys_expand_system_dir:
 ; Validate and canonicalize a real directory before publishing the binding.
 fsys_set_system_dir:
         fsys_enter
-        call    fsys_copy_string
+        call    fsys_prepare_system_dir
+        test    eax,eax
+        jnz     .out
+        call    fsys_publish_system_dir
+.out:
+        fsys_leave
+        ret
+
+fsys_prepare_system_dir:
+        fsys_enter
+        call    fsys_copy_path_input
         test    eax,eax
         jnz     .out
         lea     rcx,[fsys_path_buf]
@@ -134,10 +171,9 @@ fsys_set_system_dir:
         call    fs_stat
         test    eax,eax
         jnz     .out
-        test    byte [fs_aux_stat+8],10h
+        test    byte [fs_aux_stat+8],FS_ATTR_DIRECTORY
         jz      .invalid
-        call    fsys_publish_system_dir
-        jmp     .out
+        xor     eax,eax
 .out:   fsys_leave
         ret
 
@@ -157,6 +193,10 @@ fsys_retire_system_dir:
         cmp     ecx,FS_MAX_VOLUMES
         jae     .out
         lea     eax,[rcx+'0']
+        cmp     byte [fs_alias_path],al
+        jne     .stock
+        mov     byte [fs_alias_path],0
+.stock:
         cmp     byte [fs_system_dir],al
         jne     .out
         mov     byte [fs_system_dir],0
@@ -234,3 +274,125 @@ fsys_poll_system_dir_search:
         jmp     fsys_find_system_dir
 .out:
         ret
+
+; Original 30.3 addDirSeal plus process_replace_file_name. The native
+; service keeps the stock /k binding and one additional named directory.
+; RCX and RDX are user pointers. Only a validated directory publishes
+; fs_alias_path, so failed attempts leave the slot available.
+fsys_bind_directory:
+        fsys_enter
+        cmp     byte [fs_alias_path],0
+        jne     .busy
+        mov     r15,rdx
+        call    fsys_copy_string
+        test    eax,eax
+        jnz     .out
+        lea     rsi,[fsys_path_buf]
+        lea     rdi,[fs_alias_name+1]
+        xor     edx,edx
+.name:
+        lodsb
+        test    al,al
+        jz      .finish
+        cmp     edx,DIRECTORY_ALIAS_MAX
+        jae     .invalid
+        cmp     al,128
+        jae     .store
+        cmp     al,'-'
+        je      .store
+        cmp     al,'_'
+        je      .store
+        cmp     al,'0'
+        jb      .invalid
+        cmp     al,'9'
+        jbe     .store
+        or      al,20h
+        cmp     al,'a'
+        jb      .invalid
+        cmp     al,'z'
+        ja      .invalid
+.store:
+        stosb
+        inc     edx
+        jmp     .name
+.finish:
+        test    edx,edx
+        jz      .invalid
+        stosb
+        lea     rcx,[fs_alias_name+1]
+        call    fs_lfn_prepare            ; reject malformed UTF-8
+        test    eax,eax
+        jnz     .out
+        lea     rcx,[fs_alias_name]
+        call    fs_device_prefix          ; including currently absent disks
+        test    eax,eax
+        jnz     .exists
+        lea     rsi,[.reserved]
+.reserve:
+        lea     rdi,[fs_alias_name+1]
+.compare:
+        lodsb
+        scasb
+        jne     .skip
+        test    al,al
+        jnz     .compare
+        jmp     .exists
+.skip:
+        test    al,al
+        jz      .next
+        lodsb
+        jmp     .skip
+.next:
+        cmp     byte [rsi],0
+        jne     .reserve
+        ; Optical, image and temporary volumes have single-digit IDs.
+        lea     rsi,[fs_alias_name+1]
+        mov     eax,[rsi]
+        add     rsi,2
+        cmp     ax,'cd'
+        je      .digit
+        cmp     ax,'sr'
+        je      .digit
+        cmp     ax,'vd'
+        je      .digit
+        and     eax,0xffffff
+        cmp     eax,'tmp'
+        jne     .check
+        inc     rsi
+.digit:
+        cmp     byte [rsi+1],0
+        jne     .check
+        movzx   eax,byte [rsi]
+        sub     eax,'0'
+        cmp     eax,9
+        jbe     .exists
+.check:
+        lea     rcx,[fs_alias_name]
+        lea     rdx,[fs_aux_stat]
+        call    fs_stat                   ; never shadow a file or directory
+        test    eax,eax
+        jz      .exists
+        cmp     eax,FS_ENOENT
+        jne     .out
+        mov     rcx,r15
+        call    fsys_prepare_system_dir
+        test    eax,eax
+        jnz     .out
+        lea     rsi,[fs_aux_path]
+        lea     rdi,[fs_alias_path]
+        mov     ecx,FS_PATH_MAX/8
+        rep     movsq
+        xor     eax,eax
+        jmp     .out
+.invalid:
+        mov     eax,FSYS_EINVAL
+        jmp     .out
+.exists:
+        mov     eax,FS_EEXIST
+        jmp     .out
+.busy:
+        mov     eax,FS_EBUSY
+.out:
+        fsys_leave
+        ret
+.reserved db 'k',0,'kolibrios',0,'sys',0,'programs',0,'settings',0,0

@@ -49,6 +49,8 @@ end if
 include '../drivers/block/virtio-blk-dma.inc'
 
 if defined K64_RUNTIME
+include '../drivers/bus/pci-ecam-state.inc'
+include '../drivers/bus/pci-topology-state.inc'
 include '../drivers/block/ata-pio-state.inc'
 include '../drivers/block/ata-dma-state.inc'
 include '../drivers/block/ahci-state.inc'
@@ -68,6 +70,7 @@ BLK_MEDIUM_BYTES = BLK_MEDIUM_VIRTIO + blk_virtio_state_end - blk_iobase
 blk_media:              db BLK_MEDIA_SLOTS * BLK_MEDIUM_BYTES dup 0
 blk_active_medium:      dd 0
 align 8
+blk_write_serial:       dq BLK_MEDIA_SLOTS dup 0
 tmpdisk_roots:          dq TMPDISK_COUNT dup 0
 virtual at 0
         image_map      dq ?     ; three levels indexed by logical host cluster

@@ -803,19 +803,7 @@ fs_ntfs_fat_time:
         div     rcx
         mov     rcx,11644473600
         sub     rax,rcx
-        jb      .unknown
-        mov     rdx,rax
-        shr     rdx,32
-        cmp     rdx,2
-        jae     .unknown
-        test    eax,eax
-        jns     .convert
-        inc     edx
-.convert:
-        jmp     fs_ext_fat_time
-.unknown:
-        xor     eax,eax
-        ret
+        jmp     fs_unix_fat_time
 
 ; RCX reference, RDX destination, R8 length, R9 offset.
 fs_ntfs_read_file:
@@ -857,6 +845,8 @@ fs_ntfs_read_file:
 NTFS_INDEX_FIND_NAME = 2
 NTFS_INDEX_FIND_INSERT = 3
 NTFS_INDEX_CHECK_EMPTY = 4
+NTFS_INDEX_EDGE = 5
+NTFS_INDEX_EMPTY_SUBTREE = 6
 NTFS_INDEX_MAX_DEPTH = 64
 NTFS_INDEX_PATH_ENTRY = 16
 
@@ -865,12 +855,28 @@ NTFS_INDEX_PATH_ENTRY = 16
 ; registers as exact lookup, plus RCX = index header. For an external
 ; leaf, R11 is the root child entry and the external path is recorded.
 fs_ntfs_find_index_insert:
+        xor     edx,edx
+; RDX may identify the source of a rename. Search the staged directory,
+; including any separator or child pointers changed by the removal.
+fs_ntfs_find_rename_insert:
         mov     r9d,NTFS_INDEX_FIND_INSERT
         jmp     fs_ntfs_next
 
 ; RCX = directory reference. Verify the chain of terminal child keys.
 fs_ntfs_check_empty_index:
         mov     r9d,NTFS_INDEX_CHECK_EMPTY
+        jmp     fs_ntfs_next
+
+; RCX directory, RDX first child VCN, R8D zero for first or one for last.
+; Return the edge leaf's key and container as in exact-name lookup.
+fs_ntfs_find_index_edge:
+        mov     r9d,NTFS_INDEX_EDGE
+        jmp     fs_ntfs_next
+
+; RCX directory, RDX child VCN. Return the count of reclaimable slots
+; in fs_ntfs_empty_slots if every node has only its terminal entry.
+fs_ntfs_check_empty_subtree:
+        mov     r9d,NTFS_INDEX_EMPTY_SUBTREE
         jmp     fs_ntfs_next
 
 ; RCX directory reference, RDX checked FILE_NAME value, R8 file reference.
@@ -883,17 +889,32 @@ fs_ntfs_next:
         mov     r12,rcx
         mov     r13,r8
         mov     [rsp+68],r9d
+        mov     byte [rsp+76],0      ; consult pending index changes
+        mov     byte [rsp+77],0      ; filter separately published bitmap slots
+        cmp     r9d,NTFS_INDEX_EDGE
+        je      .prepare_edge
+        cmp     r9d,NTFS_INDEX_EMPTY_SUBTREE
+        je      .prepare_edge
         cmp     r9d,NTFS_INDEX_FIND_INSERT
         je      .prepare_insert
         cmp     r9d,NTFS_INDEX_CHECK_EMPTY
         je      .prepare_empty
         cmp     r9d,NTFS_INDEX_FIND_NAME
         jne     .directory
+        mov     byte [rsp+76],1
         mov     [rsp+80],rdx
         mov     [rsp+88],r8
         xor     r13d,r13d
         jmp     .directory
+.prepare_edge:
+        mov     byte [rsp+76],1
+        mov     [rsp+88],r8d            ; rightmost when nonzero
+        mov     [rsp+128],rdx          ; initial child VCN
+        jmp     .prepare_empty
 .prepare_insert:
+        mov     [rsp+80],rdx           ; optional source FILE reference
+        test    rdx,rdx
+        setnz   byte [rsp+76]
         mov     [rsp+88],r8d            ; name length
         mov     qword [rsp+128],0      ; selected child entry in the root
         mov     dword [fs_ntfs_insert_ancestors],0
@@ -929,6 +950,28 @@ fs_ntfs_next:
         cmp     rdx,rax
         cmovae  rcx,rax
         mov     [rsp+104],rcx         ; buffer holding its owner record
+        cmp     byte [rsp+76],0
+        je      .root_info
+        mov     rbx,rdx               ; the staged root keeps its attribute offset
+        mov     rcx,[rsp+96]
+        xor     edx,edx
+        call    fs_ntfs_find_planned_index
+        mov     rdx,rbx
+        test    rax,rax
+        jz      .root_info
+        mov     rcx,rax
+        xor     edx,edx
+        mov     r8,[rsp+104]
+        call    fs_ntfs_transfer_index_buffer
+        test    eax,eax
+        jnz     .out
+        mov     rdx,rbx
+.root_info:
+        cmp     dword [rsp+68],NTFS_INDEX_FIND_INSERT
+        jne     .decode_root
+        mov     ax,[rdx+14]
+        mov     [fs_ntfs_insert_root_instance],ax
+.decode_root:
         mov     rcx,rdx
         call    fs_ntfs_attr_info
         test    eax,eax
@@ -952,6 +995,10 @@ fs_ntfs_next:
         mov     qword [rsp+56],0
         test    byte [r8+12],1
         jnz     .load_index_allocation
+        cmp     dword [rsp+68],NTFS_INDEX_EDGE
+        je      .invalid
+        cmp     dword [rsp+68],NTFS_INDEX_EMPTY_SUBTREE
+        je      .invalid
         cmp     dword [rsp+68],NTFS_INDEX_CHECK_EMPTY
         jne     .select_block
 .load_index_allocation:
@@ -969,6 +1016,15 @@ fs_ntfs_next:
         cmp     qword [rdx+16],0
         jne     .unsupported
         mov     [rsp+48],rdx
+        cmp     dword [rsp+68],NTFS_INDEX_FIND_INSERT
+        jne     .allocation_length
+        mov     rax,r12
+        cmp     dword [fs_ntfs_list_bytes],0
+        cmovne  rax,[fs_ntfs_selected_ref]
+        mov     [fs_ntfs_insert_alloc_owner],rax
+        mov     ax,[rdx+14]
+        mov     [fs_ntfs_insert_alloc_instance],ax
+.allocation_length:
         mov     rax,[rdx+48]
         xor     edx,edx
         mov     ecx,[fs_ntfs_index_bytes]
@@ -987,8 +1043,32 @@ fs_ntfs_next:
         test    rdx,rdx
         jz      .invalid
         mov     [rsp+56],rdx
-        jmp     .select_block
+        mov     rax,r12
+        cmp     dword [fs_ntfs_list_bytes],0
+        cmovne  rax,[fs_ntfs_selected_ref]
+        cmp     dword [rsp+68],1
+        ja      .bitmap_owner
+        cmp     rax,[rsp+96]
+        setne   byte [rsp+77]
+.bitmap_owner:
+        cmp     dword [rsp+68],NTFS_INDEX_FIND_INSERT
+        jne     .after_bitmap
+        mov     [fs_ntfs_insert_bitmap_owner],rax
+        mov     ax,[rdx+14]
+        mov     [fs_ntfs_insert_bitmap_instance],ax
+.after_bitmap:
+        cmp     dword [rsp+68],NTFS_INDEX_EDGE
+        je      .start_child
+        cmp     dword [rsp+68],NTFS_INDEX_EMPTY_SUBTREE
+        jne     .select_block
+.start_child:
+        mov     rax,[rsp+128]
+        jmp     .select_child_vcn
 .no_index_allocation:
+        cmp     dword [rsp+68],NTFS_INDEX_EDGE
+        je      .invalid
+        cmp     dword [rsp+68],NTFS_INDEX_EMPTY_SUBTREE
+        je      .invalid
         mov     rax,[rsp+32]
         test    byte [rax+12],1
         jnz     .invalid
@@ -1030,50 +1110,65 @@ fs_ntfs_next:
         je      .invalid              ; a tree child must be allocated
         cmp     dword [rsp+68],NTFS_INDEX_CHECK_EMPTY
         je      .invalid
+        cmp     dword [rsp+68],NTFS_INDEX_EDGE
+        je      .invalid
+        cmp     dword [rsp+68],NTFS_INDEX_EMPTY_SUBTREE
+        je      .invalid
         jmp     .next_block
 .read_index:
         mov     rbx,r13
         shr     rbx,32
-        dec     rbx
-        mov     r8d,[fs_ntfs_index_bytes]
-        imul    rbx,r8
-        mov     r9,rbx
+        dec     ebx
+        cmp     byte [rsp+77],0
+        je      .read_live
+        mov     eax,ebx
+        and     eax,-64
+        cmp     r12,[fs_ntfs_live_dir]
+        jne     .live_window
+        cmp     eax,[fs_ntfs_live_window]
+        je      .test_live
+.live_window:
+        mov     rcx,[rsp+32]
+        mov     rdx,[rsp+40]
+        mov     r8,[rsp+48]
+        mov     r9d,[rsp+64]
+        mov     r10d,eax
+        call    fs_ntfs_index_live_window
+        test    eax,eax
+        jnz     .out
+        mov     eax,ebx
+        and     eax,-64
+        mov     [fs_ntfs_live_window],eax
+        mov     [fs_ntfs_live_mask],rdx
+        mov     [fs_ntfs_live_dir],r12
+.test_live:
+        mov     eax,ebx
+        and     eax,63
+        bt      qword [fs_ntfs_live_mask],rax
+        jnc     .next_block
+.read_live:
         mov     rcx,[rsp+48]
-        lea     rdx,[fs_ntfs_index]
-        xor     r10d,r10d
-        cmp     dword [fs_ntfs_list_bytes],0
-        mov     eax,NTFS_INDEX_ALLOCATION or NTFS_INDEX_NAME
-        cmovne  r10d,eax
-        call    fs_ntfs_attr_read_listed
+        mov     edx,ebx
+        lea     r8,[fs_ntfs_index]
+        call    fs_ntfs_read_index_node
         test    eax,eax
         jnz     .out
-        lea     rcx,[fs_ntfs_index]
-        cmp     dword [rcx],'INDX'
-        jne     .invalid
-        ; The fixup array must fit between the node header and its keys.
-        movzx   eax,word [rcx+4]
-        cmp     eax,40
-        jb      .invalid
-        movzx   edx,word [rcx+6]
-        lea     eax,[rax+rdx*2-24]
-        cmp     [rcx+24],eax
-        jb      .invalid
-        mov     edx,[fs_ntfs_index_bytes]
-        call    fs_ntfs_fixup
+        cmp     byte [rsp+76],0
+        je      .index_header
+        mov     rcx,r12
+        mov     rdx,r13
+        shr     rdx,32
+        call    fs_ntfs_find_planned_index
+        test    rax,rax
+        jz      .index_header
+        mov     rcx,rax
+        xor     edx,edx
+        lea     r8,[fs_ntfs_index]
+        call    fs_ntfs_transfer_index_buffer
         test    eax,eax
         jnz     .out
+.index_header:
         mov     edx,[fs_ntfs_index_bytes]
-        mov     ecx,[fs_ntfs_cluster_shift]
-        add     ecx,9
-        mov     eax,1
-        shl     eax,cl
-        cmp     eax,edx
-        jbe     .vcn
-        mov     ecx,9
-.vcn:
-        shr     rbx,cl
-        cmp     rbx,[fs_ntfs_index+16]
-        jne     .invalid
         lea     rbp,[fs_ntfs_index+24]
         sub     edx,24
 .header:
@@ -1119,6 +1214,10 @@ fs_ntfs_next:
         je      .insert_end
         cmp     dword [rsp+68],NTFS_INDEX_CHECK_EMPTY
         je      .insert_end
+        cmp     dword [rsp+68],NTFS_INDEX_EDGE
+        je      .insert_end
+        cmp     dword [rsp+68],NTFS_INDEX_EMPTY_SUBTREE
+        je      .insert_end
         jmp     .next_block
 .entry_name:
         movzx   edx,word [rsi+10]
@@ -1141,6 +1240,10 @@ fs_ntfs_next:
         ja      .invalid
         cmp     dword [rsp+68],NTFS_INDEX_CHECK_EMPTY
         je      .nonempty
+        cmp     dword [rsp+68],NTFS_INDEX_EMPTY_SUBTREE
+        je      .nonempty
+        cmp     dword [rsp+68],NTFS_INDEX_EDGE
+        je      .edge_key
         cmp     dword [rsp+68],NTFS_INDEX_FIND_INSERT
         je      .insert_key
         cmp     dword [rsp+68],NTFS_INDEX_FIND_NAME
@@ -1192,15 +1295,36 @@ fs_ntfs_next:
         mov     edx,[rsp+88]
         call    fs_ntfs_create_collate
         test    eax,eax
-        jz      .exists
+        jz      .insert_equal
         jg      .insert_lower_key
+.insert_candidate:
         cmp     qword [rsp+120],0
         jne     .entry
         mov     [rsp+120],rsi
         jmp     .entry
+.insert_equal:
+        test    byte [rsi+12],1
+        jnz     .exists
+        mov     rax,[rsp+80]
+        test    rax,rax
+        jz      .exists
+        cmp     [rsi],rax
+        je      .insert_candidate
+        jmp     .exists
 .insert_lower_key:
         cmp     qword [rsp+120],0      ; reject a reversed search boundary
         jne     .invalid
+        jmp     .entry
+.edge_key:
+        mov     al,[rsi+12]
+        cmp     al,[rbp+12]
+        jne     .invalid
+        cmp     dword [rsp+88],0
+        jne     .remember_edge
+        cmp     qword [rsp+120],0
+        jne     .entry
+.remember_edge:
+        mov     [rsp+120],rsi
         jmp     .entry
 .insert_end:
         cmp     r14,r15
@@ -1216,6 +1340,10 @@ fs_ntfs_next:
         jne     .invalid
         cmp     dword [rsp+68],NTFS_INDEX_CHECK_EMPTY
         je      .empty_node
+        cmp     dword [rsp+68],NTFS_INDEX_EDGE
+        je      .edge_node
+        cmp     dword [rsp+68],NTFS_INDEX_EMPTY_SUBTREE
+        je      .empty_subtree_node
         mov     rdx,[rsp+120]
         test    rdx,rdx
         cmovz   rdx,rsi
@@ -1251,9 +1379,44 @@ fs_ntfs_next:
         cmp     dword [rsp+112],NTFS_INDEX_MAX_DEPTH
         ja      .invalid
         mov     rdx,rsi
+        jmp     .insert_child
+.empty_subtree_node:
+        mov     ecx,[rsp+112]
+        cmp     ecx,NTFS_INDEX_MAX_DEPTH
+        jae     .invalid
+        mov     rax,r13
+        shr     rax,32
+        dec     eax
+        mov     [fs_ntfs_empty_slots+rcx*4],eax
+        inc     ecx
+        mov     [rsp+112],ecx
+        mov     rdx,rsi
+        test    byte [rbp+12],1
+        jnz     .insert_child
+        mov     edx,ecx
+        xor     eax,eax
+        jmp     .out
+.edge_node:
+        mov     rdx,[rsp+120]
+        test    byte [rbp+12],1
+        jz      .edge_leaf
+        inc     dword [rsp+112]
+        cmp     dword [rsp+112],NTFS_INDEX_MAX_DEPTH
+        jae     .invalid
+        test    rdx,rdx
+        cmovz   rdx,rsi
+        cmp     dword [rsp+88],0
+        cmovne  rdx,rsi
+        jmp     .insert_child
+.edge_leaf:
+        test    rdx,rdx
+        jz      .end
+        add     rdx,16
+        jmp     .find_allocated
 .insert_child:
         movzx   eax,word [rdx+8]
         mov     rax,[rdx+rax-8]       ; VCN from the selected child pointer
+.select_child_vcn:
         mov     ecx,[fs_ntfs_cluster_shift]
         add     ecx,9
         mov     edx,[fs_ntfs_index_bytes]
@@ -1338,6 +1501,11 @@ fs_ntfs_next:
         shr     rax,32
         jz      .find_root
         mov     r11,[rsp+128]
+        mov     [fs_ntfs_insert_dir_owner],r12
+        mov     rax,[rsp+104]
+        mov     [fs_ntfs_insert_root_buffer],rax
+        mov     rax,[rsp+96]
+        mov     [fs_ntfs_insert_root_owner],rax
         mov     eax,[rsp+112]
         dec     eax
         mov     [fs_ntfs_insert_ancestors],eax
@@ -1398,6 +1566,167 @@ fs_ntfs_next:
 .out:
         mov     r8,r13
         add     rsp,96
+        fs_leave
+        ret
+
+; RCX allocation, EDX zero-based stream slot, R8 buffer. Validate and
+; deprotect one INDX record from either a local or listed extent.
+fs_ntfs_read_index_node:
+        fs_enter
+        mov     ebx,edx
+        mov     rsi,r8
+        mov     r8d,[fs_ntfs_index_bytes]
+        imul    rbx,r8
+        mov     r9,rbx
+        mov     rdx,rsi
+        xor     r10d,r10d
+        cmp     dword [fs_ntfs_list_bytes],0
+        mov     eax,NTFS_INDEX_ALLOCATION or NTFS_INDEX_NAME
+        cmovne  r10d,eax
+        call    fs_ntfs_attr_read_listed
+        test    eax,eax
+        jnz     .out
+        cmp     dword [rsi],'INDX'
+        jne     .invalid
+        movzx   eax,word [rsi+4]
+        cmp     eax,40
+        jb      .invalid
+        movzx   edx,word [rsi+6]
+        lea     eax,[rax+rdx*2-24]
+        cmp     [rsi+24],eax
+        jb      .invalid
+        mov     rcx,rsi
+        mov     edx,[fs_ntfs_index_bytes]
+        call    fs_ntfs_fixup
+        test    eax,eax
+        jnz     .out
+        call    fs_ntfs_split_vcn_unit
+        shr     rbx,cl
+        cmp     rbx,[rsi+16]
+        jne     .invalid
+        xor     eax,eax
+        jmp     .out
+.invalid:
+        mov     eax,FS_EIO
+.out:
+        fs_leave
+        ret
+
+; A bitmap published independently of its root can briefly include the
+; old path and its replacement. The root determines which slots are live.
+; RCX root header, RDX available bytes, R8 allocation, R9D total slots,
+; R10D first slot in a 64-slot window. Return the reachable mask in RDX.
+fs_ntfs_index_live_window:
+        fs_enter
+        sub     rsp,32+8*NTFS_INDEX_MAX_DEPTH
+        mov     r12,rcx
+        mov     r13,r8
+        mov     r14d,r9d
+        mov     [rsp+32],rdx        ; bounds of the resident node
+        mov     [rsp+40],r10d       ; window start
+        mov     [rsp+44],r9d        ; remaining visit budget
+        mov     qword [rsp+48],0    ; mask
+        xor     r15d,r15d
+        mov     qword [rsp+64],0    ; frame: one-based slot, next key offset
+.load:
+        mov     eax,[rsp+64+r15*8]
+        cmp     dword [rsp+68+r15*8],-1
+        je      .pop
+        test    eax,eax
+        jz      .root
+        mov     rcx,r13
+        lea     edx,[eax-1]
+        lea     r8,[fs_ntfs_live_node]
+        call    fs_ntfs_read_index_node
+        test    eax,eax
+        jnz     .out
+        lea     rbx,[fs_ntfs_live_node+24]
+        mov     edx,[fs_ntfs_index_bytes]
+        sub     edx,24
+        jmp     .node
+.root:
+        mov     rbx,r12
+        mov     rdx,[rsp+32]
+.node:
+        test    byte [rbx+12],0xfe
+        jnz     .invalid
+        mov     eax,[rbx+8]
+        cmp     rax,rdx
+        ja      .invalid
+        mov     edx,[rbx+4]
+        cmp     edx,eax
+        ja      .invalid
+        mov     eax,[rbx]
+        cmp     eax,16
+        jb      .invalid
+        test    eax,7
+        jnz     .invalid
+        test    byte [rbx+12],1
+        jz      .pop
+        mov     ecx,[rsp+68+r15*8]
+        test    ecx,ecx
+        cmovz   ecx,eax
+        lea     rax,[rcx+24]
+        cmp     rax,rdx
+        ja      .invalid
+        lea     rsi,[rbx+rcx]
+        movzx   edi,word [rsi+8]
+        cmp     edi,24
+        jb      .invalid
+        test    edi,7
+        jnz     .invalid
+        add     rcx,rdi
+        cmp     rcx,rdx
+        ja      .invalid
+        cmp     word [rsi+12],1
+        je      .child
+        cmp     word [rsi+12],3
+        jne     .invalid
+        cmp     rcx,rdx
+        jne     .invalid
+        cmp     edi,24
+        jne     .invalid
+        mov     ecx,-1
+.child:
+        mov     [rsp+68+r15*8],ecx
+        mov     rax,[rsi+rdi-8]
+        call    fs_ntfs_split_vcn_unit
+        mov     edx,[fs_ntfs_index_bytes]
+        bsf     edx,edx
+        sub     edx,ecx
+        mov     ecx,edx
+        mov     edx,1
+        shl     edx,cl
+        dec     edx
+        test    rax,rdx
+        jnz     .invalid
+        shr     rax,cl
+        cmp     rax,r14
+        jae     .invalid
+        sub     dword [rsp+44],1
+        jc      .invalid
+        mov     edx,eax
+        sub     edx,[rsp+40]
+        cmp     edx,64
+        jae     .descend
+        bts     qword [rsp+48],rdx
+.descend:
+        inc     r15d
+        cmp     r15d,NTFS_INDEX_MAX_DEPTH
+        jae     .invalid
+        inc     eax
+        mov     [rsp+64+r15*8],rax   ; upper dword starts the child at its first key
+        jmp     .load
+.pop:
+        sub     r15d,1
+        jnc     .load
+        mov     rdx,[rsp+48]
+        xor     eax,eax
+        jmp     .out
+.invalid:
+        mov     eax,FS_EIO
+.out:
+        add     rsp,32+8*NTFS_INDEX_MAX_DEPTH
         fs_leave
         ret
 

@@ -2,3 +2,4 @@
 # Quote paths and arguments that contain spaces. Use "" for no argument.
 # Delay is in centiseconds. A negative delay waits for the program to exit.
 # /PROGRAMS/EXAMPLE.BIN "" 0
+/SYS/ESKIN "" 0

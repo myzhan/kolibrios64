@@ -10,15 +10,13 @@ include '../common/screen.inc'
 include '../common/events.inc'
 include '../common/window.inc'
 
-WIDTH = 1024
-HEIGHT = 768
-ROWS = 64
-SEGMENTS = ((HEIGHT * 15 / 16) / 360) * 360 - 10
 HUE_INDICES = 1
 
 virtual at 0x100600000
-bitmap rw WIDTH * HEIGHT
-upload rd WIDTH * ROWS
+frame rq 1
+frame_w rd 1
+frame_h rd 1
+upload rd 65536
 palette rd 361
 x rd 1
 y rd 1
@@ -34,20 +32,27 @@ start:
         cmp     dword [rdi], '@ss'
         sete    byte [saver]
         call    saver_arm
-        mov     edi, SYSTEM_SCREEN_INFO
-        mov     eax, SYS_SYSTEM
-        syscall
-        cmp     eax, WIDTH or (HEIGHT shl 16)
-        jne     quit
-        mov     esi, FULLSCREEN_ACQUIRE
-        call    fullscreen
-        test    eax, eax
-        jnz     quit
+        call    acquire_lines
         fninit
-        mov     dword [x], 512.0
-        mov     dword [y], 384.0
+        mov     eax, [frame_w]
+        shr     eax, 1
+        mov     [x], eax
+        fild    dword [x]
+        fstp    dword [x]
+        mov     eax, [frame_h]
+        shr     eax, 1
+        mov     [y], eax
+        fild    dword [y]
+        fstp    dword [y]
         mov     dword [distance], 5.0
-        mov     ebp, SEGMENTS
+        ; Original turtle completes floor(15*h/16/360) turns minus 10 steps.
+        imul    eax, [frame_h], 15
+        shr     eax, 4
+        xor     edx, edx
+        mov     ecx, 360
+        div     ecx
+        imul    ebp, eax, 360
+        sub     ebp, 10
         mov     r11d, 1
 .trace:
         fld     dword [x]
@@ -70,7 +75,7 @@ start:
         mov     ecx, [upload + 4]
         mov     eax, [upload + 8]
         mov     edx, [upload + 12]
-        call    line
+        call    trace_line
         fldpi
         fmul    dword [turn]
         fdiv    dword [degrees]
@@ -102,7 +107,7 @@ start:
 .color_done:
         dec     ebp
         jnz     .colors
-        add     dword [phase], SEGMENTS mod 360
+        add     dword [phase], 360 - 10
         cmp     dword [phase], 360
         jb      .present
         sub     dword [phase], 360
@@ -126,6 +131,64 @@ start:
         test    edx, 0x80
         jnz     .paint
         jmp     quit
+
+; Portrait screens may cut through a segment. Keep the same integer error
+; progression as line, but skip each sample outside the visible rectangle.
+trace_line:
+        cmp     ebx, [frame_w]
+        jae     .clip
+        cmp     eax, [frame_w]
+        jae     .clip
+        cmp     ecx, [frame_h]
+        jae     .clip
+        cmp     edx, [frame_h]
+        jb      line
+.clip:
+        mov     r8d, 1
+        mov     r9d, 1
+        sub     eax, ebx
+        jns     .positive_x
+        neg     eax
+        neg     r8d
+.positive_x:
+        sub     edx, ecx
+        jns     .positive_y
+        neg     edx
+        neg     r9d
+.positive_y:
+        xor     r12d, r12d
+        xor     r13d, r13d
+        cmp     eax, edx
+        jae     .major
+        xchg    eax, edx
+        xchg    r8d, r12d
+        xchg    r9d, r13d
+.major:
+        mov     esi, eax
+        shr     esi, 1
+        lea     r10d, [rax + 1]
+        mov     rdi, [frame]
+.plot:
+        cmp     ebx, [frame_w]
+        jae     .skip
+        cmp     ecx, [frame_h]
+        jae     .skip
+        mov     r14d, [frame_w]
+        imul    r14d, ecx
+        add     r14d, ebx
+        mov     [rdi + r14*2], r11w
+.skip:
+        add     ebx, r8d
+        add     ecx, r13d
+        sub     esi, edx
+        jns     .next
+        add     esi, eax
+        add     ebx, r12d
+        add     ecx, r9d
+.next:
+        dec     r10d
+        jnz     .plot
+        ret
 
 include '../common/fullscreen-lines.inc'
 turn dd 72.5

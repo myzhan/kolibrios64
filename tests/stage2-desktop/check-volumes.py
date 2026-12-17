@@ -101,6 +101,8 @@ def check(art, disk, near_full_move=False):
                           volume[7 * SECTOR_BYTES:8 * SECTOR_BYTES])
                          for volume in originals)
     before_target = Fat32(originals[1]) if near_full_move else None
+    if not near_full_move:
+        original_clusters = [native['allocated'](Fat32(data)) for data in originals]
     original = Fat32(originals[0])
     start = original.root_start
     entry = next(original.data[i:i + 32] for i in range(start, start + original.bps, 32)
@@ -149,8 +151,10 @@ def check(art, disk, near_full_move=False):
     def volumes():
         return tuple(Fat32(partition) for partition in read_partitions(disk)[1])
 
-    click(517, 387, 34, 25)
-    click(34, 25, 34, 25)
+    x, y = 517, 387
+    for tx, ty in runtime['FILES_CLICKS']:
+        click(x, y, tx, ty)
+        x, y = tx, ty
     heading('0:/', 'volume-0.ppm')
     keys('down', 'ret', 'down', 'down', 'f9', 'y' if near_full_move else 'v', 'ret')
 
@@ -183,6 +187,10 @@ def check(art, disk, near_full_move=False):
         except OSError:
             pass
         return
+    for volume, initial in zip((first, second), original_clusters):
+        native['check_new_chains'](volume, initial)
+        native['check_mirrors'](volume)
+    print('PASS: suspended directory move and removal respect late pins and release new chains')
     if second.read('/STREAM.TXT') != b'DATADATA' or 'STREAM.TXT' in names:
         raise ValueError('staged writes did not stay on their original volume')
     print('PASS: invalid partition bounds are rejected; descriptor and stream volumes stay independent')
@@ -190,7 +198,9 @@ def check(art, disk, near_full_move=False):
         if first.read('/ROMS/' + name) != second.read('/ROMCOPY/' + name):
             raise ValueError('recursive copy between volumes changed a payload')
     print('PASS: directory copy between volumes preserves both ROM files')
-    if {'K64~0001', 'XFER.TXT'} & names:
+    if second.read('/SMTO.BIN') != b'a' * 16384 + b'b' * 173:
+        raise ValueError('staged cross-volume move changed the block or tail')
+    if {'K64~0001', 'XFER.TXT', 'SMFROM.BIN'} & names:
         raise ValueError('cross-volume move left a source entry')
     if (second.read('/K64~0001/CHILD/K64~0001.TXT') != b'DATA'
             or second.read('/K64~0001.TXT') != b'DATA'):
@@ -217,7 +227,7 @@ def check(art, disk, near_full_move=False):
     keys(*(['down'] * root_names.index('SOURCE.BIN')))
     keys('f5', '1', 'shift-semicolon', 'slash', 'd', 'e', 's', 't',
          'dot', 'b', 'i', 'n', 'ret')
-    click(34, 25, 314, 255)
+    click(*runtime['FILES_CLICKS'][-1], 314, 255)
     heading('1:/', 'volume-1.ppm')
     first, second = volumes()
     if second.read('/DEST.BIN') != PAYLOAD:

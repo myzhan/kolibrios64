@@ -1,6 +1,13 @@
 ; UDP over IPv4, RFC 768. Socket state lives in the kernel and uses the
-; process lifetime. A socket buffers one outgoing and one incoming datagram.
-UDP_SOCKETS = 8
+; process lifetime. Receive depth matches network/socket.inc in the original.
+UDP_RX_LIMIT = 10
+virtual at 0
+        udp_rx_ipv4   dd ?
+        udp_rx_port   dw ?
+        udp_rx_length dw ?
+        udp_rx_data   rb NET_UDP_PAYLOAD
+        UDP_RX_SIZE = $
+end virtual
 UDP_HEADER = 8
 UDP_PSEUDO = 12
 UDP_RESOLVE = 1
@@ -8,40 +15,67 @@ UDP_SEND = 2
 UDP_DEADLINE = 3 * EVENT_TICKS_PER_SECOND
 
 virtual at 0
+        udp_next       dq ?
+        udp_link       dq ?     ; address of the preceding link or list head
         udp_owner      dq ?
         udp_deadline   dq ?
         udp_retry      dq ?
         udp_cache_end  dq ?
+        udp_handle     dd ?     ; zero reserves the process-default endpoint
         udp_port       dw ?
         udp_tx_state   db ?
         udp_tx_error   db ?
-        udp_rx_full    db ?
+        udp_rx_count   db ?
+        udp_rx_head    db ?
         udp_next_mac   rb 6
         align 4
         udp_remote     dd ?
         udp_next_ip    dd ?
-        udp_rx_ipv4    dd ?
         udp_remote_port dw ?
         udp_tx_length  dw ?
-        udp_rx_port    dw ?
-        udp_rx_length  dw ?
         udp_tx_data    rb NET_UDP_PAYLOAD
-        udp_rx_data    rb NET_UDP_PAYLOAD
+        udp_rx_first   rb UDP_RX_SIZE
+        align 8
+        udp_rx_pages   rq UDP_RX_LIMIT/2
         align 8
         UDP_SOCKET_SIZE = $
 end virtual
+
+assert UDP_SOCKET_SIZE <= MM_PAGE_SIZE
+assert 2*UDP_RX_SIZE <= MM_PAGE_SIZE
 
 app_h_udp:
         app_enter
         mov     r12, rcx
         mov     rbp, [app_task_running]
         mov     r15, [r12 + CPU_FRAME_RDI]
+        xor     r11d,r11d
+        cmp     r15d,SYSTEM_NET_DGRAM_OPEN
+        jb      .lookup
+        jne     .handle
+        xor     r13d,r13d
+        jmp     .open
+.handle:
+        mov     r11,[r12+CPU_FRAME_R9]
+        cmp     r15d,SYSTEM_NET_DGRAM_CLOSE
+        cmove   r11,[r12+CPU_FRAME_RSI]
+        mov     eax,r11d
+        cmp     rax,r11
+        jne     .invalid
+        cmp     r15d,SYSTEM_NET_DGRAM_PEEK
+        je      .lookup
+        test    eax,eax
+        jz      .invalid
+        sub     r15d,SYSTEM_NET_DGRAM_OPEN-SYSTEM_NET_UDP_OPEN
+.lookup:
         call    net_udp_lookup
         mov     r13, rax
         cmp     r15d, SYSTEM_NET_UDP_OPEN
         je      .open
         test    r13, r13
         jz      .missing
+        cmp     r15d,SYSTEM_NET_DGRAM_PEEK
+        je      .peek
         cmp     r15d, SYSTEM_NET_UDP_CLOSE
         je      .close
         cmp     r15d, SYSTEM_NET_UDP_RECV
@@ -109,46 +143,80 @@ app_h_udp:
         mov     rbx, [r12 + CPU_FRAME_RSI]
         cmp     rbx, 65535
         ja      .invalid
-        lea     r13, [net_udp_sockets]
-        mov     ecx, UDP_SOCKETS
-.find_free:
-        cmp     qword [r13 + udp_owner], 0
-        je      .choose_port
-        add     r13, UDP_SOCKET_SIZE
-        dec     ecx
-        jnz     .find_free
-        mov     rax, APP_ENOMEM
-        jmp     .out
-.choose_port:
-        test    ebx, ebx
-        jz      .ephemeral
-        call    .port_used
+        test    ebx,ebx
+        jz      .auto
+        bt      qword [net_udp_bound],rbx
         jc      .busy
-        jmp     .publish
+        jmp     .allocate
+.auto:
+        mov     ecx,16384
 .ephemeral:
-        movzx   ebx, word [net_udp_port_next]
+        movzx   ebx,word [net_udp_port_next]
         inc     word [net_udp_port_next]
-        or      word [net_udp_port_next], 0xc000
-        call    .port_used
-        jc      .ephemeral
-.publish:
-        mov     rdi, r13
-        mov     ecx, UDP_SOCKET_SIZE / 8
-        xor     eax, eax
-        rep stosq
-        mov     [r13 + udp_port], bx
-        mov     [r13 + udp_owner], rbp
-        mov     eax, ebx
+        or      word [net_udp_port_next],0xc000
+        bt      qword [net_udp_bound],rbx
+        jnc     .allocate
+        loop    .ephemeral
+        jmp     .busy
+.allocate:
+        call    pmm_alloc_page
+        test    eax,eax
+        jz      .publish
+        mov     rax,APP_ENOMEM
         jmp     .out
+.publish:
+        mov     r13,rdx
+        mov     [r13 + udp_port], bx
+        mov     eax,ebx
+        cmp     r15d,SYSTEM_NET_DGRAM_OPEN
+        jne     .owned
+        ; A re-open, even on the same port, must not revive a stale handle.
+        ; Skip zero and any live value on counter wrap.
+.new_handle:
+        inc     dword [net_udp_handle_next]
+        jz      .new_handle
+        mov     r11d,[net_udp_handle_next]
+        call    net_udp_lookup
+        test    rax,rax
+        jnz     .new_handle
+        mov     [r13+udp_handle],r11d
+        mov     [r12+CPU_FRAME_RDX],rbx
+        mov     eax,r11d
+.owned:
+        mov     [r13 + udp_owner], rbp
+        bts     qword [net_udp_bound],rbx
+        mov     rdx,[net_udp_sockets]
+        mov     [r13+udp_next],rdx
+        test    rdx,rdx
+        jz      .first
+        lea     rcx,[r13+udp_next]
+        mov     [rdx+udp_link],rcx
+.first:
+        lea     rcx,[net_udp_sockets]
+        mov     [r13+udp_link],rcx
+        mov     [net_udp_sockets],r13
+        inc     dword [net_udp_count]
+        jmp     .out
+.peek:
+        xor     eax,eax
+        cmp     byte [r13+udp_rx_count],0
+        je      .out
+        jmp     .packet
 .receive:
-        cmp     byte [r13 + udp_rx_full], 0
+        cmp     byte [r13 + udp_rx_count], 0
         jne     .packet
         cmp     byte [r13 + udp_tx_error], 0
         je      .busy
         mov     byte [r13 + udp_tx_error], 0
         jmp     .unreachable
 .packet:
-        movzx   r14d, word [r13 + udp_rx_length]
+        movzx   eax,byte [r13+udp_rx_head]
+        mov     rbx,r13
+        call    net_udp_rx_slot
+        mov     rbx,rax
+        movzx   r14d, word [rbx + udp_rx_length]
+        cmp     r15d,SYSTEM_NET_DGRAM_PEEK
+        je      .size
         cmp     r14, [r12 + CPU_FRAME_RDX]
         ja      .overflow
         mov     rcx, [r12 + CPU_FRAME_RSI]
@@ -158,20 +226,29 @@ app_h_udp:
         test    eax, eax
         jnz     .signed
         mov     rcx, [r12 + CPU_FRAME_RSI]
-        lea     rdx, [r13 + udp_rx_data]
+        lea     rdx, [rbx + udp_rx_data]
         mov     r8, r14
         call    fsys_copy_to_user
         test    eax, eax
         jnz     .signed
-        mov     byte [r13 + udp_rx_full], 0
-        mov     edx, [r13 + udp_rx_ipv4]
+        ; Keep the head queued until validation and user copy both succeed.
+        dec     byte [r13+udp_rx_count]
+        jz      .empty
+        inc     byte [r13+udp_rx_head]
+        cmp     byte [r13+udp_rx_head],UDP_RX_LIMIT
+        jb      .source
+.empty:
+        mov     byte [r13+udp_rx_head],0
+.source:
+        mov     edx, [rbx + udp_rx_ipv4]
         mov     [r12 + CPU_FRAME_RDX], rdx
-        movzx   edx, word [r13 + udp_rx_port]
+        movzx   edx, word [rbx + udp_rx_port]
         mov     [r12 + CPU_FRAME_R8], rdx
+.size:
         mov     rax, r14
         jmp     .out
 .close:
-        mov     qword [r13 + udp_owner], 0
+        call    net_udp_unlink
         xor     eax, eax
         jmp     .out
 .overflow:
@@ -194,45 +271,112 @@ app_h_udp:
         app_leave
         ret
 
-; CF set if BX is in use.
-.port_used:
-        lea     rax, [net_udp_sockets]
-        mov     edx, UDP_SOCKETS
-.port:
-        cmp     qword [rax + udp_owner], 0
-        je      .port_next
-        cmp     [rax + udp_port], bx
-        je      .taken
-.port_next:
-        add     rax, UDP_SOCKET_SIZE
-        dec     edx
-        jnz     .port
-        clc
+; RBX socket, EAX queue index. The first packet fits in the socket page.
+; Additional pairs share a zeroed page until the endpoint closes.
+net_udp_rx_slot:
+        test    eax,eax
+        jnz     .extra
+        lea     rax,[rbx+udp_rx_first]
         ret
-.taken:
-        stc
+.extra:
+        dec     eax
+        mov     ecx,eax
+        shr     ecx,1
+        and     eax,1
+        imul    eax,UDP_RX_SIZE
+        mov     rdx,[rbx+udp_rx_pages+rcx*8]
+        test    rdx,rdx
+        jnz     .ready
+        push    rax
+        push    rcx
+        sub     rsp,40
+        call    pmm_alloc_page
+        add     rsp,40
+        pop     rcx
+        pop     rax
+        mov     [rbx+udp_rx_pages+rcx*8],rdx
+        test    rdx,rdx
+        jnz     .ready
+        xor     eax,eax
+        ret
+.ready:
+        add     rax,rdx
         ret
 
-; RBP owner, RAX socket or zero. Only volatile registers are changed.
+; RBP owner, R11D handle, RAX socket or zero.
 net_udp_lookup:
-        lea     rax, [net_udp_sockets]
-        mov     ecx, UDP_SOCKETS
+        mov     rax,[net_udp_sockets]
 .loop:
-        cmp     [rax + udp_owner], rbp
+        test    rax,rax
+        jz      .out
+        cmp     [rax+udp_owner],rbp
+        jne     .next
+        cmp     [rax+udp_handle],r11d
         je      .out
-        add     rax, UDP_SOCKET_SIZE
-        dec     ecx
-        jnz     .loop
-        xor     eax, eax
+.next:
+        mov     rax,[rax+udp_next]
+        jmp     .loop
 .out:
+        ret
+
+; R13 socket. Repair the round-robin cursor before returning any pages.
+net_udp_unlink:
+        app_enter
+        movzx   eax,word [r13+udp_port]
+        btr     qword [net_udp_bound],rax
+        dec     dword [net_udp_count]
+        mov     rcx,[r13+udp_link]
+        mov     rdx,[r13+udp_next]
+        mov     [rcx],rdx
+        test    rdx,rdx
+        jz      .cursor
+        mov     [rdx+udp_link],rcx
+.cursor:
+        cmp     [net_udp_cursor],r13
+        jne     .pages
+        mov     [net_udp_cursor],rdx
+.pages:
+        xor     ebx,ebx
+.free:
+        mov     rcx,[r13+udp_rx_pages+rbx*8]
+        test    rcx,rcx
+        jz      .next
+        call    pmm_free_page
+.next:
+        inc     ebx
+        cmp     ebx,UDP_RX_LIMIT/2
+        jb      .free
+        mov     rcx,r13
+        call    pmm_free_page
+        app_leave
+        ret
+
+net_udp_release_all:
+        push    rbp
+        sub     rsp,32
+        xor     ebp,ebp
+        call    net_udp_release
+        add     rsp,32
+        pop     rbp
         ret
 
 net_udp_release:
-        call    net_udp_lookup
-        test    rax, rax
+        app_enter
+        mov     r14,[net_udp_sockets]
+.loop:
+        test    r14,r14
         jz      .out
-        mov     qword [rax + udp_owner], 0
+        mov     r13,r14
+        mov     r14,[r13+udp_next]
+        test    rbp,rbp
+        jz      .release
+        cmp     [r13+udp_owner],rbp
+        jne     .loop
+.release:
+        call    net_udp_unlink
+        jmp     .loop
 .out:
+        app_leave
         ret
 
 ; RSI IPv4 header and ECX IPv4 total bytes. IPv4 has already validated.
@@ -258,33 +402,39 @@ net_udp_receive:
 .dispatch:
         movzx   eax, word [r13 + 2]
         xchg    al, ah
-        lea     rbx, [net_udp_sockets]
-        mov     r15d, UDP_SOCKETS
+        mov     rbx,[net_udp_sockets]
 .find:
-        cmp     qword [rbx + udp_owner], 0
-        je      .next
-        cmp     [rbx + udp_port], ax
+        test    rbx,rbx
+        jz      .out
+        cmp     [rbx+udp_port],ax
         je      .deliver
-.next:
-        add     rbx, UDP_SOCKET_SIZE
-        dec     r15d
-        jnz     .find
-        jmp     .out
+        mov     rbx,[rbx+udp_next]
+        jmp     .find
 .deliver:
-        cmp     byte [rbx + udp_rx_full], 0
-        jne     .out
+        movzx   eax,byte [rbx+udp_rx_count]
+        cmp     eax,UDP_RX_LIMIT
+        jae     .out
+        add     al,[rbx+udp_rx_head]
+        cmp     eax,UDP_RX_LIMIT
+        jb      .tail
+        sub     eax,UDP_RX_LIMIT
+.tail:
+        call    net_udp_rx_slot
+        test    rax,rax
+        jz      .out
+        mov     r15,rax
         mov     eax, [r12 + 12]
-        mov     [rbx + udp_rx_ipv4], eax
+        mov     [r15 + udp_rx_ipv4], eax
         mov     ax, [r13]
         xchg    al, ah
-        mov     [rbx + udp_rx_port], ax
+        mov     [r15 + udp_rx_port], ax
         sub     r14d, UDP_HEADER
-        mov     [rbx + udp_rx_length], r14w
+        mov     [r15 + udp_rx_length], r14w
         mov     ecx, r14d
         lea     rsi, [r13 + UDP_HEADER]
-        lea     rdi, [rbx + udp_rx_data]
+        lea     rdi, [r15 + udp_rx_data]
         rep movsb
-        mov     byte [rbx + udp_rx_full], 1
+        inc     byte [rbx + udp_rx_count]
 .out:
         app_leave
         ret
@@ -294,11 +444,10 @@ net_udp_arp_reply:
         mov     r9, [irq_tick_count]
         add     r9, 30 * EVENT_TICKS_PER_SECOND
         mov     edx, [r12 + 28]
-        lea     rcx, [net_udp_sockets]
-        mov     r8d, UDP_SOCKETS
+        mov     rcx,[net_udp_sockets]
 .next:
-        cmp     qword [rcx + udp_owner], 0
-        je      .advance
+        test    rcx,rcx
+        jz      .done
         cmp     byte [rcx + udp_tx_state], UDP_RESOLVE
         jne     .advance
         cmp     [rcx + udp_next_ip], edx
@@ -310,9 +459,9 @@ net_udp_arp_reply:
         mov     [rcx + udp_cache_end], r9
         mov     byte [rcx + udp_tx_state], UDP_SEND
 .advance:
-        add     rcx, UDP_SOCKET_SIZE
-        dec     r8d
-        jnz     .next
+        mov     rcx,[rcx+udp_next]
+        jmp     .next
+.done:
         ret
 
 net_udp_tick:
@@ -320,15 +469,15 @@ net_udp_tick:
         je      .skip
         app_enter
         mov     r13, [irq_tick_count]
-        mov     r14d, UDP_SOCKETS
+        mov     r14d,[net_udp_count]
+        test    r14d,r14d
+        jz      .out
 .next:
-        mov     eax, [net_udp_cursor]
-        inc     dword [net_udp_cursor]
-        and     dword [net_udp_cursor], UDP_SOCKETS - 1
-        imul    eax, UDP_SOCKET_SIZE
-        lea     r12, [net_udp_sockets + rax]
-        cmp     qword [r12 + udp_owner], 0
-        je      .advance
+        mov     r12,[net_udp_cursor]
+        test    r12,r12
+        cmovz   r12,[net_udp_sockets]
+        mov     rax,[r12+udp_next]
+        mov     [net_udp_cursor],rax
         cmp     byte [r12 + udp_tx_state], 0
         je      .advance
         cmp     r13, [r12 + udp_deadline]

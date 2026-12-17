@@ -145,13 +145,14 @@ const char *kpack_file(const char *input,const char *dest,int decompress) {
 }
 
 extern const char *pick_result(void);
-extern int pick_pending(void);
+extern long picker_pid(void);
 extern void open_file_dialog(void);
 extern void present(int,int);
 extern int click_event(void),key_event(void);
 extern const Byte *glyphs(void);
 static unsigned *const pixels=(unsigned *)0x100600000UL;
-static char fields[3][256],path_in[256],path_out[256];
+enum { PATH=4096 };
+static char fields[3][PATH],path_in[PATH],path_out[PATH];
 static int editing,help;
 static const char *message;
 static unsigned length(const char *s) { unsigned n=0; while(s[n]) ++n; return n; }
@@ -161,15 +162,15 @@ static int copy(char *out,const char *s,unsigned cap) {
 }
 static int join_path(char *out,const char *name) {
     if(!*name) return 0;
-    if(*name=='/') return copy(out,name,256);
+    if(*name=='/' || (name[0] && name[1]==':' && name[2]=='/')) return copy(out,name,PATH);
     unsigned n=length(fields[2]);
-    if(!n || n+length(name)+2>256) return 0;
-    copy(out,fields[2],256);
+    if(!n || n+length(name)+(fields[2][n-1]!='/')>=PATH) return 0;
+    copy(out,fields[2],PATH);
     if(out[n-1]!='/') out[n++]='/';
-    return copy(out+n,name,256-n);
+    return copy(out+n,name,PATH-n);
 }
 static void select_path(const char *s) {
-    if(length(s)>=256) return;
+    if(length(s)>=PATH) return;
     const char *name=s;
     for(const char *p=s;*p;++p) if(*p=='/') name=p+1;
     if(name!=s) {
@@ -177,7 +178,7 @@ static void select_path(const char *s) {
         if(!n) n=1;
         memcpy(fields[2],s,n); fields[2][n]=0;
     }
-    copy(fields[0],name,256); copy(fields[1],name,256);
+    copy(fields[0],name,PATH); copy(fields[1],name,PATH);
 }
 static void box(int x,int y,int w,int h,unsigned color) {
     for(int j=0;j<h;++j) for(int i=0;i<w;++i) pixels[(y+j)*490+x+i]=color;
@@ -224,14 +225,15 @@ static void run(int unpack) {
     message=kpack_file(path_in,path_out,unpack); draw();
 }
 void kpack_main(const char *arg) {
-    copy(fields[2],"/",256); draw();
+    copy(fields[2],"/",PATH); draw();
     if(*arg) { select_path(arg); run(0); }
     for(;;) {
-        if(pick_pending()) {
+        if(picker_pid()) {
             const char *selected=pick_result();
             if(selected) { select_path(selected); draw(); }
         }
-        long events=OS(15,3,pick_pending()?4:-1,0,0);
+        long picker=picker_pid();
+        long events=OS(15,picker?259:3,-1,0,picker);
         if(events&2) {
             int xy=click_event(),x=xy&65535,y=xy>>16;
             if(xy<0 || y<3) continue;
@@ -252,7 +254,7 @@ void kpack_main(const char *arg) {
             else if(scan==0x153) s[0]=0;
             else if(scan==28 || scan==0x3f) run(0);
             else if(scan==0x40) run(1);
-            else if(ch>=32 && ch<127 && n<255) { s[n]=ch; s[n+1]=0; }
+            else if(ch>=32 && ch<127 && n<PATH-1) { s[n]=ch; s[n+1]=0; }
             draw();
         }
     }

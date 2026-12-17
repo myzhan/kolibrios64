@@ -135,6 +135,12 @@ fs_retire_removable_volume:
 .task:
         cmp     byte [rsi + task_status], APP_TASK_LIVE
         jne     .next_task
+        cmp     byte [rsi+task_tree_live],0
+        je      .stream
+        cmp     ebx,[rsi+task_tree_target]
+        jne     .stream
+        mov     byte [rsi+task_tree_lost],1
+.stream:
         lea     rdi, [rsi + task_fs_stream]
         cmp     byte [rdi + FS_STREAM_PATH], 0
         je      .files

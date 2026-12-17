@@ -38,7 +38,9 @@ def check(art):
                     colors.append((0, 0, 0) if px <= x < px+4 and py <= y < py+4 else color)
         return lambda rgb: pixels(rgb, pts) == tuple(colors)
 
-    for mx, my in ((150, 190), (800, 550)):
+    # Signed client positions outside both axes, above only and left only.
+    # (-1, -1) must remain a valid zero-extended 0xffffffff result.
+    for mx, my in ((150, 190), (447, 55), (549, 15), (270, 71), (800, 550)):
         d.move(mx, my)
         d.wait('eyes follow desktop pointer', eyes(mx, my))
     d.click(496, 71)

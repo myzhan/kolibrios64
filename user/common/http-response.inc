@@ -165,6 +165,19 @@ process_line:
         mov     byte [rdi], 0
         jmp     .trailing
 .field:
+if defined HTTP_RESPONSE_CACHE
+        call    cache_field
+end if
+if defined HTTP_SESSION_COOKIES
+        cmp     edx,10
+        jne     .other
+        lea     rdi,[cookie_field]
+        call    field_equals
+        jne     .ok
+        call    cookie_receive
+        jmp     .ok
+.other:
+end if
 if defined HTTP_CAPTURE_CONTENT_TYPE
         cmp     edx,12
         je      .content_type
@@ -222,6 +235,7 @@ end if
         call    field_equals
         jne     .ok
         mov     rsi, r9
+        lea     rdi,[content_name]
         call    read_attachment_name
         jmp     .ok
 if defined HTTP_CAPTURE_CONTENT_TYPE
@@ -331,6 +345,8 @@ end if
         je      .complete
         cmp     dword [status_code], 200
         jae     .final
+        ; An interim response (e.g. 103) cannot supply a final Location.
+        mov     byte [location], 0
         mov     dword [body_state], H_STATUS
         mov     byte [has_length], 0
         mov     byte [chunked], 0
@@ -414,18 +430,7 @@ end if
         mov     dword [body_state], H_CHUNK_DATA
         jmp     .ok
 
-; R8 input field, RDI lowercase literal, EDX length. ZF set on equality.
-field_equals:
-        mov     ecx, edx
-        mov     rsi, r8
-.next:
-        lodsb
-        or      al, 32
-        scasb
-        jne     .out
-        loop    .next
-.out:
-        ret
+include 'http-filename.inc'
 
 length_field db 'content-length'
 transfer_field db 'transfer-encoding'

@@ -16,7 +16,7 @@ YELLOW = bytes.fromhex('fef977')
 BLACK = bytes(3)
 PANEL = bytes.fromhex('182532')
 NUMBER = bytes.fromhex('ade8f4')
-CLOSE_BUTTON = bytes.fromhex('884647')
+CLOSE_BUTTON = bytes.fromhex('d4d4d4')  # inactive Shkvorka, second row
 
 
 def check(art, bin_dir, disk):
@@ -71,6 +71,11 @@ def check(art, bin_dir, disk):
         return all(number(image, y, value)
                    for y, value in zip((137, 161, 227, 251), (*screen, *local)))
 
+    def color(image, rgb):
+        label = '#' + rgb.hex().upper()
+        return (crop(image, 113, 299, 16, 16) == rgb * 256
+                and crop(image, 137, 299, 56, 16) == glyph_line(label, NUMBER, PANEL))
+
     def pid(image):
         return next((value for value in range(16) if number(image, 194, value)), None)
 
@@ -92,6 +97,23 @@ def check(art, bin_dir, disk):
              and pid(image) not in (0, None))
         self_pid = pid(hardware['capture'](art, name='mouse-self-pid.ppm'))
 
+        # Moving the sample across the left frame edge must change its
+        # owner without moving the cursor. Space resumes live tracking.
+        move(100, 131)
+        wait('mouse-own-edge', lambda image: coordinates(image, (100, 131), (0, 31))
+             and pid(image) == self_pid and not number(image, 275, 0) and color(image, PANEL))
+        send('sendkey left 30')
+        wait('inspect-desktop', lambda image: coordinates(image, (99, 131), (99, 131))
+             and pid(image) == 0 and number(image, 275, 0)
+             and color(image, crop(image, 99, 131, 1, 1)))
+        move(700, 180)
+        send('sendkey right 30')
+        wait('inspect-window', lambda image: coordinates(image, (100, 131), (0, 31))
+             and pid(image) == self_pid and color(image, PANEL))
+        send('sendkey spc 30')
+        wait('follow-pointer', lambda image: coordinates(image, (700, 180), (700, 180))
+             and pid(image) == 0 and number(image, 275, 0))
+
         launch('kruler')
         move(248, 103)
         wait('ruler-overlap', lambda image: ruler(image, 10, 64)
@@ -99,7 +121,7 @@ def check(art, bin_dir, disk):
              and coordinates(image, (248, 103), (148, 3)) and pid(image) == self_pid)
         move(310, 103)
         wait('ruler-owner', lambda image: coordinates(image, (310, 103), (300, 63))
-             and pid(image) not in (0, None, self_pid))
+             and pid(image) not in (0, None, self_pid) and color(image, YELLOW))
         print('PASS: native compact apps show the original ruler ticks, remain on top, and report live pointer ownership')
 
         move(40, 52)
@@ -113,10 +135,12 @@ def check(art, bin_dir, disk):
         click(374, 70)
         move(700, 180)
         # The 360x44 client fits a 1024x716 work area as 1024x125, centered at y=319.
-        wait('ruler-max', lambda image: crop(image, 110, 318, 1, 1) == BLACK
-             and crop(image, 110, 319, 1, 1) == YELLOW
-             and crop(image, 110, 443, 1, 1) == YELLOW
-             and crop(image, 110, 444, 1, 1) == BLACK)
+        # The expanded Mousepos remains above the maximized ruler at x=110.
+        wait('ruler-max', lambda image: crop(image, 110, 318, 1, 1) == PANEL
+             and crop(image, 450, 318, 1, 1) == BLACK
+             and crop(image, 450, 319, 1, 1) == YELLOW
+             and crop(image, 450, 443, 1, 1) == YELLOW
+             and crop(image, 450, 444, 1, 1) == BLACK)
         click(988, 12)
         move(700, 180)
         wait('ruler-restored', lambda image: ruler(image, 50, 84))

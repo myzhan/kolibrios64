@@ -157,6 +157,13 @@ fs_tmpdisk_busy:
 .task:
         cmp     byte [r8+task_status], APP_TASK_LIVE
         jne     .next
+        cmp     byte [r8+task_tree_live],0
+        je      .stream
+        cmp     r9d,[r8+task_tree_target]
+        je      .busy
+        cmp     r9d,[r8+task_tree_source]
+        je      .busy
+.stream:
         cmp     byte [r8+task_fs_stream+FS_STREAM_PATH], 0
         je      .files
         cmp     [r8+task_fs_stream+FS_STREAM_VOLUME], r9b

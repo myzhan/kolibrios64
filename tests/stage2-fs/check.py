@@ -2103,16 +2103,28 @@ def check_sources(rep, root):
     order = re.findall(r"^include\s+'([^']+)'", asm_text, re.M)
     rep.equal('source.include_order', order,
               ['api.inc', 'fs.inc', 'lfn.inc', 'volumes.inc', 'gpt.inc', 'mbr.inc', 'write.inc',
-               'space.inc', 'lfn-write.inc', 'copy-tree.inc', 'metadata.inc', 'resize.inc',
-               'write-at.inc', 'ext-write.inc', 'exfat.inc', 'ntfs.inc', 'ntfs-mft.inc',
+               'space.inc', 'volume-label.inc', 'lfn-write.inc', 'copy-tree.inc', 'tree-job.inc',
+               'metadata.inc', 'resize.inc',
+               'write-at.inc', 'ext-write.inc', 'exfat.inc', 'exfat-space.inc', 'ntfs.inc', 'ntfs-mft.inc',
                'ntfs-mft-bitmap.inc', 'ntfs-bitmap.inc', 'ntfs-transaction.inc',
                'ntfs-index-write.inc', 'ntfs-index-grow.inc', 'ntfs-index-split.inc',
                'ntfs-index-cascade.inc', 'ntfs-resize.inc', 'ntfs-write.inc', 'ntfs-info.inc',
-               'ntfs-create.inc', 'ntfs-delete.inc', 'ntfs-attribute-list.inc',
+               'ntfs-create.inc', 'ntfs-delete.inc', 'ntfs-rename.inc', 'ntfs-attribute-list.inc', 'xfs.inc',
                'stream-directory.inc', 'exfat-write.inc', 'ext-alloc.inc', 'ext-journal.inc',
                'ext-unwritten.inc', 'ext-extent-tree.inc', 'ext-free.inc', 'ext-dirhash.inc',
                'ext-htree.inc', 'ext-htree-grow.inc', 'ext-create.inc', 'ext-namespace.inc',
                'ext-delete-tree.inc', 'selftest.inc', 'data.inc'])
+    # Verify the runtime callers as well as the module include order.
+    for caller, targets in (
+            ('fs/space.inc', ['fs_exfat_volume_space']),
+            ('fs/exfat-write.inc', ['fs_exfat_space_reset']),
+            ('fsys/bdfe.inc', ['fs_volume_label']),
+            ('app/system.inc', ['fs_volume_label']),
+            ('fsys/fsys.inc', ['fs_job_begin', 'fs_job_step', 'fs_job_cancel']),
+            ('app/tasks.inc', ['fs_job_cancel'])):
+        source = (root / 'kernel' / caller).read_text(encoding='utf-8')
+        calls = re.findall(r'^\s*call\s+(\S+)', source, re.M)
+        rep.equal('source.calls.' + caller, [t for t in calls if t in targets], targets)
     rep.check('source.fs_asm_end_assertion',
               'if $ <> fs_data_end' in asm_text)
 
@@ -2192,7 +2204,7 @@ def check_sources(rep, root):
 
     # the data region is real zero bytes, never a BSS promise
     data = (root / 'kernel' / 'fs' / 'data.inc').read_text(encoding='utf-8')
-    zero_buffer = 'macro ntfs_zero_buffer length*\n        rb length - 1\n        db 0\nend macro\n'
+    zero_buffer = 'macro fs_zero_buffer length*\n        rb length - 1\n        db 0\nend macro\n'
     rep.check('source.data_no_rb',
               re.search(r'^\s*(\w+:)?\s*rb\s', data.replace(zero_buffer, ''), re.M) is None)
 
@@ -2208,7 +2220,7 @@ def check_sources(rep, root):
                'fs_iso_read_data', 'fs_iso_readdir', 'fs_optical_mount_selected',
                'fs_optical_validate_fd', 'fs_iso_read_multi', 'fs_device_directory',
                'fs_device_readdir', 'fs_ext_resolve', 'fs_stream_resolve', 'fs_ext_read_data',
-               'fs_exfat_read_file', 'fs_ntfs_read_file', 'fs_ext_inode_times', 'fs_ext_readdir',
+               'fs_exfat_read_file', 'fs_ntfs_read_file', 'fs_xfs_read_file', 'fs_ext_inode_times', 'fs_ext_readdir',
                'fs_stream_readdir', 'fs_ntfs_mft_reset'}
     stray = []
     for name in ('fs.inc', 'selftest.inc'):

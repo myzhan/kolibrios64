@@ -84,13 +84,15 @@ desktop_angles_pump:
         xor     eax,eax
         test    r8d,r8d
         jz      .vertical
-        cmp     r8d,INPUT_MOUSE_XMAX
+        lea     edx,[r8+1]
+        cmp     edx,[video_logical_width]
         jne     .reset
         mov     eax,2
 .vertical:
         test    r9d,r9d
         jz      .armed
-        cmp     r9d,INPUT_MOUSE_YMAX
+        lea     edx,[r9+1]
+        cmp     edx,[video_logical_height]
         jne     .reset
         inc     eax
 .armed:
@@ -98,13 +100,13 @@ desktop_angles_pump:
         je      .done
 .launch:
         mov     byte [desktop_angle_state],2
-        imul    eax,HOT_ANGLES_ACTION_BYTES
+        imul    eax,HOT_ANGLES_WIDE_ACTION_BYTES
         lea     rcx,[desktop_angles+HOT_ANGLES_ACTIONS+rax]
         cmp     byte [rcx],0
         je      .done
         cmp     word [rcx],'-'
         je      .done
-        lea     rdx,[rcx+HOT_ANGLES_TEXT]
+        lea     rdx,[rcx+HOT_ANGLES_WIDE_TEXT]
         mov     qword [desktop_menu_flag],0
         mov     byte [app_window_dirty],1
         xor     r8d,r8d
@@ -116,44 +118,9 @@ desktop_angles_pump:
 .done:
         ret
 
-desktop_angles_restore:
-        desktop_enter
-        mov     r14d,[fs_active_volume]
-        xor     eax,eax
-        call    fs_select_volume
-        lea     rcx,[desktop_angles_path]
-        xor     edx,edx
-        call    fs_open
-        test    eax,eax
-        jnz     .done
-        mov     ebx,edx
-        mov     ecx,ebx
-        lea     rdx,[desktop_angles_stage]
-        mov     r8d,HOT_ANGLES_BYTES+1
-        call    fs_read
-        test    eax,eax
-        jnz     .close
-        cmp     edx,HOT_ANGLES_BYTES
-        jne     .close
-        call    desktop_angles_validate
-        test    eax,eax
-        jnz     .close
-        call    desktop_angles_publish
-.close:
-        mov     ecx,ebx
-        call    fs_close
-.done:
-        test    r14d,r14d
-        js      .leave
-        mov     eax,r14d
-        call    fs_select_volume
-.leave:
-        desktop_leave
-        ret
-
 desktop_angles_validate:
         lea     r9,[desktop_angles_stage]
-        cmp     dword [r9],HOT_ANGLES_MAGIC
+        cmp     dword [r9],HOT_ANGLES_WIDE_MAGIC
         jne     .bad
         cmp     dword [r9+HOT_ANGLES_MODE],HOT_ANGLES_GESTURE
         ja      .bad
@@ -183,14 +150,14 @@ desktop_angles_validate:
 .strings:
         mov     rdi,r9
         xor     eax,eax
-        mov     ecx,HOT_ANGLES_TEXT
+        mov     ecx,HOT_ANGLES_WIDE_TEXT
         repne   scasb
         jne     .bad
-        lea     rdi,[r9+HOT_ANGLES_TEXT]
-        mov     ecx,HOT_ANGLES_TEXT
+        lea     rdi,[r9+HOT_ANGLES_WIDE_TEXT]
+        mov     ecx,HOT_ANGLES_WIDE_TEXT
         repne   scasb
         jne     .bad
-        add     r9,HOT_ANGLES_ACTION_BYTES
+        add     r9,HOT_ANGLES_WIDE_ACTION_BYTES
         dec     r10d
         jnz     .record
         xor     eax,eax
@@ -202,74 +169,13 @@ desktop_angles_validate:
 desktop_angles_publish:
         lea     rsi,[desktop_angles_stage]
         lea     rdi,[desktop_angles]
-        mov     ecx,HOT_ANGLES_BYTES/8
+        mov     ecx,HOT_ANGLES_WIDE_BYTES/8
         rep     movsq
         ; A mode change while the key or corner is held requires re-arming.
         mov     byte [desktop_angle_state],2
         ret
 
-; R12 = saved system-call frame.
-desktop_angles_system:
-        desktop_enter
-        cld
-        mov     r13,[r12+CPU_FRAME_RDX]
-        mov     rax,[r12+CPU_FRAME_RSI]
-        test    rax,rax
-        jz      .read
-        cmp     rax,1
-        jne     .invalid
-        mov     rcx,r13
-        mov     edx,HOT_ANGLES_BYTES
-        xor     r8d,r8d
-        call    fsys_check_range
-        test    eax,eax
-        jnz     .out
-        mov     rcx,r13
-        lea     rdx,[desktop_angles_stage]
-        mov     r8d,HOT_ANGLES_BYTES
-        call    app_copy_from_user
-        test    eax,eax
-        jnz     .out
-        call    desktop_angles_validate
-        test    eax,eax
-        jnz     .out
-        mov     r14d,[fs_active_volume]
-        xor     eax,eax
-        call    fs_select_volume
-        lea     rcx,[desktop_angles_path]
-        lea     rdx,[desktop_angles_stage]
-        mov     r8d,HOT_ANGLES_BYTES
-        xor     r9d,r9d
-        call    fs_write_file
-        mov     ebx,eax
-        test    r14d,r14d
-        js      .result
-        mov     eax,r14d
-        call    fs_select_volume
-.result:
-        mov     eax,ebx
-        test    eax,eax
-        jnz     .out
-        call    desktop_angles_publish
-        xor     eax,eax
-        jmp     .out
-.read:
-        mov     rcx,r13
-        mov     edx,HOT_ANGLES_BYTES
-        mov     r8d,1
-        call    fsys_check_range
-        test    eax,eax
-        jnz     .out
-        mov     rcx,r13
-        lea     rdx,[desktop_angles]
-        mov     r8d,HOT_ANGLES_BYTES
-        call    fsys_copy_to_user
-        jmp     .out
-.invalid:
-        mov     eax,APP_EINVAL
-.out:
-        cdqe
-        desktop_leave
-        ret
-
+desktop_action_copy angles_expand, HOT_ANGLES_MAGIC, HOT_ANGLES_WIDE_MAGIC, HOT_ANGLES_TEXT, HOT_ANGLES_WIDE_TEXT, 0, HOT_ANGLES_COUNT
+desktop_action_copy angles_pack, HOT_ANGLES_WIDE_MAGIC, HOT_ANGLES_MAGIC, HOT_ANGLES_WIDE_TEXT, HOT_ANGLES_TEXT, 0, HOT_ANGLES_COUNT
+desktop_settings_io desktop_angles_restore, desktop_angles_system, desktop_angles_path, desktop_angles, desktop_angles_stage, HOT_ANGLES_WIDE_BYTES, desktop_angles_validate, desktop_angles_publish, 0, HOT_ANGLES_READ_WIDE, HOT_ANGLES_BYTES, angles_expand, angles_pack
 desktop_angles_path db '/SETTINGS/HA64.CFG',0

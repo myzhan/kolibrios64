@@ -1,14 +1,18 @@
-; Reserve dialog_pid (qword), dialog_arg (32 bytes) and dialog_path (128 bytes).
-; FILE_DIALOG_LONG callers also reserve dialog_reader (qword) and expand
-; dialog_path to PROCESS_PIPE_BYTES. Files returns the full path in one write.
-; Open/close through the regular process scheduler, including title-bar close.
-if defined FILE_DIALOG_LONG
+; Files returns one NUL-terminated path through a private pipe.
+; Reserve the fields in dialog-storage.inc or supply equivalent storage.
+; Filtered callers set FILE_DIALOG_FILTERED and provide dialog_filter.
+if ~ defined FILE_DIALOG_LONG
+        err 'File picker needs long path storage and a pipe reader'
+end if
 include 'pipe.inc'
 open_folder_dialog:
         lea     rsi,[folder_prefix]
         jmp     start_file_dialog
 open_file_dialog:
         lea     rsi,[picker_prefix]
+        jmp     start_file_dialog
+open_save_dialog:
+        lea     rsi,[save_prefix]
 start_file_dialog:
         cmp     qword [dialog_pid],0
         jne     .active
@@ -25,6 +29,20 @@ start_file_dialog:
         mov     rax,rdx
         lea     rdi,[dialog_arg+6]
         call    format_decimal
+if defined FILE_DIALOG_FILTERED
+        cmp     dword [dialog_arg],'@pip'
+        jne     .spawn_picker
+        cmp     byte [dialog_filter],0
+        je      .spawn_picker
+        mov     byte [rdi-1],' '
+        lea     rsi,[dialog_filter]
+.copy_filter:
+        lodsb
+        stosb
+        test    al,al
+        jnz     .copy_filter
+.spawn_picker:
+end if
         lea     rsi,[picker_program]
         lea     rdx,[dialog_arg]
         xor     edi,edi                ; PROC_SPAWN
@@ -102,77 +120,9 @@ close_dialog_pipe:
 
 folder_prefix db '@dirp:'
 picker_prefix db '@pipe:'
+save_prefix db '@save:'
+if defined FILE_DIALOG_XTREE
+picker_program db '/PROGRAMS/SYSXTREE.BIN',0
 else
-open_folder_dialog:
-        lea     rsi, [folder_prefix]
-        jmp     start_file_dialog
-open_file_dialog:
-        lea     rsi, [picker_prefix]
-start_file_dialog:
-        cmp     qword [dialog_pid], 0
-        jne     .active
-        lea     rdi, [dialog_arg]
-        mov     ecx, 6
-        rep     movsb
-        mov     eax, 10                 ; SYS_PROCESS, PROC_SELF
-        mov     edi, 1
-        syscall
-        lea     rdi, [dialog_arg+6]
-        call    format_decimal
-        lea     rsi, [picker_program]
-        lea     rdx, [dialog_arg]
-        xor     edi, edi                ; PROC_SPAWN
-        mov     eax, 10
-        syscall
-        test    rax, rax
-        js      .done
-        mov     [dialog_pid], rax
-.active:
-        xor     eax, eax
-.done:
-        ret
-
-; EAX=1 chosen, 0 pending or cancelled. Poll before sleeping while a picker
-; is open. Recheck the inbox after observing exit to cover send/exit ordering.
-poll_file_dialog:
-        cmp     qword [dialog_pid], 0
-        je      .empty
-        call    .receive
-        test    eax, eax
-        jnz     .chosen
-        mov     edi, 5                  ; PROC_WAIT
-        mov     rsi, [dialog_pid]
-        mov     eax, 10
-        syscall
-        cmp     rax, -12
-        je      .empty
-        call    .receive
-        mov     qword [dialog_pid], 0
-        ret
-.chosen:
-        ; The child exits immediately after delivery; keep its PID to reap it.
-        ret
-.receive:
-        mov     edi, 7                  ; PROC_RECEIVE
-        lea     rsi, [dialog_path]
-        mov     edx, 128
-        mov     eax, 10
-        syscall
-        cmp     rax, 2
-        jl      .empty
-        cmp     rdx, [dialog_pid]
-        jne     .empty
-        lea     rdi, [dialog_path]
-        cmp     byte [rdi+rax-1], 0
-        jne     .empty
-        cmp     byte [rdi], 0
-        je      .empty
-        mov     eax, 1
-        ret
-.empty:
-        xor     eax, eax
-        ret
-folder_prefix db '@fold:'
-picker_prefix db '@pick:'
-end if
 picker_program db '/PROGRAMS/FILES.BIN',0
+end if

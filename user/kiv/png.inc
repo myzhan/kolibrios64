@@ -586,6 +586,9 @@ png_decode_raster:
         jnz     .bad
         test    r13,r13
         jz      .next_row
+if defined PNG_RAW_OUTPUT
+        call    png_raw_row
+else
         test    r15d,r14d
         jnz     .next_row
         mov     ecx,[rsp]
@@ -615,6 +618,7 @@ png_decode_raster:
         mov     [rsp+8],eax
         cmp     eax,[rbp+image_width]
         jb      .pixel
+end if
 .next_row:
         movzx   eax,byte [r12+3]
         add     r15d,eax

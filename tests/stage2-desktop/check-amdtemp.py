@@ -9,6 +9,8 @@ import runpy
 import subprocess
 import tempfile
 
+from fixture_manifest import fixture_manifest
+
 
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -42,7 +44,11 @@ def check(art, bin_dir):
                     ROOT / 'user/amdtemp/amdtemp.asm', app],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    fixtures = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    fixtures = {path.upper(): payload for path, payload in fixtures.items()}
+    manifest = {path: fixtures[path.upper()] for path in (
+        '/PROGRAMS/RUN.BIN', '/PROGRAMS/GRAPH.BIN',
+        '/KOLIBRIOS/DRIVERS/SENSORS/k10temp.sys')}
     manifest['/PROGRAMS/AMDTEMP.BIN'] = app
     disk = art / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
@@ -73,6 +79,9 @@ def check(art, bin_dir):
 
         shows('node-0', 'Node 0', 20, 48, 'acbccd')
         shows('control-temperature', '42.125 C', 180, 80, 'ade8f4')
+        shows('missing-die', '-', 180, 104, 'acbccd')
+        shows('missing-ccd', '-', 420, 64, 'acbccd')
+        shows('maximum-temperature', '70.000 C', 180, 128, 'ade8f4')
         shows('critical-temperature', '82.000 C', 180, 152, 'ade8f4')
         shows('absolute-hysteresis', '78.500 C', 180, 176, 'ade8f4')
         ui.key('tab')

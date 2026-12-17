@@ -413,7 +413,8 @@ if defined K64_RUNTIME
 early_com1_ready:       db 0
         align 8
 debug_log_sequence:     dq 0
-debug_log_ring:         db DEBUG_LOG_BYTES dup 0
+debug_log_consumed:     dq 0
+debug_log_ring:         db DEBUG_FIFO_RECORDS * 2 dup 0
 debug_log_snapshot:     db DEBUG_LOG_BYTES dup 0
         align 8
 smp_cpu_table:          dq 0

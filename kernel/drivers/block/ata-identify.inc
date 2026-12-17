@@ -11,6 +11,7 @@ ata_decode_identify:
         cmp     dword [ata_ident + 117*2], 256
         jne     .bad                    ; block ABI has 512-byte logical sectors
 .capacity:
+        mov     byte [ata_spinup], 0
         mov     byte [ata_lba48], 0
         mov     byte [ata_flush], 0
         mov     eax, dword [ata_ident + 60*2]

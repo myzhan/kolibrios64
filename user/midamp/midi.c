@@ -1,9 +1,9 @@
-/* Standard MIDI Files with metrical timing, one selected melody channel. */
+/* Standard MIDI Files with metrical or SMPTE timing, one melody channel. */
 typedef unsigned char Byte;
 typedef unsigned long Wide;
 enum { TRACK_LIMIT = 64, TEMPO_LIMIT = 1024, SEGMENT_LIMIT = 8192, MAX_TICKS = 2160000 };
 typedef struct { const Byte *data, *end; unsigned channels; } Track;
-typedef struct { Track tracks[TRACK_LIMIT]; unsigned format, count, division; } Song;
+typedef struct { Track tracks[TRACK_LIMIT]; unsigned format, count, time_units, fixed_tick; } Song;
 typedef struct { const Byte *at, *end; Wide tick; unsigned running, ended, failed; } Reader;
 typedef struct { unsigned status, a, b, tempo; } Event;
 typedef struct { Wide tick; unsigned value; } Tempo;
@@ -72,15 +72,37 @@ bad:
 static Reader reader(const Track *track) {
     return (Reader){.at = track->data, .end = track->end};
 }
+static int set_timebase(Song *song, unsigned division) {
+    if (!(division & 0x8000)) {
+        song->time_units = division * 10000;
+        song->fixed_tick = 0;
+        return division != 0;
+    }
+    unsigned fps = 256 - (division >> 8);
+    unsigned ticks_per_frame = division & 255;
+    if (!ticks_per_frame) return 0;
+    /* Accumulate fixed_tick per file tick, then divide by time_units for centiseconds. */
+    switch (fps) {
+    case 24: case 25: case 30:
+        song->time_units = fps * ticks_per_frame;
+        song->fixed_tick = 100;
+        return 1;
+    case 29:  /* 30 drop-frame timecode runs at 30000/1001 frames/sec. */
+        song->time_units = 30000 * ticks_per_frame;
+        song->fixed_tick = 100100;
+        return 1;
+    default:
+        return 0;
+    }
+}
 static int parse_song(Song *song, const Byte *data, unsigned len) {
     if (len < 14 || be(data, 4) != 0x4d546864) return 0;
     unsigned header = be(data + 4, 4);
     if (header < 6 || header > len - 8) return 0;
     song->format = be(data + 8, 2);
     song->count = be(data + 10, 2);
-    song->division = be(data + 12, 2);
     if (song->format > 2 || !song->count || song->count > TRACK_LIMIT ||
-        (!song->format && song->count != 1) || !song->division || song->division >= 32768) return 0;
+        (!song->format && song->count != 1) || !set_timebase(song, be(data + 12, 2))) return 0;
     const Byte *p = data + header + 8, *end = data + len;
     unsigned found = 0;
     while (found < song->count && end - p >= 8) {
@@ -139,10 +161,17 @@ static int latest_note(const unsigned *notes) {
     return note;
 }
 static int plan_song(Plan *plan, const Song *song, unsigned track, unsigned channel) {
-    unsigned count = read_tempos(&song->tracks[song->format == 1 ? 0 : track]);
-    if (!count || !(song->tracks[track].channels & (1u << channel))) return 0;
+    if (!(song->tracks[track].channels & (1u << channel))) return 0;
+    unsigned count;
+    if (song->fixed_tick) {
+        tempo_map[0] = (Tempo){0, song->fixed_tick};
+        count = 1;
+    } else {
+        count = read_tempos(&song->tracks[song->format == 1 ? 0 : track]);
+        if (!count) return 0;
+    }
     plan->count = plan->length = 0;
-    Wide sum = 0, previous = 0, units = (Wide)song->division * 10000;
+    Wide sum = 0, previous = 0, units = song->time_units;
     Wide limit = units * MAX_TICKS;
     unsigned position = 0, serial = 0, sustain = 0, notes[128] = {0};
     Byte held[128] = {0};

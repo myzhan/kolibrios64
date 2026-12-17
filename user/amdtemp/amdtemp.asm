@@ -12,6 +12,9 @@ include '../common/events.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/amd-thermal.inc'
+include '../common/drivers.inc'
+include '../common/console.inc'
+include '../common/k10temp.inc'
 include '../common/file-write.inc'
 SYS_MUTATE = 11
 if defined AMD_TEMP_TEST_LOG_INTERVAL
@@ -24,7 +27,9 @@ LOG_PATH_MAX = 127
 
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
-record      rb AMD_THERMAL_SIZE
+sensor_io   rq DRIVER_IO_SIZE/8
+selected_node dd ?
+record      rb K10TEMP_SIZE
 node        dd 1
 expanded    db 1
 node_label  rb 7
@@ -51,6 +56,7 @@ start:
         set_native_caption title
         mov     dword [node],0
         mov     byte [expanded],1
+        call    open_sensor
         mov     rsi,rbx
         call    log_arguments
 .read:
@@ -60,11 +66,8 @@ start:
         call    log_path_prompt
         jmp     .wait
 .sensor:
-        lea     rsi,[record]
         mov     edx,[node]
-        mov     edi,SYSTEM_AMD_THERMAL
-        mov     eax,SYS_SYSTEM
-        syscall
+        call    read_temperature
         mov     r12,rax
         call    clear_canvas
         canvas_text 20, 16, COLOR_TITLE, title
@@ -80,7 +83,7 @@ start:
         test    r12,r12
         jnz     .absent
         canvas_text 20, 80, COLOR_TEXT, tctl
-        mov     eax,dword [record+AMD_THERMAL_TCTL]
+        mov     eax,dword [record+K10TEMP_TCTL]
         mov     edi,180
         mov     esi,80
         call    show_temperature
@@ -148,12 +151,11 @@ render_details:
         mov     esi,r14d
         mov     edx,COLOR_TEXT
         call    draw_text
-        mov     eax,dword [record+AMD_THERMAL_FLAGS]
-        test    eax,[r13+12]
-        je      .unavailable
         mov     ecx,[r13+8]
         lea     rdx,[record]
         mov     eax,[rdx+rcx]
+        cmp     eax,-1
+        je      .unavailable
         mov     edi,180
         mov     esi,r14d
         call    show_temperature
@@ -161,7 +163,7 @@ render_details:
 .unavailable:
         canvas_text 180, r14d, COLOR_MUTED, dash
 .next:
-        add     r13,16
+        add     r13,12
         add     r14d,24
         jmp     .row
 .ccds:
@@ -175,10 +177,10 @@ render_details:
         lea     eax,[r13d+'1']
         mov     [ccd_label+4],al
         canvas_text 340, r14d, COLOR_TEXT, ccd_label
-        bt      dword [record+AMD_THERMAL_CCD_MASK],r13d
-        jnc     .ccd_absent
-        lea     rdx,[record+AMD_THERMAL_CCD]
+        lea     rdx,[record+K10TEMP_CCD]
         mov     eax,[rdx+r13*4]
+        cmp     eax,-1
+        je      .ccd_absent
         mov     edi,420
         mov     esi,r14d
         call    show_temperature
@@ -254,11 +256,13 @@ tcrit   db 'Tcrit',0
 thyst   db 'Tcrit hysteresis',0
 details:
         dq tdie
-        dd AMD_THERMAL_TDIE,AMD_THERMAL_HAVE_DIE
+        dd K10TEMP_TDIE
         dq tmax
-        dd AMD_THERMAL_MAX,AMD_THERMAL_HAVE_MAX
+        dd K10TEMP_MAX
         dq tcrit
-        dd AMD_THERMAL_CRIT,AMD_THERMAL_HAVE_CRIT
+        dd K10TEMP_CRIT
         dq thyst
-        dd AMD_THERMAL_HYST,AMD_THERMAL_HAVE_CRIT
+        dd K10TEMP_HYST
         dq 0
+
+include 'service.inc'

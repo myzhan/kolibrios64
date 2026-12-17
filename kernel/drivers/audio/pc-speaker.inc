@@ -25,6 +25,8 @@ pc_speaker_play:
         shr     edx, cl
         mov     dword [pc_speaker_count],0
 .program:
+        cmp     byte [pc_speaker_muted],0
+        jne     .silent
         mov     al, 0xb6
         out     0x43, al
         mov     eax, edx
@@ -34,11 +36,23 @@ pc_speaker_play:
         in      al, 0x61
         or      al, 3
         out     0x61, al
+.silent:
         xor     eax, eax
 .done:
         ret
 .invalid:
         mov     rax, APP_EINVAL
+        ret
+
+; ECX = mute flag. Keep note deadlines running while the output is muted.
+pc_speaker_mute:
+        mov     [pc_speaker_muted],cl
+        test    ecx,ecx
+        jz      .done
+        in      al,0x61
+        and     al,0xfc
+        out     0x61,al
+.done:
         ret
 
 ; Validate all notes before replacing the current sound. A zero divisor

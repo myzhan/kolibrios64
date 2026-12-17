@@ -101,7 +101,10 @@ def check(art, bin_dir, legacy, usb=False):
     if legacy:
         settings = art / 'system.ini'
         default = Path(manifest['/SETTINGS/SYSTEM.INI']).read_bytes()
-        settings.write_bytes(default + b'\nps2_legacy_wheels=1\n')
+        # Other sections follow [mouse], including [touchpad].
+        section = b'[mouse]'
+        assert section in default
+        settings.write_bytes(default.replace(section, section + b'\nps2_legacy_wheels=1', 1))
         manifest['/SETTINGS/SYSTEM.INI'] = settings
     disk = art / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])

@@ -144,6 +144,7 @@ sb16_write:
         call    pcm_copy_from_user
         test    eax, eax
         jnz     .out
+        mov     r14d,edx                ; normalized stereo bytes
         cmp     qword [sb16_owner], 0
         jne     .append
         mov     rax, [irq_tick_count]
@@ -157,7 +158,7 @@ sb16_write:
         mov     r12d, [sb16_queued]
         add     ebx, r12d
         and     ebx, SB16_QUEUE_BYTES - 1
-        mov     ecx, r13d
+        mov     ecx,r14d
         lea     rbp, [sb16_phase]
         pcm_resample_44100 SB16_QUEUE_BYTES - 1
         mov     [sb16_queued], r12d

@@ -3,6 +3,13 @@ sis_model_command:
         mov     [sis_model_regs+SIS_COMMAND],eax
         cmp     eax,SIS_RESET
         jne     .reload
+        cmp     dword [sis_model_regs+SIS_IER],0
+        jne     .bad_irq
+        cmp     dword [sis_model_regs+SIS_IMR],0
+        je      .masked
+.bad_irq:
+        mov     byte [sis_model_error],1
+.masked:
         inc     dword [sis_model_resets]
         mov     dword [sis_model_regs+SIS_ISR],0x02000000
         mov     dword [sis_model_regs+SIS_COMMAND],0
@@ -231,10 +238,37 @@ sis_model_tick:
         jne     .fail
         cmp     dword [sis_model_regs+SIS_FILTER],SIS_FILTER_CONFIG
         jne     .fail
+        cmp     dword [sis_model_regs+SIS_ISR],0
+        jne     .fail
+        cmp     byte [pci_msi_pending],0
+        jne     .fail
+        cmp     byte [sis900_revision],3
+        je      .polling
+        cmp     dword [sis_model_regs+SIS_IMR],0xf18471
+        jne     .fail
+        cmp     dword [sis_model_regs+SIS_IER],1
+        jne     .fail
+        jmp     .dma
+.polling:
         cmp     dword [sis_model_regs+SIS_IMR],0
         jne     .fail
         cmp     dword [sis_model_regs+SIS_IER],0
         jne     .fail
+.dma:
+        cmp     byte [sis_model_dma],0
+        jne     .restarted
+        inc     byte [sis_model_dma]
+        mov     dword [sis_model_regs+SIS_ISR],0x400
+        cmp     byte [sis900_revision],3
+        je      .done
+        ; A normal poll must not consume the read-clear interrupt snapshot.
+        call    sis900_pump
+        cmp     dword [sis_model_regs+SIS_ISR],0x400
+        jne     .fail
+        jmp     .done
+.restarted:
+        cmp     dword [sis_model_resets],2
+        jb      .fail
         cmp     byte [sis900_revision],0x84
         jne     .seed
         test    dword [sis_model_regs+SIS_COMMAND],SIS_SOFTWARE_MII
@@ -268,7 +302,7 @@ sis_model_tick:
         jne     .fail
         lea     edx,[rax+SIS_TX_BUFFER-net_tx_ring]
         lea     rsi,[net_tx_ring]
-        mov     ecx,SIS_TX_COUNT
+        mov     ecx,4
 .tx_setup:
         cmp     dword [rsi+4],0
         jne     .fail
@@ -279,8 +313,12 @@ sis_model_tick:
         cmove   eax,r8d
         cmp     dword [rsi],eax
         jne     .fail
+        add     edx,NET_FRAME_CAP
         add     rsi,16
         loop    .tx_setup
+        call    nic_linked_burst
+        jc      .fail
+        mov     dword [sis_model_tx_slot],2
         mov     dword [net_rx_ring+4],SIS_OWN or SIS_OK or 0x80000 or 64
         mov     dword [net_rx_ring+16+4],SIS_OWN or SIS_OK or (NET_FRAME_CAP+1)
         mov     dword [sis_model_rx_slot],2
@@ -307,7 +345,9 @@ sis_model_tick:
         jz      .fail
         cmp     eax,SIS_OWN or 60
         jne     .fail
-        lea     rsi,[SIS_TX_BUFFER]
+        mov     esi,[r15+8]
+        sub     esi,[sis900_dma]
+        lea     rsi,[net_rx_ring+rsi]
         call    nic_model_classify
         test    eax,eax
         js      .fail
@@ -323,7 +363,7 @@ sis_model_tick:
 .check_reset:
         cmp     dword [sis_model_echoes],3
         jne     .mode
-        cmp     dword [sis_model_resets],2
+        cmp     dword [sis_model_resets],3
         jb      .fail
 .mode:
         cmp     dword [sis_model_echoes],6
@@ -358,15 +398,26 @@ sis_model_tick:
         add     eax,4
         or      eax,SIS_OWN or SIS_OK
         mov     [r12+4],eax
+        or      dword [sis_model_regs+SIS_ISR],1
         inc     dword [sis_model_rx_slot]
         and     dword [sis_model_rx_slot],NET_RX_COUNT-1
 .complete:
+        or      dword [sis_model_regs+SIS_ISR],0x40
         mov     dword [r15+4],SIS_OK or 60
         inc     dword [sis_model_tx_slot]
         and     dword [sis_model_tx_slot],SIS_TX_COUNT-1
 .done:
+        mov     eax,[sis_model_regs+SIS_ISR]
+        test    eax,[sis_model_regs+SIS_IMR]
+        jz      .out
+        call    pci_msi_irq
+        cmp     byte [pci_msi_pending],1
+        jne     .fail
+.out:
         app_leave
         ret
 .fail:
         mov     byte [sis_model_error],1
-        jmp     .done
+        jmp     .out
+
+linked_burst 4, 16, 4, SIS_OK or 1514, sis900_dma, sis900_tx_pending, sis900_send, sis900_reap

@@ -2200,7 +2200,7 @@ CHIP-8 模型 16 项断言均无失败，boot contract 为 FAILURES: 0。
 - 开始菜单增加 Calendar 和 Processes，保留各自的应用槽，总槽位从六个增至八个，其中四个可用于按路径启动。文本绘制在 Files 和两款新应用之间复用。
 - 系统调用 13 使用 `RDI` 选择操作。操作 0 返回 `YYYY << 16 | MM << 8 | DD`。操作 1 接收 `RSI` 输出缓冲和 `RDX` 字节容量，返回记录数，每条记录 48 字节，包含 8 字节 PID、32 字节 NUL 结尾的名称、4 字节线程数和 4 字节窗口状态。状态 0 至 3 分别表示普通、最大化、最小化和关闭中。操作 2 在 `RSI` 接收目标 PID，请求终止目标进程。当前进程的终止请求返回 `EPERM`，自身退出使用系统调用 0。
 - 固定 RTC 的 QEMU 用例通过闰日、非闰年日期收缩、跨年翻月、鼠标操作、进程列表和终止确认检查。原生探针覆盖记录缓冲区、线程计数和系统调用错误。17 组宿主检查和 11 条 QEMU 场景通过。菜单诊断初次有鼠标事件超时，单项复验通过。日志位于 `build/ports/summary-final.log`。
-- Calendar 的系统日期设置、本地化和原版 CPU 的使用率统计留待后续移植。
+- Calendar 的系统日期设置和本地化见第 579 节。原版 CPU 的使用率统计当时尚未移植。
 
 
 ## 17. 原版英文桌面布局、Run 和 Tinypad
@@ -2296,7 +2296,7 @@ CHIP-8 模型 16 项断言均无失败，boot contract 为 FAILURES: 0。
 
 ## 28. UDP、DNS lookup、TFTP 与 Network devices
 
-- 系统调用 13 的操作 21 到 24 提供 UDP 绑定、发送、接收和关闭。每个进程可独立占用一个端点，支持按需分配本地端口、校验和、返回来源地址和端口，以及进程退出清理。每个端点各缓存一份待发和待收数据报。参照 [RFC 768](https://www.rfc-editor.org/rfc/rfc768.html)。
+- 系统调用 13 的操作 21 到 24 提供 UDP 绑定、发送、接收和关闭。每个进程可独立占用一个默认端点，支持按需分配本地端口、校验和、返回来源地址和端口，以及进程退出清理。每个端点缓存一份待发和最多十份待收数据报。参照 [RFC 768](https://www.rfc-editor.org/rfc/rfc768.html)。
 - **Network → Clients → DNS lookup** 查询配置的 DNS 服务器，显示 IPv4 A 记录，处理压缩名称、域名不存在、服务器错误和超时。当前通过 UDP 查询 A 记录，截断响应会提示。参照 [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035.html)。
 - **Network → Clients → TFTP** 按原协议上传和下载字节文件，支持服务端动态传输端口、分块、重传、重复包和取消。下载通过 FAT16 暂存事务写入，收到完整文件后发布。当前实现 octet 模式和 512 字节分块。参照 [RFC 1350](https://www.rfc-editor.org/rfc/rfc1350.html)。
 - **Network → Network devices** 可编辑会话中的 IPv4 地址、掩码、网关和 DNS，系统调用 13 的操作 25 和 26 提供读取与更新。设置检查掩码连续性和网关可达性，有活动 UDP 端点或 Ping 时返回忙。启动时仍使用 QEMU 默认参数。
@@ -2725,7 +2725,7 @@ Data processing 菜单和 Files 的 `.grf` 文件关联可启动原生 Graph。�
 
 Network → Clients → HTTPGet 可下载普通 HTTP 文件，支持 IPv4、DNS 主机名、自定义端口和目标路径。正文按 Content-Length、chunked 或连接关闭分段写入 FAT32，收齐后发布。下载失败或取消会释放暂存的簇并保留原文件。支持同协议相对或绝对重定向，最多跟随四次；HTTPS 仍待实现。
 
-TCP 位于 `kernel/net/tcp.inc`，通过现有网卡驱动收发 IPv4 包。最多八个连接槽，每个进程一个主动连接，握手、超时重传、按序交付、对端 MSS 和窗口、半关闭与退出回收均有实现。每条连接接收缓冲 8 KiB，同时最多一个未获确认的发送段。监听端口、选择确认、窗口缩放与完整拥塞控制仍待实现。
+TCP 位于 `kernel/net/tcp.inc`，通过现有网卡驱动收发 IPv4 包。活动连接按需分配，握手、超时重传、按序交付、对端 MSS 和窗口、半关闭与退出回收均有实现。每条连接接收缓冲默认 8 KiB，窗口缩放协商成功后为 128 KiB，同时最多一个未获确认的发送段。选择确认与完整拥塞控制仍待实现。
 
 QEMU 实际连接宿主回环 HTTP 服务，检查跨接收窗口的二进制文件、分块尾部、短响应回滚和错误状态。另用独立以太网对端核对 DNS、SYN/数据重传、部分确认、序号回绕和重复/乱序段，最终逐字节比对 FAT32 文件。
 
@@ -2897,7 +2897,7 @@ RTL8139C+ 和首代 RTL8169 共用 16 字节收发描述符。QEMU 已验证 RTL
 
 系统调用 13 的子功能 66、67 提供 IPv4 监听和非阻塞接受连接。监听器按本地端口绑定，可限制等待接受的连接数。内核处理入站握手、SYN 重传和等待接受超时。已接受的连接使用现有流句柄发送、接收和关闭。监听器关闭或所属进程退出时，内核清理尚未接受的连接。
 
-监听器和连接共用八个槽。单个监听器的 backlog 可设为 1 到 7。QEMU 用独立网段检查握手、积压限制、随第三次握手到达的数据、关闭监听器后保持已接受连接，以及 FIN 握手。现有客户端用例继续覆盖重传、部分确认与零窗口。
+监听器和连接按需分配，单个监听器的 backlog 上限与原版相同，为 20。QEMU 用独立网段检查握手、积压限制、随第三次握手到达的数据、关闭监听器后保持已接受连接，以及 FIN 握手。现有客户端用例继续覆盖重传、部分确认与零窗口。
 
 ## 128. 原生进程间管道
 
@@ -2935,7 +2935,7 @@ APP+ 的 ASCII View 可启动原生 x86-64 ASCIIVju。它保留原版两页 CP86
 
 移植原版 `sntp` 命令，支持 IPv4 地址或 DNS 主机名、`-tz [+|-]hh[:mm]` 和三种校时模式。默认只查询。 `-s` 更新日期和时间，`-st` 保留日期，`-ss` 保留日期和小时。程序在 Shell 输出文本，也可从 Run 启动并显示结果。
 
-原生系统调用 13 子功能 68 校验日期和时间，保留 RTC 的二进制／BCD 和 12／24 小时模式。SNTP 客户端校验源地址、源端口、响应版本和请求对应的时间戳，并用 RTC 日期展开 2036 年后回卷的 NTP 秒数。客户端使用服务器发出时间，亚秒级时钟校准待补。
+原生系统调用 13 子功能 68 校验日期和时间，保留 RTC 的二进制／BCD 和 12／24 小时模式。SNTP 客户端校验源地址、源端口、响应版本和请求对应的时间戳，并用 RTC 日期展开 2036 年后回卷的 NTP 秒数。客户端显示 GMT 偏移和毫秒，以 100 Hz 单调计时估算往返耗时，扣除服务端处理时间后按对称延迟校正。写入 RTC 时舍入到最近的整秒。
 
 ## 135. DHCP 自动获取 IPv4 配置
 
@@ -3057,7 +3057,7 @@ Files 可以打开 `.ISO` 并交给 Disk images 挂载，也可运行 `virtdisk 
 
 ## 154. IDE 和 AHCI 光驱
 
-PCI IDE 和 SATA AHCI 可识别 ATAPI 光驱，查询已插入数据盘容量，并把 2048 字节逻辑块交给现有 ISO9660／Joliet 读取层。光盘会作为只读物理卷出现在 Files 的 F6 列表，也可通过 `/cd0/1/` 或 `/sr0/1/` 访问。HDDInfo 显示相应的 ATAPI 传输方式。
+PCI IDE 和 SATA AHCI 可识别 ATAPI 光驱，查询已插入数据盘容量，通过 512 字节块接口向 ISO9660／Joliet 读取层提供数据。光盘会作为只读物理卷出现在 Files 的 F6 列表，也可通过 `/cd0/1/` 或 `/sr0/1/` 访问。HDDInfo 显示相应的 ATAPI 传输方式。
 
 启动时发现已连接的光驱。可以浏览和复制启动时已插入的光盘。实体光驱仍待验证。
 
@@ -3115,7 +3115,7 @@ HDD Info 可查看 PCI IDE 和 SATA AHCI 硬盘探测时取得的 IDENTIFY 数�
 
 ## 164. TCP 连续连接和 TIME_WAIT
 
-原生 TCP 同时容纳 16 个活动套接字。主动关闭完成后，内核把连接四元组、序列号及应答状态移到独立的 256 项 TIME_WAIT 表，继续在 120 秒内识别并应答重发的 FIN。这样即可回收收发缓冲，让 FTP 重用被动端口并持续接受新连接。预留表用尽时，现有记录及等待时间会得到保留。
+原生 TCP 活动套接字按需分配。主动关闭完成后，内核把连接四元组、序列号及应答状态移到独立的 256 项 TIME_WAIT 表，继续在 120 秒内识别并应答重发的 FIN。这样即可回收收发缓冲，让 FTP 重用被动端口并持续接受新连接。预留表用尽时，现有记录及等待时间会得到保留。
 
 ## 165. Volume 和 PCM 主音量
 
@@ -3193,7 +3193,7 @@ BMP 和 PNG 编解码管线同 ANIMAGE 共用。单边上限 2048 像素，总�
 
 原版 **Multimedia → MidAMP** 启动原生 `MIDAMP.BIN`。通过 PC 扬声器播放单声部 MIDI，支持使用每拍脉冲数计时的标准 MIDI 格式 0、1 和 2，包括格式 1 的速度轨、运行状态、延音踏板和选轨选声道。用户可从 Files 加入文件、播放或暂停、停止、切歌、移调、静音、单曲循环及随机播放。播放列表保存到 `/SETTINGS/MIDAMP.LST`。
 
-扬声器驱动增加了按进程查询待播时长及取消队列的接口。MidAMP 通过该接口保留暂停位置，并以短批次续播。播放期间若有其他进程正使用扬声器，MidAMP 等待设备空闲。SMPTE 计时、目录批量添加、卡拉 OK 歌词和原版皮肤仍待移植。 [MIDI 文件规范](https://midi.org/standard-midi-files)
+扬声器驱动增加了按进程查询待播时长及取消队列的接口。MidAMP 通过该接口保留暂停位置，并以短批次续播。播放期间若有其他进程正使用扬声器，MidAMP 等待设备空闲。目录批量添加和 SMPTE 计时见第 383 节。原版皮肤和卡拉 OK 歌词显示尚未实现。 [MIDI 文件规范](https://midi.org/standard-midi-files)
 
 ## 176. C-Media CMI8338／CMI8738
 
@@ -3721,7 +3721,7 @@ QEMU 验证了手动预览、确认、撤回、超时恢复、跟随宿主与 GO
 
 System Panel 的 **Configuration → Panels** 启动原生 `BARSCFG.BIN`，可设置 Docky 停靠在上、下、左、右，选择贴边唤出或始终显示，以及紧凑或铺满对应边。底部停靠条位于现有任务栏上方。默认关闭。Docky 随桌面合成，在菜单打开或独占全屏期间隐藏。
 
-Docky 使用原版 32×32 图标与默认快捷方式顺序。快捷方式支持编辑名称、原生程序路径、参数和图标，可添加或删除，最多 16 个。配置保存至 `/SETTINGS/DOCKY64.CFG`，保存后即时生效。原版 KGB 保留图标和名称，待对应应用移植后接通。任务栏设置见第 249 节。
+Docky 使用原版 32×32 图标与默认快捷方式顺序。快捷方式支持编辑名称、原生程序路径、参数和图标，可添加或删除，最多 16 个。配置保存至 `/SETTINGS/DOCKY64.CFG`，保存后即时生效。原版 KGB 图标从第 557 节起打开 MGB。任务栏设置见第 249 节。
 
 QEMU 验证了四边停靠、自动隐藏、铺满对应边、鼠标提示，以及重启后点击自定义快捷方式打开 Tinypad 文档。专项已加入 CI，System Panel 回归通过。Ventoy 镜像已重建并通过载荷校验。[测试命令](TESTING.md#docky)
 
@@ -3933,7 +3933,7 @@ Shell 与 Terminal 的双核 QEMU 专项通过，覆盖命令帮助、彩色系�
 
 `lsmod` 从内核读取当前绑定的原生驱动，按驱动汇总设备实例。系统调用 13 的子操作 104 在 `RSI` 接收输出缓冲，在 `RDX` 接收字节容量，在 `RAX` 返回记录数。两个参数均为零时仅查询数量。每条记录依次包含 4 字节类别、4 字节实例数及 32 字节以 NUL 结尾的名称。清单根据显示、输入、存储、网络、音频、USB、串口及 ACPI 子系统的运行状态生成。多块同类磁盘会汇总到一行，USB 设备被移除后在下一次查询中消失。
 
-原版 `lsmod` 遍历已装载的驱动服务链表。64 位内核目前静态链接驱动，原生接口公开名称和状态，驱动的运行时装载和卸载仍待移植。[驱动对照](DRIVER-COMPATIBILITY.md) · [测试文档](TESTING.md#原生驱动清单)
+原版 `lsmod` 遍历已装载的驱动服务链表。本节记录静态链接硬件驱动的初版查询能力。第 725 节新增原生服务的运行时装载、控制与卸载。[驱动对照](DRIVER-COMPATIBILITY.md) · [测试文档](TESTING.md#原生驱动清单)
 
 双核 QEMU 验证了两块 VirtIO 磁盘汇总计数、Intel 网卡显示及 FT232 插入后出现、拔出后消失。Shell 关机和重启专项继续通过，Ventoy 镜像已重建并通过载荷校验。
 
@@ -4495,7 +4495,7 @@ QEMU 核对了跨簇和跨更新序列位置的写入、拒绝请求后的源盘
 
 删除命令可以从驻留索引或外部索引的叶节点摘除目录键。可唯一配对的 Win32 长名和 DOS 短名一起删除，其他硬链接继续访问同一文件。删除最后一个链接时，先刷盘目录索引，再回收文件记录和普通数据簇。驻留索引为空的目录也可以删除。已打开的对象会阻止删除。
 
-这一阶段覆盖基记录内的普通数据流及驻留属性。外部空目录、稀疏和命名流的回收见第 373、374 节。内部索引键删除、树重平衡、递归删除、扩展记录回收和 NTFS 硬链接创建仍待移植。[测试命令](TESTING.md#ntfs)
+这一阶段覆盖基记录内的普通数据流及驻留属性。外部空目录、稀疏和命名数据流回收、内部索引键删除见第 373–376 节。一般树重平衡、递归删除、扩展记录回收和 NTFS 硬链接创建仍待移植。[测试命令](TESTING.md#ntfs)
 
 ## 365. NTFS 文件属性和时间
 
@@ -4556,6 +4556,3047 @@ QEMU 核对了跨簇和跨更新序列位置的写入、拒绝请求后的源盘
 删除文件的最后一个链接时，内核可回收 MFT 基记录内多个数据流的分配，包括稀疏的默认流、普通命名流和稀疏命名流。内核独立校验虚拟长度和磁盘簇数，只把实际映射的簇加入释放计划。全空洞的文件可直接回收文件记录。
 
 所有数据流共享同一份释放计划。游程重叠、分配计数错误或簇在卷位图中未分配时，内核会在摘除目录键前返回错误。压缩、加密和通过属性列表跨 MFT 记录的流仍待支持。[测试命令](TESTING.md#ntfs)
+
+## 375. NTFS 删除目录索引内部键
+
+要删除的名称位于索引根或外部分支时，内核会尝试从左侧子树的末端叶节点提取前驱。左侧没有可用键或父节点放不下时，可改用右侧子树的后继。替代键保留原分隔位置的子引用，驻留根后续属性随索引长度调整而移动。
+
+新分隔键先刷盘，替代项再从原叶节点移除。第二次写入失败时保留卷的待修复标记，替代项在两个位置均可见，原文件记录仍占用。没有可用叶键时可尝试摘除空子树，见第 376 节。替代键需要继续扩容及一般树重平衡的情况仍待补齐。[测试命令](TESTING.md#ntfs)
+
+## 376. NTFS 删除分隔键时回收空子树
+
+相邻叶节点都没有可用键时，内核会检查相邻子树。仅由终止项组成的分支链可直接摘除，另一侧的子树保留。目录可复用摘除后的索引槽。验证范围包括各层子引用、分配位、块头及终止项。
+
+驻留索引根和位图同在父记录时一起发布。外部分支先刷盘，再清除位图；位图写入故障时空槽仍占用，卷保留待修复标记。此路径要求索引位图驻留在目录的 MFT 基记录。[测试命令](TESTING.md#ntfs)
+
+---
+
+## 377. Fplay 的紧凑采样尺寸表
+
+原生 Fplay 可读取 MOV 和 MP4 的 `stz2`，支持 4、8、16 位采样尺寸。紧凑表与 `stsz` 共用轨道样本索引、媒体范围校验和跳转逻辑。分片文件首段使用普通采样表时，也可由 `stz2` 提供尺寸。[原版 FFmpeg 解复用器](../../kolibrios/contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavformat/mov.c) · [测试命令](TESTING.md#fplay-quicktime-mov)
+
+QEMU 验证了紧凑表的 MJPEG 帧、跨缓存的 PCM、变帧率跳转、音频编辑及截断拒绝。混合分片 MP4 用例覆盖首段采用紧凑表的 AAC 音轨及后续分片的播放和跳转。
+
+## 378. Fplay 的 G.711 音轨
+
+原生 Fplay 可播放 AVI 中的 A-law／μ-law，以及 QuickTime MOV 的 `alaw`／`ulaw` 音轨。解码保留单声道或交错双声道，输出使用现有 48 kHz PCM 队列。MOV 音轨沿用媒体时间和编辑列表，跳转按源采样位置重新读取。[ITU-T G.711](https://www.itu.int/rec/T-REC-G.711/en) · [QuickTime 声音格式](https://developer.apple.com/documentation/quicktime-file-format/sound_sample_data) · [测试命令](TESTING.md#fplay-视频播放器)
+
+两种格式的各 256 个编码值与 FFmpeg 的线性 PCM 输出一致。QEMU 的 AVI 和 MOV 用例核对左右声道、PCM 幅值及跳转后的音调。用 FFmpeg 生成的分片 MOV 也通过 8 kHz 单声道 A-law 播放检查，两侧输出一致。
+
+---
+
+## 379. PCI IDE 与 ATAPI 的命令截止时间
+
+PCI IDE 启动时用 PIT 校准 TSC。ATA 的任务文件、总线主控 DMA、缓存刷新和 ATAPI 数据阶段在等待设备时使用经过时间，运行期间继续允许屏蔽中断。缓存刷新有单独的 30 秒预算。启动校准失败时沿用有界的轮询次数。[测试命令](TESTING.md#pci-ide-总线主控-dma)
+
+QEMU 8.2.2 验证了限速 IDE 盘写入后冷启动读回、DMA 出错后回退到 PIO、实时 SMART 和 ATAPI 换盘。此前云端的 IDE 保存超时仍待复验。
+
+---
+
+## 380. XFS 只读卷
+
+64 位内核接入 XFS v4 和 v5 的只读挂载，支持整盘和 Linux 数据分区。目录可读取 inode 内联条目或目录数据块。文件可通过 inode 内的 extent 表读取，跨 allocation group 的地址按实际组长度换算，空洞和未写入区段返回零。XFS 名称按字节区分大小写，Files 和 Shell 共用原生目录接口，也可复制到 FAT32。
+
+v5 超级块、inode 和目录块会校验 CRC32C。日志重放和实时设备仍待处理。[原版只读驱动](../../kolibrios/kernel/trunk/fs/xfs.asm) · [XFS 数据结构](https://github.com/torvalds/linux/blob/v6.12/fs/xfs/libxfs/xfs_format.h) · [测试命令](TESTING.md#xfs)
+
+## 381. XFS 外部 extent B 树
+
+文件和目录的 extent 表可以从 inode 内的根节点延伸到多层磁盘块。内核根据逻辑块号选择分支，按实际 allocation group 位置读取叶节点，并用后继键限定跨叶空洞的零填充范围。v4 和 v5 均检查节点层级、计数、键顺序和叶节点起点。v5 还校验块地址、归属 inode、元数据 UUID 和 CRC32C。[XFS B 树块布局](https://github.com/torvalds/linux/blob/v6.12/fs/xfs/libxfs/xfs_bmap_btree.h) · [测试命令](TESTING.md#xfs)
+
+## 382. XFS 目录哈希索引
+
+打开文件和解析路径组件时，XFS 可查询目录块内嵌的叶索引、独立叶索引和多层目录树。索引条目仍通过现有 extent 映射读取，命中哈希后会核对数据块中的名称原始字节。同哈希的候选可跨相邻叶节点查找，已废弃的条目会跳过。原生目录枚举继续按数据块顺序返回条目。[XFS 目录块布局](https://github.com/torvalds/linux/blob/v6.12/fs/xfs/libxfs/xfs_da_format.h) · [测试命令](TESTING.md#xfs)
+
+## 383. MidAMP 目录导入和 SMPTE 计时
+
+按 F5 可用 Files 选择文件夹，并将该目录下的 `.MID` 和 `.KAR` 文件一次加入播放列表。扩展名不区分大小写。原生 MIDI 播放也接受 24、25、30 fps 和 29.97 fps drop-frame 时间基准。SMPTE 播放按文件头的帧率和每帧刻度计算，曲中的速度事件只影响每拍脉冲数计时。 [原版目录导入](../../kolibrios/programs/media/midamp/event.inc) · [MIDI 文件规范](https://midi.org/standard-midi-files) · [测试命令](TESTING.md#midamp)
+
+## 384. MidAMP 播放列表多选和剩余时间
+
+MidAMP 的列表支持 Shift 选择一段、Ctrl 点击切换单项、Ctrl+A 全选和 Delete 批量删除。删除后会保存列表。若当前曲目留在列表中，其播放或暂停位置随曲目一起保留。双击曲目按系统的双击间隔启动播放，点击时间可在已播和剩余时间之间切换。 [原版播放列表操作](../../kolibrios/programs/media/midamp/event.inc) · [测试命令](TESTING.md#midamp)
+
+## 385. RTL8139 的 OEM 网卡
+
+RTL8139 的 PCI 绑定补齐原版 NetConfig 列出的 19 个 ID。OEM 型号使用传统的连续接收环和四个发送槽，按芯片代际恢复时钟和电源状态。驱动在缓冲地址初始化后开启 PCI 总线主控，并配置 10／100 Mbps 自动协商。Network status 随链路断开和恢复更新。 [原版 PCI 设备表](../../kolibrios/programs/network/netcfg/drivers.inc) · [Linux RTL8139 初始化](https://github.com/torvalds/linux/blob/v6.12/drivers/net/ethernet/realtek/8139too.c) · [测试命令](TESTING.md#rtl8139-oem-网卡)
+
+## 386. ASIX AX88140 和 ADMtek AN985
+
+接入原版 NetConfig 列出的 `125b:1400` 和 `1317:0985`。AX88140 从 SROM 读取站点地址和介质配置，经 CSR9 控制外置 PHY，并通过索引寄存器写入接收过滤表。AN985 通过片内寄存器读取 MAC 和 PHY，启用发送欠载自动恢复。两款网卡直接设置地址过滤寄存器，共用 Tulip DMA 队列。Network status 会显示各自型号。 [原版 PCI 设备表](../../kolibrios/programs/network/netcfg/drivers.inc) · [Linux Tulip 初始化](https://github.com/torvalds/linux/blob/v6.12/drivers/net/ethernet/dec/tulip/tulip_core.c) · [测试命令](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 387. Lite-On LC82C168 PNIC
+
+接入原版 NetConfig 的 `11ad:0002`，使用 PNIC 专用寄存器读取 EEPROM 和访问外置 MII PHY。装有内置 PHY 的板卡使用 NWay，远端故障时重新协商，恢复后更新速率、双工和载波状态。接收 FIFO 勘误导致帧跨多个描述符时，驱动按末描述符给出的长度恢复帧，并校验以太网 FCS 后交给网络栈。 [原版 PCI 表](../../kolibrios/programs/network/netcfg/drivers.inc) · [Linux PNIC 链路初始化](https://github.com/torvalds/linux/blob/v6.12/drivers/net/ethernet/dec/tulip/pnic.c) · [FreeBSD FIFO 勘误](https://github.com/freebsd/freebsd-src/blob/main/sys/dev/dc/if_dc.c#L2542) · [测试命令](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 388. Macronix MX98713 和 MX98715
+
+接入 `10d9:0512` 和 `10d9:0531`，至此原版 NetConfig 的 DEC21X4X 列表中 9 个 PCI ID 均有原生 64 位驱动入口。初版 MX98713 使用外置 MII，访问 PHY 时暂时切换 CSR6 的端口选择位。MX98713A 和 MX98715 使用内置 NWay，支持 10/100 Mbps 双工协商、断链重协商，以及无法协商双工的旧式对端连接。驱动按芯片修订版配置扩展寄存器，并优先使用 SROM 指针指向的 MAC 地址。 [原版 PCI 表](../../kolibrios/programs/network/netcfg/drivers.inc) · [FreeBSD 芯片修订版](https://github.com/freebsd/freebsd-src/blob/main/sys/dev/dc/if_dc.c#L2018) · [FreeBSD NWay 寄存器操作](https://github.com/freebsd/freebsd-src/blob/main/sys/dev/dc/dcphy.c#L277) · [Linux CSR20 配置](https://github.com/torvalds/linux/blob/v6.12/drivers/net/ethernet/dec/tulip/tulip_core.c#L423) · [测试命令](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 389. AMD PCnet/FAST III 和 PCnet/Home
+
+接入 `1022:2625` 和 `1022:2001`，覆盖原版 NetConfig 的全部三个 PCnet PCI ID。驱动按 CSR 芯片版本配置 FAST 系列的 FIFO、片内 SRAM 和 MII 协商，也可使用 Home 的 10BASE-T PHY。端口支持 WIO 和 DWIO，站点 PROM 无效时可读取 CSR 中的 MAC。DMA 环准备好后才启用 PCI 总线主控。 [原版 PCI 表](../../kolibrios/programs/network/netcfg/drivers.inc) · [AMD PCnet/Home 数据表](https://www.amd.com/content/dam/amd/en/documents/archived-tech-docs/datasheets/22206.pdf) · [Linux 芯片版本和 SRAM 配置](https://github.com/torvalds/linux/blob/v6.12/drivers/net/ethernet/amd/pcnet32.c#L1517) · [测试命令](TESTING.md#pci-网卡和-ata-磁盘)
+
+## 390. 原生窗口卷起与 MidAMP 启动参数
+
+应用可为自己的窗口启用标题栏卷起按钮。卷起时保留标题栏、焦点和画面缓冲，隐藏客户区并让下方窗口接收该区域的指针事件。展开后恢复原有窗口状态。Thread Info 报告已卷起的状态和零客户区高度。MidAMP 支持原版的 `W` 加载后等待、`P` 立即播放和 `H` 卷起播放并在曲目结束后自动退出。 [原版 MidAMP 说明](../../kolibrios/programs/media/midamp/midamp.txt) · [窗口测试](TESTING.md#窗口层级与控制) · [MidAMP 测试](TESTING.md#midamp)
+
+## 391. WebView 地址栏、标签页和停止加载
+
+地址栏接受省略协议的主机名或 IP，也接受带端口的地址，并自动补上 `http://`。中键与关闭按钮都可以关闭任一标签页。关闭后台标签页时，当前页的内容、滚动位置和网络传输得以保留。HTTP 页面或图片正在加载时，刷新按钮、F5 和 Ctrl+R 可停止加载，再操作一次可重新请求页面。 [原版 WebView 地址栏、刷新及标签页操作](https://github.com/KolibriOS/kolibrios/blob/1df7b2fd4c07b92141e0afeb94aec341e4df2004/programs/cmm/browser/WebView.c) · [测试文档](TESTING.md#webview-排版与纯文本)
+
+## 392. Shell 的复制和移动目录目标
+
+`cp` 和 `mv` 接受两个路径。目标为现有目录时沿用源文件或目录的名称，支持带引号的长文件名、UTF-8、尾部斜杠和卷根目录。Shell 在调用原生文件系统之前检查拼接后的路径长度。 [原版 cp](../../kolibrios/programs/system/shell/cmd/cmd_cp.c) · [原版 mv](../../kolibrios/programs/system/shell/cmd/cmd_mv.c) · [测试文档](TESTING.md#qemu-shell-与-terminal)
+
+QEMU 文件操作用例从 FAT32 镜像核对复制后的内容、移动后的目录树，以及多余参数被拒绝时的源文件和目标目录。
+
+## 393. FAT32 文件覆盖与移动
+
+Shell 的 `cp` 和 `mv` 通过 `SYS_MUTATE` 子操作 22 和 23 覆盖已有的可写 FAT32 文件。内核校验数据链，先写完整的新链，再提交目标目录项并释放旧链。覆盖移动在目标提交后摘除源目录项。源摘除失败时会返回错误，已提交的目标仍然可用。原有子操作保留遇到同名目标时拒绝覆盖的契约。QEMU 验证了同卷和跨卷覆盖，近满卷验证空间耗尽后源文件、旧目标和 FAT 簇分配均保持一致。其他文件系统的同名覆盖仍待补齐。 [原生接口](../user/common/file-write.inc) · [测试文档](TESTING.md#qemu-shell-与-terminal)
+
+## 394. NTFS 同卷复制
+
+Shell 的 `cp` 可在同一个可写 NTFS 卷内创建目标文件或覆盖已有文件。驻留数据直接读入暂存的 MFT 记录，非驻留数据分块写入新分配的簇。数据刷盘后才提交目标长度和各文件名索引。目标的硬链接和命名数据流保留，同一文件的别名不能用作它自己的复制目标。 [测试文档](TESTING.md#ntfs)
+
+## 395. 跨卷复制与从 FAT32 移动到 NTFS
+
+跨卷 `cp` 使用内核文件描述符读取源数据，每次读取后恢复目标 NTFS 卷，再写入暂存记录或簇链。FAT32 普通文件可经 `mv` 移到 NTFS，支持新建与同名覆盖。内核在目标提交后才摘除 FAT32 源目录项。 [测试文档](TESTING.md#ntfs)
+
+## 396. 从 NTFS 跨卷移动普通文件
+
+不含命名数据流或重解析点的 NTFS 普通文件可经 `mv` 移到 FAT32 或另一 NTFS 卷。内核先在内存中验证源目录索引、文件记录与簇释放计划，再写目标文件。目标提交成功后才从源卷摘除目录项，支持缓存刷新的 FAT32 设备会在摘除源之前执行刷新。跨卷迁移命名流与向 NTFS 复制目录树仍待补齐。 [测试文档](TESTING.md#ntfs)
+
+## 397. NTFS 同卷重命名
+
+Shell 的 `ren` 和 `mv` 支持 NTFS 普通文件改名、跨目录移动和仅修改大小写，也支持在原父目录内给子目录改名。内核暂存 `$FILE_NAME` 与 I30 叶节点更新，保留原 MFT 记录、未移动的硬链接、数据簇和命名流。通过 DOS 短名改名时移除旧的长短名对，并写入新的 Win32 名称。 [测试文档](TESTING.md#ntfs)
+
+## 398. NTFS 目录跨父目录移动
+
+Shell 的 `mv` 可在同一 NTFS 卷内移动目录树。内核沿目标父目录的 `$FILE_NAME` 逐级核对 MFT 引用、序列号和父目录 I30 键，拒绝将目录移入自身或后代，也拒绝记录不一致的祖先链。移动更新源目录的父引用和两边的目录键，子项的父引用仍指向原目录记录。 [测试文档](TESTING.md#ntfs)
+
+## 399. NTFS 扩展 MFT 记录中的祖先名称
+
+目录移动时可以通过 `$ATTRIBUTE_LIST` 读取祖先的 `$FILE_NAME`，包括放在扩展 MFT 记录中的名称。内核核对扩展记录的序列号、基记录归属和属性实例，并要求长短名称引用同一个父目录。核对失败时，暂存的目录索引修改会被丢弃。 [测试文档](TESTING.md#ntfs)
+
+## 400. NTFS 改名导致目录索引扩容
+
+目标目录索引容纳不下新名称时，`ren` 和 `mv` 可提升驻留 I30 根或分裂已满的外部叶节点。内核用暂存叶节点计算分裂，搬迁后的索引包含新键并保留其他条目。规划失败时旧名称仍可访问。 [测试文档](TESTING.md#ntfs)
+
+## 401. USB 复合接收器的指针接口
+
+xHCI 收集默认备用设置中的 HID 中断输入端点，并优先选择 Boot 鼠标。没有 Boot 鼠标时，按顺序读取各候选的报告描述符，跳过仅含 Consumer Control 等非指针用途的接口。可选请求使控制端点停滞时，驱动复位端点并继续探测。如果选中的指针使用另一个中断端点，驱动在提交首个输入请求前切换端点上下文，保留已配置的键盘端点。QEMU 夹具覆盖控制端点停滞、非指针描述符和后续指针的实际输入。 [测试文档](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 402. Classic KFM 新建空文件
+
+按 F9 或点击底部的 File 按钮，在当前栏的目录新建空文件。输入名称后按 Enter 创建，按 Esc 取消。通过仅创建模式提交，遇到同名文件时保留其内容并显示提示。 [原版 F9 处理](../../kolibrios/programs/fs/kfm/key.inc) · [测试文档](TESTING.md#classic-kfm)
+
+## 403. NTFS 内部索引键改名与移动
+
+`ren` 与同卷 `mv` 可以移动驻留根和外部分支上的分隔键。内核先暂存前驱或后继替换，目标查找使用暂存的目录树。目标叶节点满时，分裂计划包含已修改的祖先节点，并保留磁盘上仍被旧树使用的槽位，直到新索引发布。QEMU 用例覆盖同目录改名、仅改大小写、跨目录移动、目标冲突和满叶分裂，核对原文件引用、相邻条目以及索引位图。 [测试文档](TESTING.md#ntfs)
+
+## 404. NTFS 同卷覆盖移动
+
+`mv` 在同一 NTFS 卷上覆盖普通文件或空目录时，保留源文件的 MFT 引用、数据流和其他名称。内核先验证目标的目录类型、目录是否为空以及待释放的分配，再暂存目录索引改动。覆盖移除目标的最后一个链接时，待索引和文件记录写入后回收目标记录及物理簇。若目标还有其他硬链接，对应文件和数据流继续可访问。同一个文件的不同硬链接和 DOS 别名可以安全地作为目标。普通 `ren` 仍对已有目标报告冲突。 [测试文档](TESTING.md#ntfs)
+
+## 405. NTFS 扩展 FILE 记录中的目录索引分裂
+
+索引根、分配属性和驻留位图位于同一扩展 FILE 记录时，创建和改名可分裂已满的叶节点，并在新节点落盘后提交正确的扩展记录。分配属性横跨多个记录时，驱动核对各段的 VCN 和所有者，将映射合并到内存供分裂使用。已有空槽足够时可分裂跨游程的叶节点，原有分配记录保持原样。 [测试文档](TESTING.md#ntfs)
+
+## 406. NTFS 跨记录分配映射追加簇
+
+目录分裂需要新槽时，驱动可向属性列表指向的末段映射追加簇，并在首段更新分配长度、数据长度和已初始化长度。新节点先落盘。如果旧位图不足以覆盖新增槽位，先扩展旧位图并用零填充，保留旧根和原占用位。映射和长度落盘后，再提交新根和新的占用位。创建及改名用例覆盖这一流程，故障用例验证首段或根记录写入失败后，重启仍可读取旧名称。 [测试文档](TESTING.md#ntfs)
+
+## 407. NTFS 索引根与驻留位图分开发布
+
+创建和改名分裂索引节点时，根与驻留位图可位于不同 FILE 记录。新节点刷盘后，内核先发布同时占用新旧槽位的位图，再提交映射与新根，最后清除旧槽位。目录查找和枚举从索引根验证槽位可达性，因此即使写盘中途停止，也只会看到已发布索引树中的目录项。跨记录的分配映射追加和位图与映射首段共用记录也纳入用例。 [测试文档](TESTING.md#ntfs)
+
+## 408. NTFS 映射末段写满时新建扩展记录
+
+目录已有驻留属性列表时，如果分配映射的末段 FILE 装不下追加的游程，内核可分配一个新的 MFT 扩展记录。新段的映射从自身的 VCN 开始，首个 LCN 从零计算。创建文件时，新映射记录避开已为子文件暂存的槽位。驱动先写入并刷盘新扩展记录，再提交属性列表和索引元数据。创建和改名都覆盖了该路径，属性列表写入故障后重启仍可读取旧目录。[测试文档](TESTING.md#ntfs)
+
+## 409. NTFS 目录属性列表转为非驻留
+
+索引分裂需要增加映射段，而基 FILE 记录装不下新的驻留属性列表时，驱动将列表写到卷上的新簇。已有非驻留列表也通过写时复制扩容。驱动先分配并刷盘新列表，再提交指向它的 FILE 记录。最终目录索引刷盘后，驱动才归还旧列表占用的簇。每个列表仍由一个映射属性描述，受基 FILE 的空间和 256 KiB 列表上限约束。 [测试文档](TESTING.md#ntfs)
+
+## 410. NTFS 一次分裂追加多个映射段
+
+目录分裂需要的物理游程超过单个 MFT 扩展记录的容量时，驱动按 VCN 顺序将完整游程分配到多个新记录。每段重新以零为基准编码首个 LCN。新记录依次分配并刷盘，随后才一次更新属性列表。第二个扩展记录写入失败时，旧列表和目录树保持可读。分裂仍受内存中 64 KiB 合并映射缓冲区及卷上可用 MFT 槽位约束。 [测试文档](TESTING.md#ntfs)
+
+## 411. Zeroline 屏保
+
+移植原版 Zeroline 的彩线、`ZERO` 黑屏和 `ASSM` 源码打字模式。彩线保留两端反弹、历史线条和原版的颜色递增规则，源码模式读取镜像内原版的 `MACROS.INC`。可以从 Run 启动 `zeroline`，也可以在 `/SETTINGS/SYSTEM.INI` 中将屏保程序设为 `/sys/demos/zeroline`。空闲启动后，按键或移动鼠标可恢复桌面。 [原版源码](../../kolibrios/programs/demos/zeroline/zeroline.asm) · [测试文档](TESTING.md#qemu-空闲屏保)
+
+## 412. GenFiles 批量生成测试文件
+
+从 Run 输入 `genfiles` 或打开 `/sys/develop/genfiles`，填写目标目录和数量后按 Start。原生版本沿用 32 位工具的倒序 36 进制文件名和零字节写入，同名可写文件会被截断。生成分批处理，界面显示进度并接受 Esc 取消。目录不存在、数量超过 32 位无符号整数范围或磁盘写入失败时会显示对应状态。 [原版源码](../../kolibrios/programs/testing/genfiles/GenFiles.asm) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 413. Mad Mouse 屏幕边缘跳转
+
+在 Run 输入 `madmouse` 或打开 `/sys/madmouse`，即可在后台启用原版边缘跳转。指针触及边界时落在对边向内一像素处，遇到角落时优先处理左右两边。相对鼠标、绝对指针和键盘模拟鼠标共用这一规则。退出 Mad Mouse 进程后，恢复 MouseCfg 中原有的环绕设置。 [原版源码](../../kolibrios/programs/other/madmouse/madmouse.asm) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 414. LOD 按扩展名选择文件并启动程序
+
+从 Run 输入 `lod *txt,log*/sys/tinypad`，即可用扩展名列表筛选文件，再将所选完整路径作为原生命令参数交给 Tinypad。也可从原版路径 `/sys/lod` 启动。筛选按最后一段扩展名匹配，ASCII 大小写等价，目录保留用于导航。Files 按筛选后的条目分页，通过管道返回完整路径，支持含空格的文件名。取消选择时结束 LOD。 [原版源码](../../kolibrios/programs/fs/lod/lod.asm) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 415. ColorDialog 原生选色对话框
+
+已移植原版色相条、明暗区域、RGB 滑块、十六进制输入和最近十次选色。ColorDialog 可从 Run 以 `colrdial` 启动，也可通过原版路径 `/sys/colrdial` 打开。ANIMAGE 点击工具栏色块时启动该对话框，并通过原生进程返回值应用选色。每个编辑器实例用共享数据页保留选色历史。 [原版源码](../../kolibrios/programs/system/colrdial/color_dialog.asm) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 416. File Speed 文件读写测速
+
+在 Run 输入 `fspeed` 后可用原生文件选择器指定测试文件。保留原版从 512 B 到 64 MiB 的 18 档传输块和每档 16 秒的采样时间，以 KiB/s 分列显示读写速率。默认只读，显式勾选写入测试后会覆盖所选文件中的测试区间。可按 Esc 或 Stop 停止。写入路径会在每次请求时校验介质代次，防止测试继续写入热切换后的卷。 [原版源码](../../kolibrios/programs/testing/fspeed/fspeed.asm) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 417. 扩展 FTDI USB 串口型号
+
+COM5 支持常见原厂 ID 的 FT232AM/BM/R、FT2232C/D、FT2232H、FT4232H、FT232H 和 FT-X UART。xHCI 保留设备版本以区分共用产品 ID 的芯片，并从第一接口读取 bulk 端点，支持 64 字节和高速设备的 512 字节数据包。驱动按型号编码波特率和控制通道，高速型号在低于 1200 baud 时使用传统时钟。多通道芯片目前只开放第一路，FT232AM/BM 版本误报的处理见 §427，新增型号待实物验证。 [原版驱动](../../kolibrios/drivers/usb/usbftdi/usbftdi.asm) · [Linux FTDI 驱动](https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux.git/+/9621c81fd2eb7db4b647814b7b6e537744831e60/drivers/usb/serial/ftdi_sio.c) · [测试文档](TESTING.md#原生串口)
+
+## 418. Newton fractal 原生演示
+
+从 Run 输入 `newfract` 可打开窗口，保留原版牛顿迭代、分形调色板及关于实轴的对称渲染。输入 `/demos/newfract @ss` 可全屏运行，也可在 `/SETTINGS/SYSTEM.INI` 中把屏保程序设为 `/demos/newfract`。屏保隐藏指针，键盘或鼠标活动恢复桌面。 [原版源码](../../kolibrios/programs/demos/newton_fractal/newfract.asm) · [测试文档](TESTING.md#qemu-空闲屏保)
+
+## 419. QJulia 四元数分形
+
+从 Run 输入 `qjulia` 或原版路径 `/kolibrios/demos/qjulia` 打开 800×600 演示。原生 SSE2 渲染保留四元数距离估计、原版视角、地面、两盏光源的软阴影和环境光遮蔽。渲染和显示阶段均可按 Esc 退出。 [原版源码](../../kolibrios/programs/demos/qjulia/QJULIA.ASM) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 420. Life2 黑白生命游戏
+
+从 Run 输入 `life2` 或原版路径 `/kolibrios/demos/life2`，也可在 APP+ 中打开 Life 或在 Files 中打开 `.lif` 文件。支持 Life 1.05 分块文本、LifeBin 2.0 和常用未压缩 BMP 图样。棋盘可连续或单步演化，支持随机扰动、水平和垂直环绕、绘线、擦除及平移。按 M 显示原版图标工具栏，X、Y 和 F 分别编辑棋盘宽度、高度和演化速率。发布镜像收录原版四个示例。
+
+当前使用按字节存储的双缓冲棋盘，宽高各最多 1024 格，初始演化目标为每秒 50 代。窗口最大化沿用原生窗口缩放，使用 W 可按初始客户区重置棋盘。 [原版源码](../../kolibrios/programs/demos/life2/life2.cpp) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 421. Life Screen 与 Color Slider
+
+从 Run 输入 `life` 或 `/demos/life` 启动 Life Screen。它保留 512×512 黑底蓝色棋盘、原始两组种子和 ASCL 随机初始场，每 5 个系统时钟节拍自动演化。原生 SSE2 每次计算 16 格，棋盘边缘使用固定死细胞。窗口按钮或 Esc 可关闭。 [原版源码](../../kolibrios/programs/demos/life/life.asm)
+
+从 Run 输入 `cslide` 或原版路径 `/kolibrios/develop/examples/cslide` 启动 Color Slider。三个纵向滑块在 0–255 范围内分别设置红、绿、蓝通道，色块实时预览，并显示组合 RGB 的十进制值。 [原版源码](../../kolibrios/programs/demos/cslide/cslide.asm) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 422. Transparent 演示与窗口合成
+
+从 Run 输入 `transp` 或 `/demos/transp` 可打开演示。原生窗口服务 `SYSTEM_WINDOW_COMPOSITE` 支持普通客户区和 RGB 按位 OR 合成。应用提交原版的 `0x4e4e4e` 色罩，窗口管理器用当前背景和下层窗口重新合成客户区，标题栏仍由窗口管理器绘制。最大化、还原和关闭均沿用原生窗口按钮。 [原版源码](../../kolibrios/programs/demos/transp/transp.asm) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 423. Latency test 与 3D shaking waved spiral
+
+从 Run 输入 `latency` 可查看原版 CPU 延迟直方图。原生版本使用完整 64 位 TSC，保留 `log10(cycles)` 和 `log2(count)` 坐标，并在窗口中显示样本总数和最大间隔。样本包含测量循环开销，窗口支持 Esc 和标题栏关闭。 [原版源码](../../kolibrios/programs/testing/latency/latency.asm)
+
+从 Run 输入 `3dspiral` 或 `/3d/3dspiral` 可运行 616×420 的波动螺旋。保留 200 层深度、椭圆截面变化、横向摆动和透视投影。绘制前按帧缓存椭圆截面，并将投影点限制在客户区内。 [原版源码](../../kolibrios/programs/demos/3dspiral/3dspiral.asm) · [测试文档](TESTING.md#一次构建批量验证桌面应用)
+
+## 424. USB 数位笔与单点触摸的压力采样
+
+xHCI HID 解码器读取 Digitizer 页的 Tip Pressure 字段，按设备声明的逻辑范围转换为 0–65535，兼容坐标、接触和压力分属不同 Report ID 的设备。松开、离开感应范围或有效性丢失时报告零压力，拔掉设备会清除整个采样。原生 `SYSTEM_DIGITIZER_SAMPLE` 提供最新采样和设备、接触及压力能力标志。仍使用一路 USB 指针和单个触点，实体设备待验证。 [USB HID Usage Tables](https://www.usb.org/sites/default/files/hut1_3_0.pdf#page=173)
+
+## 425. Creative EMU10K1X 模拟立体声播放
+
+原生 PCM 支持 Dell OEM Sound Blaster Live! CT0200（`1102:0006`）的前置模拟双声道。驱动初始化 AC’97 输出，使用位于低 256 MiB 的 DMA 描述符和双周期缓冲，轮询时核对周期与字节游标，检测异常后停机并允许下次提交重新启动。共用原生进程所有权、主音量和 48 kHz PCM 接口。多声道、数字输出及录音仍待移植，实体声卡待验证。 [原版驱动](../../kolibrios/drivers/audio/emu10k1x.asm) · [Linux EMU10K1X 驱动](https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux/+/8934827db5403eae57d4537114a9ff88b0a8460f/sound/pci/emu10k1/emu10k1x.c)
+
+## 426. Geode CS5535 与 CS5536 音频
+
+原生 PCM 支持 Geode CS5535（`100b:002e`）和 CS5536（`1022:2093`）的 48 kHz 模拟立体声。驱动按 PCI BAR 使用端口 I/O 或 MMIO，初始化 AD1819A 或标准 AC’97 编解码器，并通过 PRD 跳转条目循环播放。与 EMU10K1X 共用 PCM 队列、游标超时处理和重启逻辑。录音、其他输出和实体设备仍待完成或验证。 [原版驱动](../../kolibrios/drivers/audio/a5536/geode.c) · [AMD CS5536 数据手册](https://www.amd.com/content/dam/amd/en/documents/archived-tech-docs/datasheets/33238G_cs5536_db.pdf#page=93)
+
+## 427. FTDI 高速波特率与早期 FT232BM 探测
+
+COM5 按芯片型号验证波特率。高速型号的常规分频覆盖至 6 Mbaud，8 和 12 Mbaud 使用各自的专用编码。Terminal 支持手输高于 115200 的波特率，打开时由所选串口校验。对于报告 AM 版本且无序列号字符串的设备，驱动读取延迟计时器来识别早期 FT232BM。设备拒绝请求时，驱动恢复 xHCI 控制端点并按 FT232AM 配置。QEMU 夹具覆盖控制请求、分频及端点恢复，真机高速收发待验证。 [FTDI AN_120](https://www.ftdichip.com/Documents/AppNotes/AN_120_Aliasing_VCP_Baud_Rates.pdf#page=11) · [Linux FTDI 驱动](https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux.git/+/9621c81fd2eb7db4b647814b7b6e537744831e60/drivers/usb/serial/ftdi_sio.c)
+
+## 428. TCPServ 与 UDPServ 网络示例
+
+从 Run 输入 `tcpserv` 或 `udpserv` 可启动原生示例。两者使用原版默认的 23 号端口和独立的 80×25 文本窗口。TCPServ 接收一个连接，发送原版问候语并显示客户端文本，对端关闭后释放监听端口。UDPServ 将收到的报文显示在窗口中，按 Esc 退出并释放端口。两个程序随普通桌面镜像分发。 [原版 TCPServ](../../kolibrios/programs/network/tcpserv/tcpserv.asm) · [原版 UDPServ](../../kolibrios/programs/network/udpserv/udpserv.asm) · [测试文档](TESTING.md#tcp-服务端)
+
+## 429. WHOIS 域名查询
+
+在 Run 输入 `whois example.com`，也可从 Shell 执行 `run /PROGRAMS/WHOIS.BIN example.com`。客户端通过原生 IPv4 DNS 和 TCP 43 号端口查询 IANA，再按返回的字段查询注册局及注册商。各站点的回复都带来源名称，可在 Terminal 查看，或通过 `-f "/WHO IS.TXT"` 保存到文件。文件保留回复原始字节，全部查询成功后提交。仅给出文件名时，路径从系统卷根目录计算。 [原版 WHOIS](../../kolibrios/programs/network/whois/whois.c) · [RFC 3912](https://www.rfc-editor.org/rfc/rfc3912) · [测试文档](TESTING.md#whois)
+
+## 430. MPU-401 UART 与 MIDI TEST
+
+从 Run 启动 `midiplay` 可通过原版的两个按钮复位设备或播放音符示例。驱动访问传统 MPU-401 的 `0x330/0x331`，处理 UART 状态下首次复位可能无应答的设备，并在确认复位应答后进入 UART 模式。MIDI 通道 16 由当前进程独占，播放结束或进程退出时发送 All Sound Off。端口缺失与超时均返回错误。外接 MIDI 音源与其他端口地址待真机验证或移植。 [原版 MIDI TEST](../../kolibrios/programs/media/midiplay/midiplay.asm) · [Microchip LPC47M112 数据手册](https://ww1.microchip.com/downloads/en/DeviceDoc/00002516A.pdf#page=72) · [测试文档](TESTING.md#mpu-401-与-midi-test)
+
+## 431. MiniZip 创建和追加压缩包
+
+在 Run 输入 `minizip -o /BACKUP.ZIP "/MY DOCS/NOTES.TXT"`。应用支持传统单卷 ZIP32，`-o` 覆盖已有归档，`-a` 保留旧成员并追加，`-0` 直接存储，`-1` 至 `-9` 调节固定 Huffman DEFLATE 的匹配搜索深度，`-p` 使用传统 ZipCrypto。可以读取带空格的路径和空文件。归档及中央目录写入完成后一次提交，发生错误时丢弃暂存内容。追加保留旧成员和归档注释。 [原版 MiniZip](../../kolibrios/programs/fs/minizip/minizip.c) · [PKWARE ZIP 格式](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) · [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951) · [测试文档](TESTING.md#minizip)
+
+## 432. Shell 前台进程共享控制台
+
+`run -c PATH [ARGUMENTS]` 在当前 Terminal 里运行命令行应用，例如 `run -c /PROGRAMS/MINIZIP.BIN -a /BACKUP.ZIP /NOTES.TXT`。原生 `PROC_SPAWN_FOREGROUND` 仅允许当前占用控制台的进程启动前台子进程。Terminal 保留输入和输出队列，子进程退出或装载失败后恢复上一级进程的控制台访问，Shell 返回子进程退出状态。关闭 Terminal 会结束仍占用控制台的嵌套进程。 [测试文档](TESTING.md#qemu-shell-与-terminal)
+
+## 433. 可执行文件路径查询与 wrap_open
+
+原生 `PROCESS_EXEC_PATH` 返回当前进程的启动路径，支持先查询所需长度。缓冲区不足时返回错误并保留缓冲区。将镜像内的 `/PROGRAMS/WRAP_OPEN.BIN` 复制到目标同目录，给名称加上 `_OPEN`，例如以 `VIEWER_OPEN.BIN` 启动同目录的 `VIEWER.BIN`。扩展名可省略。包装程序把文件路径作为一个带引号的参数传给目标，支持长参数和已经有外层引号的输入。 [原版 wrap_open](../../kolibrios/programs/fs/wrap_open/wrap_open.asm) · [测试文档](TESTING.md#wrap_open-启动包装程序)
+
+## 434. xHCI HID 协议切换与复合鼠标枚举
+
+HID 的 `SET_PROTOCOL` 返回 STALL 时，xHCI 复位控制端点并恢复传输队列。带有效报告描述符的 Boot 鼠标在 Report 模式请求被拒绝时会尝试 Boot 模式。两种请求都被拒绝时，驱动用已验证的描述符解码复位后的默认 Report 格式。缺少可用解码器的接口只撤销自身未提交传输的中断端点，同槽的可用鼠标或键盘继续枚举。 [USB HID 1.11 §7.2.6](https://www.usb.org/sites/default/files/hid1_11.pdf#page=64) · [测试文档](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 435. 高速 USB Hub 的每端口事务转换器
+
+xHCI 在高速 Hub 声明支持 Multi‑TT 时请求切换接口。设备确认后设置 Slot Context 的 MTT 位，低速和全速子设备沿用对应的 TT Slot 和 Port。经过全速 Hub 时保留最近一级高速 Hub 的 TT 信息，供冷启动和运行时重新枚举使用。切换请求返回 STALL 时恢复控制端点，继续使用默认的共享 TT。实体高速 Hub 的分割事务时序仍待验证。 [Linux USB Hub 驱动](https://raw.githubusercontent.com/torvalds/linux/master/drivers/usb/core/hub.c) · [Linux xHCI Slot Context](https://raw.githubusercontent.com/torvalds/linux/master/drivers/usb/host/xhci-mem.c) · [测试文档](TESTING.md#usb-20-hub)
+
+## 436. Refresh Screen 整屏刷新
+
+在 Run 输入 `refrscrn` 可重新合成并提交整个桌面。原生 `SYSTEM_REFRESH_SCREEN` 通过正常桌面循环提交帧。GOP 作废上一帧的像素比较缓存，重写整个输出。VirtIO GPU 重新上传当前帧。窗口布局、输出模式和视口设置由原有状态决定。 [原版 Refresh Screen](../../kolibrios/programs/system/refrscrn/refrscrn.asm)
+
+## 437. Tracert IPv4 路由追踪
+
+在 Run 输入 `tracert example.com`，或从 Shell 用 `run -c /PROGRAMS/TRACERT.BIN example.com` 在当前 Terminal 查询。原生 UDP 探针逐跳增加 TTL，核对 ICMP 错误内嵌的源地址、目标地址、IP 标识和 UDP 头。应用显示每跳地址、往返时间、可用的 PTR 名称以及超时和不可达状态。未指定地址时进入交互输入模式，最多探测 30 跳。 [原版 Tracert](../../kolibrios/programs/network/tracert/tracert.asm) · [RFC 792](https://www.rfc-editor.org/rfc/rfc792)
+
+## 438. ScreenRuler 屏幕测距
+
+在 Run 输入 `screenruler` 打开原版的屏幕测距工具。窗口通过原生 `SYSTEM_SCREEN_READ_CLEAN` 读取去除指针叠层的矩形，将指针周围 48×30 个逻辑像素放大四倍，并保留中心四点和屏幕边缘的黑色补位。按 Space 记录起点，移动指针即可查看终点坐标、水平距离、垂直距离和对角线长度。 [原版 ScreenRuler](../../kolibrios/programs/demos/ScreenRuler/ScreenRuler.asm) · [测试文档](TESTING.md#screenruler)
+
+## 439. Keyboard Indicators 锁定键状态
+
+在 Run 输入 `keybi` 查看 Num Lock、Caps Lock 和 Scroll Lock。系统通过原生 `EVENT_KEY_LOCKS` 唤醒订阅线程，由应用读取当前状态，因此失去焦点后窗口仍会更新。PS/2 解码器对同一次按住的锁定键只切换一次。 [原版 Keyboard Indicators](../../kolibrios/programs/system/keybi/keybi.asm) · [测试文档](TESTING.md#keyboard-indicators)
+
+## 440. ListPlay 播放列表
+
+Files 关联 `.lap` 和 `.kpl`，也可在 Run 输入 `listplay /path/to/playlist`，或在窗口内按 F3 选择列表。点击曲目或用方向键选中后按 Enter 开始播放，随后按列表次序换曲并回绕。列表与 AC97snd 共用原生 MP3、WAV、XM 解码和 PCM 队列。列表最多 96 首。 [原版 ListPlay](../../kolibrios/programs/media/listplay/listplay.asm) · [测试文档](TESTING.md#listplay)
+
+旧列表支持 Windows-1251、反斜杠和 DOS 盘符。相对路径从列表所在目录解析，DOS 绝对路径从系统卷根目录解析。M3U/M3U8 和带 BOM 的列表按 UTF-8 读取。允许手动打开旧式 `.asf` 文本列表。
+
+## 441. Startmus 启动旋律
+
+在 Run 输入 `startmus` 可通过 PC 扬声器播放原版的 36 段旋律，包括休止和原有音符时值。应用以后台方式运行，原生扬声器队列一次接收完整旋律。队列容量由 32 增至 64 段。扬声器被另一进程占用时，本次启动返回错误。 [原版 Startmus](../../kolibrios/programs/media/startmus/STARTMUS.ASM) · [测试文档](TESTING.md#cobj-和-startmus)
+
+## 442. cObj 原生库导出表
+
+在 Run 输入 `cobj /lib/unicode.k64` 可在 Terminal 查看原生库的导出名。未命名的条目显示序号。新的 `PROCESS_LIBRARY_EXPORT_NAME` 接口按序号读取已加载模块的导出名，覆盖 K64LIB01、K64LIB02 和 K64LIB03。接口检查目标缓冲区长度，逐项复制名称，程序关闭前释放模块句柄。 [原版 cObj](../../kolibrios/programs/develop/cObj/cObj.asm) · [测试文档](TESTING.md#cobj-和-startmus)
+
+## 443. Ghost Monitor
+
+在 Run 输入 `gmon` 可查看 CPU 负载、内存使用率及 CPU 温度曲线，并在 Info、Tests、Config 和 About 四个标签页之间切换。采样间隔和每条曲线的颜色可在窗口中调整。新增的 `SYSTEM_RUNTIME_CLOCK` 读取 TSC、各核累计应用执行时间和在线 CPU 数，无需遍历进程表。温度来自现有 Intel DTS 和 AMD Tctl。 [原版 Ghost Monitor](../../kolibrios/programs/system/gmon/gmon.asm) · [测试文档](TESTING.md#ghost-monitor)
+
+Tests 页用独立原生线程执行整数、x87、SSE2 和内存读写压力测试，逐批核对结果，界面可继续采样并停止测试。原版 Winbond、ITE 和 Abit uGuru 的板载传感器、风扇和电压监控，以及针对 P5、P6、K6、K7 的原始测试程序仍待移植。
+
+## 444. IT87 板载传感器
+
+内核通过 Super I/O 枚举 ITE IT8705F／SiS950、IT8712F 和 IT8716F，从固件已启用的监控单元读取有符号温度、风扇转速和 ADC 输入电压。驱动使用资源寄存器公布的 I/O 基址，核对芯片签名及监控启动位，兼顾旧式分频计数和 16 位风扇计数。采样保留固件的通道、阈值及风扇控制设置。 [原版 Ghost Monitor](../../kolibrios/programs/system/gmon/hwm_it87.inc) · [Linux IT87 驱动文档](https://docs.kernel.org/hwmon/it87.html)
+
+Ghost Monitor 在探测到板载芯片后新增 Board 标签。禁用通道显示 N/A，电压显示 ADC 引脚毫伏值。主板各路电源的外部分压比例需按板型另行配置。实体芯片、Winbond 和 Abit uGuru 待验证或移植。 [测试文档](TESTING.md#ghost-monitor)
+
+## 445. Winbond 板载传感器
+
+Ghost Monitor 的 Board 页面支持 W83627HF、W83627THF、W83637HF、W83697HF、W83687THF、W83627EHF／EHG、W83627DHG／DHG-P。驱动通过 Super I/O 取得监控基址并核对 Winbond 厂商签名，采样后恢复寄存器页选择。温度保留半度和负值，风扇读数使用固件设置的分频及引脚复用。扩展型号可显示风扇 4、风扇 5 和第 10 路 ADC 输入。 [原版 Ghost Monitor](../../kolibrios/programs/system/gmon/hwm_wb.inc) · [Linux 早期型号文档](https://docs.kernel.org/hwmon/w83627hf.html) · [Linux 扩展型号文档](https://docs.kernel.org/hwmon/w83627ehf.html)
+
+板载传感器系统调用保留 72 字节记录，容量至少 88 字节时返回额外通道。Winbond 与 IT87 均沿用固件设置，电压按芯片计量单位显示毫伏值。板级分压、单独的 W83627THF-A 标识和实体芯片待验证，Abit uGuru 待移植。 [测试文档](TESTING.md#ghost-monitor)
+
+## 446. Abit uGuru 板载传感器
+
+UEFI 加载器校验 SMBIOS 2.x／3.x 入口及 Type 2 主板厂商字段，只向内核传递 Abit 主板标记。驱动仅在该标记存在且 LPC 端口签名吻合时读取 uGuru 第 1／2 代传感器。各阶段轮询有上限，超时后下一次采样重新进行握手。采样只发送温度、电压和风扇读命令。 [SMBIOS 规范](https://www.dmtf.org/sites/default/files/standards/documents/DSP0134_3.8.0.pdf) · [uGuru 驱动文档](https://docs.kernel.org/hwmon/abituguru.html)
+
+Ghost Monitor 的 Board 标签按原版通道表显示 3 路温度、5 路风扇和 11 路电压。传感器接口新增 96 字节记录，72 和 88 字节调用保持原有布局。原版通道映射和实际主板的对应关系待真机验证。第 3 代使用独立协议，仍待移植。 [原版 Ghost Monitor](../../kolibrios/programs/system/gmon/hwm_uguru.inc) · [测试文档](TESTING.md#ghost-monitor)
+
+## 447. Rainbow 命名色样
+
+在 Run 输入 `rainbow` 可按原版次序查看 148 个 CSS 命名色样。窗口居中显示色名，按背景亮度切换黑色或白色文字。方向键和 Page Up／Down 可循环翻页。F5 切换全屏，Esc 从全屏返回同一色样，再按 Esc 关闭窗口。全屏通过原生合成器的扫描行上传接口绘制。 [原版 Rainbow](../../kolibrios/programs/other/rainbow/rainbow.asm) · [测试文档](TESTING.md#rainbow)
+
+## 448. Services 与 Font Converter
+
+在 Run 输入 `services` 可查看当前已绑定的原生驱动，列表每两秒刷新，支持方向键、Page Up／Down 和鼠标滚轮。带路径启动可导出快照，例如 `services /drivers.bin`。导出使用原生 40 字节驱动记录，字段为设备类别、实例数和驱动名。 [原版 Services](../../kolibrios/programs/other/drv_view/SERVICES.ASM) · [原生记录 ABI](../user/common/drivers.inc)
+
+`fontconv` 从程序所在目录读取原版格式的 `char.txt` 与 `char2.txt`，生成 `char.mt` 与 `char2.mt`。分别保留 5×9 定宽点阵和变宽点阵的字节布局，接受 CRLF、LF 与末行无换行的输入。两张字形表均经解析后才开始写出。 [原版 Font Converter](../../kolibrios/programs/other/font_conv/fontconv.asm) · [测试文档](TESTING.md#services-与-font-converter)
+
+## 449. FHT4A 快速 Hartley 变换示例
+
+在 Run 输入 `fht4a` 可运行原版的 16 样点基准。输入采用原版注释定义的衰减余弦函数，64 位例程通过两级基四蝶形完成变换。计时区间只包含变换，变换后核对一个参考系数，再向 Debug Board 输出 TSC 周期数。由 Terminal 启动时，同一结果也显示在当前控制台。 [原版 FHT4A](../../kolibrios/programs/other/fft/FHT4A.asm) · [测试文档](TESTING.md#fht4a)
+
+## 450. FT232 Control Center
+
+在 Run 输入 `ft232cc`，可在 COM5 上配置八个引脚的输入或输出方向。Apply 切换到异步 Bit Bang 模式，点击输出引脚或按 1–8 改变输出电平，输入电平通过控制传输读取。设备沿用串口的进程独占，关闭窗口或进程退出时恢复 UART。已确认的 FT232AM 不启用此模式。 [原版 FT232 Control Center](../../kolibrios/programs/other/ft232cc/ft232cc.asm)
+
+寄存器夹具验证方向掩码、引脚采样、暂停串口接收及退出复位。QEMU 现有 FT232 模型拒绝 Bit Bang 请求，桌面用例验证错误提示、控制端点恢复和重新打开串口。实体引脚电平仍待验证。 [测试文档](TESTING.md#原生串口) · [QEMU FTDI 模型](https://github.com/qemu/qemu/blob/master/hw/usb/dev-serial.c)
+
+## 451. FTDI GPIO 退出时撤销发送
+
+GPIO 所有者退出时，内核先停止仍有传输的 USB OUT 端点，清理 DMA 环并丢弃软件队列中的 GPIO 字节，再恢复 UART 模式。停止端点失败时，端口记为 I/O 故障，不在传输状态不明时切回 UART。普通 UART 的在途发送仍按原来的方式完成。FTDI 夹具覆盖停止成功和失败两条路径，COM5 双向收发、热插拔和 FT232 Control Center 定向用例均通过。 [测试文档](TESTING.md#原生串口)
+
+## 452. System Settings、系统语言和 PC 扬声器
+
+System Panel 的 System Settings 恢复为可用入口，Run 也可直接执行 `setup`。已接通原版八种系统语言标记与 PC 扬声器静音。可分别应用或全部应用，保存时更新 `SYSTEM.INI` 的 `[system]` 段，冷启动自动恢复。语言标记可由原生应用查询，桌面及应用文案的本地化仍需逐项接入。 [原版 Setup](../../kolibrios/programs/system/setup/setup.asm)
+
+静音立即关闭扬声器输出，音符和旋律队列继续按原时钟推进。 [测试文档](TESTING.md#system-settings)
+
+## 453. System Settings 的窗口标题字体
+
+System Settings 增加字号和字体平滑。字号范围为 9–24 像素，字体平滑提供关闭、灰度和子像素三种模式。应用设置后合成器刷新现有窗口标题，字号仍使用固定 8 像素字符宽度，默认沿用 16 像素且关闭平滑。保存使用原版 `[system]` 的 `font height` 与 `font smoothing` 键，冷启动读取两项设置。 [原版 Setup](../../kolibrios/programs/system/setup/setup.asm) · [测试文档](TESTING.md#system-settings)
+
+当前设置作用于原生窗口标题。应用自行绘制的客户区字体及系统菜单仍待接入。
+
+## 454. 跳过 PS/2 探测的 USB 键鼠诊断镜像
+
+使用 `K64_NO_PS2=1` 构建时，桌面内核在 xHCI 枚举前和启动时均跳过 8042 探测，键鼠中断路由保持屏蔽。USB 键盘可直接绑定，USB 鼠标沿用原生 HID 路径。该选项与 `K64_USB_DIAG=1` 可组合生成 Ventoy 镜像，诊断行显示 USB 设备匹配及鼠标收包状态。普通镜像仍探测物理 PS/2 键鼠。 [构建与验证](TESTING.md#xhci-枚举与-usb-键鼠)
+
+QEMU 保留 i8042 并用 USB 键鼠操作 Tinypad，验证键盘输入、拔掉鼠标后的键盘指针控制，以及替换鼠标和新插入 Hub 下游设备的枚举。打包镜像另通过分区及载荷校验，并在同样保留 i8042 的 QEMU 中直接启动到桌面。实体主机仍待验证。
+
+## 455. xHCI 复位和根端口供电诊断
+
+接管主控后记录复位前和复位后的 PORTSC.PP 端口数。主控启动并确认 `HCHalted` 清零后，驱动才写 PORTSC，为支持端口电源控制的主控恢复缺少 PP 的端口。报告过流的端口跳过补电。枚举前使用已校准的 TSC 等待端口稳定，并检查 PP、连接和过流状态。桌面诊断行的 `P` 与串口的 `K64-USB-RESET-POWER` 保留复位前后的两次采样。 [Intel xHCI PORTSC 规范](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/extensible-host-controler-interface-usb-xhci.pdf#page=405) · [真机反馈](TESTING.md#xhci-枚举与-usb-键鼠)
+
+QEMU 夹具在复位后清除八个端口的 PP 位，模拟主控停止时忽略补电，验证主控启动后八个端口全部恢复，再用 USB 键鼠操作 Tinypad 并测试鼠标热插拔。NEC 真机的端口供电和枚举结果仍待确认。
+
+## 456. System Settings 的低层访问开关
+
+System Settings 读取和保存原版 `[low-level]` 的 `PCI` 和 `LBA`。关闭 PCI 后，原生用户态枚举与配置空间读取返回权限错误，PCI Device Enumerator 显示关闭原因。原生 `SYSTEM_PCI_READ` 支持 PCI 基础配置空间的字节、字和双字读取，并检查设备地址、偏移及对齐。该设置只作用于用户态接口，内核驱动继续访问硬件。LBA 作为可保存的旧设置保留，原版内核已经移除了相应的读扇区接口。 [原版系统调用说明](../../kolibrios/kernel/trunk/docs/sysfuncs.txt) · [测试入口](TESTING.md#system-settings)
+
+## 457. PCI 基础配置空间写入
+
+原生 `SYSTEM_PCI_WRITE` 按字节、字或双字写入 PCI 基础配置空间。读写共用 PCI 访问开关、设备地址与对齐检查，硬件访问由总线驱动按指定宽度发出。返回成功表示已发出写入，寄存器是否接收数据由设备决定。 [原生 ABI](../user/common/pci.inc) · [原版系统调用说明](../../kolibrios/kernel/trunk/docs/sysfuncs.txt)
+
+## 458. PCIe 扩展配置空间
+
+原生 PCI 配置接口将偏移 `0x100–0xFFF` 的访问交给 ECAM。总线驱动通过校验过的 ACPI MCFG 表定位段 0 上当前总线的窗口，按 BDF 映射一个设备功能的 4 KiB 页。基础 256 字节继续走 CF8/CFC。超出覆盖总线范围或缺少有效 MCFG 时返回不支持，原有 PCI 访问开关同样控制扩展访问。 [MCFG 地址规则](https://kernel.org/doc/html/v6.5/PCI/acpi-info.html) · [原生 ABI](../user/common/pci.inc)
+
+## 459. RunOD 文件选择与启动
+
+在 Run 输入 `runod` 可打开 Run with OpenDialog。Browse 或 Insert 启动原生 Files，选择的完整路径通过进程管道返回。路径有空格时自动加引号，取消选择保留当前命令。可在路径后继续输入参数，用 Run 按钮或 Enter 启动。成功或失败后窗口保持打开并显示结果。两个启动器共用命令行编辑与原生程序装载，显式路径保留原有大小写。 [原版 RunOD](../../kolibrios/programs/system/RunOD/RunOD.asm) · [测试入口](TESTING.md#runod)
+
+## 460. CPU Speed 与启动时 TSC 校准
+
+在 Run 输入 `cpuspeed` 可查看启动时测得的 TSC 频率，沿用原版的 MHz 显示。内核在既有 PIT 校准窗口内同时采样 LAPIC 与 TSC，分别保存三次测量的中值。关闭 PIT 门电路时保留先前读取的完整 LAPIC 计数。原生 `SYSTEM_TSC_FREQUENCY` 返回以 Hz 表示的测量值，应用显示的是 TSC 频率，实时核心频率与睿频另行测量。 [原版 CPU Speed](../../kolibrios/programs/develop/examples/cpuspeed/cpuspeed.asm) · [测试入口](TESTING.md#cpu-speed)
+
+## 461. SPEDump 二进制检查器
+
+运行 `spedump <文件路径>` 可在原生 Terminal 查看未压缩的 Stripped PE 文件。报告包括文件头、节表、导入描述符、按名字或序号导入的符号，以及导出表和符号名称。解析前检查文件和节范围，按 RVA 定位有实际文件数据的区域，并检查符号表和字符串边界。应用按只读方式打开文件，最大支持 64 MiB。 [原版 SPEDump](../../kolibrios/programs/develop/SPEDump/SPEDump.pas) · [原版格式定义](../../kolibrios/programs/system/os/pe.inc) · [测试入口](TESTING.md#spedump)
+
+## 462. LAPIC 自检的待处理中断
+
+LAPIC 定时器向量进入 IRR 后，屏蔽 LVT 仍需要处理已经排队的请求。原生内核在定时器屏蔽观察和 EOI 自检开始前读取 IRR，如果上一阶段已有定时器请求，先让常规处理程序接收并应答，再采集本阶段的基线。各阶段仍使用原有的有界等待，屏蔽期间新增请求仍会导致自检失败。 [Intel APIC 手册](https://cdrdv2-public.intel.com/835754/253668-sdm-vol-3a.pdf) · [测试入口](TESTING.md#lapic-定时器屏蔽与待处理中断)
+
+QEMU 在屏蔽前等真实的虚拟定时器到期，并确认 IRR 置位。去掉屏蔽观察前的处理可稳定复现原来的失败码 `0x10`。启用处理后，xAPIC 与 x2APIC 均通过待处理中断夹具和桌面启动，原生内核普通启动及 IRQ 布局检查亦通过。
+
+## 463. xHCI SuperSpeed 根端口和 Bulk 突发
+
+启动和热插拔共用根端口枚举。已训练完成的 SuperSpeed 链路直接枚举，已连接但链路未就绪的端口发起 Warm Reset 并等待 WRC。USB 2.0 端口继续执行总线复位和恢复等待。枚举前复查端口供电、连接和过流状态。 [原版 xHCI SuperSpeed](../../kolibrios/drivers/usb/xhci/xhci_ss.inc)
+
+SuperSpeed Bulk 端点从紧随端点描述符的 Companion Descriptor 读取 `bMaxBurst`，写入 Endpoint Context，供 BOT、USB 串口及 USB 网卡共用。QEMU 验证了 SuperSpeed 磁盘冷启动、热插拔 Warm Reset、两只 Bulk 端点的突发长度和实际读取。BOT 只读、写入持久化、错误恢复、FT232 串口及 CDC-ECM 网卡的定向用例也通过。SuperSpeed 用例已纳入存储 CI。USB 3.x Hub 仍待实现。 [测试入口](TESTING.md#usb-bot-磁盘)
+
+## 464. FlatWav 三维波面
+
+通过 `/3D/FLATWAV` 或 Run 输入 `flatwav` 可启动原生程序。沿用原版的正弦波面、双轴旋转、斜投影和 54 个三角形的深度绘制次序。Color 在深度色和红白旗色之间切换，Speed 在逐帧等待和连续绘制之间切换。窗口使用原生标题栏和输入事件，并支持 Esc 关闭。QEMU 用例覆盖原版路径、旋转、两种配色和速度切换，已接入桌面 CI。 [原版 FlatWav](../../kolibrios/programs/demos/flatwav/FLATWAV.ASM) · [测试入口](TESTING.md#flatwav-三维波面)
+
+## 465. EXT 文件时间写入
+
+原生文件信息调用支持设置 EXT inode 的访问日期和修改时间，沿用原版的可编辑时间字段。内核校验 UTC 日期和时间，按 inode 布局写入秒数与 EXT4 扩展纪元位。128 字节 inode 的有符号 32 位范围之外返回溢出错误。带元数据校验的 inode 更新校验和，日志保护卷和不可变 inode 拒绝修改。QEMU 检查了经符号链接写入后从同一 inode 读回、2038 年边界、无效闰日和镜像逐字节一致性。EXT 存储套件和复用日期解析的 NTFS 元数据用例均通过。 [原版 EXT 驱动](../../kolibrios/kernel/trunk/fs/ext.inc) · [EXT4 inode 布局](https://www.kernel.org/doc/html/latest/filesystems/ext4/inodes.html#inode-timestamps) · [测试入口](TESTING.md#ext-数据卷)
+
+## 466. EXT 与 exFAT 卷容量查询
+
+原生容量接口从已校验的 EXT 超级块读取总块数和空闲块数，对已提交的分配和回收即时反映。exFAT 沿 FAT 链以每次最多 64 个扇区的预算读取分配位图，保留各卷的扫描位置，跳过末尾填充位。删除后重扫，遇到循环链或越界簇时返回错误。NTFS 的分配位图查询共用位计数逻辑。 [EXT 超级块](https://www.kernel.org/doc/html/latest/filesystems/ext4/super.html) · [exFAT 分配位图](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification#715-allocation-bitmap) · [测试入口](TESTING.md#exfat)
+
+System Monitor 的磁盘面板显示外部卷和临时盘的容量。QEMU 存储用例覆盖 EXT 的分配与回收、exFAT 的分批扫描与删除，以及 NTFS 的位图统计。exFAT 用例已接入存储 CI。
+
+## 467. 原生卷标与 Files 显示
+
+Files 在卷号一行显示当前路径所在卷的卷标。原生 `SYSTEM_VOLUME_LABEL` 支持 FAT32 的引导记录卷标、EXT 与 XFS 超级块卷标、exFAT 根目录卷标、NTFS 的 `$VOLUME_NAME`，以及光盘当前会话的 ISO 9660／Joliet 卷标。FAT32 按原版的 CP866 转换，UTF-16 卷标转为 UTF-8。EXT 与 XFS 保留磁盘上存储的字节。查询结果按挂载缓存，卷几何重新发布时失效。 [原生接口](../user/common/disk.inc) · [测试入口](TESTING.md#文件系统卷标)
+
+卷标用例已纳入存储 CI，另跑了 exFAT 文件读写和 ATAPI 多会话回归。
+
+## 468. DeskCfg 停靠条配置
+
+在 Run 输入 `deskcfg` 可打开原版 Desktop configuration 的 Docky 功能。可切换四个停靠边和满边模式，以及停止、启动或重启停靠条。停靠条停止时可以调整设置，重启系统后仍保持停止并记住所选位置。首次启动且没有保存位置时沿用原版的左边回退位置。
+
+原生 Docky 接口在内核内只修改对应的配置字段，保留快捷方式及参数，并在配置保存成功后应用。停用的位置记在既有 `DOCKY64.CFG` 的标志位中，旧记录仍可读取。 [原版 DeskCfg](../../kolibrios/programs/system/deskcfg/deskcfg.asm) · [测试入口](TESTING.md#deskcfg)
+
+## 469. xHCI 固件交接前的端口供电诊断
+
+xHCI 在请求固件交接前新增一次 PORTSC.PP 采样。桌面诊断行用 `F` 显示读数，串口日志使用 `fw`。结合主控复位前后的 `P` 和最近一次采样的 `PP`，可定位主控报告的端口供电状态在哪一阶段变化。鼠标灯熄灭的真机原因仍待确认。 [真机反馈](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 470. Fire 与 Fire2
+
+Fire 保留原版 480×200 画面、两种火焰传播方式和三套配色。三个按钮分别切换传播方式、刷新速度和配色。Fire2 保留原版 320×200 五芒星、逐点扩散和衰减，按经过的时钟节拍计算 FPS。两项演示通过原生窗口提交图像，可从 Run 输入 `/DEMOS/FIRE` 和 `/DEMOS/FIRE2` 打开。 [Fire 原版](../../kolibrios/programs/demos/fire/fire.asm) · [Fire2 原版](../../kolibrios/programs/demos/fire2/fire2.asm) · [测试入口](TESTING.md#fire-与-fire2)
+
+QEMU 定向用例验证了两项动画、Fire 的按钮和调色板、Fire2 的 FPS 更新与窗口关闭。用例已接入桌面 CI。
+
+## 471. 原生保存对话框与 Heed
+
+Files 的保存模式通过原生进程管道返回目标路径。用户可在当前目录输入新文件名，或选择已有文件并确认覆盖。Heed 的 Save As 保留路径输入，也可按 F3 调用保存对话框。取消浏览后可继续编辑原先输入的路径，保存仍由 Heed 执行。 [测试入口](TESTING.md#runod)
+
+## 472. Flag 透视波动演示
+
+从 Run 打开 `/KOLIBRIOS/DEMOS/FLAG`。演示使用原版标志字样、透视和逐列波动，显示 FPS。按 P 暂停或恢复，按 Esc 退出。 [原版源码](../../kolibrios/programs/demos/flag/flag.asm) · [测试入口](TESTING.md#flag)
+
+## 473. Files 和文件对话框的目录键盘导航
+
+Files 和打开、保存、选目录对话框支持原版的 Home、End、Page Up、Page Down、上下方向键跨页和 Ctrl+R。刷新保留当前行，目录缩短时把选择限制在仍存在的页面和行。End 在一个目录句柄上向前读取，用一条预读目录项区分下一页和文件末尾。扩展名过滤沿用同一个分页缓冲区。 [原版 OpenDialog 键位](../../kolibrios/programs/fs/opendial/od_keys_eng.txt) · [测试入口](TESTING.md#files-目录键盘导航)
+
+## 474. KMatrix 字符雨
+
+`/KOLIBRIOS/DEMOS/KMATRIX` 保留原版字符段、空段、尾部渐变、全屏配色和速度控制。`@ss` 模式在键盘或鼠标活动时退出，`--shell` 目前使用独立的 80×25 原生窗口。C 源码通过现有 Clang 转换工具生成 fasm2 汇编，默认构建使用仓库中的生成文件。 [原版源码](../../kolibrios/programs/demos/kmatrix/main.c) · [测试入口](TESTING.md#kmatrix)
+
+## 475. XFS 文件属性时间戳
+
+XFS 文件属性提供访问日期、修改时间和创建时间。v5 inode 使用创建字段，可按 inode 标志读取 Bigtime。v4 沿用原版以 inode 状态变更时间填充创建字段的行为。时间以 UTC 转为现有原生元数据格式，创建时间保留百分秒，超出格式范围或无效的时间字段返回零。EXT、NTFS 和 XFS 共用 Unix 时间的打包逻辑。 [原版 XFS](../../kolibrios/kernel/trunk/fs/xfs.asm) · [XFS inode 格式](https://github.com/torvalds/linux/blob/v6.12/fs/xfs/libxfs/xfs_format.h) · [测试入口](TESTING.md#xfs)
+
+## 476. Circle 异形窗口示例
+
+在 Run 打开 `/KOLIBRIOS/DEVELOP/EXAMPLES/CIRCLE`。原版 32×32 掩码以 4×4 像素格呈现 128×128 轮廓，客户区保留配色和蓝色关闭按钮。轮廓上方使用原生标题栏。 [原版源码](../../kolibrios/programs/develop/examples/circle/circle.asm) · [测试入口](TESTING.md#circle)
+
+## 477. FTDI 串口调制解调器信号
+
+原生 COM5 UART 的拥有者可以查询 CTS、DSR、RI 和 DCD，并分别设置 DTR、RTS。查询返回设备提供的线路状态字节，兼容只返回调制解调器信号的短回复。设置请求包含变更掩码，未选中的输出保持原电平。GPIO 模式仍使用独立的引脚接口。 [原版 FTDI](../../kolibrios/drivers/usb/usbftdi/ftdi.inc) · [FTDI 控制请求](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/serial/ftdi_sio.h) · [原生 ABI](../user/common/serial.inc)
+
+## 478. Winbond W83627THF-A 识别
+
+驱动验证 THF 系列 Super I/O 和 Winbond 厂商标识后，读取监控逻辑的芯片标识。原版 Ghost Monitor 使用的 `0x1A/0x1B` 签名在原生接口中表示为 `0x821A`，Ghost Monitor 据此显示 W83627THF-A。监控读数沿用 THF 通道，探测结束恢复逻辑设备和寄存器组选择。普通 THF 和 THF-A 的寄存器夹具已通过，实体芯片待验证。 [原版识别](../../kolibrios/programs/system/gmon/hwm_wb.inc) · [Winbond 数据手册](https://datasheet.octopart.com/W83627THF-Winbond-datasheet-181529822.pdf#page=53)
+
+## 479. FTDI 流控与 Terminal
+
+COM5 UART 支持 None、RTS/CTS、DTR/DSR 和 XON/XOFF。每次打开端口恢复 None，应用可在拥有端口期间切换协议。XON/XOFF 使用 `0x11` 和 `0x13`。Terminal 在 COM5 设置中提供这些选项，打开端口时应用所选模式。 [原版 FTDI](../../kolibrios/drivers/usb/usbftdi/ftdi.inc) · [FTDI 请求格式](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/serial/ftdi_sio.h#L241-L271) · [测试入口](TESTING.md#原生串口)
+
+## 480. xHCI 设备地址切换与枚举重试
+
+设备分配地址后等待 10 ms 再读取描述符。直连 USB 2.0 设备分配地址或识别失败时，驱动确认旧槽已禁用，等待 100 ms，复查连接、供电和过流状态，再复位端口重试一次。桌面诊断行 `R` 和串口 `retry` 保留最近一次重试记录。真机鼠标灯熄灭的原因尚未确认。 [Linux 地址切换等待](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/core/hub.c#L4743-L4746) · [诊断与测试](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 481. USB 2.0 集线器下游枚举恢复
+
+启动和热插拔共用下游端口绑定逻辑。设备分配地址或识别失败时，驱动恢复父集线器的控制传输位置，等待 100 ms 后重试一次。复位前和复位恢复后都读取端口状态，遇到过流时跳过该端口，状态恢复后由轮询重新发现设备。诊断行 `R` 增加五位路由，便于定位多级集线器上的键鼠。 [集线器用例](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 482. 多台 USB 指针设备并用
+
+xHCI 可同时接入最多四台独立 USB 指针设备。各自保存中断传输环、报告格式、按键及数字笔状态。桌面合并各设备按键，拔出时只释放该设备持有的按键，最后一个指针断开后才启用键盘代鼠标功能。每台设备仍只选择一个指针接口，USB 引导键盘保留一个位置。 [原版鼠标状态](../../kolibrios/drivers/usb/usbhid/mouse.inc) · [多指针用例](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 483. 多把 USB 键盘与指示灯同步
+
+xHCI 支持四把 USB Boot 键盘，每把独立保存上次报告、按键重复计时和指示灯控制传输。系统合并修饰键状态，多个键盘按住相同用法时，只在首次按下和最后释放时产生按键变化。拔出键盘会释放其持有的按键。新接入的键盘按当前锁定状态更新指示灯。每台设备仍只选择一个引导键盘接口，PS/2 键盘优先策略保持不变。 [原版键盘驱动](../../kolibrios/drivers/usb/usbhid/keyboard.inc) · [多键盘用例](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 484. PS/2 和 USB 键盘共存
+
+普通镜像不再因 8042 键盘探测成功而跳过 USB Boot 键盘。USB 直接传入完整 Set 1 事件，PS/2 单独处理 E0 和 E1 字节序列。输入层按扫描码记录来源，合并重复按下和最后一次释放，左右 Ctrl 和 Alt 共同决定应用看到的修饰键状态。USB-only 镜像仍跳过 8042。 [键盘共存测试](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 485. USB HID 多媒体键与 Fplay
+
+原生驱动映射原版 Consumer Control 的 18 个用法，涵盖音量、播放、程序启动和浏览器按键。支持变量位和数组选择值，按报告编号保存按下状态，断开时释放该设备占用的按键。每台设备可额外选择一个独立多媒体接口，也可处理指针报告中的多媒体集合。系统保留四个独立多媒体端点位置。桌面在应用未注册相应快捷键时处理音量和静音，Fplay 接收播放/暂停与停止键。其余键通过扩展 Set 1 事件交给快捷键或应用处理。 [原版映射](../../kolibrios/drivers/usb/usbhid/multimedia.inc) · [测试入口](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 486. xHCI 根端口状态与应用多媒体键
+
+诊断镜像增加 `ROOT32` 行，对照前 32 个根端口在固件交接前、主控复位前后和最近一次采样的供电位，另保留连接和过流掩码。QEMU 鼠标热插拔用例核对根端口 6 对应位的变化，固件快照保持不变。真机灯光熄灭的原因仍待确认。 [读数示例](TESTING.md#xhci-枚举与-usb-键鼠)
+
+AC97snd、独立播放列表、ListPlay 和 MidAMP 接收播放/暂停、停止、上一首与下一首。MIDI TEST 用播放键启动或复位演示，停止键复位。WebView 接收浏览器后退、前进、主页、查找、刷新和停止加载键。
+
+## 487. xHCI 桌面接管与根端口恢复
+
+启动扫描经过一个端口后，后续控制传输可能在热插拔启用前消费该端口的连接事件。驱动记录已扫描的连接，在桌面接手时和此后每秒核对实际端口状态。各端口独立等待 100 ms，替换设备继续等待旧设备槽释放。连接保持稳定的设备即使描述符读取失败也不会被周期性重置。 [原版启动端口扫描](../../kolibrios/drivers/usb/xhci/xhci.asm)
+
+主控允许软件控制端口供电时，每个断电根端口在桌面阶段最多补电一次。观察到过流或过流变化的端口禁止自动补电。诊断镜像在 `ROOT32` 行的 `W` 保留写入掩码。QEMU 已验证漏掉连接事件与清除鼠标供电位后的恢复，NEC 真机仍待验证。 [测试方法](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 488. USB HID 报告模式键盘
+
+非 Boot 键盘和小键盘按报告描述符解析数组和位图，Boot 键盘拒绝切换协议时可回退到默认报告模式。按报告编号保存按键状态，支持键盘、指针和媒体集合共用输入端点。统一使用按键位图合并不同设备的修饰键、重复输入和断开释放。普通 Boot 键盘继续使用固定报告。 [原版键盘输入与指示灯](../../kolibrios/drivers/usb/usbhid/keyboard.inc)
+
+独立键盘端点按描述符生成 Num Lock、Caps Lock 和 Scroll Lock 输出。当前每个输入报告最多记录 12 段连续键位，普通键映射到原版用法 0x66 为止。指示灯选首个可用 LED 输出报告，数据区最多 120 位，不写混有厂商自定义数据的报告。QEMU 已验证非 Boot 接入、协议停滞恢复和锁定灯传输。多键位图及编号输出已通过宿主模型，实体键盘待测。 [测试方法](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 489. 同一 USB 接收器的多个 HID 接口
+
+原版按接口查找中断输入端点。64 位 xHCI 在每个接口的默认备用设置中选择首个可用的中断输入端点。同一设备可占用多个同类位置，全系统仍有键盘、指针、媒体各四个位置。每个接口独立保存传输环和报告布局，配置变化只更新受影响的端点。接口被拔除后，传输环保留到设备槽释放完成。 [原版 HID 接口枚举](../../kolibrios/drivers/usb/usbhid/usbhid.asm)
+
+同一设备上的键盘接口共用控制端点 0。驱动依次提交指示灯请求，同步生产者位置和周期位，按当前请求所属接口处理完成事件。QEMU 夹具在同一设备槽上验证两个 Boot 接口和一个报告接口的指示灯、组合键与拔出释放。 [用例与模拟范围](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 490. xHCI 输入端点错误恢复
+
+原版 HID 输入收到传输错误后停止查询该设备。64 位版为停滞和 USB 事务错误增加一次恢复机会。驱动释放故障端点持有的按键和按钮，保留报告布局，在桌面轮询中恢复端点并重新提交中断传输。连续失败时停用该端点，其他端点继续接收输入。各槽共享控制环位置和指示灯请求期限，控制请求停滞后恢复 EP0 供其余接口使用。 [原版 got_input](../../kolibrios/drivers/usb/usbhid/usbhid.asm) · [验证范围与串口读数](TESTING.md#xhci-枚举与-usb-键鼠)
+
+QEMU 用例覆盖指示灯请求停滞、模拟输入错误、重试上限和拔插。鼠标接受清除停滞请求的响应由夹具模拟。此路径要求设备已经完成枚举，NEC 真机鼠标熄灯的原因尚未确认。
+
+## 491. 真机 USB 鼠标熄灯诊断
+
+诊断镜像新增 `LINK32`，记录主控复位前后的连接位、当前已连接端口的启用位和 U3 挂起位，沿用 `ROOT32` 的端口编号。采样复用已有 PORTSC 读取，不改变端口供电或复位操作。QEMU 桌面截图测试覆盖启动、拔出和插回，真机熄灯原因待确认。
+
+## 492. Checkbox、Optionbox 和 Luhna
+
+移植 `programs/develop/examples/checkbox` 和 `radiobutton`。在 Run 中输入 `/kolibrios/develop/examples/checkbox` 或 `/kolibrios/develop/examples/optionbox`。两者使用原版 11×11 方框、5×5 选中标记、6×9 标签和包含文字的点击区域。Checkbox 三项独立，Optionbox 两组各自互斥。使用固定浅色配色，窄标题栏会截断日期。
+
+`/programs/luhna.bin 18` 调用原生通知接口显示 `VALID`。沿用 32 位工具从左侧第一位开始隔位加权的规则，奇数位输入可能与从右侧计算的标准 Luhn 结果不同。空参数直接退出，非数字输入返回 `NOT VALID`，避免越界查表。三个程序均为原生 K64APP01，已加入桌面盘和 QEMU 测试。
+
+## 493. 系统颜色表与跨窗口重绘
+
+对照原版 48.2、48.3 和默认 Shkvorka 皮肤，64 位 `SYS_SYSTEM` 增加 `SYSTEM_GET_COLORS`（120）与 `SYSTEM_SET_COLORS`（121）。RSI 指向缓冲区，RDX 指定表头起始的 0～192 字节，成功时 RAX 为传输字节数。前 40 字节为十个 0x00RRGGBB 色值，偏移见 `user/common/screen.inc`。短写保留尾部，跨页写入先复制到内核临时缓冲区。
+
+调用 `SYSTEM_REFRESH_SCREEN` 后，订阅 `EVENT_REDRAW`（2048）的线程各自收到重绘事件。连续刷新可以合并，未聚焦窗口也能响应。Checkbox 和 Optionbox 已改用工作区、文字、图形三种系统颜色，刷新后保留选择。颜色表仅在本次启动内生效，完整 SKN 皮肤装载和全桌面换肤仍待实现。
+
+## 494. 原版 SKN 标题栏与运行时换肤
+
+桌面启动时安装内嵌的 Shkvorka。前后台窗口分别使用原版左侧、平铺底纹和按钮位图，标题字色使用颜色表的 `SC_GRAB_TEXT`。抗锯齿根据字形下方的实际像素混色。原版两键皮肤增加最大化及还原图标，保留原生窗口的三个 24 像素点击区与可选卷起键。
+
+![QEMU 中前台 Files 与后台 CHIP-8 的标题栏](window-skin.png)
+
+在 Run 输入 `/programs/skin.bin /kolibrios/res/skins/areasq.skn` 切换 AreaSq，输入 `/programs/skin.bin` 恢复 `/sys/default.skn`。Files 关联了 `.skn`。系统调用 `SYSTEM_SET_SKIN`（122）接收 RSI 指向的文件内容和 RDX 字节数，校验完成后替换颜色表、更新标题栏并通知应用重绘。运行时选择重启后复位。
+
+目前支持不超过 64 KiB 的未压缩 SKIN v1，要求两枚右锚定按钮、六张与声明高度一致的 BGR 位图和 40～192 字节颜色表。原图高度映射到 24 像素，不改变客户区坐标。暂未实现压缩格式、自定义边框与标题边距、左侧按钮或完整 SkinCfg 配置界面。使用同级原版仓库运行 `python3 tools/gen-window-skins.py` 可重建随仓库分发的两个 SKN 资源。
+
+## 495. Skin Config 与开机恢复
+
+系统面板的 Skin Config 图标已接入原生 `/sys/skincfg`。支持选择 Shkvorka、AreaSq，或通过命令行参数打开其他未压缩 SKN。预览区平铺活动标题栏底纹，颜色表的十行均可选择后键入六位 RGB 十六进制值。Enter 应用到当前会话，F2 应用并写入 `/SETTINGS/SYSTEM.INI` 的 `[style]` 下的 `skin`，F3 将基础颜色表导出到 `/SETTINGS/COLORS.DTP`。
+
+保存修改后的配色时，程序把完整皮肤另存为 `/SETTINGS/CUSTOM.SKN`，不改动原版资源。后续自定义保存会覆盖此文件。桌面在启动用户程序前读取配置，加载失败时保留内嵌 Shkvorka。使用可写、持久化的 FAT32 系统盘时可以跨冷启动恢复。Ventoy 默认 RAM 盘只保留到关机，F2 保存后会提示这一限制。
+
+目前启动恢复只覆盖 ESkin 的皮肤路径，未移植其背景程序与渐变按钮设置。Skin Config 仍缺原版的文件和颜色对话框，DTP 导出路径固定。
+
+## 496. Skin Config 文件和颜色对话框
+
+Skin Config 通过 Files 的长路径管道打开 SKN（F4）、导入 DTP（F5）和另存 DTP（F6）。打开时按扩展名筛选并保留子目录，另存使用 Files 的覆盖确认。DTP 必须恰好为 40 字节，短文件、超长文件和读取失败均保留原颜色表。F3 仍可快速导出到 `/SETTINGS/COLORS.DTP`。
+
+点击色块或按 F7 打开原生 ColorDialog。子进程通过共享页读取选中颜色并维护最近使用记录，确认时通过退出状态返回颜色值。取消时保留原色。等待对话框期间使用管道和子进程退出事件，主窗口关闭时也结束选择器。
+
+启动参数和文件选择支持最长 4095 字节的路径。保存启动配置时，超出 INI 写入器单值长度或非绝对路径的皮肤会另存到 `/SETTINGS/CUSTOM.SKN`。仍未覆盖 KPCK 压缩皮肤和全局按钮样式。
+
+## 497. KPCK 压缩皮肤
+
+Skin Config 和 `/programs/skin.bin` 复用 KPack 的原生 LZMA 解码器，支持方法 1、65、129。输入和解压后的容量上限各为 64 KiB，用户进程在提交给内核之前还原数据。F2 将压缩皮肤保存为 `/SETTINGS/CUSTOM.SKN` 的未压缩副本，保留原文件。启动时内核仍只读取未压缩 SKN，手工把 SYSTEM.INI 指向压缩文件不能直接恢复。
+
+## 498. 系统按钮样式与跨窗口重绘
+
+按原版内核 `gui/button.inc` 的通道步长、亮边和暗边绘制平面与 3D 按钮。原生程序通过 `SYS_SYSTEM` 的 123、124 号操作读取或设置样式，设置时取 RSI 的最低位并触发 `EVENT_REDRAW`。Skin Config 的 3D 和 Flat 立即写入 `SYSTEM.INI` 的 `[style] buttons_gradient`，独立于 F2 保存皮肤。随镜像提供的配置默认启用渐变，RAM 盘上的修改仅在本次启动有效。
+
+`user/common/button.inc` 提供共享绘制逻辑。当前接入 Skin Config、Setup、DeskCfg、Calendar、TmpDisk、CD Tray 和 FT232 Control Center，其他自行绘制控件的程序仍需逐个核对。
+
+## 499. 原生 ESkin 和启动背景
+
+参照 32 位 `programs/system/eskin`，随镜像提供的 `AUTORUN.DAT` 启动 `/SYS/ESKIN`。程序读 `/SETTINGS/SYSTEM.INI` 的 `[style]`，应用按钮样式，把 `bg_param` 传给 `bg_program`，再用用户态解码器加载 `skin`。内核仍可提前应用未压缩 SKN。通过 ESkin，启动配置也可以直接指向 KPCK 皮肤。对于 KIV 图像和皮肤，首次打开失败后每秒重试一次，最多重试五次。背景图片缺失时仍继续处理皮肤。自定义启动列表需要保留 ESkin 条目才能执行这些用户态操作。
+
+KIV 和 zSea 设置壁纸时更新上述两个背景字段。原版路径 `/sys/media/kiv` 和参数 `\T__/路径`、`\S__/路径` 分别用于平铺和拉伸。双下划线形式只恢复显示，避免每次启动写盘。原生缓存 `/K64BG.BIN` 保留，Palitra 交互设置背景、图片经过裁剪或翻转、源路径无法写入 127 字节配置值时只用缓存恢复。当前 KIV 平铺仍限制为 256×256，默认桌面继续采用内核自带的原版背景和宽屏适配。
+
+## 500. 原版大图壁纸和整屏缓存
+
+随镜像提供的 `/SYS/HOME.PNG` 与原版 `data/common/wallpapers/T_Home.png` 字节一致。KIV 和 zSea 不再将壁纸限制为 256×256。按原版平铺时保留左上角可见区域并重复较短的轴，拉伸时从完整图片取样。超过静态缓冲区容量时，查看器在已解码图像之后临时扩展进程堆，提交后释放临时空间。
+
+系统调用 13 的子功能 34 接收最大 1024×768 的 BGRX 图像，对应当前逻辑桌面。物理输出仍由 GOP 或虚拟显卡适配。内核先按原有 KBG1 格式保存紧凑图像，再从右下角反向展开到同一块内存。整屏输入无需展开，渐变单独保留四个角的颜色。缓存区按需分配约 3 MiB，写盘失败仍显示本次背景。
+
+## 501. 系统面板、网络测速与任务栏配置
+
+System Panel 按原版 `syspanel.ini` 接通 Ghost Monitor、AMDtemp 和 Network Speed。在没有 AMD 传感器的机器上，AMDtemp 显示设备不可用。测量入口传入原版参数 `dl -test`，地址取自上游 `cmm_apps` 的 `downloader/const.h`（d8a5b5d）。也可以执行 `dl -test http://主机/文件`。测速统计 HTTP 正文，从最终响应头结束到正文接收完成计算平均速率，Enter 重试，N 更换地址，Esc 取消或关闭。原版会保存测试下载。默认镜像只有 34 MiB，64 位测速模式直接丢弃已计数的正文，不创建文件或解压 ZIP。普通下载仍使用暂存和原子发布。
+
+启动时从 `/SETTINGS/TASKBAR.INI` 读取 PanelHeight、SoftenHeight、ButtonTopOffset，菜单、时钟、CPU 表、语言、左右最小化按钮和上下柔化开关，以及 `[ApplicationsPaths]` 下 Clock、CpuUsage 的绝对路径。沿用原版默认值，点击 CPU 表启动 GMON，时钟启动 Calendar。合法的 `TASKBAR64.CFG` 优先决定几何、开关及键盘布局。颜色、面板宽度和其余应用路径仍未从 INI 导入。
+
+## 502. Appearance 外观设置
+
+参照 cmm_apps d8a5b5d 的 Appearance 移植原生 64 位程序，系统面板恢复 700 像素宽、每行八项。打开 Configuration 第一行第四项，或执行 /PROGRAMS/APPEAR.BIN。F1、F2、F3 分别切换皮肤、壁纸和屏保。皮肤沿用 SKN 解码器，壁纸由 KIV 设置，随镜像提供原版 12 张壁纸。屏保可预览、禁用或设置 1 到 90 分钟等待时间。Ventoy 内存盘上的设置仅在本次启动有效。
+
+内核新增 SYSTEM_BACKGROUND_ROW 供程序读取逻辑桌面背景生成预览，SYSTEM_RELOAD_SAVER 重新读取屏保配置并重新计时，保留当前鼠标设置。修改 appearance.c 后运行 python3 tools/gen-appearance.py 更新 core.inc。
+
+QEMU 定向验证覆盖系统面板、SkinCfg、任务栏与 Appearance。两种 Ventoy 镜像通过结构检查。尚未逐一验证全部壁纸和屏保组合。
+
+## 503. BirdBench 系统基准测试
+
+从系统面板 Diagnostics 的 Benchmark 启动，也可运行 /SYS/BBENCH。基于 cmm_apps d8a5b5d 的 BirdBench revision 1，原生程序提供六项 CPU、六项图形和五项文件系统测试。支持按组选择、单项选择、选择卷、Enter 运行和 Esc 取消。使用单线程，优先以启动时校准的 TSC 计时，无法校准时使用系统时钟。修改源码后执行 python3 tools/gen-bbench.py 生成汇编和图标。
+
+磁盘测试使用独立临时目录、2 MiB 顺序读写、8 MiB 文件上的 4 KiB 随机读写和文件及目录创建删除。文件操作使用介质代号校验，报告以新建方式写入 /tmp0/、启动卷或选定卷，并由 WebView 打开。HTML 包含速率、分项得分、分组几何平均和原版 CPU 示例对照。原版 cpudb.h 数据是占位值，不能据此推断实际硬件性能。
+
+图形测试使用 64 位窗口和桌面合成接口。Screen Read 读取合成桌面，Surface Write 写入进程私有图像缓冲区，文字使用 8×16 字形。尚未覆盖原版直接写物理显存及双字体子像素测试。QEMU 定向测试确认 17 项均产生非零速率，尚未在物理机上验证性能。
+
+## 504. Driver Installer 与已绑定驱动
+
+系统面板补上 Driver Install，Configuration 恢复原版两行共 16 项。依据 cmm_apps d8a5b5d 的 drvinst 移植风险提示、配置列表、图标、版本、描述、Readme 和安装程序启动。左右键切换 Packages 与 In use，上下键选择，Tab 切换操作，Enter 执行，F5 重新读取。In use 使用 SYSTEM_DRIVER_SNAPSHOT，按内核实际绑定情况显示驱动名、类别及实例数。
+
+Packages 读取 /KOLIBRIOS/DRIVERS/DRVINF.INI，保留原版六个包的描述和四份 Readme。Install 只对有 K64APP01 标头的程序开放，最终装载仍由内核检查。原版 32 位安装器和 DLL 没有加入镜像，原版说明中的硬件支持范围不能作为 64 位兼容性依据。目前六个外部包的 64 位安装程序都未随镜像提供，内置驱动仍由内核静态编译。修改源码后运行 python3 tools/gen-drvinst.py，同步生成原版图标、说明和汇编。
+
+## 505. UEFI 启动服务内存回收
+
+128 MiB QEMU、34 MiB 启动内存盘、2048×1536 VirtIO GPU 同时使用时，旧内核打开系统面板后可用物理内存降至零。启动 Video Mode 返回 APP_ENOMEM。相同测试在 192 MiB 下通过。仅回收启动代码页后可打开 Video Mode，但 BirdBench 的额外工作缓冲区仍受限。
+
+根据 [UEFI 2.7 Errata B 表 30](https://uefi.org/sites/default/files/resources/UEFI%20Spec%202_7_B.pdf#page=230)，运行版内核接管后将 EfiBootServicesCode 和 EfiBootServicesData 中符合 WB 及属性要求的页加入分配器。保留运行时区域、加载器、低 1 MiB、内核、启动记录、内存盘和现行页表。独立冒烟构建继续采用原有的 conventional-only 口径。系统面板现在会明确提示内存或进程槽不足。BirdBench 在运行测试时申请 4 MiB 缓冲，启动 WebView 前归还。
+
+在原 128 MiB 条件下，Video Mode 的自定义预览、取消、确认、超时回滚、手动锁定和跟随宿主均通过。另一次冷启动验证系统面板、BirdBench 内存复制、WebView 报告。stage2-mm --no-fixtures 通过 2166 项，覆盖原布局与行为模型。新回收路径由运行版 QEMU 验证，真机仍需复测。
+
+## 506. xHCI 根端口和 USB 2.0 集线器挂起恢复
+
+桌面接管后，根端口连接和供电状态不变时也会检查链路状态。对已绑定 HID 的 U3 或 Resume 链路，USB 2.0 按 100 Hz 时钟等待三个节拍后请求 U0，USB 3.x 直接请求 U0。恢复期间不阻塞桌面轮询。检测到 U0 后重新通知已有中断传输，不重复提交缓冲区。断开、复位、过流和等待重新枚举时取消恢复。诊断镜像的 LINK32 增加 WAKE 和 OK 两个累计根端口掩码。
+
+USB 2.0 Hub 下游端口通过异步 CLEAR_FEATURE 清除 PORT_SUSPEND，后续状态查询处理 C_PORT_SUSPEND。每次持续挂起只发送一次恢复请求，断开或移除 Hub 时清理标志。控制传输完成时区分有数据的状态查询和无数据的清除请求。
+
+QEMU 分别验证根端口键鼠同时挂起、集线器下游鼠标单独挂起、同组键盘输入、诊断行与插拔、根端口补电、嵌套集线器和过流恢复。USB 3.x 唤醒分支尚未单独验证。真机熄灯是否由挂起引起仍待确认。
+
+---
+
+## 507. xHCI 根端口持续禁用后的设备恢复
+
+已绑定设备仍连接且端口报告供电时，驱动对丢失的启用位延迟约 100 毫秒复查。若仍禁用，先移除旧设备分支，等待旧槽位释放，再重新枚举。每次连接只重试一次，持续故障时撤销失效设备，拔插后重新允许一次恢复。诊断镜像的 LINK32 增加累计掩码 D，表示已安排重试。
+
+QEMU 用例只在端口采样时模拟启用位丢失，覆盖短暂禁用、重新绑定、持续故障及热插拔。设备槽位释放、鼠标打开 Tinypad 和键盘输入均走实际驱动。NEC8 上的鼠标灯灭原因尚待真机确认。
+
+---
+
+## 508. USB 2.0 Hub 下游端口禁用恢复
+
+对照原版 `kernel/trunk/bus/usb/hub.inc` 补上 C_PORT_ENABLE 变化确认。下游端口连续两次报告已连接但未启用时，驱动移除该端口的设备分支，待旧槽位释放后重新枚举。单次异常采样不影响已有设备。每次连接仅安排一次禁用恢复，持续异常时保持轮询，拔插或更换 Hub 后重新允许恢复。首次复位超时或复位后仍未启用的端口也受此限制。
+
+新增 `--hub-disabled-only` 用例，覆盖键盘短暂异常、鼠标持续禁用与拔插、首次复位失败。QEMU 通过集线器控制请求禁用鼠标，键盘短暂异常和首次复位失败由测试内核模拟。此项只覆盖 xHCI 下的 USB 2.0 Hub。
+
+---
+
+## 509. 支持 Boot 协议的 USB 键盘与同接口多媒体键
+
+xHCI 在选择键盘协议前解析报告描述符。普通键盘仍使用 Boot，设备拒绝时保留已解析的默认键盘报告。键盘和 Consumer Control 共用接口时优先请求 Report，遇到 STALL 后恢复 EP0 并尝试 Boot。两个请求都被拒绝时使用复位后的默认报告。解析器支持键盘集合内的 Consumer 页位域和选择数组。
+
+宿主用例覆盖跨字节数组、常量位和截断包。QEMU 通过替换描述符模拟组合键盘，验证按键与“下一曲”同时输入、热插拔和两级协议回退。报告键盘、同槽多接口接收器和指针协议回退用例通过。音量快捷键会唤起桌面音量窗口，同按音量键时原窗口未收到字母的现象尚未单独处理。实体组合键盘仍待验证。
+
+---
+
+## 510. 调节音量时保留当前窗口的键盘输入
+
+第 509 节中发现的丢字来自焦点切换。音量键和字母同处一个报告时，字母已进入输入队列。桌面创建或提升音量窗口时切换了键盘焦点，窗口管理器随即清空旧窗口的输入队列。
+
+窗口管理器现在可以独立调整窗口叠放顺序。专用音量加、减和静音键通过内核内部启动模式显示音量窗口，刷新已有窗口时也保留原焦点。同层窗口覆盖焦点窗口时，重绘按叠放顺序合成。主动点击音量窗口、从系统面板打开或使用原版 Ctrl+Alt 快捷键仍可操作音量窗口。常规焦点切换继续清除旧输入，避免按键误送到其他程序。
+
+组合键盘测试同时检查 Tinypad 文字、音量图标和音量条。窗口控制及音量专项用例另检查焦点、鼠标点击、快捷键覆盖、冷启动设置和 AC97 输出。
+
+---
+
+## 511. Infinity Mixer 与左右声道增益
+
+在 Run 输入 `infinity_mixer` 启动原生 Sound Mixer。沿用[原版 0.2](../../kolibrios/programs/media/infinity_mixer/infinity_mixer.ASM)的双柱布局、配色和 Home、End、Page Up、Page Down 按键。上、下色块增加鼠标调节。左右声道可取 0 到 31，最大值为单位增益，调低一步衰减 1.5 dB。关闭窗口后当前会话保留设置，重启恢复单位增益。
+
+`SYSTEM_PCM_VOLUME` 新增 `PCM_MIXER_GET`、`PCM_MIXER_UP` 和 `PCM_MIXER_DOWN`。RDX 指定左或右声道，返回值的低、高 32 位分别是左右级别。HDA 可单独调节，AC97 和 VIA AC97 联动。内核把单声道数据在暂存区内倒序展开，再合并总音量与通道增益，最后交给 DMA 或重采样。各后端仍按用户提交的字节数确认写入。增益作用于后续提交的 PCM 数据，已经进入硬件队列的音频保持原样。
+
+[专项用例](TESTING.md#infinity-mixer)在总音量第 5 档将左声道调低 9 dB。QEMU 录音的 HDA 左右峰值为 270 和 761，AC97 为 270 和 270。真实声卡仍需实测。
+
+---
+
+## 512. CropFlat 物理输出范围与绝对指针映射
+
+[原版 CropFlat](../../kolibrios/programs/system/cropflat/cropflat.asm) 调用 18.24 调整显示宽高。64 位应用沿用 XS 和 YS 命令行参数，支持省略单轴、大小写混用和 `auto` 恢复。原版授权说明随镜像放在 `/SYS/DOCS/CROPFLAT.TXT`。
+
+`SYSTEM_DISPLAY_MODE` 增加 `DISPLAY_LIMIT_GET` 和 `DISPLAY_LIMIT_SET`。按轴设置从左上角起算的物理输出范围，最小宽高 320×200。超出当前输出尺寸时整次设置失败。宿主窗口变小时按实际宽高取较小值，恢复尺寸后重新使用设定值。Video Mode 显示生效范围，可通过 F4 或面板按钮清除。
+
+GOP 首帧、后续局部重绘、VirtIO 输出与绝对 HID 坐标使用同一个显示矩形。物理行距保持不变，输出范围之外清黑。当前仅实现物理输出限制，逻辑画布和应用窗口布局仍使用 1024×768，与原版更改逻辑屏幕大小存在差异。[测试方法](TESTING.md#cropflat)
+
+---
+
+## 513. 逻辑桌面尺寸、全屏恢复与可变尺寸截图
+
+第 512 节的物理输出限制继续独立生效。新增 `DISPLAY_LOGICAL_SET`，前台程序可通过 `cropflat logical XS800 YS480` 设置应用看到的桌面尺寸，`cropflat logical auto` 恢复默认。Video Mode 的 F5 和 Desktop 按钮支持常用尺寸轮换。设置仅在本次启动生效。
+
+GOP 增量重绘和 VirtIO 输出按可见矩形投影，画布行距保持 1024 像素。任务栏、菜单、快捷方式、窗口最大化与命中、USB 绝对定位、相对指针环绕共用当前尺寸。原生全屏程序首次提交画面时临时使用 1024×768，退出时恢复桌面设置。切换物理模式预览期间禁止更改逻辑尺寸。
+
+`SYSTEM_SCREEN_INFO` 返回当前逻辑宽高。`SYSTEM_SCREEN_CAPTURE` 成功时额外在 RDX 返回快照宽高，读取快照按拍摄时的尺寸校验。Screenshooter 与 EasyShot 按实际宽高生成 BMP 和 PNG，支持奇数宽高和不足四行的末批数据。
+
+当前逻辑范围为 800×480 到 1024×768。高分辨率显示器仍使用缩放输出，大于当前工作区的普通窗口可能被裁剪。扩大原生逻辑画布还需调整桌面、应用后备缓冲区和全屏接口。[测试方法](TESTING.md#cropflat)
+
+---
+
+## 514. 大尺寸逻辑桌面与跟随输出
+
+Video Mode 的 F6 切换桌面跟随模式。GOP 使用固件确定的显示尺寸，VirtIO 跟随宿主窗口调整。逻辑宽高分别限制在 800 至 4096 和 480 至 3072 像素，手动指定尺寸可使用 `cropflat logical XS1920 YS1080`。默认仍为 1024×768。物理模式预览期间沿用原画布，确认后才改变逻辑尺寸。全屏应用仍按 1024×768 交帧。
+
+内核在既有画布放不下桌面时按页映射新缓冲区，宽度按偶数像素对齐。GOP 局部更新另需一份影子画面。VirtIO 复用自己的输出资源。3840×2160 的单帧约占 31.6 MiB。扩大失败时撤回此次新增的映射并保留原尺寸，缩小后释放多余页。截图单独按需分配，释放快照时回收。
+
+壁纸、快捷方式、任务栏、Dock、窗口皮肤与异形窗口使用当前画布的布局或行距。普通应用客户区后备仍受 1024×744 上限约束，最大化时按比例缩放。截图程序分批读取完整行，每次不超过 4096 个像素。BMP 和 PNG 文件大小受目标卷剩余空间限制。
+
+QEMU 的 GOP 和 VirtIO 均通过 3840×2160 逻辑尺寸、最大化与还原、屏幕右侧和底部点击测试。128 MiB 的 GOP 来宾申请 4K 失败后可继续切换到 1920×1080。截图用例读回 1367×793 的 BMP 和 PNG。屏幕放大镜与标尺改为采样时获取边界。NEC8 实机尚待验证。[原生尺寸和回归用例](TESTING.md#video-mode)
+
+## 515. 大尺寸窗口和按桌面尺寸全屏
+
+本节更新 §514 的窗口和全屏限制。应用可在当前逻辑桌面内申请大窗口。小窗口使用任务自带缓冲区，超过 640×400 像素容量时按页分配，缩小或关闭时回收。移动窗口保留内容，桌面缩小时裁剪显示。行宽超过 1024 像素的绘制请求在检查用户地址范围后逐行复制。异形窗口用位图保存遮罩，大窗口可使用缩放遮罩。
+
+KIV、zSea 和 Fplay 通过 `FULLSCREEN_ACQUIRE_NATIVE` 获取当前逻辑宽高，分批上传完整帧。内存不足时退回 1024×768。原全屏调用保持固定尺寸，其他应用仍需逐个适配。
+
+双核 QEMU 通过 1800×960 窗口边界、透明区域、裁剪还原和缩窗回收检查。1367×793 下验证了两款看图程序的正向与翻转显示，以及 Fplay 最后一批视频行。DispTest 的 17 种图案和退出重启检查通过。[测试说明](TESTING.md#大尺寸应用窗口与原生全屏)
+
+## 516. 显示测试、屏保和两款 C 应用按桌面尺寸全屏
+
+DispTest 依据当前逻辑尺寸生成 17 种测试图案，Rainbow 全屏色块的文字保持居中。Web、Spiral、Zeroline 根据实际宽高计算线段和行距。Crown 沿用原版 480×480 点阵，按屏幕中心定位。Newton 分形只保存上半幅调色板索引，按行展开并镜像，奇数高度只生成一个中央行。
+
+Cubeline 每批绘制最多 512 行，颜色和深度缓冲合计最多占用 16 MiB。N-Sider 保持原版 600×600 游戏坐标，小屏幕上等比缩小，按 32 行分批提交。两款应用均通过 SysV 包装函数读取内核返回的全屏尺寸。全屏缓冲申请内存不足时保留原有的 1024×768 回退路径。
+
+双核 QEMU 在 1367×793 和 800×480 下检查九款应用。默认分辨率另行检查全部显示图案、调色板、动画、关卡、编辑器和存档。[专项用例](TESTING.md#qemu-全屏显示测试)
+
+## 517. xHCI 根端口复位与 HID 初始化失败恢复
+
+此前根端口首次复位超时、复位后启用位丢失或速度为零时，已经记录为连接的设备可能一直等不到下一次枚举。USB 2.0 直连设备现在会等待 100 ms 后再检查端口，避免向复位中的端口重复写复位位。已断开、失去供电或出现过流的端口不会继续重试。
+
+HID 设置配置、读取报告描述符和设置协议遇到无法恢复的控制传输错误时，驱动会先停用原槽位，再尝试重新枚举。直连设备和 USB 2.0 集线器下游设备均复用原有重试机制。可恢复的协议 STALL 继续走原有回退路径。诊断阶段增加 `3` 和 `4`。[故障注入和诊断读数](TESTING.md#xhci-枚举与-usb-键鼠)
+
+QEMU 通过直连和集线器故障注入、地址和识别重试、协议回退及 USB-only 热插拔检查。NEC8 真机鼠标灯熄灭的原因仍未确认。
+
+## 518. HID 描述符列表与可选的 SET_IDLE 请求
+
+对照原版 [usbhid.asm](../../kolibrios/drivers/usb/usbhid/usbhid.asm)，xHCI 驱动在读取 HID 报告前向各接口发送 `SET_IDLE`，要求设备仅在数据变化时上报。设备拒绝时先恢复控制端点，再继续读取报告。标准 Boot 键盘和鼠标保留协议回退，其他 HID 接口按报告描述符判定是否支持。
+
+驱动按 HID 描述符中声明的条目数检查边界，允许物理描述符排在报告描述符之前。无有效报告的非 Boot 接口不会提前占用端点号。配置和报告描述符的单次读取上限仍为 4096 字节。[QEMU 故障注入用例](TESTING.md#xhci-枚举与-usb-键鼠)
+
+## 519. QR Tool 二维码识别
+
+从 Run 启动 `qrtool`，也可通过原版路径 `/kolibrios/media/qr_tool` 启动。支持直接传入文件名，例如 `qrtool /code.png`。Open image、Ctrl+O 或 F3 调用 Files 选择文件。左侧以双线性插值缩放到 256×256，右侧列出识别结果，支持鼠标拖选、Shift 配合方向键选择和 Ctrl+A/C/X/V。
+
+沿用 [32 位 QR Tool](../../kolibrios/programs/media/qr_tool/qr_tool.c) 的界面布局和 quirc 库，按源图尺寸转换灰度并识别。图片加载复用已有的 PNG、BMP、JPEG、TIFF、XBM 和 XCF 解码器。宽高各不超过 8192，总像素不超过 4194304。结果区最多保存 2047 字节，内嵌零字节显示为问号，按 CP866 字体显示。沿用原版识别算法的局限，部分高密度二维码仍可能解码失败。
+
+`python3 tools/gen-qrtool.py` 使用同级 kolibrios 源码树和 Clang 重新生成 x86-64 的解码、图像及界面汇编。日常构建直接用 fasm2 编译仓库中的生成文件。[QEMU 测试](TESTING.md#qr-tool)
+
+---
+
+## 520. 3dsHeart
+
+从 APP+ 启动 3dsHeart，或运行 `/kolibrios/3d/3dsheart`。右侧按钮可切换旋转轴、速度、平面着色、Gouraud 着色、环境映射和凹凸映射，也可缩放、平移、调整 RGB 及切换深度缓冲和画家算法。Esc 退出。
+
+`python3 tools/gen-3dsheart.py` 从同级 32 位源码树读取 [原始模型](../../kolibrios/programs/demos/3dsheart/hrt.3ds) 的 861 个顶点和 1717 个三角形，用 Clang 生成 x86-64 代码。常规构建由 fasm2 汇编已生成的 `core.inc`。软件绘制在透视投影前裁剪穿过近裁剪面的三角形，限制缩放和平移范围。浮点重心插值与原版的光栅化实现有差异，边缘像素可能不同。[QEMU 测试](TESTING.md#3dsheart)
+
+---
+
+## 521. Globe 地球仪
+
+APP+ 的 Globe 和 `/kolibrios/3d/textures1` 均启动原生 64 位地球仪。沿用 [TinyGL textures1 示例](../../kolibrios/programs/develop/libraries/TinyGL/asm_fork/examples/textures1.asm) 的 450×400 视口、30 像素工具栏和初始角度。方向键每次转动 3°，加减键或工具栏每次缩放 0.05，范围 0.10 至 5.00。前两个按钮分别显示带经纬网的地球和光滑球面。Esc 退出。
+
+`python3 tools/gen-textures1.py` 从同级 32 位仓库提取地球贴图、工具栏和 KFar 的 8×9 字体，使用 Pillow 和 Clang 生成 `earth.raw` 与 `core.inc`。常规构建只需 fasm2。应用内的球面绘制参照原版 gluSphere 的顶点、纹理坐标和分段数，使用软件深度缓冲和最近邻采样。当前实现只覆盖此示例的绘制需求，通用 TinyGL 库仍待移植。边缘和贴图采样可能与原版有像素差异。[QEMU 测试](TESTING.md#globe)
+
+---
+
+## 522. TinyGL 原生静态库和三个示例
+
+移植 [Fabrice Bellard 的 TinyGL](../../kolibrios/programs/develop/libraries/TinyGL)，保留[原版许可](../user/tinygl/LICENCE)，镜像中可查看 `/KOLIBRIOS/3D/TINYGL.TXT`。本次使用 C 版的矩阵、裁剪、光栅化、深度、纹理、显示列表和 GLU 代码，替换原有窗口后端。与 32 位版分开构建，每个原生应用静态链接同一份 x86-64 汇编。
+
+在 Run 中输入以下名称启动，Esc 退出。
+
+| 命令 | 来源和操作 |
+| --- | --- |
+| `spin` | Brian Paul 的 Spin。通过显示列表绘制线框，依次绕 X、Y、Z 轴旋转 |
+| `texobj` | 原版 TexObj。两个四边形分别旋转，每五帧交换纹理，按 Q 也可退出 |
+| `array0` | 由汇编示例 test_array0 移植。方向键绕 Z 和 Y 轴旋转，等号和减号调整缩放 |
+
+执行 `python3 tools/gen-tinygl.py` 从同级 32 位源码树重新生成库和示例汇编，可通过 `--tinygl` 指定 TinyGL 目录。生成器在临时目录适配 BGRX 通道顺序、数组参数、法线和纹理坐标指针提交、显示列表参数计数。原版源文件保持不变。常规构建直接由 fasm2 汇编。新客户端可参照 [array0](../user/array0/array0.asm)，提供窗口尺寸、等待间隔及 ui.h 的绘制和输入回调。
+
+[窗口后端](../user/tinygl/client.inc) 使用 32 位色深、16 位深度缓冲和每个进程独立的 1280 KiB 堆。当前每个程序使用一个固定大小的上下文，内存不足时应用退出。尚未提供与原版可装载库对应的动态接口，原有 Globe 和 Gears 仍使用独立绘制代码。三款示例只验证部分接口，光照、选择模式和其他 GLU 图元仍待专项验证。[QEMU 测试](TESTING.md#tinygl)
+
+---
+
+## 523. GLU 曲面、光照和鼠标旋转
+
+移植原版 [TinyGL 汇编示例](../../kolibrios/programs/develop/libraries/TinyGL/asm_fork/examples) 的 test_glu0、test_glu1 和 test_glu2。在 Run 中输入 `glu0` 查看三个纯色球体，`glu1` 查看带环形端面的圆柱和两个圆台，`glu2` 查看三个有光照的球体。方向键旋转，等号和减号缩放，Esc 退出。后两款支持鼠标左键拖动，工具栏按顺序切换点、线框、填充、放大和缩小。
+
+TinyGL 的 GLParam 在 x86-64 下占 8 字节，材质和环境光改为逐槽读取浮点分量。修正光照参数数量和材质通道顺序，补上曲面对象分配、释放和绘制样式。填充沿用 C 库的三角扇和四边形带，点与线框按各层圆环及纵线生成。[实现](../user/tinygl/quadrics.c)
+
+窗口后端现在可在视口上方保留工具栏。左键按住期间按时钟采样移动，松开后等待事件。堆使用各应用帧缓冲与静态数据之后、栈预留区之前的空间，取代固定的 1280 KiB。重新生成时需要 Pillow 读取原版工具栏和字体。若拖出客户区，系统返回无效坐标，当前实现结束这次拖动。动态库、轮廓线样式和选择模式的验证仍待补齐。[QEMU 测试](TESTING.md#glu)
+
+---
+
+## 524. TinyGL 动态链接与原生库容量
+
+第 522、523 节的六个程序现由系统装载器从 `/LIB/TINYGL.K64` 解析函数。Fabrice Bellard 的 TinyGL 移植版使用 K64LIB02 格式，当前库文件 45104 字节，含 88 个命名导出及 57 处地址重定位。运行 `cobj /lib/tinygl.k64` 可枚举导出。原版 32 位 OBJ 模块不能直接加载。
+
+[生成器](../tools/gen-tinygl.py) 提取各客户端实际调用的符号，生成 K64APP01 首页面内的导入表和跳转桩。库内函数指针保存相对偏移，装载器在映射之前修正地址。上下文、堆状态和可写指针表位于各实例的私有数据页。每个实例仍只有一个当前上下文。原生 SysV AMD64 入口 `tgl_open(pixels, width, height, arena, bytes)` 使用调用者提供的 BGRX 缓冲区和 16 字节对齐的工作区，二者在使用期间都应保持有效。[客户端后端](../user/tinygl/client.inc)
+
+每个进程保留四个原生库槽位，单个模块的文件及映射上限从 16 KiB 增至 64 KiB，包含页对齐和零初始化空间。库区之后的内存区域起点不变。内核四份装载暂存区合计增加 192 KiB，页缓存记录数也随容量增加。实际用户映射按模块声明的跨度分配。[装载器](../kernel/app/library.inc) · [专项检查](TESTING.md#tinygl)
+
+---
+
+## 525. M2View 模型动画查看器
+
+在 APP+ 选择 M2View，或在 Run 输入 `md2view`。默认读取 `/KOLIBRIOS/3D/MD2VIEW/MD2.CFG` 中两组模型，共用动画时钟，按每秒 10 个关键帧循环插值。方向键转动相机，F 切换全屏，T 显示或隐藏文字，S、L、P 分别切换实心、线框和顶点，Esc 退出。64 位版增加空格暂停和继续。
+
+可运行 `md2view /demo.cfg` 或直接打开单个 .md2 文件。配置每行包含模型和可选的 PCX 路径，# 后为注释。模型路径相对配置文件所在目录，开头的斜杠沿用原版的相对目录语义。只指定贴图文件名时在模型目录查找，省略贴图名时尝试模型中记录的首张贴图。没有可用的默认贴图时显示白色几何体。配置行按空白分隔，路径中暂不支持空格。
+
+[原版发行目录](../../kolibrios/data/common/3d/md2view) 提供了 iadn 的打包程序、配置、说明、模型与贴图。工作区未找到该查看器源码。[64 位实现](../user/md2view/md2view.c) 依据配置说明和程序内帮助重写，通过 TinyGL 动态库渲染。随附 Magarnigal 的 Ogro 模型与贴图作者信息见 [Ogro.txt](../user/md2view/md2_model/Ogro.txt)。原版程序不进入 64 位镜像。
+
+当前支持 MD2 v8、单平面 8 位 RLE PCX。配置最多 8192 字节和 8 个模型，每个模型最多 4096 个顶点、8192 个三角形。文件与贴图转换共用 8 MiB 工作区，贴图按最近邻采样为 256×256。全屏按逻辑桌面尺寸申请颜色和深度缓冲，分配失败时保留窗口。和原版的相机、播放速度及逐帧画面尚未做精确比对。[QEMU 测试](TESTING.md#m2view)
+
+---
+
+## 526. Blocks 积木模型查看器
+
+从 APP+ 的 Blocks 打开模型目录，在 Files 里按 Enter 打开 BJS。64 位客户端参照 [blocks.cpp](../../kolibrios/programs/bcc32/games/blocks/blocks.cpp) 实现颜色常量、装配步骤、嵌套变换与光照。拖动鼠标旋转，滚轮缩放，滑块选择步骤，Show active level 只保留当前步骤。F3 可另选模型。
+
+`tools/gen-blocks-geometry.py` 从原版 block.asm 提取 35 种积木的顶点和法线。TinyGL 从 1 开始分配显示列表编号，客户端按需编译并复用积木。随镜像提供原版 17 个模型。单个文件上限 128 KiB、2048 块积木和 32 个颜色常量。只解析声明式模型数据，不执行脚本或播放 model_animat。
+
+宿主机检查覆盖全部模型解析与截断输入。[QEMU 测试](TESTING.md#blocks) 验证了小鸟模型的渲染与操作，其余模型尚未逐一核对画面。
+
+---
+
+## 527. Info3DsPro 与 Info3DsUser
+
+APP+ 中两个原版路径现在分别启动原生 64 位客户端。两者共用 3DS 解析、TinyGL 预览和文件操作。Pro 默认打开 `/3D/HOUSE.3DS`，显示完整结构树、偏移、长度和十六进制内容。User 默认打开 `/3D/MODELS/knight.3ds`，列出对象与材质。另附的模型来自原版 View3DS 的 3ds_objects 目录，连同 House 共 21 个。
+
+- T 切换树的详细程度。上下选择，Enter 折叠或查看顶点、面和纹理坐标。数字键 1、2、3 分别切换十六进制、模型和列表，PgUp、PgDn 翻页。
+- 预览区可拖动旋转、滚轮缩放。空格切换实体、线框和顶点，M 切换材质漫反射颜色。选择材质可看色样。
+- F3 打开 3DS 或二进制 STL。转换 STL 时每个网格最多 21845 个三角形。Delete 删除选中块并修正父块长度，根、顶点及面数组受保护。F2 另存为 3DS。直接退出会放弃内存修改。
+- 文件上限 4 MiB，最多 8192 个块、20 层。独立坐标窗口、平滑光照和 INI 配置见第 528 节。图标尚未与原版对齐，当前不加载材质贴图。
+
+[测试范围与操作](TESTING.md#info3ds)
+
+---
+
+## 528. Info3DS 顶点坐标窗口与显示设置
+
+在完整结构树选择 Vertices list（4110），按 E 或点击 Edit。新窗口左侧是顶点列表，右侧可旋转预览，十字标记当前点和选中点。按 X、Y、Z 或点击底部输入框替换坐标，Enter 应用，Tab 应用并切换到下一轴，Esc 取消输入。空格标记顶点，Clear 取消全部标记，Average X/Y/Z 将至少两个标记点在指定轴上的坐标改为它们的平均值。
+
+主程序通过消息传递管道句柄，向独立子进程发送当前网格的顶点和面索引，再从另一条管道接收顶点编号和三个单精度坐标。主程序验证编号和坐标范围后更新原文件缓冲。编辑期间不能删除块或切换文件。Esc 关闭坐标窗口，F2 在主窗口另存为。关闭主窗口也会关闭坐标窗口，未保存修改不会自动写盘。
+
+两个客户端启动时读取 `/KOLIBRIOS/3D/INFO3DS/INFO3DS.INI` 中的显示开关和颜色。主窗口按 L 切换光照，S 切换平滑着色。平滑模式按共享顶点累加相邻三角形的法线，暂未按平滑组拆分。坐标窗口使用当前网格几何数据和配置颜色，不传输材质。
+
+[坐标编辑与保存测试](TESTING.md#info3ds)
+
+---
+
+## 529. VoxelEditor 体素编辑器
+
+在 APP+ 点击 VoxelEditor，或在 Run 输入 `voxel /kolibrios/3d/voxel_editor/house1.vox`。Files 按原版关联打开 .vox。这里使用 KolibriOS buf2d 八叉树格式，不能读取 MagicaVoxel 文件。移植参照 [原版编辑器](../../kolibrios/programs/media/voxel_editor/voxel_editor.asm)，沿用 27 枚工具栏图标和 9 个示例模型。
+
+左侧是三面或两面预览，右侧编辑 X/Z 切面。滚轮、PgUp/PgDn 和预览下方滑条切换 Y 平面。方向键和切面边缘的滚动条移动分区。大模型默认打开当前层级体素最多的分区，并选中该分区中体素最多的切面。加减键改变编辑层级，三轴旋转修改方向表，保存时保留其他层级的数据。
+
+右键取色，点击调色板选择 512 色之一。使用画笔时先定位区域，调节宽高后复制，再选择目标位置粘贴。复制时与当前笔色相同的体素随笔色替换，空白处透明。支持最大 32×32 画笔、翻转、旋转和区域清除。F3 打开，F2 另存为，Esc 直接退出。
+
+`tools/gen-voxel.py` 用 Clang 生成 x86-64 汇编，再由 fasm2 组装。深度明暗、2×2 采样和工具指针见第 530 节。当前最多 524288 个节点、10 层细分。窗口位置、背景色、分区级别和格子大小读取 vox_editor.ini，窗口及预览尺寸采用随附配置的默认布局，文件容量由节点上限决定。[测试说明](TESTING.md#voxeleditor)
+
+---
+
+## 530. VoxelEditor 深度绘制、工具指针和分层编辑
+
+参照 [buf2d/fun_voxel.inc](../../kolibrios/programs/develop/libraries/buf2d/fun_voxel.inc) 的深度绘制流程，分别使用 6×7 和 6×4 两张基础深度表，组合出边长 2、4、8 的体素。原版名为 shadows 的函数按缩放等级修正像素深度，再与黑色混合。开启 2×2 采样时多读一级八叉树，未分区的模型在左上角提供正视缩略图。
+
+铅笔、画笔、橡皮和取色工具通过系统调用 13/87 切换原版指针。工具颜色及透明度来自 cursors.png 和 cursors_gr.png。橡皮热点为 (15,9)，其余为 (9,9)。调色板按原版格雷码顺序显示，画笔框内显示将要粘贴的颜色。
+
+按住 Shift 绘制或擦除时操作上一级体素。细分过的节点在当前层以轮廓显示，粗一级的叶节点会覆盖多个格子。因此删除最后一个子节点后，父节点的颜色会重新出现。方向表和其他层级在文件中保留。
+
+---
+
+## 531. APP+ Guide 和本地文档链接
+
+APP+ 的 Guide 使用原版 [俄文手册](../../kolibrios/data/ru_RU/docs/guide/) 的首页、常见问题和硬件支持页。每页开头标明原文适用于 32 位版本，硬件列表不代表当前 x86-64 驱动覆盖。WebView 优先访问实际的 /kolibrios 目录，找不到文件时才尝试旧版的根目录别名。
+
+三个本地页面中的九种固定链接由 [guide.inc](../user/webview/guide.inc) 分派给原生程序。DocPack 接收 s、d、i、o，CEdit 直接读取随原版许可证安装的 FASM 1.73 手册。硬件相关链接可打开 VMode、DrvInst、TinyPad 的 AUTORUN.DAT 和 Setup。网页内容不能指定任意程序或参数。外部网站仍受 WebView 的网络协议支持范围限制。
+
+---
+
+## 532. CNC_editor 轨迹编辑器
+
+APP+ 的 CncEditor 和 Files 的 .NC 关联都启动原生 64 位程序。窗口使用 [原版](../../kolibrios/programs/other/cnc_editor/) 的工具栏和树节点图标，随程序安装示例 `/KOLIBRIOS/UTILS/CNC_EDITOR/KOLIBRI.NC`。打开文件时显示整体轮廓，点左侧蓝色节点切换到单段，点击 CNC 返回全图。滚轮缩放，右键拖动平移，Home 重新居中。
+
+单段模式支持框选、方向键逐点选择、Enter 编辑坐标、对齐、调整顺序、选中近似共线点和 Delete 删除。Ctrl+N 创建圆形或矩形，Ctrl+O 打开，Ctrl+S 另存为。PNG 按整幅图的边界及每毫米像素数输出，使用与 KIV 共用的编码器。参数窗口在客户区内显示。
+
+文档模型保留原始行，按指令及后续 X/Y 坐标行分组。未改动的数字、注释、附加字段和换行符原样写回，编辑数值取到小数点后六位。当前上限为 1 MiB、32768 行，PNG 单边最多 4096 像素。仅处理原版的折线坐标子集，不解释完整 G-code，也不连接机床。
+
+重新生成汇编及图标可运行 `python3 tools/gen-cnc-editor.py --toolbar ../kolibrios/programs/other/cnc_editor`。常规镜像构建直接用 fasm2 编译已生成的 core.inc 和入口文件。
+
+---
+
+## 533. fNav 单栏文件管理器
+
+原版随 [fNav 目录](../../kolibrios/data/common/File%20Managers/fNav/) 发布 32 位程序、压缩帮助和素材。原生版本按照 0CodErr 的 [ABOUT.TXT](../user/fnav/ABOUT.TXT) 实现交互，未加载原有 32 位程序。原版 6×9 字体、17×17 文件图标和四幅中键手势指针在生成阶段转换并嵌入程序。窗口的尺寸、配色和控件布局由移植版选定。
+
+经典菜单的文件管理器子菜单、APP+ 和 `/PROGRAMS/FNAV.BIN` 均指向同一个程序。Ctrl+L 输入目录，左右键访问历史，退格返回上级。按住中键向左、右、上移动也可导航。Shift 扩展选区，Ctrl 保留选区，Ctrl+F2 至 F7 按类型、名称、扩展名、大小、时间和属性排序。保留原版 FNAV.SET 和 FNAV.EXT，F5 重新读取。部分关联程序尚未移植，启动失败时尝试系统文件关联。
+
+fNav 与 KFM 共用 [文件系统调用接口](../user/common/file-manager.inc)，变更操作携带介质版本。导航历史最多 64 项，单目录显示前 2048 项，操作路径不超过 127 字节。复制、剪切列表在当前窗口内有效。方向键和组合键使用系统提供的修饰键，左右 Ctrl 均可使用。
+
+重新生成原生汇编和素材可执行 `python3 tools/gen-fnav.py --assets '../kolibrios/data/common/File Managers/fNav'`。日常构建直接用 fasm2。
+
+---
+
+## 534. Dicty 2.4 和 Speech
+
+APP+ 的 Dicty 使用 cmm_apps 的原版英俄词库和扬声器位图。输入时按完整词头查找，忽略大小写。两份 CP866 词库分别包含 58,015 和 55,846 个不同词头，启动及第一次切换方向时建立索引。重复词头取首条有效释义，跳过没有配对释义的残行。原始词库在 `/KOLIBRIOS/UTILS` 下单独存放。
+
+点击箭头或按 Tab 切换方向。俄英方向在英文键盘上按俄文布局输入，也可以粘贴俄文。Ctrl+A 全选，Ctrl+C 在没有选区时复制释义，PageUp、PageDown 或滚轮翻页。可从运行窗口执行 `dicty hello` 查词。窗口沿用原版初始位置和尺寸，调整大小见 §535。
+
+英俄方向可点击扬声器或按 Enter 开始和停止俄文朗读。Dicty 和独立的 `speech /文件路径` 共用 [Marat 语音库读取器](../user/speech/marat.h)，后者接收不超过 64 KiB 的 CP866 文本。按原始采样表选择音节，将 22050 Hz 单声道 PCM 线性重采样后交给系统的 48000 Hz 输出。Dicty 在进程内播放，避免多个窗口共用临时文件。镜像不包含原版 32 位 Speech 程序。
+
+修改 C 源码后运行 `python3 tools/gen-dicty.py`，日常构建由 fasm2 编译两个程序。词库和图标来自 [cmm_apps](https://git.kolibrios.org/KolibriOS/cmm_apps) 的 dicty 目录，语音库来自原版 data/common/media/speech/marat.smp。
+
+---
+
+## 535. 原生应用窗口尺寸变化与重绘
+
+[窗口控制接口](../user/common/screen.inc) 增加两个只针对调用者自身的操作。应用先用 SYSTEM_WINDOW_PLACE 放置窗口，再用系统调用 13/99 的 WINDOW_ALLOW_RESIZE（7）注册最小客户区。R10 的低 16 位是宽，高 16 位是高，不含标题栏。再次调用 PLACE 会清除注册。未注册的窗口保留原有的最大化缩放行为。
+
+按住客户区右下角 12×12 像素区域拖动时，窗口管理器保存普通窗口尺寸。最大化时按逻辑桌面工作区计算客户区，还原时使用之前保存的尺寸。若建议尺寸和已分配的缓冲区不同，等待事件会报告 EVENT_WINDOW_RESIZE（4096）。最小化、卷起和隐藏期间不请求重绘。此事件针对逻辑工作区，宿主机改变扫描输出分辨率而逻辑桌面未变时不会强制重排。
+
+应用用 WINDOW_RESIZE（8）和 R10=0 查询当前建议尺寸，准备用户缓冲区后将同一个尺寸放入 R10 再次调用。若目标发生变化，内核返回忙，应用重新查询。成功时更新窗口缓冲区，应用再按新尺寸绘制。尺寸变化事件在两者一致时自动消失，不累积过期的拖动位置。
+
+[通用 C 接口](../user/common/resize.h) 在应用私有堆的末尾放置画布。Dicty 支持最小 400×140 外框，缩放时重新分行并尽量保留阅读位置。fNav 支持最小 520×256 客户区，随窗口调整名称列、可见行数、滚动条和对话框。两者在最大化时都使用原始字体大小。
+
+## 536. CNC_editor 动态轨迹画布
+
+[原版重绘逻辑](../../kolibrios/programs/other/cnc_editor/cnc_editor.asm) 按窗口大小重建绘图区，并重新计算轨迹比例。64 位版以 598×386 客户区启动，最小客户区 269×96，保留至少 55×55 的绘图区。拖动、最大化和还原都会按当前对象或命令段重新适配，保留选点和输入内容，重置手动平移及缩放。
+
+窄窗口用工具栏右端的箭头翻页。参数框随窗口居中，高度不足时用 Tab 或上下键逐项编辑。PNG 临时像素区紧跟当前窗口画布，导出尺寸仅取决于对象范围和每毫米像素数，导出结束后释放临时区。
+
+## 537. VoxelEditor 窗口配置、分区与粗体素显示
+
+[原版配置](../../kolibrios/programs/media/voxel_editor/vox_editor.ini) 的 Window.w、h、buf_w、buf_h 分别设置窗口和预览区的初始尺寸。原版 h 包含标题栏和边界，随盘配置 930×595 对应 930×570 客户区。缺少配置时使用原版 550×415 窗口、198×231 预览、32 格分区、10 像素网格和白色背景。Options.file_size 按 KiB 指定文件缓冲区初始容量，随盘为 256 KiB，缺省为 64 KiB。打开和保存较大的模型时按需扩容，上限仍为 524,288 个节点和 12 字节文件头。扩容移动画布起点并触发重绘，保留已经解码的八叉树。
+
+窗口可缩至 550×390 客户区。宽度小于 686 时，复制、粘贴、笔刷变换等按钮排到第二行。拖动右下角、最大化和还原时，编辑器一起调整预览区、切片、滑块和鼠标坐标。预览使用最大 390×455 的绘制区，开启抗锯齿时每轴采样两次。较小的窗口等比缩小预览，较大的窗口将其居中。
+
+边长超过 8 格的叶节点递归组合已有的深度图块。叶节点覆盖整个当前分区时，三维图和切片都绘制可见部分。拖动分区滑块期间，鼠标经过网格不会落笔。翻页时光标保留页内位置，调色板模式需点击取色。
+
+## 538. Vox Creator 三视图建模
+
+在 APP+ 选择 VoxCreator，或运行 `vox_creator /cube.vox`。工具栏沿用[原版](../../kolibrios/programs/media/voxel_editor/utilites/vox_creator.asm)的十个图标，依次为新建、打开、保存、加载顶面、侧面、正面、生成、追加、停止和绕 Z 轴旋转。F3 打开模型，F2 另存为，回车生成。生成期间按 Esc 保留当前结果，空闲时按 Esc 退出。
+
+三张纹理必须是边长相同的正方形，支持 3 到 1024 像素的 PNG、BMP、JPEG、TIFF、XCF 和 XBM。黑色表示透明。程序逐层合并三个视图，用连续三层检查六个邻居，跳过完全被包围的内部体素。顶面给每列最上方的有效点着色，侧面给每行最右侧的有效点着色。其余点使用正面颜色。非二次幂尺寸向上选择可容纳整个模型的八叉树深度。
+
+程序与 VoxelEditor 共用八叉树、方向表、投影和 VOX 编解码。预览按原版显示 64 格深度的投影。纹理槽按已加载的最大尺寸扩容，结束或停止时释放三层临时缓冲区。达到 524,288 个节点的上限后停止建模，保留部分结果并提示。保存的模型可以用 VoxelEditor 继续编辑。
+
+## 539. Vox Mover 体素平移
+
+从 APP+ 的 VoxMover 或 Run 的 `vox_mover /kolibrios/3d/voxel_editor/box.vox` 启动。[原版](../../kolibrios/programs/media/voxel_editor/utilites/vox_mover.asm)的 18 个图标和窗口配置随应用安装。右侧六个按钮分别调节 X、Y、Z 的负向和正向偏移。点击移动按钮或按回车预览，工具栏显示 Result。每次移动都从源模型重新计算。改变偏移、层级或方向时返回 Source。F3 打开模型，F2 另存为，尚未生成时先计算当前结果。
+
+平移按当前缩放层级提取节点，使用方向表解析旋转后的坐标，越过边界时按边长回绕。输出采用标准方向表。只保存选定层级，粗于该层的叶节点不会展开，更细的子树也不会写入。选择没有节点的层级会得到空模型。建议另存到新文件。达到节点容量上限时保留源模型并显示错误。
+
+Vox Mover 与 VoxelEditor 共用 [窗口入口](../user/voxel/entry.inc) 和 [预览、切片和文件读写代码](../user/voxel/viewport.h)。支持调整窗口、切换光照和 2×2 采样。滚轮和 PgUp/PgDn 循环切面，左键定位光标，右键取色。
+
+## 540. Vox TGL 多角度体素查看器
+
+从 APP+ 的 VoxTGL 或 Run 的 `vox_tgl /kolibrios/3d/voxel_editor/house1.vox` 启动。原生程序动态导入 `/LIB/TINYGL.K64`，沿用[原版查看器](../../kolibrios/programs/media/voxel_editor/utilites/vox_tgl.asm)的十枚图标、512×512 主视图和两列四行缩略图。每张缩略图由独立的 512×512 投影缩到 128×128，按 180°、225°、270°、315°、0°、45°、90°、135° 排列。逐张绘制，每张之间处理输入。
+
+按方向键每次旋转 3°，或在主视图中按住左键拖动。第一个按钮恢复视角，F3 打开，F2 另存为。加减键调整显示层级，保存时只修改文件头中的层级，原始子树保留。灯泡、线框和自动旋转按钮分别切换光照、外框和每 50 个时钟节拍旋转 3°。信息按钮在工具栏显示体素和可见面数量，最后一个按钮重新生成缩略图。
+
+[网格生成](../user/vox_tgl/mesh.h)遍历八叉树时携带六个面邻居和十二个对角邻居。完全遮挡的面不提交给 TinyGL，边缘和对角邻居参与计算顶点法线。共享 VOX 编解码上限扩展到原版查看器的第 11 层，节点容量仍为 524,288。最大模型的处理时间取决于选定层级和实际提交的面数。
+
+## 541. Simple Paint 和 Pic4
+
+APP+ 的 Media 分组加入 [Simple Paint v0.3](../user/paint/paint.c)，对应原版 `programs/media/paint/PAINT.ASM`。左键选择九种颜色，按住左键画线。画笔为 3×3 像素，白色可用于擦除。画布用独立的调色板索引保存，缩小再放大窗口仍能看到原来的笔迹。和原版一样没有文件保存功能。
+
+Misc 分组加入 [Pic4](../user/pic4/pic4.c)，对应 `programs/media/pic4/pic4.asm`。预览图使用原版九组点阵，像素值取环绕距离平方的最小值除以 24。Apply 三个按钮分别从 BGR 数据的第 0、1、2 字节开始读取。底部可以直接设置 13 种纯色。运行 `pic4 boot` 可直接用第一个图案拉伸覆盖桌面。更改仅在当前会话生效。
+
+四个形状按钮把当前图像重新解释为高 16 像素、宽 512、1024、2048 或 4096 像素的条带。[壁纸服务](../kernel/desktop/background.inc)保留宽条带的原始数据，按当前逻辑桌面尺寸平铺或拉伸，同时为行读取接口生成 1024×768 缓存。重新打开 Pic4 时可直接切换现有壁纸的平铺和拉伸。系统调用 13/126 在行号为 −1 时返回原始尺寸和模式，行号为 65536 加行索引时可取回超过 1024 像素宽的原始条带行。普通位图通过逻辑缓存中每个源像素的首次出现位置还原。
+
+## 542. Image Transform 图像校正
+
+从 APP+ 的 Misc 分组打开 ImgTrans，或运行 `/kolibrios/media/img_transform` 并传入图像路径。程序使用 IgorA 的原版工具栏。Ctrl+O 打开文件，将鼠标移到四个角并依次按 1 至 4，也可以拖动角点、选中后用方向键微调。拖动空白区域平移图像，两轴都超出视口时可点击顶部导航图。H 和 V 切换辅助线。
+
+[变换算法](../user/img_transform/transform.h)按原版 `select_points.inc` 计算四个点的平均中心，分别将四条边和中心构成的三角形映射到目标矩形。64 位实现用整数重心坐标和最近邻采样代替原版 TinyGL 的纹理绘制。第三个按钮切换原图和结果，第四个按钮切换自然尺寸和铺满缓冲区。Ctrl+S 保存整个补齐至 2 的幂次的 PNG 缓冲区，辅助线、标记、文字仅在窗口显示。
+
+与 Vox Creator 共享[图像解码](../user/common/decode-raster.h)和[窗口入口](../user/common/raster-window.inc)，接入 BMP、PNG、JPEG、TIFF、XBM 和 XCF。输入单边上限为 4096，最多 8,388,608 像素，实际可处理尺寸还受解码器、填充后的缓冲区和进程堆剩余空间限制。两程序均通过原生 Files 对话框读写文件。
+
+## 543. LogEl 逻辑电路编辑器
+
+从 APP+ 的 Misc 分组启动 LogEl。也可以在 Run 输入 `log_el /kolibrios/media/log_el/and_2.txt` 打开两输入与门。单击运行按钮或按空格开始模拟，在下方列表的 captions 组选择 x1 或 x2，用第二排的 0、1 设置输入。默认蓝线表示低电平，红线表示高电平，深蓝表示绝缘交叉。停止后清除导线上的信号。
+
+[原生窗口](../user/log_el/log_el.c)使用原版工具栏、对象图标、光标和 `LOG_EL.INI`。F3 打开，F2 保存。第三排可选取对象、绘制水平或垂直导线、设置绝缘交叉、放置元件、添加标签和擦除。元件模式下右键旋转 90°，导线和绝缘模式下右键移除。标签模式用左键添加输入，右键添加说明，名称自动生成。支持移动选中对象和整张电路，视图缩放范围为 1 至 16。
+
+[电路模型](../user/log_el/circuit.h)按原版 `programs/media/log_el` 的 12 种元件、旋转引脚和真值表执行。普通模式每个模拟节拍传播一格，按 signal_moves 的间隔重新计算输出，fast_mode 每次刷新执行整组传播。文件使用 size、elements、captions、points 和 subpoints 段，保存时从导线重新生成关键点，关键点顺序可能变化。镜像包含[原版 16 个示例](../user/log_el/examples)。当前画布上限为 512×512，元件和标签各 1024 个，同时传播的信号为 3000 个，文件上限为 4 MiB。
+
+## 544. GNU UnRTF 0.18.1
+
+移植原版 `programs/media/unrtf` 的 RTF 解析器和六个输出模块。桌面 Run 输入 `unrtf --text /doc.rtf` 可在 Terminal 查看结果。Shell 内使用 `run -c /programs/unrtf.bin --html /doc.rtf -o /doc.html` 将内容写入文件，进度和错误信息留在终端。省略格式时默认输出 HTML，另支持 `--vt`、`--ps`、`--latex`、`--wpml`、`-t`、`--inline`、`--simple`、`--debug` 和 `--dump`。带空格的路径用双引号包裹。
+
+[原生运行库](../user/unrtf/runtime.c)负责参数解析、堆分配、控制台输出和 FAT32 文件操作。输入文件名可省略 .rtf。新增 `-o`，转换成功时提交输出文件。提取的图片保存到输出文件所在目录，自动递增编号避开已有文件。使用 `-n` 或 `--nopict` 跳过图片。为递归转换预留 256 KiB 工作栈，分组嵌套限 128 层，文档树、转换结果和图片共享进程的 64 MiB 堆。字符集、排版和图片格式覆盖范围沿用原版。详细变更见[移植说明](../user/unrtf/PORTING.md)。
+
+## 545. SYSTREE 文件复制工具 CopyR
+
+原版 `programs/fs/copyr` 只复制单个文件。64 位版在 Run 输入 `copyr /src.dat /dst.dat`，含空格的路径用双引号包裹。保留 `/SYS/COPYR` 入口和 SYSTREE 的长度前缀参数解析，文本路径与长度前缀有歧义时优先识别以斜杠或双引号开头的文本。使用原生文件复制系统调用替换可写目标。窗口显示源路径、目标路径和结果，按键或点击路径框关闭。界面只显示每条路径的前 47 个字节，复制时使用完整路径。
+
+## 546. UnImg 软盘镜像解包
+
+对照原版 `programs/fs/unimg/fat12.c` 移植为[原生 64 位程序](../user/unimg/unimg.c)。Run 输入 `unimg /kolibri.img "/output folder" -e`。省略目标目录时使用 `/tmp0/1/kolibri.img`，保留文件扩展名。若临时卷 0 尚不存在，解包前创建按需分配的 96 MiB FAT32 临时盘，已有卷直接复用。临时盘上的文件重启后消失。Terminal 新增 `--exec!`，让带 `-e` 的直接启动在成功时关闭窗口，出错时保留诊断。Shell 中用 `run -c /programs/unimg.bin /kolibri.img /out`。
+
+FAT12 读取仅在 UnImg 进程内执行。镜像上限 64 MiB，目录最多 64 层。先在内存检查几何、目录项、长文件名和簇链，再逐个提交文件。磁盘写满或遇到只读文件时停止，此前已提交的文件会保留。短文件名按 CP866 解码，长文件名从 UTF-16 转换为 UTF-8。修改 C 源后运行 `python3 tools/gen-fs-utils.py` 更新 CopyR 和 UnImg 的汇编文件。
+
+## 547. Files 和 OpenDialog 的磁盘、排序、过滤菜单
+
+对照 [OpenDialog 键位](../../kolibrios/programs/fs/opendial/od_keys_eng.txt) 和 [SortDir](../../kolibrios/programs/develop/libraries/sorter/sort.asm) 补充 Files、打开、保存和选目录对话框。窗口底部可点击菜单提示，或使用以下快捷键。
+
+| 快捷键 | 操作 |
+| --- | --- |
+| Alt+F1 | 选择物理卷、临时盘或已挂载镜像分区 |
+| Alt+F2 | 按名称、类型、修改时间、大小、创建时间或访问日期排序，可反序或恢复盘上顺序 |
+| Alt+F3 | 在全部文件和调用者指定的扩展名间切换。选目录时只显示文件夹 |
+| Insert | 红色标记或取消当前条目并向下移动 |
+| Ctrl+A 或 Ctrl+小键盘加号 | 全部标记，包含其他页 |
+| Ctrl+小键盘减号、Ctrl+小键盘星号 | 分别取消所有标记和反选 |
+
+菜单内可用左右切换菜单，上下选项，Enter 确认，Esc 取消。文件标记翻页保留，主动刷新、重新排序、切换目录或过滤后清除。打开、保存、选择目录对话框仍只返回当前路径。Files 对标记的处理见 §548。
+
+默认按盘上顺序流式翻页。选择排序时，[原生排序模块](../user/files/files.c)读取过滤后的完整目录，目录优先，按索引归并，在复制出目标页后释放排序内存。64 MiB 进程堆最多处理 65,027 条记录，超限时可切回原始顺序浏览。字符串排序对 ASCII 和俄文字母忽略大小写。修改 C 源后用 `python3 tools/gen-fs-utils.py` 更新汇编。 [测试方法](TESTING.md#files-目录键盘导航)
+
+## 548. Files 跨页批量复制、移动和删除
+
+在 Files 标记条目后，F5 复制、F2 移动到已有目录，Delete 递归删除。确认时显示条目总数和前九个名称，Esc 取消并保留标记。没有标记时仍可直接输入单个文件的目标路径或新名称。
+
+首次标记保存当前排序下的目录快照，使用与排序相同的 65,027 条上限，取消所有标记时释放。执行前逐项核对源路径、类型、大小、修改时间和目标是否重名，遇到冲突时保留标记。写入时再次检查并传递介质代号。各项分别提交，执行中途失败时显示完成数量和失败名称，已经完成的操作不回滚。快照只覆盖当前目录，不锁定子树，也不能区分同路径、相同元数据的替换文件。 [批量操作测试](TESTING.md#files-批量操作)
+
+## 549. NVIDIA nForce 以太网
+
+对照 [32 位 forcedeth.asm](../../kolibrios/drivers/ethernet/forcedeth.asm) 移植[独立的 64 位驱动](../kernel/drivers/net/forcedeth.inc)。按表匹配 NVIDIA 的 15 个设备 ID，前三个使用第一代描述符，其余使用第二代。读取固件逆序站点地址，扫描 MII 地址，设置自协商和 Cicada PHY。MCP51 的 A3 及后续修订使用对应电源设置。网络设置、网络状态与 Shell 的 `lsmod` 共用设备名称。
+
+控制器以轮询方式运行，使用 16 个接收槽和 4 个发送槽。内核一次只提交一帧。发送长度按 [Linux forcedeth 的发送描述符编码](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/nvidia/forcedeth.c#L2119) 写入帧长减一。收到错误标志、缺少有效位或帧长超出缓冲区时丢弃并交还描述符。发送超过六秒没有完成时关闭总线主控并复位引擎，确认停止后重建收发环。仍沿用整个网络栈只绑定一块网卡的策略。
+
+[QEMU 验证](TESTING.md#nvidia-nforce-以太网) 采用独立寄存器模型，尚未在实体 nForce 主板验证。板级 PHY 时序、电源状态及其他修订的兼容性仍需实测。
+
+## 550. Atheros AR81xx 以太网
+
+对照 [32 位 ar81xx.asm](../../kolibrios/drivers/ethernet/ar81xx.asm) 移植[原生驱动](../kernel/drivers/net/ar81xx.inc)，匹配 13 个 PCI ID。L1C 的队列寄存器另对照 [Linux atl1c 定义](https://github.com/torvalds/linux/blob/master/drivers/net/ethernet/atheros/atl1c/atl1c_hw.h)。启动时依次尝试固件站点地址、eFuse 和闪存，按型号配置百兆或千兆自协商。
+
+驱动使用单队列轮询，接收缓冲、接收完成和发送三个环各有 16 个槽。发送超时或接收索引错位时，关闭总线主控并复位后重建队列。AR81xx 与 nForce 运行时复位共用基于时间戳计数器的延时，避免占用扬声器的 PIT 通道。
+
+[QEMU 测试](TESTING.md#atheros-ar81xx-以太网) 使用两种寄存器模型。实体设备的 PHY 时序、电源与 DMA 行为仍需验证。
+
+## 551. 同一 USB HID 接口的组合键鼠
+
+[xHCI HID](../kernel/drivers/usb/xhci-hid.inc) 在 Boot 键盘的报告描述符同时包含键盘和指针时，选择报告协议并保留两类输入。只支持报告协议的组合设备也可在指针端点上发送键盘指示灯输出。每个端点单独保存鼠标按钮、数位笔状态、键盘按键和 LED 控制传输，断开和错误恢复时分别释放输入。
+
+[组合键鼠测试](TESTING.md#xhci-枚举与-usb-键鼠) 覆盖开机接入、热插拔、同一报告中的按键和鼠标按钮、指示灯输出和独立鼠标保留。真机鼠标灯熄灭的原因仍需结合 USB 诊断信息确认。
+
+## 552. 同一接收器的多个指针集合
+
+[HID 报告解析器](../kernel/drivers/usb/hid-pointer.c) 逐个启用具备完整坐标的指针应用集合。一个集合的多个报告编号共享其坐标、按钮和笔压状态。不同集合各自保存状态，按键按位合并，同一键在最后一个持有者松开后才释放。鼠标移动不会改变当前笔压采样的来源。端点错误恢复时清除所有集合的输入状态。
+
+[多接口测试](TESTING.md#xhci-枚举与-usb-键鼠) 组合了 QEMU 鼠标和模拟的第二个中断端点。当前要求不同指针集合使用不同报告编号。触摸仍为单点，实体接收器待验证。
+
+## 553. CDC-ACM 串口控制线和状态通知
+
+沿用[原版 USB CDC](../../kolibrios/drivers/usb/usbnet/usbcdc.asm) 的 ACM 接口匹配规则。[COM6 驱动](../kernel/drivers/usb/cdc-acm.inc) 与 CDC 网卡共用中断端点发现和配置逻辑，各自维护传输环。支持独立设置 DTR、RTS，控制请求成功后才更新缓存。按 [CDC SERIAL_STATE 位定义](https://github.com/torvalds/linux/blob/master/include/uapi/linux/usb/cdc.h#L282-L299) 映射载波、数据设备就绪、振铃、Break、帧错误、奇偶校验错误和溢出。该通知不提供 CTS。
+
+[原生串口接口](../user/common/serial.inc) 保留 COM5 旧操作号，新增通用名称供 COM5 和 COM6 共用。本阶段通知端点失效后，批量收发保持可用。自动恢复见第 554 节。[测试](TESTING.md#原生串口) 使用 UEFI 夹具模拟 ACM 设备，实体设备待验证。
+
+## 554. USB CDC 中断通知恢复
+
+[共用通知驱动](../kernel/drivers/usb/cdc-notify.inc) 为 ACM 串口和 USB 网卡处理端点停顿与事务错误。事件分发只记录故障。桌面轮询等待设备槽回收及在途 RNDIS 控制传输结束，再按需清除停顿、复位端点，并从下一个未用的 TRB 继续接收。串口恢复期间查询返回 `SERIAL_AGAIN`。成功完成传输后可再次重试，连续失败则停用该通知端点，保留批量数据通道。
+
+[运行时控制端点复位](../kernel/drivers/usb/xhci-control.inc) 增加设备槽检查，覆盖 CDC、USB 串口与 HID。在等待控制器时收到拔出事件，驱动会停止后续出队指针更新。[串口与网卡测试](TESTING.md#原生串口) 使用 UEFI 夹具模拟故障、环回卷及移除。实体设备的恢复时序仍需验证。
+
+## 555. Terminal 串口控制与线路状态
+
+[Terminal 串口窗口](../user/terminal/serial-mode.inc) 在 80×25 文本区下方显示 DTR、RTS、CTS、DSR、RI 和 DCD。按 F3、F4 或点击底部按钮切换 DTR、RTS。COM5 开启 RTS/CTS 或 DTR/DSR 时，相应的输出显示 Auto，交给硬件控制。COM6 等待第一条状态通知期间显示等待提示，收到通知后用短横线标出设备未提供的 CTS。
+
+[16550 驱动](../kernel/drivers/serial/uart-service.inc) 将 COM2–4 接入已有的调制解调器查询和掩码写入接口。写入保留 OUT2 中断门控位，修改波特率和帧格式时保留手动设置的线路。查询线路状态时把读取消耗的错误位保留给下一次 SERIAL_STATUS。
+
+[原生串口测试](TESTING.md#原生串口) 覆盖 QEMU COM2 和 FT232 COM5 的应用及系统调用。COM6 的通知和控制请求由 UEFI 夹具验证，完整的 COM6 桌面会话仍需实体设备验证。
+
+## 556. man2html 手册页转换与预览
+
+[man2html](../user/man2html/PORTING.md) 沿用原版 C 解析器，由 Clang 生成 x86-64 汇编，再用 fasm2 构建原生程序。镜像同时提供 `/PROGRAMS/MAN2HTML.BIN` 和原版路径 `/KOLIBRIOS/UTILS/MAN2HTML`。指定输出文件时保存 HTML，省略时使用临时盘并打开 WebView。`.man` 文件通过 ASSOC.INI 关联。
+
+[文档转换运行库](../user/common/document-runtime.h) 为 UnRTF 和 man2html 提供堆分配、控制台和文件读写。转换结束后才写入目标文件。[专项测试](TESTING.md#man2html) 覆盖手册页转换与预览，UnRTF 继续校验七组原版输出摘要。
+
+## 557. Kolibri Graphical Benchmark 0.9
+
+[MGB](../user/mgb/mgb.c) 对照原版 `programs/testing/mgb/mgb.asm` 移植。通过 Run 输入 `mgb`、点击默认 Docky 中的 KGB 或打开 `.mgb` 文件启动。窗口保留原版两组分数、差值百分比和注释，T、C、O、S、M 分别启动测试、编辑注释、打开、保存和把左列复制到右列。旧的自定义 Docky 配置按保存内容恢复。
+
+测试窗口由单独的原生进程绘制。每项持续 100 个系统计时单位，约一秒。完成全部 15 项后，主窗口校验返回消息的进程号和长度再更新左列。取消测试保留已有结果。原版 GS 直接读屏改用去除指针的桌面读回，图元在用户态光栅化后提交给窗口。分数反映当前图形路径的开销，不能等同于 32 位显存访问性能。
+
+结果文件保持原版 104 字节布局。打开时将 15 个小端无符号整数和 44 字节注释载入右列。保存按照原版 `locSaveFile` 写出左列分数和右列注释。要把本次注释和分数一起保存，先按 M 再按 S。修改 C 源码后运行 `python3 tools/gen-mgb.py`，再用 fasm2 构建。
+
+## 558. APM 硬盘电源管理
+
+[原生 APM](../user/apm/apm.asm) 接入系统面板的 Configuration 页面，另有 `/SYS/APM` 和 `/PROGRAMS/APM.BIN`。按 0 到 5 选择实际磁盘编号，F2 待机，F3 返回空闲，Enter 确认，Esc 取消，F5 重新扫描。界面单独显示命令完成情况和硬盘报告的当前状态。原版通过 BIOS APM 查询电池和请求整机待机，电池读取见第 560 节，整机待机尚未接入。
+
+[ATA 电源驱动](../kernel/drivers/block/ata-power.inc) 对 PCI IDE 和 SATA AHCI 实现 CHECK POWER MODE、STANDBY IMMEDIATE 和 IDLE IMMEDIATE。通过 [SYSTEM_ATA_DIAG](../user/common/disk.inc) 暴露固定操作，控制请求携带卷快照的介质代号。ATA 设备启用写缓存但无法刷新时拒绝待机。确认待机或查询到已待机时，为下一次数据传输预留最长 30 秒启动时间。AHCI 设备拒绝电源命令时走已有的命令引擎恢复流程。
+
+[专项测试](TESTING.md#qemu-apm) 跟踪独立虚拟盘收到的命令。QEMU 8.2 的 [IDE 设备模型](https://github.com/qemu/qemu/blob/v8.2.0/hw/ide/core.c#L1538-L1542) 查询结果固定为活动或空闲，实体硬盘的停转、唤醒及耗时仍需验证。
+
+## 559. Kolibri Bus Disconnect 1.1 与系统面板
+
+[原生 KBD](../user/kbd/kbd.asm) 保留原版 `programs/testing/kbd` 的 24 个北桥 PCI ID、开关与 `BOOT` 启用参数。没有匹配的控制器时，按原版方式发出 KBD 通知。i440 只有识别条目，没有开关掩码。AMD K7 的时钟分频寄存器不适用于本项目的长模式目标，程序不访问该 MSR。
+
+[北桥驱动](../kernel/drivers/platform/bus-disconnect.inc) 只在允许 PCI 访问时使用。配置操作要求重新匹配主桥类别、PCI ID 与总线位置。驱动读取并修改原版指定的字段，保留 nForce2 的两步切换。读取时区分关闭、开启和部分开启。
+
+[系统面板测试](TESTING.md#qemu-系统面板) 已核对原版配置的 29 个入口、程序路径及 FAT32 中的原生头。QEMU 默认主桥检验未匹配提示，VIA KT266 寄存器夹具检验 3 个字段的写入、读回和保留位。其余型号和实体北桥没有逐一实测。
+
+## 560. ACPI 电池与 BI 电量显示
+
+[平台驱动](../kernel/drivers/platform/acpi-battery.c) 在启动时读取 DSDT 和最多 32 张 SSDT，识别 PNP0C0A 和 ACPI0003。支持常量、简单名称引用、单条 Return 和经检查的 ACPI NVS 内存字段。系统调用 `SYSTEM_BATTERY` 按槽位返回 56 字节的[只读记录](../user/common/battery.inc)，最多 8 个电池槽。没有电池时仍可查询外接电源。
+
+[BI](../user/bi/bi.asm) 和 APM 共用状态显示。F6 切换电池，BI 用空格或点击图标切换百分比和剩余分钟。仅在放电且速率已知时估算时间。无法解析的状态显示未知。依赖嵌入式控制器或复杂 AML 方法的机型仍需适配。
+
+[专项测试](TESTING.md#qemu-acpi-电池) 覆盖两张 SSDT、两种电池信息包、无电池及动态字段。桌面清单现有 245 个 `/PROGRAMS/*.BIN` 路径。
+
+## 561. ACPI 电池包更新与驱动清单
+
+固件可以先用 `Store(value, Index(package, slot, NullName))` 更新命名包，再返回同一个包。驱动在启动时记录各字段的数据来源，采样时重读对应的 NVS 值。每个方法最多处理 32 次更新，重复赋值取最后一次。遇到跨包写入、下标越界或无法识别的操作时放弃该包。解析过程不写入固件内存。
+
+`lsmod` 和 Services 按本次启动识别到的设备分别显示 ACPI 电池槽和交流适配器数量。空槽仍计入槽位数。声卡首次由混音器或播放器启用后，清单按实际 PCM 后端显示一项。记录格式和 32 项上限不变。
+
+## 562. Kobra 进程群组消息服务
+
+[原生 Kobra](../user/kobra/broker.c) 移植自 Vasiliy Kosenko 的 `programs/system/kobra`。在 Run 输入 `kobra` 启动后台服务。入口为 `/PROGRAMS/KOBRA.BIN` 和 `/KOBRA/KOBRA.KEX`，两者均为 K64APP01。修改 C 源码后运行 `python3 tools/gen-kobra.py`，再用 fasm2 构建。
+
+[协议](../user/common/kobra.inc) 保留 R 注册、J 入组、U 离组、S 群发、G 查询目录名。按进程邮箱投递，使用内核提供的 64 位 PID 标识发送者。使用进程邮箱的线程共用一个身份。独立线程邮箱见第 563 节。注册后自动加入 main，退出 main 会取消全部成员关系。服务最多维护 30 个群组，成员受系统进程数上限约束。每个接收者有 8 条待投递消息，邮箱忙时按序重试，队列满时丢弃新消息。
+
+只读目录通过 `PROCESS_REGION_OPEN` 打开，键为 `KOBRA_KEY`。复制目录前后检查序号相同且为偶数，再读取 PID 表和群组成员掩码。用完应关闭映射，最后一个映射释放后同名区域才能重新创建。
+
+## 563. 线程邮箱和 Kobra 线程群发
+
+[进程系统调用](../user/common/process.inc) 增加 33 至 37 号操作。每次创建线程都分配新的 64 位 TID。可以从 PID 和线程槽位查 TID，或反查所属进程与槽位。线程退出后旧 TID 失效。每个线程有一个独立的 128 字节邮箱，满时返回 `-12`，接收缓冲区过小时返回 `-10` 并保留消息。等待 `EVENT_THREAD_MESSAGE` 只检查当前线程。原进程邮箱仍使用操作 6、7 和 `EVENT_MESSAGE`。
+
+[Kobra](../user/common/kobra.inc) 每轮分别读取两个邮箱。线程客户端以 `KOBRA_THREAD_KEY` 打开 8192 字节只读目录，向 `KOBRA_BROKER_TID` 字段里的服务线程发送请求。目录有 11 个进程槽和 44 个线程槽，每组使用 64 位成员掩码。进程和线程可以加入同一群组。原 4096 字节目录继续提供进程视图。
+
+`SYSTEM_THREAD_INFO` 保留 120 字节记录和原有线程索引，成功时在 RDX 返回 TID。Run 输入 `tinfo` 可看到 Thread ID，也可输入 `tinfo <TID>` 精确跟踪某个线程。线程退出后不会切换到同一槽位的新线程。
+
+## 564. Launch、程序启动通知与进程槽分配
+
+[Launch](../user/launch/launch.c) 移植自 Vasiliy Kosenko 的 `programs/system/launch`。在 Run 输入 `launch calendar`，或使用 `/sys/launch`。程序先读 [系统配置](../user/launch/launch.cfg)，然后读可执行文件同目录的 `LAUNCH.CFG`。两个 `[main]` 的 `path` 按顺序拼接，目录之间用分号分隔。无扩展名时先尝试原名，再尝试 `.BIN`。用双引号包住带空格的程序名，其余参数原样转交。每份配置最多 16 KiB。修改 C 源码后运行 `python3 tools/gen-launch.py` 重新生成汇编。
+
+`[debug]` 中的 `debug=console` 使用已连接的终端，`level=1` 输出每个失败的候选路径。`[kobra]` 中的 `use=yes` 启用启动通知。Kobra 已运行且加载成功时向 `launch_reactive` 组发送小端 32 位状态 1 和 64 位主线程 TID。缺少服务不影响启动。系统调用 10 的操作 38 在加载验证成功时返回 PID 和启动时的 TID，支持已快速退出的子程序。
+
+原先 7 个固定菜单槽会让终端、调用方、Kobra、Launch 同时运行时无槽可用。所有启动方式现在共享 11 个进程槽，菜单重复打开时仍按目录项标题指针查找已有窗口。没有增加内核静态进程内存占用。
+
+## 565. CubeText 和原版屏保启动入口
+
+[CubeText](../user/cubetext/cubetext.c) 由 iadn 的 `programs/demos/cubetext` 移植，运行时通过 `/LIB/TINYGL.K64` 绘制六个面。程序内嵌原版 Lrz 的 `logio.bmp`，解码 256×256 的 RLE8 纹理。保留 400×400 窗口、三轴旋转、FPS 和 F 切换全屏，Esc 退出。重新生成汇编用 `python3 tools/gen-tinygl.py --cubetext`。
+
+在 Run 输入 `cubetext @ss` 可预览屏保。屏保直接按当前逻辑分辨率创建渲染缓冲区，隐藏标题和鼠标指针。若系统堆不足以支持全屏，普通窗口模式保留，屏保模式退出。外观设置的可选列表加入 CubeText 和 Newton 分形，默认仍为 Spiral。
+
+[SCRSAVER](../user/scrsaver/scrsaver.asm) 提供原版 `/SYS/@SS` 和 `/SYS/SCRSAVER` 入口。运行时重新读取 `/SETTINGS/SYSTEM.INI` 并重置桌面已有的空闲计时器，随后退出。空闲检查、唤醒和退出后重新计时仍由桌面负责。
+
+## 566. 双 xHCI 输入与 HID 报告表按需分配
+
+[USB 主控制器入口](../kernel/drivers/usb/hosts.inc) 按 PCI 枚举顺序接管前两块 xHCI。每块独立维护 MMIO、DMA 环、设备槽、根端口和 Hub 状态，第一块初始化失败时仍可在第二块使用键鼠。两边共享按键计数，合并修饰键、重复键、多媒体键和指针按钮。驱动清单统计在线控制器及两边的 Hub。串口为每块输出独立的 BDF 与阶段。后续的存储、串口、网络和诊断扩展见 §568–571。
+
+每个 HID 端点可容纳 256 个报告 ID。完整报告表按端点首次使用分配，重新连接时覆盖复用。内核和视频画布共用[分页映射函数](../kernel/mm/resize.inc)，避免把两套完整报告表放进 UEFI 需要连续分配的内核镜像。报告表分配失败时，Boot 接口可退回固定协议，跳过依赖报告表的接口。
+
+[双控制器测试](TESTING.md#xhci-枚举与-usb-键鼠) 在 128 MiB QEMU 中覆盖跨控制器输入、热插拔和首块命令失败。真机鼠标在固件交接时熄灯的原因仍待确认。
+
+## 567. 周期定时器自检的中断窗口
+
+并行启动回归时遇到 IRQ 自检位 3 失败。周期计数达到目标后，等待循环执行 CLI 前仍可能接收下一次中断。运行版在两个精确计数阶段设置目标，处理器保存中断入口证据后，在最后一次时钟中断的返回帧清除 IF。保留原来的 20 次、10 次严格计数和超时检查。桌面运行期间不设置该目标。
+
+## 568. 跨 xHCI 的 USB 存储
+
+[BOT 驱动](../kernel/drivers/usb/mass-storage-bot.inc) 每块主控独立维护四个接口、传输环和待回收的设备槽。两边共用 `/usbhdN` 编号。读写、缓存同步、换卡轮询和错误恢复按逻辑单元记录的主控路由。设备号不会因为第一块主控没有接盘而跳号。
+
+[专项用例](../tests/stage2-desktop/check-usb-storage.py) 把两块盘接在两块主控的同号端口。两盘分别写入后拔掉首盘，检查失效的旧句柄和仍可读的另一盘，再把替换盘接到第二块控制器并复用 `/usbhd0`。宿主侧回读三份 FAT32 镜像。
+
+## 569. 第二组 USB 串口和终端
+
+[SYSTEM_SERIAL](../user/common/serial.inc) 保留 COM5、COM6，第二块主控的 FTDI 使用 COM7，CDC-ACM 使用 COM8。每个设备有独立的队列和控制传输状态。进程退出时按端口释放所有权。[Terminal](../user/terminal/serial-mode.inc) 支持选择到 COM8。FT232 Control Center 在 COM5 缺席时尝试 COM7，COM5 占用时仍提示忙。
+
+QEMU 已验证 COM5 拔插、两块 FTDI 并存时 COM7 的终端收发、流控与重开，以及 FT232 Control Center 从 COM7 的 GPIO 请求失败恢复。CDC-ACM 的控制、通知和传输通过驱动夹具验证，COM8 尚未接入实体设备测试。
+
+## 570. USB 网卡跨控制器切换
+
+两块主控均可绑定 CDC-ECM、CDC-NCM 或 RNDIS。网络栈同一时刻启用一个接口。热插入的第二个 USB 网卡可以待用，当前网卡断开时清理旧连接并重新加载网络配置。同型号网卡使用各自的操作表识别归属，备用设备的链路变化和移除不会清除活动接口。
+
+[网络用例](../tests/stage2-desktop/check-network.py) 在 QEMU 验证 RNDIS 和 CDC-ECM 的持续收发、Ping 和跨控制器换卡。两个 RNDIS 接口还验证了拔掉备用设备后继续通信、拔掉活动设备后使用备用设备的 MAC 回应 ARP。CDC-NCM 使用 UEFI 夹具检查 NTB16 与通知恢复。
+
+## 571. 两块控制器的桌面诊断
+
+`K64_USB_DIAG=1` 下按 PCI 地址分别显示两组端口电源、连接、HID 与唤醒数据。单控制器保留原来的三行。在没有串口输出的真机上，拍下冷启动和重新插入鼠标后的两张完整状态图，即可对照各组变化。字段说明与启动命令见[测试文档](TESTING.md#xhci-枚举与-usb-键鼠)。
+
+## 572. Socket debugger 与套接字快照
+
+[Socket debugger](../user/socketdbg/socketdbg.asm) 对照[原版](../../kolibrios/programs/network/socketdbg/socketdbg.asm)移植。在 Run 输入 `socketdbg`，或执行 `/SYS/NETWORK/SOCKETDBG`。每 50 个时钟节拍刷新一次，显示原来的 Socket、PID、state 三个数值，并补充协议和本地端口。按 PgUp、PgDn、Home 或 End 翻页，按 Esc 或点关闭退出。
+
+[只读系统调用 129](../user/common/network.inc) 将当前 UDP 和 TCP 表导出成 16 字节记录。编号仅用于观察，关闭后可能复用。状态使用原生 UDP 发送状态与 TCP 连接状态。已脱离进程的连接显示 PID 0。列表不含独立的 TIME_WAIT 缓存、内核指针、数据包或可操作的连接句柄。缓冲区不足时返回 -10，不能写入时返回地址错误，均不做部分复制。
+
+## 573. Backy 时间戳备份
+
+[Backy](../user/backy/backy.asm) 沿用[原版工具](../../kolibrios/programs/develop/backy/Backy.c)的命名规则。运行 `backy /docs/demo.txt` 在源目录创建 `demo.txt_YYYY.MM.DD_HH.MM.SS.bak`。也可用 `backy "/docs/long note.txt" -o "/my copies/"` 选择已存在的目标目录。原版路径为 `/SYS/DEVELOP/BACKY`。
+
+裸文件名从启动卷根目录解析。复制使用系统的文件复制操作，同一秒同名备份已存在时保留旧文件并报告失败。成功返回 0，参数错误返回 1，时钟或文件操作失败返回 13。[联合测试](TESTING.md#qemu-backy-和-socket-debugger) 覆盖备份内容、套接字列表与进程退出清理。
+
+## 574. Obj2Def 与原生库导出表
+
+[Obj2Def](../user/obj2def/obj2def.c) 沿用[原版](../../kolibrios/programs/develop/obj2def/main.c)的命令行和 DEF 文本格式。运行 `obj2def -v /lib/unicode.k64 /demo.obj`，在输入文件所在目录生成同名的 `.def`。支持引号路径、多文件、帮助和详细日志。原生库由内核打开并按序号枚举已命名的导出。AMD64 COFF 通过 `EXPORTS` 或 `_EXPORTS` 定位表，每项为名称指针和值两个 64 位字段，末尾为一对零。名称通过 ADDR64 重定位解析，允许零加数。
+
+COFF 输入上限 1 MiB，最多 4096 项，DEF 最多 256 KiB。解析完成后才写出文件。拒绝 i386 对象、越界的节和符号引用以及无终止项的导出表。
+
+## 575. Clink 合并 AMD64 COFF 对象
+
+[Clink](../user/clink/clink.c) 对照[原版](../../kolibrios/programs/develop/clink/main.c)实现。运行 `clink -o /combined.obj /first.obj /second.obj`，省略 `-o` 时输出 `a.out.obj`。合并同名节时保留对齐，调整符号值和重定位，按名称解析跨文件外部符号，保留未解析引用，拒绝重复外部定义。输出仍是可重定位对象。含导出表的结果可以交给 Obj2Def。
+
+当前最多合并 256 个输入文件，总计 768 KiB，输出缓冲区 768 KiB，最多 1024 个输入节、256 个输出节、16384 条输入符号记录。弱外部符号、COMDAT 和扩展重定位的处理见 §576。
+
+两项工具安装于 `/PROGRAMS` 和 `/SYS/DEVELOP`。修改 C 源码或[共享头文件](../user/common/coff-tools.h)后运行 `python3 tools/gen-coff-tools.py` 更新两个 core.inc。常规构建由 fasm2 汇编，使用[共享终端入口](../user/common/coff-entry.inc)。
+
+## 576. Clink 弱符号、COMDAT 和大重定位表
+
+[Clink](../user/clink/clink.c) 先分配强定义，再分配弱外部符号和未定义引用。弱符号保留 COFF 搜索策略，按合并后的符号表重写回退索引。重复声明需指向同一回退符号，拒绝循环和指向辅助记录的索引。
+
+合并前按外部符号名选择 COMDAT，支持 NODUPLICATES、ANY、SAME_SIZE、EXACT_MATCH、ASSOCIATIVE、LARGEST 和 NEWEST。关联节跟随主节，保留的 COMDAT 仍有独立节头。其他节对被丢弃的同名外部定义的引用改指保留项。EXACT_MATCH 要求内容、重定位位置和类型一致，且目标可映射到同一输出符号。引用不同对象私有局部符号的等价代码可能被拒绝。NEWEST 再链接时使用输出文件统一的时间戳。
+
+[共享 COFF 读取代码](../user/common/coff-tools.h) 区分普通 65535 条记录与带溢出标志的扩展表，检查计数记录和文件边界。合并后超过 65535 条时由 Clink 重新生成扩展表头。专项用例在 QEMU 内合并两份各 32768 条记录的对象，并把结果再次链接后逐字节比较。
+
+## 577. USB 2.0 Hub 下游端口供电恢复与诊断
+
+[Hub 初始化](../kernel/drivers/usb/xhci-hub.inc) 读取端口供电方式和稳定时间。[运行时轮询](../kernel/drivers/usb/xhci-hub-runtime.inc) 只对声明独立开关的 Hub 启用掉电恢复。连续两次完整采样都没有 PORT_POWER 时，驱动先撤销已登记的下游设备，再次确认掉电后发送一次 SET_FEATURE(PORT_POWER)。未绑定的端口在第二次采样时即可申请恢复。收到成功完成事件后等待 Hub 指定的稳定时间和 100 ms 去抖，再根据连接状态重新枚举。每次 Hub 接入，每个端口最多额外请求一次。观察到过流或过流变化的端口禁止自动补电。整组开关的 Hub 保持原有策略。
+
+USB-only 诊断桌面新增每块主控的 Hub 下游供电、连接、过流和恢复尝试掩码。[专项测试](TESTING.md#usb-20-hub) 通过 QEMU 模拟状态采样，实际执行 Hub 控制传输、设备槽回收、鼠标重连和键盘输入。另用 USB-only 镜像验证第二块主控上热插拔的诊断显示。尚未在 NEC i3-9100T 真机确认熄灯原因。直连根端口的鼠标不经过此恢复流程。
+
+## 578. 根端口接管时的快速重连与 HID 诊断
+
+[事件分派](../kernel/drivers/usb/xhci-hid.inc) 对已扫描的根端口保留启动期间收到的连接或过流变化。同步枚举中收到的变化也延后处理，等当前请求结束再回收设备。[桌面轮询](../kernel/drivers/usb/xhci-root-runtime.inc) 同时核对端口电平和 PORTSC 变化位。快速拔插时，即使连接位始终为 1，也可以撤销旧设备，等待 Disable Slot 完成和至少 100 ms 去抖后重新枚举。空端口遗留的启动变化位只做确认。
+
+[根端口供电](../kernel/drivers/usb/xhci-enumeration.inc) 在固件交接前、主控复位前后保留采样到的过流和过流变化记录，禁止驱动自动给这些端口补电。复位及确认变化时保留唤醒设置。
+
+USB-only 版增加 [HID 端口掩码](TESTING.md#xhci-枚举与-usb-键鼠)。通过同一根端口的连接、启用、指针接口及输入报告状态，可以区分设备在哪一步失去响应。QEMU 夹具覆盖启动重连、变化事件丢失和复位前过流。NEC 真机的鼠标熄灯仍需实测。
+
+## 579. Calendar 日期、时间与语言
+
+[Calendar](../user/calendar/calendar.asm) 支持 Tab 切换焦点、月份下拉框、Ctrl+F1 至 F12 选择月份和年份输入。切换年月时，超出当月的日期自动回退到月末。启动时按系统配置选择英语、芬兰语、德语、俄语、法语、爱沙尼亚语、西班牙语或意大利语，调整月份、星期、控件文字和每周起始日。窗口仍沿用 64 位版布局。
+
+浏览范围为 1 至 9999 年，写入 RTC 限制为 1900 至 2199 年。日期和时间均需确认后写入。系统调用 `SYSTEM_RTC_SET` 新增 `RTC_KEEP_TIME`（R10=2，RSI 为日期，RDX=0），仅更新日期字段，避免用界面显示的旧时间覆盖当前时分秒。
+
+[QEMU 专项用例](TESTING.md#qemu-calendar-和-processes) 已覆盖英语和俄语、日期与时间独立写入、取消与范围检查。其他六种语言仅核对了字符串数量。
+
+## 580. Marble Match 3 和 C 代码对齐
+
+原版游戏中心的 MarbleMatch 入口现在启动 [Marble Match 3](../user/marble/marble.asm)。从 Roman Shuvalov 的 `programs/games/marblematch3` 提取棋盘、计时、消除、连锁、程序化纹理、字体及音效代码。用 `python3 tools/gen-marble.py` 从相邻的 32 位源码树重新生成 x86-64 汇编。普通构建直接用 fasm2 汇编已生成的代码。
+
+[平台接口](../user/marble/platform.c) 使用原生 512×512 窗口和进程私有堆，在 25 Hz 逻辑循环中混合原版 16 kHz 单声道音效并送到 48 kHz PCM 接口。最高分按原版四字节小端整数格式保存至 FAT32 根目录的 `/MARBLE.DAT`。当前使用英文素材，标题栏未显示原版动态帧率。菜单点击开始，依次点击相邻两颗球交换。Esc 返回菜单，再按一次退出。
+
+[转换器](../tools/native_fasm.py) 现在为可执行节的 `.p2align` 保留填充值，缺省用 x86 NOP。此前顺序执行到优化循环前的零填充会触发缺页异常。修复后检查了原故障地址的机器码，并在 QEMU 验证优化版本的交互、AC97 音频输出、整局计时和 FAT32 最高分存档。详见[专项测试](TESTING.md#marble-match-3)。
+
+## 581. USB 鼠标按键数组及多键无冲键盘
+
+[HID 报告解析器](../kernel/drivers/usb/hid-pointer.c) 按描述符顺序保留交错的单个 Usage 和多段 Usage Minimum/Maximum，连续用法合并，每组最多保存 32 段。指针按键支持位图和数组选择值，含非零起点、带符号选择值及跨字节字段。同一鼠标的不同报告 ID 分别保留按键，只有最后一个来源释放时才向桌面报告松键。笔和触摸继续在同一集合内合并坐标和开关。
+
+[xHCI 协议选择](../kernel/drivers/usb/xhci-hid.inc) 对独立 Boot 键盘检查报告布局。覆盖八个修饰键、回车和空格，并能用位图或超过六槽的数组表示 A 至 Z 时，优先请求 Report 模式。普通六键键盘继续走 Boot，组合键鼠保留报告模式。请求被拒后沿用原有的端点恢复和协议回退流程。
+
+[测试](TESTING.md#xhci-枚举与-usb-键鼠) 包含多报告按键交叠、八键同时输入、热拔插和 STALL 回退。模拟报告不能确认 NEC 实机进入桌面后鼠标熄灯的原因。
+
+## 582. 串口 BREAK 与 FTDI 控制
+
+[串口接口](../user/common/serial.inc) 增加 BREAK 控制。16550 使用线路控制寄存器，FTDI 保留当前数据位、校验和停止位，CDC-ACM 使用 SEND_BREAK。USB 设备拒绝可选请求时向应用返回错误。关闭端口时驱动释放已启用的 BREAK。
+
+[FTDI 驱动](../kernel/drivers/usb/ftdi-serial.inc) 增加 1–255 毫秒延迟读写、事件字符、错误字符替换和分方向清空收发队列。每次清理只撤销指定方向的在途传输，停止端点并重新设置出队指针后再复用缓冲区。关闭端口时撤销当前应用启用的字符设置。FT232AM 不支持延迟调节。
+
+[FT232 Control Center](../user/ft232cc/ft232cc.asm) 可在 COM5 和 COM7 之间切换并读回设备延迟。[Terminal](../user/terminal/serial-mode.inc) 分端口记住本次会话的延迟选择，默认 Keep 保留设备值。连接后 F5 清接收队列，F6 清发送队列，F7 切换 BREAK。发送受阻时仍可操作，按 Esc 等待发送完成，FTDI 可用 F6 丢弃未发送的数据。
+
+已补充[串口用例](TESTING.md#原生串口)。本批新增的队列清理、字符设置、BREAK 和 Terminal 交互待集中回归，真机线路行为待验证。
+
+## 583. FindNumbers 和 FoxHunt
+
+参照原版 `programs/games/FindNumbers/FindNumbers.c--` 与 `programs/games/foxhunt/foxhunt.c` 用 fasm2 编写原生 64 位程序。两款游戏沿用原版 6×9 字库，通过 Win+R 输入程序名启动，保留默认游戏中心的条目和顺序。自定义 `games.ini` 可使用 `games/numbers` 和 `games/foxhunt`。
+
+- [numbers](../user/numbers/numbers.asm) 保留原安装路径 `/SYS/GAMES/NUMBERS`，按系统语言选择原版俄语或英语界面。按顺序点击 10 到 90，每次只清除选中的数字并更新计数，F2 或 Anew 重新洗牌。
+- [foxhunt](../user/foxhunt/foxhunt.asm) 在 8×8 棋盘上放置四只狐狸。左键切换视线提示，右键标记或取消。行、列和两条对角线共用的中心只计一次。第四个标记落下后结算，猜错时显示真实位置。除原有 New 按钮外也支持 F2。
+
+两款程序已列入构建和桌面文件清单。[桌面交互用例](TESTING.md#一次构建批量验证桌面应用) 待集中回归。
+
+## 584. 同一 HID 报告中的多组指针输入
+
+[HID 解析器](../kernel/drivers/usb/hid-pointer.c) 为同一报告中的各指针应用集合分别记录字段、按键和触点状态。保留 256 个报告索引，每个端点另有 32 个共享报告的布局槽。键盘、多媒体键和指针共用报告的位偏移，收到完整包后才更新各组状态。端点恢复时一起清除所有按下状态。
+
+相对位移和滚轮先合并再交给桌面。绝对指针按下时优先，多个触屏集合同时按下时按描述符顺序选取主触点。桌面仍只接收一个指针，未实现多点手势。
+
+宿主侧 HID 用例已通过 AddressSanitizer 和 UndefinedBehaviorSanitizer 检查，生成的汇编已随内核在临时目录编译通过。[组合键鼠用例](TESTING.md#xhci-枚举与-usb-键鼠) 待集中回归。此次修改处理报告解析，不涉及端口供电，NEC 真机鼠标熄灯仍需复测。
+
+## 585. USB 挂起唤醒超时与按键释放
+
+[xHCI 根端口](../kernel/drivers/usb/xhci-root-resume.inc) 对已经发布的设备检查挂起状态，覆盖空集线器和仅提供批量传输的设备。USB 2.0 保持 Resume 至少 20 毫秒，随后请求 U0。请求后至少 500 毫秒仍报告 U3 或 Resume 时，释放对应分支的按键、重复输入、鼠标按钮和触点。诊断桌面 `HID1` 和 `HID2` 行的 `T` 掩码保留前 32 个根端口的唤醒超时记录。
+
+[集线器下游](../kernel/drivers/usb/xhci-hub-runtime.inc) 从 CLEAR_FEATURE(PORT_SUSPEND) 成功完成开始计时，只使用完整的端口状态回复确认超时。根端口和下游端口都按设备路径匹配，只有故障端口直接连接 USB 2.0 HID 设备时才安排重新枚举。该重试与端口禁用恢复共用每次连接一次的额度，等旧设备槽释放后再绑定。不会为唤醒超时切断端口供电或重置上游集线器。
+
+已补充[根端口和集线器用例](TESTING.md#xhci-枚举与-usb-键鼠)，运行验证留至集中回归。此次修改针对仍报告供电、连接且启用的挂起端口，NEC 实机鼠标熄灯原因仍待确认。
+
+## 586. 多页剪贴板、历史变更事件与编辑器联动
+
+[剪贴板](../kernel/app/clipboard.inc) 的文本和原始字节沿用图像的分页存储，单项上限统一为 8 MiB，历史最多 1024 项，实际容量受空闲物理页限制。旧的进程消息接口和命令行粘贴仍保留各自的长度限制。
+
+新增 `SYSTEM_CLIP_SNAPSHOT`（130）。RSI 指定索引，RDX 和 R10 指定缓冲区和容量，R8 指定历史版本，R9 为 -1 时整项读取，否则按字节偏移分段读取。版本失效返回 -12，保持目标缓冲区原样。`EVENT_CLIPBOARD`（16384）按线程合并历史变化，只有返回该事件时才确认版本。[查看器](../user/clipview/clipview.asm) 改为等待通知，取消每秒四次的定时轮询。
+
+Tinypad 每个标签页可编辑 64 KiB 文本。查看器的 F4 将超过 64 KiB、至多 320 KiB 的文本传给 CEdit，按未保存的新文档打开。更大的文本可分页预览。CEdit 改用约 4.1 MiB 私有堆空间，四个标签页均可撤销一次完整文档替换。HEED 复用候选缓冲区粘贴，最多 512 KiB。
+
+已用本地 fasm2 临时汇编内核、原生探针和六个应用，相关 QEMU 用例留待集中回归，未刷新启动镜像。
+
+## 587. 剪贴板文本编码与跨编辑器转换
+
+原版 Tinypad 在剪贴板文本头里写入 CP866 标识。64 位系统沿用同一组编码编号，UTF-8 为 0，CP866 为 1，Windows-1251 为 2。[内核](../kernel/app/clipboard.inc) 在原有历史槽中保存标识，`SYSTEM_CLIP_PUSH_TEXT`（131）通过 R10 指定编码，`SYSTEM_CLIP_SNAPSHOT` 成功后通过 R9 返回标识。原有普通文本写入默认 UTF-8，整项和分段读取仍返回原始字节。
+
+[共享转换代码](../user/common/clipboard-text.inc) 按目标应用转换文本。Tinypad 使用 CP866，CEdit 按活动文档选择 CP866 或 UTF-8，Run 和 Terminal 使用 UTF-8。转换超出容量或字符无法表示时拒绝粘贴，保留原选区。查看器显示编码，文本预览使用 Unicode 字库，十六进制视图保留原字节。F4 按大小选择编辑器，F5 可直接交给 CEdit。
+
+本地 fasm2 临时汇编通过，宿主机的 1037 组转换用例通过。原生系统调用和跨进程编辑器用例尚待集中回归，启动镜像未刷新。
+
+## 588. Tinypad 编辑选项和原生 FASM 编译运行
+
+[Tinypad](../user/tinypad/tinypad.asm) 的 Tab 补空格到下一个 8 列制表位，打开文件和粘贴时按当前列展开制表符。展开后超过 64 KiB 会拒绝操作并保留原文。Enter 默认沿用缩进，Ctrl+Page Up 和 Ctrl+Page Down 跳到文档首尾，配合 Shift 可扩展选区。
+
+F6 或点击右下角 Options 打开[编辑选项](../user/tinypad/options.inc)。按 1 至 4 或点击对应选项切换自动缩进、自动补齐括号、行号、保存时压缩空格。设置按原版键名写入 `/SETTINGS/TINYPAD.INI` 的 `[options]` 节，写入失败时保留本窗口的选择并提示。行号与光标、鼠标选区和缩放共享正文位置。开启[保存优化](../user/tinypad/indent.inc)后，在引号及分号注释之外，将到达制表位的连续空格压缩为制表符。
+
+[Ctrl+F9 和 F9](../user/tinypad/build-source.inc) 调用 [FASM](../user/fasm/frontend.c) 编译当前文件。未命名时先另存，已修改时先保存。Ctrl+F9 停在编译结果，F9 只在本次编译成功且输出具有 K64APP01 头时启动。编译器接受 `--build 路径` 和 `--run 路径`，路径中可有空格。保留普通路径参数的编译行为。再次编译前需关闭上次从该窗口启动的 FASM。原版 F10 调试运行尚未移植。
+
+已重新生成 FASM 的原生界面汇编，两个应用均通过本地 fasm2 临时汇编。已补充 QEMU 操作用例，留至集中回归，未刷新启动镜像。
+
+## 589. Tinypad 编码菜单和 KOI8-R 剪贴板
+
+[Tinypad 编码菜单](../user/tinypad/recode.inc) 按原版 Encoding 菜单的顺序提供 CP866、Windows-1251 和 KOI8-R 之间的六种转换。按 F7 或点击 Encoding 后，通过数字 1 至 6 或鼠标指定源编码和目标编码。转换前检查整篇文本，无法表示任一字符时保留文档和选区。打开文件时也能用 F7 选择读取编码，默认 CP866，不猜测文件编码。
+
+各标签独立保存编码，打字、查找替换、复制粘贴和另存沿用当前标签的设置。正文优先使用 CP866 字库，缺失字符在普通和放大显示时都尝试 Unicode 字库，两套字库都未覆盖的字符显示问号但保留文件字节。
+
+剪贴板增加 KOI8-R 标识 3。查看器可预览并传给编辑器，Run、Terminal 和 CEdit 共用[编码转换](../user/common/clipboard-text.inc)。本地 fasm2 已临时汇编内核、原生探针和六个应用，宿主机 4618 组转换检查通过。QEMU 操作用例留待集中回归，未更新启动镜像。
+
+## 590. Files 与 Classic KFM 跨窗口复制和移动
+
+两个文件管理器使用同一份[文件列表](../user/common/file-transfer.h)。Ctrl+C 复制，Ctrl+X 剪切，Ctrl+V 在当前目录预览并确认，Esc 取消。支持当前项和多选项，包含长文件名和目录。列表由系统剪贴板持有，关闭源窗口后仍可使用。剪贴板查看器显示操作、数量和源目录摘要。
+
+文件列表单独使用剪贴板类型 3，保存介质代次、目录、名称、大小、属性和修改时间，每份列表最多 1 MiB。文件内容在确认时读取。粘贴前整批检查源信息和目标重名，确认时再检查剪贴板版本和介质代次。写入过程中若遇到错误，报告已完成数量，不回滚已经完成的项目。成功移动后用 `SYSTEM_CLIP_POP_AT`（132）按版本移除本次记录，期间剪贴板有变化则保留新内容。
+
+内核、原生探针和相关应用已临时汇编，宿主机文件列表用例通过地址和未定义行为检查。跨窗口 QEMU 操作待集中回归，启动镜像未更新。
+
+## 591. fNav 共享文件剪贴板和长路径
+
+fNav 的 Ctrl+C、Ctrl+X、Ctrl+V 与 Files、Classic KFM 共用系统文件列表。粘贴前显示操作、项目数、源目录和首项，Enter 或鼠标确认，Esc 取消。介质变化时关闭确认框。
+
+fNav 和 KFM 改用 1024 字节目录记录，文件路径缓冲区扩大到 4096 字节（含结尾零）。KFM 的双栏数据移到私有堆，递归统计按深度复用路径缓冲区。Open 和公共文件关联按完整文档路径查找后缀。Tinypad 可接收并保存长路径，其他编辑器和查看器仍各有参数限制。
+
+相关应用已在临时目录汇编。新增的跨进程粘贴、长文件名编辑和落盘检查待集中跑 QEMU，未重新生成启动镜像。
+
+## 592. 图片、文档和 ZIP 应用接收长路径
+
+KIV、zSea、ANIMAGE、CEdit、FB2Read 和 RtfRead 支持一页启动参数。KIV 和 zSea 浏览相邻图片时读取完整 UTF-8 目录记录。ANIMAGE、CEdit、FB2Read 和 RtfRead 使用 Files 的管道选择器，返回路径上限为 4095 字节。CEdit 分开限制搜索词和文件路径长度。KIV、CEdit、RtfRead 和 Unz 的长路径显示保留末尾的完整字符。
+
+Unz 按中央目录实际条目数分配私有堆，保留 2048 项上限。原始名称、解码名称及目标路径各允许 4095 字节。若默认目标目录超长则停止提取。Unz 已接入桌面批量测试，沿用同一构建的文件快照。
+
+七个应用均已临时汇编。新增用例尚未在 QEMU 执行，启动镜像保持不变。此处的长路径支持仅覆盖上述入口，壁纸 INI 参数等仍有独立长度限制。
+
+## 593. WebView 本地地址、历史记录和剪贴板
+
+WebView 的地址栏、Files 打开对话框、标签页历史和本地路径可容纳 4095 字节。历史记录移入私有堆，内部历史页面为 HTML 转义单独预留空间。外部 HTML 和 DOCX 正文上限仍为 256 KiB。传给 Unz 的命令行还需要容纳选项、输出目录和引号，超过一页时取消并清理临时目录。DL 的地址上限仍为 2047 字节。
+
+本地网页和图片共用路径解析，支持相对目录、百分号转义、查询串及片段。按原名查得到的含百分号或井号的文件优先。地址栏按 UTF-8 字符移动光标、删除和滚动。Ctrl+L 或 F6 聚焦并全选，Ctrl+A 重新全选，Ctrl+C 和 Ctrl+X 操作所选地址，Ctrl+V 在光标位置插入或替换全选内容。WebView 与 Run、RunOD 共用剪贴板快照和文本转码逻辑，拒绝超长地址时保留原输入。
+
+相关应用已临时汇编。新增的文件选择、跨目录图片、长地址剪贴板和 DOCX 组合操作待集中跑 QEMU，未更新启动镜像。
+
+## 594. DL 和 HTTPGet 的长地址与下载文件名
+
+WebView 交给 DL 的链接、DL 和 HTTPGet 的地址栏均可容纳 4095 字节。通过命令行启动时，选项、分隔符、URL 和显式保存路径合计最多 4095 字节。两个下载器通过文件对话框选择长目录，输入框按 UTF-8 字符移动、滚动和定位，支持 Ctrl+A 全选高亮、Ctrl+C 复制、Ctrl+X 剪切和 Ctrl+V 粘贴。
+
+DL 优先使用显式路径。自动命名依次尝试响应头中的 UTF-8 `filename*`、ASCII `filename`、URL 末段和 `index.html`。百分号解码后检查 UTF-8、路径分隔符、FAT32 非法字符及 255 个 UTF-16 码元的上限。重名时依次加 `1_` 到 `9_`，必要时从原名开头按完整字符让出编号空间。HTTPGet 保留用户确认的保存路径。
+
+WebView、DL、HTTPGet 已临时汇编，宿主直接执行文件名解析和重名处理代码的 106 组用例通过。长链接、剪贴板操作及 FAT32 保存用例待集中跑 QEMU，未更新启动镜像。
+
+## 595. WebView 和下载器的可选 HTTP 代理
+
+按原版 CMM 浏览器和下载器的 `proxy_address` 约定，WebView、DL 和 HTTPGet 在启动时读取 `/SETTINGS/APP.INI`。默认不启用，也没有预置第三方服务。如需使用，请把示例中的地址换成自己信任且支持 `site` 参数的服务，然后重启应用。
+
+```ini
+[WebView]
+proxy_address=http://relay.example/get?site=
+```
+
+**这条链路没有端到端 TLS。** 系统到代理使用明文 HTTP，代理能读取和修改请求与响应。请勿用它传输账号、令牌或其他敏感内容。原生 TLS 和证书校验仍待实现。
+
+普通 HTTP 直接访问。启用代理后 HTTPS 页面、图片和下载共用请求构造逻辑，界面显示 `HTTP proxy`。代理参数中的百分号、与号和加号转义一次，井号片段保留在客户端。地址栏、历史、相对链接、跳转和默认文件名使用目标网址。未配置代理时拒绝 HTTPS 请求。
+
+三个应用临时汇编通过，宿主对原生请求构造和链接解析的检查已通过。DL 的模拟代理下载用例已编写，待集中跑 QEMU。未更新镜像。
+
+## 596. WebView 地址栏搜索、应用设置与加载进度
+
+主菜单的 Settings 和 Ctrl+E 通过 CEdit 打开可写的 `/SETTINGS/APP.INI`。重启应用后读取 `[WebView]` 下的 `search_engine`、`show_images`、`show_css` 和 `proxy_address`。F11 仍可在本次会话切换图片显示。关闭 CSS 后保留 HTML 自身的排版属性。
+
+地址栏输入关键词回车即可搜索。Ctrl+Enter 强制搜索输入内容，普通回车保留显式协议、本地路径、域名和带端口的主机地址。空格变为加号，其他保留符号和 UTF-8 字节按百分号编码。超长时保留输入并显示提示。引擎留空时禁用搜索。默认采用原版源码的 DuckDuckGo Lite HTTPS 前缀，未配置代理时会提示 HTTPS 不可用。加载进度条在地址栏底部，页面占前 30%，图片队列占后 70%。
+
+## 597. WebView 图片来源与显示尺寸
+
+图片读取增加 `data-lazy-src`、`data-original`、`srcset` 和 `data-srcset`，优先使用懒加载地址和普通来源，再取候选列表第一项，最后回退到内嵌数据。对于 `photo.jpg.webp` 等双后缀，尝试对应的 JPEG、PNG 或 GIF，保留查询参数。不包含独立 WebP 或 SVG 解码器。
+
+HTML 宽度支持像素和相对于内容区的百分比，高度支持像素。内联 CSS 的 `width`、`height` 和 `max-width` 可调整实际显示区域。只给一边时保持宽高比，超出列宽时一起缩小。链接命中区域与图片共用显示尺寸。
+
+以上改动已临时汇编。宿主原生请求、设置和搜索用例通过。设置编辑、页面加载进度、图片显示及镜像内配置文件可写性待集中回归，未更新镜像。
+
+## 598. WebView 正文选取、复制和页内查找
+
+按原版浏览器 `engine/hit.h` 的文本范围和查找行为，64 位版使用排版记录定位字符边界。正文可向两个方向拖选，越过正文上下边缘时在窗口内滚动。链接在同一目标上松开鼠标时打开，拖出文本选区后取消跳转。Ctrl+A 全选，Ctrl+C 或右键 Copy 复制，Esc 清除选区。按显示行插入换行、把不可断空格转为普通空格，忽略分隔线和内部图标。复制时按选区临时扩展进程堆，发布 UTF-8 剪贴板项后释放。
+
+Ctrl+F 打开查找栏，支持单行输入、光标移动、全选和剪贴板操作。实时高亮当前与其他匹配项，显示序号和总数，Enter 或 F3 前进，配合 Shift 反向循环。查找栏也可点击 Prev、Next 和 X。英文和俄文字母忽略大小写，查找词最多 63 字节，最多记录 500 个匹配项，不跨显示行。切换页面清除旧选区和查找结果。拖选时延迟图片重排，重排后重新计算查找位置。
+
+WebView 临时汇编通过。宿主直接执行文本定位、UTF-8 输出与查找代码，覆盖 5 万条排版记录和匹配项上限。鼠标、链接与剪贴板的桌面联动用例待集中跑 QEMU，未更新启动镜像。
+
+## 599. WebView 表单控件和 HTTP 提交
+
+WebView 按原版 CMM 浏览器的表单行为实现文本、密码、复选、单选、隐藏字段、提交和重置按钮。单选列表点击后循环到下一个可用选项。文本框支持光标定位、UTF-8 剪贴板、Tab 与 Shift+Tab 切换、Esc 移出焦点和 Enter 提交。图片到达造成页面重排时，按标签位置保留编辑值。密码框显示掩码并关闭复制和剪切。只读字段保留提交值。Tab 和 Shift+Tab 可在可用控件间移动，空格或 Enter 操作按钮和选项，上下键循环切换列表，Ctrl+Tab 切换浏览器标签页。
+
+提交时只收集当前表单的具名有效字段，忽略禁用项、未选中项及其他提交按钮。支持 `formaction` 和 `formmethod`。GET 替换目标原有查询，直接 HTTP POST 保留查询，将字段按 UTF-8 编成 `application/x-www-form-urlencoded` 请求体。301、302、303 转 GET，307、308 仅向同协议、同主机、同端口重发 POST。历史不保存请求体。只支持 GET 的代理和本地页面使用查询参数回退，含具名密码字段时拒绝该回退和 GET。
+
+直接 HTTP POST 仍为明文，不能安全传输真实密码。每页最多 32 个控件，字段名和值各最多 255 字节，编码后的请求体最多 4095 字节。超限时取消提交。`textarea` 当前仅支持单行编辑，多选列表、文件上传和脚本表单尚未实现。
+
+宿主用实际汇编代码检查表单解析、字段过滤、请求字节和重定向。桌面鼠标、键盘和回环服务用例已补，待集中跑 QEMU。未更新镜像。
+
+## 600. WebView 会话 Cookie
+
+参照 32 位 CMM 浏览器的 `cookies.h`，同一 WebView 进程内的标签页共用 16 KiB 存储区，关闭进程即丢弃。直连 HTTP 页面、图片和表单按小写主机名和实际端口匹配 Cookie，名称区分大小写。同名覆盖、空值删除，重定向时针对新地址重新生成请求头。单次 Cookie 请求头最多 4096 字节，只写完整键值对。存储空间不足时保留旧值。
+
+当前不按 Domain 扩大范围，也不处理 Path、Expires 或 Max-Age。忽略 Secure 和临时 1xx 响应的 Cookie。HTTPS 代理既不读取也不写入会话，HTTPGet 和 DL 不启用此功能。直接 HTTP 请求仍为明文。
+
+宿主用真实 HTTP 解析器逐字节接收响应并检查下一次请求，覆盖同名更新、删除、端口隔离、代理隔离和容量边界。桌面回环服务已增加两次 POST 和最终 GET 的会话检查，待集中回归。
+
+## 601. WebView 可选 SVG、SVGZ 和 WebP 图片转换
+
+移植 32 位 WebView 的 `image_converter` 请求逻辑。可在 `/SETTINGS/APP.INI` 的 `[WebView]` 中指定兼容 wsrv 参数的 HTTP 服务前缀，例如 `image_converter=http://images.example/get?url=`。重启 WebView 后生效。转换服务会收到图片地址和查询参数，因此 64 位版默认留空，不预设第三方服务。请求不携带会话 Cookie，也不接收转换服务的 Cookie。图片地址的片段不会外发。
+
+远程图片先按文档编码处理字符引用，解析绝对地址，再识别扩展名。`photo.jpg.webp` 等仍优先尝试原图。SVG 和 SVGZ 请求 PNG，两边尺寸明确时加 `fit=inside`，布局保留返回图的比例。WebP 请求 JPEG。宽度受当前内容区和 CSS 最大宽度限制。转换后的 URL 超过 4095 字节时跳过。文件系统路径和内嵌图片不会交给转换服务。尚无原生 SVG 和 WebP 解码。
+
+宿主检查覆盖请求字节、HTML 实体、尺寸参数、混合大小写后缀和长度边界。桌面测试新增本地转换服务，实际绘制和 Cookie 隔离待 QEMU 集中回归。
+
+## 602. WebView 的 HTML 基础地址与自动跳转
+
+按 32 位 WebView 的 `page_base()` 和 `EventMetaRefresh()` 实现。文档选定编码后先识别第一条 `<base>`，解析相对地址时使用重定向后的文档地址。链接、框架入口、图片和显式表单动作共用基础地址，即使标签出现在基础地址之前也生效。地址栏、历史记录、查看源码和空表单动作保留实际文档地址。链接和图片属性按文档编码解码字符引用。HTTP 主机和端口校验与下载器共用。
+
+`<meta http-equiv="refresh">` 指定的跳转按原版规则处理，0 至 10 秒直接跳转，更长的延时留在当前页。相同目标不刷新，每次导航最多跟随五次，跳转替换当前历史项。查看源码、纯文本、DOCX 和内部历史页不执行跳转。手动切换编码或图片到达触发的重新排版也不会再次跳转。当前不执行脚本导航。
+
+宿主测试使用真实的 HTML 解析和地址解析代码，检查本地与网络路径、首个基础地址、注释和脚本中的伪标签、表单动作、跳转条件和限制。桌面用例已增加图片加载、地址栏、链接点击和跳转后回退，待集中运行。
+
+## 603. WebView 页内样式表与选择器
+
+参考 32 位 WebView 的 `engine/style.h`，文档预扫描时收集 `<style>`，后置的规则也能影响前面的内容。支持无 media 属性、空值、screen 和 all。排版时匹配标签、通配符、类、ID、复合选择器、逗号分组、后代和直接子元素。相同优先级按书写顺序生效，行内样式覆盖普通样式表声明，`!important` 声明单独按优先级处理。重复查询同一标签会复用匹配结果，类和 ID 也按属性位置缓存。
+
+文字样式包括前景色、背景色、粗体、斜体、对齐、空白和文字装饰。图片沿用同一套规则计算宽高与最大宽度，后续声明可放宽限制或用 `none` 取消最大宽度。`display:none` 和 HTML 的 `hidden` 隐藏受支持的元素，隐藏区域的具名表单字段仍可提交。`show_css=0` 关闭样式表和行内 CSS。
+
+每页最多收集 32 KiB 去除注释后的样式文本和 256 个选择器，单个选择器最多 255 字节。祖先关系来自排版栈，未建立完整 DOM。复杂伪类、属性选择器、外部样式表和媒体查询尚未移植。宿主检查覆盖优先级、隐藏区域、表单提交、图片尺寸和容量边界。桌面像素用例已补，待集中回归。
+
+## 604. WebView 外部样式表和媒体查询
+
+参考 32 位 WebView 的 `style_link_sheet`、`style_load_sheet` 和 `css_media_applies`。文档预扫描收集 `<link rel="stylesheet">`，确定基础地址后再解析路径。首次排版前读取本地文件。远程样式表复用浏览器的 HTTP 连接和接收缓冲区，排在远程图片之前。收到新规则后重新排版，更新图片请求队列，清除被隐藏控件的焦点。单个样式表失败时继续处理后续资源，重定向不改动文档地址和历史记录。
+
+每页最多接收 16 个样式表链接。相同的 href 文本共用一次读取，在各自的文档位置参与层叠。按选择器优先级和原始标签位置排序，避免异步到达的样式表覆盖同级的后置规则。单个外部文件最多 1 MiB，页内与外部规则共用 32 KiB 样式文本和 256 个选择器的限制。禁用 CSS 时不加载外部样式表。
+
+`<link>`、`<style>` 的 media 属性和最多八层 `@media` 规则使用浏览器内容区的宽高。支持 screen、all、only、not、and、逗号分组、宽高上下限和范围比较、浅色偏好。按原版取数值的整数部分，em 与 rem 按 16 像素计算。暂不支持 `@import`、跨页面样式表缓存和完整的媒体查询语法。
+
+宿主已核对链接筛选、基础地址、重复引用、外部与页内规则顺序、嵌套媒体查询和尺寸边界，WebView、HTTPGet、DL 临时编译通过。文件系统实读、网络跳转及桌面绘制用例已加入集中回归，尚未运行 QEMU。
+
+## 605. WebView 嵌套 CSS 导入
+
+按 32 位 `engine/style.h` 的 `css_import` 补充样式表开头的 `@import`。支持引号和 `url(...)` 写法、注释、前置 `@charset` 声明以及导入后的媒体条件。页内导入以网页基础地址为准，外部导入使用父样式表的实际地址，包含 HTTP 重定向后的主机和目录。网络样式表不能导入本地文件。
+
+每条规则保存原始 HTML 位置和各层导入顺序。同等优先级下，父样式表的后续规则覆盖子表，后导入的同级文件覆盖前一个文件，即使前一个文件的子表最后才下载完成。待下载的相同地址共享请求，检查祖先地址时忽略片段。导入最多六层，与 `<link>` 共用每页 16 个引用位置。尚未实现 CSS 转义地址、字符集转码、层叠层和跨页面缓存。
+
+宿主已用独立的多份响应内容检查父子和同级覆盖、跨主机跳转后的相对路径、循环引用、媒体条件以及深度限制。集中回归新增本地两级导入和回环服务重定向后的子文件，待 QEMU 验证。未更新镜像。
+
+## 606. WebView 跨页面复用图片和样式表
+
+参照 32 位 WebView 的资源复用逻辑，64 位版在标签页存储区后保留 12 个先进先出的缓存槽，每槽最多 128 KiB。按完整 URL 和资源种类查找，命中时把原始响应体复制到下载缓冲区，沿用当前页面的图片解码、CSS 导入和布局流程。主文档仍重新请求，缓存随进程退出释放，尚未移植磁盘缓存。
+
+仅收录无 Cookie、未重定向的直连 HTTP 200 资源。支持正数 `max-age` 和可选的 `public`，从请求开始按单调时钟计时，上限 300 秒。遇到其他指令、重复有效期、`Age`、`Vary`、`Pragma` 或 `Set-Cookie` 时跳过。手动刷新、提交 POST 和收到直连会话 Cookie 字段时清空整个缓存。
+
+宿主分片响应测试和三个 HTTP 应用的临时汇编已通过。跨页面显示及 F5 后的请求序列已加入桌面用例，留待集中回归。
+
+## 607. WebView 主文档复用与清除缓存
+
+按 32 位 `WebView.c` 的页面缓存路径补充主文档复用。历史导航、切换标签和查看源码共用 4 个独立的 256 KiB 页面槽。响应完整提交后才保存原始字节、纯文本标志及 HTTP 字符集。命中后重新执行编码选择、基址解析、样式和布局，保留当前历史项的编码覆盖、滚动位置及锚点。URL 的片段不参与缓存键，查询页和 POST 不入库。仍要求直连 GET 满足上一节的响应策略，磁盘缓存未实现。
+
+本节调整了上一节的刷新范围。F5 和 Ctrl+R 在空闲时只淘汰当前页面和随后请求的资源，加载中仍可取消。Ctrl+F5 和主菜单 Clear cache 清空所有标签页共享的两组缓存并发送通知，空闲时重载页面。切换图片显示、POST 和直连会话 Cookie 更新也清空缓存。主菜单新增 Downloads，和 Ctrl+J 共用下载管理器入口。
+
+宿主用例覆盖响应体提交、纯文本和字符集字段恢复、切换锚点、排除查询与 POST、强制刷新后旧副本失效。WebView、HTTPGet、DL 通过临时汇编。桌面交互和请求次数留待集中回归。
+
+## 608. WebView 正文字号和 CSS 字体尺寸
+
+对照 32 位 `EventSetSmallFont` 和 `engine/style.h` 增加 Ctrl+减号、Ctrl+加号、数字键盘加减及主菜单 Smaller font / Larger font。正文在 8×16 和 6×9 两套系统字形间切换，行距分别为 19 和 14 像素。中号和大号标题的字宽从 12、16 降到 8、12。小号文字直接使用经典 CP866 字形，超出字符集的字形由 Unicode 位图压缩。排版、点击、选择和绘制共用字号计算。
+
+切换时在内存中重新排版，按首个可见文字记录恢复位置，无需重新请求页面。读取最新的 `/SETTINGS/APP.INI` 后只修改 `[WebView]` 下的 `small_font`，保存失败在状态栏提示。增加 `small`、`font size`、H5/H6，调整 H2/H3。CSS `font-size` 支持常用关键字、px、pt、em、rem 和百分比，按原版 14 像素基准选用离散字号。未实现原版根据全文小字比例自动调整字号的逻辑。
+
+宿主选择、HTTP 配置和 CSS 用例通过，三个 HTTP 应用临时汇编通过。混合字号、点击、配置写回和快捷键的桌面用例待集中回归。
+
+## 609. WebView 行内基线、上下标和换行
+
+参照 32 位 `engine/layout.h` 的 `line_close`、`line_sup_room` 和 `text_vshift`，在确定换行位置后计算当前行的文字基线。混合字号沿底部对齐，上标上移字高的一半，下标下移三分之一，必要时为超出行距的像素增加空间。移到下一行的单词不再撑高上一行。修复了 `small` 被元数据标签范围过滤的问题。
+
+HTML `sup`、`sub` 和 DOCX `w:vertAlign` 将字号降低一档。CSS `vertical-align: super` 和 `sub` 只移动文字，`baseline` 可取消偏移。保留原有 20 字节排版记录和逻辑行坐标，绘制、链接和选区使用像素偏移。搜索高亮与偏移共用一字节，复制同一行的上下标不会插入换行。下标点击区限制在字形高度内，避免遮挡下一行。
+
+宿主检查覆盖 HTML、CSS 和 DOCX 属性解析、基线、换行、搜索和选区，临时汇编通过。桌面混排、链接点击和 DOCX 像素用例留待集中回归。本轮只处理文字，尚未移植原版全部行内盒和图片垂直对齐规则。
+
+## 610. WebView 图片与文字同行排版
+
+对照 32 位 `engine/layout.h` 的图片放置和行结束处理，图片按元素顺序与文字共享一行，宽度不足时换行。图片后面的单词能放进新行时整体移过去。图片和文字一起居中或靠右，点击使用最终坐标。每行最多保存 32 个解码图片指针，重新排版时清空队列。超高图片旁的文字共用下移后的逻辑行原点，避免字符的垂直偏移溢出。
+
+支持图片的 HTML `align` 和 CSS `vertical-align` 的 top、middle、bottom、baseline，默认按原版基线规则上移最多 3 像素。支持 `display:block` 单独占行和 `inline`、`inline-block` 同行。缺少 alt 时尝试 title，空 alt 且指定了宽高的图片在加载中、失败或隐藏时保留位置。尚未实现图片浮动和按目标框裁剪。
+
+宿主检查覆盖超高图片、整词移行、图片组对齐、链接边界、CSS 优先级及块级图片。WebView、HTTPGet、DL 临时汇编通过。已更新桌面测试的图文位置和链接点击用例，待集中回归。
+
+## 611. WebView 图片裁剪、等比缩放和定位
+
+参照 32 位 `engine/layout.h` 的 `img_cover` 和 `engine/style.h` 的 `css_objpos`，把图片布局框和绘制区域分开。图片支持 `object-fit` 的 fill、contain、cover、none 和 scale-down。按原图宽高比计算缩放，再从实际解码位图取样，裁剪与滚动共用同一个坐标转换，无需为放大后的图片分配临时位图。文字换行和链接点击继续使用完整布局框。
+
+`object-position` 接受一到两个方向关键字、百分比和零值，默认居中。百分比截取整数部分并限制在 0 至 100，支持垂直方向在前的关键字组合。暂不支持非零长度偏移、三到四个分量的边缘偏移语法、按父容器百分比高度自动裁剪和浮动环绕。
+
+宿主用例已逐像素比对真实汇编绘制结果，覆盖预采样图片、五种缩放模式、百分比、样式优先级、滚动和视口边界。三个 HTTP 应用临时汇编通过。桌面场景已添加双色图片和留白区域链接，待集中回归。
+
+## 612. WebView 浮动图片与文字环绕
+
+参照 32 位浏览器 `engine/layout.h` 的 `inline_float_image`，支持图片的 HTML `align=left/right`、CSS `float`、四边外边距和 `clear`。左右图片各自占用行宽，剩余空间不足时排版推进到最近的图片底边。左浮动图片出现在行中时，前面的文字和行内图片一起右移，链接仍按图片实际边界命中。表单控件已经定位后，新浮动图片另起一行。
+
+表格从浮动图片下方开始，单元格内的浮动只影响当前格的内容和行高。外边距支持非负整数、px 和百分比，水平间距按容器剩余宽度截断。当前仅图片和有尺寸的装饰图片占位框支持浮动，最多同时跟踪 32 个，超过时先清除已有浮动。
+
+宿主端文字排版、CSS 解析和链接边界用例通过，WebView、HTTPGet 和 DL 临时汇编通过。新增的 `FLOAT.HTM` 桌面场景待集中回归，未更新启动镜像。
+
+## 613. WebView 列表缩进、编号与样式继承
+
+对照 32 位浏览器 `engine/style.h` 和 `engine/layout.h` 的 `list_marker`，每层列表缩进 40 像素，外层列表上下各留 19 像素。标记右边缘与正文相隔 4 像素，换行后的文字和首行正文对齐。窄单元格、标记过宽或浮动图片占位时使用行内前缀。
+
+`ol`、`ul`、`menu`、`dir` 和 `li` 共享文本样式栈。新列表项在选择器匹配前结束同层未闭合的列表项，子列表保留父项的编号和样式。支持 `list-style` 和 `list-style-type` 的 none、decimal、disc、circle、square，后三种沿用原版的统一圆点。隐藏标记仍计入序号，标记不继承正文下划线。列表深度上限为 16，暂未支持自定义标记图片和 CSS 计数器。
+
+宿主测试已核对实际汇编输出的字符、坐标、颜色和样式，覆盖长行、空项、嵌套和隐式闭合。三个 HTTP 应用临时汇编通过。`STYLES.HTM` 桌面检查已调整，留待集中回归。
+
+## 614. WebView 空白、长词和禁止换行
+
+参照 32 位浏览器 `engine/style.h`、`engine/layout.h` 的文本处理，支持 `white-space` 的 pre、pre-wrap、pre-line、nowrap、normal 和 initial。三个 pre 模式沿用原版保留空格、允许长行折行的行为。CRLF 和单独的 CR、LF 都能换行，制表符按四个字符的列宽展开。浮图旁的剩余空间容不下整个单词时，优先将这个词移到能放下它的位置。
+
+使用 `nowrap` 时，超出右边界的字符保留在搜索和复制记录中，绘制及指针定位跳过它们。HTML 单元格的同名属性可以被 CSS 覆盖。由于页面尚无横向滚动，指定 `overflow-x:auto` 或 `scroll` 的文字仍允许折行。裁剪以完整字符为单位，暂不处理横向溢出的行内图片和控件。
+
+## 615. WebView 表格跨列
+
+HTML 的 `td` 和 `th` 支持 `colspan`，跨度限制在 1 到 64。布局保留显式像素或百分比宽度，自动宽度按跨越的逻辑列数分配，除不尽的像素优先给靠前的列。空间不足时按实际单元格预留最小宽度。DOCX 继续使用独立的网格分配逻辑。HTML 表格仍逐行测量，暂未实现跨行合并或整张表共享列宽约束。
+
+宿主测试已覆盖空白、折行、浮图旁长词、跨列、异常跨度和单元格裁剪。WebView、HTTPGet、DL 临时汇编通过。新增桌面场景 `SPACE.HTM` 待集中回归，未更新启动镜像。
+
+## 616. WebView 整表列宽和跨行单元格
+
+参照原版 `engine/layout.h` 的表格网格定位，外层 HTML 表格在排版前扫描全部行。各行共享列边界，后续行指定的像素或百分比宽度也会作用于前面的行。跨列单元格指定的宽度按覆盖列数分摊。隐藏行、隐藏单元格、脚本内的标记和嵌套表格的列不参与外层列宽计算。
+
+每列保存占用截止行和延后结算的内容底边，额外存储与列数成正比。`rowspan` 支持 1 到 256 行，和 `colspan` 混用时会查找连续空列。高单元格旁的短行可以依次排列，超出的高度计入所跨的最后一行。表格提前结束时收回剩余高度，避免下一张表覆盖内容。DOCX 保留独立的网格和纵向合并逻辑。
+
+当前还没有按各单元格文本最小和理想宽度分配空间。嵌套表格仍在父单元格内顺序排版。超过 64 列或当前宽度无法为每列保留 18 像素时，沿用第 615 节的逐行分配方式，此时不跨行。
+
+宿主测试已验证整表列宽、跨行与跨列混排、交错占位、高度结算、连续表格、隐藏内容和嵌套隔离。WebView、HTTPGet、DL 临时汇编通过。桌面用例已补充，待集中回归。
+
+## 617. WebView 嵌套表格与单元格间距
+
+对照 32 位浏览器 `engine/layout.h` 中保存外层列数组的做法，HTML 和 DOCX 共用分层表格状态。进入子表时在 WebView 的堆中保存父表的列边界、当前单元格、合并状态和待结算高度，子表按父单元格内容区重新测量。退出时恢复父表布局和文字样式。HTML 表格及单元格参与 CSS 祖先匹配，DOCX 子表使用自己的 `tblGrid`，纵向合并的延续格仍跳过重复内容。
+
+包括最外层在内最多同时排版 16 层。更深层级保留分行和文字，直到退回可独立排版的层级。文档截断时逐层结算未闭合表格，保留父表较高的相邻单元格和跨行内容。
+
+按照原版 `engine/style.h`，HTML 表格默认 `cellspacing=2`、`cellpadding=1`，显式值接受 0 到 50 像素。跨列单元格可用内部间隔，窄表会压缩横向间距和内边距。DOCX 不套用 HTML 的默认留白。尚未按文本固有宽度自动选列宽，也未实现表格边框绘制和单元格垂直居中。
+
+宿主端 HTML 与 DOCX 原生排版测试通过，WebView、HTTPGet 和 DL 临时汇编通过。桌面场景已补充，未更新启动镜像，待集中回归。
+
+## 618. WebView 表格边框、底色与垂直对齐
+
+参照 32 位浏览器的表格绘制顺序，先画表格与单元格，再画图片、表单和文字。HTML `border` 最大为 8 像素，启用时单元格带 1 像素内框。支持表格、行和单元格上的 `bgcolor`、CSS 纯色背景、`valign` 和 `vertical-align`。行底色作为单元格的默认底色，行间空隙露出表格背景。
+
+单元格默认垂直居中，也可指定顶部或底部对齐。等最后一个覆盖行的高度确定后，一起调整文字、锚点、图片、表单和嵌套表格的位置。超过表尾的 rowspan 按实际行数截断。每页最多保存 8192 个表格和单元格绘制记录，达到上限后其余内容仍排版，省略额外底色、边框和垂直对齐。
+
+WebView 临时汇编与宿主端排版、像素测试通过。桌面场景待集中回归。尚未支持 CSS 边框样式、合并边框和基于内容的自动列宽。
+
+## 619. WebView 表格和单元格的 CSS 边框
+
+对照原版 `engine/style.h` 的 `css_border_width` 和 `css_border_side`，支持表格及单元格的 `border`、宽度、颜色、样式和四边独立声明。宽度和颜色接受一至四个分量。HTML 边框属性提供初始值，样式表和行内声明按优先级覆盖。零宽、none 和 hidden 可移除边框。原版识别的可见样式均绘制为实线。
+
+每边上限 8 像素，支持整数和 px 宽度、名称和十六进制颜色。左右边框分别扣除可用宽度，窄单元格优先留出一个宽字符的位置。上下边框计入单元格行高与跨行布局。滚动时按原始边界裁剪。尚未实现合并边框及按内容自动选取列宽。
+
+WebView 临时汇编和宿主排版、像素测试通过。桌面场景新增右边和底边采样，待集中回归。
+
+## 620. WebView 按内容计算 HTML 表格宽度
+
+对照原版浏览器 `engine/layout.h` 的 `measure_cell`，在表格预扫描中记录每列最长不可断片段与整行宽度。无指定宽度的表格按内容收缩并保留对齐。显式列宽优先，自动列根据剩余空间在最小宽度和理想宽度之间分配，过窄时保留单元格下限。`table-layout:fixed` 沿用原有固定分配。
+
+跨列约束按跨度从小到大处理，扣除已有列宽和内部间距后只补差额。各层共用 16 KiB 暂存区。测量覆盖单元格字体、nowrap、显式换行、实体、隐藏内容和带宽度的图片。尚未递归测量嵌套表格的自然宽度，也未逐段跟踪单元格内的字号变化。
+
+WebView 临时汇编和宿主排版用例通过。桌面新增按内容分配列宽的坐标检查，待集中回归。
+
+## 621. WebView 嵌套表格、混合字号与 CSS 宽度
+
+单元格预扫描复用文字样式栈，计入行内字号、小字、上下标、块级换行和预格式化制表位。单元格结束时恢复父级样式。CSS `width` 和 `max-width` 支持整数像素及百分比，按现有样式优先级覆盖 HTML 宽度。单元格的最大宽度限制理想宽度，仍为不可拆分的内容保留空间。
+
+嵌套表格沿用 16 层布局限制。预扫描逐层保存网格和样式，子表关闭时将最小和理想宽度传回父单元格，页面截断时依次恢复。子表的百分比在父列宽度确定后解析。每层仅保存有效的跨列组合，64 列时每层占 8064 字节，16 层共预留 126 KiB。超出层数的内容仍沿用简化布局。
+
+宿主用例覆盖混合字号、隐藏子表、跨列、嵌套百分比及样式覆盖。桌面新增混合字号子表及相邻文字坐标检查，待集中回归。
+
+## 622. WebView 表格行组、单元格内边距和高度
+
+对照原版浏览器的 `style.h`、`layout_block` 和表格排版逻辑，增加 `thead`、`tbody`、`tfoot` 和 `tr` 样式作用域。预扫描和正文排版均在新行、新单元格开始前处理省略的结束标签，使直接子选择器、隐藏规则、文字颜色和字号继承使用相同的父节点。行背景覆盖列间距和短行的空余区域。
+
+单元格 CSS 内边距覆盖表格的 `cellpadding`。支持一至四个值的简写、独立四边、整数百分比和从左到右的逻辑方向属性。百分比在实际列宽确定后解析。空间不足时按比例压缩左右内边距，给文字保留空间。浮动图片的外边距复用相同的逻辑方向解析。
+
+HTML 高度和 CSS `height`、`min-height`、`max-height` 共同决定表格、行、单元格预留的高度。上限仅约束预留空间，内容仍可撑开行。单元格保留内容原始底边用于计算垂直对齐，跨行约束在最后覆盖的行结算。未处理百分比高度及纵向书写方向。
+
+WebView 临时汇编和宿主排版、像素测试通过。桌面新增行组场景，待集中回归。
+
+## 623. WebView 行高和块级文字布局
+
+对照原版 `css_line_height`、`lh_lead` 和 `line_close`，支持 normal、无单位倍数、em、百分比、px 和 pt。绝对行高上限 200 像素，倍数上限 5，压缩量最多 3 像素。相对值在选定实际字体后计算。每行取各段附加行距的最大值，扣除行内图片和控件已占用的空间，再在文字上下分摊。自动换行只结算留在本行的字形，空行按当前样式换行。折叠空格沿用原文的字号、颜色、链接和行高。
+
+保留 20 字节字形记录，排版期间借用前景色的高字节保存行高，行结束时清除。图片和表单控件随附加行距调整位置。文字选择、查找和复制使用排版后的坐标。
+
+区分引用块、定义列表、术语与说明项。引用块默认缩进 48 像素，说明项 40 像素。相邻术语和说明项可省略结束标签。段落、标题、预格式化文本、引用块、普通内容块及列表共用四边间距处理，支持非负整数、px、百分比和从左到右的逻辑方向声明。段落、标题和预格式化文本默认上下各留 19 像素。退出嵌套块时恢复父级左右边界。尚未实现相邻块外边距折叠、负边距和通用块级宽度计算。
+
+WebView 临时汇编、宿主排版与文字交互测试通过。桌面引用块、行距及定义列表场景待集中回归。
+
+## 624. WebView 普通块宽度、绘制和相邻外边距
+
+参照原版浏览器 `layout_block`、`box_extra` 和 `collapse_margin`，普通块支持 HTML 宽度、CSS 的 width、min-width、max-width、box-sizing，以及左右自动外边距。百分比以父级内容区宽度为基准，默认宽度之外另加内边距和边框。border-box 将两者算在指定宽度内。最小宽度优先于上限，并受可用空间约束。
+
+普通块和表格共用按文档顺序排列的绘制记录。块在开始时登记背景与四边，结束时根据实际内容和预留高度结算底边。单元格内的块与文字共同参与垂直对齐。隐式闭合、截断页面和未闭合单元格也会结算尚未绘完的块。绘制记录仍以每页 8192 个为限。
+
+相邻垂直外边距同号取绝对值较大者，异号相加。父块上下无边框和内边距时，首尾子块可与父级外边距合并。支持最大 2000 像素的负垂直外边距，页面顶部限制为零。暂未支持负水平外边距、负百分比、浮动普通块和完整的空块外边距折叠。
+
+WebView 临时汇编、宿主排版、像素和文字交互测试通过。桌面新增居中块场景，留待集中回归。
+
+## 625. WebView 浮动块与浮动表格
+
+对照原版浏览器 `float_width`、`flt_place` 和 `flow_children`，普通内容块支持左右浮动。没有显式宽度时，预扫描统计最长未换行文本，计入字号、空白、换行、指定宽度的图片，跳过脚本与隐藏内容。文字、图片和块共享左右占用范围。宽度不足时移到最近一个浮动结束的位置重新计算。嵌套浮动使用独立的占用记录，内部清除浮动不影响父级，外框高度包含内部浮动。
+
+表格支持 HTML 的 `align=left/right` 和 CSS 的 `float`，样式可以取消 HTML 的浮动提示。列宽确定后整体移动表格边框、背景与各列坐标。表格结束后，后续内容可在表格旁继续排版。浮动状态按样式层级保存，每层最多同时容纳 32 个浮动项，满载时先清除本层再继续。布局堆为 64 层预留 25 KiB。
+
+临时汇编和宿主排版、绘制、文字交互测试通过。桌面场景待集中回归。未指定宽度的复杂块仍按行内内容预估，尚未完整计入内部嵌套块的独立宽度和多栏排版。
+
+## 626. USB 2.0 集线器首次上电与重连
+
+xHCI 枚举独立供电的 USB 2.0 集线器时，先读取每个可寻址端口的状态。已经供电的端口跳过上电请求。当前过流或过流变化会锁定该端口，直到集线器重新接入，避免后续轮询再次上电。共享开关的初始化流程保持原样。
+
+下游端口断开或报告当前过流时取消该端口排队中的重连。集线器移除或探测超时后，释放对应的重连请求，防止新集线器复用旧索引。其他集线器的排队请求保留。
+
+扩展了 `--hub-power-only` 故障注入。QEMU 运行和 NEC8 实机验证待完成。此改动仅涉及下游集线器，根端口直连鼠标走另一条路径。
+
+## 627. xHCI 根端口等待已有复位完成
+
+固件交接、热插拔或第一次复位超时后，端口的 PR 或 WPR 可能仍然有效。原先两次读到忙状态就会耗尽枚举机会，而连接位一直为 1 时桌面不会再发现这台设备。
+
+现在把仍有电、已连接且没有过流标记的忙端口重新排到桌面枚举队列，至少 100 ms 后再次查看。等待期间不写新的复位命令，也不占用其他端口的枚举机会。每个控制器用 256 位记录哪些端口已进入最后一次尝试，避免等待刷新重试次数。断开或换设备时清理旧状态。
+
+`--root-busy-only` 夹具已在临时目录汇编通过。QEMU 输入验证和 NEC8 实机复测待集中执行。复位一直不结束的设备仍无法使用。
+
+## 628. USB 鼠标独立侧键和滚轮报告
+
+对照 32 位 `drivers/usb/usbhid/mouse.inc`，支持没有 X/Y 坐标的独立 Mouse 应用集合。接收器能将侧键或滚轮放在另一个报告 ID 或单独的 Report 接口。多个来源同时按住同一侧键时，最后一个来源松开才发布释放。若 Boot 鼠标只有辅助字段能通过报告解析，则保留 Boot 坐标输入。
+
+Consumer Control 集合中的相对 AC Pan 也能驱动横向滚轮，允许和音量键、鼠标共享同一份报告。绝对 AC Pan 不产生滚动。已重新生成内核使用的 `hid-pointer-core.inc`。
+
+宿主 HID 解码用例通过，`--pointer-receiver-only` 测试内核在临时目录汇编通过，待集中进行 QEMU 输入回归和真机验证。
+
+## 629. 鼠标混合坐标与大位移加速计算
+
+原版 USBHID 的 X、Y 轴独立判断相对或绝对模式。64 位版现在也能接收绝对 X 配相对 Y，以及相反的组合。支持同一报告和不同报告 ID。绝对轴按当前显示区域映射，相对轴使用现有速度、灵敏度和边缘环绕设置。同包更新只提交一次按键变化。
+
+非默认速度下，较大的相对值曾使加速公式中的平方和移位溢出。现在使用 128 位乘积，先做除法再右移，超过所有配置的限幅阈值时直接按原符号返回 1023 像素。
+
+宿主 HID 解码测试通过。临时 x86-64 程序将汇编加速函数与 128 位整数参考计算逐项比较，覆盖速度和灵敏度各 0 到 64、正负方向和 15 个位移边界，共 126750 项通过。编号平板夹具新增混合轴和环绕检查，桌面回归待执行。
+
+## 630. 窗口扩展鼠标按键与 WebView 历史导航
+
+原版 `kernel/trunk/hid/mousedrv.inc` 在 `BTN_DOWN` 中保留扩展按键。64 位版此前只在全局快照里提供完整按键掩码，应用可能漏掉两次轮询之间的点击。现在从 USB HID 或 PS/2 Explorer 收到第 4 至 32 键的变化后，窗口管理器按采样位置投递到指针下的客户区，不改变前台焦点。同一包的左、中、右键仍走原有 `SYS_POLL` 路径。
+
+- `SYS_WAIT_EVENT` 的 `EVENT_EXT_BUTTONS`（0x8000）表示队列非空。等待不会消费事件。
+- `SYS_SYSTEM` 的 `SYSTEM_POINTER_EXT`（133）每次取出一条。RAX 为发生变化的扩展键掩码，零表示空队列。RDX 为当时完整的 32 位按键状态。R8 低 32 位是客户区坐标 `x | y << 16`，高 32 位是采样时 100 Hz 计时器的低 32 位。用 `EAX & EDX` 取新按下的扩展键。
+- 每窗口保留最近 16 条。失焦、隐藏、折叠或重新定位时清空。按下后移到客户区外松开，释放事件按松开位置路由。需要跨窗口跟踪按住状态的应用仍可读 `SYSTEM_SCREEN_POINTER`。
+
+WebView 用第 4、5 键分别后退、前进，松开和同时按下两键时不导航。临时汇编和宿主按键打包检查通过，QEMU 窗口投递与历史导航待集中回归。
+
+## 631. Classic KFM 文件图标、面板滚动与 fNav 目录历史
+
+Classic KFM 采用原版 `programs/fs/kfm/images/icons.raw` 的 18 个 10×9 BGR 图标。启动时读取 `/KOLIBRIOS/UTILS/KFM/KFM.INI` 的 `<>icons_associations` 区段。目录和上级目录分别使用 0、1 号图标，缺少配置、未知扩展名和越界索引回退到普通文件图标。保留 `/PROGRAMS/KFM.BIN` 入口，新增原版目录的 KFM 入口。
+
+对照 `scroll.inc` 和 `docs/english/kfm_keys.txt`，KFM 两栏可分别拖动滚动条、点击轨道翻页。两轴滚轮滚动指针所在栏，保留原来的活动栏。数字键盘支持列表移动与 Enter，选盘菜单的 Home、PageUp 跳到首项，End、PageDown 跳到末项。F4 在目录行不再进入目录。
+
+fNav 在刷新和历史导航时优先按文件名恢复光标，原条目已消失时退回原行号。支持鼠标侧键和键盘的浏览器前进、后退键。列表滚动条与 KFM 共用滑块位置计算，保留原有鼠标中键手势。
+
+两个应用已重新生成原生汇编并在临时目录用 fasm2 汇编通过。图标配置与滚动边界的宿主用例通过，桌面截图和交互待集中回归。KFM 仍使用 64 位版现有窗口布局。
+
+## 632. Classic KFM 双栏布局、工具栏和重命名
+
+沿用原版 KFM 的 `images/buttons.raw`、6×9 字体和 10 像素列表行。两栏分别显示路径、卷、名称、类型、大小和日期。点击表头只改变对应栏的排序。工具栏支持上级目录、刷新、新建目录、复制、移动、剪切、粘贴和删除。底部 12 个功能键随 Shift、Ctrl、Alt 切换提示。
+
+客户区默认 800×440，最小 704×320。拖动窗口边缘或最大化会重排列表、滚动条和功能键，弹窗与选卷点击区域随窗口移动。保留 64 位版的 8×16 对话框和状态文字。紧凑列表支持 ASCII 和俄文字母，其他字符暂用问号占位。
+
+原版 Shift+F6 有重命名标签，64 位版实现了当前项重命名。输入首字符替换原名，长名称显示末尾。提交前复查源项大小、属性、修改时间和目标路径，只有目标明确不存在才发起带介质代次的移动。成功后刷新同目录面板并选中新名称。
+
+临时目录内完成 KFM 单应用汇编。宿主检查覆盖六种客户区尺寸、四组功能键提示、非法路径、源项变化、重名、查询失败和成功重命名。桌面交互和 FAT32 落盘检查留到集中回归，未更新系统镜像。
+
+## 633. Classic KFM 批量操作进度与中止
+
+对照原版 `programs/fs/kfm/progrbar.inc`，F5、F6、F8 确认后显示操作、当前名称和进度。先检查全部选中项的路径、源元数据、只读属性和目标重名，再分项执行。执行前复查当前项，写入携带开始操作时的介质代次。预检失败保留选择，已部分完成时刷新两栏并报告完成数。
+
+事件循环每次处理一个顶层条目，期间可以调整窗口大小或按 Esc 中止剩余工作。已完成项不会回滚。当前进度按条目计数，单个大文件和目录树仍由内核同步处理，暂时没有原版的块级进度。跨窗口剪贴板粘贴继续使用共享文件传输接口。
+
+## 634. Classic KFM 大文件分块复制与 FAT32 暂存提交
+
+F5 复制超过 16 KiB 的普通文件时，每次事件循环读取至多 16 KiB，复用目录缓冲区。进度框分别显示整批进度和当前文件已暂存的字节数。短读会继续读取，提前到达文件尾或读取预期长度后仍有数据会停止。按 Esc、介质变化或复制失败时关闭源文件并撤销当前暂存链，保留之前已完成的条目。
+
+`SYS_MUTATE` 新增 `MUTATE_COMMIT_COPY`（24）。调用方通过 6 开始只新建的 FAT32 暂存写入，用 7 追加数据，再用 24 提交。RSI 指向源路径，RDX 低 8 位为源属性，其上 32 位为 FAT 格式的修改时间。内核重新检查源文件大小、属性和修改时间，拒绝目录和同名目标。FAT32 源文件沿用原有复制逻辑保留时间和属性。暂存写入开始时就拒绝不支持该簇链格式的目标卷。
+
+此次分块处理适用于双栏间的普通文件复制。目录树、跨卷移动和剪贴板粘贴仍走原接口。内核、KFM 和原生探针均在临时目录汇编通过，宿主模拟文件服务的检查通过。实际挂载卷上的行为待集中回归。
+
+## 635. Classic KFM 跨 FAT32 卷分块移动
+
+F6 在两个 FAT32 卷之间移动超过 16 KiB 的普通文件时，按块更新字节进度。发布前按 Esc 会撤销目标暂存链并关闭源文件，已完成的其他项目保留。同卷移动仍由文件系统重命名。目录树和剪贴板粘贴尚未接入分块循环。
+
+`SYS_MUTATE` 新增 `MUTATE_COMMIT_MOVE`（25），沿用子操作 24 的源路径、大小和时间属性检查。R10 传入已读至文件尾的源描述符。内核核对卷号、目录项位置、起始簇和簇链长度。占用检查仅排除本次提交的源描述符，其他打开的描述符和已挂载映像仍会阻止移动。
+
+目标发布后，支持刷盘的设备先执行刷盘，再移除源目录项、释放源簇链。返回 0 表示完成，返回 1 表示目标已发布但刷盘或源清理失败，两种情况都消耗暂存流和源描述符。遇到 1 时 KFM 停止剩余操作，刷新两栏并提示检查源文件。负值表示未完成发布，调用方负责关闭源描述符并尝试撤销暂存流。
+
+内核、KFM 和 Ring 3 探针已在临时目录汇编通过。宿主模拟检查通过，双卷 QEMU 测试待集中回归。
+
+## 636. Classic KFM 跨窗口粘贴进度与卷查询
+
+KFM 的 Ctrl+V 和工具栏粘贴改用分项处理。先读取剪贴板快照，逐条校验名称、路径、源属性和目标冲突，全部通过后再显示确认框。确认后再检查整批，执行时复核当前项。剪贴板记录按原始长度遍历，不受面板 1024 行上限限制。Files、fNav 和 KFM 共用单条记录的检查逻辑。
+
+复制和跨 FAT32 卷移动超过 16 KiB 的普通文件时，粘贴与 F5、F6 共用暂存和进度显示。Esc、剪贴板版本变化或介质变化会停止剩余操作并撤销当前暂存链，已经发布的目标保留。只有剪切列表全部移动成功才按原版本号移除剪贴板记录。目录树仍由内核一次处理，Files 和 fNav 作为接收端时仍同步粘贴。
+
+`SYS_VOLUMES` 新增 `VOLUMES_PATH` 查询。RSI 指向路径，返回值为文件系统卷号或负错误码。使用与打开文件相同的卷前缀解析，目标文件可以尚未创建。KFM 据此决定大文件移动是否跨卷，避免盘符和设备别名指向同一卷时走复制路径。
+
+内核、原生探针及三个文件管理器均在临时目录汇编通过。宿主剪贴板和 KFM 批处理用例通过，QEMU 交互和落盘检查留到集中回归。
+
+## 637. FAT32 目录树分步复制
+
+KFM 的 F5 和剪贴板复制目录时，内核保留遍历栈、当前文件簇、目录输出缓冲和目标簇链分配记录。每次调用按目录项和扇区消耗预算，文件数据在簇边界暂停。KFM 显示已暂存的文件字节数，按 Esc 可取消当前目录。只有整棵树复制完成后才发布目标目录项。检查大文件簇链、分配单个簇和取消时释放簇链仍是同步操作。
+
+`SYS_MUTATE` 子操作 26 开始复制，27 继续，28 中止。开始与继续返回正数表示未完成，减一即累计文件字节数，返回零表示已发布，负值表示错误。当前全系统允许一个未完成的分步目录复制，仅发起任务可以继续或取消。普通文件和原有同步目录接口仍可使用。
+
+若两次调用之间源盘或目标盘发生写入，或介质代次变化，继续操作时放弃暂存结果。同一磁盘其他分区的写入也会触发保护。退出任务时自动清理。目标介质已拔出时仅释放内存，避免把旧簇号写到替换盘。目录复制期间拒绝卸载涉及的临时盘和映像盘，并阻止关机。非 FAT32 源目录继续使用原有读取路径，目录树移动和删除仍为同步操作。
+
+内核、KFM 和 Ring 3 探针已在临时目录汇编通过。宿主模拟检查通过，实际 FAT32 目录发布、取消和簇回收待集中回归。
+
+## 638. FAT32 目录树分步移动与删除
+
+KFM 的 F6 和剪贴板剪切在跨 FAT32 卷移动目录时分步暂存，F8 分步检查待删除的目录树。按 Esc 可在提交前取消，当前源目录保留，移动时撤销尚未发布的目标。之前已经完成的其他项目保留。同卷移动继续直接重命名。
+
+`SYS_MUTATE` 子操作 29 开始跨卷移动，30 开始删除，沿用 27 继续和 28 取消。暂停时保存源目录的短名及长名位置、遍历栈、分配记录和源簇位图。提交前再次核对各任务的文件描述符，检查起始簇以及目录项所在的簇，覆盖遍历暂停后才打开的文件和空文件。
+
+跨卷移动先发布目标，在支持刷盘的设备上执行刷盘，再移除源目录并释放原簇链。返回 −14 表示目标已发布但刷盘或源清理失败，−15 表示删除时目录已移除但空间回收失败。KFM 停止后续操作并刷新两栏。提交及最终回收仍同步执行。分步复制、移动和删除共用一个任务槽。
+
+内核、KFM 及双卷探针已在临时目录汇编通过，宿主模拟检查通过。实际卷上的中止、占用保护和空间回收尚待集中回归。
+
+## 639. 每个进程独立保存目录任务
+
+分步复制、跨卷移动和删除现在每个进程可以挂起一个任务。同一进程内的线程共用这个任务。内核在两次系统调用之间保存目标路径、遍历栈、分配记录和进度，进程退出时撤销未发布的目标。临时盘卸载、SD 卡移除和关机检查也会遍历各进程的任务。
+
+两个进程可以从同一源盘向不同目标盘交替复制。内核按底层介质检查读写冲突，镜像卷也计入镜像文件所在的盘。存在写冲突时，开始操作返回 `TREE_WAIT`（−16），KFM 显示等待提示，每 5 个时钟节拍重试，按 Esc 可取消等待。各次文件系统调用仍串行执行。普通写入或介质变化仍可能使挂起的遍历失效。
+
+内核、KFM 和原生探针已单独汇编通过，宿主模拟用例通过。父子进程交替复制和退出回收待 QEMU 集中回归。
+
+## 640. Classic KFM 大目录浏览与分批统计
+
+每栏最多列出 32,768 项，包含返回上级的条目。每条目录记录占 24 字节，名称按实际 UTF-8 长度存放在按需申请的 64 KiB 内存块里。两栏各自持有名称，重载时复用空闲块并归还堆末端的空闲空间。内存不足时保留已读部分并显示提示。点击列标题或按 Ctrl+F3 至 Ctrl+F6 更换排序时光标跟随选中项，Ctrl+R 按原名重新定位，返回上级目录时选中刚离开的文件夹。
+
+Alt+Enter 对光标项或标记项分批统计文件数、文件夹数和字节数。每轮最多执行 16 步，期间可按 Esc 取消。最多保留 8 个目录句柄，进入更深的目录时释放较早的句柄，返回时重新打开并跳过已处理的条目。路径过长或读取失败时提示结果不完整。统计期间若其他进程改变目录顺序，结果可能有偏差。
+
+KFM 已单独汇编通过。宿主检查覆盖两栏各 12,000 项、空间不足、光标定位和 24 层目录统计。实际桌面上的响应及显示效果待集中回归。
+
+## 641. Classic KFM 单项复制和移动的目标名称
+
+对照原版 `programs/fs/kfm/copy.inc`，未标记时 F5 和 F6 预填光标项的名称，目标目录仍取另一栏。直接按 Enter 保留原名，输入新名称可在复制或移动时改名。已有标记时沿用批量确认，即使只标记了一项也保留原名。提交前独立保存目标名称，普通文件、大文件分块传输和目录遍历都使用同一目标路径，遇到重名仍拒绝覆盖。
+
+新建、重命名和单项目标名称共用编辑框。支持鼠标定位、方向键、Home、End、Ctrl+A、退格、Delete 和确认或取消按钮。移动和删除按 UTF-8 字符边界处理，键盘新输入仍限可打印 ASCII。文件打开沿用系统关联，原版 `tran_ini.inc` 已停用旧的 KFM.INI 程序关联解析。
+
+KFM 单独汇编与宿主检查通过。已扩展 QEMU 用例，实际点击和 FAT32 落盘待集中回归。
+
+## 642. 带布局信息的 Unicode 读键和文件名输入
+
+`SYS_SYSTEM` 子操作 134（`SYSTEM_READ_KEY_TEXT`）与 `SYS_READ_KEY` 消费同一队列，RAX 返回 Unicode 码点，RDX 保留 Set 1 扫描码。两者均为零表示队列空。原接口继续返回单字节值。物理键盘和屏幕键盘在入队时记录布局，切换布局后仍按入队时的布局解释字符。西欧特殊槽位映射尚待逐键确认。
+
+Classic KFM 将输入编码为 UTF-8。名称编辑框内 Ctrl+C、Ctrl+X 复制或剪切整个名称，Ctrl+V 从剪贴板快照读取文本后替换选中的名称或插入光标位置。支持 UTF-8、CP866、CP1251 和 KOI8-R。读取失败、非法 UTF-8、含路径分隔符或超长时保留原内容。浏览时这些快捷键仍用于文件操作。列表保留原版小字形，缺少的拉丁和西里尔字母尝试从原版 Unicode 字库缩小显示。该字库不含汉字，中文名称可粘贴和编辑，缺字显示问号。
+
+内核、KFM、TinyPad 和键盘探针已分别汇编通过。KFM 宿主检查通过。物理输入队列、剪贴板编码转换和桌面显示待集中回归。
+
+## 643. Files 与 Classic KFM 的中日韩双列字形
+
+原版 `charUni.mt` 没有汉字。保留现有拉丁和西里尔字形，另从 [GNU Unifont 16.0.04](https://unifoundry.com/pub/unifont/unifont-16.0.04/font-builds/) 提取 U+3000 至 U+9FFF 共 28,672 个码位。桌面清单包含 896 KiB 的 `/FONTS/CJK16.RAW` 和 [版权及 SIL OFL 1.1 授权](../user/charsets/fonts/CJK16.TXT)。常规构建使用仓库内的数据，无需联网。
+
+两个程序各自保留进程内缓存，首次绘制范围内的字符时读取字库。标准文本使用 16×16 点阵，Classic KFM 紧凑列表缩为 12×9。名称编辑、鼠标定位和裁剪都按双列宽度处理。字库缺失或尺寸不符时用问号占位。覆盖基本汉字、扩展 A 和假名，未覆盖扩展 B 等补充平面，也未新增中文输入法。
+
+两个应用已单独汇编，宿主编辑用例与字库转换核对通过。QEMU 双字形像素和中文长文件名改名用例待集中回归。
+
+## 644. Files 与 Classic KFM 共用 UTF-8 单行编辑器
+
+Files 的新建、复制、移动、另存为、程序参数和打开方式路径输入接入 Unicode 读键。F2 和 F5 对单个项目预填并选中原名，标记多项时仍输入目标目录。文件操作接受完整路径，另存为沿用当前目录下单个文件名的校验。键入的分隔符保留到提交时校验，避免遗漏斜杠后保存到错误名称。确认覆盖和确认删除时不允许编辑。
+
+两套文件管理器共用 [edit-line.h](../user/common/edit-line.h)。Shift 配合左右方向键、Home 或 End 选择部分文字，Ctrl+A 全选，Ctrl+C 和 Ctrl+X 操作选区，无选区时操作整行。Ctrl+V 使用文本快照替换选区或在光标处插入，拒绝超长、多行或无效文本。鼠标定位、裁剪和选区背景按显示列计算，文件长度和光标偏移按 UTF-8 字节计算。浏览状态下的文件剪贴板操作保持不变。
+
+Files 和 KFM 已分别汇编通过，两个宿主模型通过地址与未定义行为检查。已补充原生桌面用例，等集中回归验证另存为、跨对话框粘贴和实际磁盘结果。
+
+## 645. fNav 大目录浏览与 Unicode 文件名编辑
+
+fNav 按每批 16 项读取 UTF-8 目录，单目录上限从 2,048 提高到 32,768。与 Classic KFM 共用 [文件名存储](../user/common/dir-names.h)，按需分配 64 KiB 块。成功切换后将新列表的文件名移到堆前部，释放尾部空块。读取失败或连首项都无法存放时保留原列表和历史位置。已读取部分项目后达到容量或内存限制时，状态栏提示列表不完整。
+
+地址栏、新建和改名框使用共用的 UTF-8 编辑器，支持选区、剪贴板和鼠标定位。列表与输入框按双列显示中文字形。浏览时按首字符循环跳转，Shift 反向查找，支持部分拉丁和西里尔字母大小写折叠。
+
+fNav 与 KFM 已单独汇编。两套宿主模型通过地址和未定义行为检查。已添加中文改名和粘贴原名新建文件的桌面用例，待统一更新镜像后验证。
+
+## 646. fNav 与 Classic KFM 共用分步文件任务
+
+将 KFM 的剪贴板预检、文件分块写入、目录树操作和取消清理提取到 [file-batch.h](../user/common/file-batch.h)。两套界面分别提供当前目录、源项检查与列表刷新。fNav 在粘贴和删除时显示进度，允许按 Esc 或点击 Cancel。正常复制按 16 KiB 分块处理大文件，目录树按内核支持的步骤推进。等待磁盘时降低轮询频率。介质变化和退出时释放当前任务占用的临时写入与描述符。取消保留已完成的项目，不回滚整个批次。不支持分步遍历的文件系统仍调用原有同步操作。
+
+fNav 删除前检查全部选中项，执行时再检查当前项的大小、属性和修改时间。宿主模型验证后续项目失效时零写入、目录等待与取消、分块复制取消和重试。fNav 和 KFM 已单独汇编，两套宿主模型通过地址与未定义行为检查。桌面用例已修正大文件测试数据与排序预期，并增加嵌套目录复制和删除，待集中回归。
+
+## 647. Files 的单项、多选和剪贴板文件任务
+
+Files 接入与 Classic KFM、fNav 相同的 [分步文件任务](../user/common/file-batch.h)。F2 移动或改名、F5 复制、Delete 删除以及 Ctrl+V 粘贴均经事件循环推进。单项操作保留指定目标名称的能力，同卷改名由文件系统处理大小写。多选操作复用目录归并排序结束后空出的索引数组，保留原始目录快照，直至取出失败项名称并刷新页面。
+
+进度页显示正在处理的文件、完成项数和已处理的数据量。Esc 或点击 Cancel 会取消当前任务，保留已经提交的项目。切换介质时先释放流和目录任务，再释放已标记的目录快照。粘贴确认前后均检查剪贴板版本和源文件元数据。小文件、同卷改名及不支持分步遍历的文件系统仍可能在单次系统调用内完成，取消在步骤之间生效。
+
+三个文件管理器已单独汇编通过。Files 批处理、Files 编辑、KFM 批处理和 fNav 宿主用例通过地址及未定义行为检查。已补充单项跨块复制、目标冲突与删除非空目录的桌面用例，未更新镜像，待集中回归。
+
+## 648. WebView 正文的双列中文字形
+
+WebView 在进程堆尾部为各标签页共用的 16×16 字形预留 896 KiB，首次绘制 U+3000 至 U+9FFF 时才读取 `/FONTS/CJK16.RAW`。普通字号使用 16×16 位图，紧凑字号合并相邻行列为 12×9，较大字号再按页面倍数放大。缺少字库时显示双列方框。正文记录仍按单个 Unicode 码位保存，搜索和复制直接使用原文。
+
+排版和 HTML 表格的宽度计算按双列推进。在允许换行的位置，汉字前后均可断行。链接点击范围和半格选择边界跟随实际宽度。此改动针对 HTML、纯文本及 DOCX 的页面正文，浏览器地址栏和表单输入框仍使用原有字宽规则。未实现完整的中文标点避头尾规则。
+
+WebView、Files、Classic KFM 和 fNav 均已单独汇编通过。WebView 两套宿主检查通过，覆盖字形方向、混合字号、换行、选择和表格测量。已添加正文逐像素检查与链接右半侧点击的桌面用例，待集中回归。
+
+## 649. WebView 地址栏、查找和表单的 Unicode 编辑
+
+WebView 通过 `SYSTEM_READ_KEY_TEXT` 读取当前键盘布局的字符。地址栏、页内查找和表单使用 [field-text.inc](../user/webview/field-text.inc) 处理多字节输入。键入和粘贴共用 [line-insert.inc](../user/common/line-insert.inc) 的容量检查与插入逻辑。空间不足时保留原文、光标和全选状态。
+
+标签标题和输入框使用正文相同的中文字库。显示时按列裁剪，保留完整的 UTF-8 字符。地址栏首次点击全选，再次点击可定位到字符边界。查找和表单的点击、光标及选区也按显示列定位。密码字段只绘制每个字符对应的一个星号。支持从剪贴板粘贴中文，键盘直接输入范围仍取决于系统布局，本次未增加中文输入法。
+
+WebView、Run、DL 和 HTTPGet 已单独汇编。宿主测试验证多字节插入、容量不足、裁剪、点击边界和密码掩码。页面复制到地址栏、查找和表单的桌面用例已补充，待集中回归。
+
+## 650. WebView 五个标签页与已加载文档恢复
+
+参照 [32 位标签管理](https://git.kolibrios.org/KolibriOS/cmm_apps/src/commit/d8a5b5d16d0b94a5c8103af1b562bc676172b529/browser/tabs.h)，[tabs.inc](../user/webview/tabs.inc) 支持五个标签，按数量调整宽度，满额隐藏新增按钮。新标签自动选中地址，关闭最后一个标签时保留该页。主文档传输期间暂不切换到其他已有标签。
+
+每个标签独立保存正文。除原有缓冲区外，进程启动时另分配四块各 352 KiB 加 8 字节的空间。关闭标签时只移动元数据，回收对应正文缓冲区。切回已完成页面时恢复路径、编码和滚动位置，按当前字体重新排版。Ctrl+U 复制当前正文和手动编码设置，F5 仍可重新请求。
+
+历史列表切回时重新生成。表单编辑、查找和选区不保留，外部样式与图片可能重新请求。WebView 单独汇编及宿主标签测试通过。禁止缓存的网页切换、查看源码与刷新请求次数已加入桌面脚本，待集中回归。
+
+## 651. WebView 图片菜单与下载管理器联动
+
+对照原版 WebView 的 EventShowImageMenu，右键单独显示的外部图片可打开或复制地址，网络图片还可保存。使用实际选中的 srcset 或延迟加载地址。选中文字和带链接图片沿用各自的菜单，内嵌 data 图片没有独立地址，暂不提供该菜单。
+
+本地图片与排版共用路径解析，交给 KIV 打开。远程图片由 DL 重新下载，`-es` 仅保存，`-ei` 保存后调用 KIV。两种模式都跳过自动解压和按扩展名启动应用。HTTPS 仍依赖代理。
+
+宿主测试覆盖普通图片和链接图片的点击边界。桌面脚本增加 srcset 地址复制、菜单键盘导航和图片下载时跳过 ZIP 解压的检查，待集中回归。
+
+## 652. WebView 表单标签与外部控件
+
+参照原版 `engine/form.h` 的 `form_label_target` 和 `form_owner`，[form-associations.inc](../user/webview/form-associations.inc) 在页面解析后绑定表单及控件。支持 `label for`、包裹控件的标签和表单外的 `form="id"` 引用。先解码 HTML 实体再逐字节比较 ID，区分大小写。外部控件按文档顺序参与提交和重置。
+
+标签记录文字范围，点击时按最终排版的字形坐标判定。标签里的链接保留导航行为。每页最多记录 64 个标签、32 个表单节点和 32 个控件，关联键最多 255 字节。尚未补齐原版对表格内非规范表单嵌套的推断。
+
+宿主 `check-http-proxy.py` 验证前向和后向引用、同名不同大小写、实体、隐藏字段、无效目标、跨表单隔离及提交顺序。桌面 `FIELDS.HTM` 增加两种标签的复选框点击场景，待集中回归。
+
+## 653. WebView 表格内的表单归属
+
+对照 32 位 `engine/form.h` 的 `form_owner`，补充表格内不规范标记的处理。表单直接位于表格结构下、结束标签提前出现时，后续同表控件仍可关联到该表单。外层表单和显式指定的有效归属优先。单元格内的表单到该格结束时失效，表格外的控件不会沿用表内归属。宿主用例核对提前关闭、缺失结束标签以及外层表单跨表格提交的 GET 参数。
+
+## 654. WebView 折叠内容
+
+[disclosure.inc](../user/webview/disclosure.inc) 参照原版 `details_is_open` 和 `details_toggle` 支持 details、summary 和 open。点击摘要文字可展开或收起内容，内部链接保留导航行为。折叠区域的表单控件保留值和提交顺序。重新排版和切回标签时按源文档位置恢复展开状态，刷新后恢复页面默认值。切换标签仍会重置表单编辑值。
+
+最多处理 16 层嵌套，每个标签页保存 64 个偏离默认值的状态。可点击的摘要与表单标签共用 64 条文字范围记录。尚未验证复杂表格的预排版宽度和非规范嵌套与原版完全一致。
+
+WebView 单独汇编、HTTP 与排版宿主测试通过。桌面脚本新增 `FOLD.HTM`，覆盖展开、输入、再次折叠、切换标签与刷新，待集中回归。
+
+## 655. ACPI 电池与交流适配器的只读方法
+
+[平台电池驱动](../kernel/drivers/platform/acpi-battery.c) 在启动时把受支持的 AML 表达式转换为有序的整数运算。采样时读取已验证的 ACPI NVS 字段，支持位掩码、移位、加减乘除、取余、比较、逻辑运算、Local0 到 Local7、条件返回和方法内的临时状态包。BI 和 APM 继续使用原有的 56 字节记录。
+
+驱动在原有 48 KiB 注册区内最多保存 192 个运算节点。解析失败时回收该方法的节点，表达式嵌套和语句数有上限。运行时每次查询使用独立的临时区，只计算所需的适配器与当前电池，不在位时跳过电池参数。除零或不支持的求值返回未知值。未接入 EC 端口、任意固件写操作或通用 AML 解释器。
+
+宿主测试已验证动态电源切换、在位变化、数值换算、错误隔离及跨 SSDT 采样。使用工作区 fasm2 汇编并运行生成的 [x86-64 代码](../kernel/drivers/platform/acpi-battery-core.inc)，校验全部 14 个返回字段。CI 增加 battery-native，QEMU 的第二个电池夹具改用临时变量换算容量，待集中回归。
+
+## 656. ACPI 私有嵌入式控制器电池字段
+
+[ACPI 电池解析器](../kernel/drivers/platform/acpi-battery.c) 识别 PNP0C09 设备及 EmbeddedControl 地址空间。仅绑定单个已启用、无需全局锁、静态资源明确声明数据端口 0x62 和控制端口 0x66 的控制器。支持嵌套电池直接引用、已解析控制器的完整路径和父级路径引用。可跨后续 SSDT 使用已保存的字段，无需保留原始固件指针。lsmod 显示 ACPI EC 代表已匹配资源，不能据此判断硬件读数是否正常。
+
+[端口驱动](../kernel/drivers/platform/acpi-ec.inc) 与 [读事务](../kernel/drivers/platform/acpi-ec-read.inc) 分开实现。读事务按 [ACPI 的 RD_EC 定义](https://uefi.org/sites/default/files/resources/ACPI_1.pdf#page=201) 发送 0x80 和字节地址，等输出就绪后读取数据。驱动串行化端口访问，使用 TSC 和轮询次数限制等待时间。事务发出后遇到超时，当前启动周期内停止发送后续命令，避免把迟到的数据当成下一次回复。每次系统调用最多读取 32 个不同的 EC 地址，重复引用使用同一次采样的值。
+
+宿主 C 和原生 x86-64 模拟端口检查通过，完整内核单独汇编通过。驱动清单的 QEMU 用例已增加 EC 资源声明，待集中回归。共享接口、动态资源、主动查询事件、控制器写入以及先于控制器定义的跨设备引用尚未支持。实体 EC 未验证。
+
+## 657. ACPI 电池跨表前向引用
+
+[启动表收集代码](../kernel/drivers/platform/acpi-battery-tables.inc) 将已校验的 DSDT 和最多 32 张 SSDT 的 AML 起止地址暂存在启动栈。驱动先定位私有 EC，再解析对应作用域内的地址区域和字段，最后按原始表顺序注册电池和适配器。没有可用 EC 时跳过中间两步。启动后采样只使用已保存的字段与运算。
+
+电池、控制器设备、OperationRegion 和 Field 可以分散在不同的表中，支持重新打开控制器作用域。控制器资源方法可以返回设备内的命名缓冲区。区域偏移和长度可引用已声明的整数常量及短别名链，物理地址仍须通过 NVS 范围检查。重复的控制器、重名 EC 区域或字段，以及重新声明控制器锁和端口归属的作用域都会使 EC 绑定失效。最多记录 8 个 EC 区域和 64 个字段。
+
+宿主检查覆盖四张表的全部 24 种排列。原生 x86-64 夹具使用内核表收集和解析代码，覆盖控制器晚于电池、缺少 DSDT、超出 SSDT 上限。表查找与端口均由夹具模拟，未覆盖完整固件启动。仍未支持依赖运行期硬件状态选择端口的资源方法。
+
+## 658. ACPI 表与中断控制器查看器 ACPINFO
+
+对照 32 位 `drivers/devman/acpinfo` 的 `print_rsdt` 和 `print_madt`，新增原生 [ACPINFO](../user/acpinfo/acpinfo.asm)。在“运行”中输入 `acpinfo`，方向键、Page Up、Page Down、Home 和 End 浏览记录。F5 重新读取启动快照，F2 保存到 `/ACPI.LOG`。原版由驱动写入 `/sys/drivers/acpi.log`，当前使用应用手动导出，便于直接从 FAT32 根目录取回。查看器和 PCIDEV 共享窗口、翻页及分批写文件逻辑。
+
+[平台驱动](../kernel/drivers/platform/acpi-info.inc) 在启动时收集 RSDP、校验通过的 XSDT 或 RSDT 及其直接引用的表头。第一张有效 MADT 另解析本地 APIC、I/O APIC、IRQ 覆盖、NMI、SAPIC、平台中断和 x2APIC。保留固件表物理地址，跳过未知中断子类型，遇到长度错误时停止解析该表并显示提示。仍受当前 ACPI 低 4 GiB 映射限制。
+
+只读系统调用 [SYSTEM_ACPI_SNAPSHOT](../user/common/acpi-info.inc) 使用操作号 135。RSI 传目标缓冲区，RDX 传字节容量，两者为零时查询记录数量。每条 48 字节，最多 2048 条，超过上限时最后一条显示截断提示。应用不能通过此接口读取任意物理内存。
+
+完整内核、ACPINFO、PCIDEV 单独汇编通过。宿主测试执行原生采集与报告格式化代码，验证合成表、损坏记录、容量和地址覆盖。QEMU 中的窗口操作与 FAT32 导出待集中回归。
+
+## 659. PCI 设备资源和桥接窗口
+
+对照原版 `drivers/devman/pci/probe.c`，新增[只读资源解析](../kernel/drivers/bus/pci-resources.inc)。[SYSTEM_PCI_RESOURCES](../user/common/pci.inc) 使用操作号 136，沿用 PCI 枚举的游标和访问开关。每个功能返回最多 8 条 24 字节记录，首条包含数量、设备 ID、命令字、IRQ 线和引脚。普通设备和 PCI 桥另列已分配的 BAR、扩展 ROM，桥还列出总线编号、I/O、内存和可预取窗口的首尾地址。不会向已运行的设备写入探测值，因而不提供 BAR 容量。IRQ 字段来自配置空间，未解析 ACPI 路由。
+
+PCIDEV 用 F3 切换视图，F5 重扫，F2 分别保存到 `/PCI.TXT` 和 `/PCIRES.TXT`。两种视图复用同一块内存，资源列表空间不足时按完整设备截断并提示。内核、PCIDEV、ACPINFO 临时汇编及宿主资源解析用例通过，QEMU 窗口和导出检查已补，待集中回归。
+
+## 660. PCI 能力链与中断模式
+
+对照原版 `drivers/devman/pci/pci.c` 的 `pci_find_capability`，将[标准能力链遍历](../kernel/drivers/bus/pci-capabilities.inc)提取到总线层，供网卡 D0 唤醒、VirtIO 传输层和设备查看器共用。支持普通设备、PCI 桥及 CardBus 的表头位置，用位图拦截循环指针。保留相同能力 ID 的不同条目，便于按类型查找 VirtIO 通知区。
+
+新增 `SYSTEM_PCI_DETAILS` 操作号 137，在设备资源后追加最多 48 条能力记录。操作号 136 保留原缓冲区大小。[PCIDEV](../user/pcidev/capabilities.inc) 的 F3 视图及 `/PCIRES.TXT` 现在列出电源状态、子系统 ID、MSI 配置向量数与上限、MSI-X 表和挂起位图所在 BAR 及偏移、PCIe 当前与最大链路速率和宽度。仅查看配置，未启用消息中断或分配向量，未遍历 PCIe 扩展能力链。
+
+内核和查看器临时汇编通过。宿主测试覆盖完整 56 行批次、循环链、配置空间末端、网卡唤醒以及 VirtIO 多条厂商能力、64 位 BAR 和通知区校验。QEMU 检查已扩展，待集中回归。
+
+## 661. PCIe 扩展能力与 ECAM 资源报告
+
+对照 32 位 `drivers/devman/pci/pci.c` 的 `pci_find_ext_capability`，新增[扩展能力遍历和按 ID 查找](../kernel/drivers/bus/pci-extended.inc)。通过 ACPI MCFG 声明的段 0 映射访问单个设备的 4 KiB 配置页。遍历从 `0x100` 开始，用位图检测循环，保留未知 ID 和版本。操作号 138 的 `SYSTEM_PCI_EXT_CAPS` 沿用 PCI 访问开关，RDX 提供 BDF，RSI 指向最多 960 条 24 字节记录的缓冲区，返回实际条数或错误码。
+
+PCIDEV 对声明支持 PCIe 的设备追加扩展记录。F3 视图及 `/PCIRES.TXT` 展示 AER 错误状态、设备序列号、ACS、ATS、ARI 下一功能号、SR-IOV 虚拟功能配置和首个可调 BAR 的当前容量。固件未提供 ECAM 时保留原有列表。报告可能包含硬件序列号，公开分享前请检查。当前只读取配置，不改动错误状态、不启用虚拟功能、不调整 BAR。
+
+内核、PCIDEV、ACPINFO 和 Setup 探针独立汇编通过。宿主测试使用合成 MCFG 和模拟映射执行实际查找、配置读写、系统调用处理与文本格式化，覆盖映射复用和切换、循环链、末端截断及容量上限。QEMU 双根端口和权限检查已扩展，待集中回归。
+
+## 662. PCI 总线拓扑与稀疏 ARI 功能枚举
+
+对照 32 位 `drivers/devman/pci/probe.c` 的 `pci_scan_slot` 和 `next_ari_fn`，新增[总线拓扑扫描](../kernel/drivers/bus/pci-topology.inc)。运行内核在核心自检后、设备驱动初始化前建立段 0 的 BDF 位图和直接上级桥索引。公共枚举器按位图查找候选项，返回前复读设备 ID，已移除的功能会跳过。用户态从 BDF 0 发起枚举时重建索引，PCIDEV 按 F5 即可重新扫描。
+
+对固件已开启 ARI 转发的 PCIe 根端口和下行端口，沿扩展能力中的下一功能号查找 0 到 255 之间的稀疏功能。缺少 ECAM、链条倒退或目标不存在时，仅对相应总线补查其余编号。普通总线仍遵守传统多功能位。用桥的次级总线号确认直接上级，多个桥声明同一总线时不猜测归属。PCIDEV 的资源视图和 `/PCIRES.TXT` 通过 `via` 显示上级桥，`ARI fn` 显示完整功能号。当前不主动修改端口转发设置，新增设备仍需重扫，未实现热插拔后的自动驱动绑定。
+
+内核、PCIDEV 和 ACPINFO 临时汇编通过。宿主定向测试验证跨编号空洞、功能 255、末尾 BDF、多级桥、重复总线声明、拔除和回退路径。合成场景复用索引遍历九个功能只读取九次设备 ID，未测量真机启动耗时。QEMU 的桥接存储和上级桥报告检查待集中回归。
+
+## 663. ACPI PCI INTx 中断路由
+
+对照原版 `drivers/devman/pci_irq.c` 的 `acpi_pci_irq_lookup` 和 `pci/pci.c` 的引脚换算，新增[静态路由解析](../kernel/drivers/platform/acpi-pci-routing.h)和[平台查询接口](../kernel/drivers/platform/acpi-pci-routing.inc)。核心自检后收集 MADT、DSDT 和 SSDT，与电池、EC 共用一次 AML 名字空间扫描。按段 0 的根桥、起始总线号和下级设备 `_ADR` 找到最近的 `_PRT`。没有匹配项时逐级换算 INT 引脚，ARI 总线按槽号 0 计算。
+
+支持直接 GSI、零参数方法直接返回的静态包、命名包和 PNP0C0F 链接设备。链接仅接受索引 0、单个已分配 IRQ 或 Extended IRQ 的静态 `_CRS`。传统 IRQ 会核对 MADT 覆盖。无法求值的下级表、冲突项或不明桥归属不推断路由。名字空间深度上限 12，最多保留 256 个相关节点和 1024 条路由。未实现动态 AML 方法、链接重分配、CardBus 特例及 I/O APIC 编程。
+
+资源接口 136、137 在功能记录的保留字段返回有效标记和 16 位 GSI。PCIDEV 的 F3 视图及 `/PCIRES.TXT` 显示解析出的 INT 引脚和 GSI，未解析时保留原有 IRQ 线和引脚。该记录描述 INTx 布线，不代表设备当前使用 INTx。MSI/MSI-X 状态见独立能力行。
+
+完整内核、PCIDEV 和 ACPINFO 临时汇编通过。宿主执行实际生成的 x86-64 代码，验证跨表链接、两级桥、ARI、下级表优先、IRQ 覆盖、冲突和无效表，原电池、EC 和 PCI 资源定向测试通过。镜像、QEMU 与真机验证待集中进行。
+
+## 664. Realtek 网卡 PCI INTx 唤醒
+
+参考原版 `drivers/ethernet/RTL8139.asm`、`RTL8169.asm` 和 `drivers/devman/pci_irq.c`，新增[平台 INTx 路由](../kernel/drivers/platform/pci-intx.inc)及[Realtek 中断收发](../kernel/drivers/net/pci-irq.inc)。RTL8139、RTL8139C+、RTL8169、RTL8168 和 RTL810x 绑定成功后尝试开启收发完成与错误中断。使用 BSP 向量 `0x2d`，中断入口屏蔽对应线路再由公共分发器发送 EOI。桌面循环确认中断来源、清除已观察到的状态、处理 DMA 队列，最后重新开启线路。保留定时轮询以检查载波和处理剩余数据包。
+
+首版只服务一块网卡，要求直接 ACPI 路由、低电平触发、GSI 至少为 16、MADT 中基址为 0 的已映射 I/O APIC 覆盖该引脚、目标重定向项已屏蔽且无待处理请求。MSI 或 MSI-X 已启用、链接设备间接路由、无法核实控制器或寄存器回读失败时保留轮询。中断来源不符时恢复原有屏蔽项并退回轮询，未实现多个设备共享线路的处理器链。
+
+PCIDEV 的 F3 视图和资源报告中，`armed` 表示网卡已绑定该路由，`seen` 表示已发生中断。内核、PCIDEV、ACPINFO 独立汇编通过。模拟寄存器测试覆盖路由准备、屏蔽与重新开启、处理期间新事件、未认领中断和失败回退。宿主 ACPI、PCI 报告用例通过。未启动 QEMU 或真机验证实际中断交付和收发。
+
+## 665. Intel 和 Realtek 网卡单向量 MSI
+
+对照原版 `drivers/ethernet/i8254x.asm` 的 ICR、IMS、IMC 操作和 `drivers/include/uapi/linux/pci_regs.h` 的消息布局，实现[单向量 MSI](../kernel/drivers/platform/pci-msi.inc)。网卡事件保持屏蔽时保存旧配置，将消息投递到 BSP 的 `0x2e` 向量。支持 32 位和 64 位消息地址及按向量屏蔽，逐项读回后才启用。已由固件启用的 MSI 或 MSI-X 不接管。配置失败时先关闭消息，再恢复地址、数据和原屏蔽位。
+
+[网卡中断入口](../kernel/drivers/net/pci-irq.inc)由 Intel 82542、8254x 铜缆和光纤、82574L、当前已匹配的 I218 以及上一节的 Realtek 驱动共用。MSI 不可用时尝试 INTx，配置条件不满足时继续轮询。中断只记录待处理状态并由公共分发器发送 EOI。桌面循环读取 Intel 的 ICR 或写回 Realtek 的 ISR 后处理队列。82576 的扩展中断路径仍待实现，继续使用原有轮询。没有新增主机网卡 PCI ID，也没有启用 MSI-X。
+
+PCIDEV 在 MSI 能力行标记 `armed` 或 `seen`。内核、PCIDEV 和 ACPINFO 临时汇编通过。模拟寄存器用例覆盖消息地址宽度、屏蔽位、读回失败回滚、Intel 收发与链路事件、Realtek 回退和报告状态。已扩展 QEMU 82574L 场景，在双向流量后核对同一 BDF 的 MSI 交付标记，尚未启动镜像验证。
+
+## 666. Intel 82576 的 MSI-X
+
+[平台驱动](../kernel/drivers/platform/pci-msix.inc)保存并配置三个消息表项。[82576 驱动](../kernel/drivers/net/i82576-irq.inc)对照 QEMU 的 [BAR3 布局](https://raw.githubusercontent.com/qemu/qemu/master/hw/net/igb.c)和[中断映射](https://raw.githubusercontent.com/qemu/qemu/master/hw/net/igb_core.c)，分别将队列 0 的接收、发送和链路事件送到 BSP 的 0x30–0x32。中断入口记录事件，网络循环确认 EICR。要求表位于 BAR3 起点、PBA 偏移 0x2000。配置失败时恢复后尝试 MSI、INTx 或轮询。暂未分配多队列或跨核分发。
+
+PCIDEV 的 F3 页面和导出报告显示向量状态。宿主机模拟寄存器与报告检查通过。CI 已加入 igb 双向流量后的向量交付检查，尚待 QEMU 和实机验证。
+
+## 667. MOS3DE 贴图演示
+
+[原生应用](../user/mos3de)从原版提取 24 个顶点、3600 项正弦表和 64×64 贴图，保留定点旋转和投影，扫描线按客户区裁剪。通过 `/KOLIBRIOS/3D/MOS3DE` 启动，窗口内上下移动指针改变缩放，Esc 退出。宿主机执行 `python3 -B user/mos3de/check.py` 对比资源并以 ASan 和 UBSan 检查 360 个角度和 7 档缩放，需相邻的原版源码目录。应用已单独汇编，桌面交互待验证。
+
+## 668. futex 等待队列
+
+对照原版 `posix/futex.inc`，将[等待和唤醒](../kernel/app/futex.inc)改为队尾入队、从队头查找同一地址。私有等待按进程隔离，共享等待按映射地址跨进程匹配。超时、退出、解除映射时清理等待节点，系统调用 ABI 保持不变。新增 Ring 3 用例让线程以槽号逆序入队，检查唤醒顺序。内核及探针已单独汇编，等待整机回归。
+
+## 669. UnRTF 正文 Unicode 转换
+
+沿用 [GNU UnRTF 的解析树和输出模块](../user/unrtf/PORTING.md)，处理组内的 `\ucN`、带符号的 `\uN` 和 UTF-16 代理对。文本及 VT 输出 UTF-8，HTML、WPML 使用数字字符引用。PostScript 支持 ISO Latin-1，LaTeX 支持常用重音与标点，无法表示时保留回退文本。宿主检查包含 7 项原版输出哈希和 6 项 Unicode 用例。尚未用外部 WPML 阅读器验证。
+
+## 670. 3DTCUB10 原版汇编移植
+
+[3DTCUB10](../user/3dtcub10)保留原版 x87 旋转、面朝向判定和定点三角形扫描，复用 128×128 贴图与 6×9 字体。窗口为 800×600，按键退出。宿主机执行 512 帧原生代码，检查范围和贴图明暗变化。两个演示共用一次桌面回归会话，尚未在 QEMU 运行。
+
+## 671. 线程优先级与 TINFO
+
+原版 51.3、51.4 对应原生系统调用 10 的子号 39、40。RSI 传入存活线程的 TID，-1 指当前线程。设置时 RDX 传 0–255，返回旧值。BSP 和 AP 在选择就绪线程时使用倒计数，0 和 1 每轮均可运行，N 大于 1 时每 N 次候选机会选中一次。此值不代表固定 CPU 百分比。
+
+线程快照沿用 120 字节布局，在偏移 116 返回优先级。TINFO 在右上角显示该值。探针覆盖范围校验、PID 与 TID 区分、阻塞线程和恢复后的读回，实际多核调度效果待 QEMU 验证。
+
+## 672. 命名共享内存
+
+[原生进程接口](../user/common/shared-memory.inc)新增 41、42，对应原版 68.22、68.23。名称区分大小写，长 1–31 字节。打开时可选独占创建、缺失时创建及写权限。创建者可写，其他进程仅在创建者授权后才能申请写映射。重复打开沿用当前进程映射。关闭按名称操作，最后一个映射关闭后释放页面。保留整数键接口及 1 MiB 限制。解除映射时一并取消对应的私有 futex 等待。双进程探针已编译，运行结果待集中回归。
+
+## 673. 原版菜单文件和 TFTPC 文本传输
+
+[MENU](../user/menu) 支持 `/SYS/@MENU` 与 `menu`，默认加载 `/SETTINGS/MENU.DAT`，也能指定菜单文件。复用原版英文菜单、图标、CP866 字体和按钮尺寸。宿主检查覆盖 15 页、115 项菜单定义及异常输入。当前子菜单在同一窗口的第二栏显示，尚缺原版浮动子窗口和失焦关闭。条目数量不代表相应应用均已移植。
+
+[TFTPC](../user/tftpc) 通过 F6 或按钮在 Octet 和 NetASCII 之间切换。保持 Octet 为默认值，文本模式跨包保留 CR 状态和待发送字节。宿主机执行 374 组往返和两个非法 CR 用例，网络交互待集中回归。
+
+## 674. EHCI 高速存储
+
+参照原版 `drivers/usb/ehci.asm` 移植 [EHCI 主机驱动](../kernel/drivers/usb/ehci.inc)，接入固件交接、控制器复位、根端口枚举和异步 QH/qTD。控制与批量传输共用独立 DMA 页，停止调度后才复用描述符。与 xHCI 共享配置描述符校验、接口查找和 SCSI BOT 命令处理。现阶段支持一个启动时直连的高速存储设备及其多个 LUN。尚缺多设备并行、周期调度、集线器分离事务及 OHCI、UHCI 配套驱动。
+
+QEMU 首次验证发现读取端口使能状态时使用了字节访问。改用 32 位 PORTSC 访问后，已从 `/usbhd0/1/usbtest.txt` 读到指定内容。定向用例还验证了只读盘拒绝写入、同端口换盘、读取新盘独有内容和写文件。关机后用独立 FAT32 模型核对持久化数据。参见 [QEMU EHCI 端口实现](https://raw.githubusercontent.com/qemu/qemu/master/hw/usb/hcd-ehci.c)和[定向检查](TESTING.md#ehci-高速存储)。实体控制器尚待验证。
+
+## 675. EHCI 多端口和热插拔
+
+[EHCI 主机驱动](../kernel/drivers/usb/ehci.inc)按 HCSPARAMS 报告的端口数扫描，使用一基端口号分配 USB 地址。每个端口独立维护 BOT 状态、端点切换位和复位期限。端口同时接入时可分别消抖，复位和分配地址依次完成。单个连接变化只撤销本端口的逻辑单元。EHCI 与 xHCI 共用的磁盘表按两类控制器容量计算。
+
+在 QEMU 的 1、4 号端口分别验证开机双盘和空控制器启动后同时插入双盘。两种场景均通过读写隔离、只读保护、换盘和 FAT32 落盘核对。仍只启用一个 EHCI 主机，异步队列串行传输，尚不支持经外部集线器枚举。
+
+## 676. 原版 60 号线程 IPC
+
+[原生接口](../user/common/process.inc)在系统调用 10 中增加接收区注册 43 和发送 44。每线程可注册一块私有堆页中的 25–4096 字节，记录包括 64 位发送方 TID、长度和负载。队列锁保护追加和消费，释放内存或线程退出时清除注册。同一页不能同时由两个线程认领。事件掩码扩为 32 位以容纳 `EVENT_IPC`，保留原有进程和线程邮箱。
+
+双核 QEMU 通过 [TINFO 线程探针](../tests/stage2-desktop/thread-info-probe.asm)，覆盖线程优先级、队列等待、新旧消息共存、线程退出和槽位复用。独立双进程探针待集中回归。
+
+## 677. MENU 级联与 KFar 双栏文件管理器
+
+[MENU](../user/menu)通过单个异形窗口展示最多四栏级联，菜单外的透明区域允许点击穿透。支持失焦关闭、外部点击和 Esc 逐层返回。由于窗口按进程分配，各栏共享一个窗口和焦点。
+
+[KFar](../user/kfar)复用现有 KFM 文件操作，移植双栏、批量选择掩码、排序、复制移动、目录操作和 F3 文本及十六进制查看。F4 暂用 TinyPad，仍缺原内置编辑器、归档插件、F12 多屏以及创建和访问时间排序。桌面目录生成器、菜单和 MyKey 快捷键导入已改指 KFAR。QEMU 使用临时桌面盘验证桌面图标、MENU 逐层启动和 F10 退出。宿主用例覆盖菜单命中区域、键盘事件及文件管理器控件。
+
+## 678. UHCI 直连全速 USB 存储
+
+[UHCI](../kernel/drivers/usb/uhci.inc) 参照原版 `drivers/usb/uhci.asm` 接入 PCI I/O、固件接管、复位、帧列表和根端口轮询。[传输代码](../kernel/drivers/usb/uhci-transfer.inc)构造深度优先 TD 链，按端点包长拆分请求，处理短包、STALL 和数据切换位。[直连设备枚举](../kernel/drivers/usb/usb12-bot.inc)由 UHCI 与 EHCI 共用，通过已有 BOT 和 SCSI 代码发布磁盘。
+
+QEMU 的 PIIX3 UHCI 与 EHCI 各通过开机双盘和同时热插拔两个场景，检查写保护、换盘、另一块盘持续可用和持久化。本阶段先接入单主机直连全速存储，后续多控制器和集线器支持见第 685、689 节。
+
+## 679. 长目录记录与 KFar 内置编辑器
+
+[长目录记录](../user/common/dirent.inc)保持 1024 字节。在 1016、1020、1022 处分别返回创建日期时间、访问日期和创建时间百分秒字段。FAT32、EXT、exFAT、NTFS 和 XFS 在目录批读时填充可用数据，不可用时返回零。32 字节和 256 字节记录维持原布局。FAT32、ext4 和 exFAT 探针已补断言并汇编，等待集中回归。
+
+[KFar](../user/kfar/PORTING.md) 增加 Ctrl+F8、Ctrl+F9 排序，F4 打开内置 UTF-8 编辑器，F2 保存，Shift+F2 另存，F7 搜索。编辑限制为 512 KiB。保存前比较原始数据并检查介质代次，外部修改检测与写入仍有时间差。QEMU 编辑带中文及 CRLF 的文件后，通过宿主 FAT32 解析器确认保存内容。归档插件、F12 多屏和高级搜索设置仍待移植。
+
+## 680. MTDBG 离线映像查看
+
+[原生 MTDBG](../user/mtdbg) 移植原版表达式解析、GNU map 符号和命令历史，支持装载、重读、十六进制查看、常用 x86-64 指令显示和进程列表。无法识别的指令显示为 db 字节。桌面开发菜单和 MENU.DAT 均接入该程序。QEMU 已打开 KFar 原生文件并核对基址。当前内核缺少完整的跨进程调试接口，实时断点和单步尚未实现。
+
+## 681. OHCI 和跨控制器混挂
+
+[OHCI 驱动](../kernel/drivers/usb/ohci.inc)沿用原版 `drivers/usb/ohci.asm` 的寄存器定义，接入固件交接、根端口供电和复位、HCCA 完成队列及控制和批量传输。设备枚举复用 UHCI 与 EHCI 的直连端口逻辑。QEMU 已验证开机双盘和同时热插拔，集线器和多控制器支持见第 689、691 节。周期调度和 Boot 键盘见第 695 节。
+
+四类主机混挂发现启动盘占用一个卷位后，第四块 USB 盘无法挂载。物理卷槽现与块层对齐为六个，临时卷索引改为 6–15，镜像卷从 16 起。Files、KFM 系列和系统监视器同步更新。磁盘信息调用保持 144 字节，单个回复最多描述四个分区。[混挂用例](../tests/stage2-desktop/check-usb-hosts.py)和系统监视器的 FAT32、EXT、exFAT 容量用例已通过。
+
+## 682. 按路径读取和按索引列目录
+
+原版 70.0、70.1 对应原生 SYS_MUTATE 的 31 和 32。RSI 为路径，RDX 为目的缓冲区，R9 为 64 位字节偏移或首条可见记录索引，R10 为请求字节数或记录数。RAX 返回 0 表示完整，1 表示短读，负数表示错误。RDX 返回实收数量。目录接口另用 R9 返回总条数，请求零条可仅查总数。每条记录沿用 1024 字节长目录格式。
+
+临时描述符随调用释放，不占公开文件槽。四核 QEMU 原生探针已通过。目录时间探针改用独立缓冲区，避免覆盖后续大文件持久化测试的输入。
+
+## 683. KFM2、KFar ZIP 与 STR_DOUBLE
+
+[KFM2](../user/kfm2) 复用原版 Eolite 设备图与图标映射，使用原生 KFM 的卷选择和文件操作。左上角图标、桌面文件管理器菜单、MENU.DAT 和 MyKey 导入均指向独立入口。Eolite 仍打开单栏 Files。QEMU 已验证桌面启动和 Tab 切换双栏。
+
+[KFar](../user/kfar) 用 Enter 浏览 ZIP，Insert 多选，F5 向另一栏提取。复用 Unz 的 DEFLATE、CRC 和路径校验。已在 QEMU 提取后从 FAT32 读回核对。当前最多 2048 项，文件大小和偏移限 32 位，尚不支持加密、修改压缩包或 7z。
+
+[STR_DOUBLE](../user/str_double) 通过 `/SYS/DEVELOP/STR_DOUBLE` 启动。复用原版 x87 压缩 BCD 转换，支持十进制转单精度、双精度以及单精度位模式反向转换。宿主检查已覆盖负零、无穷、NaN 和越界输入。
+
+## 684. 原版 68.29 环形内存
+
+[双映射实现](../kernel/app/ring-memory.inc)通过原生进程调用 10 的 45、46 子号分配和释放。RSI 给出页对齐容量 N 或原始基址，分配返回的连续 2N 字节由同一组 N 字节物理页映射两次。每进程当前可同时保留七个环，每环最多 64 MiB，读写且不可执行。内存统计仅计一次，分配失败、主动释放和进程退出都回收页。四核 QEMU 验证跨边界读写、内核拷贝、旧映射失效和同址重建。
+
+## 685. UHCI 多控制器
+
+[UHCI](../kernel/drivers/usb/uhci.inc) 按 PCI 顺序枚举，跳过重复的 I/O BAR。每个控制器维护自己的帧表、QH、TD、数据缓冲和端口复位状态。上限为八个主机共享十六个直连端口，文件系统仍有六个物理卷槽。QEMU 两个 PIIX3 控制器分别接 1 号端口，在地址相同的情况下通过了开机、同时热插拔、换盘和写入隔离检查。集线器支持见第 689 节。Boot 键盘见第 695 节。
+
+## 686. SynergyC 与输入会话
+
+[SynergyC](../user/synergyc) 通过 Network → Synergy 启动。按原版协议处理握手、屏幕几何、进入和离开、指针、滚轮和键盘。使用 16 KiB 双映射接收环，处理 TCP 分片和跨末尾报文，无需搬移未消费的数据。默认服务器地址为空，需本机点击启用。仅支持明文 Synergy 1.x，限可信网络，不同步剪贴板。
+
+[系统调用 13.139](../user/common/input-session.inc) 由前台任务取得独占会话。远端键盘、按钮与物理设备分别记账。用户按本机 Esc 或所有者退出时，内核撤销会话并释放远端持有的键和按钮。QEMU 本地模拟服务器验证了主动连接、跨环消息头、远端点击、按键和物理 Esc 中断。
+
+## 687. Eolite 单栏文件管理器
+
+[Eolite 5.34](../user/eolite) 复用原版工具栏、侧栏背景、动作资源、调色板及 KFM2 的图标和文件操作。支持路径输入、文件预选、历史导航、设备列表、右键菜单和批量打开。桌面图标、MENU.DAT 和 MyKey 导入均已接入。原有 Files 保留在 System → File Managers → Files。QEMU 已检查单栏选择、KFM2 双栏切换、KFar 启动以及新版 Files 入口。后台操作见第 694 节。
+
+## 688. 进程私有内存块
+
+原版 68.11、12、13、20 对应的功能接入原生 SYS_PROCESS 的 47～50 子功能。每个进程可用 34 MiB 独立空间，按页分配。调整大小时优先原地扩展，空间不足则搬移，失败保留原块。释放时清理关联的 IPC 与 futex，进程退出时回收。原有连续堆接口仍可使用。
+
+## 689. UHCI 和 OHCI 下游集线器
+
+[USB 1.1 集线器](../kernel/drivers/usb/usb1-hub.inc) 参照原版 hub.inc 处理端口供电、消抖、复位和断开。每个控制器独占自己的地址零枚举流程。两种控制器共享 16 个下游端口记录，最多串联五层集线器。下游支持全速 BOT 存储和 Boot 键盘。QEMU 已验证两级集线器开机双盘、只读保护、换盘与持久化。热拔内层集线器时，OHCI 可能先对消失的设备发起传输。超时后暂停控制和批量调度，确认帧号前进且完成队列安全后再回收描述符。两种控制器都已通过分支移除、相邻盘读取和新盘重接测试。
+
+## 690. Eolite 设置和字体
+
+Eolite 读取 APP.INI 中的窗口位置、大小和默认目录，按 SYSTEM.INI 和系统配色绘制 Tahoma 字体。按 F10 打开设置，空格切换大图标、隔行底色、粗体或设备名称，左右键调整字号和行高。Enter 保存，Esc 取消。保存前重新读取共享配置，保留其他应用的段落。QEMU 已验证默认浅色主题下保存和重新启动，深色配色仅通过宿主测试。
+
+## 691. 多块 EHCI 和 OHCI 控制器
+
+[PCI 扫描](../kernel/drivers/usb/usb12-pci.inc) 按功能号检查 BAR，跳过重复映射。空控制器保留热插拔能力。EHCI 和 OHCI 各允许八个控制器、各共享 32 个根端口记录。每个控制器有自己的寄存器映射、DMA 页、队列、地址零复位锁和故障状态。块层仍有六个物理介质槽。
+
+QEMU 分别用两块 EHCI、两块 OHCI 检查开机和运行时接入，两块盘都使用各自总线的地址 1。换掉第一块盘后，第二块盘的数据仍能读取。Shell 的 `lsmod` 统计工作中的 EHCI、OHCI、UHCI，存储按设备计数，集线器单列。尚未做实体板卡验证。
+
+## 692. 整文件加载与 KPCK
+
+`SYS_PROCESS` 子功能 51 对应原版 68.27、68.28 的整文件加载。RSI 指向 UTF-8 路径，RAX 返回私有块基址，RDX 返回有效字节数，调用者用 `PROCESS_BLOCK_FREE` 释放。空文件也返回可释放的块。失败时 RAX 为负，RDX 为零。
+
+[内核解包](../kernel/app/kpck.inc) 复用 KPack 的 LZMA 解码代码，支持方法 1、65、129 及相对跳转还原。压缩源和解压结果在处理过程中必须同时放入 34 MiB 私有块区。
+
+## 693. Personal 配色表
+
+在运行框输入 `personal`。原生 [Color Table](../user/personal) 从原版汇编提取名称和 DTP 字段顺序，按四页显示 48 个颜色值。左右键或箭头按钮翻页，点击一行复制十六进制颜色值。QEMU 已核对页序、默认皮肤颜色和剪贴板读回。
+
+## 694. Eolite 后台文件操作
+
+[后台进程](../user/eolite/worker.h) 用 `-v0` 复制、`-v1` 移动，`-d` 仅处理已确认的删除列表。执行前检查剪贴板代次及源文件状态，支持分块传输、取消和父窗口刷新。文件同名时可替换、跳过或取消，并可在本次操作中记住选择。按 R 替换、S 跳过、Esc 取消、空格记住选择。同名目录可合并，保留跳过的文件和只读目标。移动完成后只删除已经移空的源目录。同卷操作会检查 FAT 长短名，防止将目录复制到自身。
+
+## 695. UHCI 和 OHCI 键盘
+
+[USB 1.x 键盘](../kernel/drivers/usb/usb1-keyboard.inc) 匹配 HID Boot Keyboard 接口，使用 1、2、4、8、16、32 毫秒六级周期调度。UHCI 在控制和批量队列之前挂接中断队列。OHCI 从 HCCA 的 DoneHead 同时回收键盘与存储传输，校验描述符地址和链长。锁定键灯通过 SET_REPORT 更新。
+
+键盘与 xHCI 共享按键、修饰键和重复状态。拔出设备时释放其持有的键。QEMU 关闭 i8042 后验证直连、经集线器热插拔、同总线磁盘读写与多键盘事件。低速传输标志已接入，实体低速键盘尚待验证。后续的键盘报告描述符解析见第 698 节。
+
+## 696. 按线程 ID 终止与进程热键
+
+原版 18.18 对应原生 `PROCESS_THREAD_TERMINATE`。按线程生命周期内的 TID 终止工作线程，清理 futex 与 IPC，旧 TID 不影响复用的槽位。目标为其他进程的主线程时请求进程关闭，本进程主线程不能通过此接口终止。
+
+原版 66.4 和 66.5 对应 `PROCESS_HOTKEY_REGISTER` 和 `PROCESS_HOTKEY_UNREGISTER`。按 Set 1 扫描码和左右 Alt、Ctrl、Shift 匹配按下与释放事件，失去焦点后仍可用 EVENT_KEY 等待。系统最多注册 256 项，每个进程保留最近 120 条事件。参数和返回值见 [process.inc](../user/common/process.inc)。
+
+## 697. NumCalc、Copy2 和 KFar
+
+- 运行 `numcalc` 后，每次单独按下 NumLock 都会打开计算器。常驻进程通过命名共享区避免重复启动。
+- 运行 `copy2` 打开原版双路径复制窗口，支持粘贴路径、同名覆盖确认和取消。
+- KFar 在普通目录或 ZIP 面板中按 Alt 加字母或数字开始快速定位，继续输入可匹配最长 64 个字符。Ctrl+Enter 查找下一项，Ctrl+Shift+Enter 查找上一项，Esc 退出。Ctrl+Shift 同时会触发系统键盘布局切换。
+
+## 698. USB 1.x 键盘和媒体键报告
+
+[UHCI 和 OHCI](../kernel/drivers/usb/usb1-hid.inc) 复用 xHCI 的 HID 报告描述符解析、按键状态和媒体键映射。每个键盘接口独立保存布局、数据切换位和重复状态，支持带报告 ID 的输入、键盘灯输出和多键无冲。全速端点可接收 1 到 64 字节，低速上限为 8 字节。普通键盘保留 Boot 协议，拒绝 Boot 的设备可使用已经验证的默认报告布局。传输出错时只清理本接口持有的键。
+
+QEMU 验证普通键盘和同总线存储。扩展用例在测试内核中模拟报告描述符和按键数据，验证短包、八键同时按下、媒体键及丢失释放事件后的恢复。尚未用实体键盘或多接口接收器验证。
+
+## 699. 自定义线程栈和窗口控制
+
+原版 51.1 的自定义线程栈接入 [PROCESS_THREAD_CREATE_IDENTIFIED](../user/common/process.inc)。原生 10.55 返回生命周期 TID 和线程槽号。调用者可用私有内存块指定栈和初始 RSP，线程存活时不能释放、调整或复用该块，也不能将其注册为 IPC 接收区。退出后由调用者负责释放。原有 10.2 仍可创建使用内置栈的线程。
+
+[窗口控制](../user/common/screen.inc) 接受 PID 或存活的 TID，同进程的所有线程共用一个窗口。新增取消激活、查询焦点 PID 和主 TID、最小化当前或全部窗口。批量最小化返回实际变更数量，保留面板及以 @ 开头的驻留程序。
+
+## 700. SkinSel 和 TinyPad
+
+- 在运行框输入 `skinsel` 随机切换当前会话皮肤。优先读取 `/SETTINGS/SKINSEL.DAT`，也可以传入列表路径。默认附带 Default、Grey、Opus Blue、Opus D，原版列表另五项未找到对应资源。切换不改启动配置。
+- TinyPad 按原版编辑器规则为 ASM、INC、MAC 文档着色，支持横向滚动、缩放和选区。默认色适配深色背景，可在 `TINYPAD.INI` 的 `[colors]` 中用十进制 R,G,B 覆盖。
+
+## 701. 多页 IPC 接收队列
+
+原版 60 对应的 [原生 IPC](../user/common/process.inc) 延用 10.43 注册和 10.44 发送接口。接收区从单页扩展到 25 至 65536 字节，起点须按 8 字节对齐，可位于私有数据段、堆或私有内存块。消息头和内容均可跨页。注册时检查活跃栈和其他队列的重叠，失败保留原队列。移除或搬移其中任一页会注销队列。
+
+## 702. UHCI 和 OHCI 指针输入
+
+两种控制器通过周期队列读取相对指针和绝对定位板。沿用原版 USBHID 按设备保存输入状态的做法，复用 64 位 HID 报告解析器、坐标换算和滚轮处理。Boot 鼠标的报告缺少完整 X/Y 时回退到三字节协议。断开设备或恢复传输时清理该端点的状态，保留其他设备仍按住的按钮。lsmod 按指针接口计数。
+
+## 703. EXIF 查看器
+
+运行 `exif` 选择 JPEG，或运行 `exif /a.jpg` 直接打开。Files 可按 F8 选择 EXIF，Eolite 和 KFM2 可按 Alt+I。普通回车仍由 KIV 打开图片。修复 Eolite 右键菜单无响应和两款文件管理器 Ctrl+Enter 跳过打开方式的问题。数字键 1 至 4 切页。复用原版 viev_exif 的工具栏和八组共 775 个标签，支持 GPS、厂商备注、内嵌缩略图和原文件另存。厂商私有格式已用 Nikon 样例验证，其他机型的目录布局仍需实测。
+
+## 704. KFar 查看器查找
+
+选中文件按 F3 打开，F7 查找文本，Shift+F7 继续查找。查找框内 F2 切换大小写匹配，F3 切换整词。忽略大小写覆盖 ASCII 和俄文字母。查看器沿用原版前缀匹配算法，分批处理，每次最多 32 KiB，允许取消。文本和十六进制视图都能高亮命中位置。
+
+## 705. 线程信号
+
+原版 68.14 的等待信号接入 [线程信号队列](../kernel/app/signals.inc)。10.56 按 TID 发送，10.57 支持轮询、限时和永久等待。每线程按发送顺序暂存 16 条 24 字节记录。保留原版清零优先级字节的行为，在 RDX 单独返回发送者生命周期 TID，0 表示内核。只要队列尚有记录，`SYS_WAIT_EVENT` 就能观察到 `EVENT_SIGNAL`。复制失败时保留队首。
+
+## 706. 串口枚举与 Terminal
+
+`SYSTEM_SERIAL` 的新操作 `SERIAL_ENUMERATE` 沿用原版 sp_enum 的 88 字节记录，包含 COM 编号、占用标志、驱动名和描述。RSI 指向输出，RDX 设置字节容量，为零时仅查询数量。RAX 返回在线总数，RDX 返回完整写入的条数。枚举涵盖诊断口、板载串口和两台 xHCI 上的 FTDI 与 CDC-ACM。Terminal 按 F2 打开串口设置，F5 刷新设备列表。打开时再次检查设备状态。
+
+## 707. 原版 IPC 示例与 C 接口
+
+运行 `ipc` 和 `ipc right` 并排打开两个实例。按 `0004:HELLO` 的格式输入对方窗口显示的 PID 和消息，再按 Enter 发送。每条最多 20 字节，目前限可打印 ASCII，POP 移除最早一条。窗口使用主线程 TID 调用原生 IPC，保留原示例面向进程的操作方式。
+
+[原生 C 头文件](../user/common/ipc.h) 复用 framework/libIPC 的主要调用名。应用提供 `native_call`，用 `IPCInit` 初始化，`IPCSend` 发送，`IPCWaitMessage` 或 `IPCGetNextMessage` 取消息。消息副本用 `IPCFreeMessage` 释放，结束时调用 `IPCShutdown`。多接收线程需要为各自的 `IPCReceiver` 定义 `IPC_CONTEXT`。消息头含 64 位 TID 和长度。
+
+## 708. 线程异常和页故障恢复
+
+原版 68.24 和 68.25 对应 [10.58 和 10.59](../user/common/process.inc)。每个线程可指定用户态处理入口、异常向量掩码和备用栈顶。发生异常时先清除对应的启用位，再提交 40 字节的异常帧，包含原 RIP、向量、错误码、页故障地址和原 RSP。继续捕获同类异常时需要重新启用。未处理异常沿用进程退出路径。
+
+原版 `EXPT` 约定也适用于原生 64 位程序。受控访问前将标记放入 EDI、恢复地址放入 RSI，访问完成后清空 RDI。只处理用户态页故障，要求目标位于可执行的只读用户映射且不同于故障指令。有效时只改 RIP，保留普通异常掩码。无效目标交给普通处理器。
+
+## 709. HID over I²C
+
+[独立驱动](../kernel/drivers/i2chid/i2chid.inc) 对照原版 i2chid.asm 和 dwi2c.inc 实现 PCI 可见的 Intel LPSS 与 AMD FCH 固定地址探测。核对 DesignWare 签名后，按原版两轮扫描 18 个从地址和三个描述符寄存器。覆盖设备供电命令、复位、报告读取、重复帧过滤和卡住后的释放及复位。传输在桌面循环中分段执行，保存 FIFO 进度。lsmod 单列 I2C HID pointer。
+
+目前只绑定一个能给出完整 X/Y 报告的指针设备，要求固件已开启控制器。尚未实现隐藏在 ACPI 中的控制器发现、控制器休眠唤醒。多指手势见 §713。验证采用寄存器模型，尚无真机结果。
+
+## 710. KFar 编辑器和查看器
+
+编辑器与查看器共用 F7 查找词、大小写选项和整词设置，Shift+F7 续查。编辑器可查找未保存的内容。查看器按 F8 切换 CP866 和 CP1251，Shift+F8 打开编码菜单，另有 KOI8-R、UTF-8 与 UTF-16。带 BOM 的 UTF-16 自动识别字节序，其余默认按 UTF-8 打开。
+
+## 711. MeView
+
+`mv /a.bmp` 打开图片，数字键 1 至 4 分别用于编辑路径、载入、查看文件信息、设置背景。`mv \t /a.bmp` 平铺，`mv \s /a.bmp` 拉伸。支持 1、4、8、24 位 BMP 与 RLE8。最初用主窗内的三个面板，§712 改为独立窗口。`mv boot` 读取原版路径 `/SYS/BGR.BMP`，默认镜像未附带该文件。
+
+## 712. 同进程多窗口
+
+工作线程默认共享主窗口。通过 [窗口控制接口](../user/common/screen.inc) 的 `WINDOW_ATTACH` 可独占一个桌面窗口槽，分别收取键盘、指针和关闭事件。`WINDOW_DETACH` 返回共享模式，线程退出也会释放窗口。此阶段的四线程限制和共用窗口池已在第 719 节调整。
+
+`WINDOW_CHANGE` 可保留指定位置或尺寸，`WINDOW_ACTIVATE` 可按线程 ID 恢复辅助窗，`WINDOW_REQUEST_REDRAW` 可通知同进程指定窗口重绘并保持当前焦点。任务栏按窗口显示标题，点击前台窗口按钮将其最小化，再点恢复。双核测试覆盖任务栏、Alt+Tab、输入分发、窗口槽复用及工作线程异常时的进程清理。任务栏右键菜单见 §715。
+
+[MeView](../user/mv/mv.asm) 的文件、信息和壁纸窗各用一个工作线程，共享解码结果和受锁保护的画布。文件窗确认后按 2 载入。读取失败时保留上一张图片，信息窗显示上次成功解码的文件名和尺寸。
+
+## 713. 精密触摸板和 tpreload
+
+[触摸板解码器](../kernel/drivers/i2chid/touchpad.h) 从 HID 描述符定位触点报告和输入模式，按 ID 跟踪最多五个触点，处理一帧多触点及跨包的混合报告。支持单指移动、双指滚动、一至三指轻触、轻触拖动和底部按键区。手指先后抬起仍按本次手势的峰值计数。
+
+`/SETTINGS/SYSTEM.INI` 中的 `[touchpad]` 段沿用原版选项。执行 `tpreload` 重新读取该段，可在 dbgboard 查看结果。验证用宿主模型和 QEMU 模拟的 DesignWare 寄存器，尚待真机验证。
+
+## 714. 文件管理器、Slovarik 和 Planet viewer
+
+- Eolite 和 KFM2 增加 Ctrl、Shift 多选和按范围选择。KFM2 的 F5、F6、F8 和 Ctrl+V 复用 Eolite 后台任务，可选择覆盖或跳过冲突、合并目录。单项复制或移动支持指定新名称，目标目录取另一栏。
+- `slovarik` 复用原版英俄词典、音标和俄文样例，共 1665 个英语词条。默认词典来自 `/SYS/SLOVARIK.INI`，个人选择保存在 `/SETTINGS/SLOVARIK.INI`。
+- `planet_v` 沿用原版 SAS.Planet 离线缓存路径算法和 23 个书签。按 F3 选择已有缓存目录，地图数据由用户提供。初始窗口 485×325，视区随窗口调整大小。可平移、缩放、从最多五层上级瓦片补图和保存书签。
+
+## 715. 任务栏、Services 和电池仪表
+
+对照 `programs/system/taskbar/ctx_menu.asm`，右键任务按钮可以关闭、最小化和恢复对应窗口。菜单用线程 ID 校验目标，恢复后台窗口时保留原焦点。支持 Esc 和点外部取消。TASKBAR.INI 新增 `Attachment`、`RunApplButtons` 和 `ButtonBottOffset`，分别指定上下停靠、是否画出任务按钮和底部边距。面板宽度、清空桌面按钮、左右翻页按钮和九项配色也可配置。
+
+`[ApplicationsPaths]` 支持 Clock、CpuUsage、Run、End、Menu、PrnScr 和 MouseEmul。自定义菜单会收到任务栏位置和尺寸参数，直接截图快捷键会传入 `DIRECT`。
+
+`services` 恢复原版表格、主题色和行距，可用 F2 导出、F5 刷新。原生接口沿用 lsmod 的驱动名、类别和实例数，未公开原版两列内核地址。`bi` 在工作区右下角显示电池仪表，支持 Ctrl+Alt+B 隐藏和恢复，保留多电池切换和剩余时间。
+
+## 716. 处理器温度与 RAM 盘信息
+
+`cpuid` 按 4 进入 Sensors，PgUp 和 PgDn 翻页。`SYSTEM_CPU_DTS_INDEX` 按启动枚举序号请求本地 DTS，返回 APIC ID、采样状态和毫摄氏度。应用处理器通过核间中断读取自己的传感器，主处理器不阻塞等待。超线程同胞可能共用物理传感器。
+
+K10Temp 对照 `drivers/sensors/amd_nb.c` 匹配 AMD 和海光根桥，按总线枚举顺序将等价根桥分配给各节点，同一节点的 Tctl 和 CCD 使用同一组的首个根桥。分组不完整时不写 SMN 选择寄存器。温度补偿仅对 Family 17h 生效，在完整的 48 字节品牌串内查找型号，允许有厂商前缀。温度测试使用模拟读数。
+
+`rdinfo` 默认查询 `/rd/1`，也接受其他挂载路径。`SYSTEM_VOLUME_SPACE` 在 R8 增加分配单元大小，保留原有总量和空闲字节返回值。
+
+## 717. CMD 和控制台示例
+
+`cmd` 使用独立命令解析器和 Terminal，复用 Shell 的行编辑、文件操作和脚本读取代码。从 `/AUTOEXEC.CMD` 启动，输入 `/example` 执行示例。支持 `cp a+b`、`rn a+b`、`param&hello world`、`.hello` 和 `ends`。命令脚本不能嵌套。示例文本转成 UTF-8，复制源改为镜像自带的 EXAMPLE.CMD。遇到同名目标会中止脚本并保留原文件。
+
+原版 CMD 使用进程表序号和自定义 IPC 消息。原生版用 PID 操作进程，HELLO 和 PARAM 通过前台控制台通道接收输入、输出文本，在标准程序头后放置 `CMDIPC64` 标识。Terminal 的 `--exec+` 模式将 Esc 交给前台程序，用于取消 PAUSE，普通终端快捷键维持原行为。
+
+## 718. Weather
+
+Weather 复用原版 C 代码中的 JSON 解析器，随应用保存源码和许可。运行时依次查找 /SETTINGS、/KOLIBRIOS/SETTINGS、/SYS/SETTINGS 下的 WEATHER.JSON。修改设置时可以将系统配置复制到 /SETTINGS 下，已有文件解析失败时会提示错误。
+
+默认通过 Open-Meteo 查询莫斯科天气，无需令牌。使用 OpenWeather 时需显式选择 UseProxy 或 AllowInsecureHTTP，后一项会明文发送令牌。QEMU 测试使用本地模拟服务，覆盖查询、图标和手动刷新。
+
+## 719. 多线程窗口与 THREAD 示例
+
+每进程支持 16 个线程。前四个线程沿用原栈布局，额外线程按需分配 16 KiB 可写、不可执行的用户栈，并留出保护页。进程的参数区与静态数据地址保持不变。
+
+桌面在进程主窗之外另设 15 个全系统共享的辅助窗口槽。每个辅助窗保留独立输入队列、标题和光标，像素缓冲区按需分配。窗口释放后，任务栏重新排列按钮，菜单操作前校验线程 ID。
+
+在运行框输入 `thread` 启动原版 `programs/develop/examples/thread` 的原生移植。点击 CREATE NEW THREAD 会在右下方偏移 16 像素打开下一个窗口。每次启动累计最多创建 15 个子线程。先关闭主窗后仍可从工作窗继续创建，关闭最后一个窗口后进程退出。
+
+## 720. 剪贴板示例
+
+`clip_put` 写入原版 CP866 示例文本，也可删除最新一项。`clip_get` 按剪贴板快照分页显示历史记录和限长预览。两个程序保留原版的英文提示，为适应 8×16 字体略微加宽操作按钮。
+
+## 721. 私有内存块按页释放
+
+对照原版 `core/heap.inc` 的 `user_unmap`，新增 [PROCESS_BLOCK_DECOMMIT](../user/common/process.inc)，即原生系统调用 10.60。RSI 必须是私有块首地址，RDX 是字节偏移，R10 是正的字节数。沿用原版的独立舍入规则，偏移向下、长度向上取整到 4 KiB。越界和零长度请求会失败，正在充当线程栈的块返回忙。
+
+内核保留虚拟地址，归还物理页，并撤销关联的 IPC 接收区和 futex 等待。用户态再次读写或系统调用首次访问缓冲区时分配清零页。扩容搬迁仅复制已映射的页，保留中间的空洞。私有内存统计只计实际占用的页。
+
+## 722. 虚拟磁盘和 HDD Info
+
+RAW 镜像按宿主 FAT32 的物理连续区间合并读写，在碎片处拆分，保留起止簇内偏移。模拟后端记录到连续 512 簇只提交一次请求，这一计数位于镜像驱动与宿主块驱动之间。
+
+HDD Info 的 Details 页展示 40 个字段，Commands 页列出 52 组 ATA/SATA 标志，SMART 页复用原版的 46 个属性名。Control 页支持用鼠标切换硬盘、读写 IDENTIFY 和 SMART 文件，并分别记忆两类路径。实际硬盘型号对应的属性语义仍需真机验证。
+
+## 723. 窄任务栏切换窗口
+
+对照原版 TASKBAR.ASM，Alt+Tab 和 Alt+Shift+Tab 根据候选窗口的线程 ID 翻到对应页。仅在按钮超出当前页容量时显示翻页控件。最后一页清空后退到仍有窗口的页。
+
+## 724. RAM 信息和任务切换次数
+
+原版 18.20 对应 `SYSTEM_RAM_INFO`。调用者提供 72 字节缓冲区，取得九个 64 位值，包括物理总页数、空闲页数、用户态缺页次数和内核堆统计。返回值采用原版接口文档所写的总页数，原版 `sysfn_meminfo` 实际会左移 12 位返回字节数。原生系统需要字节数时可继续使用 `SYSTEM_MEMORY`。当前内核堆按地址递增分配，空闲块只有已映射区间末尾的连续空间。
+
+`SYSTEM_TASK_SWITCHES` 对应 68.0，累计主处理器与各应用处理器实际调度线程的次数。Shell 的 `free -v` 展示这些统计，`free` 沿用原有的三行摘要。
+
+## 725. 可加载驱动服务与 LoadDrv
+
+原版 68.16、17、21、30、31 的服务操作接入 [64 位服务接口](../drivers/README.md)。内核用进程生命周期内唯一的句柄标识服务，用独立请求号匹配回复。首次加载可传命令行，重复加载不重启服务。控制请求在内核中转，返回前再次验证调用者的输出缓冲区。服务退出后旧句柄失效。
+
+`loaddrv`、`drv_test` 以及原版汇编、C 和 Oberon 加法示例已移植。Oberon 示例采用汇编重写，保留原服务名 test_drv。Services 和 Shell 的 `lsmod` 同时列出已绑定硬件和已注册服务。服务运行在独立的原生进程中，不能直接操作硬件。最初只开放 /SYS/DRIVERS 下的原生服务，硬件驱动仍随内核构建。
+
+## 726. 路径编码、Notify3 和 AC’97
+
+文件接口接受原版 70/80 的路径编码标记。1 表示 CP866，2 表示 UTF-16LE，3 表示 UTF-8。标记可位于开头或首个斜杠之后，双路径操作允许混用编码。无标记时继续使用原生 UTF-8。内核将路径转为 UTF-8 后沿用 4096 字节含终止符的路径上限。
+
+`@notify -ctrl` 复用原版 `<PID>-NOTIFY` 命名共享内存与 NTCTRL 字段。`test_ctrl` 演示滚动文本、图标、标题、进度条和倒计时关闭。常规通知仍然立即返回句柄。
+
+ICH 和 nForce 的 AC’97 初始化补充链路暖复位、冷复位回退、编解码器电源就绪和信号量超时检查。SiS 7012 使用同一初始化流程，并保留专用模拟输出开关。验证范围为寄存器夹具和 QEMU 音频播放。
+
+## 727. 目录记录、串口与 MiniUnz
+
+原版 70.1 的目录读取接口对应原生 MUTATE 33。32 字节目录头后跟 304 或 560 字节 BDFE 记录，支持 CP866、UTF-16LE 和 UTF-8。原生索引跳过点目录。UTF-8 名称超过 519 字节时返回 -10，可改用现有的 1024 字节记录接口。
+
+16550 支持 scratch 寄存器探测失败后的环回检查。UART 和 FTDI 均可用 SERIAL_PURGE 只清除指定方向的队列。
+
+MiniUnz 复用 Unz 的解压和暂存写入代码，支持列出成员、指定成员、恢复目录或扁平解压、覆盖询问、传统 ZipCrypto 以及恢复修改时间。当前支持单卷、最多 2048 个成员、归档小于 4 GiB，不支持 AES。
+
+## 728. AMD Temperature 与可加载传感器服务
+
+LoadDrv 和系统操作 145 支持 /SYS/DRIVERS/ 与 /kolibrios/drivers/ 下的多级目录，拒绝空路径段及目录回退。AMD Temperature 的窗口和日志都通过原版路径 /kolibrios/drivers/sensors/k10temp.sys 调用操作 0。驱动在独立进程中把内核操作 89 的快照转换成原版 52 字节记录。节点 0 沿用空输入，其他节点使用 4 字节节点号。
+
+双核 QEMU 服务测试覆盖名称与路径加载、错误路径和卸载。温度测试通过模拟 PCI 寄存器检查了两个节点、缺失读数、临界温度、手动与自动保存及 Graph 绘图。实体传感器仍待验证。
+
+## 729. 元数据查询、Terminal 串口库和音频输出
+
+原版 70.5 对应 MUTATE 34，文件和目录返回 BDFE 前 40 字节，设备根和分区根分别报告整盘和卷的字节数，可选返回卷标。
+
+Terminal 使用 [串口公共库](../user/common/serial-port.inc) 枚举、打开、配置、读写和关闭端口。配置沿用原版 12 字节 SP_CONF，指针和调用约定改为原生 x86-64。内核操作 71 的子操作 19 返回版本 0x00010001。进程直接持有 COM 端口，退出时由内核释放。FTDI 流控仍通过专用扩展设置。
+
+HDA 优先使用线路输出，再尝试内置扬声器和其他连接 DAC 的模拟输出，耳机拔出后恢复主输出。ICH、nForce 和 SiS AC’97 按编解码器能力配置 48 kHz 前置 DAC 和耳机。当前验证覆盖 QEMU 模拟引脚、寄存器和播放采样。
+
+## 730. Files、SOUND 和两款网卡
+
+Files 的 F10 面板改用 MUTATE 34 和 35，后者对应原版 70.6。属性窗口显示字节数和创建时间。单独修改属性时保留创建时间的百分秒。双核测试覆盖保存、取消、文件占用、非法日期、跨页缓冲区及目录类型保护。
+
+[SOUND.SYS](../drivers/audio/sound.asm) 实现原版版本查询和主音量操作 6、7。按原版 Volume 的 4.79 dB 步长取最近一档，与桌面共享音量和静音状态。驱动服务测试检查了越界值、读回、错误输入及 FAT32 上的 VOLUME.DAT。播放和回调接口仍待移植到这个服务。
+
+Intel PRO/100 增加 MDI 链路检测，读取超时保留上次状态。RTL8029 增加板载内存探测、8 位 PIO 回退、PROM 解析和接收 DMA 超时。QEMU 验证了收发和桌面 Ping。断线恢复与 8 位总线使用模拟寄存器。
+
+## 731. Pasta 和 EditBox
+
+`pasta [-u http://host/path] [文件]` 预览文件或剪贴板中的文本，点击 Publish 才发送。上限为 32 KiB。沿用原版明文 HTTP 地址，测试只访问本地服务器。公用解析器在收到 1xx 临时响应后清除临时 Location，Pasta 遇到 307 不重发正文。
+
+EditBox 示例保留原版的四个输入框、标题、6×9 字体和焦点配色。支持鼠标拖选、Shift 选择、选区替换、Insert 覆写、横向滚动和数字输入限制。
+
+## 732. 串口接收事件和 RTDATA
+
+`SYS_WAIT_EVENT` 的 EVENT_SERIAL_RX 检查当前进程持有的 UART 和 USB 串口。只要接收队列仍有数据，重复等待就立即返回，等待本身不取走数据。Terminal 空闲时等待接收、键鼠输入或下一次调制解调器状态采样。仍有待发数据或正在关闭时每个时钟节拍检查一次。
+
+RTDATA 示例沿用原版 9600 8N1 和 32 字符循环显示。COM1 用于内核诊断，示例使用 COM2。应用通过原生事件接收数据，UART 端口和中断由内核管理。双核 QEMU 通过 COM2 和 FTDI COM5 测试，另有 RTDATA 键盘发送、接收回绕和零字节显示测试。
+
+## 733. 开发示例与窗口标题
+
+Example2 的 ALERT 和 Yes/No 使用附窗线程。Example3 保留 13 个菜单项的原始动作码。原版 96 像素菜单小于原生独立窗口最小宽度，两个示例都在主窗口客户区绘制下拉菜单。
+
+Template 的英语、法语和俄语版本沿用原版标题。窗口标题接口接收 UTF-8，绘制时按字符截断并复用 CP866 字库，不在字库内的字符显示问号。LogGroups 沿用原版分组与调用，原生 [DEBUGF 和 DEBUGFG](../user/common/debug-fdo.inc) 支持分组阈值、字符串和 64 位数值，单条消息上限 1024 字节，尚未支持原版所有宽度修饰。
+
+IRMan 示例 `ir` 使用 COM2 发送 I 和 R 初始化握手，按 20 行、每行 10 组显示三位十进制输入。接收到 80 时尝试启动 /SYS/CDP。测试通过 QEMU 串口对端核对握手、零字节、255 和滚屏。
+
+## 734. 原生库导出转发
+
+`forward` 对应原版 pe_forwarded_export。K64LIB03 和 K64APP01 的导入符号字段最高位表示按零起始序号导入。K64LIB03 导出入口最高位表示转发到指定导入项。加载器检查表边界，要求转发槽位于只读区，复用依赖图管理生命周期。示例在控制台或调试板输出原版两行问候。没有引入 32 位 PE 执行路径。
+
+## 735. 受控子进程和互斥锁
+
+原版 70.7 的调试启动选项对应原生进程操作 61。父进程用操作 62 暂停、恢复、分离或终止受控子进程。受控期间只在主核执行，分离后恢复多核调度。TInfo 显示挂起和卷起状态。尚未接入调试器寄存器和断点操作。
+
+原版 77.0–3 的 futex 对象对应进程操作 63–66，提供[汇编接口](../user/common/futex.inc)和 [C 互斥锁](../user/common/mutex.h)。进程最多持有 128 个对象，同一地址上的不同句柄分别排队。单核和四核测试检查了隔离、超时、撤映射和五线程竞争。
+
+## 736. 网卡队列与 MHC
+
+RTL8139 使用四个独立发送缓冲区。PCnet 恢复收发各 32 项，Intel 8254x 恢复各 64 项，发送环保留一个空槽区分空和满。驱动按需分配 DMA 内存，QEMU 已验证持续收发和队列回绕，未做实体网卡测试。
+
+MHC 0.09 直接转换原版压缩和解压主循环，保留原版 LZP 格式、根目录下 12 字符文件名和单文件 100 万字节上限。原格式不包含 CRC。独立编码器与 QEMU 输出已逐字节比对。
+
+## 737. CD 播放器和光驱控制
+
+`cdp` 和 `/SYS/CDP` 对应原版 CD player。IRMan 收到 80 后可启动播放器。`P` 播放或暂停，`S` 停止，`L` 重读，`N/B` 切换曲目，`F/R` 前后定位，`M` 切换模式，`H` 显示帮助。PgUp 和 PgDn 在曲目超过 40 条时翻页。
+
+系统操作 75 增加音轨表、按轨播放、停止、暂停和恢复。内核验证轨道号、数据标志、起始帧和引出轨，在 [ATAPI 驱动](../kernel/drivers/block/atapi-audio.inc) 内构造 MMC 命令。播放器依赖光驱支持直接播放 CD-DA，未做数字抓轨或转送到 PCM 混音器。QEMU 已验证 IDE、SATA 数据盘和模拟音轨命令，未验证实体光驱出声。
+
+## 738. 线程共享区与全局线程槽
+
+在原生系统调用 10 下增加 67、68，按调用线程记录具名共享区的打开次数。同一进程重复打开复用映射，线程退出时释放自己的引用。C 应用可使用 `user/common/shared-memory.h`。
+
+69、70 支持按 TID 或 PID 找全局应用线程槽及按槽查询，保留原有进程内索引。槽号从 1 开始，空槽状态为 9，重新分配会获得新的 TID。`tinfo s 1` 可查看第一槽。当前范围为应用线程，内核和空闲线程不参与枚举。
+
+## 739. 桌面图标管理器
+
+右键单击桌面图标并选择 Icon manager。默认 36 个快捷方式从原版英文 `icon.ini` 生成，保留以右边缘和下边缘为基准的负坐标。生成器按原生应用目录解析程序路径。Eolite、KFM2 和 KFar 各自启动对应的文件管理器。DEBUG 通过原版绝对路径启动 MTDBG，NETSURF 仍缺对应的原生浏览器。
+
+`/SYS/ICON` 支持新增、移除、移动、修改标题、程序路径、参数和图像。最多保存 64 项。按 F2 或 APPLY CHANGES 写入 `/SETTINGS/ICONS64.CFG`。系统接口 152 先验证再发布，配置损坏时回退默认布局。原版布局继续使用预合成资源，自定义布局复用原版图标和字体。
+
+## 740. 图像查看器与网卡型号覆盖
+
+GIFVIEW 支持交错、透明、多帧播放、平移和文件选择。上游树缺少其默认的 `/SYS/MEOS.GIF`，可用 F3 选文件或按回车输入路径。
+
+JPEGVIEW 复用 KIV 的原生 JPEG 解码，支持目录幻灯片、背景拉伸和平铺。独立进程可以请求解码，IPC 单条消息上限为 64 KiB。
+
+对照原版 NetConfig，14 个网卡家族中启用的 173 条 PCI 记录均有原生匹配。FORCEDETH 补齐 40 个 ID、两种 MAC 地址布局及掉线后的半双工回退。VIA Rhine 补 VT3043 的 MII 初始化和 Rhine II/III 的 EEPROM 重载等待。四款 NVIDIA 和五款 VIA 通过 QEMU 寄存器模型测试，实体网卡仍待验证。
+
+## 741. 文件改写与 HDA 初始化
+
+按原版 70.2 增加原生 `MUTATE_REWRITE_FILE`，调用方可读取实际写入量。GenFiles 使用该接口创建或截断空文件。FAT32 改写优先复用旧簇，满盘允许短写，原有原子写入接口保持不变。
+
+原版 HDA 驱动中的 94 个 PCI ID 进入初始化判断。按设备处理 TCSEL 和 DMA 一致性位，探测失败仅恢复本次修改的位。宿主寄存器测试和 QEMU ICH6、ICH9 播放验证通过，实际主板仍需验证。
+
+## 742. KolDbg 与受控子进程
+
+原版开发菜单增加 KolDbg，复用 MTDBG 的表达式、符号和指令显示逻辑。桌面生成器现在将 `/SYS/DEVELOP/MTDBG` 和 `develop/mtdbg` 解析到同一应用，36 个默认图标中 35 个已有原生程序。
+
+系统调用 10 的子功能 71 和 72 允许启动方读取自己挂起的子进程。71 返回 18 个 64 位寄存器字段，首次执行前构造与用户入口一致的值，等待期间读取保存的用户帧。72 用目标页表检查用户访问权限，每次最多读 128 字节，遇到未映射页时返回已读长度。运行中、脱离后或非父进程均不能读取。
+
+KolDbg 支持加载、暂停、继续、重新加载、脱离和终止。用 `r rip` 查看指令地址，`d rdi` 和 `u rip` 分别查看暂停进程数据和指令。尚未移植断点、单步和寄存器修改。
+
+## 743. 分区内改名、路径编码与音频回退
+
+Shell 的 `ren` 使用原生 37 号文件操作。同分区移动可使用相对于源父目录的目标路径或从源分区根起算的绝对路径。保留旧的全局路径接口。文件修改调用支持显式 CP866、UTF-16LE 和 UTF-8 编码，目录返回名称编码可单独选择。Files 创建、改名和属性操作已接入 UTF-8，独立的打开文件调用仍使用原有编码标签。
+
+HDA 命令环不可用时支持单条命令模式。只重试只读的根节点查询，遇到命令环停不下来或旧响应无法清除时报告失败。固定连线不写选择器。异常路径由寄存器模型验证。
+
+## 744. 原生路径编码与 AHCI 接管
+
+对应原版 80 号调用，`SYS_OPEN` 在 ESI 位 16..17 接受 CP866、UTF-16LE 和 UTF-8。零值保留原标签解析。`MUTATE_STAT_PATH=38` 按显式编码查询与 `SYS_STAT` 相同的 64 字节记录。Files 的目录读取、预览和属性查询已接入。
+
+AHCI 按 10 毫秒节拍等待 BIOS 交还所有权，另留 30 毫秒以及最长 2 秒的 BIOS Busy 清理时间。超时放弃接管。QEMU 专项覆盖交接和热插拔，实体主板仍待验证。
+
+## 745. Zeroconf 链路监控
+
+运行 `zeroconf` 启动单实例，`zeroconf reload` 重读 `/SETTINGS/NETWORK.INI`，`zeroconf stop` 停止。默认不随桌面启动。服务采用已有租约，接入网络、断线和发现 IPv4 地址冲突时显示通知。当前只监控系统选中的网卡。
+
+系统调用 13 的 153 号操作复用启动时的网络配置策略，支持静态、DHCP、Auto、禁用和固定 DNS。网络接口忙时返回 -12，服务稍后重试。网络信息记录偏移 14 保存 16 位冲突计数，不改变原 40 字节布局。
+
+## 746. NetSurf 安装启动器
+
+原版 `programs/network/netsurf/netsurf.asm` 负责启动和安装。上游分发的浏览器是 KPCK 封装的 32 位程序，当前没有移植浏览器引擎，也不会自动下载运行该程序。
+
+桌面图标和网络菜单均接入原生启动器。它依次查找 `/NETSURF/NETSURF`、`/KOLIBRIOS/NETSURF/NETSURF`、`/DOWNLOADS/NETSURF/NETSURF` 和 `/TMP0/1/DOWNLOADS/NETSURF/NETSURF`。若存在本地原生包 `/NETSURF.ZIP`，归档根目录需含原生程序 `NETSURF` 和所需资源。启动器调用 Unz 解压到新目录，使用挂起启动校验后再发布。镜像不附带该包。36 个桌面入口均已接线，NetSurf 浏览器功能仍待完成。
+
+## 747. 内核位图绘制与动画应用
+
+原版 65/7 的图像绘制能力接入原生 `SYS_SYSTEM` 子功能 `SYSTEM_PUT_IMAGE=154`。支持 1、2、4、8 位调色板、灰度、RGB555、RGB565、24 位和 32 位图像。Plasma、UnvWater、MoveBack、Tube 和 Firework 直接提交索引图与调色板，省去用户态整帧 BGRX 展开。
+
+## 748. ATAPI 介质就绪
+
+AHCI 和 IDE 共用介质探测逻辑。新探测最多尝试五次。设备报告介质变化时立即重试，光盘尚未就绪时等 200 ms，首次收到无盘状态时立即复查一次，以处理 QEMU 插盘时延迟送达的介质变化通知。解析固定格式和描述符格式的 sense 数据，避免把换盘后的普通读请求重试到新介质上。
+
+## 749. TinyTextEditor
+
+`user/tte/generate.py` 从原版 `programs/other/tte/tte.c` 提取编辑、搜索和语法高亮代码。Clang 编译为 x86-64 后用 fasm2 链接原生窗口、键盘与文件接口。运行 `tte /main.c` 打开文件，当前上限为 256 KiB 和 8192 行。
+
+## 750. WebView 样式表达式和外部浏览器
+
+在属性分派之前展开 `:root`、当前元素匹配规则及行内样式中的自定义属性及 `var()` 回退值，再计算 `calc()` 的四则运算。沿用原版测试页的 14 px 字号基准，支持 px、em、rem、括号和多值简写。缺少百分比基准、溢出或除零时保留先前声明。暂未实现任意元素作用域的变量继承。修改 `user/webview/css-values.c` 后运行 `python3 user/webview/generate-css.py` 重新生成汇编。
+
+WebView 菜单增加 Open in NetSurf，将已加载页面地址交给第 746 节的启动器。
+
+## 751. 位图局部复制
+
+原版 73 号调用对应 `SYS_SYSTEM` 的 `SYSTEM_BLIT_BITMAP=155`。沿用 `kernel/trunk/video/blitter.inc` 的裁剪规则，联动裁剪源和目标矩形，支持负行距和客户区相对坐标，窗口标题栏始终受保护。当前支持原内核的复制操作，透明和背景标志返回 `-6`。
+
+Clicks、Sudoku 直接从原画布提交局部更新，分别移除 498624 和 373760 字节的打包缓冲区。MGB 可分别使用图像绘制和位图复制接口。
+
+## 752. 光盘块缓存与批量读取
+
+参考 `cd_drv.inc` 的 ReadCDWRetr 和 AHCI ATAPI 读取路径。IDE、SATA 按光驱逻辑块大小缓存数据，连续整块读取合并为单次最多 4096 字节的 READ(10)。介质变化或读错误时清除缓存。QEMU 计数验证同一块内四次 512 字节读取仅发送一条命令，连续三个整块发送两条。
+
+## 753. WebView 选择器
+
+对照原版浏览器的 `engine/style.h`、`tests/iswhere.htm` 和 `tests/six.htm`，新增属性选择器、`:link`、`:is()`、`:where()`、`:not()` 和子元素顺序选择器。按祖先路径匹配选择器前缀，`:where()` 的优先级为零。元数据扫描时在堆上为前 8192 个元素记录兄弟顺序和同类型分组，支持正向、反向及 An+B 位置查询。选择器最长 255 字节，函数嵌套最多六层。
+
+运行 `python3 user/webview/generate-css.py` 从 C 源码生成两个原生汇编文件。双核 QEMU 打开原版 `iswhere.htm`，页首和页尾合计 16 行均呈绿色。
+
+## 754. Tiny BASIC 1.0.4
+
+`user/tinybas/generate.py` 复用原版 `programs/develop/tinybasic-1.0.4` 的 12 个 C 源文件。运行 `tinybas /a.bas` 解释执行，`tinybas -Olst /a.bas` 生成格式化清单，`tinybas -Oc /a.bas` 输出 C 源文件。原版 `-Oexe` 依赖 32 位 KTCC，暂未接入。交互式 IL 解释器仍用 `tinybasic` 启动。
+
+## 755. 客户区画点、矩形和线段
+
+原版 1、13、38 号绘图分别接入 `SYS_SYSTEM` 的 156、157、158。沿用原版打包坐标与 16.16 线段步进，绘制终点并按窗口客户区裁剪。画点、线段支持反色，矩形支持按行渐变。MGB 的五项基准已接入内核接口，详见 `user/common/screen.inc`。
+
+## 756. AHCI 控制器复位
+
+若固件已分配 BAR5 但关闭内存解码，驱动先恢复寄存器访问。在 BIOS 交接成功后发出 GHC.HR，最多等待一秒，重置后恢复 AHCI 模式，复核已映射的端口范围，再启用总线主控。失败时恢复 PCI 配置并跳过该控制器。已做 QEMU 故障注入，尚待真机验证。
+
+## 757. 英俄词典 Dictionary
+
+从 `programs/other/outdated/dictionary` 复用原版 `dictionary.wrd` 全部 1359 条词条和精确匹配优先、前缀匹配在后的查询顺序。输入 `dictionary` 可实时检索，支持翻页、鼠标选词和长释义换行。可执行文件为 `/PROGRAMS/DICTIONARY.BIN`，另有 `/SYS/DICTIONARY` 入口。
+
+## 758. WebView 背景图片
+
+页面、块元素、表格、行及单元格可使用单层 CSS 背景图。支持本地路径、HTTP、内嵌数据、横纵平铺、指定尺寸、百分比、contain、cover、关键字定位和精灵图负偏移。外部样式表内的相对路径以重定向后的样式表地址为基准。
+
+图片沿用现有解码器和下载队列。每个背景保存独立的布局信息，同一解析地址共享缓存。绘制时先填色，再按边框内侧裁剪图片，最后绘制子元素。背景 URL 上限为 4095 字节，每页最多记录 32 个不同的背景地址，与普通图片共用 32 个解码槽。多层背景仍未实现。渐变的原版处理方式见第 762 节。
+
+## 759. 客户区文字与数字
+
+原版 4、47 号调用对应 `SYSTEM_DRAW_TEXT=159` 和 `SYSTEM_DRAW_NUMBER=160`。支持 CP866 的 6×9 和 8×16 字形、UTF-8 与 UTF-16 输入、1 至 8 倍缩放、背景填充、客户区裁剪和用户位图输出。数字可按十进制、十六进制或二进制绘制，支持直接传值和从用户地址取数。显式计长的可见前缀最多 2048 个字符，零结尾模式最多 256 个字符。已移植原版斜角平滑、子像素平滑及 2 至 8 倍放大时的三角形填充。384×384 测试图与原版 drawChar 的 BGRX 输出逐字节一致。MGB 的四项文字测试和一项数字测试已使用新接口。寄存器与格式位见 `user/common/screen.inc`。
+
+## 760. ATAPI 读错误恢复
+
+IDE 和 SATA 共用原版 `cd_drv.inc` 的读错误重试逻辑。每次失败先检查 REQUEST SENSE，只对可恢复的介质错误、硬件错误及命令中止重试，最多尝试十次。换盘或离线立即停止。若设备明确拒绝批量 READ(10) 的参数，后续读取改用单块，重新探测时复位该状态。
+
+## 761. ImageView 0.08
+
+移植原版 `programs/other/outdated/imgview`，复用工具栏与滚动条资源。运行 `imgview /photo.pcx` 或使用文件选择器打开 BMP、PCX、未压缩 TGA，可在同目录前后翻图、等比适配窗口和滚动。入口为 `/PROGRAMS/IMGVIEW.BIN` 和 `/SYS/IMGVIEW`。
+
+## 762. WebView 颜色与图片替代文字
+
+沿用原版 `engine/colors.h` 的 34 个颜色名和 `engine/style.h` 的整数混色算法。支持 RGB、RGBA、空格分隔通道、斜杠透明度、百分比以及四位和八位十六进制颜色。半透明颜色与祖先底色混合。原版用单色表示渐变，通常选第一个色标，第二个色标位于起始 0 至 2 像素时采用第二个颜色，存在全透明色标时露出底色。
+
+网页用超过 999 像素的正负 `text-indent` 隐藏标志图片上的文字。文字保留排版宽度、检索和复制记录，子元素可重置该样式。普通段落缩进沿用原版现状。
+
+## 763. 工作区与菜单定位
+
+原版 48.4 和 48.5 的查询通过 `SYSTEM_SCREEN_WORKAREA=161` 提供。RAX 的高低 16 位分别是左右边界，RDX 的高低 16 位分别是上下边界，坐标包含端点，R8 返回标题高度。Menu 按任务栏位置展开，短菜单按实际高度绘制并判断点击位置。
+
+## 764. AudioPCI 播放启停
+
+ES1371、ES1373、CT5880 和 EV1938 在启动新流时冻结 DAC2 的采样率转换器，握手读取并保留整数步长低字节，再设为 48 kHz。配置超时会解除读锁并阻止 DMA 启动。停止时清理播放状态并保留芯片需要的复位信号。寄存器模型覆盖重复播放与超时。QEMU 播放使用 ES1370，其他型号仍需真机验证。
+
+## 765. PrMK 可编程计算器
+
+从 `programs/emulator/PrMK` 复用键盘位图、x87 运算逻辑和原版 MKP 示例。运行 `prmk /programs/area.mkp` 后按 Enter 可计算半径为 2 的圆面积。支持逆波兰运算、十六进制程序编辑、跳转、循环和子程序。Ctrl+S 保存，Ctrl+L 重载。测试覆盖示例和常用指令，尚未逐条核对全部操作码。
+
+## 766. WebView 横向弹性布局
+
+沿用原版浏览器 `tests/flex.htm` 的七组示例。复用浮动元素的内容宽度测量和表格的整体位移逻辑。按行计算伸缩、自动外边距、间距和换行，再对齐文字、控件、锚点和背景。支持反向横排、整数百分比基准宽度和嵌套行。修改 `user/webview/css-flex.c` 后运行 `python3 user/webview/generate-css.py` 生成汇编。
+
+每个容器最多规划 96 个直接子项。纵向容器、超限或含有暂不支持的直接子节点时沿用普通排版。行内弹性容器按块处理。若不可拆分的内容已经超过可用宽度，即使未指定换行也会分行，避免子项重叠。
+
+## 767. 从路径加载主题
+
+原版 48.8 和 48.13 对应 `SYSTEM_SET_SKIN_PATH=162`，RSI 指向以零结尾的路径，RDX 选择路径编码。内核与程序加载器共用 KPCK 解码器，支持直接用压缩主题冷启动。读取、解压或校验失败时保留当前主题。Skin 工具改用这个接口。原版 48.7 对应 `SYSTEM_SKIN_MARGINS=163`，RAX 的高低 16 位返回左右边距，RDX 返回上下边距，单位为原始主题像素。
+
+## 768. VIA AC’97 编解码器
+
+对照原版 `vt823x.asm` 修正冷复位时序，SYNC 和 RESET 各保持 100 毫秒。补入编解码器软复位、延迟读回、VRA 采样率配置与 PCM 增益。VT82C686、VT8233A、VT8251 已通过 QEMU 模型检查，实体声卡仍待验证。
+
+## 769. T2FASM 源码转换器
+
+`user/t2fasm/generate.py` 从原版 `programs/bcc32/t2fasm/t2fasm.cpp` 生成原生汇编，保留段、过程、操作数、字符串和未初始化数据的转换规则。命令 `t2fasm input.asm output.asm` 转换文件，输入或输出用 `-` 表示控制台流。生成的源码仍依赖相应的 FASM 宏。转换工具本身运行于 x86-64，输出指令的位宽取决于输入源码。
+
+## 770. WebView 网格布局
+
+参照原版 `engine/layout.h` 的 `grid_children`、`grid_fit_cols` 和 `grid_item_own_w`。同列跨行共用测量结果，支持固定列、百分比、自动列、分数列、单轨重复、自动填充与最小宽度。沿单子元素链查找卡片宽度，列数过多时按可用宽度减少列数。保留命名区域中的引号，先确定列，再根据实际内容高度定位所有行，源文件顺序可与视觉顺序不同。
+
+支持 `display:contents` 包装、嵌套列表、横跨多列及多行的命名矩形。每个容器最多 16 列、96 个直接子项。复杂多轨重复、任意行线定位和完整 CSS 单位换算仍未覆盖。修改 `css-grid.h` 后使用 `python3 user/webview/generate-css.py` 重新生成 `css-flex.inc`。
+
+QEMU 中检查了原版 `grid.htm`、`gridareas.htm` 和 `gridfit.htm`。最后一个页面用仓库中的 `signs.png` 作为示例图片。WebView 对本地地址优先查找完整路径，缺少 `/hd0/1/…` 文件时再从启动卷根目录查找对应资源。此映射限于浏览器，未改变系统挂载关系。导航栏图片按容器高度和视口单位缩放，六张卡片在测试窗口中排为两列三行。
+
+## 771. 启动时间与 BirdBench
+
+原版 26.9、26.10 的计时功能通过 `SYSTEM_UPTIME=164` 提供。RAX 返回自内核启动以来的纳秒数，RDX 返回 64 位的 100 Hz 事件计数。使用启动处理器上校准的 TSC 和 128 位中间乘积，避免短样本被截断到整厘秒。无有效校准、计数回退或换算溢出时，沿用最后一次读数，从该点开始以 10 毫秒为步长继续计时。BirdBench 已使用新接口。
+
+## 772. FM801 编解码器
+
+FM801 和 VIA 通过各自的端口读写函数共用 `kernel/drivers/audio/ac97-codec.inc`。新增编解码器厂商识别、AD1819A 专用寄存器、可变采样率配置和固定 48 kHz 路径。寄存器超时向调用方返回失败。两种驱动的 QEMU 寄存器模型检查已通过，仍需真机验证。
+
+## 773. ICONV 编码转换
+
+`/LIB/ICONV.K64` 复用原版 `programs/develop/libraries/iconv` 的编码表和转换逻辑。导出 `iconv_open`、`iconv` 与 `iconv_strict`。支持 UTF-8、UTF-16LE、CP866、CP1251、CP1252、KOI8-RU、KOI8-R、ISO-8859-5 和 ISO-8859-1。
+
+原生命令 `iconv -f cp866 -t utf8 /input.txt /output.txt` 按块读取，保留跨缓冲区的多字节字符。默认遇到无法表示的字符会报错，使用 `-c` 可丢弃这类字符。转换中断时保留已有的目标文件。
+
+## 774. WebView 定位与图片尺寸
+
+参照原版 `engine/layout.h` 的定位容器、延迟放置和滚动范围规则。相对定位保留原文档空间，绝对定位跳过弹性和网格分配。父容器自动增高时，待正文排版结束后再校正底部偏移，连同字形、表单、图片及子框一起移动。固定元素随滚动调整文档坐标，命中检测与绘制读取同一组记录。
+
+支持四边偏移、`inset`、二维平移、百分比居中和图片最大高度。宽度计算中的百分比按当前内容区换算，例如 `calc(100% - 64px)`。已用 QEMU 对照 `abspos.htm` 和 `pctheight.htm`，后者缺少原图，测试盘将系统自带的 KolibriOS Tan 壁纸放在 `tire.jpg`。复杂变换、完整层叠顺序和黏性定位仍待补齐。修改 `css-position.h` 或 `css-values.c` 后运行 `python3 user/webview/generate-css.py`。
+
+## 775. 前台指针归中与 Free3D
+
+原版 18.15 的归中操作对应 64 位的 `SYSTEM_CENTER_POINTER`（165）。RAX 返回状态，RDX 返回原位置，R8 返回逻辑屏幕中心。仅允许前台窗口调用，菜单开启、拖动或按住按钮时拒绝操作。归中不会伪造按键事件或刷新用户活动时间。
+
+Free3D 按指针相对中心的位移转向，在 16、32、48 像素处切换步长。捕获期间隐藏指针，空格释放或重新捕获。双核 QEMU 已检查切换前台、碰撞和释放后的静止状态。
+
+## 776. Intel PRO/100 发送队列
+
+`i8255x.asm` 在已有 DMA 工作区内管理 16 个发送槽。发送期间可继续排队，队列满时保留尚未完成的描述符，控制器暂忙时重试命令。QEMU 的 i82559c 和 i82557a 均已逐帧核对连续 18 个包的内容和顺序。真机仍待验证。
+
+## 777. Base64 库和命令行工具
+
+`/LIB/BASE64.K64` 导出 `base64_encode` 和 `base64_decode`。处理末尾不足三个字节的输入时只读取有效数据，解码时校验填充。命令 `base64 [-d] [-w WIDTH] INPUT [OUTPUT]` 支持分块读写、省略输出路径时写控制台。程序路径为 `/PROGRAMS/BASE64.BIN`，另有 `/SYS/BASE64` 入口。
+
+## 778. WebView 的 CSS 表格与高度裁剪
+
+对照原版浏览器的 `disptable.htm` 和 `minheight.htm`。样式匹配使用原始标签，布局阶段根据级联结果复用表格算法，支持直接子单元格、显式行、行组和嵌套表格。没有单元格时保留普通块内容。HTML 表格沿用原有默认间距。
+
+块设置 `overflow:hidden` 并指定高度或最大高度后，按可见高度排列后续内容。文字按字形中点判断可见性，隐藏链接取消命中，图片保留原缩放比例并裁掉底部。已在双核 QEMU 查看两个原版页面，并用像素断言检查图片边界。本次覆盖纵向裁剪，尚未实现通用二维滚动容器。
+
+## 779. 屏幕坐标归属与单像素读取
+
+原版 34 号调用对应 `SYSTEM_SCREEN_OWNER`（166）。RSI 和 RDX 指定逻辑屏幕坐标，RAX、RDX、R8、R9 分别返回窗口所属线程槽、PID、帧内坐标和 TID。原版 35 号调用对应 `SYSTEM_SCREEN_PIXEL`（167）。RSI 传入 `y * 逻辑宽度 + x`，成功时 RAX 返回不含光标的 `0x00RRGGBB`。
+
+Mousepos 新增线程槽、颜色样本和十六进制色值。方向键逐像素移动采样点，空格恢复跟随光标。在 QEMU 中验证了跨窗口边界的采样、置顶窗口和最小化后的归属变化。
+
+## 780. RDC R6040 发送环
+
+对照原版恢复 16 项链式发送队列，每个描述符有独立的 DMA 缓冲区。驱动按序回收已完成的项，队列满时保留未完成的数据，发送超时后重建队列。QEMU 寄存器模型已检查部分回收、跨环尾重用、帧内容和链路恢复。尚待实体网卡验证。
+
+## 781. QS 排序库和示例
+
+`/LIB/QS.K64` 沿用原版 QS 的分区算法和八个接口。调用方传元素个数，最右下标取元素个数减一。只递归处理较短分区，以限制栈深度。浮点排序将 NaN 放在末尾。
+
+`/PROGRAMS/QS.BIN` 同时提供 `/SYS/QS` 入口。无参数运行原版两万个整数的排序示例。`qs TYPE INPUT OUTPUT` 排序小端数值文件，`i/s/c` 和 `ui/us/uc` 分别代表有符号和无符号的 32、16、8 位整数，`f/d` 对应单精度和双精度。修改 C 源码后运行 `python3 user/qs/generate.py`。
+
+## 782. WebView 表单状态与兄弟选择器
+
+对照原版浏览器的 `checkbox.htm` 和 `engine/style.h`。元数据保留同一父节点下的前一个元素，支持相邻兄弟 `+`、后续兄弟 `~` 和 `:empty`。匹配时限制嵌套深度和兄弟查找次数。复选框及单选组切换后，`:checked` 读取实时状态，属性选择器 `[checked]` 仍读取源码。
+
+可通过标签切换隐藏的复选框和单选框。支持原版用单个零高度网格轨道折叠面板的写法。设置 `appearance:none` 时，控件可按 CSS 宽高、外边距、背景和圆角绘制。双核 QEMU 已核对原版测试页的圆点外观，用本地测试页检查标签、展开收起、幻灯片切换和圆角像素。控件参与弹性布局的后续修正见第 786 节。
+
+## 783. 桌面背景原图读取
+
+原版 39.2 对应 `SYSTEM_BACKGROUND_PIXEL`（168）。RSI 是紧凑 BGR 数据中的字节偏移，成功时 RAX 返回 `0x00RRGGBB`。原版 39.3 对应 `SYSTEM_BACKGROUND_RECT`（169）。RSI 指向输出缓冲区，RDX 传入 `x<<16 | y`，R10 传入 `宽<<16 | 高`，按行输出每像素四字节的 RGB 数据。PIC4 现在一次读取整幅原图，桌面平铺和拉伸不改变源数据。QEMU 已覆盖跨行、跨页、4096 像素宽图和非法输出范围。
+
+## 784. Myson 与 SiS 链式发送队列
+
+对照原版给 Myson MTD800、MTD803、MTD891 恢复 6 个发送槽，给 SiS 900 和 7016 恢复 4 个发送槽。各槽独占 DMA 缓冲，共用的 `kernel/drivers/net/tx-linked.inc` 按实际槽数回卷，按序回收并维护发送超时。队列满时保留所有尚未发送的帧。
+
+MTD800 在发送超时复位后偶发误报断线。原先把 PHY 状态读取推迟到下一次轮询，协议计时器先看到了复位时的临时状态。现在复位成功后立即读取链路状态。QEMU 的 PCI 寄存器与 DMA 模型覆盖 Myson 三型号、SiS7016 修订 03 和 SiS900 修订 84、91。六组均通过，MTD800 修复后连续通过三次。实体网卡待验证。
+
+## 785. SORT 目录排序库
+
+从 `programs/develop/libraries/sorter/sort.asm` 移植 `/LIB/SORT.K64`，保留 `START`、`version`、`SortDir`、`strcmpi`。使用 70.1 返回的 304 字节目录记录，按 CP866 忽略大小写比较文件名，保留目录优先的规则。大小比较使用完整 64 位文件长度。
+
+`/PROGRAMS/SORTDIR.BIN` 也可通过 `/SYS/SORTDIR` 启动。`sortdir [-r] [-n|-e|-m|-s|-c|-a] DIRECTORY [LIST.TXT]` 依次支持按名称、扩展名、修改时间、大小、创建时间、访问时间排序。`-r` 反向排列，省略输出路径则写控制台。
+
+## 786. WebView 的控件排列与 CSS order
+
+参考原版 `engine/layout.h` 的 `flex_sort_order`。布局时按有符号的 `order` 稳定排序，算出每项的位置后恢复源码顺序。换行时等所有项测量完再分配行高，避免后出现的元素移到首行后遮挡下一行。网格也按相同顺序分配单元格。支持 `flex-flow` 中的行方向和换行组合，增长超过 `max-width` 的剩余空间用于自动边距和对齐。
+
+直接子元素 `input` 复用表单的宽度测量，不在预扫描时创建控件。最终排版时一起移动控件和点击区域。双核 QEMU 打开原版 `checkbox.htm`，已验证标题居中、圆点在下一行、点击文字切到第二张和点击圆点切到第三张。列方向仍沿用原版普通流回退，未实现反向堆叠多行。
+
+## 787. 切换当前桌面背景模式
+
+原版 15.4 对应 `SYSTEM_BACKGROUND_MODE`（170）。RSI 传入 `BACKGROUND_TILE` 或 `BACKGROUND_STRETCH`，RAX 返回状态。PIC4 切换模式时复用内核中的背景原图，省去应用读回和重新上传。默认壁纸和渐变先按逻辑桌面尺寸生成像素。调用只改变当前会话，保存开机设置仍由应用负责。
+
+## 788. Atheros AR81xx 发送队列
+
+按原版 `drivers/ethernet/ar81xx.asm` 使用 128 个发送描述符，保留一个空槽区分满队列和空队列。初始化网卡时分配 64 页 DMA 缓冲区，每页存放两个独立的帧。驱动按设备消费索引回收，并检查索引范围和发送超时。QEMU 寄存器模型覆盖 1091 与 2062 两种设备，实体网卡待验证。
+
+## 789. UTILS 数值库
+
+原版 `programs/develop/libraries/utils` 的 `ftoa`、`atof` 和 `random` 已移植到 `/LIB/UTILS.K64`。转换接口保留 x87 的 10 字节扩展精度实数，随机数接口返回 0 到 99999 的整数。`/PROGRAMS/UTILS.BIN` 和 `/SYS/UTILS` 运行同一个程序。无参数时运行原版示例，也可在终端输入 `utils -12.345 7e15 3.2e-2` 观察转换结果。
+
+## 790. Files、KIV 和 zSea 的目录排序
+
+原版 OpenDialog、KIV 和 zSea 使用 SORT。64 位版保留 `SortDir` 的 CP866 目录记录接口，增加 `CompareUTF8` 供这三个调用方直接比较完整的 UTF-8 文件名。参数依次为两个文件名指针、两个 64 位排序键和原版模式编号。库缺失或版本较旧时使用同一份比较代码。俄文字母和 ASCII 忽略大小写，其他文字保留原始 UTF-8，避免转换成 CP866 后丢失信息。
+
+Files 和选取对话框默认仍按盘上顺序流式翻页。按 Alt+F2 可选择排序方式，反序后目录仍优先。zSea 按 S 打开排序选项。日期和大小改为原版的最新、最大优先，同值按名称排列。KIV 逐条读取目录，按名称找相邻图片，无需保存整个目录。修改 `user/sortdir/utf8.h` 后分别执行 `python3 user/sortdir/generate.py` 和 `python3 tools/gen-fs-utils.py`。
+
+## 791. 桌面背景的 BGR 字节操作
+
+对应原版 15.2 和 15.5。给 `SYSTEM_BACKGROUND` 加 `BACKGROUND_BGR24` 标志可一次替换整幅紧凑 BGR 图，PIC4 从原图偏移 0、1、2 直接上传。对平铺和拉伸的背景，`SYSTEM_BACKGROUND_WRITE`（171）按原图字节偏移写入一段数据，`SYSTEM_BACKGROUND_SET_PIXEL`（172）写入颜色低 24 位。允许非对齐、跨行写入，越界会拒绝整次修改。局部修改只影响当前桌面。
+
+## 792. nForce 与 VIA Rhine 发送队列
+
+NVIDIA forcedeth 支持四项独立排队，按顺序回收。早期 `10de:01c3` 使用独立的末帧标志组合。VIA Rhine I、II、III 恢复原版各 32 项的收发环。两种驱动复用发送队列的提交和回收逻辑。寄存器模型用于核对描述符、满队列和超时恢复，实体网卡仍待验证。
+
+## 793. WWORD 和 DOC2TXT
+
+移植 `develop/libraries/wword` 为原生 `/LIB/WWORD.K64`。原版固定偏移 0x600 在 zSea 的两份手册中指向分配表，默认改为读取 Word 97/2000 复合文档中的 WordDocument 流和正文片段表。`doc2txt INPUT.DOC OUTPUT.TXT` 保留 CP866 和原版段落缩进，`-u` 输出 UTF-8，`-r` 显式使用旧式固定偏移。仅提取正文，不支持加密文档及 DOCX。修改 C 源码后运行 `python3 user/wword/generate.py`。
+
+## 794. 音频应用的长路径
+
+Pixie、AC97snd、ListPlay、MidAMP 和 MP3 Info 改用原生长参数及 Files 管道，按各自格式过滤文件。Pixie 与文件管理器共用 1024 字节目录记录定义，优先使用完整 UTF-8 名称，只有短名时还原 8.3 别名。曲目表从 32 项按需增长，保留 2000 首上限。AC97snd 和 ListPlay 的播放列表每条路径最多 4095 字节。Pixie 隐藏播放需在同一参数中传递 `-h `，可用路径为 4092 字节，超限时提示错误。MidAMP 将 40 条曲目路径与序列化缓冲区移到进程堆，分块写入并提交 MIDAMP.LST，写入失败时撤销。
+
+## 795. 原版 18.13 内核版本查询
+
+`SYSTEM_KERNEL_VERSION`（173）接受 RSI 指向的可写记录和 RDX 指定的容量，成功时返回 16 字节版本记录并在 RDX 中给出可执行文件 ABI 签名。Shell 的 `ver kernel` 和 `kfetch` 读取实际记录，显示 `K64APP01 v1.0`。发行号、标记、提交和偏移可由构建传入，未指定的字段为零。
+
+## 796. Realtek 描述符队列
+
+RTL8169、RTL8168、RTL810x 和 RTL8139C+ 使用各 32 项的收发环。每个发送槽有独立 DMA 缓冲区，按位图记录在途描述符，允许乱序回收。QEMU 通过 C+ 网卡执行实际 DMA，PHY 反馈由测试夹具提供。板级初始化和物理链路仍需要实机核实。
+
+## 797. 原生 LibINI 和 INI 命令
+
+从 `develop/libraries/libs-dev/libini` 移植 12 个导出到 `/LIB/LIBINI.K64`，调用约定见 `user/libini/libini.h`。支持枚举节与键、读写字符串、整数和 RGB、解析快捷键及删除节。单行上限为 4095 字节，遇到超长行会拒绝写入。命令行入口为 `/PROGRAMS/INI.BIN` 和 `/SYS/INI`，例如 `ini list /SETTINGS/SYSTEM.INI style`。修改 C 源码后执行 `python3 user/libini/generate.py`。
+
+## 798. 文件选择器统一传递长路径
+
+原生公共对话框改为通过专用管道返回以零结尾的路径，容量为 4096 字节。新调用方可在私有可写区域包含 `user/common/dialog-storage.inc`。FASM、KPack、TinyHashView、Image Filtering、e80、Uxn、Appearance、Panels 和 Hot Angles Config 已切换。FASM 同步扩展输入、输出、工作目录和引擎打开 include 文件时的路径缓冲区。
+
+本阶段 Panels 和热角设置仍使用 128 字节路径字段，后续扩展见 §802。Appearance 向 KIV 传递平铺或拉伸参数时为模式前缀留出 3 字节。
+
+## 799. 空闲周期与系统负载
+
+原版 18.4 对应 `SYSTEM_IDLE_CYCLES`（174）。内核每 100 个时钟节拍采样一次，与任务栏显示状态无关。RAX 为 BSP 的空闲周期，RDX 为单核经过的周期，R8 和 R9 为所有逻辑处理器的估计空闲周期和总周期。稳定采样前返回零。系统监视器现在把主核上的内核工作计入负载。其他核心按完成的调度时间片估算，主核休眠区间内的短中断仍计入空闲。
+
+## 800. 3Com EtherLink XL 收发环
+
+根据原版 `3c59x.asm`，EtherLink XL 改用 16 项发送环和 32 项接收环。向正在运行的 DMA 链追加描述符时先暂停下载引擎，接好链后恢复。驱动按序回收发送缓冲，并在超时后复位。Vortex 继续使用 FIFO 路径。此次核对了 9000、9055、5257 CardBus、5900 PCI 和 5970 EISA 五种模拟配置，未实机验证。
+
+## 801. InputBox 动态库
+
+移植原版 `develop/libraries/InputBox` 和 BCC 示例，入口为 `/LIB/INPUTBOX.K64`、`/PROGRAMS/INPUTBOX.BIN` 和 `/SYS/INPUTBOX`。模态输入框有自己的线程和窗口，支持数字或 UTF-8 字符串，以及相对父窗口、屏幕或鼠标定位。取消后返回默认值。原生线程入口必须位于主程序镜像，调用端包含 `user/inputbox/thread-entry.inc`，通过第八个参数传入入口。在对话框返回之前必须保持库已加载。
+
+## 802. Docky 快捷方式与热角的长路径
+
+`SYSTEM_DOCK` 的子操作 6、7 和 `SYSTEM_HOT_ANGLES` 的子操作 2、3 分别读取和保存新记录。16 字节头部和项目顺序不变，每条路径和参数各有 4096 字节，含结尾零。Panels、DeskCfg 和热角配置都已使用新接口。桌面启动程序时仍遵守被启动程序自身的参数长度声明。
+
+`/SETTINGS/DOCKY64.CFG` 和 `/SETTINGS/HA64.CFG` 在所有活动字段均能放入 128 字节时仍写 KDK1 和 KHA1。任一字段超长时分别写 KDK2 和 KHA2。内核读取两版记录，校验后再发布。旧的子操作 0、1 仍处理旧布局，读到无法表示的字段会返回 `-10`，调用方缓冲区保持原样。短记录缺少终止符时拒绝导入。恢复为短内容后，下次保存自动写回第一版。
+
+## 803. 桌面和物理输出参数
+
+`SYSTEM_GRAPHICS_INFO`（175）一次返回原版 61.1、61.2、61.3 的数据。RSI 选逻辑桌面或当前 GOP／virtio 输出，RAX 为宽度左移 16 位再加高度，RDX 为每像素位数，R8 为包括行尾填充在内的每行字节数，R9 为颜色通道顺序。Shell 的 `kfetch` 同时显示分辨率和色深。
+
+## 804. Atheros AR81xx 接收环
+
+按原版 `ar81xx.asm` 将接收环由 16 项扩为 128 项，重新划分接收缓冲描述符与返回描述符的区域，支持批量回收。收发共用 128 个 DMA 页。QEMU 寄存器模型覆盖 1091 和 2062，实体网卡仍待验证。
+
+## 805. MsgBox 与 USE_MB
+
+原生 `/LIB/MSGBOX.K64` 提供 `mb_create`、`mb_reinit` 和 `mb_setfunctions`。消息保留原版记录格式，标题使用 UTF-8，正文和按钮使用 CP866，最多 8 个按钮。原生调用显式传入记录长度及回调数量，线程入口沿用 InputBox 的主程序跳板。运行 `/SYS/USE_MB` 可查看从原版示例提取的五组英文消息和字符画。
+
+## 806. Unz 选择器和加密归档
+
+原版 Unz 的两个浏览按钮分别打开 ZIP 文件和目标目录选择器。F3、F4 保留手动输入。当前路径缓冲区均为 4096 字节，包含末尾零。F2 提取单项，F5 提取全部或命令行筛选项。对传统 ZipCrypto 归档，Unz 和 MiniUnz 共用已有解码实现，支持存储和 DEFLATE。暂不支持 AES。
+
+交互模式每次提取单独询问密码，输入仅显示星号。取消或提取结束后清空输入及密钥状态。批量提取先检查所选加密成员的头部，后台模式遇到需要密码的成员直接报错。头部校验只有一个字节，每项仍须核对数据范围、解压长度和 CRC 后才提交。提交后尝试恢复 ZIP 修改时间。批量操作逐文件提交，后续文件失败时已提交的文件会保留。
+
+## 807. 消息板字节接口
+
+原版 63.1 和 63.2 映射到原生 SYSTEM_DEBUG_BYTE（176）。写入保留来源标记，读取使用共享消费游标，空队列可与字节零区分。FIFO 保留最近 65536 字节，慢读者从最早尚存的数据继续。消费字节不影响 BOARD 读取最近 8192 条记录的快照。
+
+## 808. nForce 收发中断
+
+forcedeth 沿用 PCI 网卡的 MSI 和 INTx 路由，只打开收发事件，链路状态继续轮询。发送超时重建 DMA 队列后清除旧事件并恢复中断。无法绑定时使用轮询。五种 PCI 型号通过 QEMU 寄存器模型检查，仍需实机验证。
+
+## 809. Graphics Board Library
+
+从原版 develop/libraries/gblib 复用 C 绘图算法和示例，改用原生 64 位指针及 SysV 调用约定。/LIB/GBLIB.K64 提供读写像素、线、矩形、填充、圆、普通和透明复制共 8 个接口。补上矩形裁剪和同缓冲区重叠复制。/SYS/GBLIB 启动示例，300 × 200 像素与原版逐点一致。
+
+## 810. KFar 加密 ZIP
+
+双栏归档面板的 F5 复用 Unz 和 MiniUnz 的成员布局及传统 ZipCrypto 解码。选择目录时检查其下的加密成员。密码框按字符显示星号，允许退格和取消。开始写文件前每次事件循环检查一个加密头，失败时清空密码并允许重试。每个文件仍独立校验长度和 CRC 后提交，再尝试恢复 DOS 修改时间。后续失败会保留已经提交的文件。暂不支持 AES 和归档内编辑。
+
+## 811. 进程光标句柄
+
+原版 37.4 至 37.6 的间接加载、选择和删除分别映射到 SYSTEM_CURSOR_LOAD、SYSTEM_CURSOR_SELECT、SYSTEM_CURSOR_DELETE（177 至 179）。输入为 32 × 32 BGRA 数据和热点坐标，每进程有 8 个槽位。各窗口独立选择，删除后恢复默认光标。Voxel 和 LogEl 已接入。原版从路径或 CUR 文件载入的方式仍未实现。
+
+## 812. AR81xx 收发与链路事件
+
+Atheros L1C 和 ALX 驱动启用收发队列及 PHY 链路变化中断，沿用原版中断合并参数。保留轮询回退及复位恢复。QEMU 寄存器模型覆盖 1969:2062 和 1969:1091，尚未验证实体网卡。
+
+## 813. 向量绘图库
+
+从 develop/libraries/vector 移植 VECTORS.K64 的 14 个导出和 example_logo 示例。复用原版五组控制点、CP866 提示和 x87 极坐标计算，修正贝塞尔步长漏掉首段的问题。原生轮廓和字体接口增加长度参数。运行 /SYS/VECTORS 可移动、旋转和缩放图形。
+
+## 814. KFar 递归搜索
+
+按原版 filetool.inc 的查询和结果对话框实现 Alt+F7。按掩码遍历当前面板目录树，可用内容、大小写和整词条件筛选。F8 选择自动识别、CP866、CP1251 或 KOI8-R。结果列表支持中止、新搜索、F3 预览和 Enter 跳转定位。
+
+目录队列和结果索引复用 1 MiB 传输区。每次只保持一个目录和一个内容文件打开。文本搜索沿用查看器的分页读取，跨 32 KiB 调度边界保留匹配状态。工作区不足、路径过长或读取失败时标为部分结果，介质变化时关闭搜索。
+
+## 815. CUR 光标文件
+
+在 811 节间接加载的基础上，SYSTEM_CURSOR_LOAD 现可按路径或从内存读取 CUR。RDX 为 0 时 RSI 指向路径，R10 指定路径编码。RDX 为 1 时 RSI 指向文件数据，R10 给出字节数。支持 32 × 32 的 1、4、8、24 和 32 位未压缩 DIB。文件上限为 16383 字节。32 位图像中非零 alpha 均按不透明显示。
+
+## 816. R6040 链路初始化
+
+从原版 RDC R6040 驱动移植直连 PHY 自动协商配置和 IC Plus 交换芯片扩展寄存器初始化。确认芯片身份后才访问扩展寄存器。MDIO 写入超时会结束当前初始化。寄存器模型已验证，实体设备待测。
+
+## 817. Libs-Dev 文件接口
+
+LIBIO.K64 提供原版 15 个导出。原生接口用 64 位位置和计数，文件掩码按 CP866 区分大小写，SEEK_END 正偏移从末尾向前计算。O_SHARE 和 O_TEXT 保留。动态链接示例 FILEIO 支持 list、size、read、tail、put、append 和 cut。
+
+## 818. KFar 屏幕列表
+
+F12 打开原版风格的编号列表。0 为面板，其他条目为编辑器、查看器和已停止的搜索。可用数字、字母、方向键或鼠标选择，Ctrl+Tab 和 Ctrl+Shift+Tab 循环切换。挂起屏幕按需占用目录名堆的连续块。编辑器保存当前字节和原始快照，查看器保留文件描述符和页缓存，搜索保留结果路径及索引。
+
+面板 F10 和窗口关闭请求会逐个询问未保存的编辑，Esc 取消。换盘后保留编辑内容，原文件写入仍检查介质代次。ZIP 浏览器、活动搜索和模态对话框需先退出或停止才能切换。
+
+## 819. 窗口外坐标和最大化
+
+原版 37.1 映射到 SYSTEM_POINTER_CLIENT（180）。同一次查询返回客户区相对位置、按钮、客户区宽高及屏幕坐标。相对位置的两轴均按有符号 16 位解析，窗口外的 (-1, -1) 对应零扩展的 0xffffffff。Eyes 和 MOS3DE 已接入。
+
+SYSTEM_WINDOW_CONTROL 新增 WINDOW_TOGGLE_MAXIMIZE（17）。调用窗口用零目标和零附加参数切换最大化和还原，复用标题栏按钮的实现。KFar 的 Alt+F9 通过窗口尺寸事件重新排版。
+
+## 820. R6040 中断
+
+收发完成和链路变化接入 PCI 中断路由。异步复位开始时先屏蔽设备中断，恢复后重新启用。绑定失败仍可轮询。当前验证使用寄存器模型及模拟中断，尚需实体设备复核。
+
+## 821. Libs v2 和 UNIQ
+
+从 programs/develop/libraries/libs_v2 移植 ARRAY.K64 和 LIBRARY.K64。支持按整数、字符串及带长度的二进制键存取指针，库加载器按名称解析导出符号。键和值由调用者持有，扩容可能改变表地址。
+
+新增命令 `uniq [-c] [-d|-u] [-i] INPUT [OUTPUT]` 通过动态加载调用数组库。按整份文件去重，保留首次出现的顺序。-c 输出次数，-d 只显示重复行，-u 只显示出现一次的行，-i 忽略 ASCII 大小写。
+
+## 822. KFar 面板、同目录复制和编辑器剪贴板
+
+Ctrl+1 和 Ctrl+2 分别显示三列、两列名称，按列从上到下排列。Ctrl+3 显示名称、大小、日期和时间，Ctrl+4 显示名称和大小。左右面板独立切换，翻页、滚动、前缀搜索和点击定位使用当前面板的可见容量。初始布局保持原有设置，尚未从原版 INI 恢复两侧模式。
+
+KFar 和 KFM 的 Shift+F5 将光标项复制到当前目录，忽略其他标记，禁止覆盖。编辑器可用 Shift 配合方向键或单击扩展选区，Ctrl+方向键按词移动，Ctrl+A/C/X/V 选择、复制、剪切和粘贴。粘贴先转换编码和换行，再检查容量。转换或写入剪贴板失败时保留原文和选区。
+
+## 823. 输入状态与左右修饰键
+
+原版 37.3 映射到 SYSTEM_POINTER_BUTTONS（181）。返回最近一次报告的按住、按下、释放、左键双击和双轴滚轮标志，查询不会取走排队的输入事件。MouseState 已接入。SYSTEM_INPUT_ACTIVITY 在 R8 补充左右 Shift、Ctrl、Alt 各自的状态，原有 RAX 活动序号和 RDX 汇总状态保持不变。
+
+## 824. PCnet 收发中断
+
+PCnet 通过 PCI 中断路由接收收发通知。主动发送时保留 CSR0 的 IENA 位，轮询路径避免提前确认等待处理的中断。QEMU 的 FAST III 和 Home 用例覆盖端口访问、32 项收发环、近 MTU 双向传输与链路恢复。PCI 路由由宿主模型验证，实体板卡待测。
+
+## 825. Libs v2 文件库和 DU
+
+移植 libs_v2/fs.c，FS.K64 提供 UTF-8 路径、目录记录、文件读写、递归统计和目录树操作。DU 通过 LIBRARY.K64 解析库符号。`du PATH` 汇总子树文件字节数以及文件和目录数量，`du -a PATH` 逐项输出。统计的是文件长度，未计入簇对齐产生的额外空间。目录树回调的路径语义见第 829 节。
+
+## 826. KFar 持久化配置与文件关联
+
+参照原版 kfar.asm，在 /SETTINGS/KFAR.INI 保留 Panels、Editor、FolderShortcuts、Associations 和 Menu 段。动态加载 LIBINI.K64。两侧初始采用原版双列名称模式。退出时仅写回本次变动的布局和排序键，逐项保存，介质代次变化时停止。只读介质上的改动只在当前会话有效。
+
+左 Ctrl+1 至 4 切换布局，右 Ctrl+0 至 9 打开配置的常用目录。识别 /rd/1 启动卷前缀。EOLStyle 可选 DOS、Unix、Mac，随镜像提供的配置采用原版 Unix。Enter 优先按扩展名启动配置的应用，找不到时回退到系统关联。Menu 或 Shift+F10 打开文件操作菜单，支持方向键、快捷字母和鼠标。内置 ZIP 面板保留优先级。
+
+## 827. 前台窗口滚轮累计值
+
+对齐原版 37.7。前台窗口通过 SYSTEM_POINTER_WHEEL（182）一次读取并清空两轴累计值。切换焦点时清零，按命中窗口分发的滚轮事件仍可用。MouseState 显示最近读取的数值。
+
+## 828. Tulip 发送环
+
+参考 dec21x4x.asm 恢复四项 DMA 发送环。四槽均由网卡持有时拒绝第五次提交，完成后按序回收并回绕。专项在 QEMU 使用 Tulip DMA，寄存器夹具覆盖 DEC 21040、21041、21140、ASIX AX88140 和 ADMtek AN985，尚待实体板卡验证。
+
+## 829. Libs v2 目录回调
+
+FS.K64 为复制、移动和删除分别传递子项路径，先通知目录再进入其子项。目标路径保留相对层级和长文件名，删除时目标为空。单文件成功后通知一次。
+
+注册回调的目录操作会额外遍历一次源树。回调表示计划处理的项目，整树提交结果以函数返回值为准。枚举失败时中止已挂起的内核任务。同卷移动保留直接重命名路径。
+
+## 830. BGITest 与 LIBGFX
+
+从原版 BGITest 复用 CHR 字体数据，移植矢量字形解析和交互，使用 LIBGFX.K64 绘图上下文。通过 /SYS/BGITEST 或 /PROGRAMS/BGITEST.BIN 启动，字体位于 /SYS/FONTS。
+
+## 831. 设置桌面工作区
+
+对齐 48.6。SYSTEM_SET_WORKAREA（183）接收带符号闭区间，RSI 高低各 16 位为左右边界，RDX 为上下边界。相等或逆序保留该轴，双 0x7fff 恢复默认。工作区保留任务栏占位，最小 128×25。分辨率或任务栏重排后恢复默认。双核 QEMU 已验证最大化、异形窗口遮罩和命中区域。
+
+## 832. AD1819A 编解码器
+
+参考 a5536/geode.c，在 ICH、nForce 和 SiS 路径复用 FM801、VIA 的槽请求和专用采样率设置。保留标准 VRA 与固定 48 kHz 路径。寄存器模型与音频采集已验证，尚待真机测试。
+
+## 833. Fast Call Test
+
+对照 develop/fast_call_test/test.ASM，保留 CPUID、RDTSC 与原版空循环基线。FASTCALL.BIN 实测原生 SYSCALL，默认执行 1,048,576 次，-q 执行 4096 次。结果发往终端和调试输出。未启用 32 位调用路径。
+
+## 834. System X-Tree 文件浏览器
+
+参照 [原版说明](../../kolibrios/programs/other/outdated/sysxtree/xtreeinf.txt) 移植。Run 输入 sysxtree 或 sysxtree /PROGRAMS。使用 FS.K64 获取目录项数及打开文件，长文件名按 UTF-8 分批读取。F2 按名称、扩展名、大小和日期切换排序，F3 用 TinyPad 查看，F5 复制，F6 粘贴，F12 刷新，Tab 编辑路径。方向键、翻页键、Enter 和 Backspace 用于导航。
+
+与 Files 和 KFM 共用 KLF1 剪贴板格式，粘贴前检查介质代次、源元数据和目标冲突。F6 只接受复制列表。磁盘按钮和图标见第 838 节。打开、保存和目录选择对话框见第 839 节。
+
+## 835. 桌面背景更新事件
+
+对齐 15.8、15.9 和背景事件 5。SYSTEM_BACKGROUND_REDRAW（185）请求局部更新，每个线程独立合并未读矩形。等待 EVENT_BACKGROUND 只清通知，SYSTEM_BACKGROUND_DAMAGE（184）读取并清空闭区间，R8 区分空范围和原点单像素。背景源或逻辑尺寸变化会通知整个桌面。合成器目前仍重绘整帧。
+
+## 836. EMU10K1X 编解码器初始化
+
+CT0200 前置模拟输出接入 AC’97 厂商识别和采样率配置，覆盖标准 VRA、固定 48 kHz、AD1819A 专用寄存器和耳机输出。无效芯片 ID 会阻止播放启动。QEMU 使用寄存器模型，实体声卡待测。
+
+## 837. Charset 字符集转换
+
+CHARSET.K64 复用原版 develop/libraries/charset 的三张单字节映射表和 translate8，导出 version、dos2win、win2dos 和 koi2dos。终端执行 `charset dos2win INPUT OUTPUT` 可将 CP866 转为 CP1251。反向转换用 win2dos，KOI8-R 转 CP866 用 koi2dos。保留原版有损映射，分块处理嵌入的 NUL，不覆盖现有文件。
+
+## 838. System X-Tree 卷选择和原版图标
+
+工具栏提供刷新、查看、排序、上级、上下选择、复制、粘贴和帮助。F1 打开帮助，F7 轮换已挂载卷，也可点击按钮切换物理卷、临时盘和虚拟磁盘分区。显示当前卷标。原版 systr12.GIF 的图标坐标取自 getimgproc，生成器用 Pillow 提取 BGR 像素，常规汇编直接使用 xtree.bgr。
+
+FS.K64 识别数字卷前缀，保留 1:/ 等根路径末尾的斜杠。DU 遇到 BDFE_VOLUME 时累加目录树中的文件长度，避免将卷容量计为单个文件。QEMU 双盘用例覆盖物理卷切换、跨卷复制和卷根递归统计，临时盘和虚拟盘按钮尚待单独验证。
+
+## 839. System X-Tree 原生路径选择器
+
+在包含 user/common/open-dialog.inc 前设置 `FILE_DIALOG_XTREE = 1`，即可在当前客户端使用 X-Tree，默认客户端继续使用 Files。沿用 64 位私有管道传递以 NUL 结尾的 UTF-8 路径。打开模式支持逗号分隔的扩展名过滤，保存模式按 F4 输入新文件名，目录模式按 F4 选择当前目录。已有可写目标需要确认，只读目标和文件夹不能作为替换目标。对话框本身不写文件。
+
+## 840. 显式文件名编码
+
+对齐原版 68.28。SYS_PROCESS 的 PROCESS_LOAD_FILE_ENCODED（73）使用 RDX 指定 CP866、UTF-16LE 或 UTF-8。路径首字节按实际内容读取，沿用 51 的 KPCK 解压、空文件和内存释放约定。原有 51 保留自动识别。Slovarik 优先读取有效 UTF-8 文件名，也接受原版 CP866 俄文词典配置。
+
+## 841. Tulip 收发中断
+
+参照原版 DEC 的 0x1ebef 掩码设置 CSR7，按 CSR5 状态处理收发完成及异常。PNIC 保留链路事件供自动协商轮询。PCI 路由由宿主模型验证，QEMU 覆盖 21040、21041 和 LC82C168 的外置 MII、内置 NWay 路径。实体网卡待测。
+
+## 842. RasterWorks 文字绘制
+
+RASTERWORKS.K64 提供 drawText、cntUTF-8、countUTF8Z、charsFit 和 strWidth。支持 CP866、UTF-16LE、UTF-8、24 位及 32 位画布和组合样式。通过 Run 启动 rasterworks 可查看 ktcc 示例。已检查六种样式与俄文字符，尚未和 32 位输出逐像素对照。
+
+## 843. 拖动桌面快捷方式
+
+参照 icon_new/Moving.inc，左键按住快捷方式并移出 4 像素范围时预览网格位置。靠右、靠下的图标分别采用负列号和负行号。窗口、任务栏、Dock 和已有图标所在位置拒绝放置。松手后校验并写入 /SETTINGS/ICONS64.CFG，写入失败保留原位。焦点切换、布局重排或鼠标事件队列溢出会取消拖动。
+
+桌面用背景更新事件通知旧位置和新位置覆盖的区域。图标管理器自动刷新未修改的布局，保留待保存编辑。发生冲突时 F2 拒绝覆盖，F5 放弃本地修改并重新读取。SYSTEM_DESKTOP_ICONS 的子操作 4 读取布局和版本，5 和 6 分别按 R10 指定的版本保存和重置。成功时 R8 返回当前版本，版本过期返回 -12。旧子操作 0–2 不变，3 仍为无效请求。
+
+## 844. 线程工作目录
+
+按原版 30.1、30.2、30.4、30.5 的语义实现 PROCESS_SET_CWD（74）和 PROCESS_GET_CWD（75）。新线程和子进程继承创建时的目录，之后各自切换。根目录共用只读字符串，首次切换到非根目录时按线程槽分配 4096 字节。支持 CP866、UTF-16LE 和 UTF-8。读取返回含终止符的字节数，缓冲区过短返回 -10，保留缓冲区原值。
+
+## 845. Intel PRO/100 中断
+
+i8255x 接入收发、接收资源耗尽和命令完成中断。每批发送请求一次完成通知，后续命令保留中断使能。QEMU i82557a 和 i82559c 验证了发送环回绕、命令重试、近 MTU 收发和链路恢复。PCI 中断路由另用宿主模型检查，真机待测。
+
+## 846. 文件和颜色对话框
+
+原生 PROC_LIB.K64 提供原版的 10 个导出。移植 ktcc 示例 DIALOG.BIN，通过 Files 选择文件、另存为或选择目录，通过 COLRDIAL 选择颜色。Files 支持指定起始目录和默认保存文件名。窗口布局沿用 64 位应用，尚有视觉差异。
+
+## 847. 快捷方式右键菜单
+
+参照 icon_new/RButton.inc 区分桌面空白处和图标。空白处可添加快捷方式，图标菜单可打开程序、查看属性、打开管理器或移除快捷方式。移除需要再次确认，只修改布局文件。锁定状态写入 /SETTINGS/ICONLOCK.CFG，重启后保留，锁定期间仍可打开程序。
+
+## 848. 经典桌面内核资源
+
+1024×768 默认布局复用 wallpaper.bgrx，classic-stock.runs 保存相对壁纸发生变化的图标和文字像素。任务栏单独取 classic-base.bgrx 底部 28 行。保留完整参考帧供测试逐字节比对。此项减少 2,869,384 字节内嵌数据。配合工作目录按需分配，合并后的内核为 43,429,888 字节，128 MiB 双核 QEMU 已恢复启动。
+
+## 849. 原版桌面菜单配置
+
+从英文发行版提取 /SETTINGS/ICON.INI 的 [rbmenu] 段。每次右键单击桌面空白处时按文件顺序读取，默认显示 Processes、Theme settings、Background 和 System panel。可加入 Calculator=calcplus 或 Editor=/PROGRAMS/TINYPAD.BIN 形式的启动项。菜单宽度随标题变化，最多读取 30 项。文件超过容量限制、有内嵌零字节或没有可用行时回退到内置菜单。右键单击图标仍可打开 Icon manager。快捷方式布局继续使用 ICONS64.CFG。
+
+## 850. 命名目录别名
+
+原版 30.3 对应 SYSTEM_BIND_DIRECTORY（186）。RSI 指向 1 至 63 字节的 UTF-8 名称，RDX 指向已存在的物理目录。执行 `searchap -a KTools /My Tools/` 后可通过 /KTools 访问该目录。除 /k 和 /kolibrios 外可绑定一个额外名称，保留名和已有根目录返回 -4，槽位占用返回 -12。移除介质后可重新绑定。
+
+## 851. SiS 900 和 7016 中断
+
+驱动处理读取后清除的中断状态，覆盖收发、接收停滞和 DMA 故障。复位后恢复中断，无法使用中断时保留轮询。宿主寄存器模型和 QEMU 夹具覆盖 0x03、0x84 和 0x91 三种修订，实体板卡待测。
+
+## 852. 运行时动态绑定
+
+将原版 DLL.OBJ 的 dll_load、dll_link、dll_sym、dll_loadlib 移植到 DLL.K64，增加 dll_close 和 dll_unload。只加载原生 K64 模块。导出表首项名为 lib_init 时调用初始化函数，加载失败时回滚本批绑定。DLLINFO.BIN 可列出模块导出并查询符号。
+
+## 853. 从 ICON.INI 导入原版桌面
+
+发行镜像带完整的英文版 /SETTINGS/ICON.INI。启动时优先使用有效的 ICONS64.CFG，没有有效快照时读取 INI。按文件顺序解析两字符节中的 name、path、param、ico、x、y。生成器从英文原版生成程序路径映射，改名后的 SHELL 仍能启动 TERM.BIN。自定义程序可填写绝对路径或 /PROGRAMS 下的短文件名。导入和右键菜单共用 24 KiB 文件上限。布局最多 64 项，标题仍限 11 个可打印 ASCII 字符，路径与参数各限 127 字节。布局无效时整批回退到内置桌面。
+
+位置按最接近的 68 像素网格及有符号偏移保存，负坐标从右边或底边起算。KIC1 每条记录的第 12、13 字节存放偏移，14、15 为 PX 标记，纯网格记录的这四字节仍为零。拖动单个图标时清除该项偏移，右键 Snap to grid 一次对齐全部图标。修改写入 ICONS64.CFG，保留 INI 原文。测试覆盖修改后重启和两种坐标锚点。
+
+## 854. 虚拟根设备枚举
+
+原版 70.1 和 80.1 的设备根目录通过 SYS_MUTATE 的 MUTATE_READ_DEVICE_ROOT（39）读取，RSI 指向 /。普通目录调用的 / 仍指向启动卷。复用 BDFE 编码、分页、计数和介质代际检查。设备按物理设备键去重，并列出已装载的临时盘、镜像与光驱。新增 /vblkN/1、/mmcN/1 分区入口。双核 QEMU 已测 VirtIO 与 USB 的枚举、打开及热拔出。
+
+## 855. Myson MTD80x 中断
+
+MTD800、MTD803 和 MTD891 接入收发及异常中断，处理发送下溢、接收缓冲耗尽及复位恢复。六类端口网卡共用 PCI 中断分发代码。宿主寄存器模型与 QEMU 模拟中断通过，尚未实测物理网卡。
+
+## 856. NETWORK.K64 与 LOOKUP
+
+从原版 NETWORK.OBJ 移植 IPv4 字符串转换、getaddrinfo、异步 start/process/abort 和 freeaddrinfo。异步调用期间须保持请求结构地址稳定，返回 -1 表示仍在等待。并行解析使用独立 UDP 句柄，详见第 857 节。LOOKUP.BIN 使用原生库解析主机名和服务，示例入口为 /KOLIBRIOS/DEVELOP/EXAMPLES/NSLOOKUP。
+
+## 857. UDP 句柄与并行 DNS
+
+保留 SYS_SYSTEM 21–24 的进程默认端点。新增 187–190，分别为 SYSTEM_NET_DGRAM_OPEN、SEND、RECV、CLOSE。OPEN 的 RSI 指定本地端口，0 表示自动分配。成功时 RAX 返回非零句柄，RDX 返回实际端口。收发沿用默认端点的参数，额外通过 R9 指定句柄。关闭时 RSI 指定句柄。内核按进程和句柄匹配，重新绑定同一端口会得到新句柄，进程退出回收全部端点。
+
+参照原版 network/socket.inc，每个端点按到达顺序缓存 10 个数据报及其来源，队满时忽略新报文。短缓冲区返回 -10，数据留在队首。NETWORK.K64 的异步查询各自持有句柄，取消其中一个不影响其他查询。可执行 `lookup -p host1 host2` 并行查询并按输入顺序输出。UDP 端点现按需分配，见第 861 节。
+
+## 858. 压缩程序启动
+
+按原版 70.7 启动流程识别 KPCK，复用 68.27 解码器处理方法 1、65 和 129。临时页可写且不可执行。解包后按实际大小调整页面，重新校验 K64APP01 头和入口，再应用原生映射权限。压缩文件和解压后的代码镜像各限 2 MiB。损坏镜像和 32 位程序均拒绝执行。
+
+## 859. VIA Rhine 中断
+
+接入接收、发送和链路变化中断，补充发送下溢、接收停滞及 Rhine II 描述符写回异常恢复。宿主 PCI 模型和 QEMU 夹具覆盖 VT3043、VT6100、VT3065、VT3106、VT3053，实体板卡待测。
+
+## 860. zSea PNG 转换插件
+
+CNV_PNG.K64 复用 KIV 的 PNG 与 DEFLATE 解码器。PNG2RAW.BIN 按原版 zSea 的 44 字节 RAW 文件头写出图像，支持 Adam7、调色板、灰度透明通道和 16 位采样。保留 zSea 现有查看流程，独立转换入口可用 PNG2RAW 调用。
+
+## 861. UDP 端点按需分配
+
+移除固定 8 项的 UDP 表。绑定端口时分配一个物理页，包含套接字状态、发送缓冲和首个接收数据报。队列增长时每页再容纳两个数据报，最多缓存 10 个。关闭、进程退出、DHCP 租约失效或 USB 网卡重置时释放相应页面。自动端口分配在 49152–65535 中最多查找一圈，耗尽返回 -12。显式端口和自动端口共用占用位图。
+
+系统调用 129 先校验完整输出范围，再按批复制记录。TCP 诊断编号从 65552 起分配，UDP 为本地端口加 16。Socket debugger 每页显示 23 行。LOOKUP 的并行模式按参数数量分配请求数组。实际并发量受可用内存、端口和命令行容量限制。测试同时打开 258 个 UDP 端点和一个 TCP 监听套接字，并让 9 个 DNS 查询按相反顺序收到响应。
+
+## 862. 动态库路径与 KPCK
+
+原版 68.18 和 68.19 对应的原生模块加载器支持 KPCK 压缩库和压缩依赖。PROCESS_LIBRARY_OPEN_ENCODED（SYS_PROCESS 76）使用 RSI 传路径、RDX 指定 CP866、UTF-16LE 或 UTF-8。原有子操作 23 保留路径标签语义。解包后校验 K64LIB 布局，依赖失败时回滚本次加载。
+
+## 863. EMU10K1X 通道状态
+
+按原版初始化三路 IEC-958 通道状态。前置模拟播放启停时保留其他播放通道和录音触发位。QEMU 寄存器模型已验证，尚未实现独立数字音频输出接口或实测实体声卡。
+
+## 864. zSea BMP 转换插件
+
+新增 CNV_BMP.K64 和 BMP2RAW.BIN，复用 PNG2RAW 的命令行处理和 RAW 输出流程。支持未压缩 BMP、RLE4、RLE8、位域以及自顶向下和自底向上的扫描行。保留现有 zSea 查看流程。
+
+## 865. 带路径编码的程序启动
+
+对照原版 80.7，新增 SYS_PROCESS 子功能 77（PROCESS_SPAWN_ENCODED）。RSI 指向路径，RDX 指向参数，R10 取 0 自动识别或 1、2、3 指定 CP866、UTF-16LE、UTF-8。R8 可设为 SPAWN_DEBUG 挂起启动。成功时返回 PID 和初始 TID。旧入口继续忽略 R10 和 R8。同步修正原版 68.18 和 68.28 对应接口的编码 0 处理。
+
+## 866. TCP 动态连接和套接字快照
+
+移除 16 个活动套接字的固定限制。每条连接用一页保存状态和发送数据，接收环按需分配。监听积压上限按原版设为 20。关闭监听器会释放未接受的子连接，已接受的连接可继续传输。TIME_WAIT 仍保留 256 项。
+
+系统调用 129 每批复制 100 项。Socket debugger 先查询条数，再按需扩展进程内存。QEMU 验证 258 个 UDP 端点和 121 个 TCP 监听器共存、退出回收和跨接收环边界的数据完整性。
+
+## 867. AHCI 非排队命令错误恢复
+
+非排队 DMA 出错后恢复端口，原请求返回错误。残留错误状态通过下一笔普通 DMA 成功完成后清除，再启用 NCQ。QEMU 两块 SATA 盘均可在越界读取失败后继续读取文件。
+
+## 868. zSea GIF 转换插件
+
+CNV_GIF.K64 和 GIF2RAW.BIN 复用 KIV 的 LZW 解码器，支持 GIF87a、GIF89a、交错扫描和多帧动画。RAW1 帧表使用相对偏移，可直接写入文件。QEMU 逐字节比对四组输出并验证损坏输入。
+
+## 869. 读取当前目录的短缓冲区行为
+
+对照原版 30.2 和 30.5，新增 PROCESS_GET_CWD_BOUNDED（78）。RSI 指向缓冲区，RDX 指定字节容量，R10 选编码，0 默认为 CP866。返回值为实际写入字节数，包含终止符。空间不足时仅写入完整字符，连终止符都放不下时返回 0。原有子功能 75 保留严格查询和短缓冲区不写入行为。
+
+## 870. AHCI 等待时间
+
+AHCI 复用 ATA 校准时钟，端口空闲等待 1 秒，普通命令等待 5 秒，长命令保留 30 秒预算。时钟校准失败时回退到有界轮询。QEMU 冷启动用例覆盖端口忙状态。
+
+## 871. zSea JPEG 转换插件
+
+CNV_JPEG.K64 和 JPEG2RAW.BIN 复用原版源码中的 IJG 解码器，与 KIV 共用解码代码。支持基线、渐进、CMYK 和灰度输入，输出真彩或灰度 RAW。插件独立分配解码内存，RAW 输出限制为 64 MiB。
+
+## 872. TCP 最大报文段协商
+
+IPv4 主动和被动握手均通告 MSS 1460。对端未声明时发送上限保持 536 字节，声明时取对端值与本地上限的较小值。完整校验选项后才保存协商结果，避免错误 SYN 影响下一次握手。
+
+## 873. TCP 窗口缩放
+
+对照原版 tcp_input.inc 和 tcp_output.inc，主动握手提供窗口缩放选项，被动握手仅在对端提出时响应。SYN 包的窗口值保持原值。协商成功后，本地移位值为 2，对端移位值上限为 14。接收环由 8 KiB 增至 128 KiB，按需分配物理页。QEMU 对端填满整个接收窗口并跨越尾部，验证窗口重新开放及 144,000 字节完整性。
+
+## 874. 读取符号链接
+
+对照原版 70.12 和 80.12，SYS_MUTATE 子功能 40 接收 RSI 路径、RDX 输出地址和 R10 容量。RAX 返回状态，RDX 返回含终止符的写入字节数，失败时计数为零。Shell 的 readlink 已接入，旧接口 19 仍可用。
+
+## 875. ATAPI 逻辑块大小
+
+IDE 和 SATA 光驱按容量响应处理 512、1024、2048 和 4096 字节逻辑块，统一换算容量、缓存、跨块读取和多会话起始位置。其他块大小会被拒绝。四种尺寸用模拟响应验证，标准光盘另在 QEMU 中验证换盘与文件读取。
+
+## 876. zSea 旋转和翻转插件
+
+ROTATE.K64 和 RAWROT.BIN 复用原版 ROTATE.OBJ 的汇编循环，支持左右旋转和水平、垂直翻转。可处理静态 RAW 以及 GIF2RAW 生成的多帧 RAW1，旋转时同步转换帧位置。1、2、4 位图像以行对齐方式重新打包，保留调色板和位深。
+
+## 877. 套接字可读长度
+
+对照原版 socket.inc 的 MSG_PEEK，增加两个 SYS_SYSTEM 子功能。191 用 R9 指定 UDP 句柄，返回队首数据报长度或空队列的零。192 用 R10 指定 TCP 句柄，返回全部未读字节数，暂时无数据返回 NET_TCP_AGAIN，读到流末尾返回零。句柄零选择当前进程默认端点。两个调用均不复制或消费数据。
+
+## 878. TCP 时间戳与旧报文
+
+对照原版 TCP 输入、输出路径协商时间戳，记录最近时间戳和上次确认序号。双方启用后，数据、确认和关闭报文携带 12 字节选项。按 32 位回绕顺序识别过期报文，24 天空闲后解除旧值约束。重发已完整接收的数据时再次确认，避免上一次确认丢失导致停顿。未实现基于时间戳的动态重传超时估算。
+
+## 879. 设备、分区和文件夹统一枚举
+
+SYS_MUTATE 子功能 41 对应原版 70.1 和 80.1。可从根目录列出设备，再进入分区和卷内目录。子目录开头的 `.`、`..` 计入分页条数，设备和卷根目录省略这两项。保留旧接口的索引规则。
+
+## 880. IDE 多扇区 PIO 传输
+
+参考 hd_drv.inc 实现连续 PIO 读写。LBA28 每次最多 256 个扇区，计数 0 表示 256。LBA48 每条命令最多传输 32768 个扇区。QEMU 已验证 DMA 故障后切换到 PIO，跨越 256 扇区边界读写时内容和命令数符合预期。
+
+## 881. zSea 直接打开压缩和位域 BMP
+
+浏览时使用 CNV_BMP.K64 读取 RLE4、RLE8、RGB555、RGB565 和 32 位位域图。普通 BMP 沿用流式读取。损坏图片不会替换当前画面。QEMU 验证浏览、旋转与 PNG 导出。
 
 ---
 

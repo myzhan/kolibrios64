@@ -6,43 +6,70 @@ CLASSIC_MENU_STEP = 200
 CLASSIC_MENU_PANELS = 4
 CLASSIC_ROW_H = 26
 CLASSIC_NAVIGATION = 256
-CLASSIC_SHORTCUT_SIZE = 16
 CLASSIC_MENU_ITEM_SIZE = 24
 CLASSIC_CELL = 68
 
 desktop_classic_paint:
         desktop_enter
-        xor     ebx,ebx
         cmp     byte [desktop_background_active],0
         je      .stock
         mov     rcx,[desktop_background_buffer]
         jmp     .with_shortcuts
 .stock:
-        ; The stock 4:3 frame embeds a crop. On a 16:9 GOP viewport,
+        ; The stock 4:3 frame embeds a crop. On a 16:9 viewport,
         ; take the complete original wallpaper and draw shortcuts separately.
         call    desktop_wide_wallpaper
         test    eax, eax
         jnz     .wide
-        lea     rcx, [classic_frame]
+        cmp     byte [icon_drop_valid],0
+        jne     .adjusted
+        cmp     dword [desktop_icons_custom],0
+        jne     .adjusted
+        lea     rcx, [desktop_wallpaper]
+        cmp     dword [video_logical_width],DESKTOP_SCREEN_W
+        jne     .adjusted
+        cmp     dword [video_logical_height],DESKTOP_SCREEN_H
+        jne     .adjusted
         cmp     dword [desktop_work_top],0
         jne     .adjusted
         cmp     dword [desktop_work_bottom],CLASSIC_BAR_Y
-        je      .base
+        jne     .adjusted
+        cmp     dword [desktop_bar_w],DESKTOP_SCREEN_W
+        jne     .adjusted
+        cmp     dword [desktop_bar_folded],0
+        jne     .adjusted
+        xor     edx,edx
+        xor     r8d,r8d
+        mov     r9d,DESKTOP_SCREEN_W
+        mov     dword [rsp+32],DESKTOP_SCREEN_H
+        call    video_blit_rect
+        test    eax,eax
+        jnz     .out
+        ; Reuse the wallpaper already in the image. Apply exact stock
+        ; alpha-composited spans at the actual canvas stride. The taskbar
+        ; is drawn separately by desktop_taskbar_draw below.
+        lea     rsi,[classic_stock_runs]
+        cld
+.span:
+        lodsd
+        test    eax,eax
+        jz      .input
+        movzx   ecx,ax
+        shr     eax,16
+        imul    eax,[video_canvas_stride]
+        mov     edi,eax
+        lodsd
+        add     rdi,rax
+        add     rdi,[video_canvas_ptr]
+        rep movsd
+        jmp     .span
+.wide:
+        lea     rcx,[video_canvas]
+        jmp     .with_shortcuts
 .adjusted:
         lea     rcx,[desktop_wallpaper]
 .with_shortcuts:
-        mov     ebx,1
-.base:
-        xor     edx, edx
-        xor     r8d, r8d
-        mov     r9d, DESKTOP_SCREEN_W
-        mov     dword [rsp+32], DESKTOP_SCREEN_H
-        call    video_blit_rect
-        test    eax, eax
-        jnz     .out
-        test    ebx,ebx
-        jz      .input
-.wide:
+        call    desktop_background_fit
         call    desktop_shortcuts_draw
 .input:
         call    desktop_taskbar_draw
@@ -77,8 +104,12 @@ desktop_classic_paint:
 
 classic_input_status:
         desktop_enter
+        mov     ebx,[video_logical_width]
+        shr     ebx,1
+        sub     ebx,188
         movzx   eax, byte [input_ps2_devices]
         or      al, [input_usb_devices]
+        or      al, [i2c_online]
         cmp     eax, INPUT_PS2_KBD or INPUT_PS2_MOUSE
         je      .usb_status
         lea     r12, [classic_no_input]
@@ -95,20 +126,22 @@ classic_input_status:
         test    al, INPUT_PS2_MOUSE
         cmovnz  r12, rdx
 .draw_status:
-        mov     ecx, 324
+        mov     ecx,ebx
         mov     edx,[desktop_work_top]
         add     edx,10
         mov     r8d, 376
         mov     r9d, 20
         mov     dword [rsp+32], 0x36455b
         call    video_fill_rect
-        mov     ecx, 334
+        lea     ecx,[rbx+10]
         mov     edx,[desktop_work_top]
         add     edx,15
         mov     r8d, 0xffffff
         mov     r9, r12
         call    classic_text
 .usb_status:
+        cmp     byte [i2c_online],0
+        jne     .diag
         test    byte [input_usb_devices], INPUT_PS2_MOUSE
         jnz     .diag
         cmp     byte [xhci_host_stage], XHCI_STAGE_ABSENT
@@ -130,14 +163,14 @@ classic_input_status:
         je      .draw_usb
         lea     r12, [classic_usb_power]
 .draw_usb:
-        mov     ecx, 324
+        mov     ecx,ebx
         mov     edx, [desktop_work_top]
         add     edx, 30
         mov     r8d, 376
         mov     r9d, 14
         mov     dword [rsp+32], 0x36455b
         call    video_fill_rect
-        mov     ecx, 334
+        lea     ecx,[rbx+10]
         mov     edx, [desktop_work_top]
         add     edx, 32
         mov     r8d, 0xffffff
@@ -145,26 +178,60 @@ classic_input_status:
         call    classic_text
 .diag:
 if defined K64_USB_DIAG
-        sub     rsp, 96
-        lea     rcx, [rsp+40]
-        call    xhci_format_desktop_diag
-        mov     ecx, 324
-        mov     edx, [desktop_work_top]
-        add     edx, 46
-        mov     r8d, 416
-        mov     r9d, 14
+        mov     eax,[video_logical_width]
+        sub     eax,XHCI_DIAG_TEXT_W+20
+        cmp     ebx,eax
+        cmova   ebx,eax
+        sub     rsp, 144
+        lea     r12,[classic_usb_formatters]
+        mov     r13d,[desktop_work_top]
+        add     r13d,46
+        mov     r14d,4
+        cmp     byte [xhci2.xhci_host_stage],XHCI_STAGE_ABSENT
+        jne     .dual_diag
+        lea     r12,[classic_usb_single]
+        cmp     qword [xhci_hub_probe_mask],0
+        je      .diag_size
+        inc     r14d
+        jmp     .diag_size
+.dual_diag:
+        add     r14d,4
+        mov     rax,[xhci_hub_probe_mask]
+        or      rax,[xhci2.xhci_hub_probe_mask]
+        jz      .diag_size
+        add     r14d,2
+.diag_size:
+        mov     ecx,ebx
+        mov     edx,r13d
+        mov     r8d,XHCI_DIAG_TEXT_W + 20
+        imul    r9d,r14d,14
         mov     dword [rsp+32], 0x36455b
         call    video_fill_rect
-        mov     ecx, 334
-        mov     edx, [desktop_work_top]
-        add     edx, 48
-        mov     r8d, 0xffffff
-        lea     r9, [rsp+40]
+.diag_row:
+        lea     rcx,[rsp+40]
+        call    qword [r12]
+        lea     ecx,[rbx+10]
+        lea     edx,[r13+2]
+        mov     r8d,0xffffff
+        lea     r9,[rsp+40]
         call    classic_text
-        add     rsp, 96
+        add     r12,8
+        add     r13d,14
+        dec     r14d
+        jnz     .diag_row
+        add     rsp, 144
 end if
         desktop_leave
         ret
+if defined K64_USB_DIAG
+classic_usb_single:
+        dq xhci_format_desktop_diag, xhci_format_root_masks, xhci_format_links, xhci_format_input, xhci_format_hubs
+classic_usb_formatters:
+        dq xhci_format_desktop_diag, xhci_format_root_masks, xhci_format_links
+        dq xhci2.xhci_format_desktop_diag, xhci2.xhci_format_root_masks, xhci2.xhci_format_links
+        dq xhci_format_input, xhci2.xhci_format_input
+        dq xhci_format_hubs, xhci2.xhci_format_hubs
+end if
 classic_no_input      db 'PS/2 keyboard and mouse unavailable', 0
 classic_no_keyboard   db 'PS/2 keyboard unavailable', 0
 classic_usb_pointer_keys db 'Mouse unavailable: Alt+arrows move, Alt+Enter clicks', 0
@@ -191,7 +258,8 @@ classic_menu_geometry:
         lea     rdx, [classic_pages]
         mov     r12, [rdx + rax]
         mov     r13d, [rdx + rax + 8]
-        imul    eax, r13d, CLASSIC_ROW_H
+        mov     eax,r13d
+        imul    eax,[classic_menu_row_h]
         mov     r14d,[desktop_work_top]
         test    r14d,r14d
         jnz     .positioned
@@ -212,11 +280,12 @@ desktop_classic_menu_draw:
 .position:
         call    classic_menu_geometry
         imul    r15d, ebp, CLASSIC_MENU_STEP
-        add     r15d, CLASSIC_MENU_X
+        add     r15d,[classic_menu_left]
         mov     ecx, r15d
         mov     edx, r14d
         mov     r8d, CLASSIC_MENU_W
-        imul    r9d,r13d,CLASSIC_ROW_H
+        mov     r9d,r13d
+        imul    r9d,[classic_menu_row_h]
         inc     r9d
         mov     dword [rsp+32], 0xbcb5aa
         call    video_fill_rect
@@ -225,7 +294,8 @@ desktop_classic_menu_draw:
         lea     ecx, [r15d + 1]
         mov     edx, r14d
         mov     r8d, CLASSIC_MENU_W - 2
-        mov     r9d, CLASSIC_ROW_H - 2
+        mov     r9d,[classic_menu_row_h]
+        sub     r9d,2
         mov     eax, 0xddd7cf
         mov     r10d, 0xf7f1e9
         cmp     r12, [classic_selection + rbp*8]
@@ -233,7 +303,8 @@ desktop_classic_menu_draw:
         mov     [rsp+32], eax
         call    video_fill_rect
         lea     ecx, [r15d + 1]
-        lea     edx, [r14d + CLASSIC_ROW_H - 1]
+        lea     edx,[r14-1]
+        add     edx,[classic_menu_row_h]
         mov     r8d, CLASSIC_MENU_W - 2
         mov     r9d, 1
         mov     dword [rsp+32], 0xf2efec
@@ -260,7 +331,7 @@ desktop_classic_menu_draw:
         call    classic_text
 .next:
         add     r12, CLASSIC_MENU_ITEM_SIZE
-        add     r14d, CLASSIC_ROW_H
+        add     r14d,[classic_menu_row_h]
         dec     r13d
         jnz     .item
         inc     ebp
@@ -346,23 +417,63 @@ desktop_classic_menu_click:
         js      .unused
         call    desktop_taskbar_contains
         jnc     .item
-        cmp     ecx, 55
-        jae     .min_left
+        cmp     dword [desktop_bar_folded],0
+        jne     .expand
+        cmp     ecx,TASKBAR_FOLD_W
+        jae     .menu
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MIN_LEFT
+        jz      .panel_empty
+        mov     dword [desktop_bar_folded],-1
+        jmp     .close
+.expand:
+        mov     dword [desktop_bar_folded],0
+        jmp     .close
+.menu:
+        cmp     ecx,TASKBAR_MENU_RIGHT
+        jae     .clean
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MENU
         jnz     .toggle
         jmp     .panel_empty
-.min_left:
-        cmp     ecx, 76
-        jae     .min_right
-        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MIN_LEFT
-        jnz     .hide
+.clean:
+        cmp     ecx,76
+        jae     .pages
+        cmp     dword [desktop_bar_show_desktop],0
+        jne     .hide
         jmp     .panel_empty
+.pages:
+        cmp     dword [desktop_bar_show_apps],0
+        je      .min_right
+        mov     eax,[desktop_bar_slots]
+        cmp     eax,[app_button_count]
+        jae     .min_right
+        lea     edx,[rcx-APP_WINDOW_TASK_X]
+        cmp     edx,TASKBAR_PAGE_W
+        jae     .next_page
+        cmp     dword [desktop_bar_first],0
+        je      .close
+        sub     [desktop_bar_first],eax
+        jmp     .close
+.next_page:
+        lea     edx,[rcx+APP_WINDOW_TRAY_W+TASKBAR_PAGE_W]
+        sub     edx,[desktop_bar_w]
+        cmp     edx,TASKBAR_PAGE_W
+        jae     .min_right
+        add     eax,[desktop_bar_first]
+        cmp     eax,[app_button_count]
+        jae     .close
+        mov     [desktop_bar_first],eax
+        jmp     .close
 .min_right:
+        add     ecx,DESKTOP_SCREEN_W
+        sub     ecx,[desktop_bar_w]
+        jb      .panel_empty
         lea     eax,[rcx-933]
         cmp     eax,15
         jae     .clock
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MIN_RIGHT
-        jnz     .hide
+        jz      .panel_empty
+        mov     dword [desktop_bar_folded],1
+        jmp     .close
 .clock:
         lea     eax,[rcx-953]
         cmp     eax,18
@@ -396,13 +507,20 @@ desktop_classic_menu_click:
         call    app_window_toggle_desktop
         jmp     .close
 .calendar:
+        lea     rcx,[desktop_clock_program]
+        cmp     byte [rcx],0
+        jne     .tray_program
         mov     qword [desktop_app_launch_requested], 3
         jmp     .close
 .language:
         call    desktop_keyboard_cycle
         jmp     .close
 .cpu_monitor:
+        lea     rcx,[desktop_monitor_program]
+        cmp     byte [rcx],0
+        jne     .tray_program
         lea     rcx,[taskbar_monitor_path]
+.tray_program:
         xor     edx,edx
         xor     r8d,r8d
         xor     r9d,r9d
@@ -427,6 +545,8 @@ desktop_classic_menu_click:
         ret
 
 desktop_classic_toggle_state:
+        cmp     byte [desktop_menu_program],0
+        jne     desktop_taskbar_menu_launch
         xor     qword [desktop_menu_flag], 1
         mov     dword [classic_page], 0
         mov     dword [classic_depth], 0
@@ -591,8 +711,8 @@ classic_menu_activate:
 ; ESI/EDI = mouse x/y. Return menu entry in R12, panel/page in EBX/EBP,
 ; or carry set when the point is outside the menu.
 classic_menu_item_at:
-        lea     eax, [rsi - CLASSIC_MENU_X]
-        test    eax, eax
+        mov     eax,esi
+        sub     eax,[classic_menu_left]
         js      .miss
         xor     edx, edx
         mov     ecx, CLASSIC_MENU_STEP
@@ -615,7 +735,7 @@ classic_menu_item_at:
         sub     eax, r14d
         jb      .miss
         xor     edx, edx
-        mov     ecx, CLASSIC_ROW_H
+        mov     ecx,[classic_menu_row_h]
         div     ecx
         cmp     eax, r13d
         jae     .miss
@@ -628,32 +748,45 @@ classic_menu_item_at:
         ret
 
 ; Check shortcuts after ordinary window hit testing. R15 is the click tick.
-desktop_classic_shortcut:
+; ECX/EDX = logical point. RAX is the topmost record or null.
+desktop_icon_at_point:
         desktop_enter
-        lea     r12, [classic_shortcuts]
-        mov     ebx, CLASSIC_SHORTCUT_COUNT
+        mov     ebx,[desktop_icons+ICONS_COUNT]
+        imul    eax,ebx,ICON_BYTES
+        lea     r12,[desktop_icons+ICONS_ITEMS+rax]
+        test    ebx,ebx
+        jz      .miss
 .next:
-        mov     eax, ecx
-        movzx   r10d, word [r12]
-        sub     eax, r10d
-        cmp     eax, CLASSIC_CELL
+        ; The last tile drawn wins if opposite anchors meet after resize.
+        sub     r12,ICON_BYTES
+        call    desktop_icon_position
+        jc      .skip
+        mov     eax,ecx
+        sub     eax,r10d
+        cmp     eax,CLASSIC_CELL
         jae     .skip
-        mov     eax, edx
-        movzx   r10d, word [r12 + 2]
-        mov     r11d,[desktop_work_top]
-        cmp     word [r12+6],0
-        je      .position_y
-        mov     r11d,[desktop_work_bottom]
-        sub     r11d,CLASSIC_BAR_Y
-.position_y:
-        add     r10d,r11d
-        sub     eax, r10d
-        cmp     eax, CLASSIC_CELL
-        jb      .clicked
+        mov     eax,edx
+        sub     eax,r11d
+        cmp     eax,[classic_shortcut_step]
+        jb      .hit
 .skip:
-        add     r12, CLASSIC_SHORTCUT_SIZE
         dec     ebx
         jnz     .next
+.miss:
+        xor     eax,eax
+        jmp     .out
+.hit:
+        mov     rax,r12
+.out:
+        desktop_leave
+        ret
+
+desktop_classic_shortcut:
+        desktop_enter
+        call    desktop_icon_at_point
+        mov     r12,rax
+        test    rax,rax
+        jnz     .clicked
         mov     qword [classic_last_shortcut], 0
         cmp     qword [classic_unavailable], 0
         je      .done
@@ -668,12 +801,16 @@ desktop_classic_shortcut:
         cmp     rax, [input_pointer_settings+POINTER_DOUBLE_CLICK*8]
         ja      .remember
         mov     qword [classic_last_shortcut], 0
-        movzx   eax, word [r12 + 4]
-        mov     r9, [r12 + 8]
-        call    classic_launch
+        call    desktop_icon_launch
         mov     byte [app_window_dirty], 1
         jmp     .done
 .remember:
+        cmp     byte [desktop_icons_fixed],0
+        jne     .click_only
+        mov     [icon_capture],r12
+        mov     [icon_press_x],ecx
+        mov     [icon_press_y],edx
+.click_only:
         mov     [classic_last_shortcut], r12
         mov     [classic_shortcut_tick], r15
 .done:
@@ -732,7 +869,8 @@ desktop_classic_clock:
 classic_missing_text db 'Not yet ported', 0
 classic_arrow        db '>', 0
 align 16
-classic_frame:       file 'assets/classic-base.bgrx'
+classic_bar:         file 'assets/classic-base.bgrx':CLASSIC_BAR_Y*DESKTOP_SCREEN_W*4,(DESKTOP_SCREEN_H-CLASSIC_BAR_Y)*DESKTOP_SCREEN_W*4
+classic_stock_runs:  file 'assets/classic-stock.runs'
 classic_font:        file 'assets/classic-font.raw'
 classic_menu_icons:  file 'assets/classic-menu.bgrx'
 include 'classic-catalog.inc'

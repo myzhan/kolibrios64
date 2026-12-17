@@ -25,6 +25,8 @@ fs_resize_file:
 ; stage the original short entry. No on-disk changes before validation.
 fs_prepare_existing_file:
         fs_enter
+        cmp     dword [fs_xfs_version],0
+        jne     .denied
         cmp     dword [fs_ext_inodes],0
         jne     .denied
         cmp     dword [fs_exfat_active],0

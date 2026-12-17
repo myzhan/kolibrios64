@@ -1,17 +1,16 @@
 include 'rtl-registers.inc'
 
 ; RTL8169/8110, RTL8168/8111, RTL810x and RTL8139C+ use 16-byte descriptors.
-RTL_DESC_COUNT = 8
+RTL_DESC_COUNT = 32             ; RTL8169.asm NUM_RX_DESC / NUM_TX_DESC
 RTL_DESC_BUFFER = 2048
 RTL_DESC_OWN = 1 shl 31
 RTL_DESC_EOR = 1 shl 30
 RTL_DESC_FS = 1 shl 29
 RTL_DESC_LS = 1 shl 28
 RTL_DESC_RX_ERROR = (1 shl 21) or (1 shl 19) or (1 shl 18)
-RTL_DESC_TX = net_tx_ring + 256
 
-if RTL_DESC_COUNT * RTL_DESC_BUFFER > NET_RX_COUNT * NET_FRAME_CAP
-        err 'Realtek descriptor buffers exceed Ethernet DMA area'
+if RTL_DESC_COUNT > 32 | RTL_DESC_COUNT * 16 > NET_Q_PAGES * 4096 | RTL_DESC_BUFFER + NET_FRAME_CAP > MM_PAGE_SIZE
+        err 'Realtek descriptors exceed the completion bitmap or DMA area'
 end if
 
 rtl8169_init:
@@ -109,21 +108,38 @@ rtl_desc_init:
         test    eax, eax
         jnz     .fail
         mov     rbx, rdx
-        lea     rax, [rbx + net_rx_frames - net_rx_ring]
+        ; One identity-mapped page per slot. Keep RX in the first 2 KiB
+        ; and the corresponding TX payload separate in the second half.
+        xor     r14d, r14d
+.allocate:
+        call    pmm_alloc_page
+        test    eax, eax
+        jnz     .free
+        mov     [rtl_desc_pages + r14*4], edx
+        inc     r14d
+        cmp     r14d, RTL_DESC_COUNT
+        jb      .allocate
         lea     rdi, [net_rx_ring]
-        mov     ecx, RTL_DESC_COUNT
-.rx:
+        lea     rsi, [net_tx_ring]
+        xor     ecx, ecx
+.pair:
+        mov     eax, [rtl_desc_pages + rcx*4]
         mov     dword [rdi], RTL_DESC_OWN or RTL_DESC_BUFFER
         mov     dword [rdi + 4], 0
         mov     [rdi + 8], rax
-        add     rax, RTL_DESC_BUFFER
+        add     eax, RTL_DESC_BUFFER
+        mov     qword [rsi], 0
+        mov     [rsi + 8], rax
         add     rdi, 16
-        loop    .rx
+        add     rsi, 16
+        inc     ecx
+        cmp     ecx, RTL_DESC_COUNT
+        jb      .pair
         or      dword [rdi - 16], RTL_DESC_EOR
-        mov     dword [net_tx_ring], RTL_DESC_EOR
-        mov     dword [net_tx_ring + 4], 0
-        lea     rax, [rbx + RTL_DESC_TX - net_rx_ring]
-        mov     qword [net_tx_ring + 8], rax
+        or      dword [rsi - 16], RTL_DESC_EOR
+        mov     dword [rtl_desc_tx_slot], 0
+        mov     dword [rtl_desc_pending], 0
+        mov     byte [net_tx_busy], 0
         mov     [rtl_desc_poll], bp
         mov     dword [rtl_desc_rx_slot], 0
         sfence
@@ -215,6 +231,14 @@ rtl_desc_init:
 .ready:
         mov     eax, 1
         jmp     .out
+.free:
+        test    r14d, r14d
+        jz      .fail
+        dec     r14d
+        xor     ecx, ecx
+        xchg    ecx, [rtl_desc_pages + r14*4]
+        call    pmm_free_page
+        jmp     .free
 .fail:
         cmp     qword [rtl_desc_regs],0
         jns     .clear_regs
@@ -232,28 +256,65 @@ include 'rtl8168-pcie.inc'
 
 rtl_desc_send:
         app_enter
-        mov     ebx, ecx
+        mov     ebx, [rtl_desc_tx_slot]
+        bt      [rtl_desc_pending], ebx
+        jc      .out
+        mov     eax, ebx
+        shl     eax, 4
+        lea     r8, [net_tx_ring + rax]
+        test    dword [r8], RTL_DESC_OWN
+        jnz     .out
+        mov     eax, ecx
         lea     rsi, [net_tx_frame]
-        lea     rdi, [RTL_DESC_TX]
+        mov     edi, [rtl_desc_pages + rbx*4]
+        add     edi, RTL_DESC_BUFFER
+        cld
         rep movsb
-        or      ebx, RTL_DESC_OWN or RTL_DESC_EOR or RTL_DESC_FS or RTL_DESC_LS
-        mov     dword [net_tx_ring + 4], 0
+        or      eax, RTL_DESC_OWN or RTL_DESC_FS or RTL_DESC_LS
+        cmp     ebx, RTL_DESC_COUNT - 1
+        jne     .publish
+        or      eax, RTL_DESC_EOR
+.publish:
+        mov     dword [r8 + 4], 0
+        bts     [rtl_desc_pending], ebx
         sfence
-        mov     [net_tx_ring], ebx
+        mov     [r8], eax
         sfence
+        inc     ebx
+        and     ebx, RTL_DESC_COUNT - 1
+        mov     [rtl_desc_tx_slot], ebx
+        bt      [rtl_desc_pending], ebx
+        setc    byte [net_tx_busy]
         movzx   edx,word [rtl_desc_poll]
         add     rdx,[rtl_desc_regs]
         mov     al, 0x40                ; normal-priority queue
         rtl_write al
-        mov     byte [net_tx_busy], 1
         inc     qword [net_tx_packets]
+.out:
         app_leave
         ret
 
+; RTL8169.asm .txloop. Pending bits replace the old software buffer
+; pointers. Reclaim every completed slot, even if an earlier one is busy.
 rtl_desc_reap:
-        test    byte [net_tx_ring + 3], 0x80
-        jnz     .out
-        mov     byte [net_tx_busy], 0
+        mov     edx, [rtl_desc_pending]
+        test    edx, edx
+        jz      .out
+.next:
+        bsf     r8d, edx
+        btr     edx, r8d
+        mov     eax, r8d
+        shl     eax, 4
+        test    byte [net_tx_ring + rax + 3], 0x80
+        jnz     .owned
+        lfence
+        btr     [rtl_desc_pending], r8d
+.owned:
+        test    edx, edx
+        jnz     .next
+        mov     eax, [rtl_desc_tx_slot]
+        bt      [rtl_desc_pending], eax
+        setc    byte [net_tx_busy]
 .out:
         ret
 
@@ -280,8 +341,7 @@ rtl_desc_pump:
         jb      .release
         cmp     ecx, NET_FRAME_CAP
         ja      .release
-        imul    eax, r12d, RTL_DESC_BUFFER
-        lea     rsi, [net_rx_frames + rax]
+        mov     esi, [rtl_desc_pages + r12*4]
         inc     qword [net_rx_packets]
         call    net_receive
 .release:
@@ -299,8 +359,13 @@ rtl_desc_pump:
         dec     ebx
         jnz     .next
 .out:
+        cmp     dword [pci_intx_index],0
+        jne     .done
+        cmp     dword [pci_msi_function],0
+        jne     .done
         rtl_reg 0x3e
         mov     ax, 0xffff
         rtl_write ax
+.done:
         app_leave
         ret

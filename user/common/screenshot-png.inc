@@ -1,12 +1,26 @@
 ; One zlib stream across IDAT chunks, with an uncompressed block per batch.
+prepare_header:
+        mov     eax, [shot_width]
+        bswap   eax
+        mov     dword [header_copy+16], eax
+        mov     eax, [shot_height]
+        bswap   eax
+        mov     dword [header_copy+20], eax
+        lea     rsi, [header_copy+12]
+        mov     ecx, 17
+        call    png_crc
+        bswap   eax
+        mov     dword [header_copy+29], eax
+        ret
+
 save_pixels:
         mov     dword [file_row], 0
         mov     dword [adler_a], 1
         mov     dword [adler_b], 0
 .batch:
         mov     edi, [file_row]
+        mov     ecx, [batch_rows]
         call    read_rows
-        cmp     eax, SCREEN_W * BATCH_ROWS * 4
         jne     .error
         lea     rdi, [encoded + 8]
         cmp     dword [file_row], 0
@@ -14,17 +28,22 @@ save_pixels:
         mov     ax, 0x0178
         stosw
 .block:
-        add     dword [file_row], BATCH_ROWS
-        cmp     dword [file_row], SCREEN_H
+        mov     ebx, [batch_count]
+        mov     eax, [shot_width]
+        lea     eax, [rax+rax*2+1]
+        imul    eax, ebx
+        mov     [batch_bytes], eax
+        add     [file_row], ebx
+        mov     eax, [shot_height]
+        cmp     [file_row], eax
         sete    al
         stosb
-        mov     ax, PNG_BATCH_BYTES
+        mov     eax, [batch_bytes]
         stosw
         not     ax
         stosw
         mov     r12, rdi
         lea     rsi, [pixels]
-        mov     ebx, BATCH_ROWS
 .row:
         xor     eax, eax
         stosb                           ; unfiltered row
@@ -32,9 +51,10 @@ save_pixels:
         dec     ebx
         jnz     .row
         mov     rsi, r12
-        mov     ecx, PNG_BATCH_BYTES
+        mov     ecx, [batch_bytes]
         call    update_adler
-        cmp     dword [file_row], SCREEN_H
+        mov     eax, [shot_height]
+        cmp     [file_row], eax
         jne     .chunk
         mov     eax, [adler_b]
         shl     eax, 16
@@ -60,7 +80,8 @@ save_pixels:
         call    append
         test    eax, eax
         jnz     .out
-        cmp     dword [file_row], SCREEN_H
+        mov     eax, [shot_height]
+        cmp     [file_row], eax
         jb      .batch
         lea     rsi, [image_end]
         mov     edx, 12

@@ -57,6 +57,9 @@ include '../drivers/input/serial-mouse.inc'
 end if
 include 'keyboard.inc'
 include 'mouse.inc'
+if defined K64_RUNTIME
+include 'session.inc'
+end if
 include 'selftest.inc'
 
 ; ------------------------------------------------------------------

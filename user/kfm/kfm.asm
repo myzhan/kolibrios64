@@ -4,7 +4,7 @@ APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 WINDOW_CLIENT_WIDTH = 800
 WINDOW_CLIENT_HEIGHT = 440
@@ -13,12 +13,16 @@ include '../common/window.inc'
 include '../common/screen.inc'
 include '../common/events.inc'
 include '../common/system.inc'
-include '../common/process.inc'
 include '../common/volumes.inc'
+include '../common/file-write.inc'
 include '../common/file-association-state.inc'
 
+include '../common/cjk16.inc'
 virtual at 0x100600000
-frame   rd CLIENT_W * CLIENT_H
+cjk16_storage
+FRAME_POINTER = 1
+TEXT_FRAME_POINTER = 1
+TEXT_DYNAMIC_STRIDE = 1
 association_storage
 align 16
 kfm_bss = $
@@ -44,60 +48,32 @@ start:
 
 kfm_text:
         jmp     draw_text
-kfm_box:
-        xchg    ecx,r8d
-        jmp     fill_box
-kfm_open:
-        mov     rsi,rdi
-        jmp     association_open
-kfm_media:
-        mov     rsi,rdi
-        mov     edi,VOLUMES_SNAPSHOT
-        mov     eax,SYS_VOLUMES
-        syscall
-        mov     [rsi],r9
-        mov     eax,r8d
+include '../common/compact-text.inc'
+kfm_toolbar:
+        lea     rax,[buttons]
         ret
-kfm_mutate:
-        mov     r8,rcx
-        bts     rdi,MUTATE_CHECK_MEDIA_BIT
-        xor     r10d,r10d
-        mov     eax,11
-        syscall
+kfm_icons:
+        lea     rax,[icons]
         ret
-kfm_modifiers:
-        mov     edi,SYSTEM_INPUT_ACTIVITY
-        mov     eax,SYS_SYSTEM
-        syscall
-        mov     eax,edx
-        ret
-kfm_scroll:
-        mov     rsi,rdi
-        mov     edi,SYSTEM_POINTER_SCROLL
-        mov     eax,SYS_SYSTEM
-        syscall
-        mov     [rsi],edx
-        ret
-memcpy:
-        mov     rax,rdi
-        mov     rcx,rdx
-        rep movsb
-        ret
-memset:
-        mov     r8,rdi
-        mov     eax,esi
-        mov     rcx,rdx
-        rep stosb
-        mov     rax,r8
-        ret
+buttons file 'buttons.raw'
+assert $ - buttons = 198 * 16 * 3
+icons file 'icons.raw'
+assert $ - icons = 18 * 10 * 9 * 3
+font file '../../kernel/desktop/assets/classic-font.raw'
+include '../common/file-batch.inc'
+include '../common/file-manager.inc'
+include '../common/file-transfer.inc'
+include '../common/clipboard-text.inc'
+include '../common/utf8.inc'
+include '../common/text-input.inc'
 
-include '../common/canvas.inc'
-font = video_font
+frame_w = client_width
+include '../common/text.inc'
 include '../common/native-calls.inc'
 include '../common/fileio.inc'
 include '../common/file-association.inc'
 include '../common/file-association-config.inc'
 include 'core.inc'
 
-caption db 'Classic KFM'
+caption db 'Kolibri File Manager v0.48e'
 .end:

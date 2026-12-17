@@ -130,6 +130,7 @@ fs_ntfs_volume_info:
 ; On begin the primary marker is written first. On finish the primary
 ; marker is cleared only after the mirror clear has been flushed.
 fs_ntfs_set_dirty:
+        mov     qword [fs_ntfs_live_dir],0
         fs_enter
         mov     r12d,ecx
         call    fs_ntfs_volume_state

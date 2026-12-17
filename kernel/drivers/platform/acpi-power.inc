@@ -72,6 +72,7 @@ platform_power_init:
         test    rdx, rdx
         cmovnz  rax, rdx
 .dsdt:
+        mov     r15,[mm_boot_state+MM_BOOT_STATE.bootinfo_phys]
         mov     rsi, rax
         mov     edi, 'DSDT'
         call    acpi_table
@@ -160,23 +161,23 @@ platform_efi_reset_init:
 .out:
         ret
 
-; ECX = table signature. Return RSI and ECX = validated table address and
-; length with CF clear, or CF set. RSI is the sole nonvolatile output.
-acpi_find_table:
-        app_enter
-        mov     ebp, ecx
+include 'acpi-info.inc'
+
+; Select and validate the root once for either lookup or enumeration.
+; RSI = root, ECX = payload length, EBX = entry stride, R15 = handover.
+acpi_root_table:
         mov     r15, [mm_boot_state + MM_BOOT_STATE.bootinfo_phys]
         test    byte [r15 + K64BOOTINFO.flags], K64BOOTINFO_FLAG_RSDP
-        jz      .done
+        jz      .invalid
         mov     rsi, [r15 + K64BOOTINFO.rsdp_addr]
         mov     ecx, 20
         call    acpi_readable
-        jc      .done
+        jc      .invalid
         mov     rax, 'RSD PTR '
         cmp     [rsi], rax
-        jne     .done
+        jne     .invalid
         call    acpi_checksum
-        jnz     .done
+        jnz     .invalid
         mov     r14d, [rsi+16]          ; RSDT fallback
         mov     ebx, 4
         cmp     byte [rsi+15], 2
@@ -203,12 +204,29 @@ acpi_find_table:
         mov     rsi, r14
         mov     edi, 'RSDT'
         call    acpi_table
-        jc      .done
+        jc      .invalid
 .entries:
         sub     ecx, 36
         lea     eax, [rbx-1]
         test    ecx, eax
-        jnz     .done
+        jnz     .invalid
+        clc
+        ret
+.invalid:
+        stc
+        ret
+
+; ECX = table signature. Return RSI and ECX = validated table address and
+; length with CF clear, or CF set. RSI is the sole nonvolatile output.
+acpi_find_table:
+        xor     edx,edx
+; EDX = zero-based instance among matching, checksum-valid tables.
+acpi_find_nth_table:
+        app_enter
+        mov     [rsp+32],edx
+        mov     ebp, ecx
+        call    acpi_root_table
+        jc      .done
         lea     r12, [rsi+36]
         lea     r13, [r12+rcx]
 .next:
@@ -224,6 +242,8 @@ acpi_find_table:
         mov     edi, ebp
         call    acpi_table
         jc      .next
+        sub     dword [rsp+32],1
+        jnc     .next
         mov     rax, rsi
         xor     edx, edx
         jmp     .return

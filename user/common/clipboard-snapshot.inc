@@ -1,29 +1,9 @@
 ; Read one complete item at a known revision. RSI = index, RDX = buffer,
-; R10 = capacity, R8 = expected revision. Return the READ result/type.
+; R10 = capacity, R8 = expected revision. Return the READ result/type and R9 encoding.
 clipboard_read_snapshot:
-        push    rdx
-        mov     edi, SYSTEM_CLIP_COUNT
+        mov     r9, -1
+clipboard_read_snapshot_slice:
+        mov     edi, SYSTEM_CLIP_SNAPSHOT
         mov     eax, SYS_SYSTEM
         syscall
-        cmp     rdx, r8
-        pop     rdx
-        jne     .changed
-        mov     edi, SYSTEM_CLIP_READ
-        mov     eax, SYS_SYSTEM
-        syscall
-        test    rax, rax
-        js      .done
-        push    rax
-        push    rdx
-        mov     edi, SYSTEM_CLIP_COUNT
-        mov     eax, SYS_SYSTEM
-        syscall
-        cmp     rdx, r8
-        pop     rdx
-        pop     rax
-        jne     .changed
-.done:
-        ret
-.changed:
-        mov     rax, -12
         ret

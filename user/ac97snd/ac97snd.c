@@ -35,17 +35,17 @@ extern long create_pipe(long sockets[2]);
 extern long pipe_io(long operation, long handle, void *buffer, unsigned count);
 extern unsigned pixels[] __attribute__((visibility("hidden")));
 
-enum { WIDTH = 480, PLAYER_HEIGHT = 128, PLAYLIST_HEIGHT = 360, PATH_BYTES = 128, TRACKS = 96 };
+enum { WIDTH = 480, PLAYER_HEIGHT = 128, PLAYLIST_HEIGHT = 360, PATH_BYTES = 4096, TRACKS = 96 };
 enum { INPUT_BYTES = 16384, MP3_SYNC_TAIL = 6916, OUTPUT_FRAMES = 1024, PCM_RATE = XM_SAMPLE_RATE };
 enum { XM_HEAP_BYTES = 64 * 1024 * 1024 };
 enum { BACK = 0x182532, PANEL = 0x263b4c, SELECTED = 0x365672,
        INK = 0xe9edf2, GREEN = 0xa0ffa0, MUTED = 0xacbccd };
 enum { NONE, MP3, WAVE, XM };
 enum { STOPPED, PLAYING, PAUSED, DRAINING };
-enum { PLAY, PAUSE, STOP, PREVIOUS, NEXT, QUIET, LOUD, BALANCE_LEFT, BALANCE_RIGHT };
+enum { PLAY, PAUSE, STOP, PREVIOUS, NEXT, QUIET, LOUD, BALANCE_LEFT, BALANCE_RIGHT, TOGGLE, NO_ACTION };
 enum { BALANCE_LIMIT = 100 };
 enum { WAIT_KEY = 1, WAIT_CLICK = 2, WAIT_WHEEL = 8, WAIT_CLOSE = 16,
-       WAIT_MESSAGE = 64, WAIT_PIPE = 128, WAIT_CHILD = 256 };
+       WAIT_PIPE = 128, WAIT_CHILD = 256 };
 
 #define OS(n,a,b,c,d) native_call((n), (long)(a), (long)(b), (long)(c), (long)(d))
 static char playlist[TRACKS][PATH_BYTES];
@@ -240,14 +240,17 @@ static void add_track(const char *list, char *line, unsigned count) {
     ++tracks;
 }
 
-static void load_playlist(const char *path) {
+#include "listplay-path.c"
+
+static void load_playlist(const char *path, int standalone) {
     close_track();
     tracks = selected = 0;
     ++playlist_version;
     playlist_dirty = 1;
     message = 0;
     if (!path || !*path) return;
-    if (!extension(path, ".m3u") && !extension(path, ".m3u8")) {
+    int m3u = extension(path, ".m3u") || extension(path, ".m3u8");
+    if (!standalone && !m3u) {
         unsigned n = length(path);
         if (n < PATH_BYTES) {
             memcpy(playlist[0], path, n + 1);
@@ -258,27 +261,35 @@ static void load_playlist(const char *path) {
         if (list < 0) { message = "Could not open the playlist."; return; }
         char line[PATH_BYTES];
         unsigned count = 0;
-        int first = 1;
-        long n;
+        int first = 1, legacy = standalone && !m3u;
+        long n = 0;
         while (tracks < TRACKS && (n = OS(5, list, input, sizeof(input), 0)) > 0) {
             unsigned i = first && n >= 3 && input[0] == 239 &&
                          input[1] == 187 && input[2] == 191 ? 3 : 0;
+            if (i) legacy = 0;
             first = 0;
-            for (; i < (unsigned)n; ++i) {
+            for (; tracks < TRACKS && i < (unsigned)n; ++i) {
                 unsigned c = input[i];
                 if (c == '\r' || c == '\n') {
-                    if (count < PATH_BYTES) add_track(path, line, count);
+                    if (standalone) add_listplay_track(path, line, count, legacy);
+                    else if (count < PATH_BYTES) add_track(path, line, count);
                     count = 0;
                 } else if (count < PATH_BYTES) {
                     line[count++] = c;
                 }
             }
         }
-        if (count < PATH_BYTES) add_track(path, line, count);
         OS(6, list, 0, 0, 0);
+        if (n < 0) {
+            tracks = 0;
+            message = "Could not read the playlist.";
+            return;
+        }
+        if (standalone) add_listplay_track(path, line, count, legacy);
+        else if (count < PATH_BYTES) add_track(path, line, count);
     }
     if (!tracks) { message = "No playable entries."; return; }
-    start_track(0);
+    if (!standalone) start_track(0);
 }
 
 static int refill(void) {
@@ -522,7 +533,18 @@ static void draw(void) {
     present(WIDTH, PLAYER_HEIGHT);
 }
 
+static unsigned media_action(unsigned scan) {
+    switch (scan) {
+    case 0x110: return PREVIOUS;
+    case 0x119: return NEXT;
+    case 0x122: return TOGGLE;
+    case 0x124: return STOP;
+    default: return NO_ACTION;
+    }
+}
+
 static void command(unsigned action) {
+    if (action == TOGGLE) action = mode == STOPPED ? PLAY : PAUSE;
     switch (action) {
     case PLAY:
         if (mode == PAUSED) mode = PLAYING;
@@ -579,6 +601,7 @@ static int input_key(unsigned key) {
     case 0x13: repeat_playlist = !repeat_playlist; break;
     case 0x19: toggle_playlist_window(); break;
     case 0x3d: open_file_dialog(); break;
+    default: command(media_action(key)); break;
     }
     return 1;
 }
@@ -595,10 +618,12 @@ static void input_pointer(unsigned xy) {
     }
 }
 
-int ac97snd_main(const char *argument) {
-    if (argument && !memcmp(argument, "--playlist ", 11))
+#include "listplay-window.c"
+
+int ac97snd_main(const char *argument, int standalone) {
+    if (!standalone && argument && length(argument) >= 11 && !memcmp(argument, "--playlist ", 11))
         return playlist_window(argument + 11);
-    if (argument && argument[0] == '-' && argument[1] == 'h' &&
+    if (!standalone && argument && argument[0] == '-' && argument[1] == 'h' &&
         (argument[2] == 0 || argument[2] == ' ' || argument[2] == '\t')) {
         hidden = 1;
         if (OS(13, 82, 0, 0, 0)) return 1;
@@ -615,8 +640,9 @@ int ac97snd_main(const char *argument) {
         }
     }
     fd = -1;
+    if (standalone) return listplay_window(argument);
     if (!hidden && !open_window("AC97snd", PLAYER_HEIGHT, 168)) return 1;
-    load_playlist(argument);
+    load_playlist(argument, 0);
     if (hidden) {
         while (mode != STOPPED) {
             pump_playback();
@@ -628,7 +654,7 @@ int ac97snd_main(const char *argument) {
     draw();
     for (;;) {
         const char *chosen = picked_file();
-        if (chosen) load_playlist(chosen);
+        if (chosen) load_playlist(chosen, 0);
         unsigned before = progress();
         unsigned before_mode = mode, before_track = selected;
         const char *before_message = message;
@@ -639,7 +665,7 @@ int ac97snd_main(const char *argument) {
         long picker = picker_process();
         unsigned mask = WAIT_KEY | WAIT_CLICK | WAIT_CLOSE;
         if (playlist_input) mask |= WAIT_PIPE;
-        if (picker) mask |= WAIT_MESSAGE | WAIT_CHILD;
+        if (picker) mask |= WAIT_CHILD;
         int timeout = mode == PLAYING || mode == DRAINING || (playlist_input && playlist_dirty) ? 1 : -1;
         long events = OS(15, mask, timeout, playlist_input, picker);
         if (events < 0 || (events & WAIT_CLOSE)) break;

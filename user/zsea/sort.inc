@@ -98,43 +98,6 @@ zsea_current_sort_key:
         mov     [current_key],rax
         ret
 
-; RSI/RDI = candidate and reference filenames, RAX = reference key.
-zsea_compare_sort:
-        cmp     byte [sort_mode],ZSEA_SORT_NAME
-        je      compare_names
-        cmp     byte [sort_mode],ZSEA_SORT_TYPE
-        je      .extension
-        cmp     [candidate_key],rax
-        je      compare_names
-        mov     eax,-1
-        jb      .out
-        mov     eax,1
-.out:
-        ret
-.extension:
-        push    rsi
-        push    rdi
-        call    .find_extension
-        xchg    rsi,rdi
-        call    .find_extension
-        xchg    rsi,rdi
-        call    compare_names
-        pop     rdi
-        pop     rsi
-        test    eax,eax
-        jz      compare_names
-        ret
-.find_extension:
-        mov     rdx,rsi
-.scan:
-        mov     al,[rdx]
-        inc     rdx
-        cmp     al,'.'
-        cmove   rsi,rdx
-        test    al,al
-        jnz     .scan
-        ret
-
 zsea_sort_labels dq zsea_sort_name_label,zsea_sort_type_label,zsea_sort_date_label,zsea_sort_size_label
 zsea_sort_title      db 'Directory sorting mode:',0
 zsea_sort_name_label db 'Name',0

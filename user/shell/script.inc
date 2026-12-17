@@ -76,11 +76,28 @@ run_named_command:
         stosw
         call    copy_string
         call    .exists
+if defined CLASSIC_CMD
+        jnc     .run
+        lea     rdi,[first_path]
+        add     rdi,10
+        mov     rsi,r13
+        call    copy_string
+        lea     rax,[first_path+PATH_MAX-4]
+        cmp     rdi,rax
+        ja      .unknown
+        mov     dword [rdi-1],'.bin'
+        mov     byte [rdi+3],0
+        call    .exists
+end if
         jc      .unknown
 .run:
+if defined CLASSIC_CMD
+        jmp     classic_launch
+else
         lea     rsi,[first_path]
         call    try_script
         jc      .done
+end if
         lea     rsi,[first_path]
         mov     rdx,r12
         jmp     shell_start_background
@@ -119,6 +136,10 @@ try_script:
         mov     [rbp+script_fd],eax
         mov     dword [rbp+script_offset],0
         mov     dword [rbp+script_limit],0
+if defined CLASSIC_CMD
+        mov     byte [classic_stop],0
+        jmp     .begin
+end if
         call    script_byte
         cmp     eax,0xef
         jne     .signature
@@ -190,7 +211,14 @@ try_script:
 .dispatch:
         call    .execute
         jc      .invalid_line
+if defined CLASSIC_CMD
+        cmp     byte [classic_stop],0
+        je      .line
+        dec     dword [active_scripts]
+        jmp     .handled
+else
         jmp     .line
+end if
 .execute:
         mov     byte [r12],0
         lea     rsi,[command]

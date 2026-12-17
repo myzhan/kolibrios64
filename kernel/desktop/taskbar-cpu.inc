@@ -68,11 +68,13 @@ desktop_cpu_meter_draw:
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CPU
         jz      .out
         desktop_enter
-        mov     ecx,973
+        mov     ecx,[desktop_bar_w]
+        sub     ecx,DESKTOP_SCREEN_W-973
         mov     edx,[desktop_bar_button_y]
         mov     r8d,7
         mov     r9d,[desktop_bar_button_h]
-        mov     dword [rsp+32],0xb02326
+        mov     eax,[desktop_bar_idle_color]
+        mov     [rsp+32],eax
         call    video_fill_rect
         mov     eax,[desktop_cpu_percent]
         imul    eax,[desktop_bar_button_h]
@@ -86,9 +88,11 @@ desktop_cpu_meter_draw:
         mov     edx,[desktop_bar_button_y]
         add     edx,[desktop_bar_button_h]
         sub     edx,eax
-        mov     ecx,973
+        mov     ecx,[desktop_bar_w]
+        sub     ecx,DESKTOP_SCREEN_W-973
         mov     r8d,7
-        mov     dword [rsp+32],0x3cb05c
+        mov     eax,[desktop_bar_cpu_color]
+        mov     [rsp+32],eax
         call    video_fill_rect
 .done:
         desktop_leave

@@ -251,6 +251,7 @@ cmi_write:
         call    pcm_copy_from_user
         test    eax, eax
         jnz     .out
+        mov     r14d,edx                ; normalized stereo bytes
         mov     rdi, [cmi_ring]
         cmp     qword [cmi_owner], 0
         jne     .append
@@ -261,22 +262,14 @@ cmi_write:
         mov     dword [cmi_play_pos], 0
 .append:
         lea     rsi, [cmi_input]
-        mov     ecx, r13d
-        lea     r8d, [r14d * 2]
+        mov     ecx,r14d
 .frame:
-        movzx   eax, word [rsi]
-        cmp     r14d, 1
-        je      .mono
-        mov     eax, [rsi]
-        jmp     .store
-.mono:
-        imul    eax, 0x10001
-.store:
+        mov     eax,[rsi]
         mov     [rdi + rbx], eax
         add     ebx, 4
         and     ebx, CMI_DMA_MASK
-        add     rsi, r8
-        sub     ecx, r8d
+        add     rsi,4
+        sub     ecx,4
         jnz     .frame
         mov     [cmi_write_pos], ebx
         mfence

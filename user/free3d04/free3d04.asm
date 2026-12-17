@@ -18,6 +18,8 @@ ray_y rd 1
 wall_height rd 1
 last_floor rd 1
 wall_index rd 1
+last_center rd 1
+released rb 1
 end virtual
 
 main:
@@ -36,6 +38,7 @@ main:
         fstp    st0
         mov     dword [player_x], 0x1ffff
         mov     dword [player_y], 0x1ffff
+        call    pointer_skin
 .paint:
         call    draw_maze
         call    present_canvas
@@ -53,6 +56,12 @@ main:
         and     edx, 0x7f
         cmp     edx, 1
         je      quit
+        cmp     edx, 0x39             ; Space releases or captures the pointer
+        jne     .direction
+        xor     byte [released],1
+        call    pointer_skin
+        jmp     .wait
+.direction:
         cmp     edx, 0x48
         je      .forward
         cmp     edx, 0x50
@@ -67,63 +76,45 @@ main:
         call    turn
         jmp     .paint
 .mouse:
-        mov     eax, SYS_SYSTEM
-        mov     edi, SYSTEM_WINDOW_GEOMETRY
+        cmp     byte [released],0
+        jne     .wait
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_CENTER_POINTER
         syscall
-        test    rax, rax
-        js      .wait
-        mov     r12d, eax
-        mov     r13d, edx
-        mov     eax, SYS_SYSTEM
-        mov     edi, SYSTEM_SCREEN_POINTER
-        syscall
-        mov     ebx, eax
-        movzx   eax, ax
-        movzx   ecx, r12w
-        sub     eax, ecx
-        imul    eax, CLIENT_W
-        cdq
-        movzx   ecx, r13w
-        idiv    ecx
-        cmp     eax, CLIENT_W
-        jae     .wait
-        mov     edi, eax
-        mov     eax, ebx
-        shr     eax, 16
-        shr     r12d, 16
-        sub     eax, r12d
-        imul    eax, CLIENT_H
-        cdq
-        shr     r13d, 16
-        idiv    r13d
-        cmp     eax, CLIENT_H
-        jae     .wait
-        mov     ebx, eax
-        ; Convert client pixels to the original skin-relative input thresholds.
-        add     edi, 5
-        add     ebx, 22
-        xor     esi, esi
-        mov     eax, 315
-        sub     eax, edi
-        jns     .left
-        mov     eax, edi
-        sub     eax, 325
-        jle     .vertical
-        sar     eax, 2
-        neg     eax
-        jmp     .rotate
-.left:
-        sar     eax, 2
-.rotate:
-        mov     esi, eax
+        test    rax,rax
+        jnz     .suspend
+        mov     eax,[last_center]
+        mov     [last_center],r8d
+        cmp     eax,r8d                ; initial sample, focus or resolution change
+        jne     .wait
+        cmp     edx,r8d
+        je      .wait
+        ; Original free3d.asm: tenths of a degree per horizontal pixel.
+        movzx   eax,r8w
+        movzx   ecx,dx
+        sub     eax,ecx
+        shr     r8d,16
+        shr     edx,16
+        mov     ebp,r8d
+        sub     ebp,edx
         call    turn
-.vertical:
-        cmp     ebx, 220
-        jb      .forward
-        cmp     ebx, 260
-        ja      .back
-        test    esi, esi
-        jnz     .paint
+        ; prepare_2 doubles the walking step at 16, 32 and 48 pixels.
+        mov     ecx,ebp
+        test    ecx,ecx
+        jns     .stride
+        neg     ecx
+.stride:
+        shr     ecx,4
+        jz      .paint
+        mov     eax,3
+        cmp     ecx,eax
+        cmova   ecx,eax
+        sar     ebp,31
+        or      ebp,1
+        shl     ebp,cl
+        jmp     .walk
+.suspend:
+        mov     dword [last_center],0
         jmp     .wait
 .back:
         mov     ebp, -1
@@ -150,8 +141,29 @@ main:
         mov     [player_y], edx
         jmp     .paint
 
+; Transparent client cursor, as in the original set_new_cursor_skin.
+pointer_skin:
+        mov     dword [last_center],0
+        xor     esi,esi
+        cmp     byte [released],0
+        jne     .set
+        lea     rsi,[transparent]
+.set:
+        mov     edx,1 or (1 shl 16)
+        xor     r10d,r10d
+        mov     edi,SYSTEM_WINDOW_CURSOR
+        mov     eax,SYS_SYSTEM
+        syscall
+        ret
+transparent dd 0
+
 turn:
+        ; A wide desktop can contribute more than one full rotation.
         add     eax, [heading]
+        cdq
+        mov     ecx,3600
+        idiv    ecx
+        mov     eax,edx
         call    wrap
         mov     [heading], eax
         ret

@@ -1,5 +1,5 @@
 ; PCI IDE transport. RCX = 16-byte CDB, RDX = kernel buffer,
-; R8D = expected data-in byte count (even, at most one optical block).
+; R8D = expected data-in byte count (even, under 64 KiB).
 atapi_pio_packet:
         blk_enter
         mov     r12,rcx
@@ -95,16 +95,15 @@ atapi_pio_packet:
         blk_leave
         ret
 .phase:
-        mov     dx,[ata_control]
-        mov     ecx,200000
+        ata_poll_begin 10, 200000
 .poll:
+        mov     dx,[ata_control]
         in      al,dx
         cmp     al,0xff
         je      .failed
         test    al,0x80
         jz      .phase_ready
-        pause
-        loop    .poll
+        ata_poll_continue .poll
 .failed:
         mov     eax,BLK_EIO
         ret

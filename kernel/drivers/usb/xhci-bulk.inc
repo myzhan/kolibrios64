@@ -1,9 +1,11 @@
-USB_BULK_PIPE_SIZE = 16
+USB_BULK_PIPE_SIZE = 20
 USB_BULK_DCI       = 0
 USB_BULK_PACKET    = 4
 USB_BULK_INDEX     = 8
 USB_BULK_CYCLE     = 12
+USB_BULK_BURST     = 16
 USB_BULK_TRBS      = 64
+USB_DESC_SS_ENDPOINT_COMPANION = 0x30
 
 ; Find a complete pair of bulk endpoints on one alternate-zero interface.
 ; RCX = output pipe records, EDX = interface class/subclass/protocol,
@@ -12,12 +14,14 @@ xhci_bulk_find:
         mov     r9d, -1
 ; R9W selects interface (low byte) and alternate setting (high byte).
 xhci_bulk_find_interface:
+        lea     r11,[xhci_descriptor]
+usb_bulk_find_interface:
         input_enter
         mov     r13, rcx
         mov     r14d, edx
         mov     r15d, r8d
-        movzx   r12d, word [xhci_descriptor + 2]
-        lea     rsi, [xhci_descriptor]
+        movzx   r12d, word [r11 + 2]
+        mov     rsi, r11
         add     r12, rsi
         add     rsi, 9
         xor     edi, edi
@@ -65,7 +69,7 @@ xhci_bulk_find_interface:
         jz      .advance
         shr     ecx, 7
         lea     eax, [rax*2 + rcx]
-        shl     ecx, 4
+        imul    ecx, USB_BULK_PIPE_SIZE
         movzx   edx, word [rsi + 4]
         test    edx, edx
         jz      .advance
@@ -73,6 +77,21 @@ xhci_bulk_find_interface:
         ja      .advance
         mov     [r13 + rcx + USB_BULK_DCI], eax
         mov     [r13 + rcx + USB_BULK_PACKET], edx
+        mov     byte [r13 + rcx + USB_BULK_BURST], 0
+        ; The SuperSpeed companion must immediately follow its endpoint.
+        lea     rdx, [rsi + rbp]
+        lea     rax, [rdx + 6]
+        cmp     rax, r12
+        ja      .pair
+        cmp     byte [rdx], 6
+        jne     .pair
+        cmp     byte [rdx + 1], USB_DESC_SS_ENDPOINT_COMPANION
+        jne     .pair
+        mov     al, [rdx + 2]
+        cmp     al, 15
+        ja      .pair
+        mov     [r13 + rcx + USB_BULK_BURST], al
+.pair:
         cmp     dword [r13], 0
         je      .advance
         cmp     dword [r13 + USB_BULK_PIPE_SIZE], 0
@@ -112,6 +131,9 @@ xhci_bulk_configure:
         mov     [r12 + rbx + 4], edx
         mov     edx, [rax + 8]
         mov     [r12 + rbx + 8], edx
+        movzx   r11d, byte [rax + 6]   ; Slot Context Root Hub Port Number
+        lea     rcx, [xhci_port_protocol]
+        movzx   r11d, byte [rcx + r11*2]
         mov     edx, 1
         xor     edi, edi
         xor     r10d, r10d
@@ -130,6 +152,12 @@ xhci_bulk_configure:
         mov     ecx, edi
         shl     ecx, 5                 ; Bulk Out = 2, Bulk In = 6
         or      eax, ecx
+        cmp     r11b, 3
+        jb      .endpoint
+        movzx   ecx, byte [rsi + USB_BULK_BURST]
+        shl     ecx, 8
+        or      eax, ecx
+.endpoint:
         mov     [r9 + 4], eax
         mov     eax, edi
         shl     eax, 12

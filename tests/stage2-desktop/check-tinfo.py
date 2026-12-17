@@ -22,7 +22,7 @@ def check(art, bin_dir, cpus):
     probe = art / 'tprobe.bin'
     subprocess.run([assembler, "-iInclude 'fasm2.inc'", str(HERE / 'thread-info-probe.asm'), str(probe)],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
-    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    manifest = builder['load_manifest'](os.environ.get('K64_TEST_DESKTOP_MANIFEST', ROOT / 'user/desktop-manifest.json'))
     manifest['/PROGRAMS/TPROBE.BIN'] = probe
     disk = art / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
@@ -42,7 +42,7 @@ def check(art, bin_dir, cpus):
             ui.key('ret')
 
         statuses = [HW['glyph_line'](f'Exit status: {code}', b'\xe9\xed\xf2', b'\x10\x17\x1f')
-                    for code in range(4)]
+                    for code in range(10)]
 
         def passed(frame):
             for row in range(17):
@@ -72,8 +72,17 @@ def check(art, bin_dir, cpus):
 
         launch('tinfo')
         shows('Thread Info', 16, 16, 'ade8f4')
+        shows('Priority', 332, 16, 'acbccd')
+        shows('Global slot', 332, 40, 'acbccd')
+        shows('0', 444, 16, 'e9edf2')
         shows('Running', 128, 72, 'e9edf2')
         shows('Normal', 128, 96, 'e9edf2')
+        shows('Thread ID', 16, 288, 'acbccd')
+        shows('46116860', 128, 288, 'e9edf2')
+        ui.key('esc')
+        launch('tinfo s 1')
+        shows('Global slot', 332, 40, 'acbccd')
+        shows('1', 444, 40, 'e9edf2')
         ui.key('esc')
         launch('tinfo 9999')
         shows('Thread unavailable.', 16, 48, 'e9edf2')

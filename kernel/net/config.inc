@@ -56,21 +56,10 @@ net_config_validate:
 net_config_quiet:
         cmp     qword [net_ping_owner], 0
         jne     .busy
-        lea     rax, [net_udp_sockets]
-        mov     ecx, UDP_SOCKETS
-.socket:
-        cmp     qword [rax + udp_owner], 0
+        cmp     qword [net_udp_sockets],0
         jne     .busy
-        add     rax, UDP_SOCKET_SIZE
-        dec     ecx
-        jnz     .socket
-        lea     rax, [net_tcp_sockets]
-        mov     ecx, TCP_SOCKETS
-.tcp:
-        cmp     byte [rax + tcp_state], TCP_FREE
+        cmp     qword [net_tcp_sockets],0
         jne     .busy
-        add     rax, TCP_SOCKET_SIZE
-        loop    .tcp
         clc
         ret
 .busy:

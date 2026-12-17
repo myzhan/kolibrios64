@@ -13,7 +13,8 @@ DISK_VOLUME_COUNT = 28           ; u32
 DISK_SERIAL = 32                 ; zero-terminated or empty
 DISK_SERIAL_BYTES = 20
 DISK_VOLUMES = 64
-DISK_MAX_VOLUMES = 4
+DISK_INFO_PARTITIONS = 4         ; entries in the fixed 144-byte record
+DISK_MAX_VOLUMES = DISK_MAX_MEDIA ; global physical volume namespace
 DISK_VOLUME_SIZE = 20
 DISK_VOLUME_LBA = 0              ; u64
 DISK_VOLUME_SECTORS = 8          ; u64
@@ -36,6 +37,25 @@ SYSTEM_OPTICAL_TRAY = 75
 OPTICAL_TRAY_LIST = 0
 OPTICAL_TRAY_EJECT = 1
 OPTICAL_TRAY_LOAD = 2
+; Additional SYSTEM_OPTICAL_TRAY operations on the selected ATAPI drive.
+; TOC takes an 800-byte output buffer in R10. Returns a track count in
+; 1..99, followed in the array by one lead-out entry numbered 0xaa.
+; Frame positions are absolute, including the usual first 150 frames.
+; PLAY takes a physical track number in R10 and an unsigned frame offset
+; within that track in R8. Data tracks and out-of-range offsets fail.
+; Playback controls return 0 on success, negative status on error.
+OPTICAL_AUDIO_TOC = 3
+OPTICAL_AUDIO_PLAY = 4
+OPTICAL_AUDIO_STOP = 5
+OPTICAL_AUDIO_PAUSE = 6
+OPTICAL_AUDIO_RESUME = 7
+OPTICAL_TRACK_FRAME = 0         ; u32 absolute start
+OPTICAL_TRACK_NUMBER = 4        ; u8
+OPTICAL_TRACK_CONTROL = 5       ; u8 MMC control bits, followed by 2 zero bytes
+OPTICAL_TRACK_DATA = 4
+OPTICAL_TRACK_BYTES = 8
+OPTICAL_TOC_BYTES = 100 * OPTICAL_TRACK_BYTES
+OPTICAL_FRAMES_PER_SECOND = 75
 
 ; SYSTEM_ATA_DIAG: RSI operation, RDX disk index, R10 output for reads.
 ; IDENTIFY returns 512 raw ATA bytes, SMART_DATA returns attributes then
@@ -46,6 +66,13 @@ ATA_DIAG_SMART_DATA = 1
 ATA_DIAG_SMART_STATUS = 2
 ATA_DIAG_SMART_ENABLE = 3
 ATA_DIAG_SMART_DISABLE = 4
+ATA_DIAG_POWER_MODE = 5          ; returns raw CHECK POWER MODE Sector Count
+; STANDBY and IDLE require the VOLUMES_SNAPSHOT generation in R10.
+ATA_DIAG_STANDBY = 6             ; flush then STANDBY IMMEDIATE
+ATA_DIAG_IDLE = 7                ; IDLE IMMEDIATE, no device reset
+ATA_POWER_STANDBY = 0
+ATA_POWER_IDLE = 0x80
+ATA_POWER_ACTIVE_OR_IDLE = 0xff
 ATA_HEALTH_PASSED = 0
 ATA_HEALTH_FAILED = 1
 ATA_HEALTH_DISABLED = 2
@@ -56,8 +83,14 @@ ATA_HEALTH_DISABLED = 2
 SYSTEM_RAMDISK_READ = 44
 RAMDISK_READ_MAX = 32768
 
-; RSI = FAT32 volume slot (0 = boot, 4..13 = tmp0..tmp9).
-; RAX = usable byte capacity, RDX = free bytes, or negative errno in RAX.
-; EBUSY means the kernel has more of the FAT to scan.
+; RSI = mounted volume slot (resolve paths with VOLUMES_PATH).
+; RAX = usable byte capacity, RDX = free bytes, R8 = allocation unit
+; in bytes (one cluster or filesystem block), or negative errno in RAX.
+; EBUSY means the kernel has more allocation data to scan.
 SYSTEM_VOLUME_SPACE = 92
-VOLUME_SPACE_TMP_FIRST = 4
+VOLUME_SPACE_TMP_FIRST = DISK_MAX_VOLUMES
+
+; RSI = a path on the volume, RDX = output buffer, R10 = buffer bytes.
+; Returns label byte length, excluding NUL, or a negative errno.
+SYSTEM_VOLUME_LABEL = 119
+VOLUME_LABEL_BYTES = 385

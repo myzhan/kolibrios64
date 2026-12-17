@@ -2,9 +2,12 @@
 ; For SET, R10 selects fields to update. GET returns all fields.
 MUTATE_SET_FILE_INFO = 12
 MUTATE_GET_FILE_INFO = 13
-; RSI = path, RDX = output, R10 = capacity. Return the copied byte count or
-; a negative status. A nonzero capacity includes space for a trailing NUL.
-MUTATE_READ_LINK = 19
+; RSI = link path, RDX = output, R10 = byte capacity. Neither operation
+; follows the link. Nonempty buffers always receive a trailing NUL.
+MUTATE_READ_LINK = 19        ; RAX = payload bytes (excluding NUL) or error
+; Original 70.12/80.12. RAX status, RDX bytes copied including the NUL,
+; or zero if capacity is zero or the operation fails. Supports path flags.
+MUTATE_READ_SYMLINK = 40
 ; SYMBOLIC_LINK: RSI = new name, RDX = verbatim target string.
 ; HARD_LINK: RSI = existing name, RDX = new name on the same volume.
 MUTATE_SYMBOLIC_LINK = 20

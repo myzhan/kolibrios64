@@ -29,6 +29,11 @@ end virtual
 
 start:
         cld
+        call    clear_canvas
+        canvas_text 24, 18, COLOR_TITLE, heading
+        canvas_text 24, 302, COLOR_MUTED, hint
+        call    present_canvas
+.track:
         mov     edi, SYSTEM_SCREEN_INFO
         mov     eax, SYS_SYSTEM
         syscall
@@ -38,11 +43,6 @@ start:
         shr     eax, 16
         sub     eax, SAMPLE_H
         mov     [bottom_bound], eax
-        call    clear_canvas
-        canvas_text 24, 18, COLOR_TITLE, heading
-        canvas_text 24, 302, COLOR_MUTED, hint
-        call    present_canvas
-.track:
         mov     edi, SYSTEM_SCREEN_POINTER
         mov     eax, SYS_SYSTEM
         syscall

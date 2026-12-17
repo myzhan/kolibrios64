@@ -16,5 +16,6 @@ align 8
 sdhci_buffer:          db BLK_SECTOR_SIZE dup 0
 align 8
 sdhci_adma_table:      dq 0
-sdhci_adma_buf:        db SDHCI_DMA_SECTORS * BLK_SECTOR_SIZE dup 0
+sdhci_adma_buf:        rb SDHCI_DMA_SECTORS * BLK_SECTOR_SIZE - 1
+                      db 0
 sdhci_adma_end:

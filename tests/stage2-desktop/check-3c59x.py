@@ -24,10 +24,14 @@ def check(work, bin_dir, disk, device, eeprom, mii, *, power=None, xcvr=False,
     if eisa:
         model += (HERE / '3c59x-eisa-model.inc').read_text()
     transceiver = 6 << 20 if device in (0x5b57, 0x5952, 0x5970) else mii << 24
+    # 9055 has the extended preamble. 5b57 also lacks 100 half duplex.
+    capabilities, advertisement = {0x9055: (0x7809, 0x05e1),
+                                   0x5b57: (0x5809, 0x0561)}.get(device, (0x782d, 0))
     tick = 'vortex_model_tick' if vortex else 'xl_model_tick'
     eisa_id = f'EISA_TCM{device:04x}' if eisa else '0'
     definitions = f'''
 XL_MODEL_MII = {mii}
+XL_MODEL_ANAR = {advertisement}
 XL_MODEL_EEPROM = {eeprom}
 XL_MODEL_CARD_BUS = {int(power is not None)}
 XL_MODEL_POWER = {power or 0}
@@ -112,9 +116,9 @@ XL_MODEL_EISA_ID = {eisa_id}
         mov     dword [xl_model_windows+48],{transceiver}
         mov     word [xl_model_windows+48+8],0x4a
         mov     word [xl_model_windows+64+10],0x0800
-        mov     word [xl_model_phy],0x1000
-        mov     word [xl_model_phy+2],0x7824
-        mov     word [xl_model_phy+8],0x01e1
+        mov     word [xl_model_phy],{0x1c00 if advertisement else 0x1000}
+        mov     word [xl_model_phy+2],{capabilities}
+        mov     word [xl_model_phy+8],{0x0401 if advertisement else 0x01e1}
         mov     word [xl_model_phy+10],0x01e1'''),
         ('drivers/net/ethernet-data.inc', 'xl_dead:          db 0', '''xl_dead:          db 0
         align 8
@@ -126,8 +130,14 @@ xl_model_status:     dw 0
 xl_model_window:     dd 0
 xl_model_resets:     dd 0
 xl_model_rx_slot:    dd 0
+xl_model_stalls:     dd 0
+xl_model_unstalls:   dd 0
+xl_model_drain:      db 0
+align 4
 xl_model_echoes:     dd 0
 xl_model_mdio_header: dd 0
+xl_model_mdio_clocks: db 0
+xl_model_mdio_writes: db 0
 xl_model_mdio_pos:   db 0
 xl_model_mdio_data:  db 0
 xl_model_seeded:     db 0

@@ -54,16 +54,37 @@ def prepare(disk):
             '/JOBS/BOOT.SHS': b'#SHS\necho launched-from-command-line\n',
             '/JOBS/BAD.SHS': b'#SHS\nmkdir rejected\x00\necho invalid',
             '/JOBS/FILES.SHS': (
-                b'#SHS\nmkdir /tree\\one/two\nmkdir /tree/one/two\n'
-                b'touch "/tree/one/two/New Name.txt"\n'
-                b'ren "/tree/one/two/New Name.txt" "Renamed Name.txt"\n'
-                b'ren "/tree/one/two/Renamed Name.txt" ../misplaced.txt\n'
-                b'rmdir /tree/one/two\n'
-                b'rmdir "/tree/one/two/Renamed Name.txt"\n'
-                b'mkdir /readme.txt/invalid\n'
-                b'mkdir /tree/empty\nrmdir /tree/empty/.\n'
-                b'mkdir /tree/remove\nrmdir /tree/remove\n'
-                b'touch /readme.txt\necho file-commands-done\n'
+                '#SHS\nmkdir /tree\\one/two\nmkdir /tree/one/two\n'
+                'touch "/tree/one/two/New Name.txt"\n'
+                'ren "/tree/one/two/New Name.txt" "Renamed Name.txt"\n'
+                'ren "/tree/one/two/Renamed Name.txt" ../misplaced.txt\n'
+                'rmdir /tree/one/two\n'
+                'rmdir "/tree/one/two/Renamed Name.txt"\n'
+                'mkdir /readme.txt/invalid\n'
+                'mkdir /tree/empty\nrmdir /tree/empty/.\n'
+                'mkdir /tree/remove\nrmdir /tree/remove\n'
+                'mkdir /box/inbox\n'
+                'cp "/names/Report with spaces.txt" /box/inbox\n'
+                'cp "/names/Журнал.txt" /box/inbox\n'
+                'echo moved > "/box/Move Name.txt"\n'
+                'mv "/box/Move Name.txt" /box/inbox/\n'
+                'cp /tree/one /box/inbox\n'
+                'mv /box/inbox/one 0:/\n'
+                'cp /readme.txt /box/unexpected.txt extra\n'
+                'mv /box/kept.txt /box/unexpected.txt extra\n'
+                'touch /readme.txt\necho file-commands-done\n'
+            ).encode('utf-8'),
+            '/JOBS/REPLACE.SHS': (
+                b'#SHS\necho first > "/box/Copy source.txt"\n'
+                b'echo stale > "/box/inbox/Copy source.txt"\n'
+                b'cp "/box/Copy source.txt" /box/inbox\n'
+                b'echo second > "/box/Move source.txt"\n'
+                b'echo stale > "/box/inbox/Move source.txt"\n'
+                b'mv "/box/Move source.txt" /box/inbox\n'
+                b'cp /box/kept.txt /BOX/KEPT.TXT\n'
+                b'cp /box/kept.txt "/names/Report with spaces.txt"\n'
+                b'mv /box/kept.txt "/names/Report with spaces.txt"\n'
+                b'echo replace-done\n'
             ),
             '/JOBS/WAIT.SHS': (
                 b'#SHS\n/programs/calendar.bin\nwaitfor\necho wait-complete\n'
@@ -91,6 +112,70 @@ def prepare(disk):
         # must be writable in this fixture.
         image, _ = builder['build_image'](manifest=manifest,writable_paths=('/README.TXT','/APPEND.TXT'))
     disk.write_bytes(image)
+
+
+def check_free(command, wait_frame):
+    """Decode the rendered values to check both views of the same sample."""
+    digits = {runtime['glyph_line'](c, TEXT, CONSOLE_BG): c for c in '0123456789 /'}
+    summary = ['Total [KiB / MiB / %]: ', 'Free  [KiB / MiB / %]: ', 'Used  [KiB / MiB / %]: ']
+    details = ['Total pages: ', 'Free pages: ', 'User page faults: ', 'Kernel heap bytes: ',
+               'Free heap bytes: ', 'Heap blocks: ', 'Free heap blocks: ',
+               'Largest free block (bytes): ', 'Largest allocation (bytes): ', 'Task switches: ']
+
+    def read(frame, labels):
+        # Crop once. Parsing the full screenshot for every digit is costly.
+        stride = 74 * 8 * 3
+        pixels = crop(frame, 204, 234, 74 * 8, 17 * 16)
+
+        def part(row, col, length):
+            offset = row * 16 * stride + col * 24
+            return b''.join(pixels[i:i+length*24] for i in range(offset, offset+16*stride, stride))
+
+        def prefix(row, label):
+            return part(row, 0, len(label)) == runtime['glyph_line'](label, TEXT, CONSOLE_BG)
+
+        first = next((i for i in range(17-len(labels)) if prefix(i, labels[0])
+                      and prefix(i+len(labels), '0:/>')), None)
+        if first is None:
+            return None
+        rows = []
+        for row, label in enumerate(labels, first):
+            assert prefix(row, label), label
+            value = ''.join(digits[part(row, col, 1)] for col in range(len(label), 64))
+            rows.append([int(n) for n in value.strip().split(' / ')])
+        return rows
+
+    def sample(name, labels):
+        frame = wait_frame(name, lambda f: read(f, labels) is not None)
+        rows = read(frame, labels)
+        total, free, used = rows[:3]
+        assert total[0] > 0 and free[0] + used[0] == total[0]
+        assert all(mib == kib // 1024 for kib, mib, pct in rows[:3])
+        assert total[2] == 100 and free[2] == free[0]*100 // total[0] and used[2] == 100-free[2]
+        return rows
+
+    command('free')
+    sample('memory-brief', summary)
+    command('clear')
+    command('free -v')
+    values = sample('memory-verbose', summary + details)
+    pages, available, faults, heap, space, blocks, free_blocks, largest, allocation, switches = (
+        value for value, in values[3:])
+    assert pages*4 == values[0][0] and available*4 == values[1][0]
+    assert 0 <= largest <= space <= heap and 0 <= allocation <= heap-space
+    assert 0 <= free_blocks <= blocks and (space > 0) == (free_blocks > 0)
+    assert faults >= 0 and switches > 0
+    def expect(name, value):
+        glyphs = runtime['glyph_line'](value, TEXT, CONSOLE_BG)
+        wait_frame(name, lambda f: any(
+            crop(f, 204, 234+16*row, 8*len(value), 16) == glyphs for row in range(17)))
+
+    command('free -v extra')
+    expect('memory-invalid', 'Invalid or missing arguments.')
+    command('help free')
+    expect('memory-help', 'free [-v]')
+    command('clear')
+    print('PASS: free brief and verbose counters, heap bounds, task switches and argument validation')
 
 
 def check(art, disk):
@@ -190,6 +275,27 @@ def check(art, disk):
     assert (updated.created, updated.cluster, updated.attr) == (original.created, original.cluster, original.attr)
     assert volume.read('/README.TXT') == volume.read('/BOX/KEPT.TXT')
     print('PASS: recursive mkdir, touch timestamps without data changes, ren, and directory-only rmdir')
+    inbox = {entry.name for entry in volume.readdir('/box/inbox')} - {'.', '..'}
+    assert inbox == {'Report with spaces.txt', 'Журнал.txt', 'Move Name.txt'}
+    assert volume.read('/box/inbox/Report with spaces.txt') == b'long-path-contents\n'
+    assert volume.read('/box/inbox/Журнал.txt') == b'long-path-contents\n'
+    assert volume.read('/box/inbox/Move Name.txt') == b'moved\n\r'
+    assert volume.read('/one/two/Renamed Name.txt') == b''
+    assert {entry.name.lower() for entry in volume.readdir('/box')} - {'.', '..'} == {'inbox', 'kept.txt'}
+    print('PASS: cp and mv preserve names in directory targets, accept a volume root, and reject extra arguments')
+
+    command('clear')
+    command('/jobs/replace.shs')
+    frame = terminal_text('replace-done', 'replace-done')
+    assert sum(text_at(frame, 'Operation failed.', 204, 234 + 16 * row) for row in range(17)) == 3
+    volume = native['Fat32'](disk.read_bytes(), long_names=True)
+    assert volume.read('/box/Copy source.txt') == b'first\n\r'
+    assert volume.read('/box/inbox/Copy source.txt') == b'first\n\r'
+    assert volume.read('/box/inbox/Move source.txt') == b'second\n\r'
+    assert {entry.name.lower() for entry in volume.readdir('/box')} - {'.', '..'} == {'copy source.txt', 'kept.txt', 'inbox'}
+    assert volume.read('/box/kept.txt') == volume.read('/README.TXT')
+    assert volume.read('/names/Report with spaces.txt') == b'long-path-contents\n'
+    print('PASS: cp and mv replace writable files and preserve read-only targets and self-copy sources')
 
     command('clear')
     command('/jobs/nord.shs')
@@ -277,10 +383,7 @@ def check(art, disk):
     terminal_text('clock-time','Time [hh:mm:ss]: ')
     command('uptime')
     terminal_text('monotonic-uptime','Uptime: 0 day(s), ')
-    command('free')
-    terminal_text('memory-total','Total [KiB / MiB / %]: ')
-    terminal_text('memory-free','Free  [KiB / MiB / %]: ')
-    terminal_text('memory-used','Used  [KiB / MiB / %]: ')
+    check_free(command, wait_frame)
     command('ps shell.bin')
     terminal_text('process-heading','PID       NAME')
     wait_frame('process-details',lambda f:any(
@@ -296,10 +399,10 @@ def check(art, disk):
     command('ver cpu')
     terminal_text('shell-cpu-vendor','AuthenticAMD')
     command('ver kernel')
-    terminal_text('shell-kernel-abi','KolibriOS64, native ABI K64APP01')
+    terminal_text('shell-kernel-abi','KolibriOS64, native ABI K64APP01 v1.0')
     command('kfetch')
-    for label, value in [('OS', 'KolibriOS64'), ('Kernel', 'K64APP01'),
-                         ('Uptime', ''), ('Resolution', '2048 x 1536'),
+    for label, value in [('OS', 'KolibriOS64'), ('Kernel', 'K64APP01 v1.0'),
+                         ('Uptime', ''), ('Resolution', '2048x1536 32bpp'),
                          ('CPU', 'AuthenticAMD'), ('Memory', '')]:
         wait_frame('kfetch-' + label.lower(), lambda frame: any(
             text_at(frame, label, 204 + 8*46, 234 + 16*row, fg=b'\x00\xaa\xaa') and
@@ -356,7 +459,7 @@ def check(art, disk):
     command('wait.shs')
     background = wait_frame('background-and-wait', lambda f: any(
         text_at(f,'Waiting for PID: ',204,234+16*row) for row in range(17))
-        and text_at(f,'calendar.bin',328,324,b'\xff\xff\xff',b'\x34\x46\x5a'))
+        and crop(f, 328, 324, 96, 16) == runtime['caption_line']('calendar.bin'))
     assert not any(text_at(background,'wait-complete',204,234+16*row) for row in range(17))
     key('esc')
     terminal_text('wait-complete','wait-complete')
@@ -381,8 +484,7 @@ def check(art, disk):
 
     command('clear')
     command('run /programs/calendar.bin')
-    wait_frame('child-window', lambda frame: text_at(frame, 'calendar.bin', 328, 324,
-                                                      b'\xff\xff\xff', b'\x34\x46\x5a'))
+    wait_frame('child-window', lambda frame: crop(frame, 328, 324, 96, 16) == runtime['caption_line']('calendar.bin'))
     key('esc')
     terminal_text('child-exit', 'Exit status: 0')
     command('exit 7')

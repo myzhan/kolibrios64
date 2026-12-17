@@ -73,6 +73,7 @@ def check(art):
     click(100, 492)
     click(300, 544)
     frame('viewer', lambda image: has_text(image, 216, 238, 'Clipboard Viewer', TITLE)
+          and has_text(image, 344, 278, 'UTF-8')
           and has_text(image, 424, 278, '1')
           and has_text(image, 424, 298, '1231'))
     click(455, 302)
@@ -92,6 +93,14 @@ def check(art):
           and not has_text(image, 424, 298, '1231'))
     click(384, 505)
     frame('delete-all', lambda image: not has_text(image, 424, 278, '1'))
+    # The converter owns focus. The viewer must update without a click.
+    click(32, 754)
+    click(100, 466)
+    click(300, 674)
+    keys('7', '8', 'ctrl-a', 'ctrl-c', 'esc')
+    frame('external-copy', lambda image: has_text(image, 424, 278, '78'))
+    click(384, 505)
+    frame('clear-external', lambda image: not has_text(image, 424, 278, '78'))
     keys('esc')
     frame('viewer-closed', lambda image: not has_text(image, 216, 238, 'Clipboard Viewer', TITLE))
     # An old revision must not load an item, even through an explicit Run request.

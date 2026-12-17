@@ -658,12 +658,24 @@ def check_handlers(rep, img):
     at, end = region(img, 'h_open', 'h_read')
     body = d[at:end]
     rep.check('open.frame_in_r12', bytes.fromhex('49 89 CC') in body)
-    rep.check('open.flags_from_frame',
-              bytes.fromhex('41 8B 74 24 50 85 F6 75') in body,
-              'mov esi, [r12+80]; test esi, esi; jnz .enotsup')
+    # The standalone v1 probe fetches the path between the two flag
+    # instructions. Check the branch destination and its fall-through
+    # too: no nonzero flag may reach the user path copy.
+    guard = bytes.fromhex('41 8B 74 24 50 49 8B 4C 24 48 85 F6 75')
+    sites = call_sites(img, at, end)
+    pos = body.find(guard)
+    fallthrough = pos + len(guard) + 1
+    reject = b'\xB8' + struct.pack('<i', ENOTSUP)
+    guarded = False
+    if pos >= 0 and fallthrough < len(body):
+        branch = fallthrough + struct.unpack_from('<b', body, fallthrough - 1)[0]
+        guarded = (branch > fallthrough and body.startswith(reject, branch)
+                   and sites[:1] == [(at + fallthrough, img.at('copy_path'))])
+    rep.check('open.flags_from_frame', guarded,
+              'load RSI/RDI; test esi, esi; jnz .enotsup; call fsys_copy_path')
     rep.check('open.path_from_frame', bytes.fromhex('49 8B 4C 24 48') in body,
               'mov rcx, [r12+72]')
-    calls = [t for _, t in call_sites(img, at, end)]
+    calls = [t for _, t in sites]
     rep.equal('open.call_chain', calls,
               [img.at('copy_path'), img.at('fs_open'), img.at('map_error')])
     rep.check('open.opens_the_bounce_path_readonly',
@@ -1519,23 +1531,40 @@ def check_sources(rep, root):
     # every call in the module names its own code or an allowed seam
     allowed = {'fsys_map_error', 'fsys_check_range', 'fsys_copy_string', 'fsys_copy_path',
                'fsys_copy_to_user', 'fs_open', 'fs_read', 'fs_seek',
+               'fs_open_private', 'fs_read_private', 'fs_readdir_private',
                'fs_close', 'fs_stat', 'fs_readdir', 'fs_readdir_utf8', 'mm_vmm_resolve',
                'vmm_map_user_page', 'pmm_alloc_page',
                'vmm_unmap_user_page', 'pmm_free_page',
                'cpu_syscall_set_handler', 'cpu_set_rsp0',
                'fs_write_file', 'fs_make_dir', 'fs_delete_path', 'fs_delete_tree',
-               'fs_copy_path', 'fs_move_path', 'fs_move_between_volumes', 'fs_prepare_file',
+               'fs_copy_path', 'fs_copy_replace', 'fs_ntfs_copy_replace', 'fs_move_path', 'fs_move_between_volumes',
+               'fs_prepare_file',
                'fs_append_write', 'fs_publish_write', 'fs_discard_write',
                'fs_path_volume', 'fs_select_volume', 'fs_get_file_info', 'fs_set_file_info',
                'fs_optical_discover', 'fs_readdir_utf8_long', 'fs_remove_dir',
                'fs_touch_path', 'fs_resize_file', 'fs_write_at', 'fs_read_link',
-               'fs_ext_make_symlink', 'fs_ext_make_hardlink'}
+               'fs_ext_make_symlink', 'fs_ext_make_hardlink',
+               # Runtime-only path, metadata and transfer operations.
+               'app_block_resolve', 'fsys_expand_input', 'fsys_copy_mutation_path',
+               'fsys_copy_mutation_literal', 'fsys_bdfe_stat', 'fsys_bdfe_set',
+               'fsys_pack_bdfe', 'fs_device_root_next', 'fsys_rename_local',
+               'fs_rewrite_file', 'fs_job_begin', 'fs_job_step', 'fs_job_cancel',
+               'fs_ntfs_rename_replace', 'fs_stream_move_check',
+               'fs_copy_entry_metadata', 'fs_stream_move_finish'}
     stray = []
     text = (root / 'kernel' / 'fsys' / 'fsys.inc').read_text(encoding='utf-8')
     for m in re.finditer(r'^\s*call\s+(\S+)', text, re.M):
         if m.group(1) not in allowed:
             stray.append(m.group(1))
     rep.check('source.call_targets', not stray, repr(stray))
+    # Runtime OPEN admits only the path encoding field. The standalone
+    # byte probe above assembles the other arm of this conditional.
+    runtime_open = text.partition('\nfsys_h_open:')[2].partition('\nelse')[0]
+    instructions = [' '.join(line.split(';')[0].split()) for line in runtime_open.splitlines()]
+    rep.check('source.open_runtime_flags', instructions[-6:] == [
+        'if defined K64_RUNTIME', 'test esi,0xffffffff xor (3 shl OPEN_PATH_SHIFT)',
+        'jnz .enotsup', 'mov edx,esi', 'shr edx,OPEN_PATH_SHIFT',
+        'call fsys_expand_input'], repr(instructions[-6:]))
     rep.check('source.no_write_path',
               not re.search(r'^\s*(fsys_write|fsys_create|fsys_unlink)',
                             text, re.M))
@@ -1665,9 +1694,9 @@ FIXTURES = [
     # defect class: bounce bypass. The fs core must never see a user
     # pointer, the payload lands in the bounce page first
     ('bounce-bypass', 'kernel/fsys/fsys.inc',
-     '        mov     rdx, fsys_bounce\n        mov     r8, rbx\n        call    fs_read\n',
-     '        mov     rdx, r13\n        mov     r8, rbx\n        call    fs_read\n',
-     'check'),
+     '.chunk:\n        mov     ecx, r15d\n        mov     rdx, fsys_bounce\n        mov     r8, rbx\n',
+     '.chunk:\n        mov     ecx, r15d\n        mov     rdx, r13\n        mov     r8, rbx\n',
+     'check:read.payload_through_the_bounce_page'),
     # defect class: double page offset. rec+48 already carries the
     # page offset; folding it in again reads 2*offset into the page
     ('double-page-offset', 'kernel/fsys/fsys.inc',
@@ -1691,8 +1720,8 @@ FIXTURES = [
     # before any path resolution
     ('open-flags-guard-removed', 'kernel/fsys/fsys.inc',
      '        test    esi, esi\n'
-     '        jnz     .enotsup                ; write modes are refused in v1\n',
-     '        test    esi, esi\n', 'check'),
+     '        jnz     .enotsup\n',
+     '        test    esi, esi\n', 'check:open.flags_from_frame'),
     # defect class: fd table overrun. jae -> ja lets fd 8 index one
     # slot past the frozen eight slot table
     ('fd-bound-drift', 'kernel/fsys/fsys.inc',
@@ -1712,7 +1741,7 @@ FIXTURES = [
     # defect class: dirent geometry. A ragged chunk would tear entries
     ('readdir-align-removed', 'kernel/fsys/fsys.inc',
      '        and     rbx, -FS_DIRENT_SIZE\n',
-     '', 'check'),
+     '', 'check:readdir.whole_entries_only'),
     # defect class: RSP0 collision. Without the private stack switch
     # the SYSCALL frame lands on the live foundation stack
     ('rsp0-switch-removed', 'kernel/fsys/fsys.inc',
@@ -1772,8 +1801,14 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
             output = (proc.stdout or '') + (proc.stderr or '')
             failed = proc.returncode != 0
-            if where == 'assemble':
+            if 'not enough memory to complete the assembly' in output:
+                ok = False
+            elif where == 'assemble':
                 ok = failed and 'assembler' in output.lower()
+            elif where.startswith('check:'):
+                assertion = where.split(':', 1)[1]
+                ok = failed and any(line.startswith('FAIL ' + assertion + ':')
+                                    for line in output.splitlines())
             elif where == 'check':
                 ok = failed and 'FAIL' in output and 'assembler' not in output.lower()
             else:

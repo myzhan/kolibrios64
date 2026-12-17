@@ -536,17 +536,20 @@ ini_param    db 'param', 0
 ini_name     db 'name', 0
 ini_files    db '/PROGRAMS/FILES.BIN', 0
 ini_term     db '/PROGRAMS/TERM.BIN', 0
+ini_eolite_bin db '/PROGRAMS/EOLITE.BIN', 0
 ini_eolite   db 'file managers/eolite', 0
+ini_kfar_bin db '/PROGRAMS/KFAR.BIN', 0
 ini_kfar     db 'file managers/kfar', 0
 ini_kfm      db 'file managers/kfm', 0
+ini_kfm2_bin db '/PROGRAMS/KFM2.BIN', 0
 ini_kfm2     db 'file managers/kfm2', 0
 ini_terminal db 'terminal', 0
 ini_dbgboard db 'develop/dbgboard', 0
 ini_board    db '/PROGRAMS/BOARD.BIN', 0
 ini_old_volume db '@volume', 0
 ini_volume     db '/PROGRAMS/VOLUME.BIN', 0
-ini_aliases  dq ini_eolite, ini_files, ini_kfar, ini_files, ini_kfm, ini_files
-             dq ini_kfm2, ini_files, ini_terminal, ini_term, ini_dbgboard, ini_board
+ini_aliases  dq ini_eolite, ini_eolite_bin, ini_kfar, ini_kfar_bin, ini_kfm, ini_files
+             dq ini_kfm2, ini_kfm2_bin, ini_terminal, ini_term, ini_dbgboard, ini_board
              dq ini_old_volume, ini_volume, 0
 ini_imported db 'Imported '
 .end:

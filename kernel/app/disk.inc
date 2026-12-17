@@ -110,6 +110,9 @@ app_h_disk_info:
         cmp     qword [rsi], 0
         je      .advance
 .installed:
+        ; The global volume table can outgrow this legacy per-disk reply.
+        cmp     dword [r13 + DISK_VOLUME_COUNT], DISK_INFO_PARTITIONS
+        jae     .serial
         inc     dword [r13 + DISK_VOLUME_COUNT]
         mov     rax, [rsi + fs_fat_lba - fs_ready]
         sub     rax, [rsi + fs_reserved - fs_ready]
@@ -171,6 +174,7 @@ app_h_disk_info:
         app_leave
         ret
 
+assert DISK_VOLUMES + DISK_INFO_PARTITIONS * DISK_VOLUME_SIZE = DISK_INFO_SIZE
 if DISK_SERIAL_BYTES <> VIRTIO_BLK_ID_BYTES | DISK_MAX_VOLUMES <> FS_MAX_VOLUMES | DISK_MAX_MEDIA <> BLK_MAX_MEDIA
         err 'disk information ABI does not match the kernel backends'
 end if
@@ -260,13 +264,17 @@ app_h_ramdisk_read:
         app_leave
         ret
 
+assert OPTICAL_TOC_BYTES = ATAPI_CD_TABLE_BYTES
+assert OPTICAL_FRAMES_PER_SECOND = ATAPI_CD_FPS
 app_h_optical_tray:
         app_enter
         mov     r13,[rcx+CPU_FRAME_RSI]
         cmp     r13,OPTICAL_TRAY_LIST
         je      .list
-        cmp     r13,OPTICAL_TRAY_LOAD
+        cmp     r13,OPTICAL_AUDIO_RESUME
         ja      .invalid
+        mov     r12,[rcx+CPU_FRAME_R10]
+        mov     r14,[rcx+CPU_FRAME_R8]
         mov     rcx,[rcx+CPU_FRAME_RDX]
         cmp     rcx,BLK_MAX_MEDIA
         jae     .invalid
@@ -274,6 +282,11 @@ app_h_optical_tray:
         call    blk_select_medium
         cmp     qword [blk_backend],atapi_read
         jne     .absent
+        cmp     r13d,OPTICAL_AUDIO_TOC
+        je      .toc
+        cmp     r13d,OPTICAL_AUDIO_PLAY
+        je      .play
+        ja      .audio_control
         mov     ecx,r13d
         sub     ecx,OPTICAL_TRAY_EJECT
         call    atapi_control_tray
@@ -282,6 +295,33 @@ app_h_optical_tray:
         call    fs_optical_forget_medium
         inc     qword [fs_media_generation]
         xor     eax,eax
+        jmp     .restore
+.toc:
+        mov     rcx,r12
+        mov     edx,OPTICAL_TOC_BYTES
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .restore
+        call    atapi_audio_toc
+        test    eax,eax
+        js      .restore
+        mov     ebx,eax
+        mov     rcx,r12
+        lea     rdx,[atapi_payload]
+        mov     r8d,OPTICAL_TOC_BYTES
+        call    fsys_copy_to_user
+        test    eax,eax
+        cmovz   eax,ebx
+        jmp     .restore
+.play:
+        mov     rcx,r12
+        mov     rdx,r14
+        call    atapi_audio_play
+        jmp     .restore
+.audio_control:
+        lea     ecx,[r13-OPTICAL_AUDIO_STOP]
+        call    atapi_audio_control
         jmp     .restore
 .absent:
         mov     eax,APP_ENOENT
@@ -317,7 +357,7 @@ app_h_ata_diag:
         mov     r12,[rcx+CPU_FRAME_RSI]
         mov     r13,[rcx+CPU_FRAME_R10]
         mov     r15d,[blk_active_medium]
-        cmp     r12,ATA_DIAG_SMART_DISABLE
+        cmp     r12,ATA_DIAG_IDLE
         ja      .invalid
         mov     rcx,[rcx+CPU_FRAME_RDX]
         cmp     rcx,BLK_MAX_MEDIA
@@ -332,6 +372,19 @@ app_h_ata_diag:
         cmp     qword [blk_backend],ahci_read
         jne     .unsupported
 .supported:
+        cmp     r12d,ATA_DIAG_POWER_MODE
+        jb      .diagnostic
+        je      .power
+        ; Bind the user's confirmation to the same media snapshot.
+        mov     eax,BLK_EBUSY
+        cmp     r13,[fs_media_generation]
+        jne     .restore
+.power:
+        mov     ecx,r12d
+        sub     ecx,ATA_DIAG_POWER_MODE
+        call    ata_power
+        jmp     .restore
+.diagnostic:
         cmp     r12d,ATA_DIAG_IDENTIFY
         je      .identify
         test    word [ata_ident+82*2],1

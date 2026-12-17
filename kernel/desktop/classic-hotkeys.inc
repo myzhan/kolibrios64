@@ -104,23 +104,81 @@ desktop_classic_actions:
         dq video_gop_cycle_viewport
 
 desktop_classic_run:
+        lea     rcx,[desktop_run_program]
+        cmp     byte [rcx],0
+        jne     desktop_classic_custom
         mov     ecx,1+(app_catalog_run-app_catalog)/APP_CATALOG_ENTRY_BYTES
         jmp     desktop_classic_catalog
 desktop_classic_end:
+        lea     rcx,[desktop_end_program]
+        cmp     byte [rcx],0
+        jne     desktop_classic_custom
         mov     ecx,1+(app_catalog_end-app_catalog)/APP_CATALOG_ENTRY_BYTES
 desktop_classic_catalog:
         mov     qword [desktop_menu_flag],0
         mov     byte [app_window_dirty],1
         jmp     app_task_start
 desktop_classic_easyshot:
-        lea     rcx,[app_easyshot_path]
         lea     rdx,[desktop_classic_shot_arg]
+        lea     rcx,[desktop_shot_program]
+        cmp     byte [rcx],0
+        jne     desktop_classic_unique
+        lea     rcx,[app_easyshot_path]
         jmp     desktop_classic_launch
 desktop_classic_mousemul:
         cmp     qword [input_numpad_owner],0
         jne     desktop_classic_hotkey_pump.done
+        lea     rcx,[desktop_mouse_program]
+        cmp     byte [rcx],0
+        jne     desktop_classic_custom
         lea     rcx,[desktop_classic_mousemul_path]
         xor     edx,edx
+        jmp     desktop_classic_launch
+
+; Like TASKBAR.ASM, reuse an existing shortcut target, without stealing
+; focus for the mouse emulator. Match the full path to distinguish apps
+; with the same filename in different directories.
+desktop_classic_custom:
+        xor     edx,edx
+desktop_classic_unique:
+        desktop_enter
+        mov     r12,rdx
+        mov     r8,rcx
+        mov     r9,rcx
+.length:
+        cmp     byte [r9],0
+        je      .find
+        inc     r9
+        jmp     .length
+.find:
+        lea     rbp,[app_task_slots]
+        mov     ebx,APP_PROCESS_LIMIT
+.next:
+        cmp     byte [rbp+task_status],APP_TASK_LIVE
+        jne     .advance
+        lea     rdi,[rbp+task_path]
+        cmp     word [rdi],'0:'
+        jne     .match
+        add     rdi,2
+.match:
+        call    ini_value.matches
+        jne     .advance
+        cmp     rcx,desktop_mouse_program
+        je      .out
+        mov     qword [desktop_menu_flag],0
+        mov     byte [app_window_dirty],1
+        call    app_window_raise
+        jmp     .out
+.advance:
+        add     rbp,APP_TASK_SIZE
+        dec     ebx
+        jnz     .next
+        mov     rdx,r12
+        call    desktop_classic_launch
+.out:
+        desktop_leave
+        ret
+
 desktop_classic_launch:
         mov     qword [desktop_menu_flag],0
         mov     byte [app_window_dirty],1
@@ -139,6 +197,8 @@ desktop_classic_hide:
         jmp     app_window_toggle_desktop
 
 desktop_classic_close:
+        cmp     qword [app_task_menu_tid],0
+        jne     app_task_menu_close
         desktop_enter
         mov     rbp,[app_window_front]
         test    rbp,rbp
@@ -167,7 +227,7 @@ desktop_switch_step:
         jz      .snapshot
         call    app_window_switchable
         jc      .below
-        mov     r8,[rax+task_pid]
+        mov     r8,[rax+window_tid]
         mov     [desktop_switch_list+rcx*8],r8
         cmp     rax,rdx
         jne     .found
@@ -196,23 +256,30 @@ desktop_switch_step:
 .highlight:
         mov     [desktop_switch_index],eax
         mov     rdx,[desktop_switch_list+rax*8]
-        mov     [desktop_switch_pid],rdx
+        mov     [desktop_switch_tid],rdx
         mov     byte [app_window_dirty],1
 .done:
         ret
 
 desktop_switch_commit:
         xor     ecx,ecx
-        xchg    rcx,[desktop_switch_pid]
+        xchg    rcx,[desktop_switch_tid]
         test    rcx,rcx
         jz      .done
         mov     dword [desktop_switch_count],0
         mov     byte [app_window_dirty],1
         desktop_enter
-        call    app_task_lookup
+        call    app_thread_lookup
         test    rax,rax
         jz      .leave
-        mov     rbp,rax
+        mov     rbp,[rax+thread_window]
+        ; The worker may have detached since the switch list snapshot.
+        cmp     [rbp+window_tid],rcx
+        jne     .leave
+        cmp     byte [rbp+window_withdrawn],0
+        jne     .leave
+        ; A quick Alt release may precede the first switcher repaint.
+        mov     [desktop_switch_commit_tid],rcx
         call    app_window_raise
 .leave:
         desktop_leave

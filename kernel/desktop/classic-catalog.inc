@@ -3,114 +3,85 @@ CLASSIC_SHORTCUT_COUNT = 36
 CLASSIC_PAGE_COUNT = 15
 CLASSIC_MAX_ROWS = 16
 classic_shortcuts:
-        dw 0, 0, 2, 0
-        dq classic_shortcut_0
-        dw 0, 68, 6, 0
-        dq classic_shortcut_1
-        dw 68, 0, 2, 0
-        dq classic_shortcut_2
-        dw 820, 136, 7, 0
-        dq classic_shortcut_3
-        dw 136, 0, 2, 0
-        dq classic_shortcut_4
-        dw 0, 136, 65, 0
-        dq classic_shortcut_5
-        dw 68, 136, 68, 0
-        dq classic_shortcut_6
-        dw 136, 68, 86, 0
-        dq classic_shortcut_7
-        dw 956, 0, 85, 0
-        dq classic_shortcut_8
-        dw 888, 604, 76, 1
-        dq classic_shortcut_9
-        dw 956, 672, 59, 1
-        dq classic_shortcut_10
-        dw 888, 672, 79, 1
-        dq classic_shortcut_11
-        dw 956, 604, 77, 1
-        dq classic_shortcut_12
-        dw 820, 672, 60, 1
-        dq classic_shortcut_13
-        dw 956, 536, 54, 1
-        dq classic_shortcut_14
-        dw 956, 68, 72, 0
-        dq classic_shortcut_15
-        dw 888, 0, 102, 0
-        dq classic_shortcut_16
-        dw 888, 136, 20, 0
-        dq classic_shortcut_17
-        dw 820, 0, 0, 0
-        dq classic_shortcut_18
-        dw 0, 604, 67, 1
-        dq classic_shortcut_19
-        dw 0, 672, 63, 1
-        dq classic_shortcut_20
-        dw 68, 672, 61, 1
-        dq classic_shortcut_21
-        dw 68, 604, 83, 1
-        dq classic_shortcut_22
-        dw 888, 536, 78, 1
-        dq classic_shortcut_23
-        dw 136, 672, 84, 1
-        dq classic_shortcut_24
-        dw 136, 604, 56, 1
-        dq classic_shortcut_25
-        dw 888, 68, 87, 0
-        dq classic_shortcut_26
-        dw 820, 604, 62, 1
-        dq classic_shortcut_27
-        dw 136, 136, 74, 0
-        dq classic_shortcut_28
-        dw 956, 136, 29, 0
-        dq classic_shortcut_29
-        dw 204, 68, 88, 0
-        dq classic_shortcut_30
-        dw 820, 68, 21, 0
-        dq classic_shortcut_31
-        dw 68, 68, 71, 0
-        dq classic_shortcut_32
-        dw 204, 0, 18, 0
-        dq classic_shortcut_33
-        dw 204, 136, 0, 0
-        dq classic_shortcut_34
-        dw 820, 536, 80, 1
-        dq classic_shortcut_35
-classic_shortcut_0 db 75,70,77,50,0
-classic_shortcut_1 db 84,73,78,89,80,65,68,0
-classic_shortcut_2 db 69,79,76,73,84,69,0
-classic_shortcut_3 db 83,72,69,76,76,0
-classic_shortcut_4 db 75,70,65,82,0
-classic_shortcut_5 db 82,68,83,65,86,69,0
-classic_shortcut_6 db 70,66,50,82,69,65,68,0
-classic_shortcut_7 db 65,78,73,77,65,71,69,0
-classic_shortcut_8 db 75,80,65,67,75,0
-classic_shortcut_9 db 83,78,65,75,69,0
-classic_shortcut_10 db 77,73,78,69,0
-classic_shortcut_11 db 83,69,65,87,65,82,0
-classic_shortcut_12 db 84,69,84,82,73,83,0
-classic_shortcut_13 db 80,79,78,71,0
-classic_shortcut_14 db 49,53,0
-classic_shortcut_15 db 68,79,67,80,65,67,75,0
-classic_shortcut_16 db 68,66,71,66,79,65,82,68,0
-classic_shortcut_17 db 72,69,88,69,68,73,84,0
-classic_shortcut_18 db 68,69,66,85,71,0
-classic_shortcut_19 db 80,73,80,69,83,0
-classic_shortcut_20 db 83,85,68,79,75,85,0
-classic_shortcut_21 db 71,79,77,79,75,85,0
-classic_shortcut_22 db 88,79,78,73,88,0
-classic_shortcut_23 db 70,76,79,80,80,89,45,66,73,82,68,0
-classic_shortcut_24 db 75,79,83,73,76,75,65,0
-classic_shortcut_25 db 70,76,79,79,68,45,73,84,0
-classic_shortcut_26 db 70,65,83,77,0
-classic_shortcut_27 db 67,76,73,67,75,83,0
-classic_shortcut_28 db 87,69,66,86,73,69,87,0
-classic_shortcut_29 db 83,89,83,80,65,78,69,76,0
-classic_shortcut_30 db 65,80,80,43,0
-classic_shortcut_31 db 68,73,70,70,0
-classic_shortcut_32 db 67,69,68,73,84,0
-classic_shortcut_33 db 67,65,76,67,43,0
-classic_shortcut_34 db 78,69,84,83,85,82,70,0
-classic_shortcut_35 db 68,73,78,79,0
+        dw 107, 6, 108, 7, 105, 65, 68, 86, 85, 76, 59, 79, 77, 60, 54, 72, 102, 20, 106, 67, 63, 61, 83, 78, 84, 56, 87, 62, 74, 29, 88, 21, 71, 18, 111, 80
+desktop_icons_defaults:
+        dd ICONS_MAGIC,CLASSIC_SHORTCUT_COUNT
+        desktop_pin 0,0,3,'KFM2','/PROGRAMS/KFM2.BIN'
+        desktop_pin 0,1,9,'TINYPAD','/PROGRAMS/TINYPAD.BIN'
+        desktop_pin 1,0,0,'EOLITE','/PROGRAMS/EOLITE.BIN'
+        desktop_pin -3,2,1,'SHELL','/PROGRAMS/TERM.BIN'
+        desktop_pin 2,0,16,'KFAR','/PROGRAMS/KFAR.BIN'
+        desktop_pin 0,2,17,'RDSAVE','/PROGRAMS/RDSAVE.BIN'
+        desktop_pin 1,2,44,'FB2READ','/PROGRAMS/FB2READ.BIN'
+        desktop_pin 2,1,15,'ANIMAGE','/PROGRAMS/ANIMAGE.BIN'
+        desktop_pin -1,0,99,'KPACK','/PROGRAMS/KPACK.BIN'
+        desktop_pin -2,-2,32,'SNAKE','/PROGRAMS/SNAKE.BIN'
+        desktop_pin -1,-1,14,'MINE','/PROGRAMS/MINE.BIN'
+        desktop_pin -2,-1,66,'SEAWAR','/PROGRAMS/SW.BIN'
+        desktop_pin -1,-2,47,'TETRIS','/PROGRAMS/TETRIS.BIN'
+        desktop_pin -3,-1,12,'PONG','/PROGRAMS/PONG3.BIN'
+        desktop_pin -1,-3,34,'15','/PROGRAMS/15.BIN'
+        desktop_pin -1,1,8,'DOCPACK','/PROGRAMS/DOCPACK.BIN'
+        desktop_pin -2,0,19,'DBGBOARD','/PROGRAMS/DBGBOARD.BIN'
+        desktop_pin -2,2,22,'HEXEDIT','/PROGRAMS/HEED.BIN'
+        desktop_pin -3,0,39,'DEBUG','/PROGRAMS/MTDBG.BIN'
+        desktop_pin 0,-2,26,'PIPES','/PROGRAMS/PIPES.BIN'
+        desktop_pin 0,-1,25,'SUDOKU','/PROGRAMS/SUDOKU.BIN'
+        desktop_pin 1,-1,24,'GOMOKU','/PROGRAMS/GOMOKU.BIN'
+        desktop_pin 1,-2,21,'XONIX','/PROGRAMS/XONIX.BIN'
+        desktop_pin -2,-3,49,'FLOPPY-BIRD','/PROGRAMS/FLPYBIRD.BIN'
+        desktop_pin 2,-1,23,'KOSILKA','/PROGRAMS/KOSILKA.BIN'
+        desktop_pin 2,-2,59,'FLOOD-IT','/PROGRAMS/FLOOD-IT.BIN'
+        desktop_pin -2,1,10,'FASM','/PROGRAMS/FASM.BIN'
+        desktop_pin -3,-2,18,'CLICKS','/PROGRAMS/CLICKS.BIN'
+        desktop_pin 2,2,31,'WEBVIEW','/PROGRAMS/WEBVIEW.BIN'
+        desktop_pin -1,2,6,'SYSPANEL','/PROGRAMS/SYSPANEL.BIN'
+        desktop_pin 3,1,27,'APP+','/PROGRAMS/APPPLUS.BIN'
+        desktop_pin -3,1,84,'DIFF','/PROGRAMS/DIFF.BIN'
+        desktop_pin 1,1,58,'CEDIT','/PROGRAMS/CEDIT.BIN'
+        desktop_pin 3,0,4,'CALC+','/PROGRAMS/CALCPLUS.BIN'
+        desktop_pin 3,2,125,'NETSURF','/PROGRAMS/NETSURF.BIN'
+        desktop_pin -3,-3,129,'DINO','/PROGRAMS/DINO.BIN'
+assert $-desktop_icons_defaults = ICONS_ITEMS+CLASSIC_SHORTCUT_COUNT*ICON_BYTES
+        db (ICONS_BYTES-($-desktop_icons_defaults)) dup 0
+purge desktop_pin
+desktop_icon_sources:
+        db '/sys/file managers/kfm2',0
+        db 'tinypad',0
+        db '/sys/file managers/eolite',0
+        db 'shell',0
+        db '/sys/file managers/kfar',0
+        db 'rdsave',0
+        db 'fb2read',0
+        db '/sys/media/animage',0
+        db 'kpack',0
+        db '/sys/games/snake',0
+        db '/sys/games/mine',0
+        db '/sys/games/sw',0
+        db '/sys/games/tetris',0
+        db '/sys/games/pong3',0
+        db '/sys/games/15',0
+        db 'docpack',0
+        db '/sys/develop/dbgboard',0
+        db '/sys/develop/heed',0
+        db '/sys/develop/mtdbg',0
+        db '/sys/games/pipes',0
+        db '/sys/games/sudoku',0
+        db '/sys/games/gomoku',0
+        db '/sys/games/xonix',0
+        db '/sys/games/flpybird',0
+        db '/sys/games/kosilka',0
+        db '/sys/games/flood-it',0
+        db '/sys/develop/fasm',0
+        db '/sys/games/clicks',0
+        db '/sys/network/webview',0
+        db 'syspanel',0
+        db 'app_plus',0
+        db '/sys/develop/diff',0
+        db '/sys/develop/cedit',0
+        db 'calcplus',0
+        db '/sys/network/netsurf',0
+        db '/sys/games/dino',0
 align 8
 classic_pages:
         dq classic_page_0, 16
@@ -121,7 +92,7 @@ classic_pages:
         dq classic_page_5, 11
         dq classic_page_6, 7
         dq classic_page_7, 11
-        dq classic_page_8, 6
+        dq classic_page_8, 7
         dq classic_page_9, 2
         dq classic_page_10, 8
         dq classic_page_11, 4
@@ -232,8 +203,8 @@ align 8
 classic_page_5:
         dq classic_item_5_0, 87, 54
         dq classic_item_5_1, 49, 27
-        dq classic_item_5_2, 0, 49
-        dq classic_item_5_3, 0, 49
+        dq classic_item_5_2, 106, 49
+        dq classic_item_5_3, 110, 49
         dq classic_item_5_4, 35, 13
         dq classic_item_5_5, 85, 9
         dq classic_item_5_6, 21, 20
@@ -294,18 +265,20 @@ classic_item_7_9 db 83,104,101,108,108,0
 classic_item_7_10 db 86,105,114,116,117,97,108,32,100,105,115,107,115,0
 align 8
 classic_page_8:
-        dq classic_item_8_0, 2, 50
-        dq classic_item_8_1, 2, 5
-        dq classic_item_8_2, 2, 64
-        dq classic_item_8_3, 0, 20
+        dq classic_item_8_0, 108, 50
+        dq classic_item_8_1, 107, 5
+        dq classic_item_8_2, 105, 64
+        dq classic_item_8_3, 104, 20
         dq classic_item_8_4, 0, 65
         dq classic_item_8_5, 98, 5
+        dq classic_item_8_6, 2, 50
 classic_item_8_0 db 69,111,108,105,116,101,0
 classic_item_8_1 db 75,70,77,50,0
 classic_item_8_2 db 75,70,65,82,0
 classic_item_8_3 db 102,78,97,118,0
 classic_item_8_4 db 78,68,78,0
 classic_item_8_5 db 67,108,97,115,115,105,99,32,75,70,77,0
+classic_item_8_6 db 70,105,108,101,115,0
 align 8
 classic_page_9:
         dq classic_item_9_0, 14, 49
@@ -347,13 +320,13 @@ classic_page_12:
         dq classic_item_12_2, 26, 20
         dq classic_item_12_3, 23, 24
         dq classic_item_12_4, 81, 24
-        dq classic_item_12_5, 0, 24
+        dq classic_item_12_5, 109, 24
         dq classic_item_12_6, 25, 24
         dq classic_item_12_7, 99, 61
         dq classic_item_12_8, 70, 33
         dq classic_item_12_9, 73, 33
         dq classic_item_12_10, 74, 12
-        dq classic_item_12_11, 0, 12
+        dq classic_item_12_11, 111, 12
 classic_item_12_0 db 73,82,67,0
 classic_item_12_1 db 70,84,80,0
 classic_item_12_2 db 84,70,84,80,0

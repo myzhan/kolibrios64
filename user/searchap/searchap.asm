@@ -20,6 +20,8 @@ start:
         mov     ebp,500
         cmp     byte [rsi],0
         je      .find
+        cmp     word [rsi],'-a'
+        je      .alias
         cmp     word [rsi],'-d'
         jne     .explicit
         add     rsi,2
@@ -55,6 +57,33 @@ start:
         mov     eax,SYS_PROCESS
         syscall
         call    discover
+        jmp     .result
+; searchap -a name /device/partition/directory
+.alias:
+        cmp     byte [rsi+2],' '
+        jne     .failed
+        add     rsi,2
+.before_name:
+        inc     rsi
+        cmp     byte [rsi],' '
+        je      .before_name
+        mov     rdx,rsi
+.name:
+        cmp     byte [rdx],0
+        je      .failed
+        cmp     byte [rdx],' '
+        je      .split
+        inc     rdx
+        jmp     .name
+.split:
+        mov     byte [rdx],0
+.before_path:
+        inc     rdx
+        cmp     byte [rdx],' '
+        je      .before_path
+        mov     edi,SYSTEM_BIND_DIRECTORY
+        mov     eax,SYS_SYSTEM
+        syscall
         jmp     .result
 .explicit:
         mov     edi,SYSTEM_SET_AUX_DIR

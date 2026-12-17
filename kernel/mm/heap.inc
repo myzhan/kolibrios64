@@ -203,6 +203,12 @@ heap_alloc:
         add     rax, r12
         mov     qword [mm_heap_state + MM_HEAP_STATE.brk], rax
         inc     qword [mm_heap_allocs]
+if defined K64_RUNTIME
+        cmp     r15,[mm_heap_largest_alloc]
+        jbe     .counted
+        mov     [mm_heap_largest_alloc],r15
+.counted:
+end if
         mov     rdx, qword [mm_heap_state + MM_HEAP_STATE.base]
         add     rdx, r13
         xor     eax, eax

@@ -13,23 +13,24 @@
 ;; aligned at both ends and nothing may follow it, so mm.asm includes this
 ;; file last.
 ;;
-;; Every field is written with "db/qword N dup 0" instead of "rb": this
-;; fasm2 build drops a trailing uninitialised area from the output file, so
-;; only genuinely emitted bytes end up in the image. The block closes with
-;; an explicit tail of zero bytes up to the page boundary, which keeps the
-;; last page in the file and leaves mm_data_end exactly page aligned.
+;; Each large zero-filled buffer ends with an emitted byte so the whole
+;; region stays in the flat image. The block ends on a page boundary.
 ;;
 
         align 4096
 mm_data_start:
 
 ; three page frame bitmaps covering the low 4 GiB, 128 KiB each
-mm_bitmap_eligible:     db MM_BITMAP_BYTES dup 0
-mm_bitmap_allocated:    db MM_BITMAP_BYTES dup 0
-mm_bitmap_pinned:       db MM_BITMAP_BYTES dup 0
+mm_bitmap_eligible:     rb MM_BITMAP_BYTES - 1
+                        db 0
+mm_bitmap_allocated:    rb MM_BITMAP_BYTES - 1
+                        db 0
+mm_bitmap_pinned:       rb MM_BITMAP_BYTES - 1
+                        db 0
 
 ; overlap check scratch: one (start, end) pair per descriptor
-mm_desc_scratch:        db MM_MAP_MAX_DESCS * MM_DESC_RECORD_SIZE dup 0
+mm_desc_scratch:        rb MM_MAP_MAX_DESCS * MM_DESC_RECORD_SIZE - 1
+                        db 0
 
 ; table pages already visited by the CR3 pinner, cycle detection
 mm_table_seen:          db MM_CR3_PIN_MAX * 8 dup 0
@@ -43,6 +44,9 @@ mm_heap_state:          db MM_HEAP_STATE_size dup 0
 ; private heap observability counters, outside the frozen state record
 mm_heap_allocs:         dq 0
 mm_heap_grows:          dq 0
+if defined K64_RUNTIME
+mm_heap_largest_alloc:  dq 0
+end if
 
 ; boot information cached from INIT_PARAMS and BootInfo
 mm_boot_state:          db MM_BOOT_STATE_size dup 0

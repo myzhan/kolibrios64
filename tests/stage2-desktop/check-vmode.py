@@ -32,14 +32,14 @@ def open_panel(guest):
     ui.click(990, 161)
     ui.click(990, 161)
     wait(guest, 'system-panel', lambda f: matches(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
-    ui.click(403, 315)
+    ui.click(462, 315)
     return ui
 
 
 def check_virtio(guest, bin_dir, disk):
     vnc = guest / 'vnc.sock'
     with HW['machine'](guest, bin_dir, disk, serial=f'file:{guest / "serial.log"}',
-                       devices=('virtio-vga,xres=2048,yres=1536',), vga='none', vnc_socket=vnc):
+                       memory=128, devices=('virtio-vga,xres=2048,yres=1536',), vga='none', vnc_socket=vnc):
         ui = open_panel(guest)
 
         def wait(label, predicate):
@@ -108,6 +108,29 @@ def check_gop(guest, bin_dir, disk):
         HW['wait_frame'](guest, 'gop-panel', lambda f: matches(f, 196, 148, 'UEFI GOP') and
                          matches(f, 196, 210, 'Firmware selects the output mode at boot.') and
                          matches(f, 196, 236, 'Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.'))
+        def desktop_size(width, height, top):
+            text = f'F5 Desktop: {width} x {height}'
+            expected = HW['glyph_line'](text, bytes.fromhex('121212'), bytes.fromhex('e2e4e8'))
+
+            def shown(ppm):
+                w, h, pixels = RUNTIME['parse_ppm'](ppm)
+                view_h = w * height // width
+                y0 = (h - view_h) // 2
+                return b''.join(pixels[i:i+3]
+                                for y in range(top+322, top+338)
+                                for x in range(556, 556 + len(text)*8)
+                                for i in [((y0 + (y*view_h+height-1)//height)*w +
+                                           (x*w+width-1)//width)*3]) == expected
+
+            HW['wait_frame'](guest, f'desktop-{width}-{height}', shown)
+
+        ui.click(573, 436)
+        ui.move(100, 120)  # keep the pointer off the size label
+        desktop_size(800, 600, 108)
+        ui.key('f5')
+        desktop_size(800, 480, 86)
+        ui.key('f5')
+        desktop_size(1024, 768, 108)
         ui.key('esc')
         HW['wait_frame'](guest, 'back-to-panel', lambda f:
                          matches(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))

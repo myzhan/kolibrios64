@@ -44,11 +44,13 @@ check_sized_region:
         jne     failure
         cmp     rdx, REGION_TEST_BYTES
         jne     failure
+        call    create_named_regions
         lea     rdx, [region_read_arg]
         call    spawn_probe
         mov     rbx, rax
         call    send_child
         call    receive_message
+        call    check_named_regions
 
         lea     rsi, [r13 + PROCESS_SHARED_PAGE_BYTES]
         mov     edi, PROCESS_REGION_CLOSE
@@ -101,6 +103,7 @@ check_sized_region:
         ret
 
 sized_region_reader:
+        call    named_region_peer
         mov     edx, PROCESS_REGION_WRITE
         xor     r10d, r10d
         call    open_sized_region
@@ -146,3 +149,97 @@ close_sized_region:
 
 region_read_arg db 'R', 0
 region_nx_arg   db 'N', 0
+
+; The numeric region and two names with a common prefix coexist. This
+; uses the existing reader process, so an early peer failure is visible.
+create_named_regions:
+        lea     rsi, [named_too_long]
+        xor     edx, edx
+        xor     r10d, r10d
+        call    named_open
+        cmp     rax, -1
+        jne     failure
+        lea     rsi, [named_private]
+        mov     edx, PROCESS_NAMED_REGION_CREATE
+        mov     r10d, REGION_TEST_BYTES
+        call    named_open
+        test    rax, rax
+        js      failure
+        mov     dword [rax], 'READ'
+        mov     edx, PROCESS_NAMED_REGION_CREATE
+        call    named_open
+        cmp     rax, -4
+        jne     failure
+        lea     rsi, [named_public]
+        mov     edx, PROCESS_NAMED_REGION_OPEN_ALWAYS or PROCESS_NAMED_REGION_WRITE
+        mov     r10d, REGION_TEST_BYTES
+        call    named_open
+        test    rax, rax
+        js      failure
+        mov     dword [rax + REGION_TEST_BYTES - 4], 'SEND'
+        ret
+
+named_region_peer:
+        lea     rsi, [named_private]
+        mov     edx, PROCESS_NAMED_REGION_WRITE
+        xor     r10d, r10d
+        call    named_open
+        cmp     rax, -5
+        jne     child_error
+        xor     edx, edx
+        call    named_open
+        test    rax, rax
+        js      child_error
+        cmp     dword [rax], 'READ'
+        jne     child_error
+        call    named_close
+        test    eax, eax
+        jnz     child_error
+        lea     rsi, [named_public]
+        mov     edx, PROCESS_NAMED_REGION_OPEN_ALWAYS or PROCESS_NAMED_REGION_WRITE
+        mov     r10d, 1
+        call    named_open
+        test    rax, rax
+        js      child_error
+        cmp     rdx, REGION_TEST_BYTES
+        jne     child_error
+        cmp     dword [rax + REGION_TEST_BYTES - 4], 'SEND'
+        jne     child_error
+        mov     dword [rax], 'SEEN'
+        call    named_close
+        test    eax, eax
+        jnz     child_error
+        ret
+
+check_named_regions:
+        lea     rsi, [named_private]
+        call    named_close
+        test    eax, eax
+        jnz     failure
+        lea     rsi, [named_public]
+        xor     edx, edx
+        xor     r10d, r10d
+        call    named_open
+        test    rax, rax
+        js      failure
+        cmp     dword [rax], 'SEEN'
+        jne     failure
+        call    named_close
+        test    eax, eax
+        jnz     failure
+        xor     edx, edx
+        call    named_open
+        cmp     rax, -3
+        jne     failure
+        ret
+
+named_open:
+        mov     edi, PROCESS_NAMED_REGION_OPEN
+        jmp     process
+named_close:
+        mov     edi, PROCESS_NAMED_REGION_CLOSE
+        jmp     process
+
+named_private db 'K64large',0
+named_public db 'K64large.shared',0
+named_too_long db '01234567890123456789012345678901',0

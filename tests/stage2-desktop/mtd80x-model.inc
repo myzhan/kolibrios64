@@ -82,6 +82,10 @@ mtd_model_mdio_read:
         ret
 
 mtd_model_reset:
+        cmp     dword [mtd_model_regs+MTD_IMR],0
+        je      .masked
+        mov     byte [mtd_model_error],1
+.masked:
         inc     dword [mtd_model_resets]
         mov     dword [mtd_model_regs+MTD_CONFIG],MTD_STOPPED
         mov     dword [mtd_model_regs+MTD_ISR],0
@@ -99,8 +103,36 @@ mtd_model_tick:
         jne     .done
         cmp     dword [mtd_model_regs+MTD_MAC],0x12340002
         jne     .fail
-        cmp     dword [mtd_model_regs+MTD_IMR],0
+        cmp     byte [pci_msi_pending],0
         jne     .fail
+        cmp     dword [mtd_model_regs+MTD_ISR],0
+        jne     .fail
+        mov     eax,0xe66c
+        cmp     word [mtd_model],0x800
+        jne     .mask
+        xor     eax,eax
+.mask:
+        cmp     [mtd_model_regs+MTD_IMR],eax
+        jne     .fail
+        cmp     byte [mtd_model_phase],0
+        jne     .underrun
+        inc     byte [mtd_model_phase]
+        mov     dword [mtd_model_regs+MTD_ISR],0x400
+        jmp     .done
+.underrun:
+        cmp     dword [mtd_model_resets],2
+        jb      .fail
+        ; The second echo stalls DMA while the external link stays up.
+        ; Any false link loss here would expire the next ping on this pass.
+        cmp     dword [mtd_model_resets],3
+        jb      .seed
+        cmp     dword [mtd_model_echoes],2
+        jne     .seed
+        cmp     byte [net_carrier_down],0
+        jne     .fail
+        cmp     qword [mtd_next_media],0
+        je      .fail
+.seed:
         cmp     byte [mtd_model_seeded],0
         jne     .link
         mov     byte [mtd_model_seeded],1
@@ -131,7 +163,7 @@ mtd_model_tick:
         jne     .fail
         lea     edx,[rax+MTD_TX_BUFFER-net_tx_ring]
         lea     rsi,[net_tx_ring]
-        mov     ecx,MTD_TX_COUNT
+        mov     ecx,6
 .tx_setup:
         cmp     dword [rsi],0
         jne     .fail
@@ -142,12 +174,21 @@ mtd_model_tick:
         cmove   eax,r8d
         cmp     dword [rsi+12],eax
         jne     .fail
+        add     edx,NET_FRAME_CAP
         add     rsi,32
         loop    .tx_setup
+        call    nic_linked_burst
+        jc      .fail
+        mov     dword [mtd_model_tx_slot],2
         mov     dword [net_rx_ring],(64 shl 16) or MTD_RX_WHOLE or 0x08
         mov     dword [net_rx_ring+32],((NET_FRAME_CAP+1) shl 16) or MTD_RX_WHOLE
         mov     dword [mtd_model_rx_slot],2
+        mov     dword [mtd_model_regs+MTD_RX_POLL],-1
+        or      dword [mtd_model_regs+MTD_ISR],0x220
+        jmp     .done
 .link:
+        cmp     dword [mtd_model_regs+MTD_RX_POLL],0
+        jne     .fail
         mov     rax,[mtd_model_link_until]
         test    rax,rax
         jz      .tx
@@ -186,7 +227,9 @@ mtd_model_tick:
         jne     .fail
         cmp     r13d,60
         jne     .fail
-        lea     rsi,[MTD_TX_BUFFER]
+        mov     esi,[r15+8]
+        sub     esi,[mtd_dma]
+        lea     rsi,[net_rx_ring+rsi]
         call    nic_model_classify
         test    eax,eax
         js      .fail
@@ -203,7 +246,7 @@ mtd_model_tick:
 .check_reset:
         cmp     dword [mtd_model_echoes],3
         jne     .mode
-        cmp     dword [mtd_model_resets],2
+        cmp     dword [mtd_model_resets],3
         jb      .fail
 .mode:
         cmp     word [mtd_model],0x0803
@@ -246,15 +289,28 @@ mtd_model_tick:
         shl     eax,16
         or      eax,MTD_RX_WHOLE
         mov     [r12],eax
+        or      dword [mtd_model_regs+MTD_ISR],4
         inc     dword [mtd_model_rx_slot]
         and     dword [mtd_model_rx_slot],NET_RX_COUNT-1
 .complete:
+        or      dword [mtd_model_regs+MTD_ISR],8
         mov     dword [r15],0
         inc     dword [mtd_model_tx_slot]
-        and     dword [mtd_model_tx_slot],MTD_TX_COUNT-1
+        cmp     dword [mtd_model_tx_slot],6
+        jb      .done
+        mov     dword [mtd_model_tx_slot],0
 .done:
+        mov     eax,[mtd_model_regs+MTD_ISR]
+        test    eax,[mtd_model_regs+MTD_IMR]
+        jz      .out
+        call    pci_msi_irq
+        cmp     byte [pci_msi_pending],1
+        jne     .fail
+.out:
         app_leave
         ret
 .fail:
         mov     byte [mtd_model_error],1
-        jmp     .done
+        jmp     .out
+
+linked_burst 6, 32, 0, 0, mtd_dma, mtd_tx_pending, mtd_send, mtd_reap

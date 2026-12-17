@@ -14,14 +14,17 @@ DRIVER = 'drivers/net/dec21x4x.inc'
 
 def check_variant(work, bin_dir, name, pci_id, prom, wide_srom=False):
     network = runpy.run_path(str(HERE / 'check-network.py'))
+    burst = (HERE / 'tulip-tx-model.inc').read_text()
     edits = [
-        ('drivers/net/ethernet.inc', '.other_vendor:\n        cmp     ax,0x10b7',
-         f'''.other_vendor:
-        cmp     eax,0x00191011
+        (DRIVER, 'tulip_init:', burst + '\ntulip_init:'),
+        (DRIVER, '.sample_carrier:\n        call    tulip_carrier\n        mov     eax, 1',
+         '.sample_carrier:\n        call    tulip_carrier\n        call    tulip_fixture_burst'),
+        ('drivers/net/ethernet.inc', '        cmp     eax, 0x00191011',
+         f'''        cmp     eax,0x00191011
         jne     .fixture_other
         mov     eax,{pci_id:#x}
 .fixture_other:
-        cmp     ax,0x10b7'''),
+        cmp     eax, 0x00191011'''),
         (DRIVER, '        tulip_read 12\n        xor     al,[tulip_link_invert]',
          '        xor     eax,eax             ; fixture has carrier on 10BASE-T\n        xor     al,[tulip_link_invert]'),
         (DRIVER, '        tulip_read 9\n        test    eax,0x8000',
@@ -57,7 +60,15 @@ def check_variant(work, bin_dir, name, pci_id, prom, wide_srom=False):
         ])
     image = hardware['fixture_kernel'](work / 'fixture', bin_dir, edits)
     network['NIC_NAMES']['tulip'] = 'DEC 21041 Tulip' if pci_id == 0x00141011 else 'DEC 21040 Tulip'
-    network['check'](work / 'guest', image, nic='tulip')
+    def check_peer(peer, art):
+        _, frames = network['packet_link'](peer)
+        header = b'\xff' * 6 + network['GUEST_MAC'] + b'\x88\xb5'
+        sent = [p for p in frames(1) if p.startswith(header)]
+        if sent != [header + bytes([i]) * 1500 for i in range(1, 6)]:
+            raise ValueError(f'Tulip ring sent unexpected payloads {[p[14:15] for p in sent]}')
+        network['check_link'](peer, art, False, False, False, nic='tulip')
+
+    network['check'](work / 'guest', image, nic='tulip', peer_check=check_peer)
     print(f'PASS: {name}, descriptor DMA and IPv4')
 
 

@@ -34,7 +34,7 @@ parse_book:
         je      .next
         ; A file explicitly named .fb2 must contain a FictionBook root.
         lea     rdi, [filename]
-        mov     ecx, 128
+        mov     ecx, PROCESS_PATH_BYTES
         xor     eax, eax
         repne scasb
         lea     rax, [filename+5]

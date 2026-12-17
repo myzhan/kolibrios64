@@ -58,7 +58,7 @@ def check(art, disk):
     body('first document', 'alpha')
     keys('ctrl-tab', 'f3')
     path('/missing.txt')
-    hint('failed open', 'Could not open as a text file (8 KiB maximum).')
+    hint('failed open', 'Could not open as a text file (64 KiB maximum).')
     body('failed open preserves the current document', 'beta')
     keys('ctrl-o')
     path('/example.asm')
@@ -110,6 +110,43 @@ def check(art, disk):
     disk_now = Fat32(disk.read_bytes())
     assert disk_now.read('/TABONE.TXT') == b'alpha'
     assert disk_now.read('/TABTWO.TXT') == b'beta'
+    # The tab stop, automatic indent and pair insertion are document edits.
+    # Options and their saved values are shared by the window's tabs.
+    ui.click(34, 92)
+    ui.click(34, 92)
+    see('options launch', 204, 234, 'Untitled')
+    keys('f6')
+    hint('options controls', 'Options')
+    keys('2', '3')
+    ui.click(720, 528)                 # Optimize save
+    keys('esc', 'alt-1', 'tab', 'a', 'ret', 'shift-9', 'b', 'right')
+    see('line number', 238, 285, '2', 'ade8f4', '263b4c', height=14)
+    see('indent and pair', 254, 285, '        (b)', 'e9edf2', '263b4c', height=14)
+    keys('ret', 'semicolon', 'tab', 'c', 'ret', 'apostrophe', 'tab', 'apostrophe')
+    keys('f4')
+    path('/opts.txt')
+    hint('optimized document saved', 'Saved.')
+    volume = Fat32(disk.read_bytes())
+    assert volume.read('/OPTS.TXT') == b"\ta\n\t(b)\n\t;       c\n\t'       '"
+    ini = volume.read('/SETTINGS/TINYPAD.INI')
+    for setting in (b'auto_braces=1', b'line_nums=1', b'optim_save=1'):
+        assert setting in ini, (setting, ini)
+    keys('esc')
+    ui.wait('close before reloading options', lambda rgb: rgb[title_pixel:title_pixel+3] == wallpaper)
+    ui.click(34, 92)
+    ui.click(34, 92)
+    see('restored numbers', 238, 269, '1', 'ade8f4', '263b4c', height=14)
+    keys('f3')
+    path('/opts.txt')
+    see('expand compressed tabs', 254, 285, '        (b)', 'e9edf2', '263b4c', height=14)
+    ui.click(254 + 8*9, 288)
+    keys('alt-1', 'x', 'ctrl-s')
+    hint('save after gutter click', 'Saved.')
+    assert Fat32(disk.read_bytes()).read('/OPTS.TXT').splitlines()[1] == b'\t(xb)'
+    keys('f6', '1', 'esc', 'ctrl-pgdn', 'ret', 'z', 'ctrl-s')
+    hint('save without auto indent', 'Saved.')
+    assert Fat32(disk.read_bytes()).read('/OPTS.TXT').endswith(b"       '\nz")
+    print('PASS: Tinypad tab stops, paired brackets, line numbers, INI reload and optimized save')
     print('PASS: Tinypad tab isolation, mouse and keyboard switching, rejected open/save, cancellable title close and FAT32 saves')
 
 

@@ -4375,7 +4375,7 @@ ac97snd_LBB11_121:
         jmp ac97snd_LBB11_122
         align 16
 ac97snd_LCPI12_0:
-        db 16,16 dup 0
+        db 16 dup 16
         align 4
 ac97snd_LCPI12_1:
         dd 0x4602ac00
@@ -10305,28 +10305,39 @@ ac97snd_main:
         push r13
         push r12
         push rbx
-        sub rsp, 200
-        mov r14, -9223372036854775792
-        test rdi, rdi
-        je ac97snd_LBB57_11
+        sub rsp, 4168
+        mov r14d, esi
         mov rbx, rdi
+        test esi, esi
+        setne al
+        test rdi, rdi
+        sete cl
+        or cl, al
+        jne ac97snd_LBB57_9
+        mov rdi, rbx
+        call length
+        cmp eax, 11
+        jb ac97snd_LBB57_3
         lea rsi, [ac97snd_L_str_16]
         push 11
         pop rdx
+        mov rdi, rbx
         call memcmp
         test eax, eax
-        je ac97snd_LBB57_12
+        je ac97snd_LBB57_174
+ac97snd_LBB57_3:
         mov al, byte[rbx]
         cmp al, 45
-        jne ac97snd_LBB57_22
+        jne ac97snd_LBB57_11
+        mov al, 45
         cmp byte[rbx + 1], 104
-        jne ac97snd_LBB57_28
-        movzx eax, byte[rbx + 2]
-        cmp rax, 32
-        ja ac97snd_LBB57_28
-        mov rcx, 4294967809
-        bt rcx, rax
-        jae ac97snd_LBB57_28
+        jne ac97snd_LBB57_11
+        movzx ecx, byte[rbx + 2]
+        cmp rcx, 32
+        ja ac97snd_LBB57_11
+        mov rdx, 4294967809
+        bt rdx, rcx
+        jae ac97snd_LBB57_11
         mov byte[hidden], 1
         push 13
         pop rdi
@@ -10337,131 +10348,444 @@ ac97snd_main:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jne ac97snd_LBB57_115
-        add rbx, 2
-ac97snd_LBB57_8:
-        movzx eax, byte[rbx]
-        cmp eax, 32
-        je ac97snd_LBB57_10
-        cmp eax, 9
-        jne ac97snd_LBB57_22
-ac97snd_LBB57_10:
-        inc rbx
-        jmp ac97snd_LBB57_8
+        je ac97snd_LBB57_184
+        push 1
+        pop r15
+        jmp ac97snd_LBB57_173
+ac97snd_LBB57_9:
+        test rbx, rbx
+        je ac97snd_LBB57_16
+        mov al, byte[rbx]
 ac97snd_LBB57_11:
+        cmp al, 34
+        jne ac97snd_LBB57_17
+        mov rdi, rbx
+        call length
+        cmp eax, 2
+        jb ac97snd_LBB57_17
+        lea r15d, [rax - 2]
+        cmp r15d, 4095
+        ja ac97snd_LBB57_17
+        mov eax, eax
+        cmp byte[rbx + rax - 1], 34
+        jne ac97snd_LBB57_17
+        inc rbx
+        lea r12, [rbp - 4208]
+        mov rdi, r12
+        mov rsi, rbx
+        mov rdx, r15
+        call memcpy
+        mov byte[rbp + r15 - 4208], 0
+        mov rbx, r12
+        jmp ac97snd_LBB57_17
+ac97snd_LBB57_16:
         xor ebx, ebx
-        jmp ac97snd_LBB57_28
-ac97snd_LBB57_12:
-        add rbx, 11
+ac97snd_LBB57_17:
+        push 1
+        pop r15
+        or qword[fd], -1
+        test r14d, r14d
+        je ac97snd_LBB57_84
+        lea rdi, [ac97snd_L_str_20]
+        mov esi, 360
+        mov edx, 168
+        call open_window
+        test eax, eax
+        je ac97snd_LBB57_173
+        mov dword[repeat_playlist], 1
+        push 1
+        pop r13
+        mov rdi, rbx
+        mov esi, r13d
+        call load_playlist
+        mov qword[rbp - 64], 0
+        xor r12d, r12d
+ac97snd_LBB57_20:
+        mov r15d, dword[selected]
+        mov r14d, dword[mode]
+        mov rbx, qword[message]
+        call pump_playback
+        mov eax, dword[selected]
+        cmp eax, r15d
+        cmovne r12d, eax
+        test r13d, r13d
+        mov qword[rbp - 48], r12
+        jne ac97snd_LBB57_24
+        cmp eax, r15d
+        jne ac97snd_LBB57_24
+        cmp dword[mode], r14d
+        jne ac97snd_LBB57_24
+        cmp qword[message], rbx
+        je ac97snd_LBB57_33
+ac97snd_LBB57_24:
+        mov rax, qword[rbp - 64]
+        cmp r12d, eax
+        cmovb eax, r12d
+        lea ecx, [rax + 17]
+        lea ebx, [r12 - 16]
+        cmp r12d, ecx
+        cmovb ebx, eax
+        xor edi, edi
+        xor esi, esi
+        mov edx, 480
+        mov ecx, 360
+        mov r8d, 1582386
+        call box
+        mov r13d, r12d
+        mov r12, rbx
+        shl r12, 12
+        lea rax, [playlist]
+        add r12, rax
+        mov r15, -306
         mov qword[rbp - 64], rbx
+ac97snd_LBB57_25:
+        test r15, r15
+        je ac97snd_LBB57_28
+        mov eax, dword[tracks]
+        cmp rbx, rax
+        jae ac97snd_LBB57_28
+        cmp r13, rbx
+        mov r8d, 2505548
+        mov eax, 3561074
+        cmove r8d, eax
+        lea esi, [r15 + 314]
+        push 8
+        pop rdi
+        mov edx, 464
+        push 17
+        pop rcx
+        call box
+        mov eax, dword[selected]
+        cmp rbx, rax
+        mov r14d, 15330802
+        mov eax, 10551200
+        cmove r14d, eax
+        cmp dword[mode], 0
+        mov eax, 15330802
+        cmove r14d, eax
+        mov rdi, r12
+        call name
+        lea esi, [r15 + 315]
+        push 16
+        pop rdi
+        mov edx, r14d
+        mov rcx, rax
+        call draw_text
+        add r15, 18
+        add r12, 4096
+        inc rbx
+        jmp ac97snd_LBB57_25
+ac97snd_LBB57_28:
+        mov rcx, qword[message]
+        test rcx, rcx
+        jne ac97snd_LBB57_32
+        mov eax, dword[mode]
+        mov edx, eax
+        and edx, -3
+        lea rcx, [ac97snd_L_str_21]
+        cmp edx, 1
+        je ac97snd_LBB57_32
+        lea rcx, [ac97snd_L_str_22]
+        cmp eax, 2
+        je ac97snd_LBB57_32
+        cmp dword[tracks], 0
+        lea rcx, [ac97snd_L_str_23]
+        lea rax, [ac97snd_L_str_24]
+        cmove rcx, rax
+ac97snd_LBB57_32:
+        push 8
+        pop rbx
+        mov edi, ebx
+        mov esi, 316
+        mov edx, 11320525
+        call draw_text
+        mov edi, ebx
+        mov esi, 337
+        push 94
+        pop rdx
+        push 21
+        pop rbx
+        mov ecx, ebx
+        mov r8d, 2505548
+        call box
+        push 14
+        pop rdi
+        mov esi, 339
+        mov edx, 15330802
+        lea rcx, [ac97snd_L_str_25]
+        call draw_text
+        push 110
+        pop rdi
+        mov esi, 337
+        push 62
+        pop rdx
+        mov ecx, ebx
+        mov r8d, 2505548
+        call box
+        push 116
+        pop rdi
+        mov esi, 339
+        mov edx, 15330802
+        lea rcx, [ac97snd_L_str_26]
+        call draw_text
+        mov edi, 180
+        mov esi, 337
+        push 42
+        pop r14
+        mov edx, r14d
+        mov ecx, ebx
+        mov r8d, 2505548
+        call box
+        mov edi, 192
+        mov esi, 339
+        mov edx, 15330802
+        lea rcx, [ac97snd_L_str_27]
+        call draw_text
+        mov edi, 230
+        mov esi, 337
+        mov edx, r14d
+        mov ecx, ebx
+        mov r8d, 2505548
+        call box
+        mov edi, 242
+        mov esi, 339
+        mov edx, 15330802
+        lea rcx, [ac97snd_L_str_28]
+        call draw_text
+        mov edi, 480
+        mov esi, 360
+        call present
+ac97snd_LBB57_33:
+        call picker_process
+        xor esi, esi
+        test rax, rax
+        setne sil
+        shl esi, 8
+        or rsi, 27
+        mov ecx, dword[mode]
+        and ecx, -3
+        xor edx, edx
+        cmp ecx, 1
+        sete dl
+        lea rdx, [2*rdx - 1]
+        push 15
+        pop rdi
+        xor ecx, ecx
+        mov r8, rax
+        call native_call
+        mov r12, rax
+        mov rax, -9223372036854775792
+        test r12, rax
+        jne ac97snd_LBB57_171
+        xor r13d, r13d
+        test r12, r12
+        setne bl
+        call picked_file
+        test rax, rax
+        je ac97snd_LBB57_36
+        mov rdi, rax
+        push 1
+        pop r13
+        mov esi, r13d
+        call load_playlist
+        mov qword[rbp - 64], 0
+        mov qword[rbp - 48], 0
+        jmp ac97snd_LBB57_37
+ac97snd_LBB57_36:
+        mov r13b, bl
+ac97snd_LBB57_37:
+        test r12b, 1
+        je ac97snd_LBB57_67
+        call key_event
+        shr eax, 8
+        cmp eax, 28
+        je ac97snd_LBB57_64
+        cmp eax, 47
+        je ac97snd_LBB57_50
+        cmp eax, 61
+        je ac97snd_LBB57_55
+        cmp eax, 272
+        je ac97snd_LBB57_51
+        cmp eax, 281
+        je ac97snd_LBB57_51
+        cmp eax, 290
+        je ac97snd_LBB57_57
+        cmp eax, 292
+        je ac97snd_LBB57_50
+        mov edi, dword[rbp - 48]
+        cmp eax, 328
+        je ac97snd_LBB57_62
+        cmp eax, 329
+        je ac97snd_LBB57_56
+        cmp eax, 336
+        je ac97snd_LBB57_60
+        cmp eax, 337
+        je ac97snd_LBB57_61
+        cmp eax, 1
+        je ac97snd_LBB57_171
+        jmp ac97snd_LBB57_67
+ac97snd_LBB57_50:
+        call close_track
+        and qword[message], 0
+        jmp ac97snd_LBB57_67
+ac97snd_LBB57_51:
+        mov esi, dword[tracks]
+        test esi, esi
+        je ac97snd_LBB57_67
+        cmp dword[mode], 0
+        je ac97snd_LBB57_54
+        mov ecx, dword[selected]
+        mov qword[rbp - 48], rcx
+ac97snd_LBB57_54:
+        lea ecx, [rsi - 1]
+        cmp eax, 281
+        push 1
+        pop rax
+        cmove ecx, eax
+        add ecx, dword[rbp - 48]
+        mov eax, ecx
+        xor edx, edx
+        div esi
+        mov edi, edx
+        mov qword[rbp - 48], rdi
+        jmp ac97snd_LBB57_66
+ac97snd_LBB57_55:
+        call open_file_dialog
+        jmp ac97snd_LBB57_67
+ac97snd_LBB57_56:
+        add rdi, -17
+        jmp ac97snd_LBB57_63
+ac97snd_LBB57_57:
+        cmp dword[mode], 0
+        jne ac97snd_LBB57_59
+        cmp dword[tracks], 0
+        jne ac97snd_LBB57_65
+ac97snd_LBB57_59:
+        push 9
+        pop rdi
+        call command
+        jmp ac97snd_LBB57_67
+ac97snd_LBB57_60:
+        inc rdi
+        jmp ac97snd_LBB57_63
+ac97snd_LBB57_61:
+        add rdi, 17
+        jmp ac97snd_LBB57_63
+ac97snd_LBB57_62:
+        dec rdi
+ac97snd_LBB57_63:
+        call listplay_cursor
+        mov qword[rbp - 48], rax
+        jmp ac97snd_LBB57_67
+ac97snd_LBB57_64:
+        cmp dword[tracks], 0
+        je ac97snd_LBB57_67
+ac97snd_LBB57_65:
+        mov rdi, qword[rbp - 48]
+ac97snd_LBB57_66:
+        call start_track
+ac97snd_LBB57_67:
+        test r12b, 2
+        je ac97snd_LBB57_77
+        call click_event
+        movzx ecx, ax
+        lea edx, [rcx - 8]
+        cmp edx, 464
+        setae sil
+        lea edi, [rax - 524288]
+        cmp edi, 20054016
+        setae dil
+        or dil, sil
+        jne ac97snd_LBB57_72
+        shr eax, 16
+        add eax, -8
+        xor edx, edx
+        mov cx, 18
+        div cx
+        movzx r14d, ax
+        add r14d, dword[rbp - 64]
+        cmp r14d, dword[tracks]
+        jae ac97snd_LBB57_77
+        mov edi, r14d
+        call start_track
+        mov eax, r14d
+ac97snd_LBB57_71:
+        mov qword[rbp - 48], rax
+        jmp ac97snd_LBB57_77
+ac97snd_LBB57_72:
+        add eax, -22085632
+        cmp eax, 1376255
+        ja ac97snd_LBB57_77
+        cmp edx, 93
+        ja ac97snd_LBB57_75
+        call open_file_dialog
+        jmp ac97snd_LBB57_77
+ac97snd_LBB57_75:
+        lea eax, [rcx - 110]
+        cmp eax, 61
+        ja ac97snd_LBB57_79
+        call close_track
+        and qword[message], 0
+ac97snd_LBB57_77:
+        test r12b, 8
+        mov r12, qword[rbp - 48]
+        je ac97snd_LBB57_20
+        mov ebx, r12d
         push 13
         pop rdi
-        push 82
+        push 50
         pop rsi
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        push 1
-        pop r12
-        test rax, rax
-        jne ac97snd_LBB57_116
-        lea rdi, [rbp - 64]
-        call read_handle
-        mov qword[rbp - 80], rax
-        test rax, rax
-        je ac97snd_LBB57_116
-        mov rax, qword[rbp - 64]
-        lea rcx, [rax + 1]
-        mov qword[rbp - 64], rcx
-        cmp byte[rax], 32
-        jne ac97snd_LBB57_116
-        lea rdi, [rbp - 64]
-        call read_handle
-        test rax, rax
-        je ac97snd_LBB57_116
-        mov rcx, qword[rbp - 64]
-        cmp byte[rcx], 0
-        jne ac97snd_LBB57_116
-        mov qword[rbp - 88], rax
-        push 100
-        pop rbx
-        push 19
-        pop r13
-        push 15
-        pop r15
-        push 1
-        pop r14
-ac97snd_LBB57_18:
-        sub ebx, 1
-        jb ac97snd_LBB57_116
-        mov rdi, r13
-        mov rsi, qword[rbp - 80]
-        lea rdx, [list_view]
-        mov ecx, 4044
-        call pipe_io
-        cmp rax, -12
-        je ac97snd_LBB57_21
-        cmp rax, -3
-        jne ac97snd_LBB57_117
-ac97snd_LBB57_21:
-        mov rdi, r15
-        xor esi, esi
-        mov rdx, r14
-        xor ecx, ecx
-        xor r8d, r8d
-        call native_call
-        jmp ac97snd_LBB57_18
-ac97snd_LBB57_22:
-        cmp al, 34
-        jne ac97snd_LBB57_28
+        sub rbx, rax
         mov rdi, rbx
-        call length
-        cmp eax, 2
-        jb ac97snd_LBB57_28
-        lea r14d, [rax - 2]
-        cmp r14d, 127
-        ja ac97snd_LBB57_27
-        mov eax, eax
-        cmp byte[rbx + rax - 1], 34
-        jne ac97snd_LBB57_27
-        inc rbx
-        lea r15, [rbp - 240]
-        mov rdi, r15
-        mov rsi, rbx
-        mov rdx, r14
-        call memcpy
-        mov byte[rbp + r14 - 240], 0
-        mov rbx, r15
-ac97snd_LBB57_27:
-        mov r14, -9223372036854775792
-ac97snd_LBB57_28:
-        or qword[fd], -1
+        call listplay_cursor
+        mov r12d, eax
+        jmp ac97snd_LBB57_20
+ac97snd_LBB57_79:
+        lea eax, [rcx - 180]
+        mov edi, dword[rbp - 48]
+        cmp eax, 41
+        ja ac97snd_LBB57_81
+        dec rdi
+        jmp ac97snd_LBB57_83
+ac97snd_LBB57_81:
+        add ecx, -230
+        cmp ecx, 41
+        ja ac97snd_LBB57_77
+        inc rdi
+ac97snd_LBB57_83:
+        call listplay_cursor
+        jmp ac97snd_LBB57_71
+ac97snd_LBB57_84:
         cmp byte[hidden], 0
-        jne ac97snd_LBB57_30
+        jne ac97snd_LBB57_86
         lea rdi, [ac97snd_L_str_17]
         mov esi, 128
         mov edx, 168
         call open_window
         test eax, eax
-        je ac97snd_LBB57_115
-ac97snd_LBB57_30:
+        je ac97snd_LBB57_173
+ac97snd_LBB57_86:
         mov rdi, rbx
+        xor esi, esi
         call load_playlist
         cmp byte[hidden], 1
-        jne ac97snd_LBB57_36
+        jne ac97snd_LBB57_92
         mov ecx, dword[mode]
         push 15
         pop rbx
         push 1
         pop r14
-ac97snd_LBB57_32:
+ac97snd_LBB57_88:
         test ecx, ecx
-        je ac97snd_LBB57_35
+        je ac97snd_LBB57_91
         call pump_playback
         xor ecx, ecx
         cmp dword[mode], 0
-        je ac97snd_LBB57_32
+        je ac97snd_LBB57_88
         mov rdi, rbx
         xor esi, esi
         mov rdx, r14
@@ -10470,78 +10794,80 @@ ac97snd_LBB57_32:
         call native_call
         mov ecx, dword[mode]
         test rax, rax
-        jns ac97snd_LBB57_32
-ac97snd_LBB57_35:
+        jns ac97snd_LBB57_88
+ac97snd_LBB57_91:
         call close_track
         cmp qword[message], 0
         setne al
         cmp dword[tracks], 0
         sete cl
         or cl, al
-        movzx r12d, cl
-        jmp ac97snd_LBB57_116
-ac97snd_LBB57_36:
+        movzx r15d, cl
+        jmp ac97snd_LBB57_173
+ac97snd_LBB57_92:
         call draw
+        push 15
+        pop r14
         push 19
         pop r12
-ac97snd_LBB57_37:
+ac97snd_LBB57_93:
         call picked_file
         mov rbx, rax
         test rax, rax
-        je ac97snd_LBB57_39
+        je ac97snd_LBB57_95
         mov rdi, rbx
+        xor esi, esi
         call load_playlist
-ac97snd_LBB57_39:
+ac97snd_LBB57_95:
         call progress
-        mov dword[rbp - 80], eax
+        mov dword[rbp - 48], eax
         mov eax, dword[mode]
-        mov dword[rbp - 72], eax
+        mov dword[rbp - 64], eax
         mov eax, dword[selected]
         mov dword[rbp - 88], eax
         mov rax, qword[message]
         mov qword[rbp - 104], rax
         mov rsi, qword[playlist_input]
         test rsi, rsi
-        mov qword[rbp - 48], rbx
-        je ac97snd_LBB57_52
-        push 19
-        pop rdi
-        lea rdx, [rbp - 64]
+        mov qword[rbp - 56], rbx
+        je ac97snd_LBB57_108
+        mov rdi, r12
+        lea rdx, [rbp - 80]
         push 12
         pop rcx
         call pipe_io
         cmp rax, -12
-        je ac97snd_LBB57_42
+        je ac97snd_LBB57_98
         cmp rax, 12
-        jne ac97snd_LBB57_56
-ac97snd_LBB57_42:
+        jne ac97snd_LBB57_112
+ac97snd_LBB57_98:
         mov qword[rbp - 96], rax
         cmp rax, 12
-        jne ac97snd_LBB57_48
-        mov eax, dword[rbp - 64]
+        jne ac97snd_LBB57_104
+        mov eax, dword[rbp - 80]
         cmp eax, 1
-        jne ac97snd_LBB57_46
-        mov ecx, dword[rbp - 56]
+        jne ac97snd_LBB57_102
+        mov ecx, dword[rbp - 72]
         push 1
         pop rax
         cmp ecx, dword[playlist_version]
-        jne ac97snd_LBB57_46
-        mov edi, dword[rbp - 60]
+        jne ac97snd_LBB57_102
+        mov edi, dword[rbp - 76]
         call start_track
-        mov eax, dword[rbp - 64]
-ac97snd_LBB57_46:
+        mov eax, dword[rbp - 80]
+ac97snd_LBB57_102:
         cmp eax, 2
         sete al
-        mov edi, dword[rbp - 60]
-        cmp edi, 9
+        mov edi, dword[rbp - 76]
+        cmp edi, 10
         setb cl
         and cl, al
         cmp cl, 1
-        jne ac97snd_LBB57_48
+        jne ac97snd_LBB57_104
         call command
-ac97snd_LBB57_48:
+ac97snd_LBB57_104:
         cmp byte[playlist_dirty], 1
-        jne ac97snd_LBB57_58
+        jne ac97snd_LBB57_114
         mov eax, dword[tracks]
         mov dword[list_view], eax
         mov ecx, dword[selected]
@@ -10551,10 +10877,10 @@ ac97snd_LBB57_48:
         lea r12, [playlist]
         lea rbx, [list_view+12]
         xor r14d, r14d
-ac97snd_LBB57_50:
+ac97snd_LBB57_106:
         mov eax, eax
         cmp r14, rax
-        jae ac97snd_LBB57_53
+        jae ac97snd_LBB57_109
         mov rdi, r12
         call name
         mov r13, rax
@@ -10573,12 +10899,12 @@ ac97snd_LBB57_50:
         inc r14
         mov eax, dword[tracks]
         add rbx, 42
-        sub r12, -128
-        jmp ac97snd_LBB57_50
-ac97snd_LBB57_52:
+        add r12, 4096
+        jmp ac97snd_LBB57_106
+ac97snd_LBB57_108:
         xor ebx, ebx
-        jmp ac97snd_LBB57_59
-ac97snd_LBB57_53:
+        jmp ac97snd_LBB57_115
+ac97snd_LBB57_109:
         mov rsi, qword[playlist_output]
         push 20
         pop rdi
@@ -10586,58 +10912,61 @@ ac97snd_LBB57_53:
         mov ecx, 4044
         call pipe_io
         cmp rax, -12
-        mov r14, -9223372036854775792
+        push 15
+        pop r14
         push 19
         pop r12
-        je ac97snd_LBB57_58
+        je ac97snd_LBB57_114
         cmp rax, 4044
-        jne ac97snd_LBB57_57
+        jne ac97snd_LBB57_113
         mov byte[playlist_dirty], 0
-        jmp ac97snd_LBB57_58
-ac97snd_LBB57_56:
+        jmp ac97snd_LBB57_114
+ac97snd_LBB57_112:
         call close_playlist_window
         mov bl, 1
-        jmp ac97snd_LBB57_59
-ac97snd_LBB57_57:
+        jmp ac97snd_LBB57_115
+ac97snd_LBB57_113:
         call close_playlist_window
-ac97snd_LBB57_58:
+ac97snd_LBB57_114:
         cmp qword[rbp - 96], 12
         sete al
         cmp qword[playlist_input], 0
         sete bl
         or bl, al
-ac97snd_LBB57_59:
+ac97snd_LBB57_115:
         call pump_playback
         call progress
-        cmp eax, dword[rbp - 80]
-        jne ac97snd_LBB57_63
-        mov eax, dword[rbp - 72]
+        cmp eax, dword[rbp - 48]
+        jne ac97snd_LBB57_119
+        mov eax, dword[rbp - 64]
         cmp dword[mode], eax
-        jne ac97snd_LBB57_63
+        jne ac97snd_LBB57_119
         mov eax, dword[rbp - 88]
         cmp dword[selected], eax
-        jne ac97snd_LBB57_63
+        jne ac97snd_LBB57_119
         mov rax, qword[rbp - 104]
         xor rax, qword[message]
-        or qword[rbp - 48], rax
+        or qword[rbp - 56], rax
         setne al
         or al, bl
         test al, 1
-        je ac97snd_LBB57_64
-ac97snd_LBB57_63:
+        je ac97snd_LBB57_120
+ac97snd_LBB57_119:
         call draw
-ac97snd_LBB57_64:
+ac97snd_LBB57_120:
         call picker_process
         mov rcx, qword[playlist_input]
         xor edx, edx
         test rcx, rcx
         setne dl
-        mov edi, edx
-        shl edi, 7
+        mov esi, edx
+        shl esi, 7
+        xor edi, edi
         test rax, rax
-        mov esi, 339
-        cmove esi, r12d
-        or esi, edi
+        setne dil
+        shl edi, 8
+        add esi, edi
+        add esi, 19
         mov edi, dword[mode]
         and edi, -3
         cmp edi, 1
@@ -10647,93 +10976,96 @@ ac97snd_LBB57_64:
         movzx edx, dl
         dec rdx
         or rdx, 1
-        push 15
-        pop rdi
+        mov rdi, r14
         mov r8, rax
         call native_call
-        test rax, r14
-        jne ac97snd_LBB57_113
         mov r15, rax
+        mov rax, -9223372036854775792
+        test r15, rax
+        jne ac97snd_LBB57_170
         test r15b, 1
-        je ac97snd_LBB57_66
+        je ac97snd_LBB57_154
         call key_event
         shr rax, 8
         cmp eax, 19
-        je ac97snd_LBB57_108
+        je ac97snd_LBB57_165
         cmp eax, 25
-        je ac97snd_LBB57_107
+        je ac97snd_LBB57_164
         cmp eax, 28
-        je ac97snd_LBB57_93
+        je ac97snd_LBB57_142
         cmp eax, 44
-        je ac97snd_LBB57_97
+        je ac97snd_LBB57_143
         cmp eax, 45
-        je ac97snd_LBB57_93
+        je ac97snd_LBB57_142
         cmp eax, 46
-        je ac97snd_LBB57_105
+        je ac97snd_LBB57_151
         cmp eax, 47
-        je ac97snd_LBB57_98
+        je ac97snd_LBB57_144
         cmp eax, 48
-        je ac97snd_LBB57_99
+        je ac97snd_LBB57_145
         cmp eax, 61
-        je ac97snd_LBB57_103
+        je ac97snd_LBB57_149
         cmp eax, 81
-        je ac97snd_LBB57_91
+        je ac97snd_LBB57_140
         cmp eax, 83
-        je ac97snd_LBB57_92
+        je ac97snd_LBB57_141
         cmp eax, 327
-        je ac97snd_LBB57_101
+        je ac97snd_LBB57_147
         cmp eax, 329
-        je ac97snd_LBB57_104
+        je ac97snd_LBB57_150
         cmp eax, 335
-        je ac97snd_LBB57_100
+        je ac97snd_LBB57_146
         cmp eax, 337
-        je ac97snd_LBB57_91
+        je ac97snd_LBB57_140
         cmp eax, 339
-        je ac97snd_LBB57_92
+        je ac97snd_LBB57_141
         cmp eax, 1
-        jne ac97snd_LBB57_66
-        jmp ac97snd_LBB57_113
-ac97snd_LBB57_91:
+        je ac97snd_LBB57_170
+        mov edi, eax
+        call media_action
+        mov edi, eax
+        jmp ac97snd_LBB57_153
+ac97snd_LBB57_140:
         push 8
-        jmp ac97snd_LBB57_106
-ac97snd_LBB57_92:
+        jmp ac97snd_LBB57_152
+ac97snd_LBB57_141:
         push 7
-        jmp ac97snd_LBB57_106
-ac97snd_LBB57_93:
+        jmp ac97snd_LBB57_152
+ac97snd_LBB57_142:
         xor edi, edi
-        jmp ac97snd_LBB57_94
-ac97snd_LBB57_97:
+        jmp ac97snd_LBB57_153
+ac97snd_LBB57_143:
         push 3
-        jmp ac97snd_LBB57_106
-ac97snd_LBB57_98:
+        jmp ac97snd_LBB57_152
+ac97snd_LBB57_144:
         push 2
-        jmp ac97snd_LBB57_106
-ac97snd_LBB57_99:
+        jmp ac97snd_LBB57_152
+ac97snd_LBB57_145:
         push 4
-        jmp ac97snd_LBB57_106
-ac97snd_LBB57_100:
+        jmp ac97snd_LBB57_152
+ac97snd_LBB57_146:
         mov edi, 1000
-        jmp ac97snd_LBB57_102
-ac97snd_LBB57_101:
+        jmp ac97snd_LBB57_148
+ac97snd_LBB57_147:
         xor edi, edi
-ac97snd_LBB57_102:
+ac97snd_LBB57_148:
         call seek_track
-        jmp ac97snd_LBB57_66
-ac97snd_LBB57_103:
+        jmp ac97snd_LBB57_154
+ac97snd_LBB57_149:
         call open_file_dialog
-        jmp ac97snd_LBB57_66
-ac97snd_LBB57_104:
+        jmp ac97snd_LBB57_154
+ac97snd_LBB57_150:
         push 6
-        jmp ac97snd_LBB57_106
-ac97snd_LBB57_105:
+        jmp ac97snd_LBB57_152
+ac97snd_LBB57_151:
         push 1
-ac97snd_LBB57_106:
+ac97snd_LBB57_152:
         pop rdi
-ac97snd_LBB57_94:
+ac97snd_LBB57_153:
         call command
-ac97snd_LBB57_66:
+ac97snd_LBB57_154:
         test r15b, 2
-        je ac97snd_LBB57_111
+        je ac97snd_LBB57_168
         call click_event
         movzx edx, ax
         lea ecx, [rax - 524288]
@@ -10744,15 +11076,15 @@ ac97snd_LBB57_66:
         setb dil
         and dil, sil
         cmp dil, 1
-        jne ac97snd_LBB57_86
+        jne ac97snd_LBB57_157
         mov eax, ecx
         xor edx, edx
         mov cx, 66
         div cx
         movzx edi, ax
         call command
-        jmp ac97snd_LBB57_111
-ac97snd_LBB57_86:
+        jmp ac97snd_LBB57_168
+ac97snd_LBB57_157:
         cmp ecx, 462
         setb sil
         lea edi, [rax - 2490368]
@@ -10760,7 +11092,7 @@ ac97snd_LBB57_86:
         setb dil
         and dil, sil
         cmp dil, 1
-        jne ac97snd_LBB57_88
+        jne ac97snd_LBB57_159
         imul eax, edx, 1000
         add eax, -8000
         xor edx, edx
@@ -10768,55 +11100,52 @@ ac97snd_LBB57_86:
         div ecx
         mov edi, eax
         call seek_track
-        jmp ac97snd_LBB57_111
-ac97snd_LBB57_88:
+        jmp ac97snd_LBB57_168
+ac97snd_LBB57_159:
         add eax, -6553600
         cmp eax, 1376255
-        ja ac97snd_LBB57_111
+        ja ac97snd_LBB57_168
         cmp ecx, 107
-        ja ac97snd_LBB57_95
+        ja ac97snd_LBB57_162
         call open_file_dialog
-        jmp ac97snd_LBB57_111
-ac97snd_LBB57_95:
+        jmp ac97snd_LBB57_168
+ac97snd_LBB57_162:
         lea eax, [rdx - 125]
         cmp eax, 141
-        ja ac97snd_LBB57_109
+        ja ac97snd_LBB57_166
         call toggle_playlist_window
-        jmp ac97snd_LBB57_111
-ac97snd_LBB57_107:
+        jmp ac97snd_LBB57_168
+ac97snd_LBB57_164:
         call toggle_playlist_window
-        jmp ac97snd_LBB57_66
-ac97snd_LBB57_108:
+        jmp ac97snd_LBB57_154
+ac97snd_LBB57_165:
         xor eax, eax
         cmp dword[repeat_playlist], 0
         sete al
         mov dword[repeat_playlist], eax
-        jmp ac97snd_LBB57_66
-ac97snd_LBB57_109:
+        jmp ac97snd_LBB57_154
+ac97snd_LBB57_166:
         add edx, -276
         cmp edx, 131
-        ja ac97snd_LBB57_111
+        ja ac97snd_LBB57_168
         xor eax, eax
         cmp dword[repeat_playlist], 0
         sete al
         mov dword[repeat_playlist], eax
-ac97snd_LBB57_111:
+ac97snd_LBB57_168:
         test r15b, 3
-        je ac97snd_LBB57_37
+        je ac97snd_LBB57_93
         call draw
-        jmp ac97snd_LBB57_37
-ac97snd_LBB57_113:
+        jmp ac97snd_LBB57_93
+ac97snd_LBB57_170:
         call close_playlist_window
+ac97snd_LBB57_171:
         call close_track
-ac97snd_LBB57_114:
-        xor r12d, r12d
-        jmp ac97snd_LBB57_116
-ac97snd_LBB57_115:
-        push 1
-        pop r12
-ac97snd_LBB57_116:
-        mov eax, r12d
-        add rsp, 200
+ac97snd_LBB57_172:
+        xor r15d, r15d
+ac97snd_LBB57_173:
+        mov eax, r15d
+        add rsp, 4168
         pop rbx
         pop r12
         pop r13
@@ -10824,18 +11153,90 @@ ac97snd_LBB57_116:
         pop r15
         pop rbp
         ret
-ac97snd_LBB57_117:
+ac97snd_LBB57_174:
+        add rbx, 11
+        mov qword[rbp - 80], rbx
+        push 13
+        pop rdi
+        push 82
+        pop rsi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        push 1
+        pop r15
+        test rax, rax
+        jne ac97snd_LBB57_173
+        lea rdi, [rbp - 80]
+        call read_handle
+        mov qword[rbp - 48], rax
+        test rax, rax
+        je ac97snd_LBB57_173
+        mov rax, qword[rbp - 80]
+        lea rcx, [rax + 1]
+        mov qword[rbp - 80], rcx
+        cmp byte[rax], 32
+        jne ac97snd_LBB57_173
+        lea rdi, [rbp - 80]
+        call read_handle
+        test rax, rax
+        je ac97snd_LBB57_173
+        mov rcx, qword[rbp - 80]
+        cmp byte[rcx], 0
+        jne ac97snd_LBB57_173
+        mov qword[rbp - 64], rax
+        push 100
+        pop rbx
+        push 19
+        pop r12
+        push 15
+        pop r14
+        push 1
+        pop r13
+ac97snd_LBB57_180:
+        sub ebx, 1
+        jb ac97snd_LBB57_173
+        mov rdi, r12
+        mov rsi, qword[rbp - 48]
+        lea rdx, [list_view]
+        mov ecx, 4044
+        call pipe_io
+        cmp rax, -12
+        je ac97snd_LBB57_183
+        cmp rax, -3
+        jne ac97snd_LBB57_188
+ac97snd_LBB57_183:
+        mov rdi, r14
+        xor esi, esi
+        mov rdx, r13
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        jmp ac97snd_LBB57_180
+ac97snd_LBB57_184:
+        add rbx, 2
+ac97snd_LBB57_185:
+        movzx eax, byte[rbx]
+        cmp eax, 32
+        je ac97snd_LBB57_187
+        cmp eax, 9
+        jne ac97snd_LBB57_11
+ac97snd_LBB57_187:
+        inc rbx
+        jmp ac97snd_LBB57_185
+ac97snd_LBB57_188:
         cmp rax, 4044
-        jne ac97snd_LBB57_116
+        jne ac97snd_LBB57_173
         call valid_snapshot
         test eax, eax
-        je ac97snd_LBB57_116
+        je ac97snd_LBB57_173
         lea rdi, [ac97snd_L_str_18]
         mov esi, 360
         mov edx, 326
         call open_window
         test eax, eax
-        je ac97snd_LBB57_116
+        je ac97snd_LBB57_173
         push 13
         pop rdi
         push 82
@@ -10846,22 +11247,22 @@ ac97snd_LBB57_117:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jne ac97snd_LBB57_116
+        jne ac97snd_LBB57_173
         mov edi, dword[list_view+4]
         call list_cursor
-        lea rcx, [rbp - 240]
+        lea rcx, [rbp - 4208]
         and dword[rcx + 8], 0
+        mov qword[rbp - 56], rax
         and qword[rcx], 0
-        mov r15d, eax
-        push 9
-        pop rbx
-        xor eax, eax
-ac97snd_LBB57_122:
-        cmp r15d, eax
-        cmovb eax, r15d
+        mov qword[rbp - 88], 0
+ac97snd_LBB57_193:
+        mov rax, qword[rbp - 88]
+        mov rbx, qword[rbp - 56]
+        cmp ebx, eax
+        cmovb eax, ebx
         lea ecx, [rax + 19]
-        lea r14d, [r15 - 18]
-        cmp r15d, ecx
+        lea r14d, [rbx - 18]
+        cmp ebx, ecx
         cmovb r14d, eax
         xor edi, edi
         xor esi, esi
@@ -10869,30 +11270,31 @@ ac97snd_LBB57_122:
         mov ecx, 360
         mov r8d, 1582386
         call box
-        mov qword[rbp - 48], r15
-        mov eax, r15d
+        mov eax, ebx
         imul rcx, r14, 42
         lea rdx, [list_view]
-        lea r12, [rcx + rdx]
-        add r12, 12
-        mov qword[rbp - 72], r14
+        lea r15, [rcx + rdx]
+        add r15, 12
+        mov qword[rbp - 88], r14
         sub r14, rax
-        mov r13d, ebx
-        xor r15d, r15d
-ac97snd_LBB57_123:
-        cmp r15, 19
-        je ac97snd_LBB57_126
-        mov rax, qword[rbp - 72]
-        lea rbx, [rax + r15]
+        push 9
+        pop rax
+        mov r12d, eax
+        xor r13d, r13d
+ac97snd_LBB57_194:
+        cmp r13, 19
+        je ac97snd_LBB57_197
+        mov rax, qword[rbp - 88]
+        lea rbx, [rax + r13]
         mov eax, dword[list_view]
         cmp rbx, rax
-        jae ac97snd_LBB57_127
+        jae ac97snd_LBB57_198
         mov rax, r14
-        add rax, r15
+        add rax, r13
         mov r8d, 2505548
         mov eax, 3561074
         cmove r8d, eax
-        lea esi, [r13 - 1]
+        lea esi, [r12 - 1]
         push 8
         pop rdi
         mov edx, 464
@@ -10906,21 +11308,21 @@ ac97snd_LBB57_123:
         cmove edx, eax
         push 16
         pop rdi
-        mov esi, r13d
-        mov rcx, r12
+        mov esi, r12d
+        mov rcx, r15
         call draw_text
-        inc r15
-        add r13d, 18
-        add r12, 42
-        jmp ac97snd_LBB57_123
-ac97snd_LBB57_126:
+        inc r13
+        add r12d, 18
+        add r15, 42
+        jmp ac97snd_LBB57_194
+ac97snd_LBB57_197:
         mov eax, dword[list_view]
-ac97snd_LBB57_127:
+ac97snd_LBB57_198:
+        lea r14, [rbp - 4208]
+        push -1
+        pop r13
         test eax, eax
-        mov rbx, -9223372036854775792
-        mov r14, qword[rbp - 88]
-        lea r15, [rbp - 240]
-        jne ac97snd_LBB57_129
+        jne ac97snd_LBB57_200
         push 16
         pop rdi
         push 9
@@ -10928,189 +11330,199 @@ ac97snd_LBB57_127:
         mov edx, 11320525
         lea rcx, [ac97snd_L_str_19]
         call draw_text
-ac97snd_LBB57_129:
+ac97snd_LBB57_200:
         mov edi, 480
         mov esi, 360
         call present
-ac97snd_LBB57_130:
-        cmp dword[rbp - 240], 0
-        push -1
-        pop rdx
-        je ac97snd_LBB57_135
+ac97snd_LBB57_201:
+        cmp dword[rbp - 4208], 0
+        mov rdx, r13
+        je ac97snd_LBB57_206
         push 20
         pop rdi
-        mov rsi, r14
-        mov rdx, r15
+        mov rsi, qword[rbp - 64]
+        mov rdx, r14
         push 12
         pop rcx
         call pipe_io
         cmp rax, 12
-        je ac97snd_LBB57_134
+        je ac97snd_LBB57_205
         cmp rax, -12
-        jne ac97snd_LBB57_114
+        jne ac97snd_LBB57_172
         xor eax, eax
-        cmp dword[rbp - 240], 1
+        cmp dword[rbp - 4208], 1
         setae al
         lea rdx, [rax + 2*rax]
         dec rdx
-        jmp ac97snd_LBB57_135
-ac97snd_LBB57_134:
-        and dword[rbp - 240], 0
-        push -1
-        pop rdx
-ac97snd_LBB57_135:
+        jmp ac97snd_LBB57_206
+ac97snd_LBB57_205:
+        and dword[rbp - 4208], 0
+        mov rdx, r13
+ac97snd_LBB57_206:
         mov esi, 155
         push 15
         pop rdi
-        mov rcx, qword[rbp - 80]
+        mov rcx, qword[rbp - 48]
         xor r8d, r8d
         call native_call
-        test rax, rbx
-        jne ac97snd_LBB57_114
         mov r12, rax
+        mov rax, -9223372036854775792
+        test r12, rax
+        jne ac97snd_LBB57_172
         push 19
         pop rdi
-        mov rsi, qword[rbp - 80]
+        mov rsi, qword[rbp - 48]
         lea rdx, [list_view]
         mov ecx, 4044
         call pipe_io
-        mov r13, rax
         cmp rax, 4044
-        jne ac97snd_LBB57_139
+        jne ac97snd_LBB57_210
+        mov rbx, rax
         call valid_snapshot
         test eax, eax
-        je ac97snd_LBB57_114
+        je ac97snd_LBB57_172
         mov edi, dword[list_view+4]
         call list_cursor
-        mov qword[rbp - 48], rax
-        jmp ac97snd_LBB57_140
-ac97snd_LBB57_139:
-        cmp r13, -12
-        jne ac97snd_LBB57_114
-ac97snd_LBB57_140:
+        mov qword[rbp - 56], rax
+        jmp ac97snd_LBB57_211
+ac97snd_LBB57_210:
+        mov rbx, rax
+        cmp rax, -12
+        jne ac97snd_LBB57_172
+ac97snd_LBB57_211:
         test r12b, 1
-        je ac97snd_LBB57_171
+        je ac97snd_LBB57_244
         call key_event
-        shr eax, 8
-        cmp eax, 28
-        je ac97snd_LBB57_164
-        push 3
-        pop rcx
-        cmp eax, 44
-        je ac97snd_LBB57_170
-        cmp eax, 45
-        je ac97snd_LBB57_162
-        cmp eax, 46
-        je ac97snd_LBB57_163
-        cmp eax, 47
-        je ac97snd_LBB57_161
-        cmp eax, 48
-        je ac97snd_LBB57_168
-        cmp eax, 81
-        je ac97snd_LBB57_157
-        cmp eax, 83
-        je ac97snd_LBB57_158
-        cmp eax, 327
-        je ac97snd_LBB57_159
-        mov edi, dword[rbp - 48]
-        cmp eax, 328
-        je ac97snd_LBB57_160
-        cmp eax, 335
-        je ac97snd_LBB57_165
-        cmp eax, 336
-        je ac97snd_LBB57_166
-        cmp eax, 337
-        je ac97snd_LBB57_157
-        cmp eax, 339
-        je ac97snd_LBB57_158
-        cmp eax, 1
-        je ac97snd_LBB57_114
-        cmp eax, 25
-        jne ac97snd_LBB57_171
-        jmp ac97snd_LBB57_114
-ac97snd_LBB57_157:
+        mov r15, rax
+        shr r15d, 8
+        mov edi, r15d
+        call media_action
+        mov edx, eax
+        cmp r15d, 28
+        je ac97snd_LBB57_236
+        cmp r15d, 44
+        je ac97snd_LBB57_230
+        cmp r15d, 45
+        je ac97snd_LBB57_234
+        cmp r15d, 46
+        je ac97snd_LBB57_235
+        cmp r15d, 47
+        je ac97snd_LBB57_233
+        cmp r15d, 48
+        je ac97snd_LBB57_241
+        cmp r15d, 81
+        je ac97snd_LBB57_228
+        cmp r15d, 83
+        je ac97snd_LBB57_229
+        cmp r15d, 327
+        je ac97snd_LBB57_231
+        mov edi, dword[rbp - 56]
+        cmp r15d, 328
+        je ac97snd_LBB57_232
+        cmp r15d, 335
+        je ac97snd_LBB57_237
+        cmp r15d, 336
+        je ac97snd_LBB57_238
+        cmp r15d, 337
+        je ac97snd_LBB57_228
+        cmp r15d, 339
+        je ac97snd_LBB57_229
+        cmp r15d, 1
+        je ac97snd_LBB57_172
+        cmp r15d, 25
+        je ac97snd_LBB57_172
+        jmp ac97snd_LBB57_240
+ac97snd_LBB57_228:
         push 8
-        jmp ac97snd_LBB57_169
-ac97snd_LBB57_158:
+        jmp ac97snd_LBB57_242
+ac97snd_LBB57_229:
         push 7
-        jmp ac97snd_LBB57_169
-ac97snd_LBB57_159:
+        jmp ac97snd_LBB57_242
+ac97snd_LBB57_230:
+        push 3
+        jmp ac97snd_LBB57_242
+ac97snd_LBB57_231:
         push 6
-        jmp ac97snd_LBB57_169
-ac97snd_LBB57_160:
+        jmp ac97snd_LBB57_242
+ac97snd_LBB57_232:
         dec rdi
-        jmp ac97snd_LBB57_167
-ac97snd_LBB57_161:
+        jmp ac97snd_LBB57_239
+ac97snd_LBB57_233:
         push 2
-        jmp ac97snd_LBB57_169
-ac97snd_LBB57_162:
-        xor ecx, ecx
-        jmp ac97snd_LBB57_170
-ac97snd_LBB57_163:
+        jmp ac97snd_LBB57_242
+ac97snd_LBB57_234:
+        xor edx, edx
+        jmp ac97snd_LBB57_243
+ac97snd_LBB57_235:
         push 1
-        jmp ac97snd_LBB57_169
-ac97snd_LBB57_164:
+        jmp ac97snd_LBB57_242
+ac97snd_LBB57_236:
         mov eax, dword[list_view+8]
-        mov dword[rbp - 240], 1
-        mov rcx, qword[rbp - 48]
-        mov dword[rbp - 236], ecx
-        mov dword[rbp - 232], eax
-        jmp ac97snd_LBB57_171
-ac97snd_LBB57_165:
+        mov dword[rbp - 4208], 1
+        mov rcx, qword[rbp - 56]
+        mov dword[rbp - 4204], ecx
+        mov dword[rbp - 4200], eax
+        jmp ac97snd_LBB57_240
+ac97snd_LBB57_237:
         push 5
-        jmp ac97snd_LBB57_169
-ac97snd_LBB57_166:
+        jmp ac97snd_LBB57_242
+ac97snd_LBB57_238:
         inc rdi
-ac97snd_LBB57_167:
+ac97snd_LBB57_239:
+        mov r15d, edx
         call list_cursor
-        mov qword[rbp - 48], rax
-        jmp ac97snd_LBB57_171
-ac97snd_LBB57_168:
+        mov edx, r15d
+        mov qword[rbp - 56], rax
+ac97snd_LBB57_240:
+        cmp edx, 9
+        jbe ac97snd_LBB57_243
+        jmp ac97snd_LBB57_244
+ac97snd_LBB57_241:
         push 4
-ac97snd_LBB57_169:
-        pop rcx
-ac97snd_LBB57_170:
-        mov dword[rbp - 240], 2
-        mov dword[rbp - 236], ecx
-        and dword[rbp - 232], 0
-ac97snd_LBB57_171:
+ac97snd_LBB57_242:
+        pop rdx
+ac97snd_LBB57_243:
+        mov dword[rbp - 4208], 2
+        mov dword[rbp - 4204], edx
+        and dword[rbp - 4200], 0
+ac97snd_LBB57_244:
         test r12b, 2
-        jne ac97snd_LBB57_175
-ac97snd_LBB57_172:
+        jne ac97snd_LBB57_248
+ac97snd_LBB57_245:
         test r12b, 8
-        jne ac97snd_LBB57_179
+        jne ac97snd_LBB57_252
         test r12, r12
-        jne ac97snd_LBB57_180
-        cmp r13, 4044
-        jne ac97snd_LBB57_130
-        jmp ac97snd_LBB57_180
-ac97snd_LBB57_175:
+        jne ac97snd_LBB57_193
+        cmp rbx, 4044
+        je ac97snd_LBB57_193
+        jmp ac97snd_LBB57_201
+ac97snd_LBB57_248:
         call click_event
         lea ecx, [rax - 524288]
         cmp ecx, 22413311
-        ja ac97snd_LBB57_172
+        ja ac97snd_LBB57_245
         mov ecx, eax
         and ecx, 65528
         add ecx, -8
         cmp ecx, 463
-        ja ac97snd_LBB57_172
+        ja ac97snd_LBB57_245
         shr eax, 16
         add eax, -8
         xor edx, edx
         mov cx, 18
         div cx
         movzx eax, ax
-        add eax, dword[rbp - 72]
+        add eax, dword[rbp - 88]
         cmp eax, dword[list_view]
-        jae ac97snd_LBB57_172
+        jae ac97snd_LBB57_245
         mov ecx, dword[list_view+8]
-        mov dword[rbp - 240], 1
-        mov dword[rbp - 236], eax
-        mov dword[rbp - 232], ecx
-        mov qword[rbp - 48], rax
-        jmp ac97snd_LBB57_172
-ac97snd_LBB57_179:
-        mov r14d, dword[rbp - 48]
+        mov dword[rbp - 4208], 1
+        mov dword[rbp - 4204], eax
+        mov dword[rbp - 4200], ecx
+        mov qword[rbp - 56], rax
+        jmp ac97snd_LBB57_245
+ac97snd_LBB57_252:
+        mov r14d, dword[rbp - 56]
         push 13
         pop rdi
         push 50
@@ -11122,13 +11534,8 @@ ac97snd_LBB57_179:
         sub r14, rax
         mov rdi, r14
         call list_cursor
-        mov qword[rbp - 48], rax
-ac97snd_LBB57_180:
-        push 9
-        pop rbx
-        mov rax, qword[rbp - 72]
-        mov r15, qword[rbp - 48]
-        jmp ac97snd_LBB57_122
+        mov qword[rbp - 56], rax
+        jmp ac97snd_LBB57_193
 length:
         push rbp
         mov rbp, rsp
@@ -11205,7 +11612,8 @@ load_playlist:
         push r13
         push r12
         push rbx
-        sub rsp, 152
+        sub rsp, 4136
+        mov r15d, esi
         mov rbx, rdi
         call close_track
         and dword[selected], 0
@@ -11214,21 +11622,30 @@ load_playlist:
         mov byte[playlist_dirty], 1
         and qword[message], 0
         test rbx, rbx
-        je ac97snd_LBB60_28
+        je ac97snd_LBB60_36
         cmp byte[rbx], 0
-        je ac97snd_LBB60_28
-        lea rsi, [ac97snd_L_str_20]
+        je ac97snd_LBB60_36
+        lea rsi, [ac97snd_L_str_35]
         mov rdi, rbx
         call extension
         test eax, eax
-        jne ac97snd_LBB60_7
-        lea rsi, [ac97snd_L_str_21]
+        je ac97snd_LBB60_6
+        test r15d, r15d
+        setne byte[rbp - 41]
+        mov r14b, 1
+        jmp ac97snd_LBB60_4
+ac97snd_LBB60_6:
+        lea rsi, [ac97snd_L_str_36]
         mov rdi, rbx
         call extension
-        test eax, eax
-        je ac97snd_LBB60_4
-ac97snd_LBB60_7:
-        xor r15d, r15d
+        mov r14d, eax
+        test r15d, r15d
+        setne al
+        mov byte[rbp - 41], al
+        or al, r14b
+        test al, 1
+        je ac97snd_LBB60_7
+ac97snd_LBB60_4:
         push 4
         pop rdi
         mov rsi, rbx
@@ -11236,91 +11653,150 @@ ac97snd_LBB60_7:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        mov qword[rbp - 48], rax
+        mov qword[rbp - 64], rax
         test rax, rax
-        js ac97snd_LBB60_8
+        js ac97snd_LBB60_5
         mov qword[rbp - 56], rbx
-        mov r14b, 1
-        lea r12, [input]
-ac97snd_LBB60_10:
-        cmp dword[tracks], 95
-        ja ac97snd_LBB60_23
+        xor r14b, 1
+        and r14b, byte[rbp - 41]
+        movzx eax, r14b
+        mov dword[rbp - 48], eax
+        mov r15b, 1
+        mov eax, dword[tracks]
+        lea r13, [input]
+        xor r12d, r12d
+        xor r14d, r14d
+ac97snd_LBB60_11:
+        cmp eax, 95
+        ja ac97snd_LBB60_27
         mov ecx, 16384
         push 5
         pop rdi
-        mov rsi, qword[rbp - 48]
-        mov rdx, r12
+        mov rsi, qword[rbp - 64]
+        mov rdx, r13
         xor r8d, r8d
         call native_call
+        mov r14, rax
         test rax, rax
-        jle ac97snd_LBB60_23
-        cmp rax, 3
-        setae cl
-        and r14b, cl
+        jle ac97snd_LBB60_27
+        cmp r14, 3
+        setae al
+        and r15b, al
         cmp byte[input], -17
-        sete cl
-        and cl, r14b
+        sete al
+        and al, r15b
         cmp byte[input+1], -69
-        sete dl
+        sete cl
         cmp byte[input+2], -65
-        sete sil
-        and sil, dl
-        and sil, cl
-        movzx ecx, sil
-        lea r14, [rcx + 2*rcx]
-        mov r13d, eax
-ac97snd_LBB60_13:
-        cmp r14, r13
-        jae ac97snd_LBB60_14
-        movzx eax, byte[r14 + r12]
-        cmp eax, 13
-        je ac97snd_LBB60_17
-        cmp eax, 10
-        jne ac97snd_LBB60_19
-ac97snd_LBB60_17:
-        xor ebx, ebx
-        cmp r15d, 127
-        ja ac97snd_LBB60_22
-        mov rdi, qword[rbp - 56]
-        lea rsi, [rbp - 192]
-        mov edx, r15d
-        call add_track
-        jmp ac97snd_LBB60_22
-ac97snd_LBB60_19:
-        cmp r15d, 127
-        ja ac97snd_LBB60_21
-        mov ecx, r15d
-        inc r15d
-        mov byte[rbp + rcx - 192], al
-ac97snd_LBB60_21:
-        mov ebx, r15d
-ac97snd_LBB60_22:
-        inc r14
-        mov r15d, ebx
-        jmp ac97snd_LBB60_13
+        sete dl
+        and dl, cl
+        and dl, al
+        mov eax, dword[rbp - 48]
+        mov ecx, 0
+        cmovne eax, ecx
+        mov dword[rbp - 48], eax
+        movzx eax, dl
+        lea rbx, [rax + 2*rax]
+        mov qword[rbp - 72], r14
+        mov r14d, r14d
 ac97snd_LBB60_14:
-        xor r14d, r14d
-        jmp ac97snd_LBB60_10
-ac97snd_LBB60_23:
-        cmp r15d, 127
-        ja ac97snd_LBB60_25
-        lea rsi, [rbp - 192]
+        mov eax, dword[tracks]
+        xor r15d, r15d
+        cmp eax, 95
+        ja ac97snd_LBB60_15
+        cmp rbx, r14
+        jae ac97snd_LBB60_15
+        movzx eax, byte[rbx + r13]
+        cmp eax, 13
+        je ac97snd_LBB60_19
+        cmp eax, 10
+        jne ac97snd_LBB60_23
+ac97snd_LBB60_19:
+        cmp byte[rbp - 41], 0
+        je ac97snd_LBB60_21
         mov rdi, qword[rbp - 56]
-        mov edx, r15d
+        lea rsi, [rbp - 4176]
+        mov edx, r12d
+        mov ecx, dword[rbp - 48]
+        call add_listplay_track
+        xor r15d, r15d
+        jmp ac97snd_LBB60_26
+ac97snd_LBB60_21:
+        xor r15d, r15d
+        cmp r12d, 4095
+        ja ac97snd_LBB60_26
+        mov rdi, qword[rbp - 56]
+        lea rsi, [rbp - 4176]
+        mov edx, r12d
         call add_track
+        jmp ac97snd_LBB60_26
+ac97snd_LBB60_23:
+        cmp r12d, 4095
+        ja ac97snd_LBB60_25
+        mov ecx, r12d
+        inc r12d
+        mov byte[rbp + rcx - 4176], al
 ac97snd_LBB60_25:
+        mov r15d, r12d
+ac97snd_LBB60_26:
+        inc rbx
+        mov r12d, r15d
+        jmp ac97snd_LBB60_14
+ac97snd_LBB60_15:
+        mov r14, qword[rbp - 72]
+        jmp ac97snd_LBB60_11
+ac97snd_LBB60_27:
         push 6
         pop rdi
-        mov rsi, qword[rbp - 48]
+        mov rsi, qword[rbp - 64]
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
+        test r14, r14
+        js ac97snd_LBB60_34
+        cmp byte[rbp - 41], 0
+        je ac97snd_LBB60_29
+        lea rsi, [rbp - 4176]
+        mov rdi, qword[rbp - 56]
+        mov edx, r12d
+        mov ecx, dword[rbp - 48]
+        call add_listplay_track
         cmp dword[tracks], 0
-        je ac97snd_LBB60_26
-ac97snd_LBB60_6:
+        je ac97snd_LBB60_33
+        jmp ac97snd_LBB60_36
+ac97snd_LBB60_5:
+        lea rax, [ac97snd_L_str_37]
+        jmp ac97snd_LBB60_35
+ac97snd_LBB60_34:
+        and dword[tracks], 0
+        lea rax, [ac97snd_L_str_38]
+        jmp ac97snd_LBB60_35
+ac97snd_LBB60_7:
+        mov rdi, rbx
+        call length
+        cmp eax, 4095
+        ja ac97snd_LBB60_33
+        inc eax
+        lea rdi, [playlist]
+        mov rsi, rbx
+        mov rdx, rax
+        call memcpy
+        mov dword[tracks], 1
+        jmp ac97snd_LBB60_9
+ac97snd_LBB60_29:
+        cmp r12d, 4095
+        ja ac97snd_LBB60_31
+        lea rsi, [rbp - 4176]
+        mov rdi, qword[rbp - 56]
+        mov edx, r12d
+        call add_track
+ac97snd_LBB60_31:
+        cmp dword[tracks], 0
+        je ac97snd_LBB60_33
+ac97snd_LBB60_9:
         xor edi, edi
-        add rsp, 152
+        add rsp, 4136
         pop rbx
         pop r12
         pop r13
@@ -11328,27 +11804,12 @@ ac97snd_LBB60_6:
         pop r15
         pop rbp
         jmp start_track
-ac97snd_LBB60_8:
-        lea rax, [ac97snd_L_str_22]
-        jmp ac97snd_LBB60_27
-ac97snd_LBB60_4:
-        mov rdi, rbx
-        call length
-        cmp eax, 127
-        ja ac97snd_LBB60_26
-        inc eax
-        lea rdi, [playlist]
-        mov rsi, rbx
-        mov rdx, rax
-        call memcpy
-        mov dword[tracks], 1
-        jmp ac97snd_LBB60_6
-ac97snd_LBB60_26:
-        lea rax, [ac97snd_L_str_23]
-ac97snd_LBB60_27:
+ac97snd_LBB60_33:
+        lea rax, [ac97snd_L_str_39]
+ac97snd_LBB60_35:
         mov qword[message], rax
-ac97snd_LBB60_28:
-        add rsp, 152
+ac97snd_LBB60_36:
+        add rsp, 4136
         pop rbx
         pop r12
         pop r13
@@ -11399,7 +11860,7 @@ ac97snd_LBB61_6:
         jmp ac97snd_LBB61_10
 ac97snd_LBB61_7:
         call close_track
-        lea rax, [ac97snd_L_str_30]
+        lea rax, [ac97snd_L_str_40]
 ac97snd_LBB61_8:
         mov qword[message], rax
         jmp ac97snd_LBB61_10
@@ -11775,7 +12236,7 @@ ac97snd_LBB61_77:
         jmp ac97snd_LBB61_77
 ac97snd_LBB61_79:
         call close_track
-        lea rax, [ac97snd_L_str_31]
+        lea rax, [ac97snd_L_str_41]
         jmp ac97snd_LBB61_8
 ac97snd_LBB61_80:
         lea rcx, [output]
@@ -11803,11 +12264,11 @@ ac97snd_LBB61_84:
         cmp dword[rate], 0
         jne ac97snd_LBB61_89
         call close_track
-        lea rax, [ac97snd_L_str_33]
+        lea rax, [ac97snd_L_str_43]
         jmp ac97snd_LBB61_8
 ac97snd_LBB61_88:
         call close_track
-        lea rax, [ac97snd_L_str_32]
+        lea rax, [ac97snd_L_str_42]
         jmp ac97snd_LBB61_8
 ac97snd_LBB61_89:
         mov dword[mode], 3
@@ -11919,7 +12380,7 @@ ac97snd_LBB63_2:
         cmp dword[tracks], 0
         je ac97snd_LBB63_4
         mov eax, dword[selected]
-        shl rax, 7
+        shl rax, 12
         lea rdi, [playlist]
         add rdi, rax
         call name
@@ -11939,17 +12400,17 @@ ac97snd_LBB63_4:
         and ecx, -3
         cmp ecx, 1
         jne ac97snd_LBB63_7
-        lea rcx, [ac97snd_L_str_34]
+        lea rcx, [ac97snd_L_str_21]
         jmp ac97snd_LBB63_10
 ac97snd_LBB63_7:
         cmp eax, 2
         jne ac97snd_LBB63_9
-        lea rcx, [ac97snd_L_str_35]
+        lea rcx, [ac97snd_L_str_22]
         jmp ac97snd_LBB63_10
 ac97snd_LBB63_9:
         cmp dword[tracks], 0
-        lea rax, [ac97snd_L_str_37]
-        lea rcx, [ac97snd_L_str_36]
+        lea rax, [ac97snd_L_str_45]
+        lea rcx, [ac97snd_L_str_44]
         cmove rcx, rax
 ac97snd_LBB63_10:
         push 8
@@ -11970,7 +12431,7 @@ ac97snd_LBB63_10:
         mov ecx, r14d
         mov r8d, 2505548
         call box
-        lea rcx, [ac97snd_L_str_38]
+        lea rcx, [ac97snd_L_str_25]
         push 14
         pop rdi
         push 103
@@ -11990,7 +12451,7 @@ ac97snd_LBB63_10:
         mov r12d, 10551200
         mov edx, 10551200
         cmove edx, r13d
-        lea rcx, [ac97snd_L_str_39]
+        lea rcx, [ac97snd_L_str_46]
         mov edi, 132
         mov esi, r15d
         call draw_text
@@ -12002,7 +12463,7 @@ ac97snd_LBB63_10:
         call box
         cmp dword[repeat_playlist], 0
         cmove r12d, r13d
-        lea rcx, [ac97snd_L_str_40]
+        lea rcx, [ac97snd_L_str_47]
         mov edi, 283
         mov esi, r15d
         mov edx, r12d
@@ -12043,7 +12504,7 @@ ac97snd_LBB63_13:
         mov edx, 15330802
         jmp ac97snd_LBB63_15
 ac97snd_LBB63_14:
-        lea rcx, [ac97snd_L_str_41]
+        lea rcx, [ac97snd_L_str_48]
         push 103
         pop rsi
         mov edi, 416
@@ -14490,6 +14951,34 @@ ac97snd_LBB102_2:
 ac97snd_LBB102_4:
         pop rbp
         ret
+media_action:
+        push rbp
+        mov rbp, rsp
+        cmp edi, 272
+        je ac97snd_LBB103_7
+        cmp edi, 292
+        je ac97snd_LBB103_5
+        cmp edi, 290
+        je ac97snd_LBB103_6
+        cmp edi, 281
+        jne ac97snd_LBB103_8
+        push 4
+        jmp ac97snd_LBB103_9
+ac97snd_LBB103_5:
+        push 2
+        jmp ac97snd_LBB103_9
+ac97snd_LBB103_6:
+        push 9
+        jmp ac97snd_LBB103_9
+ac97snd_LBB103_7:
+        push 3
+        jmp ac97snd_LBB103_9
+ac97snd_LBB103_8:
+        push 10
+ac97snd_LBB103_9:
+        pop rax
+        pop rbp
+        ret
 box:
         push rbp
         mov rbp, rsp
@@ -14502,175 +14991,39 @@ box:
         lea rdx, [pixels]
         add rdx, rsi
         xor esi, esi
-ac97snd_LBB103_1:
+ac97snd_LBB104_1:
         cmp rsi, rax
-        je ac97snd_LBB103_6
+        je ac97snd_LBB104_6
         xor edi, edi
-ac97snd_LBB103_3:
+ac97snd_LBB104_3:
         cmp rcx, rdi
-        je ac97snd_LBB103_4
+        je ac97snd_LBB104_4
         mov dword[rdx + 4*rdi], r8d
         inc rdi
-        jmp ac97snd_LBB103_3
-ac97snd_LBB103_4:
+        jmp ac97snd_LBB104_3
+ac97snd_LBB104_4:
         inc rsi
         add rdx, 1920
-        jmp ac97snd_LBB103_1
-ac97snd_LBB103_6:
+        jmp ac97snd_LBB104_1
+ac97snd_LBB104_6:
         pop rbp
         ret
-extension:
+listplay_cursor:
         push rbp
         mov rbp, rsp
-        push r15
-        push r14
-        push rbx
-        push rax
-        mov rbx, rsi
-        mov r14, rdi
-        call length
-        mov r15d, eax
-        mov rdi, rbx
-        call length
-        sub r15d, eax
-        jb ac97snd_LBB104_4
-        add r14, r15
+        mov eax, dword[tracks]
+        mov ecx, eax
+        add ecx, -1
+        setb dl
+        cmp rdi, rax
+        mov eax, edi
+        cmovae eax, ecx
         xor ecx, ecx
-        push 1
-        pop rax
-ac97snd_LBB104_2:
-        movsx edx, byte[rbx + rcx]
-        test edx, edx
-        je ac97snd_LBB104_5
-        movsx esi, byte[r14 + rcx]
-        lea edi, [rsi - 65]
-        lea r8d, [rsi + 32]
-        cmp edi, 26
-        cmovae r8d, esi
-        inc rcx
-        cmp r8d, edx
-        je ac97snd_LBB104_2
-ac97snd_LBB104_4:
-        xor eax, eax
-ac97snd_LBB104_5:
-        add rsp, 8
-        pop rbx
-        pop r14
-        pop r15
+        test dl, 1
+        cmove eax, ecx
+        test rdi, rdi
+        cmovs eax, ecx
         pop rbp
-        ret
-add_track:
-        mov ecx, edx
-ac97snd_LBB105_1:
-        mov rax, rcx
-        sub rcx, 1
-        jb ac97snd_LBB105_2
-        movzx edx, byte[rsi + rax - 1]
-        cmp edx, 32
-        je ac97snd_LBB105_1
-        cmp edx, 9
-        je ac97snd_LBB105_1
-        jmp ac97snd_LBB105_5
-ac97snd_LBB105_2:
-        xor eax, eax
-ac97snd_LBB105_5:
-        mov eax, eax
-        xor ecx, ecx
-ac97snd_LBB105_6:
-        mov r9, rax
-        sub r9, rcx
-        je ac97snd_LBB105_29
-        movzx edx, byte[rsi + rcx]
-        cmp edx, 32
-        je ac97snd_LBB105_9
-        cmp edx, 9
-        jne ac97snd_LBB105_10
-ac97snd_LBB105_9:
-        inc rcx
-        jmp ac97snd_LBB105_6
-ac97snd_LBB105_10:
-        cmp eax, ecx
-        je ac97snd_LBB105_29
-        mov r10b, byte[rsi + rcx]
-        cmp r10b, 35
-        sete dl
-        mov r8d, dword[tracks]
-        cmp r8d, 96
-        sete r11b
-        or r11b, dl
-        jne ac97snd_LBB105_29
-        xor edx, edx
-        cmp r10b, 47
-        jne ac97snd_LBB105_13
-ac97snd_LBB105_21:
-        lea r9d, [rax + rdx]
-        sub r9d, ecx
-        cmp r9d, 127
-        ja ac97snd_LBB105_29
-        push rbp
-        mov rbp, rsp
-        push rbx
-        mov r8d, r8d
-        mov r10, r8
-        shl r10, 7
-        lea r9, [playlist]
-        add r9, r10
-        mov r10d, edx
-        xor r11d, r11d
-ac97snd_LBB105_23:
-        cmp r10, r11
-        je ac97snd_LBB105_24
-        mov bl, byte[rdi + r11]
-        mov byte[r9 + r11], bl
-        inc r11
-        jmp ac97snd_LBB105_23
-ac97snd_LBB105_13:
-        cmp r9d, 3
-        jb ac97snd_LBB105_16
-        lea r9d, [rcx + 1]
-        cmp byte[rsi + r9], 58
-        jne ac97snd_LBB105_16
-        lea r9d, [rcx + 2]
-        cmp byte[rsi + r9], 47
-        je ac97snd_LBB105_21
-ac97snd_LBB105_16:
-        xor edx, edx
-ac97snd_LBB105_17:
-        mov r9d, edx
-ac97snd_LBB105_18:
-        mov r10d, r9d
-        movzx r10d, byte[rdi + r10]
-        test r10d, r10d
-        je ac97snd_LBB105_21
-        inc r9d
-        cmp r10d, 47
-        jne ac97snd_LBB105_18
-        mov edx, r9d
-        jmp ac97snd_LBB105_17
-ac97snd_LBB105_24:
-        push 47
-        pop rdi
-        pop rbx
-        pop rbp
-ac97snd_LBB105_25:
-        mov r10d, edx
-        cmp rcx, rax
-        jae ac97snd_LBB105_28
-        mov r11b, byte[rsi + rcx]
-        cmp r11b, 32
-        jb ac97snd_LBB105_29
-        inc rcx
-        cmp r11b, 92
-        movzx r11d, r11b
-        cmove r11d, edi
-        inc edx
-        mov byte[r9 + r10], r11b
-        jmp ac97snd_LBB105_25
-ac97snd_LBB105_28:
-        mov byte[r9 + r10], 0
-        inc r8d
-        mov dword[tracks], r8d
-ac97snd_LBB105_29:
         ret
 start_track:
         push rbp
@@ -14688,7 +15041,7 @@ start_track:
         mov dword[selected], ebx
         mov byte[playlist_dirty], 1
         mov eax, ebx
-        shl rax, 7
+        shl rax, 12
         lea r14, [playlist]
         add r14, rax
         push 4
@@ -14716,7 +15069,7 @@ start_track:
         mov qword[data_end], r15
         jle ac97snd_LBB106_39
         mov rbx, rax
-        lea rsi, [ac97snd_L_str_25]
+        lea rsi, [ac97snd_L_str_30]
         mov rdi, r14
         call extension
         test eax, eax
@@ -14808,12 +15161,12 @@ ac97snd_LBB106_22:
         add rbx, r12
         jmp ac97snd_LBB106_10
 ac97snd_LBB106_23:
-        lea rax, [ac97snd_L_str_24]
+        lea rax, [ac97snd_L_str_29]
         jmp ac97snd_LBB106_42
 ac97snd_LBB106_24:
         cmp rbx, 67108863
         ja ac97snd_LBB106_31
-        lea rsi, [ac97snd_L_str_26]
+        lea rsi, [ac97snd_L_str_31]
         mov rdi, r14
         call extension
         test eax, eax
@@ -14853,12 +15206,12 @@ ac97snd_LBB106_29:
         jne ac97snd_LBB106_29
         jmp ac97snd_LBB106_39
 ac97snd_LBB106_31:
-        lea rsi, [ac97snd_L_str_27]
+        lea rsi, [ac97snd_L_str_32]
         mov rdi, r14
         call extension
         test eax, eax
         jne ac97snd_LBB106_33
-        lea rsi, [ac97snd_L_str_28]
+        lea rsi, [ac97snd_L_str_33]
         mov rdi, r14
         call extension
         test eax, eax
@@ -14894,7 +15247,7 @@ ac97snd_LBB106_40:
         jmp ac97snd_LBB106_42
 ac97snd_LBB106_41:
         call close_track
-        lea rax, [ac97snd_L_str_29]
+        lea rax, [ac97snd_L_str_34]
 ac97snd_LBB106_42:
         mov qword[message], rax
 ac97snd_LBB106_43:
@@ -14965,6 +15318,203 @@ ac97snd_LBB106_52:
         pop rax
         mov dword[track_format], eax
         jmp ac97snd_LBB106_40
+        align 4
+ac97snd_LCPI107_0:
+        dd 0xc0c00000
+ac97snd_LCPI107_1:
+        dd 0x47000000
+ac97snd_LCPI107_2:
+        dd 0x3f000000
+command:
+        push rbp
+        mov rbp, rsp
+        mov eax, dword[mode]
+        xor ecx, ecx
+        test eax, eax
+        setne cl
+        cmp edi, 9
+        cmovne ecx, edi
+        lea edx, [rcx - 7]
+        cmp edx, 2
+        jb ac97snd_LBB107_12
+        cmp ecx, 6
+        je ac97snd_LBB107_33
+        cmp ecx, 1
+        je ac97snd_LBB107_14
+        cmp ecx, 2
+        je ac97snd_LBB107_17
+        cmp ecx, 3
+        je ac97snd_LBB107_30
+        cmp ecx, 4
+        je ac97snd_LBB107_26
+        cmp ecx, 5
+        je ac97snd_LBB107_16
+        test ecx, ecx
+        jne ac97snd_LBB107_25
+        cmp eax, 2
+        je ac97snd_LBB107_15
+        test eax, eax
+        jne ac97snd_LBB107_25
+        cmp dword[tracks], 0
+        je ac97snd_LBB107_25
+        mov edi, dword[selected]
+        jmp ac97snd_LBB107_32
+ac97snd_LBB107_12:
+        cmp ecx, 7
+        sete dl
+        mov eax, dword[balance]
+        cmp eax, -99
+        setge sil
+        test dl, sil
+        je ac97snd_LBB107_20
+        push -1
+        jmp ac97snd_LBB107_22
+ac97snd_LBB107_14:
+        cmp eax, 2
+        jne ac97snd_LBB107_36
+ac97snd_LBB107_15:
+        mov dword[mode], 1
+        jmp ac97snd_LBB107_25
+ac97snd_LBB107_16:
+        push 13
+        pop rdi
+        push 80
+        pop rsi
+        push 3
+        jmp ac97snd_LBB107_34
+ac97snd_LBB107_17:
+        cmp dword[track_format], 0
+        je ac97snd_LBB107_19
+        mov rdi, qword[data_begin]
+        call reset_decoder
+ac97snd_LBB107_19:
+        and dword[mode], 0
+        jmp ac97snd_LBB107_25
+ac97snd_LBB107_20:
+        cmp ecx, 8
+        sete cl
+        cmp eax, 100
+        setl dl
+        and dl, cl
+        cmp dl, 1
+        jne ac97snd_LBB107_24
+        push 1
+ac97snd_LBB107_22:
+        pop rcx
+        add eax, ecx
+        mov dword[balance], eax
+ac97snd_LBB107_24:
+        mov ecx, eax
+        neg ecx
+        cmovs ecx, eax
+        cvtsi2ss xmm0, ecx
+        divss xmm0, dword[ac97snd_LCPI107_0]
+        call exp2f
+        mulss xmm0, dword[ac97snd_LCPI107_1]
+        addss xmm0, dword[ac97snd_LCPI107_2]
+        cvttss2si eax, xmm0
+        mov dword[balance_gain], eax
+ac97snd_LBB107_25:
+        pop rbp
+        ret
+ac97snd_LBB107_26:
+        mov edi, dword[selected]
+        inc edi
+        mov eax, dword[tracks]
+        cmp edi, eax
+        jb ac97snd_LBB107_32
+        test eax, eax
+        je ac97snd_LBB107_25
+        cmp dword[repeat_playlist], 0
+        je ac97snd_LBB107_25
+        xor edi, edi
+        jmp ac97snd_LBB107_32
+ac97snd_LBB107_30:
+        mov edi, dword[selected]
+        test edi, edi
+        je ac97snd_LBB107_25
+        dec edi
+ac97snd_LBB107_32:
+        pop rbp
+        jmp start_track
+ac97snd_LBB107_33:
+        push 13
+        pop rdi
+        push 80
+        pop rsi
+        push 2
+ac97snd_LBB107_34:
+        pop rdx
+        xor ecx, ecx
+        xor r8d, r8d
+        pop rbp
+        jmp native_call
+ac97snd_LBB107_36:
+        and eax, -3
+        cmp eax, 1
+        jne ac97snd_LBB107_25
+        mov dword[mode], 2
+        jmp ac97snd_LBB107_25
+name:
+        push rbp
+        mov rbp, rsp
+        mov rax, rdi
+        lea rcx, [rdi + 1]
+ac97snd_LBB108_1:
+        movzx edx, byte[rcx - 1]
+        cmp edx, 47
+        je ac97snd_LBB108_4
+        test edx, edx
+        je ac97snd_LBB108_3
+        jmp ac97snd_LBB108_5
+ac97snd_LBB108_4:
+        mov rax, rcx
+ac97snd_LBB108_5:
+        inc rcx
+        jmp ac97snd_LBB108_1
+ac97snd_LBB108_3:
+        pop rbp
+        ret
+extension:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        mov rbx, rsi
+        mov r14, rdi
+        call length
+        mov r15d, eax
+        mov rdi, rbx
+        call length
+        sub r15d, eax
+        jb ac97snd_LBB109_4
+        add r14, r15
+        xor ecx, ecx
+        push 1
+        pop rax
+ac97snd_LBB109_2:
+        movsx edx, byte[rbx + rcx]
+        test edx, edx
+        je ac97snd_LBB109_5
+        movsx esi, byte[r14 + rcx]
+        lea edi, [rsi - 65]
+        lea r8d, [rsi + 32]
+        cmp edi, 26
+        cmovae r8d, esi
+        inc rcx
+        cmp r8d, edx
+        je ac97snd_LBB109_2
+ac97snd_LBB109_4:
+        xor eax, eax
+ac97snd_LBB109_5:
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
 read_at:
         push rbp
         mov rbp, rsp
@@ -14984,7 +15534,7 @@ read_at:
         xor r8d, r8d
         call native_call
         cmp rax, r12
-        jne ac97snd_LBB107_2
+        jne ac97snd_LBB110_2
         mov rsi, qword[fd]
         mov r15d, r15d
         push 5
@@ -14996,7 +15546,7 @@ read_at:
         xor r14d, r14d
         cmp rax, r15
         sete r14b
-ac97snd_LBB107_2:
+ac97snd_LBB110_2:
         mov eax, r14d
         pop rbx
         pop r12
@@ -15030,15 +15580,337 @@ reset_decoder:
         mov byte[decoder+6152], r14b
         mov rdi, qword[module]
         test rdi, rdi
-        je ac97snd_LBB108_1
+        je ac97snd_LBB111_1
         pop rbx
         pop r14
         pop rbp
         jmp xm_reset_context
-ac97snd_LBB108_1:
+ac97snd_LBB111_1:
         pop rbx
         pop r14
         pop rbp
+        ret
+add_listplay_track:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov ebx, ecx
+        mov rax, rdi
+        cmp edx, 4096
+        setae dil
+        mov ecx, dword[tracks]
+        cmp ecx, 96
+        sete r8b
+        or r8b, dil
+        je ac97snd_LBB112_1
+ac97snd_LBB112_51:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+ac97snd_LBB112_1:
+        mov ecx, ecx
+        mov edx, edx
+        lea r15, [rsi + rdx]
+        xor edi, edi
+ac97snd_LBB112_2:
+        cmp edx, edi
+        je ac97snd_LBB112_7
+        movzx r8d, byte[rsi + rdi]
+        cmp r8d, 32
+        je ac97snd_LBB112_5
+        cmp r8d, 9
+        jne ac97snd_LBB112_6
+ac97snd_LBB112_5:
+        inc rdi
+        jmp ac97snd_LBB112_2
+ac97snd_LBB112_6:
+        add rsi, rdi
+        mov r15, rsi
+ac97snd_LBB112_7:
+        mov r8, rdi
+        not r8
+        add r8, r15
+        lea rsi, [rdi + 2]
+ac97snd_LBB112_8:
+        mov r13, rdx
+        sub r13, rdi
+        je ac97snd_LBB112_51
+        movzx r9d, byte[r8 + rdx]
+        cmp r9d, 32
+        je ac97snd_LBB112_11
+        cmp r9d, 9
+        jne ac97snd_LBB112_12
+ac97snd_LBB112_11:
+        inc rdi
+        inc rsi
+        dec r8
+        jmp ac97snd_LBB112_8
+ac97snd_LBB112_12:
+        mov r8b, byte[r15]
+        cmp r8b, 35
+        je ac97snd_LBB112_51
+        cmp r9b, 34
+        jne ac97snd_LBB112_18
+        lea r9, [rdx - 1]
+        cmp r9, rdi
+        je ac97snd_LBB112_18
+        cmp r8b, 34
+        jne ac97snd_LBB112_18
+        cmp edx, esi
+        je ac97snd_LBB112_51
+        inc r15
+        sub rdx, rsi
+        mov r13d, edx
+ac97snd_LBB112_18:
+        test ebx, ebx
+        je ac97snd_LBB112_25
+        cmp r13d, 3
+        jb ac97snd_LBB112_25
+        movsx edx, byte[r15]
+        lea esi, [rdx - 65]
+        lea edi, [rdx + 32]
+        cmp esi, 26
+        cmovae edi, edx
+        add edi, -97
+        cmp edi, 25
+        ja ac97snd_LBB112_25
+        cmp byte[r15 + 1], 58
+        jne ac97snd_LBB112_25
+        movzx edx, byte[r15 + 2]
+        cmp edx, 92
+        je ac97snd_LBB112_24
+        cmp edx, 47
+        jne ac97snd_LBB112_25
+ac97snd_LBB112_24:
+        add r15, 2
+        add r13d, -2
+ac97snd_LBB112_25:
+        shl rcx, 12
+        lea r14, [playlist]
+        add r14, rcx
+        movzx ecx, byte[r15]
+        xor r12d, r12d
+        cmp ecx, 47
+        je ac97snd_LBB112_34
+        cmp ecx, 92
+        je ac97snd_LBB112_34
+        xor r12d, r12d
+ac97snd_LBB112_28:
+        mov ecx, r12d
+ac97snd_LBB112_29:
+        mov edx, ecx
+        movzx edx, byte[rax + rdx]
+        test edx, edx
+        je ac97snd_LBB112_32
+        inc ecx
+        cmp edx, 47
+        jne ac97snd_LBB112_29
+        mov r12d, ecx
+        jmp ac97snd_LBB112_28
+ac97snd_LBB112_32:
+        cmp r12d, 4095
+        ja ac97snd_LBB112_51
+        mov edx, r12d
+        mov rdi, r14
+        mov rsi, rax
+        call memcpy
+ac97snd_LBB112_34:
+        mov eax, r13d
+        xor ecx, ecx
+        push 47
+        pop rdx
+        lea rsi, [cp1251_special]
+ac97snd_LBB112_35:
+        mov r9d, r12d
+        cmp rax, rcx
+        je ac97snd_LBB112_50
+        mov r8b, byte[r15 + rcx]
+        cmp r8b, 32
+        jb ac97snd_LBB112_51
+        cmp r8b, 58
+        je ac97snd_LBB112_51
+        lea edi, [r12 + 1]
+        cmp edi, 4095
+        ja ac97snd_LBB112_51
+        cmp r8b, 92
+        movzx r8d, r8b
+        cmove r8d, edx
+        test ebx, ebx
+        je ac97snd_LBB112_49
+        test r8b, r8b
+        jns ac97snd_LBB112_49
+        movzx r10d, r8b
+        cmp r8b, -64
+        jb ac97snd_LBB112_43
+        add r10d, 848
+        mov r8d, r10d
+        jmp ac97snd_LBB112_44
+ac97snd_LBB112_43:
+        add r10d, -128
+        movzx r8d, word[rsi + 2*r10]
+ac97snd_LBB112_44:
+        cmp r8d, 2048
+        mov r10d, r12d
+        sbb r10d, -1
+        add r10d, 2
+        cmp r10d, 4095
+        ja ac97snd_LBB112_51
+        mov r10d, r8d
+        cmp r8d, 2048
+        jb ac97snd_LBB112_47
+        shr r10d, 12
+        or r10b, -32
+        mov byte[r14 + r9], r10b
+        mov r9d, r8d
+        shr r9d, 6
+        and r9b, 63
+        or r9b, -128
+        add r12d, 2
+        mov edi, edi
+        mov byte[r14 + rdi], r9b
+        mov edi, r12d
+        jmp ac97snd_LBB112_48
+ac97snd_LBB112_47:
+        shr r10d, 6
+        or r10b, -64
+        mov byte[r14 + r9], r10b
+ac97snd_LBB112_48:
+        mov r12d, edi
+        and r8b, 63
+        or r8b, -128
+        lea edi, [r12 + 1]
+ac97snd_LBB112_49:
+        mov r9d, r12d
+        mov byte[r14 + r9], r8b
+        inc rcx
+        mov r12d, edi
+        jmp ac97snd_LBB112_35
+ac97snd_LBB112_50:
+        mov byte[r14 + r9], 0
+        inc dword[tracks]
+        jmp ac97snd_LBB112_51
+add_track:
+        mov ecx, edx
+ac97snd_LBB113_1:
+        mov rax, rcx
+        sub rcx, 1
+        jb ac97snd_LBB113_2
+        movzx edx, byte[rsi + rax - 1]
+        cmp edx, 32
+        je ac97snd_LBB113_1
+        cmp edx, 9
+        je ac97snd_LBB113_1
+        jmp ac97snd_LBB113_5
+ac97snd_LBB113_2:
+        xor eax, eax
+ac97snd_LBB113_5:
+        mov eax, eax
+        xor ecx, ecx
+ac97snd_LBB113_6:
+        mov r9, rax
+        sub r9, rcx
+        je ac97snd_LBB113_29
+        movzx edx, byte[rsi + rcx]
+        cmp edx, 32
+        je ac97snd_LBB113_9
+        cmp edx, 9
+        jne ac97snd_LBB113_10
+ac97snd_LBB113_9:
+        inc rcx
+        jmp ac97snd_LBB113_6
+ac97snd_LBB113_10:
+        cmp eax, ecx
+        je ac97snd_LBB113_29
+        mov r10b, byte[rsi + rcx]
+        cmp r10b, 35
+        sete dl
+        mov r8d, dword[tracks]
+        cmp r8d, 96
+        sete r11b
+        or r11b, dl
+        jne ac97snd_LBB113_29
+        xor edx, edx
+        cmp r10b, 47
+        jne ac97snd_LBB113_13
+ac97snd_LBB113_21:
+        lea r9d, [rax + rdx]
+        sub r9d, ecx
+        cmp r9d, 4095
+        ja ac97snd_LBB113_29
+        push rbp
+        mov rbp, rsp
+        push rbx
+        mov r8d, r8d
+        mov r10, r8
+        shl r10, 12
+        lea r9, [playlist]
+        add r9, r10
+        mov r10d, edx
+        xor r11d, r11d
+ac97snd_LBB113_23:
+        cmp r10, r11
+        je ac97snd_LBB113_24
+        mov bl, byte[rdi + r11]
+        mov byte[r9 + r11], bl
+        inc r11
+        jmp ac97snd_LBB113_23
+ac97snd_LBB113_13:
+        cmp r9d, 3
+        jb ac97snd_LBB113_16
+        lea r9d, [rcx + 1]
+        cmp byte[rsi + r9], 58
+        jne ac97snd_LBB113_16
+        lea r9d, [rcx + 2]
+        cmp byte[rsi + r9], 47
+        je ac97snd_LBB113_21
+ac97snd_LBB113_16:
+        xor edx, edx
+ac97snd_LBB113_17:
+        mov r9d, edx
+ac97snd_LBB113_18:
+        mov r10d, r9d
+        movzx r10d, byte[rdi + r10]
+        test r10d, r10d
+        je ac97snd_LBB113_21
+        inc r9d
+        cmp r10d, 47
+        jne ac97snd_LBB113_18
+        mov edx, r9d
+        jmp ac97snd_LBB113_17
+ac97snd_LBB113_24:
+        push 47
+        pop rdi
+        pop rbx
+        pop rbp
+ac97snd_LBB113_25:
+        mov r10d, edx
+        cmp rcx, rax
+        jae ac97snd_LBB113_28
+        mov r11b, byte[rsi + rcx]
+        cmp r11b, 32
+        jb ac97snd_LBB113_29
+        inc rcx
+        cmp r11b, 92
+        movzx r11d, r11b
+        cmove r11d, edi
+        inc edx
+        mov byte[r9 + r10], r11b
+        jmp ac97snd_LBB113_25
+ac97snd_LBB113_28:
+        mov byte[r9 + r10], 0
+        inc r8d
+        mov dword[tracks], r8d
+ac97snd_LBB113_29:
         ret
 emit_sample:
         push rbp
@@ -15052,157 +15924,6 @@ emit_sample:
         mov dword[output_total], eax
         pop rbp
         ret
-name:
-        push rbp
-        mov rbp, rsp
-        mov rax, rdi
-        lea rcx, [rdi + 1]
-ac97snd_LBB110_1:
-        movzx edx, byte[rcx - 1]
-        cmp edx, 47
-        je ac97snd_LBB110_4
-        test edx, edx
-        je ac97snd_LBB110_3
-        jmp ac97snd_LBB110_5
-ac97snd_LBB110_4:
-        mov rax, rcx
-ac97snd_LBB110_5:
-        inc rcx
-        jmp ac97snd_LBB110_1
-ac97snd_LBB110_3:
-        pop rbp
-        ret
-        align 4
-ac97snd_LCPI111_0:
-        dd 0xc0c00000
-ac97snd_LCPI111_1:
-        dd 0x47000000
-ac97snd_LCPI111_2:
-        dd 0x3f000000
-command:
-        push rbp
-        mov rbp, rsp
-        lea eax, [rdi - 7]
-        cmp eax, 2
-        jb ac97snd_LBB111_8
-        cmp edi, 6
-        je ac97snd_LBB111_26
-        cmp edi, 1
-        je ac97snd_LBB111_24
-        cmp edi, 2
-        je ac97snd_LBB111_10
-        cmp edi, 3
-        je ac97snd_LBB111_17
-        cmp edi, 4
-        je ac97snd_LBB111_13
-        cmp edi, 5
-        jne ac97snd_LBB111_19
-        push 13
-        pop rdi
-        push 80
-        pop rsi
-        push 3
-        jmp ac97snd_LBB111_27
-ac97snd_LBB111_8:
-        cmp edi, 7
-        sete cl
-        mov eax, dword[balance]
-        cmp eax, -99
-        setge dl
-        test cl, dl
-        je ac97snd_LBB111_29
-        push -1
-        jmp ac97snd_LBB111_31
-ac97snd_LBB111_10:
-        cmp dword[track_format], 0
-        je ac97snd_LBB111_12
-        mov rdi, qword[data_begin]
-        call reset_decoder
-ac97snd_LBB111_12:
-        and dword[mode], 0
-        jmp ac97snd_LBB111_34
-ac97snd_LBB111_13:
-        mov edi, dword[selected]
-        inc edi
-        mov eax, dword[tracks]
-        cmp edi, eax
-        jb ac97snd_LBB111_23
-        test eax, eax
-        je ac97snd_LBB111_34
-        cmp dword[repeat_playlist], 0
-        je ac97snd_LBB111_34
-        xor edi, edi
-        jmp ac97snd_LBB111_23
-ac97snd_LBB111_17:
-        mov edi, dword[selected]
-        test edi, edi
-        je ac97snd_LBB111_34
-        dec edi
-        jmp ac97snd_LBB111_23
-ac97snd_LBB111_19:
-        mov eax, dword[mode]
-        cmp eax, 2
-        je ac97snd_LBB111_25
-        test eax, eax
-        jne ac97snd_LBB111_34
-        cmp dword[tracks], 0
-        je ac97snd_LBB111_34
-        mov edi, dword[selected]
-ac97snd_LBB111_23:
-        pop rbp
-        jmp start_track
-ac97snd_LBB111_24:
-        mov eax, dword[mode]
-        cmp eax, 2
-        jne ac97snd_LBB111_35
-ac97snd_LBB111_25:
-        mov dword[mode], 1
-        jmp ac97snd_LBB111_34
-ac97snd_LBB111_26:
-        push 13
-        pop rdi
-        push 80
-        pop rsi
-        push 2
-ac97snd_LBB111_27:
-        pop rdx
-        xor ecx, ecx
-        xor r8d, r8d
-        pop rbp
-        jmp native_call
-ac97snd_LBB111_29:
-        cmp edi, 8
-        sete cl
-        cmp eax, 100
-        setl dl
-        and dl, cl
-        cmp dl, 1
-        jne ac97snd_LBB111_33
-        push 1
-ac97snd_LBB111_31:
-        pop rcx
-        add eax, ecx
-        mov dword[balance], eax
-ac97snd_LBB111_33:
-        mov ecx, eax
-        neg ecx
-        cmovs ecx, eax
-        cvtsi2ss xmm0, ecx
-        divss xmm0, dword[ac97snd_LCPI111_0]
-        call exp2f
-        mulss xmm0, dword[ac97snd_LCPI111_1]
-        addss xmm0, dword[ac97snd_LCPI111_2]
-        cvttss2si eax, xmm0
-        mov dword[balance_gain], eax
-ac97snd_LBB111_34:
-        pop rbp
-        ret
-ac97snd_LBB111_35:
-        and eax, -3
-        cmp eax, 1
-        jne ac97snd_LBB111_34
-        mov dword[mode], 2
-        jmp ac97snd_LBB111_34
 seek_track:
         cmp qword[fd], 0
         setns al
@@ -15211,7 +15932,7 @@ seek_track:
         setne cl
         and cl, al
         cmp cl, 1
-        jne ac97snd_LBB112_9
+        jne ac97snd_LBB115_9
         push rbp
         mov rbp, rsp
         push r15
@@ -15220,7 +15941,7 @@ seek_track:
         push rax
         mov rax, qword[module]
         test rax, rax
-        je ac97snd_LBB112_3
+        je ac97snd_LBB115_3
         movzx r14d, word[rax + 64]
         imul edi, r14d
         mov ecx, 1000
@@ -15238,8 +15959,8 @@ seek_track:
         mov word[rax + 596], cx
         and word[rax + 598], 0
         and dword[rax + 592], 0
-        jmp ac97snd_LBB112_6
-ac97snd_LBB112_3:
+        jmp ac97snd_LBB115_6
+ac97snd_LBB115_3:
         mov rdx, qword[data_end]
         mov rcx, qword[data_begin]
         sub rdx, rcx
@@ -15250,7 +15971,7 @@ ac97snd_LBB112_3:
         div rdi
         mov rdi, rax
         cmp esi, 2
-        jne ac97snd_LBB112_5
+        jne ac97snd_LBB115_5
         mov esi, dword[wave_bits]
         shr esi, 3
         imul esi, dword[wave_channels]
@@ -15258,20 +15979,20 @@ ac97snd_LBB112_3:
         xor edx, edx
         div rsi
         sub rdi, rdx
-ac97snd_LBB112_5:
+ac97snd_LBB115_5:
         add rdi, rcx
         call reset_decoder
-ac97snd_LBB112_6:
+ac97snd_LBB115_6:
         cmp dword[mode], 3
-        jne ac97snd_LBB112_8
+        jne ac97snd_LBB115_8
         mov dword[mode], 1
-ac97snd_LBB112_8:
+ac97snd_LBB115_8:
         add rsp, 8
         pop rbx
         pop r14
         pop r15
         pop rbp
-ac97snd_LBB112_9:
+ac97snd_LBB115_9:
         ret
 toggle_playlist_window:
         cmp qword[playlist_input], 0
@@ -15286,12 +16007,12 @@ toggle_playlist_window:
         movaps dqword[rbp - 32], xmm0
         call create_pipe
         test rax, rax
-        jne ac97snd_LBB113_7
+        jne ac97snd_LBB116_7
         lea rdi, [rbp - 32]
         call create_pipe
         test rax, rax
-        je ac97snd_LBB113_3
-ac97snd_LBB113_7:
+        je ac97snd_LBB116_3
+ac97snd_LBB116_7:
         mov rdi, qword[rbp - 48]
         call close_pipe
         mov rdi, qword[rbp - 40]
@@ -15300,14 +16021,14 @@ ac97snd_LBB113_7:
         call close_pipe
         mov rdi, qword[rbp - 24]
         call close_pipe
-        lea rax, [ac97snd_L_str_43]
+        lea rax, [ac97snd_L_str_50]
         mov qword[message], rax
-ac97snd_LBB113_8:
+ac97snd_LBB116_8:
         add rsp, 104
         pop rbx
         pop rbp
         ret
-ac97snd_LBB113_3:
+ac97snd_LBB116_3:
         movaps xmm0, dqword[ac97snd_L__const_toggle_playlist_window_args+32]
         lea rdi, [rbp - 101]
         movaps dqword[rdi + 21], xmm0
@@ -15323,7 +16044,7 @@ ac97snd_LBB113_3:
         mov rsi, qword[rbp - 24]
         call write_handle
         mov byte[rax], 0
-        lea rdx, [ac97snd_L_str_42]
+        lea rdx, [ac97snd_L_str_49]
         push 10
         pop rdi
         lea rcx, [rbp - 112]
@@ -15331,7 +16052,7 @@ ac97snd_LBB113_3:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jle ac97snd_LBB113_7
+        jle ac97snd_LBB116_7
         mov rbx, rax
         mov rdx, qword[rbp - 48]
         push 10
@@ -15342,7 +16063,7 @@ ac97snd_LBB113_3:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jne ac97snd_LBB113_7
+        jne ac97snd_LBB116_7
         mov rdx, qword[rbp - 24]
         push 10
         pop rdi
@@ -15352,13 +16073,13 @@ ac97snd_LBB113_3:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jne ac97snd_LBB113_7
+        jne ac97snd_LBB116_7
         mov rax, qword[rbp - 32]
         mov qword[playlist_input], rax
         mov rax, qword[rbp - 40]
         mov qword[playlist_output], rax
         mov byte[playlist_dirty], 1
-        jmp ac97snd_LBB113_8
+        jmp ac97snd_LBB116_8
 write_handle:
         push rbp
         mov rbp, rsp
@@ -15366,7 +16087,7 @@ write_handle:
         xor ecx, ecx
         push 10
         pop r8
-ac97snd_LBB114_1:
+ac97snd_LBB117_1:
         mov rax, rsi
         xor edx, edx
         div r8
@@ -15376,18 +16097,18 @@ ac97snd_LBB114_1:
         mov byte[rbp + r9 - 32], dl
         cmp rsi, 9
         mov rsi, rax
-        ja ac97snd_LBB114_1
+        ja ac97snd_LBB117_1
         mov ecx, ecx
         mov rax, rcx
-ac97snd_LBB114_3:
+ac97snd_LBB117_3:
         sub rax, 1
-        jb ac97snd_LBB114_5
+        jb ac97snd_LBB117_5
         mov cl, byte[rbp + rcx - 33]
         mov byte[rdi], cl
         inc rdi
         mov rcx, rax
-        jmp ac97snd_LBB114_3
-ac97snd_LBB114_5:
+        jmp ac97snd_LBB117_3
+ac97snd_LBB117_5:
         mov rax, rdi
         add rsp, 32
         pop rbp
@@ -15396,7 +16117,7 @@ close_pipe:
         push rbp
         mov rbp, rsp
         test rdi, rdi
-        je ac97snd_LBB115_1
+        je ac97snd_LBB118_1
         mov rdx, rdi
         push 10
         pop rdi
@@ -15406,7 +16127,7 @@ close_pipe:
         xor r8d, r8d
         pop rbp
         jmp native_call
-ac97snd_LBB115_1:
+ac97snd_LBB118_1:
         pop rbp
         ret
 XM_PRESCAN_DATA_SIZE:
@@ -18342,32 +19063,118 @@ ac97snd_L_str_18:
 ac97snd_L_str_19:
         db 78,111,32,116,114,97,99,107,115,46,0
 ac97snd_L_str_20:
-        db 46,109,51,117,0
+        db 76,105,115,116,80,108,97,121,0
 ac97snd_L_str_21:
-        db 46,109,51,117,56,0
+        db 80,108,97,121,105,110,103,0
 ac97snd_L_str_22:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,112,108,97,121,108,105,115,116,46,0
+        db 80,97,117,115,101,100,0
 ac97snd_L_str_23:
-        db 78,111,32,112,108,97,121,97,98,108,101,32,101,110,116,114,105,101,115,46,0
+        db 83,101,108,101,99,116,32,97,32,116,114,97,99,107,32,116,111,32,112,108,97,121,46,0
 ac97snd_L_str_24:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,105,115,32,116,114,97,99,107,46,0
+        db 79,112,101,110,32,97,32,112,108,97,121,108,105,115,116,46,0
 ac97snd_L_str_25:
-        db 46,119,97,118,0
+        db 79,112,101,110,32,70,51,0
 ac97snd_L_str_26:
-        db 46,120,109,0
+        db 83,116,111,112,0
 ac97snd_L_str_27:
-        db 46,109,112,51,0
+        db 94,0
 ac97snd_L_str_28:
-        db 46,109,112,50,0
+        db 118,0
 ac97snd_L_str_29:
-        db 85,110,115,117,112,112,111,114,116,101,100,32,111,114,32,100,97,109,97,103,101,100,32,97,117,100,105,111,32,102,105,108,101,46,0
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,105,115,32,116,114,97,99,107,46,0
 ac97snd_L_str_30:
-        db 80,67,77,32,111,117,116,112,117,116,32,105,115,32,117,110,97,118,97,105,108,97,98,108,101,46,0
+        db 46,119,97,118,0
 ac97snd_L_str_31:
-        db 67,111,117,108,100,32,110,111,116,32,114,101,97,100,32,116,104,105,115,32,97,117,100,105,111,32,116,114,97,99,107,46,0
+        db 46,120,109,0
 ac97snd_L_str_32:
-        db 67,111,117,108,100,32,110,111,116,32,115,101,110,100,32,115,97,109,112,108,101,115,32,116,111,32,116,104,101,32,97,117,100,105,111,32,100,101,118,105,99,101,46,0
+        db 46,109,112,51,0
 ac97snd_L_str_33:
+        db 46,109,112,50,0
+ac97snd_L_str_34:
+        db 85,110,115,117,112,112,111,114,116,101,100,32,111,114,32,100,97,109,97,103,101,100,32,97,117,100,105,111,32,102,105,108,101,46,0
+ac97snd_L_str_35:
+        db 46,109,51,117,0
+ac97snd_L_str_36:
+        db 46,109,51,117,56,0
+ac97snd_L_str_37:
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,112,108,97,121,108,105,115,116,46,0
+ac97snd_L_str_38:
+        db 67,111,117,108,100,32,110,111,116,32,114,101,97,100,32,116,104,101,32,112,108,97,121,108,105,115,116,46,0
+ac97snd_L_str_39:
+        db 78,111,32,112,108,97,121,97,98,108,101,32,101,110,116,114,105,101,115,46,0
+        align 16
+cp1251_special:
+        dw 1026
+        dw 1027
+        dw 8218
+        dw 1107
+        dw 8222
+        dw 8230
+        dw 8224
+        dw 8225
+        dw 8364
+        dw 8240
+        dw 1033
+        dw 8249
+        dw 1034
+        dw 1036
+        dw 1035
+        dw 1039
+        dw 1106
+        dw 8216
+        dw 8217
+        dw 8220
+        dw 8221
+        dw 8226
+        dw 8211
+        dw 8212
+        dw 65533
+        dw 8482
+        dw 1113
+        dw 8250
+        dw 1114
+        dw 1116
+        dw 1115
+        dw 1119
+        dw 160
+        dw 1038
+        dw 1118
+        dw 1032
+        dw 164
+        dw 1168
+        dw 166
+        dw 167
+        dw 1025
+        dw 169
+        dw 1028
+        dw 171
+        dw 172
+        dw 173
+        dw 174
+        dw 1031
+        dw 176
+        dw 177
+        dw 1030
+        dw 1110
+        dw 1169
+        dw 181
+        dw 182
+        dw 183
+        dw 1105
+        dw 8470
+        dw 1108
+        dw 187
+        dw 1112
+        dw 1029
+        dw 1109
+        dw 1111
+ac97snd_L_str_40:
+        db 80,67,77,32,111,117,116,112,117,116,32,105,115,32,117,110,97,118,97,105,108,97,98,108,101,46,0
+ac97snd_L_str_41:
+        db 67,111,117,108,100,32,110,111,116,32,114,101,97,100,32,116,104,105,115,32,97,117,100,105,111,32,116,114,97,99,107,46,0
+ac97snd_L_str_42:
+        db 67,111,117,108,100,32,110,111,116,32,115,101,110,100,32,115,97,109,112,108,101,115,32,116,111,32,116,104,101,32,97,117,100,105,111,32,100,101,118,105,99,101,46,0
+ac97snd_L_str_43:
         db 78,111,32,100,101,99,111,100,97,98,108,101,32,77,80,69,71,32,97,117,100,105,111,32,102,114,97,109,101,115,46,0
         align 16
 draw.controls:
@@ -18378,30 +19185,24 @@ draw.controls:
         db 62,62,0,0,0,0,0
         db 86,111,108,45,0,0,0
         db 86,111,108,43,0,0,0
-ac97snd_L_str_34:
-        db 80,108,97,121,105,110,103,0
-ac97snd_L_str_35:
-        db 80,97,117,115,101,100,0
-ac97snd_L_str_36:
+ac97snd_L_str_44:
         db 83,116,111,112,112,101,100,0
-ac97snd_L_str_37:
+ac97snd_L_str_45:
         db 79,112,101,110,32,97,110,32,97,117,100,105,111,32,102,105,108,101,32,111,114,32,112,108,97,121,108,105,115,116,46,0
-ac97snd_L_str_38:
-        db 79,112,101,110,32,70,51,0
-ac97snd_L_str_39:
+ac97snd_L_str_46:
         db 80,108,97,121,108,105,115,116,32,80,0
-ac97snd_L_str_40:
+ac97snd_L_str_47:
         db 82,101,112,101,97,116,32,82,0
 ac97snd_L__const_draw_label:
         db 76,32,48,48,48,0
-ac97snd_L_str_41:
+ac97snd_L_str_48:
         db 67,101,110,116,101,114,0
         align 16
 ac97snd_L__const_toggle_playlist_window_args:
         db 45,45,112,108,97,121,108,105,115,116,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-ac97snd_L_str_42:
+ac97snd_L_str_49:
         db 47,80,82,79,71,82,65,77,83,47,65,67,57,55,83,78,68,46,66,73,78,0
-ac97snd_L_str_43:
+ac97snd_L_str_50:
         db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,112,108,97,121,108,105,115,116,32,119,105,110,100,111,119,46,0
 virtual at ac97snd_bss
         align 8
@@ -18438,14 +19239,11 @@ xm_waveform.state:
 list_view:
         rb 4044
         align 4
-playlist_version:
+repeat_playlist:
         rb 4
         align 16
 playlist:
-        rb 12288
-        align 16
-input:
-        rb 16384
+        rb 393216
         align 8
 data_begin:
         rb 8
@@ -18498,8 +19296,17 @@ phase:
 decoder:
         rb 6668
         align 4
-repeat_playlist:
+balance:
         rb 4
+        align 4
+balance_gain:
+        rb 4
+        align 4
+playlist_version:
+        rb 4
+        align 16
+input:
+        rb 16384
         align 16
 xm_samples:
         rb 8192
@@ -18517,12 +19324,6 @@ last_left:
         rb 4
         align 4
 last_right:
-        rb 4
-        align 4
-balance:
-        rb 4
-        align 4
-balance_gain:
         rb 4
         align 16
 balanced_output:

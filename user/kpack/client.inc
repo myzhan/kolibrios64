@@ -522,9 +522,9 @@ kpack_main:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdi, [fields+512]
+        lea rdi, [fields+8192]
         lea rsi, [kp_client_L_str_3]
-        mov edx, 256
+        mov edx, 4096
         call copy
         call draw
         cmp byte[rbx], 0
@@ -537,11 +537,11 @@ kp_client_LBB1_2:
         push 15
         pop r15
 kp_client_LBB1_3:
-        push 3
+        push -1
         pop r14
 kp_client_LBB1_4:
-        call pick_pending
-        test eax, eax
+        call picker_pid
+        test rax, rax
         je kp_client_LBB1_7
         call pick_result
         test rax, rax
@@ -550,16 +550,16 @@ kp_client_LBB1_4:
         call select_path
         call draw
 kp_client_LBB1_7:
-        call pick_pending
-        xor ecx, ecx
-        cmp eax, 1
-        setae cl
-        lea rdx, [rcx + 4*rcx]
-        dec rdx
+        call picker_pid
+        xor esi, esi
+        test rax, rax
+        setne sil
+        shl esi, 8
+        or rsi, 3
         mov rdi, r15
-        mov rsi, r14
+        mov rdx, r14
         xor ecx, ecx
-        xor r8d, r8d
+        mov r8, rax
         call native_call
         mov r12, rax
         test r12b, 2
@@ -650,7 +650,7 @@ kp_client_LBB1_23:
         sar r12d, 8
         mov r13d, dword[editing]
         mov r15, r13
-        shl r15, 8
+        shl r15, 12
         lea rax, [fields]
         add r15, rax
         mov rdi, r15
@@ -706,7 +706,7 @@ kp_client_LBB1_37:
         add ecx, -32
         cmp ecx, 95
         setb cl
-        cmp eax, 255
+        cmp eax, 4095
         setb dl
         and dl, cl
         cmp dl, 1
@@ -846,7 +846,7 @@ kp_client_LBB3_9:
         inc r12
         add r13, 4
         add r15, 25
-        add rbx, 256
+        add rbx, 4096
         jmp kp_client_LBB3_1
 kp_client_LBB3_2:
         lea rcx, [kp_client_L_str_14]
@@ -955,7 +955,7 @@ select_path:
         push rax
         mov r14, rdi
         call length
-        cmp eax, 255
+        cmp eax, 4095
         jbe kp_client_LBB4_1
         add rsp, 8
         pop rbx
@@ -986,20 +986,20 @@ kp_client_LBB4_4:
         lea eax, [rbx + r15]
         cmp eax, 1
         adc r15d, ebx
-        lea rdi, [fields+512]
+        lea rdi, [fields+8192]
         mov rsi, r14
         mov rdx, r15
         call memcpy
         lea rax, [fields]
-        mov byte[r15 + rax + 512], 0
+        mov byte[r15 + rax + 8192], 0
 kp_client_LBB4_6:
         lea rdi, [fields]
         mov rsi, rbx
-        mov edx, 256
+        mov edx, 4096
         call copy
-        lea rdi, [fields+256]
+        lea rdi, [fields+4096]
         mov rsi, rbx
-        mov edx, 256
+        mov edx, 4096
         add rsp, 8
         pop rbx
         pop r14
@@ -1020,7 +1020,7 @@ run:
         test eax, eax
         je kp_client_LBB5_3
         lea rdi, [path_out]
-        lea rsi, [fields+256]
+        lea rsi, [fields+4096]
         call join_path
         test eax, eax
         je kp_client_LBB5_3
@@ -1317,66 +1317,82 @@ join_path:
         mov rbp, rsp
         push r15
         push r14
+        push r13
         push r12
         push rbx
+        push rax
         movzx r12d, byte[rsi]
         test r12d, r12d
-        je kp_client_LBB13_9
+        je kp_client_LBB13_11
         mov rbx, rsi
         mov r14, rdi
         cmp r12d, 47
-        jne kp_client_LBB13_4
+        jne kp_client_LBB13_2
+kp_client_LBB13_4:
         mov rdi, r14
         mov rsi, rbx
-        mov edx, 256
-        jmp kp_client_LBB13_3
-kp_client_LBB13_4:
-        lea rdi, [fields+512]
+        mov edx, 4096
+kp_client_LBB13_5:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp copy
+kp_client_LBB13_2:
+        cmp byte[rbx + 1], 58
+        jne kp_client_LBB13_6
+        cmp byte[rbx + 2], 47
+        je kp_client_LBB13_4
+kp_client_LBB13_6:
+        lea rdi, [fields+8192]
         call length
         xor r12d, r12d
         test eax, eax
-        je kp_client_LBB13_9
+        je kp_client_LBB13_11
         mov r15d, eax
         mov rdi, rbx
         call length
         add eax, r15d
-        add eax, -255
-        cmp eax, -257
-        jae kp_client_LBB13_6
-kp_client_LBB13_9:
+        lea r13d, [r15 - 1]
+        lea rcx, [fields]
+        xor edx, edx
+        cmp byte[r13 + rcx + 8192], 47
+        setne dl
+        add edx, eax
+        cmp edx, 4095
+        jbe kp_client_LBB13_8
+kp_client_LBB13_11:
         mov eax, r12d
+        add rsp, 8
         pop rbx
         pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
         ret
-kp_client_LBB13_6:
-        lea rsi, [fields+512]
-        mov r12d, 256
+kp_client_LBB13_8:
+        lea rsi, [fields+8192]
+        mov r12d, 4096
         mov rdi, r14
-        mov edx, 256
+        mov edx, 4096
         call copy
-        lea eax, [r15 - 1]
-        cmp byte[r14 + rax], 47
-        je kp_client_LBB13_8
+        cmp byte[r14 + r13], 47
+        je kp_client_LBB13_10
         mov eax, r15d
         inc r15d
         mov byte[r14 + rax], 47
-kp_client_LBB13_8:
+kp_client_LBB13_10:
         mov eax, r15d
         add r14, rax
         sub r12d, r15d
         mov rdi, r14
         mov rsi, rbx
         mov edx, r12d
-kp_client_LBB13_3:
-        pop rbx
-        pop r12
-        pop r14
-        pop r15
-        pop rbp
-        jmp copy
+        jmp kp_client_LBB13_5
 kp_client_L_str:
         db 67,97,110,110,111,116,32,111,112,101,110,32,105,110,112,117,116,32,102,105,108,101,46,0
 kp_client_L_str_1:
@@ -1441,7 +1457,7 @@ kp_client_constructors_end:
 virtual at kp_decode_end
         align 16
 fields:
-        rb 768
+        rb 12288
         align 4
 editing:
         rb 4
@@ -1456,10 +1472,10 @@ message:
         rb 8
         align 16
 path_in:
-        rb 256
+        rb 4096
         align 16
 path_out:
-        rb 256
+        rb 4096
 align 16
 kp_client_rw:
         rb kp_client_initial_end - kp_client_initial

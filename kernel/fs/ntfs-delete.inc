@@ -1,10 +1,49 @@
 NTFS_RETIRE_SPARSE = 0x8000
+NTFS_UNLINK_CHECK_MOVE = 1
+NTFS_UNLINK_RENAME = 2
+NTFS_UNLINK_REPLACE = 4
+NTFS_UNLINK_TARGET = 8
+NTFS_REPLACE_TARGET = 0
+NTFS_REPLACE_RUNS = 8
+NTFS_REPLACE_SOURCE = 16
+NTFS_REPLACE_NAME = 24
+NTFS_REPLACE_SIZE = 32
+NTFS_UNLINK_FRAME = 72 + NTFS_RENAME_GROWTH_SIZE + NTFS_REPLACE_SIZE
+NTFS_UNLINK_REPLACEMENT = 104 + NTFS_RENAME_GROWTH_SIZE
+
+; RCX local source path. Stage, validate and discard a file unlink before
+; a cross-volume move. The destination writer copies the unnamed stream.
+fs_ntfs_check_move_source:
+        xor     edx,edx
+        mov     r11d,NTFS_UNLINK_CHECK_MOVE
+        jmp     fs_ntfs_delete.begin
+
+; RCX old path, RDX new path on the active NTFS volume.
+fs_ntfs_rename:
+        mov     r10,rdx
+        xor     edx,edx
+        mov     r11d,NTFS_UNLINK_RENAME
+        jmp     fs_ntfs_delete.begin
+
+fs_ntfs_rename_replace:
+        mov     r10,rdx
+        xor     edx,edx
+        mov     r11d,NTFS_UNLINK_RENAME or NTFS_UNLINK_REPLACE
+        jmp     fs_ntfs_delete.begin
+
+; RCX destination path, R10 replacement plan owned by the calling rename.
+fs_ntfs_stage_replace_target:
+        xor     edx,edx
+        mov     r11d,NTFS_UNLINK_TARGET
+        jmp     fs_ntfs_delete.begin
 
 ; RCX local path, EDX nonzero for directory-only removal. Detach a leaf
 ; key before releasing its FILE record or any of its allocation.
 fs_ntfs_delete:
+        xor     r11d,r11d
+.begin:
         fs_enter
-        sub     rsp,64
+        sub     rsp,NTFS_UNLINK_FRAME
         mov     [rsp+32],edx
         mov     dword [rsp+36],0       ; validated FILE_NAME count
         mov     qword [rsp+40],0      ; DOS and Win32 counts in this parent
@@ -12,6 +51,10 @@ fs_ntfs_delete:
         mov     qword [rsp+56],0      ; Win32 attribute in this parent
         mov     qword [rsp+64],0      ; paired attribute to detach
         mov     qword [rsp+80],0      ; nonempty allocation plan
+        mov     [rsp+88],r11b
+        mov     [rsp+96],r10          ; destination of a same-volume rename
+        mov     qword [rsp+104],0     ; rename growth plan (type first)
+        mov     qword [rsp+NTFS_UNLINK_REPLACEMENT+NTFS_REPLACE_TARGET],0
         cmp     qword [fs_ntfs_writable],0
         je      .denied
         cmp     byte [fs_write_failed],0
@@ -90,6 +133,17 @@ fs_ntfs_delete:
         test    edx,edx
         jz      .missing
         mov     r12,[fs_stream_object_id]
+        test    byte [rsp+88],NTFS_UNLINK_TARGET
+        jz      .entry_type
+        mov     rcx,[rsp+96]
+        cmp     r12,[rcx+NTFS_REPLACE_SOURCE]
+        je      .same_reference
+        mov     al,[fs_ent_buf+11]
+        shr     al,3                  ; align the directory bit with FILE flags
+        xor     al,[fs_ntfs_resize_record+22]
+        test    al,2
+        jnz     .denied
+.entry_type:
         mov     rax,r12
         shl     rax,16
         cmp     rax,NTFS_MFT_USER_START shl 16
@@ -98,7 +152,11 @@ fs_ntfs_delete:
         test    al,FS_ATTR_READ_ONLY
         jnz     .denied
         test    al,FS_ATTR_DIRECTORY
-        jnz     .access
+        jz      .file
+        cmp     byte [rsp+88],NTFS_UNLINK_CHECK_MOVE
+        je      .denied
+        jmp     .access
+.file:
         cmp     dword [rsp+32],0
         jne     .denied
 .access:
@@ -111,6 +169,9 @@ fs_ntfs_delete:
         test    eax,eax
         jnz     .out
         lea     r15,[fs_ntfs_resize_record]
+        lea     rax,[fs_ntfs_replaced_record]
+        test    byte [rsp+88],NTFS_UNLINK_TARGET
+        cmovnz  r15,rax
         mov     rcx,r12
         mov     rdx,r15
         call    fs_ntfs_get_record
@@ -147,6 +208,15 @@ fs_ntfs_delete:
         lea     rdi,[rbx+rax]
         cmp     rdi,rbp
         ja      .invalid
+        cmp     byte [rsp+88],NTFS_UNLINK_CHECK_MOVE
+        jne     .file_name
+        cmp     dword [rbx],0xc0      ; reparse metadata cannot follow this copy
+        je      .unsupported
+        cmp     dword [rbx],NTFS_DATA
+        jne     .file_name
+        cmp     byte [rbx+9],0       ; do not lose named streams on the last unlink
+        jne     .unsupported
+.file_name:
         cmp     dword [rbx],NTFS_FILE_NAME
         jne     .next
         cmp     word [rbx+8],0
@@ -224,6 +294,8 @@ fs_ntfs_delete:
         mov     [rsp+64],rax
         inc     dword [rsp+76]
 .check_last:
+        test    byte [rsp+88],NTFS_UNLINK_RENAME
+        jnz     .rename_target
         mov     eax,[rsp+76]
         cmp     eax,[rsp+36]
         jne     .remaining
@@ -240,6 +312,20 @@ fs_ntfs_delete:
         test    word [r15+22],2
         jnz     .unsupported
 
+        jmp     .stage
+.rename_target:
+        test    byte [rsp+88],NTFS_UNLINK_REPLACE
+        jz      .stage
+        lea     r10,[rsp+NTFS_UNLINK_REPLACEMENT]
+        mov     [r10+NTFS_REPLACE_SOURCE],r12
+        mov     [r10+NTFS_REPLACE_NAME],r14
+        mov     rcx,[rsp+96]
+        call    fs_ntfs_stage_replace_target
+        cmp     eax,FS_EALREADY
+        je      .checked
+        test    eax,eax
+        jnz     .out
+
 .stage:
         mov     rcx,r14
         call    .stage_attr
@@ -252,6 +338,8 @@ fs_ntfs_delete:
         test    eax,eax
         jnz     .out
 .change_file:
+        test    byte [rsp+88],NTFS_UNLINK_RENAME
+        jnz     .rename
         mov     eax,[rsp+76]
         sub     [r15+18],ax
         jz      .inactive
@@ -273,11 +361,34 @@ fs_ntfs_delete:
         jmp     .publish
 .inactive:
         and     word [r15+22],not 1
+        jmp     .publish
+.rename:
+        mov     rcx,[rsp+96]
+        mov     rdx,r12
+        mov     r8,r14
+        mov     r9,[rsp+64]
+        lea     r10,[rsp+104]
+        call    fs_ntfs_stage_rename
+        cmp     eax,FS_EALREADY
+        je      .checked
+        test    eax,eax
+        jnz     .out
 .publish:
+        test    byte [rsp+88],NTFS_UNLINK_TARGET
+        jnz     .target_staged
+        cmp     byte [rsp+88],NTFS_UNLINK_CHECK_MOVE
+        je      .checked
         mov     ecx,1
         call    fs_ntfs_set_dirty
         test    eax,eax
         jnz     .out
+        test    byte [rsp+88],NTFS_UNLINK_RENAME
+        jz      .indexes
+        lea     rcx,[rsp+104]
+        call    fs_ntfs_publish_rename_growth
+        test    eax,eax
+        jnz     .failed
+.indexes:
         call    fs_ntfs_commit_resize_indexes
         test    eax,eax
         jnz     .failed
@@ -286,28 +397,20 @@ fs_ntfs_delete:
         jnz     .failed
         mov     rcx,r12
         mov     rdx,r15
-        call    fs_ntfs_commit_record
-        test    eax,eax
-        jnz     .failed
-        call    blk_flush
-        test    eax,eax
-        jnz     .failed
-        cmp     word [r15+18],0
-        jne     .finish
+        xor     r8d,r8d
+        lea     rax,[fs_ntfs_resize_pairs]
         cmp     qword [rsp+80],0
-        je      .release_record
-        xor     ecx,ecx
-        mov     edx,NTFS_BITMAP_RELEASE
-        lea     r8,[fs_ntfs_resize_pairs]
-        call    fs_ntfs_apply_bitmap_plan
+        cmovne  r8,rax
+        call    fs_ntfs_commit_unlink_record
         test    eax,eax
         jnz     .failed
-.release_record:
-        mov     rcx,r12
-        call    fs_ntfs_release_mft
-        test    eax,eax
-        jnz     .failed
-        call    blk_flush
+        lea     rbx,[rsp+NTFS_UNLINK_REPLACEMENT]
+        mov     rcx,[rbx+NTFS_REPLACE_TARGET]
+        test    rcx,rcx
+        jz      .finish
+        lea     rdx,[fs_ntfs_replaced_record]
+        mov     r8,[rbx+NTFS_REPLACE_RUNS]
+        call    fs_ntfs_commit_unlink_record
         test    eax,eax
         jnz     .failed
 .finish:
@@ -316,7 +419,30 @@ fs_ntfs_delete:
         test    eax,eax
         jnz     .failed
         jmp     .out
+.target_staged:
+        mov     rbx,[rsp+96]
+        mov     [rbx+NTFS_REPLACE_TARGET],r12
+        mov     qword [rbx+NTFS_REPLACE_RUNS],0
+        cmp     qword [rsp+80],0
+        je      .checked
+        lea     rdi,[fs_ntfs_replaced_pairs]
+        mov     [rbx+NTFS_REPLACE_RUNS],rdi
+        lea     rsi,[fs_ntfs_resize_pairs]
+        mov     ecx,NTFS_MAX_RECORD/8
+        rep     movsq
+        jmp     .checked
+.same_reference:
+        mov     rcx,[rcx+NTFS_REPLACE_NAME]
+        call    .same_name
+        jz      .checked              ; allow a case change on the selected name
+        mov     eax,FS_EALREADY       ; another link or DOS name of the same FILE
+        jmp     .out
+.checked:
+        xor     eax,eax
+        jmp     .out
 .missing:
+        test    byte [rsp+88],NTFS_UNLINK_TARGET
+        jnz     .checked
         mov     eax,FS_ENOENT
         jmp     .out
 .denied:
@@ -333,11 +459,37 @@ fs_ntfs_delete:
 .invalid:
         mov     eax,FS_EIO
 .out:
+        test    byte [rsp+88],NTFS_UNLINK_TARGET
+        jnz     .return
         mov     [rsp+32],eax
+        lea     rcx,[rsp+104]
+        call    fs_ntfs_finish_rename_growth
         call    fs_ntfs_discard_resize_indexes
         mov     eax,[rsp+32]
-        add     rsp,64
+.return:
+        add     rsp,NTFS_UNLINK_FRAME
         fs_leave
+        ret
+
+; Compare the selected on-disk name with a source attribute. The caller
+; still has the original source record, even after reading the target.
+.same_name:
+        test    rcx,rcx
+        jz      .different
+        movzx   eax,word [rcx+20]
+        add     rcx,rax
+        cmp     [rcx],r13
+        jne     .different
+        movzx   eax,byte [rcx+64]
+        cmp     eax,[fs_stream_name_length]
+        jne     .different
+        lea     rsi,[rcx+66]
+        lea     rdi,[fs_lfn_disk_units]
+        mov     ecx,eax
+        repe    cmpsw
+        ret
+.different:
+        or      eax,1
         ret
 
 .stage_attr:
@@ -446,9 +598,45 @@ fs_ntfs_delete:
         fs_leave
         ret
 
+; RCX FILE reference, RDX staged FILE, R8 optional cluster release plan.
+; An inactive record and its removed index entries precede bitmap release.
+fs_ntfs_commit_unlink_record:
+        fs_enter
+        mov     r12,rcx
+        mov     r13,rdx
+        mov     r14,r8
+        call    fs_ntfs_commit_record
+        test    eax,eax
+        jnz     .out
+        call    blk_flush
+        test    eax,eax
+        jnz     .out
+        cmp     word [r13+18],0
+        jne     .out
+        test    r14,r14
+        jz      .release_record
+        xor     ecx,ecx
+        mov     edx,NTFS_BITMAP_RELEASE
+        mov     r8,r14
+        call    fs_ntfs_apply_bitmap_plan
+        test    eax,eax
+        jnz     .out
+.release_record:
+        mov     rcx,r12
+        call    fs_ntfs_release_mft
+        test    eax,eax
+        jnz     .out
+        call    blk_flush
+.out:
+        fs_leave
+        ret
+
 ; RCX validated nonresident attribute, RDX end of staged pairs, R8 last LCN.
 ; Return the updated cursor and previous LCN for the next stream.
 fs_ntfs_append_retired_runs:
+        lea     r9,[fs_ntfs_resize_pairs]
+; R9 = beginning of the release plan inside the shared pairs buffer.
+fs_ntfs_append_retired_runs_at:
         fs_enter
         sub     rsp,32
         mov     rdi,rdx
@@ -458,6 +646,7 @@ fs_ntfs_append_retired_runs:
         movzx   eax,word [rcx+32]
         lea     rsi,[rcx+rax]
         mov     qword [rsp+32],0
+        mov     [rsp+40],r9
 .next:
         mov     rcx,rsi
         mov     rdx,r12
@@ -474,7 +663,7 @@ fs_ntfs_append_retired_runs:
         mov     r13,rdx
         mov     r14,r9
         lea     r15,[rdx+r9]
-        lea     rbp,[fs_ntfs_resize_pairs]
+        mov     rbp,[rsp+40]
         xor     r8d,r8d
 .overlap:
         cmp     rbp,rdi
@@ -493,7 +682,7 @@ fs_ntfs_append_retired_runs:
         mov     eax,FS_EIO
         jmp     .out
 .check_bitmap:
-        cmp     rdi,fs_ntfs_resize_pairs
+        cmp     rdi,[rsp+40]
         jne     .check_extent
         ; Validate that the volume bitmap can be written before unlinking.
         xor     ecx,ecx

@@ -6,6 +6,7 @@ from pathlib import Path
 import runpy
 import tempfile
 
+from fixture_manifest import fixture_manifest
 
 HERE = Path(__file__).resolve().parent
 HARDWARE = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -16,8 +17,85 @@ ROOT = HARDWARE['REPO']
 def check(work, bin_dir):
     code = 'drivers/block/ahci-hotplug.inc'
     state = 'drivers/block/ahci-state.inc'
+    ahci = 'drivers/block/ahci.inc'
+    model = (HERE / 'ahci-handoff-model.inc').read_text()
+
+    # Give both waits just one fallback iteration on IDENTIFY and force
+    # one busy sample. Only a calibrated deadline can reach the next poll.
+    def timed_wait(label, seconds, retry):
+        return (ahci, f'\n.{label}:\n', f'''
+        cmp     bl,0xec
+        jne     .{label}
+        mov     r8d,1
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        mov     rdx,r10
+        sub     rdx,rax
+        mov     rax,[ata_poll_hz]
+        imul    rax,rax,{seconds}
+        cmp     rdx,rax
+        ja      .error
+        shr     rax,1
+        cmp     rdx,rax
+        jbe     .error
+        jmp     .{retry}
+.{label}:
+''')
+
     fixture = HARDWARE['fixture_kernel'](work, bin_dir, [
-        (state, 'ahci_scan_failed:   db 0', 'ahci_fixture_reset: db 0\nahci_scan_failed:   db 0'),
+        timed_wait('idle', 1, 'busy'),
+        timed_wait('command_wait', 5, 'slot_busy'),
+        (ahci, '        ata_poll_continue .command_wait', '.slot_busy:\n        ata_poll_continue .command_wait'),
+        (ahci, '        movzx   esi, ax', '''        ; Leave a real ABAR assigned with MSE and bus mastering disabled.
+        movzx   edx,ax
+        and     edx,not 6
+        call    pci_cfg_write
+        call    pci_cfg_read
+        test    al,6
+        jnz     .scan
+        movzx   esi,ax'''),
+        (ahci, '        call    ahci_handoff\n', '''        lea     ecx,[rbx+4]
+        call    pci_cfg_read
+        and     eax,6
+        cmp     eax,2                  ; MMIO decoded, DMA still disabled
+        jne     .unmap
+        call    ahci_fixture_handoff
+        jc      .unmap
+        call    ahci_handoff
+'''),
+        (ahci, 'ahci_controller_tick:\n', model + '''\nahci_controller_tick:
+        lea     rax,[ahci_fixture_abar]
+        cmp     rdi,rax
+        je      ahci_fixture_tick
+ahci_real_tick:
+'''),
+        (state, 'ahci_scan_failed:   db 0', 'ahci_fixture_abar rb 64\nahci_fixture_reset: db 0\nahci_scan_failed:   db 0'),
+        (code, '        mov     [ata_legacy_index],ecx', '''        mov     [ata_legacy_index],ecx
+        ; Exercise a real QEMU task-file error before reading the partition.
+        ; Bypass the software range check for a single READ DMA beyond EOF.
+        mov     rcx,[ata_capacity]
+        mov     eax,0xc8
+        mov     r8d,1
+        xor     r9d,r9d
+        call    ahci_issue
+        cmp     eax,BLK_EIO
+        jne     .invalid
+        cmp     byte [r12+AHCI_DEVICE_LIVE],1
+        jne     .invalid
+        mov     r11,[r12+AHCI_DEVICE_PORT]
+        mov     eax,[r11+AHCI_CMD]
+        and     eax,0x11
+        cmp     eax,0x11
+        jne     .invalid
+        test    dword [r11+AHCI_IS],AHCI_BUSY_ERROR
+        jnz     .invalid
+        lea     rsi,[.recovered]
+        call    com1_puts
+        jmp     .ready
+.recovered db 'K64-AHCI-READ-ERROR-OK',13,10,0
+.ready:'''),
         (code, 'ahci_link_status:\n', '''ahci_link_status:
         mov     eax,r11d
         and     eax,0x7ff
@@ -84,7 +162,7 @@ def check(work, bin_dir):
 
     drives = (
         image('stuck', 'The incomplete link must not become a volume.', {}),
-        image('system', 'Boot disk reset OK', builder['load_manifest'](ROOT / 'user/desktop-manifest.json')),
+        image('system', 'Boot disk reset OK', fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')),
         image('second', 'Second signature OK', {}),
     )
     guest = work / 'guest'
@@ -94,7 +172,9 @@ def check(work, bin_dir):
     with HARDWARE['machine'](guest, fixture, serial=f'file:{serial}', drives=drives, devices=devices):
         HARDWARE['wait_frame'](guest, 'boot', lambda _: serial.exists()
                                and b'K64-FOUNDATION-OK' in serial.read_bytes())
+        assert b'K64-AHCI-HANDOFF-OK' in serial.read_bytes()
         assert b'K64-AHCI-DISK-OK' in serial.read_bytes()
+        assert serial.read_bytes().count(b'K64-AHCI-READ-ERROR-OK') >= 2
         wallpaper = (ROOT / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
         offset = 4 * (200 * 1024 + 13)
         HARDWARE['wait_frame'](guest, 'desktop', lambda frame:
@@ -118,7 +198,7 @@ def check(work, bin_dir):
         output('boot-disk-marker', 'Boot disk reset OK')
         command('cat /sd1/1/marker.txt')
         output('second-disk-marker', 'Second signature OK')
-    print('PASS: boot after COMRESET, one timed-out port, and a second disk with a lost signature')
+    print('PASS: PCI memory enable, BIOS handoff and HBA reset deadlines, calibrated idle and command waits, recovery after rejected READ DMA, boot after COMRESET, one timed-out port, and a second disk with a lost signature')
 
 
 if __name__ == '__main__':

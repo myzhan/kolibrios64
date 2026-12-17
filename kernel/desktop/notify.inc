@@ -12,8 +12,6 @@ NOTICE_TEXT = NOTICE_OPTIONS + NOTICE_REQ_TEXT
 NOTICE_TOP = 12
 NOTICE_RIGHT = DESKTOP_SCREEN_W - 12
 NOTICE_PITCH = 12
-NOTICE_GRID = (DESKTOP_SCREEN_H - 24 - NOTICE_TOP) / NOTICE_PITCH
-assert NOTICE_GRID <= 64
 
 ; Legacy single-line syscall, preserving its zero success result.
 desktop_notify_post:
@@ -222,58 +220,58 @@ desktop_notice_find:
 .out:
         ret
 
-; RCX = chosen slot, EDX = required grid rows. Build the mask of occupied
-; rows, excluding the card being replaced, then try its old location first.
+; RCX = chosen slot, EDX = required grid rows. Try the old position
+; first. Search intervals directly because a tall desktop has >64 rows.
 desktop_notice_place:
-        push    rbx
         mov     r10,rcx
         mov     r11d,edx
+        mov     eax,[desktop_work_bottom]
+        sub     eax,[desktop_work_top]
+        sub     eax,NOTICE_TOP
+        xor     edx,edx
+        mov     ecx,NOTICE_PITCH
+        div     ecx
+        mov     r9d,eax
+        xor     ecx,ecx
+        cmp     qword [r10+NOTICE_ID],0
+        je      .first
+        mov     ecx,1
+        mov     eax,[r10+NOTICE_ROW]
+        jmp     .candidate
+.first:
+        xor     ecx,ecx
+        xor     eax,eax
+.candidate:
+        lea     edx,[rax+r11]
+        cmp     edx,r9d
+        ja      .outside
         lea     r8,[desktop_notices]
-        xor     r9d,r9d
 .scan:
         cmp     r8,r10
         je      .next
         cmp     qword [r8+NOTICE_ID],0
         je      .next
-        mov     ecx,[r8+NOTICE_ROWS]
-        mov     eax,1
-        shl     rax,cl
-        dec     rax
-        mov     ecx,[r8+NOTICE_ROW]
-        shl     rax,cl
-        or      r9,rax
+        cmp     edx,[r8+NOTICE_ROW]
+        jbe     .next
+        mov     edx,[r8+NOTICE_ROW]
+        add     edx,[r8+NOTICE_ROWS]
+        cmp     eax,edx
+        jb      .overlap
+        lea     edx,[rax+r11]
 .next:
         add     r8,NOTICE_BYTES
         cmp     r8,desktop_notices+NOTICE_SLOTS*NOTICE_BYTES
         jb      .scan
-        mov     ecx,r11d
-        mov     eax,1
-        shl     rax,cl
-        lea     r8,[rax-1]
-        mov     ebx,NOTICE_GRID
-        sub     ebx,r11d
-        cmp     qword [r10+NOTICE_ID],0
-        je      .first
-        mov     ecx,[r10+NOTICE_ROW]
-        cmp     ecx,ebx
-        ja      .first
-        mov     rax,r8
-        shl     rax,cl
-        test    rax,r9
-        jz      .found
-.first:
-        xor     ecx,ecx
-.search:
-        test    r8,r9
-        jz      .found
-        shl     r8,1
-        inc     ecx
-        cmp     ecx,ebx
-        jbe     .search
-        mov     ecx,-1
-.found:
-        mov     eax,ecx
-        pop     rbx
+        ret
+.overlap:
+        test    ecx,ecx
+        jnz     .first
+        mov     eax,edx
+        jmp     .candidate
+.outside:
+        test    ecx,ecx
+        jnz     .first
+        mov     eax,-1
         ret
 
 desktop_notice_close:
@@ -315,6 +313,9 @@ desktop_notify_expire:
 
 ; ECX/EDX desktop x/y, R9D pointer edges. Return 1 to consume the press.
 desktop_notify_hit:
+        ; NOTICE_X stays in stock coordinates for cards posted before resize.
+        add     ecx,DESKTOP_SCREEN_W
+        sub     ecx,[video_logical_width]
         cmp     ecx,NOTICE_RIGHT
         jae     .miss
         cmp     edx,[desktop_work_bottom]
@@ -375,6 +376,8 @@ desktop_notify_draw:
         mov     r12d,[rbp+NOTICE_X]
         mov     r13d,NOTICE_RIGHT
         sub     r13d,r12d
+        sub     r12d,DESKTOP_SCREEN_W
+        add     r12d,[video_logical_width]
         mov     ecx,r12d
         mov     edx,ebx
         mov     r8d,r13d
@@ -426,7 +429,8 @@ desktop_notify_draw:
         test    byte [rbp+NOTICE_OPTIONS+NOTICE_REQ_FLAGS],NOTICE_PROGRESS
         jz      .skip
         lea     ebx,[rbx+r14-12]
-        mov     r13d,NOTICE_RIGHT-12
+        mov     r13d,[video_logical_width]
+        sub     r13d,24
         sub     r13d,r12d
         mov     ecx,r12d
         mov     edx,ebx

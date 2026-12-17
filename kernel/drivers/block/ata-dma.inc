@@ -196,7 +196,7 @@ ata_dma_command:
         mov     al,bl
         or      al,ATA_BM_ACTIVE
         out     dx,al
-        mov     ecx,2000000
+        ata_media_poll 10, 2000000
 .poll:
         mov     dx,[ata_dma_port]
         add     dx,ATA_BM_STATUS
@@ -213,8 +213,7 @@ ata_dma_command:
         test    al,0x21
         jnz     .error
 .pending:
-        pause
-        loop    .poll
+        ata_poll_continue .poll
         jmp     .error
 .completed:
         mov     dx,r12w

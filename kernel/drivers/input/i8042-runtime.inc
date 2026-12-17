@@ -11,6 +11,7 @@ INPUT_MOUSE_ID_EXPLORER = 4
 ; The xHCI driver calls this after ownership and before HID enumeration.
 ; The foundation also calls it when xHCI is absent or cannot start.
 input_ps2_probe_once:
+if ~ defined K64_NO_PS2
         cmp     byte [input_ps2_probed], 0
         jne     .done
         sub     rsp, 40
@@ -19,6 +20,7 @@ input_ps2_probe_once:
         mov     byte [input_ps2_probed], 1
         add     rsp, 40
 .done:
+end if
         ret
 
 input_ps2_probe:

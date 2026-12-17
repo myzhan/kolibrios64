@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Exercise direct and hub-attached USB disks, concurrent connections and persistent writes."""
+
+import argparse
+from pathlib import Path
+import runpy
+import tempfile
+import time
+
+
+USB = runpy.run_path(str(Path(__file__).with_name('check-usb-storage.py')))
+HW = USB['hardware']
+ROOT = HW['REPO']
+MARKER = 'FAT32 read through USB BOT'
+
+
+def shell_line(art, name, label):
+    expected = HW['glyph_line'](label, bytes.fromhex('e9edf2'), bytes.fromhex('10171f'))
+    HW['wait_frame'](art, name, lambda frame: any(
+        HW['crop'](frame, 204, 234 + 16 * row, len(label) * 8, 16) == expected
+        for row in range(17)))
+
+
+def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=False):
+    art.mkdir(parents=True, exist_ok=True)
+    marker = art / 'usbtest.txt'
+    marker.write_text(MARKER + '\n', encoding='ascii')
+    disk = art / 'original.raw'
+    disk.write_bytes(USB['builder']['build_image'](manifest={'/USBTEST.TXT': marker})[0])
+
+    replacement = art / 'replacement.raw'
+    marker.write_text('USB replacement medium\n', encoding='ascii')
+    replacement.write_bytes(USB['builder']['build_image'](manifest={'/USBTEST.TXT': marker})[0])
+
+    sibling = art / 'sibling.raw'
+    marker.write_text('USB second drive\n', encoding='ascii')
+    sibling.write_bytes(USB['builder']['build_image'](manifest={'/USBTEST.TXT': marker})[0])
+
+    if hub and hotplug:
+        backdisk = art / 'restored.raw'
+        marker.write_text('USB restored branch\n', encoding='ascii')
+        backdisk.write_bytes(USB['builder']['build_image'](manifest={'/USBTEST.TXT': marker})[0])
+
+    # Only the auxiliary disks sit on USB. Boot the existing desktop RAM
+    # disk, keeping the i8042 keyboard and pointer available independently.
+    desktop = ROOT / 'build/fs-v1/disk-desktop.img'
+    serial = art / 'serial.log'
+    controller = 'pci-ohci' if ohci else 'piix3-usb-uhci' if uhci else 'usb-ehci'
+    tag = b'K64-OHCI-BOT-OK' if ohci else b'K64-UHCI-BOT-OK' if uhci else b'K64-EHCI-BOT-OK'
+    hosts = (controller + ',id=host',)
+    peer = f'host.0,port={2 if uhci or ohci else 4}'
+    if pair:
+        # Both devices get address one on independent buses.
+        hosts += (controller + ',id=secondhost',)
+        peer = 'secondhost.0,port=1'
+    first = '1'
+    if hub:
+        hosts += ('usb-hub,id=outer,bus=host.0,port=1,ports=3,port-power=on',
+                  'usb-hub,id=inner,bus=host.0,port=1.2,ports=2,port-power=on')
+        first, peer = '1.1', 'host.0,port=1.2.1'
+    devices = (f'usb-storage,id=original,bus=host.0,port={first},drive=usbdata',
+               f'usb-storage,id=peer,bus={peer},drive=sibling')
+    if hub:
+        # A live keyboard on the outer branch must not count as a BOT disk.
+        devices += ('usb-kbd,bus=host.0,port=1.3,usb_version=1',)
+    drives = (f'if=none,id=usbdata,format=raw,readonly=on,file={disk}',
+              f'if=none,id=nextdisk,format=raw,file={replacement}',
+              f'if=none,id=sibling,format=raw,file={sibling}')
+    if hub and hotplug:
+        drives += (f'if=none,id=backdrive,format=raw,file={backdisk}',)
+    wallpaper = (ROOT / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    offset = (1024 * 200 + 10) * 4
+
+    def ready(frame):
+        return (serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes()
+                and HW['crop'](frame, 10, 200, 1, 1) == wallpaper[offset:offset + 3][::-1])
+
+    if hub and hotplug:
+        devices = hosts[1:] + devices
+        hosts = hosts[:1]
+    with HW['machine'](art, bin_dir, desktop, machine='pc,i8042=on',
+                       serial=f'file:{serial}', devices=hosts if hotplug else hosts+devices, drives=drives):
+        HW['wait_frame'](art, 'desktop', ready)
+        messages = serial.read_bytes().splitlines()
+        if b'K64-FS-OK' not in messages or (tag in messages) == hotplug:
+            raise ValueError(f'unexpected boot state in {serial}')
+
+        def change(command):
+            response = HW['monitor'](art, command)
+            if 'Error:' in response:
+                raise ValueError(response.split('Error:')[-1])
+
+        if hotplug:
+            # Make both connect changes visible in the same poll cycle.
+            change('stop')
+            try:
+                for dev in devices:
+                    change('device_add ' + dev)
+            finally:
+                change('cont')
+            time.sleep(1.8 if hub else 0.8)
+        USB['open_icon'](art, 854, 160)
+        shell_line(art, 'console', '0:/> ')
+        def command(text):
+            special = {' ': 'spc', '/': 'slash', '.': 'dot', '>': 'shift-dot'}
+            USB['keys'](art, *(special.get(c, c) for c in text), 'ret')
+
+        if pair or hub:
+            record = runpy.run_path(str(Path(__file__).with_name('check-driver-inventory.py')))['record']
+            command('lsmod')
+            host_name = 'UHCI' if uhci else 'OHCI' if ohci else 'EHCI'
+            shell_line(art, 'host-count', record('PCI '+host_name, 'USB', 2 if pair else 1))
+            shell_line(art, 'storage-count', record('USB mass storage BOT', 'Storage', 2))
+            if hub:
+                shell_line(art, 'hub-count', record('USB hub', 'USB', 2))
+                shell_line(art, 'key-count', record('USB HID keyboard', 'Input'))
+            command('clear')
+
+        command('cat /usbhd0/1/usbtest.txt')
+        shell_line(art, 'usb-read', MARKER)
+        command('cat /usbhd1/1/usbtest.txt')
+        shell_line(art, 'usb-peer', 'USB second drive')
+        command('echo independent > /usbhd1/1/peer.txt')
+        command('echo forbidden > /usbhd0/1/write.txt')
+        shell_line(art, 'usb-protected', 'Operation failed.')
+        for action in ('device_del original',
+                       f'device_add usb-storage,id=second,bus=host.0,port={first},drive=nextdisk'):
+            change(action)
+            time.sleep(1.2 if hub else 0.6)
+        command('cat /usbhd0/1/usbtest.txt')
+        shell_line(art, 'usb-replug', 'USB replacement medium')
+        command('cat /usbhd1/1/peer.txt')
+        shell_line(art, 'usb-survivor', 'independent')
+        command('echo persistent > /usbhd0/1/write.txt')
+        command('cat /usbhd0/1/write.txt')
+        shell_line(art, 'usb-written', 'persistent')
+        if hub and hotplug:
+            # Disconnect the intermediate hub while its disk is still
+            # present. Only the subtree should disappear, not its sibling.
+            command('clear')
+            change('device_del inner')
+            time.sleep(1)
+            command('echo stale > /usbhd1/1/absent.txt')
+            shell_line(art, 'hub-gone', 'Operation failed.')
+            command('cat /usbhd0/1/write.txt')
+            shell_line(art, 'hub-survivor', 'persistent')
+            change('device_add usb-hub,id=inner2,bus=host.0,port=1.2,ports=2,port-power=on')
+            change('device_add usb-storage,id=peer2,bus=host.0,port=1.2.1,drive=backdrive')
+            time.sleep(1.6)
+            command('cat /usbhd1/1/usbtest.txt')
+            shell_line(art, 'hub-back', 'USB restored branch')
+    fat = USB['volumes']['Fat32']
+    assert fat(replacement.read_bytes()).read('/WRITE.TXT') == b'persistent\n\r'
+    peer = fat(sibling.read_bytes())
+    assert peer.read('/PEER.TXT') == b'independent\n\r'
+    assert not {'WRITE.TXT', 'ABSENT.TXT'} & {entry.name for entry in peer.root()}
+    assert 'PEER.TXT' not in {entry.name for entry in fat(replacement.read_bytes()).root()}
+    assert 'WRITE.TXT' not in {entry.name for entry in fat(disk.read_bytes()).root()}
+    print(f'PASS: {controller} pair={pair} nested_hubs={hub} dual-port BOT isolation, read-only FAT32, replacement and persistent writes')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    parser.add_argument('--art-dir', type=Path)
+    parser.add_argument('--hotplug', action='store_true', help='connect both disks after desktop startup')
+    hosts = parser.add_mutually_exclusive_group()
+    hosts.add_argument('--ohci', action='store_true', help='use PCI OHCI ports 1 and 2')
+    hosts.add_argument('--ohci-pair', action='store_true', help='one disk per OHCI controller')
+    hosts.add_argument('--ehci-pair', action='store_true', help='one disk per EHCI controller')
+    hosts.add_argument('--uhci-pair', action='store_true', help='one disk per PIIX3 controller')
+    hosts.add_argument('--uhci', action='store_true', help='use PIIX3 full-speed ports 1 and 2')
+    parser.add_argument('--hub', action='store_true', help='two powered full-speed hubs in series')
+    args = parser.parse_args()
+    if args.hub and not (args.uhci or args.ohci):
+        parser.error('--hub requires --uhci or --ohci')
+    options = (args.bin_dir.resolve(), args.hotplug, args.uhci or args.uhci_pair,
+               args.ohci or args.ohci_pair, args.uhci_pair or args.ehci_pair or args.ohci_pair, args.hub)
+    if args.art_dir:
+        check(args.art_dir.resolve(), *options)
+    else:
+        with tempfile.TemporaryDirectory(prefix='k64-ehci.', dir='/tmp') as work:
+            check(Path(work), *options)

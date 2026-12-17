@@ -13,6 +13,7 @@ memset:
         mov     rax,r8
         ret
 
+if ~ defined JPEG_RAW_PLUGIN
 k64_image_resize:
         mov     rsi,rdi
         mov     edi,SYSTEM_HEAP_RESIZE
@@ -31,6 +32,8 @@ k64_image_read:
         mov     eax,SYS_READ
         syscall
         ret
+
+end if
 
 k64_jpeg_setjmp:
         mov     [rdi],rbx

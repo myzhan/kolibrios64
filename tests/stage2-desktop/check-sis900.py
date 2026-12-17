@@ -17,8 +17,15 @@ def check(bin_dir, revision, pci_id):
         work = Path(directory)
         disk = net['probe_disk'](work, 'NET_CARD_SIS900')
         driver = 'drivers/net/sis900.inc'
-        model = (HERE / 'nic-model-peer.inc').read_text() + (HERE / 'sis900-model.inc').read_text()
+        model = '\n'.join((HERE / name).read_text() for name in (
+            'nic-model-peer.inc', 'nic-linked-burst.inc', 'sis900-model.inc'))
         images = hardware['fixture_kernel'](work / 'fixture', bin_dir, [
+            # Exercise fallback on 7016 and inject at the MSI boundary
+            # on both SiS900 revisions. PCI routing is checked separately.
+            ('drivers/net/pci-irq.inc','        call    pci_msi_enable',
+             '        xor     eax,eax' if revision == '0x03' else
+             '        mov     [pci_msi_function],ebx\n        mov     eax,1'),
+            ('drivers/net/pci-irq.inc','        call    pci_intx_prepare','        xor     eax,eax'),
             ('drivers/net/ethernet.inc', f'cmp     eax,{pci_id}', 'cmp     eax,0x00051b36'),
             ('drivers/net/ethernet.inc', '''mov     r14d,NET_CARD_SIS900
         mov     r15d,0x401
@@ -71,6 +78,7 @@ sis_model_ee_header:  dd 0
 sis_model_link_until: dq 0
 sis_model_seeded:     db 0
 sis_model_error:      db 0
+sis_model_dma:        db 0
 sis_model_grant:      db 0'''),
             ('desktop/desktop.inc', '        call    net_pump',
              '        call    net_pump\n        call    sis_model_tick'),

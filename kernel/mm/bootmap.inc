@@ -121,12 +121,22 @@ mm_cpu_phys_bits:
 ; in
 ; rcx = type, rdx = attributes
 ; out
-; eax = 1 when conventional WB memory without a reserved attribute
+; eax = 1 for eligible WB memory without a reserved attribute
 ; destroys rax, r8
 mm_desc_is_eligible:
         xor     eax, eax
+if defined K64_RUNTIME
+        ; K64 enters on its own stack after ExitBootServices. UEFI table
+        ; "Memory Type Usage after ExitBootServices" releases boot code
+        ; and data. The loader owns its image, map and payload separately.
+        cmp     ecx, MM_EFI_BOOT_SERVICES_DATA
+        je      .attributes
+        cmp     ecx, MM_EFI_BOOT_SERVICES_CODE
+        je      .attributes
+end if
         cmp     ecx, MM_EFI_CONVENTIONAL_MEMORY
         jne     .done
+.attributes:
         mov     r8, MM_EFI_MEMORY_WB
         test    rdx, r8
         jz      .done
@@ -790,7 +800,7 @@ if defined K64_RUNTIME
         jmp     .invalid
 .mark_memory:
 end if
-        ; conventional WB memory becomes the allocatable set
+        ; eligible WB memory becomes the allocatable set
         mov     rbx, qword [mm_boot_state + MM_BOOT_STATE.memmap_phys]
         mov     rbp, qword [mm_boot_state + MM_BOOT_STATE.desc_count]
         mov     r12d, dword [mm_boot_state + MM_BOOT_STATE.desc_stride]

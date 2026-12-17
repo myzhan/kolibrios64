@@ -12,7 +12,7 @@ ISO_FILE_COMMON_FLAGS = 6fh     ; existence, directory, associated, record, rese
 ; and terminator have been seen. Prefer a valid Joliet supplementary tree.
 fs_iso_mount:
         fs_enter
-        sub     rsp,32
+        sub     rsp,48
         mov     [rsp+56],ecx
         mov     r12d,ecx
         add     r12,ISO_FIRST_DESCRIPTOR
@@ -96,11 +96,13 @@ fs_iso_mount:
         mov     r13d,[rsp+48]
         mov     [rsp+32],edx
         mov     [rsp+36],r8d
+        mov     [rsp+72],r12d
         jmp     .next
 .joliet:
         mov     r14d,[rsp+48]
         mov     [rsp+40],edx
         mov     [rsp+44],r8d
+        mov     [rsp+76],r12d
 .next:
         inc     r12d
         jmp     .descriptor
@@ -112,12 +114,14 @@ fs_iso_mount:
         xor     eax,eax
         mov     edx,[rsp+32]
         mov     r8d,[rsp+36]
+        mov     r11d,[rsp+72]
         cmp     r14d,r12d
         jbe     .geometry
         inc     eax
         mov     r13d,r14d
         mov     edx,[rsp+40]
         mov     r8d,[rsp+44]
+        mov     r11d,[rsp+76]
 .geometry:
         mov     r10d,eax
         xor     eax,eax
@@ -130,6 +134,7 @@ fs_iso_mount:
         mov     [fs_iso_joliet],r10d
         mov     [fs_root_cluster],rdx
         mov     [fs_iso_root_size],r8d
+        mov     [fs_iso_volume_desc],r11
         shl     r13,ISO_SHIFT-FS_SECTOR_SHIFT
         mov     [fs_total],r13
         mov     qword [fs_spc],ISO_BLOCK/FS_SECTOR_SIZE
@@ -139,7 +144,7 @@ fs_iso_mount:
 .invalid:
         mov     eax,FS_EIO
 .out:
-        add     rsp,32
+        add     rsp,48
         fs_leave
         ret
 
@@ -697,7 +702,13 @@ fs_iso_readdir:
 .long:
         cmp     r15d,FS_DIRENT_SIZE
         je      .emit
+        ; ISO records carry only a modification stamp. Keep the other
+        ; timestamps zero in the already cleared long directory entry.
         mov     eax,r15d
+        cmp     eax,UTF8_DIRENT_LONG_SIZE
+        jne     .capacity
+        mov     eax,UTF8_DIRENT_CREATED
+.capacity:
         sub     eax,UTF8_DIRENT_NAME
         cmp     [rsp+40],rax
         jae     .emit

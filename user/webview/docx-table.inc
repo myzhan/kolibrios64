@@ -25,11 +25,6 @@ docx_layout_table_tag:
         jne     .row
         cmp     byte [close_tag],0
         jne     layout_table_close
-        cmp     dword [table_depth],0
-        jne     layout_table_open
-        mov     dword [docx_grid_count],0
-        mov     byte [docx_grid_open],0
-        call    docx_reset_merges
         jmp     layout_table_open
 .row:
         cmp     r14d,T_ROW
@@ -43,8 +38,8 @@ docx_layout_table_tag:
         jmp     docx_open_cell
 
 docx_table_grid:
-        cmp     dword [table_depth],1
-        jne     .done
+        call    table_active
+        jnc     .done
         cmp     byte [close_tag],0
         sete    [docx_grid_open]
 .done:
@@ -53,8 +48,8 @@ docx_table_grid:
 docx_table_grid_column:
         cmp     byte [docx_grid_open],1
         jne     .done
-        cmp     dword [table_depth],1
-        jne     .done
+        call    table_active
+        jnc     .done
         cmp     byte [close_tag],0
         jne     .done
         mov     eax,[docx_grid_count]

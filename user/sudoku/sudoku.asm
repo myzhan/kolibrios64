@@ -22,7 +22,6 @@ PROC_RECEIVE = 7
 SYS_MUTATE = 11
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
-packed rd CLIENT_W*CLIENT_H
 board rb 81
 solution rb 81
 work_board rb 81

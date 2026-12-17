@@ -1,19 +1,18 @@
 ; Native KPack. Original LZMA v4.32 encoder and 7-Zip SDK decoder.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 include '../common/window.inc'
 include '../common/screen.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 virtual at 0x100600000
 frame rd 490*350
-dialog_pid rq 1
-dialog_arg rb 32
-dialog_path rb 128
+include '../common/dialog-storage.inc'
 align 16
 kp_bss = $
 end virtual
@@ -45,10 +44,8 @@ start:
 include '../common/native-calls.inc'
 include '../common/decimal.inc'
 include '../common/open-dialog.inc'
-pick_pending:
-        xor     eax,eax
-        cmp     qword [dialog_pid],0
-        setne   al
+picker_pid:
+        mov     rax,[dialog_pid]
         ret
 pick_result:
         call    poll_file_dialog

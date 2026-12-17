@@ -39,6 +39,8 @@ def main():
     parser.add_argument('--source', type=Path, default=ROOT.parent / 'kolibrios/contrib/media/'
                         'updf/mupdf-1.19.0-source/thirdparty/libjpeg')
     parser.add_argument('--clang', default='clang')
+    parser.add_argument('--raw-plugin', action='store_true',
+                        help='generate the zSea adapter and JPEG2RAW instead of the shared decoder')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         stage = Path(folder)
@@ -60,11 +62,28 @@ def main():
         (stage / 'string.h').write_text(
             '#include <stddef.h>\nvoid *memcpy(void *, const void *, size_t);\n'
             'void *memset(void *, int, size_t);\nchar *strncpy(char *, const char *, size_t);\n')
+        if args.raw_plugin:
+            plugin = PORT.parents[1] / 'cnv_jpeg'
+            shutil.copyfile(plugin / 'cnv_jpeg.c', stage / 'cnv_jpeg.c')
+            assembly = compile_c(stage / 'native.c', args.clang,
+                                 extra_flags=('-I.', '-I' + str(PORT.parent),
+                                              '-fvisibility=hidden', '-DJPEG_RAW_PLUGIN'))
+            code = native_code(assembly, 'raw')
+            if re.search(r'^\s*dq\s+[A-Za-z_]', code, re.M):
+                raise ValueError('JPEG plugin must remain position independent')
+            (plugin / 'cnv_jpeg.inc').write_text(code)
+            source = Path(shutil.copy(plugin / 'jpeg2raw.c', stage))
+            assembly = compile_c(source, args.clang, extra_flags=('-I' + str(PORT.parent),))
+            (plugin / 'jpeg2raw.inc').write_text(fasm_source(assembly, 'raw', 'tool_bss'))
+            return
         modules = []
         for unit in (*DECODER, 'native'):
             assembly = compile_c(stage / (unit + '.c'), args.clang,
                                  extra_flags=('-I.', '-I' + str(PORT.parent), '-fvisibility=hidden'))
-            modules.append(native_code(assembly, unit))
+            code = native_code(assembly, unit)
+            if unit == 'native':
+                code = 'if ~ defined JPEG_RAW_PLUGIN\n' + code + 'end if\n'
+            modules.append(code)
         (PORT / 'decoder.inc').write_text(''.join(modules))
 
 

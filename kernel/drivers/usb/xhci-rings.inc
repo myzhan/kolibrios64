@@ -244,7 +244,7 @@ xhci_wait_event:
 .stall:
         mov     ecx, r8d
         and     ecx, 0xffffff
-        mov     eax, USB_BOT_STALL
+        mov     eax, XHCI_TRANSFER_STALL
         jmp     .out
 .pause:
         pause

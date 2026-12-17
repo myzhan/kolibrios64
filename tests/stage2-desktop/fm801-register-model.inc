@@ -1,11 +1,69 @@
 ; Test-only model of the FM801 AC-link, period counter and DMA reads.
-fm801_model_codec_read:
-        cmp     word [fm801_model_regs + FM801_CODEC_COMMAND], 0xfc
-        jne     fm801_model_fail
+fm801_model_reset:
+        sub     rsp, 40
+        ; Missing primary codec. BUSY drops without returning valid data.
+        call    fm801_reset
+        cmp     eax, FS_EIO
+        jne     .failed
+        ; Standard VRA codec with DRA and another feature initially enabled.
+        mov     word [fm801_model_codec + 0x7c], 0x4144
+        mov     word [fm801_model_codec + 0x7e], 0x5361
+        mov     word [fm801_model_codec + 0x28], 1
+        mov     word [fm801_model_codec + 0x2a], 0x402
+        call    fm801_reset
+        test    eax, eax
+        jnz     .failed
+        cmp     word [fm801_model_codec + 0x2a], 0x401
+        jne     .failed
+        cmp     word [fm801_model_codec + 0x2c], 48000
+        jne     .failed
+        ; AD1819A must preserve serial configuration and use its own SR0.
+        mov     word [fm801_model_codec + 0x7e], 0x5303
+        mov     word [fm801_model_codec + 0x74], 0x42
+        mov     word [fm801_model_codec + 0x2c], 0
+        mov     word [fm801_model_codec + 0x02], 0xffff
+        mov     word [fm801_model_codec + 0x26], 0xffff
+        call    fm801_reset
+        add     rsp, 40
+        ret
+.failed:
+        add     rsp, 40
+        jmp     fm801_model_fail
+
+fm801_model_command:
         cmp     word [fm801_model_regs + FM801_CODEC_CONTROL], 0
         jne     fm801_model_fail
+        cmp     byte [fm801_model_pending], 0
+        jne     fm801_model_fail
+        mov     ecx, eax
+        and     ecx, 0x7e
+        test    ax, FM801_CODEC_READ
+        jnz     .read
+        mov     dx, [fm801_model_regs + FM801_CODEC_DATA]
+        mov     [fm801_model_codec + rcx], dx
+        ret
+.read:
+        cmp     word [fm801_model_codec + 0x7c], 0
+        je      fm801_model_done
+        mov     byte [fm801_model_pending], 3
+        or      word [fm801_model_regs + FM801_CODEC_COMMAND], FM801_CODEC_BUSY
+        ret
+
+fm801_model_poll:
+        cmp     byte [fm801_model_pending], 0
+        je      fm801_model_done
+        dec     byte [fm801_model_pending]
+        jz      .valid
+        cmp     byte [fm801_model_pending], 1
+        jne     fm801_model_done
+        and     word [fm801_model_regs + FM801_CODEC_COMMAND], not FM801_CODEC_BUSY
+        ret
+.valid:
+        movzx   ecx, word [fm801_model_regs + FM801_CODEC_COMMAND]
+        and     ecx, 0x7e
+        mov     dx, [fm801_model_codec + rcx]
+        mov     [fm801_model_regs + FM801_CODEC_DATA], dx
         mov     word [fm801_model_regs + FM801_CODEC_COMMAND], FM801_CODEC_VALID
-        mov     word [fm801_model_regs + FM801_CODEC_DATA], 0x4144
         ret
 
 fm801_model_start:
@@ -21,7 +79,17 @@ fm801_model_start:
         jne     fm801_model_fail
         cmp     word [fm801_model_regs + FM801_CODEC_COMMAND], 0x18
         jne     fm801_model_fail
-        cmp     word [fm801_model_regs + FM801_CODEC_DATA], 0
+        cmp     word [fm801_model_codec + 0x74], 0x4a
+        jne     fm801_model_fail
+        cmp     word [fm801_model_codec + 0x78], 48000
+        jne     fm801_model_fail
+        cmp     word [fm801_model_codec + 0x2c], 0
+        jne     fm801_model_fail
+        cmp     word [fm801_model_codec + 0x26], 0
+        jne     fm801_model_fail
+        cmp     word [fm801_model_codec + 0x02], 0
+        jne     fm801_model_fail
+        cmp     word [fm801_model_codec + 0x18], 0x0808
         jne     fm801_model_fail
         cmp     word [fm801_model_regs + FM801_PCM_VOLUME], 0
         jne     fm801_model_fail

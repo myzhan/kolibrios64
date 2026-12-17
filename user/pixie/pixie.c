@@ -1,5 +1,6 @@
 /* Folder playback and transport controls. AC97snd owns the decoder and PCM queue. */
 #include <stdint.h>
+#include "dirent.h"
 
 extern long native_call(long, long, long, long, long);
 extern long child_status(long pid);
@@ -27,13 +28,13 @@ extern void *memmove(void *, const void *, __SIZE_TYPE__);
 
 enum { WIDTH = 322, HEADER = 75, ROW = 15, ROWS = 22, FOOTER = 20, CAPACITY = 2000 };
 enum { COMPACT_WIDTH = 128, COMPACT_HEIGHT = 31, WIN_TITLE = 24, DESKTOP_W = 1024, WORK_Y = 740 };
-enum { PATH = 125, DIRENT_BYTES = 256, DIRENT_NAME = 32 };
+enum { PATH = 4096, NAME_BYTES = sizeof(((Dirent *)0)->name) };
 enum { SYS_OPEN = 4, SYS_READ, SYS_CLOSE, SYS_SEEK, SYS_STAT,
        SYS_PROCESS = 10, SYS_MUTATE, SYS_SYSTEM = 13, SYS_WAIT = 15 };
-enum { SPAWN_CHECKED = 26, TERMINATE = 2, MINIMIZE = 15, READDIR_UTF8 = 30, WINDOW_PLACE = 31,
+enum { SPAWN_CHECKED = 26, TERMINATE = 2, MINIMIZE = 15, READDIR_UTF8 = 105, HEAP_RESIZE = 57, WINDOW_PLACE = 31,
        WINDOW_TITLE = 35, WHEEL = 50, CLOSE_EVENTS = 72, PCM_VOLUME = 80 };
 enum { KEY_EVENT = 1, CLICK_EVENT = 2, WHEEL_EVENT = 8, CLOSE_EVENT = 16,
-       VOLUME_EVENT = 32, MESSAGE_EVENT = 64, CHILD_EVENT = 256 };
+       VOLUME_EVENT = 32, CHILD_EVENT = 256 };
 enum { BUSY = -12, NO_TRACK = -1, SHIFT = 3, CTRL = 4, DIR = 16 };
 enum { LIST = 0x313031, BORDER = 0x121212, TEXT = 0xadaead, BRIGHT = 0xeeeeee,
        ACTIVE = 0x17a2cc, ROW_SELECTED = 0x434343, SCROLLER = 0xbbbbbb };
@@ -42,7 +43,8 @@ enum { LIST = 0x313031, BORDER = 0x121212, TEXT = 0xadaead, BRIGHT = 0xeeeeee,
 
 static const char settings[] = "/SETTINGS/PIXIE.INI";
 static const char settings_prefix[] = "[Pixie]\nlast_folder=";
-static char directory[PATH], names[CAPACITY][PATH], remove_path[PATH];
+static char directory[PATH], remove_path[PATH];
+static char (*names)[NAME_BYTES];
 static uint16_t order[CAPACITY];
 static unsigned count, cursor, first;
 static int playing, queued, compact, repeat_track, shuffle, stop_requested, deleting, help, close_requested;
@@ -164,8 +166,13 @@ static int poll_player(void) {
         stop_requested = 0;
     } else if (queued < 0) return 0;
     if (queued >= 0 && (unsigned)queued < count) {
-        char argument[PATH + 3] = "-h ";
-        full_path(queued, argument + 3);
+        char argument[PATH + 3];
+        memcpy(argument, "-h ", 3);
+        if (full_path(queued, argument + 3) + 3 >= PATH) {
+            status = "Path too long for AC97snd";
+            queued = NO_TRACK;
+            return 1;
+        }
         player = OS(SYS_PROCESS, SPAWN_CHECKED, "/PROGRAMS/AC97SND.BIN", argument, 0);
         if (player > 0) {
             playing = queued;
@@ -240,7 +247,17 @@ static void load_settings(char folder[PATH]) {
     window_y[1] = load_number(content, got, "win_y_small", window_y[1]);
 }
 
-static void add_entry(const char *name, unsigned size) {
+static int add_entry(const char *name, unsigned size) {
+    // Keep a small directory cheap. The native heap retains its base on growth.
+    static unsigned slots;
+    if (count == slots) {
+        unsigned next = slots ? 2 * slots : 32;
+        if (next > CAPACITY) next = CAPACITY;
+        long base = OS(SYS_SYSTEM, HEAP_RESIZE, next * sizeof(*names), 0, 0);
+        if (base <= 0) return 0;
+        names = (char (*)[NAME_BYTES])base;
+        slots = next;
+    }
     unsigned at = count;
     while (at && compare(name, names[order[at - 1]]) < 0) {
         order[at] = order[at - 1];
@@ -248,6 +265,7 @@ static void add_entry(const char *name, unsigned size) {
     }
     memcpy(names[count], name, size + 1);
     order[at] = count++;
+    return 1;
 }
 
 static void load_folder(const char *path) {
@@ -258,6 +276,7 @@ static void load_folder(const char *path) {
     int is_folder = (info[1] & DIR) != 0;
     const char *leaf = is_folder ? 0 : basename(path);
     if (leaf && !supported(leaf)) { status = "Open an MP3, WAV or XM file"; return; }
+    if (leaf && length(leaf) >= NAME_BYTES) { status = "File name is too long"; return; }
     unsigned prefix = leaf ? (unsigned)(leaf - path) : size;
     if (!prefix) { status = "Use an absolute file path"; return; }
     char folder[PATH];
@@ -274,16 +293,23 @@ static void load_folder(const char *path) {
     folder_generation = generation;
     status = 0;
     memcpy(directory, folder, prefix + 1);
-    unsigned char entry[DIRENT_BYTES];
+    Dirent entry;
+    char alias[13];
     long result = 0;
-    if (leaf) add_entry(leaf, length(leaf));
-    while (count < CAPACITY && (result = OS(SYS_SYSTEM, READDIR_UTF8, fd, entry, sizeof(entry))) > 0) {
-        const char *name = (const char *)entry + DIRENT_NAME;
+    if (leaf && !add_entry(leaf, length(leaf))) {
+        OS(SYS_CLOSE, fd, 0, 0, 0);
+        status = "Out of memory";
+        place();
+        return;
+    }
+    while (count < CAPACITY && (result = OS(SYS_SYSTEM, READDIR_UTF8, fd, &entry, sizeof(entry))) > 0) {
+        const char *name = entry.name;
+        if (!*name) { alias_name(alias, entry.raw_name); name = alias; }
         unsigned n = length(name);
-        if ((entry[0] & DIR) || !supported(name) || prefix + n + (folder[prefix - 1] != '/') >= PATH)
+        if ((entry.attr & DIR) || !supported(name) || prefix + n + (folder[prefix - 1] != '/') >= PATH)
             continue;
         if (leaf && !compare(leaf, name)) memcpy(names[0], name, n + 1);
-        else add_entry(name, n);
+        else if (!add_entry(name, n)) { status = "Out of memory"; break; }
     }
     OS(SYS_CLOSE, fd, 0, 0, 0);
     if (result < 0) status = "Could not read every entry";
@@ -367,7 +393,7 @@ static void skin_piece(unsigned x, unsigned y, unsigned w, unsigned h, unsigned 
 
 static void draw_label(unsigned x, unsigned y, unsigned color, const char *text,
                        unsigned max_glyphs, int omit_extension) {
-    char label[PATH];
+    char label[4 * 48 + 1];
     const char *end = text + length(text);
     if (omit_extension) {
         for (const char *p = end; p != text;) if (*--p == '.') { end = p; break; }
@@ -528,7 +554,8 @@ static void click(unsigned point) {
 }
 
 int pixie_main(const char *argument) {
-    char path[PATH] = {0};
+    char path[PATH];
+    path[0] = 0;
     playing = queued = NO_TRACK;
     random_state = clock_ticks();
     load_settings(path);
@@ -551,7 +578,6 @@ int pixie_main(const char *argument) {
         if (poll_player() || chosen) draw();
         long picker = picker_process();
         unsigned mask = KEY_EVENT | CLICK_EVENT | WHEEL_EVENT | CLOSE_EVENT | VOLUME_EVENT;
-        if (picker) mask |= MESSAGE_EVENT;
         long watched = player ? player : picker;
         if (watched) mask |= CHILD_EVENT;
         long events = OS(SYS_WAIT, mask, player && picker ? 10 : -1, 0, watched);

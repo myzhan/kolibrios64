@@ -5,6 +5,21 @@ ASSOC_ACTION_Y = 256
 begin_association:
         lea     rsi, [target]
         call    association_resolve
+        ; Keep the configured viewer chain first. EXIF is an explicit
+        ; Open with choice only, not a fallback for failed launches.
+        mov     eax,dword [assoc_ext]
+        cmp     eax,'jpg'
+        je      .exif
+        cmp     eax,'jpe'
+        je      .exif
+        cmp     eax,'jpeg'
+        jne     .editors
+        cmp     byte [assoc_ext+4],0
+        jne     .editors
+.exif:
+        lea     rsi,[assoc_exif]
+        call    association_offer
+.editors:
         lea     rsi, [assoc_cedit]
         call    association_offer
         lea     rsi, [assoc_tinypad]
@@ -90,8 +105,10 @@ association_toggle:
 
 association_path_prompt:
         mov     byte [prompt_mode], EDIT_ASSOC_PATH
-        mov     dword [prompt_length], 0
-        mov     byte [prompt_line], 0
+        xor     edi,edi
+        xor     esi,esi
+        dialog_call od_edit_begin
+        mov     [prompt_length],eax
         ret
 
 association_add_path:
@@ -222,6 +239,7 @@ paint_association:
         assoc_label 24, 298, COLOR_MUTED, text_assoc_hint
         ret
 
+assoc_exif              db '/PROGRAMS/EXIF.BIN',0
 text_open_with          db 'Open with',0
 text_program_path      db 'Native program path',0
 text_assoc_hint        db 'UP/DOWN Select  SPACE Remember  F4 Program path  ENTER Open  ESC Cancel',0

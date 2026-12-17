@@ -9,10 +9,10 @@ extern void present(int, int);
 extern void draw_text(int, int, unsigned, const char *);
 extern void open_file_dialog(void);
 extern const char *picked_file(void);
-extern int picker_open(void);
+extern long picker_process(void);
 extern unsigned pixels[] __attribute__((visibility("hidden")));
 
-enum { WIDTH = 608, HEIGHT = 290, PATH_BYTES = 128, SCAN_BYTES = 4096 };
+enum { WIDTH = 608, HEIGHT = 290, PATH_BYTES = 4096, SCAN_BYTES = 4096 };
 enum { BACK = 0xf0f0f0, INK = 0x202020, HEADER = 0xdce0e7 };
 
 struct frame_info {
@@ -315,7 +315,8 @@ void mp3info_main(const char *file) {
     for (;;) {
         const char *chosen = picked_file();
         if (chosen) open_path(chosen);
-        long events = native_call(15, 3, picker_open() ? 5 : -1, 0, 0);
+        long picker = picker_process();
+        long events = native_call(15, picker ? 3 | 256 : 3, -1, 0, picker);
         if (events & 1) {
             unsigned key = key_event() >> 8;
             if (key == 1) return;

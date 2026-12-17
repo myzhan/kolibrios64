@@ -1332,60 +1332,143 @@ nsider_LBB19_8:
 Update:
         push rbp
         mov rbp, rsp
+        push r15
         push r14
+        push r13
+        push r12
         push rbx
+        sub rsp, 24
         xor eax, eax
-        lea rdx, [BufferDraw]
-        mov rcx, qword[surface]
+        lea rcx, [BufferDraw]
+        mov rbx, qword[surface]
         push 1
-        pop rsi
-        xor edi, edi
+        pop rdx
+        xor esi, esi
 nsider_LBB20_1:
         cmp rax, 600
         je nsider_LBB20_2
-        mov r8d, dword[OffsetY]
-        shl r8d, 10
-        mov r9d, dword[OffsetX]
-        add r9d, eax
-        add r9d, r8d
-        movsxd r8, r9d
-        lea r8, [rcx + 4*r8]
-        xor r9d, r9d
-nsider_LBB20_21:
-        cmp r9, 600
-        je nsider_LBB20_22
-        mov r10d, dword[rdx + 4*r9]
+        lea rdi, [rbx + 4*rax]
+        xor r8d, r8d
+nsider_LBB20_9:
+        cmp r8, 600
+        je nsider_LBB20_10
+        mov r9d, dword[rcx + 4*r8]
         cmp dword[DRAW_TECH], 0
-        je nsider_LBB20_25
-        cmp dword[r8], r10d
-        je nsider_LBB20_26
-nsider_LBB20_25:
-        mov dword[r8], r10d
-        mov edi, esi
-nsider_LBB20_26:
-        mov r10d, dword[GLOBAL_BACKGROUNDCOLOR]
-        mov dword[rdx + 4*r9], r10d
-        inc r9
-        add r8, 4096
-        jmp nsider_LBB20_21
-nsider_LBB20_22:
+        je nsider_LBB20_13
+        cmp dword[rdi], r9d
+        je nsider_LBB20_14
+nsider_LBB20_13:
+        mov dword[rdi], r9d
+        mov esi, edx
+nsider_LBB20_14:
+        mov r9d, dword[GLOBAL_BACKGROUNDCOLOR]
+        mov dword[rcx + 4*r8], r9d
+        inc r8
+        add rdi, 2400
+        jmp nsider_LBB20_9
+nsider_LBB20_10:
         inc rax
-        add rdx, 2400
+        add rcx, 2400
         jmp nsider_LBB20_1
 nsider_LBB20_2:
+        test esi, esi
+        je nsider_LBB20_24
+        add rbx, 1440000
+        xor r14d, r14d
+        mov r13d, 600
+        mov dword[rbp - 44], 0
+nsider_LBB20_4:
+        movsxd r15, dword[ScreenY]
+        cmp r14, r15
+        jge nsider_LBB20_22
+        mov eax, r15d
+        sub eax, r14d
+        push 32
+        pop rcx
+        cmp eax, ecx
+        cmovge eax, ecx
+        movsxd rdx, dword[ScreenX]
+        cdqe
+        mov qword[rbp - 56], rax
+        imul rdx, rax
+        shl rdx, 2
+        xor r12d, r12d
+        mov rdi, rbx
+        xor esi, esi
+        call memset
+        add r15d, dword[rbp - 44]
+        test r15d, r15d
+        cmovle r15d, r12d
+        cmp r15d, 32
+        push 32
+        pop rax
+        cmovge r15d, eax
+nsider_LBB20_6:
+        cmp r12d, r15d
+        je nsider_LBB20_7
+        lea eax, [r12 + r14]
+        sub eax, dword[OffsetY]
+        mov edi, dword[side]
+        cmp eax, edi
+        jae nsider_LBB20_21
+        mov ecx, dword[ScreenX]
+        imul ecx, r12d
+        movsxd r8, ecx
+        movsxd rcx, dword[OffsetX]
+        imul eax, eax, 600
+        cdq
+        idiv edi
+        imul eax, eax, 600
+        movsxd rsi, eax
+        shl rsi, 2
+        add rsi, qword[surface]
+        cmp edi, r13d
+        jne nsider_LBB20_17
+        lea rax, [rbx + 4*r8]
+        lea rdi, [rax + 4*rcx]
+        mov edx, 2400
+        call memcpy
+nsider_LBB20_21:
+        inc r12d
+        jmp nsider_LBB20_6
+nsider_LBB20_17:
         test edi, edi
-        je nsider_LBB20_6
+        mov eax, 0
+        cmovg eax, edi
+        shl r8, 2
+        lea r8, [r8 + 4*rcx]
+        add r8, rbx
+        imul r9, rax, 600
+        xor ecx, ecx
+nsider_LBB20_18:
+        cmp r9, rcx
+        je nsider_LBB20_21
+        mov eax, ecx
+        cdq
+        idiv edi
+        cdqe
+        mov eax, dword[rsi + 4*rax]
+        mov dword[r8], eax
+        add r8, 4
+        add rcx, 600
+        jmp nsider_LBB20_18
+nsider_LBB20_7:
         push 13
         pop rdi
         push 28
         pop rsi
         push 1
         pop rdx
-        mov r9d, 768
-        xor r8d, r8d
+        mov rcx, rbx
+        mov r8, r14
+        mov r9, qword[rbp - 56]
         call nsider_syscall
+        add r14, 32
+        add dword[rbp - 44], -32
         test rax, rax
-        js nsider_LBB20_5
+        jns nsider_LBB20_4
+        jmp nsider_LBB20_23
+nsider_LBB20_22:
         push 13
         pop rdi
         push 28
@@ -1397,64 +1480,68 @@ nsider_LBB20_2:
         xor r9d, r9d
         call nsider_syscall
         test rax, rax
-        jns nsider_LBB20_6
-nsider_LBB20_5:
+        jns nsider_LBB20_24
+nsider_LBB20_23:
         or dword[GAME_TYPE], -1
-nsider_LBB20_6:
+nsider_LBB20_24:
         lea rbx, [DataBase+8]
         mov eax, dword[Objects]
         xor r14d, r14d
-nsider_LBB20_7:
+nsider_LBB20_25:
         cdqe
         cmp r14, rax
-        jge nsider_LBB20_27
+        jge nsider_LBB20_38
         mov eax, dword[rbx - 8]
         cmp eax, 1
-        jne nsider_LBB20_10
+        jne nsider_LBB20_28
         mov edi, dword[rbx - 4]
         mov esi, dword[rbx]
         mov edx, dword[GLOBAL_BLOCKCOLOR]
         call DrawBlock
         mov eax, dword[rbx - 8]
-nsider_LBB20_10:
+nsider_LBB20_28:
         cmp eax, 2
-        jne nsider_LBB20_12
+        jne nsider_LBB20_30
         mov edi, dword[rbx - 4]
         mov esi, dword[rbx]
         mov edx, dword[GLOBAL_PITCOLOR]
         call DrawPit
         mov eax, dword[rbx - 8]
-nsider_LBB20_12:
+nsider_LBB20_30:
         cmp eax, 3
-        jne nsider_LBB20_14
+        jne nsider_LBB20_32
         mov edi, dword[rbx - 4]
         mov esi, dword[rbx]
         mov edx, dword[GLOBAL_BATUTCOLOR]
         call DrawBatut
         mov eax, dword[rbx - 8]
-nsider_LBB20_14:
+nsider_LBB20_32:
         cmp eax, 4
-        jne nsider_LBB20_16
+        jne nsider_LBB20_34
         mov edi, dword[rbx - 4]
         mov esi, dword[rbx]
         mov edx, dword[GLOBAL_FLAGCOLOR]
         call DrawFlag
-nsider_LBB20_16:
+nsider_LBB20_34:
         mov eax, dword[GLOBAL_SPEED]
         sub dword[rbx - 4], eax
         mov eax, dword[Objects]
         test eax, eax
-        jle nsider_LBB20_19
+        jle nsider_LBB20_37
         cmp dword[DataBase+4], 119
-        jg nsider_LBB20_19
+        jg nsider_LBB20_37
         mov dword[isRestart], 1
-nsider_LBB20_19:
+nsider_LBB20_37:
         inc r14
         add rbx, 12
-        jmp nsider_LBB20_7
-nsider_LBB20_27:
+        jmp nsider_LBB20_25
+nsider_LBB20_38:
+        add rsp, 24
         pop rbx
+        pop r12
+        pop r13
         pop r14
+        pop r15
         pop rbp
         jmp CleanDataBase
 Jump:
@@ -3753,34 +3840,44 @@ nsider_main:
         push r12
         push rbx
         push rax
+        call acquire_screen
+        test rax, rax
+        js nsider_LBB28_18
+        mov rsi, rax
+        movzx ecx, si
+        mov dword[ScreenX], ecx
+        shr rsi, 16
+        mov dword[ScreenY], esi
+        mov edi, 600
+        cmp esi, edi
+        cmovl edi, esi
+        mov dword[side], edi
+        mov eax, ecx
+        sub eax, edi
+        push 2
+        pop r8
+        cdq
+        idiv r8d
+        mov dword[OffsetX], eax
+        sub esi, edi
+        mov eax, esi
+        cdq
+        idiv r8d
+        mov dword[OffsetY], eax
+        shl ecx, 7
+        add ecx, 1440000
         push 13
         pop rdi
         push 57
         pop rsi
-        mov edx, 3145728
+        mov rdx, rcx
         xor ecx, ecx
         xor r8d, r8d
         xor r9d, r9d
         call nsider_syscall
         test rax, rax
         jle nsider_LBB28_18
-        mov rbx, rax
-        push 13
-        pop rdi
-        push 28
-        pop rsi
-        xor edx, edx
-        xor ecx, ecx
-        xor r8d, r8d
-        xor r9d, r9d
-        call nsider_syscall
-        test rax, rax
-        js nsider_LBB28_18
-        mov qword[surface], rbx
-        mov dword[ScreenX], 1024
-        mov dword[ScreenY], 768
-        mov dword[OffsetX], 212
-        mov dword[OffsetY], 84
+        mov qword[surface], rax
         push 15
         pop r15
         push 1
@@ -4361,8 +4458,8 @@ nsider_initial:
         db 1
         db 1
         db 13 dup 0
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         align 16
         _3 = nsider_rw + ($ - nsider_initial)
         db 1,1,1,1,1,1,1,1,1,1,1,1,1,0,0
@@ -4399,8 +4496,8 @@ nsider_initial:
         db 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1
         align 16
         _5 = nsider_rw + ($ - nsider_initial)
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         db 1
         db 1
         db 13 dup 0
@@ -4449,8 +4546,8 @@ nsider_initial:
         db 0,0,1,1,1,1,1,1,1,1,1,1,1,0,0
         align 16
         _7 = nsider_rw + ($ - nsider_initial)
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         db 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1
@@ -4506,8 +4603,8 @@ nsider_initial:
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
@@ -4590,8 +4687,8 @@ nsider_initial:
         db 1,1,1,1,1,1,1,1,1,1,1,1,1,0,0
         align 16
         _e = nsider_rw + ($ - nsider_initial)
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         db 1
         db 1
         db 13 dup 0
@@ -4621,12 +4718,12 @@ nsider_initial:
         db 1
         db 1
         db 13 dup 0
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         align 16
         _f = nsider_rw + ($ - nsider_initial)
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         db 1
         db 1
         db 13 dup 0
@@ -4695,8 +4792,8 @@ nsider_initial:
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 1,1,0,0,0,0,0,0,0,0,0,0,0,1,1
@@ -4796,8 +4893,8 @@ nsider_initial:
         db 1
         db 1
         db 13 dup 0
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         align 16
         _m = nsider_rw + ($ - nsider_initial)
         db 1,1,1,1,1,1,1,0,0,1,1,1,1,0,0
@@ -4941,8 +5038,8 @@ nsider_initial:
         db 1,1,1,1,1,1,1,1,1,1,1,1,1,0,0
         align 16
         _t = nsider_rw + ($ - nsider_initial)
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         db 0,0,0,0,0,0,0,1,1,0,0,0,0,0,0
         db 0,0,0,0,0,0,0,1,1,0,0,0,0,0,0
         db 0,0,0,0,0,0,0,1,1,0,0,0,0,0,0
@@ -5043,8 +5140,8 @@ nsider_initial:
         db 0,0,0,0,0,0,1,1,1,0,0,0,0,0,0
         align 16
         _z = nsider_rw + ($ - nsider_initial)
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         db 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1
         db 0,0,0,0,0,0,0,0,0,0,0,1,1,0,0
@@ -5070,8 +5167,8 @@ nsider_initial:
         db 1
         db 1
         db 13 dup 0
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         align 16
         _div = nsider_rw + ($ - nsider_initial)
         db 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1
@@ -5308,8 +5405,8 @@ nsider_initial:
         db 15 dup 0
         db 15 dup 0
         db 15 dup 0
-        db 15,1 dup 0
-        db 15,1 dup 0
+        db 15 dup 1
+        db 15 dup 1
         align 16
         AlphaGraphic = nsider_rw + ($ - nsider_initial)
         dq _0
@@ -5628,6 +5725,9 @@ USER_LEVEL2:
         align 16
 DataBase:
         rb 2160
+        align 4
+side:
+        rb 4
         align 8
 surface:
         rb 8

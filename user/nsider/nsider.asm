@@ -24,6 +24,7 @@ entry:
         xor edi,edi
         mov eax,SYS_EXIT
         syscall
+include '../common/fullscreen-c.inc'
 nsider_syscall:
         mov rax,rdi
         mov rdi,rsi

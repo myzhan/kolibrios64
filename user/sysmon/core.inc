@@ -38,139 +38,160 @@ sysmon_main:
         xor r8d, r8d
         call native_call
         call place
-        push 43
-        pop r12
-        lea r13, [visible]
-        lea r15, [rows]
+        mov r12d, 15790320
+        push 15
+        pop r13
         lea rbx, [previous]
 sysmon_LBB0_1:
         call clock_ticks
         mov r14, rax
         cmp rax, qword[cpu_at]
-        jb sysmon_LBB0_22
+        jb sysmon_LBB0_25
         mov esi, 704
-        mov rdi, r15
-        lea rdx, [rbp - 64]
+        lea rdi, [rows]
+        lea rdx, [rbp - 96]
         call monitor_snapshot
         cmp rax, 11
-        ja sysmon_LBB0_21
+        ja sysmon_LBB0_24
         mov rcx, rax
-        mov rdi, qword[rbp - 64]
-        mov rax, qword[rbp - 48]
-        sub rdi, qword[clock_before]
-        imul rdi, rax
-        xor esi, esi
-        cmp rax, qword[clock_before+16]
         mov dword[count], ecx
+        mov rdi, qword[rbp - 96]
+        sub rdi, qword[clock_before]
+        mov rax, qword[rbp - 80]
+        imul rdi, rax
+        cmp rax, qword[clock_before+16]
         mov r8d, 0
         cmove r8, rdi
         test rax, rax
         cmove r8, rax
+        mov r9, qword[rbp - 64]
+        test r9, r9
+        je sysmon_LBB0_5
+        mov rax, r9
+        sub rax, qword[rbp - 72]
+        push 100
+        pop rdx
+        mov esi, edx
+        cmp rax, r9
+        jb sysmon_LBB0_7
+        jmp sysmon_LBB0_9
+sysmon_LBB0_5:
         test r8, r8
-        je sysmon_LBB0_6
-        mov rax, qword[rbp - 56]
+        je sysmon_LBB0_8
+        mov rax, qword[rbp - 88]
         sub rax, qword[clock_before+8]
+        mov r9, rdi
         push 100
         pop rdx
         mov esi, edx
         cmp rax, r8
-        jae sysmon_LBB0_6
+        jae sysmon_LBB0_9
+sysmon_LBB0_7:
         imul rax, rax, 100
         xor edx, edx
-        div rdi
+        div r9
         mov rsi, rax
-sysmon_LBB0_6:
+        jmp sysmon_LBB0_9
+sysmon_LBB0_8:
+        xor esi, esi
+sysmon_LBB0_9:
         mov dword[graph_load], esi
         mov eax, dword[history_slot]
         lea edx, [rax + 1]
         mov dword[history_slot], edx
         xor edx, edx
-        div r12d
+        push 43
+        pop r9
+        div r9d
         lea rax, [history_samples]
         mov byte[rdx + rax], sil
         mov esi, dword[old_count]
         shl rsi, 6
         add rsi, 64
         xor r9d, r9d
-sysmon_LBB0_7:
+sysmon_LBB0_10:
         cmp r9, rcx
-        je sysmon_LBB0_17
+        je sysmon_LBB0_20
         lea rax, [usage]
         mov byte[r9 + rax], 0
         mov rax, r9
         shl rax, 6
-        add rax, r15
+        lea rdx, [rows]
+        add rax, rdx
         xor r10d, r10d
-sysmon_LBB0_9:
+sysmon_LBB0_12:
         lea rdx, [r10 + 64]
         cmp rsi, rdx
-        je sysmon_LBB0_16
+        je sysmon_LBB0_19
         mov r11, qword[rax]
         cmp r11, qword[r10 + rbx]
         mov r10, rdx
-        jne sysmon_LBB0_9
+        jne sysmon_LBB0_12
         test r8, r8
-        je sysmon_LBB0_14
+        je sysmon_LBB0_17
         mov r10, qword[rax + 56]
         sub r10, qword[rdx + rbx - 8]
         mov al, 100
         cmp r10, r8
-        jae sysmon_LBB0_15
+        jae sysmon_LBB0_18
         imul rax, r10, 100
         xor edx, edx
         div rdi
-        jmp sysmon_LBB0_15
-sysmon_LBB0_14:
+        jmp sysmon_LBB0_18
+sysmon_LBB0_17:
         xor eax, eax
-sysmon_LBB0_15:
+sysmon_LBB0_18:
         lea rdx, [usage]
         mov byte[r9 + rdx], al
-sysmon_LBB0_16:
+sysmon_LBB0_19:
         inc r9
-        jmp sysmon_LBB0_7
-sysmon_LBB0_17:
+        jmp sysmon_LBB0_10
+sysmon_LBB0_20:
         mov rax, rcx
         xor edx, edx
-sysmon_LBB0_18:
+sysmon_LBB0_21:
         sub rax, 1
-        jb sysmon_LBB0_20
-        movaps xmm0, dqword[rdx + r15]
-        movaps xmm1, dqword[rdx + r15 + 16]
-        movaps xmm2, dqword[rdx + r15 + 32]
-        movaps xmm3, dqword[rdx + r15 + 48]
+        jb sysmon_LBB0_23
+        lea rsi, [rows]
+        movaps xmm0, dqword[rdx + rsi]
+        movaps xmm1, dqword[rdx + rsi + 16]
+        movaps xmm2, dqword[rdx + rsi + 32]
+        movaps xmm3, dqword[rdx + rsi + 48]
         movaps dqword[rdx + rbx + 48], xmm3
         movaps dqword[rdx + rbx + 32], xmm2
         movaps dqword[rdx + rbx + 16], xmm1
         movaps dqword[rdx + rbx], xmm0
         add rdx, 64
-        jmp sysmon_LBB0_18
-sysmon_LBB0_20:
+        jmp sysmon_LBB0_21
+sysmon_LBB0_23:
         mov dword[old_count], ecx
-        movups xmm0, dqword[rbp - 64]
+        movups xmm0, dqword[rbp - 96]
+        movups xmm1, dqword[rbp - 80]
         movups dqword[clock_before], xmm0
-        mov rax, qword[rbp - 48]
-        mov qword[clock_before+16], rax
+        movups dqword[clock_before+16], xmm1
+        mov rax, qword[rbp - 64]
+        mov qword[clock_before+32], rax
         call filter
-sysmon_LBB0_21:
+sysmon_LBB0_24:
         lea rax, [r14 + 50]
         mov qword[cpu_at], rax
-sysmon_LBB0_22:
+sysmon_LBB0_25:
         cmp r14, qword[refresh_at]
-        jb sysmon_LBB0_24
+        jb sysmon_LBB0_27
         call sample_disks
         lea rax, [r14 + 50]
         add r14, 12
         cmp byte[pending_disk], 0
         cmove r14, rax
         mov qword[refresh_at], r14
-sysmon_LBB0_24:
+sysmon_LBB0_27:
         cmp dword[sensors], 0
         mov edx, 700
         mov eax, 320
         cmove edx, eax
         xor edi, edi
         xor esi, esi
-        mov dword[rbp - 72], edx
+        mov dword[rbp - 44], edx
         mov ecx, 460
         mov r8d, 15790320
         call box
@@ -198,8 +219,7 @@ sysmon_LBB0_24:
         mov esi, ebx
         mov edx, 1184274
         call draw_text
-        push 15
-        pop rdi
+        mov edi, r13d
         push 42
         pop rsi
         mov edx, 290
@@ -208,25 +228,27 @@ sysmon_LBB0_24:
         call box
         push 16
         pop rdi
-        mov esi, r12d
+        push 43
+        pop rsi
         mov edx, 288
         mov ecx, 359
         mov r8d, 16777215
         call box
         xor ebx, ebx
-sysmon_LBB0_25:
+sysmon_LBB0_28:
         mov eax, dword[visible_count]
         cmp rbx, rax
-        jae sysmon_LBB0_31
-        movzx r12d, byte[rbx + r13]
-        shl r12d, 6
-        add r12, r15
+        jae sysmon_LBB0_34
+        lea rax, [visible]
+        movzx r15d, byte[rbx + rax]
+        shl r15d, 6
+        lea rax, [rows]
+        add r15, rax
         imul r14d, ebx, 25
         lea esi, [r14 + 44]
         test bl, 1
         mov r8d, 16777215
-        mov eax, 15790320
-        cmove r8d, eax
+        cmove r8d, r12d
         mov eax, dword[selected]
         cmp rbx, rax
         mov eax, 6802667
@@ -238,37 +260,38 @@ sysmon_LBB0_25:
         pop rcx
         call box
         xor eax, eax
-sysmon_LBB0_27:
-        cmp rax, 15
-        je sysmon_LBB0_30
-        mov cl, byte[r12 + rax + 8]
-        test cl, cl
-        je sysmon_LBB0_30
-        mov byte[rbp + rax - 64], cl
-        inc rax
-        jmp sysmon_LBB0_27
 sysmon_LBB0_30:
-        mov byte[rbp + rax - 64], 0
+        cmp rax, 15
+        je sysmon_LBB0_33
+        mov cl, byte[r15 + rax + 8]
+        test cl, cl
+        je sysmon_LBB0_33
+        mov byte[rbp + rax - 96], cl
+        inc rax
+        jmp sysmon_LBB0_30
+sysmon_LBB0_33:
+        mov byte[rbp + rax - 96], 0
         add r14d, 48
         push 20
         pop rdi
         mov esi, r14d
         mov edx, 1184274
-        lea rcx, [rbp - 64]
+        lea rcx, [rbp - 96]
         call draw_text
-        mov rsi, qword[r12 + 48]
-        lea r12, [text]
-        mov rdi, r12
+        mov rsi, qword[r15 + 48]
+        lea r15, [text]
+        mov rdi, r15
         call number
         mov edi, 145
         mov esi, r14d
         mov edx, 1184274
-        mov rcx, r12
+        mov rcx, r15
         call draw_text
-        movzx eax, byte[rbx + r13]
+        lea rax, [visible]
+        movzx eax, byte[rbx + rax]
         lea rcx, [usage]
         movzx esi, byte[rax + rcx]
-        mov rdi, r12
+        mov rdi, r15
         call number
         mov rdi, rax
         lea rsi, [sysmon_L_str_6]
@@ -276,13 +299,12 @@ sysmon_LBB0_30:
         mov edi, 222
         mov esi, r14d
         mov edx, 1184274
-        mov rcx, r12
+        mov rcx, r15
         call draw_text
         inc rbx
-        jmp sysmon_LBB0_25
-sysmon_LBB0_31:
-        push 15
-        pop rdi
+        jmp sysmon_LBB0_28
+sysmon_LBB0_34:
+        mov edi, r13d
         mov esi, 416
         push 105
         pop rdx
@@ -325,7 +347,7 @@ sysmon_LBB0_31:
         lea rcx, [sysmon_L_str_10]
         call draw_text
         cmp dword[sensors], 0
-        je sysmon_LBB0_43
+        je sysmon_LBB0_46
         lea rbx, [text]
         mov rdi, rbx
         lea rsi, [sysmon_L_str_14]
@@ -357,27 +379,28 @@ sysmon_LBB0_31:
         call box
         mov ebx, dword[history_slot]
         push 43
-        pop r12
-sysmon_LBB0_33:
+        pop r15
+        lea r12, [history_samples]
+        push 7
+        pop r13
+sysmon_LBB0_36:
         mov eax, ebx
         xor edx, edx
-        div r12d
+        div r15d
         cmp r14d, 666
-        je sysmon_LBB0_35
+        je sysmon_LBB0_38
         mov eax, edx
-        lea rcx, [history_samples]
-        movzx ecx, byte[rax + rcx]
+        movzx ecx, byte[rax + r12]
         mov esi, 150
         sub esi, ecx
         mov edi, r14d
-        push 7
-        pop rdx
+        mov edx, r13d
         mov r8d, 14655803
         call box
         add r14d, 8
         inc ebx
-        jmp sysmon_LBB0_33
-sysmon_LBB0_35:
+        jmp sysmon_LBB0_36
+sysmon_LBB0_38:
         lea rdi, [sysmon_L_str_16]
         lea rsi, [memory]
         mov edx, 170
@@ -387,48 +410,56 @@ sysmon_LBB0_35:
         mov edx, 231
         call meter
         xor eax, eax
+        mov r13d, 4294967291
         lea r14, [disks+16]
         push 1
-        pop rbx
-        xor ecx, ecx
-sysmon_LBB0_36:
-        cmp rbx, 10
-        ja sysmon_LBB0_43
-        cmp ecx, 2
-        ja sysmon_LBB0_43
-        mov r12, r15
-        mov r15, r13
+        pop r12
+        xor ebx, ebx
+sysmon_LBB0_39:
+        cmp r12, 15
+        ja sysmon_LBB0_46
+        cmp ebx, 2
+        ja sysmon_LBB0_46
         cmp qword[r14], 0
-        je sysmon_LBB0_41
-        lea r13d, [rax + 1]
+        je sysmon_LBB0_44
+        lea r15d, [rax + 1]
         cmp eax, dword[disk_scroll]
-        jb sysmon_LBB0_42
-        mov dword[rbp - 61], 2112048
-        mov dword[rbp - 64], 810569044
-        lea eax, [rbx + 47]
-        mov byte[rbp - 61], al
-        imul edx, ecx, 49
-        inc ecx
-        mov dword[rbp - 80], ecx
+        jb sysmon_LBB0_45
+        cmp r12, 6
+        lea rsi, [sysmon_L_str_19]
+        lea rax, [sysmon_L_str_18]
+        cmovb rsi, rax
+        mov dword[rbp - 56], ebx
+        mov rbx, r13
+        cmovb rbx, r12
+        lea rdi, [rbp - 96]
+        call append
+        mov esi, ebx
+        mov ebx, dword[rbp - 56]
+        mov rdi, rax
+        call number
+        mov rdi, rax
+        lea rsi, [sysmon_L_str_20]
+        call append
+        imul edx, ebx, 49
+        inc ebx
         add edx, 290
-        lea rdi, [rbp - 64]
+        lea rdi, [rbp - 96]
         mov rsi, r14
         call meter
-        mov ecx, dword[rbp - 80]
-        jmp sysmon_LBB0_42
-sysmon_LBB0_41:
-        mov r13d, eax
-sysmon_LBB0_42:
-        inc rbx
+        jmp sysmon_LBB0_45
+sysmon_LBB0_44:
+        mov r15d, eax
+sysmon_LBB0_45:
+        inc r12
+        inc r13
         add r14, 16
-        mov eax, r13d
-        mov r13, r15
-        mov r15, r12
-        jmp sysmon_LBB0_36
-sysmon_LBB0_43:
+        mov eax, r15d
+        jmp sysmon_LBB0_39
+sysmon_LBB0_46:
         mov rbx, qword[confirm_pid]
         test rbx, rbx
-        je sysmon_LBB0_45
+        je sysmon_LBB0_48
         push 25
         pop rdi
         mov esi, 316
@@ -458,24 +489,23 @@ sysmon_LBB0_43:
         mov esi, 349
         mov edx, 11942471
         lea rcx, [sysmon_L_str_13]
-        jmp sysmon_LBB0_47
-sysmon_LBB0_45:
+        jmp sysmon_LBB0_50
+sysmon_LBB0_48:
         mov rcx, qword[notice]
         test rcx, rcx
-        je sysmon_LBB0_48
+        je sysmon_LBB0_51
         push 18
         pop rdi
         mov esi, 383
         mov edx, 1184274
-sysmon_LBB0_47:
+sysmon_LBB0_50:
         call draw_text
-sysmon_LBB0_48:
+sysmon_LBB0_51:
         cmp dword[sensors], 0
-        push 43
-        pop r12
-        je sysmon_LBB0_62
-sysmon_LBB0_49:
-        mov edi, dword[rbp - 72]
+        mov r12d, 15790320
+        je sysmon_LBB0_65
+sysmon_LBB0_52:
+        mov edi, dword[rbp - 44]
         mov esi, 460
         call present
         mov rax, qword[refresh_at]
@@ -498,171 +528,168 @@ sysmon_LBB0_49:
         mov r14, rax
         mov rax, -9223372036854775792
         test r14, rax
-        jne sysmon_LBB0_92
+        jne sysmon_LBB0_95
         test r14b, 1
-        je sysmon_LBB0_52
+        je sysmon_LBB0_55
         call key_event
         shr rax, 8
         mov edi, eax
         call key
         test eax, eax
-        je sysmon_LBB0_92
-sysmon_LBB0_52:
+        je sysmon_LBB0_95
+sysmon_LBB0_55:
         test r14b, 6
-        je sysmon_LBB0_78
-        lea rdi, [rbp - 64]
+        je sysmon_LBB0_81
+        lea rdi, [rbp - 96]
         call monitor_pointer
         cmp qword[confirm_pid], 0
-        jne sysmon_LBB0_77
-        mov r8d, eax
-        mov ebx, dword[rbp - 64]
-        movzx esi, bx
+        jne sysmon_LBB0_80
+        mov edi, eax
+        mov r12d, dword[rbp - 96]
+        movzx ebx, r12w
         cmp dword[sensors], 0
         mov eax, 700
         mov ecx, 320
         cmove eax, ecx
-        cmp esi, eax
-        jae sysmon_LBB0_77
-        mov edi, ebx
-        shr edi, 16
-        test r8b, 6
+        cmp ebx, eax
+        jae sysmon_LBB0_80
+        mov esi, r12d
+        shr esi, 16
+        test dil, 6
         setne al
-        lea r9d, [rsi - 16]
-        cmp r9d, 288
+        lea r15d, [rbx - 16]
+        cmp r15d, 288
         setb cl
-        lea r12d, [rbx - 2883584]
-        cmp r12d, 23527424
+        lea r13d, [r12 - 2883584]
+        cmp r13d, 23527424
         setb dl
         and dl, al
         and dl, cl
         cmp dl, 1
-        jne sysmon_LBB0_58
-        lea eax, [rdi - 44]
+        jne sysmon_LBB0_61
+        lea eax, [rsi - 44]
         xor edx, edx
         push 25
         pop rcx
         div ecx
         cmp eax, dword[visible_count]
-        jae sysmon_LBB0_58
-        mov qword[rbp - 72], rdi
+        jae sysmon_LBB0_61
+        mov dword[rbp - 44], edi
         mov edi, eax
-        mov qword[rbp - 80], rsi
-        mov dword[rbp - 88], r8d
-        mov dword[rbp - 84], r9d
+        mov qword[rbp - 56], rsi
         call select_row
         call show_info
-        mov r9d, dword[rbp - 84]
-        mov r8d, dword[rbp - 88]
-        mov rdi, qword[rbp - 72]
-        mov rsi, qword[rbp - 80]
-sysmon_LBB0_58:
-        test r8b, 1
-        je sysmon_LBB0_77
-        lea eax, [rsi - 284]
+        mov edi, dword[rbp - 44]
+        mov rsi, qword[rbp - 56]
+sysmon_LBB0_61:
+        test dil, 1
+        je sysmon_LBB0_80
+        lea eax, [rbx - 284]
         cmp eax, 24
         setb al
-        lea ecx, [rbx - 524288]
+        lea ecx, [r12 - 524288]
         cmp ecx, 1572864
         setb cl
         and cl, al
         cmp cl, 1
-        jne sysmon_LBB0_68
+        jne sysmon_LBB0_71
         push 57
-sysmon_LBB0_61:
+sysmon_LBB0_64:
         pop rdi
         call key
-        jmp sysmon_LBB0_77
-sysmon_LBB0_62:
+        jmp sysmon_LBB0_80
+sysmon_LBB0_65:
         lea rax, [pixels+2800]
         lea rcx, [pixels+1280]
         push 1
         pop rdx
-sysmon_LBB0_63:
+sysmon_LBB0_66:
         cmp rdx, 460
-        je sysmon_LBB0_49
+        je sysmon_LBB0_52
         xor esi, esi
-sysmon_LBB0_65:
+sysmon_LBB0_68:
         cmp rsi, 320
-        je sysmon_LBB0_67
+        je sysmon_LBB0_70
         mov edi, dword[rax + 4*rsi]
         mov dword[rcx + 4*rsi], edi
         inc rsi
-        jmp sysmon_LBB0_65
-sysmon_LBB0_67:
+        jmp sysmon_LBB0_68
+sysmon_LBB0_70:
         inc rdx
         add rcx, 1280
         add rax, 2800
-        jmp sysmon_LBB0_63
-sysmon_LBB0_68:
-        cmp r12d, 23527424
+        jmp sysmon_LBB0_66
+sysmon_LBB0_71:
+        cmp r13d, 23527424
         setb al
-        cmp r9d, 288
+        cmp r15d, 288
         setb cl
         and cl, al
         cmp cl, 1
-        jne sysmon_LBB0_70
-        add edi, -44
-        mov eax, edi
+        jne sysmon_LBB0_73
+        add esi, -44
+        mov eax, esi
         xor edx, edx
         push 25
         pop rcx
         div ecx
         mov edi, eax
         call select_row
-        jmp sysmon_LBB0_77
-sysmon_LBB0_70:
-        add ebx, -27262976
-        cmp ebx, 1835007
-        ja sysmon_LBB0_77
-        lea eax, [rsi - 15]
-        cmp eax, 104
-        ja sysmon_LBB0_73
-        push 15
-        jmp sysmon_LBB0_61
+        jmp sysmon_LBB0_80
 sysmon_LBB0_73:
-        lea eax, [rsi - 132]
+        add r12d, -27262976
+        cmp r12d, 1835007
+        ja sysmon_LBB0_80
+        lea eax, [rbx - 15]
+        cmp eax, 104
+        ja sysmon_LBB0_76
+        push 15
+        jmp sysmon_LBB0_64
+sysmon_LBB0_76:
+        lea eax, [rbx - 132]
         cmp eax, 53
-        ja sysmon_LBB0_75
+        ja sysmon_LBB0_78
         call show_info
-        jmp sysmon_LBB0_77
-sysmon_LBB0_75:
-        add esi, -194
-        cmp esi, 109
-        ja sysmon_LBB0_77
-        call request_stop
-sysmon_LBB0_77:
-        push 43
-        pop r12
+        jmp sysmon_LBB0_80
 sysmon_LBB0_78:
+        add ebx, -194
+        cmp ebx, 109
+        ja sysmon_LBB0_80
+        call request_stop
+sysmon_LBB0_80:
+        mov r12d, 15790320
+sysmon_LBB0_81:
         test r14b, 8
+        push 15
+        pop r13
         lea rbx, [previous]
         je sysmon_LBB0_1
-        and dword[rbp - 64], 0
-        lea rdi, [rbp - 64]
+        and dword[rbp - 96], 0
+        lea rdi, [rbp - 96]
         call monitor_wheel
         test rax, rax
         je sysmon_LBB0_1
         cmp qword[confirm_pid], 0
         jne sysmon_LBB0_1
         cmp dword[sensors], 0
-        je sysmon_LBB0_86
-        mov ecx, dword[rbp - 64]
+        je sysmon_LBB0_89
+        mov ecx, dword[rbp - 96]
         mov edx, 65534
         and ecx, edx
         cmp ecx, 322
-        jb sysmon_LBB0_86
+        jb sysmon_LBB0_89
         xor ecx, ecx
         push 16
         pop rdx
         lea rsi, [disks]
-sysmon_LBB0_84:
-        cmp rdx, 176
-        je sysmon_LBB0_88
+sysmon_LBB0_87:
+        cmp rdx, 256
+        je sysmon_LBB0_91
         cmp qword[rdx + rsi], 1
         sbb ecx, -1
         add rdx, 16
-        jmp sysmon_LBB0_84
-sysmon_LBB0_86:
+        jmp sysmon_LBB0_87
+sysmon_LBB0_89:
         mov ecx, dword[visible_count]
         test rcx, rcx
         je sysmon_LBB0_1
@@ -677,22 +704,22 @@ sysmon_LBB0_86:
         cmovs edi, eax
         call select_row
         jmp sysmon_LBB0_1
-sysmon_LBB0_88:
+sysmon_LBB0_91:
         mov edx, dword[disk_scroll]
         sub rdx, rax
-        js sysmon_LBB0_90
+        js sysmon_LBB0_93
         sub ecx, 3
         mov eax, 0
         cmovb ecx, eax
         cmp rdx, rcx
         cmovb rcx, rdx
-        jmp sysmon_LBB0_91
-sysmon_LBB0_90:
+        jmp sysmon_LBB0_94
+sysmon_LBB0_93:
         xor ecx, ecx
-sysmon_LBB0_91:
+sysmon_LBB0_94:
         mov dword[disk_scroll], ecx
         jmp sysmon_LBB0_1
-sysmon_LBB0_92:
+sysmon_LBB0_95:
         push 1
         pop rdi
         call settings
@@ -824,17 +851,17 @@ place:
 sample_disks:
         mov byte[pending_disk], 0
         cmp dword[sensors], 0
-        je sysmon_LBB3_11
+        je sysmon_LBB3_12
         push rbp
         mov rbp, rsp
         push r15
         push r14
-        push r12
         push rbx
+        push rax
         lea rdi, [memory+8]
         call monitor_memory
         mov qword[memory], rax
-        xor r15d, r15d
+        xor ebx, ebx
         push 13
         pop rdi
         push 73
@@ -843,44 +870,47 @@ sample_disks:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        mov rbx, rax
-        lea r14, [disks+8]
-        xor r12d, r12d
+        mov r14, rax
+        lea r15, [disks+8]
 sysmon_LBB3_2:
-        cmp r12, 11
-        je sysmon_LBB3_10
-        test r12, r12
-        je sysmon_LBB3_7
-        test rbx, rbx
+        cmp rbx, 16
+        je sysmon_LBB3_11
+        cmp rbx, 6
+        jb sysmon_LBB3_7
+        test r14, r14
         js sysmon_LBB3_6
-        lea eax, [r12 - 1]
+        lea eax, [rbx - 6]
         movzx eax, al
-        bt rbx, rax
+        bt r14, rax
         jae sysmon_LBB3_6
 sysmon_LBB3_7:
-        lea edi, [r12 + 3]
-        test r12, r12
-        cmove edi, r15d
-        mov rsi, r14
+        mov edi, ebx
+        mov rsi, r15
         call monitor_volume
-        mov qword[r14 - 8], rax
         cmp rax, -12
         jne sysmon_LBB3_9
         mov byte[pending_disk], 1
-        jmp sysmon_LBB3_9
-sysmon_LBB3_6:
-        and qword[r14 - 8], 0
 sysmon_LBB3_9:
-        inc r12
-        add r14, 16
-        jmp sysmon_LBB3_2
+        cmp rax, -12
+        mov ecx, 0
+        cmove rcx, rax
+        test rax, rax
+        cmovns rcx, rax
+        mov qword[r15 - 8], rcx
+        jmp sysmon_LBB3_10
+sysmon_LBB3_6:
+        and qword[r15 - 8], 0
 sysmon_LBB3_10:
+        inc rbx
+        add r15, 16
+        jmp sysmon_LBB3_2
+sysmon_LBB3_11:
+        add rsp, 8
         pop rbx
-        pop r12
         pop r14
         pop r15
         pop rbp
-sysmon_LBB3_11:
+sysmon_LBB3_12:
         ret
 key:
         push rbp
@@ -935,8 +965,8 @@ sysmon_LBB4_5:
         xor r8d, r8d
         call native_call
         test rax, rax
-        lea rax, [sysmon_L_str_22]
-        lea rcx, [sysmon_L_str_23]
+        lea rax, [sysmon_L_str_25]
+        lea rcx, [sysmon_L_str_26]
         cmove rcx, rax
         mov qword[notice], rcx
 sysmon_LBB4_4:
@@ -1220,19 +1250,19 @@ meter:
         shr rsi, 20
         mov rdi, rax
         call number
-        lea rsi, [sysmon_L_str_18]
+        lea rsi, [sysmon_L_str_21]
         mov rdi, rax
         call append
         mov rsi, qword[r14]
         shr rsi, 20
         mov rdi, rax
         call number
-        lea rsi, [sysmon_L_str_19]
+        lea rsi, [sysmon_L_str_22]
         jmp sysmon_LBB12_3
 sysmon_LBB12_2:
         cmp rcx, -12
-        lea rcx, [sysmon_L_str_20]
-        lea rsi, [sysmon_L_str_21]
+        lea rcx, [sysmon_L_str_23]
+        lea rsi, [sysmon_L_str_24]
         cmove rsi, rcx
 sysmon_LBB12_3:
         mov rdi, rax
@@ -1297,7 +1327,7 @@ show_info:
         lea rbx, [text]
         mov rdi, rbx
         call number
-        lea rdx, [sysmon_L_str_24]
+        lea rdx, [sysmon_L_str_27]
         push 10
         pop rdi
         push 26
@@ -1313,7 +1343,7 @@ show_info:
 sysmon_LBB13_3:
         ret
 sysmon_LBB13_2:
-        lea rax, [sysmon_L_str_25]
+        lea rax, [sysmon_L_str_28]
         mov qword[notice], rax
         ret
 request_stop:
@@ -1367,23 +1397,27 @@ sysmon_L_str_16:
         db 82,65,77,58,32,0
 sysmon_L_str_17:
         db 83,121,115,116,101,109,32,100,105,115,107,58,32,0
-sysmon_L__const_paint_sensors_label:
-        db 84,77,80,48,58,32,0
 sysmon_L_str_18:
-        db 32,77,66,32,102,114,101,101,32,111,102,32,0
+        db 68,105,115,107,32,0
 sysmon_L_str_19:
-        db 32,77,66,0
+        db 84,77,80,0
 sysmon_L_str_20:
-        db 67,111,117,110,116,105,110,103,32,102,114,101,101,32,115,112,97,99,101,0
+        db 58,32,0
 sysmon_L_str_21:
-        db 85,110,97,118,97,105,108,97,98,108,101,0
+        db 32,77,66,32,102,114,101,101,32,111,102,32,0
 sysmon_L_str_22:
-        db 84,101,114,109,105,110,97,116,105,111,110,32,114,101,113,117,101,115,116,101,100,0
+        db 32,77,66,0
 sysmon_L_str_23:
-        db 80,114,111,99,101,115,115,32,105,115,32,110,111,32,108,111,110,103,101,114,32,97,118,97,105,108,97,98,108,101,0
+        db 67,111,117,110,116,105,110,103,32,102,114,101,101,32,115,112,97,99,101,0
 sysmon_L_str_24:
-        db 47,80,82,79,71,82,65,77,83,47,84,73,78,70,79,46,66,73,78,0
+        db 85,110,97,118,97,105,108,97,98,108,101,0
 sysmon_L_str_25:
+        db 84,101,114,109,105,110,97,116,105,111,110,32,114,101,113,117,101,115,116,101,100,0
+sysmon_L_str_26:
+        db 80,114,111,99,101,115,115,32,105,115,32,110,111,32,108,111,110,103,101,114,32,97,118,97,105,108,97,98,108,101,0
+sysmon_L_str_27:
+        db 47,80,82,79,71,82,65,77,83,47,84,73,78,70,79,46,66,73,78,0
+sysmon_L_str_28:
         db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,84,104,114,101,97,100,32,73,110,102,111,0
 virtual at sysmon_bss
         align 8
@@ -1418,7 +1452,7 @@ count:
         rb 4
         align 8
 clock_before:
-        rb 24
+        rb 40
         align 4
 graph_load:
         rb 4
@@ -1454,7 +1488,7 @@ memory:
         rb 16
         align 16
 disks:
-        rb 176
+        rb 256
         align 16
 text:
         rb 64

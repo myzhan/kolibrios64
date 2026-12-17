@@ -17,7 +17,6 @@ BOUNDARY = 255
 WORK = 0xf0f0f0
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
-packed rd CLIENT_W*CLIENT_H
 board rb PITCH*PITCH
 queue rw 16*16
 dim_cells rd 1

@@ -58,7 +58,7 @@ desktop_keyboard_restore:
         mov     r14d,[fs_active_volume]
         lea     rcx,[desktop_keyboard_map_path]
         mov     r8d,KEYBOARD_STOCK_BYTES+1
-        call    .read
+        call    desktop_read_settings
         cmp     eax,KEYBOARD_STOCK_BYTES
         jne     .ini
         cld
@@ -77,7 +77,7 @@ desktop_keyboard_restore:
 .ini:
         lea     rcx,[desktop_keyboard_ini_path]
         mov     r8d,4097
-        call    .read
+        call    desktop_read_settings
         test    eax,eax
         jle     .done
         cmp     eax,4096
@@ -122,8 +122,11 @@ desktop_keyboard_restore:
         ret
 
 ; RCX path, R8D capacity; return byte count or -1.
-.read:
-        sub     rsp,40
+desktop_read_settings:
+        lea     rdx,[desktop_saver_text]
+desktop_read_settings_into:
+        push    rdx
+        sub     rsp,48
         mov     [rsp+32],r8d
         xor     edx,edx
         call    fs_open
@@ -131,7 +134,7 @@ desktop_keyboard_restore:
         jnz     .read_error
         mov     ebp,edx
         mov     ecx,edx
-        lea     rdx,[desktop_saver_text]
+        mov     rdx,[rsp+48]
         mov     r8d,[rsp+32]
         call    fs_read
         test    eax,eax
@@ -140,11 +143,11 @@ desktop_keyboard_restore:
         mov     ecx,ebp
         call    fs_close
         mov     eax,ebx
-        add     rsp,40
+        add     rsp,56
         ret
 .read_error:
         mov     eax,-1
-        add     rsp,40
+        add     rsp,56
         ret
 
 desktop_keyboard_map_path db '/SETTINGS/KEYMAP.KEY',0

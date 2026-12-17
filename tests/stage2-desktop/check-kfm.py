@@ -12,8 +12,9 @@ UI = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 ROOT = UI['ROOT']
 Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
 CLIENT_X, CLIENT_Y = 112, 156
-FIXTURES = {'/AAA/A.TXT': b'alpha', '/AAA/B.TXT': b'bee', '/AAA/FOLDER/DATA.DAT': b'nested',
-            '/AAB/KEEP.DAT': b'keep'}
+LARGE = bytes(range(256)) * 145 + b'last block'
+FIXTURES = {'/AAA/A.TXT': b'alpha', '/AAA/B.TXT': LARGE, '/AAA/FOLDER/DATA.DAT': b'nested',
+            '/AAB/KEEP.DAT': b'keep', '/AAC/中文.TXT': b'wide'}
 
 
 def prepare(disk):
@@ -37,10 +38,18 @@ def check(art, disk):
         expected = tuple(tuple(native[i:i + 3]) for i in range(0, len(native), 3))
         ui.wait(value, lambda frame: UI['pixels'](frame, points) == expected)
 
-    def disk_wait(label, predicate):
+    font = (ROOT/'kernel/desktop/assets/classic-font.raw').read_bytes()
+
+    def small(value, x, y, bg, fg=0):
+        points = [(CLIENT_X+x+n*6+i,CLIENT_Y+y+j) for n in range(len(value)) for j in range(9) for i in range(6)]
+        expected = tuple(tuple((fg if i<5 and font[ord(c)*9+j]&(1<<i) else bg).to_bytes(3,'big'))
+                         for c in value for j in range(9) for i in range(6))
+        ui.wait(value,lambda frame:UI['pixels'](frame,points)==expected)
+
+    def disk_wait(label, predicate, *, long_names=False):
         end = time.monotonic() + 15
         while time.monotonic() < end:
-            volume = Fat32(disk.read_bytes())
+            volume = Fat32(disk.read_bytes(), long_names=long_names)
             try:
                 if predicate(volume):
                     return
@@ -57,35 +66,76 @@ def check(art, disk):
     ui.click(300, 467)
     ui.click(500, 727)
     ui.move(970, 714)
-    text('0:/', 12, 12, 'ade8f4', '365672')
-    text('0:/', 412, 12, 'ade8f4', '263b4c')
+    small('0:/',8,5,0xbbddff)
+    toolbar = (ROOT/'user/kfm/buttons.raw').read_bytes()
+    points = [(CLIENT_X+15+x,CLIENT_Y+20+y) for y in range(16) for x in range(198)]
+    expected = tuple(tuple(toolbar[i:i+3][::-1]) for i in range(0,len(toolbar),3))
+    ui.wait('KFM toolbar',lambda frame:UI['pixels'](frame,points)==expected)
+    small('0:/',408,5,0xffffff)
     ui.key('down')
     ui.key('ret')
-    text('0:/AAA', 12, 12, 'ade8f4', '365672')
+    small('0:/AAA',8,5,0xbbddff)
+    # Compare all pixels against the original 10x9 BGR strip, including
+    # the parent tile, a folder and a case-insensitive .TXT association.
+    icons = (ROOT / 'user/kfm/icons.raw').read_bytes()
+    def row_icon(row, index):
+        pixels = icons[270*index:270*(index+1)]
+        expected = tuple(tuple(pixels[i:i+3][::-1]) for i in range(0,270,3))
+        points = [(CLIENT_X+5+x, CLIENT_Y+71+row*10+y) for y in range(9) for x in range(10)]
+        ui.wait(f'KFM icon {index}',lambda frame:UI['pixels'](frame,points)==expected)
+    row_icon(0,1)
+    row_icon(1,0)
+    row_icon(2,3)
+    ui.key('f4')
+    ui.key('kp_2')
+    small('FOLDER',17,81,0xbbddff)
+    ui.key('home')
     ui.key('tab')
     ui.key('down')
     ui.key('down')
     ui.key('ret')
-    text('0:/AAB', 412, 12, 'ade8f4', '365672')
+    small('0:/AAB',408,5,0xbbddff)
     ui.key('alt-f2')
     text('Right volume', 128, 138, 'ade8f4', '263b4c')
+    ui.key('end')
+    ui.key('pgup')
+    text('0:/', 140, 168, 'e9edf2', '365672')
     ui.key('esc')
 
     ui.key('tab')
     ui.key('ctrl-f5')
-    text('Size', 28, 34, 'acbccd', '263b4c')
+    small('Size',277,58,0xccccff)
+    ui.click(CLIENT_X+642,CLIENT_Y+61)
+    ui.move(970,714)
+    small('Type',639,58,0xccccff)
+    small('0:/AAA',8,5,0xbbddff)
     # Under size sorting, the parent and folder precede both files.
     ui.key('down')
     ui.key('down')
     ui.key('insert')
     ui.key('insert')
-    ui.key('f5')
+    ui.click(CLIENT_X+15+3*26+8,CLIENT_Y+28)
     text('Copy to the other pane?', 128, 144, 'ade8f4', '263b4c')
     ui.key('ret')
     disk_wait('both marked files should be copied',
-              lambda fs: fs.read('/AAB/A.TXT') == b'alpha' and fs.read('/AAB/B.TXT') == b'bee'
-              and fs.read('/AAA/A.TXT') == b'alpha' and fs.read('/AAA/B.TXT') == b'bee')
+              lambda fs: fs.read('/AAB/A.TXT') == b'alpha' and fs.read('/AAB/B.TXT') == LARGE
+              and fs.read('/AAA/A.TXT') == b'alpha' and fs.read('/AAA/B.TXT') == LARGE)
 
+    fs = Fat32(disk.read_bytes())
+    before, after = fs.resolve('/AAA/B.TXT'), fs.resolve('/AAB/B.TXT')
+    for field in ('attr', 'created', 'accessed', 'modified'):
+        assert getattr(before, field) == getattr(after, field), field
+    text('Done. 2 of 2 completed.', 12, 390, 'ffd68c', '182532')
+    # The leading directory is valid but both later files already exist.
+    ui.key('ctrl-a')
+    small('3', 68, 408, 0xcccccc)
+    ui.key('f5')
+    ui.key('ret')
+    text('Destination already exists. 0 of 3 completed.', 12, 390, 'ffd68c', '182532')
+    fs = Fat32(disk.read_bytes())
+    assert 'FOLDER' not in names(fs, '/AAB') and fs.read('/AAA/FOLDER/DATA.DAT') == b'nested'
+    ui.key('ctrl-r')
+    small('0', 68, 408, 0xcccccc)
     ui.key('down')
     ui.key('alt-ret')
     text('File information', 128, 138, 'ade8f4', '263b4c')
@@ -116,8 +166,100 @@ def check(art, disk):
     disk_wait('F8 should remove the confirmed folder and preserve other entries',
               lambda fs: 'FOLDER' not in names(fs, '/AAB') and 'NEW' in names(fs, '/AAB')
               and fs.read('/AAB/KEEP.DAT') == b'keep')
+    ui.key('f9')
+    text('Create file in the active pane', 128, 138, 'ade8f4', '263b4c')
+    for key in (*'cancel', 'esc'):
+        ui.key(key)
+    assert 'CANCEL' not in names(Fat32(disk.read_bytes()), '/AAB')
+
+    ui.click(CLIENT_X + 4 + 8 * 792 // 12 + 24, CLIENT_Y + 427)
+    text('Create file in the active pane', 128, 138, 'ade8f4', '263b4c')
+    for key in (*'empty', 'dot', *'txt', 'ret'):
+        ui.key(key)
+    text('File created.', 12, 390, 'ffd68c', '182532')
+    disk_wait('F9 should publish an empty file in the active pane',
+              lambda fs: fs.read('/AAB/EMPTY.TXT') == b'' and 'EMPTY.TXT' not in names(fs, '/AAA'))
+
+    ui.key('f9')
+    text('Create file in the active pane', 128, 138, 'ade8f4', '263b4c')
+    for key in (*'keep', 'dot', *'dat', 'ret'):
+        ui.key(key)
+    text('File already exists.', 12, 390, 'ffd68c', '182532')
+    assert Fat32(disk.read_bytes()).read('/AAB/KEEP.DAT') == b'keep'
+    ui.key('ctrl-f3')
+    ui.key('end')
+    ui.key('shift-f6')
+    text('Rename selected item',128,138,'ade8f4','263b4c')
+    for key in (*'empty','dot',*'txt','ret'):
+        ui.key(key)
+    text('File already exists.',12,390,'ffd68c','182532')
+    assert Fat32(disk.read_bytes()).read('/AAB/KEEP.DAT') == b'keep'
+    ui.key('shift-f6')
+    for key in (*'kept','dot',*'dat','ret'):
+        ui.key(key)
+    disk_wait('Shift+F6 should rename without overwriting',
+              lambda fs: fs.read('/AAB/KEPT.DAT') == b'keep' and fs.read('/AAB/EMPTY.TXT') == b''
+              and 'KEEP.DAT' not in names(fs,'/AAB'))
+    ui.drag((CLIENT_X+796, CLIENT_Y+436), (CLIENT_X+876, CLIENT_Y+516))
+    ui.move(1000, 710)
+    small('0:/AAB', 448, 5, 0xbbddff)
+    ui.key('shift-f6')
+    text('Rename selected item', 168, 178, 'ade8f4', '263b4c')
+    ui.key('esc')
+    # At 880x520 the name dialog begins at (152,164) in the client.
+    ui.key('f5')
+    text('Copy to the other pane?', 168, 184, 'ade8f4', '263b4c')
+    ui.key('z')
+    ui.click(CLIENT_X+645, CLIENT_Y+310)
+    ui.move(1000, 710)
+    small('0:/AAB', 448, 5, 0xbbddff)
+    assert 'Z' not in names(Fat32(disk.read_bytes()), '/AAA')
+    ui.key('f5')
+    text('Copy to the other pane?', 168, 184, 'ade8f4', '263b4c')
+    # Position the caret before the original suffix and preserve it.
+    ui.click(CLIENT_X+172+4*8, CLIENT_Y+217)
+    ui.key('x')
+    ui.click(CLIENT_X+532, CLIENT_Y+310)
+    ui.move(1000, 710)
+    disk_wait('F5 should copy under an edited name and preserve the original',
+              lambda fs: fs.read('/AAA/KEPTX.DAT') == b'keep' and fs.read('/AAB/KEPT.DAT') == b'keep')
+    text('Done. 1 of 1 completed.', 12, 470, 'ffd68c', '182532')
+    ui.key('end')
+    ui.key('f6')
+    text('Move to the other pane?', 168, 184, 'ade8f4', '263b4c')
+    for key in (*'moved','dot',*'dat','ret'):
+        ui.key(key)
+    disk_wait('F6 should move under a replacement name',
+              lambda fs: fs.read('/AAA/MOVED.DAT') == b'keep' and 'KEPT.DAT' not in names(fs, '/AAB'))
+    text('Done. 1 of 1 completed.', 12, 470, 'ffd68c', '182532')
+    ui.key('f9')
+    text('Create file in the active pane',168,178,'ade8f4','263b4c')
+    for key in (*'clip','ctrl-x',*'temp','ctrl-a','ctrl-v','dot',*'txt','ret'):
+        ui.key(key)
+    disk_wait('The name editor should paste text without initiating a file transfer',
+              lambda fs: fs.read('/AAB/CLIP.TXT') == b'' and 'TEMP.TXT' not in names(fs,'/AAB'))
+    for key in ('backspace', 'down', 'ret', 'down', 'shift-f6'):
+        ui.key(key)
+    text('Rename selected item',168,178,'ade8f4','263b4c')
+    tiles = (ROOT / 'user/charsets/fonts/CJK16.RAW').read_bytes()
+    points, expected = [], []
+    for i, letter in enumerate('中文'):
+        offset = (ord(letter) - 0x3000) * 32
+        for y in range(16):
+            row = int.from_bytes(tiles[offset + 2*y:offset + 2*y + 2], 'big')
+            for x in range(16):
+                points.append((CLIENT_X+172+i*16+x, CLIENT_Y+211+y))
+                expected.append((233,237,242) if row & (0x8000 >> x) else (54,86,114))
+    ui.wait('two adjacent full-width name glyphs',
+            lambda frame: UI['pixels'](frame,points) == tuple(expected))
+    ui.click(CLIENT_X+172+16, CLIENT_Y+217)
+    ui.key('x')
+    ui.key('ret')
+    disk_wait('insert between full-width characters without corrupting UTF-8',
+              lambda fs: fs.read('/AAC/中x文.TXT') == b'wide'
+              and '中文.TXT' not in names(fs, '/AAC'), long_names=True)
     ui.key('f12')
-    print('PASS Classic KFM menu, independent panes, volume dialog, size sorting, marked copies, tree move, folder creation and delete confirmation')
+    print('PASS Classic KFM wide names, resize, rename, editable copy and move names, menu, independent panes, volume dialog, size sorting, marked copies, tree move, folder and file creation, and delete confirmation')
 
 
 if __name__ == '__main__':

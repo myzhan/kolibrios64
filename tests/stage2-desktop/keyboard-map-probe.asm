@@ -1,6 +1,6 @@
 use64
 include '../../user/common/events.inc'
-include '../../user/common/keyboard-layout.inc'
+include '../../user/common/clipboard.inc'
 include '../../user/common/screen.inc'
 include '../../user/common/system.inc'
 include '../../user/common/window.inc'
@@ -15,6 +15,7 @@ org APP_BASE
 
 virtual at 0x100600000
 table rb KEYBOARD_MAP_BYTES
+clip_test rb 64
 end virtual
 
 macro keymap operation, plane, buffer
@@ -144,6 +145,50 @@ start:
         call    read_letter
         cmp     al,'a'
         jne     fail
+        mov     ebx,5
+        ; Consume the final EN release before waiting for a DE make.
+        call    wait_one
+        mov     eax,SYS_READ_KEY
+        syscall
+        cmp     edx,SCAN_A or 0x80
+        jne     fail
+        select_layout KEYBOARD_DE
+        call    wait_one
+        ; The queued semicolon key must still produce German oe.
+        select_layout KEYBOARD_RU
+        call    text_key_event
+        mov     rdx,rax
+        shr     rdx,32
+        cmp     edx,0x27
+        jne     fail
+        cmp     eax,0xf6
+        jne     fail
+        call    wait_one
+        call    text_key_event
+        shr     rax,32
+        cmp     eax,0xa7
+        jne     fail
+        call    wait_one
+        call    text_key_event
+        cmp     eax,0x0444
+        jne     fail
+        select_layout KEYBOARD_EN
+        mov     ebx,6
+        mov     edi,SYSTEM_CLIP_PUSH_TEXT
+        lea     rsi,[oem_test]
+        mov     edx,3
+        mov     r10d,CLIP_CP866
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      fail
+        lea     rdi,[clip_test]
+        mov     esi,32
+        call    text_clip_read
+        cmp     rax,4
+        jne     fail
+        cmp     dword [clip_test],0x91d196d0
+        jne     fail
         xor     ebx,ebx
 fail:
         mov     edi,ebx
@@ -151,13 +196,17 @@ fail:
         syscall
         ud2
 
-read_letter:
+wait_one:
         mov     edi,EVENT_KEY
         mov     esi,900
         mov     eax,SYS_WAIT_EVENT
         syscall
         cmp     eax,EVENT_KEY
         jne     fail
+        ret
+
+read_letter:
+        call    wait_one
         mov     eax,SYS_READ_KEY
         syscall
         cmp     edx,SCAN_A
@@ -174,3 +223,8 @@ shifted:
         db SCAN_A dup 0,'Y',KEYBOARD_MAP_BYTES-SCAN_A-1 dup 0
 alternate:
         db SCAN_A dup 0,0x86,KEYBOARD_MAP_BYTES-SCAN_A-1 dup 0
+
+oem_test db 0x86,0xf1,0
+include '../../user/common/clipboard-text.inc'
+include '../../user/common/utf8.inc'
+include '../../user/common/text-input.inc'

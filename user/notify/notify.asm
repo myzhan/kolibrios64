@@ -4,16 +4,22 @@ APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, entry - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/notify.inc'
 include '../common/console.inc'
-SYS_SYSTEM = 13
+include '../common/process.inc'
+include '../common/shared-memory.inc'
+include '../common/system.inc'
+include '../common/screen.inc'
 SYS_EXIT = 0
 
 virtual at 0x100600000
 request rb NOTICE_REQ_TEXT + NOTICE_TEXT_MAX
 decimal rb 21
+controlled db ?
+ctrl_name rb PROCESS_NAMED_REGION_NAME_BYTES
+candidate rb NOTICE_REQ_TEXT + NOTICE_TEXT_MAX
 end virtual
 
 entry:
@@ -25,6 +31,15 @@ entry:
         call    skip_spaces
         cmp     byte [rsi],'-'
         jne     .start
+        cmp     dword [rsi],'-ctr'
+        jne     .handle
+        cmp     word [rsi+4],'l '
+        jne     .handle
+        add     rsi,6
+        call    skip_spaces
+        mov     byte [controlled],1
+        jmp     .start
+.handle:
         cmp     word [rsi],'-u'
         je      .update
         cmp     word [rsi],'-x'
@@ -76,7 +91,7 @@ entry:
         test    al,al
         jz      .end_text
         cmp     al,bl
-        je      .options
+        je      .quoted_end
         cmp     al,92
         jne     .store
         mov     ah,[rsi]
@@ -105,6 +120,10 @@ entry:
         test    bl,bl
         jnz     .bad
         jmp     .submit
+.quoted_end:
+        ; The original test_ctrl app places Idcp directly after the quote.
+        cmp     byte [rsi],' '
+        jne     .flag
 .options:
         call    skip_spaces
         lodsb
@@ -172,6 +191,11 @@ entry:
         lea     rdx,[request+NOTICE_REQ_TEXT]
         sub     rdi,rdx
         mov     dword [request+NOTICE_REQ_LENGTH],edi
+        cmp     byte [controlled],0
+        je      .post
+        call    connect_controller
+        jc      .bad
+.post:
         lea     rsi,[request]
 .call:
         mov     edi,r14d
@@ -184,6 +208,8 @@ entry:
         cmp     r14d,SYSTEM_NOTICE_POST
         jne     .success
         mov     r13,rax
+        cmp     byte [controlled],0
+        jne     run_controller
         call    write_handle
         test    rax,rax
         jg      .success
@@ -253,3 +279,7 @@ write_handle:
 icons db 'AEWONIFCMDS'
 usage db 'Notify 3',10,'@notify "Text" -dtI',10,'d: pin  c: no click  t: title  p: progress'
 .end:
+
+include 'notify.inc'
+include 'controller.inc'
+include '../common/decimal.inc'

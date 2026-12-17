@@ -19,9 +19,13 @@ def compile_c(source, clang, *, extra_flags=()):
 def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initialized_data=False):
     text, bss, initial, constructors = [], [], [], []
     dest = text
+    section = ".text"
     ignore = {'.intel_syntax', '.file', '.type', '.size', '.globl', '.ident', '.hidden',
               '.weak', '.addrsig', '.addrsig_sym', '.local'}
     data = {'.byte': 'db', '.short': 'dw', '.long': 'dd', '.quad': 'dq'}
+    def local_symbols(line):
+        return re.sub(r'\.L[\w.]+', lambda m: prefix+'_'+m[0][1:].replace('.','_'),line)
+
     for raw in assembly.splitlines():
         line = raw.strip()
         if not line.startswith(('.asciz', '.ascii')):
@@ -47,10 +51,16 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
             continue
         if op == '.comm':
             symbol, count, alignment = arg.split(',')
-            bss += ['        align ' + alignment, symbol + ':', '        rb ' + count]
+            bss += ['        align ' + alignment, local_symbols(symbol) + ':', '        rb ' + count]
             continue
         if op == '.p2align':
-            line = 'align ' + str(1 << int(arg.split(',')[0]))
+            power, *options = arg.split(',')
+            line = 'align ' + str(1 << int(power))
+            # Optimized loops can fall through this padding. Plain fasm2
+            # ALIGN emits zeroes, which decode as writes through RAX.
+            if section.startswith('.text'):
+                fill = options[0].strip() if options else ''
+                line += ', ' + (fill or '0x90')
         elif op in ('.asciz', '.ascii'):
             literal = ast.literal_eval('b' + arg) + (bytes(1) if op == '.asciz' else b'')
             line = 'db ' + ','.join(str(b) for b in literal)
@@ -73,7 +83,7 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
                 arg += ', 1'
             line = ('rep ' + arg.split()[0]) if op == 'rep' and re.match(r'(movs|stos)[bwdq] ', arg) else (
                 ('mov' if op == 'movabs' else op) + (' ' + arg if arg else ''))
-        line = re.sub(r'\.L[\w.]+', lambda m: prefix+'_'+m[0][1:].replace('.','_'),line)
+        line = local_symbols(line)
         if dest is initial and line.endswith(':'):
             # Initial bytes live in RX; references address their per-task RW copy.
             line = line[:-1]+' = '+prefix+'_rw + ($ - '+prefix+'_initial)'

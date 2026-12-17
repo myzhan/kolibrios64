@@ -32,8 +32,39 @@ browser_key:
 .press:
         test    dl, 0x80
         jnz     .out
+        cmp     byte [popup],4
+        je      selection_menu_key
         cmp     byte [popup],3
         je      link_menu_key
+        cmp     edx,0x16a
+        je      history_back
+        cmp     edx,0x169
+        je      history_forward
+        cmp     edx,0x132
+        je      open_home
+        cmp     edx,0x165
+        je      find_prompt
+        cmp     edx,0x167
+        je      reload
+        cmp     edx,0x168
+        jne     .tab
+        mov     eax,[phase]
+        sub     eax,RESOLVE
+        cmp     eax,RECEIVING-RESOLVE
+        jbe     cancel_loading
+        ret
+.tab:
+        cmp     qword [form_focus],0
+        je      .normal_tab
+        cmp     byte [alt_down],0
+        jne     .normal_tab
+        cmp     dl,0x3b
+        jb      form_key
+        cmp     dl,0x44
+        jbe     .normal_tab
+        cmp     dl,0x57
+        jne     form_key
+.normal_tab:
         cmp     dl,15
         jne     .escape
         cmp     dword [shift_down],0
@@ -45,24 +76,70 @@ browser_key:
         jne     remove_focus
         cmp     byte [editing], 0
         jne     remove_focus
+        mov     rax,[select_begin]
+        cmp     rax,[select_end]
+        jne     selection_clear
+        cmp     dword [find_len],0
+        jne     find_close
         mov     eax, [phase]
         sub     eax, RESOLVE
         cmp     eax, RECEIVING-RESOLVE
         ja      quit
-        call    release_download
-        mov     byte [asset_mode], 0
-        mov     byte [assets_paused], 1
-        mov     dword [phase], IDLE
-        lea     rax, [cancelled]
-        mov     [message], rax
-        ret
+        jmp     cancel_loading
 .shortcut:
         cmp     byte [control_down], 0
         je      .history
+        cmp     byte [editing],2
+        jne     .target
+        cmp     dl,0x2f
+        je      find_edit
+        cmp     dl,0x1e
+        je      find_all
+        cmp     dl,0x2e
+        je      find_publish
+        cmp     dl,0x2d
+        je      find_publish
+        jmp     .browser
+.target:
+        cmp     byte [editing],1
+        je      .address
+        cmp     dl,0x1e
+        je      selection_all
+        cmp     dl,0x2e
+        je      selection_copy
+        jmp     .browser
+.address:
+        cmp     dl,0x1e                  ; Ctrl+A
+        je      address_focus
+        cmp     dl,0x2e                  ; Ctrl+C
+        je      address_copy
+        cmp     dl,0x2d                  ; Ctrl+X
+        je      address_cut
+        cmp     dl,0x2f                  ; Ctrl+V
+        je      address_paste
+.browser:
+        cmp     dl,0x12                  ; Ctrl+E
+        je      open_browser_settings
+        cmp     dl,0x1c                  ; Ctrl+Enter
+        jne     .commands
+        cmp     byte [editing],1
+        je      search_web
+        ret
+.commands:
+        cmp     dl,0x0c                  ; Ctrl+minus
+        je      smaller_font
+        cmp     dl,0x4a
+        je      smaller_font
+        cmp     dl,0x0d                  ; Ctrl+equal or Ctrl+plus
+        je      larger_font
+        cmp     dl,0x4e
+        je      larger_font
+        cmp     dl,0x3f                    ; Ctrl+F5
+        je      clear_browser_cache
         cmp     dl, 0x13                   ; Ctrl+R
-        je      reload
+        je      reload_or_stop
         cmp     dl, 0x18                   ; Ctrl+O
-        je      open_file_dialog
+        je      browser_file_dialog
         cmp     dl, 0x14
         je      new_tab
         cmp     dl, 0x31                   ; Ctrl+N
@@ -106,7 +183,7 @@ browser_key:
         cmp     dl, 0x57                   ; F11
         je      toggle_images
         cmp     dl, 0x3f                   ; F5 refresh
-        je      reload
+        je      reload_or_stop
         cmp     dl, 0x40                   ; F6 address
         je      address_focus
         cmp     dl, 0x3d
@@ -116,38 +193,19 @@ browser_key:
         cmp     byte [editing], 1
         jne     .page
         cmp     dl, 0x1c
-        je      .go
+        je      submit_address
+        cmp     dl,0x53
+        jne     .edit_address
+        cmp     byte [select_all],0
+        jne     address_clear
+.edit_address:
         lea     rdi, [address]
         mov     r9d, URL_MAX
-        jmp     line_edit_key
-.go:
-        lea     rsi, [address]
-        jmp     navigate
+        jmp     webview_edit_key
 .find:
         cmp     dl, 0x1c
         je      find_next
-        mov     ecx, [find_len]
-        lea     rdi, [find_text]
-        cmp     dl, 0xe
-        jne     .append
-        test    ecx, ecx
-        jz      .out
-        dec     ecx
-        jmp     .term
-.append:
-        cmp     al, 32
-        jb      .out
-        cmp     al, 126
-        ja      .out
-        cmp     ecx, 63
-        jae     .out
-        mov     [rdi+rcx], al
-        inc     ecx
-.term:
-        mov     byte [rdi+rcx], 0
-        mov     [find_len], ecx
-        mov     dword [find_from], 0
-        ret
+        jmp     find_edit
 .page:
         mov     eax, [scroll_y]
         cmp     dl, 0x50
@@ -195,10 +253,14 @@ browser_key:
         sub     eax, 20
         jmp     set_scroll
 .down:
-        add     eax, 19
+        xor     r8d,r8d
+        call    page_font_size
+        add     eax,r9d
         jmp     set_scroll
 .up:
-        sub     eax, 19
+        xor     r8d,r8d
+        call    page_font_size
+        sub     eax,r9d
         jmp     set_scroll
 .pgdn:
         add     eax, VIEW_HEIGHT-38
@@ -223,6 +285,9 @@ previous_tab:
         jmp     switch_tab
 
 click_page:
+        mov     qword [form_focus],0
+        cmp     byte [popup],4
+        je      selection_menu_click
         cmp     byte [popup],3
         je      link_menu_click
         cmp     byte [popup],2
@@ -233,10 +298,10 @@ click_page:
         cmp     edi, CLIENT_W-181
         jb      .normal
         sub     esi, 36
-        cmp     esi,162
+        cmp     esi,294
         jae     .out
         cmp     esi, 24
-        jb      open_file_dialog
+        jb      browser_file_dialog
         cmp     esi, 46
         jb      open_home
         cmp     esi, 68
@@ -247,7 +312,22 @@ click_page:
         jb      view_source
         cmp     esi,134
         jb      edit_source
-        jmp     show_history
+        cmp     esi,156
+        jb      show_history
+        cmp     esi,178
+        jb      open_browser_settings
+        cmp     esi,200
+        jb      clear_browser_cache
+        cmp     esi,222
+        jb      open_download_manager
+        cmp     esi,244
+        jb      smaller_font
+        cmp     esi,266
+        jb      larger_font
+        lea     rsi,[.netsurf]
+        lea     rdx,[doc_url]
+        jmp     launch_webview_tool
+.netsurf db '/PROGRAMS/NETSURF.BIN',0
 .normal:
         cmp     esi, 44
         jae     .tabs
@@ -256,9 +336,9 @@ click_page:
         cmp     edi, 74
         jb      history_forward
         cmp     edi, 113
-        jb      reload
+        jb      reload_or_stop
         cmp     edi, CLIENT_W-85
-        jb      address_focus
+        jb      address_click
         cmp     edi, CLIENT_W-46
         jae     .menu
         mov     edi, 1
@@ -275,29 +355,34 @@ click_page:
         mov     byte [popup], 1
         ret
 .tabs:
-        mov     byte [editing], 0
         cmp     esi, TOP_Y
         jae     .body
         mov     eax, edi
         xor     edx, edx
-        mov     ecx, 158
+        mov     ecx,[tab_width]
         div     ecx
         cmp     eax, [tab_total]
         jb      .tab
         jne     .out
-        cmp     edx, 32
+        cmp     eax,TAB_MAX
+        jae     .out
+        cmp     edx,TAB_HEIGHT
         jb      new_tab
         ret
 .tab:
-        cmp     edx, 135
+        sub     ecx,TAB_CLOSE_SIZE+5
+        cmp     edx,ecx
         jb      switch_tab
-        push    rax
-        call    switch_tab
-        pop     rax
-        jmp     close_tab
+        jmp     close_tab_at
 .body:
         cmp     esi, BOTTOM_Y
-        jae     open_encoding_menu
+        jb      .document
+        cmp     byte [editing],2
+        je      find_click
+        mov     byte [editing],0
+        jmp     open_encoding_menu
+.document:
+        mov     byte [editing],0
         cmp     edi, RIGHT_X
         jb      .link
         sub     esi, TOP_Y
@@ -309,8 +394,7 @@ click_page:
         sub     eax, VIEW_HEIGHT/2
         jmp     set_scroll
 .link:
-        call    find_page_link
-        jmp     open_link
+        jmp     form_click
 .out:
         ret
 
@@ -333,22 +417,11 @@ find_page_link:
         movzx   edx, word [rbx]
         sub     edx, edi
         neg     edx
-        mov     r8d, 8
-        mov     r9d, 19
-        test    byte [rbx+16], STYLE_MEDIUM
-        jz      .big
-        mov     r8d, 12
-        mov     r9d, 22
-.big:
-        test    byte [rbx+16], STYLE_BIG
-        jz      .width
-        mov     r8d, 16
-        mov     r9d, 32
-.width:
+        call    glyph_hit_size
         cmp     edx, r8d
         jae     .next
         mov     edx, esi
-        sub     edx, [rbx+4]
+        call    glyph_relative_y
         cmp     edx, r9d
         jb      .found
 .next:
@@ -360,11 +433,36 @@ find_page_link:
 .found:
         ret
 
+clear_browser_cache:
+        call    cache_clear
+        mov     byte [popup],0
+        mov     edi,SYSTEM_NOTIFY
+        lea     rsi,[cache_notice]
+        mov     edx,cache_notice.end-cache_notice
+        xor     r10d,r10d
+        mov     eax,SYS_SYSTEM
+        syscall
+reload_or_stop:
+        mov     eax,[phase]
+        sub     eax,RESOLVE
+        cmp     eax,RECEIVING-RESOLVE
+        jbe     cancel_loading
 reload:
+        mov     byte [cache_refresh],1
         call    remember_scroll
-        jmp     load_current
+        jmp     load_with_cache_policy
+cancel_loading:
+        call    release_download
+        mov     byte [asset_mode],0
+        mov     byte [assets_paused],1
+        mov     dword [phase],IDLE
+        lea     rax,[cancelled]
+        mov     [message],rax
+        ret
+
 toggle_images:
         xor     byte [images_hidden],1
+        call    cache_clear
         jmp     reload
 new_browser_window:
         lea     rsi,[browser_program]
@@ -378,76 +476,95 @@ open_home:
         lea     rsi, [home_uri]
         jmp     navigate
 remove_focus:
+        cmp     byte [editing],2
+        je      find_close
         mov     byte [editing], 0
         mov     byte [popup], 0
         jmp     sync_address
+address_click:
+        cmp     byte [editing],1
+        jne     address_focus
+        lea     edx,[rdi-123]
+        mov     ecx,[first_col]
+        lea     rdi,[address]
+        xor     r8d,r8d
+        call    field_seek
+        mov     [cursor],ecx
+        mov     byte [select_all],0
+        ret
 address_focus:
+        mov     qword [form_focus],0
+        call    selection_clear
+        mov     dword [focus_link],0
+        mov     eax,[input_len]
+        mov     [cursor],eax
+        mov     dword [first_col],0
         mov     byte [editing], 1
         mov     byte [select_all], 1
-        ret
-find_prompt:
-        mov     byte [editing], 2
-        mov     byte [find_text], 0
-        mov     dword [find_len], 0
-        mov     dword [find_from], 0
-        ret
-find_next:
-        mov     r9d, [find_len]
-        test    r9d, r9d
-        jz      find_prompt
-        mov     r10d, [total_glyphs]
-        sub     r10d, r9d
-        js      .missing
-        inc     r10d
-        mov     r11d, [find_from]
-        mov     ebx, r10d
-.try:
-        cmp     r11d, r10d
-        jb      .start
-        xor     r11d, r11d
-.start:
-        imul    eax, r11d, RECORD_SIZE
-        mov     rsi, [records]
-        add     rsi, rax
-        lea     rdi, [find_text]
-        mov     ecx, r9d
-.match:
-        movzx   eax, word [rsi+2]
-        movzx   edx, byte [rdi]
-        cmp     eax, edx
-        je      .char
-        or      eax, 32
-        or      edx, 32
-        cmp     eax, 'a'
-        jb      .next
-        cmp     eax, 'z'
-        ja      .next
-        cmp     eax, edx
-        jne     .next
-.char:
-        add     rsi, RECORD_SIZE
-        inc     rdi
-        loop    .match
-        imul    eax, r11d, RECORD_SIZE
-        mov     rsi, [records]
-        add     rsi, rax
-        inc     r11d
-        mov     [find_from], r11d
-        mov     byte [editing], 0
-        lea     rax, [match_text]
-        mov     [message], rax
-        mov     eax, [rsi+4]
-        sub     eax, 16
-        jmp     set_scroll
-.next:
-        inc     r11d
-        dec     ebx
-        jnz     .try
-.missing:
-        mov     byte [editing], 0
-        lea     rax, [no_match]
-        mov     [message], rax
         ret
 cancelled db 'Loading cancelled',0
 match_text db 'Match found',0
 no_match db 'Text not found',0
+
+browser_file_dialog:
+        ; The key releases can arrive while the picker has focus.
+        mov     byte [control_down],0
+        mov     byte [alt_down],0
+        mov     dword [shift_down],0
+        jmp     open_file_dialog
+
+address_paste:
+        lea     rdi,[address]
+        mov     r9d,URL_MAX
+        call    paste_line
+        test    eax,eax
+        jz      .done
+        js      .failed
+        mov     qword [message],0
+        mov     dword [first_col],0
+        ret
+.failed:
+        lea     rax,[address_paste_error]
+        mov     [message],rax
+.done:
+        ret
+
+address_copy:
+        xor     eax,eax
+        jmp     address_publish
+address_cut:
+        mov     eax,1
+address_publish:
+        cmp     byte [select_all],0
+        je      .done
+        mov     edx,[input_len]
+        test    edx,edx
+        jz      .done
+        push    rax
+        mov     edi,SYSTEM_CLIP_PUSH
+        lea     rsi,[address]
+        mov     r10d,CLIPBOARD_TEXT
+        mov     eax,SYS_SYSTEM
+        syscall
+        pop     rcx
+        test    rax,rax
+        js      .failed
+        lea     rax,[address_copied]
+        mov     [message],rax
+        test    ecx,ecx
+        jnz     address_clear
+.done:
+        ret
+.failed:
+        lea     rax,[link_copy_failed]
+        mov     [message],rax
+        ret
+address_clear:
+        mov     byte [address],0
+        mov     byte [select_all],0
+        mov     dword [cursor],0
+        mov     dword [first_col],0
+        mov     dword [input_len],0
+        ret
+address_copied db 'Address copied.',0
+address_paste_error db 'Paste needs a single line that fits the address bar.',0

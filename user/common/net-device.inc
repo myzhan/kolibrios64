@@ -1,5 +1,11 @@
 ; EAX = NET_INFO_DRIVER, return the display name in RCX.
 net_device_name:
+        lea     rcx,[net_name_ar81xx]
+        cmp     eax,NET_CARD_AR81XX
+        je      .out
+        lea     rcx,[net_name_forcedeth]
+        cmp     eax,NET_CARD_FORCEDETH
+        je      .out
         lea     rcx,[net_name_vortex]
         cmp     eax,NET_CARD_3C59X_VORTEX
         je      .out
@@ -51,6 +57,21 @@ net_device_name:
         lea     rcx,[net_name_dec21140]
         cmp     eax,NET_CARD_DEC21140
         je      .out
+        lea     rcx,[net_name_ax88140]
+        cmp     eax,NET_CARD_AX88140
+        je      .out
+        lea     rcx,[net_name_an985]
+        cmp     eax,NET_CARD_AN985
+        je      .out
+        lea     rcx,[net_name_pnic]
+        cmp     eax,NET_CARD_PNIC
+        je      .out
+        lea     rcx,[net_name_mx98713]
+        cmp     eax,NET_CARD_MX98713
+        je      .out
+        lea     rcx,[net_name_mx98715]
+        cmp     eax,NET_CARD_MX98715
+        je      .out
         lea     rcx, [net_name_eepro]
         cmp     eax, NET_CARD_I8255X
         je      .out
@@ -90,6 +111,8 @@ net_name_rtl8168 db 'Realtek RTL8168/8111', 0
 net_name_rtl810x db 'Realtek RTL810x', 0
 net_name_rtl8139 db 'Realtek RTL8139', 0
 net_name_rtl8029 db 'Realtek RTL8029', 0
+net_name_ar81xx db 'Atheros AR81xx Ethernet',0
+net_name_forcedeth db 'NVIDIA nForce Ethernet',0
 net_name_sis900  db 'SiS 900/7016 Ethernet', 0
 net_name_3c59x   db '3Com EtherLink XL', 0
 net_name_vortex  db '3Com Fast EtherLink Vortex', 0
@@ -100,6 +123,11 @@ net_name_tulip   db 'DEC 21143 Tulip', 0
 net_name_dec21040 db 'DEC 21040 Tulip',0
 net_name_dec21041 db 'DEC 21041 Tulip',0
 net_name_dec21140 db 'DEC 21140 Tulip',0
+net_name_ax88140 db 'ASIX AX88140',0
+net_name_an985   db 'ADMtek AN985',0
+net_name_pnic    db 'Lite-On LC82C168 PNIC',0
+net_name_mx98713 db 'Macronix MX98713/A',0
+net_name_mx98715 db 'Macronix MX98715',0
 net_name_eepro   db 'Intel PRO/100', 0
 net_name_pcnet   db 'AMD PCnet-PCI', 0
 net_name_i8254x  db 'Intel 8254x Ethernet', 0

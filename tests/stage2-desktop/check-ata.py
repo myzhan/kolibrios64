@@ -69,12 +69,15 @@ def check_dma_recovery(directory):
         probe = '        call    ata_dma_probe'
         complete = '.completed:\n        mov     dx,r12w'
         fixture = hw['fixture_kernel'](work/'fixture', directory, [
-            ('drivers/block/ata-identify.inc', identify, identify+'\n        and dx,not 0x400'),
+            ('drivers/block/ata-identify.inc', identify, identify+'\n        mov [ata_dma_test_caps],dx\n        and dx,not 0x400'),
             ('drivers/block/ata-pio.inc', probe, probe+'\n        call ata_dma_test'),
+            ('drivers/block/ata-pio.inc', '.command:\n        out     dx, al',
+             '.command:\n        inc dword [ata_test_pio_commands]\n        out     dx, al'),
             ('drivers/block/ata-dma-state.inc',
-             'ata_dma_buffers: db BLK_MAX_MEDIA * ATA_DMA_STRIDE dup 0',
-             'ata_dma_buffers: db BLK_MAX_MEDIA * ATA_DMA_STRIDE dup 0\n'
-             'ata_dma_test_data: db 130*512 dup 0\nata_dma_test_fail: db 0'),
+             'ata_dma_buffers: rb BLK_MAX_MEDIA * ATA_DMA_STRIDE - 1\n                 db 0',
+             'ata_dma_buffers: rb BLK_MAX_MEDIA * ATA_DMA_STRIDE - 1\n                 db 0\n'
+             'ata_dma_test_data: db 258*512 dup 0\nata_dma_test_fail: db 0\n'
+             'ata_dma_test_caps: dw 0\nata_test_pio_commands: dd 0'),
             ('drivers/block/ata-dma.inc', complete, '''.completed:
         cmp byte [ata_dma_test_fail],0
         jne .error
@@ -82,6 +85,8 @@ def check_dma_recovery(directory):
             ('drivers/block/ata-dma.inc', 'ata_dma_area:', r'''
 ata_dma_test:
         blk_enter
+        cmp qword [ata_poll_hz],0
+        je .failed
         cmp word [ata_dma_port],0
         je .failed
         cmp byte [ata_lba48],0
@@ -123,6 +128,62 @@ ata_dma_test:
         jnz .failed
         cmp byte [ata_dma_test_data],1
         jne .failed
+        ; The scratch disk supports EXT but the forced 28-bit mode above
+        ; must split 258 sectors into a zero count (256) and two more.
+        test word [ata_dma_test_caps],0x400
+        jz .failed
+        mov r12d,384
+        mov r13d,2
+.pio_mode:
+        lea rdi,[ata_dma_test_data]
+        mov al,1
+        mov ebx,258
+.fill:
+        mov ecx,512
+        rep stosb
+        inc al
+        dec ebx
+        jnz .fill
+        mov dword [ata_test_pio_commands],0
+        mov rcx,r12
+        lea rdx,[ata_dma_test_data]
+        mov r8d,258
+        call ata_write
+        test eax,eax
+        jnz .failed
+        cmp [ata_test_pio_commands],r13d
+        jne .failed
+        lea rdi,[ata_dma_test_data]
+        xor eax,eax
+        mov ecx,258*512/8
+        rep stosq
+        mov dword [ata_test_pio_commands],0
+        mov rcx,r12
+        lea rdx,[ata_dma_test_data]
+        mov r8d,258
+        call ata_read
+        test eax,eax
+        jnz .failed
+        cmp [ata_test_pio_commands],r13d
+        jne .failed
+        lea rdi,[ata_dma_test_data]
+        mov al,1
+        mov ebx,258
+.verify:
+        mov ecx,512
+        repe scasb
+        jne .failed
+        inc al
+        dec ebx
+        jnz .verify
+        cmp r13d,1
+        je .done
+        mov byte [ata_lba48],1
+        mov r12d,768
+        dec r13d
+        jmp .pio_mode
+.done:
+        mov byte [ata_lba48],0
         lea rsi,[ata_dma_test_ok]
         call com1_puts
 .failed:
@@ -146,10 +207,15 @@ ata_dma_area:'''),
             ui.click(100, 699)
             usb['keys'](art, *'hddinfo', 'ret')
             hw['text'](art, 'pio-after-error', 552, 414, 'PCI IDE (ATA PIO)', '142537', 'ffffff')
-    print('PASS: LBA28 DMA across 130 sectors, failed DMA read leaves buffer intact, next read uses PIO')
+        pattern = b''.join(bytes([i & 255]) * 512 for i in range(1, 259))
+        with disk.open('rb') as source:
+            for start in (384, 768):
+                source.seek((start - 1) * 512)
+                assert source.read(260 * 512) == bytes(512) + pattern + bytes(512), start
+    print('PASS: 130-sector LBA28 DMA, failed read preserves buffer, PIO recovery and 258-sector LBA28/48 PIO writes and reads')
 
 
-def check(directory, ahci, external, gpt=False, no_ncq=False):
+def check(directory, ahci, external, gpt=False, no_ncq=False, slow_ide=False):
     source = root / 'build/fs-v1/disk-desktop.img'
     with tempfile.TemporaryDirectory(prefix='kolibri-ide-') as work:
         work = Path(work)
@@ -198,6 +264,7 @@ def check(directory, ahci, external, gpt=False, no_ncq=False):
             ])
         ncq = ahci and not no_ncq
         ncq_events = ('execute_ncq_command_read', 'execute_ncq_command_write')
+        ide_events = ('ide_bus_exec_cmd',) if not ahci else ()
         for index in (1, 3):
             art = work / f'ide{index}'
             serial = art / 'serial.log'
@@ -208,6 +275,8 @@ def check(directory, ahci, external, gpt=False, no_ncq=False):
                 drive = f'if=none,id=data,format=raw,file={disk}'
                 devices = ('ich9-ahci,id=sata', f'ide-hd,bus=sata.{index},drive=data')
                 marker = 'K64-AHCI-DISK-OK'
+            elif slow_ide:
+                drive += ',iops_rd=100,iops_wr=4'
             drives = (drive,)
             if external:
                 drives += (f'if=none,id=emptyusb,format=raw,file={blank}',)
@@ -215,7 +284,7 @@ def check(directory, ahci, external, gpt=False, no_ncq=False):
             boot_files = recovery if gpt and index == 3 else directory
             with hw['machine'](art,boot_files,source if external else None,memory=256,
                                serial=f'file:{serial}',drives=drives,devices=devices,
-                               trace=ncq_events if ahci else ()):
+                               trace=ncq_events if ahci else ide_events):
                 hw['wait_frame'](art,'boot',lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
                 if not external:
                     assert marker in serial.read_text()
@@ -274,6 +343,8 @@ def check(directory, ahci, external, gpt=False, no_ncq=False):
             image.seek(lba * 512)
             assert fat32(image.read(sectors * 512)).read('/IDELBA.TXT').rstrip(b'\r\n') == b'idepersist'
         controller = ('AHCI NCQ' if ncq else 'AHCI DMA') if ahci else 'PCI IDE DMA'
+        if slow_ide:
+            controller += ' with throttled I/O'
         print('PASS', controller,
               'GPT FAT32 beyond LBA32, backup CRC recovery and hybrid rejection' if gpt
               else 'FAT32 beyond LBA28, write, flush and cold read')
@@ -324,7 +395,8 @@ def check_ebr(directory, ahci):
             devices = ()
             marker = 'K64-ATA-DISK-OK'
         with hw['machine'](art, directory, drives=drives, devices=devices,
-                           serial=f'file:{serial}'):
+                           serial=f'file:{serial}',
+                           trace=() if ahci else ('ide_bus_exec_cmd', 'ide_dma_cb')):
             hw['wait_frame'](art, 'boot',
                              lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
             assert marker in serial.read_text()
@@ -336,7 +408,7 @@ def check_ebr(directory, ahci):
             usb['keys'](art, 'f3', '0', 'shift-semicolon', 'slash', *'logical', 'dot', *'txt', 'ret')
             usb['contents'](art, 'read-first-logical', 'a')
             usb['keys'](art, 'f3', '2', 'shift-semicolon', 'slash', *'readme', 'dot', *'txt', 'ret')
-            usb['status'](art, 'no-third-logical', 'Could not open as a text file (8 KiB maximum).')
+            usb['status'](art, 'no-third-logical', 'Could not open as a text file (64 KiB maximum).')
         with disk.open('rb') as image:
             for lba, record in zip((0, *table_lbas), records):
                 image.seek(lba * 512)
@@ -384,7 +456,8 @@ def check_multiple(directory, ahci_only=False):
                 f'ide-hd,bus=ide.1,unit=1,drive=data2,serial={identities[2]}',
             )
         with hw['machine'](art, directory, source, memory=256, serial=f'file:{serial}',
-                           drives=drives, devices=devices):
+                           drives=drives, devices=devices,
+                           trace=() if ahci_only else ('ide_bus_exec_cmd', 'ide_dma_cb')):
             hw['wait_frame'](art, 'boot',
                              lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
             ui = runpy.run_path(str(HERE / 'demo-session.py'))['Desktop'](art)
@@ -451,11 +524,14 @@ if __name__ == '__main__':
     p.add_argument('--external', action='store_true', help='boot from RAM and mount the disk beside a non-FAT32 USB drive')
     p.add_argument('--gpt', action='store_true', help='test GPT partitions and backup recovery')
     p.add_argument('--dma-recovery', action='store_true', help='test multi-sector LBA28 DMA and fault recovery')
+    p.add_argument('--slow-ide', action='store_true', help='throttle the PCI IDE disk during write and cold read')
     args=p.parse_args()
     if args.gpt and not args.ahci:
         p.error('--gpt requires --ahci')
     if args.no_ncq and (not args.ahci or args.gpt or args.ebr or args.multiple or args.dma_recovery):
         p.error('--no-ncq requires the standard --ahci disk check')
+    if args.slow_ide and (args.ahci or args.ebr or args.multiple or args.dma_recovery):
+        p.error('--slow-ide requires the standard PCI IDE disk check')
     if args.dma_recovery:
         check_dma_recovery(args.bin_dir.resolve())
     elif args.ebr:
@@ -463,4 +539,4 @@ if __name__ == '__main__':
     elif args.multiple:
         check_multiple(args.bin_dir.resolve(), args.ahci)
     else:
-        check(args.bin_dir.resolve(),args.ahci,args.external,args.gpt,args.no_ncq)
+        check(args.bin_dir.resolve(),args.ahci,args.external,args.gpt,args.no_ncq,args.slow_ide)

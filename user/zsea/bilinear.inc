@@ -57,12 +57,14 @@ zsea_filter_row:
 ; source extent, ECX output extent, ESI pan, and EDI full view extent.
 ; If R8B is set, reverse the resulting coordinate around the full view.
 zsea_filter_coordinate:
+        ; 8192 source columns at 4K need 33 bits before division.
         imul    eax, edx
-        shl     eax, 8
+        shl     rax, 8
         dec     edx
         shl     edx, 8
         mov     r9d, edx
-        xor     edx, edx
+        mov     rdx, rax
+        shr     rdx, 32
         div     ecx
         cmp     eax, r9d
         cmova   eax, r9d

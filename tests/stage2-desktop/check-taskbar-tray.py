@@ -44,6 +44,11 @@ def check_original_settings(work, bin_dir):
                     b'[comkey]\nccomkey1=8\nccomkey2=3\nccomkey3=4\n'
                     b'[altkey]\naltkey1=0\naltkey2=1\naltkey3=5x\naltkey0=2\n')
     manifest['/SETTINGS/LANG.INI'] = ini
+    tray = work/'taskbar.ini'
+    tray.write_bytes(b'[Variables]\nPanelHeight=9x\nSoftenHeight=99\n'
+                     b'[Flags]\nCpuUsage=1\nChangeLang=2\n'
+                     b'[ApplicationsPaths]\nCpuUsage=/PROGRAMS/SYSMON.BIN\nClock=/SYS/GMON\n')
+    manifest['/SETTINGS/TASKBAR.INI'] = tray
     keymap = work / 'keymap.key'
     table = bytearray((ROOT / 'kernel/desktop/assets/classic-keymaps.raw').read_bytes())
     table[7 * 3 * 128 + 0x1e] = ord('x')  # Italian normal plane, physical A
@@ -92,6 +97,13 @@ def check_original_settings(work, bin_dir):
         HW['wait_frame'](guest, 'original-layout-saved',
                          lambda f: text(f, 158, 150, 'map.txt', '000000', 'ffffff'))
         assert FAT['Fat32'](disk.read_bytes()).read('/MAP.TXT') == b'x'
+        ui.key('esc')
+        ui.click(976, 754)
+        HW['wait_frame'](guest, 'custom-meter', lambda f: text(f, 180, 136, 'Process'))
+        ui.key('esc')
+        ui.click(1000, 754)
+        HW['wait_frame'](guest, 'custom-clock', lambda f:
+                         text(f, 312, 184, 'CPU load', 'efff65', '5080d0'))
 
     taskbar = work / 'taskbar.cfg'
     taskbar.write_bytes(struct.pack('<4sIIIII', b'KTB1', 477, 28, 4, 3, 2))
@@ -146,11 +158,12 @@ def check(work, bin_dir):
         ui.click(990, 161)
         ui.click(990, 161)
         wait('system-panel', lambda f: text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
-        ui.click(739, 315)
+        ui.click(210, 389)
         wait('docky-tab', lambda f: text(f, 167, 153, 'Dock position'))
         ui.key('f6')
         wait('keyboard-options', lambda f: text(f, 468, 351, 'Startup keyboard layout'))
-        ui.click(480, 311)              # CPU usage
+        ui.click(480, 311)              # CPU usage starts enabled in the stock INI
+        ui.click(480, 311)              # restore after toggling
         for _ in range(3):              # Startup layout English -> Russian
             ui.click(485, 399)
         ui.key('f2')
@@ -206,7 +219,7 @@ def check(work, bin_dir):
             raise ValueError(f'CPU load meter peaked at {peak} of 22 pixels') from err
         wait('idle-after-load', lambda f: cpu_pixels(f) <= 5)
         ui.click(976, 754)
-        wait('cpu-monitor', lambda f: text(f, 180, 136, 'Process'))
+        wait('cpu-monitor', lambda f: text(f, 312, 184, 'CPU load', 'efff65', '5080d0'))
 
     persisted = FAT['Fat32'](disk.read_bytes(), long_names=True).read('/SETTINGS/TASKBAR64.CFG')
     assert struct.unpack('<4sIIIII', persisted) == (b'KTB1', 989, 28, 4, 3, 3)

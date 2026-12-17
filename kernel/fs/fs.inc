@@ -507,6 +507,8 @@ if defined K64_RUNTIME
         call    fs_ext_resolve
         jmp     .out
 .fat_ready:
+        cmp     dword [fs_xfs_version],0
+        jne     .stream_path
         cmp     dword [fs_ntfs_active],0
         jne     .stream_path
         cmp     dword [fs_exfat_active],0
@@ -636,9 +638,30 @@ end if
 ; eax = FS_OK with edx = fd 0..FS_MAX_FDS-1, or a negative status
 ; ------------------------------------------------------------------
 
+if defined K64_RUNTIME
+; Open a regular path on the selected volume. The caller has already
+; resolved its volume prefix and uses the kernel descriptor table.
+fs_open_local:
+        fs_enter
+        xor     r15d,r15d
+        xor     r12d,r12d
+        jmp     fs_open.resolve_selected
+
+; RCX = path, RDX = private FS_FD_SIZE-byte descriptor. A synchronous
+; path read uses a stack record even if all public slots are occupied.
+fs_open_private:
+        fs_enter
+        mov     r15,rdx
+        xor     edx,edx
+        jmp     fs_open.validate
+end if
+
 fs_open:
         fs_enter
-if ~ defined K64_RUNTIME
+if defined K64_RUNTIME
+        xor     r15d,r15d
+.validate:
+else
         cmp     qword [fs_ready], 0
         je      .enotready
 end if
@@ -656,11 +679,14 @@ if defined K64_RUNTIME
         jnz     .out
         mov     eax, edx
         call    fs_select_volume
+.resolve_selected:
 end if
         call    fs_resolve
         test    eax, eax
         jnz     .out
 if defined K64_RUNTIME
+        cmp     dword [fs_xfs_version],0
+        jne     .allocate
         cmp     dword [fs_ntfs_active],0
         jne     .allocate
         cmp     dword [fs_exfat_active],0
@@ -679,6 +705,10 @@ if defined K64_RUNTIME
         test    eax, eax
         jnz     .out
 .allocate:
+        mov     r8,r15
+        xor     r9d,r9d
+        test    r8,r8
+        jnz     .found
 end if
         mov     r8, fs_fd_table
         xor     r9d, r9d
@@ -718,6 +748,8 @@ if defined K64_RUNTIME
         test    rax,rax
         cmovs   rdx,rax
 .store_descriptor:
+        cmp     dword [fs_xfs_version],0
+        cmovne  rdx,[fs_stream_object_id]
         cmp     dword [fs_exfat_active],0
         cmovne  rdx,[fs_stream_object_id]
         cmp     dword [fs_ntfs_active],0
@@ -733,6 +765,8 @@ if defined K64_RUNTIME
         cmp     dword [fs_exfat_active],0
         cmovne  rdx,[fs_stream_object_bytes]
         cmp     dword [fs_ntfs_active],0
+        cmovne  rdx,[fs_stream_object_bytes]
+        cmp     dword [fs_xfs_version],0
         cmovne  rdx,[fs_stream_object_bytes]
 end if
         mov     [r8 + FS_FD_SIZE_OFF], rdx
@@ -792,6 +826,14 @@ end if
 ; a chain shorter than the directory size is EIO, never a short read
 ; ------------------------------------------------------------------
 
+if defined K64_RUNTIME
+; RCX = private descriptor. RDX and R8 follow fs_read.
+fs_read_private:
+        fs_enter
+        sub     rsp,16
+        mov     rbx,rcx
+        jmp     fs_read.checked
+end if
 fs_read:
         fs_enter
         sub     rsp, 16                 ; [rsp+0] base LBA, [rsp+8] n
@@ -801,6 +843,7 @@ fs_read:
         shl     eax, 6
         mov     rbx, fs_fd_table
         add     rbx, rax
+.checked:
         cmp     qword [rbx + FS_FD_IN_USE], 0
         je      .einval
         cmp     qword [rbx + FS_FD_IS_DIR], 0
@@ -856,6 +899,8 @@ if defined K64_RUNTIME
         call    fs_ext_read_data
         jmp     .iso_result
 .read_chain:
+        cmp     dword [fs_xfs_version],0
+        jne     .xfs_read
         cmp     dword [fs_ntfs_active],0
         jne     .ntfs_read
         cmp     dword [fs_exfat_active],0
@@ -873,6 +918,13 @@ if defined K64_RUNTIME
         mov     r8,r12
         mov     r9,r13
         call    fs_ntfs_read_file
+        jmp     .iso_result
+.xfs_read:
+        mov     rcx,[rbx+FS_FD_CLUSTER]
+        mov     rdx,rbp
+        mov     r8,r12
+        mov     r9,r13
+        call    fs_xfs_read_file
         jmp     .iso_result
 .fat_chain:
 end if
@@ -1134,6 +1186,8 @@ if defined K64_RUNTIME
         cmovne  rax,[fs_stream_object_bytes]
         cmp     dword [fs_ntfs_active],0
         cmovne  rax,[fs_stream_object_bytes]
+        cmp     dword [fs_xfs_version],0
+        cmovne  rax,[fs_stream_object_bytes]
 end if
         mov     [rbx], rax
         movzx   eax, byte [fs_ent_buf + 11]
@@ -1171,6 +1225,34 @@ end if
 ; ------------------------------------------------------------------
 
 if defined K64_RUNTIME
+; Filesystem adapters already produce FAT-layout metadata for GET_FILE_INFO.
+; Export it while the record is in hand. EAX returns the end of the name
+; area, leaving the original 256-byte format and short aliases unchanged.
+assert UTF8_DIRENT_LONG_NAME_BYTES >= 255 * 3 + 1
+assert UTF8_DIRENT_CREATE_FRACTION + 2 = UTF8_DIRENT_LONG_SIZE
+macro fs_dirent_times dst, source, stride
+        local done
+        mov     eax, stride
+        cmp     eax, UTF8_DIRENT_LONG_SIZE
+        jne     done
+        mov     eax, [source + 14]
+        mov     [dst + UTF8_DIRENT_CREATED], eax
+        mov     ax, [source + 18]
+        mov     [dst + UTF8_DIRENT_ACCESSED], ax
+        mov     al, [source + 13]
+        mov     [dst + UTF8_DIRENT_CREATE_FRACTION], al
+        mov     eax, UTF8_DIRENT_CREATED
+done:
+end macro
+
+; RCX = private directory descriptor. R9 is the internal record
+; stride (short for counting, long for the requested range).
+fs_readdir_private:
+        fs_enter
+        sub     rsp,16
+        mov     rbx,rcx
+        jmp     fs_readdir.checked
+
 fs_readdir_utf8:
         mov     r9d, UTF8_DIRENT_SIZE
         jmp     fs_readdir.frame
@@ -1185,16 +1267,17 @@ if defined K64_RUNTIME
 end if
         fs_enter
         sub     rsp, 16                 ; [rsp+0] entry pointer
-if defined K64_RUNTIME
-        mov     [rsp + 48], r9
-        mov     byte [fs_lfn_next], FS_LFN_INACTIVE
-end if
         cmp     ecx, FS_MAX_FDS
         jae     .einval
         mov     eax, ecx
         shl     eax, 6
         mov     rbx, fs_fd_table
         add     rbx, rax
+if defined K64_RUNTIME
+.checked:
+        mov     [rsp + 48], r9
+        mov     byte [fs_lfn_next], FS_LFN_INACTIVE
+end if
         cmp     qword [rbx + FS_FD_IN_USE], 0
         je      .einval
         cmp     qword [rbx + FS_FD_IS_DIR], 0
@@ -1231,6 +1314,8 @@ if defined K64_RUNTIME
         call    fs_ext_readdir
         jmp     .out
 .read_directory_chain:
+        cmp     dword [fs_xfs_version],0
+        jne     .stream_directory
         cmp     dword [fs_ntfs_active],0
         jne     .stream_directory
         cmp     dword [fs_exfat_active],0
@@ -1289,6 +1374,13 @@ end if
         jae     .eio
         mov     rsi, rdx
         add     rdi, r8
+if defined K64_RUNTIME
+        ; A corrupt cycle must not keep an enumeration running forever.
+        mov     rax,[fs_clusters]
+        imul    rax,r8
+        cmp     rdi,rax
+        jae     .eio
+end if
         jmp     .adv
 .have:
         cmp     rsi, 2
@@ -1389,6 +1481,7 @@ if defined K64_RUNTIME
         ; RDI holds the cluster base slot outside the zero-fill.
         rep stosq
         mov     rdi, [rsp + 40]
+        fs_dirent_times rbp, rdx, dword [rsp + 48]
         mov     rcx, [rsp + 0]
         call    fs_lfn_match
         test    eax, eax
@@ -1396,6 +1489,10 @@ if defined K64_RUNTIME
         lea     rcx, [rbp + UTF8_DIRENT_NAME]
         mov     edx, [rsp + 48]
         sub     edx, UTF8_DIRENT_NAME
+        cmp     edx, UTF8_DIRENT_LONG_NAME_BYTES
+        jbe     .export
+        mov     edx, UTF8_DIRENT_LONG_NAME_BYTES
+.export:
         call    fs_lfn_export
 .advance_record:
         add     rbp, [rsp + 48]
@@ -1445,6 +1542,7 @@ if defined K64_RUNTIME
 ; RCX = physical start LBA, RDX = partition length.
 fs_fat32_mount_at:
         fs_enter
+        mov     dword [fs_xfs_version],0
         mov     dword [fs_ntfs_active],0
         call    fs_ntfs_mft_reset
         mov     dword [fs_exfat_active],0

@@ -228,9 +228,15 @@ VIDEO_HELPERS = ['video_bgrx', 'video_clip_rect']
 # the uniform video_enter frame, and the fifth argument load in front
 FRAME = bytes.fromhex('55 53 56 57 41 54 41 55 41 56 41 57 48 83 EC 28')
 STACK_ARG = bytes.fromhex('8B 44 24 28')     # mov eax, [rsp+40]
+# video_blit_rect sets mode 0 and skips the six-byte video_or_rect
+# selector. Both entries must fetch h before changing RSP, then retain
+# the mode in the saved EBP register across the clipping call.
+BLIT_SELECT = bytes.fromhex('45 31 DB EB 06')   # xor r11d,r11d / jmp short +6
+OR_SELECT = bytes.fromhex('41 BB 01 00 00 00')  # mov r11d,1
+COMPOSITE_FRAME = STACK_ARG + FRAME + bytes.fromhex('44 89 DD')
 PROLOGUES = {
     'video_fill_rect': STACK_ARG + FRAME,
-    'video_blit_rect': STACK_ARG + FRAME,
+    'video_blit_rect': BLIT_SELECT + OR_SELECT + COMPOSITE_FRAME,
     'video_readback_rect': STACK_ARG + FRAME,
     'video_bgrx': bytes.fromhex('25'),          # and eax, imm32
     'video_clip_rect': bytes.fromhex('89 C9'),  # mov ecx, ecx
@@ -705,9 +711,21 @@ def check_bodies(chk, man, img, org, label):
            'blit_rect saves the original w before the clip')
     comp = bytes.fromhex('4D 29 C6 49 C1 E6 02')    # sub r14,r8 / shl r14,2
     movsd = body.find(b'\xF3\xA5')
-    advance = body.find(bytes.fromhex('4C 01 F6'), movsd)  # add rsi, r14
-    chk.ok(comp in body and movsd >= 0 and advance > movsd,
+    # Both loops advance RSI by r14 and RDI by r13. An advance found
+    # only in the OR loop must never satisfy the normal copy contract.
+    pitch = bytes.fromhex('4C 01 F6 4C 01 EF')
+    dispatch = body.find(bytes.fromhex('85 ED 75'))  # test ebp,ebp / jnz .or_row
+    chk.ok(0 <= body.find(comp) < dispatch < movsd and
+           body.startswith(pitch, movsd + 2),
            'blit_rect compensates the source row pitch by the original w')
+    # Follow the short JNZ to .or_row and check the exact RGB mask. The
+    # high byte of the destination belongs to the framebuffer.
+    or_row = dispatch + 4 + body[dispatch + 3] if 0 <= dispatch <= len(body) - 4 else -1
+    rgb_or = bytes.fromhex('4C 89 F9 AD 25 FF FF FF 00 09 07 48 83 C7 04 48 FF C9 75 EF')
+    chk.ok(movsd < or_row and body.startswith(rgb_or, or_row),
+           'video_or_rect combines only the source RGB bits')
+    chk.ok(or_row >= 0 and body.startswith(pitch, or_row + len(rgb_or)),
+           'video_or_rect compensates source and destination pitch after clipping')
     field('video_blit_rect', EXPECT_OFFSETS['VIDEO_FB_STATE.stride'],
           'the stride for the destination row offset')
 

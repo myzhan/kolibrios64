@@ -3,6 +3,7 @@
 
 import argparse
 from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
@@ -66,22 +67,38 @@ def check_desktop(art):
     click(990, 161)
     click(990, 161)
     text('shortcut', 424, 229, 'KolibriOS System Panel', background=TOP)
-    text('configuration', 202, 264, 'Configuration')
-    tile = (REPO / 'user/syspanel/panelicons.bgrx').read_bytes()[4096:8192]
+    text('configuration', 172, 264, 'Configuration')
+    tile = (REPO / 'user/syspanel/panelicons.bgrx').read_bytes()[8192:12288]
     icon = b''.join(tile[index:index + 3][::-1] for index in range(0, 4096, 4))
-    frame('date-icon', lambda image: runtime['crop'](image, 307, 290, 32, 32) == icon)
+    frame('date-icon', lambda image: runtime['crop'](image, 361, 290, 32, 32) == icon)
     click(230, 303)
     text('autorun-cedit', 158, 150, 'autorun.dat', bytes(3), b'\xff' * 3)
     keys('esc')
-    text('back-from-autorun', 202, 264, 'Configuration')
+    text('back-from-autorun', 172, 264, 'Configuration')
 
     keys('pgdn')
-    text('diagnostics', 202, 419, 'Diagnostics')
-    click(231, 459)
+    text('diagnostics', 172, 419, 'Diagnostics')
+    click(378, 354)
+    text('gmon', 312, 184, 'CPU load', bytes.fromhex('efff65'), bytes.fromhex('5080d0'))
+    keys('esc')
+    text('back-from-gmon', 172, 419, 'Diagnostics')
+    click(546, 354)
+    text('amdtemp', 340, 424, 'Temperature sensor unavailable.',
+         bytes.fromhex('e9edf2'), bytes.fromhex('182532'))
+    keys('esc')
+    text('back-from-amdtemp', 172, 419, 'Diagnostics')
+    # This VM has no network device. Check the stock argument expansion
+    # without depending on a public server or issuing a real download.
+    click(630, 459)
+    text('speed-url', 200, 207, 'http://kolibrios.org/speedtest/100MB.zip', bytes(3), b'\xff'*3)
+    text('speed-mode', 195, 331, 'Network speed test. No file is saved.', bytes(3), bytes.fromhex('eaeaea'))
+    keys('esc')
+    text('back-from-speed', 172, 419, 'Diagnostics')
+    click(210, 459)
     text('pci', 336, 356, 'PCI Device Enumerator', bytes.fromhex('172737'), bytes.fromhex('ffffff'))
     keys('esc')
-    text('back-to-panel', 202, 419, 'Diagnostics')
-    click(319, 459)
+    text('back-to-panel', 172, 419, 'Diagnostics')
+    click(294, 459)
     text('cpu', 336, 351, 'CPUID - Processor Information', CPU_INK)
     text('vendor', 524, 420, 'GenuineIntel', CPU_INK)
     keys('2')
@@ -94,7 +111,22 @@ def check_desktop(art):
     click(32, 754)
     click(100, 623)
     text('start-menu', 424, 229, 'KolibriOS System Panel', background=TOP)
-    print('PASS: stock shortcut and menu, section icons, paging and native PCI/CPUID tools')
+    print('PASS: stock shortcut and menu, section icons, paging, Ghost Monitor, AMDtemp, Network Speed and PCI/CPUID tools')
+
+
+def check_catalog(disk):
+    fat=runpy.run_path(str(Path(__file__).parents[1]/'stage2-fs/fat32_model.py'))['Fat32']
+    volume=fat(disk.read_bytes(),long_names=True)
+    catalog=(REPO/'user/syspanel/catalog.inc').read_text()
+    paths=re.findall(r'^path_(\d+) db ([0-9,]+)$',catalog,re.M)
+    assert [int(index) for index,_ in paths]==list(range(29)),paths
+    program=volume.read('/PROGRAMS/SYSPANEL.BIN')
+    for _,raw in paths:
+        encoded=bytes(map(int,raw.split(',')))
+        assert encoded[-1]==0 and encoded in program,encoded
+        path=encoded[:-1].decode('ascii')
+        assert volume.read(path).startswith(b'K64APP01'),path
+    print('PASS all 29 System Panel entries refer to installed native programs')
 
 
 def check(art, bin_dir):
@@ -102,6 +134,7 @@ def check(art, bin_dir):
     (art / 'serial.log').unlink(missing_ok=True)
     disk = art / 'disk.img'
     shutil.copy2(REPO / 'build/fs-v1/disk-desktop.img', disk)
+    check_catalog(disk)
     esp = launcher['make_esp'](str(art), str(bin_dir))
     args = SimpleNamespace(qemu='qemu-system-x86_64', mem=128,
                            cpu='qemu64,+popcnt,vendor=GenuineIntel',

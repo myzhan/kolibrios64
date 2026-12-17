@@ -1,8 +1,13 @@
 ; RDC R6040 Fast Ethernet, adapted from drivers/ethernet/R6040.asm.
 ; The controller requires aligned 32-byte records and 32-bit DMA addresses.
 R6040_PCI_ID = 0x604017f3
-R6040_TX_COUNT = 4
-R6040_TX_BUFFER = net_tx_ring + 256
+; R6040.asm TX_RING_SIZE. Reserve the two virtqueue pagesets for frame
+; copies and put both aligned descriptor lists after the common DMA area.
+R6040_TX_COUNT = 16
+R6040_TX_BUFFER = net_rx_ring
+if R6040_TX_COUNT * NET_FRAME_CAP > 2 * NET_Q_PAGES * 4096
+        err 'R6040 transmit frames exceed DMA area'
+end if
 R6040_TIMEOUT = 6 * IRQ_TICK_HZ
 R6040_CTRL = 0x00
 R6040_RESET = 0x04
@@ -45,6 +50,37 @@ macro r6040_write offset
         out     dx,ax
 end macro
 
+; R6040.asm RX_FINISH | RX_NO_DESC | RX_FIFO_FULL | TX_FINISH.
+; Include LINK_CHANGED so duplex changes do not wait for periodic polling.
+R6040_IRQ_EVENTS = 0x17 or R6040_LINK_CHANGE
+r6040_irq_masked:
+        r6040_read R6040_IMR
+        test    ax,ax
+        ret
+
+r6040_irq_enable:
+        mov     ax,R6040_IRQ_EVENTS
+        r6040_write R6040_IMR
+        r6040_read R6040_IMR
+        cmp     ax,R6040_IRQ_EVENTS
+        ret
+
+r6040_irq_disable:
+        xor     eax,eax
+        r6040_write R6040_IMR
+        ret
+
+r6040_irq_ack:
+        ; MISR clears on read. Preserve the link event for the media poll.
+        r6040_read R6040_ISR
+        cmp     ax,0xffff
+        je      .out
+        test    ax,R6040_LINK_CHANGE
+        jz      .out
+        mov     qword [r6040_next_media],0
+.out:
+        ret
+
 r6040_init:
         app_enter
         mov     [r6040_pci],ebx
@@ -80,7 +116,7 @@ r6040_init:
         call    net_dma_base
         test    eax,eax
         jnz     .fail
-        lea     rax,[rdx+net_rx_frames-net_rx_ring+NET_RX_COUNT*NET_FRAME_CAP-1]
+        lea     rax,[rdx+r6040_tx_ring-net_rx_ring+R6040_TX_COUNT*32-1]
         shr     rax,32
         jnz     .fail
         mov     [r6040_dma],edx
@@ -159,7 +195,7 @@ r6040_mdio_read:
         r6040_read R6040_MII_READ
         ret
 
-; CL = PHY register at the selected address, AX = value.
+; CL = PHY register at the selected address, AX = value. CF on timeout.
 r6040_mdio_write:
         r6040_write R6040_MII_WRITE
         movzx   eax,cl
@@ -173,7 +209,10 @@ r6040_mdio_write:
         jz      .done
         pause
         loop    .wait
+        stc
+        ret
 .done:
+        clc
         ret
 
 r6040_detect_phy:
@@ -203,28 +242,74 @@ r6040_detect_phy:
         call    r6040_mdio_read
         cmp     ax,0x0243              ; original IC Plus switch path
         jne     .direct
-        mov     byte [r6040_switch],1
+        ; R6040.asm probe / .phy_readen. Vendor banks may alias ordinary
+        ; PHY addresses on a direct connection. Only touch them on IC Plus.
         mov     byte [r6040_phy],29
         mov     cl,31
         mov     ax,0x175c
         call    r6040_mdio_write
-        mov     [r6040_phy],bl
+        jc      .fail
+        mov     byte [r6040_phy],30
+        mov     al,17
+        call    r6040_mdio_read
+        cmp     eax,0xffff
+        jae     .fail
+        or      ax,0x4000
+        mov     cl,17
+        call    r6040_mdio_write
+        jc      .fail
+        mov     al,17
+        call    r6040_mdio_read
+        cmp     eax,0xffff
+        jae     .fail
+        and     ax,not 0x2000
+        mov     cl,17
+        call    r6040_mdio_write
+        jc      .fail
+        mov     byte [r6040_phy],0
+        mov     cl,19
+        xor     eax,eax
+        call    r6040_mdio_write
+        jc      .fail
+        mov     cl,30
+        mov     ax,0x01f0
+        call    r6040_mdio_write
+        jc      .fail
+        mov     byte [r6040_switch],1
         jmp     .ok
 .direct:
         mov     [r6040_phy],bl
         xor     eax,eax
         call    r6040_mdio_read
         cmp     eax,0xffff
-        jae     .ok
-        and     ax,not 0x0c00          ; enable the PHY without changing its forced mode
+        jae     .fail
+        and     ax,not 0x0c00          ; leave forced speed and duplex intact
         test    ah,0x10
         jz      .control
-        or      ah,2
+        mov     r12d,eax
+        mov     al,4
+        call    r6040_mdio_read
+        cmp     eax,0xffff
+        jae     .fail
+        ; PHY_CAP (10/100 half and full) without erasing pause capabilities.
+        and     ax,not 0x1f
+        or      ax,0x01e1
+        mov     cl,4
+        call    r6040_mdio_write
+        jc      .fail
+        mov     eax,r12d
+        or      ah,2                   ; restart negotiation with new abilities
 .control:
         xor     ecx,ecx
         call    r6040_mdio_write
+        jc      .fail
 .ok:
+        mov     [r6040_phy],bl
         mov     eax,1
+        jmp     .out
+.fail:
+        mov     [r6040_phy],bl
+        xor     eax,eax
 .out:
         app_leave
         ret
@@ -259,17 +344,18 @@ r6040_configure:
 .descriptors:
         cld
         xor     eax,eax
-        lea     rdi,[net_rx_ring]
+        lea     rdi,[r6040_rx_ring]
         mov     ecx,NET_RX_COUNT*4
         rep     stosq
-        lea     rdi,[net_tx_ring]
+        lea     rdi,[r6040_tx_ring]
         mov     ecx,R6040_TX_COUNT*4
         rep     stosq
 
         mov     ebp,[r6040_dma]
-        lea     rdi,[net_rx_ring]
+        lea     rdi,[r6040_rx_ring]
         lea     eax,[rbp+net_rx_frames-net_rx_ring]
-        lea     edx,[rbp+32]
+        lea     r8d,[rbp+r6040_rx_ring-net_rx_ring]
+        lea     edx,[r8+32]
         mov     ecx,NET_RX_COUNT
 .rx:
         mov     word [rdi],R6040_OWN
@@ -279,20 +365,21 @@ r6040_configure:
         add     edx,32
         add     rdi,32
         loop    .rx
-        mov     [rdi-24],ebp
-        mov     eax,ebp
+        mov     [rdi-24],r8d
+        mov     eax,r8d
         r6040_write R6040_RX_LO
         shr     eax,16
         r6040_write R6040_RX_HI
 
-        lea     r8d,[rbp+net_tx_ring-net_rx_ring]
-        lea     rdi,[net_tx_ring]
+        lea     r8d,[rbp+r6040_tx_ring-net_rx_ring]
+        lea     rdi,[r6040_tx_ring]
         lea     eax,[rbp+R6040_TX_BUFFER-net_rx_ring]
         lea     edx,[r8+32]
         mov     ecx,R6040_TX_COUNT
 .tx:
         mov     [rdi+4],eax
         mov     [rdi+8],edx
+        add     eax,NET_FRAME_CAP
         add     edx,32
         add     rdi,32
         loop    .tx
@@ -303,6 +390,8 @@ r6040_configure:
         r6040_write R6040_TX_HI
         mov     dword [r6040_rx_slot],0
         mov     dword [r6040_tx_slot],0
+        mov     dword [r6040_tx_last],0
+        mov     dword [r6040_tx_pending],0
         mov     byte [net_tx_busy],0
         mov     byte [r6040_tx_fault],0
 
@@ -358,52 +447,74 @@ r6040_media:
 r6040_send:
         cmp     byte [net_carrier_down],0
         jne     .out
+        cmp     byte [net_tx_busy],0
+        jne     .out
         app_enter
         mov     eax,[r6040_tx_slot]
+        imul    edx,eax,NET_FRAME_CAP
         shl     eax,5
-        lea     r8,[net_tx_ring+rax]
+        lea     r8,[r6040_tx_ring+rax]
+        test    word [r8],R6040_OWN
+        jnz     .owned
         mov     [r8+2],cx
         lea     rsi,[net_tx_frame]
-        lea     rdi,[R6040_TX_BUFFER]
+        lea     rdi,[R6040_TX_BUFFER+rdx]
         cld
         rep     movsb
         sfence
         mov     word [r8],R6040_OWN
         sfence
+        inc     dword [r6040_tx_slot]
+        and     dword [r6040_tx_slot],R6040_TX_COUNT-1
+        inc     dword [r6040_tx_pending]
+        cmp     dword [r6040_tx_pending],R6040_TX_COUNT
+        setae   byte [net_tx_busy]
+        cmp     dword [r6040_tx_pending],1
+        jne     .poll                   ; new sends cannot postpone a stuck head
         mov     rax,[irq_tick_count]
         add     rax,R6040_TIMEOUT
         mov     [r6040_tx_due],rax
-        mov     byte [net_tx_busy],1
+.poll:
         mov     ax,1
         r6040_write R6040_TX_POLL
+.owned:
         app_leave
 .out:
         ret
 
+; As in the original TX_FINISH loop, release in order up to the first
+; MAC-owned descriptor. A full ring and an empty one have identical cursors.
 r6040_reap:
-        cmp     byte [net_tx_busy],0
-        je      .out
         cmp     qword [r6040_reset_due],0
         jne     .out
         cmp     byte [r6040_tx_fault],0
         jne     .out
-        mov     eax,[r6040_tx_slot]
+.next:
+        cmp     dword [r6040_tx_pending],0
+        je      .out
+        mov     eax,[r6040_tx_last]
         shl     eax,5
-        test    word [net_tx_ring+rax],R6040_OWN
+        test    word [r6040_tx_ring+rax],R6040_OWN
         jnz     .out
+        lfence
         r6040_read R6040_LAST_STATUS
         test    ax,R6040_TX_UNDERRUN
-        jnz     .fault                 ; pump restarts the stopped controller
+        jnz     .fault
         test    ax,R6040_TX_ERR
         jnz     .advance
         inc     qword [net_tx_packets]
 .advance:
-        inc     dword [r6040_tx_slot]
-        and     dword [r6040_tx_slot],R6040_TX_COUNT-1
+        inc     dword [r6040_tx_last]
+        and     dword [r6040_tx_last],R6040_TX_COUNT-1
+        dec     dword [r6040_tx_pending]
         mov     byte [net_tx_busy],0
-        ret
+        mov     rax,[irq_tick_count]
+        add     rax,R6040_TIMEOUT
+        mov     [r6040_tx_due],rax
+        jmp     .next
 .fault:
         mov     byte [r6040_tx_fault],1
+        mov     byte [net_tx_busy],1
 .out:
         ret
 
@@ -415,19 +526,24 @@ r6040_pump:
         test    rax,rax
         jnz     .complete_reset
         call    r6040_reap
-        cmp     byte [net_tx_busy],0
+        cmp     byte [r6040_tx_fault],0
+        jne     .restart
+        cmp     dword [r6040_tx_pending],0
         je      .media
-        mov     eax,[r6040_tx_slot]
-        shl     eax,5
-        test    word [net_tx_ring+rax],R6040_OWN
-        jz      .restart
         mov     rax,[irq_tick_count]
         cmp     rax,[r6040_tx_due]
         jae     .restart
 .media:
+        ; A normal poll may run before a pending PCI interrupt is dispatched.
+        ; Leave its status intact so a shared line is not misclassified.
+        cmp     dword [pci_intx_index],0
+        jne     .timer
+        cmp     dword [pci_msi_function],0
+        jne     .timer
         r6040_read R6040_ISR
         test    ax,R6040_LINK_CHANGE
         jnz     .check_link
+.timer:
         mov     rax,[irq_tick_count]
         cmp     rax,[r6040_next_media]
         jb      .rx
@@ -439,7 +555,7 @@ r6040_pump:
         mov     r12d,[r6040_rx_slot]
         mov     eax,r12d
         shl     eax,5
-        lea     r13,[net_rx_ring+rax]
+        lea     r13,[r6040_rx_ring+rax]
         mov     ax,[r13]
         test    ax,R6040_OWN
         jnz     .done
@@ -485,8 +601,23 @@ r6040_pump:
         test    eax,eax
         jz      .dead
         call    r6040_media
+        cmp     dword [pci_intx_index],0
+        jne     .rearm
+        cmp     dword [pci_msi_function],0
+        je      .done
+.rearm:
+        call    r6040_irq_enable
+        je      .done
+        call    net_irq_stop
         jmp     .done
 .dead:
+        cmp     dword [pci_intx_index],0
+        jne     .stop
+        cmp     dword [pci_msi_function],0
+        je      .disabled
+.stop:
+        call    net_irq_stop
+.disabled:
         mov     byte [r6040_dead],1
         mov     byte [net_tx_busy],0
 .done:

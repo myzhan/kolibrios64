@@ -2,7 +2,9 @@
 ; to previously scanned clusters update the count in fs_fat_store.
 FS_SPACE_SECTORS_PER_CALL = 64
 
-; RCX = volume slot. RAX capacity and RDX free bytes, or a signed error.
+; RCX = volume slot. RAX capacity, RDX free bytes and R8 allocation
+; unit bytes, or a signed error. Capture the unit before restoring the
+; previous mount, including for temporary and file-backed volumes.
 fs_volume_space:
         fs_enter
         mov     r15d,[fs_active_volume]
@@ -16,14 +18,16 @@ fs_volume_space:
         call    fs_select_volume
         cmp     qword [fs_ready],0
         je      .missing
-        cmp     dword [fs_ext_inodes],0
-        jne     .unsupported
-        cmp     dword [fs_exfat_active],0
-        jne     .unsupported
-        cmp     dword [fs_iso_blocks],0
-        jne     .unsupported
         cmp     byte [fs_write_failed],0
         jne     .io
+        cmp     dword [fs_ext_inodes],0
+        jne     .ext
+        cmp     dword [fs_xfs_version],0
+        jne     .unsupported
+        cmp     dword [fs_exfat_active],0
+        jne     .exfat
+        cmp     dword [fs_iso_blocks],0
+        jne     .unsupported
         cmp     dword [fs_ntfs_active],0
         jne     .ntfs
         mov     rbx,[fs_space_cursor+r12*8]
@@ -71,6 +75,13 @@ fs_volume_space:
         lea     rax,[r13-2]
         imul    rax,rcx
         jmp     .out
+.ext:
+        call    fs_ext_volume_space
+        jmp     .out
+.exfat:
+        mov     ecx,r12d
+        call    fs_exfat_volume_space
+        jmp     .out
 .ntfs:
         mov     ecx,r12d
         call    fs_ntfs_volume_space
@@ -89,6 +100,12 @@ fs_volume_space:
 .unavailable:
         xor     edx,edx
 .out:
+        xor     r14d,r14d
+        test    rax,rax
+        js      .restore
+        mov     r14,[fs_spc]
+        shl     r14,FS_SECTOR_SHIFT
+.restore:
         cmp     r15d,[fs_active_volume]
         je      .leave
         test    r15d,r15d
@@ -98,5 +115,65 @@ fs_volume_space:
         call    fs_select_volume
         mov     rax,rbx
 .leave:
+        mov     r8,r14
         fs_leave
+        ret
+
+; The shared superblock buffer may contain metadata from another volume.
+; Re-read the mounted volume so committed allocations are reflected immediately.
+fs_ext_volume_space:
+        sub     rsp,40
+        mov     rcx,[fs_ext_base]
+        mov     rdx,[fs_total]
+        lea     r8,[blk_read]
+        xor     r9d,r9d
+        call    fs_ext_super
+        test    eax,eax
+        jz      .error
+        mov     edx,[fs_ext_super_buf+0xc]
+        test    dword [fs_ext_features],EXT_INCOMPAT_64BIT
+        jz      .size
+        mov     eax,[fs_ext_super_buf+0x158]
+        shl     rax,32
+        or      rdx,rax
+.size:
+        mov     rax,[fs_ext_blocks]
+        cmp     rdx,rax
+        ja      .error
+        mov     ecx,[fs_ext_block_size]
+        imul    rax,rcx
+        imul    rdx,rcx
+        jmp     .out
+.error:
+        mov     rax,FS_EIO
+        xor     edx,edx
+.out:
+        add     rsp,40
+        ret
+
+; Count set bits in a buffer padded to a full qword. Ignore unused tail bits.
+; RCX buffer, EDX valid bits, EAX allocated count.
+fs_count_bitmap_used:
+        mov     r8,rcx
+        mov     ecx,edx
+        and     ecx,63
+        shr     edx,6
+        xor     eax,eax
+        test    edx,edx
+        jz      .tail
+.word:
+        popcnt  r9,[r8]
+        add     eax,r9d
+        add     r8,8
+        dec     edx
+        jnz     .word
+.tail:
+        test    ecx,ecx
+        jz      .out
+        mov     r9,[r8]
+        neg     ecx
+        shl     r9,cl
+        popcnt  r9,r9
+        add     eax,r9d
+.out:
         ret

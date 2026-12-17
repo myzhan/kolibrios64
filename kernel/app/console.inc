@@ -1,5 +1,5 @@
-; One duplex channel per frontend. Endpoints are bound by PID, so slot
-; reuse cannot reconnect a child to an unrelated process.
+; One duplex channel per frontend. Foreground changes preserve its queues.
+; Endpoints are bound by PID, so slot reuse cannot reconnect unrelated tasks.
 virtual at 0
         console_used dq ?
         console_data rb CONSOLE_CAPACITY
@@ -22,15 +22,12 @@ app_h_console:
         je      .zero
 .resolve:
         xor     r14d, r14d              ; owner and peer for this operation
-        mov     rcx, [rbp + task_console_owner]
-        test    rcx, rcx
+        cmp     qword [rbp + task_console_owner], 0
         jz      .frontend
-        call    app_task_lookup
+        mov     rcx, rbp
+        call    app_console_endpoint
         test    rax, rax
         jz      .closed
-        mov     rcx, [rbp + task_pid]
-        cmp     [rax + task_console_child], rcx
-        jne     .closed
         mov     r13, rax
         mov     r14, rax
         cmp     ebx, CONSOLE_INFO
@@ -42,7 +39,7 @@ app_h_console:
         jmp     .transfer
 .frontend:
         mov     r13, rbp
-        mov     rcx, [r13 + task_console_child]
+        mov     rcx, [r13 + task_console_active]
         test    rcx, rcx
         jz      .closed
         call    app_task_lookup
@@ -138,21 +135,63 @@ app_h_console:
         app_leave
         ret
 
-; RBP = exiting process. An exited frontend owns no live console child.
-; Child exit leaves the output drainable by its frontend.
+; RCX = task. Return its frontend while it owns the foreground, or zero.
+app_console_endpoint:
+        sub     rsp, 40
+        mov     r8, [rcx + task_pid]
+        mov     [rsp + 32], r8
+        mov     rcx, [rcx + task_console_owner]
+        call    app_task_lookup
+        test    rax, rax
+        jz      .out
+        mov     r8, [rsp + 32]
+        cmp     [rax + task_console_active], r8
+        je      .out
+        xor     eax, eax
+.out:
+        add     rsp, 40
+        ret
+
+; Mark the attached subtree before restoring the surviving parent. Keep
+; the frontend's last output drainable after its original child has exited.
+; RBP = exiting process.
 app_console_close:
         app_enter
-        mov     rcx, [rbp + task_console_child]
+        mov     rbx, rbp
+.next:
+        mov     rcx, [rbx + task_console_child]
         call    app_task_lookup
         test    rax, rax
         jz      .owner
         mov     byte [rax + window_close], 1
+        mov     rbx, rax
+        jmp     .next
 .owner:
         mov     rcx, [rbp + task_console_owner]
         call    app_task_lookup
         test    rax, rax
         jz      .out
+        mov     r13, rax
+        mov     rcx, [rbx + task_pid]
+        cmp     [r13 + task_console_active], rcx
+        jne     .wake
+        mov     rcx, [rbp + task_parent]
+        call    app_task_lookup
+        test    rax, rax
+        jz      .wake
+        mov     rcx, [r13 + task_pid]
+        cmp     [rax + task_console_owner], rcx
+        jne     .wake
+        mov     rcx, [rbp + task_pid]
+        cmp     [rax + task_console_child], rcx
+        jne     .wake
+        mov     qword [rax + task_console_child], 0
+        mov     rcx, [rax + task_pid]
+        mov     [r13 + task_console_active], rcx
         mov     rcx, rax
+        call    app_task_wake_waiters
+.wake:
+        mov     rcx, r13
         call    app_task_wake_waiters
 .out:
         app_leave

@@ -60,10 +60,95 @@ input_keyboard_irq:
         mov     r10, r9                 ; buffer raw value
         xor     r8d, r8d                ; buffer ascii value
         cmp     qword [input_kbd_e0], 0
+if defined K64_RUNTIME
+        je      .ps2
+        mov     qword [input_kbd_e0],0
+        or      r10d,INPUT_RAW_E0_FLAG
+.ps2:
+        mov     edx,1
+        jmp     .sources
+.usb:
+        mov     r10d,edx
+        movzx   r9d,dl
+        xor     r8d,r8d
+        mov     edx,2
+.sources:
+        ; Only physical Escape can revoke the active session. Releasing
+        ; its held keys must precede decoding Escape with local modifiers.
+        cmp     r10d,1
+        jne     .combine
+        cmp     qword [input_session_owner],0
+        je      .combine
+        push    rdx
+        call    input_session_cancel
+        pop     rdx
+        mov     r10d,1
+        mov     r9d,1
+        xor     r8d,r8d
+        jmp     .combine
+.session:
+        mov     r10d,edx
+        movzx   r9d,dl
+        xor     r8d,r8d
+        mov     edx,4
+.combine:
+        ; Bits 0, 1, 2 track 8042, USB and the software session.
+        lea     rcx,[input_key_sources]
+        mov     eax,r10d
+        and     eax,INPUT_RAW_E0_FLAG or 0x7f
+        add     rcx,rax
+        test    r9b,INPUT_SCANCODE_BREAK
+        jnz     .source_break
+        mov     al,[rcx]
+        or      [rcx],dl
+        test    al,al
+        jz      .accepted
+        test    al,dl
+        jz      .out
+        ; One repeat source, in priority order USB, 8042, session.
+        cmp     dl,2
+        je      .accepted
+        test    al,2
+        jnz     .out
+        cmp     dl,1
+        je      .accepted
+        test    al,1
+        jnz     .out
+        jmp     .accepted
+.source_break:
+        not     dl
+        and     [rcx],dl
+        jnz     .out
+.accepted:
+        ; The ABI combines left and right Ctrl/Alt. A break on one side
+        ; must leave the modifier active while the opposite side is down.
+        mov     eax,r9d
+        and     eax,0x7f
+        cmp     eax,INPUT_SC_CTRL
+        je      .ctrl_sources
+        cmp     eax,INPUT_SC_ALT
+        je      .alt_sources
+        test    r10d,INPUT_RAW_E0_FLAG
+        jnz     .store
+        jmp     .plain
+.ctrl_sources:
+        mov     r11,[input_kbd_mods]
+        mov     al,[input_key_sources+INPUT_SC_CTRL]
+        or      al,[input_key_sources+INPUT_RAW_E0_FLAG+INPUT_SC_CTRL]
+        jnz     .set_ctrl
+        jmp     .clr_ctrl
+.alt_sources:
+        mov     r11,[input_kbd_mods]
+        mov     al,[input_key_sources+INPUT_SC_ALT]
+        or      al,[input_key_sources+INPUT_RAW_E0_FLAG+INPUT_SC_ALT]
+        jnz     .set_alt
+        jmp     .clr_alt
+else
         je      .plain
         mov     qword [input_kbd_e0], 0
         or      r10, INPUT_RAW_E0_FLAG  ; extended key, ascii stays 0
         jmp     .store
+end if
 .plain:
         mov     r11, [input_kbd_mods]
 if defined K64_RUNTIME
@@ -76,6 +161,8 @@ if defined K64_RUNTIME
 .not_num:
         cmp     r9d, 0x46
         jne     .not_scroll
+        cmp     byte [desktop_hotkey_down + 0x46], 0
+        jne     .store
         xor     r11, INPUT_MOD_SCROLL
         jmp     .mod_done
 .not_scroll:
@@ -90,6 +177,7 @@ end if
         je      .set_rshift
         cmp     r9d, INPUT_SC_RSHIFT or INPUT_SCANCODE_BREAK
         je      .clr_rshift
+if ~ defined K64_RUNTIME
         cmp     r9d, INPUT_SC_CTRL
         je      .set_ctrl
         cmp     r9d, INPUT_SC_CTRL or INPUT_SCANCODE_BREAK
@@ -98,8 +186,13 @@ end if
         je      .set_alt
         cmp     r9d, INPUT_SC_ALT or INPUT_SCANCODE_BREAK
         je      .clr_alt
+end if
         jmp     .key
 .caps:
+if defined K64_RUNTIME
+        cmp     byte [desktop_hotkey_down + INPUT_SC_CAPS], 0
+        jne     .store
+end if
         xor     r11, INPUT_MOD_CAPS     ; toggle on make only
 if defined K64_RUNTIME
         mov     byte [app_window_dirty],1
@@ -166,6 +259,7 @@ if defined K64_RUNTIME
         jc      .out
         mov     al, [input_ps2_devices]
         or      al, [input_usb_devices]
+        or      al, [i2c_online]
         test    al, INPUT_PS2_MOUSE
         jnz     .queue
         test    qword [input_kbd_mods], INPUT_MOD_ALT
@@ -178,17 +272,28 @@ end if
         sub     rax, [input_kbd_head]
         cmp     rax, INPUT_KBD_CAP
         jae     .drop
+        jmp     input_publish_key
+.drop:
+        inc     qword [input_kbd_drops]
+.out:
+        ret
+
+; Both physical input and the key panel publish here with interrupts off.
+; The caller has reserved a slot. Keep the original 16-byte ABI unchanged.
+input_publish_key:
         mov     rax, [input_kbd_used]
         input_kbd_slot
         lea     rdx, [input_kbd_buf]
         mov     [rdx + rax], r8
         mov     [rdx + rax + 8], r10
+if defined K64_RUNTIME
+        shr     eax,4
+        mov     dl,byte [desktop_keyboard_layout]
+        mov     [input_kbd_layout+rax],dl
+end if
         inc     qword [input_kbd_used]
         ret
-.drop:
-        inc     qword [input_kbd_drops]
-.out:
-        ret
+
 
 ; ------------------------------------------------------------------
 ; the frozen en_US set 1 maps, 128 bytes each, indexed by the make
@@ -364,6 +469,7 @@ input_translate_layout:
         xor     r8d,0x20
         ret
 
+include 'key-text.inc'
 input_stock_keymaps file '../desktop/assets/classic-keymaps.raw'
 assert $-input_stock_keymaps = KEYBOARD_STOCK_BYTES
 end if

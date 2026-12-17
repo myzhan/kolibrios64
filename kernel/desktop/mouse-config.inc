@@ -40,3 +40,4 @@ desktop_mouse_configure:
         ret
 include '../../user/common/ini.inc'
 include '../../user/common/mouse-ini.inc'
+include '../drivers/i2chid/settings.inc'

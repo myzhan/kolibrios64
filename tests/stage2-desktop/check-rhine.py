@@ -17,9 +17,10 @@ ROOT = hardware['REPO']
 builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
 
 
-def fixture(work, bin_dir, revision, phy):
+def fixture(work, bin_dir, chip, revision, phy):
     driver = 'drivers/net/rhine.inc'
-    model = (HERE / 'nic-model-peer.inc').read_text() + (HERE / 'rhine-model.inc').read_text()
+    model = '\n'.join((HERE / name).read_text() for name in (
+        'nic-model-peer.inc', 'nic-linked-burst.inc', 'rhine-model.inc'))
     reads = '''        if accumulator eq eax
                 mov eax,dword [rhine_model_regs+offset]
         else if accumulator eq ax
@@ -67,7 +68,22 @@ def fixture(work, bin_dir, revision, phy):
         mov     word [rhine_model_phy+8],0x01e1
         mov     word [rhine_model_phy+10],0x01e1'''
     return hardware['fixture_kernel'](work / 'fixture', bin_dir, [
-        ('drivers/net/ethernet.inc', 'cmp     eax,0x30431106', 'cmp     eax,0x00051b36'),
+        # VT3043 exercises polled fallback. Supply MSI at the vector
+        # boundary on the remaining devices and verify routing separately.
+        ('drivers/net/pci-irq.inc','        call    pci_msi_enable',
+         '        xor     eax,eax' if chip == 0x3043 else
+         '        mov     [pci_msi_function],ebx\n        mov     eax,1'),
+        ('drivers/net/pci-irq.inc','        call    pci_intx_prepare','        xor     eax,eax'),
+        ('drivers/net/ethernet.inc', 'cmp     eax,0x30431106', f'''cmp     eax,0x00051b36
+        jne     @f
+        mov     eax,0x{chip:04x}1106
+@@:
+        cmp     eax,0x30431106'''),
+        (driver, '''lea     ecx,[rbx+0x50]         ; VT6102 PCI MODE3 MII-enable bit
+        call    pci_cfg_read''', 'mov     eax,[rhine_model_mode3]'),
+        (driver, '''or      edx,1 shl 26
+        call    pci_cfg_write''', '''or      edx,1 shl 26
+        mov     [rhine_model_mode3],edx'''),
         ('drivers/net/ethernet.inc',
          """mov     r15d,0x401             ; DMA enabled after a verified MAC reset
         jmp     .enable""",
@@ -77,19 +93,22 @@ def fixture(work, bin_dir, revision, phy):
         (driver, '        in      accumulator,dx', reads),
         (driver, '        out     dx,accumulator', writes),
         (driver, '        mov     [rhine_revision],al', f'        mov byte [rhine_revision],{revision}'),
-        (driver, '\nrhine_init:', f'\nRHINE_MODEL_PHY = {phy}\n' + model + '\nrhine_init:'),
+        (driver, '\nrhine_init:', f'\nRHINE_MODEL_PHY = {phy}\nRHINE_MODEL_DEVICE = {chip}\n' + model + '\nrhine_init:'),
         (driver, '        mov     [rhine_pci],ebx', '        mov     [rhine_pci],ebx' + seed),
         ('drivers/net/ethernet-data.inc', 'rhine_command:    db 0', '''rhine_command:    db 0
 rhine_model_regs:       rb 256
 rhine_model_phy:        rw 32
+rhine_model_mode3:      dd 0xa1012345
 rhine_model_echoes:     dd 0
 rhine_model_slot:       dd 0
+rhine_model_tx_slot:    dd 0
 rhine_model_resets:     dd 0
 rhine_model_link_until: dq 0
 rhine_model_rx_kicked:  db 0
 rhine_model_seeded:     db 0
 rhine_model_demand:     db 0
-rhine_model_error:      db 0'''),
+rhine_model_error:      db 0
+rhine_model_injected:   db 0'''),
         ('desktop/desktop.inc', '        call    net_pump',
          '        call    net_pump\n        call    rhine_model_tick'),
     ])
@@ -141,9 +160,9 @@ def run_probe(work, images, disk, description, *, memory=128, device='pci-testde
     print(f'PASS {description}: {bus}, {data_path}, TX timeout and link recovery')
 
 
-def check_variant(work, bin_dir, disk, revision, phy):
-    images = fixture(work, bin_dir, revision, phy)
-    run_probe(work, images, disk, f'Rhine revision {revision:#04x}')
+def check_variant(work, bin_dir, disk, chip, revision, phy):
+    images = fixture(work, bin_dir, chip, revision, phy)
+    run_probe(work, images, disk, f'Rhine 1106:{chip:04x} revision {revision:#04x}')
 
 
 def probe_disk(work, model_nic):
@@ -165,8 +184,11 @@ def check(bin_dir):
         work = Path(directory)
         disk = probe_disk(work, 'NET_CARD_RHINE')
         with ThreadPoolExecutor(max_workers=2) as workers:
-            tasks = [workers.submit(check_variant, work / f'rev{revision:02x}', bin_dir, disk, revision, phy)
-                     for revision, phy in ((0x05, 3), (0x74, 3), (0x83, 1))]
+            variants = ((0x3043, 0x05, 3), (0x6100, 0x20, 3), (0x3065, 0x74, 3),
+                        (0x3106, 0x83, 1), (0x3053, 0x90, 1))
+            tasks = [workers.submit(check_variant, work / f'via{chip:04x}', bin_dir,
+                                    disk, chip, revision, phy)
+                     for chip, revision, phy in variants]
             for task in tasks:
                 task.result()
 

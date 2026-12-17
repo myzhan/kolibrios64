@@ -32,7 +32,7 @@ def prepare(work):
     malformed = work / 'bad.sna'
     struct.pack_into('<H', header, 23, 0xffff)
     malformed.write_bytes(header + ram)
-    manifest = {'/ROMS/KEYS.SNA': snap, '/ROMS/BAD.SNA': malformed, **manifest}
+    manifest = {'/ROMS/Keys ' + 'я' * 132 + '.SNA': snap, '/ROMS/BAD.SNA': malformed, **manifest}
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     return disk
@@ -76,13 +76,13 @@ def check(art):
 
     text('F1 Open SNA')
     color('48K ROM clears the screen', (176, 176, 176))
-    pick(2)
+    pick(0)  # SNA filter skips the two CHIP-8 ROMs.
     text('48K SNA snapshot loaded')
     color('Z80 executes snapshot', (255, 0, 0))
     runtime['monitor'](art, 'sendkey a 1200')
     color('keyboard press reaches ULA', (0, 0, 255))
     color('keyboard release reaches ULA', (255, 0, 0))
-    pick(3)
+    pick(1)
     text('Unable to load 48K SNA snapshot')
     color('invalid SNA leaves running machine intact', (255, 0, 0))
     ui.key('f2')

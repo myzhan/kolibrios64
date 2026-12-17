@@ -12,7 +12,7 @@ include '../../user/common/network.inc'
 
 virtual at 0x100600000
 frame  rd CLIENT_W * CLIENT_H
-input  rb 5
+input  rb 1500
 end virtual
 
 start:
@@ -117,7 +117,108 @@ start:
         call    system
         test    rax, rax
         jnz     fail
-        lea     rbx, [passed]
+        ; The original kernel clamps a large requested backlog to 20.
+        mov     edi,SYSTEM_NET_TCP_LISTEN
+        mov     esi,9091
+        mov     edx,100
+        call    system
+        test    rax,rax
+        jle     fail
+        mov     r12,rax
+        lea     rbx,[passed]
+        call    paint
+.wait_child:
+        call    idle
+        call    accept
+        cmp     rax,NET_TCP_AGAIN
+        je      .wait_child
+        test    rax,rax
+        jle     fail
+        cmp     r8d,32100
+        jne     fail
+        mov     r13,rax
+        mov     edi,SYSTEM_NET_STREAM_CLOSE
+        mov     r10,r12
+        call    system
+        test    rax,rax
+        jnz     fail
+        ; Only the accepted stream should remain after retiring 19 SYNs.
+        mov     edi,SYSTEM_SOCKET_SNAPSHOT
+        xor     esi,esi
+        xor     edx,edx
+        call    system
+        cmp     rax,1
+        jne     fail
+        ; A peer MSS larger than our MTU must still yield 1448 data bytes plus timestamps.
+        lea     rdi,[input]
+        mov     ecx,1500
+        mov     al,0xa5
+        rep stosb
+        mov     edi,SYSTEM_NET_STREAM_SEND
+        lea     rsi,[input]
+        mov     edx,1500
+        mov     r10,r13
+        call    system
+        cmp     rax,1448
+        jne     fail
+        ; The peer withholds its ACK until all 128 KiB are queued. This
+        ; second send gates reads without relying on guest or host timing.
+.gate:
+        mov     edi,SYSTEM_NET_STREAM_SEND
+        lea     rsi,[input]
+        mov     edx,1
+        mov     r10,r13
+        call    system
+        cmp     rax,NET_TCP_AGAIN
+        jne     .sent
+        call    idle
+        jmp     .gate
+.sent:
+        cmp     rax,1
+        jne     fail
+        mov     edi,SYSTEM_NET_STREAM_PEEK
+        mov     r10,r13
+        call    system
+        cmp     rax,128*1024
+        jne     fail
+        xor     ebp,ebp
+.bulk:
+        mov     edi,SYSTEM_NET_STREAM_RECV
+        mov     r10,r13
+        lea     rsi,[input]
+        mov     edx,777
+        call    system
+        cmp     rax,NET_TCP_AGAIN
+        je      .idle_read
+        test    rax,rax
+        js      fail
+        jz      .finish
+        mov     ecx,eax
+        lea     rsi,[input]
+.verify:
+        lodsb
+        cmp     al,bpl
+        jne     fail
+        inc     ebp
+        loop    .verify
+        jmp     .bulk
+.idle_read:
+        call    idle
+        jmp     .bulk
+.finish:
+        mov     edi,SYSTEM_NET_STREAM_PEEK
+        mov     r10,r13
+        call    system
+        test    rax,rax
+        jnz     fail
+        cmp     ebp,144000
+        jne     fail
+        mov     edi,SYSTEM_NET_STREAM_CLOSE
+        mov     r10,r13
+        call    system
+        test    rax,rax
+        jnz     fail
+        lea     rbx,[bulk_pass]
         jmp     show
 fail:
         lea     rbx, [failed]
@@ -152,6 +253,7 @@ paint:
 ready     db 'Listening on 9090', 0
 accepted  db 'Accepted and closed listener', 0
 passed    db 'TCP server passed', 0
+bulk_pass db 'TCP ring passed',0
 failed    db 'TCP server probe failed', 0
 reply     db 'world'
 include '../../user/common/canvas.inc'

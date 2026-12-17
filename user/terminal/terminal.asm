@@ -19,7 +19,8 @@ TEXT_CELL_ATTRIBUTES = 1
 
 COLS = 80
 ROWS = 25
-SERIAL_H = ROWS * 16
+SERIAL_BAR_Y = ROWS * 16
+SERIAL_H = SERIAL_BAR_Y + 24
 
 TEXT_COLS = CONSOLE_TEXT_COLUMNS
 TEXT_PITCH = TEXT_COLS*4 + 1
@@ -43,7 +44,8 @@ row_bytes       rd 1
 utf8_bytes      rb 4
 utf8_needed     db 1
 utf8_count      db 1
-paste_buffer    rb CLIPBOARD_MAX_BYTES
+paste_buffer    rb COMMAND_PASTE_BYTES
+paste_scratch   rb COMMAND_PASTE_BYTES
 paste_offset    rd 1
 paste_size      rd 1
 shell_control   db 1
@@ -55,6 +57,8 @@ scroll_rows     rd 1
 child_pid       rq 1
 shell_argument  rq 1
 program_mode    db 1
+close_success   db 1
+pass_escape     db 1
 program_path    rb PROCESS_ARGUMENT_BYTES
 pending_key     db 1
 finished        db 1
@@ -66,12 +70,28 @@ serial_bits     rd 1
 serial_stop     rd 1
 serial_parity   rd 1
 serial_echo     rd 1
+serial_flow     rd 1
+serial_latency  rd 2          ; COM5 and COM7, zero keeps the bridge timer
 serial_field    rd 1
 serial_status   rq 1
+serial_count    rd 1
+serial_total    rd 1
+serial_handle   rd 1
+serial_conf     rb SP_CONF_BYTES
+serial_bytes    rd 1
+serial_list     rb SERIAL_ACM_PORT2 * SERIAL_ENTRY_BYTES
+serial_poll_due rq 1
+serial_wait_ticks rd 1
+serial_inputs   rd 1
+serial_outputs  rd 1
+serial_auto     rd 1
+serial_line_error db 1
 serial_ctrl     db 1
-serial_tx       rb 3
+serial_closing  db 1
+serial_break_on db 1
+SERIAL_TX_CAPACITY = 256
+serial_tx       rb SERIAL_TX_CAPACITY
 serial_tx_size  rd 1
-serial_tx_offset rd 1
 cells           rw COLS * ROWS
 cursor_x        rd 1
 cursor_y        rd 1
@@ -90,6 +110,19 @@ start:
         jne     .serial_arg
         cmp     word [r12+4], 'ec'
         jne     .serial_arg
+        ; --exec! closes this terminal only after a successful child exit.
+        ; --exec+ also forwards Escape to interactive console children.
+        cmp     word [r12+6], '+ '
+        jne     .check_close
+        mov     byte [pass_escape],1
+        jmp     .close_on_success
+.check_close:
+        cmp     word [r12+6], '! '
+        jne     .exec_normal
+.close_on_success:
+        mov     byte [close_success],1
+        inc     r12
+.exec_normal:
         cmp     byte [r12+6], ' '
         jne     .serial_arg
         call    parse_program
@@ -145,7 +178,14 @@ start:
         test    dl,0x80
         jnz     .main
         cmp     edx, 1
+        jne     .function
+        cmp     byte [pass_escape],0
         je      .exit
+        cmp     byte [finished],0
+        jne     .exit
+        mov     al,27
+        jmp     .queue
+.function:
         cmp     edx, 0x3c
         je      .serial
         cmp     edx, 0x149
@@ -359,6 +399,11 @@ read_output:
         syscall
         test    rax, rax
         jnz     .out
+        test    rdx,rdx
+        jnz     .show_exit
+        cmp     byte [close_success],0
+        jne     start.exit
+.show_exit:
         mov     r14, rdx
         mov     byte [finished], 1
         lea     rsi, [exit_prefix]
@@ -438,9 +483,11 @@ program_restart_keys db 'ENTER Restart Program   PGUP / PGDN Scroll   ESC Close'
 
 include '../common/canvas.inc'
 
+include '../common/serial-port.inc'
 include 'serial-mode.inc'
 include '../common/ansi-console.inc'
 
 include 'shell-paste.inc'
 include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
 include '../common/utf8.inc'

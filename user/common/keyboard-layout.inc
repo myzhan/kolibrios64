@@ -26,3 +26,8 @@ KEYBOARD_MAP_ALT = 3
 KEYBOARD_MAP_BYTES = 128
 KEYBOARD_LAYOUT_BYTES = 3*KEYBOARD_MAP_BYTES
 KEYBOARD_STOCK_BYTES = KEYBOARD_LAYOUT_COUNT*KEYBOARD_LAYOUT_BYTES
+
+; Consume one focused keyboard event from the SYS_READ_KEY queue.
+; RAX = Unicode scalar (zero for non-text), RDX = original Set 1 code.
+; RAX = RDX = 0 if empty. The layout is captured when the key is queued.
+SYSTEM_READ_KEY_TEXT = 134

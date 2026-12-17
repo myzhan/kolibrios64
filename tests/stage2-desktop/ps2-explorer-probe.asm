@@ -46,6 +46,8 @@ start:
         call    marker
         mov     r13d,POINTER_BUTTON_SIDE
         call    wait_buttons
+        mov     r10d,POINTER_BUTTON_SIDE
+        call    check_edge
         mov     edi,POLL_CLIENT
         mov     eax,SYS_POLL
         syscall
@@ -75,6 +77,9 @@ start:
         mov     r13d,POINTER_BUTTON_SIDE or 0x80000000
 .both:
         call    wait_buttons
+        mov     r10d,r13d
+        xor     r10d,POINTER_BUTTON_SIDE
+        call    check_edge
         mov     r14d,EVENT_SCROLL
         call    wait_scroll
         mov     edi,SYSTEM_POINTER_SCROLL
@@ -89,12 +94,32 @@ start:
         call    scroll
         test    rax,rax
         jnz     fail
+        ; The legacy accumulator contains both axes even after draining
+        ; the hit-tested queues. The high word still holds +1 right.
+        mov     r10d,0x10002
+        sub     r10d,r12d
+        call    drain_wheel
         lea     rdi,[vertical_done]
         call    marker
 
         mov     ebx,4
+        mov     r10d,r13d
         xor     r13d,r13d
         call    wait_buttons
+        ; A device may report the two releases together or in order.
+.release:
+        call    read_edge
+        test    eax,edx
+        jnz     fail
+        mov     ecx,eax
+        or      ecx,r10d
+        cmp     ecx,r10d
+        jne     fail
+        xor     r10d,eax
+        cmp     edx,r10d
+        jne     fail
+        test    r10d,r10d
+        jnz     .release
         mov     r14d,EVENT_HSCROLL
         call    wait_scroll
         mov     edi,SYSTEM_POINTER_HSCROLL
@@ -107,17 +132,27 @@ start:
         call    scroll
         test    rax,rax
         jnz     fail
+        mov     r10d,0xffff0000
+        call    drain_wheel
         test    ebp,ebp
         jz      .passed
         lea     rdi,[left_done]
         call    marker
         mov     r13d,0x80000000
         call    wait_buttons
+        mov     r10d,r13d
+        call    check_edge
         lea     rdi,[held_for_unplug]
         call    marker
         xor     r13d,r13d
         call    wait_buttons
+        mov     r10d,0x80000000
+        call    check_edge
 .passed:
+        mov     edi,SYSTEM_POINTER_EXT
+        call    scroll
+        test    rax,rax
+        jnz     fail
         xor     ebx,ebx
 fail:
         mov     edi,ebx
@@ -154,6 +189,25 @@ wait_buttons:
 .done:
         ret
 
+check_edge:
+        call    read_edge
+        cmp     eax,r10d
+        jne     fail
+        cmp     edx,r13d
+        jne     fail
+        ret
+
+read_edge:
+        mov     r14d,EVENT_EXT_BUTTONS
+        call    wait_scroll
+        mov     edi,SYSTEM_POINTER_EXT
+        call    scroll
+        test    rax,rax
+        jle     fail
+        cmp     r8d,SCROLL_POINT
+        jne     fail
+        ret
+
 wait_scroll:
         mov     edi,r14d
         mov     esi,1000
@@ -161,6 +215,38 @@ wait_scroll:
         syscall
         cmp     eax,r14d
         jne     fail
+        ; The Explorer fixture waits for an acknowledgement after each
+        ; wheel report. Its snapshot must agree with the queued event.
+        test    ebp,ebp
+        jnz     .done
+        test    r12d,r12d
+        jnz     .done
+        cmp     r14d,EVENT_EXT_BUTTONS
+        je      .done
+        mov     edi,SYSTEM_POINTER_BUTTONS
+        mov     eax,SYS_SYSTEM
+        syscall
+        cmp     edx,r13d
+        jne     fail
+        and     eax,POINTER_HORIZONTAL_WHEEL or POINTER_VERTICAL_WHEEL
+        mov     edx,POINTER_HORIZONTAL_WHEEL
+        mov     ecx,POINTER_VERTICAL_WHEEL
+        cmp     r14d,EVENT_SCROLL
+        cmove   edx,ecx
+        cmp     eax,edx
+        jne     fail
+.done:
+        ret
+
+drain_wheel:
+        mov     edi,SYSTEM_POINTER_WHEEL
+        call    scroll
+        cmp     rax,r10
+        jne     fail
+        mov     edi,SYSTEM_POINTER_WHEEL
+        call    scroll
+        test    rax,rax
+        jnz     fail
         ret
 
 scroll:

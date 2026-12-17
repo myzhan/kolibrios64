@@ -227,7 +227,7 @@ zip_filter_members:
         lea     rax, [cli_filters]
         mov     r13, [rax + r12*8]
         xor     ebx, ebx
-        lea     rbp, [members]
+        mov     rbp, [members]
 .member:
         cmp     ebx, [entry_count]
         jae     .missing
@@ -327,7 +327,13 @@ zip_default_output:
         cmp     word [rsi + 1], ':/'
         je      .scan
         inc     rdi
-        cmp     byte [rsi + PATH_BYTES - 2], 0
+        ; A shorter replacement path may leave stale bytes after its NUL.
+        push    rdi
+        mov     rdi, rsi
+        mov     ecx, PATH_BYTES - 1
+        xor     eax, eax
+        repne   scasb
+        pop     rdi
         jne     .empty
 .scan:
         mov     r8, rdi                ; start of last component
@@ -361,5 +367,6 @@ zip_default_output:
 .done:
         ret
 .empty:
-        mov     word [output_path], '/'
+        ; Never redirect an oversized implicit destination to the volume root.
+        mov     byte [output_path], 0
         ret

@@ -2,6 +2,7 @@
 """Drive the native ZIP Unarchiver through the classic desktop."""
 
 import argparse
+from fixture_manifest import fixture_manifest
 from io import BytesIO
 from pathlib import Path
 import random
@@ -158,6 +159,9 @@ def zip_name_records():
     }
 
 
+LONG_MEMBER = 'LONG/' + 'я' * 120 + '.txt'
+
+
 def fixture(disk):
     stream = StreamingArchive()
     records = [
@@ -188,9 +192,17 @@ def fixture(disk):
         zipfile.writestr('DOCS/NOTES.TXT', DEFLATED, compress_type=ZIP_DEFLATED)
         zipfile.writestr('ONE TWO.TXT', SPACED)
         zipfile.writestr('SKIP.BIN', b'unselected member')
-    manifest = builder['load_manifest'](common['ROOT'] / 'user/desktop-manifest.json')
+    long_archive = BytesIO()
+    with ZipFile(long_archive, 'w') as zipfile:
+        zipfile.writestr(LONG_MEMBER, DEFLATED, compress_type=ZIP_DEFLATED)
+    manifest = fixture_manifest(builder, common['ROOT'] / 'user/desktop-manifest.json')
+    # Info-ZIP -X: public prefix, then encrypted stored and deflated
+    # members with data descriptors. Keep the host zip utility optional.
+    locked = Path(__file__).with_name('fixtures') / 'unz-password.zip'
+    manifest = {'/LOCKED.ZIP': locked, **manifest}
     with tempfile.TemporaryDirectory() as folder:
         for index, (name, content) in enumerate({
+            '/LONG.ZIP': long_archive.getvalue(),
             '/SAMPLE.ZIP': stream.getvalue(),
             '/BAD.ZIP': invalid,
             '/PICK/KEEP.TXT': b'',
@@ -258,7 +270,7 @@ def check(art, disk):
 
         def matches():
             try:
-                frame = runtime['logical_capture'](art, f'unz-{label}.ppm')
+                frame = runtime['logical_capture'](art, 'unz-current.ppm')
             except (OSError, ValueError):
                 return False
             return runtime['crop'](frame, left, top, len(value) * 8, 16) == expected
@@ -276,10 +288,50 @@ def check(art, disk):
     click(100, 519)
     click(300, 726)
     text('window', 204, 232, 'ZIP', 'ade8f4', '263b4c')
+    click(800, 241)
+    text('zip-picker', 396, 425, 'LOCKED.ZIP')
+    click(423, 432)
+    keys('ret')
+    text('picked-archive', 204, 300, 'PUBLIC.TXT', bg='365672')
+    click(800, 267)
+    wait('folder picker', lambda: runtime['crop'](
+        runtime['logical_capture'](art, 'unz-current.ppm'), 322, 393, 1, 1) == bytes.fromhex('304b65'))
+    keys('f4')
+    text('picked-folder', 252, 258, '/', bg='263b4c')
+    keys('f5')
+    text('password', 204, 498, 'Password', 'ade8f4')
+    keys('a', 'b', 'c')
+    text('masked', 204, 524, '***')
+    keys('esc')
+    assert file('/PUBLIC.TXT') is None
+    keys('f5')
+    type_line('wrong')
+    text('wrong-password', 204, 498, 'Extraction stopped.')
+    assert file('/PUBLIC.TXT') is None and file('/LOCK.TXT') is None
+    keys('f5')
+    type_line('pass')
+    text('decrypted', 204, 498, 'Extraction complete.')
+    assert file('/PUBLIC.TXT') == b'public'
+    assert file('/LOCK.TXT') == b'locked payload\n'
+    with ZipFile(Path(__file__).with_name('fixtures') / 'unz-password.zip') as locked:
+        year, month, day, hour, minute, sec = locked.getinfo('LOCK.TXT').date_time
+        modified = (year-1980) << 25 | month << 21 | day << 16 | hour << 11 | minute << 5 | sec//2
+        assert Fat32(disk.read_bytes()).resolve('/LOCK.TXT').modified == modified
+    assert file('/PACK.TXT') == b'compressed data\n' * 1100
+    path('f4', '/pick')
+    keys('down', 'f2')
+    text('password-again', 204, 498, 'Password', 'ade8f4')
+    type_line('pass')
+    text('single-decrypted', 204, 498, 'Extraction complete.')
+    assert file('/PICK/LOCK.TXT') == b'locked payload\n'
+    assert file('/PICK/PACK.TXT') is None
+    print('PASS: ZIP and folder pickers, password masking, cancellation, retry, stored and Deflate')
     path('f3', '/sample.zip')
     text('archive', 204, 300, 'FIRST.TXT', bg='365672')
     path('f4', '/pick')
-    click(420, 337)
+    text('target-path', 252, 258, '/pick', bg='263b4c')
+    click(420, 340)
+    text('row-selection', 204, 332, 'DOCS/NOTES.TXT', bg='365672')
     keys('f2')
     text('selected', 204, 498, 'Extraction complete.')
     assert file('/PICK/DOCS/NOTES.TXT') == DEFLATED
@@ -290,6 +342,7 @@ def check(art, disk):
     print('PASS: classic menu launch, archive listing, mouse selection, single extract and collision protection')
 
     path('f4', '/all')
+    text('target-all', 252, 258, '/all', bg='263b4c')
     keys('f5')
     text('batch', 204, 498, 'Extraction complete.')
     assert file('/ALL/FIRST.TXT') == STORED
@@ -302,6 +355,11 @@ def check(art, disk):
     text('scrolled', 204, 476, 'N9.TXT', bg='365672')
     print('PASS: page navigation, stored and DEFLATE entries, data descriptors, nested directories and empty files')
 
+    path('f3', '/long.zip')
+    text('long member', 204, 300, 'LONG/', bg='365672')
+    keys('f2')
+    text('long extraction', 204, 498, 'Extraction complete.')
+    assert Fat32(disk.read_bytes(), long_names=True).read('/ALL/' + LONG_MEMBER) == DEFLATED
     path('f3', '/bad.zip')
     keys('f2')
     text('crc', 204, 498, 'Extraction stopped.')

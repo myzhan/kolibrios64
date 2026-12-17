@@ -3,7 +3,8 @@ typedef unsigned int Pixel;
 
 extern long native_call(long, long, long, long, long);
 extern unsigned key_event(void);
-extern int click_event(void), open_file_dialog(void), imgf_picker_pending(void);
+extern int click_event(void), open_file_dialog(void);
+extern long picker_pid(void);
 extern const char *imgf_picker(void);
 extern int decode_png(int, long, Pixel *, unsigned, unsigned);
 extern int encode_png(const Pixel *, unsigned, unsigned);
@@ -15,7 +16,7 @@ extern void *memset(void *, int, unsigned long);
 extern __attribute__((visibility("hidden"))) Pixel frame[];
 
 #define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
-enum { MAX_SIDE = 2048, MAX_AREA = 1024*1024, WIDTH = 640, HEIGHT = 320, PATH = 128 };
+enum { MAX_SIDE = 2048, MAX_AREA = 1024*1024, WIDTH = 640, HEIGHT = 320, PATH = 4096 };
 static unsigned min(unsigned a, unsigned b) { return a < b ? a : b; }
 
 #include "raster-bmp.h"
@@ -254,8 +255,8 @@ void imgf_main(const char *argument) {
     if (*argument) load_image_file(argument);
     paint();
     for (;;) {
-        int pending = imgf_picker_pending();
-        long events = OS(15, 1 | 2 | (pending ? 64 : 0), pending ? 10 : -1, 0, 0);
+        long pending = picker_pid();
+        long events = OS(15, 1 | 2 | (pending ? 256 : 0), -1, 0, pending);
         int redraw = 0;
         if (events & 1) {
             redraw = key(key_event());

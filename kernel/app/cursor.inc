@@ -1,10 +1,141 @@
 ; Per-window cursor images and the background saved under the drawn pointer.
 ; The BSP owns both, like the window order and the framebuffer.
 
+; Original video/cursors.inc indirect cursors. A token never exposes a
+; kernel address. Validate against the calling process even when an
+; auxiliary window is selected. The BSP serializes registry operations.
+include 'cursor-file.inc'
+app_cursor_handle:
+        app_enter
+        mov     rbp,[app_window_running]
+        mov     r13,[app_task_running]
+        mov     r14,[r12+CPU_FRAME_RSI]
+        lea     rbx,[r13+task_cursor_cache]
+        mov     ecx,CURSOR_HANDLE_LIMIT
+        cmp     qword [r12+CPU_FRAME_RDI],SYSTEM_CURSOR_LOAD
+        je      .load
+        test    r14,r14
+        jz      .default
+.find:
+        cmp     [rbx],r14
+        je      .found
+        add     rbx,APP_CURSOR_ENTRY
+        loop    .find
+        jmp     .missing
+.found:
+        cmp     qword [r12+CPU_FRAME_RDI],SYSTEM_CURSOR_DELETE
+        je      .delete
+        cmp     qword [rbp+task_console_owner],0
+        jne     .invalid
+        mov     rax,[rbp+window_cursor_handle]
+        cmp     rax,r14
+        je      .out
+        cld
+        lea     rsi,[rbx+16]
+        lea     rdi,[rbp+window_cursor_pixels]
+        mov     ecx,CURSOR_BITMAP_BYTES/8
+        rep     movsq
+        mov     rdx,[rbx+8]
+        jmp     .select
+.default:
+        cmp     qword [r12+CPU_FRAME_RDI],SYSTEM_CURSOR_SELECT
+        jne     .invalid
+        cmp     qword [rbp+task_console_owner],0
+        jne     .invalid
+        mov     rax,[rbp+window_cursor_handle]
+        xor     edx,edx
+.select:
+        mov     [rbp+window_cursor_handle],r14
+        mov     [rbp+window_cursor_shape],rdx
+        mov     qword [rbp+window_cursor_region],0
+        mov     byte [app_cursor_dirty],1
+        jmp     .out
+.delete:
+        mov     qword [rbx],0
+        ; Unique tokens allow a bounded scan without following stale
+        ; thread pointers during auxiliary-window teardown.
+        mov     rdi,r13
+        lea     rsi,[app_aux_windows]
+        mov     ecx,APP_AUX_WINDOW_LIMIT+1
+.window:
+        cmp     [rdi+window_cursor_handle],r14
+        jne     .next
+        mov     qword [rdi+window_cursor_shape],0
+        mov     qword [rdi+window_cursor_handle],0
+        mov     byte [app_cursor_dirty],1
+.next:
+        mov     rdi,rsi
+        add     rsi,APP_AUX_WINDOW_SIZE
+        loop    .window
+        xor     eax,eax
+        jmp     .out
+.load:
+        mov     r15,[r12+CPU_FRAME_RDX]
+        cmp     r15,CURSOR_LOAD_MEMORY
+        jbe     .slot
+        mov     rax,r15
+        and     rax,not 0x1f1f0000
+        cmp     rax,CURSOR_LOAD_INDIRECT
+        jne     .invalid
+.slot:
+        cmp     qword [rbx],0
+        je      .copy
+        add     rbx,APP_CURSOR_ENTRY
+        loop    .slot
+        mov     rax,APP_ENOMEM
+        jmp     .out
+.copy:
+        cmp     r15,CURSOR_LOAD_MEMORY
+        ja      .raw
+        call    app_cursor_file
+        test    eax,eax
+        jnz     .error
+        jmp     .issue
+.raw:
+        mov     rcx,r14
+        mov     edx,CURSOR_BITMAP_BYTES
+        xor     r8d,r8d
+        call    app_check_range
+        test    eax,eax
+        jnz     .error
+        mov     rcx,r14
+        lea     rdx,[rbx+16]
+        mov     r8d,CURSOR_BITMAP_BYTES
+        call    app_copy_from_user
+        test    eax,eax
+        jnz     .error
+        ; Original flags encode hot X at bits 24..31, Y at bits 16..23.
+        mov     eax,r15d
+        shr     eax,24
+        shl     rax,32
+        shr     r15d,16
+        and     r15d,31
+        shl     r15,48
+        or      rax,r15
+        or      rax,32 or (32 shl 16)
+        mov     [rbx+8],rax
+.issue:
+        mov     rax,[app_cursor_serial]
+        inc     rax
+        js      .missing
+        mov     [app_cursor_serial],rax
+        mov     [rbx],rax
+        jmp     .out
+.missing:
+        mov     rax,APP_ENOENT
+        jmp     .out
+.invalid:
+        mov     eax,APP_EINVAL
+.error:
+        cdqe
+.out:
+        app_leave
+        ret
+
 app_h_window_cursor:
         app_enter
         mov     r12,rcx                 ; syscall frame
-        mov     rbp,[app_task_running]
+        mov     rbp,[app_window_running]
         cmp     qword [rbp+task_console_owner],0
         jne     .invalid
         mov     rcx,[r12+CPU_FRAME_RSI]
@@ -78,6 +209,7 @@ app_h_window_cursor:
         je      .ok
         mov     qword [rbp+window_cursor_shape],0
 .changed:
+        mov     qword [rbp+window_cursor_handle],0
         mov     byte [app_cursor_dirty],1
 .ok:
         xor     eax,eax
@@ -103,10 +235,12 @@ app_window_sync_pointer:
         mov     byte [app_cursor_dirty],0
         mov     [app_cursor_input_x],r12d
         mov     [app_cursor_input_y],r13d
-        mov     eax,DESKTOP_CURSOR_XMAX
+        mov     eax,[video_logical_width]
+        sub     eax,DESKTOP_SPRITE_W
         cmp     r12d,eax
         cmova   r12d,eax
-        mov     eax,DESKTOP_CURSOR_YMAX
+        mov     eax,[video_logical_height]
+        sub     eax,DESKTOP_SPRITE_H
         cmp     r13d,eax
         cmova   r13d,eax
         mov     [desktop_cursor_x],r12
@@ -235,11 +369,11 @@ app_window_draw_cursor:
         neg     edx
         lea     rsi,[rbp+window_cursor_pixels+rdx*4]
 
-        mov     eax,APP_SCREEN_W
+        mov     eax,[video_logical_width]
         sub     eax,r12d
         cmp     r15d,eax
         cmova   r15d,eax
-        mov     eax,APP_SCREEN_H
+        mov     eax,[video_logical_height]
         sub     eax,r13d
         cmp     r14d,eax
         cmova   r14d,eax

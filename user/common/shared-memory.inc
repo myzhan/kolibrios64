@@ -14,3 +14,26 @@ PROCESS_REGION_CLOSE = 28       ; RSI = returned base, RAX = status
 PROCESS_REGION_CREATE = 1
 PROCESS_REGION_WRITE = 2        ; required on create, creator only otherwise
 PROCESS_REGION_MAX_BYTES = 1048576
+
+; Native named regions (original 68.22/23), distinct from integer keys.
+; RSI = case-sensitive NUL-terminated name (1..31 bytes), RDX = flags,
+; R10 = bytes when creating. RAX = base, RDX = actual size, or RAX < 0.
+; OPEN_ALWAYS creates only if absent. CREATE is exclusive. The creator
+; always has write access. WRITE on creation permits other processes
+; to request WRITE. Reopening is idempotent per process. Close a read-only
+; mapping before requesting write access. CLOSE takes the name in RSI.
+PROCESS_NAMED_REGION_OPEN = 41
+PROCESS_NAMED_REGION_CLOSE = 42
+PROCESS_NAMED_REGION_NAME_BYTES = 32
+PROCESS_NAMED_REGION_WRITE = 1
+PROCESS_NAMED_REGION_OPEN_ALWAYS = 4
+PROCESS_NAMED_REGION_CREATE = 8
+
+; Counted thread references (original 68.22/23 lifetime). Same names,
+; permissions and arguments as 41/42, with one process-wide address per
+; region. RAX = address, RDX = 0 on creation or existing size in bytes.
+; Each successful OPEN requires a matching CLOSE by that thread. Thread
+; termination drops all its references. Process-scoped opens are separate.
+; A read-only view must still close before the process requests a writer.
+PROCESS_THREAD_REGION_OPEN = 67
+PROCESS_THREAD_REGION_CLOSE = 68

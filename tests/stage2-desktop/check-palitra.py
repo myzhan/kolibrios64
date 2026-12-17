@@ -141,7 +141,7 @@ def check(art, read_only=False):
 
     click(616, 201)
     run('D')
-    title = glyph_line('Hidden', WHITE, bytes.fromhex('34465a'))
+    title = runtime['caption_line']('Hidden')
     frame('dialog-title', lambda image: b''.join(pixel(image, x, y)
           for y in range(194, 210) for x in range(258, 306)) == title
           and hex_value(image, '00000000'))
@@ -189,10 +189,10 @@ def check(art, read_only=False):
     run('H 0000FF00 00FFFFFF')
     frame('hidden-gradient', lambda image: chrome_intact(image)
           and pixel(image, 0, 0) == GREEN and pixel(image, 1023, 0) == WHITE
-          and pixel(image, 250, 190) != bytes.fromhex('34465a'))
+          and pixel(image, 250, 190) != bytes.fromhex('646464'))
     run('B 0000FF00')
     frame('hidden-noise', lambda image: noisy(image, 1)
-          and pixel(image, 250, 190) != bytes.fromhex('34465a'))
+          and pixel(image, 250, 190) != bytes.fromhex('646464'))
     print('PASS: normal, dialog, hidden gradient, and hidden noise command-line modes')
 
 

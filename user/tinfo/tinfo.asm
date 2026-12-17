@@ -1,4 +1,4 @@
-; Native Thread Info. Usage: tinfo [pid [thread]].
+; Native Thread Info. Usage: tinfo [pid [thread] | tid | s slot].
 use64
 APP_BASE = 0x100400000
 org APP_BASE
@@ -8,6 +8,7 @@ org APP_BASE
 
 include '../common/window.inc'
 include '../common/events.inc'
+include '../common/console.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/thread-info.inc'
@@ -15,6 +16,9 @@ include '../common/thread-info.inc'
 virtual at 0x100600000
 frame      rd CLIENT_W * CLIENT_H
 record     rb THREAD_INFO_SIZE
+lifetime_id rq 1
+global_slot rq 1
+slot_target rq 1
 target_pid dq 1
 target_tid dq 1
 number     rb 21
@@ -34,6 +38,20 @@ start:
         call    skip_space
         cmp     byte [rsi],0
         je      .refresh
+        cmp     word [rsi],'s '
+        jne     .identifier
+        add     rsi,2
+        call    skip_space
+        call    read_number
+        jc      .usage
+        test    rax,rax
+        jle     .usage
+        mov     [slot_target],rax
+        call    skip_space
+        cmp     byte [rsi],0
+        jne     .usage
+        jmp     .refresh
+.identifier:
         call    read_number
         jc      .usage
         mov     [target_pid],rax
@@ -49,6 +67,21 @@ start:
         cmp     byte [rsi],0
         jne     .usage
 .refresh:
+        mov     rsi,[slot_target]
+        test    rsi,rsi
+        jz      .by_id
+        lea     r10,[record]
+        mov     edi,PROCESS_SLOT_INFO
+        mov     eax,SYS_PROCESS
+        syscall
+        test    rax,rax
+        js      .missing
+        test    rdx,rdx
+        jz      .missing
+        mov     [global_slot],rsi
+        mov     [lifetime_id],rdx
+        jmp     .display
+.by_id:
         mov     rsi,[target_pid]
         mov     rdx,[target_tid]
         lea     r10,[record]
@@ -57,6 +90,15 @@ start:
         syscall
         test    eax,eax
         jnz     .missing
+        mov     [lifetime_id],rdx
+        mov     rsi,rdx
+        mov     edi,PROCESS_THREAD_SLOT
+        mov     eax,SYS_PROCESS
+        syscall
+        test    rax,rax
+        jle     .missing
+        mov     [global_slot],rax
+.display:
         call    clear_canvas
         canvas_text 16, 16, COLOR_TITLE, title
         canvas_text 16, 48, COLOR_MUTED, name_label
@@ -82,6 +124,10 @@ start:
         lea     r13,[thread_metrics]
         mov     r14d,16
         mov     r15d,144
+        call    paint_metrics
+        lea     r13,[priority_metric]
+        mov     r14d,332
+        mov     r15d,16
         call    paint_metrics
         lea     r13,[window_metrics]
         mov     r14d,332
@@ -209,7 +255,8 @@ include '../common/canvas.inc'
 
 title       db 'Thread Info',0
 title_bytes = $-title-1
-usage       db 'Usage: tinfo [pid [thread]]',0
+usage       db 'Usage: tinfo [pid [thread] | tid | s slot]',0
+tid_label   db 'Thread ID',0
 missing     db 'Thread unavailable.',0
 absent      db '-',0
 name_label  db 'Name',0
@@ -244,8 +291,10 @@ normal      db 'Normal',0
 maximized   db 'Maximized',0
 minimized   db 'Minimized',0
 no_window   db 'No window',0
-states dq ready,running,sleeping,link_wait,event_wait,futex_wait,pipe_wait,closing
-windows dq normal,maximized,minimized,no_window
+suspended db 'Suspended',0
+shaded db 'Shaded',0
+states dq ready,running,sleeping,link_wait,event_wait,futex_wait,pipe_wait,closing,suspended
+windows dq normal,maximized,minimized,no_window,shaded
 
 macro row label*, offset*, wide:0
         dq label
@@ -259,6 +308,13 @@ thread_metrics:
         row cycles,THREAD_INFO_CYCLES,1
         row memory,THREAD_INFO_PRIVATE_KIB,1
         row code,THREAD_INFO_CODE,1
+        row tid_label,THREAD_INFO_SIZE,1
+        dq 0
+priority_label db 'Priority',0
+slot_label db 'Global slot',0
+priority_metric:
+        row priority_label,THREAD_INFO_PRIORITY
+        row slot_label,global_slot-record,1
         dq 0
 window_metrics:
         row stack_pos,THREAD_INFO_ORDER

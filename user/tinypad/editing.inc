@@ -31,7 +31,8 @@ pointer_offset:
         xor     edx, edx
         mov     eax, [cell_width]
         shr     eax, 1
-        lea     ecx, [ecx + eax - EDIT_X]
+        add     ecx, eax
+        sub     ecx, [text_left]
         test    ecx, ecx
         cmovs   ecx, edx
         mov     eax, ecx
@@ -160,12 +161,10 @@ copy_selection:
         call    selection_range
         sub     edx, ecx
         jz      .failure
-        cmp     edx, CLIPBOARD_MAX_BYTES
-        ja      .large
         lea     rsi, [buffer]
         add     rsi, rcx
-        mov     edi, SYSTEM_CLIP_PUSH
-        mov     r10d, CLIPBOARD_TEXT
+        mov     edi, SYSTEM_CLIP_PUSH_TEXT
+        movzx   r10d, byte [doc_codec]
         mov     eax, SYS_SYSTEM
         syscall
         test    rax, rax
@@ -174,16 +173,31 @@ copy_selection:
         mov     [message], rax
         clc
         ret
-.large:
-        lea     rax, [clip_too_large]
-        jmp     .report
 .error:
         lea     rax, [clip_push_error]
-.report:
         mov     [message], rax
 .failure:
         stc
         ret
+
+fetch_clipboard_text:
+        call    clipboard_read_snapshot
+        test    rax, rax
+        jle     .bad
+        cmp     edx, CLIPBOARD_TEXT
+        jne     .bad
+        clc
+        ret
+.bad:
+        stc
+        ret
+
+convert_clipboard_candidate:
+        lea     rsi, [candidate]
+        lea     rdi, [edit_tail]
+        movzx   r8d, byte [doc_codec]
+        mov     r10d, FILE_CAPACITY
+        jmp     clipboard_convert
 
 paste_clipboard:
         mov     edi, SYSTEM_CLIP_COUNT
@@ -195,13 +209,12 @@ paste_clipboard:
         mov     r8, rdx
         lea     rdx, [candidate]
         mov     r10d, FILE_CAPACITY
-        call    clipboard_read_snapshot
-        test    rax, rax
-        jle     .unavailable
-        cmp     edx, CLIPBOARD_TEXT
-        jne     .unavailable
+        call    fetch_clipboard_text
+        jc      .unavailable
+        call    convert_clipboard_candidate
+        jc      .unavailable
         mov     r13d, eax
-        call    normalize_candidate
+        call    normalize_paste
         jc      .unavailable
         lea     rsi, [candidate]
         mov     edi, eax
@@ -295,6 +308,7 @@ search_document:
         xor     edx, edx
 .compare:
         mov     al, [rsi + rdx]
+        call    display_byte
         call    fold_text
         cmp     al, [rdi + rdx]
         jne     .advance

@@ -1,4 +1,20 @@
-; The filesystem is already mounted when the desktop enumerates its NIC.
+; A userspace link monitor may retry after sockets close. Do not touch
+; the live configuration until the settings file has been read in full.
+net_reconfigure:
+        cmp     byte [net_ready],0
+        je      .offline
+        sub     rsp,40
+        call    net_config_quiet
+        lea     rsp,[rsp+40]
+        jc      .busy
+        jmp     net_configure_boot
+.offline:
+        mov     eax,APP_ENOTREADY
+        ret
+.busy:
+        mov     eax,FS_EBUSY
+        ret
+
 net_configure_boot:
         app_enter
         lea     rcx, [net_ini_path]
@@ -8,7 +24,7 @@ net_configure_boot:
         jnz     .done
         mov     r13, [app_stat_buf]
         cmp     r13, NET_INI_CAP
-        ja      .done
+        ja      .invalid
         lea     rcx, [net_ini_path]
         xor     edx, edx
         call    fs_open
@@ -23,10 +39,15 @@ net_configure_boot:
         mov     r14, rdx
         mov     ecx, ebx
         call    fs_close
-        or      eax, r12d
+        test    eax,eax
+        jnz     .done
+        mov     eax,r12d
+        test    eax,eax
         jnz     .done
         cmp     r14, r13
-        jne     .done
+        jne     .invalid
+        test    r13,r13
+        jz      .invalid
 
         lea     rdi, [net_boot_ini]
         mov     ecx, r13d
@@ -38,8 +59,8 @@ net_configure_boot:
 
         ; Missing fields use the built-in defaults. Malformed values
         ; discard the static candidate without preventing DHCP discovery.
-        mov     rax, [net_config]
-        mov     rdx, [net_config + 8]
+        mov     rax, [net_boot_defaults]
+        mov     rdx, [net_boot_defaults + 8]
         mov     [net_config_candidate], rax
         mov     [net_config_candidate + 8], rdx
         xor     ebp, ebp
@@ -52,16 +73,16 @@ net_configure_boot:
         call    ini_value
         jc      .next
         test    ecx, ecx
-        jz      .boot_mode
+        jz      .bad_field
         cmp     ecx, 15
-        ja      .boot_mode
+        ja      .bad_field
         lea     rdi, [net_boot_ipv4]
         cld
         rep     movsb
         mov     byte [rdi], 0
         lea     rsi, [net_boot_ipv4]
         call    parse_ipv4_text
-        jc      .boot_mode
+        jc      .bad_field
         mov     [net_config_candidate + rbp*4], eax
         test    ebp, ebp
         jnz     .next
@@ -71,10 +92,17 @@ net_configure_boot:
         cmp     ebp, NET_CONFIG_SIZE / 4
         jb      .field
         call    net_config_validate
-        jc      .boot_mode
+        jnc     .apply
+.bad_field:
+        cmp     r12d,NET_BOOT_STATIC
+        je      .invalid
+        call    net_reset_policy
+        jmp     .boot_mode
+.apply:
+        call    net_reset_policy
         call    net_config_apply
         cmp     r12d, NET_BOOT_STATIC
-        je      .done
+        je      .success
         ; The original dns_type=static overrides only DNS in DHCP mode.
         lea     rdi, [net_boot_ini]
         mov     ecx, r13d
@@ -97,7 +125,7 @@ net_configure_boot:
         mov     [net_dhcp_fixed_dns], eax
 .boot_mode:
         cmp     r12d, NET_BOOT_STATIC
-        je      .done
+        je      .success
         cmp     r12d, NET_BOOT_AUTO
         jne     .start_dhcp
         mov     byte [net_dhcp_auto], 1
@@ -106,10 +134,26 @@ net_configure_boot:
         call    net_dhcp_start
         jmp     .done
 .disable:
+        call    net_reset_policy
         call    net_config_clear
+.success:
+        xor     eax,eax
+        jmp     .done
+.invalid:
+        mov     eax,APP_EINVAL
 .done:
         app_leave
         ret
+
+net_reset_policy:
+        mov     byte [net_dhcp_dns_fixed],0
+        mov     byte [net_dhcp_auto],0
+        mov     qword [net_dhcp_expiry],0
+        mov     dword [net_dhcp_lease],0
+        mov     byte [net_dhcp_state],DHCP_IDLE
+        ret
+
+net_boot_defaults: db 10,0,2,15, 255,255,255,0, 10,0,2,2, 10,0,2,3
 
 include '../../user/common/net-ini.inc'
 include '../../user/common/parse-ipv4.inc'

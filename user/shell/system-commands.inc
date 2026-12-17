@@ -152,6 +152,55 @@ format_uptime:
         ret
 
 cmd_free:
+        cmp     byte [rsi],0
+        je      .brief
+        call    next_arg
+        test    rax,rax
+        jz      command_usage
+        cmp     byte [rsi],0
+        jne     command_usage
+        cmp     word [rax],'-v'
+        jne     command_usage
+        cmp     byte [rax+2],0
+        jne     command_usage
+
+        ; Derive both views from the same sample. Console writes can
+        ; block and let another process allocate memory between rows.
+        mov     edi,SYSTEM_RAM_INFO
+        lea     rsi,[ram_info]
+        mov     edx,RAM_INFO_SIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jle     file_error
+        mov     edi,SYSTEM_TASK_SWITCHES
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      file_error
+        mov     [task_switches],rax
+        mov     r14,[ram_info+RAM_INFO_TOTAL_PAGES]
+        mov     r15,[ram_info+RAM_INFO_FREE_PAGES]
+        shl     r14,12
+        shl     r15,12
+        call    .summary
+        lea     r14,[memory_fields]
+        lea     r15,[memory_fields.end]
+.field:
+        mov     rsi,[r14]
+        lea     rdi,[line]
+        call    copy_string
+        dec     rdi
+        mov     rax,[r14+8]
+        mov     rax,[rax]
+        call    format_decimal
+        dec     rdi
+        call    write_system_line
+        add     r14,16
+        cmp     r14,r15
+        jb      .field
+        ret
+.brief:
         mov     edi,SYSTEM_MEMORY
         mov     eax,SYS_SYSTEM
         syscall
@@ -159,6 +208,7 @@ cmd_free:
         jle     file_error
         mov     r14,rax
         mov     r15,rdx
+.summary:
         mov     rax,r15
         mov     ecx,100
         mul     rcx
@@ -340,6 +390,28 @@ uptime_days      db ' day(s), ',0
 memory_total     db 'Total [KiB / MiB / %]: ',0
 memory_free      db 'Free  [KiB / MiB / %]: ',0
 memory_used      db 'Used  [KiB / MiB / %]: ',0
+memory_fields:
+        dq .total,ram_info+RAM_INFO_TOTAL_PAGES
+        dq .free,ram_info+RAM_INFO_FREE_PAGES
+        dq .faults,ram_info+RAM_INFO_FAULTS
+        dq .heap,ram_info+RAM_INFO_HEAP_BYTES
+        dq .available,ram_info+RAM_INFO_HEAP_FREE
+        dq .blocks,ram_info+RAM_INFO_BLOCKS
+        dq .free_blocks,ram_info+RAM_INFO_FREE_BLOCKS
+        dq .largest_free,ram_info+RAM_INFO_LARGEST_FREE
+        dq .largest_alloc,ram_info+RAM_INFO_LARGEST_ALLOC
+        dq .switches,task_switches
+.end:
+.total          db 'Total pages: ',0
+.free           db 'Free pages: ',0
+.faults         db 'User page faults: ',0
+.heap           db 'Kernel heap bytes: ',0
+.available      db 'Free heap bytes: ',0
+.blocks         db 'Heap blocks: ',0
+.free_blocks    db 'Free heap blocks: ',0
+.largest_free   db 'Largest free block (bytes): ',0
+.largest_alloc  db 'Largest allocation (bytes): ',0
+.switches       db 'Task switches: ',0
 memory_separator db ' / ',0
 process_heading  db 'PID       NAME                              RAM KiB',10,0
 driver_heading   db 'Name',29 dup ' ','Class',7 dup ' ','Instances',10,0

@@ -1,10 +1,11 @@
 ; Native monophonic MIDI player for the PC speaker.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 WINDOW_CLIENT_WIDTH = 440
 WINDOW_CLIENT_HEIGHT = 300
 include '../common/window.inc'
@@ -14,11 +15,15 @@ include '../common/screen.inc'
 include '../common/dirent.inc'
 TEXT_UNICODE_UTF8 = 1
 
+FILE_DIALOG_LONG = 1
+FILE_DIALOG_FILTERED = 1
+dialog_filter db 'mid,kar',0
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
 dialog_pid  rq 1
-dialog_arg  rb 32
-dialog_path rb 128
+dialog_reader rq 1
+dialog_arg  rb 32 + 256
+dialog_path rb PROCESS_PATH_BYTES
 align 16
 midamp_bss = $
 end virtual
@@ -49,6 +54,23 @@ midamp_text:
 midamp_box:
         xchg    ecx, r8d
         jmp     fill_box
+midamp_click:
+        push    rdi
+        mov     edi, POLL_CLIENT
+        mov     eax, SYS_POLL
+        syscall
+        pop     rdi
+        mov     [rdi], r8d
+        test    edx, POLL_PRESS
+        jnz     .out
+        mov     eax, -1
+.out:   ret
+midamp_modifiers:
+        mov     edi, SYSTEM_INPUT_ACTIVITY
+        mov     eax, SYS_SYSTEM
+        syscall
+        mov     eax, edx
+        ret
 midamp_picker:
         sub     rsp, 8
         call    poll_file_dialog
@@ -57,10 +79,8 @@ midamp_picker:
         jz      .out
         lea     rax, [dialog_path]
 .out:   ret
-midamp_picker_pending:
-        xor     eax, eax
-        cmp     qword [dialog_pid], 0
-        setne   al
+midamp_picker_pid:
+        mov     rax, [dialog_pid]
         ret
 midamp_speaker:
         mov     rdx, rsi

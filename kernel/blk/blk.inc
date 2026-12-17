@@ -36,6 +36,11 @@ include '../drivers/bus/virtio-pci.inc'
 include '../drivers/block/virtio-blk-modern.inc'
 
 blk_write:
+        ; Count attempts as partial writes can also invalidate cached FAT links.
+        mov     eax,[blk_active_medium]
+        cmp     eax,BLK_MEDIA_SLOTS
+        jae     .notready
+        inc     qword [blk_write_serial+rax*8]
         mov     rax, [blk_write_backend]
         test    rax, rax
         jz      .notready
@@ -97,10 +102,12 @@ blk_flush:
         mov     eax,BLK_ENOTSUP
         ret
 
+include '../drivers/block/ata-clock.inc'
 include '../drivers/block/ata-identify.inc'
 include '../drivers/block/ata-pio.inc'
 include '../drivers/block/ata-dma.inc'
 include '../drivers/block/ata-smart.inc'
+include '../drivers/block/ata-power.inc'
 include '../drivers/block/atapi.inc'
 include '../drivers/block/atapi-pio.inc'
 include '../drivers/block/ahci.inc'

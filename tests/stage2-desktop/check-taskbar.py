@@ -47,7 +47,7 @@ def check(root, bin_dir):
         ui.click(990, shortcut_y)
         ui.click(990, shortcut_y)
         wait(guest, 'system-panel', lambda f: text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
-        ui.click(739, 315)
+        ui.click(210, 389)
         wait(guest, 'docky-page', lambda f: text(f, 167, 153, 'Dock position'))
         ui.key('f6')
         wait(guest, 'taskbar-page', lambda f: text(f, 203, 160, 'Show taskbar', paper='daeefa'))
@@ -82,10 +82,10 @@ def check(root, bin_dir):
         open_panels(guest, ui, 30)       # The top-anchored shortcut also moved.
         ui.click(811, 123)
         wait(guest, 'maximized-work-area', lambda f: top_bar(f) and
-             text(f, 8, 34, 'Panels', 'ffffff', '34465a'))
+             HW['crop'](f, 8, 34, 48, 16) == HW['runtime']['caption_line']('Panels'))
 
     saved = FAT['Fat32'](disk.read_bytes(), long_names=True).read('/SETTINGS/TASKBAR64.CFG')
-    assert struct.unpack('<4sIIIII', saved) == (b'KTB1', 471, 30, 4, 3, 0)
+    assert struct.unpack('<4sIIIII', saved) == (b'KTB1', 471 | 512, 30, 4, 3, 0)
 
     guest = root / 'reboot'
     with boot(guest):

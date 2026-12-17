@@ -129,16 +129,16 @@ app_h_keypanel:
         app_leave
         ret
 .enqueue:
-        mov     rax, [input_kbd_used]
-        input_kbd_slot
-        lea     rdx, [input_kbd_buf]
-        mov     [rdx + rax], r8
-        mov     [rdx + rax + 8], r10
-        inc     qword [input_kbd_used]
-        ret
+        jmp     input_publish_key
 
 ; RBP is the exiting task.
 app_input_release:
+        cmp     [input_session_owner],rbp
+        jne     .panel
+        sub     rsp,40
+        call    input_session_cancel
+        add     rsp,40
+.panel:
         cmp     [app_input_panel], rbp
         jne     .done
         mov     qword [app_input_panel], 0

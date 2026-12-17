@@ -46,6 +46,9 @@ load_document:
         call    load_bounded
         test    rax, rax
         js      .io
+        xor     r9d, r9d
+.from_buffer:
+        mov     r15d, r9d
         mov     r14d, eax
         mov     rdi, [scratch]
         mov     ecx, eax
@@ -70,12 +73,16 @@ load_document:
 .load:
         lea     rsi, [name_path]
         lea     rdi, [rbp+t_name]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         call    detect_language
         mov     rsi, [scratch]
         mov     ecx, r14d
         call    utf8_validate
+        cmp     r15d, CLIP_CP866
+        jne     .detect
+        mov     eax, -1
+.detect:
         test    eax, eax
         sete    byte [rbp+t_utf8]
         mov     rsi, [scratch]
@@ -198,7 +205,7 @@ save_document:
         jnz     .abort
         lea     rsi, [name_path]
         lea     rdi, [rbp+t_name]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         mov     byte [rbp+t_dirty], 0
         mov     eax, [rbp+t_undo]

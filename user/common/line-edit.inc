@@ -29,17 +29,20 @@ line_edit_key:
         jne     .letter
         test    ecx, ecx
         jz      .position
-        dec     ecx
+        call    line_previous
 .delete:
         cmp     ecx, [input_len]
         jae     .position
-        add     rdi, rcx
-        lea     rsi, [rdi+1]
         mov     r8d, ecx
-        mov     ecx, [input_len]
-        sub     ecx, r8d
+        call    line_next
+        lea     rsi, [rdi+rcx]
+        add     rdi, r8
+        mov     edx, [input_len]
+        sub     edx, ecx
+        lea     ecx, [rdx+1]
         rep movsb
-        dec     dword [input_len]
+        add     edx, r8d
+        mov     [input_len], edx
         mov     ecx, r8d
         jmp     .position
 .letter:
@@ -67,12 +70,12 @@ line_edit_key:
 .left:
         test    ecx, ecx
         jz      .position
-        dec     ecx
+        call    line_previous
         jmp     .position
 .right:
         cmp     ecx, [input_len]
         jae     .position
-        inc     ecx
+        call    line_next
 .position:
         mov     [cursor], ecx
         mov     byte [select_all], 0
@@ -91,4 +94,28 @@ field_from_string:
         mov     [cursor], ecx
         mov     dword [first_col], 0
         mov     byte [select_all], 1
+        ret
+
+; Cursor and capacity remain byte offsets. UTF-8 callers keep an entire
+; encoded character together on Left, Right, Delete and Backspace.
+line_previous:
+        dec     ecx
+if defined LINE_EDIT_UTF8
+        jz      .out
+        movzx   eax, byte [rdi+rcx]
+        and     al, 0xc0
+        cmp     al, 0x80
+        je      line_previous
+.out:
+end if
+        ret
+
+line_next:
+        inc     ecx
+if defined LINE_EDIT_UTF8
+        movzx   eax, byte [rdi+rcx]
+        and     al, 0xc0
+        cmp     al, 0x80
+        je      line_next
+end if
         ret

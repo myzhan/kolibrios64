@@ -2,6 +2,7 @@ use64
 include '../../user/common/dirent.inc'
 include '../../user/common/file-info.inc'
 include '../../user/common/file-write.inc'
+include '../../user/common/disk.inc'
 
 org 0x100400000
         db 'K64APP01'
@@ -13,6 +14,41 @@ buffer rb UTF8_DIRENT_LONG_SIZE * 2
 end virtual
 
 start:
+if defined EXFAT_LARGE_SPACE
+        mov     esi,1
+        call    space
+        cmp     rax,-12                ; first 64 bitmap sectors
+        jne     .failed
+        mov     esi,2
+        call    space
+        cmp     rax,-9                 ; cyclic chain
+        jne     .failed
+        test    rdx,rdx
+        jnz     .failed
+        mov     esi,1
+        call    space
+        cmp     rax,EXFAT_SPACE_CLUSTERS*512
+        jne     .failed
+        cmp     rdx,EXFAT_SPACE_FREE*512
+        jne     .failed
+        mov     esi,2
+        call    space
+        cmp     rax,-9                 ; a failed scan is never cached
+        jne     .failed
+        mov     esi,1
+        call    space
+        cmp     rax,EXFAT_SPACE_CLUSTERS*512
+        jne     .failed
+        cmp     rdx,EXFAT_SPACE_FREE*512
+        jne     .failed
+        jmp     .passed
+end if
+        mov     esi,1
+        call    space
+        cmp     rax,108*512
+        jne     .failed
+        cmp     rdx,(108-9)*512
+        jne     .failed
         lea     rdi,[root_path]
         xor     esi,esi
         mov     eax,4
@@ -31,6 +67,12 @@ start:
         cmp     qword [buffer+8],700
         jne     .failed
         cmp     dword [buffer+UTF8_DIRENT_LONG_SIZE+UTF8_DIRENT_NAME],'Nest'
+        jne     .failed
+        cmp     dword [buffer+UTF8_DIRENT_CREATED],0x585d1234
+        jne     .failed
+        cmp     dword [buffer+UTF8_DIRENT_ACCESSED],0
+        jne     .failed
+        cmp     dword [buffer+UTF8_DIRENT_LONG_SIZE+UTF8_DIRENT_CREATED],0x585d1234
         jne     .failed
         mov     edi,ebx
         mov     eax,6
@@ -185,7 +227,14 @@ if defined EXFAT_WRITE_PROBE
         syscall
         cmp     rax,-3
         jne     .failed
+        mov     esi,1
+        call    space
+        cmp     rax,108*512
+        jne     .failed
+        cmp     rdx,(108-4)*512
+        jne     .failed
 end if
+.passed:
         mov     eax,11
         mov     edi,MUTATE_WRITE_FILE
         lea     rsi,[marker]
@@ -200,6 +249,12 @@ end if
 .exit:
         xor     eax,eax
         syscall
+
+space:
+        mov     edi,SYSTEM_VOLUME_SPACE
+        mov     eax,13
+        syscall
+        ret
 
 root_path db '1:/',0
 file_path db '1:/Nested/Linear.bin',0

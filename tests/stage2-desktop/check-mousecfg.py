@@ -29,7 +29,7 @@ def check(art,disk,serial):
     def open_panel():
         d.click(990,161)
         d.click(990,161)
-        d.click(655,303)
+        d.click(798,303)
         d.wait('configuration artwork',lambda f:h['pixels'](f,[(X+48+26,Y+34),(X+48+24,Y+34)]) ==
                ((45,53,61),(171,176,178)))
     def cfg():

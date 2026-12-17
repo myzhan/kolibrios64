@@ -12,7 +12,8 @@
 ;; runs masked and one-shot with divide = 16 from 0xFFFFFFFF; a bounded
 ;; poll of port 0x61 bit 5 (OUT2) marks the end of the window; the current
 ;; count difference times the PIT frequency over the window length gives
-;; the counter frequency. Three rounds, the median wins.
+;; the counter frequency. The runtime also samples TSC over the same
+;; window. For each clock, keep the median of three rounds.
 ;;
 ;; Diagnostic sanity: under TCG the LAPIC bus clock is a fixed 1 GHz, so the result
 ;; must sit within 5 percent of 1 GHz / 16 = 62.5 MHz. The PIT mode 0
@@ -29,6 +30,22 @@
 ; eax = IRQ_OK with irq_calib_hz and the three samples filled,
 ;       IRQ_EIO on a poll timeout, or an unusable measured frequency
 ; ------------------------------------------------------------------
+
+; Leave the middle of three unsigned samples in R9.
+macro irq_calibration_median first*, second*, third*
+        local first_pair
+        mov     r8,[first]
+        mov     r9,[second]
+        mov     r10,[third]
+        cmp     r8,r9
+        jbe     first_pair
+        xchg    r8,r9
+first_pair:
+        cmp     r9,r10
+        cmova   r9,r10
+        cmp     r8,r9
+        cmova   r9,r8
+end macro
 
 irq_calibrate:
         irq_enter
@@ -50,6 +67,14 @@ irq_calibrate:
         mov     dx, IRQ_PIT_CH2_DATA
         mov     al, IRQ_PIT_COUNT and 0xFF
         out     dx, al
+if defined K64_RUNTIME
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        mov     r13,rax
+        mov     dx,IRQ_PIT_CH2_DATA
+end if
         mov     al, (IRQ_PIT_COUNT shr 8) and 0xFF
         out     dx, al
         ; LAPIC counter: divide 16, masked one-shot, maximum initial count
@@ -81,9 +106,14 @@ end if
 .window_done:
         ; read the elapsed LAPIC ticks immediately, then close the gate
 if defined K64_RUNTIME
-        lapic_read edx, rsi, IRQ_LAPIC_CUR_COUNT
+        lapic_read r14d, rsi, IRQ_LAPIC_CUR_COUNT
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        mov     r15,rax
 else
-        mov     edx, dword [rsi + IRQ_LAPIC_CUR_COUNT]
+        mov     r14d, dword [rsi + IRQ_LAPIC_CUR_COUNT]
 end if
         mov     dx, IRQ_PIT_CTRL
         in      al, dx
@@ -91,7 +121,7 @@ end if
         out     dx, al
         ; hz = (0xFFFFFFFF - current) * PIT_HZ / PIT_COUNT
         mov     eax, 0xFFFFFFFF
-        sub     eax, edx
+        sub     eax, r14d
         mov     rcx, IRQ_PIT_HZ
         mul     rcx
         mov     rcx, IRQ_PIT_COUNT
@@ -103,24 +133,28 @@ end if
         sub     edx, r12d
         lea     rcx, [irq_calib_s0]
         mov     [rcx + rdx*8], rax
+if defined K64_RUNTIME
+        mov     r14d,edx
+        xor     eax,eax
+        sub     r15,r13
+        jbe     .tsc_sample
+        mov     rax,r15
+        mov     ecx,IRQ_PIT_HZ
+        mul     rcx
+        mov     ecx,IRQ_PIT_COUNT
+        cmp     rdx,rcx
+        jae     .bad_tsc_sample
+        div     rcx
+        jmp     .tsc_sample
+.bad_tsc_sample:
+        xor     eax,eax
+.tsc_sample:
+        lea     rcx,[irq_tsc_samples]
+        mov     [rcx+r14*8],rax
+end if
         dec     r12d
         jnz     .round
-        ; median of three: two compare-swap passes leave r9 in the middle
-        mov     r8, [irq_calib_s0]
-        mov     r9, [irq_calib_s1]
-        mov     r10, [irq_calib_s2]
-        cmp     r8, r9
-        jbe     .median1
-        xchg    r8, r9
-.median1:
-        cmp     r9, r10
-        jbe     .median2
-        xchg    r9, r10
-.median2:
-        cmp     r8, r9
-        jbe     .median3
-        xchg    r8, r9
-.median3:
+        irq_calibration_median irq_calib_s0, irq_calib_s1, irq_calib_s2
         mov     [irq_calib_hz], r9
 if defined K64_RUNTIME
         ; The desktop needs at least one count per 100 Hz tick. A
@@ -130,6 +164,8 @@ if defined K64_RUNTIME
         mov     eax, 0xffffffff
         cmp     r9, rax
         ja      .fail
+        irq_calibration_median irq_tsc_samples, irq_tsc_samples+8, irq_tsc_samples+16
+        mov     [irq_tsc_hz],r9
 else
         ; diagnostic sanity band: |hz - 62.5 MHz| <= 5 percent
         mov     rax, r9

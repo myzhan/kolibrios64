@@ -1,7 +1,10 @@
 include '../../user/common/debuglog.inc'
 
-; A writer commits the sequence after storing a complete record. The
-; kernel runs on one CPU, so IRQ exclusion also serializes other writers.
+assert DEBUG_LOG_RECORDS <= DEBUG_FIFO_RECORDS
+assert (DEBUG_FIFO_RECORDS and (DEBUG_FIFO_RECORDS - 1)) = 0
+
+; Normal writers run on the BSP. Disable local interrupts until the
+; complete source/byte pair has been published to both reader APIs.
 macro debug_log_char value, source
         pushfq
         cli
@@ -9,7 +12,7 @@ macro debug_log_char value, source
         push    r11
         mov     r10, [debug_log_sequence]
         mov     r11d, r10d
-        and     r11d, DEBUG_LOG_RECORDS - 1
+        and     r11d, DEBUG_FIFO_RECORDS - 1
         mov     byte [debug_log_ring + r11 * 2], source
         mov     byte [debug_log_ring + r11 * 2 + 1], value
         inc     r10

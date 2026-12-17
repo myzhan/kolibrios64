@@ -11,6 +11,7 @@ layout_image:
         mov     rax, rsi
         sub     rax, [raw]
         mov     [img_key], eax
+        mov     [img_src_length],ecx
         lea     r15, [images]
         mov     edx, [img_count]
 .lookup:
@@ -37,61 +38,37 @@ layout_image:
         jnz     .alt
         jmp     place_image
 .file_or_remote:
-        cmp     byte [page_path], 0
+        cmp     byte [page_network],0
+        jne     .remote
+        push    rcx
+        lea     rdi,[reference]
+        mov     eax,URL_MAX
+        call    decode_attribute_text
+        pop     rcx
+        test    eax,eax
+        jle     .alt
+        lea     rsi,[reference]
+        cmp     word [rsi],'//'
         je      .remote
-        cmp     word [rsi], '//'
-        je      .remote
-        mov     edx, [rsi]
-        or      edx, 0x20202020
-        cmp     edx, 'http'
-        jne     .local
+        call    link_http_scheme
+        test    eax,eax
+        jz      .local
 .remote:
         call    queue_image
         jmp     .alt
 .local:
-        cmp     ecx, 127
-        ja      .alt
-        mov     r9, rsi
-        mov     r10d, ecx
-        lea     rdi, [img_path]
-        cmp     word [rsi], '//'
-        je      .alt
-        cmp     byte [rsi], '/'
-        jne     .relative
-        cmp     ecx, 11
-        jb      .copy
-        mov     rax, '/kolibri'
-        cmp     [rsi], rax
-        jne     .copy
-        cmp     word [rsi+8], 'os'
-        jne     .copy
-        cmp     byte [rsi+10], '/'
-        jne     .copy
-        add     r9, 10
-        sub     r10d, 10
-        jmp     .copy
-.relative:
-        lea     rsi, [page_path]
-        mov     ecx, 127
-        call    copy_bounded_text
-        add     rdi, rax
-        lea     rdx, [img_path]
-.parent:
-        cmp     rdi, rdx
-        jbe     .copy
-        cmp     byte [rdi-1], '/'
-        je      .copy
-        dec     rdi
-        jmp     .parent
-.copy:
-        lea     rax, [rdi+r10]
-        lea     rdx, [img_path+127]
-        cmp     rax, rdx
-        ja      .alt
-        mov     ecx, r10d
-        mov     rsi, r9
-        rep movsb
-        mov     byte [rdi], 0
+        call    resolve_link_target
+        jc      .alt
+        call    load_local_image
+        test    eax,eax
+        jz      place_image
+.alt:
+        jmp     image_alt_text
+
+include 'background-source.inc'
+load_local_image:
+        call    local_image_path
+        jc      .alt
         lea     rdi, [img_path]
         lea     rsi, [img_stat]
         mov     eax, 8
@@ -125,15 +102,14 @@ layout_image:
         mov     eax, 6
         syscall
         pop     rax
-        test    eax, eax
-        jnz     .alt
-        jmp     place_image
+        ret
 .close_error:
         mov     edi, [rbp+image_fd]
         mov     eax, 6
         syscall
 .alt:
-        jmp     image_alt_text
+        mov     eax,-1
+        ret
 
 decode_image:
         mov     rax, PNG_SIGNATURE
@@ -233,6 +209,27 @@ image_sample_dimensions:
         stc
         ret
 
+; Shared by layout and KIV so URI escapes and WebP fallbacks resolve identically.
+local_image_path:
+        cmp     dword [rsi],'file'
+        jne     .copy
+        cmp     dword [rsi+4],':///'
+        jne     .copy
+        add     rsi,7
+.copy:
+        lea     rdi,[img_path]
+        mov     ecx,PROCESS_PATH_BYTES-1
+        call    copy_bounded_text
+        cmp     byte [rsi+rax],0
+        jne     .bad
+        lea     rsi,[img_path]
+        call    image_webp_twin
+        mov     rdi,rsi
+        jmp     local_file_path
+.bad:
+        stc
+        ret
+
 ; R15 = next unpublished image record, ECX = remaining cache pixels.
 image_cache_reserve:
         mov     eax,[img_count]
@@ -250,6 +247,9 @@ image_cache_reserve:
 image_cache_commit:
         mov     eax,[img_key]
         mov     [r15+img_tag],eax
+        mov     dword [r15+img_view_h],0
+        mov     dword [r15+img_link],0
+        mov     byte [r15+img_fitted],0
         mov     eax, [r15+img_w]
         imul    eax, [r15+img_h]
         add     [img_used], eax
@@ -257,39 +257,19 @@ image_cache_commit:
         xor     eax, eax
         ret
 
+include 'image-size.inc'
 place_image:
-        call    block_break
-        mov     eax, [margin]
-        mov     ecx, [right_margin]
-        sub     ecx, eax
-        cmp     ecx, [r15+img_original_w]
-        cmova   ecx, [r15+img_original_w]
-        cmp     dword [layout_align],0
-        je      .image_x
-        mov     edx,[right_margin]
-        sub     edx,eax
-        sub     edx,ecx
-        cmp     dword [layout_align],1
-        jne     .shift
-        shr     edx,1
-.shift:
-        add     eax,edx
-.image_x:
-        mov     [r15+img_x],eax
-        mov     eax, [layout_y]
-        mov     [r15+img_y], eax
-        mov     eax, [r15+img_original_h]
-        imul    eax, ecx
-        xor     edx, edx
-        div     dword [r15+img_original_w]
-        mov     [r15+img_view_w], ecx
-        test    eax, eax
-        mov     ecx, 1
-        cmovz   eax, ecx
-        mov     [r15+img_view_h], eax
-        mov     edx,[link_id]
-        mov     [r15+img_link],edx
-        add     [layout_y], eax
+        mov     word [r15+img_clip_h],0
+        mov     dword [r15+img_viewport],0
+        mov     eax,[img_src_length]
+        mov     [r15+img_src_len],eax
+        call    image_dimensions
+        jc      .empty
+        mov     rdx,[table_stack]
+        cmp     dword [rdx+POS_TEMP+ps_mode],2
+        jae     position_image
+        jmp     place_image_box
+.empty:
         ret
 
 clear_image_links:
@@ -299,44 +279,48 @@ clear_image_links:
         test    ecx,ecx
         jz      .done
         mov     dword [rax+img_link],0
+        mov     dword [rax+img_view_h],0
+        mov     dword [rax+img_viewport],0
         add     rax,IMG_BYTES
         dec     ecx
         jmp     .next
 .done:
         ret
 
-; Text is above images in the painter, so the caller checks text first.
-find_image_link:
-        lea     rbx,[images]
-        mov     ecx,[img_count]
-.next:
-        test    ecx,ecx
-        jz      .miss
-        mov     eax,[rbx+img_link]
-        test    eax,eax
-        jz      .skip
-        mov     edx,edi
-        sub     edx,[rbx+img_x]
-        cmp     edx,[rbx+img_view_w]
-        jae     .skip
-        mov     edx,esi
-        sub     edx,[rbx+img_y]
-        cmp     edx,[rbx+img_view_h]
-        jb      .found
-.skip:
-        add     rbx,IMG_BYTES
-        dec     ecx
-        jmp     .next
-.miss:
-        xor     eax,eax
-.found:
-        ret
-
 image_alt_text:
         lea     rsi, [attr_alt]
         call    attribute
-        jnc     emit_text_span
+        jnc     .alt
+        lea     rsi,[image_title]
+        call    attribute
+        jc      .done
+.alt:
+        test    ecx,ecx
+        jnz     emit_text_span
+        ; Empty alt suppresses text, but a fully sized placeholder still
+        ; reserves space while loading, on failure or with images hidden.
+        call    read_image_box
+        jc      .done
+        mov     ecx,[image_box_width]
+        mov     eax,[image_box_height]
+        test    ecx,ecx
+        jz      .done
+        test    eax,eax
+        jz      .done
+        cmp     ecx,[image_box_limit]
+        jbe     .reserve
+        mul     dword [image_box_limit]
+        div     ecx
+        mov     ecx,[image_box_limit]
+        test    eax,eax
+        jnz     .reserve
+        inc     eax
+.reserve:
+        xor     r15d,r15d
+        jmp     place_image_box
+.done:
         ret
+image_title db 'title',0
 
 seek_image:
         cmp     dword [rbp+image_fd], -2
@@ -350,54 +334,7 @@ seek_image:
         syscall
         ret
 
-paint_images:
-        lea     r15, [images]
-        xor     r14d, r14d
-.image:
-        cmp     r14d, [img_count]
-        jae     .done
-        mov     r12d, [r15+img_y]
-        sub     r12d, [scroll_y]
-        add     r12d, TOP_Y
-        mov     r13d, TOP_Y
-        cmp     r13d, r12d
-        cmovl   r13d, r12d
-.row:
-        cmp     r13d, BOTTOM_Y
-        jge     .next
-        mov     eax, r13d
-        sub     eax, r12d
-        cmp     eax, [r15+img_view_h]
-        jae     .next
-        imul    eax, [r15+img_h]
-        xor     edx, edx
-        div     dword [r15+img_view_h]
-        imul    eax, [r15+img_w]
-        mov     rsi, [r15+img_pointer]
-        lea     rsi, [rsi+rax*4]
-        imul    eax, r13d, CLIENT_W
-        add     eax, [r15+img_x]
-        lea     rdi, [frame]
-        lea     rdi, [rdi+rax*4]
-        xor     ebx, ebx
-.column:
-        mov     eax, ebx
-        imul    eax, [r15+img_w]
-        xor     edx, edx
-        div     dword [r15+img_view_w]
-        mov     eax, [rsi+rax*4]
-        stosd
-        inc     ebx
-        cmp     ebx, [r15+img_view_w]
-        jb      .column
-        inc     r13d
-        jmp     .row
-.next:
-        add     r15, IMG_BYTES
-        inc     r14d
-        jmp     .image
-.done:
-        ret
+include 'image-paint.inc'
 
 ; The shared streaming decoder requests at most the remaining bytes in the
 ; validated source. A memory image uses the same offset accounting as a file.
@@ -437,10 +374,30 @@ queue_image:
         jae     .out
         mov     [rdi], eax
         mov     [rdi+4], ecx
+        test    eax,eax
+        jns     .inline
+        lea     rdi,[asset_sizes]
+        mov     eax,[asset_count]
+        mov     qword [rdi+rax*8],0
+        inc     dword [asset_count]
+        ret
+.inline:
+        call    read_image_box
+        jc      .out
+        mov     edx,[asset_count]
+        lea     rdi,[asset_sizes]
+        mov     eax,[image_box_width]
+        cmp     eax,[image_box_limit]
+        cmova   eax,[image_box_limit]
+        mov     [rdi+rdx*8],eax
+        mov     eax,[image_box_height]
+        mov     [rdi+rdx*8+4],eax
         inc     dword [asset_count]
 .out:
         ret
 
+include 'image-converter.inc'
+include 'sheet-loader.inc'
 pump_images:
         cmp     byte [asset_mode], 0
         je      .idle
@@ -448,6 +405,11 @@ pump_images:
         je      .finished
         cmp     dword [phase], COMPLETE
         jne     .out
+        cmp     byte [asset_mode],ASSET_SHEET
+        jne     .image
+        call    finish_sheet
+        jmp     .finished
+.image:
         cmp     dword [wire_size], 8
         jb      .finished
         mov     rsi, [wire]
@@ -461,6 +423,8 @@ pump_images:
         call    decode_image
         test    eax, eax
         jnz     .finished
+        cmp     byte [asset_mode],3
+        sete    [r15+img_fitted]
         call    layout_document
         mov     eax, [scroll_y]
         call    set_scroll
@@ -474,6 +438,8 @@ pump_images:
         jne     .out
         cmp     byte [assets_paused], 0
         jne     .out
+        call    start_sheet
+        jc      .out
 .next:
         mov     eax, [asset_next]
         cmp     eax, [asset_count]
@@ -481,22 +447,42 @@ pump_images:
         inc     dword [asset_next]
         lea     rdi, [asset_list]
         mov     esi, [rdi+rax*8]
+        test    esi,esi
+        jns     .html
+        btr     esi,31
+        imul    esi,URL_MAX+1
+        add     rsi,[bg_names]
+        lea     rdi,[next_url]
+        mov     ecx,URL_MAX
+        call    copy_bounded_text
+        jmp     .resolved
+.html:
         add     rsi, [raw]
         mov     ecx, [rdi+rax*8+4]
         lea     rdi, [reference]
-        rep movsb
-        mov     byte [rdi], 0
+        mov     eax,URL_MAX
+        call    decode_attribute_text
+        test    eax,eax
+        jle     .next
         lea     rsi, [reference]
-        lea     rdx, [doc_url]
+        lea     rdx, [page_base]
         call    resolve_http_against
         jc      .next
-        lea     rsi, [next_url]
-        lea     rdi, [url]
-        mov     ecx, URL_MAX
-        call    copy_bounded_text
-        call    parse_url
+.resolved:
+        mov     eax,[asset_next]
+        dec     eax
+        lea     rdi,[asset_sizes]
+        mov     r12d,[rdi+rax*8]
+        mov     r13d,[rdi+rax*8+4]
+        call    image_request_url
         jc      .next
-        mov     byte [asset_mode], 1
+        call    parse_url
+        jnc     .download
+        mov     byte [asset_mode],0
+        jmp     .next
+.download:
+        call    cache_lookup
+        jc      .image
         call    begin_download
         cmp     dword [phase], FAILED
         je      .finished

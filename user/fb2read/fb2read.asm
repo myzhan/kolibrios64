@@ -1,10 +1,12 @@
 ; FB2 Reader v0.97c, based on Anton Krotov's reading UI, fonts and navigation.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
+FILE_DIALOG_LONG = 1
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 WINDOW_CLIENT_WIDTH = 640
 WINDOW_CLIENT_HEIGHT = 680
 include '../common/window.inc'
@@ -52,8 +54,9 @@ widths rb 256
 ; One 32-bit foreground mask and one smoothing mask per glyph scanline.
 glyph_rows rd 256*32
 smooth_rows rd 256*32
-filename rb 128
-dialog_path rb 128
+filename rb PROCESS_PATH_BYTES
+dialog_reader rq 1
+dialog_path rb PROCESS_PIPE_BYTES
 dialog_arg rb 32
 dialog_pid rq 1
 description rb 4096
@@ -106,6 +109,7 @@ forward_count rd 1
 msg rq 1
 title_buf rb 64
 len_buf rb 8
+assert $ <= 0x1007ef000
 end virtual
 if len_buf+8 > 0x100800000-0x4000
         err 'FB2 state overlaps the native stack'
@@ -115,7 +119,7 @@ start:
         cld
         mov     rsi, rdi
         lea     rdi, [filename]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         set_native_caption caption
         mov     eax, SYS_SYSTEM
@@ -219,7 +223,7 @@ start:
         jz      .event
         lea     rsi, [dialog_path]
         lea     rdi, [filename]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         jmp     .load
 .event:

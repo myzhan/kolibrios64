@@ -1,15 +1,17 @@
 ; Native image viewer shared by Kolibri Image Viewer and zSea.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
+include '../common/display-mode.inc'
 include '../common/dirent.inc'
 
 SYS_OPEN = 4
@@ -17,7 +19,7 @@ SYS_READ = 5
 SYS_CLOSE = 6
 SYS_SEEK = 7
 SYS_STAT = 8
-PATH_BYTES = 128
+PATH_BYTES = PROCESS_PATH_BYTES
 HEADER_BYTES = 4096
 IMAGE_INPUT_BYTES = 4096
 MAX_DIMENSION = 8192
@@ -26,9 +28,9 @@ VIEW_Y = 46
 VIEW_W = 608
 VIEW_H = 228
 KEYBOARD_STEP = 32
-FULL_W = 1024
-FULL_H = 768
-FULL_BATCH = 8
+; Share one full-width export scanline with the fullscreen upload buffer.
+FULL_BUFFER_PIXELS = MAX_DIMENSION
+assert FULL_BUFFER_PIXELS >= DISPLAY_MAX_WIDTH
 TOOL_STEP = 51
 TOOL_WIDTH = 49
 TOOL_COUNT = 12
@@ -36,7 +38,7 @@ TOOL_COUNT = 12
 virtual at 0x100600000
 frame         rd CLIENT_W * CLIENT_H
 tile          rd BACKGROUND_TILE_MAX * BACKGROUND_TILE_MAX
-full_pixels   rd FULL_W * FULL_BATCH
+full_pixels   rd FULL_BUFFER_PIXELS
 file_header   rb HEADER_BYTES
 kiv_raster_bytes rq 1
 kiv_decoded_image rb 32
@@ -55,9 +57,10 @@ image_input:
 current       rb IMAGE_RECORD_BYTES
 pending       rb IMAGE_RECORD_BYTES
 request       rb PATH_BYTES
+sort_compare_fn rq 1
 path          rb PATH_BYTES
 directory     rb PATH_BYTES
-record        rb UTF8_DIRENT_SIZE
+record        rb UTF8_DIRENT_LONG_SIZE
 alias_name    rb 13
 best_name     rb PATH_BYTES
 if defined ZSEA_VIEWER
@@ -97,6 +100,10 @@ source_x      rd 1
 source_y      rd 1
 full_left     rd 1
 full_top      rd 1
+full_width    rd 1
+full_height   rd 1
+full_capacity rd 1
+full_count    rd 1
 full_first    rd 1
 full_row      rd 1
 full_reverse  db 1
@@ -133,11 +140,21 @@ end if
 flip_x        db 1
 flip_y        db 1
 slideshow     db 1
+wall_restore db 1
+wall_param rb PATH_BYTES+4
 align 16
+bg_settings_base = $
+assert bg_settings_base + SETUP_INI_CAP <= 0x1007ef000
 end virtual
+include '../common/background-settings.inc'
 
 start:
         cld
+        call    bind_sort_utf8
+        test    rax,rax
+        lea     rdx,[sort_compare_utf8]
+        cmovz   rax,rdx
+        mov     [sort_compare_fn],rax
         lea     rbp, [current]
         mov     dword [rbp + image_fd], -1
 if defined ZSEA_VIEWER
@@ -164,6 +181,9 @@ end if
 .tile_arg:
         mov     dword [wall_mode], BACKGROUND_TILE
 .wall_arg:
+        ; ESkin's double-underscore form replays the saved recipe.
+        cmp     word [rsi+2],'__'
+        sete    byte [wall_restore]
         add     rsi, 2
 .prefix:
         cmp     byte [rsi], ' '
@@ -546,10 +566,34 @@ end if
 .fullscreen:
         cmp     dword [rbp + image_fd], 0
         jl      .wait
+        mov     esi, FULLSCREEN_ACQUIRE_NATIVE
+        call    fullscreen_call
+        test    eax, eax
+        jz      .full_size
+        cmp     eax, -2                 ; insufficient RAM for native staging
+        jne     .full_error
         mov     esi, FULLSCREEN_ACQUIRE
         call    fullscreen_call
         test    eax, eax
         jnz     .full_error
+        mov     edx, 1024 or (768 shl 16)
+.full_size:
+        movzx   ecx, dx
+        shr     edx, 16
+        cmp     ecx, DISPLAY_LOGICAL_MIN_WIDTH
+        jb      .full_release_error
+        cmp     ecx, DISPLAY_MAX_WIDTH
+        ja      .full_release_error
+        cmp     edx, DISPLAY_LOGICAL_MIN_HEIGHT
+        jb      .full_release_error
+        cmp     edx, DISPLAY_MAX_HEIGHT
+        ja      .full_release_error
+        mov     [full_width], ecx
+        mov     [full_height], edx
+        mov     eax, FULL_BUFFER_PIXELS
+        xor     edx, edx
+        div     ecx
+        mov     [full_capacity], eax
         mov     byte [selection], 0
 .full_draw:
         call    paint_fullscreen
@@ -673,7 +717,13 @@ if defined ZSEA_VIEWER
         call    zsea_filename_overlay
 end if
 .preview_path:
-        canvas_text 16, 280, COLOR_TITLE, path
+        lea     rcx, [path]
+        mov     eax, 64
+        call    path_display_tail
+        mov     edi, 16
+        mov     esi, 280
+        mov     edx, COLOR_TITLE
+        call    draw_text
         call    draw_dimensions
         jmp     .bottom
 .empty:
@@ -710,7 +760,13 @@ end if
         mov     esi, 267
         mov     edx, COLOR_TITLE
         call    draw_text
-        canvas_text 16, 291, COLOR_TEXT, request
+        lea     rcx, [request]
+        mov     eax, 76
+        call    path_display_tail
+        mov     edi, 16
+        mov     esi, 291
+        mov     edx, COLOR_TEXT
+        call    draw_text
         jmp     present_canvas
 
 draw_dimensions:
@@ -786,6 +842,8 @@ include 'icon.inc'
 include 'tga.inc'
 include 'pnm.inc'
 include 'render.inc'
+include '../sortdir/bind.inc'
+include '../sortdir/utf8.inc'
 include 'browse.inc'
 include 'png.inc'
 include 'raster-load.inc'
@@ -806,4 +864,6 @@ include '../zsea/bilinear.inc'
 include '../zsea/settings.inc'
 include '../zsea/zoom.inc'
 end if
+TEXT_UNICODE_UTF8 = 1
+include '../common/path-display.inc'
 include '../common/canvas.inc'

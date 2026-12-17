@@ -2,11 +2,13 @@
 ; references to slots that will be assigned by the allocation plan.
 
 ; RCX original allocation, RDX leaf separator, R8 its bytes, R9 old
-; leaf VCN. Stage the external path bottom up. Return RDX/R8 the final
-; separator and size (zero when none), R9 slot count, R10 child slot.
+; leaf VCN, R10 optional rename growth plan. Stage the path bottom up.
+; Return RDX/R8 final separator and size (zero when none), R9 slot count,
+; and R10 child slot.
 fs_ntfs_plan_branch_splits:
         fs_enter
         sub     rsp,64
+        mov     [rsp+56],r10
         mov     r12,rcx
         mov     r13,r9
         mov     r14d,[fs_ntfs_insert_ancestors]
@@ -24,10 +26,31 @@ fs_ntfs_plan_branch_splits:
         mov     rdx,[rax+8]
         mov     [rsp+40],rdx          ; child entry being replaced
         mov     rdx,[rax]
+        mov     [rsp+64],rdx          ; stream offset for snapshot identity
         mov     rcx,r12
         call    fs_ntfs_read_split_branch
         test    eax,eax
         jnz     .out
+        mov     r10,[rsp+56]
+        test    r10,r10
+        jz      .check_branch
+        mov     ecx,[fs_ntfs_index_bytes]
+        bsf     ecx,ecx
+        mov     rdx,[rsp+64]
+        shr     rdx,cl
+        inc     rdx
+        mov     rcx,[r10+NTFS_RENAME_GROWTH_PARENT]
+        mov     rax,[r10+NTFS_RENAME_GROWTH_SOURCE_PLAN]
+        call    fs_ntfs_find_planned_index.from_list
+        test    rax,rax
+        jz      .check_branch
+        mov     rcx,rax
+        xor     edx,edx
+        lea     r8,[fs_ntfs_split_branch]
+        call    fs_ntfs_transfer_index_buffer
+        test    eax,eax
+        jnz     .out
+.check_branch:
         call    fs_ntfs_check_cow_branch
         test    eax,eax
         jnz     .out

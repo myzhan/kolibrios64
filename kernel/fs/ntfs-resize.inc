@@ -1,5 +1,6 @@
 NTFS_RESIZE_CLAIM = 1
 NTFS_RESIZE_RELEASE = 2
+NTFS_REPLACE_FROM_FILE = 2
 
 ; RCX = local path, RDX = new length. Stage the data runlist and both
 ; copies of the file-name size before changing the bitmap or any records.
@@ -27,13 +28,21 @@ fs_ntfs_replace_file:
         mov     rdx,r8
         xor     r9d,r9d
         mov     r11d,1
+        jmp     fs_ntfs_resize_staged
+
+; RCX destination, EDX kernel source descriptor, R8 length.
+fs_ntfs_replace_from_file:
+        mov     r10,rdx
+        mov     rdx,r8
+        xor     r9d,r9d
+        mov     r11d,NTFS_REPLACE_FROM_FILE
 fs_ntfs_resize_staged:
         fs_enter
         sub     rsp,112
         mov     r12,rdx
         mov     dword [rsp+88],0      ; bitmap action when publishing
         mov     qword [rsp+96],-1     ; resident byte count when converting
-        mov     [rsp+104],r10         ; extending write source, or zero for resize
+        mov     [rsp+104],r10         ; payload pointer or source descriptor
         mov     [rsp+112],r9          ; extending write offset
         mov     [rsp+120],r8          ; extending write count
         mov     qword [rsp+136],0     ; visible accepted bytes
@@ -53,6 +62,20 @@ fs_ntfs_resize_staged:
         test    byte [fs_ent_buf+11],FS_ATTR_DIRECTORY or FS_ATTR_READ_ONLY
         jnz     .denied
         mov     r13,[fs_stream_object_id]
+        cmp     dword [rsp+144],NTFS_REPLACE_FROM_FILE
+        jne     .target_ref
+        mov     eax,[rsp+104]
+        shl     eax,6
+        lea     rsi,[fs_fd_table]
+        add     rsi,rax
+        mov     eax,[fs_active_volume]
+        cmp     [rsi+FS_FD_VOLUME],rax
+        jne     .target_ref
+        mov     rax,r13
+        xor     rax,[rsi+FS_FD_CLUSTER]
+        shl     rax,16                 ; all names of the same FILE record alias
+        jz      .same_file
+.target_ref:
         mov     rax,r13
         shl     rax,16
         cmp     rax,NTFS_FIRST_USER shl 16
@@ -310,6 +333,8 @@ fs_ntfs_resize_staged:
         rep     stosb
 .resident_sizes:
         mov     [r14+16],r12d
+        cmp     dword [rsp+144],NTFS_REPLACE_FROM_FILE
+        je      .read_resident_copy
         mov     rsi,[rsp+104]
         test    rsi,rsi
         jz      .names
@@ -317,6 +342,16 @@ fs_ntfs_resize_staged:
         add     rdi,[rsp+112]
         mov     rcx,[rsp+120]
         rep     movsb
+        jmp     .names
+.read_resident_copy:
+        test    r12,r12
+        jz      .names
+        mov     ecx,[rsp+104]
+        lea     rdx,[r14+rbp]
+        mov     r8,r12
+        call    fs_ntfs_read_copy_chunk
+        test    eax,eax
+        jnz     .out
         jmp     .names
 
 .convert_resident:
@@ -387,6 +422,8 @@ fs_ntfs_resize_staged:
         test    eax,eax
         jnz     .io_failure
 .stage_data:
+        cmp     dword [rsp+144],NTFS_REPLACE_FROM_FILE
+        je      .copy_file_data
         cmp     qword [rsp+104],0
         jne     .extend_data
         cmp     qword [rsp+96],0
@@ -424,11 +461,31 @@ fs_ntfs_resize_staged:
         test    eax,eax
         jnz     .io_failure
         mov     [r14+56],r12
+        jmp     .flush_data
+.copy_file_data:
+        cmp     byte [r14+8],0
+        je      .publish
+        mov     ecx,[rsp+104]
+        mov     rdx,r14
+        mov     r8,r12
+        call    fs_ntfs_copy_mapped
+        test    eax,eax
+        jnz     .io_failure
+        mov     [r14+56],r12
 .flush_data:
         call    blk_flush
         test    eax,eax
         jnz     .io_failure
 .publish:
+        cmp     dword [rsp+144],NTFS_REPLACE_FROM_FILE
+        jne     .commit_record
+        ; Reading another volume invalidated the target's MFT run cache.
+        call    fs_ntfs_mft_load
+        test    eax,eax
+        jnz     .io_failure
+        cmp     byte [fs_ntfs_mft_mirror_used],0
+        jne     .io_failure
+.commit_record:
         mov     rcx,r13
         lea     rdx,[fs_ntfs_resize_record]
         call    fs_ntfs_commit_record
@@ -485,6 +542,9 @@ fs_ntfs_resize_staged:
 .unsupported:
         mov     eax,FS_ENOTSUP
         jmp     .out
+.same_file:
+        mov     eax,FS_EEXIST
+        jmp     .out
 .io_failure:
         mov     byte [fs_write_failed],1
 .invalid:
@@ -536,6 +596,62 @@ fs_ntfs_resize_staged:
         ret
 .resize_full:
         mov     eax,FS_ENOTSUP
+        ret
+
+; ECX source descriptor, RDX staged data attribute, R8 byte count.
+fs_ntfs_copy_mapped:
+        fs_enter
+        mov     r12d,ecx
+        mov     r13,rdx
+        mov     r14,r8
+        xor     r15d,r15d
+.chunk:
+        mov     rbx,r14
+        sub     rbx,r15
+        jz      .done
+        mov     eax,FS_RO_COPY_CHUNK
+        cmp     rbx,rax
+        cmova   rbx,rax
+        mov     ecx,r12d
+        lea     rdx,[fs_ro_copy_buffer]
+        mov     r8,rbx
+        call    fs_ntfs_read_copy_chunk
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r13
+        mov     rdx,r15
+        lea     r8,[fs_ro_copy_buffer]
+        mov     r9,rbx
+        call    fs_ntfs_write_mapped
+        test    eax,eax
+        jnz     .out
+        add     r15,rbx
+        jmp     .chunk
+.done:
+        xor     eax,eax
+.out:
+        fs_leave
+        ret
+
+; Read exactly R8 bytes from ECX into RDX and restore the target volume,
+; including on read failure. The staged MFT record and index plan are private
+; to the writer and survive invalidation of the shared volume read caches.
+fs_ntfs_read_copy_chunk:
+        fs_enter
+        mov     r12d,[fs_active_volume]
+        mov     r13,r8
+        call    fs_read
+        mov     ebx,eax
+        test    eax,eax
+        jnz     .restore
+        cmp     rdx,r13
+        je      .restore
+        mov     ebx,FS_EIO
+.restore:
+        mov     eax,r12d
+        call    fs_select_volume
+        mov     eax,ebx
+        fs_leave
         ret
 
 ; RCX = initial LCN, EDX = bitmap update direction, R8 = encoded plan.

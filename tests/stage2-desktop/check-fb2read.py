@@ -12,6 +12,9 @@ h=runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 ROOT=h['ROOT']
 
 
+LONG_BOOK='Cyrillic '+('я'*120)+'.fb2'
+
+
 def prepare(disk):
     builder=runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
     manifest=fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
@@ -30,6 +33,7 @@ def prepare(disk):
         '<p>This is a subsequent paragraph.</p>'*26+
         '''<p>needle again</p></section></body><binary id="ignored">QkFTRTY0</binary></FictionBook>''').encode())
         add('CYR.FB2','<?xml version="1.0" encoding="windows-1251"?><FictionBook><body><p>А</p></body></FictionBook>'.encode('cp1251'))
+        manifest['/'+LONG_BOOK]=manifest['/CYR.FB2']
         add('BAD.FB2',b'<FictionBook><body><p>Broken</section></body></FictionBook>')
         disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
@@ -56,7 +60,7 @@ def glyph(code,size):
 def check(art):
     d=h['Desktop'](art)
     fat=runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']
-    names=[e.name for e in fat((art/'disk.img').read_bytes()).root()]
+    names=[e.name for e in fat((art/'disk.img').read_bytes(),long_names=True).root()]
     def choose(name):
         d.wait('native file picker',lambda f:h['pixels'](f,[(322,347),(322,393)])==((24,37,50),(48,75,101)))
         idx=names.index(name)
@@ -120,7 +124,7 @@ def check(art):
            [(211+px,109+py) for px,py in glyph(ord('M'),16)[2]])))
     d.key('esc')
     d.key('o')
-    choose('CYR.FB2')
+    choose(LONG_BOOK)
     d.wait('Windows-1251 declaration',lambda f:match(f,x,y,192,16))
     d.key('o')
     choose('BAD.FB2')

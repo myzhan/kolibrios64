@@ -35,6 +35,9 @@ XHCI_TRB_EVALUATE = 13
 XHCI_TRB_TRANSFER = 32
 XHCI_TRB_SUCCESS = 1
 XHCI_TRB_SHORT = 13
+XHCI_TRB_TRANSACTION_ERROR = 4
+XHCI_EP_HALTED = 2
+XHCI_EP_STOPPED = 3
 XHCI_TRB_TOGGLE = 2
 USB_SET_CONFIG = 0x900
 USB_DESCRIPTOR_DEVICE = 1
@@ -51,6 +54,7 @@ start:
         cld
         lea     rax,[endpoint_context]
         mov     [xhci_current_device],rax
+        mov     byte [rax+6],1          ; slot root port 1 runs USB 2
         lea     rax,[doorbells]
         mov     [xhci_doorbells],rax
         lea     rdi,[xhci_descriptor]
@@ -150,6 +154,18 @@ start:
         jne     fail
         call    usb_net_bind
         call    usb_net_notify_poll
+        ; Losing part of a speed notification must not swallow the
+        ; first link transition on the repaired endpoint.
+        mov     byte [usb_net_speed_tail],1
+        mov     dword [endpoint_context+3*32],XHCI_EP_STOPPED
+        mov     rdx,[usb_net_notify_trb]
+        mov     eax,r15d
+        mov     r9d,3
+        mov     r8d,XHCI_TRB_TRANSACTION_ERROR shl 24
+        call    usb_net_event
+        call    usb_net_notify_poll
+        cmp     byte [dequeue_seen],1
+        jne     fail
         mov     rax,0x00000003000000a1 ; CDC carrier down
         call    notify
         cmp     byte [net_carrier_down],1
@@ -196,9 +212,28 @@ start:
         jne     fail
         cmp     dword [rndis_runtime_data+8],0x11223344
         jne     fail
+        ; A notification fault must wait until the keepalive leaves EP0.
+        mov     rdx,[usb_net_notify_trb]
+        mov     eax,r15d
+        mov     r9d,3
+        mov     r8d,XHCI_TRB_STALL shl 24
+        call    usb_net_event
+        call    usb_net_notify_poll
+        cmp     byte [usb_net_notify_pipe+CDC_NOTIFY_FAULT],XHCI_TRB_STALL
+        jne     fail
+        mov     rdx,[rndis_runtime_trb]
         mov     r8d,XHCI_TRB_SUCCESS shl 24
         call    rndis_runtime_event
         cmp     qword [rndis_runtime_trb],0
+        jne     fail
+        ; CLEAR_FEATURE stalls too. Simulate unplug during EP0 reset.
+        mov     rbx,[xhci_control_index]
+        call    usb_net_notify_poll
+        cmp     [xhci_control_index],rbx
+        jne     fail
+        cmp     dword [usb_net_slot],0
+        jne     fail
+        cmp     qword [usb_net_notify_trb],0
         jne     fail
         mov     eax,0x21
         jmp     finish
@@ -251,6 +286,22 @@ net_receive:
         ret
 
 xhci_command:
+        cmp     r8d,0x02013800
+        jne     .notification
+        call    usb_net_disconnect
+        xor     eax,eax
+        ret
+.notification:
+        cmp     r8d,0x02034000
+        jne     .configure
+        lea     rax,[usb_net_notify_ring+17]
+        add     rax,[xhci_dma_delta]
+        cmp     rcx,rax
+        jne     fail
+        inc     byte [dequeue_seen]
+        xor     eax,eax
+        ret
+.configure:
         cmp     r8d,(2 shl 24) or (XHCI_TRB_CONFIGURE shl 10)
         jne     fail
         cmp     dword [xhci_input_ctx+4],0x91  ; slot context, DCI 4 and 7
@@ -269,7 +320,18 @@ xhci_wait_event:
         cmp     r8d,2
         jne     fail
         cmp     r9d,1
+        je      .normal
+        cmp     r9d,1 or XHCI_WAIT_CONTROL_STALL
         jne     fail
+        cmp     qword [rndis_runtime_trb],0
+        jne     fail
+        sub     rdx,[xhci_dma_delta]
+        mov     rax,0x0000008100000102
+        cmp     [rdx-16],rax
+        jne     fail
+        mov     eax,XHCI_TRANSFER_STALL
+        ret
+.normal:
         sub     rdx,[xhci_dma_delta]
         mov     eax,[control_count]
         cmp     eax,9
@@ -342,6 +404,7 @@ net_noop:
 
 include '../../kernel/drivers/usb/xhci-control.inc'
 include '../../kernel/drivers/usb/xhci-bulk.inc'
+include '../../kernel/drivers/usb/cdc-notify.inc'
 include '../../kernel/drivers/usb/cdc-ecm.inc'
 include '../../kernel/drivers/usb/cdc-ncm.inc'
 include '../../kernel/drivers/usb/rndis.inc'
@@ -390,15 +453,20 @@ ntb:
 .end:
 
 section '.data' data readable writeable
+xhci_retire_trb: dq 0
 xhci_current_device:    dq 0
+xhci_port_protocol:     dw 0,2
 xhci_doorbells:         dq 0
 xhci_dma_delta:         dq 4096
 xhci_control_index:     dd 0
 xhci_control_cycle:     dd 1
 xhci_retained_slots:    dd 0
 xhci_current_id:        dd 0
+xhci_current_revision: dw 0
+xhci_current_serial_index: db 0
 xhci_config_count:      db 1
 control_count:          dd 0
+dequeue_seen:           dd 0
 doorbells:              dd 4 dup 0
 xhci_tsc_hz:            dq 0
 usb_net_tx_buffer:      dq 0
@@ -409,8 +477,7 @@ usb_net_notify_trb:     dq 0
 rndis_runtime_trb:      dq 0
 rndis_runtime_device:   dq 0
 usb_net_pipes:          rb 2*USB_BULK_PIPE_SIZE
-usb_net_notify_pipe:    rb USB_BULK_PIPE_SIZE
-usb_net_notify_interval:dd 0
+usb_net_notify_pipe:    rb CDC_NOTIFY_SIZE
 rndis_runtime_index:    dd 0
 rndis_runtime_cycle:    dd 0
 rndis_runtime_received: dd 0

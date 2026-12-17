@@ -32,7 +32,7 @@
 ;;
 ;; Coordinates accumulate in screen space (X right, Y down; the PS/2
 ;; Y delta is up-positive, hence the subtraction) and clamp to the
-;; frozen 1024x768 desktop geometry. Nothing is drawn here.
+;; current desktop geometry. Nothing is drawn here.
 ;;
 
 input_mouse_irq:
@@ -129,17 +129,28 @@ if defined K64_RUNTIME
         xor     eax, [input_mouse_buttons]
         or      rax, rdx
         or      rax, rcx
+        mov     r11,rax                ; movement or button transition
+        mov     r8,[input_mad_mouse_owner]
         jz      .no_activity
         inc     qword [input_activity_sequence]
 .no_activity:
 end if
-        ; x += dx, clamp [0, 1023]
+        ; x += dx
         mov     rax, [input_mouse_x]
         add     rax, rdx
 if defined K64_RUNTIME
+        test    r8,r8
+        jnz     .clamp_x
         cmp     byte [input_pointer_settings+POINTER_WRAP*8],0
         je      .clamp_x
-        and     eax,INPUT_MOUSE_XMAX    ; 1024 logical columns
+        push    rcx
+        mov     ecx,[video_logical_width]
+        cqo
+        idiv    rcx
+        lea     rax,[rdx+rcx]
+        test    rdx,rdx
+        cmovns  rax,rdx
+        pop     rcx
         jmp     .x_store
 .clamp_x:
 end if
@@ -148,21 +159,30 @@ end if
         xor     eax, eax
         jmp     .x_store
 .x_high:
+if defined K64_RUNTIME
+        mov     edx, [video_logical_width]
+        dec     edx
+        cmp     rax, rdx
+        cmova   rax, rdx
+else
         cmp     rax, INPUT_MOUSE_XMAX
         jle     .x_store
         mov     rax, INPUT_MOUSE_XMAX
+end if
 .x_store:
         mov     [input_mouse_x], rax
-        ; y -= dy (PS/2 Y is up positive, screen Y is down), clamp [0, 767]
+        ; y -= dy (PS/2 Y is up positive, screen Y is down)
         mov     rax, [input_mouse_y]
         sub     rax, rcx
 if defined K64_RUNTIME
+        test    r8,r8
+        jnz     .clamp_y
         cmp     byte [input_pointer_settings+POINTER_WRAP*8],0
         je      .clamp_y
         cqo
-        mov     ecx,INPUT_MOUSE_YMAX+1
+        mov     ecx,[video_logical_height]
         idiv    rcx
-        lea     rax,[rdx+INPUT_MOUSE_YMAX+1]
+        lea     rax,[rdx+rcx]
         test    rdx,rdx
         cmovns  rax,rdx
         jmp     .y_store
@@ -173,17 +193,38 @@ end if
         xor     eax, eax
         jmp     .y_store
 .y_high:
+if defined K64_RUNTIME
+        mov     edx, [video_logical_height]
+        dec     edx
+        cmp     rax, rdx
+        cmova   rax, rdx
+else
         cmp     rax, INPUT_MOUSE_YMAX
         jle     .y_store
         mov     rax, INPUT_MOUSE_YMAX
+end if
 .y_store:
         mov     [input_mouse_y], rax
 if defined K64_RUNTIME
+        test    r8,r8
+        jz      .buttons
+        test    r11,r11
+        jz      .buttons
+        mov     rdx,[input_mouse_x]
+        mov     rcx,rax
+        call    input_mad_mouse_jump
+        mov     [input_mouse_x],rdx
+        mov     [input_mouse_y],rcx
         jmp     .buttons
 ; EDX/ECX = logical X/Y from an absolute USB device, R10D = USB buttons.
 .absolute:
+        mov     qword [input_mouse_transition],0
         mov     [input_usb_pointer_buttons],r10d
         call    .combined_buttons
+        cmp     qword [input_mad_mouse_owner],0
+        je      .absolute_position
+        call    input_mad_mouse_jump
+.absolute_position:
         mov     eax,r10d
         xor     eax,[input_mouse_buttons]
         mov     r8,[input_mouse_x]
@@ -197,14 +238,13 @@ if defined K64_RUNTIME
         mov     [input_mouse_y],rcx
         inc     qword [input_activity_sequence]
 .buttons:
+        mov     qword [input_mouse_transition],0
         ; Preserve complete clicks even if both edges precede the next POLL.
         mov     edx, r10d
         mov     rcx, [input_mouse_buttons]
         mov     [input_mouse_buttons], rdx
         xor     ecx, edx
-        and     ecx,7
         jz      .packet_done
-        and     edx,7
         call    input_mouse_publish_buttons
 .packet_done:
         ret
@@ -213,6 +253,7 @@ if defined K64_RUNTIME
         or      r10d,[input_usb_pointer_buttons]
         or      r10b,[input_numpad_button]
         or      r10b,[serial_mouse_buttons]
+        or      r10b,[input_session_buttons]
         ret
 .finish_packet:
         xor     eax,eax

@@ -15,23 +15,20 @@ imgf_LBB0_2:
         call paint
         push 15
         pop rbx
-        push 1
+        push -1
         pop r15
 imgf_LBB0_3:
-        call imgf_picker_pending
-        mov r13d, eax
-        xor edx, edx
+        call picker_pid
+        mov r13, rax
         xor esi, esi
-        test eax, eax
-        sete dl
+        test rax, rax
         setne sil
-        shl esi, 6
+        shl esi, 8
         or rsi, 3
-        neg rdx
-        or rdx, 10
         mov rdi, rbx
+        mov rdx, r15
         xor ecx, ecx
-        xor r8d, r8d
+        mov r8, rax
         call native_call
         mov r12, rax
         mov r14d, 0
@@ -48,13 +45,153 @@ imgf_LBB0_3:
         shr ecx, 8
         mov edx, dword[edit_mode]
         test edx, edx
-        je imgf_LBB0_37
+        je imgf_LBB0_38
         cmp ecx, 1
         jne imgf_LBB0_8
-imgf_LBB0_7:
         and dword[edit_mode], 0
+        jmp imgf_LBB0_57
+imgf_LBB0_38:
+        cmp ecx, 15
+        je imgf_LBB0_52
+        cmp ecx, 28
+        je imgf_LBB0_56
+        cmp ecx, 57
+        je imgf_LBB0_56
+        cmp ecx, 60
+        je imgf_LBB0_48
+        cmp ecx, 61
+        je imgf_LBB0_50
+        cmp ecx, 62
+        je imgf_LBB0_51
+        cmp ecx, 328
+        je imgf_LBB0_53
+        cmp ecx, 336
+        je imgf_LBB0_55
+        cmp ecx, 1
+        je imgf_LBB0_47
+        jmp imgf_LBB0_58
+imgf_LBB0_8:
+        cmp ecx, 28
+        sete dil
+        mov esi, dword[length]
+        test esi, esi
+        setne r8b
+        and r8b, dil
+        cmp r8b, 1
+        jne imgf_LBB0_34
+        cmp edx, 1
+        jne imgf_LBB0_11
+        lea rdi, [edit_path]
+        call load_image_file
+        jmp imgf_LBB0_21
+imgf_LBB0_34:
+        mov edx, esi
+        test edx, edx
+        setne sil
+        cmp ecx, 14
+        sete cl
+        and cl, sil
+        cmp cl, 1
+        jne imgf_LBB0_36
+        lea eax, [rdx - 1]
+        mov dword[length], eax
+        lea rcx, [edit_path]
+        mov byte[rax + rcx], 0
+        jmp imgf_LBB0_57
+imgf_LBB0_56:
+        call apply
+        jmp imgf_LBB0_57
+imgf_LBB0_11:
+        cmp dword[area], 0
+        je imgf_LBB0_21
+        lea rdi, [imgf_L_str_30]
+        call has_extension
+        mov r15d, eax
+        test eax, eax
+        jne imgf_LBB0_15
+        lea rdi, [imgf_L_str_31]
+        call has_extension
+        test eax, eax
+        je imgf_LBB0_14
+imgf_LBB0_15:
+        lea rax, [imgf_L_str_33]
+        mov qword[status], rax
+        push 11
+        pop rdi
+        push 6
+        pop rsi
+        lea rdx, [edit_path]
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js imgf_LBB0_21
+        mov r14d, dword[area]
+        shl r14, 2
+        add r14, qword[arena]
+        mov esi, dword[width]
+        mov edx, dword[height]
+        test r15d, r15d
+        je imgf_LBB0_22
+        mov rdi, r14
+        call encode_png
+        test eax, eax
+        je imgf_LBB0_18
+        jmp imgf_LBB0_32
+imgf_LBB0_36:
+        movzx ecx, al
+        add ecx, -32
+        cmp ecx, 95
+        setb cl
+        cmp edx, 4095
+        setb sil
+        and sil, cl
+        push 1
+        pop r14
+        cmp sil, 1
+        jne imgf_LBB0_58
+        lea rcx, [rdx + 1]
+        mov dword[length], ecx
+        lea rcx, [edit_path]
+        mov byte[rdx + rcx], al
+        mov byte[rdx + rcx + 1], 0
+        jmp imgf_LBB0_58
+imgf_LBB0_50:
+        call browse
+        jmp imgf_LBB0_57
+imgf_LBB0_53:
+        mov eax, dword[selected]
+        dec eax
+        jmp imgf_LBB0_54
+imgf_LBB0_51:
+        and dword[length], 0
+        mov dword[edit_mode], 1
+        mov byte[edit_path], 0
+        jmp imgf_LBB0_57
+imgf_LBB0_55:
+        mov eax, dword[selected]
+        inc eax
+imgf_LBB0_54:
+        and eax, 15
+        mov dword[selected], eax
+        jmp imgf_LBB0_57
+imgf_LBB0_48:
+        cmp dword[area], 0
+        push 1
+        pop r14
+        je imgf_LBB0_58
+        and dword[length], 0
+        mov dword[edit_mode], 2
+        mov byte[edit_path], 0
+        jmp imgf_LBB0_58
+imgf_LBB0_52:
+        xor eax, eax
+        cmp dword[chain], 0
+        sete al
+        mov dword[chain], eax
 imgf_LBB0_57:
-        mov r14d, r15d
+        push 1
+        pop r14
 imgf_LBB0_58:
         test r12b, 2
         je imgf_LBB0_78
@@ -73,40 +210,6 @@ imgf_LBB0_58:
         ja imgf_LBB0_64
         call browse
         jmp imgf_LBB0_76
-imgf_LBB0_37:
-        cmp ecx, 15
-        je imgf_LBB0_52
-        cmp ecx, 28
-        je imgf_LBB0_56
-        cmp ecx, 57
-        je imgf_LBB0_56
-        cmp ecx, 60
-        je imgf_LBB0_47
-        cmp ecx, 61
-        je imgf_LBB0_50
-        cmp ecx, 62
-        je imgf_LBB0_51
-        cmp ecx, 328
-        je imgf_LBB0_53
-        cmp ecx, 336
-        je imgf_LBB0_55
-        cmp ecx, 1
-        je imgf_LBB0_46
-        jmp imgf_LBB0_58
-imgf_LBB0_8:
-        cmp ecx, 28
-        sete dil
-        mov esi, dword[length]
-        test esi, esi
-        setne r8b
-        and r8b, dil
-        cmp r8b, 1
-        jne imgf_LBB0_33
-        cmp edx, 1
-        jne imgf_LBB0_11
-        lea rdi, [edit_path]
-        call load_image_file
-        jmp imgf_LBB0_7
 imgf_LBB0_74:
         add edx, -434
         cmp edx, 196
@@ -128,134 +231,51 @@ imgf_LBB0_74:
         div esi
         lea eax, [rax + 8*rcx]
         mov dword[selected], eax
-        jmp imgf_LBB0_76
-imgf_LBB0_33:
-        mov edx, esi
-        test edx, edx
-        setne sil
-        cmp ecx, 14
-        sete cl
-        and cl, sil
-        cmp cl, 1
-        jne imgf_LBB0_35
-        lea eax, [rdx - 1]
-        mov dword[length], eax
-        lea rcx, [edit_path]
-        mov byte[rax + rcx], 0
-        jmp imgf_LBB0_57
+imgf_LBB0_76:
+        push 1
+        pop rcx
+imgf_LBB0_77:
+        or r14d, ecx
+imgf_LBB0_78:
+        test r13, r13
+        je imgf_LBB0_81
+        call imgf_picker
+        test rax, rax
+        je imgf_LBB0_81
+        mov rdi, rax
+        call load_image_file
+        jmp imgf_LBB0_82
+imgf_LBB0_81:
+        test r14d, r14d
+        je imgf_LBB0_3
+imgf_LBB0_82:
+        call paint
+        jmp imgf_LBB0_3
 imgf_LBB0_64:
         lea eax, [rdx - 102]
         cmp eax, 87
         ja imgf_LBB0_67
         cmp dword[area], 0
-        mov ecx, r15d
+        push 1
+        pop rcx
         je imgf_LBB0_77
         and dword[length], 0
         mov dword[edit_mode], 2
         mov byte[edit_path], 0
-        jmp imgf_LBB0_76
-imgf_LBB0_56:
-        call apply
-        jmp imgf_LBB0_57
-imgf_LBB0_11:
-        cmp dword[area], 0
-        je imgf_LBB0_7
-        lea rdi, [imgf_L_str_30]
-        call has_extension
-        mov r14d, eax
-        test eax, eax
-        jne imgf_LBB0_15
-        lea rdi, [imgf_L_str_31]
-        call has_extension
-        test eax, eax
-        je imgf_LBB0_14
-imgf_LBB0_15:
-        lea rax, [imgf_L_str_33]
-        mov qword[status], rax
-        push 11
-        pop rdi
-        push 6
-        pop rsi
-        lea rdx, [edit_path]
-        xor ecx, ecx
-        xor r8d, r8d
-        call native_call
-        test rax, rax
-        js imgf_LBB0_7
-        mov r15d, dword[area]
-        shl r15, 2
-        add r15, qword[arena]
-        mov esi, dword[width]
-        mov edx, dword[height]
-        test r14d, r14d
-        je imgf_LBB0_20
-        mov rdi, r15
-        call encode_png
-        test eax, eax
-        je imgf_LBB0_18
-        jmp imgf_LBB0_30
-imgf_LBB0_35:
-        movzx ecx, al
-        add ecx, -32
-        cmp ecx, 95
-        setb cl
-        cmp edx, 127
-        setb sil
-        and sil, cl
-        mov r14d, r15d
-        cmp sil, 1
-        jne imgf_LBB0_58
-        lea rcx, [rdx + 1]
-        mov dword[length], ecx
-        lea rcx, [edit_path]
-        mov byte[rdx + rcx], al
-        mov byte[rdx + rcx + 1], 0
-        jmp imgf_LBB0_57
+        jmp imgf_LBB0_77
 imgf_LBB0_67:
         lea eax, [rdx - 196]
         cmp eax, 87
         ja imgf_LBB0_69
         call apply
         jmp imgf_LBB0_76
-imgf_LBB0_50:
-        call browse
-        jmp imgf_LBB0_57
-imgf_LBB0_53:
-        mov eax, dword[selected]
-        dec eax
-        jmp imgf_LBB0_54
-imgf_LBB0_51:
-        and dword[length], 0
-        mov dword[edit_mode], 1
-        jmp imgf_LBB0_49
-imgf_LBB0_55:
-        mov eax, dword[selected]
-        inc eax
-imgf_LBB0_54:
-        and eax, 15
-        mov dword[selected], eax
-        jmp imgf_LBB0_57
-imgf_LBB0_47:
-        cmp dword[area], 0
-        mov r14d, r15d
-        je imgf_LBB0_58
-        and dword[length], 0
-        mov dword[edit_mode], 2
-imgf_LBB0_49:
-        mov byte[edit_path], 0
-        jmp imgf_LBB0_57
-imgf_LBB0_52:
-        xor eax, eax
-        cmp dword[chain], 0
-        sete al
-        mov dword[chain], eax
-        jmp imgf_LBB0_57
 imgf_LBB0_69:
         lea eax, [rdx - 290]
         cmp eax, 87
         ja imgf_LBB0_72
         mov edx, dword[area]
-        mov ecx, r15d
+        push 1
+        pop rcx
         test rdx, rdx
         je imgf_LBB0_77
         mov rsi, qword[arena]
@@ -273,26 +293,8 @@ imgf_LBB0_72:
         cmp dword[chain], 0
         sete al
         mov dword[chain], eax
-imgf_LBB0_76:
-        mov ecx, r15d
-imgf_LBB0_77:
-        or r14d, ecx
-imgf_LBB0_78:
-        test r13d, r13d
-        je imgf_LBB0_81
-        call imgf_picker
-        test rax, rax
-        je imgf_LBB0_81
-        mov rdi, rax
-        call load_image_file
-        jmp imgf_LBB0_82
-imgf_LBB0_81:
-        test r14d, r14d
-        je imgf_LBB0_3
-imgf_LBB0_82:
-        call paint
-        jmp imgf_LBB0_3
-imgf_LBB0_20:
+        jmp imgf_LBB0_76
+imgf_LBB0_22:
         xorps xmm0, xmm0
         movaps dqword[rbp - 96], xmm0
         and qword[rbp - 82], 0
@@ -302,10 +304,10 @@ imgf_LBB0_20:
         add ebx, 3
         and ebx, -4
         mov word[rbp - 128], 19778
-        mov r14d, ebx
-        imul r14d, edx
+        mov r15d, ebx
+        imul r15d, edx
         mov qword[rbp - 56], rsi
-        lea esi, [r14 + 54]
+        lea esi, [r15 + 54]
         lea rdi, [rbp - 126]
         mov qword[rbp - 48], rdx
         call put32
@@ -326,7 +328,7 @@ imgf_LBB0_20:
         mov byte[rbp - 102], 1
         mov byte[rbp - 100], 24
         lea rdi, [rbp - 94]
-        mov esi, r14d
+        mov esi, r15d
         call put32
         push 11
         pop rdi
@@ -340,65 +342,65 @@ imgf_LBB0_20:
         mov rdx, qword[rbp - 48]
         mov rcx, qword[rbp - 56]
         test rax, rax
-        js imgf_LBB0_29
+        js imgf_LBB0_31
         lea eax, [rcx + 2*rcx]
-        mov r14d, ebx
+        mov r15d, ebx
         mov eax, eax
         mov qword[rbp - 136], rax
         lea esi, [rdx - 1]
         imul esi, ecx
         lea rbx, [rcx + 2*rcx]
-imgf_LBB0_22:
+imgf_LBB0_24:
         dec edx
-        js imgf_LBB0_23
+        js imgf_LBB0_25
         mov qword[rbp - 48], rdx
         mov dword[rbp - 60], esi
         mov eax, esi
         xor ecx, ecx
-        lea rsi, [row_bytes]
-imgf_LBB0_25:
+        lea rdi, [row_bytes]
+imgf_LBB0_27:
         cmp rbx, rcx
-        je imgf_LBB0_26
+        je imgf_LBB0_28
         mov edx, eax
-        mov edx, dword[r15 + 4*rdx]
-        mov byte[rcx + rsi], dl
-        mov byte[rcx + rsi + 1], dh
+        mov edx, dword[r14 + 4*rdx]
+        mov esi, ecx
+        mov byte[rsi + rdi], dl
+        mov byte[rsi + rdi + 1], dh
         shr edx, 16
-        mov byte[rcx + rsi + 2], dl
+        mov byte[rsi + rdi + 2], dl
         add rcx, 3
         inc eax
-        jmp imgf_LBB0_25
-imgf_LBB0_26:
-        mov rax, qword[rbp - 136]
-imgf_LBB0_27:
-        cmp rax, r14
-        jae imgf_LBB0_28
-        mov byte[rax + rsi], 0
-        inc rax
         jmp imgf_LBB0_27
 imgf_LBB0_28:
+        mov rax, qword[rbp - 136]
+imgf_LBB0_29:
+        cmp rax, r15
+        jae imgf_LBB0_30
+        mov byte[rax + rdi], 0
+        inc rax
+        jmp imgf_LBB0_29
+imgf_LBB0_30:
+        mov rdx, rdi
         push 11
         pop rdi
-        mov rdx, rsi
         push 7
         pop rsi
-        mov rcx, r14
+        mov rcx, r15
         xor r8d, r8d
         call native_call
         mov esi, dword[rbp - 60]
         sub esi, dword[rbp - 56]
         test rax, rax
         mov rdx, qword[rbp - 48]
-        jns imgf_LBB0_22
-imgf_LBB0_29:
+        jns imgf_LBB0_24
+imgf_LBB0_31:
         push 15
         pop rbx
-        jmp imgf_LBB0_30
+        jmp imgf_LBB0_32
 imgf_LBB0_14:
         lea rax, [imgf_L_str_32]
-        mov qword[status], rax
-        jmp imgf_LBB0_7
-imgf_LBB0_23:
+        jmp imgf_LBB0_20
+imgf_LBB0_25:
         push 15
         pop rbx
 imgf_LBB0_18:
@@ -412,7 +414,7 @@ imgf_LBB0_18:
         call native_call
         test rax, rax
         je imgf_LBB0_19
-imgf_LBB0_30:
+imgf_LBB0_32:
         push 11
         pop rdi
         push 9
@@ -421,15 +423,19 @@ imgf_LBB0_30:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-imgf_LBB0_31:
-        push 1
-        pop r15
-        jmp imgf_LBB0_7
+        jmp imgf_LBB0_21
 imgf_LBB0_19:
         lea rax, [imgf_L_str_34]
+imgf_LBB0_20:
         mov qword[status], rax
-        jmp imgf_LBB0_31
-imgf_LBB0_46:
+imgf_LBB0_21:
+        and dword[edit_mode], 0
+        push 1
+        pop r14
+        push -1
+        pop r15
+        jmp imgf_LBB0_58
+imgf_LBB0_47:
         add rsp, 104
         pop rbx
         pop r12
@@ -1126,7 +1132,7 @@ copy_path:
         xor eax, eax
         lea rcx, [filename]
 imgf_LBB4_1:
-        cmp rax, 127
+        cmp rax, 4095
         je imgf_LBB4_4
         mov dl, byte[rdi + rax]
         test dl, dl
@@ -2019,7 +2025,7 @@ arena:
         rb 8
         align 16
 filename:
-        rb 128
+        rb 4096
         align 16
 palette:
         rb 1024
@@ -2037,7 +2043,7 @@ edit_mode:
         rb 4
         align 16
 edit_path:
-        rb 128
+        rb 4096
         align 4
 length:
         rb 4

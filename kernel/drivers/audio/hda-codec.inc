@@ -11,11 +11,17 @@ HDA_SET_EAPD = 070c00h
 HDA_SET_FORMAT = 020000h
 HDA_SET_AMP = 030000h
 HDA_ROUTE_LIMIT = 16
+HDA_JACK_LINE_OUT = 0
+HDA_JACK_SPEAKER = 1
+HDA_JACK_HP_OUT = 2
+HDA_JACK_ANY = -1
 HDA_JACK_INTERVAL = 2400000        ; 100 ms at the controller's 24 MHz WALLCLK
 
 hda_command_rings:
-        mov     byte [r14+4ch],0
-        mov     byte [r14+5ch],0
+        mov     byte [hda_immediate],0
+        call    hda_stop_rings
+        test    eax,eax
+        jnz     .done
         lea     rdx,[r14+4eh]
         call    hda_ring_size
         jc      .io
@@ -52,6 +58,33 @@ hda_command_rings:
         mov     byte [r14+5ch],3         ; response status, global IRQ stays masked
         mov     byte [r14+4ch],2
         xor     eax,eax
+.done:
+        ret
+.io:
+        jmp     hda_use_immediate
+
+; The immediate command interface must never run alongside CORB DMA.
+; Stop both rings and suppress unsolicited responses before switching.
+hda_use_immediate:
+        call    hda_stop_rings
+        test    eax,eax
+        jnz     .done
+        and     dword [r14+8],not 100h
+        mov     byte [hda_immediate],1
+.done:
+        ret
+
+hda_stop_rings:
+        mov     byte [r14+4ch],0
+        mov     byte [r14+5ch],0
+        mov     ecx,HDA_WAIT
+.stop:
+        mov     al,[r14+4ch]
+        or      al,[r14+5ch]
+        test    al,2
+        loopnz  .stop
+        jnz     .io
+        xor     eax,eax
         ret
 .io:
         mov     eax,FS_EIO
@@ -86,6 +119,9 @@ hda_verb:
         shl     eax,28
         or      eax,ecx
         or      eax,edx
+        cmp     byte [hda_immediate],0
+        jne     hda_single_command
+        mov     r11d,eax
         mov     r9,[hda_dma]
         mov     r10d,[hda_corb_mask]
         movzx   ecx,word [r14+48h]
@@ -103,13 +139,56 @@ hda_verb:
         and     eax,0ffh
         cmp     eax,edx
         loopne  .response
-        jne     .timeout
+        jne     .no_response
         mov     eax,[r9+HDA_RIRB+rdx*8+4]
         mov     byte [r14+5dh],1
         and     eax,1fh
         cmp     eax,r8d
         jne     .timeout
         mov     eax,[r9+HDA_RIRB+rdx*8]
+        clc
+        ret
+.no_response:
+        ; Retry only the read-only root node discovery verb. A timed-out
+        ; write could have reached the codec and must not be replayed.
+        mov     eax,r11d
+        and     eax,0fffffffh
+        cmp     eax,HDA_GET_PARAMETER+4
+        jne     .timeout
+        sub     rsp,40
+        call    hda_use_immediate
+        add     rsp,40
+        test    eax,eax
+        mov     eax,r11d
+        jz      hda_single_command
+.timeout:
+        stc
+        ret
+
+; EAX packed verb. From hdaudio.asm azx_single_send_cmd and
+; azx_single_wait_for_response. Bound both waits, including absent codecs.
+hda_single_command:
+        mov     ecx,HDA_WAIT
+.idle:
+        test    word [r14+68h],1
+        loopnz  .idle
+        jnz     .timeout
+        mov     word [r14+68h],2        ; W1C stale response valid
+        mov     ecx,HDA_WAIT
+.clear:
+        test    word [r14+68h],3         ; do not consume a stale response as new
+        loopnz  .clear
+        jnz     .timeout
+        mov     [r14+60h],eax
+        mov     word [r14+68h],1        ; start command
+        mov     ecx,HDA_WAIT
+.response:
+        movzx   eax,word [r14+68h]
+        and     eax,3
+        cmp     eax,2                   ; valid and no longer busy
+        loopne  .response
+        jne     .timeout
+        mov     eax,[r14+64h]
         clc
         ret
 .timeout:
@@ -152,18 +231,35 @@ hda_codec_setup:
         rep stosq
         mov     [hda_jack_ctl],eax
         mov     byte [hda_jack_active],0
-        xor     ecx,ecx                 ; speaker or line out
+        ; intel_hda/hda_generic.inc parse_output: prefer a routable line
+        ; output even when a built-in speaker has a lower node number.
+        mov     ecx,HDA_JACK_LINE_OUT
         call    hda_find_output
         test    eax,eax
         js      .io
+        jnz     .primary
+        mov     ecx,HDA_JACK_SPEAKER
+        call    hda_find_output
+        test    eax,eax
+        js      .io
+.primary:
         mov     [hda_speaker],eax
-        mov     ecx,1                   ; headphone
+        mov     ecx,HDA_JACK_HP_OUT
         call    hda_find_output
         test    eax,eax
         js      .io
         mov     [hda_headphone],eax
         or      eax,[hda_speaker]
+        jnz     .configured
+        ; Some firmware labels the only output "Other". Still require
+        ; a physical, analog, output-capable pin and a working DAC route.
+        mov     ecx,HDA_JACK_ANY
+        call    hda_find_output
+        test    eax,eax
+        js      .io
         jz      .next_group
+        mov     [hda_speaker],eax
+.configured:
         call    hda_jack_poll
         xor     eax,eax
         jmp     .out
@@ -177,7 +273,7 @@ hda_codec_setup:
         app_leave
         ret
 
-; ECX selects speaker/line (0) or headphones (1). Return the configured
+; ECX selects the default device type or HDA_JACK_ANY. Return the configured
 ; pin, zero if absent, or a negative transport error.
 hda_find_output:
         app_enter
@@ -202,12 +298,11 @@ hda_find_output:
         je      .next_pin
         shr     esi,20
         and     esi,15
-        cmp     esi,2                   ; line out, speakers, headphones
-        ja      .next_pin
-        sete    al
-        movzx   eax,al
-        cmp     eax,r12d
+        cmp     r12d,HDA_JACK_ANY
+        je      .capabilities
+        cmp     esi,r12d
         jne     .next_pin
+.capabilities:
         mov     ecx,ebp
         mov     edx,HDA_GET_PARAMETER+0ch
         call    hda_verb
@@ -225,9 +320,7 @@ hda_find_output:
         jz      .next_pin
         mov     ecx,ebp
         mov     edx,HDA_SET_PIN+40h
-        cmp     esi,2
-        jne     .set_pin
-        test    edi,8
+        test    edi,8                  ; enable the pin's headphone driver if fitted
         jz      .set_pin
         or      dl,80h
 .set_pin:
@@ -241,8 +334,11 @@ hda_find_output:
         call    hda_verb
         jc      .io
 .ready:
-        test    r12d,r12d
-        jz      .found
+        cmp     r12d,HDA_JACK_HP_OUT
+        je      .detect
+        mov     [hda_primary_ctl],ebx
+        jmp     .found
+.detect:
         test    edi,4                  ; presence detection supported by the pin
         jz      .found
         test    r13d,100h              ; firmware says this jack lacks a detector
@@ -299,7 +395,7 @@ hda_jack_poll:
         mov     ebx,1
         mov     esi,[hda_headphone]
         mov     ecx,[hda_speaker]
-        mov     edx,HDA_SET_PIN+40h
+        mov     edx,[hda_primary_ctl]
         test    eax,eax
         jns     .apply
         mov     ebx,2
@@ -410,11 +506,21 @@ hda_codec_route:
         and     esi,7fffh
         test    ax,8000h
 .range:
+        ; CODEC.INC snd_hda_get_connections: a range requires a lower
+        ; preceding NID. Invalid ranges consume no selector index.
+        mov     edi,esi
+        jz      .single
+        cmp     dword [rsp+40],1
+        je      .single
+        test    r15d,r15d
+        jz      .skip_encoded
+        cmp     r15d,esi
+        jae     .skip_encoded
         lea     edi,[r15+1]
-        cmovz   edi,esi
+.single:
+        test    esi,esi
+        jz      .miss
         mov     r15d,esi
-        cmp     edi,esi
-        ja      .miss
 .edge:
         cmp     r13d,256
         jae     .miss
@@ -437,12 +543,15 @@ hda_codec_route:
         inc     r13d
         cmp     edi,esi
         jbe     .edge
+.skip_encoded:
         inc     r12d
         jmp     .encoded
 .connect:
         call    .power
         jc      .io
         cmp     dword [rsp+36],2         ; mixers enable inputs via their amps
+        je      .remember
+        cmp     dword [rsp+40],1        ; fixed connection, no selector control
         je      .remember
         mov     ecx,ebx
         lea     edx,[r13+HDA_SET_CONNECTION]

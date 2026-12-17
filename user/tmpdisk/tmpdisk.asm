@@ -27,13 +27,17 @@ status      rq 1
 row_text    rb 44
 size_text   rb 12
 path        rb 8
+button_style rd 1
 end virtual
+include '../common/button.inc'
+
 
 entry:
         cld
         set_native_caption caption
 .paint:
         call    update_volumes
+        call    read_button_style
         call    clear_canvas
         canvas_text 24, 12, COLOR_TITLE, heading
         canvas_text 437, 12, COLOR_MUTED, images_hint
@@ -92,9 +96,9 @@ entry:
         je      .size
         cmp     byte [mode],2
         je      .confirm
-        canvas_box 24, 244, 170, 24, COLOR_PANEL
-        canvas_box 210, 244, 170, 24, COLOR_PANEL
-        canvas_box 396, 244, 170, 24, COLOR_PANEL
+        canvas_button 24, 244, 170, 24, COLOR_PANEL
+        canvas_button 210, 244, 170, 24, COLOR_PANEL
+        canvas_button 396, 244, 170, 24, COLOR_PANEL
         canvas_text 34, 248, COLOR_TEXT, create_button
         canvas_text 220, 248, COLOR_TEXT, open_button
         canvas_text 406, 248, COLOR_TEXT, remove_button
@@ -121,9 +125,11 @@ entry:
         call    present_canvas
 .wait:
         mov     eax,SYS_WAIT_EVENT
-        mov     edi,EVENT_MASK
+        mov     edi,EVENT_MASK or EVENT_REDRAW
         mov     rsi,EVENT_FOREVER
         syscall
+        test    eax,EVENT_REDRAW
+        jnz     .paint
         test    eax,EVENT_KEY
         jnz     .key
         test    eax,EVENT_POINTER

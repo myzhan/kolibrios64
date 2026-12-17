@@ -301,25 +301,38 @@ fs_exfat_read_bytes:
         ret
 .next_cluster:
         sub     rsp,40
-        lea     rax,[rbp-2]
-        cmp     rax,[fs_clusters]
-        jae     .bad_link
         mov     ecx,ebp
-        shr     ecx,7
-        add     rcx,[fs_current_fat_lba]
-        call    fs_sec_read
+        call    fs_exfat_fat_link
         test    eax,eax
         jnz     .link_result
-        and     ebp,127
-        mov     ebp,[fs_sec_cache+rbp*4]
+        mov     ebp,edx
         cmp     ebp,-1
         jne     .link_result
         mov     eax,FS_ENOENT
         jmp     .link_result
-.bad_link:
-        mov     eax,FS_EIO
 .link_result:
         add     rsp,40
+        ret
+
+; ECX current cluster. Return its raw FAT link in EDX.
+fs_exfat_fat_link:
+        fs_enter
+        mov     ebx,ecx
+        lea     rax,[rcx-2]
+        cmp     rax,[fs_clusters]
+        jae     .invalid
+        shr     ecx,7
+        add     rcx,[fs_current_fat_lba]
+        call    fs_sec_read
+        test    eax,eax
+        jnz     .out
+        and     ebx,127
+        mov     edx,[fs_sec_cache+rbx*4]
+        jmp     .out
+.invalid:
+        mov     eax,FS_EIO
+.out:
+        fs_leave
         ret
 
 ; RCX = directory locator, RDX length, R8 offset. Return the next entry

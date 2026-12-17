@@ -18,7 +18,7 @@ def main():
     app = Path(__file__).resolve().parents[1] / 'user/pixie'
     with tempfile.TemporaryDirectory() as temporary:
         source = Path(shutil.copy(app / 'pixie.c', temporary))
-        assembly = compile_c(source, args.clang, extra_flags=('-std=c23',))
+        assembly = compile_c(source, args.clang, extra_flags=('-std=c23', '-I', str(app.parent / 'common')))
     (app / 'core.inc').write_text(fasm_source(assembly, 'pixie', 'pixie_bss', read_only_tables=True))
     with Image.open(app / 'pixieskn.png') as skin:
         if skin.mode != 'P' or skin.size != (447, 75):

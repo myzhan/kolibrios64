@@ -44,6 +44,16 @@ start:
         je      exiting_child
         cmp     byte [rdi], 'H'
         je      exiting_child
+        mov     r14b,'V'
+        call    serial_port_init
+        test    eax,eax
+        jz      fail
+        lea     rdi,[in_data]
+        call    serial_port_get_version
+        test    rax,rax
+        jnz     fail
+        cmp     dword [in_data],0x00010001
+        jne     fail
         mov     r14b, 'A'
         mov     r8d, SERIAL_INFO
         mov     esi, 1
@@ -68,6 +78,133 @@ start:
         call    open_port
         test    rax, rax
         jnz     fail
+        mov     r14b,'E'
+        call    enumerate_ports
+        mov     r14b,'B'
+        mov     r8d,SERIAL_BREAK
+        mov     rdx,0x100000001
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r14b,'M'
+        mov     r8d,SERIAL_MODEM_SET
+        xor     edx,edx
+        xor     r10d,r10d
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_MODEM_SET
+        mov     edx,0x100
+        mov     r10d,SERIAL_MODEM_DTR
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_MODEM_SET
+        xor     edx,edx
+        mov     r10d,SERIAL_MODEM_DTR
+        call    serial_port_call
+        test    rax,rax
+        jnz     fail
+        mov     r8d,SERIAL_MODEM_SET
+        mov     edx,SERIAL_MODEM_DTR
+        mov     r10d,SERIAL_MODEM_DTR
+        call    serial_port_call
+        test    rax,rax
+        jnz     fail
+        mov     r8d,SERIAL_MODEM_GET
+        call    serial_port_call
+        cmp     dword [port],SERIAL_USB_PORT
+        je      .ftdi_status
+        test    rax,rax
+        js      fail
+        and     eax,0x600f              ; UART TX empty, no MSR delta bits
+        cmp     eax,0x6000
+        jne     fail
+        mov     r8d,SERIAL_FTDI_LATENCY_GET
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        jmp     .purge
+.ftdi_status:
+        cmp     rax,0x60b0             ; QEMU socket serial reports CTS, DSR, DCD and TX idle
+        jne     fail
+        mov     r14b,'L'
+        mov     r8d,SERIAL_FTDI_LATENCY_SET
+        xor     edx,edx
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_FTDI_LATENCY_SET
+        mov     rdx,0x100000001
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_FTDI_LATENCY_SET
+        mov     edx,7
+        call    serial_port_call
+        test    rax,rax
+        jnz     fail
+        mov     r8d,SERIAL_FTDI_LATENCY_GET
+        call    serial_port_call
+        cmp     rax,7
+        jne     fail
+        mov     r14b,'P'
+        mov     r8d,SERIAL_FTDI_EVENT_CHAR
+        mov     edx,0x200
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_FTDI_ERROR_CHAR
+        mov     rdx,0x100000001
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+.purge:
+        mov     r14b,'p'
+        mov     r8d,SERIAL_PURGE
+        xor     edx,edx
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_PURGE
+        mov     rdx,0x100000001
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_PURGE
+        mov     edx,SERIAL_PURGE_TX or SERIAL_PURGE_RX
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_PURGE
+        mov     edx,SERIAL_PURGE_RX
+        call    serial_port_call
+        test    rax,rax
+        jnz     fail
+        mov     r8d,SERIAL_PURGE
+        mov     edx,SERIAL_PURGE_TX
+        call    serial_port_call
+        test    rax,rax
+        jnz     fail
+        cmp     dword [port],SERIAL_USB_PORT
+        jne     .ownership
+        mov     r14b,'F'
+        mov     r8d,SERIAL_FTDI_FLOW
+        mov     edx,SERIAL_FLOW_XON_XOFF+1
+        call    serial_port_call
+        cmp     rax,-1
+        jne     fail
+        mov     r8d,SERIAL_FTDI_FLOW
+        mov     edx,SERIAL_FLOW_XON_XOFF
+        call    serial_port_call
+        test    rax,rax
+        jnz     fail
+        mov     r8d,SERIAL_FTDI_FLOW
+        mov     edx,SERIAL_FLOW_NONE
+        call    serial_port_call
+        test    rax,rax
+        jnz     fail
+.ownership:
         lea     rdx, [competitor]
         lea     rax, [usb_competitor]
         cmp     dword [port],SERIAL_USB_PORT
@@ -77,17 +214,20 @@ start:
         jne     fail
 
         mov     r14b, 'C'
-        mov     r8d, SERIAL_CONFIGURE
-        mov     edx, 9600
-        mov     r10d, SERIAL_7_BITS or SERIAL_PARITY_EVEN or SERIAL_EXTRA_STOP
-        call    serial_port_call
-        test    rax, rax
+        lea     rsi,[invalid_stop]
+        mov     edi,[port]
+        call    serial_port_setup
+        cmp     rax,-1
+        jne     fail
+        lea     rsi,[conf_7e2]
+        mov     edi,[port]
+        call    serial_port_setup
+        test    rax,rax
         jnz     fail
-        mov     r8d, SERIAL_CONFIGURE
-        mov     edx, 115200
-        mov     r10d, SERIAL_8N1
-        call    serial_port_call
-        test    rax, rax
+        lea     rsi,[conf_8n1]
+        mov     edi,[port]
+        call    serial_port_setup
+        test    rax,rax
         jnz     fail
 
         mov     r14b, 'T'
@@ -263,6 +403,16 @@ replacement_port_probe:
         jmp     report
 
 competing_child:
+        mov     r8d,SERIAL_PURGE
+        mov     edx,SERIAL_PURGE_RX
+        call    serial_port_call
+        cmp     rax,-3
+        jne     child_fail
+        mov     r8d,SERIAL_FTDI_LATENCY_SET
+        mov     edx,15
+        call    serial_port_call
+        cmp     rax,-3
+        jne     child_fail
         call    open_port
         cmp     rax, SERIAL_AGAIN
         jne     child_fail
@@ -298,6 +448,66 @@ sleep:
         mov     eax, SYS_WAIT_EVENT
         syscall
         ret
+; Check count-only, a partial trailing entry, and ownership of the
+; currently opened UART or FTDI bridge. Reuse the idle receive buffer.
+enumerate_ports:
+        mov     r8d,SERIAL_ENUMERATE
+        xor     esi,esi
+        xor     edx,edx
+        call    serial_call
+        test    rdx,rdx
+        jnz     fail
+        cmp     rax,2
+        jb      fail
+        cmp     rax,SERIAL_ACM_PORT2
+        ja      fail
+        mov     r13,rax
+        mov     byte [in_data+SERIAL_ENTRY_BYTES],0x55
+        lea     rsi,[in_data]
+        mov     edx,2*SERIAL_ENTRY_BYTES-1
+        mov     r8d,SERIAL_ENUMERATE
+        call    serial_call
+        cmp     rax,r13
+        jne     fail
+        cmp     rdx,1
+        jne     fail
+        cmp     byte [in_data+SERIAL_ENTRY_BYTES],0x55
+        jne     fail
+        cmp     dword [in_data+SERIAL_ENTRY_ID],1
+        jne     fail
+        cmp     dword [in_data+SERIAL_ENTRY_BUSY],1
+        jne     fail
+        lea     rsi,[in_data]
+        mov     rdx,-1
+        mov     r8d,SERIAL_ENUMERATE
+        call    serial_call
+        cmp     rax,r13
+        jne     fail
+        cmp     rdx,r13
+        jne     fail
+        lea     rsi,[in_data]
+        mov     eax,[port]
+.scan:
+        cmp     eax,[rsi+SERIAL_ENTRY_ID]
+        je      .match
+        add     rsi,SERIAL_ENTRY_BYTES
+        dec     edx
+        jnz     .scan
+        jmp     fail
+.match:
+        cmp     dword [rsi+SERIAL_ENTRY_BUSY],1
+        jne     fail
+        cmp     byte [rsi+SERIAL_ENTRY_DESCRIPTION],0
+        je      fail
+        mov     ecx,'uart'
+        cmp     eax,SERIAL_USB_PORT
+        jne     .driver
+        mov     ecx,'usbf'
+.driver:
+        cmp     [rsi+SERIAL_ENTRY_DRIVER],ecx
+        jne     fail
+        ret
+
 open_port:
         mov     r8d, SERIAL_OPEN
         mov     edx, 115200
@@ -333,3 +543,11 @@ competitor db 'c', 0
 late_owner db 'h', 0
 usb_competitor db 'C', 0
 usb_late_owner db 'H', 0
+
+include '../../user/common/serial-port.inc'
+invalid_stop dd SP_CONF_BYTES,9600
+        db 8,SERIAL_CONF_STOP_BITS_1_5,SERIAL_CONF_PARITY_NONE,0
+conf_7e2 dd SP_CONF_BYTES,9600
+        db 7,SERIAL_CONF_STOP_BITS_2,SERIAL_CONF_PARITY_EVEN,0
+conf_8n1 dd SP_CONF_BYTES,115200
+        db 8,SERIAL_CONF_STOP_BITS_1,SERIAL_CONF_PARITY_NONE,0

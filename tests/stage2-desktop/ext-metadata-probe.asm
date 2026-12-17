@@ -2,6 +2,7 @@ use64
 include '../../user/common/file-info.inc'
 include '../../user/common/file-write.inc'
 include '../../user/common/dirent.inc'
+include '../../user/common/disk.inc'
 
 org 0x100400000
         db 'K64APP01'
@@ -10,6 +11,7 @@ org 0x100400000
 
 virtual at 0x100600000
 result rb 64
+dir_entry rb UTF8_DIRENT_LONG_SIZE
 end virtual
 
 start:
@@ -66,6 +68,36 @@ end if
         jne     .failed
         cmp     word [result+FILE_INFO_ACCESSED],(2100-1980)*512+2*32+28
         jne     .failed
+
+        ; The first directory record is the same ext4 inode as GET_FILE_INFO.
+        lea     rdi,[ext4_parent]
+        xor     esi,esi
+        mov     eax,4
+        syscall
+        test    rax,rax
+        js      .failed
+        mov     ebx,eax
+        mov     esi,eax
+        mov     edi,SYSTEM_READDIR_UTF8_LONG
+        lea     rdx,[dir_entry]
+        mov     r10d,UTF8_DIRENT_LONG_SIZE
+        mov     eax,13
+        syscall
+        cmp     rax,UTF8_DIRENT_LONG_SIZE
+        jne     .failed
+        cmp     dword [dir_entry+UTF8_DIRENT_NAME],'Wide'
+        jne     .failed
+        mov     eax,dword [result+FILE_INFO_CREATED]
+        cmp     dword [dir_entry+UTF8_DIRENT_CREATED],eax
+        jne     .failed
+        mov     eax,dword [result+FILE_INFO_ACCESSED]
+        cmp     dword [dir_entry+UTF8_DIRENT_ACCESSED],eax
+        jne     .failed
+        mov     edi,ebx
+        mov     eax,6
+        syscall
+        test    rax,rax
+        jnz     .failed
 
         lea     rdi,[ext2_file]
         lea     rsi,[result]
@@ -209,6 +241,14 @@ end if
         jne     .failed
         test    rdx,rdx
         jnz     .failed
+        mov     edi,SYSTEM_VOLUME_SPACE
+        mov     esi,1
+        mov     eax,13
+        syscall
+        cmp     rax,64*1024
+        jne     .failed
+        test    rdx,rdx
+        jnz     .failed
 
         lea     rsi,[ext4_alloc_file]
         mov     r9d,4092
@@ -224,6 +264,14 @@ end if
         call    resize
         test    rax,rax
         jnz     .failed
+        mov     edi,SYSTEM_VOLUME_SPACE
+        mov     esi,1
+        mov     eax,13
+        syscall
+        cmp     rax,64*1024
+        jne     .failed
+        cmp     rdx,2*1024
+        jne     .failed
         lea     rsi,[ext2_alloc_file]
         mov     r9d,13*1024+20
         call    overwrite
@@ -714,6 +762,7 @@ remove_disposable:
 
 short_path db '1:/short',0
 ext2_file db '1:/sample/Direct-and-indirect.txt',0
+ext4_parent db '2:/sample',0
 ext4_file db '2:/sample/Wide-extent.txt',0
 ext2_write_file db '1:/sample/writable.bin',0
 ext4_write_file db '2:/sample/writable.bin',0

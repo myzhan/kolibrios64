@@ -234,37 +234,53 @@ if defined ZSEA_VIEWER
 end if
         mov     r12d, [view_width]
         mov     r13d, [view_height]
-        mov     r8d, FULL_W
-        mov     r9d, FULL_H
+        mov     r8d, [full_width]
+        mov     r9d, [full_height]
         call    fit_image
         mov     [render_width], r12d
         mov     [render_height], r13d
-        mov     eax, FULL_W
+        mov     eax, [full_width]
         sub     eax, r12d
         shr     eax, 1
         mov     [full_left], eax
-        mov     eax, FULL_H
+        mov     eax, [full_height]
         sub     eax, r13d
         shr     eax, 1
         mov     [full_top], eax
         mov     dword [source_x], 0
         mov     dword [source_y], 0
-        mov     dword [full_first], 0
         mov     al, [rbp + image_png]
         and     al, [flip_y]
         mov     [full_reverse], al
+        mov     dword [full_first], 0
         test    al, al
         jz      .batch
-        mov     dword [full_first], FULL_H - FULL_BATCH
+        mov     eax, [full_height]
+        mov     [full_first], eax
 .batch:
+        ; Flipped PNG decoding moves from bottom to top. Keep each upload
+        ; in top-to-bottom memory order even for the final partial band.
+        mov     eax, [full_height]
+        sub     eax, [full_first]
+        cmp     byte [full_reverse], 0
+        cmovne  eax, [full_first]
+        cmp     eax, [full_capacity]
+        cmova   eax, [full_capacity]
+        mov     [full_count], eax
+        cmp     byte [full_reverse], 0
+        je      .clear
+        sub     [full_first], eax
+.clear:
         lea     rdi, [full_pixels]
+        mov     ecx, [full_width]
+        imul    ecx, eax
         xor     eax, eax
-        mov     ecx, FULL_W * FULL_BATCH
         rep stosd
         mov     eax, [full_first]
         cmp     byte [full_reverse], 0
         je      .row_start
-        add     eax, FULL_BATCH - 1
+        add     eax, [full_count]
+        dec     eax
 .row_start:
         mov     [full_row], eax
 .row:
@@ -274,7 +290,7 @@ end if
         jae     .next
         mov     eax, [full_row]
         sub     eax, [full_first]
-        imul    eax, FULL_W
+        imul    eax, [full_width]
         add     eax, [full_left]
         lea     r12, [full_pixels]
         lea     r12, [r12 + rax*4]
@@ -286,7 +302,7 @@ end if
         jne     .back_row
         inc     dword [full_row]
         mov     eax, [full_first]
-        add     eax, FULL_BATCH
+        add     eax, [full_count]
         cmp     eax, [full_row]
         ja      .row
         mov     esi, FULLSCREEN_UPLOAD
@@ -300,19 +316,21 @@ end if
 .upload:
         lea     rdx, [full_pixels]
         mov     r10d, [full_first]
-        mov     r8d, FULL_BATCH
+        mov     r8d, [full_count]
         call    fullscreen_call
         test    eax, eax
         jnz     .out
         cmp     byte [full_reverse], 0
         jne     .back_batch
-        add     dword [full_first], FULL_BATCH
-        cmp     dword [full_first], FULL_H
+        mov     eax, [full_count]
+        add     [full_first], eax
+        mov     eax, [full_height]
+        cmp     [full_first], eax
         jb      .batch
         jmp     .present
 .back_batch:
-        sub     dword [full_first], FULL_BATCH
-        jns     .batch
+        cmp     dword [full_first], 0
+        jne     .batch
 .present:
         mov     esi, FULLSCREEN_PRESENT
         xor     edx, edx
@@ -333,40 +351,117 @@ apply_wallpaper:
         mov     edx, [view_height]
         mov     [source_width], eax
         mov     [source_height], edx
-        mov     ecx, BACKGROUND_TILE_MAX
-        cmp     dword [wall_mode], BACKGROUND_TILE
-        jne     .stretch
-        cmp     eax, ecx
-        ja      .failure
-        cmp     edx, ecx
-        ja      .failure
-.stretch:
-        cmp     eax, ecx
-        cmova   eax, ecx
-        cmp     edx, ecx
-        cmova   edx, ecx
-        mov     [render_width], eax
-        mov     [render_height], edx
-        shl     eax, 2
-        mov     [render_stride], eax
-        mov     dword [source_x], 0
-        mov     dword [source_y], 0
-        lea     rax, [tile]
-        mov     [render_dst], rax
+        ; The compositor needs at most one logical desktop. Stretch samples
+        ; the whole view, while tiling retains the visible top-left pixels.
+        mov     ecx,BACKGROUND_MAX_WIDTH
+        cmp     eax,ecx
+        cmova   eax,ecx
+        mov     ecx,BACKGROUND_MAX_HEIGHT
+        cmp     edx,ecx
+        cmova   edx,ecx
+        cmp     dword [wall_mode],BACKGROUND_TILE
+        jne     .dimensions
+        mov     [source_width],eax
+        mov     [source_height],edx
+.dimensions:
+        mov     [render_width],eax
+        mov     [render_height],edx
+        shl     eax,2
+        mov     [render_stride],eax
+        mov     dword [source_x],0
+        mov     dword [source_y],0
+        imul    edx,eax
+        lea     rax,[tile]
+        cmp     edx,BACKGROUND_TILE_MAX * BACKGROUND_TILE_MAX * 4
+        jbe     .render
+        ; Leave the installed raster intact. ICO strips can lazily decode
+        ; several Adam7 entries while the wallpaper destination is live.
+        mov     rsi,[kiv_raster_bytes]
+        cmp     dword [rbp+image_icon_count],0
+        je      .allocate
+        mov     esi,ICON_EDGE * ICON_EDGE * 4
+.allocate:
+        push    rsi
+        add     rsi,rdx
+        mov     edi,SYSTEM_HEAP_RESIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        pop     rsi
+        test    rax,rax
+        js      .failure
+        mov     [kiv_raster_bytes],rsi
+        cmp     dword [rbp+image_icon_count],0
+        je      .offset
+        mov     [icon_adam_pixels],rax
+.offset:
+        add     rax,rsi
+.render:
+        mov     [render_dst],rax
         call    render_image
-        test    eax, eax
-        jnz     .failure
-        mov     edi, SYSTEM_BACKGROUND
-        lea     rsi, [tile]
+        test    eax,eax
+        jnz     .release
+        mov     edi,SYSTEM_BACKGROUND
+        mov     rsi,[render_dst]
         mov     edx, [render_height]
         shl     edx, 16
         or      edx, [render_width]
         mov     r10d, [wall_mode]
+        cmp     byte [wall_restore],0
+        jne     .publish
         or      r10d, BACKGROUND_PERSIST
+.publish:
         mov     eax, SYS_SYSTEM
         syscall
+.release:
+        lea     rcx,[tile]
+        cmp     [render_dst],rcx
+        je      .result
+        push    rax
+        mov     rsi,[kiv_raster_bytes]
+        mov     edi,SYSTEM_HEAP_RESIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        pop     rax
+.result:
         test    eax, eax
         jnz     .failure
+        cmp     byte [wall_restore],0
+        jne     .ok
+        ; Only an unmodified absolute image can be faithfully reopened.
+        xor     r8d,r8d
+        cmp     byte [path],'/'
+        jne     .save
+        mov     al,[turn]
+        or      al,[flip_x]
+        or      al,[flip_y]
+        jnz     .save
+        mov     eax,[view_width]
+        cmp     eax,[raster_width]
+        jne     .save
+        mov     eax,[view_height]
+        cmp     eax,[raster_height]
+        jne     .save
+        lea     rdi,[path]
+        mov     ecx,124                ; 127-byte INI value minus prefix + NUL
+        xor     eax,eax
+        repne   scasb
+        jne     .save
+        mov     eax,'\S__'
+        cmp     dword [wall_mode],BACKGROUND_TILE
+        jne     .prefix
+        mov     eax,'\T__'
+.prefix:
+        lea     r8,[wall_param]
+        mov     [r8],eax
+        lea     rdi,[r8+4]
+        lea     rsi,[path]
+        mov     ecx,PATH_BYTES
+        rep     movsb
+.save:
+        call    save_bg_settings
+        test    eax,eax
+        js      .failure
+.ok:
         lea     rax, [wall_saved]
         mov     [status_text], rax
         xor     eax, eax

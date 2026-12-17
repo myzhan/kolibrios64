@@ -17,28 +17,21 @@ app_h_tcp_listen:
         xchg    al, ah
         mov     ebx, eax
         mov     r14, [r12 + CPU_FRAME_RDX]
-        lea     rax, [r14 - 1]
-        cmp     rax, TCP_SOCKETS - 2    ; reserve a slot for the listener itself
-        ja      .invalid
-        lea     r13, [net_tcp_sockets]
-        xor     esi, esi
-        mov     ecx, TCP_SOCKETS
+        mov     eax,TCP_MAX_BACKLOG
+        cmp     r14,rax
+        cmova   r14,rax
+        mov     r13,[net_tcp_sockets]
 .bind:
-        cmp     byte [r13 + tcp_state], TCP_FREE
-        jne     .port
-        test    rsi, rsi
-        cmovz   rsi, r13
-        jmp     .next
-.port:
-        cmp     [r13 + tcp_local_port], bx
+        test    r13,r13
+        jz      .allocate
+        cmp     [r13+tcp_local_port],bx
         je      .again
-.next:
-        add     r13, TCP_SOCKET_SIZE
-        loop    .bind
-        test    rsi, rsi
-        jz      .nomem
-        mov     r13, rsi
+        mov     r13,[r13+tcp_next]
+        jmp     .bind
+.allocate:
         call    tcp_init_slot
+        test    r13,r13
+        jz      .nomem
         mov     [r13 + tcp_owner], rbp
         mov     [r13 + tcp_local_port], bx
         mov     [r13 + tcp_backlog], r14b
@@ -54,23 +47,25 @@ app_h_tcp_listen:
         jz      .missing
         cmp     byte [r13 + tcp_state], TCP_LISTEN
         jne     .invalid
-        lea     r13, [net_tcp_sockets]
-        xor     esi, esi
-        mov     rdx, -1
-        mov     ecx, TCP_SOCKETS
+        mov     r13,[net_tcp_sockets]
+        xor     esi,esi
+        mov     rdx,-1
 .pending:
-        cmp     [r13 + tcp_parent], r11
+        test    r13,r13
+        jz      .result
+        cmp     [r13+tcp_parent],r11
         jne     .next_pending
-        cmp     byte [r13 + tcp_state], TCP_CONNECTED
+        cmp     byte [r13+tcp_state],TCP_CONNECTED
         jne     .next_pending
-        cmp     [r13 + tcp_handle], rdx
+        cmp     [r13+tcp_handle],rdx
         jae     .next_pending
-        mov     rsi, r13
-        mov     rdx, [r13 + tcp_handle]
+        mov     rsi,r13
+        mov     rdx,[r13+tcp_handle]   ; oldest completed handshake
 .next_pending:
-        add     r13, TCP_SOCKET_SIZE
-        loop    .pending
-        test    rsi, rsi
+        mov     r13,[r13+tcp_next]
+        jmp     .pending
+.result:
+        test    rsi,rsi
         jz      .again
         mov     qword [rsi + tcp_parent], 0
         mov     eax, [rsi + tcp_remote]
@@ -118,45 +113,43 @@ tcp_receive_listener:
         test    byte [rbp - ETH_HEADER + 6], 1
         jnz     .out
         mov     ax, [r12 + 2]
-        lea     r13, [net_tcp_sockets]
-        mov     ecx, TCP_SOCKETS
+        mov     r13,[net_tcp_sockets]
 .find:
-        cmp     byte [r13 + tcp_state], TCP_LISTEN
+        test    r13,r13
+        jz      .out
+        cmp     byte [r13+tcp_state],TCP_LISTEN
         jne     .advance
-        cmp     [r13 + tcp_local_port], ax
+        cmp     [r13+tcp_local_port],ax
         je      .found
 .advance:
-        add     r13, TCP_SOCKET_SIZE
-        loop    .find
-        jmp     .out
-
+        mov     r13,[r13+tcp_next]
+        jmp     .find
 .found:
-        mov     rbx, r13
-        mov     rdx, [rbx + tcp_handle]
-        movzx   r8d, byte [rbx + tcp_backlog]
-        lea     r13, [net_tcp_sockets]
-        xor     esi, esi
-        mov     ecx, TCP_SOCKETS
+        mov     rbx,r13
+        mov     rdx,[rbx+tcp_handle]
+        movzx   r8d,byte [rbx+tcp_backlog]
+        test    r8d,r8d
+        jz      .out
+        mov     r13,[net_tcp_sockets]
 .capacity:
-        cmp     byte [r13 + tcp_state], TCP_FREE
-        jne     .queued
-        test    rsi, rsi
-        cmovz   rsi, r13
-        jmp     .advance_slot
-.queued:
-        cmp     [r13 + tcp_parent], rdx
+        cmp     r13,rbx
+        je      .allocate
+        cmp     [r13+tcp_parent],rdx
         jne     .advance_slot
         dec     r8d
         jz      .out
 .advance_slot:
-        add     r13, TCP_SOCKET_SIZE
-        loop    .capacity
-        test    rsi, rsi
-        jz      .out
-        mov     r13, rsi
+        mov     r13,[r13+tcp_next]
+        jmp     .capacity
+.allocate:
         call    tcp_init_slot
-        call    tcp_read_mss
-        jc      .out
+        test    r13,r13
+        jz      .out
+        call    tcp_parse_options
+        jnc     .valid
+        call    tcp_free
+        jmp     .out
+.valid:
         mov     rax, [rbx + tcp_owner]
         mov     [r13 + tcp_owner], rax
         mov     rax, [rbx + tcp_handle]
@@ -175,9 +168,9 @@ tcp_receive_listener:
         bswap   eax
         inc     eax
         mov     [r13 + tcp_rcv], eax
-        mov     ax, [r12 + 14]
+        movzx   eax, word [r12 + 14]
         xchg    al, ah
-        mov     [r13 + tcp_window], ax
+        mov     [r13 + tcp_window], eax
         call    tcp_pending_deadline
         mov     byte [r13 + tcp_state], TCP_SYN_RECV
 .out:
@@ -192,16 +185,21 @@ tcp_pending_deadline:
 
 ; R13 = listener. Accepted streams hold no parent reference.
 tcp_listener_close:
-        mov     rdx, [r13 + tcp_handle]
-        lea     rax, [net_tcp_sockets]
-        mov     ecx, TCP_SOCKETS
+        app_enter
+        mov     rbx,r13
+        mov     r14,[net_tcp_sockets]
 .next:
-        cmp     [rax + tcp_parent], rdx
-        jne     .advance
-        mov     byte [rax + tcp_state], TCP_FREE
-        mov     qword [rax + tcp_owner], 0
-        mov     qword [rax + tcp_parent], 0
-.advance:
-        add     rax, TCP_SOCKET_SIZE
-        loop    .next
-        jmp     tcp_free
+        cmp     r14,rbx
+        je      .listener
+        mov     r13,r14
+        mov     r14,[r13+tcp_next]
+        mov     rax,[rbx+tcp_handle]
+        cmp     [r13+tcp_parent],rax
+        jne     .next
+        call    tcp_free
+        jmp     .next
+.listener:
+        mov     r13,rbx
+        call    tcp_free
+        app_leave
+        ret

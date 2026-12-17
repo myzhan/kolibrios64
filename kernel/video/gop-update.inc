@@ -9,14 +9,9 @@ video_gop_seed:
         call    video_scale_viewport
         mov     [video_gop_fit_width], r14d
         mov     [video_gop_fit_height], r15d
-        mov     eax, r13d
-        sub     eax, r15d
-        shr     eax, 1
-        mov     ecx, [video_gop_pitch]
-        imul    rax, rcx
-        sub     r12d, r14d
-        shr     r12d, 1
-        add     rax, r12
+        mov     ecx,[video_gop_pitch]
+        imul    rdx,rcx
+        add     rax,rdx
         mov     rdx, [video_gop_va]
         lea     rax, [rdx+rax*4]
         mov     [video_gop_origin], rax
@@ -26,9 +21,11 @@ video_gop_seed:
         lea     rdi, [video_gop_columns]
         mov     ecx, r14d
         rep     movsd
-        lea     rsi, [video_canvas]
-        lea     rdi, [video_gop_shadow]
-        mov     ecx, VIDEO_ST_WIDTH * VIDEO_ST_HEIGHT / 2
+        mov     rsi, [video_canvas_ptr]
+        mov     rdi, [video_shadow_ptr]
+        mov     ecx, [video_canvas_stride]
+        imul    ecx, [video_logical_height]
+        shr     ecx, 3
         rep     movsq
         mov     byte [video_gop_seeded], 1
         video_leave
@@ -38,13 +35,11 @@ video_gop_seed:
 ; Emit only the changed span of each row; the fixed black margins and
 ; pitch padding never need another store. The ceil projection is the
 ; inverse of the full renderer's floor sampling, including downscaling.
-GOP_UPDATE_X_SHIFT = 10
-assert VIDEO_ST_WIDTH = 1 shl GOP_UPDATE_X_SHIFT
 video_gop_update:
         video_enter
         cld
-        lea     r12, [video_canvas]
-        lea     r13, [video_gop_shadow]
+        mov     r12, [video_canvas_ptr]
+        mov     r13, [video_shadow_ptr]
         mov     r14d, [video_gop_fit_width]
         mov     r15d, [video_gop_fit_height]
         mov     rbp, [video_gop_origin]
@@ -52,13 +47,14 @@ video_gop_update:
 .row:
         mov     rsi, r12
         mov     rdi, r13
-        mov     ecx, VIDEO_ST_WIDTH / 2
+        mov     r9d, [video_fb_state+VIDEO_FB_STATE.pitch]
+        mov     ecx, r9d
+        shr     ecx, 1
         repe    cmpsq
         je      .next
         ; Keep both pixels of each differing qword; find the last one.
         neg     ecx
-        lea     r8d, [rcx*2+VIDEO_ST_WIDTH-2]
-        mov     r9d, VIDEO_ST_WIDTH
+        lea     r8d, [r9+rcx*2-2]
 .suffix:
         mov     rax, [r12+r9*4-8]
         cmp     rax, [r13+r9*4-8]
@@ -73,26 +69,37 @@ video_gop_update:
         shr     ecx, 1
         rep     movsq
 
+        ; Clip before projection, including the last odd-width pixel.
+        mov     ecx, [video_logical_width]
+        cmp     r8d, ecx
+        jae     .next
+        cmp     r9d, ecx
+        cmova   r9d, ecx
         imul    r8d, r14d
-        add     r8d, VIDEO_ST_WIDTH-1
-        shr     r8d, GOP_UPDATE_X_SHIFT
+        lea     eax, [r8+rcx-1]
+        xor     edx, edx
+        div     ecx
+        mov     r8d, eax
         imul    r9d, r14d
-        add     r9d, VIDEO_ST_WIDTH-1
-        shr     r9d, GOP_UPDATE_X_SHIFT
+        lea     eax, [r9+rcx-1]
+        xor     edx, edx
+        div     ecx
+        mov     r9d, eax
         sub     r9d, r8d
         jz      .next
         mov     [rsp], r9d             ; physical pixels in the span
 
         mov     eax, ebx
         imul    eax, r15d
-        add     eax, VIDEO_ST_HEIGHT-1
+        mov     ecx, [video_logical_height]
+        lea     eax, [rax+rcx-1]
         xor     edx, edx
-        mov     ecx, VIDEO_ST_HEIGHT
         div     ecx
         mov     r11d, eax              ; physical first row
         lea     eax, [rbx+1]
         imul    eax, r15d
-        add     eax, VIDEO_ST_HEIGHT-1
+        mov     ecx, [video_logical_height]
+        lea     eax, [rax+rcx-1]
         xor     edx, edx
         div     ecx
         sub     eax, r11d
@@ -135,10 +142,11 @@ video_gop_update:
         dec     dword [rsp+4]
         jnz     .copy
 .next:
-        add     r12, VIDEO_ST_WIDTH * VIDEO_BPP
-        add     r13, VIDEO_ST_WIDTH * VIDEO_BPP
+        mov     eax, [video_canvas_stride]
+        add     r12, rax
+        add     r13, rax
         inc     ebx
-        cmp     ebx, VIDEO_ST_HEIGHT
+        cmp     ebx, [video_logical_height]
         jb      .row
         video_leave
         ret

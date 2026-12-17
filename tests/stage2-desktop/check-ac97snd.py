@@ -46,7 +46,8 @@ def xm_tones(stripped=False):
     return module
 
 
-def fixture(art):
+def fixture(art, legacy_list=False):
+    art.mkdir(parents=True, exist_ok=True)
     build = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     files = fixture_manifest(build, ROOT / 'user/desktop-manifest.json')
     playlist = art / 'play.m3u'
@@ -73,7 +74,8 @@ def fixture(art):
               '/WALK.WAV': str(audio), '/TRACK.XM': str(tracker), '/ZSTRIP.XM': str(stripped),
               '/ZZBAD.XM': str(damaged)}
     loop_file = art / 'loop.m3u'
-    loop_file.write_text('#EXTM3U\nLOOP1.WAV\nLOOP2.WAV\n')
+    long_dir = 'PROGRAMS/' + 'я' * 132 + '/'
+    loop_file.write_text(f'#EXTM3U\nLOOP1.WAV\n{long_dir}LOOP2.WAV\n', encoding='utf-8')
     assets['/LOOP.M3U'] = str(loop_file)
     for index, frequency in enumerate((1200, 1500), start=1):
         wav = art / f'loop{index}.wav'
@@ -84,7 +86,12 @@ def fixture(art):
                 tone = round(18000 * math.sin(2 * math.pi * frequency * i / rate))
                 pcm += struct.pack('<hh', tone, tone)
             stream.writeframes(pcm)
-        assets[f'/LOOP{index}.WAV'] = str(wav)
+        prefix = long_dir if index == 2 else ''
+        assets[f'/{prefix}LOOP{index}.WAV'] = str(wav)
+    if legacy_list:
+        legacy = art / 'legacy.lap'
+        legacy.write_bytes('# Winamp playlist\r\n"c:\\SINE.MP3"\r\nMUSIC\\WALK ё.WAV'.encode('cp1251'))
+        assets.update({'/LEGACY.LAP': str(legacy), '/MUSIC/WALK ё.WAV': str(audio)})
     image = art / 'disk.img'
     image.write_bytes(build['build_image'](manifest=assets | files)[0])
     return image
@@ -157,7 +164,7 @@ def run_command(ui, command):
     ui.wait('Run', lambda frame: any(mp3info['matches'](frame, x, y, 'Open a program',
                                                        bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
                                      for x, y in ((214, 252), (342, 372))))
-    keys = {'/': 'slash', '.': 'dot', ' ': 'spc', '-': 'minus'}
+    keys = {'/': 'slash', '.': 'dot', ' ': 'spc', '-': 'minus', '_': 'shift-minus'}
     for char in command:
         ui.key(keys.get(char, char))
     ui.key('ret')
@@ -182,8 +189,7 @@ def check(art, bin_dir):
             panel = bytes.fromhex('365672' if active else '263b4c')
             return lambda frame: matches(frame, 200, 359 + 18 * row, name, expected_ink, panel)
 
-        ui.click(103, 26)
-        ui.click(103, 26)
+        ui.launch_files()
         ui.wait('Files opens M3U', lambda frame: matches(frame, 268, 305, 'PLAY.M3U', ink, back))
         ui.click(292, 311)
         ui.key('ret')
@@ -203,6 +209,12 @@ def check(art, bin_dir):
         player('WALK.WAV', 'Stopped')
         ui.key('p')
         ui.wait('reopened playlist lists active WAV', list_item('WALK.WAV', 1, True))
+        ui.key('audioplay')
+        player('WALK.WAV', 'Playing')
+        ui.key('audioplay')
+        player('WALK.WAV', 'Paused')
+        ui.key('audiostop')
+        player('WALK.WAV', 'Stopped')
         ui.key('up')
         ui.key('ret')
         player('SINE.MP3', 'Playing')
@@ -284,6 +296,51 @@ def check(art, bin_dir):
     counts = matching_audio_blocks(hidden_capture)
     assert 38 <= counts[1] <= 40 and counts[0] == counts[2] == counts[3] == 0, counts
     print('PASS: -h plays one track through PCM without a window or taskbar button')
+
+    check_listplay(art, bin_dir)
+
+
+def check_listplay(art, bin_dir):
+    ink = bytes.fromhex('e9edf2')
+    matches = mp3info['matches']
+    list_capture = art / 'listplay.wav'
+    list_disk = fixture(art / 'legacy-fixture', legacy_list=True)
+    with volume['machine'](art / 'listplay-vm', bin_dir, list_disk, list_capture) as ui:
+        def row(frame, index, text, cursor=False, active=False):
+            return matches(frame, 200, 201 + 18 * index, text,
+                           bytes.fromhex('a0ffa0') if active else ink,
+                           bytes.fromhex('365672' if cursor else '263b4c'))
+
+        run_command(ui, 'open /legacy.lap')
+        ui.wait('ListPlay opens via LAP association', lambda frame:
+                row(frame, 0, 'SINE.MP3', cursor=True) and row(frame, 1, 'WALK '))
+        ui.key('ret')
+        ui.wait('DOS absolute path starts MP3', lambda frame:
+                row(frame, 0, 'SINE.MP3', cursor=True, active=True))
+        ui.wait('advances to CP1251 relative WAV', lambda frame:
+                row(frame, 1, 'WALK ', cursor=True, active=True))
+        ui.wait('playlist wraps to its first track', lambda frame:
+                row(frame, 0, 'SINE.MP3', cursor=True, active=True))
+        ui.key('v')
+        ui.wait('stop leaves the list visible', lambda frame: row(frame, 0, 'SINE.MP3', cursor=True))
+        ui.key('audioplay')
+        ui.wait('media starts highlighted track', lambda f: row(f, 0, 'SINE.MP3', True, True))
+        ui.key('audioplay')
+        ui.wait('media pauses ListPlay', lambda f: matches(f, 192, 508, 'Paused',
+                bytes.fromhex('acbccd'), bytes.fromhex('182532')))
+        ui.key('audionext')
+        ui.wait('media next selects WAV', lambda f: row(f, 1, 'WALK ', True, True))
+        ui.key('audioprev')
+        ui.wait('media previous selects MP3', lambda f: row(f, 0, 'SINE.MP3', True, True))
+        ui.key('audiostop')
+        ui.wait('media stops ListPlay', lambda f: row(f, 0, 'SINE.MP3', True))
+        ui.click(400, 226)
+        ui.wait('click selects the WAV again', lambda frame: row(frame, 1, 'WALK ', cursor=True, active=True))
+        ui.key('esc')
+        ui.wait('Escape closes ListPlay', lambda frame: not row(frame, 1, 'WALK ', cursor=True, active=True))
+    counts = matching_audio_blocks(list_capture)
+    assert counts[0] >= 24 and counts[1] >= 25, counts
+    print('PASS: ListPlay resolves legacy DOS and CP1251 paths, selects tracks and loops through native PCM')
 
 
 if __name__ == '__main__':

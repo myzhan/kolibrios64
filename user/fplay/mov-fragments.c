@@ -102,7 +102,8 @@ static int mov_add_fragment_sample(struct avi *movie, const struct mov_track *tr
     } else {
         units = size/movie->audio_stride;
         if (size % movie->audio_stride ||
-            (movie->audio_codec == AUDIO_PCM && units*track->rate != (uint64_t)duration*movie->audio_rate))
+            ((movie->audio_codec == AUDIO_PCM || audio_g711(movie->audio_codec)) &&
+             units*track->rate != (uint64_t)duration*movie->audio_rate))
             return 0;
         /* PCM and elementary MP3 may share an index entry across adjacent samples. */
         if (movie->audio_count) {

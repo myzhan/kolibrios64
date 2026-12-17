@@ -56,14 +56,29 @@ fs_ntfs_mft_bitmap:
 ; RDX = selected reference. Validate the bitmap and the free record
 ; before marking the volume dirty. Never allocate the reserved MFT slots.
 fs_ntfs_find_free_mft:
+        xor     ecx,ecx
+        xor     edx,edx
+; RCX may identify a free slot already staged for a new child.
+; RDX may advance the first eligible slot, excluding earlier staged records.
+fs_ntfs_find_free_mft_after:
         fs_enter
+        sub     rsp,16
+        cmp     rdx,NTFS_MFT_USER_START
+        jae     .first
+        mov     edx,NTFS_MFT_USER_START
+.first:
+        mov     [rsp+40],rdx
+        shl     rcx,16
+        shr     rcx,16
+        mov     [rsp+32],rcx
         call    fs_ntfs_mft_bitmap
         test    eax,eax
         jnz     .out
         mov     r12,rdx
         mov     r13,r8
         xor     ebx,ebx
-        mov     r14d,NTFS_MFT_USER_START
+        mov     r14,[rsp+40]
+        and     r14,-8
 .window:
         cmp     r14,r13
         jae     .full
@@ -88,7 +103,23 @@ fs_ntfs_find_free_mft:
 .byte:
         movzx   eax,byte [rsi]
         xor     eax,0xff
+        jz      .next_byte
+        mov     rcx,[rsp+40]
+        sub     rcx,r14
+        jbe     .exclude_child
+        mov     edx,-1
+        shl     edx,cl
+        and     eax,edx
+        jz      .next_byte
+.exclude_child:
+        mov     rdx,[rsp+32]
+        sub     rdx,r14
+        cmp     rdx,8
+        jae     .found
+        btr     eax,edx
+        test    eax,eax
         jnz     .found
+.next_byte:
         inc     rsi
         add     r14,8
         cmp     r14,r15
@@ -141,6 +172,7 @@ fs_ntfs_find_free_mft:
 .invalid:
         mov     eax,FS_EIO
 .out:
+        add     rsp,16
         fs_leave
         ret
 

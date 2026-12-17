@@ -13,7 +13,9 @@ include '../../user/common/screen.inc'
 start:
         cld
         mov     edi, SYSTEM_WINDOW_PLACE
-        mov     esi, 1024 or (685 shl 16)
+        ; Exceed the full 768px desktop by one pixel, independent of the
+        ; taskbar. Placement no longer rejects overlap with the work area.
+        mov     esi, 1024 or ((768-32-24+1) shl 16)
         mov     edx, 32 shl 16
         xor     r10d, r10d
         mov     eax, SYS_SYSTEM
@@ -48,9 +50,53 @@ start:
         syscall
         test    rax, rax
         jns     .fail
+        ; Consume the boot messages without erasing Board's snapshot.
+        mov     edi,SYSTEM_DEBUG_BYTE
+        xor     esi,esi
+        mov     eax,SYS_SYSTEM
+        syscall
+        cmp     rax,-1
+        jne     .fail
+        mov     ebx,DEBUG_FIFO_RECORDS+1
+.drain:
+        call    pop_byte
+        test    rdx,rdx
+        jz      .empty
+        dec     ebx
+        jnz     .drain
+        jmp     .fail
+.empty:
+        or      rax,r8
+        jnz     .fail
+        mov     edx,0xff00
+        call    put_byte
+        mov     edx,0x12fe
+        call    put_byte
+        call    pop_byte
+        test    rax,rax
+        jnz     .fail
+        cmp     rdx,1
+        jne     .fail
+        cmp     r8,DEBUG_APPLICATION
+        jne     .fail
+        call    pop_byte
+        cmp     rax,0xfe
+        jne     .fail
+        call    pop_byte
+        test    rdx,rdx
+        jnz     .fail
         lea     rsi, [old]
         mov     edx, old.end - old
         call    write
+        ; Fill the whole FIFO to force OLD NOTE out. The first surviving
+        ; block differs from the 8192-byte snapshot at the tail.
+        lea     rsi,[blocks+8*DEBUG_WRITE_MAX]
+        mov     ebx,DEBUG_FIFO_RECORDS/DEBUG_WRITE_MAX-9
+.pad:
+        mov     edx,DEBUG_WRITE_MAX
+        call    write
+        dec     ebx
+        jnz     .pad
         lea     rsi, [blocks]
         mov     ebx, 9
 .block:
@@ -59,9 +105,21 @@ start:
         add     rsi, DEBUG_WRITE_MAX
         dec     ebx
         jnz     .block
-        lea     rsi, [marker]
-        mov     edx, marker.end - marker
-        call    write
+        call    pop_byte
+        cmp     rax,'8'
+        jne     .fail
+        cmp     rdx,1
+        jne     .fail
+        cmp     r8,DEBUG_APPLICATION
+        jne     .fail
+        lea     rbx,[marker]
+.byte:
+        movzx   edx,byte [rbx]
+        call    put_byte
+        inc     rbx
+        lea     rax,[marker.end]
+        cmp     rbx,rax
+        jb      .byte
         xor     edi, edi
         xor     eax, eax
         syscall
@@ -70,6 +128,21 @@ start:
         xor     eax, eax
         syscall
         ud2
+
+pop_byte:
+        mov     edi,SYSTEM_DEBUG_BYTE
+        mov     esi,DEBUG_BYTE_READ
+        mov     eax,SYS_SYSTEM
+        syscall
+        ret
+put_byte:
+        mov     edi,SYSTEM_DEBUG_BYTE
+        mov     esi,DEBUG_BYTE_WRITE
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jnz     start.fail
+        ret
 
 place:
         mov     edi, SYSTEM_WINDOW_PLACE

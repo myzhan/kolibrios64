@@ -1,5 +1,6 @@
 begin_file_info:
-        mov     edi,MUTATE_GET_FILE_INFO
+        mov     rdi,MUTATE_GET_BDFE or MUTATE_PATH_UTF8
+        xor     r9d,r9d
         call    file_info_request
         test    rax,rax
         jnz     .failed
@@ -29,12 +30,13 @@ file_info_key:
         jne     .done
         mov     edx,FILE_INFO_ARCHIVE
 .apply:
-        xor     dword [file_info+FILE_INFO_ATTRIBUTES],edx
+        xor     dword [file_info+BDFE_ATTRIBUTES],edx
 .done:
         ret
 .save:
-        mov     edi,MUTATE_SET_FILE_INFO
-        mov     r10d,FILE_INFO_SET_ATTRIBUTES
+        ; Attribute-only edits must preserve timestamps at native precision.
+        mov     rdi,MUTATE_SET_BDFE or MUTATE_PATH_UTF8
+        mov     r9d,FILE_INFO_SET_ATTRIBUTES
         call    file_info_request
         test    rax,rax
         jz      .saved
@@ -42,6 +44,7 @@ file_info_key:
         mov     [message],rax
         jmp     .close
 .saved:
+        call    reset_marks
         call    load_directory
 .close:
         mov     byte [file_info_open],0
@@ -50,6 +53,7 @@ file_info_key:
 file_info_request:
         lea     rsi,[target]
         lea     rdx,[file_info]
+        mov     r10d,BDFE_INFO_SIZE
         bts     rdi,MUTATE_CHECK_MEDIA_BIT
         mov     r8,[media_generation]
         mov     eax,SYS_MUTATE
@@ -76,7 +80,7 @@ paint_file_info:
         mov     edx,COLOR_TEXT
         mov     rcx,r12
         call    draw_text
-        test    dword [file_info+FILE_INFO_ATTRIBUTES],r13d
+        test    dword [file_info+BDFE_ATTRIBUTES],r13d
         lea     rcx,[file_info_off]
         lea     rax,[file_info_on]
         cmovnz  rcx,rax
@@ -88,22 +92,45 @@ paint_file_info:
         add     r15d,20
         jmp     .attribute
 .times:
-        mov     eax,dword [file_info+FILE_INFO_CREATED]
+        lea     rax,[file_info+BDFE_CREATED]
         lea     rcx,[file_info_created]
         mov     esi,148
         mov     edi,1
         call    paint_file_time
-        mov     eax,dword [file_info+FILE_INFO_MODIFIED]
+        lea     rax,[file_info+BDFE_MODIFIED]
         lea     rcx,[file_info_modified]
         mov     esi,168
         mov     edi,1
         call    paint_file_time
-        movzx   eax,word [file_info+FILE_INFO_ACCESSED]
-        shl     eax,16
+        lea     rax,[file_info+BDFE_ACCESSED]
         lea     rcx,[file_info_accessed]
         mov     esi,188
         xor     edi,edi
         call    paint_file_time
+        test    dword [file_info+BDFE_ATTRIBUTES],FILE_INFO_DIRECTORY
+        jnz     .keys
+        mov     edi,12
+        mov     esi,208
+        mov     edx,COLOR_TEXT
+        lea     rcx,[file_info_size_label]
+        call    draw_text
+        mov     rax,qword [file_info+BDFE_SIZE]
+        lea     rcx,[file_info_line+23]
+        mov     byte [rcx],0
+        mov     r8d,10
+.size_digit:
+        xor     edx,edx
+        div     r8
+        dec     rcx
+        add     dl,'0'
+        mov     [rcx],dl
+        test    rax,rax
+        jnz     .size_digit
+        mov     edi,152
+        mov     esi,208
+        mov     edx,COLOR_MUTED
+        call    draw_text
+.keys:
         mov     edi,12
         mov     esi,283
         mov     edx,COLOR_MUTED
@@ -113,57 +140,45 @@ paint_file_info:
         pop     r14
         ret
 
-; EAX packed FAT date/time, RCX label, ESI coordinate, EDI displays the time.
+; RAX points to BDFE time/date, RCX label, ESI coordinate, EDI displays the time.
 paint_file_time:
-        mov     r12d,eax
+        mov     r12,rax
         mov     r13d,esi
         mov     r15d,edi
         mov     edi,12
         mov     edx,COLOR_TEXT
         call    draw_text
         lea     rdi,[file_info_line]
-        mov     eax,r12d
-        shr     eax,16
+        movzx   eax,word [r12+6]
+        test    eax,eax
         jz      .missing
-        shr     eax,9
-        add     eax,1980
         mov     ecx,4
         call    file_info_decimal
         mov     al,'-'
         stosb
-        mov     eax,r12d
-        shr     eax,21
-        and     eax,15
+        movzx   eax,byte [r12+5]
         mov     ecx,2
         call    file_info_decimal
         mov     al,'-'
         stosb
-        mov     eax,r12d
-        shr     eax,16
-        and     eax,31
+        movzx   eax,byte [r12+4]
         mov     ecx,2
         call    file_info_decimal
         test    r15d,r15d
         jz      .terminate
         mov     al,' '
         stosb
-        mov     eax,r12d
-        shr     eax,11
-        and     eax,31
+        movzx   eax,byte [r12+2]
         mov     ecx,2
         call    file_info_decimal
         mov     al,':'
         stosb
-        mov     eax,r12d
-        shr     eax,5
-        and     eax,63
+        movzx   eax,byte [r12+1]
         mov     ecx,2
         call    file_info_decimal
         mov     al,':'
         stosb
-        mov     eax,r12d
-        and     eax,31
-        add     eax,eax
+        movzx   eax,byte [r12]
         mov     ecx,2
         call    file_info_decimal
 .terminate:
@@ -206,6 +221,7 @@ file_info_archive db 'A  Archive',0
 file_info_created db 'Created',0
 file_info_modified db 'Modified',0
 file_info_accessed db 'Accessed',0
+file_info_size_label db 'Size (bytes)',0
 file_info_on db 'On',0
 file_info_off db 'Off',0
 file_info_unknown db '-',0

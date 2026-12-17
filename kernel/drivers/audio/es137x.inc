@@ -170,9 +170,55 @@ es137x_pending:
         xor     eax, eax
         ret
 
+; Like es1371.asm play, arm DAC2 from a clean edge and refresh the
+; accumulator only when starting a new stream, never when appending PCM.
+es137x_start:
+        sub     rsp,40
+        cmp     dword [es137x_id],ES1370_PCI_ID
+        je      .program
+        mov     eax,[es137x_control]
+        es_out  ES_CONTROL
+        call    es1371_dac2_48k
+        jc      .fault
+.program:
+        mov     eax, 0x0c
+        es_out  ES_PAGE
+        mov     eax, dword [es137x_ring]
+        es_out  ES_DAC2_ADDRESS
+        mov     eax, ES_RING_BYTES / 4 - 1
+        es_out  ES_DAC2_FRAME
+        es_out  ES_DAC2_COUNT
+        mov     eax, (3 shl 2) or (2 shl 19)  ; 16-bit stereo, DAC2 end increment
+        es_out  ES_SERIAL
+        cmp     dword [es137x_id],ES1370_PCI_ID
+        je      .enable
+        mov     eax,[es137x_status]     ; clear stale status, preserve RESET#
+        es_out  ES_STATUS
+        es_in   ES_STATUS
+.enable:
+        mov     eax, [es137x_control]
+        or      eax, ES_DAC2_ENABLE
+        es_out  ES_CONTROL
+        xor     eax,eax
+        jmp     .out
+.fault:
+        call    es137x_stop
+        mov     eax,FS_EIO
+.out:
+        add     rsp,40
+        ret
+
 es137x_stop:
         mov     eax, [es137x_control]
         es_out  ES_CONTROL
+        cmp     dword [es137x_id],ES1370_PCI_ID
+        je      .idle
+        xor     eax,eax
+        es_out  ES_SERIAL
+        mov     eax,[es137x_status]
+        es_out  ES_STATUS
+        es_in   ES_STATUS
+.idle:
         mov     qword [es137x_owner], 0
         xor     eax, eax
         ret
@@ -203,6 +249,7 @@ es137x_write:
         call    pcm_copy_from_user
         test    eax, eax
         jnz     .out
+        mov     r14d,edx                ; normalized stereo bytes
         cmp     qword [es137x_owner], 0
         jne     .append
         xor     eax, eax
@@ -213,7 +260,7 @@ es137x_write:
         mov     dword [es137x_phase], 13
 .append:
         lea     rsi, [es137x_input]
-        mov     ecx, r13d
+        mov     ecx,r14d
         cmp     dword [es137x_id], ES1370_PCI_ID
         jne     .pcm48
         xor     r12d, r12d
@@ -221,43 +268,26 @@ es137x_write:
         pcm_resample_44100 ES_RING_MASK
         jmp     .submit
 .pcm48:
-        lea     r8d, [r14d * 2]
 .frame:
-        movzx   eax, word [rsi]
-        cmp     r14d, 1
-        je      .duplicate
-        mov     eax, [rsi]
-        jmp     .store
-.duplicate:
-        imul    eax, 0x10001
-.store:
+        mov     eax,[rsi]
         mov     [rdi + rbx], eax
         add     ebx, 4
         and     ebx, ES_RING_MASK
-        add     rsi, r8
-        sub     ecx, r8d
+        add     rsi,4
+        sub     ecx,4
         jnz     .frame
 .submit:
         mov     [es137x_write_pos], ebx
         mfence
         cmp     qword [es137x_owner], 0
         jne     .done
-        mov     eax, 0x0c
-        es_out  ES_PAGE
-        mov     eax, dword [es137x_ring]
-        es_out  ES_DAC2_ADDRESS
-        mov     eax, ES_RING_BYTES / 4 - 1
-        es_out  ES_DAC2_FRAME
-        es_out  ES_DAC2_COUNT
-        mov     eax, (3 shl 2) or (2 shl 19)  ; 16-bit stereo, DAC2 end increment
-        es_out  ES_SERIAL
+        call    es137x_start
+        test    eax,eax
+        jnz     .out
         mov     rax, [irq_tick_count]
         mov     [es137x_last_poll], rax
         mov     [es137x_last_motion], rax
         mov     [es137x_owner], r15
-        mov     eax, [es137x_control]
-        or      eax, ES_DAC2_ENABLE
-        es_out  ES_CONTROL
 .done:
         mov     eax, r13d
         jmp     .out

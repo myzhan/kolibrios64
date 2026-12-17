@@ -1,5 +1,4 @@
 NTFS_UNIX_EPOCH = 11644473600
-NTFS_FAT_EPOCH_DAYS = 138426
 NTFS_TICKS_PER_SECOND = 10000000
 NTFS_TICKS_PER_CENTISECOND = 100000
 
@@ -233,79 +232,22 @@ fs_ntfs_copy_name_info:
 ; RDX returns FILETIME, or zero for an unspecified date.
 fs_ntfs_unpack_filetime:
         fs_enter
-        mov     ebx,ecx
         mov     ebp,edx
-        test    ebx,ebx
-        jnz     .date
-        test    ebp,ebp
-        jnz     .invalid
-        xor     edx,edx
-        jmp     .ok
-.date:
-        mov     r12d,ebx
-        shr     r12d,25
-        add     r12d,1980
-        mov     r15d,ebx
-        shr     r15d,21
-        and     r15d,15
-        lea     eax,[r15-1]
-        cmp     eax,11
-        ja      .invalid
-        mov     r14d,ebx
-        shr     r14d,16
-        and     r14d,31
-        jz      .invalid
-        mov     edi,r12d
-        mov     esi,r15d
-        call    gregorian_month_days
-        cmp     r14d,eax
-        ja      .invalid
-        mov     r13d,NTFS_FAT_EPOCH_DAYS
-        mov     edi,1980
-        mov     esi,2
-.year:
-        cmp     edi,r12d
-        je      .months
-        call    gregorian_month_days
-        lea     r13d,[r13+rax+337]
-        inc     edi
-        jmp     .year
-.months:
-        mov     esi,1
-.month:
-        cmp     esi,r15d
-        je      .day
-        call    gregorian_month_days
-        add     r13d,eax
-        inc     esi
-        jmp     .month
-.day:
-        lea     r13d,[r13+r14-1]
-        imul    r13,r13,86400
-        movzx   eax,bx
-        shr     eax,11
-        cmp     eax,23
-        ja      .invalid
-        imul    eax,3600
-        add     r13,rax
-        mov     eax,ebx
-        shr     eax,5
-        and     eax,63
-        cmp     eax,59
-        ja      .invalid
-        imul    eax,60
-        add     r13,rax
-        and     ebx,31
-        cmp     ebx,29
-        ja      .invalid
-        lea     rax,[r13+rbx*2]
-        imul    rax,NTFS_TICKS_PER_SECOND
-        imul    edx,ebp,NTFS_TICKS_PER_CENTISECOND
+        call    fs_unpack_utc_seconds
+        test    eax,eax
+        jnz     .out
+        test    rdx,rdx
+        jz      .unspecified
+        mov     rax,NTFS_UNIX_EPOCH
         add     rdx,rax
-.ok:
+        imul    rdx,NTFS_TICKS_PER_SECOND
+        imul    eax,ebp,NTFS_TICKS_PER_CENTISECOND
+        add     rdx,rax
         xor     eax,eax
         jmp     .out
-.invalid:
+.unspecified:
+        test    ebp,ebp
+        jz      .out
         mov     eax,FS_EINVAL
 .out:
         fs_leave

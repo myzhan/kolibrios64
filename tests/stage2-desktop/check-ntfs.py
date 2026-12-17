@@ -17,15 +17,26 @@ ROOT = hw['REPO']
 SECTOR = 512
 CLUSTER = 1024
 INDEX = 2048
+LISTED_INDEX_RECORD = 52
+LISTED_INDEX_CLUSTER = 512 + 2 * (LISTED_INDEX_RECORD - 32)
+LISTED_RUN_RECORDS = (53, 54)
+LISTED_RUN_CLUSTERS = tuple(512 + 2 * (record - 32) for record in LISTED_RUN_RECORDS)
 RESIZE_INDEX_CLUSTERS = (430, 440)
 MULTINAME_INDEX_CLUSTERS = ((430, 431, 440, 441), (450, 451, 452, 453))
 INSERT_INDEX_BRANCH = 460
 INSERT_INDEX_MIDDLE = 470
 PROMOTION_CLUSTERS = (350, 360, 370, 380)
 SPLIT_CLUSTERS = (390, 400, 410, 420, 430, 440, 450, 460)
+OLD_SPLIT_LIST_CLUSTERS = (470, 475)
+NEW_SPLIT_LIST_CLUSTERS = (480, 490)
+WIDE_INDEX_BYTES = 65536
+WIDE_INDEX_CLUSTERS = WIDE_INDEX_BYTES // CLUSTER
+WIDE_OLD_RUNS = tuple((WIDE_INDEX_CLUSTERS, 1000 + index * WIDE_INDEX_CLUSTERS) for index in range(3))
+WIDE_NEW_CLUSTERS = tuple(2048 + 129 * index for index in range(4 * WIDE_INDEX_CLUSTERS))
 SPLIT_SIBLING = (470, 480, 490, 500)
 SPLIT_BRANCH_CLUSTERS = (462, 464, 466, 468)
 SPLIT_TOP_CLUSTERS = (472, 476, 482, 486)
+LISTED_BRIDGE_OLD = PROMOTION_CLUSTERS + tuple(range(208, 236))
 OLD_PATH_CLUSTERS = ((401, 402, 403, 404), (411, 412, 413, 414),
                      (421, 422, 423, 424), (431, 432, 433, 434),
                      (441, 442, 443, 444), SPLIT_SIBLING)
@@ -34,6 +45,10 @@ CASCADE_NEW_CLUSTERS = tuple(range(450, 478))
 DRAINED_INDEX_CLUSTERS = (412, 413, 416, 417, 420, 421)
 DRAINED_BITMAP_CLUSTER = 424
 STREAM_DELETE_CLUSTERS = (390, 380, 398, 397, 411)
+SEPARATOR_BLOCKS = (412, 416, 420, 424, 428, 432)
+SEPARATOR_NAME = 'Middle.bin'
+PREDECESSOR_NAME = 'Lower predecessor.bin'
+SUCCESSOR_NAME = 'Z.bin'
 LONG_ROOT_SEPARATOR = 'Under' + 'z' * 213
 CLUSTERS = 896
 SPACE_CLUSTERS = 32773
@@ -225,7 +240,11 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
            write_state=None, patched=False, allocation=None, resize=False, cut_published=False,
            convert=False, extend_write=False, index_layout=None, multi_name=False, wrong_link=False,
            create_bitmap=None, delete_layout=False, insert_layout=None, promote_layout=None,
-           recycled_slots=0, drained_layout=None, stream_delete_layout=None):
+           recycled_slots=0, drained_layout=None, stream_delete_layout=None,
+           separator_delete_layout=None, copy_payload=None, nested_parent=None, nested_names=None,
+           rename_growth=False, listed_split=False, scattered_runs=False, listed_bridge=False,
+           listed_tail_root=False, listed_bitmap_head=False, listed_full_tail=False,
+           listed_stream=None, listed_multi_extent=False):
     clusters = SPACE_CLUSTERS if allocation == 'listed' else CLUSTERS
     taller_layout = bool(promote_layout and promote_layout.startswith('split-raise'))
     deep_layout = promote_layout in ('split-path', 'split-path-full')
@@ -234,6 +253,11 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
         'split', 'split-full', 'split-overlap')
     index_bytes = 4096 if multi_name or promote_layout else INDEX
     index_clusters = index_bytes // CLUSTER
+    if listed_multi_extent:
+        assert listed_full_tail and promote_layout == 'split'
+        index_bytes = WIDE_INDEX_BYTES
+        index_clusters = WIDE_INDEX_CLUSTERS
+        clusters = WIDE_NEW_CLUSTERS[-1] + 33
     image = bytearray(clusters * CLUSTER)
     used = {0}
     image[:11] = b'\xeb\x52\x90NTFS    '
@@ -300,8 +324,8 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
         first[510] ^= 1                     # bootstrap through the mirror
     mft(0, first)
 
-    keys = [index_key('Hello.txt', 20, 5, len(RESIDENT)),
-            index_key('Nested', 22, 5, 0, directory=True)]
+    nested_key = index_key('Nested', 22, 5, 0, directory=True)
+    keys = [index_key('Hello.txt', 20, 5, len(RESIDENT)), nested_key]
     allocated_keys = []
     if drained_layout:
         drained_key = index_key('Drained', 51, 5, 0, directory=True)
@@ -334,7 +358,7 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
             store(310, b'HIBR')
         keys.extend((index_key('$Extend', 11, 5, 0, directory=True),
                      index_key('Resident.bin', 30, 5, len(LARGE_RESIDENT)),
-                     index_key('Runs.bin', 31, 5, 2 * CLUSTER),
+                     index_key('Runs.bin', 31, 5, len(copy_payload) if copy_payload else 2 * CLUSTER),
                      index_key('ReadOnly.bin', 32, 5, len(RESIDENT))))
         allocated_keys.extend((index_key('$LogFile', 2, 5, 8192),
                                index_key('Gap.bin', 35, 5, len(GAP))))
@@ -342,9 +366,10 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
         mft(11, file_record(11, resident(0x90, root_index(system_keys), '$I30'), directory=True))
         mft(33, file_record(33, resident(0x80, RESIDENT)))
     index_root = resident(0x90, root_index(keys, allocated=True), '$I30', instance=3)
-    index_data = nonresident(0xa0, [(index_clusters, 240 - index_clusters)],
+    root_cluster = 1364 if listed_multi_extent else 240
+    index_data = nonresident(0xa0, [(index_clusters, root_cluster - index_clusters)],
                              2 * index_bytes, 2 * index_bytes, '$I30', instance=4)
-    index_tail = nonresident(0xa0, [(index_clusters, 240)], 0, 0, '$I30', lowest=index_clusters, instance=5)
+    index_tail = nonresident(0xa0, [(index_clusters, root_cluster)], 0, 0, '$I30', lowest=index_clusters, instance=5)
     bitmap = resident(0xb0, b'\x02', '$I30', instance=6)  # index block 0 is unallocated
     index_list = (list_record(0x90, 27, 3, name='$I30') + list_record(0xa0, 5, 4, name='$I30')
                   + list_record(0xa0, 26, 5, index_clusters, name='$I30')
@@ -378,13 +403,20 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
     if write_state is not None:
         mft(30, file_record(30, info, resident(0x80, payload(LARGE_RESIDENT, 363)),
                             usn=1 if patched else 0xfffe))
-        mft(31, file_record(31, info, nonresident(0x80, [(1, 273), (1, 276)],
-                                                2 * CLUSTER, 2 * CLUSTER)))
         readonly_info = resident(0x10, struct.pack('<QQQQI', ticks, ticks, ticks, ticks, 0x21))
         mft(32, file_record(32, readonly_info, resident(0x80, RESIDENT)))
-        runs = payload(FRAGMENTED + TAIL, 1019)
-        store(273, runs[:CLUSTER])
-        store(276, runs[CLUSTER:])
+        if copy_payload:
+            run_length = (len(copy_payload) + CLUSTER - 1) // CLUSTER
+            assert run_length <= 20
+            mft(31, file_record(31, info, nonresident(0x80, [(run_length, 280)],
+                                                    len(copy_payload), len(copy_payload))))
+            store(280, copy_payload)
+        else:
+            mft(31, file_record(31, info, nonresident(0x80, [(1, 273), (1, 276)],
+                                                    2 * CLUSTER, 2 * CLUSTER)))
+            runs = payload(FRAGMENTED + TAIL, 1019)
+            store(273, runs[:CLUSTER])
+            store(276, runs[CLUSTER:])
         gap_init = GAP_WRITE + len(PATCH) if patched else GAP_INITIALIZED
         mft(35, file_record(35, info, nonresident(0x80, [(1, 277), (1, None), (1, 278)],
                                                 len(GAP), gap_init, flags=0x8000),
@@ -401,13 +433,32 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
                                     flags=0x8000, instance=4), usn=0x9ae0 if patched else 0x9adf))
     mft(24, file_record(24, nonresident(0x80, [(1, 255)], 0, 0, flags=0x8000,
                                        lowest=2, instance=2), base=reference(21)))
-    child_keys = [index_key('Small.txt', 202, 22, len(NESTED))]
+    small_key = index_key('Small.txt', 202, 22, len(NESTED))
+    child_keys = [small_key]
     child_attrs = []
     child_tail = []
+    child_links = 1
     if create_bitmap:
         standard = bytearray(72)
         struct.pack_into('<I', standard, 52, 256)
         child_attrs.append(resident(0x10, standard, instance=1))
+    if nested_parent is not None:
+        name_bytes, = struct.unpack_from('<H', nested_key, 10)
+        value = struct.pack('<Q', nested_parent) + nested_key[24:16 + name_bytes]
+        if nested_names in ('extension', 'conflict'):
+            names = list_record(0x10, 22, 1)
+            if nested_names == 'conflict':
+                names += list_record(0x30, 22, 4)
+                child_attrs.append(resident(0x30, value, instance=4))
+                other = index_key('NESTED~1', 22, 11, 0, directory=True, alias=True)
+                other_size, = struct.unpack_from('<H', other, 10)
+                value = other[16:16 + other_size]
+                child_links = 2
+            names += list_record(0x30, 53, 5) + list_record(0x90, 22, 3, name='$I30')
+            child_attrs.insert(1, resident(0x20, names, instance=2))
+            mft(53, file_record(53, resident(0x30, value, instance=5), base=reference(22)))
+        else:
+            child_attrs.append(resident(0x30, value, instance=2))
     if promote_layout:
         keys = []
         for number in range(60, 66):
@@ -416,8 +467,9 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
         child_keys = keys + child_keys
         child_tail.append(resident(0x100, b'private tail', 'keep', instance=2))
     if split_layout:
-        remaining = index_bytes - 64 - len(index_node(child_keys))
-        max_name = 140 if recycled_slots else 180
+        start = (40 + 2 * (index_bytes // SECTOR + 1) + 7) & ~7
+        remaining = index_bytes - start - len(index_node(child_keys))
+        max_name = 255 if listed_multi_extent else (140 if recycled_slots else 180)
         number = 66
         fillers = []
         while remaining >= 88:
@@ -431,13 +483,40 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
         leaf = index_node(child_keys[:-1] + fillers + child_keys[-1:])
         block = index_block(leaf, index_bytes, 0)
         first_leaf = CASCADE_OLD_CLUSTERS[:index_clusters] if cascade_layout else PROMOTION_CLUSTERS
+        if listed_multi_extent:
+            first_leaf = range(WIDE_OLD_RUNS[0][1], WIDE_OLD_RUNS[0][1] + index_clusters)
         for i, cluster in enumerate(first_leaf):
             store(cluster, block[i * CLUSTER:(i + 1) * CLUSTER])
         root_keys = []
         active = 1
         end_child = 0
         mapped_clusters = PROMOTION_CLUSTERS
-        if cascade_layout:
+        if listed_multi_extent:
+            end_child = 2 * index_clusters
+            active = 7
+            mapped_clusters = tuple(cluster for count, first in WIDE_OLD_RUNS
+                                    for cluster in range(first, first + count))
+            for slot in (1, 2):
+                vcn = slot * index_clusters
+                node = index_node([], allocated=True, child_vcn=vcn - index_clusters)
+                store(mapped_clusters[vcn], index_block(node, index_bytes, vcn, branch=True))
+        elif listed_bridge:
+            mapped_clusters = LISTED_BRIDGE_OLD
+            end_child = index_clusters
+            active = 0xff
+            branch_keys = []
+            for i, slot in enumerate((0, 2, 3, 4, 5, 6)):
+                number = 100 + i
+                name = f'Under{i}.bin'
+                key = index_key(name, number, 22, 0)
+                branch_keys.append(index_branch_key(key, slot * index_clusters))
+                mft(number, file_record(number, info, resident(0x80, b'')))
+            for slot in range(1, 8):
+                node = index_node(branch_keys, allocated=True, child_vcn=7 * index_clusters) \
+                    if slot == 1 else index_node([])
+                vcn = slot * index_clusters
+                store(mapped_clusters[vcn], index_block(node, index_bytes, vcn, branch=slot == 1))
+        elif cascade_layout:
             end_child = index_clusters
             mapped_clusters = CASCADE_OLD_CLUSTERS
             active = (1 << (len(mapped_clusters) // index_clusters)) - 1
@@ -510,14 +589,86 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
         index_size = len(mapped_clusters) * CLUSTER
         runs = ([(len(mapped_clusters), mapped_clusters[0])] if cascade_layout
                 else [(1, c) for c in mapped_clusters])
+        if listed_multi_extent:
+            runs = WIDE_OLD_RUNS
         directory_index = [resident(0x90, root_index(root_keys, allocated=True, child_vcn=end_child),
                                     '$I30', instance=3),
                            nonresident(0xa0, runs, index_size, index_size, '$I30', instance=4),
-                           resident(0xb0, active.to_bytes(8, 'little'), '$I30', instance=5)]
+                           resident(0xb0, active.to_bytes(1 if listed_bridge else 8, 'little'),
+                                    '$I30', instance=5)]
     else:
-        directory_index = [resident(0x90, root_index(child_keys), '$I30')]
-    mft(22, file_record(22, *child_attrs, *directory_index, *child_tail, directory=True))
-    mft(202, file_record(202, info, resident(0x80, NESTED)))
+        root_instance = 3 if nested_names in ('extension', 'conflict') else 0
+        directory_index = [resident(0x90, root_index(child_keys), '$I30', instance=root_instance)]
+    if listed_split:
+        assert split_layout and nested_parent is None
+        entries = list_record(0x10, 22, 1) + list_record(0x90, LISTED_INDEX_RECORD, 3, name='$I30')
+        bitmap_owner = LISTED_INDEX_RECORD
+        if scattered_runs:
+            # In the reuse fixture, the first free slot straddles VCN 6.
+            # In the growth fixture, the live leaf straddles VCN 2.
+            first, tail = LISTED_RUN_RECORDS
+            head_runs = 6 if recycled_slots else 2
+            boundary = sum(count for count, _ in runs[:head_runs])
+            head = nonresident(0xa0, runs[:head_runs], index_size, index_size, '$I30', instance=4)
+            extra = nonresident(0xa0, runs[head_runs:], 0, 0, '$I30', lowest=boundary, instance=6)
+            head_attrs = [head]
+            if listed_bitmap_head:
+                bitmap_owner = first
+                head_attrs.append(directory_index.pop())
+            mft(first, file_record(first, *head_attrs, base=reference(22)))
+            if listed_tail_root:
+                tail = LISTED_INDEX_RECORD
+                directory_index[1] = extra
+            else:
+                tail_attrs = [extra]
+                if listed_full_tail:
+                    # Use every aligned byte after the runlist. Adding even
+                    # one encoded pair requires another extension record.
+                    filler_bytes = ((CLUSTER - 56 - len(extra) - 4) & ~7) - 36
+                    tail_attrs.append(resident(0x100, bytes(filler_bytes), 'zzfill', instance=7))
+                mft(tail, file_record(tail, *tail_attrs, base=reference(22)))
+                del directory_index[1]
+            entries += list_record(0xa0, first, 4, name='$I30')
+            entries += list_record(0xa0, tail, 6, boundary, name='$I30')
+        else:
+            entries += list_record(0xa0, LISTED_INDEX_RECORD, 4, name='$I30')
+        entries += list_record(0xb0, bitmap_owner, 5, name='$I30')
+        if listed_stream:
+            assert listed_full_tail
+            entries += list_record(0x100, 22, 3, name='base')
+        entries += list_record(0x100, LISTED_INDEX_RECORD, 2, name='keep')
+        if listed_stream == 'nonresident':
+            for number, label in ((55, 'x'), (56, 'y')):
+                name = label * 255
+                entries += list_record(0x100, number, 1, name=name)
+                mft(number, file_record(number, resident(0x100, b'private data', name, instance=1),
+                                        base=reference(22)))
+        if listed_full_tail:
+            assert scattered_runs and not listed_tail_root
+            entries += list_record(0x100, tail, 7, name='zzfill')
+        if listed_stream == 'nonresident':
+            assert CLUSTER < len(entries) <= 2 * CLUSTER
+            for index, cluster in enumerate(OLD_SPLIT_LIST_CLUSTERS):
+                store(cluster, entries[index * CLUSTER:(index + 1) * CLUSTER])
+            child_attrs.append(nonresident(0x20, [(1, c) for c in OLD_SPLIT_LIST_CLUSTERS],
+                                           len(entries), len(entries), instance=2))
+        else:
+            child_attrs.append(resident(0x20, entries, instance=2))
+        if listed_stream:
+            # The base FILE has room for a mapping header after spilling its
+            # resident list, but no room for another 40-byte list entry.
+            filler_size = (CLUSTER - 56 - sum(map(len, child_attrs)) - 4) & ~7
+            child_attrs.append(resident(0x100, b'B' * (filler_size - 32), 'base', instance=3))
+        mft(LISTED_INDEX_RECORD, file_record(LISTED_INDEX_RECORD, *directory_index, *child_tail,
+                                            base=reference(22)))
+        directory_index, child_tail = [], []
+    mft(22, file_record(22, *child_attrs, *directory_index, *child_tail,
+                        directory=True, links=child_links))
+    small_attrs = [info]
+    if rename_growth:
+        name_size, = struct.unpack_from('<H', small_key, 10)
+        small_attrs.append(resident(0x30, small_key[16:16 + name_size], instance=1))
+    mft(202, file_record(202, *small_attrs, resident(0x80, NESTED, instance=2 if rename_growth else 0)))
     store(260, FRAGMENTED)
     tail = payload(TAIL, 2300 - 2 * CLUSTER)
     if patched:
@@ -532,7 +683,7 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
     block = index_block(entries, index_bytes, index_clusters)
     if torn_index:
         block[index_bytes - 2] ^= 1
-    store(240, block)
+    store(root_cluster, block)
 
     # The final physical cluster contains the backup boot sector and is
     # outside the filesystem cluster count. Deliberately leave tail bits zero.
@@ -540,19 +691,25 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
     if promote_layout:
         bitmap = bytearray(b'\xff' * bitmap_bytes)
         available = SPLIT_CLUSTERS if split_layout else PROMOTION_CLUSTERS
-        if taller_layout or deep_layout:
+        if taller_layout or deep_layout or listed_bridge:
             available += SPLIT_BRANCH_CLUSTERS
         if deep_layout:
             available += SPLIT_TOP_CLUSTERS
         if cascade_layout:
             available = CASCADE_NEW_CLUSTERS
+        if listed_stream:
+            available += NEW_SPLIT_LIST_CLUSTERS[:1] if listed_stream == 'resident' else NEW_SPLIT_LIST_CLUSTERS
+        if listed_multi_extent:
+            available = WIDE_NEW_CLUSTERS
         for index, cluster in enumerate(available):
-            store(cluster, bytes((0xc0 + index,)) * CLUSTER)
+            store(cluster, bytes(((0xc0 + index) & 0xff,)) * CLUSTER)
             spare = index >= recycled_slots * index_clusters
             if spare and (not promote_layout.endswith('full') or index < len(available) - 1):
                 bitmap[cluster // 8] &= ~(1 << (cluster % 8))
-        mft(6, file_record(6, nonresident(0x80, [(1, 340)], len(bitmap), len(bitmap))))
-        store(340, bitmap)
+        bitmap_start = 1200 if listed_multi_extent else 340
+        bitmap_runs = [((len(bitmap) + CLUSTER - 1) // CLUSTER, bitmap_start)]
+        mft(6, file_record(6, nonresident(0x80, bitmap_runs, len(bitmap), len(bitmap))))
+        store(bitmap_start, bitmap)
     if allocation == 'listed':
         for count, start in first_runs + [(5, 10)] + tail_runs:
             used.update(range(start, start + count))
@@ -748,6 +905,8 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
         store(395, b'\xd9' * CLUSTER)
         bitmap = bytearray(b'\xff' * bitmap_bytes)
         free = {'full': (350,), 'bad-shrink': (350, 360, 392)}.get(allocation, (350, 360))
+        if copy_payload or (separator_delete_layout or '').startswith('grow-'):
+            free = tuple(range(350, 370))
         if convert:
             free = CONVERT_RUNS[:2] if allocation == 'full' else (*CONVERT_RUNS, 375, 376)
             store(370, b'\xda' * CLUSTER)
@@ -795,6 +954,54 @@ def volume(*, torn_index=False, wrong_extent=False, wrong_mft=False, split_mft=T
                             nonresident(0xa0, runs, stream_bytes, stream_bytes, '$I30', instance=4),
                             bitmap, directory=True))
 
+    if separator_delete_layout:
+        grow_separator = separator_delete_layout.startswith('grow-')
+        separator_layout = separator_delete_layout.removeprefix('grow-')
+
+        def member(name, number, data):
+            key = index_key(name, number, 36, len(data))
+            value_len, = struct.unpack_from('<H', key, 10)
+            mft(number, file_record(number, info, resident(0x30, key[16:16 + value_len]),
+                                    resident(0x80, data)))
+            return key
+
+        target = member(SEPARATOR_NAME, 53, b'delete this one')
+        predecessor = member(PREDECESSOR_NAME, 54, b'left payload')
+        lower = member('Low.bin', 55, b'lower payload')
+        successor = member(SUCCESSOR_NAME, 56, b'right payload')
+        fillers = [member(f'X{number}' + 'a' * 235, number, b'leaf payload')
+                   for number in range(57, 60)] if grow_separator else []
+        if separator_layout in ('branch', 'prune-branch', 'prune-right', 'prune-fault'):
+            root = root_index([], allocated=True, child_vcn=0)
+            branch = index_node([index_branch_key(target, index_clusters)],
+                                allocated=True, child_vcn=2 * index_clusters)
+            left = []
+            if separator_layout == 'prune-right':
+                left = [index_branch_key(lower, 5 * index_clusters)]
+            full = separator_layout == 'branch'
+            nodes = [(branch, True),
+                     (index_node(left, allocated=True, child_vcn=3 * index_clusters), True),
+                     (index_node([], allocated=True, child_vcn=4 * index_clusters), True),
+                     (index_node([lower, predecessor] if full else []), False),
+                     (index_node([*fillers, successor] if full else []), False)]
+            if left:
+                nodes.append((index_node([]), False))
+        else:
+            root = root_index([index_branch_key(target, 0)], allocated=True, child_vcn=index_clusters)
+            left = [] if separator_layout in ('successor', 'prune-root', 'prune') else [lower, predecessor]
+            right = [] if separator_layout == 'prune-root' else [*fillers, successor]
+            nodes = [(index_node(left), False), (index_node(right), False)]
+        for slot, ((entries, branch), cluster) in enumerate(zip(nodes, SEPARATOR_BLOCKS)):
+            store(cluster, index_block(entries, index_bytes, slot * index_clusters, branch=branch))
+        allocated = len(nodes) * index_bytes
+        runs = [(index_clusters, cluster) for cluster in SEPARATOR_BLOCKS[:len(nodes)]]
+        # Leave too little room to promote the long successor in grow-prune.
+        padding = [resident(0x10, bytes(360), instance=1)] if separator_layout == 'prune' else []
+        mft(36, file_record(36, *padding, resident(0x90, root, '$I30', instance=3),
+                            nonresident(0xa0, runs, allocated, allocated, '$I30', instance=4),
+                            resident(0xb0, bytes([(1 << len(nodes)) - 1]), '$I30', instance=5),
+                            directory=True))
+
     mbr = bytearray(SECTOR)
     struct.pack_into('<B3xB3xII', mbr, 446, 0, 7, 1, len(image) // SECTOR)
     mbr[510:512] = b'\x55\xaa'
@@ -823,9 +1030,23 @@ def run_shell_fixture(art, bin_dir, boot, sources, script, done_path='/DONE.OK')
                 raise AssertionError(f'boot did not reach desktop, see {serial}')
             time.sleep(0.1)
         ui = image_test['ImageDesktop'](launch)
-        ui.click(32, 754)
-        ui.click(100, 699)
-        ui.type_line(f'term /{script}')
+        ui.key('meta_l-r')
+        title = 'Open a program'
+        glyphs = hw['glyph_line'](title, bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+        row_bytes = len(title) * 24
+
+        def run_dialog(frame):
+            for x, y in ((214, 252), (342, 372)):
+                at = (y * 1024 + x) * 3
+                if all(frame[at + row * 3072:at + row * 3072 + row_bytes] ==
+                       glyphs[row * row_bytes:(row + 1) * row_bytes] for row in range(16)):
+                    return x, y
+            return None
+
+        x, y = ui.wait('Run dialog', run_dialog)
+        command = f'term /{script}'
+        ui.type_line(command)
+        ui.text('Run command', x + 2, y + 73, command, 'e9edf2', '263b4c')
         ui.keys('ret')
 
         def done(_):
@@ -1536,6 +1757,931 @@ def check_replace(art, bin_dir):
     print('NTFS replacement preserved aliases, named streams and the original file on allocation or data failure')
 
 
+def check_shell_copy(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    options = dict(write_state='clean', resize=True, index_layout='allocated', multi_name=True)
+    payload = (FRAGMENTED + TAIL) * 10
+    original = volume(**options, copy_payload=payload)
+    full_original = volume(**options, allocation='full')
+    writable, full, new = (art / f'{name}.img' for name in ('writable', 'full', 'new'))
+    writable.write_bytes(original)
+    full.write_bytes(full_original)
+    new.write_bytes(volume(write_state='clean', create_bitmap='mapped'))
+    script = art / 'ntcopy.shs'
+    script.write_text('#SHS\ncp 1:/Runs.bin 1:/Grow/Large.bin\n'
+                      'cp 1:/Grow/Tiny.bin 1:/Grow/Zero.bin\n'
+                      'cp 1:/Grow/Large.bin 1:/Grow/LARGE~1.BIN\n'
+                      'cp 2:/Grow/Large.bin 2:/Grow/LARGE~1.BIN\n'
+                      'cp 2:/Runs.bin 2:/Grow/Large.bin\n'
+                      'cp 3:/Nested/Small.txt 3:/Nested/Copied.txt\n'
+                      'cp 1:/Grow/Zero.bin 0:/RESIDENT.BIN\n'
+                      'cp 1:/Grow/LARGE~1.BIN 0:/MAPPED.BIN\n'
+                      'cp 1:/Links/Linked.bin 0:/LINKED.BIN\n'
+                      'cp 1:/Runs.bin 0:/SOURCE.BIN\n'
+                      'cp 2:/Grow/Large.bin 0:/OLD.BIN\n'
+                      'cp 3:/Nested/Copied.txt 0:/CREATED.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/NTCOPY.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot,
+                               (('writable', writable), ('full', full), ('new', new)), 'ntcopy.shs')
+    assert output.read('/RESIDENT.BIN') == TINY_DATA
+    for name in ('MAPPED', 'LINKED', 'SOURCE'):
+        assert output.read(f'/{name}.BIN') == payload
+    assert output.read('/OLD.BIN') == FRAGMENTED
+    assert output.read('/CREATED.BIN') == NESTED
+    assert full.read_bytes() == full_original
+    written = writable.read_bytes()
+    assert b'named stream stays intact' in unfix_file(disk_clusters(written, (522,)))
+    print('NTFS Shell copy preserved hard links and named streams, created files and rolled back ENOSPC')
+
+
+def check_cross_copy(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    options = dict(write_state='clean', resize=True, index_layout='allocated', multi_name=True)
+    payload = (TAIL + FRAGMENTED) * 10
+    moved = b'cross-volume FAT32 source\n'
+    writable, full, new = (art / f'{name}.img' for name in ('writable', 'full', 'new'))
+    writable.write_bytes(volume(**options, copy_payload=payload, extend_write=True,
+                                create_bitmap='mapped'))
+    full_original = volume(**options, allocation='full')
+    full.write_bytes(full_original)
+    new.write_bytes(volume(write_state='clean', create_bitmap='mapped'))
+    script = art / 'ntcross.shs'
+    script.write_text('#SHS\ncp 0:/INPUT.BIN 1:/Grow/Large.bin\n'
+                      'cp 1:/Links/Linked.bin 0:/CROSS.BIN\n'
+                      'cp 2:/Resident.bin 1:/Grow/Zero.bin\n'
+                      'cp 1:/Grow/Zero.bin 0:/BETWEEN.BIN\n'
+                      'mv 0:/MOVE.TXT 3:/Nested/Copied.txt\n'
+                      'mv 0:/REPLACE.TXT 1:/Grow/Zero.bin\n'
+                      'mv 0:/NOFIT.BIN 2:/Grow/Large.bin\n'
+                      'cp 3:/Nested/Copied.txt 0:/CREATED.BIN\n'
+                      'cp 1:/Grow/Zero.bin 0:/REPLACED.BIN\n'
+                      'mv 1:/Grow/Large.bin 0:/STREAM.BIN\n'
+                      'mv 1:/Grow/Tiny.bin 0:/INPUT.BIN\n'
+                      'mv 1:/Grow/Tiny.bin 3:/Nested/Next.txt\n'
+                      'mv 1:/Grow/Reserve.bin 0:/EXIST.TXT\n'
+                      'mv 3:/Nested/Copied.txt 0:/RETURN.TXT\n'
+                      'cp 3:/Nested/Next.txt 0:/NEXT.BIN\n'
+                      'cp 1:/Grow/Tiny.bin 0:/TINYOLD.BIN\n'
+                      'cp 1:/Grow/Reserve.bin 0:/RUNOLD.BIN\n'
+                      'cp 3:/Nested/Copied.txt 0:/COPYOLD.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    large = art / 'large.bin'
+    large.write_bytes(payload)
+    small = art / 'small.txt'
+    small.write_bytes(moved)
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest.update({'/NTCROSS.SHS': script, '/INPUT.BIN': large, '/NOFIT.BIN': large,
+                     '/MOVE.TXT': small, '/REPLACE.TXT': small, '/EXIST.TXT': small})
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest,
+                                          writable_paths=('/MOVE.TXT', '/REPLACE.TXT', '/NOFIT.BIN',
+                                                          '/EXIST.TXT'))[0])
+    output = run_shell_fixture(art, bin_dir, boot,
+                               (('writable', writable), ('full', full), ('new', new)), 'ntcross.shs')
+    assert output.read('/CROSS.BIN') == output.read('/INPUT.BIN') == payload
+    assert output.read('/BETWEEN.BIN') == LARGE_RESIDENT
+    assert output.read('/CREATED.BIN') == output.read('/REPLACED.BIN') == moved
+    assert output.read('/NEXT.BIN') == TINY_DATA
+    assert output.read('/EXIST.TXT') == FRAGMENTED[:RESERVE_SIZE]
+    assert output.read('/RETURN.TXT') == moved
+    assert not {entry.name for entry in output.root()} & {
+        'MOVE.TXT', 'REPLACE.TXT', 'STREAM.BIN', 'TINYOLD.BIN', 'RUNOLD.BIN', 'COPYOLD.BIN'}
+    assert output.read('/NOFIT.BIN') == payload and full.read_bytes() == full_original
+    assert b'named stream stays intact' in unfix_file(disk_clusters(writable.read_bytes(), (522,)))
+    bitmap = disk_clusters(writable.read_bytes(), (340,))
+    assert not any(bitmap[cluster // 8] & (1 << (cluster % 8)) for cluster in (396, 397))
+    print('Cross-volume NTFS copies and moves preserved data, rejected named streams, and released moved runs')
+
+
+def check_rename(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    original = volume(write_state='clean', resize=True, index_layout='allocated',
+                      multi_name=True, delete_layout=True, create_bitmap='mapped', insert_layout='room',
+                      nested_parent=reference(5), nested_names='extension')
+    disk = art / 'rename.img'
+    disk.write_bytes(original)
+    stale = art / 'stale-parent.img'
+    stale.write_bytes(volume(write_state='clean', create_bitmap='mapped',
+                             nested_parent=reference(5, 99), nested_names='extension'))
+    conflict = art / 'conflict.img'
+    conflict.write_bytes(volume(write_state='clean', create_bitmap='mapped',
+                                nested_parent=reference(5), nested_names='conflict'))
+    script = art / 'rename.shs'
+    script.write_text('#SHS\nren 1:/Grow/LARGE~1.BIN LARGE~1.BIN\n'
+                      'cp 1:/Grow/Large.bin 0:/BEFORE.BIN\n'
+                      'ren 1:/Grow/LARGE~1.BIN "Longer tone.dat"\n'
+                      'ren "1:/Grow/Longer tone.dat" Exactly13.txt\n'
+                      'ren 1:/Grow/Exactly13.txt EXACTLY13.txt\n'
+                      'ren 1:/Grow/EXACTLY13.txt Zzz.bin\n'
+                      'mv 1:/Grow/Tiny.bin "1:/Links/Renamed tiny.txt"\n'
+                      'mkdir 1:/Nested/Old\n'
+                      'echo preserved > 1:/Nested/Old/item.txt\n'
+                      'ren 1:/Nested/Old Renamed\n'
+                      'mkdir 1:/Nested/Renamed/Desc\n'
+                      'mkdir 1:/Nested/Target\n'
+                      'mv 1:/Nested/Renamed 1:/nested/RENAMED/Desc\n'
+                      'cp 1:/Nested/Renamed/Desc/Renamed/item.txt 0:/CYCLE.BIN\n'
+                      'mv 1:/Nested/Renamed 1:/Nested/Target\n'
+                      'mkdir 2:/Nested/Old\n'
+                      'echo untouched > 2:/Nested/Old/item.txt\n'
+                      'mkdir 2:/Nested/Target\n'
+                      'mv 2:/Nested/Old 2:/Nested/Target\n'
+                      'cp 2:/Nested/Old/item.txt 0:/STALE.BIN\n'
+                      'cp 2:/Nested/Target/Old/item.txt 0:/STALEDST.BIN\n'
+                      'mkdir 3:/Nested/Old\n'
+                      'echo conflicted > 3:/Nested/Old/item.txt\n'
+                      'mkdir 3:/Nested/Target\n'
+                      'mv 3:/Nested/Old 3:/Nested/Target\n'
+                      'cp 3:/Nested/Old/item.txt 0:/CONFLICT.BIN\n'
+                      'cp 3:/Nested/Target/Old/item.txt 0:/CONFDST.BIN\n'
+                      'cp 1:/Grow/EXACTLY13.txt 0:/LONG.BIN\n'
+                      'cp 1:/Grow/Zzz.bin 0:/LINK.BIN\n'
+                      'cp 1:/Links/Linked.bin 0:/OTHER.BIN\n'
+                      'cp "1:/Links/Renamed tiny.txt" 0:/MOVED.BIN\n'
+                      'cp 1:/Nested/Target/Renamed/item.txt 0:/DIR.BIN\n'
+                      'cp 1:/Nested/Renamed/item.txt 0:/DIROLD.BIN\n'
+                      'cp 1:/Grow/Large.bin 0:/OLD.BIN\n'
+                      'cp 1:/Grow/LARGE~1.BIN 0:/ALIAS.BIN\n'
+                      'cp 1:/Grow/Tiny.bin 0:/TINYOLD.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/RENAME.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot,
+                               (('rename', disk), ('stale', stale), ('conflict', conflict)), 'rename.shs')
+    for name in ('BEFORE', 'LONG', 'LINK', 'OTHER'):
+        assert output.read(f'/{name}.BIN') == FRAGMENTED
+    assert output.read('/MOVED.BIN') == TINY_DATA
+    assert output.read('/DIR.BIN') == b'preserved\n\r'
+    assert output.read('/STALE.BIN') == b'untouched\n\r'
+    assert output.read('/CONFLICT.BIN') == b'conflicted\n\r'
+    assert not {entry.name for entry in output.root()} & {
+        'OLD.BIN', 'ALIAS.BIN', 'TINYOLD.BIN', 'DIROLD.BIN', 'CYCLE.BIN', 'STALEDST.BIN', 'CONFDST.BIN'}
+    written = disk.read_bytes()
+    record = unfix_file(disk_clusters(written, (522,)))
+    assert record[16:18] == unfix_file(disk_clusters(original, (522,)))[16:18]
+    assert b'named stream stays intact' in record
+    assert 'EXACTLY13.txt'.encode('utf-16le') in record
+    assert 'Exactly13.txt'.encode('utf-16le') not in record
+    assert 'Longer tone.dat'.encode('utf-16le') not in record
+    assert disk_clusters(written, (400,)) == disk_clusters(original, (400,))
+    directory = unfix_file(disk_clusters(written, (542,)))
+    child = unfix_file(disk_clusters(written, (544,)))
+    name_offset = directory.index('Renamed'.encode('utf-16le')) - 66
+    child_offset = child.index('item.txt'.encode('utf-16le')) - 66
+    assert struct.unpack_from('<Q', directory, name_offset)[0] == reference(50, 1)
+    assert struct.unpack_from('<Q', child, child_offset)[0] == reference(47, 49)
+    print('NTFS directory move followed extended parent names and rejected cycles, stale references and conflicting names')
+
+
+def check_rename_separator(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    layouts = ('root', 'successor', 'branch')
+    paths = {layout: art / f'{layout}.img' for layout in layouts}
+    for layout, path in paths.items():
+        path.write_bytes(volume(write_state='clean', resize=True, create_bitmap='mapped',
+                                separator_delete_layout=layout))
+    commands = (
+        f'ren 1:/Grow/{SEPARATOR_NAME} {SUCCESSOR_NAME}',
+        f'cp 1:/Grow/{SEPARATOR_NAME} 0:/CONFLICT.BIN',
+        f'ren 1:/Grow/{SEPARATOR_NAME} Aafter.bin',
+        f'ren 2:/Grow/{SEPARATOR_NAME} Zz.bin',
+        f'ren 3:/Grow/{SEPARATOR_NAME} mIDDLE.bin',
+        'cp 3:/Grow/mIDDLE.bin 0:/CASE.BIN',
+        f'mv "3:/Grow/{PREDECESSOR_NAME}" "3:/Nested/Moved predecessor.bin"',
+        'cp "3:/Nested/Moved predecessor.bin" 0:/MOVED.BIN',
+        'cp 1:/Grow/Aafter.bin 0:/LEFT.BIN',
+        'cp 2:/Grow/Zz.bin 0:/RIGHT.BIN',
+        f'cp "1:/Grow/{PREDECESSOR_NAME}" 0:/PREV.BIN',
+        f'cp 2:/Grow/{SUCCESSOR_NAME} 0:/NEXT.BIN',
+        f'cp 1:/Grow/{SEPARATOR_NAME} 0:/OLDLEFT.BIN',
+        f'cp 2:/Grow/{SEPARATOR_NAME} 0:/OLDRIGHT.BIN',
+        f'cp "3:/Grow/{PREDECESSOR_NAME}" 0:/OLDMOVE.BIN',
+        'touch 0:/DONE.OK',
+    )
+    script = art / 'separator.shs'
+    script.write_text('#SHS\n' + '\n'.join(commands) + '\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/SEPARATOR.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, tuple(paths.items()), 'separator.shs')
+    for name in ('CONFLICT', 'CASE', 'LEFT', 'RIGHT'):
+        assert output.read(f'/{name}.BIN') == b'delete this one', name
+    assert output.read('/PREV.BIN') == output.read('/MOVED.BIN') == b'left payload'
+    assert output.read('/NEXT.BIN') == b'right payload'
+    assert not {entry.name for entry in output.root()} & {'OLDLEFT.BIN', 'OLDRIGHT.BIN', 'OLDMOVE.BIN'}
+
+    for layout, spelling in zip(layouts, ('Aafter.bin', 'Zz.bin', 'mIDDLE.bin')):
+        written = paths[layout].read_bytes()
+        entry = unfix_file(disk_clusters(written, (554,)))
+        assert spelling.encode('utf-16le') in entry, layout
+        assert SEPARATOR_NAME.encode('utf-16le') not in entry, layout
+        assert struct.unpack_from('<HH', entry, 16) == (reference(53) >> 48, 1), layout
+        slots = 5 if layout == 'branch' else 2
+        nodes = [unfix_file(disk_clusters(written, (cluster, cluster + 1)))
+                 for cluster in SEPARATOR_BLOCKS[:slots]]
+        assert sum(node.count(spelling.encode('utf-16le')) for node in nodes) == 1, layout
+        assert all(SEPARATOR_NAME.encode('utf-16le') not in node for node in nodes), layout
+    print('NTFS separator rename preserved the FILE reference, donor keys, and data across both subtrees')
+
+
+def check_rename_separator_growth(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    layouts = ('root', 'branch', 'prune')
+    paths = {layout: art / f'{layout}.img' for layout in layouts}
+    originals = {
+        layout: volume(write_state='clean', resize=True, create_bitmap='mapped',
+                       separator_delete_layout=f'grow-{layout}')
+        for layout in layouts
+    }
+    for layout, path in paths.items():
+        path.write_bytes(originals[layout])
+    name = 'Zz' + 'b' * 238
+    script = art / 'separator-grow.shs'
+    commands = []
+    for volume_id in range(1, len(layouts) + 1):
+        base = f'{volume_id}:/Grow'
+        commands.extend((
+            f'ren {base}/{SEPARATOR_NAME} {name}',
+            f'cp {base}/{name} 0:/NEW{volume_id}.BIN',
+            f'cp "{base}/{PREDECESSOR_NAME}" 0:/LEFT{volume_id}.BIN',
+            f'cp {base}/{SUCCESSOR_NAME} 0:/RIGHT{volume_id}.BIN',
+            f'cp {base}/{SEPARATOR_NAME} 0:/OLD{volume_id}.BIN',
+        ))
+    script.write_text('#SHS\n' + '\n'.join((*commands, 'touch 0:/DONE.OK')) + '\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/SEPARATOR-GROW.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, tuple(paths.items()), 'separator-grow.shs')
+    for volume_id, (layout, path) in enumerate(paths.items(), 1):
+        assert output.read(f'/NEW{volume_id}.BIN') == b'delete this one', path
+        assert output.read(f'/RIGHT{volume_id}.BIN') == b'right payload', path
+        written = path.read_bytes()
+        if layout == 'prune':
+            first = SEPARATOR_BLOCKS[0]
+            detached = (first, first + 1)
+            assert disk_clusters(written, detached) == disk_clusters(originals[layout], detached)
+        else:
+            assert output.read(f'/LEFT{volume_id}.BIN') == b'left payload', path
+        entry = unfix_file(disk_clusters(written, (554,)))
+        assert name.encode('utf-16le') in entry, path
+        assert struct.unpack_from('<HH', entry, 16) == (reference(53) >> 48, 1), path
+        assert SEPARATOR_NAME.encode('utf-16le') not in entry, path
+        base = unfix_file(disk_clusters(written, (520,)))
+        attr, = struct.unpack_from('<H', base, 20)
+        attrs = {}
+        while (kind := struct.unpack_from('<I', base, attr)[0]) != 0xffffffff:
+            length, = struct.unpack_from('<I', base, attr + 4)
+            attrs[kind] = base[attr:attr + length]
+            attr += length
+        mapping_bytes, = struct.unpack_from('<Q', attrs[0xa0], 48)
+        slots = {'root': 4, 'branch': 9, 'prune': 5}[layout]
+        assert mapping_bytes == INDEX * slots, path
+        bitmap_offset, = struct.unpack_from('<H', attrs[0xb0], 20)
+        expected_bitmap = {'root': 0x0d, 'branch': 0xea, 'prune': 0x1c}[layout]
+        assert attrs[0xb0][bitmap_offset] == expected_bitmap, path
+    assert not {entry.name for entry in output.root()} & {'OLD1.BIN', 'OLD2.BIN', 'OLD3.BIN'}
+    print('NTFS separator rename merged the staged destination path and split the full leaf')
+
+
+def check_move_replace(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    options = dict(write_state='clean', resize=True, create_bitmap='mapped')
+    layouts = {
+        'links': volume(**options, multi_name=True, delete_layout=True, index_layout='allocated'),
+        'streams': volume(**options, stream_delete_layout='normal'),
+        'separator': volume(**options, separator_delete_layout='root'),
+    }
+    paths = {layout: art / f'{layout}.img' for layout in layouts}
+    for layout, path in paths.items():
+        path.write_bytes(layouts[layout])
+
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    probe = art / 'ntmove.bin'
+    assemble_probe('ntfs-move-replace-probe.asm', probe)
+    script = art / 'move.shs'
+    commands = (
+        'mv 1:/Grow/Large.bin 1:/Grow/LARGE~1.BIN',
+        'mv 1:/Grow/Large.bin 1:/Links/Linked.bin',
+        'cp 1:/Grow/Large.bin 0:/SAME.BIN',
+        'mv 1:/Grow/Tiny.bin 1:/Links/Linked.bin',
+        'cp 1:/Grow/LARGE~1.BIN 0:/ALIAS.BIN',
+        'cp 1:/Grow/Zzz.bin 0:/LINK.BIN',
+        'cp 1:/Links/Linked.bin 0:/TARGET.BIN',
+        'cp 1:/Grow/Tiny.bin 0:/OLDLINK.BIN',
+        'mkdir 2:/Nested/From',
+        'mkdir 2:/Nested/Empty',
+        'mkdir 2:/Nested/Spare',
+        'echo moved > 2:/Nested/From/Data.txt',
+        'run /programs/ntmove.bin',
+        'cp 2:/Nested/Empty/Data.txt 0:/DIR.BIN',
+        'cp 2:/Nested/From/Data.txt 0:/OLDDIR.BIN',
+        'mv 2:/Grow/Tiny.bin 2:/Grow/Cut.bin',
+        'cp 2:/Grow/Cut.bin 0:/STREAM.BIN',
+        'cp 2:/Grow/Tiny.bin 0:/OLDSTREAM.BIN',
+        f'mv "3:/Grow/{PREDECESSOR_NAME}" 3:/Grow/{SEPARATOR_NAME}',
+        f'cp 3:/Grow/{SEPARATOR_NAME} 0:/BRANCH.BIN',
+        f'cp "3:/Grow/{PREDECESSOR_NAME}" 0:/OLDBRANC.BIN',
+        f'cp 3:/Grow/{SUCCESSOR_NAME} 0:/NEXT.BIN',
+        'touch 0:/DONE.OK',
+    )
+    script.write_text('#SHS\n' + '\n'.join(commands) + '\n')
+    manifest.update({'/MOVE.SHS': script, '/PROGRAMS/NTMOVE.BIN': probe})
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, tuple(paths.items()), 'move.shs')
+    step, status = struct.unpack('<Bq', output.read('/MOVE.OK'))
+    assert step == 0, f'replacement returned {status} at case {step}'
+    for name in ('SAME', 'LINK', 'ALIAS'):
+        assert output.read(f'/{name}.BIN') == FRAGMENTED
+    for name in ('TARGET', 'STREAM'):
+        assert output.read(f'/{name}.BIN') == TINY_DATA
+    assert output.read('/DIR.BIN') == b'moved\n\r'
+    assert output.read('/BRANCH.BIN') == b'left payload'
+    assert output.read('/NEXT.BIN') == b'right payload'
+    assert not {entry.name for entry in output.root()} & {
+        'OLDLINK.BIN', 'OLDDIR.BIN', 'OLDSTREAM.BIN', 'OLDBRANC.BIN'}
+
+    links = paths['links'].read_bytes()
+    live = unfix_file(disk_clusters(links, (522,)))
+    assert struct.unpack_from('<HH', live, 16) == (reference(37) >> 48, 3)
+    assert b'named stream stays intact' in live
+    assert 'Linked.bin'.encode('utf-16le') not in live
+    assert disk_clusters(links, (400,)) == disk_clusters(layouts['links'], (400,))
+
+    streams = paths['streams'].read_bytes()
+    source = unfix_file(disk_clusters(streams, (524,)))
+    assert struct.unpack_from('<HH', source, 16) == (reference(38) >> 48, 1)
+    assert 'Cut.bin'.encode('utf-16le') in source
+    retired = unfix_file(disk_clusters(streams, (526,)))
+    assert not struct.unpack_from('<H', retired, 22)[0] & 1
+    mft_map = disk_clusters(streams, (342,))
+    assert not mft_map[39 // 8] & (1 << (39 % 8))
+    assert not mft_map[48 // 8] & (1 << (48 % 8))
+    bitmap = disk_clusters(streams, (340,))
+    assert all(not bitmap[cluster // 8] & (1 << (cluster % 8)) for cluster in STREAM_DELETE_CLUSTERS)
+
+    separator = paths['separator'].read_bytes()
+    retired = unfix_file(disk_clusters(separator, (554,)))
+    survivor = unfix_file(disk_clusters(separator, (556,)))
+    assert not struct.unpack_from('<H', retired, 22)[0] & 1
+    assert struct.unpack_from('<HH', survivor, 16) == (reference(54) >> 48, 1)
+    assert SEPARATOR_NAME.encode('utf-16le') in survivor
+    for path in paths.values():
+        for cluster in (43, 73):
+            meta = unfix_file(disk_clusters(path.read_bytes(), (cluster,)))
+            assert struct.unpack_from('<H', meta, 90)[0] == 0, path
+    print('NTFS same-volume replacement preserved source records and surviving links, then reclaimed the overwritten targets')
+
+
+def check_move_replace_fault(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    original = volume(write_state='clean', resize=True, create_bitmap='mapped',
+                      stream_delete_layout='normal')
+    disk = art / 'replace.img'
+    disk.write_bytes(original)
+    config = art / 'fault.conf'
+    target_cluster = 526
+    write_sector = 1 + target_cluster * CLUSTER // SECTOR
+    config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{write_sector}"\nonce = "on"\n')
+
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    probe = art / 'ntmove.bin'
+    assemble_probe('ntfs-move-replace-probe.asm', probe, '-iNTFS_MOVE_REPLACE_FAULT = 1')
+    script = art / 'fault.shs'
+    commands = 'cp 1:/Grow/Cut.bin 0:/KEPT.BIN\ncp 1:/Grow/Tiny.bin 0:/OLD.BIN\ntouch 0:/DONE.OK\n'
+    script.write_text('#SHS\nrun /programs/ntmove.bin\ntouch 0:/DONE.OK\n')
+    manifest.update({'/FAULT.SHS': script, '/PROGRAMS/NTMOVE.BIN': probe})
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, (('failed', f'blkdebug:{config}:{disk}'),), 'fault.shs')
+    step, status = struct.unpack('<Bq', output.read('/MOVE.OK'))
+    assert step == 0, f'faulted replacement returned {status} at case {step}'
+    written = disk.read_bytes()
+    parent = unfix_file(disk_clusters(written, (520,)))
+    assert index_key('Cut.bin', 38, 36, len(TINY_DATA), namespace=1) in parent
+    for clusters in ((target_cluster,), (340,), (342,)):
+        assert disk_clusters(written, clusters) == disk_clusters(original, clusters)
+    for cluster in (43, 73):
+        metadata = unfix_file(disk_clusters(written, (cluster,)))
+        assert struct.unpack_from('<H', metadata, 90)[0] == 1
+
+    reopened = art / 'reopen'
+    reopened.mkdir()
+    script.write_text('#SHS\n' + commands)
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(reopened, bin_dir, boot, (('failed', disk),), 'fault.shs')
+    assert output.read('/KEPT.BIN') == TINY_DATA
+    assert 'OLD.BIN' not in {entry.name for entry in output.root()}
+    assert disk.read_bytes() == written
+    print('NTFS replacement retained the old allocation and preserved the new name after a target record write error')
+
+
+def check_rename_growth(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    options = dict(write_state='clean', create_bitmap='mapped', rename_growth=True)
+    root, split, full = (art / f'{name}.img' for name in ('root', 'split', 'full'))
+    root.write_bytes(volume(**options, promote_layout='normal'))
+    split.write_bytes(volume(**options, promote_layout='split'))
+    full_original = volume(**options, promote_layout='full')
+    full.write_bytes(full_original)
+    name = 'Grow' + 'a' * 235 + '.bin'
+    script = art / 'grow.shs'
+    script.write_text(f'#SHS\nren 1:/Nested/Small.txt {name}\n'
+                      f'ren 2:/Nested/Small.txt {name}\n'
+                      f'ren 3:/Nested/Small.txt {name}\n'
+                      f'cp 1:/Nested/{name} 0:/PROMOTED.BIN\n'
+                      f'cp 2:/Nested/{name} 0:/SPLIT.BIN\n'
+                      'cp 1:/Nested/Small.txt 0:/ROOTOLD.BIN\n'
+                      'cp 2:/Nested/Small.txt 0:/SPLITOLD.BIN\n'
+                      'cp 3:/Nested/Small.txt 0:/KEPT.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/GROW.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot,
+                               (('root', root), ('split', split), ('full', full)), 'grow.shs')
+    for exported in ('PROMOTED', 'SPLIT', 'KEPT'):
+        assert output.read(f'/{exported}.BIN') == NESTED
+    assert not {entry.name for entry in output.root()} & {'ROOTOLD.BIN', 'SPLITOLD.BIN'}
+    assert full.read_bytes() == full_original
+    for path, clusters in ((root, PROMOTION_CLUSTERS), (split, SPLIT_CLUSTERS)):
+        written = path.read_bytes()
+        # MFT record 202 keeps its identity and the file's resident stream.
+        record = unfix_file(disk_clusters(written, (852,)))
+        assert name.encode('utf-16le') in record and 'Small.txt'.encode('utf-16le') not in record
+        assert NESTED in record
+        assert any(disk_clusters(written, (cluster,)).startswith(b'INDX') for cluster in clusters)
+    print('NTFS rename promoted a resident index, split a full leaf, and preserved the original on ENOSPC')
+
+
+def check_rename_listed_split(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    options = dict(write_state='clean', create_bitmap='mapped', rename_growth=True,
+                   promote_layout='split', listed_split=True)
+    originals = {
+        'listed': volume(**options),
+        'scattered': volume(**options, scattered_runs=True, recycled_slots=2),
+        'appended': volume(**options, scattered_runs=True, listed_bitmap_head=True),
+    }
+    paths = {layout: art / f'{layout}.img' for layout in originals}
+    for layout, path in paths.items():
+        path.write_bytes(originals[layout])
+    name = 'Grow' + 'a' * 235 + '.bin'
+    script = art / 'listed.shs'
+    script.write_text(f'#SHS\nren 1:/Nested/Small.txt {name}\n'
+                      f'ren 2:/Nested/Small.txt {name}\n'
+                      f'ren 3:/Nested/Small.txt {name}\n'
+                      f'cp 1:/Nested/{name} 0:/SPLIT.BIN\n'
+                      f'cp 2:/Nested/{name} 0:/REUSE.BIN\n'
+                      f'cp 3:/Nested/{name} 0:/APPEND.BIN\n'
+                      'cp 1:/Nested/Small.txt 0:/OLD.BIN\n'
+                      'cp 2:/Nested/Small.txt 0:/OLDREUSE.BIN\n'
+                      'cp 3:/Nested/Small.txt 0:/OLDGROW.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/LISTED.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, tuple(paths.items()), 'listed.shs')
+    assert output.read('/SPLIT.BIN') == output.read('/REUSE.BIN') == output.read('/APPEND.BIN') == NESTED
+    assert not {entry.name for entry in output.root()} & {'OLD.BIN', 'OLDREUSE.BIN', 'OLDGROW.BIN'}
+    for layout, path in paths.items():
+        written = path.read_bytes()
+        original = originals[layout]
+        assert disk_clusters(written, (14,)) == disk_clusters(original, (14,))
+        listed = unfix_file(disk_clusters(written, (LISTED_INDEX_CLUSTER,)))
+        assert struct.unpack_from('<Q', listed, 32)[0] == reference(22)
+        assert b'private tail' in listed
+        assert all(disk_clusters(written, (cluster,)).startswith(b'INDX') for cluster in SPLIT_CLUSTERS[::4])
+        record = unfix_file(disk_clusters(written, (852,)))
+        assert name.encode('utf-16le') in record and NESTED in record
+        if layout == 'scattered':
+            assert disk_clusters(written, LISTED_RUN_CLUSTERS) == disk_clusters(original, LISTED_RUN_CLUSTERS)
+        elif layout == 'appended':
+            assert all(disk_clusters(written, (cluster,)) != disk_clusters(original, (cluster,))
+                       for cluster in LISTED_RUN_CLUSTERS)
+    print('NTFS rename split listed indexes with recycled slots and appended extents')
+
+
+def check_listed_growth_publication(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    options = dict(write_state='clean', create_bitmap='mapped', promote_layout='split',
+                   listed_split=True, scattered_runs=True)
+    bridge = volume(**options, listed_bridge=True, listed_tail_root=True)
+    separate = volume(**options)
+    originals = {'bridge': bridge, 'head-fault': bridge, 'root-fault': separate}
+    paths = {layout: art / f'{layout}.img' for layout in originals}
+    sources = []
+    fault_at = {'head-fault': LISTED_RUN_CLUSTERS[0], 'root-fault': LISTED_INDEX_CLUSTER}
+    for layout, path in paths.items():
+        path.write_bytes(originals[layout])
+        source = path
+        if layout in fault_at:
+            config = art / f'{layout}.conf'
+            sector = 1 + fault_at[layout] * CLUSTER // SECTOR
+            config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{sector}"\nonce = "on"\n')
+            source = f'blkdebug:{config}:{path}'
+        sources.append((layout, source))
+
+    script = art / 'order.shs'
+    script.write_text('#SHS\necho new > 1:/Nested/Grow.dat\n'
+                      'echo blocked > 2:/Nested/Grow.dat\n'
+                      'echo blocked > 3:/Nested/Grow.dat\n'
+                      'cp 1:/Nested/Grow.dat 0:/NEW.BIN\n'
+                      'cp 1:/Nested/Small.txt 0:/ORIGINAL.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/ORDER.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, tuple(sources), 'order.shs')
+    assert output.read('/NEW.BIN') == b'new\n\r'
+    assert output.read('/ORIGINAL.BIN') == NESTED
+
+    def attrs(disk, cluster):
+        record = unfix_file(disk_clusters(disk, (cluster,)))
+        pos, = struct.unpack_from('<H', record, 20)
+        found = {}
+        while (kind := struct.unpack_from('<I', record, pos)[0]) != 0xffffffff:
+            length, = struct.unpack_from('<I', record, pos + 4)
+            assert length >= 24
+            found[kind] = record[pos:pos + length]
+            pos += length
+        return found
+
+    def value(attr):
+        count, offset = struct.unpack_from('<IH', attr, 16)
+        return attr[offset:offset + count]
+
+    failed = {}
+    for layout, path in paths.items():
+        written = path.read_bytes()
+        original = originals[layout]
+        root = attrs(written, LISTED_INDEX_CLUSTER)
+        head = attrs(written, LISTED_RUN_CLUSTERS[0])[0xa0]
+        before = attrs(original, LISTED_INDEX_CLUSTER)
+        assert disk_clusters(written, (14,)) == disk_clusters(original, (14,))
+        if layout == 'bridge':
+            assert value(root[0xb0]) == b'\xfc\x07' + bytes(6)
+            assert struct.unpack_from('<QQQ', head, 40) == (44 * CLUSTER,) * 3
+            assert struct.unpack_from('<Q', root[0xa0], 24)[0] == 43
+        elif layout == 'head-fault':
+            assert value(root[0x90]) == value(before[0x90])
+            assert value(root[0xb0]) == b'\xff' + bytes(7)
+            assert struct.unpack_from('<Q', root[0xa0], 24)[0] == 43
+            assert disk_clusters(written, (LISTED_RUN_CLUSTERS[0],)) == disk_clusters(original, (LISTED_RUN_CLUSTERS[0],))
+        else:
+            assert disk_clusters(written, (LISTED_INDEX_CLUSTER,)) == disk_clusters(original, (LISTED_INDEX_CLUSTER,))
+            assert struct.unpack_from('<QQQ', head, 40) == (12 * CLUSTER,) * 3
+            tail = attrs(written, LISTED_RUN_CLUSTERS[1])[0xa0]
+            assert struct.unpack_from('<Q', tail, 24)[0] == 11
+        if layout in fault_at:
+            failed[layout] = written
+        for cluster in (43, 73):
+            metadata = unfix_file(disk_clusters(written, (cluster,)))
+            assert struct.unpack_from('<H', metadata, 90)[0] == (layout in fault_at)
+
+    reopen = art / 'reopen'
+    reopen.mkdir()
+    script.write_text('#SHS\ncp 1:/Nested/Small.txt 0:/HEAD.BIN\n'
+                      'cp 2:/Nested/Small.txt 0:/ROOT.BIN\n'
+                      'cp 1:/Nested/Grow.dat 0:/HEADNEW.BIN\n'
+                      'cp 2:/Nested/Grow.dat 0:/ROOTNEW.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(reopen, bin_dir, boot,
+                               tuple((layout, paths[layout]) for layout in failed), 'order.shs')
+    assert output.read('/HEAD.BIN') == output.read('/ROOT.BIN') == NESTED
+    assert not {entry.name for entry in output.root()} & {'HEADNEW.BIN', 'ROOTNEW.BIN'}
+    assert all(paths[layout].read_bytes() == disk for layout, disk in failed.items())
+    print('NTFS published listed mapping sizes before the new root and preserved old directory reads after metadata write faults')
+
+
+def check_separate_index_bitmap(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    common = dict(write_state='clean', create_bitmap='mapped', promote_layout='split',
+                  listed_split=True, scattered_runs=True, listed_bitmap_head=True)
+    # Use the same source record for both runs so their independently
+    # published root and bitmap can be combined to check the other fault boundary.
+    initial = volume(**common, rename_growth=True)
+    source, fault = (art / f'{layout}.img' for layout in ('source', 'fault'))
+    for path in (source, fault):
+        path.write_bytes(initial)
+    config = art / 'fault.conf'
+    sector = 1 + LISTED_INDEX_CLUSTER * CLUSTER // SECTOR
+    config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{sector}"\nonce = "on"\n')
+
+    name = 'Grow' + 'a' * 235 + '.bin'
+    script = art / 'bitmap.shs'
+    checks = ('#SHS\nrun /programs/ntbitmap.bin\n'
+              f'cp 1:/Nested/{name} 0:/NEW1.BIN\ncp 2:/Nested/{name} 0:/NEW2.BIN\n') + (
+        'cp 1:/Nested/Small.txt 0:/OLD1.BIN\ncp 2:/Nested/Small.txt 0:/OLD2.BIN\ntouch 0:/DONE.OK\n')
+    script.write_text(f'#SHS\nren 1:/Nested/Small.txt {name}\nren 2:/Nested/Small.txt {name}\n'
+                      f'cp 1:/Nested/{name} 0:/NEW1.BIN\ntouch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    probe = art / 'ntbitmap.bin'
+    assemble_probe('ntfs-bitmap-probe.asm', probe)
+    manifest.update({'/BITMAP.SHS': script, '/PROGRAMS/NTBITMAP.BIN': probe})
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot,
+                               (('source', source), ('fault', f'blkdebug:{config}:{fault}')), 'bitmap.shs')
+    assert output.read('/NEW1.BIN') == NESTED
+    published = source.read_bytes()
+    union = fault.read_bytes()
+
+    def bitmap_head(disk):
+        record = unfix_file(disk_clusters(disk, (LISTED_RUN_CLUSTERS[0],)))
+        offset, = struct.unpack_from('<H', record, 20)
+        assert struct.unpack_from('<I', record, offset)[0] == 0xa0
+        assert struct.unpack_from('<QQQ', record, offset+40) == (12 * CLUSTER,) * 3
+        offset += struct.unpack_from('<I', record, offset+4)[0]
+        assert struct.unpack_from('<I', record, offset)[0] == 0xb0
+        start, = struct.unpack_from('<H', record, offset+20)
+        return record[offset+start]
+
+    assert bitmap_head(published) == 6
+    assert bitmap_head(union) == 7
+    assert disk_clusters(union, (LISTED_INDEX_CLUSTER,)) == disk_clusters(initial, (LISTED_INDEX_CLUSTER,))
+
+    # Model a failure after the root write and before retiring the old bits
+    # using the actual intermediate bitmap captured in the other run.
+    after_root = bytearray(published)
+    for cluster in (43, 73, LISTED_RUN_CLUSTERS[0]):
+        start = SECTOR + cluster * CLUSTER
+        after_root[start:start + CLUSTER] = disk_clusters(union, (cluster,))
+    source.write_bytes(after_root)
+    reopened = art / 'reopen'
+    reopened.mkdir()
+    script.write_text(checks)
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(reopened, bin_dir, boot, (('after', source), ('before', fault)), 'bitmap.shs')
+    assert output.read('/NEW1.BIN') == output.read('/OLD2.BIN') == NESTED
+    assert not {entry.name for entry in output.root()} & {'OLD1.BIN', 'NEW2.BIN'}
+    after_count, after_old, after_new, before_count, before_old, before_new = struct.unpack(
+        '<6I', output.read('/DIR.OK'))
+    assert after_count == before_count > 1
+    assert (after_old, after_new, before_old, before_new) == (0, 1, 1, 0)
+    assert source.read_bytes() == after_root and fault.read_bytes() == union
+    print('NTFS separate bitmap retained both slot sets until the root was durable and exposed only reachable keys')
+
+
+def check_listed_new_extent(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    initial = volume(write_state='clean', create_bitmap='mapped', promote_layout='split',
+                     rename_growth=True, listed_split=True, scattered_runs=True,
+                     listed_full_tail=True)
+    paths = {layout: art / f'{layout}.img' for layout in ('create', 'fault', 'rename')}
+    sources = []
+    for layout, path in paths.items():
+        path.write_bytes(initial)
+        source = path
+        if layout == 'fault':
+            config = art / 'list.conf'
+            sector = 1 + 14 * CLUSTER // SECTOR
+            config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{sector}"\nonce = "on"\n')
+            source = f'blkdebug:{config}:{path}'
+        sources.append((layout, source))
+
+    name = 'Grow' + 'a' * 235 + '.bin'
+    script = art / 'extent.shs'
+    script.write_text('#SHS\necho fresh > 1:/Nested/Grow.dat\n'
+                      'echo blocked > 2:/Nested/Grow.dat\n'
+                      f'ren 3:/Nested/Small.txt {name}\n'
+                      'cp 1:/Nested/Grow.dat 0:/CREATED.BIN\n'
+                      f'cp 3:/Nested/{name} 0:/RENAMED.BIN\n'
+                      'cp 3:/Nested/Small.txt 0:/OLD.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/EXTENT.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, tuple(sources), 'extent.shs')
+    assert output.read('/CREATED.BIN') == b'fresh\n\r'
+    assert output.read('/RENAMED.BIN') == NESTED
+    assert 'OLD.BIN' not in {entry.name for entry in output.root()}
+
+    for layout, path in paths.items():
+        written = path.read_bytes()
+        number = 47 if layout == 'rename' else 48
+        ref = reference(47, 49) if number == 47 else reference(48, 1)
+        extent = unfix_file(disk_clusters(written, (512 + (number - 32) * 2,)))
+        assert struct.unpack_from('<Q', extent, 32)[0] == reference(22)
+        offset, = struct.unpack_from('<H', extent, 20)
+        assert struct.unpack_from('<I', extent, offset)[0] == 0xa0
+        assert struct.unpack_from('<QQ', extent, offset+16) == (4, 11)
+        assert struct.unpack_from('<QQQ', extent, offset+40) == (0, 0, 0)
+        pairs, = struct.unpack_from('<H', extent, offset+32)
+        assert int.from_bytes(extent[offset+pairs+2:offset+pairs+10], 'little') == SPLIT_CLUSTERS[0]
+        bitmap = disk_clusters(written, (342,))
+        assert bitmap[number // 8] & (1 << (number % 8)), layout
+        assert disk_clusters(written, (LISTED_RUN_CLUSTERS[1],)) == disk_clusters(initial, (LISTED_RUN_CLUSTERS[1],))
+        base = unfix_file(disk_clusters(written, (14,)))
+        linked = list_record(0xa0, number, 0, 4, sequence=ref >> 48, name='$I30') in base
+        assert linked == (layout != 'fault'), layout
+        if layout == 'fault':
+            for cluster in (14, LISTED_INDEX_CLUSTER, LISTED_RUN_CLUSTERS[0]):
+                assert disk_clusters(written, (cluster,)) == disk_clusters(initial, (cluster,))
+
+    failed = paths['fault'].read_bytes()
+    reopened = art / 'reopen'
+    reopened.mkdir()
+    script.write_text('#SHS\ncp 1:/Nested/Small.txt 0:/ORIGINAL.BIN\n'
+                      'cp 1:/Nested/Grow.dat 0:/FAILED.BIN\ntouch 0:/DONE.OK\n')
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(reopened, bin_dir, boot, (('fault', paths['fault']),), 'extent.shs')
+    assert output.read('/ORIGINAL.BIN') == NESTED
+    assert 'FAILED.BIN' not in {entry.name for entry in output.root()}
+    assert paths['fault'].read_bytes() == failed
+    print('NTFS allocated a new mapping FILE for a full tail and kept the old tree after a list write fault')
+
+
+def check_listed_multiple_extents(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    initial = volume(write_state='clean', create_bitmap='mapped', promote_layout='split',
+                     rename_growth=True, listed_split=True, scattered_runs=True,
+                     listed_full_tail=True, listed_multi_extent=True)
+    source, fault, rename = (art / f'{case}.img' for case in ('source', 'fault', 'rename'))
+    for path in (source, fault, rename):
+        path.write_bytes(initial)
+    name = 'Grow' + 'a' * 235 + '.bin'
+    first_number, last_number = 48, 49
+    first_cluster, last_cluster = (512 + (number - 32) * 2 for number in (first_number, last_number))
+    config = art / 'second-extent.conf'
+    sector = 1 + last_cluster * CLUSTER // SECTOR
+    config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{sector}"\nonce = "on"\n')
+
+    script = art / 'extents.shs'
+    script.write_text('#SHS\necho fresh > 1:/Nested/Grow.dat\n'
+                      'echo blocked > 2:/Nested/Grow.dat\n'
+                      f'ren 3:/Nested/Small.txt {name}\n'
+                      'cp 1:/Nested/Grow.dat 0:/CREATED.BIN\n'
+                      f'cp 3:/Nested/{name} 0:/RENAMED.BIN\n'
+                      'cp 3:/Nested/Small.txt 0:/STALE.BIN\ntouch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/EXTENTS.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    sources = (('source', source), ('fault', f'blkdebug:{config}:{fault}'), ('rename', rename))
+    output = run_shell_fixture(art, bin_dir, boot, sources, 'extents.shs')
+    assert output.read('/CREATED.BIN') == b'fresh\n\r'
+    assert output.read('/RENAMED.BIN') == NESTED
+    assert 'STALE.BIN' not in {entry.name for entry in output.root()}
+    for path, records in ((source, (48, 49)), (rename, (47, 48))):
+        written = path.read_bytes()
+        first_vcn = 3 * WIDE_INDEX_CLUSTERS
+        base = unfix_file(disk_clusters(written, (14,)))
+        bitmap = disk_clusters(written, (342,))
+        for number in records:
+            assert bitmap[number // 8] & (1 << (number % 8))
+            cluster = 512 + (number - 32) * 2
+            extent = unfix_file(disk_clusters(written, (cluster,)))
+            assert struct.unpack_from('<Q', extent, 32)[0] == reference(22)
+            offset, = struct.unpack_from('<H', extent, 20)
+            assert struct.unpack_from('<I', extent, offset)[0] == 0xa0
+            low, high = struct.unpack_from('<QQ', extent, offset + 16)
+            assert low == first_vcn
+            sequence = 49 if number == 47 else 1
+            assert list_record(0xa0, number, 0, low, sequence=sequence, name='$I30') in base
+            pairs, = struct.unpack_from('<H', extent, offset + 32)
+            first_lcn = int.from_bytes(extent[offset + pairs + 2:offset + pairs + 10], 'little')
+            assert first_lcn == WIDE_NEW_CLUSTERS[low - 3 * WIDE_INDEX_CLUSTERS]
+            first_vcn = high + 1
+        assert first_vcn == 7 * WIDE_INDEX_CLUSTERS
+
+    failed = fault.read_bytes()
+    assert disk_clusters(failed, (first_cluster,)).startswith(b'FILE')
+    assert disk_clusters(failed, (last_cluster,)) == disk_clusters(initial, (last_cluster,))
+    for cluster in (14, LISTED_INDEX_CLUSTER, *LISTED_RUN_CLUSTERS):
+        assert disk_clusters(failed, (cluster,)) == disk_clusters(initial, (cluster,))
+
+    reopened = art / 'reopen'
+    reopened.mkdir()
+    script.write_text('#SHS\ncp 1:/Nested/Grow.dat 0:/CREATED.BIN\n'
+                      'cp 2:/Nested/Small.txt 0:/ORIGINAL.BIN\n'
+                      'cp 2:/Nested/Grow.dat 0:/FAILED.BIN\ntouch 0:/DONE.OK\n')
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(reopened, bin_dir, boot, (('source', source), ('fault', fault)), 'extents.shs')
+    assert output.read('/CREATED.BIN') == b'fresh\n\r'
+    assert output.read('/ORIGINAL.BIN') == NESTED
+    assert 'FAILED.BIN' not in {entry.name for entry in output.root()}
+    print('NTFS published two scattered mapping FILEs and retained the old tree when the second write failed')
+
+
+def check_split_list_stream(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    options = dict(write_state='clean', create_bitmap='mapped', promote_layout='split',
+                   rename_growth=True, listed_split=True, scattered_runs=True, listed_full_tail=True)
+    paths = {case: art / f'{case}.img' for case in ('resident', 'nonresident', 'fault')}
+    originals = {case: volume(**options, listed_stream='resident' if case == 'resident' else 'nonresident')
+                 for case in paths}
+    for case, disk in paths.items():
+        disk.write_bytes(originals[case])
+    config = art / 'list-owner.conf'
+    sector = 1 + 14 * CLUSTER // SECTOR
+    config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{sector}"\nonce = "on"\n')
+
+    script = art / 'list.shs'
+    script.write_text('#SHS\necho resident > 1:/Nested/Grow.dat\n'
+                      'echo nonresident > 2:/Nested/Grow.dat\n'
+                      'echo blocked > 3:/Nested/Grow.dat\n'
+                      'cp 1:/Nested/Grow.dat 0:/RES.BIN\n'
+                      'cp 2:/Nested/Grow.dat 0:/NONRES.BIN\n'
+                      'touch 0:/DONE.OK\n')
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/LIST.SHS'] = script
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    sources = ((case, path if case != 'fault' else f'blkdebug:{config}:{path}')
+               for case, path in paths.items())
+    output = run_shell_fixture(art, bin_dir, boot, tuple(sources), 'list.shs')
+    assert output.read('/RES.BIN') == b'resident\n\r'
+    assert output.read('/NONRES.BIN') == b'nonresident\n\r'
+
+    for case, path in paths.items():
+        initial = originals[case]
+        written = path.read_bytes()
+        prior = unfix_file(disk_clusters(initial, (14,)))
+        base = unfix_file(disk_clusters(written, (14,)))
+        offset, = struct.unpack_from('<H', base, 20)
+        offset += struct.unpack_from('<I', base, offset + 4)[0]
+        assert struct.unpack_from('<I', base, offset)[0] == 0x20
+        assert base[offset + 8] == 1
+        old_size = struct.unpack_from('<I' if case == 'resident' else '<Q', prior,
+                                      offset + (16 if case == 'resident' else 48))[0]
+        assert len(prior) - struct.unpack_from('<I', prior, 24)[0] < 40
+        old_stream = disk_clusters(initial, OLD_SPLIT_LIST_CLUSTERS)
+        assert disk_clusters(written, OLD_SPLIT_LIST_CLUSTERS) == old_stream
+        if case == 'resident':
+            start = offset + struct.unpack_from('<H', prior, offset + 20)[0]
+            old_payload = prior[start:start + old_size]
+        else:
+            old_payload = old_stream[:old_size]
+        expected_entry = list_record(0xa0, 48, 0, 4, sequence=1, name='$I30')
+        after_tail = old_payload.index(list_record(0xa0, LISTED_RUN_RECORDS[1], 6, 2, name='$I30')) + 40
+        expected_payload = old_payload[:after_tail] + expected_entry + old_payload[after_tail:]
+        clusters = NEW_SPLIT_LIST_CLUSTERS[:1] if case == 'resident' else NEW_SPLIT_LIST_CLUSTERS
+        assert disk_clusters(written, clusters)[:old_size + 40] == expected_payload
+        bitmap = disk_clusters(written, (340,))
+        for cluster in clusters:
+            assert bitmap[cluster // 8] & (1 << (cluster % 8))
+        for cluster in OLD_SPLIT_LIST_CLUSTERS:
+            old_bit = bitmap[cluster // 8] & (1 << (cluster % 8))
+            assert bool(old_bit) == (case != 'nonresident')
+        if case == 'fault':
+            assert base == prior
+            continue
+        size, = struct.unpack_from('<I', base, offset + 4)
+        assert struct.unpack_from('<QQQ', base, offset + 40) == (len(clusters) * CLUSTER, old_size + 40, old_size + 40)
+        pairs, = struct.unpack_from('<H', base, offset + 32)
+        expected_pairs = struct.pack('<BBh', 0x21, 1, clusters[0])
+        if len(clusters) == 2:
+            expected_pairs += struct.pack('<BBB', 0x11, 1, clusters[1] - clusters[0])
+        expected_pairs += bytes(1)
+        assert base[offset + pairs:offset + pairs + len(expected_pairs)] == expected_pairs
+        prior_filler = offset + struct.unpack_from('<I', prior, offset + 4)[0]
+        end, = struct.unpack_from('<I', base, 24)
+        old_end, = struct.unpack_from('<I', prior, 24)
+        assert base[offset + size:end] == prior[prior_filler:old_end]
+
+    reopened = art / 'reopen'
+    reopened.mkdir()
+    script.write_text('#SHS\ncp 1:/Nested/Grow.dat 0:/CHECK1.BIN\n'
+                      'cp 2:/Nested/Grow.dat 0:/CHECK2.BIN\n'
+                      'cp 3:/Nested/Small.txt 0:/ORIGINAL.BIN\n'
+                      'cp 3:/Nested/Grow.dat 0:/FAILED.BIN\ntouch 0:/DONE.OK\n')
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(reopened, bin_dir, boot, tuple(paths.items()), 'list.shs')
+    assert output.read('/CHECK1.BIN') == b'resident\n\r'
+    assert output.read('/CHECK2.BIN') == b'nonresident\n\r'
+    assert output.read('/ORIGINAL.BIN') == NESTED
+    assert 'FAILED.BIN' not in {entry.name for entry in output.root()}
+    print('NTFS spilled a resident list, replaced a nonresident list, and retained the old list on a publication fault')
+
+
 def check_delete(art, bin_dir):
     art.mkdir(parents=True, exist_ok=True)
     source, fault, resident_map = (art / f'{name}.img' for name in ('delete', 'fault', 'resident'))
@@ -1725,6 +2871,150 @@ def check_stream_delete(art, bin_dir, group):
     print(f'NTFS sparse and named stream deletion verified {", ".join(layouts)}')
 
 
+def check_separator_delete(art, bin_dir, *, inject_fault=False):
+    art.mkdir(parents=True, exist_ok=True)
+    layouts = ('root', 'successor', 'fault' if inject_fault else 'branch')
+    paths = {layout: art / f'{layout}.img' for layout in layouts}
+    originals = {
+        layout: volume(write_state='clean', resize=True, create_bitmap='mapped',
+                       separator_delete_layout=layout)
+        for layout in layouts
+    }
+    for layout, path in paths.items():
+        path.write_bytes(originals[layout])
+    config = art / 'fault.conf'
+    sector = 1 + SEPARATOR_BLOCKS[0] * CLUSTER // SECTOR
+    config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{sector}"\nonce = "on"\n')
+    sources = tuple((layout, f'blkdebug:{config}:{path}' if layout == 'fault' else path)
+                    for layout, path in paths.items())
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    probe = art / 'ntdel.bin'
+    assemble_probe('ntfs-delete-probe.asm', probe, f'-iNTFS_DELETE_SEPARATOR = {2 if inject_fault else 1}')
+    script = art / 'ntdel.shs'
+    left = f'cp "1:/Grow/{PREDECESSOR_NAME}" 0:/LEFT.OK'
+    right = f'cp 2:/Grow/{SUCCESSOR_NAME} 0:/RIGHT.OK'
+    read_branch = f'cp "3:/Grow/{PREDECESSOR_NAME}" 0:/BRANCH.OK'
+    commands = ('run /programs/ntdel.bin', left, right)
+    if not inject_fault:
+        commands += (read_branch,)
+    script.write_text('#SHS\n' + '\n'.join((*commands, 'touch 0:/DONE.OK')) + '\n')
+    manifest.update({'/PROGRAMS/NTDEL.BIN': probe, '/NTDEL.SHS': script})
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, sources, 'ntdel.shs')
+    step, status = struct.unpack('<Bq', output.read('/NTDEL.OK'))
+    assert step == 0, f'separator delete returned {status} at case {step}'
+    assert output.read('/LEFT.OK') == b'left payload'
+    assert output.read('/RIGHT.OK') == b'right payload'
+
+    for layout, path in paths.items():
+        written = path.read_bytes()
+        branch = layout == 'branch'
+        root_span = (SEPARATOR_BLOCKS[0], SEPARATOR_BLOCKS[0] + 1) if branch else (520,)
+        donor_cluster = SEPARATOR_BLOCKS[3 if branch else 1 if layout == 'successor' else 0]
+        donor_span = (donor_cluster, donor_cluster + 1)
+        donor = SUCCESSOR_NAME if layout == 'successor' else PREDECESSOR_NAME
+        parent = unfix_file(disk_clusters(written, root_span))
+        left_child = INDEX // CLUSTER if branch else 0
+        donor_key = index_key(donor, 56 if layout == 'successor' else 54, 36,
+                              len(b'right payload' if layout == 'successor' else b'left payload'))
+        assert index_branch_key(donor_key, left_child) in parent, layout
+        assert SEPARATOR_NAME.encode('utf-16le') not in parent, layout
+        retired = unfix_file(disk_clusters(written, (554,)))
+        dirty = layout == 'fault'
+        assert bool(retired[22] & 1) == dirty, layout
+        mft_map = disk_clusters(written, (342,))
+        assert bool(mft_map[53 // 8] & (1 << (53 % 8))) == dirty, layout
+        assert mft_map[54 // 8] & (1 << (54 % 8)), layout
+        assert mft_map[56 // 8] & (1 << (56 % 8)), layout
+        donor_block = disk_clusters(written, donor_span)
+        assert (donor_key in unfix_file(donor_block)) == dirty, layout
+        if dirty:
+            assert donor_block == disk_clusters(originals[layout], donor_span)
+        for cluster in (43, 73):
+            volume_info = unfix_file(disk_clusters(written, (cluster,)))
+            assert struct.unpack_from('<H', volume_info, 90)[0] == dirty, layout
+    if inject_fault:
+        recovery = art / 'reopen'
+        recovery.mkdir(exist_ok=True)
+        script.write_text(f'#SHS\n{read_branch.replace("3:/", "1:/")}\ntouch 0:/DONE.OK\n')
+        boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+        output = run_shell_fixture(recovery, bin_dir, boot, (('fault', paths['fault']),), 'ntdel.shs')
+    assert output.read('/BRANCH.OK') == b'left payload'
+    print(f'NTFS separator deletion verified {", ".join(layouts)}')
+
+
+def check_prune_subtree(art, bin_dir, *, inject_fault=False):
+    art.mkdir(parents=True, exist_ok=True)
+    layouts = ('prune-root', 'prune-branch', 'prune-fault' if inject_fault else 'prune-right')
+    sources = []
+    for layout in layouts:
+        disk = art / f'{layout}.img'
+        disk.write_bytes(volume(write_state='clean', resize=True, create_bitmap='mapped',
+                                separator_delete_layout=layout))
+        source = disk
+        if layout == 'prune-fault':
+            # Fail the MFT bitmap publication after the external parent reached the disk.
+            config = art / 'fault.conf'
+            sector = 1 + 520 * CLUSTER // SECTOR
+            config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{sector}"\nonce = "on"\n')
+            source = f'blkdebug:{config}:{disk}'
+        sources.append((layout, source))
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    probe = art / 'ntdel.bin'
+    assemble_probe('ntfs-delete-probe.asm', probe, f'-iNTFS_PRUNE_SUBTREE = {2 if inject_fault else 1}')
+    script = art / 'ntdel.shs'
+    read_left = '' if inject_fault else 'cp 3:/Grow/Low.bin 0:/LEFT.OK\n'
+    script.write_text(f'#SHS\nrun /programs/ntdel.bin\n{read_left}touch 0:/DONE.OK\n')
+    manifest.update({'/PROGRAMS/NTDEL.BIN': probe, '/NTDEL.SHS': script})
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    output = run_shell_fixture(art, bin_dir, boot, tuple(sources), 'ntdel.shs')
+    step, status = struct.unpack('<Bq', output.read('/NTDEL.OK'))
+    assert step == 0, f'pruning returned {status} at case {step}'
+    if not inject_fault:
+        assert output.read('/LEFT.OK') == b'lower payload'
+
+    for layout in layouts:
+        written = (art / f'{layout}.img').read_bytes()
+        dirty = layout == 'prune-fault'
+        base = unfix_file(disk_clusters(written, (520,)))
+        expected = {'prune-root': 2, 'prune-branch': 21, 'prune-right': 43, 'prune-fault': 31}[layout]
+        attr, = struct.unpack_from('<H', base, 20)
+        attrs = {}
+        while True:
+            kind, = struct.unpack_from('<I', base, attr)
+            if kind == 0xffffffff:
+                break
+            length, = struct.unpack_from('<I', base, attr + 4)
+            attrs[kind] = base[attr:attr+length]
+            attr += length
+        attr = attrs[0xb0]
+        value, = struct.unpack_from('<H', attr, 20)
+        assert attr[value] == expected, (layout, attr[value], expected)
+        if layout == 'prune-root':
+            root = attrs[0x90]
+            value, = struct.unpack_from('<H', root, 20)
+            parent = root[value+16:]
+            child = 2
+        else:
+            cluster = SEPARATOR_BLOCKS[0]
+            parent = unfix_file(disk_clusters(written, (cluster, cluster+1)))[24:]
+            child = 2 if layout == 'prune-right' else 4
+        first, used = struct.unpack_from('<II', parent)
+        assert parent[first:used] == index_node([], allocated=True, child_vcn=child), layout
+        retired = unfix_file(disk_clusters(written, (554,)))
+        assert bool(retired[22] & 1) == dirty, layout
+        mft_map = disk_clusters(written, (342,))
+        assert bool(mft_map[53 // 8] & (1 << (53 % 8))) == dirty, layout
+        for cluster in (43, 73):
+            volume_info = unfix_file(disk_clusters(written, (cluster,)))
+            assert struct.unpack_from('<H', volume_info, 90)[0] == dirty, layout
+    print(f'NTFS empty subtree pruning verified {", ".join(layouts)}')
+
+
 def check_info(art, bin_dir):
     art.mkdir(parents=True, exist_ok=True)
     source, invalid = (art / f'{name}.img' for name in ('info', 'invalid'))
@@ -1881,10 +3171,14 @@ def check_index_insert(art, bin_dir):
 
 
 def check_index_promotion(art, bin_dir, *, split=False, recycled_slots=0, raise_root=False,
-                          retry_height=False, external_path=False, cascade=False):
+                          retry_height=False, external_path=False, cascade=False, listed_split=False,
+                          scattered_runs=False, listed_bitmap_head=False):
     art.mkdir(parents=True, exist_ok=True)
     source, fault, full = (art / f'{name}.img' for name in ('source', 'fault', 'full'))
-    args = dict(write_state='clean', create_bitmap='mapped', recycled_slots=recycled_slots)
+    args = dict(write_state='clean', create_bitmap='mapped', recycled_slots=recycled_slots,
+                listed_split=listed_split, scattered_runs=scattered_runs,
+                listed_bitmap_head=listed_bitmap_head)
+    parent_location = (LISTED_INDEX_CLUSTER if listed_split else 14,)
     layout = 'split-raise' if raise_root else 'split' if split else 'normal'
     if retry_height:
         layout += '-retry'
@@ -1945,8 +3239,8 @@ def check_index_promotion(art, bin_dir, *, split=False, recycled_slots=0, raise_
     assert output.read('/INNER.BIN') == b'follow-up\n\r'
     assert full.read_bytes() == full_original
 
-    def directory_attrs(disk):
-        record = unfix_file(disk_clusters(disk, (14,)))
+    def directory_attrs(disk, location=parent_location):
+        record = unfix_file(disk_clusters(disk, location))
         offset, = struct.unpack_from('<H', record, 20)
         attrs = {}
         while True:
@@ -1980,6 +3274,8 @@ def check_index_promotion(art, bin_dir, *, split=False, recycled_slots=0, raise_
         raise AssertionError('missing index terminator')
 
     written = source.read_bytes()
+    if listed_split:
+        assert disk_clusters(written, (14,)) == disk_clusters(original, (14,))
     attrs = directory_attrs(written)
     old_attrs = directory_attrs(original)
     assert attrs[0x100] == old_attrs[0x100]
@@ -1989,8 +3285,14 @@ def check_index_promotion(art, bin_dir, *, split=False, recycled_slots=0, raise_
     expected_bitmap = b'\xf8\x07' + bytes(6) if external_path else bytes((occupied,)) + bytes(7)
     if cascade:
         expected_bitmap = ((1 << 28) - 8).to_bytes(8, 'little')
-    assert resident_value(attrs[0xb0]) == expected_bitmap
-    mapping = attrs[0xa0]
+    bitmap_attrs = directory_attrs(written, (LISTED_RUN_CLUSTERS[0],)) if listed_bitmap_head else attrs
+    assert resident_value(bitmap_attrs[0xb0]) == expected_bitmap
+    if scattered_runs:
+        maps = [directory_attrs(written, (cluster,))[0xa0] for cluster in LISTED_RUN_CLUSTERS]
+        if recycled_slots:
+            assert disk_clusters(written, LISTED_RUN_CLUSTERS) == disk_clusters(original, LISTED_RUN_CLUSTERS)
+    else:
+        maps = [attrs[0xa0]]
     if cascade:
         all_clusters = CASCADE_OLD_CLUSTERS + added
     elif external_path:
@@ -2001,20 +3303,21 @@ def check_index_promotion(art, bin_dir, *, split=False, recycled_slots=0, raise_
         all_clusters = PROMOTION_CLUSTERS + SPLIT_CLUSTERS[:4] + SPLIT_SIBLING + SPLIT_CLUSTERS[4:]
     else:
         all_clusters = PROMOTION_CLUSTERS + SPLIT_CLUSTERS if split else PROMOTION_CLUSTERS
-    assert struct.unpack_from('<QQQ', mapping, 40) == (CLUSTER * len(all_clusters),) * 3
-    pos, = struct.unpack_from('<H', mapping, 32)
-    lcn = 0
+    assert struct.unpack_from('<QQQ', maps[0], 40) == (CLUSTER * len(all_clusters),) * 3
     mapped = []
-    while mapping[pos]:
-        lengths = mapping[pos]
-        count_bytes, delta_bytes = lengths & 15, lengths >> 4
-        pos += 1
-        count = int.from_bytes(mapping[pos:pos + count_bytes], 'little')
-        assert count > 0
-        pos += count_bytes
-        lcn += int.from_bytes(mapping[pos:pos + delta_bytes], 'little', signed=True)
-        pos += delta_bytes
-        mapped.extend(range(lcn, lcn + count))
+    for mapping in maps:
+        pos, = struct.unpack_from('<H', mapping, 32)
+        lcn = 0
+        while mapping[pos]:
+            lengths = mapping[pos]
+            count_bytes, delta_bytes = lengths & 15, lengths >> 4
+            pos += 1
+            count = int.from_bytes(mapping[pos:pos + count_bytes], 'little')
+            assert count > 0
+            pos += count_bytes
+            lcn += int.from_bytes(mapping[pos:pos + delta_bytes], 'little', signed=True)
+            pos += delta_bytes
+            mapped.extend(range(lcn, lcn + count))
     assert tuple(mapped) == all_clusters
     if cascade:
         def read_tree(disk, root_node, stream):
@@ -2105,6 +3408,9 @@ def check_index_promotion(art, bin_dir, *, split=False, recycled_slots=0, raise_
 
     failed = fault.read_bytes()
     assert disk_clusters(failed, (14,)) == disk_clusters(original, (14,))
+    assert disk_clusters(failed, parent_location) == disk_clusters(original, parent_location)
+    if scattered_runs:
+        assert disk_clusters(failed, LISTED_RUN_CLUSTERS) == disk_clusters(original, LISTED_RUN_CLUSTERS)
     assert disk_clusters(failed, added[:fault_position]) != disk_clusters(original, added[:fault_position])
     assert disk_clusters(failed, added[fault_position:]) == disk_clusters(original, added[fault_position:])
     if cascade:
@@ -2149,6 +3455,10 @@ def check_deletion(art, bin_dir):
         check_empty_index_delete(art / f'delete-empty-index-{group}', bin_dir, group)
     for group in range(1, 3):
         check_stream_delete(art / f'delete-streams-{group}', bin_dir, group)
+    check_separator_delete(art / 'separator', bin_dir)
+    check_separator_delete(art / 'separator-fault', bin_dir, inject_fault=True)
+    check_prune_subtree(art / 'prune', bin_dir)
+    check_prune_subtree(art / 'prune-fault', bin_dir, inject_fault=True)
 
 
 if __name__ == '__main__':
@@ -2157,10 +3467,29 @@ if __name__ == '__main__':
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument('--write-only', action='store_true')
+    scope.add_argument('--copy-only', action='store_true', help='run the NTFS Shell copy regression')
+    scope.add_argument('--rename-only', action='store_true', help='run the NTFS same-volume rename regression')
     scope.add_argument('--delete-only', action='store_true', help='run the NTFS deletion regression')
     args = parser.parse_args()
 
     def run(art):
+        if args.copy_only:
+            check_shell_copy(art / 'shell-copy', args.bin_dir.resolve())
+            check_cross_copy(art / 'cross-copy', args.bin_dir.resolve())
+            return
+        if args.rename_only:
+            check_rename(art / 'rename', args.bin_dir.resolve())
+            check_rename_growth(art / 'rename-growth', args.bin_dir.resolve())
+            check_rename_listed_split(art / 'rename-listed', args.bin_dir.resolve())
+            check_separate_index_bitmap(art / 'rename-separated-bitmap', args.bin_dir.resolve())
+            check_listed_new_extent(art / 'index-new-extent', args.bin_dir.resolve())
+            check_listed_multiple_extents(art / 'index-new-extents', args.bin_dir.resolve())
+            check_split_list_stream(art / 'index-list-stream', args.bin_dir.resolve())
+            check_rename_separator(art / 'rename-separator', args.bin_dir.resolve())
+            check_rename_separator_growth(art / 'rename-separator-growth', args.bin_dir.resolve())
+            check_move_replace(art / 'move-replace', args.bin_dir.resolve())
+            check_move_replace_fault(art / 'move-fault', args.bin_dir.resolve())
+            return
         if args.delete_only:
             check_deletion(art, args.bin_dir.resolve())
             return
@@ -2182,11 +3511,32 @@ if __name__ == '__main__':
         check_multi_name(art / 'multi-name', args.bin_dir.resolve())
         check_create(art / 'create', args.bin_dir.resolve())
         check_replace(art / 'replace', args.bin_dir.resolve())
+        check_shell_copy(art / 'shell-copy', args.bin_dir.resolve())
+        check_cross_copy(art / 'cross-copy', args.bin_dir.resolve())
+        check_rename(art / 'rename', args.bin_dir.resolve())
+        check_rename_growth(art / 'rename-growth', args.bin_dir.resolve())
+        check_rename_listed_split(art / 'rename-listed', args.bin_dir.resolve())
+        check_separate_index_bitmap(art / 'rename-separated-bitmap', args.bin_dir.resolve())
+        check_listed_new_extent(art / 'index-new-extent', args.bin_dir.resolve())
+        check_listed_multiple_extents(art / 'index-new-extents', args.bin_dir.resolve())
+        check_split_list_stream(art / 'index-list-stream', args.bin_dir.resolve())
+        check_rename_separator(art / 'rename-separator', args.bin_dir.resolve())
+        check_rename_separator_growth(art / 'rename-separator-growth', args.bin_dir.resolve())
+        check_move_replace(art / 'move-replace', args.bin_dir.resolve())
+        check_move_replace_fault(art / 'move-fault', args.bin_dir.resolve())
         check_deletion(art, args.bin_dir.resolve())
         check_info(art / 'info', args.bin_dir.resolve())
         check_index_insert(art / 'index-insert', args.bin_dir.resolve())
         check_index_promotion(art / 'index-promotion', args.bin_dir.resolve())
         check_index_promotion(art / 'index-split', args.bin_dir.resolve(), split=True)
+        check_index_promotion(art / 'index-listed-split', args.bin_dir.resolve(), split=True, listed_split=True)
+        check_index_promotion(art / 'index-scattered-split', args.bin_dir.resolve(), split=True,
+                              recycled_slots=2, listed_split=True, scattered_runs=True)
+        check_index_promotion(art / 'index-scattered-grow', args.bin_dir.resolve(), split=True,
+                              listed_split=True, scattered_runs=True)
+        check_index_promotion(art / 'index-separated-bitmap', args.bin_dir.resolve(), split=True,
+                              listed_split=True, scattered_runs=True, listed_bitmap_head=True)
+        check_listed_growth_publication(art / 'index-listed-publication', args.bin_dir.resolve())
         for recycled_slots in (1, 2):
             check_index_promotion(art / f'index-reuse-{recycled_slots}', args.bin_dir.resolve(),
                                   split=True, recycled_slots=recycled_slots)

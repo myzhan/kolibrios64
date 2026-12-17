@@ -154,11 +154,18 @@ ata_delay:
         in      al, dx
         ret
 
+; FLUSH CACHE may take longer than other ATA commands.
+ata_wait_flush:
+        xor     ecx,ecx
+        ata_poll_begin 30, 200000
+        jmp     ata_wait.poll
+
 ; AH is the expected DRQ bit (8 for data, zero for command completion).
 ata_wait:
-        mov     dx, [ata_control]
-        mov     ecx, 200000
+        mov     ch,ah
+        ata_poll_begin 5, 200000
 .poll:
+        mov     dx,[ata_control]
         in      al, dx
         cmp     al, 0xff
         je      .bad
@@ -169,11 +176,10 @@ ata_wait:
         test    al, 0x21                ; ERR or device fault
         jnz     .bad
         and     al, 8
-        cmp     al, ah
+        cmp     al,ch
         je      .ok
 .busy:
-        pause
-        loop    .poll
+        ata_poll_continue .poll
 .bad:
         mov     eax, BLK_EIO
         ret
@@ -250,14 +256,23 @@ ata_transfer:
         cmp     rax, [ata_capacity]
         ja      .range
         cmp     word [ata_dma_port],0
-        je      .sector
+        je      .batch
         call    ata_dma_transfer
         test    eax,eax
         jnz     .out
         jmp     .flush
-.sector:
-        mov     rbx, r12
-        mov     esi,1
+; Match hd_drv.inc ide_read_write: preselect the task file once per
+; batch. LBA28 encodes 256 as zero, EXT writes both count bytes.
+.batch:
+        mov     ebp,256
+        cmp     byte [ata_lba48],0
+        je      .limit
+        mov     ebp,0x8000
+.limit:
+        cmp     r14,rbp
+        cmovb   ebp,r14d
+        mov     rbx,r12
+        mov     esi,ebp
         call    ata_set_taskfile
         test    eax,eax
         jnz     .out
@@ -271,9 +286,12 @@ ata_transfer:
         add     al, 4                   ; READ/WRITE SECTORS EXT
 .command:
         out     dx, al
+.sector:
+        ; READ/WRITE SECTORS asserts DRQ separately for each sector.
         call    ata_delay
-        mov     ah, 8
-        call    ata_wait
+        mov     ch,8
+        ata_media_poll 5, 200000
+        call    ata_wait.poll
         test    eax, eax
         jnz     .out
         mov     dx, [ata_io]
@@ -282,20 +300,25 @@ ata_transfer:
         jz      .input
         mov     rsi, r13
         rep outsw
-        jmp     .complete
+        jmp     .advance
 .input:
         mov     rdi, r13
         rep insw
-.complete:
+.advance:
+        add     r13, BLK_SECTOR_SIZE
+        inc     r12
+        dec     r14
+        dec     ebp
+        jnz     .sector
+        ; Do not publish success or issue another command until the
+        ; last sector has completed, including any delayed write error.
         call    ata_delay
         xor     ah, ah
         call    ata_wait
         test    eax, eax
         jnz     .out
-        add     r13, 512
-        inc     r12
-        dec     r14
-        jnz     .sector
+        test    r14,r14
+        jnz     .batch
 .flush:
         test    r15d, r15d
         jz      .out
@@ -306,8 +329,7 @@ ata_transfer:
         mov     al, 0xe7                ; FLUSH CACHE covers the entire device
         out     dx, al
         call    ata_delay
-        xor     ah, ah
-        call    ata_wait
+        call    ata_wait_flush
         jmp     .out
 .range:
         mov     eax, BLK_EOVERFLOW
@@ -373,9 +395,9 @@ ata_set_taskfile:
 ; ERR reports the last command until another command is written. Do not
 ; block a fresh command on that stale status when the task-file is idle.
 ata_wait_idle:
-        mov     dx,[ata_control]
-        mov     ecx,200000
+        ata_poll_begin 5, 200000
 .poll:
+        mov     dx,[ata_control]
         in      al,dx
         cmp     al,0xff
         je      .error
@@ -384,8 +406,7 @@ ata_wait_idle:
         test    al,0x40
         jnz     .ready
 .pending:
-        pause
-        loop    .poll
+        ata_poll_continue .poll
 .error:
         mov     eax,BLK_EIO
         ret

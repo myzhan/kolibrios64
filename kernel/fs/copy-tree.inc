@@ -22,15 +22,97 @@ TREE_RECORD_SIZE = FS_STAGED_SIZE + 8
 TREE_COPY = 0
 TREE_MOVE = 1
 TREE_REMOVE = 2
+FS_MOVE_REPLACE_FAT = 1
+FS_MOVE_REPLACE_NTFS = 2
 
-; RCX = source path, RDX = destination path, R8D = destination volume.
+; Validate the FAT32 source resolved by fs_stat. R14 points at the caller's
+; source descriptor. Leave its pin in place until publication succeeds.
+fs_stream_move_check:
+        fs_enter
+        mov     eax,FS_EPERM
+        cmp     byte [blk_readonly],0
+        jne     .out
+        cmp     byte [fs_write_failed],0
+        jne     .out
+        mov     eax,FS_EINVAL
+        cmp     qword [r14+FS_FD_IN_USE],1
+        jne     .out
+        cmp     qword [r14+FS_FD_IS_DIR],0
+        jne     .out
+        mov     r10d,[fs_active_volume]
+        cmp     [r14+FS_FD_VOLUME],r10
+        jne     .out
+        mov     rcx,[fs_entry_lba]
+        cmp     [r14+FS_FD_ENTRY_LBA],rcx
+        jne     .out
+        mov     rcx,[fs_entry_offset]
+        cmp     [r14+FS_FD_ENTRY_OFFSET],rcx
+        jne     .out
+        mov     edx,[fs_ent_buf+28]
+        cmp     [r14+FS_FD_SIZE_OFF],rdx
+        jne     .out
+        cmp     [r14+FS_FD_POS],rdx
+        jne     .out
+        call    fs_tree_root_cluster
+        cmp     [r14+FS_FD_CLUSTER],r9
+        jne     .out
+        mov     rax,[fs_entry_lba]
+        movzx   r8d,byte [fs_ent_buf+11]
+        mov     rdx,r14
+        call    fs_check_entry_except_fd
+        test    eax,eax
+        jnz     .out
+        call    fs_tree_save_source
+        mov     rcx,[r14+FS_FD_CLUSTER]
+        mov     rdx,[r14+FS_FD_SIZE_OFF]
+        call    fs_validate_copy_chain
+.out:
+        fs_leave
+        ret
+
+; A published destination is never rolled back. Report partial completion
+; separately if the destination cannot be flushed or source retirement fails.
+fs_stream_move_finish:
+        fs_enter
+        mov     rbx,[r14+FS_FD_CLUSTER]
+        mov     qword [r14+FS_FD_IN_USE],0
+        call    blk_can_flush
+        test    eax,eax
+        jz      .detach
+        call    blk_flush
+        test    eax,eax
+        jnz     .partial
+.detach:
+        mov     eax,r15d
+        call    fs_select_volume
+        call    fs_tree_detach_source
+        test    eax,eax
+        jnz     .partial
+        mov     rcx,rbx
+        call    fs_release_chain
+        test    eax,eax
+        jz      .out
+.partial:
+        mov     eax,1
+.out:
+        fs_leave
+        ret
+
+; RCX = source path, RDX = destination path, R8D = destination volume,
+; R9D = zero to create only on FAT32, or FS_MOVE_REPLACE_* to select
+; the destination writer. The move can detach a FAT32 entry or an NTFS file.
 ; Publish a complete copy before detaching the source name.
 fs_move_between_volumes:
         fs_enter
+        mov     [rsp+32],r9d
         mov     r12, rcx
         mov     r13, rdx
         mov     r14d, r8d
         mov     r15d, [fs_active_volume]
+        mov     eax,[fs_ntfs_active]
+        mov     [rsp+36],eax
+        test    eax,eax
+        jne     .check_ntfs_source
         call    fs_write_find
         test    eax, eax
         jnz     .out
@@ -42,21 +124,63 @@ fs_move_between_volumes:
         call    fs_tree_save_source
         test    byte [fs_ent_buf + 11], FS_ATTR_DIRECTORY
         jnz     .directory
+.copy:
         mov     rcx, r12
         mov     rdx, r13
         mov     r8d, r14d
+        cmp     dword [rsp+32],FS_MOVE_REPLACE_NTFS
+        je      .replace_ntfs
+        cmp     dword [rsp+32],0
+        jne     .replace
         call    fs_copy_path
+        jmp     .copied
+.replace:
+        call    fs_copy_replace
+        jmp     .copied
+.replace_ntfs:
+        call    fs_ntfs_copy_replace
+.copied:
         test    eax, eax
         jnz     .out
+        cmp     dword [rsp+36],0
+        je      .detach
+        cmp     dword [rsp+32],FS_MOVE_REPLACE_FAT
+        jne     .detach
+        call    blk_can_flush
+        test    eax,eax
+        jz      .detach
+        call    blk_flush
+        test    eax,eax
+        jnz     .out
+.detach:
         mov     eax, r15d
         call    fs_select_volume
+        cmp     dword [rsp+36],0
+        jne     .detach_ntfs_source
         call    fs_tree_detach_source
         test    eax, eax
         jnz     .out
         mov     rcx, rbx
         call    fs_release_chain
         jmp     .out
+.check_ntfs_source:
+        mov     eax,FS_EPERM          ; preserve the legacy FAT32-only operation
+        cmp     dword [rsp+32],0
+        je      .out
+        cmp     r14d,r15d
+        je      .unsupported
+        call    fs_ntfs_check_move_source
+        test    eax,eax
+        jnz     .out
+        jmp     .copy
+.detach_ntfs_source:
+        mov     rcx,r12
+        xor     edx,edx
+        call    fs_ntfs_delete
+        jmp     .out
 .directory:
+        cmp     dword [rsp+32],FS_MOVE_REPLACE_NTFS
+        je      .unsupported
         cmp     ebx, 2
         jb      .bad
         cmp     rbx, [fs_root_cluster]
@@ -65,6 +189,9 @@ fs_move_between_volumes:
         mov     edx, r14d
         mov     r8d, TREE_MOVE
         call    fs_copy_directory
+        jmp     .out
+.unsupported:
+        mov     eax,FS_ENOTSUP
         jmp     .out
 .bad:
         mov     eax, FS_EIO
@@ -215,6 +342,10 @@ fs_copy_directory:
         test    eax, eax
         jnz     .out
 .root:
+        cmp     byte [fs_job_running],0
+        je      .parent_ready
+        mov     [fs_job_parent],r15
+.parent_ready:
         xor     eax, eax
         cmp     r15, [fs_root_cluster]
         cmove   r15, rax
@@ -225,21 +356,20 @@ fs_copy_directory:
         test    eax, eax
         jnz     .discard
         mov     r14, rdx                ; new directory's first cluster
+        cmp     byte [fs_job_running],0
+        je      .walk
+        mov     [fs_job_root],rdx
+        call    fs_job_suspend
+        jmp     .out
+.walk:
         call    fs_tree_walk
         test    eax, eax
         jnz     .discard
         mov     eax, [fs_tree_target]
         call    fs_select_volume
-        call    fs_choose_entry
-        test    eax, eax
-        jnz     .discard
-        call    fs_prepare_entry
-        lea     rcx, [rsp + 32]
-        call    fs_copy_entry_metadata
-        mov     [fs_write_entry + 26], r14w
-        shr     r14d, 16
-        mov     [fs_write_entry + 20], r14w
-        call    fs_commit_entry
+        lea     rcx,[rsp+32]
+        mov     rdx,r14
+        call    fs_tree_publish
         test    eax, eax
         jnz     .discard
         cmp     byte [fs_tree_mode], TREE_MOVE
@@ -278,9 +408,21 @@ fs_copy_directory:
 fs_tree_walk:
         fs_enter
 .entry:
+        xor     eax,eax
         mov     rbp, [fs_tree_frames]
         test    rbp, rbp
         jz      .out
+        cmp     byte [fs_job_running],0
+        je      .slot
+        cmp     dword [fs_job_budget],0
+        jg      .budget
+        mov     eax,1
+        jmp     .out
+.budget:
+        cmp     qword [fs_job_remaining],0
+        jne     .job_cluster
+        dec     dword [fs_job_budget]
+.slot:
         mov     rcx, rbp
         call    fs_tree_next_slot
         test    eax, eax
@@ -329,6 +471,12 @@ fs_tree_walk:
         xor     edx, edx
         test    r13, r13
         jz      .update
+        cmp     byte [fs_tree_mode],TREE_REMOVE
+        jne     .log_file
+        cmp     byte [fs_job_running],0
+        je      .log_file
+        add     [fs_job_bytes],r13
+.log_file:
         mov     rcx, rbx
         call    fs_tree_log_chain
         test    eax, eax
@@ -336,6 +484,32 @@ fs_tree_walk:
         cmp     byte [fs_tree_mode], TREE_REMOVE
         je      .entry
         mov     r14, rdx
+        cmp     byte [fs_job_running],0
+        je      .whole_file
+        mov     [fs_job_entry],r12
+        mov     [fs_job_record],r14
+        mov     [fs_job_cluster],rbx
+        mov     [fs_job_remaining],r13
+        jmp     .entry
+.job_cluster:
+        ; Keep the current slot in its traversal frame until all clusters
+        ; have been appended. The source chain was validated at file entry.
+        mov     eax,[fs_tree_source]
+        call    fs_select_volume
+        mov     rbx,[fs_job_cluster]
+        mov     rcx,rbx
+        call    fs_fat_entry
+        test    eax,eax
+        jnz     .out
+        mov     [fs_job_cluster],rdx
+        mov     r13,[fs_spc]
+        sub     [fs_job_budget],r13d
+        shl     r13,FS_SECTOR_SHIFT
+        cmp     r13,[fs_job_remaining]
+        cmova   r13,[fs_job_remaining]
+        mov     r12,[fs_job_entry]
+        mov     r14,[fs_job_record]
+.whole_file:
         mov     eax, [fs_tree_target]
         call    fs_select_volume
         mov     rcx, r14
@@ -345,6 +519,12 @@ fs_tree_walk:
         call    fs_copy_chain_data
         test    eax, eax
         jnz     .out
+        cmp     byte [fs_job_running],0
+        je      .copied
+        add     [fs_job_bytes],r13
+        sub     [fs_job_remaining],r13
+        jnz     .entry
+.copied:
         mov     rdx, [r14 + fs_staged_head]
         jmp     .update
 .subdir:
@@ -741,6 +921,8 @@ fs_tree_cleanup:
         fs_enter
         mov     r12d, ecx
         xor     r14d, r14d
+        test    ecx,ecx
+        jz      .frame
         mov     eax, [fs_tree_target]
         xor     r15d, r15d              ; record's destination head
         cmp     ecx, 2

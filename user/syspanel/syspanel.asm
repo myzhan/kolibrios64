@@ -68,7 +68,7 @@ start:
         cld
         mov     dword [selection], -1
         lea     rbx, [system_view]
-        mov     dword [panel_width],640
+        mov     dword [panel_width],700
         mov     dword [cell_width],CELL
         mov     dword [cell_height],CELL
         mov     dword [columns],8
@@ -101,7 +101,15 @@ start:
         sete    [have_icons]
         lea     rax, [games_view]
         cmp     rax, [panel_desc]
-        jne     .paint
+        je      .games_setup
+        mov     edi,SYSTEM_WINDOW_PLACE
+        mov     esi,700 or (CLIENT_H shl 16)
+        mov     edx,162 or (200 shl 16)
+        xor     r10d,r10d
+        mov     eax,SYS_SYSTEM
+        syscall
+        jmp     .paint
+.games_setup:
         call    load_game_catalog
         test    eax,eax
         jnz     .caption
@@ -304,7 +312,10 @@ start:
         lea     rax, [not_installed]
         jmp     .show_status
 .launch_failed:
-        lea     rax, [launch_failed]
+        cmp     rax,-2                    ; APP_ENOMEM
+        lea     rax,[launch_failed]
+        lea     rcx,[no_capacity]
+        cmove   rax,rcx
 .show_status:
         mov     [status], rax
         jmp     .paint
@@ -431,7 +442,7 @@ paint:
 .present:
         cmp     dword [panel_width],CLIENT_W
         je      present_canvas
-        ; Preserve the original System Panel's compact 640-pixel surface.
+        ; Preserve the original System Panel's 700-pixel surface.
         lea     rsi, [frame]
         mov     rdi, rsi
         mov     ebx, CLIENT_H
@@ -549,6 +560,7 @@ draw_label:
 
 icons_path    db '/SYSTEM/PANELICO.RAW', 0
 not_installed db 'This tool has not been ported yet.', 0
+no_capacity   db 'Not enough memory or no free process slot.', 0
 launch_failed db 'Could not start this tool.', 0
 classic_font  file '../../kernel/desktop/assets/classic-font.raw'
 namespace games
@@ -562,7 +574,7 @@ align 8
 system_view:
         dq catalog, sections, heading
         dd CATALOG_COUNT, SECTION_COUNT, VIEW_HEIGHT*VIEW_HEIGHT/(CONTENT_BOTTOM - VIEW_TOP)
-        dd CONTENT_BOTTOM - VIEW_BOTTOM, 612, 232
+        dd CONTENT_BOTTOM - VIEW_BOTTOM, 672, 262
         dq icons_path, TILE_BYTES
 games_view:
         dq games.catalog, games.sections, games.heading

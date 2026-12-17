@@ -274,8 +274,13 @@ video_gop_cycle_viewport:
         mov     eax, GOP_VIEW_FIT
 .apply:
         mov     [video_gop_viewport], al
+        jmp     video_request_full_redraw
+
+; Force the next presentation to rewrite the complete output, even if
+; the logical pixels match the previous canvas.
+video_request_full_redraw:
         mov     byte [video_gop_seeded], 0
-        mov     byte [app_window_dirty], 1 ; choose the appropriate stock artwork
+        mov     byte [app_window_dirty], 1
         mov     byte [video_gpu_dirty], 1
         mov     qword [video_gop_next_frame], 0
         ret

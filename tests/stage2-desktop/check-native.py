@@ -24,6 +24,30 @@ def allocated(volume):
             if volume.fat_entry(cluster)}
 
 
+def check_new_chains(volume, original_clusters):
+    # Account for every newly allocated chain, including any growth
+    # of an existing directory. Cancelled jobs must leave none behind.
+    unowned = allocated(volume) - original_clusters
+    pending = ['/']
+    seen = set()
+    while pending:
+        folder = pending.pop()
+        head = volume.root_cluster if folder == '/' else volume.resolve(folder).cluster
+        if head in seen:
+            raise ValueError('directory cycle or shared directory after staged copy')
+        seen.add(head)
+        unowned.difference_update(volume.cluster_chain(head))
+        for entry in volume.readdir(folder):
+            if entry.name in ('.', '..'):
+                continue
+            if entry.is_dir:
+                pending.append(folder.rstrip('/') + '/' + entry.name)
+            else:
+                unowned.difference_update(volume.cluster_chain(entry.cluster))
+    if unowned:
+        raise ValueError(f'filesystem operation leaked {len(unowned)} clusters')
+
+
 def check_mirrors(volume):
     size = volume.spf * volume.bps
     mirrors = [volume.data[start:start + size] for start in
@@ -264,6 +288,7 @@ def check_library_ptes(art):
 
 def check_native(art, disk, near_full=False, long_names=False, rename_fault=False,
                  directory_move=False, directory_copy=False, smp_parallel=False, library_sharing=False):
+    original_clusters = allocated(Fat32(disk.read_bytes())) if directory_copy else set()
     before = Fat32(disk.read_bytes()) if near_full or (rename_fault and not directory_move) else None
     serial = art / 'serial.log'
     deadline = time.monotonic() + 30
@@ -279,7 +304,8 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
         time.sleep(delay)
 
     x, y = 517, 387
-    for target_x, target_y in [(34, 25), (34, 25)]:
+    files_clicks = runpy.run_path(str(Path(__file__).with_name('check-runtime.py')))['FILES_CLICKS']
+    for target_x, target_y in files_clicks:
         while (x, y) != (target_x, target_y):
             dx = min(127, max(-127, target_x - x))
             dy = min(127, max(-127, target_y - y))
@@ -428,6 +454,8 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
         source, target = '/K64~0001', '/K64~0002'
         for parent in (source, target):
             child = parent + '/K64~0001'
+            if volume.read(child + '/LARGE.BIN') != b'Z' * 98317 or volume.read(parent + '/CHANGED.TXT') != b'DATA':
+                raise ValueError('resumed directory copy lost a block, tail or intervening update')
             if volume.read(child + '/K64~0001.TXT') != b'DATA':
                 raise ValueError('directory copy lost the nested file')
             if volume.read(parent + '/ZERO.TXT') or volume.readdir(parent + '/EMPTY'):
@@ -439,6 +467,7 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
         for suffix in ('', '/EMPTY', '/K64~0001', '/K64~0001/K64~0001.TXT'):
             if volume.resolve(source + suffix).cluster == volume.resolve(target + suffix).cluster:
                 raise ValueError('directory copy shares data clusters with the source')
+        check_new_chains(volume, original_clusters)
         check_copied_root_metadata(volume)
         check_mirrors(volume)
         print('PASS: recursive copy preserves metadata, long names, empty entries and independent chains')
@@ -516,12 +545,14 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
         print('PASS: a file larger than the remaining free space can be renamed twice')
         print('PASS: an incomplete directory copy is hidden and its detached chains are freed')
     else:
-        print('PASS: checked spawn, process and thread capacity, reaping, NX faults, preemption, x87/SSE, IPC, private and shared futexes, shared pages and read-only multi-page regions, pipes, native libraries, clipboard and system snapshot validation')
-        print('PASS: K64LIB02 named exports, relocations, private data, slot reuse and W^X')
+        print('PASS: checked spawn, process and thread capacity, reaping, sparse block relocation and zero-fill, NX faults, preemption, x87/SSE, IPC, private and shared futexes, shared pages and read-only multi-page regions, pipes, native libraries, clipboard and system snapshot validation')
+        print('PASS: K64LIB02 named exports, relocations, 64 KiB limit, private data, slot reuse and W^X')
+        print('PASS: two relocated TinyGL instances retain distinct clear colors across unload')
         print('PASS: K64LIB03 recursive imports, shared dependencies, cycle rejection and rollback')
         print('PASS: executable startup links functions and BSS, rejects bad imports and starts with fresh BSS')
         print('PASS: libunicode exports count codepoints and graphemes and reject malformed UTF-8')
         print('PASS: temporary FAT32 mount, cross-volume copy, busy handles and streams, detach and empty slot reuse')
+        print('PASS: path reads and indexed directory listings with all eight descriptors occupied')
         print('PASS: FAT32 attributes and timestamps, handle pinning scoped to the same volume')
         visuals = runpy.run_path(str(Path(__file__).with_name('check-hardware-boot.py')))
         keys('backspace', 'f7')

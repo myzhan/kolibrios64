@@ -12,6 +12,8 @@ fs_get_file_info:
         call    fs_ext_inode_times
         jmp     .record
 .other_format:
+        cmp     dword [fs_xfs_version],0
+        jne     .record
         cmp     dword [fs_exfat_active],0
         jne     .record
         cmp     dword [fs_ntfs_active],0
@@ -66,6 +68,11 @@ fs_set_file_info:
         call    fs_ntfs_set_info
         jmp     .out
 .other_format:
+        cmp     dword [fs_ext_inodes],0
+        je      .exfat
+        call    fs_ext_set_info
+        jmp     .out
+.exfat:
         cmp     dword [fs_exfat_active],0
         je      .fat_lookup
         call    fs_exfat_set_info
@@ -115,6 +122,80 @@ fs_set_file_info:
         mov     [fs_write_entry+22],eax
 .commit:
         call    fs_publish_short_entry
+        jmp     .out
+.invalid:
+        mov     eax,FS_EINVAL
+.out:
+        fs_leave
+        ret
+
+; ECX native packed UTC date/time. Return Unix seconds in RDX.
+; A zero date is the ABI's unspecified timestamp.
+fs_unpack_utc_seconds:
+        fs_enter
+        mov     ebx,ecx
+        xor     edx,edx
+        test    ebx,ebx
+        jz      .ok
+        mov     r12d,ebx
+        shr     r12d,25
+        add     r12d,1980
+        mov     r15d,ebx
+        shr     r15d,21
+        and     r15d,15
+        lea     eax,[r15-1]
+        cmp     eax,11
+        ja      .invalid
+        mov     r14d,ebx
+        shr     r14d,16
+        and     r14d,31
+        jz      .invalid
+        mov     edi,r12d
+        mov     esi,r15d
+        call    gregorian_month_days
+        cmp     r14d,eax
+        ja      .invalid
+        mov     r13d,3652              ; days from 1970 to 1980
+        mov     edi,1980
+        mov     esi,2
+.year:
+        cmp     edi,r12d
+        je      .months
+        call    gregorian_month_days
+        lea     r13d,[r13+rax+337]
+        inc     edi
+        jmp     .year
+.months:
+        mov     esi,1
+.month:
+        cmp     esi,r15d
+        je      .day
+        call    gregorian_month_days
+        add     r13d,eax
+        inc     esi
+        jmp     .month
+.day:
+        lea     r13d,[r13+r14-1]
+        imul    r13,r13,86400
+        movzx   eax,bx
+        shr     eax,11
+        cmp     eax,23
+        ja      .invalid
+        imul    eax,3600
+        add     r13,rax
+        mov     eax,ebx
+        shr     eax,5
+        and     eax,63
+        cmp     eax,59
+        ja      .invalid
+        imul    eax,60
+        add     r13,rax
+        and     ebx,31
+        cmp     ebx,29
+        ja      .invalid
+        lea     rdx,[r13+rbx*2]
+.ok:
+        xor     eax,eax
         jmp     .out
 .invalid:
         mov     eax,FS_EINVAL

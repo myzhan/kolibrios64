@@ -82,7 +82,7 @@ static int poll_playlist_window(void) {
     if (received == sizeof(request)) {
         if (request.operation == LIST_PLAY_TRACK && request.version == playlist_version)
             start_track(request.argument);
-        if (request.operation == LIST_CONTROL && request.argument <= BALANCE_RIGHT) command(request.argument);
+        if (request.operation == LIST_CONTROL && request.argument < NO_ACTION) command(request.argument);
     }
     if (playlist_dirty) {
         list_view.count = tracks;
@@ -174,8 +174,9 @@ static int playlist_window(const char *args) {
             if (received == sizeof(list_view) && valid_snapshot()) cursor = list_cursor(list_view.active);
             else if (received != PIPE_AGAIN) return 0;
             if (events & WAIT_KEY) {
-                unsigned action = BALANCE_RIGHT + 1;
-                switch ((unsigned)key_event() >> 8) {
+                unsigned scan = (unsigned)key_event() >> 8;
+                unsigned action = media_action(scan);
+                switch (scan) {
                 case 1: case 0x19: return 0;
                 case 0x148: cursor = list_cursor((long)cursor - 1); break;
                 case 0x150: cursor = list_cursor((long)cursor + 1); break;
@@ -190,7 +191,7 @@ static int playlist_window(const char *args) {
                 case 0x53: case 0x153: action = BALANCE_LEFT; break;
                 case 0x51: case 0x151: action = BALANCE_RIGHT; break;
                 }
-                if (action <= BALANCE_RIGHT) pending = (struct list_request){LIST_CONTROL, action};
+                if (action < NO_ACTION) pending = (struct list_request){LIST_CONTROL, action};
             }
             if (events & WAIT_CLICK) {
                 unsigned xy = (unsigned)click_event();

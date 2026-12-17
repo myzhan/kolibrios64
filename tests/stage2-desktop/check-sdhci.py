@@ -152,8 +152,7 @@ sdhci_swap_new   db 'K64-SD-REPLACEMENT-OK',13,10,0
         wait('K64-SD-REPLACEMENT-OK')
 
         ui = runpy.run_path(str(HERE / 'demo-session.py'))['Desktop'](case)
-        ui.click(34, 25)
-        ui.click(34, 25)
+        ui.launch_files()
         ui.move(925, 565)
         hardware['text'](case, 'files-root', 204, 232, '0:/', 'ade8f4', '182532')
         ui.key('f6')

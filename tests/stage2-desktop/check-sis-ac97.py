@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Test SiS 7012 register differences with QEMU's AC'97 DMA and WAV backend."""
+"""Exercise shared AC-link startup and SiS 7012 DMA through QEMU."""
 
 import argparse
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -10,6 +11,25 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 hardware = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
+
+
+def check_link():
+    root = hardware['REPO']
+    fork = Path(os.environ.get('FASM2_DIR', root.parent / 'fasm2')).resolve()
+    asm = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
+    with tempfile.TemporaryDirectory(prefix='k64-aclink-') as tmp:
+        boot = Path(tmp) / 'EFI/BOOT'
+        boot.mkdir(parents=True)
+        subprocess.run([asm, "-iInclude 'fasm2.inc'", HERE / 'ac97-link.asm', boot / 'BOOTX64.EFI'],
+                       env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
+        vm = subprocess.run(['qemu-system-x86_64', '-accel', 'tcg', '-m', '128',
+                             '-bios', root / 'OVMF.fd', '-drive', f'format=raw,file=fat:rw:{tmp}',
+                             '-device', 'isa-debug-exit,iobase=0xf4,iosize=4', '-display', 'none',
+                             '-serial', 'none', '-monitor', 'none', '-nic', 'none', '-no-reboot'],
+                            timeout=30)
+        if vm.returncode != 67:
+            raise RuntimeError(f'AC-link register fixture exited with status {vm.returncode}')
+    print('PASS: AC-link warm/cold reset, codec power, VRA and fixed rates, headphones, semaphore, timeouts and SiS gate isolation')
 
 
 def check(bin_dir):
@@ -96,4 +116,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', required=True, type=Path)
     args = parser.parse_args()
+    check_link()
     check(args.bin_dir.resolve())

@@ -1185,8 +1185,8 @@ def check_sources(rep, root):
     module = root / 'kernel' / 'input'
     files = sorted(p.name for p in module.glob('*'))
     rep.equal('source.file_set', files, [
-        'api.inc', 'data.inc', 'input.asm', 'keyboard.inc', 'mouse.inc',
-        'pointer-config.inc', 'pointer-keys.inc', 'selftest.inc'])
+        'api.inc', 'data.inc', 'input.asm', 'key-text.inc', 'keyboard.inc', 'mouse.inc',
+        'pointer-config.inc', 'pointer-keys.inc', 'selftest.inc', 'session.inc'])
 
     api = (module / 'api.inc').read_text(encoding='utf-8')
     rep.check('source.api_standalone',
@@ -1223,7 +1223,19 @@ def check_sources(rep, root):
     rep.equal('source.include_order', order, [
         'api.inc', '../drivers/platform/ioapic.inc', '../drivers/input/i8042.inc',
         '../drivers/input/i8042-runtime.inc', 'pointer-keys.inc', '../../user/common/pointer-config.inc',
-        'pointer-config.inc', '../drivers/input/serial-mouse.inc', 'keyboard.inc', 'mouse.inc', 'selftest.inc', 'data.inc'])
+        'pointer-config.inc', '../drivers/input/serial-mouse.inc', 'keyboard.inc', 'mouse.inc',
+        'session.inc', 'selftest.inc', 'data.inc'])
+
+    # The standalone layout omits these runtime-only input paths.
+    keyboard = (module / 'keyboard.inc').read_text(encoding='utf-8')
+    rep.equal('source.keyboard_includes', re.findall(r"^include\s+'([^']+)'", keyboard, re.M),
+              ['../../user/common/keyboard-layout.inc', 'key-text.inc'])
+    rep.check('source.keyboard_session_cancel',
+              re.search(r'^\s*call\s+input_session_cancel\b', keyboard, re.M) is not None)
+    session = (module / 'session.inc').read_text(encoding='utf-8')
+    rep.equal('source.session_call_targets', re.findall(r'^\s*call\s+(\S+)', session, re.M),
+              ['input_keyboard_irq.session', 'input_session_update_buttons',
+               'input_mouse_irq.combined_buttons'])
 
 
 def check_position_independence(rep, asm_, root, out, low):

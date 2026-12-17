@@ -9,7 +9,7 @@ mp3info_main:
         call open_path
         push 15
         pop rbx
-        push 3
+        push -1
         pop r14
 mp3info_LBB0_1:
         call picked_file
@@ -18,15 +18,16 @@ mp3info_LBB0_1:
         mov rdi, rax
         call open_path
 mp3info_LBB0_3:
-        call picker_open
-        cmp eax, 1
-        mov edx, 0
-        sbb rdx, rdx
-        or rdx, 5
+        call picker_process
+        xor esi, esi
+        test rax, rax
+        setne sil
+        shl esi, 8
+        or rsi, 3
         mov rdi, rbx
-        mov rsi, r14
+        mov rdx, r14
         xor ecx, ecx
-        xor r8d, r8d
+        mov r8, rax
         call native_call
         mov r15, rax
         test r15b, 1
@@ -61,22 +62,20 @@ mp3info_LBB0_6:
         pop rbp
         ret
 open_path:
-        xor edx, edx
-        push 127
-        pop rcx
-        lea rax, [path]
+        xor eax, eax
+        lea rcx, [path]
 mp3info_LBB1_1:
-        cmp edx, 127
-        je mp3info_LBB1_4
-        mov sil, byte[rdi + rdx]
-        test sil, sil
+        cmp eax, 4095
+        je mp3info_LBB1_2
+        mov dl, byte[rdi + rax]
+        test dl, dl
         je mp3info_LBB1_3
-        mov byte[rdx + rax], sil
-        inc rdx
+        mov byte[rax + rcx], dl
+        inc rax
         jmp mp3info_LBB1_1
+mp3info_LBB1_2:
+        mov eax, 4095
 mp3info_LBB1_3:
-        mov rcx, rdx
-mp3info_LBB1_4:
         push rbp
         mov rbp, rsp
         push r15
@@ -85,9 +84,9 @@ mp3info_LBB1_4:
         push r12
         push rbx
         sub rsp, 216
-        mov byte[rcx + rax], 0
+        mov byte[rax + rcx], 0
         cmp byte[path], 0
-        je mp3info_LBB1_5
+        je mp3info_LBB1_4
         lea rdi, [info]
         mov ecx, 232
         xor eax, eax
@@ -100,7 +99,7 @@ mp3info_LBB1_4:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js mp3info_LBB1_7
+        js mp3info_LBB1_8
         mov rbx, rax
         push 7
         pop rdi
@@ -111,21 +110,21 @@ mp3info_LBB1_4:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js mp3info_LBB1_9
+        js mp3info_LBB1_10
         mov r12, rax
         mov qword[info+40], rax
         cmp rax, 128
         mov qword[rbp - 48], rbx
-        jae mp3info_LBB1_12
+        jae mp3info_LBB1_13
         mov r14, r12
-        jmp mp3info_LBB1_19
-mp3info_LBB1_5:
+        jmp mp3info_LBB1_20
+mp3info_LBB1_4:
         lea r14, [mp3info_L_str]
-        jmp mp3info_LBB1_76
-mp3info_LBB1_7:
+        jmp mp3info_LBB1_77
+mp3info_LBB1_8:
         lea r14, [mp3info_L_str_1]
-        jmp mp3info_LBB1_76
-mp3info_LBB1_12:
+        jmp mp3info_LBB1_77
+mp3info_LBB1_13:
         mov r14, r12
         add r14, -128
         lea rdx, [rbp - 208]
@@ -134,13 +133,13 @@ mp3info_LBB1_12:
         mov ecx, 128
         call read_at
         test eax, eax
-        je mp3info_LBB1_21
+        je mp3info_LBB1_22
         cmp byte[rbp - 208], 84
-        jne mp3info_LBB1_21
+        jne mp3info_LBB1_22
         cmp byte[rbp - 207], 65
-        jne mp3info_LBB1_21
+        jne mp3info_LBB1_22
         cmp byte[rbp - 206], 71
-        jne mp3info_LBB1_21
+        jne mp3info_LBB1_22
         mov r15, r14
         mov dword[info+88], 1
         cmp byte[rbp - 83], 0
@@ -150,11 +149,11 @@ mp3info_LBB1_12:
         setne dl
         and dl, cl
         cmp dl, 1
-        jne mp3info_LBB1_18
+        jne mp3info_LBB1_19
         movzx eax, al
         mov dword[info+88], 2
         mov dword[info+92], eax
-mp3info_LBB1_18:
+mp3info_LBB1_19:
         lea rsi, [rbp - 205]
         lea rdi, [info+100]
         push 30
@@ -185,11 +184,11 @@ mp3info_LBB1_18:
         movzx eax, byte[r14 + 30]
         mov dword[info+96], eax
         mov r14, r15
-mp3info_LBB1_19:
+mp3info_LBB1_20:
         cmp r14, 10
-        jb mp3info_LBB1_26
+        jb mp3info_LBB1_27
         mov r12, r14
-mp3info_LBB1_21:
+mp3info_LBB1_22:
         lea r14, [rbp - 208]
         push 10
         pop rbx
@@ -219,18 +218,18 @@ mp3info_LBB1_21:
         cmp cl, -1
         sete dl
         or dl, sil
-        je mp3info_LBB1_22
-mp3info_LBB1_25:
+        je mp3info_LBB1_23
+mp3info_LBB1_26:
         mov r14, r12
         mov rbx, qword[rbp - 48]
-mp3info_LBB1_26:
+mp3info_LBB1_27:
         xor r13d, r13d
-mp3info_LBB1_32:
-        lea r12, [window]
 mp3info_LBB1_33:
+        lea r12, [window]
+mp3info_LBB1_34:
         lea rax, [r13 + 4]
         cmp rax, r14
-        ja mp3info_LBB1_34
+        ja mp3info_LBB1_35
         mov r15, r14
         sub r14, r13
         mov eax, 4099
@@ -242,38 +241,38 @@ mp3info_LBB1_33:
         mov ecx, r14d
         call read_at
         test eax, eax
-        je mp3info_LBB1_9
+        je mp3info_LBB1_10
         mov qword[rbp - 56], r13
         lea rax, [r14 + r13]
         mov qword[rbp - 64], rax
         xor ebx, ebx
-mp3info_LBB1_37:
+mp3info_LBB1_38:
         lea rax, [rbx + 4]
         cmp rax, r14
-        ja mp3info_LBB1_51
+        ja mp3info_LBB1_52
         cmp byte[rbx + r12], -1
-        je mp3info_LBB1_39
-mp3info_LBB1_50:
+        je mp3info_LBB1_40
+mp3info_LBB1_51:
         inc rbx
-        jmp mp3info_LBB1_37
-mp3info_LBB1_39:
+        jmp mp3info_LBB1_38
+mp3info_LBB1_40:
         lea rdi, [r12 + rbx]
         lea rsi, [rbp - 208]
         call decode_header
         test eax, eax
-        je mp3info_LBB1_50
+        je mp3info_LBB1_51
         mov rax, qword[rbp - 56]
         lea r13, [rbx + rax]
         mov esi, dword[rbp - 192]
         add rsi, r13
         cmp rsi, r15
-        ja mp3info_LBB1_50
-        je mp3info_LBB1_53
+        ja mp3info_LBB1_51
+        je mp3info_LBB1_54
         lea rax, [rsi + 4]
         cmp rax, r15
-        ja mp3info_LBB1_50
+        ja mp3info_LBB1_51
         cmp rax, qword[rbp - 64]
-        jbe mp3info_LBB1_44
+        jbe mp3info_LBB1_45
         mov rdi, qword[rbp - 48]
         lea rdx, [rbp - 68]
         push 4
@@ -281,37 +280,37 @@ mp3info_LBB1_39:
         call read_at
         lea rsi, [rbp - 68]
         test eax, eax
-        je mp3info_LBB1_52
-        jmp mp3info_LBB1_46
-mp3info_LBB1_44:
+        je mp3info_LBB1_53
+        jmp mp3info_LBB1_47
+mp3info_LBB1_45:
         sub rsi, qword[rbp - 56]
         add rsi, r12
-mp3info_LBB1_46:
+mp3info_LBB1_47:
         mov rdi, rsi
         lea rsi, [rbp - 244]
         call decode_header
         test eax, eax
-        je mp3info_LBB1_50
+        je mp3info_LBB1_51
         mov eax, dword[rbp - 244]
         cmp eax, dword[rbp - 208]
-        jne mp3info_LBB1_50
+        jne mp3info_LBB1_51
         mov eax, dword[rbp - 240]
         cmp eax, dword[rbp - 204]
-        jne mp3info_LBB1_50
+        jne mp3info_LBB1_51
         mov eax, dword[rbp - 236]
         cmp eax, dword[rbp - 200]
-        je mp3info_LBB1_53
-        jmp mp3info_LBB1_50
-mp3info_LBB1_51:
+        je mp3info_LBB1_54
+        jmp mp3info_LBB1_51
+mp3info_LBB1_52:
         mov r13, qword[rbp - 56]
         add r13, 4096
         mov rbx, qword[rbp - 48]
         mov r14, r15
-        jmp mp3info_LBB1_33
-mp3info_LBB1_9:
+        jmp mp3info_LBB1_34
+mp3info_LBB1_10:
         lea r14, [mp3info_L_str_2]
-        jmp mp3info_LBB1_75
-mp3info_LBB1_53:
+        jmp mp3info_LBB1_76
+mp3info_LBB1_54:
         mov eax, dword[rbp - 176]
         mov dword[info+32], eax
         movups xmm0, dqword[rbp - 208]
@@ -334,7 +333,7 @@ mp3info_LBB1_53:
         mov qword[info+64], rax
         cmp dword[info+4], 3
         mov rbx, qword[rbp - 48]
-        jne mp3info_LBB1_75
+        jne mp3info_LBB1_76
         mov qword[rbp - 64], r15
         xor eax, eax
         cmp dword[info+24], 3
@@ -354,13 +353,13 @@ mp3info_LBB1_53:
         push -4
         pop r9
         sub r9d, ecx
-mp3info_LBB1_55:
+mp3info_LBB1_56:
         cmp r14d, r11d
-        ja mp3info_LBB1_73
+        ja mp3info_LBB1_74
         mov r15, r14
         mov ebx, dword[info+16]
         cmp r10d, ebx
-        ja mp3info_LBB1_72
+        ja mp3info_LBB1_73
         add ebx, r9d
         cmp ebx, 16
         push 16
@@ -377,41 +376,41 @@ mp3info_LBB1_55:
         call read_at
         mov r9d, dword[rbp - 56]
         test eax, eax
-        je mp3info_LBB1_73
+        je mp3info_LBB1_74
         mov r10, r13
         mov r11d, dword[info+28]
         mov r12d, dword[rbp - 208]
         bswap r12d
         cmp r12d, 1483304551
-        je mp3info_LBB1_60
+        je mp3info_LBB1_61
         cmp r12d, 1231971951
-        jne mp3info_LBB1_72
-mp3info_LBB1_60:
+        jne mp3info_LBB1_73
+mp3info_LBB1_61:
         movzx esi, byte[rbp - 201]
         push 8
         pop rax
         mov edi, eax
         cmp ebx, 12
-        jb mp3info_LBB1_64
+        jb mp3info_LBB1_65
         mov eax, esi
         push 8
         pop rcx
         mov edi, ecx
         and eax, 1
-        je mp3info_LBB1_64
+        je mp3info_LBB1_65
         mov eax, dword[rbp - 200]
         bswap eax
         push 12
         pop rcx
         mov edi, ecx
         test eax, eax
-        je mp3info_LBB1_64
+        je mp3info_LBB1_65
         mov eax, eax
         mov qword[info+56], rax
         push 12
         pop rax
         mov edi, eax
-mp3info_LBB1_64:
+mp3info_LBB1_65:
         mov eax, dword[info+20]
         imul rax, qword[info+56]
         imul rcx, rax, 1000
@@ -421,28 +420,28 @@ mp3info_LBB1_64:
         div r8
         mov qword[info+64], rax
         test sil, 2
-        jne mp3info_LBB1_65
-mp3info_LBB1_70:
+        jne mp3info_LBB1_66
+mp3info_LBB1_71:
         xor eax, eax
         cmp r12d, 1483304551
         sete al
         mov dword[info+76], eax
         cmp r12d, 1231971951
-        je mp3info_LBB1_73
+        je mp3info_LBB1_74
         cmp r12d, 1483304551
-        je mp3info_LBB1_73
-mp3info_LBB1_72:
+        je mp3info_LBB1_74
+mp3info_LBB1_73:
         mov r14, r15
         inc r14d
         add r10d, -2
         add r9d, 2
-        jmp mp3info_LBB1_55
-mp3info_LBB1_65:
+        jmp mp3info_LBB1_56
+mp3info_LBB1_66:
         lea edx, [rdi + 4]
         cmp edx, r14d
-        ja mp3info_LBB1_70
+        ja mp3info_LBB1_71
         cmp rcx, r8
-        jb mp3info_LBB1_70
+        jb mp3info_LBB1_71
         mov ecx, edi
         lea rdi, [rcx + rbp]
         add rdi, -208
@@ -453,39 +452,39 @@ mp3info_LBB1_65:
         mov r10, r13
         mov r9d, dword[rbp - 56]
         test eax, eax
-        je mp3info_LBB1_70
+        je mp3info_LBB1_71
         mov eax, eax
         cmp qword[rbp - 64], rax
-        jb mp3info_LBB1_70
+        jb mp3info_LBB1_71
         mov rcx, r14
         shr rcx, 1
         lea rax, [rcx + 8*rax]
         xor edx, edx
         div r14
         mov dword[info+72], eax
-        jmp mp3info_LBB1_70
-mp3info_LBB1_22:
+        jmp mp3info_LBB1_71
+mp3info_LBB1_23:
         movzx eax, al
         movzx ecx, cl
         xor esi, esi
         xor edx, edx
-mp3info_LBB1_23:
+mp3info_LBB1_24:
         cmp rsi, 4
-        je mp3info_LBB1_28
+        je mp3info_LBB1_29
         movsx edi, byte[rbp + rsi - 202]
         test edi, edi
-        js mp3info_LBB1_25
+        js mp3info_LBB1_26
         shl edx, 7
         or edx, edi
         inc rsi
-        jmp mp3info_LBB1_23
-mp3info_LBB1_73:
+        jmp mp3info_LBB1_24
+mp3info_LBB1_74:
         xor r14d, r14d
-        jmp mp3info_LBB1_74
-mp3info_LBB1_34:
-        lea r14, [mp3info_L_str_3]
         jmp mp3info_LBB1_75
-mp3info_LBB1_28:
+mp3info_LBB1_35:
+        lea r14, [mp3info_L_str_3]
+        jmp mp3info_LBB1_76
+mp3info_LBB1_29:
         test byte[rbp - 203], 16
         push 20
         pop rsi
@@ -494,14 +493,14 @@ mp3info_LBB1_28:
         cmovne esi, ebx
         add esi, edx
         cmp r12, rsi
-        jae mp3info_LBB1_30
+        jae mp3info_LBB1_31
         xor r13d, r13d
-        jmp mp3info_LBB1_31
-mp3info_LBB1_52:
+        jmp mp3info_LBB1_32
+mp3info_LBB1_53:
         lea r14, [mp3info_L_str_2]
-mp3info_LBB1_74:
-        mov rbx, qword[rbp - 48]
 mp3info_LBB1_75:
+        mov rbx, qword[rbp - 48]
+mp3info_LBB1_76:
         push 6
         pop rdi
         mov rsi, rbx
@@ -509,22 +508,22 @@ mp3info_LBB1_75:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-mp3info_LBB1_76:
+mp3info_LBB1_77:
         mov qword[status], r14
         lea rax, [pixels]
         xor ecx, ecx
         mov edx, 14475495
-mp3info_LBB1_77:
+mp3info_LBB1_78:
         cmp rcx, 176320
-        je mp3info_LBB1_78
+        je mp3info_LBB1_79
         cmp rcx, 21888
         mov esi, 15790320
         cmovb esi, edx
         mov dword[rax], esi
         inc rcx
         add rax, 4
-        jmp mp3info_LBB1_77
-mp3info_LBB1_78:
+        jmp mp3info_LBB1_78
+mp3info_LBB1_79:
         lea rcx, [mp3info_L_str_4]
         push 18
         pop rdi
@@ -541,21 +540,21 @@ mp3info_LBB1_78:
         call draw_text
         mov eax, 264
         lea rcx, [pixels+642120]
-mp3info_LBB1_79:
+mp3info_LBB1_80:
         cmp rax, 284
-        je mp3info_LBB1_84
+        je mp3info_LBB1_85
         xor edx, edx
-mp3info_LBB1_81:
+mp3info_LBB1_82:
         cmp rdx, 88
-        je mp3info_LBB1_82
+        je mp3info_LBB1_83
         mov dword[rcx + 4*rdx], 14475495
         inc rdx
-        jmp mp3info_LBB1_81
-mp3info_LBB1_82:
+        jmp mp3info_LBB1_82
+mp3info_LBB1_83:
         inc rax
         add rcx, 2432
-        jmp mp3info_LBB1_79
-mp3info_LBB1_84:
+        jmp mp3info_LBB1_80
+mp3info_LBB1_85:
         lea rcx, [mp3info_L_str_5]
         push 30
         pop rdi
@@ -564,13 +563,13 @@ mp3info_LBB1_84:
         call draw_text
         mov rcx, qword[status]
         test rcx, rcx
-        je mp3info_LBB1_86
+        je mp3info_LBB1_87
         push 18
         pop rdi
         push 66
         pop rsi
-        jmp mp3info_LBB1_98
-mp3info_LBB1_86:
+        jmp mp3info_LBB1_99
+mp3info_LBB1_87:
         movaps xmm0, dqword[mp3info_L__const_draw_line]
         movaps dqword[rbp - 208], xmm0
         and qword[rbp - 195], 0
@@ -639,14 +638,14 @@ mp3info_LBB1_86:
         mov esi, r14d
         call numeric
         cmp dword[info+76], 0
-        je mp3info_LBB1_88
+        je mp3info_LBB1_89
         lea rcx, [mp3info_L_str_11]
         push 126
         pop rsi
         mov edi, 226
         mov edx, 2105376
         call draw_text
-mp3info_LBB1_88:
+mp3info_LBB1_89:
         lea rcx, [mp3info_L_str_12]
         mov edi, ebx
         mov esi, 146
@@ -722,7 +721,7 @@ mp3info_LBB1_88:
         mov edx, 2105376
         call draw_text
         cmp dword[info+88], 0
-        je mp3info_LBB1_94
+        je mp3info_LBB1_95
         lea rcx, [mp3info_L_str_24]
         push 66
         pop rsi
@@ -731,12 +730,12 @@ mp3info_LBB1_88:
         call draw_text
         mov edx, dword[info+92]
         test rdx, rdx
-        je mp3info_LBB1_91
+        je mp3info_LBB1_92
         push 66
         pop rsi
         mov edi, 360
         call numeric
-mp3info_LBB1_91:
+mp3info_LBB1_92:
         lea rcx, [mp3info_L_str_25]
         push 86
         pop rbx
@@ -790,11 +789,11 @@ mp3info_LBB1_91:
         call draw_text
         mov edx, dword[info+96]
         cmp rdx, 255
-        je mp3info_LBB1_93
+        je mp3info_LBB1_94
         mov edi, 360
         mov esi, 166
         call numeric
-mp3info_LBB1_93:
+mp3info_LBB1_94:
         lea rcx, [mp3info_L_str_30]
         mov edi, 280
         mov esi, 186
@@ -805,7 +804,7 @@ mp3info_LBB1_93:
         mov esi, 186
         mov edx, 2105376
         call draw_text
-mp3info_LBB1_94:
+mp3info_LBB1_95:
         lea rcx, [mp3info_L_str_31]
         mov edi, 280
         mov esi, 226
@@ -813,20 +812,20 @@ mp3info_LBB1_94:
         call draw_text
         mov eax, dword[info+80]
         test eax, eax
-        je mp3info_LBB1_95
+        je mp3info_LBB1_96
         add al, 48
         lea rdi, [rbp - 204]
         mov byte[rdi - 2], al
         mov esi, dword[info+84]
         call number
         lea rcx, [rbp - 208]
-        jmp mp3info_LBB1_97
-mp3info_LBB1_95:
+        jmp mp3info_LBB1_98
+mp3info_LBB1_96:
         lea rcx, [mp3info_L_str_32]
-mp3info_LBB1_97:
+mp3info_LBB1_98:
         mov edi, 360
         mov esi, 226
-mp3info_LBB1_98:
+mp3info_LBB1_99:
         mov edx, 2105376
         call draw_text
         mov edi, 608
@@ -840,14 +839,14 @@ mp3info_LBB1_98:
         pop r15
         pop rbp
         ret
-mp3info_LBB1_30:
+mp3info_LBB1_31:
         mov r13, rsi
         mov dword[info+80], eax
         mov dword[info+84], ecx
-mp3info_LBB1_31:
+mp3info_LBB1_32:
         mov r14, r12
         mov rbx, qword[rbp - 48]
-        jmp mp3info_LBB1_32
+        jmp mp3info_LBB1_33
 read_at:
         push rbp
         mov rbp, rsp
@@ -1312,7 +1311,7 @@ mp3info_L_str_32:
 virtual at mp3info_bss
         align 16
 path:
-        rb 128
+        rb 4096
         align 8
 status:
         rb 8

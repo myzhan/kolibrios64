@@ -1,21 +1,21 @@
-; EDX = width, R8D = height of the top-left subrectangle of a fixed-stride
-; canvas. The native blit service takes packed rows in the caller's buffer.
+; EDX width and R8D height of a fixed-pitch canvas's top-left rectangle.
+; Keep the full canvas in place and let the kernel advance by STRIDE.
 present_region:
-        lea     rsi, [frame]
-        lea     rdi, [packed]
-        mov     ebp, CLIENT_W
-        sub     ebp, edx
-        mov     r9d, r8d
-.row:
-        mov     ecx, edx
-        rep movsd
-        lea     rsi, [rsi+rbp*4]
-        dec     r9d
-        jnz     .row
-        mov     r10d, edx
-        lea     rdi, [packed]
-        mov     esi, CLIENT_X
-        mov     edx, CLIENT_Y
-        mov     eax, SYS_BLIT
+        sub     rsp,BLIT_RECORD_BYTES
+        xor     eax,eax
+        mov     [rsp+BLIT_DST_X],rax
+        mov     [rsp+BLIT_WIDTH],edx
+        mov     [rsp+BLIT_HEIGHT],r8d
+        mov     [rsp+BLIT_SRC_X],rax
+        mov     dword [rsp+BLIT_SRC_WIDTH],CLIENT_W
+        mov     dword [rsp+BLIT_SRC_HEIGHT],CLIENT_H
+        lea     rax,[frame]
+        mov     [rsp+BLIT_PIXELS],rax
+        mov     qword [rsp+BLIT_STRIDE],STRIDE
+        mov     edi,SYSTEM_BLIT_BITMAP
+        mov     esi,BLIT_CLIENT_RELATIVE
+        mov     rdx,rsp
+        mov     eax,SYS_SYSTEM
         syscall
+        add     rsp,BLIT_RECORD_BYTES
         ret

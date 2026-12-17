@@ -20,11 +20,23 @@ end if
         push    r15
         mov     r12, rcx
         mov     r14d, edx
+if defined TEXT_DYNAMIC_STRIDE
+        mov     r15d, [frame_w]
+        imul    esi, r15d
+        shl     esi, 2
+else
         mov     r15d, CLIENT_W
+end if
         sub     r15d, edi
         shr     r15d, 3
+if ~ defined TEXT_DYNAMIC_STRIDE
         imul    esi, STRIDE
+end if
+if defined TEXT_FRAME_POINTER
+        mov     r13, [frame]
+else
         lea     r13, [frame]
+end if
         add     r13, rsi
         lea     r13, [r13 + rdi*4]
 .glyph:
@@ -91,6 +103,11 @@ if defined TEXT_CYRILLIC_UTF8 | defined TEXT_UNICODE_UTF8
         dec     ecx
         jnz     .decode
         mov     r12, r10
+if defined TEXT_CJK16
+        lea     ecx,[rax-CJK16_FIRST]
+        cmp     ecx,CJK16_COUNT
+        jb      .wide
+end if
 if defined TEXT_UNICODE_UTF8
         cmp     eax, (text_unicode_font_end - text_unicode_font) / 16
 if defined TEXT_UNICODE_EXTRA
@@ -136,8 +153,53 @@ end if
         shr     al, 1
         dec     edx
         jnz     .bit
+if defined TEXT_DYNAMIC_STRIDE
+        mov     edx, [frame_w]
+        lea     rdi, [rdi + rdx*4 - 32]
+else
         add     rdi, STRIDE - 8 * 4
+end if
         loop    .glyph_row
+if defined TEXT_CJK16
+        jmp     .advance
+.wide:
+        cmp     r15d,2
+        jb      .done
+        mov     edi,eax
+        call    text_cjk_glyph
+        test    rax,rax
+        jz      .wide_missing
+        mov     rsi,rax
+        mov     rdi,r13
+        mov     ecx,16
+.wide_row:
+        lodsw
+        xchg    al,ah
+        mov     edx,16
+.wide_bit:
+        shl     ax,1
+        jnc     .wide_skip
+        mov     [rdi],r14d
+.wide_skip:
+        add     rdi,4
+        dec     edx
+        jnz     .wide_bit
+if defined TEXT_DYNAMIC_STRIDE
+        mov     edx,[frame_w]
+        lea     rdi,[rdi+rdx*4-64]
+else
+        add     rdi,STRIDE-64
+end if
+        loop    .wide_row
+        add     r13,32
+        dec     r15d
+        jmp     .advance
+.wide_missing:
+        ; Keep the two-cell advance so the editor caret stays aligned.
+        add     r13,32
+        dec     r15d
+        jmp     .unknown
+end if
 .advance:
         inc     r12
         add     r13, 8 * 4
@@ -174,7 +236,12 @@ if defined TEXT_CELL_ATTRIBUTES
         add     rdi,4
         dec     edx
         jnz     .styled_bit
-        add     rdi,STRIDE-32
+if defined TEXT_DYNAMIC_STRIDE
+        mov     edx, [frame_w]
+        lea     rdi, [rdi + rdx*4 - 32]
+else
+        add     rdi, STRIDE - 8 * 4
+end if
         loop    .styled_row
         jmp     .advance
 end if
@@ -193,13 +260,9 @@ text_unicode_font_end:
 end if
 
 if defined TEXT_CP866
-; Convert the original MSB-first rows once at assembly time.
-text_cp866_font:
-        file '../charsets/fonts/cp866-8x16.raw':128 * 16, 128 * 16
-        repeat 128 * 16
-                load glyph_row_value byte from text_cp866_font + % - 1
-                glyph_row_value = ((glyph_row_value and 0x55) shl 1) or ((glyph_row_value shr 1) and 0x55)
-                glyph_row_value = ((glyph_row_value and 0x33) shl 2) or ((glyph_row_value shr 2) and 0x33)
-                store byte ((glyph_row_value shl 4) and 0xff) or (glyph_row_value shr 4) at text_cp866_font + % - 1
-        end repeat
+        include 'font866.inc'
+end if
+
+if defined TEXT_CJK16
+include 'cjk16-draw.inc'
 end if

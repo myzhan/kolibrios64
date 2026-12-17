@@ -71,6 +71,14 @@ app_h_workspace:
         app_leave
         ret
 
+; RDI=base, RSI=address of current page count, ECX=target pages.
+; Reuse the heap mapper and rollback with a caller-supplied watermark.
+app_region_grow:
+        app_enter
+        mov     r12d,ecx
+        mov     r13d,[rsi]
+        jmp     app_h_workspace.grow
+
 ; RDI=region VA, RSI=task's mapped page count, ECX=pages to retain.
 app_region_release:
         app_enter
@@ -100,6 +108,7 @@ app_region_release_frames:
         mov     r15,rdx
         mov     rdx,r14
         call    app_futex_cancel_page
+        call    app_ipc_cancel_page
         mov     rcx,r15
         cmp     [rsi],ebx
         jae     .free_private
@@ -114,5 +123,43 @@ app_region_release_frames:
 .done:
         xor     eax,eax
 .out:
+        app_leave
+        ret
+
+; RBP = owner with its address space installed. The BSP has quiesced APs.
+; Keep the page counts outside thread state so slot reset cannot lose them.
+app_release_all_stacks:
+        mov     ecx,1
+        jmp     app_stack_sweep
+app_release_dead_stacks:
+        xor     ecx,ecx
+app_stack_sweep:
+        app_enter
+        mov     r12d,ecx
+        lea     r13,[rbp+task_threads+APP_INLINE_STACKS*THREAD_SIZE]
+        lea     rsi,[rbp+task_stack_pages]
+        mov     rdi,MM_NATIVE_STACK_BASE+MM_PAGE_SIZE
+        mov     ebx,MM_NATIVE_STACK_SLOTS
+.next:
+        cmp     dword [rsi],0
+        je      .advance
+        test    r12d,r12d
+        jnz     .release
+        cmp     byte [r13+thread_live],0
+        jne     .advance
+.release:
+        xor     ecx,ecx
+        call    app_region_release
+        test    eax,eax
+        jnz     .retry
+.advance:
+        add     r13,THREAD_SIZE
+        add     rsi,4
+        add     rdi,MM_NATIVE_STACK_STRIDE
+        dec     ebx
+        jnz     .next
+        xor     eax,eax
+.retry:
+        mov     [rbp+task_stack_sweep],eax
         app_leave
         ret

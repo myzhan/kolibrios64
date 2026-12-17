@@ -181,8 +181,17 @@ video_fill_rect:
 ; the source rows stay packed at the ORIGINAL w even when the right edge
 ; clips w down, so every row advance compensates (orig_w - clipped_w) * 4
 video_blit_rect:
+        xor     r11d,r11d
+        jmp     video_composite_rect
+
+; Same rectangle contract. OR source RGB into the existing pixels and
+; preserve the destination's reserved byte.
+video_or_rect:
+        mov     r11d,1
+video_composite_rect:
         mov     eax, dword [rsp+40]     ; fifth argument, MS x64 stack slot
         video_enter
+        mov     ebp,r11d
         cld
         mov     r12, rcx                ; source
         mov     ecx, edx                ; x
@@ -215,6 +224,8 @@ video_blit_rect:
         ; clip each row must skip (orig_w - clipped_w) * 4 source bytes
         sub     r14, r8
         shl     r14, 2
+        test    ebp,ebp
+        jnz     .or_row
 .row:
         mov     rcx, r15
         rep movsd
@@ -222,6 +233,20 @@ video_blit_rect:
         add     rdi, r13
         dec     rbx
         jnz     .row
+        jmp     .clipped
+.or_row:
+        mov     rcx,r15
+.or_pixel:
+        lodsd
+        and     eax,0xffffff
+        or      dword [rdi],eax
+        add     rdi,4
+        dec     rcx
+        jnz     .or_pixel
+        add     rsi,r14
+        add     rdi,r13
+        dec     rbx
+        jnz     .or_row
 .clipped:
         xor     eax, eax
         jmp     .done

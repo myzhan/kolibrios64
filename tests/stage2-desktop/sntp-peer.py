@@ -59,14 +59,15 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
         ip = ip[:10] + struct.pack('!H', checksum(ip)) + ip[12:]
         send(guest_mac + peer_mac + b'\x08\x00' + ip + udp)
 
-    def ntp_reply(date, stratum=2, bad_echo=False, wrong_port=False):
+    def ntp_reply(date, stratum=2, bad_echo=False, wrong_port=False, fraction=0x12345678):
         client, query = next(requests(peer_ip, 123))
         assert len(query) == 48 and query[0] == 0x23 and any(query[40:])
         response = bytearray(48)
         response[0:2] = bytes((0x24, stratum))
         response[24:32] = query[40:48]
         secs = (int(date.timestamp()) + NTP_UNIX_OFFSET) & 0xffffffff
-        struct.pack_into('!II', response, 40, secs, 0x12345678)
+        struct.pack_into('!II', response, 40, secs, fraction)
+        struct.pack_into('!II', response, 32, secs, fraction)
         if bad_echo:
             response[31] ^= 1
             emit(peer_ip, 123, client, response)
@@ -83,13 +84,13 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
     emit(dns_ip, 53, client, query[:2] + struct.pack('!5H', 0x8180, 1, 1, 0, 0)
          + query[12:] + b'\xc0\x0c' + struct.pack('!HHIH', 1, 1, 60, 4) + peer_ip)
     ntp_reply(datetime(2036, 2, 28, 20, 45, 10, tzinfo=timezone.utc), bad_echo=True, wrong_port=True)
-    expect(48, '2036-02-29 02:15:10')
+    expect(48, '2036-02-29 02:15:10.071 GMT+05:30')
     expect(78, '2036-02-29 02:15:')
     ui.key('esc')
 
     launch('10.0.2.2')
     ntp_reply(datetime(2036, 4, 1, 12, 40, 10, tzinfo=timezone.utc))
-    expect(48, '2036-04-01 12:40:10')
+    expect(48, '2036-04-01 12:40:10.071 GMT')
     ui.key('esc')
 
     launch('10.0.2.2 -ss')
@@ -101,6 +102,14 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
     launch('10.0.2.2 -st')
     ntp_reply(datetime(2036, 4, 1, 22, 7, 10, tzinfo=timezone.utc))
     expect(78, '2036-02-29 22:07:')
+    ui.key('esc')
+
+    # Server display retains the fractional sample. Whole-second RTC
+    # rounding must carry through midnight with a negative minute bias.
+    launch('10.0.2.2 -tz -0:30 -s')
+    ntp_reply(datetime(2036, 3, 1, 0, 29, 59, tzinfo=timezone.utc), fraction=0xf0000000)
+    expect(48, '2036-02-29 23:59:59.937 GMT-00:30')
+    expect(78, '2036-03-01 00:00:')
     ui.key('esc')
 
     launch('10.0.2.2')

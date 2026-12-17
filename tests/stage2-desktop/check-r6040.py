@@ -18,6 +18,10 @@ def check(bin_dir):
         driver = 'drivers/net/r6040.inc'
         model = (HERE / 'nic-model-peer.inc').read_text() + (HERE / 'r6040-model.inc').read_text()
         images = hardware['fixture_kernel'](work / 'fixture', bin_dir, [
+            # PCI testdev has no RDC interrupt source. Inject MSI at
+            # the vector boundary and test routing in check-pci-intx.py.
+            ('drivers/net/pci-irq.inc', '        call    pci_msi_enable',
+             '        mov     [pci_msi_function],ebx\n        mov     eax,1'),
             ('drivers/net/ethernet.inc', 'cmp     eax,R6040_PCI_ID', 'cmp     eax,0x00051b36'),
             ('drivers/net/ethernet.inc',
              """mov     r15d,0x401             ; leave DMA disabled until the rings are ready
@@ -45,11 +49,17 @@ def check(bin_dir):
         mov     word [r6040_model_phy],0x1000
         mov     word [r6040_model_phy+2],0x24
         mov     word [r6040_model_phy+4],0x0141
-        mov     word [r6040_model_phy+8],0x01e1
-        mov     word [r6040_model_phy+10],0x01e1'''),
+        mov     word [r6040_model_phy+8],0x0401
+        mov     word [r6040_model_phy+10],0x01e1
+        call    r6040_model_probe
+        jc      .fail'''),
             ('drivers/net/ethernet-data.inc', 'r6040_tx_fault:   db 0', '''r6040_tx_fault:   db 0
 r6040_model_regs:       rb 256
+r6040_model_bank:       rw 3*32
 r6040_model_phy:        rw 32
+                        rw 28*32
+r6040_model_phase:      db 0
+r6040_model_hang:       db 0
 r6040_model_echoes:     dd 0
 r6040_model_rx_slot:    dd 0
 r6040_model_tx_slot:    dd 0

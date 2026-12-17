@@ -9,6 +9,7 @@ NTFS_MFT_RUNS_PER_PAGE = (4096-NTFS_MFT_PAGE_RUNS)/NTFS_MFT_RUN_BYTES
 
 ; Called from volume selection, which preserves the caller's registers.
 fs_ntfs_mft_reset:
+        mov     qword [fs_ntfs_live_dir],0
         mov     byte [fs_ntfs_mft_ready],0
         cmp     qword [fs_ntfs_mft_head],0
         je      .done

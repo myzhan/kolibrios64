@@ -10,6 +10,8 @@ import struct
 import tempfile
 import time
 
+from fixture_manifest import fixture_manifest
+
 
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -41,9 +43,11 @@ def qmp(stream, name, **arguments):
 
 def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     sample = work / 'gesture.txt'
     sample.write_text('Native hot-angle gesture\n')
+    target = '/Oversize ' + 'я' * 130 + 'a' * 74 + '.BIN'
+    manifest = {target: manifest['/PROGRAMS/TINYPAD.BIN'], **manifest}
     manifest['/GESTURE.TXT'] = sample
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
@@ -79,7 +83,7 @@ def check(work, bin_dir):
         ui.click(990, 161)
         ui.click(990, 161)
         expect('system-panel', lambda f: text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
-        ui.click(235, 398)
+        ui.click(294, 398)
         expect('initially-disabled', lambda f: mode(f, 'Disabled'))
         ui.key('f1')
         apply()
@@ -114,21 +118,27 @@ def check(work, bin_dir):
         ui.key('minus')
         for _ in range(4):
             ui.key('tab')
-        for value in ('/programs/tinypad.bin', '/gesture.txt'):
-            ui.key('f7')
-            for key in value:
-                ui.key(special.get(key, key))
-            ui.key('tab')
-        expect('edited-command', lambda f: text(f, 253, 328, '/programs/tinypad.bin', paper='ffffff'))
+        ui.key('f3')
+        expect('long-path-picker', lambda f: text(f, 396, 425, 'Oversize', 'e9edf2', '182532'))
+        ui.click(426, 432)
+        ui.key('ret')
+        expect('long-action', lambda f: text(f, 253, 328, 'aaaaaaaa', paper='daeefa'))
+        ui.key('tab')
+        ui.key('f7')
+        for key in '/gesture.txt':
+            ui.key(special.get(key, key))
+        ui.key('tab')
+        expect('edited-command', lambda f: text(f, 253, 328, '/Oversize', paper='ffffff') or
+               text(f, 253, 328, '0:/Oversize', paper='ffffff'))
         apply()
         ui.key('esc')
 
     saved = FAT['Fat32'](disk.read_bytes()).read('/SETTINGS/HA64.CFG')
-    assert len(saved) == 1040 and struct.unpack_from('<4sIII', saved) == (b'KHA1', 3, 42, 10)
+    assert len(saved) == 32784 and struct.unpack_from('<4sIII', saved) == (b'KHA2', 3, 42, 10)
     assert saved[16:18] == b'-\0'
-    action = 16 + 2*256
-    assert saved[action:action+128].split(b'\0')[0] == b'/programs/tinypad.bin'
-    assert saved[action+128:action+256].split(b'\0')[0] == b'/gesture.txt'
+    action = 16 + 2*8192
+    assert saved[action:action+4096].split(b'\0')[0].removeprefix(b'0:') == target.encode()
+    assert saved[action+4096:action+8192].split(b'\0')[0] == b'/gesture.txt'
 
     guest = work / 'reboot'
     with boot(guest, enable_qmp=True), socket.socket(socket.AF_UNIX) as connection:
@@ -138,7 +148,7 @@ def check(work, bin_dir):
         ui.click(990, 161)
         HW['wait_frame'](guest, 'panel-after-reboot', lambda f:
                          text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
-        ui.click(235, 398)
+        ui.click(294, 398)
         HW['wait_frame'](guest, 'restored-mode', lambda f: mode(f, 'Gesture mode'))
         ui.key('esc')
         ui.key('esc')

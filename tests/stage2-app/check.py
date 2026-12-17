@@ -958,15 +958,12 @@ def check_redraw(rep, img):
     # title) is delegated to desktop_repaint_base; its pixel content is
     # pinned by the stage2-desktop gate (taskbar.repaint_*), here the
     # delegation itself and the app-owned tail are pinned
-    calls = [t for _, t in call_sites(img, at, end)]
-    rep.equal('redraw.call_chain', calls,
-              [img.at('desktop_repaint_base'), img.at('video_blit_rect'),
-               img.at('desktop_cursor_place')],
-              'delegated full base, saved echo line, cursor')
-    sites = [s for s, _ in call_sites(img, at, end)]
-    rep.check('redraw.base_repaint_first',
-              len(sites) == 3 and sites[0] < sites[1] < sites[2],
-              'base before the echo blit before the cursor place')
+    expected = [img.at('desktop_repaint_base'), img.at('video_blit_rect'),
+                img.at('desktop_cursor_place')]
+    # An E8 byte inside an operand may decode as a call to unrelated data.
+    calls = [target for _, target in call_sites(img, at, end) if target in expected]
+    rep.equal('redraw.call_chain', calls, expected,
+              'base repaint, saved echo line, cursor')
     rep.check('redraw.no_local_base_draw',
               bytes.fromhex('C7 44 24 20') +
               struct.pack('<I', DESKTOP_BG_COLOR) not in body and
@@ -1935,14 +1932,17 @@ def check_sources(rep, root):
                '../../user/common/amd-thermal.inc', '../../user/common/notify.inc',
                '../../user/common/console.inc', '../../user/common/events.inc',
                '../../user/common/clipboard.inc', '../../user/common/screen.inc',
-               '../../user/common/keypanel.inc', '../../user/common/network.inc',
-               '../../user/common/pci.inc', '../../user/common/drivers.inc', '../../user/common/disk.inc',
+               '../../user/common/keypanel.inc', '../../user/common/input-session.inc',
+               '../../user/common/network.inc',
+               '../../user/common/pci.inc', '../../user/common/drivers.inc',
+               '../../user/common/acpi-info.inc', '../../user/common/disk.inc',
+               '../../user/common/battery.inc',
                '../../user/common/tmpdisk.inc', '../../user/common/virtdisk.inc',
                '../../user/common/library.inc', '../../user/common/process.inc', '../../user/common/serial.inc',
-               'tasks.inc', 'smp-sched.inc', 'events.inc',
-               'clipboard.inc', 'screen.inc', 'fullscreen.inc', 'disk.inc', 'keypanel.inc', 'system.inc',
-               'drivers.inc', '../drivers/inventory.inc', 'debuglog.inc', 'workspace.inc',
-               '../../user/common/futex.inc', 'process.inc', 'futex.inc',
+               '../../user/common/futex.inc', 'tasks.inc', 'smp-sched.inc', 'events.inc',
+               'clipboard.inc', 'screen.inc', 'fullscreen.inc', 'disk.inc', 'keypanel.inc', 'input-session.inc', 'system.inc',
+               'drivers.inc', '../drivers/services.inc', '../drivers/inventory.inc', 'debuglog.inc', 'workspace.inc',
+               'process.inc', 'futex.inc',
                '../../user/common/shared-memory.inc', 'shared-memory.inc', 'shared-region.inc',
                '../../user/common/pipe.inc', 'pipe.inc', 'library.inc',
                'console.inc', 'window.inc', 'window-shape.inc', 'cursor.inc', 'serial.inc',
@@ -2086,12 +2086,33 @@ def check_sources(rep, root):
               ['kernel/cpu/smp-user-probe.inc', 'kernel/desktop/desktop.inc',
                'kernel/irq/selftest.inc'])
 
-    # The explicitly initialized end byte retains the reserved slot bytes.
+    # The explicitly initialized end byte keeps each buffer in the image.
     data = (root / 'kernel' / 'app' / 'data.inc').read_text(encoding='utf-8')
-    zero_slots = (r'^app_task_slots:[ \t]+rb APP_TASK_SIZE \* APP_PROCESS_LIMIT - 1\n'
-                  r'[ \t]+db 0\n')
-    rep.check('source.data_no_rb',
-              re.search(r'^\s*(\w+:)?\s*rb\s', re.sub(zero_slots, '', data, flags=re.M), re.M) is None)
+    zero_buffers = {
+        'app_task_slots': 'APP_TASK_SIZE * APP_PROCESS_LIMIT',
+        'app_library_cache': 'APP_LIBRARY_CACHE_LIMIT * APP_LIBRARY_CACHE_BYTES',
+        'app_library_images': 'MM_NATIVE_LIBRARY_SLOTS * LIBRARY_MAX_BYTES',
+    }
+    checked_data = data
+    for name, size in zero_buffers.items():
+        buffer = rf'^{name}:[ \t]+rb {re.escape(size)} - 1\n[ \t]+db 0\n'
+        checked_data = re.sub(buffer, '', checked_data, flags=re.M)
+    # Runtime scratch storage is followed by initialized bytes. Keep
+    # the foundation image fully materialized and pin each reservation.
+    runtime = checked_data.rfind('if defined K64_RUNTIME')
+    end_runtime = checked_data.find('end if', runtime)
+    reserved = re.compile(r'^[ \t]*(?:(\w+):?[ \t]+)?rb[ \t]+([^;\n]+)', re.M)
+    rep.check('source.data_no_rb', 0 < runtime < end_runtime and not
+              reserved.search(checked_data[:runtime] + checked_data[end_runtime:]))
+    rep.equal('source.runtime_scratch', reserved.findall(checked_data[runtime:end_runtime]),
+              [('app_image_row', 'VIDEO_MAX_WIDTH * 4'),
+               ('service_slots', 'SERVICE_BYTES*DRIVER_SERVICE_LIMIT'),
+               ('app_ipc_scratch', 'IPC_MAX_BYTES'), ('app_popup_argument', '24'),
+               ('app_skin_decoded', 'SKIN_MAX_BYTES'),
+               ('app_skin_input', 'SKIN_MAX_BYTES+1'),
+               ('acpi_info_records', 'ACPI_INFO_LIMIT*ACPI_INFO_SIZE'),
+               ('app_cwd_encoded', 'FS_PATH_MAX*2'),
+               ('app_aux_windows', 'APP_AUX_WINDOW_SIZE * APP_AUX_WINDOW_LIMIT')])
 
     # task 115 adjudication: the fsprobe guest evidence snapshot page.
     # The hosted program's file syscalls reuse fsys_bounce as their
@@ -2117,10 +2138,12 @@ def check_sources(rep, root):
                'video_fill_rect', 'video_blit_rect', 'video_readback_rect',
                'video_puts', 'desktop_cursor_sync', 'desktop_cursor_place',
                'desktop_repaint_base',
-               'input_ioapic_write', 'app_window_copy_row', 'app_window_present',
+               'input_ioapic_write', 'app_window_present',
                'app_task_yield', 'app_task_record_start', 'app_window_poll_client', 'app_region_release',
                'app_shared_release_all', 'app_library_release', 'app_link_executable',
-               'app_sized_region_release_all'}
+               'app_sized_region_release_all', 'app_ring_release_all', 'app_block_release_all',
+               'app_block_resolve', 'input_text_codepoint', 'app_native_layout',
+               'app_kpck_image', 'app_release_all_stacks'}
     stray = []
     text = (root / 'kernel' / 'app' / 'app.inc').read_text(encoding='utf-8')
     poll_start = text.index('app_h_poll:')
@@ -2447,7 +2470,7 @@ FIXTURES = [
     # defect class: task 125 redraw delegation. The exit frame must be
     # the full v2 base, not a partial or flat-color desktop
     ('redraw-delegation-removed', 'kernel/app/app.inc',
-     '        call    desktop_repaint_base\n', '', 'check'),
+     '        call    desktop_repaint_base\n', '', 'check:redraw.call_chain'),
     # defect class: task 125 call-site migration regression. Calling
     # app_launch directly bypasses the desktop launch pump
     ('foundation-direct-launch-regression', 'kernel/core/foundation.inc',
@@ -2522,7 +2545,9 @@ def run_fixtures(rep, root, out, fasmg, fasm2_dir):
             proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
             output = (proc.stdout or '') + (proc.stderr or '')
             failed = proc.returncode != 0
-            if where == 'assemble':
+            if 'not enough memory to complete the assembly' in output:
+                ok = False
+            elif where == 'assemble':
                 ok = failed and 'assembler' in output.lower()
             elif where.startswith('check:'):
                 assertion = where.split(':', 1)[1]

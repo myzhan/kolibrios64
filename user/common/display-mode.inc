@@ -1,9 +1,30 @@
 ; SYS_SYSTEM, RSI = display operation. Sizes are width | height << 16.
+; Original 61.1/2/3, sampled together. Unlike DISPLAY_QUERY, the packed
+; result is width<<16 | height. RDX bits per pixel, R8 bytes per scanline
+; including padding, R9 channel order. This does not map either surface.
+SYSTEM_GRAPHICS_INFO = 175
+GRAPHICS_DESKTOP = 0           ; RSI logical desktop backing
+GRAPHICS_OUTPUT = 1            ; RSI current physical GOP / virtio scanout
+GRAPHICS_RGBX = 0              ; low address first
+GRAPHICS_BGRX = 1
+
 SYSTEM_DISPLAY_MODE = 94
 DISPLAY_QUERY = 0              ; RAX scanout, RDX backend and flags, R8 host size, R9 ticks left
 DISPLAY_PREVIEW = 1            ; RDX requested size, zero selects the host's preferred size
 DISPLAY_KEEP = 2
 DISPLAY_REVERT = 3
+; Physical output bounds anchored at (0,0). GET returns active bounds in
+; RAX and full scanout size in RDX. SET takes packed dimensions in RDX.
+; Each axis can be zero (follow output) or 0xffff (leave unchanged).
+DISPLAY_LIMIT_GET = 4
+DISPLAY_LIMIT_SET = 5
+; Logical desktop with on-demand backing up to DISPLAY_MAX_WIDTH/HEIGHT. Zero restores the native
+; axis, 0xffff preserves it. Read the result with SYSTEM_SCREEN_INFO.
+DISPLAY_LOGICAL_SET = 6
+DISPLAY_LOGICAL_FOLLOW = 7     ; RDX zero, follow effective scanout until next SET
+DISPLAY_FOLLOWING = 0x800
+DISPLAY_LOGICAL_MIN_WIDTH = 800
+DISPLAY_LOGICAL_MIN_HEIGHT = 480
 DISPLAY_VIRTIO = 1
 DISPLAY_GOP = 2
 DISPLAY_MANUAL = 0x100

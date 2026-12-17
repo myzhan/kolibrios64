@@ -503,6 +503,9 @@ icon_adam_row:
         mov     esi,[r14+icon_width]
         imul    esi,[r14+icon_height]
         shl     esi,2
+        ; Reuse a large enough slot without trimming a live wallpaper.
+        cmp     rsi,[kiv_raster_bytes]
+        jbe     .reuse
         mov     edi,SYSTEM_HEAP_RESIZE
         mov     eax,SYS_SYSTEM
         syscall
@@ -510,7 +513,8 @@ icon_adam_row:
         js      .out
         mov     [icon_adam_pixels],rax
         mov     [kiv_raster_bytes],rsi
-        mov     rdi,rax
+.reuse:
+        mov     rdi,[icon_adam_pixels]
         mov     esi,1
         call    png_decode_raster
         test    eax,eax

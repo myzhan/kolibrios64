@@ -157,20 +157,21 @@ via_init_codec:
         call    pci_cfg_read
         test    al,1
         jnz     .enable
+        ; vt823x.asm reset_codec / cold_reset hold SYNC and RESET for 100 ms each.
         mov     eax,0xe0
         call    via_link_write
-        mov     eax,100
+        mov     eax,100000
         call    pcm_io_delay
         jc      .missing
         xor     eax,eax
         call    via_link_write
-        mov     eax,100
+        mov     eax,100000
         call    pcm_io_delay
         jc      .missing
 .enable:
         mov     eax,0xcc               ; link on, reset released, PCM and VRA enabled
         call    via_link_write
-        mov     esi,750
+        mov     esi,1600              ; original 16 x 100 ms budget, poll each ms
 .wait_link:
         mov     eax,1000
         call    pcm_io_delay
@@ -185,37 +186,43 @@ via_init_codec:
 .link_ready:
         call    via_codec_wait
         jc      .missing
-        mov     eax,VIA_CODEC_VALID or VIA_CODEC_READ or (0x7c shl 16)
-        via_out VIA_CODEC,eax
-        mov     eax,20
-        call    pcm_io_delay
-        jc      .missing
-        call    via_codec_wait
-        jc      .missing
-        test    eax,VIA_CODEC_VALID
-        jz      .missing
-        test    ax,ax
-        jz      .missing
-        cmp     ax,0xffff
-        je      .missing
-        mov     eax,0x00260000         ; power up DAC and analog mixer
+        xor     eax,eax               ; AC'97 soft reset, including firmware-ready links
         call    via_codec_write
         jc      .missing
-        mov     eax,0x002a0000         ; fixed 48 kHz, disable variable-rate audio
-        call    via_codec_write
-        jc      .missing
-        mov     eax,0x00020000         ; unmute master volume
-        call    via_codec_write
-        jc      .missing
-        mov     eax,0x00180000         ; unmute PCM
-        call    via_codec_write
-        jc      .missing
-        xor     eax,eax
+        lea     rsi,[via_codec_read]
+        lea     rdi,[via_codec_write]
+        call    ac97_setup_playback
         jmp     .out
 .missing:
         mov     eax,FS_EIO
 .out:
         app_leave
+        ret
+
+; EAX = register. BUSY can drop before the primary codec returns valid data.
+via_codec_read:
+        push    rbx
+        sub     rsp,32
+        shl     eax,16
+        or      eax,VIA_CODEC_VALID or VIA_CODEC_READ
+        via_out VIA_CODEC,eax
+        mov     ebx,3000
+.poll:
+        mov     eax,20
+        call    pcm_io_delay
+        jc      .out
+        via_in VIA_CODEC,eax
+        test    eax,VIA_CODEC_BUSY
+        jnz     .next
+        test    eax,VIA_CODEC_VALID
+        jnz     .out
+.next:
+        dec     ebx
+        jnz     .poll
+        stc
+.out:
+        lea     rsp,[rsp+32]
+        pop     rbx
         ret
 
 via_codec_write:
@@ -436,6 +443,7 @@ via_write:
         call    pcm_copy_from_user
         test    eax,eax
         jnz     .out
+        mov     r14d,edx                ; normalized stereo bytes
         mov     rdi,[via_ring]
         cmp     qword [via_owner],0
         jne     .append
@@ -447,22 +455,14 @@ via_write:
         mov     dword [via_play_pos],0
 .append:
         lea     rsi,[via_input]
-        mov     ecx,r13d
-        lea     r8d,[r14*2]
+        mov     ecx,r14d
 .frame:
-        cmp     r14d,1
-        jne     .stereo
-        movzx   eax,word [rsi]
-        imul    eax,0x10001
-        jmp     .store
-.stereo:
         mov     eax,[rsi]
-.store:
         mov     [rdi+rbx],eax
         add     ebx,4
         and     ebx,VIA_RING_MASK
-        add     rsi,r8
-        sub     ecx,r8d
+        add     rsi,4
+        sub     ecx,4
         jnz     .frame
         mov     [via_write_pos],ebx
         mfence

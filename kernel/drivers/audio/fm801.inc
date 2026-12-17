@@ -129,26 +129,6 @@ fm801_reset:
         jc      .failed
         xor     eax, eax
         fm801_out FM801_CODEC_CONTROL, ax
-        mov     eax, FM801_CODEC_READ or 0x7c
-        fm801_out FM801_CODEC_COMMAND, ax
-        mov     ebx, 750
-.codec_ready:
-        mov     eax, 1000
-        call    pcm_io_delay
-        jc      .failed
-        fm801_in FM801_CODEC_COMMAND, ax
-        and     eax, FM801_CODEC_VALID or FM801_CODEC_BUSY
-        cmp     eax, FM801_CODEC_VALID
-        je      .codec_found
-        dec     ebx
-        jnz     .codec_ready
-        jmp     .failed
-.codec_found:
-        fm801_in FM801_CODEC_DATA, ax
-        test    ax, ax
-        jz      .failed
-        cmp     ax, 0xffff
-        je      .failed
         xor     eax, eax
         fm801_out FM801_PCM_VOLUME, ax
         mov     eax, 0x9f1f
@@ -157,13 +137,9 @@ fm801_reset:
         fm801_out FM801_I2S_VOLUME, ax
         mov     eax, 3
         fm801_out FM801_I2S_MODE, ax
-        mov     bx, 0x02              ; AC'97 master, not muted
-        call    fm801_unmute
-        jc      .failed
-        mov     bx, 0x18              ; AC'97 PCM output, not muted
-        call    fm801_unmute
-        jc      .failed
-        xor     eax, eax
+        lea     rsi, [fm801_codec_read]
+        lea     rdi, [fm801_codec_write]
+        call    ac97_setup_playback
         jmp     .out
 .failed:
         mov     eax, FS_EIO
@@ -171,21 +147,56 @@ fm801_reset:
         app_leave
         ret
 
-; BX selects the codec register. Wait for the previous write and this one.
-fm801_unmute:
-        sub     rsp, 40
+; fm801.asm codec_io_r16: wait for the command port, then wait for
+; fresh data. The first vendor read also covers power-on link settling.
+fm801_codec_read:
+        push    rbx
+        sub     rsp, 32
+        mov     ebx, eax
         call    fm801_codec_idle
         jc      .out
-        xor     eax, eax
-        fm801_out FM801_CODEC_DATA, ax
         mov     eax, ebx
+        or      al, FM801_CODEC_READ
+        fm801_out FM801_CODEC_COMMAND, ax
+        mov     ebx, 750
+.poll:
+        mov     eax, 1000
+        call    pcm_io_delay
+        jc      .out
+        fm801_in FM801_CODEC_COMMAND, ax
+        and     eax, FM801_CODEC_VALID or FM801_CODEC_BUSY
+        cmp     eax, FM801_CODEC_VALID
+        je      .valid
+        dec     ebx
+        jnz     .poll
+        stc
+        jmp     .out
+.valid:
+        fm801_in FM801_CODEC_DATA, ax
+        clc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rbx
+        ret
+
+; fm801.asm codec_io_w16: latch data before issuing the register number.
+fm801_codec_write:
+        push    rbx
+        sub     rsp, 32
+        mov     ebx, eax
+        call    fm801_codec_idle
+        jc      .out
+        mov     eax, ebx
+        fm801_out FM801_CODEC_DATA, ax
+        shr     eax, 16
         fm801_out FM801_CODEC_COMMAND, ax
         mov     eax, 10
         call    pcm_io_delay
         jc      .out
         call    fm801_codec_idle
 .out:
-        lea     rsp, [rsp + 40]
+        lea     rsp, [rsp + 32]
+        pop     rbx
         ret
 
 fm801_codec_idle:
@@ -323,6 +334,7 @@ fm801_write:
         call    pcm_copy_from_user
         test    eax, eax
         jnz     .out
+        mov     r14d,edx                ; normalized stereo bytes
         mov     rdi, [fm801_ring]
         cmp     qword [fm801_owner], 0
         jne     .append
@@ -334,22 +346,14 @@ fm801_write:
         mov     dword [fm801_play_pos], 0
 .append:
         lea     rsi, [fm801_input]
-        mov     ecx, r13d
-        lea     r8d, [r14 * 2]
+        mov     ecx,r14d
 .frame:
-        cmp     r14d, 1
-        jne     .stereo
-        movzx   eax, word [rsi]
-        imul    eax, 0x10001
-        jmp     .store
-.stereo:
-        mov     eax, [rsi]
-.store:
+        mov     eax,[rsi]
         mov     [rdi + rbx], eax
         add     ebx, 4
         and     ebx, FM801_RING_MASK
-        add     rsi, r8
-        sub     ecx, r8d
+        add     rsi,4
+        sub     ecx,4
         jnz     .frame
         mov     [fm801_write_pos], ebx
         mfence

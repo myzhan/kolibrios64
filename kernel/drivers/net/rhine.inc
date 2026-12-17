@@ -1,8 +1,14 @@
 ; VIA Rhine I/II/III, adapted from KolibriOS drivers/ethernet/rhine.asm.
 ; The MAC uses four-dword linked descriptors and 32-bit DMA addresses.
-RHINE_RX_COUNT = NET_RX_COUNT
+; rhine.asm uses 32 entries in each chain. Pair RX and TX buffers in
+; one low-memory page per slot. Only the descriptors need contiguous DMA.
+RHINE_RX_COUNT = 32
+RHINE_TX_COUNT = 32
 RHINE_BUFFER = NET_FRAME_CAP
-RHINE_TX_BUFFER = net_tx_ring + 256
+RHINE_TX_OFFSET = MM_PAGE_SIZE/2
+if RHINE_RX_COUNT <> RHINE_TX_COUNT | RHINE_BUFFER > RHINE_TX_OFFSET | RHINE_TX_COUNT*16 > NET_Q_PAGES*4096
+        err 'Rhine descriptor or frame exceeds DMA area'
+end if
 RHINE_TIMEOUT = 2 * IRQ_TICK_HZ
 RHINE_STATION = 0x00
 RHINE_RX_CFG = 0x06
@@ -54,6 +60,38 @@ macro rhine_write offset, accumulator
         out     dx,accumulator
 end macro
 
+; rhine.asm DEFAULT_INTR (RX done/error, empty, overflow, dropped and
+; no buffer) plus TX completion, TX/PCI error and link-change interrupts.
+RHINE_LINK_CHANGE = 0x4000
+RHINE_IRQ_EVENTS = RHINE_RX_STALLED or 0x0007 or RHINE_TX_ERR or RHINE_PCI_ERR or RHINE_LINK_CHANGE
+rhine_irq_masked:
+        rhine_read RHINE_IMR,ax
+        test    ax,ax
+        ret
+
+rhine_irq_enable:
+        mov     ax,RHINE_IRQ_EVENTS
+        rhine_write RHINE_IMR,ax
+        rhine_read RHINE_IMR,ax
+        cmp     ax,RHINE_IRQ_EVENTS
+        ret
+
+rhine_irq_disable:
+        xor     eax,eax
+        rhine_write RHINE_IMR,ax
+        ret
+
+rhine_irq_ack:
+        rhine_read RHINE_ISR,ax
+        cmp     ax,-1
+        je      .out
+        and     ax,RHINE_IRQ_EVENTS
+        jz      .out
+        mov     [rhine_causes],ax
+        rhine_write RHINE_ISR,ax
+.out:
+        ret
+
 rhine_init:
         app_enter
         mov     [rhine_pci],ebx
@@ -87,6 +125,11 @@ rhine_init:
         loop    .eeprom_wait
         jmp     .fail
 .eeprom_ready:
+        cmp     byte [rhine_revision],0x40
+        jb      .station
+        mov     ecx,10000               ; Rhine II/III MAC settles after EEPROM reload
+        call    net_delay_us
+.station:
         rhine_read RHINE_STATION,eax
         test    al,1
         jnz     .fail
@@ -103,9 +146,7 @@ rhine_init:
         mov     al,1                   ; integrated PHY on Rhine III
 .phy_address:
         mov     [rhine_phy],al
-        mov     ecx,ebx
-        call    pci_cfg_read
-        cmp     eax,0x30651106
+        cmp     dword [rhine_id],0x30651106
         jne     .dma
         lea     ecx,[rbx+0x50]         ; VT6102 PCI MODE3 MII-enable bit
         call    pci_cfg_read
@@ -116,10 +157,19 @@ rhine_init:
         call    net_dma_base
         test    eax,eax
         jnz     .fail
-        lea     rax,[rdx+net_rx_frames-net_rx_ring+RHINE_RX_COUNT*RHINE_BUFFER-1]
+        lea     rax,[rdx+net_tx_ring-net_rx_ring+RHINE_TX_COUNT*16-1]
         shr     rax,32
         jnz     .fail
         mov     [rhine_dma],edx
+        xor     r15d,r15d
+.allocate:
+        call    pmm_alloc_page
+        test    eax,eax
+        jnz     .free
+        mov     [rhine_pages+r15*4],edx
+        inc     r15d
+        cmp     r15d,RHINE_RX_COUNT
+        jb      .allocate
         mov     byte [rhine_dead],0
         mov     byte [net_carrier_down],1
         call    rhine_configure
@@ -127,6 +177,14 @@ rhine_init:
         call    rhine_media
         mov     eax,1
         jmp     .out
+.free:
+        test    r15d,r15d
+        jz      .fail
+        dec     r15d
+        xor     ecx,ecx
+        xchg    ecx,[rhine_pages+r15*4]
+        call    pmm_free_page
+        jmp     .free
 .fail:
         xor     eax,eax
 .out:
@@ -163,6 +221,8 @@ rhine_wake:
         ret
 
 rhine_reset:
+        call    rhine_irq_disable
+        mov     word [rhine_causes],0
         mov     al,RHINE_RESET
         rhine_write RHINE_CMD_HI,al
         rhine_read RHINE_CMD_HI,al
@@ -203,6 +263,17 @@ rhine_configure:
         mov     al,RHINE_TX_RACE
         rhine_write RHINE_ISR2,al
 .registers:
+        ; VT3043 only. Original rhine.asm WriteMII(17h,2,1) rotates the
+        ; mask by eight before ORing it into the raw port word (10 FULL).
+        cmp     dword [rhine_id],0x30431106
+        jne     .backoff
+        mov     al,0x17
+        call    rhine_mii_read
+        cmp     eax,0xffff
+        jae     .backoff
+        or      ax,0x0200
+        call    rhine_mii_write_selected
+.backoff:
         rhine_read RHINE_CFG_D,al
         and     al,0xf0
         rhine_write RHINE_CFG_D,al
@@ -218,29 +289,39 @@ rhine_configure:
         rhine_write RHINE_TX_CFG,al
         mov     ebp,[rhine_dma]
         lea     rdi,[net_rx_ring]
-        lea     eax,[rbp+net_rx_frames-net_rx_ring]
-        lea     edx,[rbp+16]
-        mov     ecx,RHINE_RX_COUNT
-.rx:
+        lea     rsi,[net_tx_ring]
+        lea     r8d,[rbp+net_tx_ring-net_rx_ring]
+        mov     edx,ebp
+        mov     r9d,r8d
+        xor     ecx,ecx
+.pair:
+        mov     eax,[rhine_pages+rcx*4]
+        add     edx,16
         mov     dword [rdi],RHINE_OWN
         mov     dword [rdi+4],RHINE_BUFFER
         mov     [rdi+8],eax
         mov     [rdi+12],edx
-        add     eax,RHINE_BUFFER
-        add     edx,16
+        add     eax,RHINE_TX_OFFSET
+        add     r9d,16
+        mov     dword [rsi],0
+        mov     dword [rsi+4],RHINE_TX_FLAGS
+        mov     [rsi+8],eax
+        mov     [rsi+12],r9d
         add     rdi,16
-        loop    .rx
+        add     rsi,16
+        inc     ecx
+        cmp     ecx,RHINE_RX_COUNT
+        jb      .pair
         mov     [rdi-4],ebp
-        mov     dword [net_tx_ring],0
-        mov     dword [net_tx_ring+4],RHINE_TX_FLAGS
-        lea     eax,[rbp+RHINE_TX_BUFFER-net_rx_ring]
-        mov     [net_tx_ring+8],eax
-        lea     eax,[rbp+net_tx_ring-net_rx_ring]
-        mov     [net_tx_ring+12],eax
+        mov     [rsi-4],r8d
+        mov     eax,r8d
         rhine_write RHINE_TX_PTR,eax
         mov     eax,ebp
         rhine_write RHINE_RX_PTR,eax
         mov     dword [rhine_rx_slot],0
+        mov     dword [rhine_tx_slot],0
+        mov     dword [rhine_tx_last],0
+        mov     dword [rhine_tx_pending],0
         mov     byte [net_tx_busy],0
         mov     byte [rhine_command],RHINE_NO_TX_POLL
         mov     ecx,[rhine_pci]
@@ -291,6 +372,13 @@ rhine_start_phy:
         jz      .write
         or      ah,2                   ; restart auto-negotiation if configured
 .write:
+        call    rhine_mii_write_selected
+.done:
+        add     rsp,40
+        ret
+
+; AX = updated raw value, PHY and register selected by rhine_mii_read.
+rhine_mii_write_selected:
         rhine_write RHINE_MII_DATA,ax
         mov     al,0x20
         rhine_write RHINE_MII_CMD,al
@@ -304,7 +392,6 @@ rhine_start_phy:
         xor     eax,eax
         rhine_write RHINE_MII_CMD,al
 .done:
-        add     rsp,40
         ret
 
 rhine_media:
@@ -339,38 +426,50 @@ rhine_send:
         jne     .out
         cmp     byte [rhine_dead],0
         jne     .out
+        cmp     byte [net_tx_busy],0
+        jne     .out
         app_enter
+        mov     eax,[rhine_tx_slot]
+        mov     edi,[rhine_pages+rax*4]
+        add     edi,RHINE_TX_OFFSET
+        shl     eax,4
+        lea     r8,[net_tx_ring+rax]
+        test    dword [r8],RHINE_OWN
+        jnz     .owned
         mov     eax,ecx
         lea     rsi,[net_tx_frame]
-        lea     rdi,[RHINE_TX_BUFFER]
         cld
         rep     movsb
         or      eax,RHINE_TX_FLAGS
-        mov     [net_tx_ring+4],eax
+        mov     [r8+4],eax
         sfence
-        mov     dword [net_tx_ring],RHINE_OWN
+        mov     dword [r8],RHINE_OWN
         sfence
-        mov     rax,[irq_tick_count]
-        add     rax,RHINE_TIMEOUT
-        mov     [rhine_tx_due],rax
-        mov     byte [net_tx_busy],1
+        nic_tx_submit rhine_tx_slot, rhine_tx_pending, RHINE_TX_COUNT, rhine_tx_due, RHINE_TIMEOUT
         mov     al,[rhine_command]
         or      al,RHINE_TX_DEMAND
         rhine_write RHINE_CMD_HI,al
+.owned:
         app_leave
 .out:
         ret
 
 rhine_reap:
-        cmp     byte [net_tx_busy],0
+        cmp     dword [rhine_tx_pending],0
         je      .out
-        mov     eax,[net_tx_ring]
+        mov     eax,[rhine_tx_last]
+        shl     eax,4
+        mov     eax,[net_tx_ring+rax]
         test    eax,eax
         js      .out
+        lfence
         test    ax,0x8000
-        jnz     .out                   ; pump will reset the stopped engine
-        mov     byte [net_tx_busy],0
+        jnz     .stopped
         inc     qword [net_tx_packets]
+        nic_tx_retire rhine_tx_last, rhine_tx_pending, RHINE_TX_COUNT, rhine_tx_due, RHINE_TIMEOUT
+        jmp     rhine_reap
+.stopped:
+        mov     byte [net_tx_busy],1  ; do not enqueue more before the pump resets DMA
 .out:
         ret
 
@@ -379,10 +478,18 @@ rhine_pump:
         cmp     byte [rhine_dead],0
         jne     .done
         call    rhine_reap
-        xor     eax,eax
+        xor     r14d,r14d
+        cmp     dword [pci_intx_index],0
+        jne     .pending
+        cmp     dword [pci_msi_function],0
+        jne     .pending
         rhine_read RHINE_ISR,ax
-        mov     r14d,eax
+        movzx   r14d,ax
         rhine_write RHINE_ISR,ax
+        jmp     .status
+.pending:
+        xchg    r14w,[rhine_causes]
+.status:
         test    r14d,RHINE_PCI_ERR or RHINE_TX_ERR
         jnz     .restart
         cmp     byte [rhine_revision],0x40
@@ -393,9 +500,11 @@ rhine_pump:
         test    al,RHINE_TX_RACE
         jnz     .restart
 .tx:
-        cmp     byte [net_tx_busy],0
+        cmp     dword [rhine_tx_pending],0
         je      .media
-        mov     eax,[net_tx_ring]
+        mov     eax,[rhine_tx_last]
+        shl     eax,4
+        mov     eax,[net_tx_ring+rax]
         test    eax,eax
         js      .deadline
         test    ax,0x8000
@@ -405,9 +514,12 @@ rhine_pump:
         cmp     rax,[rhine_tx_due]
         jae     .restart
 .media:
+        test    r14d,RHINE_LINK_CHANGE
+        jnz     .link
         mov     rax,[irq_tick_count]
         cmp     rax,[rhine_next_media]
         jb      .rx
+.link:
         call    rhine_media
 .rx:
         mov     ebx,RHINE_RX_COUNT
@@ -431,8 +543,7 @@ rhine_pump:
         jb      .release
         cmp     ecx,RHINE_BUFFER-4
         ja      .release
-        imul    eax,r12d,RHINE_BUFFER
-        lea     rsi,[net_rx_frames+rax]
+        mov     esi,[rhine_pages+r12*4]
         inc     qword [net_rx_packets]
         call    net_receive
 .release:
@@ -455,7 +566,14 @@ rhine_pump:
         jc      .dead
         call    rhine_configure
         call    rhine_media
-        jmp     .done
+        cmp     dword [pci_intx_index],0
+        jne     .restore
+        cmp     dword [pci_msi_function],0
+        je      .done
+.restore:
+        call    rhine_irq_enable
+        je      .done
+        jmp     .stop_irq
 .dead:
         mov     ecx,[rhine_pci]
         add     ecx,4
@@ -467,6 +585,12 @@ rhine_pump:
         mov     byte [net_tx_busy],0
         mov     ecx,1
         call    net_set_carrier
+        cmp     dword [pci_intx_index],0
+        jne     .stop_irq
+        cmp     dword [pci_msi_function],0
+        je      .done
+.stop_irq:
+        call    net_irq_stop
 .done:
         app_leave
         ret

@@ -10,6 +10,11 @@ struct jpeg_arena {
     unsigned char *base;
     size_t used, mapped;
     unsigned long jump[8];
+#ifdef JPEG_RAW_PLUGIN
+    unsigned char *blocks;
+    unsigned char *output;
+    int allocation_failed;
+#endif
 };
 
 extern long k64_image_rewind(int fd);
@@ -17,6 +22,9 @@ extern long k64_image_read(int fd, void *buffer, size_t bytes);
 extern int k64_jpeg_setjmp(unsigned long *state) __attribute__((returns_twice));
 extern void k64_jpeg_longjmp(unsigned long *state) __attribute__((noreturn));
 
+#ifdef JPEG_RAW_PLUGIN
+static void *arena_alloc(j_common_ptr cinfo, size_t bytes);
+#else
 static void *arena_alloc(j_common_ptr cinfo, size_t bytes)
 {
     struct jpeg_arena *arena = cinfo->client_data;
@@ -33,6 +41,8 @@ static void *arena_alloc(j_common_ptr cinfo, size_t bytes)
     arena->used = end;
     return arena->base + start;
 }
+
+#endif
 
 void *jpeg_get_small(j_common_ptr cinfo, size_t bytes) { return arena_alloc(cinfo, bytes); }
 void *jpeg_get_large(j_common_ptr cinfo, size_t bytes) { return arena_alloc(cinfo, bytes); }
@@ -109,6 +119,9 @@ static unsigned cmyk_to_rgb(const unsigned char *p, int inverted)
            ((b * k + 127) / 255);
 }
 
+#ifdef JPEG_RAW_PLUGIN
+#include "cnv_jpeg.c"
+#else
 static int decode(unsigned char *heap, const void *input, size_t bytes,
                   size_t scratch_offset, struct k64_decoded_image *result,
                   unsigned maximum_side, unsigned maximum_pixels,
@@ -267,3 +280,4 @@ int k64_install_image(const struct k64_decoded_image *image, size_t required,
     k64_image_resize(required);
     return 0;
 }
+#endif

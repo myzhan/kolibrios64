@@ -6,7 +6,7 @@ XHCI_PCI_CLASS     = 0x0c0330
 XHCI_PCI_MEMORY    = 2
 XHCI_PCI_MASTER    = 4
 XHCI_PCI_NO_INTX   = 0x400
-XHCI_MMIO_VA       = 0xFFFFC00022000000
+XHCI_MMIO_VA       = 0xFFFFC00022000000 + XHCI_INSTANCE * XHCI_MMIO_MAX
 XHCI_MMIO_MAX      = 0x100000
 
 XHCI_HCSPARAMS1    = 4
@@ -65,7 +65,7 @@ XHCI_STAGE_READY   = 8
 ; Return XHCI_ABSENT, XHCI_READY or XHCI_FAILED. Activate one controller.
 xhci_init:
         input_enter
-        xor     r12d, r12d
+        mov     r12d,[xhci_scan_next]
 .scan:
         mov     ecx, r12d
         call    pci_next_function
@@ -81,6 +81,7 @@ xhci_init:
 
         mov     ecx, ebx
         call    pci_cfg_read
+        mov     [xhci_scan_next],r12d
         mov     [xhci_host_id], eax
         mov     eax, ebx
         shr     eax, 8
@@ -144,6 +145,20 @@ else
         mov     dword [rax + IRQ_LAPIC_LVT_TIMER], IRQ_LVT_MASK
 end if
         mov     byte [xhci_host_stage], XHCI_STAGE_HANDOFF
+        test    dword [r13 + XHCI_USBSTS], XHCI_NOT_READY
+        jnz     .handoff
+        ; Retain the firmware's port state before requesting ownership.
+        mov     rdx, r13
+        call    xhci_capture_ports_at
+        movzx   eax, byte [xhci_ports_powered]
+        mov     [xhci_pp_before_handoff], ax
+if defined K64_USB_DIAG
+        mov     eax,[xhci_root_pp]
+        mov     [xhci_fw_pp],eax
+        mov     eax,[xhci_root_ccs]
+        mov     [xhci_fw_ccs],eax
+end if
+.handoff:
         call    xhci_take_ownership
         test    eax, eax
         jnz     .restore
@@ -171,6 +186,15 @@ end if
         call    xhci_wait
         test    eax, eax
         jnz     .restore
+        call    xhci_capture_ports
+        movzx   eax,byte [xhci_ports_powered]
+        mov     [xhci_pp_before_reset],ax
+if defined K64_USB_DIAG
+        mov     eax,[xhci_root_pp]
+        mov     [xhci_pre_pp],eax
+        mov     eax,[xhci_root_ccs]
+        mov     [xhci_pre_ccs],eax
+end if
         mov     dword [r13 + XHCI_USBCMD], XHCI_RESET
         ; Intel xHC can hang if any register is accessed immediately after
         ; HCRST. Use the boot-calibrated TSC, with no xHC reads in the delay.
@@ -194,6 +218,16 @@ end if
         test    dword [r13 + XHCI_PAGESIZE], 1
         jz      .restore
 
+        call    xhci_capture_ports
+        movzx   eax,byte [xhci_ports_powered]
+        mov     [xhci_pp_after_reset],ax
+if defined K64_USB_DIAG
+        mov     eax,[xhci_root_pp]
+        mov     [xhci_post_pp],eax
+        mov     eax,[xhci_root_ccs]
+        mov     [xhci_post_ccs],eax
+end if
+
         ; ERSTBA publication can trigger DMA before Run is set.
         mov     byte [xhci_host_stage], XHCI_STAGE_DMA
         lea     ecx, [rbx + 4]
@@ -212,6 +246,10 @@ end if
         call    xhci_wait
         test    eax, eax
         jnz     .stop
+
+        ; PORTSC writes require HCHalted cleared. Power up before debounce.
+        call    xhci_restore_root_power
+        call    xhci_capture_ports
 
         mov     byte [xhci_host_stage], XHCI_STAGE_COMMAND
         xor     ecx, ecx
@@ -241,8 +279,8 @@ end if
         test    eax, eax
         jnz     .stop
 
-        ; Probe after legacy USB emulation has stopped. A real PS/2
-        ; keyboard takes precedence; the two pointer sources can coexist.
+        ; Stop legacy emulation before probing physical PS/2 devices.
+        ; The input layer merges their events with native USB HID.
         call    input_ps2_probe_once
         mov     byte [xhci_host_stage], XHCI_STAGE_ENUM
         call    xhci_enumerate
@@ -258,7 +296,13 @@ end if
         mov     eax, [r13 + XHCI_USBSTS]
         mov     [xhci_host_status], eax
         call    usb_bot_abandon_init
-        mov     byte [input_usb_devices], 0
+        ; Enumeration may already have published these before a later
+        ; controller error. Never expose their queues to desktop services.
+        mov     dword [usb_serial_ftdi+usb_serial_slot],0
+        mov     dword [usb_serial_acm+usb_serial_slot],0
+        mov     dword [usb_net_slot],0
+        mov     byte [xhci_host_devices], 0
+        call    xhci_merge_devices
         mov     qword [xhci_hub_probe_mask],0
         ; Reclaim scratchpads only after the controller confirms its halt.
         mov     dword [r13 + XHCI_USBCMD], 0
@@ -295,7 +339,19 @@ end if
         mov     eax, XHCI_ABSENT
 .out:
         mov     r15d, eax
+        cmp     word [xhci_pp_before_handoff],0x100
+        jne     .report_power
+        cmp     word [xhci_pp_before_reset],0x100
+        je      .report_host
+.report_power:
+        call    xhci_report_reset_power
+.report_host:
+if XHCI_INSTANCE <> 0
+        test    r15d,r15d
+        jz      .no_host
+end if
         call    xhci_report_host
+.no_host:
         mov     eax, r15d
         input_leave
         ret
@@ -310,10 +366,12 @@ include 'xhci-hub-runtime.inc'
 include 'xhci-slots.inc'
 include 'xhci-root-runtime.inc'
 include 'xhci-hid.inc'
+include 'xhci-root-resume.inc'
 include 'hid-boot-keys.inc'
 include 'xhci-ctl-clock.inc'
 include 'mass-storage-bot.inc'
 include 'xhci-bulk.inc'
+include 'cdc-notify.inc'
 include 'serial-bulk.inc'
 include 'ftdi-serial.inc'
 include 'cdc-acm.inc'

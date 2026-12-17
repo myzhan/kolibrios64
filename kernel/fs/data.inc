@@ -38,6 +38,7 @@ fs_backup_info_lba:  dq 0
 fs_iso_blocks:       dd 0
 fs_iso_joliet:       dd 0
 fs_iso_root_size:    dq 0
+fs_iso_volume_desc:  dq 0
 fs_ext_base:         dq 0
 fs_ext_blocks:       dq 0
 fs_ext_inodes:       dd 0
@@ -63,6 +64,16 @@ fs_ntfs_base:        dq 0
 fs_ntfs_mft_offset:  dq 0
 fs_ntfs_mirror_offset: dq 0
 fs_ntfs_writable:    dq 0
+fs_xfs_version:      dd 0
+fs_xfs_block_shift:  dd 0
+fs_xfs_ag_blocks:    dd 0
+fs_xfs_ag_shift:     dd 0
+fs_xfs_inode_shift:  dd 0
+fs_xfs_inop_shift:   dd 0
+fs_xfs_dir_shift:    dd 0
+fs_xfs_filetype:     dd 0
+fs_xfs_base:         dq 0
+fs_xfs_uuid:         dq 0,0
 end if
 
 ; the single sector direct mapped cache bookkeeping
@@ -192,43 +203,92 @@ fs_ntfs_mft_tail:    dq 0
 fs_ntfs_mft_vcns:    dq 0
 fs_ntfs_mft_init:    dq 0
 ; Keep scratch buffers file-backed while emitting their zeros in bulk.
-macro ntfs_zero_buffer length*
+macro fs_zero_buffer length*
         rb length - 1
         db 0
 end macro
-fs_ntfs_mft_extent:  ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_mft:         ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_record:      ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_directory:   ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_index:       ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_mft_extent:  fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_mft:         fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_record:      fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_directory:   fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_index:       fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_live_node:   fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_live_dir:    dq 0
+fs_ntfs_live_mask:   dq 0
+fs_ntfs_live_window: dd 0
 fs_ntfs_list_bytes:  dd 0
 fs_ntfs_list_base:   dq 0
 fs_ntfs_list_record: dq 0
-fs_ntfs_attr_list:   ntfs_zero_buffer NTFS_MAX_ATTRIBUTE_LIST
+fs_ntfs_attr_list:   fs_zero_buffer NTFS_MAX_ATTRIBUTE_LIST
 fs_ntfs_selected_ref: dq 0
-fs_ntfs_log_page:    ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_log_page:    fs_zero_buffer NTFS_MAX_RECORD
 fs_ntfs_bitmap_window: db NTFS_BITMAP_WINDOW dup 0
-fs_ntfs_resize_record: ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_resize_index: ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_resize_record: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_replaced_record: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_replaced_pairs: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_resize_index: fs_zero_buffer NTFS_MAX_RECORD
 fs_ntfs_resize_spans: db (NTFS_INDEX_MAX_SPANS*NTFS_INDEX_SPAN_BYTES) dup 0
 fs_ntfs_resize_index_plan: dq 0
-fs_ntfs_resize_pairs: ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_resize_payload: ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_split_entries:  ntfs_zero_buffer (NTFS_MAX_RECORD+1024)
-fs_ntfs_split_parent:   ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_split_branch:   ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_resize_pairs: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_resize_payload: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_entries:  fs_zero_buffer (NTFS_MAX_RECORD+1024)
+fs_ntfs_split_parent:   fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_mapping:  fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_bridge:   fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_bitmap_before: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_bitmap_after:  fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_new_extents: fs_zero_buffer NTFS_SPLIT_EXTENT_ARENA_BYTES
+fs_ntfs_split_list_record: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_list_mapping: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_split_list_payload: fs_zero_buffer NTFS_MAX_ATTRIBUTE_LIST
+fs_ntfs_split_list_pairs: dq 0
+fs_ntfs_split_list_retired: dq 0
+fs_ntfs_split_next_free_lcn: dq 0
+fs_ntfs_split_extent_refs: dq (NTFS_SPLIT_EXTENT_ARENA_BYTES/512) dup 0
+fs_ntfs_split_extent_count: dd 0
+fs_ntfs_split_indexed_ref: dq 0
+fs_ntfs_split_next_vcn: dq 0
+fs_ntfs_split_previous_lcn: dq 0
+fs_ntfs_split_tail_owner: dq 0
+fs_ntfs_split_tail_terminator: dd 0
+fs_ntfs_split_tail_instance: dw 0
+fs_ntfs_split_pending: db 0
+fs_ntfs_split_branch:   fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_insert_dir_owner: dq 0
+fs_ntfs_insert_root_buffer: dq 0
+fs_ntfs_insert_root_owner: dq 0
+fs_ntfs_insert_alloc_owner: dq 0
+fs_ntfs_insert_bitmap_owner: dq 0
+fs_ntfs_insert_root_instance: dw 0
+fs_ntfs_insert_alloc_instance: dw 0
+fs_ntfs_insert_bitmap_instance: dw 0
 fs_ntfs_insert_ancestors: dd 0
 fs_ntfs_insert_path:     db (NTFS_INDEX_MAX_DEPTH*NTFS_INDEX_PATH_ENTRY) dup 0
 fs_ntfs_split_slots:     dq (2*NTFS_INDEX_MAX_DEPTH+1) dup 0
-fs_ntfs_cow_entries:     ntfs_zero_buffer (NTFS_MAX_RECORD+1024)
+fs_ntfs_cow_entries:     fs_zero_buffer (NTFS_MAX_RECORD+1024)
 fs_ntfs_cow_pivot:       db 608 dup 0
+fs_ntfs_delete_key:      db 608 dup 0
+fs_ntfs_parent_name:     db (66+2*FS_LFN_MAX_UNITS) dup 0
+fs_ntfs_empty_slots:     dd NTFS_INDEX_MAX_DEPTH dup 0
 fs_ntfs_cow_branch_tail: dq 0
 fs_ntfs_cow_slot_count:  dd 0
-fs_ntfs_data_first:  ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_data_extent: ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_index_root_record: ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_index_alloc_record: ntfs_zero_buffer NTFS_MAX_RECORD
-fs_ntfs_index_bitmap_record: ntfs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_data_first:  fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_data_extent: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_index_root_record: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_index_alloc_record: fs_zero_buffer NTFS_MAX_RECORD
+fs_ntfs_index_bitmap_record: fs_zero_buffer NTFS_MAX_RECORD
+fs_xfs_superblock:   fs_zero_buffer 4096
+fs_xfs_inode:        fs_zero_buffer 2048
+fs_xfs_dir:          fs_zero_buffer 65536
+fs_xfs_dir_index:    fs_zero_buffer 65536
+fs_xfs_btree:        fs_zero_buffer 65536
+fs_xfs_inode_bytes:  dq 0
+fs_xfs_inode_number: dq 0
+fs_xfs_fork:         dq 0
+fs_xfs_fork_bytes:   dd 0
+fs_xfs_extent_count: dq 0
+fs_xfs_lookup_name:  dq 0
+fs_xfs_lookup_bytes: dq 0
 fs_exfat_boot:       db 512 dup 0
 fs_exfat_sector:     db 512 dup 0
 fs_exfat_set:        db 8192 dup 0
@@ -251,12 +311,18 @@ fs_iso_utf8:         db (UTF8_DIRENT_LONG_SIZE-UTF8_DIRENT_NAME) dup 0
 fs_iso_cached:       dq -1
 fs_iso_bytes:        dq 0
 fs_iso_identifier:   db 255 dup 0
+fs_label_utf8:       db VOLUME_LABEL_BYTES dup 0
+fs_label_units:      dw 11 dup 0
+fs_label_lengths:    dd FS_VOLUME_SLOTS dup -1
+fs_label_cache:      db FS_VOLUME_SLOTS * VOLUME_LABEL_BYTES dup 0
 fs_ro_tree_frames:   db (FS_RO_COPY_DEPTH+1)*FS_RO_TREE_FRAME dup 0
 fs_volume_failed:    db FS_VOLUME_SLOTS dup 0
 fs_volume_hints_clear: db FS_VOLUME_SLOTS dup 0
 fs_volume_scan:      dd FS_VOLUME_SLOTS dup 2
 fs_space_cursor:      rq FS_VOLUME_SLOTS
 fs_space_free:        rq FS_VOLUME_SLOTS
+fs_exfat_scan_cluster: rd FS_VOLUME_SLOTS
+fs_exfat_scan_ahead:   rd FS_VOLUME_SLOTS
 tmpdisk_present:     dd 0
 fs_lfn_units:        dw (FS_LFN_MAX_SLOTS * FS_LFN_SLOT_UNITS) dup 0
 fs_lfn_slots:        db 0
@@ -289,6 +355,10 @@ fs_write_failed:     db 0
 fs_parent_path:      db FS_PATH_MAX dup 0
 fs_system_dir:       db "0:/kolibrios",0
                      db FS_PATH_MAX-($-fs_system_dir) dup 0
+fs_alias_name:       db '/',0
+                     db DIRECTORY_ALIAS_MAX dup 0
+        align 8
+fs_alias_path:       db FS_PATH_MAX dup 0
 fs_aux_path:         db FS_PATH_MAX dup 0
 fs_aux_stat:         db FS_STAT_SIZE dup 0
 fs_aux_retry:        dq 0
@@ -297,6 +367,35 @@ fs_write_name:       db 11 dup 0
 fs_write_entry:      db FS_ENTRY_SIZE dup 0
 fs_write_sector:     db FS_SECTOR_SIZE dup 0
 fs_copy_sector:      db FS_SECTOR_SIZE dup 0
+; Working copy during one serialized filesystem call. Suspended contexts
+; and destination paths reside in their originating process slots.
+fs_job_context:
+fs_job_read_mask:    dd 0
+fs_job_write_mask:   dd 0
+fs_job_input_serial: dq 0
+fs_job_output_serial:dq 0
+fs_job_media:        dq 0
+fs_job_source:       dd 0
+fs_job_target:       dd 0
+fs_job_seen:         dq 0
+fs_job_slot:         dq 0,0
+fs_job_lfn_slots:    dq (FS_LFN_MAX_SLOTS * 2) dup 0
+fs_job_lfns:         db 0
+fs_job_mode:         db 0
+fs_job_frames:       dq 0
+fs_job_log:          dq 0
+fs_job_parent:       dq 0
+fs_job_root:         dq 0
+fs_job_entry:        dq 0
+fs_job_record:       dq 0
+fs_job_cluster:      dq 0
+fs_job_remaining:    dq 0
+fs_job_bytes:        dq 0
+fs_job_budget:       dd 0
+fs_job_running:      db 0
+fs_job_lost:         db 0
+fs_job_metadata:     db FS_ENTRY_SIZE dup 0
+FS_JOB_CONTEXT_SIZE = $ - fs_job_context
 fs_tree_source:      dd 0
 fs_tree_target:      dd 0
 fs_tree_frames:      dq 0

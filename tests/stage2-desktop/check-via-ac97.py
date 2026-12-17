@@ -20,6 +20,7 @@ def fixture_edits(variant, revision):
     driver = 'drivers/audio/via-ac97.inc'
     model = (HERE / 'via-ac97-model.inc').read_text()
     pci_id = {'VIA_686': '0x30581106', 'VIA_823X': '0x30591106'}[variant]
+    warm = int(revision == 0x40)
     port_macros = []
     for base in ('[via_base]', '[via_channel]'):
         prefix = f'        mov     edx,{base}\n        add     edx,offset\n'
@@ -43,10 +44,12 @@ def fixture_edits(variant, revision):
         (driver, 'lea     ecx,[rbx+0x10]', 'lea     ecx,[rbx+0x14]'),
         (driver, 'movzx   r13d,al', f'mov     r13d,{revision}'),
         (driver, '        test    al,1\n        jnz     .enable',
-         '        xor     eax,eax\n        test    al,1\n        jnz     .enable'),
+         f'        mov     eax,{warm}\n        test    al,1\n        jnz     .enable'),
         (driver, '        test    al,1\n        jnz     .link_ready',
          '        test    byte [via_model_link],1\n        jnz     .link_ready'),
         (driver, 'via_link_write:', 'via_model_real_link_write:'),
+        ('drivers/audio/pcm-delay.inc', 'pcm_io_delay:', '''pcm_io_delay:
+        call    via_model_delay'''),
         *port_macros,
         (driver, '\nvia_init:', '\n' + model + '\nvia_init:'),
         ('drivers/audio/state.inc', 'via_input rb VIA_PERIOD', '''via_input rb VIA_PERIOD
@@ -62,7 +65,12 @@ via_model_fault db 0
 via_model_failed db 0
 via_model_wrapped db 0
 via_model_restart db 0
-via_model_link db 0'''),
+via_model_elapsed dd 0
+via_model_phase db 0
+via_model_link db 0
+via_model_reset db 0
+via_model_pending db 0
+via_model_reads db 0'''),
         ('desktop/desktop.inc', '        call    pcm_pending',
          '        call    via_model_tick\n        call    pcm_pending'),
     ]

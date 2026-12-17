@@ -15,5 +15,5 @@ args = parser.parse_args()
 with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / 'kfm.c'
     shutil.copyfile(APP / source.name, source)
-    output = fasm_source(compile_c(source, args.clang), 'kfm', 'kfm_bss', read_only_tables=True)
-    (APP / 'core.inc').write_text(output)
+    output = fasm_source(compile_c(source, args.clang, extra_flags=('-I'+str(APP),)), 'kfm', 'kfm_bss', read_only_tables=True)
+    (APP / 'core.inc').write_text(output.replace('end virtual\n', 'assert $ <= 0x1007ef000\nend virtual\n'))

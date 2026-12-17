@@ -1,11 +1,16 @@
 ; PIT channel 2 is shared by every process. Zero means the gate is closed.
 pc_speaker_deadline dq 0
+pc_speaker_muted db 0
 pc_speaker_owner dq 0
 
-pc_speaker_sequence rb 32*3
-pc_speaker_pending rb 32*3
+pc_speaker_sequence rb SPEAKER_SEQUENCE_LIMIT*3
+pc_speaker_pending rb SPEAKER_SEQUENCE_LIMIT*3
 pc_speaker_count dd 0
 pc_speaker_index dd 0
+
+align 8
+mpu401_owner dq 0
+mpu401_present db 0
 
 align 8
 ac97_owner dq 0
@@ -37,6 +42,7 @@ align 8
 pcm_volume_level dd 5
 pcm_volume_mute dd 0
 pcm_volume_sequence dq 0
+pcm_mixer_levels dd PCM_MIXER_MAX, PCM_MIXER_MAX
 align 4
 sb16_input rb 4096
 sb16_queue rb 32768
@@ -56,10 +62,12 @@ hda_corb_mask dd 0
 hda_rirb_mask dd 0
 hda_speaker dd 0
 hda_headphone dd 0
+hda_primary_ctl dd 0
 hda_jack_ctl dd 0
 hda_jack_polled dd 0
 hda_route_input rw 128
 hda_jack_active db 0
+hda_immediate db 0
 align 4
 hda_read_pos dd 0
 hda_write_pos dd 0
@@ -76,6 +84,7 @@ es137x_probed dd 0
 es137x_base dd 0
 es137x_id dd 0
 es137x_control dd 0
+es137x_status dd 0                     ; persistent AC97 RESET# level
 es137x_play_pos dd 0
 es137x_write_pos dd 0
 es137x_phase dd 0
@@ -104,6 +113,24 @@ fm801_base dd 0
 fm801_play_pos dd 0
 fm801_write_pos dd 0
 fm801_input rb FM801_WRITE_BLOCK
+
+align 8
+pcm_dma_owner dq 0
+pcm_dma_buffer dq 0
+pcm_dma_position dq 0
+pcm_dma_start dq 0
+pcm_dma_halt dq 0
+pcm_dma_last_poll dq 0
+pcm_dma_last_motion dq 0
+pcm_dma_read_pos dd 0
+pcm_dma_write_pos dd 0
+pcm_dma_input rb PCM_DMA_BLOCK
+
+emu_probed dd 0
+emu_base dd 0
+geode_probed dd 0
+align 8
+geode_base dq 0
 
 align 8
 via_owner dq 0

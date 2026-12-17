@@ -8,6 +8,8 @@ org APP_BASE
 
 include '../common/window.inc'
 include '../common/system.inc'
+include '../common/setup.inc'
+TEXT_UNICODE_UTF8 = 1
 
 GRID_X = 24
 GRID_Y = 70
@@ -22,125 +24,29 @@ month           rd 1
 day             rd 1
 today           rd 1
 decimal_text    rb 21
+button_style    rd 1
+ctrl_down       rd 1
+draft_year      rd 1
+draft_time      rd 1
+notice          rd 1
+focus           rb 1
+typing          rb 1
+dropdown        rb 1
+raised          rb 1
+edit_mode       rb 1
+clock_text      rb 9
+week_offset     rb 1
+words           rq CAL_WORDS
 end virtual
+include '../common/events.inc'
+include '../common/screen.inc'
+include '../common/button.inc'
 
-start:
-        cld
-        mov     dword [year], 2000
-        mov     dword [month], 1
-        mov     dword [day], 1
-        call    go_today
-.paint:
-        call    paint_calendar
-.key:
-        mov     eax, SYS_READ_KEY
-        syscall
-        test    edx, edx
-        jz      .poll
-        test    edx, 0x80
-        jnz     .key
-        mov     edi, -1
-        cmp     edx, 1                  ; Esc
-        je      .exit
-        cmp     edx, 0x147              ; Home
-        je      .today
-        cmp     edx, 0x149              ; Page Up
-        je      .month
-        cmp     edx, 0x1a               ; [
-        je      .year
-        cmp     edx, 0x14b              ; Left
-        je      .day
-        mov     edi, 1
-        cmp     edx, 0x151              ; Page Down
-        je      .month
-        cmp     edx, 0x1b               ; ]
-        je      .year
-        cmp     edx, 0x14d              ; Right
-        je      .day
-        mov     edi, -7
-        cmp     edx, 0x148              ; Up
-        je      .day
-        mov     edi, 7
-        cmp     edx, 0x150              ; Down
-        je      .day
-        jmp     .key
-.poll:
-        mov     eax, SYS_POLL
-        mov     edi, POLL_CLIENT
-        syscall
-        test    edx, POLL_PRESS
-        jz      .key
-        movzx   ebx, ax
-        shr     eax, 16
-        cmp     eax, CONTROLS_Y
-        jb      .grid_click
-        cmp     eax, CONTROLS_Y + 28
-        jae     .key
-        cmp     ebx, GRID_X
-        jb      .key
-        mov     edi, -1
-        cmp     ebx, 152
-        jb      .month
-        mov     edi, 1
-        cmp     ebx, 280
-        jb      .month
-        cmp     ebx, 408
-        jb      .today
-        jmp     .key
-.grid_click:
-        sub     eax, GRID_Y
-        cmp     eax, CELL_H * 6
-        jae     .key
-        xor     edx, edx
-        mov     ecx, CELL_H
-        div     ecx
-        imul    r12d, eax, 7
-        lea     eax, [rbx - GRID_X]
-        cmp     eax, CELL_W * 7
-        jae     .key
-        xor     edx, edx
-        mov     ecx, CELL_W
-        div     ecx
-        add     r12d, eax
-        call    first_weekday
-        sub     r12d, eax
-        inc     r12d
-        jle     .key
-        call    current_month_days
-        cmp     r12d, eax
-        ja      .key
-        mov     [day], r12d
-        jmp     .paint
-.today:
-        call    go_today
-        jmp     .paint
-.month:
-        call    step_month
-        jmp     .paint
-.year:
-        mov     eax, [year]
-        add     eax, edi
-        lea     ecx, [rax - 1]
-        cmp     ecx, 9998
-        ja      .key
-        mov     [year], eax
-        call    clamp_day
-        jmp     .paint
-.day:
-        add     edi, [day]
-        test    edi, edi
-        jle     .key
-        mov     ebx, edi
-        call    current_month_days
-        cmp     ebx, eax
-        ja      .key
-        mov     [day], ebx
-        jmp     .paint
-.exit:
-        xor     edi, edi
-        mov     eax, SYS_EXIT
-        syscall
-        ud2
+
+include 'locale.inc'
+include 'input.inc'
+include 'clock.inc'
+include 'header.inc'
 
 go_today:
         mov     edi, SYSTEM_DATE
@@ -244,7 +150,8 @@ first_weekday:
         call    leap_year
         add     r8d, eax
 .divide:
-        mov     eax, r8d
+        movzx   eax,byte [week_offset]
+        add     eax,r8d
         xor     edx, edx
         mov     ecx, 7
         div     ecx
@@ -252,21 +159,9 @@ first_weekday:
         ret
 
 paint_calendar:
+        call    read_button_style
         call    clear_canvas
-        mov     eax, [month]
-        lea     rdx, [months]
-        mov     rcx, [rdx + rax * 8 - 8]
-        mov     edi, GRID_X
-        mov     esi, 18
-        mov     edx, COLOR_TITLE
-        call    draw_text
-        mov     eax, [year]
-        lea     rdi, [decimal_text]
-        call    format_decimal
-        canvas_text 112, 18, COLOR_TITLE, decimal_text
-        cmp     dword [today], 0
-        jne     .weekdays
-        canvas_text 320, 18, COLOR_MUTED, no_rtc
+        call    draw_header
 .weekdays:
         xor     r12d, r12d
 .weekday:
@@ -274,8 +169,8 @@ paint_calendar:
         add     edi, GRID_X + 12
         mov     esi, 49
         mov     edx, COLOR_MUTED
-        lea     rcx, [weekday_names]
-        lea     rcx, [rcx + r12 * 4]
+        lea     rcx,[words+12*8]
+        mov     rcx,[rcx+r12*8]
         call    draw_text
         inc     r12d
         cmp     r12d, 7
@@ -299,7 +194,13 @@ paint_calendar:
         jne     .fill
         mov     ecx, COLOR_SELECTED
 .fill:
+        cmp     byte [raised],0
+        je      .flat
+        canvas_button r12d,r13d,CELL_W-3,CELL_H-3,ecx
+        jmp     .digits
+.flat:
         canvas_box r12d, r13d, CELL_W - 3, CELL_H - 3, ecx
+.digits:
         mov     eax, r14d
         lea     rdi, [decimal_text]
         call    format_decimal
@@ -321,35 +222,44 @@ paint_calendar:
         inc     r14d
         cmp     r14d, r15d
         jbe     .cell
-        canvas_box 24, CONTROLS_Y, 124, 28, COLOR_PANEL
-        canvas_box 152, CONTROLS_Y, 124, 28, COLOR_PANEL
-        canvas_box 280, CONTROLS_Y, 124, 28, COLOR_PANEL
-        canvas_text 36, CONTROLS_Y + 6, COLOR_TEXT, prev_button
-        canvas_text 164, CONTROLS_Y + 6, COLOR_TEXT, next_button
-        canvas_text 292, CONTROLS_Y + 6, COLOR_TEXT, today_button
-        canvas_text 24, 300, COLOR_MUTED, controls
+        cmp     byte [edit_mode],0
+        je      .normal
+        call    draw_confirmation
+        jmp     present_canvas
+.normal:
+        canvas_button 24, CONTROLS_Y, 124, 28, COLOR_PANEL
+        canvas_button 152, CONTROLS_Y, 124, 28, COLOR_PANEL
+        canvas_button 280, CONTROLS_Y, 124, 28, COLOR_PANEL
+        cal_text 36, CONTROLS_Y + 6, COLOR_TEXT, 19
+        cal_text 164, CONTROLS_Y + 6, COLOR_TEXT, 20
+        cal_text 292, CONTROLS_Y + 6, COLOR_TEXT, 21
+        canvas_button 408,CONTROLS_Y,100,28,COLOR_PANEL
+        canvas_button 512,CONTROLS_Y,100,28,COLOR_PANEL
+        cal_text 530,266,COLOR_TEXT,24
+        cmp     byte [raised],0
+        jne     .flat_label
+        cal_text 422,266,COLOR_TEXT,22
+        jmp     .help
+.flat_label:
+        cal_text 418,266,COLOR_TEXT,23
+.help:
+        mov     eax,[notice]
+        lea     rcx,[words+29*8]
+        test    eax,eax
+        jz      .notice
+        inc     eax                      ; entry 30 is confirmation help
+.notice:
+        mov     rcx,[rcx+rax*8]
+        mov     edi,24
+        mov     esi,300
+        mov     edx,COLOR_MUTED
+        call    draw_text
+        cmp     byte [dropdown],0
+        je      .done
+        call    draw_dropdown
+.done:
         jmp     present_canvas
 
-no_rtc          db 'RTC date unavailable', 0
-prev_button     db 'Prev month', 0
-next_button     db 'Next month', 0
-today_button    db 'Today', 0
-controls        db 'ARROWS Day  PGUP/PGDN Month  [ / ] Year  HOME Today  ESC Close', 0
-weekday_names   db 'Mon', 0, 'Tue', 0, 'Wed', 0, 'Thu', 0, 'Fri', 0, 'Sat', 0, 'Sun', 0
 month_days      db 31,28,31,30,31,30,31,31,30,31,30,31
 month_offsets   dw 0,31,59,90,120,151,181,212,243,273,304,334
-months          dq jan,feb,mar,apr,may,jun,jul,aug,sep,oct,nov,december
-jan             db 'January', 0
-feb             db 'February', 0
-mar             db 'March', 0
-apr             db 'April', 0
-may             db 'May', 0
-jun             db 'June', 0
-jul             db 'July', 0
-aug             db 'August', 0
-sep             db 'September', 0
-oct             db 'October', 0
-nov             db 'November', 0
-december        db 'December', 0
-
 include '../common/canvas.inc'

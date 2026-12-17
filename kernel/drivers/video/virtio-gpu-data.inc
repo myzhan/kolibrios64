@@ -25,5 +25,6 @@ gpu_used:               db 4 + GPU_QUEUE_SIZE * 8 dup 0
         align 16
 gpu_response:           db GPU_RESPONSE_BYTES dup 0
         align 4096
-gpu_request:            db GPU_REQUEST_BYTES dup 0
+gpu_request:            rb GPU_REQUEST_BYTES - 1
+                        db 0
 gpu_backing:            dq GPU_MAX_PAGES dup 0

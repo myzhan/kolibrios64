@@ -106,6 +106,9 @@ command_view:
         inc     r8d
         jmp     .back
 .start:
+if defined RUN_WITH_PICKER
+        mov     [first_col],ecx
+end if
         lea     rsi,[rdi+rcx]
         mov     edx,FIELD_COLUMNS
 .forward:
@@ -126,79 +129,18 @@ command_view:
         ret
 
 paste_command:
-        mov     edi,SYSTEM_CLIP_COUNT
-        mov     eax,SYS_SYSTEM
-        syscall
+        lea     rdi,[command]
+        mov     r9d,MAX_COMMAND
+        call    paste_line
         test    eax,eax
         jz      .done
-        lea     esi,[rax-1]
-        mov     r8,rdx
-        lea     rdx,[paste_buffer]
-        mov     r10d,CLIPBOARD_MAX_BYTES
-        call    clipboard_read_snapshot
-        test    rax,rax
-        js      .bad
-        jz      .done
-        cmp     edx,CLIPBOARD_TEXT
-        jne     .bad
-        mov     r12d,eax
-        lea     rsi,[paste_buffer]
-        cmp     byte [rsi+r12-1],0
-        jne     .validate
-        dec     r12d
-        jz      .done
-.validate:
-        mov     ecx,r12d
-        call    utf8_validate
+        lea     rdx,[paste_error]
+        xor     ecx,ecx
         test    eax,eax
-        jnz     .bad
-        lea     rsi,[paste_buffer]
-        mov     ecx,r12d
-.scan:
-        lodsb
-        cmp     al,9
-        je      .next
-        cmp     al,32
-        jb      .bad
-        cmp     al,127
-        je      .bad
-.next:
-        loop    .scan
-        lea     rdi,[command]
-        mov     eax,[input_len]
-        mov     edx,[cursor]
-        cmp     byte [select_all],0
-        je      .capacity
-        xor     eax,eax
-        xor     edx,edx
-.capacity:
-        lea     ecx,[rax+r12]
-        cmp     ecx,MAX_COMMAND
-        ja      .bad
-        mov     [input_len],ecx
-        lea     rsi,[rdi+rax]
-        lea     rdi,[rsi+r12]
-        mov     ecx,eax
-        sub     ecx,edx
-        inc     ecx
-        std
-        rep movsb
-        cld
-        inc     rdi
-        sub     rdi,r12
-        lea     rsi,[paste_buffer]
-        mov     ecx,r12d
-        rep movsb
-        lea     rdi,[command]
-        mov     ecx,[input_len]
-        mov     byte [rdi+rcx],0
-        mov     byte [select_all],0
-        lea     eax,[rdx+r12]
-        mov     [cursor],eax
-        mov     qword [error],0
+        cmovs   rcx,rdx
+        mov     [error],rcx
 .done:
         ret
-.bad:
-        lea     rax,[paste_error]
-        mov     [error],rax
-        ret
+
+LINE_PASTE_TABS = 1
+include '../common/line-paste.inc'

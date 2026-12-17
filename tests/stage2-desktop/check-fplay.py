@@ -37,6 +37,12 @@ def without_huffman_tables(jpeg):
     return bytes(output) + jpeg[at:]
 
 
+def g711_samples(codec, tones, rate=8000):
+    positive = {6: 0x95, 7: 0xaf}[codec]
+    return bytes(positive ^ (0x80 if sample*2*hz//rate & 1 else 0)
+                 for frequencies in tones for sample in range(rate) for hz in frequencies)
+
+
 def make_avi(video=b'DIB ', audio_codec=0):
     width, height = (65 if video in (b'DIB ', b'MJPG') else 64), 48
     stride = (width*3 + 3) & ~3
@@ -55,6 +61,10 @@ def make_avi(video=b'DIB ', audio_codec=0):
             samples = b''.join(struct.pack('<h', round(10000*math.sin(2*math.pi*440*i/rate)))
                                for i in range(2*rate))
             bytes_per_second, packet_size = rate*block, 8192
+        elif audio_codec in (6, 7):
+            rate, channels, block, bits = 8000, 2, 2, 8
+            samples = g711_samples(audio_codec, ((400, 600), (800, 1000), (800, 1000)))
+            bytes_per_second, packet_size = rate*block, 502
         else:
             rate, channels, block, bits = 8000, 2, 1, 0
             samples = (HERE / 'fixtures/sine.mp3').read_bytes()
@@ -118,11 +128,32 @@ def heard_pcm(path, frequency, after=0, *, channel=0, minimum_span=1000):
     return False
 
 
+def heard_g711(path, codec, frequencies, after):
+    magnitude = {6: 2112, 7: 4092}[codec]
+    for channel, hz in enumerate(frequencies):
+        samples = recorded_pcm(path, after, channel)
+        if not heard_pcm(path, hz, after, channel=channel):
+            return False
+        if any(sum(abs(value-expected) <= 4 for value in samples) < 1000
+               for expected in (magnitude, -magnitude)):
+            return False
+    return True
+
+
+def capture_at_unity(work, manifest):
+    settings = work / 'volume.dat'
+    settings.write_bytes(struct.pack('<II', 10, 0))
+    manifest['/SETTINGS/VOLUME.DAT'] = settings
+
+
 def check(work, bin_dir):
     manifest = fixture_manifest(BUILDER, ROOT / 'user/desktop-manifest.json')
+    capture_at_unity(work, manifest)
     for name, data in {'RAW.AVI': make_avi(), 'MOTION.AVI': make_avi(b'MJPG', 1),
                        'PACKED.AVI': make_avi(b'UYVY', 0x55),
-                       'PLANAR.AVI': make_avi(b'NV12'), 'BROKEN.AVI': make_avi()[:-3]}.items():
+                       'PLANAR.AVI': make_avi(b'NV12'), 'BROKEN.AVI': make_avi()[:-3],
+                       'ALAW.AVI': make_avi(audio_codec=6),
+                       'MULAW.AVI': make_avi(audio_codec=7)}.items():
         source = work / name
         source.write_bytes(data)
         manifest['/' + name] = source
@@ -168,7 +199,7 @@ def check(work, bin_dir):
         text('classic Fplay entry', 'Fplay Video', 210, 242, 'e9edf2', '10171f')
         ui.key('f2')
         def picker_visible(frame):
-            return any(matches(frame, 'Open file', x, y, 'ffffff', '34465a')
+            return any(runtime['caption_at'](frame, 'Open file', x, y)
                        for x, y in ((200, 204), (328, 324), (328, 320)))
 
         ui.wait('file picker', picker_visible)
@@ -211,6 +242,14 @@ def check(work, bin_dir):
 
         ui.key('right')
         ui.wait('seek into a later frame', lambda frame: pixel(frame, [(512, 268)]) == ((0, 0, 255),))
+        ui.key('audiostop')
+        ui.wait('media stop rewinds', lambda frame: pixel(frame, [(512, 268)]) == ((255, 0, 0),))
+        play_button('media stop pauses', 'playbtn.raw')
+        ui.key('audioplay')
+        play_button('media play starts playback', 'pausebtn.raw')
+        ui.key('audioplay')
+        play_button('media play pauses playback', 'playbtn.raw')
+        ui.key('right')
         ui.key('left')
         ui.wait('seek back', lambda frame: pixel(frame, [(512, 268)]) == ((255, 0, 0),))
         ui.key('spc')
@@ -223,8 +262,7 @@ def check(work, bin_dir):
         ui.key('esc')
 
         def files_open(name):
-            ui.click(34, 28)
-            ui.click(34, 28)
+            ui.launch_files()
             ui.wait('Files root', lambda frame: any(
                 matches(frame, '/', x, y, 'ade8f4', '182532')
                 for x, y in ((204, 232), (332, 352), (332, 348))))
@@ -255,9 +293,22 @@ def check(work, bin_dir):
                     for a, b in zip(value, color)))
         ui.key('esc')
         ui.key('esc')
+        for name, codec in (('ALAW.AVI', 6), ('MULAW.AVI', 7)):
+            before = max(0, (output.stat().st_size-44)//4)
+            files_open(name)
+            ui.wait(f'{name} decodes both G.711 channels',
+                    lambda _: heard_g711(output, codec, (400, 600), before))
+            ui.key('spc')
+            ui.click(390, 552)  # seek to the frame at two seconds
+            after = max(0, (output.stat().st_size-44)//4)+2400
+            ui.key('spc')
+            ui.wait(f'{name} G.711 audio seeks across RIFF packets',
+                    lambda _: heard_g711(output, codec, (800, 1000), after))
+            ui.key('esc')
+            ui.key('esc')
         files_open('BROKEN.AVI')
         text('truncated RIFF rejected', 'Unsupported or damaged AVI.', 210, 267, 'acbccd', '10171f')
-    print('PASS: AVI RGB, YUV, MJPEG, PCM, Layer III and seek, fullscreen, original panel and error handling')
+    print('PASS: AVI RGB, YUV, MJPEG, PCM, G.711, Layer III, seek, fullscreen and error handling')
 
 
 if __name__ == '__main__':

@@ -87,13 +87,15 @@ xhci_free_device_context:
         mov     dword [usb_serial_acm+usb_serial_ring_owner],0
 .hid:
         lea     rax,[xhci_hid_endpoints]
+        mov     edx,XHCI_HID_ENDPOINTS
+.endpoint:
         cmp     [rax+XHCI_HID_RING_OWNER],ecx
-        jne     .pointer
+        jne     .next_endpoint
         mov     dword [rax+XHCI_HID_RING_OWNER],0
-.pointer:
-        cmp     [rax+XHCI_HID_ENDPOINT_SIZE+XHCI_HID_RING_OWNER],ecx
-        jne     .out
-        mov     dword [rax+XHCI_HID_ENDPOINT_SIZE+XHCI_HID_RING_OWNER],0
+.next_endpoint:
+        add     rax,XHCI_HID_ENDPOINT_SIZE
+        dec     edx
+        jnz     .endpoint
 .out:
         jmp     usb_bot_release_slot
 

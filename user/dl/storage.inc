@@ -1,10 +1,33 @@
+; The speed test consumes the same validated body spans as file mode,
+; without reserving disk space or opening an archive on completion.
+http_output_write:
+        mov     edi,7
+        jmp     output_mutate
+http_output_abort:
+        mov     edi,9
+output_mutate:
+        cmp     byte [speed_test],0
+        jne     output_discard
+        mov     eax,11
+        syscall
+        ret
+output_discard:
+        xor     eax,eax
+        ret
+
 http_output_begin:
+        cmp     byte [speed_test],0
+        je      .file
+        call    refresh_deadline
+        mov     [start_ticks],rdx
+        jmp     output_discard
+.file:
         mov     dword [attempt], 0
         cmp     byte [explicit_path], 0
         je      .automatic
         lea     rsi, [explicit_path]
         lea     rdi, [destination]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES-1
         call    copy_bounded_text
         xor     edx, edx
         jmp     .begin
@@ -19,7 +42,7 @@ http_output_begin:
         lea     rsi, [suggested_path+1]
 .name:
         lea     rdi, [leaf_name]
-        mov     ecx, 127
+        mov     ecx, HTTP_LEAF_BYTES-1
         call    copy_bounded_text
         call    choose_free_name
         test    eax, eax
@@ -34,6 +57,12 @@ http_output_begin:
         ret
 
 http_output_commit:
+        cmp     byte [speed_test],0
+        je      .file
+        call    refresh_deadline
+        mov     [speed_ticks],rdx
+        jmp     output_discard
+.file:
         mov     edi, 8
 .commit:
         lea     rsi, [destination]
@@ -60,10 +89,10 @@ choose_free_name:
         ja      .full
         lea     rsi, [save_dir]
         lea     rdi, [destination]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES-1
         call    copy_bounded_text
-        cmp     eax, 124
-        ja      .full
+        test    eax,eax
+        jz      .full
         add     rdi, rax
         cmp     byte [rdi-1], '/'
         je      .prefix
@@ -73,14 +102,23 @@ choose_free_name:
         mov     eax, [attempt]
         test    eax, eax
         jz      .leaf
+        lea     rcx,[destination+PROCESS_PATH_BYTES-3]
+        cmp     rdi,rcx
+        jae     .full
         add     al, '0'
         stosb
         mov     al, '_'
         stosb
 .leaf:
-        lea     rcx, [destination+127]
+        lea     rcx, [destination+PROCESS_PATH_BYTES-1]
         sub     rcx, rdi
+        jbe     .full
         lea     rsi, [leaf_name]
+        cmp     dword [attempt],0
+        je      .copy
+        call    numbered_name
+        jc      .full
+.copy:
         call    copy_bounded_text
         cmp     byte [rsi+rax], 0
         jne     .full
@@ -101,3 +139,5 @@ choose_free_name:
 .full:
         mov     rax, -4
         ret
+
+include 'numbered-name.inc'

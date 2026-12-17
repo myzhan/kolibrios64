@@ -53,6 +53,11 @@ fs_mount_at:
         mov     rcx,r12
         mov     rdx,r13
         call    fs_ext_mount
+        test    eax,eax
+        jz      .out
+        mov     rcx,r12
+        mov     rdx,r13
+        call    fs_xfs_mount
 .out:
         fs_leave
         ret
@@ -1191,6 +1196,10 @@ fs_ext_readdir:
         jz      .link_record
         mov     qword [fs_ext_size],0
         mov     byte [fs_ent_buf+11],FS_ATTR_READ_ONLY or FS_ATTR_SYMLINK
+        ; A failed link traversal may have left another inode in the buffer.
+        mov     byte [fs_ent_buf+13],0
+        mov     dword [fs_ent_buf+14],0
+        mov     word [fs_ent_buf+18],0
         mov     dword [fs_ent_buf+22],0
         jmp     .render
 .link_record:
@@ -1222,7 +1231,7 @@ fs_ext_readdir:
         mov     eax,[fs_ent_buf+22]
         mov     [rbp+UTF8_DIRENT_MODIFIED],eax
         mov     ecx,[fs_ext_name_size]
-        mov     eax,r15d
+        fs_dirent_times rbp, fs_ent_buf, r15d
         sub     eax,UTF8_DIRENT_NAME
         cmp     ecx,eax
         jae     .emit
@@ -1273,6 +1282,8 @@ fs_ro_copy_data:
         lea     rdx,[fs_ro_copy_buffer]
         mov     r8,rsi
         mov     r9,r15
+        cmp     dword [fs_xfs_version],0
+        jne     .xfs_read
         cmp     dword [fs_ntfs_active],0
         jne     .ntfs_read
         cmp     dword [fs_exfat_active],0
@@ -1285,6 +1296,9 @@ fs_ro_copy_data:
         jmp     .result
 .ext_read:
         call    fs_ext_read_data
+        jmp     .result
+.xfs_read:
+        call    fs_xfs_read_file
 .result:
         mov     edi,eax
         mov     eax,r14d
@@ -1362,11 +1376,14 @@ fs_ext_inode_times:
 ; EAX signed Unix seconds, EDX EXT extra time (two epoch bits).
 ; Return the UTC timestamp in the native packed date/time format.
 fs_ext_fat_time:
-        fs_enter
         and     edx,3
         shl     rdx,32
         cdqe
         add     rax,rdx
+
+; RAX signed Unix seconds. Return a UTC packed native date/time.
+fs_unix_fat_time:
+        fs_enter
         sub     rax,315532800          ; 1980-01-01
         jc      .unknown
         mov     ecx,4039286400         ; duration of 1980 through 2107

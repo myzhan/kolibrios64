@@ -21,6 +21,60 @@ pci_cfg_read:
         in      eax, dx
         ret
 
+; ECX = full configuration byte address, R8D = validated width (1, 2 or 4).
+; Prevent same-core interrupts between selecting the address and reading it.
+pci_cfg_read_sized:
+        mov     eax,ecx
+        and     eax,-4
+        and     ecx,3
+        pushfq
+        cli
+        mov     dx,0xcf8
+        out     dx,eax
+        lea     edx,[rcx+0xcfc]
+        xor     eax,eax
+        cmp     r8d,1
+        je      .byte
+        cmp     r8d,2
+        je      .word
+        in      eax,dx
+        jmp     .done
+.word:
+        in      ax,dx
+        jmp     .done
+.byte:
+        in      al,dx
+.done:
+        popfq
+        ret
+
+; ECX = full configuration byte address, R8D = validated width, R9D = value.
+pci_cfg_write_sized:
+        mov     eax,ecx
+        and     eax,-4
+        and     ecx,3
+        pushfq
+        cli
+        mov     dx,0xcf8
+        out     dx,eax
+        lea     edx,[rcx+0xcfc]
+        mov     eax,r9d
+        cmp     r8d,1
+        je      .byte
+        cmp     r8d,2
+        je      .word
+        out     dx,eax
+        jmp     .done
+.word:
+        out     dx,ax
+        jmp     .done
+.byte:
+        out     dx,al
+.done:
+        xor     eax,eax
+        popfq
+        ret
+
 pci_cfg_write:
         ; the value must survive the port load: dx aliases the low half
         ; of edx, so 'mov dx, port' would destroy it; park it on the
@@ -40,6 +94,11 @@ PCI_BDF_LIMIT = 0x10000
 ; EAX = vendor/device DWORD, EDX = BDF, R8D = CF8 address.
 ; An exhausted scan returns EAX = 0.
 pci_next_function:
+if defined K64_RUNTIME
+        cmp     byte [pci_inventory_ready],0
+        jne     pci_next_present
+end if
+pci_next_legacy:
         sub     rsp, 40
         mov     r10d, ecx
 .device:
@@ -86,3 +145,10 @@ pci_next_function:
         xor     eax, eax
         add     rsp, 40
         ret
+
+if defined K64_RUNTIME
+include 'pci-ecam.inc'
+include 'pci-topology.inc'
+end if
+
+include 'pci-capabilities.inc'

@@ -5,12 +5,12 @@
 
 enum {
     WIDTH = 640, VIDEO_HEIGHT = 320, PANEL_HEIGHT = 55, HEIGHT = VIDEO_HEIGHT + PANEL_HEIGHT,
-    FULL_STRIPE = 32, FULL_MAX_WIDTH = 1024, FULL_MAX_HEIGHT = 768,
+    STRIPE_PIXELS = 32768, FULL_MAX_WIDTH = 4096, JPEG_PREVIEW_PIXELS = 1024*768,
     SYS_OPEN = 4, SYS_READ = 5, SYS_CLOSE = 6, SYS_SEEK = 7, SYS_STAT = 8,
     SYS_WAIT = 15, EVENT_KEY = 1, EVENT_POINTER = 2, EVENT_AUX_POINTER = 4,
     EVENT_SCROLL = 8, EVENT_CLOSE = 16,
     BUTTON_LEFT = 1, BUTTON_MIDDLE = 4, PRESS_LEFT = 0x100, PRESS_MIDDLE = 0x400,
-    SYSTEM_SCREEN_INFO = 9, SYSTEM_FULLSCREEN = 28, SYSTEM_POINTER_SCROLL = 50,
+    SYSTEM_FULLSCREEN = 28, SYSTEM_POINTER_SCROLL = 50,
     FULLSCREEN_ACQUIRE = 0, FULLSCREEN_PRESENT = 2, FULLSCREEN_RELEASE = 3,
     SEEK_END = 2, TICKS_PER_SECOND = 100
 };
@@ -20,6 +20,7 @@ extern uint64_t clock_ticks(void);
 extern unsigned key_event(void);
 extern int open_file_dialog(void), fplay_picker_pending(void);
 extern uint64_t fplay_pointer(unsigned), fplay_geometry(void);
+extern unsigned fplay_acquire_native(void);
 extern long fplay_upload(const unsigned *, unsigned, unsigned);
 extern const char *fplay_picker(void);
 extern void draw_text(unsigned, unsigned, unsigned, const char *);
@@ -36,7 +37,7 @@ static int fd;
 static size_t media_bytes;
 static unsigned current, anchor, playing, space_held, enter_held, mute_held, middle_held;
 static unsigned full_width, full_height, dragging, drag_resume;
-static unsigned stripe[FULL_MAX_WIDTH * FULL_STRIPE];
+static unsigned stripe[STRIPE_PIXELS];
 static unsigned source_columns[FULL_MAX_WIDTH];
 static uint64_t anchor_time;
 static char filename[77];
@@ -127,8 +128,9 @@ static void render_rows(const struct picture *picture, unsigned *dest,
 }
 
 static int full_present(const struct picture *picture) {
-    for (unsigned first = 0; first < full_height; first += FULL_STRIPE) {
-        unsigned count = min(full_height-first, FULL_STRIPE);
+    unsigned rows = STRIPE_PIXELS / full_width;
+    for (unsigned first = 0; first < full_height; first += rows) {
+        unsigned count = min(full_height-first, rows);
         render_rows(picture, stripe, full_width, full_height, first, count);
         if (fplay_upload(stripe, first, count)) return 0;
     }
@@ -152,7 +154,7 @@ static int load_picture(struct picture *picture) {
     if (movie.video_codec == VIDEO_MJPEG) {
         struct k64_jpeg_thumbnail jpeg;
         /* Keep enough detail for fullscreen and a possible fall back to the window. */
-        if (k64_jpeg_preview(fd, entry->size, packet, &jpeg, preserve, FULL_MAX_WIDTH*FULL_MAX_HEIGHT) ||
+        if (k64_jpeg_preview(fd, entry->size, packet, &jpeg, preserve, JPEG_PREVIEW_PIXELS) ||
             jpeg.source_width != movie.width || jpeg.source_height != movie.height) return 0;
         picture->decoded = jpeg.image.pixels;
         picture->width = jpeg.image.width;
@@ -268,12 +270,13 @@ static void toggle_fullscreen(void) {
     if (full_width) {
         release_fullscreen();
     } else {
-        long size = OS(13, SYSTEM_SCREEN_INFO, 0, 0, 0);
-        unsigned width = (uint16_t)size, height = (unsigned)size >> 16;
-        if (!width || width > FULL_MAX_WIDTH || !height || height > FULL_MAX_HEIGHT ||
-            OS(13, SYSTEM_FULLSCREEN, FULLSCREEN_ACQUIRE, 0, 0)) return;
-        full_width = width;
-        full_height = height;
+        unsigned size = fplay_acquire_native();
+        if (!size) {
+            if (OS(13, SYSTEM_FULLSCREEN, FULLSCREEN_ACQUIRE, 0, 0)) return;
+            size = 1024 | 768<<16;
+        }
+        full_width = size & 65535;
+        full_height = size >> 16;
     }
     draw_current();
 }
@@ -366,6 +369,8 @@ void fplay_main(const char *path) {
             }
             if (scan == 0x39 && !space_held) { space_held = 1; toggle(); }
             if (scan == 0xb9) space_held = 0;
+            if (scan == 0x122) toggle();      /* Consumer Play/Pause */
+            if (scan == 0x124) start_at(0, 0); /* Consumer Stop */
             if (scan == 0x14b || scan == 0x14d) seek_relative(scan == 0x14d);
             if (scan == 0x148) set_volume(volume+1);
             if (scan == 0x150) set_volume((int)volume-1);

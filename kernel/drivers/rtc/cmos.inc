@@ -172,11 +172,17 @@ app_rtc_time:
         ret
 
 ; RCX packed date, zero preserves the calendar. RDX packed 24-hour time.
-; R8 is RTC_KEEP_HOUR (do not touch that hardware register) or zero.
+; R8 selects full time, minute/second only, or date without time writes.
 app_rtc_set:
         app_enter
-        cmp     r8, RTC_KEEP_HOUR
+        cmp     r8, RTC_KEEP_TIME
         ja      .invalid
+        jb      .check_time
+        test    rcx,rcx
+        jz      .invalid
+        test    rdx,rdx
+        jnz     .invalid
+.check_time:
         cmp     rdx, 0x173b3b
         ja      .invalid
         cmp     dl, 59
@@ -250,6 +256,8 @@ app_rtc_set:
         mov     bl, al
         or      al, 0x80
         out     0x71, al               ; SET: freeze time/date updates
+        cmp     r13d,RTC_KEEP_TIME
+        je      .date
         movzx   eax, r12b
         xor     edi, edi
         call    rtc_store_field

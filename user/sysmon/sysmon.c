@@ -1,4 +1,4 @@
-/* Native System Monitor. CPU samples represent time charged to app slices. */
+/* Native System Monitor. System load includes BSP kernel work. Per-process usage counts app slices. */
 #include <stdint.h>
 
 extern long native_call(long, long, long, long, long);
@@ -15,7 +15,8 @@ extern void present(int, int);
 extern unsigned pixels[] __attribute__((visibility("hidden")));
 
 enum { WIDE = 700, NARROW = 320, HEIGHT = 460, RIGHT = 322, PROCESSES = 11,
-       DISKS = 11, BAR = 348, HISTORY = 43, REFRESH = 50, RETRY = 12 };
+       PHYSICAL_DISKS = 6, DISKS = PHYSICAL_DISKS + 10,
+       BAR = 348, HISTORY = 43, REFRESH = 50, RETRY = 12 };
 enum { SYS_OPEN = 4, SYS_READ, SYS_CLOSE, SYS_PROCESS = 10, SYS_MUTATE, SYS_SYSTEM = 13, SYS_WAIT = 15 };
 enum { SPAWN = 26, TERMINATE = 2, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, TMPDISK = 73 };
 enum { KEY = 1, CLICK = 2, AUX_CLICK = 4, WHEEL = 8, CLOSE = 16, BUSY = -12 };
@@ -32,7 +33,7 @@ struct Process {
     uint32_t threads, mode;
     uint64_t kib, cycles;
 };
-struct Clock { uint64_t now, cycles, cpus; };
+struct Clock { uint64_t now, cycles, cpus, idle, budget; };
 struct Disk { long total; uint64_t free; };
 struct Config { uint32_t magic, x, y, flags; };
 _Static_assert(sizeof(struct Process) == 64, "runtime record ABI");
@@ -153,7 +154,10 @@ static void sample_cpu(void)
     count = n;
     uint64_t interval = snapshot.now - clock_before.now;
     uint64_t budget = snapshot.cpus && snapshot.cpus == clock_before.cpus ? interval * snapshot.cpus : 0;
-    graph_load = budget ? percent(snapshot.cycles - clock_before.cycles, budget) : 0;
+    if (snapshot.budget)
+        graph_load = percent(snapshot.budget - snapshot.idle, snapshot.budget);
+    else
+        graph_load = budget ? percent(snapshot.cycles - clock_before.cycles, budget) : 0;
     history_samples[history_slot++ % HISTORY] = graph_load;
     for (unsigned i = 0; i < count; ++i) {
         usage[i] = 0;
@@ -176,12 +180,13 @@ static void sample_disks(void)
     memory.total = monitor_memory(&memory.free);
     long tmp = OS(SYS_SYSTEM, TMPDISK, 0, 0, 0);
     for (unsigned i = 0; i < DISKS; ++i) {
-        if (i && (tmp < 0 || !(tmp & (1U << (i - 1))))) {
+        if (i >= PHYSICAL_DISKS && (tmp < 0 || !(tmp & (1U << (i - PHYSICAL_DISKS))))) {
             disks[i].total = 0;
             continue;
         }
-        disks[i].total = monitor_volume(i ? i + 3 : 0, &disks[i].free);
-        if (disks[i].total == BUSY) pending_disk = 1;
+        long total = monitor_volume(i, &disks[i].free);
+        if (total == BUSY) pending_disk = 1;
+        disks[i].total = total >= 0 || total == BUSY ? total : 0;
     }
 }
 
@@ -218,8 +223,10 @@ static void paint_sensors(void)
     unsigned skipped = 0, displayed = 0;
     for (unsigned i = 1; i < DISKS && displayed < 3; ++i) {
         if (!disks[i].total || skipped++ < disk_scroll) continue;
-        char label[] = "TMP0: ";
-        label[3] += i - 1;
+        char label[10];
+        char *p = append(label, i < PHYSICAL_DISKS ? "Disk " : "TMP");
+        p = number(p, i < PHYSICAL_DISKS ? i : i - PHYSICAL_DISKS);
+        append(p, ": ");
         meter(label, &disks[i], 290 + 49 * displayed++);
     }
 }

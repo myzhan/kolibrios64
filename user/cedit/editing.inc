@@ -300,20 +300,20 @@ copy_selection:
         call    select_span
         sub     edx, eax
         jz      .no
-        cmp     edx, CLIPBOARD_MAX_BYTES
-        ja      .large
         mov     rsi, [rbp+t_buf]
         add     rsi, rax
-        mov     edi, SYSTEM_CLIP_PUSH
+        mov     edi, SYSTEM_CLIP_PUSH_TEXT
         xor     r10d, r10d
+        cmp     byte [rbp+t_utf8], 0
+        sete    r10b
         mov     eax, SYS_SYSTEM
         syscall
         test    rax, rax
-        js      .no
+        js      .error
         clc
         ret
-.large:
-        lea     rax, [clip_limit]
+.error:
+        lea     rax, [clip_error]
         mov     [status], rax
 .no:
         stc
@@ -332,15 +332,22 @@ paste_selection:
         test    rax, rax
         jle     .out
         lea     rsi, [rax-1]
-        mov     edi, SYSTEM_CLIP_READ
+        mov     r8, rdx
         lea     rdx, [clipboard]
-        mov     r10d, CLIPBOARD_MAX_BYTES
-        mov     eax, SYS_SYSTEM
-        syscall
+        mov     r10d, DOC_CAP
+        call    clipboard_read_snapshot
         test    rax, rax
         jle     .out
         test    edx, edx
         jnz     .out
+        lea     rsi, [clipboard]
+        mov     rdi, [scratch]
+        xor     r8d, r8d
+        cmp     byte [rbp+t_utf8], 0
+        sete    r8b
+        mov     r10d, DOC_CAP
+        call    clipboard_convert
+        jc      .invalid
         ; Clipboard text may come from a CRLF application. Normalize before insertion.
         lea     rsi, [clipboard]
         mov     rdi, rsi
@@ -350,7 +357,11 @@ paste_selection:
         jae     .paste
         lodsb
         test    al, al
-        jz      .paste
+        jnz     .nonzero
+        cmp     rsi, r8
+        jne     .invalid
+        jmp     .paste
+.nonzero:
         cmp     al, 13
         jne     .put
         cmp     rsi, r8
@@ -375,6 +386,7 @@ paste_selection:
         lea     rsi, [clipboard]
         test    eax, eax
         jz      insert_text
+.invalid:
         lea     rax, [invalid_clipboard]
         mov     [status], rax
 .out:

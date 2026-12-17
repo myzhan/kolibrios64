@@ -163,7 +163,7 @@ net_receive:
         cmp     word [r14 + IP_HEADER], 0
         je      .echo_reply
         cmp     word [r14 + IP_HEADER], 8
-        jne     .out
+        jne     .trace_error
         cmp     byte [net_tx_busy], 0
         jne     .out
         call    .link_reply
@@ -194,6 +194,8 @@ net_receive:
         call    net_send
         jmp     .out
 .echo_reply:
+        cmp     byte [net_trace_ttl], 0
+        jne     .out
         cmp     byte [net_ping_phase], PING_AWAIT
         jne     .out
         cmp     r15d, IP_HEADER + PING_BYTES
@@ -227,6 +229,14 @@ net_receive:
         mov     rsi, r14
         mov     ecx, r15d
         call    net_udp_receive
+        jmp     .out
+.trace_error:
+        cmp     byte [r14 + IP_HEADER], 11
+        je      .trace
+        cmp     byte [r14 + IP_HEADER], 3
+        jne     .out
+.trace:
+        call    net_trace_receive
         jmp     .out
 
 .link_reply:

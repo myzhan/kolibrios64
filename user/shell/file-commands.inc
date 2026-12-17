@@ -3,6 +3,55 @@
 STAT_ENOENT = -3
 MUTATE_EEXIST = -4
 
+; RDI points at the destination's NUL. Append the source name only when
+; the destination resolves to a directory, including a volume root.
+resolve_transfer_destination:
+        mov     r13,rdi
+        lea     rdi,[second_path]
+        lea     rsi,[file_info]
+        mov     eax,SYS_STAT
+        syscall
+        test    rax,rax
+        jnz     .done
+        test    byte [file_info+8],DIR_ATTRIBUTE
+        jz      .done
+
+        lea     rsi,[first_path]
+        mov     r8,rsi
+.basename:
+        lodsb
+        cmp     al,'/'
+        cmove   r8,rsi
+        test    al,al
+        jnz     .basename
+        lea     rcx,[rsi-1]
+        sub     rcx,r8
+        jz      .overflow
+
+        mov     rdi,r13
+        cmp     byte [rdi-1],'/'
+        setne   dl
+        movzx   edx,dl
+        lea     rax,[rdi+rcx]
+        add     rax,rdx
+        lea     r9,[second_path+PATH_MAX-1]
+        cmp     rax,r9
+        ja      .overflow
+        test    edx,edx
+        jz      .copy
+        mov     al,'/'
+        stosb
+.copy:
+        mov     rsi,r8
+        inc     ecx
+        rep movsb
+.done:
+        clc
+        ret
+.overflow:
+        stc
+        ret
+
 cmd_mkdir:
         call    next_arg
         test    rax,rax
@@ -134,20 +183,10 @@ cmd_ren:
         jne     command_usage
         cmp     byte [rax],0
         je      command_usage
-        mov     r12,rax
-        lea     rsi,[first_path]
-        lea     rdi,[second_path]
-        mov     r13,rdi
-.parent:
-        lodsb
-        stosb
-        cmp     al,'/'
-        cmove   r13,rdi
-        test    al,al
-        jnz     .parent
-        mov     rdi,r13
-        mov     rsi,r12
-        lea     rdx,[second_path+PATH_MAX-1]
+        ; REN takes a leaf only. The kernel binds it to the source
+        ; directory, including on secondary volumes.
+        mov     rdx,rax
+        mov     rsi,rax
 .name:
         lodsb
         test    al,al
@@ -158,22 +197,17 @@ cmd_ren:
         je      command_usage
         cmp     al,':'
         je      command_usage
-        cmp     rdi,rdx
-        jae     command_usage
-        stosb
         jmp     .name
 .rename:
-        stosb
-        cmp     word [r13],'.'
+        cmp     word [rdx],'.'
         je      command_usage
-        cmp     word [r13],'..'
+        cmp     word [rdx],'..'
         jne     .apply
-        cmp     byte [r13+2],0
+        cmp     byte [rdx+2],0
         je      command_usage
 .apply:
         lea     rsi,[first_path]
-        lea     rdx,[second_path]
-        mov     edi,3
+        mov     edi,MUTATE_RENAME_LOCAL
         jmp     apply_mutation
 
 ; Resolve a path argument while rejecting a root and explicit dot leaves.

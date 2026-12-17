@@ -9,7 +9,11 @@ zip_extract:
         cmp     [rbp+member_size],eax
         ja      zip_error
 .flags:
+if defined ZIP_PASSWORD
+        test    word [rbp + member_flags], not 0x080f and 0xffff
+else
         test    word [rbp + member_flags], not 0x080e and 0xffff
+end if
         jnz     zip_error
         movzx   eax, word [rbp + member_mode]
         test    eax, eax
@@ -27,15 +31,39 @@ zip_extract:
         jmp     .local
 .stored:
         mov     eax, [rbp + member_size]
+if defined ZIP_PASSWORD
+        test    byte [rbp+member_flags],1
+        jz      .stored_size
+        add     eax,12
+        jc      zip_error
+.stored_size:
+end if
         cmp     eax, [rbp + member_packed]
         jne     zip_error
 .local:
         call    zip_local
         test    eax, eax
         jnz     zip_error
+if defined ZIP_PASSWORD
+        test    byte [rbp+member_flags],1
+        jz      .target
+        call    mini_cipher
+        test    eax,eax
+        jnz     zip_error
+.target:
+end if
         call    zip_target
         test    eax, eax
         jnz     zip_error
+if defined MINIUNZ
+        call    mini_prepare
+        test    eax,eax
+        js      zip_error
+        jz      .proceed
+        xor     eax,eax                ; user skipped an existing file
+        ret
+.proceed:
+end if
         call    zip_check_output
         test    eax, eax
         jnz     zip_error
@@ -47,6 +75,10 @@ zip_extract:
         mov     edi, 6                  ; begin, create only
         lea     rsi, [target]
         mov     edx, 1
+if defined MINIUNZ
+        movzx   edx,byte [replace_this]
+        xor     edx,1
+end if
         call    zip_mutate
         test    eax, eax
         jnz     zip_error
@@ -129,6 +161,20 @@ zip_extract:
         mov     edx, r13d
         jmp     zip_mutate
 .done:
+if defined ZIP_PASSWORD
+        ; Best effort, only after the entire payload has been committed.
+        mov     eax,[rbp+member_dos]
+        mov     dword [stat_buffer+FILE_INFO_MODIFIED],eax
+        mov     edi,MUTATE_SET_FILE_INFO
+        lea     rsi,[target]
+        lea     rdx,[stat_buffer]
+        mov     r10d,FILE_INFO_SET_MODIFIED
+        call    zip_mutate
+if defined MINIUNZ
+        jmp     mini_committed
+end if
+        xor     eax,eax
+end if
         ret
 
 ; Check the local entry independently and keep its payload before the
@@ -187,6 +233,8 @@ zip_local:
 ; Join an archive-relative name to the destination. R14 points to the
 ; destination and R15 to the member suffix.
 zip_target:
+        cmp     byte [output_path], 0
+        je      zip_error
         lea     r14, [target]
         mov     rdi, r14
         lea     rsi, [output_path]
@@ -328,6 +376,11 @@ inflate_source_byte:
         call    zip_read_at
         test    eax, eax
         jnz     zip_error
+if defined ZIP_PASSWORD
+        test    byte [rbp+member_flags],1
+        jz      .buffered
+        call    mini_decrypt_buffer
+end if
 .buffered:
         lea     rdx, [zip_input]
         movzx   ecx, byte [rdx + rax]

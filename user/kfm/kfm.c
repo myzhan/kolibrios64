@@ -1,51 +1,55 @@
+#include "../common/file-transfer.h"
+#include "../common/file-scroll.h"
+
 extern long native_call(long, long, long, long, long);
-extern unsigned key_event(void), kfm_media(unsigned long *), kfm_modifiers(void);
-extern int click_event(void), kfm_scroll(unsigned *);
-extern long clock_ticks(void), kfm_open(const char *);
+#include "../common/resize.h"
+#define WIDTH client_width
+#define HEIGHT client_height
+#define PANE_WIDTH (WIDTH/2-8)
+#define VISIBLE_ROWS ((HEIGHT-50-LIST_TOP)/ROW_HEIGHT)
+#define LIST_HEIGHT (VISIBLE_ROWS*ROW_HEIGHT)
+#define FOOTER_Y (HEIGHT-20)
+extern unsigned long text_key_event(void);
+extern unsigned kfm_media(unsigned long *), kfm_modifiers(void);
+extern unsigned long nav_pointer(void);
+extern int kfm_scroll(unsigned *), kfm_hscroll(unsigned *);
+extern long clock_ticks(void), kfm_open(const char *), load_bounded(const char *,void *,long);
+extern const unsigned char *kfm_icons(void), *kfm_toolbar(void), *glyphs(void);
 extern long kfm_mutate(unsigned, const char *, const char *, unsigned long);
 extern void kfm_text(int, int, unsigned, const char *);
-extern void kfm_box(int, int, int, int, unsigned), present(int, int);
+extern void present(int, int);
 extern void *memcpy(void *, const void *, unsigned long);
 
-#define OS(n, a, b, c, d) native_call(n, (long)(a), (long)(b), (long)(c), (long)(d))
-
+#include "../common/file-ops.h"
 enum {
-    WIDTH = 800, HEIGHT = 440, PANE_WIDTH = 392, LIST_TOP = 52, ROW_HEIGHT = 17,
-    VISIBLE_ROWS = 20, ITEM_LIMIT = 1024, READ_BATCH = 16, PATH_LIMIT = 128,
-    DIRECTORY = 0x10, PATH_ROW = 12, FOOTER_Y = 408,
-    PHYSICAL_VOLUMES = 4, TEMP_VOLUMES = 10, IMAGE_FIRST = PHYSICAL_VOLUMES + TEMP_VOLUMES,
+    LIST_TOP = 70, ROW_HEIGHT = 10,
+    ITEM_LIMIT = 32768, READ_BATCH = 16, PATH_LIMIT = FT_PATH,
+    PHYSICAL_VOLUMES = 6, TEMP_VOLUMES = 10, IMAGE_FIRST = PHYSICAL_VOLUMES + TEMP_VOLUMES,
     OPTICAL_FIRST = IMAGE_FIRST + 32, OPTICAL_DRIVES = 6,
-    VOLUME_LIMIT = OPTICAL_FIRST + OPTICAL_DRIVES, DISK_ROWS = 5, INFO_TREE_DEPTH = 8
+    VOLUME_LIMIT = OPTICAL_FIRST + OPTICAL_DRIVES, DISK_ROWS = 5
 };
 enum { BACK = 0x182532, PANEL = 0x263b4c, SELECTED = 0x365672,
        TEXT = 0xe9edf2, TITLE = 0xade8f4, MUTED = 0xacbccd, MARKED = 0xffd68c };
 enum { BY_NAME, BY_EXTENSION, BY_SIZE, BY_DATE };
-enum { BROWSE, HELP, DISKS, NEW_FOLDER, COPY_ITEMS, MOVE_ITEMS, DELETE_ITEMS, FILE_INFO };
-enum { SYS_OPEN = 4, SYS_CLOSE = 6, SYS_PROCESS = 10, SYS_VOLUMES = 12,
-       SYS_SYSTEM = 13, SYS_WAIT = 15 };
-enum { MAKE_DIR = 1, DELETE_FILE = 2, MOVE = 3, COPY = 4, DELETE_TREE = 10 };
+enum { BROWSE, HELP, DISKS, NEW_FOLDER, NEW_FILE, COPY_ITEMS, MOVE_ITEMS, DELETE_ITEMS, FILE_INFO, PASTE_ITEMS, RENAME_ITEM, COPY_AS, MOVE_AS, COPY_HERE, PROGRESS };
 enum { SHIFT = 3, CTRL = 4, ALT = 8 };
 enum { VOLUMES_MEDIUM = 0x32444d56, SYSTEM_OPTICAL_TRAY = 75,
        OPTICAL_LIST = 0, OPTICAL_EJECT = 1, OPTICAL_LOAD = 2 };
 
-typedef struct {
-    unsigned attr, padding;
-    unsigned long size;
-    char raw_name[11], reserved;
-    unsigned modified;
-    char name[224];
-} Dirent;
+#include "../common/dir-names.h"
 
 typedef struct {
     unsigned long bytes;
     unsigned modified;
-    unsigned char directory, marked, parent;
-    char alias[13], name[224];
+    unsigned char directory:1, parent:1, marked:1;
+    unsigned char attributes, icon;
+    const char *name;
 } Item;
 
 typedef struct {
     char path[PATH_LIMIT];
     unsigned count, selected, first, sort, volume, root_length, failed, truncated;
+    NamePool names;
     Item items[ITEM_LIMIT];
 } Pane;
 
@@ -54,10 +58,9 @@ typedef struct {
     unsigned partial;
 } FileTotals;
 
-_Static_assert(sizeof(Dirent) == 256, "UTF-8 directory ABI");
-_Static_assert(sizeof(Item) == 256, "directory item layout");
+_Static_assert(sizeof(Item) == 24, "directory item layout");
 
-static Pane panes[2];
+static Pane *panes;
 static Dirent read_buffer[READ_BATCH];
 static unsigned active, dialog, dialog_pane, volume_choice, volume_scroll;
 static unsigned clicked_pane, clicked_row;
@@ -79,25 +82,12 @@ static unsigned copy_text(char *out, unsigned cap, const char *in) {
     return n;
 }
 
-static unsigned lower(unsigned c) {
-    return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
-}
-
-static int compare_text(const char *a, const char *b) {
-    while (*a && lower((unsigned char)*a) == lower((unsigned char)*b)) {
-        ++a;
-        ++b;
-    }
-    return (int)lower((unsigned char)*a) - (int)lower((unsigned char)*b);
-}
-
-static const char *extension(const char *name) {
-    const char *dot = 0;
-    while (*name) {
-        if (*name == '.') dot = name + 1;
-        ++name;
-    }
-    return dot ? dot : name;
+#include "icons.h"
+static void read_icons(void) {
+    static char ini[8192];
+    long n = load_bounded("/KOLIBRIOS/UTILS/KFM/KFM.INI", ini, sizeof ini-1);
+    ini[n < 0 ? 0 : n] = 0;
+    parse_icons(ini);
 }
 
 static int precedes(const Item *a, const Item *b, unsigned sort) {
@@ -137,35 +127,30 @@ static void arrange(Pane *pane) {
     }
 }
 
-static void alias_name(char *out, const char *raw) {
-    unsigned n = 0;
-    for (unsigned i = 0; i < 8 && raw[i] != ' '; ++i) out[n++] = raw[i];
-    if (raw[8] != ' ') {
-        out[n++] = '.';
-        for (unsigned i = 8; i < 11 && raw[i] != ' '; ++i) out[n++] = raw[i];
-    }
-    out[n] = 0;
-}
+#include "names.h"
 
 static int root_path(const Pane *pane) {
     return !pane->path[pane->root_length];
 }
 
 static void load_pane(Pane *pane) {
+    release_names(pane);
     pane->count = pane->selected = pane->first = pane->failed = pane->truncated = 0;
     long fd = OS(SYS_OPEN, pane->path, 0, 0, 0);
     if (fd < 0) {
         pane->failed = 1;
+        trim_names();
         return;
     }
     if (!root_path(pane)) {
         Item *parent = &pane->items[pane->count++];
         parent->parent = parent->directory = 1;
         parent->marked = 0;
-        copy_text(parent->name, sizeof(parent->name), "..");
+        parent->icon = 1;
+        parent->name = "..";
     }
     for (;;) {
-        long bytes = OS(SYS_SYSTEM, 30, fd, read_buffer, sizeof(read_buffer));
+        long bytes = OS(SYS_SYSTEM, 105, fd, read_buffer, sizeof(read_buffer));
         if (bytes <= 0) {
             pane->failed = bytes < 0;
             break;
@@ -176,17 +161,24 @@ static void load_pane(Pane *pane) {
                 break;
             }
             Dirent *entry = &read_buffer[i];
+            const char *name = store_name(pane, entry);
+            if (!name) {
+                pane->truncated = 1;
+                break;
+            }
             Item *item = &pane->items[pane->count++];
+            item->name = name;
             item->bytes = entry->size;
+            item->attributes = entry->attr;
             item->modified = entry->modified;
             item->directory = (entry->attr & DIRECTORY) != 0;
             item->marked = item->parent = 0;
-            alias_name(item->alias, entry->raw_name);
-            copy_text(item->name, sizeof(item->name), *entry->name ? entry->name : item->alias);
+            item->icon = item->directory ? 0 : file_icon(item->name);
         }
         if (pane->truncated) break;
     }
     OS(SYS_CLOSE, fd, 0, 0, 0);
+    trim_names();
     arrange(pane);
 }
 
@@ -219,14 +211,61 @@ static Item *current(void) {
     return pane->count ? &pane->items[pane->selected] : 0;
 }
 
+static void move_selection(Pane *pane, int amount) {
+    if (!pane->count) return;
+    int n = (int)pane->selected + amount;
+    if (n < 0) n = 0;
+    if ((unsigned)n >= pane->count) n = (int)pane->count - 1;
+    pane->selected = (unsigned)n;
+    if (pane->selected < pane->first) pane->first = pane->selected;
+    if (pane->selected >= pane->first + VISIBLE_ROWS) pane->first = pane->selected - VISIBLE_ROWS + 1;
+}
+
+static void sort_pane(Pane *pane, unsigned sort) {
+    pane->sort = sort;
+    if (!pane->count) return;
+    const char *selected = pane->items[pane->selected].name;
+    arrange(pane);
+    for (unsigned i = 0; i < pane->count; ++i) {
+        if (pane->items[i].name == selected) {
+            pane->selected = i;
+            move_selection(pane, 0);
+            return;
+        }
+    }
+}
+
+// A reload releases the name blocks, so keep a separate copy of the key.
+static void reload_at(Pane *pane, const char *key, unsigned fallback) {
+    static char saved[PATH_LIMIT];
+    copy_text(saved, sizeof saved, key);
+    load_pane(pane);
+    for (unsigned i = 0; i < pane->count; ++i) {
+        const char *name = pane->items[i].name;
+        unsigned j = 0;
+        while (saved[j] && name[j] == saved[j]) ++j;
+        if (name[j] == saved[j]) {
+            fallback = i;
+            break;
+        }
+    }
+    move_selection(pane, fallback);
+}
+
+static void refresh_pane(Pane *pane) {
+    if (pane->count) reload_at(pane, pane->items[pane->selected].name, pane->selected);
+    else load_pane(pane);
+}
+
 static void go_parent(Pane *pane) {
     if (root_path(pane)) return;
     unsigned end = 0;
     while (pane->path[end]) ++end;
     while (end > pane->root_length && pane->path[end - 1] != '/') --end;
+    copy_text(source_path, PATH_LIMIT, pane->path + end);
     if (end > pane->root_length) --end;
     pane->path[end] = 0;
-    load_pane(pane);
+    reload_at(pane, source_path, 0);
 }
 
 static int child_path(char *out, const char *parent, const char *name) {
@@ -238,13 +277,14 @@ static int child_path(char *out, const char *parent, const char *name) {
 }
 
 static int item_path(char *out, const Pane *pane, const Item *item) {
-    return child_path(out, pane->path, item->name) || child_path(out, pane->path, item->alias);
+    return child_path(out, pane->path, item->name);
 }
 
 static void open_item(int edit) {
     Item *item = current();
     Pane *pane = &panes[active];
     if (!item) return;
+    if (edit && item->directory) return;
     if (item->parent) {
         go_parent(pane);
         return;
@@ -266,83 +306,18 @@ static void open_item(int edit) {
     if (pid < 0) status = "Could not open the selected file.";
 }
 
-static void move_selection(Pane *pane, int amount) {
-    if (!pane->count) return;
-    int n = (int)pane->selected + amount;
-    if (n < 0) n = 0;
-    if ((unsigned)n >= pane->count) n = (int)pane->count - 1;
-    pane->selected = (unsigned)n;
-    if (pane->selected < pane->first) pane->first = pane->selected;
-    if (pane->selected >= pane->first + VISIBLE_ROWS) pane->first = pane->selected - VISIBLE_ROWS + 1;
-}
-
 static unsigned marked_count(const Pane *pane) {
     unsigned count = 0;
     for (unsigned i = 0; i < pane->count; ++i) count += pane->items[i].marked;
     return count;
 }
 
-static void count_directory(const char *path, unsigned depth) {
-    if (depth == INFO_TREE_DEPTH) {
-        totals.partial = 1;
-        return;
-    }
-    long fd = OS(SYS_OPEN, path, 0, 0, 0);
-    if (fd < 0) {
-        totals.partial = 1;
-        return;
-    }
-    Dirent entry;
-    long bytes;
-    while ((bytes = OS(SYS_SYSTEM, 30, fd, &entry, sizeof(entry))) == sizeof(entry)) {
-        if (!(entry.attr & DIRECTORY)) {
-            totals.bytes += entry.size;
-            ++totals.files;
-            continue;
-        }
-        ++totals.directories;
-        char child[PATH_LIMIT], alias[13];
-        if (*entry.name && child_path(child, path, entry.name)) {
-            count_directory(child, depth + 1);
-        } else {
-            alias_name(alias, entry.raw_name);
-            if (child_path(child, path, alias)) count_directory(child, depth + 1);
-            else totals.partial = 1;
-        }
-    }
-    if (bytes != 0) totals.partial = 1;
-    OS(SYS_CLOSE, fd, 0, 0, 0);
-}
-
-static void show_file_info(void) {
-    Pane *pane = &panes[active];
-    unsigned selected = marked_count(pane);
-    if (!selected && (!pane->count || pane->items[pane->selected].parent)) return;
-    totals = (FileTotals){0};
-    copy_text(info_path, PATH_LIMIT, pane->path);
-    for (unsigned i = 0; i < pane->count; ++i) {
-        Item *item = &pane->items[i];
-        if (item->parent || (selected ? !item->marked : i != pane->selected)) continue;
-        if (!item_path(source_path, pane, item)) {
-            totals.partial = 1;
-            continue;
-        }
-        if (!selected) copy_text(info_path, PATH_LIMIT, source_path);
-        if (item->directory) {
-            ++totals.directories;
-            count_directory(source_path, 0);
-        } else {
-            ++totals.files;
-            totals.bytes += item->bytes;
-        }
-    }
-    dialog = FILE_INFO;
-}
+#include "info.h"
 
 static void set_wallpaper(unsigned stretch) {
     Item *item = current();
     if (!item || item->directory) return;
-    char argument[PATH_LIMIT];
+    static char argument[PATH_LIMIT];
     if (!item_path(source_path, &panes[active], item)) {
         status = "File path is too long.";
         return;
@@ -355,42 +330,41 @@ static void set_wallpaper(unsigned stretch) {
         status = "Could not open the image for wallpaper.";
 }
 
-static void mutate_items(unsigned op) {
-    Pane *pane = &panes[active];
-    Pane *other = &panes[active ^ 1];
-    unsigned selected = marked_count(pane), done = 0;
-    if (!pane->count) return;
+static const char *copy_file_list(Pane *pane, unsigned op) {
+    if (!ft_begin(pane->path, op, media_generation)) return "Cannot allocate clipboard list.";
+    unsigned marked = marked_count(pane);
     for (unsigned i = 0; i < pane->count; ++i) {
-        Item *item = &pane->items[i];
-        if (item->parent || (selected ? !item->marked : i != pane->selected)) continue;
-        if (!item_path(source_path, pane, item)) break;
-        if (op == DELETE_ITEMS) {
-            if (kfm_mutate(item->directory ? DELETE_TREE : DELETE_FILE,
-                           source_path, 0, media_generation)) break;
-        } else {
-            if (!item_path(dest_path, other, item) ||
-                kfm_mutate(op == COPY_ITEMS ? COPY : MOVE, source_path, dest_path, media_generation)) break;
-        }
-        ++done;
+        Item *entry = &pane->items[i];
+        if (entry->parent || (marked ? !entry->marked : i != pane->selected)) continue;
+        const char *err = ft_add(entry->name, entry->bytes, entry->modified, entry->attributes);
+        if (err) return err;
     }
-    if (!selected && !pane->items[pane->selected].parent) selected = 1;
-    status = done == selected ? "Done." : done ? "Some entries could not be changed." : "Operation failed.";
-    load_pane(pane);
-    load_pane(other);
+    return ft_publish();
 }
 
-static const char *const commands[] = {
-    "F1 Help", "F3 View", "F4 Edit", "F5 Copy", "F6 Move", "F7 Mkdir", "F8 Delete", "F12 Exit"
+#include "batch.h"
+
+enum { COMMAND_COUNT=12 };
+static const char *const commands[4][COMMAND_COUNT] = {
+    {"Help","","View","Edit","Copy","Move","Dir","Del","File","","","Exit"},
+    {"","","","","","Ren","","","","","",""},
+    {"","","Name","Type","Size","Date","","","","","",""},
+    {"Left","Right","","","","","","","","","",""}
 };
+static unsigned modifier_row;
+static unsigned function_row(unsigned mods) {
+    return (mods & SHIFT) ? 1 : (mods & CTRL) ? 2 : (mods & ALT) ? 3 : 0;
+}
 static const char *const sorts[] = {"Name", "Type", "Size", "Date"};
 static const char *const help[] = {
     "Tab selects the other pane. Enter opens the current item.",
     "Alt+F1 and Alt+F2 select the left and right volume.",
     "Ctrl+F3 through Ctrl+F6 sort by name, type, size and date.",
-    "Insert marks one item. Ctrl+A marks all. Keypad - clears marks.",
-    "F5 and F6 copy or move the marked items to the other pane.",
+    "Insert marks one item. Ctrl+A marks all. Ctrl+KP- clears marks.",
+    "F5 copies, F6 moves. Edit the name for a single unmarked item.",
+    "Shift+F6 renames. F7 creates a folder. F9 creates a file.",
     "Alt+Enter shows totals. Shift+W tiles, Ctrl+W stretches wallpaper.",
-    "Esc returns to the panes."
+    "Ctrl+C Copy   Ctrl+X Cut   Ctrl+V Paste here   Esc Back"
 };
 
 static void decimal(char *out, unsigned long number) {
@@ -404,59 +378,52 @@ static void decimal(char *out, unsigned long number) {
     out[n] = 0;
 }
 
-static void clipped(char *out, const char *name, unsigned cells) {
-    unsigned n = 0;
-    while (*name && cells) {
-        unsigned char ch = (unsigned char)*name;
-        if ((ch & 0xc0) != 0x80) --cells;
-        out[n++] = *name++;
-        while (*name && ((unsigned char)*name & 0xc0) == 0x80) out[n++] = *name++;
-    }
-    out[n] = 0;
+enum { NAME_CELLS = 66 };
+#include "../common/edit-line.h"
+
+enum { TRACK = 14 };
+static int scroll_pane, scroll_grab;
+static FileScroll pane_track(const Pane *pane) {
+    return file_scroll(LIST_HEIGHT,VISIBLE_ROWS,pane->count,pane->first);
+}
+static int scroll_to(Pane *pane, int top) {
+    int limit = pane_track(pane).limit;
+    if (top > limit) top = limit;
+    if (top < 0) top = 0;
+    if ((unsigned)top == pane->first) return 0;
+    pane->selected = pane->selected - pane->first + top;
+    pane->first = top;
+    last_click = 0;
+    return 1;
 }
 
-static void paint_pane(unsigned which) {
-    const Pane *pane = &panes[which];
-    int x = which ? WIDTH / 2 + 4 : 4;
-    char text[224];
-    kfm_box(x, 7, PANE_WIDTH, 25, which == active ? SELECTED : PANEL);
-    clipped(text, pane->path, 46);
-    kfm_text(x + 8, PATH_ROW, TITLE, text);
-    kfm_box(x, 34, PANE_WIDTH, 16, PANEL);
-    kfm_text(x + 24, 34, MUTED, sorts[pane->sort]);
-    kfm_text(x + 286, 34, MUTED, "Bytes");
-    for (unsigned i = pane->first; i < pane->count && i < pane->first + VISIBLE_ROWS; ++i) {
-        const Item *item = &pane->items[i];
-        int y = LIST_TOP + (int)(i - pane->first) * ROW_HEIGHT;
-        if (i == pane->selected) kfm_box(x, y, PANE_WIDTH, ROW_HEIGHT, which == active ? SELECTED : PANEL);
-        if (item->marked) kfm_text(x + 7, y, MARKED, "*");
-        clipped(text, item->name, 31);
-        kfm_text(x + 24, y, item->marked ? MARKED : item->directory ? TITLE : TEXT, text);
-        if (item->directory) kfm_text(x + 286, y, MUTED, "<DIR>");
-        else {
-            decimal(text, item->bytes);
-            kfm_text(x + 286, y, MUTED, text);
-        }
-    }
-    if (pane->failed) kfm_text(x + 10, 390, MARKED, "Could not read the directory.");
-    else if (pane->truncated) kfm_text(x + 10, 390, MARKED, "Showing the first 1024 entries.");
+#include "panels.h"
+
+enum { DIALOG_W = 576, DIALOG_H = 176, DISK_TOP = 41 };
+static int dialog_x(void) { return (WIDTH - DIALOG_W) / 2; }
+static int dialog_y(void) { return (HEIGHT - DIALOG_H - 16) / 2; }
+static void dialog_text(int x, int y, unsigned ink, const char *text) {
+    kfm_text(dialog_x() + x, dialog_y() + y, ink, text);
 }
+
+#include "name-edit.h"
 
 static void paint_info(void) {
-    char value[PATH_LIMIT];
+    char value[66 * 4 + 1];
     clipped(value, info_path, 66);
-    kfm_text(128, 138, TITLE, "File information");
-    kfm_text(128, 163, TEXT, value);
-    kfm_text(128, 191, MUTED, "Files");
+    dialog_text(16, 14, TITLE, "File information");
+    dialog_text(16, 39, TEXT, value);
+    dialog_text(16, 67, MUTED, "Files");
     decimal(value, totals.files);
-    kfm_text(260, 191, TEXT, value);
-    kfm_text(128, 213, MUTED, "Folders");
+    dialog_text(148, 67, TEXT, value);
+    dialog_text(16, 89, MUTED, "Folders");
     decimal(value, totals.directories);
-    kfm_text(260, 213, TEXT, value);
-    kfm_text(128, 235, MUTED, "Bytes");
+    dialog_text(148, 89, TEXT, value);
+    dialog_text(16, 111, MUTED, "Bytes");
     decimal(value, totals.bytes);
-    kfm_text(260, 235, TEXT, value);
-    if (totals.partial) kfm_text(128, 264, MARKED, "Some entries could not be counted.");
+    dialog_text(148, 111, TEXT, value);
+    if (info.running) dialog_text(16, 140, MUTED, "Counting... Esc cancels.");
+    else if (totals.partial) dialog_text(16, 140, MARKED, "Some entries could not be counted.");
 }
 
 static int optical_drive(unsigned selection) {
@@ -469,15 +436,62 @@ static int optical_drive(unsigned selection) {
 
 static void paint_dialog(void) {
     if (dialog == BROWSE) return;
-    kfm_box(112, 124, 576, 176, PANEL);
-    if (dialog == HELP) {
+    kfm_box(dialog_x(), dialog_y(), DIALOG_W, DIALOG_H, PANEL);
+    if (dialog == PROGRESS) {
+        char line[66 * 4 + 1];
+        const char *action = !batch.applying ? "Checking" : batch.op == COPY_ITEMS ? "Copying" :
+                             batch.op == MOVE_ITEMS ? "Moving" : "Deleting";
+        char *p = ft_number(ft_append(ft_append(line, action), " "), batch.cursor + 1);
+        ft_number(ft_append(p, " of "), batch.count);
+        dialog_text(16, 16, TITLE, line);
+        clipped(line, progress_name(), 66);
+        dialog_text(16, 46, TEXT, line);
+        if (*batch.target_name && compare_text(batch.target_name, progress_name())) {
+            clipped(line, batch.target_name, 62);
+            dialog_text(16, 64, MUTED, "To");
+            dialog_text(48, 64, TEXT, line);
+        }
+        kfm_box(dialog_x()+16, dialog_y()+82, 544, 15, 0x00ff00);
+        kfm_box(dialog_x()+16, dialog_y()+82, 544 * batch.cursor / batch.count, 15,
+                !batch.applying ? DRIVE : batch.op == COPY_ITEMS ? 0xff7700 : 0xff0000);
+        if (batch.waiting) {
+            dialog_text(16, 126, MUTED, "Waiting for another disk operation. Esc cancels.");
+        } else if (batch.tree) {
+            decimal(line, batch.copied);
+            ft_append(line + ft_length(line, 24), batch.op == DELETE_ITEMS ?
+                      " bytes checked. Esc cancels deletion." : " bytes staged. Esc cancels this folder.");
+            dialog_text(16, 126, MUTED, line);
+        } else if (batch.handle) {
+            unsigned long size = batch.paste ? ft_entry(batch.at)->size :
+                                 panes[active].items[batch.rows[batch.cursor]].bytes;
+            kfm_box(dialog_x()+16, dialog_y()+105, 544, 10, BACK);
+            kfm_box(dialog_x()+16, dialog_y()+105, 544 * batch.copied / size, 10,
+                    batch.op == MOVE_ITEMS ? 0xff0000 : 0xff7700);
+            p = ft_number(line, batch.copied);
+            p = ft_number(ft_append(p, " / "), size);
+            ft_append(p, batch.op == MOVE_ITEMS ? " bytes. Esc cancels this move." :
+                                                 " bytes. Esc discards this copy.");
+            dialog_text(16, 126, MUTED, line);
+        } else dialog_text(16, 122, MUTED, "Esc stops after the current item.");
+    } else if (dialog == PASTE_ITEMS) {
+        char label[65 * 4 + 1];
+        dialog_text(16, 20, TITLE, ft_message);
+        clipped(label, transfer->directory, 65);
+        dialog_text(16, 43, MUTED, label);
+        clipped(label, ft_entry(transfer->first)->name, 65);
+        dialog_text(16, 65, TEXT, label);
+        dialog_text(16, 89, MUTED, "Destination");
+        clipped(label, panes[active].path, 65);
+        dialog_text(16, 111, TEXT, label);
+        dialog_text(16, 144, MUTED, "Enter confirms. Esc cancels.");
+    } else if (dialog == HELP) {
         for (unsigned i = 0; i < sizeof(help) / sizeof(*help); ++i)
-            kfm_text(128, 138 + 20 * (int)i, TEXT, help[i]);
+            dialog_text(16, 14 + 20 * (int)i, TEXT, help[i]);
     } else if (dialog == DISKS) {
-        kfm_text(128, 138, TITLE, dialog_pane ? "Right volume" : "Left volume");
-        int y = 165;
+        dialog_text(16, 14, TITLE, dialog_pane ? "Right volume" : "Left volume");
+        int y = DISK_TOP;
         unsigned row = 0;
-        for (unsigned i = 0; i < VOLUME_LIMIT && y < 165 + DISK_ROWS * 24; ++i) {
+        for (unsigned i = 0; i < VOLUME_LIMIT && y < DISK_TOP + DISK_ROWS * 24; ++i) {
             if (!(disk_choices & (1ul << i)) || row++ < volume_scroll) continue;
             char label[16];
             if (i < OPTICAL_FIRST) volume_path(label, i);
@@ -485,37 +499,26 @@ static void paint_dialog(void) {
                 copy_text(label, sizeof(label), "Optical drive 0");
                 label[14] += (char)(i - OPTICAL_FIRST);
             }
-            if (i == volume_choice) kfm_box(128, y, 148, 22, SELECTED);
-            kfm_text(140, y + 3, TEXT, label);
+            if (i == volume_choice) kfm_box(dialog_x()+16, dialog_y()+y, 148, 22, SELECTED);
+            dialog_text(28, y + 3, TEXT, label);
             y += 24;
         }
-        if (optical_drive(volume_choice) >= 0) kfm_text(300, 165, MUTED, "Ins loads the tray. Del ejects.");
+        if (optical_drive(volume_choice) >= 0) dialog_text(188, 41, MUTED, "Ins loads the tray. Del ejects.");
     } else if (dialog == FILE_INFO) {
         paint_info();
-    } else if (dialog == NEW_FOLDER) {
-        char text[PATH_LIMIT];
-        kfm_text(128, 138, TITLE, "Create folder in the active pane");
-        kfm_box(128, 168, 540, 22, BACK);
-        clipped(text, prompt, 66);
-        kfm_text(132, 171, TEXT, text);
-        kfm_text(128, 212, MUTED, "Enter creates the folder. Esc cancels.");
+    } else if (name_dialog()) {
+        paint_name();
     } else {
         const char *question = dialog == COPY_ITEMS ? "Copy to the other pane?"
             : dialog == MOVE_ITEMS ? "Move to the other pane?" : "Delete the selected entries?";
-        kfm_text(128, 144, TITLE, question);
-        kfm_text(128, 192, MUTED, "Enter confirms. Esc cancels.");
+        dialog_text(16, 20, TITLE, question);
+        dialog_text(16, 68, MUTED, "Enter confirms. Esc cancels.");
     }
 }
 
 static void paint(void) {
-    kfm_box(0, 0, WIDTH, HEIGHT, BACK);
-    paint_pane(0);
-    paint_pane(1);
-    if (status) kfm_text(12, 390, MARKED, status);
-    for (unsigned i = 0; i < 8; ++i) {
-        kfm_box((int)i * 100 + 4, FOOTER_Y, 92, 26, PANEL);
-        kfm_text((int)i * 100 + 9, FOOTER_Y + 5, TEXT, commands[i]);
-    }
+    paint_panels();
+    draw_grip();
     paint_dialog();
     present(WIDTH, HEIGHT);
 }
@@ -590,16 +593,57 @@ static void change_tray(unsigned op) {
     }
 }
 
-static void dialog_key(unsigned raw, unsigned ascii) {
+static void rename_current(void) {
+    Pane *pane = &panes[active];
+    Item *item = current();
+    if (!item || item->parent ||
+        !item_path(source_path,pane,item) || !child_path(dest_path,pane->path,prompt)) {
+        status = "Invalid name.";
+        return;
+    }
+    if (!compare_text(item->name, prompt)) return;
+    unsigned long info[8];
+    if (!source_matches(item)) {
+        status="Source changed. Refresh the directory.";
+        return;
+    }
+    long exists=ft_stat(dest_path,info);
+    if (exists!=-3) {
+        status=exists ? "Cannot check destination." : "File already exists.";
+        return;
+    }
+    long result=kfm_mutate(MOVE,source_path,dest_path,media_generation);
+    if (result) {
+        status = result==FILE_EXISTS ? "File already exists." : "Could not rename the item.";
+        return;
+    }
+    load_pane(pane);
+    if (!compare_text(pane->path,panes[active^1].path)) load_pane(&panes[active^1]);
+    for (unsigned i=0;i<pane->count;i++)
+        if (!compare_text(pane->items[i].name,prompt)) {move_selection(pane,i);break;}
+    status="Renamed.";
+}
+
+static void dialog_key(unsigned raw, unsigned character) {
+    if (dialog == PROGRESS) {
+        if (raw == 1) end_batch("Cancelled.");
+        return;
+    }
     if (raw == 1 || dialog == HELP || (dialog == FILE_INFO && raw == 0x1c)) {
+        if (dialog == FILE_INFO) stop_info();
         dialog = BROWSE;
         return;
     }
     if (dialog == FILE_INFO) return;
     if (dialog == DISKS) {
         if (raw == 0x150 || raw == 0x148) next_disk(raw == 0x150 ? 1 : -1);
-        if (ascii >= '0' && ascii <= '3' && (volume_mask & (1ul << (ascii - '0')))) {
-            volume_choice = ascii - '0';
+        if (disk_choices && (raw == 0x147 || raw == 0x149 || raw == 0x14f || raw == 0x151)) {
+            volume_choice = raw == 0x147 || raw == 0x149 ?
+                (unsigned)__builtin_ctzl(disk_choices) : 63u - (unsigned)__builtin_clzl(disk_choices);
+            reveal_disk();
+        }
+        if (character >= '0' && character < '0'+PHYSICAL_VOLUMES && (volume_mask & (1ul << (character - '0')))) {
+            volume_choice = character - '0';
             reveal_disk();
         }
         if (raw == 0x1c) select_disk();
@@ -607,38 +651,52 @@ static void dialog_key(unsigned raw, unsigned ascii) {
         if (raw == 0x153) change_tray(OPTICAL_EJECT);
         return;
     }
-    if (dialog == NEW_FOLDER && raw != 0x1c) {
-        unsigned n = 0;
-        while (prompt[n]) ++n;
-        if (raw == 0x0e && n) prompt[n - 1] = 0;
-        else if (ascii >= 32 && ascii < 127 && ascii != '/' && n + 1 < PATH_LIMIT) {
-            prompt[n++] = (char)ascii;
-            prompt[n] = 0;
-        }
+    if (name_dialog() && raw != 0x1c) {
+        edit_name(raw, character);
         return;
     }
     if (raw != 0x1c) return;
     unsigned action = dialog;
+    if (name_dialog() && !ft_name(prompt, sizeof prompt)) {
+        dialog = BROWSE;
+        status = "Invalid name.";
+        return;
+    }
     dialog = BROWSE;
-    if (action == NEW_FOLDER) {
+    if (action == RENAME_ITEM) {
+        rename_current();
+    } else if (action == PASTE_ITEMS) {
+        paste_pass(0);
+    } else if (action == NEW_FOLDER || action == NEW_FILE) {
         Pane *pane = &panes[active];
+        unsigned op = action == NEW_FILE ? CREATE_FILE : MAKE_DIR;
         long result = child_path(dest_path, pane->path, prompt) ?
-                       kfm_mutate(MAKE_DIR, dest_path, 0, media_generation) : -1;
-        status = result ? "Could not create the folder." : "Folder created.";
-        load_pane(pane);
+                       kfm_mutate(op, dest_path, 0, media_generation) : -1;
+        if (action == NEW_FILE) {
+            status = result == FILE_EXISTS ? "File already exists."
+                : result ? "Could not create the file." : "File created.";
+            if (!result) load_pane(pane);
+        } else {
+            status = result ? "Could not create the folder." : "Folder created.";
+            load_pane(pane);
+        }
     } else {
-        mutate_items(action);
+        start_batch(action);
     }
 }
 
 static void begin_action(unsigned action) {
-    if (action == NEW_FOLDER) {
-        prompt[0] = 0;
-        dialog = NEW_FOLDER;
+    if (action == NEW_FOLDER || action == NEW_FILE) {
+        begin_name(action, "");
         return;
     }
     Item *item = current();
-    if ((item && !item->parent) || marked_count(&panes[active])) dialog = action;
+    if (marked_count(&panes[active])) dialog = action;
+    else if (item && !item->parent) {
+        if (action == COPY_ITEMS || action == MOVE_ITEMS)
+            begin_name(action == COPY_ITEMS ? COPY_AS : MOVE_AS, item->name);
+        else dialog = action;
+    }
 }
 
 static void mark_items(Pane *pane, unsigned mode) {
@@ -648,24 +706,42 @@ static void mark_items(Pane *pane, unsigned mode) {
     }
 }
 
-static int on_key(unsigned raw, unsigned ascii, unsigned modifiers) {
+static int on_key(unsigned raw, unsigned character, unsigned modifiers) {
+    if (raw == 0x11c) raw = 0x1c;  /* keypad Enter */
+    if ((dialog == BROWSE || dialog == DISKS) && raw >= 0x47 && raw <= 0x53 &&
+        raw != 0x4a && raw != 0x4e && !(dialog == DISKS && character >= '0' && character <= '9'))
+        raw |= 0x100;
     if (dialog != BROWSE) {
-        dialog_key(raw, ascii);
+        if (name_dialog() && (modifiers & CTRL) && name_shortcut(raw)) return 0;
+        if (name_dialog() && (modifiers & SHIFT) && move_editor(raw, 1)) return 0;
+        dialog_key(raw, character);
         return 0;
     }
     Pane *pane = &panes[active];
     status = 0;
-    if ((modifiers & ALT) && (raw == 0x3b || raw == 0x3c)) {
+    if ((modifiers & SHIFT) && raw == 0x3f) {
+        Item *item=current();
+        if (item && !item->parent) begin_name(COPY_HERE, item->name);
+    } else if ((modifiers & SHIFT) && raw == 0x40) {
+        Item *item=current();
+        if (item && !item->parent) {
+            begin_name(RENAME_ITEM, item->name);
+        }
+    } else if ((modifiers & ALT) && (raw == 0x3b || raw == 0x3c)) {
         choose_disk(raw == 0x3c);
     } else if ((modifiers & ALT) && raw == 0x1c) {
         show_file_info();
     } else if ((modifiers & (SHIFT | CTRL)) && raw == 0x11) {
         set_wallpaper((modifiers & CTRL) != 0);
     } else if ((modifiers & CTRL) && raw >= 0x3d && raw <= 0x40) {
-        pane->sort = raw - 0x3d;
-        arrange(pane);
-        pane->selected = pane->first = 0;
-    } else if ((modifiers & CTRL) && raw == 0x13) load_pane(pane);
+        sort_pane(pane, raw - 0x3d);
+    } else if (modifiers & (SHIFT|CTRL|ALT) && ((raw>=0x3b && raw<=0x44) || raw==0x57 || raw==0x58)) {
+        return 0;
+    } else if ((modifiers & CTRL) && (raw == 0x2e || raw == 0x2d)) {
+        status = copy_file_list(pane, raw == 0x2d ? FT_MOVE : FT_COPY);
+    } else if ((modifiers & CTRL) && raw == 0x2f) {
+        begin_paste();
+    } else if ((modifiers & CTRL) && raw == 0x13) refresh_pane(pane);
     else if ((modifiers & CTRL) && (raw == 0x1e || raw == 0x4e)) mark_items(pane, 1);
     else if ((modifiers & CTRL) && raw == 0x4a) mark_items(pane, 0);
     else if ((modifiers & CTRL) && (raw == 0x37 || raw == 0x137)) mark_items(pane, 2);
@@ -688,16 +764,31 @@ static int on_key(unsigned raw, unsigned ascii, unsigned modifiers) {
     else if (raw == 0x40) begin_action(MOVE_ITEMS);
     else if (raw == 0x41) begin_action(NEW_FOLDER);
     else if (raw == 0x42 || raw == 0x153) begin_action(DELETE_ITEMS);
+    else if (raw == 0x43 && !(modifiers & (SHIFT | CTRL | ALT))) begin_action(NEW_FILE);
     else if (raw == 1 || raw == 0x58) return 1;
     return 0;
 }
 
 static int on_click(int packed) {
     if (packed < 0) return 0;
-    unsigned x = (unsigned)packed & 0xffff, y = (unsigned)packed >> 16;
+    int x = (unsigned)packed & 0xffff, y = (unsigned)packed >> 16;
     if (x >= WIDTH || y >= HEIGHT) return 0;
-    if (dialog == DISKS && x >= 128 && x < 276 && y >= 165 && y < 165 + DISK_ROWS * 24) {
-        unsigned row = volume_scroll + (y - 165) / 24;
+    if (name_dialog()) {
+        x -= dialog_x();
+        y -= dialog_y();
+        if (x >= 16 && x < 556 && y >= 44 && y < 66)
+            place_caret((unsigned)(x - 16) / 8);
+        if (y >= 134 && y < 158) {
+            if (x >= 336 && x < 434) dialog_key(0x1c, 0);
+            if (x >= 446 && x < 556) dialog_key(1, 0);
+        }
+        return 0;
+    }
+    if (dialog == DISKS) {
+        x -= dialog_x() + 16;
+        y -= dialog_y() + DISK_TOP;
+        if (x < 0 || x >= 148 || y < 0 || y >= DISK_ROWS * 24) return 0;
+        unsigned row = volume_scroll + y / 24;
         unsigned long choices = disk_choices;
         while (row && choices) {
             choices &= choices - 1;
@@ -710,17 +801,57 @@ static int on_click(int packed) {
         return 0;
     }
     if (dialog != BROWSE) return 0;
+    if (y < LIST_TOP || y >= LIST_TOP+LIST_HEIGHT) last_click=0;
     if (y >= FOOTER_Y) {
-        static const unsigned keys[] = {0x3b, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x58};
-        return on_key(keys[x / 100], 0, 0);
-    }
-    active = x >= WIDTH / 2;
-    if (y < 32) {
-        choose_disk(active);
+        if (y < FOOTER_Y+15) for (unsigned i=0;i<COMMAND_COUNT;i++)
+            if (x >= command_x(i) && x < command_x(i+1)-2 && *commands[modifier_row][i])
+                return on_key(i<10?0x3b+i:0x57+i-10,0,kfm_modifiers());
         return 0;
     }
-    if (y < LIST_TOP || y >= LIST_TOP + VISIBLE_ROWS * ROW_HEIGHT) return 0;
+    if (y >= TOOL_Y && y < TOOL_Y+16 && x>=TOOL_X) {
+        unsigned slot=(x-TOOL_X)/TOOL_STEP;
+        if (slot>=8 || (x-TOOL_X)%TOOL_STEP>=16) return 0;
+        static const unsigned keys[]={0x0e,0x13,0x41,0x3f,0x40,0x2d,0x2f,0x42};
+        return on_key(keys[slot],0,slot==1 || slot==5 || slot==6 ? CTRL : 0);
+    }
+    if (y>=40 && y<53 && x>=4 && (x-4)/DRIVE_WIDTH<(WIDTH-8)/DRIVE_WIDTH) {
+        unsigned volume=drive_at((x-4)/DRIVE_WIDTH);
+        if (volume<VOLUME_LIMIT && (x-4)%DRIVE_WIDTH<DRIVE_WIDTH-2) {
+            set_volume(&panes[active],volume);
+            status=0;
+        }
+        return 0;
+    }
+    unsigned which = x >= WIDTH / 2;
+    int local_x = x - which * (WIDTH/2);
+    if (y<19 || (y>=56 && y<68 && local_x>=4 && local_x<64)) {
+        choose_disk(which);
+        return 0;
+    }
+    if (y>=56 && y<68) {
+        for(unsigned i=0;i<4;i++)
+            if(local_x>=4+column_x(i) && local_x<4+column_x(i+1)-2) {
+                sort_pane(panes + which, i);
+            }
+        return 0;
+    }
+    if (y < LIST_TOP || y >= LIST_TOP + LIST_HEIGHT) return 0;
+    active = which;
     Pane *pane = &panes[active];
+    FileScroll track = pane_track(pane);
+    if (local_x < 4 || local_x >= 4 + PANE_WIDTH) return 0;
+    if (local_x >= 4 + PANE_WIDTH - TRACK) {
+        if (!track.limit) return 0;
+        int offset = (int)y - LIST_TOP - track.offset;
+        if (offset < 0 || offset >= track.length)
+            scroll_to(pane,(int)pane->first + (offset < 0 ? -VISIBLE_ROWS : VISIBLE_ROWS));
+        else {
+            scroll_pane = active;
+            scroll_grab = offset;
+        }
+        last_click = 0;
+        return 0;
+    }
     unsigned row = pane->first + (y - LIST_TOP) / ROW_HEIGHT;
     if (row >= pane->count) return 0;
     pane->selected = row;
@@ -749,6 +880,11 @@ static int update_media(void) {
     unsigned long generation = 0;
     unsigned long mask = read_volumes(&generation);
     if (generation == media_generation && mask == volume_mask) return 0;
+    if (dialog == PROGRESS) {
+        close_stream(1);
+        status = "Media changed. Operation stopped.";
+    }
+    if (dialog == FILE_INFO) stop_info();
     media_generation = generation;
     volume_mask = mask;
     dialog = BROWSE;
@@ -784,41 +920,73 @@ static void open_initial_directory(Pane *pane, const char *arg) {
 }
 
 void kfm_main(const char *arg) {
+    long base = create_canvas(2 * sizeof(Pane),800,440,704,320);
+    if (base <= 0) return;
+    panes = (Pane *)base;
+    scroll_pane = -1;
+    read_icons();
     volume_mask = read_volumes(&media_generation);
     unsigned volume = volume_mask ? (unsigned)__builtin_ctzl(volume_mask) : 0;
     set_volume(&panes[0], volume);
     set_volume(&panes[1], volume);
-    if (*arg == '/' || (*arg >= '0' && *arg <= '3' && arg[1] == ':'))
+    if (*arg == '/' || (*arg >= '0' && *arg < '0'+PHYSICAL_VOLUMES && arg[1] == ':'))
         open_initial_directory(&panes[0], arg);
     paint();
     for (;;) {
-        long events = OS(SYS_WAIT, 11, 20, 0, 0);
+        int running = dialog == PROGRESS;
+        int delay = info.running ? 0 : running ? (batch.waiting ? 5 : 0) : (scroll_pane >= 0 ? 1 : 20);
+        long events = OS(SYS_WAIT, 11 | 512 | (retry_resize ? 0 : RESIZE_EVENT), delay, 0, 0);
+        if (events < 0) return;
         int dirty = update_media();
-        if (events & 1) {
-            unsigned packed = key_event();
-            unsigned raw = packed >> 8;
-            if (raw && !(raw & 128)) {
-                last_click = 0;
-                if (on_key(raw, packed & 255, kfm_modifiers())) return;
-                dirty = 1;
+        if (((events & RESIZE_EVENT) || retry_resize) && resize_canvas()) {
+            for (unsigned i=0;i<2;i++) {
+                unsigned max_top = pane_track(&panes[i]).limit;
+                if (panes[i].first > max_top) panes[i].first = max_top;
+                move_selection(&panes[i],0);
             }
-        }
-        if (events & 2) {
-            if (on_click(click_event())) return;
+            last_click = 0;
             dirty = 1;
         }
-        if (events & 8) {
-            unsigned xy;
-            int steps = kfm_scroll(&xy);
-            unsigned x = xy & 0xffff, y = xy >> 16;
-            if (dialog == BROWSE && x < WIDTH && y >= LIST_TOP &&
-                y < LIST_TOP + VISIBLE_ROWS * ROW_HEIGHT && steps) {
-                active = x >= WIDTH / 2;
+        if (dirty) scroll_pane = -1;
+        unsigned row = function_row(kfm_modifiers());
+        if (row != modifier_row) {modifier_row = row;dirty = 1;}
+        if (events & 1) {
+            unsigned long packed = text_key_event();
+            unsigned raw = packed >> 32;
+            if (raw && !(raw & 128)) {
                 last_click = 0;
-                move_selection(&panes[active], steps * 3);
+                scroll_pane = -1;
+                if (on_key(raw, (unsigned)packed, kfm_modifiers())) return;
                 dirty = 1;
             }
         }
+        if ((events & 2) || scroll_pane >= 0) {
+            unsigned long sample = nav_pointer();
+            int xy = (int)sample;
+            unsigned buttons = sample >> 32;
+            if (xy < 0 || !(buttons & 1)) scroll_pane = -1;
+            if (xy >= 0 && (buttons & 256)) {
+                scroll_pane = -1;
+                if (on_click(xy)) return;
+                dirty = 1;
+            } else if (scroll_pane >= 0) {
+                Pane *pane = &panes[scroll_pane];
+                int offset = (xy >> 16) - LIST_TOP - scroll_grab;
+                dirty |= scroll_to(pane,file_scroll_drag(pane_track(pane),offset));
+            }
+        }
+        for (unsigned axis = 0; axis < 2; ++axis) {
+            if (!(events & (axis ? 512 : 8))) continue;
+            unsigned xy;
+            int steps = axis ? kfm_hscroll(&xy) : kfm_scroll(&xy);
+            int x = xy & 0xffff, y = xy >> 16;
+            if (dialog == BROWSE && x < WIDTH && y >= LIST_TOP && y < LIST_TOP + LIST_HEIGHT) {
+                Pane *pane = &panes[x >= WIDTH/2];
+                dirty |= scroll_to(pane,(int)pane->first+steps);
+            }
+        }
+        if (running && dialog == PROGRESS) dirty |= advance_batch();
+        if (info.running) dirty |= advance_info();
         if (dirty) paint();
     }
 }

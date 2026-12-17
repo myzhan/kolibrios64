@@ -110,7 +110,7 @@ finish:
 adapt_path:
         lea rsi,[r15+rdx]
         lea rdi,[path_buffer]
-        mov ecx,255
+        mov ecx,PROCESS_PATH_BYTES
 .copy:
         lodsb
         cmp al,92
@@ -327,7 +327,8 @@ heap_used rd 1
 staging rd 1
 log_used rd 1
 log_data rb 4096
-path_buffer rb 256
+path_buffer rb PROCESS_PATH_BYTES
+assert $ <= engine_data_offset
 end virtual
 include '../../build/user-fasm/engine.inc'
 end namespace

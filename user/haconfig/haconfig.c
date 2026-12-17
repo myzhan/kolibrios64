@@ -11,16 +11,16 @@ extern unsigned pixels[] __attribute__((visibility("hidden")));
 extern char dialog_path[] __attribute__((visibility("hidden")));
 extern uint64_t dialog_pid __attribute__((visibility("hidden")));
 
-enum { WIDTH = 700, HEIGHT = 370, ACTIONS = 4, TEXT_BYTES = 128,
+enum { WIDTH = 700, HEIGHT = 370, ACTIONS = 4, TEXT_BYTES = 4096,
        FORM_X = 112, FIELD_WIDTH = 534, FIELD_COLUMNS = 65, ROW_TOP = 82, ROW_STEP = 54 };
-enum { SYSTEM = 13, WAIT = 15, PLACE = 31, CAPTION = 35, CLOSE_EVENTS = 72, HOT_ANGLES = 93 };
+enum { SYSTEM = 13, WAIT = 15, PLACE = 31, CAPTION = 35, CLOSE_EVENTS = 72, HOT_ANGLES = 93, READ_WIDE = 2, WRITE_WIDE = 3 };
 enum { KEY_EVENT = 1, CLICK_EVENT = 2, CLOSE_EVENT = 16 };
 enum { PAPER = 0xf0f0f0, FIELD = 0xffffff, INK = 0x121212, BLUE = 0xdaeefa,
        BUTTON = 0xe2e4e8, ACCENT = 0x326684, ERROR_INK = 0xa53442 };
 
 struct Action { char path[TEXT_BYTES], arguments[TEXT_BYTES]; };
 struct Angles { uint32_t magic, mode, key, radius; struct Action actions[ACTIONS]; };
-_Static_assert(sizeof(struct Angles) == 1040, "Hot Angles settings ABI");
+_Static_assert(sizeof(struct Angles) == 32784, "Hot Angles settings ABI");
 
 static struct Angles settings;
 static unsigned focus_field, caret, capture_key, picked_row;
@@ -141,7 +141,7 @@ static void choose(unsigned index)
 
 static void apply(void)
 {
-    status = OS(SYSTEM, HOT_ANGLES, 1, &settings, 0) == 0 ? 1 : -1;
+    status = OS(SYSTEM, HOT_ANGLES, WRITE_WIDE, &settings, 0) == 0 ? 1 : -1;
 }
 
 static int key(unsigned event)
@@ -200,7 +200,7 @@ static void click(unsigned xy)
 
 int haconfig_main(void)
 {
-    if (OS(SYSTEM, HOT_ANGLES, 0, &settings, 0) < 0) return 1;
+    if (OS(SYSTEM, HOT_ANGLES, READ_WIDE, &settings, 0) < 0) return 1;
     if (OS(SYSTEM, PLACE, WIDTH | HEIGHT<<16, 136 | 112<<16, 0) < 0) return 1;
     OS(SYSTEM, CAPTION, "Hot Angles Config", 17, 0);
     OS(SYSTEM, CLOSE_EVENTS, 1, 0, 0);
@@ -214,7 +214,7 @@ int haconfig_main(void)
             select_field(picked_row*2);
         }
         draw();
-        long events = OS(WAIT, KEY_EVENT | CLICK_EVENT | CLOSE_EVENT, dialog_pid ? 4 : -1, 0, 0);
+        long events = OS(WAIT, KEY_EVENT | CLICK_EVENT | CLOSE_EVENT | (dialog_pid ? 256 : 0), -1, 0, dialog_pid);
         if (events < 0 || (events & CLOSE_EVENT)) break;
         if ((events & KEY_EVENT) && !key(key_event())) break;
         if (events & CLICK_EVENT) click(click_event());

@@ -88,7 +88,8 @@ blk_image_transfer:
         cmp     eax, IMAGE_DISK_COUNT
         jae     .invalid
         imul    eax, IMAGE_DISK_BYTES
-        lea     rbp, [image_disks+rax]
+        lea     rbp, [image_disks]
+        add     rbp, rax
         cmp     qword [rbp+image_map], 0
         je      .invalid
         mov     rsi, r9
@@ -97,7 +98,8 @@ blk_image_transfer:
         cmp     byte [rbp+image_ro], 0
         jne     .denied
         mov     rax, [rbp+image_host_vol]
-        cmp     byte [fs_volume_failed+rax], 0
+        lea     r10, [fs_volume_failed]
+        cmp     byte [r10+rax], 0
         jne     .io
 .save:
         mov     r13, rcx
@@ -110,7 +112,8 @@ blk_image_transfer:
         xor     edx, edx
         div     qword [rbp+image_spc]
         mov     [rsp+32], rdx
-        mov     edx, eax
+        mov     edi, eax
+        mov     edx, edi
         mov     rcx, [rbp+image_map]
         xor     r8d, r8d
         call    blk_image_map_slot
@@ -120,8 +123,38 @@ blk_image_transfer:
         test    rcx, rcx
         jz      .map_error
         add     rcx, [rsp+32]
+        jc      .map_error
         mov     rbx, [rbp+image_spc]
         sub     rbx, [rsp+32]
+        mov     [rsp+32], rcx
+        ; virt_disk.asm submits the whole sector range to FS_Service.
+        ; Submit one request per contiguous host extent, including runs
+        ; spanning map leaves. Only the first cluster can start mid-way.
+.extend:
+        cmp     rbx, r15
+        jae     .submit
+        inc     edi
+        add     rax, 8
+        test    edi, 511                 ; entries within a leaf are consecutive
+        jnz     .check_lba
+        mov     edx, edi
+        mov     rcx, [rbp+image_map]
+        xor     r8d, r8d
+        call    blk_image_map_slot
+        test    rax, rax
+        jz      .map_error
+.check_lba:
+        mov     rcx, [rsp+32]
+        add     rcx, rbx
+        jc      .map_error
+        cmp     qword [rax], 0
+        je      .map_error
+        cmp     [rax], rcx
+        jne     .submit
+        add     rbx, [rbp+image_spc]
+        jmp     .extend
+.submit:
+        mov     rcx, [rsp+32]
         cmp     rbx, r15
         cmova   rbx, r15
         mov     rdx, r14
@@ -147,7 +180,8 @@ blk_image_transfer:
         test    esi, esi
         jz      .restore
         mov     rdx, [rbp+image_host_vol]
-        mov     byte [fs_volume_failed+rdx], 1
+        lea     r10, [fs_volume_failed]
+        mov     byte [r10+rdx], 1
         jmp     .restore
 .map_error:
         mov     eax, BLK_EIO

@@ -146,13 +146,13 @@ def check(art, disk, mixed, tray):
 
         ui.keys('backspace', 'esc')
         run('kfm')
-        ui.text('Classic KFM started', 124, 168, '0:/', 'ade8f4', '365672')
+        ui.text('Classic KFM started', 124, 546, '0:/', '000000', 'ffffcc')
         ui.keys('alt-f1', 'up', 'delete')
         wait_tray('opticalide', True)
         ui.keys('insert')
         wait_tray('opticalide', False)
         ui.keys('ret')
-        ui.text('Selecting the IDE drive opens its assigned volume', 124, 168, '2:/', 'ade8f4', '365672')
+        ui.text('Selecting the IDE drive opens its assigned volume', 124, 546, '2:/', '000000', 'ffffcc')
         print('PASS: Classic KFM ejects and reloads an optical tray and opens the corresponding volume')
         return
 

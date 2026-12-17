@@ -39,13 +39,13 @@ end if
         mov     byte [best_name], 0
         mov     byte [end_name], 0
 .entry:
-        mov     edi, SYSTEM_READDIR_UTF8
+        mov     edi, SYSTEM_READDIR_UTF8_LONG
         mov     esi, [dir_fd]
         lea     rdx, [record]
-        mov     r10d, UTF8_DIRENT_SIZE
+        mov     r10d, UTF8_DIRENT_LONG_SIZE
         mov     eax, SYS_SYSTEM
         syscall
-        cmp     eax, UTF8_DIRENT_SIZE
+        cmp     eax, UTF8_DIRENT_LONG_SIZE
         jne     .close
         test    byte [record], 0x10
         jnz     .entry
@@ -233,29 +233,31 @@ copy_name:
         jnz     copy_name
         ret
 
-; Compare ASCII case-insensitively, keeping the pointers unchanged.
+; Compare just two names while streaming the directory. Keep the full
+; UTF-8 paths and the caller's candidate and reference pointers intact.
+if defined ZSEA_VIEWER
+zsea_compare_sort:
+        mov     rcx,rax
+        mov     rdx,[candidate_key]
+        movzx   r8d,byte [sort_mode]
+        add     r8d,r8d
+else
 compare_names:
-        xor     ecx, ecx
-.next:
-        movzx   eax, byte [rsi + rcx]
-        movzx   edx, byte [rdi + rcx]
-        lea     r8d, [rax - 'A']
-        cmp     r8d, 25
-        ja      .right
-        add     eax, 32
-.right:
-        lea     r8d, [rdx - 'A']
-        cmp     r8d, 25
-        ja      .order
-        add     edx, 32
-.order:
-        inc     ecx
-        cmp     eax, edx
-        jne     .difference
-        test    eax, eax
-        jnz     .next
-.difference:
-        sub     eax, edx
+        xor     ecx,ecx
+        xor     edx,edx
+        xor     r8d,r8d
+end if
+        push    rsi
+        push    rdi
+        push    rbx
+        xchg    rdi,rsi
+        mov     rbx,rsp
+        and     rsp,-16
+        call    [sort_compare_fn]
+        mov     rsp,rbx
+        pop     rbx
+        pop     rdi
+        pop     rsi
         ret
 
 format_alias:

@@ -54,7 +54,16 @@ zip_open:
         mov     r13d, ecx
         mov     [dir_begin], ecx
         mov     [dir_end], esi
-        lea     rbp, [members]
+        ; Both classic and ZIP64 counts were checked against MEMBER_LIMIT.
+        ; Size the table to the actual archive, releasing it for empty ZIPs.
+        imul    esi, r12d, MEMBER_BYTES
+        mov     edi, SYSTEM_HEAP_RESIZE
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax
+        js      .failed
+        mov     [members], rax
+        mov     rbp, rax
         xor     ebx, ebx
         jmp     .directory
 .earlier:
@@ -115,6 +124,10 @@ zip_open:
         movzx   edx, word [rbp + member_length]
         lea     rdi, [rbp + member_name]
         mov     byte [rdi + rdx], 0
+if defined ZIP_PASSWORD
+        mov     eax,[r15+12]
+        mov     [rbp+member_dos],eax
+end if
         mov     eax, [r15 + 16]
         mov     [rbp + member_crc], eax
         mov     eax, [r15 + 8]
@@ -184,7 +197,7 @@ zip_read_at:
 
 member_at:
         imul    eax, MEMBER_BYTES
-        lea     rbp, [members]
+        mov     rbp, [members]
         add     rbp, rax
         ret
 

@@ -43,6 +43,10 @@ if defined K64_RUNTIME
 irq_lapic_x2      db 0
         align 4
 irq_bsp_apic_id   dd 0
+        align 8
+irq_tsc_hz        dq 0
+irq_tsc_samples   dq 0,0,0
+irq_test_stop_at  dq 0                 ; exact-count periodic windows only
 end if
 
 ; tail padding, emitted as data so the file keeps every zero byte

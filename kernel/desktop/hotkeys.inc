@@ -3,7 +3,8 @@
 HOTKEY_QUEUE_SIZE = 16
 HOTKEY_KEY_COUNT = HOTKEY_RAW_MASK + 1
 HOTKEY_VOLUME_BASE = HOTKEY_LIMIT
-HOTKEY_CLASSIC_BASE = HOTKEY_VOLUME_BASE + PCM_VOLUME_TOGGLE + 1
+HOTKEY_MEDIA_BASE = HOTKEY_VOLUME_BASE + PCM_VOLUME_TOGGLE + 1
+HOTKEY_CLASSIC_BASE = HOTKEY_MEDIA_BASE + PCM_VOLUME_TOGGLE + 1
 
 ; EAX make code. Return modifier bit index or -1.
 desktop_hotkey_modifier:
@@ -56,6 +57,8 @@ desktop_hotkey_input:
         mov     eax,[desktop_hotkey_mods]
         bts     [desktop_hotkey_mods], edx
         jc      .pass
+        call    app_hotkey_modifier
+        jc      .consume
         mov     ecx,[desktop_hotkey_mods]
         test    ecx,48
         jnz     .pass
@@ -74,16 +77,21 @@ desktop_hotkey_input:
         jmp     .pass
 .release_modifier:
         btr     [desktop_hotkey_mods], edx
+        jnc     .pass
+        call    app_hotkey_modifier
+        pushfq
         cmp     edx,4
-        jb      .pass
+        jb      .modifier_done
         test    dword [desktop_hotkey_mods],48
-        jnz     .pass
+        jnz     .modifier_done
         test    byte [desktop_switch_release_pending],1
-        jz      .pass
+        jz      .modifier_done
         mov     eax,[desktop_hotkey_write]
         mov     [desktop_switch_release_at],eax
         mov     byte [desktop_switch_release_pending],2
-        jmp     .pass
+.modifier_done:
+        popfq
+        ret
 .key:
         lea     rcx, [desktop_hotkey_down]
         movzx   edx, byte [rcx + rax]
@@ -98,6 +106,11 @@ desktop_hotkey_input:
         je      .plain_make
         mov     byte [desktop_super_used],1
 .plain_make:
+        call    app_hotkey_key
+        jnc     .unclaimed
+        mov     byte [rcx+rax],2
+        jmp     .consume
+.unclaimed:
         cmp     eax, 0x3a              ; Caps Lock keeps its normal role
         je      .pass
         cmp     eax, 0x12a             ; synthetic Shift around Print Screen
@@ -186,6 +199,8 @@ desktop_hotkey_input:
         jmp     .consume
 .release:
         mov     byte [rcx + rax], 0
+        call    app_hotkey_key
+        jc      .consume
         cmp     eax,0x15b
         je      .super_release
         cmp     eax,0x15c
@@ -566,7 +581,7 @@ desktop_hotkey_system:
         cmp     r13, HOTKEY_CAPTURE_EITHER
         ja      .bad
         mov     rcx, [app_window_front]
-        cmp     rcx, [app_task_running]
+        cmp     rcx, [app_window_running]
         jne     .bad
         mov     [desktop_hotkey_owner], rax
         mov     [desktop_hotkey_capture_mode], r13b

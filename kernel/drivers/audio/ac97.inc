@@ -3,6 +3,8 @@
 ; descriptor cannot be reused until CIV advances or the last buffer drains.
 include 'ich-ac97.inc'
 include 'sis-ac97.inc'
+include 'ac97-link.inc'
+include 'ac97-codec.inc'
 AC97_SLOTS = 32
 AC97_BUF_BYTES = 4096
 ac97_init:
@@ -80,34 +82,7 @@ ac97_init:
         or      eax,r15d                  ; decoding + bus master, polled INTx
         mov     edx,eax
         call    pci_cfg_write
-        cmp     byte [ac97_sis],0
-        jne     .sis_codec
-        mov     rdx,[ac97_bus]
-        add     rdx,2ch
-        ac97_in  eax
-        and     eax,not 8
-        or      eax,2
-        ac97_out eax
-        add     rdx,4
-        mov     ecx,200000
-.ready:
-        ac97_in  eax
-        test    eax,100h
-        jnz     .codec
-        pause
-        loop    .ready
-        mov     esi,FS_EIO
-        jmp     .rollback
-.codec:
-        mov     rdx,[ac97_mix]
-        add     rdx,2
-        xor     eax,eax
-        ac97_out ax                     ; master volume unmuted
-        add     rdx,16h
-        ac97_out ax                     ; front PCM volume unmuted
-        jmp     .codec_ready
-.sis_codec:
-        call    ac97_sis_init_codec
+        call    ac97_init_codec
         test    eax,eax
         jnz     .codec_error
 .codec_ready:
@@ -213,20 +188,8 @@ ac97_write:
         call    pcm_copy_from_user
         test    eax,eax
         jnz     .return
-        mov     ecx,r13d
+        mov     ecx,edx
         shr     ecx,1
-        cmp     r14d,2
-        je      .publish
-        ; Expand mono backward in place so no unread sample is overwritten.
-        mov     eax,ecx
-.expand:
-        dec     eax
-        movzx   edx,word [rdi+rax*2]
-        imul    edx,10001h
-        mov     [rdi+rax*4],edx
-        test    eax,eax
-        jnz     .expand
-        add     ecx,ecx
 .publish:
         movzx   eax,[ac97_sis]
         inc     eax

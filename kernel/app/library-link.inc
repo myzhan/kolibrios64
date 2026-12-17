@@ -112,6 +112,8 @@ app_link_imports:
         jae     .invalid
         mov     rdi, [rsp + 40 + rax*8]
         mov     eax, [rdx + 8]
+        btr     eax,31
+        jc      .ordinal
         mov     ecx, LIBRARY_NAME_BYTES
         mov     r8d, [rsp + 72]
         mov     r9d, [rsp + 76]
@@ -121,12 +123,22 @@ app_link_imports:
         call    app_library_find_export_name
         test    rax, rax
         js      .out
+        jmp     .store
+.ordinal:
+        cmp     eax,[rdi+12]
+        jae     .missing
+        mov     edx,eax
+        call    app_library_find_ordinal
+.store:
         mov     rcx, [rsp + 88]
         mov     [rcx], rax
         lea     eax, [rbx + 8]
         mov     [rsp + 36], eax
         add     r15d, LIBRARY_IMPORT_BYTES
         jmp     .patch
+.missing:
+        mov     rax, APP_ENOENT
+        jmp     .out
 .invalid:
         mov     eax, APP_EINVAL
         jmp     .out

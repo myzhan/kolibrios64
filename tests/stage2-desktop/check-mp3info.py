@@ -40,7 +40,9 @@ def fixture(art):
     for path, data in assets.items():
         file = art / path.lstrip('/')
         file.write_bytes(data)
-        test_files[path] = str(file)
+        # Keep host names short while exercising the full UTF-8 picker reply.
+        guest = '/VBR ' + 'я' * 132 + '.MP3' if path == '/VBR.MP3' else path
+        test_files[guest] = str(file)
     image = art / 'disk.img'
     image.write_bytes(build['build_image'](manifest=test_files | files)[0])
     return image
@@ -84,7 +86,7 @@ def check(art, bin_dir):
         run('/bad.mp3')
         text_at(18, 66, 'No complete MPEG audio frames.')
         ui.key('f3')
-        ui.wait('Files picker', lambda frame: matches(frame, 396, 425, 'VBR.MP3',
+        ui.wait('Files picker', lambda frame: matches(frame, 396, 425, 'VBR',
                                                      bytes.fromhex('e9edf2'), bytes.fromhex('182532')))
         ui.click(420, 432)
         ui.key('ret')

@@ -54,8 +54,7 @@ def check(art, disk):
             ui.key('down')
 
     def reopen_files(name):
-        ui.click(34, 28)
-        ui.click(34, 28)
+        ui.launch_files()
         see('Files root', 204, 232, '/')
         select(name)
 

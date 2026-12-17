@@ -57,7 +57,11 @@ end if
         jae     .ok
         mov     rcx, r12
         mov     rdx, app_resolve_rec
+if defined K64_RUNTIME
+        call    app_block_resolve
+else
         call    mm_vmm_resolve
+end if
         test    eax, eax
         jnz     .fault
         cmp     qword [app_resolve_rec + 8], 0x1000
@@ -103,7 +107,11 @@ app_copy_from_user:
         jz      .ok
         mov     rcx, r12
         mov     rdx, app_resolve_rec
+if defined K64_RUNTIME
+        call    app_block_resolve
+else
         call    mm_vmm_resolve
+end if
         test    eax, eax
         jnz     .fault
         cmp     qword [app_resolve_rec + 8], 0x1000
@@ -147,13 +155,17 @@ app_h_exit:
         jmp     qword [app_launch_rip]
 
 ; ------------------------------------------------------------------
-; the ring 3 fault seam: a program fault tears the domain down exactly
+; the ring 3 fault seam: an unhandled fault tears the domain down exactly
 ; like EXIT instead of panicking the kernel. The vector + 1 is parked
 ; (0 stays the "no fault" evidence value) and the launch resume path
 ; takes the common teardown with an EIO verdict.
 ; ------------------------------------------------------------------
 
 app_h_fault:
+if defined K64_RUNTIME
+        jmp     app_exception_dispatch
+.default:
+end if
         mov     rax, [rcx + CPU_FRAME_VECTOR]
         inc     rax
         mov     [app_fault_vector], rax
@@ -163,8 +175,8 @@ app_h_fault:
 ; ------------------------------------------------------------------
 ; syscall 1, BLIT: rdi = src VA, esi = x, edx = y, r10d = w, r8d = h
 ; the whole source range is validated read-only, the destination
-; rectangle must fit the frozen screen (no silent clipping), then the
-; frame travels row by row through the bounce page into video_blit_rect.
+; rectangle must fit the client. Runtime copies into the packed window
+; backing. The standalone self-test uses the original screen bounce page.
 ; The first successful BLIT publishes APP_STAGE_IBM_READY for the host.
 ; rax = 0 or -errno
 ; ------------------------------------------------------------------
@@ -188,7 +200,7 @@ if ~ defined K64_RUNTIME
         cmp     eax, APP_SCREEN_W
         ja      .einval
 else
-        mov     rcx, [app_task_running]
+        mov     rcx, [app_window_running]
         cmp     r14d, APP_BLIT_DST_X
         jb      .einval
         sub     eax, APP_BLIT_DST_X
@@ -219,21 +231,38 @@ end if
         call    app_check_range
         test    eax, eax
         jnz     .out
+if defined K64_RUNTIME
+        ; Derive a kernel destination only after both bounds and the
+        ; entire source have passed validation. A row can span four pages.
+        mov     rax,[app_window_running]
+        mov     esi,[rax+window_width]
+        sub     r14d,APP_BLIT_DST_X
+        sub     r15d,APP_BLIT_DST_Y
+        imul    r15d,esi
+        add     r15d,r14d
+        mov     rdi,[rax+window_pixels]
+        lea     rdi,[rdi+r15*4]
+        shl     esi,2
+        mov     r14d,ebx
+        shl     r14,2                   ; ordinary BLIT uses packed source rows
+end if
 .row_loop:
         test    ebp, ebp
         jz      .done
         mov     rcx, r13
+if defined K64_RUNTIME
+        mov     rdx,rdi
+else
         mov     rdx, app_bounce
+end if
         mov     r8d, ebx
         shl     r8, 2                   ; one packed w * 4 row
         call    app_copy_from_user
         test    eax, eax
         jnz     .out
 if defined K64_RUNTIME
-        mov     ecx, r14d
-        mov     edx, r15d
-        mov     r8d, ebx
-        call    app_window_copy_row
+        add     rdi,rsi
+        add     r13,r14                 ; BLITTER may have padded or reversed rows
 else
         mov     dword [rsp+32], 1       ; h = 1
         mov     rcx, app_bounce
@@ -243,11 +272,11 @@ else
         call    video_blit_rect
         test    eax, eax
         jnz     .out
-end if
         mov     eax, ebx
         shl     rax, 2
         add     r13, rax                ; next source row
         inc     r15d                    ; next destination row
+end if
         dec     ebp
         jmp     .row_loop
 .done:
@@ -284,7 +313,13 @@ app_h_read_key:
         app_enter
         mov     r12, rcx                ; the SYSCALL frame
 if defined K64_RUNTIME
-        mov     rbx, [app_task_running]
+        xor     r13d,r13d
+        jmp     .read
+.text:
+        ; app_h_system already entered with R12 pointing at the frame.
+        mov     r13d,1
+.read:
+        mov     rbx, [app_window_running]
         cmp     byte [rbx + task_focus_lost], 0
         je      .focused
         ; Release previously delivered makes when focus changes, even
@@ -298,7 +333,27 @@ if defined K64_RUNTIME
         jb      .release_scan
         mov     byte [rbx + task_focus_lost], 0
 .focused:
+        cmp     dword [rbx+task_hotkey_used],0
+        je      .ordinary
+        mov     eax,[rbx+task_hotkey_head]
+        mov     r8d,[rbx+task_hotkey_fifo+rax*4]
+        inc     eax
+        cmp     eax,PROCESS_HOTKEY_QUEUE
+        jb      .advance_hotkey
+        xor     eax,eax
+.advance_hotkey:
+        mov     [rbx+task_hotkey_head],eax
+        dec     dword [rbx+task_hotkey_used]
+        mov     eax,r8d
+        shr     eax,16
+        mov     [r12+CPU_FRAME_R8],rax
+        and     r8d,0x1ff
+        mov     edx,2
+        jmp     .deliver
+.ordinary:
         cmp     rbx, [app_window_front]
+        jne     .empty
+        cmp     qword [app_task_menu_tid],0
         jne     .empty
         cmp     qword [desktop_menu_flag], 0
         jne     .empty
@@ -314,6 +369,14 @@ end if
         mov     rdx, [rcx]              ; ascii
         mov     r8, [rcx + 8]           ; raw set 1
 if defined K64_RUNTIME
+        test    r13d,r13d
+        jz      .track
+        cmp     edx,128
+        jb      .track
+        shr     eax,4
+        movzx   eax,byte [input_kbd_layout+rax]
+        call    input_text_codepoint
+.track:
         mov     eax, r8d
         and     eax, INPUT_RAW_E0_FLAG or 0x7F
         test    r8b, 0x80
@@ -425,7 +488,7 @@ end if
 end if
 .snapshot:
 if defined K64_RUNTIME
-        mov     rbp, [app_task_running]
+        mov     rbp, [app_window_running]
         cmp     byte [rbp + window_close], 0
         je      .input_snapshot
         mov     qword [r12 + CPU_FRAME_RDI], 0
@@ -433,6 +496,8 @@ if defined K64_RUNTIME
         jmp     app_h_exit
 .input_snapshot:
         mov     r8, [irq_tick_count]
+        cmp     qword [app_task_menu_tid],0
+        jne     .inactive
         cmp     qword [desktop_menu_flag], 0
         jne     .inactive
         cmp     rbp, [app_window_front]
@@ -651,17 +716,7 @@ end if
         ; Allocate only the image's pages plus the data domain. Preserve
         ; the original workspace base for all existing small programs.
 if defined K64_RUNTIME
-        add     eax,MM_PAGE_SIZE-1
-        shr     eax,MM_PAGE_SHIFT
-        mov     [rbp+task_code_pages],eax
-        lea     r14d,[rax+APP_DATA_PAGES]
-        shl     eax,MM_PAGE_SHIFT
-        mov     ecx,0x10000
-        cmp     eax,ecx
-        cmovb   eax,ecx
-        mov     rcx,APP_USER_CODE_BASE
-        add     rax,rcx
-        mov     [rbp+task_workspace_base],rax
+        call    app_native_layout
 end if
         xor     r12d, r12d
 .alloc:
@@ -735,6 +790,14 @@ if defined K64_RUNTIME
         cmp     byte [rbp + task_legacy], 0
         jne     .short_argument
         mov     rdx, [rbp + task_pages]
+        cmp     dword [rdx],'KPCK'
+        jne     .native_header
+        call    app_kpck_image
+        test    eax,eax
+        jnz     .fail
+        mov     rax,APP_USER_CODE_BASE
+        mov     rdx,[rbp+task_pages]
+.native_header:
         mov     rcx, APP_EXEC_MAGIC
         cmp     [rdx], rcx
         jne     .bad_image
@@ -895,7 +958,12 @@ if defined K64_RUNTIME
         mov     r13, [app_thread_running]
         mov     rax, APP_USER_ARGUMENT
         mov     [r13 + thread_argument], rax
-        jmp     app_thread_enter
+        cmp     byte [rbp+task_debug_state],APP_DEBUG_STOPPED
+        jne     app_thread_enter
+        ; The loader continuation is saved; thread_ip still identifies
+        ; the pristine user entry frame used by the next runnable slice.
+        mov     rsp,[app_task_host_rsp]
+        jmp     app_task_run.park
 else
         push    APP_USER_SS
         mov     rax, APP_USER_STACK_TOP
@@ -1033,6 +1101,9 @@ end if
         mov     r15d, eax
 .teardown:
 if defined K64_RUNTIME
+        call    app_release_all_stacks
+        test    eax, eax
+        jnz     .teardown_eio
         call    app_library_release
         test    eax, eax
         jnz     .teardown_eio
@@ -1040,6 +1111,12 @@ if defined K64_RUNTIME
         test    eax, eax
         jnz     .teardown_eio
         call    app_sized_region_release_all
+        test    eax, eax
+        jnz     .teardown_eio
+        call    app_ring_release_all
+        test    eax, eax
+        jnz     .teardown_eio
+        call    app_block_release_all
         test    eax, eax
         jnz     .teardown_eio
         ; Other tasks can allocate and free tables between this task's
@@ -1337,6 +1414,22 @@ app_pixie_path    db '/PROGRAMS/PIXIE.BIN', 0
 app_pixie_title   db 'Pixie Audio', 0
 app_fplay_path    db '/PROGRAMS/FPLAY.BIN', 0
 app_fplay_title   db 'Fplay Video', 0
+app_fnav_path     db '/PROGRAMS/FNAV.BIN', 0
+app_fnav_title    db 'fNav 0.46', 0
+app_kfar_path     db '/PROGRAMS/KFAR.BIN', 0
+app_kfar_title    db 'KFar 0.65', 0
+app_mtdbg_path    db '/PROGRAMS/MTDBG.BIN', 0
+app_mtdbg_title   db 'MTDBG', 0
+app_kfm2_path     db '/PROGRAMS/KFM2.BIN', 0
+app_kfm2_title    db 'KFM2', 0
+app_eolite_path   db '/PROGRAMS/EOLITE.BIN', 0
+app_eolite_title  db 'Eolite', 0
+app_synergy_path  db '/PROGRAMS/SYNERGYC.BIN', 0
+app_synergy_title db 'Synergy', 0
+app_koldbg_path   db '/PROGRAMS/KOLDBG.BIN', 0
+app_koldbg_title  db 'KolDbg', 0
+app_netsurf_path  db '/PROGRAMS/NETSURF.BIN', 0
+app_netsurf_title db 'NetSurf', 0
 app_xonix_path      db '/PROGRAMS/XONIX.BIN', 0
 app_xonix_title     db 'Xonix', 0
 app_kosilka_path    db '/PROGRAMS/KOSILKA.BIN', 0
@@ -1510,6 +1603,14 @@ app_catalog_end:
         menu_app app_pixie_path, app_pixie_title
         menu_app app_dbgboard_path, app_dbgboard_title
         menu_app app_fplay_path, app_fplay_title
+        menu_app app_fnav_path, app_fnav_title
+        menu_app app_kfar_path, app_kfar_title
+        menu_app app_mtdbg_path, app_mtdbg_title
+        menu_app app_kfm2_path, app_kfm2_title
+        menu_app app_eolite_path, app_eolite_title
+        menu_app app_synergy_path, app_synergy_title
+        menu_app app_koldbg_path, app_koldbg_title
+        menu_app app_netsurf_path, app_netsurf_title
 if $ - app_catalog <> DESKTOP_APP_COUNT * APP_CATALOG_ENTRY_BYTES
         err 'the desktop menu and application tables disagree'
 end if

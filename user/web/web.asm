@@ -11,15 +11,20 @@ include '../common/screen.inc'
 include '../common/events.inc'
 include '../common/window.inc'
 
-WIDTH = 1024
-HEIGHT = 768
-LINES = (HEIGHT / 5) * 2
-ROWS = 64
+BOTTOM_TANGENT = 1
+MAX_LINES = (3072 / 5) * 2
 virtual at 0x100600000
-bitmap rb WIDTH * (HEIGHT + 1)  ; the bottom tangent can land on row HEIGHT
-upload rd WIDTH * ROWS
-start_x rd LINES
-start_y rd LINES
+frame rq 1
+frame_w rd 1
+frame_h rd 1
+upload rd 65536
+start_x rd MAX_LINES
+start_y rd MAX_LINES
+center_x rd 1
+center_y rd 1
+radius rd 1
+half_lines rd 1
+line_count rd 1
 angle_step rt 1
 angle rt 1
 counter rd 1
@@ -33,15 +38,28 @@ start:
         cmp     dword [rdi], '@ss'
         sete    byte [saver]
         call    saver_arm
-        mov     edi, SYSTEM_SCREEN_INFO
-        mov     eax, SYS_SYSTEM
-        syscall
-        cmp     eax, WIDTH or (HEIGHT shl 16)
-        jne     quit
-        mov     esi, FULLSCREEN_ACQUIRE
-        call    fullscreen
-        test    eax, eax
-        jnz     quit
+        call    acquire_lines
+        ; Preserve the original height-based line density. In portrait
+        ; modes shrink the radius so neither side spills into another row.
+        mov     eax, [frame_w]
+        shr     eax, 1
+        mov     [center_x], eax
+        mov     ecx, [frame_w]
+        dec     ecx
+        shr     ecx, 1
+        mov     eax, [frame_h]
+        shr     eax, 1
+        mov     [center_y], eax
+        cmp     eax, ecx
+        cmova   eax, ecx
+        mov     [radius], eax
+        mov     eax, [frame_h]
+        xor     edx, edx
+        mov     ecx, 5
+        div     ecx
+        mov     [half_lines], eax
+        add     eax, eax
+        mov     [line_count], eax
         mov     edi, SYSTEM_TIME
         mov     eax, SYS_SYSTEM
         syscall
@@ -61,7 +79,7 @@ start:
         mov     [r12 + rbp*4], eax
         mov     [r13 + rbp*4], edx
         inc     ebp
-        cmp     ebp, LINES
+        cmp     ebp, [line_count]
         jb      .fixed
         fld     tword [angle_step]
         fidiv   dword [divider]
@@ -90,10 +108,12 @@ start:
         add     edx, [bias]
         inc     dword [bias]
         mov     [counter], edx
-        lea     rdi, [bitmap]
+        mov     rdi, [frame]
         xor     eax, eax
-        mov     ecx, WIDTH * (HEIGHT + 1) / 4
-        rep stosd
+        mov     ecx, [frame_h]
+        inc     ecx
+        imul    ecx, [frame_w]
+        rep stosb
         fldz
         fstp    tword [angle]
         xor     ebp, ebp
@@ -105,7 +125,7 @@ start:
         mov     ecx, [r13 + rbp*4]
         call    line
         inc     ebp
-        cmp     ebp, LINES
+        cmp     ebp, [line_count]
         jb      .lines
         call    present_lines
         jmp     .tick
@@ -126,7 +146,7 @@ point:
         fiadd   dword [center_x]
         fistp   dword [rsp]
         fimul   dword [radius]
-        fiadd   dword [radius]
+        fiadd   dword [center_y]
         fistp   dword [rsp + 4]
         pop     rax
         mov     rdx, rax
@@ -135,7 +155,4 @@ point:
 
 include '../common/fullscreen-lines.inc'
 
-half_lines dd LINES / 2
 divider dd 5000
-radius dd HEIGHT / 2
-center_x dd WIDTH / 2

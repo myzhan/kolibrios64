@@ -78,6 +78,24 @@ irq_sti_wait:
         mov     eax, IRQ_EIO
         ret
 
+if defined K64_RUNTIME
+; The timer is masked and IF is clear. A timer request already in IRR
+; belongs to the previous test phase. Let the normal handler EOI it
+; before the next phase takes its baseline or suppresses acknowledgments.
+irq_drain_pending_timer:
+        lapic_read eax,rsi,IRQ_LAPIC_IRR + ((IRQ_VEC_TIMER shr 5) * 16)
+        test    eax,1 shl (IRQ_VEC_TIMER and 31)
+        jnz     .pending
+        xor     eax,eax
+        ret
+.pending:
+        mov     rcx,[irq_test_ticks]
+        inc     rcx
+        mov     rdx,IRQ_WAIT_SPIN
+        xor     r8d,r8d
+        jmp     irq_sti_wait
+end if
+
 ; ------------------------------------------------------------------
 ; run the nine legs
 ; in
@@ -193,9 +211,15 @@ else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], r14d
 end if
         mov     rcx, IRQ_ST_PERIODIC_N
+if defined K64_RUNTIME
+        mov     [irq_test_stop_at],rcx
+end if
         mov     rdx, IRQ_WAIT_SPIN
         xor     r8d, r8d
         call    irq_sti_wait
+if defined K64_RUNTIME
+        mov     qword [irq_test_stop_at],0
+end if
         test    eax, eax
         jnz     irq_st_fail_periodic
 if defined K64_RUNTIME
@@ -207,6 +231,11 @@ end if
         jne     irq_st_fail_periodic
 
         ; ---------------- leg 4: masked window, then resume ----------------
+if defined K64_RUNTIME
+        call    irq_drain_pending_timer
+        test    eax,eax
+        jnz     irq_st_fail_mask
+end if
         mov     r13, [irq_test_ticks]
         xor     ecx, ecx
         mov     rdx, IRQ_ST_WINDOW
@@ -233,6 +262,11 @@ else
 end if
 
         ; ---------------- leg 5: no EOI blocks the second tick ----------------
+if defined K64_RUNTIME
+        call    irq_drain_pending_timer
+        test    eax,eax
+        jnz     irq_st_fail_noeoi
+end if
         mov     qword [irq_test_ticks], 0
         mov     qword [irq_test_skip_eoi], 1
 if defined K64_RUNTIME
@@ -348,9 +382,15 @@ else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], r14d
 end if
         mov     rcx, IRQ_ST_FINAL_N
+if defined K64_RUNTIME
+        mov     [irq_test_stop_at],rcx
+end if
         mov     rdx, IRQ_WAIT_SPIN
         xor     r8d, r8d
         call    irq_sti_wait
+if defined K64_RUNTIME
+        mov     qword [irq_test_stop_at],0
+end if
         test    eax, eax
         jnz     irq_st_fail_final
 if defined K64_RUNTIME

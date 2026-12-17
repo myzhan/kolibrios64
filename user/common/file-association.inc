@@ -1,9 +1,9 @@
 ; Resolve installed handlers for the stock associations. RSI is a NUL-
-; terminated path (maximum 127 bytes), RAX the executable or zero. Entries
+; terminated path (maximum 4095 bytes), RAX the executable or zero. Entries
 ; end with a second NUL; groups share one executable path.
 native_file_handler:
         xor     r8d, r8d
-        mov     ecx, 128
+        mov     ecx, ASSOC_DOCUMENT_BYTES
 .scan:
         lodsb
         test    al, al

@@ -178,6 +178,8 @@ ahci_scan_next:
         jnz     .scan
         and     eax, -16
         jz      .scan
+        test    eax,0x3ff               ; at least 1 KiB, never cross a page in HBA registers
+        jnz     .scan
         mov     r13d, eax
         mov     edi, eax
         and     edi, 4095
@@ -192,12 +194,24 @@ ahci_scan_next:
         lea     ecx, [rbx + 4]
         call    pci_cfg_read
         movzx   esi, ax
-        test    sil, 2                  ; only use a firmware-configured MMIO aperture
+        test    sil,2
+        jnz     .mapped
+        ; BAR5 has a firmware assignment but decoding is off. Only enable
+        ; memory accesses until the controller is owned and reset.
+        mov     edx,esi
+        and     edx,not 4
+        or      edx,0x402
+        call    pci_cfg_write
+        call    pci_cfg_read
+        test    al,2
         jz      .unmap_one
-        mov     eax, [rdi + 0x0c]      ; implemented ports
-        test    eax, eax
+.mapped:
+        cmp     dword [rdi],-1          ; no responding HBA
+        je      .unmap_one
+        mov     r12d,[rdi+0x0c]         ; save implemented ports before reset
+        test    r12d,r12d
         jz      .unmap_one
-        bsr     eax, eax
+        bsr     eax,r12d
         shl     eax, 7
         lea     r9, [rdi + rax + 0x17f]
         call    ahci_aperture
@@ -213,25 +227,21 @@ ahci_scan_next:
         jnz     .unmap_one
         mov     r15d, 1
 .handoff:
-        test    byte [rdi + 0x24], 1
-        jz      .enable
-        or      dword [rdi + 0x28], 2  ; request OS ownership, never force BOS clear
-        mov     ecx, 2000000
-.ownership:
-        test    dword [rdi + 0x28], 0x11
-        jz      .enable
-        pause
-        loop    .ownership
-        jmp     .unmap
+        call    ahci_handoff
+        jc      .unmap
+        call    ahci_hba_reset
+        jc      .unmap
+        cmp     r12d,[rdi+0x0c]         ; mapped span must still cover all ports
+        jne     .unmap
 .enable:
         lea     ecx, [rbx + 4]
         mov     edx, esi
         or      edx, 0x406
         call    pci_cfg_write
-        mov     eax, [rdi + 4]
-        and     eax, -3                 ; no HBA interrupts
-        or      eax, 0x80000000
-        mov     [rdi + 4], eax
+        call    pci_cfg_read
+        and     eax,6
+        cmp     eax,6
+        jne     .unmap
         imul    eax,[ahci_scan_aperture],AHCI_HBA_BYTES
         lea     rax,[ahci_controllers+rax]
         mov     [rax+AHCI_HBA_ABAR],rdi
@@ -245,6 +255,9 @@ ahci_scan_next:
         lea     rcx,[rax+4096]
         call    vmm_unmap_page
 .unmap_one:
+        lea     ecx,[rbx+4]
+        mov     edx,esi
+        call    pci_cfg_write
         call    ahci_aperture
         mov     rcx,rax
         call    vmm_unmap_page
@@ -255,6 +268,99 @@ ahci_scan_next:
 .out:
         blk_leave
         ret
+
+; RDI = ABAR. Follow trunk/blkdev/ahci.inc: up to two seconds for BIOS
+; ownership, 30 ms for firmware to assert Busy, then up to two seconds
+; for cleanup. Never start DMA on a controller still owned by firmware.
+ahci_handoff:
+        test    byte [rdi+0x24],1       ; CAP2.BOH
+        jz      .ok
+        sub     rsp,40
+        mov     eax,[rdi+0x28]
+        and     eax,not 8               ; OOC is write-one-to-clear
+        or      eax,2                   ; OS-owned semaphore
+        mov     [rdi+0x28],eax
+        mov     r9d,200
+.release:
+        test    byte [rdi+0x28],1
+        jz      .settle
+        test    r9d,r9d
+        jz      .failed
+        call    ahci_controller_tick
+        jc      .failed
+        dec     r9d
+        jmp     .release
+.settle:
+        mov     r9d,3
+.delay:
+        call    ahci_controller_tick
+        jc      .failed
+        dec     r9d
+        jnz     .delay
+        mov     r9d,200
+.cleanup:
+        mov     eax,[rdi+0x28]
+        and     eax,0x13                ; BB, OOS and BOS
+        cmp     eax,2
+        je      .owned
+        cmp     eax,0x12
+        jne     .failed
+        test    r9d,r9d
+        jz      .failed
+        call    ahci_controller_tick
+        jc      .failed
+        dec     r9d
+        jmp     .cleanup
+.failed:
+        add     rsp,40
+        stc
+        ret
+.owned:
+        add     rsp,40
+.ok:
+        clc
+        ret
+
+; Once per controller, never on a port rescan. Like trunk/blkdev/ahci.inc,
+; allow one second for GHC.HR and reassert AHCI mode after reset. Keep
+; interrupts masked for the synchronous polling backend.
+ahci_hba_reset:
+        sub     rsp,40
+        mov     dword [rdi+4],0x80000000
+        test    dword [rdi+4],0x80000000
+        jz      .fail
+        mov     dword [rdi+4],0x80000001
+        mov     r9d,100
+.wait:
+        test    byte [rdi+4],1
+        jz      .ready
+        test    r9d,r9d
+        jz      .fail
+        call    ahci_controller_tick
+        jc      .fail
+        dec     r9d
+        jmp     .wait
+.ready:
+        mov     dword [rdi+4],0x80000000
+        mov     dword [rdi+8],-1        ; acknowledge stale global port status
+        call    ahci_controller_tick
+        jc      .fail
+        call    ahci_controller_tick
+        jc      .fail
+        mov     eax,[rdi+4]
+        and     eax,0x80000003
+        cmp     eax,0x80000000
+        jne     .fail
+        add     rsp,40
+        clc
+        ret
+.fail:
+        add     rsp,40
+        stc
+        ret
+
+ahci_controller_tick:
+        jmp     ata_wait_10ms
 
 ahci_aperture:
         imul    eax, [ahci_scan_aperture], AHCI_VA_STRIDE
@@ -316,7 +422,11 @@ ahci_issue:
         mov     r11, [r14 + AHCI_DEVICE_PORT]
         call    ahci_check_link
         jc      .error
-        mov     ecx, 2000000
+        ; blkdev/ahci.inc AHCI_PORT_TIMEOUT is 100 ticks at 100 Hz.
+        ; The poll macros use R8 and R10, also the count and PACKET CDB.
+        mov     edi,r8d
+        mov     rsi,r10
+        ata_poll_begin 1, 2000000
 .idle:
         test    dword [r11 + AHCI_TFD], 0x88
         jnz     .busy
@@ -324,10 +434,11 @@ ahci_issue:
         or      eax, [r11 + AHCI_SACT]
         jz      .build
 .busy:
-        pause
-        loop    .idle
+        ata_poll_continue .idle
         jmp     .error
 .build:
+        mov     r8d,edi
+        mov     r10,rsi
         xor     eax, eax
         lea     rdi, [r15 + AHCI_DMA_TABLE]
         mov     ecx, 32
@@ -421,8 +532,26 @@ ahci_issue:
         mov     dword [r11 + AHCI_SACT], 1
 .doorbell:
         mov     dword [r11 + AHCI_CI], 1
-        mov     ecx, 2000000
-.wait:
+        ; Keep CHECK POWER MODE from consuming the next spin-up budget.
+        cmp     bl,ATA_CHECK_POWER
+        je      .short_wait
+        cmp     bl,ATA_STANDBY_NOW
+        je      .long_wait
+        cmp     bl,ATA_CACHE_FLUSH
+        je      .long_wait
+        cmp     bl,ATA_IDLE_NOW
+        je      .long_wait
+        cmp     byte [ata_spinup],0
+        je      .short_wait
+        mov     byte [ata_spinup],0
+.long_wait:
+        ata_poll_begin 30, 2000000
+        jmp     .command_wait
+.short_wait:
+        ; AHCI_CMD_TIMEOUT is 500 ticks. Keep the iteration cap only
+        ; when the boot-time TSC calibration was unavailable.
+        ata_poll_begin 5, 2000000
+.command_wait:
         mov     eax, [r11 + AHCI_IS]
         test    eax, AHCI_BUSY_ERROR and not (1 shl 30)
         jnz     .error
@@ -437,30 +566,36 @@ ahci_issue:
 .check_slot:
         test    eax, 1
         jz      .result
-        pause
-        loop    .wait
+        ata_poll_continue .command_wait
 .error:
         mov     byte [r14 + AHCI_DEVICE_LIVE], 0
         mov     eax, BLK_EIO
         jmp     .out
 .taskfile_error:
-        cmp     bl, ATAPI_PACKET
-        je      .recover_command
-        cmp     bl, ATA_SMART
-        jne     .error
-.recover_command:
-        test    dword [r11 + AHCI_TFD], 0x88
+        ; Like blkdev/ahci.inc:ahci_port_restart, fail the request but
+        ; restart an idle port. Never replay a failed data write or flush.
+        ; NCQ errors need queued-error recovery, IDENTIFY must fail probe.
+        test    ebp,ebp
         jnz     .error
-        ; A rejected packet or SMART command can leave CI set. Restart
-        ; the engine so regular data I/O can continue on the same port.
+        cmp     bl,0xec
+        je      .error
+        cmp     bl,ATAPI_IDENTIFY
+        je      .error
+        test    dword [r11 + AHCI_TFD], 0xa8    ; BSY, DF or DRQ
+        jnz     .error
         call    ahci_stop
         test    eax, eax
         jnz     .error
-        cmp     dword [r11 + AHCI_CI], 0
-        jne     .error
+        mov     eax,[r11 + AHCI_CI]
+        or      eax,[r11 + AHCI_SACT]
+        jnz     .error
+        test    dword [r11 + AHCI_IS], AHCI_BUSY_ERROR and not (1 shl 30)
+        jnz     .error
+        ; Do not acknowledge a hotplug event racing this recovery.
+        mov     dword [r11 + AHCI_SERR], not AHCI_LINK_CHANGE
+        mov     dword [r11 + AHCI_IS], -1
         call    ahci_check_link
         jc      .error
-        mov     dword [r11 + AHCI_IS], -1
         or      dword [r11 + AHCI_CMD], 0x10
         or      dword [r11 + AHCI_CMD], 1
         mov     eax, BLK_EIO
@@ -474,7 +609,7 @@ ahci_issue:
         call    ahci_check_link
         jc      .error
         test    dword [r11 + AHCI_TFD], 0x21
-        jnz     .error
+        jnz     .taskfile_error
         lfence
         test    ebp, ebp
         jnz     .success               ; AHCI does not define PRDBC for NCQ
@@ -489,6 +624,11 @@ ahci_issue:
 ; RCX = CDB, RDX = destination, R8D = byte count. DMA targets only the
 ; private pinned buffer allocated to the selected AHCI port.
 atapi_sata_packet:
+        cmp     r8d,AHCI_DMA_BYTES-AHCI_DMA_BUFFER
+        jbe     .bounded
+        mov     eax,BLK_EOVERFLOW
+        ret
+.bounded:
         blk_enter
         mov     r12, rcx
         mov     r13, rdx
@@ -531,7 +671,15 @@ ahci_transfer:
         lea     rbp, [rdx + AHCI_DMA_BUFFER]
         cmp     byte [rax + AHCI_DEVICE_LIVE], 0
         je      .unavailable
+        ; After a nonqueued error, the device can still report ERR in
+        ; the first Set Device Bits FIS. Request a full D2H status with
+        ; ordinary DMA before using FPDMA again. Never retry failed I/O.
+        mov     r11,[rax + AHCI_DEVICE_PORT]
         movzx   eax, byte [rax + AHCI_DEVICE_NCQ]
+        test    dword [r11 + AHCI_TFD],1
+        jz      .mode
+        xor     eax,eax
+.mode:
         mov     [rsp + 32], eax
         test    r13, r13
         jz      .fault

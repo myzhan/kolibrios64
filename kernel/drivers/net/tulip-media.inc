@@ -15,6 +15,16 @@ tulip_configure_media:
         app_enter
         mov     [rsp+32],ecx
         mov     r11d,1             ; 21140 uses byte GPIO steps
+        cmp     byte [tulip_mx_mode],TULIP_MX_INTERNAL
+        je      .mx_nway
+        cmp     byte [tulip_mx_mode],TULIP_MX_EXTERNAL
+        je      .rom
+        cmp     r14d,NET_CARD_AN985
+        je      .direct_phy
+        cmp     r14d,NET_CARD_PNIC
+        je      .direct_phy
+        cmp     r14d,NET_CARD_AX88140
+        je      .rom
         cmp     r14d,NET_CARD_DEC21140
         je      .rom
         inc     r11d               ; 21142/21143 use word GPIO steps in CSR15
@@ -278,12 +288,17 @@ tulip_configure_media:
 .select_phy:
         movzx   ebp,byte [rdi+2]      ; index in the list of responding PHYs
         jmp     .phy_start
+.direct_phy:
+        mov     [rsp+36],r11d      ; fixed PHY path, with no SROM media table
 .bare_mii:
         mov     byte [rsp+37],1      ; generic PHY probe may fall back to NWay
         xor     ebp,ebp
         xor     r14d,r14d
 .phy_start:
         mov     ebx,1
+        cmp     byte [tulip_mii_bus],TULIP_MII_COMET
+        jne     .phy
+        mov     ebx,30             ; ADMtek integrated PHY address
 .phy:
         mov     eax,ebx
         and     eax,31
@@ -298,9 +313,13 @@ tulip_configure_media:
         jz      .phy_found
         dec     ebp
 .phy_next:
+        cmp     byte [tulip_mii_bus],TULIP_MII_COMET
+        je      .invalid
         inc     ebx
         cmp     ebx,32
         jbe     .phy
+        cmp     byte [tulip_mii_bus],TULIP_MII_PNIC
+        je      .pnic_nway
         cmp     byte [rsp+36],2
         jne     .invalid
         cmp     byte [rsp+37],1
@@ -311,6 +330,13 @@ tulip_configure_media:
 .internal_nway:
         mov     byte [tulip_phy],0xff
         call    tulip_nway_prepare
+        jmp     .out
+.pnic_nway:
+        mov     byte [tulip_phy],0xff
+        call    tulip_pnic_start_nway
+        jmp     .out
+.mx_nway:
+        call    tulip_mx_prepare
         jmp     .out
 .phy_found:
         mov     ebx,eax
@@ -361,11 +387,13 @@ tulip_configure_media:
         or      ecx,1                ; IEEE 802.3 selector
         mov     al,4
         call    tulip_mdio_write
+        jc      .invalid
         or      ebp,0x1200
 .control:
         mov     ecx,ebp
         xor     eax,eax
         call    tulip_mdio_write
+        jc      .invalid
         mov     eax,TULIP_MODE
         jmp     .out
 .invalid:
@@ -478,6 +506,13 @@ tulip_gpio_write:
 
 ; AL = register, return unsigned word or -1 on missing turnaround ACK.
 tulip_mdio_read:
+        cmp     byte [tulip_mii_bus],TULIP_MII_COMET
+        je      tulip_an985_mii_read
+        cmp     byte [tulip_mii_bus],TULIP_MII_PNIC
+        je      tulip_pnic_mii_read
+        cmp     byte [tulip_mx_mode],TULIP_MX_EXTERNAL
+        je      tulip_mx_mii_read
+tulip_mdio_csr9_read:
         movzx   r9d,byte [tulip_phy]
         shl     r9d,5
         movzx   eax,al
@@ -512,6 +547,13 @@ tulip_mdio_read:
 
 ; AL = register, CX = value.
 tulip_mdio_write:
+        cmp     byte [tulip_mii_bus],TULIP_MII_COMET
+        je      tulip_an985_mii_write
+        cmp     byte [tulip_mii_bus],TULIP_MII_PNIC
+        je      tulip_pnic_mii_write
+        cmp     byte [tulip_mx_mode],TULIP_MX_EXTERNAL
+        je      tulip_mx_mii_write
+tulip_mdio_csr9_write:
         movzx   r9d,byte [tulip_phy]
         shl     r9d,23
         movzx   eax,al
@@ -581,6 +623,15 @@ tulip_mii_carrier:
         mov     r9d,eax
         and     eax,not (TULIP_FULL_DUPLEX or TULIP_TX_AT_10)
         or      r8d,eax
+        cmp     byte [tulip_mx_mode],TULIP_MX_EXTERNAL
+        jne     .apply_mode
+        test    r8d,TULIP_TX_AT_10
+        jnz     .mx_10
+        or      r8d,TULIP_MX_SCRAMBLER or TULIP_MX_HEARTBEAT
+        jmp     .apply_mode
+.mx_10:
+        and     r8d,not (TULIP_MX_SCRAMBLER or TULIP_MX_HEARTBEAT)
+.apply_mode:
         cmp     r8d,r9d
         je      .up
         call    tulip_quiesce_engines

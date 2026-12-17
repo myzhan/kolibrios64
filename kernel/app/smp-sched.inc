@@ -16,7 +16,11 @@ APP_SMP_FRAME     = 320
 APP_SMP_TASK      = APP_SMP_FRAME + CPU_FRAME_SIZE
 APP_SMP_RUNTIME   = APP_SMP_TASK + 8
 
-if APP_SMP_RUNTIME + 8 > MM_PAGE_SIZE
+SMP_DTS_STATE     = APP_SMP_RUNTIME + 8
+SMP_DTS_VALUE     = SMP_DTS_STATE + 8
+SMP_DTS_TICK      = SMP_DTS_VALUE + 8
+
+if SMP_DTS_TICK + 8 > MM_PAGE_SIZE
         err 'remote application frame exceeds the CPU state page'
 end if
 
@@ -28,6 +32,10 @@ app_smp_offer:
         mov     rax, [app_task_running]
         test    rax, rax
         jz      .out
+        ; Keep an attached child on the BSP. A parent can suspend every
+        ; thread at a syscall boundary without pinning returned AP lanes.
+        cmp     byte [rax+task_debug_state],0
+        jne     .out
         app_enter
         mov     r12, rcx
         mov     rbp, rax
@@ -106,9 +114,15 @@ app_smp_fill_task:
         cmp     dword [rbp+task_smp_count], 0
         je      .out
         app_enter
-        xor     r12d, r12d
-        lea     r13, [rbp+task_threads]
+        ; Rotate the first candidate even when only one AP lane is free.
+        mov     ebx, APP_THREAD_LIMIT
 .next:
+        mov     r12d,[rbp+task_smp_next]
+        lea     eax,[r12+1]
+        and     eax,APP_THREAD_LIMIT-1
+        mov     [rbp+task_smp_next],eax
+        imul    eax,r12d,THREAD_SIZE
+        lea     r13,[rbp+task_threads+rax]
         cmp     qword [r13+thread_smp_cpu], 0
         jne     .advance
         cmp     byte [r13+thread_live], 1
@@ -147,6 +161,7 @@ app_smp_fill_task:
 .ready:
         call    app_smp_find_lane
         jc      .try_bsp
+        app_check_priority .advance
         mov     byte [r13+thread_frame_ready], 0
         lea     rcx, [r13+THREAD_SIZE-CPU_FRAME_SIZE]
         mov     r8d, r12d
@@ -156,14 +171,13 @@ app_smp_fill_task:
 .try_bsp:
         cmp     dword [smp_online_count], 2
         jne     .return
+        app_check_priority .advance
         mov     [app_thread_id], r12d
         call    app_task_run
         jmp     .return
 .advance:
-        add     r13, THREAD_SIZE
-        inc     r12d
-        cmp     r12d, APP_THREAD_LIMIT
-        jb      .next
+        dec     ebx
+        jnz     .next
 .return:
         app_leave
 .out:
@@ -295,6 +309,7 @@ app_smp_publish:
 ; R12 = AP block. The active root and FPU belong exclusively to this
 ; process's running thread until app_smp_capture returns ownership.
 app_smp_enter_ap:
+        lock inc qword [app_task_switches]
         mov     dword [r12+APP_SMP_STATE], APP_SMP_RUNNING
         mov     rax, [r12+APP_SMP_ROOT]
         mov     cr3, rax

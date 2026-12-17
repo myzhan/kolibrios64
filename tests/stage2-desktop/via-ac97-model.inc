@@ -1,24 +1,80 @@
 ; VIA audio register fixture. DMA consumes the table written by the driver.
+via_model_delay:
+        add     [via_model_elapsed],eax
+        cmp     byte [via_model_phase],3
+        jne     .done
+        cmp     dword [via_model_elapsed],800000
+        jb      .pending
+        mov     byte [via_model_link],1
+.pending:
+        cmp     byte [via_model_pending],0
+        je      .done
+        dec     byte [via_model_pending]
+        jnz     .done
+        or      dword [via_model_regs+VIA_CODEC],VIA_CODEC_VALID
+.done:
+        ret
+
 via_link_write:
+        cmp     byte [via_revision],VIA_8233A_REV
+        je      .enable                ; already warm, never force a cold reset
+        cmp     byte [via_model_phase],0
+        je      .sync
+        cmp     dword [via_model_elapsed],100000
+        jb      via_model_fail
+        cmp     byte [via_model_phase],2
+        je      .enable
+        test    al,al
+        jnz     via_model_fail
+        jmp     .advance
+.sync:
+        cmp     al,0xe0
+        jne     via_model_fail
+.advance:
+        mov     dword [via_model_elapsed],0
+        inc     byte [via_model_phase]
+        ret
+.enable:
         cmp     al,0xcc
-        sete    [via_model_link]
-        mov     word [via_model_codec_regs+0x02],0xffff
-        mov     word [via_model_codec_regs+0x18],0xffff
-        mov     word [via_model_codec_regs+0x26],0xffff
-        mov     word [via_model_codec_regs+0x2a],0xffff
+        jne     via_model_fail
+        mov     dword [via_model_elapsed],0
+        mov     byte [via_model_phase],3
+        cmp     byte [via_revision],VIA_8251_REV
+        je      .slow
+        mov     byte [via_model_link],1
+.slow:
         ret
 
 via_model_codec:
-        test    eax,VIA_CODEC_READ
-        jz      .write
-        cmp     eax,VIA_CODEC_VALID or VIA_CODEC_READ or (0x7c shl 16)
+        cmp     byte [via_model_link],1
         jne     via_model_fail
-        mov     dword [via_model_regs+VIA_CODEC],VIA_CODEC_VALID or 0x4144
-        ret
-.write:
+        test    eax,eax
+        jz      .reset
+        cmp     byte [via_model_reset],1
+        jne     via_model_fail
         mov     ecx,eax
         shr     ecx,16
+        and     ecx,0x7e
+        test    eax,VIA_CODEC_READ
+        jz      .write
+        inc     byte [via_model_reads]
+        movzx   edx,word [via_model_codec_regs+rcx]
+        mov     [via_model_regs+VIA_CODEC],edx
+        mov     byte [via_model_pending],3
+        ret
+.write:
         mov     word [via_model_codec_regs+rcx],ax
+        ret
+.reset:
+        mov     byte [via_model_reset],1
+        mov     word [via_model_codec_regs+0x02],0xffff
+        mov     word [via_model_codec_regs+0x18],0xffff
+        mov     word [via_model_codec_regs+0x26],0xffff
+        mov     word [via_model_codec_regs+0x7c],0x4144
+        mov     word [via_model_codec_regs+0x7e],0x5361
+        mov     word [via_model_codec_regs+0x2a],0x402
+        cmp     byte [via_revision],0
+        setne   byte [via_model_codec_regs+0x28]
         ret
 
 via_model_control:
@@ -81,12 +137,27 @@ via_model_control:
 .configured:
         cmp     word [via_model_codec_regs+0x02],0
         jne     via_model_fail
-        cmp     word [via_model_codec_regs+0x18],0
+        cmp     word [via_model_codec_regs+0x18],0x0808
         jne     via_model_fail
         cmp     word [via_model_codec_regs+0x26],0
         jne     via_model_fail
-        cmp     word [via_model_codec_regs+0x2a],0
+        cmp     byte [via_revision],0
+        je      .fixed
+        cmp     byte [via_model_reads],4
         jne     via_model_fail
+        cmp     word [via_model_codec_regs+0x2a],0x401
+        jne     via_model_fail
+        cmp     word [via_model_codec_regs+0x2c],48000
+        jne     via_model_fail
+        jmp     .rate_ok
+.fixed:
+        cmp     byte [via_model_reads],3
+        jne     via_model_fail
+        cmp     word [via_model_codec_regs+0x2a],0x402
+        jne     via_model_fail
+        cmp     word [via_model_codec_regs+0x2c],0
+        jne     via_model_fail
+.rate_ok:
         mov     dword [via_model_cursor],0
         mov     dword [via_model_regs+VIA_CHANNEL_COUNT],VIA_PERIOD
         add     dword [via_model_regs+VIA_CHANNEL_TABLE],8

@@ -4,22 +4,41 @@ extern int keyboard_sample(void);
 extern long load_bounded(const char *,void *,unsigned long);
 extern void *memcpy(void *,const void *,unsigned long);
 #define OS(n,a,b,c,d,e) nsider_syscall(n,(long)(a),(long)(b),(long)(c),(long)(d),(long)(e))
-enum { DESKTOP_W=1024,DESKTOP_H=768 };
+extern long acquire_screen(void);
+extern void *memset(void *,int,unsigned long);
+enum { STRIPE_ROWS=32 };
+static int side;
 static unsigned *surface;
 static void _ksys_delay(int ticks) { OS(15,0,ticks,0,0,0); }
 static void upload_board(void) {
     int changed=0;
     for (int x=0;x<Width;++x) {
-        unsigned *dst=surface+(OffsetY*DESKTOP_W+OffsetX+x);
-        for (int y=0;y<Height;++y,dst+=DESKTOP_W) {
+        unsigned *dst=surface+(x);
+        for (int y=0;y<Height;++y,dst+=Width) {
             unsigned value=(unsigned)BufferDraw[x][y];
             if (!DRAW_TECH || *dst!=value) { *dst=value; changed=1; }
             BufferDraw[x][y]=GLOBAL_BACKGROUNDCOLOR;
         }
     }
-    if (changed) {
-        if (OS(13,28,1,surface,0,DESKTOP_H)<0 || OS(13,28,2,0,0,0)<0) GAME_TYPE=-1;
+    if (!changed) return;
+    /* Preserve the stock 600-square playing field. Shrink it uniformly
+       when the desktop is shorter, leaving the game coordinates intact. */
+    unsigned *stripe=surface+Width*Height;
+    for (int top=0;top<ScreenY;top+=STRIPE_ROWS) {
+        int rows=ScreenY-top;
+        if (rows>STRIPE_ROWS) rows=STRIPE_ROWS;
+        memset(stripe,0,ScreenX*rows*sizeof(unsigned));
+        for (int row=0;row<rows;++row) {
+            int y=top+row-OffsetY;
+            if ((unsigned)y>=(unsigned)side) continue;
+            unsigned *dst=stripe+row*ScreenX+OffsetX;
+            unsigned *src=surface+(y*Height/side)*Width;
+            if (side==Width) memcpy(dst,src,Width*sizeof(unsigned));
+            else for (int x=0;x<side;++x) dst[x]=src[x*Width/side];
+        }
+        if (OS(13,28,1,stripe,top,rows)<0) { GAME_TYPE=-1; return; }
     }
+    if (OS(13,28,2,0,0,0)<0) GAME_TYPE=-1;
 }
 static long replace_file(const char *path, const void *data,unsigned n) {
     long result=OS(11,6,path,0,0,0);

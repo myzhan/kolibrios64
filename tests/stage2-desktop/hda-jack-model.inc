@@ -1,5 +1,41 @@
-; One AFG, stereo DAC 2, selector 3, speaker 4 and headphone 5. Both
-; outputs share selector 3. The fixture changes only pin behavior at run time.
+; One AFG, stereo DAC 2, selector 3, speaker 4, headphone 5 and pin 6. All
+; outputs share selector 3. The fixture varies the connection list and pin behavior.
+; Only emulate the MMIO side effects. Exercise the production verb encoding,
+; immediate command polling, and response delivery even during jack changes.
+hda_model_stop:
+        mov     al,[hda_model_stop_busy]
+        mov     [r14+5ch],al
+        ret
+
+hda_model_clear:
+        cmp     byte [hda_model_stale],0
+        jne     .stuck
+        and     word [r14+68h],not 2
+.stuck:
+        ret
+
+hda_model_immediate:
+        cmp     word [r14+68h],0
+        jne     .fail
+        mov     eax,[r14+60h]
+        mov     edx,eax
+        and     edx,0fffffh
+        mov     ecx,eax
+        shr     ecx,20
+        and     ecx,0ffh
+        shr     eax,28
+        cmp     eax,2
+        jne     .fail
+        call    hda_model_verb
+        jc      .fail
+        mov     [r14+64h],eax
+        movzx   eax,byte [hda_model_response]
+        mov     [r14+68h],ax
+        ret
+.fail:
+        mov     word [r14+68h],0
+        ret
+
 hda_model_verb:
         sub     edx,HDA_GET_PARAMETER
         cmp     edx,4
@@ -27,8 +63,8 @@ hda_model_verb:
         and     eax,0fff00h
         cmp     eax,HDA_SET_PIN
         je      .pin
-        cmp     edx,HDA_SET_CONNECTION
-        je      .ok
+        cmp     eax,HDA_SET_CONNECTION
+        je      .select
         cmp     edx,HDA_SET_POWER
         je      .ok
         cmp     edx,HDA_SET_FORMAT+HDA_FORMAT
@@ -40,7 +76,7 @@ hda_model_verb:
         xor     eax,eax
         ret
 .children:
-        mov     eax,00020004h
+        mov     eax,00020005h
         test    ecx,ecx
         jnz     .reply
         mov     eax,00010001h
@@ -56,12 +92,18 @@ hda_model_verb:
         mov     eax,0300100h
         cmp     ecx,3
         je      .reply
+        mov     eax,[hda_model_extra_widget]
+        cmp     ecx,6
+        je      .reply
         mov     eax,0400100h
         jmp     .reply
 .pcm:
         mov     eax,020040h
         jmp     .reply
 .pin_caps:
+        mov     eax,[hda_model_extra_caps]
+        cmp     ecx,6
+        je      .reply
         mov     eax,10010h
         cmp     ecx,5
         jne     .reply
@@ -69,18 +111,25 @@ hda_model_verb:
         ret
 .list_length:
         mov     eax,1
+        cmp     ecx,3
+        cmove   eax,[hda_model_list_length]
         jmp     .reply
+.select:
+        ; Fixed pin connections do not implement SET_CONNECT_SEL.
+        cmp     ecx,3
+        jne     .error
+        cmp     dword [hda_model_list_length],1
+        je      .error
+        mov     [hda_model_selected],dl
+        jmp     .ok
 .connection:
         mov     eax,3
         cmp     ecx,3
         jne     .reply
-        mov     eax,2
-        ret
+        mov     eax,[hda_model_list]
+        jmp     .reply
 .default:
-        mov     eax,0100000h
-        cmp     ecx,5
-        jne     .reply
-        mov     eax,[hda_model_headphone_default]
+        mov     eax,[hda_model_speaker_default+rcx*4-16]
         jmp     .reply
 .sense:
         inc     byte [hda_model_reads]
@@ -92,7 +141,7 @@ hda_model_verb:
 .pin:
         cmp     ecx,4
         jb      .error
-        cmp     ecx,5
+        cmp     ecx,6
         ja      .error
         cmp     byte [hda_model_fail_disable],1
         jne     .write
@@ -115,9 +164,97 @@ hda_model_probe:
         app_enter
         mov     byte [hda_model_done],1
         lea     r14,[hda_model_mmio]
+        lea     rax,[hda_model_dma]
+        mov     [hda_dma],rax
+        mov     dword [hda_codec],2
+        ; A DMA engine that won't stop prohibits ring setup and IC.
+        mov     byte [hda_model_stop_busy],2
+        call    hda_command_rings
+        cmp     eax,FS_EIO
+        jne     .fail
+        cmp     byte [hda_immediate],0
+        jne     .fail
+        mov     byte [hda_model_stop_busy],0
+        ; A controller with no supported ring size falls back directly.
+        call    hda_command_rings
+        test    eax,eax
+        jnz     .fail
+        cmp     byte [hda_immediate],1
+        jne     .fail
+        ; A wedged interface must time out without submitting anything.
+        mov     word [r14+68h],1
+        xor     ecx,ecx
+        mov     edx,HDA_GET_PARAMETER+4
+        call    hda_verb
+        jnc     .fail
+        cmp     dword [r14+60h],0
+        jne     .fail
+        ; Stale IRV must be cleared before sending a new command.
+        mov     word [r14+68h],2
+        mov     byte [hda_model_stale],1
+        xor     ecx,ecx
+        mov     edx,HDA_GET_PARAMETER+4
+        call    hda_verb
+        jnc     .fail
+        cmp     dword [r14+60h],0
+        jne     .fail
+        mov     byte [hda_model_stale],0
+        ; Neither an idle invalid response nor busy+valid completes a command.
+        mov     byte [hda_model_response],0
+        xor     ecx,ecx
+        mov     edx,HDA_GET_PARAMETER+4
+        call    hda_verb
+        jnc     .fail
+        cmp     dword [r14+60h],200f0004h
+        jne     .fail
+        mov     byte [hda_model_response],3
+        xor     ecx,ecx
+        mov     edx,HDA_GET_PARAMETER+4
+        call    hda_verb
+        jnc     .fail
+        mov     byte [hda_model_response],2
+        mov     word [r14+68h],2
+        mov     dword [r14+60h],0
+        mov     byte [r14+4eh],10h
+        mov     byte [r14+5eh],10h
+        call    hda_command_rings
+        test    eax,eax
+        jnz     .fail
+        cmp     byte [hda_immediate],0
+        jne     .fail
+        mov     dword [r14+8],101h
+        ; No simulated ring replies. Do not replay writes via IC.
+        mov     ecx,4
+        mov     edx,HDA_SET_PIN+40h
+        call    hda_verb
+        jnc     .fail
+        cmp     byte [hda_immediate],0
+        jne     .fail
+        cmp     dword [r14+60h],0
+        jne     .fail
+        ; A failed stop after a ring timeout also prohibits IC fallback.
+        mov     byte [hda_model_stop_busy],2
+        xor     ecx,ecx
+        mov     edx,HDA_GET_PARAMETER+4
+        call    hda_verb
+        jnc     .fail
+        cmp     byte [hda_immediate],0
+        jne     .fail
+        cmp     dword [r14+60h],0
+        jne     .fail
+        mov     byte [hda_model_stop_busy],0
+        ; Root discovery can be safely retried after the DMA rings stop.
         call    hda_codec_setup
         test    eax,eax
         jnz     .fail
+        cmp     byte [hda_immediate],1
+        jne     .fail
+        cmp     byte [r14+4ch],0
+        jne     .fail
+        cmp     byte [r14+5ch],0
+        jne     .fail
+        cmp     dword [r14+8],1
+        jne     .fail
         cmp     word [hda_model_pins],0040h
         jne     .fail
         cmp     byte [hda_model_tags],2
@@ -149,6 +286,34 @@ hda_model_probe:
         call    hda_jack_poll
         cmp     word [hda_model_pins],0040h
         jne     .fail
+        ; Fixed connections worked without any selector write. A self-loop
+        ; followed by the DAC requires selecting the second entry instead.
+        cmp     byte [hda_model_selected],0ffh
+        jne     .fail
+        mov     dword [hda_model_list_length],2
+        mov     dword [hda_model_list],0203h
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     byte [hda_model_selected],1
+        jne     .fail
+        ; A range without a predecessor consumes no connection index.
+        mov     dword [hda_model_list],0283h
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     byte [hda_model_selected],0
+        jne     .fail
+        ; A valid 16-bit range from the AFG to the DAC expands to two NIDs.
+        mov     dword [hda_model_list_length],82h
+        mov     dword [hda_model_list],80020001h
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     byte [hda_model_selected],1
+        jne     .fail
+        cmp     word [hda_route_input+3*2],2
+        jne     .fail
         ; Firmware disables presence detection. Both pins must remain on.
         or      dword [hda_model_headphone_default],100h
         mov     bl,[hda_model_reads]
@@ -159,11 +324,64 @@ hda_model_probe:
         jne     .fail
         cmp     bl,[hda_model_reads]
         jne     .fail
+        ; A later line-out outranks the speaker. Preserve its HP driver
+        ; bit when the separate headphone jack is unplugged again.
+        and     dword [hda_model_headphone_default],not 100h
+        mov     dword [hda_model_extra_default],0
+        mov     dword [hda_model_pins],0
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     dword [hda_model_pins],00c00000h
+        jne     .fail
+        mov     dword [hda_model_presence],80000000h
+        call    hda_jack_poll
+        cmp     dword [hda_model_pins],0000c000h
+        jne     .fail
+        mov     dword [hda_model_presence],0
+        call    hda_jack_poll
+        cmp     dword [hda_model_pins],00c00000h
+        jne     .fail
+
+        ; An output labelled Other must not compete with headphones.
+        mov     dword [hda_model_speaker_default],40100000h
+        mov     dword [hda_model_extra_default],00f00000h
+        mov     dword [hda_model_pins],0
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     dword [hda_model_pins],0000c000h
+        jne     .fail
+        mov     dword [hda_model_headphone_default],40200000h
+        mov     dword [hda_model_pins],0
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     dword [hda_model_pins],00c00000h
+        jne     .fail
+        cmp     dword [hda_jack_ctl],0
+        jne     .fail
+
+        ; Never fall back to an input-only pin, a digital output, or a
+        ; disconnected jack, even when that leaves the codec unusable.
+        mov     dword [hda_model_pins],0
+        mov     dword [hda_model_extra_caps],20h
+        call    hda_codec_setup
+        cmp     eax,FS_EIO
+        jne     .fail
+        mov     dword [hda_model_extra_caps],10h
+        or      dword [hda_model_extra_widget],200h
+        call    hda_codec_setup
+        cmp     eax,FS_EIO
+        jne     .fail
+        cmp     dword [hda_model_pins],0
+        jne     .fail
         lea     rsi,[hda_model_ok]
         jmp     .report
 .fail:
         lea     rsi,[hda_model_error]
 .report:
+        mov     qword [hda_dma],0
         call    com1_puts
         app_leave
 .done:

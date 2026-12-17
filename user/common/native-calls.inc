@@ -33,7 +33,11 @@ clock_ticks:
 present:
         mov     r10d,edi
         mov     r8d,esi
+if defined FRAME_POINTER
+        mov     rdi,[frame]
+else
         lea     rdi,[frame]
+end if
         mov     esi,CLIENT_X
         mov     edx,CLIENT_Y
         mov     eax,SYS_BLIT

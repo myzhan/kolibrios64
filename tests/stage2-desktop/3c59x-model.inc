@@ -27,6 +27,20 @@ end if
         mov     [xl_model_window],ecx
         jmp     .out
 .other:
+        cmp     ax,0x3002             ; DnStall
+        jne     .unstall
+        inc     dword [xl_model_stalls]
+        cmp     byte [xl_model_drain],0
+        je      .out
+        mov     dword [xl_model_regs+XL_DOWN_LIST],0
+        mov     byte [xl_model_drain],0
+        jmp     .out
+.unstall:
+        cmp     ax,0x3003             ; DnUnStall
+        jne     .rest
+        inc     dword [xl_model_unstalls]
+        jmp     .out
+.rest:
 if XL_MODEL_VORTEX
         cmp     ax,VORTEX_RX_DISCARD
         jne     .threshold
@@ -67,6 +81,8 @@ end if
 
 xl_model_mdio_write:
         push    rcx
+        test    al,al
+        jz      .released
         test    al,1
         jz      .out
         test    al,4
@@ -77,11 +93,50 @@ xl_model_mdio_write:
         mov     dword [xl_model_mdio_header],0
         mov     byte [xl_model_mdio_pos],0
 .header:
+        inc     byte [xl_model_mdio_clocks]
         xor     ecx,ecx
         test    al,2
         setnz   cl
         shl     dword [xl_model_mdio_header],1
         or      [xl_model_mdio_header],ecx
+        jmp     .out
+; Decode the last 32 bits when the MAC releases MDIO. A read command
+; leaves the turnaround clocks to the PHY and drives fewer bits.
+.released:
+        xor     ecx,ecx
+        xchg    cl,[xl_model_mdio_clocks]
+        test    ecx,ecx
+        jz      .out
+        test    byte [xl_flags],XL_EXTRA_SYNC
+        jz      .normal
+        sub     ecx,32
+.normal:
+        cmp     ecx,47
+        je      .out
+        cmp     ecx,64
+        jne     .bad
+        mov     byte [xl_model_mdio_data],1
+        mov     ecx,[xl_model_mdio_header]
+if XL_MODEL_ANAR
+        cmp     byte [xl_model_mdio_writes],0
+        jne     .restart
+        cmp     ecx,0x5c120000 or XL_MODEL_ANAR ; PHY 24, reg 4, TA 10
+        jne     .bad
+        mov     [xl_model_phy+8],cx
+        inc     byte [xl_model_mdio_writes]
+        jmp     .out
+.restart:
+        cmp     byte [xl_model_mdio_writes],1
+        jne     .bad
+        cmp     ecx,0x5c021200              ; PHY 24, reg 0, enable + restart
+        jne     .bad
+        mov     word [xl_model_phy],0x1000
+        or      word [xl_model_phy+2],0x24
+        inc     byte [xl_model_mdio_writes]
+        jmp     .out
+end if
+.bad:
+        mov     byte [xl_model_error],1
         jmp     .out
 .advance:
         mov     byte [xl_model_mdio_data],1
@@ -148,6 +203,10 @@ xl_model_tick:
         jne     .out
         cmp     byte [xl_model_error],0
         jne     .out
+if XL_MODEL_ANAR
+        cmp     byte [xl_model_mdio_writes],2
+        jne     .fail
+end if
         mov     ecx,[xl_pci]
         add     ecx,4
         call    pci_cfg_read
@@ -195,10 +254,15 @@ end if
         cmp     byte [xl_model_seeded],0
         jne     .link
         mov     byte [xl_model_seeded],1
-        mov     ecx,NET_RX_COUNT
+        mov     ecx,32
         lea     rsi,[net_rx_ring]
-        lea     edx,[rax+net_rx_frames-net_rx_ring]
+        lea     rdi,[xl_pages]
 .ring:
+        mov     edx,[rdi]
+        test    edx,edx
+        jz      .fail
+        test    edx,4095
+        jnz     .fail
         add     eax,16
         cmp     ecx,1
         cmove   eax,[xl_dma]
@@ -209,8 +273,10 @@ end if
         cmp     dword [rsi+12],XL_LAST_FRAG or NET_FRAME_CAP
         jne     .fail
         add     rsi,16
-        add     edx,NET_FRAME_CAP
+        add     rdi,4
         loop    .ring
+        call    xl_model_burst
+        jc      .fail
         mov     dword [net_rx_ring+4],XL_RX_DONE or XL_RX_ERROR or 60
         mov     dword [net_rx_ring+16+4],XL_RX_DONE or (NET_FRAME_CAP+1)
         mov     dword [xl_model_rx_slot],2
@@ -231,17 +297,23 @@ end if
         mov     eax,[xl_model_regs+XL_DOWN_LIST]
         test    eax,eax
         jz      .out
+        sub     eax,[xl_dma]
         sub     eax,net_tx_ring-net_rx_ring
-        cmp     eax,[xl_dma]
+        cmp     eax,16*16
+        jae     .fail
+        test    al,15
+        jnz     .fail
+        lea     r15,[net_tx_ring+rax]
+        cmp     dword [r15],0
         jne     .fail
-        cmp     dword [net_tx_ring],0
+        cmp     dword [r15+4],0x80000000 or 60
         jne     .fail
-        cmp     dword [net_tx_ring+4],0x80000000 or 60
+        cmp     dword [r15+12],XL_LAST_FRAG or 60
         jne     .fail
-        cmp     dword [net_tx_ring+12],XL_LAST_FRAG or 60
-        jne     .fail
-        add     eax,XL_TX_BUFFER-net_rx_ring
-        cmp     [net_tx_ring+8],eax
+        shr     eax,4
+        mov     esi,[xl_pages+rax*4]
+        add     esi,2048
+        cmp     [r15+8],esi
         jne     .fail
         cmp     byte [xl_model_hold],0
         je      .frame
@@ -260,7 +332,6 @@ if XL_MODEL_CARD_BUS
         jb      .fail
 .classify:
 end if
-        lea     rsi,[XL_TX_BUFFER]
         call    nic_model_classify
         test    eax,eax
         js      .fail
@@ -298,14 +369,13 @@ end if
         lea     r12,[net_rx_ring+rax]
         cmp     dword [r12+4],0
         jne     .fail
-        imul    eax,edx,NET_FRAME_CAP
-        lea     rdi,[net_rx_frames+rax]
+        mov     edi,[r12+8]
         mov     eax,r14d
         call    nic_model_reply
         or      eax,XL_RX_DONE
         mov     [r12+4],eax
         inc     dword [xl_model_rx_slot]
-        and     dword [xl_model_rx_slot],NET_RX_COUNT-1
+        and     dword [xl_model_rx_slot],31
 .complete:
         mov     dword [xl_model_regs+XL_DOWN_LIST],0
         or      word [xl_model_status],0x600
@@ -314,4 +384,112 @@ end if
         mov     byte [xl_model_error],1
 .out:
         app_leave
+        ret
+
+
+; Hold the download engine while the first chain grows. Follow real DPD
+; links across a wrap. Finally emulate DnListPtr clearing during DnStall.
+xl_model_burst:
+        app_enter
+        mov     r14,[net_tx_packets]
+        xor     r12d,r12d
+        xor     r13d,r13d
+.fill:
+        cmp     byte [net_tx_busy],0
+        jne     .bad
+        call    .send
+        cmp     r12d,16
+        jb      .fill
+        cmp     byte [net_tx_busy],1
+        jne     .bad
+        call    .send
+        dec     r12d
+.first:
+        call    .download
+        jc      .bad
+        cmp     r13d,4
+        jb      .first
+        call    xl_reap
+        cmp     dword [xl_tx_pending],12
+        jne     .bad
+        cmp     byte [net_tx_busy],0
+        jne     .bad
+.wrap:
+        call    .send
+        cmp     r12d,20
+        jb      .wrap
+        cmp     byte [net_tx_busy],1
+        jne     .bad
+.rest:
+        call    .download
+        jc      .bad
+        cmp     r13d,20
+        jb      .rest
+        cmp     dword [xl_model_regs+XL_DOWN_LIST],0
+        jne     .bad
+        call    xl_reap
+        cmp     dword [xl_tx_pending],0
+        jne     .bad
+        call    .send
+        mov     byte [xl_model_drain],1
+        call    .send
+        inc     r13d                  ; one DPD drained before DnStall completed
+        call    .download
+        jc      .bad
+        call    xl_reap
+        cmp     dword [xl_tx_pending],0
+        jne     .bad
+        cmp     dword [xl_model_stalls],20
+        jne     .bad
+        cmp     dword [xl_model_unstalls],20
+        jne     .bad
+        add     r14,22
+        cmp     [net_tx_packets],r14
+        jne     .bad
+        app_leave
+        clc
+        ret
+.bad:
+        app_leave
+        stc
+        ret
+.send:
+        sub     rsp,40
+        mov     eax,r12d
+        lea     rdi,[net_tx_frame]
+        mov     ecx,1514
+        rep     stosb
+        mov     ecx,1514
+        call    xl_send
+        inc     r12d
+        add     rsp,40
+        ret
+.download:
+        mov     eax,r13d
+        and     eax,15
+        mov     edi,[xl_pages+rax*4]
+        add     edi,2048
+        shl     eax,4
+        lea     rsi,[net_tx_ring+rax]
+        add     eax,[xl_dma]
+        add     eax,net_tx_ring-net_rx_ring
+        cmp     [xl_model_regs+XL_DOWN_LIST],eax
+        jne     .fail
+        cmp     dword [rsi+4],0x80000000 or 1514
+        jne     .fail
+        cmp     [rsi+8],edi
+        jne     .fail
+        cmp     dword [rsi+12],XL_LAST_FRAG or 1514
+        jne     .fail
+        mov     eax,r13d
+        mov     ecx,1514
+        repe    scasb
+        jne     .fail
+        mov     eax,[rsi]
+        mov     [xl_model_regs+XL_DOWN_LIST],eax
+        inc     r13d
+        clc
+        ret
+.fail:
+        stc
         ret

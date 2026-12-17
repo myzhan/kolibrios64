@@ -41,6 +41,8 @@ fs_ro_copy_directory:
         mov     r8,[r12+ro_tree_pos]
         cmp     dword [fs_ext_inodes],0
         jne     .ext_entry
+        cmp     dword [fs_xfs_version],0
+        jne     .stream_entry
         cmp     dword [fs_ntfs_active],0
         jne     .stream_entry
         cmp     dword [fs_exfat_active],0
@@ -191,6 +193,8 @@ fs_ro_copy_directory:
         cmovne  rax,[fs_stream_object_bytes]
         cmp     dword [fs_ntfs_active],0
         cmovne  rax,[fs_stream_object_bytes]
+        cmp     dword [fs_xfs_version],0
+        cmovne  rax,[fs_stream_object_bytes]
         mov     [r12+ro_tree_size],rax
         mov     qword [r12+ro_tree_pos],0
         movzx   eax,word [fs_ent_buf+20]
@@ -199,6 +203,8 @@ fs_ro_copy_directory:
         cmp     dword [fs_exfat_active],0
         cmovne  rax,[fs_stream_object_id]
         cmp     dword [fs_ntfs_active],0
+        cmovne  rax,[fs_stream_object_id]
+        cmp     dword [fs_xfs_version],0
         cmovne  rax,[fs_stream_object_id]
         mov     [r12+ro_tree_inode],rax
         ret

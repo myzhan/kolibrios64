@@ -1,5 +1,8 @@
 ; Process-owned 16550-compatible COM2–4, with IRQ and desktop polling.
 SERIAL_PORT_COUNT = 3
+SERIAL_FCR_ENABLE = 1
+SERIAL_FCR_CLEAR_RX = 2
+SERIAL_FCR_CLEAR_TX = 4
 SERIAL_BUFFER_BYTES = 1024
 SERIAL_BUFFER_MASK = SERIAL_BUFFER_BYTES - 1
 SERIAL_IRQ_VECTOR = 0x23
@@ -104,10 +107,38 @@ serial_uart_probe:
         xchg    al, cl
         out     dx, al
         cmp     ch, 0x5a
-        jne     .absent
+        jne     .loopback
         cmp     cl, 0xa5
-        jne     .absent
+        jne     .loopback
         mov     eax, SERIAL_PRESENT
+        ret
+; Older UARTs may lack a scratch register. Use the two MSR checks from
+; drivers/serial/uart16550.inc only then, restoring the modem lines on exit.
+.loopback:
+        lea     edx, [rbx + 4]
+        in      al, dx
+        cmp     al, -1
+        je      .absent
+        movzx   ecx, al
+        mov     al, 0x10                 ; loopback, all four outputs low
+        out     dx, al
+        add     dx, 2
+        in      al, dx
+        test    al, SERIAL_MODEM_INPUTS
+        jnz     .restore
+        sub     dx, 2
+        mov     al, 0x1f                 ; loopback, DTR/RTS/OUT1/OUT2 high
+        out     dx, al
+        add     dx, 2
+        in      al, dx
+        and     al, SERIAL_MODEM_INPUTS
+        cmp     al, SERIAL_MODEM_INPUTS
+        sete    ch
+.restore:
+        lea     edx, [rbx + 4]
+        mov     al, cl
+        out     dx, al
+        movzx   eax, ch
         ret
 .absent:
         xor     eax, eax
@@ -141,12 +172,63 @@ serial_uart_snapshot:
         mov     al, 3
         out     dx, al
         dec     dx
-        mov     al, 7                    ; enable and clear FIFOs
+        mov     al, SERIAL_FCR_ENABLE or SERIAL_FCR_CLEAR_RX or SERIAL_FCR_CLEAR_TX
         out     dx, al
         in      al, dx
         and     al, 0xc0
         cmp     al, 0xc0
         sete    [r13 + serial_fifo]
+        ret
+
+; RBX = I/O base, R13 = owned port, EDX = one validated direction.
+; Keep opposite traffic and sticky errors. TX cannot recall a byte in flight.
+serial_uart_purge:
+        cmp     edx, SERIAL_PURGE_TX
+        je      .tx
+        mov     eax, [r13 + serial_rx_head]
+        mov     [r13 + serial_rx_tail], eax
+        cmp     byte [r13 + serial_fifo], 0
+        je      .single
+        mov     al, SERIAL_FCR_ENABLE or SERIAL_FCR_CLEAR_RX
+        jmp     .clear
+.single:
+        lea     edx, [rbx + 5]
+        in      al, dx
+        cmp     al, -1
+        je      .done
+        mov     ah, al
+        and     al, 0x1e
+        or      byte [r13 + serial_errors], al
+        test    ah, 1
+        jz      .done
+        mov     edx, ebx
+        in      al, dx
+        ret
+.tx:
+        mov     eax, [r13 + serial_tx_head]
+        mov     [r13 + serial_tx_tail], eax
+        lea     edx, [rbx + 1]
+        in      al, dx
+        and     al, 0xfd                 ; no further THRE events until refill
+        out     dx, al
+        cmp     byte [r13 + serial_fifo], 0
+        je      .done
+        mov     al, SERIAL_FCR_ENABLE or SERIAL_FCR_CLEAR_TX
+.clear:
+        lea     edx, [rbx + 2]
+        out     dx, al
+.done:
+        ret
+
+; RBX = I/O base, EDX = boolean. Keep framing and divisor access intact.
+serial_uart_break:
+        mov     ecx,edx
+        shl     ecx,6
+        lea     edx,[rbx+3]
+        in      al,dx
+        and     al,0xbf
+        or      al,cl
+        out     dx,al
         ret
 
 ; EBX base, R14W divisor, R15B framing. DLAB is clear on return.
@@ -155,7 +237,14 @@ serial_uart_program:
         xor     eax, eax
         out     dx, al
         add     dx, 2
-        mov     al, 0x80
+        cmp     qword [r13+serial_owner],0
+        je      .divisor
+        in      al,dx
+        and     al,0x40
+        or      r15b,al
+.divisor:
+        mov     al,r15b
+        or      al,0x80
         out     dx, al
         mov     edx, ebx
         mov     eax, r14d
@@ -166,9 +255,36 @@ serial_uart_program:
         add     dx, 2
         mov     eax, r15d
         out     dx, al
+        cmp     qword [r13+serial_owner],0
+        jne     .configured             ; preserve manual lines on reconfigure
         inc     dx
         mov     al, 0x0b                 ; DTR, RTS and OUT2 (IRQ gate)
         out     dx, al
+.configured:
+        ret
+
+; Preserve error bits consumed by the LSR read for the next SERIAL_STATUS.
+serial_uart_get_modem:
+        lea     edx,[rbx+5]
+        xor     eax,eax
+        in      al,dx
+        mov     ah,al
+        and     al,0x1e
+        or      byte [r13+serial_errors],al
+        inc     dx
+        in      al,dx
+        and     al,SERIAL_MODEM_INPUTS
+        ret
+
+; EDX levels, R8D validated DTR/RTS mask. Keep OUT2 and the other MCR bits.
+serial_uart_set_modem:
+        mov     ecx,edx
+        lea     edx,[rbx+4]
+        in      al,dx
+        xor     cl,al
+        and     cl,r8b
+        xor     al,cl
+        out     dx,al
         ret
 
 ; EBX base, R13 record. End ownership after restoring non-FIFO settings.
@@ -177,7 +293,7 @@ serial_uart_close:
         xor     eax, eax
         out     dx, al
         inc     dx
-        mov     al, 6                    ; discard this owner's UART FIFOs
+        mov     al, SERIAL_FCR_CLEAR_RX or SERIAL_FCR_CLEAR_TX
         out     dx, al
         inc     dx
         mov     al, 0x80
@@ -208,16 +324,18 @@ serial_uart_close:
 serial_release_task:
         app_enter
         mov     r12, rcx
-        cmp     [serial_ftdi + serial_owner],r12
-        jne     .acm
-        lea     rcx,[usb_serial_ftdi]
-        call    usb_serial_close
-.acm:
-        cmp     [serial_acm + serial_owner],r12
-        jne     .isa
-        lea     rcx,[usb_serial_acm]
-        call    usb_serial_close
-.isa:
+        lea     r13,[serial_usb_devices]
+        mov     r15d,SERIAL_ACM_PORT2-SERIAL_USB_PORT+1
+.usb:
+        mov     rcx,[r13]
+        mov     rax,[rcx+usb_serial_port]
+        cmp     [rax+serial_owner],r12
+        jne     .next_usb
+        call    [rcx+usb_serial_shutdown]
+.next_usb:
+        add     r13,8
+        dec     r15d
+        jnz     .usb
         lea     r13, [serial_ports]
         lea     r14, [serial_mouse_ports]
         mov     r15d, SERIAL_PORT_COUNT

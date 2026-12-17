@@ -135,6 +135,43 @@ def check_desktop(art, disk, expected):
         actual[bdf] = (vendor, device)
     if actual != expected or list(actual) != sorted(actual):
         raise ValueError(f'PCI report differs from QEMU\nexpected {expected}\nactual {actual}')
+    keys('f3')
+    text('resources', 336, 376, 'Rows:')
+    keys('end', 'f5', 'f2')
+    text('resource-saved', 336, 644, 'Saved /PCIRES.TXT')
+    resources = fat32(disk.read_bytes()).read('/PCIRES.TXT').decode('ascii').splitlines()
+    assert resources[0] == 'PCI resources'
+    functions = [line[:18] for line in resources[2:] if '  CMD ' in line]
+    assert functions == [line[:18] for line in report[2:]], functions
+    assert any('  buses ' in line for line in resources)
+    parents = {row[:7] for row in resources if '  buses ' in row}
+    downstream = [row for row in resources if '  CMD ' in row and not row.startswith('00:')]
+    assert downstream and all(any(f' via {bdf}' in row for bdf in parents) for row in downstream)
+    assert any('  Window ' in line for line in resources)
+    assert any('  BAR' in line for line in resources)
+    assert any('  Cap @' in line and 'Vendor length ' in line for line in resources)
+    assert any('  Cap @' in line and 'MSI-X ' in line for line in resources)
+    keys('f3')
+    text('device-view', 336, 376, 'Devices:')
+    keys('esc')
+    click(32, 754)
+    click(100, 699)
+    text('run-acpi', 214, 252, 'Open a program', bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+    keys(*'acpinfo', 'ret')
+    text('acpi-heading', 336, 356, 'ACPI firmware and interrupt controllers')
+    text('acpi-root', 416, 418, 'RSDP')
+    keys('end','f5','f2')
+    text('acpi-saved', 336, 644, 'Saved /ACPI.LOG')
+    logs = fat32(disk.read_bytes()).read('/ACPI.LOG').decode('ascii').splitlines()
+    assert logs[0]=='ACPI firmware and interrupt controllers'
+    entries = [s[10:] for s in logs[2:]]
+    assert entries[0].startswith('RSDP') and entries[1].startswith(('RSDT','XSDT')), entries
+    for prefix in ('FACP ', 'APIC ', 'MADT ', 'I/O APIC ', 'IRQ override '):
+        assert any(row.startswith(prefix) for row in entries), entries
+    assert any(row.startswith(('Local APIC  CPU ', 'x2APIC  UID ')) and row.endswith('enabled')
+               for row in entries), entries
+    assert not any(row.startswith(('Invalid','Report truncated')) for row in entries), entries
+    print('PASS: ACPI firmware tables, interrupt controllers and /ACPI.LOG')
     print(f'PASS: {len(actual)} PCI functions, bridged block boot, multifunction gap, scrolling and FAT32 report')
 
 

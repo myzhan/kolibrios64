@@ -7,6 +7,7 @@ import runpy
 import time
 
 runtime = runpy.run_path(str(Path(__file__).with_name('check-runtime.py')))
+window_control = runpy.run_path(str(Path(__file__).with_name('check-window-control.py')))
 monitor = runtime['monitor']
 crop = runtime['crop']
 glyph_line = runtime['glyph_line']
@@ -93,7 +94,12 @@ def check(art):
 
     click(770, 408)
     frame('minimized', lambda image: not keyboard_visible(image))
-    click(652, 754)
+    # Compact task buttons follow the visible windows, not process slots.
+    image = runtime['logical_capture'](art, 'keypanel-taskbar.ppm')
+    left = window_control['task_label'](image, 'Screen', window_control['INACTIVE'])
+    if left is None:
+        raise ValueError('missing minimized screen keyboard task button')
+    click(left + 28, 754)
     frame('restored', keyboard_visible)
     click(321, 542)
     editor_text('restored-typing', 'AbCede')

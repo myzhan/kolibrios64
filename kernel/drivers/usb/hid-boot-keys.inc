@@ -1,90 +1,154 @@
-; Turn changes in an eight-byte Boot keyboard report into Set 1 events.
-; AL holds the raw byte at the shared decoder entry.
+; Turn changes in a Boot or descriptor keyboard report into Set 1 events.
+; USB already has the complete Set 1 event including the E0 flag.
+; It must never consume a partial prefix from the 8042 byte stream.
 xhci_emit_key:
-        sub     rsp, 40
-        mov     [rsp + 32], edx
-        test    edx, INPUT_RAW_E0_FLAG
-        jz      .scan
-        mov     al, INPUT_SCANCODE_E0
-        call    input_keyboard_irq.decode
-.scan:
-        mov     al, [rsp + 32]
-        call    input_keyboard_irq.decode
-        add     rsp, 40
-        ret
+        jmp     input_keyboard_irq.usb
 
-; RCX = source report, RDX = comparison report, R8D = break mask (or 0).
+; R15 = endpoint, RCX = source bitmap, RDX = comparison bitmap.
+; R8D = break mask (or 0). Emit only the first make and last break.
 xhci_boot_key_diff:
         input_enter
-        lea     r12, [rcx + 2]
-        lea     r13, [rdx + 2]
-        mov     r14d, r8d
-        xor     ebx, ebx
+        mov     r12,rcx
+        mov     r13,rdx
+        mov     r14d,r8d
+        xor     ebx,ebx
+.word:
+        mov     rsi,[r13+rbx*8]
+        not     rsi
+        and     rsi,[r12+rbx*8]
 .next:
-        movzx   eax, byte [r12 + rbx]
-        cmp     eax, 4
-        jb      .advance
+        bsf     rax,rsi
+        jz      .next_word
+        btr     rsi,rax
+        mov     edi,ebx
+        shl     edi,6
+        add     eax,edi
         cmp     eax, (xhci_hid_set1_end - xhci_hid_set1) / 2
-        jae     .advance
-        mov     rdi, r13
-        mov     ecx, 6
-        repne scasb
-        je      .advance
+        jae     .next_word             ; modifiers are handled separately
         lea     rdx, [xhci_hid_set1]
         movzx   edx, word [rdx + rax*2]
         test    edx, edx
         jz      .advance
+        lea     rdi,[xhci_key_owners]
         test    r14d, r14d
         jnz     .release
+        inc     byte [rdi+rax]
         cmp     edx, INPUT_SC_CAPS
-        je      .emit
+        je      .make
         cmp     edx, 0x45              ; NumLock
-        je      .emit
+        je      .make
         cmp     edx, 0x46              ; ScrollLock
-        je      .emit
-        mov     [xhci_repeat_scan], edx
+        je      .make
+        mov     [r15+KBD_REPEAT_SCAN], edx
         mov     rcx, [irq_tick_count]
         add     rcx, 40
-        mov     [xhci_repeat_at], rcx
+        mov     [r15+KBD_REPEAT_AT], rcx
+.make:
+        cmp     byte [rdi+rax],1
+        jne     .advance
         jmp     .emit
 .release:
-        cmp     [xhci_repeat_scan], edx
+        cmp     [r15+KBD_REPEAT_SCAN], edx
         jne     .break
-        mov     dword [xhci_repeat_scan], 0
+        mov     dword [r15+KBD_REPEAT_SCAN], 0
 .break:
+        dec     byte [rdi+rax]
+        jnz     .advance
         or      edx, r14d
 .emit:
         call    xhci_emit_key
 .advance:
+        jmp     .next
+.next_word:
         inc     ebx
-        cmp     ebx, 6
-        jb      .next
+        cmp     ebx,2
+        jb      .word
         input_leave
         ret
 
+; Normalize the fixed Boot array to the same bitmap as descriptor reports.
 xhci_boot_keyboard:
         input_enter
-        mov     rsi, rcx
-        mov     rbx, [rsi]
-        cmp     rbx, [xhci_boot_keys]
+        xor     eax,eax
+        mov     [rsp],rax
+        mov     [rsp+8],rax
+        mov     al,[rcx]
+        mov     [rsp+15],al
+        mov     edx,2
+.next:
+        movzx   eax,byte [rcx+rdx]
+        test    eax,eax
+        jz      .advance
+        cmp     eax,4
+        jb      .out                   ; preserve state on rollover/POST errors
+        cmp     eax,(xhci_hid_set1_end - xhci_hid_set1) / 2
+        jae     .advance
+        bts     qword [rsp],rax
+.advance:
+        inc     edx
+        cmp     edx,8
+        jb      .next
+        mov     rcx,rsp
+        call    xhci_keyboard_update
+.out:
+        input_leave
+        ret
+
+; Preserve the packet for other applications sharing this endpoint.
+xhci_keyboard_report:
+        imul    eax,edi,XHCI_LAYOUT_STRIDE
+        mov     r8,XHCI_LAYOUT_BASE
+        add     r8,rax
+; RCX report, EDX actual length, R8 selected layout bank, R12 endpoint.
+usb_keyboard_report:
+        input_enter
+        mov     [rsp+32],rcx
+        mov     ebx,edx
+        mov     rdi,rcx
+        mov     esi,edx
+        mov     rdx,r8
+        mov     rcx,rsp
+        call    hid_keyboard_decode
+        test    eax,eax
+        jz      .out
+        mov     rcx,rsp
+        call    xhci_keyboard_update
+.out:
+        mov     rcx,[rsp+32]
+        mov     edx,ebx
+        input_leave
+        ret
+
+xhci_keyboard_update:
+        input_enter
+        mov     r15,r12
+        mov     rsi,rcx
+        mov     rbx,[rsi]
+        mov     rbp,[rsi+8]
+        cmp     rbx,[r15+KBD_KEYS]
+        jne     .diff
+        cmp     rbp,[r15+KBD_KEYS+8]
         je      .out
-        ; HID ErrorRollOver, POSTFail and ErrorUndefined preserve held keys.
-        mov     ecx, 2
-.validate:
-        movzx   eax, byte [rsi + rcx]
-        dec     eax
-        cmp     eax, 2
-        jbe     .out
-        inc     ecx
-        cmp     ecx, 8
-        jb      .validate
-        lea     rcx, [xhci_boot_keys]
+.diff:
+        lea     rcx, [r15+KBD_KEYS]
         mov     rdx, rsi
         mov     r8d, INPUT_SCANCODE_BREAK
         call    xhci_boot_key_diff
 
-        movzx   r13d, bl
-        movzx   r12d, byte [xhci_boot_keys]
+        movzx   r13d, byte [rsi+15]
+        movzx   r12d, byte [r15+KBD_KEYS+15]
+        ; Compare the old and new union, keeping left/right modifiers distinct.
+        lea     rax,[xhci_all_endpoints]
+        mov     ecx,XHCI_TOTAL_ENDPOINTS + USB1_KEY_LIMIT
+.merge:
+        cmp     rax,r15
+        je      .own
+        or      r12b,[rax+KBD_KEYS+15]
+        or      r13b,[rax+KBD_KEYS+15]
+.own:
+        add     rax,XHCI_HID_ENDPOINT_SIZE
+        dec     ecx
+        jnz     .merge
         xor     r12d, r13d
         xor     edi, edi
 .modifier:
@@ -101,47 +165,59 @@ xhci_boot_keyboard:
         inc     edi
         cmp     edi, 8
         jb      .modifier
-        ; Shift sides stay distinct. The input ABI merges Ctrl and Alt.
-        mov     rax, [input_kbd_mods]
-        and     eax, INPUT_MOD_CAPS or INPUT_MOD_NUM or INPUT_MOD_SCROLL
-        xor     edx, edx
-        test    r13b, 0x02
-        setnz   dl
-        or      eax, edx
-        test    r13b, 0x20
-        setnz   dl
-        shl     edx, 1
-        or      eax, edx
-        test    r13b, 0x11
-        setnz   dl
-        shl     edx, 2
-        or      eax, edx
-        test    r13b, 0x44
-        setnz   dl
-        shl     edx, 3
-        or      eax, edx
-        mov     [input_kbd_mods], rax
-
         mov     rcx, rsi
-        lea     rdx, [xhci_boot_keys]
+        lea     rdx, [r15+KBD_KEYS]
         xor     r8d, r8d
         call    xhci_boot_key_diff
-        mov     [xhci_boot_keys], rbx
+        mov     [r15+KBD_KEYS], rbx
+        mov     [r15+KBD_KEYS+8],rbp
 .out:
         input_leave
         ret
 
-xhci_boot_repeat:
-        mov     edx, [xhci_repeat_scan]
-        test    edx, edx
-        jz      .out
-        mov     rax, [irq_tick_count]
-        cmp     rax, [xhci_repeat_at]
-        jb      .out
-        add     rax, 4
-        mov     [xhci_repeat_at], rax
+xhci_keyboard_poll:
+        input_enter
+        lea     r12,[xhci_hid_endpoints]
+        mov     ebx,XHCI_HID_ENDPOINTS
+.next:
+        cmp     dword [r12+XHCI_HID_SLOT],0
+        je      .advance
+        cmp     ebx,XHCI_HID_ENDPOINTS-XHCI_KEYBOARD_LIMIT
+        ja      .led
+        test    dword [r12+XHCI_HID_LAYOUT],4
+        jz      .advance
+.led:
+        call    xhci_keyboard_led_poll
+        call    usb_keyboard_repeat
+.advance:
+        add     r12,XHCI_HID_ENDPOINT_SIZE
+        dec     ebx
+        jnz     .next
+        input_leave
+        ret
+
+; R12 points to an entry in the combined keyboard array.
+usb_keyboard_repeat:
+        mov     edx,[r12+KBD_REPEAT_SCAN]
+        test    edx,edx
+        jz      .done
+        mov     rax,[irq_tick_count]
+        cmp     rax,[r12+KBD_REPEAT_AT]
+        jb      .done
+        add     rax,4
+        mov     [r12+KBD_REPEAT_AT],rax
+        ; A second keyboard holding the same key takes over on release.
+        lea     rcx,[xhci_all_endpoints]
+.earlier:
+        cmp     rcx,r12
+        je      .emit
+        cmp     [rcx+KBD_REPEAT_SCAN],edx
+        je      .done
+        add     rcx,XHCI_HID_ENDPOINT_SIZE
+        jmp     .earlier
+.emit:
         jmp     xhci_emit_key
-.out:
+.done:
         ret
 
 xhci_hid_modifiers:
@@ -160,26 +236,11 @@ xhci_hid_set1:
         dw 0x153, 0x14f, 0x151, 0x14d, 0x14b, 0x150, 0x148, 0x45
         dw 0x135, 0x37, 0x4a, 0x4e, 0x11c, 0x4f, 0x50, 0x51
         dw 0x4b, 0x4c, 0x4d, 0x47, 0x48, 0x49, 0x52, 0x53
-        dw 0x56, 0x15d
+        dw 0x56, 0x15d, 0x15e
 xhci_hid_set1_end:
 
-; Update the Boot output report through EP0. One outstanding request owns
-; the DMA byte until completion or a Disable Slot fence.
-xhci_keyboard_led_poll:
-        mov     r8d,[xhci_hid_endpoints + XHCI_HID_SLOT]
-        test    r8d,r8d
-        jz      .idle
-        cmp     byte [xhci_keyboard_led_failed],0
-        jne     .idle
-        mov     rax,[irq_tick_count]
-        cmp     qword [xhci_keyboard_led_pending],0
-        je      .value
-        cmp     rax,[xhci_keyboard_led_deadline]
-        jb      .idle
-        mov     byte [xhci_keyboard_led_failed],1
-.idle:
-        ret
-.value:
+; A keyboard owns its EP0 output buffer until completion or Disable Slot.
+usb_keyboard_led_value:
         mov     edx,[input_kbd_mods]
         mov     ecx,edx
         and     ecx,INPUT_MOD_NUM
@@ -191,41 +252,86 @@ xhci_keyboard_led_poll:
         and     edx,INPUT_MOD_SCROLL
         shr     edx,4
         or      ecx,edx
-        cmp     cl,[xhci_keyboard_led_sent]
+        ret
+
+xhci_keyboard_led_poll:
+        mov     r8d,[r12+XHCI_HID_SLOT]
+        test    r8d,r8d
+        jz      .idle
+        cmp     byte [r12+KBD_LED_FAILED],0
+        jne     .idle
+        cmp     qword [r12+KBD_LED_PENDING],0
+        je      .value
+.idle:
+        ret
+.value:
+        call    usb_keyboard_led_value
+        cmp     cl,[r12+KBD_LED_SENT]
         je      .idle
+        mov     r9,[r12+XHCI_HID_CONTROL]
+        cmp     byte [r9+HID_CTL_STATE],HID_CTL_READY
+        jne     .idle
         input_enter
-        mov     [xhci_keyboard_led_data],cl
+        mov     r15,r9
+        mov     [r12+KBD_LED_DATA],cl
+        mov     eax,XHCI_HID_ENDPOINTS
+        sub     eax,ebx                 ; reverse poll cursor to keyboard index
+        lea     rbx,[r12+KBD_LED_DATA]
+        mov     ebp,1                   ; Boot LED byte, report ID zero
+        cmp     dword [r12+XHCI_HID_LAYOUT],0
+        je      .submit
+        mov     esi,ecx
+        lea     rbx,[xhci_keyboard_outputs]
+        mov     edx,eax
+        shl     edx,4
+        add     rbx,rdx
+        imul    eax,XHCI_LAYOUT_STRIDE
+        mov     rdi,XHCI_LAYOUT_BASE
+        add     rdi,rax
+        mov     rdx,rbx
+        call    hid_keyboard_leds
+        test    eax,eax
+        jz      .failed
+        mov     ebp,eax
+.submit:
+        mov     r8d,[r12+XHCI_HID_SLOT]
         mov     r13,[xhci_current_device]
         mov     r14,[xhci_control_index]
-        mov     rax,[xhci_keyboard_control]
+        mov     rax,[r15+HID_CTL_DEVICE]
         mov     [xhci_current_device],rax
-        mov     rax,[xhci_keyboard_cursor]
+        mov     rax,[r15+HID_CTL_CURSOR]
         mov     [xhci_control_index],rax
-        mov     ecx,[xhci_keyboard_iface]
+        mov     ecx,[r12+KBD_IFACE]
         shl     rcx,32
-        mov     rax,(1 shl 48) or (0x0200 shl 16) or 0x0921
+        movzx   eax,bpl
+        shl     rax,48
         or      rcx,rax
-        lea     rdx,[xhci_keyboard_led_data]
+        shr     ebp,8
+        shl     ebp,16
+        or      ebp,(0x0200 shl 16) or 0x0921
+        or      rcx,rbp
+        mov     rdx,rbx
         call    xhci_control_submit
         mov     rcx,[xhci_control_index]
-        mov     [xhci_keyboard_cursor],rcx
+        mov     [r15+HID_CTL_CURSOR],rcx
         mov     [xhci_current_device],r13
         mov     [xhci_control_index],r14
         test    eax,eax
         jnz     .failed
-        mov     [xhci_keyboard_led_pending],rdx
+        mov     byte [r15+HID_CTL_STATE],HID_CTL_LED
+        mov     [r12+KBD_LED_PENDING],rdx
         mov     rax,[irq_tick_count]
         add     rax,100
-        mov     [xhci_keyboard_led_deadline],rax
+        mov     [r15+HID_CTL_DEADLINE],rax
         jmp     .out
 .failed:
-        mov     byte [xhci_keyboard_led_failed],1
+        mov     byte [r12+KBD_LED_FAILED],1
 .out:
         input_leave
         ret
 
 xhci_keyboard_led_event:
-        mov     rax,[xhci_keyboard_led_pending]
+        mov     rax,[r12+KBD_LED_PENDING]
         test    rax,rax
         jz      .out
         cmp     rdx,rax
@@ -236,17 +342,25 @@ xhci_keyboard_led_event:
         add     rax,XHCI_TRB_BYTES
         cmp     rdx,rax
         ja      .out
-        mov     byte [xhci_keyboard_led_failed],1
-        ret
+        shr     r8d,24
+        jmp     .bad
 .complete:
-        mov     qword [xhci_keyboard_led_pending],0
         shr     r8d,24
         cmp     r8d,XHCI_TRB_SUCCESS
         jne     .bad
-        mov     al,[xhci_keyboard_led_data]
-        mov     [xhci_keyboard_led_sent],al
+        mov     qword [r12+KBD_LED_PENDING],0
+        mov     r9,[r12+XHCI_HID_CONTROL]
+        mov     byte [r9+HID_CTL_STATE],HID_CTL_READY
+        mov     al,[r12+KBD_LED_DATA]
+        mov     [r12+KBD_LED_SENT],al
 .out:
         ret
 .bad:
-        mov     byte [xhci_keyboard_led_failed],1
+        mov     byte [r12+KBD_LED_FAILED],1
+        mov     r9,[r12+XHCI_HID_CONTROL]
+        mov     byte [r9+HID_CTL_STATE],HID_CTL_BLOCKED
+        cmp     r8d,XHCI_TRB_STALL
+        jne     .out
+        mov     qword [r12+KBD_LED_PENDING],0
+        mov     byte [r9+HID_CTL_STATE],HID_CTL_STALLED
         ret

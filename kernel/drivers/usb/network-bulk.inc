@@ -7,7 +7,14 @@ usb_net_attach:
         cmp     dword [usb_net_ring_owner],0
         jne     .unmatched
         cmp     byte [net_ready],0
+        je      .available
+if defined K64_RUNTIME
+        call    xhci_net_active
         jne     .unmatched
+else
+        jmp     .unmatched
+end if
+.available:
         xor     r12d,r12d
 .config:
         call    ecm_find
@@ -259,10 +266,8 @@ usb_net_event:
         jmp     usb_net_unbind
 
 usb_net_unbind:
-        mov     eax,[usb_net_kind]
-        test    eax,eax
-        jz      .out
-        cmp     [net_driver_kind],eax
+        ; Two adapters may have the same driver kind on different buses.
+        cmp     qword [net_ops],usb_net_net_ops
         jne     .out
         mov     byte [net_ready],0
         mov     byte [net_carrier_down],0

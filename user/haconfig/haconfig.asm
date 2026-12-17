@@ -16,9 +16,7 @@ include '../common/decimal.inc'
 
 virtual at 0x100600000
 frame rd CLIENT_W * CLIENT_H
-dialog_pid rq 1
-dialog_arg rb 32
-dialog_path rb 128
+include '../common/dialog-storage.inc'
 align 16
 haconfig_bss = $
 end virtual

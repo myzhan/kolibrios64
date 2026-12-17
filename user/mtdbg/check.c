@@ -1,0 +1,107 @@
+// Assemble check-parser.asm with fasm2 and pass that file as argv[1].
+// Compile for x86-64 (clang -arch x86_64 on Apple Silicon).
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/mman.h>
+#include "mtdbg.c"
+
+static int (*parse)(const char *,const Symbol *,Word *);
+int evaluate(const char *s,const Symbol *table,Word *value) { return parse(s,table,value); }
+static Byte heap[LIMIT*2];
+unsigned pixels[W*H];
+void draw_text(int x,int y,unsigned ink,const char *s) {
+    (void)ink;
+    assert(x>=0 && y>=0 && y+16<=H && x+(int)strlen(s)*8<=W);
+}
+void present(int w,int h) { assert(w==W && h==H); }
+unsigned key_event(void) { return 0x100; }
+long native_call(long n,long a,long b,long c,long d) {
+    (void)b; (void)c; (void)d;
+    if (n==13 && a==57) return (long)heap;
+    if (n==15) return 1;
+    return -1;
+}
+long load_bounded(const char *name,void *dst,Word capacity) {
+    const Byte sample[]="K64APP01\x18\0\0\0\x18\0\0\0\0\0\0\0\0\0\0\0"
+        "\x48\x83\xe4\xf0\xb8\x01\0\0\0\x0f\x05\xc3";
+    const char names[]=".text\n  0x100400018 main\r\n.debug\n0x52 skipped\n.data\n0x100400100 data\n";
+    assert(capacity>sizeof sample && capacity>sizeof names);
+    if (equal(name,"bad_flags")) {
+        memcpy(dst,sample,sizeof sample);
+        ((Byte *)dst)[16]=4;
+        return sizeof sample-1;
+    }
+    if (equal(name,"longfile")) {
+        memset(dst,0x90,400);
+        memcpy(dst,sample,sizeof sample-1);
+        return 400;
+    }
+    if (equal(name,"map")) { memcpy(dst,names,sizeof names); return sizeof names-1; }
+    if (equal(name,"image") || equal(name,"bad")) {
+        memcpy(dst,sample,sizeof sample);
+        return equal(name,"image") ? sizeof sample-1 : 24;
+    }
+    return -3;
+}
+static void run(const char *s) { char cmd[128]; strcpy(cmd,s); assert(!command(cmd)); }
+static void result(const char *expr,Word n) {
+    Word value=0;
+    assert(expression(expr,&value));
+    assert(value==n);
+}
+
+int main(int argc,char **argv) {
+    assert(argc==2);
+    FILE *f=fopen(argv[1],"rb");
+    assert(f);
+    void *mem=mmap(NULL,16384,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
+    assert(mem!=MAP_FAILED);
+    size_t count=fread((Byte *)mem+16,1,16368,f);
+    assert(count && count<16368);
+    fclose(f);
+    assert(!mprotect(mem,16384,PROT_READ|PROT_EXEC));
+    parse=(void *)((Byte *)mem+16);
+    mtdbg_main("image");
+    assert(base==0x100400000 && entry==base+24 && offset==24 && size==36);
+    result("1 + 2 * 3",7);
+    result("(10 + 2)*4",72);
+    result("0xffffFFFFffffFFFF/3",~0UL/3);
+    result("-10 + 2",0UL-14);
+    result("entry - base",24);
+    result("$",entry);
+    Word n;
+    assert(evaluate("1/(2-2)",symbols,&n)==2);
+    assert(evaluate("10000000000000000",symbols,&n)==1);
+    assert(evaluate("(((((((((((((((((((((((((((((((((1",symbols,&n)==1);
+    assert(evaluate("1+",symbols,&n)==1);
+    assert(evaluate("10+()",symbols,&n)==1);
+    run("load-symbols map");
+    result("main+4",entry+4);
+    result("data-main",0xe8);
+    assert(!expression("skipped",&n));
+    run("D main+2"); render(); assert(offset==26 && !code);
+    run("load bad_flags"); assert(offset==26 && !code && size==36);
+    run("load bad"); assert(offset==26 && !code && size==36);
+    run("U entry"); render(); assert(offset==24 && code && following==size);
+    run("u 9999"); assert(offset==24);
+    run("reload"); assert(!expression("main",&n));
+    begin(""); assert(instruction(image+24,12,entry)==4 && equal(line,"and rsp, -10"));
+    begin(""); assert(instruction(image+33,2,entry)==2 && equal(line,"syscall"));
+    for (int op=0; op<256; ++op) {
+        const Byte byte=op;
+        begin(""); assert(instruction(&byte,1,0)==1);
+    }
+    run("load longfile"); render(); key(0x5100);
+    assert(offset==44);
+    render(); key(0x4900); assert(offset==24);
+    for (int i=0;i<120;i++) key('a');
+    assert(caret==COLS && len==COLS);
+    render();
+    key(0x100); assert(!len);
+    key('?'); key(' '); key('1'); key(0x1c00);
+    key(0x4800); assert(equal(input,"? 1"));
+    key(0x4b00); key('2'); assert(equal(input,"? 21"));
+    key(0xe00); assert(equal(input,"? 1"));
+    return 0;
+}

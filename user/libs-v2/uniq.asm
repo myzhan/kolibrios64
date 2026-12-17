@@ -1,0 +1,12 @@
+; UNIQ command line client for the K64LIB03 runtime.
+define tool_file 'UNIQ'
+include '../common/coff-entry.inc'
+native_call:
+        mov     rax,rdi
+        mov     rdi,rsi
+        mov     rsi,rdx
+        mov     rdx,rcx
+        mov     r10,r8
+        syscall
+        ret
+include 'uniq.inc'

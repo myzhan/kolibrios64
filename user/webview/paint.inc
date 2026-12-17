@@ -1,3 +1,5 @@
+include 'progress.inc'
+
 paint:
         canvas_box 0,0,CLIENT_W,CLIENT_H,0xeaeaea
         canvas_box 0,43,CLIENT_W,1,0xa7a7a7
@@ -22,26 +24,33 @@ paint:
         call    draw_icon
         canvas_box 119,10,CLIENT_W-208,25,0x94aece
         canvas_box 120,11,CLIENT_W-210,23,0xffffff
-        mov     eax, [cursor]
-        mov     ecx, [first_col]
-        cmp     eax, ecx
-        cmovb   ecx, eax
-        lea     edx, [rcx+65]
-        cmp     edx, eax
-        jae     .address
-        lea     ecx, [rax-65]
-.address:
-        mov     [first_col], ecx
-        lea     rsi, [address]
-        add     rsi, rcx
-        lea     rdi, [address_view]
-        mov     ecx, 66
-        call    copy_bounded_text
+        ; The editor stores byte indices. Count displayed cells backwards
+        ; from the caret to keep scrolling aligned to whole UTF-8 glyphs.
+        lea     rdi,[address]
+        mov     ecx,[cursor]
+        mov     edx,65
+        xor     r8d,r8d
+        call    field_window
+        mov     [address_column],edx
+        mov     [first_col],ecx
+        lea     rsi,[rdi+rcx]
+        mov     ecx,66
+        call    copy_address_cells
+        cmp     byte [editing],1
+        jne     .unselected
+        cmp     byte [select_all],0
+        je      .unselected
+        mov     edx,[address_column]
+        shl     edx,3
+        jz      .unselected
+        canvas_box 123,13,edx,18,0x266dd3
+        canvas_text 123,14,0xffffff,address_view
+        jmp     .buttons
+.unselected:
         canvas_text 123,14,0,address_view
         cmp     byte [editing], 1
         jne     .buttons
-        mov     edi, [cursor]
-        sub     edi, [first_col]
+        mov     edi, [address_column]
         lea     edi, [rdi*8+123]
         mov     esi, 13
         mov     edx, 1
@@ -49,6 +58,7 @@ paint:
         mov     ecx, 0x266dd3
         call    fill_box
 .buttons:
+        call    paint_load_progress
         mov     edi, CLIENT_W-73
         mov     esi, 12
         mov     eax, 33
@@ -56,13 +66,16 @@ paint:
         canvas_box CLIENT_W-34,16,17,2,0x444444
         canvas_box CLIENT_W-34,21,17,2,0x444444
         canvas_box CLIENT_W-34,26,17,2,0x444444
+        call    measure_tabs
         xor     r12d, r12d
 .tab:
         cmp     r12d, [tab_total]
         jae     .new
-        imul    edi, r12d, 158
-        mov     esi, 45
-        mov     edx, 157
+        mov     edi,[tab_width]
+        imul    edi,r12d
+        mov     esi,TAB_Y
+        mov     edx,[tab_width]
+        dec     edx
         mov     r8d, 20
         mov     ecx, 0xcacaca
         cmp     r12d, [tab_index]
@@ -71,15 +84,33 @@ paint:
 .tab_box:
         call    fill_box
         imul    eax, r12d, TAB_BYTES
-        lea     rcx, [tab_store+tab_title]
+        mov     rcx, [tab_store]
+        add     rcx, tab_title
         add     rcx,rax
-        imul    edi, r12d, 158
-        add     edi, 7
+        mov     rsi,rcx
+        mov     ecx,[tab_width]
+        sub     ecx,TAB_CLOSE_SIZE
+        shr     ecx,3
+        sub     ecx,2
+        mov     r13d,ecx
+        call    copy_address_cells
+        sub     r13d,r9d               ; consumed cells, including wide glyphs
+        shl     r13d,3
+        mov     eax,[tab_width]
+        sub     eax,TAB_CLOSE_SIZE
+        sub     eax,r13d
+        shr     eax,1
+        lea     rcx,[address_view]
+        mov     edi,[tab_width]
+        imul    edi,r12d
+        add     edi,eax
         mov     esi, 47
         xor     edx, edx
         call    draw_text
-        imul    edi, r12d, 158
-        add     edi, 139
+        mov     edi,[tab_width]
+        imul    edi,r12d
+        add     edi,[tab_width]
+        sub     edi,TAB_CLOSE_SIZE+2
         mov     esi, 47
         mov     edx, 0x555555
         lea     rcx, [tab_x]
@@ -87,25 +118,45 @@ paint:
         inc     r12d
         jmp     .tab
 .new:
-        imul    edi, r12d, 158
-        add     edi, 8
+        cmp     r12d,TAB_MAX
+        jae     .body
+        mov     edi,[tab_width]
+        imul    edi,r12d
+        add     edi, 6
         mov     esi, 47
         xor     edx, edx
         lea     rcx, [plus]
         call    draw_text
+.body:
         mov     edi, 0
         mov     esi, TOP_Y
         mov     edx, RIGHT_X
         mov     r8d, VIEW_HEIGHT
         mov     ecx, [paper_color]
         call    fill_box
+        lea     r15,[bg_page]
+        mov     dword [r15+tb_right],RIGHT_X
+        mov     eax,[page_height]
+        mov     ecx,VIEW_HEIGHT
+        cmp     eax,ecx
+        cmovb   eax,ecx
+        mov     [r15+tb_bottom],eax
+        call    background_paint
+        call    position_scroll
+        call    paint_table_boxes
         call    paint_images
+        call    paint_forms
         mov     r15, [records]
         mov     r14d, [total_glyphs]
 .glyph:
         test    r14d, r14d
         jz      .scroll
-        mov     esi, [r15+4]
+        cmp     word [r15],CLIPPED_X
+        je      .advance
+        movzx   esi,byte [r15+17]
+        and     esi,0x7e
+        shr     esi,1
+        add     esi,[r15+4]
         sub     esi, [scroll_y]
         add     esi, TOP_Y
         cmp     esi, BOTTOM_Y
@@ -150,17 +201,16 @@ paint:
         mov     rcx, [message]
         cmp     byte [editing], 2
         jne     .link
-        lea     rcx, [find_text]
-        jmp     .status
+        call    paint_find_bar
+        jmp     .popup
 .link:
         mov     eax, [focus_link]
         test    eax, eax
         jz      .status
         call    read_link_reference
         jc      .link_gone
-        lea     rdi, [address_view]
         mov     ecx,70
-        call    copy_bounded_text
+        call    copy_address_cells
         lea     rcx, [address_view]
         jmp     .status
 .link_gone:
@@ -173,6 +223,18 @@ paint:
         mov     edx, 0x404040
         call    draw_text
 .encoding:
+        cmp     byte [proxy_address],0
+        je      .charset
+        cmp     byte [editing],2
+        je      .charset
+        cmp     dword [focus_link],0
+        jne     .charset
+        lea     rsi,[doc_url]
+        call    link_http_scheme
+        cmp     eax,2
+        jne     .charset
+        canvas_text ENCODING_X-88,BOTTOM_Y+1,0x894300,proxy_label
+.charset:
         movzx   eax,byte [document_encoding]
         test    eax,eax
         jz      .popup
@@ -183,14 +245,16 @@ paint:
         mov     edx,0x404040
         call    draw_text
 .popup:
+        cmp     byte [popup],4
+        je      paint_selection_menu
         cmp     byte [popup],3
         je      paint_link_menu
         cmp     byte [popup],2
         je      paint_encoding_menu
         cmp     byte [popup], 0
         je      .present
-        canvas_box CLIENT_W-181,36,174,162,0x555555
-        canvas_box CLIENT_W-180,37,172,160,0xf2f2f2
+        canvas_box CLIENT_W-181,36,174,294,0x555555
+        canvas_box CLIENT_W-180,37,172,292,0xf2f2f2
         canvas_text CLIENT_W-172,41,0,menu_open
         canvas_text CLIENT_W-172,63,0,menu_home
         canvas_text CLIENT_W-172,85,0,menu_find
@@ -198,6 +262,12 @@ paint:
         canvas_text CLIENT_W-172,129,0,menu_source
         canvas_text CLIENT_W-172,151,0,menu_edit_source
         canvas_text CLIENT_W-172,173,0,menu_history
+        canvas_text CLIENT_W-172,195,0,menu_settings
+        canvas_text CLIENT_W-172,217,0,menu_clear_cache
+        canvas_text CLIENT_W-172,239,0,menu_downloads
+        canvas_text CLIENT_W-172,261,0,menu_smaller
+        canvas_text CLIENT_W-172,283,0,menu_larger
+        canvas_text CLIENT_W-172,305,0,menu_netsurf
 .present:
         jmp     present_canvas
 
@@ -215,24 +285,52 @@ draw_record:
         movzx   edi, word [r15]
         jmp     draw_icon_clipped
 .font:
-        mov     r13d, 1
-        mov     ebp, 8
-        mov     ebx, 16
-        test    byte [r15+16], STYLE_BIG
-        jnz     .big
-        test    byte [r15+16], STYLE_MEDIUM
-        jz      .large_font
-        mov     ebp, 6
-        mov     ebx, 9
-        mov     r13d, 2
-        cmp     eax, 127
-        ja      .large_font
-        imul    eax, 9
-        lea     rsi, [small_font]
-        add     rsi, rax
+        movzx   r8d,byte [r15+16]
+        call    page_font_size
+        mov     r13d,1
+        cmp     r8d,12
+        jb      .base
+        mov     r13d,2
+        shr     r8d,1
+.base:
+        mov     ebp,r8d
+        mov     ebx,16
+        lea     edi,[rax-CJK16_FIRST]
+        cmp     edi,CJK16_COUNT
+        jae     .narrow
+        mov     edi,eax
+        call    text_cjk_glyph
+        mov     rsi,rax
+        test    rsi,rsi
+        jnz     .wide
+        lea     rsi,[missing_wide_glyph]
+.wide:
+        cmp     ebp,6
+        jne     .expand
+        mov     ebx,9
+.expand:
+        add     ebp,ebp
+        lea     rdi,[wide_rows]
+        call    webview_wide_bitmap
+        lea     rsi,[wide_rows]
         jmp     .rows
-.big:
-        mov     r13d, 2
+.narrow:
+        cmp     ebp,6
+        jne     .large_font
+        mov     ebx,9
+        cmp     eax,127
+        jbe     .classic
+        lea     rdi,[cp866_table]
+        mov     ecx,128
+        repne scasw
+        jne     .large_font
+        mov     eax,255
+        sub     eax,ecx
+.classic:
+        imul    eax,9
+        lea     rsi,[small_font]
+        add     rsi,rax
+        jmp     .rows
 .large_font:
         cmp     eax,160
         jne     .unicode
@@ -241,16 +339,54 @@ draw_record:
         cmp     eax,(text_unicode_font_end-text_unicode_font)/16
         jb      .valid
         call    webview_extra_glyph
-        jnc     .rows
+        jnc     .fit
         mov     eax,'?'
 .valid:
         shl     eax, 4
         lea     rsi, [text_unicode_font]
         add     rsi, rax
+.fit:
+        cmp     ebp,6
+        jne     .rows
+        ; Characters outside CP866 need all 16 source rows. Merge pairs
+        ; vertically and compress the outer columns to fit the classic cell.
+        lea     rdi,[compact_rows]
+        xor     ecx,ecx
+.compress:
+        imul    eax,ecx,7
+        shr     eax,3
+        add     eax,ecx
+        movzx   edx,byte [rsi+rax]
+        cmp     eax,15
+        je      .columns
+        or      dl,[rsi+rax+1]
+.columns:
+        mov     eax,edx
+        shr     eax,1
+        and     eax,63
+        test    dl,1
+        jz      .right
+        or      eax,1
+.right:
+        test    dl,128
+        jz      .write
+        or      eax,32
+.write:
+        stosb
+        inc     ecx
+        cmp     ecx,9
+        jb      .compress
+        lea     rsi,[compact_rows]
 .rows:
         mov     [paint_bitmap], rsi
         imul    ebx, r13d
         imul    ebp, r13d
+        movzx   eax,word [r15]
+        mov     edx,RIGHT_X
+        sub     edx,eax
+        jbe     .done
+        cmp     ebp,edx
+        cmova   ebp,edx
         xor     r11d, r11d
 .row:
         lea     edx, [r12+r11]
@@ -269,7 +405,14 @@ draw_record:
         shr     eax, 1
 .index:
         mov     rsi, [paint_bitmap]
+        lea     rdx,[wide_rows]
+        cmp     rsi,rdx
+        jne     .byte_row
+        movzx   r10d,word [rsi+rax*2]
+        jmp     .style
+.byte_row:
         movzx   r10d, byte [rsi+rax]
+.style:
         test    byte [r15+16], STYLE_BOLD
         jz      .italic
         lea     eax, [r10+r10]
@@ -300,6 +443,25 @@ draw_record:
 .colors:
         mov     r9d, [r15+8]
         mov     r8d, [r15+12]
+        cmp     r15,[select_begin]
+        jb      .find
+        cmp     r15,[select_end]
+        jae     .find
+        mov     r9d,0xffffff
+        mov     r8d,0x266dd3
+        jmp     .pixels
+.find:
+        test    byte [r15+17],1
+        je      .link
+        xor     r9d,r9d
+        mov     r8d,0xffef88
+        cmp     r15,[find_current]
+        jb      .pixels
+        cmp     r15,[find_end]
+        jae     .pixels
+        mov     r8d,0xffac44
+        jmp     .pixels
+.link:
         movzx   edx, word [r15+18]
         test    edx, edx
         jz      .pixels
@@ -397,6 +559,14 @@ menu_find db 'Find         Ctrl+F',0
 menu_new db 'New tab      Ctrl+T',0
 menu_source db 'View source  Ctrl+U',0
 menu_edit_source db 'Edit source      F2',0
+menu_settings db 'Settings     Ctrl+E',0
+menu_clear_cache db 'Clear cache Ctrl+F5',0
+menu_downloads db 'Downloads    Ctrl+J',0
+menu_smaller db 'Smaller font Ctrl+-',0
+menu_netsurf db 'Open in NetSurf',0
+menu_larger db 'Larger font  Ctrl++',0
+cache_notice db 'WebView cache cleared.'
+.end:
 menu_history db 'History      Ctrl+H',0
 source_title db 'Page source',0
 
@@ -469,3 +639,4 @@ cp866_page_font:
                 row = ((row and 0x0f) shl 4) or ((row shr 4) and 0x0f)
                 store byte row at cp866_page_font + % - 1
         end repeat
+include 'position-scroll.inc'

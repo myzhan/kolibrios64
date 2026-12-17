@@ -69,9 +69,15 @@ tcp_time_wait_receive:
         lea     eax, [rax + r14 + 1]
         cmp     eax, [rdi + tcp_rcv]
         jne     .out
+        mov     r13, rdi
+        mov     ebx, [r12 + 4]
+        bswap   ebx
+        call    tcp_check_timestamp
+        jc      .out
+        mov     r8, [irq_tick_count]
         add     r8, TCP_TIME_WAIT_TICKS
-        mov     [rdi + tcp_linger], r8
-        mov     byte [rdi + tcp_ack_due], 1
+        mov     [r13 + tcp_linger], r8
+        mov     byte [r13 + tcp_ack_due], 1
         mov     byte [net_tcp_time_wait_pending], 1
 .out:
         stc

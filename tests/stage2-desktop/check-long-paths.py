@@ -56,8 +56,7 @@ def check(work, bin_dir):
 
     with volume_tools['machine'](work / 'guest', bin_dir, disk) as ui:
         def files_open():
-            ui.click(34, 28)
-            ui.click(34, 28)
+            ui.launch_files()
             ui.wait('Files root', lambda frame: any(
                 text(frame, '/', x, y, 'ade8f4', '182532')
                 for x, y in ((204, 232), (332, 352), (332, 348))))
@@ -100,7 +99,7 @@ def check(work, bin_dir):
         ui.key('p')
         ui.key('ret')
         ui.wait('long-path file picker', lambda frame: any(
-            text(frame, 'Open file', x, y, 'ffffff', '34465a')
+            volume_tools['desktop']['runtime']['caption_at'](frame, 'Open file', x, y)
             for x, y in ((200, 204), (328, 324), (328, 320))))
         select(name)
         ui.key('ret')

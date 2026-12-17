@@ -110,12 +110,19 @@ desktop_saver_deadline dq 0
 desktop_saver_last     dq 0
 desktop_saver_pid      dq 0
 desktop_saver_program  db FS_PATH_MAX dup 0
-desktop_saver_text     db 4097 dup 0
+desktop_saver_text     db SETUP_INI_CAP+1 dup 0
+desktop_language       db 0
+desktop_font_height    db 16
+desktop_font_smoothing db 0
+desktop_lba_flag       db 0
+desktop_pci_access     db 1
 align 8
 include '../drivers/audio/state.inc'
 desktop_background_buffer dq 0
 desktop_background_active db 0
 align 4
+desktop_tile_width dd 0
+desktop_tile_height dd 0
 desktop_background_header dd BACKGROUND_HEADER_BYTES / 4 dup 0
 align 8
 desktop_hotkey_table dd HOTKEY_MAGIC, HOTKEY_LIMIT
@@ -132,33 +139,70 @@ align 8
 desktop_switch_release_at dd 0
 desktop_switch_count dd 0
 desktop_switch_index dd 0
-desktop_switch_pid dq 0
-desktop_switch_list dq APP_PROCESS_LIMIT dup 0
+desktop_switch_tid dq 0
+desktop_switch_commit_tid dq 0
+desktop_switch_list dq APP_WINDOW_LIMIT dup 0
 desktop_hotkey_read dd 0
 desktop_hotkey_write dd 0
 desktop_hotkey_capture_mode db 0
 desktop_hotkey_queue db HOTKEY_QUEUE_SIZE dup 0
 desktop_hotkey_down db HOTKEY_KEY_COUNT dup 0
 align 4
-desktop_angles dd HOT_ANGLES_MAGIC, HOT_ANGLES_OFF, 57, 10
+desktop_angles dd HOT_ANGLES_WIDE_MAGIC, HOT_ANGLES_OFF, 57, 10
 repeat HOT_ANGLES_COUNT
         db '/PROGRAMS/HACONFIG.BIN',0
-        db HOT_ANGLES_ACTION_BYTES-23 dup 0
+        db HOT_ANGLES_WIDE_ACTION_BYTES-23 dup 0
 end repeat
-desktop_angles_stage db HOT_ANGLES_BYTES+1 dup 0
+desktop_angles_stage db HOT_ANGLES_WIDE_BYTES+1 dup 0
 align 4
 desktop_angle_x dd 0
 desktop_angle_y dd 0
 desktop_angle_state db 0
 include 'dock-data.inc'
+include 'icon-settings-data.inc'
 align 8
 desktop_taskbar dd TASKBAR_MAGIC,TASKBAR_DEFAULT,TASKBAR_DEFAULT_HEIGHT,4,3,0
+; Original INI-only values are outside the 24-byte BarsCfg record.
+desktop_bar_bottom_offset dd 3
+desktop_bar_show_apps dd 1
+desktop_bar_show_desktop dd 1
+desktop_bar_width_request dd 0
+desktop_bar_w dd DESKTOP_SCREEN_W
+desktop_bar_folded dd 0            ; -1 left, +1 right
+desktop_bar_first dd 0
+desktop_bar_capacity dd APP_PROCESS_LIMIT
+desktop_bar_slots dd APP_PROCESS_LIMIT
+desktop_bar_tasks_left dd APP_WINDOW_TASK_X
+desktop_bar_task_step dd 78
+desktop_bar_palette:
+desktop_bar_menu_color dd 0x006400
+desktop_bar_clean_color dd 0x0080ff
+desktop_bar_clock_color dd 0x0080ff
+desktop_bar_cpu_color dd 0x3cb05c
+desktop_bar_idle_color dd 0xb02326
+desktop_bar_lang_color dd 0x0080ff
+desktop_bar_page_color dd 0xffffff
+desktop_bar_text_color dd 0xffffff
+desktop_bar_switch_color dd 0xff8000
+desktop_bar_fold_color dd 0x687796
 desktop_taskbar_stage db TASKBAR_BYTES+1 dup 0
+desktop_clock_program db 128 dup 0
+desktop_monitor_program db 128 dup 0
+desktop_run_program db 128 dup 0
+desktop_end_program db 128 dup 0
+desktop_menu_program db 128 dup 0
+desktop_shot_program db 128 dup 0
+desktop_mouse_program db 128 dup 0
+desktop_menu_argument db 25 dup 0
 align 4
+classic_shortcut_step dd CLASSIC_CELL
+classic_menu_left dd CLASSIC_MENU_X
+classic_menu_row_h dd CLASSIC_ROW_H
 desktop_bar_y dd CLASSIC_BAR_Y
 desktop_bar_h dd TASKBAR_DEFAULT_HEIGHT
 desktop_bar_button_y dd CLASSIC_BAR_Y+3
 desktop_bar_button_h dd 22
+desktop_bar_label_y dd CLASSIC_BAR_Y+9
 desktop_work_top dd 0
 desktop_work_bottom dd CLASSIC_BAR_Y
 desktop_keyboard_layout dd KEYBOARD_EN

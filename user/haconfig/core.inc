@@ -13,7 +13,8 @@ haconfig_main:
         pop rdi
         push 93
         pop rsi
-        xor edx, edx
+        push 2
+        pop rdx
         xor r8d, r8d
         call native_call
         push 1
@@ -62,14 +63,14 @@ haconfig_LBB0_3:
         je haconfig_LBB0_9
         mov edi, dword[picked_row]
         mov rax, rdi
-        shl rax, 8
+        shl rax, 13
         lea rcx, [settings]
         lea rdx, [rax + rcx]
         add rdx, 16
         xor ecx, ecx
         lea r8, [dialog_path]
 haconfig_LBB0_5:
-        cmp rcx, 127
+        cmp rcx, 4095
         je haconfig_LBB0_8
         mov sil, byte[rcx + r8]
         test sil, sil
@@ -253,18 +254,18 @@ haconfig_LBB0_33:
         mov edi, 700
         mov esi, 370
         call present
-        xor eax, eax
-        cmp qword[dialog_pid], 1
-        setae al
-        lea rdx, [rax + 4*rax]
-        dec rdx
+        mov r8, qword[dialog_pid]
+        xor esi, esi
+        test r8, r8
+        setne sil
+        shl esi, 8
+        or rsi, 19
         xor ebx, ebx
         push 15
         pop rdi
-        push 19
-        pop rsi
+        push -1
+        pop rdx
         xor ecx, ecx
-        xor r8d, r8d
         call native_call
         mov r14, rax
         mov rax, -9223372036854775792
@@ -295,14 +296,14 @@ haconfig_LBB0_39:
         mov ecx, edx
         shr ecx, 1
         mov qword[rbp - 72], rcx
-        shl rcx, 8
+        shl rcx, 13
         lea rax, [settings]
         mov qword[rbp - 88], rcx
         add rax, rcx
         mov dword[rbp - 44], edx
         mov ecx, edx
-        shl ecx, 7
-        movzx ecx, cl
+        and ecx, 1
+        shl ecx, 12
         mov qword[rbp - 80], rcx
         lea rdi, [rcx + rax]
         add rdi, 16
@@ -340,7 +341,7 @@ haconfig_LBB0_39:
         add ecx, -32
         cmp ecx, 94
         ja haconfig_LBB0_77
-        cmp eax, 126
+        cmp eax, 4094
         ja haconfig_LBB0_77
         inc eax
         mov ecx, dword[caret]
@@ -574,12 +575,12 @@ select_field:
         mov dword[focus_field], edi
         mov eax, edi
         shr eax, 1
-        shl rax, 8
+        shl rax, 13
         lea rcx, [settings]
         add rcx, rax
-        shl edi, 7
-        movzx eax, dil
-        lea rdi, [rax + rcx]
+        and edi, 1
+        shl edi, 12
+        add rdi, rcx
         add rdi, 16
         call length
         mov dword[caret], eax
@@ -692,12 +693,12 @@ field_text:
         mov ebx, edi
         mov eax, esi
         shr eax, 1
-        shl rax, 8
+        shl rax, 13
         lea rcx, [settings]
         add rcx, rax
-        mov eax, esi
-        shl eax, 7
-        movzx edx, al
+        mov edx, esi
+        and edx, 1
+        shl edx, 12
         cmp esi, dword[focus_field]
         sete al
         mov r14b, byte[capture_key]
@@ -769,7 +770,7 @@ apply:
         pop rdi
         push 93
         pop rsi
-        push 1
+        push 3
         pop rdx
         xor r8d, r8d
         call native_call
@@ -874,7 +875,7 @@ haconfig_L_str_31:
 virtual at haconfig_bss
         align 4
 settings:
-        rb 1040
+        rb 32784
         align 4
 picked_row:
         rb 4

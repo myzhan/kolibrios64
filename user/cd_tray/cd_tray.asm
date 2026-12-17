@@ -27,7 +27,10 @@ drives dd 1
 selected dd 1
 status dq 1
 label_buffer db 8 dup ?
+button_style rd 1
 end virtual
+include '../common/button.inc'
+
 
 start:
         cld
@@ -44,6 +47,7 @@ start:
         bsf     eax,eax
         mov     [selected],eax
 .paint:
+        call    read_button_style
         call    clear_canvas
         cmp     dword [drives],0
         jne     .columns
@@ -65,9 +69,9 @@ start:
         mov     word [label_buffer+6],ax
         lea     r14d,[r13+13]
         canvas_text r14d, 20, COLOR_TEXT, label_buffer
-        canvas_box r13d, LOAD_Y, BUTTON_W, BUTTON_H, COLOR_PANEL
+        canvas_button r13d, LOAD_Y, BUTTON_W, BUTTON_H, COLOR_PANEL
         canvas_text r14d, LOAD_Y+4, COLOR_TEXT, load_label
-        canvas_box r13d, EJECT_Y, BUTTON_W, BUTTON_H, COLOR_PANEL
+        canvas_button r13d, EJECT_Y, BUTTON_W, BUTTON_H, COLOR_PANEL
         canvas_text r14d, EJECT_Y+4, COLOR_TEXT, eject_label
 .advance:
         add     r13d,COLUMN
@@ -87,9 +91,11 @@ start:
         call    present_canvas
 .wait:
         mov     eax,SYS_WAIT_EVENT
-        mov     edi,EVENT_MASK
+        mov     edi,EVENT_MASK or EVENT_REDRAW
         mov     rsi,EVENT_FOREVER
         syscall
+        test    eax,EVENT_REDRAW
+        jnz     .paint
         test    eax,EVENT_KEY
         jnz     .key
         test    eax,EVENT_POINTER

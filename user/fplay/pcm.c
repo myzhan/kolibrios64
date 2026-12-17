@@ -7,6 +7,26 @@ static unsigned mute;
 static unsigned char audio_input[8192];
 static int16_t audio_output[PCM_BLOCK*2];
 
+static int audio_sample(const unsigned char *in, unsigned bytes) {
+    switch (movie.audio_codec) {
+    case AUDIO_ALAW: {
+        unsigned code = *in ^ 0x55;
+        unsigned segment = code >> 4 & 7;
+        int value = ((code & 15) << 4) + 8;
+        if (segment) value = (value+256) << (segment-1);
+        return code & 128 ? value : -value;
+    }
+    case AUDIO_MULAW: {
+        unsigned code = *in ^ 0xff;
+        int value = (((code & 15)*8+132) << (code >> 4 & 7))-132;
+        return code & 128 ? -value : value;
+    }
+    default:
+        return bytes == 2 ? (int16_t)(movie.audio_big_endian ? be16(in) : le16(in)) :
+                            ((int)*in-128)*256;
+    }
+}
+
 static uint64_t output_samples(uint64_t source, unsigned rate) {
     return source / rate * PCM_RATE + source % rate * PCM_RATE / rate;
 }
@@ -57,9 +77,7 @@ static void audio_pump(uint64_t elapsed) {
         for (unsigned i = 0; i < count; ++i) {
             const unsigned char *sample = audio_input+(source_samples(audio_next+i)-first)*bytes*channels;
             for (unsigned channel = 0; channel < channels; ++channel) {
-                const unsigned char *in = sample+channel*bytes;
-                int value = bytes == 2 ? (int16_t)(movie.audio_big_endian ? be16(in) : le16(in)) :
-                            ((int)*in-128)*256;
+                int value = audio_sample(sample+channel*bytes, bytes);
                 audio_output[i*channels+channel] = mute ? 0 : value*(int)volume/10;
             }
         }

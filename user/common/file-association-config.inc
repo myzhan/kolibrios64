@@ -61,7 +61,7 @@ association_resolve:
 ; for the application's argument. ini_value does the case folding.
 association_extension:
         xor     r8d, r8d
-        mov     ecx, ASSOC_PATH_BYTES
+        mov     ecx, ASSOC_DOCUMENT_BYTES
 .scan:
         lodsb
         test    al, al

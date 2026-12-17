@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Eolite background file operations and persistent F10 settings."""
+import argparse
+import configparser
+from pathlib import Path
+import runpy
+import tempfile
+import time
+
+from fixture_manifest import fixture_manifest
+
+HERE = Path(__file__).resolve().parent
+editor = runpy.run_path(str(HERE / 'check-kfar-editor.py'))
+ROOT, HW, UI = editor['ROOT'], editor['HW'], editor['UI']
+
+
+def check(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    config = art / 'app.ini'
+    original = b'[WebView]\r\nRelay=keep\r\n; comment\r\n'
+    tail = b'[Other]\r\nWinX=99\r\n'
+    config.write_bytes(original + b'[Eolite]\r\nWinX=64\r\nWinY=30\r\nUnknown=yes\r\n' + tail)
+    manifest['/SETTINGS/APP.INI'] = config
+    contents = {
+        '/EBG/A.TXT': b'copy me!\n' * 3000,
+        '/EBG/B.TXT': b'move me!\n',
+        '/EBG/C.TXT': b'delete me!\n',
+        '/ECONF/A.TXT': b'skip this target',
+        '/ECONF/B.TXT': b'replace this target',
+        '/ECONF/C.TXT': b'also replace this target',
+        '/ECOPY/KEEP.TXT': b'unchanged',
+        '/EMOVE/KEEP.TXT': b'unchanged',
+        '/EMOVE/B.TXT': b'old move target',
+        '/MFROM/SET/A/SAME.TXT': b'source conflict',
+        '/MFROM/SET/B/BIG.TXT': b'nested stream' * 2200,
+        '/MFROM/SET/C/LOCK.TXT': b'must remain at source',
+        '/MFROM/SET/D/NEW.TXT': b'whole subtree',
+        '/MFROM/SET/E/RO.TXT': b'read-only source',
+        '/MCP/SET/A/SAME.TXT': b'old copied target',
+        '/MCP/SET/B/KEEP.TXT': b'keep during copy',
+        '/MTO/SET/A/SAME.TXT': b'skip move',
+        '/MTO/SET/B/KEEP.TXT': b'keep during move',
+        '/MTO/SET/C/LOCK.TXT': b'protected target',
+        '/MTO/SET/E/KEEP.TXT': b'other file',
+    }
+    for target, data in contents.items():
+        payload = art / target[1:].replace('/', '-')
+        payload.write_bytes(data)
+        manifest[target] = payload
+    disk = art / 'disk.img'
+    protected = {'/MTO/SET/C/LOCK.TXT', '/MFROM/SET/E/RO.TXT'}
+    writable = ['/SETTINGS/APP.INI', *(p for p in contents if p not in protected)]
+    disk.write_bytes(builder['build_image'](manifest=manifest, writable_paths=writable)[0])
+    serial = art / 'serial.log'
+    with HW['machine'](art, bin_dir, memory=256, serial=f'file:{serial}',
+                       drives=[f'if=virtio,format=raw,file={disk}']):
+        ui = UI['Desktop'](art)
+        ui.wait('desktop', lambda _: serial.exists() and b'K64-FOUNDATION-OK' in serial.read_bytes())
+
+        def label(value, x, y, ink='ffd68c', background='365672'):
+            glyph = HW['glyph_line'](value, bytes.fromhex(ink), bytes.fromhex(background))
+            width = len(value)*8*3
+
+            def matches(rgb):
+                return all(rgb[start:start+width] == glyph[row*width:(row+1)*width]
+                           for row in range(16) for start in [3*((y+row)*1024+x)])
+            ui.wait(value, matches)
+
+        def selected(row):
+            start = 3*((112 + 19*row)*1024+310)
+            ui.wait(f'Eolite selected row {row}', lambda rgb:
+                    rgb[start:start+800].count(bytes.fromhex('92b1d9')) > 190)
+
+        def enter_paste(folder, message):
+            ui.key('ctrl-l')
+            label('Open path', 83, 232, 'ade8f4', '263b4c')
+            ui.key('slash')
+            for char in folder:
+                ui.key(char)
+            ui.key('ret')
+            selected(0)
+            if folder == 'ecopy':
+                # Blank list area has only the Paste action.
+                ui.move(380, 216)
+                UI['runtime']['monitor'](art, 'mouse_button 2')
+                ui.wait('Paste menu', lambda rgb:
+                        UI['pixels'](rgb, [(552, 218)])[0] == (1, 105, 156))
+                UI['runtime']['monitor'](art, 'mouse_button 0')
+                ui.key('ret')
+            else:
+                ui.key('ctrl-v')
+            label(message, 83, 236, 'ade8f4', '263b4c')
+            ui.key('ret')
+
+        def paste(folder, operation):
+            enter_paste(folder, operation+' 1 clipboard item here?')
+            if operation == 'Move':
+                label('/emove/B.TXT', 250, 306, 'e9edf2', '263b4c')
+                ui.click(303, 420)  # Replace
+            else:
+                # Initially only .. and KEEP.TXT exist. The browser should
+                # reload after its background worker exits and show a third row.
+                start = 3*(159*1024+257)
+                ui.wait('worker result', lambda rgb: rgb[start:start+54] != b'\xff'*54)
+            ui.key('end')
+            selected(2)
+            ui.key('alt-left')
+
+        editor['run_command'](ui, 'eolite /ebg')
+        selected(0)
+        # Select A and C, then toggle B by moving back one row.
+        ui.key('down')
+        selected(1)
+        ui.move(400, 176)
+        UI['runtime']['monitor'](art, 'sendkey ctrl 600')
+        time.sleep(.12)
+        ui.click(400, 176)
+        time.sleep(.35)
+        selected(3)
+        ui.key('shift-up')
+        selected(2)
+        ui.key('home')
+        selected(0)
+        ui.key('ctrl-c')
+        enter_paste('econf', 'Copy 3 clipboard items here?')
+        label('Destination already exists', 250, 277, 'ade8f4', '263b4c')
+        label('/econf/A.TXT', 250, 306, 'e9edf2', '263b4c')
+        ui.key('s')
+        label('/econf/B.TXT', 250, 306, 'e9edf2', '263b4c')
+        ui.key('spc')
+        label('[x] Remember choice', 250, 368, 'e9edf2', '263b4c')
+        ui.key('r')
+        ui.key('end')
+        selected(3)
+        ui.key('alt-left')
+        selected(0)
+        ui.key('down')
+        selected(1)
+        ui.key('ctrl-c')
+        paste('ecopy', 'Copy')
+        selected(1)
+        ui.key('down')
+        selected(2)
+        ui.key('ctrl-x')
+        paste('emove', 'Move')
+        # B disappeared, so the fallback cursor should land on C.
+        selected(2)
+        ui.key('f8')
+        label('Delete the selected entries?', 83, 236, 'ade8f4', '263b4c')
+        ui.key('ret')
+        selected(1)
+        ui.key('esc')
+
+        editor['run_command'](ui, 'eolite /mfrom')
+        selected(0)
+        ui.key('down')
+        selected(1)
+        ui.key('ctrl-c')
+        enter_paste('mcp', 'Copy 1 clipboard item here?')
+        label('/mcp/SET/A/SAME.TXT', 250, 306, 'e9edf2', '263b4c')
+        ui.key('r')
+        ui.key('alt-left')
+        selected(1)
+        ui.key('ctrl-x')
+        enter_paste('mto', 'Move 1 clipboard item here?')
+        label('/mto/SET/A/SAME.TXT', 250, 306, 'e9edf2', '263b4c')
+        ui.key('s')
+        label('The destination is read-only.', 250, 337, 'ffd68c', '263b4c')
+        ui.key('r')  # Disabled, including keyboard activation
+        label('/mto/SET/C/LOCK.TXT', 250, 306, 'e9edf2', '263b4c')
+        ui.key('s')
+        ui.key('alt-left')
+        selected(1)
+        ui.key('esc')
+
+        for iteration in range(2):
+            editor['run_command'](ui, 'eolite')
+            # Original Eolite blue wave panel starts at client (2,41).
+            ui.wait('Eolite', lambda rgb: rgb[3*(100*1024+72):3*(100*1024+73)] == bytes.fromhex('00699c'))
+            ui.key('f10')
+            label('[x]' if iteration else '[ ]', 487, 210)
+            if iteration:
+                ui.key('esc')
+                ui.key('esc')
+                break
+            ui.key('spc')
+            label('[x]', 487, 210)
+            for _ in range(4):
+                ui.key('down')
+            ui.key('right')
+            label('14', 487, 298, 'ade8f4')
+            ui.key('ret')
+            ui.wait('settings closed', lambda rgb: rgb[3*(210*1024+487):3*(210*1024+488)] != bytes.fromhex('365672'))
+            ui.key('esc')
+    fs = editor['Fat32'](disk.read_bytes(), long_names=True)
+    assert fs.read('/ECONF/A.TXT') == contents['/ECONF/A.TXT']
+    for name in ('B.TXT', 'C.TXT'):
+        assert fs.read('/ECONF/'+name) == contents['/EBG/'+name]
+    assert fs.read('/ECOPY/A.TXT') == fs.read('/EBG/A.TXT') == contents['/EBG/A.TXT']
+    assert fs.read('/EMOVE/B.TXT') == contents['/EBG/B.TXT']
+    assert not {'B.TXT', 'C.TXT'} & {e.name.upper() for e in fs.readdir('/EBG')}
+    for path in ('/ECOPY/KEEP.TXT', '/EMOVE/KEEP.TXT'):
+        assert fs.read(path) == contents[path]
+    for path, data in contents.items():
+        if path.startswith('/MFROM/'):
+            assert fs.read(path.replace('/MFROM/', '/MCP/')) == data, path
+            if path.startswith(('/MFROM/SET/B/', '/MFROM/SET/D/')):
+                assert fs.read(path.replace('/MFROM/', '/MTO/')) == data, path
+            else:
+                assert fs.read(path) == data, path
+        if path.startswith('/MTO/') or path == '/MCP/SET/B/KEEP.TXT':
+            assert fs.read(path) == data, path
+    assert {e.name.upper() for e in fs.readdir('/MFROM/SET')} == {'A', 'C', 'E'}
+    content = fs.read('/SETTINGS/APP.INI')
+    assert content.startswith(original) and content.endswith(tail)
+    parsed = configparser.ConfigParser()
+    parsed.read_string(content.decode())
+    values = parsed['Eolite']
+    for key, expected in dict(BigIcons=1, FontSize=14, LineHeight=35, ShowDeviceName=1,
+                              DefaultPath='/sys', WinX=64, WinY=30, Unknown='yes').items():
+        assert values[key] == str(expected), (key, dict(values))
+    print('PASS Eolite Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    parser.add_argument('--art-dir', type=Path)
+    args = parser.parse_args()
+    if args.art_dir:
+        check(args.art_dir.resolve(), args.bin_dir.resolve())
+    else:
+        with tempfile.TemporaryDirectory(prefix='k64-eolite.') as tmp:
+            check(Path(tmp), args.bin_dir.resolve())

@@ -5,6 +5,7 @@ import argparse
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import runpy
 import struct
 import subprocess
@@ -124,6 +125,62 @@ def check_reset_recovery(art, bin_dir, disk, volume):
     print('PASS: EP0 STALL falls back to LUN 0 and BOT reset recovers a malformed CSW')
 
 
+def check_superspeed(art, bin_dir):
+    fixture = hardware['fixture_kernel'](art, bin_dir, [
+        ('drivers/usb/xhci-enumeration.inc',
+         '        jnz     .read_status           ; SuperSpeed link trained by hardware',
+         '''        jz      .test_warm_reset
+        cmp     r13d, 4                ; force recovery for the hotplug port only
+        jne     .read_status
+.test_warm_reset:'''),
+        ('drivers/usb/xhci-bulk.inc', '        mov     [r9 + 4], eax',
+         '''        cmp     ah, 15               ; QEMU advertises 16 packets per burst
+        je      .test_burst_ok
+        mov     eax, -1
+        input_leave
+        ret
+.test_burst_ok:
+        mov     [r9 + 4], eax'''),
+    ])
+    desktop = REPO / 'build/fs-v1/disk-desktop.img'
+    guest = art / 'guest'
+    serial = guest / 'serial.log'
+    trace = guest / 'qemu.log'
+    data = art / 'USBTEST.TXT'
+    data.write_text(REPLACEMENT + '\n', encoding='ascii')
+    replacement = art / 'replacement.img'
+    replacement.write_bytes(builder['build_image'](manifest={'/USBTEST.TXT': str(data)})[0])
+    drives = (f'if=none,id=usbdata,format=raw,file={desktop},snapshot=on',
+              f'if=none,id=usbnew,format=raw,file={replacement}')
+    devices = ('qemu-xhci,id=xhci,p2=4,p3=4', *DEVICES[1:])
+
+    def configured_disks():
+        endpoints = re.findall(r'usb_xhci_ep_enable slotid (\d+), epid ([34])\b',
+                               trace.read_text())
+        bulk_in = {slot for slot, endpoint in endpoints if endpoint == '3'}
+        bulk_out = {slot for slot, endpoint in endpoints if endpoint == '4'}
+        return bulk_in & bulk_out
+
+    with hardware['machine'](guest, fixture, machine='pc,i8042=off',
+                             serial=f'file:{serial}', devices=devices, drives=drives,
+                             trace=('usb_xhci_port_reset', 'usb_xhci_ep_enable')):
+        hardware['wait_frame'](guest, 'cold-boot', lambda _: serial.exists()
+            and b'K64-FOUNDATION-OK' in serial.read_bytes())
+        if 'K64-USB-DISK-OK' not in serial.read_text() or len(configured_disks()) != 1:
+            raise ValueError('cold SuperSpeed disk did not configure both bulk endpoints')
+        reply = hardware['monitor'](guest, 'device_add usb-storage,id=lateusb,bus=xhci.0,port=4,drive=usbnew')
+        if 'Error:' in reply:
+            raise ValueError(f'QEMU could not attach the SuperSpeed device: {reply}')
+        hardware['wait_frame'](guest, 'hotplug-endpoints', lambda _: len(configured_disks()) == 2)
+        open_tinypad(guest)
+        keys(guest, 'f3', '1', 'shift-semicolon', 'slash', *'usbtest', 'dot', *'txt', 'ret')
+        contents(guest, 'warm-reset-disk-read', REPLACEMENT)
+        ss_resets = re.findall(r'usb_xhci_port_reset port ([34]), warm ([01])', trace.read_text())
+        if ss_resets != [('4', '1')]:
+            raise ValueError(f'expected only the hotplug port to warm-reset, got {ss_resets}')
+    print('PASS: SuperSpeed cold attach skips reset, hotplug recovers with Warm Reset, and both BOT endpoints use Max Burst Size 15')
+
+
 def check_late_media(art, bin_dir, disk):
     # The RAM disk and VirtIO disk occupy media 0 and 1. The first USB
     # insertion must create a third volume without upsetting either.
@@ -148,8 +205,7 @@ def check_late_media(art, bin_dir, disk):
 
         ui = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))['Desktop'](art)
         ui.cursor = [34, 92]
-        ui.click(32, 23)
-        ui.click(32, 23)
+        ui.launch_files()
         # Files cascades from Tinypad by 128 pixels horizontally and 120 vertically.
         hardware['text'](art, 'usb-volume-listed', 476, 368, '2:', 'acbccd', '182532')
         ui.click(478, 374)
@@ -164,7 +220,7 @@ def check_late_media(art, bin_dir, disk):
     print('PASS: late USB disk mounts beside RAM/VirtIO and only its volume is retired')
 
 
-def check_aliases(art, bin_dir, *, multiple_luns=False, removable=False):
+def check_aliases(art, bin_dir, *, multiple_luns=False, removable=False, dual_hosts=False):
     art.mkdir(parents=True, exist_ok=True)
     probe = art / 'usbprobe.bin'
     fork = Path(os.environ.get('FASM2_DIR', str(REPO.parent / 'fasm2'))).resolve()
@@ -206,6 +262,11 @@ def check_aliases(art, bin_dir, *, multiple_luns=False, removable=False):
                    'scsi-hd,bus=botdrive.0,lun=0,drive=usbdata',
                    'scsi-hd,bus=botdrive.0,lun=1,drive=usbpeer',
                    'scsi-hd,bus=botdrive.0,lun=2,drive=usbro')
+    elif dual_hosts:
+        # Deliberately collide root port numbers and the first SuperSpeed
+        # slot on both controllers. A disconnect must not retire the peer.
+        devices = (*DEVICES, 'qemu-xhci,id=secondary',
+                   'usb-storage,id=peer,bus=secondary.0,port=3,drive=usbpeer')
     else:
         devices = (*DEVICES, 'usb-storage,id=peer,bus=xhci.0,port=4,drive=usbpeer')
     helpers = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
@@ -280,16 +341,27 @@ def check_aliases(art, bin_dir, *, multiple_luns=False, removable=False):
 
         if removable:
             change_medium(f'change reader {replacement} raw')
+        elif dual_hosts:
+            change_medium('device_add usb-storage,id=replacement,bus=secondary.0,port=4,drive=usbnew')
         else:
             change_medium('device_add usb-storage,id=replacement,bus=xhci.0,port=3,drive=usbnew')
         line('replacement-aliased', 'Bravo USB', query='cat /usbhd0/1/usbtest.txt')
+        if dual_hosts:
+            command('echo migrated > /usbhd0/1/moved.txt')
+            line('replacement-write', 'migrated', query='cat /usbhd0/1/moved.txt')
+            change_medium('device_del replacement')
+            command('clear')
+            line('secondary-peer-live', 'Charlie USB', query='cat /usbhd1/1/usbtest.txt')
         if removable:
             change_medium(f'change reader {disk} raw')
             line('direct-medium-change', 'Alpha USB', query='cat /usbhd0/1/usbtest.txt')
 
     assert volumes['Fat32'](disk.read_bytes()).read('/WRITE.TXT') == b'write-check\n\r'
     assert volumes['Fat32'](sibling.read_bytes()).read('/WRITE.TXT') == b'sibling-check\n\r'
-    if removable:
+    if dual_hosts:
+        assert volumes['Fat32'](replacement.read_bytes()).read('/MOVED.TXT') == b'migrated\n\r'
+        print('PASS: independent BOT writes, live peer handles and usbhd0 migration across xHCI hosts')
+    elif removable:
         print('PASS: empty USB reader slot, card insertion, ejection, replacement and live sibling handles')
     elif multiple_luns:
         assert 'WRITE.TXT' not in {entry.name for entry in volumes['Fat32'](readonly.read_bytes()).root()}
@@ -514,14 +586,18 @@ if __name__ == '__main__':
                         help='inject one invalid USB BOT status in an isolated kernel')
     parser.add_argument('--hub', action='store_true', help='exercise devices behind a USB hub')
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--dual-hosts', action='store_true', help='exercise disks on separate xHCI hosts')
     modes.add_argument('--aliases', action='store_true', help='verify USB disk paths across replacement')
     modes.add_argument('--luns', action='store_true', help='exercise multiple LUNs on a single BOT interface')
     modes.add_argument('--removable', action='store_true', help='change media inside a USB BOT reader')
     modes.add_argument('--large', action='store_true', help='exercise USB BOT at LBAs requiring 16-byte CDBs')
+    modes.add_argument('--superspeed', action='store_true', help='verify SuperSpeed port reset and endpoint bursts')
     options = parser.parse_args()
-    if options.aliases or options.luns or options.removable:
+    if options.aliases or options.luns or options.removable or options.dual_hosts:
         check_aliases(options.art_dir.resolve(), options.bin_dir.resolve(),
-                      multiple_luns=options.luns, removable=options.removable)
+                      multiple_luns=options.luns, removable=options.removable, dual_hosts=options.dual_hosts)
+    elif options.superspeed:
+        check_superspeed(options.art_dir.resolve(), options.bin_dir.resolve())
     elif options.large:
         check_large(options.art_dir.resolve(), options.bin_dir.resolve())
     else:

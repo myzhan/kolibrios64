@@ -1,5 +1,7 @@
 """QEMU menu and pixel helpers for the classic desktop demo checks."""
 from configparser import ConfigParser
+import gzip
+import os
 from pathlib import Path
 import runpy
 import time
@@ -65,6 +67,21 @@ class Desktop:
             self.cursor[1] += dy
             time.sleep(.05)
 
+    def drag(self, start, end):
+        self.move(*start)
+        runtime['monitor'](self.art, 'mouse_button 1')
+        try:
+            time.sleep(.15)
+            self.move(*end)
+            time.sleep(.15)
+        finally:
+            runtime['monitor'](self.art, 'mouse_button 0')
+        time.sleep(.15)
+
+    def launch_files(self):
+        for x, y in runtime['FILES_CLICKS']:
+            self.click(x, y)
+
     def click(self, x, y):
         self.move(x, y)
         for state in (1, 0):
@@ -86,6 +103,12 @@ class Desktop:
             except (OSError, ValueError):
                 pass
             time.sleep(interval)
+        failure_dir = os.environ.get('K64_TEST_FAILURE_DIR')
+        screen = self.art / 'demo.ppm'
+        if failure_dir and screen.is_file():
+            evidence = Path(failure_dir)
+            evidence.mkdir(parents=True, exist_ok=True)
+            (evidence / 'screen.ppm.gz').write_bytes(gzip.compress(screen.read_bytes()))
         raise ValueError('timed out waiting for ' + label)
 
     def menu(self, page, row):

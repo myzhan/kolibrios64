@@ -11,6 +11,7 @@ tab_new:
         xor     eax, eax
         mov     ecx, DOC_BYTES / 8
         rep     stosq
+        mov     byte [doc_codec], CLIP_CP866
         call    tab_show_active
         clc
         ret

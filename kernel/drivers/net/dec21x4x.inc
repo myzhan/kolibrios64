@@ -2,11 +2,18 @@
 ; These controllers use 32-bit DMA descriptors even in long mode.
 TULIP_RX_COUNT = 8
 TULIP_RX_BYTES = 2048
+TULIP_TX_COUNT = 4               ; dec21x4x.asm TX_RING_SIZE
 TULIP_TX_BUFFER = net_tx_ring + 256
+if TULIP_TX_COUNT * 16 > 256 | 256 + TULIP_TX_COUNT * NET_FRAME_CAP > NET_Q_PAGES * 4096
+        err 'Tulip transmit buffers overlap or exceed the Ethernet DMA area'
+end if
 TULIP_SROM_READ = (1 shl 11) or (1 shl 14)
 TULIP_MODE = 0x022e0000             ; MII, store-and-forward, half duplex
 TULIP_21040_TP = 0x00420000
 TULIP_21041_TP = 0x80020000
+TULIP_MII_CSR9 = 0
+TULIP_MII_COMET = 1
+TULIP_MII_PNIC = 2
 
 macro tulip_read csr
         nic_port csr * 8
@@ -21,6 +28,39 @@ macro tulip_write csr, value
         mov     eax, value
         out     dx, eax
 end macro
+
+; dec21x4x.asm chiplist CSR7 for DC21x4x / MX9871x. Use this subset
+; on clones too: PNIC link pass/fail bits belong to its NWay state machine.
+TULIP_IRQ_EVENTS = 0x0001ebef
+TULIP_IRQ_CAUSES = TULIP_IRQ_EVENTS and 0x7fff
+tulip_irq_masked:
+        tulip_read 7
+        test    eax,0x1ffff
+        ret
+
+tulip_irq_enable:
+        tulip_write 7,TULIP_IRQ_EVENTS
+        tulip_read 7
+        and     eax,0x1ffff
+        cmp     eax,TULIP_IRQ_EVENTS
+        ret
+
+tulip_irq_disable:
+        tulip_write 7,0
+        ret
+
+tulip_irq_ack:
+        ; Sample once. W1C only observed causes and summary bits before
+        ; draining DMA, so later completions remain asserted.
+        tulip_read 5
+        cmp     eax,-1
+        je      .out
+        and     eax,TULIP_IRQ_EVENTS
+        test    eax,TULIP_IRQ_CAUSES
+        jz      .out
+        tulip_write 5,eax
+.out:
+        ret
 
 tulip_init:
         app_enter
@@ -37,6 +77,10 @@ tulip_init:
         mov     edx, eax
         call    pci_cfg_write
 .awake:
+        cmp     r14d,NET_CARD_AN985
+        jne     .stop
+        call    tulip_an985_mac         ; firmware or EEPROM loaded the address
+.stop:
         tulip_write 7, 0
         tulip_write 6, 0
         tulip_write 0, 1
@@ -57,6 +101,8 @@ tulip_init:
         mov     byte [tulip_link_invert],0
         mov     byte [tulip_phy],0xff
         mov     byte [tulip_mdio_shifted],0
+        mov     byte [tulip_mii_bus],TULIP_MII_CSR9
+        mov     byte [tulip_mx_mode],0
         mov     word [tulip_gep_mask],0
         mov     word [tulip_gep_invert],0
         mov     qword [tulip_media_due],0
@@ -66,6 +112,18 @@ tulip_init:
         xor     eax,eax
         mov     ecx,7
         rep stosq
+        cmp     r14d,NET_CARD_AN985
+        jne     .check_pnic
+        mov     byte [tulip_mii_bus],TULIP_MII_COMET
+        jmp     .check_mac
+.check_pnic:
+        cmp     r14d,NET_CARD_PNIC
+        jne     .check_rom
+        mov     byte [tulip_mii_bus],TULIP_MII_PNIC
+        call    tulip_pnic_mac
+        jc      .fail
+        jmp     .check_mac
+.check_rom:
         cmp     r14d,NET_CARD_DEC21040
         je      .prom
         cmp     r14d,NET_CARD_DEC21041
@@ -91,19 +149,58 @@ tulip_init:
         or      eax,ecx
         jz      .fail
         cmp     r14d,NET_CARD_DEC21140
-        je      .media21140
+        je      .media_no_subsystem
+        cmp     r14d,NET_CARD_AX88140
+        je      .media_no_subsystem
+        cmp     r14d,NET_CARD_AN985
+        je      .media_no_subsystem
+        cmp     r14d,NET_CARD_PNIC
+        je      .media_no_subsystem
+        cmp     r14d,NET_CARD_MX98713
+        je      .macronix
+        cmp     r14d,NET_CARD_MX98715
+        je      .macronix
         cmp     r14d,NET_CARD_TULIP
         jne     .dma
         lea     ecx,[r12+0x2c]
         call    pci_cfg_read
         mov     ecx,eax               ; subsystem vendor and device ID
         jmp     .media
-.media21140:
+.macronix:
+        call    tulip_mx_setup
+.media_no_subsystem:
         xor     ecx,ecx
 .media:
         call    tulip_configure_media
         test    eax,eax
         jz      .fail
+        cmp     byte [tulip_mx_mode],TULIP_MX_EXTERNAL
+        jne     .media_family
+        cmp     byte [tulip_phy],0xff
+        je      .media_mode
+        or      eax,TULIP_MX_PCS or TULIP_MX_SCRAMBLER
+        jmp     .media_mode
+.media_family:
+        cmp     r14d,NET_CARD_AX88140
+        je      .asix_mode
+        cmp     r14d,NET_CARD_AN985
+        je      .comet_mode
+        cmp     r14d,NET_CARD_PNIC
+        jne     .media_mode
+        cmp     byte [tulip_phy],0xff
+        je      .media_mode
+        tulip_write 15,1              ; PNIC external MII
+        mov     eax,0x814c0000
+        jmp     .media_mode
+.comet_mode:
+        mov     eax,0x00040000         ; COMET integrated PHY mode
+        jmp     .media_mode
+.asix_mode:
+        mov     eax,0x100              ; AX88140 hash-only address filter
+        cmp     byte [tulip_phy],0xff
+        je      .media_mode
+        or      eax,0x00040000
+.media_mode:
         mov     r15d,eax
 .dma:
         call    net_dma_base
@@ -113,6 +210,14 @@ tulip_init:
         shr     rax, 32
         jnz     .fail
         mov     ebp, edx
+        cmp     r14d,NET_CARD_PNIC
+        jne     .rx_ring
+        xor     eax,eax
+        mov     [pnic_rx_parts],al
+        lea     rdi,[net_rx_frames]
+        mov     ecx,TULIP_RX_COUNT * TULIP_RX_BYTES / 4
+        rep stosd
+.rx_ring:
         lea     eax, [rbp + net_rx_frames - net_rx_ring]
         lea     rdi, [net_rx_ring]
         mov     ecx, TULIP_RX_COUNT
@@ -127,8 +232,23 @@ tulip_init:
         or      dword [rdi - 12], 1 shl 25 ; end of receive ring
         lea     ebx, [rbp + net_tx_ring - net_rx_ring]
         lea     eax, [rbp + TULIP_TX_BUFFER - net_rx_ring]
-        mov     [net_tx_ring + 8], eax
-        mov     dword [net_tx_ring + 12], 0
+        lea     rdi,[net_tx_ring]
+        mov     ecx,TULIP_TX_COUNT
+.tx:
+        mov     qword [rdi],0
+        mov     [rdi+8],rax
+        add     eax,NET_FRAME_CAP
+        add     rdi,16
+        loop    .tx
+        or      dword [rdi-12],1 shl 25
+        mov     dword [tulip_rx_slot],0
+        mov     dword [tulip_tx_slot],0
+        mov     dword [tulip_tx_last],0
+        mov     byte [net_tx_busy],0
+        cmp     r14d,NET_CARD_AX88140
+        je      .direct_filter
+        cmp     r14d,NET_CARD_AN985
+        je      .direct_filter
         ; Sixteen perfect-filter entries, each MAC word stored twice.
         lea     rdi, [TULIP_TX_BUFFER]
         mov     ecx, 15
@@ -142,6 +262,10 @@ tulip_init:
         stosd
         mov     dword [net_tx_ring + 4], (1 shl 27) or (1 shl 25) or 192
         mov     dword [net_tx_ring], 0x80000000
+        jmp     .rings_ready
+.direct_filter:
+        call    tulip_filter_direct
+.rings_ready:
         sfence
         tulip_write 0, 0x00004800     ; burst length 8, cache alignment 32 bytes
         tulip_write 7, 0
@@ -151,11 +275,15 @@ tulip_init:
         lea     ecx,[r12+4]
         call    pci_cfg_read
         movzx   edx,ax
-        or      edx,4                 ; ring and setup frame now belong to this driver
+        or      edx,4                 ; ring descriptors are ready for bus mastering
         call    pci_cfg_write
         mov     r8d,r15d
         or      r8d,1 shl 13
         tulip_write 6,r8d
+        cmp     r14d,NET_CARD_AX88140
+        je      .start_rx
+        cmp     r14d,NET_CARD_AN985
+        je      .start_rx
         tulip_write 1, 1
         mov     ecx, 100000
 .filter_wait:
@@ -169,6 +297,11 @@ tulip_init:
         tulip_write 5, 0x1ffff
         or      r8d,2
         tulip_write 6,r8d
+        cmp     byte [tulip_mx_mode],TULIP_MX_INTERNAL
+        jne     .dec_nway
+        call    tulip_mx_trigger
+        jmp     .sample_carrier
+.dec_nway:
         cmp     byte [tulip_nway_phase],0
         je      .sample_carrier
         call    tulip_nway_trigger
@@ -195,9 +328,17 @@ tulip_filter_address:
         ret
 
 tulip_select_media:
+        cmp     byte [tulip_mx_mode],0
+        jne     .out
         cmp     r14d,NET_CARD_DEC21140
         je      .out                  ; configured from SROM before DMA setup
         cmp     r14d,NET_CARD_TULIP
+        je      .out
+        cmp     r14d,NET_CARD_AX88140
+        je      .out
+        cmp     r14d,NET_CARD_AN985
+        je      .out
+        cmp     r14d,NET_CARD_PNIC
         je      .out
         cmp     r15d,TULIP_MODE
         je      .out
@@ -217,6 +358,10 @@ tulip_select_media:
 tulip_carrier:
         cmp     byte [tulip_phy],0xff
         jne     tulip_mii_carrier
+        cmp     byte [tulip_mii_bus],TULIP_MII_PNIC
+        je      tulip_pnic_carrier
+        cmp     byte [tulip_mx_mode],TULIP_MX_INTERNAL
+        je      tulip_mx_carrier
         cmp     byte [tulip_nway_phase],0
         jne     tulip_nway_poll
 tulip_fixed_carrier:
@@ -275,6 +420,12 @@ tulip_srom_mac:
         mov     r13d,13
         cmp     r14d,NET_CARD_DEC21140
         je      .full_rom
+        cmp     r14d,NET_CARD_AX88140
+        je      .full_rom
+        cmp     r14d,NET_CARD_MX98713
+        je      .full_rom
+        cmp     r14d,NET_CARD_MX98715
+        je      .full_rom
         cmp     r14d,NET_CARD_TULIP
         jne     .read
 .full_rom:
@@ -301,6 +452,13 @@ tulip_srom_mac:
         mov     rax,[rsi]
         cmp     rax,[rsi+16]
         cmove   rdx,rsi                ; older EEPROM layout repeats the station address
+        cmp     r14d,NET_CARD_MX98713
+        je      .mx_address
+        cmp     r14d,NET_CARD_MX98715
+        jne     .address
+.mx_address:
+        call    tulip_mx_srom_address
+.address:
         mov     eax,[rdx]
         mov     [net_mac],eax
         mov     ax,[rdx+4]
@@ -349,30 +507,70 @@ tulip_srom_clock:
         in      eax, dx
         ret
 
+include 'tulip-direct.inc'
+include 'tulip-pnic.inc'
+include 'tulip-macronix.inc'
 include 'tulip-media.inc'
 
+; The setup descriptor above has TER set, so hardware returns to slot 0.
+; Data descriptors keep TER only on slot 3. Track cur_tx/last_tx as unsigned
+; counters so a full ring never aliases the empty state.
 tulip_send:
         app_enter
-        mov     eax, ecx
-        lea     rsi, [net_tx_frame]
-        lea     rdi, [TULIP_TX_BUFFER]
+        mov     eax,[tulip_tx_slot]
+        sub     eax,[tulip_tx_last]
+        cmp     eax,TULIP_TX_COUNT
+        jae     .busy
+        mov     eax,[tulip_tx_slot]
+        and     eax,TULIP_TX_COUNT-1
+        mov     edx,eax
+        shl     edx,4
+        lea     rdx,[net_tx_ring+rdx]
+        test    byte [rdx+3],0x80
+        jnz     .busy
+        imul    edi,eax,NET_FRAME_CAP
+        lea     rdi,[TULIP_TX_BUFFER+rdi]
+        lea     rsi,[net_tx_frame]
+        mov     ebx,ecx
         rep movsb
-        or      eax, (1 shl 30) or (1 shl 29) or (1 shl 25) ; last, first, end of ring
-        mov     [net_tx_ring + 4], eax
+        or      ebx,(1 shl 31) or (1 shl 30) or (1 shl 29) ; IC, LS, FS
+        cmp     eax,TULIP_TX_COUNT-1
+        jne     .submit
+        or      ebx,1 shl 25
+.submit:
+        mov     [rdx+4],ebx
         sfence
-        mov     dword [net_tx_ring], 0x80000000
+        mov     dword [rdx],0x80000000
         sfence
-        tulip_write 1, 1
-        mov     byte [net_tx_busy], 1
+        inc     dword [tulip_tx_slot]
         inc     qword [net_tx_packets]
+        tulip_write 1, 1
+        app_leave
+        jmp     tulip_tx_status
+.busy:
+        mov     byte [net_tx_busy],1
         app_leave
         ret
 
 tulip_reap:
-        test    byte [net_tx_ring + 3], 0x80
-        jnz     .out
-        mov     byte [net_tx_busy], 0
-.out:
+        mov     eax,[tulip_tx_last]
+.next:
+        cmp     eax,[tulip_tx_slot]
+        je      .done
+        mov     edx,eax
+        and     edx,TULIP_TX_COUNT-1
+        shl     edx,4
+        test    byte [net_tx_ring+rdx+3],0x80
+        jnz     .done
+        inc     eax
+        jmp     .next
+.done:
+        mov     [tulip_tx_last],eax
+tulip_tx_status:
+        mov     eax,[tulip_tx_slot]
+        sub     eax,[tulip_tx_last]
+        cmp     eax,TULIP_TX_COUNT
+        setae   byte [net_tx_busy]
         ret
 
 tulip_pump:
@@ -392,7 +590,11 @@ tulip_pump:
         mov     ecx, eax
         and     eax, 0x8300            ; error summary, first and last flags
         cmp     eax, 0x0300
-        jne     .release
+        jne     .fragment
+        cmp     byte [tulip_mii_bus],TULIP_MII_PNIC
+        jne     .length
+        mov     byte [pnic_rx_parts],0
+.length:
         shr     ecx, 16
         and     ecx, 0x3fff
         sub     ecx, 4                 ; remove FCS
@@ -404,7 +606,23 @@ tulip_pump:
         lea     rsi, [net_rx_frames + rax]
         inc     qword [net_rx_packets]
         call    net_receive
+        jmp     .release
+.fragment:
+        cmp     byte [tulip_mii_bus],TULIP_MII_PNIC
+        jne     .release
+        imul    eax,r12d,TULIP_RX_BYTES
+        lea     rsi,[net_rx_frames+rax]
+        call    tulip_pnic_rx_fragment
 .release:
+        cmp     byte [tulip_mii_bus],TULIP_MII_PNIC
+        jne     .return_rx
+        imul    eax,r12d,TULIP_RX_BYTES
+        lea     rdi,[net_rx_frames+rax]
+        xor     eax,eax
+        mov     ecx,PNIC_RX_CHUNK / 4
+        rep stosd
+        sfence
+.return_rx:
         mov     dword [r13], 0x80000000
         inc     r12d
         and     r12d, TULIP_RX_COUNT - 1
@@ -415,7 +633,12 @@ tulip_pump:
         cmp     ebx, TULIP_RX_COUNT
         je      .done
         sfence
-        tulip_write 5, 0x1ffff
+        cmp     dword [pci_intx_index],0
+        jne     .resume
+        cmp     dword [pci_msi_function],0
+        jne     .resume
+        call    tulip_irq_ack
+.resume:
         tulip_write 2, 1
 .done:
         app_leave

@@ -2,6 +2,9 @@
 ; Return RSI/ECX = trimmed value, CF clear on a match. Input may contain a
 ; UTF-8 BOM, blank lines, semicolon/hash comments, CRLF, LF or CR line ends.
 ; On a miss R8 is the insertion point in an existing section, or zero.
+; For ordered enumeration, set RDX=0. On success R10/R11 holds the
+; trimmed key span, RSI/ECX the value, and RDX the next line. Continue
+; at that line with RSI=RDX=0 to stop at the next section.
 ini_value:
         push    rbx
         push    rbp
@@ -15,6 +18,11 @@ ini_value:
         mov     r15, rdx
         xor     ebp, ebp
         xor     r11d, r11d
+        test    r14, r14
+        jnz     .start
+        inc     ebp
+        jmp     .line
+.start:
         cmp     ecx, 3
         jb      .line
         cmp     word [r12], 0xbbef
@@ -66,10 +74,22 @@ ini_value:
 .key:
         mov     r9, r10
         call    .strip
+        test    r15, r15
+        jz      .pair
         mov     rdi, r15
         call    .matches
         jne     .line
         lea     r8, [r10+1]
+        jmp     .value
+.pair:
+        mov     r11, r9
+        sub     r11, r8
+        jz      .line
+        mov     rax, r8
+        lea     r8, [r10+1]
+        mov     r10, rax
+        mov     rdx, r12
+.value:
         mov     r9, rbx
         call    .strip
         mov     rsi, r8
@@ -78,6 +98,8 @@ ini_value:
         clc
         jmp     .return
 .section:
+        test    r14, r14
+        jz      .missing
         test    ebp, ebp
         cmovnz  r11, r8
         xor     ebp, ebp

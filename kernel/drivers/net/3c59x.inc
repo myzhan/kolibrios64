@@ -10,6 +10,8 @@ XL_SELECT        = 1 shl 11
 XL_RX_ENABLE     = 4 shl 11
 XL_RX_RESET      = (5 shl 11) or 4  ; preserve the PHY
 XL_UP_UNSTALL    = (6 shl 11) or 1
+XL_DOWN_STALL    = (6 shl 11) or 2
+XL_DOWN_UNSTALL  = (6 shl 11) or 3
 XL_TX_ENABLE     = 9 shl 11
 XL_TX_RESET      = 11 shl 11
 XL_ACK           = 13 shl 11
@@ -24,7 +26,15 @@ XL_CMD_BUSY    = 0x1000
 XL_RX_DONE     = 0x8000
 XL_RX_ERROR    = 0x4000
 XL_LAST_FRAG   = 0x80000000
-XL_TX_BUFFER   = net_tx_ring + 256
+; drivers/ethernet/3c59x.asm NUM_RX_DESC and NUM_TX_DESC. The upload
+; buffer occupies the first half of each page, download uses the upper half.
+XL_RX_COUNT    = 32
+XL_TX_COUNT    = 16
+XL_TX_OFFSET   = MM_PAGE_SIZE/2
+XL_TX_TIMEOUT  = 2*IRQ_TICK_HZ
+if XL_TX_COUNT > XL_RX_COUNT | XL_RX_COUNT*16 > NET_Q_PAGES*4096 | NET_FRAME_CAP > XL_TX_OFFSET
+        err '3Com descriptors or payload exceed the DMA area'
+end if
 XL_EE8         = 1
 XL_NWAY        = 2
 XL_BOOMERANG   = 4
@@ -143,24 +153,41 @@ xl_init:
         test    eax,eax
         jz      .fail
 .dma:
+        xor     r15d,r15d
         test    word [xl_flags],XL_VORTEX
         jnz     .configure
         call    net_dma_base
         test    eax,eax
         jnz     .fail
-        lea     rax,[rdx+net_rx_frames-net_rx_ring+NET_RX_COUNT*NET_FRAME_CAP-1]
+        lea     rax,[rdx+net_tx_ring-net_rx_ring+XL_TX_COUNT*16-1]
         shr     rax,32
         jnz     .fail
         mov     [xl_dma],edx
+.allocate:
+        call    pmm_alloc_page
+        test    eax,eax
+        jnz     .free
+        mov     [xl_pages+r15*4],edx
+        inc     r15d
+        cmp     r15d,XL_RX_COUNT
+        jb      .allocate
 .configure:
         mov     byte [xl_dead],0
         mov     byte [net_carrier_down],1
         call    xl_configure
         test    eax,eax
-        jz      .fail
+        jz      .free
         call    xl_media
         mov     eax,1
         jmp     .out
+.free:
+        test    r15d,r15d
+        jz      .fail
+        dec     r15d
+        xor     ecx,ecx
+        xchg    ecx,[xl_pages+r15*4]
+        call    pmm_free_page
+        jmp     .free
 .fail:
         call    xl_cardbus_unmap
         xor     eax,eax
@@ -286,20 +313,25 @@ xl_configure:
         jnz     .fifo
         mov     ebp,[xl_dma]
         lea     rdi,[net_rx_ring]
-        lea     eax,[rbp+net_rx_frames-net_rx_ring]
         lea     edx,[rbp+16]
-        mov     ecx,NET_RX_COUNT
+        xor     ecx,ecx
 .ring:
+        mov     eax,[xl_pages+rcx*4]
         mov     [rdi],edx
         mov     dword [rdi+4],0
         mov     [rdi+8],eax
         mov     dword [rdi+12],XL_LAST_FRAG or NET_FRAME_CAP
-        add     eax,NET_FRAME_CAP
         add     edx,16
         add     rdi,16
-        loop    .ring
+        inc     ecx
+        cmp     ecx,XL_RX_COUNT
+        jb      .ring
         mov     [rdi-16],ebp
         mov     dword [xl_rx_slot],0
+        mov     dword [xl_tx_slot],0
+        mov     dword [xl_tx_last],0
+        mov     dword [xl_tx_pending],0
+        mov     byte [xl_tx_fault],0
         xor     eax,eax
         xl_write eax, XL_DOWN_LIST
         test    byte [xl_flags],XL_BOOMERANG
@@ -438,13 +470,44 @@ xl_find_phy:
         cmp     eax,0xffff
         je      .next
         test    eax,eax
-        jnz     .out
+        jnz     .found
 .next:
         inc     ebx
         and     ebx,31
         dec     esi
         jnz     .scan
         mov     byte [xl_phy],-1
+        jmp     .out
+.found:
+        ; drivers/ethernet/3c59x.asm try_phy: advertise 10/100 and restart
+        ; incomplete auto-negotiation once on discovery. Preserve a working
+        ; link and leave forced speed, loopback and resetting PHYs alone.
+        mov     esi,eax
+        and     eax,0x2d               ; complete, AN capable, link, extended
+        cmp     eax,9
+        jne     .out
+        shr     esi,6
+        and     esi,0x01e0             ; BMSR 11..14 -> ANAR 5..8
+        jz      .out
+        xor     eax,eax
+        call    xl_mdio_read
+        mov     ebx,eax
+        and     eax,0xd000
+        cmp     eax,0x1000
+        jne     .out
+        mov     al,4
+        call    xl_mdio_read
+        cmp     eax,0xffff
+        je      .out
+        mov     ecx,eax
+        or      ecx,esi                ; keep pause and selector fields
+        mov     al,4
+        call    xl_mdio_write
+        mov     ecx,ebx
+        and     ecx,not 0x0c00         ; leave isolation and power-down
+        or      ecx,0x1200
+        xor     eax,eax
+        call    xl_mdio_write          ; xl_media polls completion asynchronously
 .out:
         app_leave
         ret
@@ -456,35 +519,11 @@ xl_mdio_read:
         shl     eax,5
         or      r8d,eax
         or      r8d,0x5800
-        xl_command XL_SELECT or 4
-        mov     ecx,32
-        test    byte [xl_flags],XL_EXTRA_SYNC
-        jz      .sync
-        add     ecx,32
-.sync:
-        mov     ax,6
-        xl_write ax, 8
-        xl_read ax, 8                 ; bus read provides MDIO clock spacing
-        mov     ax,7
-        xl_write ax, 8
-        xl_read ax, 8
-        dec     ecx
-        jnz     .sync
-        mov     ecx,15
-.header:
-        xor     eax,eax
-        test    r8d,0x4000
-        setnz   al
-        lea     eax,[rax*2+4]
-        mov     r9d,eax
-        xl_write ax, 8
-        xl_read ax, 8
-        lea     eax,[r9+1]
-        xl_write ax, 8
-        xl_read ax, 8
-        shl     r8d,1
-        dec     ecx
-        jnz     .header
+        shl     r8d,17
+        mov     r10d,15
+        sub     rsp,40
+        call    xl_mdio_send
+        add     rsp,40
         xor     r8d,r8d
         mov     ecx,19
 .data:
@@ -506,6 +545,59 @@ xl_mdio_read:
         shr     r8d,1
         movzx   eax,r8w
 .out:
+        ret
+
+; AL = Clause 22 register, CX = value. Drive start 01, opcode 01,
+; PHY and register, turnaround 10, then all 16 data bits including bit 0.
+xl_mdio_write:
+        movzx   r8d,al
+        shl     r8d,18
+        movzx   eax,byte [xl_phy]
+        shl     eax,23
+        or      r8d,eax
+        or      r8d,0x50020000
+        movzx   ecx,cx
+        or      r8d,ecx
+        mov     r10d,32
+        sub     rsp,40
+        call    xl_mdio_send
+        xor     eax,eax
+        xl_write ax, 8                 ; release MDIO
+        add     rsp,40
+        ret
+
+; R8D = left-aligned command, R10D = bit count. Preserve the extended
+; preamble required by early XL adapters for writes as well as reads.
+xl_mdio_send:
+        xl_command XL_SELECT or 4
+        mov     ecx,32
+        test    byte [xl_flags],XL_EXTRA_SYNC
+        jz      .sync
+        add     ecx,32
+.sync:
+        mov     ax,6
+        xl_write ax, 8
+        xl_read ax, 8                 ; bus read provides MDIO clock spacing
+        mov     ax,7
+        xl_write ax, 8
+        xl_read ax, 8
+        dec     ecx
+        jnz     .sync
+        mov     ecx,r10d
+.header:
+        xor     eax,eax
+        test    r8d,0x80000000
+        setnz   al
+        lea     eax,[rax*2+4]
+        mov     r9d,eax
+        xl_write ax, 8
+        xl_read ax, 8
+        lea     eax,[r9+1]
+        xl_write ax, 8
+        xl_read ax, 8
+        shl     r8d,1
+        dec     ecx
+        jnz     .header
         ret
 
 ; EAX nonzero enables full duplex, leaving the remaining MAC bits intact.
@@ -577,47 +669,119 @@ xl_send:
         jne     .out
         test    word [xl_flags],XL_VORTEX
         jnz     vortex_send
+        cmp     byte [net_tx_busy],0
+        jne     .out
         app_enter
-        mov     ebx,ecx
+        mov     ebx,[xl_tx_slot]
+        mov     edi,[xl_pages+rbx*4]
+        add     edi,XL_TX_OFFSET
+        mov     r8d,ebx
+        shl     r8d,4
+        lea     r9,[net_tx_ring+r8]
+        add     r8d,[xl_dma]
+        add     r8d,net_tx_ring-net_rx_ring
+        mov     dword [r9],0          ; DPD chain ends at a null next pointer
+        mov     eax,ecx
+        or      eax,0x80000000
+        mov     [r9+4],eax
+        mov     [r9+8],edi
+        mov     eax,ecx
+        or      eax,XL_LAST_FRAG
+        mov     [r9+12],eax
         lea     rsi,[net_tx_frame]
-        lea     rdi,[XL_TX_BUFFER]
         cld
         rep     movsb
-        mov     dword [net_tx_ring],0
-        mov     eax,ebx
-        or      eax,0x80000000         ; signal once the frame enters the TX FIFO
-        mov     [net_tx_ring+4],eax
-        mov     eax,[xl_dma]
-        add     eax,XL_TX_BUFFER-net_rx_ring
-        mov     [net_tx_ring+8],eax
-        or      ebx,XL_LAST_FRAG
-        mov     [net_tx_ring+12],ebx
-        mov     rax,[irq_tick_count]
-        add     rax,2*IRQ_TICK_HZ
-        mov     [xl_tx_due],rax
-        mov     byte [net_tx_busy],1
         sfence
-        mov     eax,[xl_dma]
-        add     eax,net_tx_ring-net_rx_ring
+        cmp     dword [xl_tx_pending],0
+        je      .first
+        ; boomerang_transmit: stall before updating the previous tail.
+        ; If it drained while stalling, the adapter needs a new list pointer.
+        xl_command XL_DOWN_STALL
+        mov     ecx,6000
+.wait:
+        xl_read ax, XL_CMD
+        test    ax,XL_CMD_BUSY
+        jz      .link
+        pause
+        loop    .wait
+        mov     byte [xl_tx_fault],1
+        mov     byte [net_tx_busy],1
+        jmp     .leave
+.link:
+        dec     ebx
+        and     ebx,XL_TX_COUNT-1
+        shl     ebx,4
+        mov     [net_tx_ring+rbx],r8d
+        sfence
+        xl_read eax, XL_DOWN_LIST
+        test    eax,eax
+        jnz     .unstall
+        mov     eax,r8d
         xl_write eax, XL_DOWN_LIST
+.unstall:
+        xl_command XL_DOWN_UNSTALL
+        jmp     .posted
+.first:
+        mov     eax,r8d
+        xl_write eax, XL_DOWN_LIST
+.posted:
+        nic_tx_submit xl_tx_slot, xl_tx_pending, XL_TX_COUNT, xl_tx_due, XL_TX_TIMEOUT
+.leave:
         app_leave
 .out:
         ret
 
 xl_reap:
+        test    word [xl_flags],XL_VORTEX
+        jz      .dma
         cmp     byte [net_tx_busy],0
         je      .out
         xl_read al, XL_TX_STATUS
         test    al,0x3c
-        jnz     .out                  ; let the pump reset an errored engine
-        test    word [xl_flags],XL_VORTEX
-        jnz     vortex_reap
-        xl_read eax, XL_DOWN_LIST
-        test    eax,eax
         jnz     .out
-        inc     qword [net_tx_packets]
+        jmp     vortex_reap
+.dma:
+        cmp     dword [xl_tx_pending],0
+        je      .out
+        cmp     byte [xl_tx_fault],0
+        jne     .out
+        xl_read al, XL_TX_STATUS
+        test    al,0x3c
+        jnz     .out
+        ; DnListPtr identifies the descriptor still owned by the adapter.
+        ; Zero means the whole chain reached the FIFO.
+        xl_read eax, XL_DOWN_LIST
+        mov     ecx,[xl_tx_pending]
+        test    eax,eax
+        jz      .complete
+        sub     eax,[xl_dma]
+        sub     eax,net_tx_ring-net_rx_ring
+        cmp     eax,XL_TX_COUNT*16
+        jae     .invalid
+        test    al,15
+        jnz     .invalid
+        shr     eax,4
+        sub     eax,[xl_tx_last]
+        and     eax,XL_TX_COUNT-1
+        jz      .out
+        cmp     eax,ecx
+        jae     .invalid
+        mov     ecx,eax
+.complete:
+        lfence
+        add     qword [net_tx_packets],rcx
+        add     [xl_tx_last],ecx
+        and     dword [xl_tx_last],XL_TX_COUNT-1
+        sub     [xl_tx_pending],ecx
         mov     byte [net_tx_busy],0
+        mov     rax,[irq_tick_count]
+        add     rax,XL_TX_TIMEOUT
+        mov     [xl_tx_due],rax
 .out:
+        ret
+.invalid:
+        mov     byte [xl_tx_fault],1
+        mov     byte [net_tx_busy],1
         ret
 
 xl_pump:
@@ -654,7 +818,15 @@ xl_pump:
 .reap:
         call    xl_reap
         mov     rax,[irq_tick_count]
+        test    word [xl_flags],XL_VORTEX
+        jnz     .fifo_deadline
+        cmp     byte [xl_tx_fault],0
+        jne     .recover
+        cmp     dword [xl_tx_pending],0
+        jmp     .deadline
+.fifo_deadline:
         cmp     byte [net_tx_busy],0
+.deadline:
         je      .media
         cmp     rax,[xl_tx_due]
         jae     .recover
@@ -670,7 +842,7 @@ xl_pump:
         jz      .receive
         call    xl_cardbus_ack
 .receive:
-        mov     ebx,NET_RX_COUNT
+        mov     ebx,XL_RX_COUNT
 .next:
         mov     r12d,[xl_rx_slot]
         mov     eax,r12d
@@ -687,20 +859,19 @@ xl_pump:
         jb      .release
         cmp     ecx,NET_FRAME_CAP
         ja      .release
-        imul    eax,r12d,NET_FRAME_CAP
-        lea     rsi,[net_rx_frames+rax]
+        mov     esi,[xl_pages+r12*4]
         inc     qword [net_rx_packets]
         call    net_receive
 .release:
         sfence
         mov     dword [r13+4],0
         inc     r12d
-        and     r12d,NET_RX_COUNT-1
+        and     r12d,XL_RX_COUNT-1
         mov     [xl_rx_slot],r12d
         dec     ebx
         jnz     .next
 .unstall:
-        cmp     ebx,NET_RX_COUNT
+        cmp     ebx,XL_RX_COUNT
         je      .out
         sfence
         xl_command XL_UP_UNSTALL

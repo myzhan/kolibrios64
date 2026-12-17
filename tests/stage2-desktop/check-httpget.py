@@ -111,6 +111,9 @@ def check(art, disk):
                     status('Save as (Enter to download)')
                 if save_as:
                     type_text(save_as)
+                if resource == '/chunk.bin':
+                    for key in ('ctrl-a','ctrl-c','delete','ctrl-v'):
+                        d.key(key)
                 d.key('ret')
                 status('HTTP error!' if expected is None else 'Download completed')
                 result_path = save_as or resource.split('?')[0]

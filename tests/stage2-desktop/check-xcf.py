@@ -132,8 +132,10 @@ def check(bin_dir):
         disk = case / 'disk.img'
         prepare(disk)
         art = case / 'qemu'
+        # Leave RAM for the decoder heap alongside the RAM disk and the 2x scanout.
         with hardware['machine'](art, bin_dir, disk, serial=f'file:{art / "serial.log"}',
-                                 vga='none', devices=('virtio-vga,xres=2048,yres=1536',)):
+                                 memory=256, vga='none',
+                                 devices=('virtio-vga,xres=2048,yres=1536',)):
             ui = desktop['Desktop'](art)
             points = ((425,305), (575,305), (425,452), (575,452))
             origins = ((0,0), (128,120))  # desktop and generic launch paths

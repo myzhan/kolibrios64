@@ -1,0 +1,2 @@
+# The bundled dictionary reader relies on the original byte offsets and CRLF.
+*.dict binary

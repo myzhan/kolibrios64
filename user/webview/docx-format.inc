@@ -61,6 +61,24 @@ docx_apply_alignment:
         ret
 
 docx_apply_run_property:
+        mov     rax,'vertalig'
+        cmp     [r8],rax
+        jne     .flags
+        cmp     word [r8+8],'n'
+        jne     .done
+        lea     rsi,[docx_val]
+        call    docx_attribute
+        jc      .done
+        lea     rdi,[docx_super]
+        call    style_word_equals
+        mov     eax,STYLE_SUPER
+        je      script_style
+        lea     rdi,[docx_sub]
+        call    style_word_equals
+        mov     eax,STYLE_SUB
+        je      script_style
+        ret
+.flags:
         mov     edx,STYLE_BOLD
         cmp     word [r8],'b'
         je      .toggle
@@ -140,6 +158,8 @@ docx_attribute:
         pop     rax
         ret
 
+docx_super db 'superscript',0
+docx_sub db 'subscript',0
 docx_val db 'val',0
 docx_start db 'start',0
 docx_end db 'end',0

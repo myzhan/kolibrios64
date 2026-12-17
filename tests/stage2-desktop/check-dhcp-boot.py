@@ -6,6 +6,8 @@ import runpy
 import struct
 import tempfile
 
+from fixture_manifest import fixture_manifest
+
 HERE = Path(__file__).resolve().parent
 network = runpy.run_path(str(HERE / 'check-network.py'))
 dhcp = runpy.run_path(str(HERE / 'dhcp-peer.py'))
@@ -132,7 +134,7 @@ def boot_test(art, bin_dir):
     disk = art / 'startup.img'
     source = art / 'network.ini'
     source.write_bytes(INITIAL)
-    manifest = builder['load_manifest'](root / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, root / 'user/desktop-manifest.json')
     manifest[SETTINGS] = str(source)
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 

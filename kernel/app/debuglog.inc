@@ -4,6 +4,8 @@ app_h_debuglog:
         cld
         mov     r12, rcx
         mov     r15, [r12 + CPU_FRAME_RSI]
+        cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_DEBUG_BYTE
+        je      .byte_op
         cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_DEBUG_WRITE
         je      .write
         mov     r13, [debug_log_sequence]
@@ -26,10 +28,10 @@ app_h_debuglog:
         jnz     .error
         mov     rbx, r13
         sub     rbx, r14
-        and     ebx, DEBUG_LOG_RECORDS - 1
+        and     ebx, DEBUG_FIFO_RECORDS - 1
         lea     rdi, [debug_log_snapshot]
         lea     rsi, [debug_log_ring + rbx * 2]
-        mov     ecx, DEBUG_LOG_RECORDS
+        mov     ecx, DEBUG_FIFO_RECORDS
         sub     ecx, ebx
         cmp     ecx, r14d
         cmova   ecx, r14d
@@ -77,6 +79,44 @@ app_h_debuglog:
         jnz     .next_byte
         mov     eax, r14d
         jmp     .out
+; sys_msg_board in kernel/trunk/kernel.asm. Use the sequence as the
+; producer cursor so reads take constant time and do not move the log.
+.byte_op:
+        cmp     r15,DEBUG_BYTE_READ
+        je      .pop
+        cmp     r15,DEBUG_BYTE_WRITE
+        jne     .invalid
+        mov     al,[r12+CPU_FRAME_RDX]
+        debug_log_char al, DEBUG_APPLICATION
+        xor     eax,eax
+        jmp     .out
+.pop:
+        xor     eax,eax
+        xor     edx,edx
+        xor     r8d,r8d
+        mov     rcx,[debug_log_consumed]
+        mov     r9,[debug_log_sequence]
+        sub     r9,rcx
+        jz      .result
+        cmp     r9,DEBUG_FIFO_RECORDS
+        jbe     .available
+        sub     r9,DEBUG_FIFO_RECORDS
+        add     rcx,r9
+.available:
+        mov     r9d,ecx
+        and     r9d,DEBUG_FIFO_RECORDS-1
+        movzx   eax,byte [debug_log_ring+r9*2+1]
+        movzx   r8d,byte [debug_log_ring+r9*2]
+        inc     rcx
+        mov     [debug_log_consumed],rcx
+        inc     edx
+.result:
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     [r12+CPU_FRAME_R8],r8
+        jmp     .out
+.invalid:
+        mov     eax, APP_EINVAL
+        jmp     .error
 .overflow:
         mov     eax, FS_EOVERFLOW
 .error:

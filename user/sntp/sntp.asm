@@ -39,7 +39,8 @@ port            rd 1
 send_buffer     rq 1
 send_length     rd 1
 tries           rd 1
-deadline        rq 1
+sent_ticks      rq 1
+corrected       rq 1
 mode            db 1
 synchronize     db 1
 zone_seen       db 1
@@ -48,7 +49,7 @@ packed_date     rd 1
 packed_time     rd 1
 reference       rq 1
 message         rq 1
-result          rb 20
+result          rb 36
 rtc_line        rb 20
 end virtual
 
@@ -73,9 +74,6 @@ start:
         mov     [reference], rax
         bswap   eax
         mov     dword [ntp_query + 40], eax
-        rdtsc
-        or      eax, 1
-        mov     dword [ntp_query + 44], eax
         mov     byte [ntp_query], 0x23   ; version 4, client, no leap indicator
         lea     rax, [ntp_query]
         mov     [send_buffer], rax
@@ -83,21 +81,20 @@ start:
         mov     byte [mode], 1
         call    exchange
         jc      .net_error
-        ; Unfold the server's 32-bit NTP seconds to the era closest to the RTC.
-        mov     eax, dword [answer + 40]
-        bswap   eax
-        sub     eax, dword [reference]
-        cdqe
-        add     rax, [reference]
-        movsxd  rcx, [zone_seconds]
-        add     rax, rcx
+        ; Keep the raw server timestamp for display. Only the RTC is
+        ; adjusted for network delay and rounded to whole seconds.
+        mov     rax, [reference]
         call    timestamp_fields
         jc      .bad_date
         lea     rdi, [result]
         call    format_timestamp
+        call    append_zone
         lea     rax, [reply_ok]
         cmp     byte [synchronize], 0
         je      .show
+        mov     rax, [corrected]
+        call    timestamp_fields
+        jc      .bad_date
         xor     esi, esi
         xor     r10d, r10d
         cmp     byte [synchronize], SYNC_DATE
@@ -354,15 +351,22 @@ exchange:
         js      .fail
         mov     dword [tries], 3
 .send:
+        ; A delayed response from an earlier retry cannot supply the RTT
+        ; of the latest request. Give every attempt its own echo cookie.
+        cmp     byte [mode], 0
+        je      .send_udp
+        rdtsc
+        or      eax, 1
+        mov     dword [ntp_query + 44], eax
+.send_udp:
+        call    ticks
+        mov     [sent_ticks], rdx
         mov     edi, SYSTEM_NET_UDP_SEND
         mov     rsi, [send_buffer]
         mov     edx, [send_length]
         mov     r10d, [peer]
         mov     r8d, [port]
         call    system_call
-        call    ticks
-        add     rdx, 2 * EVENT_TICKS_PER_SECOND
-        mov     [deadline], rdx
 .poll:
         mov     edi, SYSTEM_NET_UDP_RECV
         lea     rsi, [answer]
@@ -403,13 +407,26 @@ exchange:
         cmp     eax, 14                 ; stratum 0 (kiss-o'-death) or above 15
         ja      .close_fail
         cmp     qword [answer + 40], 0
-        jne     .close_ok
+        je      .wait
+        call    ticks
+        sub     rdx, [sent_ticks]
+        lea     rdi, [answer]
+        mov     rsi, [reference]
+        call    ntp_sample
+        jc      .wait
+        movsxd  rcx, [zone_seconds]
+        add     rax, rcx
+        add     rdx, rcx
+        mov     [reference], rax
+        mov     [corrected], rdx
+        jmp     .close_ok
 .wait:
         xor     edi, edi
-        mov     esi, EVENT_TICKS_PER_SECOND / 20
+        mov     esi, 1
         mov     eax, SYS_WAIT_EVENT
         syscall
-        cmp     rdx, [deadline]
+        sub     rdx, [sent_ticks]
+        cmp     rdx, NTP_TIMEOUT
         jb      .poll
         dec     dword [tries]
         jnz     .send
@@ -605,6 +622,51 @@ pair:
         stosb
         ret
 
+; Original SNTP prints the server's GMT bias. Keep its zero and whole
+; hour forms, and preserve the sign for offsets between -01:00 and UTC.
+append_zone:
+        mov     eax, dword [answer + 44]
+        bswap   eax
+        imul    rax, 1000
+        shr     rax, 32
+        xor     edx, edx
+        mov     ecx, 100
+        div     ecx
+        mov     byte [rdi], '.'
+        inc     rdi
+        add     al, '0'
+        stosb
+        mov     eax, edx
+        call    pair
+        mov     dword [rdi], ' GMT'
+        add     rdi, 4
+        mov     eax, [zone_seconds]
+        test    eax, eax
+        jz      .done
+        mov     byte [rdi], '+'
+        jns     .hours
+        mov     byte [rdi], '-'
+        neg     eax
+.hours:
+        inc     rdi
+        xor     edx, edx
+        mov     ecx, 3600
+        div     ecx
+        mov     ebx, edx
+        call    pair
+        test    ebx, ebx
+        jz      .done
+        mov     al, ':'
+        stosb
+        mov     eax, ebx
+        xor     edx, edx
+        mov     ecx, 60
+        div     ecx
+        call    pair
+.done:
+        mov     byte [rdi], 0
+        ret
+
 write_line:
         xor     edx, edx
 .count:
@@ -645,6 +707,7 @@ network_failed db 'No usable reply from the SNTP server.', 0
 date_invalid db 'SNTP timestamp is outside the supported calendar range.', 0
 newline db 10
 
+include 'sample.inc'
 include '../common/parse-ipv4.inc'
 include '../common/dns-query.inc'
 include '../common/gregorian.inc'

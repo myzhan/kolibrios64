@@ -1,10 +1,11 @@
 ; AC97snd native app entry, Files picker and freestanding C primitives.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 WINDOW_CLIENT_WIDTH = 480
 WINDOW_CLIENT_HEIGHT = 360
@@ -14,11 +15,19 @@ include '../common/screen.inc'
 include '../common/system.inc'
 include '../common/decimal.inc'
 
+FILE_DIALOG_LONG = 1
+FILE_DIALOG_FILTERED = 1
+if defined LISTPLAY_APP
+dialog_filter db 'lap,m3u,m3u8',0
+else
+dialog_filter db 'mp3,mp2,wav,xm,m3u,m3u8',0
+end if
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
 dialog_pid  rq 1
-dialog_arg  rb 32
-dialog_path rb 128
+dialog_reader rq 1
+dialog_arg  rb 32 + 256
+dialog_path rb PROCESS_PATH_BYTES
 align 16
 ac97snd_bss = $
 end virtual
@@ -27,6 +36,11 @@ pixels = frame
 start:
         cld
         and     rsp, -16
+if defined LISTPLAY_APP
+        mov     esi, 1
+else
+        xor     esi, esi
+end if
         call    ac97snd_main
         mov     edi, eax
         mov     eax, SYS_EXIT
@@ -138,10 +152,13 @@ log2f:
         add     rsp, 8
         ret
 
-include '../common/pipe.inc'
 include '../common/open-dialog.inc'
 include '../common/native-calls.inc'
+if defined LISTPLAY_APP
+TEXT_CYRILLIC_UTF8 = 1
+else
 TEXT_CP866 = 1
+end if
 include '../common/text.inc'
 font = video_font
 include 'core.inc'

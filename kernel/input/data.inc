@@ -54,6 +54,11 @@ msg_input_nl        db 13, 10, 0
 align 8
 input_kbd_head:            dq 0         ; oldest unread keyboard sequence
 if defined K64_RUNTIME
+; Per Set 1 make code, indexed by scan and optional E0 flag.
+input_session_owner:       dq 0
+input_session_buttons:     db 0
+input_session_held:        db 0
+input_key_sources:         db (INPUT_RAW_E0_FLAG + 128) dup 0
 input_ps2_devices:         db 0
 input_ps2_probed:          db 0
 input_mouse_wheel_id:      db 0
@@ -65,6 +70,7 @@ align 8
 input_pointer_settings:    dq 4,3,64,0,0,0,0
 input_numpad_tick:         dq 0
 input_numpad_owner:        dq 0
+input_mad_mouse_owner:      dq 0
 input_pointer_physical:    db 0
 input_numpad_button:       db 0
 include '../drivers/input/serial-mouse-data.inc'
@@ -73,11 +79,19 @@ input_activity_sequence:   dq 0         ; decoded input, including pointer movem
 input_mouse_buttons:       dq 0         ; buttons from the last complete packet
 input_usb_pointer_buttons: dd 0
 align 8
+input_mouse_transition:    dd 0         ; changed buttons in latest report
+input_mouse_report_flags:  dd 0         ; 37.3 wheel and double-click bits
+input_mouse_last_left:     dq -1
+input_mouse_scroll_v:      dw 0
+input_mouse_scroll_h:      dw 0
+align 8
 input_mouse_edge_write:    dq 0
 ; Each edge packs x/y in bits 0..31, presses/changes/held from bit 32,
 ; and the signed wheel byte at bit 48. Bit 56 marks horizontal scrolling.
 ; The following qword is the tick.
 input_mouse_edges:         dq INPUT_MOUSE_EDGE_CAP * 2 dup 0
+; Edge bit 57 selects the parallel held/changed masks for buttons 4..32.
+input_mouse_extended:      dq INPUT_MOUSE_EDGE_CAP dup 0
 align 8
 input_stock_keymaps_active dq input_stock_keymaps
 input_keymap_overrides     dd 0
@@ -85,6 +99,7 @@ input_custom_stock_loaded  db 0
 input_custom_stock_keymaps db KEYBOARD_STOCK_BYTES dup 0
 input_custom_keymaps       db KEYBOARD_LAYOUT_BYTES dup 0
 input_keymap_staging       db KEYBOARD_MAP_BYTES dup 0
+input_kbd_layout           db INPUT_KBD_CAP dup 0
 end if
 
 ; tail padding, emitted as data so the file keeps every zero byte

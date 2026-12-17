@@ -1,3 +1,45 @@
+; Original 70.2. Reuse an existing FAT32 chain even when no free clusters
+; remain. A new file must exist even if none of its payload fits on disk.
+; RCX = local path, RDX = validated buffer, R8 = length (32 bits).
+fs_rewrite_file:
+        fs_enter
+        mov     rsi,rdx
+        mov     r12,r8
+        xor     r13d,r13d
+        cmp     dword [fs_ext_inodes],0
+        jne     .other
+        cmp     dword [fs_ntfs_active],0
+        jne     .other
+        mov     r15,rcx
+        xor     ebx,ebx                 ; offset zero
+        mov     dword [rsp+32],0
+        call    fs_prepare_existing_file
+        cmp     eax,FS_ENOENT
+        jne     .existing
+        mov     rcx,r15
+        xor     edx,edx
+        xor     r8d,r8d
+        mov     r9d,1                   ; create only
+        call    fs_write_file
+        test    eax,eax
+        jnz     fs_write_at.out
+        test    r12,r12
+        jz      fs_write_at.out
+        mov     rcx,r15
+        call    fs_prepare_existing_file
+.existing:
+        test    eax,eax
+        jnz     fs_write_at.out
+        mov     r9d,r12d
+        call    fs_resize_prepared
+        jmp     fs_write_at.after_resize
+.other:
+        xor     r9d,r9d
+        call    fs_write_file
+        test    eax,eax
+        cmovz   r13,r12
+        jmp     fs_write_at.out
+
 ; RCX = path, RDX = readable buffer, R8 = count, R9 = offset.
 ; EAX is the status and RDX is the count written to disk.
 fs_write_at:
@@ -20,8 +62,13 @@ fs_write_at:
         cmp     r9,r8
         jbe     .locate
         call    fs_resize_prepared
+.after_resize:
         test    eax,eax
-        jz      .locate
+        jnz     .growth_error
+        test    r12,r12
+        jz      .stamp
+        jmp     .locate
+.growth_error:
         cmp     eax,FS_ENOMEM
         jne     .out
         mov     [rsp+32],eax

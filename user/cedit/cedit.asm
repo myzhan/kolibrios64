@@ -1,10 +1,12 @@
 ; Native CEdit 1.1. The document store is separate from the window canvas.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
+FILE_DIALOG_LONG = 1
 WINDOW_CLIENT_WIDTH = 656
 WINDOW_CLIENT_HEIGHT = 580
 include '../common/window.inc'
@@ -13,10 +15,12 @@ include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/clipboard.inc'
 TABS = 4
-DOC_CAP = 320*1024
-STORE_BYTES = (TABS+2)*DOC_CAP
-HISTORY_CAP = DOC_CAP/TABS
+include '../common/editor-limits.inc'
+DOC_CAP = CEDIT_CAPACITY
 HISTORY_HEADER = 32
+; Retain even a full-document replacement and its trailing size field.
+HISTORY_CAP = 2*DOC_CAP + HISTORY_HEADER + 4
+STORE_BYTES = (TABS+1)*DOC_CAP + TABS*HISTORY_CAP
 EDIT_TOP = 83
 EDIT_BOTTOM = CLIENT_H-35
 GUTTER = 49
@@ -51,7 +55,7 @@ t_eol db ?                       ; 0 LF, 1 CRLF, 2 CR
 t_utf8 db ?
 t_bom db ?
 t_lang db ?
-t_name rb 128
+t_name rb PROCESS_PATH_BYTES
 align 8
 TAB_BYTES = $
 end virtual
@@ -80,31 +84,33 @@ paint_y rd 1
 paint_col rd 1
 lex_quote db 1
 lex_comment db 1
-program_path rb 128
+program_path rb PROCESS_PATH_BYTES
 search_text rb 128
 replace_text rb 128
-input_text rb 128
+input_text rb PROCESS_PATH_BYTES
 input_len rd 1
 input_select db 1
 status rq 1
 status_number rb 24
 tab_caption rb 20
 key_input rb 128
-clipboard rb CLIPBOARD_MAX_BYTES
+clipboard rb DOC_CAP
 dialog_pid rq 1
 dialog_arg rb 32
-dialog_path rb 128
-name_path rb 128
+dialog_reader rq 1
+dialog_path rb PROCESS_PIPE_BYTES
+name_path rb PROCESS_PATH_BYTES
 save_bytes rb 4096
+assert $ <= 0x1007ef000
 end virtual
 
 start:
         cld
         mov     rsi, rdi
         lea     rdi, [name_path]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
-        mov     edi, SYSTEM_WORKSPACE
+        mov     edi, SYSTEM_HEAP_RESIZE
         mov     esi, STORE_BYTES
         mov     eax, SYS_SYSTEM
         syscall
@@ -113,7 +119,7 @@ start:
         mov     [doc_store], rax
         lea     rdx, [rax+TABS*DOC_CAP]
         mov     [undo_buf], rdx
-        add     rdx, DOC_CAP
+        add     rdx, TABS*HISTORY_CAP
         mov     [scratch], rdx
         set_native_caption caption
         mov     edi, SYSTEM_WINDOW_PLACE
@@ -127,6 +133,49 @@ start:
         call    new_tab
         cmp     byte [name_path], 0
         je      run.draw
+        mov     rax, '--clipbo'
+        cmp     qword [name_path], rax
+        jne     .file
+        cmp     dword [name_path+8], 'ard '
+        jne     .file
+        lea     rsi, [name_path+12]
+        mov     byte [name_path], 0
+        call    clipboard_argument
+        jc      .unavailable
+        mov     rdx, [scratch]
+        mov     r10d, DOC_CAP
+        call    clipboard_read_snapshot
+        test    rax, rax
+        jle     .unavailable
+        cmp     edx, CLIPBOARD_TEXT
+        jne     .unavailable
+        cmp     r9d, CLIP_CP866
+        je      .oem
+        mov     rsi, [scratch]
+        lea     rdi, [clipboard]
+        mov     r8d, CLIP_UTF8
+        mov     r10d, DOC_CAP
+        call    clipboard_convert
+        jc      .unavailable
+        push    rax
+        mov     ecx, eax
+        mov     rsi, [scratch]
+        call    utf8_validate
+        test    eax, eax
+        pop     rax
+        jnz     .unavailable
+.oem:
+        call    load_document.from_buffer
+        cmp     qword [status], 0
+        jne     run.draw
+        mov     byte [rbp+t_dirty], 1
+        mov     dword [rbp+t_saved], -1
+        jmp     run.draw
+.unavailable:
+        lea     rax, [clip_unavailable]
+        mov     [status], rax
+        jmp     run.draw
+.file:
         call    load_document
 run:
 .draw:
@@ -162,7 +211,7 @@ run:
 .chosen:
         lea     rsi, [dialog_path]
         lea     rdi, [name_path]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         call    load_document
         jmp     .draw
@@ -218,6 +267,8 @@ include 'paint.inc'
 include '../common/open-dialog.inc'
 include '../common/fileio.inc'
 include '../common/utf8.inc'
+TEXT_UNICODE_UTF8 = 1
+include '../common/path-display.inc'
 include '../common/canvas.inc'
 caption db 'CEdit 1.1'
 .end:
@@ -225,13 +276,13 @@ empty db 0
 untitled db 'Untitled',0
 load_error db 'Cannot open document (320 KiB per tab).',0
 invalid_text db 'Binary file: embedded NUL.',0
-invalid_clipboard db 'Clipboard text is not valid UTF-8.',0
+invalid_clipboard db 'Clipboard text cannot be converted for this document.',0
 save_error db 'Could not save document.',0
 saved_text db 'Saved',0
 full_text db 'Document is full.',0
 tabs_full db 'Close a tab before opening another document.',0
 not_found db 'Text not found',0
-clip_limit db 'Clipboard limit: 4096 bytes.',0
+clip_error db 'Could not copy to the clipboard.',0
 font866 file '../charsets/fonts/cp866-8x16.raw'
 repeat 256*16
         load bits byte from font866+%-1
@@ -239,6 +290,11 @@ repeat 256*16
         bits = ((bits and 0x33) shl 2) or ((bits shr 2) and 0x33)
         store byte ((bits shl 4) and 255) or (bits shr 4) at font866+%-1
 end repeat
-unicode_font file '../charsets/fonts/Unicode-8x16.raw'
-unicode_font_end:
+unicode_font = text_unicode_font
+unicode_font_end = text_unicode_font_end
 tool_icons file 'toolbar.bgr'
+
+include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
+include '../common/clipboard-argument.inc'
+clip_unavailable db 'Clipboard text changed or unavailable.',0

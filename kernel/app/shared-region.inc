@@ -4,12 +4,44 @@ APP_SIZED_REGION_KEY = 0
 APP_SIZED_REGION_OWNER = 8
 APP_SIZED_REGION_LENGTH = 16
 APP_SIZED_REGION_REFS = 20
-APP_SIZED_REGION_FRAMES = 24
+APP_SIZED_REGION_NAME = 24
+APP_SIZED_REGION_FLAGS = APP_SIZED_REGION_NAME + PROCESS_NAMED_REGION_NAME_BYTES
+APP_SIZED_REGION_FRAMES = APP_SIZED_REGION_FLAGS + 8
 APP_SIZED_REGION_BYTES = APP_SIZED_REGION_FRAMES + (MM_NATIVE_REGION_BYTES / MM_PAGE_SIZE) * 8
 
 if PROCESS_REGION_MAX_BYTES <> MM_NATIVE_REGION_BYTES
         err 'shared region syscall maximum must match its aperture'
 end if
+
+; A zero key is reserved for string names. Only REFS denotes occupancy.
+; The BSP owns this lookup and the complete mapping operation.
+app_named_region:
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        mov     edx, PROCESS_NAMED_REGION_NAME_BYTES
+        call    app_read_bounded_string
+        test    eax, eax
+        jnz     app_h_process.signed
+        cmp     byte [app_proc_buffer], 0
+        je      app_h_process.invalid
+        xor     esi, esi
+        xor     edi, edi
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_NAMED_REGION_CLOSE
+        je      app_sized_region_open.find_start
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_THREAD_REGION_CLOSE
+        je      app_sized_region_open.find_start
+        mov     rdx, [r12 + CPU_FRAME_RDX]
+        mov     rax, rdx
+        and     rax, not PROCESS_NAMED_REGION_WRITE
+        jz      .access
+        cmp     rax, PROCESS_NAMED_REGION_OPEN_ALWAYS
+        je      .access
+        cmp     rax, PROCESS_NAMED_REGION_CREATE
+        jne     app_h_process.invalid
+.access:
+        test    edx, PROCESS_NAMED_REGION_WRITE
+        jz      app_sized_region_open.find_start
+        mov     edi, PROCESS_REGION_WRITE
+        jmp     app_sized_region_open.find_start
 
 app_sized_region_open:
         mov     rsi, [r12 + CPU_FRAME_RSI]
@@ -32,17 +64,44 @@ app_sized_region_open:
         mov     r15d, -1
         lea     r13, [app_sized_regions]
 .find:
-        cmp     [r13 + APP_SIZED_REGION_KEY], rsi
-        je      .existing
-        cmp     qword [r13 + APP_SIZED_REGION_KEY], 0
-        jne     .next
+        cmp     dword [r13 + APP_SIZED_REGION_REFS], 0
+        jne     .occupied
         cmp     r15d, -1
         cmove   r15d, ebx
+        jmp     .next
+.occupied:
+        cmp     [r13 + APP_SIZED_REGION_KEY], rsi
+        jne     .next
+        test    rsi, rsi
+        jnz     .existing
+        xor     ecx, ecx
+.compare:
+        mov     dl, [app_proc_buffer + rcx]
+        cmp     [r13 + APP_SIZED_REGION_NAME + rcx], dl
+        jne     .next
+        inc     ecx
+        test    dl, dl
+        jnz     .compare
+        jmp     .named_existing
 .next:
         inc     ebx
         add     r13, APP_SIZED_REGION_BYTES
         cmp     ebx, MM_NATIVE_REGION_SLOTS
         jb      .find
+        test    rsi, rsi
+        jnz     .create
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_NAMED_REGION_CLOSE
+        je      app_h_process.missing
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_THREAD_REGION_CLOSE
+        je      app_h_process.missing
+        test    byte [r12 + CPU_FRAME_RDX], PROCESS_NAMED_REGION_CREATE or PROCESS_NAMED_REGION_OPEN_ALWAYS
+        jz      app_h_process.missing
+        mov     rax, [r12 + CPU_FRAME_R10]
+        dec     rax
+        cmp     rax, MM_NATIVE_REGION_BYTES
+        jae     app_h_process.invalid
+        mov     edi, PROCESS_REGION_CREATE or PROCESS_REGION_WRITE
+.create:
         test    edi, PROCESS_REGION_CREATE
         jz      app_h_process.missing
         cmp     r15d, -1
@@ -52,6 +111,27 @@ app_sized_region_open:
         mov     eax, [r12 + CPU_FRAME_R10]
         mov     [r13 + APP_SIZED_REGION_LENGTH], eax
         jmp     .map_start
+.named_existing:
+        mov     ecx, ebx
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_NAMED_REGION_CLOSE
+        je      app_sized_region_close.by_index
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_THREAD_REGION_CLOSE
+        je      app_sized_region_close.by_index
+        test    byte [r12 + CPU_FRAME_RDX], PROCESS_NAMED_REGION_CREATE
+        jnz     .exists
+        ; An existing named region determines its own size.
+        xor     eax, eax
+        mov     rcx, [rbp + task_pid]
+        cmp     [r13 + APP_SIZED_REGION_OWNER], rcx
+        jne     .peer
+        or      edi, PROCESS_REGION_WRITE
+        jmp     .open
+.peer:
+        test    edi, PROCESS_REGION_WRITE
+        jz      .open
+        test    byte [r13 + APP_SIZED_REGION_FLAGS], PROCESS_NAMED_REGION_WRITE
+        jz      .denied
+        jmp     .open
 .existing:
         test    edi, PROCESS_REGION_CREATE
         jnz     .exists
@@ -68,7 +148,16 @@ app_sized_region_open:
 .open:
         call    app_sized_region_slot
         bt      dword [rbp + task_shared_regions], ebx
-        jc      .opened
+        jnc     .map_start
+        test    edi, PROCESS_REGION_WRITE
+        jz      .opened
+        mov     rcx, r14
+        mov     edx, 1
+        mov     r8d, 1
+        call    app_check_range
+        test    eax, eax
+        jnz     .denied
+        jmp     .opened
 .map_start:
         xor     r15d, r15d
 .map:
@@ -101,11 +190,35 @@ app_sized_region_open:
         mov     rax, [rbp + task_pid]
         mov     [r13 + APP_SIZED_REGION_OWNER], rax
         mov     [r13 + APP_SIZED_REGION_KEY], rsi
+        test    rsi, rsi
+        jnz     .mapped
+        mov     al, [r12 + CPU_FRAME_RDX]
+        mov     [r13 + APP_SIZED_REGION_FLAGS], al
+        xor     ecx, ecx
+.copy_name:
+        mov     al, [app_proc_buffer + rcx]
+        mov     [r13 + APP_SIZED_REGION_NAME + rcx], al
+        inc     ecx
+        test    al, al
+        jnz     .copy_name
 .mapped:
         inc     dword [r13 + APP_SIZED_REGION_REFS]
         bts     dword [rbp + task_shared_regions], ebx
 .opened:
         mov     eax, [r13 + APP_SIZED_REGION_LENGTH]
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_THREAD_REGION_OPEN
+        je      .thread_ref
+        bts     dword [rbp+task_process_regions],ebx
+        jmp     .result
+.thread_ref:
+        mov     rcx,[app_thread_running]
+        cmp     dword [rcx+thread_region_refs+rbx*4],-1
+        je      .overflow
+        inc     dword [rcx+thread_region_refs+rbx*4]
+        test    edi,PROCESS_REGION_CREATE
+        jz      .result
+        xor     eax,eax                 ; distinguish OPEN_ALWAYS creation
+.result:
         mov     [r12 + CPU_FRAME_RDX], rax
         mov     rax, r14
         jmp     app_h_process.out
@@ -121,6 +234,9 @@ app_sized_region_open:
         jnz     app_h_process.signed
 .failed:
         mov     eax, esi
+        jmp     app_h_process.signed
+.overflow:
+        mov     eax,FS_EOVERFLOW
         jmp     app_h_process.signed
 .nomem:
         mov     eax, APP_ENOMEM
@@ -141,10 +257,93 @@ app_sized_region_close:
         test    ecx, MM_NATIVE_REGION_BYTES - 1
         jnz     app_h_process.invalid
         shr     ecx, MM_NATIVE_REGION_LOG2
-        bt      dword [rbp + task_shared_regions], ecx
+.by_index:
+        mov     ebx,ecx
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_THREAD_REGION_CLOSE
+        je      .thread
+        btr     dword [rbp+task_process_regions],ebx
         jnc     app_h_process.missing
-        call    app_sized_region_unmap
+        call    app_region_drop_unused
+        test    eax,eax
+        jz      app_h_process.ok
+        bts     dword [rbp+task_process_regions],ebx
         jmp     app_h_process.signed
+.thread:
+        mov     r13,[app_thread_running]
+        cmp     dword [r13+thread_region_refs+rbx*4],0
+        je      app_h_process.missing
+        dec     dword [r13+thread_region_refs+rbx*4]
+        jnz     app_h_process.ok
+        call    app_region_drop_unused
+        test    eax,eax
+        jz      app_h_process.ok
+        inc     dword [r13+thread_region_refs+rbx*4]
+        jmp     app_h_process.signed
+
+; EBX = installed region. The physical object's REFS counts process
+; mappings. Within a mapping all opens must be released independently.
+app_region_drop_unused:
+        bt      dword [rbp+task_process_regions],ebx
+        jc      .kept
+        lea     rdx,[rbp+task_threads+thread_region_refs+rbx*4]
+        mov     ecx,APP_THREAD_LIMIT
+.next:
+        cmp     dword [rdx],0
+        jne     .kept
+        add     rdx,THREAD_SIZE
+        dec     ecx
+        jnz     .next
+        mov     ecx,ebx
+        jmp     app_sized_region_unmap
+.kept:
+        xor     eax,eax
+        ret
+
+; RCX = retiring worker of process RBP. A foreign terminator may be
+; the only runnable thread, so do not defer final release until the
+; victim process next runs. Quiesce its APs and switch only CR3 while
+; retiring mappings. No user buffers or projected file state are used.
+app_thread_regions_release:
+        app_enter
+        mov     r13,rcx
+        lea     rdi,[r13+thread_region_refs]
+        mov     ecx,MM_NATIVE_REGION_SLOTS
+        xor     eax,eax
+        cld
+        repe scasd
+        je      .done
+        call    app_smp_quiesce
+        test    eax,eax
+        jnz     .done
+        mov     r15,cr3
+        cmp     rbp,[app_task_running]
+        je      .active
+        call    app_task_install_domain
+.active:
+        xor     ebx,ebx
+.next:
+        mov     r14d,[r13+thread_region_refs+rbx*4]
+        test    r14d,r14d
+        jz      .skip
+        mov     dword [r13+thread_region_refs+rbx*4],0
+        call    app_region_drop_unused
+        test    eax,eax
+        jnz     .failed
+.skip:
+        inc     ebx
+        cmp     ebx,MM_NATIVE_REGION_SLOTS
+        jb      .next
+        xor     eax,eax
+        jmp     .restore
+.failed:
+        mov     [r13+thread_region_refs+rbx*4],r14d
+.restore:
+        cmp     rbp,[app_task_running]
+        je      .done
+        mov     cr3,r15
+.done:
+        app_leave
+        ret
 
 app_sized_region_release_all:
         sub     rsp, 40
@@ -201,12 +400,16 @@ app_sized_region_remove_pages:
         mov     ecx, r15d
         shl     rcx, MM_PAGE_SHIFT
         add     rcx, r14
+        mov     [rsp + 32], rcx
         call    vmm_unmap_user_page
         test    eax, eax
-        jz      .next
+        jz      .unmapped
         cmp     eax, MM_ENOENT
-        je      .next
-        jmp     .out
+        jne     .out
+.unmapped:
+        mov     rdx, [rsp + 32]
+        call    app_futex_cancel_page
+        jmp     .next
 .done:
         xor     eax, eax
 .out:

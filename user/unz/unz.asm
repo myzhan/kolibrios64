@@ -9,44 +9,47 @@ org APP_BASE
 
 include '../common/window.inc'
 include '../common/events.inc'
+include '../common/system.inc'
 
+include '../common/file-info.inc'
+ZIP_PASSWORD = 1
 SYS_OPEN = 4
 SYS_READ = 5
 SYS_CLOSE = 6
 SYS_SEEK = 7
 SYS_STAT = 8
 SYS_MUTATE = 11
-PATH_BYTES = 128
+PATH_BYTES = PROCESS_PATH_BYTES
 CHUNK_BYTES = 4096
 MEMBER_LIMIT = 2048
 TAIL_BYTES = 65535 + 22
 ROWS = 12
 ROW_TOP = 76
 ROW_HEIGHT = 16
-CLI_TOKENS = PATH_BYTES / 2
+CLI_TOKENS = PROCESS_ARGUMENT_BYTES / 2
 
-virtual at 0
-        member_offset rd 1
-        member_packed rd 1
-        member_size   rd 1
-        member_crc    rd 1
-        member_flags  rw 1
-        member_method rw 1
-        member_length rw 1
-        member_path_length rw 1
-        member_mode   rw 1
-        member_dir    db 1
-        member_selected db 1
-        member_zip64  db 1
-        member_name   rb PATH_BYTES
-        member_path   rb PATH_BYTES
-        align 8
-        MEMBER_BYTES = $
-end virtual
+include 'member.inc'
 
 virtual at 0x100600000
+if defined MINIUNZ
+list_only    db ?
+flatten      db ?
+overwrite    db ?
+replace_this db ?
+answer       db ?
+list_line    rb 128
+else
 frame        rd CLIENT_W * CLIENT_H
-members      rb MEMBER_LIMIT * MEMBER_BYTES
+FILE_DIALOG_FILTERED = 1
+include '../common/dialog-storage.inc'
+browse_mode  db ?
+extract_all  db ?
+end if
+password     rq 1
+key0         rd 1
+key1         rd 1
+key2         rd 1
+members      rq 1
 tail         rb TAIL_BYTES
 header       rb 46
 zip64_record rb 56
@@ -88,8 +91,12 @@ batch_hidden db 1
 filter_failed db 1
 output_explicit db 1
 inflate_storage
+assert $ <= 0x1007ef000
 end virtual
 
+if defined MINIUNZ
+include '../miniunz/main.inc'
+else
 start:
         cld
         mov     dword [archive_fd], -1
@@ -128,7 +135,13 @@ start:
         jnz     .missing_filter
         cmp     byte [batch_hidden], 0
         je      .paint
+        ; Noninteractive clients cannot answer a password prompt.
+        mov     byte [extract_all], 1
+        call    unz_password_check
+        test    eax, eax
+        jnz     .batch_status
         call    zip_extract_batch
+.batch_status:
         test    eax, eax
         setnz   al
         movzx   edi, al
@@ -155,9 +168,16 @@ start:
         call    unz_paint
 .wait:
         mov     edi, EVENT_MASK
+        mov     r10, [dialog_pid]
+        test    r10, r10
+        jz      .sleep
+        or      edi, EVENT_CHILD_EXIT
+.sleep:
         mov     rsi, EVENT_FOREVER
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    eax, EVENT_CHILD_EXIT
+        jnz     .picked
         test    eax, EVENT_KEY
         jnz     .key
         mov     edi, POLL_CLIENT
@@ -167,7 +187,18 @@ start:
         jne     .wait
         test    edx, POLL_PRESS
         jz      .wait
+        movzx   ecx, ax
         shr     eax, 16
+        sub     ecx, 592
+        cmp     ecx, 40
+        jae     .row
+        lea     ecx, [rax-6]
+        cmp     ecx, 22
+        jb      .browse_archive
+        sub     ecx, 26
+        cmp     ecx, 22
+        jb      .browse_folder
+.row:
         sub     eax, ROW_TOP
         cmp     eax, ROWS * ROW_HEIGHT
         jae     .wait
@@ -234,6 +265,34 @@ start:
         cmovae  edx, eax
         mov     [first_entry], edx
         jmp     .paint
+.browse_archive:
+        cmp     qword [dialog_pid], 0
+        jne     .wait
+        mov     byte [browse_mode], 1
+        call    open_file_dialog
+        jmp     .browse_status
+.browse_folder:
+        cmp     qword [dialog_pid], 0
+        jne     .wait
+        mov     byte [browse_mode], 2
+        call    open_folder_dialog
+.browse_status:
+        test    rax, rax
+        jns     .wait
+        lea     rdx, [browse_failed]
+        mov     [message], rdx
+        jmp     .paint
+.picked:
+        call    poll_file_dialog
+        test    eax, eax
+        jz      .wait
+        ; The exit event guarantees the writer is closed. Reap now so
+        ; the next click can open another picker without an extra input.
+        call    poll_file_dialog
+        mov     al, [browse_mode]
+        mov     [edit_mode], al
+        lea     rsi, [dialog_path]
+        jmp     .use_path
 .archive:
         mov     byte [edit_mode], 1
         jmp     .prompt
@@ -271,7 +330,10 @@ start:
         mov     [edit_length], ecx
         jmp     .paint
 .submit:
+        cmp     byte [edit_mode], 3
+        je      .unlock
         lea     rsi, [edit_path]
+.use_path:
         lea     rdi, [archive_path]
         cmp     byte [edit_mode], 1
         je      .open
@@ -292,14 +354,34 @@ start:
         mov     byte [filter_failed], 0
         call    zip_open
 .dismiss:
+        call    unz_clear_password
         mov     byte [edit_mode], 0
         jmp     .paint
+.extract_all:
+        mov     byte [extract_all], 1
+        jmp     .check
 .extract:
+        mov     byte [extract_all], 0
+        jmp     .check
+.unlock:
+        lea     rax, [edit_path]
+        mov     [password], rax
+        mov     byte [edit_mode], 0
+.check:
+        call    unz_password_check
+        test    eax, eax
+        js      .result
+        jz      .unpack
+        mov     byte [edit_mode], 3
+        jmp     .prompt
+.unpack:
+        cmp     byte [extract_all], 0
+        jne     .batch
         mov     eax, [selection]
         call    member_at
         call    zip_extract
         jmp     .result
-.extract_all:
+.batch:
         call    zip_extract_batch
 .result:
         lea     rdx, [extract_ok]
@@ -307,6 +389,7 @@ start:
         test    eax, eax
         cmovnz  rdx, rcx
         mov     [message], rdx
+        call    unz_clear_password
         jmp     .paint
 .exit:
         xor     edi, edi
@@ -329,6 +412,10 @@ unz_paint:
         mov     edi, 60
         mov     r14d, 34
         call    .path
+        canvas_box 592, 6, 40, 22, COLOR_SELECTED
+        canvas_box 592, 32, 40, 22, COLOR_SELECTED
+        canvas_text 600, 8, COLOR_TEXT, browse_label
+        canvas_text 600, 34, COLOR_TEXT, browse_label
         mov     r12d, [first_entry]
         mov     r14d, ROW_TOP
 .row:
@@ -386,26 +473,45 @@ unz_paint:
         lea     rax, [output_prompt]
         cmp     byte [edit_mode], 2
         cmove   rcx, rax
+        lea     rax, [password_prompt]
+        cmp     byte [edit_mode], 3
+        cmove   rcx, rax
         mov     edi, 12
         mov     esi, 274
         mov     edx, COLOR_TITLE
         call    draw_text
         lea     rsi, [edit_path]
+        cmp     byte [edit_mode], 3
+        jne     .show_edit
+        mov     ecx, [edit_length]
+        mov     eax, 63
+        cmp     ecx, eax
+        cmova   ecx, eax
+        lea     rdi, [short_text]
+        mov     rsi, rdi
+        mov     al, '*'
+        rep     stosb
+        mov     byte [rdi], 0
+.show_edit:
         mov     edi, 12
         mov     r14d, 300
         call    .path
         jmp     present_canvas
 .path:
-        push    rdi
-        lea     rdi, [short_text]
-        mov     ecx, 63
-        call    copy_bounded_text
-        pop     rdi
+        mov     rcx, rsi
+        mov     eax, 63
+        call    path_display_tail
         mov     esi, r14d
         mov     edx, COLOR_TEXT
-        lea     rcx, [short_text]
         jmp     draw_text
 
+include 'password-check.inc'
+include 'password.inc'
+include '../common/open-dialog.inc'
+dialog_filter  db 'zip',0
+browse_label   db '...',0
+browse_failed  db 'Could not open Files.',0
+password_prompt db 'Password (Enter to extract, Esc to cancel)',0
 archive_label  db 'ZIP', 0
 output_label   db 'To', 0
 archive_prompt db 'Open ZIP (Enter)', 0
@@ -418,14 +524,21 @@ usage_text     db 'unz [-h] [-o directory] [-f member ...] [-m bytes] archive.zi
 missing_member db 'A requested member was not found in this ZIP.', 0
 filter_mark    db '*', 0
 
+end if
 include 'arguments.inc'
 include 'zip.inc'
 include 'zip64.inc'
 include 'names.inc'
 include 'extract.inc'
+include '../miniunz/crypt.inc'
 include '../common/fileio.inc'
+if defined MINIUNZ
+include '../common/decimal.inc'
+else
 TEXT_UNICODE_UTF8 = 1
+include '../common/path-display.inc'
 include '../common/canvas.inc'
+end if
 INFLATE_ZLIB = 0
 include '../common/inflate.inc'
 include '../common/crc32-table.inc'

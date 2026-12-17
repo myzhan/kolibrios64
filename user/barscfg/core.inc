@@ -13,7 +13,8 @@ barscfg_main:
         pop rdi
         push 95
         pop rsi
-        xor edx, edx
+        push 6
+        pop rdx
         mov rcx, r13
         xor r8d, r8d
         call native_call
@@ -68,13 +69,13 @@ barscfg_LBB0_4:
         test eax, eax
         je barscfg_LBB0_10
         mov edi, dword[browse_pin]
-        imul rax, rdi, 296
+        imul rax, rdi, 8232
         lea rdx, [rax + r13]
         add rdx, 56
         xor ecx, ecx
         lea r8, [dialog_path]
 barscfg_LBB0_6:
-        cmp rcx, 127
+        cmp rcx, 4095
         je barscfg_LBB0_9
         mov sil, byte[rcx + r8]
         test sil, sil
@@ -221,7 +222,7 @@ barscfg_LBB0_17:
         jmp barscfg_LBB0_35
 barscfg_LBB0_18:
         mov eax, dword[selected]
-        imul rsi, rax, 296
+        imul rsi, rax, 8232
         mov ecx, dword[rsi + r13 + 16]
         cmp ecx, 100
         jb barscfg_LBB0_20
@@ -335,7 +336,7 @@ barscfg_LBB0_26:
         add eax, ebx
         cmp eax, dword[dock_config+12]
         jae barscfg_LBB0_34
-        imul rcx, rax, 296
+        imul rcx, rax, 8232
         add rcx, r13
         add rcx, 24
         xor edx, edx
@@ -403,7 +404,7 @@ barscfg_LBB0_34:
         mov edx, 1184274
         lea rcx, [barscfg_L_str_46]
         call draw_text
-        add r14, 168
+        add r14, 4136
         mov edi, 261
         push 3
         pop rsi
@@ -482,18 +483,18 @@ barscfg_LBB0_35:
         mov edi, 700
         mov esi, 445
         call present
-        xor eax, eax
-        cmp qword[dialog_pid], 1
-        setae al
-        lea rdx, [rax + 4*rax]
-        dec rdx
+        mov r8, qword[dialog_pid]
+        xor esi, esi
+        test r8, r8
+        setne sil
+        shl esi, 8
+        or rsi, 19
         xor r12d, r12d
         push 15
         pop rdi
-        push 19
-        pop rsi
+        push -1
+        pop rdx
         xor ecx, ecx
-        xor r8d, r8d
         call native_call
         mov r14, rax
         mov rax, -9223372036854775792
@@ -777,7 +778,7 @@ barscfg_LBB0_98:
         je barscfg_LBB0_44
         movzx edx, cl
         mov eax, dword[selected]
-        imul rax, rax, 296
+        imul rax, rax, 8232
         lea r15, [rax + r13]
         add r15, 16
         push 8
@@ -821,7 +822,7 @@ barscfg_LBB0_111:
         xor eax, eax
         cmp r12d, 2
         setne al
-        shl eax, 7
+        shl eax, 12
         or rax, 40
 barscfg_LBB0_112:
         mov dword[rbp - 60], edx
@@ -862,8 +863,7 @@ barscfg_LBB0_121:
         mov esi, dword[rbp - 60]
         add esi, -32
         cmp r12d, 1
-        push 127
-        pop rcx
+        mov ecx, 4095
         push 31
         pop rdx
         cmove ecx, edx
@@ -1052,15 +1052,17 @@ apply:
         push 13
         pop rdi
         push 96
+        pop rsi
+        push 1
         jmp barscfg_LBB6_3
 barscfg_LBB6_2:
         lea rcx, [dock_config]
         push 13
         pop rdi
         push 95
-barscfg_LBB6_3:
         pop rsi
-        push 1
+        push 7
+barscfg_LBB6_3:
         pop rdx
         xor r8d, r8d
         call native_call
@@ -1097,7 +1099,7 @@ add_pin:
         lea eax, [rdx + 1]
         mov dword[dock_config+12], eax
         lea rax, [dock_config]
-        imul rcx, rdx, 296
+        imul rcx, rdx, 8232
         movups xmm0, dqword[barscfg_L_str_55+4]
         movaps dqword[rbp - 32], xmm0
         movups xmm0, dqword[barscfg_L_str_55+16]
@@ -1110,8 +1112,7 @@ add_pin:
         movups dqword[rdi - 28], xmm0
         movups xmm0, dqword[rbp - 20]
         movups dqword[rdi - 16], xmm0
-        push 64
-        pop rcx
+        mov ecx, 2048
         xor eax, eax
         rep stosd
         mov edi, edx
@@ -1133,19 +1134,19 @@ remove_pin:
         mov dword[dock_config+12], r8d
         lea rcx, [dock_config]
         mov r9d, dword[selected]
-        imul rdx, r9, 296
+        imul rdx, r9, 8232
         add rdx, rcx
-        add rdx, 312
+        add rdx, 8248
         mov r10, r9
 barscfg_LBB9_3:
         cmp r10, r8
         jae barscfg_LBB9_6
-        lea rdi, [rdx - 296]
+        lea rdi, [rdx - 8232]
         inc r10
-        mov ecx, 296
+        mov ecx, 8232
         mov rsi, rdx
         rep movsb
-        add rdx, 296
+        add rdx, 8232
         jmp barscfg_LBB9_3
 barscfg_LBB9_5:
         ret
@@ -1307,7 +1308,7 @@ barscfg_L_str_55:
 virtual at barscfg_bss
         align 4
 dock_config:
-        rb 4752
+        rb 131728
         align 4
 taskbar_config:
         rb 24

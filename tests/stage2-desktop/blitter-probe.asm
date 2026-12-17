@@ -1,0 +1,106 @@
+use64
+include '../../user/common/window.inc'
+include '../../user/common/screen.inc'
+include '../../user/common/events.inc'
+APP_BASE = 0x100400000
+org APP_BASE
+        db 'K64APP01'
+        dd 24,start-APP_BASE
+        dq 0
+
+virtual at 0x100600000
+base rd 320*200
+stage rb 1
+end virtual
+
+macro blit tag,params,flags,status
+        mov     byte [stage],tag
+        mov     edi,SYSTEM_BLIT_BITMAP
+        mov     esi,flags
+        mov     rdx,params
+        mov     eax,13
+        syscall
+        cmp     rax,status
+        jne     report
+end macro
+
+start:
+        mov     byte [stage],'P'
+        mov     edi,SYSTEM_WINDOW_PLACE
+        mov     esi,320 or (200 shl 16)
+        mov     edx,110 or (110 shl 16)
+        xor     r10d,r10d
+        mov     eax,13
+        syscall
+        test    rax,rax
+        jnz     report
+
+        ; Exercise ordinary packed BLIT too, so any unclipped write is visible.
+        lea     rdi,[base]
+        mov     ecx,320*200
+        mov     eax,0x294689
+        rep stosd
+        lea     rdi,[base]
+        mov     esi,CLIENT_X
+        mov     edx,CLIENT_Y
+        mov     r10d,320
+        mov     r8d,200
+        mov     eax,SYS_BLIT
+        syscall
+        test    rax,rax
+        jnz     report
+
+        blit '1',normal,BLIT_CLIENT_RELATIVE,0
+        blit '2',top_left,BLIT_CLIENT_RELATIVE,0
+        blit '3',negative_source,BLIT_CLIENT_RELATIVE,0
+        blit '4',through_title,0,0
+        blit '5',bottom_right,BLIT_CLIENT_RELATIVE,0
+        blit '6',reverse,BLIT_CLIENT_RELATIVE,0
+        blit '7',invisible,0,0
+        blit '8',normal,BLIT_CLIENT_RELATIVE or 1,-6
+        blit '9',0x100800000-BLIT_RECORD_BYTES+1,0,-11
+        blit 'A',short_pitch,BLIT_CLIENT_RELATIVE,-1
+        blit 'B',reserved,BLIT_CLIENT_RELATIVE,-1
+        blit 'C',bad_tail,BLIT_CLIENT_RELATIVE,-11
+        mov     byte [stage],'0'
+report:
+        xor     edi,edi
+        lea     rsi,[result]
+        lea     rdx,[stage]
+        mov     r10d,1
+        mov     eax,11
+        syscall
+.wait:
+        mov     edi,EVENT_KEY
+        mov     esi,100
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        test    eax,EVENT_KEY
+        jz      .wait
+        xor     edi,edi
+        mov     eax,SYS_EXIT
+        syscall
+        ud2
+
+macro bitmap name,x,y,w,h,sx,sy,data,pitch,extra
+name:
+        dd x,y,w,h,sx,sy,12,8
+        dq data
+        dd pitch,extra
+        assert $-name = BLIT_RECORD_BYTES
+end macro
+bitmap normal,8,10,7,3,2,1,pixels,56,0
+bitmap top_left,-4,-1,11,6,-2,2,pixels,56,0
+bitmap negative_source,20,30,10,9,-3,-2,pixels,56,0
+bitmap through_title,100,22,6,7,3,0,pixels,56,0
+bitmap bottom_right,317,198,-1,-1,1,2,pixels,56,0
+bitmap reverse,40,50,9,6,4,5,pixels+7*56,-56,0
+bitmap invisible,0x80000000,0x80000000,12,8,0,0,0,56,0
+bitmap short_pitch,8,10,7,3,2,1,pixels,47,0
+bitmap reserved,8,10,7,3,2,1,pixels,56,1
+bitmap bad_tail,8,10,7,3,0,0,0x100800000-112,56,0
+result db '/RESULT.TXT',0
+pixels:
+repeat 14*8
+        dd 0x8100f100+(%-1)*0x10101
+end repeat

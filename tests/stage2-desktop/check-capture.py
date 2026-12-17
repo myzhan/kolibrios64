@@ -106,6 +106,48 @@ def check(art, disk):
     native['check_mirrors'](volume)
     print('PASS: EasyShot manual and periodic PNGs, decoded full-size pixels, FAT mirrors')
 
+    # Non-aligned width forces BMP row padding. The final PNG block can
+    # contain a partial batch, and both files must retain the right and bottom edges.
+    def launch(command):
+        key('meta_l-r')
+        time.sleep(.4)
+        for char in command:
+            key('spc' if char == ' ' else char)
+        key('ret')
+        time.sleep(.7)
+
+    def saved(path):
+        try:
+            return native['Fat32'](disk.read_bytes()).read(path)
+        except native['Fat32Error']:
+            return None
+
+    for index, (width, height) in enumerate(((801, 601), (1367, 793)), start=2):
+        launch(f'cropflat logical xs{width} ys{height}')
+        launch('scrshoot')
+        key('down')
+        key('ret')
+        time.sleep(.8)
+        key('f2')
+        bmp = wait('odd BMP', lambda: saved(f'/SHOT{index:04}.BMP'), timeout=60)
+        key('esc')
+        launch('easyshot')
+        key('ret')
+        png = wait('odd PNG', lambda: saved(f'/EASY{index+1:04}.PNG'), timeout=60)
+        key('esc')
+        for blob, kind in ((bmp, 'BMP'), (png, 'PNG')):
+            with Image.open(BytesIO(blob)) as image:
+                if image.size != (width, height) or image.format != kind:
+                    raise ValueError(f'wrong {kind} dimensions or format: {image.size}')
+                image.verify()
+        with Image.open(BytesIO(bmp)) as a, Image.open(BytesIO(png)) as b:
+            # Exclude live task buttons, clock and CPU meter.
+            for rect in ((0, 0, width, height-28), (0, height-28, 72, height)):
+                if a.crop(rect).tobytes() != b.crop(rect).tobytes():
+                    raise ValueError(f'odd PNG and BMP differ in {rect}')
+        native['check_mirrors'](native['Fat32'](disk.read_bytes()))
+        print(f'PASS: {width}x{height} BMP padding, PNG final row and decoded pixels')
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

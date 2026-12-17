@@ -3,6 +3,9 @@ SIS900_PCI_ID  = 0x09001039
 SIS7016_PCI_ID = 0x70161039
 SIS_TX_COUNT   = 4
 SIS_TX_BUFFER  = net_tx_ring + 256
+if 256 + SIS_TX_COUNT * NET_FRAME_CAP > NET_Q_PAGES * 4096
+        err 'SIS transmit buffers exceed DMA area'
+end if
 SIS_TX_TIMEOUT = 2 * IRQ_TICK_HZ
 
 SIS_COMMAND     = 0x00
@@ -57,6 +60,47 @@ macro sis900_write offset
         out     dx,eax
 end macro
 
+; sis900.asm IE = RxOK | TxOK. Also wake the existing RX restart
+; and DMA recovery paths. ISR is read-to-clear, so transfer its snapshot
+; to the pump without reading it a second time.
+SIS_IRQ_EVENTS = 0x41 or SIS_RX_STALL or SIS_DMA_ERROR
+sis900_irq_masked:
+        sis900_read SIS_IER
+        test    eax,eax
+        jnz     .out
+        sis900_read SIS_IMR
+        test    eax,eax
+.out:
+        ret
+
+sis900_irq_enable:
+        mov     eax,SIS_IRQ_EVENTS
+        sis900_write SIS_IMR
+        sis900_read SIS_IMR
+        cmp     eax,SIS_IRQ_EVENTS
+        jne     .out
+        mov     eax,1
+        sis900_write SIS_IER
+        sis900_read SIS_IER
+        cmp     eax,1
+.out:
+        ret
+
+sis900_irq_disable:
+        xor     eax,eax
+        sis900_write SIS_IER
+        sis900_write SIS_IMR
+        ret
+
+sis900_irq_ack:
+        sis900_read SIS_ISR
+        cmp     eax,-1
+        je      .out
+        and     eax,SIS_IRQ_EVENTS
+        mov     [sis900_causes],eax
+.out:
+        ret
+
 sis900_init:
         app_enter
         mov     [sis900_pci],ebx
@@ -104,9 +148,8 @@ sis900_reset:
         call    pci_cfg_read
         test    al,4
         jnz     .fail
-        xor     eax,eax
-        sis900_write SIS_IER
-        sis900_write SIS_IMR
+        call    sis900_irq_disable
+        mov     dword [sis900_causes],0
         sis900_write SIS_FILTER
         sis900_read SIS_ISR
         mov     eax,SIS_STOP
@@ -441,6 +484,7 @@ sis900_configure:
         mov     dword [rdi+4],0
         mov     [rdi+8],eax
         mov     dword [rdi+12],0
+        add     eax,NET_FRAME_CAP
         add     edx,16
         add     rdi,16
         loop    .tx
@@ -449,6 +493,8 @@ sis900_configure:
         sis900_write SIS_TX_BASE
         mov     dword [sis900_rx_slot],0
         mov     dword [sis900_tx_slot],0
+        mov     dword [sis900_tx_last],0
+        mov     dword [sis900_tx_pending],0
         mov     byte [net_tx_busy],0
 
         xor     ecx,ecx
@@ -534,47 +580,52 @@ sis900_media:
 sis900_send:
         cmp     byte [net_carrier_down],0
         jne     .out
+        cmp     byte [net_tx_busy],0
+        jne     .out
         app_enter
         mov     eax,[sis900_tx_slot]
+        imul    edi,eax,NET_FRAME_CAP
+        lea     rdi,[SIS_TX_BUFFER+rdi]
         shl     eax,4
         lea     r8,[net_tx_ring+rax]
+        test    dword [r8+4],SIS_OWN
+        jnz     .owned
         mov     ebx,ecx
         or      ebx,SIS_OWN
         lea     rsi,[net_tx_frame]
-        lea     rdi,[SIS_TX_BUFFER]
         cld
         rep     movsb
         sfence
         mov     [r8+4],ebx
         sfence
-        mov     rax,[irq_tick_count]
-        add     rax,SIS_TX_TIMEOUT
-        mov     [sis900_tx_due],rax
-        mov     byte [net_tx_busy],1
+        nic_tx_submit sis900_tx_slot, sis900_tx_pending, SIS_TX_COUNT, sis900_tx_due, SIS_TX_TIMEOUT
         sis900_read SIS_COMMAND
         and     eax,SIS_SOFTWARE_MII
         or      eax,SIS_TX_ENABLE
         sis900_write SIS_COMMAND
+.owned:
         app_leave
 .out:
         ret
 
 sis900_reap:
-        cmp     byte [net_tx_busy],0
+        cmp     dword [sis900_tx_pending],0
         je      .out
-        mov     eax,[sis900_tx_slot]
+.next:
+        mov     eax,[sis900_tx_last]
         shl     eax,4
         mov     eax,[net_tx_ring+rax+4]
         test    eax,SIS_OWN
         jnz     .out
+        lfence
         and     eax,SIS_OK or SIS_TX_ERRORS
         cmp     eax,SIS_OK
         jne     .advance
         inc     qword [net_tx_packets]
 .advance:
-        inc     dword [sis900_tx_slot]
-        and     dword [sis900_tx_slot],SIS_TX_COUNT-1
-        mov     byte [net_tx_busy],0
+        nic_tx_retire sis900_tx_last, sis900_tx_pending, SIS_TX_COUNT, sis900_tx_due, SIS_TX_TIMEOUT
+        cmp     dword [sis900_tx_pending],0
+        jne     .next
 .out:
         ret
 
@@ -589,13 +640,22 @@ sis900_pump:
         app_enter
         cmp     byte [sis900_dead],0
         jne     .done
+        cmp     dword [pci_intx_index],0
+        jne     .pending
+        cmp     dword [pci_msi_function],0
+        jne     .pending
         sis900_read SIS_ISR
         mov     ebp,eax
-        test    eax,SIS_DMA_ERROR
+        jmp     .status
+.pending:
+        xor     ebp,ebp
+        xchg    ebp,[sis900_causes]
+.status:
+        test    ebp,SIS_DMA_ERROR
         jnz     .restart
         call    sis900_reap
         mov     rax,[irq_tick_count]
-        cmp     byte [net_tx_busy],0
+        cmp     dword [sis900_tx_pending],0
         je      .media
         cmp     rax,[sis900_tx_due]
         jae     .restart
@@ -650,10 +710,23 @@ sis900_pump:
         jz      .dead
         call    sis900_configure
         call    sis900_media
-        jmp     .done
+        cmp     dword [pci_intx_index],0
+        jne     .rearm
+        cmp     dword [pci_msi_function],0
+        je      .done
+.rearm:
+        call    sis900_irq_enable
+        je      .done
+        jmp     .stop_irq
 .dead:
         mov     byte [sis900_dead],1
         mov     byte [net_tx_busy],0
+        cmp     dword [pci_intx_index],0
+        jne     .stop_irq
+        cmp     dword [pci_msi_function],0
+        je      .done
+.stop_irq:
+        call    net_irq_stop
 .done:
         app_leave
         ret

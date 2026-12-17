@@ -2,6 +2,7 @@ NTFS_INDEX_SPAN_BYTES = 16
 NTFS_INDEX_MAX_SPANS = NTFS_MAX_RECORD/FS_SECTOR_SIZE
 NTFS_STAGE_DELETE_KEY = 1
 NTFS_STAGE_UPDATE_INFO = 2
+NTFS_STAGE_REPLACED = 2
 
 ; Each staged container uses a PMM page for its header, mappings, and
 ; the beginning of its snapshot. Further data pages are linked as needed.
@@ -11,7 +12,8 @@ NTFS_STAGE_BLOCK = 16
 NTFS_STAGE_LENGTH = 24
 NTFS_STAGE_COUNT = 32
 NTFS_STAGE_MORE = 40
-NTFS_STAGE_SPANS = 48
+NTFS_STAGE_FLAGS = 48
+NTFS_STAGE_SPANS = 56
 
 ; RCX checked FILE_NAME value, RDX target reference, R8 allocated size,
 ; R9 logical size. Stage the matching I30 key and update the FILE_NAME.
@@ -20,7 +22,7 @@ fs_ntfs_stage_resize_index:
         xor     r10d,r10d
         jmp     fs_ntfs_stage_index_key
 
-; RCX checked FILE_NAME, RDX file reference. Remove a leaf key.
+; RCX checked FILE_NAME, RDX file reference. Remove the associated key.
 fs_ntfs_stage_delete_index:
         mov     r10d,NTFS_STAGE_DELETE_KEY
         jmp     fs_ntfs_stage_index_key
@@ -32,7 +34,7 @@ fs_ntfs_stage_info_index:
 fs_ntfs_stage_index_key:
         fs_enter
         sub     rsp,32
-        mov     [rsp+56],r10d
+        mov     [rsp+40],r10d
         mov     r12,rcx
         mov     r13,r8
         mov     r14,r9
@@ -45,7 +47,7 @@ fs_ntfs_stage_index_key:
         test    rdx,rdx
         jz      .unsupported
         lea     rax,[rdx-16]
-        mov     [rsp+64],rax
+        mov     [rsp+48],rax
         mov     rsi,r9                ; containing record buffer
         mov     rbx,rdx
         sub     rbx,rsi               ; key offset within its container
@@ -53,71 +55,19 @@ fs_ntfs_stage_index_key:
         mov     r15,r8
         shr     r15,32               ; zero for root, otherwise block ordinal
         test    r10,r10
-        jz      .find
-        mov     rbp,[r12]             ; directory reference for allocated block
-.find:
-        mov     rdi,[fs_ntfs_resize_index_plan]
-.existing:
-        test    rdi,rdi
-        jz      .new
-        cmp     [rdi+NTFS_STAGE_OWNER],rbp
-        jne     .advance
-        cmp     [rdi+NTFS_STAGE_BLOCK],r15
-        je      .merge
-.advance:
-        mov     rdi,[rdi+NTFS_STAGE_NEXT]
-        jmp     .existing
-.merge:
-        mov     [rsp+32],rdi
-        mov     rcx,rdi
-        xor     edx,edx
-        call    fs_ntfs_transfer_index_snapshot
-        test    eax,eax
-        jnz     .out
-        jmp     .update
-.new:
-        mov     qword [rsp+40],0      ; span count
-        mov     eax,[fs_ntfs_record_bytes]
-        test    r15,r15
-        jz      .allocate
+        cmovnz  rbp,[r12]             ; directory reference for allocated block
+        mov     rcx,rbp
         mov     rdx,r15
-        dec     rdx
-        mov     r8d,[fs_ntfs_index_bytes]
-        imul    rdx,r8
-        mov     rcx,r10
-        call    fs_ntfs_plan_index_write
+        mov     r8,rsi
+        mov     r9,r10
+        call    fs_ntfs_get_index_snapshot
         test    eax,eax
         jnz     .out
-        mov     [rsp+40],r8
-        mov     eax,[fs_ntfs_index_bytes]
-.allocate:
-        mov     [rsp+48],rax          ; snapshot size
-        call    pmm_alloc_page
-        test    eax,eax
-        jnz     .no_memory
         mov     [rsp+32],rdx
-        mov     rax,[fs_ntfs_resize_index_plan]
-        mov     [rdx+NTFS_STAGE_NEXT],rax
-        mov     [fs_ntfs_resize_index_plan],rdx
-        mov     [rdx+NTFS_STAGE_OWNER],rbp
-        mov     [rdx+NTFS_STAGE_BLOCK],r15
-        mov     rax,[rsp+48]
-        mov     [rdx+NTFS_STAGE_LENGTH],rax
-        mov     rax,[rsp+40]
-        mov     [rdx+NTFS_STAGE_COUNT],rax
-        mov     qword [rdx+NTFS_STAGE_MORE],0
-        lea     rdi,[fs_ntfs_resize_index]
-        mov     rcx,[rsp+48]
-        rep     movsb
-        lea     rsi,[fs_ntfs_resize_spans]
-        lea     rdi,[rdx+NTFS_STAGE_SPANS]
-        mov     rcx,[rsp+40]
-        imul    rcx,NTFS_INDEX_SPAN_BYTES
-        rep     movsb
 .update:
-        cmp     dword [rsp+56],NTFS_STAGE_DELETE_KEY
+        cmp     dword [rsp+40],NTFS_STAGE_DELETE_KEY
         je      .delete
-        cmp     dword [rsp+56],NTFS_STAGE_UPDATE_INFO
+        cmp     dword [rsp+40],NTFS_STAGE_UPDATE_INFO
         je      .info
         mov     [r12+40],r13
         mov     [r12+48],r14
@@ -140,19 +90,98 @@ fs_ntfs_stage_index_key:
         call    fs_ntfs_copy_name_info
         jmp     .save
 .delete:
-        mov     rcx,[rsp+64]
+        mov     rcx,[rsp+48]
+        test    byte [rcx+12],1
+        jnz     .separator
         mov     rdx,r15
         call    fs_ntfs_delete_staged_key
         test    eax,eax
         jz      .save
         jmp     .out
-.no_memory:
-        mov     eax,FS_ENOMEM
+.separator:
+        mov     rdx,[rsp+32]
+        call    fs_ntfs_delete_separator
         jmp     .out
 .unsupported:
         mov     eax,FS_ENOTSUP
 .out:
         add     rsp,32
+        fs_leave
+        ret
+
+; RCX owner, RDX block ordinal. Return RAX = matching stage or zero.
+fs_ntfs_find_planned_index:
+        mov     rax,[fs_ntfs_resize_index_plan]
+.from_list:
+        test    rax,rax
+        jz      .out
+        cmp     [rax+NTFS_STAGE_OWNER],rcx
+        jne     .advance
+        cmp     [rax+NTFS_STAGE_BLOCK],rdx
+        je      .out
+.advance:
+        mov     rax,[rax+NTFS_STAGE_NEXT]
+        jmp     .from_list
+.out:
+        ret
+
+; RCX owner, RDX block ordinal (zero for FILE), R8 original buffer,
+; R9 allocation attribute. Return RDX stage and load fs_ntfs_resize_index.
+fs_ntfs_get_index_snapshot:
+        fs_enter
+        mov     rbp,rcx
+        mov     r15,rdx
+        mov     rsi,r8
+        mov     r12,r9
+        call    fs_ntfs_find_planned_index
+        test    rax,rax
+        jz      .new
+        mov     rdi,rax
+        mov     rcx,rdi
+        xor     edx,edx
+        call    fs_ntfs_transfer_index_snapshot
+        mov     rdx,rdi
+        jmp     .out
+.new:
+        xor     r13d,r13d             ; span count
+        mov     r14d,[fs_ntfs_record_bytes]
+        test    r15,r15
+        jz      .allocate
+        mov     rdx,r15
+        dec     rdx
+        mov     r14d,[fs_ntfs_index_bytes]
+        imul    rdx,r14
+        mov     r8,r14
+        mov     rcx,r12
+        call    fs_ntfs_plan_index_write
+        test    eax,eax
+        jnz     .out
+        mov     r13,r8
+.allocate:
+        call    pmm_alloc_page
+        test    eax,eax
+        jnz     .no_memory
+        mov     rax,[fs_ntfs_resize_index_plan]
+        mov     [rdx+NTFS_STAGE_NEXT],rax
+        mov     [fs_ntfs_resize_index_plan],rdx
+        mov     [rdx+NTFS_STAGE_OWNER],rbp
+        mov     [rdx+NTFS_STAGE_BLOCK],r15
+        mov     [rdx+NTFS_STAGE_LENGTH],r14
+        mov     [rdx+NTFS_STAGE_COUNT],r13
+        mov     qword [rdx+NTFS_STAGE_MORE],0
+        mov     qword [rdx+NTFS_STAGE_FLAGS],0
+        lea     rdi,[fs_ntfs_resize_index]
+        mov     rcx,r14
+        rep     movsb
+        lea     rsi,[fs_ntfs_resize_spans]
+        lea     rdi,[rdx+NTFS_STAGE_SPANS]
+        imul    rcx,r13,NTFS_INDEX_SPAN_BYTES
+        rep     movsb
+        xor     eax,eax
+        jmp     .out
+.no_memory:
+        mov     eax,FS_ENOMEM
+.out:
         fs_leave
         ret
 
@@ -302,6 +331,8 @@ fs_ntfs_commit_resize_indexes:
 .record:
         test    rbx,rbx
         jz      .done
+        test    byte [rbx+NTFS_STAGE_FLAGS],NTFS_STAGE_REPLACED
+        jnz     .next
         mov     rcx,rbx
         xor     edx,edx
         call    fs_ntfs_transfer_index_snapshot
@@ -325,6 +356,12 @@ fs_ntfs_commit_resize_indexes:
         test    eax,eax
         jnz     .out
 .advance:
+        cmp     qword [rbx+NTFS_STAGE_FLAGS],0
+        je      .next
+        call    blk_flush             ; make the new separator durable before its donor is removed
+        test    eax,eax
+        jnz     .out
+.next:
         mov     rbx,[rbx+NTFS_STAGE_NEXT]
         jmp     .record
 .done:
@@ -381,17 +418,16 @@ fs_ntfs_discard_resize_indexes:
         fs_leave
         ret
 
-; RCX original leaf entry and RDX block ordinal (zero for a FILE).
-; Locate the key again in the staged container because a previous deletion
-; in the same leaf may have shifted it. Internal separator keys stay in place.
-fs_ntfs_delete_staged_key:
+; RCX original entry, RDX block ordinal (zero for a FILE). Return the
+; matching staged entry in RDX, its node in RCX and root attribute in R8.
+fs_ntfs_find_staged_entry:
         fs_enter
         mov     r12,rcx
         lea     rbx,[fs_ntfs_resize_index]
         xor     ebp,ebp
         lea     r13,[rbx+24]
         test    rdx,rdx
-        jnz     .leaf
+        jnz     .bounds
         mov     rcx,rbx
         mov     edx,NTFS_INDEX_ROOT
         mov     r8d,NTFS_INDEX_NAME
@@ -408,9 +444,7 @@ fs_ntfs_delete_staged_key:
         test    r8,r8
         jz      .invalid
         lea     r13,[r8+16]
-.leaf:
-        test    byte [r13+12],1
-        jnz     .unsupported
+.bounds:
         mov     eax,[r13]
         mov     edx,[r13+4]
         lea     r14,[r13+rax]
@@ -427,37 +461,390 @@ fs_ntfs_delete_staged_key:
         cmp     rdx,r15
         ja      .invalid
         test    byte [r14+12],2
-        jnz     .invalid
+        jnz     .missing
         cmp     eax,ebx
         jne     .advance
         mov     rsi,r12
         mov     rdi,r14
         mov     ecx,ebx
         repe    cmpsb
-        je      .remove
+        je      .found
 .advance:
         mov     r14,rdx
         jmp     .find
-.remove:
-        sub     [r13+4],ebx
-        test    rbp,rbp
-        jz      .move
-        sub     [r13+8],ebx
-        sub     [rbp+4],ebx
-        sub     [rbp+16],ebx
+.found:
+        mov     rcx,r13
+        mov     rdx,r14
+        mov     r8,rbp
+        xor     eax,eax
+        jmp     .out
+.missing:
+        mov     eax,FS_ENOENT
+        jmp     .out
+.invalid:
+        mov     eax,FS_EIO
+.out:
+        fs_leave
+        ret
+
+; RCX original leaf entry and RDX block ordinal.
+fs_ntfs_delete_staged_key:
+        sub     rsp,40
+        call    fs_ntfs_find_staged_entry
+        test    eax,eax
+        jnz     .out
+        test    byte [rcx+12],1
+        jnz     .invalid
+        xor     r9d,r9d
+        call    fs_ntfs_resize_staged_key
+        jmp     .out
+.invalid:
+        mov     eax,FS_EIO
+.out:
+        add     rsp,40
+        ret
+
+; RCX index header, RDX key, R8 root attribute (or zero), R9D new key size.
+; Resize space for that one key. Its replacement is provided by the caller.
+fs_ntfs_resize_staged_key:
+        fs_enter
+        mov     r12,rdx
+        movzx   ebx,word [rdx+8]
+        lea     rsi,[rdx+rbx]
+        sub     r9d,ebx
+        movsxd  rbx,r9d
+        test    rbx,rbx
+        jz      .done
+        mov     edi,[rcx+4]
+        add     rdi,rcx
+        test    r8,r8
+        jz      .allocated
         lea     rax,[fs_ntfs_resize_index]
-        mov     r15d,[rax+24]
-        sub     [rax+24],ebx
-        add     r15,rax
-.move:
-        mov     rdi,r14
-        mov     rsi,rdx
-        mov     rcx,r15
+        mov     edi,[rax+24]
+        lea     edx,[rdi+rbx]
+        cmp     edx,[fs_ntfs_record_bytes]
+        ja      .unsupported
+        mov     [rax+24],edx
+        add     rdi,rax
+        add     [rcx+8],ebx
+        add     [r8+4],ebx
+        add     [r8+16],ebx
+        jmp     .resize
+.allocated:
+        mov     eax,[rcx+4]
+        add     eax,ebx
+        cmp     eax,[rcx+8]
+        ja      .unsupported
+.resize:
+        add     [rcx+4],ebx
+        mov     rcx,rdi
         sub     rcx,rsi
+        test    rbx,rbx
+        js      .shrink
+        lea     rsi,[rdi-1]
+        lea     rdi,[rsi+rbx]
+        std
         rep     movsb
+        cld
+        jmp     .done
+.shrink:
+        lea     rdi,[rsi+rbx]
+        rep     movsb
+        neg     ebx
         mov     ecx,ebx
         xor     eax,eax
         rep     stosb
+.done:
+        xor     eax,eax
+        jmp     .out
+.unsupported:
+        mov     eax,FS_ENOTSUP
+.out:
+        fs_leave
+        ret
+
+; RCX original separator, RDX its stage. Promote the predecessor or
+; successor from a leaf and keep the separator's existing child pointer.
+fs_ntfs_delete_separator:
+        fs_enter
+        sub     rsp,64
+        mov     r13,rdx
+        lea     r12,[fs_ntfs_delete_key]
+        mov     rsi,rcx
+        movzx   ecx,word [rsi+8]
+        cmp     ecx,608
+        ja      .unsupported
+        cmp     word [rsi+12],1
+        jne     .invalid
+        mov     rdi,r12
+        rep     movsb
+        mov     r14,[r12+16]          ; directory reference
+        mov     rcx,r12
+        mov     rdx,[r13+NTFS_STAGE_BLOCK]
+        call    fs_ntfs_find_staged_entry
+        test    eax,eax
+        jnz     .out
+        test    byte [rcx+12],1
+        jz      .invalid
+        movzx   eax,word [rdx+8]
+        lea     rbx,[rdx+rax]
+        mov     rax,[rbx-8]
+        mov     [rsp+32],rax          ; left child VCN
+        mov     eax,[rcx+4]
+        lea     r9,[rcx+rax]
+        lea     rax,[rbx+24]
+        cmp     rax,r9
+        ja      .invalid
+        test    byte [rbx+12],1
+        jz      .invalid
+        movzx   eax,word [rbx+8]
+        cmp     eax,24
+        jb      .invalid
+        lea     rcx,[rbx+rax]
+        cmp     rcx,r9
+        ja      .invalid
+        mov     rax,[rcx-8]
+        cmp     rax,[rsp+32]
+        je      .invalid
+        mov     [rsp+40],rax          ; right child VCN
+        mov     rcx,r13
+        mov     edx,1
+        call    fs_ntfs_transfer_index_snapshot
+        test    eax,eax
+        jnz     .out
+
+        mov     ebp,1                 ; right edge of the left subtree
+.donor:
+        mov     rdx,[rsp+32]
+        test    ebp,ebp
+        cmovz   rdx,[rsp+40]
+        mov     rcx,r14
+        mov     r8d,ebp
+        call    fs_ntfs_find_index_edge
+        test    eax,eax
+        jnz     .out
+        test    rdx,rdx
+        jz      .other_edge
+        cmp     [rdx],r14
+        jne     .invalid
+        lea     r15,[fs_ntfs_cow_pivot]
+        lea     rsi,[rdx-16]
+        mov     rax,[rsi]
+        cmp     rax,[r12]             ; an alias of the file being deleted
+        je      .other_edge
+        shr     rax,48
+        jz      .invalid
+        movzx   ecx,word [rsi+8]
+        cmp     ecx,600
+        ja      .other_edge
+        mov     ebx,ecx
+        mov     [rsp+56],r9           ; original donor buffer
+        mov     [rsp+64],r10          ; allocation extent
+        shr     r8,32
+        mov     [rsp+72],r8           ; donor block ordinal
+        mov     rdi,r15
+        rep     movsb
+
+        lea     rsi,[r12+16+66]
+        lea     rdi,[fs_lfn_units]
+        movzx   ecx,byte [r12+16+64]
+        mov     edx,ecx
+        rep     movsw
+        lea     rcx,[r15+16]
+        call    fs_ntfs_create_collate
+        test    ebp,ebp
+        jz      .right_order
+        test    eax,eax
+        jle     .invalid
+        jmp     .fit
+.right_order:
+        test    eax,eax
+        jge     .invalid
+.fit:
+        mov     rcx,r13
+        xor     edx,edx
+        call    fs_ntfs_transfer_index_snapshot
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r12
+        mov     rdx,[r13+NTFS_STAGE_BLOCK]
+        call    fs_ntfs_find_staged_entry
+        test    eax,eax
+        jnz     .out
+        mov     [rsp+48],rdx
+        lea     r9d,[rbx+8]
+        call    fs_ntfs_resize_staged_key
+        cmp     eax,FS_ENOTSUP
+        je      .other_edge
+        test    eax,eax
+        jnz     .out
+        mov     rdi,[rsp+48]
+        mov     r11,rdi
+        mov     rsi,r15
+        mov     ecx,ebx
+        rep     movsb
+        add     word [r11+8],8
+        mov     word [r11+12],1
+        mov     rax,[rsp+32]
+        mov     [rdi],rax
+        mov     rcx,r13
+        mov     edx,1
+        call    fs_ntfs_transfer_index_snapshot
+        test    eax,eax
+        jnz     .out
+
+        mov     rcx,r14
+        mov     rdx,[rsp+72]
+        mov     r8,[rsp+56]
+        mov     r9,[rsp+64]
+        call    fs_ntfs_get_index_snapshot
+        test    eax,eax
+        jnz     .out
+        mov     rbx,rdx
+        mov     rcx,r15
+        mov     rdx,[rsp+72]
+        call    fs_ntfs_delete_staged_key
+        test    eax,eax
+        jnz     .out
+        mov     rcx,rbx
+        mov     edx,1
+        call    fs_ntfs_transfer_index_snapshot
+        test    eax,eax
+        jnz     .out
+
+.publish_parent:
+        ; Publish the new separator before removing its former leaf key.
+        ; Publish a pruned parent before clearing the detached slots.
+        lea     rdx,[fs_ntfs_resize_index_plan]
+.parent_link:
+        mov     rax,[rdx]
+        cmp     rax,r13
+        je      .reorder
+        lea     rdx,[rax+NTFS_STAGE_NEXT]
+        jmp     .parent_link
+.reorder:
+        mov     rax,[r13+NTFS_STAGE_NEXT]
+        mov     [rdx],rax
+        mov     rax,[fs_ntfs_resize_index_plan]
+        mov     [r13+NTFS_STAGE_NEXT],rax
+        mov     [fs_ntfs_resize_index_plan],r13
+        mov     qword [r13+NTFS_STAGE_FLAGS],1
+        xor     eax,eax
+        jmp     .out
+.other_edge:
+        test    ebp,ebp
+        jz      .prune
+        xor     ebp,ebp
+        jmp     .donor
+.prune:
+        mov     ebp,1
+.empty_child:
+        mov     rcx,r14
+        mov     rdx,[rsp+32]
+        test    ebp,ebp
+        cmovz   rdx,[rsp+40]
+        call    fs_ntfs_check_empty_subtree
+        cmp     eax,FS_EBUSY
+        je      .other_child
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r14
+        call    fs_ntfs_stage_empty_slots
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r13
+        xor     edx,edx
+        call    fs_ntfs_transfer_index_snapshot
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r12
+        mov     rdx,[r13+NTFS_STAGE_BLOCK]
+        call    fs_ntfs_find_staged_entry
+        test    eax,eax
+        jnz     .out
+        test    ebp,ebp
+        jnz     .remove_separator     ; next entry already points to the surviving right child
+        movzx   eax,word [rdx+8]
+        lea     r11,[rdx+rax]
+        movzx   eax,word [r11+8]
+        mov     r10,[rsp+32]
+        mov     [r11+rax-8],r10       ; next entry takes the surviving left child
+.remove_separator:
+        xor     r9d,r9d
+        call    fs_ntfs_resize_staged_key
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r13
+        mov     edx,1
+        call    fs_ntfs_transfer_index_snapshot
+        test    eax,eax
+        jz      .publish_parent
+        jmp     .out
+.other_child:
+        test    ebp,ebp
+        jz      .unsupported
+        xor     ebp,ebp
+        jmp     .empty_child
+.unsupported:
+        mov     eax,FS_ENOTSUP
+        jmp     .out
+.invalid:
+        mov     eax,FS_EIO
+.out:
+        add     rsp,64
+        fs_leave
+        ret
+
+; RCX directory base reference, RDX length of fs_ntfs_empty_slots.
+; Clear only the verified slots in its resident I30 bitmap.
+fs_ntfs_stage_empty_slots:
+        fs_enter
+        cmp     dword [fs_ntfs_list_bytes],0
+        jne     .unsupported
+        mov     r12,rdx
+        xor     edx,edx
+        lea     r8,[fs_ntfs_directory]
+        xor     r9d,r9d
+        call    fs_ntfs_get_index_snapshot
+        test    eax,eax
+        jnz     .out
+        mov     r13,rdx
+        lea     rcx,[fs_ntfs_resize_index]
+        mov     edx,NTFS_BITMAP
+        mov     r8d,NTFS_INDEX_NAME
+        call    fs_ntfs_attribute
+        test    eax,eax
+        jnz     .out
+        test    rdx,rdx
+        jz      .invalid
+        cmp     byte [rdx+8],0
+        jne     .unsupported
+        cmp     word [rdx+12],0
+        jne     .invalid
+        mov     rcx,rdx
+        call    fs_ntfs_attr_info
+        test    eax,eax
+        jnz     .out
+        xor     edi,edi
+.clear:
+        mov     ecx,[fs_ntfs_empty_slots+rdi*4]
+        mov     eax,ecx
+        shr     eax,3
+        cmp     rax,rdx
+        jae     .invalid
+        and     ecx,7
+        mov     r9d,1
+        shl     r9d,cl
+        test    [r8+rax],r9b
+        jz      .invalid
+        not     r9b
+        and     [r8+rax],r9b
+        inc     edi
+        cmp     rdi,r12
+        jb      .clear
+        mov     rcx,r13
+        mov     edx,1
+        call    fs_ntfs_transfer_index_snapshot
         jmp     .out
 .unsupported:
         mov     eax,FS_ENOTSUP

@@ -7,7 +7,11 @@ enum {
     AVI_INDEX_BYTES = AVI_VIDEO_INDEX_BYTES + 24 * AVI_AUDIO_PACKETS
 };
 enum { VIDEO_MJPEG, VIDEO_RGB, VIDEO_YUY2, VIDEO_UYVY, VIDEO_I420, VIDEO_YV12, VIDEO_NV12, VIDEO_AVC };
-enum { AUDIO_PCM = 1, AUDIO_MP3 = 0x55, AUDIO_AAC = 0x100 };
+enum { AUDIO_PCM = 1, AUDIO_ALAW = 6, AUDIO_MULAW = 7, AUDIO_MP3 = 0x55, AUDIO_AAC = 0x100 };
+
+static int audio_g711(unsigned codec) {
+    return codec == AUDIO_ALAW || codec == AUDIO_MULAW;
+}
 
 #define FOURCC(a,b,c,d) ((unsigned)(a) | (unsigned)(b)<<8 | (unsigned)(c)<<16 | (unsigned)(d)<<24)
 
@@ -123,13 +127,14 @@ static void avi_stream(int fd, const struct chunk *list, unsigned index, struct 
         unsigned channels = le16(format + 2), rate = le32(format + 4);
         unsigned align = le16(format + 12), bits = le16(format + 14);
         int pcm = codec == AUDIO_PCM && (bits == 8 || bits == 16) && align == channels*(bits/8);
+        int g711 = audio_g711(codec) && bits == 8 && align == channels;
         if ((channels == 1 || channels == 2) && rate >= 8000 && rate <= 96000 &&
-            (pcm || codec == AUDIO_MP3)) {
+            (pcm || g711 || codec == AUDIO_MP3)) {
             avi->audio_stream = index;
             avi->audio_channels = channels;
             avi->audio_rate = rate;
             avi->audio_codec = codec;
-            avi->audio_stride = pcm ? align : 1;
+            avi->audio_stride = codec == AUDIO_MP3 ? 1 : align;
             avi->audio_bits = bits;
         }
         return;

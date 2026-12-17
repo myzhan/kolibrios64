@@ -47,10 +47,11 @@ clear_pixels:
         xor eax,eax
         rep stosd
         ret
-upload_full:
+include '../common/fullscreen-c.inc'
+upload_band:
+        mov r8d,edx
+        mov r10d,esi
         mov rdx,rdi
-        xor r10d,r10d
-        mov r8d,768
         mov esi,FULLSCREEN_UPLOAD
         mov edi,SYSTEM_FULLSCREEN
         mov eax,SYS_SYSTEM

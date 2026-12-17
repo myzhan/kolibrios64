@@ -22,17 +22,22 @@ include '../common/window.inc'
 include '../common/events.inc'
 include '../common/clipboard.inc'
 include '../common/system.inc'
+include '../common/keyboard-layout.inc'
 include '../common/screen.inc'
 include '../common/network.inc'
+FILE_DIALOG_LONG = 1
 HTTP_CAPTURE_CONTENT_TYPE = 1
 include '../common/http-api.inc'
 TEXT_UNICODE_UTF8 = 1
 TEXT_UNICODE_EXTRA = webview_extra_glyph
 TOP_Y = 65
+TAB_Y = 45
+TAB_DEFAULT_WIDTH = 220
+TAB_HEIGHT = TOP_Y-TAB_Y
+TAB_CLOSE_SIZE = 13
 LINK_MENU_W = 184
 LINK_MENU_ROW = 22
 LINK_MENU_ROWS = 4
-LINK_MENU_H = LINK_MENU_ROW*LINK_MENU_ROWS+2
 BOTTOM_Y = CLIENT_H-17
 ENCODING_COUNT = 8
 ENCODING_X = CLIENT_W-116
@@ -40,20 +45,25 @@ ENCODING_TOP = BOTTOM_Y-ENCODING_COUNT*20
 VIEW_HEIGHT = BOTTOM_Y-TOP_Y
 RIGHT_X = CLIENT_W-16
 RAW_MAX = 256*1024
+; Internal history can expand each URL twice while escaping HTML.
+; Keep external document limits and the image cache independent of this.
+RAW_STORAGE = 352*1024
 RECORD_MAX = 50000
 RECORD_SIZE = 20
 LINK_MAX = 512
 ICON_BYTES = 75*18*18*4
-TAB_MAX = 4
+TAB_MAX = 5
 HISTORY_MAX = 8
 STYLE_BOLD = 1
 STYLE_ITALIC = 2
 STYLE_UNDERLINE = 4
-STYLE_PRE = 8
+include 'space-state.inc'
 STYLE_BIG = 16
 STYLE_MEDIUM = 32
 STYLE_STRIKE = 64
-STYLE_ENTRY_BYTES = 28
+STYLE_SMALL = 128
+include 'vertical-style.inc'
+STYLE_ENTRY_BYTES = 48
 TABLE_CELL_CAP = 64
 TABLE_MIN_CELL = 18
 HTML_LIST_LIMIT = 16
@@ -65,10 +75,13 @@ SYS_SEEK = 7
 INFLATE_ZLIB = 1
 WIRE_BYTES = 1024*1024
 DATA_IMAGE_BYTES = RAW_MAX*3/4
-WEBVIEW_HEAP_BYTES = 3*1024*1024+DATA_IMAGE_BYTES
+VIEW_BYTES = 3*1024*1024+DATA_IMAGE_BYTES+(RAW_STORAGE-RAW_MAX)
+include 'cache-state.inc'
+CJK16_HEAP = 1
+WEBVIEW_HEAP_BYTES = IMAGE_LIMIT*(URL_MAX+1)+SHEET_TREE_BYTES+VIEW_BYTES+TAB_MAX*TAB_BYTES+CACHE_BYTES+TABLE_STACK_BYTES+TABLE_BOX_BYTES+CJK16_BYTES+(TAB_MAX-1)*(RAW_STORAGE+8)
 GIF_STILL_IMAGE = 1
 PNG_MEMORY_SOURCE = 1
-IMAGE_CAPACITY = (WEBVIEW_HEAP_BYTES-WIRE_BYTES-DATA_IMAGE_BYTES-RAW_MAX-8-RECORD_MAX*RECORD_SIZE-ICON_BYTES)/4
+IMAGE_CAPACITY = (VIEW_BYTES-WIRE_BYTES-DATA_IMAGE_BYTES-RAW_STORAGE-8-RECORD_MAX*RECORD_SIZE-ICON_BYTES)/4
 IMAGE_LIMIT = 32
 virtual at 0
 jpeg_heap rq 1
@@ -81,40 +94,25 @@ jpeg_original_w rd 1
 jpeg_original_h rd 1
 JPEG_THUMB_BYTES = $
 end virtual
-virtual at 0
-img_pointer rq 1
-img_x rd 1
-img_y rd 1
-img_w rd 1
-img_h rd 1
-img_view_w rd 1
-img_view_h rd 1
-img_tag rd 1
-img_original_w rd 1
-img_original_h rd 1
-img_link rd 1
-        align 8
-IMG_BYTES = $
-end virtual
-virtual at 0
-hist_url rb HISTORY_MAX*(URL_MAX+1)
-hist_pos rd HISTORY_MAX
-hist_encoding rb HISTORY_MAX
-hist_source rb HISTORY_MAX
-tab_count rd 1
-tab_at rd 1
-tab_title rb 64
-TAB_BYTES = $
-end virtual
+include 'image-state.inc'
+include 'table-box-state.inc'
+include 'tab-state.inc'
+include 'cookie-state.inc'
+include 'form-state.inc'
+include 'sheet-state.inc'
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 http_client_storage
-tab_store rb TAB_MAX*TAB_BYTES
+tab_store rq 1
 active_tab rq 1
 tab_index rd 1
 tab_total rd 1
+tab_width rd 1
 address rb URL_MAX+1
-address_view rb 76
+address_view rb 70*4+1
+address_column rd 1
+paste_buffer rb COMMAND_PASTE_BYTES
+paste_scratch rb COMMAND_PASTE_BYTES
 input_len rd 1
 cursor rd 1
 first_col rd 1
@@ -131,6 +129,8 @@ link_menu_length rd 1
 link_menu_target rb URL_MAX+1
 link_spawn_target rb URL_MAX+1
 link_menu_http db 1
+image_menu db 1
+link_menu_rows rd 1
 paint_bitmap rq 1
 raw rq 1
 records rq 1
@@ -141,18 +141,30 @@ data_image rq 1
 img_memory rq 1
 wire_size rd 1
 asset_mode db 1
+image_converter rb 256
+asset_sizes rq IMAGE_LIMIT
 assets_paused db 1
 asset_count rd 1
 asset_next rd 1
 asset_list rb IMAGE_LIMIT*8          ; HTML offset/length of each external src
 doc_url rb URL_MAX+1
+page_base rb URL_MAX+1
+page_network db 1
+base_changed db 1
+base_host rb 254
+base_seen db 1
+refresh_ref rq 1
+refresh_delay db 1
+refresh_hops db 1
+refresh_text rb URL_MAX+1
 img_key rd 1
+img_src_length rd 1
 images rb IMAGE_LIMIT*IMG_BYTES
 img_count rd 1
 img_used rd 1
 img_temp rb IMAGE_RECORD_BYTES
 jpeg_thumb rb JPEG_THUMB_BYTES
-img_path rb 128
+img_path rb PROCESS_PATH_BYTES
 img_stat rb 64
 file_header:
 img_sig rq 1
@@ -167,10 +179,17 @@ has_icons db 1
 raw_size rd 1
 document_ready db 1
 images_hidden db 1
+css_hidden db 1
+image_box_width rd 1
+image_box_height rd 1
+image_box_limit rd 1
+inline_image_storage
+image_fit_storage
+search_engine rb 256
 source_pid rq 1
 source_sequence rd 1
 source_copy_path rb 128
-docx_args rb 256
+docx_args rb PROCESS_ARGUMENT_BYTES
 docx_entry_path rb 128
 document_docx db 1
 docx_prefix rb 24
@@ -182,18 +201,6 @@ docx_run db 1
 docx_run_properties db 1
 docx_paragraph_properties db 1
 docx_attr_name rb 28
-docx_grid_open db 1
-docx_grid_count rd 1
-docx_grid rd TABLE_CELL_CAP
-docx_spans rb TABLE_CELL_CAP
-docx_probe_cell rd 1
-docx_row_merges rb TABLE_CELL_CAP
-docx_cell_columns rb TABLE_CELL_CAP
-docx_merge_spans rb TABLE_CELL_CAP
-docx_merge_bottom rd TABLE_CELL_CAP
-docx_cell_merge db 1
-docx_cell_column db 1
-docx_skip_tables rd 1
 document_plain db 1
 source_mode db 1
 plain_render db 1
@@ -204,15 +211,17 @@ encoding_probe db 1
 document_bom db 1
 total_glyphs rd 1
 page_height rd 1
+bg_page rb TB_BYTES
 scroll_y rd 1
 restore_y rd 1
 paper_color rd 1
 first_visible rd 1
 dialog_pid rq 1
 dialog_arg rb 32
-dialog_path rb 128
+dialog_reader rq 1
+dialog_path rb PROCESS_PIPE_BYTES
 doc_title rb 64
-page_path rb 128
+page_path rb PROCESS_PATH_BYTES
 shortcut_hops db 1
 reference rb URL_MAX+1
 tag_name rb 24
@@ -240,10 +249,7 @@ link_id rd 1
 depth rd 1
 style_stack rb 64*STYLE_ENTRY_BYTES
 link_color rd 1
-list_depth rd 1
-list_types rb HTML_LIST_LIMIT
-list_numbers rd HTML_LIST_LIMIT
-list_label rb 16
+include 'list-state.inc'
 links rb LINK_MAX*8
 history_listing db 1
 history_link_slots rb HISTORY_MAX
@@ -255,36 +261,48 @@ overflowed db 1
 title_mode db 1
 title_len rd 1
 title_columns db 1
-table_depth rd 1
-table_row rd 1
-table_bottom rd 1
-table_left rd 1
-table_right rd 1
-table_parent_left rd 1
-table_parent_right rd 1
-table_parent_align rd 1
-table_column rd 1
-table_cell_index rd 1
-table_cell_count rd 1
-table_cell_limit rd 1
-table_widths rd TABLE_CELL_CAP
-table_cell_style rd 4
-table_cell_depth rd 1
-table_cell_list_depth rd 1
-table_scan_depth rd 1
-table_row_open db 1
-table_cell_open db 1
-table_probe db 1
-table_probe_done db 1
+include 'table-state.inc'
 find_text rb 64
 find_len rd 1
-find_from rd 1
-if $ > 0x1007fc000
+find_cursor rd 1
+find_selected db 1
+find_feedback db 1
+find_counter rb 16
+FIND_LIMIT = 500
+find_query rw 64
+find_size rd 1
+find_count rd 1
+find_at rd 1
+find_hits rq FIND_LIMIT
+find_current rq 1
+find_end rq 1
+select_begin rq 1
+select_end rq 1
+select_anchor rq 1
+select_link rd 1
+drag_x rd 1
+drag_y rd 1
+select_drag db 1
+selection_x rd 1
+selection_y rd 1
+cookie_storage
+response_cache_storage
+font_compact db 1
+compact_rows rb 9
+cjk16_state db 1
+align 8
+cjk16_data rq 1
+wide_rows rw 16
+sheet_storage
+form_storage
+if $ > 0x1007ef000
         err 'WebView data overlaps stack'
 end if
 end virtual
 start:
         cld
+        call    load_http_proxy
+        call    load_browser_settings
         mov     rsi, rdi
         cmp     dword [rsi], '-sou'
         jne     .default
@@ -316,7 +334,24 @@ start:
         test    rax, rax
         js      quit
         mov     [raw], rax
-        add     rax, RAW_MAX+8
+        lea     rcx, [rax+VIEW_BYTES]
+        mov     [tab_store], rcx
+        add     rcx,TAB_MAX*TAB_BYTES
+        mov     [cache_base],rcx
+        add     rcx,CACHE_BYTES
+        mov     [table_stack],rcx
+        add     rcx,TABLE_STACK_BYTES
+        mov     [table_boxes],rcx
+        add     rcx,TABLE_BOX_BYTES
+        mov     [bg_names],rcx
+        add     rcx,IMAGE_LIMIT*(URL_MAX+1)
+        mov     [sheet_tree],rcx
+        add     rcx,SHEET_TREE_BYTES
+        mov     [cjk16_data],rcx
+        add     rcx,CJK16_BYTES
+        call    initialize_tab_buffers
+        call    cache_clear
+        add     rax, RAW_STORAGE+8
         mov     [records], rax
         add     rax, RECORD_MAX*RECORD_SIZE
         mov     [icons], rax
@@ -332,7 +367,7 @@ start:
         call    load_bounded
         cmp     eax, ICON_BYTES
         sete    [has_icons]
-        lea     rax, [tab_store]
+        mov     rax, [tab_store]
         mov     [active_tab], rax
         mov     dword [tab_total], 1
         test    r13b,r13b
@@ -344,10 +379,13 @@ start:
 .long_url:
         lea     rsi,[home_uri]
         call    navigate
-        lea     rax,[startup_url_limit]
+        lea     rax,[address_limit]
         mov     [message],rax
 main_loop:
+        cmp     byte [select_drag],0
+        jne     .draw
         call    pump_images
+.draw:
         call    paint
 .wait:
         cmp     qword [dialog_pid], 0
@@ -359,8 +397,10 @@ main_loop:
         call    navigate
         jmp     main_loop
 .events:
-        mov     edi, EVENT_MASK or EVENT_SCROLL or EVENT_AUX_POINTER
+        mov     edi, EVENT_MASK or EVENT_SCROLL or EVENT_AUX_POINTER or EVENT_EXT_BUTTONS
         mov     rsi, EVENT_FOREVER
+        cmp     byte [select_drag],0
+        jne     .poll
         cmp     qword [dialog_pid], 0
         jne     .poll
         mov     eax, [phase]
@@ -374,15 +414,39 @@ main_loop:
         syscall
         test    eax, EVENT_KEY
         jnz     .key
+        test    eax, EVENT_EXT_BUTTONS
+        jnz     .side
         test    eax, EVENT_SCROLL
         jnz     .wheel
         test    eax, EVENT_POINTER or EVENT_AUX_POINTER
-        jz      .tick
+        jnz     .pointer
+        cmp     byte [select_drag],0
+        je      .tick
+.pointer:
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
         test    edx, POLL_PRESS or POLL_RIGHT_PRESS or POLL_MIDDLE_PRESS
-        jz      .tick
+        jnz     .press
+        cmp     byte [select_drag],0
+        je      .tick
+        test    dl,1
+        jz      .drag
+        cmp     ax,word [drag_x]
+        jne     .drag
+        mov     ecx,eax
+        shr     ecx,16
+        cmp     ecx,[drag_y]
+        jne     .drag
+        cmp     ecx,TOP_Y
+        jb      .drag
+        cmp     ecx,BOTTOM_Y
+        jb      .wait
+.drag:
+        call    selection_poll
+        jmp     main_loop
+.press:
+        mov     byte [select_drag],0
         movzx   edi, ax
         shr     eax, 16
         mov     esi, eax
@@ -392,6 +456,21 @@ main_loop:
         jmp     main_loop
 .auxiliary:
         call    auxiliary_click
+        jmp     main_loop
+.side:
+        mov     edi,SYSTEM_POINTER_EXT
+        mov     eax,SYS_SYSTEM
+        syscall
+        and     eax,edx
+        and     eax,POINTER_BUTTON_SIDE or POINTER_BUTTON_EXTRA
+        cmp     eax,POINTER_BUTTON_SIDE
+        je      .back
+        cmp     eax,POINTER_BUTTON_EXTRA
+        jne     .wait
+        call    history_forward
+        jmp     main_loop
+.back:
+        call    history_back
         jmp     main_loop
 .wheel:
         mov     edi,SYSTEM_POINTER_SCROLL
@@ -406,7 +485,8 @@ main_loop:
         call    set_scroll
         jmp     main_loop
 .key:
-        mov     eax, SYS_READ_KEY
+        mov     edi, SYSTEM_READ_KEY_TEXT
+        mov     eax, SYS_SYSTEM
         syscall
         call    browser_key
         jmp     main_loop
@@ -428,19 +508,42 @@ quit:
         xor     eax, eax
         syscall
 
+include 'local-path.inc'
 include 'navigation.inc'
+include 'guide.inc'
 include 'history-page.inc'
 include 'docx.inc'
 include 'docx-format.inc'
 include 'docx-table.inc'
 include 'docx-merge.inc'
 include 'html.inc'
+include 'form-layout.inc'
+include 'form-view.inc'
+include 'form-input.inc'
+include 'form-submit.inc'
+include 'cookies.inc'
+include 'response-cache.inc'
+cache_clock:
+        xor     edi,edi
+        xor     esi,esi
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        ret
+
 include 'encoding.inc'
 include 'styles.inc'
 include 'tables.inc'
 include 'images.inc'
 include 'image-data.inc'
+TEXT_CJK16 = 1
+include 'field-text.inc'
+include 'wide-bitmap.inc'
 include 'paint.inc'
+include 'omnibox.inc'
+include 'font-settings.inc'
+include 'text-records.inc'
+include 'selection.inc'
+include 'find.inc'
 include 'input.inc'
 include 'source-editor.inc'
 include 'link-menu.inc'
@@ -453,9 +556,15 @@ include '../common/http-response.inc'
 include '../common/dns-query.inc'
 include '../common/parse-ipv4.inc'
 include '../common/open-dialog.inc'
+LINE_EDIT_UTF8 = 1
 include '../common/line-edit.inc'
+include '../common/line-paste.inc'
+include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
+include '../common/utf8.inc'
 include '../common/fileio.inc'
 include '../common/ini.inc'
+include '../common/ini-edit.inc'
 include '../common/canvas.inc'
 include '../common/jpeg/runtime.inc'
 include '../common/jpeg/decoder.inc'
@@ -478,4 +587,4 @@ tls_error db 'HTTPS transport unavailable.',0
 bad_scheme db 'Unsupported address.',0
 layout_full db 'Page layout limit reached.',0
 
-startup_url_limit db 'Startup address exceeds the URL limit.',0
+address_limit db 'Address exceeds the URL limit.',0

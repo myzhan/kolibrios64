@@ -25,20 +25,10 @@ virtio_pci_capability:
         app_enter
         mov     r12d, ecx
         mov     ebx, edx
-        lea     ecx, [rbx + 4]
-        call    pci_cfg_read
-        test    eax, 1 shl 20          ; PCI status indicates a capability list
-        jz      .bad
-        lea     ecx, [rbx + 0x34]
-        call    pci_cfg_read
-        movzx   r13d, al
-        mov     r14d, 48
+        call    pci_cap_first
 .entry:
-        and     r13d, 0xfc
-        cmp     r13d, 0x40
-        jb      .bad
-        lea     ecx, [rbx + r13]
-        call    pci_cfg_read
+        jc      .bad
+        movzx   r13d,cl
         mov     r15d, eax
         cmp     al, 9                  ; PCI vendor-specific capability
         jne     .next
@@ -115,10 +105,8 @@ virtio_pci_capability:
         xor     eax, eax
         jmp     .out
 .next:
-        shr     r15d, 8
-        movzx   r13d, r15b
-        dec     r14d
-        jnz     .entry
+        call    pci_cap_next
+        jmp     .entry
 .bad:
         mov     eax, MM_ENOTSUP
 .out:

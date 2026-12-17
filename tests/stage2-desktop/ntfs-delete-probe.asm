@@ -99,6 +99,40 @@ end if
 first  db '1:/Grow/Cut.bin',0
 second db '2:/Grow/Cut.bin',0
 third  db '3:/Grow/Cut.bin',0
+else if defined NTFS_DELETE_SEPARATOR
+        dq left
+        dd 2, 0
+        dq left
+        dd 2, -3
+        dq alternate
+        dd 2, 0
+        dq branch_or_fault
+if NTFS_DELETE_SEPARATOR = 1
+        dd 2, 0
+else
+        dd 2, -9
+end if
+        dq 0
+left            db '1:/Grow/Middle.bin',0
+alternate       db '2:/Grow/Middle.bin',0
+branch_or_fault db '3:/Grow/Middle.bin',0
+else if defined NTFS_PRUNE_SUBTREE
+        dq root
+        dd 2, 0
+        dq root
+        dd 2, -3
+        dq branch_path
+        dd 2, 0
+        dq third
+if NTFS_PRUNE_SUBTREE = 1
+        dd 2, 0
+else
+        dd 2, -9
+end if
+        dq 0
+root        db '1:/Grow/Middle.bin',0
+branch_path db '2:/Grow/Middle.bin',0
+third       db '3:/Grow/Middle.bin',0
 else
         dq nested
         dd MUTATE_RMDIR, -12
@@ -106,8 +140,6 @@ else
         dd MUTATE_RMDIR, -5
         dq trailing
         dd 2, -5
-        dq separator
-        dd 2, -6
         dq alias
         dd 2, 0
         dq posix
@@ -123,7 +155,6 @@ else
 nested    db '1:/Nested/Reused',0
 cut       db '1:/Grow/Cut.bin',0
 trailing  db '1:/Grow/Cut.bin/',0
-separator db '1:/Grow/Zero.bin',0
 alias     db '1:/Grow/LARGE~1.BIN',0
 posix     db '1:/Grow/Zzz.bin',0
 fault     db '2:/Grow/Cut.bin',0

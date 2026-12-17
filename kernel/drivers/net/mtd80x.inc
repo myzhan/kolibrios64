@@ -2,8 +2,11 @@
 MTD800_PCI_ID = 0x08001516
 MTD803_PCI_ID = 0x08031516
 MTD891_PCI_ID = 0x08911516
-MTD_TX_COUNT  = 4
+MTD_TX_COUNT  = 6
 MTD_TX_BUFFER = net_tx_ring + 256
+if 256 + MTD_TX_COUNT * NET_FRAME_CAP > NET_Q_PAGES * 4096
+        err 'MTD transmit buffers exceed DMA area'
+end if
 MTD_TIMEOUT   = 2 * IRQ_TICK_HZ
 
 MTD_MAC        = 0x00
@@ -44,6 +47,37 @@ macro mtd_write offset
         nic_port offset
         out     dx,eax
 end macro
+
+; mtd80x.asm FBE | TUNF | CNTOVF | RBU | TI | RI, plus the
+; receive-overflow and link-change causes handled in mtd_pump.
+MTD_IRQ_EVENTS = MTD_DMA_ERROR or MTD_RX_STALL or MTD_LINK_EVENT or 0x4c
+mtd_irq_masked:
+        mtd_read MTD_IMR
+        test    eax,eax
+        ret
+
+mtd_irq_enable:
+        mov     eax,MTD_IRQ_EVENTS
+        mtd_write MTD_IMR
+        mtd_read MTD_IMR
+        cmp     eax,MTD_IRQ_EVENTS
+        ret
+
+mtd_irq_disable:
+        xor     eax,eax
+        mtd_write MTD_IMR
+        ret
+
+mtd_irq_ack:
+        mtd_read MTD_ISR
+        cmp     eax,-1
+        je      .out
+        and     eax,MTD_IRQ_EVENTS
+        jz      .out
+        mov     [mtd_causes],eax
+        mtd_write MTD_ISR
+.out:
+        ret
 
 mtd_init:
         app_enter
@@ -115,8 +149,8 @@ mtd_reset:
         call    pci_cfg_read
         test    al,4
         jnz     .fail
-        xor     eax,eax
-        mtd_write MTD_IMR
+        call    mtd_irq_disable
+        mov     dword [mtd_causes],0
         mtd_write MTD_CONFIG
         mov     eax,1
         mtd_write MTD_BUS
@@ -191,6 +225,7 @@ mtd_configure:
 .tx:
         mov     [rdi+8],eax
         mov     [rdi+12],edx
+        add     eax,NET_FRAME_CAP
         add     edx,32
         add     rdi,32
         loop    .tx
@@ -199,6 +234,8 @@ mtd_configure:
         mtd_write MTD_TX_BASE
         mov     dword [mtd_rx_slot],0
         mov     dword [mtd_tx_slot],0
+        mov     dword [mtd_tx_last],0
+        mov     dword [mtd_tx_pending],0
         mov     byte [net_tx_busy],0
 
         mov     ecx,[mtd_pci]
@@ -360,10 +397,16 @@ mtd_media:
 mtd_send:
         cmp     byte [net_carrier_down],0
         jne     .out
+        cmp     byte [net_tx_busy],0
+        jne     .out
         app_enter
         mov     eax,[mtd_tx_slot]
+        imul    edi,eax,NET_FRAME_CAP
+        lea     rdi,[MTD_TX_BUFFER+rdi]
         shl     eax,5
         lea     r8,[net_tx_ring+rax]
+        test    dword [r8+0],MTD_OWN
+        jnz     .owned
         mov     eax,ecx
         shl     eax,11
         or      eax,ecx
@@ -374,33 +417,32 @@ mtd_send:
 .control:
         mov     [r8+4],eax
         lea     rsi,[net_tx_frame]
-        lea     rdi,[MTD_TX_BUFFER]
         cld
         rep     movsb
         sfence
         mov     dword [r8],MTD_OWN
         sfence
-        mov     rax,[irq_tick_count]
-        add     rax,MTD_TIMEOUT
-        mov     [mtd_tx_due],rax
-        mov     byte [net_tx_busy],1
+        nic_tx_submit mtd_tx_slot, mtd_tx_pending, MTD_TX_COUNT, mtd_tx_due, MTD_TIMEOUT
         xor     eax,eax
         mtd_write MTD_TX_POLL
+.owned:
         app_leave
 .out:
         ret
 
 mtd_reap:
-        cmp     byte [net_tx_busy],0
+        cmp     dword [mtd_tx_pending],0
         je      .out
         mtd_read MTD_ISR
         test    eax,MTD_DMA_ERROR
         jnz     .out
-        mov     ecx,[mtd_tx_slot]
+.next:
+        mov     ecx,[mtd_tx_last]
         shl     ecx,5
         mov     eax,[net_tx_ring+rcx]
         test    eax,MTD_OWN
         jnz     .out
+        lfence
         cmp     word [mtd_model],MTD891_PCI_ID shr 16
         je      .count                ; enhanced mode reports errors in the MAC
         test    eax,MTD_TX_ERRORS
@@ -408,9 +450,9 @@ mtd_reap:
 .count:
         inc     qword [net_tx_packets]
 .advance:
-        inc     dword [mtd_tx_slot]
-        and     dword [mtd_tx_slot],MTD_TX_COUNT-1
-        mov     byte [net_tx_busy],0
+        nic_tx_retire mtd_tx_last, mtd_tx_pending, MTD_TX_COUNT, mtd_tx_due, MTD_TIMEOUT
+        cmp     dword [mtd_tx_pending],0
+        jne     .next
 .out:
         ret
 
@@ -418,13 +460,24 @@ mtd_pump:
         app_enter
         cmp     byte [mtd_dead],0
         jne     .done
+        ; In IRQ mode only the interrupt acknowledgement clears causes.
+        ; Preserve the snapshot until both media and RX recovery can use it.
+        cmp     dword [pci_intx_index],0
+        jne     .pending
+        cmp     dword [pci_msi_function],0
+        jne     .pending
         mtd_read MTD_ISR
-        test    eax,MTD_DMA_ERROR
-        jnz     .restart
         mov     ebp,eax
         mtd_write MTD_ISR
+        jmp     .status
+.pending:
+        xor     ebp,ebp
+        xchg    ebp,[mtd_causes]
+.status:
+        test    ebp,MTD_DMA_ERROR
+        jnz     .restart
         call    mtd_reap
-        cmp     byte [net_tx_busy],0
+        cmp     dword [mtd_tx_pending],0
         je      .media
         mov     rax,[irq_tick_count]
         cmp     rax,[mtd_tx_due]
@@ -487,12 +540,30 @@ mtd_pump:
         test    eax,eax
         jz      .dead
         call    mtd_configure
-        ; Force a PHY sample on the next pump after the MAC reset.
-        mov     qword [mtd_next_media],0
-        jmp     .done
+        ; Restore the PHY result before this pass runs the protocol timers.
+        ; A MAC-only reset does not imply a cable disconnect.
+        call    mtd_media
+        test    eax,eax
+        jz      .reset_fail
+        cmp     dword [pci_intx_index],0
+        jne     .rearm
+        cmp     dword [pci_msi_function],0
+        je      .done
+.rearm:
+        call    mtd_irq_enable
+        je      .done
+        jmp     .stop_irq
+.reset_fail:
+        call    mtd_reset
 .dead:
         mov     byte [mtd_dead],1
         mov     byte [net_tx_busy],0
+        cmp     dword [pci_intx_index],0
+        jne     .stop_irq
+        cmp     dword [pci_msi_function],0
+        je      .done
+.stop_irq:
+        call    net_irq_stop
 .done:
         app_leave
         ret

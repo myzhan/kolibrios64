@@ -1,10 +1,11 @@
 ; Native Pixie folder player.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 WINDOW_CLIENT_WIDTH = 322
 WINDOW_CLIENT_HEIGHT = 425
@@ -14,11 +15,15 @@ include '../common/screen.inc'
 include '../common/system.inc'
 include '../common/decimal.inc'
 
+FILE_DIALOG_LONG = 1
+FILE_DIALOG_FILTERED = 1
+dialog_filter db 'mp3,wav,xm',0
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
 dialog_pid  rq 1
-dialog_arg  rb 32
-dialog_path rb 128
+dialog_reader rq 1
+dialog_arg  rb 32 + 256
+dialog_path rb PROCESS_PATH_BYTES
 align 16
 pixie_bss = $
 end virtual

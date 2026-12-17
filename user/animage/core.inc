@@ -7,13 +7,13 @@ editor_main:
         push r13
         push r12
         push rbx
-        push rax
+        sub rsp, 40
         mov rbx, rdi
         mov edi, 640
         mov esi, 400
         call blank
         test eax, eax
-        je animage_LBB0_132
+        je animage_LBB0_123
         mov dword[brush], 1
         cmp byte[rbx], 0
         je animage_LBB0_4
@@ -31,7 +31,7 @@ animage_LBB0_4:
         pop r14
 animage_LBB0_5:
         cmp byte[quit], 0
-        jne animage_LBB0_132
+        jne animage_LBB0_123
         call pick_pending
         test eax, eax
         je animage_LBB0_11
@@ -63,19 +63,19 @@ animage_LBB0_13:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        mov r12, rax
-        test r12b, 1
-        je animage_LBB0_66
+        mov r15, rax
+        test r15b, 1
+        je animage_LBB0_60
         call key_event
-        mov r14d, eax
-        test r14w, r14w
-        js animage_LBB0_65
-        mov r13d, r14d
-        sar r13d, 8
-        mov r15d, dword[modal]
-        cmp r13d, 1
+        mov ebx, eax
+        test bx, bx
+        js animage_LBB0_59
+        mov r12d, ebx
+        sar r12d, 8
+        mov r13d, dword[modal]
+        cmp r12d, 1
         jne animage_LBB0_22
-        test r15d, r15d
+        test r13d, r13d
         jne animage_LBB0_20
         cmp dword[menu], 0
         jne animage_LBB0_20
@@ -84,153 +84,148 @@ animage_LBB0_13:
         test byte[poly], 1
         jne animage_LBB0_20
         mov byte[quit], 1
-        jmp animage_LBB0_65
+        jmp animage_LBB0_59
 animage_LBB0_22:
-        movzx ebx, r14b
-        test r15d, r15d
+        movzx r14d, bl
+        test r13d, r13d
         lea rdx, [zoom_key.keys]
         je animage_LBB0_23
-        cmp r13d, 28
+        cmp r12d, 28
         jne animage_LBB0_29
         call accept
-        jmp animage_LBB0_65
+        jmp animage_LBB0_59
 animage_LBB0_20:
         xor eax, eax
         mov byte[poly], al
         and dword[menu], 0
         mov byte[sel], al
         and dword[modal], 0
-        jmp animage_LBB0_65
+        jmp animage_LBB0_59
 animage_LBB0_23:
         xor eax, eax
 animage_LBB0_24:
         cmp rax, 6
-        je animage_LBB0_50
+        je animage_LBB0_44
         movsx ecx, byte[rax + rdx]
-        cmp ebx, ecx
-        je animage_LBB0_49
+        cmp r14d, ecx
+        je animage_LBB0_43
         inc rax
         jmp animage_LBB0_24
 animage_LBB0_29:
-        cmp r15d, 3
-        jne animage_LBB0_38
-        lea rdi, [edit]
-        call count
-        cmp r13d, 339
-        jne animage_LBB0_32
-        mov byte[edit], 0
-        jmp animage_LBB0_65
-animage_LBB0_49:
+        mov eax, r12d
+        xor eax, 15
+        mov ecx, r13d
+        xor ecx, 2
+        or ecx, eax
+        jne animage_LBB0_31
+        xor byte[field], 1
+        jmp animage_LBB0_59
+animage_LBB0_43:
         and dword[pan_y], 0
         mov dword[zoom_index], eax
         and dword[pan_x], 0
-animage_LBB0_50:
-        cmp r13d, 60
-        je animage_LBB0_59
-        cmp r13d, 328
-        je animage_LBB0_57
-        cmp r13d, 336
-        je animage_LBB0_58
-        cmp r13d, 333
-        je animage_LBB0_56
-        cmp r13d, 331
-        jne animage_LBB0_60
+animage_LBB0_44:
+        cmp r12d, 60
+        je animage_LBB0_53
+        cmp r12d, 328
+        je animage_LBB0_51
+        cmp r12d, 336
+        je animage_LBB0_52
+        cmp r12d, 333
+        je animage_LBB0_50
+        cmp r12d, 331
+        jne animage_LBB0_54
         add dword[pan_x], -20
-        jmp animage_LBB0_60
-animage_LBB0_38:
-        mov eax, r13d
-        xor eax, 15
-        mov ecx, r15d
-        xor ecx, 2
-        or ecx, eax
-        jne animage_LBB0_40
-        xor byte[field], 1
-        jmp animage_LBB0_65
-animage_LBB0_32:
-        cmp r13d, 14
-        sete cl
-        test eax, eax
-        setne dl
-        and dl, cl
-        cmp dl, 1
-        jne animage_LBB0_34
-        dec eax
-        lea rcx, [edit]
-        mov byte[rax + rcx], 0
-        jmp animage_LBB0_65
-animage_LBB0_40:
+        jmp animage_LBB0_54
+animage_LBB0_31:
         cmp dword[field], 0
         lea rdi, [height_text]
         lea rax, [width_text]
         cmove rdi, rax
-        cmp r15d, 1
+        cmp r13d, 1
         lea rax, [edit]
         cmove rdi, rax
         mov qword[rbp - 48], rdi
         call count
-        cmp r13d, 14
-        jne animage_LBB0_43
+        mov ecx, eax
+        cmp r12d, 14
+        jne animage_LBB0_37
         test eax, eax
-        je animage_LBB0_43
-        dec eax
-        mov rcx, qword[rbp - 48]
-        mov byte[rcx + rax], 0
-        jmp animage_LBB0_65
-animage_LBB0_57:
+        je animage_LBB0_37
+        dec rcx
+        mov edx, 4294967295
+        mov rsi, qword[rbp - 48]
+animage_LBB0_34:
+        mov rax, rcx
+        and rax, rdx
+        je animage_LBB0_36
+        dec rcx
+        cmp byte[rsi + rax], -64
+        jl animage_LBB0_34
+animage_LBB0_36:
+        mov byte[rsi + rax], 0
+        jmp animage_LBB0_59
+animage_LBB0_37:
+        cmp r12d, 339
+        jne animage_LBB0_39
+        mov rax, qword[rbp - 48]
+        mov byte[rax], 0
+        jmp animage_LBB0_59
+animage_LBB0_51:
         add dword[pan_y], -20
-        jmp animage_LBB0_60
-animage_LBB0_56:
+        jmp animage_LBB0_54
+animage_LBB0_50:
         add dword[pan_x], 20
-        jmp animage_LBB0_60
-animage_LBB0_58:
+        jmp animage_LBB0_54
+animage_LBB0_52:
         add dword[pan_y], 20
-        jmp animage_LBB0_60
-animage_LBB0_59:
+        jmp animage_LBB0_54
+animage_LBB0_53:
         xor edi, edi
         push 2
         pop rsi
         call action
-animage_LBB0_60:
-        cmp r14b, 25
-        je animage_LBB0_63
-        movzx eax, r14b
+animage_LBB0_54:
+        cmp bl, 25
+        je animage_LBB0_57
+        movzx eax, bl
         cmp eax, 26
-        jne animage_LBB0_65
+        jne animage_LBB0_59
         push 1
         pop rdi
         xor esi, esi
-        jmp animage_LBB0_64
-animage_LBB0_63:
+        jmp animage_LBB0_58
+animage_LBB0_57:
         push 1
         pop rdi
         mov esi, edi
-animage_LBB0_64:
+animage_LBB0_58:
         call action
-animage_LBB0_65:
+animage_LBB0_59:
         call draw
         push 2
         pop rbx
         push 15
         pop r14
-animage_LBB0_66:
-        test r12b, 2
-        jne animage_LBB0_68
+animage_LBB0_60:
+        test r15b, 2
+        jne animage_LBB0_62
         cmp dword[dragging], 0
         je animage_LBB0_5
-animage_LBB0_68:
+animage_LBB0_62:
         call pointer_state
         test eax, eax
-        js animage_LBB0_131
-        mov r15, rax
-        shr r15, 32
+        js animage_LBB0_122
+        mov r13, rax
+        shr r13, 32
         movzx r12d, ax
-        mov r13d, eax
-        shr r13d, 16
-        bt r15d, 8
-        jb animage_LBB0_70
+        mov r15d, eax
+        shr r15d, 16
+        bt r13d, 8
+        jb animage_LBB0_64
         mov eax, dword[dragging]
         cmp eax, 1
-        jne animage_LBB0_126
+        jne animage_LBB0_117
         mov eax, dword[zoom_index]
         lea rcx, [zooms]
         mov ecx, dword[rcx + 4*rax]
@@ -245,7 +240,7 @@ animage_LBB0_68:
         test eax, eax
         mov r8d, 0
         cmovs edi, r8d
-        lea eax, [r13 - 74]
+        lea eax, [r15 - 74]
         cdq
         idiv ecx
         add eax, dword[pan_y]
@@ -256,145 +251,138 @@ animage_LBB0_68:
         test eax, eax
         cmovs esi, r8d
         cmp edi, dword[last_x]
-        jne animage_LBB0_122
+        jne animage_LBB0_113
         cmp esi, dword[last_y]
-        jne animage_LBB0_122
+        jne animage_LBB0_113
         cmp dword[tool], 2
         setne al
-        test r15b, 1
+        test r13b, 1
         sete cl
         or cl, al
-        jne animage_LBB0_125
-animage_LBB0_122:
+        jne animage_LBB0_116
+animage_LBB0_113:
         xor edx, edx
-animage_LBB0_123:
+animage_LBB0_114:
         call stroke
-        jmp animage_LBB0_124
-animage_LBB0_70:
+        jmp animage_LBB0_115
+animage_LBB0_64:
         mov ecx, dword[modal]
         test ecx, ecx
         lea r8, [menu_x]
-        je animage_LBB0_81
-        cmp ecx, 3
-        jne animage_LBB0_78
-        lea eax, [r12 - 109]
-        cmp eax, 144
+        je animage_LBB0_69
+        lea edx, [r12 - 218]
+        cmp edx, 60
         setb dl
-        lea ecx, [r13 - 71]
-        cmp ecx, 36
+        lea esi, [r15 - 154]
+        cmp esi, 23
         setb sil
         and sil, dl
         cmp sil, 1
-        jne animage_LBB0_74
-        movzx eax, al
-        mov dl, 18
-        div dl
-        xor edx, edx
-        cmp ecx, 18
-        setae dl
-        movzx eax, al
-        lea eax, [rax + 8*rdx]
-        lea rcx, [colors]
-        mov eax, dword[rcx + 4*rax]
-        mov dword[ink], eax
-animage_LBB0_77:
-        and dword[modal], 0
-        jmp animage_LBB0_124
-animage_LBB0_81:
+        jne animage_LBB0_67
+        call accept
+        jmp animage_LBB0_115
+animage_LBB0_69:
         cmp eax, 1179647
-        ja animage_LBB0_88
+        ja animage_LBB0_76
         push 4
         pop rcx
         mov edx, ecx
-animage_LBB0_83:
+animage_LBB0_71:
         dec edx
-        js animage_LBB0_88
+        js animage_LBB0_76
         mov esi, edx
         mov esi, dword[r8 + 4*rsi]
         cmp r12d, esi
-        jl animage_LBB0_86
+        jl animage_LBB0_74
         lea edi, [rsi + 49]
         add esi, 84
         cmp ecx, 3
         cmovne esi, edi
         cmp r12d, esi
-        jl animage_LBB0_87
-animage_LBB0_86:
+        jl animage_LBB0_75
+animage_LBB0_74:
         mov ecx, edx
-        jmp animage_LBB0_83
-animage_LBB0_78:
-        lea edx, [r12 - 218]
-        cmp edx, 60
-        setb dl
-        lea esi, [r13 - 154]
-        cmp esi, 23
-        setb sil
-        and sil, dl
-        cmp sil, 1
-        je animage_LBB0_75
-        cmp ecx, 2
-        sete cl
-        lea edx, [r12 - 219]
-        cmp edx, 103
-        setb dl
-        lea esi, [r13 - 95]
-        cmp esi, 45
-        setb sil
-        and sil, dl
-        and sil, cl
-        cmp sil, 1
-        jne animage_LBB0_124
-        xor ecx, ecx
-        cmp eax, 7864320
-        setae cl
-        mov dword[field], ecx
-        jmp animage_LBB0_124
-animage_LBB0_88:
+        jmp animage_LBB0_71
+animage_LBB0_76:
         mov edi, dword[menu]
         test edi, edi
-        je animage_LBB0_94
+        je animage_LBB0_82
         and dword[menu], 0
         dec edi
         mov ecx, dword[r8 + 4*rdi]
         cmp r12d, ecx
-        jl animage_LBB0_124
+        jl animage_LBB0_115
         cmp eax, 1245184
-        jb animage_LBB0_124
+        jb animage_LBB0_115
         add ecx, 104
         cmp r12d, ecx
-        jge animage_LBB0_124
+        jge animage_LBB0_115
         lea rax, [lengths]
         imul eax, dword[rax + 4*rdi], 18
         add eax, 19
-        cmp r13d, eax
-        jge animage_LBB0_124
-        lea eax, [r13 - 19]
+        cmp r15d, eax
+        jge animage_LBB0_115
+        lea eax, [r15 - 19]
         xor edx, edx
         push 18
         pop rcx
         div ecx
         mov esi, eax
         call action
-        jmp animage_LBB0_124
-animage_LBB0_74:
-        lea eax, [r13 - 110]
-        cmp eax, 21
+        jmp animage_LBB0_115
+animage_LBB0_67:
+        cmp ecx, 2
+        sete cl
+        lea edx, [r12 - 219]
+        cmp edx, 103
+        setb dl
+        lea esi, [r15 - 95]
+        cmp esi, 45
+        setb sil
+        and sil, dl
+        and sil, cl
+        cmp sil, 1
+        jne animage_LBB0_115
+        xor ecx, ecx
+        cmp eax, 7864320
+        setae cl
+        mov dword[field], ecx
+        jmp animage_LBB0_115
+animage_LBB0_82:
+        and qword[status], 0
+        lea eax, [r15 - 24]
+        cmp eax, 20
         setb al
-        lea ecx, [r12 - 198]
-        cmp ecx, 51
-        setb cl
-        and cl, al
-        cmp cl, 1
-        jne animage_LBB0_76
+        lea ecx, [r12 - 3]
+        cmp ecx, 416
+        setb dl
+        and dl, al
+        cmp dl, 1
+        jne animage_LBB0_88
+        mov eax, ecx
+        xor edx, edx
+        mov si, 22
+        div si
+        cmp dx, 18
+        ja animage_LBB0_115
+        cmp ecx, 263
+        ja animage_LBB0_86
+        movzx eax, ax
+        mov dword[tool], eax
+        mov byte[poly], 0
+        jmp animage_LBB0_115
 animage_LBB0_75:
-        call accept
-animage_LBB0_124:
+        cmp dword[menu], ecx
+        mov eax, 0
+        cmove ecx, eax
+        mov dword[menu], ecx
+animage_LBB0_115:
         call draw
-animage_LBB0_125:
+animage_LBB0_116:
         mov eax, dword[dragging]
-animage_LBB0_126:
+animage_LBB0_117:
         cmp eax, 2
-        jne animage_LBB0_128
+        jne animage_LBB0_119
         add r12d, -3
         imul r12d, dword[width]
         mov eax, r12d
@@ -413,12 +401,12 @@ animage_LBB0_126:
         mov dword[pan_x], ecx
         call draw
         mov eax, dword[dragging]
-animage_LBB0_128:
+animage_LBB0_119:
         cmp eax, 3
-        jne animage_LBB0_130
-        add r13d, -74
-        imul r13d, dword[height]
-        mov eax, r13d
+        jne animage_LBB0_121
+        add r15d, -74
+        imul r15d, dword[height]
+        mov eax, r15d
         cdq
         mov ecx, 283
         idiv ecx
@@ -433,156 +421,116 @@ animage_LBB0_128:
         sub ecx, eax
         mov dword[pan_y], ecx
         call draw
-animage_LBB0_130:
-        test r15b, 1
+animage_LBB0_121:
+        test r13b, 1
         jne animage_LBB0_5
-animage_LBB0_131:
+animage_LBB0_122:
         and dword[dragging], 0
         jmp animage_LBB0_5
-animage_LBB0_94:
-        and qword[status], 0
-        lea eax, [r13 - 24]
-        cmp eax, 20
-        setb al
-        lea ecx, [r12 - 3]
-        cmp ecx, 416
-        setb dl
-        and dl, al
-        cmp dl, 1
-        jne animage_LBB0_100
-        mov eax, ecx
-        xor edx, edx
-        mov si, 22
-        div si
-        cmp dx, 18
-        ja animage_LBB0_124
-        cmp ecx, 263
-        ja animage_LBB0_98
-        movzx eax, ax
-        mov dword[tool], eax
-        mov byte[poly], 0
-        jmp animage_LBB0_124
-animage_LBB0_76:
-        lea eax, [r12 - 253]
-        cmp eax, -146
-        setb al
-        lea ecx, [r13 - 134]
-        cmp ecx, -65
-        setb cl
-        or cl, al
-        cmp cl, 1
-        je animage_LBB0_77
-        jmp animage_LBB0_124
-animage_LBB0_87:
-        cmp dword[menu], ecx
-        mov eax, 0
-        cmove ecx, eax
-        mov dword[menu], ecx
-        jmp animage_LBB0_124
-animage_LBB0_100:
-        lea eax, [r13 - 48]
+animage_LBB0_88:
+        lea eax, [r15 - 48]
         cmp eax, 21
-        ja animage_LBB0_110
+        ja animage_LBB0_101
         cmp ecx, 94
-        ja animage_LBB0_103
+        ja animage_LBB0_91
         movzx eax, cl
         mov cl, 19
         div cl
         inc al
         movzx eax, al
         mov dword[brush], eax
-        jmp animage_LBB0_124
-animage_LBB0_43:
-        cmp r13d, 339
-        jne animage_LBB0_45
+        jmp animage_LBB0_115
+animage_LBB0_39:
+        lea esi, [r14 - 32]
+        cmp r13d, 1
+        push 5
+        pop rdx
+        mov edi, 4095
+        cmove edx, edi
+        cmp esi, 94
+        ja animage_LBB0_59
+        cmp eax, edx
+        jae animage_LBB0_59
+        cmp r13d, 1
+        sete al
+        add r14d, -48
+        cmp r14d, 10
+        setb dl
+        or dl, al
+        cmp dl, 1
+        jne animage_LBB0_59
         mov rax, qword[rbp - 48]
-        mov byte[rax], 0
-        jmp animage_LBB0_65
-animage_LBB0_34:
-        cmp eax, 5
-        ja animage_LBB0_65
-        lea ecx, [rbx - 48]
-        cmp ecx, 10
-        jb animage_LBB0_37
-        or ebx, 32
-        add ebx, -97
-        cmp ebx, 5
-        ja animage_LBB0_65
-animage_LBB0_37:
-        mov eax, eax
-        lea rcx, [edit]
-        mov byte[rax + rcx], r14b
+        mov byte[rax + rcx], bl
         mov byte[rax + rcx + 1], 0
-        jmp animage_LBB0_65
-animage_LBB0_110:
+        jmp animage_LBB0_59
+animage_LBB0_101:
         cmp ecx, 553
         setb al
-        lea edx, [r13 - 357]
+        lea edx, [r15 - 357]
         cmp edx, 19
         setb dl
         and dl, al
         cmp dl, 1
-        jne animage_LBB0_112
+        jne animage_LBB0_103
         mov dword[dragging], 2
-        jmp animage_LBB0_124
-animage_LBB0_45:
-        lea edx, [rbx - 32]
-        cmp r15d, 1
-        push 5
-        pop rcx
-        push 127
-        pop rsi
-        cmove ecx, esi
-        cmp edx, 94
-        ja animage_LBB0_65
-        cmp eax, ecx
-        jae animage_LBB0_65
-        cmp r15d, 1
-        sete cl
-        add ebx, -48
-        cmp ebx, 10
-        setb dl
-        or dl, cl
-        cmp dl, 1
-        jne animage_LBB0_65
-        mov eax, eax
-        mov rcx, qword[rbp - 48]
-        mov byte[rcx + rax], r14b
-        mov byte[rcx + rax + 1], 0
-        jmp animage_LBB0_65
-animage_LBB0_98:
+        jmp animage_LBB0_115
+animage_LBB0_86:
         lea eax, [r12 - 289]
         cmp eax, 43
-        ja animage_LBB0_124
+        ja animage_LBB0_115
         lea eax, [r12 - 311]
         xor edi, edi
         cmp eax, 22
         setb dil
         call reflect
-        jmp animage_LBB0_124
-animage_LBB0_103:
+        jmp animage_LBB0_115
+animage_LBB0_91:
         lea eax, [r12 - 107]
         cmp eax, 44
-        ja animage_LBB0_108
-        mov eax, dword[ink]
-        push 20
-        pop rcx
+        ja animage_LBB0_99
+        push 10
+        pop rdi
+        push 1
+        pop rsi
         xor edx, edx
-        lea rdi, [click.hex]
-animage_LBB0_105:
-        cmp rdx, 6
-        je animage_LBB0_106
-        mov esi, eax
-        shr esi, cl
-        and esi, 15
-        mov sil, byte[rsi + rdi]
-        lea r8, [edit]
-        mov byte[rdx + r8], sil
-        inc rdx
-        add ecx, -4
-        jmp animage_LBB0_105
-animage_LBB0_112:
-        lea esi, [r13 - 74]
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        mov rdx, rax
+        mov rax, 4850179238772342784
+        xor rdx, rax
+        push 10
+        pop rdi
+        push 14
+        pop rsi
+        mov qword[rbp - 48], rdx
+        push 1
+        pop rcx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jle animage_LBB0_93
+        mov ecx, dword[ink]
+        mov dword[rax], ecx
+        mov byte[rbp - 80], 64
+        push 60
+        pop rcx
+        lea rax, [rbp - 79]
+        lea rsi, [pick_color.digits]
+        mov rdi, qword[rbp - 48]
+animage_LBB0_95:
+        cmp rcx, -4
+        je animage_LBB0_96
+        mov rdx, rdi
+        shr rdx, cl
+        and edx, 15
+        mov dl, byte[rdx + rsi]
+        mov byte[rax], dl
+        inc rax
+        add rcx, -4
+        jmp animage_LBB0_95
+animage_LBB0_103:
+        lea esi, [r15 - 74]
         cmp esi, 283
         setb al
         lea edx, [r12 - 556]
@@ -590,13 +538,13 @@ animage_LBB0_112:
         setb dl
         and dl, al
         cmp dl, 1
-        jne animage_LBB0_114
+        jne animage_LBB0_105
         mov dword[dragging], 3
-        jmp animage_LBB0_124
-animage_LBB0_108:
+        jmp animage_LBB0_115
+animage_LBB0_99:
         lea eax, [r12 - 177]
         cmp eax, 113
-        ja animage_LBB0_124
+        ja animage_LBB0_115
         movzx eax, al
         mov cl, 19
         div cl
@@ -604,18 +552,14 @@ animage_LBB0_108:
         and dword[pan_y], 0
         mov dword[zoom_index], eax
         and dword[pan_x], 0
-        jmp animage_LBB0_124
-animage_LBB0_106:
-        mov byte[edit+6], 0
-        mov dword[modal], 3
-        jmp animage_LBB0_124
-animage_LBB0_114:
+        jmp animage_LBB0_115
+animage_LBB0_105:
         cmp esi, 283
         setae al
         cmp ecx, 553
         setae dl
         or dl, al
-        jne animage_LBB0_124
+        jne animage_LBB0_115
         mov eax, dword[zoom_index]
         lea rdx, [zooms]
         mov r8d, dword[rdx + 4*rax]
@@ -628,17 +572,42 @@ animage_LBB0_114:
         cdq
         idiv r8d
         cmp edi, dword[width]
-        jge animage_LBB0_124
+        jge animage_LBB0_115
         add eax, dword[pan_y]
         cmp eax, dword[height]
-        jge animage_LBB0_124
+        jge animage_LBB0_115
         mov dword[dragging], 1
         mov esi, eax
         push 1
         pop rdx
-        jmp animage_LBB0_123
-animage_LBB0_132:
-        add rsp, 8
+        jmp animage_LBB0_114
+animage_LBB0_96:
+        mov byte[rbp - 63], 0
+        push 10
+        pop rdi
+        push 26
+        pop rsi
+        lea rdx, [animage_L_str_45]
+        lea rcx, [rbp - 80]
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js animage_LBB0_93
+        mov rdi, rax
+        call color_dialog_wait
+        mov rcx, rax
+        and rcx, -16777216
+        cmp rcx, 16777216
+        jne animage_LBB0_115
+        and eax, 16777215
+        mov dword[ink], eax
+        jmp animage_LBB0_115
+animage_LBB0_93:
+        lea rax, [animage_L_str_44]
+        mov qword[status], rax
+        jmp animage_LBB0_115
+animage_LBB0_123:
+        add rsp, 40
         pop rbx
         pop r12
         pop r13
@@ -1410,7 +1379,7 @@ animage_LBB3_26:
         mov ebx, dword[modal]
         lea eax, [rbx - 1]
         cmp eax, 1
-        ja animage_LBB3_33
+        ja animage_LBB3_32
         push 96
         pop rdi
         push 83
@@ -1453,74 +1422,6 @@ animage_LBB3_26:
         pop rsi
         mov rdx, rbx
         jmp animage_LBB3_30
-animage_LBB3_33:
-        cmp ebx, 3
-        jne animage_LBB3_32
-        push 107
-        pop rdi
-        push 69
-        pop rsi
-        push 65
-        pop rcx
-        mov edx, 146
-        mov r8d, 5592405
-        mov r9d, 14011851
-        call border
-        push 110
-        pop rbx
-        push 83
-        pop rdx
-        push 21
-        pop r14
-        mov edi, ebx
-        mov esi, ebx
-        mov ecx, r14d
-        mov r8d, 7829367
-        mov r9d, 16777215
-        call border
-        lea rdx, [edit]
-        push 114
-        pop rdi
-        push 116
-        pop r15
-        xor r12d, r12d
-        mov esi, r15d
-        xor ecx, ecx
-        call draw_label
-        push 51
-        pop rdx
-        mov edi, 198
-        mov esi, ebx
-        mov ecx, r14d
-        mov r8d, 7829367
-        mov r9d, 13421772
-        call border
-        lea rdx, [animage_L_str_7]
-        mov edi, 215
-        mov esi, r15d
-        xor ecx, ecx
-        call draw_label
-        lea r14, [colors]
-        push 16
-        pop rbx
-animage_LBB3_35:
-        cmp r12, 16
-        je animage_LBB3_32
-        mov eax, r12d
-        and eax, 7
-        imul edi, eax, 18
-        add edi, 109
-        mov eax, r12d
-        shr eax, 3
-        imul esi, eax, 18
-        add esi, 71
-        mov r8d, dword[r14]
-        mov edx, ebx
-        mov ecx, ebx
-        call box
-        inc r12
-        add r14, 4
-        jmp animage_LBB3_35
 animage_LBB3_29:
         lea rdx, [animage_L_str_5]
         push 110
@@ -2012,30 +1913,24 @@ animage_LBB7_4:
         pop rbp
         ret
 copy_name:
+        cmp rdi, rsi
+        je animage_LBB8_1
         push rbp
         mov rbp, rsp
-        push r15
         push r14
         push rbx
-        push rax
         mov rbx, rsi
         mov r14, rdi
         mov rdi, rsi
         call count
-        cmp eax, 127
-        push 127
-        pop r15
-        cmovb r15d, eax
+        lea edx, [rax + 1]
         mov rdi, r14
         mov rsi, rbx
-        mov rdx, r15
-        call memcpy
-        mov byte[r14 + r15], 0
-        add rsp, 8
         pop rbx
         pop r14
-        pop r15
         pop rbp
+        jmp memcpy
+animage_LBB8_1:
         ret
 count:
         push rbp
@@ -2254,37 +2149,16 @@ accept:
         push rbx
         push rax
         mov eax, dword[modal]
-        cmp eax, 1
-        je animage_LBB15_9
         cmp eax, 2
-        je animage_LBB15_11
-        cmp eax, 3
-        jne animage_LBB15_13
-        lea rbx, [edit]
-        mov rdi, rbx
-        call count
-        cmp eax, 6
-        jne animage_LBB15_13
-        xor eax, eax
-        xor ecx, ecx
-animage_LBB15_5:
-        cmp rax, 6
-        je animage_LBB15_8
-        movsx edx, byte[rax + rbx]
-        lea esi, [rdx - 48]
-        lea edi, [rdx - 48]
-        or edx, 32
-        add edx, -87
-        cmp sil, 10
-        cmovb edx, edi
-        cmp edx, 15
-        ja animage_LBB15_13
-        shl ecx, 4
-        or edx, ecx
-        inc rax
-        mov ecx, edx
-        jmp animage_LBB15_5
-animage_LBB15_11:
+        je animage_LBB15_4
+        cmp eax, 1
+        jne animage_LBB15_6
+        lea rdi, [edit]
+        call save_file
+        test eax, eax
+        jne animage_LBB15_3
+        jmp animage_LBB15_6
+animage_LBB15_4:
         lea rdi, [width_text]
         call parse
         mov ebx, eax
@@ -2294,21 +2168,14 @@ animage_LBB15_11:
         mov esi, eax
         call blank
         test eax, eax
-        jne animage_LBB15_10
+        je animage_LBB15_5
+animage_LBB15_3:
+        and dword[modal], 0
+        jmp animage_LBB15_6
+animage_LBB15_5:
         lea rax, [animage_L_str_36]
         mov qword[status], rax
-        jmp animage_LBB15_13
-animage_LBB15_9:
-        lea rdi, [edit]
-        call save_file
-        test eax, eax
-        jne animage_LBB15_10
-        jmp animage_LBB15_13
-animage_LBB15_8:
-        mov dword[ink], ecx
-animage_LBB15_10:
-        and dword[modal], 0
-animage_LBB15_13:
+animage_LBB15_6:
         add rsp, 8
         pop rbx
         pop rbp
@@ -2881,10 +2748,11 @@ animage_LBB17_13:
         je animage_LBB17_14
         mov edx, eax
         mov edx, dword[r14 + 4*rdx]
-        mov byte[rcx + rbx], dl
-        mov byte[rcx + rbx + 1], dh
+        mov esi, ecx
+        mov byte[rsi + rbx], dl
+        mov byte[rsi + rbx + 1], dh
         shr edx, 16
-        mov byte[rcx + rbx + 2], dl
+        mov byte[rsi + rbx + 2], dl
         add rcx, 3
         inc eax
         jmp animage_LBB17_13
@@ -3606,24 +3474,6 @@ animage_L_str_6:
         db 80,73,67,84,85,82,69,32,83,73,90,69,32,89,0
 animage_L_str_7:
         db 79,75,0
-        align 16
-colors:
-        dd 0
-        dd 8421504
-        dd 8388608
-        dd 8421376
-        dd 32768
-        dd 32896
-        dd 128
-        dd 8388736
-        dd 16777215
-        dd 12632256
-        dd 16711680
-        dd 16776960
-        dd 65280
-        dd 65535
-        dd 255
-        dd 16711935
 animage_L_str_8:
         db 70,105,108,101,0
 animage_L_str_9:
@@ -3732,8 +3582,12 @@ animage_L_str_42:
 animage_L_str_43:
         db 83,101,108,101,99,116,32,97,110,32,97,114,101,97,32,116,111,32,99,111,112,121,0
         align 16
-click.hex:
+pick_color.digits:
         db 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,0
+animage_L_str_44:
+        db 67,97,110,110,111,116,32,111,112,101,110,32,67,111,108,111,114,68,105,97,108,111,103,0
+animage_L_str_45:
+        db 47,83,89,83,47,67,79,76,82,68,73,65,76,0
         align 16
 stamp.bx:
         dd 4
@@ -3793,7 +3647,7 @@ canvas:
         rb 8
         align 16
 filename:
-        rb 128
+        rb 4096
         align 8
 arena:
         rb 8
@@ -3844,7 +3698,7 @@ modal:
         rb 4
         align 16
 edit:
-        rb 128
+        rb 4096
         align 4
 field:
         rb 4

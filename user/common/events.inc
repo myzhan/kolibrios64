@@ -11,7 +11,17 @@ EVENT_PCM_VOLUME = 32           ; PCM setting changed, including global volume s
 EVENT_MESSAGE = 64              ; process mailbox contains a message until PROC_RECEIVE
 EVENT_PIPE_READ = 128           ; RDX = owned read endpoint. Data or EOF is ready.
 EVENT_CHILD_EXIT = 256          ; R10 = direct child PID. PROC_WAIT still reaps the exit status.
+EVENT_BACKGROUND = 524288       ; original event 5, see SYSTEM_BACKGROUND_DAMAGE
+EVENT_SERIAL_RX = 262144        ; any process-owned COM port has unread bytes, until read or purged
+EVENT_SIGNAL = 131072          ; thread has pending 24-byte signals
+EVENT_IPC = 65536              ; thread IPC receive area has queued data
+EVENT_EXT_BUTTONS = 32768       ; unread client transitions for mouse buttons 4..32
+EVENT_CLIPBOARD = 16384         ; history changed since this thread last received the event
+EVENT_THREAD_MESSAGE = 8192     ; current thread mailbox has data
 EVENT_HSCROLL = 512             ; horizontal wheel input over the window client
+EVENT_WINDOW_RESIZE = 4096     ; client target differs from the current backing
+EVENT_REDRAW = 2048             ; coalesced window or screen refresh, independent of focus
+EVENT_KEY_LOCKS = 1024          ; keyboard lock state changed, independent of focus
 ; For a watched endpoint or child, losing access after the wait begins
 ; also wakes the caller. The corresponding read or wait reports the error.
 EVENT_MASK = EVENT_KEY or EVENT_POINTER

@@ -1,10 +1,12 @@
 ; Native ANIMAGE graphics editor. PNG uses the same scanline codecs as KIV.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
+FILE_DIALOG_LONG = 1
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/screen.inc'
@@ -17,7 +19,8 @@ virtual at 0x100600000
 frame rd 575*376
 dialog_pid rq 1
 dialog_arg rb 32
-dialog_path rb 128
+dialog_reader rq 1
+dialog_path rb PROCESS_PIPE_BYTES
 png_record rb IMAGE_RECORD_BYTES
 png_storage
 inflate_storage
@@ -52,6 +55,14 @@ start:
         syscall
 include '../common/native-calls.inc'
 include '../common/decimal.inc'
+color_dialog_wait:
+        mov     rsi,rdi
+        mov     edi,11                ; PROC_WAIT_BLOCK, RDX receives child result
+        mov     eax,10
+        syscall
+        test    eax,eax
+        cmovz   rax,rdx
+        ret
 include '../common/open-dialog.inc'
 pick_result:
         call    poll_file_dialog

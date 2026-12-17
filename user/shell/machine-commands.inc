@@ -80,6 +80,25 @@ format_os:
         ret
 
 format_native_abi:
+        mov     edi,SYSTEM_KERNEL_VERSION
+        lea     rsi,[data]
+        mov     edx,KERNEL_VERSION_SIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      .legacy
+        lea     rdi,[line]
+        mov     rax,rdx
+        stosq
+        mov     ax,' v'
+        stosw
+        movzx   eax,word [data+KERNEL_VERSION_MAJOR]
+        call    format_fetch_decimal
+        mov     al,'.'
+        stosb
+        movzx   eax,byte [data+KERNEL_VERSION_MINOR]
+        jmp     format_fetch_decimal
+.legacy:
         mov     edi,SYSTEM_NATIVE_ABI
         mov     eax,SYS_SYSTEM
         syscall
@@ -95,23 +114,44 @@ format_fetch_uptime:
         ret
 
 format_resolution:
+        mov     edi,SYSTEM_GRAPHICS_INFO
+        mov     esi,GRAPHICS_OUTPUT
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      .legacy
+        mov     r13d,edx
+        rol     eax,16
+        jmp     .size
+.legacy:
+        xor     r13d,r13d
         mov     edi,SYSTEM_DISPLAY_MODE
         mov     esi,DISPLAY_QUERY
         mov     eax,SYS_SYSTEM
         syscall
         test    eax,eax
         jle     format_unknown_machine_value
+.size:
         mov     r12d,eax
         movzx   eax,ax
         lea     rdi,[line]
         call    format_decimal
         dec     rdi
-        mov     word [rdi],' x'
-        mov     byte [rdi+2],' '
-        add     rdi,3
+        mov     al,'x'
+        stosb
         mov     eax,r12d
         shr     eax,16
-        jmp     format_fetch_decimal
+        call    format_fetch_decimal
+        test    r13d,r13d
+        jz      .done
+        mov     al,' '
+        stosb
+        mov     eax,r13d
+        call    format_fetch_decimal
+        mov     dword [rdi],'bpp'
+        add     rdi,3
+.done:
+        ret
 
 format_cpu_vendor:
         push    rbx

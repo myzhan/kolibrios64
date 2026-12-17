@@ -1,18 +1,13 @@
-; Convert 48 kHz mono or stereo PCM to a stereo ring at 44.1 kHz.
+; Convert 48 kHz stereo PCM to a stereo ring at 44.1 kHz.
 ; RBP = three dwords (phase, previous L, previous R), RSI = input,
-; ECX = input bytes, R14D = channels, RDI = ring, EBX = write position,
+; ECX = input bytes, RDI = ring, EBX = write position,
 ; R12D accumulates the number of output bytes.
 macro pcm_resample_44100 ring_mask
-        local frame, phase, previous
-        lea     r11d, [r14d * 2]
+        local frame, previous
         mov     r10d, 147
 frame:
         movsx   r8d, word [rsi]
-        mov     r9d, r8d
-        cmp     r14d, 1
-        je      phase
         movsx   r9d, word [rsi + 2]
-phase:
         add     dword [rbp], 147
         cmp     dword [rbp], 160
         jb      previous
@@ -39,7 +34,7 @@ phase:
 previous:
         mov     [rbp + 4], r8d
         mov     [rbp + 8], r9d
-        add     rsi, r11
-        sub     ecx, r11d
+        add     rsi, 4
+        sub     ecx, 4
         jnz     frame
 end macro

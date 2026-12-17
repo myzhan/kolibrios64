@@ -8,6 +8,8 @@ net_dns:          db 10, 0, 2, 3
 net_config_candidate: dd 4 dup 0
         align 8
 net_info:          db NET_INFO_SIZE dup 0
+net_conflicts:     dw 0
+        align 8
 net_ping_owner:    dq 0
 net_ping_deadline: dq 0
 net_ping_next_try: dq 0
@@ -18,19 +20,29 @@ net_ping_next_hop: dd 0
 net_ping_sequence: dw 0
 net_ping_mac:      db 6 dup 0
 net_ping_phase:    db 0
+net_trace_ttl:     db 0
+net_trace_result:  db 0
+net_trace_code:    db 0
+net_trace_peer:    dd 0
+net_trace_header:  dq 0
         align 8
-net_udp_sockets:   db UDP_SOCKETS * UDP_SOCKET_SIZE dup 0
+net_udp_sockets:   dq 0
+net_udp_cursor:    dq 0
+net_udp_count:     dd 0
+        align 8
+net_udp_bound:     db 65536/8 dup 0
 net_transport_pseudo:    db UDP_PSEUDO + UDP_HEADER + NET_UDP_PAYLOAD dup 0
-net_udp_cursor:    dd 0
+net_udp_handle_next: dd 0
 net_udp_port_next: dw 0xc000
         align 8
 net_tcp_handle_next: dq 0
-net_tcp_sockets: db TCP_SOCKETS * TCP_SOCKET_SIZE dup 0
-        align 8
+net_tcp_sockets: dq 0
+net_tcp_cursor: dq 0
+net_tcp_count: dd 0
+net_tcp_number: dd 65551
 net_tcp_time_wait: db TCP_TIME_WAIT_SLOTS * TCP_TIME_WAIT_SIZE dup 0
 net_tcp_time_wait_pending: db 0
         align 4
-net_tcp_cursor: dd 0
 net_tcp_port_next: dw 0xc000
 
         align 8

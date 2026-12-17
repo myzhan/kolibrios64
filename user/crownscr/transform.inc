@@ -48,11 +48,11 @@ turn:
         cmp     edx, 480
         jae     .done
         ; As in the original image x selects the scanline and y the column.
-        add     eax, (HEIGHT - 1 - 480) / 2
-        imul    eax, WIDTH
+        imul    eax, SIDE
         add     eax, edx
         mov     dl, byte [z_w]
-        mov     [r14 + rax + (WIDTH - 1 - 480) / 2], dl
+        lea     rcx, [bitmap]
+        mov     [rcx + rax], dl
 .done:
         ret
 

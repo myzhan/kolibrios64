@@ -12,14 +12,14 @@ desktop_dock_layout:
         mov     ecx,[desktop_dock+DOCK_EDGE]
         test    ecx,1
         jz      .vertical
-        mov     edx,DESKTOP_SCREEN_W
+        mov     edx,[video_logical_width]
         sub     edx,eax
         shr     edx,1
         mov     [dock_first],edx
         test    dword [desktop_dock+DOCK_FLAGS],DOCK_FULL
         jz      .horizontal_span
         xor     edx,edx
-        mov     eax,DESKTOP_SCREEN_W
+        mov     eax,[video_logical_width]
 .horizontal_span:
         mov     [dock_left],edx
         mov     [dock_width],eax
@@ -60,7 +60,8 @@ desktop_dock_layout:
         xor     eax,eax
         cmp     ecx,DOCK_LEFT
         je      .vertical_edge
-        mov     eax,DESKTOP_SCREEN_W-DOCK_CELL
+        mov     eax,[video_logical_width]
+        sub     eax,DOCK_CELL
 .vertical_edge:
         mov     [dock_left],eax
         ret
@@ -124,7 +125,8 @@ desktop_dock_update:
         jbe     .show
         jmp     .publish
 .right:
-        cmp     ecx,DESKTOP_SCREEN_W-3
+        lea     eax,[rcx+3]
+        cmp     eax,[video_logical_width]
         jae     .show
         jmp     .publish
 .bottom:
@@ -178,11 +180,11 @@ desktop_dock_click:
         call    desktop_dock_index
         test    eax,eax
         js      .used
-        imul    eax,DOCK_PIN_BYTES
+        imul    eax,DOCK_WIDE_PIN_BYTES
         lea     rcx,[desktop_dock+DOCK_PINS+DOCK_PIN_PATH+rax]
         cmp     byte [rcx],0
         je      .used
-        lea     rdx,[rcx+DOCK_TEXT_BYTES]
+        lea     rdx,[rcx+DOCK_WIDE_TEXT_BYTES]
         xor     r8d,r8d
         xor     r9d,r9d
         xor     r10d,r10d
@@ -239,11 +241,23 @@ desktop_dock_draw:
         mov     dword [rsp+32],DOCK_HOVER
         call    video_fill_rect
 .icon:
-        lea     ecx,[r12+6]
-        lea     edx,[r13+6]
+        ; Fit compressed vertical cells without drawing across the next pin.
+        mov     r11d,[dock_cell_size]
+        sub     r11d,2
+        mov     eax,32
+        cmp     r11d,eax
+        cmova   r11d,eax
+        mov     ecx,DOCK_CELL
+        sub     ecx,r11d
+        shr     ecx,1
+        add     ecx,r12d
+        mov     edx,[dock_cell_size]
+        sub     edx,r11d
+        shr     edx,1
+        add     edx,r13d
         mov     r8d,[r15+DOCK_PIN_ICON]
         call    desktop_dock_icon
-        add     r15,DOCK_PIN_BYTES
+        add     r15,DOCK_WIDE_PIN_BYTES
         inc     ebx
         cmp     ebx,[desktop_dock+DOCK_COUNT]
         jb      .pin
@@ -254,11 +268,14 @@ desktop_dock_draw:
 
 ; Source tiles are BGRA. The destination rectangle is inside the canvas.
 desktop_dock_icon:
-        imul    eax,edx,DESKTOP_SCREEN_W
-        add     eax,ecx
-        lea     r9,[video_canvas+rax*4]
+        imul    edx,[video_canvas_stride]
+        mov     r9,[video_canvas_ptr]
+        add     r9,rdx
+        lea     r9,[r9+rcx*4]
         shl     r8d,12
         lea     r10,[desktop_dock_icons+r8]
+        cmp     r11d,32
+        jb      .scaled
         mov     r11d,32
 .row:
         xor     ecx,ecx
@@ -273,16 +290,50 @@ desktop_dock_icon:
         cmp     ecx,32
         jb      .pixel
         add     r10,128
-        add     r9,DESKTOP_SCREEN_W*4
+        mov     eax,[video_canvas_stride]
+        add     r9,rax
         dec     r11d
         jnz     .row
+        ret
+
+.scaled:
+        xor     r8d,r8d
+.scaled_row:
+        mov     eax,r8d
+        shl     eax,5
+        xor     edx,edx
+        div     r11d
+        shl     eax,7
+        push    r10
+        add     r10,rax
+        xor     ecx,ecx
+.scaled_pixel:
+        mov     eax,ecx
+        shl     eax,5
+        xor     edx,edx
+        div     r11d
+        mov     eax,[r10+rax*4]
+        test    eax,0xff000000
+        jz      .scaled_next
+        and     eax,0xffffff
+        mov     [r9+rcx*4],eax
+.scaled_next:
+        inc     ecx
+        cmp     ecx,r11d
+        jb      .scaled_pixel
+        pop     r10
+        mov     eax,[video_canvas_stride]
+        add     r9,rax
+        inc     r8d
+        cmp     r8d,r11d
+        jb      .scaled_row
         ret
 
 desktop_dock_caption:
         mov     eax,[dock_hover_index]
         test    eax,eax
         js      .return
-        imul    eax,DOCK_PIN_BYTES
+        imul    eax,DOCK_WIDE_PIN_BYTES
         lea     r15,[desktop_dock+DOCK_PINS+DOCK_PIN_NAME+rax]
         cmp     byte [r15],0
         je      .return
@@ -300,7 +351,9 @@ desktop_dock_caption:
         mov     eax,[dock_hover_index]
         imul    eax,[dock_cell_size]
         add     eax,[dock_first]
-        add     eax,DOCK_CELL/2
+        mov     r8d,[dock_cell_size]
+        shr     r8d,1
+        add     eax,r8d
         cmp     dword [desktop_dock+DOCK_EDGE],DOCK_LEFT
         je      .left
         cmp     dword [desktop_dock+DOCK_EDGE],DOCK_RIGHT
@@ -327,7 +380,7 @@ desktop_dock_caption:
         xor     eax,eax
         cmp     ecx,eax
         cmovl   ecx,eax
-        mov     eax,DESKTOP_SCREEN_W
+        mov     eax,[video_logical_width]
         sub     eax,r14d
         cmp     ecx,eax
         cmovg   ecx,eax
@@ -356,12 +409,16 @@ desktop_dock_caption:
 
 desktop_dock_validate:
         lea     r9,[desktop_dock_stage]
-        cmp     dword [r9],DOCK_MAGIC
+        cmp     dword [r9],DOCK_WIDE_MAGIC
         jne     .invalid
         cmp     dword [r9+DOCK_EDGE],DOCK_RIGHT
         ja      .invalid
-        test    dword [r9+DOCK_FLAGS],not (DOCK_FULL or DOCK_ALWAYS)
+        mov     eax,[r9+DOCK_FLAGS]
+        test    eax,not (DOCK_FULL or DOCK_ALWAYS or DOCK_SAVED_EDGE_MASK)
         jnz     .invalid
+        shr     eax,DOCK_SAVED_EDGE_SHIFT
+        cmp     eax,DOCK_RIGHT
+        ja      .invalid
         mov     r10d,[r9+DOCK_COUNT]
         lea     eax,[r10d-1]
         cmp     eax,DOCK_MAX_PINS-1
@@ -385,16 +442,31 @@ desktop_dock_validate:
 .strings:
         xor     eax,eax
         lea     rdi,[r9+DOCK_PIN_PATH]
-        mov     ecx,DOCK_TEXT_BYTES
+        mov     ecx,DOCK_WIDE_TEXT_BYTES
         repne   scasb
         jne     .invalid
-        lea     rdi,[r9+DOCK_PIN_ARG]
-        mov     ecx,DOCK_TEXT_BYTES
+        lea     rdi,[r9+DOCK_WIDE_PIN_ARG]
+        mov     ecx,DOCK_WIDE_TEXT_BYTES
         repne   scasb
         jne     .invalid
-        add     r9,DOCK_PIN_BYTES
+        add     r9,DOCK_WIDE_PIN_BYTES
         dec     r10d
         jnz     .pin
+        ; The active edge needs no duplicate. When stopping a running dock,
+        ; remember its edge even for callers using the old settings flags.
+        lea     r9,[desktop_dock_stage]
+        cmp     dword [r9+DOCK_EDGE],DOCK_DISABLED
+        jne     .active
+        mov     eax,[desktop_dock+DOCK_EDGE]
+        test    eax,eax
+        jz      .valid
+        shl     eax,DOCK_SAVED_EDGE_SHIFT
+        and     dword [r9+DOCK_FLAGS],not DOCK_SAVED_EDGE_MASK
+        or      [r9+DOCK_FLAGS],eax
+        jmp     .valid
+.active:
+        and     dword [r9+DOCK_FLAGS],not DOCK_SAVED_EDGE_MASK
+.valid:
         xor     eax,eax
         ret
 .invalid:
@@ -404,14 +476,65 @@ desktop_dock_validate:
 desktop_dock_publish:
         lea     rsi,[desktop_dock_stage]
         lea     rdi,[desktop_dock]
-        mov     ecx,DOCK_BYTES/8
+        mov     ecx,DOCK_WIDE_BYTES/8
         rep     movsq
         mov     byte [dock_visible],0
         mov     byte [app_window_dirty],1
         call    desktop_dock_layout
         jmp     desktop_dock_update
 
-desktop_settings_io desktop_dock_restore, desktop_dock_system, desktop_dock_path, desktop_dock, desktop_dock_stage, DOCK_BYTES, desktop_dock_validate, desktop_dock_publish
+; RBX control operation, R13 optional edge. The settings syscall validates
+; and commits this stage before publishing it to the compositor.
+desktop_dock_patch:
+        cmp     rbx,DOCK_CONTROL_STOP
+        ja      .invalid
+        lea     rsi,[desktop_dock]
+        lea     rdi,[desktop_dock_stage]
+        mov     ecx,DOCK_WIDE_BYTES/8
+        rep movsq
+        lea     r9,[desktop_dock_stage]
+        cmp     ebx,DOCK_CONTROL_EDGE
+        je      .edge
+        cmp     ebx,DOCK_CONTROL_FULL
+        je      .full
+        cmp     ebx,DOCK_CONTROL_STOP
+        je      .stop
+        mov     eax,[r9+DOCK_EDGE]
+        test    eax,eax
+        jnz     .done
+        mov     eax,[r9+DOCK_FLAGS]
+        shr     eax,DOCK_SAVED_EDGE_SHIFT
+        mov     ecx,DOCK_DEFAULT_EDGE
+        cmovz   eax,ecx
+        jmp     .set_edge
+.edge:
+        lea     rax,[r13-1]
+        cmp     rax,DOCK_RIGHT-1
+        ja      .invalid
+        mov     eax,r13d
+        cmp     dword [r9+DOCK_EDGE],DOCK_DISABLED
+        jne     .set_edge
+        shl     eax,DOCK_SAVED_EDGE_SHIFT
+        and     dword [r9+DOCK_FLAGS],not DOCK_SAVED_EDGE_MASK
+        or      [r9+DOCK_FLAGS],eax
+        jmp     .done
+.full:
+        xor     dword [r9+DOCK_FLAGS],DOCK_FULL
+        jmp     .done
+.stop:
+        xor     eax,eax
+.set_edge:
+        mov     [r9+DOCK_EDGE],eax
+.done:
+        xor     eax,eax
+        ret
+.invalid:
+        mov     eax,APP_EINVAL
+        ret
+
+desktop_action_copy dock_expand, DOCK_MAGIC, DOCK_WIDE_MAGIC, DOCK_TEXT_BYTES, DOCK_WIDE_TEXT_BYTES, DOCK_PIN_PATH, DOCK_MAX_PINS
+desktop_action_copy dock_pack, DOCK_WIDE_MAGIC, DOCK_MAGIC, DOCK_WIDE_TEXT_BYTES, DOCK_TEXT_BYTES, DOCK_PIN_PATH, DOCK_MAX_PINS
+desktop_settings_io desktop_dock_restore, desktop_dock_system, desktop_dock_path, desktop_dock, desktop_dock_stage, DOCK_WIDE_BYTES, desktop_dock_validate, desktop_dock_publish, desktop_dock_patch, DOCK_READ_WIDE, DOCK_BYTES, dock_expand, dock_pack
 desktop_dock_path db '/SETTINGS/DOCKY64.CFG',0
 
 align 16

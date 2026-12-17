@@ -103,8 +103,7 @@ def check(art, disk):
     cell(2,0,'5')
     ui.key('esc')
 
-    ui.click(34,28)
-    ui.click(34,28)
+    ui.launch_files()
     names = [entry.name for entry in Fat32(disk.read_bytes()).root()]
     index = names.index('RESULT.TBL')
     for _ in range(index // 11):

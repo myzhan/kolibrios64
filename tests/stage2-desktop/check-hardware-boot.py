@@ -2,6 +2,7 @@
 """Boot with no emulated UART or VirtIO devices and exercise the GOP path."""
 
 import argparse
+import gzip
 import os
 from pathlib import Path
 import runpy
@@ -23,8 +24,8 @@ kernel_assemblies = BoundedSemaphore(2)
 
 @contextmanager
 def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
-            devices=(), drives=(), memory=128, vga='std', trace=(), nodefaults=False,
-            cpus=1, x2apic=False, qmp=False, speaker_audio=None, vnc_socket=None):
+            devices=(), drives=(), chardevs=(), memory=128, vga='std', trace=(), nodefaults=False,
+            cpus=1, x2apic=False, qmp=False, speaker_audio=None, vnc_socket=None, acpi_tables=(), netdevs=()):
     art.mkdir(parents=True, exist_ok=True)
     esp = Path(launcher['make_esp'](str(art), str(bin_dir)))
     payload = esp / 'EFI/RAMDISK.IMG'
@@ -53,12 +54,23 @@ def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
         argv.extend(('-audiodev', f'wav,id=k64speaker,path={speaker_audio}'))
     if nodefaults:
         argv.append('-nodefaults')
+    for table in acpi_tables:
+        argv.extend(('-acpitable', f'file={table}'))
     for drive in drives:
         argv.extend(('-drive', drive))
+    for chardev in chardevs:
+        argv.extend(('-chardev', chardev))
+    for backend in netdevs:
+        argv.extend(('-netdev', backend))
     for device in devices:
         argv.extend(('-device', device))
     for event in trace:
         argv.extend(('-trace', f'enable={event}'))
+    # The guest is started asynchronously. A previous boot marker could
+    # otherwise release the caller before the new monitor socket exists.
+    boot_log = art / 'serial.log'
+    if serial == f'file:{boot_log}':
+        boot_log.unlink(missing_ok=True)
     with (art / 'qemu.log').open('w') as log:
         proc = subprocess.Popen(argv, cwd=art, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -98,6 +110,7 @@ def fixture_kernel(case, bin_dir, edits):
 
 def wait_frame(art, name, probe):
     deadline = time.monotonic() + 40
+    ppm = None
     while time.monotonic() < deadline:
         try:
             ppm = capture(art, name=name + '.ppm')
@@ -107,6 +120,18 @@ def wait_frame(art, name, probe):
         if probe(ppm):
             return
         time.sleep(0.15)
+    failure_dir = os.environ.get('K64_TEST_FAILURE_DIR')
+    if failure_dir:
+        evidence = Path(failure_dir) / f'{art.name}-{name}'
+        evidence.mkdir(parents=True, exist_ok=True)
+        if ppm:
+            (evidence / 'screen.ppm.gz').write_bytes(gzip.compress(ppm))
+        for filename in ('serial.log', 'qemu.log'):
+            source = art / filename
+            if source.exists():
+                with source.open('rb') as stream:
+                    stream.seek(max(0, source.stat().st_size - 65536))
+                    (evidence / filename).write_bytes(stream.read())
     raise ValueError(f'{art.name}: missing {name}')
 
 

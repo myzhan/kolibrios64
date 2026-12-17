@@ -65,6 +65,8 @@ last_pid        rq 1
 script_frames   rb (SCRIPT_DEPTH+1)*SCRIPT_FRAME_BYTES
 process_details rb SYSTEM_MAX_PROCESSES*SYSTEM_PROCESS_DETAILS_SIZE
 driver_details  rb DRIVER_RECORD_LIMIT*DRIVER_RECORD_SIZE
+ram_info        rq RAM_INFO_SIZE/8
+task_switches   rq 1
 alias_count     rd 1
 alias_input     rb COMMAND_MAX+1
 aliases         rb ALIAS_LIMIT*ALIAS_ENTRY_BYTES
@@ -78,6 +80,9 @@ start:
         syscall
         cmp     eax, CONSOLE_ATTACHED
         je      .attached
+if defined CLASSIC_CMD
+        jmp     classic_terminal
+end if
         mov     edi, PROC_SPAWN        ; direct execution opens a terminal
         lea     rsi,[terminal_path]
         mov     rdx,r12
@@ -91,8 +96,17 @@ start:
         jmp     shell_exit
 .attached:
         mov     byte [current_path], '/'
+if defined CLASSIC_CMD
+        cmp     byte [r12],0
+        jne     .initial
+        lea     rsi,[classic_auto]
+        call    try_script
+        jmp     .prompt
+.initial:
+else
         lea     rsi,[welcome]
         call    write_z
+end if
         cmp     byte [r12],0
         je      .profile
         mov     rsi,r12
@@ -108,8 +122,12 @@ start:
         mov     dword [history_age],-1
         mov     byte [key_sequence],0
         mov     byte [command], 0
+if defined CLASSIC_CMD
+        lea     rsi,[classic_prompt]
+else
         call    write_prompt_path
         lea     rsi, [prompt_text]
+end if
         call    write_z
 .key:
         mov     edi, CONSOLE_READ
@@ -182,6 +200,9 @@ start:
 ; The line buffer can be reused as soon as a command has accepted its
 ; arguments. A script frame retains its input cursor independently.
 execute_line:
+if defined CLASSIC_CMD
+        jmp     classic_line
+end if
         xor     r14d,r14d
 .parse:
         cmp     dword [alias_count],0
@@ -339,7 +360,7 @@ cmd_cat:
 cmd_readlink:
         call    first_argument
         jc      command_usage
-        mov     edi,MUTATE_READ_LINK
+        mov     edi,MUTATE_READ_SYMLINK
         lea     rsi,[first_path]
         lea     rdx,[second_path]
         mov     r10d,PATH_MAX
@@ -347,7 +368,7 @@ cmd_readlink:
         syscall
         test    rax,rax
         js      file_error
-        mov     edx,eax
+        dec     edx                     ; omit the returned terminator
         lea     rsi,[second_path]
         call    write_bytes
         jmp     newline
@@ -429,24 +450,25 @@ cmd_rm:
         lea     rsi,[first_path]
         jmp     apply_mutation
 cmd_mv:
-        mov     ebx, 3
+        mov     ebx, MUTATE_MOVE_REPLACE
         jmp     cmd_mutate
 cmd_cp:
-        mov     ebx, 4
+        mov     ebx, MUTATE_COPY_REPLACE
 cmd_mutate:
         call    first_argument
         jc      command_usage
-        cmp     ebx, 3
-        jb      .apply
         mov     rsi, r12
         call    next_arg
         test    rax, rax
         jz      command_usage
+        cmp     byte [rsi], 0
+        jne     command_usage
         mov     rsi, rax
         lea     rdi, [second_path]
         call    canonical_path
         jc      command_usage
-.apply:
+        call    resolve_transfer_destination
+        jc      file_error
         lea     rsi, [first_path]
         lea     rdx, [second_path]
         mov     edi, ebx
@@ -463,6 +485,11 @@ cmd_run:
         call    next_arg
         test    rax,rax
         jz      command_usage
+        cmp     word [rax],'-c'
+        jne     .background_option
+        cmp     byte [rax+2],0
+        je      .console
+.background_option:
         cmp     word [rax],'-b'
         jne     .foreground
         cmp     byte [rax+2],0
@@ -484,6 +511,14 @@ cmd_run:
         jmp     shell_run_child
 .done:
         ret
+.console:
+        call    first_argument
+        jc      command_usage
+        lea     rsi,[first_path]
+        mov     rdx,r12
+        xor     r14d,r14d
+        mov     edi, PROC_SPAWN_FOREGROUND
+        jmp     shell_spawn_and_wait
 
 cmd_notify:
         mov     r14d,1
@@ -491,6 +526,7 @@ cmd_notify:
         lea     rsi,[notify_path]
 shell_run_child:
         mov     edi, PROC_SPAWN
+shell_spawn_and_wait:
         mov     eax, SYS_PROCESS
         syscall
         test    rax, rax
@@ -538,9 +574,15 @@ first_argument:
         ret
 
 command_usage:
+if defined CLASSIC_CMD
+        mov     byte [classic_stop],1
+end if
         lea     rsi, [usage]
         jmp     write_z
 file_error:
+if defined CLASSIC_CMD
+        mov     byte [classic_stop],1
+end if
         lea     rsi, [operation_error]
         jmp     write_z
 newline:
@@ -951,3 +993,7 @@ include 'system-commands.inc'
 include 'machine-commands.inc'
 include 'process-commands.inc'
 include 'aliases.inc'
+
+if defined CLASSIC_CMD
+        include '../cmd/classic.inc'
+end if

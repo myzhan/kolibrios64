@@ -1,0 +1,99 @@
+HTTP_POST_FORMS = 1
+FORM_MAX = 32
+FC_TEXT = 1
+FC_PASSWORD = 2
+FC_CHECK = 3
+FC_RADIO = 4
+FC_SUBMIT = 5
+FC_HIDDEN = 6
+FC_RESET = 7
+FC_BUTTON = 8
+FC_SELECT = 9
+
+virtual at 0
+fc_tag rq 1
+fc_tag_end rq 1
+fc_owner rq 1
+fc_owner_end rq 1
+fc_table_form rq 1
+fc_x rd 1
+fc_y rd 1
+fc_width rd 1
+fc_kind rd 1
+fc_disabled db 1
+fc_checked db 1
+fc_selected db 1
+fc_invalid db 1
+fc_readonly db 1
+        rb 3
+fc_length rd 1
+fc_cursor rd 1
+fc_first rd 1
+fc_options rd 1
+fc_choice rd 1
+fc_desired rd 1
+fc_name rb 256
+fc_value rb 256
+fc_label rb 256
+fc_height rd 1
+fc_fill rd 1
+fc_radius rd 1
+fc_custom rd 1
+FC_BYTES = $
+end virtual
+
+LABEL_MAX = 64
+virtual at 0
+fl_attrs rq 1
+fl_end rq 1
+fl_first rd 1
+fl_last rd 1
+fl_control rd 1
+fl_limit rd 1
+fl_target rq 1
+fl_disclosure rd 1
+        align 8
+FL_BYTES = $
+end virtual
+
+DISCLOSURE_LEVELS = 16
+macro form_storage
+        disclosure_depth rd 1
+        disclosure_hidden rd 1
+        disclosure_keys rd DISCLOSURE_LEVELS
+        disclosure_closed rb DISCLOSURE_LEVELS
+        disclosure_summary rb DISCLOSURE_LEVELS
+        form_labels rb LABEL_MAX*FL_BYTES
+        form_label_count rd 1
+        form_label_open rq 1
+        form_nodes rq FORM_MAX*2
+        form_node_count rd 1
+        form_lookup rb 256
+        form_candidate rb 256
+        fc_replace db 1
+        fc_relative db 1
+        fc_style_w rd 1
+        fc_style_h rd 1
+        fc_style_radius rd 1
+        fc_style_color rd 1
+        fc_margins rd 4
+        form_slots rb FC_BYTES*FORM_MAX
+        form_count rd 1
+        form_focus rq 1
+        form_select rq 1
+        form_owner_depth rd 1
+        form_in_cell db 1
+        form_table_depth rd 1
+        form_table_node rq 1
+        form_owner rq 1
+        form_owner_end rq 1
+        form_overflow db 1
+        form_post db 1
+        form_pending db 1
+        form_post_bytes rd 1
+        form_body_bytes rd 1
+        form_original_host rb 254
+        form_original_port rd 1
+        form_body rb URL_MAX+1
+        form_target rb URL_MAX+1
+end macro

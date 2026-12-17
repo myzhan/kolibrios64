@@ -6,6 +6,7 @@ NET_INFO_FLAGS = 0             ; qword flags
 NET_FLAG_READY = 1             ; an interface is available
 NET_FLAG_LINK_DOWN = 2         ; an attached interface reported loss of carrier
 NET_INFO_MAC = 8               ; six wire-order bytes
+NET_INFO_CONFLICTS = 14        ; u16 conflicting ARP claims, wraps at 65536
 NET_INFO_IPV4 = 16             ; four wire-order bytes
 NET_INFO_DRIVER = 20           ; dword in the existing record padding
 NET_CARD_VIRTIO = 1
@@ -36,6 +37,13 @@ NET_CARD_DEC21140 = 25
 NET_CARD_I82542 = 26
 NET_CARD_I8254X_FIBER = 27
 NET_CARD_I218 = 28
+NET_CARD_AX88140 = 29
+NET_CARD_AN985 = 30
+NET_CARD_PNIC = 31
+NET_CARD_MX98713 = 32
+NET_CARD_MX98715 = 33
+NET_CARD_FORCEDETH = 34
+NET_CARD_AR81XX = 35
 NET_INFO_RX = 24               ; qword count of received Ethernet frames
 NET_INFO_TX = 32               ; qword count of transmitted Ethernet frames
 NET_INFO_SIZE = 40
@@ -43,12 +51,27 @@ NET_PING_NONE = 0
 NET_PING_PENDING = 1
 NET_PING_REPLY = 2
 NET_PING_TIMEOUT = 3
+SYSTEM_NET_TRACE = 111        ; RSI IPv4 wire order, RDX TTL (1..255)
+NET_TRACE_HOP = 4             ; NET_RESULT RDX ticks, R8 responder IPv4
+NET_TRACE_UNREACHABLE = 5     ; additionally R9 = ICMP destination-unreachable code
 
-; One UDP endpoint per process. Receive returns source in RDX / R8.
+; Process-default UDP endpoint. Receive returns source in RDX / R8.
 SYSTEM_NET_UDP_OPEN = 21       ; RSI port (0 selects an ephemeral port)
 SYSTEM_NET_UDP_SEND = 22       ; RSI data, RDX length, R10 IPv4, R8 port
 SYSTEM_NET_UDP_RECV = 23       ; RSI output, RDX capacity; RAX length
 SYSTEM_NET_UDP_CLOSE = 24
+; Independent UDP endpoints. OPEN: RSI local port (0 for ephemeral),
+; RAX positive handle, RDX actual port. SEND/RECV take the same arguments
+; as the default endpoint plus R9=handle. CLOSE takes RSI=handle.
+SYSTEM_NET_DGRAM_OPEN = 187
+SYSTEM_NET_DGRAM_SEND = 188
+SYSTEM_NET_DGRAM_RECV = 189
+SYSTEM_NET_DGRAM_CLOSE = 190
+
+; Original MSG_PEEK returns byte counts without copying or consuming.
+; Handle zero selects the caller's default socket.
+SYSTEM_NET_DGRAM_PEEK = 191   ; R9 handle, first datagram length or zero
+SYSTEM_NET_STREAM_PEEK = 192  ; R10 handle, unread bytes, AGAIN if empty, zero at EOF
 NET_UDP_PAYLOAD = 1472
 NET_UDP_AGAIN = -12
 NET_UDP_UNREACHABLE = -7
@@ -84,12 +107,14 @@ SYSTEM_NET_STREAM_CLOSE = 55
 SYSTEM_NET_STREAM_STATUS = 56
 
 ; Listener shares the stream handle namespace. Close with STREAM_CLOSE.
-SYSTEM_NET_TCP_LISTEN = 66      ; RSI local port (1..65535), RDX backlog (1..7)
+SYSTEM_NET_TCP_LISTEN = 66      ; RSI local port (1..65535), RDX backlog (clamped to 20)
 SYSTEM_NET_TCP_ACCEPT = 67      ; R10 listener handle; RAX stream or NET_TCP_AGAIN
                               ; On success RDX IPv4 wire order, R8 peer port
 
 ; Native DHCP acquisition on the selected interface. Existing static
 ; settings stay in place until an ACK is validated and applied.
+; Reload NETWORK.INI with the boot policy. Busy interfaces return -12.
+SYSTEM_NET_RECONFIGURE = 153
 SYSTEM_NET_DHCP_START = 69
 SYSTEM_NET_DHCP_STATUS = 70     ; RAX state, RDX acquired lease seconds (0 when absent)
 DHCP_IDLE = 0
@@ -100,3 +125,15 @@ DHCP_TIMEOUT = 4
 DHCP_REJECTED = 5
 DHCP_LINK_PROBE = 6            ; Auto is probing an IPv4 link-local address
 DHCP_LINK_LOCAL = 7            ; Auto has claimed a link-local address
+
+; Read-only native socket snapshot. RSI = buffer, RDX = byte capacity.
+; Both zero query the count. Short buffers return -10 without a partial copy.
+; UDP diagnostic numbers are local port + 16. TCP IDs start at 65552.
+SYSTEM_SOCKET_SNAPSHOT = 129
+SOCKET_RECORD_LIMIT = 65535 + 16 ; legacy buffer size, query actual count before allocation
+SOCKET_RECORD_SIZE = 16
+SOCKET_RECORD_NUMBER = 0       ; u32, 1-based
+SOCKET_RECORD_PROTOCOL = 4     ; u8, 17 UDP or 6 TCP
+SOCKET_RECORD_STATE = 5        ; u8, UDP transmit state or TCP state
+SOCKET_RECORD_PORT = 6         ; u16, local port in host order
+SOCKET_RECORD_PID = 8          ; u64, zero for a detached TCP connection

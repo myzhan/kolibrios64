@@ -2,18 +2,21 @@
 """Drive concurrent Download Manager windows, its silent CLI, and ZIP handoff."""
 import argparse
 import io
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import runpy
 import threading
 import time
 import zipfile
+from urllib.parse import quote
 
 helpers = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 model = runpy.run_path(str(helpers['ROOT']/'tests/stage2-fs/fat32_model.py'))
 keys = {':':'shift-semicolon', '/':'slash', '.':'dot', ' ':'spc',
         '-':'minus', '|':'shift-backslash'}
 payload = bytes(range(256))*19
+utf8_name = '报告 ' + 'я'*120 + '.txt'
 
 
 def downloads_alias(volume):
@@ -38,6 +41,45 @@ def downloads_alias(volume):
     raise model['Fat32Error']('Downloads not found')
 
 
+@contextmanager
+def proxy_fixture(disk, manifest):
+    # Bind before building the fixture so parallel jobs cannot reuse the port.
+    class Relay(BaseHTTPRequestHandler):
+        def do_GET(self):
+            prefix = '/get?site=https://origin.test/'
+            if self.path == prefix+'start':
+                self.send_response(302)
+                self.send_header('Location', 'files/relay.bin?a=1&b=+%20#local')
+                self.end_headers()
+            elif self.path == prefix+'files/relay.bin?a=1%26b=%2B%2520':
+                body = b'proxied download'
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_error(404)
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(('127.0.0.1', 0), Relay) as server:
+        builder = runpy.run_path(str(helpers['ROOT']/'tools/build-fat32-image.py'))
+        files = builder['load_manifest'](manifest)
+        ini = disk.with_name('relay.ini')
+        key = next((k for k in files if k.upper() == '/SETTINGS/APP.INI'), '/SETTINGS/APP.INI')
+        ini.write_text(f'[WebView]\nproxy_address=http://10.0.2.2:{server.server_port}/get?site=\n')
+        files[key] = ini
+        disk.write_bytes(builder['build_image'](manifest=files)[0])
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield
+        finally:
+            server.shutdown()
+            worker.join()
+
+
 class Peer(BaseHTTPRequestHandler):
     def do_GET(self):
         self.server.requests.append(self.path)
@@ -46,13 +88,31 @@ class Peer(BaseHTTPRequestHandler):
             self.send_header('Location', '/first')
             self.end_headers()
             return
+        if self.path == '/speed':
+            self.send_response(200)
+            self.send_header('Transfer-Encoding', 'chunked')
+            self.send_header('Content-Disposition', 'attachment; filename="speed.zip"')
+            self.end_headers()
+            for _ in range(8):
+                self.wfile.write(b'1300\r\n'+payload+b'\r\n')
+                self.wfile.flush()
+                time.sleep(.025)
+            self.wfile.write(b'0\r\n\r\n')
+            return
         bodies = {'/first':payload, '/second':payload[::-1], '/zip':self.server.archive,
+                  '/picture':self.server.archive,
+                  '/utf':b'first utf', '/utfcopy':b'second utf', '/fallback':b'safe',
                   '/explicit':b'explicit', '/unsafe':b'clean', '/short':b'short'}
         data = bodies[self.path]
         self.send_response(200)
         self.send_header('Content-Length', str(len(data)+(1 if self.path == '/short' else 0)))
-        name = {'/zip':'bundle.zip','/unsafe':'../outside.bin'}.get(self.path, 'title.bin')
-        self.send_header('Content-Disposition', f'attachment; filename="{name}"')
+        name = {'/zip':'bundle.zip','/picture':'picture.zip','/unsafe':'../outside.bin'}.get(self.path, 'title.bin')
+        disposition = f'attachment; filename="{name}"'
+        if self.path in ('/utf','/utfcopy'):
+            disposition += "; filename*=UTF-8''" + quote(utf8_name)
+        elif self.path == '/fallback':
+            disposition = "attachment; filename*=UTF-8''..%2Foutside.bin; filename=safe.txt"
+        self.send_header('Content-Disposition', disposition)
         self.end_headers()
         if self.path == '/first':
             self.wfile.write(data[:32])
@@ -89,7 +149,7 @@ def check(art, disk):
     def stored(path, contents):
         until = time.monotonic()+15
         while time.monotonic()<until:
-            volume = model['Fat32'](disk.read_bytes())
+            volume = model['Fat32'](disk.read_bytes(),long_names=not path.startswith('@'))
             try:
                 actual = path.replace('@','/'+downloads_alias(volume)) if path.startswith('@') else path
                 if volume.read(actual) == contents:
@@ -118,6 +178,8 @@ def check(art, disk):
         url = 'http://10.0.2.2:'+str(peer.server_port)
         try:
             type_text(url+'/start')
+            for key in ('ctrl-a','ctrl-x','ctrl-v'):
+                desktop.key(key)
             desktop.key('ret')
             assert peer.first_started.wait(10)
             # Both transfers stage the same absent name; the second wins.
@@ -134,13 +196,40 @@ def check(art, disk):
             stored('/FIXED.BIN',b'explicit')
             volume = model['Fat32'](disk.read_bytes())
             assert all(e.name!='OUTSIDE.BIN' for e in volume.root())
+            command('-i '+url+'/utf')
+            stored('/Downloads/'+utf8_name,b'first utf')
+            command('-i '+url+'/utfcopy')
+            stored('/Downloads/1_'+utf8_name,b'second utf')
+            stored('/Downloads/'+utf8_name,b'first utf')
+            command('-i '+url+'/fallback')
+            stored('@/SAFE.TXT',b'safe')
+            assert 'OUTSIDE.BIN' not in {e.name.upper() for e in model['Fat32'](disk.read_bytes()).root()}
+            if disk.with_name('relay.ini').exists():
+                command('-i https://origin.test/start')
+                stored('@/RELAY.BIN',b'proxied download')
+            command('-test '+url+'/speed')
+            label('Received 38912 bytes (')
+            desktop.key('ret')
+            desktop.wait('speed retry', lambda _: peer.requests.count('/speed') == 2)
+            label('Received 38912 bytes (')
+            desktop.key('n')
+            type_text(url+'/short')
+            desktop.key('ret')
+            label('Download interrupted, nothing saved.')
+            desktop.key('esc')
+            volume = model['Fat32'](disk.read_bytes(), long_names=True)
+            assert not any(e.name.lower() == 'speed.zip' for e in volume.readdir('/Downloads'))
+            command('-es '+url+'/picture')
+            stored('@/PICTURE.ZIP',peer.archive)
             command('-e '+url+'/zip')
             stored('@/BUNDLE.ZIP',peer.archive)
             stored('@/BUNDLE/TEST.TXT',payload)
+            volume = model['Fat32'](disk.read_bytes(), long_names=True)
+            assert not any(e.name.lower() == 'picture' for e in volume.readdir('/Downloads'))
         finally:
             peer.finish_first.set()
             peer.shutdown()
-    print('PASS: Downloader menu, redirect, attachment name, concurrent staged collision, silent explicit output, incomplete response rollback and ZIP extraction')
+    print('PASS: Downloader menu, redirect, attachment name, concurrent staged collision, silent explicit output, incomplete response rollback, chunked speed test, retry and ZIP extraction')
 
 
 if __name__ == '__main__':

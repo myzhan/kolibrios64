@@ -184,10 +184,20 @@ end if
 
         k64_report kmsg_irq_ok, .fail
 
+if defined K64_RUNTIME
+        call    ata_calibrate_clock
+end if
+
         ; ---------------- the cross module core self test ----------------
         call    core_selftest
         test    eax, eax
         jnz     .selftest_fail
+
+if defined K64_RUNTIME
+        call    pci_refresh_topology
+        call    acpi_info_init
+        call    platform_aml_init
+end if
 
         ; ---------------- IRQ-v2: the input closed loop ----------------
         ; Runs AFTER core_selftest like the GUI stage: the IOAPIC mapping
@@ -307,12 +317,13 @@ if defined K64_RUNTIME
         ; Take xHCI from the firmware before probing for physical PS/2.
         mov     qword [rbp-16], kmsg_fail_protect
         mov     rcx, xhci_data_start
-        mov     rdx, (xhci_data_end - xhci_data_start) / K64_PAGE_SIZE
+        mov     rdx, (xhci2.xhci_data_end - xhci_data_start) / K64_PAGE_SIZE
         mov     r8, MM_MAP_RW or MM_MAP_NX
         call    vmm_boot_protect
         test    eax, eax
         jnz     .fail
-        call    xhci_init
+        call    i2chid_init
+        call    xhci_hosts_init
         mov     ebx, eax
         call    input_ps2_probe_once
         cmp     byte [input_ps2_devices], INPUT_PS2_KBD or INPUT_PS2_MOUSE
@@ -325,15 +336,32 @@ if defined K64_RUNTIME
         cmp     ebx, XHCI_READY
         jne     .usb_optional
         k64_report kmsg_xhci_ok, .fail
-        cmp     byte [input_usb_devices], 0
-        je      .usb_done
-        k64_report kmsg_usb_hid_ok, .fail
         jmp     .usb_done
 .usb_optional:
         cmp     ebx, XHCI_FAILED
         jne     .usb_done
         k64_report kmsg_xhci_unavailable, .fail
 .usb_done:
+        call    ehci_init
+        test    eax,eax
+        jz      .ehci_done
+        k64_report kmsg_ehci_bot_ok, .fail
+.ehci_done:
+        call    uhci_init
+        test    eax,eax
+        jz      .uhci_done
+        k64_report kmsg_uhci_bot_ok, .fail
+.uhci_done:
+        call    ohci_init
+        test    eax,eax
+        jz      .ohci_done
+        k64_report kmsg_ohci_bot_ok, .fail
+.ohci_done:
+        mov     byte [usb1_booting],0
+        cmp     byte [input_usb_devices],0
+        je      .hid_done
+        k64_report kmsg_usb_hid_ok, .fail
+.hid_done:
 end if
 
         ; ---------------- DESKTOP-v1: the minimal shell ----------------
@@ -730,6 +758,9 @@ kmsg_fail_gui         db 'foundation: video bring-up failed', 0
 ; marker, the IOAPIC and the 8042 are mandatory platform devices
 kmsg_input_ok         db 'K64-INPUT-OK', 13, 10, 0
 if defined K64_RUNTIME
+kmsg_ohci_bot_ok      db 'K64-OHCI-BOT-OK', 13, 10, 0
+kmsg_uhci_bot_ok      db 'K64-UHCI-BOT-OK', 13, 10, 0
+kmsg_ehci_bot_ok      db 'K64-EHCI-BOT-OK', 13, 10, 0
 kmsg_xhci_ok          db 'K64-XHCI-OK', 13, 10, 0
 kmsg_usb_hid_ok       db 'K64-USB-HID-OK', 13, 10, 0
 kmsg_ahci_disk_ok     db 'K64-AHCI-DISK-OK', 13, 10, 0

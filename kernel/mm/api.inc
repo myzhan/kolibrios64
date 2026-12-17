@@ -138,14 +138,35 @@ if defined K64_RUNTIME
         MM_NATIVE_SHARED_LIMIT = MM_NATIVE_SHARED_BASE + MM_NATIVE_SHARED_SLOTS * MM_PAGE_SIZE
         MM_NATIVE_LIBRARY_BASE = (MM_NATIVE_SHARED_LIMIT + 0x1fffff) and -0x200000
         MM_NATIVE_LIBRARY_SLOTS = 4
-        MM_NATIVE_LIBRARY_SLOT_BYTES = 4 * MM_PAGE_SIZE
+        MM_NATIVE_LIBRARY_SLOT_SHIFT = 16
+        MM_NATIVE_LIBRARY_SLOT_BYTES = 1 shl MM_NATIVE_LIBRARY_SLOT_SHIFT
         MM_NATIVE_LIBRARY_LIMIT = MM_NATIVE_LIBRARY_BASE + MM_NATIVE_LIBRARY_SLOTS * MM_NATIVE_LIBRARY_SLOT_BYTES
+        ; Reserve the alignment gap after libraries for per-worker stacks.
+        ; The first page in every stride is an unmapped guard.
+        MM_NATIVE_STACK_BASE = MM_NATIVE_LIBRARY_LIMIT
+        MM_NATIVE_STACK_STRIDE = MM_PAGE_SIZE + MM_USER_STACK_SIZE
+        MM_NATIVE_STACK_SLOTS = 12
+        MM_NATIVE_STACK_LIMIT = MM_NATIVE_STACK_BASE + MM_NATIVE_STACK_SLOTS * MM_NATIVE_STACK_STRIDE
         MM_NATIVE_REGION_LOG2 = 20
         MM_NATIVE_REGION_BYTES = 1 shl MM_NATIVE_REGION_LOG2
         MM_NATIVE_REGION_SLOTS = 16
         MM_NATIVE_REGION_BASE = (MM_NATIVE_LIBRARY_LIMIT + 0x1fffff) and -0x200000
+        assert MM_NATIVE_STACK_LIMIT < MM_NATIVE_REGION_BASE
         MM_NATIVE_REGION_LIMIT = MM_NATIVE_REGION_BASE + MM_NATIVE_REGION_SLOTS * MM_NATIVE_REGION_BYTES
-        if ((MM_NATIVE_REGION_LIMIT-1) shr 30) <> MM_USER_PDPT_INDEX
+        ; Every ring reserves room for its primary view and one mirror.
+        ; Use the remaining full slots in the same private PDPT entry.
+        MM_NATIVE_RING_BASE = MM_NATIVE_REGION_LIMIT
+        MM_NATIVE_RING_SHIFT = 27
+        MM_NATIVE_RING_STRIDE = 1 shl MM_NATIVE_RING_SHIFT
+        MM_NATIVE_RING_SLOTS = (((MM_USER_PDPT_INDEX+1) shl 30) - MM_NATIVE_RING_BASE) / MM_NATIVE_RING_STRIDE
+        MM_NATIVE_RING_LIMIT = MM_NATIVE_RING_BASE + MM_NATIVE_RING_SLOTS * MM_NATIVE_RING_STRIDE
+        ; The remaining fraction of the private PDPT slot holds individually
+        ; managed allocations, separate from the existing contiguous heap.
+        MM_NATIVE_BLOCK_BASE = MM_NATIVE_RING_LIMIT
+        MM_NATIVE_BLOCK_LIMIT = (MM_USER_PDPT_INDEX+1) shl 30
+        MM_NATIVE_BLOCK_BYTES = MM_NATIVE_BLOCK_LIMIT - MM_NATIVE_BLOCK_BASE
+        MM_NATIVE_BLOCK_PAGES = MM_NATIVE_BLOCK_BYTES / MM_PAGE_SIZE
+        if ((MM_NATIVE_RING_LIMIT-1) shr 30) <> MM_USER_PDPT_INDEX
                 err 'native extensions cross the private PDPT slot'
         end if
 end if
@@ -155,7 +176,7 @@ macro mm_native_range_limit cursor
         if defined K64_RUNTIME
                 mov     r10,MM_NATIVE_HEAP_BASE
                 cmp     cursor,r10
-                mov     r10,MM_NATIVE_REGION_LIMIT
+                mov     r10,MM_NATIVE_BLOCK_LIMIT
                 cmovae  rax,r10
         end if
 end macro
@@ -339,6 +360,8 @@ end if
 ; UEFI memory map constants needed by the BootInfo parser
 
 MM_EFI_LOADER_DATA         = 2
+MM_EFI_BOOT_SERVICES_CODE  = 3
+MM_EFI_BOOT_SERVICES_DATA  = 4
 MM_EFI_RUNTIME_CODE        = 5
 MM_EFI_CONVENTIONAL_MEMORY = 7
 MM_EFI_DESC_MIN_SIZE       = 40
@@ -374,7 +397,8 @@ MM_BOOTINFO_FLAG_FRAMEBUFFER = 2
 MM_BOOTINFO_FLAG_RSDP        = 4
 MM_BOOTINFO_FLAG_INITRAMFS   = 8
 MM_BOOTINFO_FLAG_EFI_RESET   = 16
-MM_BOOTINFO_FLAG_KNOWN       = 0x1F
+MM_BOOTINFO_FLAG_ABIT_BOARD  = 32
+MM_BOOTINFO_FLAG_KNOWN       = 0x3F
 MM_BOOTINFO_RESERVED_QWORDS = 7
 
 ; GOP pixel formats of the framebuffer handover: RGBX8888, BGRX8888 and
@@ -385,7 +409,7 @@ MM_GOP_PIXEL_BITMASK      = 2
 MM_GOP_PIXEL_BLT_ONLY     = 3
 MM_GOP_PIXEL_FORMAT_MAX   = MM_GOP_PIXEL_BITMASK
 
-if MM_BOOTINFO_FLAG_KNOWN <> (MM_BOOTINFO_FLAG_MAP or MM_BOOTINFO_FLAG_FRAMEBUFFER or MM_BOOTINFO_FLAG_RSDP or MM_BOOTINFO_FLAG_INITRAMFS or MM_BOOTINFO_FLAG_EFI_RESET)
+if MM_BOOTINFO_FLAG_KNOWN <> (MM_BOOTINFO_FLAG_MAP or MM_BOOTINFO_FLAG_FRAMEBUFFER or MM_BOOTINFO_FLAG_RSDP or MM_BOOTINFO_FLAG_INITRAMFS or MM_BOOTINFO_FLAG_EFI_RESET or MM_BOOTINFO_FLAG_ABIT_BOARD)
         display "known BootInfo flags must match the defined features", 13, 10
         err
 end if

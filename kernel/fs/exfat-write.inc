@@ -262,6 +262,8 @@ fs_exfat_delete:
         test    eax,eax
         jnz     .out
 
+        mov     eax,[fs_active_volume]
+        call    fs_exfat_space_reset
         ; Withdraw the primary entry before releasing any allocations.
         xor     ebx,ebx
         movzx   ebp,byte [fs_exfat_set+1]

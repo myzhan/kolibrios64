@@ -50,8 +50,8 @@ i8254x_mdic:
         stc
         ret
 '''),
-        ('drivers/net/ethernet-data.inc', 'intel_rx_dma:     dq 0',
-         'intel_rx_dma:     dq 0\nfiber_fixture_step: dd 0'),
+        ('drivers/net/ethernet-data.inc', 'intel_rx_tail:    dq 0',
+         'intel_rx_tail:    dq 0\nfiber_fixture_step: dd 0'),
         (FIBER, '.pcs:\n', f'''.pcs:
         cmp     dword [fiber_fixture_step],{len(commands)}
         je      .fixture_pcs

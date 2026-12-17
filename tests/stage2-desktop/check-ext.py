@@ -1369,11 +1369,82 @@ def check_growth(art, bin_dir):
     print('PASS: extent and HTree node growth, rename after split, and block accounting')
 
 
+def check_timestamps(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    ext2, _, _ = make_ext(False)
+    ext4, _, _ = make_ext(True)
+    journaled, _, _ = make_ext(True, seed=0x3a72b54d)
+    struct.pack_into('<I', ext2, 5*1024 + (21-1)*128 + 32, 0x10)
+    volumes = tuple(art / f'media{i}.img' for i in range(3))
+    for path, contents in zip(volumes, (ext2, ext4, journaled)):
+        path.write_bytes(contents)
+
+    probe = art / 'exttimes.bin'
+    fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
+    assembler = os.environ.get('FASMG', str(fork / 'build/fasm2-bootstrap/fasmg-macos-x64'))
+    subprocess.run([assembler, "-iInclude 'fasm2.inc'", HERE / 'ext-times-probe.asm', probe],
+                   env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/PROGRAMS/EXTTIMES.BIN'] = probe
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    drives = tuple(f'if=none,id=d{i},format=raw,file={path}'
+                   for i, path in enumerate((boot, *volumes)))
+    devices = tuple(f'virtio-blk-pci,drive=d{i}' for i in range(len(drives)))
+    guest = art / 'guest'
+    serial = guest / 'serial.log'
+    with hw['machine'](guest, bin_dir, serial=f'file:{serial}', devices=devices, drives=drives):
+        ui = image_test['ImageDesktop'](guest)
+        ui.wait('EXT boot', lambda _: serial.exists() and b'K64-FOUNDATION-OK' in serial.read_bytes())
+        ui.keys('meta_l-r')
+        ui.text('Run dialog', 214, 252, 'Open a program', 'ade8f4')
+        ui.type_line('exttimes')
+        ui.keys('ret')
+
+        def finished(_):
+            volume = image_test['Fat32'](boot.read_bytes())
+            try:
+                return struct.unpack('<Qq', volume.read('/EXTTIMES.OK'))
+            except image_test['Fat32Error']:
+                return False
+
+        step, status = ui.wait('EXT timestamp probe finished', finished)
+        if step:
+            raise ValueError(f'EXT timestamp probe failed at step {step}, status {status}')
+
+    def utc(year, month, day, hour=0, minute=0, second=0):
+        return int(datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc).timestamp())
+
+    offset = 5*1024 + (5-1)*128
+    struct.pack_into('<I', ext2, offset + 8, utc(2036, 2, 29))
+    struct.pack_into('<I', ext2, offset + 16, utc(2037, 12, 31, 23, 58, 58))
+    offset = 5*4096 + (5-1)*256
+    for field, extra, stamp in ((8, 140, utc(2100, 3, 1)),
+                                (16, 136, utc(2099, 12, 31, 3, 4, 6))):
+        struct.pack_into('<I', ext4, offset + field, stamp & 0xffffffff)
+        struct.pack_into('<I', ext4, offset + extra, (stamp + (1 << 31)) >> 32)
+    ext4[offset + 124:offset + 126] = bytes(2)
+    ext4[offset + 130:offset + 132] = bytes(2)
+    seed = crc(0xffffffff, ext4[1024+0x68:1024+0x78])
+    seed = crc(seed, struct.pack('<II', 5, 5*123456))
+    checksum = crc(seed, ext4[offset:offset + 256])
+    struct.pack_into('<H', ext4, offset + 124, checksum & 0xffff)
+    struct.pack_into('<H', ext4, offset + 130, checksum >> 16)
+    for path, expected in zip(volumes, (ext2, ext4, journaled)):
+        if path.read_bytes() != expected:
+            raise ValueError(f'unexpected on-disk timestamp or unrelated change in {path.name}')
+    print('PASS EXT access and modification timestamps, 2038 epoch range, checksum and read-only guards')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    parser.add_argument('--timestamps-only', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-ext-') as work:
         art = Path(work).resolve()
-        check(art, args.bin_dir.resolve())
-        check_growth(art / 'growth', args.bin_dir.resolve())
+        check_timestamps(art / 'timestamps', args.bin_dir.resolve())
+        if not args.timestamps_only:
+            check(art, args.bin_dir.resolve())
+            check_growth(art / 'growth', args.bin_dir.resolve())

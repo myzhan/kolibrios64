@@ -110,12 +110,9 @@ paint:
         canvas_box 10,28,578,44,0xdededd
         canvas_text 16,30,0x222222,prompt
         canvas_box 16,49,565,19,0xffffff
-        mov     eax, [path_len]
-        xor     ecx, ecx
-        sub     eax, 68
-        cmovs   eax, ecx
         lea     rcx, [input_path]
-        add     rcx, rax
+        mov     eax, 68
+        call    path_display_tail
         mov     edi, 20
         mov     esi, 50
         mov     edx, 0x222222

@@ -1,0 +1,197 @@
+; The BSP serializes registration, unmapping and send. Snapshot all
+; supervisor aliases before publishing a queue, including the extra page
+; of a non-page-aligned buffer. Only a nonzero thread_ipc_page enables
+; access to this table. A remote receiver may still run on another CPU.
+assert (thread_rsp-thread_ipc_pages) >= (IPC_MAX_BYTES/MM_PAGE_SIZE+1)*8
+assert IPC_HEADER = 8
+
+app_ipc_register:
+        mov     r13, [app_thread_running]
+        mov     r14, [r12 + CPU_FRAME_RSI]
+        mov     r15, [r12 + CPU_FRAME_RDX]
+        mov     rax, r14
+        or      rax, r15
+        jz      .install                 ; both zero unregister
+        cmp     r15, IPC_HEADER + IPC_DATA
+        jbe     app_h_process.invalid
+        cmp     r15, IPC_MAX_BYTES
+        ja      app_h_process.invalid
+        test    r14d,IPC_HEADER-1        ; both queue words on one page
+        jnz     app_h_process.invalid
+        mov     rbx,r14
+        add     rbx,r15
+        jc      app_h_process.invalid
+        mov     rax,APP_USER_DATA_BASE
+        cmp     r14,rax
+        jb      app_h_process.invalid
+        mov     rax,APP_USER_ARGUMENT
+        cmp     rbx,rax
+        jbe     .private
+        mov     rax,MM_NATIVE_HEAP_BASE
+        cmp     r14,rax
+        jb      app_h_process.invalid
+        mov     rax,MM_NATIVE_HEAP_LIMIT
+        cmp     rbx,rax
+        jbe     .private
+        mov     rax,MM_NATIVE_BLOCK_BASE
+        cmp     r14,rax
+        jb      app_h_process.invalid
+        mov     rax,MM_NATIVE_BLOCK_LIMIT
+        cmp     rbx,rax
+        ja      app_h_process.invalid
+.private:
+        lea     rcx,[rbp+task_threads]
+        mov     r8d,APP_THREAD_LIMIT
+.owner:
+        cmp     byte [rcx+thread_live],0
+        je      .next
+        cmp     rbx,[rcx+thread_stack_block]
+        jbe     .queue
+        cmp     r14,[rcx+thread_stack_end]
+        jb      app_h_process.busy
+.queue:
+        cmp     rcx,r13
+        je      .next
+        mov     rax,[rcx+thread_ipc_va]
+        cmp     rbx,rax
+        jbe     .next
+        add     rax,[rcx+thread_ipc_size]
+        cmp     r14,rax
+        jb      app_h_process.busy
+.next:
+        add     rcx,THREAD_SIZE
+        dec     r8d
+        jnz     .owner
+        mov     rsi,r14
+        and     rsi,-MM_PAGE_SIZE
+        lea     rdi,[app_ipc_scratch]
+.resolve:
+        mov     rcx,rsi
+        mov     edx,1
+        mov     r8d,1
+        call    app_check_range
+        test    eax,eax
+        jnz     app_h_process.signed
+        mov     rax,[app_resolve_rec+48]
+        mov     [rdi],rax
+        add     rdi,8
+        add     rsi,MM_PAGE_SIZE
+        cmp     rsi,rbx
+        jb      .resolve
+        lea     rsi,[app_ipc_scratch]
+        mov     rcx,rdi
+        sub     rcx,rsi
+        shr     ecx,3
+        lea     rdi,[r13+thread_ipc_pages]
+        cld
+        rep movsq
+        mov     rax,r14
+        and     eax,MM_PAGE_SIZE-1
+        add     rax,[r13+thread_ipc_pages]
+        mov     dword [rax+IPC_USED],IPC_HEADER
+        mov     dword [rax+IPC_LOCK],0
+.install:
+        mov     [r13 + thread_ipc_page], rax
+        mov     [r13 + thread_ipc_va], r14
+        mov     [r13 + thread_ipc_size], r15
+        jmp     app_h_process.ok
+
+app_ipc_send:
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        call    app_thread_lookup
+        test    rax, rax
+        jz      app_h_process.missing
+        mov     rsi,rax
+        mov     r13, [rax + thread_ipc_page]
+        test    r13, r13
+        jz      .unregistered
+        mov     r15, [rax + thread_ipc_size]
+        mov     r14, [r12 + CPU_FRAME_R10]
+        test    r14, r14
+        jz      app_h_process.invalid
+        cmp     r14, IPC_MAX_BYTES - IPC_HEADER - IPC_DATA
+        ja      .full
+        ; Stage before locking so a bad source or overlapping self-send
+        ; cannot publish a partial record or leave the queue locked.
+        mov     rcx, [r12 + CPU_FRAME_RDX]
+        mov     rdx, r14
+        xor     r8d, r8d
+        call    app_check_range
+        test    eax, eax
+        jnz     app_h_process.signed
+        mov     rcx, [r12 + CPU_FRAME_RDX]
+        lea     rdx,[app_ipc_scratch+IPC_DATA]
+        mov     r8, r14
+        call    app_copy_from_user
+        test    eax, eax
+        jnz     app_h_process.signed
+        xor     eax, eax
+        mov     edx, 1
+        lock cmpxchg dword [r13 + IPC_LOCK], edx
+        jne     app_h_process.busy
+        mov     ebx, [r13 + IPC_USED]
+        cmp     ebx, IPC_HEADER
+        jb      .overflow
+        lea     r9, [rbx + r14 + IPC_DATA]
+        cmp     r9, r15
+        ja      .overflow
+        ; Stage the header together with the payload. USED may place
+        ; even the sender or length field astride two unrelated frames.
+        mov     rax,[app_thread_running]
+        mov     rax,[rax+thread_tid]
+        mov     [app_ipc_scratch+IPC_SENDER],rax
+        mov     [app_ipc_scratch+IPC_LENGTH],r14
+        mov     r10,[rsi+thread_ipc_va]
+        and     r10d,MM_PAGE_SIZE-1
+        add     rbx,r10
+        lea     r11,[rsi+thread_ipc_pages]
+        lea     rsi,[app_ipc_scratch]
+        add     r14,IPC_DATA
+        cld
+.copy:
+        mov     eax,ebx
+        shr     eax,MM_PAGE_SHIFT
+        mov     edx,ebx
+        and     edx,MM_PAGE_SIZE-1
+        mov     rdi,[r11+rax*8]
+        add     rdi,rdx
+        mov     ecx,MM_PAGE_SIZE
+        sub     ecx,edx
+        cmp     rcx,r14
+        cmova   rcx,r14
+        add     rbx,rcx
+        sub     r14,rcx
+        rep movsb
+        test    r14,r14
+        jnz     .copy
+        mov     [r13 + IPC_USED], r9d
+        mov     dword [r13 + IPC_LOCK], 0
+        jmp     app_h_process.ok
+.overflow:
+        mov     dword [r13 + IPC_LOCK], 0
+.full:
+        mov     eax, FS_EOVERFLOW
+        jmp     app_h_process.signed
+.unregistered:
+        mov     eax, APP_ENOTREADY
+        jmp     app_h_process.signed
+
+; RBP = owner, RDX = unmapped user VA. Drop every supervisor alias
+; before the physical page can be returned to the allocator.
+app_ipc_cancel_page:
+        lea     rcx, [rbp + task_threads]
+        mov     r8d, APP_THREAD_LIMIT
+.next:
+        mov     rax,[rcx+thread_ipc_va]
+        lea     r9,[rdx+MM_PAGE_SIZE]
+        cmp     rax,r9
+        jae     .advance
+        add     rax,[rcx+thread_ipc_size]
+        cmp     rax,rdx
+        jbe     .advance
+        app_ipc_detach rcx
+.advance:
+        add     rcx, THREAD_SIZE
+        dec     r8d
+        jnz     .next
+        ret

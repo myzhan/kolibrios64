@@ -134,7 +134,3 @@ zsea_ini_filename db 'ShowFileName', 0
 zsea_ini_filter   db 'FilteringFlag', 0
 zsea_ini_sort     db 'SortMode', 0
 zsea_ini_error    db 'Could not save zSea settings.', 0
-
-include '../common/fileio.inc'
-include '../common/ini.inc'
-include '../common/ini-edit.inc'

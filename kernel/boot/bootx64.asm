@@ -26,6 +26,7 @@ include '../const.inc'
 include 'uefi64.inc'
 include 'uefi_prints.inc'
 include 'bootinfo.inc'
+include 'smbios.inc'
 include '../video/gop-limits.inc'
 
 ; page table entry bits
@@ -1566,6 +1567,12 @@ if ~ defined K64_SMOKE_TEST
         mov     qword [bootinfo + K64BOOTINFO.efi_reset_system], rax
         or      qword [bootinfo + K64BOOTINFO.flags], K64BOOTINFO_FLAG_EFI_RESET
 .no_efi_reset:
+        mov     rcx,[efi_table]
+        call    smbios_abit_board
+        test    eax,eax
+        jz      .no_abit
+        or      qword [bootinfo+K64BOOTINFO.flags],K64BOOTINFO_FLAG_ABIT_BOARD
+.no_abit:
         ; The firmware configuration table is still owned by boot services.
         ; Prefer ACPI 2.0. The kernel validates the table bytes against the
         ; final memory descriptors before it uses any firmware address.

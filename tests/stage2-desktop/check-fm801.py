@@ -24,11 +24,16 @@ def check(bin_dir):
             (driver, 'FM801_ID = 0x08011319', 'FM801_ID = 0x00051b36'),
             (driver, 'lea     ecx, [rbx + 0x10]', 'lea     ecx, [rbx + 0x14]'),
             (driver, '        in      accumulator, dx',
-             '        mov     accumulator, [fm801_model_regs + offset]'),
+             '''        if offset = FM801_CODEC_COMMAND
+                call    fm801_model_poll
+        end if
+        mov     accumulator, [fm801_model_regs + offset]'''),
             (driver, '        out     dx, accumulator',
-             '        mov     [fm801_model_regs + offset], accumulator'),
-            (driver, '        mov     ebx, 750',
-             '        call    fm801_model_codec_read\n        mov     ebx, 750'),
+             '''        mov     [fm801_model_regs + offset], accumulator
+        if offset = FM801_CODEC_COMMAND
+                call    fm801_model_command
+        end if'''),
+            (driver, '        call    fm801_reset', '        call    fm801_model_reset'),
             (driver, '        fm801_out FM801_PLAY_CONTROL, ax\n.done:',
              '        fm801_out FM801_PLAY_CONTROL, ax\n        call    fm801_model_start\n.done:'),
             (driver, '\nfm801_init:', '\n' + model + '\nfm801_init:'),
@@ -38,6 +43,8 @@ align 8
 fm801_model_last_tick dq 0
 fm801_model_regs:
         rb 128
+fm801_model_codec rw 64
+fm801_model_pending db 0
 fm801_model_mono_frames dd 0
 fm801_model_stereo_frames dd 0
 fm801_model_cursor dd 0
@@ -79,7 +86,7 @@ fm801_model_wrapped db 0'''),
             ui.key('home')
             ui.key('ret')
             wait('K64-FM801-MODEL-OK')
-    print('PASS: FM801 PCI probe, AC-link setup, DMA periods, mono expansion and stereo restart after fault')
+    print('PASS: FM801 PCI probe, AC-link timeout, VRA and AD1819A setup, DMA periods, mono expansion and stereo restart after fault')
 
 
 if __name__ == '__main__':

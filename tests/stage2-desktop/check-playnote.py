@@ -2,6 +2,7 @@
 """Record guest PCM output from a long raw file and a stock KPCK note."""
 import argparse
 import array
+from collections import deque
 import io
 import lzma
 import math
@@ -17,6 +18,8 @@ from fixture_manifest import fixture_manifest
 h=runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 root=h['ROOT']
 rates=(220,330,440,550,660,770,880,990)
+tone_samples=12000
+source_rate=48000
 
 def prepare(disk):
     b=runpy.run_path(str(root/'tools/build-fat32-image.py'))
@@ -25,8 +28,8 @@ def prepare(disk):
         raw=Path(tmp)/'sweep'
         with raw.open('wb') as stream:
             for rate in rates:
-                stream.write(b''.join(struct.pack('<h',round(12000*math.sin(2*math.pi*rate*i/48000)))
-                                      for i in range(12000)))
+                stream.write(b''.join(struct.pack('<h',round(12000*math.sin(2*math.pi*rate*i/source_rate)))
+                                      for i in range(tone_samples)))
         files['/SWEEP.RAW']=str(raw)
         files['/SHORT.RAW']=str(root/'user/beat/beep1.raw')
         ini=Path(tmp)/'games'
@@ -84,6 +87,22 @@ def pitches(data, sample_rate):
             yield start, sample_rate * (len(crossings) - 1) / (crossings[-1] - crossings[0])
 
 
+def find_tone(windows, rate, sample_rate, after=-1):
+    # Find the first sustained tone. Later matches during a transition
+    # must not advance the next search past a tone already recorded.
+    span = tone_samples * sample_rate // source_rate
+    matches = deque()
+    for position, pitch in windows:
+        if position <= after or abs(pitch / rate - 1) >= .012:
+            continue
+        matches.append(position)
+        while position - matches[0] >= span:
+            matches.popleft()
+        if len(matches) >= 12:
+            return matches[0]
+    return None
+
+
 def wait_for_sweep(path):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
@@ -92,8 +111,8 @@ def wait_for_sweep(path):
         except (OSError, EOFError, wave.Error, ValueError):
             time.sleep(.25)
             continue
-        if sum(abs(pitch / rates[-1] - 1) < .012
-               for _, pitch in pitches(samples[-sample_rate:], sample_rate)) >= 12:
+        tone = find_tone(pitches(samples[-sample_rate:], sample_rate), rates[-1], sample_rate)
+        if tone is not None:
             return
         time.sleep(.25)
     raise ValueError(f'PCM sweep did not reach its final {rates[-1]} Hz tone')
@@ -102,11 +121,11 @@ def wait_for_sweep(path):
 def audio(path, resampled=False):
     sr, data = read_audio(path)
     windows = list(pitches(data, sr))
-    previous=-1
+    previous = -1
     for rate in rates:
-        positions=[n for n,freq in windows if n>previous and abs(freq/rate-1)<.012]
-        assert len(positions)>=12,(rate,len(positions))
-        previous=positions[-1]
+        position = find_tone(windows, rate, sr, after=previous)
+        assert position is not None, f'missing sustained {rate} Hz tone'
+        previous = position + sr // 10
     packed=(root/'user/beat/beep1.raw').read_bytes()
     n=int.from_bytes(packed[4:8],'little')
     data_in=b'\0'+packed[12:16][::-1]+packed[16:]
@@ -124,7 +143,7 @@ def audio(path, resampled=False):
     # This percussion sample has a short aperiodic attack and a quiet tail.
     # Align its strongest extremum, then compare the actual decoded waveform.
     peak=max(range(len(ref)),key=lambda i:abs(ref[i]))
-    candidates=range(previous+1,len(data))
+    candidates=range(previous+sr//10,len(data))
     at=max(candidates,key=lambda i:abs(data[i]))-peak
     assert at>=0 and at+1024<=len(data)
     x = ref[:1024]

@@ -100,17 +100,14 @@ log_poll:
         imul    rax,LOG_INTERVAL
         add     rax,[log_start]
         mov     [log_due],rax
-        lea     rsi,[record]
         mov     edx,[log_node]
-        mov     edi,SYSTEM_AMD_THERMAL
-        mov     eax,SYS_SYSTEM
-        syscall
+        call    read_temperature
         test    rax,rax
         jnz     .missing
         mov     ecx,[log_count]
         lea     rdx,[log_points]
         mov     [rdx+rcx*8],r13d
-        mov     eax,dword [record+AMD_THERMAL_TCTL]
+        mov     eax,dword [record+K10TEMP_TCTL]
         mov     [rdx+rcx*8+4],eax
         inc     dword [log_count]
         mov     qword [log_status],0

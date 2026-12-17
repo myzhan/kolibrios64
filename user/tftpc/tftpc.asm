@@ -59,6 +59,10 @@ upload_last    db 1
 staged         db 1
 socket_open    db 1
 send_initial   db 1
+ascii_mode     db 1
+pending_cr     db 1
+encoded_size   rd 1
+encoded        rb 3 * BLOCK_BYTES
 end virtual
 
 start:
@@ -122,6 +126,9 @@ start:
         jb      .wait
         cmp     ebx, 301
         jb      .direction
+        sub     ebx, 342 - 24
+        cmp     ebx, 172
+        jb      .mode
         jmp     .wait
 .key:
         mov     eax, SYS_READ_KEY
@@ -136,6 +143,8 @@ start:
         je      .transfer
         cmp     edx, 0x3f
         je      .direction
+        cmp     edx, 0x40              ; F6
+        je      .mode
         cmp     edx, 0x0f
         je      .field
         mov     ebx, [active_field]
@@ -179,6 +188,9 @@ start:
         cmp     dword [active_field], 3
         jb      .paint
         mov     dword [active_field], 0
+        jmp     .paint
+.mode:
+        xor     byte [ascii_mode], 1
         jmp     .paint
 .direction:
         xor     byte [upload], 1
@@ -248,6 +260,8 @@ start_transfer:
         mov     eax, TFTP_WRQ
 .request:
         mov     byte [upload_last], 0
+        mov     byte [pending_cr], 0
+        mov     dword [encoded_size], 0
         mov     byte [send_initial], 1
         mov     word [peer_port], 0
         lea     rdi, [outgoing]
@@ -256,10 +270,20 @@ start_transfer:
         mov     ecx, [lengths + 4]
         inc     ecx
         rep movsb
-        mov     eax, 'octe'
-        stosd
-        mov     ax, 't'
-        stosw
+        ; Port of programs/network/tftpc/tftpc.asm request mode field.
+        cmp     byte [ascii_mode], 0
+        jne     .ascii
+        lea     rsi, [octet]
+        movsd
+        movsb
+        jmp     .terminate
+.ascii:
+        lea     rsi, [netascii]
+        movsd
+        movsd
+.terminate:
+        xor     eax, eax
+        stosb
         lea     rax, [outgoing]
         sub     rdi, rax
         mov     [send_size], edi
@@ -326,10 +350,18 @@ transfer_tick:
         mov     byte [send_initial], 0
         lea     rsi, [incoming + 4]
         lea     edx, [rbx - 4]
+        cmp     byte [ascii_mode], 0
+        je      .append
+        call    decode_netascii
+        jc      .invalid_ascii
+        test    edx, edx
+        jz      .appended
+.append:
         mov     edi, STREAM_APPEND
         call    mutate
         test    rax, rax
         jnz     .file_failure
+.appended:
         lea     eax, [rbx - 4]
         add     [transferred], rax
         inc     word [block]
@@ -363,11 +395,17 @@ transfer_tick:
         mov     byte [send_initial], 0
         cmp     byte [upload_last], 0
         jne     .complete
+        cmp     byte [ascii_mode], 0
+        je      .octet
+        call    read_netascii
+        jmp     .read
+.octet:
         mov     edi, [file_fd]
         lea     rsi, [outgoing + 4]
         mov     edx, BLOCK_BYTES
         mov     eax, SYS_READ
         syscall
+.read:
         test    rax, rax
         js      .file_failure
         add     [transferred], rax
@@ -437,6 +475,10 @@ transfer_tick:
         call    close_transfer
         lea     rax, [unavailable]
         jmp     .status
+.invalid_ascii:
+        call    close_transfer
+        lea     rax, [invalid_ascii]
+        jmp     .status
 .server_error:
         call    close_transfer
         lea     rax, [remote_failure]
@@ -447,6 +489,8 @@ transfer_tick:
 .status:
         mov     [message], rax
         ret
+
+include 'netascii.inc'
 
 arm_send:
         mov     dword [attempts], 0
@@ -539,6 +583,15 @@ paint_tftp:
         cmp     byte [upload], 0
         cmovne  rcx, rax
         call    draw_text
+        canvas_box 342, 157, 172, 31, COLOR_SELECTED
+        mov     edi, 351
+        mov     esi, 164
+        mov     edx, COLOR_TEXT
+        lea     rcx, [octet_label]
+        lea     rax, [ascii_label]
+        cmp     byte [ascii_mode], 0
+        cmovne  rcx, rax
+        call    draw_text
         mov     edi, 24
         mov     esi, 209
         mov     edx, COLOR_TITLE
@@ -559,6 +612,11 @@ local_label     db 'Local path', 0
 transfer_button db 'Transfer', 0
 download_label  db 'Download (F5)', 0
 upload_label    db 'Upload (F5)', 0
+octet           db 'octet'
+netascii        db 'netascii'
+octet_label     db 'Octet (F6)', 0
+ascii_label     db 'NetASCII (F6)', 0
+invalid_ascii   db 'Invalid NetASCII line ending.', 0
 count_label     db 'bytes transferred', 0
 help            db 'Tab switches fields. Enter starts. Esc cancels.', 0
 ready           db 'Ready', 0

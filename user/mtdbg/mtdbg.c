@@ -1,0 +1,360 @@
+// Offline MTDBG commands, GNU map input and MOVIEOS colors based on
+// programs/develop/mtdbg/{mtdbg.asm,symbols.inc,gui.inc,cmd_hist.inc}.
+typedef unsigned char Byte;
+typedef unsigned long Word;
+typedef struct { const char *name; Word value; } Symbol;
+extern int evaluate(const char *, const Symbol *, Word *);
+extern long native_call(long,long,long,long,long);
+extern unsigned key_event(void);
+extern void draw_text(int,int,unsigned,const char *), present(int,int);
+extern long load_bounded(const char *,void *,Word);
+extern unsigned pixels[] __attribute__((visibility("hidden")));
+
+#ifndef IMAGE_ROWS
+#define IMAGE_ROWS 12
+#endif
+enum { W=768,H=464,BG=0x1d272f,LINE=0x00b9a0,INK=0xffffff,
+       VALUE=0xec9300,NAME=0x22b14c, COLS=92, HISTORY=16, LOG=11,
+       LIMIT=8*1024*1024, SYMBOLS=2048 };
+typedef struct {
+    Word pid;
+    char name[32];
+    unsigned threads, mode;
+} Task;
+_Static_assert(sizeof(Task)==48 && sizeof(Word)==8, "K64 process layout");
+static Symbol symbols[SYMBOLS+1];
+static char map[131073],path[4096],input[COLS+1],history[HISTORY][COLS+1];
+static char messages[LOG][COLS+1],line[COLS+1];
+static int len,caret,hist,back,logged,pos,code;
+static Word base,size,entry,offset,following,previous[64];
+static int pages;
+static Byte *image,*scratch;
+
+static void put(char c) {
+    if (pos<COLS) line[pos++]=c;
+    line[pos]=0;
+}
+static void append(const char *s) { while (*s && pos<COLS) put(*s++); }
+static void begin(const char *s) { line[pos=0]=0; append(s); }
+static void hex(Word n,int digits) {
+    while (digits) put("0123456789ABCDEF"[(n>>(4*--digits))&15]);
+}
+static void number(Word n) {
+    if (n>=10) number(n/10);
+    put('0'+n%10);
+}
+static void copy(char *dst,const char *s,int max) {
+    while (max-- && *s) *dst++=*s++;
+    *dst=0;
+}
+static void log_line(const char *s) {
+    copy(messages[logged++%LOG],s,COLS);
+}
+static int equal(const char *a,const char *b) {
+    while (*a && *a==*b) { ++a; ++b; }
+    return *a==*b;
+}
+static Word little(const Byte *p,int n) {
+    Word value=0;
+    while (n) value=(value<<8)|p[--n];
+    return value;
+}
+static void builtins(void) {
+    symbols[0]=(Symbol){"base",base};
+    symbols[1]=(Symbol){"entry",entry};
+    symbols[2]=(Symbol){"size",size};
+    symbols[3]=(Symbol){"$",base+offset};
+    symbols[4].name=0;
+}
+static void load_image(const char *name) {
+    if (!*name) { log_line("Provide a file path."); return; }
+    // Loading into the alternate buffer keeps the previous view intact
+    // if a reload fails partway through a file.
+    if (!scratch) {
+        long storage=native_call(13,57,LIMIT*2,0,0);
+        if (storage<=0) { log_line("Insufficient heap memory for image buffers."); return; }
+        image=(Byte *)storage;
+        scratch=image+LIMIT;
+    }
+    long n=load_bounded(name,scratch,LIMIT);
+    if (n<=0) { log_line("Cannot read image (empty, missing or larger than 8 MiB)."); return; }
+    Word start=0, address=0;
+    if (n>=8 && little(scratch,8)==0x313050504134364bUL) { // K64APP01
+        // Same flags and import-header sizes as kernel/app/app.inc.
+        Word flags=n<24 ? ~0UL : little(scratch+16,8);
+        Word header=(flags&2) ? 40 : 24;
+        if (flags>3 || little(scratch+8,4)!=header ||
+            (start=little(scratch+12,4))<header || start>=(Word)n) {
+            log_line("Invalid K64APP01 header or entry offset.");
+            return;
+        }
+        address=0x100400000UL;
+    }
+    Byte *old=image; image=scratch; scratch=old;
+    pages=0;
+    base=address; size=n; entry=address+start; offset=start; code=address!=0;
+    if (path!=name) copy(path,name,sizeof path-1);
+    builtins();
+    begin("Loaded "); append(path); log_line(line);
+}
+static char *spaces(char *s) { while (*s==' ' || *s=='\t') ++s; return s; }
+static void load_map(const char *name) {
+    symbols[4].name=0;
+    long n=load_bounded(name,map,sizeof map-1);
+    if (n<=0) { log_line("Cannot load map (limit 128 KiB)."); return; }
+    map[n]=0;
+    int section=1,count=4;
+    for (char *p=map; *p && count<SYMBOLS;) {
+        char *s=spaces(p);
+        while (*p && *p!='\n' && *p!='\r') p++;
+        if (*p) *p++=0;
+        if (*s=='.') {
+            char *q=s;
+            while (*q && *q!=' ' && *q!='\t') ++q;
+            *q=0;
+            section=equal(s,".text") || equal(s,".data") || equal(s,".bss");
+        } else if (section && s[0]=='0' && s[1]=='x') {
+            Word v=0;
+            int digits=0;
+            for (s+=2; *s; ++s) {
+                int c=*s;
+                if (c>='0' && c<='9') c-='0';
+                else if ((c|32)>='a' && (c|32)<='f') c=(c|32)-'a'+10;
+                else break;
+                ++digits;
+                v=(v<<4)|c;
+            }
+            if (!digits || digits>16 || (*s!=' ' && *s!='\t')) continue;
+            s=spaces(s);
+            char *q=s;
+            while (*q && *q!=' ' && *q!='\t') ++q;
+            *q=0;
+            if (*s) symbols[count++]=(Symbol){s,v};
+        }
+    }
+    symbols[count].name=0;
+    begin("Symbols loaded: "); number(count-4); log_line(line);
+}
+static int expression(const char *arg,Word *n) {
+    symbols[3].value=base+offset;
+    int status=evaluate(arg,symbols,n);
+    if (status) log_line(status==2 ? "Division by zero." : "Expression syntax error or unknown symbol.");
+    return !status;
+}
+static void task_list(void) {
+    Task tasks[11];
+    long count=native_call(13,1,(long)tasks,sizeof tasks,0);
+    if (count<0) { log_line("Process snapshot unavailable."); return; }
+    for (long i=0;i<count && i<11;i++) {
+        begin("PID "); hex(tasks[i].pid,16); append("   threads ");
+        number(tasks[i].threads); append("   ");
+        for (int j=0; j<32 && tasks[i].name[j]; j++) put(tasks[i].name[j]);
+        log_line(line);
+    }
+}
+
+#ifdef KOLDBG
+// KolDbg owns execution control and delegates only image inspection here.
+static int command(char *);
+static int image_command(char *cmd) {
+#else
+static int command(char *cmd) {
+#endif
+    char *op=spaces(cmd), *arg=op;
+    while (*arg && *arg!=' ' && *arg!='\t') {
+        if (*arg>='A' && *arg<='Z') *arg+='a'-'A';
+        ++arg;
+    }
+    if (*arg) *arg++=0;
+    arg=spaces(arg);
+    Word n;
+    if (!*op) return 0;
+    if (equal(op,"quit") || equal(op,"exit")) return 1;
+    if (equal(op,"h") || equal(op,"help")) {
+        log_line("load <file>    reload    load-symbols <GNU map>    ps    quit");
+        log_line("d [address]    hex dump              u [address]    basic x86-64 listing");
+        log_line("? <expression>    hex constants, symbols, base, entry, size, $, + - * / ( )");
+        log_line("PgUp/PgDn   page      Up/Down   command history      Esc   clear / quit");
+        log_line("Offline images only. Live registers, execution control and breakpoints unavailable.");
+    } else if (equal(op,"?")) {
+        if (expression(arg,&n)) {
+            begin("= "); hex(n,16); append("h    "); number(n); log_line(line);
+        }
+    } else if (equal(op,"load")) load_image(arg);
+    else if (equal(op,"reload")) load_image(path);
+    else if (equal(op,"load-symbols")) load_map(arg);
+    else if (equal(op,"ps")) task_list();
+    else if (equal(op,"d") || equal(op,"u")) {
+        if (!size) { log_line("No image loaded."); return 0; }
+        if (*arg) {
+            if (!expression(arg,&n)) return 0;
+            if (n>=base && n-base<size) offset=n-base;
+            else if (n<size) offset=n;
+            else { log_line("Address outside image."); return 0; }
+        }
+        pages=0;
+        code=*op=='u';
+    } else log_line("Unsupported command. Type help for the available offline commands.");
+    return 0;
+}
+
+// Only claim an instruction when all required bytes and operand forms
+// are present. Unknown or truncated forms remain explicit data bytes.
+static void reg_name(unsigned r,int wide) {
+    static const char names[]="axcxdxbxspbpsidi";
+    if (r<8) { put(wide?'r':'e'); put(names[r*2]); put(names[r*2+1]); }
+    else { put('r'); number(r); if (!wide) put('d'); }
+}
+static int instruction(const Byte *p, Word left, Word address) {
+    unsigned rex=0,i=0;
+    if (left>=2 && (p[0]&0xf0)==0x40) rex=p[i++];
+    unsigned op=p[i++],wide=rex&8;
+    unsigned reg=(op&7)+((rex&1)<<3);
+    if (!rex && op==0x0f && i<left && p[i]==5) { append("syscall"); return 2; }
+    if (!rex && op==0xc3) { append("ret"); return 1; }
+    if (!rex && op==0x90) { append("nop"); return 1; }
+    if (!rex && op==0xfc) { append("cld"); return 1; }
+    if (!rex && op==0xc9) { append("leave"); return 1; }
+    if (op>=0x50 && op<=0x5f) {
+        append(op<0x58 ? "push " : "pop "); reg_name(reg,1); return i;
+    }
+    if (op>=0xb8 && op<=0xbf) {
+        int width=wide?8:4;
+        if (i+width<=left) {
+            append("mov "); reg_name(reg,wide); append(", ");
+            hex(little(p+i,width),2*width);
+            return i+width;
+        }
+    }
+    if ((op==0xe8 || op==0xe9) && i+4<=left) {
+        append(op==0xe8 ? "call " : "jmp ");
+        hex(address+i+4+(int)little(p+i,4),16); return i+4;
+    }
+    if ((op==0xeb || (op&0xf0)==0x70) && i<left) {
+        static const char *const branch[]={"jo","jno","jb","jae","je","jne","jbe","ja",
+            "js","jns","jp","jnp","jl","jge","jle","jg"};
+        append(op==0xeb ? "jmp" : branch[op&15]); put(' ');
+        hex(address+i+1+(signed char)p[i],16); return i+1;
+    }
+    if (i<left && (op==0x89 || op==0x8b || op==0x31 || op==0x33 || op==0x85 ||
+                   op==0x01 || op==0x29 || op==0x39 || op==0x8d)) {
+        unsigned modrm=p[i++], src=((modrm>>3)&7)+((rex&4)<<1), dst=(modrm&7)+((rex&1)<<3);
+        if ((modrm&0xc7)==5 && (op==0x8d || op==0x8b) && i+4<=left) {
+            append(op==0x8d ? "lea " : "mov "); reg_name(src,wide); append(", [");
+            hex(address+i+4+(int)little(p+i,4),16); put(']'); return i+4;
+        }
+        if (modrm>=0xc0 && op!=0x8d) {
+            append(op==0x85 ? "test " : op==0x01 ? "add " : op==0x29 ? "sub " :
+                   op==0x39 ? "cmp " : op>=0x89 ? "mov " : "xor ");
+            int reverse=op==0x8b || op==0x33;
+            reg_name(reverse?src:dst,wide); append(", "); reg_name(reverse?dst:src,wide);
+            return i;
+        }
+    }
+    if (op==0x83 && i+2<=left && p[i]>=0xc0) {
+        static const char *const alu[]={"add ","or ","adc ","sbb ","and ","sub ","xor ","cmp "};
+        append(alu[(p[i]>>3)&7]); reg_name((p[i]&7)+((rex&1)<<3),wide); append(", ");
+        int immediate=(signed char)p[i+1];
+        if (immediate<0) { put('-'); immediate=-immediate; }
+        hex(immediate,2); return i+2;
+    }
+    append("db "); hex(*p,2); return 1;
+}
+#ifndef KOLDBG
+static void render(void) {
+    for (int i=0;i<W*H;i++) pixels[i]=BG;
+    for (int x=4;x<W-4;x++) pixels[28*W+x]=pixels[244*W+x]=pixels[430*W+x]=LINE;
+    begin(code ? "CODE   " : "DATA   "); append("BASE "); hex(base,16);
+    append("    ENTRY "); hex(entry,16); append("    SIZE "); hex(size,8);
+    draw_text(8,6,VALUE,line);
+    following=offset;
+    if (!size) draw_text(8,36,NAME,"Use load <path> to inspect a native K64APP01 or raw file.");
+    for (int row=0; row<IMAGE_ROWS && following<size; row++) {
+        Word left=size-following;
+        const Byte *p=image+following;
+        int y=36+row*17;
+        begin(""); hex(base+following,16);
+        draw_text(8,y,row?LINE:VALUE,line);
+        begin("");
+        if (code) {
+            int count=instruction(p,left,base+following);
+            draw_text(412,y,INK,line);
+            begin("");
+            for (int i=0;i<count;i++) { hex(p[i],2); put(' '); }
+            draw_text(150,y,VALUE,line);
+            following+=count;
+        } else {
+            int count=left>16 ? 16 : (int)left;
+            for (int i=0;i<count;i++) { hex(p[i],2); put(' '); }
+            draw_text(150,y,VALUE,line);
+            begin("");
+            for (int i=0;i<count;i++) put(p[i]>=32 && p[i]<=126 ? p[i] : '.');
+            draw_text(548,y,INK,line);
+            following+=count;
+        }
+    }
+    int first=logged>LOG ? logged-LOG : 0;
+    for (int i=first;i<logged;i++) draw_text(8,250+(i-first)*16,INK,messages[i%LOG]);
+    draw_text(8,438,NAME,">");
+    draw_text(24,438,INK,input);
+    for (int x=0;x<8;x++) pixels[455*W+24+8*caret+x]=VALUE;
+    present(W,H);
+}
+#endif
+static int key(unsigned event) {
+    int sc=(event>>8)&255, ch=event&255;
+    if (sc&128) return 0;
+    if (sc==1) {
+        if (!len) return 1;
+        input[len=caret=back=0]=0;
+    } else if (sc==0x1c) {
+        if (!len) return 0;
+        copy(history[hist++%HISTORY],input,COLS);
+        begin("> "); append(input); log_line(line);
+        if (command(input)) return 1;
+        input[len=caret=back=0]=0;
+    } else if (sc==0x48 || sc==0x50) {
+        if (sc==0x48 && back<HISTORY && back<hist) back++;
+        if (sc==0x50 && back) back--;
+        copy(input,back ? history[(hist-back)%HISTORY] : "",COLS);
+        for (len=0;input[len];++len) {}
+        caret=len;
+    } else if (sc==0x51 && following<size) {
+        if (pages==64) {
+            for (int i=1;i<64;i++) previous[i-1]=previous[i];
+            --pages;
+        }
+        previous[pages++]=offset;
+        offset=following;
+    } else if (sc==0x49) {
+        // Preserve instruction boundaries when reversing a previous page.
+        if (pages) offset=previous[--pages];
+        else if (!code) offset=offset>IMAGE_ROWS*16 ? offset-IMAGE_ROWS*16 : 0;
+        else offset=offset>entry-base ? entry-base : 0;
+    } else if (sc==0x4b && caret) caret--;
+    else if (sc==0x4d && caret<len) caret++;
+    else if (sc==0x47) caret=0;
+    else if (sc==0x4f) caret=len;
+    else if ((sc==14 && caret) || (sc==0x53 && caret<len)) {
+        if (sc==14) caret--;
+        for (int i=caret;i<len;i++) input[i]=input[i+1];
+        len--;
+    } else if (ch>=32 && ch<=126 && len<COLS) {
+        for (int i=len;i>=caret;i--) input[i+1]=input[i];
+        input[caret++]=ch; len++;
+    }
+    return 0;
+}
+
+#ifndef KOLDBG
+void mtdbg_main(const char *name) {
+    builtins();
+    log_line("MTDBG     Native image inspection     Type help for commands or quit to close.");
+    log_line("Hexadecimal expressions: ? (10 + 2) * 4      Live debugging unavailable.");
+    if (name && *name) load_image(name);
+    for (;;) {
+        render();
+        if (native_call(15,1,-1,0,0)<0 || key(key_event())) return;
+    }
+}
+#endif

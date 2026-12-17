@@ -25,6 +25,10 @@ fat = runpy.run_path(str(root / 'tests/stage2-fs/fat32_model.py'))
 runtime = volume['desktop']['runtime']
 
 
+# Exercise long UTF-8 readdir, hidden player launch and playlist storage.
+LONG_TRACK = 'Alpha ' + 'я' * 132 + '.wav'
+
+
 def prepare(work):
     builder = runpy.run_path(str(root / 'tools/build-fat32-image.py'))
     files = fixture_manifest(builder, root / 'user/desktop-manifest.json')
@@ -35,7 +39,8 @@ def prepare(work):
         with wave.open(str(path), 'wb') as output:
             output.setparams((1, 2, 48000, 0, 'NONE', ''))
             output.writeframes(samples.tobytes())
-        files[f'/Music/{name}'] = path
+        guest_name = LONG_TRACK if name == 'Alpha.wav' else name
+        files[f'/Music/{guest_name}'] = path
     notes = work / 'Skip.txt'
     notes.write_text('This file should not appear in the music list.\n')
     files['/Music/Skip.txt'] = notes
@@ -148,11 +153,11 @@ def check(bin_dir):
             ac97snd['run_command'](ui, 'open /music/beta.wav')
             check_text(168, 177, 'Beta', '17a2cc', '242424')
             ui.key('esc')
-        contents = fat['Fat32'](disk.read_bytes())
+        contents = fat['Fat32'](disk.read_bytes(), long_names=True)
         config = contents.read('/SETTINGS/PIXIE.INI').decode()
         assert 'win_x_normal=160\nwin_y_normal=130\n' in config, config
         assert 'win_x_small=806\nwin_y_small=615\n' in config, config
-        assert contents.read('/Music/Alpha.wav') and contents.read('/Music/Beta.wav')
+        assert contents.read('/Music/' + LONG_TRACK) and contents.read('/Music/Beta.wav')
         try:
             contents.read('/Music/Gamma.wav')
         except fat['Fat32Error']:

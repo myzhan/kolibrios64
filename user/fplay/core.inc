@@ -2900,7 +2900,7 @@ fplay_main:
         push r13
         push r12
         push rbx
-        sub rsp, 184
+        sub rsp, 200
         or dword[fd], -1
         mov dword[volume], 10
         lea rax, [fplay_L_str]
@@ -2943,121 +2943,44 @@ fplay_LBB15_9:
         mov rbx, rax
         mov rax, -9223372036854775792
         test rbx, rax
-        jne fplay_LBB15_183
+        jne fplay_LBB15_191
         test bl, 1
-        je fplay_LBB15_17
+        je fplay_LBB15_18
         call key_event
         mov r14d, eax
         shr r14d, 8
         cmp r14d, 1
         jne fplay_LBB15_14
         cmp dword[full_width], 0
-        je fplay_LBB15_183
+        je fplay_LBB15_191
 fplay_LBB15_13:
         call toggle_fullscreen
-        jmp fplay_LBB15_17
+        jmp fplay_LBB15_18
 fplay_LBB15_14:
         cmp r14d, 57
-        jne fplay_LBB15_129
+        jne fplay_LBB15_134
         test byte[space_held], 1
-        jne fplay_LBB15_129
+        jne fplay_LBB15_134
         mov byte[space_held], 1
-        call toggle
-        jmp fplay_LBB15_17
-fplay_LBB15_129:
-        cmp r14d, 336
-        je fplay_LBB15_156
-        cmp r14d, 328
-        je fplay_LBB15_151
-        cmp r14d, 331
-        je fplay_LBB15_135
-        cmp r14d, 333
-        je fplay_LBB15_135
-        cmp r14d, 185
-        jne fplay_LBB15_153
-        mov byte[space_held], 0
-        jmp fplay_LBB15_17
-fplay_LBB15_135:
-        cmp dword[movie+44], 0
-        je fplay_LBB15_164
-        mov eax, dword[current]
-        mov edi, dword[movie+8]
-        test rdi, rdi
-        je fplay_LBB15_159
-        imul rdi, rax
-        jmp fplay_LBB15_160
-fplay_LBB15_151:
-        mov edi, dword[volume]
-        inc edi
-        jmp fplay_LBB15_152
-fplay_LBB15_153:
-        cmp r14d, 50
-        jne fplay_LBB15_157
-        test byte[mute_held], 1
-        jne fplay_LBB15_157
-        mov byte[mute_held], 1
-        xor byte[mute], 1
-        call show_controls
-        jmp fplay_LBB15_17
-fplay_LBB15_156:
-        mov edi, dword[volume]
-        dec edi
-fplay_LBB15_152:
-        call set_volume
-        jmp fplay_LBB15_17
-fplay_LBB15_157:
-        cmp r14d, 178
-        jne fplay_LBB15_172
-        mov byte[mute_held], 0
-        jmp fplay_LBB15_17
-fplay_LBB15_159:
-        mov rcx, qword[movie+56]
-        shl rax, 4
-        mov edi, dword[rcx + rax + 12]
-fplay_LBB15_160:
-        mov eax, dword[movie+4]
-        lea rax, [rax + 4*rax]
-        cmp r14d, 333
-        jne fplay_LBB15_162
-        add rdi, rax
-        jmp fplay_LBB15_163
-fplay_LBB15_162:
-        sub rdi, rax
-        mov eax, 0
-        cmovb rdi, rax
-fplay_LBB15_163:
-        call time_frame
-        mov esi, dword[playing]
-        mov edi, eax
-        call start_at
-fplay_LBB15_164:
-        cmp r14d, 24
-        je fplay_LBB15_168
-        cmp r14d, 60
-        je fplay_LBB15_168
-        cmp r14d, 156
-        jne fplay_LBB15_17
-        mov byte[enter_held], 0
-        jmp fplay_LBB15_17
-fplay_LBB15_168:
-        call choose_file
 fplay_LBB15_17:
+        call toggle
+fplay_LBB15_18:
         cmp dword[full_width], 0
-        je fplay_LBB15_115
+        je fplay_LBB15_120
         xor edi, edi
         call fplay_pointer
         mov r14, rax
         shr r14, 34
         and r14d, 1
-        je fplay_LBB15_21
+        je fplay_LBB15_22
         cmp dword[middle_held], 0
-        jne fplay_LBB15_21
+        jne fplay_LBB15_22
         call toggle_fullscreen
-fplay_LBB15_21:
-        mov dword[middle_held], r14d
 fplay_LBB15_22:
+        mov dword[middle_held], r14d
+fplay_LBB15_23:
         test bl, 8
-        je fplay_LBB15_25
+        je fplay_LBB15_26
         push 13
         pop rdi
         push 50
@@ -3067,29 +2990,30 @@ fplay_LBB15_22:
         xor r8d, r8d
         call native_call
         test rax, rax
-        je fplay_LBB15_25
+        je fplay_LBB15_26
         mov edi, dword[volume]
         sub edi, eax
         call set_volume
-fplay_LBB15_25:
+fplay_LBB15_26:
         call fplay_picker
         test rax, rax
-        je fplay_LBB15_27
+        lea r15, [audio_input]
+        je fplay_LBB15_28
         mov rdi, rax
         call open_movie
-fplay_LBB15_27:
+fplay_LBB15_28:
         cmp dword[playing], 0
         je fplay_LBB15_5
         call clock_ticks
         mov r14, rax
         sub r14, qword[anchor_time]
         cmp dword[movie+84], 0
-        je fplay_LBB15_142
+        je fplay_LBB15_146
         test byte[audio_failed], 1
-        jne fplay_LBB15_142
+        jne fplay_LBB15_146
         mov rax, qword[audio_next]
         cmp rax, qword[audio_limit]
-        jae fplay_LBB15_142
+        jae fplay_LBB15_146
         push 13
         pop rdi
         push 62
@@ -3099,84 +3023,82 @@ fplay_LBB15_27:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js fplay_LBB15_142
-        mov r15, rax
-        imul rdx, r14, 480
-        add rdx, qword[audio_base]
+        js fplay_LBB15_146
+        imul rsi, r14, 480
+        add rsi, qword[audio_base]
         test rax, rax
-        jne fplay_LBB15_35
-        mov rax, qword[audio_next]
+        jne fplay_LBB15_36
+        mov rdx, qword[audio_next]
         mov ecx, 1920
-        add rax, rcx
-        cmp rax, rdx
-        jae fplay_LBB15_35
-        mov qword[audio_next], rdx
-fplay_LBB15_35:
-        add rdx, 1920
-        mov qword[rbp - 96], r14
-        mov qword[rbp - 104], rdx
+        add rdx, rcx
+        cmp rdx, rsi
+        jae fplay_LBB15_36
+        mov qword[audio_next], rsi
 fplay_LBB15_36:
-        cmp r15, 1
-        jg fplay_LBB15_142
+        add rsi, 1920
+        mov qword[rbp - 96], r14
+        mov qword[rbp - 104], rsi
+fplay_LBB15_37:
+        cmp rax, 1
+        jg fplay_LBB15_146
         mov rbx, qword[audio_next]
         mov rcx, qword[audio_limit]
         sub rcx, rbx
-        jbe fplay_LBB15_142
-        cmp rbx, rdx
-        jae fplay_LBB15_142
+        jbe fplay_LBB15_146
+        cmp rbx, rsi
+        jae fplay_LBB15_146
+        mov qword[rbp - 112], rax
         mov eax, 960
-        mov r13, rcx
+        mov r12, rcx
         cmp rcx, rax
-        cmovae r13, rax
+        cmovae r12, rax
         mov rdi, rbx
         call source_samples
-        mov qword[rbp - 72], rax
-        mov qword[rbp - 88], r13
-        lea rdi, [rbx + r13]
+        mov qword[rbp - 64], rax
+        mov qword[rbp - 88], r12
+        lea rdi, [rbx + r12]
         dec rdi
         call source_samples
         mov r8, rax
         mov eax, dword[movie+88]
         cmp eax, 256
-        mov qword[rbp - 112], r15
-        je fplay_LBB15_57
+        je fplay_LBB15_58
         cmp eax, 85
-        lea rcx, [audio_input]
-        jne fplay_LBB15_97
+        jne fplay_LBB15_98
         mov eax, dword[mp3_samples]
         test rax, rax
         lea r11, [audio_output]
-        je fplay_LBB15_141
-        mov rdx, qword[rbp - 72]
+        je fplay_LBB15_145
+        mov rdx, qword[rbp - 64]
         sub r8d, edx
         inc r8d
-        mov esi, r8d
-        add rsi, rdx
+        mov ecx, r8d
+        add rcx, rdx
         mov edx, dword[mp3_count]
         imul rdx, rax
-        cmp rsi, rdx
-        ja fplay_LBB15_141
+        cmp rcx, rdx
+        ja fplay_LBB15_145
         mov eax, dword[movie+72]
         add eax, eax
-        mov dword[rbp - 56], eax
-        mov r12, rcx
-        mov rcx, qword[rbp - 72]
-fplay_LBB15_44:
+        mov dword[rbp - 48], eax
+        lea r14, [audio_input]
+        mov rcx, qword[rbp - 64]
+fplay_LBB15_45:
         test r8d, r8d
-        je fplay_LBB15_98
-        mov r14d, dword[mp3_samples]
+        je fplay_LBB15_99
+        mov r15d, dword[mp3_samples]
         mov rax, rcx
         xor edx, edx
-        div r14
+        div r15
         mov r13, rax
         cmp dword[mp3_count], r13d
-        jbe fplay_LBB15_141
+        jbe fplay_LBB15_145
         mov rbx, rdx
-        mov qword[rbp - 64], rcx
+        mov qword[rbp - 72], rcx
         mov eax, dword[mp3_next]
         lea ecx, [r13 + 1]
         cmp eax, ecx
-        je fplay_LBB15_56
+        je fplay_LBB15_57
         mov ecx, r13d
         sub ecx, eax
         setb dl
@@ -3184,126 +3106,126 @@ fplay_LBB15_44:
         setae cl
         or cl, dl
         cmp cl, 1
-        jne fplay_LBB15_49
+        jne fplay_LBB15_50
         mov byte[mp3_decoder+6152], 0
         mov eax, r13d
         sub eax, 12
         mov ecx, 0
         cmovb eax, ecx
         mov dword[mp3_next], eax
-fplay_LBB15_49:
-        mov qword[rbp - 48], r8
 fplay_LBB15_50:
+        mov qword[rbp - 56], r8
+fplay_LBB15_51:
         cmp eax, r13d
-        ja fplay_LBB15_55
-        mov r14, qword[mp3_index]
+        ja fplay_LBB15_56
+        mov r15, qword[mp3_index]
         lea ecx, [rax + 1]
         mov dword[mp3_next], ecx
-        mov r15d, eax
-        shl r15, 4
-        mov rdi, qword[r14 + r15]
-        mov esi, dword[r14 + r15 + 8]
+        mov r12d, eax
+        shl r12, 4
+        mov rdi, qword[r15 + r12]
+        mov esi, dword[r15 + r12 + 8]
         call mp3_view
         test rax, rax
-        je fplay_LBB15_140
-        add r14, r15
-        mov edx, dword[r14 + 8]
+        je fplay_LBB15_144
+        add r15, r12
+        mov edx, dword[r15 + 8]
         lea rdi, [mp3_decoder]
         mov rsi, rax
         lea rcx, [mp3_decoded]
-        lea r8, [rbp - 224]
+        lea r8, [rbp - 240]
         call mp3dec_decode_frame
         mov edx, dword[mp3_samples]
         cmp eax, edx
-        je fplay_LBB15_54
+        je fplay_LBB15_55
         imul edx, dword[movie+72]
         add rdx, rdx
         lea rdi, [mp3_decoded]
         xor esi, esi
         call memset
-fplay_LBB15_54:
-        mov eax, dword[mp3_next]
-        jmp fplay_LBB15_50
 fplay_LBB15_55:
-        mov r14d, dword[mp3_samples]
-        mov r8, qword[rbp - 48]
+        mov eax, dword[mp3_next]
+        jmp fplay_LBB15_51
 fplay_LBB15_56:
-        sub r14d, ebx
-        cmp r8d, r14d
-        cmovb r14d, r8d
+        mov r15d, dword[mp3_samples]
+        mov r8, qword[rbp - 56]
+fplay_LBB15_57:
+        sub r15d, ebx
+        cmp r8d, r15d
+        cmovb r15d, r8d
         imul ebx, dword[movie+72]
         lea rax, [mp3_decoded]
         lea rsi, [rax + 2*rbx]
-        mov eax, dword[rbp - 56]
+        mov eax, dword[rbp - 48]
         mov ebx, eax
-        imul ebx, r14d
-        mov rdi, r12
+        imul ebx, r15d
+        mov rdi, r14
         mov rdx, rbx
-        mov r15, r8
+        mov r12, r8
         call memcpy
-        mov r8, r15
+        mov r8, r12
         lea r11, [audio_output]
-        add r12, rbx
-        mov rcx, qword[rbp - 64]
-        add rcx, r14
-        sub r8d, r14d
-        jmp fplay_LBB15_44
-fplay_LBB15_57:
+        add r14, rbx
+        mov rcx, qword[rbp - 72]
+        add rcx, r15
+        sub r8d, r15d
+        jmp fplay_LBB15_45
+fplay_LBB15_58:
         mov rax, qword[movie+104]
-        sub rax, qword[rbp - 72]
-        lea rbx, [audio_input]
+        sub rax, qword[rbp - 64]
+        lea r12, [aac_mix]
         lea r11, [audio_output]
-        jb fplay_LBB15_141
-        sub r8d, dword[rbp - 72]
+        jb fplay_LBB15_145
+        sub r8d, dword[rbp - 64]
         inc r8d
         cmp rax, r8
-        jb fplay_LBB15_141
-        mov rax, qword[rbp - 72]
-        mov qword[rbp - 64], rax
-fplay_LBB15_60:
-        test r8d, r8d
-        je fplay_LBB15_98
-        mov ecx, dword[movie+96]
+        jb fplay_LBB15_145
+        lea rbx, [audio_input]
         mov rax, qword[rbp - 64]
+        mov qword[rbp - 72], rax
+fplay_LBB15_61:
+        test r8d, r8d
+        je fplay_LBB15_99
+        mov ecx, dword[movie+96]
+        mov rax, qword[rbp - 72]
         xor edx, edx
-        mov qword[rbp - 56], rcx
+        mov qword[rbp - 48], rcx
         div rcx
         mov qword[rbp - 80], rdx
         cmp dword[movie+84], eax
-        jbe fplay_LBB15_141
+        jbe fplay_LBB15_145
         mov r13, rax
         mov rax, qword[aac_pcm]
         mov ecx, dword[aac_next]
         test rax, rax
-        mov qword[rbp - 48], r8
-        je fplay_LBB15_66
+        mov qword[rbp - 56], r8
+        je fplay_LBB15_67
         lea edx, [r13 + 1]
         cmp ecx, edx
-        jne fplay_LBB15_66
-fplay_LBB15_64:
-        mov r15, qword[rbp - 64]
-        mov r14, qword[rbp - 56]
+        jne fplay_LBB15_67
+fplay_LBB15_65:
         mov rcx, qword[rbp - 80]
-        sub r14d, ecx
-        cmp r8d, r14d
-        cmovb r14d, r8d
-        mov r12d, dword[movie+72]
+        mov r13, qword[rbp - 48]
+        sub r13d, ecx
+        cmp r8d, r13d
+        cmovb r13d, r8d
+        mov r14d, dword[movie+72]
         mov edi, dword[aac_decoded_channels]
         imul ecx, edi
         lea rsi, [rax + 2*rcx]
-        mov r13d, r14d
-        cmp edi, r12d
-        jne fplay_LBB15_84
-        mov edx, r14d
-        imul edx, r12d
+        mov r15d, r13d
+        cmp edi, r14d
+        jne fplay_LBB15_85
+        mov edx, r13d
+        imul edx, r14d
         add rdx, rdx
         mov rdi, rbx
         call memcpy
-        mov r8, qword[rbp - 48]
+        mov r8, qword[rbp - 56]
         lea r11, [audio_output]
-        jmp fplay_LBB15_95
-fplay_LBB15_66:
-        cmp dword[rbp - 56], 1025
+        jmp fplay_LBB15_96
+fplay_LBB15_67:
+        cmp dword[rbp - 48], 1025
         push 2
         pop rax
         push 24
@@ -3316,20 +3238,20 @@ fplay_LBB15_66:
         seta dl
         or dl, cl
         cmp dl, 1
-        jne fplay_LBB15_68
+        jne fplay_LBB15_69
         mov edi, r13d
         sub edi, eax
         mov eax, 0
         cmovb edi, eax
         call aac_restart
-        mov r8, qword[rbp - 48]
+        mov r8, qword[rbp - 56]
         lea r11, [audio_output]
         test eax, eax
-        je fplay_LBB15_141
-fplay_LBB15_68:
+        je fplay_LBB15_145
+fplay_LBB15_69:
         mov eax, dword[aac_next]
         cmp eax, r13d
-        ja fplay_LBB15_96
+        ja fplay_LBB15_97
         mov r14, qword[movie+128]
         lea ecx, [rax + 1]
         mov dword[aac_next], ecx
@@ -3340,59 +3262,58 @@ fplay_LBB15_68:
         lea rdx, [aac_packet]
         call read_at
         test eax, eax
-        je fplay_LBB15_141
+        je fplay_LBB15_145
         add r14, r15
         mov rdi, qword[aac_handle]
         mov ecx, dword[r14 + 16]
-        lea rsi, [rbp - 224]
+        lea rsi, [rbp - 240]
         lea rdx, [aac_packet]
         call fplay_aac_decode
         mov qword[aac_pcm], rax
         test rax, rax
-        lea r9, [aac_mix]
-        lea r10, [aac_set_mix.weights]
-        je fplay_LBB15_141
-        cmp byte[rbp - 207], 0
-        jne fplay_LBB15_141
+        lea r9, [aac_set_mix.weights]
+        je fplay_LBB15_145
+        cmp byte[rbp - 223], 0
+        jne fplay_LBB15_145
         mov eax, dword[r14 + 16]
-        cmp qword[rbp - 224], rax
-        jne fplay_LBB15_141
-        movzx eax, byte[rbp - 208]
+        cmp qword[rbp - 240], rax
+        jne fplay_LBB15_145
+        movzx eax, byte[rbp - 224]
         cmp dword[movie+72], eax
-        je fplay_LBB15_75
+        je fplay_LBB15_76
         cmp dword[movie+100], eax
-        jne fplay_LBB15_141
-fplay_LBB15_75:
+        jne fplay_LBB15_145
+fplay_LBB15_76:
         mov ecx, dword[movie+68]
-        cmp qword[rbp - 200], rcx
-        jne fplay_LBB15_141
+        cmp qword[rbp - 216], rcx
+        jne fplay_LBB15_145
         mov ecx, dword[movie+96]
         imul ecx, eax
-        cmp qword[rbp - 216], rcx
-        jne fplay_LBB15_141
+        cmp qword[rbp - 232], rcx
+        jne fplay_LBB15_145
         mov dword[aac_decoded_channels], eax
         cmp al, 3
-        jb fplay_LBB15_83
+        jb fplay_LBB15_84
         mov edx, eax
         xor esi, esi
         xor eax, eax
         xor ecx, ecx
-fplay_LBB15_79:
+fplay_LBB15_80:
         cmp rdx, rsi
-        je fplay_LBB15_82
-        movzx edi, byte[rbp + rsi - 185]
+        je fplay_LBB15_83
+        movzx edi, byte[rbp + rsi - 201]
         lea r8d, [rdi - 1]
         cmp r8b, 8
-        ja fplay_LBB15_141
-        mov r8d, dword[r10 + 8*rdi]
-        mov edi, dword[r10 + 8*rdi + 4]
-        mov dword[r9 + 8*rsi], r8d
+        ja fplay_LBB15_145
+        mov r8d, dword[r9 + 8*rdi]
+        mov edi, dword[r9 + 8*rdi + 4]
+        mov dword[r12 + 8*rsi], r8d
         add eax, r8d
-        mov dword[r9 + 8*rsi + 4], edi
+        mov dword[r12 + 8*rsi + 4], edi
         add ecx, edi
         inc rsi
-        jmp fplay_LBB15_79
-fplay_LBB15_82:
+        jmp fplay_LBB15_80
+fplay_LBB15_83:
         cmp eax, ecx
         mov edx, ecx
         cmova edx, eax
@@ -3401,36 +3322,34 @@ fplay_LBB15_82:
         cmovb edx, esi
         mov dword[aac_mix_scale], edx
         or eax, ecx
-        je fplay_LBB15_141
-fplay_LBB15_83:
-        lea r11, [audio_output]
-        mov r8, qword[rbp - 48]
-        jmp fplay_LBB15_68
+        je fplay_LBB15_145
 fplay_LBB15_84:
-        mov qword[rbp - 56], r14
+        lea r11, [audio_output]
+        mov r8, qword[rbp - 56]
+        jmp fplay_LBB15_69
+fplay_LBB15_85:
         cmp edi, 2
-        lea r14, [aac_mix]
-        jbe fplay_LBB15_91
+        jbe fplay_LBB15_92
         mov r8d, dword[aac_mix_scale]
         xor r9d, r9d
-fplay_LBB15_86:
-        cmp r9, r13
-        jae fplay_LBB15_94
+fplay_LBB15_87:
+        cmp r9, r15
+        jae fplay_LBB15_95
         xor edx, edx
         xor eax, eax
         xor ecx, ecx
-fplay_LBB15_88:
+fplay_LBB15_89:
         cmp rdi, rdx
-        je fplay_LBB15_90
+        je fplay_LBB15_91
         movsx r10d, word[rsi + 2*rdx]
-        mov r11d, dword[r14 + 8*rdx]
+        mov r11d, dword[r12 + 8*rdx]
         imul r11d, r10d
         add eax, r11d
-        imul r10d, dword[r14 + 8*rdx + 4]
+        imul r10d, dword[r12 + 8*rdx + 4]
         add ecx, r10d
         inc rdx
-        jmp fplay_LBB15_88
-fplay_LBB15_90:
+        jmp fplay_LBB15_89
+fplay_LBB15_91:
         cdq
         idiv r8d
         lea r10d, [r9 + r9]
@@ -3442,14 +3361,13 @@ fplay_LBB15_90:
         lea rsi, [rsi + 2*rdi]
         inc r9
         lea r11, [audio_output]
-        jmp fplay_LBB15_86
-fplay_LBB15_91:
+        jmp fplay_LBB15_87
+fplay_LBB15_92:
         xor eax, eax
         xor ecx, ecx
-        mov r14, qword[rbp - 56]
-fplay_LBB15_92:
-        cmp rcx, r13
-        jae fplay_LBB15_95
+fplay_LBB15_93:
+        cmp rcx, r15
+        jae fplay_LBB15_96
         movzx edx, word[rsi + 2*rcx]
         lea edi, [rax + 1]
         mov word[rbx + 2*rdi], dx
@@ -3457,111 +3375,159 @@ fplay_LBB15_92:
         mov word[rbx + 2*rdi], dx
         inc rcx
         add eax, 2
-        jmp fplay_LBB15_92
-fplay_LBB15_94:
-        mov r8, qword[rbp - 48]
-        mov r14, qword[rbp - 56]
+        jmp fplay_LBB15_93
 fplay_LBB15_95:
-        imul r12d, r14d
-        lea rbx, [rbx + 2*r12]
-        add r15, r13
-        mov qword[rbp - 64], r15
-        sub r8d, r14d
-        jmp fplay_LBB15_60
+        mov r8, qword[rbp - 56]
 fplay_LBB15_96:
-        mov rax, qword[aac_pcm]
-        jmp fplay_LBB15_64
+        imul r14d, r13d
+        lea rbx, [rbx + 2*r14]
+        add qword[rbp - 72], r15
+        sub r8d, r13d
+        jmp fplay_LBB15_61
 fplay_LBB15_97:
+        mov rax, qword[aac_pcm]
+        jmp fplay_LBB15_65
+fplay_LBB15_98:
         mov edi, dword[fd]
-        mov rsi, qword[rbp - 72]
+        mov rsi, qword[rbp - 64]
         sub r8d, esi
         inc r8d
         mov edx, r8d
+        mov rcx, r15
         call read_audio_units
         test eax, eax
         lea r11, [audio_output]
-        je fplay_LBB15_141
-fplay_LBB15_98:
+        je fplay_LBB15_145
+fplay_LBB15_99:
         mov r13d, dword[movie+76]
         shr r13d, 3
         mov eax, dword[movie+72]
         mov rcx, qword[audio_next]
-        mov qword[rbp - 80], rcx
-        mov qword[rbp - 64], rax
+        mov qword[rbp - 128], rcx
+        mov qword[rbp - 80], rax
         imul rax, r13
         mov qword[rbp - 120], rax
-        mov r14d, dword[movie+92]
-        mov r15d, dword[mute]
+        mov r14d, dword[movie+88]
+        mov eax, dword[movie+92]
+        mov dword[rbp - 72], eax
+        mov ebx, dword[mute]
         mov qword[rbp - 48], 0
-        mov ebx, dword[volume]
+        mov eax, dword[volume]
+        mov dword[rbp - 56], eax
         xor ecx, ecx
-fplay_LBB15_99:
+        lea r15, [audio_input]
+fplay_LBB15_100:
         cmp rcx, qword[rbp - 88]
-        je fplay_LBB15_113
-        mov rax, qword[rbp - 80]
-        mov qword[rbp - 56], rcx
+        je fplay_LBB15_118
+        mov rax, qword[rbp - 128]
+        mov qword[rbp - 136], rcx
         lea rdi, [rcx + rax]
         call source_samples
         lea r11, [audio_output]
-        mov rcx, rax
-        sub rcx, qword[rbp - 72]
-        imul rcx, qword[rbp - 120]
-        lea r10, [audio_input]
-        lea rsi, [r10 + rcx]
-        xor edi, edi
-        mov r8, qword[rbp - 64]
+        mov rsi, rax
+        sub rsi, qword[rbp - 64]
+        imul rsi, qword[rbp - 120]
+        lea rdi, [r15 + rsi]
+        xor r8d, r8d
+        mov r9, qword[rbp - 80]
         mov rax, qword[rbp - 48]
-        mov r9d, eax
-fplay_LBB15_101:
-        sub r8, 1
-        jb fplay_LBB15_112
-        mov eax, edi
-        cmp r13d, 2
-        jne fplay_LBB15_105
-        test r14d, r14d
+        mov r10d, eax
+fplay_LBB15_102:
+        sub r9, 1
+        jb fplay_LBB15_117
+        mov eax, r8d
+        cmp r14d, 7
         je fplay_LBB15_106
-        lea rdx, [rcx + rax]
-        movzx edx, byte[r10 + rdx]
-        shl edx, 8
-        movzx eax, byte[rsi + rax + 1]
-        or eax, edx
-        jmp fplay_LBB15_107
-fplay_LBB15_105:
-        movzx eax, byte[rsi + rax]
+        cmp r14d, 6
+        jne fplay_LBB15_107
+        add rax, rsi
+        movzx edx, byte[r15 + rax]
+        mov eax, edx
+        xor eax, 85
+        mov r11d, eax
+        shr r11d, 4
+        and r11d, 7
+        shl eax, 4
+        movzx r15d, al
+        lea eax, [r15 + 8]
+        lea ecx, [r11 - 1]
+        or r15d, 264
+        shl r15d, cl
+        cmp r11d, 1
+        lea r11, [audio_output]
+        cmovb r15d, eax
+        mov eax, r15d
+        neg eax
+        test dl, dl
+        cmovs eax, r15d
+        lea r15, [audio_input]
+        jmp fplay_LBB15_113
+fplay_LBB15_106:
+        add rax, rsi
+        mov dl, byte[r15 + rax]
+        mov eax, edx
+        not al
+        movzx ecx, al
+        lea eax, [8*rcx]
+        mov r12d, 132
+        or eax, r12d
+        movzx eax, al
+        shr cl, 4
+        and cl, 7
+        shl eax, cl
+        mov ecx, 132
+        sub ecx, eax
+        add eax, -132
+        test dl, dl
+        cmovns eax, ecx
+        jmp fplay_LBB15_113
+fplay_LBB15_107:
+        cmp r13d, 2
+        jne fplay_LBB15_110
+        cmp dword[rbp - 72], 0
+        je fplay_LBB15_111
+        lea rcx, [rsi + rax]
+        movzx ecx, byte[r15 + rcx]
+        shl ecx, 8
+        movzx eax, byte[rdi + rax + 1]
+        or eax, ecx
+        jmp fplay_LBB15_112
+fplay_LBB15_110:
+        movzx eax, byte[rdi + rax]
         shl eax, 8
         add eax, -32768
-        jmp fplay_LBB15_108
-fplay_LBB15_106:
-        movzx eax, word[rsi + rax]
-fplay_LBB15_107:
+        jmp fplay_LBB15_113
+fplay_LBB15_111:
+        movzx eax, word[rdi + rax]
+fplay_LBB15_112:
         cwde
-fplay_LBB15_108:
-        test r15d, r15d
-        je fplay_LBB15_110
+fplay_LBB15_113:
+        test ebx, ebx
+        je fplay_LBB15_115
         xor eax, eax
-        jmp fplay_LBB15_111
-fplay_LBB15_110:
-        imul eax, ebx
+        jmp fplay_LBB15_116
+fplay_LBB15_115:
+        imul eax, dword[rbp - 56]
         cdq
         push 10
-        pop r12
-        idiv r12d
-fplay_LBB15_111:
-        mov edx, r9d
-        mov word[r11 + 2*rdx], ax
-        inc r9d
-        add edi, r13d
-        jmp fplay_LBB15_101
-fplay_LBB15_112:
-        mov rcx, qword[rbp - 56]
+        pop rcx
+        idiv ecx
+fplay_LBB15_116:
+        mov ecx, r10d
+        mov word[r11 + 2*rcx], ax
+        inc r10d
+        add r8d, r13d
+        jmp fplay_LBB15_102
+fplay_LBB15_117:
+        mov rcx, qword[rbp - 136]
         inc rcx
         mov rax, qword[rbp - 48]
-        add eax, dword[rbp - 64]
+        add eax, dword[rbp - 80]
         mov qword[rbp - 48], rax
-        jmp fplay_LBB15_99
-fplay_LBB15_113:
+        jmp fplay_LBB15_100
+fplay_LBB15_118:
         mov rcx, qword[rbp - 88]
-        mov r8, qword[rbp - 64]
+        mov r8, qword[rbp - 80]
         imul ecx, r8d
         add ecx, ecx
         push 13
@@ -3576,16 +3542,16 @@ fplay_LBB15_113:
         push 15
         pop r13
         mov r14, qword[rbp - 96]
-        mov r15, qword[rbp - 112]
-        mov rdx, qword[rbp - 104]
-        js fplay_LBB15_142
-        mov rax, qword[rbp - 88]
-        add qword[audio_next], rax
-        inc r15
-        jmp fplay_LBB15_36
-fplay_LBB15_115:
+        mov rax, qword[rbp - 112]
+        mov rsi, qword[rbp - 104]
+        js fplay_LBB15_146
+        mov rcx, qword[rbp - 88]
+        add qword[audio_next], rcx
+        inc rax
+        jmp fplay_LBB15_37
+fplay_LBB15_120:
         cmp byte[dragging], 1
-        jne fplay_LBB15_123
+        jne fplay_LBB15_128
         xor edi, edi
         call fplay_pointer
         mov r14, rax
@@ -3598,7 +3564,7 @@ fplay_LBB15_115:
         setne dl
         and dl, cl
         cmp dl, 1
-        jne fplay_LBB15_119
+        jne fplay_LBB15_124
         mov ecx, r14d
         mov edx, 65535
         and ecx, edx
@@ -3610,17 +3576,17 @@ fplay_LBB15_115:
         mov edi, eax
         call position_on_track
         cmp eax, dword[current]
-        je fplay_LBB15_119
+        je fplay_LBB15_124
         mov dword[current], eax
         call draw_current
-fplay_LBB15_119:
+fplay_LBB15_124:
         cmp byte[dragging], 1
-        jne fplay_LBB15_22
+        jne fplay_LBB15_23
         test r15d, r15d
         setne al
         shr r14, 32
         test r14b, al
-        jne fplay_LBB15_22
+        jne fplay_LBB15_23
         mov byte[dragging], 0
         mov eax, dword[drag_resume]
         mov dword[playing], eax
@@ -3630,55 +3596,72 @@ fplay_LBB15_119:
         mov qword[anchor_time], rax
         mov edi, dword[current]
         call audio_seek
-fplay_LBB15_122:
+fplay_LBB15_127:
         call show_controls
-        jmp fplay_LBB15_22
-fplay_LBB15_123:
+        jmp fplay_LBB15_23
+fplay_LBB15_128:
         test bl, 6
-        je fplay_LBB15_22
+        je fplay_LBB15_23
         push 1
         pop rdi
         call fplay_pointer
         test eax, eax
-        js fplay_LBB15_22
+        js fplay_LBB15_23
         mov rcx, rax
         shr rcx, 32
         bt ecx, 10
-        jb fplay_LBB15_138
+        jb fplay_LBB15_142
         bt ecx, 8
-        jae fplay_LBB15_22
+        jae fplay_LBB15_23
         cmp eax, 20971519
-        ja fplay_LBB15_169
-fplay_LBB15_128:
+        ja fplay_LBB15_165
+fplay_LBB15_133:
         call toggle
-        jmp fplay_LBB15_22
-fplay_LBB15_138:
+        jmp fplay_LBB15_23
+fplay_LBB15_134:
+        cmp r14d, 336
+        je fplay_LBB15_160
+        cmp r14d, 290
+        je fplay_LBB15_17
+        cmp r14d, 292
+        je fplay_LBB15_164
+        cmp r14d, 328
+        je fplay_LBB15_158
+        cmp r14d, 331
+        je fplay_LBB15_155
+        cmp r14d, 333
+        je fplay_LBB15_155
+        cmp r14d, 185
+        jne fplay_LBB15_161
+        mov byte[space_held], 0
+        jmp fplay_LBB15_18
+fplay_LBB15_142:
         mov dword[middle_held], 1
-fplay_LBB15_139:
+fplay_LBB15_143:
         call toggle_fullscreen
-        jmp fplay_LBB15_22
-fplay_LBB15_140:
+        jmp fplay_LBB15_23
+fplay_LBB15_144:
         and dword[mp3_next], 0
         mov byte[mp3_decoder+6152], 0
-fplay_LBB15_141:
+fplay_LBB15_145:
         mov byte[audio_failed], 1
+        push 1
+        pop r12
         push 15
         pop r13
         mov r14, qword[rbp - 96]
-        push 1
-        pop r12
-fplay_LBB15_142:
+fplay_LBB15_146:
         mov eax, dword[anchor]
         mov ecx, dword[movie+8]
         test rcx, rcx
-        je fplay_LBB15_144
+        je fplay_LBB15_148
         imul rcx, rax
-        jmp fplay_LBB15_145
-fplay_LBB15_144:
+        jmp fplay_LBB15_149
+fplay_LBB15_148:
         mov rcx, qword[movie+56]
         shl rax, 4
         mov ecx, dword[rcx + rax + 12]
-fplay_LBB15_145:
+fplay_LBB15_149:
         mov eax, dword[movie+4]
         imul r14, rax
         mov rax, r14
@@ -3688,7 +3671,7 @@ fplay_LBB15_145:
         div rsi
         add rax, rcx
         cmp rax, qword[movie+48]
-        jae fplay_LBB15_148
+        jae fplay_LBB15_152
         mov rdi, rax
         call time_frame
         cmp eax, dword[current]
@@ -3696,20 +3679,53 @@ fplay_LBB15_145:
         mov dword[current], eax
         call draw_current
         jmp fplay_LBB15_5
-fplay_LBB15_148:
+fplay_LBB15_152:
         mov eax, dword[current]
         inc eax
         mov edi, dword[movie+44]
         cmp eax, edi
-        je fplay_LBB15_150
+        je fplay_LBB15_154
         dec edi
         xor esi, esi
         call start_at
-fplay_LBB15_150:
+fplay_LBB15_154:
         and dword[playing], 0
         call show_controls
         jmp fplay_LBB15_5
-fplay_LBB15_169:
+fplay_LBB15_155:
+        cmp dword[movie+44], 0
+        je fplay_LBB15_175
+        mov eax, dword[current]
+        mov edi, dword[movie+8]
+        test rdi, rdi
+        je fplay_LBB15_170
+        imul rdi, rax
+        jmp fplay_LBB15_171
+fplay_LBB15_158:
+        mov edi, dword[volume]
+        inc edi
+        jmp fplay_LBB15_159
+fplay_LBB15_160:
+        mov edi, dword[volume]
+        dec edi
+fplay_LBB15_159:
+        call set_volume
+        jmp fplay_LBB15_18
+fplay_LBB15_161:
+        cmp r14d, 50
+        jne fplay_LBB15_168
+        test byte[mute_held], 1
+        jne fplay_LBB15_168
+        mov byte[mute_held], 1
+        xor byte[mute], 1
+        call show_controls
+        jmp fplay_LBB15_18
+fplay_LBB15_164:
+        xor edi, edi
+        xor esi, esi
+        call start_at
+        jmp fplay_LBB15_18
+fplay_LBB15_165:
         movzx r14d, ax
         cmp dword[movie+44], 0
         setne dl
@@ -3722,7 +3738,7 @@ fplay_LBB15_169:
         and dil, sil
         and dil, dl
         cmp dil, 1
-        jne fplay_LBB15_175
+        jne fplay_LBB15_180
         mov eax, dword[playing]
         mov dword[drag_resume], eax
         mov byte[dragging], 1
@@ -3733,17 +3749,47 @@ fplay_LBB15_169:
         call position_on_track
         mov dword[current], eax
         cmp r15d, eax
-        je fplay_LBB15_122
+        je fplay_LBB15_127
         call draw_current
-        jmp fplay_LBB15_22
-fplay_LBB15_172:
-        cmp r14d, 28
-        jne fplay_LBB15_164
-        test byte[enter_held], 1
-        jne fplay_LBB15_164
-        mov byte[enter_held], 1
-        jmp fplay_LBB15_13
+        jmp fplay_LBB15_23
+fplay_LBB15_168:
+        cmp r14d, 178
+        jne fplay_LBB15_183
+        mov byte[mute_held], 0
+        jmp fplay_LBB15_18
+fplay_LBB15_170:
+        mov rcx, qword[movie+56]
+        shl rax, 4
+        mov edi, dword[rcx + rax + 12]
+fplay_LBB15_171:
+        mov eax, dword[movie+4]
+        lea rax, [rax + 4*rax]
+        cmp r14d, 333
+        jne fplay_LBB15_173
+        add rdi, rax
+        jmp fplay_LBB15_174
+fplay_LBB15_173:
+        sub rdi, rax
+        mov eax, 0
+        cmovb rdi, rax
+fplay_LBB15_174:
+        call time_frame
+        mov esi, dword[playing]
+        mov edi, eax
+        call start_at
 fplay_LBB15_175:
+        cmp r14d, 24
+        je fplay_LBB15_179
+        cmp r14d, 60
+        je fplay_LBB15_179
+        cmp r14d, 156
+        jne fplay_LBB15_18
+        mov byte[enter_held], 0
+        jmp fplay_LBB15_18
+fplay_LBB15_179:
+        call choose_file
+        jmp fplay_LBB15_18
+fplay_LBB15_180:
         lea edx, [r14 - 304]
         cmp edx, 32
         setae dl
@@ -3751,7 +3797,7 @@ fplay_LBB15_175:
         cmp esi, 2097152
         setae sil
         or sil, dl
-        je fplay_LBB15_128
+        je fplay_LBB15_133
         lea edx, [r14 - 276]
         cmp edx, 24
         setae dl
@@ -3759,19 +3805,26 @@ fplay_LBB15_175:
         cmp esi, 1572864
         setae sil
         or sil, dl
-        jne fplay_LBB15_178
+        jne fplay_LBB15_186
         xor edi, edi
         xor esi, esi
         call start_at
-        jmp fplay_LBB15_22
-fplay_LBB15_178:
+        jmp fplay_LBB15_23
+fplay_LBB15_183:
+        cmp r14d, 28
+        jne fplay_LBB15_175
+        test byte[enter_held], 1
+        jne fplay_LBB15_175
+        mov byte[enter_held], 1
+        jmp fplay_LBB15_13
+fplay_LBB15_186:
         cmp ecx, 108
         setae cl
         lea edx, [rax - 22806528]
         cmp edx, 720896
         setae dl
         or dl, cl
-        jne fplay_LBB15_180
+        jne fplay_LBB15_188
         imul eax, eax, 10
         add eax, -140
         cwd
@@ -3779,8 +3832,8 @@ fplay_LBB15_178:
         idiv cx
         movsx edi, ax
         call set_volume
-        jmp fplay_LBB15_22
-fplay_LBB15_180:
+        jmp fplay_LBB15_23
+fplay_LBB15_188:
         lea ecx, [r14 - 608]
         cmp ecx, 18
         setae cl
@@ -3788,7 +3841,7 @@ fplay_LBB15_180:
         cmp edx, 1179648
         setae dl
         or dl, cl
-        je fplay_LBB15_139
+        je fplay_LBB15_143
         add r14d, -540
         cmp r14d, 32
         setae cl
@@ -3796,12 +3849,12 @@ fplay_LBB15_180:
         cmp eax, 1048576
         setae al
         or al, cl
-        jne fplay_LBB15_22
+        jne fplay_LBB15_23
         call choose_file
-        jmp fplay_LBB15_22
-fplay_LBB15_183:
+        jmp fplay_LBB15_23
+fplay_LBB15_191:
         call close_movie
-        add rsp, 184
+        add rsp, 200
         pop rbx
         pop r12
         pop r13
@@ -3829,7 +3882,7 @@ open_movie:
         call native_call
         mov dword[fd], eax
         test eax, eax
-        js fplay_LBB16_318
+        js fplay_LBB16_319
         and eax, 2147483647
         push 7
         pop rdi
@@ -3849,7 +3902,7 @@ open_movie:
         add rcx, 2097152
         mov qword[movie+128], rcx
         jmp fplay_LBB16_4
-fplay_LBB16_318:
+fplay_LBB16_319:
         lea rax, [fplay_L_str_1]
         mov qword[notice], rax
         add rsp, 1944
@@ -3922,7 +3975,7 @@ fplay_LBB16_13:
         mov qword[rbp - 80], rdx
 fplay_LBB16_18:
         cmp rsi, rdx
-        jae fplay_LBB16_319
+        jae fplay_LBB16_320
         mov edi, r12d
         mov rcx, rbx
         call next_chunk
@@ -4041,11 +4094,11 @@ fplay_LBB16_38:
         jne fplay_LBB16_52
         cmp dword[rbp - 1956], 0
         jne fplay_LBB16_52
-        movzx edx, word[rbp - 1168]
+        movzx ecx, word[rbp - 1168]
         movzx esi, word[rbp - 1166]
-        movzx ecx, word[rbp - 1156]
+        movzx edx, word[rbp - 1156]
         movzx eax, word[rbp - 1154]
-        cmp edx, 1
+        cmp ecx, 1
         jne fplay_LBB16_44
         cmp eax, 16
         je fplay_LBB16_47
@@ -4055,7 +4108,7 @@ fplay_LBB16_47:
         mov edi, eax
         shr edi, 3
         imul edi, esi
-        cmp edi, ecx
+        cmp edi, edx
         sete dil
         jmp fplay_LBB16_48
 fplay_LBB16_52:
@@ -4129,43 +4182,48 @@ fplay_LBB16_74:
         cmp r10d, 24
         je fplay_LBB16_80
         cmp r10d, 32
-        jne fplay_LBB16_82
-        jmp fplay_LBB16_80
+        je fplay_LBB16_80
+        jmp fplay_LBB16_82
 fplay_LBB16_44:
         xor edi, edi
 fplay_LBB16_48:
-        lea r8d, [rsi - 1]
-        cmp edx, 85
-        sete r9b
-        cmp r8w, 1
-        ja fplay_LBB16_82
         mov r8d, dword[rbp - 1164]
+        lea r9d, [rsi - 1]
+        cmp r9w, 2
+        setb r9b
         lea r10d, [r8 - 8000]
-        cmp r10d, 88000
-        ja fplay_LBB16_82
-        or r9b, dil
+        cmp r10d, 88001
+        setb r10b
+        and r10b, r9b
+        cmp r10b, 1
+        jne fplay_LBB16_82
+        mov r9d, ecx
+        and r9d, 65534
+        cmp r9d, 6
+        sete r9b
+        cmp ax, 8
+        sete r10b
+        cmp dx, si
+        sete r11b
+        cmp cx, 85
+        je fplay_LBB16_51
+        and r10b, r11b
+        and r9b, r10b
+        or dil, r9b
         je fplay_LBB16_82
-        mov r9, qword[rbp - 104]
-        mov dword[movie+64], r9d
+fplay_LBB16_51:
+        cmp cx, 85
+        mov rdi, qword[rbp - 104]
+        mov dword[movie+64], edi
         mov dword[movie+72], esi
         mov dword[movie+68], r8d
-        mov dword[movie+88], edx
-        test dil, dil
+        mov dword[movie+88], ecx
         push 1
-        pop rdx
-        cmove ecx, edx
-        mov dword[movie+80], ecx
+        pop rcx
+        cmove edx, ecx
+        mov dword[movie+80], edx
         mov dword[movie+76], eax
-fplay_LBB16_82:
-        mov r14, qword[rbp - 216]
-        lea rbx, [rbp - 288]
-        lea r15, [rbp - 400]
-        mov eax, dword[rbp - 56]
-fplay_LBB16_83:
-        mov rsi, qword[rbp - 384]
-        mov qword[rbp - 104], rax
-        mov rdx, qword[rbp - 256]
-        jmp fplay_LBB16_23
+        jmp fplay_LBB16_82
 fplay_LBB16_78:
         mov r8d, edx
         or r8d, eax
@@ -4231,7 +4289,16 @@ fplay_LBB16_80:
         mov dword[movie+28], r9d
         mov dword[movie+20], edi
         mov dword[movie+32], r8d
-        jmp fplay_LBB16_82
+fplay_LBB16_82:
+        mov r14, qword[rbp - 216]
+        lea rbx, [rbp - 288]
+        lea r15, [rbp - 400]
+        mov eax, dword[rbp - 56]
+fplay_LBB16_83:
+        mov rsi, qword[rbp - 384]
+        mov qword[rbp - 104], rax
+        mov rdx, qword[rbp - 256]
+        jmp fplay_LBB16_23
 fplay_LBB16_84:
         mov edx, dword[movie+4]
         test edx, edx
@@ -4253,7 +4320,7 @@ fplay_LBB16_88:
         mov rsi, qword[rbp - 272]
         mov rdx, qword[rbp - 80]
         jmp fplay_LBB16_18
-fplay_LBB16_319:
+fplay_LBB16_320:
         mov rsi, qword[rbp - 352]
         mov rdx, qword[rbp - 96]
         jmp fplay_LBB16_13
@@ -4332,26 +4399,26 @@ fplay_LBB16_91:
         jb fplay_LBB16_93
         cmp dword[movie+44], 0
         je fplay_LBB16_93
-fplay_LBB16_269:
+fplay_LBB16_270:
         test r14b, r14b
-        je fplay_LBB16_271
+        je fplay_LBB16_272
         mov eax, dword[movie+44]
         mov ecx, dword[movie+8]
         imul rcx, rax
         mov qword[movie+48], rcx
-fplay_LBB16_271:
+fplay_LBB16_272:
         mov eax, dword[movie+84]
         test eax, eax
-        je fplay_LBB16_302
+        je fplay_LBB16_303
         cmp dword[movie+88], 85
-        jne fplay_LBB16_302
+        jne fplay_LBB16_303
         and dword[mp3_cached_bytes], 0
         and dword[mp3_samples], 0
         and dword[mp3_count], 0
         mov edi, 9437184
         call k64_image_resize
         test rax, rax
-        js fplay_LBB16_301
+        js fplay_LBB16_302
         add rax, 5242880
         mov qword[mp3_index], rax
         xor ebx, ebx
@@ -4360,13 +4427,13 @@ fplay_LBB16_271:
         xor edi, edi
         call mp3_view
         test rax, rax
-        je fplay_LBB16_282
+        je fplay_LBB16_283
         cmp byte[rax], 73
-        jne fplay_LBB16_276
+        jne fplay_LBB16_277
         cmp byte[rax + 1], 68
-        jne fplay_LBB16_276
+        jne fplay_LBB16_277
         cmp byte[rax + 2], 51
-        jne fplay_LBB16_276
+        jne fplay_LBB16_277
         movzx edi, byte[rax + 6]
         movzx ecx, byte[rax + 7]
         mov r8d, ecx
@@ -4377,7 +4444,7 @@ fplay_LBB16_271:
         or r9d, esi
         or r9d, r8d
         cmp r9d, 127
-        ja fplay_LBB16_301
+        ja fplay_LBB16_302
         shl edi, 21
         shl ecx, 14
         or ecx, edi
@@ -4386,11 +4453,11 @@ fplay_LBB16_271:
         lea ebx, [rdx + rsi]
         add ebx, 10
         cmp byte[rax + 3], 4
-        jne fplay_LBB16_282
+        jne fplay_LBB16_283
         lea rcx, [rbx + 10]
         test byte[rax + 5], 16
         cmovne rbx, rcx
-        jmp fplay_LBB16_282
+        jmp fplay_LBB16_283
 fplay_LBB16_110:
         pxor xmm0, xmm0
         movdqa dqword[rbp - 384], xmm0
@@ -4438,7 +4505,7 @@ fplay_LBB16_110:
         xor ecx, ecx
         call mov_find_track
         test r13, r13
-        je fplay_LBB16_266
+        je fplay_LBB16_267
         lea rsi, [rbp - 1984]
         lea rcx, [rbp - 160]
         mov edi, ebx
@@ -4517,48 +4584,48 @@ fplay_LBB16_131:
 fplay_LBB16_132:
         mov rsi, qword[rbp - 280]
         jmp fplay_LBB16_119
-fplay_LBB16_276:
+fplay_LBB16_277:
         xor ebx, ebx
-fplay_LBB16_282:
+fplay_LBB16_283:
         cmp rbx, qword[movie+104]
-        jae fplay_LBB16_299
+        jae fplay_LBB16_300
         mov rdi, rbx
         push 4
         pop rsi
         call mp3_view
         test rax, rax
-        je fplay_LBB16_301
+        je fplay_LBB16_302
         mov r15, rax
         mov r14, qword[movie+104]
         sub r14, rbx
         cmp r14, 128
-        jne fplay_LBB16_288
+        jne fplay_LBB16_289
         cmp byte[r15], 84
-        jne fplay_LBB16_288
+        jne fplay_LBB16_289
         cmp byte[r15 + 1], 65
-        jne fplay_LBB16_288
+        jne fplay_LBB16_289
         cmp byte[r15 + 2], 71
-        je fplay_LBB16_299
-fplay_LBB16_288:
+        je fplay_LBB16_300
+fplay_LBB16_289:
         mov rdi, r15
         call hdr_valid
         test eax, eax
-        je fplay_LBB16_301
+        je fplay_LBB16_302
         mov al, byte[r15 + 1]
         and al, 6
         cmp al, 2
-        jne fplay_LBB16_301
+        jne fplay_LBB16_302
         cmp byte[r15 + 2], 16
-        jb fplay_LBB16_301
+        jb fplay_LBB16_302
         mov rdi, r15
         call hdr_sample_rate_hz
         cmp eax, dword[movie+68]
-        jne fplay_LBB16_301
+        jne fplay_LBB16_302
         cmp byte[r15 + 3], -64
         mov eax, 0
         adc eax, 1
         cmp eax, dword[movie+72]
-        jne fplay_LBB16_301
+        jne fplay_LBB16_302
         mov rdi, r15
         call hdr_frame_samples
         mov r12d, eax
@@ -4571,19 +4638,19 @@ fplay_LBB16_288:
         add eax, r13d
         mov r13, qword[rbp - 248]
         cmp eax, 5
-        jb fplay_LBB16_301
+        jb fplay_LBB16_302
         mov ecx, eax
         cmp r14, rcx
-        jb fplay_LBB16_301
+        jb fplay_LBB16_302
         mov edx, dword[mp3_count]
         cmp edx, 262144
-        je fplay_LBB16_301
+        je fplay_LBB16_302
         mov esi, dword[mp3_samples]
         test esi, esi
-        je fplay_LBB16_298
+        je fplay_LBB16_299
         cmp r12d, esi
-        jne fplay_LBB16_301
-fplay_LBB16_298:
+        jne fplay_LBB16_302
+fplay_LBB16_299:
         mov dword[mp3_samples], r12d
         mov rsi, qword[mp3_index]
         lea edi, [rdx + 1]
@@ -4593,62 +4660,62 @@ fplay_LBB16_298:
         mov dword[rsi + rdx + 8], eax
         and dword[rsi + rdx + 12], 0
         add rbx, rcx
-        jmp fplay_LBB16_282
-fplay_LBB16_299:
+        jmp fplay_LBB16_283
+fplay_LBB16_300:
         cmp dword[mp3_count], 0
-        je fplay_LBB16_301
+        je fplay_LBB16_302
         mov dword[movie+76], 16
         mov qword[media_bytes], 9437184
         mov eax, dword[movie+84]
-        jmp fplay_LBB16_302
-fplay_LBB16_301:
+        jmp fplay_LBB16_303
+fplay_LBB16_302:
         and dword[movie+84], 0
         xor eax, eax
-fplay_LBB16_302:
+fplay_LBB16_303:
         test eax, eax
-        je fplay_LBB16_307
+        je fplay_LBB16_308
         cmp dword[movie+88], 256
-        jne fplay_LBB16_307
+        jne fplay_LBB16_308
         mov edi, 7340032
         call k64_image_resize
         test rax, rax
-        js fplay_LBB16_306
+        js fplay_LBB16_307
         add rax, 5242880
         mov qword[aac_heap], rax
         mov qword[media_bytes], 7340032
         xor edi, edi
         call aac_restart
         test eax, eax
-        jne fplay_LBB16_307
-fplay_LBB16_306:
-        and dword[movie+84], 0
+        jne fplay_LBB16_308
 fplay_LBB16_307:
-        lea rax, [r13 + 1]
+        and dword[movie+84], 0
 fplay_LBB16_308:
+        lea rax, [r13 + 1]
+fplay_LBB16_309:
         movzx ecx, byte[rax - 1]
         cmp ecx, 47
-        je fplay_LBB16_314
+        je fplay_LBB16_315
         test ecx, ecx
-        je fplay_LBB16_310
-        jmp fplay_LBB16_315
-fplay_LBB16_314:
-        mov r13, rax
+        je fplay_LBB16_311
+        jmp fplay_LBB16_316
 fplay_LBB16_315:
+        mov r13, rax
+fplay_LBB16_316:
         inc rax
-        jmp fplay_LBB16_308
-fplay_LBB16_310:
+        jmp fplay_LBB16_309
+fplay_LBB16_311:
         xor eax, eax
         lea rdx, [filename]
-fplay_LBB16_311:
+fplay_LBB16_312:
         mov cl, byte[r13 + rax]
         test cl, cl
-        je fplay_LBB16_316
+        je fplay_LBB16_317
         cmp eax, 75
-        ja fplay_LBB16_316
+        ja fplay_LBB16_317
         mov byte[rax + rdx], cl
         inc rax
-        jmp fplay_LBB16_311
-fplay_LBB16_316:
+        jmp fplay_LBB16_312
+fplay_LBB16_317:
         mov byte[rax + rdx], 0
         cmp eax, 63
         push 63
@@ -4664,11 +4731,11 @@ fplay_LBB16_316:
         pop rsi
         xor edi, edi
         call start_at
-        jmp fplay_LBB16_317
-fplay_LBB16_266:
+        jmp fplay_LBB16_318
+fplay_LBB16_267:
         cmp dword[movie+44], 0
         je fplay_LBB16_93
-fplay_LBB16_268:
+fplay_LBB16_269:
         lea rbx, [rbp - 1984]
         lea rsi, [rbp - 400]
         push 1
@@ -4680,7 +4747,7 @@ fplay_LBB16_268:
         xor edx, edx
         call mov_apply_edit
         mov r13, qword[rbp - 248]
-        jmp fplay_LBB16_269
+        jmp fplay_LBB16_270
 fplay_LBB16_133:
         test r14d, r14d
         je fplay_LBB16_130
@@ -4704,7 +4771,7 @@ fplay_LBB16_93:
         cmovne rcx, rax
         mov qword[notice], rcx
         call show_notice
-fplay_LBB16_317:
+fplay_LBB16_318:
         add rsp, 1944
         pop rbx
         pop r12
@@ -4718,7 +4785,7 @@ fplay_LBB16_135:
         mov qword[rbp - 448], rax
 fplay_LBB16_136:
         cmp r13, qword[rbp - 96]
-        jae fplay_LBB16_267
+        jae fplay_LBB16_268
         mov edi, dword[rbp - 44]
         mov rsi, r13
         mov rdx, qword[rbp - 96]
@@ -4771,7 +4838,7 @@ fplay_LBB16_144:
 fplay_LBB16_145:
         mov rax, qword[rbp - 104]
         cmp rax, qword[rbp - 256]
-        jae fplay_LBB16_265
+        jae fplay_LBB16_266
         mov edi, dword[rbp - 44]
         mov rsi, qword[rbp - 104]
         mov rdx, qword[rbp - 256]
@@ -5010,7 +5077,7 @@ fplay_LBB16_189:
 fplay_LBB16_190:
         mov rax, qword[rbp - 240]
         cmp rax, qword[rbp - 104]
-        jae fplay_LBB16_263
+        jae fplay_LBB16_264
         mov edi, dword[rbp - 44]
         mov rsi, qword[rbp - 240]
         mov rdx, qword[rbp - 104]
@@ -5190,7 +5257,7 @@ fplay_LBB16_215:
         mov rax, qword[rbp - 112]
         mov qword[rbp - 168], rax
         cmp r15d, dword[rbp - 88]
-        je fplay_LBB16_262
+        je fplay_LBB16_263
         cmp dword[rbp - 440], 0
         je fplay_LBB16_217
         mov edi, dword[rbp - 44]
@@ -5258,7 +5325,7 @@ fplay_LBB16_229:
         mov qword[rbp - 112], rax
         jb fplay_LBB16_130
         cmp byte[rbp - 116], 0
-        jne fplay_LBB16_261
+        jne fplay_LBB16_262
         cmp dword[rbp - 208], 0
         je fplay_LBB16_130
         mov eax, dword[rbp - 188]
@@ -5317,7 +5384,7 @@ fplay_LBB16_242:
         mov dword[rcx + rax + 12], edx
         mov rax, qword[rbp - 112]
         mov qword[movie+48], rax
-        jmp fplay_LBB16_261
+        jmp fplay_LBB16_262
 fplay_LBB16_243:
         mov edi, dword[movie+88]
         cmp edi, 256
@@ -5348,7 +5415,7 @@ fplay_LBB16_249:
         je fplay_LBB16_130
         test rax, rax
         je fplay_LBB16_130
-        jmp fplay_LBB16_259
+        jmp fplay_LBB16_260
 fplay_LBB16_251:
         mov ecx, dword[movie+80]
         mov eax, dword[rbp - 56]
@@ -5356,8 +5423,11 @@ fplay_LBB16_251:
         div ecx
         test edx, edx
         jne fplay_LBB16_130
-        cmp edi, 1
-        jne fplay_LBB16_254
+        cmp edi, 7
+        ja fplay_LBB16_255
+        mov edx, 194
+        bt edx, edi
+        jae fplay_LBB16_255
         mov rdx, qword[rbp - 184]
         mov edx, dword[rdx + 28]
         imul rdx, rax
@@ -5365,10 +5435,10 @@ fplay_LBB16_251:
         imul rdi, rsi
         cmp rdx, rdi
         jne fplay_LBB16_130
-fplay_LBB16_254:
+fplay_LBB16_255:
         mov edi, dword[movie+84]
         test edi, edi
-        je fplay_LBB16_258
+        je fplay_LBB16_259
         mov rcx, qword[movie+128]
         lea edx, [rdi - 1]
         imul rdx, rdx, 24
@@ -5381,12 +5451,12 @@ fplay_LBB16_254:
         jne fplay_LBB16_249
         add rcx, rdx
         mov dword[rcx + 16], esi
-        jmp fplay_LBB16_260
-fplay_LBB16_258:
+        jmp fplay_LBB16_261
+fplay_LBB16_259:
         xor edi, edi
         cmp ecx, dword[rbp - 56]
         ja fplay_LBB16_130
-fplay_LBB16_259:
+fplay_LBB16_260:
         mov rcx, qword[movie+128]
         lea edx, [rdi + 1]
         mov dword[movie+84], edx
@@ -5399,30 +5469,30 @@ fplay_LBB16_259:
         mov esi, dword[rbp - 56]
         mov dword[rcx + rdx + 16], esi
         and dword[rcx + rdx + 20], 0
-fplay_LBB16_260:
-        add qword[movie+104], rax
 fplay_LBB16_261:
+        add qword[movie+104], rax
+fplay_LBB16_262:
         add qword[rbp - 80], rbx
         inc dword[rbp - 88]
         jmp fplay_LBB16_215
-fplay_LBB16_262:
+fplay_LBB16_263:
         mov rax, qword[rbp - 168]
         mov qword[rbp - 112], rax
         jmp fplay_LBB16_190
-fplay_LBB16_263:
+fplay_LBB16_264:
         cmp byte[rbp - 116], 0
         jne fplay_LBB16_145
         mov rax, qword[rbp - 184]
         mov rcx, qword[rbp - 112]
         mov qword[rax + 16], rcx
         jmp fplay_LBB16_145
-fplay_LBB16_265:
+fplay_LBB16_266:
         mov r13, qword[rbp - 432]
         jmp fplay_LBB16_136
-fplay_LBB16_267:
+fplay_LBB16_268:
         cmp dword[movie+44], 0
         mov r14, qword[rbp - 216]
-        jne fplay_LBB16_268
+        jne fplay_LBB16_269
         jmp fplay_LBB16_93
 show_notice:
         push rbp
@@ -5467,39 +5537,27 @@ show_notice:
 toggle_fullscreen:
         push rbp
         mov rbp, rsp
-        push r14
-        push rbx
         cmp dword[movie+44], 0
-        je fplay_LBB18_8
+        je fplay_LBB18_9
         test byte[dragging], 1
-        jne fplay_LBB18_8
+        jne fplay_LBB18_9
         cmp dword[full_width], 0
         je fplay_LBB18_4
         call release_fullscreen
+        jmp fplay_LBB18_8
+fplay_LBB18_4:
+        call fplay_acquire_native
+        test eax, eax
+        je fplay_LBB18_5
 fplay_LBB18_7:
-        pop rbx
-        pop r14
+        movzx ecx, ax
+        mov dword[full_width], ecx
+        shr eax, 16
+        mov dword[full_height], eax
+fplay_LBB18_8:
         pop rbp
         jmp draw_current
-fplay_LBB18_4:
-        push 13
-        pop rdi
-        push 9
-        pop rsi
-        xor edx, edx
-        xor ecx, ecx
-        xor r8d, r8d
-        call native_call
-        mov rbx, rax
-        movzx r14d, bx
-        lea eax, [r14 - 1025]
-        cmp eax, -1024
-        setb al
-        lea ecx, [rbx - 50397184]
-        cmp ecx, -50331648
-        setb cl
-        or cl, al
-        jne fplay_LBB18_8
+fplay_LBB18_5:
         push 13
         pop rdi
         push 28
@@ -5510,15 +5568,11 @@ fplay_LBB18_4:
         call native_call
         test rax, rax
         je fplay_LBB18_6
-fplay_LBB18_8:
-        pop rbx
-        pop r14
+fplay_LBB18_9:
         pop rbp
         ret
 fplay_LBB18_6:
-        shr ebx, 16
-        mov dword[full_width], r14d
-        mov dword[full_height], ebx
+        mov eax, 50332672
         jmp fplay_LBB18_7
 toggle:
         mov edx, dword[movie+44]
@@ -5548,6 +5602,21 @@ fplay_LBB19_2:
         call audio_seek
         pop rbp
         jmp show_controls
+start_at:
+        cmp dword[movie+44], 0
+        je fplay_LBB20_1
+        push rbp
+        mov rbp, rsp
+        mov dword[anchor], edi
+        mov dword[current], edi
+        mov dword[playing], esi
+        call audio_seek
+        call clock_ticks
+        mov qword[anchor_time], rax
+        pop rbp
+        jmp draw_current
+fplay_LBB20_1:
+        ret
 set_volume:
         push rbp
         mov rbp, rsp
@@ -5564,9 +5633,9 @@ set_volume:
         jmp show_controls
 show_controls:
         cmp dword[full_width], 0
-        je fplay_LBB21_1
+        je fplay_LBB22_1
         ret
-fplay_LBB21_1:
+fplay_LBB22_1:
         push rbp
         mov rbp, rsp
         push r15
@@ -5581,9 +5650,9 @@ fplay_LBB21_1:
         pop rbx
         push 1
         pop r14
-fplay_LBB21_2:
+fplay_LBB22_2:
         cmp r12, 55
-        je fplay_LBB21_3
+        je fplay_LBB22_3
         mov r8d, dword[r15]
         mov esi, r12d
         or esi, 320
@@ -5593,8 +5662,8 @@ fplay_LBB21_2:
         call rect
         inc r12
         add r15, 4
-        jmp fplay_LBB21_2
-fplay_LBB21_3:
+        jmp fplay_LBB22_2
+fplay_LBB22_3:
         lea rdi, [skin_left]
         xor r14d, r14d
         push 8
@@ -5614,35 +5683,35 @@ fplay_LBB21_3:
         call blit_art
         mov ecx, dword[movie+44]
         cmp ecx, 1
-        jbe fplay_LBB21_8
+        jbe fplay_LBB22_8
         mov eax, dword[current]
         mov edx, dword[movie+8]
         test rdx, rdx
-        je fplay_LBB21_6
+        je fplay_LBB22_6
         imul rax, rdx
         dec ecx
         imul rcx, rdx
-        jmp fplay_LBB21_7
-fplay_LBB21_6:
+        jmp fplay_LBB22_7
+fplay_LBB22_6:
         mov rdx, qword[movie+56]
         shl rax, 4
         mov eax, dword[rdx + rax + 12]
         dec ecx
         shl rcx, 4
         mov ecx, dword[rdx + rcx + 12]
-fplay_LBB21_7:
+fplay_LBB22_7:
         imul rax, rax, 624
         xor edx, edx
         div rcx
         mov r14, rax
-fplay_LBB21_8:
+fplay_LBB22_8:
         mov r15d, 327
         xor r13d, r13d
         push 1
         pop r12
-fplay_LBB21_9:
+fplay_LBB22_9:
         cmp r13, 40
-        je fplay_LBB21_10
+        je fplay_LBB22_10
         lea rax, [skin_progress]
         mov r8d, dword[r13 + rax]
         mov edi, ebx
@@ -5659,8 +5728,8 @@ fplay_LBB21_9:
         call rect
         inc r15d
         add r13, 4
-        jmp fplay_LBB21_9
-fplay_LBB21_10:
+        jmp fplay_LBB22_9
+fplay_LBB22_10:
         cmp dword[playing], 0
         lea rax, [skin_play]
         lea rdi, [skin_pause]
@@ -5696,7 +5765,7 @@ fplay_LBB21_10:
         mov edx, 352
         call blit_art
         cmp dword[mute], 0
-        jne fplay_LBB21_12
+        jne fplay_LBB22_12
         imul eax, dword[volume], 96
         push 10
         pop rcx
@@ -5704,7 +5773,7 @@ fplay_LBB21_10:
         div ecx
         mov ebx, eax
         add ebx, 8
-fplay_LBB21_12:
+fplay_LBB22_12:
         lea rdi, [skin_slider]
         push 12
         pop rcx
@@ -5743,21 +5812,6 @@ choose_file:
         call toggle_fullscreen
         pop rbp
         jmp open_file_dialog
-start_at:
-        cmp dword[movie+44], 0
-        je fplay_LBB23_1
-        push rbp
-        mov rbp, rsp
-        mov dword[anchor], edi
-        mov dword[current], edi
-        mov dword[playing], esi
-        call audio_seek
-        call clock_ticks
-        mov qword[anchor_time], rax
-        pop rbp
-        jmp draw_current
-fplay_LBB23_1:
-        ret
 time_frame:
         mov ecx, dword[movie+8]
         test rcx, rcx
@@ -5991,33 +6045,34 @@ fplay_LBB25_41:
         mov dword[avc+4720], eax
         jmp fplay_LBB25_31
 fplay_LBB25_50:
-        cmp dword[full_width], 0
+        mov ecx, dword[full_width]
+        test ecx, ecx
         je fplay_LBB25_56
-        xor r13d, r13d
-        lea rbx, [stripe]
-        lea r14, [rbp - 88]
-        xor r15d, r15d
+        xor ebx, ebx
+        mov eax, 32768
+        xor edx, edx
+        div ecx
+        mov r14d, eax
+        lea r15, [stripe]
+        lea r12, [rbp - 88]
 fplay_LBB25_52:
         mov ecx, dword[full_height]
-        cmp r15d, ecx
-        jae fplay_LBB25_54
-        lea r12d, [rcx + r13]
-        cmp r12d, 32
-        push 32
-        pop rax
-        cmovae r12d, eax
+        mov r13d, ecx
+        sub r13d, ebx
+        jbe fplay_LBB25_54
+        cmp r13d, r14d
+        cmovae r13d, r14d
         mov edx, dword[full_width]
-        mov rdi, r14
-        mov rsi, rbx
-        mov r8d, r15d
-        mov r9d, r12d
+        mov rdi, r12
+        mov rsi, r15
+        mov r8d, ebx
+        mov r9d, r13d
         call render_rows
-        mov rdi, rbx
-        mov esi, r15d
-        mov edx, r12d
+        mov rdi, r15
+        mov esi, ebx
+        mov edx, r13d
         call fplay_upload
-        add r15d, 32
-        add r13d, -32
+        add ebx, r14d
         test rax, rax
         je fplay_LBB25_52
         jmp fplay_LBB25_55
@@ -7146,160 +7201,157 @@ mov_find_track:
         push r13
         push r12
         push rbx
-        sub rsp, 1864
-        mov qword[rbp - 624], rdx
+        sub rsp, 1848
+        mov r13, rdx
+        mov r15, rsi
         mov r12d, edi
-        mov dword[rbp - 56], ecx
+        mov rsi, qword[rsi]
+        mov dword[rbp - 60], ecx
         test ecx, ecx
         mov eax, 1853190003
         mov ecx, 1701079414
         cmove ecx, eax
-        mov dword[rbp - 512], ecx
-        mov qword[rbp - 288], rsi
-        mov rsi, qword[rsi]
+        mov dword[rbp - 460], ecx
         push 28
         pop rax
         push 78
         pop rcx
         cmove ecx, eax
-        mov dword[rbp - 508], ecx
-        lea r13, [rbp - 320]
-        lea r14, [rbp - 1904]
-        lea rbx, [rbp - 720]
-        lea r15, [rbp - 608]
+        mov dword[rbp - 456], ecx
+        lea r14, [rbp - 280]
+        lea rbx, [rbp - 1888]
 fplay_LBB42_1:
-        mov rax, qword[rbp - 288]
-        mov rdx, qword[rax + 8]
+        mov rdx, qword[r15 + 8]
         cmp rsi, rdx
-        jae fplay_LBB42_2
+        jae fplay_LBB42_265
         mov edi, r12d
-        mov rcx, r13
+        mov rcx, r14
         call mov_box_at
         test eax, eax
-        je fplay_LBB42_2
-        cmp dword[rbp - 304], 1801548404
-        jne fplay_LBB42_22
+        je fplay_LBB42_265
+        cmp dword[rbp - 264], 1801548404
+        jne fplay_LBB42_209
         mov eax, dword[movie]
-        mov dword[rbp - 524], eax
+        mov dword[rbp - 472], eax
         mov eax, dword[movie+4]
-        mov dword[rbp - 120], eax
+        mov dword[rbp - 176], eax
         mov eax, dword[movie+8]
-        mov dword[rbp - 520], eax
+        mov dword[rbp - 468], eax
         mov eax, dword[movie+12]
-        mov qword[rbp - 448], rax
+        mov qword[rbp - 352], rax
         mov eax, dword[movie+16]
-        mov qword[rbp - 496], rax
+        mov qword[rbp - 448], rax
         mov eax, dword[movie+20]
-        mov dword[rbp - 208], eax
+        mov dword[rbp - 180], eax
         mov eax, dword[movie+24]
-        mov dword[rbp - 388], eax
+        mov dword[rbp - 324], eax
         mov eax, dword[movie+28]
-        mov dword[rbp - 44], eax
+        mov dword[rbp - 52], eax
         mov eax, dword[movie+32]
-        mov dword[rbp - 252], eax
+        mov dword[rbp - 216], eax
         mov eax, dword[movie+36]
-        mov dword[rbp - 168], eax
+        mov dword[rbp - 152], eax
         mov eax, dword[movie+40]
-        mov dword[rbp - 248], eax
+        mov dword[rbp - 212], eax
         mov eax, dword[movie+44]
-        mov dword[rbp - 240], eax
+        mov dword[rbp - 204], eax
         mov rax, qword[movie+48]
-        mov qword[rbp - 480], rax
+        mov qword[rbp - 432], rax
         movdqu xmm0, dqword[movie+112]
         movdqa dqword[rbp - 784], xmm0
         mov rax, qword[movie+56]
-        mov qword[rbp - 568], rax
+        mov qword[rbp - 544], rax
         mov eax, dword[movie+64]
-        mov dword[rbp - 516], eax
+        mov dword[rbp - 464], eax
         mov eax, dword[movie+68]
-        mov dword[rbp - 164], eax
+        mov dword[rbp - 148], eax
         mov eax, dword[movie+72]
-        mov qword[rbp - 376], rax
+        mov qword[rbp - 256], rax
         mov eax, dword[movie+76]
-        mov dword[rbp - 124], eax
+        mov dword[rbp - 68], eax
         mov eax, dword[movie+80]
-        mov dword[rbp - 156], eax
+        mov dword[rbp - 124], eax
         mov eax, dword[movie+84]
-        mov dword[rbp - 152], eax
+        mov dword[rbp - 136], eax
         mov eax, dword[movie+88]
-        mov dword[rbp - 116], eax
+        mov dword[rbp - 96], eax
         mov eax, dword[movie+92]
-        mov dword[rbp - 384], eax
+        mov dword[rbp - 320], eax
         mov eax, dword[movie+96]
-        mov dword[rbp - 244], eax
+        mov dword[rbp - 208], eax
         mov eax, dword[movie+100]
-        mov dword[rbp - 380], eax
+        mov dword[rbp - 316], eax
         mov rax, qword[movie+104]
-        mov qword[rbp - 280], rax
+        mov qword[rbp - 248], rax
         mov rax, qword[movie+128]
-        mov qword[rbp - 488], rax
+        mov qword[rbp - 440], rax
         mov edi, r12d
-        mov rsi, r13
+        mov rsi, r14
         mov edx, 1634296941
-        lea rcx, [rbp - 768]
+        lea rcx, [rbp - 760]
         call mov_child
         test eax, eax
-        je fplay_LBB42_22
+        je fplay_LBB42_209
         mov edi, r12d
-        lea rsi, [rbp - 768]
+        lea rsi, [rbp - 760]
         mov edx, 1919706216
-        lea rcx, [rbp - 880]
+        lea rcx, [rbp - 856]
         call mov_child
         test eax, eax
-        je fplay_LBB42_22
+        je fplay_LBB42_209
         mov edi, r12d
-        lea rsi, [rbp - 880]
+        lea rsi, [rbp - 856]
         push 8
         pop rdx
-        lea rcx, [rbp - 528]
+        lea rcx, [rbp - 476]
         push 4
         pop r8
         call mov_read
         test eax, eax
-        je fplay_LBB42_22
-        mov eax, dword[rbp - 512]
-        cmp dword[rbp - 528], eax
-        jne fplay_LBB42_22
+        je fplay_LBB42_209
+        mov eax, dword[rbp - 460]
+        cmp dword[rbp - 476], eax
+        jne fplay_LBB42_209
         mov edi, r12d
-        lea rsi, [rbp - 768]
+        lea rsi, [rbp - 760]
         mov edx, 1684563053
-        lea rcx, [rbp - 856]
+        lea rcx, [rbp - 832]
         call mov_child
         test eax, eax
-        je fplay_LBB42_22
+        je fplay_LBB42_209
         mov edi, r12d
-        lea rsi, [rbp - 768]
+        lea rsi, [rbp - 760]
         mov edx, 1718511981
         lea rcx, [rbp - 808]
         call mov_child
         test eax, eax
-        je fplay_LBB42_22
+        je fplay_LBB42_209
         mov edi, r12d
         lea rsi, [rbp - 808]
         mov edx, 1718511972
-        mov r13, r14
-        mov rcx, r14
-        call mov_child
-        test eax, eax
-        je fplay_LBB42_12
-        mov edi, r12d
-        mov rsi, r13
-        mov edx, 1717924452
-        mov r13, rbx
+        mov r14, rbx
         mov rcx, rbx
         call mov_child
         test eax, eax
-        je fplay_LBB42_21
+        je fplay_LBB42_20
         mov edi, r12d
-        mov rsi, r13
+        mov rsi, r14
+        mov edx, 1717924452
+        lea r14, [rbp - 640]
+        mov rcx, r14
+        call mov_child
+        test eax, eax
+        je fplay_LBB42_208
+        mov edi, r12d
+        mov rsi, r14
         xor edx, edx
-        lea rcx, [rbp - 560]
+        lea rcx, [rbp - 376]
         push 8
         pop r8
         call mov_read
         test eax, eax
-        je fplay_LBB42_21
-        movd xmm0, dword[rbp - 560]
+        je fplay_LBB42_208
+        movd xmm0, dword[rbp - 376]
         movdqa xmm1, xmm0
         psrld xmm1, 16
         por xmm1, xmm0
@@ -7308,8 +7360,8 @@ fplay_LBB42_1:
         por xmm0, xmm1
         movd eax, xmm0
         test al, al
-        jne fplay_LBB42_21
-        movd xmm0, dword[rbp - 556]
+        jne fplay_LBB42_208
+        movd xmm0, dword[rbp - 372]
         movdqa xmm1, xmm0
         psrld xmm1, 16
         por xmm1, xmm0
@@ -7318,132 +7370,211 @@ fplay_LBB42_1:
         por xmm0, xmm1
         movd eax, xmm0
         test al, al
-        je fplay_LBB42_21
-        mov rsi, qword[rbp - 720]
-        mov rdx, qword[rbp - 712]
+        je fplay_LBB42_208
+        mov rsi, qword[rbp - 640]
+        mov rdx, qword[rbp - 632]
         add rsi, 8
         mov edi, r12d
-        lea rcx, [rbp - 432]
+        lea rcx, [rbp - 416]
         call mov_box_at
         test eax, eax
-        je fplay_LBB42_21
+        je fplay_LBB42_208
         mov edi, r12d
-        lea rsi, [rbp - 432]
+        lea rsi, [rbp - 416]
         xor edx, edx
-        lea rcx, [rbp - 560]
+        lea rcx, [rbp - 376]
         push 4
         pop r8
         call mov_read
         test eax, eax
-        je fplay_LBB42_21
-        mov eax, dword[rbp - 416]
+        je fplay_LBB42_208
+        mov eax, dword[rbp - 400]
         cmp eax, 543978101
-        je fplay_LBB42_23
+        je fplay_LBB42_19
         cmp eax, 1936288865
-        jne fplay_LBB42_21
-fplay_LBB42_23:
-        mov eax, dword[rbp - 560]
+        jne fplay_LBB42_208
+fplay_LBB42_19:
+        mov eax, dword[rbp - 376]
         bswap eax
         cmp eax, 1
-        lea r13, [rbp - 320]
-        je fplay_LBB42_24
-        jmp fplay_LBB42_22
-fplay_LBB42_12:
-        lea r13, [rbp - 320]
-fplay_LBB42_24:
+        lea r14, [rbp - 280]
+        je fplay_LBB42_21
+        jmp fplay_LBB42_209
+fplay_LBB42_20:
+        lea r14, [rbp - 280]
+fplay_LBB42_21:
         mov edi, r12d
         lea rsi, [rbp - 808]
         mov edx, 1818391667
-        lea rcx, [rbp - 344]
+        lea rcx, [rbp - 536]
         call mov_child
-        lea rsi, [rbp - 344]
         test eax, eax
-        je fplay_LBB42_22
+        je fplay_LBB42_209
         mov edi, r12d
+        lea rsi, [rbp - 536]
         mov edx, 1685288051
-        lea rcx, [rbp - 744]
+        lea rcx, [rbp - 736]
         call mov_child
         test eax, eax
-        je fplay_LBB42_22
+        je fplay_LBB42_209
+        mov qword[rbp - 88], r13
         mov edi, r12d
-        lea rsi, [rbp - 856]
-        call mov_timescale
+        lea rsi, [rbp - 536]
+        mov edx, 2054386803
+        mov rcx, rbx
+        call mov_child
+        mov r13d, eax
         test eax, eax
-        je fplay_LBB42_22
-        mov dword[rbp - 204], eax
+        jne fplay_LBB42_25
         mov edi, r12d
-        mov rsi, r13
-        mov edx, 1937007717
-        mov r13, rbx
+        lea rsi, [rbp - 536]
+        mov edx, 846886003
         mov rcx, rbx
         call mov_child
         test eax, eax
-        je fplay_LBB42_270
+        je fplay_LBB42_141
+fplay_LBB42_25:
         mov edi, r12d
-        mov rsi, r13
-        mov edx, 1953721445
-        lea rcx, [rbp - 432]
+        mov rsi, rbx
+        xor edx, edx
+        lea rcx, [rbp - 640]
+        push 12
+        pop r8
+        call mov_read
+        test eax, eax
+        je fplay_LBB42_141
+        movd xmm0, dword[rbp - 640]
+        movdqa xmm1, xmm0
+        psrld xmm1, 16
+        por xmm1, xmm0
+        movdqa xmm0, xmm1
+        psrlw xmm0, 8
+        por xmm0, xmm1
+        movd eax, xmm0
+        test al, al
+        jne fplay_LBB42_141
+        mov eax, dword[rbp - 632]
+        test r13d, r13d
+        mov ecx, dword[rbp - 636]
+        bswap ecx
+        push 32
+        pop rdx
+        cmove edx, ecx
+        jne fplay_LBB42_30
+        cmp ecx, 16
+        ja fplay_LBB42_141
+        mov esi, 65808
+        bt esi, ecx
+        mov ecx, 0
+        jae fplay_LBB42_141
+fplay_LBB42_30:
+        bswap eax
+        mov edi, eax
+        mov esi, edx
+        imul rsi, rdi
+        add rsi, 7
+        shr rsi, 3
+        mov rdi, qword[rbp - 1888]
+        test ecx, ecx
+        jne fplay_LBB42_32
+        mov r8, qword[rbp - 1880]
+        sub r8, rdi
+        add r8, -12
+        cmp rsi, r8
+        ja fplay_LBB42_141
+fplay_LBB42_32:
+        add rdi, 12
+        mov r8d, edx
+        shr r8d, 3
+        cmp edx, 4
+        cmovne esi, eax
+        push 1
+        pop r9
+        cmove r8d, r9d
+        mov qword[rbp - 712], rdi
+        mov dword[rbp - 704], esi
+        mov dword[rbp - 700], r8d
+        and qword[rbp - 696], 0
+        lea rsi, [mov_caches+4096]
+        mov qword[rbp - 688], rsi
+        mov dword[rbp - 680], eax
+        mov dword[rbp - 676], ecx
+        mov dword[rbp - 672], edx
+        and dword[rbp - 668], 0
+        mov edi, r12d
+        lea rsi, [rbp - 832]
+        call mov_timescale
+        test eax, eax
+        mov r13, qword[rbp - 88]
+        je fplay_LBB42_209
+        mov dword[rbp - 172], eax
+        mov edi, r12d
+        mov rsi, r14
+        mov edx, 1937007717
+        lea rcx, [rbp - 640]
         call mov_child
         test eax, eax
-        lea r13, [rbp - 320]
-        je fplay_LBB42_22
+        je fplay_LBB42_40
         mov edi, r12d
-        lea rsi, [rbp - 432]
+        lea rsi, [rbp - 640]
+        mov edx, 1953721445
+        lea rcx, [rbp - 416]
+        call mov_child
+        test eax, eax
+        je fplay_LBB42_141
+        mov edi, r12d
+        lea rsi, [rbp - 416]
         xor edx, edx
-        mov rcx, r14
+        mov rcx, rbx
         push 8
         pop r8
         call mov_read
         test eax, eax
         sete al
-        mov dl, byte[rbp - 1904]
-        cmp dl, 2
+        mov r13b, byte[rbp - 1888]
+        cmp r13b, 2
         setae cl
         or cl, al
-        jne fplay_LBB42_22
-        mov eax, dword[rbp - 1900]
+        jne fplay_LBB42_141
+        mov eax, dword[rbp - 1884]
         bswap eax
         cmp eax, 1
-        jne fplay_LBB42_22
+        jne fplay_LBB42_141
         xor eax, eax
-        test dl, dl
+        test r13b, r13b
         setne al
         lea r8d, [8*rax + 12]
         mov edi, r12d
-        mov byte[rbp - 232], dl
-        lea rsi, [rbp - 432]
+        lea rsi, [rbp - 416]
         push 8
         pop rdx
-        lea rcx, [rbp - 1896]
+        lea rcx, [rbp - 1880]
         call mov_read
-        mov sil, byte[rbp - 232]
         test eax, eax
-        je fplay_LBB42_22
-        test sil, sil
-        je fplay_LBB42_34
-        lea rdi, [rbp - 1896]
+        je fplay_LBB42_141
+        test r13b, r13b
+        je fplay_LBB42_58
+        lea rdi, [rbp - 1880]
         call be64
-        mov qword[rbp - 440], rax
-        lea rdi, [rbp - 1888]
+        mov qword[rbp - 344], rax
+        lea rdi, [rbp - 1872]
         call be64
-        mov sil, byte[rbp - 232]
-        mov rcx, qword[rbp - 440]
-        jmp fplay_LBB42_35
-fplay_LBB42_270:
-        mov qword[rbp - 232], 0
-        mov qword[rbp - 440], 0
-        lea r13, [rbp - 320]
+        mov rcx, qword[rbp - 344]
+        jmp fplay_LBB42_59
+fplay_LBB42_40:
+        mov qword[rbp - 336], 0
+        mov qword[rbp - 344], 0
 fplay_LBB42_41:
         mov edi, r12d
-        lea rsi, [rbp - 744]
+        lea rsi, [rbp - 736]
         xor edx, edx
-        lea rcx, [rbp - 576]
+        lea rcx, [rbp - 552]
         push 8
         pop r8
         call mov_read
         test eax, eax
-        je fplay_LBB42_22
-        movd xmm0, dword[rbp - 576]
+        je fplay_LBB42_209
+        movd xmm0, dword[rbp - 552]
         movdqa xmm1, xmm0
         psrld xmm1, 16
         por xmm1, xmm0
@@ -7452,157 +7583,159 @@ fplay_LBB42_41:
         por xmm0, xmm1
         movd eax, xmm0
         test al, al
-        jne fplay_LBB42_22
-        mov eax, dword[rbp - 572]
+        jne fplay_LBB42_209
+        mov eax, dword[rbp - 548]
         bswap eax
         cmp eax, 1
-        jne fplay_LBB42_22
-        mov rsi, qword[rbp - 744]
-        mov rdx, qword[rbp - 736]
+        jne fplay_LBB42_209
+        mov rsi, qword[rbp - 736]
+        mov rdx, qword[rbp - 728]
         add rsi, 8
         mov edi, r12d
-        lea rcx, [rbp - 472]
+        lea rcx, [rbp - 664]
         call mov_box_at
         test eax, eax
-        je fplay_LBB42_22
+        je fplay_LBB42_209
         mov edi, r12d
-        lea rsi, [rbp - 472]
+        lea rsi, [rbp - 664]
         xor edx, edx
-        mov rcx, rbx
-        mov r8d, dword[rbp - 508]
+        lea rcx, [rbp - 640]
+        mov r8d, dword[rbp - 456]
         call mov_read
         test eax, eax
-        je fplay_LBB42_22
-        movzx eax, word[rbp - 714]
+        je fplay_LBB42_209
+        movzx eax, word[rbp - 634]
         rol ax, 8
         cmp ax, 1
-        jne fplay_LBB42_22
-        cmp dword[rbp - 56], 0
-        je fplay_LBB42_48
-        movzx edx, byte[rbp - 696]
+        jne fplay_LBB42_209
+        cmp dword[rbp - 60], 0
+        je fplay_LBB42_65
+        movzx edx, byte[rbp - 616]
         shl edx, 8
-        movzx eax, byte[rbp - 695]
+        movzx eax, byte[rbp - 615]
         or edx, eax
-        mov qword[rbp - 448], rdx
+        mov qword[rbp - 352], rdx
         mov ecx, -2049
         add ecx, edx
         cmp ecx, -2048
-        jb fplay_LBB42_22
-        movzx ecx, word[rbp - 694]
+        jb fplay_LBB42_209
+        movzx ecx, word[rbp - 614]
         rol cx, 8
         movzx ecx, cx
-        mov qword[rbp - 496], rcx
+        mov qword[rbp - 448], rcx
         mov edx, -2049
         add ecx, edx
         cmp ecx, -2048
-        jb fplay_LBB42_22
-        mov ecx, dword[rbp - 456]
+        jb fplay_LBB42_209
+        mov ecx, dword[rbp - 648]
         cmp ecx, 544694642
-        je fplay_LBB42_145
+        je fplay_LBB42_115
         cmp ecx, 2037741106
-        je fplay_LBB42_149
+        je fplay_LBB42_113
         cmp ecx, 1196444237
-        je fplay_LBB42_134
+        je fplay_LBB42_107
         cmp ecx, 1734701162
-        je fplay_LBB42_134
+        je fplay_LBB42_107
         cmp ecx, 828601953
-        jne fplay_LBB42_22
-        add qword[rbp - 472], 78
+        mov r13, qword[rbp - 88]
+        jne fplay_LBB42_209
+        add qword[rbp - 664], 78
         mov edi, r12d
-        lea rsi, [rbp - 472]
+        lea rsi, [rbp - 664]
         mov edx, 1130591841
-        mov rcx, r14
+        mov rcx, rbx
         call mov_child
         mov dword[rbp - 48], 0
         test eax, eax
-        je fplay_LBB42_144
-        mov r13, qword[rbp - 1896]
-        sub r13, qword[rbp - 1904]
+        je fplay_LBB42_57
+        mov r13, qword[rbp - 1880]
+        sub r13, qword[rbp - 1888]
         lea rax, [r13 - 32769]
         cmp rax, -32762
-        jae fplay_LBB42_139
-fplay_LBB42_144:
+        jae fplay_LBB42_122
+fplay_LBB42_57:
         push 1
         pop rax
-        mov dword[rbp - 168], eax
-        jmp fplay_LBB42_117
-fplay_LBB42_34:
-        mov ecx, dword[rbp - 1896]
-        mov eax, dword[rbp - 1892]
+        mov dword[rbp - 152], eax
+        jmp fplay_LBB42_121
+fplay_LBB42_58:
+        mov ecx, dword[rbp - 1880]
+        mov eax, dword[rbp - 1876]
         bswap ecx
         bswap eax
-fplay_LBB42_35:
+fplay_LBB42_59:
         mov rdx, rcx
         shr rdx, 32
-        jne fplay_LBB42_22
+        jne fplay_LBB42_141
         mov rdx, rax
         shr rdx, 31
-        jne fplay_LBB42_22
-        mov qword[rbp - 232], rax
-        mov qword[rbp - 440], rcx
-        test sil, sil
-        lea rdi, [rbp - 1880]
-        lea rax, [rbp - 1888]
+        jne fplay_LBB42_141
+        mov qword[rbp - 336], rax
+        mov qword[rbp - 344], rcx
+        test r13b, r13b
+        lea rdi, [rbp - 1864]
+        lea rax, [rbp - 1872]
         cmove rdi, rax
         call be32
         cmp eax, 65536
-        jne fplay_LBB42_22
-        cmp dword[rbp - 56], 0
+        mov r13, qword[rbp - 88]
+        jne fplay_LBB42_209
+        cmp dword[rbp - 60], 0
         je fplay_LBB42_41
-        cmp qword[rbp - 232], 0
-        jne fplay_LBB42_22
-        mov qword[rbp - 232], 0
+        cmp qword[rbp - 336], 0
+        jne fplay_LBB42_209
+        mov qword[rbp - 336], 0
         jmp fplay_LBB42_41
-fplay_LBB42_48:
-        movzx ecx, word[rbp - 712]
+fplay_LBB42_65:
+        movzx ecx, word[rbp - 632]
         rol cx, 8
         cmp cx, 1
-        ja fplay_LBB42_22
-        mov eax, dword[rbp - 456]
+        ja fplay_LBB42_209
+        mov eax, dword[rbp - 648]
         cmp eax, 1630826605
-        jne fplay_LBB42_118
+        jne fplay_LBB42_108
         movzx ecx, cx
-        mov rax, qword[rbp - 456]
-        mov qword[rbp - 592], rax
-        movdqu xmm0, dqword[rbp - 472]
-        movdqa dqword[rbp - 608], xmm0
+        mov rax, qword[rbp - 648]
+        mov qword[rbp - 496], rax
+        movdqu xmm0, dqword[rbp - 664]
+        movdqa dqword[rbp - 512], xmm0
         xor eax, eax
         test ecx, ecx
         setne al
         shl eax, 4
         add rax, 28
-        mov rcx, qword[rbp - 608]
-        mov rdx, qword[rbp - 600]
+        mov rcx, qword[rbp - 512]
+        mov rdx, qword[rbp - 504]
         sub rdx, rcx
         mov dword[rbp - 48], 0
         cmp rdx, rax
-        jb fplay_LBB42_117
+        jb fplay_LBB42_121
         add rcx, rax
-        mov qword[rbp - 608], rcx
+        mov qword[rbp - 512], rcx
         mov edi, r12d
-        mov rsi, r15
+        lea rsi, [rbp - 512]
         mov edx, 1935962981
-        lea rcx, [rbp - 432]
+        lea rcx, [rbp - 416]
         call mov_child
         test eax, eax
-        je fplay_LBB42_52
-fplay_LBB42_54:
-        mov r13, qword[rbp - 424]
-        sub r13, qword[rbp - 432]
+        je fplay_LBB42_119
+fplay_LBB42_69:
+        mov r13, qword[rbp - 408]
+        sub r13, qword[rbp - 416]
         lea rax, [r13 - 1025]
         mov dword[rbp - 48], 0
         cmp rax, -1021
-        jb fplay_LBB42_117
+        jb fplay_LBB42_121
         mov dword[rbp - 48], 0
         mov edi, r12d
-        lea rsi, [rbp - 432]
+        lea rsi, [rbp - 416]
         xor edx, edx
-        mov rcx, r14
+        mov rcx, rbx
         mov r8d, r13d
         call mov_read
         test eax, eax
-        je fplay_LBB42_117
-        movdqa xmm0, dqword[rbp - 1904]
+        je fplay_LBB42_121
+        movdqa xmm0, dqword[rbp - 1888]
         movdqa xmm1, xmm0
         psrld xmm1, 16
         por xmm1, xmm0
@@ -7611,153 +7744,152 @@ fplay_LBB42_54:
         por xmm0, xmm1
         movd eax, xmm0
         test al, al
-        jne fplay_LBB42_117
-        lea rax, [1*r13 - 1904]
+        jne fplay_LBB42_121
+        lea rax, [1*r13 - 1888]
         add rax, rbp
-        mov qword[rbp - 296], rax
-        lea rdi, [rbp - 1900]
-        lea rsi, [rbp - 296]
+        mov qword[rbp - 288], rax
+        lea rdi, [rbp - 1884]
+        lea rsi, [rbp - 288]
         push 3
         pop rdx
         call mov_descriptor
         mov dword[rbp - 48], 0
         test rax, rax
-        je fplay_LBB42_117
-        mov rcx, qword[rbp - 296]
+        je fplay_LBB42_121
+        mov rcx, qword[rbp - 288]
         mov rdx, rcx
         sub rdx, rax
         cmp rdx, 3
-        jl fplay_LBB42_117
+        jl fplay_LBB42_121
         movzx edx, byte[rax + 2]
         lea rdi, [rax + 3]
         test dl, dl
-        jns fplay_LBB42_62
+        jns fplay_LBB42_77
         mov rsi, rcx
         sub rsi, rdi
         cmp rsi, 2
-        jl fplay_LBB42_117
+        jl fplay_LBB42_121
         add rax, 5
         mov rdi, rax
-fplay_LBB42_62:
+fplay_LBB42_77:
         test dl, 64
-        je fplay_LBB42_66
+        je fplay_LBB42_81
         cmp rdi, rcx
-        je fplay_LBB42_117
+        je fplay_LBB42_121
         mov rsi, rdi
         not rsi
         add rsi, rcx
         movzx eax, byte[rdi]
         cmp rsi, rax
-        jl fplay_LBB42_117
+        jl fplay_LBB42_121
         add rdi, rax
         inc rdi
-fplay_LBB42_66:
+fplay_LBB42_81:
         test dl, 32
-        je fplay_LBB42_69
+        je fplay_LBB42_84
         sub rcx, rdi
         cmp rcx, 2
-        jl fplay_LBB42_117
+        jl fplay_LBB42_121
         add rdi, 2
-fplay_LBB42_69:
-        lea rsi, [rbp - 296]
+fplay_LBB42_84:
+        lea rsi, [rbp - 288]
         push 4
         pop rdx
         call mov_descriptor
         test rax, rax
-        je fplay_LBB42_117
-        mov rcx, qword[rbp - 296]
+        je fplay_LBB42_121
+        mov rcx, qword[rbp - 288]
         sub rcx, rax
         cmp rcx, 13
-        jl fplay_LBB42_117
+        jl fplay_LBB42_121
         cmp byte[rax], 64
-        jne fplay_LBB42_117
+        jne fplay_LBB42_121
         mov cl, byte[rax + 1]
         and cl, -4
         cmp cl, 20
-        jne fplay_LBB42_117
+        jne fplay_LBB42_121
         add rax, 13
         mov rdi, rax
-        lea rsi, [rbp - 296]
+        lea rsi, [rbp - 288]
         push 5
         pop rdx
         call mov_descriptor
-        mov qword[rbp - 368], rax
+        mov qword[rbp - 312], rax
         test rax, rax
-        je fplay_LBB42_117
-        mov rcx, qword[rbp - 296]
-        sub rcx, qword[rbp - 368]
-        mov qword[rbp - 72], rcx
+        je fplay_LBB42_121
+        mov rcx, qword[rbp - 288]
+        sub rcx, qword[rbp - 312]
+        mov qword[rbp - 80], rcx
         lea rax, [rcx - 65]
         cmp rax, -63
-        jb fplay_LBB42_117
-        mov rax, qword[rbp - 368]
+        jb fplay_LBB42_121
+        mov rax, qword[rbp - 312]
         mov qword[rbp - 112], rax
         and dword[rbp - 104], 0
-        mov rax, qword[rbp - 72]
+        mov rax, qword[rbp - 80]
         lea eax, [8*rax]
         mov dword[rbp - 100], eax
-        lea r13, [rbp - 112]
-        mov rdi, r13
+        lea r14, [rbp - 112]
+        mov rdi, r14
         push 5
         pop rsi
         call aac_bits_read
-        mov dword[rbp - 88], eax
-        mov rdi, r13
+        mov dword[rbp - 92], eax
+        mov rdi, r14
         call aac_frequency
         mov r13d, eax
-        lea rdi, [rbp - 112]
+        mov rdi, r14
         push 4
         pop rsi
         call aac_bits_read
-        mov dword[rbp - 92], r13d
+        mov dword[rbp - 44], r13d
         test r13d, r13d
         sete dl
-        mov dword[rbp - 272], eax
+        mov dword[rbp - 240], eax
         cmp eax, 8
         setae cl
         mov dword[rbp - 48], 0
         or cl, dl
-        jne fplay_LBB42_117
-        cmp dword[rbp - 88], 29
-        sete byte[rbp - 192]
-        je fplay_LBB42_78
-        mov eax, dword[rbp - 92]
+        jne fplay_LBB42_121
+        cmp dword[rbp - 92], 29
+        sete byte[rbp - 56]
+        je fplay_LBB42_93
+        mov eax, dword[rbp - 44]
         mov dword[rbp - 144], eax
-        mov ecx, dword[rbp - 88]
+        mov ecx, dword[rbp - 92]
         mov eax, ecx
         cmp ecx, 5
-        jne fplay_LBB42_79
-fplay_LBB42_78:
-        lea r13, [rbp - 112]
-        mov rdi, r13
+        jne fplay_LBB42_94
+fplay_LBB42_93:
+        mov rdi, r14
         call aac_frequency
         mov dword[rbp - 144], eax
-        mov rdi, r13
+        mov rdi, r14
         push 5
         pop rsi
         call aac_bits_read
-fplay_LBB42_79:
+fplay_LBB42_94:
         cmp eax, 2
-        jne fplay_LBB42_117
+        jne fplay_LBB42_121
         lea rdi, [rbp - 112]
         push 3
         pop rsi
         call aac_bits_read
         test al, 3
-        jne fplay_LBB42_117
+        jne fplay_LBB42_121
         test al, 4
-        sete byte[rbp - 76]
-        mov ecx, dword[rbp - 272]
+        sete byte[rbp - 304]
+        mov ecx, dword[rbp - 240]
         mov eax, ecx
-        mov qword[rbp - 184], rax
+        mov qword[rbp - 192], rax
         test ecx, ecx
-        jne fplay_LBB42_102
+        jne fplay_LBB42_250
         mov eax, dword[rbp - 104]
         mov ecx, dword[rbp - 100]
         sub ecx, eax
-        mov qword[rbp - 184], 0
+        mov qword[rbp - 192], 0
         cmp ecx, 4
-        jb fplay_LBB42_102
+        jb fplay_LBB42_250
         add eax, 4
         mov dword[rbp - 104], eax
         lea rdi, [rbp - 112]
@@ -7765,855 +7897,767 @@ fplay_LBB42_79:
         pop rsi
         call aac_bits_read
         cmp eax, 1
-        jne fplay_LBB42_102
+        jne fplay_LBB42_250
         lea rdi, [rbp - 112]
         call aac_frequency
-        cmp eax, dword[rbp - 92]
-        jne fplay_LBB42_102
-        lea r13, [rbp - 112]
-        mov rdi, r13
+        cmp eax, dword[rbp - 44]
+        jne fplay_LBB42_250
+        mov rdi, r14
         push 4
-        pop rsi
+        pop r13
+        mov esi, r13d
         call aac_bits_read
-        mov dword[rbp - 360], eax
-        mov rdi, r13
-        push 4
-        pop rsi
+        mov dword[rbp - 296], eax
+        mov rdi, r14
+        mov esi, r13d
         call aac_bits_read
-        mov dword[rbp - 136], eax
-        mov rdi, r13
-        push 4
-        pop rsi
+        mov dword[rbp - 424], eax
+        mov rdi, r14
+        mov esi, r13d
         call aac_bits_read
-        mov dword[rbp - 224], eax
-        mov rdi, r13
+        mov dword[rbp - 232], eax
+        mov rdi, r14
         push 2
         pop rsi
         call aac_bits_read
-        mov dword[rbp - 52], eax
-        mov rdi, r13
+        mov dword[rbp - 120], eax
+        mov rdi, r14
         push 3
         pop rsi
         call aac_bits_read
-        mov qword[rbp - 264], rax
-        mov rdi, r13
-        push 4
-        pop rsi
+        mov qword[rbp - 160], rax
+        mov rdi, r14
+        mov esi, r13d
         call aac_bits_read
-        mov qword[rbp - 352], rax
+        mov qword[rbp - 224], rax
         cmp eax, -1
-        je fplay_LBB42_102
+        je fplay_LBB42_250
         push 3
         pop r13
-fplay_LBB42_87:
-        mov dword[rbp - 176], r13d
+fplay_LBB42_102:
+        mov r14d, r13d
         sub r13d, 1
-        jb fplay_LBB42_88
+        jb fplay_LBB42_240
         lea rdi, [rbp - 112]
         push 1
         pop rsi
         call aac_bits_read
         cmp eax, 1
-        ja fplay_LBB42_102
+        ja fplay_LBB42_250
         test eax, eax
-        je fplay_LBB42_87
+        je fplay_LBB42_102
         xor eax, eax
-        cmp dword[rbp - 176], 1
+        cmp r14d, 1
         setne al
         add eax, 3
         mov ecx, dword[rbp - 104]
         mov edx, dword[rbp - 100]
         sub edx, ecx
         cmp eax, edx
-        ja fplay_LBB42_102
+        ja fplay_LBB42_250
         add ecx, eax
         mov dword[rbp - 104], ecx
-        jmp fplay_LBB42_87
-fplay_LBB42_134:
+        jmp fplay_LBB42_102
+fplay_LBB42_107:
         push 1
         pop rax
-        mov dword[rbp - 168], eax
-        mov dword[rbp - 44], 0
-        jmp fplay_LBB42_153
-fplay_LBB42_118:
-        movzx ecx, word[rbp - 704]
+        mov dword[rbp - 152], eax
+        mov dword[rbp - 52], 0
+        jmp fplay_LBB42_135
+fplay_LBB42_108:
+        movzx ecx, word[rbp - 624]
         rol cx, 8
         movzx edx, cx
-        mov qword[rbp - 376], rdx
+        mov qword[rbp - 256], rdx
         lea ecx, [rdx - 3]
         cmp ecx, -2
-        jb fplay_LBB42_22
-        mov ecx, dword[rbp - 696]
-        movzx edx, byte[rbp - 695]
+        mov r13, qword[rbp - 88]
+        jb fplay_LBB42_209
+        mov ecx, dword[rbp - 616]
+        movzx edx, byte[rbp - 615]
         shl ecx, 24
         shl edx, 16
         or edx, ecx
-        mov dword[rbp - 164], edx
+        mov dword[rbp - 148], edx
         cmp edx, 524288000
-        jb fplay_LBB42_22
-        shr dword[rbp - 164], 16
-        movzx ecx, word[rbp - 702]
+        jb fplay_LBB42_209
+        shr dword[rbp - 148], 16
+        movzx ecx, word[rbp - 622]
         rol cx, 8
         movzx ecx, cx
-        mov dword[rbp - 124], ecx
+        mov dword[rbp - 68], ecx
         cmp eax, 540242029
-        je fplay_LBB42_121
+        je fplay_LBB42_112
         cmp eax, 863005998
-        jne fplay_LBB42_123
-fplay_LBB42_121:
+        jne fplay_LBB42_127
+fplay_LBB42_112:
         push 85
         pop rax
-        mov dword[rbp - 116], eax
+        mov dword[rbp - 96], eax
         push 1
         pop rax
-        mov dword[rbp - 156], eax
-        jmp fplay_LBB42_153
-fplay_LBB42_149:
+        mov dword[rbp - 124], eax
+        jmp fplay_LBB42_135
+fplay_LBB42_113:
         test al, 1
-        jne fplay_LBB42_22
-        mov rax, qword[rbp - 448]
+        mov r13, qword[rbp - 88]
+        jne fplay_LBB42_209
+        mov rax, qword[rbp - 352]
         add eax, eax
-        mov dword[rbp - 208], eax
+        mov dword[rbp - 180], eax
         push 3
         pop rax
-        jmp fplay_LBB42_151
-fplay_LBB42_145:
-        movzx eax, word[rbp - 646]
+        jmp fplay_LBB42_133
+fplay_LBB42_115:
+        movzx eax, word[rbp - 566]
         rol ax, 8
         movzx eax, ax
         cmp ax, 32
-        je fplay_LBB42_147
+        je fplay_LBB42_117
         cmp eax, 24
-        jne fplay_LBB42_22
-fplay_LBB42_147:
+        jne fplay_LBB42_209
+fplay_LBB42_117:
         mov ecx, eax
         shr ecx, 3
-        mov dword[rbp - 388], ecx
-        imul ecx, dword[rbp - 448]
-        mov dword[rbp - 208], ecx
+        mov dword[rbp - 324], ecx
+        imul ecx, dword[rbp - 352]
+        mov dword[rbp - 180], ecx
         cmp ax, 24
-        je fplay_LBB42_148
+        je fplay_LBB42_132
         push 1
         pop rcx
-        mov dword[rbp - 248], ecx
-        mov dword[rbp - 44], ecx
+        mov dword[rbp - 212], ecx
+        mov dword[rbp - 52], ecx
         cmp eax, 32
-        je fplay_LBB42_152
-        jmp fplay_LBB42_22
-fplay_LBB42_52:
+        mov r13, qword[rbp - 88]
+        je fplay_LBB42_134
+        jmp fplay_LBB42_209
+fplay_LBB42_119:
         mov edi, r12d
-        mov rsi, r15
+        lea rsi, [rbp - 512]
         mov edx, 1702257015
-        lea rcx, [rbp - 560]
+        lea rcx, [rbp - 376]
         call mov_child
         test eax, eax
-        je fplay_LBB42_117
+        je fplay_LBB42_121
         mov edi, r12d
-        lea rsi, [rbp - 560]
+        lea rsi, [rbp - 376]
         mov edx, 1935962981
-        lea rcx, [rbp - 432]
+        lea rcx, [rbp - 416]
         call mov_child
         test eax, eax
-        jne fplay_LBB42_54
-fplay_LBB42_117:
-        lea rsi, [rbp - 344]
+        jne fplay_LBB42_69
+fplay_LBB42_121:
         cmp dword[rbp - 48], 0
-        lea r13, [rbp - 320]
-        jne fplay_LBB42_154
-        jmp fplay_LBB42_22
-fplay_LBB42_139:
+        mov r13, qword[rbp - 88]
+        lea r14, [rbp - 280]
+        jne fplay_LBB42_135
+        jmp fplay_LBB42_209
+fplay_LBB42_122:
         mov dword[rbp - 48], 0
         mov edi, r12d
-        mov rsi, r14
+        mov rsi, rbx
         xor edx, edx
         lea rcx, [avc_config]
         mov r8d, r13d
         call mov_read
         test eax, eax
-        je fplay_LBB42_144
+        je fplay_LBB42_57
         cmp byte[avc_config], 1
-        jne fplay_LBB42_144
+        jne fplay_LBB42_57
         cmp byte[avc_config+1], 66
-        jne fplay_LBB42_144
+        jne fplay_LBB42_57
         movzx eax, byte[avc_config+4]
         and eax, 3
         cmp eax, 2
-        je fplay_LBB42_144
+        je fplay_LBB42_57
         mov dword[avc_config_size], r13d
         inc eax
         mov dword[avc_nal_bytes], eax
         push 7
         pop rax
-        mov dword[rbp - 44], eax
+        mov dword[rbp - 52], eax
         push 1
         pop rax
         mov dword[rbp - 48], eax
-        jmp fplay_LBB42_144
-fplay_LBB42_123:
-        cmp eax, 544694642
-        jne fplay_LBB42_126
-        cmp dword[rbp - 124], 8
-        jne fplay_LBB42_126
+        jmp fplay_LBB42_57
+fplay_LBB42_127:
+        cmp eax, 2002873461
+        je fplay_LBB42_129
+        cmp eax, 2002873441
+        jne fplay_LBB42_210
+fplay_LBB42_129:
+        cmp dword[rbp - 68], 16
+        mov r13, qword[rbp - 88]
+        je fplay_LBB42_131
+        cmp dword[rbp - 68], 8
+        jne fplay_LBB42_209
+fplay_LBB42_131:
+        xor ecx, ecx
+        cmp eax, 2002873441
+        sete cl
+        xor ecx, 7
+        mov dword[rbp - 96], ecx
+        jmp fplay_LBB42_213
+fplay_LBB42_132:
         push 1
         pop rax
-        mov dword[rbp - 116], eax
-        mov rax, qword[rbp - 376]
-        mov dword[rbp - 156], eax
-        push 8
-        pop rax
-        mov dword[rbp - 124], eax
-        jmp fplay_LBB42_153
-fplay_LBB42_148:
+        mov dword[rbp - 212], eax
+fplay_LBB42_133:
+        mov dword[rbp - 52], eax
+fplay_LBB42_134:
+        mov eax, dword[rbp - 180]
+        imul eax, dword[rbp - 448]
+        mov dword[rbp - 216], eax
         push 1
         pop rax
-        mov dword[rbp - 248], eax
-fplay_LBB42_151:
-        mov dword[rbp - 44], eax
-fplay_LBB42_152:
-        mov eax, dword[rbp - 208]
-        imul eax, dword[rbp - 496]
-        mov dword[rbp - 252], eax
-        push 1
-        pop rax
-        mov dword[rbp - 168], eax
-fplay_LBB42_153:
-        lea rsi, [rbp - 344]
-fplay_LBB42_154:
-        mov rax, qword[rbp - 288]
-        cmp qword[rax + 792], 0
-        je fplay_LBB42_155
+        mov dword[rbp - 152], eax
+fplay_LBB42_135:
+        cmp qword[r15 + 792], 0
+        je fplay_LBB42_142
         mov edi, r12d
-        mov rsi, r13
+        mov rsi, r14
         mov edx, 1684564852
-        mov rcx, r14
+        mov rcx, rbx
         call mov_child
         test eax, eax
-        je fplay_LBB42_22
+        je fplay_LBB42_141
         mov edi, r12d
-        lea rsi, [rbp - 1904]
+        mov rsi, rbx
         xor edx, edx
-        mov rcx, rbx
+        lea rcx, [rbp - 640]
         push 4
         pop r8
         call mov_read
         test eax, eax
         sete cl
-        mov al, byte[rbp - 720]
+        mov al, byte[rbp - 640]
         cmp al, 2
         setae dl
         or dl, cl
-        jne fplay_LBB42_22
+        jne fplay_LBB42_141
         xor ecx, ecx
         test al, al
         setne cl
         lea edx, [8*rcx + 12]
         mov edi, r12d
-        lea rsi, [rbp - 1904]
-        lea rcx, [rbp - 432]
+        mov rsi, rbx
+        lea rcx, [rbp - 416]
         push 4
         pop r8
         call mov_read
         test eax, eax
-        je fplay_LBB42_22
-        mov eax, dword[rbp - 432]
+        je fplay_LBB42_141
+        mov eax, dword[rbp - 416]
         bswap eax
         mov dword[rbp - 48], eax
         test eax, eax
-        lea rsi, [rbp - 344]
-        je fplay_LBB42_22
-        mov edi, r12d
-        mov edx, 2054386803
-        lea rcx, [rbp - 832]
-        call mov_child
-        test eax, eax
-        je fplay_LBB42_22
-        mov edi, r12d
-        lea rsi, [rbp - 832]
-        xor edx, edx
-        lea rcx, [rbp - 636]
-        push 12
-        pop r8
-        call mov_read
-        test eax, eax
-        je fplay_LBB42_22
-        movd xmm0, dword[rbp - 636]
-        movdqa xmm1, xmm0
-        psrld xmm1, 16
-        por xmm1, xmm0
-        movdqa xmm0, xmm1
-        psrlw xmm0, 8
-        por xmm0, xmm1
-        movd eax, xmm0
-        test al, al
-        jne fplay_LBB42_22
-        cmp dword[rbp - 628], 0
-        je fplay_LBB42_265
-        lea rsi, [rbp - 344]
-        jmp fplay_LBB42_166
-fplay_LBB42_155:
+        mov r13, qword[rbp - 88]
+        je fplay_LBB42_209
+        cmp dword[rbp - 680], 0
+        je fplay_LBB42_271
+        jmp fplay_LBB42_143
+fplay_LBB42_141:
+        mov r13, qword[rbp - 88]
+        jmp fplay_LBB42_209
+fplay_LBB42_142:
         mov dword[rbp - 48], 0
-fplay_LBB42_166:
-        mov r13, r15
+fplay_LBB42_143:
         pxor xmm0, xmm0
+        movdqa dqword[rbp - 400], xmm0
         movdqa dqword[rbp - 416], xmm0
-        movdqa dqword[rbp - 432], xmm0
-        movdqa dqword[rbp - 544], xmm0
-        movdqa dqword[rbp - 560], xmm0
         mov edi, r12d
+        lea rsi, [rbp - 536]
         mov edx, 875982691
-        mov rcx, r15
+        lea rcx, [rbp - 376]
         call mov_child
         push 8
         pop rcx
-        mov dword[rbp - 368], eax
+        mov dword[rbp - 312], eax
         test eax, eax
-        jne fplay_LBB42_168
+        jne fplay_LBB42_145
         mov edi, r12d
-        lea rsi, [rbp - 344]
+        lea rsi, [rbp - 536]
         mov edx, 1868788851
-        mov rcx, r13
+        lea rcx, [rbp - 376]
         call mov_child
         push 4
         pop rcx
         test eax, eax
-        je fplay_LBB42_21
-fplay_LBB42_168:
+        je fplay_LBB42_207
+fplay_LBB42_145:
         mov edi, r12d
-        mov rsi, r13
-        mov rdx, r14
+        lea rsi, [rbp - 376]
+        mov rdx, rbx
         xor r8d, r8d
         call mov_table_init
         test eax, eax
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         mov edi, r12d
-        lea rsi, [rbp - 344]
+        lea rsi, [rbp - 536]
         mov edx, 1668510835
-        mov rcx, r13
+        lea rcx, [rbp - 376]
         call mov_child
         test eax, eax
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         mov edi, r12d
-        mov rsi, r13
-        mov rdx, rbx
+        lea rsi, [rbp - 376]
+        lea rdx, [rbp - 640]
         push 12
         pop rcx
         push 1
         pop r8
         call mov_table_init
         test eax, eax
-        je fplay_LBB42_21
-        mov edi, r12d
-        lea rsi, [rbp - 344]
-        mov edx, 2054386803
-        mov rcx, r13
-        call mov_child
-        test eax, eax
-        je fplay_LBB42_21
-        mov edi, r12d
-        mov rsi, r13
-        xor edx, edx
-        lea rcx, [rbp - 472]
-        push 12
-        pop r8
-        call mov_read
-        test eax, eax
-        je fplay_LBB42_21
-        movd xmm0, dword[rbp - 472]
-        movdqa xmm1, xmm0
-        psrld xmm1, 16
-        por xmm1, xmm0
-        movdqa xmm0, xmm1
-        psrlw xmm0, 8
-        por xmm0, xmm1
-        movd eax, xmm0
-        test al, al
-        jne fplay_LBB42_21
-        mov esi, dword[rbp - 468]
-        mov eax, dword[rbp - 464]
-        movzx edx, byte[rbp - 463]
-        shl eax, 24
-        shl edx, 16
-        movzx ecx, byte[rbp - 462]
-        shl ecx, 8
-        movzx edi, byte[rbp - 461]
-        mov qword[rbp - 88], rax
-        mov qword[rbp - 144], rdx
-        add eax, edx
-        mov dword[rbp - 76], edi
-        or eax, edi
-        mov dword[rbp - 176], ecx
-        or eax, ecx
-        mov qword[rbp - 72], rax
-        mov eax, dword[rbp - 116]
+        je fplay_LBB42_207
+        mov eax, dword[rbp - 680]
+        mov qword[rbp - 80], rax
+        mov eax, dword[rbp - 676]
+        mov qword[rbp - 424], rax
+        mov eax, dword[rbp - 96]
         xor eax, 256
-        or eax, dword[rbp - 56]
+        or eax, dword[rbp - 60]
         setne byte[rbp - 92]
-        mov eax, dword[rbp - 244]
-        mov qword[rbp - 272], rax
-        mov eax, dword[rbp - 164]
-        mov qword[rbp - 184], rax
-        mov eax, dword[rbp - 204]
+        mov eax, dword[rbp - 208]
+        mov qword[rbp - 240], rax
+        mov eax, dword[rbp - 148]
+        mov qword[rbp - 304], rax
+        mov eax, dword[rbp - 172]
         mov qword[rbp - 192], rax
-        je fplay_LBB42_176
-        mov qword[rbp - 360], 0
-fplay_LBB42_178:
-        cmp dword[rbp - 56], 0
+        je fplay_LBB42_205
+        mov qword[rbp - 296], 0
+fplay_LBB42_150:
+        cmp dword[rbp - 60], 0
         setne al
-        mov rdx, qword[rbp - 72]
+        mov rdx, qword[rbp - 80]
         cmp edx, 131073
         setae cl
         test edx, edx
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         and al, cl
-        jne fplay_LBB42_21
-        cmp dword[rbp - 56], 0
+        jne fplay_LBB42_207
+        cmp dword[rbp - 60], 0
         sete al
-        mov ecx, dword[rbp - 1896]
-        mov dword[rbp - 224], ecx
+        mov ecx, dword[rbp - 1880]
+        mov dword[rbp - 132], ecx
         cmp ecx, 131073
         setae cl
         test al, cl
-        jne fplay_LBB42_21
-        bswap esi
-        mov dword[rbp - 352], esi
-        test esi, esi
-        jne fplay_LBB42_184
-        mov ecx, dword[rbp - 72]
-        mov rax, qword[rbp - 608]
-        mov rdx, qword[rbp - 600]
-        sub rdx, rax
-        add rdx, -12
-        shr rdx, 2
-        cmp rdx, rcx
-        jb fplay_LBB42_21
-        add rax, 12
-        mov qword[rbp - 432], rax
-        mov rax, qword[rbp - 72]
-        mov dword[rbp - 424], eax
-        mov qword[rbp - 420], 4
-        and dword[rbp - 412], 0
-        lea rax, [mov_caches+4096]
-        mov qword[rbp - 408], rax
-fplay_LBB42_184:
+        jne fplay_LBB42_207
         mov al, byte[rbp - 92]
         xor al, 1
-        cmp dword[rbp - 56], 0
+        cmp dword[rbp - 60], 0
         setne cl
         or cl, al
-        mov byte[rbp - 57], cl
+        mov byte[rbp - 61], cl
         cmp cl, 1
-        jne fplay_LBB42_189
-        mov r13, r15
+        jne fplay_LBB42_158
         mov edi, r12d
-        lea rsi, [rbp - 344]
+        lea rsi, [rbp - 536]
         mov edx, 1937011827
-        mov rcx, r15
+        lea rcx, [rbp - 376]
         call mov_child
         test eax, eax
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         mov edi, r12d
-        mov rsi, r13
-        lea rdx, [rbp - 560]
+        lea rsi, [rbp - 376]
+        lea rdx, [rbp - 416]
         push 8
         pop rcx
         push 3
         pop r8
         call mov_table_init
         test eax, eax
-        je fplay_LBB42_21
-        cmp dword[rbp - 56], 0
-        je fplay_LBB42_189
+        je fplay_LBB42_207
+        cmp dword[rbp - 60], 0
+        je fplay_LBB42_158
         mov edi, r12d
-        lea rsi, [rbp - 344]
+        lea rsi, [rbp - 536]
         mov edx, 1937011811
-        mov rcx, r13
+        lea rcx, [rbp - 376]
         call mov_child
         test eax, eax
-        jne fplay_LBB42_21
-fplay_LBB42_189:
-        mov eax, dword[rbp - 352]
-        mov qword[rbp - 616], rax
+        jne fplay_LBB42_207
+fplay_LBB42_158:
         cmp byte[rbp - 92], 0
         mov ecx, 8192
         mov eax, 8388608
         cmovne ecx, eax
-        mov dword[rbp - 504], ecx
-        mov rcx, qword[rbp - 88]
-        add ecx, dword[rbp - 144]
-        mov eax, dword[rbp - 176]
-        add eax, dword[rbp - 76]
-        add eax, ecx
-        mov dword[rbp - 176], eax
-        mov qword[rbp - 136], 0
+        mov dword[rbp - 452], ecx
+        mov qword[rbp - 120], 0
         push 1
         pop rax
         mov ecx, eax
-        mov qword[rbp - 216], rcx
-        mov dword[rbp - 76], 0
-        mov dword[rbp - 264], 0
-        mov dword[rbp - 236], 0
-        mov dword[rbp - 148], 0
-        mov dword[rbp - 200], eax
+        mov qword[rbp - 160], rcx
+        mov dword[rbp - 56], 0
+        mov dword[rbp - 224], 0
         mov dword[rbp - 196], 0
-        mov dword[rbp - 52], 0
-fplay_LBB42_190:
-        mov eax, dword[rbp - 224]
-        cmp dword[rbp - 216], eax
-        ja fplay_LBB42_238
-        mov eax, dword[rbp - 200]
-        cmp dword[rbp - 216], eax
-        jne fplay_LBB42_200
+        mov dword[rbp - 128], 0
+        mov dword[rbp - 168], eax
+        mov dword[rbp - 164], 0
+        mov dword[rbp - 44], 0
+fplay_LBB42_159:
+        mov eax, dword[rbp - 132]
+        cmp dword[rbp - 160], eax
+        ja fplay_LBB42_218
+        mov eax, dword[rbp - 168]
+        cmp dword[rbp - 160], eax
+        jne fplay_LBB42_169
         mov edi, r12d
-        mov rsi, rbx
-        mov edx, dword[rbp - 196]
+        lea rsi, [rbp - 640]
+        mov edx, dword[rbp - 164]
         call mov_table_at
         test rax, rax
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         mov r13, rax
         mov rdi, rax
         call be32
-        cmp eax, dword[rbp - 216]
-        jne fplay_LBB42_21
+        cmp eax, dword[rbp - 160]
+        jne fplay_LBB42_207
         lea rdi, [r13 + 8]
         call be32
         cmp eax, 1
-        jne fplay_LBB42_21
+        jne fplay_LBB42_207
         add r13, 4
         mov rdi, r13
         call be32
-        mov dword[rbp - 148], eax
+        mov dword[rbp - 128], eax
         test eax, eax
-        je fplay_LBB42_21
-        mov eax, dword[rbp - 196]
+        je fplay_LBB42_207
+        mov eax, dword[rbp - 164]
         inc eax
-        mov dword[rbp - 200], 0
-        mov dword[rbp - 196], eax
-        cmp eax, dword[rbp - 712]
-        jae fplay_LBB42_200
+        mov dword[rbp - 168], 0
+        mov dword[rbp - 164], eax
+        cmp eax, dword[rbp - 632]
+        jae fplay_LBB42_169
         mov edi, r12d
-        mov rsi, rbx
-        mov edx, dword[rbp - 196]
+        lea rsi, [rbp - 640]
+        mov edx, dword[rbp - 164]
         call mov_table_at
         test rax, rax
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         mov rdi, rax
         call be32
+        mov dword[rbp - 168], eax
+        cmp eax, dword[rbp - 160]
+        jbe fplay_LBB42_207
+        mov eax, dword[rbp - 132]
+        cmp dword[rbp - 168], eax
+        ja fplay_LBB42_207
+fplay_LBB42_169:
+        mov rax, qword[rbp - 80]
+        sub eax, dword[rbp - 44]
         mov dword[rbp - 200], eax
-        cmp eax, dword[rbp - 216]
-        jbe fplay_LBB42_21
-        mov eax, dword[rbp - 224]
-        cmp dword[rbp - 200], eax
-        ja fplay_LBB42_21
-fplay_LBB42_200:
-        mov rax, qword[rbp - 72]
-        sub eax, dword[rbp - 52]
-        cmp dword[rbp - 148], eax
-        ja fplay_LBB42_21
-        mov rax, qword[rbp - 216]
+        cmp dword[rbp - 128], eax
+        ja fplay_LBB42_207
+        mov rax, qword[rbp - 160]
         lea edx, [rax - 1]
         mov edi, r12d
-        mov rsi, r14
+        mov rsi, rbx
         call mov_table_at
         test rax, rax
-        je fplay_LBB42_21
-        cmp dword[rbp - 368], 0
-        je fplay_LBB42_204
+        je fplay_LBB42_207
+        cmp dword[rbp - 312], 0
+        je fplay_LBB42_173
         mov rdi, rax
         call be64
-        jmp fplay_LBB42_205
-fplay_LBB42_204:
+        jmp fplay_LBB42_174
+fplay_LBB42_173:
         mov rdi, rax
         call be32
         mov eax, eax
-fplay_LBB42_205:
+fplay_LBB42_174:
         mov qword[rbp - 144], rax
-        cmp byte[rbp - 57], 0
-        je fplay_LBB42_226
-        mov eax, dword[rbp - 176]
-        sub eax, dword[rbp - 52]
-        mov dword[rbp - 160], eax
-        mov eax, dword[rbp - 148]
-        mov dword[rbp - 500], eax
-fplay_LBB42_207:
-        sub dword[rbp - 500], 1
-        jb fplay_LBB42_235
-        mov eax, dword[rbp - 352]
-        mov ecx, eax
-        mov qword[rbp - 88], rcx
-        test eax, eax
-        jne fplay_LBB42_211
+        cmp byte[rbp - 61], 0
+        je fplay_LBB42_195
+        mov eax, dword[rbp - 128]
+        mov dword[rbp - 132], eax
+fplay_LBB42_176:
+        sub dword[rbp - 132], 1
+        jb fplay_LBB42_200
         mov edi, r12d
-        lea rsi, [rbp - 432]
-        mov edx, dword[rbp - 52]
-        call mov_table_at
-        test rax, rax
-        je fplay_LBB42_21
-        mov rdi, rax
-        call be32
-        mov qword[rbp - 88], rax
-fplay_LBB42_211:
-        cmp dword[rbp - 56], 0
+        lea rsi, [rbp - 712]
+        mov edx, dword[rbp - 44]
+        lea rcx, [rbp - 512]
+        call mov_sample_size
+        test eax, eax
+        je fplay_LBB42_207
+        cmp dword[rbp - 60], 0
         setne al
-        mov rcx, qword[rbp - 88]
+        mov ecx, dword[rbp - 512]
         lea edx, [rcx - 1]
-        cmp ecx, dword[rbp - 252]
+        mov r14, rcx
+        cmp ecx, dword[rbp - 216]
         setb cl
-        cmp edx, dword[rbp - 504]
-        jae fplay_LBB42_21
+        cmp edx, dword[rbp - 452]
+        jae fplay_LBB42_207
         and al, cl
-        jne fplay_LBB42_21
-        cmp dword[rbp - 56], 0
+        jne fplay_LBB42_207
+        mov edx, r14d
+        cmp dword[rbp - 60], 0
         setne r13b
-        mov edx, dword[rbp - 88]
-        mov rdi, qword[rbp - 288]
+        mov rdi, r15
         mov rsi, qword[rbp - 144]
-        mov qword[rbp - 224], rdx
+        mov qword[rbp - 232], rdx
         call mov_contains
-        mov rcx, qword[rbp - 136]
+        mov rcx, qword[rbp - 120]
         shr rcx, 32
         setne cl
         test eax, eax
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         and r13b, cl
-        jne fplay_LBB42_21
-        cmp dword[rbp - 76], 0
-        jne fplay_LBB42_221
+        jne fplay_LBB42_207
+        cmp dword[rbp - 56], 0
+        jne fplay_LBB42_188
         mov edi, r12d
-        lea rsi, [rbp - 560]
-        mov edx, dword[rbp - 236]
+        lea rsi, [rbp - 416]
+        mov edx, dword[rbp - 196]
         call mov_table_at
         test rax, rax
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         mov r13, rax
         mov rdi, rax
         call be32
-        mov dword[rbp - 76], eax
+        mov dword[rbp - 56], eax
         add r13, 4
         mov rdi, r13
         call be32
-        mov dword[rbp - 264], eax
-        cmp dword[rbp - 76], 0
-        je fplay_LBB42_21
-        cmp dword[rbp - 264], 0
-        je fplay_LBB42_21
-        mov eax, dword[rbp - 160]
-        cmp dword[rbp - 76], eax
-        ja fplay_LBB42_21
-        inc dword[rbp - 236]
-fplay_LBB42_221:
-        mov ecx, dword[rbp - 52]
-        mov eax, dword[rbp - 264]
+        mov dword[rbp - 224], eax
+        cmp dword[rbp - 56], 0
+        je fplay_LBB42_207
+        cmp dword[rbp - 224], 0
+        je fplay_LBB42_207
+        mov eax, dword[rbp - 200]
+        cmp dword[rbp - 56], eax
+        ja fplay_LBB42_207
+        inc dword[rbp - 196]
+fplay_LBB42_188:
+        mov ecx, dword[rbp - 44]
+        mov eax, dword[rbp - 224]
         cmp byte[rbp - 92], 0
-        je fplay_LBB42_222
+        je fplay_LBB42_190
         shl rcx, 4
-        mov rdx, qword[rbp - 568]
+        mov rdx, qword[rbp - 544]
         mov rsi, qword[rbp - 144]
         mov qword[rdx + rcx], rsi
-        mov rsi, qword[rbp - 88]
-        mov dword[rdx + rcx + 8], esi
-        mov rsi, qword[rbp - 136]
+        mov dword[rdx + rcx + 8], r14d
+        mov rsi, qword[rbp - 120]
         mov dword[rdx + rcx + 12], esi
-        jmp fplay_LBB42_237
-fplay_LBB42_222:
-        cmp qword[rbp - 360], rax
-        je fplay_LBB42_225
-        cmp dword[rbp - 160], 1
-        jne fplay_LBB42_21
-        cmp qword[rbp - 360], rax
-        jb fplay_LBB42_21
-fplay_LBB42_225:
+        jmp fplay_LBB42_194
+fplay_LBB42_190:
+        cmp qword[rbp - 296], rax
+        je fplay_LBB42_193
+        cmp dword[rbp - 200], 1
+        jne fplay_LBB42_207
+        cmp qword[rbp - 296], rax
+        jb fplay_LBB42_207
+fplay_LBB42_193:
         imul rdx, rcx, 24
-        imul rcx, qword[rbp - 272]
-        mov rsi, qword[rbp - 488]
+        imul rcx, qword[rbp - 240]
+        mov rsi, qword[rbp - 440]
         mov rdi, qword[rbp - 144]
         mov qword[rsi + rdx], rdi
         mov qword[rsi + rdx + 8], rcx
-        mov rcx, qword[rbp - 88]
-        mov dword[rsi + rdx + 16], ecx
+        mov dword[rsi + rdx + 16], r14d
         and dword[rsi + rdx + 20], 0
-fplay_LBB42_237:
-        inc dword[rbp - 52]
-        mov rcx, qword[rbp - 224]
+fplay_LBB42_194:
+        inc dword[rbp - 44]
+        mov rcx, qword[rbp - 232]
         add qword[rbp - 144], rcx
-        add qword[rbp - 136], rax
-        dec dword[rbp - 76]
-        dec dword[rbp - 160]
-        jmp fplay_LBB42_207
-fplay_LBB42_226:
-        mov r13d, dword[rbp - 148]
-        imul r13, qword[rbp - 616]
-        cmp dword[rbp - 352], 0
-        je fplay_LBB42_227
-fplay_LBB42_231:
+        add qword[rbp - 120], rax
+        dec dword[rbp - 56]
+        dec dword[rbp - 200]
+        jmp fplay_LBB42_176
+fplay_LBB42_195:
+        mov r14d, dword[rbp - 128]
+        mov rax, qword[rbp - 424]
+        imul r14, rax
+        test eax, eax
+        je fplay_LBB42_201
+fplay_LBB42_196:
         mov rcx, -4294967296
-        lea rax, [rcx + r13]
+        lea rax, [r14 + rcx]
         inc rcx
         cmp rax, rcx
-        jb fplay_LBB42_238
-        mov eax, r13d
+        jb fplay_LBB42_218
+        mov eax, r14d
         xor edx, edx
-        div dword[rbp - 156]
-        mov dword[rbp - 88], eax
+        div dword[rbp - 124]
         test edx, edx
-        jne fplay_LBB42_238
-        mov rdi, qword[rbp - 288]
+        jne fplay_LBB42_218
+        mov r13d, eax
+        mov rdi, r15
         mov rsi, qword[rbp - 144]
-        mov rdx, r13
+        mov rdx, r14
         call mov_contains
         test eax, eax
-        je fplay_LBB42_238
-        mov esi, dword[rbp - 152]
+        je fplay_LBB42_218
+        mov esi, dword[rbp - 136]
         mov eax, esi
         imul rax, rax, 24
-        mov rcx, qword[rbp - 488]
+        mov rcx, qword[rbp - 440]
         mov rdx, qword[rbp - 144]
         mov qword[rcx + rax], rdx
-        mov rdx, qword[rbp - 280]
+        mov rdx, qword[rbp - 248]
         mov qword[rcx + rax + 8], rdx
-        mov dword[rcx + rax + 16], r13d
+        mov dword[rcx + rax + 16], r14d
         and dword[rcx + rax + 20], 0
         inc esi
-        mov dword[rbp - 152], esi
-        mov eax, dword[rbp - 88]
+        mov dword[rbp - 136], esi
+        mov eax, r13d
         add rdx, rax
-        mov qword[rbp - 280], rdx
-        mov eax, dword[rbp - 148]
-        add dword[rbp - 52], eax
-fplay_LBB42_235:
-        mov rax, qword[rbp - 216]
+        mov qword[rbp - 248], rdx
+        mov eax, dword[rbp - 128]
+        add dword[rbp - 44], eax
+fplay_LBB42_200:
+        mov rax, qword[rbp - 160]
         inc eax
-        mov qword[rbp - 216], rax
-        mov eax, dword[rbp - 1896]
-        mov dword[rbp - 224], eax
-        jmp fplay_LBB42_190
-fplay_LBB42_227:
-        mov eax, dword[rbp - 148]
-        mov dword[rbp - 160], eax
-        mov eax, dword[rbp - 52]
-        mov dword[rbp - 88], eax
-fplay_LBB42_228:
-        sub dword[rbp - 160], 1
-        jb fplay_LBB42_231
+        mov qword[rbp - 160], rax
+        mov eax, dword[rbp - 1880]
+        mov dword[rbp - 132], eax
+        jmp fplay_LBB42_159
+fplay_LBB42_201:
+        mov r13d, dword[rbp - 128]
+        mov eax, dword[rbp - 44]
+        mov dword[rbp - 232], eax
+fplay_LBB42_202:
+        sub r13d, 1
+        jb fplay_LBB42_196
         mov edi, r12d
-        lea rsi, [rbp - 432]
-        mov edx, dword[rbp - 88]
-        call mov_table_at
-        test rax, rax
-        je fplay_LBB42_21
-        mov rdi, rax
-        call be32
-        mov eax, eax
-        add r13, rax
-        inc dword[rbp - 88]
-        jmp fplay_LBB42_228
-fplay_LBB42_126:
+        lea rsi, [rbp - 712]
+        mov edx, dword[rbp - 232]
+        lea rcx, [rbp - 512]
+        call mov_sample_size
+        test eax, eax
+        je fplay_LBB42_207
+        mov eax, dword[rbp - 512]
+        add r14, rax
+        inc dword[rbp - 232]
+        jmp fplay_LBB42_202
+fplay_LBB42_205:
+        cmp dword[rbp - 80], 131072
+        ja fplay_LBB42_207
+        mov rax, qword[rbp - 192]
+        imul rax, qword[rbp - 240]
+        xor edx, edx
+        div qword[rbp - 304]
+        mov qword[rbp - 296], rax
+        test rdx, rdx
+        je fplay_LBB42_150
+fplay_LBB42_207:
+        mov r13, qword[rbp - 88]
+fplay_LBB42_208:
+        lea r14, [rbp - 280]
+fplay_LBB42_209:
+        mov rsi, qword[rbp - 272]
+        jmp fplay_LBB42_1
+fplay_LBB42_210:
+        cmp eax, 544694642
+        jne fplay_LBB42_215
+        cmp dword[rbp - 68], 8
+        jne fplay_LBB42_215
+        push 1
+        pop rax
+        mov dword[rbp - 96], eax
+fplay_LBB42_213:
+        mov rax, qword[rbp - 256]
+        mov dword[rbp - 124], eax
+        push 8
+fplay_LBB42_214:
+        pop rax
+        mov dword[rbp - 68], eax
+        jmp fplay_LBB42_135
+fplay_LBB42_215:
         cmp eax, 1953984371
         setne cl
         cmp eax, 1936684916
         setne dl
         test cl, dl
-        lea rsi, [rbp - 344]
-        jne fplay_LBB42_22
-        cmp dword[rbp - 124], 16
-        jne fplay_LBB42_22
+        mov r13, qword[rbp - 88]
+        jne fplay_LBB42_209
+        cmp dword[rbp - 68], 16
+        jne fplay_LBB42_209
         xor ecx, ecx
         cmp eax, 1936684916
         sete cl
-        mov dword[rbp - 384], ecx
-        mov rax, qword[rbp - 376]
+        mov dword[rbp - 320], ecx
+        mov rax, qword[rbp - 256]
         add eax, eax
-        mov dword[rbp - 156], eax
+        mov dword[rbp - 124], eax
         push 1
         pop rax
-        mov dword[rbp - 116], eax
+        mov dword[rbp - 96], eax
         push 16
-        pop rax
-        mov dword[rbp - 124], eax
-        jmp fplay_LBB42_154
-fplay_LBB42_176:
-        cmp dword[rbp - 72], 131072
-        ja fplay_LBB42_21
-        mov rax, qword[rbp - 192]
-        imul rax, qword[rbp - 272]
-        xor edx, edx
-        div qword[rbp - 184]
-        mov qword[rbp - 360], rax
-        test rdx, rdx
-        je fplay_LBB42_178
-fplay_LBB42_21:
-        lea r13, [rbp - 320]
-fplay_LBB42_22:
-        mov rsi, qword[rbp - 312]
-        jmp fplay_LBB42_1
-fplay_LBB42_238:
-        mov eax, dword[rbp - 224]
-        cmp dword[rbp - 216], eax
-        jbe fplay_LBB42_21
-        mov eax, dword[rbp - 52]
-        cmp dword[rbp - 72], eax
-        jne fplay_LBB42_21
-        cmp byte[rbp - 57], 0
-        je fplay_LBB42_243
-        cmp dword[rbp - 76], 0
-        jne fplay_LBB42_21
-        mov eax, dword[rbp - 236]
-        cmp eax, dword[rbp - 552]
-        jne fplay_LBB42_21
-fplay_LBB42_243:
-        cmp byte[rbp - 92], 0
-        je fplay_LBB42_263
+        jmp fplay_LBB42_214
+fplay_LBB42_218:
+        mov eax, dword[rbp - 132]
+        cmp dword[rbp - 160], eax
+        jbe fplay_LBB42_207
+        mov eax, dword[rbp - 44]
+        cmp dword[rbp - 80], eax
+        jne fplay_LBB42_207
+        cmp byte[rbp - 61], 0
+        je fplay_LBB42_223
         cmp dword[rbp - 56], 0
-        je fplay_LBB42_259
-        cmp dword[rbp - 44], 7
-        jne fplay_LBB42_246
+        jne fplay_LBB42_207
+        mov eax, dword[rbp - 196]
+        cmp eax, dword[rbp - 408]
+        jne fplay_LBB42_207
+fplay_LBB42_223:
+        cmp byte[rbp - 92], 0
+        je fplay_LBB42_236
+        cmp dword[rbp - 60], 0
+        je fplay_LBB42_238
+        cmp dword[rbp - 52], 7
+        jne fplay_LBB42_267
         mov edi, r12d
-        lea rsi, [rbp - 344]
+        lea rsi, [rbp - 536]
         mov edx, 1936946291
-        mov rcx, rbx
+        lea rcx, [rbp - 640]
         call mov_child
         test eax, eax
-        je fplay_LBB42_248
+        je fplay_LBB42_268
         mov edi, r12d
-        mov rsi, rbx
-        mov rdx, r14
+        lea rsi, [rbp - 640]
+        mov rdx, rbx
         push 4
         pop rcx
         xor r8d, r8d
         call mov_table_init
         test eax, eax
-        je fplay_LBB42_21
-        mov r13d, dword[rbp - 1896]
-        cmp r13d, dword[rbp - 72]
-        ja fplay_LBB42_21
-        mov rax, qword[rbp - 72]
+        je fplay_LBB42_207
+        mov r13d, dword[rbp - 1880]
+        cmp r13d, dword[rbp - 80]
+        ja fplay_LBB42_207
+        mov rax, qword[rbp - 80]
         lea edx, [rax + 7]
         shr edx, 3
-        mov dword[rbp - 120], 0
+        mov dword[rbp - 52], 0
         lea rdi, [avc_sync]
         xor esi, esi
         call memset
-        mov dword[rbp - 44], 0
-fplay_LBB42_253:
-        cmp dword[rbp - 44], r13d
-        jae fplay_LBB42_249
+        xor r14d, r14d
+fplay_LBB42_230:
+        cmp r14d, r13d
+        jae fplay_LBB42_269
         mov edi, r12d
-        mov rsi, r14
-        mov edx, dword[rbp - 44]
+        mov rsi, rbx
+        mov edx, r14d
         call mov_table_at
         test rax, rax
-        je fplay_LBB42_21
+        je fplay_LBB42_207
         mov rdi, rax
         call be32
-        cmp eax, dword[rbp - 120]
-        jbe fplay_LBB42_21
-        cmp eax, dword[rbp - 72]
-        ja fplay_LBB42_21
-        cmp dword[rbp - 44], 0
+        cmp eax, dword[rbp - 52]
+        jbe fplay_LBB42_207
+        cmp eax, dword[rbp - 80]
+        ja fplay_LBB42_207
+        test r14d, r14d
         sete cl
         cmp eax, 1
         setne dl
         test cl, dl
-        jne fplay_LBB42_21
+        jne fplay_LBB42_207
         mov edx, eax
         dec edx
         mov ecx, edx
@@ -8624,71 +8668,69 @@ fplay_LBB42_253:
         shr edx, 3
         lea rcx, [avc_sync]
         or byte[rdx + rcx], sil
-        inc dword[rbp - 44]
-        mov r13d, dword[rbp - 1896]
-        mov dword[rbp - 120], eax
-        jmp fplay_LBB42_253
-fplay_LBB42_263:
-        mov rax, qword[rbp - 72]
+        inc r14d
+        mov r13d, dword[rbp - 1880]
+        mov dword[rbp - 52], eax
+        jmp fplay_LBB42_230
+fplay_LBB42_236:
+        mov rax, qword[rbp - 80]
         lea ecx, [rax - 1]
-        imul rcx, qword[rbp - 272]
-        mov edx, dword[rbp - 264]
-        mov rax, qword[rbp - 184]
+        imul rcx, qword[rbp - 240]
+        mov edx, dword[rbp - 224]
+        mov rax, qword[rbp - 304]
         imul rax, rdx
         xor edx, edx
         div qword[rbp - 192]
         add rax, rcx
-        mov qword[rbp - 280], rax
-        mov rax, qword[rbp - 288]
-        cmp qword[rax + 792], 0
-        lea r13, [rbp - 320]
-        je fplay_LBB42_264
-fplay_LBB42_261:
+        mov qword[rbp - 248], rax
+        cmp qword[r15 + 792], 0
+        mov r13, qword[rbp - 88]
+        lea r14, [rbp - 280]
+        je fplay_LBB42_270
+fplay_LBB42_237:
         mov rax, qword[rbp - 192]
-        mul qword[rbp - 280]
-        jno fplay_LBB42_262
-        jmp fplay_LBB42_22
-fplay_LBB42_259:
-        mov rax, qword[rbp - 288]
-        cmp qword[rax + 792], 0
-        je fplay_LBB42_265
-        mov eax, dword[rbp - 152]
-        mov qword[rbp - 72], rax
-        cmp dword[rbp - 116], 85
-        lea r13, [rbp - 320]
-        je fplay_LBB42_22
-        jmp fplay_LBB42_261
-fplay_LBB42_88:
-        mov r13d, dword[rbp - 136]
-        add r13d, dword[rbp - 360]
-        add r13d, dword[rbp - 224]
-        mov eax, dword[rbp - 52]
-        mov qword[rbp - 176], rax
-fplay_LBB42_89:
-        sub r13d, 1
-        jb fplay_LBB42_97
+        mul qword[rbp - 248]
+        jo fplay_LBB42_209
+        jmp fplay_LBB42_275
+fplay_LBB42_238:
+        cmp qword[r15 + 792], 0
+        je fplay_LBB42_271
+        mov eax, dword[rbp - 136]
+        mov qword[rbp - 80], rax
+        cmp dword[rbp - 96], 85
+        mov r13, qword[rbp - 88]
+        lea r14, [rbp - 280]
+        je fplay_LBB42_209
+        jmp fplay_LBB42_237
+fplay_LBB42_240:
+        mov r14d, dword[rbp - 424]
+        add r14d, dword[rbp - 296]
+        add r14d, dword[rbp - 232]
+        mov eax, dword[rbp - 120]
+        mov r13d, eax
+fplay_LBB42_241:
+        sub r14d, 1
+        jb fplay_LBB42_245
         lea rdi, [rbp - 112]
         push 1
         pop rsi
         call aac_bits_read
         cmp eax, 1
-        ja fplay_LBB42_102
+        ja fplay_LBB42_250
         mov ecx, dword[rbp - 104]
         mov edx, dword[rbp - 100]
         sub edx, ecx
         cmp edx, 4
-        jb fplay_LBB42_102
+        jb fplay_LBB42_250
         add ecx, 4
         mov dword[rbp - 104], ecx
-        mov rcx, qword[rbp - 176]
-        add ecx, eax
-        inc ecx
-        mov qword[rbp - 176], rcx
-        jmp fplay_LBB42_89
-fplay_LBB42_97:
-        mov rcx, qword[rbp - 264]
-        add ecx, dword[rbp - 52]
-        mov rax, qword[rbp - 352]
+        add r13d, eax
+        inc r13d
+        jmp fplay_LBB42_241
+fplay_LBB42_245:
+        mov rcx, qword[rbp - 160]
+        add ecx, dword[rbp - 120]
+        mov rax, qword[rbp - 224]
         lea eax, [rax + 4*rax]
         lea edx, [rax + 4*rcx]
         mov eax, dword[rbp - 104]
@@ -8696,7 +8738,7 @@ fplay_LBB42_97:
         mov esi, ecx
         sub esi, eax
         cmp edx, esi
-        ja fplay_LBB42_102
+        ja fplay_LBB42_250
         add eax, edx
         mov dword[rbp - 104], eax
         mov edx, eax
@@ -8704,7 +8746,7 @@ fplay_LBB42_97:
         and edx, 7
         sub ecx, eax
         cmp edx, ecx
-        ja fplay_LBB42_102
+        ja fplay_LBB42_250
         add edx, eax
         mov dword[rbp - 104], edx
         lea rdi, [rbp - 112]
@@ -8712,132 +8754,131 @@ fplay_LBB42_97:
         pop rsi
         call aac_bits_read
         cmp eax, 255
-        ja fplay_LBB42_102
+        ja fplay_LBB42_250
         shl eax, 3
         mov ecx, dword[rbp - 104]
         mov edx, dword[rbp - 100]
         sub edx, ecx
         cmp eax, edx
-        ja fplay_LBB42_102
+        ja fplay_LBB42_250
         add ecx, eax
         mov dword[rbp - 104], ecx
-        mov rax, qword[rbp - 176]
-        mov qword[rbp - 184], rax
-fplay_LBB42_102:
-        cmp dword[rbp - 272], 7
+        mov eax, r13d
+        mov qword[rbp - 192], rax
+fplay_LBB42_250:
+        cmp dword[rbp - 240], 7
         push 8
         pop rax
-        mov rcx, qword[rbp - 184]
+        mov rcx, qword[rbp - 192]
         cmove ecx, eax
         lea eax, [rcx - 9]
         cmp eax, -8
-        jb fplay_LBB42_117
-        mov r13, rcx
-        cmp dword[rbp - 88], 5
-        je fplay_LBB42_114
-        cmp dword[rbp - 88], 29
-        je fplay_LBB42_114
+        jb fplay_LBB42_121
+        mov r14, rcx
+        cmp dword[rbp - 92], 5
+        je fplay_LBB42_262
+        cmp dword[rbp - 92], 29
+        je fplay_LBB42_262
         mov eax, dword[rbp - 100]
         sub eax, dword[rbp - 104]
         cmp eax, 11
-        jb fplay_LBB42_114
+        jb fplay_LBB42_262
         lea rdi, [rbp - 112]
         push 11
         pop rsi
         call aac_bits_read
         cmp eax, 695
-        jne fplay_LBB42_114
+        jne fplay_LBB42_262
         lea rdi, [rbp - 112]
         push 5
         pop rsi
         call aac_bits_read
-        mov dword[rbp - 88], eax
+        mov r13d, eax
         cmp eax, 29
-        je fplay_LBB42_109
-        cmp dword[rbp - 88], 5
-        jne fplay_LBB42_117
-fplay_LBB42_109:
+        je fplay_LBB42_257
+        cmp r13d, 5
+        jne fplay_LBB42_121
+fplay_LBB42_257:
         lea rdi, [rbp - 112]
         push 1
         pop rsi
         call aac_bits_read
         test eax, eax
-        je fplay_LBB42_114
+        je fplay_LBB42_262
         cmp eax, 1
-        jne fplay_LBB42_117
+        jne fplay_LBB42_121
         lea rdi, [rbp - 112]
         call aac_frequency
         mov dword[rbp - 144], eax
-        cmp dword[rbp - 88], 29
-        sete byte[rbp - 192]
+        cmp r13d, 29
+        sete byte[rbp - 56]
         mov eax, dword[rbp - 100]
         sub eax, dword[rbp - 104]
         cmp eax, 12
-        jb fplay_LBB42_114
+        jb fplay_LBB42_262
         lea rdi, [rbp - 112]
         push 11
         pop rsi
         call aac_bits_read
         cmp eax, 1352
-        jne fplay_LBB42_114
+        jne fplay_LBB42_262
         lea rdi, [rbp - 112]
         push 1
         pop rsi
         call aac_bits_read
         test eax, eax
-        setne byte[rbp - 192]
-fplay_LBB42_114:
-        mov eax, dword[rbp - 92]
+        setne byte[rbp - 56]
+fplay_LBB42_262:
+        mov eax, dword[rbp - 44]
         mov edx, dword[rbp - 144]
         cmp edx, eax
         setne cl
         add eax, eax
         cmp edx, eax
         setne dl
-        cmp r13d, 1
+        cmp r14d, 1
         setne al
         test cl, dl
-        jne fplay_LBB42_117
-        and al, byte[rbp - 192]
-        jne fplay_LBB42_117
+        jne fplay_LBB42_121
+        and al, byte[rbp - 56]
+        jne fplay_LBB42_121
         xor ecx, ecx
-        mov al, byte[rbp - 76]
+        mov al, byte[rbp - 304]
         mov cl, al
         shl ecx, 6
         add ecx, 960
-        mov qword[rbp - 184], r13
+        mov r13, r14
         cmp r13d, 2
         setae al
-        or al, byte[rbp - 192]
+        or al, byte[rbp - 56]
         movzx eax, al
         inc eax
-        mov qword[rbp - 376], rax
-        mov r13d, dword[rbp - 144]
-        mov eax, r13d
+        mov qword[rbp - 256], rax
+        mov r14d, dword[rbp - 144]
+        mov eax, r14d
         xor edx, edx
-        div dword[rbp - 92]
+        div dword[rbp - 44]
         imul eax, ecx
-        mov dword[rbp - 244], eax
-        mov rdx, qword[rbp - 72]
+        mov dword[rbp - 208], eax
+        mov rdx, qword[rbp - 80]
         mov dword[aac_config_size], edx
         lea rdi, [aac_config]
-        mov rsi, qword[rbp - 368]
+        mov rsi, qword[rbp - 312]
         call memcpy
-        mov dword[rbp - 116], 256
+        mov dword[rbp - 96], 256
         push 16
         pop rax
-        mov dword[rbp - 124], eax
-        mov dword[rbp - 164], r13d
-        mov rax, qword[rbp - 184]
-        mov dword[rbp - 380], eax
+        mov dword[rbp - 68], eax
+        mov dword[rbp - 148], r14d
+        mov dword[rbp - 316], r13d
         push 1
         pop rax
         mov dword[rbp - 48], eax
-        jmp fplay_LBB42_117
-fplay_LBB42_2:
+        jmp fplay_LBB42_121
+fplay_LBB42_265:
         xor eax, eax
-fplay_LBB42_269:
-        add rsp, 1864
+fplay_LBB42_266:
+        add rsp, 1848
         pop rbx
         pop r12
         pop r13
@@ -8845,119 +8886,119 @@ fplay_LBB42_269:
         pop r15
         pop rbp
         ret
-fplay_LBB42_246:
-        mov rax, qword[rbp - 136]
-        mov qword[rbp - 480], rax
-        mov rax, qword[rbp - 72]
-        mov dword[rbp - 240], eax
-        jmp fplay_LBB42_266
-fplay_LBB42_248:
-        mov rax, qword[rbp - 72]
+fplay_LBB42_267:
+        mov rax, qword[rbp - 120]
+        mov qword[rbp - 432], rax
+        mov rax, qword[rbp - 80]
+        mov dword[rbp - 204], eax
+        jmp fplay_LBB42_272
+fplay_LBB42_268:
+        mov rax, qword[rbp - 80]
         lea edx, [rax + 7]
         shr edx, 3
         lea rdi, [avc_sync]
         mov esi, 255
         call memset
-fplay_LBB42_249:
+fplay_LBB42_269:
         push 7
         pop rax
-        mov dword[rbp - 44], eax
-        mov eax, dword[rbp - 204]
-        mov dword[rbp - 120], eax
-        mov rax, qword[rbp - 136]
-        jmp fplay_LBB42_268
-fplay_LBB42_264:
-        mov rax, qword[rbp - 72]
-        mov dword[rbp - 152], eax
-fplay_LBB42_265:
-        mov qword[rbp - 136], 0
-fplay_LBB42_266:
-        mov rax, qword[rbp - 136]
-        cmp dword[rbp - 56], 0
-        mov ecx, dword[rbp - 120]
-        cmovne ecx, dword[rbp - 204]
-        mov dword[rbp - 120], ecx
-fplay_LBB42_267:
-        mov rcx, qword[rbp - 480]
-        mov qword[rbp - 136], rcx
-        mov ecx, dword[rbp - 240]
-        mov qword[rbp - 72], rcx
-fplay_LBB42_268:
-        mov ecx, dword[rbp - 524]
+        mov dword[rbp - 52], eax
+        mov eax, dword[rbp - 172]
+        mov dword[rbp - 176], eax
+        mov rax, qword[rbp - 120]
+        jmp fplay_LBB42_274
+fplay_LBB42_270:
+        mov rax, qword[rbp - 80]
+        mov dword[rbp - 136], eax
+fplay_LBB42_271:
+        mov qword[rbp - 120], 0
+fplay_LBB42_272:
+        mov rax, qword[rbp - 120]
+        cmp dword[rbp - 60], 0
+        mov ecx, dword[rbp - 176]
+        cmovne ecx, dword[rbp - 172]
+        mov dword[rbp - 176], ecx
+fplay_LBB42_273:
+        mov rcx, qword[rbp - 432]
+        mov qword[rbp - 120], rcx
+        mov ecx, dword[rbp - 204]
+        mov qword[rbp - 80], rcx
+fplay_LBB42_274:
+        mov ecx, dword[rbp - 472]
         mov dword[movie], ecx
-        mov ecx, dword[rbp - 120]
+        mov ecx, dword[rbp - 176]
         mov dword[movie+4], ecx
-        mov ecx, dword[rbp - 520]
+        mov ecx, dword[rbp - 468]
         mov dword[movie+8], ecx
-        mov rcx, qword[rbp - 448]
+        mov rcx, qword[rbp - 352]
         mov dword[movie+12], ecx
-        mov rcx, qword[rbp - 496]
+        mov rcx, qword[rbp - 448]
         mov dword[movie+16], ecx
-        mov ecx, dword[rbp - 208]
+        mov ecx, dword[rbp - 180]
         mov dword[movie+20], ecx
-        mov ecx, dword[rbp - 388]
+        mov ecx, dword[rbp - 324]
         mov dword[movie+24], ecx
-        mov ecx, dword[rbp - 44]
+        mov ecx, dword[rbp - 52]
         mov dword[movie+28], ecx
-        mov ecx, dword[rbp - 252]
+        mov ecx, dword[rbp - 216]
         mov dword[movie+32], ecx
-        mov ecx, dword[rbp - 168]
-        mov dword[movie+36], ecx
-        mov ecx, dword[rbp - 248]
-        mov dword[movie+40], ecx
-        mov rcx, qword[rbp - 72]
-        mov dword[movie+44], ecx
-        mov rcx, qword[rbp - 136]
-        mov qword[movie+48], rcx
-        mov rcx, qword[rbp - 568]
-        mov qword[movie+56], rcx
-        mov ecx, dword[rbp - 516]
-        mov dword[movie+64], ecx
-        mov ecx, dword[rbp - 164]
-        mov dword[movie+68], ecx
-        mov rcx, qword[rbp - 376]
-        mov dword[movie+72], ecx
-        mov ecx, dword[rbp - 124]
-        mov dword[movie+76], ecx
-        mov ecx, dword[rbp - 156]
-        mov dword[movie+80], ecx
         mov ecx, dword[rbp - 152]
+        mov dword[movie+36], ecx
+        mov ecx, dword[rbp - 212]
+        mov dword[movie+40], ecx
+        mov rcx, qword[rbp - 80]
+        mov dword[movie+44], ecx
+        mov rcx, qword[rbp - 120]
+        mov qword[movie+48], rcx
+        mov rcx, qword[rbp - 544]
+        mov qword[movie+56], rcx
+        mov ecx, dword[rbp - 464]
+        mov dword[movie+64], ecx
+        mov ecx, dword[rbp - 148]
+        mov dword[movie+68], ecx
+        mov rcx, qword[rbp - 256]
+        mov dword[movie+72], ecx
+        mov ecx, dword[rbp - 68]
+        mov dword[movie+76], ecx
+        mov ecx, dword[rbp - 124]
+        mov dword[movie+80], ecx
+        mov ecx, dword[rbp - 136]
         mov dword[movie+84], ecx
-        mov ecx, dword[rbp - 116]
+        mov ecx, dword[rbp - 96]
         mov dword[movie+88], ecx
-        mov ecx, dword[rbp - 384]
+        mov ecx, dword[rbp - 320]
         mov dword[movie+92], ecx
-        mov ecx, dword[rbp - 244]
+        mov ecx, dword[rbp - 208]
         mov dword[movie+96], ecx
-        mov ecx, dword[rbp - 380]
+        mov ecx, dword[rbp - 316]
         mov dword[movie+100], ecx
-        mov rcx, qword[rbp - 280]
+        mov rcx, qword[rbp - 248]
         mov qword[movie+104], rcx
         movaps xmm0, dqword[rbp - 784]
         movups dqword[movie+112], xmm0
-        mov rcx, qword[rbp - 488]
+        mov rcx, qword[rbp - 440]
         mov qword[movie+128], rcx
-        mov rcx, qword[rbp - 624]
-        mov rdx, qword[rbp - 440]
+        mov rcx, qword[rbp - 88]
+        mov rdx, qword[rbp - 344]
         mov qword[rcx], rdx
-        mov rdx, qword[rbp - 232]
+        mov rdx, qword[rbp - 336]
         mov qword[rcx + 8], rdx
         mov qword[rcx + 16], rax
         mov eax, dword[rbp - 48]
         mov dword[rcx + 24], eax
-        mov eax, dword[rbp - 204]
+        mov eax, dword[rbp - 172]
         mov dword[rcx + 28], eax
         push 1
         pop rax
-        jmp fplay_LBB42_269
-fplay_LBB42_262:
+        jmp fplay_LBB42_266
+fplay_LBB42_275:
         mov rax, qword[rbp - 192]
-        imul rax, qword[rbp - 280]
+        imul rax, qword[rbp - 248]
         xor edx, edx
-        div qword[rbp - 184]
-        mov rcx, qword[rbp - 72]
-        mov dword[rbp - 152], ecx
-        jmp fplay_LBB42_267
+        div qword[rbp - 304]
+        mov rcx, qword[rbp - 80]
+        mov dword[rbp - 136], ecx
+        jmp fplay_LBB42_273
 mov_apply_edit:
         test edx, edx
         je fplay_LBB43_8
@@ -9277,17 +9318,79 @@ fplay_LBB51_9:
         pop r14
         pop rbp
         ret
+mov_sample_size:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        mov rbx, rcx
+        mov eax, dword[rsi + 36]
+        test eax, eax
+        je fplay_LBB52_1
+fplay_LBB52_10:
+        mov dword[rbx], eax
+        push 1
+        pop rax
+fplay_LBB52_11:
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
+fplay_LBB52_1:
+        mov r14d, edx
+        mov r15d, dword[rsi + 40]
+        cmp r15d, 4
+        sete cl
+        shr edx, cl
+        call mov_table_at
+        test rax, rax
+        je fplay_LBB52_2
+        cmp r15d, 16
+        je fplay_LBB52_8
+        cmp r15d, 8
+        je fplay_LBB52_7
+        cmp r15d, 4
+        jne fplay_LBB52_9
+        mov al, byte[rax]
+        mov ecx, eax
+        and cl, 15
+        shr al, 4
+        test r14b, 1
+        movzx eax, al
+        movzx ecx, cl
+        cmove ecx, eax
+        movzx eax, cl
+        jmp fplay_LBB52_10
+fplay_LBB52_2:
+        xor eax, eax
+        jmp fplay_LBB52_11
+fplay_LBB52_7:
+        movzx eax, byte[rax]
+        jmp fplay_LBB52_10
+fplay_LBB52_8:
+        movzx eax, word[rax]
+        rol ax, 8
+        movzx eax, ax
+        jmp fplay_LBB52_10
+fplay_LBB52_9:
+        mov rdi, rax
+        call be32
+        jmp fplay_LBB52_10
 mov_contains:
         push rbp
         mov rbp, rsp
         mov ecx, dword[rdi + 800]
         add rdi, 32
         xor r8d, r8d
-fplay_LBB52_1:
+fplay_LBB53_1:
         cmp rcx, r8
-        je fplay_LBB52_5
+        je fplay_LBB53_5
         cmp rsi, qword[rdi - 8]
-        jb fplay_LBB52_4
+        jb fplay_LBB53_4
         mov rax, qword[rdi]
         sub rax, rsi
         setb r9b
@@ -9295,12 +9398,12 @@ fplay_LBB52_1:
         seta al
         or al, r9b
         cmp al, 1
-        jne fplay_LBB52_5
-fplay_LBB52_4:
+        jne fplay_LBB53_5
+fplay_LBB53_4:
         inc r8
         add rdi, 24
-        jmp fplay_LBB52_1
-fplay_LBB52_5:
+        jmp fplay_LBB53_1
+fplay_LBB53_5:
         xor eax, eax
         cmp r8, rcx
         setb al
@@ -9313,19 +9416,19 @@ mp3_view:
         push rax
         mov rcx, qword[movie+104]
         sub rcx, rdi
-        jb fplay_LBB53_7
+        jb fplay_LBB54_7
         mov esi, esi
         cmp rcx, rsi
-        jb fplay_LBB53_7
+        jb fplay_LBB54_7
         mov rax, rdi
         mov rdx, rdi
         sub rdx, qword[mp3_cached_at]
-        jb fplay_LBB53_5
+        jb fplay_LBB54_5
         add rsi, rdx
         mov edi, dword[mp3_cached_bytes]
         cmp rsi, rdi
-        jbe fplay_LBB53_4
-fplay_LBB53_5:
+        jbe fplay_LBB54_4
+fplay_LBB54_5:
         mov edx, 16384
         cmp rcx, rdx
         cmovb rdx, rcx
@@ -9337,20 +9440,20 @@ fplay_LBB53_5:
         mov rcx, rbx
         call read_audio_units
         test eax, eax
-        jne fplay_LBB53_8
+        jne fplay_LBB54_8
         and dword[mp3_cached_bytes], 0
-fplay_LBB53_7:
+fplay_LBB54_7:
         xor ebx, ebx
-fplay_LBB53_8:
+fplay_LBB54_8:
         mov rax, rbx
         add rsp, 8
         pop rbx
         pop rbp
         ret
-fplay_LBB53_4:
+fplay_LBB54_4:
         lea rbx, [mp3_cache]
         add rbx, rdx
-        jmp fplay_LBB53_8
+        jmp fplay_LBB54_8
 read_audio_units:
         push rbp
         mov rbp, rsp
@@ -9370,39 +9473,39 @@ read_audio_units:
         cmp rax, rdx
         setb al
         or al, cl
-        je fplay_LBB54_2
-fplay_LBB54_1:
+        je fplay_LBB55_2
+fplay_LBB55_1:
         mov dword[rbp - 44], 0
-        jmp fplay_LBB54_13
-fplay_LBB54_2:
+        jmp fplay_LBB55_13
+fplay_LBB55_2:
         mov r10, rsi
         mov eax, dword[movie+84]
         xor edx, edx
         mov rcx, qword[movie+128]
-fplay_LBB54_3:
+fplay_LBB55_3:
         lea esi, [rdx + 1]
         cmp esi, eax
-        jae fplay_LBB54_4
+        jae fplay_LBB55_4
         lea esi, [rdx + rax]
         shr esi, 1
         imul rdi, rsi, 24
         cmp qword[rcx + rdi + 8], r10
-        jbe fplay_LBB54_11
+        jbe fplay_LBB55_11
         mov eax, esi
         mov esi, edx
-fplay_LBB54_11:
+fplay_LBB55_11:
         mov edx, esi
-        jmp fplay_LBB54_3
-fplay_LBB54_4:
+        jmp fplay_LBB55_3
+fplay_LBB55_4:
         mov edx, edx
         imul rbx, rdx, 24
         add rbx, 16
-fplay_LBB54_5:
+fplay_LBB55_5:
         test r15d, r15d
-        je fplay_LBB54_12
+        je fplay_LBB55_12
         mov eax, dword[movie+84]
         cmp rdx, rax
-        jae fplay_LBB54_12
+        jae fplay_LBB55_12
         mov rcx, qword[movie+128]
         mov rsi, r10
         sub rsi, qword[rcx + rbx - 8]
@@ -9410,7 +9513,7 @@ fplay_LBB54_5:
         imul rsi, r12
         mov eax, dword[rcx + rbx]
         cmp rsi, rax
-        jae fplay_LBB54_1
+        jae fplay_LBB55_1
         inc rdx
         mov qword[rbp - 56], rdx
         sub eax, esi
@@ -9434,14 +9537,14 @@ fplay_LBB54_5:
         add r14, r12
         add rbx, 24
         test eax, eax
-        jne fplay_LBB54_5
-        jmp fplay_LBB54_13
-fplay_LBB54_12:
+        jne fplay_LBB55_5
+        jmp fplay_LBB55_13
+fplay_LBB55_12:
         xor eax, eax
         test r15d, r15d
         sete al
         mov dword[rbp - 44], eax
-fplay_LBB54_13:
+fplay_LBB55_13:
         mov eax, dword[rbp - 44]
         add rsp, 24
         pop rbx
@@ -9466,7 +9569,7 @@ aac_restart:
         mov dword[aac_next], ebx
         xor ebx, ebx
         test rax, rax
-        je fplay_LBB55_5
+        je fplay_LBB56_5
         mov rdi, rax
         call NeAACDecGetCurrentConfiguration
         mov byte[rax + 19], 1
@@ -9477,20 +9580,20 @@ aac_restart:
         lea r8, [rbp - 9]
         call NeAACDecInit2
         test al, al
-        jne fplay_LBB55_5
+        jne fplay_LBB56_5
         mov eax, dword[movie+68]
         cmp qword[rbp - 24], rax
-        jne fplay_LBB55_5
+        jne fplay_LBB56_5
         movzx eax, byte[rbp - 9]
         cmp dword[movie+100], eax
-        jne fplay_LBB55_5
+        jne fplay_LBB56_5
         mov rdi, qword[aac_handle]
         push 1
         pop rsi
         call NeAACDecPostSeekReset
         push 1
         pop rbx
-fplay_LBB55_5:
+fplay_LBB56_5:
         mov eax, ebx
         add rsp, 24
         pop rbx
@@ -9505,27 +9608,27 @@ rect:
         mov edi, esi
         imul rdi, rdi, 640
         lea r9, [frame]
-fplay_LBB56_1:
+fplay_LBB57_1:
         mov r10, rax
         cmp esi, ecx
-        jae fplay_LBB56_5
-        jmp fplay_LBB56_2
-fplay_LBB56_4:
+        jae fplay_LBB57_5
+        jmp fplay_LBB57_2
+fplay_LBB57_4:
         lea r11d, [rdi + r10]
         mov dword[r9 + 4*r11], r8d
         inc r10
-fplay_LBB56_2:
+fplay_LBB57_2:
         cmp r10, rdx
-        jb fplay_LBB56_4
+        jb fplay_LBB57_4
         inc esi
         add rdi, 640
-        jmp fplay_LBB56_1
-fplay_LBB56_5:
+        jmp fplay_LBB57_1
+fplay_LBB57_5:
         pop rbp
         ret
 release_fullscreen:
         cmp dword[full_width], 0
-        je fplay_LBB57_2
+        je fplay_LBB58_2
         push rbp
         mov rbp, rsp
         push 13
@@ -9538,7 +9641,7 @@ release_fullscreen:
         xor r8d, r8d
         call native_call
         pop rbp
-fplay_LBB57_2:
+fplay_LBB58_2:
         and dword[full_height], 0
         and dword[full_width], 0
         ret
@@ -9550,19 +9653,19 @@ audio_seek:
         mov ebx, edi
         call audio_stop
         cmp dword[movie+84], 0
-        je fplay_LBB58_9
+        je fplay_LBB59_9
         mov eax, dword[movie+8]
         test rax, rax
-        je fplay_LBB58_3
+        je fplay_LBB59_3
         mov ecx, ebx
         imul rax, rcx
-        jmp fplay_LBB58_4
-fplay_LBB58_3:
+        jmp fplay_LBB59_4
+fplay_LBB59_3:
         mov rax, qword[movie+56]
         mov ecx, ebx
         shl rcx, 4
         mov eax, dword[rax + rcx + 12]
-fplay_LBB58_4:
+fplay_LBB59_4:
         imul rax, rax, 48000
         mov esi, dword[movie+4]
         xor edx, edx
@@ -9572,19 +9675,19 @@ fplay_LBB58_4:
         mov rcx, qword[movie+104]
         mov eax, dword[movie+88]
         cmp eax, 256
-        je fplay_LBB58_7
+        je fplay_LBB59_7
         cmp eax, 85
-        jne fplay_LBB58_8
+        jne fplay_LBB59_8
         mov eax, dword[mp3_count]
         mov ecx, dword[mp3_samples]
         imul rcx, rax
         and dword[mp3_next], 0
         mov byte[mp3_decoder+6152], 0
-        jmp fplay_LBB58_8
-fplay_LBB58_7:
+        jmp fplay_LBB59_8
+fplay_LBB59_7:
         and qword[aac_pcm], 0
         or dword[aac_next], -1
-fplay_LBB58_8:
+fplay_LBB59_8:
         xor eax, eax
         sub rcx, qword[movie+112]
         cmovb rcx, rax
@@ -9610,7 +9713,7 @@ fplay_LBB58_8:
         cmovae rcx, rax
         mov qword[audio_limit], rcx
         mov byte[audio_failed], 0
-fplay_LBB58_9:
+fplay_LBB59_9:
         add rsp, 8
         pop rbx
         pop rbp
@@ -9619,7 +9722,7 @@ audio_stop:
         push rbp
         mov rbp, rsp
         cmp dword[movie+84], 0
-        je fplay_LBB59_1
+        je fplay_LBB60_1
         push 13
         pop rdi
         push 81
@@ -9629,7 +9732,7 @@ audio_stop:
         xor r8d, r8d
         pop rbp
         jmp native_call
-fplay_LBB59_1:
+fplay_LBB60_1:
         pop rbp
         ret
 blit_art:
@@ -9645,34 +9748,34 @@ blit_art:
         lea rsi, [frame]
         add rsi, r8
         xor r8d, r8d
-fplay_LBB60_1:
+fplay_LBB61_1:
         cmp r8, rcx
-        je fplay_LBB60_6
+        je fplay_LBB61_6
         xor r9d, r9d
-fplay_LBB60_3:
+fplay_LBB61_3:
         cmp rax, r9
-        je fplay_LBB60_4
+        je fplay_LBB61_4
         mov r10d, dword[rdi + 4*r9]
         mov dword[rsi + 4*r9], r10d
         inc r9
-        jmp fplay_LBB60_3
-fplay_LBB60_4:
+        jmp fplay_LBB61_3
+fplay_LBB61_4:
         inc r8
         add rdi, rdx
         add rsi, 2560
-        jmp fplay_LBB60_1
-fplay_LBB60_6:
+        jmp fplay_LBB61_1
+fplay_LBB61_6:
         pop rbp
         ret
 position_on_track:
         push rbp
         mov rbp, rsp
         cmp edi, 8
-        jge fplay_LBB61_1
+        jge fplay_LBB62_1
         xor eax, eax
         pop rbp
         ret
-fplay_LBB61_1:
+fplay_LBB62_1:
         add edi, -8
         mov eax, 623
         cmp edi, eax
@@ -9681,16 +9784,16 @@ fplay_LBB61_1:
         dec ecx
         mov eax, dword[movie+8]
         test rax, rax
-        je fplay_LBB61_3
+        je fplay_LBB62_3
         mov ecx, ecx
         imul rax, rcx
-        jmp fplay_LBB61_4
-fplay_LBB61_3:
+        jmp fplay_LBB62_4
+fplay_LBB62_3:
         mov rax, qword[movie+56]
         mov ecx, ecx
         shl rcx, 4
         mov eax, dword[rax + rcx + 12]
-fplay_LBB61_4:
+fplay_LBB62_4:
         imul rax, rdi
         mov ecx, 623
         xor edx, edx
@@ -9739,31 +9842,31 @@ render_rows:
         mov dword[rbp - 52], ecx
         mov r11d, eax
         cmp eax, r12d
-        jbe fplay_LBB63_2
+        jbe fplay_LBB64_2
         imul esi, r12d
         mov eax, esi
         xor edx, edx
         div r8d
         mov ecx, eax
         mov r11d, r12d
-fplay_LBB63_2:
+fplay_LBB64_2:
         cmp ecx, 1
         adc ecx, 0
         cmp dword[movie+28], 1
-        jne fplay_LBB63_3
+        jne fplay_LBB64_3
         mov r10d, dword[movie+24]
-        jmp fplay_LBB63_5
-fplay_LBB63_3:
+        jmp fplay_LBB64_5
+fplay_LBB64_3:
         push 1
         pop r10
-fplay_LBB63_5:
+fplay_LBB64_5:
         mov r8d, dword[rdi + 16]
         lea r13, [4*rcx]
         xor esi, esi
         xor r9d, r9d
-fplay_LBB63_6:
+fplay_LBB64_6:
         cmp r13, r9
-        je fplay_LBB63_7
+        je fplay_LBB64_7
         mov eax, esi
         xor edx, edx
         div ecx
@@ -9772,8 +9875,8 @@ fplay_LBB63_6:
         mov dword[r9 + rdx], eax
         add r9, 4
         add esi, r8d
-        jmp fplay_LBB63_6
-fplay_LBB63_7:
+        jmp fplay_LBB64_6
+fplay_LBB64_7:
         mov qword[rbp - 96], rdi
         cmp r11d, 1
         adc r11d, 0
@@ -9802,14 +9905,14 @@ fplay_LBB63_7:
         mov qword[rbp - 88], rax
         xor ecx, ecx
         lea r8, [source_columns]
-fplay_LBB63_8:
+fplay_LBB64_8:
         cmp rcx, qword[rbp - 112]
-        je fplay_LBB63_38
+        je fplay_LBB64_38
         mov rax, qword[rbp - 64]
         mov qword[rbp - 120], rcx
         add eax, ecx
         cmp eax, dword[rbp - 56]
-        jae fplay_LBB63_36
+        jae fplay_LBB64_36
         mov ecx, dword[rbp - 72]
         mov rdx, qword[rbp - 88]
         lea r12, [rdx + 4*rcx]
@@ -9820,25 +9923,25 @@ fplay_LBB63_8:
         div dword[rbp - 56]
         mov rdx, qword[rsi + 8]
         test rdx, rdx
-        je fplay_LBB63_14
+        je fplay_LBB64_14
         mov ecx, dword[rsi + 16]
         imul ecx, eax
         lea rax, [rdx + 4*rcx]
         xor ecx, ecx
-fplay_LBB63_12:
+fplay_LBB64_12:
         cmp r13, rcx
-        je fplay_LBB63_36
+        je fplay_LBB64_36
         mov edx, dword[rcx + r8]
         mov edx, dword[rax + 4*rdx]
         mov dword[r12 + rcx], edx
         add rcx, 4
-        jmp fplay_LBB63_12
-fplay_LBB63_14:
+        jmp fplay_LBB64_12
+fplay_LBB64_14:
         mov edx, dword[movie+28]
         cmp edx, 7
-        je fplay_LBB63_22
+        je fplay_LBB64_22
         cmp edx, 1
-        jne fplay_LBB63_25
+        jne fplay_LBB64_25
         mov edx, eax
         not edx
         add ecx, edx
@@ -9847,13 +9950,13 @@ fplay_LBB63_14:
         imul ecx, dword[movie+20]
         add rcx, qword[rsi]
         xor eax, eax
-fplay_LBB63_17:
+fplay_LBB64_17:
         cmp r13, rax
-        je fplay_LBB63_36
+        je fplay_LBB64_36
         mov edx, dword[rax + r8]
         add rdx, rcx
         cmp dword[movie+40], 0
-        je fplay_LBB63_20
+        je fplay_LBB64_20
         xor esi, esi
         cmp dword[movie+24], 4
         sete sil
@@ -9863,17 +9966,17 @@ fplay_LBB63_17:
         movzx edx, byte[rdx + rsi]
         shl edx, 16
         or edx, edi
-        jmp fplay_LBB63_21
-fplay_LBB63_20:
+        jmp fplay_LBB64_21
+fplay_LBB64_20:
         movzx esi, word[rdx]
         movzx edx, byte[rdx + 2]
         shl edx, 16
         or edx, esi
-fplay_LBB63_21:
+fplay_LBB64_21:
         mov dword[r12 + rax], edx
         add rax, 4
-        jmp fplay_LBB63_17
-fplay_LBB63_22:
+        jmp fplay_LBB64_17
+fplay_LBB64_22:
         mov ecx, dword[avc+4716]
         add ecx, eax
         mov eax, dword[avc+4704]
@@ -9897,9 +10000,9 @@ fplay_LBB63_22:
         shr ebx, 2
         add rbx, r15
         xor r14d, r14d
-fplay_LBB63_23:
+fplay_LBB64_23:
         cmp r13, r14
-        je fplay_LBB63_36
+        je fplay_LBB64_36
         mov eax, dword[r14 + r8]
         mov rcx, qword[rbp - 48]
         movzx edi, byte[rcx + rax]
@@ -9910,8 +10013,8 @@ fplay_LBB63_23:
         lea r8, [source_columns]
         mov dword[r12 + r14], eax
         add r14, 4
-        jmp fplay_LBB63_23
-fplay_LBB63_25:
+        jmp fplay_LBB64_23
+fplay_LBB64_25:
         mov r15, qword[rsi]
         mov ecx, dword[movie+20]
         mov esi, ecx
@@ -9921,7 +10024,7 @@ fplay_LBB63_25:
         mov esi, edx
         and esi, -2
         cmp esi, 2
-        jne fplay_LBB63_29
+        jne fplay_LBB64_29
         xor eax, eax
         xor r14d, r14d
         cmp edx, 3
@@ -9931,9 +10034,9 @@ fplay_LBB63_25:
         mov r15, r14
         xor r15, 3
         xor ebx, ebx
-fplay_LBB63_27:
+fplay_LBB64_27:
         cmp r13, rbx
-        je fplay_LBB63_36
+        je fplay_LBB64_36
         mov eax, dword[rbx + r8]
         add eax, eax
         mov ecx, eax
@@ -9949,20 +10052,20 @@ fplay_LBB63_27:
         lea r8, [source_columns]
         mov dword[r12 + rbx], eax
         add rbx, 4
-        jmp fplay_LBB63_27
-fplay_LBB63_29:
+        jmp fplay_LBB64_27
+fplay_LBB64_29:
         mov esi, dword[movie+16]
         imul esi, ecx
         add r15, rsi
         shr eax, 1
         cmp edx, 6
-        jne fplay_LBB63_33
+        jne fplay_LBB64_33
         imul ecx, eax
         add r15, rcx
         xor ebx, ebx
-fplay_LBB63_31:
+fplay_LBB64_31:
         cmp r13, rbx
-        je fplay_LBB63_36
+        je fplay_LBB64_36
         mov eax, dword[rbx + r8]
         mov ecx, eax
         and ecx, -2
@@ -9975,8 +10078,8 @@ fplay_LBB63_31:
         lea r8, [source_columns]
         mov dword[r12 + rbx], eax
         add rbx, 4
-        jmp fplay_LBB63_31
-fplay_LBB63_33:
+        jmp fplay_LBB64_31
+fplay_LBB64_33:
         shr ecx, 1
         imul ecx, eax
         add r15, rcx
@@ -9988,9 +10091,9 @@ fplay_LBB63_33:
         cmove rsi, r15
         xor r14d, r14d
         mov r15, rsi
-fplay_LBB63_34:
+fplay_LBB64_34:
         cmp r13, r14
-        je fplay_LBB63_36
+        je fplay_LBB64_36
         mov eax, dword[r14 + r8]
         mov rcx, qword[rbp - 48]
         movzx edi, byte[rcx + rax]
@@ -10001,15 +10104,15 @@ fplay_LBB63_34:
         lea r8, [source_columns]
         mov dword[r12 + r14], eax
         add r14, 4
-        jmp fplay_LBB63_34
-fplay_LBB63_36:
+        jmp fplay_LBB64_34
+fplay_LBB64_36:
         mov rcx, qword[rbp - 120]
         inc rcx
         mov rax, qword[rbp - 72]
         add eax, dword[rbp - 52]
         mov qword[rbp - 72], rax
-        jmp fplay_LBB63_8
-fplay_LBB63_38:
+        jmp fplay_LBB64_8
+fplay_LBB64_38:
         add rsp, 88
         pop rbx
         pop r12
@@ -10021,7 +10124,7 @@ fplay_LBB63_38:
 avc_decode_nal:
         xor eax, eax
         test esi, esi
-        je fplay_LBB64_21
+        je fplay_LBB65_21
         push rbp
         mov rbp, rsp
         push r15
@@ -10032,15 +10135,15 @@ avc_decode_nal:
         sub rsp, 24
         mov r12, rdi
         test byte[rdi], 31
-        je fplay_LBB64_20
+        je fplay_LBB65_20
         mov r15d, edx
         mov r14d, esi
         push 4
         pop rbx
         lea r13, [avc]
-fplay_LBB64_3:
+fplay_LBB65_3:
         dec ebx
-        je fplay_LBB64_13
+        je fplay_LBB65_13
         mov rdi, r13
         mov rsi, r12
         mov edx, r14d
@@ -10048,11 +10151,11 @@ fplay_LBB64_3:
         lea r8, [rbp - 56]
         call h264bsdDecode
         test eax, eax
-        je fplay_LBB64_18
+        je fplay_LBB65_18
         cmp eax, 1
-        je fplay_LBB64_15
+        je fplay_LBB65_15
         cmp eax, 2
-        jne fplay_LBB64_13
+        jne fplay_LBB65_13
         mov rdi, r13
         call h264bsdPicWidth
         shl eax, 4
@@ -10069,48 +10172,48 @@ fplay_LBB64_3:
         lea r9, [rbp - 44]
         call h264bsdCroppingParams
         cmp dword[rbp - 52], 0
-        je fplay_LBB64_9
+        je fplay_LBB65_9
         mov eax, dword[rbp - 48]
-        jmp fplay_LBB64_10
-fplay_LBB64_15:
+        jmp fplay_LBB65_10
+fplay_LBB65_15:
         mov rdi, r13
         lea rsi, [rbp - 48]
         lea rdx, [rbp - 52]
         lea rcx, [rbp - 44]
         call h264bsdNextOutputPicture
         test rax, rax
-        je fplay_LBB64_13
+        je fplay_LBB65_13
         cmp dword[rbp - 48], r15d
-        jne fplay_LBB64_13
+        jne fplay_LBB65_13
         mov qword[avc+4672], rax
-        jmp fplay_LBB64_18
-fplay_LBB64_9:
+        jmp fplay_LBB65_18
+fplay_LBB65_9:
         mov eax, dword[avc+4704]
         mov ecx, dword[avc+4708]
         mov dword[rbp - 44], ecx
-fplay_LBB64_10:
+fplay_LBB65_10:
         cmp eax, dword[movie+12]
-        jne fplay_LBB64_13
+        jne fplay_LBB65_13
         mov ecx, dword[rbp - 44]
         cmp ecx, dword[movie+16]
-        jne fplay_LBB64_13
+        jne fplay_LBB65_13
         add eax, dword[avc+4712]
         cmp eax, dword[avc+4704]
-        ja fplay_LBB64_13
+        ja fplay_LBB65_13
         add ecx, dword[avc+4716]
         cmp ecx, dword[avc+4708]
-        ja fplay_LBB64_13
-fplay_LBB64_18:
+        ja fplay_LBB65_13
+fplay_LBB65_18:
         mov ecx, dword[rbp - 56]
         test ecx, ecx
-        je fplay_LBB64_3
+        je fplay_LBB65_3
         xor eax, eax
         cmp ecx, r14d
         sete al
-        jmp fplay_LBB64_20
-fplay_LBB64_13:
+        jmp fplay_LBB65_20
+fplay_LBB65_13:
         xor eax, eax
-fplay_LBB64_20:
+fplay_LBB65_20:
         add rsp, 24
         pop rbx
         pop r12
@@ -10118,7 +10221,7 @@ fplay_LBB64_20:
         pop r14
         pop r15
         pop rbp
-fplay_LBB64_21:
+fplay_LBB65_21:
         ret
 yuv_rgb:
         push rbp
@@ -13058,6 +13161,9 @@ current:
 filename:
         rb 77
         align 16
+mov_caches:
+        rb 8192
+        align 16
 avc_config:
         rb 32768
         align 4
@@ -13072,9 +13178,6 @@ aac_config_size:
         align 16
 aac_config:
         rb 64
-        align 16
-mov_caches:
-        rb 8192
         align 16
 avc_sync:
         rb 16384
@@ -13158,7 +13261,7 @@ stripe:
         rb 131072
         align 16
 source_columns:
-        rb 4096
+        rb 16384
         align 4
 sample:
         dd 0

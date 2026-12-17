@@ -1,5 +1,5 @@
 ; VirtIO 1.x GPU, one 2D scanout.
-; The desktop composes at 1024x768. The scanout follows the host's pixel
+; The desktop composes at its logical size. The scanout follows the host's pixel
 ; dimensions while preserving the aspect ratio of that logical canvas.
 
 GPU_PCI_ID = 0x10501AF4

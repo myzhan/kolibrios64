@@ -1,5 +1,7 @@
-; Common pathname and directory presentation for exFAT and NTFS.
+; Common pathname and directory presentation for exFAT, NTFS and XFS.
 fs_stream_next:
+        cmp     dword [fs_xfs_version],0
+        jne     fs_xfs_next
         cmp     dword [fs_ntfs_active],0
         jne     fs_ntfs_next
         jmp     fs_exfat_next
@@ -18,12 +20,19 @@ fs_stream_resolve:
 .begin:
         mov     qword [fs_entry_lba],0
         mov     qword [fs_entry_offset],0
+        cmp     dword [fs_xfs_version],0
+        jne     .xfs_root
         cmp     dword [fs_ntfs_active],0
         jne     .ntfs_root
         call    fs_exfat_upcase_load
         test    eax,eax
         jnz     .out
         call    fs_exfat_root
+        jmp     .root_ready
+.xfs_root:
+        call    fs_xfs_root
+        test    eax,eax
+        jnz     .out
         jmp     .root_ready
 .ntfs_root:
         call    fs_ntfs_upcase_load
@@ -67,6 +76,8 @@ fs_stream_resolve:
         test    r15d,r15d
         jz      .component
         sub     r15d,16
+        cmp     dword [fs_xfs_version],0
+        jne     .xfs_parent
         cmp     dword [fs_ntfs_active],0
         jne     .ntfs_parent
         call    fs_exfat_root
@@ -75,6 +86,12 @@ fs_stream_resolve:
         mov     rax,[fs_stream_path_stack+r15+8]
         mov     [fs_stream_object_bytes],rax
         jmp     .component
+.xfs_parent:
+        mov     rcx,[fs_stream_path_stack+r15]
+        call    fs_xfs_object
+        test    eax,eax
+        jnz     .out
+        jmp     .component
 .ntfs_parent:
         mov     rcx,[fs_stream_path_stack+r15]
         call    fs_ntfs_object
@@ -82,10 +99,17 @@ fs_stream_resolve:
         jnz     .out
         jmp     .component
 .lookup:
+        cmp     dword [fs_xfs_version],0
+        jne     .xfs_lookup
         mov     rcx,r13
         call    fs_lfn_prepare
         test    eax,eax
         jnz     .out
+        jmp     .lookup_ready
+.xfs_lookup:
+        mov     [fs_xfs_lookup_name],r13
+        mov     [fs_xfs_lookup_bytes],rdx
+.lookup_ready:
         mov     r13,[fs_stream_object_id]
         mov     rbp,[fs_stream_object_bytes]
         xor     r8d,r8d
@@ -98,6 +122,8 @@ fs_stream_resolve:
         jnz     .out
         test    edx,edx
         jz      .missing
+        cmp     dword [fs_xfs_version],0
+        jne     .remember
         call    fs_stream_name_equal
         test    eax,eax
         jz      .next
@@ -220,7 +246,7 @@ fs_stream_readdir:
 .long:
         cmp     r15d,FS_DIRENT_SIZE
         je      .emit
-        mov     eax,r15d
+        fs_dirent_times r13, fs_ent_buf, r15d
         sub     eax,UTF8_DIRENT_NAME
         cmp     rbp,rax
         jae     .emit

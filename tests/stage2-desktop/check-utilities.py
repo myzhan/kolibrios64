@@ -18,7 +18,7 @@ TEXT = b'\xe9\xed\xf2'
 SELECTED = b'\x36\x56\x72'
 
 
-def check(art):
+def check(art,russian=False):
     serial = art / 'serial.log'
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
@@ -76,8 +76,23 @@ def check(art):
         raise ValueError('desktop never reached 2048x1536')
     initial = runtime['logical_capture'](art, 'utilities-initial.ppm')
     click(1000, 754)
+    if russian:
+        font = (REPO/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
+
+        def label(frame,x,y,text,ink):
+            glyph = b''.join(ink if font[ord(ch)*16+row] & (1<<bit) else BACK
+                              for row in range(16) for ch in text for bit in range(8))
+            return crop(frame,x,y,8*len(text),16)==glyph
+
+        wait_frame('russian',lambda f: label(f,216,242,'Февраль',TITLE)
+                   and label(f,228,273,'Пн',bytes.fromhex('acbccd'))
+                   and has_text(f,480,419,'29',TITLE,SELECTED))
+        key('ctrl-f12')
+        wait_frame('december-ru',lambda f: label(f,216,242,'Декабрь',TITLE))
+        print('PASS: Russian Calendar loads localized dates and starts the week on Monday')
+        return
     today = calendar('february', 'February', '2024')
-    if not has_text(today, 480, 419, '29', TITLE, SELECTED):
+    if not has_text(today, 564, 419, '29', TITLE, SELECTED):
         raise ValueError('29 February is not highlighted in its Thursday cell')
     key('pgup')
     calendar('january', 'January', '2024')
@@ -87,7 +102,7 @@ def check(art):
     calendar('home', 'February', '2024')
     key('bracket_right')
     shortened = calendar('next-year', 'February', '2025')
-    if not has_text(shortened, 564, 419, '28', TEXT, SELECTED):
+    if not has_text(shortened, 648, 419, '28', TEXT, SELECTED):
         raise ValueError('the selected day was not clamped to 28 in a non-leap year')
     key('home')
     calendar('home-after-year', 'February', '2024')
@@ -95,18 +110,100 @@ def check(art):
     calendar('next-button', 'March', '2024')
     click(492, 500)
     calendar('today-button', 'February', '2024')
-    print('PASS: RTC date, leap-day placement, year rollover, keyboard and mouse calendar controls')
+    # Keyboard focus, month selection and the editable year spinner.
+    key('tab')
+    key('down')
+    key('up')
+    key('ret')
+    calendar('dropdown-key', 'January', '2024')
+    key('tab')
+    for ch in '2101':
+        key(ch)
+    key('backspace')
+    key('0')
+    key('ret')
+    calendar('century','January','2100')
+    key('ctrl-f2')
+    calendar('month-shortcut','February','2100')
+    click(338,247)
+    key('delete')
+    for ch in '2000':
+        key(ch)
+    key('right')
+    calendar('spinner','February','2001')
+    key('left')
+    key('ret')
+    calendar('leap-century','February','2000')
+    click(228,246)
+    click(248,224+40+11*18+8)
+    calendar('dropdown-click','December','2000')
+    click(695,500)
+    # Buttons inherit the current system gradient. Compare their glyph mask.
+    def flat_style(frame):
+        pixels = crop(frame,610,490,80,16)
+        mask = bytes(pixels[i:i+3]==TEXT for i in range(0,len(pixels),3))
+        return mask==glyph_line('Flat style',bytes([1]),bytes([0]))
+    wait_frame('style',flat_style)
+    click(695,500)
+    key('home')
+
+    def clock(name, value):
+        wait_frame(name, lambda f: has_text(f,428,242,value))
+
+    def status(name, value):
+        wait_frame(name, lambda f: has_text(f,216,524,value,bytes.fromhex('acbccd')))
+
+    # A cancelled edit must not touch the RTC. The date-only write must
+    # leave the current hour and minute intact across a Home re-read.
+    clock('initial-time','12:34:')
+    key('pgdn')
+    click(744,500)
+    key('esc')
+    key('home')
+    calendar('date-cancel','February','2024')
+    key('pgdn')
+    click(744,500)
+    click(682,500)
+    status('applied-date','System clock updated.')
+    key('home')
+    calendar('date-reread','March','2024')
+    clock('date-keeps-time','12:34:')
+    click(338,245)
+    for ch in '2200':
+        key(ch)
+    key('ret')
+    click(744,500)
+    key('ret')
+    status('range-error','The system clock accepts years 1900 to 2199.')
+    key('home')
+    calendar('date-preserved','March','2024')
+    click(544,247)
+    click(236+3*48,500)
+    clock('preview','22:34:')
+    click(760,500)
+    clock('cancelled-time','12:34:')
+    click(544,247)
+    for slot in (3,3,2,4,5,8):
+        click(236+slot*48,500)
+    clock('adjusted','09:23:00')
+    key('ret')
+    status('applied-time','System clock updated.')
+    clock('time-reread','09:23:')
+    key('home')
+    calendar('time-keeps-date','March','2024')
+    print('PASS: Calendar navigation, focus, date-only and time-only RTC changes, cancellation and bounds')
+
 
     click(32, 754)
     click(100, 492)
     click(300, 622)
     wait_frame('processes', lambda frame: has_text(frame, 332, 356, 'Process manager')
-               and has_text(frame, 500, 403, 'Calendar', TEXT, SELECTED)
+               and has_text(frame, 500, 403, 'CALENDAR', TEXT, SELECTED)
                and has_text(frame, 500, 421, 'Processes', TEXT))
     key('delete')
     wait_frame('confirm', lambda frame: has_text(frame, 332, 606, 'Terminate PID'))
     key('esc')
-    wait_frame('cancelled', lambda frame: has_text(frame, 500, 403, 'Calendar', TEXT, SELECTED)
+    wait_frame('cancelled', lambda frame: has_text(frame, 500, 403, 'CALENDAR', TEXT, SELECTED)
                and not has_text(frame, 332, 606, 'Terminate PID'))
     key('delete')
     key('ret')
@@ -121,8 +218,9 @@ def check(art):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('art_dir', type=Path)
+    parser.add_argument('--russian',action='store_true')
     args = parser.parse_args()
     try:
-        check(args.art_dir.resolve())
+        check(args.art_dir.resolve(),args.russian)
     except (OSError, ValueError) as error:
         parser.exit(1, f'FAIL: {error}\n')

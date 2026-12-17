@@ -49,6 +49,9 @@ include 'font.inc'
 include 'selftest.inc'
 if defined K64_RUNTIME
 include '../../user/common/display-mode.inc'
+video_canvas_ptr equ video_fb_state + VIDEO_FB_STATE.fb_va
+video_canvas_stride equ video_fb_state + VIDEO_FB_STATE.stride
+include 'canvas.inc'
 include 'scanout.inc'
 include 'gop-update.inc'
 include '../drivers/video/virtio-gpu.inc'

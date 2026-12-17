@@ -1,8 +1,10 @@
 /* Native ANIMAGE 1.53 frontend. Three raster slots implement the original
  * two-step undo. The fourth holds traversal or clipboard data. */
+#include "color-dialog.h"
+
 typedef unsigned char Byte;
 typedef unsigned Pixel;
-extern long native_call(long,long,long,long,long);
+extern long native_call(long,long,long,long,long), color_dialog_wait(long);
 extern int key_event(void),pick_pending(void);
 extern unsigned long pointer_state(void);
 extern const char *pick_result(void);
@@ -20,7 +22,8 @@ static int width,height,slot,back,forward;
 static int tool,brush,zoom_index,pan_x,pan_y,menu,modal,quit;
 static int dragging,first_x,first_y,last_x,last_y,sel,x1,y1,x2,y2,poly;
 static unsigned ink;
-static char filename[128],edit[128],width_text[8],height_text[8];
+enum { PATH_BYTES=4096 };
+static char filename[PATH_BYTES],edit[PATH_BYTES],width_text[8],height_text[8];
 static int field;
 static const char *status;
 static const int zooms[]={1,2,3,4,8,16};
@@ -31,7 +34,7 @@ static int min(int a,int b) { return a<b?a:b; }
 static int max(int a,int b) { return a>b?a:b; }
 static unsigned count(const char *s) { unsigned n=0; while(s[n]) ++n; return n; }
 static void copy_name(char *dst,const char *s) {
-    unsigned n=count(s); if(n>127) n=127; memcpy(dst,s,n); dst[n]=0;
+    if(dst!=s) memcpy(dst,s,count(s)+1);
 }
 static int dimensions(unsigned w,unsigned h) {
     return w && h && w<=MAX_SIDE && h<=MAX_SIDE && w*h<=MAX_PIXELS;

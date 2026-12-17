@@ -1,25 +1,4 @@
-; Follow the original WebView's source precedence for lazy-loaded images.
-image_source:
-        lea     rsi,[attr_data_large]
-        call    attribute
-        jc      .lazy
-        test    ecx,ecx
-        jnz     .found
-.lazy:
-        lea     rsi,[attr_data_src]
-        call    attribute
-        jc      .normal
-        test    ecx,ecx
-        jnz     .found
-.normal:
-        lea     rsi,[attr_src]
-        jmp     attribute
-.found:
-        clc
-        ret
-
-attr_data_large db 'data-large-image',0
-attr_data_src   db 'data-src',0
+include 'image-source.inc'
 
 ; RSI/ECX = a bounded data URL. Use a separate buffer so rendering an
 ; embedded image can never overwrite the bytes of an in-flight HTTP image.

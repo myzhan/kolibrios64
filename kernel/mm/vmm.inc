@@ -38,7 +38,17 @@
 ;       MM_ENOTSUP when a table page is outside the identity map,
 ;       MM_EINVAL when the PML4 entry uses the reserved PS bit
 mm_vmm_resolve:
+if defined K64_RUNTIME
+        mov     r8,cr3
+; R8 is a kernel-owned PML4 physical address. Inspect a parked domain
+; without switching CR3 or faulting in pages on its behalf.
+mm_vmm_resolve_root:
         mm_enter
+        mov     r13,r8
+else
+        mm_enter
+        mov     r13,qword [mm_vmm_state + MM_VMM_STATE.root_phys]
+end if
         cld
         test    rdx, rdx
         jz      .fault
@@ -59,11 +69,6 @@ mm_vmm_resolve:
         cmp     rax, 1
         ja      .invalid
 
-if defined K64_RUNTIME
-        mov     r13, cr3
-else
-        mov     r13, qword [mm_vmm_state + MM_VMM_STATE.root_phys]
-end if
         mov     r8d, 1                  ; RW accumulator
         mov     r9d, 1                  ; US accumulator
         xor     r10d, r10d              ; NX accumulator
@@ -634,11 +639,22 @@ if defined K64_RUNTIME
         jz      .invalid
         jmp     .owned_frame
 .library:
-        mov     rax, MM_NATIVE_LIBRARY_LIMIT
+        ; Modules may use RX or RW/NX pages. Worker stacks require RW/NX.
+        mov     rax, MM_NATIVE_STACK_BASE
         cmp     r15, rax
+        jb      .owned_frame
+        mov     rcx, MM_NATIVE_STACK_LIMIT
+        cmp     r15, rcx
         jae     .invalid
-        ; Native modules have an RX prefix and may have a RW/NX tail.
-        ; The library loader validates the page boundary before mapping.
+        test    r13, MM_MAP_RW
+        jz      .invalid
+        neg     rax
+        add     rax, r15
+        xor     edx, edx
+        mov     ecx, MM_NATIVE_STACK_STRIDE
+        div     ecx
+        test    edx, edx
+        jz      .invalid                 ; guard page
 .owned_frame:
 end if
 

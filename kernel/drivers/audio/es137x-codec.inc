@@ -1,4 +1,7 @@
 ES_SRC_OFF = 0x00400000
+ES_SRC_DIS_P2 = 0x00100000
+ES_SRC_DAC2_INT = 0x75
+ES_SRC_DAC2_VFREQ = 0x77
 ES_SRC_BUSY = 0x00800000
 ES_SRC_WRITE = 0x01000000
 ES_SRC_FLAGS = 0x00780000
@@ -50,6 +53,7 @@ es1370_codec_init:
 es1371_codec_init:
         app_enter
         mov     dword [es137x_control], 0
+        mov     dword [es137x_status], 0
         cmp     dword [es137x_id], CT5880_PCI_ID
         je      .release_reset
         cmp     dword [es137x_id], ES1371_PCI_ID
@@ -59,6 +63,7 @@ es1371_codec_init:
         ja      .warm
 .release_reset:
         mov     eax, ES_AC97_RESET_RELEASE
+        mov     [es137x_status], eax
         es_out  ES_STATUS
         es_in   ES_STATUS
         mov     eax, 40000
@@ -93,8 +98,11 @@ es1371_codec_init:
         call    es1371_src_store
         jc      .out
         add     rsi, 4
-        cmp     rsi, es1371_src_settings.end
+        lea     rdx, [es1371_src_settings.end]
+        cmp     rsi, rdx
         jb      .configure
+        call    es1371_dac2_48k
+        jc      .out
         call    es1371_src_wait
         jc      .out
         xor     eax, eax
@@ -105,7 +113,8 @@ es1371_codec_init:
         call    es1371_codec_command
         jc      .out
         add     rsi, 4
-        cmp     rsi, es1371_codec_settings.end
+        lea     rdx, [es1371_codec_settings.end]
+        cmp     rsi, rdx
         jb      .codec
         mov     r10d, (0x7c shl 16) or ES_CODEC_READ
         call    es1371_codec_command
@@ -129,6 +138,49 @@ es1371_codec_init:
 .absent:
         stc
         jmp     .out
+
+; Port of es1371.asm es1371_dac2_48k / src_read. Freeze the DAC2
+; accumulator and use the two-step SRC read cycle before changing its
+; integer step. Keep global SRC disabled if hardware never settles.
+es1371_dac2_48k:
+        sub     rsp,40
+        call    es1371_src_wait
+        jc      .out
+        and     eax,ES_SRC_FLAGS and not ES_SRC_DIS_P2
+        mov     r9d,eax
+        or      eax,ES_SRC_DIS_P2
+        es_out  ES_SRC
+        call    es1371_src_wait
+        jc      .restore
+        mov     eax,r9d
+        or      eax,ES_SRC_DIS_P2 or (ES_SRC_DAC2_INT shl 25) or ES_SRC_SAFE
+        es_out  ES_SRC
+        mov     r8d,ES_SRC_SAFE
+        call    es1371_src_state
+        movzx   r10d,al                 ; preserve low byte of INT_REGS
+        pushfq
+        mov     eax,r9d
+        or      eax,ES_SRC_DIS_P2 or (ES_SRC_DAC2_INT shl 25)
+        es_out  ES_SRC                  ; release the SRC read interlock
+        popfq
+        jc      .restore
+        or      r10d,0x4000
+        mov     ecx,ES_SRC_DAC2_INT
+        call    es1371_src_store
+        jc      .restore
+        xor     r10d,r10d
+        mov     ecx,ES_SRC_DAC2_VFREQ
+        call    es1371_src_store
+        jc      .restore
+        call    es1371_src_wait
+.restore:
+        pushfq
+        mov     eax,r9d
+        es_out  ES_SRC
+        popfq
+.out:
+        lea     rsp,[rsp+40]
+        ret
 
 ; ECX = SRC RAM address, R10D = value. Each access waits for RAM and
 ; preserves the SRC disable flags in the interface register.
@@ -210,8 +262,9 @@ es1371_src_state:
         mov     ecx, ES_WAIT_POLLS
 .wait:
         es_in   ES_SRC
-        and     eax, ES_SRC_STATE
-        cmp     eax, r8d
+        mov     edx, eax                ; caller may need the low SRC RAM word
+        and     edx, ES_SRC_STATE
+        cmp     edx, r8d
         je      .ok
         loop    .wait
         stc
@@ -247,6 +300,7 @@ es1371_src_settings:
         dw 0x6c, 0x1000, 0x6d, 0x1000
         dw 0x7c, 0x1000, 0x7d, 0x1000
         dw 0x7e, 0x1000, 0x7f, 0x1000
+        dw 0x7b, 0, 0x73, 0             ; ADC and DAC1 fractional steps
 .end:
 
 es1371_codec_settings:

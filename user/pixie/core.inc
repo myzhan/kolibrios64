@@ -7,18 +7,10 @@ pixie_main:
         push r13
         push r12
         push rbx
-        sub rsp, 488
+        sub rsp, 8408
         mov rbx, rdi
-        xorps xmm0, xmm0
-        movups dqword[rbp - 67], xmm0
-        movaps dqword[rbp - 80], xmm0
-        movaps dqword[rbp - 96], xmm0
-        movaps dqword[rbp - 112], xmm0
-        movaps dqword[rbp - 128], xmm0
-        movaps dqword[rbp - 144], xmm0
-        movaps dqword[rbp - 160], xmm0
         or dword[queued], -1
-        movaps dqword[rbp - 176], xmm0
+        mov byte[rbp - 8448], 0
         or dword[playing], -1
         call clock_ticks
         mov dword[random_state], eax
@@ -38,8 +30,8 @@ pixie_main:
         mov r15, rax
         push 5
         pop rdi
-        lea rdx, [rbp - 464]
-        mov ecx, 253
+        lea rdx, [rbp - 4352]
+        mov ecx, 4224
         mov rsi, rax
         xor r8d, r8d
         call native_call
@@ -54,12 +46,11 @@ pixie_main:
         test r14, r14
         jle pixie_LBB0_3
         lea rdx, [pixie_L_str_1]
-        lea r15, [rbp - 464]
-        lea rcx, [rbp - 176]
-        push 125
-        pop r8
+        lea r15, [rbp - 4352]
+        lea rcx, [rbp - 8448]
         mov rdi, r15
         mov esi, r14d
+        mov r8d, 4096
         call pixie_setting
         lea rdx, [pixie_L_str_2]
         mov rdi, r15
@@ -131,22 +122,22 @@ pixie_LBB0_3:
         cmp byte[rbx + rcx], 34
         jne pixie_LBB0_11
         add eax, -2
-        cmp eax, 124
+        cmp eax, 4095
         ja pixie_LBB0_11
         inc rbx
         mov r14d, eax
-        lea r15, [rbp - 176]
+        lea r15, [rbp - 8448]
         mov rdi, r15
         mov rsi, rbx
         mov rdx, r14
         call memcpy
-        mov byte[rbp + r14 - 176], 0
+        mov byte[rbp + r14 - 8448], 0
         mov rbx, r15
         jmp pixie_LBB0_11
 pixie_LBB0_9:
-        cmp byte[rbp - 176], 0
+        cmp byte[rbp - 8448], 0
         je pixie_LBB0_12
-        lea rbx, [rbp - 176]
+        lea rbx, [rbp - 8448]
 pixie_LBB0_11:
         mov rdi, rbx
         call load_folder
@@ -154,13 +145,13 @@ pixie_LBB0_12:
         call draw
         push 15
         pop r15
-        mov r12, -9223372036854775792
+        mov rbx, -9223372036854775792
 pixie_LBB0_13:
         call picked_file
-        mov rbx, rax
+        mov r14, rax
         test rax, rax
         je pixie_LBB0_15
-        mov rdi, rbx
+        mov rdi, r14
         call load_folder
 pixie_LBB0_15:
         mov rdi, qword[player]
@@ -174,17 +165,17 @@ pixie_LBB0_15:
         jne pixie_LBB0_27
         test rax, rax
         je pixie_LBB0_22
-        lea rax, [pixie_L_str_22]
+        lea rax, [pixie_L_str_24]
         mov qword[status], rax
         jmp pixie_LBB0_27
 pixie_LBB0_20:
-        mov edi, dword[queued]
-        test edi, edi
+        mov eax, dword[queued]
+        test eax, eax
         jns pixie_LBB0_28
 pixie_LBB0_21:
-        test rbx, rbx
-        jne pixie_LBB0_35
-        jmp pixie_LBB0_36
+        test r14, r14
+        jne pixie_LBB0_37
+        jmp pixie_LBB0_38
 pixie_LBB0_22:
         cmp dword[repeat_track], 0
         je pixie_LBB0_24
@@ -200,393 +191,390 @@ pixie_LBB0_25:
 pixie_LBB0_27:
         or dword[playing], -1
         mov byte[stop_requested], 0
-        mov edi, dword[queued]
+        mov eax, dword[queued]
 pixie_LBB0_28:
-        test edi, edi
-        js pixie_LBB0_34
-        cmp edi, dword[count]
-        jae pixie_LBB0_34
-        xorps xmm0, xmm0
-        movaps dqword[rbp - 464], xmm0
-        movaps dqword[rbp - 352], xmm0
-        movaps dqword[rbp - 368], xmm0
-        movaps dqword[rbp - 384], xmm0
-        movaps dqword[rbp - 400], xmm0
-        movaps dqword[rbp - 416], xmm0
-        movaps dqword[rbp - 432], xmm0
-        movaps dqword[rbp - 448], xmm0
-        mov word[rbp - 464], 26669
-        mov byte[rbp - 462], 32
-        lea rsi, [rbp - 461]
+        test eax, eax
+        js pixie_LBB0_36
+        cmp eax, dword[count]
+        jae pixie_LBB0_36
+        lea r14, [rbp - 4352]
+        mov rdi, r14
+        lea rsi, [pixie_L_str_25]
+        push 3
+        pop rdx
+        call memcpy
+        mov edi, dword[queued]
+        lea rsi, [rbp - 4349]
         call full_path
+        add eax, -4093
+        cmp eax, -4096
+        jae pixie_LBB0_32
+        lea rax, [pixie_L_str_26]
+        jmp pixie_LBB0_35
+pixie_LBB0_32:
         push 10
         pop rdi
         push 26
         pop rsi
-        lea rdx, [pixie_L_str_23]
-        lea rcx, [rbp - 464]
+        lea rdx, [pixie_L_str_27]
+        mov rcx, r14
         xor r8d, r8d
         call native_call
         mov qword[player], rax
         test rax, rax
-        jle pixie_LBB0_32
+        jle pixie_LBB0_34
         mov edi, dword[queued]
         mov dword[playing], edi
         call select_row
         xor eax, eax
-        jmp pixie_LBB0_33
-pixie_LBB0_32:
-        and qword[player], 0
-        lea rax, [pixie_L_str_24]
-pixie_LBB0_33:
-        mov qword[status], rax
+        jmp pixie_LBB0_35
 pixie_LBB0_34:
-        or dword[queued], -1
+        and qword[player], 0
+        lea rax, [pixie_L_str_28]
 pixie_LBB0_35:
-        call draw
+        mov qword[status], rax
 pixie_LBB0_36:
+        or dword[queued], -1
+pixie_LBB0_37:
+        call draw
+pixie_LBB0_38:
         call picker_process
-        xor ecx, ecx
-        test rax, rax
-        sete dl
-        setne cl
-        shl ecx, 6
         mov r8, qword[player]
         test r8, r8
-        sete dil
         cmove r8, rax
-        xor eax, eax
+        setne cl
+        xor esi, esi
         test r8, r8
+        setne sil
+        shl esi, 8
+        or rsi, 59
+        test rax, rax
         setne al
-        shl eax, 8
-        lea esi, [rax + rcx]
-        add esi, 59
-        or dil, dl
-        movzx edx, dil
-        neg rdx
+        and al, cl
+        movzx edx, al
+        dec rdx
         or rdx, 10
         mov rdi, r15
         xor ecx, ecx
         call native_call
-        test rax, r12
-        jne pixie_LBB0_148
+        test rax, rbx
+        jne pixie_LBB0_150
         mov r14, rax
         test r14b, 1
-        je pixie_LBB0_44
+        je pixie_LBB0_46
         call key_event
-        mov rbx, rax
-        shr rbx, 8
-        test bl, bl
-        js pixie_LBB0_44
+        mov r13, rax
+        shr r13, 8
+        test r13b, r13b
+        js pixie_LBB0_46
         call modifiers
         cmp byte[deleting], 1
-        jne pixie_LBB0_51
-        cmp ebx, 1
-        je pixie_LBB0_43
-        cmp ebx, 28
-        jne pixie_LBB0_44
+        jne pixie_LBB0_53
+        cmp r13d, 1
+        je pixie_LBB0_45
+        cmp r13d, 28
+        jne pixie_LBB0_46
         push 1
         pop rdi
         call remove_entry
-pixie_LBB0_43:
+pixie_LBB0_45:
         mov byte[deleting], 0
-pixie_LBB0_44:
+pixie_LBB0_46:
         test r14b, 2
-        je pixie_LBB0_135
+        je pixie_LBB0_137
         call click_event
         cmp byte[deleting], 0
-        jne pixie_LBB0_135
+        jne pixie_LBB0_137
+        mov r12d, eax
         mov r13d, eax
-        mov ebx, eax
-        shr ebx, 16
+        shr r13d, 16
         call height
-        cmp ebx, eax
-        jae pixie_LBB0_135
-        movzx edx, r13w
+        cmp r13d, eax
+        jae pixie_LBB0_137
+        movzx edx, r12w
         mov ecx, dword[compact]
         test ecx, ecx
         mov esi, 128
         mov edi, 322
         cmove esi, edi
         cmp edx, esi
-        jae pixie_LBB0_135
+        jae pixie_LBB0_137
         test ecx, ecx
-        je pixie_LBB0_71
+        je pixie_LBB0_73
         lea eax, [rdx - 106]
         cmp eax, 19
-        ja pixie_LBB0_74
-        cmp r13d, 983040
-        jae pixie_LBB0_73
-        jmp pixie_LBB0_147
-pixie_LBB0_51:
-        cmp ebx, 19
-        je pixie_LBB0_99
-        cmp ebx, 23
-        je pixie_LBB0_85
-        cmp ebx, 24
-        je pixie_LBB0_78
-        cmp ebx, 25
-        je pixie_LBB0_81
-        cmp ebx, 28
-        je pixie_LBB0_105
-        cmp ebx, 31
+        ja pixie_LBB0_76
+        cmp r12d, 983040
+        jae pixie_LBB0_75
+        jmp pixie_LBB0_149
+pixie_LBB0_53:
+        cmp r13d, 19
+        je pixie_LBB0_101
+        cmp r13d, 23
+        je pixie_LBB0_87
+        cmp r13d, 24
+        je pixie_LBB0_80
+        cmp r13d, 25
+        je pixie_LBB0_83
+        cmp r13d, 28
         je pixie_LBB0_107
-        cmp ebx, 50
-        je pixie_LBB0_90
-        cmp ebx, 57
-        je pixie_LBB0_81
-        cmp ebx, 59
-        je pixie_LBB0_104
-        cmp ebx, 60
-        je pixie_LBB0_115
-        cmp ebx, 61
-        je pixie_LBB0_78
-        cmp ebx, 62
-        je pixie_LBB0_98
-        cmp ebx, 327
+        cmp r13d, 31
+        je pixie_LBB0_109
+        cmp r13d, 50
         je pixie_LBB0_92
-        cmp ebx, 328
-        je pixie_LBB0_96
-        cmp ebx, 331
-        je pixie_LBB0_79
-        cmp ebx, 333
-        je pixie_LBB0_79
-        cmp ebx, 335
+        cmp r13d, 57
+        je pixie_LBB0_83
+        cmp r13d, 59
+        je pixie_LBB0_106
+        cmp r13d, 60
+        je pixie_LBB0_117
+        cmp r13d, 61
+        je pixie_LBB0_80
+        cmp r13d, 62
         je pixie_LBB0_100
-        cmp ebx, 336
-        je pixie_LBB0_93
-        cmp ebx, 339
+        cmp r13d, 327
         je pixie_LBB0_94
-        cmp ebx, 1
-        jne pixie_LBB0_44
-        jmp pixie_LBB0_148
-pixie_LBB0_71:
-        cmp r13d, 1179648
+        cmp r13d, 328
+        je pixie_LBB0_98
+        cmp r13d, 331
+        je pixie_LBB0_81
+        cmp r13d, 333
+        je pixie_LBB0_81
+        cmp r13d, 335
+        je pixie_LBB0_102
+        cmp r13d, 336
+        je pixie_LBB0_95
+        cmp r13d, 339
+        je pixie_LBB0_96
+        cmp r13d, 1
+        jne pixie_LBB0_46
+        jmp pixie_LBB0_150
+pixie_LBB0_73:
+        cmp r12d, 1179648
         setb cl
         cmp edx, 237
         setae sil
         and sil, cl
         cmp sil, 1
-        jne pixie_LBB0_82
+        jne pixie_LBB0_84
         cmp edx, 265
-        ja pixie_LBB0_108
-pixie_LBB0_73:
+        ja pixie_LBB0_110
+pixie_LBB0_75:
         call switch_mode
-        jmp pixie_LBB0_135
-pixie_LBB0_74:
-        add r13d, -393216
-        cmp r13d, 1245183
-        ja pixie_LBB0_135
+        jmp pixie_LBB0_137
+pixie_LBB0_76:
+        add r12d, -393216
+        cmp r12d, 1245183
+        ja pixie_LBB0_137
         lea eax, [rdx - 20]
         cmp eax, 25
-        jbe pixie_LBB0_84
+        jbe pixie_LBB0_86
         lea eax, [rdx - 46]
         cmp eax, 25
-        jbe pixie_LBB0_117
+        jbe pixie_LBB0_119
         add edx, -72
         cmp edx, 25
-        jbe pixie_LBB0_122
-        jmp pixie_LBB0_135
-pixie_LBB0_78:
+        jbe pixie_LBB0_124
+        jmp pixie_LBB0_137
+pixie_LBB0_80:
         call open_file_dialog
-        jmp pixie_LBB0_44
-pixie_LBB0_79:
+        jmp pixie_LBB0_46
+pixie_LBB0_81:
         test al, 4
-        jne pixie_LBB0_97
+        jne pixie_LBB0_99
         xor edx, edx
-        cmp ebx, 331
+        cmp r13d, 331
         sete dl
         or rdx, 2
         push 13
         pop rdi
         push 80
         pop rsi
-        jmp pixie_LBB0_91
-pixie_LBB0_81:
+        jmp pixie_LBB0_93
+pixie_LBB0_83:
         call toggle
-        jmp pixie_LBB0_44
-pixie_LBB0_82:
-        lea ecx, [r13 - 3014656]
+        jmp pixie_LBB0_46
+pixie_LBB0_84:
+        lea ecx, [r12 - 3014656]
         cmp ecx, 1376255
-        ja pixie_LBB0_111
+        ja pixie_LBB0_113
         lea eax, [rdx - 7]
         cmp eax, 38
-        ja pixie_LBB0_116
-pixie_LBB0_84:
+        ja pixie_LBB0_118
+pixie_LBB0_86:
         push 1
         pop rdi
-pixie_LBB0_123:
+pixie_LBB0_125:
         call step
-        jmp pixie_LBB0_135
-pixie_LBB0_85:
+        jmp pixie_LBB0_137
+pixie_LBB0_87:
         cmp dword[count], 0
-        je pixie_LBB0_44
+        je pixie_LBB0_46
         mov edi, dword[cursor]
         lea rax, [order]
         movzx eax, word[rax + 2*rdi]
-        imul rbx, rax, 125
-        lea rax, [names]
-        add rbx, rax
-        lea rsi, [rbp - 464]
+        imul r12, rax, 984
+        add r12, qword[names]
+        lea rsi, [rbp - 4352]
         call full_path
-        mov rdi, rbx
+        mov rdi, r12
         call length
         cmp eax, 4
-        jb pixie_LBB0_88
+        jb pixie_LBB0_90
         mov eax, eax
-        lea rdi, [rbx + rax]
+        lea rdi, [r12 + rax]
         add rdi, -4
-        lea rsi, [pixie_L_str_14]
+        lea rsi, [pixie_L_str_16]
         call compare
         test eax, eax
-        je pixie_LBB0_132
-pixie_LBB0_88:
+        je pixie_LBB0_134
+pixie_LBB0_90:
         push 8
         pop rdi
-        lea rsi, [rbp - 464]
-        lea rdx, [rbp - 528]
+        lea rsi, [rbp - 4352]
+        lea rdx, [rbp - 128]
         xor ecx, ecx
         xor r8d, r8d
         call native_call
         test rax, rax
-        je pixie_LBB0_124
-        lea rax, [pixie_L_str_27]
+        je pixie_LBB0_126
+        lea rax, [pixie_L_str_31]
         mov qword[status], rax
-        jmp pixie_LBB0_44
-pixie_LBB0_90:
+        jmp pixie_LBB0_46
+pixie_LBB0_92:
         push 13
         pop rdi
         push 80
         pop rsi
         push 4
         pop rdx
-pixie_LBB0_91:
+pixie_LBB0_93:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        jmp pixie_LBB0_44
-pixie_LBB0_92:
+        jmp pixie_LBB0_46
+pixie_LBB0_94:
         xor edi, edi
-        jmp pixie_LBB0_103
-pixie_LBB0_93:
+        jmp pixie_LBB0_105
+pixie_LBB0_95:
         mov edi, dword[cursor]
         inc edi
-        jmp pixie_LBB0_103
-pixie_LBB0_94:
+        jmp pixie_LBB0_105
+pixie_LBB0_96:
         cmp dword[count], 0
         sete cl
         test al, 3
         sete al
         or al, cl
-        je pixie_LBB0_114
+        je pixie_LBB0_116
         xor edi, edi
         call remove_entry
-        jmp pixie_LBB0_44
-pixie_LBB0_96:
+        jmp pixie_LBB0_46
+pixie_LBB0_98:
         mov edi, dword[cursor]
-        jmp pixie_LBB0_101
-pixie_LBB0_97:
+        jmp pixie_LBB0_103
+pixie_LBB0_99:
         xor edi, edi
-        cmp ebx, 331
+        cmp r13d, 331
         sete dil
         call step
-        jmp pixie_LBB0_44
-pixie_LBB0_98:
+        jmp pixie_LBB0_46
+pixie_LBB0_100:
         call open_folder_dialog
-        jmp pixie_LBB0_44
-pixie_LBB0_99:
+        jmp pixie_LBB0_46
+pixie_LBB0_101:
         xor eax, eax
         cmp dword[repeat_track], 0
         sete al
         mov dword[repeat_track], eax
-        jmp pixie_LBB0_44
-pixie_LBB0_100:
+        jmp pixie_LBB0_46
+pixie_LBB0_102:
         mov edi, dword[count]
-pixie_LBB0_101:
-        test edi, edi
-        je pixie_LBB0_44
-        dec edi
 pixie_LBB0_103:
+        test edi, edi
+        je pixie_LBB0_46
+        dec edi
+pixie_LBB0_105:
         call select_row
-        jmp pixie_LBB0_44
-pixie_LBB0_104:
+        jmp pixie_LBB0_46
+pixie_LBB0_106:
         xor eax, eax
         cmp dword[help], 0
         sete al
         mov dword[help], eax
-        jmp pixie_LBB0_44
-pixie_LBB0_105:
+        jmp pixie_LBB0_46
+pixie_LBB0_107:
         cmp dword[count], 0
-        je pixie_LBB0_44
+        je pixie_LBB0_46
         mov edi, dword[cursor]
         call queue_track
-        jmp pixie_LBB0_44
-pixie_LBB0_107:
+        jmp pixie_LBB0_46
+pixie_LBB0_109:
         xor eax, eax
         cmp dword[shuffle], 0
         sete al
         mov dword[shuffle], eax
-        jmp pixie_LBB0_44
-pixie_LBB0_108:
+        jmp pixie_LBB0_46
+pixie_LBB0_110:
         cmp edx, 293
-        ja pixie_LBB0_147
+        ja pixie_LBB0_149
         push 13
         pop rdi
         mov rsi, r15
         push 1
         pop rdx
-pixie_LBB0_110:
+pixie_LBB0_112:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        jmp pixie_LBB0_135
-pixie_LBB0_111:
-        cmp r13d, 4915200
+        jmp pixie_LBB0_137
+pixie_LBB0_113:
+        cmp r12d, 4915200
         setae cl
         add eax, -20
-        cmp ebx, eax
+        cmp r13d, eax
         setb al
         and al, cl
         cmp al, 1
-        jne pixie_LBB0_135
+        jne pixie_LBB0_137
         mov ecx, dword[count]
         cmp ecx, 23
         setae al
         cmp edx, 313
         setae dl
         and dl, al
-        add ebx, -75
+        add r13d, -75
         cmp dl, 1
-        jne pixie_LBB0_118
+        jne pixie_LBB0_120
         add ecx, -22
-        imul ecx, ebx
+        imul ecx, r13d
         mov eax, ecx
         xor edx, edx
         mov ecx, 329
         div ecx
         mov dword[first], eax
-        jmp pixie_LBB0_135
-pixie_LBB0_114:
+        jmp pixie_LBB0_137
+pixie_LBB0_116:
         mov edi, dword[cursor]
         lea rsi, [remove_path]
         call full_path
         mov byte[deleting], 1
         cmp dword[compact], 0
-        je pixie_LBB0_44
-pixie_LBB0_115:
+        je pixie_LBB0_46
+pixie_LBB0_117:
         call switch_mode
-        jmp pixie_LBB0_44
-pixie_LBB0_116:
+        jmp pixie_LBB0_46
+pixie_LBB0_118:
         lea eax, [rdx - 47]
         cmp eax, 40
-        ja pixie_LBB0_121
-pixie_LBB0_117:
+        ja pixie_LBB0_123
+pixie_LBB0_119:
         call toggle
-pixie_LBB0_135:
+pixie_LBB0_137:
         cmp byte[close_requested], 0
-        jne pixie_LBB0_148
+        jne pixie_LBB0_150
         test r14b, 8
-        je pixie_LBB0_139
+        je pixie_LBB0_141
         push 13
         pop rdi
         push 50
@@ -605,7 +593,7 @@ pixie_LBB0_135:
         setne sil
         and sil, dl
         cmp sil, 1
-        jne pixie_LBB0_139
+        jne pixie_LBB0_141
         mov ecx, ecx
         mov edx, dword[cursor]
         sub rdx, rax
@@ -617,23 +605,23 @@ pixie_LBB0_135:
         mov eax, 0
         cmovs edi, eax
         call select_row
-pixie_LBB0_139:
+pixie_LBB0_141:
         test r14b, 43
         je pixie_LBB0_13
         call draw
         jmp pixie_LBB0_13
-pixie_LBB0_118:
-        mov eax, ebx
+pixie_LBB0_120:
+        mov eax, r13d
         xor edx, edx
         push 15
         pop rsi
         div esi
-        mov ebx, eax
-        add ebx, dword[first]
-        cmp ebx, ecx
-        jae pixie_LBB0_135
+        mov r12d, eax
+        add r12d, dword[first]
+        cmp r12d, ecx
+        jae pixie_LBB0_137
         call clock_ticks
-        cmp ebx, dword[cursor]
+        cmp r12d, dword[cursor]
         mov r13, rax
         sete al
         mov rcx, qword[last_click]
@@ -645,27 +633,27 @@ pixie_LBB0_118:
         setl cl
         and cl, dl
         and cl, al
-        mov edi, ebx
+        mov edi, r12d
         cmp cl, 1
-        jne pixie_LBB0_133
+        jne pixie_LBB0_135
         call queue_track
         xor r13d, r13d
-        jmp pixie_LBB0_134
-pixie_LBB0_121:
+        jmp pixie_LBB0_136
+pixie_LBB0_123:
         lea eax, [rdx - 88]
         cmp eax, 38
-        ja pixie_LBB0_130
-pixie_LBB0_122:
-        xor edi, edi
-        jmp pixie_LBB0_123
+        ja pixie_LBB0_132
 pixie_LBB0_124:
+        xor edi, edi
+        jmp pixie_LBB0_125
+pixie_LBB0_126:
         xor esi, esi
-        mov rcx, qword[rbp - 528]
+        mov rcx, qword[rbp - 128]
         push 1
         pop r9
         push 10
         pop r10
-pixie_LBB0_125:
+pixie_LBB0_127:
         mov rax, rcx
         xor edx, edx
         div r10
@@ -674,90 +662,91 @@ pixie_LBB0_125:
         or dl, 48
         lea esi, [rdi + 1]
         mov r9d, edi
-        mov byte[rbp + r9 - 208], dl
+        mov byte[rbp + r9 - 64], dl
         lea r9d, [r8 + 1]
         cmp rcx, 9
         mov rcx, rax
-        ja pixie_LBB0_125
+        ja pixie_LBB0_127
         mov eax, r8d
         xor ecx, ecx
-        lea rbx, [detail]
-pixie_LBB0_127:
+        lea r8, [detail]
+pixie_LBB0_129:
         cmp rax, rcx
-        je pixie_LBB0_129
+        je pixie_LBB0_131
         mov edx, edi
-        mov dl, byte[rbp + rdx - 208]
-        mov byte[rcx + rbx], dl
+        mov dl, byte[rbp + rdx - 64]
+        mov byte[rcx + r8], dl
         inc rcx
         dec edi
-        jmp pixie_LBB0_127
-pixie_LBB0_129:
+        jmp pixie_LBB0_129
+pixie_LBB0_131:
         mov edi, esi
-        add rdi, rbx
-        lea rsi, [pixie_L_str_28]
+        add rdi, r8
+        lea rsi, [pixie_L_str_32]
         push 7
         pop rdx
+        mov r12, r8
         call memcpy
-        mov qword[status], rbx
-        jmp pixie_LBB0_44
-pixie_LBB0_130:
+        mov qword[status], r12
+        jmp pixie_LBB0_46
+pixie_LBB0_132:
         lea eax, [rdx - 184]
         cmp eax, 22
-        ja pixie_LBB0_141
+        ja pixie_LBB0_143
         xor eax, eax
         cmp dword[repeat_track], 0
         sete al
         mov dword[repeat_track], eax
-        jmp pixie_LBB0_135
-pixie_LBB0_132:
+        jmp pixie_LBB0_137
+pixie_LBB0_134:
         push 10
         pop rdi
         push 26
         pop rsi
-        lea rdx, [pixie_L_str_26]
-        lea rcx, [rbp - 464]
+        lea rdx, [pixie_L_str_30]
+        lea rcx, [rbp - 4352]
         xor r8d, r8d
         call native_call
         test rax, rax
-        jg pixie_LBB0_44
-        jmp pixie_LBB0_88
-pixie_LBB0_133:
+        jg pixie_LBB0_46
+        jmp pixie_LBB0_90
+pixie_LBB0_135:
         call select_row
-pixie_LBB0_134:
+pixie_LBB0_136:
         mov qword[last_click], r13
-        jmp pixie_LBB0_135
-pixie_LBB0_141:
+        jmp pixie_LBB0_137
+pixie_LBB0_143:
         lea eax, [rdx - 207]
         cmp eax, 23
-        ja pixie_LBB0_143
+        ja pixie_LBB0_145
         xor eax, eax
         cmp dword[shuffle], 0
         sete al
         mov dword[shuffle], eax
-        jmp pixie_LBB0_135
-pixie_LBB0_143:
+        jmp pixie_LBB0_137
+pixie_LBB0_145:
         lea eax, [rdx - 258]
         cmp eax, 21
-        ja pixie_LBB0_145
+        ja pixie_LBB0_147
         call open_file_dialog
-        jmp pixie_LBB0_135
-pixie_LBB0_145:
+        jmp pixie_LBB0_137
+pixie_LBB0_147:
         add edx, -288
         cmp edx, 21
-        ja pixie_LBB0_135
+        ja pixie_LBB0_137
         push 10
         pop rdi
         push 26
         pop rsi
-        lea rdx, [pixie_L_str_29]
-        jmp pixie_LBB0_110
-pixie_LBB0_147:
+        lea rdx, [pixie_L_str_33]
+        jmp pixie_LBB0_112
+pixie_LBB0_149:
         mov byte[close_requested], 1
-pixie_LBB0_148:
+pixie_LBB0_150:
         call stop_player
         call picker_process
         test rax, rax
-        je pixie_LBB0_150
+        je pixie_LBB0_152
         push 13
         pop rdi
         push 2
@@ -766,56 +755,56 @@ pixie_LBB0_148:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-pixie_LBB0_150:
-        lea rbx, [directory]
-        mov rdi, rbx
+pixie_LBB0_152:
+        lea r14, [directory]
+        mov rdi, r14
         call length
-        mov r14d, eax
+        mov r15d, eax
         call remember_position
         lea rsi, [settings_prefix]
         push 20
         pop rdx
-        lea r15, [rbp - 464]
-        mov rdi, r15
+        lea rbx, [rbp - 4352]
+        mov rdi, rbx
         call memcpy
-        lea rdi, [rbp - 444]
-        mov edx, r14d
-        mov rsi, rbx
+        lea rdi, [rbp - 4332]
+        mov edx, r15d
+        mov rsi, r14
         call memcpy
-        lea eax, [r14 + 20]
-        add r14d, 21
-        mov byte[rbp + rax - 464], 10
-        lea rdi, [r14 + rbp]
-        add rdi, -464
+        lea eax, [r15 + 20]
+        add r15d, 21
+        mov byte[rbp + rax - 4352], 10
+        lea rdi, [r15 + rbp]
+        add rdi, -4352
         mov edx, dword[compact]
-        lea rsi, [pixie_L_str_30]
+        lea rsi, [pixie_L_str_34]
         call store_number
         mov edx, dword[window_x]
-        lea rsi, [pixie_L_str_31]
+        lea rsi, [pixie_L_str_35]
         mov rdi, rax
         call store_number
         mov edx, dword[window_y]
-        lea rsi, [pixie_L_str_32]
+        lea rsi, [pixie_L_str_36]
         mov rdi, rax
         call store_number
         mov edx, dword[window_x+4]
-        lea rsi, [pixie_L_str_33]
+        lea rsi, [pixie_L_str_37]
         mov rdi, rax
         call store_number
         mov edx, dword[window_y+4]
-        lea rsi, [pixie_L_str_34]
+        lea rsi, [pixie_L_str_38]
         mov rdi, rax
         call store_number
-        sub rax, r15
+        sub rax, rbx
         lea rdx, [settings]
         push 11
         pop rdi
         xor esi, esi
-        mov rcx, r15
+        mov rcx, rbx
         mov r8, rax
         call native_call
         xor eax, eax
-        add rsp, 488
+        add rsp, 8408
         pop rbx
         pop r12
         pop r13
@@ -889,19 +878,20 @@ load_folder:
         push r13
         push r12
         push rbx
-        sub rsp, 472
+        sub rsp, 5224
         mov rbx, rdi
         call length
         mov r14d, eax
-        lea eax, [r14 - 125]
-        cmp eax, -125
+        mov eax, -4096
+        lea ecx, [r14 + rax]
+        cmp ecx, eax
         ja pixie_LBB3_3
         lea rax, [pixie_L_str_7]
         jmp pixie_LBB3_2
 pixie_LBB3_3:
         push 8
         pop rdi
-        lea rdx, [rbp - 256]
+        lea rdx, [rbp - 144]
         mov rsi, rbx
         xor ecx, ecx
         xor r8d, r8d
@@ -911,8 +901,8 @@ pixie_LBB3_3:
         lea rax, [pixie_L_str_8]
 pixie_LBB3_2:
         mov qword[status], rax
-pixie_LBB3_40:
-        add rsp, 472
+pixie_LBB3_57:
+        add rsp, 5224
         pop rbx
         pop r12
         pop r13
@@ -923,27 +913,28 @@ pixie_LBB3_40:
 pixie_LBB3_5:
         mov al, 1
         mov dword[rbp - 44], eax
-        test byte[rbp - 248], 16
+        test byte[rbp - 136], 16
         jne pixie_LBB3_10
         mov rdi, rbx
         call basename
         test rax, rax
         je pixie_LBB3_10
-        mov r15, rax
+        mov r12, rax
         mov rdi, rax
         call supported
         test eax, eax
-        je pixie_LBB3_41
-        mov r14d, r15d
-        sub r14d, ebx
-        je pixie_LBB3_42
-        mov dword[rbp - 44], 0
-        jmp pixie_LBB3_11
+        je pixie_LBB3_52
+        mov rdi, r12
+        call length
+        cmp eax, 984
+        jb pixie_LBB3_53
+        lea rax, [pixie_L_str_10]
+        jmp pixie_LBB3_2
 pixie_LBB3_10:
-        xor r15d, r15d
+        xor r12d, r12d
 pixie_LBB3_11:
         mov edx, r14d
-        lea rdi, [rbp - 192]
+        lea rdi, [rbp - 5264]
         mov rsi, rbx
         call memcpy
         cmp r14d, 1
@@ -953,27 +944,27 @@ pixie_LBB3_11:
         jmp pixie_LBB3_15
 pixie_LBB3_13:
         lea eax, [r14 - 1]
-        cmp byte[rbp + rax - 192], 47
+        cmp byte[rbp + rax - 5264], 47
         jne pixie_LBB3_15
         lea ecx, [r14 - 2]
-        cmp byte[rbp + rcx - 192], 58
+        cmp byte[rbp + rcx - 5264], 58
         cmove eax, r14d
         mov r14d, eax
 pixie_LBB3_15:
         mov eax, r14d
-        mov byte[rbp + rax - 192], 0
+        mov byte[rbp + rax - 5264], 0
         call media_generation
         mov rbx, rax
         push 4
         pop rdi
-        lea rsi, [rbp - 192]
+        lea rsi, [rbp - 5264]
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
         test rax, rax
-        js pixie_LBB3_31
-        mov r12, rax
+        js pixie_LBB3_44
+        mov r15, rax
         call remember_position
         or dword[queued], -1
         call stop_player
@@ -985,129 +976,201 @@ pixie_LBB3_15:
         and qword[status], 0
         lea edx, [r14 + 1]
         lea rdi, [directory]
-        lea rsi, [rbp - 192]
+        lea rsi, [rbp - 5264]
         call memcpy
         cmp byte[rbp - 44], 0
         jne pixie_LBB3_18
-        mov rdi, r15
+        mov rdi, r12
         call length
-        mov rdi, r15
+        mov rdi, r12
         mov esi, eax
         call add_entry
+        test eax, eax
+        je pixie_LBB3_55
 pixie_LBB3_18:
-        mov qword[rbp - 56], r15
-        lea r13, [rbp - 480]
+        mov qword[rbp - 56], r12
         lea eax, [r14 - 1]
-        mov qword[rbp - 64], rax
-        xor r15d, r15d
+        mov qword[rbp - 80], rax
+        xor r12d, r12d
 pixie_LBB3_19:
         cmp dword[count], 1999
-        ja pixie_LBB3_28
-        mov r8d, 256
+        ja pixie_LBB3_41
+        mov r8d, 1024
         push 13
         pop rdi
-        push 30
+        push 105
         pop rsi
-        mov rdx, r12
-        lea rcx, [rbp - 512]
+        mov rdx, r15
+        lea rcx, [rbp - 1168]
         call native_call
-        mov r15, rax
+        mov r12, rax
         test rax, rax
-        jle pixie_LBB3_28
-        mov rdi, r13
+        jle pixie_LBB3_41
+        cmp byte[rbp - 1136], 0
+        lea rbx, [rbp - 1136]
+        jne pixie_LBB3_34
+        xor eax, eax
+pixie_LBB3_23:
+        cmp rax, 8
+        je pixie_LBB3_26
+        mov cl, byte[rbp + rax - 1152]
+        cmp cl, 32
+        je pixie_LBB3_27
+        mov byte[rbp + rax - 69], cl
+        inc rax
+        jmp pixie_LBB3_23
+pixie_LBB3_26:
+        push 8
+        pop rax
+pixie_LBB3_27:
+        cmp byte[rbp - 1144], 32
+        je pixie_LBB3_33
+        mov ecx, eax
+        lea rdx, [rcx + rbp]
+        add rdx, -68
+        mov byte[rdx - 1], 46
+        add eax, 4
+        xor esi, esi
+pixie_LBB3_29:
+        cmp rsi, 3
+        je pixie_LBB3_33
+        mov dil, byte[rbp + rsi - 1144]
+        cmp dil, 32
+        je pixie_LBB3_32
+        mov byte[rdx + rsi], dil
+        inc rsi
+        jmp pixie_LBB3_29
+pixie_LBB3_32:
+        lea eax, [rcx + rsi]
+        inc eax
+pixie_LBB3_33:
+        mov eax, eax
+        mov byte[rbp + rax - 69], 0
+        lea rbx, [rbp - 69]
+pixie_LBB3_34:
+        mov rdi, rbx
         call length
-        test byte[rbp - 512], 16
+        test byte[rbp - 1168], 16
         jne pixie_LBB3_19
-        mov ebx, eax
-        mov rdi, r13
+        mov r13d, eax
+        mov rdi, rbx
         call supported
         test eax, eax
         je pixie_LBB3_19
         xor eax, eax
-        mov rcx, qword[rbp - 64]
-        cmp byte[rbp + rcx - 192], 47
-        lea ecx, [rbx + r14]
+        mov rcx, qword[rbp - 80]
+        cmp byte[rbp + rcx - 5264], 47
+        lea ecx, [r13 + r14]
         setne al
         add eax, ecx
-        cmp eax, 124
+        cmp eax, 4095
         ja pixie_LBB3_19
         cmp byte[rbp - 44], 0
-        jne pixie_LBB3_26
+        jne pixie_LBB3_39
         mov rdi, qword[rbp - 56]
-        mov rsi, r13
+        mov rsi, rbx
         call compare
         test eax, eax
-        je pixie_LBB3_27
-pixie_LBB3_26:
-        mov rdi, r13
-        mov esi, ebx
+        je pixie_LBB3_40
+pixie_LBB3_39:
+        mov rdi, rbx
+        mov esi, r13d
         call add_entry
-        jmp pixie_LBB3_19
-pixie_LBB3_27:
-        inc ebx
-        lea rdi, [names]
-        mov rsi, r13
-        mov rdx, rbx
+        test eax, eax
+        jne pixie_LBB3_19
+        jmp pixie_LBB3_59
+pixie_LBB3_40:
+        mov rdi, qword[names]
+        inc r13d
+        mov rsi, rbx
+        mov rdx, r13
         call memcpy
         jmp pixie_LBB3_19
-pixie_LBB3_28:
+pixie_LBB3_41:
         push 6
         pop rdi
-        mov rsi, r12
+        mov rsi, r15
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        test r15, r15
-        js pixie_LBB3_32
+        test r12, r12
+        js pixie_LBB3_45
+pixie_LBB3_42:
         cmp dword[count], 0
-        mov r13, qword[rbp - 56]
-        jne pixie_LBB3_34
-        lea rax, [pixie_L_str_13]
-        jmp pixie_LBB3_33
-pixie_LBB3_31:
-        lea rax, [pixie_L_str_11]
-        jmp pixie_LBB3_2
-pixie_LBB3_32:
+        jne pixie_LBB3_47
+        lea rax, [pixie_L_str_15]
+        jmp pixie_LBB3_46
+pixie_LBB3_44:
         lea rax, [pixie_L_str_12]
-        mov r13, qword[rbp - 56]
-pixie_LBB3_33:
+        jmp pixie_LBB3_2
+pixie_LBB3_45:
+        lea rax, [pixie_L_str_14]
+pixie_LBB3_46:
         mov qword[status], rax
-pixie_LBB3_34:
+pixie_LBB3_47:
         cmp byte[rbp - 44], 0
-        jne pixie_LBB3_39
+        jne pixie_LBB3_56
         mov r14d, dword[count]
+        mov r15, qword[names]
         add r14, r14
         xor ebx, ebx
-        lea r12, [order]
-pixie_LBB3_36:
+        lea r13, [order]
+pixie_LBB3_49:
         cmp r14, rbx
-        je pixie_LBB3_39
-        movzx r15d, word[rbx + r12]
-        imul rsi, r15, 125
-        lea rax, [names]
-        add rsi, rax
-        mov rdi, r13
+        je pixie_LBB3_56
+        movzx r12d, word[rbx + r13]
+        imul rsi, r12, 984
+        add rsi, r15
+        mov rdi, qword[rbp - 56]
         call compare
         add rbx, 2
         test eax, eax
-        jne pixie_LBB3_36
+        jne pixie_LBB3_49
         add rbx, -2
         lea rdi, [order+2]
         lea rsi, [order]
         mov rdx, rbx
         call memmove
-        mov word[order], r15w
+        mov word[order], r12w
         and dword[queued], 0
-pixie_LBB3_39:
-        call place
-        jmp pixie_LBB3_40
-pixie_LBB3_41:
+        jmp pixie_LBB3_56
+pixie_LBB3_52:
         lea rax, [pixie_L_str_9]
         jmp pixie_LBB3_2
-pixie_LBB3_42:
-        lea rax, [pixie_L_str_10]
+pixie_LBB3_53:
+        mov r14d, r12d
+        sub r14d, ebx
+        je pixie_LBB3_58
+        mov dword[rbp - 44], 0
+        jmp pixie_LBB3_11
+pixie_LBB3_55:
+        push 6
+        pop rdi
+        mov rsi, r15
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        lea rax, [pixie_L_str_13]
+        mov qword[status], rax
+pixie_LBB3_56:
+        call place
+        jmp pixie_LBB3_57
+pixie_LBB3_58:
+        lea rax, [pixie_L_str_11]
         jmp pixie_LBB3_2
+pixie_LBB3_59:
+        lea rax, [pixie_L_str_13]
+        mov qword[status], rax
+        push 6
+        pop rdi
+        mov rsi, r15
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        jmp pixie_LBB3_42
 draw:
         push rbp
         mov rbp, rsp
@@ -1237,7 +1300,7 @@ pixie_LBB4_16:
         mov rdi, rbx
         call basename
         cmp byte[directory], 0
-        lea rcx, [pixie_L_str_17]
+        lea rcx, [pixie_L_str_19]
         cmovne rcx, rbx
         cmp byte[rax], 0
         cmovne rcx, rax
@@ -1254,15 +1317,8 @@ pixie_LBB4_16:
         mov edx, dword[playing]
         mov rcx, rax
         test rax, rax
-        jne pixie_LBB4_19
-        test edx, edx
-        js pixie_LBB4_20
-        lea rcx, [order]
-        movzx ecx, word[rcx + 2*rdx]
-        imul rsi, rcx, 125
-        lea rcx, [names]
-        add rcx, rsi
-pixie_LBB4_19:
+        je pixie_LBB4_17
+pixie_LBB4_20:
         test edx, edx
         mov edx, 1549004
         mov esi, 11382445
@@ -1278,7 +1334,7 @@ pixie_LBB4_19:
         push 38
         pop r8
         call draw_label
-pixie_LBB4_22:
+pixie_LBB4_23:
         xor eax, eax
         cmp dword[count], 23
         setb al
@@ -1288,16 +1344,16 @@ pixie_LBB4_22:
         xor r15d, r15d
         push 1
         pop rbx
-pixie_LBB4_23:
+pixie_LBB4_24:
         cmp r14d, 405
-        je pixie_LBB4_30
+        je pixie_LBB4_31
         mov r13d, dword[first]
         add r13d, r15d
         mov r12d, dword[count]
         cmp r13d, r12d
-        jae pixie_LBB4_31
+        jae pixie_LBB4_32
         cmp r13d, dword[cursor]
-        jne pixie_LBB4_27
+        jne pixie_LBB4_28
         xor edi, edi
         mov esi, r14d
         mov edx, dword[rbp - 44]
@@ -1305,18 +1361,18 @@ pixie_LBB4_23:
         pop rcx
         mov r8d, 4408131
         call box
-pixie_LBB4_27:
+pixie_LBB4_28:
         mov eax, dword[playing]
         cmp r13d, eax
-        jne pixie_LBB4_29
+        jne pixie_LBB4_30
         push 6
         pop rdi
         mov esi, r14d
         mov edx, 15658734
-        lea rcx, [pixie_L_str_18]
+        lea rcx, [pixie_L_str_20]
         call draw_text
         mov eax, dword[playing]
-pixie_LBB4_29:
+pixie_LBB4_30:
         cmp r13d, eax
         mov edx, 11382445
         mov eax, 1549004
@@ -1324,9 +1380,8 @@ pixie_LBB4_29:
         mov eax, r13d
         lea rcx, [order]
         movzx eax, word[rcx + 2*rax]
-        imul rcx, rax, 125
-        lea rax, [names]
-        add rcx, rax
+        imul rcx, rax, 984
+        add rcx, qword[names]
         push 20
         pop rdi
         mov esi, r14d
@@ -1336,12 +1391,12 @@ pixie_LBB4_29:
         call draw_label
         inc r15d
         add r14d, 15
-        jmp pixie_LBB4_23
-pixie_LBB4_30:
-        mov r12d, dword[count]
+        jmp pixie_LBB4_24
 pixie_LBB4_31:
+        mov r12d, dword[count]
+pixie_LBB4_32:
         cmp r12d, 22
-        jbe pixie_LBB4_33
+        jbe pixie_LBB4_34
         mov eax, 7172
         xor edx, edx
         div r12d
@@ -1372,7 +1427,7 @@ pixie_LBB4_31:
         mov ecx, ebx
         mov r8d, 12303291
         call box
-pixie_LBB4_33:
+pixie_LBB4_34:
         mov rbx, qword[rbp - 72]
         lea esi, [rbx - 20]
         push 20
@@ -1395,7 +1450,7 @@ pixie_LBB4_33:
         mov rax, 3467883233871163222
         mov qword[rbp - 64], rax
         test rcx, rcx
-        js pixie_LBB4_35
+        js pixie_LBB4_36
         push 10
         pop rsi
         mov eax, ecx
@@ -1405,23 +1460,45 @@ pixie_LBB4_33:
         mov byte[rbp - 57], al
         add dl, 48
         mov byte[rbp - 56], dl
-pixie_LBB4_35:
+pixie_LBB4_36:
         cmp byte[deleting], 0
-        je pixie_LBB4_37
-        lea rcx, [pixie_L_str_19]
-        jmp pixie_LBB4_40
-pixie_LBB4_37:
+        je pixie_LBB4_38
+        lea rcx, [pixie_L_str_21]
+        jmp pixie_LBB4_41
+pixie_LBB4_38:
         cmp dword[help], 0
-        je pixie_LBB4_39
-        lea rcx, [pixie_L_str_20]
-        jmp pixie_LBB4_40
-pixie_LBB4_39:
+        je pixie_LBB4_40
+        lea rcx, [pixie_L_str_22]
+        jmp pixie_LBB4_41
+pixie_LBB4_17:
+        test edx, edx
+        js pixie_LBB4_21
+        mov rcx, qword[names]
+        test rcx, rcx
+        je pixie_LBB4_21
+        lea rsi, [order]
+        movzx esi, word[rsi + 2*rdx]
+        imul rsi, rsi, 984
+        add rcx, rsi
+        jmp pixie_LBB4_20
+pixie_LBB4_21:
+        cmp dword[count], 0
+        jne pixie_LBB4_23
+        lea rcx, [pixie_L_str_9]
+        push 8
+        pop rdi
+        push 23
+        pop rsi
+        mov edx, 11382445
+        call draw_text
+        jmp pixie_LBB4_23
+pixie_LBB4_40:
         mov eax, 4294967295
         cmp rcx, rax
-        lea rax, [pixie_L_str_21]
+        lea rax, [pixie_L_str_23]
         lea rcx, [rbp - 64]
         cmovg rcx, rax
-pixie_LBB4_40:
+pixie_LBB4_41:
         mov esi, ebx
         add esi, -18
         push 8
@@ -1439,17 +1516,6 @@ pixie_LBB4_40:
         pop r15
         pop rbp
         ret
-pixie_LBB4_20:
-        cmp dword[count], 0
-        jne pixie_LBB4_22
-        lea rcx, [pixie_L_str_9]
-        push 8
-        pop rdi
-        push 23
-        pop rsi
-        mov edx, 11382445
-        call draw_text
-        jmp pixie_LBB4_22
 select_row:
         push rbp
         mov rbp, rsp
@@ -1579,19 +1645,19 @@ pixie_LBB10_6:
 pixie_LBB10_3:
         test rbx, rbx
         je pixie_LBB10_4
-        lea rsi, [pixie_L_str_14]
+        lea rsi, [pixie_L_str_16]
         mov rdi, rbx
         call compare
         push 1
         pop r14
         test eax, eax
         je pixie_LBB10_10
-        lea rsi, [pixie_L_str_15]
+        lea rsi, [pixie_L_str_17]
         mov rdi, rbx
         call compare
         test eax, eax
         je pixie_LBB10_10
-        lea rsi, [pixie_L_str_16]
+        lea rsi, [pixie_L_str_18]
         mov rdi, rbx
         call compare
         xor r14d, r14d
@@ -1647,33 +1713,64 @@ add_entry:
         push r12
         push rbx
         sub rsp, 24
-        mov qword[rbp - 56], rsi
+        mov r13d, esi
         mov r14, rdi
-        mov r13d, dword[count]
+        mov eax, dword[count]
+        cmp eax, dword[add_entry.slots]
+        jne pixie_LBB13_1
+        lea ecx, [rax + rax]
+        mov edx, 2000
+        cmp ecx, edx
+        cmovb edx, ecx
+        test eax, eax
+        push 32
+        pop rbx
+        cmovne ebx, edx
+        imul edx, ebx, 984
+        xor r12d, r12d
+        push 13
+        pop rdi
+        push 57
+        pop rsi
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jle pixie_LBB13_9
+        mov r15, rax
+        mov qword[rbp - 48], r13
+        mov qword[names], rax
+        mov dword[add_entry.slots], ebx
+        mov eax, dword[count]
+        jmp pixie_LBB13_4
+pixie_LBB13_1:
+        mov qword[rbp - 48], r13
+        mov r15, qword[names]
+pixie_LBB13_4:
+        mov r13d, eax
         lea rax, [order]
         lea rbx, [rax + 2*r13]
-        lea r15, [names]
-        mov qword[rbp - 48], r13
-pixie_LBB13_1:
+        mov qword[rbp - 56], r13
+pixie_LBB13_5:
         test r13, r13
-        je pixie_LBB13_4
+        je pixie_LBB13_8
         lea eax, [r13 - 1]
         lea rcx, [order]
         movzx r12d, word[rcx + 2*rax]
-        imul rsi, r12, 125
+        imul rsi, r12, 984
         add rsi, r15
         mov rdi, r14
         call compare
         test eax, eax
-        jns pixie_LBB13_4
+        jns pixie_LBB13_8
         mov word[rbx], r12w
         add rbx, -2
         dec r13
-        jmp pixie_LBB13_1
-pixie_LBB13_4:
-        imul rax, qword[rbp - 48], 125
+        jmp pixie_LBB13_5
+pixie_LBB13_8:
+        imul rax, qword[rbp - 56], 984
         add r15, rax
-        mov rdx, qword[rbp - 56]
+        mov rdx, qword[rbp - 48]
         inc edx
         mov rdi, r15
         mov rsi, r14
@@ -1684,6 +1781,10 @@ pixie_LBB13_4:
         mov ecx, r13d
         lea rdx, [order]
         mov word[rdx + 2*rcx], ax
+        push 1
+        pop r12
+pixie_LBB13_9:
+        mov eax, r12d
         add rsp, 24
         pop rbx
         pop r12
@@ -1806,7 +1907,7 @@ draw_label:
         push r13
         push r12
         push rbx
-        sub rsp, 136
+        sub rsp, 200
         mov ebx, r9d
         mov r12d, r8d
         mov r13, rcx
@@ -1846,7 +1947,7 @@ pixie_LBB17_7:
         test r8b, r8b
         je pixie_LBB17_15
         lea r8d, [rcx + 4]
-        cmp r8d, 124
+        cmp r8d, 192
         ja pixie_LBB17_15
         mov r10b, byte[r13]
         inc r13
@@ -1855,7 +1956,7 @@ pixie_LBB17_11:
         mov r9d, ecx
         mov r13, r11
         mov ecx, ecx
-        mov byte[rbp + rcx - 176], r10b
+        mov byte[rbp + rcx - 240], r10b
         cmp r11, rax
         jae pixie_LBB17_14
         mov r10b, byte[r13]
@@ -1864,7 +1965,7 @@ pixie_LBB17_11:
         lea r8d, [r9 + 2]
         lea ecx, [r9 + 1]
         lea r11, [r13 + 1]
-        cmp r8d, 125
+        cmp r8d, 193
         jb pixie_LBB17_11
 pixie_LBB17_14:
         inc r9d
@@ -1872,10 +1973,10 @@ pixie_LBB17_14:
         jmp pixie_LBB17_7
 pixie_LBB17_15:
         mov eax, ecx
-        mov byte[rbp + rax - 176], 0
-        lea rcx, [rbp - 176]
+        mov byte[rbp + rax - 240], 0
+        lea rcx, [rbp - 240]
         call draw_text
-        add rsp, 136
+        add rsp, 200
         pop rbx
         pop r12
         pop r13
@@ -1933,35 +2034,39 @@ full_path:
         push r12
         push rbx
         push rax
-        mov rbx, rsi
-        mov r15d, edi
-        lea r12, [directory]
+        mov r14, rsi
+        mov r12d, edi
+        lea r13, [directory]
+        mov rdi, r13
+        call length
+        mov ebx, eax
+        mov r15d, eax
+        mov rdi, r14
+        mov rsi, r13
+        mov rdx, r15
+        call memcpy
+        lea eax, [rbx - 1]
+        cmp byte[r14 + rax], 47
+        je pixie_LBB19_2
+        inc ebx
+        mov byte[r14 + r15], 47
+        mov r15, rbx
+pixie_LBB19_2:
+        mov eax, r12d
+        lea rcx, [order]
+        movzx eax, word[rcx + 2*rax]
+        imul r12, rax, 984
+        add r12, qword[names]
         mov rdi, r12
         call length
         mov r13d, eax
-        mov r14d, eax
-        mov rdi, rbx
+        add r14, r15
+        lea edx, [r13 + 1]
+        mov rdi, r14
         mov rsi, r12
-        mov rdx, r14
         call memcpy
-        dec r13d
-        cmp byte[rbx + r13], 47
-        je pixie_LBB19_2
-        mov byte[rbx + r14], 47
-        inc r14d
-pixie_LBB19_2:
-        mov eax, r15d
-        lea rcx, [order]
-        movzx eax, word[rcx + 2*rax]
-        imul rax, rax, 125
-        lea r15, [names]
-        add r15, rax
-        mov rdi, r15
-        call length
-        add rbx, r14
-        lea edx, [rax + 1]
-        mov rdi, rbx
-        mov rsi, r15
+        add ebx, r13d
+        mov eax, ebx
         add rsp, 8
         pop rbx
         pop r12
@@ -1969,7 +2074,7 @@ pixie_LBB19_2:
         pop r14
         pop r15
         pop rbp
-        jmp memcpy
+        ret
 remove_entry:
         push rbp
         mov rbp, rsp
@@ -2003,7 +2108,7 @@ pixie_LBB20_5:
         call delete_file
         test rax, rax
         je pixie_LBB20_8
-        lea rax, [pixie_L_str_25]
+        lea rax, [pixie_L_str_29]
         mov qword[status], rax
 pixie_LBB20_7:
         pop rbx
@@ -2053,13 +2158,12 @@ pixie_LBB20_17:
         mov eax, dword[count]
         cmp eax, r14d
         jbe pixie_LBB20_22
-        imul rdi, r14, 125
-        lea rcx, [names]
+        mov rcx, qword[names]
+        imul rdi, r14, 984
         add rdi, rcx
-        imul rsi, rax, 125
+        imul rsi, rax, 984
         add rsi, rcx
-        push 125
-        pop rdx
+        mov edx, 984
         call memcpy
         mov eax, dword[count]
         xor ecx, ecx
@@ -2209,59 +2313,67 @@ pixie_L_str_8:
 pixie_L_str_9:
         db 79,112,101,110,32,97,110,32,77,80,51,44,32,87,65,86,32,111,114,32,88,77,32,102,105,108,101,0
 pixie_L_str_10:
-        db 85,115,101,32,97,110,32,97,98,115,111,108,117,116,101,32,102,105,108,101,32,112,97,116,104,0
+        db 70,105,108,101,32,110,97,109,101,32,105,115,32,116,111,111,32,108,111,110,103,0
 pixie_L_str_11:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,102,111,108,100,101,114,0
+        db 85,115,101,32,97,110,32,97,98,115,111,108,117,116,101,32,102,105,108,101,32,112,97,116,104,0
 pixie_L_str_12:
-        db 67,111,117,108,100,32,110,111,116,32,114,101,97,100,32,101,118,101,114,121,32,101,110,116,114,121,0
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,102,111,108,100,101,114,0
 pixie_L_str_13:
-        db 78,111,32,115,117,112,112,111,114,116,101,100,32,97,117,100,105,111,32,102,105,108,101,115,0
+        db 79,117,116,32,111,102,32,109,101,109,111,114,121,0
 pixie_L_str_14:
-        db 46,109,112,51,0
+        db 67,111,117,108,100,32,110,111,116,32,114,101,97,100,32,101,118,101,114,121,32,101,110,116,114,121,0
 pixie_L_str_15:
-        db 46,119,97,118,0
+        db 78,111,32,115,117,112,112,111,114,116,101,100,32,97,117,100,105,111,32,102,105,108,101,115,0
 pixie_L_str_16:
-        db 46,120,109,0
+        db 46,109,112,51,0
 pixie_L_str_17:
-        db 80,105,120,105,101,0
+        db 46,119,97,118,0
 pixie_L_str_18:
+        db 46,120,109,0
+pixie_L_str_19:
+        db 80,105,120,105,101,0
+pixie_L_str_20:
         db 62,0
 pixie_L__const_draw_level:
         db 86,111,108,117,109,101,32,48,48,47,49,48,0
-pixie_L_str_19:
-        db 68,101,108,101,116,101,32,102,105,108,101,63,32,69,110,116,101,114,32,47,32,69,115,99,0
-pixie_L_str_20:
-        db 79,32,79,112,101,110,32,47,32,80,32,80,108,97,121,32,47,32,82,32,82,101,112,101,97,116,32,47,32,83,32,83,104,117,102,102,108,101,0
 pixie_L_str_21:
-        db 77,117,116,101,100,0
+        db 68,101,108,101,116,101,32,102,105,108,101,63,32,69,110,116,101,114,32,47,32,69,115,99,0
 pixie_L_str_22:
-        db 67,111,117,108,100,32,110,111,116,32,112,108,97,121,32,116,104,105,115,32,102,105,108,101,0
+        db 79,32,79,112,101,110,32,47,32,80,32,80,108,97,121,32,47,32,82,32,82,101,112,101,97,116,32,47,32,83,32,83,104,117,102,102,108,101,0
 pixie_L_str_23:
-        db 47,80,82,79,71,82,65,77,83,47,65,67,57,55,83,78,68,46,66,73,78,0
+        db 77,117,116,101,100,0
 pixie_L_str_24:
-        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,65,67,57,55,115,110,100,0
+        db 67,111,117,108,100,32,110,111,116,32,112,108,97,121,32,116,104,105,115,32,102,105,108,101,0
 pixie_L_str_25:
-        db 67,111,117,108,100,32,110,111,116,32,100,101,108,101,116,101,32,102,105,108,101,0
+        db 45,104,32,0
 pixie_L_str_26:
-        db 47,80,82,79,71,82,65,77,83,47,77,80,51,73,78,70,79,46,66,73,78,0
+        db 80,97,116,104,32,116,111,111,32,108,111,110,103,32,102,111,114,32,65,67,57,55,115,110,100,0
 pixie_L_str_27:
-        db 67,111,117,108,100,32,110,111,116,32,114,101,97,100,32,102,105,108,101,32,105,110,102,111,114,109,97,116,105,111,110,0
+        db 47,80,82,79,71,82,65,77,83,47,65,67,57,55,83,78,68,46,66,73,78,0
 pixie_L_str_28:
-        db 32,98,121,116,101,115,0
+        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,65,67,57,55,115,110,100,0
 pixie_L_str_29:
+        db 67,111,117,108,100,32,110,111,116,32,100,101,108,101,116,101,32,102,105,108,101,0
+pixie_L_str_30:
+        db 47,80,82,79,71,82,65,77,83,47,77,80,51,73,78,70,79,46,66,73,78,0
+pixie_L_str_31:
+        db 67,111,117,108,100,32,110,111,116,32,114,101,97,100,32,102,105,108,101,32,105,110,102,111,114,109,97,116,105,111,110,0
+pixie_L_str_32:
+        db 32,98,121,116,101,115,0
+pixie_L_str_33:
         db 47,80,82,79,71,82,65,77,83,47,86,79,76,85,77,69,46,66,73,78,0
         align 16
 settings_prefix:
         db 91,80,105,120,105,101,93,10,108,97,115,116,95,102,111,108,100,101,114,61,0
-pixie_L_str_30:
-        db 99,111,109,112,97,99,116,61,0
-pixie_L_str_31:
-        db 119,105,110,95,120,95,110,111,114,109,97,108,61,0
-pixie_L_str_32:
-        db 119,105,110,95,121,95,110,111,114,109,97,108,61,0
-pixie_L_str_33:
-        db 119,105,110,95,120,95,115,109,97,108,108,61,0
 pixie_L_str_34:
+        db 99,111,109,112,97,99,116,61,0
+pixie_L_str_35:
+        db 119,105,110,95,120,95,110,111,114,109,97,108,61,0
+pixie_L_str_36:
+        db 119,105,110,95,121,95,110,111,114,109,97,108,61,0
+pixie_L_str_37:
+        db 119,105,110,95,120,95,115,109,97,108,108,61,0
+pixie_L_str_38:
         db 119,105,110,95,121,95,115,109,97,108,108,61,0
 virtual at pixie_bss
         align 4
@@ -2311,13 +2423,16 @@ folder_generation:
         rb 8
         align 16
 directory:
-        rb 125
-        align 16
+        rb 4096
+        align 8
 names:
-        rb 250000
+        rb 8
         align 16
 order:
         rb 4000
+        align 4
+add_entry.slots:
+        rb 4
         align 4
 stop_requested:
         rb 1
@@ -2332,7 +2447,7 @@ help:
         rb 4
         align 16
 remove_path:
-        rb 125
+        rb 4096
         align 16
 detail:
         rb 40

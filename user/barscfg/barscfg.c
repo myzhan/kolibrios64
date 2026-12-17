@@ -12,15 +12,15 @@ extern uint64_t dialog_pid __attribute__((visibility("hidden")));
 
 enum { WIDTH = 700, HEIGHT = 445, MAX_PINS = 16, ICONS = 131, LIST_ROWS = 11,
        SYS_SYSTEM = 13, SYS_WAIT = 15, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72,
-       SYSTEM_DOCK = 95, SYSTEM_TASKBAR = 96 };
+       SYSTEM_DOCK = 95, DOCK_READ_WIDE = 6, DOCK_WRITE_WIDE = 7, SYSTEM_TASKBAR = 96 };
 enum { KEY = 1, CLICK = 2, CLOSE = 16, FULL = 1, ALWAYS = 2 };
 enum { PAPER = 0xf0f0f0, WHITE = 0xffffff, BLUE = 0xdaeefa, GREY = 0xe2e4e8,
        INK = 0x121212, ACCENT = 0x326684, RED = 0xb63a47 };
 
-struct Pin { uint32_t icon, reserved; char name[32], path[128], args[128]; };
+struct Pin { uint32_t icon, reserved; char name[32], path[4096], args[4096]; };
 struct Dock { uint32_t magic, edge, flags, count; struct Pin pins[MAX_PINS]; };
 struct Taskbar { uint32_t magic, flags, height, soften, offset, keyboard; };
-_Static_assert(sizeof(struct Dock) == 4752, "Docky settings ABI");
+_Static_assert(sizeof(struct Dock) == 131728, "Docky settings ABI");
 _Static_assert(sizeof(struct Taskbar) == 24, "Taskbar settings ABI");
 
 static struct Dock dock_config;
@@ -157,7 +157,7 @@ static void select_pin(unsigned index)
 static void apply(void)
 {
     long result = taskbar_page ? OS(SYS_SYSTEM, SYSTEM_TASKBAR, 1, &taskbar_config, 0) :
-                                OS(SYS_SYSTEM, SYSTEM_DOCK, 1, &dock_config, 0);
+                                OS(SYS_SYSTEM, SYSTEM_DOCK, DOCK_WRITE_WIDE, &dock_config, 0);
     status = result ? -1 : 1;
 }
 
@@ -268,7 +268,7 @@ static int key(unsigned value)
 
 int barscfg_main(void)
 {
-    if (OS(SYS_SYSTEM, SYSTEM_DOCK, 0, &dock_config, 0) < 0) return 1;
+    if (OS(SYS_SYSTEM, SYSTEM_DOCK, DOCK_READ_WIDE, &dock_config, 0) < 0) return 1;
     if (OS(SYS_SYSTEM, SYSTEM_TASKBAR, 0, &taskbar_config, 0) < 0) return 1;
     if (OS(SYS_SYSTEM, PLACE, WIDTH | HEIGHT<<16, 150 | 111<<16, 0) < 0) return 1;
     OS(SYS_SYSTEM, TITLE, "Panels", 6, 0);
@@ -277,13 +277,13 @@ int barscfg_main(void)
         if (poll_file_dialog()) {
             char *path = dock_config.pins[browse_pin].path;
             unsigned n = 0;
-            while (n < 127 && dialog_path[n]) { path[n] = dialog_path[n]; ++n; }
+            while (n < sizeof(dock_config.pins[0].path)-1 && dialog_path[n]) { path[n] = dialog_path[n]; ++n; }
             path[n] = 0;
             select_pin(browse_pin);
             edit_field = 2;
         }
         paint();
-        long events = OS(SYS_WAIT, KEY | CLICK | CLOSE, dialog_pid ? 4 : -1, 0, 0);
+        long events = OS(SYS_WAIT, KEY | CLICK | CLOSE | (dialog_pid ? 256 : 0), -1, 0, dialog_pid);
         if (events < 0 || (events & CLOSE)) break;
         if ((events & KEY) && !key(key_event())) break;
         if (events & CLICK) click(click_event());

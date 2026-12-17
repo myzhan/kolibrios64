@@ -298,6 +298,7 @@ smp_wait:
         ret
 
 smp_prepare_cpu:
+        mov     dword [r14+SMP_DTS_STATE],0
         lea     rdi, [r14+SMP_CPU_GDT]
         lea     rsi, [cpu_gdt]
         mov     ecx, CPU_GDT_SIZE / 8
@@ -399,6 +400,7 @@ smp_ipi_ack:
         mov     eax, SMP_READY
         mov     ecx, SMP_ONLINE
         lock cmpxchg [rdx+SMP_CPU_STATE], ecx
+        jmp     coretemp_sample_ipi
 .done:
         ret
 

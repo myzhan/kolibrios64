@@ -7,6 +7,70 @@ fs_ntfs_make_dir:
         xor     r8d,r8d
         jmp     fs_ntfs_create_node
 
+; RCX local source on the selected volume, RDX local destination,
+; R8D destination NTFS volume.
+fs_ntfs_copy_replace:
+        fs_enter
+        mov     r12,rdx
+        mov     ebx,r8d
+        call    fs_open_local
+        test    eax,eax
+        jnz     .out
+        mov     r13d,edx
+        mov     eax,edx
+        shl     eax,6
+        lea     rsi,[fs_fd_table]
+        add     rsi,rax
+        mov     eax,FS_EPERM
+        cmp     qword [rsi+FS_FD_IS_DIR],0
+        jne     .close
+        mov     r14,[rsi+FS_FD_SIZE_OFF]
+        mov     eax,ebx
+        call    fs_select_volume
+        xor     r15d,r15d
+        mov     rcx,r12
+        call    fs_stream_resolve
+        cmp     eax,FS_ENOENT
+        je      .create
+        test    eax,eax
+        jnz     .close
+        jmp     .replace
+.create:
+        mov     rcx,r12
+        mov     edx,NTFS_NEW_ARCHIVE
+        xor     r8d,r8d
+        call    fs_ntfs_create_node
+        test    eax,eax
+        jnz     .close
+        test    r14,r14
+        jz      .close
+        mov     r15d,1
+.replace:
+        mov     rcx,r12
+        mov     rdx,r13
+        mov     r8,r14
+        call    fs_ntfs_replace_from_file
+        test    eax,eax
+        jz      .close
+        test    r15d,r15d
+        jz      .close
+        cmp     byte [fs_write_failed],0
+        jne     .close
+        mov     ebx,eax
+        mov     rcx,r12
+        xor     edx,edx
+        call    fs_ntfs_delete           ; remove an unused new name after preflight failure
+        test    eax,eax
+        cmovz   eax,ebx
+.close:
+        mov     ebx,eax
+        mov     ecx,r13d
+        call    fs_close
+        mov     eax,ebx
+.out:
+        fs_leave
+        ret
+
 ; RCX path, RDX data, R8 length, R9D write mode.
 fs_ntfs_write_file:
         fs_enter
@@ -149,19 +213,8 @@ fs_ntfs_create_node:
         call    fs_lfn_prepare
         test    eax,eax
         jnz     .out
-        lea     rsi,[fs_lfn_units]
-        xor     r13d,r13d
-.units:
-        cmp     r13d,FS_LFN_MAX_UNITS
-        jae     .name_ready
-        mov     ax,[rsi+r13*2]
-        test    ax,ax
-        jz      .name_ready
-        cmp     ax,0xffff
-        je      .name_ready
-        inc     r13d
-        jmp     .units
-.name_ready:
+        call    fs_ntfs_pending_name_length
+        mov     r13d,eax
         mov     rcx,[rsp+40]
         mov     r8d,r13d
         call    fs_ntfs_find_index_insert
@@ -364,9 +417,7 @@ fs_ntfs_create_node:
         call    fs_ntfs_write_split_leaves
         test    eax,eax
         jnz     .failed
-        mov     rcx,[rsp+40]
-        lea     rdx,[fs_ntfs_split_parent]
-        call    fs_ntfs_commit_record
+        call    fs_ntfs_publish_split_metadata
         jmp     .flush_index
 .publish_root:
         mov     rcx,[rsp+120]
@@ -411,6 +462,28 @@ fs_ntfs_create_node:
         fs_leave
         ret
 
+; An exact multiple of the VFAT slot capacity has no terminator.
+fs_ntfs_pending_name_length:
+        movzx   ecx,byte [fs_lfn_slots]
+        imul    ecx,FS_LFN_SLOT_UNITS
+        mov     eax,FS_LFN_MAX_UNITS
+        cmp     ecx,eax
+        cmova   ecx,eax
+        lea     r8,[fs_lfn_units]
+        xor     eax,eax
+.unit:
+        cmp     eax,ecx
+        jae     .out
+        mov     dx,[r8+rax*2]
+        test    dx,dx
+        jz      .out
+        cmp     dx,0xffff
+        je      .out
+        inc     eax
+        jmp     .unit
+.out:
+        ret
+
 ; Compare the pending Win32 name to RCX FILE_NAME using the volume's table.
 ; EDX is the number of UTF-16 units in the pending name.
 fs_ntfs_create_collate:
@@ -446,46 +519,23 @@ fs_ntfs_create_record:
         mov     r14d,r8d
         mov     r15,r9
         lea     rbx,[fs_ntfs_resize_record]
-        mov     r11d,[fs_ntfs_record_bytes]
-        mov     ecx,r11d
-        xor     eax,eax
-        mov     rdi,rbx
-        rep     stosb
-        mov     eax,r11d
-        shr     eax,9
-        inc     eax
-        mov     word [rbx+4],48
-        mov     [rbx+6],ax
-        cmp     dword [fs_ntfs_data_first],'FILE'
-        jne     .attributes
-        movzx   edx,word [fs_ntfs_data_first+4]
-        lea     rsi,[fs_ntfs_data_first]
-        mov     dx,[rsi+rdx]
-        mov     [rbx+48],dx
-.attributes:
-        lea     eax,[rax*2+55]
-        and     eax,-8
-        mov     [rbx+20],ax
-        lea     rdi,[rbx+rax]
+        mov     rcx,rbx
+        mov     rdx,r12
+        call    fs_ntfs_init_record_header
+        mov     rdi,rdx
         lea     ecx,[r14*2+97]
         and     ecx,-8
         lea     rdx,[rdi+96+rcx+80+8]
-        lea     rax,[rbx+r11]
+        mov     eax,[fs_ntfs_record_bytes]
+        add     rax,rbx
         cmp     rdx,rax
         ja      .large
-        mov     dword [rbx],'FILE'
-        mov     rax,r12
-        shr     rax,48
-        mov     [rbx+16],ax
         mov     word [rbx+18],1
-        mov     word [rbx+22],1
         test    r15d,NTFS_NEW_DIRECTORY
         jz      .header
         or      word [rbx+22],2
 .header:
-        mov     [rbx+28],r11d
         mov     word [rbx+40],3
-        mov     [rbx+44],r12d
 
         mov     dword [rdi],NTFS_STANDARD_INFO
         mov     dword [rdi+4],96
@@ -580,5 +630,41 @@ fs_ntfs_create_record:
 .large:
         mov     eax,FS_ENOTSUP
 .out:
+        fs_leave
+        ret
+
+
+; RCX output FILE, RDX new reference. Initialize the FILE and its USA
+; from the free record checked by the allocator. Return RDX attributes.
+fs_ntfs_init_record_header:
+        fs_enter
+        mov     rbx,rcx
+        mov     r12,rdx
+        mov     ecx,[fs_ntfs_record_bytes]
+        mov     rdi,rbx
+        xor     eax,eax
+        rep     stosb
+        mov     dword [rbx],'FILE'
+        mov     word [rbx+4],48
+        mov     eax,[fs_ntfs_record_bytes]
+        mov     [rbx+28],eax
+        shr     eax,9
+        inc     eax
+        mov     [rbx+6],ax
+        cmp     dword [fs_ntfs_data_first],'FILE'
+        jne     .attributes
+        movzx   edx,word [fs_ntfs_data_first+4]
+        lea     rsi,[fs_ntfs_data_first]
+        mov     dx,[rsi+rdx]
+        mov     [rbx+48],dx
+.attributes:
+        lea     eax,[rax*2+55]
+        and     eax,-8
+        mov     [rbx+20],ax
+        lea     rdx,[rbx+rax]
+        mov     [rbx+44],r12d
+        shr     r12,48
+        mov     [rbx+16],r12w
+        mov     word [rbx+22],1
         fs_leave
         ret

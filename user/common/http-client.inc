@@ -1,186 +1,5 @@
-; Parse a plain HTTP URL into a request, authority and default local filename.
-parse_url:
-        lea     rsi, [url]
-        mov     eax, [rsi]
-        or      eax, 0x20202020
-        cmp     eax, 'http'
-        jne     .bad
-        cmp     word [rsi+4], ':/'
-        jne     .bad
-        cmp     byte [rsi+6], '/'
-        jne     .bad
-        add     rsi, 7
-        mov     r12, rsi
-        lea     rdi, [hostname]
-        xor     ecx, ecx
-.host:
-        mov     al, [rsi]
-        test    al, al
-        jz      .authority
-        cmp     al, ':'
-        je      .authority
-        cmp     al, '/'
-        je      .authority
-        cmp     al, '?'
-        je      .authority
-        cmp     al, '#'
-        je      .authority
-        cmp     al, '.'
-        je      .copy_host
-        cmp     al, '-'
-        je      .copy_host
-        cmp     al, '0'
-        jb      .bad
-        cmp     al, '9'
-        jbe     .copy_host
-        or      al, 32
-        cmp     al, 'a'
-        jb      .bad
-        cmp     al, 'z'
-        ja      .bad
-.copy_host:
-        inc     ecx
-        cmp     ecx, 253
-        ja      .bad
-        stosb
-        inc     rsi
-        jmp     .host
-.authority:
-        test    ecx, ecx
-        jz      .bad
-        mov     byte [rdi], 0
-        mov     dword [remote_port], 80
-        cmp     al, ':'
-        jne     .resource
-        inc     rsi
-        xor     edx, edx
-.port:
-        movzx   eax, byte [rsi]
-        sub     eax, '0'
-        cmp     eax, 9
-        ja      .port_end
-        imul    edx, 10
-        add     edx, eax
-        cmp     edx, 65535
-        ja      .bad
-        inc     rsi
-        jmp     .port
-.port_end:
-        test    edx, edx
-        jz      .bad
-        mov     [remote_port], edx
-.resource:
-        mov     r13, rsi
-        mov     rcx, rsi
-        sub     rcx, r12
-        cmp     rcx, 261
-        ja      .bad
-        lea     rdi, [authority]
-        mov     rsi, r12
-        rep movsb
-        mov     byte [rdi], 0
-        lea     rdi, [request]
-        mov     eax, 'GET '
-        stosd
-        mov     rsi, r13
-        cmp     byte [rsi], '/'
-        je      .path
-        mov     al, '/'
-        stosb
-        cmp     byte [rsi], '?'
-        je      .path
-        cmp     byte [rsi], '#'
-        je      .path
-        cmp     byte [rsi], 0
-        jne     .bad
-.path:
-        mov     r14, rsi
-        mov     r15, rsi
-        xor     edx, edx
-.character:
-        lodsb
-        test    al, al
-        jz      .headers
-        cmp     al, '#'
-        je      .headers
-        cmp     al, 33
-        jb      .bad
-        cmp     al, 127
-        jae     .bad
-        stosb
-        test    edx, edx
-        jnz     .character
-        cmp     al, '?'
-        je      .query
-        mov     r15, rsi
-        cmp     al, '/'
-        jne     .character
-        mov     r14, rsi
-        jmp     .character
-.query:
-        inc     edx
-        jmp     .character
-.headers:
-        lea     rsi, [http_host]
-        mov     ecx, http_host.end-http_host
-        rep movsb
-        lea     rsi, [authority]
-.copy_authority:
-        lodsb
-        test    al, al
-        jz      .finish
-        stosb
-        jmp     .copy_authority
-.finish:
-        lea     rsi, [http_close]
-        mov     ecx, http_close.end-http_close
-        rep movsb
-        lea     rax, [request]
-        sub     rdi, rax
-        mov     [req_len], edi
-        sub     r15, r14
-        test    r15, r15
-        jz      .index
-        cmp     r15, 126
-        ja      .index
-        cmp     byte [r14+r15-1], '.'
-        je      .index
-        lea     rdi, [suggested_path]
-        mov     al, '/'
-        stosb
-        mov     rsi, r14
-        mov     ecx, r15d
-.name:
-        lodsb
-        cmp     al, ':'
-        je      .index
-        cmp     al, 92
-        je      .index
-        cmp     al, '*'
-        je      .index
-        cmp     al, '"'
-        je      .index
-        cmp     al, '<'
-        je      .index
-        cmp     al, '>'
-        je      .index
-        cmp     al, '|'
-        je      .index
-        stosb
-        loop    .name
-        mov     byte [rdi], 0
-        clc
-        ret
-.index:
-        lea     rsi, [index_name]
-        lea     rdi, [suggested_path]
-        mov     ecx, index_name.end-index_name
-        rep movsb
-        clc
-        ret
-.bad:
-        stc
-        ret
+include 'http-proxy.inc'
+include 'http-url.inc'
 
 begin_download:
         mov     dword [redirects], 0
@@ -347,6 +166,9 @@ fail_download:
         mov     [message], rax
         mov     dword [phase], FAILED
 release_download:
+if defined HTTP_POST_FORMS
+        call    form_clear_post
+end if
         call    close_http_connection
         cmp     byte [staged], 0
         je      .done
@@ -383,12 +205,5 @@ system_call:
         mov     eax, SYS_SYSTEM
         syscall
         ret
-
-http_host db ' HTTP/1.1',13,10,'Host: '
-.end:
-http_close db 13,10,'Connection: close',13,10,13,10
-.end:
-index_name db '/index.html',0
-.end:
 
 include 'http-redirect.inc'

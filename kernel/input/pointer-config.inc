@@ -38,26 +38,36 @@ input_pointer_scale:
         sar     r9,63
         xor     rax,r9
         sub     rax,r9
+        ; At 2^26 the smallest curve (shift 20, sensitivity 0) already
+        ; reaches the 1023 cap. Bound both squares before multiplication.
+        cmp     rax,1 shl 26
+        jb      .curve
+        mov     eax,1023
+        jmp     .sign
+.curve:
         lea     r8,[rax+3]
         imul    r8,r8
         mov     ecx,[input_pointer_settings+POINTER_SPEED*8]
         cmp     ecx,20
         mov     esi,20
         cmova   ecx,esi
-        shl     r8,cl
+        ; Apply the speed shift after division. For nonnegative integers
+        ; floor(floor(a/b)/2^n) equals floor(a/(b*2^n)).
         mov     rsi,rax
         add     rsi,[input_pointer_settings+POINTER_SENSITIVITY*8]
         imul    rsi,rsi
-        imul    rax,rsi
+        mul     rsi
+        shld    rdx,rax,4
         shl     rax,4
-        xor     edx,edx
         div     r8
+        shr     rax,cl
         mov     ecx,1023
         cmp     rax,rcx
         cmova   rax,rcx
         test    eax,eax
         mov     ecx,1
         cmovz   eax,ecx
+.sign:
         xor     rax,r9
         sub     rax,r9
 .done:
@@ -139,6 +149,35 @@ input_numpad_release_button:
         xor     ecx,ecx
         jmp     input_mouse_irq.unscaled
 .done:
+        ret
+
+; Follow Mad Mouse's horizontal-first order. Each landing point is
+; one pixel inside the opposite edge, so it is not itself a trigger.
+; RDX and RCX are already clamped logical coordinates.
+input_mad_mouse_jump:
+        test    edx,edx
+        jz      .left
+        lea     eax,[rdx+1]
+        cmp     eax,[video_logical_width]
+        je      .right
+        test    ecx,ecx
+        jz      .top
+        lea     eax,[rcx+1]
+        cmp     eax,[video_logical_height]
+        jne     .out
+        mov     ecx,1
+        ret
+.left:
+        mov     edx,[video_logical_width]
+        sub     edx,2
+        ret
+.right:
+        mov     edx,1
+        ret
+.top:
+        mov     ecx,[video_logical_height]
+        sub     ecx,2
+.out:
         ret
 
 input_pointer_maxima dq 64,64,999,1,1,0,1

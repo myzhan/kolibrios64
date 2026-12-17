@@ -11,6 +11,9 @@ h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 ROOT = h['ROOT']
 
 
+LONG_RTF='Document '+('я'*120)+'.rtf'
+
+
 def prepare(disk):
     builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
     entries = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
@@ -20,7 +23,9 @@ def prepare(disk):
                           br"{\*\unknown\bin4 {}}x}\fs25\cf1 A\par \'c0\par \u1040?\par "
                           br"{\qr A\par}\cf0 " + br"hello world\par " * 80 + b"}")
         bad.write_bytes(br"{\rtf1{\pict\bin99999 x}")
-        entries.update({'/TEST.RTF':valid,'/BAD.RTF':bad})
+        blue=Path(tmp)/'blue.rtf'
+        blue.write_bytes(valid.read_bytes().replace(br'\red255\green0\blue0',br'\red0\green0\blue255'))
+        entries.update({'/TEST.RTF':valid,'/'+LONG_RTF:blue,'/BAD.RTF':bad})
         disk.write_bytes(builder['build_image'](manifest=entries)[0])
 
 
@@ -67,9 +72,9 @@ def check(art):
     d.click(96,571)
     d.click(300,701)
     d.move(715,420)
-    def colored(f):
+    def colored(f,ink=(255,0,0)):
         im=Image.frombytes('RGB',(1024,768),f).crop((10,150,582,210))
-        return {(x+10,y+150) for y in range(60) for x in range(572) if im.getpixel((x,y))==(255,0,0)}
+        return {(x+10,y+150) for y in range(60) for x in range(572) if im.getpixel((x,y))==ink}
     def enter(name):
         d.key('o')
         for ch in name:
@@ -101,8 +106,8 @@ def check(art):
     d.wait('embedded original formatted help',help_page)
     d.key('h')
     d.wait('return from help to document',lambda f:bool(colored(f)))
-    # Open through the File menu and choose the same document in the separate
-    # Files process. Exercise cancellation first, then the path message.
+    # Open through the File menu and choose a blue heading in the separate
+    # Files process. Exercise cancellation first, then the long path over the dialog pipe.
     def picker():
         d.click(28,135)
         d.click(34,151)
@@ -112,8 +117,8 @@ def check(art):
     d.wait('cancel preserves document',lambda f:bool(colored(f)))
     picker()
     fat=runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']
-    entries=fat((art/'disk.img').read_bytes()).root()
-    index=next(i for i,e in enumerate(entries) if e.name=='TEST.RTF')
+    entries=fat((art/'disk.img').read_bytes(),long_names=True).root()
+    index=next(i for i,e in enumerate(entries) if e.name==LONG_RTF)
     for _ in range(index//11):
         d.key('right')
     for _ in range(index%11):
@@ -121,7 +126,7 @@ def check(art):
     d.key('ret')
     d.move(715,420)
     d.wait('choosing an RTF file closes the picker',lambda f:
-           h['pixels'](f,[(322,347)])!=((24,37,50),) and bool(colored(f)))
+           h['pixels'](f,[(322,347)])!=((24,37,50),) and bool(colored(f,(0,0,255))))
     enter('/bad.rtf')
     rt=h['runtime']
     label='Invalid document or RTF reader limit exceeded'

@@ -6,8 +6,6 @@ static const char *const instruments[]={"Pencil","Brush","Spray","Lastik","Flood
 static const char *const filters[]={"Reflection |","Reflection -"};
 static const char *const *const entries[]={file_menu,edit_menu,instruments,filters};
 static const int lengths[]={5,7,11,2};
-static const Pixel colors[]={0,0x808080,0x800000,0x808000,0x008000,0x008080,0x000080,0x800080,
-                              0xffffff,0xc0c0c0,0xff0000,0xffff00,0x00ff00,0x00ffff,0x0000ff,0xff00ff};
 static void box(int x,int y,int w,int h,Pixel color) {
     int right=min(x+w,W),bottom=min(y+h,H);
     for(int j=max(0,y);j<bottom;++j) for(int i=max(0,x);i<right;++i) frame[j*W+i]=color;
@@ -82,25 +80,11 @@ static void draw(void) {
         }
         border(218,154,60,23,0x777777,0xcccccc); draw_label(241,161,"OK",0);
         if(status) draw_label(109,179,status,0x882200);
-    } else if(modal==3) {
-        border(107,69,146,65,0x555555,0xd5cdcb);
-        border(110,110,83,21,0x777777,0xffffff); draw_label(114,116,edit,0);
-        border(198,110,51,21,0x777777,0xcccccc); draw_label(215,116,"OK",0);
-        for(int i=0;i<16;++i) box(109+18*(i%8),71+18*(i/8),16,16,colors[i]);
     }
     present(W,H);
 }
 static void accept(void) {
-    if(modal==3) {
-        if(count(edit)!=6) return;
-        unsigned rgb=0;
-        for(int i=0;i<6;++i) {
-            int c=edit[i],v=c>='0' && c<='9'?c-'0':(c|32)-'a'+10;
-            if(v<0 || v>15) return;
-            rgb=rgb*16+v;
-        }
-        ink=rgb; modal=0;
-    } else if(modal==1) { if(save_file(edit)) modal=0; }
+    if(modal==1) { if(save_file(edit)) modal=0; }
     else if(modal==2) {
         if(blank(parse(width_text),parse(height_text))) modal=0;
         else status="Invalid picture size";
@@ -140,21 +124,15 @@ static void keyboard(int event) {
     if(scan==1) { if(modal || menu || sel || poly) { modal=menu=sel=poly=0; } else quit=1; return; }
     if(modal) {
         if(scan==28) { accept(); return; }
-        if(modal==3) {
-            unsigned n=count(edit);
-            if(scan==0x153) edit[0]=0;
-            else if(scan==14 && n) edit[n-1]=0;
-            else if(n<6 && ((ch>='0' && ch<='9') || ((ch|32)>='a' && (ch|32)<='f'))) {
-                edit[n]=ch; edit[n+1]=0;
-            }
-            return;
-        }
         if(scan==15 && modal==2) { field^=1; return; }
         char *s=modal==1?edit:(field?height_text:width_text);
         unsigned n=count(s);
-        if(scan==14 && n) s[n-1]=0;
+        if(scan==14 && n) {
+            do { --n; } while(n && ((Byte)s[n]&0xc0)==0x80);
+            s[n]=0;
+        }
         else if(scan==0x153) s[0]=0;
-        else if(ch>=32 && ch<127 && n<(modal==1?127:5) && (modal==1 || (ch>='0' && ch<='9'))) {
+        else if(ch>=32 && ch<127 && n<(modal==1?PATH_BYTES-1:5) && (modal==1 || (ch>='0' && ch<='9'))) {
             s[n]=ch; s[n+1]=0;
         }
         return;
@@ -169,14 +147,25 @@ static void keyboard(int event) {
     if(ch==26) action(1,0);
     if(ch==25) action(1,1);
 }
+static void pick_color(void) {
+    static const char digits[]="0123456789ABCDEF";
+    unsigned long key=COLOR_DIALOG_KEY ^ (unsigned long)OS(10,1,0,0,0);
+    long page=OS(10,14,key,1,0);         /* One history page per editor process. */
+    if(page<=0) { status="Cannot open ColorDialog"; return; }
+    ((struct ColorDialogState *)page)->initial_rgb=ink;
+    char argument[18];
+    argument[0]='@';
+    for(int i=0;i<16;++i) argument[i+1]=digits[(key>>(60-4*i))&15];
+    argument[17]=0;
+    long pid=OS(10,26,COLOR_DIALOG_EXEC,argument,0);
+    if(pid<0) { status="Cannot open ColorDialog"; return; }
+    long result=color_dialog_wait(pid);
+    if(result>=COLOR_DIALOG_ACCEPTED && result<2L*COLOR_DIALOG_ACCEPTED)
+        ink=(unsigned)result & 0xffffff;
+}
 static void click(int x,int y) {
     if(modal) {
-        if(modal==3) {
-            if(x>=109 && x<253 && y>=71 && y<107) {
-                ink=colors[(x-109)/18+8*((y-71)/18)]; modal=0;
-            } else if(y>=110 && y<131 && x>=198 && x<249) accept();
-            else if(x<107 || x>=253 || y<69 || y>=134) modal=0;
-        } else if(x>=218 && x<278 && y>=154 && y<177) accept();
+        if(x>=218 && x<278 && y>=154 && y<177) accept();
         else if(modal==2 && x>=219 && x<=321 && y>=95 && y<140) field=y>=120;
         return;
     }
@@ -200,11 +189,7 @@ static void click(int x,int y) {
     }
     if(y>=48 && y<70) {
         if(x>=3 && x<98) brush=1+(x-3)/19;
-        else if(x>=107 && x<152) {
-            static const char hex[]="0123456789ABCDEF";
-            for(int i=0;i<6;++i) edit[i]=hex[(ink>>(20-4*i))&15];
-            edit[6]=0; modal=3;
-        }
+        else if(x>=107 && x<152) pick_color();
         else if(x>=177 && x<291) { zoom_index=(x-177)/19; pan_x=pan_y=0; }
         return;
     }

@@ -1,4 +1,4 @@
-; Original System Monitor on the native scheduler and FAT32 services.
+; Original System Monitor on the native scheduler and volume services.
 use64
 APP_BASE = 0x100400000
 org APP_BASE
@@ -41,6 +41,18 @@ monitor_snapshot:
         mov     [r10],rdx
         mov     [r10+8],r8
         mov     [r10+16],r9
+        push    rax
+        mov     edi,SYSTEM_IDLE_CYCLES
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jns     .sample
+        xor     r8d,r8d
+        xor     r9d,r9d
+.sample:
+        mov     [r10+24],r8
+        mov     [r10+32],r9
+        pop     rax
         ret
 
 monitor_volume:

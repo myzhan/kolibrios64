@@ -24,6 +24,7 @@ hda_init:
         jz      .finish
         lea     r12d,[rdx+1]
         mov     ebx,r8d
+        mov     esi,eax               ; PCI device/vendor ID
         lea     ecx,[rbx+8]
         call    pci_cfg_read
         shr     eax,16
@@ -59,6 +60,10 @@ hda_init:
         mov     edx,r13d
         or      edx,406h
         call    pci_cfg_write
+        mov     eax,esi
+        call    hda_pci_profile
+        lea     rdi,[rsp+32]           ; app_enter leaves 8 bytes after shadow space
+        call    hda_pci_apply
         mov     r14,HDA_MMIO
         call    hda_controller_start
         test    eax,eax
@@ -72,6 +77,7 @@ hda_init:
         and     edx,not 4
         call    pci_cfg_write
         call    hda_free_buffers
+        call    hda_pci_restore
         lea     ecx,[rbx+4]
         mov     edx,r13d
         call    pci_cfg_write
@@ -280,19 +286,7 @@ hda_write:
         call    pcm_copy_from_user
         test    eax,eax
         jnz     .out
-        mov     r12d,r13d
-        cmp     r14d,2
-        je      .stream
-        mov     ecx,r13d
-        shr     ecx,1
-.mono:
-        dec     ecx
-        movzx   eax,word [rdi+rcx*2]
-        imul    eax,10001h
-        mov     [rdi+rcx*4],eax
-        test    ecx,ecx
-        jnz     .mono
-        add     r12d,r12d
+        mov     r12d,edx
 .stream:
         cmp     qword [hda_owner],0
         jne     .copy
@@ -384,4 +378,5 @@ hda_stream_reset:
         mov     eax,FS_EIO
         ret
 
+include 'hda-pci.inc'
 include 'hda-codec.inc'

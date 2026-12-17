@@ -43,6 +43,13 @@ irq_dispatch:
         cmp     rax, IRQ_VEC_MOUSE
         je      .mouse
 if defined K64_RUNTIME
+        lea     edx,[rax-PCI_MSIX_FIRST]
+        cmp     edx,PCI_MSIX_COUNT
+        jb      .pci_msix
+        cmp     rax, PCI_MSI_VECTOR
+        je      .pci_msi
+        cmp     rax, PCI_INTX_VECTOR
+        je      .pci_intx
         cmp     rax, SERIAL_IRQ_VECTOR
         je      .serial
         cmp     rax, SMP_IPI_VECTOR
@@ -82,6 +89,16 @@ end if
         mov     [irq_test_frame_if], rax
         ; evidence: the timer vector must be in service before the EOI
 if defined K64_RUNTIME
+        ; Close the periodic self-test window on IRETQ from its last tick.
+        ; A pending interrupt could otherwise preempt the caller before CLI.
+        mov     rax,[irq_test_stop_at]
+        test    rax,rax
+        jz      .timer_isr
+        cmp     rax,[irq_test_ticks]
+        jne     .timer_isr
+        mov     rax,[rbp-8]
+        and     qword [rax+IRQ_FRAME_RFLAGS],not IRQ_RFLAGS_IF
+.timer_isr:
         lapic_read edx, rsi, IRQ_LAPIC_ISR, ((IRQ_VEC_TIMER shr 5) * 0x10)
 else
         mov     edx, dword [rsi + IRQ_LAPIC_ISR + ((IRQ_VEC_TIMER shr 5) * 0x10)]
@@ -133,6 +150,15 @@ end if
         mov     rcx, [rbp-8]
         call    input_mouse_irq
 if defined K64_RUNTIME
+        jmp     .input_eoi
+.pci_msix:
+        call    pci_msix_irq
+        jmp     .input_eoi
+.pci_msi:
+        call    pci_msi_irq
+        jmp     .input_eoi
+.pci_intx:
+        call    pci_intx_irq
         jmp     .input_eoi
 .serial:
         call    serial_uart_pump

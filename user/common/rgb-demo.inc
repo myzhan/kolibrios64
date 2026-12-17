@@ -17,6 +17,9 @@ end virtual
 
 start:
         cld
+if defined RGB_PASS_ARGUMENT
+        mov     r15,rdi
+end if
         mov     eax, SYS_SYSTEM
         mov     edi, SYSTEM_WINDOW_PLACE
         mov     esi, CLIENT_W or (CLIENT_H shl 16)

@@ -17,10 +17,17 @@ TAB_INACTIVE = 0xdce0e7
 TAB_ACTIVE = 0xb7cbe2
 CACHE_MAX = 12
 CACHE_SIZE = 16
+DTS_ROWS = 9
+PAGE_COUNT = 4
 
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
 page        rd 1
+thermal_base rd 1
+thermal_count rd 1
+thermal_delay rd 1
+thermal_last_base rd 1
+thermal_last_delay rd 1
 basic_max   rd 1
 ext_max     rd 1
 vendor      rb 13
@@ -46,8 +53,14 @@ start:
 .wait:
         mov     edi, EVENT_MASK
         mov     rsi, EVENT_FOREVER
+        cmp     dword [page], 3
+        jne     .block
+        mov     esi, [thermal_delay]
+.block:
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    eax, eax
+        jz      .paint
         test    eax, EVENT_KEY
         jnz     .key
         mov     edi, POLL_CLIENT
@@ -57,11 +70,20 @@ start:
         jz      .wait
         movzx   ebx, ax
         shr     eax, 16
+        cmp     dword [page], 3
+        jne     .tabs
+        cmp     eax, 288
+        jb      .tabs
+        cmp     ebx, 110
+        jb      .back_rows
+        cmp     ebx, 510
+        jae     .more_rows
+.tabs:
         sub     eax, 30
         cmp     eax, 27
         jae     .wait
         sub     ebx, 16
-        cmp     ebx, 3 * 116
+        cmp     ebx, PAGE_COUNT * 116
         jae     .wait
         mov     eax, ebx
         xor     edx, edx
@@ -76,6 +98,13 @@ start:
         cmp     edx, 1
         je      .exit
         mov     eax, [page]
+        cmp     eax, 3
+        jne     .switch
+        cmp     edx, 0x149
+        je      .back_rows
+        cmp     edx, 0x151
+        je      .more_rows
+.switch:
         cmp     edx, 0x14b
         je      .previous
         cmp     edx, 0x14d
@@ -84,23 +113,37 @@ start:
         je      .next
         cmp     edx, 0x02
         jb      .wait
-        cmp     edx, 0x04
+        cmp     edx, 0x05
         ja      .wait
         lea     eax, [rdx - 2]
         jmp     .select
 .previous:
         test    eax, eax
         jnz     .dec_page
-        mov     eax, 3
+        mov     eax, PAGE_COUNT
 .dec_page:
         dec     eax
         jmp     .select
 .next:
         inc     eax
         xor     edx, edx
-        cmp     eax, 3
+        cmp     eax, PAGE_COUNT
         cmovae  eax, edx
+        jmp     .select
+.more_rows:
+        mov     eax,[thermal_base]
+        add     eax,DTS_ROWS
+        cmp     eax,[thermal_count]
+        jae     .wait
+        mov     [thermal_base],eax
+        jmp     .paint
+.back_rows:
+        cmp     dword [thermal_base],0
+        je      .wait
+        sub     dword [thermal_base],DTS_ROWS
+        jmp     .paint
 .select:
+        mov     dword [thermal_delay],0
         mov     [page], eax
         jmp     .paint
 .exit:
@@ -316,13 +359,15 @@ paint:
         call    draw_text
         add     ebx, 116
         inc     r13d
-        cmp     r13d, 3
+        cmp     r13d, PAGE_COUNT
         jb      .tab
         mov     eax, [page]
         cmp     eax, 1
         je      .features
         cmp     eax, 2
         je      .caches
+        cmp     eax, 3
+        je      .thermal
 
         canvas_text 22, 76, MUTED, vendor_label
         canvas_text 204, 76, INK, vendor
@@ -484,6 +529,83 @@ paint:
         inc     ebx
         cmp     ebx, [cache_count]
         jb      .cache
+        jmp     .present
+.thermal:
+        ; Leave the last complete frame visible for one short retry when
+        ; refreshing the same page. A slow sensor still shows Sampling.
+        mov     eax,[thermal_delay]
+        mov     [thermal_last_delay],eax
+        mov     edi,SYSTEM_CPU_ONLINE
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     [thermal_count],edx
+        mov     dword [thermal_delay],100
+        canvas_text 22,70,MUTED,index_label
+        canvas_text 204,70,MUTED,apic_label
+        canvas_text 336,70,MUTED,dts_label
+        mov     ebx,[thermal_base]
+        mov     r14d,94
+.read:
+        cmp     ebx,[thermal_count]
+        jae     .navigation
+        mov     edi,SYSTEM_CPU_DTS_INDEX
+        mov     esi,ebx
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     r12,rax
+        mov     r13d,r8d
+        mov     eax,edx
+        call    decimal_field
+        mov     eax,ebx
+        lea     rdi,[number]
+        call    format_decimal
+        canvas_text 22,r14d,INK,number
+        lea     rcx,[offline]
+        test    r13d,r13d
+        jz      .status
+        cmp     r13d,1
+        jne     .result
+        mov     dword [thermal_delay],10
+        lea     rcx,[sampling]
+        jmp     .status
+.result:
+        lea     rcx,[unknown]
+        test    r12,r12
+        js      .status
+        mov     rax,r12
+        xor     edx,edx
+        mov     ecx,1000
+        div     ecx
+        lea     rdi,[number]
+        call    format_decimal
+        lea     rcx,[number]
+.status:
+        mov     edi,336
+        mov     esi,r14d
+        mov     edx,INK
+        call    draw_text
+        inc     ebx
+        add     r14d,21
+        cmp     r14d,94+DTS_ROWS*21
+        jb      .read
+.navigation:
+        mov     eax,[thermal_base]
+        cmp     eax,[thermal_last_base]
+        jne     .publish
+        cmp     dword [thermal_last_delay],100
+        jne     .publish
+        cmp     dword [thermal_delay],10
+        jne     .publish
+        ret
+.publish:
+        mov     [thermal_last_base],eax
+        cmp     dword [thermal_base],0
+        je      .next_page
+        canvas_text 22,292,INK,prev_cpus
+.next_page:
+        cmp     ebx,[thermal_count]
+        jae     .present
+        canvas_text 518,292,INK,next_cpus
 .present:
         jmp     present_canvas
 
@@ -494,6 +616,13 @@ decimal_field:
         ret
 
 heading        db 'CPUID - Processor Information', 0
+thermal_tab    db 'Sensors',0
+index_label    db 'Logical CPU',0
+apic_label     db 'APIC ID',0
+sampling       db 'Sampling...',0
+offline        db 'Offline',0
+prev_cpus      db '< PgUp',0
+next_cpus      db 'PgDn >',0
 summary_tab    db 'Processor', 0
 features_tab   db 'Features', 0
 caches_tab     db 'Caches', 0
@@ -520,7 +649,7 @@ yes            db 'Yes', 0
 no             db 'No', 0
 
 align 8
-tabs       dq summary_tab, features_tab, caches_tab
+tabs       dq summary_tab, features_tab, caches_tab, thermal_tab
 cache_type dq unknown, data_cache, instr_cache, unified_cache
 
 macro flag label, bank, bit

@@ -4,6 +4,7 @@
 import argparse
 from pathlib import Path
 import runpy
+import struct
 import time
 import zlib
 
@@ -19,6 +20,35 @@ PANEL = b'\x26\x3b\x4c'
 SELECTED = b'\x36\x56\x72'
 
 
+def check_stock_runs(asset):
+    assets = REPO / 'kernel/desktop/assets'
+    frame = bytearray((assets / 'wallpaper.bgrx').read_bytes())
+    runs = (assets / 'classic-stock.runs').read_bytes()
+    stride = 1024 * 4
+    offset = 0
+    while offset + 4 <= len(runs):
+        count, y = struct.unpack_from('<HH', runs, offset)
+        offset += 4
+        if not count:
+            if y or offset != len(runs):
+                raise ValueError('invalid stock span terminator')
+            break
+        if offset + 4 + count * 4 > len(runs):
+            raise ValueError('truncated stock span')
+        x, = struct.unpack_from('<I', runs, offset)
+        offset += 4
+        if y >= 740 or x % 4 or x + count * 4 > stride:
+            raise ValueError('stock span outside desktop')
+        pos = y * stride + x
+        frame[pos:pos + count * 4] = runs[offset:offset + count * 4]
+        offset += count * 4
+    else:
+        raise ValueError('missing stock span terminator')
+    frame[740 * stride:] = asset[740 * stride:]
+    if frame != asset:
+        raise ValueError('reconstructed desktop differs from stock frame')
+
+
 def check(art, disk):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
@@ -31,6 +61,7 @@ def check(art, disk):
         raise ValueError('desktop did not reach the expected output size')
 
     asset = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    check_stock_runs(asset)
     for x, y in ((10, 200), (460, 300), (855, 30), (28, 34), (16, 747), (400, 752)):
         i = (1024 * y + x) * 4
         if crop(frame, x, y, 1, 1) != asset[i:i+3][::-1]:
@@ -136,23 +167,30 @@ def check(art, disk):
     text_at('cut-paste-saved', 204, 499, 'Saved.')
     assert native['Fat32'](disk.read_bytes()).read('/NOTE.TXT') == b'abc\ndexf\nz'
 
-    # A cut larger than the clipboard slot must preserve every document byte.
+    # Cut and restore a selection spanning several clipboard pages.
     keys('ctrl-o', 'slash', *'example', 'dot', *'asm', 'ret', 'ctrl-a', 'ctrl-x')
-    text_at('oversized-cut', 204, 499, 'Selection exceeds 4096 clipboard bytes.')
+    text_at('large-cut', 222, 285, '        ', TEXT, PANEL, height=14)
+    keys('ctrl-v')
     keys('f4', 'slash', *'kept', 'dot', *'asm', 'ret')
-    text_at('oversized-cut-save', 204, 499, 'Saved.')
+    text_at('large-paste-save', 204, 499, 'Saved.')
     volume = native['Fat32'](disk.read_bytes())
     original = volume.read('/EXAMPLE.ASM').replace(b'\r\n', b'\n').replace(b'\r', b'\n')
     assert len(original) > 4096 and volume.read('/KEPT.ASM') == original
-    print('PASS: Tinypad keyboard/mouse selection, cut and paste, case-insensitive search, wrap, replace and rejected cut')
+    print('PASS: Tinypad keyboard/mouse selection, cut and paste, case-insensitive search, wrap, replace and multi-page cut/paste')
 
     keys('esc')
     click(238, 160, .10)
     click(238, 160, .10)
-    image = runtime['logical_capture'](art, 'classic-unported.ppm')
-    if crop(image, 14, 712, 1, 1) != b'\x36\x45\x5b':
-        raise ValueError('unported shortcut did not expose its status')
-    print('PASS: an unported shortcut visibly reports its status')
+    launcher = runpy.run_path(str(Path(__file__).with_name('check-netsurf-launcher.py')))
+    deadline = time.monotonic()+10
+    while time.monotonic() < deadline:
+        image = runtime['logical_capture'](art, 'classic-netsurf.ppm')
+        if launcher['notice'](runtime['parse_ppm'](image)[2], launcher['MISSING']):
+            break
+        time.sleep(.1)
+    else:
+        raise ValueError('NetSurf launcher did not report the missing native package')
+    print('PASS: NetSurf launcher reports a missing native package')
 
 
 if __name__ == '__main__':

@@ -28,6 +28,8 @@ def prepare(path, choose=False):
                        '[Programs]\nSample=/k/PROGRAMS/EXAMPLE.BIN,54\n'
                        'Editor=/kolibrios/PROGRAMS/TINYPAD.BIN|/EXAMPLE.ASM,9\n')
         manifest['/SETTINGS/APP_PLUS.INI'] = str(ini)
+        manifest['/000DIR/IGNORE.TXT'] = str(ini)
+        manifest['/000DIR/SUB/IGNORE.TXT'] = str(ini)
         path.write_bytes(builder['build_image'](manifest=manifest)[0])
 
 
@@ -59,6 +61,19 @@ def check(art, choose, volume):
     if choose:
         d.key('ret')       # open the stock folder picker, then select volume root
         d.wait('folder chooser',lambda f:h['pixels'](f,[(322,347),(322,393)])==((24,37,50),(48,75,101)))
+        text = runpy.run_path(str(here/'check-runod.py'))['text']
+        d.key('alt-f2')
+        d.key('ret')
+        d.wait('name order', text('000DIR',396,385,'e9edf2','304b65'))
+        d.key('ret')
+        d.wait('folder before regular file', text('SUB',396,385,'e9edf2','304b65'))
+        d.key('end')
+        d.wait('only folders selectable', text('SUB',396,385,'e9edf2','304b65'))
+        d.key('alt-f3')
+        d.wait('folder filter', text('Folders only',520,414,'e9edf2','304b65'))
+        d.key('esc')
+        d.key('backspace')
+        d.wait('return to volume root', text('000DIR',396,385,'e9edf2','304b65'))
         d.key('f4')
         icon(54,162,282,'custom panel after binding root')
         d.key('home');d.key('ret')

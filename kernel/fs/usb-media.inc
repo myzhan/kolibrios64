@@ -2,7 +2,13 @@
 ; Handle removals before inserts so the latter can reuse vacant slots.
 fs_usb_poll:
         fs_enter
+        call    ehci_poll_port
+        call    uhci_poll_ports
+        call    ohci_poll_ports
+        call    usb1_poll_hubs
+        call    usb1_keyboard_poll
         call    usb_bot_poll_media
+        call    xhci2.usb_bot_poll_media
         lea     rbp,[usb_bot_units]
         mov     r12d,USB_BOT_UNIT_LIMIT
 .remove:

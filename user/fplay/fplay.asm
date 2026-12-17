@@ -95,6 +95,17 @@ fplay_geometry:
         xor     eax,eax
         ret
 
+; Return a packed width and height, or zero if no native buffer was available.
+fplay_acquire_native:
+        mov     edi,SYSTEM_FULLSCREEN
+        mov     esi,FULLSCREEN_ACQUIRE_NATIVE
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    eax,eax
+        mov     eax,0
+        cmovz   eax,edx
+        ret
+
 fplay_upload:
         mov     r8d,edx
         mov     r10d,esi

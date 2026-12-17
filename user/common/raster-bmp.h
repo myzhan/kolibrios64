@@ -55,7 +55,7 @@ static int write_bmp(const Pixel *canvas, unsigned width, unsigned height) {
     put32(h+34,height*pitch);
     if(OS(11,7,h,sizeof(h),0)<0) return 0;
     for(int y=height-1;y>=0;--y) {
-        for(int x=0;x<width;++x) {
+        for(unsigned x=0;x<width;++x) {
             Pixel p=canvas[y*width+x]; Byte *dst=row_bytes+3*x;
             dst[0]=p; dst[1]=p>>8; dst[2]=p>>16;
         }

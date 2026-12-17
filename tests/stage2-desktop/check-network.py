@@ -99,7 +99,7 @@ def packet_link(peer):
 
 
 def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', listen=False,
-               sntp=False, dhcp=False, *, link_toggle=False):
+               sntp=False, dhcp=False, *, link_toggle=False, msi_disk=None):
     global GUEST_MAC
     send, frames = packet_link(peer)
 
@@ -191,7 +191,7 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
         check_tcp(art, send, frames, checksum, GUEST_MAC, PEER_MAC, GUEST_IP, PEER_IP, DNS_IP)
         if not (dns or tftp or config):
             return
-    check_apps(art, send, frames, dns, tftp, config, nic, link_toggle=link_toggle)
+    check_apps(art, send, frames, dns, tftp, config, nic, link_toggle=link_toggle, msi_disk=msi_disk)
     if nic in USB_NICS:
         monitor = runtime['monitor']
         serial = art / 'serial.log'
@@ -205,7 +205,7 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
         send(arp_request())
         if any(packet[:42] == wanted for packet in frames(.4)):
             raise ValueError('removed USB adapter still answered ARP')
-        reply = monitor(art, 'device_add usb-net,id=usbnic2,netdev=knet,bus=usbnet.0,port=1,mac=52:54:00:12:34:57')
+        reply = monitor(art, 'device_add usb-net,id=usbnic2,netdev=knet,bus=usbnext.0,port=1,mac=52:54:00:12:34:57')
         if 'error' in reply.lower():
             raise ValueError(reply)
         replacement_mac = {
@@ -221,9 +221,70 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
                 break
         else:
             raise ValueError('replacement USB adapter did not answer ARP')
+        if nic == 'usb-net':
+            check_usb_standby(art, send, frames, wanted, arp_reply)
 
 
-def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False):
+def check_usb_standby(art, send, frames, wanted, arp_reply):
+    # Both RNDIS devices have the same driver kind and root port number.
+    # An idle adapter must not unbind the live one when unplugged.
+    serial = art / 'serial.log'
+
+    def monitor(command):
+        reply = runtime['monitor'](art, command)
+        if 'error' in reply.lower():
+            raise ValueError(reply)
+
+    def change(command, marker):
+        before = serial.read_text().count(marker)
+        monitor(command)
+        deadline = time.monotonic() + 10
+        while serial.read_text().count(marker) <= before:
+            if time.monotonic() >= deadline:
+                raise ValueError(f'no {marker} after {command}')
+            time.sleep(.05)
+
+    def answer(tx, rx, expected):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            tx(arp_request())
+            if any(packet[:42] == expected for packet in rx(.4)):
+                return
+        raise ValueError('selected RNDIS controller did not answer ARP')
+
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen(1)
+        listener.settimeout(8)
+        addr, port = listener.getsockname()
+        monitor(f'netdev_add socket,id=standby,connect={addr}:{port}')
+        peer, _ = listener.accept()
+        with peer:
+            standby_tx, standby_rx = packet_link(peer)
+            attach = ('device_add usb-net,id=spare,netdev=standby,bus=usbnet.0,'
+                      'port=1,mac=52:54:00:12:34:58')
+            change(attach, 'K64-USB-DEVICE')
+            change('device_del spare', 'K64-USB-SLOT-RELEASED')
+            answer(send, frames, wanted)
+            change(attach, 'K64-USB-DEVICE')
+            change('device_del usbnic2', 'K64-USB-SLOT-RELEASED')
+            answer(standby_tx, standby_rx, arp_reply(bytes.fromhex('525400123458')))
+    print('PASS: inactive RNDIS removal preserves traffic and standby takes over on active unplug')
+
+
+def verify_msi_report(rows, nic='e1000e'):
+    if nic == 'igb':
+        adapters = {line[:7] for line in rows if '  8086:10C9  CMD ' in line}
+        if not any(line[:7] in adapters and ' MSI-X ' in line and ' RX TX' in line for line in rows):
+            raise ValueError('82576 did not report both RX and TX MSI-X deliveries')
+        return
+    adapters = {line[:7] for line in rows if '  8086:10D3  CMD ' in line}
+    if not adapters or not any(line[:7] in adapters and ' MSI vectors 1/' in line
+                               and line.endswith(' seen') for line in rows):
+        raise ValueError('82574L did not report an MSI delivery after ARP and ICMP')
+
+
+def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, msi_disk=None):
     monitor = runtime['monitor']
     mouse_x, mouse_y = 517, 387
 
@@ -246,8 +307,8 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False):
                 raise ValueError(f'QEMU rejected {name}')
             time.sleep(0.13)
 
-    def expect(name, x, y, value, ink='ade8f4'):
-        goal = runtime['glyph_line'](value, bytes.fromhex(ink), bytes.fromhex('182532'))
+    def expect(name, x, y, value, ink='ade8f4', background='182532'):
+        goal = runtime['glyph_line'](value, bytes.fromhex(ink), bytes.fromhex(background))
         until = time.monotonic() + 15
         while time.monotonic() < until:
             image = runtime['logical_capture'](art, 'network-current.ppm')
@@ -255,6 +316,20 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False):
                 return
             time.sleep(0.12)
         raise ValueError(f'missing {value!r} in {name}')
+
+    if msi_disk is not None:
+        click(32, 754)
+        click(100, 699)
+        expect('run', 214, 252, 'Open a program')
+        keys(*'pcidev', 'ret')
+        expect('pci', 336, 356, 'PCI Device Enumerator', '172737', 'ffffff')
+        keys('f3', 'f2')
+        expect('msi', 336, 644, 'Saved /PCIRES.TXT', '172737', 'ffffff')
+        fat = runpy.run_path(str(Path(__file__).with_name('check-native.py')))['Fat32']
+        rows = fat(msi_disk.read_bytes()).read('/PCIRES.TXT').decode('ascii').splitlines()
+        verify_msi_report(rows, nic)
+        keys('esc')
+        print(f'PASS: {nic} message interrupts reached the BSP during Ethernet traffic')
 
     click(32, 754)
     click(100, 544)
@@ -448,6 +523,8 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False):
     volume = fat((art / 'disk.img').read_bytes())
     if volume.read('/TRANSFER.BIN') != first + last:
         raise ValueError('a duplicate block or cancelled transfer changed the FAT32 file')
+    runpy.run_path(str(REPO / 'tests/stage2-desktop/check-tftpc.py'))['check_netascii'](
+        keys, expect, tftp_packet, tftp_reply, ack, art / 'disk.img', fat)
     keys('esc')
     print('PASS: TFTP download and upload, negotiated transfer port, retries, duplicate blocks and rollback')
     if not config:
@@ -511,11 +588,11 @@ def check_ncm_fixture():
                                 timeout=30)
         if result.returncode != 67:
             raise ValueError(f'CDC-NCM fixture exited with status {result.returncode}')
-    print('PASS CDC-NCM NTB16 and chained RX, carrier changes, RNDIS notifications and device keepalive')
+    print('PASS CDC-NCM NTB16 and chained RX, carrier changes after notification recovery, RNDIS keepalive and removal during EP0 reset')
 
 
 def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='virtio-net-pci',
-          listen=False, sntp=False, dhcp=False, *, existing_disk=None, peer_check=None):
+          listen=False, sntp=False, dhcp=False, *, existing_disk=None, peer_check=None, require_msi=False):
     global GUEST_MAC
     GUEST_MAC = DEFAULT_GUEST_MAC
     art.mkdir(parents=True, exist_ok=True)
@@ -542,7 +619,7 @@ def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='vir
         device = nic + (',disable-modern=on' if nic == 'virtio-net-pci' else '')
         argv.extend(['-netdev', f'socket,id=knet,connect={addr}:{port}'])
         if nic in USB_NICS:
-            argv.extend(['-device', 'qemu-xhci,id=usbnet',
+            argv.extend(['-device', 'qemu-xhci,id=usbnet', '-device', 'qemu-xhci,id=usbnext',
                          '-device', 'usb-net,id=usbnic,netdev=knet,bus=usbnet.0,port=1,mac=52:54:00:12:34:56'])
         else:
             argv.extend(['-device', device + ',netdev=knet,mac=52:54:00:12:34:56,romfile='])
@@ -561,7 +638,8 @@ def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='vir
                 if peer_check is not None:
                     peer_check(peer, art)
                 else:
-                    check_link(peer, art, dns, tftp, config, tcp, nic, listen, sntp, dhcp)
+                    check_link(peer, art, dns, tftp, config, tcp, nic, listen, sntp, dhcp,
+                               msi_disk=disk if require_msi else None)
         finally:
             if proc.poll() is None:
                 proc.terminate()
@@ -573,6 +651,7 @@ if __name__ == '__main__':
     parser.add_argument('art_dir', nargs='?', type=Path)
     parser.add_argument('--bin-dir', type=Path)
     parser.add_argument('--ncm-fixture', action='store_true', help='exercise CDC-NCM control and NTB16 in a fixture')
+    parser.add_argument('--require-msi', action='store_true', help='verify 82574L MSI or 82576 MSI-X delivery in the PCI report')
     parser.add_argument('--nic', choices=NIC_NAMES, default='virtio-net-pci')
     parser.add_argument('--dns', action='store_true', help='also test UDP and DNS lookup')
     parser.add_argument('--tftp', action='store_true', help='also test DNS and TFTP transfers')
@@ -583,6 +662,8 @@ if __name__ == '__main__':
     parser.add_argument('--dhcp', action='store_true', help='exercise DHCP acquisition in Network devices')
     args = parser.parse_args()
     standalone = sum((args.listen, args.sntp, args.dhcp))
+    if args.require_msi and (args.nic not in ('e1000e','igb') or standalone or args.tcp or args.ncm_fixture):
+        parser.error('--require-msi needs --nic e1000e or igb and the desktop network checks')
     if standalone > 1 or (standalone and (args.tcp or args.dns or args.tftp or args.config)):
         parser.error('--listen, --sntp and --dhcp each use a separate VM')
     if not args.ncm_fixture and (args.art_dir is None or args.bin_dir is None):
@@ -592,6 +673,6 @@ if __name__ == '__main__':
             check_ncm_fixture()
         else:
             check(args.art_dir.resolve(), args.bin_dir.resolve(), args.dns, args.tftp, args.config, args.tcp,
-                  args.nic, args.listen, args.sntp, args.dhcp)
+                  args.nic, args.listen, args.sntp, args.dhcp, require_msi=args.require_msi)
     except (OSError, ValueError) as error:
         parser.exit(1, f'FAIL: {error}\n')

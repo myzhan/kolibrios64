@@ -580,22 +580,16 @@ net_dhcp_restart:
         jae     .udp
         mov     byte [net_ping_phase], PING_EXPIRED
 .udp:
-        lea     rdi, [net_udp_sockets]
-        mov     ecx, UDP_SOCKETS
-.udp_socket:
-        mov     qword [rdi + udp_owner], 0
-        add     rdi, UDP_SOCKET_SIZE
-        loop    .udp_socket
-        lea     r13, [net_tcp_sockets]
-        mov     ebx, TCP_SOCKETS
-.tcp:
-        cmp     byte [r13 + tcp_state], TCP_FREE
-        je      .next
+        call    net_udp_release_all
+        mov     r14,[net_tcp_sockets]
+.stream:
+        test    r14,r14
+        jz      .streams_done
+        mov     r13,r14
+        mov     r14,[r13+tcp_next]
         call    tcp_fail
-.next:
-        add     r13, TCP_SOCKET_SIZE
-        dec     ebx
-        jnz     .tcp
+        jmp     .stream
+.streams_done:
         call    net_dhcp_begin
         app_leave
         ret

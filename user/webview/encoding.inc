@@ -107,8 +107,8 @@ probe_meta_encoding:
         ret
 
 probe_xml_encoding:
-        cmp     byte [encoding_probe],0
-        je      .done
+        cmp     byte [encoding_probe],1
+        jne     .done
         lea     rax,[r12-1]
         cmp     rax,[raw]               ; XML declaration must open the document
         jne     .done
@@ -280,35 +280,13 @@ decode_document_byte:
 
 ; The renderer stores BMP scalars. Encode up to 15 of them for the tab.
 append_title_scalar:
-        cmp     byte [title_columns],15
+        cmp     byte [title_columns],20
         jae     .done
         inc     byte [title_columns]
         mov     ecx,[title_len]
         lea     r8,[doc_title]
         lea     rdi,[r8+rcx]
-        cmp     eax,0x80
-        jb      .last
-        mov     edx,eax
-        cmp     eax,0x800
-        jb      .two
-        shr     eax,12
-        or      al,0xe0
-        stosb
-        mov     eax,edx
-        shr     eax,6
-        and     al,0x3f
-        or      al,0x80
-        jmp     .second
-.two:
-        shr     eax,6
-        or      al,0xc0
-.second:
-        stosb
-        mov     eax,edx
-        and     al,0x3f
-        or      al,0x80
-.last:
-        stosb
+        call    append_bmp_utf8
         mov     byte [rdi],0
         sub     rdi,r8
         mov     [title_len],edi
@@ -316,8 +294,6 @@ append_title_scalar:
         ret
 
 attr_charset db 'charset',0
-attr_http_equiv db 'http-equiv',0
-attr_content db 'content',0
 attr_encoding db 'encoding',0
 content_type_name db 'content-type',0
 
@@ -361,8 +337,24 @@ encoding_menu_click:
         mov     edx,[rbx+tab_at]
         mov     [rbx+hist_encoding+rdx],al
         mov     dword [focus_link],0
-        mov     dword [find_from],0
+        mov     qword [form_focus],0
+        lea     rdi,[form_slots]
+        xor     eax,eax
+        mov     ecx,FC_BYTES*FORM_MAX
+        rep stosb
+        ; A previous asset may still own wire and the HTTP connection.
+        call    release_download
+        mov     byte [asset_mode],0
+        mov     byte [assets_paused],0
+        mov     dword [phase],IDLE
+        mov     dword [asset_count],0
+        mov     dword [asset_next],0
+        mov     dword [bg_count],0
+        mov     dword [img_count],0
+        mov     dword [img_used],0
         call    select_document_encoding
+        call    select_page_base
+        call    prepare_sheets
         call    layout_document
         call    update_tab_title
         mov     eax,[scroll_y]

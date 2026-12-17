@@ -1,5 +1,6 @@
 ASSOC_INI_CAP = 8192
-ASSOC_PATH_BYTES = 128
+ASSOC_PATH_BYTES = 128          ; handler names and configuration values
+ASSOC_DOCUMENT_BYTES = 4096    ; native process argument page
 ASSOC_LIMIT = 12
 ASSOC_CHAIN_LIMIT = 8
 ASSOC_EXT_BYTES = 32

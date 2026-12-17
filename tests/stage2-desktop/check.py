@@ -1651,13 +1651,16 @@ def check_wallpaper(rep, img, root):
 def check_sources(rep, root):
     module = root / 'kernel' / 'desktop'
     # Match the complete module file set. Asset directories are separate.
-    module_files = ['api.inc', 'background.inc', 'classic-catalog.inc',
+    module_files = ['action-settings.inc', 'api.inc', 'background.inc', 'classic-catalog.inc',
                     'classic-hotkeys.inc', 'classic.inc', 'cursor.inc', 'data.inc',
                     'desktop.asm', 'desktop.inc', 'dock-data.inc', 'dock.inc',
-                    'echo.inc', 'hot-angles.inc', 'hotkeys.inc', 'keyboard-layout.inc',
+                    'echo.inc', 'hot-angles.inc', 'hotkeys.inc', 'icon-defaults.inc',
+                    'icon-drag.inc', 'icon-ini.inc', 'icon-settings-data.inc',
+                    'icon-settings.inc', 'keyboard-layout.inc',
                     'menu.inc', 'mouse-config.inc', 'notify.inc', 'screensaver.inc',
-                    'selftest.inc', 'settings-io.inc', 'taskbar-config.inc',
-                    'taskbar-cpu.inc', 'taskbar.inc', 'volume-hotkey.inc', 'wallpaper.inc']
+                    'selftest.inc', 'settings-io.inc', 'setup-settings.inc', 'shortcuts.inc',
+                    'taskbar-buttons.inc', 'taskbar-config.inc', 'taskbar-cpu.inc',
+                    'taskbar-ini.inc', 'taskbar.inc', 'volume-hotkey.inc', 'wallpaper.inc']
     exempt = set()
     files = sorted(p.name for p in module.glob('*')
                    if p.is_file() and p.name not in exempt)
@@ -1697,13 +1700,25 @@ def check_sources(rep, root):
     order = re.findall(r"^include\s+'([^']+)'", agg, re.M)
     rep.equal('source.include_order', order, [
         'api.inc', 'desktop.inc', 'cursor.inc', 'echo.inc', 'menu.inc',
-        'taskbar.inc', 'selftest.inc', 'wallpaper.inc', 'classic.inc',
+        'taskbar.inc', 'selftest.inc', 'wallpaper.inc',
+        '../../user/common/desktop-icons.inc', 'icon-defaults.inc', 'classic.inc',
         'background.inc', 'screensaver.inc', 'notify.inc', 'mouse-config.inc',
         '../../user/common/hotkeys.inc', 'hotkeys.inc', 'classic-hotkeys.inc',
-        '../../user/common/hot-angles.inc', 'hot-angles.inc', 'settings-io.inc',
-        '../../user/common/dock.inc', 'dock.inc', '../../user/common/taskbar-config.inc',
+        '../../user/common/hot-angles.inc', 'settings-io.inc', 'action-settings.inc',
+        'hot-angles.inc', 'setup-settings.inc', '../../user/common/dock.inc', 'dock.inc',
+        'icon-settings.inc', 'shortcuts.inc', '../../user/common/taskbar-config.inc',
         'keyboard-layout.inc', 'taskbar-config.inc', 'taskbar-cpu.inc',
         'volume-hotkey.inc', 'data.inc'])
+    # These modules are included by their owners, not by the top-level aggregator.
+    for owner, expected in (
+        ('icon-settings.inc', ['icon-ini.inc']),
+        ('shortcuts.inc', ['icon-drag.inc']),
+        ('taskbar-config.inc', ['taskbar-buttons.inc', 'taskbar-ini.inc']),
+        ('data.inc', ['../drivers/audio/state.inc', 'dock-data.inc', 'icon-settings-data.inc']),
+    ):
+        text = (module / owner).read_text(encoding='utf-8')
+        rep.equal('source.%s.include_order' % owner,
+                  re.findall(r"^include\s+'([^']+)'", text, re.M), expected)
     wp_text = (module / 'wallpaper.inc').read_text(encoding='utf-8')
     rep.check('source.wallpaper_incbin',
               re.search(r"^\s*file\s+'assets/wallpaper\.bgrx'", wp_text, re.M)

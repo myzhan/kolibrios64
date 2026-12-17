@@ -1,19 +1,23 @@
 ; Native port of the KolibriOS Hex editor.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
+include '../common/screen.inc'
 include '../common/clipboard.inc'
 include '../common/file-write.inc'
+FILE_DIALOG_LONG = 1
+include '../common/pipe.inc'
 
 CAPACITY = 512 * 1024
-PATH_MAX = 127
+PATH_MAX = PROCESS_PIPE_BYTES - 1
 LINE_BYTES = 16
 VIEW_ROWS = 12
 VIEW_BYTES = LINE_BYTES * VIEW_ROWS
@@ -31,10 +35,14 @@ virtual at 0x100600000
 frame          rd CLIENT_W * CLIENT_H
 bytes          rb CAPACITY
 candidate      rb CAPACITY
-clip_data      rb CLIPBOARD_MAX_BYTES
 pattern        rb 64
 input_text     rb PATH_MAX + 1
 path           rb PATH_MAX + 1
+dialog_path    rb PROCESS_PIPE_BYTES
+dialog_arg     rb 32
+        align 8
+dialog_pid     rq 1
+dialog_reader  rq 1
 offset_text    rb 9
 byte_text      rb 3
 ascii_text     rb 2
@@ -58,6 +66,12 @@ end virtual
 
 start:
         cld
+        push    rdi
+        mov     edi, SYSTEM_WINDOW_CLOSE_EVENTS
+        mov     esi, 1
+        mov     eax, SYS_SYSTEM
+        syscall
+        pop     rdi
         cmp     byte [rdi], 0
         je      .paint
         mov     rsi, rdi
@@ -69,10 +83,29 @@ start:
         call    adjust_view
         call    paint_editor
 .wait:
-        mov     edi, EVENT_MASK
+        call    poll_file_dialog
+        test    eax, eax
+        jnz     .picked_save
+        mov     edi, EVENT_MASK or EVENT_WINDOW_CLOSE
+        mov     rdx, [dialog_reader]
+        test    rdx, rdx
+        jz      .watch_exit
+        or      edi, EVENT_PIPE_READ
+.watch_exit:
+        mov     r10, [dialog_pid]
+        test    r10, r10
+        jz      .sleep
+        or      edi, EVENT_CHILD_EXIT
+.sleep:
         mov     rsi, EVENT_FOREVER
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    eax, eax
+        js      .exit
+        test    eax, EVENT_WINDOW_CLOSE
+        jnz     .exit
+        test    eax, EVENT_PIPE_READ or EVENT_CHILD_EXIT
+        jnz     .wait
         test    eax, EVENT_KEY
         jnz     .key
         mov     edi, POLL_CLIENT
@@ -111,6 +144,8 @@ start:
 .key:
         mov     eax, SYS_READ_KEY
         syscall
+        cmp     qword [dialog_pid], 0
+        jne     .wait
         mov     ecx, edx
         and     ecx, 0x17f
         cmp     ecx, 0x1d
@@ -327,16 +362,15 @@ start:
         test    eax, eax
         jle     .clip_error
         lea     esi, [rax - 1]
-        lea     rdx, [clip_data]
-        mov     r10d, CLIPBOARD_MAX_BYTES
-        mov     edi, SYSTEM_CLIP_READ
-        mov     eax, SYS_SYSTEM
-        syscall
+        mov     r8, rdx
+        lea     rdx, [candidate]
+        mov     r10d, CAPACITY
+        call    clipboard_read_snapshot
         test    eax, eax
         jle     .clip_error
         mov     r8d, eax
         call    selected_range
-        lea     rsi, [clip_data]
+        lea     rsi, [candidate]
         call    replace_range
         jc      .capacity
         mov     [cursor], eax
@@ -432,6 +466,11 @@ start:
         mov     byte [prompt], 0
         jmp     .paint
 .type_prompt:
+        cmp     byte [prompt], P_SAVE
+        jne     .prompt_input
+        cmp     edx, 0x3d
+        je      .browse_save
+.prompt_input:
         mov     ecx, [input_size]
         cmp     edx, 0x1c
         je      .confirm_prompt
@@ -494,7 +533,25 @@ start:
         lea     rsi, [input_text]
         call    write_file
         jmp     .paint
+.browse_save:
+        call    open_save_dialog
+        test    eax, eax
+        jz      .wait
+        lea     rax, [picker_error]
+        jmp     .notice
+.picked_save:
+        mov     byte [prompt], 0
+        lea     rsi, [dialog_path]
+        call    write_file
+        jmp     .paint
 .exit:
+        mov     rsi, [dialog_pid]
+        test    rsi, rsi
+        jz      .quit
+        mov     edi, SYSTEM_TERMINATE
+        mov     eax, SYS_SYSTEM
+        syscall
+.quit:
         xor     edi, edi
         mov     eax, SYS_EXIT
         syscall
@@ -1017,7 +1074,8 @@ write_error   db 'Cannot save the file.', 0
 invalid_hex   db 'Invalid hexadecimal input.', 0
 not_found     db 'Pattern not found.', 0
 open_prompt   db 'Open file path. Enter opens, Esc cancels.', 0
-save_prompt   db 'Save file path. Enter saves, Esc cancels.', 0
+save_prompt   db 'Save file path. Enter saves, F3 browses, Esc cancels.', 0
+picker_error  db 'Could not start the save dialog.', 0
 go_prompt     db 'Go to offset (hex). Enter jumps.', 0
 find_prompt   db 'Find hex bytes, optionally separated by spaces.', 0
 discard_open  db 'Discard unsaved changes and open another file? Y or Esc.', 0
@@ -1035,3 +1093,6 @@ cp1251_glyphs file 'fonts/cp1251-8x16.raw'
 koi8_glyphs   file 'fonts/koi8-r-8x16.raw'
 include '../common/fileio.inc'
 include '../common/canvas.inc'
+include '../common/open-dialog.inc'
+
+include '../common/clipboard-snapshot.inc'

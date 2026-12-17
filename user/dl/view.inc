@@ -2,33 +2,9 @@ paint:
         canvas_box 0,0,CLIENT_W,CLIENT_H,0xeaeaea
         canvas_box 15,20,496,23,0x94aece
         canvas_box 16,21,494,21,0xffffff
-        mov     eax, [cursor]
-        mov     edx, [first_col]
-        cmp     edx, eax
-        cmova   edx, eax
-        mov     ecx, eax
-        sub     ecx, edx
-        cmp     ecx, 60
-        jbe     .view
-        lea     edx, [rax-60]
-.view:
-        mov     [first_col], edx
-        lea     rsi, [url]
-        add     rsi, rdx
-        lea     rdi, [name_view]
-        mov     ecx, 60
-        call    copy_bounded_text
-        canvas_text 20,23,0,name_view
-        cmp     dword [phase], IDLE
-        jne     .progress
-        mov     edi, [cursor]
-        sub     edi, [first_col]
-        lea     edi, [rdi*8+20]
-        mov     esi, 23
-        mov     edx, 1
-        mov     r8d, 16
-        xor     ecx, ecx
-        call    fill_box
+        lea     rdi,[url]
+        mov     edx,60
+        http_paint_field 20,23,IDLE
 .progress:
         canvas_box 15,52,496,17,0x808080
         canvas_box 16,53,494,15,0xffffff
@@ -60,9 +36,17 @@ paint:
         mov     r8d, 15
         call    fill_box
 .status:
+        cmp     byte [speed_test],0
+        je      .live
+        cmp     dword [phase],COMPLETE
+        jne     .live
+        lea     rsi,[speed_done]
+        jmp     .progress_text
+.live:
         cmp     dword [phase], RECEIVING
         jne     .message
         lea     rsi, [downloading]
+.progress_text:
         lea     rdi, [progress_text]
         mov     ecx, 15
         call    copy_bounded_text
@@ -80,6 +64,10 @@ paint:
         xor     esi, esi
         mov     eax, SYS_WAIT_EVENT
         syscall
+        cmp     dword [phase],COMPLETE
+        jne     .clock
+        mov     rdx,[speed_ticks]
+.clock:
         sub     rdx, [start_ticks]
         mov     r10, rdx
         test    r10, r10
@@ -105,6 +93,8 @@ paint:
         mov     esi, 74
         xor     edx, edx
         call    draw_text
+        cmp     byte [speed_test],0
+        jne     .main
         cmp     dword [phase], COMPLETE
         jne     .main
         mov     edi, 15
@@ -119,6 +109,9 @@ paint:
         jmp     .controls
 .main:
         lea     rsi, [start_button]
+        lea     rax,[speed_button]
+        cmp     byte [speed_test],0
+        cmovne  rsi,rax
         mov     eax, [phase]
         sub     eax, RESOLVE
         cmp     eax, RECEIVING-RESOLVE
@@ -128,18 +121,35 @@ paint:
         mov     edi, 189
         call    button
 .controls:
+        cmp     byte [proxy_address],0
+        je      .separator
+        lea     rsi,[url]
+        call    link_http_scheme
+        cmp     eax,2
+        jne     .separator
+        canvas_text 423,1,0x894300,proxy_label
+.separator:
         canvas_box 15,137,496,1,0xffffff
         canvas_box 15,138,496,1,0x909090
+        cmp     byte [speed_test],0
+        je      .storage
+        canvas_text 15,147,0,speed_hint
+        canvas_text 15,171,0,speed_keys
+        jmp     present_canvas
+.storage:
         canvas_text 15,147,0,save_label
         lea     rsi, [explicit_path]
         cmp     byte [rsi], 0
         jne     .path
         lea     rsi, [save_dir]
 .path:
-        lea     rdi, [path_view]
-        mov     ecx, 47
-        call    copy_bounded_text
-        canvas_text 123,147,0,path_view
+        mov     rcx,rsi
+        mov     eax,47
+        call    path_display_tail
+        mov     edi,123
+        mov     esi,147
+        xor     edx,edx
+        call    draw_text
         canvas_box 15,173,14,14,0x808080
         canvas_box 16,174,12,12,0xffffff
         cmp     byte [autoclose], 0
@@ -174,6 +184,10 @@ button:
         mov     esi, 106
         xor     edx, edx
         jmp     draw_text
+speed_done db 'Received',0
+speed_button db 'Start test',0
+speed_hint db 'Network speed test. No file is saved.',0
+speed_keys db 'Enter: run again    N: new URL    Esc: cancel or close',0
 save_label db 'Download to:',0
 auto_label db 'Close this window when download completes',0
 start_button db 'Download',0

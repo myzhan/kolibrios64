@@ -49,7 +49,9 @@ sample_point  rd 1
 sample        rd PICK_SIDE * PICK_SIDE
 hex_value     rb 9
 number        rb 4
+bg_settings_base = $
 end virtual
+include '../common/background-settings.inc'
 
 start:
         cld
@@ -319,6 +321,11 @@ select_at_point:
         jae     .none
         lea     eax, [rbx + rax*2]
         call    apply_effect
+        test    eax,eax
+        js      .effect_status
+        xor     r8d,r8d
+        call    save_bg_settings
+.effect_status:
         test    eax, eax
         sets    [effect_error]
 .changed:

@@ -17,43 +17,43 @@ vmode_main:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js vmode_LBB0_1
+        js vmode_LBB0_85
         lea rdx, [vmode_L_str]
         push 13
-        pop rbx
+        pop r15
         push 35
         pop rsi
         push 10
         pop rcx
-        mov rdi, rbx
+        mov rdi, r15
         xor r8d, r8d
         call native_call
         push 72
         pop rsi
         push 1
         pop rdx
-        mov rdi, rbx
+        mov rdi, r15
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        lea r15, [display_info]
-        mov rdi, r15
+        lea r12, [display_info]
+        mov rdi, r12
         call query_display
         mov r14, rax
+        mov qword[scanout], rax
         shr eax, 16
         test r14, r14
         movzx ecx, r14w
         mov edx, 1024
         cmovg edx, ecx
-        mov qword[scanout], r14
+        mov dword[dimensions], edx
         mov ecx, 768
         cmovg ecx, eax
-        mov dword[dimensions], edx
         mov dword[dimensions+4], ecx
         mov byte[replace_field], 1
         push 16
         pop r13
-vmode_LBB0_3:
+vmode_LBB0_2:
         xor edi, edi
         xor esi, esi
         mov edx, 570
@@ -85,14 +85,16 @@ vmode_LBB0_3:
         pop rsi
         mov edx, 1184274
         mov rcx, r14
-        jmp vmode_LBB0_6
+        call draw_text
+        jmp vmode_LBB0_5
 vmode_LBB0_4:
         mov edi, r13d
         mov esi, r13d
         mov edx, 11942471
         lea rcx, [vmode_L_str_1]
-vmode_LBB0_6:
         call draw_text
+        lea r14, [rbp - 96]
+vmode_LBB0_5:
         cmp ebx, 2
         sete cl
         mov rax, qword[scanout]
@@ -112,9 +114,9 @@ vmode_LBB0_6:
         pop rsi
         mov edx, 1184274
         lea rcx, [vmode_L_str_6]
-vmode_LBB0_18:
+vmode_LBB0_7:
         call draw_text
-        jmp vmode_LBB0_19
+        jmp vmode_LBB0_18
 vmode_LBB0_8:
         test rax, rax
         setg al
@@ -122,7 +124,7 @@ vmode_LBB0_8:
         sete cl
         and cl, al
         cmp cl, 1
-        jne vmode_LBB0_19
+        jne vmode_LBB0_18
         bt dword[display_info], 8
         lea rcx, [vmode_L_str_7]
         lea rax, [vmode_L_str_8]
@@ -131,23 +133,22 @@ vmode_LBB0_8:
         mov esi, r13d
         mov edx, 3303044
         call draw_text
-        mov r14, qword[display_info+8]
-        test r14, r14
+        mov rbx, qword[display_info+8]
+        test rbx, rbx
         je vmode_LBB0_11
-        lea rbx, [rbp - 96]
-        mov rdi, rbx
+        mov rdi, r14
         lea rsi, [vmode_L_str_9]
         call append
-        movzx esi, r14w
-        shr r14, 16
+        movzx esi, bx
+        shr rbx, 16
         mov rdi, rax
-        mov edx, r14d
+        mov edx, ebx
         call size_text
         mov edi, 296
         push 44
         pop rsi
         mov edx, 1184274
-        mov rcx, rbx
+        mov rcx, r14
         call draw_text
 vmode_LBB0_11:
         xor r14d, r14d
@@ -158,16 +159,16 @@ vmode_LBB0_12:
         pop rcx
         div ecx
         cmp r14, 9
-        je vmode_LBB0_13
+        je vmode_LBB0_14
         imul eax, eax, 549
-        mov r12d, r13d
-        sub r12d, eax
+        mov ebx, r13d
+        sub ebx, eax
         lea rax, [presets]
-        mov r15d, dword[rax + 8*r14]
-        mov ebx, dword[rax + 8*r14 + 4]
+        mov r12d, dword[rax + 8*r14]
+        mov r15d, dword[rax + 8*r14 + 4]
         lea rdi, [rbp - 96]
-        mov esi, r15d
-        mov edx, ebx
+        mov esi, r12d
+        mov edx, r15d
         call size_text
         movzx eax, r14b
         mov cl, 3
@@ -175,20 +176,20 @@ vmode_LBB0_12:
         movzx eax, al
         imul esi, eax, 38
         add esi, 84
-        xor r15d, dword[dimensions]
-        xor ebx, dword[dimensions+4]
-        or ebx, r15d
+        xor r12d, dword[dimensions]
+        xor r15d, dword[dimensions+4]
+        or r15d, r12d
         mov ecx, 14869736
         mov eax, 14348026
         cmove ecx, eax
-        mov edi, r12d
+        mov edi, ebx
         mov edx, 171
         lea r8, [rbp - 96]
         call button
         inc r14
         add r13d, 183
         jmp vmode_LBB0_12
-vmode_LBB0_13:
+vmode_LBB0_14:
         push 16
         pop r13
         mov edi, r13d
@@ -230,11 +231,13 @@ vmode_LBB0_13:
         call button
         mov rax, qword[display_info]
         bt eax, 10
-        jb vmode_LBB0_14
+        jb vmode_LBB0_17
         bt eax, 9
-        lea r15, [display_info]
+        push 13
+        pop r15
+        lea r12, [display_info]
         mov edi, r13d
-        jb vmode_LBB0_16
+        jb vmode_LBB0_35
         mov esi, 250
         mov edx, 128
         mov ecx, 14869736
@@ -259,8 +262,8 @@ vmode_LBB0_13:
         cmove rcx, rax
         mov edi, r13d
         mov esi, 298
-        jmp vmode_LBB0_18
-vmode_LBB0_14:
+        jmp vmode_LBB0_7
+vmode_LBB0_17:
         mov edi, r13d
         mov esi, 250
         mov edx, 128
@@ -293,8 +296,98 @@ vmode_LBB0_14:
         mov edx, 3303044
         mov rcx, rbx
         call draw_text
-        lea r15, [display_info]
-vmode_LBB0_19:
+        push 13
+        pop r15
+        lea r12, [display_info]
+vmode_LBB0_18:
+        cmp qword[scanout], 0
+        jle vmode_LBB0_26
+        mov rdi, r15
+        push 94
+        pop rsi
+        push 4
+        pop rdx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        mov r14, rax
+        test byte[display_info+1], 2
+        jne vmode_LBB0_22
+        mov rdi, r15
+        push 9
+        pop rsi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        mov rbx, rax
+        mov r13, r12
+        mov r12, r15
+        lea r15, [rbp - 96]
+        mov rdi, r15
+        lea rsi, [vmode_L_str_21]
+        call append
+        movzx esi, bx
+        shr ebx, 16
+        mov rdi, rax
+        mov edx, ebx
+        call size_text
+        mov edi, 368
+        mov esi, 294
+        mov edx, 194
+        mov ecx, 14869736
+        mov r8, r15
+        mov r15, r12
+        mov r12, r13
+        push 16
+        pop r13
+        call button
+        bt dword[display_info], 11
+        mov ecx, 14348026
+        mov eax, 14869736
+        cmovae ecx, eax
+        lea r8, [vmode_L_str_22]
+        lea rax, [vmode_L_str_23]
+        cmovae r8, rax
+        mov edi, r13d
+        mov esi, 316
+        mov edx, 320
+        call button
+        cmp qword[outcome], -2
+        jne vmode_LBB0_22
+        mov edi, 346
+        mov esi, 320
+        mov edx, 11942471
+        lea rcx, [vmode_L_str_24]
+        call draw_text
+vmode_LBB0_22:
+        test r14, r14
+        jle vmode_LBB0_26
+        cmp r14, qword[scanout]
+        je vmode_LBB0_26
+        lea rbx, [rbp - 96]
+        mov rdi, rbx
+        lea rsi, [vmode_L_str_25]
+        call append
+        movzx esi, r14w
+        shr r14d, 16
+        mov rdi, rax
+        mov edx, r14d
+        call size_text
+        mov edi, 336
+        mov esi, 210
+        mov edx, 3303044
+        mov rcx, rbx
+        call draw_text
+        test byte[display_info+1], 2
+        jne vmode_LBB0_26
+        mov edi, 336
+        mov esi, 250
+        mov edx, 216
+        mov ecx, 14869736
+        lea r8, [vmode_L_str_26]
+        call button
+vmode_LBB0_26:
         mov edi, 570
         mov esi, 342
         call present
@@ -308,60 +401,81 @@ vmode_LBB0_19:
         xor r8d, r8d
         call native_call
         mov r14, rax
-        mov rdi, r15
+        mov rdi, r12
         call query_display
         mov qword[scanout], rax
-        mov rax, qword[display_info]
-        mov rcx, -9223372036854775792
-        test r14, rcx
-        jne vmode_LBB0_56
-        movzx ebx, al
+        mov rax, -9223372036854775792
+        test r14, rax
+        jne vmode_LBB0_83
         test r14b, 1
-        je vmode_LBB0_41
+        je vmode_LBB0_59
+        movzx ebx, byte[display_info]
         call key_event
         test ax, ax
-        js vmode_LBB0_41
+        js vmode_LBB0_59
         mov ecx, eax
         shr ecx, 8
+        cmp ecx, 64
+        je vmode_LBB0_42
+        cmp ecx, 62
+        je vmode_LBB0_36
+        cmp ecx, 63
+        je vmode_LBB0_40
         cmp ecx, 1
-        jne vmode_LBB0_26
+        jne vmode_LBB0_44
         test byte[display_info+1], 4
-        je vmode_LBB0_24
+        je vmode_LBB0_84
         push 3
-        pop rdi
-        xor esi, esi
-        call change
-        jmp vmode_LBB0_41
-vmode_LBB0_26:
-        cmp ebx, 1
-        jne vmode_LBB0_41
-        mov edx, eax
-        and edx, -41216
-        cmp edx, 7168
-        jne vmode_LBB0_29
-        call primary
-        jmp vmode_LBB0_41
-vmode_LBB0_16:
+        jmp vmode_LBB0_38
+vmode_LBB0_35:
         mov esi, 254
         mov edx, 1184274
         lea rcx, [vmode_L_str_16]
-        jmp vmode_LBB0_18
-vmode_LBB0_29:
-        cmp ecx, 61
-        jne vmode_LBB0_31
-        call secondary
-        jmp vmode_LBB0_41
-vmode_LBB0_31:
+        jmp vmode_LBB0_7
+vmode_LBB0_36:
         test byte[display_info+1], 2
-        jne vmode_LBB0_41
+        jne vmode_LBB0_44
+        push 5
+vmode_LBB0_38:
+        pop rdi
+        xor esi, esi
+        call change
+        jmp vmode_LBB0_59
+vmode_LBB0_40:
+        test byte[display_info+1], 2
+        jne vmode_LBB0_44
+        call cycle_desktop
+        jmp vmode_LBB0_59
+vmode_LBB0_42:
+        test byte[display_info+1], 2
+        jne vmode_LBB0_44
+        call match_output
+        jmp vmode_LBB0_59
+vmode_LBB0_44:
+        cmp ebx, 1
+        jne vmode_LBB0_59
+        mov edx, eax
+        and edx, -41216
+        cmp edx, 7168
+        jne vmode_LBB0_47
+        call primary
+        jmp vmode_LBB0_59
+vmode_LBB0_47:
+        cmp ecx, 61
+        jne vmode_LBB0_49
+        call secondary
+        jmp vmode_LBB0_59
+vmode_LBB0_49:
+        test byte[display_info+1], 2
+        jne vmode_LBB0_59
         cmp ecx, 14
-        je vmode_LBB0_35
+        je vmode_LBB0_53
         cmp ecx, 15
-        jne vmode_LBB0_36
+        jne vmode_LBB0_54
         xor byte[focus_axis], 1
         mov byte[replace_field], 1
-        jmp vmode_LBB0_41
-vmode_LBB0_35:
+        jmp vmode_LBB0_59
+vmode_LBB0_53:
         mov ecx, dword[focus_axis]
         lea rsi, [dimensions]
         mov eax, dword[rsi + 4*rcx]
@@ -371,79 +485,135 @@ vmode_LBB0_35:
         div edi
         mov dword[rsi + 4*rcx], eax
         mov byte[replace_field], 0
-        jmp vmode_LBB0_41
-vmode_LBB0_36:
+        jmp vmode_LBB0_59
+vmode_LBB0_54:
         movzx eax, al
         add eax, -48
         cmp eax, 9
-        ja vmode_LBB0_41
+        ja vmode_LBB0_59
         mov ecx, dword[focus_axis]
         xor edx, edx
         cmp byte[replace_field], 0
-        jne vmode_LBB0_39
+        jne vmode_LBB0_57
         lea rdx, [dimensions]
         mov edx, dword[rdx + 4*rcx]
         cmp edx, 999
-        ja vmode_LBB0_40
-vmode_LBB0_39:
+        ja vmode_LBB0_58
+vmode_LBB0_57:
         imul edx, edx, 10
         add edx, eax
         lea rax, [dimensions]
         mov dword[rax + 4*rcx], edx
-vmode_LBB0_40:
+vmode_LBB0_58:
         mov byte[replace_field], 0
         and qword[outcome], 0
-vmode_LBB0_41:
-        shr r14b, 1
-        cmp ebx, 1
-        sete al
-        and al, r14b
-        cmp al, 1
-        jne vmode_LBB0_55
+vmode_LBB0_59:
+        test r14b, 2
+        je vmode_LBB0_64
         call click_event
-        mov ecx, eax
-        movzx eax, cx
-        lea edx, [rcx - 16384000]
-        cmp edx, 1572863
-        ja vmode_LBB0_47
-        lea ecx, [rax - 16]
-        cmp ecx, 127
-        ja vmode_LBB0_45
-        call primary
-        jmp vmode_LBB0_55
-vmode_LBB0_47:
-        mov dl, byte[display_info+1]
-        and dl, 2
-        shr dl, 1
-        cmp eax, 16
+        movzx edx, ax
+        lea ecx, [rax - 20709376]
+        cmp ecx, 1572864
         setb sil
-        or sil, dl
-        jne vmode_LBB0_55
-        lea edx, [rcx - 5505024]
-        cmp edx, 6553600
-        setb dl
-        cmp eax, 553
-        setb sil
-        and sil, dl
+        lea ecx, [rdx - 16]
+        cmp ecx, 320
+        setb dil
+        and dil, sil
+        mov rsi, qword[display_info]
+        bt esi, 9
+        setae r8b
+        and r8b, dil
+        cmp r8b, 1
+        jne vmode_LBB0_62
+        call match_output
+        jmp vmode_LBB0_64
+vmode_LBB0_62:
+        bt esi, 9
+        setae dil
+        lea r8d, [rax - 19267584]
+        cmp r8d, 1572864
+        setb r8b
+        lea r9d, [rdx - 368]
+        cmp r9d, 194
+        setb r9b
+        and r9b, r8b
+        and r9b, dil
+        cmp r9b, 1
+        jne vmode_LBB0_65
+        call cycle_desktop
+vmode_LBB0_64:
+        mov r14, qword[scanout]
+        jmp vmode_LBB0_2
+vmode_LBB0_65:
+        bt esi, 9
+        setae r8b
+        lea edi, [rax - 16384000]
+        cmp edi, 1572864
+        setb r9b
+        lea r10d, [rdx - 336]
+        cmp r10d, 216
+        setb r10b
+        and r10b, r9b
+        and r10b, r8b
+        cmp r10b, 1
+        jne vmode_LBB0_69
+        mov rdi, r15
+        push 94
+        pop rsi
+        push 4
+        pop rdx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jle vmode_LBB0_64
+        cmp rax, qword[scanout]
+        je vmode_LBB0_64
+        push 5
+        pop rdi
+        xor esi, esi
+        call change
+        jmp vmode_LBB0_64
+vmode_LBB0_69:
         cmp sil, 1
-        jne vmode_LBB0_52
-        mov eax, ecx
+        jne vmode_LBB0_64
+        cmp edi, 1572863
+        ja vmode_LBB0_73
+        cmp ecx, 127
+        ja vmode_LBB0_78
+        call primary
+        jmp vmode_LBB0_64
+vmode_LBB0_73:
+        shr esi, 9
+        and esi, 1
+        cmp edx, 16
+        setb dil
+        or dil, sil
+        jne vmode_LBB0_64
+        lea esi, [rax - 5505024]
+        cmp esi, 6553600
+        setb sil
+        cmp edx, 553
+        setb dil
+        and dil, sil
+        cmp dil, 1
+        jne vmode_LBB0_80
         shr eax, 16
         add eax, -84
         xor edx, edx
         push 38
         pop rsi
         div esi
-        cmp edx, 23
-        ja vmode_LBB0_55
+        mov edi, edx
         mov esi, eax
-        add ecx, -16
         mov eax, ecx
         xor edx, edx
         mov cx, 183
         div cx
+        cmp edi, 23
+        ja vmode_LBB0_64
         cmp dx, 170
-        ja vmode_LBB0_55
+        ja vmode_LBB0_64
         lea ecx, [rsi + 2*rsi]
         movzx eax, ax
         add eax, ecx
@@ -451,51 +621,49 @@ vmode_LBB0_47:
         mov rax, qword[rcx + 8*rax]
         mov qword[dimensions], rax
         and qword[outcome], 0
-        jmp vmode_LBB0_55
-vmode_LBB0_45:
-        add eax, -158
-        cmp eax, 127
-        ja vmode_LBB0_55
+        jmp vmode_LBB0_64
+vmode_LBB0_78:
+        add edx, -158
+        cmp edx, 127
+        ja vmode_LBB0_64
         call secondary
-        jmp vmode_LBB0_55
-vmode_LBB0_52:
-        add ecx, -13500416
-        cmp ecx, 1572863
-        ja vmode_LBB0_55
-        lea ecx, [rax - 70]
+        jmp vmode_LBB0_64
+vmode_LBB0_80:
+        add eax, -13500416
+        cmp eax, 1572863
+        ja vmode_LBB0_64
+        lea eax, [rdx - 70]
+        cmp eax, 84
+        setb al
+        lea ecx, [rdx - 232]
         cmp ecx, 84
         setb cl
-        lea edx, [rax - 232]
-        cmp edx, 84
-        setb dl
-        or dl, cl
-        cmp dl, 1
-        jne vmode_LBB0_55
-        xor ecx, ecx
-        cmp eax, 232
-        setae cl
-        mov dword[focus_axis], ecx
+        or cl, al
+        cmp cl, 1
+        jne vmode_LBB0_64
+        xor eax, eax
+        cmp edx, 232
+        setae al
+        mov dword[focus_axis], eax
         mov byte[replace_field], 1
-vmode_LBB0_55:
-        mov r14, qword[scanout]
-        jmp vmode_LBB0_3
-vmode_LBB0_56:
-        bt eax, 10
-        jb vmode_LBB0_57
-vmode_LBB0_24:
+        jmp vmode_LBB0_64
+vmode_LBB0_83:
+        test byte[display_info+1], 4
+        jne vmode_LBB0_86
+vmode_LBB0_84:
         xor ebx, ebx
-        jmp vmode_LBB0_58
-vmode_LBB0_1:
+        jmp vmode_LBB0_87
+vmode_LBB0_85:
         push 1
         pop rbx
-        jmp vmode_LBB0_58
-vmode_LBB0_57:
+        jmp vmode_LBB0_87
+vmode_LBB0_86:
         push 3
         pop rdi
         xor ebx, ebx
         xor esi, esi
         call change
-vmode_LBB0_58:
+vmode_LBB0_87:
         mov eax, ebx
         add rsp, 56
         pop rbx
@@ -555,7 +723,7 @@ size_text:
         push rax
         mov ebx, edx
         call number
-        lea rsi, [vmode_L_str_21]
+        lea rsi, [vmode_L_str_27]
         mov rdi, rax
         call append
         mov rdi, rax
@@ -640,14 +808,50 @@ vmode_LBB6_5:
         add rsp, 10
         pop rbp
         ret
+match_output:
+        push rbp
+        mov rbp, rsp
+        bt dword[display_info], 11
+        push 6
+        pop rdi
+        sbb edi, -1
+        xor esi, esi
+        pop rbp
+        jmp change
+cycle_desktop:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        xor ebx, ebx
+        push 13
+        pop rdi
+        push 9
+        pop rsi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        mov ecx, 39322400
+        cmp eax, ecx
+        mov esi, 31458080
+        cmovne esi, ebx
+        cmp eax, 50332672
+        cmove esi, ecx
+        push 6
+        pop rdi
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp change
 primary:
         push rbp
         mov rbp, rsp
         mov rax, qword[display_info]
         bt eax, 10
-        jb vmode_LBB7_5
+        jb vmode_LBB9_5
         bt eax, 9
-        jb vmode_LBB7_4
+        jb vmode_LBB9_4
         mov eax, dword[dimensions]
         test eax, eax
         sete cl
@@ -656,42 +860,42 @@ primary:
         sete dl
         or dl, cl
         cmp dl, 1
-        jne vmode_LBB7_7
+        jne vmode_LBB9_7
         or qword[outcome], -1
-vmode_LBB7_4:
+vmode_LBB9_4:
         pop rbp
         ret
-vmode_LBB7_5:
+vmode_LBB9_5:
         push 2
         pop rdi
         xor esi, esi
-vmode_LBB7_6:
+vmode_LBB9_6:
         pop rbp
         jmp change
-vmode_LBB7_7:
+vmode_LBB9_7:
         shl esi, 16
         or esi, eax
         push 1
         pop rdi
-        jmp vmode_LBB7_6
+        jmp vmode_LBB9_6
 secondary:
         push rbp
         mov rbp, rsp
         mov rax, qword[display_info]
         bt eax, 10
-        jb vmode_LBB8_3
+        jb vmode_LBB10_3
         bt eax, 9
-        jb vmode_LBB8_6
+        jb vmode_LBB10_6
         push 1
-        jmp vmode_LBB8_4
-vmode_LBB8_3:
+        jmp vmode_LBB10_4
+vmode_LBB10_3:
         push 3
-vmode_LBB8_4:
+vmode_LBB10_4:
         pop rdi
         xor esi, esi
         pop rbp
         jmp change
-vmode_LBB8_6:
+vmode_LBB10_6:
         pop rbp
         ret
 vmode_L_str:
@@ -707,7 +911,7 @@ vmode_L_str_4:
 vmode_L_str_5:
         db 70,105,114,109,119,97,114,101,32,115,101,108,101,99,116,115,32,116,104,101,32,111,117,116,112,117,116,32,109,111,100,101,32,97,116,32,98,111,111,116,46,0
 vmode_L_str_6:
-        db 'Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.', 0
+        db 67,116,114,108,43,65,108,116,43,70,57,32,99,121,99,108,101,115,32,70,105,116,44,32,70,105,108,108,32,97,110,100,32,83,97,102,101,32,65,114,101,97,46,0
 vmode_L_str_7:
         db 77,97,110,117,97,108,32,115,105,122,101,0
 vmode_L_str_8:
@@ -757,6 +961,18 @@ vmode_L_str_19:
 vmode_L_str_20:
         db 84,104,101,32,100,105,115,112,108,97,121,32,99,111,117,108,100,32,110,111,116,32,115,119,105,116,99,104,32,109,111,100,101,115,46,0
 vmode_L_str_21:
+        db 70,53,32,68,101,115,107,116,111,112,58,32,0
+vmode_L_str_22:
+        db 70,54,32,82,101,115,116,111,114,101,32,49,48,50,52,32,120,32,55,54,56,32,100,101,115,107,116,111,112,0
+vmode_L_str_23:
+        db 70,54,32,77,97,116,99,104,32,100,101,115,107,116,111,112,32,116,111,32,111,117,116,112,117,116,0
+vmode_L_str_24:
+        db 78,111,116,32,101,110,111,117,103,104,32,109,101,109,111,114,121,0
+vmode_L_str_25:
+        db 65,114,101,97,58,32,0
+vmode_L_str_26:
+        db 70,52,32,67,108,101,97,114,32,115,99,114,101,101,110,32,108,105,109,105,116,115,0
+vmode_L_str_27:
         db 32,120,32,0
 virtual at vmode_bss
         align 8

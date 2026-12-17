@@ -10,9 +10,9 @@ struct Display { uint64_t flags, host, ticks; };
 extern long query_display(struct Display *);
 
 enum { WIDTH = 570, HEIGHT = 342, SYS_SYSTEM = 13, SYS_WAIT = 15,
-       KEY = 1, CLICK = 2, CLOSE = 16, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, DISPLAY_MODE = 94 };
-enum { PREVIEW = 1, KEEP = 2, REVERT = 3, VIRTIO = 1, GOP = 2, MANUAL = 0x100,
-       PENDING = 0x200, OWN_PREVIEW = 0x400 };
+       KEY = 1, CLICK = 2, CLOSE = 16, SCREEN_INFO = 9, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, DISPLAY_MODE = 94 };
+enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_SET = 6, LOGICAL_FOLLOW = 7, VIRTIO = 1, GOP = 2, MANUAL = 0x100,
+       PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800 };
 enum { PAPER = 0xf0f0f0, INK = 0x121212, GREY = 0xe2e4e8, WHITE = 0xffffff,
        BLUE = 0xdaeefa, ACCENT = 0x326684, RED = 0xb63a47 };
 
@@ -108,6 +108,23 @@ static void draw(void)
             draw_text(16, 298, outcome < 0 ? RED : INK, status);
         }
     }
+    if (scanout > 0) {
+        long bounds = OS(SYS_SYSTEM, DISPLAY_MODE, LIMIT_GET, 0, 0);
+        if (!(display_info.flags & PENDING)) {
+            unsigned desktop = OS(SYS_SYSTEM, SCREEN_INFO, 0, 0, 0);
+            size_text(append(text, "F5 Desktop: "), desktop & 65535, desktop >> 16);
+            button(368, 294, 194, GREY, text);
+            button(16, 316, 320, display_info.flags & FOLLOWING ? BLUE : GREY,
+                   display_info.flags & FOLLOWING ? "F6 Restore 1024 x 768 desktop" : "F6 Match desktop to output");
+            if (outcome == -2) draw_text(346, 320, RED, "Not enough memory");
+        }
+        if (bounds > 0 && bounds != scanout) {
+            size_text(append(text, "Area: "), bounds & 65535, (unsigned)bounds >> 16);
+            draw_text(336, 210, ACCENT, text);
+            if (!(display_info.flags & PENDING))
+                button(336, 250, 216, GREY, "F4 Clear screen limits");
+        }
+    }
     present(WIDTH, HEIGHT);
 }
 
@@ -115,6 +132,20 @@ static void change(unsigned operation, unsigned size)
 {
     outcome = OS(SYS_SYSTEM, DISPLAY_MODE, operation, size, 0);
     scanout = query_display(&display_info);
+}
+
+static void cycle_desktop(void)
+{
+    unsigned current = OS(SYS_SYSTEM, SCREEN_INFO, 0, 0, 0);
+    unsigned next = 0;
+    if (current == (1024 | 768<<16)) next = 800 | 600<<16;
+    else if (current == (800 | 600<<16)) next = 800 | 480<<16;
+    change(LOGICAL_SET, next);
+}
+
+static void match_output(void)
+{
+    change(display_info.flags & FOLLOWING ? LOGICAL_SET : LOGICAL_FOLLOW, 0);
 }
 
 static void primary(void)
@@ -135,6 +166,20 @@ static void secondary(void)
 static void click(unsigned xy)
 {
     unsigned x = xy & 65535, y = xy >> 16;
+    if (y >= 316 && y < 340 && x >= 16 && x < 336 && !(display_info.flags & PENDING)) {
+        match_output();
+        return;
+    }
+    if (y >= 294 && y < 318 && x >= 368 && x < 562 && !(display_info.flags & PENDING)) {
+        cycle_desktop();
+        return;
+    }
+    if (y >= 250 && y < 274 && x >= 336 && x < 552 && !(display_info.flags & PENDING)) {
+        long bounds = OS(SYS_SYSTEM, DISPLAY_MODE, LIMIT_GET, 0, 0);
+        if (bounds > 0 && bounds != scanout) change(LIMIT_SET, 0);
+        return;
+    }
+    if ((display_info.flags & 255) != VIRTIO) return;
     if (y >= 250 && y < 274) {
         if (x >= 16 && x < 144) primary();
         if (x >= 158 && x < 286) secondary();
@@ -159,6 +204,18 @@ static int key(unsigned event, unsigned backend)
     if (scan == 1) {
         if (!(display_info.flags & OWN_PREVIEW)) return 0;
         change(REVERT, 0);
+        return 1;
+    }
+    if (scan == 0x40 && !(display_info.flags & PENDING)) {
+        match_output();
+        return 1;
+    }
+    if (scan == 0x3f && !(display_info.flags & PENDING)) {
+        cycle_desktop();
+        return 1;
+    }
+    if (scan == 0x3e && !(display_info.flags & PENDING)) {
+        change(LIMIT_SET, 0);
         return 1;
     }
     if (backend != VIRTIO) return 1;
@@ -193,7 +250,7 @@ int vmode_main(void)
         if (events < 0 || (events & CLOSE)) break;
         unsigned backend = display_info.flags & 255;
         if (events & KEY) { if (!key(key_event(), backend)) break; }
-        if ((events & CLICK) && backend == VIRTIO) click(click_event());
+        if (events & CLICK) click(click_event());
     }
     if (display_info.flags & OWN_PREVIEW) change(REVERT, 0);
     return 0;

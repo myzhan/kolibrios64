@@ -1,0 +1,51 @@
+; The native FASM frontend reads the saved path and chooses the .BIN name.
+; Ctrl+F9 leaves diagnostics open. F9 also runs a successful native output.
+launch_assembler:
+        mov     rsi, [assembler_pid]
+        test    rsi, rsi
+        jz      .prepare
+        mov     edi, PROC_WAIT
+        mov     eax, SYS_PROCESS
+        syscall
+        cmp     rax, -12
+        je      .busy
+        mov     qword [assembler_pid], 0
+.prepare:
+        lea     rdi, [build_args]
+        lea     rsi, [build_prefix]
+        mov     ecx, build_prefix.end - build_prefix
+        cmp     byte [build_mode], 2
+        jne     .prefix
+        lea     rsi, [run_prefix]
+        mov     ecx, run_prefix.end - run_prefix
+.prefix:
+        rep     movsb
+        lea     rsi, [filename]
+        call    copy_path
+        mov     edi, PROCESS_SPAWN_CHECKED
+        lea     rsi, [assembler_path]
+        lea     rdx, [build_args]
+        mov     eax, SYS_PROCESS
+        syscall
+        test    rax, rax
+        jle     .failed
+        mov     [assembler_pid], rax
+        lea     rax, [build_started]
+        jmp     .notice
+.busy:
+        lea     rax, [build_busy]
+        jmp     .notice
+.failed:
+        lea     rax, [build_failed]
+.notice:
+        mov     [message], rax
+        ret
+
+build_prefix db '--build '
+.end:
+run_prefix db '--run '
+.end:
+assembler_path db '/PROGRAMS/FASM.BIN',0
+build_started db 'Source sent to Flat Assembler.',0
+build_busy db 'Close the previous Flat Assembler window before building again.',0
+build_failed db 'Cannot start Flat Assembler.',0

@@ -13,3 +13,7 @@ POINTER_SETTING_COUNT = 7
 ; SYS_SYSTEM: claim the temporary NumLock pointer service for this process.
 ; The claim is released automatically on exit.
 SYSTEM_NUMPAD_POINTER = 98
+
+; SYS_SYSTEM: claim the temporary Mad Mouse edge-jump service for this
+; process. Existing MouseCfg settings take effect again when it exits.
+SYSTEM_MAD_MOUSE = 106

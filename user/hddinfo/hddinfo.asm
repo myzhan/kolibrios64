@@ -8,6 +8,7 @@ org APP_BASE
 
 include '../common/window.inc'
 include '../common/events.inc'
+include '../common/screen.inc'
 include '../common/system.inc'
 include '../common/disk.inc'
 
@@ -21,6 +22,7 @@ SMART_BYTES = 1024
 SMART_SLOTS = 30
 SMART_ROW = 12
 SMART_VISIBLE = 10
+TAB_COUNT = 6
 SYS_MUTATE = 11
 STREAM_BEGIN = 6
 STREAM_APPEND = 7
@@ -39,9 +41,12 @@ serial      rb DISK_SERIAL_BYTES + 1
 number      rb 24
 line        rb 72
 path        rb PATH_MAX + 1
+id_path     rb PATH_MAX + 1
+smart_path  rb PATH_MAX + 1
 prompt      rq 1
 status      rq 1
 page        rd 1
+info_page   rd 1
 edit_action rd 1
 edit_size   rd 1
 edit_len    rd 1
@@ -60,11 +65,10 @@ end virtual
 
 start:
         cld
+        set_native_caption caption
 .refresh:
         call    read_disk
-        cmp     dword [page],2
-        jne     .paint
-        call    read_smart
+        jmp     .load_page
 .paint:
         call    paint
 .wait:
@@ -85,12 +89,67 @@ start:
         jne     .wait
         movzx   ebx, ax
         shr     eax, 16
-        sub     eax, 30
-        cmp     eax, 26
+        cmp     eax,30
+        jb      .arrows
+        cmp     eax,56
+        jae     .control
+        lea     eax,[rbx-16]
+        cmp     eax,TAB_COUNT*102
         jae     .wait
-        lea     eax, [rbx - 16]
-        cmp     eax, 3 * 102
+        jmp     .select_tab
+.arrows:
+        sub     eax,4
+        cmp     eax,22
         jae     .wait
+        lea     eax,[rbx-526]
+        cmp     eax,100
+        jae     .wait
+        mov     edx,0x149
+        cmp     eax,50
+        jb      .scroll
+        mov     edx,0x151
+        jmp     .scroll
+.control:
+        cmp     dword [page],5
+        jne     .wait
+        sub     eax,72
+        cmp     eax,26
+        jae     .files
+        sub     ebx,128
+        cmp     ebx,100
+        jb      .next_disk
+        sub     ebx,112
+        cmp     ebx,144
+        jb      .toggle_smart
+        jmp     .wait
+.files:
+        sub     eax,56
+        cmp     eax,26
+        jb      .id_file
+        sub     eax,36
+        cmp     eax,26
+        jae     .wait
+        mov     edx,SMART_BYTES
+        jmp     .file
+.id_file:
+        mov     edx,IDENTIFY_BYTES
+.file:
+        sub     ebx,80
+        cmp     ebx,52
+        jb      .control_save
+        sub     ebx,60
+        cmp     ebx,52
+        jae     .wait
+        cmp     edx,SMART_BYTES
+        je      .open_smart
+        jmp     .open_id
+.control_save:
+        mov     eax,2
+        lea     rcx,[save_label]
+        cmp     edx,SMART_BYTES
+        je      .save_smart
+        jmp     .save_id
+.select_tab:
         xor     edx, edx
         mov     ecx, 102
         div     ecx
@@ -122,14 +181,19 @@ start:
         je      .next_tab
         cmp     edx, 2
         jb      .scroll
-        cmp     edx, 4
+        cmp     edx, TAB_COUNT+1
         ja      .scroll
         lea     eax, [rdx - 2]
 .tab:
+        mov     dword [info_page],0
         mov     [page], eax
         mov     qword [status], 0
-        cmp     eax,2
+.load_page:
+        cmp     dword [page],5
+        je      .need_smart
+        cmp     dword [page],2
         jne     .paint
+.need_smart:
         cmp     byte [have_smart],0
         jne     .paint
         call    read_smart
@@ -143,10 +207,7 @@ start:
         call    read_disk
         cmp     byte [disk_ok], 0
         je      .first_disk
-        cmp     dword [page],2
-        jne     .paint
-        call    read_smart
-        jmp     .paint
+        jmp     .load_page
 .first_disk:
         mov     dword [disk_index], 0
         jmp     .refresh
@@ -154,35 +215,82 @@ start:
         mov     eax, [page]
         inc     eax
         xor     ecx, ecx
-        cmp     eax, 3
+        cmp     eax, TAB_COUNT
         cmovae  eax, ecx
         jmp     .tab
 .scroll:
-        cmp     dword [page], 2
-        jne     .wait
-        mov     eax, [smart_top]
-        cmp     edx, 0x148
+        cmp     dword [page],5
+        je      .wait
+        cmp     dword [page],2
+        jb      .wait
+        lea     rdi,[smart_top]
+        mov     esi,SMART_VISIBLE
+        mov     r8d,[smart_count]
+        sub     r8d,SMART_VISIBLE
+        jns     .positive
+        xor     r8d,r8d
+.positive:
+        cmp     dword [page],2
+        je      .navigate
+        cmp     byte [have_id],0
+        je      .wait
+        lea     rdi,[info_page]
+        mov     esi,1
+        mov     r8d,DETAIL_PAGES-1
+        cmp     dword [page],3
+        je      .navigate
+        mov     r8d,COMMAND_PAGES-1
+.navigate:
+        mov     eax,[rdi]
+        cmp     dl,0x47
+        je      .home
+        cmp     dl,0x4f
+        je      .end
+        cmp     dl,0x48
         je      .up
-        cmp     edx, 0x150
+        cmp     dl,0x50
+        je      .down
+        cmp     dl,0x49
+        je      .previous
+        cmp     dl,0x4b
+        je      .previous
+        cmp     dl,0x4d
+        je      .forward
+        cmp     dl,0x51
         jne     .wait
-        inc     eax
+.forward:
+        add     eax,esi
+        jmp     .clamp
+.previous:
+        sub     eax,esi
+        jmp     .clamp
+.home:
+        xor     eax,eax
+        jmp     .clamp
+.end:
+        mov     eax,r8d
         jmp     .clamp
 .up:
         dec     eax
+        jmp     .clamp
+.down:
+        inc     eax
 .clamp:
-        xor     ecx, ecx
-        test    eax, eax
-        cmovs   eax, ecx
-        mov     edx, [smart_count]
-        sub     edx, SMART_VISIBLE
-        cmovs   edx, ecx
-        cmp     eax, edx
-        cmova   eax, edx
-        mov     [smart_top], eax
+        xor     ecx,ecx
+        test    eax,eax
+        cmovs   eax,ecx
+        cmp     eax,r8d
+        cmova   eax,r8d
+        mov     [rdi],eax
         jmp     .paint
 .toggle_smart:
+        cmp     dword [page],5
+        je      .live_check
         cmp     dword [page],2
         jne     .wait
+.live_check:
+        cmp     byte [live_id],0
+        je      .wait
         cmp     dword [health],ATA_HEALTH_DISABLED
         ja      .wait
         mov     eax,ATA_DIAG_SMART_DISABLE
@@ -231,8 +339,11 @@ start:
         lea     rcx, [save_label]
         cmp     dword [page], 1
         je      .save_id
+        cmp     dword [page], 3
+        jae     .save_id
         cmp     dword [page], 2
         jne     .wait
+.save_smart:
         cmp     byte [have_smart], 0
         je      .wait
         mov     edx, SMART_BYTES
@@ -283,7 +394,22 @@ start:
 .write:
         call    save_dump
 .result:
-        mov     [status], rax
+        mov     [status],rax
+        lea     rcx,[loaded]
+        cmp     rax,rcx
+        je      .remember
+        lea     rcx,[saved]
+        cmp     rax,rcx
+        jne     .cancel
+.remember:
+        lea     rsi,[path]
+        lea     rdi,[id_path]
+        lea     rdx,[smart_path]
+        cmp     dword [edit_size],SMART_BYTES
+        cmove   rdi,rdx
+        mov     ecx,[edit_len]
+        inc     ecx
+        rep     movsb
 .cancel:
         mov     dword [edit_action], 0
         jmp     .paint
@@ -518,8 +644,21 @@ paint:
         call    draw_text
         add     ebx, 102
         inc     r13d
-        cmp     r13d, 3
+        cmp     r13d,TAB_COUNT
         jb      .tab
+        cmp     dword [page],2
+        jb      .body
+        cmp     dword [page],5
+        je      .control
+        canvas_box 526,4,48,22,PANEL
+        canvas_box 577,4,49,22,PANEL
+        canvas_text 546,7,INK,previous_label
+        canvas_text 597,7,INK,next_label
+        jmp     .body
+.control:
+        call    draw_control
+        jmp     .status
+.body:
         mov     eax, [page]
         test    eax, eax
         jnz     .offline
@@ -531,6 +670,11 @@ paint:
         call    draw_identify
         jmp     .status
 .smart:
+        cmp     eax,2
+        je      .attributes
+        call    draw_info_pages
+        jmp     .status
+.attributes:
         call    draw_smart
 .status:
         cmp     dword [edit_action], 0
@@ -682,6 +826,21 @@ draw_identify:
         call    text_field
         canvas_text 16, 146, MUTED, ata_sectors_label
         mov     r14d, 146
+        call    id_capacity
+        call    decimal_at
+        canvas_text 16, 170, MUTED, ata_smart_label
+        mov     ecx, 82
+        call    id_word
+        lea     rcx, [no]
+        lea     rdx, [yes]
+        test    al, 1
+        cmovnz  rcx, rdx
+        mov     edi, 232
+        mov     esi, 170
+        mov     edx, INK
+        jmp     draw_text
+
+id_capacity:
         mov     ecx, 83
         call    id_word
         and     eax, 0xc400
@@ -703,18 +862,7 @@ draw_identify:
         dec     r11d
         jnz     .word
         mov     rax, r10
-        call    decimal_at
-        canvas_text 16, 170, MUTED, ata_smart_label
-        mov     ecx, 82
-        call    id_word
-        lea     rcx, [no]
-        lea     rdx, [yes]
-        test    al, 1
-        cmovnz  rcx, rdx
-        mov     edi, 232
-        mov     esi, 170
-        mov     edx, INK
-        jmp     draw_text
+        ret
 
 id_word:
         lea     rax, [identify]
@@ -766,6 +914,7 @@ draw_smart:
         ret
 .ready:
         canvas_text 16, 67, MUTED, smart_columns
+        canvas_text 312,67,MUTED,name_label
         mov     ebx, [smart_top]
         lea     r13d, [rbx + SMART_VISIBLE]
         cmp     r13d, [smart_count]
@@ -824,12 +973,15 @@ draw_smart:
         loop    .hex
         mov     byte [rdi], 0
         canvas_text 208, r14d, INK, line
+        call    draw_smart_name
         add     r14d, 18
         inc     ebx
         jmp     .row
 .out:
         ret
 
+caption db 'Hard Disk Drive INFOrmer v0.2'
+.end:
 heading            db 'HDD Info', 0
 live_tab           db 'Live', 0
 identify_tab       db 'IDENTIFY', 0
@@ -881,7 +1033,10 @@ unknown            db '--', 0
 yes                db 'Yes', 0
 no                 db 'No', 0
 align 8
-tabs dq live_tab, identify_tab, smart_tab
+tabs dq live_tab, identify_tab, smart_tab, details_tab, commands_tab, control_tab
 health_labels dq health_passed, health_failed, health_disabled
+include 'identify.inc'
+include '../common/text6.inc'
+font6 file '../../kernel/desktop/assets/classic-font.raw'
 include '../common/fileio.inc'
 include '../common/canvas.inc'

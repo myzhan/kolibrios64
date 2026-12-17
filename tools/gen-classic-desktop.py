@@ -13,13 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 WIDTH, HEIGHT, BAR_Y = 1024, 768, 740
 CELL = 68
 ACTIONS = {
-    '/sys/file managers/kfm2': 2, '/sys/file managers/eolite': 2,
-    '/sys/file managers/kfar': 2, 'file managers/eolite': 2,
-    'file managers/kfm2': 2, 'file managers/kfar': 2,
+    '/sys/file managers/kfm2': 107, '/sys/file managers/eolite': 108,
+    '/sys/file managers/kfar': 105, 'file managers/eolite': 108,
+    'file managers/kfm2': 107, 'file managers/kfar': 105,
     'calendar': 3, 'cpu': 4, 'run': 5, 'tinypad': 6,
     'terminal': 7, 'shell': 7,
     'timer': 8, 'develop/h2d2b': 9,
     'aclock': 10, 'demos/bcdclk': 11, 'develop/scancode': 12,
+    '/kolibrios/develop/koldbg': 110,
+    'develop/mtdbg': 106, 'network/synergyc': 109,
     'develop/clipview': 13, 'magnify': 14,
     'scrshoot': 15, 'easyshot': 16, 'zkey': 17, 'calcplus': 18, 'calc': 19,
     'develop/heed': 20, '/sys/develop/heed': 20,
@@ -60,6 +62,7 @@ ACTIONS = {
     'develop/cedit': 71, '/sys/develop/cedit': 71, 'docpack': 72, 'network/dl': 73,
     'network/webview': 74, '/sys/network/webview': 74, '/sys/welcome.htm': 75, '/sys/games/snake': 76, '/sys/games/tetris': 77,
     '/sys/games/flpybird': 78, '/sys/games/sw': 79, '/sys/games/dino': 80,
+    'network/netsurf': 111,
     'network/telnet': 81,
     'network/ftpc': 82,
     '/sys/games/xonix': 83,
@@ -83,6 +86,7 @@ ACTIONS = {
     '/kolibrios/emul/e80/e80': 100,
     'media/pixie': 101,
     '/kolibrios/media/fplay': 103,
+    '/kolibrios/utils/fnav/fnav': 104,
 }
 NAVIGATION = 256
 
@@ -100,6 +104,27 @@ def draw_text(frame, x, y, value, font):
 def emit_string(lines, label, value):
     raw = ','.join(str(byte) for byte in value.encode('ascii', errors='replace'))
     lines.append(f'{label} db {raw + "," if raw else ""}0')
+
+
+def stock_runs(wallpaper, frame):
+    """Store exact composited shortcut pixels, omitting unchanged wallpaper."""
+    if len(frame) != WIDTH*HEIGHT*4 or len(wallpaper) != len(frame):
+        raise ValueError('invalid stock frame dimensions')
+    base, result = memoryview(wallpaper).cast('I'), memoryview(frame).cast('I')
+    runs = bytearray()
+    for y in range(BAR_Y):
+        x = 0
+        while x < WIDTH:
+            i = y*WIDTH+x
+            if base[i] == result[i]:
+                x += 1
+                continue
+            start = x
+            while x < WIDTH and base[y*WIDTH+x] != result[y*WIDTH+x]:
+                x += 1
+            runs.extend(struct.pack('<HHI', x-start, y, start*4))
+            runs.extend(frame[i*4:(y*WIDTH+x)*4])
+    return runs + bytes(4)
 
 
 def overlay_runs(image):
@@ -121,21 +146,38 @@ def overlay_runs(image):
     return stream
 
 
+def action_for(target):
+    # icon.ini uses absolute /SYS paths for some MENU.DAT relative targets.
+    return ACTIONS.get(target, ACTIONS.get(target.removeprefix('/sys/'), 0))
+
+
+def native_targets():
+    # ACTIONS uses the same one-based indices as the kernel launch catalog.
+    app = (ROOT / 'kernel/app/app.inc').read_text()
+    paths = dict(re.findall(r"^(\w+)\s+db\s+'(/PROGRAMS/[^']+)'", app, re.M))
+    slots = re.findall(r'^ +menu_app (\w+),', app, re.M)
+    return {index: paths[key] for index, key in enumerate(slots, 1) if key in paths}
+
+
 def build(source, out):
     common = source / 'data/common'
     settings = source / 'data/en_US/settings'
     font = (source / 'kernel/trunk/gui/char.mt').read_bytes()
     frame = Image.open(common / 'wallpapers/T_Home.png').convert('RGBA').crop((0, 0, WIDTH, HEIGHT))
+    wallpaper = frame.convert('RGB').tobytes('raw', 'BGRX')
     overlays = [Image.new('RGBA', (WIDTH, HEIGHT)) for _ in range(2)]
     icons = Image.open(common / 'icons32.png').convert('RGBA')
     icon_ini = configparser.ConfigParser()
     icon_ini.read(settings / 'icon.ini', encoding='utf-8-sig')
+    programs = native_targets()
     entries = []
+    sources = []
     for section in icon_ini.sections():
         if not re.fullmatch('[0-9A-F]{2}', section):
             continue
         entry = icon_ini[section]
         target = entry['path'].lower()
+        sources.append(target)
         x, y = entry.getint('x'), entry.getint('y')
         bottom = int(y < 0)
         overlay = overlays[bottom]
@@ -150,7 +192,15 @@ def build(source, out):
         label = entry['name']
         draw_text(frame, x + (CELL - 6 * len(label)) // 2, y + 53, label, font)
         draw_text(overlay, x + (CELL - 6 * len(label)) // 2, y + 53, label, font)
-        entries.append((x, y, label, ACTIONS.get(target, 0), bottom))
+        action = action_for(target)
+        path = programs[action] if action else f'/PROGRAMS/{label}.BIN'
+        if not 1 <= len(label) <= 11 or entry.get('param') or "'" in label:
+            raise ValueError(f'unhandled shortcut fields for {label}')
+        col = x - WIDTH if entry.getint('x') < 0 else x
+        row = y - BAR_Y if bottom else y
+        if col % CELL or row % CELL:
+            raise ValueError(f'off-grid shortcut {label}')
+        entries.append((action, col // CELL, row // CELL, icon, label, path))
 
     # Stock Shkvorka taskbar base color with four-row soft edges.
     for y in range(HEIGHT - BAR_Y):
@@ -178,19 +228,27 @@ def build(source, out):
             index, label = line.split('|')[0].split(maxsplit=1)
             target = line.split('|', 1)[1].strip().lower()
             label = label.strip().rstrip('> ').rstrip('* ').strip()
-            action = NAVIGATION + int(target[1:]) if target.startswith('@') else ACTIONS.get(target, 0)
+            action = NAVIGATION + int(target[1:]) if target.startswith('@') else action_for(target)
             group.append((label, action, int(index)))
+    groups[8].append(('Files', 2, 50))
     groups[14].append(('CHIP-8', 1, 16))
 
     lines = ['; Generated from the English KolibriOS icon/menu configuration.',
              f'CLASSIC_SHORTCUT_COUNT = {len(entries)}',
              f'CLASSIC_PAGE_COUNT = {len(groups)}',
              f'CLASSIC_MAX_ROWS = {max(len(group) for group in groups.values())}',
-             'classic_shortcuts:']
-    for n, (x, y, _label, action, bottom) in enumerate(entries):
-        lines.extend([f'        dw {x}, {y}, {action}, {bottom}', f'        dq classic_shortcut_{n}'])
-    for n, (_x, _y, label, _action, _bottom) in enumerate(entries):
-        emit_string(lines, f'classic_shortcut_{n}', label)
+             'classic_shortcuts:',
+             '        dw ' + ', '.join(str(e[0]) for e in entries),
+             'desktop_icons_defaults:',
+             '        dd ICONS_MAGIC,CLASSIC_SHORTCUT_COUNT']
+    for _, col, row, tile, label, path in entries:
+        lines.append(f"        desktop_pin {col},{row},{tile},'{label}','{path}'")
+    lines.extend(('assert $-desktop_icons_defaults = ICONS_ITEMS+CLASSIC_SHORTCUT_COUNT*ICON_BYTES',
+                  '        db (ICONS_BYTES-($-desktop_icons_defaults)) dup 0',
+                  'purge desktop_pin'))
+    lines.append('desktop_icon_sources:')
+    for target in sources:
+        lines.append("        db '" + target.replace("'", "''") + "',0")
     lines.extend(('align 8', 'classic_pages:'))
     for n in range(len(groups)):
         lines.append(f'        dq classic_page_{n}, {len(groups[n])}')
@@ -201,7 +259,9 @@ def build(source, out):
         for i, (label, _action, _icon) in enumerate(group):
             emit_string(lines, f'classic_item_{n}_{i}', label)
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'classic-base.bgrx').write_bytes(frame.convert('RGB').tobytes('raw', 'BGRX'))
+    stock = frame.convert('RGB').tobytes('raw', 'BGRX')
+    (out / 'classic-base.bgrx').write_bytes(stock)
+    (out / 'classic-stock.runs').write_bytes(stock_runs(wallpaper, stock))
     (out / 'classic-overlay.runs').write_bytes(overlay_runs(overlays[0]))
     (out / 'classic-overlay-bottom.runs').write_bytes(overlay_runs(overlays[1]))
     (out / 'classic-font.raw').write_bytes(font)

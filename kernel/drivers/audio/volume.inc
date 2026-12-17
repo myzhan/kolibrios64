@@ -1,42 +1,130 @@
-; Copy and attenuate the signed samples before channel expansion,
-; resampling or DMA. The caller's source buffer stays untouched.
+; R13 = user byte count, R14 = channels. The syscall validates at most
+; 1024 frames. Return EDX = stereo bytes in the backend's 4 KiB staging
+; area, preserving R13 so writes still acknowledge the original size.
 pcm_copy_from_user:
-        sub     rsp, 40
-        mov     [rsp + 32], rdx
+        sub     rsp,40
+        mov     [rsp+32],rdx
         call    app_copy_from_user
-        test    eax, eax
+        mov     r8,[rsp+32]
+        add     rsp,40
+        test    eax,eax
         jnz     .done
-        mov     edx, [pcm_volume_level]
-        cmp     dword [pcm_volume_mute], 0
-        jne     .muted
-        cmp     edx, PCM_VOLUME_MAX
-        je      .done
-        mov     edx, [pcm_volume_gain + rdx*4]
-        jmp     .scale
-.muted:
-        xor     edx, edx
-.scale:
-        mov     r8, [rsp + 32]
-        mov     ecx, r13d
-        shr     ecx, 1
-.sample:
-        movsx   eax, word [r8]
-        imul    eax, edx
-        mov     r9d, eax
-        sar     r9d, 31
-        and     r9d, 65535
-        add     eax, r9d
-        sar     eax, 16
-        mov     [r8], ax
-        add     r8, 2
+        mov     edx,r13d
+        cmp     r14d,2
+        je      .stereo
+        mov     ecx,edx
+        shr     ecx,1
+.expand:
         dec     ecx
+        movzx   eax,word [r8+rcx*2]
+        imul    eax,0x10001
+        mov     [r8+rcx*4],eax
+        test    ecx,ecx
+        jnz     .expand
+        add     edx,edx
+.stereo:
+        xor     eax,eax
+        xor     r9d,r9d
+        xor     r10d,r10d
+        cmp     dword [pcm_volume_mute],0
+        jne     .scale
+        mov     ecx,[pcm_volume_level]
+        lea     r11,[pcm_volume_gain]
+        mov     ecx,[r11+rcx*4]
+        lea     r11,[pcm_mixer_gain]
+        mov     r9d,[pcm_mixer_levels]
+        mov     r10d,[pcm_mixer_levels+4]
+        mov     r9d,[r11+r9*4]
+        mov     r10d,[r11+r10*4]
+        imul    r9,rcx
+        imul    r10,rcx
+        shr     r9,16
+        shr     r10,16
+        cmp     r9d,65536
+        jne     .scale
+        cmp     r10d,65536
+        je      .done
+.scale:
+        mov     ecx,edx
+.sample:
+        movsx   eax,word [r8]
+        imul    eax,r9d
+        mov     r11d,eax
+        sar     r11d,31
+        and     r11d,65535
+        add     eax,r11d
+        sar     eax,16
+        mov     [r8],ax
+        xchg    r9d,r10d
+        add     r8,2
+        sub     ecx,2
         jnz     .sample
-        xor     eax, eax
+        xor     eax,eax
 .done:
-        add     rsp, 40
         ret
 
+; Infinity Mixer uses linked AC97 controls and separate HDA channels.
+; Use software attenuation for every backend, leaving the saved master
+; volume, mute state and codec-specific hardware setup intact.
+pcm_mixer_control:
+        app_enter
+        cmp     rcx,PCM_MIXER_DOWN
+        ja      .bad
+        cmp     rdx,1
+        ja      .bad
+        mov     ebx,ecx
+        mov     esi,edx
+        call    pcm_prepare
+        test    eax,eax
+        jnz     .error
+        cmp     ebx,PCM_MIXER_GET
+        je      .get
+        lea     rdi,[pcm_mixer_levels]
+        mov     eax,[rdi+rsi*4]
+        cmp     ebx,PCM_MIXER_UP
+        jne     .down
+        cmp     eax,PCM_MIXER_MAX
+        je      .get
+        inc     eax
+        jmp     .set
+.down:
+        test    eax,eax
+        jz      .get
+        dec     eax
+.set:
+        mov     [rdi+rsi*4],eax
+        cmp     byte [pcm_backend],PCM_AC97
+        je      .link
+        cmp     byte [pcm_backend],PCM_VIA_AC97
+        jne     .notify
+.link:
+        mov     [rdi],eax
+        mov     [rdi+4],eax
+.notify:
+        inc     qword [pcm_volume_sequence]
+.get:
+        mov     rax,qword [pcm_mixer_levels]
+        jmp     .out
+.bad:
+        mov     eax,APP_EINVAL
+.error:
+        cdqe
+.out:
+        app_leave
+        ret
+
+align 4
+; Q16 attenuation in 1.5 dB steps, as in the original AC97 conversion.
+pcm_mixer_gain:
+        dd 310, 369, 438, 521, 619, 735, 874, 1039
+        dd 1234, 1467, 1744, 2072, 2463, 2927, 3479, 4135
+        dd 4915, 5841, 6942, 8250, 9806, 11654, 13851, 16462
+        dd 19565, 23253, 27636, 32846, 39037, 46396, 55142, 65536
+assert $ - pcm_mixer_gain = 4*(PCM_MIXER_MAX+1)
+
 pcm_volume_control:
+        cmp     rcx,PCM_MIXER_GET
+        jae     pcm_mixer_control
         cmp     rcx, PCM_VOLUME_GET
         je      .get
         cmp     rcx, PCM_VOLUME_SET

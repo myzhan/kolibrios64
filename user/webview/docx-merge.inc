@@ -1,13 +1,6 @@
 DOCX_MERGE_RESTART = 1
 DOCX_MERGE_CONTINUE = 2
 
-docx_reset_merges:
-        lea     rdi,[docx_merge_spans]
-        mov     ecx,TABLE_CELL_CAP
-        xor     eax,eax
-        rep stosb
-        ret
-
 docx_measure_merge:
         lea     rsi,[docx_val]
         call    docx_attribute
@@ -60,8 +53,8 @@ docx_prepare_vertical_row:
         jmp     .cell
 
 docx_open_cell:
-        cmp     dword [table_depth],1
-        jne     layout_table_cell
+        call    table_active
+        jnc     layout_table_cell
         mov     eax,[table_cell_index]
         xor     ecx,ecx
         cmp     byte [table_row_open],0

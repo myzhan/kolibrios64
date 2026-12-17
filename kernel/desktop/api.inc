@@ -434,7 +434,7 @@ DESKTOP_MENU_Y      = 32
 DESKTOP_MENU_W      = 200
 DESKTOP_MENU_H      = 34
 if defined K64_RUNTIME
-        DESKTOP_APP_COUNT = 103
+        DESKTOP_APP_COUNT = 111
 end if
 DESKTOP_MENU_ACTIVE_H = DESKTOP_MENU_H
 DESKTOP_MENU_COLOR  = 0x2C3E50          ; the inner panel, the bar color

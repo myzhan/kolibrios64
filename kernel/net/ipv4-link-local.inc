@@ -104,10 +104,6 @@ net_ipv4ll_random:
 
 ; R12 = validated ARP frame. Carry indicates a consumed conflict.
 net_ipv4ll_receive:
-        movzx   ecx, byte [net_dhcp_state]
-        sub     ecx, DHCP_LINK_PROBE
-        cmp     ecx, DHCP_LINK_LOCAL - DHCP_LINK_PROBE
-        ja      .pass
         cmp     word [r12 + 20], 0x0100
         je      .sender
         cmp     word [r12 + 20], 0x0200
@@ -124,6 +120,26 @@ net_ipv4ll_receive:
         cmp     dx, [net_mac + 4]
         je      .pass
 .check:
+        ; A peer advertising our configured IPv4 address is a conflict
+        ; even outside link-local mode. An ARP query alone is not.
+        test    byte [r12+22],1
+        jnz     .pass
+        movzx   edx,dx
+        or      edx,eax
+        jz      .pass
+        movzx   ecx,byte [net_dhcp_state]
+        sub     ecx,DHCP_LINK_PROBE
+        cmp     ecx,DHCP_LINK_LOCAL-DHCP_LINK_PROBE
+        jbe     .link_local
+        mov     eax,[net_ipv4]
+        test    eax,eax
+        jz      .pass
+        cmp     [r12+28],eax
+        jne     .pass
+        inc     word [net_conflicts]
+        stc
+        ret
+.link_local:
         mov     eax, [net_ipv4ll_addr]
         cmp     [r12 + 28], eax
         je      .conflict
@@ -136,6 +152,7 @@ net_ipv4ll_receive:
         cmp     [r12 + 38], eax
         jne     .pass
 .conflict:
+        inc     word [net_conflicts]
         sub     rsp, 40
         cmp     byte [net_ipv4ll_conflicts], IPV4LL_MAX_CONFLICTS
         jae     .reselect
@@ -164,30 +181,32 @@ net_ipv4ll_reset_flows:
         je      .udp
         mov     byte [net_ping_phase], PING_EXPIRED
 .udp:
-        lea     rdx, [net_udp_sockets]
-        mov     ecx, UDP_SOCKETS
+        mov     rdx,[net_udp_sockets]
 .datagram:
+        test    rdx,rdx
+        jz      .streams
         cmp     byte [rdx + udp_tx_state], 0
         je      .clear_udp
         mov     byte [rdx + udp_tx_error], 1
 .clear_udp:
         mov     byte [rdx + udp_tx_state], 0
-        mov     byte [rdx + udp_rx_full], 0
+        mov     byte [rdx + udp_rx_count], 0
+        mov     byte [rdx + udp_rx_head], 0
         mov     qword [rdx + udp_cache_end], 0
-        add     rdx, UDP_SOCKET_SIZE
-        loop    .datagram
-        lea     r13, [net_tcp_sockets]
-        mov     r14d, TCP_SOCKETS
+        mov     rdx,[rdx+udp_next]
+        jmp     .datagram
+.streams:
+        mov     r14,[net_tcp_sockets]
 .stream:
-        cmp     byte [r13 + tcp_state], TCP_FREE
-        je      .next
-        cmp     byte [r13 + tcp_state], TCP_LISTEN
-        je      .next
+        test    r14,r14
+        jz      .streams_done
+        mov     r13,r14
+        mov     r14,[r13+tcp_next]
+        cmp     byte [r13+tcp_state],TCP_LISTEN
+        je      .stream
         call    tcp_fail
-.next:
-        add     r13, TCP_SOCKET_SIZE
-        dec     r14d
-        jnz     .stream
+        jmp     .stream
+.streams_done:
         call    tcp_time_wait_clear
         app_leave
         ret

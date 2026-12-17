@@ -1,4 +1,5 @@
-URL_MAX = 2047
+URL_MAX = PROCESS_ARGUMENT_BYTES - 1
+HTTP_LEAF_BYTES = 255*3 + 1     ; largest UTF-8 encoding of 255 UTF-16 units
 DNS_HEADER = 12
 DNS_PORT = 53
 REPLY_LIMIT = 1
@@ -26,10 +27,17 @@ H_REDIRECT = 10
 
 macro http_client_storage
         url rb URL_MAX+1
-        destination rb 128
+        destination rb PROCESS_PATH_BYTES
         hostname rb 254
         authority rb 262
-        request rb URL_MAX+400
+        proxy_address rb 256
+        request rb 3*URL_MAX+256+400
+if defined HTTP_REQUEST_EXTRA
+        rb HTTP_REQUEST_EXTRA
+end if
+if defined HTTP_SESSION_COOKIES
+        rb COOKIE_HEADER_MAX
+end if
         incoming rb 4096
         header_line rb HTTP_LINE_MAX+1
         query rb DNS_HEADER+255+4
@@ -61,8 +69,8 @@ end if
         udp_open db 1
         tcp_open db 1
         message rq 1
-        suggested_path rb 128
-        content_name rb 128
+        suggested_path rb HTTP_LEAF_BYTES+1
+        content_name rb HTTP_LEAF_BYTES
         location rb URL_MAX+1
         next_url rb URL_MAX+1
         redirects rd 1

@@ -7,10 +7,27 @@ bin=build/fasm2
 mkdir -p "$art"
 status=0
 
+part=${K64_CI_PART:-1}
+total=${K64_CI_TOTAL:-1}
+if ! [[ $part =~ ^[1-9][0-9]*$ && $total =~ ^[1-9][0-9]*$ ]] || (( part > total )); then
+    echo "Invalid CI partition $part/$total" >&2
+    exit 2
+fi
+check_index=0
+select_check() {
+    check_index=$((check_index + 1))
+    (( (check_index - 1) % total == part - 1 ))
+}
+
 run_check() {
+    select_check || return 0
+    run_selected "$@"
+}
+
+run_selected() {
     local name=$1
     shift
-    if "$@" >"$art/$name.log" 2>&1; then
+    if K64_TEST_FAILURE_DIR="$PWD/$art/failures/$name" "$@" >"$art/$name.log" 2>&1; then
         printf 'PASS %s\n' "$name"
     else
         printf 'FAIL %s\n' "$name" >&2
@@ -35,22 +52,97 @@ wait_host_slot() {
 
 run_qemu_desktop() {
     run_check desktop python3 tests/stage2-desktop/check-packaged-desktop.py "$art/desktop" --bin-dir "$bin" --resize
-    run_check notify python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notify thashview
+    run_check notify python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notify thashview marble
     run_check colorref python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 colorref
     run_check asciivju python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 asciivju
-    run_check graphics python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 iconedit imgf animage kiv-png kiv-jpeg zsea reshare scrv
+    run_check graphics python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 iconedit imgf img-transform log-el unrtf man2html mgb copyr files-batch unimg animage kiv-png kiv-jpeg zsea reshare scrv newfract qjulia life life2 cslide transp latency 3dspiral
+    run_check flatwav python3 tests/stage2-desktop/check-flatwav.py --bin-dir "$bin"
+    run_check fire python3 tests/stage2-desktop/check-fire.py --bin-dir "$bin"
+    run_check flag python3 tests/stage2-desktop/check-flag.py --bin-dir "$bin"
+    run_check kmatrix python3 tests/stage2-desktop/check-kmatrix.py --bin-dir "$bin"
+    run_check skincfg python3 tests/stage2-desktop/check-skincfg.py --bin-dir "$bin"
+    run_check skin-dialogs python3 tests/stage2-desktop/check-skin-dialogs.py --bin-dir "$bin"
+    run_check skinsel python3 tests/stage2-desktop/check-skinsel.py --bin-dir "$bin"
+    run_check packed-skin python3 tests/stage2-desktop/check-packed-skin.py --bin-dir "$bin"
+    run_check eskin python3 tests/stage2-desktop/check-eskin.py --bin-dir "$bin"
+    run_check mos3de python3 tests/stage2-desktop/check-mos3de.py --bin-dir "$bin"
+    run_check cubetext python3 tests/stage2-desktop/check-cubetext.py --bin-dir "$bin"
+    run_check appearance python3 tests/stage2-desktop/check-appearance.py --bin-dir "$bin"
+    run_check bbench python3 tests/stage2-desktop/check-bbench.py --bin-dir "$bin"
+    run_check drvinst python3 tests/stage2-desktop/check-drvinst.py --bin-dir "$bin"
+    run_check kiv-wallpaper python3 tests/stage2-desktop/check-kiv-wallpaper.py --bin-dir "$bin"
+    run_check gifview python3 tests/stage2-desktop/check-gifview.py --bin-dir "$bin"
+    run_check jpegview python3 tests/stage2-desktop/check-jpegview.py --bin-dir "$bin"
+    run_check widgets python3 tests/stage2-desktop/check-widgets.py --bin-dir "$bin"
+    run_check circle python3 tests/stage2-desktop/check-circle.py --bin-dir "$bin"
     run_check xcf python3 tests/stage2-desktop/check-xcf.py --bin-dir "$bin"
-    run_check kfm python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" kfm
+    run_check zsea-bmp python3 tests/stage2-desktop/check-zsea-bmp.py --bin-dir "$bin"
+    run_check eolite-ui python3 tests/stage2-desktop/check-eolite.py --bin-dir "$bin"
+    run_check kfm2 python3 tests/stage2-desktop/check-kfm2.py --bin-dir "$bin"
+    run_check kfar-zip-ui python3 tests/stage2-desktop/check-kfar-zip-ui.py --bin-dir "$bin"
+    run_check meview python3 tests/stage2-desktop/check-mv.py --bin-dir "$bin"
+    run_check slovarik python3 tests/stage2-desktop/check-slovarik.py --bin-dir "$bin"
+    run_check planet-v python3 tests/stage2-desktop/check-planet-v.py --bin-dir "$bin"
+    run_check exif python3 tests/stage2-desktop/check-exif.py --bin-dir "$bin"
+    run_check kfar-editor python3 tests/stage2-desktop/check-kfar-editor.py --bin-dir "$bin"
+    run_check synergyc python3 tests/stage2-desktop/check-synergyc.py --bin-dir "$bin"
+    run_check menu-launch python3 tests/stage2-desktop/check-menu-launch.py --bin-dir "$bin"
+    run_check imgview python3 tests/stage2-desktop/check-imgview.py --bin-dir "$bin"
+    run_check dictionary python3 tests/stage2-desktop/check-dictionary.py --bin-dir "$bin"
+    run_check tinybas python3 tests/stage2-desktop/check-tinybas.py --bin-dir "$bin"
+    run_check tte python3 tests/stage2-desktop/check-tte.py --bin-dir "$bin"
+    run_check webview-background python3 tests/stage2-desktop/check-webview-background.py --bin-dir "$bin"
+    run_check netsurf-launcher python3 tests/stage2-desktop/check-netsurf-launcher.py --bin-dir "$bin"
+    run_check kfm python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 kfm fnav
+    run_check template python3 tests/stage2-desktop/check-template.py --bin-dir "$bin"
+    run_check mhc python3 tests/stage2-desktop/check-mhc.py --bin-dir "$bin"
+    run_check example2 python3 tests/stage2-desktop/check-example2.py --bin-dir "$bin"
+    run_check example3 python3 tests/stage2-desktop/check-example3.py --bin-dir "$bin"
+    run_check editbox python3 tests/stage2-desktop/check-editbox.py --bin-dir "$bin"
+    run_check pasta python3 tests/stage2-desktop/check-pasta.py --bin-dir "$bin"
+    run_check unz python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 unz
+    run_check minizip python3 tests/stage2-desktop/check-minizip.py --bin-dir "$bin"
+    run_check screenruler python3 tests/stage2-desktop/check-screenruler.py --bin-dir "$bin"
+    run_check screen-tools python3 tests/stage2-desktop/check-screen-tools.py "$art/screen-tools" --bin-dir "$bin" --disk build/fs-v1/disk-desktop.img
+    run_check background-read python3 tests/stage2-desktop/check-background-read.py --bin-dir "$bin"
+    run_check gmon python3 tests/stage2-desktop/check-gmon.py --bin-dir "$bin"
+    run_check heart python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 3dsheart textures1 tinygl glu md2view blocks voxel paint pic4 vox-tgl vox-mover vox-creator cnc-editor info3ds info3ds-user labyrinth
+    run_check qrtool python3 tests/stage2-desktop/check-qrtool.py --bin-dir "$bin"
+    run_check rainbow python3 tests/stage2-desktop/check-rainbow.py --bin-dir "$bin"
+    run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
+    run_check socket-tools python3 tests/stage2-desktop/check-socket-tools.py --bin-dir "$bin"
+    run_check launch python3 tests/stage2-desktop/check-launch.py --bin-dir "$bin"
+    run_check kobra python3 tests/stage2-desktop/check-kobra.py --bin-dir "$bin"
+    run_check fht4a python3 tests/stage2-desktop/check-fht4a.py --bin-dir "$bin"
+    run_check cmd python3 tests/stage2-desktop/check-cmd.py --bin-dir "$bin"
+    run_check rdinfo python3 tests/stage2-desktop/check-rdinfo.py --bin-dir "$bin"
+    run_check weather python3 tests/stage2-desktop/check-weather.py --bin-dir "$bin"
+    run_check services-fontconv python3 tests/stage2-desktop/check-services-fontconv.py --bin-dir "$bin"
+    run_check keybi-ps2 python3 tests/stage2-desktop/check-keybi.py --bin-dir "$bin"
+    run_check keybi-usb python3 tests/stage2-desktop/check-keybi.py --bin-dir "$bin" --usb
     run_check ircc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 ircc
     run_check midamp python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 midamp
-    run_check tinypad-clipboard python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 3 classic clipboard tinypad
+    run_check tinypad-clipboard python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 3 classic clipboard tinypad utilities calendar-ru personal numcalc copy2
     run_check passwordgen python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 passwordgen passwordgen-no-rng
     run_check tinybasic python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 tinybasic
     run_check associations python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 associations
     run_check table python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 table
     run_check tmpdisk python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 tmpdisk
     run_check virtdisk python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 virtdisk virtdisk-iso
-    run_check atapi python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 3 atapi-ide atapi-mixed atapi-tray appplus
+    run_check atapi python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 3 atapi-ide atapi-mixed atapi-tray appplus guide dicty
+    run_check cd-audio python3 tests/stage2-desktop/check-cd-audio.py --bin-dir "$bin"
+    run_check cdp python3 tests/stage2-desktop/check-cdp.py --bin-dir "$bin"
+    run_check iconv python3 tests/stage2-desktop/check-iconv.py --bin-dir "$bin"
+    run_check base64 python3 tests/stage2-desktop/check-base64.py --bin-dir "$bin"
+    run_check qs python3 tests/stage2-desktop/check-qs.py --bin-dir "$bin"
+    run_check sortdir python3 tests/stage2-desktop/check-sortdir.py --bin-dir "$bin"
+    run_check utils python3 tests/stage2-desktop/check-utils.py --bin-dir "$bin"
+    run_check t2fasm python3 tests/stage2-desktop/check-t2fasm.py --bin-dir "$bin"
+    run_check prmk python3 tests/stage2-desktop/check-prmk.py --bin-dir "$bin"
+    run_check draw-text python3 tests/stage2-desktop/check-draw-text.py --bin-dir "$bin"
+    run_check draw-primitives python3 tests/stage2-desktop/check-draw-primitives.py --bin-dir "$bin"
+    run_check blitter python3 tests/stage2-desktop/check-blitter.py --bin-dir "$bin"
+    run_check put-image python3 tests/stage2-desktop/check-put-image.py --bin-dir "$bin"
     run_check optical-sessions python3 tests/stage2-desktop/check-optical-sessions.py --bin-dir "$bin"
     run_check hda python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 playnote-hda playnote-hda-ich9
     run_check hda-jack python3 tests/stage2-desktop/check-hda-jack.py --bin-dir "$bin"
@@ -60,8 +152,15 @@ run_qemu_desktop() {
     run_check sis-ac97 python3 tests/stage2-desktop/check-sis-ac97.py --bin-dir "$bin"
     run_check via-ac97 python3 tests/stage2-desktop/check-via-ac97.py --bin-dir "$bin"
     run_check fm801 python3 tests/stage2-desktop/check-fm801.py --bin-dir "$bin"
+    run_check emu10k1x python3 tests/stage2-desktop/check-emu10k1x.py --bin-dir "$bin"
+    run_check geode-ac97 python3 tests/stage2-desktop/check-geode-ac97.py --bin-dir "$bin"
     run_check mp3info python3 tests/stage2-desktop/check-mp3info.py "$art/mp3info" --bin-dir "$bin"
     run_check ac97snd python3 tests/stage2-desktop/check-ac97snd.py "$art/ac97snd" --bin-dir "$bin"
+    run_check libini python3 tests/stage2-desktop/check-libini.py --bin-dir "$bin"
+    run_check guest-tools python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 fasm kpack
+    run_check e80 python3 tests/stage2-desktop/check-e80.py --bin-dir "$bin"
+    run_check uxn python3 tests/stage2-desktop/check-uxn.py --bin-dir "$bin"
+    run_check doc2txt python3 tests/stage2-desktop/check-doc2txt.py --bin-dir "$bin"
     run_check pixie python3 tests/stage2-desktop/check-pixie.py --bin-dir "$bin"
     run_check fplay python3 tests/stage2-desktop/check-fplay.py --bin-dir "$bin"
     run_check fplay-mov python3 tests/stage2-desktop/check-fplay-mov.py --bin-dir "$bin"
@@ -69,20 +168,82 @@ run_qemu_desktop() {
     run_check fplay-fragments python3 tests/stage2-desktop/check-fplay-fragments.py --bin-dir "$bin"
     run_check fliplayer python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" fliplayer
     run_check open-beep python3 tests/stage2-desktop/check-open-beep.py --bin-dir "$bin"
+    run_check cobj-startmus python3 tests/stage2-desktop/check-cobj-startmus.py --bin-dir "$bin"
+    run_check setup python3 tests/stage2-desktop/check-setup.py --bin-dir "$bin"
+    run_check runod python3 tests/stage2-desktop/check-runod.py --bin-dir "$bin"
+    run_check files-nav python3 tests/stage2-desktop/check-files-navigation.py --bin-dir "$bin"
+    run_check cpuspeed python3 tests/stage2-desktop/check-cpuspeed.py --bin-dir "$bin"
+    run_check spedump python3 tests/stage2-desktop/check-spedump.py --bin-dir "$bin"
     run_check searchap python3 tests/stage2-desktop/check-searchap.py --bin-dir "$bin"
     run_check autorun python3 tests/stage2-desktop/check-autorun.py --bin-dir "$bin"
+    run_check bus-disconnect python3 tests/stage2-desktop/check-bus-disconnect.py --bin-dir "$bin"
     run_check system-panel python3 tests/stage2-desktop/check-syspanel.py "$art/system-panel" --bin-dir "$bin"
+    run_check ipc python3 tests/stage2-desktop/check-ipc.py --bin-dir "$bin"
+    run_check libipc python3 tests/stage2-desktop/check-libipc.py --bin-dir "$bin"
     run_check tinfo python3 tests/stage2-desktop/check-tinfo.py --bin-dir "$bin"
     run_check window-control python3 tests/stage2-desktop/check-window-control.py --bin-dir "$bin"
+    run_check thread-example python3 tests/stage2-desktop/check-thread.py --bin-dir "$bin"
+    run_check clip-examples python3 tests/stage2-desktop/check-clip-examples.py --bin-dir "$bin"
+    run_check native-demos python3 tests/stage2-desktop/check-native-demos.py --bin-dir "$bin"
+    run_check cursor-load python3 tests/stage2-desktop/check-cursor-load.py --bin-dir "$bin"
+    run_check large-window python3 tests/stage2-desktop/check-large-window.py --bin-dir "$bin"
     run_check window-shape python3 tests/stage2-desktop/check-window-shape.py --bin-dir "$bin"
     run_check sysmon python3 tests/stage2-desktop/check-sysmon.py --bin-dir "$bin"
+    run_check board python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 board
     run_check console-board python3 tests/stage2-desktop/check-dbgboard.py --bin-dir "$bin"
+    run_check free python3 tests/stage2-desktop/check-free.py --bin-dir "$bin"
+    run_check console-foreground python3 tests/stage2-desktop/check-console-foreground.py --bin-dir "$bin"
+    run_check wrap-open python3 tests/stage2-desktop/check-wrap-open.py --bin-dir "$bin"
     run_check shell-power python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 shell-poweroff shell-reboot
+    run_check drv-test python3 tests/stage2-desktop/check-drv-test.py --bin-dir "$bin"
+    run_check mutex-one python3 tests/stage2-desktop/check-mutex.py --cpus 1 --bin-dir "$bin"
+    run_check mutex-four python3 tests/stage2-desktop/check-mutex.py --cpus 4 --bin-dir "$bin"
+    run_check thread-shm-one python3 tests/stage2-desktop/check-thread-shm.py --cpus 1 --bin-dir "$bin"
+    run_check thread-shm-four python3 tests/stage2-desktop/check-thread-shm.py --cpus 4 --bin-dir "$bin"
+    run_check suspended-one python3 tests/stage2-desktop/check-suspended.py --cpus 1 --bin-dir "$bin"
+    run_check suspended-four python3 tests/stage2-desktop/check-suspended.py --cpus 4 --bin-dir "$bin"
+    run_check koldbg python3 tests/stage2-desktop/check-koldbg.py --bin-dir "$bin"
+    run_check forwarded python3 tests/stage2-desktop/check-forward.py --bin-dir "$bin"
+    run_check bdfe python3 tests/stage2-desktop/check-bdfe.py --bin-dir "$bin"
+    run_check driver-services python3 tests/stage2-desktop/check-driver-services.py --bin-dir "$bin"
     run_check driver-inventory python3 tests/stage2-desktop/check-driver-inventory.py --bin-dir "$bin"
     run_check hot-angles python3 tests/stage2-desktop/check-hot-angles.py --bin-dir "$bin"
     run_check video-mode python3 tests/stage2-desktop/check-vmode.py --bin-dir "$bin"
+    run_check native-desktop python3 tests/stage2-desktop/check-native-desktop.py --bin-dir "$bin"
+    run_check cropflat python3 tests/stage2-desktop/check-cropflat.py --bin-dir "$bin"
+    run_check action-settings python3 tests/stage2-desktop/check-action-settings.py --bin-dir "$bin"
+    run_check du python3 tests/stage2-desktop/check-du.py --bin-dir "$bin"
+    run_check charset python3 tests/stage2-desktop/check-charset.py --bin-dir "$bin"
+    run_check bgitest python3 tests/stage2-desktop/check-bgitest.py --bin-dir "$bin"
+    run_check rasterworks python3 tests/stage2-desktop/check-rasterworks.py --bin-dir "$bin"
+    run_check dialog python3 tests/stage2-desktop/check-dialog.py --bin-dir "$bin"
+    run_check dllinfo python3 tests/stage2-desktop/check-dllinfo.py --bin-dir "$bin"
+    run_check png2raw python3 tests/stage2-desktop/check-png2raw.py --bin-dir "$bin"
+    run_check bmp2raw python3 tests/stage2-desktop/check-bmp2raw.py --bin-dir "$bin"
+    run_check gif2raw python3 tests/stage2-desktop/check-gif2raw.py --bin-dir "$bin"
+    run_check jpeg2raw python3 tests/stage2-desktop/check-jpeg2raw.py --bin-dir "$bin"
+    run_check rawrot python3 tests/stage2-desktop/check-rawrot.py --bin-dir "$bin"
+    run_check lookup python3 tests/stage2-desktop/check-lookup.py --bin-dir "$bin"
+    run_check udp-queue python3 tests/stage2-desktop/check-udp-queue.py --bin-dir "$bin"
+    run_check workarea python3 tests/stage2-desktop/check-workarea.py --bin-dir "$bin"
+    run_check background-event python3 tests/stage2-desktop/check-background-event.py --bin-dir "$bin"
+    run_check fastcall python3 tests/stage2-desktop/check-fastcall.py --bin-dir "$bin"
+    run_check sysxtree python3 tests/stage2-desktop/check-sysxtree.py --bin-dir "$bin"
+    run_check uniq python3 tests/stage2-desktop/check-uniq.py --bin-dir "$bin"
+    run_check libio python3 tests/stage2-desktop/check-libio.py --bin-dir "$bin"
+    run_check vectors python3 tests/stage2-desktop/check-vectors.py --bin-dir "$bin"
+    run_check gblib python3 tests/stage2-desktop/check-gblib.py --bin-dir "$bin"
+    run_check msgbox python3 tests/stage2-desktop/check-msgbox.py --bin-dir "$bin"
+    run_check inputbox python3 tests/stage2-desktop/check-inputbox.py --bin-dir "$bin"
     run_check dock python3 tests/stage2-desktop/check-dock.py --bin-dir "$bin"
+    run_check icon-settings python3 tests/stage2-desktop/check-icon-settings.py --bin-dir "$bin"
+    run_check desktop-icons python3 tests/stage2-desktop/check-desktop-icons.py --bin-dir "$bin"
+    run_check icon-drag python3 tests/stage2-desktop/check-icon-drag.py --bin-dir "$bin"
+    run_check icon-popup python3 tests/stage2-desktop/check-icon-popup.py --bin-dir "$bin"
+    run_check icon-ini python3 tests/stage2-desktop/check-icon-ini.py --bin-dir "$bin"
+    run_check deskcfg python3 tests/stage2-desktop/check-deskcfg.py --bin-dir "$bin"
     run_check taskbar python3 tests/stage2-desktop/check-taskbar.py --bin-dir "$bin"
+    run_check taskbar-paths python3 tests/stage2-desktop/check-taskbar-paths.py --bin-dir "$bin"
     run_check taskbar-tray python3 tests/stage2-desktop/check-taskbar-tray.py --bin-dir "$bin"
     run_check keyboard-map python3 tests/stage2-desktop/check-keyboard-map.py --bin-dir "$bin"
     run_check keyboard-map-usb python3 tests/stage2-desktop/check-keyboard-map.py --usb --bin-dir "$bin"
@@ -90,16 +251,83 @@ run_qemu_desktop() {
     run_check ps2-explorer python3 tests/stage2-desktop/check-ps2-explorer.py --bin-dir "$bin"
     run_check ps2-dual-wheel python3 tests/stage2-desktop/check-ps2-explorer.py --legacy --bin-dir "$bin"
     run_check usb-pointer-reports python3 tests/stage2-desktop/check-ps2-explorer.py --usb-reports --bin-dir "$bin"
+    run_check usb-dual-hosts python3 tests/stage2-desktop/check-xhci.py "$art/usb-dual-hosts" --bin-dir "$bin" --dual-hosts-only
+    run_check mixed-keyboards python3 tests/stage2-desktop/check-xhci.py "$art/mixed-keyboards" \
+        --bin-dir "$bin" --coexistence-only
+    run_check usb-hid-recovery python3 tests/stage2-desktop/check-xhci.py "$art/usb-hid-recovery" --bin-dir "$bin" --hid-recovery-only
+    run_check usb-receiver python3 tests/stage2-desktop/check-xhci.py "$art/usb-receiver" --bin-dir "$bin" --receiver-only
+    run_check usb-keyboard-media python3 tests/stage2-desktop/check-xhci.py "$art/usb-keyboard-media" --bin-dir "$bin" --keyboard-media-only
+    run_check usb-nkro python3 tests/stage2-desktop/check-xhci.py "$art/usb-nkro" --bin-dir "$bin" --nkro-only
+    run_check usb-report-keyboard python3 tests/stage2-desktop/check-xhci.py "$art/usb-report-keyboard" --bin-dir "$bin" --report-keyboard-only
+    run_check usb-shared-hid python3 tests/stage2-desktop/check-xhci.py "$art/usb-shared-hid" --bin-dir "$bin" --shared-hid-only
+    run_check usb-pointer-receiver python3 tests/stage2-desktop/check-xhci.py "$art/usb-pointer-receiver" --bin-dir "$bin" --pointer-receiver-only
+    run_check usb-keyboards python3 tests/stage2-desktop/check-xhci.py "$art/usb-keyboards" \
+        --bin-dir "$bin" --keyboards-only
+    run_check usb-pointers python3 tests/stage2-desktop/check-xhci.py "$art/usb-pointers" \
+        --bin-dir "$bin" --pointers-only
+    run_check usb-hub-disabled python3 tests/stage2-desktop/check-xhci.py "$art/usb-hub-disabled" --bin-dir "$bin" --hub-disabled-only
+    run_check usb-hub-power python3 tests/stage2-desktop/check-xhci.py "$art/usb-hub-power" --bin-dir "$bin" --hub-power-only
+    run_check usb-hub-resume python3 tests/stage2-desktop/check-xhci.py "$art/usb-hub-resume" --bin-dir "$bin" --hub-resume-only
+    run_check usb-root-disabled python3 tests/stage2-desktop/check-xhci.py "$art/usb-root-disabled" --bin-dir "$bin" --root-disabled-only
+    run_check usb-root-resume python3 tests/stage2-desktop/check-xhci.py "$art/usb-root-resume" --bin-dir "$bin" --root-resume-only
+    run_check usb-root-edge python3 tests/stage2-desktop/check-xhci.py "$art/usb-root-edge" --bin-dir "$bin" --root-edge-only
+    run_check usb-root-reconcile python3 tests/stage2-desktop/check-xhci.py "$art/usb-root-reconcile" --bin-dir "$bin" --root-reconcile-only
+    run_check usb-setup-retry python3 tests/stage2-desktop/check-xhci.py "$art/usb-setup-retry" --bin-dir "$bin" --setup-retry-only
+    run_check usb-root-retry python3 tests/stage2-desktop/check-xhci.py "$art/usb-root-retry" \
+        --bin-dir "$bin" --root-retry-only
+    run_check usb-consumer python3 tests/stage2-desktop/check-xhci.py "$art/usb-consumer" \
+        --bin-dir "$bin" --consumer-only
+    run_check usb-hid-descriptors python3 tests/stage2-desktop/check-xhci.py "$art/usb-hid-descriptors" --bin-dir "$bin" --hid-descriptors-only
+    run_check usb-hid-protocol python3 tests/stage2-desktop/check-xhci.py "$art/usb-hid-protocol" \
+        --bin-dir "$bin" --protocol-stall-only
+    run_check usb-hub-tt python3 tests/stage2-desktop/check-xhci.py "$art/usb-hub-tt" \
+        --bin-dir "$bin" --multi-tt-only
     run_check tinypad-scroll python3 tests/stage2-desktop/check-tinypad-scroll.py --bin-dir "$bin"
     run_check period python3 tests/stage2-desktop/check-period.py --bin-dir "$bin"
     run_check resize-file python3 tests/stage2-desktop/check-resize-file.py --bin-dir "$bin"
+    run_check rewrite-file python3 tests/stage2-desktop/check-rewrite-file.py --bin-dir "$bin"
+    run_check rename-local python3 tests/stage2-desktop/check-rename-local.py --bin-dir "$bin"
     run_check classic-hotkeys python3 tests/stage2-desktop/check-classic-hotkeys.py --bin-dir "$bin"
     run_check classic-hotkeys-usb python3 tests/stage2-desktop/check-classic-hotkeys.py --usb --bin-dir "$bin"
 }
 
 run_qemu_storage() {
+    run_check uhci-keyboard python3 tests/stage2-desktop/check-usb1-keyboard.py --bin-dir "$bin"
+    run_check ohci-keyboard python3 tests/stage2-desktop/check-usb1-keyboard.py --ohci --bin-dir "$bin"
+    run_check i2c-hid python3 tests/stage2-desktop/check-i2chid.py --bin-dir "$bin"
+    run_check i2c-touchpad python3 tests/stage2-desktop/check-i2chid.py --bin-dir "$bin" --touchpad
+    run_check usb1-tablets python3 tests/stage2-desktop/check-usb1-keyboard.py --both --tablet --bin-dir "$bin"
+    run_check usb1-report-keyboards python3 tests/stage2-desktop/check-usb1-keyboard.py --both --reports --bin-dir "$bin"
+    run_check uhci-hub python3 tests/stage2-desktop/check-ehci.py --uhci --hub --bin-dir "$bin"
+    run_check uhci-hub-hotplug python3 tests/stage2-desktop/check-ehci.py --uhci --hub --hotplug --bin-dir "$bin"
+    run_check ohci-hub python3 tests/stage2-desktop/check-ehci.py --ohci --hub --bin-dir "$bin"
+    run_check ohci-hub-hotplug python3 tests/stage2-desktop/check-ehci.py --ohci --hub --hotplug --bin-dir "$bin"
+    run_check ehci-pair python3 tests/stage2-desktop/check-ehci.py --ehci-pair --bin-dir "$bin"
+    run_check ehci-pair-hotplug python3 tests/stage2-desktop/check-ehci.py --ehci-pair --hotplug --bin-dir "$bin"
+    run_check ohci-pair python3 tests/stage2-desktop/check-ehci.py --ohci-pair --bin-dir "$bin"
+    run_check ohci-pair-hotplug python3 tests/stage2-desktop/check-ehci.py --ohci-pair --hotplug --bin-dir "$bin"
+    run_check uhci-pair python3 tests/stage2-desktop/check-ehci.py --uhci-pair --bin-dir "$bin"
+    run_check uhci-pair-hotplug python3 tests/stage2-desktop/check-ehci.py --uhci-pair --hotplug --bin-dir "$bin"
+    run_check uhci-storage python3 tests/stage2-desktop/check-ehci.py --uhci --art-dir "$art/uhci-storage" --bin-dir "$bin"
+    run_check uhci-hotplug python3 tests/stage2-desktop/check-ehci.py --uhci --hotplug --art-dir "$art/uhci-hotplug" --bin-dir "$bin"
+    run_check usb-hosts python3 tests/stage2-desktop/check-usb-hosts.py --bin-dir "$bin"
+    run_check ohci-storage python3 tests/stage2-desktop/check-ehci.py --ohci --art-dir "$art/ohci-storage" --bin-dir "$bin"
+    run_check ohci-hotplug python3 tests/stage2-desktop/check-ehci.py --ohci --hotplug --art-dir "$art/ohci-hotplug" --bin-dir "$bin"
+    run_check ehci-hotplug python3 tests/stage2-desktop/check-ehci.py --hotplug --art-dir "$art/ehci-hotplug" --bin-dir "$bin"
+    run_check ehci-storage python3 tests/stage2-desktop/check-ehci.py --art-dir "$art/ehci-storage" --bin-dir "$bin"
+    run_check usb-dual-storage python3 tests/stage2-desktop/check-usb-storage.py "$art/usb-dual-storage" --bin-dir "$bin" --dual-hosts
+    run_check usb-superspeed python3 tests/stage2-desktop/check-usb-storage.py "$art/usb-superspeed" \
+        --bin-dir "$bin" --superspeed
+    run_check path-encoding python3 tests/stage2-desktop/check-path-encoding.py --bin-dir "$bin"
+    run_check current-dir python3 tests/stage2-desktop/check-current-dir.py --bin-dir "$bin"
+    run_check readlink python3 tests/stage2-desktop/check-readlink.py --bin-dir "$bin"
+    run_check directory-alias python3 tests/stage2-desktop/check-directory-alias.py --bin-dir "$bin"
+    run_check kpck-exec python3 tests/stage2-desktop/check-kpck-exec.py --bin-dir "$bin"
     run_check long-paths python3 tests/stage2-desktop/check-long-paths.py --bin-dir "$bin"
     run_check volume python3 tests/stage2-desktop/check-volume.py "$art/volume" --bin-dir "$bin"
+    run_check mixer python3 tests/stage2-desktop/check-mixer.py "$art/mixer" --bin-dir "$bin"
+    run_check ntfs-copy python3 tests/stage2-desktop/check-ntfs.py --copy-only --bin-dir "$bin"
+    run_check ntfs-rename python3 tests/stage2-desktop/check-ntfs.py --rename-only --bin-dir "$bin"
     run_check ntfs-delete python3 tests/stage2-desktop/check-ntfs.py --delete-only --bin-dir "$bin"
     mkdir -p "$art/native"
     cp build/native-test/disk.img "$art/native/disk.img"
@@ -122,10 +350,18 @@ run_qemu_storage() {
         "$art/native-directory-copy" "$art/native-directory-copy/disk.img" \
         --boot-bin-dir "$bin" --directory-copy
     run_check ide python3 tests/stage2-desktop/check-ata.py --bin-dir "$bin"
+    run_check ide-slow python3 tests/stage2-desktop/check-ata.py --bin-dir "$bin" --slow-ide
     run_check ide-dma-recovery python3 tests/stage2-desktop/check-ata.py --bin-dir "$bin" --dma-recovery
+    run_check battery python3 tests/stage2-desktop/check-battery.py --bin-dir "$bin"
+    run_check apm python3 tests/stage2-desktop/check-apm.py --bin-dir "$bin"
+    run_check apm-faults python3 tests/stage2-desktop/check-apm.py --bin-dir "$bin" --faults
+    run_check hdd-info python3 tests/stage2-desktop/check-hddinfo.py "$art/hdd-info" --bin-dir "$bin"
     run_check hdd-smart python3 tests/stage2-desktop/check-hddinfo.py "$art/hdd-smart" --bin-dir "$bin" --live
     run_check hdd-smart-reject python3 tests/stage2-desktop/check-hddinfo.py "$art/hdd-smart-reject" --bin-dir "$bin" --live --reject-sata-change
     run_check ext python3 tests/stage2-desktop/check-ext.py --bin-dir "$bin"
+    run_check exfat python3 tests/stage2-desktop/check-exfat.py --bin-dir "$bin"
+    run_check volume-label python3 tests/stage2-desktop/check-volume-label.py --bin-dir "$bin"
+    run_check xfs python3 tests/stage2-desktop/check-xfs.py --bin-dir "$bin"
     run_check ebr python3 tests/stage2-desktop/check-ata.py --bin-dir "$bin" --ebr
     run_check multi-disk python3 tests/stage2-desktop/check-ata.py --bin-dir "$bin" --multiple
     run_check multi-virtio python3 tests/stage2-desktop/check-virtio-disks.py --bin-dir "$bin"
@@ -145,13 +381,25 @@ run_qemu_platform() {
     run_check serial python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin"
     run_check serial-usb python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --usb
     run_check serial-acm python3 tests/stage2-desktop/check-serial.py --acm-fixture
+    run_check serial-uart python3 tests/stage2-desktop/check-serial.py --uart-fixture
+    run_check serial-ftdi-models python3 tests/stage2-desktop/check-serial.py --ftdi-fixture
+    run_check ft232cc python3 tests/stage2-desktop/check-ft232cc.py --bin-dir "$bin"
+    run_check serial-rx-event python3 tests/stage2-desktop/check-serial-event.py --bin-dir "$bin"
+    run_check serial-usb-rx-event python3 tests/stage2-desktop/check-serial-event.py --bin-dir "$bin" --usb
+    run_check serial-rtdata python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --rtdata
     run_check serial-terminal python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --terminal
+    run_check serial-usb-secondary python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --usb --terminal --secondary
+    run_check serial-usb-terminal python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --usb --terminal
+    run_check mpu401 python3 tests/stage2-desktop/check-mpu401.py --bin-dir "$bin"
     run_check thermals python3 tests/stage2-cpu/check-thermal.py
     run_check amdtemp python3 tests/stage2-desktop/check-amdtemp.py --bin-dir "$bin"
     run_check hardware python3 tests/stage2-desktop/check-hardware-boot.py "$art/hardware" --bin-dir "$bin"
+    run_check irq-pending python3 tests/stage2-desktop/check-irq-pending.py --bin-dir "$bin"
     run_check smp python3 tests/stage2-desktop/check-smp.py "$art/smp" --bin-dir "$bin"
+    run_check coretemp python3 tests/stage2-desktop/check-coretemp.py --bin-dir "$bin"
     run_check smp-scale python3 tests/stage2-desktop/check-smp.py "$art/smp-scale" --bin-dir "$bin" --cpus 32
     run_check gop python3 tests/stage2-desktop/check-gop-scanout.py "$art/gop" --bin-dir "$bin"
+    run_check refresh-screen python3 tests/stage2-desktop/check-refresh-screen.py --bin-dir "$bin"
     mkdir -p "$art/diagnostic"
     cp build/fs-v1/disk-big.img "$art/diagnostic/disk.img"
     run_check diagnostic python3 tools/run-qemu-debug.py --no-freeze --display none \
@@ -169,20 +417,40 @@ run_qemu_network() {
         --nic virtio-net-pci-non-transitional --dhcp
     run_check tcp-active python3 tests/stage2-desktop/check-network.py "$art/tcp-active" --bin-dir "$bin" --tcp
     run_check tcp-listen python3 tests/stage2-desktop/check-network.py "$art/tcp-listen" --bin-dir "$bin" --listen
+    run_check socket-servers python3 tests/stage2-desktop/check-socket-servers.py --bin-dir "$bin"
+    run_check whois python3 tests/stage2-desktop/check-whois.py --bin-dir "$bin"
+    run_check tracert python3 tests/stage2-desktop/check-tracert.py --bin-dir "$bin"
     run_check sntp python3 tests/stage2-desktop/check-network.py "$art/sntp" --bin-dir "$bin" --sntp
     run_check dhcp python3 tests/stage2-desktop/check-network.py "$art/dhcp" --bin-dir "$bin" --dhcp
     run_check dhcp-boot python3 tests/stage2-desktop/check-dhcp-boot.py --bin-dir "$bin"
+    run_check zeroconf python3 tests/stage2-desktop/check-zeroconf.py --bin-dir "$bin"
     run_check dhcp-renew python3 tests/stage2-desktop/check-dhcp-renew.py --bin-dir "$bin"
     run_check ftpd python3 tests/stage2-desktop/check-ftpd.py "$art/ftpd" --bin-dir "$bin"
     run_check rtl8139-cplus python3 tests/stage2-desktop/check-network.py "$art/rtl8139-cplus" --bin-dir "$bin" --nic rtl8139 --config
+    run_check rtl8139-legacy python3 tests/stage2-desktop/check-rtl8139-legacy.py --bin-dir "$bin"
     run_check rtl8169 python3 tests/stage2-desktop/check-rtl8169.py --bin-dir "$bin"
     run_check rtl8168 python3 tests/stage2-desktop/check-rtl8168.py --bin-dir "$bin"
+    run_check rtl8139-tx python3 tests/stage2-desktop/check-rtl8139-tx.py --bin-dir "$bin"
+    run_check rtl8029-bus python3 tests/stage2-desktop/check-rtl8029.py --bin-dir "$bin"
+    run_check intel-rings python3 tests/stage2-desktop/check-intel-rings.py --bin-dir "$bin"
+    run_check intel-pro100-mdi python3 tests/stage2-desktop/check-i8255x.py --bin-dir "$bin"
+    run_check intel-pro100-82557 python3 tests/stage2-desktop/check-i8255x.py --bin-dir "$bin" --nic i82557a
+    run_check r6040 python3 tests/stage2-desktop/check-r6040.py --bin-dir "$bin"
+    run_check mtd80x python3 tests/stage2-desktop/check-mtd80x.py --bin-dir "$bin"
+    run_check sis900 python3 tests/stage2-desktop/check-sis900.py --bin-dir "$bin"
+    run_check pcnet-variants python3 tests/stage2-desktop/check-pcnet.py --bin-dir "$bin"
+    run_check forcedeth python3 tests/stage2-desktop/check-forcedeth.py --bin-dir "$bin"
+    run_check rhine python3 tests/stage2-desktop/check-rhine.py --bin-dir "$bin"
+    run_check ar81xx python3 tests/stage2-desktop/check-ar81xx.py --bin-dir "$bin"
     run_check 3c59x python3 tests/stage2-desktop/check-3c59x.py --bin-dir "$bin"
     run_check tulip python3 tests/stage2-desktop/check-network.py "$art/tulip" --bin-dir "$bin" --nic tulip --config
     run_check dec21x4x python3 tests/stage2-desktop/check-dec21x4x.py --bin-dir "$bin"
     run_check dec21140 python3 tests/stage2-desktop/check-dec21140.py --bin-dir "$bin"
-    run_check intel-82574 python3 tests/stage2-desktop/check-network.py "$art/intel-82574" --bin-dir "$bin" --nic e1000e --config
-    run_check intel-82576 python3 tests/stage2-desktop/check-network.py "$art/intel-82576" --bin-dir "$bin" --nic igb --config
+    run_check tulip-direct python3 tests/stage2-desktop/check-tulip-direct.py --bin-dir "$bin"
+    run_check tulip-pnic python3 tests/stage2-desktop/check-tulip-pnic.py --bin-dir "$bin"
+    run_check tulip-macronix python3 tests/stage2-desktop/check-tulip-macronix.py --bin-dir "$bin"
+    run_check intel-82574 python3 tests/stage2-desktop/check-network.py "$art/intel-82574" --bin-dir "$bin" --nic e1000e --config --require-msi
+    run_check intel-82576 python3 tests/stage2-desktop/check-network.py "$art/intel-82576" --bin-dir "$bin" --nic igb --config --require-msi
     run_check intel-fiber python3 tests/stage2-desktop/check-intel-fiber.py --bin-dir "$bin"
     run_check intel-copper python3 tests/stage2-desktop/check-intel-copper.py --bin-dir "$bin"
     run_check intel-i218 python3 tests/stage2-desktop/check-intel-i218.py --bin-dir "$bin"
@@ -191,12 +459,142 @@ run_qemu_network() {
 case ${1:-} in
     host)
         run_check chip8_model python3 tests/stage2-app/chip8_model.py
+        run_check image-runs python3 tests/stage2-blk/check-image-runs.py
+        run_check native-fasm python3 tests/stage2-app/check-native-fasm.py
+        fork=${FASM2_DIR:-"$PWD/../fasm2"}
+        run_check sntp-native python3 tests/stage2-desktop/check-sntp-host.py
+        run_check acpinfo-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-acpinfo.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check pci-resources-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-pci-resources.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check pci-topology-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-pci-topology.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check synergyc-native bash -c '
+            "${CLANG:-clang}" -O2 -fsanitize=address,undefined -fno-sanitize-recover=all user/synergyc/check.c -o "$1/synergyc-model" &&
+                "$1/synergyc-model"
+        ' _ "$art"
+        run_check network-lib-native bash -c '
+            "${CLANG:-clang}" -O2 -fsanitize=address,undefined -fno-sanitize-recover=all user/network/check.c -o "$1/network-lib-model" &&
+                "$1/network-lib-model"
+        ' _ "$art"
+        run_check eolite-native python3 -B user/eolite/check.py
+        run_check kfm2-native python3 -B user/kfm2/check.py
+        run_check kfar-native python3 tests/stage2-desktop/check-kfar.py
+        run_check str-double-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-str-double.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check mtdbg-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-mtdbg.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check kfar-zip-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-kfar-zip.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check menu-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-menu.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check usb1-periodic-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-usb1-periodic.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check ehci-transfer-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-ehci-transfer.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check hda-pci-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-hda-pci.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check es1371-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-es1371.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check pci-intx-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-pci-intx.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check battery-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-battery.py \
+            --host-only --assembler "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check webview-http env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-http-proxy.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check webview-text env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-webview-text.py \
+            "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check resize-client bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/resize-client.c -o "$1/resize-client" &&
+                "$1/resize-client"
+        ' _ "$art"
+        run_check dicty-model bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/dicty-model.c -o "$1/dicty-model" &&
+                "$1/dicty-model"
+        ' _ "$art"
+        run_check cnc-document bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/cnc-document.c -o "$1/cnc-document" &&
+                "$1/cnc-document"
+        ' _ "$art"
+        run_check vox-tgl-mesh bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/vox-tgl.c -o "$1/vox-tgl" &&
+                "$1/vox-tgl" user/voxel/models/*.vox
+        ' _ "$art"
+        run_check log-el-model bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/log-el.c -o "$1/log-el" &&
+                "$1/log-el" user/log_el/examples/*.txt
+        ' _ "$art"
+        run_check img-transform bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/img-transform.c -o "$1/img-transform" &&
+                "$1/img-transform"
+        ' _ "$art"
+        run_check vox-mover bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/vox-mover.c -o "$1/vox-mover" &&
+                "$1/vox-mover" user/voxel/models/*.vox
+        ' _ "$art"
+        run_check vox-creator bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/vox-creator.c -o "$1/vox-creator" &&
+                "$1/vox-creator"
+        ' _ "$art"
+        run_check voxel-layout bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/voxel-layout.c -o "$1/voxel-layout" &&
+                "$1/voxel-layout"
+        ' _ "$art"
+        run_check voxel-model bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/voxel-model.c -o "$1/voxel-model" &&
+                "$1/voxel-model" user/voxel/models/*.vox
+        ' _ "$art"
+        run_check info3ds-model bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/info3ds-model.c -o "$1/info3ds-model" &&
+                "$1/info3ds-model" user/view3ds/house.3ds user/view3ds/models/*
+        ' _ "$art"
+        run_check file-navigation-model bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/file-navigation-host.c -o "$1/file-navigation-model" &&
+                "$1/file-navigation-model"
+        ' _ "$art"
+        run_check kfm-batch-model bash -c '
+            linker=-Wl,--gc-sections
+            if [[ $(uname -s) == Darwin ]]; then linker=-Wl,-dead_strip; fi
+            "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections "$linker" \
+                tests/stage2-desktop/kfm-batch-host.c -o "$1/kfm-batch-model" &&
+                "$1/kfm-batch-model"
+        ' _ "$art"
+        run_check files-edit-model bash -c '
+            linker=-Wl,--gc-sections
+            if [[ $(uname -s) == Darwin ]]; then linker=-Wl,-dead_strip; fi
+            "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections "$linker" \
+                tests/stage2-desktop/files-edit-host.c -o "$1/files-edit-model" &&
+                "$1/files-edit-model"
+        ' _ "$art"
+        run_check files-batch-model bash -c '
+            linker=-Wl,--gc-sections
+            if [[ $(uname -s) == Darwin ]]; then linker=-Wl,-dead_strip; fi
+            "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections "$linker" \
+                tests/stage2-desktop/files-batch-host.c -o "$1/files-batch-model" &&
+                "$1/files-batch-model"
+        ' _ "$art"
+        run_check fnav-model bash -c '
+            linker=-Wl,--gc-sections
+            if [[ $(uname -s) == Darwin ]]; then linker=-Wl,-dead_strip; fi
+            "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections "$linker" \
+                tests/stage2-desktop/fnav-host.c -o "$1/fnav-model" &&
+                "$1/fnav-model"
+        ' _ "$art"
+        run_check hid-pointer-model bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/hid-pointer-host.c -o "$1/hid-pointer-model" &&
+                "$1/hid-pointer-model"
+        ' _ "$art"
+        run_check midamp-timebase bash -c '
+            "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/midamp-timebase.c -o "$1/midamp-timebase" &&
+                "$1/midamp-timebase"
+        ' _ "$art"
         pending=()
         for check in tests/stage2-*/check.py; do
+            select_check || continue
             suite=$(basename "$(dirname "$check")")
             (
                 status=0
-                run_check "$suite" python3 "$check" --out "$art/$suite"
+                run_selected "$suite" python3 "$check" --out "$art/$suite"
                 exit "$status"
             ) &
             pending+=("$!")

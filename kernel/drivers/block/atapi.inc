@@ -1,6 +1,7 @@
 ; SCSI/MMC over the ATA PACKET transports. Expose the optical drive's
-; 2048-byte data blocks through the kernel's 512-byte block ABI.
-ATAPI_BLOCK_BYTES = 2048
+; 512..4096-byte data blocks through the kernel's 512-byte block ABI.
+ATAPI_BLOCK_BYTES = 2048                ; ISO 9660 logical sector
+ATAPI_MAX_BLOCK = 4096
 ATAPI_BLOCK_SHIFT = 11
 ATAPI_SUBBLOCK_SHIFT = 9
 ATAPI_BLOCK_RATIO = ATAPI_BLOCK_BYTES / BLK_SECTOR_SIZE
@@ -15,6 +16,15 @@ ATAPI_MMC_ALLOW_REMOVAL = 0x1e
 ATAPI_MMC_REQUEST_SENSE = 0x03
 ATAPI_MMC_TEST_UNIT_READY = 0x00
 ATAPI_SENSE_BYTES = 18
+ATAPI_NOT_READY = 2
+ATAPI_UNIT_ATTENTION = 6
+ATAPI_NO_MEDIUM = 0x3a
+ATAPI_READY_RETRIES = 5
+ATAPI_READ_ATTEMPTS = 10
+; Bound READ(10) to the SATA port's private DMA buffer for both transports.
+ATAPI_READ_BYTES = AHCI_DMA_BYTES-AHCI_DMA_BUFFER
+assert ATAPI_READ_BYTES >= ATAPI_MAX_BLOCK
+assert ATAPI_READ_BYTES < 65536
 ATAPI_SESSION_BYTES = 12
 
 ; RCX = transport packet routine. Decode IDENTIFY PACKET, then measure
@@ -22,6 +32,7 @@ ATAPI_SESSION_BYTES = 12
 atapi_setup:
         blk_enter
         mov     [ata_packet_exec],rcx
+        mov     byte [ata_read_single],0
         mov     qword [ata_disc_epoch],1
         mov     ax,[ata_ident]
         and     ax,0xdf00
@@ -53,39 +64,23 @@ atapi_setup:
 
 atapi_measure:
         blk_enter
+        mov     qword [ata_cached_block],-1
         mov     qword [ata_capacity],0
         mov     qword [blk_capacity],0
         mov     dword [ata_disc_session],0
         mov     byte [ata_packet_failed],1
-        mov     ebx,5
-.retry:
-        call    atapi_test_unit
+        call    atapi_wait_ready
         test    eax,eax
-        jz      .capacity
-        call    atapi_request_sense
-        sub     eax,2                   ; becoming ready or unit attention
-        jz      .retry_ready
-        cmp     eax,4
-        jne     .absent
-.retry_ready:
-        dec     ebx
-        jnz     .retry
-        jmp     .absent
-.capacity:
+        jnz     .absent
         lea     rcx,[atapi_capacity_cdb]
         lea     rdx,[atapi_payload]
         mov     r8d,8
         call    qword [ata_packet_exec]
         test    eax,eax
         jnz     .absent
-        cmp     dword [atapi_payload+4],0x00080000
-        jne     .absent
-        mov     eax,[atapi_payload]
-        bswap   eax
-        cmp     eax,-1                  ; READ CAPACITY(16) would be required
-        je      .absent
-        inc     rax
-        shl     rax,ATAPI_BLOCK_SHIFT-ATAPI_SUBBLOCK_SHIFT
+        call    atapi_decode_capacity
+        test    rax,rax
+        jz      .absent
         mov     [ata_capacity],rax
         mov     [blk_capacity],rax
         call    atapi_read_session
@@ -100,6 +95,35 @@ atapi_measure:
         mov     eax,BLK_ENOENT
 .out:
         blk_leave
+        ret
+
+; Like ahci_atapi_read_capacity in blkdev/ahci.inc, handle power-of-two
+; logical blocks from 512 to 4096 bytes. Fail closed on malformed geometry
+; since an incorrect packet length would also break PIO data phases.
+; Return the sector count in 512-byte units, or zero on failure.
+atapi_decode_capacity:
+        mov     edx,[atapi_payload+4]
+        bswap   edx
+        cmp     edx,BLK_SECTOR_SIZE
+        jb      .invalid
+        cmp     edx,ATAPI_MAX_BLOCK
+        ja      .invalid
+        lea     eax,[rdx-1]
+        test    eax,edx
+        jnz     .invalid
+        mov     eax,[atapi_payload]
+        bswap   eax
+        cmp     eax,-1                  ; READ CAPACITY(16) would be required
+        je      .invalid
+        shr     edx,ATAPI_SUBBLOCK_SHIFT
+        bsf     ecx,edx
+        mov     [ata_block_shift],cl
+        mov     [ata_block_ratio],dl
+        inc     rax
+        shl     rax,cl
+        ret
+.invalid:
+        xor     eax,eax
         ret
 
 ; MMC format 1 returns the first track's LBA in the last complete
@@ -146,6 +170,15 @@ atapi_read_session:
         jz      .success
         test    byte [atapi_payload+5],4 ; the last session starts with a data track
         jz      .success
+        ; TOC LBA is in device blocks. The ISO reader expects 2 KiB units.
+        mov     cl,[ata_block_shift]
+        shl     rax,cl
+        test    al,ATAPI_BLOCK_RATIO-1
+        jnz     .success
+        shr     rax,ATAPI_BLOCK_SHIFT-ATAPI_SUBBLOCK_SHIFT
+        mov     edx,eax
+        cmp     rax,rdx
+        jne     .success
         lea     rdx,[rax+16]            ; room for a volume descriptor
         shl     rdx,ATAPI_BLOCK_SHIFT-ATAPI_SUBBLOCK_SHIFT
         cmp     rdx,[ata_capacity]
@@ -163,12 +196,51 @@ atapi_read_session:
         add     rsp,40
         ret
 
+; Port of ahci_atapi_wait_ready in trunk/blkdev/ahci.inc, shared by
+; both PACKET transports. Only a fresh media probe may retry attention.
+atapi_wait_ready:
+        blk_enter
+        mov     ebx,ATAPI_READY_RETRIES
+.retry:
+        call    atapi_test_unit
+        test    eax,eax
+        jz      .out
+        call    atapi_request_sense
+        dec     ebx
+        jz      .absent
+        cmp     eax,ATAPI_UNIT_ATTENTION
+        je      .retry
+        cmp     eax,ATAPI_NOT_READY
+        jne     .absent
+        cmp     dl,ATAPI_NO_MEDIUM
+        jne     .starting
+        ; A just-closed AHCI tray can report the previous empty state once
+        ; ahead of the media-change attention. Confirm once without delay.
+        cmp     ebx,ATAPI_READY_RETRIES-1
+        je      .retry
+        jmp     .absent
+.starting:
+        mov     edi,20                 ; let the spindle start for 200 ms
+.spinup:
+        call    ata_wait_10ms
+        jc      .absent
+        dec     edi
+        jnz     .spinup
+        jmp     .retry
+.absent:
+        mov     eax,BLK_ENOENT
+.out:
+        blk_leave
+        ret
+
 atapi_test_unit:
         lea     rcx,[atapi_ready_cdb]
         xor     edx,edx
         xor     r8d,r8d
         jmp     qword [ata_packet_exec]
 
+; EAX sense key or negative error, DL additional sense code, DH qualifier.
+; Fixed (70h/71h) and descriptor (72h/73h) responses use different offsets.
 atapi_request_sense:
         sub     rsp,40
         lea     rcx,[atapi_sense_cdb]
@@ -177,8 +249,25 @@ atapi_request_sense:
         call    qword [ata_packet_exec]
         test    eax,eax
         jnz     .out
+        mov     al,[atapi_payload]
+        and     al,0x7e                ; ignore VALID and current/deferred
+        cmp     al,0x72
+        je      .descriptor
+        cmp     al,0x70
+        jne     .invalid
+        cmp     byte [atapi_payload+7],6
+        jb      .invalid               ; ASC/ASCQ are outside the valid bytes
+        movzx   edx,word [atapi_payload+12]
         movzx   eax,byte [atapi_payload+2]
+        jmp     .key
+.descriptor:
+        movzx   edx,word [atapi_payload+2]
+        movzx   eax,byte [atapi_payload+1]
+.key:
         and     eax,15
+        jmp     .out
+.invalid:
+        mov     eax,BLK_EIO
 .out:
         add     rsp,40
         ret
@@ -200,6 +289,7 @@ atapi_check_medium:
         ret
 
 atapi_media_failed:
+        mov     qword [ata_cached_block],-1
         cmp     byte [ata_packet_failed],0
         jne     .done
         inc     qword [ata_disc_epoch]
@@ -247,6 +337,53 @@ atapi_publish:
         xor     eax,eax
         ret
 
+; ReadCDWRetr_1 from trunk/blkdev/cd_drv.inc, with the AHCI driver's
+; REQUEST SENSE check before repeating any read. Never cross a disc change.
+; RCX = READ(10) CDB, RDX = data, R8D = length. Only a rejected batch
+; returns BLK_ENOTSUP, asking the caller to rebuild it as single blocks.
+atapi_read_packet:
+        blk_enter
+        mov     r12,rcx
+        mov     r13,rdx
+        mov     r14d,r8d
+        mov     ebx,ATAPI_READ_ATTEMPTS
+.retry:
+        mov     rcx,r12
+        mov     rdx,r13
+        mov     r8d,r14d
+        call    qword [ata_packet_exec]
+        test    eax,eax
+        jz      .out
+        cmp     eax,BLK_EIO
+        jne     .fail
+        call    atapi_request_sense
+        cmp     eax,5                   ; illegal request
+        je      .illegal
+        cmp     eax,3                   ; medium error
+        je      .recover
+        cmp     eax,4                   ; hardware error
+        je      .recover
+        cmp     eax,11                  ; aborted command
+        jne     .fail
+.recover:
+        dec     ebx
+        jnz     .retry
+        jmp     .fail
+.illegal:
+        cmp     dx,0x24                 ; invalid field in CDB
+        jne     .fail
+        movzx   eax,byte [ata_block_ratio]
+        shl     eax,ATAPI_SUBBLOCK_SHIFT
+        cmp     r14d,eax
+        jbe     .fail
+        mov     eax,BLK_ENOTSUP
+        jmp     .out
+.fail:
+        mov     eax,BLK_EIO
+.out:
+        blk_leave
+        ret
+
 atapi_read:
         blk_enter
         sub     rsp,16
@@ -264,42 +401,86 @@ atapi_read:
         jc      .range
         cmp     rax,[ata_capacity]
         ja      .range
+        cmp     dword [blk_active_medium],BLK_MAX_MEDIA
+        jae     .io
 .next:
-        mov     ebp,r12d
-        and     ebp,ATAPI_BLOCK_RATIO-1
-        mov     ebx,ATAPI_BLOCK_RATIO
+        mov     rax,r12
+        mov     cl,[ata_block_shift]
+        shr     rax,cl
+        mov     [rsp+48],rax            ; optical block LBA
+        movzx   edx,byte [ata_block_ratio]
+        lea     ebp,[rdx-1]
+        and     ebp,r12d
+        jnz     .partial
+        cmp     r14,rdx
+        jb      .partial
+        ; Limit the batch in sector units before converting it to CDB
+        ; blocks. Direct reads never exceed the transport DMA buffer.
+        mov     eax,ATAPI_READ_BYTES/BLK_SECTOR_SIZE
+        cmp     r14,rax
+        cmovb   eax,r14d
+        shr     eax,cl
+        cmp     byte [ata_read_single],0
+        je      .limit
+        mov     eax,1
+.limit:
+        mov     ecx,eax
+        mov     ebx,edx
+        imul    ebx,ecx
+        mov     r15,r13
+        jmp     .read
+.partial:
+        ; Cache one complete device block for subsequent 512-byte slices.
+        mov     ebx,edx
         sub     ebx,ebp
         cmp     rbx,r14
         cmova   rbx,r14
+        mov     edx,[blk_active_medium]
+        imul    edx,edx,ATAPI_MAX_BLOCK
+        lea     r15,[atapi_cached_data+rdx]
+        cmp     rax,[ata_cached_block]
+        je      .slice
+        mov     qword [ata_cached_block],-1
+        mov     ecx,1
+.read:
         xor     eax,eax
         mov     [rsp+32],rax
         mov     [rsp+40],rax
         mov     byte [rsp+32],ATAPI_MMC_READ10
-        mov     rax,r12
-        shr     rax,ATAPI_BLOCK_SHIFT-ATAPI_SUBBLOCK_SHIFT
+        mov     eax,[rsp+48]
         bswap   eax
         mov     [rsp+34],eax
-        mov     byte [rsp+40],1          ; CDB byte 8: one logical block
-        lea     r15,[atapi_payload]
-        cmp     ebx,ATAPI_BLOCK_RATIO
-        cmove   r15,r13                  ; aligned full blocks skip the extra copy
+        movzx   r8d,byte [ata_block_ratio]
+        imul    r8d,ecx
+        shl     r8d,ATAPI_SUBBLOCK_SHIFT
+        xchg    cl,ch
+        mov     [rsp+39],cx
         lea     rcx,[rsp+32]
         mov     rdx,r15
-        mov     r8d,ATAPI_BLOCK_BYTES
-        call    qword [ata_packet_exec]
+        call    atapi_read_packet
+        cmp     eax,BLK_ENOTSUP
+        jne     .result
+        mov     byte [ata_read_single],1
+        jmp     .next                   ; same LBA and destination
+.result:
         test    eax,eax
         jnz     .fail
         mov     ecx,ebx
         shl     ecx,ATAPI_SUBBLOCK_SHIFT
         cmp     r15,r13
         je      .advance
+        mov     rax,[rsp+48]
+        mov     [ata_cached_block],rax
+.slice:
         mov     rdi,r13
         mov     rsi,r15
         shl     ebp,ATAPI_SUBBLOCK_SHIFT
         add     rsi,rbp
-        push    rcx
+        mov     ecx,ebx
+        shl     ecx,ATAPI_SUBBLOCK_SHIFT
+        mov     eax,ecx
         rep     movsb
-        pop     rcx
+        mov     ecx,eax
 .advance:
         add     r13,rcx
         add     r12,rbx
@@ -333,3 +514,5 @@ atapi_legacy_session_cdb db ATAPI_MMC_READ_TOC, 7 dup 0, ATAPI_SESSION_BYTES, 0x
 atapi_unlock_cdb db ATAPI_MMC_ALLOW_REMOVAL, 15 dup 0
 atapi_eject_cdb db ATAPI_MMC_START_STOP, 3 dup 0, 2, 11 dup 0
 atapi_load_cdb db ATAPI_MMC_START_STOP, 3 dup 0, 3, 11 dup 0
+
+include 'atapi-audio.inc'

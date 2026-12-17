@@ -1,7 +1,6 @@
 ; Native Download Manager, based on programs/cmm/downloader.
 use64
 APP_BASE = 0x100400000
-include '../common/process.inc'
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
@@ -13,9 +12,11 @@ include '../common/events.inc'
 include '../common/system.inc'
 include '../common/network.inc'
 include '../common/screen.inc'
+FILE_DIALOG_LONG = 1
+TEXT_UNICODE_UTF8 = 1
+LINE_EDIT_UTF8 = 1
+include '../common/clipboard.inc'
 include '../common/http-api.inc'
-HTTP_CUSTOM_FILE_BEGIN = 1
-HTTP_CUSTOM_FILE_COMMIT = 1
 include '../common/file-association-state.inc'
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
@@ -26,28 +27,54 @@ first_col rd 1
 select_all db 1
 autoclose db 1
 silent db 1
+speed_test db 1
+speed_ticks rq 1
 open_after db 1
-explicit_path rb 128
-save_dir rb 128
-leaf_name rb 128
-path_view rb 60
-name_view rb 62
+image_action db 1
+explicit_path rb PROCESS_PATH_BYTES
+save_dir rb PROCESS_PATH_BYTES
+leaf_name rb HTTP_LEAF_BYTES
+name_view rb PROCESS_PATH_BYTES
 stat_buf rb 64
 attempt rd 1
 start_ticks rq 1
 progress_text rb 96
 dialog_pid rq 1
 dialog_arg rb 32
-dialog_path rb 128
+dialog_path rb PROCESS_PIPE_BYTES
+dialog_reader rq 1
+paste_buffer rb COMMAND_PASTE_BYTES
+paste_scratch rb COMMAND_PASTE_BYTES
+control_down db 1
+field_column rd 1
 association_storage
+assert $ <= 0x1007ef000
 end virtual
 start:
         cld
+        call    load_http_proxy
         mov     r12, rdi
         lea     rdi, [save_dir]
         lea     rsi, [default_dir]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES-1
         call    copy_bounded_text
+        cmp     dword [r12],'-tes'
+        jne     .normal
+        cmp     byte [r12+4],'t'
+        jne     .normal
+        cmp     byte [r12+5],0
+        je      .stock_test
+        cmp     byte [r12+5],' '
+        jne     .normal
+        add     r12,6
+        cmp     byte [r12],0
+        jne     .test
+.stock_test:
+        lea     r12,[speed_url]
+.test:
+        mov     byte [speed_test],1
+        jmp     .argument
+.normal:
         cmp     word [r12], '-i'
         jne     .autoclose
         cmp     byte [r12+2], ' '
@@ -59,6 +86,18 @@ start:
 .autoclose:
         cmp     word [r12], '-e'
         jne     .argument
+        ; Image requests never unpack archives or dispatch by extension.
+        cmp     word [r12+2],'i '
+        je      .image
+        cmp     word [r12+2],'s '
+        jne     .ordinary_argument
+.image:
+        mov     al,[r12+2]
+        mov     [image_action],al
+        mov     byte [autoclose],1
+        add     r12,4
+        jmp     .argument
+.ordinary_argument:
         cmp     word [r12+2], 'o '
         jne     .exit_flag
         mov     byte [open_after], 1
@@ -90,7 +129,7 @@ start:
 .destination:
         mov     byte [rdi],0
         lea     rdi,[explicit_path]
-        mov     ecx,127
+        mov     ecx,PROCESS_PATH_BYTES-1
         call    copy_bounded_text
         cmp     byte [rsi+rax],0
         je      .place
@@ -107,7 +146,13 @@ start:
         syscall
         jmp     .ready
 .window:
+        cmp     byte [speed_test],0
+        je      .download
+        set_native_caption speed_title
+        jmp     .position
+.download:
         set_native_caption caption
+.position:
         mov     eax, SYS_SYSTEM
         mov     edi, SYSTEM_WINDOW_PLACE
         mov     esi, CLIENT_W or (CLIENT_H shl 16)
@@ -128,6 +173,7 @@ start:
         call    field_from_string
         jmp     .start
 .new:
+        mov     byte [explicit_path],0
         lea     rsi, [http_prefix]
         lea     rdi, [url]
         mov     ecx, 7
@@ -150,7 +196,7 @@ start:
         jz      .event
         lea     rsi, [dialog_path]
         lea     rdi, [save_dir]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES-1
         call    copy_bounded_text
         mov     byte [explicit_path], 0
         jmp     .draw
@@ -189,9 +235,8 @@ start:
         cmp     ecx, 496
         jae     .tick
         shr     ecx, 3
-        add     ecx, [first_col]
-        cmp     ecx, [input_len]
-        cmova   ecx, [input_len]
+        lea     rdi,[url]
+        call    http_field_position
         mov     [cursor], ecx
         mov     byte [select_all], 0
         jmp     .draw
@@ -200,6 +245,8 @@ start:
         jb      .tick
         cmp     eax, 127
         jae     .options
+        cmp     byte [speed_test],0
+        jne     .main_button
         cmp     dword [phase], COMPLETE
         jne     .main_button
         lea     edx, [rcx-15]
@@ -210,6 +257,8 @@ start:
         jb      .folder
 .main_button:
         mov     edx, 189
+        cmp     byte [speed_test],0
+        jne     .primary
         cmp     dword [phase], COMPLETE
         jne     .primary
         mov     edx, 363
@@ -218,13 +267,19 @@ start:
         cmp     ecx, 149
         jae     .tick
         cmp     dword [phase], COMPLETE
-        je      .new
+        jne     .pending
+        cmp     byte [speed_test],0
+        jne     .start
+        jmp     .new
+.pending:
         cmp     dword [phase], RESOLVE
         jb      .start
         cmp     dword [phase], FAILED
         je      .start
         jmp     .cancel
 .options:
+        cmp     byte [speed_test],0
+        jne     .tick
         cmp     eax, 145
         jb      .tick
         cmp     eax, 168
@@ -234,14 +289,17 @@ start:
         xor     byte [autoclose], 1
         jmp     .draw
 .browse:
+        cmp     byte [speed_test],0
+        jne     .tick
         cmp     dword [phase], IDLE
         jne     .tick
+        mov     byte [control_down],0
         call    open_folder_dialog
         jmp     .wait
 .folder:
         lea     rsi, [destination]
         lea     rdi, [dialog_path]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES-1
         call    copy_bounded_text
         lea     rdi, [dialog_path]
         add     rdi, rax
@@ -272,6 +330,14 @@ start:
 .key:
         mov     eax, SYS_READ_KEY
         syscall
+        mov     ecx,edx
+        and     ecx,0x7f
+        cmp     ecx,0x1d
+        jne     .ordinary_key
+        test    dl,0x80
+        setz    [control_down]
+        jmp     .tick
+.ordinary_key:
         test    dl, 0x80
         jnz     .tick
         cmp     dl, 1
@@ -298,11 +364,15 @@ start:
         mov     dword [phase], IDLE
         lea     rdi, [url]
         mov     r9d, URL_MAX
-        call    line_edit_key
+        call    http_field_key
         jmp     .draw
 .completed_key:
         cmp     dl, 0x1c
-        je      .open
+        jne     .new_key
+        cmp     byte [speed_test],0
+        jne     .start
+        jmp     .open
+.new_key:
         cmp     dl, 0x31
         je      .new
         jmp     .wait
@@ -314,6 +384,16 @@ start:
         call    begin_download
         jmp     .result
 .bad:
+        lea     rsi,[url]
+        call    link_http_scheme
+        cmp     eax,2
+        jne     .invalid
+        cmp     byte [proxy_address],0
+        jne     .invalid
+        lea     rax,[proxy_missing]
+        call    fail_download
+        jmp     .result
+.invalid:
         call    download_http_error
         jmp     .result
 .tick:
@@ -321,7 +401,24 @@ start:
         sub     eax, RESOLVE
         cmp     eax, RECEIVING-RESOLVE
         ja      .wait
+        ; Drain a bounded burst before redrawing the speed meter. Keep
+        ; polling input between bursts even on a continuously ready socket.
+        mov     ebp,32
+.receive:
+        mov     r15,[total_read]
+        push    rbp
+        push    r15
         call    advance_download
+        pop     r15
+        pop     rbp
+        cmp     byte [speed_test],0
+        je      .result
+        cmp     dword [phase],RECEIVING
+        jne     .result
+        cmp     r15,[total_read]
+        je      .result
+        dec     ebp
+        jnz     .receive
 .result:
         cmp     dword [phase], FAILED
         jne     .success
@@ -331,6 +428,17 @@ start:
 .success:
         cmp     dword [phase], COMPLETE
         jne     .draw
+        cmp     byte [speed_test],0
+        jne     .draw
+        cmp     byte [image_action],0
+        je      .ordinary
+        cmp     byte [image_action],'i'
+        jne     .auto_exit
+        lea     rsi,[assoc_kiv]
+        lea     rdx,[destination]
+        call    spawn
+        jmp     .auto_exit
+.ordinary:
         call    unpack_zip
         cmp     byte [open_after], 0
         je      .auto_exit
@@ -361,7 +469,7 @@ unpack_zip:
         mov     dword [rdi], '-h "'
         add     rdi, 4
         lea     rsi, [destination]
-        mov     ecx, 122
+        mov     ecx, PROCESS_PIPE_BYTES-6
         call    copy_bounded_text
         cmp     byte [rsi+rax], 0
         jne     .done
@@ -389,22 +497,30 @@ spawn:
         ret
 
 include 'storage.inc'
+include '../common/http-fields.inc'
 include 'view.inc'
+include '../common/path-display.inc'
 http_url_changed:
         lea     rsi, [url]
         jmp     field_from_string
 include '../common/http-client.inc'
 include '../common/http-response.inc'
-include '../common/http-file.inc'
 include '../common/file-association.inc'
 include '../common/file-association-config.inc'
 include '../common/line-edit.inc'
+include '../common/line-paste.inc'
+include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
+include '../common/utf8.inc'
 include '../common/open-dialog.inc'
 include '../common/dns-query.inc'
 include '../common/parse-ipv4.inc'
 include '../common/fileio.inc'
 include '../common/canvas.inc'
 
+speed_url db 'http://kolibrios.org/speedtest/100MB.zip',0
+speed_title db 'Network Speed'
+.end:
 caption db 'Download Manager'
 .end:
 default_dir db '/Downloads',0

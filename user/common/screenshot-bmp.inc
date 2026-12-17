@@ -1,26 +1,50 @@
+prepare_header:
+        mov     eax, [shot_width]
+        mov     dword [header_copy+18], eax
+        mov     ecx, [shot_height]
+        mov     dword [header_copy+22], ecx
+        lea     eax, [rax+rax*2+3]
+        and     eax, -4
+        imul    eax, ecx
+        mov     dword [header_copy+34], eax
+        add     eax, 54
+        mov     dword [header_copy+2], eax
+        ret
+
 save_pixels:
-        mov     ebx, SCREEN_H - BATCH_ROWS
+        mov     ebx, [shot_height]
 .batch:
+        mov     ecx, [batch_rows]
+        cmp     ecx, ebx
+        cmova   ecx, ebx
+        sub     ebx, ecx
         mov     edi, ebx
         call    read_rows
-        cmp     eax, SCREEN_W * BATCH_ROWS * 4
         jne     .error
-        lea     r12, [pixels + (BATCH_ROWS - 1) * SCREEN_W * 4]
+        lea     r12, [pixels]
+        add     r12, rcx
         lea     rdi, [encoded]
-        mov     r13d, BATCH_ROWS
+        mov     r13d, [batch_count]
+        mov     r14d, [shot_width]
+        shl     r14d, 2
 .row:
+        sub     r12, r14
         mov     rsi, r12
         call    pack_row
-        sub     r12, SCREEN_W * 4
+        mov     ecx, [shot_width]
+        and     ecx, 3                 ; (-3 * width) mod 4
+        xor     eax, eax
+        rep     stosb
         dec     r13d
         jnz     .row
         lea     rsi, [encoded]
-        mov     edx, ROW_BYTES * BATCH_ROWS
+        mov     rdx, rdi
+        sub     rdx, rsi
         call    append
         test    eax, eax
         jnz     .out
-        sub     ebx, BATCH_ROWS
-        jns     .batch
+        test    ebx, ebx
+        jnz     .batch
 .out:
         ret
 .error:
@@ -29,8 +53,8 @@ save_pixels:
 
 image_header:
         db 'BM'
-        dd 54 + ROW_BYTES * SCREEN_H, 0, 54
-        dd 40, SCREEN_W, SCREEN_H
+        dd 0, 0, 54
+        dd 40, 0, 0
         dw 1, 24
-        dd 0, ROW_BYTES * SCREEN_H, 0, 0, 0, 0
+        dd 0, 0, 0, 0, 0, 0
 image_header_end:

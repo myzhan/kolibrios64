@@ -9,12 +9,18 @@ read_paste:
         lea     esi,[rax-1]
         mov     r8,rdx
         lea     rdx,[paste_buffer]
-        mov     r10d,CLIPBOARD_MAX_BYTES
+        mov     r10d,COMMAND_PASTE_BYTES
         call    clipboard_read_snapshot
         test    rax,rax
         jle     .done
         cmp     edx,CLIPBOARD_TEXT
         jne     .done
+        lea     rsi,[paste_buffer]
+        lea     rdi,[paste_scratch]
+        mov     r8d,CLIP_UTF8
+        mov     r10d,COMMAND_PASTE_BYTES
+        call    clipboard_convert
+        jc      .done
         mov     r12d,eax
         lea     rsi,[paste_buffer]
         cmp     byte [rsi+r12-1],0

@@ -14,10 +14,20 @@ video_render_scanout:
         mov     r13d, edx
         mov     ecx, r11d
         call    video_scale_viewport
+        mov     [rsp+8],eax             ; left margin
+        mov     [rsp+12],r12d
+        sub     [rsp+12],eax
+        sub     [rsp+12],r14d           ; right margin
+        mov     [rsp+16],r13d
+        sub     [rsp+16],edx
+        sub     [rsp+16],r15d           ; bottom margin
+        mov     ebx,edx
+        call    .black_rows
         lea     rbp, [video_scanout_columns]
         xor     ebx, ebx
 .map_x:
-        imul    eax, ebx, VIDEO_ST_WIDTH
+        mov     eax, ebx
+        imul    eax, [video_logical_width]
         xor     edx, edx
         div     r14d
         mov     [rbp + rbx*4], eax
@@ -25,33 +35,18 @@ video_render_scanout:
         cmp     ebx, r14d
         jb      .map_x
 
-        ; Fill only the margins to avoid writing the fitted rectangle twice
-        ; or touching pitch padding.
-        mov     eax, r12d
-        sub     eax, r14d
-        mov     ecx, eax
-        shr     ecx, 1
-        mov     [rsp+8], ecx            ; left margin
-        sub     eax, ecx
-        mov     [rsp+12], eax           ; right margin
-        mov     eax, r13d
-        sub     eax, r15d
-        mov     ebx, eax
-        shr     ebx, 1
-        sub     eax, ebx
-        mov     [rsp+16], eax           ; bottom margin
-        call    .black_rows
         xor     ebx, ebx
 .row:
         mov     rdi, r10
         mov     ecx, [rsp+8]
         xor     eax, eax
         rep     stosd
-        imul    eax, ebx, VIDEO_ST_HEIGHT
+        mov     eax, ebx
+        imul    eax, [video_logical_height]
         xor     edx, edx
         div     r15d
-        imul    eax, eax, VIDEO_ST_WIDTH * 4
-        lea     rsi, [video_canvas]
+        imul    eax, [video_canvas_stride]
+        mov     rsi, [video_canvas_ptr]
         add     rsi, rax
         xor     ecx, ecx
         cmp     dword [rsp+4], VIDEO_FMT_RGBX
@@ -103,8 +98,44 @@ video_render_scanout:
 
 
 ; R12D/R13D = active physical dimensions. Return fitted dimensions in
-; R14D/R15D. ECX selects the viewport policy. Callers center the result.
+; R14D/R15D and origin in EAX/EDX. Preserve the full surface dimensions
+; for pitch, black margins and absolute HID ranges. Limit each axis
+; independently so a host resize never invalidates a saved limit.
 video_scale_viewport:
+        push    r12
+        push    r13
+        sub     rsp,40
+        call    video_limit_dimensions
+        call    video_fit_policy
+        mov     eax,r12d
+        sub     eax,r14d
+        shr     eax,1
+        mov     edx,r13d
+        sub     edx,r15d
+        shr     edx,1
+        add     rsp,40
+        pop     r13
+        pop     r12
+        ret
+
+video_limit_dimensions:
+        mov     eax,[video_limit_width]
+        dec     eax
+        cmp     eax,r12d
+        jae     .height
+        inc     eax
+        mov     r12d,eax
+.height:
+        mov     eax,[video_limit_height]
+        dec     eax
+        cmp     eax,r13d
+        jae     .done
+        inc     eax
+        mov     r13d,eax
+.done:
+        ret
+
+video_fit_policy:
         cmp     ecx, GOP_VIEW_FIT
         je      video_fit_scanout
         mov     r14d, r12d
@@ -128,18 +159,20 @@ video_scale_viewport:
 video_fit_scanout:
         mov     r14d,r12d
         mov     r15d,r13d
-        imul    eax,r12d,VIDEO_ST_HEIGHT
-        imul    ebx,r13d,VIDEO_ST_WIDTH
+        mov     eax,r12d
+        imul    eax,[video_logical_height]
+        mov     ebx,r13d
+        imul    ebx,[video_logical_width]
         xor     edx,edx
         cmp     eax,ebx
         ja      .fit_width
-        mov     ecx,VIDEO_ST_WIDTH
+        mov     ecx,[video_logical_width]
         div     ecx
         mov     r15d,eax
         ret
 .fit_width:
         mov     eax,ebx
-        mov     ecx,VIDEO_ST_HEIGHT
+        mov     ecx,[video_logical_height]
         div     ecx
         mov     r14d,eax
         ret

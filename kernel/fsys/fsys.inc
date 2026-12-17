@@ -81,7 +81,11 @@ end if
         jae     .ok
         mov     rcx, r12
         mov     rdx, fsys_resolve_rec
+if defined K64_RUNTIME
+        call    app_block_resolve
+else
         call    mm_vmm_resolve
+end if
         test    eax, eax
         jnz     .fault
         cmp     qword [fsys_resolve_rec + 8], 0x1000
@@ -114,19 +118,14 @@ end if
 ; out
 ; eax = 0, FSYS_EFAULT (unmapped/supervisor page on the way) or
 ;       FSYS_EINVAL (no NUL inside the frozen FS_PATH_MAX budget)
-; every byte is resolved on its own, so a string that runs off a
-; mapped page faults on the first unmapped byte, never inside the fs
+; The native reader resolves each frame once and transcodes tagged paths.
+; The standalone probe retains its fixed byte-oriented ABI.
 ; ------------------------------------------------------------------
 
-fsys_copy_path:
 if defined K64_RUNTIME
-        call    fsys_copy_string
-        test    eax, eax
-        jnz     .done
-        jmp     fsys_expand_system_dir
-.done:  ret
-fsys_copy_string:
-end if
+include 'path-encoding.inc'
+else
+fsys_copy_path:
         fsys_enter
         mov     r12, rcx                ; user cursor
         mov     r13, fsys_path_buf
@@ -164,6 +163,8 @@ end if
         fsys_leave
         ret
 
+end if
+
 ; ------------------------------------------------------------------
 ; copy kernel bytes into a validated user buffer, page by page
 ; in
@@ -186,7 +187,11 @@ fsys_copy_to_user:
         jz      .ok
         mov     rcx, r12
         mov     rdx, fsys_resolve_rec
+if defined K64_RUNTIME
+        call    app_block_resolve
+else
         call    mm_vmm_resolve
+end if
         test    eax, eax
         jnz     .fault
         cmp     qword [fsys_resolve_rec + 8], 0x1000
@@ -221,7 +226,7 @@ fsys_copy_to_user:
         ret
 
 ; ------------------------------------------------------------------
-; syscall 4, OPEN: rdi = path VA, esi = flags (v1: O_RDONLY = 0 only)
+; syscall 4, OPEN: rdi = path VA, esi = path encoding flags, read-only
 ; rax = fd 0..7 or -errno
 ; ------------------------------------------------------------------
 
@@ -229,10 +234,18 @@ fsys_h_open:
         fsys_enter
         mov     r12, rcx                ; the SYSCALL frame
         mov     esi, [r12 + CPU_FRAME_RSI]
-        test    esi, esi
-        jnz     .enotsup                ; write modes are refused in v1
         mov     rcx, [r12 + CPU_FRAME_RDI]
+if defined K64_RUNTIME
+        test    esi,0xffffffff xor (3 shl OPEN_PATH_SHIFT)
+        jnz     .enotsup                ; write modes remain unsupported
+        mov     edx,esi
+        shr     edx,OPEN_PATH_SHIFT
+        call    fsys_expand_input
+else
+        test    esi, esi
+        jnz     .enotsup
         call    fsys_copy_path
+end if
         test    eax, eax
         jnz     .out
         mov     rcx, fsys_path_buf
@@ -277,6 +290,12 @@ fsys_h_read:
         call    fsys_check_range
         test    eax, eax
         jnz     .out
+if defined K64_RUNTIME
+        xor     ebp,ebp                 ; a regular descriptor in R15D
+        ; READ_AT joins with RBP = stack descriptor and R15 = syscall
+        ; frame. R13/R14 always carry the validated cursor and length.
+.from_path:
+end if
         xor     r12d, r12d              ; total bytes read
 .loop:
         test    r14, r14
@@ -289,9 +308,20 @@ fsys_h_read:
         mov     ecx, r15d
         mov     rdx, fsys_bounce
         mov     r8, rbx
+if defined K64_RUNTIME
+        test    rbp,rbp
+        jz      .public
+        mov     rcx,rbp
+        call    fs_read_private
+        test    eax,eax
+        jnz     fsys_h_mutate.read_count
+        jmp     .copy
+.public:
+end if
         call    fs_read
         test    eax, eax
         jnz     .fs_error
+.copy:
         mov     rbx, rdx                ; n, the clamped byte count
         mov     rcx, r13
         mov     rdx, fsys_bounce
@@ -313,6 +343,16 @@ fsys_h_read:
         jb      .done
         jmp     .loop
 .done:
+if defined K64_RUNTIME
+        test    rbp,rbp
+        jz      .regular
+        xor     eax,eax
+        test    r14,r14
+        jz      fsys_h_mutate.read_count
+        mov     eax,READ_AT_EOF
+        jmp     fsys_h_mutate.read_count
+.regular:
+end if
         mov     rax, r12                ; full width byte count (S1)
         fsys_leave
         ret
@@ -322,6 +362,10 @@ fsys_h_read:
         call    fsys_map_error
         jmp     .out
 .copy_error:
+if defined K64_RUNTIME
+        test    rbp,rbp
+        jnz     fsys_h_mutate.read_count
+end if
         test    r12, r12                ; delivered bytes win (S2)
         jnz     .done
         mov     eax, FSYS_EFAULT
@@ -399,14 +443,24 @@ fsys_h_stat:
         fsys_enter
         mov     r12, rcx
         mov     r13, [r12 + CPU_FRAME_RSI]      ; output buffer
+        mov     r14, [r12 + CPU_FRAME_RDI]      ; path
+if defined K64_RUNTIME
+        xor     r15d,r15d                        ; default tag handling
+.validate:
+end if
         mov     rcx, r13
         mov     edx, FS_STAT_SIZE
         mov     r8d, 1
         call    fsys_check_range
         test    eax, eax
         jnz     .out
-        mov     rcx, [r12 + CPU_FRAME_RDI]
+        mov     rcx,r14
+if defined K64_RUNTIME
+        mov     edx,r15d
+        call    fsys_expand_input
+else
         call    fsys_copy_path
+end if
         test    eax, eax
         jnz     .out
         mov     rcx, fsys_path_buf
@@ -565,6 +619,8 @@ end if
 if defined K64_RUNTIME
 include '../../user/common/volumes.inc'
 include '../../user/common/file-write.inc'
+include 'bdfe.inc'
+include 'rename-local.inc'
 
 ; Syscall 11: RDI operation. Path operations use RSI as the path,
 ; RDX as the second path or data and R10 as the length. Stream operations
@@ -577,30 +633,94 @@ fsys_h_mutate:
         mov     rax, [rcx + CPU_FRAME_RDI]
         btr     rax, MUTATE_CHECK_MEDIA_BIT
         setc    r11b
+        mov     eax,eax                 ; dispatch by low dword only
+        cmp     rax,MUTATE_READ_SYMLINK
+        je      .transfer
+        cmp     rax,MUTATE_STAT_PATH
+        je      .media
+        cmp     rax,MUTATE_RENAME_LOCAL
+        je      .media
+        cmp     rax,MUTATE_REWRITE_FILE
+        je      .transfer
+        cmp     rax,MUTATE_SET_BDFE
+        je      .media
+        cmp     rax,MUTATE_GET_BDFE
+        je      .transfer
+        cmp     rax,MUTATE_READ_FOLDER
+        je      .indexed
+        cmp     rax,MUTATE_READ_DEVICE_ROOT
+        je      .indexed
+        cmp     rax,MUTATE_READ_DIR_AT
+        jb      .file_transfer
+        cmp     rax,MUTATE_READ_BDFE_AT
+        ja      .invalid
+.indexed:
+        mov     r15,[r12+CPU_FRAME_R9]
+        mov     qword [r12+CPU_FRAME_R9],0
+        jmp     .transfer
+.file_transfer:
+        cmp     rax,MUTATE_READ_AT
+        je      .transfer
         cmp     rax,MUTATE_WRITE_AT
         jne     .media
+.transfer:
         mov     rdx,[r12+CPU_FRAME_RDX]
         mov     [rsp+32],rdx
         mov     qword [r12+CPU_FRAME_RDX],0
 .media:
+        mov     rdx,[rcx+CPU_FRAME_RDI]
+        shr     rdx,MUTATE_PATH_SHIFT+2 ; reject all reserved high bits
+        jnz     .invalid
         test    r11b,r11b
         jz      .operation
         mov     rdx, [rcx + CPU_FRAME_R8]
         cmp     rdx, [fs_media_generation]
         jne     .io
 .operation:
-        cmp     rax, MUTATE_HARD_LINK
-        ja      .invalid
-        mov     ebx, eax
+        cmp     rax,MUTATE_STAT_PATH
+        jne     .check_bdfe
+        ; Both handlers use fsys_enter. Keep SYS_STAT callers free to
+        ; leave arbitrary values in the unused syscall registers.
+        mov     r13,[r12+CPU_FRAME_RDX]
+        mov     r14,[r12+CPU_FRAME_RSI]
+        mov     r15,[r12+CPU_FRAME_RDI]
+        shr     r15,MUTATE_PATH_SHIFT
+        jmp     fsys_h_stat.validate
+.check_bdfe:
+        cmp     rax,MUTATE_GET_BDFE
+        jne     .dispatch
+        mov     rdx,[rsp+32]
+        call    fsys_bdfe_stat
+        jmp     .out
+.dispatch:
+        mov     ebx,eax
+        cmp     ebx,MUTATE_READ_SYMLINK
+        je      .path
+        cmp     ebx,MUTATE_RENAME_LOCAL
+        je      .path
+        cmp     ebx,MUTATE_REWRITE_FILE
+        je      .path
+        cmp     ebx,MUTATE_SET_BDFE
+        je      .path
+        cmp     ebx,MUTATE_READ_AT
+        jae     .read_at
         mov     rbp, [app_task_running]
         lea     rbp, [rbp + task_fs_stream]
+        cmp     ebx,MUTATE_TREE_MOVE
+        jae     .path
+        cmp     ebx,MUTATE_TREE_STEP
+        jae     .tree_resume
+        cmp     ebx,MUTATE_TREE_BEGIN
+        je      .path
+        cmp     ebx, MUTATE_COMMIT_COPY
+        jae     .copy_commit
         cmp     ebx, 7
         jb      .path
         cmp     ebx, 9
         jbe     .stream
 .path:
         mov     rcx, [r12 + CPU_FRAME_RSI]
-        call    fsys_copy_path
+        call    fsys_copy_mutation_path
         test    eax, eax
         jnz     .out
         lea     rcx, [fsys_path_buf]
@@ -610,10 +730,22 @@ fsys_h_mutate:
         mov     r14d, edx
         mov     eax, edx
         call    fs_select_volume
+        cmp     ebx,MUTATE_READ_SYMLINK
+        je      .read_link
+        cmp     ebx,MUTATE_TREE_MOVE
+        jae     .write_access
+        cmp     ebx,MUTATE_TREE_BEGIN
+        je      .second
         cmp     ebx, 4                  ; copying may read a read-only source
         je      .second
+        cmp     ebx,MUTATE_COPY_REPLACE
+        je      .second
+        cmp     ebx,MUTATE_MOVE_REPLACE
+        je      .write_access
         cmp     ebx, MUTATE_GET_FILE_INFO
         je      .get_info
+        cmp     ebx, MUTATE_SET_FILE_INFO
+        je      .write_access
         cmp     ebx, MUTATE_READ_LINK
         je      .read_link
         cmp     ebx, MUTATE_SYMBOLIC_LINK
@@ -655,6 +787,12 @@ fsys_h_mutate:
         je      .notready
         cmp     byte [fs_write_failed], 0
         jne     .io
+        cmp     ebx,MUTATE_REWRITE_FILE
+        je      .write_at
+        cmp     ebx,MUTATE_SET_BDFE
+        je      .set_bdfe
+        cmp     ebx,MUTATE_TREE_REMOVE
+        je      .tree_remove
         cmp     ebx, 3
         je      .second
         cmp     ebx,MUTATE_SYMBOLIC_LINK
@@ -722,9 +860,252 @@ fsys_h_mutate:
         mov     rdx,[r12+CPU_FRAME_RDX]
         call    fs_resize_file
         jmp     .out
+.read_at:
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        call    fsys_copy_mutation_path
+        test    eax,eax
+        jnz     .out
+        mov     r13,[rsp+32]
+        mov     r14,[r12+CPU_FRAME_R10]
+        cmp     ebx,MUTATE_READ_FOLDER
+        jne     .device_root
+        cmp     word [fsys_path_buf],'/'
+        jne     .bdfe_size
+        mov     ebx,MUTATE_READ_DEVICE_ROOT
+.device_root:
+        cmp     ebx,MUTATE_READ_DEVICE_ROOT
+        jne     .regular_dir
+        cmp     word [fsys_path_buf],'/'
+        jne     .invalid
+        jmp     .bdfe_size
+.regular_dir:
+        cmp     ebx,MUTATE_READ_BDFE_AT
+        jne     .native_count
+.bdfe_size:
+        mov     rax,r14
+        shr     rax,BDFE_ENCODING_SHIFT
+        cmp     eax,BDFE_UTF8
+        ja      .invalid
+        mov     r14d,r14d
+        mov     edx,BDFE_OEM_SIZE
+        cmp     eax,BDFE_CP866
+        jbe     .bdfe_count
+        mov     edx,BDFE_UNICODE_SIZE
+.bdfe_count:
+        imul    rdx,r14
+        add     rdx,BDFE_HEADER_SIZE
+        mov     rcx,r13
+        add     r13,BDFE_HEADER_SIZE
+        jmp     .read_validate
+.native_count:
+        test    r14,r14
+        js      .invalid
+        mov     rcx,r13
+        mov     rdx,r14
+        cmp     ebx,MUTATE_READ_DIR_AT
+        jne     .read_validate
+        mov     eax,r14d
+        cmp     rax,r14
+        jne     .invalid
+        imul    rdx,UTF8_DIRENT_LONG_SIZE
+.read_validate:
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .out
+        ; Keep shadow space below the descriptor. It owns no public
+        ; slot or heap storage, so every return path simply drops it.
+        ; Remember the view separately: the BDFE packer is free to
+        ; reuse the path buffer once the private descriptor is open.
+        sub     rsp,FS_FD_SIZE+16
+        lea     rbp,[rsp+32]
+        mov     [rbp+FS_FD_SIZE],ebx
+        cmp     ebx,MUTATE_READ_DEVICE_ROOT
+        jne     .private
+        mov     qword [rbp+FS_FD_POS],0
+        jmp     .read_dir
+.private:
+        lea     rcx,[fsys_path_buf]
+        mov     rdx,rbp
+        call    fs_open_private
+        test    eax,eax
+        jnz     .read_return
+        cmp     ebx,MUTATE_READ_FOLDER
+        je      .folder
+        cmp     ebx,MUTATE_READ_DIR_AT
+        jae     .read_dir
+        cmp     qword [rbp+FS_FD_IS_DIR],0
+        jne     .read_directory
+        mov     rax,[r12+CPU_FRAME_R9]
+        mov     [rbp+FS_FD_POS],rax
+        mov     r15,r12
+        jmp     fsys_h_read.from_path
+.read_count:
+        mov     [r15+CPU_FRAME_RDX],r12
+        jmp     .read_return
+; A partition directory is virtual. A physical volume root has no
+; component left after the device or volume prefix and leading slashes.
+.folder:
+        mov     dword [rbp+FS_FD_SIZE],MUTATE_READ_BDFE_AT
+        cmp     qword [rbp+FS_FD_IS_DIR],1
+        jne     .read_dir
+        lea     rcx,[fsys_path_buf]
+        call    fs_path_volume
+        test    eax,eax
+        jnz     .read_return
+.folder_prefix:
+        cmp     byte [rcx],0
+        je      .read_dir
+        cmp     byte [rcx],'/'
+        jne     .subdirectory
+        inc     rcx
+        jmp     .folder_prefix
+.subdirectory:
+        mov     dword [rbp+FS_FD_SIZE],MUTATE_READ_FOLDER
+; Count visible entries, never raw slots, so long names and deleted
+; FAT entries do not shift indexes. Outside the requested window a short
+; stride counts up to 128 entries per bounce page without exporting LFNs.
+assert UTF8_DIRENT_LONG_SIZE = 1 shl 10
+assert FS_DIRENT_SIZE = 1 shl 5
+.read_dir:
+        xor     ebx,ebx                  ; total scanned
+.dir_next:
+        mov     esi,FS_DIRENT_SIZE
+        mov     r8d,FSYS_BOUNCE_SIZE / FS_DIRENT_SIZE
+        mov     rax,r15
+        sub     rax,rbx
+        ja      .dir_limit               ; skip before requested index
+        test    r14,r14
+        jz      .dir_batch               ; count the tail
+        mov     esi,UTF8_DIRENT_LONG_SIZE
+        mov     r8d,FSYS_BOUNCE_SIZE / UTF8_DIRENT_LONG_SIZE
+        mov     rax,r14
+.dir_limit:
+        cmp     r8,rax
+        cmova   r8,rax
+.dir_batch:
+        imul    r8,rsi
+        mov     r9,rsi
+        mov     rcx,rbp
+        lea     rdx,[fsys_bounce]
+        cmp     dword [rbp+FS_FD_SIZE],MUTATE_READ_DEVICE_ROOT
+        jne     .check_dots
+        call    fs_device_root_next
+        jmp     .batch_status
+.check_dots:
+        cmp     rbx,2
+        jae     .disk_dir
+        cmp     dword [rbp+FS_FD_SIZE],MUTATE_READ_FOLDER
+        jne     .disk_dir
+        ; All native enumerators skip the navigation entries. Emit one
+        ; per iteration to share the normal skip/limit/encoding logic.
+        mov     rdx,rsi
+        cmp     esi,FS_DIRENT_SIZE
+        je      .dir_skip_dot
+        lea     rdi,[fsys_bounce]
+        xor     eax,eax
+        mov     ecx,UTF8_DIRENT_LONG_SIZE/8
+        rep stosq
+        mov     byte [fsys_bounce],FS_ATTR_DIRECTORY
+        mov     byte [fsys_bounce+UTF8_DIRENT_NAME],'.'
+        mov     byte [fsys_bounce+UTF8_DIRENT_NAME+rbx],'.'
+        jmp     .batch_status
+.dir_skip_dot:
+        inc     rbx
+        jmp     .dir_next
+.disk_dir:
+        call    fs_readdir_private
+        test    eax,eax
+        jnz     .read_return
+        cmp     dword [r12+CPU_FRAME_RDI],MUTATE_READ_FOLDER
+        jne     .batch_status
+        cmp     qword [rbp+FS_FD_IS_DIR],FS_FD_DEVICE_DIRECTORY
+        jne     .batch_status
+        ; Original virtual folders carry exactly 0x10. The native
+        ; descriptor keeps its extra read-only hint for other APIs.
+        mov     rcx,rdx
+.partition_attr:
+        sub     rcx,rsi
+        jb      .batch_status
+        mov     byte [fsys_bounce+rcx],FS_ATTR_DIRECTORY
+        jmp     .partition_attr
+.batch_status:
+        test    eax,eax
+        jnz     .read_return
+        test    rdx,rdx
+        jz      .dir_end
+        mov     rdi,rdx
+        cmp     esi,FS_DIRENT_SIZE
+        je      .dir_skip
+        lea     rdx,[fsys_bounce]
+        mov     r8,rdi
+        cmp     dword [r12+CPU_FRAME_RDI],MUTATE_READ_DIR_AT
+        je      .dir_copy
+        mov     eax,[r12+CPU_FRAME_R10+4]
+        call    fsys_pack_bdfe
+        test    eax,eax
+        jnz     .read_return
+        lea     rdx,[fsys_path_buf]
+.dir_copy:
+        mov     rcx,r13
+        lea     rsi,[r13+r8]
+        call    fsys_copy_to_user
+        test    eax,eax
+        jnz     .read_return
+        mov     r13,rsi
+        shr     rdi,10
+        sub     r14,rdi
+        add     [r12+CPU_FRAME_RDX],rdi
+        jmp     .dir_count
+.dir_skip:
+        shr     rdi,5
+.dir_count:
+        add     rbx,rdi
+        jmp     .dir_next
+.dir_end:
+        cmp     dword [r12+CPU_FRAME_RDI],MUTATE_READ_DIR_AT
+        je      .dir_total
+        mov     eax,ebx
+        cmp     rax,rbx
+        jne     .dir_overflow
+        lea     rdi,[fsys_bounce]
+        mov     ecx,BDFE_HEADER_SIZE/8
+        xor     eax,eax
+        rep stosq
+        lea     rdx,[fsys_bounce]
+        mov     dword [rdx+BDFE_VERSION],1
+        mov     eax,[r12+CPU_FRAME_RDX]
+        mov     [rdx+BDFE_COPIED],eax
+        mov     [rdx+BDFE_TOTAL],ebx
+        mov     rcx,[rsp+FS_FD_SIZE+16+32]
+        mov     r8d,BDFE_HEADER_SIZE
+        call    fsys_copy_to_user
+        test    eax,eax
+        jnz     .read_return
+.dir_total:
+        mov     [r12+CPU_FRAME_R9],rbx
+        test    r14,r14
+        jz      .read_return
+        mov     eax,READ_AT_EOF
+        jmp     .read_return
+.dir_overflow:
+        mov     eax,FS_EOVERFLOW
+        jmp     .read_return
+.read_directory:
+        mov     eax,FS_EPERM
+.read_return:
+        add     rsp,FS_FD_SIZE+16
+        jmp     .out
 .write_at:
         mov     r15,rcx
         mov     r13,[r12+CPU_FRAME_R10]
+        cmp     ebx,MUTATE_REWRITE_FILE
+        jne     .positioned
+        mov     eax,r13d
+        cmp     rax,r13
+        jne     .file_overflow
+        jmp     .write_buffer
+.positioned:
         mov     r14,[r12+CPU_FRAME_R9]
         mov     rax,r13
         add     rax,r14
@@ -745,8 +1126,14 @@ fsys_h_mutate:
         mov     rcx,r15
         mov     rdx,[rsp+32]
         mov     r8,r13
+        cmp     ebx,MUTATE_REWRITE_FILE
+        jne     .positioned_write
+        call    fs_rewrite_file
+        jmp     .write_result
+.positioned_write:
         mov     r9,r14
         call    fs_write_at
+.write_result:
         mov     [r12+CPU_FRAME_RDX],rdx
         jmp     .out
 .file_overflow:
@@ -765,6 +1152,10 @@ fsys_h_mutate:
         cmova   r14,r13
         mov     byte [fsys_bounce+r14-1],0
         mov     r13,[r12+CPU_FRAME_RDX]
+        cmp     ebx,MUTATE_READ_SYMLINK
+        jne     .link_buffer
+        mov     r13,[rsp+32]
+.link_buffer:
         mov     rcx,r13
         mov     rdx,r14
         mov     r8d,1
@@ -777,6 +1168,13 @@ fsys_h_mutate:
         call    fsys_copy_to_user
         test    eax,eax
         jnz     .out
+        ; 70.12 counts the NUL even on truncation. Preserve operation
+        ; 19's payload-only result for callers built against the old ABI.
+        cmp     ebx,MUTATE_READ_SYMLINK
+        jne     .link_payload
+        mov     [r12+CPU_FRAME_RDX],r14
+        jmp     .out
+.link_payload:
         lea     eax,[r14-1]
         jmp     .out
 .get_info:
@@ -797,6 +1195,9 @@ fsys_h_mutate:
         lea     rdx,[fsys_stat_buf]
         mov     r8d,FILE_INFO_SIZE
         call    fsys_copy_to_user
+        jmp     .out
+.set_bdfe:
+        call    fsys_bdfe_set
         jmp     .out
 .set_info:
         mov     r15,rcx
@@ -822,9 +1223,11 @@ fsys_h_mutate:
         mov     ecx, FS_PATH_MAX / 8
         rep     movsq
         mov     rcx, [r12 + CPU_FRAME_RDX]
+        cmp     ebx,MUTATE_RENAME_LOCAL
+        je      .rename_local
         cmp     ebx,MUTATE_SYMBOLIC_LINK
         je      .symbolic_link
-        call    fsys_copy_path
+        call    fsys_copy_mutation_path
         test    eax, eax
         jnz     .out
         lea     rcx, [fsys_path_buf]
@@ -839,7 +1242,10 @@ fsys_h_mutate:
         cmp     dword [fs_ext_inodes],0
         je      .target_access
         cmp     ebx,3
+        je      .rename_volume
+        cmp     ebx,MUTATE_MOVE_REPLACE
         jne     .readonly
+.rename_volume:
         cmp     r14d,r8d
         jne     .readonly
 .target_access:
@@ -851,16 +1257,74 @@ fsys_h_mutate:
         je      .notready
         cmp     byte [fs_write_failed], 0
         jne     .io
+        cmp     ebx,MUTATE_TREE_BEGIN
+        jb      .target_ready
+        mov     eax,[fs_ntfs_active]
+        or      eax,[fs_exfat_active]
+        or      eax,[fs_xfs_version]
+        jnz     .readonly
+.target_ready:
+        mov     r13d,[fs_ntfs_active]
         mov     eax, r14d
         call    fs_select_volume
         mov     rdx, rcx
         mov     rcx, r15
+        cmp     ebx,MUTATE_TREE_BEGIN
+        jae     .tree_begin
         cmp     ebx, 3
         je      .move
+        cmp     ebx,MUTATE_MOVE_REPLACE
+        je      .move
+        cmp     ebx,MUTATE_COPY_REPLACE
+        je      .copy_replace
         call    fs_copy_path
         jmp     .out
+.tree_remove:
+        mov     r8d,r14d
+        xor     edx,edx
+        mov     r9d,TREE_REMOVE
+        jmp     .start_tree
+.tree_begin:
+        xor     r9d,r9d
+        cmp     ebx,MUTATE_TREE_MOVE
+        jne     .start_tree
+        cmp     r8d,r14d
+        je      .invalid
+        mov     r9d,TREE_MOVE
+.start_tree:
+        call    fs_job_begin
+        jmp     .tree_result
+.tree_resume:
+        mov     rcx,[app_task_running]
+        cmp     byte [rcx+task_tree_live],0
+        je      .invalid
+        cmp     ebx,MUTATE_TREE_ABORT
+        je      .tree_abort
+        call    fs_job_step
+.tree_result:
+        cmp     eax,1
+        jne     .out
+        mov     rax,[fs_job_bytes]
+        inc     rax
+        fsys_leave
+        ret
+.tree_abort:
+        call    fs_job_cancel
+        jmp     .out
+.copy_replace:
+        test    r13d,r13d
+        je      .copy_replace_fat
+        call    fs_ntfs_copy_replace
+        jmp     .out
+.copy_replace_fat:
+        call    fs_copy_replace
+        jmp     .out
+.rename_local:
+        mov     rdx,r15
+        call    fsys_rename_local
+        jmp     .out
 .symbolic_link:
-        call    fsys_copy_string
+        call    fsys_copy_mutation_literal
         test    eax,eax
         jnz     .out
         mov     rcx,r15
@@ -881,13 +1345,45 @@ fsys_h_mutate:
         cmp     byte [fs_write_failed], 0
         jne     .io
         cmp     r14d, r8d
-        jne     .cross_volume
-        call    fs_move_path
+        jne     .move_copy
+        cmp     ebx,MUTATE_MOVE_REPLACE
+        jne     .rename_same
+        cmp     dword [fs_ntfs_active],0
+        je      .rename_same
+        call    fs_ntfs_rename_replace
         jmp     .out
-.cross_volume:
+.rename_same:
+        mov     [rsp+32],rdx
+        call    fs_move_path
+        cmp     ebx,MUTATE_MOVE_REPLACE
+        jne     .out
+        cmp     eax,FS_EEXIST
+        jne     .out
+        cmp     dword [fs_ext_inodes],0
+        jne     .out
+        mov     rcx,r15
+        mov     rdx,[rsp+32]
+        mov     r8d,r14d
+.move_copy:
+        xor     r9d,r9d
+        cmp     ebx,MUTATE_MOVE_REPLACE
+        jne     .move_dispatch
+        mov     r9d,FS_MOVE_REPLACE_FAT
+        mov     eax,FS_MOVE_REPLACE_NTFS
+        test    r13d,r13d
+        cmovnz  r9d,eax
+.move_dispatch:
         call    fs_move_between_volumes
         jmp     .out
 .begin:
+        ; Detached cluster chains are FAT32-specific. Reject other writable
+        ; formats before the first append, not just when preparing the entry.
+        cmp     dword [fs_ntfs_active],0
+        jne     .readonly
+        cmp     dword [fs_xfs_version],0
+        jne     .readonly
+        cmp     dword [fs_exfat_active],0
+        jne     .readonly
         cmp     byte [rbp + FS_STREAM_PATH], 0
         jne     .busy
         cmp     byte [rcx], 0
@@ -906,6 +1402,60 @@ fsys_h_mutate:
         jnz     .save_path
         xor     eax, eax
         jmp     .out
+.copy_commit:
+        cmp     byte [rbp + FS_STREAM_PATH], 0
+        je      .invalid
+        cmp     dword [rbp + FS_STREAM_CREATE_ONLY], 1
+        jne     .invalid
+        mov     rcx,[r12 + CPU_FRAME_RSI]
+        call    fsys_copy_mutation_path
+        test    eax,eax
+        jnz     .out
+        lea     rcx,[fsys_path_buf]
+        lea     rdx,[fsys_stat_buf]
+        call    fs_stat
+        test    eax,eax
+        jnz     .out
+        mov     rax,[fsys_stat_buf]
+        cmp     rax,[rbp + fs_staged_size]
+        jne     .invalid
+        test    byte [fsys_stat_buf+8],FS_ATTR_DIRECTORY
+        jnz     .invalid
+        mov     eax,[fsys_stat_buf + FILE_STAT_MODIFIED]
+        shl     rax,8
+        mov     al,[fsys_stat_buf+8]
+        cmp     rax,[r12 + CPU_FRAME_RDX]
+        jne     .invalid
+        ; Match fs_copy_path. Only a FAT source has a reusable short entry.
+        mov     eax,[fs_iso_blocks]
+        or      eax,[fs_ext_inodes]
+        or      eax,[fs_ntfs_active]
+        or      eax,[fs_exfat_active]
+        or      eax,[fs_xfs_version]
+        jnz     .plain_commit
+        cmp     ebx,MUTATE_COMMIT_MOVE
+        jne     .save_copy_metadata
+        mov     r15d,[fs_active_volume]
+        cmp     r15b,[rbp+FS_STREAM_VOLUME]
+        je      .invalid
+        mov     rax,[r12+CPU_FRAME_R10]
+        cmp     rax,FS_MAX_FDS
+        jae     .invalid
+        shl     eax,6
+        lea     r14,[fs_fd_table+rax]
+        call    fs_stream_move_check
+        test    eax,eax
+        jnz     .out
+.save_copy_metadata:
+        lea     rsi,[fs_ent_buf]
+        lea     rdi,[fs_mutation_path]
+        mov     ecx,FS_ENTRY_SIZE / 8
+        rep     movsq
+        jmp     .stream
+.plain_commit:
+        cmp     ebx,MUTATE_COMMIT_MOVE
+        je      .readonly
+        mov     ebx,8
 .stream:
         cmp     byte [rbp + FS_STREAM_PATH], 0
         je      .invalid
@@ -923,6 +1473,8 @@ fsys_h_mutate:
         je      .notready
         cmp     byte [fs_write_failed], 0
         jne     .io
+        cmp     ebx,MUTATE_COMMIT_COPY
+        jae     .commit
         cmp     ebx, 8
         je      .commit
 .append:
@@ -956,11 +1508,19 @@ fsys_h_mutate:
         call    fs_prepare_file
         test    eax, eax
         jnz     .out
+        cmp     ebx,MUTATE_COMMIT_COPY
+        jb      .publish_stream
+        lea     rcx,[fs_mutation_path]
+        call    fs_copy_entry_metadata
+.publish_stream:
         mov     rcx, rbp
         call    fs_publish_write
         test    eax, eax
         jnz     .discard
         mov     byte [rbp + FS_STREAM_PATH], 0
+        cmp     ebx,MUTATE_COMMIT_MOVE
+        jne     .out
+        call    fs_stream_move_finish
         jmp     .out
 .discard:
         mov     ebx, eax
@@ -995,6 +1555,8 @@ fsys_h_mutate:
 ; The legacy query discovers optical media and returns assigned slots.
 ; The opt-in snapshot is side-effect free and distinguishes vacant SD/USB slots.
 fsys_h_volumes:
+        cmp     qword [rcx + CPU_FRAME_RDI], VOLUMES_PATH
+        je      .path
         cmp     qword [rcx + CPU_FRAME_RDI], VOLUMES_SNAPSHOT
         je      .snapshot
         cmp     qword [rcx + CPU_FRAME_RDI], VOLUMES_MEDIUM
@@ -1003,6 +1565,20 @@ fsys_h_volumes:
         call    fs_optical_discover
         add     rsp,40
         mov     eax, [fs_volume_count]
+        ret
+.path:
+        fsys_enter
+        mov     rcx,[rcx+CPU_FRAME_RSI]
+        call    fsys_copy_path
+        test    eax,eax
+        jnz     .path_result
+        lea     rcx,[fsys_path_buf]
+        call    fs_path_volume
+        test    eax,eax
+        cmovz   eax,edx
+.path_result:
+        cdqe
+        fsys_leave
         ret
 .medium:
         mov     rcx, [rcx + CPU_FRAME_RSI]

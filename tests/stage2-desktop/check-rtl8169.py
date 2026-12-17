@@ -63,8 +63,30 @@ rtl8169_phy_write:
         ])
     edits.append((driver, init, '        cmp     byte [rtl8169_test_phy],1\n'
                   '        jne     .fail\n' + init))
+    def verify_queue(peer, art):
+        _, frames = NETWORK['packet_link'](peer)
+        header = b'\xff' * 6 + NETWORK['GUEST_MAC'] + b'\x88\xb5'
+        packets = [frame for frame in frames(2) if frame.startswith(header)]
+        if packets != [header + bytes([i]) * 1500 for i in range(1, 35)]:
+            raise ValueError(f'Unexpected RTL8169 burst: {[frame[14:15] for frame in packets]}')
+        NETWORK['check_link'](peer, art, False, False, False, nic='rtl8139')
+        print('PASS: RTL8169 32-slot C+ DMA, queue full, partial completion and wrap')
+
+    if signature == 0:
+        model = (HERE / 'rtl8169-tx-model.inc').read_text()
+        edits.extend([
+            (driver, 'rtl_desc_send:', model + '\nrtl_desc_send:'),
+            (driver, '.ready:\n        mov     eax, 1', '.ready:\n        call    rtl_desc_test'),
+            (driver, '        test    byte [net_tx_ring + rax + 3], 0x80', '''
+        bt      [rtl_desc_test_held], r8d
+        jc      .owned
+        test    byte [net_tx_ring + rax + 3], 0x80'''),
+            ('drivers/net/ethernet-data.inc', 'rtl_desc_pending: dd 0',
+             'rtl_desc_pending: dd 0\nrtl_desc_test_held dd 0'),
+        ])
     fixture = HARDWARE['fixture_kernel'](work, bin_dir, edits)
-    NETWORK['check'](work / 'guest', fixture, nic='rtl8139')
+    NETWORK['check'](work / 'guest', fixture, nic='rtl8139',
+                     peer_check=verify_queue if signature == 0 else None)
     print(f'PASS: PCI RTL8169 signature {signature:#010x}, PHY and C+ DMA')
 
 

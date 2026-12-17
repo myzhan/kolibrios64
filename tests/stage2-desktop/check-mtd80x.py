@@ -17,8 +17,14 @@ def check(bin_dir, model_id):
         work = Path(directory)
         disk = net['probe_disk'](work, 'NET_CARD_MTD80X')
         driver = 'drivers/net/mtd80x.inc'
-        model = (HERE / 'nic-model-peer.inc').read_text() + (HERE / 'mtd80x-model.inc').read_text()
+        model = '\n'.join((HERE / name).read_text() for name in (
+            'nic-model-peer.inc', 'nic-linked-burst.inc', 'mtd80x-model.inc'))
         images = hardware['fixture_kernel'](work / 'fixture', bin_dir, [
+            # Keep MTD800 in polling mode. Model MSI delivery on 803/891.
+            ('drivers/net/pci-irq.inc','        call    pci_msi_enable',
+             '        xor     eax,eax' if model_id == '0x0800' else
+             '        mov     [pci_msi_function],ebx\n        mov     eax,1'),
+            ('drivers/net/pci-irq.inc','        call    pci_intx_prepare','        xor     eax,eax'),
             ('drivers/net/ethernet.inc', 'cmp     eax,MTD800_PCI_ID', 'cmp     eax,0x00051b36'),
             ('drivers/net/ethernet.inc', '''mov     r14d,NET_CARD_MTD80X
         mov     r15d,0x401
@@ -76,7 +82,8 @@ mtd_model_mdc_bits:   dd 0
 mtd_model_header:     dd 0
 mtd_model_link_until: dq 0
 mtd_model_seeded:     db 0
-mtd_model_error:      db 0'''),
+mtd_model_error:      db 0
+mtd_model_phase:      db 0'''),
             ('desktop/desktop.inc', '        call    net_pump',
              '        call    net_pump\n        call    mtd_model_tick'),
         ])

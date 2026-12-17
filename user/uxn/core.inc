@@ -744,7 +744,7 @@ uxn_LBB1_10:
         mov dl, byte[rbx + rcx]
         test dl, dl
         je uxn_LBB1_12
-        cmp ecx, 127
+        cmp ecx, 4095
         jae uxn_LBB1_12
         inc rcx
         cmp dl, 47
@@ -2026,7 +2026,7 @@ output:
         push r13
         push r12
         push rbx
-        sub rsp, 280
+        sub rsp, 4248
         mov r15d, esi
         mov eax, edi
         lea r11, [dev]
@@ -2115,7 +2115,7 @@ uxn_LBB13_17:
         jne uxn_LBB13_19
         mov dword[exit_state], r15d
 uxn_LBB13_103:
-        add rsp, 280
+        add rsp, 4248
         pop rbx
         pop r12
         pop r13
@@ -2139,7 +2139,7 @@ uxn_LBB13_19:
         setne cl
         test al, cl
         jne uxn_LBB13_103
-        add rsp, 280
+        add rsp, 4248
         pop rbx
         pop r12
         pop r13
@@ -2152,7 +2152,7 @@ uxn_LBB13_104:
         movzx esi, byte[r13 + rax]
         mov edx, r12d
         mov rdi, r14
-        add rsp, 280
+        add rsp, 4248
         pop rbx
         pop r12
         pop r13
@@ -2167,7 +2167,7 @@ uxn_LBB13_22:
         cmp ecx, 35
         jne uxn_LBB13_24
 uxn_LBB13_105:
-        add rsp, 280
+        add rsp, 4248
         pop rbx
         pop r12
         pop r13
@@ -2632,12 +2632,12 @@ uxn_LBB13_78:
 uxn_LBB13_69:
         xor edi, edi
 uxn_LBB13_70:
-        cmp rdx, 127
+        cmp rdx, 4095
         ja uxn_LBB13_102
         cmp rcx, 65535
         ja uxn_LBB13_102
         mov sil, byte[r15 + rcx]
-        mov byte[rbp + rdx - 320], sil
+        mov byte[rbp + rdx - 4288], sil
         test sil, sil
         je uxn_LBB13_83
         inc rdx
@@ -2651,7 +2651,7 @@ uxn_LBB13_81:
         mov r8b, byte[rdx + rdi]
         test r8b, r8b
         je uxn_LBB13_78
-        mov byte[rbp + rdx - 320], r8b
+        mov byte[rbp + rdx - 4288], r8b
         inc edx
         jmp uxn_LBB13_81
 uxn_LBB13_83:
@@ -2660,7 +2660,7 @@ uxn_LBB13_83:
         xor r13d, r13d
         push 8
         pop rdi
-        lea rsi, [rbp - 320]
+        lea rsi, [rbp - 4288]
         lea rdx, [rbp - 184]
         xor ecx, ecx
         xor r8d, r8d
@@ -2714,7 +2714,7 @@ uxn_LBB13_91:
         pop rdi
         push 2
         pop rsi
-        lea rdx, [rbp - 320]
+        lea rdx, [rbp - 4288]
         xor ecx, ecx
         xor r8d, r8d
         call native_call
@@ -2734,7 +2734,7 @@ uxn_LBB13_94:
         mov ebx, r12d
         push 11
         pop rdi
-        lea rdx, [rbp - 320]
+        lea rdx, [rbp - 4288]
         mov rcx, r15
         mov r8, rbx
         call native_call
@@ -2745,7 +2745,7 @@ uxn_LBB13_94:
 uxn_LBB13_95:
         push 4
         pop rdi
-        lea rsi, [rbp - 320]
+        lea rsi, [rbp - 4288]
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
@@ -2877,7 +2877,7 @@ cycles_remaining:
         rb 4
         align 16
 base:
-        rb 128
+        rb 4096
         align 16
 dev:
         rb 256

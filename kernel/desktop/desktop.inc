@@ -226,15 +226,27 @@ if defined K64_RUNTIME
         mov     rax, [input_mouse_edge_write]
         mov     [app_window_edge_read], rax
         call    video_gpu_init
+        cmp     byte [xhci_online],0
+        je      .usb_secondary
         call    xhci_hid_start
         mov     byte [xhci_ports_live],1
+.usb_secondary:
+        cmp     byte [xhci2.xhci_online],0
+        je      .usb_started
+        call    xhci2.xhci_hid_start
+        mov     byte [xhci2.xhci_ports_live],1
+.usb_started:
         call    desktop_background_restore
         call    pcm_volume_restore
         call    desktop_hotkey_restore
         call    desktop_angles_restore
         call    desktop_keyboard_restore
+        call    desktop_taskbar_ini_restore
         call    desktop_taskbar_restore
         call    desktop_dock_restore
+        call    desktop_icons_restore
+        call    desktop_fixed_restore
+        call    desktop_setup_restore
         call    desktop_saver_configure
         call    desktop_start_timer
         call    desktop_start_autorun
@@ -254,10 +266,13 @@ if defined K64_RUNTIME
         call    desktop_read_tsc
         sub     rax,[desktop_idle_start]
         add     [desktop_idle_tsc],rax
+        call    app_idle_sample
+        call    i2chid_poll
         call    serial_mouse_poll
         call    serial_uart_pump
         call    fs_usb_poll
         call    xhci_poll
+        call    xhci2.xhci_poll
         call    net_usb_refresh
         call    fs_sdhci_poll
         call    fs_ahci_poll
@@ -281,6 +296,7 @@ if defined K64_RUNTIME
         call    hda_jack_tick
         call    pcm_pending              ; drain accepted PCM after its owner exits
         call    app_tasks_pump
+        call    video_follow_pump
         call    desktop_cpu_meter_update
         call    desktop_classic_clock
         call    app_window_flush

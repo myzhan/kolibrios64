@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 import time
 
+from fixture_manifest import fixture_manifest
+
 
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -29,7 +31,7 @@ def check(work, bin_dir):
     prior = work / 'console.log'
     prior.write_bytes(b'Prior session\n')
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest.update({'/PROGRAMS/COLORPROBE.BIN': probe, '/CONSOLE.LOG': prior})
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest, writable_paths=('/CONSOLE.LOG',))[0])
@@ -63,6 +65,10 @@ def check(work, bin_dir):
         select_mode('Both', (kernel,), messages)
         ui.click(32, 754)
         ui.click(100, 699)
+        for key in 'loggroups':
+            ui.key(key)
+        ui.key('ret')
+        ui.key('meta_l-r')
         for key in 'colorprobe':
             ui.key(key)
         ui.key('ret')
@@ -87,14 +93,18 @@ def check(work, bin_dir):
             raise ValueError('Console Board did not append both message fragments')
         assert content.startswith(b'Prior session\n') and content.count(BOOT.encode()) == 1
         assert content.count(b'W: split ') == 1
+        lines = content.splitlines()
+        expected = [b'1 flow', b'2 flow', b'3 flow', b'3 calc', b'2 send', b'3 send', b'2 blah', b'3 blah']
+        assert [line for line in lines if line[2:] in (b'flow', b'calc', b'send', b'blah')] == expected, lines[-18:]
+        assert b'FDO OK 123456789ABCDEF0 -9223372036854775808 18446744073709551615 %' in lines
         ui.key('esc')
         ui.key('esc')
         ui.click(990, 161)
         ui.click(990, 161)
         wait('system-panel', lambda f: pixels(f, 424, 229, 'KolibriOS System Panel', '121212', 'dce0e7'))
         ui.key('pgdn')
-        wait('monitoring', lambda f: pixels(f, 202, 306, 'Monitoring', '121212', 'f0f0f0'))
-        ui.click(655, 346)
+        wait('monitoring', lambda f: pixels(f, 172, 306, 'Monitoring', '121212', 'f0f0f0'))
+        ui.click(714, 346)
         select_mode('Both', (kernel, *messages), ())
     print('PASS: Console Board shortcut, System Panel, mode filters, colors, CEdit and appending to FAT32')
 

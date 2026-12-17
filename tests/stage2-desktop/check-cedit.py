@@ -12,6 +12,7 @@ FONT = (h['ROOT']/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
 KEYS = {'/':'slash','.':'dot',' ':'spc','!':'shift-1'}
 
 
+LONG_DOC = 'longdocumentname' + 'я' * 120 + '.txt'
 BOM_SOURCE = b'\xef\xbb\xbf'+'First line\r\nПример\r\n'.encode()
 
 
@@ -21,8 +22,10 @@ def prepare(disk):
     with tempfile.TemporaryDirectory() as tmp:
         doc=Path(tmp)/'bom.txt'
         doc.write_bytes(BOM_SOURCE)
-        image,_=builder['build_image'](manifest={**manifest,'/BOM.TXT':str(doc)},
-                                       writable_paths=('/SETTINGS/SYSTEM.INI','/BOM.TXT'))
+        oem=Path(tmp)/'oem.txt'
+        oem.write_bytes('Текст\r\n'.encode('cp866'))
+        image,_=builder['build_image'](manifest={**manifest,'/BOM.TXT':str(doc),'/OEM.TXT':str(oem),'/'+LONG_DOC:str(doc)},
+                                       writable_paths=('/SETTINGS/SYSTEM.INI','/BOM.TXT','/OEM.TXT','/'+LONG_DOC))
         disk.write_bytes(image)
 
 
@@ -63,6 +66,18 @@ def check(art,disk):
     samples=[(1,2),(6,8),(12,10),(16,14)]
     d.wait('original Open toolbar art',lambda f:all(h['pixels'](f,[(150+37+4+x,88+30+y)])[0]==
         tuple(sheet[(18*18+18*y+x)*3:(18*18+18*y+x)*3+3][::-1]) for x,y in samples))
+    # The stock manual exceeds the old 80 KiB per-tab undo history.
+    assert len(raw) > 80*1024
+    d.key('ctrl-a')
+    d.key('ctrl-x')
+    d.key('ctrl-end')
+    status(1,1)
+    d.key('ctrl-v')
+    d.key('ctrl-end')
+    status(len(lines))
+    d.key('ctrl-z')
+    status(1,1)
+    d.key('ctrl-z')
     d.key('ctrl-end')
     status(len(lines))
     d.key('ctrl-g')
@@ -135,6 +150,47 @@ def check(art,disk):
     typed('!')
     d.key('ctrl-s')
     assert Fat32(disk.read_bytes()).read('/BOM.TXT')==BOM_SOURCE.replace(b'line',b'line!')
+    # Use different processes so only the system clipboard carries the codec.
+    d.key('ctrl-a')
+    d.key('ctrl-c')
+    d.click(32,754)
+    d.click(100,699)
+    typed('cedit /oem.txt')
+    d.key('ret')
+    tab('oem.txt')
+    d.key('ctrl-a')
+    d.key('ctrl-v')
+    d.key('ctrl-s')
+    oem='First line!\r\nПример\r\n'
+    assert Fat32(disk.read_bytes()).read('/OEM.TXT')==oem.encode('cp866')
+    d.key('ctrl-a')
+    d.key('ctrl-c')
+    d.key('ctrl-n')
+    tab('Untitled',1)
+    d.key('ctrl-v')
+    d.key('ctrl-s')
+    prompt('Save as')
+    typed('/utf.txt')
+    d.key('ret')
+    tab('utf.txt',1)
+    assert Fat32(disk.read_bytes()).read('/UTF.TXT')==oem.replace('\r\n','\n').encode('utf-8')
+    d.key('ctrl-o')
+    d.wait('Open file picker',lambda f:any(h['runtime']['caption_at'](f,'Open file',x,y)
+           for x,y in ((200,204),(328,324),(328,320))))
+    volume=Fat32(disk.read_bytes(),long_names=True)
+    index=next(i for i,entry in enumerate(volume.root()) if entry.name==LONG_DOC)
+    for _ in range(index//11):
+        d.key('right')
+    for _ in range(index%11):
+        d.key('down')
+    d.key('ret')
+    tab('longdocumentname',2)
+    d.key('ctrl-home')
+    d.key('end')
+    typed('!')
+    d.key('ctrl-s')
+    assert Fat32(disk.read_bytes(),long_names=True).read('/'+LONG_DOC)==BOM_SOURCE.replace(b'line',b'line!')
+    print('PASS: CP866 and UTF-8 clipboard transfers between native editors')
     print('PASS: DocPack menu and full stock syscall manual, source toolbar and glyphs, navigation, search and replace, multiple tabs, clipboard, undo/redo and exact FAT32 edits')
 
 

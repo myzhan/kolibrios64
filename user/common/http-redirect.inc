@@ -12,7 +12,11 @@ follow_redirect:
         lea     rdi, [url]
         mov     ecx, URL_MAX
         call    copy_bounded_text
+if defined HTTP_POST_FORMS
+        call    form_redirect
+else
         call    parse_url
+end if
         jc      download_http_error
         call    http_url_changed
         jmp     start_http_request
@@ -24,19 +28,26 @@ resolve_http_against:
         mov     r8, rsi
         lea     rdi, [next_url]
         mov     ecx, URL_MAX
-        mov     eax, [rsi]
-        or      eax, 0x20202020
-        cmp     eax, 'http'
-        jne     .relative
-        cmp     word [rsi+4], ':/'
-        jne     .relative
-        cmp     byte [rsi+6], '/'
-        je      .append
-.relative:
+        push    rdx
+        call    link_http_scheme
+        pop     rdx
+        test    eax,eax
+        jnz     .append
         cmp     word [rsi], '//'
         jne     .base
         mov     eax, 'http'
         stosd
+        mov     eax,[rdx]
+        or      eax,0x20202020
+        cmp     eax,'http'
+        jne     .colon
+        mov     al,[rdx+4]
+        or      al,32
+        cmp     al,'s'
+        jne     .colon
+        stosb
+        dec     ecx
+.colon:
         mov     al, ':'
         stosb
         sub     ecx, 5
@@ -60,6 +71,9 @@ resolve_http_against:
 .origin:
         mov     rsi, rdx
         lea     r10, [rsi+7]
+        cmp     byte [rsi+4],':'
+        je      .host
+        inc     r10
 .host:
         mov     al, [r10]
         test    al, al
@@ -130,6 +144,9 @@ resolve_http_against:
         ; Remove literal . and .. path segments, without decoding escaped
         ; slashes or rewriting the query. Preserve empty ordinary segments.
         lea     rsi, [next_url+7]
+        cmp     byte [next_url+4],':'
+        je      .path
+        inc     rsi
 .path:
         mov     al, [rsi]
         test    al, al
@@ -208,113 +225,3 @@ resolve_http_against:
 .bad:
         stc
         ret
-
-; Accept a single safe ASCII leaf name from Content-Disposition. Keep quoted
-; parameters intact while scanning; an invalid filename leaves the URL default.
-read_attachment_name:
-.next:
-        lodsb
-        test    al, al
-        jz      .out
-        cmp     al, '"'
-        je      .skip_quoted
-        cmp     al, ';'
-        jne     .next
-.space:
-        lodsb
-        cmp     al, ' '
-        je      .space
-        cmp     al, 9
-        je      .space
-        dec     rsi
-        mov     r8, rsi
-        lea     rdi, [filename_param]
-        mov     edx, 8
-        call    field_equals
-        jne     .resume
-.ws:
-        lodsb
-        cmp     al, ' '
-        je      .ws
-        cmp     al, 9
-        je      .ws
-        cmp     al, '='
-        jne     .resume
-.value:
-        lodsb
-        cmp     al, ' '
-        je      .value
-        cmp     al, 9
-        je      .value
-        xor     r8d, r8d
-        cmp     al, '"'
-        sete    r8b
-        test    r8d, r8d
-        jnz     .leaf
-        dec     rsi
-.leaf:
-        lea     rdi, [content_name]
-        xor     ecx, ecx
-.char:
-        lodsb
-        test    al, al
-        jz      .terminator
-        cmp     al, '"'
-        je      .quote_end
-        test    r8d, r8d
-        jnz     .safe
-        cmp     al, ';'
-        je      .finish
-        cmp     al, ' '
-        jbe     .finish
-.safe:
-        cmp     al, ' '
-        jb      .invalid
-        cmp     al, 127
-        jae     .invalid
-        push    rdi
-        push    rcx
-        lea     rdi, [unsafe_filename]
-        mov     ecx, unsafe_filename.end-unsafe_filename
-        repne scasb
-        pop     rcx
-        pop     rdi
-        je      .invalid
-        cmp     ecx, 126
-        jae     .invalid
-        stosb
-        inc     ecx
-        jmp     .char
-.terminator:
-        test    r8d, r8d
-        jnz     .invalid
-        jmp     .finish
-.quote_end:
-        test    r8d, r8d
-        jz      .invalid
-.finish:
-        test    ecx, ecx
-        jz      .invalid
-        cmp     byte [rdi-1], '.'
-        je      .invalid
-        cmp     byte [rdi-1], ' '
-        je      .invalid
-        mov     byte [rdi], 0
-.out:
-        ret
-.invalid:
-        mov     byte [content_name], 0
-        ret
-.resume:
-        mov     rsi, r8
-        jmp     .next
-.skip_quoted:
-        lodsb
-        test    al, al
-        jz      .out
-        cmp     al, '"'
-        jne     .skip_quoted
-        jmp     .next
-filename_param db 'filename'
-unsafe_filename db '/:',92,'*?"<>|'
-.end:

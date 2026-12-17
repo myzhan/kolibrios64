@@ -50,8 +50,7 @@ def check(work, bin_dir):
     output = work / 'playback.wav'
     with VOLUME['machine'](work / 'guest', bin_dir, disk, output) as ui:
         def files_open(name):
-            ui.click(34, 28)
-            ui.click(34, 28)
+            ui.launch_files()
             ui.wait('Files root', lambda frame: any(
                 text(frame, '/', x, y, 'ade8f4', '182532')
                 for x, y in ((204, 232), (332, 352), (332, 348))))

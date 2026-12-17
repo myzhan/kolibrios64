@@ -50,7 +50,8 @@ K64BOOTINFO_FLAG_FRAMEBUFFER = 0x02 ; GOP framebuffer captured before ExitBootSe
 K64BOOTINFO_FLAG_RSDP        = 0x04 ; ACPI configuration table pointer is present
 K64BOOTINFO_FLAG_INITRAMFS   = 0x08 ; FAT32 disk image copied by firmware
 K64BOOTINFO_FLAG_EFI_RESET   = 0x10 ; physical-mode UEFI ResetSystem entry
-K64BOOTINFO_FLAG_KNOWN       = 0x1F
+K64BOOTINFO_FLAG_ABIT_BOARD  = 0x20 ; SMBIOS confirmed an Abit baseboard
+K64BOOTINFO_FLAG_KNOWN       = 0x3F
 K64_BOOT_RAMDISK_MAX         = 0x4000000
 
 ; Size of the UEFI EFI_MEMORY_DESCRIPTOR that memmap_addr points to:

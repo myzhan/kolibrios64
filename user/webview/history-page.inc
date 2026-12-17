@@ -28,7 +28,7 @@ render_history_page:
         cmp     r12d,[rbx+tab_at]
         jae     .done
         mov     eax,r12d
-        shl     eax,11
+        imul    eax,URL_MAX+1
         lea     r14,[rbx+rax+hist_url]
         mov     rsi,r14
         call    is_history_url
@@ -101,7 +101,7 @@ escape_history_html:
 read_history_link:
         lea     rdx,[history_link_slots]
         movzx   eax,byte [rdx+rax]
-        shl     eax,11
+        imul    eax,URL_MAX+1
         mov     rsi,[active_tab]
         lea     rsi,[rsi+rax+hist_url]
         lea     rdi,[reference]
@@ -119,6 +119,6 @@ history_link_open db '<a href="'
 history_link_close db '</a><br>'
 .end:
 
-if (HISTORY_MAX-1)*(12*URL_MAX+history_link_open.end-history_link_open+2+history_link_close.end-history_link_close)+history_header.end-history_header > RAW_MAX
+if (HISTORY_MAX-1)*(12*URL_MAX+history_link_open.end-history_link_open+2+history_link_close.end-history_link_close)+history_header.end-history_header > RAW_STORAGE
         err 'WebView history exceeds the document buffer'
 end if

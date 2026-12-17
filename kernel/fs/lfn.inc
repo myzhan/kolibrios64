@@ -313,37 +313,8 @@ fs_lfn_export:
         shl     ecx, 10
         lea     eax, [rcx + rdx + 0x10000]
 .encode:
-        xor     ecx, ecx                ; continuation count
-        mov     edx, 0x80
-.width:
-        cmp     eax, edx
-        jb      .prefix
-        inc     ecx
-        shl     edx, 5
-        cmp     ecx, 1
-        jne     .width
-        mov     edx, 0x800             ; two-byte scalar limit
-        jmp     .width
-.prefix:
-        lea     r8, [rdi + rcx + 1]
-        cmp     r8, r13
-        ja      .invalid
-        test    ecx, ecx
-        jz      .lead
-        mov     r9d, ecx
-.continuation:
-        mov     edx, eax
-        and     dl, 0x3f
-        or      dl, 0x80
-        mov     [rdi + rcx], dl
-        shr     eax, 6
-        dec     ecx
-        jnz     .continuation
-        lea     rdx, [.prefixes]
-        or      al, [rdx + r9]
-.lead:
-        mov     [rdi], al
-        mov     rdi, r8
+        call    fs_utf8_emit
+        jc      .invalid
         jmp     .next
 .padding:
         cmp     r12d, FS_LFN_SLOT_UNITS - 1
@@ -361,6 +332,46 @@ fs_lfn_export:
 .finish:
         mov     byte [rdi], 0
         fs_leave
+        ret
+
+; EAX scalar, RDI output cursor, R13 address reserved for the terminator.
+; Advance RDI on success or return carry if the scalar will not fit.
+fs_utf8_emit:
+        xor     ecx, ecx                ; continuation count
+        mov     edx, 0x80
+.width:
+        cmp     eax, edx
+        jb      .prefix
+        inc     ecx
+        shl     edx, 5
+        cmp     ecx, 1
+        jne     .width
+        mov     edx, 0x800             ; two-byte scalar limit
+        jmp     .width
+.prefix:
+        lea     r8, [rdi + rcx + 1]
+        cmp     r8, r13
+        ja      .overflow
+        test    ecx, ecx
+        jz      .lead
+        mov     r9d, ecx
+.continuation:
+        mov     edx, eax
+        and     dl, 0x3f
+        or      dl, 0x80
+        mov     [rdi + rcx], dl
+        shr     eax, 6
+        dec     ecx
+        jnz     .continuation
+        lea     rdx, [.prefixes]
+        or      al, [rdx + r9]
+.lead:
+        mov     [rdi], al
+        mov     rdi, r8
+        clc
+        ret
+.overflow:
+        stc
         ret
 .prefixes:
         db 0, 0xc0, 0xe0, 0xf0

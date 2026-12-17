@@ -415,6 +415,97 @@ fs_ext_publish_length:
         jnz     .fd
         ret
 
+; RCX path, RDX metadata, R8D field mask. EXT exposes access and modification
+; times through the native setter, matching the original filesystem API.
+fs_ext_set_info:
+        fs_enter
+        mov     r12,rdx
+        mov     r13d,r8d
+        test    r13d,not (FILE_INFO_SET_ACCESSED or FILE_INFO_SET_MODIFIED)
+        jnz     .unsupported
+        cmp     dword [fs_ext_can_overwrite],0
+        je      .denied
+        call    fs_ext_resolve
+        test    eax,eax
+        jnz     .out
+        test    dword [fs_ext_inode+32],EXT_INODE_IMMUTABLE
+        jnz     .denied
+        xor     r14d,r14d
+        cmp     dword [fs_ext_inode_size],128
+        jbe     .accessed
+        movzx   r14d,word [fs_ext_inode+128]
+.accessed:
+        test    r13d,FILE_INFO_SET_ACCESSED
+        jz      .modified
+        movzx   ecx,word [r12+FILE_INFO_ACCESSED]
+        shl     ecx,16
+        call    fs_unpack_utc_seconds
+        test    eax,eax
+        jnz     .out
+        mov     ecx,8
+        mov     r8d,140
+        call    fs_ext_store_timestamp
+        test    eax,eax
+        jnz     .out
+.modified:
+        test    r13d,FILE_INFO_SET_MODIFIED
+        jz      .commit
+        mov     ecx,[r12+FILE_INFO_MODIFIED]
+        call    fs_unpack_utc_seconds
+        test    eax,eax
+        jnz     .out
+        mov     ecx,16
+        mov     r8d,136
+        call    fs_ext_store_timestamp
+        test    eax,eax
+        jnz     .out
+.commit:
+        call    fs_ext_commit_inode_times
+        test    eax,eax
+        jnz     .out
+        call    blk_can_flush
+        test    eax,eax
+        jz      .out
+        call    blk_flush
+        test    eax,eax
+        jz      .out
+        mov     byte [fs_write_failed],1
+        mov     eax,FS_EIO
+        jmp     .out
+.unsupported:
+        mov     eax,FS_ENOTSUP
+        jmp     .out
+.denied:
+        mov     eax,FS_EPERM
+.out:
+        fs_leave
+        ret
+
+; RDX Unix seconds, ECX legacy offset, R8D extra offset, R14D extra_isize.
+; The difference from the sign-extended low word supplies the epoch bits.
+fs_ext_store_timestamp:
+        movsxd  rax,edx
+        mov     r9,rdx
+        sub     r9,rax
+        shr     r9,32
+        lea     eax,[r8-124]           ; end of the extra field minus 128
+        cmp     r14d,eax
+        jb      .legacy
+        lea     rax,[fs_ext_inode]
+        mov     [rax+r8],r9d
+        jmp     .store
+.legacy:
+        test    r9d,r9d
+        jnz     .overflow
+.store:
+        lea     rax,[fs_ext_inode]
+        mov     [rax+rcx],edx
+        xor     eax,eax
+        ret
+.overflow:
+        mov     eax,FS_EOVERFLOW
+        ret
+
 ; The inode and its checksum seed were verified before any data was written.
 fs_ext_stamp_inode:
         xor     edx,edx
@@ -463,6 +554,16 @@ fs_ext_stamp_times:
         jb      .checksum
         mov     [fs_ext_inode+140],ecx
 .checksum:
+        fs_leave
+        jmp     fs_ext_commit_inode_times
+
+; Publish the inode header and re-seal its checksum in the same sector.
+fs_ext_commit_inode_times:
+        fs_enter
+        mov     r12d,128
+        mov     eax,160
+        cmp     dword [fs_ext_inode_size],128
+        cmova   r12d,eax
         test    dword [fs_ext_ro_features],EXT_RO_METADATA_CSUM
         jz      .sector
         call    fs_ext_inode_checksum

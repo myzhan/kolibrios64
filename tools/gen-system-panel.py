@@ -65,8 +65,27 @@ NATIVE = {
     'games/xonix': 'XONIX',
     'games/kosilka': 'KOSILKA',
     'games/msquare': 'MSQUARE',
+    '/k/3d/textures1': 'TEXTURES1',
+    '/k/3d/md2view/md2view': 'MD2VIEW',
+    '/k/3d/3dsheart': '3DSHEART',
+    'setup': 'SETUP',
+    'skincfg': 'SKINCFG',
+    '/kg/marblematch3': 'MARBLE',
+    'games/numbers': 'NUMBERS',
+    'games/foxhunt': 'FOXHUNT',
 }
-COLUMNS = 7
+PANEL_TARGETS = {
+    **NATIVE,
+    '/k/utils/appearance': 'APPEAR',
+    'gmon': 'GMON',
+    'bbench': 'BBENCH',
+    'apm': 'APM',
+    'kbd': 'KBD',
+    '/k/drivers/drvinst.kex': 'DRVINST',
+    '/k/utils/amdtemp': 'AMDTEMP',
+    'network/dl': 'DL',
+}
+COLUMNS = 8
 CELL = 84
 TOP = 32
 BACKGROUND = (240, 240, 240, 255)
@@ -116,7 +135,7 @@ def build(source, out, games=False):
                 target, _, argument = target.partition('|')
                 if argument.lower().startswith('/sys/settings/'):
                     argument = argument[4:]
-            binary = NATIVE.get(target.lower())
+            binary = (NATIVE if games else PANEL_TARGETS).get(target.lower())
             if not games and target.lower().startswith(('/kolibrios/', '/k/', '/kg/')) and not binary:
                 continue
             index = int(icon)

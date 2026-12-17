@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Open the original Welcome HTML, compare stock assets and browse a local HTTP site."""
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import argparse
 import base64
 import io
 import runpy
+import socket
 import tempfile
 import threading
 import time
@@ -19,6 +21,7 @@ X, Y = 132, 80
 TOP, BOTTOM = Y+65, Y+519
 keys = {':':'shift-semicolon','/':'slash','.':'dot',' ':'spc','-':'minus'}
 FONT = (ROOT/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
+CJK_FONT = (ROOT/'user/charsets/fonts/CJK16.RAW').read_bytes()
 CP866_FONT = (ROOT/'user/charsets/fonts/cp866-8x16.raw').read_bytes()
 LOCAL_JPEG_COLOR = (182, 44, 122)
 HTTP_JPEG_COLOR = (56, 159, 209)
@@ -39,7 +42,9 @@ DOCX_FORMAT = (b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordproc
                b'<w:color w:val="336699"/></w:rPr><w:t>Word</w:t></w:r>'
                b'<w:r><w:rPr><w:b/><w:b w:val="0"/><w:i w:val="off"/>'
                b'<w:u w:val="none"/><w:strike w:val="false"/></w:rPr>'
-               b'<w:t xml:space="preserve"> Plain</w:t></w:r></w:p>'
+               b'<w:t xml:space="preserve"> Plain</w:t></w:r>'
+               b'<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>2</w:t></w:r>'
+               b'<w:r><w:rPr><w:vertAlign w:val="subscript"/></w:rPr><w:t>3</w:t></w:r></w:p>'
                b'<w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t>Right</w:t></w:r></w:p>'
                b'<w:tbl><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="2000"/>'
                b'<w:gridCol w:w="1000"/></w:tblGrid>'
@@ -49,7 +54,12 @@ DOCX_FORMAT = (b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordproc
                b'<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>'
                b'<w:p><w:r><w:t>Merged</w:t></w:r></w:p></w:tc>'
                b'<w:tc><w:p><w:r><w:t>Aligned</w:t></w:r></w:p></w:tc></w:tr>'
-               b'</w:tbl><w:p><w:r><w:t>After the Word table</w:t></w:r></w:p></w:body></w:document>')
+               b'</w:tbl><w:p><w:r><w:t>After the Word table</w:t></w:r></w:p>'
+               b'<w:tbl><w:tr><w:tc><w:tbl><w:tblGrid><w:gridCol w:w="1"/><w:gridCol w:w="2"/></w:tblGrid>'
+               b'<w:tr><w:tc><w:p><w:r><w:t>Inner</w:t></w:r></w:p></w:tc>'
+               b'<w:tc><w:p><w:r><w:t>Next</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+               b'<w:p><w:r><w:t>Back</w:t></w:r></w:p></w:tc>'
+               b'<w:tc><w:p><w:r><w:t>Outer</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>')
 DOCX_VMERGE = (b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
               b'<w:body><w:tbl><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="2000"/>'
               b'<w:gridCol w:w="1000"/></w:tblGrid>'
@@ -107,7 +117,55 @@ def color_sample(frame, color):
                for rgb in product(*(range(value-1, value+2) for value in color)))
 
 
-def prepare(disk):
+LONG_PAGE = 'page'+('я'*120)+'.htm'
+SHORTER_PAGE = 'page'+('я'*119)+'.htm'
+
+
+CONVERTED_COLOR = (198, 103, 47)
+
+
+@contextmanager
+def converter_fixture():
+    class Converter(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seed = self.path == '/gallery'
+            if seed:
+                body = (b'<title>Converted</title>'
+                        b'<img src="https://source.test/a.SVG?x=+&amp;v=7" width=200 style="height:48px">'
+                        b'<img src="https://source.test/photo.webp" width=100 height=40>')
+            elif self.headers.get('Cookie'):
+                self.send_error(400)
+                return
+            elif self.path == '/get?url=https://source.test/a.SVG%3Fx%3D%2B%26v%3D7&output=png&w=200&h=48&fit=inside':
+                out = io.BytesIO()
+                Image.new('RGB',(72,48),CONVERTED_COLOR).save(out,'PNG')
+                body = out.getvalue()
+            elif self.path == '/get?url=https://source.test/photo.webp&output=jpg&w=100':
+                body = jpeg((100,40),HTTP_JPEG_COLOR)
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            if seed:
+                self.send_header('Set-Cookie','private=gallery')
+            self.send_header('Content-Length',str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self,*args):
+            pass
+
+    with ThreadingHTTPServer(('127.0.0.1',0),Converter) as server:
+        worker = threading.Thread(target=server.serve_forever,daemon=True)
+        worker.start()
+        try:
+            yield server.server_port
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def prepare(disk, converter_port=None):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     adam_rgb = runpy.run_path(str(Path(__file__).with_name('check-kiv-png.py')))['adam_rgb']
     manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
@@ -115,9 +173,22 @@ def prepare(disk):
         width = signs.width
         pixels = list(map(bytes, signs.convert('RGB').getdata()))
     with tempfile.TemporaryDirectory() as directory:
+        if converter_port:
+            ini = next(k for k in manifest if k.upper() == '/SETTINGS/APP.INI')
+            config = Path(directory)/'webview.ini'
+            original = Path(manifest[ini]).read_text()
+            assert 'image_converter=' in original
+            config.write_text(original.replace('image_converter=',f'image_converter=http://10.0.2.2:{converter_port}/get?url=',1))
+            manifest[ini] = config
         path = Path(directory) / 'signs.png'
         path.write_bytes(adam_rgb([pixels[i:i+width] for i in range(0, len(pixels), width)]))
         manifest['/RES/SYSTEM/SIGNS.PNG'] = path
+        fonts = Path(directory)/'FONTS.HTM'
+        fonts.write_text('<title>Font sizes</title><small>АБ</small>Text'
+                         '<font size="5">W</font><span style="font-size:18px">M</span>'
+                         'End<br>H<sub>2</sub>Ox<sup>3</sup><br>'
+                         '<a href="/testjpg.htm"><sub>Go</sub></a>',encoding='utf-8')
+        manifest['/FONTS.HTM'] = fonts
         local_jpeg = Path(directory) / 'LOCAL.JPG'
         local_jpeg.write_bytes(jpeg((1024, 768), LOCAL_JPEG_COLOR, progressive=True))
         broken_jpeg = Path(directory) / 'BROKEN.JPG'
@@ -127,21 +198,57 @@ def prepare(disk):
                          b'<img src="LOCAL.JPG"></body>')
         for asset in (local_jpeg, broken_jpeg, html):
             manifest['/' + asset.name] = asset
+        local_sheet = Path(directory) / 'LAYOUT.CSS'
+        local_sheet.write_bytes(b'\xef\xbb\xbf@import "CSS/CHILD.CSS" screen;'
+                                b'@media screen and (min-width:40em){.side {text-align:right} #target {background:green}}')
+        child_sheet = Path(directory) / 'CHILD.CSS'
+        child_sheet.write_bytes(b'@import url("HIDE.CSS"); .side {text-align:left}')
+        hide_sheet = Path(directory) / 'HIDE.CSS'
+        hide_sheet.write_bytes(b'.gone {display:none}')
+        manifest['/CSS/CHILD.CSS'] = child_sheet
+        manifest['/CSS/HIDE.CSS'] = hide_sheet
+        manifest['/LAYOUT.CSS'] = local_sheet
         styles = Path(directory) / 'STYLES.HTM'
         styles.write_bytes(b'<title>Page styles</title><body text=blue bgcolor=#f1f2f3>'
                            b'<ol><li>First</li><li>Second</li></ol><hr color=green>'
-                           b'<div style="text-align:right"><span style="color:red; '
-                           b'background-color:yellow">Right</span></div>'
-                           b'<p><del>Old</del></p></body>')
+                           b'<div class="gone"><div>Invisible</div>Also invisible</div>'
+                           b'<div class="side"><span id="target" class="label other" style="color:blue">'
+                           b'Right</span></div><p><del>Old</del></p></body>'
+                           b'<link rel="stylesheet" href="LAYOUT.CSS" media="(height > 400px)">'
+                           b'<style>'
+                           b'body .side > span.label { color: red !important }'
+                           b'#target { background: yellow } span {background:green}</style>')
+        spacing = Path(directory)/'SPACE.HTM'
+        spacing.write_bytes(b'<title>Text flow</title><span style="white-space:pre-wrap">A  B\r\nC\tD</span>'
+                            b'<br><table cellspacing=0 cellpadding=0 width=160 style="table-layout:fixed"><tr><td nowrap>1234567890CUT</td><td>Safe</td></tr></table>End'
+                            b'<table cellspacing=0 cellpadding=0 width=301 style="table-layout:fixed"><tr><td colspan=2>Group<td>Third<tr><td>A<td>B<td>C</table>'
+                            b'<table cellspacing=0 cellpadding=0 width=300 style="table-layout:fixed"><tr><td rowspan=2 colspan=2>One<br>Two<br>Three<td>Side'
+                            b'<tr><td>Below<tr><td width=60>A<td width=120>B<td>C</table>Done'
+                            b'<table width=200><tr><td>Pad<td>Gap<tr><td colspan=2>Wide</table>Last'
+                            b'<table width=200 border=2 bgcolor=red style="table-layout:fixed;border-right-color:blue;border-bottom-color:#123456">'
+                            b'<td style="border-right:1px solid #abc">A<br>B<br>C<td bgcolor=lime>Middle</table>'
+                            b'<table cellspacing=0 cellpadding=0 width=180><td>ABCDEFGHI<td>XYZ</table>'
+                            b'<table cellspacing=0 cellpadding=0><td><table cellspacing=0 cellpadding=0>'
+                            b'<td>A<small>BC</small>D<td style="width:56px">Inner</table><td>Next</table>')
+        manifest['/SPACE.HTM'] = spacing
         tables = Path(directory) / 'TABLES.HTM'
-        tables.write_bytes(b'<title>Table layout</title><div align=center><table width=400>'
-                           b'<tr><td>Even left<!-- <td> -->'
+        tables.write_bytes(b'<title>Table layout</title><div align=center><table cellspacing=0 cellpadding=0 width=400>'
+                           b'<tr><td colspan=2>Even left<!-- <td> -->'
                            b'<script>"<td width=1>"</script><td>Even right</tr>'
                            b'<tr><td width=25%>Quarter<td width=100>Fixed<td>Remaining'
-                           b'<tr><th><span style="font-weight:normal">Header</span><td>Row end'
-                           b'<tr><td>Lead<table><tr><td>Nested left<td>Nested right</tr></table>'
+                           b'<tr><th colspan=2><span style="font-weight:normal">Header</span><td>Row end'
+                           b'<tr><td colspan=2>Lead<table cellspacing=0 cellpadding=0 width=100% style="table-layout:fixed"><tr><td>Nested left<td>Nested right</tr></table>'
                            b'<span style="color:red">Tail<td>Outer second</tr>'
-                           b'</table></div>After table')
+                           b'</table></div>After table'
+                           b'<table width=200 cellspacing=0 cellpadding=0 style="table-layout:fixed">'
+                           b'<thead hidden><tr><td>Skip</td></tr></thead>'
+                           b'<tbody class=band valign=bottom bgcolor=lime><tr height=42><td>Left<td>Right</tbody>'
+                           b'</table>Restored<style>tbody.band > tr > td{padding-inline:4px;padding-block:2px;color:blue}</style>'
+                           b'<blockquote style="margin-block:0;line-height:31px">Quote<br>Again</blockquote>'
+                           b'<dl style="margin:0"><dt>Term<dd>Meaning</dl>End'
+                           b'<div style="box-sizing:border-box;width:120px;margin:0 auto 12px;'
+                           b'padding:4px;border:2px solid red;background:lime">Box</div>'
+                           b'<div style="margin-top:8px">After box</div>')
         plain = Path(directory) / 'TESTTEXT.TXT'
         plain.write_bytes(b'<b>Raw</b>\n&amp; text\n')
         manifest['/STYLES.HTM'] = styles
@@ -159,9 +266,59 @@ def prepare(disk):
                            + base64.b64encode(gif(INLINE_GIF_COLOR)) + b'">'
                            b'<img src="data:IMAGE/PNG;BASE64,'
                            + base64.b64encode(png.getvalue()).rstrip(b'=') + b'">')
+        sized = Path(directory) / 'SIZED.HTM'
+        sized.write_bytes(b'<title>Image sizing</title>'
+                          b'<img src="data:image/png;base64,bad" srcset=" LOCAL.GIF 1x, wrong.gif 2x" width=48>'
+                          b'<img data-lazy-src="LOCAL.GIF.webp?size=2" height=24 src="wrong">'
+                          b'<img data-original="LOCAL.GIF" width=20 height=12 style="width:50%;height:48px">'
+                          b'<img class="thumb" data-srcset="LOCAL.GIF, wrong.gif" width=192 height=96>After'
+                          b'<style>img.thumb { max-width:96px }</style>')
+        manifest['/SIZED.HTM'] = sized
+        flow = Path(directory)/'FLOW.HTM'
+        flow.write_bytes(b'<title>Image flow</title>Left<img alt="" width=32 height=20>Right'
+                         b'<img src="LOCAL.GIF" style="display:block;width:96px;height:48px">'
+                         b'<img src="LOCAL.GIF" width=32 height=16 align=top>'
+                         b'<img src="LOCAL.GIF" width=32 height=16 style="vertical-align:middle">'
+                         b'<img src="LOCAL.GIF" width=32 height=16 style="vertical-align:bottom">'
+                         b'<img src="LOCAL.GIF" width=612 height=80>Wrap')
+        manifest['/FLOW.HTM'] = flow
+        floats = Path(directory)/'FLOAT.HTM'
+        floats.write_bytes(b'<title>Float layout</title>A<img align=left src="LOCAL.GIF" style="margin-right:8px">'
+                           b'<img src="LOCAL.GIF" style="float:right;height:76px;width:96px">'
+                           b'B<br>C<br clear=left>D<br style="clear:both">E<br>'
+                           b'<img alt="" style="float:left;width:100%;height:24px"><hr color="#008000">'
+                           b'<div style="float:left;height:38px;padding:4px;background:lime">Left</div>'
+                           b'<table align=right width=96 cellspacing=0 cellpadding=0><tr>'
+                           b'<td height=57 bgcolor=yellow>Right</td></tr></table>'
+                           b'Wrap<br>Next<br clear=left>Lower<br clear=both>Clear')
+        manifest['/FLOAT.HTM'] = floats
+        bands = Path(directory)/'BANDS.PNG'
+        stripes = Image.new('RGB',(80,40),(211,55,42))
+        stripes.paste((35,82,190),(40,0,80,40))
+        stripes.save(bands)
+        fit = Path(directory)/'FIT.HTM'
+        fit.write_bytes(b'<title>Object fit</title>'
+                        b'<style>img{width:40px;height:40px;object-fit:cover}'
+                        b'.left{object-position:left}.right{object-position:right}'
+                        b'.inside{object-fit:contain;object-position:bottom}</style>'
+                        b'<img src="BANDS.PNG" class=left><img src="BANDS.PNG" class=right>'
+                        b'<a href="/styles.htm"><img src="BANDS.PNG" class=inside></a>End')
+        manifest['/BANDS.PNG'] = bands
+        manifest['/FIT.HTM'] = fit
+        selection = Path(directory)/'SELECT.HTM'
+        selection.write_text('<meta charset="utf-8"><title>Selection</title>'
+                             '<a href="wrong.htm">Pick</a>&nbsp;me<br>pick again<br>Привет ПРИВЕТ')
+        manifest['/SELECT.HTM'] = selection
         manifest['/LOCAL.GIF'] = local_gif
         manifest['/INLINE.HTM'] = inline
         pages = {
+            'CJK.HTM': ('<meta charset="utf-8"><title>中文</title>A中文B<a href="child.htm">页</a>').encode(),
+            'FOLD.HTM': (b'<title>Fold</title><details><summary>Options</summary>'
+                         b'<input name=q size=8></details>After'),
+            'FIELDS.HTM': (b'<title>Fields</title><form><input name=q size=8>'
+                           b'<input type=password name=p size=8>'
+                           b'<input id=opt type=checkbox><label for=opt>First</label>'
+                           b'<label>Other<input type=checkbox></label></form>'),
             'WIN.HTM': ('<!-- <meta charset=utf-8> -->'
                         '<script><meta charset=utf-8></script>'
                         '<meta http-equiv="Content-Type" '
@@ -179,9 +336,9 @@ def prepare(disk):
                           b'<iframe src="child.htm">Unpainted fallback</iframe>After'),
             'CHILD.HTM': (b'<title>Frame child</title>Child content' + b'<br>'*40
                           + b'<a id="arrival">Anchor reached</a>' + b'<br>'*28),
-            'LINKED.HTM': (b'<title>Linked image</title><a href="child.htm#arrival">'
+            'LINKED.HTM': (b'<title>Linked image</title><center>L<a href="child.htm#arrival">'
                            b'<img src="data:image/png;base64,' + base64.b64encode(png.getvalue())
-                           + b'"></a>'),
+                           + b'"></a>R</center>'),
             'PAGE.URL': b'\xef\xbb\xbf[InternetShortcut]\r\nURL=/frame.htm\r\n',
             'HISTORY.URL': b'[InternetShortcut]\r\nURL=WebView:history\r\n',
             'LOOP.URL': b'[InternetShortcut]\nURL=/loop.url\n',
@@ -205,6 +362,24 @@ def prepare(disk):
                 archive.writestr(member,body)
                 archive.writestr('word/media/ignored.bin',b'Unrelated resource')
             manifest['/'+name] = package
+        # Exceed a 2 KiB history slot without creating long host filenames.
+        base = '/' + '/'.join(str(i)+'d'*210 for i in range(10))
+        deep = base + '/nested/start page.htm'
+        assert 2048 < len(deep) < 4096
+        start = Path(directory)/'deep.htm'
+        start.write_text('<title>Deep entry</title><a href="file://'+
+                         deep.replace(' ', '%20')+'?view=/test">Open deep page</a>')
+        child = Path(directory)/'child-page.htm'
+        child.write_text('<title>Long path</title><a href="../word%201.docx">Open package</a>'
+                         '<br><img src=".././local%20image.gif?size=1#preview">')
+        for i, (name, label) in enumerate(((LONG_PAGE, 'Picked page'), (SHORTER_PAGE, 'Edited path'))):
+            page = Path(directory)/f'picker{i}.htm'
+            page.write_text(f'<title>{label}</title><p>{label}</p>')
+            manifest['/'+name] = page
+        manifest['/DEEP.HTM'] = start
+        manifest[deep] = child
+        manifest[base+'/local image.gif'] = local_gif
+        manifest[base+'/word 1.docx'] = manifest['/WORD 1.DOCX']
         disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
 
@@ -215,8 +390,30 @@ def ui(frame,x,y,value,ink='000000',bg='ffffff',rows=16):
     return all(frame[at+i*3072:at+i*3072+width] == mask[i*width:(i+1)*width] for i in range(rows))
 
 
+CLASSIC = (ROOT/'kernel/desktop/assets/classic-font.raw').read_bytes()
+
+def compact_line(frame, x, y, value):
+    for row in range(9):
+        at = 3*(1024*(y+row)+x)
+        expected = b''.join((b'\0'*3 if CLASSIC[code*9+row] & (1<<bit) else b'\xff'*3)
+                            for code in value.encode('cp866') for bit in range(6))
+        if frame[at:at+len(expected)] != expected:
+            return False
+    return True
+
+
+def tab_label(frame,index,text,count=2):
+    width = 748//5 if count==5 else min(220,(748-22)//count)
+    cells = sum(2 if 0x3000 <= ord(c) < 0xa000 else 1 for c in text)
+    left = X + index*width + (width-13-8*cells)//2
+    return unicode_line(frame,left,Y+47,text)
+
+
 def unicode_line(frame, x, y, value):
     def glyph(character, row, column):
+        if 0x3000 <= ord(character) < 0xa000:
+            offset = (ord(character)-0x3000)*32+row*2
+            return CJK_FONT[offset+column//8] & (0x80 >> (column%8))
         offset = ord(character)*16+row
         if offset < len(FONT):
             return FONT[offset] & (1 << column)
@@ -229,21 +426,21 @@ def unicode_line(frame, x, y, value):
         return CP866_FONT[index*16+row] & (0x80 >> column)
     for row in range(16):
         expected = b''.join(bytes(3) if glyph(character, row, column) else b'\xff'*3
-                            for character in value for column in range(8))
+                            for character in value for column in range(16 if 0x3000 <= ord(character) < 0xa000 else 8))
         start = 3*(1024*(y+row)+x)
         if frame[start:start+len(expected)] != expected:
             return False
     return True
 
 
-def check(art, wheel_only=False):
+def check(art, wheel_only=False, converter_port=None):
     desktop = h['Desktop'](art)
     model = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     def type_text(value):
         for c in value:
             desktop.key(keys.get(c,c))
     def title(value):
-        desktop.wait('WebView tab '+value, lambda f:ui(f,X+7,Y+47,value))
+        desktop.wait('WebView tab '+value, lambda f:tab_label(f,0,value))
     def address(value):
         desktop.key('f6')
         type_text(value)
@@ -311,19 +508,19 @@ def check(art, wheel_only=False):
     desktop.key('ret')
     desktop.wait('search match',lambda f:ui(f,X+6,BOTTOM+1,'Match found','404040','eaeaea'))
     desktop.key('ctrl-t')
-    desktop.wait('independent new tab',lambda f:ui(f,X+158+7,Y+47,'New tab'))
+    desktop.wait('independent new tab',lambda f:tab_label(f,1,'New tab'))
     desktop.key('shift-tab')
     title('Welcome notes')
     desktop.key('ctrl-tab')
-    desktop.wait('return to the second tab',lambda f:ui(f,X+165,Y+47,'New tab'))
+    desktop.wait('return to the second tab',lambda f:tab_label(f,1,'New tab'))
     desktop.key('ctrl-h')
     desktop.wait('history belongs to the second tab',
-                 lambda f:ui(f,X+165,Y+47,'History')
+                 lambda f:tab_label(f,1,'History')
                  and ui(f,X+8,TOP+27,'about:home','0000ff',rows=13)
                  and not ui(f,X+8,TOP+46,'/SYS/WELCOME.HTM','0000ff',rows=13))
     desktop.click(X+24,TOP+32)
     desktop.move(945,670)
-    desktop.wait('history reopens the internal home page',lambda f:ui(f,X+165,Y+47,'New tab'))
+    desktop.wait('history reopens the internal home page',lambda f:tab_label(f,1,'New tab'))
     desktop.key('ctrl-w')
     title('Welcome notes')
     address('/history.url')
@@ -332,9 +529,35 @@ def check(art, wheel_only=False):
                  lambda f:ui(f,X+8,TOP+27,'/SYS/WELCOME.HTM','0000ff',rows=13))
     desktop.key('ctrl-left')
     title('Welcome notes')
+    desktop.key('ac_forward')
+    title('History')
+    desktop.key('ac_back')
+    title('Welcome notes')
+    # Press and release before waiting for the next frame. Both edges
+    # must survive, but only the press may traverse the tab history.
+    old_position = tuple(desktop.cursor)
+    desktop.move(X+320,TOP+120)
+    qmp = runpy.run_path(str(Path(__file__).with_name('check-hot-angles.py')))['qmp']
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(10)
+        connection.connect(str(art/'qmp.sock'))
+        with connection.makefile('rwb') as stream:
+            stream.readline()
+            qmp(stream,'qmp_capabilities')
+            for button, page in (('extra','History'), ('side','Welcome notes')):
+                for down in (True, False):
+                    qmp(stream,'input-send-event',events=[
+                        {'type':'btn','data':{'button':button,'down':down}}])
+                title(page)
+    desktop.move(*old_position)
     desktop.key('ctrl-n')
     title('New tab')
     desktop.key('esc')
+    title('Welcome notes')
+    desktop.key('ctrl-e')
+    desktop.wait('WebView opens the shared settings in CEdit',
+                 lambda f:ui(f,158,150,'APP.INI','000000','ffffff'))
+    desktop.key('ctrl-w')
     title('Welcome notes')
     desktop.key('ctrl-j')
     desktop.wait('Download Manager opened from WebView',
@@ -342,23 +565,121 @@ def check(art, wheel_only=False):
     desktop.key('esc')
     title('Welcome notes')
 
-    address('/testjpg.htm')
+    desktop.click(X+724,Y+20)
+    desktop.click(X+590,Y+246)
+    desktop.wait('Download Manager from the main menu',
+                 lambda f:ui(f,195,258,'Ready to download ^_^','000000','eaeaea'))
+    desktop.key('esc')
+    title('Welcome notes')
+
+    address('/fonts.htm')
+    title('Font sizes')
+    desktop.wait('compact Cyrillic and nested HTML and CSS sizes',
+                 lambda f:compact_line(f,X+8,TOP+26,'АБ') and ui(f,X+20,TOP+21,'Text')
+                 and ui(f,X+80,TOP+21,'End'))
+    desktop.wait('HTML script placement and baseline restoration',
+                 lambda f:ui(f,X+8,TOP+40,'H') and compact_line(f,X+16,TOP+48,'2')
+                 and ui(f,X+22,TOP+40,'Ox') and compact_line(f,X+38,TOP+41,'3'))
+    desktop.click(X+18,TOP+74)
     title('Local JPEG')
     desktop.wait('progressive JPEG after a broken image', lambda f:color_sample(f, LOCAL_JPEG_COLOR))
     address('/inline.htm')
     title('Inline assets')
-    desktop.wait('invalid base64 displays alternate text', lambda f:ui(f,X+8,TOP+8,'Missing'))
+    desktop.wait('invalid base64 displays alternate text', lambda f:ui(f,X+8,TOP+37,'Missing'))
     desktop.wait('local GIF and embedded GIF/PNG', lambda f:all(
         color_sample(f, color) for color in (LOCAL_GIF_COLOR, INLINE_GIF_COLOR, INLINE_PNG_COLOR)))
-    address('/styles.htm')
+    address('/sized.htm')
+    title('Image sizing')
+    desktop.wait('responsive image sources and explicit dimensions',
+                 lambda f:h['pixels'](f,[(X+20,TOP+40),(X+75,TOP+40),
+                                         (X+300,TOP+28),(X+512,TOP+28)]) == (LOCAL_GIF_COLOR,)*4
+                 and ui(f,X+560,TOP+37,'After'))
+    def auxiliary(x, y, button=2):
+        desktop.move(x, y)
+        for state in (button, 0):
+            h['runtime']['monitor'](art, f'mouse_button {state}')
+            time.sleep(.15)
+
+    auxiliary(X+20,TOP+40)
+    desktop.move(945,670)
+    desktop.wait('standalone image menu',lambda f:
+                 ui(f,X+28,TOP+43,'Open image','000000','c8def7')
+                 and ui(f,X+28,TOP+65,'Save image','707070','f2f2f2')
+                 and ui(f,X+28,TOP+87,'Copy image address','000000','f2f2f2'))
+    desktop.key('up')
+    desktop.key('ret')
+    desktop.wait('copy selected srcset image',lambda f:ui(f,X+6,BOTTOM+1,'Link copied.','404040','eaeaea'))
+    desktop.key('f6')
+    desktop.key('ctrl-v')
+    desktop.wait('resolved local image URL',lambda f:ui(f,X+123,Y+14,'/LOCAL.GIF'))
+    desktop.key('esc')
+    address('/flow.htm')
+    title('Image flow')
+    desktop.wait('decorative box, block break, vertical alignment and word wrap',
+                 lambda f:ui(f,X+8,TOP+9,'Left') and ui(f,X+72,TOP+9,'Right')
+                 and ui(f,X+8,TOP+156,'Wrap')
+                 and h['pixels'](f,[(X+28,TOP+52),(X+24,TOP+84),(X+56,TOP+116),
+                                    (X+88,TOP+148),(X+400,TOP+120)])==(LOCAL_GIF_COLOR,)*5)
+    address('/float.htm')
+    title('Float layout')
+    desktop.wait('opposite image floats and selective clearance',
+                 lambda f:ui(f,X+112,TOP+8,'AB') and ui(f,X+112,TOP+27,'C')
+                 and ui(f,X+8,TOP+56,'D') and ui(f,X+8,TOP+84,'E')
+                 and h['pixels'](f,[(X+28,TOP+32),(X+680,TOP+60),(X+24,TOP+135)])
+                 == (LOCAL_GIF_COLOR,LOCAL_GIF_COLOR,(0,128,0)))
+    desktop.wait('text wraps between a block and a table and clears each side', lambda f:
+                 ui(f,X+12,TOP+150,'Left','000000','00ff00')
+                 and ui(f,X+632,TOP+165,'Right','000000','ffff00')
+                 and ui(f,X+48,TOP+146,'Wrap') and ui(f,X+48,TOP+165,'Next')
+                 and ui(f,X+8,TOP+184,'Lower') and ui(f,X+8,TOP+203,'Clear'))
+    if converter_port:
+        address(f'10.0.2.2:{converter_port}/gallery')
+        title('Converted')
+        desktop.wait('fitted SVG and WebP conversion without cookies',lambda f:
+                     h['pixels'](f,[(X+78,TOP+10),(X+81,TOP+10)]) == (CONVERTED_COLOR,(255,255,255))
+                     and color_sample(f,HTTP_JPEG_COLOR))
+    address('/fit.htm')
+    title('Object fit')
+    red,blue,white = (211,55,42),(35,82,190),(255,255,255)
+    desktop.wait('left and right crops and bottom-aligned contain',
+                 lambda f:h['pixels'](f,[(X+9,TOP+8),(X+47,TOP+47),(X+48,TOP+8),(X+87,TOP+47),
+                                         (X+90,TOP+27),(X+90,TOP+28),(X+127,TOP+47)])
+                 == (red,red,blue,blue,white,red,blue) and ui(f,X+128,TOP+29,'End'))
+    # The transparent inset is still part of the link's image box.
+    desktop.click(X+95,TOP+14)
+    desktop.move(945,670)
     title('Page styles')
-    desktop.wait('numbered list and body text color', lambda f:ui(f,X+8,TOP+8,'1. First','0000ff','f1f2f3')
-                 and ui(f,X+8,TOP+27,'2. Second','0000ff','f1f2f3'))
-    desktop.wait('horizontal rule color', lambda f:h['pixels'](f,[(X+16,TOP+54),(X+685,TOP+54)])
+    desktop.wait('hanging list numbers and body text color', lambda f:
+                 ui(f,X+28,TOP+27,'1.','0000ff','f1f2f3') and ui(f,X+48,TOP+27,'First','0000ff','f1f2f3')
+                 and ui(f,X+28,TOP+46,'2.','0000ff','f1f2f3') and ui(f,X+48,TOP+46,'Second','0000ff','f1f2f3'))
+    desktop.wait('horizontal rule color', lambda f:h['pixels'](f,[(X+16,TOP+92),(X+685,TOP+92)])
                  == ((0,128,0),(0,128,0)))
-    desktop.wait('right-aligned CSS text and background', lambda f:ui(f,X+688,TOP+65,'Right','ff0000','ffff00'))
-    desktop.wait('strike-through across letters', lambda f:h['pixels'](f,[(X+8,TOP+100),(X+16,TOP+100)])
+    desktop.wait('right-aligned CSS text and background', lambda f:ui(f,X+688,TOP+103,'Right','ff0000','ffff00'))
+    desktop.wait('strike-through across letters', lambda f:h['pixels'](f,[(X+8,TOP+149),(X+16,TOP+149)])
                  == ((0,0,255),(0,0,255)))
+    address('/space.htm')
+    title('Text flow')
+    desktop.wait('pre-wrap spacing and clipped nowrap cell', lambda f:
+                 ui(f,X+8,TOP+8,'A  B') and ui(f,X+8,TOP+27,'C   D')
+                 and ui(f,X+8,TOP+46,'1234567890Safe') and ui(f,X+8,TOP+65,'End')
+                 and ui(f,X+209,TOP+84,'Third') and ui(f,X+109,TOP+103,'B') and ui(f,X+209,TOP+103,'C'))
+    desktop.wait('rowspan shares later column widths and defers excess height', lambda f:
+                 ui(f,X+8,TOP+122,'One') and ui(f,X+188,TOP+122,'Side')
+                 and ui(f,X+188,TOP+150,'Below') and ui(f,X+8,TOP+160,'Three')
+                 and ui(f,X+68,TOP+179,'B') and ui(f,X+188,TOP+179,'C')
+                 and ui(f,X+8,TOP+198,'Done'))
+    desktop.wait('default HTML table insets and column spacing', lambda f:
+                 ui(f,X+11,TOP+220,'Pad') and ui(f,X+110,TOP+220,'Gap')
+                 and ui(f,X+11,TOP+243,'Wide') and ui(f,X+8,TOP+265,'Last'))
+    desktop.wait('table frame, inset and vertically centered second cell', lambda f:
+                 ui(f,X+111,TOP+309,'Middle','000000','00ff00')
+                 and h['pixels'](f,[(X+8,TOP+284),(X+10,TOP+286),(X+12,TOP+288)])
+                 == ((119,119,119),(255,0,0),(153,153,153)))
+    desktop.wait('independent right and bottom border colors', lambda f:
+                 h['pixels'](f,[(X+106,TOP+300),(X+207,TOP+300),(X+18,TOP+352)])
+                 == ((170,187,204),(0,0,255),(18,52,86)))
+    desktop.wait('content-weighted HTML columns', lambda f: ui(f,X+143,TOP+353,'XYZ'))
+    desktop.wait('nested HTML intrinsic widths', lambda f: ui(f,X+92,TOP+372,'Next'))
     address('/tables.htm')
     title('Table layout')
     desktop.wait('table widths, header alignment, and differing row lengths', lambda f:
@@ -367,9 +688,75 @@ def check(art, wheel_only=False):
                  and ui(f,X+368,TOP+27,'Remaining')
                  and ui(f,X+244,TOP+46,'Header') and ui(f,X+368,TOP+46,'Row end'))
     desktop.wait('nested table stays in its cell and following text restores page margins', lambda f:
-                 ui(f,X+168,TOP+65,'Lead') and ui(f,X+368,TOP+65,'Outer second')
-                 and ui(f,X+168,TOP+84,'Nested left Nested right')
+                 ui(f,X+168,TOP+65,'Lead') and ui(f,X+368,TOP+84,'Outer second')
+                 and ui(f,X+168,TOP+84,'Nested left') and ui(f,X+268,TOP+84,'Nested right')
                  and ui(f,X+168,TOP+103,'Tail','ff0000') and ui(f,X+8,TOP+122,'After table'))
+    desktop.wait('row group visibility, logical padding, baseline and style restoration', lambda f:
+                 ui(f,X+12,TOP+162,'Left','0000ff','00ff00')
+                 and ui(f,X+112,TOP+162,'Right','0000ff','00ff00')
+                 and ui(f,X+8,TOP+183,'Restored'))
+    desktop.wait('line spacing and implicit definition closure', lambda f:
+                 ui(f,X+56,TOP+208,'Quote') and ui(f,X+56,TOP+239,'Again')
+                 and ui(f,X+8,TOP+264,'Term') and ui(f,X+48,TOP+283,'Meaning')
+                 and ui(f,X+8,TOP+302,'End'))
+    desktop.wait('centered CSS box, painted sides and collapsed vertical margins', lambda f:
+                 ui(f,X+314,TOP+327,'Box','000000','00ff00')
+                 and ui(f,X+8,TOP+364,'After box')
+                 and h['pixels'](f,[(X+308,TOP+330),(X+400,TOP+330),(X+427,TOP+330)])
+                 == ((255,0,0),(0,255,0),(255,0,0)))
+    address('/select.htm')
+    title('Selection')
+    desktop.drag((X+9,TOP+13),(X+64,TOP+13))
+    desktop.move(945,670)
+    desktop.wait('drag from link selects without opening it',
+                 lambda f:ui(f,X+48,TOP+8,'me','ffffff','266dd3'))
+    desktop.key('ctrl-c')
+    desktop.key('f6')
+    desktop.key('ctrl-v')
+    desktop.wait('copied nonbreaking space becomes a plain space',
+                 lambda f:ui(f,X+123,Y+14,'Pick me'))
+    desktop.key('esc')
+    desktop.drag((X+40,TOP+33),(X+8,TOP+33))
+    desktop.move(945,670)
+    desktop.wait('backward selection',lambda f:ui(f,X+8,TOP+27,'pick','ffffff','266dd3'))
+    desktop.move(X+18,TOP+31)
+    for state in (2,0):
+        h['runtime']['monitor'](art,f'mouse_button {state}')
+        time.sleep(.15)
+    desktop.move(945,670)
+    desktop.wait('selected text context menu',
+                 lambda f:ui(f,X+26,TOP+35,'Copy      Ctrl+C','000000','c8def7'))
+    desktop.key('ret')
+    desktop.wait('selection copied',lambda f:ui(f,X+6,BOTTOM+1,'Selection copied.','404040','eaeaea'))
+    desktop.key('ctrl-f')
+    desktop.key('ctrl-v')
+    def find_status(index):
+        desktop.wait('find '+index,lambda f:ui(f,X+538,BOTTOM+1,index,'404040','eaeaea'))
+    find_status('1/2')
+    desktop.wait('other hits highlighted',lambda f:ui(f,X+8,TOP+27,'pick','000000','ffef88'))
+    desktop.key('shift-f3')
+    find_status('2/2')
+    desktop.wait('previous match wraps',lambda f:ui(f,X+8,TOP+27,'pick','000000','ffac44'))
+    desktop.click(X+688,BOTTOM+8)
+    desktop.move(945,670)
+    find_status('1/2')
+    desktop.key('esc')
+    desktop.drag((X+8,TOP+52),(X+56,TOP+52))
+    desktop.key('ctrl-c')
+    desktop.key('ctrl-f')
+    desktop.key('ctrl-v')
+    find_status('1/2')
+    desktop.key('esc')
+    desktop.key('ctrl-a')
+    desktop.move(945,670)
+    desktop.wait('select all includes second line',
+                 lambda f:ui(f,X+8,TOP+27,'pick again','ffffff','266dd3'))
+    desktop.key('ctrl-c')
+    desktop.key('f6')
+    desktop.key('ctrl-v')
+    desktop.wait('multiline clipboard rejected by the single-line address field',
+                 lambda f:ui(f,X+6,BOTTOM+1,'Paste needs a single line that fits the address bar.','404040','eaeaea'))
+    desktop.key('esc')
     address('/testtext.txt')
     desktop.wait('local plain text preserves tags and entities', lambda f:ui(f,X+8,TOP+8,'<b>Raw</b>')
                  and ui(f,X+8,TOP+27,'&amp; text'))
@@ -385,9 +772,61 @@ def check(art, wheel_only=False):
                 and ui(frame,X+8,TOP+27,'Tab stop')
                 and ui(frame,X+8,TOP+46,'Line break'))
     desktop.wait('DOCX paragraphs, runs, entities and line breaks',word_body)
+    desktop.key('ctrl-o')
+    desktop.wait('Files picker for local HTML',lambda f:any(
+        h['runtime']['caption_at'](f,'Open file',x,y)
+        for x,y in ((200,204),(328,324),(328,320))))
+    root = model['Fat32']((art/'disk.img').read_bytes(),long_names=True).root()
+    index = next(i for i,item in enumerate(root) if item.name==LONG_PAGE)
+    for _ in range(index//11):
+        desktop.key('right')
+    for _ in range(index%11):
+        desktop.key('down')
+    desktop.key('ret')
+    title('Picked page')
+    desktop.wait('UTF-8 address suffix',lambda f:unicode_line(f,X+123,Y+14,'я'*61)
+                 and ui(f,X+123+61*8,Y+14,'.htm'))
+    desktop.key('f6')
+    for key in ('end','left','left','left','left','left','right','backspace','ret'):
+        desktop.key(key)
+    title('Edited path')
+    desktop.key('alt-left')
+    title('Picked page')
+    desktop.key('f6')
+    for key in ('end','left','left','left','left','left','delete','ret'):
+        desktop.key(key)
+    title('Edited path')
+    address('/deep.htm')
+    title('Deep entry')
+    desktop.click(X+28,TOP+14)
+    desktop.move(945,670)
+    title('Long path')
+    desktop.wait('deep relative image with URI escapes',lambda f:color_sample(f,LOCAL_GIF_COLOR))
+    desktop.key('ctrl-l')
+    desktop.wait('select the whole long URL',lambda f:ui(f,X+123+53*8,Y+14,'m?view=/test','ffffff','266dd3'))
+    desktop.key('ctrl-x')
+    desktop.wait('address cut',lambda f:ui(f,X+6,BOTTOM+1,'Address copied.','404040','eaeaea'))
+    desktop.key('ctrl-v')
+    desktop.key('ctrl-v')
+    desktop.wait('second paste rejected without changing the first',
+                 lambda f:ui(f,X+6,BOTTOM+1,'Paste needs a single line','404040','eaeaea'))
+    desktop.key('ret')
+    desktop.wait('reopen pasted deep path',lambda f:ui(f,X+123+53*8,Y+14,'m?view=/test')
+                 and color_sample(f,LOCAL_GIF_COLOR))
+    desktop.click(X+28,TOP+14)
+    desktop.move(945,670)
+    desktop.wait('long relative DOCX passed to Unz',word_body)
+    desktop.key('alt-left')
+    title('Long path')
+    desktop.key('alt-right')
+    desktop.wait('forward restores the complete DOCX path',word_body)
+    address('/deep.htm')
+    title('Deep entry')
+    address('/word 1.docx')
+    desktop.wait('short DOCX after long history entry',word_body)
     desktop.key('ctrl-u')
     desktop.wait('DOCX View source exposes the main XML',
-                 lambda f:ui(f,X+165,Y+47,'Page source')
+                 lambda f:tab_label(f,1,'Page source')
                  and ui(f,X+8,TOP+8,'<?xml version="1.0"'))
     desktop.key('ctrl-w')
     desktop.wait('DOCX body returns after closing source',word_body)
@@ -416,10 +855,15 @@ def check(art, wheel_only=False):
                 return False
         return ui(frame,X+40,TOP+8,' Plain') and ui(frame,X+688,TOP+27,'Right')
     desktop.wait('DOCX direct run formatting and paragraph alignment',word_style)
+    desktop.wait('DOCX superscript and subscript on the same line',
+                 lambda f:compact_line(f,X+88,TOP+9,'2') and compact_line(f,X+94,TOP+16,'3'))
     desktop.wait('DOCX grid widths and horizontal merge',
                  lambda f:ui(f,X+8,TOP+46,'Left') and ui(f,X+192,TOP+46,'Middle')
                  and ui(f,X+543,TOP+46,'Edge') and ui(f,X+8,TOP+65,'Merged')
                  and ui(f,X+543,TOP+65,'Aligned') and ui(f,X+8,TOP+84,'After the Word table'))
+    desktop.wait('nested Word grid and parent column restoration',
+                 lambda f:ui(f,X+8,TOP+103,'Inner') and ui(f,X+134,TOP+103,'Next')
+                 and ui(f,X+368,TOP+103,'Outer') and ui(f,X+8,TOP+122,'Back'))
     address('/vmerge.docx')
     def word_vertical_merge(frame):
         labels = ('Merged one','Merged two','Merged three','Merged four',
@@ -451,8 +895,74 @@ def check(art, wheel_only=False):
     def encoded_page(path, text, tab=None):
         address(path)
         desktop.wait('decoded '+path, lambda f:unicode_line(f,X+8,TOP+8,text)
-                     and (tab is None or unicode_line(f,X+7,Y+47,tab)))
+                     and (tab is None or tab_label(f,0,tab)))
 
+    encoded_page('/cjk.htm','A中文B','中文')
+    desktop.drag((X+16,TOP+13),(X+48,TOP+13))
+    desktop.move(945,670)
+    for key in ('ctrl-c','f6','ctrl-v'):
+        desktop.key(key)
+    desktop.wait('paste two wide glyphs into address',lambda f:unicode_line(f,X+123,Y+14,'中文'))
+    desktop.click(X+123+16,Y+19)
+    desktop.move(945,670)
+    desktop.key('x')
+    desktop.key('end')
+    desktop.wait('edit address at a wide boundary',lambda f:unicode_line(f,X+123,Y+14,'中x文'))
+    for key in ('esc','ctrl-f','ctrl-v'):
+        desktop.key(key)
+    find_status('1/1')
+    desktop.click(X+6+16,BOTTOM+7)
+    desktop.move(945,670)
+    desktop.key('x')
+    find_status('0/0')
+    desktop.key('backspace')
+    find_status('1/1')
+    desktop.key('esc')
+    desktop.click(X+8+48+13,TOP+15)
+    desktop.wait('right half of a wide link',lambda f:ui(f,X+8,TOP+8,'Child content'))
+    address('/fold.htm')
+    title('Fold')
+    def fold_state(expanded, edited=False):
+        desktop.move(945,670)
+        desktop.wait('expanded options' if expanded else 'collapsed options',
+                     lambda f:ui(f,X+8,TOP+8,'Options')
+                     and ui(f,X+8,TOP+(52 if expanded else 27),'After')
+                     and (not edited or ui(f,X+13,TOP+30,'abc')))
+    def toggle_options():
+        desktop.click(X+20,TOP+14)
+        desktop.move(945,670)
+    fold_state(False)
+    toggle_options()
+    fold_state(True)
+    desktop.click(X+15,TOP+36)
+    type_text('abc')
+    toggle_options()
+    fold_state(False)
+    toggle_options()
+    fold_state(True,True)
+    desktop.key('ctrl-t')
+    desktop.wait('new tab after expanding',lambda f:tab_label(f,1,'New tab'))
+    desktop.key('ctrl-w')
+    title('Fold')
+    fold_state(True)
+    desktop.key('f5')
+    fold_state(False)
+    address('/fields.htm')
+    title('Fields')
+    desktop.click(X+20,TOP+15)
+    desktop.key('ctrl-v')
+    desktop.click(X+13+16,TOP+15)
+    desktop.move(945,670)
+    for key in ('x','end','tab','ctrl-v'):
+        desktop.key(key)
+    desktop.wait('wide form edit and one mask per scalar',
+                 lambda f:unicode_line(f,X+13,TOP+11,'中x文') and ui(f,X+93,TOP+11,'**'))
+    desktop.key('esc')
+    desktop.click(X+208,TOP+15)
+    desktop.click(X+248,TOP+15)
+    desktop.move(945,670)
+    desktop.wait('explicit and wrapping labels toggle their checkboxes',
+                 lambda f:ui(f,X+174,TOP+11,'x') and ui(f,X+278,TOP+11,'x'))
     encoded_page('/win.htm', 'Привет', 'Привет')
     encoded_page('/dos.txt', 'Привет ┌─┐')
     encoded_page('/koi.xml', 'Привет', 'Кои')
@@ -471,14 +981,14 @@ def check(art, wheel_only=False):
 
     encoded_page('/west.htm', 'Café €…', 'Café')
     desktop.key('ctrl-u')
-    desktop.wait('source opens in its own tab', lambda f:ui(f,X+165,Y+47,'Page source')
+    desktop.wait('source opens in its own tab', lambda f:tab_label(f,1,'Page source')
                  and ui(f,X+8,TOP+8,'<meta charset=windows-1252>')
                  and unicode_line(f,X+8,TOP+27,'Café €…'))
     address('/child.htm')
     desktop.wait('new navigation in source tab returns to page view',
                  lambda f:ui(f,X+8,TOP+8,'Child content'))
     desktop.key('alt-left')
-    desktop.wait('source view survives history navigation', lambda f:ui(f,X+165,Y+47,'Page source')
+    desktop.wait('source view survives history navigation', lambda f:tab_label(f,1,'Page source')
                  and ui(f,X+8,TOP+8,'<meta charset=windows-1252>'))
     desktop.key('ctrl-w')
     desktop.wait('original page survives closing source tab',
@@ -496,12 +1006,6 @@ def check(art, wheel_only=False):
     title('Frame child')
     desktop.key('alt-left')
     title('Frame fixture')
-
-    def auxiliary(x, y, button=2):
-        desktop.move(x, y)
-        for state in (button, 0):
-            h['runtime']['monitor'](art, f'mouse_button {state}')
-            time.sleep(.15)
 
     def context(x, y, row):
         auxiliary(x, y)
@@ -525,7 +1029,7 @@ def check(art, wheel_only=False):
     title('Frame fixture')
 
     context(frame_x,frame_y,0)
-    desktop.wait('link opens in second tab',lambda f:ui(f,X+165,Y+47,'Frame child'))
+    desktop.wait('link opens in second tab',lambda f:tab_label(f,1,'Frame child'))
     desktop.key('ctrl-w')
     title('Frame fixture')
 
@@ -539,23 +1043,77 @@ def check(art, wheel_only=False):
 
     address('/linked.htm')
     title('Linked image')
-    desktop.wait('linked image loaded',lambda f:color_sample(f,INLINE_PNG_COLOR))
-    auxiliary(X+28,TOP+24,4)
+    desktop.wait('centered text and linked image share a line',
+                 lambda f:ui(f,X+320,TOP+26,'L') and ui(f,X+407,TOP+26,'R')
+                 and h['pixels'](f,[(X+328,TOP+9),(X+406,TOP+9)])==(INLINE_PNG_COLOR,)*2)
+    auxiliary(X+350,TOP+24,4)
     desktop.move(945,670)
     desktop.wait('middle-click on image opens the target anchor',
-                 lambda f:ui(f,X+165,Y+47,'Frame child')
+                 lambda f:tab_label(f,1,'Frame child')
                  and ui(f,X+8,TOP,'Anchor reached'))
-    desktop.key('ctrl-w')
+    auxiliary(X+38,Y+53,4)
+    desktop.move(945,670)
+    desktop.wait('middle-click closes an inactive tab before the selected tab',
+                 lambda f:tab_label(f,0,'Frame child')
+                 and ui(f,X+8,TOP,'Anchor reached'))
+    address('/linked.htm')
     title('Linked image')
 
     long_query = 'q=' + '0123456789'*125
-    download_request = '/asset%7Citem.bin?'+long_query
+    download_query = long_query+'9'*1100
+    download_request = '/asset%7Citem.bin?'+download_query
     window_request = '/window?'+long_query
     history_request = '/history-probe?literal=&amp;' + '&x=1'*400
 
     class Peer(BaseHTTPRequestHandler):
+        def do_POST(self):
+            data = self.rfile.read(int(self.headers.get('Content-Length',0)))
+            self.server.sessions.append(self.headers.get('Cookie'))
+            self.server.posts.append((self.path,self.headers.get('Content-Type'),data))
+            self.send_response(307 if self.path.startswith('/save?') else 303)
+            self.send_header('Set-Cookie','sid=second' if self.path.startswith('/save?') else 'sid=')
+            self.send_header('Location','/retry' if self.path.startswith('/save?') else '/done')
+            self.end_headers()
+
         def do_GET(self):
             self.server.seen.append(self.path)
+            if self.path == '/done':
+                self.server.sessions.append(self.headers.get('Cookie'))
+            if self.path == '/forms':
+                body = (b'<title>Form controls</title><form action="find?replace=1#old">'
+                        b'<input name=q size=8 value=old><input type=checkbox name=opt checked>'
+                        b'<input type=radio name=r value=a checked><input type=radio name=r value=b>'
+                        b'<select name=lang><option>en</option><option>ru</option></select>'
+                        b'<button name=go value=yes>Search</button><input type=reset>'
+                        b'<input type=hidden name=k value="a&amp;b"><input disabled type=hidden name=no value=x>'
+                        b'</form><base href="/folder/"><form method=post action="/save?keep=1">'
+                        b'<input name=a size=8><input name=b size=8><input type=submit></form>'
+                        b'<form action="/never"><input type=password name=p size=8></form>')
+                self.send_response(200)
+                self.send_header('Set-Cookie','sid=first; Path=/')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if self.path == '/tab-body':
+                n = self.server.seen.count(self.path)
+                body = f'<title>Body {n}</title>Response {n}'.encode()
+                self.send_response(200)
+                self.send_header('Cache-Control','no-store')
+                self.send_header('Content-Length',str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if self.path == '/hold':
+                if self.server.seen.count(self.path) == 1:
+                    self.server.release_hold.wait(30)
+                    return
+                body = b'<title>Reloaded page</title>Second request'
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path in ('/history-menu',history_request):
                 if self.path == '/history-menu':
                     body = f'<title>History fixture</title><a href="{history_request}">Visit test address</a>'.encode()
@@ -569,6 +1127,7 @@ def check(art, wheel_only=False):
             if self.path == '/text':
                 body = b'<b>HTTP</b>\n&amp; raw\n'
                 self.send_response(200)
+                self.send_header('Cache-Control','max-age=120')
                 self.send_header('Content-Type', 'TeXt/PlAiN; charset=utf-8')
                 self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
@@ -577,13 +1136,14 @@ def check(art, wheel_only=False):
             if self.path == '/legacy':
                 body = '<meta charset=cp866>Привет'.encode('iso8859_5')
                 self.send_response(200)
+                self.send_header('Cache-Control','max-age=120')
                 self.send_header('Content-Type', 'text/html; note="ignored; charset=utf-8"; CHARSET = "ISO-8859-5"')
                 self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
                 return
             if self.path == '/actions':
-                body = (f'<title>Link actions</title><a href="asset|item.bin?{long_query}#download">'
+                body = (f'<title>Link actions</title><a href="asset|item.bin?{download_query}#download">'
                         f'Get file</a><br><a href="{window_request}">Open long address</a>').encode('ascii')
                 self.send_response(200)
                 self.send_header('Content-Length', str(len(body)))
@@ -615,13 +1175,53 @@ def check(art, wheel_only=False):
                 body = (b'<title>HTTP test</title><body bgcolor="#e0f0d0"><script>hidden</script>'
                         b'<a href="../end">Next page</a><br><img src="wrong" data-src="sample.png">'
                         b'<img src="wrong" data-src="wrong" data-large-image="photo">'
-                        b'<img src="wired.gif"><img src="bad.png" alt="Unavailable"></body>')
+                        b'<img srcset="wired.gif.WEBP?test=1 1x, wrong 2x"><img src="bad.png" alt="Unavailable"></body>')
             elif self.path == '/dir/sample.png':
                 self.send_response(302)
                 self.send_header('Location','/images/pixels.png')
                 self.end_headers()
                 return
-            elif self.path == '/images/pixels.png':
+            elif self.path == '/move':
+                body = (b'<meta http-equiv="refresh" content="0; URL=landed?a=1&amp;b=2">'
+                        b'<base href="/dest/"><title>Intermediate</title>')
+            elif self.path == '/dest/landed?a=1&b=2':
+                body = b'<title>Landed</title><meta http-equiv="refresh" content="11;url=wrong">'
+            elif self.path in ('/reuse/a','/reuse/b'):
+                body = (b'<title>Reuse '+self.path[-1:].encode()+b'</title>'
+                        b'<link rel="stylesheet" href="theme.css"><body><img src="pixel.png">')
+            elif self.path == '/reuse/theme.css':
+                body = b'body {background:#e1f2dc}'
+            elif self.path == '/docs/base.htm':
+                body = (b'<title>Page base</title><!-- <base href="/bad/"> -->'
+                        b'<link rel="stylesheet" href="missing.css">'
+                        b'<link rel="stylesheet" href="theme.css?a=1&amp;b=2">'
+                        b'<style>body {background:red}</style>'
+                        b'<link rel="StyleSheet" href="theme.css?a=1&amp;b=2">'
+                        b'<link rel="stylesheet" media="print" href="print.css">'
+                        b'<body><a href="next?a=1&amp;b=2">Follow</a><br>'
+                        b'<img class="omit" src="dont-fetch.png"><img src="pixels.png">'
+                        b'<base href="../images/"><base href="/ignored/">')
+            elif self.path == '/images/missing.css':
+                self.send_error(404)
+                return
+            elif self.path == '/images/theme.css?a=1&b=2':
+                self.send_response(302)
+                self.send_header('Location','../styles/final.css')
+                self.end_headers()
+                return
+            elif self.path in ('/styles/final.css','/styles/sub/hide.css'):
+                if self.path == '/styles/final.css':
+                    body = (b'@import url("sub/hide.css") screen; @import "paper.css" print;'
+                            b'@media screen and (width>=700px) {body {background:#e1f2dc}}')
+                else:
+                    body = b'@import "../final.css#loop"; body {background:blue} .omit {display:none}'
+                self.send_response(200)
+                self.send_header('Content-Type','text/css')
+                self.send_header('Content-Length',str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            elif self.path in ('/images/pixels.png','/reuse/pixel.png'):
                 out = io.BytesIO()
                 Image.new('RGB',(61,33),(27,78,123)).save(out,format='PNG')
                 body = out.getvalue()
@@ -633,11 +1233,13 @@ def check(art, wheel_only=False):
                 body = body[:2] + app * 3 + body[2:]
             elif self.path == '/dir/bad.png':
                 body = b'corrupt'
-            elif self.path == '/dir/wired.gif':
+            elif self.path == '/dir/wired.gif?test=1':
                 body = gif(HTTP_GIF_COLOR)
             else:
                 body = b'<title>Next page</title><h1><font color=#ad3817>Success</font></h1>'
             self.send_response(200)
+            if self.path.startswith('/reuse/'):
+                self.send_header('Cache-Control','public, max-age=120')
             self.send_header('Content-Length',str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -645,9 +1247,12 @@ def check(art, wheel_only=False):
             pass
     with ThreadingHTTPServer(('127.0.0.1',0),Peer) as peer:
         peer.seen = []
+        peer.posts = []
+        peer.sessions = []
+        peer.release_hold = threading.Event()
         threading.Thread(target=peer.serve_forever,daemon=True).start()
         try:
-            address(f'http://10.0.2.2:{peer.server_port}/start')
+            address(f'10.0.2.2:{peer.server_port}/start')
             title('HTTP test')
             desktop.wait('HTML body colour',lambda f:h['pixels'](f,[(X+500,TOP+120)])[0]==(224,240,208))
             desktop.wait('redirected remote inline PNG',lambda f:f.count(bytes.fromhex('1b4e7b')*20)>65)
@@ -662,6 +1267,7 @@ def check(art, wheel_only=False):
             title('HTTP test')
             desktop.key('alt-right')
             title('Next page')
+            desktop.move(945,670)
             desktop.key('f11')
             before_hidden = len(peer.seen)
             address(f'http://10.0.2.2:{peer.server_port}/start')
@@ -674,6 +1280,36 @@ def check(art, wheel_only=False):
             address(f'http://10.0.2.2:{peer.server_port}/text')
             desktop.wait('HTTP text/plain preserves tags and entities', lambda f:ui(f,X+8,TOP+8,'<b>HTTP</b>')
                          and ui(f,X+8,TOP+27,'&amp; raw'))
+            desktop.key('ctrl-minus')
+            def compact_text(f):
+                return (compact_line(f,X+8,TOP+8,'<b>HTTP</b>') and
+                        compact_line(f,X+8,TOP+22,'&amp; raw'))
+            desktop.wait('Ctrl+minus switches to 6x9 and 14 pixel line spacing',compact_text)
+            volume = model['Fat32']((art/'disk.img').read_bytes(),long_names=True)
+            saved = volume.read('/SETTINGS/APP.INI')
+            assert b'small_font=1' in saved and b'search_engine=' in saved,saved
+            desktop.key('ctrl-equal')
+            desktop.wait('Ctrl+plus restores 8x16',lambda f:ui(f,X+8,TOP+27,'&amp; raw'))
+            for y,check_font in ((268,compact_text),(290,lambda f:ui(f,X+8,TOP+27,'&amp; raw'))):
+                desktop.click(X+724,Y+20)
+                desktop.click(X+590,Y+y)
+                desktop.wait('font size from main menu',check_font)
+            volume = model['Fat32']((art/'disk.img').read_bytes(),long_names=True)
+            assert volume.read('/SETTINGS/APP.INI') == saved.replace(b'small_font=1',b'small_font=0')
+            assert peer.seen.count('/text') == 1,peer.seen
+            desktop.key('ctrl-t')
+            desktop.wait('second tab opens',lambda f:tab_label(f,1,'New tab'))
+            desktop.key('shift-tab')
+            desktop.wait('first tab displays HTTP content',lambda f:ui(f,X+8,TOP+8,'<b>HTTP</b>'))
+            assert peer.seen.count('/text') == 1,peer.seen
+            before_close = peer.seen.count('/text')
+            desktop.click(X+32,Y+53)
+            desktop.click(X+220+208,Y+53)
+            desktop.move(945,670)
+            desktop.wait('inactive tab closes without replacing the current page',
+                         lambda f:ui(f,X+226,Y+47,'+','000000','eaeaea')
+                         and ui(f,X+8,TOP+8,'<b>HTTP</b>'))
+            assert peer.seen.count('/text') == before_close, peer.seen
             copies = set()
             for occurrence in range(2):
                 if occurrence == 0:
@@ -692,16 +1328,16 @@ def check(art, wheel_only=False):
                 desktop.key('ctrl-w')
                 desktop.wait('return to the HTTP page',lambda f:ui(f,X+8,TOP+8,'<b>HTTP</b>'))
             desktop.key('ctrl-t')
-            desktop.wait('second tab for history testing',lambda f:ui(f,X+165,Y+47,'New tab'))
+            desktop.wait('second tab for history testing',lambda f:tab_label(f,1,'New tab'))
             address(f'http://10.0.2.2:{peer.server_port}/history-menu')
-            desktop.wait('history fixture page',lambda f:ui(f,X+165,Y+47,'History fixture'))
+            desktop.wait('history fixture page',lambda f:tab_label(f,1,'History fixture'))
             desktop.click(X+24,TOP+14)
-            desktop.wait('long history target',lambda f:ui(f,X+165,Y+47,'History target'))
+            desktop.wait('long history target',lambda f:tab_label(f,1,'History target'))
             desktop.click(X+724,Y+20)
             desktop.click(X+590,Y+179)
             prefix = f'http://10.0.2.2:{peer.server_port}/history-'
             def history_row(frame):
-                if not ui(frame,X+165,Y+47,'History'):
+                if not tab_label(frame,1,'History'):
                     return False
                 return next((y for y in range(TOP+27,BOTTOM-35,19)
                              if ui(frame,X+8,y,prefix,'0000ff',rows=13)
@@ -710,20 +1346,21 @@ def check(art, wheel_only=False):
             before_reopen = peer.seen.count(history_request)
             desktop.click(X+30,row+7)
             desktop.move(945,670)
-            desktop.wait('history link reopens the original long URL',lambda f:ui(f,X+165,Y+47,'History target'))
+            desktop.wait('history link reopens the original long URL',lambda f:tab_label(f,1,'History target'))
             assert peer.seen.count(history_request) == before_reopen+1, peer.seen[-3:]
             desktop.key('ctrl-left')
             desktop.wait('Ctrl+Left returns to history',history_row)
             desktop.key('ctrl-right')
-            desktop.wait('Ctrl+Right returns to the visited page',lambda f:ui(f,X+165,Y+47,'History target'))
+            desktop.wait('Ctrl+Right returns to the visited page',lambda f:tab_label(f,1,'History target'))
             desktop.key('ctrl-w')
             encoded_page(f'http://10.0.2.2:{peer.server_port}/legacy', 'Привет')
             desktop.click(X+724,Y+20)
             desktop.click(X+590,Y+136)
             desktop.move(945,670)
-            desktop.wait('online source from WebView menu', lambda f:ui(f,X+165,Y+47,'Page source')
+            desktop.wait('online source from WebView menu', lambda f:tab_label(f,1,'Page source')
                          and ui(f,X+8,TOP+8,'<meta charset=cp866>')
                          and unicode_line(f,X+8+20*8,TOP+8,'Привет'))
+            assert peer.seen.count('/legacy') == 1,peer.seen
             desktop.key('ctrl-w')
             address(f'http://10.0.2.2:{peer.server_port}/actions')
             title('Link actions')
@@ -786,9 +1423,153 @@ def check(art, wheel_only=False):
             assert download_request in peer.seen, peer.seen
             desktop.key('esc')
             title('Link actions')
+            base_page = f'http://10.0.2.2:{peer.server_port}/docs/base.htm'
+            start_base = len(peer.seen)
+            address(base_page)
+            title('Page base')
+            desktop.wait('late BASE applies to the image and leaves the address intact',
+                         lambda f:f.count(bytes.fromhex('1b4e7b')*20)>65 and ui(f,X+123,Y+14,base_page))
+            desktop.wait('linked CSS replaces earlier style after a redirect',
+                         lambda f:h['pixels'](f,[(X+510,TOP+110)])[0]==(225,242,220))
+            assert peer.seen[start_base:] == ['/docs/base.htm','/images/missing.css',
+                                              '/images/theme.css?a=1&b=2','/styles/final.css',
+                                              '/styles/sub/hide.css','/images/pixels.png'],peer.seen[start_base:]
+            desktop.click(X+24,TOP+14)
+            title('Next page')
+            assert peer.seen[-1] == '/images/next?a=1&b=2',peer.seen[-2:]
+            address(f'http://10.0.2.2:{peer.server_port}/move')
+            title('Landed')
+            assert peer.seen[-2:] == ['/move','/dest/landed?a=1&b=2'],peer.seen[-3:]
+            desktop.key('alt-left')
+            title('Next page')
+            assert peer.seen[-1] == '/images/next?a=1&b=2' and peer.seen.count('/move') == 1,peer.seen[-4:]
+            reuse_start = len(peer.seen)
+            def reused(frame):
+                return (frame.count(bytes.fromhex('1b4e7b')*20)>65 and
+                        h['pixels'](frame,[(X+510,TOP+110)])[0]==(225,242,220))
+            for page in ('a','b'):
+                address(f'http://10.0.2.2:{peer.server_port}/reuse/{page}')
+                title('Reuse '+page)
+                desktop.wait('shared CSS and PNG on '+page,reused)
+            shared = ['/reuse/theme.css','/reuse/pixel.png']
+            assert peer.seen[reuse_start:] == ['/reuse/a',*shared,'/reuse/b'],peer.seen[reuse_start:]
+            for key, page in [('alt-left','a'),('alt-right','b')]:
+                desktop.key(key)
+                title('Reuse '+page)
+                desktop.wait('cached document and assets on '+page,reused)
+                assert len(peer.seen) == reuse_start+4,peer.seen[reuse_start:]
+            desktop.key('f5')
+            desktop.wait('refresh downloads both resources again',
+                         lambda f:len(peer.seen)>=reuse_start+7 and reused(f))
+            assert peer.seen[reuse_start+4:] == ['/reuse/b',*shared],peer.seen[reuse_start:]
+            desktop.key('alt-left')
+            title('Reuse a')
+            desktop.wait('F5 preserves unrelated documents',reused)
+            assert len(peer.seen) == reuse_start+7,peer.seen[reuse_start:]
+            desktop.click(X+724,Y+20)
+            desktop.click(X+590,Y+223)
+            desktop.wait('Clear cache reloads the current page',
+                         lambda f:len(peer.seen)>=reuse_start+10 and reused(f))
+            desktop.key('alt-right')
+            title('Reuse b')
+            desktop.wait('cleared history entry is fetched again',reused)
+            assert peer.seen[reuse_start+7:] == ['/reuse/a',*shared,'/reuse/b'],peer.seen[reuse_start:]
+            desktop.key('ctrl-f5')
+            desktop.wait('Ctrl+F5 also clears the shared cache',
+                         lambda f:len(peer.seen)>=reuse_start+14 and reused(f))
+            assert peer.seen[reuse_start+11:] == ['/reuse/b',*shared],peer.seen[reuse_start:]
+            forms = f'http://10.0.2.2:{peer.server_port}/forms'
+            address(forms)
+            title('Form controls')
+            desktop.wait('initial form defaults',lambda f:ui(f,X+13,TOP+11,'old')
+                         and ui(f,X+165,TOP+11,'en','000000','eaeaea'))
+            desktop.click(X+20,TOP+15)
+            desktop.key('ctrl-a')
+            type_text('redo')
+            desktop.click(X+400,TOP+15)
+            desktop.wait('reset restores initial text',lambda f:ui(f,X+13,TOP+11,'old'))
+            desktop.click(X+18,TOP+15)
+            desktop.key('ctrl-a')
+            type_text('os 64')
+            for key in ('tab','spc','tab','tab','spc','tab','up','down','up'):
+                desktop.key(key)
+            desktop.move(945,670)
+            desktop.wait('select cycles to second value',lambda f:ui(f,X+165,TOP+11,'ru','000000','eaeaea'))
+            desktop.key('tab')
+            desktop.key('ret')
+            title('Next page')
+            assert peer.seen[-1]=='/folder/find?q=os+64&r=b&lang=ru&go=yes&k=a%26b',peer.seen[-2:]
+            address(forms)
+            title('Form controls')
+            desktop.click(X+22,TOP+66)
+            type_text('abc')
+            desktop.move(945,670)
+            desktop.wait('masked input',lambda f:ui(f,X+13,TOP+61,'***'))
+            desktop.key('ret')
+            desktop.wait('password excluded from GET',lambda f:ui(f,X+6,BOTTOM+1,
+                         'Cannot send a password in a URL.','404040','eaeaea'))
+            assert not any('/never' in path for path in peer.seen)
+            desktop.click(X+19,TOP+40)
+            type_text('one')
+            desktop.key('tab')
+            type_text('two')
+            desktop.key('ret')
+            title('Next page')
+            assert peer.posts == [(path,'application/x-www-form-urlencoded',b'a=one&b=two')
+                                  for path in ('/save?keep=1','/retry')],peer.posts
+            assert peer.seen[-1] == '/done'
+            assert peer.sessions == ['sid=first','sid=second',None],peer.sessions
+            address(f'10.0.2.2:{peer.server_port}/tab-body')
+            title('Body 1')
+            desktop.key('ctrl-u')
+            desktop.wait('source reuses displayed bytes',lambda f:tab_label(f,1,'Page source')
+                         and ui(f,X+8,TOP+8,'<title>Body 1</title>Response 1'))
+            for count in (3,4,5):
+                desktop.key('ctrl-t')
+                desktop.wait(f'{count} tabs',lambda f:tab_label(f,count-1,'New tab',count))
+            desktop.key('ctrl-t')
+            desktop.wait('sixth tab refused',lambda f:ui(f,X+6,BOTTOM+1,
+                         'All tabs are in use.','404040','eaeaea'))
+            desktop.key('ctrl-tab')
+            desktop.wait('wrap to first document',lambda f:tab_label(f,0,'Body 1',5)
+                         and ui(f,X+8,TOP+8,'Response 1'))
+            desktop.click(X+149*3-12,Y+53)
+            desktop.move(945,670)
+            desktop.wait('close middle tab',lambda f:tab_label(f,0,'Body 1',4))
+            desktop.key('ctrl-tab')
+            desktop.wait('retained source',lambda f:tab_label(f,1,'Page source',4)
+                         and ui(f,X+8,TOP+8,'<title>Body 1</title>Response 1'))
+            for _ in range(3):
+                desktop.key('ctrl-w')
+            title('Body 1')
+            assert peer.seen.count('/tab-body')==1,peer.seen
+            desktop.key('f5')
+            title('Body 2')
+            assert peer.seen.count('/tab-body')==2,peer.seen
+            address(f'10.0.2.2:{peer.server_port}/hold')
+            desktop.wait('server has held the first request',lambda _: '/hold' in peer.seen)
+            desktop.wait('loading indicator inside address bar',
+                         lambda f:h['pixels'](f,[(X+119,Y+33)])[0]==(114,183,235))
+            desktop.key('f5')
+            desktop.wait('F5 cancels the in-flight page',
+                         lambda f:ui(f,X+6,BOTTOM+1,'Loading cancelled','404040','eaeaea'))
+            assert peer.seen.count('/hold') == 1, peer.seen
+            peer.release_hold.set()
+            desktop.click(X+90,Y+20)
+            title('Reloaded page')
+            assert peer.seen.count('/hold') == 2, peer.seen
+            for query, key in (('kolibri os','ret'), ('example.test','ctrl-ret')):
+                desktop.key('f6')
+                type_text(query)
+                desktop.key(key)
+                expected = 'https://lite.duckduckgo.com/lite/?q='+query.replace(' ','+')
+                desktop.wait('search stays offline without a proxy',
+                             lambda f:ui(f,X+123,Y+14,expected)
+                             and ui(f,X+6,BOTTOM+1,'HTTPS transport unavailable.','404040','eaeaea'))
             address('https://example.test')
             desktop.wait('explicit HTTPS status',lambda f:ui(f,X+6,BOTTOM+1,'HTTPS transport unavailable.','404040','eaeaea'))
         finally:
+            peer.release_hold.set()
             peer.shutdown()
     print('PASS: Welcome HTML, tables, PNG/JPEG/GIF, embedded and lazy images, inline styles, '
           'plain text, encodings, source tabs, shortcuts, iframe links, link actions and history')
@@ -798,9 +1579,10 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('art',type=Path)
     ap.add_argument('--wheel-only',action='store_true')
+    ap.add_argument('--converter-port',type=int)
     ap.add_argument('--prepare',action='store_true')
     args = ap.parse_args()
     if args.prepare:
-        prepare(args.art)
+        prepare(args.art, args.converter_port)
     else:
-        check(args.art, args.wheel_only)
+        check(args.art, args.wheel_only, args.converter_port)

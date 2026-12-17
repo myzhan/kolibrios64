@@ -54,7 +54,23 @@ def prepare(art, bin_dir):
 .decode_wire:
         cmp     word [atapi_payload],0x0a00"""
     fixture = hardware['fixture_kernel'](art, bin_dir, [
+        ('drivers/block/ata-pio-state.inc', 'ata_poll_hz:', '''atapi_fixture_counts: dq 0
+atapi_fixture_reads: dq 0
+atapi_fixture_case: dq 0
+atapi_fixture_real: dq 0
+atapi_fixture_full: rb 6144
+atapi_fixture_sliced: rb 6144
+ata_poll_hz:'''),
         ('drivers/block/atapi.inc', decode, inject),
+        ('drivers/block/atapi.inc', 'mov     [rsp+39],cx',
+         'mov     [rsp+39],cx\n        inc     dword [atapi_fixture_reads]'),
+        ('drivers/block/atapi.inc', 'mov     byte [ata_packet_failed],0',
+         'mov     byte [ata_packet_failed],0\n        call    atapi_read_probe'),
+        ('drivers/block/atapi.inc', 'call    ata_wait_10ms', 'call    atapi_ready_tick'),
+        ('drivers/block/atapi.inc', 'atapi_measure:\n',
+         (HERE / 'atapi-ready-model.inc').read_text()
+         + (HERE / 'atapi-read-model.inc').read_text()
+         + '\natapi_measure:\n        call    atapi_ready_probe\n'),
     ])
     return fixture, valid, invalid, single
 
@@ -78,6 +94,11 @@ def check(art, bin_dir):
         else:
             raise RuntimeError('desktop did not start with optical fixtures')
 
+        assert b'K64-ATAPI-READY-OK' in serial.read_bytes(), 'readiness sequence failed'
+        log = serial.read_bytes()
+        assert b'K64-ATAPI-READ-FAIL' not in log, 'invalid ATAPI block slicing or batch count'
+        for transport in ('PIO', 'SATA'):
+            assert f'K64-ATAPI-READ-{transport}-OK'.encode() in log, transport
         ui = image['ImageDesktop'](art)
 
         def browse(path):
@@ -130,7 +151,7 @@ def check(art, bin_dir):
         ui.text('Interleaved disc mounted after replacement', 396, 405, 'MIXED.TXT')
         ui.keys('down')
         preview(image['MIXED_DATA'])
-    print('PASS: ATAPI last-session Joliet, absolute extents, malformed TOC fallback and interleaved reads')
+    print('PASS: ATAPI PIO/SATA 512-4096 byte blocks, batched and cached reads, sense-based retries, single-block fallback, spin-up, empty tray, attention, sense errors, last-session Joliet, absolute extents, malformed TOC fallback and interleaved reads')
 
 
 if __name__ == '__main__':

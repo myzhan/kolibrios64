@@ -1,0 +1,22 @@
+list_depth rd 1
+list_types rb HTML_LIST_LIMIT
+list_numbers rd HTML_LIST_LIMIT
+list_label rb 16
+list_markers rb HTML_LIST_LIMIT
+list_insets rd HTML_LIST_LIMIT
+list_marker db 1
+block_margin rd 4
+block_padding rd 4
+block_width rd 1
+block_min_width rd 1
+block_max_width rd 1
+block_border_box rd 1
+block_color rd 1
+block_auto rd 1
+block_gap_kind rd 1             ; 1 preceding sibling, 2 parent top
+block_gap_depth rd 1
+block_gap_y rd 1
+block_gap rd 1
+block_float rd 1
+float_probe_tag rd 1
+float_probe_level rd 1

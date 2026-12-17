@@ -13,7 +13,7 @@ def check(art):
     ui = helpers['Desktop'](art)
 
     def type_command(command):
-        keys = {'@': 'shift-2', '/': 'slash', ' ': 'spc', '-': 'minus',
+        keys = {'@': 'shift-2', '_': 'shift-minus', '/': 'slash', ' ': 'spc', '-': 'minus',
                 '"': 'shift-apostrophe', "'": 'apostrophe', '\\': 'backslash'}
         for char in command:
             ui.key(keys.get(char, 'shift-' + char.lower() if char.isupper() else char))
@@ -96,7 +96,37 @@ def check(art):
             time.monotonic() >= one_line_deadline and text(frame, 'Notice', 850, 39, (208,)*3), timeout=9)
     ui.wait('longer notice still expires', lambda frame:
             helpers['pixels'](frame, corners) == background, timeout=12)
-    print('PASS: Notify 3 in Run and Shell, multiline cards, progress, controls, stacking and timeout')
+    key_icons = (helpers['ROOT'] / 'kernel/desktop/assets/notify-icons.bgrx').read_bytes()
+    marquee = 'Hello, World!!! It is a marquee!    '
+    width = len(marquee)*6
+    left = 1000-width
+
+    def controller(frame, counts):
+        for count in counts:
+            if not text(frame, f'Will close after {count} seconds', left, 39, (208,)*3):
+                continue
+            # The original client changes text five times per second.
+            # Every fifth step also toggles the title and advances the icon.
+            elapsed = 9-count
+            ink = (255,)*3 if elapsed % 2 else (208,)*3
+            window = (marquee * 3)[elapsed*5:]
+            if not any(text(frame, window[i:i+len(marquee)], left, 27, ink) for i in range(5)):
+                return False
+            icon_index = (5+elapsed) % 11
+            expected = tuple(tuple(key_icons[p:p+3][::-1]) for p in
+                             range(icon_index*24*24*4, (icon_index+1)*24*24*4, 4))
+            if helpers['pixels'](frame, [(left-36+x, 18+y) for y in range(24) for x in range(24)]) != expected:
+                return False
+            edge = left+width*count//9
+            return helpers['pixels'](frame, [(edge-1, 61), (edge, 61)]) == ((170,)*3, (85,)*3)
+        return False
+
+    launch('test_ctrl')
+    ui.wait('controller progress and highlighted title', lambda f: controller(f, (8, 6)), timeout=7)
+    ui.wait('controller icon wrap and ordinary title', lambda f: controller(f, (3, 1)), timeout=10)
+    ui.wait('controller closes its pinned card', lambda f: helpers['pixels'](f, corners) == background,
+            timeout=8)
+    print('PASS: Notify 3 commands, stacking, timeout and named controller marquee')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Exercise all three Appearance pages through the System Panel."""
+import argparse
+import runpy
+import struct
+import tempfile
+from pathlib import Path
+
+from fixture_manifest import fixture_manifest
+
+HERE = Path(__file__).resolve().parent
+SETUP = runpy.run_path(str(HERE / 'check-setup.py'))
+ROOT = SETUP['ROOT']
+FAT = SETUP['FAT']
+MATCH = SETUP['MATCH']
+
+def check(work, bin_dir):
+    builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    disk = work / 'desktop.img'
+    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+
+    def expect(x, y, label):
+        ui.wait(label, lambda f: MATCH(f, x, y, label, bytes.fromhex('121212'), bytes.fromhex('f0f0f0')))
+
+    with SETUP['machine'](work/'configure', bin_dir, disk) as ui:
+        ui.click(990, 161)
+        ui.click(990, 161)
+        ui.wait('panel', lambda f: MATCH(f, 424, 229, 'KolibriOS System Panel',
+                                         bytes.fromhex('121212'), bytes.fromhex('dce0e7')))
+        ui.click(546, 303)
+        ui.move(900, 400)
+        expect(524, 160, 'Components Preview')
+        ui.click(300, 188)
+        expect(244, 520, 'Settings saved.')
+        ui.key('f2')
+        expect(524, 346, 'Picture Mode')
+        ui.click(300, 188)
+        expect(244, 520, 'Settings saved.')
+        ui.key('f3')
+        expect(524, 160, 'Wait in minutes')
+        for row,name in ((6,'newfract'),(7,'cubetext')):
+            ui.wait(name,lambda f: MATCH(f,248,158+22*row,name,
+                                        bytes.fromhex('121212'),bytes.fromhex('ffffff')))
+        ui.click(300, 210)
+        ui.click(524, 200)
+        expect(718, 160, '01')
+        ui.click(690, 244)
+        expect(244, 520, 'Settings saved.')
+        ui.key('esc')
+    volume = FAT(disk.read_bytes(), long_names=True)
+    ini = volume.read('/SETTINGS/SYSTEM.INI').lower().splitlines()
+    for line in (b'skin=/kolibrios/res/skins/areasq.skn', b'program=/sys/demos/spiral',
+                 b'timeout=1', b'speed=4'):
+        assert line in ini, ini
+    cache = volume.read('/K64BG.BIN')
+    assert cache[:12] == struct.pack('<4sHHI', b'KBG1', 10, 19, 3), cache[:12]
+    with SETUP['machine'](work/'restore', bin_dir, disk) as ui:
+        for x, y in [(250, 310), (620, 460)]:
+            offset = 1024*y+x
+            source = 10*(19*y//768) + 10*x//1024
+            color = cache[12+4*source:15+4*source][::-1]
+            ui.wait('restored wallpaper', lambda f: f[3*offset:3*offset+3] == color)
+        SETUP['AC97SND']['run_command'](ui, '/programs/appear.bin')
+        expect(524, 160, 'Components Preview')
+        ui.key('f3')
+        expect(718, 160, '01')
+        ui.click(300, 166)
+        ui.click(690, 244)
+        expect(244, 520, 'Settings saved.')
+    assert b'program=' in FAT(disk.read_bytes(), long_names=True).read('/SETTINGS/SYSTEM.INI').splitlines()
+    print('PASS Appearance skin, wallpaper, screensaver and preserved mouse settings')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='k64-appearance.', dir='/tmp') as work:
+        check(Path(work), args.bin_dir.resolve())

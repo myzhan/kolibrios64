@@ -1,5 +1,6 @@
 ; Native Clipboard Viewer, based on the KolibriOS utility.
 use64
+TEXT_UNICODE_UTF8 = 1
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
@@ -10,6 +11,7 @@ include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/clipboard.inc'
+include '../common/editor-limits.inc'
 include '../common/console.inc'
 include '../common/screen.inc'
 
@@ -34,8 +36,11 @@ IMAGE_HEADER_BYTES = 28
 
 virtual at 0x100600000
 frame           rd CLIENT_W * CLIENT_H
-data            rb DETAIL_ROWS * 64
-text            rb 65
+data            rb DETAIL_ROWS * 64 + 8
+text            rb 64 * 3 + 1
+converted       rb 64 * 3
+preview_codec   db 1
+open_cedit      db 1
 decimal         rb 21
 revision        rq 1
 item_count      rd 1
@@ -82,10 +87,12 @@ start:
 .paint:
         call    paint_viewer
 .wait:
-        mov     edi, EVENT_MASK
-        mov     esi, EVENT_TICKS_PER_SECOND / 4
+        mov     edi, EVENT_MASK or EVENT_CLIPBOARD
+        mov     rsi, EVENT_FOREVER
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    eax, EVENT_CLIPBOARD
+        jnz     .refresh
         test    eax, EVENT_KEY
         jnz     .key
         test    eax, EVENT_POINTER
@@ -174,6 +181,8 @@ start:
         je      .toggle_detail
         cmp     edx, 0x3e
         je      .edit_text
+        cmp     edx, 0x3f
+        je      .edit_text
         cmp     byte [detail_mode], DETAIL_IMAGE
         je      .wait
         cmp     edx, 0x149
@@ -206,8 +215,12 @@ start:
         mov     dword [detail_offset], 0
         jmp     .paint
 .edit_text:
+        cmp     edx, 0x3f
+        sete    byte [open_cedit]
         cmp     byte [detail_type], CLIPBOARD_TEXT
         jne     .wait
+        cmp     dword [detail_size], CEDIT_CAPACITY
+        ja      .wait
         lea     rsi, [editor_prefix]
         lea     rdi, [editor_args]
         mov     ecx, editor_prefix.end - editor_prefix
@@ -221,6 +234,13 @@ start:
         call    format_decimal
         xor     edi, edi                ; PROC_SPAWN
         lea     rsi, [editor_path]
+        cmp     byte [open_cedit], 0
+        jne     .cedit
+        cmp     dword [detail_size], TINYPAD_CAPACITY
+        jbe     .spawn
+.cedit:
+        lea     rsi, [cedit_path]
+.spawn:
         lea     rdx, [editor_args]
         mov     eax, SYS_PROCESS
         syscall
@@ -248,7 +268,8 @@ start:
         mov     edi, SYSTEM_CLIP_CLEAR
         jmp     .change
 .pop:
-        mov     edi, SYSTEM_CLIP_POP
+        mov     rsi, [revision]
+        mov     edi, SYSTEM_CLIP_POP_AT
 .change:
         mov     eax, SYS_SYSTEM
         syscall
@@ -273,12 +294,11 @@ clamp_page:
         ret
 
 detail_metadata:
-        mov     edi, SYSTEM_CLIP_READ
         mov     esi, [selection]
         xor     edx, edx
         xor     r10d, r10d
-        mov     eax, SYS_SYSTEM
-        syscall
+        mov     r8, [revision]
+        call    clipboard_read_snapshot
         test    rax, rax
         js      .gone
         mov     [detail_size], eax
@@ -299,25 +319,74 @@ read_item:
         push    r10
         xor     edx,edx
         xor     r10d,r10d
-        mov     edi,SYSTEM_CLIP_READ
-        mov     eax,SYS_SYSTEM
-        syscall
+        push    r8
+        mov     r8, [revision]
+        call    clipboard_read_snapshot
+        pop     r9
         pop     r10
         test    rax,rax
         js      .out
         push    rax
         lea     rdi,[data]
-        mov     ecx,DETAIL_ROWS*64/8
+        mov     ecx,DETAIL_ROWS*64/8+1
         xor     eax,eax
         rep stosq
         lea     rdx,[data]
-        mov     edi,SYSTEM_CLIP_SLICE
-        mov     eax,SYS_SYSTEM
-        syscall
+        mov     r8, [revision]
+        add     r10d, 3                 ; finish a UTF-8 scalar crossing the row/page
+        call    clipboard_read_snapshot_slice
+        mov     byte [preview_codec], -1
+        cmp     edx, CLIPBOARD_TEXT
+        jne     .binary
+        mov     [preview_codec], r9b
+.binary:
         pop     rcx
         test    rax,rax
         cmovns  rax,rcx
 .out:
+        ret
+
+; KLF1 header followed by a UTF-8 directory. The list preview reads
+; 48 bytes and the buffer beyond that is zeroed by read_item.
+file_list_summary:
+        cmp     r14d, 24
+        jbe     .invalid
+        cmp     dword [data], 'KLF1'
+        jne     .invalid
+        mov     eax, dword [data+4]
+        mov     edx, 'Copy'
+        cmp     eax, 4
+        je      .count
+        cmp     eax, 3
+        jne     .invalid
+        mov     edx, 'Move'
+.count:
+        mov     eax, dword [data+16]
+        test    eax, eax
+        jz      .invalid
+        lea     rdi, [text]
+        mov     [rdi], edx
+        mov     byte [rdi+4], ' '
+        add     rdi, 5
+        call    format_decimal
+        dec     rdi
+        mov     dword [rdi], ' fro'
+        mov     word [rdi+4], 'm '
+        add     rdi, 6
+        lea     rsi, [data+24]
+        mov     ecx, 24
+.next:
+        lodsb
+        cmp     al, 32
+        jb      .done
+        stosb
+        loop    .next
+.done:
+        mov     byte [rdi], 0
+        clc
+        ret
+.invalid:
+        stc
         ret
 
 paint_viewer:
@@ -352,13 +421,25 @@ paint_viewer:
         mov     edx, COLOR_TEXT
         lea     rax, [type_names]
         mov     rcx, [rax + r15 * 8]
+        test    r15d, r15d
+        jnz     .draw_type
+        movzx   eax, byte [preview_codec]
+        lea     rcx, [encodings]
+        mov     rcx, [rcx + rax * 8]
+.draw_type:
         call    draw_text
+        cmp     r15d, CLIPBOARD_FILES
+        jne     .ordinary
+        call    file_list_summary
+        jnc     .preview
+.ordinary:
         mov     ecx, 45
         cmp     r14d, ecx
         cmovb   ecx, r14d
         lea     rsi, [data]
         lea     rdi, [text]
         call    text_bytes
+.preview:
         canvas_text 232, r13d, COLOR_TEXT, text
         inc     r12d
         add     r13d, ROW_H
@@ -438,7 +519,19 @@ paint_detail:
 .show:
         cmp     byte [detail_type], CLIPBOARD_TEXT
         jne     .present
+        cmp     dword [detail_size], CEDIT_CAPACITY
+        ja      .too_large
+        cmp     dword [detail_size], TINYPAD_CAPACITY
+        ja      .large
         canvas_text 448, DETAIL_FOOTER, COLOR_TITLE, editor_hint
+        jmp     .message
+.large:
+        canvas_text 448, DETAIL_FOOTER, COLOR_TITLE, cedit_hint
+        jmp     .message
+.too_large:
+        canvas_text 24, DETAIL_FOOTER, COLOR_MUTED, preview_only
+        jmp     .present
+.message:
         mov     rcx, [detail_message]
         test    rcx, rcx
         jz      .present
@@ -461,17 +554,59 @@ detail_span:
 
 ; RSI source, RDI output, ECX byte count.
 text_bytes:
+        movzx   r9d, byte [preview_codec]
+        cmp     r9d, CLIP_UTF8
+        jne     .copy
+        ; A continuation at the start of a row was shown on the previous row.
+.skip:
         test    ecx, ecx
         jz      .out
+        mov     al, [rsi]
+        and     al, 0xc0
+        cmp     al, 0x80
+        jne     .extend
+        inc     rsi
+        dec     ecx
+        jmp     .skip
+.extend:
+        mov     edx, 3
+.more:
+        mov     al, [rsi+rcx]
+        and     al, 0xc0
+        cmp     al, 0x80
+        jne     .copy
+        inc     ecx
+        dec     edx
+        jnz     .more
+.copy:
+        mov     r8d, ecx
 .next:
         lodsb
-        lea     edx, [rax - 32]
-        cmp     dl, 94
+        cmp     al, 32
+        jb      .dot
+        cmp     al, 127
+        jb      .put
+        je      .dot
+        cmp     r9d, CLIP_ENCODING_MAX
         jbe     .put
+.dot:
         mov     al, '.'
 .put:
         stosb
         loop    .next
+        test    r9d, r9d
+        jz      .out
+        cmp     r9d, CLIP_ENCODING_MAX
+        ja      .out
+        mov     eax, r8d
+        xor     r8d, r8d
+        lea     rsi, [text]
+        lea     rdi, [converted]
+        mov     r10d, 64*3
+        call    clipboard_convert
+        lea     rdi, [text]
+        jc      .out
+        add     rdi, rax
 .out:
         mov     byte [rdi], 0
         ret
@@ -499,8 +634,11 @@ caption     db 'Clipboard Viewer'
 heading     db 'Clipboard Viewer', 0
 image_hint   db 'Tab: Image / Hex   Esc: Back', 0
 image_error  db 'Image preview unavailable.', 0
-editor_hint  db 'F4: Open in Tinypad', 0
-editor_error db 'Could not start Tinypad.', 0
+editor_hint  db 'F4 Tinypad  F5 CEdit', 0
+cedit_hint   db 'F4: Open in CEdit', 0
+cedit_path   db '/PROGRAMS/CEDIT.BIN', 0
+preview_only db 'Preview only. Text exceeds the 320 KiB editor limit.', 0
+editor_error db 'Could not start editor.', 0
 editor_path  db '/PROGRAMS/TINYPAD.BIN', 0
 editor_prefix db '--clipboard '
 .end:
@@ -510,13 +648,21 @@ delete_last db 'Delete last', 0
 delete_all  db 'Delete all', 0
 prev_page   db 'Previous page', 0
 next_page   db 'Next page', 0
-type_text   db 'Text', 0
+type_text   db 'UTF-8', 0
+type_866    db 'CP866', 0
+type_1251   db 'CP1251', 0
+type_koi8r  db 'KOI8-R', 0
 type_image  db 'Image', 0
 type_raw    db 'Raw', 0
 digits      db '0123456789ABCDEF'
 align 8
-type_names    dq type_text, type_image, type_raw
+encodings     dq type_text, type_866, type_1251, type_koi8r
+assert $ - encodings = (CLIP_ENCODING_MAX+1)*8
+type_names    dq type_text, type_image, type_raw, type_files
+assert $ - type_names = (CLIPBOARD_FILES+1)*8
+type_files db 'Files', 0
 button_labels dq delete_last, delete_all, prev_page, next_page
+include '../common/clipboard-text.inc'
 include 'image.inc'
 include '../common/clipboard-snapshot.inc'
 include '../common/canvas.inc'

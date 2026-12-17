@@ -5,13 +5,14 @@ extern long native_call(long,long,long,long,long);
 extern long compile_source(const char *,const char *,unsigned long);
 extern const char *engine_version(void),*log_text(void),*pick_result(void);
 extern void open_file_dialog(void),present(int,int);
-extern int click_event(void),key_event(void),pick_pending(void);
+extern int click_event(void),key_event(void);
+extern long picker_pid(void);
 extern const Byte *glyphs(void);
 extern void *memcpy(void *,const void *,unsigned long);
 #define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
-enum { W=450,H=326 };
+enum { PATH=4096,W=450,H=326 };
 static unsigned *const frame=(unsigned *)0x100600000UL;
-static char fields[3][128],source[256],output[256],summary[96];
+static char fields[3][PATH],source[PATH],output[PATH],summary[96];
 static int editing,scroll,ran;
 static long child;
 static unsigned length(const char *s) { unsigned n=0;while(s[n]) ++n;return n; }
@@ -20,17 +21,23 @@ static void copy(char *out,const char *s,unsigned cap) {
     memcpy(out,s,n);out[n]=0;
 }
 static void status(const char *s) { copy(summary,s,sizeof(summary)); }
-static void path_fields(const char *s) {
+static int path_fields(const char *s) {
     const char *base=s; for(const char *p=s;*p;++p) if(*p=='/') base=p+1;
+    if(!*base || base-s>=PATH || length(base)>=PATH) {
+        status("Source path does not fit the input fields");
+        return 0;
+    }
     if(base>s) {
-        unsigned n=base-s; if(n>127)n=127;
+        unsigned n=base-s;
         memcpy(fields[2],s,n); fields[2][n]=0;
     }
-    copy(fields[0],base,128);copy(fields[1],base,128);
+    copy(fields[0],base,PATH);copy(fields[1],base,PATH);
     unsigned dot=length(fields[1]);
     while(dot && fields[1][dot-1]!='.') --dot;
-    if(dot && dot+3<128) copy(fields[1]+dot,"BIN",128-dot);
-    else if(length(base)+4<128) copy(fields[1]+length(base),".BIN",128-length(base));
+    if(dot && dot+3<PATH) copy(fields[1]+dot,"BIN",PATH-dot);
+    else if(length(base)+4<PATH) copy(fields[1]+length(base),".BIN",PATH-length(base));
+    else fields[1][0]=0;
+    return 1;
 }
 static int absolute(const char *s) {
     return s[0]=='/' || (s[0]>='0' && s[0]<='9' && s[1]==':' && s[2]=='/');
@@ -40,11 +47,11 @@ static int join(char *out,const char *name) {
     unsigned n=0;
     if(!absolute(name)) {
         if(!absolute(fields[2])) return 0;
-        copy(out,fields[2],256);n=length(out);
+        copy(out,fields[2],PATH);n=length(out);
         if(out[n-1]!='/')out[n++]='/';
     }
-    if(n+length(name)>=256) return 0;
-    copy(out+n,name,256-n);return 1;
+    if(n+length(name)>=PATH) return 0;
+    copy(out+n,name,PATH-n);return 1;
 }
 static void box(int x,int y,int w,int h,unsigned c) {
     for(int j=0;j<h;++j) for(int i=0;i<w;++i) frame[(y+j)*W+x+i]=c;
@@ -98,8 +105,18 @@ static unsigned long timestamp(void) {
     if(days<0) return 0;
     return days*86400+(t>>16)*3600+((t>>8)&255)*60+(t&255);
 }
+static int same_path(const char *a,const char *b) {
+    while(*a && *b) {
+        char x=*a++,y=*b++;
+        if(x>='A' && x<='Z') x+='a'-'A';
+        if(y>='A' && y<='Z') y+='a'-'A';
+        if(x!=y) return 0;
+    }
+    return *a==*b;
+}
 static int compile(void) {
     if(!join(source,fields[0]) || !join(output,fields[1])) { status("Enter input and output paths");return 0; }
+    if(same_path(source,output)) { status("Choose an output different from the source");return 0; }
     ran=0;scroll=0;status("Assembling...");draw();
     long passes=compile_source(source,output,timestamp());
     ran=1;
@@ -121,16 +138,28 @@ static void execute(void) {
     child=OS(10,0,output,0,0);
     status(child>0?"Program started":"Cannot start program");
 }
+static int consume_option(const char **arg,const char *prefix) {
+    const char *s=*arg;
+    while(*prefix) if(*s++!=*prefix++) return 0;
+    *arg=s;
+    return 1;
+}
 void fasm_ui(const char *arg) {
-    copy(fields[2],"/",128);path_fields(arg && *arg?arg:"/EXAMPLE.ASM");
-    if(arg && *arg) compile();
+    copy(fields[2],"/",PATH);
+    if(arg && *arg) {
+        // Treat the entire suffix as the path, including embedded spaces.
+        int run=consume_option(&arg,"--run ");
+        if(!run) consume_option(&arg,"--build ");
+        if(path_fields(arg) && compile() && run) execute();
+    } else path_fields("/EXAMPLE.ASM");
     draw();
     for(;;) {
-        if(pick_pending()) {
+        if(picker_pid()) {
             const char *chosen=pick_result();
-            if(chosen) {path_fields(chosen);ran=0;status("");draw();}
+            if(chosen) {ran=0;status("");path_fields(chosen);draw();}
         }
-        long ev=OS(15,3,pick_pending()?4:-1,0,0);
+        long picker=picker_pid();
+        long ev=OS(15,picker?259:3,-1,0,picker);
         if(ev&2) {
             int pos=click_event();
             if(pos<0) continue;
@@ -157,7 +186,7 @@ void fasm_ui(const char *arg) {
             else if(scan==0x149) scroll=scroll<10?0:scroll-10;
             else if(scan==0x151 && ran) { int lines=0;for(const char *p=log_text();*p;++p) if(*p=='\n')++lines;
                  if(scroll+15<lines) scroll+=10; }
-            else if(ch>=32 && ch<127 && n<127) {s[n]=ch;s[n+1]=0;}
+            else if(ch>=32 && ch<127 && n<PATH-1) {s[n]=ch;s[n+1]=0;}
             draw();
         }
     }

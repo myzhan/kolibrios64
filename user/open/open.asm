@@ -13,7 +13,7 @@ include '../common/file-association-state.inc'
 virtual at 0x100600000
 association_storage
 chooser      db 1
-path         rb ASSOC_PATH_BYTES
+path         rb ASSOC_DOCUMENT_BYTES
 record       rb 64
 header       dq ?
 force_dialog db 1
@@ -108,7 +108,7 @@ copy_path:
         cmp     byte [rsi],0
         je      .invalid
         lea     rdi,[path]
-        lea     r9,[path+ASSOC_PATH_BYTES-1]
+        lea     r9,[path+ASSOC_DOCUMENT_BYTES-1]
         mov     r10,rdi
         cmp     byte [rsi],'/'
         je      .copy

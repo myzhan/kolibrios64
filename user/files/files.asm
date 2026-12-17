@@ -17,12 +17,12 @@ SYS_OPEN = 4
 SYS_READ = 5
 SYS_CLOSE = 6
 SYS_SEEK = 7
-SYS_STAT = 8
 SYS_PROCESS = 10
 SYS_MUTATE = 11
 include '../common/volumes.inc'
 include '../common/dirent.inc'
 include '../common/file-info.inc'
+include '../common/file-path.inc'
 include '../common/disk.inc'
 include '../common/tmpdisk.inc'
 include '../common/virtdisk.inc'
@@ -42,6 +42,10 @@ EDIT_DELETE = 5
 EDIT_RUN = 6
 EDIT_CONTENTS = 7
 EDIT_ASSOC_PATH = 8
+EDIT_SAVE_NAME = 9
+EDIT_SAVE_REPLACE = 10
+EDIT_PASTE = 11
+FILE_NOT_FOUND = -3
 POLL_CLIENT = 0x434C4E54
 POLL_PRESS = 0x100
 include '../common/pointer-config.inc'
@@ -53,6 +57,7 @@ CLIENT_W = 640
 CLIENT_H = 320
 STRIDE = CLIENT_W * 4
 PAGE_ROWS = 11
+LAST_DIRECTORY_PAGE = -1
 DIRENT_SIZE = UTF8_DIRENT_LONG_SIZE
 DIR_ATTR = 0x10
 SEEK_SET = 0
@@ -74,13 +79,14 @@ COLOR_MUTED = 0xACBCCD
 COLOR_TITLE = 0xADE8F4
 
 include '../common/file-association-state.inc'
+include '../common/cjk16.inc'
 virtual at 0x100600000
+cjk16_storage
 frame           rd CLIENT_W * CLIENT_H
 entries         rb (PAGE_ROWS + 1) * DIRENT_SIZE
 directory       rb PATH_BYTES
 target          rb PATH_BYTES
 destination     rb PATH_BYTES
-prompt_line     rb PATH_BYTES
 entry_name      rb 13
 initial_stat    rb 64
 preview         rb PREVIEW_BYTES
@@ -93,11 +99,13 @@ last_click_row  rd 1
 last_click_xy   rd 1
 page_number     rd 1
 physical_volumes rd 1
-media_generation rq 1
 volume_labels   rb volume_label_template.end - volume_label_template
+current_volume_label rb VOLUME_LABEL_BYTES
 temporary_volumes rd 1
 image_volumes rd 1
 selected        rd 1
+browse_ctrl     rd 1
+browse_shift    rd 1
 entry_count     rd 1
 preview_count   rd 1
 preview_offset  rd 1
@@ -107,22 +115,43 @@ show_preview    rb 1
 delete_tree     rb 1
 prompt_mode     rb 1
 file_info_open  rb 1
-file_info       rb FILE_INFO_SIZE
+file_info       rb BDFE_INFO_SIZE
 file_info_line  rb 24
 prompt_length   rd 1
 picker_pid      rq 1
 folder_picker   db 1
+save_picker     db 1
 picker_pipe     db 1
+picker_filter   rb PICKER_FILTER_MAX+1
+picker_suggest  rb 1024
 startup_chooser db 1
 association_storage
 assoc_choosing  db 1
 assoc_remember  db 1
 assoc_selected  rd 1
 assoc_message   rq 1
+browse_alt      rd 1
+batch_mode      rb 1
+align 16
+demo_bss = $
 end virtual
+
+include '../common/events.inc'
+include '../common/file-write.inc'
+include 'dialog-bridge.inc'
+include '../sortdir/bind.inc'
+include '../common/file-batch.inc'
+include '../common/file-transfer.inc'
+include 'core.inc'
+prompt_line = prompt
+include '../common/clipboard-text.inc'
+include '../common/utf8.inc'
+include '../common/text-input.inc'
 
 start:
         cld
+        call    bind_sort_utf8
+        mov     [od_compare],rax
         mov     r14, rdi
         mov     byte [directory], '/'
         mov     eax, SYS_VOLUMES
@@ -142,6 +171,13 @@ start:
         mov     byte [folder_picker], 1
         jmp     .read_pipe
 .pipe_picker:
+        cmp     dword [r14], '@sav'
+        jne     .open_pipe
+        cmp     word [r14+4], 'e:'
+        jne     .normal
+        mov     byte [save_picker], 1
+        jmp     .read_pipe
+.open_pipe:
         cmp     dword [r14], '@pip'
         jne     .legacy_picker
         cmp     word [r14+4], 'e:'
@@ -168,6 +204,10 @@ start:
         movzx   ecx, byte [rsi]
         test    ecx, ecx
         jz      .picker
+        cmp     cl,9
+        je      .picker_options
+        cmp     cl,' '
+        je      .parse_filter
         sub     ecx, '0'
         cmp     ecx, 9
         ja      .exit
@@ -177,6 +217,57 @@ start:
         jo      .exit
         inc     rsi
         jmp     .pid
+; PROC_LIB optional suffix: TAB directory TAB default name TAB extensions.
+; Keeping this separate preserves the original pipe and message protocols.
+.picker_options:
+        cmp     byte [picker_pipe],0
+        je      .exit
+        mov     r12,rax
+        inc     rsi
+        cmp     byte [rsi],9
+        je      .no_directory
+        cmp     byte [rsi],'/'
+        je      .directory_option
+        cmp     byte [rsi],0
+        je      .exit
+        cmp     byte [rsi+1],0
+        je      .exit
+        cmp     word [rsi+1],':/'
+        jne     .exit
+.directory_option:
+        lea     rdi,[directory]
+        mov     ecx,PATH_BYTES
+        call    picker_option
+        jc      .exit
+        jmp     .default_name
+.no_directory:
+        inc     rsi
+.default_name:
+        lea     rdi,[picker_suggest]
+        mov     ecx,1024
+        call    picker_option
+        jc      .exit
+        cmp     byte [rsi],0
+        jne     .validate_filter
+        mov     rax,r12
+        jmp     .picker
+.parse_filter:
+        cmp     byte [picker_pipe],0
+        je      .exit
+        cmp     byte [folder_picker],0
+        jne     .exit
+        cmp     byte [save_picker],0
+        jne     .exit
+        mov     r12,rax
+        inc     rsi
+.validate_filter:
+        call    picker_filter_length
+        test    eax,eax
+        js      .exit
+        lea     ecx,[eax+1]
+        lea     rdi,[picker_filter]
+        rep     movsb
+        mov     rax,r12
 .picker:
         test    rax, rax
         jz      .exit
@@ -189,6 +280,12 @@ start:
         mov     edi, 35                 ; SYSTEM_WINDOW_TITLE
         lea     rsi, [picker_title]
         mov     edx, picker_title.end-picker_title
+        cmp     byte [save_picker], 0
+        je      .check_folder
+        lea     rsi, [save_title]
+        mov     edx, save_title.end-save_title
+        jmp     .set_title
+.check_folder:
         cmp     byte [folder_picker], 0
         je      .set_title
         lea     rsi, [folder_title]
@@ -227,8 +324,7 @@ start:
 .stat_argument:
         lea     rdi, [directory]
         lea     rsi, [initial_stat]
-        mov     eax, SYS_STAT
-        syscall
+        call    od_stat
         test    eax, eax
         jnz     .load_initial
         test    byte [initial_stat + 8], DIR_ATTR
@@ -277,11 +373,28 @@ start:
         test    eax, eax
         jnz     .paint
         mov     eax, SYS_READ_KEY
+        cmp     byte [prompt_mode],0
+        je      .read_key
+        mov     edi,SYSTEM_READ_KEY_TEXT
+        mov     eax,SYS_SYSTEM
+.read_key:
         syscall
         test    edx, edx
         jz      .park
+        mov     ecx, edx
+        and     ecx, 0x7f
+        cmp     ecx,0x2a
+        je      .shift_key
+        cmp     ecx,0x36
+        je      .shift_key
+        cmp     ecx, 0x1d
+        je      .control_key
+        cmp     ecx,0x38
+        je      .alt_key
         test    edx, 0x80               ; release
         jnz     .key
+        cmp     dword [od_running],0
+        jne     .job_key
         cmp     byte [prompt_mode], 0
         jne     .prompt_key
         cmp     byte [assoc_choosing], 0
@@ -289,12 +402,149 @@ start:
         cmp     byte [file_info_open], 0
         jne     .info_key
         mov     dword [last_click_row], -1
+        cmp     byte [show_preview],0
+        jne     .normal_key
+        cmp     dword [browse_alt],0
+        je      .menu_key
+        lea     edi,[edx-0x3a]
+        cmp     edi,1
+        jb      .menu_key
+        cmp     edi,3
+        ja      .menu_key
+.open_menu:
+        mov     dword [last_click_row],-1
+        push    rdi
+        call    query_virtual_volumes
+        pop     rdi
+        mov     esi,[physical_volumes]
+        mov     edx,[temporary_volumes]
+        mov     ecx,[image_volumes]
+        movzx   r8d,byte [folder_picker]
+        dialog_call od_open
+        jmp     .paint
+.menu_key:
+        cmp     dword [od_menu],0
+        je      .normal_key
+        mov     edi,edx
+        xor     esi,esi
+.menu_input:
+        lea     rdx,[directory]
+        dialog_call od_input
+        test    eax,eax
+        jnz     .switch_directory
+        jmp     .paint
+.normal_key:
         cmp     edx, 0x01               ; Esc
         je      .exit
         cmp     edx, 0x0E               ; Backspace
         je      .back
         cmp     byte [show_preview], 0
         jne     .preview_key
+        cmp     edx,0x152
+        je      .toggle_mark
+        cmp     edx,0x52
+        je      .toggle_mark
+        cmp     dword [browse_ctrl],0
+        je      .navigation
+        cmp     qword [picker_pid],0
+        jne     .mark_keys
+        cmp     edx,0x2e
+        je      .copy_list
+        cmp     edx,0x2d
+        je      .cut_list
+        cmp     edx,0x2f
+        je      .paste_list
+.mark_keys:
+        cmp     edx,0x1e
+        je      .mark_all
+        cmp     edx,0x4e
+        je      .mark_all
+        cmp     edx,0x4a
+        je      .mark_none
+        cmp     edx,0x137
+        je      .mark_invert
+        cmp     edx,0x37
+        je      .mark_invert
+        cmp     edx, 0x13               ; Ctrl+R reloads the directory
+        jne     .navigation
+        call    reset_marks
+        jmp     .refresh_directory
+.copy_list:
+        mov     edi,MUT_COPY
+        jmp     .publish_list
+.cut_list:
+        mov     edi,MUT_MOVE
+.publish_list:
+        lea     rsi,[directory]
+        lea     rdx,[entries]
+        mov     ecx,[entry_count]
+        mov     r8d,[selected]
+        mov     r9,[media_generation]
+        dialog_call od_publish_files
+        jmp     .batch_message
+.paste_list:
+        lea     rdi,[directory]
+        dialog_call od_prepare_paste
+        test    rax,rax
+        jnz     .batch_message
+        jmp     .paint
+.job_key:
+        cmp     edx,1
+        jne     .job_tick
+.job_cancel:
+        mov     edi,1
+        jmp     .job_step
+.job_tick:
+        xor     edi,edi
+.job_step:
+        dialog_call od_step
+        test    eax,eax
+        jz      .key
+        cmp     eax,1
+        je      .paint
+        cmp     eax,2
+        jne     .batch_result
+        mov     ebx,EDIT_PASTE
+        jmp     .start_prompt
+.toggle_mark:
+        xor     ebx,ebx
+        jmp     .change_mark
+.mark_none:
+        call    reset_marks
+        mov     qword [message],0
+        jmp     .paint
+.mark_all:
+        mov     ebx,1
+        jmp     .change_mark
+.mark_invert:
+        mov     ebx,2
+.change_mark:
+        mov     edi,ebx
+        lea     rsi,[directory]
+        lea     rdx,[entries]
+        mov     ecx,[page_number]
+        mov     r8d,[entry_count]
+        mov     r9d,[selected]
+        dialog_call od_mark
+        mov     [message],rax
+        test    rax,rax
+        jnz     .paint
+        test    ebx,ebx
+        jnz     .paint
+        mov     eax,[selected]
+        inc     eax
+        cmp     eax,[entry_count]
+        jb      .down
+        cmp     byte [more_pages],0
+        jne     .next
+        jmp     .paint
+.navigation:
+        cmp     edx, 0x47               ; numeric keypad navigation
+        jb      .arrows
+        cmp     edx, 0x51
+        ja      .arrows
+        or      edx, 0x100
+.arrows:
         cmp     edx, 0x148
         je      .up
         cmp     edx, 0x150
@@ -303,6 +553,14 @@ start:
         je      .previous
         cmp     edx, 0x14D
         je      .next
+        cmp     edx, 0x149
+        je      .page_up
+        cmp     edx, 0x151
+        je      .page_down
+        cmp     edx, 0x147
+        je      .home
+        cmp     edx, 0x14F
+        je      .end
         cmp     byte [folder_picker], 0
         je      .file_commands
         cmp     edx, 0x3e               ; F4 chooses the displayed folder
@@ -312,6 +570,13 @@ start:
         call    send_picker_path
         jmp     .paint
 .file_commands:
+        cmp     byte [save_picker], 0
+        je      .browse_commands
+        cmp     edx, 0x3e
+        jne     .browse_commands
+        mov     ebx, EDIT_SAVE_NAME
+        jmp     .start_prompt
+.browse_commands:
         cmp     edx, 0x3d               ; F3 forces byte preview, including associated models
         je      .preview_selection
         cmp     edx, 0x40               ; F6
@@ -376,6 +641,20 @@ start:
         mov     eax, SYS_POLL
         mov     edi, POLL_CLIENT
         syscall
+        cmp     dword [od_running],0
+        je      .idle_click
+        test    edx,POLL_PRESS
+        jz      .job_tick
+        movzx   ecx,ax
+        sub     ecx,12
+        cmp     ecx,100
+        ja      .job_tick
+        shr     eax,16
+        sub     eax,272
+        cmp     eax,24
+        jbe     .job_cancel
+        jmp     .job_tick
+.idle_click:
         test    edx, POLL_PRESS
         jz      .key
         push    rax
@@ -388,15 +667,48 @@ start:
         pop     rax
         jnz     .paint
         cmp     byte [prompt_mode], 0
-        jne     .key
+        je      .browse_click
+        cmp     byte [prompt_mode],EDIT_SAVE_REPLACE
+        jae     .key
+        cmp     byte [prompt_mode],EDIT_DELETE
+        je      .key
+        mov     edi,eax
+        dialog_call od_edit_click
+        jmp     .paint
+.browse_click:
         cmp     byte [assoc_choosing], 0
         jne     .association_click
         cmp     byte [file_info_open], 0
         jne     .key
         cmp     byte [show_preview], 0
         jne     .key
+        cmp     dword [od_menu],0
+        je      .normal_click
+        xor     edi,edi
+        mov     esi,eax
+        test    esi,esi
+        jnz     .menu_input
+        inc     esi
+        jmp     .menu_input
+.normal_click:
         mov     ecx, eax                ; packed client position
         shr     eax, 16
+        cmp     eax,263
+        jb      .volume_line
+        cmp     eax,279
+        jae     .clear_click
+        cmp     qword [message],0
+        jne     .clear_click
+        movzx   eax,cx
+        sub     eax,12
+        cmp     eax,3*144
+        jae     .clear_click
+        xor     edx,edx
+        mov     ecx,144
+        div     ecx
+        lea     edi,[eax+1]
+        jmp     .open_menu
+.volume_line:
         cmp     dword [physical_volumes], 1
         jbe     .list_click
         cmp     eax, VOLUME_TOP
@@ -468,16 +780,51 @@ start:
 .clear_click:
         mov     dword [last_click_row], -1
         jmp     .key
+.alt_key:
+        mov     ecx,edx
+        shr     ecx,8
+        test    edx,0x80
+        jnz     .release_alt
+        bts     [browse_alt],ecx
+        jmp     .key
+.release_alt:
+        btr     [browse_alt],ecx
+        jmp     .key
+.shift_key:
+        cmp     ecx,0x36
+        sete    cl
+        test    edx,0x80
+        jnz     .release_shift
+        bts     [browse_shift],ecx
+        jmp     .key
+.release_shift:
+        btr     [browse_shift],ecx
+        jmp     .key
+.control_key:
+        mov     ecx, edx
+        shr     ecx, 8                  ; left and right Ctrl occupy separate bits
+        test    edx, 0x80
+        jnz     .release_control
+        bts     [browse_ctrl], ecx
+        jmp     .key
+.release_control:
+        btr     [browse_ctrl], ecx
+        jmp     .key
 .up:
         cmp     dword [selected], 0
-        je      .key
+        je      .up_cross_page
         dec     dword [selected]
         jmp     .paint
+.up_cross_page:
+        cmp     dword [page_number], 0
+        je      .key
+        dec     dword [page_number]
+        jmp     .select_last_on_page
 .down:
         mov     eax, [selected]
         inc     eax
         cmp     eax, [entry_count]
-        jae     .key
+        jae     .next
         mov     [selected], eax
         jmp     .paint
 .previous:
@@ -490,6 +837,35 @@ start:
         je      .key
         inc     dword [page_number]
         jmp     .reload
+.page_up:
+        cmp     dword [page_number], 0
+        je      .key
+        dec     dword [page_number]
+        jmp     .refresh_directory
+.page_down:
+        cmp     byte [more_pages], 0
+        je      .key
+        inc     dword [page_number]
+.refresh_directory:
+        mov     r14d, [selected]
+        jmp     .reload_and_select
+.home:
+        mov     dword [page_number], 0
+        jmp     .reload
+.end:
+        mov     dword [page_number], LAST_DIRECTORY_PAGE
+.select_last_on_page:
+        mov     r14d, PAGE_ROWS - 1
+.reload_and_select:
+        call    load_directory
+        xor     edx, edx
+        mov     eax, [entry_count]
+        dec     eax
+        cmovs   eax, edx
+        cmp     eax, r14d
+        cmova   eax, r14d
+        mov     [selected], eax
+        jmp     .paint
 .preview_key:
         cmp     edx, 0x14B              ; Left
         je      .preview_previous
@@ -543,6 +919,7 @@ start:
         test    al, al
         jnz     .scan_parent
         mov     byte [rdi], 0
+        call    reset_marks
         mov     dword [page_number], 0
 .reload:
         call    load_directory
@@ -631,6 +1008,7 @@ start:
 .select_volume:
         call    set_physical_root
 .switch_directory:
+        call    reset_marks
         mov     dword [last_click_row], -1
         mov     dword [page_number], 0
         jmp     .reload
@@ -644,6 +1022,13 @@ start:
         mov     ebx, EDIT_FOLDER
         jmp     .start_prompt
 .selected_action:
+        cmp     ebx,EDIT_RUN
+        je      .single_action
+        cmp     dword [od_marked],0
+        je      .single_action
+        mov     byte [batch_mode],1
+        jmp     .start_prompt
+.single_action:
         call    selected_path
         test    rax, rax
         jz      .paint
@@ -655,49 +1040,98 @@ start:
         jnz     .operation_failed
 .start_prompt:
         mov     [prompt_mode], bl
-        mov     dword [prompt_length], 0
-        mov     byte [prompt_line], 0
+        xor     edi,edi
+        xor     esi,esi
+        cmp     ebx,EDIT_SAVE_NAME
+        sete    sil                     ; save picker accepts one component
+        jne     .without_suggestion
+        lea     rdi,[picker_suggest]
+        jmp     .edit_begin
+.without_suggestion:
+        cmp     byte [batch_mode],0
+        jne     .edit_begin
+        cmp     ebx,EDIT_MOVE
+        je      .edit_source
+        cmp     ebx,EDIT_COPY
+        jne     .edit_begin
+.edit_source:
+        lea     rdi,[target]
+.edit_begin:
+        dialog_call od_edit_begin
+        mov     [prompt_length],eax
         jmp     .paint
 .prompt_key:
         cmp     edx, 0x01
         je      .cancel_prompt
         cmp     edx, 0x1c
         je      .submit
-        lea     r8, [prompt_line]
-        mov     ecx, [prompt_length]
-        cmp     edx, 0x0e
-        je      .erase_char
+        cmp     edx, 0x11c
+        je      .submit
+        cmp     byte [prompt_mode], EDIT_SAVE_REPLACE
+        jae     .key
         cmp     byte [prompt_mode], EDIT_DELETE
         je      .key
-        cmp     ecx, PATH_BYTES - 1
-        jae     .key
-        cmp     al, ' '
-        jb      .key
-        cmp     al, '~'
-        ja      .key
-        mov     byte [r8 + rcx], al
-        inc     ecx
-        jmp     .edited
-.erase_char:
-        test    ecx, ecx
-        jz      .key
-        dec     ecx
-.edited:
-        mov     byte [r8 + rcx], 0
-        mov     [prompt_length], ecx
+        mov     edi,edx
+        mov     esi,eax
+        xor     edx,edx
+        cmp     dword [browse_ctrl],0
+        setne   dl
+        cmp     dword [browse_shift],0
+        je      .send_edit
+        or      edx,2
+.send_edit:
+        dialog_call od_edit_key
+        mov     [prompt_length],eax
         jmp     .paint
 .cancel_prompt:
+        mov     byte [batch_mode],0
         mov     byte [prompt_mode], 0
         jmp     .paint
 .submit:
         movzx   ebx, byte [prompt_mode]
         mov     byte [prompt_mode], 0
+        cmp     ebx,EDIT_PASTE
+        jne     .not_paste
+        dialog_call od_execute_paste
+        jmp     .paint
+.not_paste:
+        cmp     byte [batch_mode],0
+        je      .single_submit
+        mov     byte [batch_mode],0
+        cmp     ebx,EDIT_DELETE
+        je      .batch
+        call    prompt_path
+        jc      .operation_failed
+.batch:
+        mov     edi,ebx
+        lea     rsi,[directory]
+        lea     rdx,[destination]
+        dialog_call od_batch
+        test    rax,rax
+        jnz     .batch_message
+        jmp     .paint
+.batch_result:
+        dialog_call od_result
+        cmp     dword [od_completed],0
+        je      .batch_message
+        push    rax
+        call    reset_marks
+        call    load_directory
+        pop     rax
+.batch_message:
+        mov     [message],rax
+        jmp     .paint
+.single_submit:
         cmp     ebx, EDIT_DELETE
-        je      .delete
+        je      .single_job
         cmp     ebx, EDIT_RUN
         je      .run
         cmp     ebx, EDIT_CONTENTS
         je      .create
+        cmp     ebx, EDIT_SAVE_NAME
+        je      .save_name
+        cmp     ebx, EDIT_SAVE_REPLACE
+        je      .return_save_path
         cmp     ebx, EDIT_ASSOC_PATH
         jne     .path_operation
         call    association_add_path
@@ -711,32 +1145,50 @@ start:
         lea     rsi, [destination]
         cmp     ebx, EDIT_FOLDER
         je      .mutate
-        lea     rsi, [target]
-        lea     rdx, [destination]
-        mov     edi, ebx               ; EDIT_MOVE/COPY are MUT_MOVE/COPY
-        jmp     .mutate
+.single_job:
+        mov     edi,ebx
+        mov     esi,[selected]
+        imul    esi,DIRENT_SIZE
+        lea     rax,[entries]
+        add     rsi,rax
+        lea     rdx,[target]
+        lea     rcx,[destination]
+        dialog_call od_single
+        jmp     .paint
 .contents:
         mov     ebx, EDIT_CONTENTS
         jmp     .start_prompt
-.delete:
-        mov     edi, MUT_DELETE
-        mov     eax, MUT_DELETE_TREE
-        cmp     byte [delete_tree], 0
-        cmovne  edi, eax
-        lea     rsi, [target]
-        jmp     .mutate
+.save_name:
+        call    save_name_valid
+        jc      .save_name_failed
+        call    prompt_path
+        jc      .save_name_failed
+        call    choose_save_path
+        jmp     .paint
+.save_name_failed:
+        lea     rax, [text_save_invalid]
+        mov     [message], rax
+        jmp     .paint
+.return_save_path:
+        lea     rdx, [destination]
+        mov     rsi, [picker_pid]
+        call    send_picker_path
+        jmp     .paint
 .create:
         mov     edi, MUT_CREATE
         lea     rsi, [destination]
         lea     rdx, [prompt_line]
         mov     r10d, [prompt_length]
 .mutate:
+        mov     rax,MUTATE_PATH_UTF8
+        or      rdi,rax
         mov     eax, SYS_MUTATE
         bts     rdi, MUTATE_CHECK_MEDIA_BIT
         mov     r8, [media_generation]
         syscall
         test    rax, rax
         jnz     .operation_failed
+        call    reset_marks
         mov     dword [page_number], 0
         jmp     .reload
 .run:
@@ -775,6 +1227,15 @@ refresh_physical_volumes:
         mov     [physical_volumes], r8d
         ret
 .media_changed:
+        push    rdx
+        push    r8
+        push    r9
+        dialog_call od_abort_job
+        call    reset_marks
+        pop     r9
+        pop     r8
+        pop     rdx
+        mov     dword [od_menu],0
         mov     [media_generation], r9
         mov     [physical_volumes], r8d
         mov     byte [prompt_mode], 0
@@ -834,7 +1295,8 @@ set_physical_root:
         mov     dword [directory], eax
         ret
 
-; Pull one bounded page, with one extra entry to detect a subsequent page.
+; Stream to the requested page with one lookahead entry. If the directory
+; shrank or the caller requested End, keep the last nonempty page.
 load_directory:
         push    r12
         push    r13
@@ -843,35 +1305,64 @@ load_directory:
         mov     dword [selected], 0
         mov     dword [entry_count], 0
         mov     byte [more_pages], 0
+        mov     byte [current_volume_label], 0
         lea     rdi, [directory]
-        xor     esi, esi
-        mov     eax, SYS_OPEN
-        syscall
+        call    od_open_dir
         test    rax, rax
         js      .failed
         mov     r12d, eax
-        mov     r13d, [page_number]
-.skip:
-        mov     r10d, PAGE_ROWS * DIRENT_SIZE
-        test    r13d, r13d
-        jz      .read
+        cmp     dword [od_marked],0
+        jne     .catalog
+        cmp     dword [od_order],0
+        je      .stream
+.catalog:
+        mov     edi,r12d
+        lea     rsi,[entries]
+        lea     rdx,[page_number]
+        dialog_call od_sorted
+        mov     r13d,[page_number]
+        test    eax,eax
+        js      .close_with_error
+        cmp     eax,PAGE_ROWS
+        ja      .full_page
+        jmp     .count
+.stream:
+        xor     r13d, r13d
+        lea     rdx, [entries]
+        mov     r10d, (PAGE_ROWS + 1) * DIRENT_SIZE
         call    read_entries
-        cmp     rax, PAGE_ROWS * DIRENT_SIZE
-        jne     .close_with_error
-        dec     r13d
-        jmp     .skip
-.read:
-        add     r10d, DIRENT_SIZE
-        call    read_entries
+.page:
         test    rax, rax
         js      .close_with_error
         shr     eax, 10
         cmp     eax, PAGE_ROWS
         jbe     .count
+        cmp     r13d, [page_number]
+        je      .full_page
+        inc     r13d
+        lea     rsi, [entries + PAGE_ROWS * DIRENT_SIZE]
+        lea     rdi, [entries]
+        mov     ecx, DIRENT_SIZE / 8
+        rep     movsq
+        mov     rdx, rdi
+        mov     r10d, PAGE_ROWS * DIRENT_SIZE
+        call    read_entries
+        test    rax, rax
+        js      .close_with_error
+        add     rax, DIRENT_SIZE        ; include the entry carried from lookahead
+        jmp     .page
+.full_page:
         mov     byte [more_pages], 1
         mov     eax, PAGE_ROWS
 .count:
+        mov     [page_number], r13d
         mov     [entry_count], eax
+        mov     edi,SYSTEM_VOLUME_LABEL
+        lea     rsi,[directory]
+        lea     rdx,[current_volume_label]
+        mov     r10d,VOLUME_LABEL_BYTES
+        mov     eax,SYS_SYSTEM
+        syscall
 .close:
         mov     edi, r12d
         mov     eax, SYS_CLOSE
@@ -880,10 +1371,12 @@ load_directory:
         pop     r12
         ret
 .close_with_error:
+        mov     dword [page_number], 0
         lea     rax, [text_read_error]
         mov     [message], rax
         jmp     .close
 .failed:
+        mov     dword [page_number], 0
         lea     rax, [text_read_error]
         mov     [message], rax
         pop     r13
@@ -991,11 +1484,140 @@ volume_root_offset:
         ret
 
 read_entries:
-        mov     edi, SYSTEM_READDIR_UTF8_LONG
-        mov     esi, r12d
-        lea     rdx, [entries]
-        mov     eax, SYS_SYSTEM
+        cmp     byte [folder_picker],0
+        jne     read_filtered_entries
+        cmp     dword [od_show_all],0
+        jne     .read
+        cmp     byte [picker_filter],0
+        jne     read_filtered_entries
+.read:
+        mov     edi,SYSTEM_READDIR_UTF8_LONG
+        mov     esi,r12d
+        mov     eax,SYS_SYSTEM
         syscall
+        ret
+
+; Read into the unused tail of the page. Compact each batch in place
+; and fetch more rows until the page is full or the directory ends.
+read_filtered_entries:
+        push    rbx
+        push    rbp
+        push    r13
+        push    r14
+        push    r15
+        mov     r13,r10
+        mov     r14,rdx
+        mov     rbx,rdx
+.batch:
+        mov     rdx,r14
+        mov     r10,r13
+        call    read_entries.read
+        test    rax,rax
+        js      .out
+        jz      .done
+        mov     r15,r14
+        lea     rbp,[r15+rax]
+.entry:
+        test    byte [r15],DIR_ATTR
+        jnz     .keep
+        cmp     byte [folder_picker],0
+        jne     .advance
+        lea     rsi,[r15+UTF8_DIRENT_NAME]
+        cmp     byte [rsi],0
+        jne     .match
+        lea     rsi,[r15+16]
+        call    format_name
+        lea     rsi,[entry_name]
+.match:
+        call    picker_matches_name
+        test    eax,eax
+        jz      .advance
+.keep:
+        cmp     r14,r15
+        je      .kept
+        mov     rdi,r14
+        mov     rsi,r15
+        mov     ecx,DIRENT_SIZE/8
+        rep     movsq
+.kept:
+        add     r14,DIRENT_SIZE
+        sub     r13,DIRENT_SIZE
+.advance:
+        add     r15,DIRENT_SIZE
+        cmp     r15,rbp
+        jb      .entry
+        test    r13,r13
+        jnz     .batch
+.done:
+        mov     rax,r14
+        sub     rax,rbx
+.out:
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     rbp
+        pop     rbx
+        ret
+
+; Match the suffix after the last dot, case-insensitively for ASCII.
+picker_matches_name:
+        xor     edx,edx
+.scan:
+        lodsb
+        test    al,al
+        jz      .suffix
+        cmp     al,'.'
+        cmove   rdx,rsi
+        jmp     .scan
+.suffix:
+        test    rdx,rdx
+        jz      .no
+        lea     rdi,[picker_filter]
+.token:
+        mov     rsi,rdx
+.compare:
+        mov     al,[rsi]
+        mov     cl,[rdi]
+        test    al,al
+        jz      .suffix_end
+        test    cl,cl
+        jz      .no
+        cmp     cl,','
+        je      .next_token
+        cmp     al,cl
+        je      .same
+        xor     al,cl
+        cmp     al,0x20
+        jne     .skip
+        or      cl,0x20
+        sub     cl,'a'
+        cmp     cl,25
+        ja      .skip
+.same:
+        inc     rsi
+        inc     rdi
+        jmp     .compare
+.suffix_end:
+        cmp     cl,','
+        je      .yes
+        test    cl,cl
+        jz      .yes
+.skip:
+        mov     al,[rdi]
+        test    al,al
+        jz      .no
+        cmp     al,','
+        je      .next_token
+        inc     rdi
+        jmp     .skip
+.next_token:
+        inc     rdi
+        jmp     .token
+.yes:
+        mov     eax,1
+        ret
+.no:
+        xor     eax,eax
         ret
 
 ; rsi points to the raw 11-byte FAT name. Return a terminated short name.
@@ -1034,12 +1656,15 @@ open_selection:
         lea     rdi, [directory]
         mov     ecx, PATH_BYTES
         rep     movsb
+        call    reset_marks
         mov     dword [page_number], 0
         jmp     load_directory
 .file:
         mov     rsi, [picker_pid]
         test    rsi, rsi
         jz      .associate
+        cmp     byte [save_picker], 0
+        jne     choose_existing_save_path
         lea     rdx, [target]
         cmp     byte [folder_picker], 0
         jne     .done
@@ -1050,6 +1675,71 @@ open_selection:
         test    rax, rax
         js      preview_target
 .done:
+        ret
+
+; All save results pass through the same stat and overwrite confirmation.
+choose_existing_save_path:
+        lea     rsi, [target]
+        lea     rdi, [destination]
+        mov     ecx, PATH_BYTES / 8
+        rep     movsq
+choose_save_path:
+        lea     rdi, [destination]
+        lea     rsi, [initial_stat]
+        call    od_stat
+        cmp     eax, FILE_NOT_FOUND
+        je      .return_path
+        test    eax, eax
+        jnz     .refuse
+        test    byte [initial_stat + 8], DIR_ATTR or FILE_INFO_READ_ONLY
+        jnz     .refuse
+        xor     eax, eax
+        lea     rdi, [destination]
+        mov     ecx, PATH_BYTES
+        repne   scasb
+        mov     eax, PATH_BYTES - 1
+        sub     eax, ecx
+        mov     [prompt_length], eax
+        lea     rsi, [destination]
+        lea     rdi, [prompt_line]
+        lea     ecx, [eax + 1]
+        rep     movsb
+        mov     byte [prompt_mode], EDIT_SAVE_REPLACE
+        ret
+.return_path:
+        lea     rdx, [destination]
+        mov     rsi, [picker_pid]
+        jmp     send_picker_path
+.refuse:
+        lea     rax, [text_save_unavailable]
+        mov     [message], rax
+        ret
+
+save_name_valid:
+        lea     rsi, [prompt_line]
+        mov     ecx, [prompt_length]
+        test    ecx, ecx
+        jz      .invalid
+        cmp     byte [rsi], ' '
+        je      .invalid
+        mov     al, [rsi + rcx - 1]
+        cmp     al, ' '
+        je      .invalid
+        cmp     al, '.'
+        je      .invalid
+.character:
+        lodsb
+        lea     rdi, [save_forbidden_chars]
+        push    rcx
+        mov     ecx, save_forbidden_chars.end - save_forbidden_chars
+        repne   scasb
+        pop     rcx
+        je      .invalid
+        loop    .character
+        clc
+        ret
+.invalid:
+        stc
         ret
 
 send_picker_path:
@@ -1222,9 +1912,7 @@ load_preview:
         lea     rax, [text_read_error]
         mov     [message], rax
         lea     rdi, [target]
-        xor     esi, esi
-        mov     eax, SYS_OPEN
-        syscall
+        call    open_utf8
         test    rax, rax
         js      .done
         mov     r12d, eax
@@ -1303,12 +1991,17 @@ paint:
         lea     rcx, [target]
 .heading:
         call    draw_text
+        cmp     dword [od_running],0
+        je      .check_prompt
+        dialog_call od_paint_job
+        jmp     .blit
+.check_prompt:
         cmp     byte [prompt_mode], 0
         jne     .prompt
         cmp     byte [show_preview], 0
         jne     .preview
         cmp     dword [physical_volumes], 1
-        jbe     .list
+        jbe     .current_label
         lea     rsi, [volume_label_template]
         lea     rdi, [volume_labels]
         mov     ecx, volume_label_template.end - volume_label_template
@@ -1328,6 +2021,18 @@ paint:
         mov     edi, 12
         mov     esi, VOLUME_TOP
         mov     edx, COLOR_MUTED
+        call    draw_text
+.current_label:
+        cmp     byte [current_volume_label],0
+        je      .list
+        mov     edi,260
+        test    dword [physical_volumes],0x30
+        jz      .label_position
+        mov     edi,316
+.label_position:
+        mov     esi,VOLUME_TOP
+        mov     edx,COLOR_MUTED
+        lea     rcx,[current_volume_label]
         call    draw_text
 .list:
         xor     r12d, r12d
@@ -1371,7 +2076,16 @@ paint:
         call    draw_text
         mov     edi, 76
         lea     esi, [r13d + 1]
-        mov     edx, COLOR_TEXT
+        imul    ecx,[page_number],PAGE_ROWS
+        add     ecx,r12d
+        cmp     dword [od_marked],0
+        je      .mark_color
+        lea     rax,[od_marks]
+        cmp     byte [rax+rcx],0
+.mark_color:
+        mov     edx,COLOR_TEXT
+        mov     eax,0xff6060
+        cmovne  edx,eax
         pop     rcx
         call    draw_text
         inc     r12d
@@ -1395,6 +2109,9 @@ paint:
         cmovne  rcx, rax
         cmp     byte [folder_picker], 0
         lea     rax, [text_folder_keys]
+        cmovne  rcx, rax
+        cmp     byte [save_picker], 0
+        lea     rax, [text_save_keys]
         cmovne  rcx, rax
         call    draw_text
         lea     rcx, [text_browse_keys]
@@ -1442,13 +2159,30 @@ paint:
         call    draw_text
         mov     rcx, [message]
         test    rcx, rcx
-        jz      .blit
+        jnz     .status_line
+        cmp     byte [show_preview],0
+        jne     .blit
+        lea     rcx,[text_menu_keys]
+.status_line:
         mov     edi, 12
         mov     esi, 263
         mov     edx, COLOR_TITLE
         call    draw_text
         jmp     .blit
 .prompt:
+        cmp     byte [prompt_mode],EDIT_PASTE
+        jne     .edit_prompt
+        dialog_call od_paint_paste
+        jmp     .blit
+.edit_prompt:
+        cmp     byte [batch_mode],0
+        je      .single_title
+        dialog_call od_preview
+        movzx   edi,byte [prompt_mode]
+        dialog_call od_prompt
+        mov     rcx,rax
+        jmp     .prompt_title
+.single_title:
         movzx   eax, byte [prompt_mode]
         lea     rcx, [text_prompts]
         mov     rcx, [rcx + rax*8 - 8]
@@ -1462,22 +2196,21 @@ paint:
         mov     esi, 44
         mov     edx, COLOR_TITLE
         call    draw_text
-        lea     rcx, [prompt_line]
-        mov     eax, [prompt_length]
-        sub     eax, 74
-        jbe     .prompt_value
-        add     rcx, rax
-.prompt_value:
-        mov     edi, 12
-        mov     esi, 68
-        mov     edx, COLOR_TEXT
-        call    draw_text
-        mov     edi, 12
-        mov     esi, 298
-        mov     edx, COLOR_MUTED
-        lea     rcx, [text_prompt_keys]
-        call    draw_text
+        lea     rdi,[frame]
+        xor     esi,esi
+        cmp     byte [prompt_mode],EDIT_SAVE_REPLACE
+        sete    sil
+        cmp     byte [prompt_mode],EDIT_DELETE
+        jne     .draw_editor
+        mov     esi,1
+.draw_editor:
+        dialog_call od_paint_edit
 .blit:
+        cmp     dword [od_menu],0
+        je      .present
+        lea     rdi,[frame]
+        dialog_call od_paint
+.present:
         mov     eax, SYS_BLIT
         lea     rdi, [frame]
         mov     esi, CLIENT_X
@@ -1552,6 +2285,26 @@ format_preview_line:
 include '../common/file-association.inc'
 include '../common/file-association-config.inc'
 include '../common/fileio.inc'
+; Copy one bounded, tab-terminated field; do not read past argument NUL.
+picker_option:
+        lodsb
+        cmp     al,9
+        je      .done
+        cmp     al,32
+        jb      .invalid
+        dec     ecx
+        jz      .invalid
+        stosb
+        jmp     picker_option
+.done:
+        mov     byte [rdi],0
+        clc
+        ret
+.invalid:
+        stc
+        ret
+
+include '../common/picker-filter.inc'
 include '../common/ini-edit.inc'
 include 'association-dialog.inc'
 include 'file-info-dialog.inc'
@@ -1559,6 +2312,15 @@ folder_title db 'Choose folder'
 .end:
 text_folder_keys db 'ENTER Open folder    F4 Choose this folder    F6 Change volume    ESC Cancel',0
 picker_title      db 'Open file'
+.end:
+save_title        db 'Save file'
+.end:
+text_save_keys    db 'F4 New name  ENTER Open folder or choose file  F6 Volume  ESC Cancel', 0
+text_save_invalid db 'Enter a valid filename in the current folder.', 0
+text_save_unavailable db 'This path cannot be used for saving.', 0
+text_save_name    db 'Save as a new file in this folder', 0
+text_save_replace db 'Replace the existing file?', 0
+save_forbidden_chars db '/', 92, ':*?"<>|'
 .end:
 text_picker_keys  db 'F3 Preview    F6 Change volume    ENTER Choose file    ESC Cancel', 0
 text_picker_busy  db 'The application is busy. Press Enter to retry.', 0
@@ -1569,15 +2331,15 @@ text_read_error   db 'Could not read this path.', 0
 text_long_path    db 'Path is too long.', 0
 text_empty_dir    db 'Empty folder.', 0
 text_empty_file   db 'Empty file.', 0
-text_browse_keys  db 'UP/DOWN Select   LEFT/RIGHT Page   ENTER Open   BACKSPACE Parent   F10 Info', 0
+text_menu_keys    db 'Alt+F1 Disks      Alt+F2 Sort       Alt+F3 Filter     Ins Mark   Ctrl+A All',0
+text_browse_keys  db 'Ctrl+C Copy   Ctrl+X Cut   Ctrl+V Paste   Ctrl+R Refresh   BS Parent', 0
 text_preview_keys db 'LEFT/RIGHT or PGUP/PGDN Page   HOME/END   BACKSPACE Folder   ESC Exit', 0
 text_offset       db 'Offset 0x'
 text_offset_end:
 text_file_keys    db 'F2 Rename  F3 Preview  F4 New  F5 Copy  F7 Folder  F8 Open With  F9 Run  DEL', 0
-volume_label_template db 'Volumes 0:   1:   2:   3:', 0
+volume_label_template db 'Volumes 0:   1:   2:   3:   4:   5:', 0
 .end:
 text_volume_keys  db 'F2 Move  F3 View  F4 New  F5 Copy  F6 Vol  F7 Dir  F8 Open With  F9 Run  DEL', 0
-text_prompt_keys  db 'ENTER Confirm   ESC Cancel', 0
 text_operation_error db 'Operation failed. Check the path, permissions, or disk space.', 0
 text_new_name     db 'New file path', 0
 text_new_folder   db 'New folder path', 0
@@ -1590,7 +2352,8 @@ text_contents     db 'File contents (one line)', 0
 text_prompts:
         dq text_new_name, text_new_folder, text_move_to, text_copy_to
         dq text_delete, text_run_args, text_contents, text_program_path
+        dq text_save_name, text_save_replace
 hex_digits        db '0123456789ABCDEF'
 
-TEXT_CYRILLIC_UTF8 = 1
+TEXT_UNICODE_UTF8 = 1
 include '../common/text.inc'

@@ -21,6 +21,25 @@ end virtual
 
 start:
         mov     ebx,1
+        ; One completed two-CPU sample with or without taskbar meters.
+        mov     esi,110
+        mov     edi,PROC_SLEEP
+        mov     eax,SYS_PROCESS
+        syscall
+        mov     edi,SYSTEM_IDLE_CYCLES
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jle     fail
+        cmp     rax,rdx
+        ja      fail
+        cmp     r8,rax
+        jb      fail
+        cmp     r8,r9
+        ja      fail
+        add     rdx,rdx
+        cmp     r9,rdx
+        jne     fail
         mov     edi,PROCESS_SELF
         mov     eax,SYS_PROCESS
         syscall
@@ -111,6 +130,8 @@ start:
         call    volume
         cmp     rax,-3
         jne     fail
+        test    r8,r8
+        jnz     fail
         mov     esi,TMPDISK_CREATE
         xor     edx,edx
         mov     r10d,34
@@ -168,9 +189,12 @@ scan:
 .done:
         test    rax,rax
         jle     fail
+        cmp     r8,512                 ; temporary FAT32 allocation unit
+        jne     fail
         ret
 
 volume:
+        mov     r8,-1
         mov     esi,VOLUME_SPACE_TMP_FIRST
         mov     edi,SYSTEM_VOLUME_SPACE
         mov     eax,SYS_SYSTEM

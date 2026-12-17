@@ -27,6 +27,8 @@ fs_write_find:
         mov     byte [fs_write_lfn_count], 0
         mov     qword [fs_free_lba], 0
         mov     qword [fs_parent], -1
+        cmp     dword [fs_xfs_version],0
+        jne     .denied
         cmp     dword [fs_ext_inodes],0
         jne     .denied
         cmp     dword [fs_iso_blocks], 0
@@ -450,9 +452,12 @@ fs_commit_entry:
 
 ; RAX/RCX = directory location, RDX = descriptor table. R9/R10
 ; optionally identify a nonempty chain by first cluster and volume.
+; R13 = one validated stream descriptor to exclude, or zero.
 fs_entry_in_table:
         mov     r8d, FS_MAX_FDS
 .next:
+        cmp     rdx,r13
+        je      .advance
         cmp     qword [rdx + FS_FD_IN_USE], 0
         je      .advance
         cmp     [rdx + FS_FD_VOLUME], r10
@@ -489,7 +494,10 @@ fs_tree_root_access:
         mov     r10d, [fs_active_volume]
 ; RAX = directory LBA, RCX = slot offset, R8B = entry attributes.
 fs_check_entry_access:
+        xor     edx,edx
+fs_check_entry_except_fd:
         fs_enter
+        mov     r13,rdx
         test    r8b, FS_ATTR_READ_ONLY
         jnz     .readonly
         cmp     dword [fs_ntfs_active],0
@@ -981,18 +989,23 @@ fs_validate_copy_chain:
 fs_copy_resolved:
         mov     r11d, 1
         jmp     fs_copy_path.begin
+fs_copy_replace:
+        mov     r11d, 2
+        jmp     fs_copy_path.begin
 fs_copy_path:
         xor     r11d, r11d
 .begin:
         fs_enter
-        sub     rsp, 64
+        sub     rsp, 96
         lea     rbp, [rsp + 32]
         fs_init_staged rbp
+        mov     [rsp+100],r11d
+        mov     qword [rsp+104],0       ; replaced chain
         mov     eax, [fs_active_volume]
         mov     [rbp + FS_STAGED_SIZE], eax
         mov     [rbp + FS_STAGED_SIZE + 4], r8d
         mov     r15, rdx
-        test    r11d, r11d
+        test    r11b, 1
         jnz     .resolved
         call    fs_resolve
         test    eax, eax
@@ -1010,6 +1023,8 @@ fs_copy_path:
         mov     r13w, [fs_ent_buf + 26]
         mov     eax, [fs_iso_blocks]
         mov     [rsp + 96], eax
+        cmp     dword [fs_xfs_version],0
+        jne     .stream_file
         cmp     dword [fs_ext_inodes],0
         jne     .ext_file
         cmp     dword [fs_ntfs_active],0
@@ -1018,12 +1033,17 @@ fs_copy_path:
         jne     .stream_file
         test    eax, eax
         jne     .iso_file
+        mov     rax,[fs_entry_lba]
+        mov     [rsp+112],rax
+        mov     rax,[fs_entry_offset]
+        mov     [rsp+120],rax
         and     r13d, FS_FAT32_MASK
         mov     rcx, r13
         mov     rdx, r12
         call    fs_validate_copy_chain
         test    eax, eax
         jnz     .out
+        mov     [rsp+128],rcx           ; last cluster of the FAT source
         jmp     .target
 .ext_file:
         mov     dword [rsp+96],-1
@@ -1056,14 +1076,43 @@ fs_copy_path:
         cmp     byte [fs_write_failed], 0
         jne     .io
         mov     rcx, r15
-        mov     edx, 1
+        xor     edx,edx
+        test    byte [rsp+100],2
+        setz    dl                      ; existing callers still create only
         call    fs_prepare_file
         test    eax, eax
         jnz     .out
+        test    r8d,r8d
+        jz      .replace_entry
         cmp     dword [rsp + 96], 0
         jne     .copy
         lea     rcx, [rsp + 64]
         call    fs_copy_entry_metadata
+        jmp     .copy
+.replace_entry:
+        mov     [rsp+104],rdx
+        mov     eax,[rbp+FS_STAGED_SIZE]
+        cmp     eax,[rbp+FS_STAGED_SIZE+4]
+        jne     .validate_old_chain
+        mov     rax,[rsp+112]
+        cmp     rax,[fs_entry_lba]
+        jne     .validate_old_chain
+        mov     rax,[rsp+120]
+        cmp     rax,[fs_entry_offset]
+        je      .same_entry
+.validate_old_chain:
+        mov     rcx,rdx
+        mov     edx,[fs_write_entry+28]
+        call    fs_validate_copy_chain
+        test    eax,eax
+        jnz     .out
+        test    rcx,rcx
+        jz      .copy
+        mov     eax,[rbp+FS_STAGED_SIZE]
+        cmp     eax,[rbp+FS_STAGED_SIZE+4]
+        jne     .copy
+        cmp     rcx,[rsp+128]           ; two FAT chains share a tail if they overlap
+        je      .io
 .copy:
         mov     rcx, rbp
         mov     rdx, r13
@@ -1086,7 +1135,7 @@ fs_copy_path:
         test    eax, eax
         jnz     .discard
         mov     rcx, rbp
-        xor     edx, edx
+        mov     rdx,[rsp+104]
         call    fs_publish_write
         test    eax, eax
         jz      .out
@@ -1097,6 +1146,8 @@ fs_copy_path:
         mov     eax, ebx
         jmp     .out
 .directory:
+        cmp     dword [fs_xfs_version],0
+        jne     .readonly_directory
         cmp     dword [fs_ntfs_active],0
         jne     .readonly_directory
         cmp     dword [fs_exfat_active],0
@@ -1118,10 +1169,13 @@ fs_copy_path:
 .io:
         mov     eax, FS_EIO
         jmp     .out
+.same_entry:
+        mov     eax,FS_EEXIST
+        jmp     .out
 .too_large:
         mov     eax, FS_EOVERFLOW
 .out:
-        add     rsp, 64
+        add     rsp, 96
         fs_leave
         ret
 
@@ -1214,6 +1268,8 @@ fs_copy_chain_data:
 fs_move_path:
         cmp     dword [fs_ext_inodes],0
         jne     fs_ext_rename_file
+        cmp     dword [fs_ntfs_active],0
+        jne     fs_ntfs_rename
         fs_enter
         mov     qword [fs_move_parent_lba], 0
         mov     r13, rdx

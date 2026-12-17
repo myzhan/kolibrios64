@@ -1,10 +1,12 @@
 ; RtfRead v1.5 native port. Render the stock LITT BGI strokes into a window.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
+FILE_DIALOG_LONG = 1
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 WINDOW_CLIENT_WIDTH = 600
 WINDOW_CLIENT_HEIGHT = 426
 include '../common/window.inc'
@@ -22,9 +24,10 @@ TOKEN_SIZE = 16
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 raw rb RAW_MAX
-filename rb 128
-input_path rb 128
-dialog_path rb 128
+filename rb PROCESS_PATH_BYTES
+input_path rb PROCESS_PATH_BYTES
+dialog_reader rq 1
+dialog_path rb PROCESS_PIPE_BYTES
 dialog_arg rb 32
 dialog_pid rq 1
 tokens rq 1
@@ -79,13 +82,14 @@ glyph_flags rd 1
 ink rd 1
 previous_x rd 1
 previous_y rd 1
+assert $ <= 0x1007ef000
 end virtual
 
 start:
         cld
         mov     rsi, rdi
         lea     rdi, [filename]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         set_native_caption caption
         mov     eax, SYS_SYSTEM
@@ -329,7 +333,7 @@ start:
 .open:
         lea     rsi, [filename]
         lea     rdi, [input_path]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         mov     [path_len], eax
         mov     byte [editing], 1
@@ -356,7 +360,7 @@ start:
         jb      .wait
         cmp     al, 126
         ja      .wait
-        cmp     ecx, 127
+        cmp     ecx, PROCESS_PATH_BYTES - 1
         jae     .wait
         lea     rdx, [input_path]
         mov     [rdx+rcx], al
@@ -373,7 +377,7 @@ start:
         lea     rsi, [input_path]
 .use_path:
         lea     rdi, [filename]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         mov     byte [help_active], 0
         mov     byte [editing], 0
@@ -397,6 +401,8 @@ start:
 quit:
         mov     eax, SYS_EXIT
         syscall
+TEXT_UNICODE_UTF8 = 1
+include '../common/path-display.inc'
 include '../common/canvas.inc'
 include '../common/text6.inc'
 include '../common/open-dialog.inc'

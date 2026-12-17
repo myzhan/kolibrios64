@@ -3,6 +3,7 @@ use64
 APP_BASE = 0x100400000
 PAYLOAD_SIZE = 98317
 include '../../user/common/system.inc'
+include '../../user/common/thread-info.inc'
 include '../../user/common/dirent.inc'
 include '../../user/common/events.inc'
 include '../../user/common/futex.inc'
@@ -13,6 +14,7 @@ include '../../user/common/process.inc'
 include '../../user/common/tmpdisk.inc'
 include '../../user/common/file-info.inc'
 include '../../user/common/file-write.inc'
+include '../../user/common/volumes.inc'
 include '../../user/common/clipboard.inc'
 include '../../user/common/screen.inc'
 org APP_BASE
@@ -30,11 +32,14 @@ file_metadata_copy rb FILE_INFO_SIZE
 payload         rb PAYLOAD_SIZE
                 align 4096
 clipboard_data  rb 8192
+pool_children   rq SYSTEM_MAX_PROCESSES
 system_snapshot rb SYSTEM_MAX_PROCESSES * SYSTEM_PROCESS_DETAILS_SIZE
                 align 4
 futex_word      rd 1
 futex_ready     rd 1
 futex_done      rd 1
+futex_gate      rd 1
+futex_late_done rd 1
 futex_result    rq 1
 pipe_probe_buffer rb PROCESS_PIPE_BYTES
                 align 8
@@ -42,10 +47,28 @@ smp_probe_page  rq 1
 smp_probe_stage rd 1
                 align 4096
 spawn_test_pages rb 8192
+tgl_test_frames rd 2*16*16
+tgl_test_arenas rb 2*131072
+copy_stat       rb 64
+metadata_entries rb 2*UTF8_DIRENT_LONG_SIZE
+worker_ready    rb 1
+                align 8
+worker_top      rq 1
+assert $ < 0x1007ef000-8
 end virtual
 
 start:
         cld
+        cmp     byte [rdi],'X'
+        je      exception_child
+        cmp     byte [rdi],'Y'
+        je      signal_child
+        cmp     byte [rdi],'I'
+        je      large_ipc_child
+        cmp     byte [rdi],'Q'
+        je      terminate_child
+        cmp     byte [rdi], 'T'
+        je      parallel_tree_child
         cmp     byte [rdi], 'J'
         je      long_argument_child
         cmp     byte [rdi], 'i'
@@ -56,6 +79,8 @@ start:
         je      sized_region_reader
         cmp     byte [rdi], 'N'
         je      sized_region_nx_fault
+        cmp     byte [rdi], 'B'
+        je      ring_nx_fault
         cmp     byte [rdi], 'j'
         je      library_nx_fault
         cmp     byte [rdi], 'M'
@@ -148,6 +173,12 @@ start:
         call    check_bad_headers
         call    check_system
         call    check_resource_stats
+        call    check_thread_terminate
+        call    check_custom_stack
+        call    check_large_ipc
+        call    check_signals
+        call    check_exceptions
+        call    check_hotkeys
         call    check_notice_errors
         call    check_event_wait
         call    check_clipboard
@@ -182,6 +213,7 @@ start:
         lea     rdx, [payload]
         mov     r10d, PAYLOAD_SIZE
         call    mutate_ok
+        call    check_read_at
         mov     edi, 4
         lea     rsi, [first_file]
         lea     rdx, [copied_file]
@@ -291,6 +323,8 @@ volume_probe:
         lea     rdx, [volume_copied_dir]
         call    mutate_ok
         call    check_cross_volume_moves
+        call    check_stream_move
+        call    check_tree_jobs
         mov     edi, 5
         lea     rsi, [marker_pass]
         lea     rdx, [message]
@@ -298,6 +332,155 @@ volume_probe:
         call    mutate_ok
         xor     edi, edi
         jmp     exit
+
+; Path reads have no persistent descriptor and must not disturb the
+; offsets of already open files, including when every slot is occupied.
+check_read_at:
+        xor     ebx,ebx
+.fill:
+        lea     rdi,[first_file]
+        call    open_volume_file
+        cmp     eax,ebx
+        jne     failure
+        inc     ebx
+        cmp     ebx,8
+        jb      .fill
+        call    check_indexed_directory
+        mov     edi,MUTATE_READ_AT
+        lea     rsi,[first_file]
+        lea     rdx,[clipboard_data+4095]
+        mov     r9d,1024
+        mov     r10d,4097
+        call    mutate_ok
+        cmp     rdx,4097
+        jne     failure
+        lea     rdi,[clipboard_data+4095]
+        lea     rsi,[payload+1024]
+        mov     ecx,4097
+        repe cmpsb
+        jne     failure
+        mov     edi,MUTATE_READ_AT
+        lea     rsi,[first_file]
+        lea     rdx,[clipboard_data]
+        mov     byte [clipboard_data+1],0x7b
+        mov     r9d,PAYLOAD_SIZE-1
+        mov     r10d,2
+        call    mutate
+        cmp     rax,READ_AT_EOF
+        jne     failure
+        cmp     rdx,1
+        jne     failure
+        cmp     word [clipboard_data],0x7b5a
+        jne     failure
+        mov     r9,0x100000000           ; no truncation to offset zero
+        lea     rdx,[clipboard_data]
+        call    mutate
+        cmp     rax,READ_AT_EOF
+        jne     failure
+        test    rdx,rdx
+        jnz     failure
+        xor     r9d,r9d
+        xor     r10d,r10d
+        call    mutate_ok                ; zero bytes, null buffer
+        test    rdx,rdx
+        jnz     failure
+        mov     r10d,1
+        lea     rdx,[first_file]          ; read-only image
+        call    mutate
+        cmp     rax,-11
+        jne     failure
+        test    rdx,rdx
+        jnz     failure
+        lea     rsi,[folder]
+        lea     rdx,[clipboard_data]
+        call    mutate
+        cmp     rax,-5
+        jne     failure
+        test    rdx,rdx
+        jnz     failure
+        lea     rsi,[missing_program]
+        lea     rdx,[clipboard_data]
+        call    mutate
+        cmp     rax,-3
+        jne     failure
+        test    rdx,rdx
+        jnz     failure
+        xor     edi,edi
+        lea     rsi,[clipboard_data]
+        mov     edx,1
+        mov     eax,5
+        syscall
+        cmp     rax,1
+        jne     failure
+        cmp     byte [clipboard_data],'K'
+        jne     failure
+.close:
+        dec     ebx
+        mov     edi,ebx
+        mov     eax,6
+        syscall
+        test    rax,rax
+        jnz     failure
+        test    ebx,ebx
+        jnz     .close
+        ret
+
+; Eight descriptors are held and the directory contains only ONE.TXT.
+check_indexed_directory:
+        mov     edi,MUTATE_READ_DIR_AT
+        lea     rsi,[folder]
+        xor     edx,edx
+        xor     r10d,r10d
+        xor     r9d,r9d
+        call    mutate_ok
+        test    rdx,rdx
+        jnz     failure
+        cmp     r9,1
+        jne     failure
+        lea     rdx,[clipboard_data]
+        mov     byte [clipboard_data+UTF8_DIRENT_LONG_SIZE],0x5a
+        mov     r10d,2
+        xor     r9d,r9d
+        call    mutate
+        cmp     rax,READ_AT_EOF
+        jne     failure
+        cmp     rdx,1
+        jne     failure
+        cmp     r9,1
+        jne     failure
+        cmp     qword [clipboard_data+8],PAYLOAD_SIZE
+        jne     failure
+        cmp     byte [clipboard_data+UTF8_DIRENT_LONG_SIZE],0x5a
+        jne     failure
+        lea     rdx,[clipboard_data]
+        mov     r9,0x100000000
+        call    mutate
+        cmp     rax,READ_AT_EOF
+        jne     failure
+        test    rdx,rdx
+        jnz     failure
+        cmp     r9,1
+        jne     failure
+        lea     rdx,[start]
+        call    mutate
+        cmp     rax,-11
+        jne     failure
+        or      rdx,r9
+        jnz     failure
+        mov     r10,0x100000000
+        call    mutate
+        cmp     rax,-1
+        jne     failure
+        or      rdx,r9
+        jnz     failure
+        lea     rsi,[first_file]
+        xor     r10d,r10d
+        call    mutate
+        cmp     rax,-5
+        jne     failure
+        or      rdx,r9
+        jnz     failure
+        ret
 
 long_name_probe:
         mov     r14b, '0'
@@ -331,6 +514,27 @@ long_name_probe:
         syscall
         test    rax, rax
         jnz     failure
+        ; Indexes count visible names, ignoring all preceding VFAT slots.
+        mov     edi,MUTATE_READ_DIR_AT
+        lea     rsi,[root_path]
+        lea     rdx,[payload]
+        mov     r9d,14
+        mov     r10d,2
+        call    mutate_ok
+        cmp     rdx,2
+        jne     failure
+        cmp     r9,18
+        jb      failure
+        lea     rsi,[payload+UTF8_DIRENT_NAME]
+        lea     rdi,[listed_directory]
+        mov     ecx,listed_directory.end-listed_directory
+        repe cmpsb
+        jne     failure
+        lea     rsi,[payload+UTF8_DIRENT_LONG_SIZE+UTF8_DIRENT_NAME]
+        lea     rdi,[listed_unicode]
+        mov     ecx,listed_unicode.end-listed_unicode
+        repe cmpsb
+        jne     failure
         mov     r14b, '1'
         lea     rdi, [long_nested_file]
         call    check_long_file
@@ -600,6 +804,103 @@ create_move_marker:
         mov     r10d, 4
         jmp     mutate_ok
 
+; The two tasks share a read-only source, but have independent destinations.
+check_parallel_trees:
+        mov     edx,7
+        call    .create
+        mov     edx,8
+        call    .create
+        lea     rdx,[tree_parent_to]
+        call    begin_parallel_tree
+        call    partial_tree_step
+        xor     edi,edi
+        lea     rsi,[probe_path]
+        lea     rdx,[tree_child_arg]
+        call    process
+        test    rax,rax
+        jle     failure
+        mov     rbx,rax
+        call    wait_child
+        test    rdx,rdx
+        jnz     failure
+        call    finish_parallel_tree
+        lea     rdi,[tree_parent_file]
+        call    verify_move_marker
+        lea     rdi,[tree_child_file]
+        call    verify_move_marker
+        lea     rdi,[tree_orphan_to]
+        call    reject_long_file
+        mov     edx,7
+        call    .remove
+        mov     edx,8
+.remove:
+        mov     esi,TMPDISK_REMOVE
+        jmp     .disk
+.create:
+        mov     esi,TMPDISK_CREATE
+        mov     r10d,33
+.disk:
+        call    temporary_disk
+        test    rax,rax
+        jnz     failure
+        ret
+
+parallel_tree_child:
+        mov     r14b,'T'
+        mov     edi,MUTATE_TREE_ABORT
+        call    mutate
+        cmp     rax,-1
+        jne     failure
+        mov     esi,TMPDISK_REMOVE
+        mov     edx,7
+        call    temporary_disk
+        cmp     rax,-12
+        jne     failure
+        mov     edi,MUTATE_TREE_BEGIN
+        lea     rsi,[copy_source_dir]
+        lea     rdx,[tree_parent_to]
+        call    mutate
+        cmp     rax,TREE_WAIT
+        jne     failure
+        lea     rdx,[tree_child_to]
+        call    begin_parallel_tree
+        call    finish_parallel_tree
+        ; Leave an unpublished tree for process teardown to discard.
+        lea     rdx,[tree_orphan_to]
+        call    begin_parallel_tree
+        call    partial_tree_step
+        xor     edi,edi
+        jmp     exit
+
+begin_parallel_tree:
+        mov     edi,MUTATE_TREE_BEGIN
+        lea     rsi,[copy_source_dir]
+        call    mutate
+        cmp     rax,1
+        jne     failure
+        ret
+
+partial_tree_step:
+        mov     edi,MUTATE_TREE_STEP
+        call    mutate
+        test    rax,rax
+        jle     failure
+        ret
+
+finish_parallel_tree:
+        mov     ebp,256
+.step:
+        mov     edi,MUTATE_TREE_STEP
+        call    mutate
+        test    rax,rax
+        js      failure
+        jz      .done
+        dec     ebp
+        jnz     .step
+        jmp     failure
+.done:
+        ret
+
 directory_copy_probe:
         mov     r14b, 'f'
         mov     edi, 1
@@ -649,10 +950,59 @@ directory_copy_probe:
         cmp     rax, -1
         jne     failure
         mov     r14b, 'g'
-        mov     edi, 4
-        lea     rsi, [copy_source_dir]
-        lea     rdx, [copy_target_dir]
+        lea     rdi,[payload]
+        mov     ecx,PAYLOAD_SIZE
+        mov     al,05ah
+        rep stosb
+        mov     edi,5
+        lea     rsi,[copy_large_file]
+        lea     rdx,[payload]
+        mov     r10d,PAYLOAD_SIZE
         call    mutate_ok
+        call    check_parallel_trees
+        ; Suspending must leave the name unpublished and scratch buffers
+        ; available for lookups. Discard a partially written chain.
+        call    .begin_tree
+        mov     edi,MUTATE_TREE_STEP
+        call    mutate
+        test    rax,rax
+        jle     failure
+        lea     rdi,[copy_target_dir]
+        call    reject_long_file
+        mov     edi,MUTATE_TREE_ABORT
+        call    mutate_ok
+        lea     rdi,[copy_target_dir]
+        call    reject_long_file
+        ; An intervening filesystem change invalidates the saved traversal.
+        call    .begin_tree
+        lea     rsi,[copy_changed_file]
+        call    create_move_marker
+        mov     edi,MUTATE_TREE_STEP
+        call    mutate
+        cmp     rax,-9
+        jne     failure
+        lea     rdi,[copy_target_dir]
+        call    reject_long_file
+        call    .begin_tree
+        xor     r13d,r13d
+        mov     ebp,256
+.resume:
+        mov     edi,MUTATE_TREE_STEP
+        call    mutate
+        test    rax,rax
+        js      failure
+        jz      .complete
+        cmp     rax,r13
+        jb      failure
+        mov     r13,rax
+        lea     rdi,[copy_target_dir]
+        call    reject_long_file
+        dec     ebp
+        jnz     .resume
+        jmp     failure
+.complete:
+        cmp     r13,1
+        jbe     failure
         mov     edi, MUTATE_GET_FILE_INFO
         lea     rsi, [copy_target_dir]
         lea     rdx, [file_metadata]
@@ -700,6 +1050,15 @@ directory_copy_probe:
         call    create_move_marker
         xor     edi, edi
         jmp     exit
+
+.begin_tree:
+        mov     edi,MUTATE_TREE_BEGIN
+        lea     rsi,[copy_source_dir]
+        lea     rdx,[copy_target_dir]
+        call    mutate
+        cmp     rax,1
+        jne     failure
+        ret
 
 verify_move_marker:
         call    open_volume_file
@@ -797,6 +1156,224 @@ check_cross_volume_moves:
         call    verify_move_marker
         ret
 
+check_tree_jobs:
+        mov     r14b,'J'
+        mov     edi,1
+        lea     rsi,[job_from]
+        call    mutate_ok
+        mov     edi,5
+        lea     rsi,[job_empty]
+        xor     edx,edx
+        xor     r10d,r10d
+        call    mutate_ok
+        lea     rdi,[payload]
+        mov     ecx,PAYLOAD_SIZE
+        mov     al,'D'
+        rep stosb
+        mov     edi,5
+        lea     rsi,[job_large]
+        lea     rdx,[payload]
+        mov     r10d,PAYLOAD_SIZE
+        call    mutate_ok
+        ; Ensure even a validation-only removal spans multiple slices.
+        lea     rsi,[job_pad]
+        lea     rdi,[payload]
+        mov     ecx,job_pad_end-job_pad
+        rep movsb
+        xor     r13d,r13d
+.fill:
+        mov     eax,r13d
+        xor     edx,edx
+        mov     ecx,10
+        div     ecx
+        add     al,'0'
+        add     dl,'0'
+        mov     [payload+job_digits-job_pad],al
+        mov     [payload+job_digits-job_pad+1],dl
+        mov     edi,5
+        lea     rsi,[payload]
+        xor     edx,edx
+        xor     r10d,r10d
+        call    mutate_ok
+        inc     r13d
+        cmp     r13d,34
+        jb      .fill
+        call    .move
+        call    .first_slice
+        mov     edi,MUTATE_TREE_ABORT
+        call    mutate_ok
+        call    .unchanged
+        call    .move
+        call    .first_slice
+        lea     rdi,[job_empty]
+        call    .pin
+        call    .unchanged
+        call    .move
+        call    .finish
+        test    rax,rax
+        jnz     failure
+        lea     rdi,[job_from]
+        call    reject_long_file
+        lea     rdi,[job_result]
+        call    verify_move_marker
+        call    .remove
+        call    .first_slice
+        mov     edi,MUTATE_TREE_ABORT
+        call    mutate_ok
+        lea     rdi,[job_result]
+        call    verify_move_marker
+        call    .remove
+        call    .first_slice
+        lea     rdi,[job_result]
+        call    .pin
+        call    .remove
+        call    .finish
+        test    rax,rax
+        jnz     failure
+        lea     rdi,[job_to]
+        jmp     reject_long_file
+.unchanged:
+        lea     rdi,[job_to]
+        call    reject_long_file
+        lea     rdi,[job_large]
+        jmp     verify_move_marker
+.move:
+        mov     edi,MUTATE_TREE_MOVE
+        lea     rsi,[job_from]
+        lea     rdx,[job_to]
+        jmp     .begin
+.remove:
+        mov     edi,MUTATE_TREE_REMOVE
+        lea     rsi,[job_to]
+.begin:
+        call    mutate
+        cmp     rax,1
+        jne     failure
+        ret
+.first_slice:
+        mov     edi,MUTATE_TREE_STEP
+        call    mutate
+        cmp     rax,1
+        jle     failure
+        ret
+.pin:
+        ; Open an entry already visited by the walker.
+        call    open_volume_file
+        mov     r12d,eax
+        call    .finish
+        cmp     rax,-12
+        jne     failure
+        mov     edi,r12d
+        mov     eax,6
+        syscall
+        test    rax,rax
+        jnz     failure
+        ret
+.finish:
+        mov     ebp,256
+.step:
+        mov     edi,MUTATE_TREE_STEP
+        call    mutate
+        test    rax,rax
+        jle     .done
+        dec     ebp
+        jnz     .step
+        jmp     failure
+.done:
+        ret
+
+check_stream_move:
+        mov     r14b,'Z'
+        ; Volume lookup must also work for a not-yet-created leaf.
+        mov     edi,VOLUMES_PATH
+        lea     rsi,[stream_move_from]
+        mov     eax,SYS_VOLUMES
+        syscall
+        test    rax,rax
+        jnz     failure
+        mov     edi,VOLUMES_PATH
+        lea     rsi,[stream_move_to]
+        mov     eax,SYS_VOLUMES
+        syscall
+        cmp     rax,1
+        jne     failure
+        ; Two appends with a non-sector-aligned tail, like KFM.
+        lea     rdi,[payload]
+        mov     ecx,16384
+        mov     al,'a'
+        rep stosb
+        mov     ecx,173
+        mov     al,'b'
+        rep stosb
+        mov     edi,5
+        lea     rsi,[stream_move_from]
+        lea     rdx,[payload]
+        mov     r10d,16384+173
+        call    mutate_ok
+        lea     rdi,[stream_move_from]
+        lea     rsi,[copy_stat]
+        mov     eax,8
+        syscall
+        test    rax,rax
+        jnz     failure
+        lea     rdi,[stream_move_from]
+        call    open_volume_file
+        mov     r12d,eax
+        mov     edi,6
+        lea     rsi,[stream_move_to]
+        mov     edx,1
+        call    mutate_ok
+        mov     ebp,16384
+.read:
+        mov     edi,r12d
+        lea     rsi,[payload]
+        mov     edx,ebp
+        mov     eax,5
+        syscall
+        cmp     eax,ebp
+        jne     failure
+        mov     edi,7
+        lea     rsi,[payload]
+        mov     edx,ebp
+        call    mutate_ok
+        cmp     ebp,173
+        je      .pinned
+        mov     ebp,173
+        jmp     .read
+.pinned:
+        lea     rdi,[stream_move_from]
+        call    open_volume_file
+        mov     r13d,eax
+        ; The second descriptor has not reached EOF. Neither attempt may
+        ; publish the target or invalidate the original descriptor.
+        mov     r10d,r13d
+        call    .commit
+        cmp     rax,-1
+        jne     failure
+        mov     r10d,r12d
+        call    .commit
+        cmp     rax,-12
+        jne     failure
+        lea     rdi,[stream_move_to]
+        call    reject_long_file
+        mov     edi,r13d
+        mov     eax,6
+        syscall
+        test    eax,eax
+        jnz     failure
+        mov     r10d,r12d
+        call    .commit
+        test    rax,rax
+        jnz     failure
+        lea     rdi,[stream_move_from]
+        call    reject_long_file
+        ret
+.commit:
+        call    copy_commit_args
+        mov     edi,MUTATE_COMMIT_MOVE
+        lea     rsi,[stream_move_from]
+        jmp     mutate
+
 volume_move_full_probe:
         mov     r14b, 'Y'
         mov     edi, 10
@@ -847,6 +1424,14 @@ append_volume_data:
         mov     edx, 4
         jmp     mutate_ok
 
+copy_commit_args:
+        mov     edi,MUTATE_COMMIT_COPY
+        lea     rsi,[stream_file]
+        mov     edx,dword [copy_stat+FILE_STAT_MODIFIED]
+        shl     rdx,8
+        mov     dl,[copy_stat+8]
+        ret
+
 check_stream:
         ; An empty staged file commits without allocating a cluster.
         mov     r14b, 'F'
@@ -861,11 +1446,47 @@ check_stream:
         mov     edi, 8
         call    mutate_ok
 
+        ; Copy commits must validate the source stamp and length, reject
+        ; destination collisions and leave a rejected stream abortable.
+        lea     rdi,[stream_file]
+        lea     rsi,[copy_stat]
+        mov     eax,8
+        syscall
+        test    rax,rax
+        jnz     failure
+        mov     edi,6
+        lea     rsi,[stream_file]
+        mov     edx,1
+        call    mutate_ok
+        call    copy_commit_args
+        xor     dl,1
+        call    mutate
+        cmp     rax,-1
+        jne     failure
+        call    copy_commit_args
+        call    mutate
+        cmp     rax,-4
+        jne     failure
+        mov     edi,7
+        lea     rsi,[message]
+        mov     edx,4
+        call    mutate_ok
+        call    copy_commit_args
+        call    mutate
+        cmp     rax,-1
+        jne     failure
+        mov     edi,9
+        call    mutate_ok
+
         ; Replace that file using chunks that cross sector boundaries.
         mov     edi, 6
         lea     rsi, [stream_file]
         xor     edx, edx
         call    mutate_ok
+        call    copy_commit_args
+        call    mutate
+        cmp     rax,-1
+        jne     failure
         mov     edi, 7
         xor     esi, esi
         mov     edx, 1
@@ -1006,9 +1627,16 @@ smp_parallel_probe:
         js      failure
         mov     [smp_probe_page], rax
         mov     dword [rax], 0x13579bdf
+        mov     edi, PROCESS_RING_ALLOC
+        mov     esi, 4096
+        call    process
+        test    rax, rax
+        js      failure
+        mov     r13, rax
+        mov     dword [r13+4094], 'orig'
         mov     edi, 2
         lea     rsi, [smp_parallel_worker]
-        xor     edx, edx
+        mov     rdx, r13
         call    process
         cmp     eax, 1
         jne     failure
@@ -1030,6 +1658,11 @@ smp_parallel_probe:
         call    process
         test    eax, eax
         jnz     failure
+        mov     edi, PROCESS_RING_FREE
+        mov     rsi, r13
+        call    process
+        test    eax, eax
+        jnz     failure
         ; Occupy recently freed frames before opening a different object
         ; at the shared aperture's first slot.
         mov     edi, SYSTEM_HEAP_RESIZE
@@ -1047,11 +1680,22 @@ smp_parallel_probe:
         cmp     dword [rax], 0
         jne     failure
         mov     dword [rax], 0x2468ace0
+        mov     edi, PROCESS_RING_ALLOC
+        mov     esi, 4096
+        call    process
+        cmp     rax, r13
+        jne     failure
+        cmp     dword [r13+4094], 0
+        jne     failure
+        mov     dword [r13+4094], 'swap'
         mov     dword [smp_probe_stage], 2
 .wait_remap:
         pause
         cmp     dword [smp_probe_stage], 3
         jne     .wait_remap
+        cmp     dword [r13], 'echo'
+        jne     failure
+        ; Leave the ring mapped so process teardown must drop both views.
         mov     edi, 5
         lea     rsi, [marker_pass]
         lea     rdx, [message]
@@ -1061,6 +1705,9 @@ smp_parallel_probe:
         jmp     exit
 smp_parallel_worker:
         mov     r14b, 's'
+        mov     r13, rdi
+        cmp     dword [r13+4094], 'orig' ; prime translations for both views
+        jne     failure
         mov     rbx, [smp_probe_page]
         cmp     dword [rbx], 0x13579bdf
         jne     failure
@@ -1072,6 +1719,11 @@ smp_parallel_worker:
         jne     .spin
         cmp     dword [rbx], 0x2468ace0
         jne     failure
+        cmp     dword [r13+4094], 'swap'
+        jne     failure
+        cmp     word [r13], 'ap'
+        jne     failure
+        mov     dword [r13+4096], 'echo'
         mov     dword [smp_probe_stage], 3
         mov     edi, 3
         call    process
@@ -1149,40 +1801,48 @@ check_process_errors:
         call    wait_child
         cmp     rdx, -9
         jne     failure
-        ; One launcher and three children occupy all general slots.
-        lea     rdx, [wait_argument]
+        ; Fill every remaining slot, including slots formerly dedicated
+        ; to menu entries. Verify rejection at capacity and reap all PIDs.
+        mov     edi,SYSTEM_PROCESSES
+        lea     rsi,[system_snapshot]
+        mov     edx,SYSTEM_MAX_PROCESSES*SYSTEM_PROCESS_SIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jle     failure
+        mov     r12d,SYSTEM_MAX_PROCESSES
+        sub     r12,rax
+        jbe     failure
+        lea     r15,[pool_children]
+        xor     r13d,r13d
+.fill_pool:
+        lea     rdx,[wait_argument]
         call    spawn_probe
-        mov     r12, rax
-        lea     rdx, [wait_argument]
-        call    spawn_probe
-        mov     r13, rax
-        lea     rdx, [wait_argument]
-        call    spawn_probe
-        mov     r15, rax
-        xor     edi, edi
-        lea     rsi, [probe_path]
-        lea     rdx, [wait_argument]
+        mov     [r15+r13*8],rax
+        inc     r13
+        cmp     r13,r12
+        jb      .fill_pool
+        xor     edi,edi
+        lea     rsi,[probe_path]
+        lea     rdx,[wait_argument]
         call    process
-        cmp     rax, -2
+        cmp     rax,-2
         jne     failure
-        mov     rbx, r12
+        xor     r13d,r13d
+.release_pool:
+        mov     rbx,[r15+r13*8]
         call    send_child
-        mov     rbx, r13
-        call    send_child
-        mov     rbx, r15
-        call    send_child
-        mov     rbx, r12
+        inc     r13
+        cmp     r13,r12
+        jb      .release_pool
+.reap_pool:
+        dec     r13
+        mov     rbx,[r15+r13*8]
         call    wait_child
-        cmp     rdx, 39
+        cmp     rdx,39
         jne     failure
-        mov     rbx, r13
-        call    wait_child
-        cmp     rdx, 39
-        jne     failure
-        mov     rbx, r15
-        call    wait_child
-        cmp     rdx, 39
-        jne     failure
+        test    r13,r13
+        jnz     .reap_pool
         ret
 
 wait_for_message:
@@ -1524,6 +2184,32 @@ check_file_metadata:
         mov     ecx,FILE_INFO_SIZE/8
         repe    cmpsq
         jne     failure
+        ; Alias-only FAT entries also expose the full timestamp tail.
+        lea     rdi,[tmp1_root]
+        call    open_volume_file
+        mov     r13d,eax
+        mov     esi,eax
+        mov     edi,SYSTEM_READDIR_UTF8_LONG
+        lea     rdx,[metadata_entries]
+        mov     r10d,2*UTF8_DIRENT_LONG_SIZE
+        call    system
+        cmp     rax,UTF8_DIRENT_LONG_SIZE
+        jne     failure
+        cmp     dword [metadata_entries+16],'DATA'
+        jne     failure
+        cmp     dword [metadata_entries+UTF8_DIRENT_CREATED],4aa35200h
+        jne     failure
+        cmp     word [metadata_entries+UTF8_DIRENT_ACCESSED],4aa2h
+        jne     failure
+        cmp     word [metadata_entries+UTF8_DIRENT_CREATE_FRACTION],145
+        jne     failure
+        cmp     dword [metadata_entries+UTF8_DIRENT_MODIFIED],4aa15564h
+        jne     failure
+        mov     edi,r13d
+        mov     eax,6
+        syscall
+        test    rax,rax
+        jnz     failure
         mov     edi,2
         lea     rsi,[tmp1_file]
         call    mutate
@@ -1715,7 +2401,20 @@ check_resource_stats:
         call    own_private_kib
         cmp     rax,r13
         jne     failure
-        ret
+        call    check_block_memory
+        call    check_ram_info
+        push    rax
+        call    check_block_decommit
+        call    check_ram_info
+        pop     rbx
+        cmp     rax,rbx
+        jbe     failure
+        call    check_load_file
+        call    check_kpck
+        jmp     check_ring_memory
+
+include 'memory-block-probe.inc'
+include 'ring-memory-probe.inc'
 
 own_private_kib:
         mov     edi,SYSTEM_PROCESS_DETAILS
@@ -1816,6 +2515,14 @@ check_clipboard:
         test    rax, rax
         jnz     failure
         mov     r13, rdx
+        call    .poll
+        mov     edi, SYSTEM_CLIP_PUSH
+        lea     rsi, [clipboard_data]
+        mov     edx, CLIPBOARD_MAX_BYTES + 1
+        mov     r10d, CLIPBOARD_TEXT
+        call    system
+        cmp     rax, -1
+        jne     failure
 
         mov     edi, SYSTEM_CLIP_PUSH
         xor     esi, esi
@@ -1831,6 +2538,9 @@ check_clipboard:
         cmp     rdx, r13
         jne     failure
 
+        call    .poll
+        test    rax, rax
+        jnz     failure
         mov     edi, 8                      ; legacy clipboard SET
         lea     rsi, [message]
         mov     edx, 4
@@ -1899,11 +2609,240 @@ check_clipboard:
         call    system
         test    rax, rax
         jnz     failure
+        xor     edi, edi                    ; masked poll must preserve the update
+        call    .wait
+        test    rax, rax
+        jnz     failure
+        call    .poll
+        cmp     rax, EVENT_CLIPBOARD
+        jne     failure
+        call    .poll
+        test    rax, rax
+        jnz     failure
+
+        call    check_clipboard_text
+        mov     word [clipboard_data + 4087], 0x5241
+        mov     byte [clipboard_data + 8191], 'Z'
+        xor     ebx, ebx
+.large:
+        mov     edi, SYSTEM_CLIP_PUSH
+        lea     rsi, [clipboard_data]
+        mov     edx, 8192
+        mov     r10d, ebx
+        call    system
+        test    rax, rax
+        jnz     failure
+        mov     edi, SYSTEM_CLIP_COUNT
+        call    system
+        mov     r13, rdx
+        lea     rsi, [rax-1]
+        mov     word [result], 0
+        mov     edi, SYSTEM_CLIP_SNAPSHOT
+        lea     rdx, [result]
+        mov     r10d, 2
+        lea     r8, [r13-1]
+        mov     r9d, 4087
+        call    system
+        cmp     rax, -12
+        jne     failure
+        cmp     word [result], 0
+        jne     failure
+        mov     edi, SYSTEM_CLIP_SNAPSHOT
+        lea     rdx, [result]
+        mov     r8, r13
+        call    system
+        cmp     rax, 2
+        jne     failure
+        cmp     edx, ebx
+        jne     failure
+        test    r9, r9                      ; default encoding and raw metadata
+        jnz     failure
+        cmp     word [result], 0x5241
+        jne     failure
+        mov     edi, SYSTEM_CLIP_SNAPSHOT
+        lea     rdx, [clipboard_data]
+        mov     r10d, 8191
+        mov     r9, -1
+        call    system
+        cmp     rax, -10
+        jne     failure
+        mov     byte [clipboard_data + 8191], 0
+        mov     edi, SYSTEM_CLIP_SNAPSHOT
+        lea     rdx, [clipboard_data]
+        mov     r10d, 8192
+        call    system
+        cmp     rax, 8192
+        jne     failure
+        cmp     byte [clipboard_data + 8191], 'Z'
+        jne     failure
+        cmp     ebx, CLIPBOARD_RAW
+        je      .cleanup
+        mov     ebx, CLIPBOARD_RAW
+        jmp     .large
+.cleanup:
+        mov     edi, SYSTEM_CLIP_CLEAR
+        call    system
+        test    rax, rax
+        jnz     failure
+        call    .poll
+        cmp     rax, EVENT_CLIPBOARD
+        jne     failure
         ret
+.poll:
+        mov     edi, EVENT_CLIPBOARD
+.wait:
+        xor     esi, esi
+        mov     eax, SYS_WAIT_EVENT
+        syscall
+        ret
+
+include '../../user/common/clipboard-text.inc'
+
+check_clipboard_text:
+        mov     edi, SYSTEM_CLIP_PUSH_TEXT
+        lea     rsi, [clipboard_data]
+        mov     word [rsi], 0xb380          ; CP866 А│
+        mov     edx, 2
+        mov     r10d, CLIP_ENCODING_MAX + 1
+        call    system
+        cmp     rax, -1
+        jne     failure
+        mov     edi, SYSTEM_CLIP_PUSH_TEXT
+        mov     r10d, CLIP_CP866
+        call    system
+        test    rax, rax
+        jnz     failure
+        mov     edi, SYSTEM_CLIP_COUNT
+        call    system
+        cmp     rax, 1
+        jne     failure
+        mov     r8, rdx
+        mov     r9, -1
+        mov     edi, SYSTEM_CLIP_SNAPSHOT
+        xor     esi, esi
+        lea     rdx, [result]
+        mov     r10d, 8
+        call    system
+        cmp     rax, 2
+        jne     failure
+        cmp     edx, CLIPBOARD_TEXT
+        jne     failure
+        cmp     r9, CLIP_CP866
+        jne     failure
+        mov     r8d, CLIP_UTF8
+        mov     r10d, 4
+        call    .convert
+        jnc     failure
+        cmp     word [result], 0xb380
+        jne     failure
+        mov     eax, 2
+        mov     r8d, CLIP_UTF8
+        mov     r9d, CLIP_CP866
+        mov     r10d, 5
+        call    .convert
+        jc      failure
+        cmp     eax, 5
+        jne     failure
+        cmp     dword [result], 0x94e290d0
+        jne     failure
+        cmp     byte [result+4], 0x82
+        jne     failure
+        mov     r8d, CLIP_CP866
+        mov     r9d, CLIP_UTF8
+        mov     r10d, 8
+        call    .convert
+        jc      failure
+        cmp     eax, 2
+        jne     failure
+        cmp     word [result], 0xb380
+        jne     failure
+        mov     word [result], 0xb8a8        ; CP1251 Ёё
+        mov     r8d, CLIP_CP866
+        mov     r9d, CLIP_CP1251
+        mov     r10d, 8
+        call    .convert
+        jc      failure
+        cmp     word [result], 0xf1f0
+        jne     failure
+        mov     dword [result], 0x9080e041   ; overlong after a valid prefix
+        mov     eax, 4
+        mov     r8d, CLIP_CP866
+        mov     r9d, CLIP_UTF8
+        mov     r10d, 8
+        call    .convert
+        jnc     failure
+        cmp     dword [result], 0x9080e041
+        jne     failure
+        mov     word [result], 0xa3b3        ; KOI8-R Ёё
+        mov     edi, SYSTEM_CLIP_PUSH_TEXT
+        lea     rsi, [result]
+        mov     edx, 2
+        mov     r10d, CLIP_KOI8R
+        call    system
+        test    rax, rax
+        jnz     failure
+        mov     edi, SYSTEM_CLIP_COUNT
+        call    system
+        cmp     rax, 2
+        jne     failure
+        mov     r8, rdx
+        mov     r9d, 1
+        mov     edi, SYSTEM_CLIP_SNAPSHOT
+        mov     esi, 1
+        lea     rdx, [result]
+        mov     r10d, 1
+        call    system
+        cmp     rax, 1
+        jne     failure
+        cmp     edx, CLIPBOARD_TEXT
+        jne     failure
+        cmp     r9, CLIP_KOI8R
+        jne     failure
+        cmp     byte [result], 0xa3
+        jne     failure
+        mov     edi, SYSTEM_CLIP_COUNT
+        call    system
+        mov     r13, rdx
+        mov     edi, SYSTEM_CLIP_PUSH
+        lea     rsi, [result]
+        mov     edx, 1
+        mov     r10d, CLIPBOARD_FILES
+        call    system
+        test    rax, rax
+        jnz     failure
+        mov     edi, SYSTEM_CLIP_POP_AT
+        mov     rsi, r13
+        call    system
+        cmp     rax, -12
+        jne     failure
+        mov     edi, SYSTEM_CLIP_COUNT
+        call    system
+        cmp     rax, 3
+        jne     failure
+        mov     edi, SYSTEM_CLIP_POP_AT
+        mov     rsi, rdx
+        call    system
+        test    rax, rax
+        jnz     failure
+        mov     edi, SYSTEM_CLIP_COUNT
+        call    system
+        cmp     rax, 2
+        jne     failure
+        ret
+.convert:
+        lea     rsi, [result]
+        lea     rdi, [clipboard_data]
+        jmp     clipboard_convert
 
 check_event_wait:
         mov     r14b, 'Q'
-        mov     edi, EVENT_HSCROLL shl 1 ; first undefined event bit
+        mov     edi, EVENT_WINDOW_RESIZE or EVENT_THREAD_MESSAGE
+        xor     esi,esi
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        test    rax,rax
+        js      failure
+        mov     edi, EVENT_SIGNAL shl 1         ; first undefined event bit
         xor     esi, esi
         mov     eax, SYS_WAIT_EVENT
         syscall
@@ -1935,15 +2874,105 @@ check_event_wait:
         jb      failure
         ret
 
+ipc_send_test:
+        mov     edi,PROCESS_IPC_SEND
+        lea     rdx,[message]
+        mov     r10d,4
+        jmp     process
+
+check_ipc:
+        push    rbx
+        mov     r14b,'I'
+        lea     r13,[rbx+8192]
+        mov     edi,PROCESS_IPC_REGISTER
+        mov     rsi,r13
+        mov     edx,IPC_HEADER+2*IPC_DATA+7
+        call    process
+        test    rax,rax
+        jnz     failure
+        cmp     dword [r13+IPC_USED],IPC_HEADER
+        jne     failure
+        mov     edi,PROCESS_THREAD_SELF
+        call    process
+        mov     rsi,rax
+        mov     edi,PROCESS_IPC_SEND
+        xor     edx,edx
+        mov     r10d,4
+        call    process
+        cmp     rax,-11
+        jne     failure
+        cmp     dword [r13+IPC_USED],IPC_HEADER
+        jne     failure
+        mov     dword [r13+IPC_LOCK],1
+        call    ipc_send_test
+        cmp     rax,-12
+        jne     failure
+        mov     dword [r13+IPC_LOCK],0
+        mov     dword [r13+IPC_USED],-1
+        call    ipc_send_test
+        cmp     rax,-10
+        jne     failure
+        cmp     dword [r13+IPC_LOCK],0
+        jne     failure
+        mov     dword [r13+IPC_USED],IPC_HEADER
+        lea     rdx,[heap_argument]
+        call    spawn_probe
+        mov     rbx,rax
+        mov     rsi,rbx
+        xor     edx,edx
+        mov     edi,PROCESS_THREAD_LOOKUP
+        call    process
+        mov     r15,rax
+        call    send_child
+        mov     edi,EVENT_IPC
+        mov     esi,250
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        cmp     rax,EVENT_IPC
+        jne     failure
+        call    wait_child
+        cmp     rdx,53
+        jne     failure
+        cmp     dword [r13+IPC_USED],IPC_HEADER+2*IPC_DATA+7
+        jne     failure
+        add     r13,IPC_HEADER
+        cmp     [r13+IPC_SENDER],r15
+        jne     failure
+        cmp     qword [r13+IPC_LENGTH],4
+        jne     failure
+        cmp     dword [r13+IPC_DATA],'DATA'
+        jne     failure
+        add     r13,IPC_DATA+4
+        cmp     [r13+IPC_SENDER],r15
+        jne     failure
+        cmp     qword [r13+IPC_LENGTH],3
+        jne     failure
+        cmp     word [r13+IPC_DATA],'AT'
+        jne     failure
+        cmp     byte [r13+IPC_DATA+2],'A'
+        jne     failure
+        pop     rbx
+        mov     dword [rbx+8192+IPC_USED],IPC_HEADER
+        mov     edi,EVENT_IPC
+        xor     esi,esi
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        test    rax,rax
+        jnz     failure
+        mov     r14b,'h'
+        ret
+
 check_thread_slots:
         mov     r14b, 'L'
+        mov     rax,0x1007ef000-8
+        mov     qword [rax],0x43414249
         mov     ebx, 1
 .create:
         call    create_worker
         cmp     eax, ebx
         jne     failure
         inc     ebx
-        cmp     ebx, 4
+        cmp     ebx, PROCESS_THREAD_LIMIT
         jb      .create
         call    create_worker
         cmp     rax, -2
@@ -1966,7 +2995,62 @@ check_thread_slots:
         jnz     .scan
         jmp     failure
 .found:
-        cmp     dword [rcx + SYSTEM_PROCESS_THREADS], 4
+        cmp     dword [rcx + SYSTEM_PROCESS_THREADS], PROCESS_THREAD_LIMIT
+        jne     failure
+        mov     ebp,PROCESS_THREAD_LIMIT-1
+        call    .await_ready
+        mov     edi,PROCESS_THREAD_LOOKUP
+        mov     rsi,rbx
+        mov     edx,PROCESS_THREAD_LIMIT
+        call    process
+        cmp     rax,-1
+        jne     failure
+        mov     edi,PROCESS_THREAD_LOOKUP
+        mov     rsi,rbx
+        mov     edx,PROCESS_THREAD_LIMIT-1
+        call    process
+        mov     r15,rax
+        mov     edi,PROCESS_THREAD_OWNER
+        mov     rsi,r15
+        call    process
+        cmp     rax,rbx
+        jne     failure
+        cmp     rdx,PROCESS_THREAD_LIMIT-1
+        jne     failure
+        ; Kernel copies must accept the stack and reject its guard.
+        mov     r10,[worker_top]
+        sub     r10,16384
+        call    .copy
+        test    rax,rax
+        jnz     failure
+        mov     r10,[worker_top]
+        sub     r10,16384+4096
+        call    .copy
+        cmp     rax,-11
+        jne     failure
+        mov     edi,PROCESS_THREAD_TERMINATE
+        mov     rsi,r15
+        call    process
+        test    rax,rax
+        jnz     failure
+        mov     r10,[worker_top]
+        sub     r10,16384
+        call    .copy
+        cmp     rax,-11
+        jne     failure
+        mov     ebx,PROCESS_THREAD_LIMIT-1
+        call    create_worker
+        cmp     eax,ebx
+        jne     failure
+        inc     ebp
+        call    .await_ready
+        mov     edi,PROCESS_THREAD_OWNER
+        mov     rsi,r15
+        call    process
+        cmp     rax,-3
+        jne     failure
+        mov     rax,0x1007ef000-8
+        cmp     qword [rax],0x43414249
         jne     failure
         mov     byte [worker_gate], 1
         mov     ebx, 0
@@ -1982,7 +3066,7 @@ check_thread_slots:
         test    rax, rax
         jle     failure
 .wait:
-        cmp     byte [worker_count], 4
+        cmp     byte [worker_count], PROCESS_THREAD_LIMIT
         je      .done
         mov     edi, 4
         mov     esi, 1
@@ -1990,6 +3074,18 @@ check_thread_slots:
         jmp     .wait
 .done:
         ret
+.copy:
+        mov     edi,SYSTEM_THREAD_INFO
+        xor     esi,esi
+        xor     edx,edx
+        jmp     system
+.await_ready:
+        cmp     [worker_ready],bpl
+        je      .done
+        mov     edi,4
+        mov     esi,1
+        call    process
+        jmp     .await_ready
 create_worker:
         mov     edi, 2
         lea     rsi, [gated_worker]
@@ -2000,10 +3096,35 @@ gated_worker:
         jz      .wait
         cmp     edi, edx
         jne     child_error
+        cmp     edx,4
+        jae     .extra
+        mov     rax,0x100800000
+        imul    ecx,edx,16384
+        sub     rax,rcx
+        cmp     rsp,rax
+        jne     child_error
+        jmp     .check
+.extra:
+        mov     rax,0x100800000
+        cmp     rsp,rax
+        jbe     child_error
+        cmp     edx,PROCESS_THREAD_LIMIT-1
+        jne     .check
+        mov     [worker_top],rsp
+.check:
+        cmp     qword [rsp-16384],0
+        jne     child_error
+        mov     [rsp-16384],rdx
+        lock inc byte [worker_ready]
 .wait:
         cmp     byte [worker_gate], 0
-        je      .wait
-        inc     byte [worker_count]
+        jne     .exit
+        mov     edi,4
+        mov     esi,1
+        call    process
+        jmp     .wait
+.exit:
+        lock inc byte [worker_count]
         mov     edi, 3
         call    process
         ud2
@@ -2047,11 +3168,13 @@ check_futex:
         jb      failure
 
         mov     r14b, 'i'
-        lea     rdx, [futex_word]
+        ; Reserve the lower slot but make it enter WAIT last. WAKE(1)
+        ; must choose the earlier waiter, even in a higher slot.
+        xor     edx, edx
         call    start_futex_worker
         lea     rdx, [futex_word]
         call    start_futex_worker
-        mov     ebx, 2
+        mov     ebx, 1
         call    futex_wait_until_ready
         lea     rdx, [futex_child_arg]
         call    spawn_probe
@@ -2061,6 +3184,9 @@ check_futex:
         jne     failure
         cmp     dword [futex_done], 0
         jne     failure
+        mov     dword [futex_gate], 1
+        mov     ebx, 2
+        call    futex_wait_until_ready
         mov     dword [futex_word], 1
         mov     edx, 1
         call    wake_futex_word
@@ -2068,6 +3194,8 @@ check_futex:
         jne     failure
         mov     ebx, 1
         call    futex_wait_until_done
+        cmp     dword [futex_late_done], 0
+        jne     failure
         cmp     qword [futex_result], 0
         jne     failure
         mov     edx, 1
@@ -2076,6 +3204,8 @@ check_futex:
         jne     failure
         mov     ebx, 2
         call    futex_wait_until_done
+        cmp     dword [futex_late_done], 1
+        jne     failure
         cmp     qword [futex_result], 0
         jne     failure
         mov     edx, 10
@@ -2136,6 +3266,15 @@ futex_wait_until_done:
         jne     failure
         ret
 futex_worker:
+        push    rdi
+        test    rdi, rdi
+        jnz     .ready
+.gate:
+        call    futex_work_slice
+        cmp     dword [futex_gate], 0
+        je      .gate
+        lea     rdi, [futex_word]
+.ready:
         inc     dword [futex_ready]
         mov     rsi, rdi
         mov     edi, PROCESS_FUTEX_WAIT
@@ -2143,6 +3282,11 @@ futex_worker:
         mov     r10, PROCESS_FUTEX_FOREVER
         call    process
         mov     [futex_result], rax
+        pop     rdi
+        test    rdi, rdi
+        jnz     .done
+        mov     dword [futex_late_done], 1
+.done:
         inc     dword [futex_done]
         mov     edi, 3
         call    process
@@ -2503,6 +3647,7 @@ invalid_image   db '/README.TXT', 0
 missing_program db '/PROGRAMS/MISSING.BIN', 0
 tmp0_root       db '/tmp0', 0
 tmp0_file       db '/tmp0/DATA.TXT', 0
+tmp1_root       db '/tmp1', 0
 tmp1_file       db '/tmp1/DATA.TXT', 0
 tmp9_file       db '/TMP9/COPY.TXT', 0
 file_metadata_input:
@@ -2565,6 +3710,16 @@ volume_move_child db '0:/Long source tree/CHILD', 0
 volume_move_leaf db '0:/Long source tree/CHILD/Long file.txt', 0
 volume_moved_tree db '1:/Moved tree', 0
 volume_moved_leaf db '1:/Moved tree/CHILD/Long file.txt', 0
+job_from db '0:/Pending source',0
+job_to db '1:/Pending destination',0
+job_empty db '0:/Pending source/EMPTY.TXT',0
+job_large db '0:/Pending source/LARGE.DAT',0
+job_result db '1:/Pending destination/LARGE.DAT',0
+job_pad db '0:/Pending source/F'
+job_digits db '00.DAT',0
+job_pad_end:
+stream_move_from db '0:/SMFROM.BIN',0
+stream_move_to db '1:/SMTO.BIN',0
 volume_move_file db '0:/XFER.TXT', 0
 volume_moved_file db '1:/Moved file.txt', 0
 volume_big_source db '0:/SOURCE.BIN', 0
@@ -2616,6 +3771,14 @@ move_root_dir db '/Root mover long name', 0
 move_root_to_dir db '/TO/Nested root mover', 0
 move_root_to_mark db '/TO/Nested root mover/../B.TXT', 0
 move_root_readme db '/Root mover long name/../README.TXT', 0
+copy_large_file db '/Tree source/Long child directory/LARGE.BIN', 0
+copy_changed_file db '/Tree source/CHANGED.TXT', 0
+tree_child_arg db 'T',0
+tree_parent_to db '/tmp7/PARENT',0
+tree_parent_file db '/tmp7/PARENT/Long child directory/File with spaces.txt',0
+tree_child_to db '/tmp8/CHILD',0
+tree_child_file db '/tmp8/CHILD/Long child directory/File with spaces.txt',0
+tree_orphan_to db '/tmp8/ABANDON',0
 copy_source_dir db '/Tree source', 0
 copy_source_child db '/Tree source/Long child directory', 0
 copy_source_empty_dir db '/Tree source/EMPTY', 0
@@ -2782,14 +3945,7 @@ check_heap:
         test    rax,rax
         jnz     failure
         ; The child maps the same VA and writes its own marker there.
-        push    rbx
-        lea     rdx,[heap_argument]
-        call    spawn_probe
-        mov     rbx,rax
-        call    wait_child
-        pop     rbx
-        cmp     rdx,53
-        jne     failure
+        call    check_ipc
         cmp     dword [rbx+4094],0x74736574
         jne     failure
         mov     edi,SYSTEM_HEAP_RESIZE
@@ -2804,15 +3960,35 @@ check_heap:
         call    system
         cmp     rax,-11
         jne     failure
-        ; Keep two PTs mapped until normal process teardown.
+        ; Reusing the heap VA must not reactivate the old IPC alias.
         mov     edi,SYSTEM_HEAP_RESIZE
         mov     esi,0x201000
         call    system
         cmp     rax,rbx
         jne     failure
+        mov     edi,PROCESS_THREAD_SELF
+        call    process
+        mov     rsi,rax
+        call    ipc_send_test
+        cmp     rax,-7
+        jne     failure
         pop     rbx
         ret
 heap_child:
+        ; Live blocks are reclaimed even when the process does not free them.
+        mov     edi,PROCESS_BLOCK_ALLOC
+        mov     esi,8193
+        call    process
+        test    rax,rax
+        js      child_error
+        mov     byte [rax+8192],0x4d
+        mov     rsi,rax
+        mov     edi,PROCESS_BLOCK_DECOMMIT
+        mov     edx,4096
+        mov     r10d,4096
+        call    process
+        test    rax,rax
+        jnz     child_error
         mov     edi,SYSTEM_HEAP_RESIZE
         mov     esi,0x201000
         call    system
@@ -2821,9 +3997,26 @@ heap_child:
         cmp     dword [rax+4094],0
         jne     child_error
         mov     dword [rax+4094],0xdeadbeef
+        call    receive_message
+        mov     rsi,rdx
+        xor     edx,edx
+        mov     edi,PROCESS_THREAD_LOOKUP
+        call    process
+        mov     rsi,rax
+        call    ipc_send_test
+        test    rax,rax
+        jnz     child_error
+        lea     rdx,[message+1]
+        mov     r10d,3
+        mov     edi,PROCESS_IPC_SEND
+        call    process
+        test    rax,rax
+        jnz     child_error
+        call    ipc_send_test
+        cmp     rax,-10
+        jne     child_error
         mov     edi,53
         jmp     exit
-workspace_expected = ($ + 4095) and -4096
 
 ; Changing the physical directory is atomic with respect to lookup. Operate
 ; through both public names, including two different paths in the same syscall.
@@ -2880,3 +4073,88 @@ aux_source db '/K/AUX1.TXT',0
 aux_copy db '/KoLiBrIoS/AUX2.TXT',0
 aux_physical db '0:/PROGRAMS/AUX2.TXT',0
 aux_data db 'AUX!'
+
+check_load_file:
+        mov     r14b,'L'
+        mov     edi,PROCESS_LOAD_FILE
+        lea     rsi,[missing_program]
+        mov     edx,123
+        call    process
+        cmp     rax,-3
+        jne     failure
+        test    rdx,rdx
+        jnz     failure
+        lea     rsi,[load_directory]
+        call    process
+        cmp     rax,-5
+        jne     failure
+        lea     rsi,[probe_path]
+        call    process
+        test    rax,rax
+        jle     failure
+        mov     rbx,rax
+        cmp     rdx,load_image_end-APP_BASE
+        jne     failure
+        mov     rax,'K64APP01'
+        cmp     [rbx],rax
+        jne     failure
+        cmp     dword [rbx+rdx-4],'tail'
+        jne     failure
+        mov     byte [rbx],0
+        mov     edi,PROCESS_BLOCK_FREE
+        mov     rsi,rbx
+        call    process
+        test    rax,rax
+        jnz     failure
+        call    own_private_kib
+        cmp     rax,r13
+        jne     failure
+        ret
+include 'thread-terminate-probe.inc'
+include 'thread-stack-probe.inc'
+include 'large-ipc-probe.inc'
+include 'signal-probe.inc'
+include 'exception-probe.inc'
+include 'kpck-probe.inc'
+; Duplicate registrations must not multiply events, and deletion is
+; scoped to this task. Exercise make, break and modifier-only predicates.
+check_hotkeys:
+        mov     r14b,'H'
+        mov     edi,PROCESS_HOTKEY_REGISTER
+        mov     esi,0x200
+        xor     edx,edx
+        call    process
+        cmp     rax,-1
+        jne     failure
+        mov     esi,0x45
+        mov     edx,0x050
+        call    process
+        cmp     rax,-1
+        jne     failure
+        xor     edx,edx
+        call    .pair
+        mov     esi,0xc5
+        mov     edx,0x432
+        call    .pair
+        xor     esi,esi
+        mov     edx,0x011
+.pair:
+        mov     edi,PROCESS_HOTKEY_REGISTER
+        call    process
+        test    rax,rax
+        jnz     failure
+        call    process
+        test    rax,rax
+        jnz     failure
+        mov     edi,PROCESS_HOTKEY_UNREGISTER
+        call    process
+        test    rax,rax
+        jnz     failure
+        call    process
+        cmp     rax,-3
+        jne     failure
+        ret
+load_directory db '/PROGRAMS',0
+        db 'tail'
+load_image_end:
+workspace_expected = ($ + 4095) and -4096

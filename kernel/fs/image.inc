@@ -47,6 +47,8 @@ fs_image_attach:
         jae     .unsupported            ; never recurse through another virtual device
         mov     eax, edx
         call    fs_select_volume
+        cmp     dword [fs_xfs_version],0
+        jne     .unsupported
         cmp     dword [fs_ext_inodes],0
         jne     .unsupported
         cmp     dword [fs_exfat_active],0

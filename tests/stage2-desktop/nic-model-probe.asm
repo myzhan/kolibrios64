@@ -38,9 +38,9 @@ end if
         call    ping
         cmp     eax,NET_PING_TIMEOUT
         jne     fail
-if MODEL_NIC = NET_CARD_R6040
+if MODEL_NIC = NET_CARD_R6040 | MODEL_NIC = NET_CARD_FORCEDETH | MODEL_NIC = NET_CARD_AR81XX
         xor     edi,edi
-        mov     esi,350                ; the RDC watchdog runs for six seconds
+        mov     esi,350                ; the TX watchdog runs for six seconds
         mov     eax,15
         syscall
 end if
@@ -68,7 +68,11 @@ end if
         jnz     .wrap
         mov     r15d,9
         call    info_read
+if MODEL_NIC = NET_CARD_AR81XX
+        cmp     qword [info+NET_INFO_RX],160+26+25 ; initial RX burst plus ARP and echo
+else
         cmp     qword [info+NET_INFO_RX],26+25 ; ARP per attempt and 25 echo replies
+end if
         jne     fail
         xor     edi,edi
         jmp     exit

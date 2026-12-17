@@ -107,6 +107,14 @@ k64_entry:
         cli
         cld
         mov     r15, rcx
+if defined K64_RUNTIME
+        ; Epoch for the high resolution boot clock, before device setup.
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        mov     [app_boot_tsc],rax
+end if
 
         call    com1_init
 if defined K64_RUNTIME
@@ -368,10 +376,11 @@ include 'app/app.asm'
 
 if defined K64_RUNTIME
 include 'drivers/platform/acpi-power.inc'
+include 'drivers/platform/acpi-battery.inc'
 include 'cpu/smp.inc'
 include 'cpu/smp-user-probe.inc'
-include 'drivers/usb/xhci.asm'
-include 'drivers/usb/xhci-data.inc'
+include 'drivers/usb/hosts.inc'
+include 'drivers/i2chid/i2chid.inc'
 end if
 
 include 'core/contracts.inc'

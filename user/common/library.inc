@@ -1,8 +1,18 @@
 ; Native SYS_PROCESS (10) operations.
+; Original 68.18/19. Both accept raw or KPCK-compressed native modules.
+; OPEN accepts optional path tags and ignores RDX. OPEN_ENCODED uses
+; RDX = 0 (auto), FILE_PATH_CP866, FILE_PATH_UTF16LE or FILE_PATH_UTF8.
+; Imported dependency names inside a module always retain their own encoding.
+PROCESS_LIBRARY_OPEN_ENCODED = 76
 PROCESS_LIBRARY_OPEN = 23       ; RSI = path, RAX = opaque handle or error
 PROCESS_LIBRARY_RESOLVE = 24    ; RSI = handle, RDX = zero-based ordinal, RAX = symbol VA
 PROCESS_LIBRARY_CLOSE = 25      ; RSI = handle
 PROCESS_LIBRARY_RESOLVE_NAME = 29 ; RSI = handle, RDX = NUL-terminated name
+; RSI = handle, RDX = ordinal, R10 = destination, R8 = capacity.
+; Return name length excluding NUL (0 for anonymous) or a signed error.
+; ENOENT means end of exports or stale handle. A short buffer returns
+; EOVERFLOW without copying.
+PROCESS_LIBRARY_EXPORT_NAME = 32
 
 ; Native position-independent module, all integers little endian:
 ; magic[8], file size u32, export count u32, then export offsets u32.
@@ -12,7 +22,7 @@ PROCESS_LIBRARY_RESOLVE_NAME = 29 ; RSI = handle, RDX = NUL-terminated name
 LIBRARY_MAGIC = 'K64LIB01'
 LIBRARY_HEADER_BYTES = 16
 LIBRARY_MAX_EXPORTS = 256
-LIBRARY_MAX_BYTES = 16384
+LIBRARY_MAX_BYTES = 65536
 
 ; K64LIB02 adds a page-separated writable data/BSS tail. The on-disk
 ; little-endian fields after the original 16 bytes are:
@@ -42,3 +52,11 @@ LIBRARY_V3_HEADER_BYTES = 40
 LIBRARY_DEPENDENCY_BYTES = 4
 LIBRARY_IMPORT_BYTES = 12
 LIBRARY_MAX_IMPORTS = 256
+
+; K64LIB03 and K64APP01 import: bit 31 of the symbol field selects a
+; zero-based ordinal instead of a name RVA. K64LIB03 export: bit 31 of
+; the entry selects an import index instead of a local entry RVA. Its
+; patch must be in the read-only part of the module. Forwarding preserves
+; the final code/data address and the dependency graph owns its lifetime.
+LIBRARY_IMPORT_ORDINAL = 0x80000000
+LIBRARY_EXPORT_FORWARD = 0x80000000

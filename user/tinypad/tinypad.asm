@@ -4,21 +4,24 @@ APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 TEXT_CP866 = 1
 include '../common/window.inc'
 include '../common/system.inc'
 include '../common/clipboard.inc'
 include '../common/events.inc'
+include '../common/console.inc'
+include '../common/process.inc'
 include '../common/screen.inc'
 
 SYS_OPEN = 4
 SYS_READ = 5
 SYS_CLOSE = 6
 SYS_MUTATE = 11
-FILE_CAPACITY = 8192
-PATH_CAPACITY = 127
+include '../common/editor-limits.inc'
+FILE_CAPACITY = TINYPAD_CAPACITY
+PATH_CAPACITY = PROCESS_ARGUMENT_BYTES - 1
 COLS = 75
 ROWS = 14
 EDIT_Y = 45
@@ -33,6 +36,14 @@ PROMPT_REPLACE_TEXT = 6
 SHIFT_MASK = 3
 CTRL_MASK = 12
 EDIT_X = 14
+GUTTER_W = 48
+TAB_WIDTH = 8
+PROMPT_OPTIONS = 7
+PROMPT_RECODE = 8
+RECODE_W = 204
+OPTION_COUNT = 4
+OPTION_W = 154
+OPTIONS_CAP = 4096
 SCROLL_SIZE = 5
 HSCROLL_Y = EDIT_Y + ROWS * LINE_H
 HSCROLL_W = COLS * 8
@@ -50,6 +61,11 @@ TAB_H = 27
 TAB_NAME_CHARS = 14
 CLOSE_TAB = 1
 CLOSE_ALL = 2
+SYNTAX_WORD = 1
+SYNTAX_NUMBER = 2
+SYNTAX_STRING = 3
+SYNTAX_COMMENT = 4
+SYNTAX_COUNT = 8
 
 virtual at 0x100600000
 frame           rd CLIENT_W * CLIENT_H
@@ -65,6 +81,7 @@ page_row        rd 1
 page_col        rd 1
 search_length   rd 1
 dirty           db 1
+doc_codec       db 1
         align 8
 message         rq 1
 DOC_BYTES = $ - document
@@ -90,7 +107,17 @@ visible_rows    rd 1
 modifiers       rd 1
 replace_offset  rd 1
 dragging        db 1
-typed_byte      db 1
+typed_byte      rb 2
+display_maps    rb 2*128
+text_left       rd 1
+row_number      rb 8
+options_ini     rb OPTIONS_CAP
+options:
+auto_indent     db 1
+auto_braces     db 1
+line_nums       db 1
+optim_save      db 1
+assert $ - options = OPTION_COUNT
 row_count       rd 1
 cursor_row      rd 1
 last_row        rd 1
@@ -100,11 +127,36 @@ reveal          db 1
 overwrite       db 1
 path_length     rd 1
 prompt          db 1
+open_codec      db 1
+build_mode      db 1
+build_args      rb PATH_CAPACITY + 9
+assembler_pid   rq 1
+asm_mode        rb 1
+syntax_map      rb 256
+align 4
+syntax_ink      rd COLS
+syntax_colors:
+syntax_text     rd 1
+syntax_number   rd 1
+syntax_string   rd 1
+syntax_comment  rd 1
+syntax_symbol   rd 1
+syntax_back     rd 1
+syntax_selected_text rd 1
+syntax_selected_back rd 1
+assert $-syntax_colors = SYNTAX_COUNT*4
+assert $ <= 0x1007ef000
 end virtual
 
 start:
         cld
-        mov     r12, rdi
+        push    rdi
+        call    init_display_maps
+        pop     r12
+        mov     byte [doc_codec], CLIP_CP866
+        mov     byte [open_codec], CLIP_CP866
+        call    syntax_init
+        call    options_load
         mov     eax, 1
         call    set_zoom
         set_native_caption editor_caption
@@ -208,6 +260,25 @@ start:
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
+        test    edx, POLL_PRESS
+        jz      .normal_pointer
+        cmp     byte [prompt], PROMPT_RECODE
+        je      .recode_click
+        cmp     byte [prompt], PROMPT_OPTIONS
+        je      .option_click
+        cmp     byte [prompt], 0
+        jne     .wait
+        mov     ecx, eax
+        shr     ecx, 16
+        cmp     ecx, CLIENT_H
+        jae     .wait
+        cmp     ecx, 296
+        jb      .normal_pointer
+        cmp     ax, 544
+        jae     .options
+        cmp     ax, 440
+        jae     .recode
+.normal_pointer:
         cmp     byte [prompt], 0
         jne     .wait
         test    edx, POLL_PRESS
@@ -293,6 +364,12 @@ start:
 .not_f4:
         cmp     edx, 0x3f
         je      .find_next
+        cmp     edx, 0x40
+        je      .options
+        cmp     edx, 0x41
+        je      .recode
+        cmp     edx, 0x43
+        je      .assemble
         test    dword [modifiers], CTRL_MASK
         jnz     .shortcut
         cmp     edx, 0x14b
@@ -369,8 +446,13 @@ start:
         je      .replace_find
         cmp     edx, 0x147
         je      .file_start
+        cmp     edx, 0x149
+        je      .file_start
+        cmp     edx, 0x151
+        je      .file_end
         cmp     edx, 0x14f
         jne     .wait
+.file_end:
         mov     eax, [length]
         jmp     .position
 .file_start:
@@ -512,15 +594,50 @@ start:
         mov     byte [reveal], 1
         jmp     .paint
 .tab:
-        mov     al, 9
-        jmp     .insert
+        call    insert_tab
+        jc      .full
+        jmp     .paint
 .newline:
-        mov     al, 10
-        jmp     .insert
+        call    insert_newline
+        jc      .full
+        jmp     .paint
 .toggle_overwrite:
         xor     byte [overwrite], 1
         jmp     .redraw
 .type_byte:
+        cmp     byte [auto_braces], 0
+        je      .single_byte
+        cmp     al, '('
+        je      .pair
+        cmp     al, '['
+        je      .pair
+        cmp     al, '{'
+        jne     .single_byte
+.pair:
+        mov     ah, al
+        inc     ah
+        cmp     al, '('
+        je      .insert_pair
+        inc     ah
+.insert_pair:
+        mov     word [typed_byte], ax
+        lea     rsi, [typed_byte]
+        mov     edi, 2
+        call    replace_selection
+        jc      .full
+        dec     dword [cursor]
+        dec     dword [selection]
+        jmp     .paint
+.single_byte:
+        cmp     al, 128
+        jb      .encoded
+        mov     [typed_byte], al
+        lea     rsi, [typed_byte]
+        mov     eax, 1
+        call    encode_input
+        jc      .bad_input
+        mov     al, [typed_byte]
+.encoded:
         cmp     byte [overwrite], 0
         je      .insert
         mov     ecx, [cursor]
@@ -587,8 +704,26 @@ start:
         call    tab_cycle
         jmp     .paint
 .open:
+        mov     byte [open_codec], CLIP_CP866
         mov     byte [prompt], PROMPT_OPEN
         jmp     .clear_prompt
+.assemble:
+        mov     byte [build_mode], 1
+        test    dword [modifiers], CTRL_MASK
+        jnz     .build_source
+        inc     byte [build_mode]
+.build_source:
+        cmp     byte [filename], 0
+        je      .save_as
+        cmp     byte [dirty], 0
+        je      .launch
+        lea     rsi, [filename]
+        xor     edi, edi
+        call    save_file
+        jc      .cancel
+.launch:
+        call    launch_assembler
+        jmp     .cancel
 .save:
         cmp     byte [filename], 0
         je      .save_as
@@ -603,11 +738,89 @@ start:
         mov     dword [path_length], 0
         mov     qword [message], 0
         jmp     .paint
+.recode:
+        mov     byte [prompt], PROMPT_RECODE
+        mov     byte [dragging], 0
+        mov     qword [message], 0
+        jmp     .redraw
+.recode_click:
+        movzx   ecx, ax
+        shr     eax, 16
+        sub     eax, 272
+        cmp     eax, 46
+        jae     .cancel
+        xor     ebx, ebx
+        cmp     eax, 23
+        jb      .recode_col
+        mov     ebx, 3
+.recode_col:
+        lea     eax, [rcx-12]
+        cmp     eax, RECODE_W*3
+        jae     .wait
+        xor     edx, edx
+        mov     ecx, RECODE_W
+        div     ecx
+        add     ebx, eax
+        jmp     .convert
+.recode_key:
+        cmp     edx, 0x41
+        je      .cancel
+        lea     ebx, [rdx-2]
+        cmp     ebx, 6
+        jae     .wait
+.convert:
+        call    recode_document
+        mov     [message], rax
+        jmp     .cancel
+.options:
+        mov     byte [prompt], PROMPT_OPTIONS
+        mov     byte [dragging], 0
+        mov     qword [message], 0
+        jmp     .redraw
+.option_click:
+        movzx   ecx, ax
+        shr     eax, 16
+        sub     eax, 296
+        cmp     eax, 20
+        jae     .cancel
+        lea     eax, [rcx-12]
+        cmp     eax, OPTION_W*OPTION_COUNT
+        jae     .wait
+        xor     edx, edx
+        mov     ecx, OPTION_W
+        div     ecx
+        mov     ebx, eax
+        jmp     .option_toggle
+.option_key:
+        cmp     edx, 0x40
+        je      .cancel
+        cmp     edx, 0x1c
+        je      .cancel
+        lea     ebx, [rdx-2]
+        cmp     ebx, OPTION_COUNT
+        jae     .wait
+.option_toggle:
+        call    option_toggle
+        jmp     .paint
 .prompt_key:
         cmp     edx, 1
         je      .cancel
+        cmp     byte [prompt], PROMPT_RECODE
+        je      .recode_key
+        cmp     byte [prompt], PROMPT_OPTIONS
+        je      .option_key
         cmp     byte [prompt], PROMPT_CLOSE
         je      .confirm_key
+        cmp     byte [prompt], PROMPT_OPEN
+        jne     .edit_prompt
+        cmp     edx, 0x41
+        jne     .edit_prompt
+        inc     byte [open_codec]
+        cmp     byte [open_codec], CLIP_KOI8R
+        jbe     .redraw
+        mov     byte [open_codec], CLIP_CP866
+        jmp     .redraw
+.edit_prompt:
         cmp     edx, 0x1c
         je      .submit
         lea     rdi, [input_path]
@@ -666,7 +879,15 @@ start:
         lea     rax, [search_missing]
         mov     [message], rax
         jmp     .cancel
+.bad_input:
+        lea     rax, [input_failed]
+        mov     [message], rax
+        jmp     .cancel
 .replace_submit:
+        lea     rsi, [input_path]
+        mov     eax, [path_length]
+        call    encode_input
+        jc      .bad_input
         mov     eax, [replace_offset]
         call    select_match
         lea     rsi, [input_path]
@@ -680,12 +901,17 @@ start:
         lea     rsi, [input_path]
         mov     edi, 5                  ; Save As creates a new file
         call    save_file
+        jc      .save_rejected
+        cmp     byte [build_mode], 0
+        jne     .launch
+.save_rejected:
         cmp     byte [close_mode], 0
         je      .cancel
         cmp     byte [dirty], 0
         jne     .paint
         jmp     .close_document
 .cancel:
+        mov     byte [build_mode], 0
         mov     byte [close_mode], 0
         mov     byte [prompt], 0
         jmp     .paint
@@ -693,6 +919,7 @@ start:
         mov     [message], rax
         jmp     .paint
 .exit_request:
+        mov     byte [build_mode], 0
         cmp     byte [close_mode], 0
         jne     .wait
         mov     byte [close_mode], CLOSE_ALL
@@ -805,6 +1032,8 @@ load_candidate:
         ret
 
 install_candidate:
+        mov     dl, [open_codec]
+        mov     [doc_codec], dl
         lea     rsi, [candidate]
         lea     rdi, [buffer]
         mov     ecx, eax
@@ -822,47 +1051,64 @@ install_candidate:
 ; Validate and normalize the staging buffer before touching the document.
 ; EAX returns the normalized length.
 normalize_candidate:
+        xor     r8d, r8d
+        jmp     normalize_columns
+normalize_paste:
+        call    selection_line
+        sub     ecx, eax
+        mov     r8d, ecx
+normalize_columns:
         lea     rsi, [candidate]
-        xor     ecx, ecx
-.validate:
-        cmp     ecx, r13d
-        jae     .load
-        mov     al, [rsi + rcx]
-        cmp     al, 10
-        je      .next
-        cmp     al, 13
-        je      .next
-        cmp     al, 9
-        je      .next
-        cmp     al, 32
-        jb      .failed
-        cmp     al, 127
-        je      .failed
-.next:
-        inc     ecx
-        jmp     .validate
-.load:
-        lea     rdi, [candidate]
+        lea     rdi, [edit_tail]
         mov     ecx, r13d
         xor     ebx, ebx
-.normalize:
+.next:
         test    ecx, ecx
         jz      .loaded
         lodsb
         dec     ecx
+        cmp     al, 9
+        je      .tab
+        cmp     al, 10
+        je      .newline
         cmp     al, 13
-        jne     .emit
+        jne     .printable
         test    ecx, ecx
-        jz      .lone_cr
+        jz      .newline
         cmp     byte [rsi], 10
-        je      .normalize
-.lone_cr:
+        je      .next
+.newline:
         mov     al, 10
+        xor     r8d, r8d
+        jmp     .emit
+.printable:
+        cmp     al, 32
+        jb      .failed
+        cmp     al, 127
+        je      .failed
+        inc     r8d
 .emit:
+        cmp     ebx, FILE_CAPACITY
+        jae     .failed
         stosb
         inc     ebx
-        jmp     .normalize
+        jmp     .next
+.tab:
+        mov     al, ' '
+.space:
+        cmp     ebx, FILE_CAPACITY
+        jae     .failed
+        stosb
+        inc     ebx
+        inc     r8d
+        test    r8d, TAB_WIDTH-1
+        jnz     .space
+        jmp     .next
 .loaded:
+        lea     rsi, [edit_tail]
+        lea     rdi, [candidate]
+        mov     ecx, ebx
+        rep     movsb
         mov     eax, ebx
         clc
         ret
@@ -871,25 +1117,24 @@ normalize_candidate:
         ret
 
 load_clipboard_arg:
-        call    clipboard_number
+        call    clipboard_argument
         jc      .unavailable
-        cmp     byte [rsi], ' '
-        jne     .unavailable
-        mov     r14, rax
-        inc     rsi
-        call    clipboard_number
-        jc      .unavailable
-        cmp     byte [rsi], 0
-        jne     .unavailable
-        mov     r8, rax
-        mov     rsi, r14
         lea     rdx, [candidate]
         mov     r10d, FILE_CAPACITY
-        call    clipboard_read_snapshot
-        test    rax, rax
-        js      .unavailable
-        cmp     edx, CLIPBOARD_TEXT
-        jne     .unavailable
+        call    fetch_clipboard_text
+        jc      .unavailable
+        ; A new tab can retain a single-byte page, including characters
+        ; that cannot be represented in the default OEM code page.
+        test    r9d, r9d
+        jz      .utf8
+        cmp     r9d, CLIP_KOI8R
+        ja      .unavailable
+        mov     [open_codec], r9b
+        jmp     .install
+.utf8:
+        call    convert_clipboard_candidate
+        jc      .unavailable
+.install:
         mov     r13d, eax
         call    load_candidate
         jc      .unavailable
@@ -902,34 +1147,19 @@ load_clipboard_arg:
         mov     [message], rax
         ret
 
-; Read one unsigned decimal field, leaving RSI on its separator.
-clipboard_number:
-        xor     eax, eax
-        mov     rdi, rsi
-.next:
-        movzx   edx, byte [rsi]
-        sub     edx, '0'
-        cmp     edx, 9
-        ja      .end
-        imul    rax, 10
-        jo      .invalid
-        add     rax, rdx
-        jo      .invalid
-        inc     rsi
-        jmp     .next
-.end:
-        cmp     rsi, rdi
-        je      .invalid
-        clc
-        ret
-.invalid:
-        stc
-        ret
+include '../common/clipboard-argument.inc'
 
 save_file:
         mov     r12d, edi
         lea     rdx, [buffer]
         mov     r10d, [length]
+        cmp     byte [optim_save], 0
+        je      .write
+        push    rsi
+        call    optimize_document
+        pop     rsi
+        mov     edi, r12d
+.write:
         mov     eax, SYS_MUTATE
         syscall
         test    rax, rax
@@ -1090,7 +1320,8 @@ paint_editor:
         je      .panel
         canvas_text 600, 10, COLOR_TITLE, edited
 .panel:
-        canvas_box 8, 38, 624, 233, COLOR_PANEL
+        call    syntax_mode
+        canvas_box 8, 38, 624, 233, [syntax_back]
         call    selection_range
         mov     r15d, ecx
         mov     ebp, edx
@@ -1100,6 +1331,10 @@ paint_editor:
 .row:
         cmp     r12d, [row_count]
         jae     .footer
+        cmp     byte [line_nums], 0
+        je      .content
+        call    paint_line_number
+.content:
         lea     rdx, [rows]
         mov     ebx, [rdx + r12 * 4]
         add     ebx, [page_col]
@@ -1123,33 +1358,24 @@ paint_editor:
         jbe     .row_text
         sub     ecx, ebx
         imul    ecx, [cell_width]
-        lea     edi, [EDIT_X + rcx]
+        mov     edi, [text_left]
+        add     edi, ecx
         imul    eax, [cell_width]
         mov     edx, eax
         mov     esi, r13d
         mov     r8d, [line_height]
-        mov     ecx, COLOR_SELECTED
+        mov     ecx, [syntax_selected_back]
         call    fill_box
 .row_text:
+        call    syntax_row
         lea     rsi, [buffer]
         add     rsi, rbx
         lea     rdi, [line]
         mov     ecx, [line_end]
         sub     ecx, ebx
-.copy:
-        test    ecx, ecx
-        jz      .draw
-        lodsb
-        cmp     al, 9
-        jne     .store_char
-        mov     al, ' '
-.store_char:
-        stosb
-        dec     ecx
-        jmp     .copy
-.draw:
+        rep     movsb
         mov     byte [rdi], 0
-        mov     edi, EDIT_X
+        mov     edi, [text_left]
         mov     esi, r13d
         lea     rcx, [line]
         call    draw_editor_text
@@ -1160,7 +1386,8 @@ paint_editor:
         cmp     eax, [visible_cols]
         ja      .next_row
         imul    eax, [cell_width]
-        lea     edi, [rax + EDIT_X]
+        mov     edi, [text_left]
+        add     edi, eax
         mov     edx, [cell_width]
         dec     edx
         mov     esi, [zoom]
@@ -1181,6 +1408,10 @@ paint_editor:
         jnz     .row
 .footer:
         call    paint_scrollbars
+        cmp     byte [prompt], PROMPT_RECODE
+        je      paint_recoding
+        cmp     byte [prompt], PROMPT_OPTIONS
+        je      paint_options
         cmp     byte [prompt], PROMPT_CLOSE
         je      .confirm_close
         cmp     byte [prompt], 0
@@ -1193,6 +1424,13 @@ paint_editor:
         mov     edx, COLOR_TITLE
         call    draw_text
 .controls:
+        movzx   eax, byte [doc_codec]
+        lea     rcx, [codec_labels]
+        mov     rcx, [rcx+rax*8-8]
+        mov     edi, 568
+        mov     esi, 275
+        mov     edx, COLOR_MUTED
+        call    draw_text
         canvas_text 12, 298, COLOR_MUTED, controls
         jmp     present_canvas
 .path:
@@ -1210,6 +1448,15 @@ paint_editor:
         mov     edx, COLOR_TITLE
         call    draw_text
         canvas_text 12, 298, COLOR_TEXT, input_path
+        cmp     byte [prompt], PROMPT_OPEN
+        jne     present_canvas
+        movzx   eax, byte [open_codec]
+        lea     rcx, [codec_labels]
+        mov     rcx, [rcx+rax*8-8]
+        mov     edi, 568
+        mov     esi, 275
+        mov     edx, COLOR_TITLE
+        call    draw_text
         jmp     present_canvas
 .confirm_close:
         mov     rcx, [message]
@@ -1224,7 +1471,12 @@ paint_editor:
         jmp     present_canvas
 
 include 'scrollbars.inc'
+include 'syntax.inc'
 include 'zoom.inc'
+include 'indent.inc'
+include 'options.inc'
+include 'recode.inc'
+include 'build-source.inc'
 
 editor_caption  db 'Tinypad'
 .end:
@@ -1232,14 +1484,14 @@ separator_line db ';', 79 dup '-', 10 dup ' ', 10
 .end:
 untitled        db 'Untitled', 0
 edited          db '*', 0
-controls        db 'F2 Save  F3 Open  F4 Save As  Ctrl+N Tab  Ctrl+F Find  F5 Next  Ctrl+H Replace', 0
-open_hint       db 'Open path   ENTER Confirm   ESC Cancel', 0
+controls        db 'F2 Save  F3 Open  F4 Save As  Ctrl+F Find  F9 Build    F7 Encoding F6 Options', 0
+open_hint       db 'Open path   ENTER Confirm   ESC Cancel   F7 Encoding', 0
 save_hint       db 'New file path   ENTER Confirm   ESC Cancel', 0
 close_hint      db 'Unsaved changes   S Save   ENTER Discard   ESC Cancel', 0
-open_failed     db 'Could not open as a text file (8 KiB maximum).', 0
+open_failed     db 'Could not open as a text file (64 KiB maximum).', 0
 save_failed     db 'Could not save. Choose a writable path or use Save As.', 0
 saved           db 'Saved.', 0
-full_message    db 'The 8 KiB text buffer is full.', 0
+full_message    db 'The 64 KiB text buffer is full.', 0
 tabs_full       db 'Close a tab before opening another document.', 0
 
 clipboard_loaded db 'Clipboard text opened as a new document.', 0
@@ -1249,7 +1501,6 @@ find_hint        db 'Find text   ENTER Find   ESC Cancel', 0
 replace_find_hint db 'Find text to replace   ENTER Next   ESC Cancel', 0
 replace_with_hint db 'Replace with   ENTER Replace   ESC Cancel', 0
 copied_message   db 'Selection copied.', 0
-clip_too_large   db 'Selection exceeds 4096 clipboard bytes.', 0
 clip_push_error  db 'Could not copy to the clipboard.', 0
 clip_paste_error db 'No usable text on the clipboard.', 0
 search_missing   db 'Text not found.', 0
@@ -1259,4 +1510,5 @@ prompt_labels dq 0, open_hint, save_hint, close_hint, find_hint, replace_find_hi
 include 'editing.inc'
 include 'tabs.inc'
 include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
 include '../common/canvas.inc'

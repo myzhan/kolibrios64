@@ -45,6 +45,33 @@ open_image:
         je      .spectrum
         cmp     word [rsi], 'BM'
         jne     .anymap
+if defined ZSEA_VIEWER
+        cmp     rax,54
+        jb      .bad
+        cmp     dword [rsi+30],0        ; RLE4, RLE8 or BI_BITFIELDS
+        jne     .bmp_plugin
+        cmp     word [rsi+28],16        ; uncompressed RGB555
+        jne     .bmp_stream
+.bmp_plugin:
+        ; Cap geometry before the plugin allocates the expanded RAW image.
+        mov     eax,[rsi+18]
+        dec     eax
+        cmp     eax,MAX_DIMENSION-1
+        ja      .bad
+        mov     eax,[rsi+22]
+        cdq
+        xor     eax,edx
+        sub     eax,edx
+        dec     eax
+        cmp     eax,MAX_DIMENSION-1
+        ja      .bad
+        lea     rax,[zsea_bmp_file]
+        call    kiv_parse_raster
+        test    eax,eax
+        jnz     .bad
+        jmp     .install
+.bmp_stream:
+end if
         call    parse_bmp
         test    eax, eax
         jnz     .bad

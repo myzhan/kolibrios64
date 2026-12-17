@@ -14,32 +14,21 @@ main:
         mov     dword [mouse_x], -65536
 .track:
         mov     eax, SYS_SYSTEM
-        mov     edi, SYSTEM_WINDOW_GEOMETRY
+        mov     edi, SYSTEM_POINTER_CLIENT
         syscall
         test    rax, rax
         js      .wait
-        mov     r12d, eax
-        mov     r13d, edx
-        mov     eax, SYS_SYSTEM
-        mov     edi, SYSTEM_SCREEN_POINTER
-        syscall
-        mov     r14d, eax
-        movzx   eax, ax
-        movzx   ecx, r12w
-        sub     eax, ecx
+        movsx   r14d, ax
+        sar     eax, 16
         imul    eax, CLIENT_W
         cdq
-        movzx   ecx, r13w
+        movzx   ecx, r8w
         idiv    ecx
         mov     ebx, eax
-        mov     eax, r14d
-        shr     eax, 16
-        shr     r12d, 16
-        sub     eax, r12d
-        imul    eax, CLIENT_H
+        imul    eax, r14d, CLIENT_H
         cdq
-        shr     r13d, 16
-        idiv    r13d
+        shr     r8d, 16
+        idiv    r8d
         cmp     ebx, [mouse_x]
         jne     .draw
         cmp     eax, [mouse_y]

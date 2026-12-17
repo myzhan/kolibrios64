@@ -1,6 +1,6 @@
 /* Cubeline's original GL_LINES endpoints are appended by tools/gen-cubeline.py.
  * The vertex colours and geometry come from the stock draw_cube function. */
-extern long native_call(long,long,long,long,long), clock_ticks(void), upload_full(void *);
+extern long native_call(long,long,long,long,long), clock_ticks(void), acquire_screen(void), upload_band(void *,int,int);
 extern int key_event(void), click_event(void);
 extern void present(int,int), clear_pixels(void *,unsigned long);
 extern void angle_sincos(float,float *,float *);
@@ -8,8 +8,8 @@ extern void angle_sincos(float,float *,float *);
 extern HIDDEN unsigned frame[],window_depth[];
 extern HIDDEN const unsigned char font[],small_font[];
 
-enum { WINDOW=400, FULL_W=1024, FULL_H=768, HEADER=20 };
-static int width,height,fullscreen;
+enum { WINDOW=400, BAND=512, HEADER=20 };
+static int width,height,fullscreen,top,bottom;
 static unsigned *pixels,*depth;
 static float sine[3],cosine[3];
 struct Vertex { int x,y,r,g,b; float inverse_z; };
@@ -24,6 +24,7 @@ static void glColor3f(float r,float g,float b) {
     red=channel(r); green=channel(g); blue=channel(b);
 }
 static void interpolate_line(const struct Vertex *a,const struct Vertex *b) {
+    if ((a->y<top && b->y<top) || (a->y>=bottom && b->y>=bottom)) return;
     int dx=b->x-a->x,dy=b->y-a->y;
     int abs_x=dx<0?-dx:dx,abs_y=dy<0?-dy:dy;
     int steps=abs_x>abs_y?abs_x:abs_y;
@@ -31,8 +32,8 @@ static void interpolate_line(const struct Vertex *a,const struct Vertex *b) {
     for (int i=0;i<=steps;++i) {
         float t=i*reciprocal;
         int x=(int)(a->x+t*dx+0.5f),y=(int)(a->y+t*dy+0.5f);
-        if ((unsigned)x>=(unsigned)width || y<HEADER || y>=height) continue;
-        int index=y*width+x;
+        if ((unsigned)x>=(unsigned)width || y<HEADER || y<top || y>=bottom) continue;
+        int index=(y-top)*width+x;
         unsigned z=(unsigned)((a->inverse_z+(b->inverse_z-a->inverse_z)*t)*16777216);
         if (z<=depth[index]) continue;
         depth[index]=z;
@@ -79,14 +80,40 @@ static void toggle_full(void) {
         native_call(13,57,0,0,0);
         return;
     }
-    long heap=native_call(13,57,2*FULL_W*FULL_H*sizeof(unsigned),0,0);
-    if (heap<=0) return;
-    if (native_call(13,28,0,0,0)<0) {
-        native_call(13,57,0,0,0);
+    long size=acquire_screen();
+    if (size<0) return;
+    int w=size&65535,h=size>>16;
+    /* A fixed number of scanlines bounds the colour and depth buffers
+       together to 16 MiB even at the maximum logical width. */
+    long heap=native_call(13,57,2*w*(h<BAND?h:BAND)*sizeof(unsigned),0,0);
+    if (heap<=0) {
+        native_call(13,28,3,0,0);
         return;
     }
-    fullscreen=1; width=FULL_W; height=FULL_H;
-    pixels=(unsigned *)heap; depth=pixels+width*height;
+    fullscreen=1; width=w; height=h;
+    pixels=(unsigned *)heap; depth=pixels+w*(h<BAND?h:BAND);
+}
+static int render(unsigned fps) {
+    for (top=0;top<height;top+=BAND) {
+        bottom=top+BAND<height?top+BAND:height;
+        clear_pixels(pixels,width*(bottom-top));
+        clear_pixels(depth,width*(bottom-top));
+        draw_cube();
+        if (!top) {
+            caption_at(8,"TinyGL in KolibriOS",1);
+            caption_at(180,"F full screen",0);
+            caption_at(300,"FPS:",1);
+            caption_at(600,"ESC - exit",0);
+            char number[5]; number[4]=0;
+            unsigned n=fps;
+            for (int i=3;i>=0;--i) { number[i]='0'+n%10; n/=10; }
+            caption_at(330,number,0);
+        }
+        if (fullscreen && upload_band(pixels,top,bottom-top)<0) return -1;
+    }
+    if (fullscreen) return native_call(13,28,2,1,0);
+    present(width,height);
+    return 0;
 }
 void cubeline_main(void) {
     use_window();
@@ -100,20 +127,7 @@ void cubeline_main(void) {
         last=now;
         if (now-second>=100) { fps=frames*100/(now-second); second=now; frames=0; }
         for (int i=0;i<3;++i) angle_sincos(degrees*((i+1)*0.0174532925f),&sine[i],&cosine[i]);
-        clear_pixels(pixels,width*height);
-        clear_pixels(depth,width*height);
-        draw_cube();
-        caption_at(8,"TinyGL in KolibriOS",1);
-        caption_at(180,"F full screen",0);
-        caption_at(300,"FPS:",1);
-        caption_at(600,"ESC - exit",0);
-        char number[5]; number[4]=0;
-        unsigned n=fps;
-        for (int i=3;i>=0;--i) { number[i]='0'+n%10; n/=10; }
-        caption_at(330,number,0);
-        if (fullscreen) {
-            if (upload_full(pixels)<0 || native_call(13,28,2,1,0)<0) toggle_full();
-        } else present(width,height);
+        if (render(fps)<0) toggle_full();
         ++frames;
         long events=native_call(15,3,2,0,0);
         if (events&2) click_event();

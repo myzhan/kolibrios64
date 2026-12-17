@@ -95,8 +95,7 @@ def check(art, disk):
     ui.key('esc')
     ui.wait('Escape closes player', lambda image: PIXELS(image, center) == original)
 
-    ui.click(34, 28)
-    ui.click(34, 28)
+    ui.launch_files()
     glyph_line = DESKTOP['runtime']['glyph_line']
     root_label = glyph_line('/', bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
     start = 3*(232*1024+204)

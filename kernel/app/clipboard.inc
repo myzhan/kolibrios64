@@ -1,10 +1,11 @@
-; Clipboard entries own a forward chain of resident pages. Calls run on the
-; single CPU with interrupts disabled, like the process mailbox.
+; Clipboard entries own a forward chain of resident pages. Keep revision
+; validation and the corresponding copy in the same syscall.
 CLIP_PAGE_BYTES = MM_PAGE_SIZE - 8
 virtual at 0
         clip_page dq ?
         clip_size dd ?
-        clip_type dd ?
+        clip_type dw ?
+        clip_encoding dw ?
         CLIP_SLOT_SIZE = $
 end virtual
 
@@ -14,12 +15,18 @@ app_h_clipboard:
         mov     eax, [r12 + CPU_FRAME_RDI]
         cmp     eax, SYSTEM_CLIP_COUNT
         je      .count
+        cmp     eax, SYSTEM_CLIP_SNAPSHOT
+        je      .snapshot
         cmp     eax, SYSTEM_CLIP_SLICE
         je      .slice
         cmp     eax, SYSTEM_CLIP_READ
         je      .read
+        cmp     eax, SYSTEM_CLIP_PUSH_TEXT
+        je      .push_text
         cmp     eax, SYSTEM_CLIP_PUSH
         je      .push
+        cmp     eax, SYSTEM_CLIP_POP_AT
+        je      .pop_at
         cmp     eax, SYSTEM_CLIP_POP
         je      .pop
         call    app_clipboard_clear
@@ -28,6 +35,15 @@ app_h_clipboard:
         mov     eax, [app_clip_count]
         mov     rdx, [app_clip_revision]
         jmp     .with_metadata
+.snapshot:
+        mov     rax, [r12 + CPU_FRAME_R8]
+        cmp     rax, [app_clip_revision]
+        jne     .changed
+        mov     r9, [r12 + CPU_FRAME_R9]
+        jmp     .get
+.changed:
+        mov     rax, FS_EBUSY
+        jmp     .out
 .slice:
         mov     r9,[r12+CPU_FRAME_R8]
         test    r9,r9
@@ -41,10 +57,25 @@ app_h_clipboard:
         mov     rdx, [r12 + CPU_FRAME_RDX]
         mov     r8, [r12 + CPU_FRAME_R10]
         call    app_clipboard_get
+        test    rax, rax
+        js      .out
+        cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_CLIP_SNAPSHOT
+        jne     .with_metadata
+        mov     [r12 + CPU_FRAME_R9], r9
 .with_metadata:
         test    rax, rax
         js      .out
         mov     [r12 + CPU_FRAME_RDX], rdx
+        jmp     .out
+.push_text:
+        mov     r9, [r12 + CPU_FRAME_R10]
+        mov     rax, APP_EINVAL
+        cmp     r9, CLIP_ENCODING_MAX
+        ja      .out
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        mov     rdx, [r12 + CPU_FRAME_RDX]
+        mov     r8d, CLIPBOARD_TEXT
+        call    app_clipboard_push_encoded
         jmp     .out
 .push:
         mov     rcx, [r12 + CPU_FRAME_RSI]
@@ -52,6 +83,10 @@ app_h_clipboard:
         mov     r8, [r12 + CPU_FRAME_R10]
         call    app_clipboard_push
         jmp     .out
+.pop_at:
+        mov     rax, [r12 + CPU_FRAME_RSI]
+        cmp     rax, [app_clip_revision]
+        jne     .changed
 .pop:
         call    app_clipboard_pop
 .out:
@@ -60,23 +95,23 @@ app_h_clipboard:
 
 ; RCX user source, RDX length, R8 item type. Publish only after copying.
 app_clipboard_push:
+        xor     r9d, r9d
+app_clipboard_push_encoded:
         app_enter
         mov     eax,CLIPBOARD_MAX_BYTES
-        cmp     r8,CLIPBOARD_IMAGE
-        jne     .limit
-        mov     eax,CLIPBOARD_MAX_IMAGE_BYTES
-.limit:
         test    rdx,rdx
         jz      .invalid
         cmp     rdx,rax
         ja      .invalid
-        cmp     r8,CLIPBOARD_RAW
+        cmp     r8,CLIPBOARD_FILES
         ja      .invalid
         cmp     dword [app_clip_count],CLIPBOARD_MAX_ITEMS
         jae     .full
         mov     r12,rcx                 ; user cursor
         mov     r13,rdx                 ; bytes remaining
         mov     r14d,r8d
+        shl     r9d,16
+        or      r14d,r9d
         xor     r8d,r8d
         call    fsys_check_range
         test    eax,eax
@@ -85,7 +120,7 @@ app_clipboard_push:
         imul    ecx,CLIP_SLOT_SIZE
         lea     rbp,[app_clip_slots+rcx]
         mov     [rbp+clip_size],r13d
-        mov     [rbp+clip_type],r14d
+        mov     dword [rbp+clip_type],r14d   ; type and encoding
         lea     r15,[rbp+clip_page]     ; location to publish the next link
         mov     qword [r15],0
 .page:
@@ -193,7 +228,8 @@ app_clipboard_get:
         jnz     .copy
 .result:
         mov     eax,r13d
-        mov     edx,[rbp+clip_type]
+        movzx   edx,word [rbp+clip_type]
+        movzx   r9d,word [rbp+clip_encoding]
         jmp     .out
 .invalid:
         mov     eax,APP_EINVAL

@@ -182,11 +182,17 @@ fs_ntfs_bitmap_find:
 ; without modifying the bitmap. RDX returns encoded bytes including the
 ; terminator in fs_ntfs_resize_pairs.
 fs_ntfs_plan_free_runs:
+        mov     r8d,1                ; never allocate the boot cluster
+        lea     r9,[fs_ntfs_resize_pairs]
+; R8 = first eligible cluster, R9 = cursor inside the shared pairs buffer.
+; Return RDX = encoded bytes and R8 = first cluster after the reservation.
+fs_ntfs_plan_free_runs_at:
         fs_enter
+        mov     [rsp+32],r9
         mov     r12,rcx
         mov     r13,rdx
-        mov     r14d,1                ; never allocate the boot cluster
-        lea     rdi,[fs_ntfs_resize_pairs]
+        mov     r14,r8
+        mov     rdi,r9
 .find:
         mov     rcx,r14
         mov     rdx,r12
@@ -208,9 +214,9 @@ fs_ntfs_plan_free_runs:
         test    r12,r12
         jnz     .find
         mov     byte [rdi],0
-        lea     rax,[fs_ntfs_resize_pairs]
         lea     rdx,[rdi+1]
-        sub     rdx,rax
+        sub     rdx,[rsp+32]
+        mov     r8,r14
         xor     eax,eax
 .out:
         fs_leave
@@ -323,23 +329,11 @@ fs_ntfs_volume_space:
         call    fs_ntfs_bitmap_read
         test    eax,eax
         jnz     .error
-        lea     rsi,[fs_ntfs_bitmap_window]
-        mov     ecx,r15d
-        xor     ebx,ebx
-.byte:
-        lodsb
-        mov     edx,8
-        cmp     edx,ecx
-        cmova   edx,ecx
-        sub     ecx,edx
-        not     al
-.bit:
-        shr     al,1
-        adc     ebx,0
-        dec     edx
-        jnz     .bit
-        test    ecx,ecx
-        jnz     .byte
+        lea     rcx,[fs_ntfs_bitmap_window]
+        mov     edx,r15d
+        call    fs_count_bitmap_used
+        mov     rbx,r15
+        sub     rbx,rax
         add     [fs_space_free+r12*8],rbx
         add     r13,r15
         mov     [fs_space_cursor+r12*8],r13

@@ -8,6 +8,8 @@ import struct
 import tempfile
 import time
 
+from fixture_manifest import fixture_manifest
+
 
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -28,9 +30,11 @@ def border(frame, x, y):
 
 def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     sample = work / 'dock.txt'
     sample.write_text('Pinned document\n')
+    target = '/Oversize ' + 'я' * 130 + 'a' * 74 + '.BIN'
+    manifest = {target: manifest['/PROGRAMS/TINYPAD.BIN'], **manifest}
     manifest['/DOCK.TXT'] = sample
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
@@ -60,7 +64,7 @@ def check(work, bin_dir):
         ui.click(990, 161)
         ui.click(990, 161)
         wait('system-panel', lambda f: text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
-        ui.click(739, 315)
+        ui.click(210, 389)
         wait('panels', lambda f: text(f, 167, 153, 'Dock position'))
         for pos, point, sample_point in ((2, (0, 260), (0, 190)),
                                          (4, (1023, 260), (1023, 190)),
@@ -73,10 +77,15 @@ def check(work, bin_dir):
 
         ui.key('f5')
         special = {'/': 'slash', '.': 'dot'}
-        for value in ('/programs/tinypad.bin', '/dock.txt'):
-            for key in value:
-                ui.key(special.get(key, key))
-            ui.key('tab')
+        ui.key('f3')
+        wait('browse', lambda f: text(f, 396, 425, 'Oversize', 'e9edf2', '182532'))
+        ui.click(426, 432)
+        ui.key('ret')
+        wait('long-shortcut', lambda f: text(f, 425, 312, 'aaaaaaaa', paper='daeefa'))
+        ui.key('tab')
+        for key in '/dock.txt':
+            ui.key(special.get(key, key))
+        ui.key('tab')
         ui.click(215, 195)
         ui.click(365, 195)
         edge(1)
@@ -85,16 +94,21 @@ def check(work, bin_dir):
         ui.key('esc')
 
     saved = FAT['Fat32'](disk.read_bytes()).read('/SETTINGS/DOCKY64.CFG')
-    assert len(saved) == 4752 and struct.unpack_from('<4sIII', saved) == (b'KDK1', 1, 3, 10)
-    last = 16+9*296
-    assert saved[last+40:last+168].split(b'\0')[0] == b'/programs/tinypad.bin'
-    assert saved[last+168:last+296].split(b'\0')[0] == b'/dock.txt'
+    assert len(saved) == 131728 and struct.unpack_from('<4sIII', saved) == (b'KDK2', 1, 3, 10)
+    last = 16+9*8232
+    assert saved[last+40:last+4136].split(b'\0')[0].removeprefix(b'0:') == target.encode()
+    assert saved[last+4136:last+8232].split(b'\0')[0] == b'/dock.txt'
 
     guest = work / 'reboot'
     with boot(guest):
         wait_boot(guest)
         ui = DESKTOP(guest)
         HW['wait_frame'](guest, 'dock-restored', lambda f: border(f, 25, 0) and border(f, 990, 0))
+        ui.click(534, 22)
+        ui.move(990, 675)
+        HW['wait_frame'](guest, 'kgb-benchmark', lambda f:
+                         text(f, 545, 401, 'current test', 'ffff00', '000000'))
+        ui.key('esc')
         ui.move(711, 22)
         HW['wait_frame'](guest, 'hover-label', lambda f:
                          HW['crop'](f, 681, 48, 1, 1) == bytes.fromhex('34465a'))

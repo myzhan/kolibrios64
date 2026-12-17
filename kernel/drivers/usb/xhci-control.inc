@@ -12,6 +12,10 @@ XHCI_TRB_TRT_IN       = 3 shl 16
 XHCI_TRB_TRT_OUT      = 2 shl 16
 XHCI_WAIT_SHORT_DATA  = 1 shl 8
 XHCI_WAIT_CONTROL_STALL = 1 shl 9
+XHCI_TRANSFER_STALL   = -2
+XHCI_TRB_STALL        = 6
+XHCI_TRB_RESET_EP     = 14
+XHCI_TRB_SET_DEQ      = 16
 
 xhci_get_descriptor:
         shl     ecx, 24                 ; wValue high byte
@@ -38,6 +42,12 @@ xhci_control_request_short:
 xhci_control_request_optional:
         lea     rdx,[xhci_descriptor]
         mov     r9d,XHCI_WAIT_CONTROL_STALL
+        jmp     xhci_control_queue
+
+; Allow a short optional IN request while retaining EP0 stall recovery.
+xhci_control_request_optional_short:
+        lea     rdx,[xhci_descriptor]
+        mov     r9d,XHCI_WAIT_CONTROL_STALL or XHCI_WAIT_SHORT_DATA
         jmp     xhci_control_queue
 
 ; Same arguments, with RDX pointing to a dedicated DMA buffer. Return
@@ -151,6 +161,47 @@ xhci_control_queue:
         input_leave
         ret
 
+; Reset the halted default endpoint and skip the failed control TD.
+; R15D = slot under enumeration, xHCI's EP0 cursor is still selected.
+xhci_control_continue:
+        xor     ecx,ecx
+; Runtime callers can supply a live slot field in RCX. An unplug event
+; dispatched during Reset Endpoint invalidates the outstanding recovery.
+xhci_control_continue_live:
+        input_enter
+        mov     r12,rcx
+        mov     ebx,r15d
+        shl     ebx,24
+        or      ebx,1 shl 16
+        xor     ecx,ecx
+        xor     edx,edx
+        mov     r8d,ebx
+        or      r8d,XHCI_TRB_RESET_EP shl 10
+        call    xhci_command
+        test    eax,eax
+        jnz     .out
+        test    r12,r12
+        jz      .dequeue
+        cmp     [r12],r15d
+        je      .dequeue
+        mov     eax,-1
+        jmp     .out
+.dequeue:
+        mov     ecx,[xhci_control_index]
+        shl     ecx,4
+        add     rcx,[xhci_current_device]
+        add     rcx,4096
+        add     rcx,[xhci_dma_delta]
+        mov     eax,[xhci_control_cycle]
+        or      rcx,rax
+        xor     edx,edx
+        mov     r8d,ebx
+        or      r8d,XHCI_TRB_SET_DEQ shl 10
+        call    xhci_command
+.out:
+        input_leave
+        ret
+
 ; Read the device descriptor, then configuration zero. Full-speed
 ; devices may require an Evaluate Context after the initial eight bytes.
 xhci_identify_device:
@@ -207,6 +258,10 @@ xhci_identify_device:
         je      .error
         mov     r12d, [xhci_descriptor + 8]
         mov     [xhci_current_id],r12d
+        mov     ax,[xhci_descriptor + 12]
+        mov     [xhci_current_revision],ax
+        mov     al,[xhci_descriptor + 16]
+        mov     [xhci_current_serial_index],al
         mov     al,[xhci_descriptor + 17]
         mov     [xhci_config_count],al
         xor     esi,esi
@@ -298,9 +353,29 @@ xhci_read_config:
         jnz     .invalid
         cmp     word [xhci_descriptor],0x0209
         jne     .invalid
-        cmp     [xhci_descriptor+2],di
+        lea     r11,[xhci_descriptor]
+        call    usb_validate_config
+        jmp     .out
+.invalid:
+        mov     eax,-1
+.out:
+        input_leave
+        ret
+
+; R11 = configuration buffer belonging to the requesting host.
+; EDI is the length requested from the device, not its second wTotalLength.
+usb_validate_config:
+        input_enter
+        xor     eax,eax
+        cmp     edi,9
+        jb      .invalid
+        cmp     edi,4096
+        ja      .invalid
+        cmp     word [r11],0x0209
         jne     .invalid
-        lea     rsi,[xhci_descriptor+9]
+        cmp     [r11+2],di
+        jne     .invalid
+        lea     rsi,[r11+9]
         sub     edi,9
 .next:
         test    edi,edi

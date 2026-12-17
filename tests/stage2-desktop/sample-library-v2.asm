@@ -34,5 +34,10 @@ data_start:
 counter_pointer dq counter
 counter dd 19
 file_end:
-zero_state = 8192
-memory_end = zero_state + 8
+; Exercise the last writable qword in a full 64 KiB mapping.
+zero_state = 65536 - 8
+if defined LIBRARY_OVERSIZE
+        memory_end = 65537
+else
+        memory_end = zero_state + 8
+end if

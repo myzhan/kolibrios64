@@ -27,11 +27,11 @@ volume last until reboot.
 - The desktop follows the original English layout with the Home wallpaper, shortcut grid, bottom taskbar and grouped Menu.
 - **CHIP-8** runs Tetris. Press Enter to start, use the arrow keys to play, and press Esc to close.
 - The system volume uses FAT32. **Files** also opens data volumes formatted as exFAT, EXT, NTFS, or ISO 9660. File operations depend on the volume format.
-- **Calendar** browses dates. **Processes** manages application tasks. **Run** launches programs, and **Tinypad** edits and saves text.
+- **Calendar** browses dates and sets the system clock. **Processes** manages application tasks. **Run** launches programs, and **Tinypad** edits and saves text.
 - **Timer** shows system uptime. **Base Converter** converts and shifts 64-bit values.
 - **Shell** runs file and process commands in **Terminal**, with scrollback and child exit status.
 - Apps run together with timer-preempted threads. Drag windows by their title bars and switch between them from the taskbar.
-- On physical hardware, UEFI boot selects a display mode using the monitor's advertised preference when available. On GOP displays, press **Ctrl+Alt+F9** to cycle **Fit** (4:3), **Fill** (stretched), and **Safe Area** (5% inset on each edge) without changing the physical resolution or rebooting. QEMU's VirtIO GPU still keeps the 4:3 aspect ratio when you resize its window.
+- UEFI uses the monitor's preferred resolution when available. In **Video Mode**, press **F6** to match the desktop to the display or follow QEMU VirtIO window resizing. Press **F6** again to restore the default 1024×768 desktop. On GOP, **Ctrl+Alt+F9** cycles **Fit**, **Fill**, and **Safe Area**.
 - On 16:9 GOP displays, **Fill** and **Safe Area** use the complete 16:9 Home wallpaper instead of stretching the old 4:3 crop. To use a custom widescreen wallpaper, open a 16:9 image in **KIV** and press **W** or click **Wall**.
 
 This software is based in part on the work of the Independent JPEG Group.

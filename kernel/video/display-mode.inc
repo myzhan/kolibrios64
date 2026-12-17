@@ -1,3 +1,49 @@
+; Original kernel.asm sys_gs. Return all three values in a BSP snapshot.
+; Canvas padding, GOP pixels per scanline and virtio resource width are
+; different quantities even when the visible dimensions coincide.
+assert VIDEO_FMT_RGBX = GRAPHICS_RGBX
+assert VIDEO_FMT_BGRX = GRAPHICS_BGRX
+video_graphics_info:
+        mov     rax,[r12+CPU_FRAME_RSI]
+        test    rax,rax
+        jz      .desktop
+        cmp     rax,GRAPHICS_OUTPUT
+        jne     .invalid
+        cmp     byte [video_gpu_online],0
+        je      .gop
+        mov     eax,[gpu_width]
+        mov     edx,[gpu_height]
+        imul    r8d,eax,VIDEO_BPP
+        mov     r9d,GRAPHICS_BGRX
+        jmp     .result
+.gop:
+        mov     eax,[video_gop_width]
+        mov     edx,[video_gop_height]
+        mov     r8d,[video_gop_pitch]
+        imul    r8,r8,VIDEO_BPP
+        mov     r9d,[video_gop_format]
+        jmp     .result
+.desktop:
+        mov     eax,[video_logical_width]
+        mov     edx,[video_logical_height]
+        mov     r8d,[video_canvas_stride]
+        mov     r9d,GRAPHICS_BGRX
+.result:
+        test    eax,eax
+        jz      .missing
+        shl     eax,16
+        or      eax,edx
+        mov     qword [r12+CPU_FRAME_RDX],VIDEO_BPP*8
+        mov     [r12+CPU_FRAME_R8],r8
+        mov     [r12+CPU_FRAME_R9],r9
+        ret
+.invalid:
+        mov     rax,VIDEO_EINVAL
+        ret
+.missing:
+        mov     rax,VIDEO_ENOTREADY
+        ret
+
 ; R12 = saved syscall frame. The desktop and native syscalls use the same
 ; BSP, so a mode command cannot race normal resource transfer or composition.
 video_display_mode:
@@ -5,6 +51,14 @@ video_display_mode:
         mov     rax,[r12+CPU_FRAME_RSI]
         test    rax,rax
         jz      .query
+        cmp     rax,DISPLAY_LIMIT_GET
+        je      .limits
+        cmp     rax,DISPLAY_LIMIT_SET
+        je      .limits
+        cmp     rax,DISPLAY_LOGICAL_SET
+        je      .limits
+        cmp     rax,DISPLAY_LOGICAL_FOLLOW
+        je      .limits
         cmp     byte [video_gpu_online],0
         je      .unsupported
         mov     rbx,[app_task_running]
@@ -78,6 +132,110 @@ video_display_mode:
 .revert:
         call    video_display_revert
         jmp     .status
+.limits:
+        mov     r13d,[video_gop_width]
+        mov     r14d,[video_gop_height]
+        cmp     byte [video_gpu_online],0
+        je      .have_surface
+        mov     r13d,[gpu_width]
+        mov     r14d,[gpu_height]
+.have_surface:
+        test    r13d,r13d
+        jz      .notready
+        cmp     eax,DISPLAY_LIMIT_GET
+        je      .read_limits
+        mov     rbx,[app_task_running]
+        cmp     rbx,[app_window_front]
+        jne     .denied
+        cmp     qword [gpu_preview_owner],0
+        jne     .busy
+        mov     rax,[r12+CPU_FRAME_RDX]
+        mov     edx,eax
+        cmp     rax,rdx
+        jne     .invalid
+        cmp     qword [r12+CPU_FRAME_RSI],DISPLAY_LOGICAL_FOLLOW
+        je      .follow
+        movzx   ecx,ax
+        shr     edx,16
+        cmp     qword [r12+CPU_FRAME_RSI],DISPLAY_LOGICAL_SET
+        je      .logical
+        cmp     ecx,0xffff
+        jne     .check_x
+        mov     ecx,[video_limit_width]
+        jmp     .height
+.check_x:
+        test    ecx,ecx
+        jz      .height
+        cmp     ecx,GOP_MIN_WIDTH
+        jb      .invalid
+        cmp     ecx,r13d
+        ja      .invalid
+.height:
+        cmp     edx,0xffff
+        jne     .check_y
+        mov     edx,[video_limit_height]
+        jmp     .save_limits
+.check_y:
+        test    edx,edx
+        jz      .save_limits
+        cmp     edx,GOP_MIN_HEIGHT
+        jb      .invalid
+        cmp     edx,r14d
+        ja      .invalid
+.save_limits:
+        mov     [video_limit_width],ecx
+        mov     [video_limit_height],edx
+        call    video_request_full_redraw
+        xor     eax,eax
+        jmp     .out
+.logical:
+        cmp     qword [app_fullscreen_owner],0
+        jne     .busy
+        mov     eax,VIDEO_ST_WIDTH
+        test    ecx,ecx
+        cmovz   ecx,eax
+        cmp     ecx,0xffff
+        cmove   ecx,[video_desktop_width]
+        mov     eax,VIDEO_ST_HEIGHT
+        test    edx,edx
+        cmovz   edx,eax
+        cmp     edx,0xffff
+        cmove   edx,[video_desktop_height]
+        cmp     ecx,DISPLAY_LOGICAL_MIN_WIDTH
+        jb      .invalid
+        cmp     ecx,DISPLAY_MAX_WIDTH
+        ja      .invalid
+        cmp     edx,DISPLAY_LOGICAL_MIN_HEIGHT
+        jb      .invalid
+        cmp     edx,DISPLAY_MAX_HEIGHT
+        ja      .invalid
+        call    video_set_desktop
+        test    eax,eax
+        jnz     .status
+        mov     dword [video_follow_output],0
+        jmp     .out
+.follow:
+        test    edx,edx
+        jnz     .invalid
+        cmp     qword [app_fullscreen_owner],0
+        jne     .busy
+        call    video_match_output
+        test    eax,eax
+        jnz     .status
+        mov     dword [video_follow_output],1
+        jmp     .out
+.read_limits:
+        mov     edx,r14d
+        shl     edx,16
+        or      edx,r13d
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     r12d,r13d
+        mov     r13d,r14d
+        call    video_limit_dimensions
+        mov     eax,r13d
+        shl     eax,16
+        or      eax,r12d
+        jmp     .out
 .query:
         xor     r8d,r8d
         xor     r9d,r9d
@@ -112,6 +270,10 @@ video_display_mode:
         mov     ecx,[video_gop_height]
         mov     edx,DISPLAY_GOP
 .result:
+        cmp     dword [video_follow_output],0
+        je      .packed
+        or      edx,DISPLAY_FOLLOWING
+.packed:
         shl     ecx,16
         or      eax,ecx
         mov     [r12+CPU_FRAME_RDX],rdx
@@ -139,6 +301,107 @@ video_display_mode:
         cdqe
 .out:
         video_leave
+        ret
+
+; Track only committed output changes, outside the GPU transfer path.
+; Do not retry a failed allocation every frame under memory pressure.
+video_follow_pump:
+        cmp     dword [video_follow_output],0
+        je      .done
+        cmp     qword [gpu_preview_owner],0
+        jne     .done
+        cmp     qword [app_fullscreen_owner],0
+        jne     .done
+        sub     rsp,40
+        call    video_match_output
+        add     rsp,40
+        test    eax,eax
+        jz      .done
+        mov     dword [video_follow_output],0
+.done:
+        ret
+
+video_match_output:
+        video_enter
+        mov     r12d,[video_gop_width]
+        mov     r13d,[video_gop_height]
+        cmp     byte [video_gpu_online],0
+        je      .bounds
+        mov     r12d,[gpu_width]
+        mov     r13d,[gpu_height]
+.bounds:
+        call    video_limit_dimensions
+        mov     ecx,DISPLAY_LOGICAL_MIN_WIDTH
+        cmp     r12d,ecx
+        cmova   ecx,r12d
+        mov     eax,DISPLAY_MAX_WIDTH
+        cmp     ecx,eax
+        cmova   ecx,eax
+        mov     edx,DISPLAY_LOGICAL_MIN_HEIGHT
+        cmp     r13d,edx
+        cmova   edx,r13d
+        mov     eax,DISPLAY_MAX_HEIGHT
+        cmp     edx,eax
+        cmova   edx,eax
+        call    video_set_desktop
+        video_leave
+        ret
+
+video_set_desktop:
+        xor     eax,eax
+        cmp     ecx,[video_desktop_width]
+        jne     .resize
+        cmp     edx,[video_desktop_height]
+        je      .unchanged
+.resize:
+        video_enter
+        mov     r13d,ecx
+        mov     r14d,edx
+        call    video_resize_canvas
+        test    eax,eax
+        jnz     .out
+        mov     ecx,r13d
+        mov     edx,r14d
+        mov     [video_desktop_width],ecx
+        mov     [video_desktop_height],edx
+        call    video_publish_geometry
+        inc     dword [app_redraw_generation]
+        xor     eax,eax
+.out:
+        video_leave
+.unchanged:
+        ret
+
+; ECX/EDX = validated visible source dimensions. The fixed-size fullscreen
+; ABI temporarily overrides these without changing the desktop preference.
+video_publish_geometry:
+        cmp     ecx,[video_logical_width]
+        jne     .publish
+        cmp     edx,[video_logical_height]
+        je      .done
+.publish:
+        sub     rsp,40
+        mov     qword [app_cursor_saved],0
+        mov     byte [app_cursor_dirty],1
+        mov     [video_logical_width],ecx
+        mov     [video_logical_height],edx
+        dec     ecx
+        dec     edx
+        cmp     rcx,[input_mouse_x]
+        cmova   rcx,[input_mouse_x]
+        cmp     rdx,[input_mouse_y]
+        cmova   rdx,[input_mouse_y]
+        mov     [input_mouse_x],rcx
+        mov     [input_mouse_y],rdx
+        mov     qword [desktop_menu_flag],0
+        mov     qword [app_window_drag_owner],0
+        call    desktop_taskbar_layout
+        call    app_background_changed
+        call    desktop_dock_layout
+        call    desktop_dock_update
+        call    video_request_full_redraw
+        add     rsp,40
+.done:
         ret
 
 video_display_revert:

@@ -1,20 +1,21 @@
 ; Native frontend for the fork's x86-64 fasmg engine.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/screen.inc'
 include '../common/system.inc'
 include 'macro/struct.inc'
+FILE_DIALOG_FILTERED = 1
+dialog_filter db 'asm,inc,fas,asm64,fasm',0
 virtual at 0x100600000
 frame rd 450*326
-dialog_pid rq 1
-dialog_arg rb 32
-dialog_path rb 128
+include '../common/dialog-storage.inc'
 align 16
 ui_bss = $
 end virtual
@@ -45,10 +46,8 @@ log_text:
 include '../common/native-calls.inc'
 include '../common/decimal.inc'
 include '../common/open-dialog.inc'
-pick_pending:
-        xor eax,eax
-        cmp qword [dialog_pid],0
-        setne al
+picker_pid:
+        mov     rax,[dialog_pid]
         ret
 pick_result:
         call poll_file_dialog

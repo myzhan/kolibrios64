@@ -55,8 +55,12 @@ def check(guest, bin_dir):
 
         command('run /sys/develop/mstate')
 
-        def buttons(label, bits, colors):
+        def buttons(label, bits, colors, previous=None):
+            # Compare the low 24 bits here. The first press may overlap
+            # the preceding launcher click's configured double-click delay.
+            changes = 0 if previous is None else ((bits & ~previous) << 8) | ((previous & ~bits) << 16)
             HW['wait_frame'](guest, label, lambda frame:
+                             (previous is None or written(frame, 528, 480, f'{changes | bits:06X}', 'efefef', '7c7c96')) and
                              written(frame, 496, 448, f'{bits:010b}', 'efefef', '7c7c96') and
                              written(frame, 512, 464, f'{bits:08X}', 'efefef', '7c7c96') and
                              all(HW['crop'](frame, x, y, 1, 1) == bytes.fromhex(color)
@@ -65,6 +69,7 @@ def check(guest, bin_dir):
         idle = ('8293a4', '8293a4', 'a48293')
         buttons('mouse-open', 0, idle)
         ui.move(970, 450)
+        previous = 0
         for name, bits, colors in (
             ('left', 1, ('568ec7', idle[1], idle[2])),
             ('right', 2, (idle[0], '568ec7', idle[2])),
@@ -72,9 +77,24 @@ def check(guest, bin_dir):
             ('all', 7, ('568ec7', '568ec7', 'c7568e')),
         ):
             HW['monitor'](guest, f'mouse_button {bits}')
-            buttons('mouse-' + name, bits, colors)
+            buttons('mouse-' + name, bits, colors, previous)
+            previous = bits
         HW['monitor'](guest, 'mouse_button 0')
-        buttons('mouse-released', 0, idle)
+        buttons('mouse-released', 0, idle, previous)
+        ui.move(960, 450)
+        buttons('motion-resets-transitions', 0, idle, 0)
+        for mask in (1, 0, 1):
+            HW['monitor'](guest, f'mouse_button {mask}')
+        HW['wait_frame'](guest, 'double-left', lambda f:
+                         written(f, 512, 480, '01000101', 'efefef', '7c7c96'))
+        HW['monitor'](guest, 'mouse_button 0')
+        buttons('double-release', 0, idle, 1)
+        # 37.7 follows focus even when the pointer is outside the client.
+        # QEMU's positive dz is up. The native ABI counts down as positive.
+        for steps, packed in ((1, '0000FFFF'), (-1, '00000001')):
+            HW['monitor'](guest, f'mouse_move 0 0 {steps}')
+            HW['wait_frame'](guest, 'wheel-' + packed, lambda f:
+                             written(f, 512, 496, packed, 'efefef', '7c7c96'))
         ui.click(591, 259)
         HW['wait_frame'](guest, 'mouse-closed',
                          lambda frame: HW['crop'](frame, 434, 280, 1, 1) != bytes.fromhex(idle[0]))

@@ -1,9 +1,12 @@
 void nsider_main(void) {
-    long buffer=OS(13,57,DESKTOP_W*DESKTOP_H*4,0,0,0);
-    if (buffer<=0 || OS(13,28,0,0,0,0)<0) return;
+    long size=acquire_screen();
+    if (size<0) return;
+    ScreenX=size&65535; ScreenY=size>>16;
+    side=ScreenY<Height?ScreenY:Height;
+    OffsetX=(ScreenX-side)/2; OffsetY=(ScreenY-side)/2;
+    long buffer=OS(13,57,(Width*Height+ScreenX*STRIPE_ROWS)*sizeof(unsigned),0,0,0);
+    if (buffer<=0) return;
     surface=(unsigned *)buffer;
-    ScreenX=DESKTOP_W; ScreenY=DESKTOP_H;
-    OffsetX=(ScreenX-Width)/2; OffsetY=(ScreenY-Height)/2;
     while (GAME_TYPE>=0) {
         _ksys_delay(GAME_TYPE==1?15-Max_Speed:1);
         Key=Arrow=0;

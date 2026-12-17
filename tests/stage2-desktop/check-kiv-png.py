@@ -101,6 +101,7 @@ def make_fixture(disk, captured):
         '/PICS/B.PNG': png(2, 2, 8, 6, [fixed]),
         '/PICS/C.PNG': png(2, 2, 4, 3, [indexed], palette),
         '/PICS/D.PNG': png(2, 2, 16, 0, [gray16]),
+        '/PICS/E'+('я'*120)+'.PNG': png(2, 2, 4, 3, [indexed], palette),
         '/KEY.PNG': png(2, 2, 8, 2, [zlib.compress(b'\0' + b''.join(COLORS[:2])
                                                   + b'\0' + b''.join(COLORS[2:]))],
                         chunk(b'tRNS', struct.pack('>3H', 255, 0, 0))),
@@ -200,6 +201,10 @@ def check(art, disk, capture):
     keys('right')
     grays = [bytes([sample]) * 3 for sample in (0, 0x12, 0xab, 255)]
     quadrants(grays, 'gray16')
+    keys('right')
+    quadrants([bytes.fromhex(x) for x in ('008000', 'ff0000', '000000', 'ffffff')], 'long-utf8-name')
+    keys('left')
+    quadrants(grays, 'return-from-long-name')
     open_path('/key.png')
     quadrants([bytes(3), *COLORS[1:]], 'transparent-key')
     open_path('/pics/d.png')

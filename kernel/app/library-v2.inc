@@ -57,8 +57,27 @@ app_library_layout_v2:
         jb      .export_name
         cmp     dword [rsp + 32], LIBRARY_V3_HEADER_BYTES
         jne     .invalid
+        test    eax, LIBRARY_EXPORT_FORWARD
+        jnz     .forward
         cmp     eax, r12d
         jae     .invalid
+        jmp     .export_name
+.forward:
+        ; Normalize an import index to its RX patch RVA in private scratch.
+        ; The linker checks alignment, ordering, initial zero and dependency
+        ; membership before publishing this image. Never follow a RW slot.
+        btr     eax,31
+        cmp     eax,[rsi+36]
+        jae     .invalid
+        imul    eax,LIBRARY_IMPORT_BYTES
+        add     eax,[rsp+36]
+        mov     ecx,[rsi+32]
+        lea     eax,[rax+rcx*LIBRARY_DEPENDENCY_BYTES]
+        mov     eax,[rsi+rax]
+        cmp     eax,ebx
+        jae     .invalid
+        or      eax,LIBRARY_EXPORT_FORWARD
+        mov     [r9+rdx*LIBRARY_V2_EXPORT_BYTES],eax
 .export_name:
         mov     eax, [r9 + rdx*LIBRARY_V2_EXPORT_BYTES + 4]
         test    eax, eax
@@ -125,6 +144,49 @@ app_library_resolve_name:
         call    app_library_find_export_name
         jmp     app_h_process.out
 
+app_library_export_name:
+        call    app_library_find
+        jc      app_h_process.missing
+        mov     rdx, [r12 + CPU_FRAME_RDX]
+        mov     ecx, [rdi + 12]
+        cmp     rdx, rcx
+        jae     app_h_process.missing
+        call    app_library_export_layout
+        lea     r13, [.empty]
+        cmp     eax, LIBRARY_HEADER_BYTES
+        je      .copy
+        lea     rsi, [rdi + rax]
+        mov     eax, [rsi + rdx*LIBRARY_V2_EXPORT_BYTES + 4]
+        test    eax, eax
+        jz      .copy
+        lea     r13, [rdi + rax]
+.copy:
+        mov     rdi, r13
+        mov     ecx, LIBRARY_NAME_BYTES
+        xor     eax, eax
+        cld
+        repne   scasb
+        mov     r14, rdi
+        sub     r14, r13
+        mov     rax, FS_EOVERFLOW
+        cmp     [r12 + CPU_FRAME_R8], r14
+        jb      app_h_process.out
+        mov     rcx, [r12 + CPU_FRAME_R10]
+        mov     rdx, r14
+        mov     r8d, 1
+        call    fsys_check_range
+        test    eax, eax
+        jnz     app_h_process.signed
+        mov     rcx, [r12 + CPU_FRAME_R10]
+        mov     rdx, r13
+        mov     r8, r14
+        call    fsys_copy_to_user
+        test    eax, eax
+        jnz     app_h_process.signed
+        lea     rax, [r14 - 1]
+        jmp     app_h_process.out
+.empty: db 0
+
 ; RDI = validated mapped module. Return export table offset in EAX.
 app_library_export_layout:
         mov     rax, LIBRARY_V3_MAGIC
@@ -184,7 +246,29 @@ app_library_find_export_name:
         jmp     .out
 .found:
         mov     eax, [r13]
-        add     rax, r15
+        mov     rdi,r15
+        call    app_library_export_address
 .out:
         app_leave
+        ret
+
+; RDI = mapped image, EDX = zero-based ordinal (caller checked).
+app_library_find_ordinal:
+        call    app_library_export_layout
+        cmp     eax,LIBRARY_HEADER_BYTES
+        jne     .named
+        mov     eax,[rdi+LIBRARY_HEADER_BYTES+rdx*4]
+        jmp     app_library_export_address
+.named:
+        add     rax,rdi
+        mov     eax,[rax+rdx*LIBRARY_V2_EXPORT_BYTES]
+; The import slot already contains the final address even for chained
+; forwarders. The regular loader rejects cyclic graphs before this point.
+app_library_export_address:
+        btr     eax,31
+        jc      .forward
+        add     rax,rdi
+        ret
+.forward:
+        mov     rax,[rdi+rax]
         ret

@@ -7,6 +7,15 @@ org APP_BASE
         dd 24, start - APP_BASE
         dq PROCESS_IMAGE_LONG_ARGUMENTS
 
+if defined RUN_WITH_PICKER
+WINDOW_CLIENT_WIDTH = 474
+WINDOW_CLIENT_HEIGHT = 104
+FILE_DIALOG_LONG = 1
+FIELD_COLUMNS = 46
+include '../common/screen.inc'
+else
+FIELD_COLUMNS = 73
+end if
 include '../common/window.inc'
 include '../common/system.inc'
 include '../common/clipboard.inc'
@@ -16,7 +25,6 @@ TEXT_UNICODE_UTF8 = 1
 SYS_PROCESS = 10
 PATH_MAX = 4095
 MAX_COMMAND = PROCESS_ARGUMENT_BYTES-1+PATH_MAX+3
-FIELD_COLUMNS = 73
 
 virtual at 0x100600000
 frame           rd CLIENT_W * CLIENT_H
@@ -28,12 +36,24 @@ first_col       rd 1
 select_all      db 1
 control_down    db 1
 display_command rb FIELD_COLUMNS*4+1
-paste_buffer    rb CLIPBOARD_MAX_BYTES
+paste_buffer    rb COMMAND_PASTE_BYTES
+paste_scratch   rb COMMAND_PASTE_BYTES
 error           rq 1
+if defined RUN_WITH_PICKER
+dialog_pid      rq 1
+dialog_reader   rq 1
+dialog_arg      rb 32
+dialog_path     rb PROCESS_PIPE_BYTES
+end if
 end virtual
 
 start:
         cld
+if defined RUN_WITH_PICKER
+        call    place_run_picker
+end if
+        test    rdi,rdi
+        jz      .paint
         cmp     byte [rdi],0
         je      .paint
         mov     rsi,rdi
@@ -42,8 +62,13 @@ start:
         call    copy_bounded_text
         lea     rsi,[command]
         call    field_from_string
+if ~ defined RUN_WITH_PICKER
         jmp     .run
+end if
 .paint:
+if defined RUN_WITH_PICKER
+        call    paint_run_picker
+else
         call    clear_canvas
         canvas_text 22, 28, COLOR_TITLE, title
         canvas_text 22, 64, COLOR_MUTED, hint
@@ -65,11 +90,38 @@ start:
 .footer:
         canvas_text 22, 288, COLOR_MUTED, controls
         call    present_canvas
+end if
 .wait:
+if defined RUN_WITH_PICKER
+        call    poll_file_dialog
+        test    eax,eax
+        jnz     .selected
+        mov     edi,EVENT_KEY or EVENT_POINTER or EVENT_WINDOW_CLOSE
+        mov     rdx,[dialog_reader]
+        test    rdx,rdx
+        jz      .watch_child
+        or      edi,EVENT_PIPE_READ
+.watch_child:
+        mov     r10,[dialog_pid]
+        test    r10,r10
+        jz      .sleep
+        or      edi,EVENT_CHILD_EXIT
+.sleep:
+        mov     rsi,EVENT_FOREVER
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        test    eax,EVENT_WINDOW_CLOSE
+        jnz     .exit
+        test    eax,EVENT_POINTER
+        jnz     .pointer
+        test    eax,EVENT_KEY
+        jz      .wait
+else
         mov     edi,EVENT_KEY
         mov     rsi,EVENT_FOREVER
         mov     eax,SYS_WAIT_EVENT
         syscall
+end if
         mov     eax,SYS_READ_KEY
         syscall
         test    edx,edx
@@ -88,6 +140,10 @@ start:
         je      .exit
         cmp     dl,0x1c
         je      .run
+if defined RUN_WITH_PICKER
+        cmp     edx,0x152
+        je      .browse
+end if
         cmp     byte [control_down],0
         jne     .control
         call    edit_command
@@ -104,6 +160,46 @@ start:
 .paste:
         call    paste_command
         jmp     .paint
+if defined RUN_WITH_PICKER
+.pointer:
+        mov     edi,POLL_CLIENT
+        mov     eax,SYS_POLL
+        syscall
+        test    edx,POLL_PRESS
+        jz      .wait
+        movzx   ecx,ax
+        shr     eax,16
+        sub     eax,RUNOD_FIELD_Y
+        cmp     eax,RUNOD_FIELD_H
+        jb      .field_click
+        sub     eax,RUNOD_BUTTON_Y-RUNOD_FIELD_Y
+        cmp     eax,RUNOD_BUTTON_H
+        jae     .wait
+        sub     ecx,RUNOD_FIELD_X
+        cmp     ecx,CLIENT_W-2*RUNOD_FIELD_X
+        jb      .run
+        jmp     .wait
+.field_click:
+        cmp     ecx,RUNOD_BROWSE_X
+        jb      .cursor_click
+        cmp     ecx,CLIENT_W-RUNOD_FIELD_X
+        jae     .wait
+.browse:
+        call    open_file_dialog
+        test    rax,rax
+        jns     .wait
+        lea     rax,[picker_error]
+        jmp     .report
+.cursor_click:
+        sub     ecx,RUNOD_FIELD_X
+        cmp     ecx,RUNOD_FIELD_W
+        jae     .wait
+        call    point_to_command
+        jmp     .paint
+.selected:
+        call    apply_picked_path
+        jmp     .paint
+end if
 .run:
         call    parse_command
         jc      .invalid
@@ -116,7 +212,20 @@ start:
         je      .arguments
         test    rax, rax
         js      .missing
+if defined RUN_WITH_PICKER
+        lea     rax,[started]
+        jmp     .report
+end if
 .exit:
+if defined RUN_WITH_PICKER
+        mov     rsi,[dialog_pid]
+        test    rsi,rsi
+        jz      .quit
+        mov     edi,SYSTEM_TERMINATE
+        mov     eax,SYS_SYSTEM
+        syscall
+.quit:
+end if
         xor     edi, edi
         mov     eax, SYS_EXIT
         syscall
@@ -222,6 +331,8 @@ parse_command:
         stosw
 .copy:
         mov     rsi, r8
+        test    r10b,1
+        jnz     .literal
 .uppercase:
         lodsb
         cmp     al, 'a'
@@ -236,6 +347,9 @@ parse_command:
         jnz     .terminate
         mov     eax, '.BIN'
         stosd
+        jmp     .terminate
+.literal:
+        rep movsb
 .terminate:
         mov     byte [rdi], 0
         clc
@@ -257,5 +371,9 @@ include '../common/canvas.inc'
 include 'edit-command.inc'
 include '../common/line-edit.inc'
 include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
 include '../common/utf8.inc'
 include '../common/fileio.inc'
+if defined RUN_WITH_PICKER
+include 'picker.inc'
+end if

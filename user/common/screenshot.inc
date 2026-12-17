@@ -9,6 +9,7 @@ include 'window.inc'
 include 'events.inc'
 include 'system.inc'
 include 'screen.inc'
+include 'display-mode.inc'
 
 SYS_STAT = 8
 SYS_MUTATE = 11
@@ -16,11 +17,8 @@ STREAM_BEGIN = 6
 STREAM_APPEND = 7
 STREAM_COMMIT = 8
 STREAM_CANCEL = 9
-SCREEN_W = 1024
-SCREEN_H = 768
-BATCH_ROWS = 4
-PREVIEW_W = SCREEN_W / 4
-PREVIEW_H = SCREEN_H / 4
+PREVIEW_W = 256
+PREVIEW_H = 192
 PREVIEW_X = 24
 PREVIEW_Y = 62
 BUTTON_X = 320
@@ -28,25 +26,36 @@ BUTTON_Y = 72
 BUTTON_STEP = 44
 BUTTON_W = 232
 BUTTON_H = 32
-ROW_BYTES = SCREEN_W * 3
-PNG_BATCH_BYTES = (ROW_BYTES + 1) * BATCH_ROWS
+; Each input buffer contains whole rows. Budget up to three BMP padding
+; bytes per row, or one PNG filter byte plus the block and chunk headers.
+MAX_BATCH_ROWS = SCREEN_READ_MAX_PIXELS / DISPLAY_LOGICAL_MIN_WIDTH
+ENCODED_BYTES = SCREEN_READ_MAX_PIXELS * 3 + MAX_BATCH_ROWS * 3 + 32
+assert DISPLAY_MAX_WIDTH <= SCREEN_READ_MAX_PIXELS
+assert ENCODED_BYTES <= 65535
 
 virtual at 0x100600000
 frame        rd CLIENT_W * CLIENT_H
 pixels       rd SCREEN_READ_MAX_PIXELS
 preview      rd PREVIEW_W * PREVIEW_H
-encoded      rb PNG_BATCH_BYTES + 32
+encoded      rb ENCODED_BYTES
 path         rb 16
 number_text  rb 21
 stat_data    rb 128
 sequence     rd 1
 delay        rd 1
 file_row     rd 1
+shot_width   rd 1
+shot_height  rd 1
+batch_rows   rd 1
+batch_count  rd 1
+batch_bytes  rd 1
+header_copy  rb 54
 adler_a      rd 1
 adler_b      rd 1
 message      rq 1
 have_preview db 1
 recording    db 1
+assert $ <= 0x100800000 - 0x4000  ; leave the native stack intact
 end virtual
 
 start:
@@ -148,8 +157,7 @@ end if
         mov     eax, SYS_WAIT_EVENT
         syscall
 .take:
-        mov     edi, SYSTEM_SCREEN_CAPTURE
-        call    system_call
+        call    take_snapshot
         mov     ebx, eax
         cmp     byte [recording], 0
         jne     .check
@@ -216,8 +224,7 @@ if SHOT_PNG
         mov     esi,1                   ; allow the desktop to recompose
         mov     eax,SYS_WAIT_EVENT
         syscall
-        mov     edi,SYSTEM_SCREEN_CAPTURE
-        call    system_call
+        call    take_snapshot
         test    eax,eax
         jnz     .direct_status
         call    save_shot
@@ -231,34 +238,115 @@ system_call:
         syscall
         ret
 
-; EDI source row, returns four packed BGRX rows at pixels.
+take_snapshot:
+        mov     edi, SYSTEM_SCREEN_CAPTURE
+        call    system_call
+        test    eax, eax
+        jnz     .out
+        mov     eax, edx
+        movzx   edx, ax
+        shr     eax, 16
+        cmp     edx, DISPLAY_LOGICAL_MIN_WIDTH
+        jb      .unsupported
+        cmp     edx, DISPLAY_MAX_WIDTH
+        ja      .unsupported
+        cmp     eax, DISPLAY_LOGICAL_MIN_HEIGHT
+        jb      .unsupported
+        cmp     eax, DISPLAY_MAX_HEIGHT
+        ja      .unsupported
+        mov     [shot_width], edx
+        mov     [shot_height], eax
+        mov     eax, SCREEN_READ_MAX_PIXELS
+        xor     edx, edx
+        div     dword [shot_width]
+        mov     [batch_rows], eax
+        xor     eax, eax
+.out:
+        ret
+.unsupported:
+        mov     edi, SYSTEM_SCREEN_DROP
+        call    system_call
+        mov     eax, -9
+        ret
+
+; EDI first row, ECX requested rows. A partial final batch is legal.
 read_rows:
+        mov     eax, [shot_height]
+        sub     eax, edi
+        cmp     ecx, eax
+        cmova   ecx, eax
+        mov     [batch_count], ecx
         mov     edx, edi
         shl     edx, 16
         lea     rsi, [pixels]
-        mov     r10d, SCREEN_W or (BATCH_ROWS shl 16)
+        mov     r10d, ecx
+        shl     r10d, 16
+        or      r10d, [shot_width]
         mov     edi, SYSTEM_SCREEN_CAPTURE_READ
-        jmp     system_call
+        call    system_call
+        mov     ecx, [batch_count]
+        imul    ecx, [shot_width]
+        shl     ecx, 2
+        cmp     eax, ecx
+        ret
 
 build_preview:
-        xor     ebx, ebx
+        lea     rdi, [preview]
+        mov     ecx, PREVIEW_W * PREVIEW_H
+        mov     eax, COLOR_PANEL
+        rep     stosd
+        ; Fit the entire snapshot inside the preview with centered margins.
+        mov     r13d, PREVIEW_W
+        mov     r14d, PREVIEW_H
+        imul    eax, [shot_height], PREVIEW_W
+        imul    ecx, [shot_width], PREVIEW_H
+        xor     edx, edx
+        cmp     eax, ecx
+        ja      .fit_height
+        div     dword [shot_width]
+        mov     r14d, eax
+        jmp     .center
+.fit_height:
+        mov     eax, ecx
+        div     dword [shot_height]
+        mov     r13d, eax
+.center:
+        mov     eax, PREVIEW_H
+        sub     eax, r14d
+        shr     eax, 1
+        imul    eax, PREVIEW_W
+        mov     ecx, PREVIEW_W
+        sub     ecx, r13d
+        shr     ecx, 1
+        add     eax, ecx
         lea     r12, [preview]
+        lea     r12, [r12+rax*4]
+        xor     ebx, ebx
 .row:
-        mov     edi, ebx
+        mov     eax, ebx
+        imul    eax, [shot_height]
+        xor     edx, edx
+        div     r14d
+        mov     edi, eax
+        mov     ecx, 1
         call    read_rows
-        cmp     eax, SCREEN_W * BATCH_ROWS * 4
         jne     .error
         lea     rsi, [pixels]
-        mov     ecx, PREVIEW_W
+        mov     rdi, r12
+        xor     ecx, ecx
 .pixel:
-        mov     eax, [rsi]
-        mov     [r12], eax
-        add     rsi, 16
-        add     r12, 4
-        dec     ecx
-        jnz     .pixel
-        add     ebx, BATCH_ROWS
-        cmp     ebx, SCREEN_H
+        mov     eax, ecx
+        imul    eax, [shot_width]
+        xor     edx, edx
+        div     r13d
+        mov     eax, [rsi+rax*4]
+        stosd
+        inc     ecx
+        cmp     ecx, r13d
+        jb      .pixel
+        add     r12, PREVIEW_W * 4
+        inc     ebx
+        cmp     ebx, r14d
         jb      .row
         clc
         ret
@@ -358,6 +446,11 @@ save_shot:
         test    eax, eax
         jnz     .out
         lea     rsi, [image_header]
+        lea     rdi, [header_copy]
+        mov     ecx, image_header_end - image_header
+        rep     movsb
+        call    prepare_header
+        lea     rsi, [header_copy]
         mov     edx, image_header_end - image_header
         call    append
         test    eax, eax
@@ -388,7 +481,7 @@ mutate:
 
 ; ESI points to packed BGRX, RDI to output. The format selects channel order.
 pack_row:
-        mov     ecx, SCREEN_W
+        mov     ecx, [shot_width]
 .pixel:
         lodsd
 if SHOT_PNG

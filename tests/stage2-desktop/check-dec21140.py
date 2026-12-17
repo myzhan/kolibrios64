@@ -87,13 +87,12 @@ tulip_fixture_clock: db 0'''),
         sete    al
         shl     eax,2
         xor     al,[tulip_link_invert]'''))
-        edits.append(('drivers/net/ethernet.inc', '.other_vendor:\n        cmp     ax,0x10b7',
-                      '''.other_vendor:
-        cmp     eax,0x00191011
+        edits.append(('drivers/net/ethernet.inc', '        cmp     eax, 0x00191011',
+                      '''        cmp     eax,0x00191011
         jne     .fixture_other
         mov     eax,0x00091011
 .fixture_other:
-        cmp     ax,0x10b7'''))
+        cmp     eax, 0x00191011'''))
         network['NIC_NAMES']['tulip'] = 'DEC 21140 Tulip'
     image = hardware['fixture_kernel'](work / 'fixture', bin_dir, edits)
     network['check'](work / 'guest', image, nic='tulip')

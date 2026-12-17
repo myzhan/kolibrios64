@@ -24,6 +24,10 @@ virtual at 0x100600000
 frame       rd CLIENT_W*CLIENT_H
 binary      rb 11
 hexadecimal rb 9
+extended    rb 9
+report      rd 1
+wheel       rd 1
+wheel_text  rb 9
 end virtual
 
 macro button x,y,width,height,mask,up,down
@@ -51,11 +55,23 @@ start:
         jnz     .exit
         mov     ebx,-1
 .sample:
-        mov     edi,SYSTEM_SCREEN_POINTER
+        mov     edi,SYSTEM_POINTER_WHEEL
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    eax,eax
+        jz      .buttons
+        mov     [wheel],eax
+        mov     ebx,-1
+.buttons:
+        mov     edi,SYSTEM_POINTER_BUTTONS
         mov     eax,SYS_SYSTEM
         syscall
         cmp     ebx,edx
+        jne     .update
+        cmp     eax,[report]
         je      .wait
+.update:
+        mov     [report],eax
         mov     ebx,edx
         call    paint
 .wait:
@@ -88,9 +104,28 @@ paint:
         shr     eax,1
         dec     rdi
         loop    .binary_digit
-        lea     rdx,[hex_digits]
         lea     rdi,[hexadecimal+7]
         mov     eax,ebx
+        call    hex_value
+        lea     rdi,[extended+7]
+        mov     eax,[report]
+        call    hex_value
+        lea     rdi,[wheel_text+7]
+        mov     eax,[wheel]
+        call    hex_value
+        canvas_text 38,160,PAPER,buttons_heading
+        canvas_text 38,176,PAPER,binary_heading
+        canvas_text 78,176,PAPER,binary
+        canvas_text 38,192,PAPER,hex_heading
+        canvas_text 94,192,PAPER,hexadecimal
+        canvas_text 38,208,PAPER,ext_heading
+        canvas_text 94,208,PAPER,extended
+        canvas_text 38,224,PAPER,wheel_heading
+        canvas_text 94,224,PAPER,wheel_text
+        jmp     present_canvas
+
+hex_value:
+        lea     rdx,[hex_digits]
         mov     ecx,8
 .hex_digit:
         mov     esi,eax
@@ -100,17 +135,14 @@ paint:
         shr     eax,4
         dec     rdi
         loop    .hex_digit
-        canvas_text 38,160,PAPER,buttons_heading
-        canvas_text 38,176,PAPER,binary_heading
-        canvas_text 78,176,PAPER,binary
-        canvas_text 38,192,PAPER,hex_heading
-        canvas_text 94,192,PAPER,hexadecimal
-        jmp     present_canvas
+        ret
 
 caption         db 'MouseState'
 .end:           db 0
 buttons_heading db 'Buttons state:',0
 binary_heading  db 'bin: ',0
 hex_heading     db 'hex: 0x',0
+ext_heading     db 'ext: 0x',0
+wheel_heading   db 'H/V: 0x',0
 hex_digits      db '0123456789ABCDEF'
 include '../common/canvas.inc'

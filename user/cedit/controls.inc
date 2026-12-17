@@ -12,7 +12,7 @@ save_current:
         je      save_as
         lea     rsi, [rbp+t_name]
         lea     rdi, [name_path]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         jmp     save_document
 save_as:
@@ -40,7 +40,7 @@ start_prompt:
         mov     [mode], eax
         mov     dword [menu], 0
         lea     rdi, [input_text]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         mov     [input_len], eax
         mov     byte [input_select], 1
@@ -99,7 +99,14 @@ prompt_key:
         dec     ecx
         jmp     .store
 .append:
-        cmp     ecx, 127
+        cmp     dword [mode], M_SAVE
+        je      .path
+        cmp     dword [mode], 10       ; external program
+        je      .path
+        cmp     ecx, 127               ; search and replacement buffers
+        jae     .out
+.path:
+        cmp     ecx, PROCESS_PATH_BYTES - 1
         jae     .out
         mov     [rdi+rcx], al
         inc     ecx
@@ -142,7 +149,7 @@ prompt_key:
         jmp     insert_text
 .program:
         lea     rdi, [program_path]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         lea     rsi, [program_path]
         lea     rdx, [rbp+t_name]
@@ -156,7 +163,7 @@ prompt_key:
         ret
 .save:
         lea     rdi, [name_path]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         jmp     save_document
 .go:
@@ -391,7 +398,7 @@ lang_c:
 detect_language:
         lea     rdi, [rbp+t_name]
         xor     eax, eax
-        mov     ecx, 128
+        mov     ecx, PROCESS_PATH_BYTES
         repne scasb
         lea     rax, [rbp+t_name+5]
         cmp     rdi, rax

@@ -210,13 +210,92 @@ def updated(original):
     return expected
 
 
+def bitmap_disk(path, *, cycle):
+    # Exceed one 64-sector scan while keeping the 128 MiB volume sparse.
+    clusters = 64*SECTOR*8 + 3
+    fat_sectors = (clusters + 2 + 127) // 128
+    heap = 24 + fat_sectors
+    sectors = heap + clusters
+    original = volume(backup_only=False)
+    chain = [4, *range(213, 149, -1)]
+    prefix = bytearray((heap + max(chain))*SECTOR)
+    prefix[:HEAP*SECTOR] = original[:HEAP*SECTOR]
+    prefix[heap*SECTOR:(heap+CLUSTERS)*SECTOR] = original[HEAP*SECTOR:]
+    for copy in (0, 12*SECTOR):
+        struct.pack_into('<Q', prefix, copy + 72, sectors)
+        struct.pack_into('<III', prefix, copy + 84, fat_sectors, heap, clusters)
+        boot = prefix[copy:copy + 11*SECTOR]
+        struct.pack_into('<128I', prefix, copy + 11*SECTOR,
+                         *([checksum(boot, 32, (106, 107, 112))]*128))
+    bitmap = bytearray((clusters + 7) // 8)
+    bitmap[:(CLUSTERS + 7)//8] = original[(HEAP+2)*SECTOR:(HEAP+2)*SECTOR+(CLUSTERS+7)//8]
+    for cluster in chain:
+        bit = cluster - 2
+        bitmap[bit//8] |= 1 << (bit % 8)
+    bitmap[-1] = 0xfa                 # one allocated valid bit and five padding bits
+    free = clusters - sum(byte.bit_count() for byte in bitmap[:-1]) - (bitmap[-1] & 7).bit_count()
+    struct.pack_into('<Q', prefix, heap*SECTOR + 24, len(bitmap))
+    for index, (cluster, target) in enumerate(zip(chain, chain[1:] + [0xffffffff])):
+        if cycle and index == 35:
+            target = chain[12]
+        struct.pack_into('<I', prefix, 24*SECTOR + cluster*4, target)
+        offset = (heap + cluster - 2)*SECTOR
+        part = bitmap[index*SECTOR:(index+1)*SECTOR]
+        prefix[offset:offset+len(part)] = part
+    with path.open('wb') as stream:
+        stream.write(prefix)
+        stream.truncate(sectors*SECTOR)
+    return clusters, free
+
+
+def check_bitmap_scan(art, bin_dir):
+    art.mkdir(parents=True, exist_ok=True)
+    good, bad = art / 'bitmap.img', art / 'cycle.img'
+    clusters, free = bitmap_disk(good, cycle=False)
+    bitmap_disk(bad, cycle=True)
+    probe = art / 'exfatp.bin'
+    fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
+    assembler = os.environ.get('FASMG', str(fork / 'build/fasm2-bootstrap/fasmg-macos-x64'))
+    subprocess.run([assembler, "-iInclude 'fasm2.inc'", '-iEXFAT_LARGE_SPACE = 1',
+                    f'-iEXFAT_SPACE_CLUSTERS = {clusters}', f'-iEXFAT_SPACE_FREE = {free}',
+                    HERE / 'exfat-probe.asm', probe],
+                   env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
+    builder = image_test['builder']
+    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest['/PROGRAMS/EXFATP.BIN'] = probe
+    boot = art / 'boot.img'
+    boot.write_bytes(builder['build_image'](manifest=manifest)[0])
+    guest = art / 'guest'
+    serial = guest / 'serial.log'
+    disks = (boot, good, bad)
+    with hw['machine'](guest, bin_dir, serial=f'file:{serial}', memory=256,
+                       devices=tuple(f'virtio-blk-pci,drive=d{i}' for i in range(len(disks))),
+                       drives=tuple(f'if=none,id=d{i},format=raw,file={path}' for i, path in enumerate(disks))):
+        ui = image_test['ImageDesktop'](guest)
+        ui.wait('bitmap test boot', lambda _: serial.exists() and b'K64-FOUNDATION-OK' in serial.read_bytes())
+        ui.keys('meta_l-r')
+        ui.text('Run dialog', 214, 252, 'Open a program', 'ade8f4')
+        ui.type_line('exfatp')
+        ui.keys('ret')
+
+        def done(_):
+            try:
+                return image_test['Fat32'](boot.read_bytes()).read('/PROBE.OK') == b'1'
+            except image_test['Fat32Error']:
+                return False
+
+        ui.wait('exFAT bitmap scan completed', done)
+    print('PASS exFAT bitmap resumability, fragmented clusters, padding and a cyclic bitmap')
+
+
 def check(art, bin_dir):
     with ThreadPoolExecutor(max_workers=2) as pool:
         jobs = [pool.submit(check_case, art / label, bin_dir, writable=writable)
                 for label, writable in (('backup', False), ('writable', True))]
         for job in jobs:
             job.result()
-    print('exFAT read, backup protection, metadata, deletion, bitmap and FAT checks passed')
+    print('exFAT read, backup protection, metadata, deletion, free space and FAT checks passed')
+    check_bitmap_scan(art / 'bitmap-scan', bin_dir)
 
 
 if __name__ == '__main__':

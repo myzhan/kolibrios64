@@ -12,7 +12,8 @@
 #   FASM1      flat assembler 1.x executable used when the host is bootstrapped
 #   OUTDIR     output directory (default: <repo>/build/fasm2)
 #   K64_SMOKE_TEST=1 enables the host-driven kernel boot diagnostics
-#   K64_USB_DIAG=1 keeps a USB diagnostics row visible on the desktop
+#   K64_USB_DIAG=1 keeps USB diagnostics visible on the desktop
+#   K64_NO_PS2=1 skips PS/2 keyboard and mouse probing in the desktop kernel
 #
 # All three may be given as a relative path. They are made absolute against
 # the directory this script was started from before any other path is used,
@@ -162,8 +163,13 @@ assemble() {
                                 set -- "$@" "-iK64_SMOKE_TEST = 1" ;;
                 esac
         fi
-        if [ "${K64_USB_DIAG:-0}" = 1 ] && [ "$src" = kernel/kernel64.asm ]; then
-                set -- "$@" "-iK64_USB_DIAG = 1"
+        if [ "$src" = kernel/kernel64.asm ]; then
+                if [ "${K64_USB_DIAG:-0}" = 1 ]; then
+                        set -- "$@" "-iK64_USB_DIAG = 1"
+                fi
+                if [ "${K64_NO_PS2:-0}" = 1 ]; then
+                        set -- "$@" "-iK64_NO_PS2 = 1"
+                fi
         fi
         echo "build_fasm2.sh: $src -> $out"
         INCLUDE="$fasm2_dir/include" "$host" -e100 \
@@ -195,11 +201,17 @@ python3 "$root/tools/build-fat32-image.py" \
 if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         mkdir -p "$root/build/user-files"
         assemble user/files/files.asm "$root/build/user-files/files.bin"
-        mkdir -p "$root/build/user-calendar" "$root/build/user-cpu"
+        mkdir -p "$root/build/user-calendar" "$root/build/user-cpu" "$root/build/user-cpuspeed"
         assemble user/calendar/calendar.asm "$root/build/user-calendar/calendar.bin"
         assemble user/cpu/cpu.asm "$root/build/user-cpu/cpu.bin"
-        mkdir -p "$root/build/user-run" "$root/build/user-tinypad"
+        assemble user/cpuspeed/cpuspeed.asm "$root/build/user-cpuspeed/cpuspeed.bin"
+        mkdir -p "$root/build/user-fastcall"
+        assemble user/fastcall/fastcall.asm "$root/build/user-fastcall/fastcall.bin"
+        mkdir -p "$root/build/user-spedump"
+        assemble user/spedump/spedump.asm "$root/build/user-spedump/spedump.bin"
+        mkdir -p "$root/build/user-run" "$root/build/user-runod" "$root/build/user-tinypad"
         assemble user/run/run.asm "$root/build/user-run/run.bin"
+        assemble user/runod/runod.asm "$root/build/user-runod/runod.bin"
         assemble user/tinypad/tinypad.asm "$root/build/user-tinypad/tinypad.bin"
         mkdir -p "$root/build/user-terminal" "$root/build/user-shell"
         assemble user/terminal/terminal.asm "$root/build/user-terminal/term.bin"
@@ -208,12 +220,104 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         assemble user/timer/timer.asm "$root/build/user-timer/timer.bin"
         assemble user/h2d2b/h2d2b.asm "$root/build/user-h2d2b/h2d2b.bin"
         python3 "$root/tools/gen-fasm.py" "$fasm2_dir" "$root/build/user-fasm/engine.inc"
+        mkdir -p "$root/build/user-tinygl"
+        assemble user/tinygl/module.asm "$root/build/user-tinygl/tinygl.k64"
+        mkdir -p "$root/build/user-clipboard"
+        assemble user/clipboard/clip_get.asm "$root/build/user-clipboard/clip_get.bin"
+        assemble user/clipboard/clip_put.asm "$root/build/user-clipboard/clip_put.bin"
         mkdir -p "$root/build/user-libunicode"
         assemble user/libunicode/libunicode.asm "$root/build/user-libunicode/unicode.k64"
-        for app in aclock bcdclk scancode keyascii clipview magnify scrshoot easyshot zkey calcplus calc heed diff search ping netstat nslookup tftpc netcfg charsets pcidev syspanel sysmon haconfig vmode barscfg cpuid amdtemp open beep searchap launcher disptest hddinfo entropyview passwordgen tinybasic kruler mousepos mstate mousemul pipet palitra fillscr period kiv scrv zsea unz mykey board dbgboard plasma unvwater movback tube tinyfrac firework trantest web 3dcube2 eyes spiral budhbrot 3dwav example crownscr ray free3d04 piano midamp 15 flood-it gears view3ds mine pong pong3 gomoku clicks sudoku end rdsave lights mblocks 2048 rtfread rsquare pipes msquare fb2read graph httpget cedit docpack reshare kfm dl webview snake tetris flpybird sw mousecfg dino telnet ircc ftpc ftpd reversi xonix kosilka kpack c4 animage iconedit imgf fasm appplus donkey notes playnote mp3info ac97snd pixie fplay fliplayer vncc e80 uxn beat volume lines ataka freecell thashview tinfo cubeline nsider colorref asciivju sntp table tmpdisk virtdisk cd_tray notify; do
+        mkdir -p "$root/build/user-iconv"
+        assemble user/iconv/library.asm "$root/build/user-iconv/iconv.k64"
+        assemble user/iconv/iconv.asm "$root/build/user-iconv/iconv.bin"
+        mkdir -p "$root/build/user-charset"
+        assemble user/charset/library.asm "$root/build/user-charset/charset.k64"
+        assemble user/charset/charset.asm "$root/build/user-charset/charset.bin"
+        mkdir -p "$root/build/user-base64"
+        assemble user/base64/library.asm "$root/build/user-base64/base64.k64"
+        assemble user/base64/base64.asm "$root/build/user-base64/base64.bin"
+        mkdir -p "$root/build/user-qs"
+        assemble user/qs/library.asm "$root/build/user-qs/qs.k64"
+        assemble user/qs/qs.asm "$root/build/user-qs/qs.bin"
+        mkdir -p "$root/build/user-sortdir"
+        assemble user/sortdir/library.asm "$root/build/user-sortdir/sort.k64"
+        assemble user/sortdir/sortdir.asm "$root/build/user-sortdir/sortdir.bin"
+        mkdir -p "$root/build/user-utils"
+        assemble user/utils/library.asm "$root/build/user-utils/utils.k64"
+        assemble user/utils/utils.asm "$root/build/user-utils/utils.bin"
+        mkdir -p "$root/build/user-vectors"
+        assemble user/vectors/library.asm "$root/build/user-vectors/vectors.k64"
+        assemble user/vectors/vectors.asm "$root/build/user-vectors/vectors.bin"
+        mkdir -p "$root/build/user-libgfx" "$root/build/user-bgitest"
+        assemble user/libgfx/libgfx.asm "$root/build/user-libgfx/libgfx.k64"
+        assemble user/bgitest/bgitest.asm "$root/build/user-bgitest/bgitest.bin"
+        mkdir -p "$root/build/user-rasterworks"
+        assemble user/rasterworks/library.asm "$root/build/user-rasterworks/rasterworks.k64"
+        assemble user/rasterworks/rasterworks.asm "$root/build/user-rasterworks/rasterworks.bin"
+        mkdir -p "$root/build/user-proc-lib"
+        assemble user/proc_lib/library.asm "$root/build/user-proc-lib/proc_lib.k64"
+        assemble user/proc_lib/dialog.asm "$root/build/user-proc-lib/dialog.bin"
+        mkdir -p "$root/build/user-dll"
+        assemble user/dll/dll.asm "$root/build/user-dll/dll.k64"
+        assemble user/dll/dllinfo.asm "$root/build/user-dll/dllinfo.bin"
+        mkdir -p "$root/build/user-network"
+        assemble user/network/network.asm "$root/build/user-network/network.k64"
+        assemble user/network/lookup.asm "$root/build/user-network/lookup.bin"
+        mkdir -p "$root/build/user-cnv-bmp"
+        assemble user/cnv_bmp/cnv_bmp.asm "$root/build/user-cnv-bmp/cnv_bmp.k64"
+        assemble user/cnv_bmp/bmp2raw.asm "$root/build/user-cnv-bmp/bmp2raw.bin"
+        mkdir -p "$root/build/user-cnv-jpeg"
+        assemble user/cnv_jpeg/cnv_jpeg.asm "$root/build/user-cnv-jpeg/cnv_jpeg.k64"
+        assemble user/cnv_jpeg/jpeg2raw.asm "$root/build/user-cnv-jpeg/jpeg2raw.bin"
+        mkdir -p "$root/build/user-cnv-gif"
+        assemble user/cnv_gif/cnv_gif.asm "$root/build/user-cnv-gif/cnv_gif.k64"
+        assemble user/cnv_gif/gif2raw.asm "$root/build/user-cnv-gif/gif2raw.bin"
+        mkdir -p "$root/build/user-rotate"
+        assemble user/rotate/rotate.asm "$root/build/user-rotate/rotate.k64"
+        assemble user/rotate/rawrot.asm "$root/build/user-rotate/rawrot.bin"
+        mkdir -p "$root/build/user-cnv-png"
+        assemble user/cnv_png/cnv_png.asm "$root/build/user-cnv-png/cnv_png.k64"
+        assemble user/cnv_png/png2raw.asm "$root/build/user-cnv-png/png2raw.bin"
+        mkdir -p "$root/build/user-gblib"
+        assemble user/gblib/library.asm "$root/build/user-gblib/gblib.k64"
+        assemble user/gblib/gblib.asm "$root/build/user-gblib/gblib.bin"
+        mkdir -p "$root/build/user-msgbox"
+        assemble user/msgbox/library.asm "$root/build/user-msgbox/msgbox.k64"
+        assemble user/msgbox/use_mb.asm "$root/build/user-msgbox/use_mb.bin"
+        mkdir -p "$root/build/user-inputbox"
+        assemble user/inputbox/library.asm "$root/build/user-inputbox/inputbox.k64"
+        assemble user/inputbox/inputbox.asm "$root/build/user-inputbox/inputbox.bin"
+        mkdir -p "$root/build/user-sysxtree"
+        assemble user/sysxtree/sysxtree.asm "$root/build/user-sysxtree/sysxtree.bin"
+        mkdir -p "$root/build/user-libs-v2"
+        assemble user/libs-v2/array.asm "$root/build/user-libs-v2/array.k64"
+        assemble user/libs-v2/library.asm "$root/build/user-libs-v2/library.k64"
+        assemble user/libs-v2/uniq.asm "$root/build/user-libs-v2/uniq.bin"
+        assemble user/libs-v2/fs.asm "$root/build/user-libs-v2/fs.k64"
+        assemble user/libs-v2/du.asm "$root/build/user-libs-v2/du.bin"
+        mkdir -p "$root/build/user-libio"
+        assemble user/libio/library.asm "$root/build/user-libio/libio.k64"
+        assemble user/libio/fileio.asm "$root/build/user-libio/fileio.bin"
+        mkdir -p "$root/build/user-libini"
+        assemble user/libini/library.asm "$root/build/user-libini/libini.k64"
+        assemble user/libini/ini.asm "$root/build/user-libini/ini.bin"
+        mkdir -p "$root/build/user-wword"
+        assemble user/wword/library.asm "$root/build/user-wword/wword.k64"
+        assemble user/wword/doc2txt.asm "$root/build/user-wword/doc2txt.bin"
+        mkdir -p "$root/build/user-forward"
+        assemble user/forward/forwarded.asm "$root/build/user-forward/forwarded.k64"
+        assemble user/forward/forwarder.asm "$root/build/user-forward/forwarder.k64"
+        mkdir -p "$root/build/drivers"
+        assemble drivers/audio/sound.asm "$root/build/drivers/SOUND.SYS"
+        assemble drivers/sensors/k10temp.asm "$root/build/drivers/k10temp.sys"
+        assemble drivers/examples/asm_drv.asm "$root/build/drivers/asm_drv.sys"
+        assemble drivers/examples/test_drv.asm "$root/build/drivers/test_drv.sys"
+        assemble drivers/examples/c_drv.asm "$root/build/drivers/c_drv.dll"
+        for app in ir forward template loggroups rtdata loaddrv drv_test cobj services socketdbg backy obj2def clink setup fontconv fht4a kobra launch ft232cc aclock bcdclk scancode keyascii keybi numcalc clipview magnify scrshoot easyshot zkey calcplus calc heed diff search ping netstat tcpserv udpserv whois tracert nslookup tftpc netcfg charsets fspeed latency genfiles pcidev acpinfo syspanel sysmon gmon haconfig vmode cropflat barscfg deskcfg cpuid amdtemp open wrap_open refrscrn beep searchap launcher disptest hddinfo entropyview passwordgen tinybasic kruler screenruler mousepos mstate mousemul madmouse pipet palitra colrdial fillscr period kiv gifview jpegview exif mv scrv zsea unz minizip miniunz mhc mykey board dbgboard plasma unvwater movback tube tinyfrac newfract qjulia life life2 cslide thread fire fire2 flag kmatrix menu kfar kfm2 eolite synergyc mtdbg koldbg str_double editbox example2 example3 mos3de 3dtcub10 firework trantest transp web zeroline 3dcube2 eyes spiral 3dspiral budhbrot 3dwav flatwav example ipc circle checkbox skin eskin skincfg skinsel appearance bbench mgb apm bi kbd drvinst optionbox luhna crownscr ray free3d04 piano midamp midiplay 15 flood-it gears view3ds mine pong pong3 gomoku clicks sudoku end rdsave rdinfo lights numbers foxhunt mblocks 2048 rtfread rsquare pipes msquare fb2read graph httpget pasta cedit tte tinybas dictionary imgview prmk t2fasm docpack reshare kfm fnav dicty tpreload slovarik planet_v weather cmd hello param speech lod dl netsurf webview snake tetris flpybird sw mousecfg dino telnet ircc ftpc ftpd reversi xonix kosilka kpack c4 animage icon iconedit imgf fasm appplus donkey notes playnote mp3info ac97snd listplay startmus pixie fplay fliplayer vncc e80 uxn beat volume infinity_mixer lines ataka freecell thashview tinfo 3dsheart textures1 md2view blocks info3ds info3ds_u voxel vox_creator vox_mover vox_tgl paint pic4 copyr copy2 unimg unrtf man2html log_el img_transform cnc_editor spin texobj cubetext scrsaver array0 glu0 glu1 glu2 cubeline marble nsider qrtool colorref personal rainbow asciivju sntp zeroconf table tmpdisk virtdisk cd_tray cdp notify; do
                 mkdir -p "$root/build/user-$app"
                 assemble "user/$app/$app.asm" "$root/build/user-$app/$app.bin"
         done
+        assemble user/notify/test_ctrl.asm "$root/build/user-notify/test_ctrl.bin"
         python3 "$root/tools/build-fat32-image.py" \
                 --manifest "$root/user/desktop-manifest.json" \
                 --out "$root/build/fs-v1/disk-desktop.img"
@@ -221,6 +325,7 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
                 mkdir -p "$root/build/native-test"
                 assemble tests/stage2-desktop/sample-library.asm "$root/build/native-test/sample.k64"
                 assemble tests/stage2-desktop/sample-library-v2.asm "$root/build/native-test/sample2.k64"
+                assemble tests/stage2-desktop/sample-library-v2.asm "$root/build/native-test/overlib.k64" "-iLIBRARY_OVERSIZE = 1"
                 assemble tests/stage2-desktop/bad-library-v2.asm "$root/build/native-test/badlib.k64"
                 for fixture in libroot:0 libleft:1 libright:2 libmiss:3 libcycle:4; do
                         assemble tests/stage2-desktop/library-link-fixture.asm \

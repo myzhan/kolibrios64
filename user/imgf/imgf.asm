@@ -1,10 +1,11 @@
 ; Native Image Filtering with the shared BMP and PNG codecs.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/screen.inc'
@@ -16,9 +17,7 @@ SYS_SEEK = 7
 SYS_READ = 5
 virtual at 0x100600000
 frame           rd CLIENT_W * CLIENT_H
-dialog_pid      rq 1
-dialog_arg      rb 32
-dialog_path     rb 128
+include '../common/dialog-storage.inc'
 png_record      rb IMAGE_RECORD_BYTES
 png_storage
 inflate_storage
@@ -59,10 +58,8 @@ imgf_picker:
         lea     rax, [dialog_path]
 .out:
         ret
-imgf_picker_pending:
-        xor     eax, eax
-        cmp     qword [dialog_pid], 0
-        setne   al
+picker_pid:
+        mov     rax,[dialog_pid]
         ret
 include '../common/native-calls.inc'
 include '../common/canvas.inc'

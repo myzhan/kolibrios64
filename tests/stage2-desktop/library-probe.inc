@@ -47,9 +47,103 @@ check_library:
         call    process
         cmp     rax, -3
         jne     failure
+        ; Exercise the production library in two slots away from its usual base.
+        call    check_tinygl_instances
         ; Leave the legacy mapping installed while testing the new format.
         call    check_library_v2
         ret
+
+; SysV stack alignment for the actual Clang-generated code. Each call to
+; glClear dispatches through a relocated function table and uses private BSS.
+check_tinygl_instances:
+        mov     r14b,'g'
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        xor     ebx,ebx
+.instance:
+        mov     edi,PROCESS_LIBRARY_OPEN
+        lea     rsi,[tgl_test_path]
+        call    process
+        test    rax,rax
+        jle     failure
+        mov     r12,rax
+        lea     rdx,[tgl_test_open]
+        call    .resolve
+        mov     ecx,ebx
+        shl     ecx,17
+        lea     rdi,[tgl_test_frames]
+        mov     edx,ebx
+        shl     edx,10
+        add     rdi,rdx
+        lea     r8,[tgl_test_arenas]
+        add     rcx,r8
+        mov     r8d,131072
+        mov     esi,16
+        mov     edx,16
+        call    rax
+        lea     rdx,[tgl_test_color]
+        call    .resolve
+        xorps   xmm0,xmm0
+        xorps   xmm1,xmm1
+        xorps   xmm2,xmm2
+        xorps   xmm3,xmm3
+        mov     edx,0x3f800000
+        test    ebx,ebx
+        jnz     .blue
+        movd    xmm0,edx
+        jmp     .color
+.blue:
+        movd    xmm2,edx
+.color:
+        call    rax
+        lea     rdx,[tgl_test_clear]
+        call    .resolve
+        test    ebx,ebx
+        jnz     .both_ready
+        mov     r13,r12
+        mov     r15,rax
+        inc     ebx
+        jmp     .instance
+.both_ready:
+        cmp     rax,r15
+        je      failure
+        mov     edi,0x4000
+        call    rax
+        cmp     dword [tgl_test_frames+2044],0x0000ff
+        jne     failure
+        cmp     dword [tgl_test_frames],0
+        jne     failure
+        mov     rsi,r12
+        call    .close
+        mov     edi,0x4000
+        call    r15
+        cmp     dword [tgl_test_frames+1020],0xff0000
+        jne     failure
+        cmp     dword [tgl_test_frames+1024],0x0000ff
+        jne     failure
+        mov     rsi,r13
+        call    .close
+        mov     rsp,rbp
+        pop     rbp
+        ret
+.resolve:
+        mov     edi,PROCESS_LIBRARY_RESOLVE_NAME
+        mov     rsi,r12
+        call    process
+        test    rax,rax
+        jle     failure
+        ret
+.close:
+        mov     edi,PROCESS_LIBRARY_CLOSE
+        call    process
+        test    rax,rax
+        jnz     failure
+        ret
+tgl_test_path db '/LIB/TINYGL.K64',0
+tgl_test_open db 'tgl_open',0
+tgl_test_color db 'glClearColor',0
+tgl_test_clear db 'glClear',0
 
 open_sample_library:
         mov     edi, PROCESS_LIBRARY_OPEN
@@ -63,6 +157,11 @@ sample_library db '/PROGRAMS/SAMPLE.K64', 0
 
 check_library_v2:
         mov     r14b, 'V'
+        mov     edi, PROCESS_LIBRARY_OPEN
+        lea     rsi, [oversize_library_v2]
+        call    process
+        cmp     rax, -1
+        jne     failure
         mov     edi, PROCESS_LIBRARY_OPEN
         lea     rsi, [invalid_library_v2]
         call    process
@@ -202,6 +301,7 @@ library_nx_fault:
         jmp     child_error
 
 sample_library_v2   db '/PROGRAMS/SAMPLE2.K64', 0
+oversize_library_v2 db '/PROGRAMS/OVERLIB.K64', 0
 invalid_library_v2  db '/PROGRAMS/BADLIB.K64', 0
 library_missing_name db 'incremen', 0
 library_increment_name db 'increment', 0

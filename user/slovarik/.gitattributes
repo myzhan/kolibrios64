@@ -1,0 +1,2 @@
+# Preserve the original CP866 dictionary records and CRLF separators.
+dict_*.txt binary

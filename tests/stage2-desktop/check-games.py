@@ -16,7 +16,8 @@ def prepare_custom(disk):
     with tempfile.TemporaryDirectory() as tmp:
         ini = Path(tmp) / 'games.ini'
         ini.write_bytes(b'[Config]\r\ntitle=Custom Game Center\r\ndefault_icon=35\r\n'
-                        b'[Favorites]\r\nRead example=/PROGRAMS/TINYPAD.BIN|/EXAMPLE.ASM,34\r\n')
+                        b'[Favorites]\r\nRead example=/PROGRAMS/TINYPAD.BIN|/EXAMPLE.ASM,34\r\n'
+                        b'Numbers=games/numbers,25\r\nFoxHunt=games/foxhunt,14\r\n')
         entries['/SETTINGS/GAMES.INI'] = str(ini)
         image, _ = builder['build_image'](manifest=entries)
         disk.write_bytes(image)
@@ -28,6 +29,15 @@ def check_custom(art):
     d.click(100, 596)
     palette = ((240, 240, 240),)
     d.wait('custom panel', lambda rgb: helpers['pixels'](rgb, [(145, 285)]) == palette)
+    for key, name, xy, colors in (
+        ('end', 'FoxHunt', [(105, 154), (115, 164)], ((0, 0, 51), (221, 221, 255))),
+        ('left', 'FindNumbers', [(300, 213), (302, 216)], ((12, 255, 12), (175, 255, 175))),
+    ):
+        d.key(key)
+        d.key('ret')
+        d.wait(name + ' relative path', lambda rgb: helpers['pixels'](rgb, xy) == colors)
+        d.key('esc')
+        d.wait(name + ' closed', lambda rgb: helpers['pixels'](rgb, xy) != colors)
     d.key('home')
     d.key('ret')
     d.wait('INI program and argument', lambda rgb: helpers['editor_title'](rgb, '/EXAMPLE.ASM'))

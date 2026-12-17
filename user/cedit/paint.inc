@@ -388,11 +388,8 @@ paint_prompt:
         je      .show
         canvas_box 9,EDIT_BOTTOM-29,CLIENT_W-46,22,0xffffff
         lea     rcx, [input_text]
-        mov     eax, [input_len]
-        sub     eax, 72
-        jbe     .text
-        add     rcx, rax
-.text:
+        mov     eax, 72
+        call    path_display_tail
         mov     edi, 13
         mov     esi, EDIT_BOTTOM-26
         xor     edx, edx

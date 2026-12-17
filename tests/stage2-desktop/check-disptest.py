@@ -68,7 +68,7 @@ def check_desktop(art):
     click(100, 623)
     text('panel', 424, 229, 'KolibriOS System Panel', '121212', 'dce0e7')
     key('pgdn')
-    text('diagnostics', 202, 419, 'Diagnostics', '121212', 'f0f0f0')
+    text('diagnostics', 172, 419, 'Diagnostics', '121212', 'f0f0f0')
     click(412, 459)
     text('placement', 384, 362, 'Image Size and Placement', WHITE, BLACK)
     key('i')
@@ -117,11 +117,11 @@ def check_desktop(art):
     key('d')
     pixels('redraw', *patterns[-1][1])
     key('esc')
-    text('restored-panel', 202, 419, 'Diagnostics', '121212', 'f0f0f0')
+    text('restored-panel', 172, 419, 'Diagnostics', '121212', 'f0f0f0')
     click(412, 459)
     text('reopened', 384, 362, 'Image Size and Placement', WHITE, BLACK)
     key('esc')
-    text('second-exit', 202, 419, 'Diagnostics', '121212', 'f0f0f0')
+    text('second-exit', 172, 419, 'Diagnostics', '121212', 'f0f0f0')
     print('PASS: 17 full-screen test patterns, cursor toggle, input isolation, exit and relaunch')
 
 

@@ -93,6 +93,50 @@ static const unsigned char *mov_table_at(int fd, struct mov_table *table, unsign
     return table->data+(index-table->first)*table->stride;
 }
 
+struct mov_sample_sizes {
+    struct mov_table table;
+    unsigned count, fixed, bits;
+};
+
+static int mov_sample_sizes_init(int fd, const struct mov_box *samples,
+                                 struct mov_sample_sizes *sizes) {
+    struct mov_box box;
+    unsigned char header[12];
+    int compact = !mov_child(fd, samples, FOURCC('s','t','s','z'), &box);
+    if ((compact && !mov_child(fd, samples, FOURCC('s','t','z','2'), &box)) ||
+        !mov_read(fd, &box, 0, header, sizeof header) || be32(header)) return 0;
+    unsigned count = be32(header+8), field = be32(header+4);
+    unsigned bits = compact ? field : 32;
+    if (compact && bits != 4 && bits != 8 && bits != 16) return 0;
+    unsigned fixed = compact ? 0 : field;
+    uint64_t bytes = ((uint64_t)count*bits+7)/8;
+    if (!fixed && bytes > box.end-box.data-sizeof header) return 0;
+    *sizes = (struct mov_sample_sizes){
+        .count = count, .fixed = fixed, .bits = bits,
+        .table = {.start = box.data+sizeof header, .count = bits == 4 ? bytes : count,
+                  .stride = bits == 4 ? 1 : bits/8, .data = mov_caches[2]}
+    };
+    return 1;
+}
+
+static int mov_sample_size(int fd, struct mov_sample_sizes *sizes, unsigned index,
+                           unsigned *size) {
+    if (sizes->fixed) {
+        *size = sizes->fixed;
+        return 1;
+    }
+    unsigned bits = sizes->bits;
+    const unsigned char *entry = mov_table_at(fd, &sizes->table, bits == 4 ? index/2 : index);
+    if (!entry) return 0;
+    switch (bits) {
+    case 4: *size = index & 1 ? *entry & 15 : *entry >> 4; break;
+    case 8: *size = *entry; break;
+    case 16: *size = be16(entry); break;
+    default: *size = be32(entry); break;
+    }
+    return 1;
+}
+
 static int mov_contains(const struct mov_media *file, uint64_t offset, uint64_t size) {
     for (unsigned i = 0; i < file->count; ++i) {
         const struct mov_box *data = &file->data[i];
@@ -282,6 +326,12 @@ static int mov_description(int fd, const struct mov_box *container, struct avi *
         if (entry.type == FOURCC('.','m','p','3') || entry.type == FOURCC('m','p','3',' ')) {
             movie->audio_codec = AUDIO_MP3;
             movie->audio_stride = 1;
+        } else if (entry.type == FOURCC('a','l','a','w') || entry.type == FOURCC('u','l','a','w')) {
+            // QuickTime may report the decoded sample width in this field.
+            if (bits != 8 && bits != 16) return 0;
+            movie->audio_codec = entry.type == FOURCC('a','l','a','w') ? AUDIO_ALAW : AUDIO_MULAW;
+            movie->audio_stride = channels;
+            bits = 8;
         } else {
             movie->audio_codec = AUDIO_PCM;
             if (entry.type == FOURCC('r','a','w',' ') && bits == 8)
@@ -358,18 +408,16 @@ static int mov_edit(int fd, const struct mov_box *track, uint64_t *duration, uin
 }
 
 static int mov_index(int fd, const struct mov_media *file, const struct mov_box *samples,
-                     struct avi *movie, int video, unsigned media_rate) {
+                     struct mov_sample_sizes *sizes, struct avi *movie, int video,
+                     unsigned media_rate) {
     struct mov_box box;
-    struct mov_table offsets, runs, sizes = {0}, times = {0};
-    unsigned char size_header[12];
+    struct mov_table offsets, runs, times = {0};
     unsigned wide = mov_child(fd, samples, FOURCC('c','o','6','4'), &box);
     if ((!wide && !mov_child(fd, samples, FOURCC('s','t','c','o'), &box)) ||
         !mov_table_init(fd, &box, &offsets, 8, wide ? 8 : 4, 0) ||
         !mov_child(fd, samples, FOURCC('s','t','s','c'), &box) ||
-        !mov_table_init(fd, &box, &runs, 8, 12, 1) ||
-        !mov_child(fd, samples, FOURCC('s','t','s','z'), &box) ||
-        !mov_read(fd, &box, 0, size_header, sizeof size_header) || be32(size_header)) return 0;
-    unsigned fixed = be32(size_header+4), count = be32(size_header+8);
+        !mov_table_init(fd, &box, &runs, 8, 12, 1)) return 0;
+    unsigned fixed = sizes->fixed, count = sizes->count;
     int aac = !video && movie->audio_codec == AUDIO_AAC;
     uint64_t aac_ticks = 0;
     if (aac) {
@@ -378,10 +426,6 @@ static int mov_index(int fd, const struct mov_media *file, const struct mov_box 
         aac_ticks = scaled/movie->audio_rate;
     }
     if (!count || (video && count > AVI_FRAMES) || (!video && offsets.count > AVI_AUDIO_PACKETS)) return 0;
-    if (!fixed) {
-        if (count > (box.end-box.data-12)/4) return 0;
-        sizes = (struct mov_table){.start = box.data+12, .count = count, .stride = 4, .data = mov_caches[2]};
-    }
     if ((video || aac) && (!mov_child(fd, samples, FOURCC('s','t','t','s'), &box) ||
                           !mov_table_init(fd, &box, &times, 8, 8, 3))) return 0;
     if (video && mov_child(fd, samples, FOURCC('c','t','t','s'), &box)) return 0;
@@ -410,9 +454,9 @@ static int mov_index(int fd, const struct mov_media *file, const struct mov_box 
         if (!video && !aac) {
             uint64_t bytes = (uint64_t)fixed*per_chunk;
             if (!fixed) for (unsigned i = 0; i < per_chunk; ++i) {
-                const unsigned char *entry = mov_table_at(fd, &sizes, sample+i);
-                if (!entry) return 0;
-                bytes += be32(entry);
+                unsigned size;
+                if (!mov_sample_size(fd, sizes, sample+i, &size)) return 0;
+                bytes += size;
             }
             if (!bytes || bytes > UINT32_MAX || bytes % movie->audio_stride ||
                 !mov_contains(file, at, bytes)) return 0;
@@ -423,12 +467,8 @@ static int mov_index(int fd, const struct mov_media *file, const struct mov_box 
             continue;
         }
         for (unsigned i = 0; i < per_chunk; ++i) {
-            unsigned bytes = fixed;
-            if (!fixed) {
-                const unsigned char *entry = mov_table_at(fd, &sizes, sample);
-                if (!entry) return 0;
-                bytes = be32(entry);
-            }
+            unsigned bytes;
+            if (!mov_sample_size(fd, sizes, sample, &bytes)) return 0;
             if (!bytes || bytes > (aac ? AAC_PACKET_LIMIT : AVI_PACKET_LIMIT) || (video && bytes < movie->packet_min) ||
                 !mov_contains(file, at, bytes) || (video && time > UINT32_MAX)) return 0;
             if (!timing_left) {
@@ -496,8 +536,9 @@ static unsigned mov_track_id(int fd, const struct mov_box *track) {
 
 static int mov_track(int fd, const struct mov_media *file, const struct mov_box *track,
                      struct avi *movie, struct mov_track *timing, int video) {
-    struct mov_box media, handler, header, info, samples, description, sizes;
-    unsigned char type[4], counts[12];
+    struct mov_box media, handler, header, info, samples, description;
+    struct mov_sample_sizes sizes;
+    unsigned char type[4];
     if (!mov_child(fd, track, FOURCC('m','d','i','a'), &media) ||
         !mov_child(fd, &media, FOURCC('h','d','l','r'), &handler) ||
         !mov_read(fd, &handler, 8, type, sizeof type) ||
@@ -506,18 +547,18 @@ static int mov_track(int fd, const struct mov_media *file, const struct mov_box 
         !mov_child(fd, &media, FOURCC('m','i','n','f'), &info) ||
         !mov_local_media(fd, &info) ||
         !mov_child(fd, &info, FOURCC('s','t','b','l'), &samples) ||
-        !mov_child(fd, &samples, FOURCC('s','t','s','d'), &description)) return 0;
+        !mov_child(fd, &samples, FOURCC('s','t','s','d'), &description) ||
+        !mov_sample_sizes_init(fd, &samples, &sizes)) return 0;
     *timing = (struct mov_track){.rate = mov_timescale(fd, &header)};
     if (!timing->rate || !mov_edit(fd, track, &timing->edit_duration, &timing->edit_start) ||
         (video && timing->edit_start) || !mov_description(fd, &description, movie, video)) return 0;
     if (video) movie->rate = timing->rate;
     if (file->first_fragment) {
         timing->id = mov_track_id(fd, track);
-        if (!timing->id || !mov_child(fd, &samples, FOURCC('s','t','s','z'), &sizes) ||
-            !mov_read(fd, &sizes, 0, counts, sizeof counts) || be32(counts)) return 0;
-        if (!be32(counts+8)) return 1;
+        if (!timing->id) return 0;
+        if (!sizes.count) return 1;
     }
-    if (!mov_index(fd, file, &samples, movie, video, timing->rate)) return 0;
+    if (!mov_index(fd, file, &samples, &sizes, movie, video, timing->rate)) return 0;
     if (video && movie->video_codec == VIDEO_AVC &&
         !mov_sync_samples(fd, &samples, movie->count)) return 0;
     if (video) timing->next_time = movie->duration;

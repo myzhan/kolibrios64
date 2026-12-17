@@ -10,7 +10,9 @@ h=runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 root=h['ROOT']
 model=runpy.run_path(str(root/'tests/stage2-fs/fat32_model.py'))
 font=(root/'user/charsets/fonts/cp866-6x9.raw').read_bytes()
-source="""use64
+long_header = '/' + 'headers' * 22 + '/' + 'macros' * 20 + '/native.inc'
+source=f"""use64
+include '{long_header}'
 include '/Native header file.inc'
 mov rax,1122334455667788h
 pclmulqdq xmm0,xmm1,1
@@ -28,6 +30,9 @@ def prepare(disk):
         for name,contents in [('NATIVE~1.INC','db 1'),('Native header file.inc','db 55h'),
                               ('CUSTOM.ASM',source),('BAD.ASM','use64\nnot_an_instruction 1\n')]:
             p=Path(tmp)/name;p.write_text(contents+'\n');manifest['/'+name]=str(p)
+        nested=Path(tmp)/'native.inc'
+        nested.write_text('use64\n')
+        manifest[long_header]=str(nested)
         disk.write_bytes(b['build_image'](manifest=manifest)[0])
 
 
@@ -60,6 +65,25 @@ def check(art,disk):
     assert read('RESULT.BIN')==expected
     field(0,'example.asm');d.key('f5');msg('Assembly successful')
     assert read('RESULT.BIN')==native
+    # Start with an unnamed copy to exercise the deferred Save As path.
+    d.key('esc')
+    d.click(34,92);d.click(34,92)
+    def keys(*names):
+        for name in names: d.key(name)
+    keys('alt-1','f3','slash',*'example','dot',*'asm','ret')
+    keys('ctrl-a','ctrl-c','ctrl-n','ctrl-v','ctrl-f9')
+    keys('slash',*'build','dot',*'asm','ret')
+    msg('Assembly successful')
+    assert read('BUILD.BIN')==native
+    keys('esc','f9')
+    d.wait('Tinypad F9 runs fresh output',lambda f:text(f,sample,120,135,0x224466),timeout=60)
+    keys('esc','esc','ctrl-home',*'invalid','ret','f9')
+    msg('Assembly failed')
+    assert read('BUILD.ASM').startswith(b'invalid\n')
+    assert read('BUILD.BIN')==native
+    d.wait('failed build keeps the diagnostic window',lambda f:
+           text(f,'Assembly failed',158,293) and not text(f,sample,120,135,0x224466))
+    print('PASS: Tinypad Save As, Ctrl+F9 build, F9 launch and failed rebuild')
     print('PASS: FASM desktop, identical host/guest native image, Run, actual x64 and SIMD macros, '
           'multi-slot VFAT include, relative jump, diagnostics, preserved output and successful recompilation')
 

@@ -118,6 +118,7 @@ fs_ntfs_load_attribute_list:
 ; RCX desired VCN, RDX scratch for an extension FILE record.
 ; R8D attribute type, R9D 0 for unnamed or 1 for $I30.
 ; Verify the selected instance, its extent and the extension's owner.
+; On a match RCX returns the next LowestVcn, or -1 at the last extent.
 fs_ntfs_list_find:
         fs_enter
         sub     rsp,16
@@ -132,33 +133,19 @@ fs_ntfs_list_find:
         xor     ebx,ebx                ; selected list entry
         mov     r14,-1                 ; previous matching LowestVcn
 .next:
-        cmp     rsi,r13
-        je      .selected
-        lea     rax,[rsi+4]
-        cmp     rax,r13
-        ja      .invalid
-        cmp     dword [rsi],-1
-        je      .terminator
-        lea     rax,[rsi+26]
-        cmp     rax,r13
-        ja      .invalid
-        movzx   ebp,word [rsi+4]
-        cmp     ebp,26
-        jb      .invalid
-        test    ebp,7
-        jnz     .invalid
-        lea     rax,[rsi+rbp]
-        cmp     rax,r13
-        ja      .invalid
+        mov     rcx,rsi
+        mov     rdx,r13
+        call    fs_ntfs_list_entry
+        test    eax,eax
+        jnz     .out
+        test    rdx,rdx
+        jz      .selected
+        mov     rbp,rdx
+        sub     rbp,rsi
         movzx   eax,byte [rsi+6]
         test    eax,eax
         jz      .unnamed
         movzx   edx,byte [rsi+7]
-        cmp     edx,26
-        jb      .invalid
-        lea     ecx,[rdx+rax*2]
-        cmp     ecx,ebp
-        ja      .invalid
         cmp     dword [rsp+36],NTFS_INDEX_NAME
         jne     .advance
         cmp     eax,4
@@ -198,46 +185,17 @@ fs_ntfs_list_find:
 .advance:
         add     rsi,rbp
         jmp     .next
-.terminator:
-        ; Also accept a conventional $END followed by zero padding.
-        cmp     rax,r13
-        je      .selected
-        cmp     byte [rax],0
-        jne     .invalid
-        inc     rax
-        jmp     .terminator
 .selected:
         xor     edx,edx
         xor     eax,eax
         test    rbx,rbx
         jz      .out
-        mov     rcx,[rbx+16]
-        mov     [fs_ntfs_selected_ref],rcx
-        mov     rax,rcx
-        shr     rax,48
-        test    eax,eax
-        jz      .invalid
-        cmp     rcx,[fs_ntfs_list_base]
-        jne     .extension
-        mov     r15,[fs_ntfs_list_record]
-        jmp     .attribute
-.extension:
-        mov     r15,rdi
+        mov     rcx,rbx
         mov     rdx,rdi
-        mov     r8,[fs_ntfs_list_base]
-        call    fs_ntfs_get_record_checked
-        test    eax,eax
-        jnz     .invalid
-.attribute:
-        mov     rcx,r15
-        mov     edx,[rsp+32]
         mov     r8d,[rsp+36]
-        movzx   r9d,word [rbx+24]
-        call    fs_ntfs_attribute_instance
+        call    fs_ntfs_list_open_attribute
         test    eax,eax
         jnz     .out
-        test    rdx,rdx
-        jz      .invalid
         mov     rax,[rbx+8]
         cmp     byte [rdx+8],0
         je      .resident
@@ -258,6 +216,7 @@ fs_ntfs_list_find:
         cmp     qword [rsp+40],-1
         jne     .invalid
 .ok:
+        mov     rcx,[rsp+40]
         xor     eax,eax
         jmp     .out
 .invalid:
@@ -265,5 +224,94 @@ fs_ntfs_list_find:
         xor     edx,edx
 .out:
         add     rsp,16
+        fs_leave
+        ret
+
+; RCX list cursor, RDX one past the list. Return the next cursor or
+; zero for the end of a valid list.
+fs_ntfs_list_entry:
+        cmp     rcx,rdx
+        je      .end
+        lea     rax,[rcx+4]
+        cmp     rax,rdx
+        ja      .invalid
+        cmp     dword [rcx],-1
+        je      .padding
+        lea     rax,[rcx+26]
+        cmp     rax,rdx
+        ja      .invalid
+        movzx   r8d,word [rcx+4]
+        cmp     r8d,26
+        jb      .invalid
+        test    r8d,7
+        jnz     .invalid
+        lea     r9,[rcx+r8]
+        cmp     r9,rdx
+        ja      .invalid
+        movzx   eax,byte [rcx+6]
+        test    eax,eax
+        jz      .entry
+        movzx   edx,byte [rcx+7]
+        cmp     edx,26
+        jb      .invalid
+        lea     eax,[rdx+rax*2]
+        cmp     eax,r8d
+        ja      .invalid
+.entry:
+        mov     rdx,r9
+        xor     eax,eax
+        ret
+.padding:
+        cmp     rax,rdx
+        je      .end
+        cmp     byte [rax],0
+        jne     .invalid
+        inc     rax
+        jmp     .padding
+.end:
+        xor     eax,eax
+        xor     edx,edx
+        ret
+.invalid:
+        mov     eax,FS_EIO
+        xor     edx,edx
+        ret
+
+; RCX verified list entry, RDX scratch for its extension FILE,
+; R8D 0 for unnamed and 1 for $I30. Return the matching attribute in RDX.
+fs_ntfs_list_open_attribute:
+        fs_enter
+        mov     r12,rcx
+        mov     r13d,r8d
+        mov     r14,rdx
+        mov     rcx,[r12+16]
+        mov     [fs_ntfs_selected_ref],rcx
+        mov     rax,rcx
+        shr     rax,48
+        jz      .invalid
+        cmp     rcx,[fs_ntfs_list_base]
+        jne     .extension
+        mov     r14,[fs_ntfs_list_record]
+        jmp     .attribute
+.extension:
+        mov     rdx,r14
+        mov     r8,[fs_ntfs_list_base]
+        call    fs_ntfs_get_record_checked
+        test    eax,eax
+        jnz     .invalid
+.attribute:
+        mov     rcx,r14
+        mov     edx,[r12]
+        mov     r8d,r13d
+        movzx   r9d,word [r12+24]
+        call    fs_ntfs_attribute_instance
+        test    eax,eax
+        jnz     .out
+        test    rdx,rdx
+        jnz     .out
+.invalid:
+        mov     eax,FS_EIO
+        xor     edx,edx
+.out:
         fs_leave
         ret

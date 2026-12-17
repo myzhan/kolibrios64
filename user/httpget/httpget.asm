@@ -4,7 +4,7 @@ APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 WINDOW_CLIENT_WIDTH = 416
 WINDOW_CLIENT_HEIGHT = 90
@@ -13,25 +13,36 @@ include '../common/events.inc'
 include '../common/system.inc'
 include '../common/network.inc'
 include '../common/screen.inc'
+FILE_DIALOG_LONG = 1
+TEXT_UNICODE_UTF8 = 1
+LINE_EDIT_UTF8 = 1
+include '../common/clipboard.inc'
 include '../common/http-api.inc'
 include '../common/file-association-state.inc'
 virtual at 0x100600000
 frame rd CLIENT_W * CLIENT_H
 http_client_storage
-name_view rb 50
+name_view rb PROCESS_PATH_BYTES
 dialog_pid rq 1
 dialog_arg rb 32
-dialog_path rb 128
-selected_name rb 128
+dialog_path rb PROCESS_PIPE_BYTES
+dialog_reader rq 1
+paste_buffer rb COMMAND_PASTE_BYTES
+paste_scratch rb COMMAND_PASTE_BYTES
+control_down db 1
+field_column rd 1
+selected_name rb PROCESS_PATH_BYTES
 input_len rd 1
 cursor rd 1
 first_col rd 1
 select_all db 1
 association_storage
+assert $ <= 0x1007ef000
 end virtual
 
 start:
         cld
+        call    load_http_proxy
         mov     rsi, rdi
         lea     rdi, [url]
         mov     ecx, URL_MAX
@@ -88,9 +99,11 @@ start:
         cmp     ecx, 400
         jae     .tick
         shr     ecx, 3
-        add     ecx, [first_col]
-        cmp     ecx, [input_len]
-        cmova   ecx, [input_len]
+        lea     rdi,[url]
+        lea     rsi,[destination]
+        cmp     dword [phase],SAVE_AS
+        cmove   rdi,rsi
+        call    http_field_position
         jmp     .position
 .button:
         sub     eax, 50
@@ -123,6 +136,14 @@ start:
 .key:
         mov     eax, SYS_READ_KEY
         syscall
+        mov     ecx,edx
+        and     ecx,0x7f
+        cmp     ecx,0x1d
+        jne     .ordinary_key
+        test    dl,0x80
+        setz    [control_down]
+        jmp     .tick
+.ordinary_key:
         test    dl, 0x80
         jnz     .tick
         cmp     dl, 1
@@ -132,6 +153,7 @@ start:
         cmp     dword [phase], SAVE_AS
         jne     .tick
 .browse:
+        mov     byte [control_down],0
         call    open_folder_dialog
         jmp     .wait
 .enter:
@@ -141,8 +163,15 @@ start:
         jbe     .edit
         cmp     dword [phase], COMPLETE
         jb      .tick
+        cmp     byte [control_down],0
+        je      .printable
+        cmp     dl,0x2f
+        jne     .wait
+        jmp     .replace
+.printable:
         cmp     al, 32
         jb      .wait
+.replace:
         call    reset_url_field
 .edit:
         lea     rdi, [url]
@@ -150,9 +179,9 @@ start:
         cmp     dword [phase], SAVE_AS
         jne     .field
         lea     rdi, [destination]
-        mov     r9d, 127
+        mov     r9d, PROCESS_PATH_BYTES-1
 .field:
-        call    line_edit_key
+        call    http_field_key
         jmp     .draw
 .position:
         mov     [cursor], ecx
@@ -174,7 +203,7 @@ start:
         jc      .bad_url
         lea     rsi, [suggested_path]
         lea     rdi, [destination]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES-1
         call    copy_bounded_text
         mov     dword [phase], SAVE_AS
         lea     rsi, [destination]
@@ -183,7 +212,15 @@ start:
         mov     [message], rax
         jmp     .draw
 .bad_url:
-        lea     rax, [url_error]
+        lea     rsi,[url]
+        call    link_http_scheme
+        cmp     eax,2
+        lea     rax,[url_error]
+        jne     .report
+        cmp     byte [proxy_address],0
+        lea     rdx,[proxy_missing]
+        cmove   rax,rdx
+.report:
         mov     [message], rax
         jmp     .draw
 .begin:
@@ -229,6 +266,7 @@ reset_url_field:
         pop     rax
         ret
 
+include '../common/http-fields.inc'
 paint:
         canvas_box 0,0,CLIENT_W,CLIENT_H,0xeaeaea
         canvas_box 5,10,400,22,0x808080
@@ -238,32 +276,9 @@ paint:
         jne     .field
         lea     rsi, [destination]
 .field:
-        mov     eax, [cursor]
-        mov     edx, [first_col]
-        cmp     edx, eax
-        cmova   edx, eax
-        mov     ecx, eax
-        sub     ecx, edx
-        cmp     ecx, 49
-        jbe     .visible
-        lea     edx, [rax-49]
-.visible:
-        mov     [first_col], edx
-        add     rsi, rdx
-        lea     rdi, [name_view]
-        mov     ecx, 49
-        call    copy_bounded_text
-        canvas_text 9,13,0,name_view
-        cmp     dword [phase], SAVE_AS
-        ja      .progress
-        mov     edi, [cursor]
-        sub     edi, [first_col]
-        lea     edi, [rdi*8+9]
-        mov     esi, 12
-        mov     edx, 1
-        mov     r8d, 17
-        xor     ecx, ecx
-        call    fill_box
+        mov     rdi,rsi
+        mov     edx,49
+        http_paint_field 9,13,SAVE_AS
 .progress:
         cmp     dword [phase], SAVE_AS
         jne     .primary
@@ -309,6 +324,14 @@ paint:
         mov     r8d, 14
         call    fill_box
 .show:
+        cmp     dword [phase],IDLE
+        je      .present
+        lea     rsi,[url]
+        call    link_http_scheme
+        cmp     eax,2
+        jne     .present
+        canvas_text 10,33,0x894300,proxy_label
+.present:
         jmp     present_canvas
 
 apply_folder:
@@ -326,7 +349,7 @@ apply_folder:
         mov     r12, rsi                 ; basename size including terminator
         lea     rsi, [dialog_path]
         lea     rdi, [selected_name]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES-1
         call    copy_bounded_text
         add     rdi, rax
         cmp     byte [rdi-1], '/'
@@ -335,22 +358,32 @@ apply_folder:
         inc     rdi
 .check:
         lea     rax, [rdi+r12]
-        lea     rdx, [selected_name+128]
+        lea     rdx, [selected_name+PROCESS_PATH_BYTES]
         cmp     rax, rdx
-        ja      .out
+        ja      .overflow
         mov     rsi, rbx
         mov     ecx, r12d
         rep movsb
         lea     rsi, [selected_name]
         lea     rdi, [destination]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES-1
         call    copy_bounded_text
         lea     rsi, [destination]
         call    field_from_string
-.out:
+        lea     rax,[save_prompt]
+        mov     [message],rax
         ret
+.overflow:
+        lea     rax,[folder_overflow]
+        mov     [message],rax
+        ret
+folder_overflow db 'Destination path is too long.',0
 
 include '../common/line-edit.inc'
+include '../common/line-paste.inc'
+include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
+include '../common/utf8.inc'
 include '../common/file-association.inc'
 include '../common/file-association-config.inc'
 include '../common/open-dialog.inc'

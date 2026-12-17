@@ -15,9 +15,25 @@ VOLUME = fplay['volume']
 
 def check(work, bin_dir):
     manifest = fplay['fixture_manifest'](BUILDER, ROOT / 'user/desktop-manifest.json')
-    variants = (('RELATIVE.MP4', 'relative'), ('ABSOLUTE.MP4', 'absolute'), ('HYBRID.MP4', 'hybrid'))
+    variants = [('RELATIVE.MP4', 'relative'), ('ABSOLUTE.MP4', 'absolute'), ('HYBRID.MP4', 'hybrid')]
     for name, fixture in variants:
         manifest['/' + name] = HERE / 'fixtures' / f'fplay-fmp4-{fixture}.mp4'
+    # Keep all media offsets stable when compacting the leading AAC table.
+    hybrid = bytearray(manifest['/HYBRID.MP4'].read_bytes())
+    table = hybrid.rindex(b'stsz') - 4
+    length, _, flags, fixed, count = struct.unpack_from('>I4sIII', hybrid, table)
+    assert flags == fixed == 0 and count == 64 and length == 20 + count*4
+    sizes = struct.unpack_from(f'>{count}I', hybrid, table+20)
+    compact_length = 20 + count*2
+    hybrid[table:table+length] = (
+        struct.pack('>I4sIII', compact_length, b'stz2', 0, 16, count) +
+        struct.pack(f'>{count}H', *sizes) +
+        struct.pack('>I4s', length-compact_length, b'free') + bytes(length-compact_length-8)
+    )
+    compact = work / 'COMPACT.MP4'
+    compact.write_bytes(hybrid)
+    manifest['/COMPACT.MP4'] = compact
+    variants.append(('COMPACT.MP4', 'compact hybrid'))
     data = bytearray(manifest['/RELATIVE.MP4'].read_bytes())
     first_run = data.index(b'trun')
     assert int.from_bytes(data[first_run+4:first_run+8], 'big') & 1
@@ -44,8 +60,7 @@ def check(work, bin_dir):
 
     with VOLUME['machine'](work / 'guest', bin_dir, disk, output) as ui:
         def files_open(name):
-            ui.click(34, 28)
-            ui.click(34, 28)
+            ui.launch_files()
             ui.wait('Files root', lambda frame: any(
                 shows_text(frame, '/', x, y, 'ade8f4', '182532')
                 for x, y in ((204, 232), (332, 352), (332, 348))))
@@ -83,7 +98,7 @@ def check(work, bin_dir):
         files_open('OUTSIDE.MP4')
         ui.wait('negative fragment offset before the file is rejected', lambda frame:
                 shows_text(frame, 'Unsupported or damaged MOV/MP4.', 210, 267, 'acbccd', '10171f'))
-    print('PASS: fragmented MP4 relative and absolute bases, hybrid sample tables, audio/video seek, invalid offset')
+    print('PASS: fragmented MP4 relative and absolute bases, standard and compact hybrid sample tables, audio/video seek, invalid offset')
 
 
 if __name__ == '__main__':

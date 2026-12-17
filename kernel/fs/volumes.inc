@@ -1,6 +1,6 @@
 ; Filesystem geometry for the boot medium and discovered external media.
 ; Directory and sector scratch are shared in ring 0.
-FS_MAX_VOLUMES = 4
+FS_MAX_VOLUMES = BLK_MAX_MEDIA
 FS_IMAGE_FIRST = FS_MAX_VOLUMES + TMPDISK_COUNT
 FS_IMAGE_PARTS = 4
 FS_VOLUME_SLOTS = FS_IMAGE_FIRST + IMAGE_DISK_COUNT * FS_IMAGE_PARTS
@@ -11,6 +11,8 @@ FS_DEVICE_RAM = 1
 FS_DEVICE_IDE = 0x10000
 FS_DEVICE_SATA = 0x20000
 FS_DEVICE_USB = 0x30000
+FS_DEVICE_VIRTIO = 0x40000
+FS_DEVICE_MMC = 0x50000
 
 fs_init:
         fs_enter
@@ -229,6 +231,12 @@ fs_ata_candidate:
         mov     rdx,r13
         mov     r8,r12
         call    fs_ext_probe
+        test    eax,eax
+        jnz     .out
+        xor     ecx,ecx
+        mov     rdx,r13
+        mov     r8,r12
+        call    fs_xfs_probe
         jmp     .out
 .gpt:
         mov     rcx, r13
@@ -393,6 +401,12 @@ fs_probe_partition:
         mov     rdx,rdi
         mov     r8,r13
         call    fs_ext_probe
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r12
+        mov     rdx,rdi
+        mov     r8,r13
+        call    fs_xfs_probe
 .out:
         add     rsp, FS_SECTOR_SIZE
         fs_leave
@@ -462,11 +476,25 @@ fs_save_geometry:
         jmp     .disk_name
 .usb_name:
         cmp     qword [blk_backend],blk_usb_read
-        jne     .store
+        jne     .native_name
         mov     ecx,[blk_active_medium]
         mov     rcx,[blk_usb_context+rcx*8]
         mov     ecx,[rcx+usb_unit_number]
         or      ecx,FS_DEVICE_USB
+        jmp     .store
+.native_name:
+        ; Native buses without a legacy disk number use their mount's
+        ; medium index, shared by every partition on the same disk.
+        cmp     qword [blk_backend],blk_virtio_read
+        je      .virtio_name
+        cmp     qword [blk_backend],sdhci_read
+        jne     .store
+        mov     ecx,FS_DEVICE_MMC
+        jmp     .medium
+.virtio_name:
+        mov     ecx,FS_DEVICE_VIRTIO
+.medium:
+        or      ecx,[blk_active_medium]
         jmp     .store
 .disk_name:
         mov     edx,[ata_legacy_index]
@@ -489,10 +517,12 @@ fs_save_geometry:
 
 ; EAX = volume slot to which the currently mounted geometry belongs.
 fs_store_geometry:
+        mov     dword [fs_label_lengths+rax*4],-1
         xor     ecx,ecx
-        cmp     dword [fs_ntfs_active],0
+        mov     edx,[fs_ntfs_active]
+        or      edx,[fs_exfat_active]
         sete    cl
-        add     ecx,ecx                ; FAT clusters start at two, NTFS at zero
+        add     ecx,ecx                ; FAT clusters start at two, bitmap bits at zero
         mov     [fs_space_cursor+rax*8],rcx
         mov     qword [fs_space_free+rax*8],0
         mov     ecx, [blk_active_medium]

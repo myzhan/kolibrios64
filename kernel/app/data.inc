@@ -78,19 +78,59 @@ app_fs_snapshot:     db 4096 dup 0
 app_syscall_stack:   db APP_SYSCALL_STACK dup 0
 app_syscall_stack_top:
 if defined K64_RUNTIME
+align 8
+app_image_row:        rb VIDEO_MAX_WIDTH * 4
+app_task_switches:    dq 0
+app_user_page_faults: dq 0
+service_sequence dq 0
+service_slots rb SERVICE_BYTES*DRIVER_SERVICE_LIMIT
 app_task_running:     dq 0
 app_thread_running:   dq 0
+app_window_running:   dq 0
+app_shared_futex_queue: dq app_shared_futex_queue, app_shared_futex_queue
+app_futex_serial:     dq 0
+app_next_tid:         dq 0
 app_next_pid:         dq 0
 app_next_exit:        dq 0
 app_exit_records:     db APP_EXIT_COUNT * APP_EXIT_SIZE dup 0
 app_proc_buffer:      db APP_ARGUMENT_MAX dup 0
         align 8
+app_ipc_scratch:      rb IPC_MAX_BYTES
+        align 8
 app_bsp_runtime_tsc:  dq 0
+app_idle_next_tick:   dq 0
+app_idle_last_tsc:    dq 0
+app_idle_last_bsp:    dq 0
+app_idle_last_ap:     dq 0
+app_idle_last_count:  dq 0
+app_idle_bsp:         dq 0
+app_idle_interval:    dq 0
+app_idle_total:       dq 0
+app_idle_budget:      dq 0
+app_boot_tsc:         dq 0
+app_uptime_ns:        dq 0
+app_uptime_ticks:     dq 0
+app_uptime_coarse:    dq 0
 app_process_snapshot: db SYSTEM_MAX_PROCESSES * SYSTEM_PROCESS_RUNTIME_SIZE dup 0
 app_clip_slots:       db CLIPBOARD_MAX_ITEMS * CLIP_SLOT_SIZE dup 0
+; Default.SKN, skins/Leency/Shkvorka/colors.dtp.asm
+app_button_style: dd 0
+app_redraw_generation: dd 0
+app_work_left dd 0
+app_work_top dd 0
+app_work_width dd DESKTOP_SCREEN_W
+app_work_height dd CLASSIC_BAR_Y
+app_colors:
+        dd 0x586786,0xfefefe,0xc5bdb9,0xf2efec,0x333333
+        dd 0xddd7cf,0x7887a6,0xfefefe,0x000000,0x7e7e7e
+        assert $ - app_colors = SC_BASE_SIZE
+        db SC_MAX_SIZE - SC_BASE_SIZE dup 0
+        align 8
 app_screen_readback:  rd SCREEN_READ_MAX_PIXELS
 app_screen_capture:   rd APP_SCREEN_W * APP_SCREEN_H
 app_screen_owner:     dq 0
+app_capture_width:    dd 0
+app_capture_height:   dd 0
 app_cursor_saved:       dq 0
 app_cursor_saved_x:     dd 0
 app_cursor_saved_y:     dd 0
@@ -102,9 +142,15 @@ app_cursor_dirty:       db 0
         align 4
 app_cursor_background:  rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
 app_cursor_composite:   rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
+        align 8
+app_cursor_serial:      dq 0
 app_cursor_staging:     rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
 app_fullscreen_pixels: rd APP_SCREEN_W * APP_SCREEN_H
 app_fullscreen_owner: dq 0
+app_fullscreen_buffer: dq 0
+app_fullscreen_width: dd 0
+app_fullscreen_height: dd 0
+app_fullscreen_mapped: dd 0
 app_fullscreen_rows:  dd 0
 app_fullscreen_visible: db 0
 app_fullscreen_hidden: db 0
@@ -124,32 +170,70 @@ app_smp_pending_id:   dd 0
         align 8
 app_window_edge_read: dq 0
 app_window_front:     dq 0
+app_task_menu_tid:    dq 0
+app_task_menu_x:      dd 0
+app_task_menu_y:      dd 0
+app_popup_selection:  dd 0
+app_popup_point:      dd 0
+app_popup_rows        dq 0
+app_popup_icon        dq 0
+app_popup_revision    dq 0
+app_popup_width       dd 0
+app_popup_count       dd 0
+app_popup_height      dd 0
+app_popup_argument    rb 24
 app_window_order:     dq 0
 app_window_drag_owner: dq 0
 app_window_shape_scratch: dq 0
-app_window_shape_slots:   dq APP_PROCESS_LIMIT dup 0
-app_window_shape_xmap:    dd APP_SCREEN_W dup 0
-app_window_row:      dd APP_SCREEN_W dup 0
+app_window_shape_slots:   dq APP_WINDOW_LIMIT dup 0
+app_window_shape_xmap:    dd DISPLAY_MAX_WIDTH dup 0
+app_skin_sources:    rq 6
+app_skin_buttons:    rd 2
+app_skin_tile_width: rd 2
+app_skin_margins:    dq 0
+app_skin_decoded:    rb SKIN_MAX_BYTES
+app_skin_input:      rb SKIN_MAX_BYTES+1
+        align 16
+acpi_info_records:   rb ACPI_INFO_LIMIT*ACPI_INFO_SIZE
+acpi_info_count:     dd 0
+        align 16
+platform_aml_registry:    db 81920 dup 0
+        align 8
+app_skin_pixels:     rd 2 * SKIN_PIXELS
+app_skin_title:      rd DISPLAY_MAX_WIDTH * APP_WINDOW_TITLE_H
+app_window_row:      dd DISPLAY_MAX_WIDTH dup 0
         align 16
 app_task_host_fx:
         db APP_TASK_FX_SIZE dup 0
 ; Each task is 16-byte aligned. The final byte makes fasm2 emit the gap
 ; as zeros in one operation, instead of evaluating one operand per word.
-app_large_surfaces:   dq 2 dup 0
+app_surface_mapped:  dd APP_WINDOW_LIMIT dup 0
         align 16
+app_cwd_encoded:     rb FS_PATH_MAX*2
+app_cwd_slots:       rq APP_THREAD_LIMIT*APP_PROCESS_LIMIT
 app_task_slots:      rb APP_TASK_SIZE * APP_PROCESS_LIMIT - 1
                      db 0
+app_aux_windows:     rb APP_AUX_WINDOW_SIZE * APP_AUX_WINDOW_LIMIT
+app_paint_list:      rq APP_WINDOW_LIMIT
+app_button_tid:      rq APP_WINDOW_LIMIT
+app_button_list:     rq APP_WINDOW_LIMIT
+app_button_count:    dq 0
 app_shared_slots:    db MM_NATIVE_SHARED_SLOTS * APP_SHARED_SLOT_BYTES dup 0
         align 8
 app_sized_regions:   db MM_NATIVE_REGION_SLOTS * APP_SIZED_REGION_BYTES dup 0
 app_pipe_next:     dq 0
 app_pipe_slots:    db APP_PIPE_LIMIT * APP_PIPE_SIZE dup 0
 app_library_next:  dq 0
-app_library_cache: db APP_LIBRARY_CACHE_LIMIT * APP_LIBRARY_CACHE_BYTES dup 0
-app_library_images: db MM_NATIVE_LIBRARY_SLOTS * LIBRARY_MAX_BYTES dup 0
+app_library_cache: rb APP_LIBRARY_CACHE_LIMIT * APP_LIBRARY_CACHE_BYTES - 1
+                   db 0
+app_library_images: rb MM_NATIVE_LIBRARY_SLOTS * LIBRARY_MAX_BYTES - 1
+                    db 0
 app_library_paths: db MM_NATIVE_LIBRARY_SLOTS * FS_PATH_MAX dup 0
 app_library_tx_mask: dd 0
 include '../drivers/serial/uart-service-data.inc'
+include '../drivers/sensors/it87-state.inc'
+include '../drivers/sensors/winbond-state.inc'
+include '../drivers/sensors/uguru-state.inc'
 include '../net/data.inc'
         db (4096 - (($ - app_data_start) and 4095)) and 4095 dup 0
 end if

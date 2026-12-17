@@ -1,11 +1,15 @@
 ; TCP over IPv4. One unacknowledged outgoing segment per connection.
 ; All socket state is touched on the same serialized desktop / syscall path
 ; as UDP. A detached closing socket can outlive its initiating process.
-TCP_SOCKETS = 16
+TCP_MAX_BACKLOG = 20           ; original network/stack.inc
 TCP_TIME_WAIT_SLOTS = 256
 TCP_TIME_WAIT_TICKS = 120 * EVENT_TICKS_PER_SECOND
 TCP_HEADER = 20
-TCP_RX_SIZE = 8192
+TCP_RX_DEFAULT = 8192
+TCP_RX_SCALE = 2
+TCP_RX_MAX = 128 * 1024
+TCP_RX_PAGES = TCP_RX_MAX / MM_PAGE_SIZE
+TCP_MAX_MSS = 1500 - IP_HEADER - TCP_HEADER
 TCP_MSS = 536                   ; IPv4 default, fits a 576-byte datagram
 TCP_FREE = 0
 TCP_ARP = 1
@@ -20,6 +24,8 @@ TCP_SYN = 2
 TCP_RST = 4
 TCP_PSH = 8
 TCP_ACK = 16
+TCP_TS_BYTES = 12                ; two NOPs and the ten-byte timestamp
+TCP_PAWS_IDLE = 24 * 24 * 60 * 60 * EVENT_TICKS_PER_SECOND
 
 virtual at 0
         tcp_owner       dq ?
@@ -27,6 +33,9 @@ virtual at 0
         tcp_next_try    dq ?
         tcp_linger      dq ?
         tcp_parent      dq ?    ; nonzero only before accept
+        tcp_ts_age      dq ?    ; tick when TS.Recent was updated
+        tcp_ts_recent   dd ?
+        tcp_last_ack    dd ?
         tcp_remote      dd ?
         tcp_hop         dd ?
         tcp_una         dd ?    ; first unacknowledged sequence number
@@ -34,31 +43,41 @@ virtual at 0
         tcp_rcv         dd ?    ; next expected byte from the peer
         tcp_local_port  dw ?    ; both port fields in wire order
         tcp_remote_port dw ?
-        tcp_window      dw ?
+        tcp_window      dd ?    ; peer window in bytes after scaling
+        tcp_rx_capacity dd ?
+        tcp_rx_len      dd ?
+        tcp_snd_scale   db ?
+        tcp_rcv_scale   db ?    ; zero unless both sides exchanged WS
         tcp_mss         dw ?
-        tcp_rx_len      dw ?
         tcp_tx_len      dw ?
         tcp_mac         rb 6
         tcp_state       db ?
         tcp_backlog     db ?
         tcp_retries     db ?
         tcp_ack_due     db ?
+        tcp_timestamps  db ?    ; zero TSval is valid
         tcp_peer_fin    db ?
         tcp_active_closer db ?
         tcp_our_fin     db ?    ; 0 open, 1 sent, 2 acknowledged
         align 8
         TCP_TIME_WAIT_SIZE = $
-        tcp_tx          rb TCP_MSS
-        tcp_rx          rb TCP_RX_SIZE
+        tcp_tx          rb TCP_MAX_MSS
+        align 8
+        tcp_next        dq ?
+        tcp_link        dq ?
+        tcp_rx_pages    rq TCP_RX_PAGES
+        tcp_number      dd ?
+        tcp_rx_head     dd ?
         align 8
         TCP_SOCKET_SIZE = $
 end virtual
 
 ; RBP = task, R11 = handle. Detached sockets never match.
 net_tcp_lookup:
-        lea     r13, [net_tcp_sockets]
-        mov     ecx, TCP_SOCKETS
+        mov     r13,[net_tcp_sockets]
 .next:
+        test    r13,r13
+        jz      .out
         cmp     [r13 + tcp_owner], rbp
         jne     .advance
         cmp     qword [r13 + tcp_parent], 0
@@ -66,9 +85,8 @@ net_tcp_lookup:
         cmp     [r13 + tcp_handle],r11
         je      .out
 .advance:
-        add     r13, TCP_SOCKET_SIZE
-        loop    .next
-        xor     r13d, r13d
+        mov     r13,[r13+tcp_next]
+        jmp     .next
 .out:
         ret
 
@@ -85,6 +103,8 @@ app_h_tcp:
         jmp     .open
 .handle:
         mov     r11,[r12+CPU_FRAME_R10]
+        cmp     eax,SYSTEM_NET_STREAM_PEEK
+        je      .lookup
         test    r11,r11
         jz      .invalid
         sub     eax,SYSTEM_NET_STREAM_SEND-SYSTEM_NET_TCP_SEND
@@ -105,6 +125,8 @@ app_h_tcp:
         je      .status
         cmp     byte [r13 + tcp_state], TCP_CONNECTED
         jne     .again
+        cmp     eax,SYSTEM_NET_STREAM_PEEK
+        je      .receive
         mov     r14, [r12 + CPU_FRAME_RDX]
         test    r14, r14
         jz      .invalid
@@ -114,7 +136,7 @@ app_h_tcp:
         cmp     word [r13 + tcp_tx_len], 0
         jne     .again
         movzx   eax, word [r13 + tcp_mss]
-        movzx   edx, word [r13 + tcp_window]
+        mov     edx, [r13 + tcp_window]
         cmp     eax, edx
         cmova   eax, edx
         ; Queue one octet at a closed window. Its retransmissions probe for
@@ -144,13 +166,15 @@ app_h_tcp:
         sete    al
         jmp     .out
 .receive:
-        movzx   eax, word [r13 + tcp_rx_len]
+        mov     eax, [r13 + tcp_rx_len]
         test    eax, eax
         jnz     .copy
         cmp     byte [r13 + tcp_peer_fin], 0
         je      .again
         jmp     .out
 .copy:
+        cmp     qword [r12+CPU_FRAME_RDI],SYSTEM_NET_STREAM_PEEK
+        je      .out
         cmp     r14, rax
         cmova   r14, rax
         mov     rdx, r14
@@ -158,17 +182,9 @@ app_h_tcp:
         call    fsys_check_range
         test    eax, eax
         jnz     .signed
-        mov     rcx, [r12 + CPU_FRAME_RSI]
-        lea     rdx, [r13 + tcp_rx]
-        mov     r8, r14
-        call    fsys_copy_to_user
-        test    eax, eax
+        call    tcp_rx_read
+        test    eax,eax
         jnz     .signed
-        sub     [r13 + tcp_rx_len], r14w
-        movzx   ecx, word [r13 + tcp_rx_len]
-        lea     rdi, [r13 + tcp_rx]
-        lea     rsi, [rdi + r14]
-        rep movsb
         mov     byte [r13 + tcp_ack_due], 1
 .count:
         mov     rax, r14
@@ -194,37 +210,37 @@ app_h_tcp:
         lea     rax, [r15-1]
         cmp     rax, 65534
         ja      .invalid
-        lea     r13, [net_tcp_sockets]
-        mov     ecx, TCP_SOCKETS
-.free:
-        cmp     byte [r13 + tcp_state], TCP_FREE
-        je      .allocate
-        add     r13, TCP_SOCKET_SIZE
-        loop    .free
-        mov     eax, APP_ENOMEM
+        call    tcp_init_slot
+        test    r13,r13
+        jnz     .allocate
+        mov     eax,APP_ENOMEM
         jmp     .signed
 .allocate:
-        call    tcp_init_slot
         mov     [r13 + tcp_remote], r14d
         mov     [r13 + tcp_hop], ebx
         mov     eax, r15d
         xchg    al, ah
         mov     [r13 + tcp_remote_port], ax
+        mov     r9d,16384
 .port:
+        dec     r9d
+        jns     .candidate
+        call    tcp_free
+        jmp     .again
+.candidate:
         mov     ax, [net_tcp_port_next]
         inc     word [net_tcp_port_next]
         or      word [net_tcp_port_next], 0xc000
         xchg    al, ah
-        lea     rdi, [net_tcp_sockets]
-        mov     ecx, TCP_SOCKETS
+        mov     rdi,[net_tcp_sockets]
 .used:
-        cmp     byte [rdi + tcp_state], TCP_FREE
-        je      .advance
-        cmp     [rdi + tcp_local_port], ax
+        test    rdi,rdi
+        jz      .retired
+        cmp     [rdi+tcp_local_port],ax
         je      .port
-.advance:
-        add     rdi, TCP_SOCKET_SIZE
-        loop    .used
+        mov     rdi,[rdi+tcp_next]
+        jmp     .used
+.retired:
         call    tcp_time_wait_port
         jc      .port
         mov     [r13 + tcp_local_port], ax
@@ -256,17 +272,7 @@ app_h_tcp:
         app_leave
         ret
 
-tcp_init_slot:
-        mov     rdi, r13
-        xor     eax, eax
-        mov     ecx, TCP_SOCKET_SIZE / 8
-        rep stosq
-        rdtsc
-        xor     eax, edx
-        mov     [r13 + tcp_una], eax
-        mov     [r13 + tcp_nxt], eax
-        mov     word [r13 + tcp_mss], TCP_MSS
-        ret
+include 'tcp-storage.inc'
 tcp_assign_handle:
         inc     qword [net_tcp_handle_next]
         mov     rax, [net_tcp_handle_next]
@@ -274,20 +280,21 @@ tcp_assign_handle:
         ret
 
 net_tcp_release:
-        push    r13
-        push    r14
-        lea     r13,[net_tcp_sockets]
-        mov     r14d,TCP_SOCKETS
+        app_enter
+        mov     r14,[net_tcp_sockets]
 .next:
+        test    r14,r14
+        jz      .done
+        mov     r13,r14
+        mov     r14,[r13+tcp_next]
         cmp     [r13+tcp_owner],rbp
-        jne     .advance
+        jne     .next
+        ; New sockets are prepended. Children therefore precede their
+        ; listener and no later list node is invalidated by its close.
         call    tcp_detach
-.advance:
-        add     r13,TCP_SOCKET_SIZE
-        dec     r14d
-        jnz     .next
-        pop     r14
-        pop     r13
+        jmp     .next
+.done:
+        app_leave
         ret
 
 tcp_detach:
@@ -299,7 +306,7 @@ tcp_detach:
         cmp     byte [r13 + tcp_state], TCP_CONNECTED
         jne     tcp_free
         ; Keep receiving and acknowledging while remaining TX bytes and FIN drain.
-        mov     word [r13 + tcp_rx_len], 0
+        mov     dword [r13 + tcp_rx_len], 0
         mov     rax, [irq_tick_count]
         add     rax, 60 * EVENT_TICKS_PER_SECOND
         mov     [r13 + tcp_linger], rax
@@ -311,11 +318,6 @@ tcp_fail:
         je      tcp_free
         mov     byte [r13 + tcp_state], TCP_FAILED
         ret
-tcp_free:
-        mov     qword [r13 + tcp_owner], 0
-        mov     qword [r13 + tcp_parent], 0
-        mov     byte [r13 + tcp_state], TCP_FREE
-        ret
 tcp_retry_now:
         mov     byte [r13 + tcp_retries], 0
         mov     qword [r13 + tcp_next_try], 0
@@ -323,9 +325,10 @@ tcp_retry_now:
 
 ; R12 points at a validated ARP reply.
 net_tcp_arp_reply:
-        lea     rdx, [net_tcp_sockets]
-        mov     ecx, TCP_SOCKETS
+        mov     rdx,[net_tcp_sockets]
 .next:
+        test    rdx,rdx
+        jz      .out
         cmp     byte [rdx + tcp_state], TCP_ARP
         jne     .advance
         mov     eax, [r12 + 28]
@@ -339,8 +342,9 @@ net_tcp_arp_reply:
         mov     byte [rdx + tcp_retries], 0
         mov     qword [rdx + tcp_next_try], 0
 .advance:
-        add     rdx, TCP_SOCKET_SIZE
-        loop    .next
+        mov     rdx,[rdx+tcp_next]
+        jmp     .next
+.out:
         ret
 
 ; RSI IPv4 header, ECX total validated IPv4 bytes. R12 = TCP header,
@@ -366,9 +370,10 @@ net_tcp_receive:
         call    net_transport_checksum
         test    ax, ax
         jnz     .out
-        lea     r13, [net_tcp_sockets]
-        mov     ecx, TCP_SOCKETS
+        mov     r13,[net_tcp_sockets]
 .find:
+        test    r13,r13
+        jz      .unmatched
         cmp     byte [r13 + tcp_state], TCP_SYN_SENT
         jb      .next
         cmp     byte [r13 + tcp_state], TCP_LISTEN
@@ -383,8 +388,9 @@ net_tcp_receive:
         cmp     eax, [r13 + tcp_remote]
         je      .found
 .next:
-        add     r13, TCP_SOCKET_SIZE
-        loop    .find
+        mov     r13,[r13+tcp_next]
+        jmp     .find
+.unmatched:
         call    tcp_time_wait_receive
         jc      .out
         call    tcp_receive_listener
@@ -410,7 +416,7 @@ net_tcp_receive:
         jnz     .reset
         test    byte [r12 + 13], TCP_SYN
         jz      .out
-        call    tcp_read_mss
+        call    tcp_parse_options
         jc      .out
 .opened:
         mov     [r13 + tcp_una], edx
@@ -436,6 +442,8 @@ net_tcp_receive:
         jne     .out
         cmp     edx, [r13 + tcp_nxt]
         jne     .out
+        call    tcp_check_timestamp
+        jc      .out
         mov     [r13 + tcp_una], edx
         mov     byte [r13 + tcp_state], TCP_CONNECTED
         call    tcp_assign_handle
@@ -462,6 +470,8 @@ net_tcp_receive:
         lea     eax, [rbx+r14+1]
         cmp     eax, [r13 + tcp_rcv]
         jne     .out
+        call    tcp_check_timestamp
+        jc      .out
         mov     rax, [irq_tick_count]
         add     rax, TCP_TIME_WAIT_TICKS
         mov     [r13 + tcp_linger], rax
@@ -480,16 +490,27 @@ net_tcp_receive:
         mov     eax, ebx
         sub     eax, [r13 + tcp_rcv]
         jg      .ack
-        jz      .acknowledged
         neg     eax
         cmp     eax, r14d
         ja      .ack
-        sub     r14d, eax
-        add     r15, rax
-.acknowledged:
+        mov     r11d, eax          ; preserve overlap until options are parsed
         mov     eax, edx
         sub     eax, [r13 + tcp_nxt]
         jg      .ack
+        call    tcp_check_timestamp
+        jnc     .acknowledged
+        test    eax, eax
+        jz      .out               ; missing or malformed option
+        jmp     .ack               ; PAWS rejects an old duplicate
+.acknowledged:
+        ; Repeat the cumulative ACK even when trimming a duplicate leaves
+        ; no new payload. The previous ACK may have been lost.
+        test    r11d, r11d
+        jz      .ack_number
+        mov     byte [r13 + tcp_ack_due], 1
+        sub     r14d, r11d
+        add     r15, r11
+.ack_number:
         mov     eax, edx
         sub     eax, [r13 + tcp_una]
         js      .payload
@@ -507,15 +528,21 @@ net_tcp_receive:
         rep movsb
         call    tcp_retry_now
 .window:
-        mov     ax, [r12 + 14]
+        movzx   eax, word [r12 + 14]
         xchg    al, ah
-        cmp     word [r13 + tcp_window], 0
+        ; The window in a SYN is always unscaled (RFC 7323).
+        test    byte [r12 + 13], TCP_SYN
+        jnz     .check_window
+        mov     cl, [r13 + tcp_snd_scale]
+        shl     eax, cl
+.check_window:
+        cmp     dword [r13 + tcp_window], 0
         jne     .new_window
-        test    ax, ax
+        test    eax, eax
         jz      .new_window
         call    tcp_retry_now
 .new_window:
-        mov     [r13 + tcp_window], ax
+        mov     [r13 + tcp_window], eax
 .payload:
         test    r14d, r14d
         jz      .fin
@@ -523,24 +550,16 @@ net_tcp_receive:
         jne     .ack
         cmp     qword [r13 + tcp_owner], 0
         je      .accepted
-        movzx   eax, word [r13 + tcp_rx_len]
-        mov     ecx, TCP_RX_SIZE
+        mov     eax, [r13 + tcp_rx_len]
+        mov     ecx, [r13 + tcp_rx_capacity]
         sub     ecx, eax
-        cmp     r14d, ecx
-        jbe     .store
-        ; Only advance through the advertised window. FIN lies beyond it.
-        add     [r13 + tcp_rcv], ecx
-        add     [r13 + tcp_rx_len], cx
-        lea     rdi, [r13 + tcp_rx + rax]
-        mov     rsi, r15
-        rep movsb
+        cmp     ecx,r14d
+        cmova   ecx,r14d
+        call    tcp_rx_append
+        cmp     eax,r14d
+        je      .accepted
+        add     [r13+tcp_rcv],eax
         jmp     .ack
-.store:
-        lea     rdi, [r13 + tcp_rx + rax]
-        mov     rsi, r15
-        mov     ecx, r14d
-        rep movsb
-        add     [r13 + tcp_rx_len], r14w
 .accepted:
         add     [r13 + tcp_rcv], r14d
         mov     byte [r13 + tcp_ack_due], 1
@@ -549,7 +568,8 @@ net_tcp_receive:
         jz      .done
         cmp     byte [r13 + tcp_peer_fin], 0
         jne     .ack
-        cmp     word [r13 + tcp_rx_len], TCP_RX_SIZE
+        mov     eax, [r13 + tcp_rx_capacity]
+        cmp     [r13 + tcp_rx_len], eax
         je      .ack
         inc     dword [r13 + tcp_rcv]
         mov     byte [r13 + tcp_peer_fin], 1
@@ -580,45 +600,7 @@ net_tcp_receive:
         app_leave
         ret
 
-tcp_read_mss:
-        ; Limit outgoing segments to the smaller of our default and peer MSS.
-        lea     rsi, [r12 + TCP_HEADER]
-.option:
-        cmp     rsi, r15
-        jae     .valid
-        lodsb
-        test    al, al
-        jz      .valid
-        cmp     al, 1
-        je      .option
-        cmp     rsi, r15
-        jae     .invalid
-        movzx   ecx, byte [rsi]
-        cmp     ecx, 2
-        jb      .invalid
-        lea     rdi, [rsi + rcx - 1]
-        cmp     rdi, r15
-        ja      .invalid
-        cmp     al, 2
-        jne     .option_next
-        cmp     ecx, 4
-        jne     .invalid
-        movzx   eax, word [rsi + 1]
-        xchg    al, ah
-        test    eax, eax
-        jz      .invalid
-        cmp     ax, [r13 + tcp_mss]
-        jae     .option_next
-        mov     [r13 + tcp_mss], ax
-.option_next:
-        mov     rsi, rdi
-        jmp     .option
-.valid:
-        clc
-        ret
-.invalid:
-        stc
-        ret
+include 'tcp-options.inc'
 
 net_tcp_tick:
         cmp     byte [net_ready], 0
@@ -627,15 +609,15 @@ net_tcp_tick:
         mov     rbp, [irq_tick_count]
         call    tcp_time_wait_ack
         jc      .out
-        mov     r14d, TCP_SOCKETS
+        mov     r14d,[net_tcp_count]
 .next:
-        mov     eax, [net_tcp_cursor]
-        inc     dword [net_tcp_cursor]
-        and     dword [net_tcp_cursor], TCP_SOCKETS-1
-        imul    eax, TCP_SOCKET_SIZE
-        lea     r13, [net_tcp_sockets + rax]
-        cmp     byte [r13 + tcp_state], TCP_FREE
-        je      .advance
+        mov     r13,[net_tcp_cursor]
+        test    r13,r13
+        cmovz   r13,[net_tcp_sockets]
+        test    r13,r13
+        jz      .out
+        mov     rax,[r13+tcp_next]
+        mov     [net_tcp_cursor],rax
         cmp     byte [r13 + tcp_state], TCP_FAILED
         je      .advance
         cmp     byte [r13 + tcp_state], TCP_LISTEN
@@ -678,7 +660,7 @@ net_tcp_tick:
         jb      .backoff
         cmp     byte [r13 + tcp_state], TCP_CONNECTED
         jne     .expired
-        cmp     word [r13 + tcp_window], 0
+        cmp     dword [r13 + tcp_window], 0
         jne     .expired
         cmp     word [r13 + tcp_tx_len], 0
         je      .expired
@@ -754,7 +736,27 @@ tcp_send_segment:
         mov     [rdi], eax
         mov     ax, word [r13 + tcp_mac + 4]
         mov     [rdi + 4], ax
-        lea     ecx, [r15 + TCP_HEADER + IP_HEADER]
+        ; R14D counts option bytes. Keep R15D as payload length until
+        ; copying data so TCP options never advance sequence numbers.
+        xor     r14d, r14d
+        test    bl, TCP_SYN
+        jz      .timestamp_size
+        mov     r14d, 4
+        test    bl, TCP_ACK
+        jz      .offer_scale
+        cmp     byte [r13 + tcp_rcv_scale], 0
+        je      .timestamp_size
+.offer_scale:
+        add     r14d, 4
+.timestamp_size:
+        cmp     bl, TCP_SYN
+        je      .offer_timestamp
+        cmp     byte [r13 + tcp_timestamps], 0
+        je      .length
+.offer_timestamp:
+        add     r14d, TCP_TS_BYTES
+.length:
+        lea     ecx, [r15 + r14 + TCP_HEADER + IP_HEADER]
         mov     r8d, [r13 + tcp_remote]
         mov     r9d, IP_TCP
         call    net_ipv4_out
@@ -766,21 +768,57 @@ tcp_send_segment:
         bswap   eax
         stosd
         mov     eax, [r13 + tcp_rcv]
+        mov     [r13 + tcp_last_ack], eax
         bswap   eax
         stosd
-        mov     al, 0x50
+        mov     eax, r14d
+        shl     eax, 2
+        add     al, 0x50
         stosb
         mov     eax, ebx
         stosb
-        mov     eax, TCP_RX_SIZE
-        sub     ax, [r13 + tcp_rx_len]
+        mov     eax, TCP_RX_DEFAULT
+        test    bl, TCP_SYN
+        jnz     .advertise
+        mov     eax, [r13 + tcp_rx_capacity]
+        sub     eax, [r13 + tcp_rx_len]
+        mov     cl, [r13 + tcp_rcv_scale]
+        shr     eax, cl
+.advertise:
         xchg    al, ah
         stosw
         xor     eax, eax
         stosd
+        test    bl, TCP_SYN
+        jz      .timestamp
+        mov     ax, 0x0402
+        stosw
+        mov     ax, TCP_MAX_MSS
+        xchg    al, ah
+        stosw
+        cmp     r14d, 8
+        je      .scale
+        cmp     r14d, 8 + TCP_TS_BYTES
+        jne     .timestamp
+.scale:
+        mov     eax, (TCP_RX_SCALE shl 24) or 0x030301  ; NOP, WS, length, shift
+        stosd
+.timestamp:
+        cmp     r14d, TCP_TS_BYTES
+        jb      .payload
+        mov     eax, 0x0a080101    ; NOP, NOP, timestamp, length
+        stosd
+        mov     eax, [irq_tick_count]
+        bswap   eax
+        stosd
+        mov     eax, [r13 + tcp_ts_recent]
+        bswap   eax
+        stosd
+.payload:
         lea     rsi, [r13 + tcp_tx]
         mov     ecx, r15d
         rep movsb
+        add     r15d, r14d
         lea     rsi, [net_tx_frame + ETH_HEADER]
         lea     ecx, [r15 + TCP_HEADER]
         call    net_transport_checksum

@@ -12,14 +12,12 @@ include '../common/screen.inc'
 include '../common/events.inc'
 include '../common/window.inc'
 
-WIDTH = 1024
-HEIGHT = 768
-ROWS = 64
-GRAY_INDICES = 1
+SIDE = 480
 N_POINTS = 0x1800
 virtual at 0x100600000
-bitmap rb WIDTH * HEIGHT
-upload rd WIDTH * ROWS
+bitmap rb SIDE * SIDE
+upload rd 65536
+upload_end:
 alfbet rd N_POINTS
 Fl rd 1
 frame rd 1
@@ -40,15 +38,7 @@ start:
         cmp     dword [rdi], '@ss'
         sete    byte [saver]
         call    saver_arm
-        mov     edi, SYSTEM_SCREEN_INFO
-        mov     eax, SYS_SYSTEM
-        syscall
-        cmp     eax, WIDTH or (HEIGHT shl 16)
-        jne     quit
-        mov     esi, FULLSCREEN_ACQUIRE
-        call    fullscreen
-        test    eax, eax
-        jnz     quit
+        call    acquire_stripes
         mov     edi, SYSTEM_TIME
         mov     eax, SYS_SYSTEM
         syscall
@@ -60,11 +50,9 @@ start:
         inc     eax
         dec     ecx
         jnz     .seed
-        lea     r15, [tabl_calls]
-        lea     r14, [bitmap]
 .paint:
-        mov     rdi, r14
-        mov     ecx, WIDTH * HEIGHT / 4
+        lea     rdi, [bitmap]
+        mov     ecx, SIDE * SIDE / 4
         xor     eax, eax
         rep stosd
         mov     eax, [frame]
@@ -74,13 +62,14 @@ start:
         xor     edx, edx
         mov     ecx, num_tabl_calls
         div     ecx
-        mov     r12, [r15 + rdx*8]
+        lea     rbx, [tabl_calls]
+        mov     r12, [rbx + rdx*8]
         inc     edx
         cmp     edx, ecx
         jb      .second
         xor     edx, edx
 .second:
-        mov     r13, [r15 + rdx*8]
+        mov     r13, [rbx + rdx*8]
         mov     eax, [frame]
         and     eax, 1023
         sub     eax, 768
@@ -111,8 +100,7 @@ start:
         cmp     dword [Fl], N_POINTS
         jb      .points
         inc     dword [frame]
-        call    present_lines
-        lea     r14, [bitmap]
+        call    present_stripes
 .wait:
         call    saver_check
         mov     edi, EVENT_KEY
@@ -133,7 +121,41 @@ start:
         jne     .wait
         jmp     quit
 
-include '../common/fullscreen-indexed.inc'
+; Retain the original 480-square image and its screen-max coordinate
+; convention. Clamp the vertical margin on a 480-line desktop.
+render_row:
+        mov     ecx, r14d
+        xor     eax, eax
+        rep     stosd
+        mov     eax, r15d
+        sub     eax, SIDE + 1
+        jns     .margin
+        xor     eax, eax
+.margin:
+        shr     eax, 1
+        mov     edx, ebp
+        sub     edx, eax
+        cmp     edx, SIDE
+        jae     .done
+        imul    edx, SIDE
+        lea     rsi, [bitmap]
+        add     rsi, rdx
+        mov     eax, r14d
+        sub     eax, SIDE + 1
+        shr     eax, 1
+        lea     rdi, [r12 + rax*4]
+        mov     ecx, SIDE
+.pixel:
+        movzx   eax, byte [rsi]
+        imul    eax, 0x010101
+        stosd
+        inc     rsi
+        dec     ecx
+        jnz     .pixel
+.done:
+        ret
+
+include '../common/fullscreen-stripes.inc'
 include 'figures.inc'
 include 'transform.inc'
 const3 dd 3

@@ -10,6 +10,13 @@ import struct
 import time
 from pathlib import Path
 
+# Classic Menu > System > File Managers > Files. Eolite has its own icon.
+FILES_CLICKS = ((32, 754), (100, 493), (300, 467), (500, 727))
+
+# The taskbar packs live windows from the left, including minimized ones.
+# At 1024 logical pixels the first two buttons span x=78..151 and 156..229.
+TASK_BUTTON_X = (100, 190)
+
 REPO = Path(__file__).resolve().parents[2]
 runner = runpy.run_path(str(REPO / 'tools' / 'run-qemu-debug.py'))
 capture = runner['screendump']
@@ -49,6 +56,25 @@ def glyph_line(text, fg, bg):
                  for value in re.findall(r'0x([0-9A-Fa-f]{2})', line.split(';', 1)[0]))
     return b''.join(fg if font[(ch - 32) * 16 + y] & (1 << x) else bg
                     for y in range(16) for ch in text.encode('ascii') for x in range(8))
+
+
+# Shkvorka's repeating center column, top to bottom, for both focus states.
+TITLE_ACTIVE = bytes.fromhex('64 fb e7 e6 e5 e2 e2 e0 dd db d9 d7 d4 d4 d2 d0 ce cb c9 c7 c7 c5 c4 78')
+TITLE_IDLE = bytes.fromhex('74 ee eb eb eb e9 e6 e5') + bytes([0xe1])*15 + bytes([0x8e])
+
+
+def caption_line(text, active=True):
+    mask = glyph_line(text, b'1', b'0')
+    column = TITLE_ACTIVE if active else TITLE_IDLE
+    return b''.join(b'3'*3 if bit == 49 else bytes([column[4+i//(len(text)*8)]])*3
+                    for i, bit in enumerate(mask))
+
+
+def caption_at(frame, text, x, y, active=True):
+    expected = caption_line(text, active)
+    width = len(text)*24
+    return all(frame[i:i+width] == expected[r*width:(r+1)*width]
+               for r in range(16) for i in [(1024*(y+r)+x)*3])
 
 
 @contextmanager
@@ -109,6 +135,14 @@ def check_resize(art, socket_path, logical_frame):
             # The tray clock can advance a minute between frame captures.
             clock_left = (left + (987 * fit_w + 1023) // 1024) * 3
             clock_right = (left + (1017 * fit_w + 1023) // 1024) * 3
+            # The CPU meter updates independently of the desktop. Each row
+            # must still be solid red or green, with green filling from below.
+            meter_left = (left + (973 * fit_w + 1023) // 1024) * 3
+            meter_right = (left + (980 * fit_w + 1023) // 1024) * 3
+            meter_width = (meter_right - meter_left) // 3
+            red = bytes.fromhex('b02326') * meter_width
+            green = bytes.fromhex('3cb05c') * meter_width
+            green_start = None
             for y in range(height):
                 expected = bytes(width * 3)
                 observed = actual[y * width * 3:(y + 1) * width * 3]
@@ -117,6 +151,15 @@ def check_resize(art, socket_path, logical_frame):
                     row = source_y * 1024 * 3
                     pixels = b''.join(source[row + x:row + x + 3] for x in columns)
                     expected = bytes(left * 3) + pixels + bytes((width - left - fit_w) * 3)
+                    if 743 <= source_y < 765:
+                        meter = observed[meter_left:meter_right]
+                        if meter == green and green_start is None:
+                            green_start = source_y
+                            if y > top and (y - top - 1) * 768 // fit_h == source_y:
+                                raise ValueError(f'{width}x{height}: split CPU meter row {y}')
+                        if meter != (green if green_start is not None else red):
+                            raise ValueError(f'{width}x{height}: invalid CPU meter on row {y}')
+                        expected = expected[:meter_left] + meter + expected[meter_right:]
                     if 750 <= source_y < 759:
                         observed = observed[:clock_left] + observed[clock_right:]
                         expected = expected[:clock_left] + expected[clock_right:]
@@ -183,7 +226,8 @@ def check_desktop(art, vnc_socket=None):
         click(300, 727)                # CHIP-8
 
     def launch_files():
-        double_click(34, 25)
+        for x, y in FILES_CLICKS:
+            click(x, y)
 
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
@@ -208,23 +252,24 @@ def check_desktop(art, vnc_socket=None):
 
     launch_app()
 
-    def app_running(frame):
-        return any(crop(frame, x, 744, 1, 1) != crop(initial, x, 744, 1, 1)
-                   for x in (79, 165))
+    def task_visible(frame, index=0):
+        x = TASK_BUTTON_X[index]
+        return crop(frame, x, 744, 1, 1) != crop(initial, x, 744, 1, 1)
+
     ibm_colors = b'\xad\xe8\xf4'
     ibm = wait_frame('runtime-ibm.ppm', lambda frame:
-                     app_running(frame)
+                     task_visible(frame)
                      and ibm_colors in crop(frame, *game_rect))
     send('sendkey ret 10')
     wait_frame('runtime-tetris.ppm', lambda frame:
-               app_running(frame)
+               task_visible(frame)
                and crop(frame, *game_rect) != crop(ibm, *game_rect)
                and runner['app_frame_lit'](frame))
     print('PASS: menu launch and focused PS/2 Enter into Tetris')
 
     normal_title = (193, 201, 1, 1)
     max_title = (1, 1, 1, 1)
-    title_color = b'\x34\x46\x5a'
+    title_color = bytes([TITLE_ACTIVE[1]])*3
     wait_frame('runtime-window.ppm', lambda frame:
                crop(frame, *normal_title) == title_color)
     drag(300, 210, 420, 270)
@@ -245,8 +290,8 @@ def check_desktop(art, vnc_socket=None):
     wait_frame('runtime-minimized.ppm', lambda frame:
                crop(frame, *max_title) == crop(initial, *max_title)
                and crop(frame, *game_background) == crop(initial, *game_background)
-               and app_running(frame))
-    click(100, 754)
+               and task_visible(frame) and not task_visible(frame, 1))
+    click(TASK_BUTTON_X[0], 754)
     wait_frame('runtime-restored.ppm', lambda frame:
                crop(frame, *max_title) == title_color)
     click(985, 10)
@@ -257,7 +302,7 @@ def check_desktop(art, vnc_socket=None):
 
     send('sendkey esc 10')
     exited = wait_frame('runtime-exit.ppm', lambda frame:
-                        not app_running(frame)
+                        not task_visible(frame)
                         and crop(frame, *game_background) == crop(initial, *game_background))
     send('sendkey z 10')
     idle = logical_capture(art, 'runtime-idle-after-exit.ppm')
@@ -270,11 +315,11 @@ def check_desktop(art, vnc_socket=None):
     click(820, 210)
     wait_frame('runtime-closed.ppm', lambda frame:
                crop(frame, *normal_title) == crop(initial, *normal_title)
-               and not app_running(frame))
+               and not task_visible(frame))
     print('PASS: title-bar close exits the relaunched app')
 
     launch_files()
-    title = glyph_line('Files', b'\xff\xff\xff', title_color)
+    title = caption_line('Files')
     wait_frame('runtime-files-root.ppm', lambda frame:
                crop(frame, 200, 204, 40, 16) == title)
     primary, background = b'\xad\xe8\xf4', b'\x18\x25\x32'
@@ -349,22 +394,22 @@ def check_desktop(art, vnc_socket=None):
     click(844, 250)
     wait_frame('runtime-files-minimized.ppm', lambda frame:
                crop(frame, *files_title) == crop(initial, *files_title)
-               and app_running(frame))
-    click(190, 754)
+               and task_visible(frame) and not task_visible(frame, 1))
+    click(TASK_BUTTON_X[0], 754)
     wait_preview('runtime-files-restored.ppm', last)
     send('sendkey esc 30', delay=0.25)
     wait_frame('runtime-files-exit.ppm', lambda frame:
-               not app_running(frame))
+               not task_visible(frame))
     print('PASS: Files selects by mouse, distinguishes slow clicks, opens in both window modes, pages through EOF and restores its last page')
 
     launch_app()
     exposed_game = (192, 224, 640, 96)
     first = wait_frame('runtime-dual-ibm.ppm', lambda frame:
                        ibm_colors in crop(frame, *exposed_game))
-    chip_title = glyph_line('CHIP-8', b'\xff\xff\xff', title_color)
+    chip_title = caption_line('CHIP-8')
     launch_files()
     dual = wait_frame('runtime-dual-open.ppm', lambda frame:
-                      crop(frame, 200, 204, 48, 16) == chip_title
+                      crop(frame, 200, 204, 48, 16) == caption_line('CHIP-8', active=False)
                       and crop(frame, 328, 324, 40, 16) == title)
     if vnc_socket:
         check_resize(art, vnc_socket, dual)
@@ -400,25 +445,27 @@ def check_desktop(art, vnc_socket=None):
     moved_files_title = (8, 36, 40, 16)
     wait_frame('runtime-dual-minimized.ppm', lambda frame:
                crop(frame, *moved_files_title) != title
-               and crop(frame, 200, 204, 48, 16) == chip_title)
-    click(190, 754)
+               and crop(frame, 200, 204, 48, 16) == chip_title
+               and task_visible(frame) and task_visible(frame, 1))
+    click(TASK_BUTTON_X[1], 754)
     wait_path('runtime-dual-restored.ppm', '/ROMS', 0, 56)
     send('sendkey esc 30', delay=0.25)
     wait_frame('runtime-dual-files-closed.ppm', lambda frame:
                crop(frame, *moved_files_title) != title
                and crop(frame, 200, 204, 48, 16) == chip_title
-               and app_running(frame))
+               and task_visible(frame))
     launch_files()
     wait_path('runtime-dual-relaunched.ppm', '/', 320, 344)
     click(820, 210)
     wait_frame('runtime-dual-game-closed.ppm', lambda frame:
-               crop(frame, 200, 204, 48, 16) != chip_title
-               and crop(frame, 328, 324, 40, 16) == title)
+               crop(frame, 200, 204, 48, 16) not in (chip_title, caption_line('CHIP-8', active=False))
+               and crop(frame, 328, 324, 40, 16) == title
+               and task_visible(frame) and not task_visible(frame, 1))
     send('sendkey ret 30', delay=0.25)
     wait_path('runtime-dual-survivor.ppm', '/ROMS', 320, 344)
     send('sendkey esc 30', delay=0.25)
     wait_frame('runtime-dual-last-closed.ppm', lambda frame:
-               not app_running(frame))
+               not task_visible(frame))
     print('PASS: per-window minimize, restore, relaunch and close leave the other task running')
 
 

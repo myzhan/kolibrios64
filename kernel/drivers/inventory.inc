@@ -38,6 +38,27 @@ driver_snapshot:
         lea     rax,[driver_sources.end]
         cmp     r12,rax
         jb      .source
+        ; Include registered services, never half-loaded or retiring ones.
+        lea     r12,[service_slots]
+        mov     ebx,DRIVER_SERVICE_LIMIT
+.service:
+        cmp     dword [r12+service_state],SERVICE_IDLE
+        jb      .skip
+        mov     dword [r13+DRIVER_RECORD_CLASS],DRIVER_CLASS_PLATFORM
+        mov     dword [r13+DRIVER_RECORD_COUNT],1
+        lea     rdi,[r13+DRIVER_RECORD_NAME]
+        lea     rsi,[r12+service_name]
+        movsq
+        movsq
+        xor     eax,eax
+        stosq
+        stosq
+        inc     r14d
+        add     r13,DRIVER_RECORD_SIZE
+.skip:
+        add     r12,SERVICE_BYTES
+        dec     ebx
+        jnz     .service
         mov     eax,r14d
         app_leave
         ret
@@ -52,6 +73,118 @@ driver_count_byte:
         xor     eax,eax
         cmp     [rdx],r8b
         sete    al
+        ret
+
+; The PCI host counters include quarantined controllers whose schedules
+; cannot be freed. Only list controllers still accepting transfers.
+macro usb_host_probe label_,counter_,stride_
+label_:
+        mov     ecx,[counter_]
+        xor     eax,eax
+        test    ecx,ecx
+        jz      .done
+.next:
+        cmp     byte [rdx],1
+        adc     eax,0
+        add     rdx,stride_
+        dec     ecx
+        jnz     .next
+.done:
+        ret
+end macro
+usb_host_probe driver_count_ehci,ehci_host_count,EHCI_HOST_BYTES
+usb_host_probe driver_count_uhci,uhci_host_count,UHCI_HOST_BYTES
+usb_host_probe driver_count_ohci,ohci_host_count,OHCI_HOST_BYTES
+
+; Count independent Boot and report keyboards, including those on a
+; composite xHCI endpoint. One bound interface is one keyboard.
+driver_count_usb_pointers:
+        xor     eax,eax
+        lea     rdx,[xhci_all_endpoints]
+        mov     ecx,XHCI_TOTAL_ENDPOINTS + USB1_KEY_LIMIT
+.next:
+        movzx   r8d,byte [rdx+XHCI_HID_POINTER]
+        add     eax,r8d
+        add     rdx,XHCI_HID_ENDPOINT_SIZE
+        loop    .next
+        ret
+
+driver_count_usb_keyboards:
+        mov     eax,[usb1_typing_count]
+        lea     rdx,[xhci_all_endpoints]
+        mov     r8d,XHCI_HOST_LIMIT
+.host:
+        xor     ecx,ecx
+.next:
+        cmp     dword [rdx+XHCI_HID_SLOT],0
+        je      .skip
+        cmp     ecx,XHCI_KEYBOARD_LIMIT
+        jb      .keyboard
+        test    dword [rdx+XHCI_HID_LAYOUT],4
+        jz      .skip
+.keyboard:
+        inc     eax
+.skip:
+        add     rdx,XHCI_HID_ENDPOINT_SIZE
+        inc     ecx
+        cmp     ecx,XHCI_HID_ENDPOINTS
+        jb      .next
+        dec     r8d
+        jnz     .host
+        ret
+
+driver_count_usb_storage:
+        sub     rsp,40
+        call    driver_count_slots
+        add     rsp,40
+        xor     r11d,r11d
+        jmp     driver_count_usb12
+
+driver_count_usb_hubs:
+        sub     rsp,40
+        call    driver_count_slots
+        mov     [rsp+32],eax
+        lea     rdx,[xhci2.xhci_hubs+XHCI_HUB_SLOT]
+        mov     r8,(XHCI_HUB_BYTES shl 32) or XHCI_HUB_LIMIT
+        call    driver_count_slots
+        add     eax,[rsp+32]
+        add     rsp,40
+        mov     r11d,1
+
+; Count one device per bound port, not one per LUN. Nested hubs have a
+; live slot but must not be reported as disks.
+driver_count_usb12:
+        sub     rsp,40
+        lea     rdx,[ehci_bot]
+        mov     ecx,[ehci_port_count]
+        call    .range
+        lea     rdx,[ohci_bot]
+        mov     ecx,[ohci_port_count]
+        call    .range
+        lea     rdx,[uhci_bot]
+        mov     ecx,[uhci_port_count]
+        call    .range
+        lea     rdx,[usb1_children]
+        mov     ecx,USB1_CHILD_LIMIT
+        add     rsp,40
+.range:
+        test    ecx,ecx
+        jz      .done
+.next:
+        cmp     dword [rdx+usb_bot_slot],0
+        je      .skip
+        cmp     qword [rdx+usb1_keyboard],0
+        jne     .skip
+        cmp     byte [rdx+usb1_hub_ports],0
+        setne   r9b
+        cmp     r9b,r11b
+        jne     .skip
+        inc     eax
+.skip:
+        add     rdx,USB_BOT_DEVICE_BYTES
+        dec     ecx
+        jnz     .next
+.done:
         ret
 
 driver_count_slots:
@@ -110,6 +243,50 @@ driver_count_block:
         jb      .slot
         ret
 
+driver_count_dword:
+        mov     eax,[rdx]
+        ret
+
+; All PCM drivers share a single active backend.
+driver_count_pcm:
+        movzx   eax,byte [pcm_backend]
+        test    eax,eax
+        jz      .done
+        lea     rdx,[pcm_driver_names]
+.next:
+        cmp     [rdx],al
+        je      .found
+        add     rdx,32
+        lea     rcx,[pcm_driver_names.end]
+        cmp     rdx,rcx
+        jb      .next
+        xor     eax,eax
+.done:
+        ret
+.found:
+        lea     r10,[rdx+1]
+        mov     eax,1
+        ret
+
+macro pcm_driver_name backend*,name*
+        local row
+row:
+        db backend,name,0
+        db (32-($-row)) dup 0
+end macro
+
+pcm_driver_names:
+        pcm_driver_name PCM_AC97,'AC97 PCM'
+        pcm_driver_name PCM_HDA,'Intel HDA'
+        pcm_driver_name PCM_SB16,'Sound Blaster 16'
+        pcm_driver_name PCM_ES137X,'Ensoniq AudioPCI'
+        pcm_driver_name PCM_CMI8X38,'C-Media CMI8x38'
+        pcm_driver_name PCM_FM801,'ForteMedia FM801'
+        pcm_driver_name PCM_VIA_AC97,'VIA AC97'
+        pcm_driver_name PCM_EMU10K1X,'Creative EMU10K1X'
+        pcm_driver_name PCM_GEODE,'Geode AC97'
+.end:
+
 driver_count_network:
         xor     eax,eax
         cmp     byte [net_ready],0
@@ -138,8 +315,9 @@ driver_sources:
         driver_row driver_count_flag,video_gpu_online,1,DRIVER_CLASS_DISPLAY,'VirtIO GPU'
         driver_row driver_count_flag,input_ps2_devices,INPUT_PS2_KBD,DRIVER_CLASS_INPUT,'PS/2 keyboard'
         driver_row driver_count_flag,input_ps2_devices,INPUT_PS2_MOUSE,DRIVER_CLASS_INPUT,'PS/2 mouse'
-        driver_row driver_count_flag,input_usb_devices,INPUT_PS2_KBD,DRIVER_CLASS_INPUT,'USB HID keyboard'
-        driver_row driver_count_flag,input_usb_devices,INPUT_PS2_MOUSE,DRIVER_CLASS_INPUT,'USB HID pointer'
+        driver_row driver_count_usb_keyboards,0,0,DRIVER_CLASS_INPUT,'USB HID keyboard'
+        driver_row driver_count_usb_pointers,0,0,DRIVER_CLASS_INPUT,'USB HID pointer'
+        driver_row driver_count_flag,i2c_online,INPUT_PS2_MOUSE,DRIVER_CLASS_INPUT,'I2C HID pointer'
         driver_row driver_count_byte,serial_mouse_state,1,DRIVER_CLASS_INPUT,'Serial mouse'
         driver_row driver_count_block,blk_ramdisk_read,0,DRIVER_CLASS_STORAGE,'Boot RAM disk'
         driver_row driver_count_block,blk_virtio_read,0,DRIVER_CLASS_STORAGE,'VirtIO block'
@@ -149,19 +327,20 @@ driver_sources:
         driver_row driver_count_block,blk_tmpdisk_read,0,DRIVER_CLASS_STORAGE,'Temporary disk'
         driver_row driver_count_block,blk_image_read,0,DRIVER_CLASS_STORAGE,'File-backed disk'
         driver_row driver_count_flag,sdhci_online,1,DRIVER_CLASS_STORAGE,'SDHCI'
-        driver_row driver_count_slots,usb_bot_devices+usb_bot_slot,(USB_BOT_DEVICE_BYTES shl 32) or USB_BOT_LIMIT,DRIVER_CLASS_STORAGE,'USB mass storage BOT'
+        driver_row driver_count_usb_storage,usb_bot_all_devices+usb_bot_slot,(USB_BOT_DEVICE_BYTES shl 32) or (XHCI_HOST_LIMIT * USB_BOT_LIMIT),DRIVER_CLASS_STORAGE,'USB mass storage BOT'
         driver_row driver_count_network,0,0,DRIVER_CLASS_NETWORK,'Ethernet'
-        driver_row driver_count_byte,pcm_backend,PCM_AC97,DRIVER_CLASS_AUDIO,'AC97 PCM'
-        driver_row driver_count_byte,pcm_backend,PCM_HDA,DRIVER_CLASS_AUDIO,'Intel HDA'
-        driver_row driver_count_byte,pcm_backend,PCM_SB16,DRIVER_CLASS_AUDIO,'Sound Blaster 16'
-        driver_row driver_count_byte,pcm_backend,PCM_ES137X,DRIVER_CLASS_AUDIO,'Ensoniq AudioPCI'
-        driver_row driver_count_byte,pcm_backend,PCM_CMI8X38,DRIVER_CLASS_AUDIO,'C-Media CMI8x38'
-        driver_row driver_count_byte,pcm_backend,PCM_FM801,DRIVER_CLASS_AUDIO,'ForteMedia FM801'
-        driver_row driver_count_byte,pcm_backend,PCM_VIA_AC97,DRIVER_CLASS_AUDIO,'VIA AC97'
-        driver_row driver_count_flag,xhci_online,1,DRIVER_CLASS_USB,'PCI xHCI'
-        driver_row driver_count_slots,xhci_hubs+XHCI_HUB_SLOT,(XHCI_HUB_BYTES shl 32) or XHCI_HUB_LIMIT,DRIVER_CLASS_USB,'USB hub'
-        driver_row driver_count_slots,usb_serial_ftdi+usb_serial_slot,1,DRIVER_CLASS_SERIAL,'FT232 UART'
-        driver_row driver_count_slots,usb_serial_acm+usb_serial_slot,1,DRIVER_CLASS_SERIAL,'CDC-ACM UART'
+        driver_row driver_count_pcm,0,0,DRIVER_CLASS_AUDIO,'PCM'
+        driver_row driver_count_byte,mpu401_present,1,DRIVER_CLASS_AUDIO,'MPU-401 MIDI UART'
+        driver_row driver_count_dword,xhci_host_count,0,DRIVER_CLASS_USB,'PCI xHCI'
+        driver_row driver_count_ehci,ehci_hosts+ehci_failed,0,DRIVER_CLASS_USB,'PCI EHCI'
+        driver_row driver_count_uhci,uhci_hosts+uhci_failed,0,DRIVER_CLASS_USB,'PCI UHCI'
+        driver_row driver_count_ohci,ohci_hosts+ohci_failed,0,DRIVER_CLASS_USB,'PCI OHCI'
+        driver_row driver_count_usb_hubs,xhci_hubs+XHCI_HUB_SLOT,(XHCI_HUB_BYTES shl 32) or XHCI_HUB_LIMIT,DRIVER_CLASS_USB,'USB hub'
+        driver_row driver_count_slots,usb_serial_ftdi+usb_serial_slot,((xhci2.usb_serial_ftdi-usb_serial_ftdi) shl 32) or 2,DRIVER_CLASS_SERIAL,'FTDI UART'
+        driver_row driver_count_slots,usb_serial_acm+usb_serial_slot,((xhci2.usb_serial_acm-usb_serial_acm) shl 32) or 2,DRIVER_CLASS_SERIAL,'CDC-ACM UART'
         driver_row driver_count_acpi,0,0,DRIVER_CLASS_PLATFORM,'ACPI power'
+        driver_row driver_count_dword,platform_aml_registry+12,0,DRIVER_CLASS_PLATFORM,'ACPI EC'
+        driver_row driver_count_dword,platform_aml_registry,0,DRIVER_CLASS_PLATFORM,'ACPI battery'
+        driver_row driver_count_dword,platform_aml_registry+4,0,DRIVER_CLASS_PLATFORM,'ACPI adapter'
 .end:
-assert (driver_sources.end-driver_sources)/64 <= DRIVER_RECORD_LIMIT
+assert (driver_sources.end-driver_sources)/64 + DRIVER_SERVICE_LIMIT <= DRIVER_RECORD_LIMIT

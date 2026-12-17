@@ -14717,6 +14717,7 @@ jpeg_aritab:
         dq 1428319600
         dq 1508601840
         dq 1511879025
+if ~ defined JPEG_RAW_PLUGIN
 ; Generated native x86-64 assembly.
 jpeg_get_small:
         push rbp
@@ -15437,3 +15438,4 @@ ijg_native_L__const_decode_errors:
         dq 0
         dd 0
         dd 0
+end if

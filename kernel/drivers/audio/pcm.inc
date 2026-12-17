@@ -6,6 +6,8 @@ PCM_ES137X = 4
 PCM_CMI8X38 = 5
 PCM_FM801 = 6
 PCM_VIA_AC97 = 7
+PCM_EMU10K1X = 8
+PCM_GEODE = 9
 
 pcm_prepare:
         cmp     byte [pcm_backend], 0
@@ -52,6 +54,20 @@ pcm_prepare:
         cmp     eax, APP_ENOENT
         cmove   eax, edx
         push    rax
+        call    emu_init
+        pop     rdx
+        test    eax, eax
+        jz      .emu
+        cmp     eax, APP_ENOENT
+        cmove   eax, edx
+        push    rax
+        call    geode_init
+        pop     rdx
+        test    eax,eax
+        jz      .geode
+        cmp     eax,APP_ENOENT
+        cmove   eax,edx
+        push    rax
         call    sb16_init
         pop     rdx
         test    eax, eax
@@ -74,6 +90,12 @@ pcm_prepare:
 .via:
         mov     byte [pcm_backend], PCM_VIA_AC97
         jmp     .ready
+.emu:
+        mov     byte [pcm_backend], PCM_EMU10K1X
+        jmp     .ready
+.geode:
+        mov     byte [pcm_backend],PCM_GEODE
+        jmp     .ready
 .hda:
         mov     byte [pcm_backend], PCM_HDA
 .ready:
@@ -94,6 +116,10 @@ pcm_pending:
         je      .fm801
         cmp     byte [pcm_backend], PCM_VIA_AC97
         je      .via
+        cmp     byte [pcm_backend], PCM_EMU10K1X
+        je      .buffered_dma
+        cmp     byte [pcm_backend], PCM_GEODE
+        je      .buffered_dma
         cmp     byte [pcm_backend], PCM_SB16
         jne     .none
         call    sb16_pending
@@ -123,6 +149,10 @@ pcm_pending:
         call    via_pending
         mov     rdx, [via_owner]
         ret
+.buffered_dma:
+        call    pcm_dma_pending
+        mov     rdx,[pcm_dma_owner]
+        ret
 .none:
         xor     eax, eax
         xor     edx, edx
@@ -141,6 +171,10 @@ pcm_write:
         je      fm801_write
         cmp     byte [pcm_backend], PCM_VIA_AC97
         je      via_write
+        cmp     byte [pcm_backend], PCM_EMU10K1X
+        je      pcm_dma_write
+        cmp     byte [pcm_backend], PCM_GEODE
+        je      pcm_dma_write
         jmp     sb16_write
 
 ; Only the submitting process may discard its device queue.
@@ -164,6 +198,10 @@ pcm_stop:
         je      .fm801
         cmp     byte [pcm_backend], PCM_VIA_AC97
         je      .via
+        cmp     byte [pcm_backend], PCM_EMU10K1X
+        je      .buffered_dma
+        cmp     byte [pcm_backend], PCM_GEODE
+        je      .buffered_dma
         call    sb16_stop
         mov     dword [sb16_queued], 0
         mov     dword [sb16_head], 0
@@ -192,6 +230,9 @@ pcm_stop:
         jmp     .done
 .via:
         call    via_stop
+        jmp     .out
+.buffered_dma:
+        call    pcm_dma_stop
         jmp     .out
 .done:
         xor     eax, eax

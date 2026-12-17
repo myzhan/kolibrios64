@@ -7,6 +7,8 @@ import runpy
 import socket
 import tempfile
 
+from fixture_manifest import fixture_manifest
+
 
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -18,15 +20,30 @@ Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
 
 def check(art, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     lines = ['0123456789abcdefghijklmnopqrstuvwxyz'*4] + [
         f'row{row:02d}-the remaining text' for row in range(1, 30)]
     sample = art / 'scroll.txt'
     sample.write_text('\n'.join(lines) + '\n', encoding='ascii')
     manifest['/SCROLL.TXT'] = sample
+    asm = art / 'syntax.asm'
+    asm.write_text('mov eax,$FF ; 9\ndb "a;4",123abc\ndb ' + "'" + 'x'*102 + ";end'", encoding='ascii')
+    for ext in ('ASM', 'INC', 'MAC'):
+        manifest['/SYNTAX.'+ext] = asm
+    palette = art / 'tinypad.ini'
+    palette.write_bytes(b'[colors]\r\nnumber=12, 210,45\r\ncomment=300,0,0\r\n')
+    manifest['/SETTINGS/TINYPAD.INI'] = palette
     words = art / 'words.txt'
     words.write_bytes(b'alpha,beta gamma\nremove this line\ntail\n')
     manifest['/WORDS.TXT'] = words
+    original = 'Hello, Привет Ёж!\n'
+    for name, value in (('RUS', original), ('BOX', original + '│')):
+        fixture = art / (name + '.TXT')
+        fixture.write_bytes(value.encode('cp866'))
+        manifest['/' + fixture.name] = fixture
+    extra = art / 'extra.txt'
+    extra.write_bytes('ЂҐІЉ'.encode('cp1251'))
+    manifest['/EXTRA.TXT'] = extra
     disk = art / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     guest = art / 'guest'
@@ -53,6 +70,34 @@ def check(art, bin_dir):
         path('/scroll.txt')
         body('physical-first-line', lines[0][:12])
         HW['text'](guest, 'physical-second-line', 206, 285, 'row01-', 'e9edf2', '263b4c', rows=14)
+        def token(label, row, col, value, ink, background='263b4c'):
+            HW['text'](guest, label, 206 + 8*col, 269 + 16*row, value, ink, background, rows=14)
+
+        for ext in ('asm', 'inc', 'mac'):
+            ui.key('f3')
+            path('/syntax.'+ext)
+            token(ext+'-identifier', 0, 0, 'mov', 'e9edf2')
+            token(ext+'-number-custom', 0, 8, '$FF', '0cd22d')
+            if ext=='asm':
+                token('asm-symbol', 0, 7, ',', '8bc8ff')
+                token('asm-comment-invalid-override', 0, 12, '; 9', '9faeb9')
+                token('asm-quote-hides-semicolon', 1, 3, '"a;4"', 'ffb184')
+                token('asm-numeric-suffix', 1, 9, '123abc', '0cd22d')
+                ui.key('shift-end')
+                token('asm-selected', 0, 0, 'mov eax,$FF ; 9', 'e9edf2', '365672')
+                ui.key('ctrl-end')
+                token('asm-horizontal-string', 2, 0, 'xxxx', 'ffb184')
+                ui.key('ctrl-home')
+                ui.key('ctrl-equal')
+                glyph = HW['glyph_line']('$FF', bytes.fromhex('0cd22d'), bytes.fromhex('263b4c'))
+                pixels = b''.join(glyph[i:i+3]*2 for row in range(14) for _ in range(2)
+                                  for i in range(72*row, 72*(row+1), 3))
+                HW['wait_frame'](guest, 'asm-zoom', lambda frame:
+                                 HW['crop'](frame, 206+8*16, 269, 48, 28) == pixels)
+                ui.key('ctrl-minus')
+            ui.key('ctrl-f4')
+            body('plain-tab-after-'+ext, lines[0][:12])
+        print('PASS: Tinypad assembly syntax, numeric RGB settings, selection, horizontal clipping and zoom')
         ui.move(410, 320)
         with socket.socket(socket.AF_UNIX) as sock:
             sock.settimeout(10)
@@ -156,6 +201,75 @@ def check(art, bin_dir):
         path('/words2.txt')
         HW['wait_frame'](guest, 'word-edits-saved', lambda _:
                          '/WORDS2.TXT' in {f'/{item.name}' for item in Fat32(disk.read_bytes()).root()})
+        ui.key('f3')
+        path('/rus.txt')
+        body('encoding-source', 'Hello, ')
+        # Each saved output becomes the source of the next conversion.
+        for key, codec in [('1','cp1251'), ('5','koi8-r'), ('4','cp866'),
+                           ('3','koi8-r'), ('6','cp1251'), ('2','cp866')]:
+            if key == '5':
+                ui.click(655, 530)  # F7 Encoding, then the middle lower button
+                ui.click(462, 528)
+                ui.move(410, 320)
+            else:
+                ui.key('f7')
+                ui.key(key)
+            HW['text'](guest, 'converted-' + key, 204, 499, 'Document converted.',
+                       'ade8f4', '182532')
+            HW['text'](guest, 'encoding-' + key, 760, 499, codec.upper(),
+                       'acbccd', '182532')
+            ui.key('f4')
+            path('/out' + key + '.txt')
+            HW['text'](guest, 'saved-' + key, 204, 499, 'Saved.', 'ade8f4', '182532')
+            assert Fat32(disk.read_bytes()).read('/OUT' + key + '.TXT') == original.encode(codec)
+            if key == '5':
+                ui.key('ctrl-a')
+                ui.key('ctrl-c')
+                ui.key('ctrl-n')
+                ui.key('ctrl-v')
+                ui.key('f4')
+                path('/pasted.txt')
+                HW['text'](guest, 'paste-saved', 204, 499, 'Saved.', 'ade8f4', '182532')
+                assert Fat32(disk.read_bytes()).read('/PASTED.TXT') == original.encode('cp866')
+                ui.key('ctrl-f4')
+                HW['text'](guest, 'codec-restored', 760, 499, 'KOI8-R', 'acbccd', '182532')
+        ui.key('f3')
+        ui.key('f7')
+        ui.key('f7')
+        path('/out5.txt')
+        HW['text'](guest, 'open-koi8r', 760, 499, 'KOI8-R', 'acbccd', '182532')
+        ui.key('ctrl-a')
+        ui.key('ctrl-c')
+        ui.key('ctrl-f4')
+        ui.key('ctrl-a')
+        ui.key('ctrl-v')
+        ui.key('f4')
+        path('/imported.txt')
+        HW['text'](guest, 'imported-saved', 204, 499, 'Saved.', 'ade8f4', '182532')
+        assert Fat32(disk.read_bytes()).read('/IMPORTED.TXT') == original.encode('cp866')
+        ui.key('f3')
+        path('/box.txt')
+        ui.key('f7')
+        ui.key('1')
+        HW['text'](guest, 'encoding-rejected', 204, 499, 'Cannot represent all characters.',
+                   'ade8f4', '182532')
+        ui.key('f4')
+        path('/preserve.txt')
+        HW['text'](guest, 'unchanged-saved', 204, 499, 'Saved.', 'ade8f4', '182532')
+        assert Fat32(disk.read_bytes()).read('/PRESERVE.TXT') == (original + '│').encode('cp866')
+        ui.key('f3')
+        ui.key('f7')
+        path('/extra.txt')
+        font = (ROOT / 'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
+        for scale in (1, 2):
+            if scale == 2:
+                ui.key('ctrl-equal')
+            pixels = b''.join(bytes.fromhex('e9edf2' if font[ord(ch)*16+y//scale] &
+                                            (1 << (x//scale)) else '263b4c')
+                              for y in range(14*scale) for ch in 'ЂҐІЉ' for x in range(8*scale))
+            HW['wait_frame'](guest, 'cp1251-glyphs-' + str(scale), lambda frame:
+                             HW['crop'](frame, 206, 269, 32*scale, 14*scale) == pixels)
+        print('PASS: Tinypad six conversions, KOI8-R tab and clipboard, atomic rejection, CP1251 glyphs')
     assert Fat32(disk.read_bytes()).read('/EDITED.TXT') == ('\n'.join(lines) + '\n').encode('ascii')
     expected = b'alpha,qgammaz\n;' + b'-'*79 + b' '*10 + b'\ntail\n'
     assert Fat32(disk.read_bytes()).read('/WORDS2.TXT') == expected

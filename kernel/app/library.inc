@@ -9,11 +9,18 @@ APP_LIBRARY_STATE = 16
 APP_LIBRARY_GRAPH = 20
 APP_LIBRARY_LOADING = 1
 APP_LIBRARY_READY = 2
-APP_LIBRARY_SLOT_SHIFT = 14
+APP_LIBRARY_SLOT_SHIFT = MM_NATIVE_LIBRARY_SLOT_SHIFT
 
+app_library_open_encoded:
+        mov     rdx, [r12 + CPU_FRAME_RDX]
+        cmp     rdx, FILE_PATH_UTF8
+        ja      app_h_process.invalid
+        jmp     app_library_open.decode
 app_library_open:
+        xor     edx, edx
+.decode:
         mov     rcx, [r12 + CPU_FRAME_RSI]
-        call    fsys_copy_path
+        call    fsys_expand_input
         test    eax, eax
         jnz     app_h_process.signed
         mov     dword [app_library_tx_mask], 0
@@ -41,6 +48,35 @@ app_library_open:
         jnz     app_h_process.signed
         mov     rax, r15
         jmp     app_h_process.out
+
+; The syscall gate serializes skin and module loading. The decoder
+; consumes this private input before any recursive import is attempted.
+; R15 retains the per-slot output until linking finishes. Return its
+; decoded length in EDX without touching the caller's user allocations.
+assert LIBRARY_MAX_BYTES <= SKIN_MAX_BYTES
+app_library_unpack:
+        app_enter
+        mov     r13, r14
+        mov     r14, r15
+        call    app_kpck_header
+        test    eax, eax
+        jnz     .out
+        mov     eax, APP_EINVAL
+        cmp     ebx, LIBRARY_HEADER_BYTES
+        jbe     .out
+        cmp     ebx, LIBRARY_MAX_BYTES
+        ja      .out
+        lea     r14, [app_skin_input]
+        mov     rsi, r15
+        mov     rdi, r14
+        mov     ecx, r13d
+        cld
+        rep     movsb
+        call    app_kpck_decode
+        mov     edx, ebx
+.out:
+        app_leave
+        ret
 
 ; RCX = kernel path. Return a mapped base or a signed error. Only modules
 ; reserved by this open participate in dependency reuse and cycle detection.
@@ -130,6 +166,13 @@ app_library_load:
         call    fs_close
         test    eax, eax
         jnz     .signed
+        cmp     dword [r15], 'KPCK'
+        jne     .header
+        call    app_library_unpack
+        test    eax, eax
+        jnz     .signed
+        mov     r14d, edx
+.header:
         mov     rsi, r15
         cmp     [rsi + 8], r14d
         jne     .invalid
@@ -303,17 +346,8 @@ app_library_resolve:
         mov     ecx, [rdi + 12]
         cmp     rdx, rcx
         jae     app_h_process.invalid
-        call    app_library_export_layout
-        cmp     eax, LIBRARY_HEADER_BYTES
-        jne     .named_format
-        mov     eax, [rdi + LIBRARY_HEADER_BYTES + rdx*4]
-.address:
-        add     rax, rdi
+        call    app_library_find_ordinal
         jmp     app_h_process.out
-.named_format:
-        lea     rsi, [rdi + rax]
-        mov     eax, [rsi + rdx*LIBRARY_V2_EXPORT_BYTES]
-        jmp     .address
 
 app_library_close:
         call    app_library_find

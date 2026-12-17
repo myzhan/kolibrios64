@@ -936,7 +936,8 @@ def check_calib(rep, img):
 
     # the conversion and its explicit zero-divisor guard
     rep.check('calib.current_count_read',
-              d.find(b'\x8B\x96\x90\x03\x00\x00', at, end) >= 0)
+              d.find(b'\x44\x8B\xB6\x90\x03\x00\x00', at, end) >= 0,
+              'save the current count in r14d before using dx for the PIT gate')
     mul = d.find(b'\x48\xF7\xE1', at, end)
     guard = d.find(b'\x48\x85\xC9', at, end)
     div = d.find(b'\x48\xF7\xF1', at, end)

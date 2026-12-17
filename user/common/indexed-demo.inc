@@ -12,7 +12,6 @@ include 'system.inc'
 include 'events.inc'
 
 virtual at 0x100600000
-frame   rd CLIENT_W * CLIENT_H
 indices rb CLIENT_W * CLIENT_H
         align 4
 palette rd 256
@@ -31,23 +30,13 @@ start:
         jnz     .exit
         call    initialize
 .paint:
-        lea     rdi, [frame]
-        lea     rsi, [indices]
-        lea     rdx, [palette]
-        mov     ecx, CLIENT_W * CLIENT_H
-.pixel:
-        movzx   eax, byte [rsi]
-        inc     rsi
-        mov     eax, [rdx + rax * 4]
-        stosd
-        dec     ecx
-        jnz     .pixel
-        lea     rdi, [frame]
-        mov     esi, CLIENT_X
-        mov     edx, CLIENT_Y
-        mov     r10d, CLIENT_W
-        mov     r8d, CLIENT_H
-        mov     eax, SYS_BLIT
+        mov     edi,SYSTEM_PUT_IMAGE
+        lea     rsi,[indices]
+        mov     edx,(CLIENT_W shl 16) or CLIENT_H
+        xor     r10d,r10d
+        lea     r8,[palette]
+        mov     r9d,8
+        mov     eax,SYS_SYSTEM
         syscall
         test    rax, rax
         js      .exit

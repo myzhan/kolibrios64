@@ -26,8 +26,8 @@ k10temp_read:
         app_leave
         ret
 
-; RCX = zero-filled result, RDX = validated node. Keep PCI address/data
-; and the northbridge's indirect selector intact across each transaction.
+; RCX = zero-filled result, RDX = validated node. Serialize the PCI
+; address/data pair and indirect selector access across each transaction.
 k10temp_snapshot:
         app_enter
         pushfq
@@ -92,8 +92,7 @@ k10temp_snapshot:
         ret
 
 ; EAX hardware node. Return R9D F3 config address and R8D access kind.
-; The indirect paths use the node 0 PCI root. Additional Zen roots
-; require a topology map, so do not reuse node 0's SMN for them.
+; Family 15h uses root 0. Zen nodes select their own SMN root in EBP.
 k10temp_probe:
         sub     rsp,40
         shl     eax,11
@@ -101,16 +100,17 @@ k10temp_probe:
         add     r9d,eax
         mov     ecx,r9d
         call    pci_cfg_read
+        cld
+        cmp     eax,0x14631d94          ; Hygon Family 18h
+        je      .zen
         cmp     ax,0x1022
         jne     .missing
+        mov     [rsp+32],eax
         shr     eax,16
         lea     rdi,[k10temp_direct_ids]
         mov     ecx,K10TEMP_DIRECT_COUNT
-        cld
         repne scasw
         je      .direct
-        cmp     r9d,K10TEMP_NODE0
-        jne     .missing
         cmp     ax,0x1573
         je      .f15
         cmp     ax,0x15b3
@@ -119,18 +119,15 @@ k10temp_probe:
         mov     ecx,K10TEMP_ZEN_COUNT
         repne scasw
         jne     .missing
-        mov     ecx,0x80000000
-        call    pci_cfg_read
-        cmp     ax,0x1022
-        jne     .missing
-        shr     eax,16
-        lea     rdi,[k10temp_root_ids]
-        mov     ecx,K10TEMP_ROOT_COUNT
-        repne scasw
-        jne     .missing
+        mov     eax,[rsp+32]
+.zen:
+        call    k10temp_find_root
+        jc      .missing
         mov     r8d,K10TEMP_ZEN
         jmp     .found
 .f15:
+        cmp     r9d,K10TEMP_NODE0
+        jne     .missing
         mov     ecx,0x80000000
         call    pci_cfg_read
         cmp     ax,0x1022
@@ -186,7 +183,7 @@ k10temp_tctl:
         ret
 
 k10temp_smn_read:
-        mov     ecx,0x80000060
+        lea     ecx,[rbp+0x60]
 k10temp_index_read:
         sub     rsp,40
         call    pci_cfg_write
@@ -199,10 +196,11 @@ k10temp_direct_ids:
         dw 0x1203,0x1303,0x1703,0x1603,0x1403,0x141d,0x1533,0x1583
 K10TEMP_DIRECT_COUNT = ($ - k10temp_direct_ids) / 2
 k10temp_zen_ids:
-        dw 0x1463,0x15eb,0x1493,0x144b,0x1443,0x1653
+        dw 0x1463,0x15eb,0x1493,0x144b,0x1443,0x1653,0x166d
 K10TEMP_ZEN_COUNT = ($ - k10temp_zen_ids) / 2
 k10temp_root_ids:
         dw 0x1450,0x15d0,0x1480,0x1630
 K10TEMP_ROOT_COUNT = ($ - k10temp_root_ids) / 2
 
+include 'k10temp-roots.inc'
 include 'k10temp-zen.inc'

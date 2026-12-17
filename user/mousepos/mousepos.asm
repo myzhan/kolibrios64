@@ -7,7 +7,7 @@ org APP_BASE
         dq 0
 
 WINDOW_CLIENT_WIDTH = 192
-WINDOW_CLIENT_HEIGHT = 156
+WINDOW_CLIENT_HEIGHT = 228
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
@@ -18,6 +18,10 @@ frame       rd CLIENT_W * CLIENT_H
 last_screen dd 1
 last_local  dd 1
 last_pid    dq 1
+last_slot   rd 1
+last_rgb    rd 1
+fixed_point rd 1
+pinned      rb 1
 number      rb 24
 end virtual
 
@@ -33,19 +37,59 @@ start:
         jnz     .exit
         mov     dword [last_screen], -1
 .sample:
-        mov     edi, SYSTEM_POINTER_WINDOW
+        mov     edi, SYSTEM_SCREEN_INFO
         mov     eax, SYS_SYSTEM
         syscall
-        cmp     eax, [last_screen]
+        movzx   r14d, ax
+        shr     eax, 16
+        mov     r15d, eax
+        mov     eax, [fixed_point]
+        cmp     byte [pinned], 0
+        jne     .query
+        mov     edi, SYSTEM_SCREEN_POINTER
+        mov     eax, SYS_SYSTEM
+        syscall
+.query:
+        movzx   esi, ax
+        shr     eax, 16
+        mov     edx, eax
+        cmp     esi, r14d
+        jae     .follow
+        cmp     edx, r15d
+        jae     .follow
+        shl     eax, 16
+        or      eax, esi
+        mov     r12d, eax
+        imul    r14d, edx
+        add     r14d, esi
+        mov     edi, SYSTEM_SCREEN_OWNER
+        mov     eax, SYS_SYSTEM
+        syscall
+        mov     r13d, eax
+        mov     rbx, rdx
+        mov     ebp, r8d
+        mov     edi, SYSTEM_SCREEN_PIXEL
+        mov     esi, r14d
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax
+        js      .wait
+        cmp     r12d, [last_screen]
         jne     .paint
-        cmp     r8d, [last_local]
+        cmp     ebp, [last_local]
         jne     .paint
-        cmp     rdx, [last_pid]
+        cmp     rbx, [last_pid]
+        jne     .paint
+        cmp     r13d, [last_slot]
+        jne     .paint
+        cmp     eax, [last_rgb]
         je      .wait
 .paint:
-        mov     [last_screen], eax
-        mov     [last_local], r8d
-        mov     [last_pid], rdx
+        mov     [last_screen], r12d
+        mov     [last_local], ebp
+        mov     [last_pid], rbx
+        mov     [last_slot], r13d
+        mov     [last_rgb], eax
         call    paint
 .wait:
         mov     edi, EVENT_KEY
@@ -56,8 +100,40 @@ start:
         jz      .sample
         mov     eax, SYS_READ_KEY
         syscall
+        movzx   edx, dl              ; ignore E0, keep the break flag
         cmp     edx, 1
+        je      .exit
+        cmp     edx, 0x39
+        je      .follow
+        ; Inspect neighbouring pixels without moving the desktop cursor.
+        mov     eax, [last_screen]
+        cmp     edx, 0x4b
+        je      .left
+        cmp     edx, 0x4d
+        je      .right
+        cmp     edx, 0x48
+        je      .up
+        cmp     edx, 0x50
         jne     .sample
+        add     eax, 1 shl 16
+        jmp     .pin
+.up:
+        sub     eax, 1 shl 16
+        jmp     .pin
+.left:
+        dec     ax
+        jmp     .pin
+.right:
+        inc     ax
+.pin:
+        mov     [fixed_point], eax
+        mov     byte [pinned], 1
+        jmp     .repaint
+.follow:
+        mov     byte [pinned], 0
+.repaint:
+        mov     dword [last_rgb], -1
+        jmp     .sample
 .exit:
         xor     edi, edi
         mov     eax, SYS_EXIT
@@ -88,6 +164,33 @@ paint:
         movzx   eax, word [last_local + 2]
         mov     r12d, 127
         call    draw_number
+        canvas_text 13, 151, COLOR_TEXT, slot_label
+        mov     eax, [last_slot]
+        mov     r12d, 151
+        call    draw_number
+        canvas_box 13, 175, 16, 16, [last_rgb]
+        lea     rdi, [number]
+        mov     al, '#'
+        stosb
+        mov     edx, [last_rgb]
+        shl     edx, 8
+        lea     rsi, [hex_digits]
+        mov     ecx, 6
+.digit:
+        rol     edx, 4
+        mov     eax, edx
+        and     eax, 15
+        mov     al, [rsi+rax]
+        stosb
+        loop    .digit
+        mov     byte [rdi], 0
+        canvas_text 37, 175, COLOR_TITLE, number
+        cmp     byte [pinned], 0
+        jne     .fixed
+        canvas_text 13, 201, COLOR_MUTED, arrows
+        jmp     present_canvas
+.fixed:
+        canvas_text 13, 201, COLOR_MUTED, follow
         jmp     present_canvas
 
 draw_number:
@@ -97,6 +200,10 @@ draw_number:
         canvas_text 120, r12d, COLOR_TITLE, number
         ret
 
+slot_label db 'Window slot:', 0
+arrows     db 'Arrows: inspect pixel', 0
+follow     db 'Space: follow mouse', 0
+hex_digits db '0123456789ABCDEF'
 screen_x   db 'Screen X:', 0
 screen_y   db 'Screen Y:', 0
 window_pid db 'Window PID:', 0

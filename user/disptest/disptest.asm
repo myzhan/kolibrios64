@@ -12,18 +12,16 @@ include '../common/screen.inc'
 
 SYS_EXIT = 0
 SYS_READ_KEY = 2
-WIDTH = 1024
-HEIGHT = 768
-STRIDE = WIDTH * 4
-BATCH_ROWS = 64
+BATCH_PIXELS = 65536
 WHITE = 0xffffff
 INFO_W = 272
 INFO_H = 50
-INFO_X = (WIDTH - INFO_W) / 2
-INFO_Y = (HEIGHT - INFO_H) / 2
 
 virtual at 0x100600000
-pixels      rd WIDTH * BATCH_ROWS
+pixels      rd BATCH_PIXELS
+batch_rows  rd 1
+info_x      rd 1
+info_y      rd 1
 pattern     rd 1
 show_info   dd ?
 show_cursor dd ?
@@ -31,15 +29,32 @@ end virtual
 
 start:
         cld
-        mov     edi, SYSTEM_SCREEN_INFO
-        mov     eax, SYS_SYSTEM
-        syscall
-        cmp     eax, WIDTH or (HEIGHT shl 16)
+        mov     esi, FULLSCREEN_ACQUIRE_NATIVE
+        call    fullscreen
+        test    eax, eax
+        jz      .geometry
+        cmp     eax, -2
         jne     .failed
         mov     esi, FULLSCREEN_ACQUIRE
         call    fullscreen
         test    eax, eax
         jnz     .failed
+        mov     edx, 1024 or (768 shl 16)
+.geometry:
+        ; EBP and R15D hold the active width and height in every callback.
+        movzx   ebp, dx
+        shr     edx, 16
+        mov     r15d, edx
+        lea     eax, [rbp - INFO_W]
+        shr     eax, 1
+        mov     [info_x], eax
+        lea     eax, [r15 - INFO_H]
+        shr     eax, 1
+        mov     [info_y], eax
+        mov     eax, BATCH_PIXELS
+        xor     edx, edx
+        div     ebp
+        mov     [batch_rows], eax
         mov     dword [show_info], 1
         mov     dword [show_cursor], 1
 .redraw:
@@ -118,7 +133,7 @@ paint_pattern:
 .row:
         mov     rdi, r14
         xor     eax, eax
-        mov     ecx, WIDTH
+        mov     ecx, ebp
         rep     stosd
         mov     rdi, r14
         call    qword [rbx]
@@ -134,20 +149,25 @@ paint_pattern:
         lea     rcx, [finished]
         call    draw_text_row
 .advance:
-        add     r14, STRIDE
+        lea     r14, [r14 + rbp * 4]
         inc     r13d
-        lea     eax, [r12 + BATCH_ROWS]
+        cmp     r13d, r15d
+        jae     .upload
+        mov     eax, [batch_rows]
+        add     eax, r12d
         cmp     r13d, eax
         jb      .row
+.upload:
         lea     rdx, [pixels]
         mov     r10d, r12d
-        mov     r8d, BATCH_ROWS
+        mov     r8d, r13d
+        sub     r8d, r12d
         mov     esi, FULLSCREEN_UPLOAD
         call    fullscreen
         test    eax, eax
         jnz     .out
         mov     r12d, r13d
-        cmp     r12d, HEIGHT
+        cmp     r12d, r15d
         jb      .batch
         mov     edx, [show_cursor]
         mov     esi, FULLSCREEN_PRESENT
@@ -156,10 +176,12 @@ paint_pattern:
         ret
 
 draw_info_row:
-        lea     esi, [r13 - INFO_Y]
+        mov     esi, r13d
+        sub     esi, [info_y]
         cmp     esi, INFO_H
         jae     .out
-        lea     rdi, [r14 + INFO_X * 4]
+        mov     edi, [info_x]
+        lea     rdi, [r14 + rdi * 4]
         xor     eax, eax
         cmp     esi, 0
         je      .border
@@ -170,7 +192,8 @@ draw_info_row:
         add     rdi, 4
         mov     ecx, INFO_W - 2
         rep     stosd
-        mov     edi, INFO_X + 8
+        mov     edi, [info_x]
+        add     edi, 8
         sub     esi, 3
         cmp     esi, 16
         jb      .title
@@ -225,51 +248,61 @@ draw_text_row:
 placement:
         test    r13d, r13d
         jz      white_row
-        cmp     r13d, HEIGHT - 1
+        lea     eax, [r15 - 1]
+        cmp     r13d, eax
         je      white_row
-        cmp     r13d, (HEIGHT - 1) / 2
+        shr     eax, 1
+        cmp     r13d, eax
         je      white_row
         mov     dword [rdi], WHITE
-        mov     dword [rdi + (WIDTH - 1) * 4], WHITE
-        mov     dword [rdi + ((WIDTH - 1) / 2) * 4], WHITE
+        mov     dword [rdi + rbp * 4 - 4], WHITE
+        lea     eax, [rbp - 1]
+        shr     eax, 1
+        mov     dword [rdi + rax * 4], WHITE
         ret
 
 grid:
         test    r13d, 63
         jz      white_row
-        cmp     r13d, HEIGHT - 1
+        lea     eax, [r15 - 1]
+        cmp     r13d, eax
         je      white_row
-        mov     dword [rdi + (WIDTH - 1) * 4], WHITE
+        mov     dword [rdi + rbp * 4 - 4], WHITE
         xor     eax, eax
         mov     ecx, 64
         jmp     vertical_lines
 
 horizontal:
         mov     eax, r13d
-        sub     eax, HEIGHT / 16
+        mov     ecx, r15d
+        shr     ecx, 4
+        sub     eax, ecx
         jb      empty_row
         xor     edx, edx
-        mov     ecx, HEIGHT / 8
+        mov     ecx, r15d
+        shr     ecx, 3
         div     ecx
         test    edx, edx
         jz      white_row
         ret
 
 vertical:
-        mov     eax, (WIDTH - 1) / 16
-        mov     ecx, (WIDTH - 1) / 8
+        lea     eax, [rbp - 1]
+        shr     eax, 4
+        lea     ecx, [rbp - 1]
+        shr     ecx, 3
 vertical_lines:
         mov     dword [rdi + rax * 4], WHITE
         add     eax, ecx
-        cmp     eax, WIDTH
+        cmp     eax, ebp
         jb      vertical_lines
 empty_row:
         ret
 
 distortion:
         xor     eax, eax
-        mov     edx, WIDTH - 1
-        mov     r8d, HEIGHT - 1
+        lea     edx, [rbp - 1]
+        lea     r8d, [r15 - 1]
         mov     ecx, 3
 .box:
         cmp     r13d, eax
@@ -306,7 +339,7 @@ horizontal_resolution:
 .group:
         mov     ecx, 5
 .line:
-        cmp     eax, WIDTH
+        cmp     eax, ebp
         jae     empty_row
         mov     dword [rdi + rax * 4], WHITE
         add     eax, 3
@@ -336,22 +369,32 @@ moire:
         jmp     vertical_lines
 
 reverse:
-        cmp     r13d, HEIGHT / 2
+        mov     eax, r15d
+        shr     eax, 1
+        cmp     r13d, eax
         jae     empty_row
         mov     eax, WHITE
-        mov     ecx, WIDTH
+        mov     ecx, ebp
         rep     stosd
-        sub     rdi, STRIDE
         mov     eax, 63
 .group:
-        mov     dword [rdi + rax * 4], 0
-        mov     dword [rdi + (rax + 1) * 4], 0
-        mov     dword [rdi + (rax + 2) * 4], 0
-        mov     dword [rdi + (rax + 64) * 4], 0
-        add     eax, 128
-        cmp     eax, WIDTH - 64
-        jb      .group
-        ret
+        cmp     eax, ebp
+        jae     empty_row
+        mov     dword [r14 + rax * 4], 0
+        inc     eax
+        cmp     eax, ebp
+        jae     empty_row
+        mov     dword [r14 + rax * 4], 0
+        inc     eax
+        cmp     eax, ebp
+        jae     empty_row
+        mov     dword [r14 + rax * 4], 0
+        add     eax, 62
+        cmp     eax, ebp
+        jae     empty_row
+        mov     dword [r14 + rax * 4], 0
+        add     eax, 64
+        jmp     .group
 
 interlace:
         test    r13d, r13d
@@ -360,110 +403,147 @@ interlace:
         jnz     empty_row
 white_row:
         mov     eax, WHITE
-        mov     ecx, WIDTH
+        mov     ecx, ebp
         rep     stosd
         ret
 
 regulation:
         lea     eax, [r13 - 19]
-        cmp     eax, (HEIGHT - 1) / 2 - 20
+        lea     ecx, [r15 - 1]
+        shr     ecx, 1
+        sub     ecx, 20
+        cmp     eax, ecx
         jae     empty_row
         add     rdi, 25 * 4
-        mov     ecx, WIDTH - 52
+        lea     ecx, [rbp - 52]
         mov     eax, WHITE
         rep     stosd
         ret
 
 primaries:
         lea     eax, [r13 - 40]
-        cmp     eax, HEIGHT - 80
+        lea     ecx, [r15 - 80]
+        cmp     eax, ecx
         jae     empty_row
-        add     rdi, (WIDTH / 16) * 4
+        mov     ecx, ebp
+        shr     ecx, 4
+        lea     rdi, [rdi + rcx * 4]
         mov     eax, 0xff0000
         mov     edx, 3
 .bar:
-        mov     ecx, WIDTH / 4
+        mov     ecx, ebp
+        shr     ecx, 2
         rep     stosd
-        add     rdi, (WIDTH / 16) * 4
+        mov     ecx, ebp
+        shr     ecx, 4
+        lea     rdi, [rdi + rcx * 4]
         shr     eax, 8
         dec     edx
         jnz     .bar
         ret
 
 gradient:
-        lea     eax, [r13 - 3 * HEIGHT / 16]
-        cmp     eax, 7 * 3 * HEIGHT / 32
-        jae     empty_row
+        mov     eax, r15d
+        shr     eax, 4
+        lea     eax, [rax + rax * 2]
+        mov     ecx, r13d
+        sub     ecx, eax
+        jb      empty_row
+        mov     eax, ecx
         xor     edx, edx
-        mov     ecx, 3 * HEIGHT / 32
+        lea     ecx, [r15 + r15 * 2 - 3]
+        shr     ecx, 5
         div     ecx
-        cmp     edx, 3 * HEIGHT / 32 * 3 / 4
+        cmp     eax, 7
+        jae     empty_row
+        shr     ecx, 2
+        lea     ecx, [rcx + rcx * 2]
+        cmp     edx, ecx
         jae     empty_row
         lea     r8, [gradient_colors]
         mov     r8d, [r8 + rax * 4]
         xor     ecx, ecx
 .pixel:
         mov     eax, ecx
-        shr     eax, 2
+        shl     eax, 8
+        xor     edx, edx
+        div     ebp
         imul    eax, 0x010101
         and     eax, r8d
         stosd
         inc     ecx
-        cmp     ecx, WIDTH
+        cmp     ecx, ebp
         jb      .pixel
         ret
 
 alignment:
         mov     eax, r13d
         xor     edx, edx
-        mov     ecx, HEIGHT / 8
+        mov     ecx, r15d
+        shr     ecx, 3
         div     ecx
         test    edx, edx
         jz      .horizontal
-        cmp     r13d, HEIGHT - 1
+        lea     eax, [r15 - 1]
+        cmp     r13d, eax
         je      .horizontal
         mov     eax, 0xff0000
-        cmp     edx, HEIGHT / 32
+        mov     ecx, r15d
+        shr     ecx, 5
+        cmp     edx, ecx
         jb      .vertical
-        cmp     edx, HEIGHT * 3 / 32
+        lea     ecx, [r15 + r15 * 2]
+        shr     ecx, 5
+        cmp     edx, ecx
         ja      .vertical
         mov     eax, 0x00ff00
 .vertical:
+        mov     edx, ebp
+        shr     edx, 3
         mov     ecx, 8
 .red:
         mov     [rdi], eax
-        add     rdi, WIDTH / 8 * 4
+        lea     rdi, [rdi + rdx * 4]
         loop    .red
-        mov     [rdi - 4], eax
+        mov     [r14 + rbp * 4 - 4], eax
         ret
 .horizontal:
         mov     r8, rdi
         mov     eax, 0xff0000
-        mov     ecx, WIDTH
+        mov     ecx, ebp
         rep     stosd
         mov     eax, 0x00ff00
         mov     edx, 8
-        lea     rdi, [r8 + WIDTH / 32 * 4]
+        mov     ecx, ebp
+        shr     ecx, 5
+        lea     rdi, [r8 + rcx * 4]
+        mov     r9d, ebp
+        shr     r9d, 4
 .reference:
-        mov     ecx, WIDTH / 16 + 1
+        lea     ecx, [r9 + 1]
         rep     stosd
-        add     rdi, (WIDTH / 16 - 1) * 4
+        lea     rdi, [rdi + r9 * 4 - 4]
         dec     edx
         jnz     .reference
         ret
 
 synchronization:
         lea     eax, [r13 - 64]
-        cmp     eax, HEIGHT - 129
+        lea     ecx, [r15 - 129]
+        cmp     eax, ecx
         jae     empty_row
-        add     rdi, WIDTH / 32 * 4
-        mov     ecx, WIDTH * 10 / 32
+        mov     ecx, ebp
+        shr     ecx, 5
+        lea     rdi, [rdi + rcx * 4]
+        imul    edx, ebp, 10
+        shr     edx, 5
+        mov     ecx, edx
         mov     eax, 0x00ffff
         rep     stosd
-        mov     ecx, WIDTH * 10 / 32
+        mov     ecx, edx
         mov     eax, 0xff0000
         rep     stosd
-        mov     ecx, WIDTH * 10 / 32
+        mov     ecx, edx
         mov     eax, 0x00ffff
         rep     stosd
         ret
@@ -513,7 +593,3 @@ pointer_hint db 'I: Details   C: Cursor   Esc', 0
 
 VIDEO_FONT_BYTES = 1520
 include '../../kernel/video/font.inc'
-
-if HEIGHT mod BATCH_ROWS
-        err 'display test batches must contain complete rows'
-end if

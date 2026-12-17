@@ -1,8 +1,76 @@
+include 'put-image.inc'
+include 'blitter.inc'
+include 'draw-primitives.inc'
+include 'draw-text.inc'
+include 'background-read.inc'
+
+; Original kernel/trunk/const.inc kernel_version. Build metadata is
+; optional. Never advertise the release or ABI of the i386 distribution.
+align 8
+app_kernel_version:
+if defined K64_RELEASE
+        dd K64_RELEASE
+else
+        dd 0
+end if
+if defined K64_BUILD_TAG
+        db K64_BUILD_TAG
+else
+        db 0
+end if
+        db 0                     ; minor
+        dw 1                     ; K64APP01 v1.0
+if defined K64_BUILD_COMMIT
+        dd K64_BUILD_COMMIT
+else
+        dd 0
+end if
+        dw 0                     ; reserved
+if defined K64_BUILD_OFFSET
+        dw K64_BUILD_OFFSET
+else
+        dw 0
+end if
+assert $ - app_kernel_version = KERNEL_VERSION_SIZE
+
 ; Syscall 13: RDI operation, RSI/RDX arguments.
 app_h_system:
         app_enter
         mov     r12, rcx
         mov     rax, [rcx + CPU_FRAME_RDI]
+        cmp     rax,SYSTEM_DRAW_TEXT
+        je      app_draw_text
+        cmp     rax,SYSTEM_DRAW_NUMBER
+        je      app_draw_text
+        lea     rdx,[rax-SYSTEM_PUT_PIXEL]
+        cmp     rdx,SYSTEM_DRAW_LINE-SYSTEM_PUT_PIXEL
+        jbe     app_draw_primitive
+        cmp     rax,SYSTEM_BLIT_BITMAP
+        je      app_blitter
+        cmp     rax,SYSTEM_PUT_IMAGE
+        je      app_put_image
+        cmp     rax,SYSTEM_NET_RECONFIGURE
+        jne     .not_reconfigure
+        call    net_reconfigure
+        jmp     .signed
+.not_reconfigure:
+        cmp     rax,SYSTEM_DESKTOP_ICONS
+        jne     .not_icons
+        call    desktop_icons_request
+        jmp     .out
+.not_icons:
+        cmp     rax,SYSTEM_TOUCHPAD_RELOAD
+        jne     .not_touchpad
+        call    desktop_touchpad_reload
+        jmp     .out
+.not_touchpad:
+        cmp     rax,SYSTEM_INPUT_SESSION
+        jne     .not_session
+        call    app_input_session
+        jmp     .out
+.not_session:
+        cmp     rax,SYSTEM_READ_KEY_TEXT
+        je      app_h_read_key.text
         lea     rdx, [rax - SYSTEM_NET_DHCP_START]
         cmp     rdx, SYSTEM_NET_DHCP_STATUS - SYSTEM_NET_DHCP_START
         jbe     .dhcp
@@ -17,6 +85,8 @@ app_h_system:
         je      .network_unavailable
         cmp     rax, SYSTEM_NET_UDP_OPEN
         je      .network_unavailable
+        cmp     rax, SYSTEM_NET_DGRAM_OPEN
+        je      .network_unavailable
         cmp     rax, SYSTEM_NET_TCP_CONNECT
         je      .network_unavailable
         cmp     rax, SYSTEM_NET_STREAM_OPEN
@@ -24,6 +94,13 @@ app_h_system:
         cmp     rax, SYSTEM_NET_TCP_LISTEN
         je      .network_unavailable
 .dispatch:
+        cmp     rax,SYSTEM_NET_STREAM_PEEK
+        je      .tcp
+        cmp     rax,SYSTEM_NET_DGRAM_PEEK
+        je      .udp
+        lea     rdx,[rax-SYSTEM_NET_DGRAM_OPEN]
+        cmp     rdx,SYSTEM_NET_DGRAM_CLOSE-SYSTEM_NET_DGRAM_OPEN
+        jbe     .udp
         lea     rdx, [rax - SYSTEM_NET_TCP_LISTEN]
         cmp     rdx, SYSTEM_NET_TCP_ACCEPT - SYSTEM_NET_TCP_LISTEN
         jbe     .tcp_listen
@@ -35,15 +112,47 @@ app_h_system:
         lea     rdx, [rax - SYSTEM_NET_TCP_CONNECT]
         cmp     rdx, SYSTEM_NET_TCP_CLOSE - SYSTEM_NET_TCP_CONNECT
         jbe     .tcp
+        cmp     rax,SYSTEM_POINTER_EXT
+        jne     .wheel
+        mov     rcx,[app_window_running]
+        mov     edx,[rcx+window_ext_head]
+        xor     eax,eax
+        cmp     edx,[rcx+window_ext_tail]
+        je      .out
+        inc     dword [rcx+window_ext_head]
+        and     edx,WINDOW_EXT_BUTTON_CAP-1
+        shl     edx,4
+        lea     rcx,[rcx+window_ext_queue+rdx]
+        mov     edx,[rcx]
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     rdx,[rcx+8]
+        mov     [r12+CPU_FRAME_R8],rdx
+        mov     eax,[rcx+4]
+        jmp     .out
+.wheel:
+        cmp     rax,SYSTEM_POINTER_WHEEL
+        jne     .client_wheel
+        ; gui/mouse.inc .msz, now shared by all threads of this window.
+        xor     eax,eax
+        mov     rcx,[app_window_running]
+        cmp     rcx,[app_window_front]
+        jne     .out
+        cmp     qword [desktop_menu_flag],0
+        jne     .out
+        cmp     qword [app_task_menu_tid],0
+        jne     .out
+        xchg    eax,dword [input_mouse_scroll_v]
+        jmp     .out
+.client_wheel:
         cmp     rax,SYSTEM_POINTER_SCROLL
         je      .vertical_scroll
         cmp     rax,SYSTEM_POINTER_HSCROLL
         jne     .config
-        mov     rcx,[app_task_running]
+        mov     rcx,[app_window_running]
         add     rcx,window_hscroll
         jmp     .scroll
 .vertical_scroll:
-        mov     rcx,[app_task_running]
+        mov     rcx,[app_window_running]
         add     rcx,window_scroll
 .scroll:
         xor     eax,eax
@@ -82,6 +191,13 @@ app_h_system:
         call    desktop_notice_close
         jmp     .out
 .aux_dir:
+        cmp     rax,SYSTEM_BIND_DIRECTORY
+        jne     .aux_legacy
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        call    fsys_bind_directory
+        jmp     .signed
+.aux_legacy:
         cmp     rax,SYSTEM_FIND_AUX_DIR
         je      .find_aux_dir
         cmp     rax,SYSTEM_SET_AUX_DIR
@@ -102,6 +218,8 @@ app_h_system:
         call    input_pointer_config
         jmp     .signed
 .not_pointer_config:
+        cmp     rax, SYSTEM_CPU_DTS_INDEX
+        je      .cpu_dts_index
         cmp     rax, SYSTEM_CPU_DTS
         je      .cpu_dts
         cmp     rax, SYSTEM_CPU_TCTL
@@ -120,8 +238,12 @@ app_h_system:
         je      .process_runtime
         cmp     rax,SYSTEM_VOLUME_SPACE
         je      .volume_space
+        cmp     rax,SYSTEM_VOLUME_LABEL
+        je      .volume_label
         cmp     rax,SYSTEM_HOT_ANGLES
         je      .hot_angles
+        cmp     rax,SYSTEM_GRAPHICS_INFO
+        je      .graphics_info
         cmp     rax,SYSTEM_DISPLAY_MODE
         je      .display_mode
         cmp     rax,SYSTEM_DOCK
@@ -134,14 +256,41 @@ app_h_system:
         je      .keyboard_map
         cmp     rax,SYSTEM_NUMPAD_POINTER
         je      .numpad_pointer
+        cmp     rax,SYSTEM_MAD_MOUSE
+        je      .mad_mouse
         cmp     rax,SYSTEM_THREAD_INFO
         je      .thread_info
+        lea     rdx,[rax-SYSTEM_DRIVER_LOAD]
+        cmp     rdx,SYSTEM_DRIVER_INFO-SYSTEM_DRIVER_LOAD
+        jbe     .service
+        cmp     rax,SYSTEM_TASK_SWITCHES
+        je      .switches
+        cmp     rax,SYSTEM_RAM_INFO
+        je      .ram_info
         cmp     rax,SYSTEM_MEMORY
         je      .memory
+        cmp     rax,SYSTEM_UPTIME
+        je      .uptime
+        cmp     rax,SYSTEM_IDLE_CYCLES
+        je      .idle_cycles
+        cmp     rax,SYSTEM_RUNTIME_CLOCK
+        je      .runtime_clock
+        cmp     rax,SYSTEM_TSC_FREQUENCY
+        je      .tsc_frequency
+        cmp     rax,SYSTEM_BOARD_SENSORS
+        je      .board_sensors
+        cmp     rax,SYSTEM_SETUP
+        je      .setup
+        cmp     rax,SYSTEM_KERNEL_VERSION
+        je      .kernel_version
         cmp     rax,SYSTEM_NATIVE_ABI
         je      .native_abi
+        cmp     rax,SYSTEM_SOCKET_SNAPSHOT
+        je      .record_snapshot
+        cmp     rax,SYSTEM_ACPI_SNAPSHOT
+        je      .record_snapshot
         cmp     rax,SYSTEM_DRIVER_SNAPSHOT
-        je      .drivers
+        je      .record_snapshot
         cmp     rax, SYSTEM_TERMINATE
         je      .terminate
         cmp     rax, SYSTEM_TIME
@@ -150,8 +299,20 @@ app_h_system:
         je      .serial
         cmp     rax, SYSTEM_RTC_SET
         je      .rtc_set
+        cmp     rax,SYSTEM_BUS_DISCONNECT
+        je      .bus_disconnect
+        cmp     rax, SYSTEM_PCI_EXT_CAPS
+        je      .pci_ext
+        cmp     rax, SYSTEM_PCI_DETAILS
+        je      .pci
+        cmp     rax, SYSTEM_PCI_RESOURCES
+        je      .pci
         cmp     rax, SYSTEM_PCI_NEXT
         je      .pci
+        cmp     rax, SYSTEM_PCI_READ
+        je      .pci_config
+        cmp     rax, SYSTEM_PCI_WRITE
+        je      .pci_config
         cmp     rax, SYSTEM_FULLSCREEN
         je      .fullscreen
         cmp     rax, SYSTEM_RAMDISK_READ
@@ -160,12 +321,20 @@ app_h_system:
         je      .disk
         cmp     rax, SYSTEM_OPTICAL_TRAY
         je      .tray
+        cmp     rax,SYSTEM_BATTERY
+        je      .battery
         cmp     rax, SYSTEM_ATA_DIAG
         je      .ata_diag
         cmp     rax, SYSTEM_READDIR_UTF8
         je      .readdir
         cmp     rax, SYSTEM_READDIR_UTF8_LONG
         je      .readdir
+        cmp     rax, SYSTEM_CURSOR_LOAD
+        je      .cursor_handle
+        cmp     rax, SYSTEM_CURSOR_SELECT
+        je      .cursor_handle
+        cmp     rax, SYSTEM_CURSOR_DELETE
+        je      .cursor_handle
         cmp     rax, SYSTEM_WINDOW_CURSOR
         je      .window_cursor
         cmp     rax, SYSTEM_WINDOW_PLACE
@@ -173,6 +342,18 @@ app_h_system:
         cmp     rax, SYSTEM_POINTER_WINDOW
         je      .screen
         cmp     rax, SYSTEM_SCREEN_PICK
+        je      .screen
+        cmp     rax, SYSTEM_SCREEN_OWNER
+        je      .screen
+        cmp     rax, SYSTEM_SCREEN_PIXEL
+        je      .screen
+        cmp     rax, SYSTEM_CENTER_POINTER
+        je      .screen
+        cmp     rax, SYSTEM_SET_WORKAREA
+        je      .screen
+        cmp     rax, SYSTEM_SCREEN_WORKAREA
+        je      .screen
+        cmp     rax, SYSTEM_SCREEN_READ_CLEAN
         je      .screen
         cmp     rax, SYSTEM_BACKGROUND
         je      .background
@@ -192,11 +373,51 @@ app_h_system:
         je      .speaker_control
         cmp     rax, SYSTEM_SPEAKER_NOTE
         je      .note
+        cmp     rax, SYSTEM_MPU401
+        je      .mpu401
+        cmp     rax, SYSTEM_BACKGROUND_DAMAGE
+        je      .background_damage
+        cmp     rax, SYSTEM_BACKGROUND_REDRAW
+        je      .background_redraw
+        cmp     rax, SYSTEM_BACKGROUND_SET_PIXEL
+        je      .background_read
+        cmp     rax, SYSTEM_BACKGROUND_WRITE
+        je      .background_read
+        cmp     rax, SYSTEM_BACKGROUND_MODE
+        je      .background_read
+        cmp     rax, SYSTEM_BACKGROUND_PIXEL
+        je      .background_read
+        cmp     rax, SYSTEM_BACKGROUND_RECT
+        je      .background_read
+        cmp     rax, SYSTEM_BACKGROUND_ROW
+        je      .background_row
+        cmp     rax, SYSTEM_RELOAD_SAVER
+        je      .reload_saver
+        cmp     rax, SYSTEM_GET_BUTTON_STYLE
+        je      .button_get
+        cmp     rax, SYSTEM_SET_BUTTON_STYLE
+        je      .button_set
+        cmp     rax, SYSTEM_SKIN_MARGINS
+        je      .skin_margins
+        cmp     rax, SYSTEM_SET_SKIN_PATH
+        je      .skin_path
+        cmp     rax, SYSTEM_SET_SKIN
+        je      .skin
+        cmp     rax, SYSTEM_GET_COLORS
+        je      .colors
+        cmp     rax, SYSTEM_SET_COLORS
+        je      .colors
+        cmp     rax, SYSTEM_REFRESH_SCREEN
+        je      .refresh_screen
+        cmp     rax, SYSTEM_NET_TRACE
+        je      .network
         cmp     rax, SYSTEM_INPUT_ACTIVITY
         jne     .not_activity
         mov     rdx, [input_kbd_mods]
         and     edx,not INPUT_MOD_CTRL
-        test    dword [desktop_hotkey_mods],12
+        mov     eax,[desktop_hotkey_mods]
+        mov     [r12 + CPU_FRAME_R8],rax
+        test    eax,12
         jz      .activity_ready
         or      edx,INPUT_MOD_CTRL
 .activity_ready:
@@ -204,6 +425,10 @@ app_h_system:
         mov     rax, [input_activity_sequence]
         jmp     .out
 .not_activity:
+        cmp     rax, SYSTEM_POINTER_BUTTONS
+        je      .pointer_buttons
+        cmp     rax, SYSTEM_POINTER_CLIENT
+        je      .screen
         cmp     rax, SYSTEM_WINDOW_GEOMETRY
         je      .screen
         cmp     rax, SYSTEM_WINDOW_TITLE
@@ -211,6 +436,10 @@ app_h_system:
         cmp     rax, SYSTEM_WINDOW_VISIBLE
         je      .screen
         cmp     rax, SYSTEM_WINDOW_CONTROL
+        je      .screen
+        cmp     rax, SYSTEM_WINDOW_COMPOSITE
+        je      .screen
+        cmp     rax, SYSTEM_DIGITIZER_SAMPLE
         je      .screen
         cmp     rax, SYSTEM_WINDOW_SHAPE
         je      .window_shape
@@ -220,6 +449,12 @@ app_h_system:
         je      .tmpdisk
         cmp     rax, SYSTEM_VIRTDISK
         je      .virtdisk
+        cmp     rax,SYSTEM_CLIP_POP_AT
+        je      .clipboard
+        cmp     rax,SYSTEM_CLIP_PUSH_TEXT
+        je      .clipboard
+        cmp     rax,SYSTEM_CLIP_SNAPSHOT
+        je      .clipboard
         cmp     rax,SYSTEM_CLIP_SLICE
         je      .clipboard
         cmp     rax,SYSTEM_HEAP_RESIZE
@@ -228,6 +463,8 @@ app_h_system:
         je      .workspace
         cmp     rax, SYSTEM_HOTKEYS
         je      .hotkeys
+        cmp     rax, SYSTEM_DEBUG_BYTE
+        je      .debuglog
         cmp     rax, SYSTEM_DEBUG_READ
         je      .debuglog
         cmp     rax, SYSTEM_DEBUG_WRITE
@@ -256,9 +493,14 @@ app_h_system:
         mov     rax, [r12 + CPU_FRAME_RSI]
         cmp     rax, 1
         ja      .invalid
-        mov     rdx, [app_task_running]
+        mov     rdx, [app_window_running]
         cmp     qword [rdx + task_console_owner], 0
         jne     .invalid
+        test    eax,eax
+        jnz     .set_close_events
+        cmp     byte [rdx+task_status],APP_TASK_WINDOW
+        je      .invalid
+.set_close_events:
         mov     [rdx + window_close_events], al
         test    eax, eax
         jnz     .close_events_ok
@@ -272,16 +514,13 @@ app_h_system:
         jmp     .out
 .power:
         mov     rbp, [app_task_running]
-        mov     rax, rbp
-        mov     rcx, [rbp + task_console_owner]
-        test    rcx, rcx
+        mov     rax, [app_window_running]
+        cmp     qword [rbp + task_console_owner], 0
         jz      .power_focus
-        call    app_task_lookup
+        mov     rcx, rbp
+        call    app_console_endpoint
         test    rax, rax
         jz      .denied
-        mov     rcx, [rbp + task_pid]
-        cmp     [rax + task_console_child], rcx
-        jne     .denied
 .power_focus:
         cmp     rax, [app_window_front]
         jne     .denied
@@ -294,6 +533,8 @@ app_h_system:
 .power_writer:
         cmp     byte [rax + task_status], APP_TASK_LIVE
         jne     .power_next
+        cmp     byte [rax+task_tree_live],0
+        jne     .power_busy
         cmp     byte [rax + task_fs_stream + FS_STREAM_PATH], 0
         jne     .power_busy
 .power_next:
@@ -305,12 +546,39 @@ app_h_system:
 .power_busy:
         mov     rax, FS_EBUSY
         jmp     .out
+.kernel_version:
+        cmp     qword [r12+CPU_FRAME_RDX],KERNEL_VERSION_SIZE
+        jb      .invalid
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     edx,KERNEL_VERSION_SIZE
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        lea     rdx,[app_kernel_version]
+        mov     r8d,KERNEL_VERSION_SIZE
+        call    fsys_copy_to_user
+        test    eax,eax
+        jnz     .signed
+        mov     rdx,APP_EXEC_MAGIC
+        mov     [r12+CPU_FRAME_RDX],rdx
+        jmp     .out
 .native_abi:
         mov     rax, APP_EXEC_MAGIC
         jmp     .out
-.drivers:
+.service:
+        call    service_syscall
+        jmp     .out
+.record_snapshot:
         mov     rcx,r12
-        call    app_h_drivers
+        call    app_h_snapshot
+        jmp     .out
+.cpu_dts_index:
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        call    coretemp_index
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     [r12+CPU_FRAME_R8],r8
         jmp     .out
 .cpu_dts:
         call    coretemp_read
@@ -346,10 +614,330 @@ app_h_system:
 .amd_thermal_done:
         add     rsp,AMD_THERMAL_SIZE
         jmp     .signed
+.setup:
+        cmp     qword [r12+CPU_FRAME_RSI],SETUP_GET
+        je      .get_setup
+        cmp     qword [r12+CPU_FRAME_RSI],SETUP_RELOAD
+        jne     .apply_setup
+        call    desktop_setup_restore
+        mov     byte [app_window_dirty],1
+        jmp     .get_setup
+.apply_setup:
+        cmp     qword [r12+CPU_FRAME_RSI],SETUP_APPLY
+        jne     .invalid
+        mov     r8,[r12+CPU_FRAME_R10]
+        lea     rax,[r8-1]
+        cmp     rax,SETUP_ALL-1
+        ja      .invalid
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        mov     rax,rdx
+        shr     rax,32
+        test    rax,not 0x0101
+        jnz     .invalid
+        cmp     dl,SETUP_LANGUAGE_COUNT
+        jae     .invalid
+        cmp     dh,1
+        ja      .invalid
+        mov     r9d,edx
+        shr     r9d,16
+        test    r8d,SETUP_FONT_HEIGHT
+        jz      .validate_smooth
+        cmp     r9b,SETUP_FONT_MIN
+        jb      .invalid
+        cmp     r9b,SETUP_FONT_MAX
+        ja      .invalid
+.validate_smooth:
+        mov     ecx,r9d
+        shr     ecx,8
+        cmp     ecx,2
+        ja      .invalid
+        test    r8d,SETUP_LANGUAGE
+        jz      .set_height
+        mov     [desktop_language],dl
+.set_height:
+        test    r8d,SETUP_FONT_HEIGHT
+        jz      .set_smooth
+        mov     [desktop_font_height],r9b
+.set_smooth:
+        test    r8d,SETUP_FONT_SMOOTH
+        jz      .mute_setup
+        mov     [desktop_font_smoothing],cl
+.mute_setup:
+        test    r8d,SETUP_LBA
+        jz      .set_pci
+        mov     [desktop_lba_flag],al
+.set_pci:
+        test    r8d,SETUP_PCI
+        jz      .redraw_setup
+        shr     eax,8
+        mov     [desktop_pci_access],al
+.redraw_setup:
+        test    r8d,SETUP_FONT_HEIGHT or SETUP_FONT_SMOOTH
+        jz      .set_speaker
+        mov     byte [app_window_dirty],1
+.set_speaker:
+        test    r8d,SETUP_SPEAKER
+        jz      .get_setup
+        movzx   ecx,dh
+        call    pc_speaker_mute
+.get_setup:
+        movzx   eax,byte [desktop_pci_access]
+        shl     eax,8
+        mov     al,[desktop_lba_flag]
+        shl     eax,8
+        mov     al,[desktop_font_smoothing]
+        shl     rax,8
+        mov     al,[desktop_font_height]
+        shl     rax,8
+        mov     al,[pc_speaker_muted]
+        shl     rax,8
+        mov     al,[desktop_language]
+        jmp     .out
+.board_sensors:
+        mov     rax,FS_EOVERFLOW
+        cmp     qword [r12+CPU_FRAME_RDX],BOARD_SENSOR_SIZE
+        jb      .out
+        mov     r13d,BOARD_SENSOR_SIZE
+        mov     eax,BOARD_SENSOR_EXT_SIZE
+        cmp     [r12+CPU_FRAME_RDX],rax
+        cmovae  r13d,eax
+        mov     eax,BOARD_SENSOR_FULL_SIZE
+        cmp     [r12+CPU_FRAME_RDX],rax
+        cmovae  r13d,eax
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     edx,r13d
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        sub     rsp,BOARD_SENSOR_FULL_SIZE
+        mov     dword [rsp+32+BOARD_SENSOR_FAN_EXT],BOARD_SENSOR_MISSING
+        mov     dword [rsp+32+BOARD_SENSOR_FAN_EXT+4],BOARD_SENSOR_MISSING
+        mov     dword [rsp+32+BOARD_SENSOR_VOLT_EXT],BOARD_SENSOR_MISSING
+        mov     dword [rsp+32+BOARD_SENSOR_EXT_SIZE-4],0
+        mov     dword [rsp+32+BOARD_SENSOR_VOLT_LAST],BOARD_SENSOR_MISSING
+        mov     dword [rsp+32+BOARD_SENSOR_FULL_SIZE-4],0
+        lea     rcx,[rsp+32]
+        call    it87_snapshot
+        cmp     eax,APP_ENOENT
+        jne     .board_copy
+        lea     rcx,[rsp+32]
+        call    winbond_snapshot
+        cmp     eax,APP_ENOENT
+        jne     .board_copy
+        mov     rdx,[mm_boot_state+MM_BOOT_STATE.bootinfo_phys]
+        test    byte [rdx+K64BOOTINFO.flags],K64BOOTINFO_FLAG_ABIT_BOARD
+        jz      .board_copy
+        lea     rcx,[rsp+32]
+        call    uguru_snapshot
+.board_copy:
+        test    eax,eax
+        jnz     .board_done
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        lea     rdx,[rsp+32]
+        mov     r8d,r13d
+        call    fsys_copy_to_user
+.board_done:
+        add     rsp,BOARD_SENSOR_FULL_SIZE
+        jmp     .signed
 .cpu_online:
         mov     eax, [smp_online_count]
         mov     edx, [smp_cpu_count]
         mov     [r12+CPU_FRAME_RDX], rdx
+        jmp     .out
+.skin_margins:
+        mov     eax,dword [app_skin_margins]
+        mov     edx,dword [app_skin_margins+4]
+        mov     [r12+CPU_FRAME_RDX],rdx
+        jmp     .out
+.skin_path:
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        cmp     rdx,FILE_PATH_UTF8
+        ja      .invalid
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        call    fsys_expand_input
+        test    eax,eax
+        jnz     .signed
+        lea     rcx,[fsys_path_buf]
+        call    app_skin_load
+        jmp     .skin_done
+.skin:
+        mov     r13,[r12+CPU_FRAME_RDX]
+        cmp     r13,SKIN_MAX_BYTES
+        ja      .invalid
+        cmp     r13,20
+        jb      .invalid
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     rdx,r13
+        xor     r8d,r8d
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        lea     rdx,[app_skin_input]
+        mov     r8,r13
+        call    app_copy_from_user
+        test    eax,eax
+        jnz     .signed
+        lea     rcx,[app_skin_input]
+        mov     edx,r13d
+        call    app_skin_install
+.skin_done:
+        test    eax,eax
+        jnz     .signed
+        mov     byte [app_window_dirty],1
+        jmp     .refresh_screen
+.colors:
+        mov     r13, [r12 + CPU_FRAME_RDX]
+        cmp     r13, SC_MAX_SIZE
+        ja      .invalid
+        xor     eax, eax
+        test    r13, r13
+        jz      .out
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        mov     rdx, r13
+        xor     r8d, r8d
+        cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_GET_COLORS
+        sete    r8b
+        call    fsys_check_range
+        test    eax, eax
+        jnz     .signed
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        mov     r8, r13
+        cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_GET_COLORS
+        jne     .write_colors
+        lea     rdx, [app_colors]
+        call    fsys_copy_to_user
+        test    eax, eax
+        jnz     .signed
+        jmp     .colors_done
+.write_colors:
+        ; Stage the entire prefix before publishing, including split pages.
+        sub     rsp, SC_MAX_SIZE + 32
+        lea     rdx, [rsp+32]
+        call    app_copy_from_user
+        test    eax, eax
+        jnz     .release_colors
+        lea     rsi, [rsp+32]
+        lea     rdi, [app_colors]
+        mov     ecx, r13d
+        cld
+        rep     movsb
+.release_colors:
+        add     rsp, SC_MAX_SIZE + 32
+        test    eax, eax
+        jnz     .signed
+.colors_done:
+        mov     eax, r13d
+        jmp     .out
+.background_damage:
+        mov     rcx,[app_thread_running]
+        xor     eax,eax
+        xor     edx,edx
+        xor     r8d,r8d
+        cmp     byte [rcx+thread_bgr_state],0
+        je      .damage_result
+        mov     byte [rcx+thread_bgr_state],0
+        mov     eax,[rcx+thread_bgr_x]
+        mov     edx,[rcx+thread_bgr_y]
+        inc     r8d
+.damage_result:
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     [r12+CPU_FRAME_R8],r8
+        jmp     .out
+.background_redraw:
+        call    app_background_redraw
+        jmp     .signed
+.background_read:
+        call    app_background_read
+        jmp     .signed
+.background_row:
+        mov     r13,[r12+CPU_FRAME_RDX]
+        cmp     r13,-1
+        je      .background_info
+        cmp     r13,10000h
+        jae     .strip_row
+        cmp     r13,DESKTOP_SCREEN_H
+        jae     .invalid
+        cmp     qword [r12+CPU_FRAME_R10],DESKTOP_SCREEN_W*4
+        jb      .invalid
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     edx,DESKTOP_SCREEN_W*4
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        lea     rdx,[desktop_wallpaper]
+        cmp     byte [desktop_background_active],0
+        cmovne  rdx,[desktop_background_buffer]
+        imul    r13,r13,DESKTOP_SCREEN_W*4
+        add     rdx,r13
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     r8d,DESKTOP_SCREEN_W*4
+        call    fsys_copy_to_user
+        jmp     .signed
+.background_info:
+        ; Only raster modes have recoverable source dimensions.
+        movzx   eax,byte [desktop_background_active]
+        cmp     eax,BACKGROUND_TILE
+        je      .raster_info
+        cmp     eax,BACKGROUND_STRETCH
+        je      .raster_info
+        xor     eax,eax
+        jmp     .out
+.raster_info:
+        shl     rax,16
+        or      eax,[desktop_tile_height]
+        shl     rax,16
+        mov     ax,word [desktop_tile_width]
+        jmp     .out
+.strip_row:
+        sub     r13,10000h
+        cmp     byte [desktop_background_active],0
+        je      .invalid
+        mov     eax,[desktop_tile_height]
+        cmp     r13,rax
+        jae     .invalid
+        mov     ebx,[desktop_tile_width]
+        cmp     ebx,DESKTOP_SCREEN_W
+        jbe     .invalid
+        shl     ebx,2
+        cmp     [r12+CPU_FRAME_R10],rbx
+        jb      .invalid
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     edx,ebx
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        imul    r13,rbx
+        mov     rdx,[desktop_background_buffer]
+        lea     rdx,[rdx+r13+BACKGROUND_FRAME_BYTES]
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     r8d,ebx
+        call    fsys_copy_to_user
+        jmp     .signed
+.reload_saver:
+        call    desktop_saver_reload
+        jmp     .out
+.button_get:
+        mov     eax,[app_button_style]
+        jmp     .out
+.button_set:
+        mov     eax,[r12 + CPU_FRAME_RSI]
+        and     eax,1
+        mov     [app_button_style],eax
+.refresh_screen:
+        inc     dword [app_redraw_generation]
+        call    video_request_full_redraw
+        xor     eax, eax
+        jmp     .out
+.mpu401:
+        mov     rcx, [app_task_running]
+        mov     rdx, [r12 + CPU_FRAME_RSI]
+        mov     r8, [r12 + CPU_FRAME_RDX]
+        mov     r9, [r12 + CPU_FRAME_R10]
+        call    mpu401_control
         jmp     .out
 .pcm_pending:
         call    pcm_prepare
@@ -407,7 +995,7 @@ app_h_system:
 .sequence:
         mov     r13,[r12+CPU_FRAME_RDX]
         lea     rax,[r13-1]
-        cmp     rax,31
+        cmp     rax,SPEAKER_SEQUENCE_LIMIT-1
         ja      .invalid
         cmp     qword [r12+CPU_FRAME_R10], SPEAKER_SEQUENCE_IF_IDLE
         jne     .sequence_copy
@@ -460,6 +1048,9 @@ app_h_system:
         jmp     .out
 .hot_angles:
         call    desktop_angles_system
+        jmp     .out
+.graphics_info:
+        call    video_graphics_info
         jmp     .out
 .display_mode:
         call    video_display_mode
@@ -531,16 +1122,21 @@ app_h_system:
         xor     eax,eax
         jmp     .out
 .numpad_pointer:
+        lea     rcx,[input_numpad_owner]
+        jmp     .claim_pointer
+.mad_mouse:
+        lea     rcx,[input_mad_mouse_owner]
+.claim_pointer:
         mov     rdx,[app_task_running]
-        mov     rax,[input_numpad_owner]
+        mov     rax,[rcx]
         test    rax,rax
-        jz      .claim_numpad
+        jz      .set_pointer_owner
         cmp     rax,rdx
-        je      .claim_numpad
+        je      .set_pointer_owner
         mov     rax,FS_EBUSY
         jmp     .out
-.claim_numpad:
-        mov     [input_numpad_owner],rdx
+.set_pointer_owner:
+        mov     [rcx],rdx
         xor     eax,eax
         jmp     .out
 .ramdisk:
@@ -555,6 +1151,10 @@ app_h_system:
         mov     rcx,r12
         call    app_h_optical_tray
         jmp     .signed
+.battery:
+        mov     rcx,r12
+        call    platform_battery_read
+        jmp     .signed
 .ata_diag:
         mov     rcx,r12
         call    app_h_ata_diag
@@ -567,9 +1167,34 @@ app_h_system:
         mov     rcx, r12
         call    app_h_fullscreen
         jmp     .out
+.pci_ext:
+        cmp     byte [desktop_pci_access],0
+        je      .pci_disabled
+        mov     rcx,r12
+        call    app_h_pci_ext_caps
+        jmp     .out
 .pci:
+        cmp     byte [desktop_pci_access],0
+        je      .pci_disabled
         mov     rcx, r12
         call    app_h_pci_next
+        jmp     .out
+.bus_disconnect:
+        cmp     byte [desktop_pci_access],0
+        je      .pci_disabled
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        call    bridge_disconnect
+        mov     [r12+CPU_FRAME_RDX],rdx
+        jmp     .signed
+.pci_config:
+        cmp     byte [desktop_pci_access],0
+        je      .pci_disabled
+        mov     rcx,r12
+        call    app_h_pci_config
+        jmp     .out
+.pci_disabled:
+        mov     rax,PCI_ACCESS_DISABLED
         jmp     .out
 .dhcp:
         cmp     rax, SYSTEM_NET_DHCP_STATUS
@@ -616,6 +1241,29 @@ app_h_system:
         mov     rcx, r12
         call    app_h_keypanel
         jmp     .out
+.cursor_handle:
+        call    app_cursor_handle
+        jmp     .out
+.pointer_buttons:
+        ; Packed BTN_DOWN layout from 37.3, without consuming any edge
+        ; records. Native callers can also read all 32 button transitions.
+        mov     edx,[input_mouse_buttons]
+        mov     r9d,[input_mouse_transition]
+        mov     r8d,r9d
+        and     r8d,edx
+        xor     r9d,r8d
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     [r12+CPU_FRAME_R8],r8
+        mov     [r12+CPU_FRAME_R9],r9
+        movzx   eax,dl
+        and     r8d,7
+        and     r9d,7
+        shl     r8d,8
+        shl     r9d,16
+        or      eax,r8d
+        or      eax,r9d
+        or      eax,[input_mouse_report_flags]
+        jmp     .out
 .window_cursor:
         mov     rcx,r12
         call    app_h_window_cursor
@@ -651,6 +1299,73 @@ app_h_system:
         jmp     .out
 .date:
         call    app_rtc_date
+        jmp     .out
+.uptime:
+        call    app_uptime
+        jmp     .out
+.idle_cycles:
+        mov     rax,[app_idle_bsp]
+        mov     rdx,[app_idle_interval]
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     r8,[app_idle_total]
+        mov     [r12+CPU_FRAME_R8],r8
+        mov     r9,[app_idle_budget]
+        mov     [r12+CPU_FRAME_R9],r9
+        jmp     .out
+.runtime_clock:
+        call    app_runtime_clock
+        xor     eax,eax
+        jmp     .out
+.tsc_frequency:
+        mov     rax,[irq_tsc_hz]
+        jmp     .out
+.switches:
+        mov     rax,[app_task_switches]
+        jmp     .out
+.ram_info:
+        cmp     qword [r12+CPU_FRAME_RDX],RAM_INFO_SIZE
+        jb      .overflow
+        cmp     qword [mm_pmm_state+MM_PMM_STATE.ready],0
+        je      .memory_not_ready
+        cmp     qword [mm_heap_state+MM_HEAP_STATE.ready],0
+        je      .memory_not_ready
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     edx,RAM_INFO_SIZE
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        ; Materialize any reserved destination before sampling the PMM.
+        ; The kernel heap grows linearly and has no internal free list.
+        sub     rsp,32+((RAM_INFO_SIZE+15) and -16)
+        lea     rdx,[rsp+32]
+        mov     r13,[mm_pmm_state+MM_PMM_STATE.total_pages]
+        mov     [rdx+RAM_INFO_TOTAL_PAGES],r13
+        mov     rax,[mm_pmm_state+MM_PMM_STATE.free_pages]
+        mov     [rdx+RAM_INFO_FREE_PAGES],rax
+        mov     rax,[app_user_page_faults]
+        mov     [rdx+RAM_INFO_FAULTS],rax
+        mov     rax,[mm_heap_state+MM_HEAP_STATE.mapped_end]
+        mov     rcx,rax
+        sub     rcx,[mm_heap_state+MM_HEAP_STATE.base]
+        mov     [rdx+RAM_INFO_HEAP_BYTES],rcx
+        sub     rax,[mm_heap_state+MM_HEAP_STATE.brk]
+        mov     [rdx+RAM_INFO_HEAP_FREE],rax
+        mov     [rdx+RAM_INFO_LARGEST_FREE],rax
+        setnz   al
+        movzx   eax,al
+        mov     [rdx+RAM_INFO_FREE_BLOCKS],rax
+        add     rax,[mm_heap_allocs]
+        mov     [rdx+RAM_INFO_BLOCKS],rax
+        mov     rax,[mm_heap_largest_alloc]
+        mov     [rdx+RAM_INFO_LARGEST_ALLOC],rax
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     r8d,RAM_INFO_SIZE
+        call    fsys_copy_to_user
+        add     rsp,32+((RAM_INFO_SIZE+15) and -16)
+        test    eax,eax
+        jnz     .signed
+        mov     rax,r13
         jmp     .out
 .memory:
         ; Fast allocator counters, sampled together on the BSP.
@@ -760,6 +1475,35 @@ app_h_system:
         mov     rcx,[r12+CPU_FRAME_RSI]
         call    fs_volume_space
         mov     [r12+CPU_FRAME_RDX],rdx
+        mov     [r12+CPU_FRAME_R8],r8
+        jmp     .out
+.volume_label:
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        call    fsys_copy_path
+        test    eax,eax
+        jnz     .signed
+        lea     rcx,[fsys_path_buf]
+        call    fs_volume_label
+        test    eax,eax
+        js      .signed
+        mov     r15,rdx
+        mov     r13d,eax
+        lea     r14,[r13+1]
+        cmp     r14,[r12+CPU_FRAME_R10]
+        ja      .overflow
+        mov     rcx,[r12+CPU_FRAME_RDX]
+        mov     rdx,r14
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .signed
+        mov     rcx,[r12+CPU_FRAME_RDX]
+        mov     rdx,r15
+        mov     r8,r14
+        call    fsys_copy_to_user
+        test    eax,eax
+        jnz     .signed
+        mov     eax,r13d
         jmp     .out
 .thread_info:
         mov     rcx,r12
@@ -829,11 +1573,18 @@ app_h_system:
         ret
 
 include '../drivers/sensors/k10temp.inc'
+include '../../user/common/board-sensors.inc'
+include '../../user/common/setup.inc'
+include '../drivers/sensors/it87.inc'
+include '../drivers/sensors/winbond.inc'
+include '../drivers/sensors/uguru.inc'
 include 'thread-info.inc'
 include 'runtime-clock.inc'
 include '../drivers/sensors/coretemp.inc'
+include '../drivers/sensors/coretemp-smp.inc'
 include '../drivers/rtc/cmos.inc'
 include '../drivers/audio/pc-speaker.inc'
+include '../drivers/audio/mpu401.inc'
 include '../drivers/audio/ac97.inc'
 include '../drivers/audio/hda.inc'
 include '../drivers/audio/pcm-delay.inc'
@@ -843,7 +1594,11 @@ include '../drivers/audio/es137x.inc'
 include '../drivers/audio/cmi8x38.inc'
 include '../drivers/audio/fm801.inc'
 include '../drivers/audio/via-ac97.inc'
+include '../drivers/audio/pcm-dma-ring.inc'
+include '../drivers/audio/emu10k1x.inc'
+include '../drivers/audio/geode-ac97.inc'
 include '../drivers/audio/pcm.inc'
 include 'virtdisk.inc'
 
 include 'pci.inc'
+include '../drivers/platform/bus-disconnect.inc'

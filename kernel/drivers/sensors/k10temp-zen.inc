@@ -12,6 +12,7 @@ k10temp_zen_snapshot:
         jne     .out
         mov     edx,eax
         shr     edx,20
+        and     edx,0xff
         add     edx,15
         mov     r12d,eax
         shr     r12d,4
@@ -21,6 +22,8 @@ k10temp_zen_snapshot:
         or      r12d,eax
         xor     r13d,r13d
         xor     r15d,r15d
+        cmp     edx,0x18
+        je      .family17
         cmp     edx,0x17
         je      .family17
         cmp     edx,0x19
@@ -52,6 +55,7 @@ k10temp_zen_snapshot:
 .four:
         mov     r13d,4
 .brand:
+        mov     r11d,edx                 ; save CPU family across CPUID
         mov     eax,0x80000000
         cpuid
         cmp     eax,0x80000004
@@ -70,32 +74,9 @@ k10temp_zen_snapshot:
         cmp     r9d,0x80000004
         jbe     .brand_leaf
         lea     r8,[rsp+32]
-        lea     r9,[rsp+80]
-.trim:
-        cmp     r8,r9
-        je      .die
-        cmp     byte [r8],' '
-        jne     .offset_table
-        inc     r8
-        jmp     .trim
-.offset_table:
-        lea     r10,[k10temp_offsets]
-.product:
-        mov     ecx,[r10]
-        test    ecx,ecx
-        jz      .die
-        lea     rax,[r8+rcx]
-        cmp     rax,r9
-        ja      .die
-        mov     rsi,r8
-        lea     rdi,[r10+8]
-        repe cmpsb
-        je      .offset
-        mov     eax,[r10]
-        lea     r10,[r10+rax+8]
-        jmp     .product
-.offset:
-        mov     r15d,[r10+4]
+        mov     edx,r11d
+        call    k10temp_brand_offset
+        mov     r15d,eax
 .die:
         xor     edx,edx
         mov     eax,[r14+AMD_THERMAL_TCTL]
@@ -123,6 +104,42 @@ k10temp_zen_snapshot:
         jmp     .ccd
 .out:
         add     rsp,88
+        ret
+
+; EDX = CPU family, R8 = 48-byte CPUID brand, EAX = Tctl offset in mC.
+; Match k10temp_probe's family check and strstr in table order. CPUID
+; may fill all three leaves without a terminator.
+k10temp_brand_offset:
+        cmp     edx,0x17
+        jne     .none
+        lea     r10,[k10temp_offsets]
+.product:
+        mov     edx,[r10]
+        test    edx,edx
+        jz      .none
+        mov     r9,r8
+        lea     r11,[r8+48]
+        sub     r11,rdx
+.search:
+        cmp     r9,r11
+        ja      .next
+        cmp     byte [r9],0
+        je      .next
+        mov     rsi,r9
+        lea     rdi,[r10+8]
+        mov     ecx,edx
+        repe cmpsb
+        je      .found
+        inc     r9
+        jmp     .search
+.next:
+        lea     r10,[r10+rdx+8]
+        jmp     .product
+.found:
+        mov     eax,[r10+4]
+        ret
+.none:
+        xor     eax,eax
         ret
 
 macro k10temp_product brand*, offset*

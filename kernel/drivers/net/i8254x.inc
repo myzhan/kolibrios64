@@ -1,9 +1,9 @@
 ; Intel legacy descriptors on 8254x and 82574L; advanced descriptors on 82576.
 ; BAR0 is at least 128 KiB. Only map the registers used by the selected model.
 I8254X_VA = 0xffffc00023000000
-I8254X_SLOTS = 8                        ; RDLEN/TDLEN must be multiples of 128
+I8254X_SLOTS = 64                       ; RDLEN/TDLEN must be multiples of 128
 I8254X_BUFFER = 2048
-I8254X_TX_BUFFER = 256
+I8254X_TX_BUFFER = I8254X_BUFFER
 I8254X_STATUS_PCIX = 1 shl 13
 I8254X_RX_QUEUE = 0x2800
 I8254X_TX_QUEUE = 0x3800
@@ -18,10 +18,10 @@ macro intel_leave_status
         app_leave
         bt      edx, 0
 end macro
-if I8254X_SLOTS * I8254X_BUFFER > NET_RX_COUNT * NET_FRAME_CAP
-        err 'Intel RX buffers exceed Ethernet DMA area'
+if I8254X_SLOTS * 16 > NET_Q_PAGES * MM_PAGE_SIZE
+        err 'Intel descriptor rings exceed Ethernet DMA area'
 end if
-if I8254X_TX_BUFFER + NET_FRAME_CAP + 4 > NET_Q_PAGES * MM_PAGE_SIZE | NET_FRAME_CAP > 2015
+if I8254X_TX_BUFFER + NET_FRAME_CAP + 4 > MM_PAGE_SIZE | NET_FRAME_CAP > 2015
         err 'Intel TX staging area exceeds PCI-X descriptor limits'
 end if
 i8254x_init:
@@ -215,6 +215,18 @@ i8254x_init:
         mov     rbx, rdx
         test    eax, eax
         jnz     .unmap
+        ; drivers/ethernet/i8254x.asm uses 64 descriptors in each ring.
+        ; A page per slot holds a 2 KiB RX buffer and a separate TX buffer.
+        ; Only the descriptor rings themselves need contiguous addresses.
+        xor     r15d, r15d
+.allocate:
+        call    pmm_alloc_page
+        test    eax, eax
+        jnz     .free_pages
+        mov     [intel_pages + r15*4], edx
+        inc     r15d
+        cmp     r15d, I8254X_SLOTS
+        jb      .allocate
         lea     r10, [rdi + I8254X_RX_QUEUE]
         lea     r11, [rdi + I8254X_TX_QUEUE]
         cmp     r14d, NET_CARD_I82542
@@ -239,22 +251,23 @@ i8254x_init:
         mov     [r11], eax
         shr     rax, 32
         mov     [r11 + 4], eax
-        lea     rax, [rbx + net_rx_frames - net_rx_ring]
-        mov     [intel_rx_dma], rax
-        lea     rdx, [net_rx_ring]
-        lea     r8, [net_tx_ring]
-        lea     r9, [rbx + net_tx_ring + I8254X_TX_BUFFER - net_rx_ring]
-        mov     [intel_tx_dma], r9
-        mov     ecx, I8254X_SLOTS
+        xor     ecx, ecx
+        xor     edx, edx
 .descriptor:
-        mov     [rdx], rax
-        mov     qword [rdx + 8], 0
-        mov     [r8], r9
-        mov     qword [r8 + 8], 0
-        add     rax, I8254X_BUFFER
-        add     rdx, 16
-        add     r8, 16
-        loop    .descriptor
+        mov     eax, [intel_pages + rcx*4]
+        mov     [net_rx_ring + rdx], rax
+        mov     qword [net_rx_ring + rdx + 8], 0
+        add     eax, I8254X_TX_BUFFER
+        mov     [net_tx_ring + rdx], rax
+        mov     qword [net_tx_ring + rdx + 8], 0
+        add     edx, 16
+        inc     ecx
+        cmp     ecx, I8254X_SLOTS
+        jb      .descriptor
+        mov     dword [intel_rx_slot], 0
+        mov     dword [intel_tx_slot], 0
+        mov     dword [intel_tx_last], 0
+        mov     byte [net_tx_busy], 0
         sfence
         mov     dword [r10 + 8], I8254X_SLOTS * 16
         mov     dword [r10 + 0x10], 0
@@ -274,6 +287,17 @@ i8254x_init:
         loop    .enable_queue
         mov     dword [r10 + 0x28], 0
         mov     dword [r11 + 0x28], 0
+        ; Leave the pages pinned if the queue never stops acknowledging
+        ; ownership. Both engines are still disabled at this point.
+        mov     ecx, 1000000
+.disable_queue:
+        mov     eax, [r10 + 0x28]
+        or      eax, [r11 + 0x28]
+        test    eax, INTEL_QUEUE_ENABLE
+        jz      .free_pages
+        pause
+        loop    .disable_queue
+        mov     byte [net_dma_blocked], 1
         jmp     .unmap
 .publish_tail:
         mov     eax, 0x0060200a
@@ -339,6 +363,14 @@ i8254x_init:
         mov     dword [intel_fifo_pending], 0
         mov     eax, 1
         jmp     .out
+.free_pages:
+        test    r15d, r15d
+        jz      .unmap
+        dec     r15d
+        xor     ecx, ecx
+        xchg    ecx, [intel_pages + r15*4]
+        call    pmm_free_page
+        jmp     .free_pages
 .unmap:
         test    ebp, ebp
         jz      .fail
@@ -369,6 +401,8 @@ i8254x_mdic:
         ret
 
 i8254x_send:
+        cmp     byte [net_tx_busy], 0
+        jne     .out
         app_enter
         mov     ebx, ecx
         xor     edx, edx
@@ -380,19 +414,21 @@ i8254x_send:
         mov     edx, ecx
         neg     edx                    ; ~(length - 1)
         and     edx, 4
-        mov     eax, [intel_tx_slot]
-        shl     eax, 4
-        mov     r8, [intel_tx_dma]
-        add     r8, rdx
-        mov     [net_tx_ring + rax], r8
 .copy:
+        mov     eax, [intel_tx_slot]
+        mov     edi, [intel_pages + rax*4]
+        lea     rdi, [rdi + I8254X_TX_BUFFER + rdx]
+        shl     eax, 4
+        mov     [net_tx_ring + rax], rdi
         lea     rsi, [net_tx_frame]
-        lea     rdi, [net_tx_ring + I8254X_TX_BUFFER + rdx]
         rep movsb
         mov     ecx, ebx
         app_leave
         cmp     byte [intel_fifo_guard], 0
         jne     i82547_reserve_tx
+        jmp     i8254x_publish_tx
+.out:
+        ret
 i8254x_publish_tx:
         mov     edx, [intel_tx_slot]
         mov     eax, edx
@@ -413,23 +449,39 @@ i8254x_publish_tx:
         sfence
         mov     rax, [intel_tx_tail]
         mov     [rax], edx
-        mov     byte [net_tx_busy], 1
+        mov     [intel_tx_slot], edx
+        ; TDT == TDH means empty to the NIC. Keep one entry vacant so
+        ; publishing a burst can never make a full queue appear empty.
+        inc     edx
+        and     edx, I8254X_SLOTS - 1
+        cmp     edx, [intel_tx_last]
+        sete    byte [net_tx_busy]
         inc     qword [net_tx_packets]
         ret
 
+; Retire completed descriptors in order, up to (but excluding) the tail.
+; A deferred 82547 frame owns the unpublished tail until FIFO recovery.
 i8254x_reap:
-        cmp     byte [net_tx_busy], 0
-        je      .out
+        mov     eax, [intel_tx_last]
+.next:
+        cmp     eax, [intel_tx_slot]
+        je      .done
+        mov     edx, eax
+        shl     edx, 4
+        test    byte [net_tx_ring + rdx + 12], 1
+        jz      .done
+        inc     eax
+        and     eax, I8254X_SLOTS - 1
+        jmp     .next
+.done:
+        mov     [intel_tx_last], eax
         cmp     dword [intel_fifo_pending], 0
         jne     i82547_resume_tx
-        mov     eax, [intel_tx_slot]
-        shl     eax, 4
-        test    byte [net_tx_ring + rax + 12], 1
-        jz      .out
-        inc     dword [intel_tx_slot]
-        and     dword [intel_tx_slot], I8254X_SLOTS - 1
-        mov     byte [net_tx_busy], 0
-.out:
+        mov     edx, [intel_tx_slot]
+        inc     edx
+        and     edx, I8254X_SLOTS - 1
+        cmp     edx, eax
+        sete    byte [net_tx_busy]
         ret
 
 i8254x_pump:
@@ -497,16 +549,13 @@ i8254x_pump:
         jb      .release
         cmp     ecx, NET_FRAME_CAP
         ja      .release
-        imul    eax, r12d, I8254X_BUFFER
-        lea     rsi, [net_rx_frames + rax]
+        mov     esi, [intel_pages + r12*4]
         inc     qword [net_rx_packets]
         call    net_receive
 .release:
         test    r14d, r14d
         jz      .clear_status
-        mov     eax, r12d              ; advanced writeback overwrites the buffer address
-        imul    eax, I8254X_BUFFER
-        add     rax, [intel_rx_dma]
+        mov     eax, [intel_pages + r12*4] ; advanced writeback overwrites the buffer address
         mov     [r13], rax
 .clear_status:
         mov     qword [r13 + 8], 0
