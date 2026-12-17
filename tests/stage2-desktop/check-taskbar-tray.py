@@ -154,7 +154,11 @@ def check(work, bin_dir):
             for ch in value:
                 ui.key(special.get(ch, ch))
 
-        english_label = HW['crop']((guest / 'boot.ppm').read_bytes(), 953, 749, 18, 11)
+        # The serial boot marker can precede the first taskbar repaint.
+        stock = (ROOT / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+        english_label = b''.join(stock[i:i+3][::-1] for y in range(749, 760)
+                                 for i in range((y*1024+953)*4, (y*1024+971)*4, 4))
+        wait('english-at-boot', lambda f: HW['crop'](f, 953, 749, 18, 11) == english_label)
         ui.click(990, 161)
         ui.click(990, 161)
         wait('system-panel', lambda f: text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))

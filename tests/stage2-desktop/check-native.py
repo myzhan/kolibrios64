@@ -478,9 +478,8 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
         root_names = [entry.name for entry in volume.readdir()]
         keys('backspace', *(['down'] * root_names.index('K64~0001')), 'f5',
              'slash', *'files', 'spc', *'tree', 'spc', *'copy', 'ret')
-        volume = Fat32(disk.read_bytes())
-        if volume.read('/K64~0003/K64~0001/K64~0001.TXT') != b'DATA':
-            raise ValueError('Files F5 did not copy the selected directory')
+        volume = wait_disk('Files F5 did not copy the selected directory',
+                           lambda current: current.read('/K64~0003/K64~0001/K64~0001.TXT') == b'DATA')
         print('PASS: Files F5 copies a long-name directory tree')
         root_names = [entry.name for entry in volume.readdir()]
         keys(*(['down'] * root_names.index('K64~0003')), 'delete')

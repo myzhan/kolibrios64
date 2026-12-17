@@ -50,22 +50,22 @@ def check_stock_runs(asset):
 
 
 def check(art, disk):
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        try:
-            frame = runtime['logical_capture'](art, 'classic-boot.ppm')
-            break
-        except (OSError, ValueError):
-            time.sleep(.2)
-    else:
-        raise ValueError('desktop did not reach the expected output size')
-
     asset = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
     check_stock_runs(asset)
-    for x, y in ((10, 200), (460, 300), (855, 30), (28, 34), (16, 747), (400, 752)):
-        i = (1024 * y + x) * 4
-        if crop(frame, x, y, 1, 1) != asset[i:i+3][::-1]:
-            raise ValueError(f'classic desktop asset differs at {x},{y}')
+    # The display reaches its final resolution before the first desktop repaint.
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            frame = runtime['logical_capture'](art, 'classic-boot.ppm')
+            for x, y in ((10, 200), (460, 300), (855, 30), (28, 34), (16, 747), (400, 752)):
+                i = (1024 * y + x) * 4
+                if crop(frame, x, y, 1, 1) != asset[i:i+3][::-1]:
+                    raise ValueError(f'classic desktop asset differs at {x},{y}')
+            break
+        except (OSError, ValueError):
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.2)
     # Reference CRCs of original icon.ini entries composited on T_Home.png.
     for x,y,crc in ((906,614,0x88d8606e),(974,682,0xe2e55dfb),(906,682,0xc7cb0ab8),
                     (974,614,0x0b17ec56),(838,682,0xc445ff56),(974,546,0x6d3a95de),
