@@ -33,13 +33,13 @@ UEFI 引导器加载 64 位内核，传递固件内存图和显示信息。内�
 K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 ```
 
-构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
+构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘为 36 MiB，打包检查要求至少保留 3 MiB 空闲空间，供全屏 PNG 和设置写入。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
 
 ## GitHub Actions
 
-分支推送、Pull Request 和手动触发都会执行构建及回归。Ubuntu runner 使用固定版本的 `myzhan/fasm2`，宿主、桌面、存储、平台和网络五组分别拆为 3、3、2、1、3 个并行作业。按各组的用例顺序轮流分配，每项只执行一次。例如 `K64_CI_PART=2 K64_CI_TOTAL=3 bash tools/check-ci.sh qemu-network` 单独运行网络组第二份。本地运行 `bash tools/check-ci.sh qemu` 仍会执行全部四组 QEMU 用例。全部回归通过后，推送 `v*` 标签会把桌面作业校验的 `KolibriOS64.img` 和 SHA-256 上传到同标签的 GitHub Release。
+分支推送、Pull Request 和手动触发都会执行构建及回归。Ubuntu runner 使用固定版本的 `myzhan/fasm2`，宿主、桌面、存储、平台和网络五组分别拆为 3、6、2、1、3 个并行作业。按各组的用例顺序轮流分配，每项只执行一次。例如 `K64_CI_PART=2 K64_CI_TOTAL=3 bash tools/check-ci.sh qemu-network` 单独运行网络组第二份。本地运行 `bash tools/check-ci.sh qemu` 仍会执行全部四组 QEMU 用例。全部回归通过后，推送 `v*` 标签会把桌面作业校验的 `KolibriOS64.img` 和 SHA-256 上传到同标签的 GitHub Release。
 
-失败作业会上传 `regression-logs-<作业>-<分片号>`。等待桌面或硬件用例画面超时时，工件会保留最后一帧压缩截图。硬件用例还会保存最近的 QEMU 和串口日志，PCM 波形校验失败会保留 WAV。网卡用例如果在 QEMU 启动前报 `not enough memory to complete the assembly`，失败发生在宿主汇编测试内核的阶段。Linux 包装脚本串行调用 fasm2，仅在退出码 3 且明确报告内存不足时重试，最多启动三次，仍不成功则保留失败。
+失败作业会上传 `regression-logs-<作业>-<分片号>`。等待桌面或硬件用例画面超时时，工件会保留最后一帧压缩截图。`run-app-checks.py` 把并行应用的证据分开放在各自的用例名目录下。硬件用例还会保存最近的 QEMU 和串口日志，PCM 波形校验失败会保留 WAV。网卡用例如果在 QEMU 启动前报 `not enough memory to complete the assembly`，失败发生在宿主汇编测试内核的阶段。Linux 包装脚本串行调用 fasm2，仅在退出码 3 且明确报告内存不足时重试，最多启动三次，仍不成功则保留失败。
 
 本地复跑 CI 的检查入口如下。两个阶段共用已构建的镜像。
 
@@ -1881,7 +1881,7 @@ python3 tests/stage2-desktop/check-widgets.py --bin-dir build/fasm2
 
 运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 mgb`，通过文件关联加载 104 字节基准记录，编辑两列注释并复制结果。QEMU 执行全部 15 项，测试从 FAT32 读回保存的分数和注释，再重新打开文件、取消第二次测试并检查截断记录的提示。测试只要求每项完成至少一次，避免把宿主或虚拟机的速度当作固定阈值。`check-dock.py` 另测重新启动后从 KGB 图标打开 MGB。
 
-运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用 128 MiB 内存、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
+运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。随机读写使用另外预留 8 MiB 的测试盘。128 MiB 内存启动用例使用发行桌面盘。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用 128 MiB 内存、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
 
 运行 `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2`，从系统面板打开 Appearance，切换 AreaSq 和 Dawn，设置屏保时间，检查 FAT32 配置和壁纸缓存。再次启动后核对拉伸后的桌面像素和屏保时间，再禁用屏保。测试使用独立可写磁盘。
 

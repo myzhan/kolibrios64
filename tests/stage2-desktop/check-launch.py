@@ -12,6 +12,7 @@ from fixture_manifest import fixture_manifest
 here = Path(__file__).resolve().parent
 hw = runpy.run_path(str(here/'check-hardware-boot.py'))
 root = hw['REPO']
+CALENDAR_HINT = 'TAB Focus  ARROWS Move  CTRL+F1..F12 Month  HOME Today  ESC Close'
 
 
 def check(art, bin_dir):
@@ -47,7 +48,7 @@ def check(art, bin_dir):
         # Use the installed system config before starting the broker.
         run(ui, '/sys/launch calendar')
         ui.wait('Calendar without Kobra',lambda frame: any(
-            matches(frame,x+24,y+300,'ARROWS Day  PGUP/PGDN Month',
+            matches(frame,x+24,y+300,CALENDAR_HINT,
                     bytes.fromhex('acbccd'),bytes.fromhex('182532'))
             for x,y in ((192,224),(320,344))))
         ui.key('esc')

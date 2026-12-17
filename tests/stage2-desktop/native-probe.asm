@@ -2835,19 +2835,37 @@ check_clipboard_text:
         jmp     clipboard_convert
 
 check_event_wait:
-        mov     r14b, 'Q'
+        mov     r14b, '@'               ; Q identifies the cross-volume test
         mov     edi, EVENT_WINDOW_RESIZE or EVENT_THREAD_MESSAGE
         xor     esi,esi
         mov     eax,SYS_WAIT_EVENT
         syscall
         test    rax,rax
         js      failure
-        mov     edi, EVENT_SIGNAL shl 1         ; first undefined event bit
+        ; This process owns no serial ports. Polling RX is valid, but
+        ; it must not report any pending input from another process.
+        mov     edi, EVENT_SERIAL_RX
         xor     esi, esi
         mov     eax, SYS_WAIT_EVENT
         syscall
-        cmp     rax, -1
-        jne     failure
+        test    rax, rax
+        jnz     failure
+        mov     edi, EVENT_BACKGROUND
+        xor     esi, esi
+        mov     eax, SYS_WAIT_EVENT
+        syscall
+        test    rax, not EVENT_BACKGROUND
+        jnz     failure
+        ; Reject the first undefined bit and a mask whose low dword
+        ; alone would be legal. Check the full native register width.
+        iterate mask, EVENT_BACKGROUND shl 1, (1 shl 32) or EVENT_SIGNAL
+                mov     rdi, mask
+                xor     esi, esi
+                mov     eax, SYS_WAIT_EVENT
+                syscall
+                cmp     rax, -1
+                jne     failure
+        end iterate
 
         xor     edi, edi
         mov     rsi, -2

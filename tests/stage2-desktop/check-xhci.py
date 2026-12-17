@@ -1228,14 +1228,20 @@ test_media_descriptor:
         db 9,0xe9,9,0xea,9,0xe2,0x81,2,0xc0
 test_media_end:
 include 'hid-consumer.inc'"""),
-        ('drivers/usb/xhci-hid.inc', '        cmp     edi,XHCI_MEDIA_FIRST\n        jae     .publish_next',
-         '''        cmp     edi,XHCI_MEDIA_FIRST
+        # Only a Consumer-only report in the media bank may mark the
+        # binding. Leave the real pointer/keyboard classification intact.
+        ('drivers/usb/xhci-hid.inc', '.report_profile:\n        test    eax,1',
+         '''.report_profile:
+        cmp     edi,XHCI_MEDIA_FIRST
         jb      .not_test_media
+        cmp     eax,2
+        jne     .not_test_media
         lea     rcx,[test_media_bound]
         mov     edx,CPU_PUTS_MAX
         call    cpu_com1_puts
-        jmp     .publish_next
-.not_test_media:'''),
+        mov     eax,[r12+XHCI_HID_LAYOUT]
+.not_test_media:
+        test    eax,1'''),
         ('drivers/usb/hid-consumer.inc', '        call    xhci_emit_key',
          '''        mov     [rsp+32],edx
         sub     rsp,32
@@ -1262,8 +1268,8 @@ include 'hid-consumer.inc'"""),
                              serial=f'file:{serial}', devices=DEVICES[:4], qmp=True):
         hardware['wait_frame'](case, 'desktop', lambda _: serial.is_file() and
                                'K64-FOUNDATION-OK' in serial.read_text())
-        if 'K64-TEST-MEDIA-BOUND' not in serial.read_text():
-            raise ValueError('Consumer Control endpoint did not bind')
+        if serial.read_text().splitlines().count('K64-TEST-MEDIA-BOUND') != 1:
+            raise ValueError('expected exactly one Consumer Control endpoint in the media bank')
         ui = volume['desktop']['Desktop'](case)
         select_mouse(case, r'(?:USB|HID) Mouse')
         ui.move(750, 540)

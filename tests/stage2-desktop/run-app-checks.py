@@ -24,12 +24,18 @@ CASES = ('copy2', 'numcalc', 'personal', 'utilities', 'calendar-ru', 'classic', 
          'view3ds', 'view3ds-asc', 'view3ds-stl', 'view3ds-multi', 'view3ds-bad', 'view3ds-files', 'mine', 'pong', 'gomoku', 'clicks', 'sudoku', 'poweroff', 'reboot', 'rdsave', 'rdsave-no-image', 'lights', 'numbers', 'numbers-ru', 'foxhunt', 'mblocks', '2048', 'rtfread', 'rsquare', 'pipes', 'msquare', 'fb2read', 'graph', 'httpget', 'cedit', 'dl', 'webview', 'snake', 'tetris', 'flpybird', 'sw', 'mousecfg', 'mousecfg-serial', 'dino', 'usb-wheel', 'telnet', 'vncc', 'ircc', 'ftpc', 'reversi', 'xonix', 'kosilka', 'kosilka-pack', 'kpack', 'c4', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'fasm', 'appplus', 'appplus-choose', 'appplus-volume', 'donkey', 'notes', 'playnote', 'playnote-sb16', 'playnote-sb16-alt', 'beat', 'lines', 'ataka', 'freecell', 'thashview', '3dsheart', 'textures1', 'md2view', 'blocks', 'voxel', 'paint', 'pic4', 'log-el', 'vox-tgl', 'vox-mover', 'vox-creator', 'cnc-editor', 'fnav', 'dicty', 'guide', 'info3ds', 'info3ds-user', 'tinygl', 'glu', 'cubeline', 'nsider', 'colorref', 'asciivju')
 
 
-def run_script(script, *args, manifest=None):
-    subprocess.run([sys.executable, HERE / ('check-'+script+'.py'), *args], cwd=ROOT, check=True,
-                   env=dict(os.environ,K64_TEST_DESKTOP_MANIFEST=str(manifest)) if manifest else None)
-
-
 def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
+    # Keep parallel cases from overwriting each other's screen.ppm.gz.
+    # Never mutate the process environment shared by the worker threads.
+    env = os.environ.copy()
+    if env.get('K64_TEST_FAILURE_DIR'):
+        env['K64_TEST_FAILURE_DIR'] = str(Path(env['K64_TEST_FAILURE_DIR']) / name)
+
+    def run_script(script, *args, manifest=None):
+        child = dict(env, K64_TEST_DESKTOP_MANIFEST=str(manifest)) if manifest else env
+        subprocess.run([sys.executable, HERE / ('check-'+script+'.py'), *args],
+                       cwd=ROOT, check=True, env=child)
+
     with tempfile.TemporaryDirectory(prefix='kolibri-'+name+'-') as tmp, ExitStack() as services:
         art = Path(tmp)
         disk = art / 'disk.img'
@@ -212,7 +218,7 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
             try:
                 run_script(script, '--audio', art/'notes.wav', *audio_flags)
             except subprocess.CalledProcessError:
-                failure_dir = os.environ.get('K64_TEST_FAILURE_DIR')
+                failure_dir = env.get('K64_TEST_FAILURE_DIR')
                 if failure_dir and (art/'notes.wav').exists():
                     evidence = Path(failure_dir)
                     evidence.mkdir(parents=True, exist_ok=True)

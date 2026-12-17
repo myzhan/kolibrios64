@@ -31,7 +31,8 @@ def text(x,y,s,fg='000000',bg='ffffff'):
 
 
 def address(path):
-    text(90,10,path)
+    # The next cell still contains the caret while the path is being edited.
+    text(90,10,path.rstrip()+" ")
 
 
 def type_name(value):
@@ -181,6 +182,7 @@ text(25,54,'F22.TXT','15191e','ffffff')
 d.key('ctrl-l')
 type_name('/aac')
 address('/aac')
+text(25+4*6,54,'.TXT','ffffff','3269a1')
 d.key('ctrl-r')
 text(190,178,'Rename',bg='ececec')
 d.key('ctrl-c')
@@ -200,8 +202,7 @@ text(25,54,'Report ','ffffff','3269a1')
 d.key('ctrl-c')
 text(277,418,'Copied file list.',fg='183757',bg='ececec')
 d.key('esc')
-for xy in [(32,754),(100,492),(300,467),(500,675)]:
-    d.click(*xy)
+kfm['launch_manager'](d, 'fNav')
 d.move(940,680)
 text(90,10,'/ ')
 d.key('ctrl-l')
@@ -230,10 +231,13 @@ d.key('ret')
 files('fNav to Files',lambda fs:fs.read('/AAA/'+long_name)==b'long utf8')
 d.key('esc')
 dialog['AC97SND']['run_command'](d,'kfm /long')
-d.wait('KFM long name',dialog['text']('Report ',140,225,'e9edf2','182532'))
+kfm['small_text'](d, 'Report ', 17, 81, 0xffffff)
 d.key('down')
 d.key('f4')
-d.wait('Tinypad long document',dialog['text']('/long/Report ',204,234,'ade8f4','182532'))
+# Like LOD, KFM may open Tinypad at either of its two cascade positions.
+titles=[dialog['text']('/long/Report ',x+12,y+10,'ade8f4','182532')
+        for x,y in ((192,224),(320,344))]
+d.wait('Tinypad long document',lambda frame:any(title(frame) for title in titles))
 d.key('ctrl-home')
 d.key('x')
 d.key('ctrl-s')

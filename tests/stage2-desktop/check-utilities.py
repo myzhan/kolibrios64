@@ -2,6 +2,8 @@
 """Exercise the Calendar and CPU ports with a fixed RTC in QEMU."""
 
 import argparse
+import gzip
+import os
 from pathlib import Path
 import runpy
 import time
@@ -59,6 +61,10 @@ def check(art,russian=False):
             if predicate(frame):
                 return frame
             time.sleep(0.15)
+        if output := os.environ.get('K64_TEST_FAILURE_DIR'):
+            directory = Path(output) / ('calendar-ru' if russian else 'utilities')
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / f'{name}.ppm.gz').write_bytes(gzip.compress(frame))
         raise ValueError(f'missing expected pixels in {name}')
 
     def calendar(name, month, year):
@@ -74,7 +80,12 @@ def check(art,russian=False):
         time.sleep(0.15)
     else:
         raise ValueError('desktop never reached 2048x1536')
-    initial = runtime['logical_capture'](art, 'utilities-initial.ppm')
+    # Scanout can reach its final size before the first desktop repaint.
+    # Wait for the exact wallpaper region the Calendar title will obscure.
+    desktop = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    background = b''.join(desktop[i:i+3][::-1] for y in range(204, 220)
+                          for i in range((1024*y+200)*4, (1024*y+264)*4, 4))
+    initial = wait_frame('initial', lambda f: crop(f, 200, 204, 64, 16) == background)
     click(1000, 754)
     if russian:
         font = (REPO/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
@@ -206,8 +217,18 @@ def check(art,russian=False):
     wait_frame('cancelled', lambda frame: has_text(frame, 500, 403, 'CALENDAR', TEXT, SELECTED)
                and not has_text(frame, 332, 606, 'Terminate PID'))
     key('delete')
+    wait_frame('confirm-again', lambda frame: has_text(frame, 332, 606, 'Terminate PID')
+               and has_text(frame, 500, 403, 'CALENDAR', TEXT, SELECTED))
     key('ret')
-    wait_frame('terminated', lambda frame: has_text(frame, 500, 403, 'Processes', TEXT, SELECTED)
+    wait_frame('termination-requested',
+               lambda frame: has_text(frame, 332, 606, 'Termination requested.'))
+
+    def process_only(frame):
+        return (has_text(frame, 500, 403, 'Processes', TEXT, SELECTED)
+                and crop(frame, 500, 421, 72, 16) == BACK * (72 * 16))
+
+    wait_frame('process-removed', process_only)
+    wait_frame('terminated', lambda frame: process_only(frame)
                and crop(frame, 200, 204, 64, 16) == crop(initial, 200, 204, 64, 16))
     key('delete')
     wait_frame('self-protected', lambda frame: has_text(frame, 500, 403, 'Processes', TEXT, SELECTED)

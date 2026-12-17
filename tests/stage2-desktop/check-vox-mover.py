@@ -48,7 +48,10 @@ blue=(0,0,255)
 d.wait('Vox Mover',lambda f:pixel(f,235,5)==active and pixel(f,737,507)==(120,134,144))
 tool(1)
 dialog('Open file')
-index=next(j for j,e in enumerate(fat(disk.read_bytes()).root()) if e.name=='CORNERS.VOX')
+# Files applies the VOX filter before paginating and keeps directories.
+entries=fat(disk.read_bytes(),long_names=True).root()
+visible=[e for e in entries if e.is_dir or e.name.lower().endswith('.vox')]
+index=next(j for j,e in enumerate(visible) if e.name=='CORNERS.VOX')
 for _ in range(index//11):
     d.key('right')
 for _ in range(index%11):

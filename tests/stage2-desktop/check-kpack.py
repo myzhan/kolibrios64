@@ -41,8 +41,11 @@ def branch_fixture(method):
 def prepare(disk):
     builder=runpy.run_path(str(root/'tools/build-fat32-image.py'))
     manifest=fixture_manifest(builder,root/'user/desktop-manifest.json')
-    stock=(root.parent/'kolibrios/data/common/fonts/tahoma.kf').read_bytes()
+    # Unmodified packed font from kolibrios/data/common/fonts/tahoma.kf.
+    # Standalone CI checks out only the native tree.
+    stock=(Path(__file__).parent/'fixtures/tahoma.kp').read_bytes()
     assert stock.startswith(b'KPCK')
+    assert unpack(stock)==(root/'user/fb2read/tahoma.kf').read_bytes()
     with tempfile.TemporaryDirectory() as tmp:
         items={'DATA.BIN':data,'STOCK.KP':stock,'BAD.KP':stock[:30],'READONLY.BIN':b'original'}
         for method in (65,129): items[f'F{method}.KP']=branch_fixture(method)[0]

@@ -458,6 +458,16 @@ def partitioned(image, gpt):
     return disk
 
 
+def ext_boot_manifest(builder):
+    # The EXT copies (including the recursive directory export and several
+    # sparse files expanded on FAT32) need free clusters on the boot volume.
+    # Keep that capacity independent of unrelated desktop applications.
+    files = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/FILES.BIN', '/PROGRAMS/HEED.BIN',
+             '/PROGRAMS/TERM.BIN', '/PROGRAMS/SHELL.BIN', '/LIB/SORT.K64')
+    return {path: files[path] for path in paths}
+
+
 def check(art, bin_dir):
     art.mkdir(parents=True, exist_ok=True)
     ext2, name2, data2 = make_ext(False)
@@ -591,7 +601,7 @@ def check(art, bin_dir):
                         'touch 3:/sample/journal-new\n'
                         'cp 0:/SAFE.TXT 0:/DONE.TXT\n')
     builder = image_test['builder']
-    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest = ext_boot_manifest(builder)
     manifest['/EXTTEST.SHS'] = commands
     probe = art / 'extprobe.bin'
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
@@ -1199,7 +1209,7 @@ def check_growth(art, bin_dir):
                     HERE / 'ext-metadata-probe.asm', probe],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     builder = image_test['builder']
-    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest = ext_boot_manifest(builder)
     manifest['/PROGRAMS/GROWTH.BIN'] = probe
     commands = art / 'growth.shs'
     commands.write_text('#SHS\nrun /programs/growth.bin\n'
@@ -1385,7 +1395,7 @@ def check_timestamps(art, bin_dir):
     subprocess.run([assembler, "-iInclude 'fasm2.inc'", HERE / 'ext-times-probe.asm', probe],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     builder = image_test['builder']
-    manifest = image_test['fixture_manifest'](builder, ROOT / 'user/desktop-manifest.json')
+    manifest = ext_boot_manifest(builder)
     manifest['/PROGRAMS/EXTTIMES.BIN'] = probe
     boot = art / 'boot.img'
     boot.write_bytes(builder['build_image'](manifest=manifest)[0])

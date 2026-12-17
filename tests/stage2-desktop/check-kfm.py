@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Drive Classic KFM through both panes and verify the FAT32 operations."""
 import argparse
+from functools import partial
 from pathlib import Path
 import runpy
 import tempfile
@@ -28,6 +29,34 @@ def prepare(disk):
         disk.write_bytes(builder['build_image'](manifest=manifest, writable_paths=FIXTURES)[0])
 
 
+def launch_manager(ui, label):
+    # Follow the same System > File Managers menu as Files. The panel grows
+    # upwards as entries are added, so find the rendered row by its caption.
+    for x, y in UI['runtime']['FILES_CLICKS'][:-1]:
+        ui.click(x, y)
+    width = len(label) * 24
+    glyphs = UI['runtime']['glyph_line'](label, bytes.fromhex('101010'), bytes.fromhex('ddd7cf'))
+
+    def row(frame):
+        for y in range(740 - 16, 0, -1):
+            start = (y * 1024 + 435) * 3
+            if all(frame[start + n*3072:start + n*3072 + width] == glyphs[n*width:(n+1)*width]
+                   for n in range(16)):
+                return y + 8
+        return None
+
+    ui.click(500, ui.wait('File Managers > ' + label, row))
+
+
+FONT = (ROOT/'kernel/desktop/assets/classic-font.raw').read_bytes()
+
+
+def small_text(ui, value, x, y, bg, fg=0):
+    points = [(CLIENT_X+x+n*6+i,CLIENT_Y+y+j) for n in range(len(value)) for j in range(9) for i in range(6)]
+    expected = tuple(tuple((fg if i<5 and FONT[ord(c)*9+j]&(1<<i) else bg).to_bytes(3,'big'))
+                     for c in value for j in range(9) for i in range(6))
+    ui.wait(value,lambda frame:UI['pixels'](frame,points)==expected)
+
 def check(art, disk):
     ui = UI['Desktop'](art)
 
@@ -38,13 +67,7 @@ def check(art, disk):
         expected = tuple(tuple(native[i:i + 3]) for i in range(0, len(native), 3))
         ui.wait(value, lambda frame: UI['pixels'](frame, points) == expected)
 
-    font = (ROOT/'kernel/desktop/assets/classic-font.raw').read_bytes()
-
-    def small(value, x, y, bg, fg=0):
-        points = [(CLIENT_X+x+n*6+i,CLIENT_Y+y+j) for n in range(len(value)) for j in range(9) for i in range(6)]
-        expected = tuple(tuple((fg if i<5 and font[ord(c)*9+j]&(1<<i) else bg).to_bytes(3,'big'))
-                         for c in value for j in range(9) for i in range(6))
-        ui.wait(value,lambda frame:UI['pixels'](frame,points)==expected)
+    small = partial(small_text, ui)
 
     def disk_wait(label, predicate, *, long_names=False):
         end = time.monotonic() + 15
@@ -61,10 +84,7 @@ def check(art, disk):
     def names(volume, path):
         return {entry.name for entry in volume.readdir(path)}
 
-    ui.click(32, 754)
-    ui.click(100, 492)
-    ui.click(300, 467)
-    ui.click(500, 727)
+    launch_manager(ui, 'Classic KFM')
     ui.move(970, 714)
     small('0:/',8,5,0xbbddff)
     toolbar = (ROOT/'user/kfm/buttons.raw').read_bytes()

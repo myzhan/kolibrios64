@@ -162,25 +162,30 @@ def check(guest, bin_dir, virtio):
         tablet_click(guest, *pixel(14, 466))
         welcome = HW['glyph_line']('Welcome', bytes.fromhex('101010'), bytes.fromhex('ddd7cf'))
 
-        def menu(ppm):
-            width, _, rgb = frame(ppm)
+        def logical_line(ppm, x0, y0, expected):
+            width, height, rgb = frame(ppm)
+            if (width, height) != size:
+                return False
             actual = bytearray()
-            for y in range(40, 56):
-                for x in range(30, 30 + 8*len('Welcome')):
+            for y in range(y0, y0 + 16):
+                for x in range(x0, x0 + len(expected)//(16*3)):
                     px, py = pixel(x, y)
                     i = (py*width + px)*3
                     actual.extend(rgb[i:i+3])
-            return actual == welcome
+            return actual == expected
+
+        def menu(ppm):
+            return logical_line(ppm, 30, 40, welcome)
 
         wait(guest, 'logical-start', menu)
         ui.key('esc')
         wait(guest, 'logical-dismiss', lambda ppm: not menu(ppm))
-        # The full-screen ABI uses its native frame, then restores the
-        # narrower desktop even when the application exits via Escape.
+        # DispTest requests FULLSCREEN_ACQUIRE_NATIVE. Its 272x50 panel
+        # is centered in the current 800x480 desktop, with an 8x3 inset.
         run('disptest')
         placement = HW['glyph_line']('Image Size and Placement', b'\xff'*3, b'\0'*3)
         wait(guest, 'logical-fullscreen', lambda ppm:
-             HW['crop'](ppm, 384, 362, 24*8, 16) == placement)
+             logical_line(ppm, (800-272)//2 + 8, (480-50)//2 + 3, placement))
         ui.key('esc')
         expect('logical-after-fullscreen', wide)
         # On either invalid axis the other (valid) change must also be rejected.

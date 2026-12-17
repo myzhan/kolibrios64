@@ -44,7 +44,8 @@ def prepare(disk):
         cfg=p/'games.ini'
         cfg.write_text('[Config]\ntitle=Edit\ndefault_icon=15\n[Edit]\nPNG=/PROGRAMS/ANIMAGE.BIN|/PATTERN.PNG,15\nBMP=/PROGRAMS/ANIMAGE.BIN|/PATTERN.BMP,15\nJPEG=/PROGRAMS/ANIMAGE.BIN|/PATTERN.JPG,15\n')
         manifest['/SETTINGS/GAMES.INI']=str(cfg)
-        disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+        # Leave space for both 640x400 BMP exports and the PNG round trips.
+        disk.write_bytes(builder['build_image'](size_mib=40,manifest=manifest)[0])
 
 
 def check(art,disk):

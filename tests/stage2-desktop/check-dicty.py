@@ -86,8 +86,17 @@ def check(art):
     run(d,'dicty world')
     result('Вселенная, вселенной')
     d.key('esc')
+    # Loading the voice bank via the guest filesystem can take longer
+    # than the utterance itself. Wait for a new AC97 capture, so slow TCG
+    # runners do not terminate Speech before it produces its first sample.
+    capture=art/'notes.wav'
+    before=capture.stat().st_size
     run(d,'speech /voice.txt')
-    time.sleep(2)
+    deadline=time.monotonic()+30
+    while capture.stat().st_size < before + 48000*4//2:
+        if time.monotonic() >= deadline:
+            raise AssertionError(f'Speech capture stalled at {capture.stat().st_size} bytes, started at {before}')
+        time.sleep(.1)
     print('PASS Dicty drag, minimum size, maximize, restore, APP+, lookup, Russian layout, scrolling and command-line argument')
 
 

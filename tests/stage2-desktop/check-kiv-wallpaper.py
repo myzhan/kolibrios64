@@ -41,8 +41,10 @@ def check(work, bin_dir):
     cache.write_bytes(struct.pack('<4sHHI', b'KBG1', 701, 357, 1) + raster)
     tiled = tuple(seed(x % 701, y % 357) for x, y in points)
     manifest['/K64BG.BIN'] = cache
+    # Persisting a 1024x768 BGRA frame needs another 3 MiB beside the
+    # desktop applications and the previous cache during replacement.
     disk = work/'desktop.img'
-    disk.write_bytes(builder['build_image'](manifest=manifest,
+    disk.write_bytes(builder['build_image'](size_mib=40, manifest=manifest,
         writable_paths=('/K64BG.BIN', '/SETTINGS/SYSTEM.INI'))[0])
     with SETUP['machine'](work/'set', bin_dir, disk) as ui:
         ui.move(850, 400)
@@ -62,14 +64,14 @@ def check(work, bin_dir):
             print('PASS KIV', mode, 'full cached frame and INI')
     # Restore from the native cache alone, without reloading the image.
     cache.write_bytes(raw)
-    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    disk.write_bytes(builder['build_image'](size_mib=40, manifest=manifest)[0])
     with SETUP['machine'](work/'restore', bin_dir, disk) as ui:
         ui.move(850, 400)
         ui.wait('full frame restore', lambda f: pixels(f, points) == expected)
     print('PASS full-size background cache restore')
 
     cache.write_bytes(struct.pack('<4sHHI', b'KBG1', 701, 357, 3) + raster)
-    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    disk.write_bytes(builder['build_image'](size_mib=40, manifest=manifest)[0])
     stretched = tuple(seed(x*701//1024, y*357//768) for x, y in points)
     with SETUP['machine'](work/'stretch', bin_dir, disk) as ui:
         ui.move(850, 400)

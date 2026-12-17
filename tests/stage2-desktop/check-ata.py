@@ -215,6 +215,29 @@ ata_dma_area:'''),
     print('PASS: 130-sector LBA28 DMA, failed read preserves buffer, PIO recovery and 258-sector LBA28/48 PIO writes and reads')
 
 
+def wait_slow_ide_desktop(art):
+    # FOUNDATION precedes the desktop loop. With the IDE IOPS limit the
+    # launcher can still be reading ESkin when the first clicks arrive.
+    # Require a painted desktop and a quiet command trace before input.
+    trace = art / 'qemu.log'
+    wallpaper = (root / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    offset = 4 * (200 * 1024 + 13)
+    expected = wallpaper[offset:offset + 3][::-1]
+    last_size = -1
+    last_change = time.monotonic()
+
+    def ready(frame):
+        nonlocal last_size, last_change
+        size = trace.stat().st_size
+        now = time.monotonic()
+        if size != last_size or hw['crop'](frame, 13, 200, 1, 1) != expected:
+            last_size, last_change = size, now
+            return False
+        return size > 0 and now - last_change >= 0.5
+
+    hw['wait_frame'](art, 'ide-desktop-ready', ready)
+
+
 def check(directory, ahci, external, gpt=False, no_ncq=False, slow_ide=False):
     source = root / 'build/fs-v1/disk-desktop.img'
     with tempfile.TemporaryDirectory(prefix='kolibri-ide-') as work:
@@ -294,6 +317,8 @@ def check(directory, ahci, external, gpt=False, no_ncq=False, slow_ide=False):
                 def filename(shortcut):
                     prefix = ('1','shift-semicolon') if external else ()
                     usb['keys'](art,shortcut,*prefix,'slash',*'idelba','dot',*'txt','ret')
+                if slow_ide:
+                    wait_slow_ide_desktop(art)
                 usb['open_tinypad'](art)
                 if index == 1:
                     usb['keys'](art,*'idepersist')

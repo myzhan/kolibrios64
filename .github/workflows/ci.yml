@@ -20,9 +20,12 @@ jobs:
           - {suite: host, part: 1, total: 3}
           - {suite: host, part: 2, total: 3}
           - {suite: host, part: 3, total: 3}
-          - {suite: qemu-desktop, part: 1, total: 3}
-          - {suite: qemu-desktop, part: 2, total: 3}
-          - {suite: qemu-desktop, part: 3, total: 3}
+          - {suite: qemu-desktop, part: 1, total: 6}
+          - {suite: qemu-desktop, part: 2, total: 6}
+          - {suite: qemu-desktop, part: 3, total: 6}
+          - {suite: qemu-desktop, part: 4, total: 6}
+          - {suite: qemu-desktop, part: 5, total: 6}
+          - {suite: qemu-desktop, part: 6, total: 6}
           - {suite: qemu-storage, part: 1, total: 2}
           - {suite: qemu-storage, part: 2, total: 2}
           - {suite: qemu-platform, part: 1, total: 1}

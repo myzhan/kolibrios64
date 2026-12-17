@@ -46,7 +46,9 @@ def check(work, bin_dir):
     check_clock(work, bin_dir, builder)
     manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     disk = work/'desktop.img'
-    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    # The random workloads each preallocate four 2 MiB chunks. Keep
+    # the complete desktop payload and reserve that space for the test.
+    disk.write_bytes(builder['build_image'](builder['DEFAULT_SIZE_MIB'] + 8, manifest)[0])
 
     def label(x, y, text):
         ui.wait(text, lambda f: WEB['ui'](f, x, y, text, '121212', 'f0f0f0'))
@@ -87,6 +89,9 @@ def check(work, bin_dir):
     # A RAM disk plus 2048x1536 scanout previously left the panel unable
     # to spawn even a second process. Exercise allocation and handoff to a
     # third process using the same 128 MiB configuration as Video Mode.
+    # The constrained boot uses the normal desktop RAM disk. The larger
+    # drive used for random I/O need not fit a contiguous UEFI allocation.
+    disk = ROOT/'build/fs-v1/disk-desktop.img'
     guest = work/'low-memory'
     serial = guest/'serial.log'
     with HW['machine'](guest, bin_dir, disk, memory=128, serial=f'file:{serial}',

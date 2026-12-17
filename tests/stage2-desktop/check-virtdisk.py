@@ -50,6 +50,22 @@ def fragment(image):
             struct.pack_into('<I', image, offset + 4*cluster, following)
 
 
+def outer_size_mib(*fixtures):
+    # Keep room for the complete desktop disk plus a MiB for directory
+    # growth and guest writes. The larger outer disk has larger FATs too.
+    mib = 1 << 20
+    reserve = (builder['DEFAULT_SIZE_MIB'] + 1) * mib
+    lengths = [path.stat().st_size for path in fixtures]
+    size = (reserve + sum(lengths) + mib - 1) // mib
+    while True:
+        geometry = builder['pick_geometry'](size)
+        cluster = geometry['cluster_bytes']
+        used = sum((length + cluster - 1) // cluster for length in lengths)
+        if (geometry['clusters'] - used) * cluster >= reserve:
+            return size
+        size += 1
+
+
 def prepare(disk):
     manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     with tempfile.TemporaryDirectory() as directory:
@@ -77,7 +93,8 @@ def prepare(disk):
         script.write_text('#SHS\ncd /vd0\ncp first.txt 0:/VDFIRST.TXT\n'
                           'cd /vd0/2\ncp second.txt 0:/VDSECOND.TXT\n', encoding='ascii')
         manifest['/VDROOT.SHS'] = script
-        outer, _ = builder['build_image'](184, manifest, writable_paths=(IMG_PATH, '/SETTINGS/SYSTEM.INI'))
+        size = outer_size_mib(backing, flat, gpt, script)
+        outer, _ = builder['build_image'](size, manifest, writable_paths=(IMG_PATH, '/SETTINGS/SYSTEM.INI'))
         outer = bytearray(outer)
         fragment(outer)
         assert Fat32(outer).read(IMG_PATH) == inner
@@ -353,7 +370,8 @@ def prepare_iso(disk):
             path = root / name
             path.write_bytes(image)
             manifest['/'+name] = path
-        disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+        size = outer_size_mib(*root.glob('*.ISO'))
+        disk.write_bytes(builder['build_image'](size, manifest)[0])
 
 
 def check_iso(art, disk):
