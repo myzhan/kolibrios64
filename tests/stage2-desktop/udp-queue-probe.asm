@@ -28,6 +28,20 @@ start:
         jle     fail
         mov     r15,rax
         mov     r14d,19
+        mov     r9,r15
+        mov     esi,255
+        system_op SYSTEM_NET_DGRAM_TTL
+        cmp     rax,255
+        jne     fail
+        xor     r9d,r9d
+        mov     esi,256
+        system_op SYSTEM_NET_DGRAM_TTL
+        test    rax,rax
+        jns     fail
+        xor     esi,esi
+        system_op SYSTEM_NET_DGRAM_TTL
+        cmp     rax,NET_SOCKET_TTL
+        jne     fail
         mov     byte [records],0x5a
         lea     rsi,[records]
         mov     edx,1
@@ -103,6 +117,11 @@ start:
         mov     r12d,0202000ah
         mov     r10d,0ffffffffh
         call    destination
+        xor     r9d,r9d
+        mov     esi,37
+        system_op SYSTEM_NET_DGRAM_TTL
+        cmp     rax,37
+        jne     fail
         mov     r10d,0ff02000ah
         call    destination
         mov     r10d,05634abefh          ; 239.171.52.86 -> 01:00:5e:2b:34:56

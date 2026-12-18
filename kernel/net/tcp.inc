@@ -64,6 +64,7 @@ virtual at 0
         tcp_timestamps  db ?    ; zero TSval is valid
         tcp_peer_fin    db ?
         tcp_active_closer db ?
+        tcp_ttl         db ?
         tcp_our_fin     db ?    ; 0 open, 1 sent, 2 acknowledged
         align 8
         TCP_TIME_WAIT_SIZE = $
@@ -123,6 +124,8 @@ app_h_tcp:
         jmp     .open
 .handle:
         mov     r11,[r12+CPU_FRAME_R10]
+        cmp     eax,SYSTEM_NET_STREAM_TTL
+        je      .lookup
         cmp     eax,SYSTEM_NET_STREAM_PEEK
         je      .lookup
         test    r11,r11
@@ -137,6 +140,12 @@ app_h_tcp:
         je      .open
         test    r13, r13
         jz      .missing
+        cmp     eax,SYSTEM_NET_STREAM_TTL
+        jne     .io
+        lea     rcx,[r13+tcp_ttl]
+        call    net_socket_ttl
+        jmp     .out
+.io:
         cmp     eax, SYSTEM_NET_TCP_CLOSE
         je      .close
         cmp     byte [r13 + tcp_state], TCP_FAILED
@@ -847,9 +856,10 @@ tcp_send_segment:
 .length:
         lea     ecx, [r15 + r14 + TCP_HEADER + IP_HEADER]
         mov     r8d, [r13 + tcp_remote]
-        mov     r9d, IP_TCP
+        movzx   r9d,byte [r13+tcp_ttl]
+        or      r9d,IP_TCP shl 8
         mov     edx, [r13 + tcp_local_ip]
-        call    net_ipv4_out_from
+        call    net_ipv4_out_ttl
         mov     ax, [r13 + tcp_local_port]
         stosw
         mov     ax, [r13 + tcp_remote_port]

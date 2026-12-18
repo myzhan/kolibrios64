@@ -30,6 +30,12 @@ start:
         call    accept
         cmp     rax, NET_TCP_AGAIN
         jne     fail
+        mov     r10,r12
+        mov     edi,SYSTEM_NET_STREAM_TTL
+        mov     esi,42
+        call    system
+        cmp     rax,42
+        jne     fail
         lea     rbx, [ready]
         call    paint
 .accept:
@@ -46,6 +52,12 @@ start:
         cmp     r8d, 32100
         jne     fail
         mov     r13, rax
+        mov     r10,r13
+        mov     edi,SYSTEM_NET_STREAM_TTL
+        xor     esi,esi
+        call    system
+        cmp     rax,42
+        jne     fail
         mov     edi, SYSTEM_NET_STREAM_CLOSE
         mov     r10, r12
         call    system

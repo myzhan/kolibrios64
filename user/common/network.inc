@@ -135,6 +135,13 @@ PPPOE_CHAP = 0xc223
 PPPOE_IPCP = 0x8021
 PPPOE_CCP = 0x80fd
 
+; Original IP_TTL. RSI=1..255 sets, RSI=0 reads. RAX returns the TTL.
+; Handle 0 selects the default endpoint. Accepted TCP streams inherit
+; the listener value. Multicast keeps its separate one-hop limit.
+SYSTEM_NET_DGRAM_TTL = 202    ; R9 UDP handle
+SYSTEM_NET_STREAM_TTL = 203   ; R10 TCP stream or listener handle
+NET_SOCKET_TTL = 128
+
 ; Original MSG_PEEK returns byte counts without copying or consuming.
 ; Handle zero selects the caller's default socket.
 SYSTEM_NET_DGRAM_PEEK = 191   ; R9 handle, first datagram length or zero

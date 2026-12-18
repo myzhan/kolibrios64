@@ -110,6 +110,10 @@ app_h_system:
         cmp     byte [r12 + CPU_FRAME_RSI], 127
         jne     .network_unavailable
 .dispatch:
+        cmp     rax,SYSTEM_NET_DGRAM_TTL
+        je      .udp
+        cmp     rax,SYSTEM_NET_STREAM_TTL
+        je      .tcp
         cmp     rax,SYSTEM_NET_DGRAM_CONNECT
         je      .udp
         cmp     rax,SYSTEM_NET_STREAM_PEEK

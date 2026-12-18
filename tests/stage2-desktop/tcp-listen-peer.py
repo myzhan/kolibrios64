@@ -54,6 +54,10 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip):
             assert packet[:12] == peer_mac + guest_mac and ip[12:20] == guest_ip + peer_ip
             assert not checksum(guest_ip + peer_ip + struct.pack('!BBH', 0, 6, len(tcp)) + tcp)
             src, dst, seq, ack, offset, flags, window, _, _ = struct.unpack('!HHIIBBHHH', tcp[:20])
+            if flags & 2:
+                assert ip[8] == (42 if port == 9090 else 128), 'SYN-ACK TTL'
+            if src == 9090 and dst == CLIENT and not flags & 4:
+                assert ip[8] == 42, 'accepted stream lost listener TTL'
             timestamps = port == 9091 and dst == CLIENT
             if timestamps:
                 start = 28 if flags & 2 else 20

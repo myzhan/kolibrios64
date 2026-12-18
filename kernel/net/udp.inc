@@ -27,6 +27,7 @@ virtual at 0
         udp_tx_error   db ?
         udp_rx_count   db ?
         udp_rx_head    db ?
+        udp_ttl        db ?
         udp_next_mac   rb 6
         align 4
         udp_peer_ip    dd ?     ; persistent filter, independent of TX/ARP state
@@ -66,6 +67,8 @@ app_h_udp:
         mov     eax,r11d
         cmp     rax,r11
         jne     .invalid
+        cmp     r15d,SYSTEM_NET_DGRAM_TTL
+        je      .lookup
         cmp     r15d,SYSTEM_NET_DGRAM_CONNECT
         je      .lookup
         cmp     r15d,SYSTEM_NET_DGRAM_PEEK
@@ -80,6 +83,17 @@ app_h_udp:
         je      .open
         test    r13, r13
         jz      .missing
+        cmp     r15d,SYSTEM_NET_DGRAM_TTL
+        jne     .io
+        cmp     qword [r12+CPU_FRAME_RSI],0
+        je      .ttl
+        cmp     byte [r13+udp_tx_state],0
+        jne     .busy
+.ttl:
+        lea     rcx,[r13+udp_ttl]
+        call    net_socket_ttl
+        jmp     .out
+.io:
         cmp     r15d,SYSTEM_NET_DGRAM_PEEK
         je      .peek
         cmp     r15d, SYSTEM_NET_UDP_CLOSE
@@ -207,9 +221,10 @@ app_h_udp:
 .local:
         lea     rdi, [net_loop_frame]
         mov     r8d, r15d
-        mov     r9d, IP_UDP
+        movzx   r9d,byte [r13+udp_ttl]
+        or      r9d,IP_UDP shl 8
         lea     ecx, [r14 + IP_HEADER + UDP_HEADER]
-        call    net_ipv4_out_from
+        call    net_ipv4_out_ttl
         mov     ax, [r13 + udp_port]
         xchg    al, ah
         stosw
@@ -311,6 +326,7 @@ app_h_udp:
 .publish:
         mov     r13,rdx
         mov     [r13 + udp_port], bx
+        mov     byte [r13+udp_ttl],NET_SOCKET_TTL
         mov     eax,ebx
         cmp     r15d,SYSTEM_NET_DGRAM_OPEN
         jne     .owned
@@ -727,8 +743,10 @@ net_udp_tick:
         movzx   edx, word [r12 + udp_tx_length]
         lea     r15d, [rdx + UDP_HEADER]
         lea     ecx, [r15 + IP_HEADER]
-        mov     r9d, IP_UDP
-        call    net_ipv4_out
+        movzx   r9d,byte [r12+udp_ttl]
+        or      r9d,IP_UDP shl 8
+        mov     edx,[net_ipv4]
+        call    net_ipv4_out_ttl
         lea     rbx, [rdi + UDP_HEADER]  ; RDI points to the transport header
         mov     ax, [r12 + udp_port]
         xchg    al, ah

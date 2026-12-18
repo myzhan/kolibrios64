@@ -37,6 +37,8 @@ def large_datagrams(send, frames):
             assert frame[:12] == mac + nic and frame[26:34] == guest + remote
             assert 20 < total <= 1500 and total + 14 <= len(frame)
             assert checksum(frame[14:34]) == 0 and ident == current
+            if protocol == 17:
+                assert frame[22] == 37, 'UDP fragment lost socket TTL'
             assert field & 0xc000 == 0 and (field & 8191) * 8 == len(data)
             data.extend(frame[34:14 + total])
             if not field & 0x2000:
@@ -95,8 +97,8 @@ def bursts(peer, art):
                 24: (bytes((239, 171, 52, 86)), bytes.fromhex('01005e2b3456')),
             }[expected]
             assert frame[:12] == link + nic and frame[26:34] == guest + address
+            assert frame[22] == {22:128, 23:37, 24:1}[expected]
             if expected == 24:
-                assert frame[22] == 1
                 packet(93, target=address, link=bytes.fromhex('01005e2b3457'))
                 packet(94, target=guest, link=link)
                 packet(95, source=address, target=address, link=link)

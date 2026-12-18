@@ -164,6 +164,8 @@ tcp_receive_listener:
         call    tcp_free
         jmp     .out
 .valid:
+        mov     al,[rbx+tcp_ttl]
+        mov     [r13+tcp_ttl],al
         mov     rax, [rbx + tcp_owner]
         mov     [r13 + tcp_owner], rax
         mov     rax, [rbx + tcp_handle]

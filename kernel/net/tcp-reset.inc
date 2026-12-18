@@ -15,6 +15,7 @@ tcp_queue_reset:
         lea     rax, [net_loop_frame + ETH_HEADER]
         cmp     rbp, rax
         sete    byte [r13 + tcp_loop]
+        mov     byte [r13+tcp_ttl],IPV4_DEFAULT_TTL
         mov     eax, [rbp + 12]
         mov     [r13 + tcp_remote], eax
         mov     eax, [rbp + 16]

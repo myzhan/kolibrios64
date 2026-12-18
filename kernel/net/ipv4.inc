@@ -524,6 +524,10 @@ net_arp_request_from:
 net_ipv4_out:
         mov     edx, [net_ipv4]
 net_ipv4_out_from:
+        shl     r9d,8
+        or      r9d,IPV4_DEFAULT_TTL
+; Socket callers provide the two header bytes in R9W (protocol:TTL).
+net_ipv4_out_ttl:
         call    net_tx_source
         mov     word [rdi + 12], ETH_IPV4
         add     rdi, ETH_HEADER
@@ -532,15 +536,11 @@ net_ipv4_out_from:
         xchg    al, ah
         mov     [rdi + 2], ax
         mov     dword [rdi + 4], 0x00400000
-        shl     r9d, 8
         mov     eax, r8d
         and     eax, 0xf0
         cmp     eax, 0xe0
-        jne     .default_ttl
-        or      r9d, 1                   ; group traffic stays on this link
-        jmp     .ttl_ready
-.default_ttl:
-        or      r9d, IPV4_DEFAULT_TTL
+        jne     .ttl_ready
+        mov     r9b,1                    ; group traffic stays on this link
 .ttl_ready:
         mov     [rdi + 8], r9d
         mov     [rdi + 12], edx
@@ -550,6 +550,21 @@ net_ipv4_out_from:
         call    net_checksum
         mov     [rdi + 10], ax
         add     rdi, IP_HEADER
+        ret
+
+; RCX socket TTL field, R12 syscall frame. Never truncate the caller's value.
+net_socket_ttl:
+        mov     rax,[r12+CPU_FRAME_RSI]
+        cmp     rax,255
+        ja      .invalid
+        test    eax,eax
+        jz      .read
+        mov     [rcx],al
+.read:
+        movzx   eax,byte [rcx]
+        ret
+.invalid:
+        mov     rax,APP_EINVAL
         ret
 
 net_tx_source:

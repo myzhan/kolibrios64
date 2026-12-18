@@ -13,6 +13,7 @@ tcp_init_slot:
         mov     r13,rdx
         test    r13,r13
         jz      .out
+        mov     byte [r13+tcp_ttl],NET_SOCKET_TTL
         mov     rax,[net_tcp_sockets]
         mov     [r13+tcp_next],rax
         test    rax,rax
