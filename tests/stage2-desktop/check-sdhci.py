@@ -44,11 +44,30 @@ def check_hot_swap(art, bin_dir):
 
     probe = r'''
 sdhci_swap_probe:
+        ; Leave desktop descriptors visible to the actual poller. Schedule
+        ; the probe only when no other owner is using the active table.
+        cmp     byte [sdhci_swap_phase], 3
+        jae     fs_sdhci_poll
+        lea     rax, [fs_fd_table]
+        mov     ecx, FS_MAX_FDS
+.idle_fd:
+        cmp     qword [rax + FS_FD_IN_USE], 0
+        jne     fs_sdhci_poll
+        add     rax, FS_FD_SIZE
+        loop    .idle_fd
         fs_enter
         sub     rsp, (CPU_FRAME_SIZE + 15) and -16
+        ; fs_fd_table is scratch space projected by the scheduler. Give
+        ; the probe its own descriptor table across desktop iterations,
+        ; just as a task would. Project it BEFORE polling so normal card
+        ; retirement must invalidate the original descriptor itself.
+        cld
+        lea     rsi, [sdhci_swap_fds]
+        lea     rdi, [fs_fd_table]
+        mov     ecx, FS_MAX_FDS * FS_FD_SIZE / 8
+        rep     movsq
+        call    fs_sdhci_poll
         movzx   ebx, byte [sdhci_swap_phase]
-        cmp     ebx, 3
-        jae     .out
         cmp     ebx, 1
         je      .removed
         lea     rcx, [sdhci_swap_path]
@@ -110,6 +129,15 @@ sdhci_swap_probe:
         mov     ecx, r12d
         call    fs_close
 .out:
+        cld
+        lea     rsi, [fs_fd_table]
+        lea     rdi, [sdhci_swap_fds]
+        mov     ecx, FS_MAX_FDS * FS_FD_SIZE / 8
+        rep     movsq
+        lea     rdi, [fs_fd_table]
+        mov     ecx, FS_MAX_FDS * FS_FD_SIZE / 8
+        xor     eax, eax
+        rep     stosq
         add     rsp, (CPU_FRAME_SIZE + 15) and -16
         fs_leave
         ret
@@ -125,10 +153,11 @@ sdhci_swap_new   db 'K64-SD-REPLACEMENT-OK',13,10,0
 '''
     entry = '        call    fs_sdhci_poll'
     fixture = hardware['fixture_kernel'](art / 'fixture', bin_dir, [
-        ('desktop/desktop.inc', entry, entry + '\n        call    sdhci_swap_probe'),
+        ('desktop/desktop.inc', entry, '        call    sdhci_swap_probe'),
         ('fs/sdcard.inc', 'fs_sdhci_poll:', probe + '\nfs_sdhci_poll:'),
         ('fs/data.inc', 'fs_volume_publish_count: dd 0',
          'fs_volume_publish_count: dd 0\nsdhci_swap_fd dd -1\n'
+         'sdhci_swap_fds db FS_MAX_FDS * FS_FD_SIZE dup 0\n'
          'sdhci_swap_phase db 0\nsdhci_swap_buffer db 4 dup 0'),
     ])
     case = art / 'vm'

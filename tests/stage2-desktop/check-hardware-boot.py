@@ -22,6 +22,19 @@ glyph_line = runtime['glyph_line']
 kernel_assemblies = BoundedSemaphore(2)
 
 
+def stop_qemu(proc, timeout=15):
+    """Reap even an emulator whose main loop no longer handles SIGTERM."""
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+        raise
+
+
 @contextmanager
 def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
             devices=(), drives=(), chardevs=(), memory=128, vga='std', trace=(), nodefaults=False,
@@ -75,10 +88,16 @@ def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
         proc = subprocess.Popen(argv, cwd=art, stdout=log, stderr=subprocess.STDOUT)
         try:
             yield payload
-        finally:
-            if proc.poll() is None:
-                proc.terminate()
-            proc.wait(timeout=15)
+        except BaseException as failure:
+            # Keep the failing guest operation as the primary exception.
+            try:
+                stop_qemu(proc)
+            except (OSError, subprocess.TimeoutExpired) as cleanup:
+                if hasattr(failure, 'add_note'):
+                    failure.add_note(f'QEMU cleanup: {cleanup}')
+            raise
+        else:
+            stop_qemu(proc)
 
 
 def fixture_kernel(case, bin_dir, edits):

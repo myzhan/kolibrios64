@@ -242,12 +242,25 @@ def tablet(art, bin_dir, ohci, reports):
                        serial=f'file:{serial}', devices=devices, qmp=True, vga='none'):
         HW['wait_frame'](art, 'desktop', lambda _: serial.is_file() and
                          b'K64-FOUNDATION-OK' in serial.read_bytes())
-        reply = HW['monitor'](art, 'device_add usb-tablet,bus=u.0,port=2.1,usb_version=1')
-        if 'Error:' in reply:
-            raise ValueError(reply)
-        time.sleep(1.2)
-        hid['select_mouse'](art, 'Tablet')
-        hid['exercise_tablet'](art, serial.read_text().splitlines())
+
+        def attach(command):
+            # Keep guest hotplug, but quiesce UHCI/OHCI while QEMU changes
+            # the live hub topology. Use one acknowledged QMP session from
+            # stop through the actual absolute input and never replay an add.
+            for operation, arguments in (
+                ('stop', {}),
+                ('device_add', dict(driver='usb-tablet', id='tablet', bus='u.0',
+                                    port='2.1', usb_version=1)),
+                ('cont', {}),
+            ):
+                try:
+                    command(operation, **arguments)
+                except TimeoutError as error:
+                    raise TimeoutError(f'{controller} tablet: QMP {operation} timed out') from error
+            time.sleep(1.2)
+            hid['select_mouse'](art, 'Tablet')
+
+        hid['exercise_tablet'](art, serial.read_text().splitlines(), before_click=attach)
     print(f'PASS {controller} tablet hotplug behind hub')
 
 

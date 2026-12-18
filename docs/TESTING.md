@@ -1446,7 +1446,7 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/session \
 ### USB 1.x 输入和周期调度
 
 - `python3 tests/stage2-desktop/check-usb1-keyboard.py --bin-dir build/fasm2` 验证 UHCI，加 `--ohci` 验证 OHCI。关闭 i8042，移除 xHCI，通过目标控制器的集线器鼠标打开 TinyPad，用目标键盘打开集线器上的 FAT32 文件，核对修饰键、方向键、Caps Lock、重复输入和分支拔插。
-- 加 `--both --tablet` 并行检查两种控制器，桌面就绪后从集线器接入绝对定位板，在 1280×768 输出的居中桌面双击 TinyPad。
+- 加 `--both --tablet` 并行检查两种控制器，桌面就绪后通过同一条 QMP 连接依次执行 `stop`、`device_add` 和 `cont`。控制器恢复运行后，从集线器枚举绝对定位板，在 1280×768 输出的居中桌面双击 TinyPad。
 - `check-xhci.py` 的 `--pointers-only` 用例同时按住 xHCI 和 OHCI 的左键，逐个拔掉设备，再用数位板双击，检查跨总线按键合并和释放。
 - `python3 tests/stage2-desktop/check-usb1-keyboard.py --bin-dir build/fasm2 --both --reports` 临时编译一份测试内核，并行验证 UHCI 和 OHCI。保留 QEMU 控制传输和中断传输，强制鼠标使用 Boot 协议，模拟键盘报告模式、编号位图、媒体键和丢失释放包，检查回退及短包处理。
 - `INCLUDE="$FASM2_DIR/include" python3 tests/stage2-desktop/check-usb1-periodic.py "$FASMG"` 直接执行两种帧表构造代码和 OHCI 完成链处理，检查调度频率、混合完成、越界地址和循环链。
@@ -1517,7 +1517,7 @@ python3 tests/stage2-desktop/check-usb-storage.py build/test-usb/removable \
 
 总线模式检查跟踪 SCR、ACMD6 和 CMD6，核对 SDHC 主控切换到四线、High Speed 及 50 MHz 时钟。SDSC 用例关闭主控的 High Speed 能力位。写保护夹具同时注入一次四线切换失败，确认驱动重新枚举后以单线模式继续读卡。
 
-热换卡夹具从空槽启动，使用 QEMU 运行时介质更换插入 SDSC、拔出后替换为分区起始位置不同的 SDHC。检查卷号复用、拔卡后路径消失，以及从原卡打开的文件句柄在新卡挂载后仍返回 I/O 错误。
+热换卡探针用私有表跨桌面循环保留文件描述符，每次轮询前恢复到文件系统工作表，让拔卡处理路径负责作废旧句柄。夹具从空槽启动，使用 QEMU 运行时介质更换插入 SDSC、拔出后替换为分区起始位置不同的 SDHC。检查卷号复用、拔卡后路径消失，以及从原卡打开的文件句柄在新卡挂载后仍返回 I/O 错误。
 
 同一个会话随后启动 Files，在 SD 卷打开删除对话框再弹出介质。用例检查 Files 返回系统卷、移除 SD 卷入口，并在再次插卡后显示入口和卡中的文件。
 
