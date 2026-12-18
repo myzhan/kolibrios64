@@ -275,7 +275,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 - `python3 tests/stage2-desktop/check-scrshoot.py --bin-dir build/fasm2` 通过桌面打开 Screenshooter，验证 BMP 自动保存、长路径模板、重名跳过、停止连拍和序号用尽。另用剪贴板夹具和俄文键盘输入检查中文双宽字形、光标和 FAT32 混合文字文件名。
 - `python3 tests/stage2-desktop/check-serial.py --ftdi-fixture` 检查不同芯片的模式限制、控制包以及同步 GPIO 和 MPSSE 的收发。用 `--acm-fixture` 检查共享 USB 串口路径。
 - `python3 tests/stage2-desktop/check-network.py /tmp/k64-netstat --bin-dir build/fasm2` 通过菜单打开 Netstat，用 PgUp、PgDn、鼠标和 Tab 检查回环与 VirtIO 的地址、掩码、MTU、IPv4 计数和六页循环。注入双向流量，检查收发速率上升及空闲归零，点击 Configure 打开 NETCFG 并返回。核对 ARP 已解析和等待项、短 TCP 段及错误校验和的丢弃计数。`--config` 还验证等待项到期、有效项保留及 TFTP 复用 Ping 的映射。回环探针另行核对 ICMP、UDP、TCP 与总包数的关系，确认本地访问不触发 ARP。
-- `python3 tests/stage2-desktop/check-udp-queue.py --bin-dir build/fasm2` 启动四次 QEMU。内核探针用固定样本检查 TCP 平滑往返时间、偏差、退避和零窗口探测上下限，同时核对序号回绕、多段在途、快速恢复和超时后的拥塞窗口。无网卡且禁用外部 IPv4、接入隔离网卡且 DHCP 等待应答时，`loopback-probe.asm` 将接口枚举、包数和字节数、 Ping、跨页 UDP、TCP 握手、双向收发和 EOF 的结果写入 `/LOOP.TXT`。接入 VirtIO 后，探针检查静态 ARP 写入、组播 MAC 拒绝、重复删除和主动通告。宿主核对通告帧并检查本机投递、两类广播、来源过滤、广播后恢复单播、双端点 10 包队列、回绕与溢出。最后倒序发送 65507 字节 UDP 负载，核对 PEEK、短缓冲区重读、超长拒绝、完整回传和分片 ICMP 回显。第四次使用私有内核运行 `network-input-model.inc`，检查 50 项 TCP 队列溢出、回绕、跨页数据、释放，以及 ARP 满表替换和过期。
+- `python3 tests/stage2-desktop/check-udp-queue.py --bin-dir build/fasm2` 启动四次 QEMU。内核探针用固定样本检查 TCP 平滑往返时间、偏差、退避和零窗口探测上下限，同时核对序号回绕、多段在途、快速恢复和超时后的拥塞窗口。无网卡且禁用外部 IPv4、接入隔离网卡且 DHCP 等待应答时，`loopback-probe.asm` 将接口枚举、包数和字节数、 Ping、跨页 UDP、TCP 握手、双向收发和 EOF 的结果写入 `/LOOP.TXT`。默认使用 VirtIO。可重复指定 `--nic`，只为收发用例增加虚拟机。CI 使用 `--nic virtio-net-pci --nic tulip`，也可选 `e1000`、`e1000e`、`rtl8139`、`ne2k_pci` 或 `pcnet`。探针检查静态 ARP 写入、拒绝把组播 MAC 作为单播邻居、重复删除和主动通告。组播用例核对低 23 位映射、TTL、无 ARP、带选项的回包以及错误的组地址和源地址。宿主核对通告帧并检查本机投递、两类广播、来源过滤、广播后恢复单播、双端点 10 包队列、回绕与溢出。最后倒序发送 65507 字节 UDP 负载，核对 PEEK、短缓冲区重读、超长拒绝、完整回传和分片 ICMP 回显。最后使用私有内核运行 `network-input-model.inc`，检查 50 项 TCP 队列溢出、回绕、跨页数据、释放，以及 ARP 满表替换和过期。
 - `python3 tests/stage2-desktop/check-network.py /tmp/k64-tcp --bin-dir build/fasm2 --tcp` 使用 TCP 时间戳核对 SYN、零窗口探测和数据重试间隔。对端发出两次重复 ACK 后改变窗口，再发三次重复 ACK，检查快速重传时机和未确认后缀。将携带 FIN 的 HTTP 响应段拆成多个 IPv4 分片，倒序送达后核对 TCP 确认号及 FAT32 文件内容。
 - `python3 tests/stage2-desktop/check-lookup.py --bin-dir build/fasm2` 在私有网络上模拟 DNS 应答，检查 IPv4 简写、端口展开、异步 CNAME 解析、9 个并行查询逆序响应、域名不存在的返回值和交互模式。宿主用例 `network-lib-native` 使用 ASan 和 UBSan 检查取消、超时、分配失败和内存回收。
 - `python3 tests/stage2-desktop/check-rawrot.py --bin-dir build/fasm2` 验证左右旋转、水平和垂直翻转、多帧坐标、像素内容及异常输入保护。
@@ -296,7 +296,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 `tinypad` 用例在输入框内移动光标、Shift 扩选、修改另存路径，核对 FAT32 文件和重开后的正文。Ctrl+F 和 Ctrl+H 检查逐标签记忆与预选。另查多标签独立编辑、标签容量、打开或保存失败，以及标题栏关闭的保存、丢弃和取消路径。随后用 F6 和鼠标切换选项，检查制表位、缩进、自动补括号、行号与点击位置。保存后读取 `/SETTINGS/TINYPAD.INI` 和 `/OPTS.TXT`，核对引号及注释中的空格，重启编辑器确认设置生效。
 
-`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 tinypad fasm` 还覆盖从 Tinypad 交给 FASM 的流程。用例复制原生示例到未命名标签，按 Ctrl+F9 另存并编译，对照宿主生成的程序字节，再按 F9 运行。最后插入错误指令并重编译，检查源码自动保存、诊断窗口、旧输出保持不变且没有重新启动。
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 tinypad fasm` 还覆盖从 Tinypad 交给 FASM 的流程。Shift+F9 用例检查跨标签编译、取消另存、删除前一标签后目标索引变更、清除默认标记和关闭目标后的回退。用例复制原生示例到未命名标签，按 Ctrl+F9 另存并编译，对照宿主生成的程序字节，再按 F9 运行。最后插入错误指令并重编译，检查源码自动保存、诊断窗口、旧输出保持不变且没有重新启动。
 
 用例检查启动壁纸、桌面图标和底部任务栏，从菜单启动 Run 并验证错误提示和成功启动，然后在 Tinypad 编辑、保存、重新打开文本，并校验磁盘内容。为此用例准备独立的可写磁盘副本。
 
@@ -1022,7 +1022,7 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 `check-network.py` 默认添加传统 VirtIO 网卡。添加 `--nic virtio-net-pci-non-transitional` 可测试现代 PCI MMIO 接口。CI 在现代设备上运行 `--config` 和 `--dhcp`，检查 ARP、IPv4 校验和、近 MTU 双向帧、DNS、TFTP、静态网关和 DHCP。手动启动桌面时，`tools/run-qemu-debug.py --desktop --network` 使用现代设备。
 
-使用默认网卡运行 `check-network.py /tmp/k64-ipv4 --bin-dir build/fasm2 --config` 还会交错发送多组 IPv4 分片，检查乱序、缺片、重叠、非法标志、头部校验和、超时和 1500 字节边界，再由 DNS 应用解析倒序送达的分片应答。超时用例会等待 17 秒。
+使用默认网卡运行 `check-network.py /tmp/k64-ipv4 --bin-dir build/fasm2 --config` 会先检查可变 IHL、完整首部校验和、跨分片选项、非法长度、源路由拒绝和重组超过上限后相同 ID 的复用，再交错发送多组 IPv4 分片，检查乱序、缺片、重叠、非法标志、头部校验和、超时和 1500 字节边界，再由 DNS 应用解析倒序送达的分片应答。超时用例会等待 17 秒。
 
 ## RTL8139 OEM 网卡
 
@@ -2178,7 +2178,7 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 
 `playnote-hda` 和 `playnote-hda-ich9` 使用相同音源测试 Intel HDA。前者使用 ICH6 上的线路输出，后者使用 ICH9 上地址为 2 的扬声器编解码器。手动验证 HDA 时运行 `python3 tools/run-qemu-debug.py --desktop --pcm-device hda --pcm-audio coreaudio`。
 
-`python3 tests/stage2-desktop/check-hda-jack.py --bin-dir build/fasm2` 在隔离内核中模拟同时具有扬声器和耳机的编解码器，验证共享路径、外部放大器、插入与拔出、静音命令失败后的恢复，以及固件禁用检测时的输出。
+`python3 tests/stage2-desktop/check-hda-jack.py --bin-dir build/fasm2` 在隔离内核中模拟同时具有扬声器和耳机的编解码器，验证触发式插孔先测量后读取、测量超时和恢复、共享路径、外部放大器、插入与拔出、静音命令失败后的恢复，以及固件禁用检测时的输出。
 
 `playnote-sb16` 与 `playnote-sb16-alt` 用相同音源测试 Sound Blaster 16，分别使用 `0x220`／DMA 5 和 `0x240`／DMA 6。后一项同时配置一块没有编解码器的 HDA 控制器，验证系统能回退到 SB16。宿主检查左右声道、八个频率的顺序和 KPCK 样本波形。
 

@@ -12,6 +12,8 @@ KBD 使用[原版 24 个 PCI ID](../user/common/bridge-models.inc)和[独立平�
 
 ## 以太网
 
+UDP 组播已在 QEMU 的 VirtIO、E1000、E1000E、PCnet、RTL8029、RTL8139 C+ 和 DEC Tulip 上验证。网卡接收组播帧，内核核对 IPv4 目的地址和组播 MAC，再按 UDP 端口分发。尚未实现 IGMP。RTL8169 和旧版 RTL8139 的接收过滤设置仍需实机验证。
+
 | 32 位驱动 | 64 位已接入型号 | 验证范围 |
 | --- | --- | --- |
 | `RTL8029.asm` | Realtek RTL8029，`10ec:8029`，16 位端口 I/O | QEMU `ne2k_pci` |
@@ -38,6 +40,8 @@ KBD 使用[原版 24 个 PCI ID](../user/common/bridge-models.inc)和[独立平�
 网络栈目前使用一块网卡。VirtIO 可用时优先使用，其次按 PCI 枚举顺序绑定支持的设备，最后尝试 USB CDC-ECM、CDC-NCM 或 RNDIS。网络状态和设置窗口显示实际驱动。QEMU 虚拟网卡用独立网络对端检查收发、队列回卷和桌面 Ping。PRO/100 的 82557B、82550、82559ER、82801 另测了 DNS、TFTP 和网络设置。物理网卡仍需真机验证。
 
 ## 其他设备
+
+HDA 耳机插孔的主动测量已通过寄存器模型验证。检测超时保留当前音频输出，实体编解码器的测量延迟仍需确认。
 
 | 类别 | 64 位已有实现 | 32 位对照与剩余工作 |
 | --- | --- | --- |
