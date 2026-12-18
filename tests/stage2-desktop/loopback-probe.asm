@@ -5,6 +5,7 @@ org 0x100400000
         dd 24,start-0x100400000
         dq 0
 include '../../user/common/network.inc'
+include '../../user/common/events.inc'
 virtual at 0x100600000
 stage   db ?
 buf     rb 5000
@@ -19,21 +20,29 @@ macro op number
         syscall
 end macro
 macro wait_for number
-        local retry
-        mov     ebp,400
-retry:
-        mov     edi,4
-        mov     esi,1
-        mov     eax,10
+        mov     edi,EVENT_STREAM_READ
+        mov     esi,400
+        mov     r9,r15
+        if number = SYSTEM_NET_TCP_RECV
+                xor     r9d,r9d
+        end if
+        mov     eax,SYS_WAIT_EVENT
         syscall
-        dec     ebp
-        jz      report
+        cmp     rax,EVENT_STREAM_READ
+        jne     report
         mov     r10,r15
         lea     rsi,[buf]
         mov     edx,4
         op      number
-        cmp     rax,NET_TCP_AGAIN
-        je      retry
+end macro
+macro udp_ready expected
+        mov     r8,r14
+        mov     edi,EVENT_DGRAM_READ
+        xor     esi,esi
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        cmp     rax,expected
+        jne     report
 end macro
 macro invalid_echo bytes, ttl, timeout
         mov     esi,0x0200007f
@@ -157,6 +166,7 @@ end if
         test    rax,rax
         jle     report
         mov     r14,rax
+        udp_ready 0
         mov     dword [buf+4996],'echo'
         lea     rsi,[buf]
         mov     edx,5000
@@ -166,6 +176,8 @@ end if
         cmp     eax,5000
         jne     report
         mov     byte [stage],'D'
+        udp_ready EVENT_DGRAM_READ
+        udp_ready EVENT_DGRAM_READ
         mov     dword [buf+4996],0
         mov     r9,r14
         lea     rsi,[buf]
@@ -179,6 +191,7 @@ end if
         jne     report
         cmp     r8d,23000
         jne     report
+        udp_ready 0
         call    snapshot
         cmp     rax,3
         jne     report
@@ -205,6 +218,14 @@ end if
         jne     report
         mov     r15,rax
         mov     byte [stage],'S'
+        mov     r9,r15
+        mov     r8,r14
+        mov     edi,EVENT_STREAM_READ or EVENT_STREAM_WRITE or EVENT_DGRAM_READ
+        mov     esi,100
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        cmp     rax,EVENT_STREAM_WRITE
+        jne     report
         mov     dword [buf],'ping'
         lea     rsi,[buf]
         mov     edx,4
@@ -289,7 +310,98 @@ end if
         op      SYSTEM_NET_TCP_CLOSE
         test    rax,rax
         jnz     report
+        ; Keep the original counter checks above independent of peer filtering.
+        mov     byte [stage],'C'
+        xor     r9d,r9d
+        mov     r10d,0x0100007f
+        mov     r8d,23001
+        op      SYSTEM_NET_DGRAM_CONNECT
+        test    rax,rax
+        jnz     report
+        mov     r8d,65536
+        op      SYSTEM_NET_DGRAM_CONNECT
+        test    rax,rax
+        jns     report
+        mov     r8d,23002
+        call    .transmit
+        test    rax,rax
+        jns     report
+        ; Same peer port but wrong address, then right address and wrong port.
+        mov     r10d,0x0200007f
+        mov     r8d,23000
+        call    .filtered
+        mov     r10d,0x0100007f
+        mov     r8d,23002
+        call    .filtered
+        mov     byte [stage],'R'
+        mov     r9,r14
+        mov     r10d,0x0100007f
+        mov     r8d,23000
+        op      SYSTEM_NET_DGRAM_CONNECT
+        test    rax,rax
+        jnz     report
+        call    .connected_send
+        mov     r9,r14
+        xor     r10d,r10d
+        xor     r8d,r8d
+        op      SYSTEM_NET_DGRAM_CONNECT
+        cmp     rax,NET_UDP_AGAIN       ; reconnect cannot orphan queued data
+        jne     report
+        mov     r9,r14
+        lea     rsi,[buf]
+        mov     edx,4
+        op      SYSTEM_NET_DGRAM_RECV
+        cmp     eax,4
+        jne     report
+        cmp     r8d,23000
+        jne     report
+        mov     r9,r14
+        xor     r10d,r10d
+        xor     r8d,r8d
+        op      SYSTEM_NET_DGRAM_CONNECT
+        test    rax,rax
+        jnz     report
+        call    .connected_send
+        mov     r9,r14
+        op      SYSTEM_NET_DGRAM_PEEK
+        cmp     rax,4
+        jne     report
+        mov     rsi,r14
+        op      SYSTEM_NET_DGRAM_CLOSE
+        test    rax,rax
+        jnz     report
+        mov     r8,r14
+        mov     edi,EVENT_DGRAM_READ
+        xor     esi,esi
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        test    rax,rax
+        jns     report
         mov     byte [stage],'+'
+        jmp     report
+.filtered:
+        mov     r9,r14
+        op      SYSTEM_NET_DGRAM_CONNECT
+        test    rax,rax
+        jnz     report
+        call    .connected_send
+        mov     r9,r14
+        op      SYSTEM_NET_DGRAM_PEEK
+        test    rax,rax
+        jnz     report
+        ret
+.connected_send:
+        xor     r10d,r10d
+        xor     r8d,r8d
+        call    .transmit
+        cmp     rax,4
+        jne     report
+        ret
+.transmit:
+        lea     rsi,[buf]
+        mov     edx,4
+        op      SYSTEM_NET_UDP_SEND
+        ret
 report:
         xor     edi,edi
         lea     rsi,[marker]

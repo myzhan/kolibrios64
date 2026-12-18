@@ -29,6 +29,9 @@ virtual at 0
         udp_rx_head    db ?
         udp_next_mac   rb 6
         align 4
+        udp_peer_ip    dd ?     ; persistent filter, independent of TX/ARP state
+        udp_peer_port  dw ?
+        align 4
         udp_remote     dd ?
         udp_next_ip    dd ?
         udp_remote_port dw ?
@@ -63,6 +66,8 @@ app_h_udp:
         mov     eax,r11d
         cmp     rax,r11
         jne     .invalid
+        cmp     r15d,SYSTEM_NET_DGRAM_CONNECT
+        je      .lookup
         cmp     r15d,SYSTEM_NET_DGRAM_PEEK
         je      .lookup
         test    eax,eax
@@ -83,10 +88,28 @@ app_h_udp:
         je      .receive
         cmp     byte [r13 + udp_tx_state], 0
         jne     .busy
+        cmp     r15d,SYSTEM_NET_DGRAM_CONNECT
+        je      .connect
         mov     r14, [r12 + CPU_FRAME_RDX]
         cmp     r14, NET_UDP_MAX
         ja      .invalid
         mov     r15, [r12 + CPU_FRAME_R10]
+        mov     rbx, [r12 + CPU_FRAME_R8]
+        mov     eax,[r13+udp_peer_ip]
+        test    eax,eax
+        jz      .validate
+        movzx   edx,word [r13+udp_peer_port]
+        mov     rcx,rbx
+        or      rcx,r15
+        jz      .use_peer
+        cmp     rax,r15
+        jne     .invalid
+        cmp     rdx,rbx
+        jne     .invalid
+.use_peer:
+        mov     r15,rax
+        mov     rbx,rdx
+.validate:
         mov     eax, r15d
         cmp     rax, r15
         jne     .invalid
@@ -97,10 +120,18 @@ app_h_udp:
         test    al, al
         jz      .invalid
 .port:
-        mov     rbx, [r12 + CPU_FRAME_R8]
         lea     rax, [rbx - 1]
         cmp     rax, 65534
         ja      .invalid
+        cmp     r15b,127
+        je      .send_buffer
+        movzx   edx,byte [net_dhcp_state]
+        dec     edx
+        cmp     edx,DHCP_REQUEST-DHCP_DISCOVER
+        jbe     .busy
+        cmp     dword [net_ipv4],0
+        je      .unreachable
+.send_buffer:
         mov     rcx, [r12 + CPU_FRAME_RSI]
         mov     rdx, r14
         xor     r8d, r8d
@@ -210,6 +241,45 @@ app_h_udp:
         call    net_receive.loopback
         mov     byte [r13 + udp_tx_error], 0
         mov     rax, r14
+        jmp     .out
+; Like udp_connect, check the route before installing the association.
+; Do not discard already queued datagrams or retarget an in-flight send.
+.connect:
+        cmp     byte [r13+udp_rx_count],0
+        jne     .busy
+        mov     r15,[r12+CPU_FRAME_R10]
+        mov     rbx,[r12+CPU_FRAME_R8]
+        mov     rax,r15
+        or      rax,rbx
+        jz      .set_peer
+        lea     rax,[rbx-1]
+        cmp     rax,65534
+        ja      .invalid
+        mov     eax,r15d
+        cmp     rax,r15
+        jne     .invalid
+        test    al,al
+        jz      .invalid
+        cmp     al,224
+        jae     .invalid
+        cmp     al,127
+        je      .set_peer
+        movzx   edx,byte [net_dhcp_state]
+        dec     edx
+        cmp     edx,DHCP_REQUEST-DHCP_DISCOVER
+        jbe     .busy
+        cmp     byte [net_ready],0
+        je      .unreachable
+        call    net_broadcast_route
+        jc      .invalid
+        call    net_next_hop
+        test    eax,eax
+        jz      .unreachable
+.set_peer:
+        mov     [r13+udp_peer_ip],r15d
+        mov     [r13+udp_peer_port],bx
+        mov     byte [r13+udp_tx_error],0
+        xor     eax,eax
         jmp     .out
 .open:
         test    r13, r13
@@ -522,6 +592,16 @@ net_udp_receive:
         mov     rbx,[rbx+udp_next]
         jmp     .find
 .deliver:
+        mov     eax,[rbx+udp_peer_ip]
+        test    eax,eax
+        jz      .enqueue
+        cmp     eax,[r12+12]
+        jne     .out
+        mov     ax,[r13]
+        xchg    al,ah
+        cmp     ax,[rbx+udp_peer_port]
+        jne     .out
+.enqueue:
         movzx   eax,byte [rbx+udp_rx_count]
         cmp     eax,UDP_RX_LIMIT
         jae     .out

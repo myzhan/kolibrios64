@@ -74,7 +74,11 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
             response[31] ^= 1
             time.sleep(.15)
         if wrong_port:
-            emit(peer_ip, 124, client, response)
+            # A kiss-of-death from either impostor must not terminate this request.
+            rejected = bytearray(response)
+            rejected[1] = 0
+            emit(peer_ip, 124, client, rejected)
+            emit(dns_ip, 123, client, rejected)
             time.sleep(.15)
         emit(peer_ip, 123, client, response)
 

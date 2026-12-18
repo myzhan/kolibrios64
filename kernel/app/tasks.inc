@@ -100,6 +100,8 @@ virtual at 0
         thread_futex_link rq 2          ; next, previous
         thread_pipe_handle dq ?
         thread_event_child dq ?
+        thread_event_udp dq ?
+        thread_event_tcp dq ?
         thread_fs_base   dq ?
         thread_gs_base   dq ?
         thread_fs_sel    dw ?

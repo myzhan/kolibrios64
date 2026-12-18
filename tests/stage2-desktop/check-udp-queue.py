@@ -169,7 +169,7 @@ def loopback(art, bin_dir, assembler, fork, builder, *, dhcp):
                 time.sleep(.2)
                 continue
             if result == b'+':
-                print(f'PASS: {mode}, interface counters, loopback Ping, UDP, TCP accept, duplex data, EOF and closed-port reset')
+                print(f'PASS: {mode}, interface counters, loopback Ping, connected UDP filtering, socket readiness, TCP accept, duplex data, EOF and closed-port reset')
                 return
             if result:
                 raise ValueError(f'{mode} loopback probe failed at stage {result!r}')

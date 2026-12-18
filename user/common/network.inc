@@ -115,6 +115,12 @@ SYSTEM_NET_DGRAM_SEND = 188
 SYSTEM_NET_DGRAM_RECV = 189
 SYSTEM_NET_DGRAM_CLOSE = 190
 
+; Connect a UDP socket to a unicast peer. R9 handle (0 = default),
+; R10 IPv4, R8 port. Both zero disconnect. Changing peer requires an
+; empty RX queue and idle transmitter. SEND with R10=R8=0 uses the peer.
+; Packets from other addresses or ports never enter a connected queue.
+SYSTEM_NET_DGRAM_CONNECT = 198
+
 ; Original MSG_PEEK returns byte counts without copying or consuming.
 ; Handle zero selects the caller's default socket.
 SYSTEM_NET_DGRAM_PEEK = 191   ; R9 handle, first datagram length or zero

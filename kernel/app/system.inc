@@ -89,10 +89,7 @@ app_h_system:
 .no_new_network:
         ; Bind/listen are also used by the loopback interface. Only
         ; operations requiring an external route wait for configuration.
-        cmp     rax, SYSTEM_NET_UDP_SEND
-        je      .check_datagram
-        cmp     rax, SYSTEM_NET_DGRAM_SEND
-        je      .check_datagram
+        ; UDP checks the effective destination after resolving a connected peer.
         cmp     rax, SYSTEM_NET_ECHO
         je      .check_peer
         cmp     rax, SYSTEM_NET_PING
@@ -106,11 +103,9 @@ app_h_system:
 .check_peer:
         cmp     byte [r12 + CPU_FRAME_RSI], 127
         jne     .network_unavailable
-        jmp     .dispatch
-.check_datagram:
-        cmp     byte [r12 + CPU_FRAME_R10], 127
-        jne     .network_unavailable
 .dispatch:
+        cmp     rax,SYSTEM_NET_DGRAM_CONNECT
+        je      .udp
         cmp     rax,SYSTEM_NET_STREAM_PEEK
         je      .tcp
         cmp     rax,SYSTEM_NET_DGRAM_PEEK

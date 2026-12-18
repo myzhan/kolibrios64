@@ -71,7 +71,23 @@ end if
         call    append_text
 .loop:
         call    paint_if_dirty
-        mov     esi, 5
+        mov     rsi, EVENT_FOREVER
+if SERVER_TCP
+        mov     edi, EVENT_KEY or EVENT_STREAM_READ
+        mov     r9, [stream]
+        test    r9, r9
+        jnz     .watch_stream
+        mov     r9, [listener]
+        jmp     .watch
+.watch_stream:
+        cmp     qword [greeting_offset], greeting.end - greeting
+        jae     .watch
+        or      edi, EVENT_STREAM_WRITE
+.watch:
+else
+        mov     edi, EVENT_KEY or EVENT_DGRAM_READ
+        xor     r8d, r8d
+end if
         call    wait_key
         cmp     edx, 1                  ; Esc
         je      exit_server
@@ -147,6 +163,7 @@ finish:
         call    paint_if_dirty
 .wait:
         mov     rsi, EVENT_FOREVER
+        mov     edi, EVENT_KEY
         call    wait_key
         cmp     edx, 1
         je      exit_server
@@ -183,7 +200,6 @@ end if
         ret
 
 wait_key:
-        mov     edi, EVENT_KEY
         mov     eax, SYS_WAIT_EVENT
         syscall
         xor     edx, edx

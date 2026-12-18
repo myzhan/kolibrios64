@@ -83,6 +83,12 @@ app_event_status:
         add     rsp, 40
         mov     eax, r10d
 .volume:
+        test    dword [r13+thread_event_mask],EVENT_DGRAM_READ or EVENT_STREAM_READ or EVENT_STREAM_WRITE
+        jz      .background
+        sub     rsp,40
+        call    app_socket_events
+        add     rsp,40
+.background:
         cmp     byte [r13+thread_bgr_state],2
         jne     .check_redraw
         or      eax,EVENT_BACKGROUND
@@ -184,13 +190,72 @@ app_event_status:
         clc
         ret
 
+; The scheduler rechecks ownership by handle, never by a saved socket
+; pointer. If another thread closed a watched socket, wake the waiter so
+; its next I/O reports the stale handle. No receive or accept is consumed.
+app_socket_events:
+        push    r13
+        push    rsi
+        sub     rsp,40
+        mov     r10d,eax
+        mov     r8d,[r13+thread_event_mask]
+        test    r8d,EVENT_DGRAM_READ
+        jz      .tcp
+        mov     r11,[r13+thread_event_udp]
+        call    net_udp_lookup
+        test    rax,rax
+        jz      .datagram
+        cmp     byte [rax+udp_rx_count],0
+        jne     .datagram
+        cmp     byte [rax+udp_tx_error],0
+        je      .tcp
+.datagram:
+        or      r10d,EVENT_DGRAM_READ
+.tcp:
+        test    r8d,EVENT_STREAM_READ or EVENT_STREAM_WRITE
+        jz      .out
+        mov     r11,[r13+thread_event_tcp]
+        call    net_tcp_lookup
+        test    r13,r13
+        jz      .failed
+        cmp     byte [r13+tcp_state],TCP_FAILED
+        je      .failed
+        cmp     byte [r13+tcp_state],TCP_LISTEN
+        jne     .stream
+        call    tcp_oldest_pending
+        test    rsi,rsi
+        jnz     .readable
+        jmp     .out
+.stream:
+        cmp     byte [r13+tcp_state],TCP_CONNECTED
+        jne     .out
+        cmp     dword [r13+tcp_tx_len],TCP_TX_CAPACITY
+        jae     .read
+        or      r10d,EVENT_STREAM_WRITE
+.read:
+        cmp     dword [r13+tcp_rx_len],0
+        jne     .readable
+        cmp     byte [r13+tcp_peer_fin],0
+        je      .out
+.readable:
+        or      r10d,EVENT_STREAM_READ
+        jmp     .out
+.failed:
+        or      r10d,EVENT_STREAM_READ or EVENT_STREAM_WRITE
+.out:
+        mov     eax,r10d
+        add     rsp,40
+        pop     rsi
+        pop     r13
+        ret
+
 app_h_wait_event:
         app_enter
         mov     r12, rcx
         mov     rbp, [app_task_running]
         mov     r13, [app_thread_running]
         mov     r14, [r12 + CPU_FRAME_RDI]
-        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_THREAD_MESSAGE or EVENT_PIPE_READ or EVENT_CHILD_EXIT or EVENT_KEY_LOCKS or EVENT_REDRAW or EVENT_WINDOW_RESIZE or EVENT_CLIPBOARD or EVENT_EXT_BUTTONS or EVENT_IPC or EVENT_SIGNAL or EVENT_SERIAL_RX or EVENT_BACKGROUND)
+        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_THREAD_MESSAGE or EVENT_PIPE_READ or EVENT_CHILD_EXIT or EVENT_KEY_LOCKS or EVENT_REDRAW or EVENT_WINDOW_RESIZE or EVENT_CLIPBOARD or EVENT_EXT_BUTTONS or EVENT_IPC or EVENT_SIGNAL or EVENT_SERIAL_RX or EVENT_BACKGROUND or EVENT_DGRAM_READ or EVENT_STREAM_READ or EVENT_STREAM_WRITE)
         jnz     .invalid
         mov     r15, [r12 + CPU_FRAME_RSI]
         cmp     r15, EVENT_FOREVER
@@ -226,6 +291,31 @@ app_h_wait_event:
         test    rax, rax
         jz      .missing
 .set:
+        test    r14d,EVENT_DGRAM_READ
+        jz      .stream
+        mov     r11,[r12+CPU_FRAME_R8]
+        mov     eax,r11d
+        cmp     rax,r11
+        jne     .invalid
+        call    net_udp_lookup
+        test    rax,rax
+        jz      .missing
+        mov     [r13+thread_event_udp],r11
+.stream:
+        test    r14d,EVENT_STREAM_READ or EVENT_STREAM_WRITE
+        jz      .store
+        mov     r11,[r12+CPU_FRAME_R9]
+        mov     [r13+thread_event_tcp],r11
+        call    net_tcp_lookup
+        mov     rax,r13
+        mov     r13,[app_thread_running]
+        test    rax,rax
+        jz      .missing
+        test    r14d,EVENT_STREAM_WRITE
+        jz      .store
+        cmp     byte [rax+tcp_state],TCP_LISTEN
+        je      .invalid
+.store:
         mov     [r13 + thread_event_mask], r14d
         mov     [r13 + thread_wake], r15
         mov     rax, [r12 + CPU_FRAME_RDX]

@@ -1,5 +1,28 @@
 ; Native TCP listener operations use the same table and handle namespace
 ; as outbound streams. A pending child is private to its listener until accept.
+; R11 is a validated listener handle. Return the oldest completed child
+; in RSI without consuming it. Shared by ACCEPT and the readiness check.
+tcp_oldest_pending:
+        mov     r13,[net_tcp_sockets]
+        xor     esi,esi
+        mov     rdx,-1
+.pending:
+        test    r13,r13
+        jz      .result
+        cmp     [r13+tcp_parent],r11
+        jne     .next_pending
+        cmp     byte [r13+tcp_state],TCP_CONNECTED
+        jne     .next_pending
+        cmp     [r13+tcp_handle],rdx
+        jae     .next_pending
+        mov     rsi,r13
+        mov     rdx,[r13+tcp_handle]   ; oldest completed handshake
+.next_pending:
+        mov     r13,[r13+tcp_next]
+        jmp     .pending
+.result:
+        ret
+
 app_h_tcp_listen:
         app_enter
         mov     r12, rcx
@@ -45,24 +68,7 @@ app_h_tcp_listen:
         jz      .missing
         cmp     byte [r13 + tcp_state], TCP_LISTEN
         jne     .invalid
-        mov     r13,[net_tcp_sockets]
-        xor     esi,esi
-        mov     rdx,-1
-.pending:
-        test    r13,r13
-        jz      .result
-        cmp     [r13+tcp_parent],r11
-        jne     .next_pending
-        cmp     byte [r13+tcp_state],TCP_CONNECTED
-        jne     .next_pending
-        cmp     [r13+tcp_handle],rdx
-        jae     .next_pending
-        mov     rsi,r13
-        mov     rdx,[r13+tcp_handle]   ; oldest completed handshake
-.next_pending:
-        mov     r13,[r13+tcp_next]
-        jmp     .pending
-.result:
+        call    tcp_oldest_pending
         test    rsi,rsi
         jz      .again
         mov     qword [rsi + tcp_parent], 0

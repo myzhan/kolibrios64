@@ -11,6 +11,10 @@ EVENT_PCM_VOLUME = 32           ; PCM setting changed, including global volume s
 EVENT_MESSAGE = 64              ; process mailbox contains a message until PROC_RECEIVE
 EVENT_PIPE_READ = 128           ; RDX = owned reader or socket-pair endpoint. Data or EOF is ready.
 EVENT_CHILD_EXIT = 256          ; R10 = direct child PID. PROC_WAIT still reaps the exit status.
+; Socket events are level-triggered. Zero watches the process default.
+EVENT_DGRAM_READ = 1048576      ; R8 UDP handle, datagram or pending error
+EVENT_STREAM_READ = 2097152     ; R9 TCP handle, data, FIN, failure or accept
+EVENT_STREAM_WRITE = 4194304    ; R9 TCP stream, connected with space or failure
 EVENT_BACKGROUND = 524288       ; original event 5, see SYSTEM_BACKGROUND_DAMAGE
 EVENT_SERIAL_RX = 262144        ; any process-owned COM port has unread bytes, until read or purged
 EVENT_SIGNAL = 131072          ; thread has pending 24-byte signals

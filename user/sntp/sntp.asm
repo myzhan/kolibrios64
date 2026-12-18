@@ -349,6 +349,13 @@ exchange:
         call    system_call
         test    rax, rax
         js      .fail
+        mov     edi, SYSTEM_NET_DGRAM_CONNECT
+        xor     r9d, r9d
+        mov     r10d, [peer]
+        mov     r8d, [port]
+        call    system_call
+        test    rax, rax
+        js      .close_fail
         mov     dword [tries], 3
 .send:
         ; A delayed response from an earlier retry cannot supply the RTT
@@ -364,8 +371,8 @@ exchange:
         mov     edi, SYSTEM_NET_UDP_SEND
         mov     rsi, [send_buffer]
         mov     edx, [send_length]
-        mov     r10d, [peer]
-        mov     r8d, [port]
+        xor     r10d, r10d
+        xor     r8d, r8d
         call    system_call
 .poll:
         mov     edi, SYSTEM_NET_UDP_RECV
@@ -421,13 +428,20 @@ exchange:
         mov     [corrected], rdx
         jmp     .close_ok
 .wait:
-        xor     edi, edi
-        mov     esi, 1
+        ; Ignore malformed replies without extending the original deadline.
+        call    ticks
+        sub     rdx, [sent_ticks]
+        mov     esi, NTP_TIMEOUT
+        sub     rsi, rdx
+        jbe     .retry
+        mov     edi, EVENT_DGRAM_READ
+        xor     r8d, r8d
         mov     eax, SYS_WAIT_EVENT
         syscall
-        sub     rdx, [sent_ticks]
-        cmp     rdx, NTP_TIMEOUT
-        jb      .poll
+        test    rax, rax
+        js      .close_fail
+        jnz     .poll
+.retry:
         dec     dword [tries]
         jnz     .send
 .close_fail:
