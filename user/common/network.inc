@@ -134,7 +134,9 @@ NET_CFG_DNS = 12
 NET_CONFIG_SIZE = 16
 
 ; One outbound IPv4 byte stream per process. Connect queues an active open.
-; Send/receive return a short byte count or NET_TCP_AGAIN; receive returns
+; Send copies into a 128 KiB ring. Its return value counts queued bytes,
+; not acknowledgements. Send/receive can return a short byte count or
+; NET_TCP_AGAIN when no progress is possible. Receive returns
 ; zero after the peer's FIN and all buffered data, or a negative error.
 SYSTEM_NET_TCP_CONNECT = 45    ; RSI IPv4 wire order, RDX remote port
 SYSTEM_NET_TCP_SEND = 46       ; RSI input, RDX bytes (nonzero)

@@ -94,7 +94,9 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
         deliver(6,data[:16]+struct.pack('!H',check)+data[18:])
 
     first = next_tcp(lambda s,a,f,b:f == 2)
+    syn_ts = last_ts
     assert next_tcp(lambda s,a,f,b:f == 2)[:4] == first[:4]
+    assert (last_ts - syn_ts) & MASK >= 300, 'early SYN retransmission'
     ours = first[0]+1
     theirs = 0xfffffff0
     segment(theirs,ours,0x12,options=struct.pack('!BBH',2,4,47)+bytes([1,3,3,5]),window=0)
@@ -102,31 +104,51 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
     probe = next_tcp(lambda s,a,f,b:bool(b))
     assert probe[4:] == (32768, clock)
     assert probe[3] == b'G' and probe[0] == (ours&MASK)
+    persist_ts = last_ts
     assert next_tcp(lambda s,a,f,b:bool(b))[:4] == probe[:4]
+    assert (last_ts - persist_ts) & MASK >= 512, 'early zero-window probe'
     ours += 1
     segment(theirs,ours,0x10,window=2)  # scaled to 64 bytes, 47-byte peer MSS less 12 option bytes
     # Drop the first full request segment, then acknowledge only its first 16 bytes.
     first = next_tcp(lambda s,a,f,b: bool(b))
     assert first[0] == (ours&MASK) and first[1] == (theirs&MASK) and len(first[3]) == 35
+    data_ts = last_ts
+    # Both segments must leave before the first ACK. The second is
+    # limited by the scaled window and is not retransmitted on timeout.
+    second = next_tcp(lambda s,a,f,b:bool(b))
+    assert second[0] == ((ours+35)&MASK) and len(second[3]) == 29
     assert next_tcp(lambda s,a,f,b: bool(b))[:4] == first[:4]
-    request = b'G'+first[3][:16]
+    assert (last_ts - data_ts) & MASK >= 300, 'ambiguous RTT sample after retry'
+    request = b'G'+first[3]+second[3]
     ours += 16
     segment(theirs,ours,0x10)
-    while not request.endswith(b'\r\n\r\n'):
-        part = next_tcp(lambda s,a,f,b:s == (ours&MASK) and bool(b))[3]
-        assert len(part) <= 35
-        request += part
-        ours += len(part)
-        segment(theirs,ours,0x10)
+    # Two duplicate ACKs followed by a window change must not fast-retry.
+    sent = last_ts
+    for window in (1024, 1024, 1025, 1025, 1025):
+        segment(theirs, ours, 0x10, window=window)
+    assert not any(p[12:14] == b'\x08\x00' and p[23] == 6 and len(p) > 66
+                   for p in frames(.25)), 'premature fast retransmit'
+    segment(theirs, ours, 0x10, window=1025)
+    retry = next_tcp(lambda s,a,f,b:bool(b))
+    assert retry[0] == (ours&MASK) and retry[3] == request[17:52]
+    assert (last_ts - sent) & MASK < 300, 'fast retransmit waited for timeout'
+    # A cumulative ACK can cover previously transmitted bytes beyond
+    # the end of the retried segment. Do not wind SND.NXT backwards.
+    ours += 48
+    segment(theirs, ours, 0x10)
     assert request == b'GET /wire.bin HTTP/1.1\r\nHost: fixture.test\r\nConnection: close\r\n\r\n'
     reply = b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n'+BODY
-    segment(theirs+128,ours,0x18,reply[128:256])
-    next_tcp(lambda s,a,f,b:a == (theirs&MASK) and f == 0x10)
+    # The first gap crosses sequence zero. Keep the first bytes on
+    # conflicting overlaps and publish nothing before the gap closes.
+    for offset, data in ((128,reply[128:256]), (128,b'X'*128),
+                         (240,b'Y'*16+reply[256:417])):
+        segment(theirs+offset,ours,0x18,data)
+        next_tcp(lambda s,a,f,b:a == (theirs&MASK) and f == 0x10)
     segment(theirs,ours,0x18,b'Bad',corrupt=True)
     # Negotiated timestamps are mandatory even when the sequence is correct.
     segment(theirs,ours,0x18,b'Bad',timestamp=False)
     clock = 0  # wrap TSval and the sequence number in the same segment
-    segment(theirs,ours,0x18,reply[:417])
+    segment(theirs,ours,0x18,reply[:128])
     assert next_tcp(lambda s,a,f,b:a == ((theirs+417)&MASK))[5] == 0
     clock = MASK
     segment(theirs+417,ours,0x18,b'Bad')
@@ -134,13 +156,15 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
     clock = 1
     segment(theirs,ours,0x18,reply[:417])  # same bytes must be acknowledged only once
     next_tcp(lambda s,a,f,b:a == ((theirs+417)&MASK))
-    segment(theirs+400,ours,0x18,reply[400:1070])
-    assert next_tcp(lambda s,a,f,b:a == ((theirs+1070)&MASK))[5] == 1
+    # The out-of-order tail itself arrives as reversed IPv4 fragments.
+    # Its FIN must remain pending until the missing middle arrives.
     segment(theirs+1070,ours,0x19,reply[1070:])
+    assert next_tcp(lambda s,a,f,b:a == ((theirs+417)&MASK) and f == 0x10)[5] == 1
+    segment(theirs+400,ours,0x18,reply[400:1070] + b'Z'*97)
     fin = next_tcp(lambda s,a,f,b:f == 0x11)
     assert fin[0] == (ours&MASK) and fin[1] == ((theirs+len(reply)+1)&MASK)
     segment(theirs+len(reply)+1,ours+1,0x10)
     fat = runpy.run_path(str(h['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
     assert fat((art/'disk.img').read_bytes()).read('/WIRE.BIN') == BODY
     d.key('esc')
-    print('PASS: HTTP hostname, SYN and data retries, peer MSS, negotiated window scaling, timestamps and PAWS, zero-window persist, partial ACK, wraparound, overlap, duplicate/out-of-order segments, checksum, fragmented FIN and exact FAT32 bytes')
+    print('PASS: HTTP hostname, timed and fast retransmission, peer MSS, negotiated window scaling, timestamps and PAWS, zero-window persist, partial ACK, wraparound, overlap, first-arrival TCP reassembly, checksum, deferred fragmented FIN and exact FAT32 bytes')

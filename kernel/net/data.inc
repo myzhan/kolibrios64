@@ -29,6 +29,12 @@ net_tcp_count: dd 0
 net_tcp_number: dd 65551
 net_tcp_time_wait: db TCP_TIME_WAIT_SLOTS * TCP_TIME_WAIT_SIZE dup 0
 net_tcp_time_wait_pending: db 0
+net_tcp_reset_yield: db 0
+align 4
+net_tcp_reset_count: dd 0
+net_tcp_reset_head: dd 0
+align 8
+net_tcp_resets: db TCP_INPUT_LIMIT * TCP_TIME_WAIT_SIZE dup 0
         align 4
 net_tcp_port_next: dw 0xc000
 

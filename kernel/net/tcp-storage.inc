@@ -39,6 +39,8 @@ tcp_init_slot:
         mov     [r13+tcp_nxt],eax
         mov     dword [r13+tcp_rx_capacity],TCP_RX_DEFAULT
         mov     word [r13+tcp_mss],TCP_MSS
+        mov     dword [r13+tcp_cwnd],TCP_TX_CAPACITY
+        mov     dword [r13+tcp_ssthresh],TCP_TX_CAPACITY
 .out:
         ret
 
@@ -61,11 +63,23 @@ tcp_free:
         mov     eax,[rsp+32]
         mov     rcx,[r13+tcp_rx_pages+rax*8]
         test    rcx,rcx
-        jz      .meta           ; pages are allocated in ring order
+        jz      .skip           ; out-of-order arrivals allocate sparse pages
+        call    pmm_free_page
+.skip:
+        inc     dword [rsp+32]
+        cmp     dword [rsp+32],TCP_RX_PAGES + TCP_RX_MAPS
+        jb      .free_page
+.tx:
+        mov     dword [rsp+32],0
+.free_tx:
+        mov     eax,[rsp+32]
+        mov     rcx,[r13+tcp_tx_pages+rax*8]
+        test    rcx,rcx
+        jz      .meta
         call    pmm_free_page
         inc     dword [rsp+32]
-        cmp     dword [rsp+32],TCP_RX_PAGES
-        jb      .free_page
+        cmp     dword [rsp+32],TCP_TX_PAGES
+        jb      .free_tx
 .meta:
         mov     rcx,r13
         call    pmm_free_page
@@ -81,50 +95,6 @@ net_tcp_release_all:
         call    tcp_free
         jmp     .next
 .out:
-        app_leave
-        ret
-
-; R15 payload and ECX bytes within the advertised window. Return in
-; EAX the bytes actually stored. Allocation failure leaves the suffix
-; unacknowledged so the sender can retransmit it.
-tcp_rx_append:
-        app_enter
-        cld
-        mov     ebx,ecx
-        mov     rsi,r15
-        xor     ebp,ebp
-.next:
-        cmp     ebp,ebx
-        je      .done
-        mov     r14d,[r13+tcp_rx_head]
-        add     r14d,[r13+tcp_rx_len]
-        mov     eax,[r13+tcp_rx_capacity]
-        dec     eax
-        and     r14d,eax
-        mov     r12d,r14d
-        shr     r12d,MM_PAGE_SHIFT
-        and     r14d,MM_PAGE_SIZE-1
-        mov     rdx,[r13+tcp_rx_pages+r12*8]
-        test    rdx,rdx
-        jnz     .copy
-        call    pmm_alloc_page
-        test    eax,eax
-        jnz     .done
-        mov     [r13+tcp_rx_pages+r12*8],rdx
-.copy:
-        lea     rdi,[rdx+r14]
-        mov     ecx,MM_PAGE_SIZE
-        sub     ecx,r14d
-        mov     eax,ebx
-        sub     eax,ebp
-        cmp     ecx,eax
-        cmova   ecx,eax
-        add     ebp,ecx
-        add     [r13+tcp_rx_len],ecx
-        rep movsb
-        jmp     .next
-.done:
-        mov     eax,ebp
         app_leave
         ret
 
@@ -163,4 +133,75 @@ tcp_rx_read:
         xor     eax,eax
 .out:
         app_leave
+        ret
+
+; Append from the validated user range. The caller publishes tcp_tx_len
+; only on success. Pages retained after a failed copy remain unreachable
+; from TX until the next successful write overwrites those bytes.
+assert TCP_TX_CAPACITY = TCP_TX_PAGES * MM_PAGE_SIZE
+assert (TCP_TX_CAPACITY and (TCP_TX_CAPACITY - 1)) = 0
+tcp_tx_append:
+        app_enter
+        mov     rsi,[r12 + CPU_FRAME_RSI]
+        mov     ebx,[r13 + tcp_tx_head]
+        add     ebx,[r13 + tcp_tx_len]
+.next:
+        and     ebx,TCP_TX_CAPACITY-1
+        mov     r12d,ebx
+        shr     r12d,MM_PAGE_SHIFT
+        mov     rdx,[r13 + tcp_tx_pages + r12*8]
+        test    rdx,rdx
+        jnz     .copy
+        call    pmm_alloc_page
+        test    eax,eax
+        jnz     .nomem
+        mov     [r13 + tcp_tx_pages + r12*8],rdx
+.copy:
+        mov     eax,ebx
+        and     eax,MM_PAGE_SIZE-1
+        add     rdx,rax
+        mov     edi,MM_PAGE_SIZE
+        sub     edi,eax
+        cmp     rdi,r14
+        cmova   rdi,r14
+        mov     rcx,rsi
+        mov     r8,rdi
+        call    app_copy_from_user
+        test    eax,eax
+        jnz     .out
+        add     rsi,rdi
+        add     ebx,edi
+        sub     r14,rdi
+        jnz     .next
+.out:
+        app_leave
+        ret
+.nomem:
+        mov     eax,APP_ENOMEM
+        jmp     .out
+
+; R10D wire sequence in host order, R15D length, RDI payload destination.
+; Only data segments use this path. Keep R11 (IP header) for the checksum.
+tcp_tx_copy:
+        mov     edx,r10d
+        sub     edx,[r13 + tcp_una]
+        add     edx,[r13 + tcp_tx_head]
+        mov     r8d,r15d
+.next:
+        and     edx,TCP_TX_CAPACITY-1
+        mov     eax,edx
+        shr     eax,MM_PAGE_SHIFT
+        mov     rsi,[r13 + tcp_tx_pages + rax*8]
+        mov     eax,edx
+        and     eax,MM_PAGE_SIZE-1
+        add     rsi,rax
+        mov     ecx,MM_PAGE_SIZE
+        sub     ecx,eax
+        cmp     ecx,r8d
+        cmova   ecx,r8d
+        add     edx,ecx
+        sub     r8d,ecx
+        rep movsb
+        test    r8d,r8d
+        jnz     .next
         ret

@@ -12,7 +12,7 @@ include '../../user/common/network.inc'
 
 virtual at 0x100600000
 frame  rd CLIENT_W * CLIENT_H
-input  rb 1500
+input  rb 128*1024+1
 end virtual
 
 start:
@@ -149,20 +149,29 @@ start:
         call    system
         cmp     rax,1
         jne     fail
-        ; A peer MSS larger than our MTU must still yield 1448 data bytes plus timestamps.
+        ; Fill the send ring with a non-page-periodic pattern. A short
+        ; write must leave the extra byte unqueued until space opens.
         lea     rdi,[input]
-        mov     ecx,1500
-        mov     al,0xa5
-        rep stosb
+        xor     eax,eax
+        mov     ecx,128*1024
+.pattern:
+        stosb
+        inc     eax
+        cmp     eax,251
+        jb      .next
+        xor     eax,eax
+.next:
+        loop    .pattern
         mov     edi,SYSTEM_NET_STREAM_SEND
         lea     rsi,[input]
-        mov     edx,1500
+        mov     edx,128*1024+1
         mov     r10,r13
         call    system
-        cmp     rax,1448
+        cmp     rax,128*1024
         jne     fail
         ; The peer withholds its ACK until all 128 KiB are queued. This
         ; second send gates reads without relying on guest or host timing.
+        mov     byte [input],0xa5
 .gate:
         mov     edi,SYSTEM_NET_STREAM_SEND
         lea     rsi,[input]

@@ -93,10 +93,12 @@ app_h_tcp_listen:
 ; RBP points at its IPv4 header, R12 at TCP, R15 at payload.
 tcp_receive_listener:
         app_enter
-        mov     al, [r12 + 13]
-        and     al, TCP_SYN or TCP_ACK or TCP_FIN or TCP_RST
-        cmp     al, TCP_SYN
-        jne     .out
+        test    byte [r12 + 13], TCP_RST
+        jnz     .out
+        test    byte [r12 + 13], TCP_SYN or TCP_ACK
+        jz      .out
+        cmp     word [r12 + 2], 0
+        je      .out
         cmp     word [r12], 0
         je      .out
         mov     eax, [rbp + 12]
@@ -111,12 +113,18 @@ tcp_receive_listener:
         je      .out
         test    byte [rbp - ETH_HEADER + 6], 1
         jnz     .out
+        call    net_broadcast_route
+        jc      .out
 .local:
+        test    byte [r12 + 13], TCP_ACK
+        jnz     .reject
+        test    byte [r12 + 13], TCP_FIN
+        jnz     .out
         mov     ax, [r12 + 2]
         mov     r13,[net_tcp_sockets]
 .find:
         test    r13,r13
-        jz      .out
+        jz      .reject
         cmp     byte [r13+tcp_state],TCP_LISTEN
         jne     .advance
         cmp     [r13+tcp_local_port],ax
@@ -178,6 +186,9 @@ tcp_receive_listener:
         mov     [r13 + tcp_window], eax
         call    tcp_pending_deadline
         mov     byte [r13 + tcp_state], TCP_SYN_RECV
+        jmp     .out
+.reject:
+        call    tcp_queue_reset
 .out:
         app_leave
         ret

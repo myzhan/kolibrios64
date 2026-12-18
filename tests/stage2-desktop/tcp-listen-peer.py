@@ -112,38 +112,89 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip):
     assert fin[1] == server_seq & MASK and fin[2] == (seq + 1) & MASK
     segment(seq + 1, server_seq + 1, 0x10)
     expect_text('TCP server passed')
-    segment(200, 0, 2, source=CLIENT + 1)
-    assert all(t[0] != CLIENT + 1 for t in tcp_frames(.35)), 'closed listener accepted SYN'
+    # Only TIME_WAIT retains the old tuple. New peers get a reset,
+    # with ACK derived from SYN + payload or SEQ taken from an ACK.
+    segment(MASK-1, 0, 2, b'xyz', source=CLIENT + 1)
+    reset = expect(lambda t: t[0] == CLIENT + 1)
+    assert reset[1:] == (0, 2, 0x14, b'', 0), reset
+    segment(300, 0x89abcdef, 0x10, source=CLIENT + 1)
+    reset = expect(lambda t: t[0] == CLIENT + 1)
+    assert reset[1:] == (0x89abcdef, 0, 4, b'', 0), reset
+    segment(400, 501, 0x14, source=CLIENT + 1)
+    segment(402, 0, 2, source=CLIENT + 1, corrupt=True)
+    assert all(t[0] != CLIENT + 1 for t in tcp_frames(.35)), 'reset loop or invalid checksum'
     port = 9091
     pending = {}
+    initial = 0x7ffff000  # future RX spans the signed sequence boundary
     for i in range(20):
         source = CLIENT + i
-        segment(2000+i, 0, 2, source=source, options=struct.pack('!BBH', 2, 4, 9000) + bytes([1, 3, 3, 255]))
+        segment(initial+i, 0, 2, source=source, options=struct.pack('!BBH', 2, 4, 9000) + bytes([1, 3, 3, 255]))
         syn = expect(lambda t: t[0] == source and t[3] == 0x12)
-        assert syn[2] == 2001+i
+        assert syn[2] == initial+1+i
         pending[source] = (syn[1]+1) & MASK
     segment(2020, 0, 2, source=CLIENT+20)
     assert all(t[0] != CLIENT+20 for t in tcp_frames(.35)), 'backlog exceeded 20'
-    seq, server_seq = 2001, pending[CLIENT]
+    seq, server_seq = initial+1, pending[CLIENT]
     segment(seq, server_seq, 0x10, window=1)  # excessive shift capped at 14
-    full = expect(lambda t: t[0] == CLIENT and bool(t[4]))
-    assert full[1] == server_seq and full[4] == bytes([0xa5])*1448
-    assert full[5] == 32768
+    capacity = 128 * 1024
+    outgoing = (bytes(range(251)) * 523)[:capacity] + b'\xa5'
+    start_seq = server_seq
+
+    def flight(offset, end):
+        # No ACKs inside this batch. Check every segment, including pages
+        # split across two DMA frames and the wrapped write at the end.
+        while offset < end:
+            part = expect(lambda t: t[0] == CLIENT and bool(t[4]) and
+                          ((t[1]-start_seq) & MASK) >= offset)
+            assert part[1] == (start_seq + offset) & MASK
+            if offset == 0:
+                assert len(part[4]) == 1448 and part[5] == 32768
+            assert 0 < len(part[4]) <= min(1448, end-offset)
+            assert part[4] == outgoing[offset:offset+len(part[4])]
+            offset += len(part[4])
+        return part
+
+    flight(0, 16384)
+    assert not any(t[4] and ((t[1]-start_seq)&MASK) >= 16384 for t in tcp_frames(.2))
     # Keep the server blocked on its second send while we fill the entire
     # scaled window. The last packet straddles its right edge.
     body = bytes(range(256)) * 563
-    capacity = 128 * 1024
+    # Allocate the highest RX page first and cross bitmap boundaries.
+    # An out-of-window FIN must not close the stream. No queued data
+    # can contribute to STREAM_PEEK or advance the cumulative ACK yet.
+    segment(seq+capacity, server_seq, 0x11, window=1)
+    expect(lambda t: t[0] == CLIENT and t[2] == seq and not t[4])
+    future = {32400, 64800, 97200, 130800}
+    for offset in sorted(future, reverse=True):
+        segment(seq+offset, server_seq, 0x18, body[offset:offset+1200], window=1)
+        ack = expect(lambda t: t[0] == CLIENT and t[2] == seq and not t[4])
+        assert ack[5] == capacity >> 2
     for offset in range(0, capacity, 1200):
-        segment(seq, server_seq, 0x18, body[offset:offset+1200])
-        accepted = min(1200, capacity-offset)
+        if offset in future:
+            continue
+        # Older sequences cannot reopen the sender's 16 KiB window.
+        segment(seq, server_seq, 0x18, body[offset:offset+1200], window=2 if not offset else 1)
+        accepted = min(2400 if offset+1200 in future else 1200, capacity-offset)
         seq += accepted
         ack = expect(lambda t: t[0] == CLIENT and t[2] == seq)
         assert ack[5] == (capacity-offset-accepted) >> 2
-    server_seq = (server_seq + 1448) & MASK
-    segment(seq, server_seq, 0x10)
-    gate = expect(lambda t: t[0] == CLIENT and t[1] == server_seq and bool(t[4]))
-    assert gate[4] == bytes([0xa5])
-    server_seq = (server_seq + 1) & MASK
+        if not offset:
+            assert not any(t[4] and ((t[1]-start_seq)&MASK) >= 16384
+                           for t in tcp_frames(.2)), 'stale SND.WL1 widened the window'
+    # Slide by one scaled window per cumulative ACK. A slow guest can
+    # have timed out while the receive ring filled, so ACK smaller bursts
+    # as well once we have proved the initial multi-segment flight.
+    offset = 16384
+    while offset < len(outgoing):
+        server_seq = (start_seq + offset) & MASK
+        segment(seq, server_seq, 0x10, window=1)
+        gate = expect(lambda t: t[0] == CLIENT and bool(t[4]) and
+                      ((t[1]-start_seq) & MASK) >= offset)
+        assert gate[1] == server_seq
+        assert 0 < len(gate[4]) <= 1448
+        assert gate[4] == outgoing[offset:offset+len(gate[4])]
+        offset += len(gate[4])
+    server_seq = (start_seq + offset) & MASK
     segment(seq, server_seq, 0x10)
     if gate[5] < 300:
         expect(lambda t: t[0] == CLIENT and t[2] == seq and t[5] >= 300)
@@ -157,4 +208,4 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip):
     assert fin[2] == seq+1
     segment(seq+1, server_seq+1, 0x10)
     expect_text('TCP ring passed')
-    print('PASS listener backlog 1/20, SYN retry, timestamps and fallback, accept, pending cleanup, 144000-byte scaled ring and FIN')
+    print('PASS listener backlog 1/20, closed-port resets, SYN retry, timestamps and fallback, accept, pending cleanup, 128 KiB send ring, cumulative ACKs, sparse TCP reassembly, stale window rejection, 144000-byte receive ring and FIN')

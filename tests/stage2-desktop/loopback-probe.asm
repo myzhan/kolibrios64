@@ -266,6 +266,29 @@ end if
         jne     report
         cmp     r9d,64
         jne     report
+        ; A SYN to an unused local port must fail before the first RTO.
+        mov     byte [stage],'X'
+        mov     esi,0x0200007f
+        mov     edx,23001
+        op      SYSTEM_NET_TCP_CONNECT
+        test    rax,rax
+        js      report
+        mov     ebp,100
+.refused:
+        mov     edi,4
+        mov     esi,1
+        mov     eax,10
+        syscall
+        dec     ebp
+        jz      report
+        op      SYSTEM_NET_TCP_STATUS
+        test    rax,rax
+        jz      .refused
+        cmp     rax,-7
+        jne     report
+        op      SYSTEM_NET_TCP_CLOSE
+        test    rax,rax
+        jnz     report
         mov     byte [stage],'+'
 report:
         xor     edi,edi

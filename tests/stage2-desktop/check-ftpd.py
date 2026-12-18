@@ -21,6 +21,8 @@ builder = runpy.run_path(str(root/'tools/build-fat32-image.py'))
 Fat32 = runpy.run_path(str(root/'tests/stage2-fs/fat32_model.py'))['Fat32']
 PUBLIC = b'Public guest data.\n'
 PRIVATE = b'Private guest data.\n'
+# More than two TX rings, with a period that does not divide a page.
+BULK = bytes(range(251)) * 1103 + b'final short block'
 UPLOAD = bytes(range(256))*30 + b'\x00\xff\r\n'
 ORIGINAL = b'published-before-interruption\x00'
 
@@ -78,6 +80,7 @@ def fixture(art, passive):
     manifest = builder['load_manifest'](root/'user/desktop-manifest.json')
     assets = {
         '/FTP/README.TXT': PUBLIC,
+        '/FTP/BULK.BIN': BULK,
         '/INCOMING/PRIVATE.TXT': PRIVATE,
         '/INCOMING/KEEP.BIN': ORIGINAL,
         '/SETTINGS/FTPD.INI': (
@@ -140,6 +143,7 @@ def check(art, bin_dir):
                 anon.login()
                 assert anon.pwd() == writer.pwd() == '/'
                 assert fetch(anon,'README.TXT') == PUBLIC
+                assert fetch(anon,'BULK.BIN') == BULK
                 assert fetch(writer,'PRIVATE.TXT') == PRIVATE
                 for path in ('../../INCOMING/PRIVATE.TXT', '0:/INCOMING/PRIVATE.TXT'):
                     anon.sendcmd('PASV')
@@ -195,7 +199,7 @@ def check(art, bin_dir):
     assert volume.read('/INCOMING/KEEP.BIN') == ORIGINAL
     assert volume.read('/FTP/README.TXT') == PUBLIC
     assert volume.read('/INCOMING/PRIVATE.TXT') == PRIVATE
-    print('PASS: menu FTP service, concurrent logins, isolated roots, PASV/EPSV/PORT, repeated transfers, upload and canceled overwrite')
+    print('PASS: menu FTP service, concurrent logins, isolated roots, PASV/EPSV/PORT, multi-ring download, repeated transfers, upload and canceled overwrite')
 
 
 if __name__ == '__main__':

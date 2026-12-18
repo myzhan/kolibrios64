@@ -157,7 +157,7 @@ def loopback(art, bin_dir, assembler, fork, builder, *, dhcp):
                 time.sleep(.2)
                 continue
             if result == b'+':
-                print(f'PASS: {mode}, interface counters, loopback Ping, UDP, TCP accept, duplex data and EOF')
+                print(f'PASS: {mode}, interface counters, loopback Ping, UDP, TCP accept, duplex data, EOF and closed-port reset')
                 return
             if result:
                 raise ValueError(f'{mode} loopback probe failed at stage {result!r}')
@@ -180,8 +180,8 @@ def input_model(art, bin_dir, disk):
         hw['wait_frame'](guest, 'net-input', lambda _: serial.exists() and
                          'K64-NET-INPUT-' in serial.read_text())
         if 'K64-NET-INPUT-OK' not in serial.read_text():
-            raise ValueError('TCP queue or ARP table invariant failed')
-    print('PASS: TCP queue saturation, FIFO wrap, page cleanup, ARP eviction and expiry')
+            raise ValueError('TCP timer, queue or ARP table invariant failed')
+    print('PASS: TCP RTT, backoff, persist, congestion window, fast recovery, queue saturation, FIFO wrap, page cleanup, ARP eviction and expiry')
 
 
 def check(art, bin_dir):

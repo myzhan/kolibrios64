@@ -118,6 +118,7 @@ tcp_check_timestamp:
 .fresh:
         mov     ecx, ebx
         sub     ecx, [r13 + tcp_last_ack]
+        test    ecx, ecx          ; signed modulo-2^32 distance
         jg      .accept
         call    tcp_record_timestamp
 .accept:

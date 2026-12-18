@@ -12,6 +12,7 @@ net_neighbors_clear:
         mov     ecx, NET_ARP_LIMIT * ARP_SLOT_SIZE / 8
         rep stosq
         call    tcp_input_drain.discard
+        mov     dword [net_tcp_reset_count], 0
         app_leave
         ret
 

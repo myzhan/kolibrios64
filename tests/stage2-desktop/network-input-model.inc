@@ -86,6 +86,123 @@ network_input_probe:
         mov     eax, 21
         call    net_arp_find
         jc      .bad
+        ; Known RTT samples independent of QEMU host scheduling.
+        lea     r13, [net_frag_rx]
+        mov     rdi, r13
+        xor     eax, eax
+        mov     ecx, TCP_SOCKET_SIZE / 8
+        rep stosq
+        mov     byte [r13 + tcp_state], TCP_CONNECTED
+        mov     dword [r13 + tcp_window], 1024
+        mov     ebp, 100
+        xor     ecx, ecx
+        call    tcp_arm_timer
+        cmp     qword [r13 + tcp_next_try], 400
+        jne     .bad
+        cmp     qword [r13 + tcp_sample], 101
+        jne     .bad
+        inc     dword [r13 + tcp_nxt]
+        mov     ecx, 1
+        call    tcp_arm_timer
+        cmp     qword [r13 + tcp_next_try], 700
+        jne     .bad
+        call    tcp_ack_sample
+        cmp     dword [r13 + tcp_srtt], 0    ; retransmission, ambiguous ACK
+        jne     .bad
+        mov     r8d, 100
+        call    tcp_update_rtt
+        mov     r8d, 60
+        call    tcp_update_rtt
+        cmp     dword [r13 + tcp_srtt], 760
+        jne     .bad
+        cmp     dword [r13 + tcp_rttvar], 190
+        jne     .bad
+        mov     r8d, 135
+        call    tcp_update_rtt
+        cmp     dword [r13 + tcp_srtt], 800
+        jne     .bad
+        cmp     dword [r13 + tcp_rttvar], 183
+        jne     .bad
+        xor     ecx, ecx
+        call    tcp_arm_timer
+        cmp     qword [r13 + tcp_next_try], 383
+        jne     .bad
+        cmp     qword [r13 + tcp_sample], 0  ; partial ACK suffix
+        jne     .bad
+        mov     ecx, TCP_MAX_RETRIES
+        call    tcp_arm_timer
+        cmp     qword [r13 + tcp_next_try], 100 + TCP_RTO_MAX
+        jne     .bad
+        mov     dword [r13 + tcp_window], 0
+        mov     dword [r13 + tcp_tx_len], 1
+        xor     ecx, ecx
+        call    tcp_arm_timer
+        cmp     qword [r13 + tcp_next_try], 100 + TCP_PERSIST_MIN
+        jne     .bad
+        mov     ecx, TCP_MAX_RETRIES
+        call    tcp_arm_timer
+        cmp     qword [r13 + tcp_next_try], 100 + TCP_PERSIST_MAX
+        jne     .bad
+        ; Four segments span the sequence wrap. Stop at cwnd even
+        ; though both the peer and the application allow more bytes.
+        mov     dword [r13 + tcp_una], -16
+        mov     dword [r13 + tcp_nxt], -16
+        mov     dword [r13 + tcp_window], 5000
+        mov     dword [r13 + tcp_tx_len], 8000
+        mov     dword [r13 + tcp_cwnd], 4000
+        mov     word [r13 + tcp_mss], 1000
+        call    tcp_retry_now
+        mov     ebx, 4
+.flight:
+        call    tcp_select_data
+        jc      .bad
+        cmp     r15d, 1000
+        jne     .bad
+        dec     ebx
+        jnz     .flight
+        call    tcp_select_data
+        jc      .bad
+        test    r15d, r15d
+        jnz     .bad
+        cmp     dword [r13 + tcp_nxt], 3984
+        jne     .bad
+        lea     r12, [net_loop_frame]
+        mov     byte [r12 + 13], TCP_ACK
+        mov     word [r12 + 14], 0x8813   ; 5000 network order
+        xor     r11d, r11d
+        xor     r14d, r14d
+        mov     edx, -16
+        call    tcp_duplicate_ack
+        call    tcp_duplicate_ack
+        call    tcp_duplicate_ack
+        call    tcp_select_data
+        jc      .bad
+        cmp     r10d, -16
+        jne     .bad
+        cmp     dword [r13 + tcp_ssthresh], 2000
+        jne     .bad
+        cmp     dword [r13 + tcp_cwnd], 5000
+        jne     .bad
+        mov     edx, -16
+        call    tcp_duplicate_ack
+        cmp     dword [r13 + tcp_cwnd], 6000
+        jne     .bad
+        mov     dword [r13 + tcp_una], 984
+        mov     eax, 1000
+        call    tcp_tx_advance
+        cmp     dword [r13 + tcp_cwnd], 3000
+        jne     .bad
+        cmp     dword [r13 + tcp_tx_head], 1000
+        jne     .bad
+        mov     rbp, [r13 + tcp_next_try]
+        call    tcp_select_data
+        jc      .bad
+        cmp     dword [r13 + tcp_cwnd], 1000
+        jne     .bad
+        cmp     r10d, 984
+        jne     .bad
+        cmp     dword [r13 + tcp_nxt], 3984
+        jne     .bad
         lea     rsi, [.pass]
         jmp     .report
 .bad:
