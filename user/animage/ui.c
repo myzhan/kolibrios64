@@ -35,6 +35,29 @@ static void limit_pan(void) {
     pan_x=clamp(pan_x,0,max(0,width-(VW+z-1)/z));
     pan_y=clamp(pan_y,0,max(0,height-(VH+z-1)/z));
 }
+/* Original cursors.inc and panel_engen.inc. Hover coordinates must stay
+ * separate from the last stroke endpoint, especially for hard contours. */
+enum { CURSOR_LOAD=177, CURSOR_SELECT=178, CURSOR_DELETE=179, CURSOR_MEMORY=1,
+       CURSOR_COUNT=7, CURSOR_BYTES=766 };
+extern __attribute__((visibility("hidden"))) const Byte cursor_files[CURSOR_COUNT][CURSOR_BYTES];
+static long cursors[CURSOR_COUNT],current_cursor;
+static int hover_x,hover_y;
+static void load_cursors(void) {
+    for(int i=0;i<CURSOR_COUNT;++i) {
+        long handle=OS(13,CURSOR_LOAD,cursor_files[i],CURSOR_MEMORY,CURSOR_BYTES);
+        if(handle>0) cursors[i]=handle;
+    }
+}
+static int hover(int x,int y) {
+    int inside=!menu && !modal && x>=VX && x<VX+VW && y>=VY && y<VY+VH;
+    long handle=inside?cursors[min(tool,CURSOR_COUNT-1)]:0;
+    if(handle!=current_cursor && OS(13,CURSOR_SELECT,handle,0,0)>=0) current_cursor=handle;
+    if(!inside) return 0;
+    int z=zooms[zoom_index],sx=pan_x+(x-VX)/z,sy=pan_y+(y-VY)/z;
+    if(hover_x==sx && hover_y==sy) return 0;
+    hover_x=sx; hover_y=sy;
+    return 1;
+}
 static void draw(void) {
     int z=zooms[zoom_index]; limit_pan();
     box(0,0,W,H,0xd5cdcb); box(0,0,W,20,0xe6e6e6);
@@ -44,8 +67,8 @@ static void draw(void) {
     box(130,48,21,21,ink);
     char number[12];
     border(W-75,26,53,18,0x888888,0xffffff); border(W-75,48,53,18,0x888888,0xffffff);
-    draw_label(W-70,31,"X=",0); digits(number,last_x); draw_label(W-56,31,number,0);
-    draw_label(W-70,53,"Y=",0); digits(number,last_y); draw_label(W-56,53,number,0);
+    draw_label(W-70,31,"X=",0); digits(number,hover_x); draw_label(W-56,31,number,0);
+    draw_label(W-70,53,"Y=",0); digits(number,hover_y); draw_label(W-56,53,number,0);
     for(int y=0;y<VH;++y) {
         int sy=pan_y+y/z; if(sy>=height) break;
         for(int x=0;x<VW;++x) {
@@ -74,8 +97,8 @@ static void draw(void) {
             unsigned n=count(edit); draw_label(113,117,edit+(n>53?n-53:0),0);
         } else {
             draw_label(110,101,"PICTURE SIZE X",0); draw_label(110,126,"PICTURE SIZE Y",0);
-            border(219,95,102,20,field==0?0x2277aa:0x888888,0xffffff);
-            border(219,120,102,20,field==1?0x2277aa:0x888888,0xffffff);
+            border(219,95,102,20,dimension_field==0?0x2277aa:0x888888,0xffffff);
+            border(219,120,102,20,dimension_field==1?0x2277aa:0x888888,0xffffff);
             draw_label(225,101,width_text,0);draw_label(225,126,height_text,0);
         }
         border(218,154,60,23,0x777777,0xcccccc); draw_label(241,161,"OK",0);
@@ -93,10 +116,18 @@ static void accept(void) {
 static void action(int m,int item) {
     menu=0; status=0; poly=0;
     if(m==0) {
-        if(item==0) { modal=2; field=0; digits(width_text,width); digits(height_text,height); }
+        if(item==0) { modal=2; dimension_field=0; digits(width_text,width); digits(height_text,height); }
         if(item==1) open_file_dialog();
-        if(item==2 && *filename) save_file(filename);
-        if(item==3 || (item==2 && !*filename)) { modal=1; copy_name(edit,*filename?filename:"/UNTITLED.BMP"); }
+        if(item==2 && (suffix(filename,".bmp") || suffix(filename,".png"))) save_file(filename);
+        else if(item==2 || item==3) {
+            /* Original Save As suggests PNG, including for import-only types. */
+            modal=1;
+            unsigned n=count(filename),end=n;
+            while(end && filename[end-1]!='/' && filename[end-1]!='.') --end;
+            if(end && filename[end-1]=='.') n=end-1;
+            if(!n || n+5>PATH_BYTES) copy_name(edit,"/UNTITLED.PNG");
+            else { memcpy(edit,filename,n); copy_name(edit+n,".png"); }
+        }
         if(item==4) quit=1;
     } else if(m==1) {
         if(item<=1) history(item);
@@ -124,8 +155,8 @@ static void keyboard(int event) {
     if(scan==1) { if(modal || menu || sel || poly) { modal=menu=sel=poly=0; } else quit=1; return; }
     if(modal) {
         if(scan==28) { accept(); return; }
-        if(scan==15 && modal==2) { field^=1; return; }
-        char *s=modal==1?edit:(field?height_text:width_text);
+        if(scan==15 && modal==2) { dimension_field^=1; return; }
+        char *s=modal==1?edit:(dimension_field?height_text:width_text);
         unsigned n=count(s);
         if(scan==14 && n) {
             do { --n; } while(n && ((Byte)s[n]&0xc0)==0x80);
@@ -166,7 +197,7 @@ static void pick_color(void) {
 static void click(int x,int y) {
     if(modal) {
         if(x>=218 && x<278 && y>=154 && y<177) accept();
-        else if(modal==2 && x>=219 && x<=321 && y>=95 && y<140) field=y>=120;
+        else if(modal==2 && x>=219 && x<=321 && y>=95 && y<140) dimension_field=y>=120;
         return;
     }
     if(y<18) {
@@ -202,6 +233,7 @@ static void click(int x,int y) {
 }
 void editor_main(const char *arg) {
     if(!blank(640,400)) return;
+    load_cursors();
     brush=1;
     if(*arg && !load_file(arg)) status="Cannot open image";
     draw();
@@ -210,12 +242,14 @@ void editor_main(const char *arg) {
             const char *path=pick_result();
             if(path) { if(!load_file(path)) status="Cannot open image"; draw(); }
         }
-        long ev=OS(15,3,(dragging || pick_pending())?2:-1,0,0);
+        /* EVENT_POINTER wakes for clicks. Sample motion on timeout too. */
+        long ev=OS(15,3,(dragging || pick_pending())?2:5,0,0);
         if(ev&1) { keyboard(key_event()); draw(); }
-        if((ev&2) || dragging) {
+        if(!ev || (ev&2) || dragging) {
             unsigned long state=pointer_state();
             int xy=(int)state,buttons=state>>32,x=xy&65535,y=(unsigned)xy>>16;
-            if(xy<0) { dragging=0; continue; }
+            if(xy<0) { dragging=0; hover(-1,-1); continue; }
+            int moved=hover(x,y);
             if(buttons&256) { click(x,y); draw(); }
             else if(dragging==1) {
                 int z=zooms[zoom_index],sx=clamp(pan_x+(x-VX)/z,0,width-1),sy=clamp(pan_y+(y-VY)/z,0,height-1);
@@ -223,7 +257,9 @@ void editor_main(const char *arg) {
             }
             if(dragging==2) { pan_x=(x-VX)*width/VW-VW/(2*zooms[zoom_index]); draw(); }
             if(dragging==3) { pan_y=(y-VY)*height/VH-VH/(2*zooms[zoom_index]); draw(); }
+            if(!dragging && moved && !(buttons&256)) draw();
             if(!(buttons&1)) dragging=0;
         }
     }
+    for(int i=0;i<CURSOR_COUNT;++i) if(cursors[i]) OS(13,CURSOR_DELETE,cursors[i],0,0);
 }

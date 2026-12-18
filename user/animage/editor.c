@@ -24,7 +24,7 @@ static int dragging,first_x,first_y,last_x,last_y,sel,x1,y1,x2,y2,poly;
 static unsigned ink;
 enum { PATH_BYTES=4096 };
 static char filename[PATH_BYTES],edit[PATH_BYTES],width_text[8],height_text[8];
-static int field;
+static int dimension_field;
 static const char *status;
 static const int zooms[]={1,2,3,4,8,16};
 static Pixel *const frame=(Pixel *)0x100600000UL;

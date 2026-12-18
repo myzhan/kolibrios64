@@ -22,6 +22,40 @@ def source():
     return im
 
 
+def swatches(count):
+    im=Image.new('RGB',(67,19))
+    colors=[(i%256,255-i%256,(13*i+count)%256) for i in range(count)]
+    im.putdata([colors[i%count] for i in range(im.width*im.height)])
+    return im
+
+
+def check_bmp(data,im):
+    # Reconstruct the on-disk layout independently of Pillow's decoder.
+    def field(at,n=4): return int.from_bytes(data[at:at+n],'little')
+    w,h=im.size
+    colors={}
+    for y in range(h):
+        for x in range(w):
+            colors.setdefault(im.getpixel((x,y)),len(colors))
+            if len(colors)>256: break
+        if len(colors)>256: break
+    bits=next(b for b in (1,4,8,24) if len(colors)<=1<<b)
+    pitch=(w*bits+31)//32*4
+    offset=54+(4<<bits if bits<24 else 0)
+    assert field(28,2)==bits and field(10)==offset
+    assert field(2)==len(data)==offset+pitch*h and field(34)==pitch*h
+    if bits==24: return
+    palette=b''.join(bytes((b,g,r,0)) for r,g,b in colors)
+    assert data[54:offset]==palette.ljust(offset-54,b'\0')
+    for y in range(h):
+        row=bytearray(pitch)
+        for x in range(w):
+            byte,bit=divmod(x*bits,8)
+            row[byte]|=colors[im.getpixel((x,y))]<<(8-bit-bits)
+        start=offset+pitch*(h-1-y)
+        assert data[start:start+pitch]==row
+
+
 LONG_PNG='Pattern '+('я'*120)+'.png'
 
 
@@ -33,6 +67,23 @@ def prepare(disk):
         for ext in ('png','bmp'):
             path=p/('pattern.'+ext); src.save(path); manifest['/PATTERN.'+ext.upper()]=str(path)
         manifest['/'+LONG_PNG]=manifest['/PATTERN.PNG']
+        for count in (2,16,256):
+            path=p/f's{count}.bmp'
+            swatches(count).save(path)
+            manifest[f'/S{count}.BMP']=str(path)
+        # Exercise the same native codecs as the viewers, including a second
+        # GIF frame which the still-image editor must not draw over the first.
+        src.save(p/'lzw.tif',compression='tiff_lzw')
+        src.convert('1').save(p/'mono.xbm')
+        swatches(16).save(p/'anim.gif',save_all=True,append_images=[swatches(2)],duration=50,loop=0)
+        gif=(p/'anim.gif').read_bytes()
+        (p/'broken.gif').write_bytes(gif[:gif.index(b'\x2c\x00\x00\x00\x00')+15])
+        fixture=runpy.run_path(str(Path(__file__).with_name('check-xcf.py')))['Fixture'](*src.size)
+        table=fixture.reserve(3)
+        fixture.patch(table,fixture.layer(*src.size,0,3,lambda x,y:src.getpixel((x,y))[::-1]))
+        (p/'gimp.xcf').write_bytes(fixture.data)
+        for name in ('lzw.tif','mono.xbm','gimp.xcf','anim.gif','broken.gif'):
+            manifest['/'+name.upper()]=str(p/name)
         photo=p/'pattern.jpg'
         Image.new('RGB',src.size,(73,139,196)).save(photo,progressive=True)
         manifest['/PATTERN.JPG']=str(photo)
@@ -69,11 +120,15 @@ def check(art,disk):
         menu(0,3); d.key('delete')
         for ch in '/'+name.lower(): d.key({'/':'slash','.':'dot'}.get(ch,ch))
         d.key('ret')
+        return saved_file(name)
+    def saved_file(name):
         stop=time.monotonic()+15
         while time.monotonic()<stop:
             try:
                 data=fat(disk.read_bytes()).read('/'+name)
-                with Image.open(BytesIO(data)) as im: return im.convert('RGB')
+                with Image.open(BytesIO(data)) as im: result=im.convert('RGB')
+                if name.endswith('.BMP'): check_bmp(data,result)
+                return result
             except (OSError,ValueError,Fat32Error): time.sleep(.1)
         raise AssertionError('Missing or invalid '+name)
     d.click(170,92); d.click(170,92); d.move(710,540)
@@ -84,6 +139,38 @@ def check(art,disk):
                    for y in range(20))
     d.wait('stock ANIMAGE toolbar',toolbar)
     white=(255,255,255); black=(0,0,0); red=(255,0,0)
+    def crop(frame,x,y,w,h):
+        return b''.join(frame[i:i+3*w] for i in (3*((y+j)*1024+x) for j in range(h)))
+    def cursor(path,x,y,bg):
+        # Match all pixels against the original 4-bit CUR and its AND mask.
+        cur=path.read_bytes()
+        left=x-int.from_bytes(cur[10:12],'little')
+        top=y-int.from_bytes(cur[12:14],'little')
+        expected=bytearray()
+        for row in reversed(range(32)):
+            for col in range(32):
+                pair=cur[126+16*row+col//2]
+                index=pair&15 if col%2 else pair>>4
+                transparent=cur[638+4*row+col//8]&(128>>(col%8))
+                expected.extend(bg if transparent else cur[62+index*4:65+index*4][::-1])
+        d.move(x,y)
+        d.wait(path.name+' shape and hotspot',lambda f:crop(f,left,top,32,32)==expected)
+    font=(root/'user/charsets/fonts/cp866-6x9.raw').read_bytes()
+    def coords(x,y):
+        def glyphs(n):
+            return b''.join(bytes(black if i<5 and font[ord(c)*9+j]&(1<<i) else white)
+                            for j in range(9) for c in str(n) for i in range(6))
+        gx,gy=glyphs(x),glyphs(y)
+        d.wait(f'hover {x},{y}',lambda f:crop(f,569,105,6*len(str(x)),9)==gx and
+                                         crop(f,569,127,6*len(str(y)),9)==gy)
+    for tool,name in enumerate(('pencil','brush','spray','lastik','flood_fill','pipette','other')):
+        if tool: click(10+22*tool,32)
+        cursor(root/'user/animage/cursors'/(name+'.cur'),*paint_xy(240,130),white)
+    coords(240,130)
+    cursor(root/'kernel/desktop/assets/arrow.cur',494,100,(213,205,203))
+    click(10,32)
+    d.key('2'); d.move(*paint_xy(240,130)); coords(120,65)
+    d.key('1'); coords(240,130)
     d.click(*paint_xy(12,10)); color_wait(12,10,black)
     menu(1,0); color_wait(12,10,white)
     menu(1,1); color_wait(12,10,black)
@@ -152,24 +239,40 @@ def check(art,disk):
     d.key('esc')
     d.key('esc')
     d.wait('return to ANIMAGE', toolbar)
+    def pick(name):
+        menu(0,1)
+        d.wait('Files picker for '+name,lambda f:h['pixels'](f,[(322,347),(322,393)])==((24,37,50),(48,75,101)))
+        index=next(i for i,e in enumerate(fat(disk.read_bytes(),long_names=True).root()) if e.name==name)
+        for _ in range(index//11): d.key('right')
+        for _ in range(index%11): d.key('down')
+        d.key('ret')
     # A decode error after reading image data must preserve the edited canvas.
-    menu(0,1)
-    d.wait('Files picker',lambda f:h['pixels'](f,[(322,347),(322,393)])==((24,37,50),(48,75,101)))
-    index=next(i for i,e in enumerate(fat(disk.read_bytes()).root()) if e.name=='BAD.PNG')
-    for _ in range(index//11): d.key('right')
-    for _ in range(index%11): d.key('down')
-    d.key('ret')
+    pick('BAD.PNG')
     color_wait(31,25,red)
     after=save('AFTER.BMP'); assert after.tobytes()==bmp.tobytes()
     menu(0,0); d.key('delete'); d.key('3'); d.key('2'); d.key('tab'); d.key('delete')
     d.key('2');d.key('4');d.key('ret')
     fresh=save('SMALL.BMP'); assert fresh.size==(32,24) and fresh.getextrema()==((255,255),)*3
-    menu(0,1)
-    d.wait('Files long path picker',lambda f:h['pixels'](f,[(322,347),(322,393)])==((24,37,50),(48,75,101)))
-    index=next(i for i,e in enumerate(fat(disk.read_bytes(),long_names=True).root()) if e.name==LONG_PNG)
-    for _ in range(index//11): d.key('right')
-    for _ in range(index%11): d.key('down')
-    d.key('ret')
+    for count in (2,16,256):
+        pick(f'S{count}.BMP')
+        expected=swatches(count)
+        color_wait(22,8,expected.getpixel((22,8)))
+        assert save(f'C{count}.BMP').tobytes()==expected.tobytes()
+    # XBM draws set bits in black, opposite Pillow's mode 1 convention.
+    mono=source().convert('1').convert('L').point(lambda x:255-x).convert('RGB')
+    for name,expected in [('ANIM.GIF',swatches(16)),('MONO.XBM',mono),
+                          ('GIMP.XCF',Image.merge('RGB',source().split()[::-1])),('LZW.TIF',source())]:
+        original=fat(disk.read_bytes()).read('/'+name)
+        pick(name)
+        color_wait(22,8,expected.getpixel((22,8)))
+        if name=='ANIM.GIF':
+            pick('BROKEN.GIF')
+            color_wait(22,8,expected.getpixel((22,8)))
+        d.key('f2'); d.key('ret')
+        result=saved_file(name.split('.')[0]+'.PNG')
+        assert result.size==expected.size and result.tobytes()==expected.tobytes(),name
+        assert fat(disk.read_bytes()).read('/'+name)==original
+    pick(LONG_PNG)
     color_wait(22,18,source().getpixel((22,18)))
     assert save('FROMPATH.BMP').tobytes()==source().tobytes()
     menu(0,4)
@@ -186,8 +289,8 @@ def check(art,disk):
         result=save('FROM'+ext+'.BMP')
         assert result.size==expected.size and result.tobytes()==expected.tobytes()
         menu(0,4)
-    print('PASS: ANIMAGE stock toolbar, pencil, undo/redo, palette, rectangle, fill, full-image clipboard, '
-          'Clipboard Viewer pixel preview, BMP and PNG export, editable New dimensions and independent BMP, PNG and JPEG imports')
+    print('PASS: ANIMAGE stock toolbar, CUR tools, zoomed coordinates, pencil, undo/redo, palette, rectangle, fill, full-image clipboard, '
+          'Clipboard Viewer pixel preview, 1/4/8/24-bit BMP and PNG export, editable New dimensions and independent BMP, PNG, JPEG, GIF, TIFF, XBM and XCF imports')
 
 
 if __name__=='__main__':

@@ -1,45 +1,40 @@
 #include "raster-bmp.h"
 #include "raster-image.h"
+typedef unsigned U;
+enum { AREA=MAX_PIXELS };
+#include "decode-raster.h"
+
+extern int decode_editor_gif(int,long,const Byte *,Pixel *);
+static int open_raster(int fd,unsigned long preserve,struct k64_decoded_image *image) {
+    Byte header[13];
+    long size=OS(7,fd,0,2,0);
+    if(size<13 || OS(7,fd,0,0,0)<0 || !read_exact(fd,header,13)) return 0;
+    if(get32(header)!=0x38464947) return decode_raster(fd,preserve,0,image);
+    unsigned w=get16(header+6),h=get16(header+8);
+    if(!dimensions(w,h)) return 0;
+    long base=k64_image_resize(preserve+4UL*w*h);
+    if(base<0) return 0;
+    image->heap=(Byte *)base;
+    image->pixels=(Pixel *)(base+preserve);
+    image->width=w; image->height=h;
+    return decode_editor_gif(fd,size,header,image->pixels);
+}
 static int load_file(const char *name) {
     int fd=OS(4,name,0,0,0);
     if(fd<0) return 0;
-    long size=OS(7,fd,0,2,0);
-    Byte h[54];
-    int ok=0;
-    if(size>=54 && OS(7,fd,0,0,0)==0 && read_exact(fd,h,sizeof(h))) {
-        if (get16(h)==0xd8ff) {
-            struct k64_decoded_image jpeg;
-            unsigned long preserve=12UL*area+scratch_capacity;
-            if (!k64_jpeg_file(fd,size,preserve,&jpeg,MAX_SIDE,MAX_PIXELS) &&
-                !k64_install_image(&jpeg,16UL*jpeg.width*jpeg.height+28,preserve)) {
-                arena=(Pixel *)jpeg.heap;
-                install(jpeg.width,jpeg.height);
-                copy_name(filename,name);
-                status=0;
-                ok=1;
-            }
-            goto close;
-        }
-        int png=get32(h)==0x474e5089 && get32(h+4)==0x0a1a0a0d;
-        unsigned w=png?__builtin_bswap32(get32(h+16)):get32(h+18);
-        unsigned ht=png?__builtin_bswap32(get32(h+20)):get32(h+22);
-        if(!png && (int)ht<0) ht=0u-ht;
-        if((png || get16(h)==0x4d42) && dimensions(w,ht)) {
-            unsigned n=w*ht, offset=3*max(area,n);
-            if(allocate(4UL*(offset+n)+28)) {
-                Pixel *dest=arena+offset;
-                ok=png?decode_png(fd,size,dest,w,ht)==0:read_bmp(fd,h,w,ht,dest,size);
-                if(ok) {
-                    memcpy(arena,dest,4*n); install(w,ht);
-                    copy_name(filename,name); status=0;
-                }
-                allocate(16UL*area+28);
-                scratch_capacity=area*4+28;
-            }
-        }
+    /* Preserve the undo slots and possibly enlarged clipboard scratch. */
+    unsigned long preserve=(12UL*area+scratch_capacity+3)&~3UL;
+    struct k64_decoded_image image;
+    int ok=open_raster(fd,preserve,&image);
+    OS(6,fd,0,0,0);
+    if(!ok || k64_install_image(&image,16UL*image.width*image.height+28,preserve)) {
+        k64_image_resize(preserve);
+        return 0;
     }
-close:
-    OS(6,fd,0,0,0); return ok;
+    arena=(Pixel *)image.heap;
+    install(image.width,image.height);
+    copy_name(filename,name); status=0;
+    return 1;
 }
 static int suffix(const char *s,const char *ext) {
     int n=count(s),k=count(ext);
@@ -47,10 +42,46 @@ static int suffix(const char *s,const char *ext) {
     for(int i=0;i<k;++i) if((s[n-k+i]|32)!=(ext[i]|32)) return 0;
     return 1;
 }
+/* ANIMAGE palette.inc and bmplib.inc: assign indices on first encounter
+ * before reversing scanlines. Store one index per pixel in the work slot
+ * so that saving never changes the image or either undo slot. */
+static int save_bmp(void) {
+    unsigned short slots[512]={0};
+    Byte *indices=(Byte *)scratch();
+    unsigned colors=0;
+    memset(palette,0,sizeof(palette));
+    for(unsigned i=0;i<area;++i) {
+        Pixel rgb=canvas[i]&0xffffff;
+        unsigned hash=(rgb*2654435761u)>>23;
+        while(slots[hash] && palette[slots[hash]-1]!=rgb) hash=(hash+1)&511;
+        if(!slots[hash]) {
+            if(colors==256) return write_bmp(canvas,width,height);
+            palette[colors++]=rgb;
+            slots[hash]=colors;
+        }
+        indices[i]=slots[hash]-1;
+    }
+    unsigned bits=colors<=2?1:colors<=16?4:8;
+    unsigned pitch=(width*bits+31)/32*4,offset=54+(4u<<bits);
+    Byte h[54]={0};
+    h[0]='B'; h[1]='M'; put32(h+2,offset+height*pitch); put32(h+10,offset);
+    put32(h+14,40); put32(h+18,width); put32(h+22,height); h[26]=1; h[28]=bits;
+    put32(h+34,height*pitch);
+    if(OS(11,7,h,sizeof(h),0)<0 || OS(11,7,palette,offset-54,0)<0) return 0;
+    for(int y=height-1;y>=0;--y) {
+        memset(row_bytes,0,pitch);
+        for(int x=0;x<width;++x) {
+            unsigned bit=x*bits;
+            row_bytes[bit/8]|=indices[y*width+x]<<(8-bits-bit%8);
+        }
+        if(OS(11,7,row_bytes,pitch,0)<0) return 0;
+    }
+    return 1;
+}
 static int save_file(const char *name) {
     if(!suffix(name,".bmp") && !suffix(name,".png")) { status="Choose a .bmp or .png filename"; return 0; }
     if(OS(11,6,name,0,0)>=0) {
-        int ok=suffix(name,".png")?encode_png(canvas,width,height)==0:write_bmp(canvas,width,height);
+        int ok=suffix(name,".png")?encode_png(canvas,width,height)==0:save_bmp();
         if(ok && OS(11,8,0,0,0)==0) {
             copy_name(filename,name); status="Saved"; return 1;
         }
