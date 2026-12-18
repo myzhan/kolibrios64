@@ -13,6 +13,13 @@ mpu401_owner dq 0
 mpu401_present db 0
 
 align 8
+ac97_capture_owner dq 0
+ac97_capture_pages dq 0
+ac97_capture_next dd 0
+ac97_capture_source dw 0
+ac97_capture_gain dw 0
+ac97_capture_dead db 0
+align 8
 ac97_owner dq 0
 ac97_probed dd 0
 ac97_next dd 0
@@ -50,6 +57,21 @@ align 4
 sb16_input rb 4096
 sb16_queue rb 32768
 
+align 8
+include 'hda-input-state.inc'
+align 8
+hda_capture_owner dq 0
+hda_capture_samples rq HDA_SLOTS
+hda_capture_adc dd 0
+hda_capture_pin dd 0
+hda_capture_next dd 0
+hda_capture_unread dd 0
+hda_capture_time dd 0
+hda_capture_ctl db 0
+hda_capture_dead db 0
+hda_capture_amp db 0
+hda_capture_left db 0
+hda_capture_right db 0
 align 8
 hda_owner dq 0
 hda_stream dq 0

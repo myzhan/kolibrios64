@@ -244,3 +244,37 @@ pcm_stop:
         ret
 
 include 'volume.inc'
+
+; The first valid START selects the same adapter used by playback. READ
+; and STOP must never probe a device or change the selected backend.
+pcm_capture_control:
+        cmp     rdx,PCM_CAPTURE_START
+        jne     .dispatch
+        test    rcx,rcx
+        jz      .dispatch
+        cmp     r8,PCM_CAPTURE_MIC
+        je      .probe
+        cmp     r8,PCM_CAPTURE_LINE
+        jne     .dispatch
+.probe:
+        push    rcx
+        push    r8
+        sub     rsp,40
+        call    pcm_prepare
+        add     rsp,40
+        pop     r8
+        pop     rcx
+        xor     edx,edx
+        test    eax,eax
+        jnz     .out
+.dispatch:
+        cmp     byte [pcm_backend],PCM_HDA
+        je      hda_capture_control
+        jmp     ac97_capture_control
+.out:
+        ret
+
+pcm_capture_release:
+        cmp     byte [pcm_backend],PCM_HDA
+        je      hda_capture_release
+        jmp     ac97_capture_release

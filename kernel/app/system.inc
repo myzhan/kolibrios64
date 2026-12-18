@@ -376,6 +376,8 @@ app_h_system:
         je      .background
         cmp     rax, SYSTEM_POWER
         je      .power
+        cmp     rax,SYSTEM_PCM_CAPTURE
+        je      .pcm_capture
         cmp     rax,SYSTEM_PCM_WRITE
         je      .pcm_write
         cmp     rax,SYSTEM_PCM_PENDING
@@ -981,6 +983,13 @@ app_h_system:
         mov     rcx, [app_task_running]
         mov     rcx, [rcx + task_pid]
         call    pcm_stop
+        jmp     .signed
+.pcm_capture:
+        mov     rcx,[app_task_running]
+        mov     rdx,[r12+CPU_FRAME_RSI]
+        mov     r8,[r12+CPU_FRAME_RDX]
+        mov     r9,[r12+CPU_FRAME_R10]
+        call    pcm_capture_control
         jmp     .signed
 .pcm_write:
         mov     r13,[r12+CPU_FRAME_RDX]

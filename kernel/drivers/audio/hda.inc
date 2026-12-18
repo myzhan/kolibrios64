@@ -333,6 +333,32 @@ hda_write:
 
 hda_stream_reset:
         mov     rdx,[hda_stream]
+        call    hda_reset_descriptor
+        test    eax,eax
+        jnz     .io
+        mov     byte [rdx+2],HDA_TAG shl 4
+        mov     rax,[hda_dma]
+        add     rax,HDA_BDL
+        call    hda_program_descriptor
+        xor     r8d,r8d
+.silence:
+        mov     rdi,[hda_samples+r8*8]
+        mov     ecx,HDA_BUF_BYTES/8
+        xor     eax,eax
+        rep     stosq
+        inc     r8d
+        cmp     r8d,HDA_SLOTS
+        jb      .silence
+        mov     [hda_read_pos],eax
+        mov     [hda_write_pos],eax
+        mov     [hda_cleared],eax
+        ret
+.io:
+        mov     eax,FS_EIO
+        ret
+
+; RDX selects an independent input or output descriptor.
+hda_reset_descriptor:
         mov     byte [rdx],0
         mov     ecx,HDA_WAIT
 .stop:
@@ -351,32 +377,23 @@ hda_stream_reset:
         test    byte [rdx],1
         loopnz  .release
         jnz     .io
-        mov     byte [rdx+2],HDA_TAG shl 4
-        mov     byte [rdx+3],1ch
-        mov     dword [rdx+8],HDA_RING_BYTES
-        mov     word [rdx+0ch],HDA_SLOTS-1
-        mov     word [rdx+12h],HDA_FORMAT
-        mov     rax,[hda_dma]
-        add     rax,HDA_BDL
-        mov     [rdx+18h],eax
-        shr     rax,32
-        mov     [rdx+1ch],eax
-        xor     r8d,r8d
-.silence:
-        mov     rdi,[hda_samples+r8*8]
-        mov     ecx,HDA_BUF_BYTES/8
         xor     eax,eax
-        rep     stosq
-        inc     r8d
-        cmp     r8d,HDA_SLOTS
-        jb      .silence
-        mov     [hda_read_pos],eax
-        mov     [hda_write_pos],eax
-        mov     [hda_cleared],eax
         ret
 .io:
         mov     eax,FS_EIO
         ret
 
+; RAX BDL physical address, RDX descriptor.
+hda_program_descriptor:
+        mov     byte [rdx+3],1ch
+        mov     dword [rdx+8],HDA_RING_BYTES
+        mov     word [rdx+0ch],HDA_SLOTS-1
+        mov     word [rdx+12h],HDA_FORMAT
+        mov     [rdx+18h],eax
+        shr     rax,32
+        mov     [rdx+1ch],eax
+        ret
+
 include 'hda-pci.inc'
 include 'hda-codec.inc'
+include 'hda-capture.inc'

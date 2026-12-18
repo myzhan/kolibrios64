@@ -47,6 +47,15 @@ SYSTEM_SPEAKER_CONTROL = 83    ; RSI operation. RAX remaining ticks, EBUSY for a
 SPEAKER_STATUS = 0
 SPEAKER_STOP = 1
 
+; AC'97 / HDA recording, exclusive to the calling process until STOP or exit.
+; 48 kHz signed LE16 stereo. No device access until an explicit START.
+SYSTEM_PCM_CAPTURE = 197
+PCM_CAPTURE_START = 0          ; RDX = PCM_CAPTURE_MIC or PCM_CAPTURE_LINE
+PCM_CAPTURE_READ = 1           ; RDX writable buffer, R10 capacity >= 4096
+PCM_CAPTURE_STOP = 2           ; READ returns 4096 bytes or 0 if pending
+PCM_CAPTURE_MIC = 0
+PCM_CAPTURE_LINE = 4
+PCM_CAPTURE_BYTES = 4096
 SYSTEM_PCM_WRITE = 61          ; 48 kHz signed LE16, RSI=buffer, RDX=bytes, R10=1 or 2 channels
 SYSTEM_NOTIFY = 63             ; RSI: 1..120 single-line CP866 bytes, RDX: length, R10: icon 0..11
 SYSTEM_PCM_PENDING = 62        ; unconsumed buffers, ENOENT without hardware, EBUSY for other owner

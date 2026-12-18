@@ -7,6 +7,7 @@ include 'ac97-link.inc'
 include 'ac97-codec.inc'
 AC97_SLOTS = 32
 AC97_BUF_BYTES = 4096
+include 'ac97-capture.inc'
 ac97_init:
         app_enter
         cmp     dword [ac97_probed],0
