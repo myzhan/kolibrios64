@@ -29,7 +29,7 @@ frame           rd CLIENT_W * CLIENT_H
 hostname        rb 128
 config          rb NET_CONFIG_SIZE
 query           rb 128 + DNS_HEADER + 4
-answer          rb NET_UDP_PAYLOAD
+answer          rb NET_UDP_MAX
 addresses       rd REPLY_LIMIT
 query_length    rd 1
 reply_count     rd 1
@@ -377,7 +377,7 @@ exchange:
 .poll:
         mov     edi, SYSTEM_NET_UDP_RECV
         lea     rsi, [answer]
-        mov     edx, NET_UDP_PAYLOAD
+        mov     edx, NET_UDP_MAX
         call    system_call
         test    rax, rax
         js      .wait

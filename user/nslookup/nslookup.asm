@@ -24,7 +24,7 @@ server_ipv4  rd 1
 hostname     rb NAME_LIMIT + 1
 name_view    rb 73
 query        rb DNS_HEADER + 255 + 4
-answer       rb NET_UDP_PAYLOAD
+answer       rb NET_UDP_MAX
 addresses    rd REPLY_LIMIT
 ip_text      rb 16
 deadline     rq 1
@@ -47,7 +47,15 @@ start:
         mov     rsi, EVENT_FOREVER
         cmp     byte [pending], 0
         je      .sleep
-        mov     esi, EVENT_TICKS_PER_SECOND / 10
+        xor     edi, edi
+        xor     esi, esi
+        mov     eax, SYS_WAIT_EVENT
+        syscall
+        mov     rsi, [deadline]
+        sub     rsi, rdx
+        jbe     .reply
+        mov     edi, EVENT_MASK or EVENT_DGRAM_READ
+        xor     r8d, r8d
 .sleep:
         mov     eax, SYS_WAIT_EVENT
         syscall
@@ -55,6 +63,7 @@ start:
         jnz     .key
         test    eax, EVENT_POINTER
         jnz     .pointer
+.reply:
         call    check_reply
         jmp     .paint
 .pointer:
@@ -140,6 +149,13 @@ start:
         test    rax, rax
         js      .unavailable
         mov     ebx, eax
+        mov     edi, SYSTEM_NET_DGRAM_CONNECT
+        xor     r9d, r9d
+        mov     r10d, [server_ipv4]
+        mov     r8d, DNS_PORT
+        call    system_call
+        test    rax, rax
+        js      .close_error
         xor     edi, edi
         xor     esi, esi
         mov     eax, SYS_WAIT_EVENT
@@ -151,8 +167,8 @@ start:
         mov     edi, SYSTEM_NET_UDP_SEND
         lea     rsi, [query]
         mov     edx, [query_length]
-        mov     r10d, [server_ipv4]
-        mov     r8d, DNS_PORT
+        xor     r10d, r10d
+        xor     r8d, r8d
         call    system_call
         test    rax, rax
         js      .close_error
@@ -194,7 +210,7 @@ system_call:
 check_reply:
         mov     edi, SYSTEM_NET_UDP_RECV
         lea     rsi, [answer]
-        mov     edx, NET_UDP_PAYLOAD
+        mov     edx, NET_UDP_MAX
         call    system_call
         test    rax, rax
         js      .poll_deadline

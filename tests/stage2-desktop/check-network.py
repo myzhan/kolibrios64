@@ -609,6 +609,9 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, prior_tcp=False, li
     header = transaction + struct.pack('!HHHHH', 0x8180, 1, 2, 0, 0)
     answer = b''.join(b'\xc0\x0c' + struct.pack('!HHIH', 1, 1, 60, 4) + ip
                       for ip in (bytes((192, 0, 2, 4)), bytes((198, 51, 100, 8))))
+    # A valid negative answer from the wrong resolver must not end the query.
+    send_dns(port, transaction + struct.pack('!HHHHH', 0x8183, 1, 0, 0, 0) + question,
+             resolver=PEER_IP)
     send_dns(port, header + question + answer, corrupt=True)
     time.sleep(0.15)
     send_dns(port, header + question + answer[:-1])

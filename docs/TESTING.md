@@ -833,7 +833,7 @@ FTDI 夹具还核对异步 Bit Bang 模式请求、引脚读取、退出时先�
 
 `python3 tests/stage2-desktop/check-sntp-host.py` 直接汇编客户端时间计算代码并用宿主 C 程序核对 12 组样例，无需启动 QEMU。可通过 FASM2_DIR、FASMG、CC 指定工具链。
 
-运行 `python3 tests/stage2-desktop/check-network.py /tmp/k64-sntp --bin-dir build/fasm2 --sntp`。独立的 QEMU 网络对端提供 DNS 和 SNTP 响应，覆盖错误时间戳、非目标 IP 或端口发来的拒绝响应、2036 年回卷、时区跨日以及真实 RTC 的日期和时分秒校时模式。
+运行 `python3 tests/stage2-desktop/check-network.py /tmp/k64-sntp --bin-dir build/fasm2 --sntp`。用 `--dns` 替换 `--sntp` 可单测 NSLookup，包括同一事务号、来自其他地址的 NXDOMAIN 不应抢先结束查询。SNTP 用例的独立 QEMU 网络对端提供 DNS 和 SNTP 响应，覆盖错误时间戳、非目标 IP 或端口发来的拒绝响应、2036 年回卷、时区跨日以及真实 RTC 的日期和时分秒校时模式。
 
 ## TCP 服务端
 
