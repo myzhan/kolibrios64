@@ -290,6 +290,8 @@ run_qemu_desktop() {
     run_check classic-hotkeys python3 tests/stage2-desktop/check-classic-hotkeys.py --bin-dir "$bin"
     run_check classic-hotkeys-usb python3 tests/stage2-desktop/check-classic-hotkeys.py --usb --bin-dir "$bin"
     run_check scrshoot python3 tests/stage2-desktop/check-scrshoot.py --bin-dir "$bin"
+    run_check ac97-capture python3 tests/stage2-desktop/check-ac97-capture.py --bin-dir "$bin"
+    run_check hda-capture python3 tests/stage2-desktop/check-ac97-capture.py --bin-dir "$bin" --hda
 }
 
 run_qemu_storage() {
