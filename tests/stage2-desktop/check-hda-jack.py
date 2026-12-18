@@ -15,6 +15,7 @@ def check(bin_dir):
     with tempfile.TemporaryDirectory(prefix='k64-hda-jack-', dir='/tmp') as directory:
         work = Path(directory)
         model = (HERE / 'hda-jack-model.inc').read_text()
+        model += (HERE / 'hda-rirb-model.inc').read_text()
         fixture = hardware['fixture_kernel'](work / 'fixture', bin_dir, [
             ('drivers/audio/hda-codec.inc', 'mov     word [r14+68h],2',
              'call    hda_model_clear'),
@@ -23,6 +24,12 @@ def check(bin_dir):
             ('drivers/audio/hda-codec.inc', 'mov     byte [r14+5ch],0',
              'call    hda_model_stop'),
             ('drivers/audio/hda-codec.inc', 'hda_verb:\n', model + '\nhda_verb:\n'),
+            ('drivers/audio/hda-codec.inc', 'mov     [r14+48h],cx',
+             'mov     [r14+48h],cx\n        call    hda_model_submit'),
+            ('drivers/audio/hda-codec.inc', 'mov     byte [r14+5dh],5',
+             'mov     byte [r14+5dh],0'),
+            ('drivers/audio/hda-rirb.inc', 'mov     byte [r14+5dh],5',
+             'mov     byte [r14+5dh],0'),
             ('drivers/audio/state.inc', 'hda_input rb HDA_BUF_BYTES', '''hda_input rb HDA_BUF_BYTES
 hda_model_mmio rb 128
 hda_model_dma rb 2048
@@ -52,6 +59,10 @@ hda_model_trigger_error db 0
 hda_model_writes db 0
 hda_model_tags db 0
 hda_model_fail_disable db 0
+hda_model_unsol db 0
+hda_model_latch db 0
+hda_model_submit_enabled db 0
+hda_model_interleave db 0
 hda_model_done db 0'''),
             ('desktop/desktop.inc', '        call    hda_jack_tick',
              '        call    hda_model_probe\n        call    hda_jack_tick'),
@@ -72,7 +83,7 @@ hda_model_done db 0'''),
                 time.sleep(.1)
             else:
                 raise ValueError(f'HDA jack fixture timed out:\n{log}')
-    print('PASS HDA ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD, jack insertion/removal, triggered measurement and timeout recovery, mute retry, and firmware-disabled detection')
+    print('PASS HDA ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD, jack insertion/removal, triggered measurement, unsolicited events interleaved with replies, overflow and timeout recovery, mute retry, and firmware-disabled detection')
 
 
 if __name__ == '__main__':

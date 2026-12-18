@@ -85,6 +85,7 @@ hda_first_node dd 0
 hda_end_node dd 0
 hda_corb_mask dd 0
 hda_rirb_mask dd 0
+hda_rirb_read dd 0
 hda_speaker dd 0
 hda_headphone dd 0
 hda_primary_ctl dd 0
@@ -97,6 +98,9 @@ hda_mute_retries db 0
 hda_mute_gain rb 128               ; bit 7: output amp with mute, bits 6:0: gain
 hda_jack_active db 0
 hda_jack_trigger db 0
+hda_jack_unsol db 0
+hda_jack_pending db 0
+hda_jack_retry db 0
 hda_immediate db 0
 align 4
 hda_read_pos dd 0

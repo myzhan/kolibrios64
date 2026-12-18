@@ -18,7 +18,13 @@ HDA_JACK_HP_OUT = 2
 HDA_JACK_ANY = -1
 HDA_JACK_INTERVAL = 2400000        ; 100 ms at the controller's 24 MHz WALLCLK
 
+include 'hda-rirb.inc'
+
 hda_command_rings:
+        mov     dword [hda_rirb_read],0
+        mov     byte [hda_jack_unsol],0
+        mov     byte [hda_jack_pending],0
+        mov     byte [hda_jack_retry],0
         mov     byte [hda_immediate],0
         call    hda_stop_rings
         test    eax,eax
@@ -71,6 +77,7 @@ hda_use_immediate:
         test    eax,eax
         jnz     .done
         and     dword [r14+8],not 100h
+        mov     byte [hda_jack_unsol],0
         mov     byte [hda_immediate],1
 .done:
         ret
@@ -123,31 +130,31 @@ hda_verb:
         cmp     byte [hda_immediate],0
         jne     hda_single_command
         mov     r11d,eax
+        ; Drain delayed replies and queue any jack changes before the
+        ; next verb. Never overwrite an event with the next response.
+        xor     r8d,r8d
+        call    hda_rirb_scan
         mov     r9,[hda_dma]
-        mov     r10d,[hda_corb_mask]
         movzx   ecx,word [r14+48h]
         inc     ecx
-        and     ecx,r10d
-        movzx   edx,word [r14+58h]
-        inc     edx
-        and     edx,[hda_rirb_mask]
-        mov     [r9+rcx*4],eax
+        and     ecx,[hda_corb_mask]
+        mov     [r9+rcx*4],r11d
         mfence
         mov     [r14+48h],cx
         mov     ecx,HDA_WAIT
 .response:
         movzx   eax,word [r14+58h]
-        and     eax,0ffh
-        cmp     eax,edx
-        loopne  .response
-        jne     .no_response
-        mov     eax,[r9+HDA_RIRB+rdx*8+4]
-        mov     byte [r14+5dh],1
-        and     eax,1fh
-        cmp     eax,r8d
-        jne     .timeout
-        mov     eax,[r9+HDA_RIRB+rdx*8]
-        clc
+        and     eax,[hda_rirb_mask]
+        cmp     eax,[hda_rirb_read]
+        je      .waiting
+        mov     r8d,1
+        call    hda_rirb_scan
+        jnc     .answered
+.waiting:
+        dec     ecx
+        jnz     .response
+        jmp     .no_response
+.answered:
         ret
 .no_response:
         ; Retry only the read-only root node discovery verb. A timed-out
@@ -269,6 +276,7 @@ hda_codec_setup:
         jz      .next_group
         mov     [hda_speaker],eax
 .configured:
+        call    hda_jack_subscribe
         call    hda_jack_poll
         xor     eax,eax
         jmp     .out
@@ -378,17 +386,29 @@ hda_jack_tick:
         push    r14
         mov     r14,HDA_MMIO
         call    hda_mute_tick
+        call    hda_jack_service
+        pop     r14
+.done:
+        ret
+
+hda_jack_service:
         cmp     dword [hda_jack_ctl],0
-        je      .restore
+        je      .done
         cmp     dword [hda_speaker],0
-        je      .restore
+        je      .done
+        cmp     byte [hda_jack_unsol],0
+        je      .periodic
+        xor     r8d,r8d
+        call    hda_rirb_scan
+        cmp     byte [hda_jack_pending],0
+        jne     hda_jack_poll
+        cmp     byte [hda_jack_retry],0
+        je      .done
+.periodic:
         mov     eax,[r14+30h]
         sub     eax,[hda_jack_polled]
         cmp     eax,HDA_JACK_INTERVAL
-        jb      .restore
-        call    hda_jack_poll
-.restore:
-        pop     r14
+        jae     hda_jack_poll
 .done:
         ret
 
@@ -446,6 +466,8 @@ hda_jack_poll:
         app_enter
         mov     eax,[r14+30h]
         mov     [hda_jack_polled],eax
+        mov     byte [hda_jack_pending],0
+        mov     byte [hda_jack_retry],1
         ; intel_hda/CODEC.INC snd_hda_read_pin_sense. A triggered pin
         ; can return its previous measurement until explicitly sampled.
         ; On timeout leave the current route intact until the next poll.
@@ -471,7 +493,7 @@ hda_jack_poll:
         mov     edx,[hda_jack_ctl]
 .apply:
         cmp     bl,[hda_jack_active]
-        je      .out
+        je      .sampled
         mov     byte [hda_jack_active],0
         call    hda_verb                 ; enable destination before muting source
         jc      .out
@@ -480,6 +502,8 @@ hda_jack_poll:
         call    hda_verb
         jc      .out
         mov     [hda_jack_active],bl
+.sampled:
+        mov     byte [hda_jack_retry],0
 .out:
         app_leave
 .done:

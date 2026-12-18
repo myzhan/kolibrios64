@@ -55,6 +55,10 @@ hda_model_verb:
         add     edx,HDA_GET_PARAMETER
         cmp     edx,HDA_GET_CONNECTION
         je      .connection
+        cmp     edx,070881h
+        je      .subscribe
+        cmp     edx,0f0800h
+        je      .subscription
         cmp     edx,HDA_GET_PIN_DEFAULT
         je      .default
         cmp     edx,070900h
@@ -113,6 +117,18 @@ hda_model_verb:
         cmp     byte [hda_model_amp_fail],0
         jne     .error
         jmp     .ok
+.subscribe:
+        cmp     ecx,5
+        jne     .error
+        cmp     byte [hda_model_unsol],1
+        jne     .ok
+        mov     [hda_model_latch],dl
+        jmp     .ok
+.subscription:
+        cmp     ecx,5
+        jne     .error
+        movzx   eax,[hda_model_latch]
+        jmp     .reply
 .widget:
         mov     eax,0dh
         cmp     ecx,2
@@ -124,6 +140,11 @@ hda_model_verb:
         cmp     ecx,6
         je      .reply
         mov     eax,0400100h
+        cmp     ecx,5
+        jne     .reply
+        cmp     byte [hda_model_unsol],0
+        je      .reply
+        or      eax,80h
         jmp     .reply
 .pcm:
         mov     eax,020040h
@@ -499,6 +520,9 @@ hda_model_probe:
         jne     .fail
         cmp     dword [hda_model_pins],0
         jne     .fail
+        call    hda_model_unsol_test
+        test    eax,eax
+        jnz     .fail
         lea     rsi,[hda_model_ok]
         jmp     .report
 .fail:
