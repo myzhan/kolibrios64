@@ -282,7 +282,7 @@ select_anchor rq 1
 select_link rd 1
 DRAG_SELECTION = 1
 DRAG_SCROLL = 2
-DRAG_ADDRESS = 3
+DRAG_BOX = 3
 drag_x rd 1
 drag_y rd 1
 drag_kind db 1
@@ -301,7 +301,8 @@ form_storage
 align 8
 scroll_grab rd 1
 address_anchor rd 1
-address_replace rb URL_MAX+1
+find_anchor rd 1
+box_replace rb URL_MAX+1
 if $ > 0x1007ef000
         err 'WebView data overlaps stack'
 end if
@@ -437,8 +438,8 @@ main_loop:
         jnz     .press
         cmp     byte [drag_kind],0
         je      .tick
-        cmp     byte [drag_kind],DRAG_ADDRESS
-        je      .address_drag
+        cmp     byte [drag_kind],DRAG_BOX
+        je      .box_drag
         cmp     byte [drag_kind],DRAG_SCROLL
         je      .scroll_drag
         test    dl,1
@@ -456,8 +457,8 @@ main_loop:
 .drag:
         call    selection_poll
         jmp     main_loop
-.address_drag:
-        call    address_drag
+.box_drag:
+        call    box_drag
         jc      .wait
         jmp     main_loop
 .scroll_drag:

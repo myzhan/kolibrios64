@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Open the original Welcome HTML, compare stock assets and browse a local HTTP site."""
 from contextlib import contextmanager
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import argparse
@@ -409,7 +410,7 @@ def tab_label(frame,index,text,count=2):
     return unicode_line(frame,left,Y+47,text)
 
 
-def unicode_line(frame, x, y, value):
+def unicode_line(frame, x, y, value, fg=bytes(3), bg=b"\xff"*3):
     def glyph(character, row, column):
         if 0x3000 <= ord(character) < 0xa000:
             offset = (ord(character)-0x3000)*32+row*2
@@ -425,7 +426,7 @@ def unicode_line(frame, x, y, value):
         index = character.encode('cp866')[0]
         return CP866_FONT[index*16+row] & (0x80 >> column)
     for row in range(16):
-        expected = b''.join(bytes(3) if glyph(character, row, column) else b'\xff'*3
+        expected = b''.join(fg if glyph(character, row, column) else bg
                             for character in value for column in range(16 if 0x3000 <= ord(character) < 0xa000 else 8))
         start = 3*(1024*(y+row)+x)
         if frame[start:start+len(expected)] != expected:
@@ -794,6 +795,27 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.move(945,670)
     find_status('1/2')
     desktop.key('esc')
+    desktop.key('ctrl-f')
+    type_text('pickzz')
+    find_status('0/0')
+    fx,fy=X+6,BOTTOM+1
+    desktop.drag((fx+48,fy+6),(fx+32,fy+6))
+    desktop.move(945,670)
+    desktop.wait('select the find suffix in reverse',
+                 lambda f:ui(f,fx,fy,'pick','404040','eaeaea')
+                 and ui(f,fx+32,fy,'zz','ffffff','266dd3'))
+    desktop.key('ctrl-x')
+    find_status('1/2')
+    desktop.key('ctrl-v')
+    find_status('0/0')
+    for key in ('home','shift-right','shift-right','ctrl-c','end','shift-left','shift-left','ctrl-v'):
+        desktop.key(key)
+    desktop.wait('paste a prefix over the selected find suffix',
+                 lambda f:ui(f,fx,fy,'pickpi','404040','eaeaea'))
+    for key in ('left','left','shift-end','delete'):
+        desktop.key(key)
+    find_status('1/2')
+    desktop.key('esc')
     desktop.drag((X+8,TOP+52),(X+56,TOP+52))
     desktop.key('ctrl-c')
     desktop.key('ctrl-f')
@@ -976,6 +998,18 @@ def check(art, wheel_only=False, converter_port=None):
     for key in ('esc','ctrl-f','ctrl-v'):
         desktop.key(key)
     find_status('1/1')
+    desktop.key('shift-left')
+    desktop.key('ctrl-x')
+    desktop.wait('cut one two-cell glyph in the search box',
+                 lambda f:unicode_line(f,fx,fy,'中',bytes.fromhex('404040'),bytes.fromhex('eaeaea'))
+                 and ui(f,fx+17,fy,' ','404040','eaeaea'))
+    desktop.key('ctrl-v')
+    find_status('1/1')
+    # Reuse the reconstructed query for the text and password fields below.
+    desktop.key('ctrl-a')
+    desktop.wait('both wide glyphs selected after paste',
+                 lambda f:unicode_line(f,fx,fy,'中文',bytes.fromhex('ffffff'),bytes.fromhex('266dd3')))
+    desktop.key('ctrl-c')
     desktop.click(X+6+16,BOTTOM+7)
     desktop.move(945,670)
     desktop.key('x')
@@ -1088,9 +1122,19 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.click(100,492)
     desktop.click(300,544)
     desktop.move(945,670)
-    desktop.wait('clipboard contains the resolved local target',
-                 lambda f:any(ui(f,x,y,'/child.htm','e9edf2','182532')
-                              for x,y in ((424,278),(552,398))))
+    # ClipView lists oldest first, ten per page. Previous edit and copy
+    # tests leave more than one page. Inspect the last occupied row.
+    cx,cy=desktop.wait('Clipboard Viewer opens',lambda f:next(
+        ((x,y) for x,y in ((216,238),(344,358))
+         if ui(f,x,y,'Clipboard Viewer','ade8f4','182532')),None))
+    desktop.key('pgdn')
+    def copied_link(frame):
+        for row in reversed(range(10)):
+            y=cy+40+20*row
+            if not ui(frame,cx,y,' ','e9edf2','182532'):
+                return ui(frame,cx+208,y,'/child.htm','e9edf2','182532')
+        return False
+    desktop.wait('clipboard contains the resolved local target',copied_link)
     desktop.key('esc')
     title('Frame fixture')
 
@@ -1182,7 +1226,7 @@ def check(art, wheel_only=False, converter_port=None):
                 return
             if self.path in ('/history-menu',history_request):
                 if self.path == '/history-menu':
-                    body = f'<title>History fixture</title><a href="{history_request}">Visit test address</a>'.encode()
+                    body = f'<title>History fixture</title><a href="{escape(history_request)}">Visit test address</a>'.encode()
                 else:
                     body = b'<title>History target</title>Address received'
                 self.send_response(200)

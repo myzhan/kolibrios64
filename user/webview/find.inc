@@ -40,42 +40,36 @@ find_publish:
         je      .done
         cmp     dword [find_len],0
         je      .done
+        call    swap_find_fields
         push    rdx
-        mov     edx,[find_len]
+        call    box_range
         lea     rsi,[find_text]
+        add     rsi,rcx
+        sub     edx,ecx
         mov     edi,SYSTEM_CLIP_PUSH
         mov     r10d,CLIPBOARD_TEXT
         mov     eax,SYS_SYSTEM
         syscall
         pop     rdx
         test    rax,rax
-        js      .done
+        js      swap_find_fields
         cmp     dl,0x2d
-        je      find_prompt
+        jne     swap_find_fields
+        call    box_erase
+        jmp     find_restore
 .done:
         ret
 
 find_edit:
-        ; Temporarily lend the shared line editor this field's state.
         call    swap_find_fields
-        lea     rdi,[find_text]
-        mov     r9d,63
         cmp     byte [control_down],0
         je      .type
-        cmp     dl,0x2f
-        jne     .restore
-        call    paste_line
-        jmp     .restore
+        call    box_target
+        call    box_insert
+        jmp     find_restore
 .type:
-        cmp     dl,0x53
-        jne     .key
-        cmp     byte [select_all],0
-        je      .key
-        mov     eax,8
-        xor     edx,edx
-.key:
-        call    webview_edit_key
-.restore:
+        call    box_key
+find_restore:
         call    swap_find_fields
         jmp     find_update
 
@@ -88,6 +82,10 @@ swap_find_fields:
         mov     r8d,[find_cursor]
         mov     [cursor],r8d
         mov     [find_cursor],ecx
+        mov     ecx,[address_anchor]
+        mov     r8d,[find_anchor]
+        mov     [address_anchor],r8d
+        mov     [find_anchor],ecx
         mov     cl,[select_all]
         mov     r8b,[find_selected]
         mov     [select_all],r8b
@@ -149,13 +147,11 @@ find_click:
         jmp     find_forward
 .position:
         mov     byte [find_feedback],0
-        lea     edx,[rdi-6]
-        xor     ecx,ecx
-        xor     r8d,r8d
-        lea     rdi,[find_text]
-        call    field_seek
-        mov     [find_cursor],ecx
-        mov     byte [find_selected],0
+        mov     [drag_x],edi
+        mov     byte [drag_kind],DRAG_BOX
+        call    swap_find_fields
+        call    box_press
+        jmp     swap_find_fields
 .done:
         ret
 
@@ -172,20 +168,14 @@ paint_find_bar:
         call    draw_text
         jmp     .counter
 .input:
-        lea     rdi,[find_text]
-        mov     ecx,[find_len]
-        xor     r8d,r8d
-        mov     edx,63
-        call    field_window
-        shl     edx,3
-        jz      .plain
+        canvas_text 6,BOTTOM_Y+1,0x404040,find_text
         cmp     byte [find_selected],0
         je      .plain
-        canvas_box 6,BOTTOM_Y+1,edx,16,0x266dd3
-        canvas_text 6,BOTTOM_Y+1,0xffffff,find_text
+        call    swap_find_fields
+        call    paint_box_selection
+        call    swap_find_fields
         jmp     .counter
 .plain:
-        canvas_text 6,BOTTOM_Y+1,0x404040,find_text
         lea     rdi,[find_text]
         mov     ecx,[find_cursor]
         xor     r8d,r8d

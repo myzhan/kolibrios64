@@ -41,7 +41,7 @@ paint:
         jne     .buttons
         cmp     byte [select_all],0
         je      .caret
-        call    paint_address_selection
+        call    paint_box_selection
         jmp     .buttons
 .caret:
         mov     edi, [address_column]

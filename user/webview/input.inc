@@ -34,7 +34,7 @@ browser_key:
         jnz     .out
         ; A key can replace the field or navigate away before mouse-up.
         ; Do not reuse a drag anchor belonging to the previous contents.
-        cmp     byte [drag_kind],DRAG_ADDRESS
+        cmp     byte [drag_kind],DRAG_BOX
         jne     .popup
         mov     byte [drag_kind],0
 .popup:
@@ -200,7 +200,7 @@ browser_key:
         jne     .page
         cmp     dl, 0x1c
         je      submit_address
-        jmp     address_key
+        jmp     box_key
 .find:
         cmp     dl, 0x1c
         je      find_next
@@ -498,7 +498,7 @@ browser_file_dialog:
 address_paste:
         lea     rdi,[address]
         mov     r9d,URL_MAX
-        call    address_insert
+        call    box_insert
         test    eax,eax
         jz      .done
         js      .failed
@@ -519,7 +519,7 @@ address_cut:
 address_publish:
         cmp     byte [select_all],0
         je      .done
-        call    address_range
+        call    box_range
         sub     edx,ecx
         jz      .done
         push    rax
@@ -535,7 +535,7 @@ address_publish:
         lea     rax,[address_copied]
         mov     [message],rax
         test    ecx,ecx
-        jnz     address_erase
+        jnz     box_erase
 .done:
         ret
 .failed:
