@@ -122,6 +122,16 @@ tab_click:
 ; Do not store the discarded document. Move later snapshots down one slot.
 tab_remove:
         mov     r8d, [tab_active]
+        ; As in tp-tabctl.asm, keep the target attached to its file.
+        lea     eax, [r8 + 1]
+        cmp     eax, [tab_default]
+        ja      .remove
+        jb      .shift
+        mov     dword [tab_default], 0
+        jmp     .remove
+.shift:
+        dec     dword [tab_default]
+.remove:
         dec     dword [tab_count]
         mov     ecx, [tab_count]
         sub     ecx, r8d
@@ -207,6 +217,34 @@ paint_tabs:
 .text:
         mov     byte [rdi], 0
         lea     edi, [r13 + 6]
+        lea     eax, [r12 + 1]
+        cmp     eax, [tab_default]
+        jne     .title
+        ; Original TinyPad reserves 13 pixels for a checked square.
+        mov     esi, TAB_Y + 8
+        mov     edx, 11
+        mov     ecx, COLOR_TITLE
+        mov     r8d, 11
+        call    fill_box
+        lea     rdi, [frame + ((TAB_Y + 10)*CLIENT_W + 8)*4]
+        lea     rdi, [rdi + r13*4]
+        lea     rsi, [tab_check]
+        mov     ecx, 7
+.row:
+        lodsb
+        xor     edx, edx
+.dot:
+        bt      eax, edx
+        jnc     .skip
+        mov     dword [rdi + rdx*4], COLOR_PANEL
+.skip:
+        inc     edx
+        cmp     edx, 7
+        jb      .dot
+        add     rdi, CLIENT_W*4
+        loop    .row
+        lea     edi, [r13 + 19]
+.title:
         mov     esi, 10
         mov     edx, COLOR_TEXT
         lea     rcx, [tab_label]
@@ -227,3 +265,5 @@ paint_tabs:
         jnz     .next
 .done:
         ret
+
+tab_check db 0, 64, 96, 49, 27, 14, 4

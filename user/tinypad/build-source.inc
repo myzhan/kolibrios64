@@ -49,3 +49,23 @@ assembler_path db '/PROGRAMS/FASM.BIN',0
 build_started db 'Source sent to Flat Assembler.',0
 build_busy db 'Close the previous Flat Assembler window before building again.',0
 build_failed db 'Cannot start Flat Assembler.',0
+
+; Return after launch, cancelled Save As, write error or window close.
+; Only propagate new status text, never the source document's selection.
+finish_build:
+        mov     byte [build_mode], 0
+        xor     eax, eax
+        xchg    eax, [build_origin]
+        sub     eax, 1
+        jc      .done
+        push    qword [message]
+        call    tab_switch
+        pop     rax
+        test    rax, rax
+        jz      .done
+        mov     [message], rax
+.done:
+        ret
+
+default_set db 'Default build tab. Shift+F9 again to clear.',0
+default_clear db 'Build the active tab.',0

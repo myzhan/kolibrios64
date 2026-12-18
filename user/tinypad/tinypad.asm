@@ -88,6 +88,8 @@ DOC_BYTES = $ - document
 tab_documents   rb TAB_LIMIT * DOC_BYTES
 tab_count       rd 1
 tab_active      rd 1
+tab_default     rd 1    ; one-based, zero means build the active document
+build_origin    rd 1    ; one-based return tab during a default build
 tab_first       rd 1
 close_skipped   rd 1
 close_mode      db 1
@@ -711,6 +713,21 @@ start:
         mov     byte [prompt], PROMPT_OPEN
         jmp     .clear_prompt
 .assemble:
+        test    dword [modifiers], SHIFT_MASK
+        jnz     .toggle_default
+        ; Reuse Save/Save As even when the selected build target is not
+        ; visible. Modal prompts block tab changes until we switch back.
+        mov     eax, [tab_default]
+        sub     eax, 1
+        jc      .build_here
+        cmp     eax, [tab_active]
+        je      .build_here
+        mov     ecx, [tab_active]
+        inc     ecx
+        mov     [build_origin], ecx
+        call    tab_switch
+        mov     qword [message], 0
+.build_here:
         mov     byte [build_mode], 1
         test    dword [modifiers], CTRL_MASK
         jnz     .build_source
@@ -727,6 +744,18 @@ start:
 .launch:
         call    launch_assembler
         jmp     .cancel
+.toggle_default:
+        mov     eax, [tab_active]
+        inc     eax
+        lea     rdx, [default_set]
+        cmp     eax, [tab_default]
+        jne     .set_default
+        xor     eax, eax
+        lea     rdx, [default_clear]
+.set_default:
+        mov     [tab_default], eax
+        mov     [message], rdx
+        jmp     .redraw
 .save:
         cmp     byte [filename], 0
         je      .save_as
@@ -887,7 +916,7 @@ start:
         jne     .paint
         jmp     .close_document
 .cancel:
-        mov     byte [build_mode], 0
+        call    finish_build
         mov     byte [close_mode], 0
         mov     byte [prompt], 0
         jmp     .paint
@@ -895,7 +924,7 @@ start:
         mov     [message], rax
         jmp     .paint
 .exit_request:
-        mov     byte [build_mode], 0
+        call    finish_build
         cmp     byte [close_mode], 0
         jne     .wait
         mov     byte [close_mode], CLOSE_ALL
@@ -1280,8 +1309,11 @@ row_end:
 
 paint_editor:
         call    clear_canvas
+        cmp     dword [tab_default], 0
+        jne     .tabs
         cmp     dword [tab_count], 1
         je      .single
+.tabs:
         call    paint_tabs
         jmp     .panel
 .single:

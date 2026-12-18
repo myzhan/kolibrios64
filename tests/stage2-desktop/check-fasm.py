@@ -71,18 +71,46 @@ def check(art,disk):
     def keys(*names):
         for name in names: d.key(name)
     keys('alt-1','f3','slash',*'example','dot',*'asm','ret')
-    keys('ctrl-a','ctrl-c','ctrl-n','ctrl-v','ctrl-f9')
+    def default_tab(index,active):
+        def marked(frame):
+            # The upper edge of the 11x11 check and the active/inactive tab fill.
+            pos=3*((224+4+8)*1024 + 210 + index*152)
+            bg=bytes.fromhex('365672' if active else '263b4c')
+            return frame[pos-3:pos+33]==bg+bytes.fromhex('ade8f4')*11
+        d.wait(f'Default tab {index}, active={active}',marked)
+    keys('ctrl-a','ctrl-c','ctrl-n','ctrl-v','shift-f9')
+    default_tab(1,True)
+    keys('ctrl-n',*'invalid','ctrl-f9','esc')
+    default_tab(1,False)
+    # Discard the first tab. The target moves to slot zero, and Save As
+    # must write its full source instead of the invalid scratch document.
+    keys('ctrl-tab','ctrl-f4')
+    default_tab(0,True)
+    keys('ctrl-tab','ctrl-f9')
     keys('slash',*'build','dot',*'asm','ret')
     msg('Assembly successful')
     assert read('BUILD.BIN')==native
-    keys('esc','f9')
+    keys('esc')
+    default_tab(0,False)
+    keys('f9')
     d.wait('Tinypad F9 runs fresh output',lambda f:text(f,sample,120,135,0x224466),timeout=60)
-    keys('esc','esc','ctrl-home',*'invalid','ret','f9')
+    keys('esc','esc')
+    default_tab(0,False)
+    keys('ctrl-tab','shift-f9','ctrl-tab','f9')
+    # With no default, the unnamed scratch document gets its own Save As.
+    keys('slash',*'scratch','dot',*'asm','ret')
+    msg('Assembly failed')
+    assert read('SCRATCH.ASM')==b'invalid'
+    keys('esc','ctrl-tab','shift-f9','ctrl-home',*'invalid','ret','ctrl-tab','f9')
     msg('Assembly failed')
     assert read('BUILD.ASM').startswith(b'invalid\n')
     assert read('BUILD.BIN')==native
     d.wait('failed build keeps the diagnostic window',lambda f:
            text(f,'Assembly failed',158,293) and not text(f,sample,120,135,0x224466))
+    keys('esc','ctrl-tab','ctrl-f4','ctrl-a','ctrl-v','ctrl-f9')
+    msg('Assembly successful')
+    assert read('SCRATCH.BIN')==native
+    print('PASS: Tinypad Shift+F9, default target Save As/cancel, tab removal and active fallback')
     print('PASS: Tinypad Save As, Ctrl+F9 build, F9 launch and failed rebuild')
     print('PASS: FASM desktop, identical host/guest native image, Run, actual x64 and SIMD macros, '
           'multi-slot VFAT include, relative jump, diagnostics, preserved output and successful recompilation')
