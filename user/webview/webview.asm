@@ -280,9 +280,12 @@ select_begin rq 1
 select_end rq 1
 select_anchor rq 1
 select_link rd 1
+DRAG_SELECTION = 1
+DRAG_SCROLL = 2
+scroll_grab rd 1
 drag_x rd 1
 drag_y rd 1
-select_drag db 1
+drag_kind db 1
 selection_x rd 1
 selection_y rd 1
 cookie_storage
@@ -382,7 +385,7 @@ start:
         lea     rax,[address_limit]
         mov     [message],rax
 main_loop:
-        cmp     byte [select_drag],0
+        cmp     byte [drag_kind],0
         jne     .draw
         call    pump_images
 .draw:
@@ -399,7 +402,7 @@ main_loop:
 .events:
         mov     edi, EVENT_MASK or EVENT_SCROLL or EVENT_AUX_POINTER or EVENT_EXT_BUTTONS
         mov     rsi, EVENT_FOREVER
-        cmp     byte [select_drag],0
+        cmp     byte [drag_kind],0
         jne     .poll
         cmp     qword [dialog_pid], 0
         jne     .poll
@@ -420,7 +423,7 @@ main_loop:
         jnz     .wheel
         test    eax, EVENT_POINTER or EVENT_AUX_POINTER
         jnz     .pointer
-        cmp     byte [select_drag],0
+        cmp     byte [drag_kind],0
         je      .tick
 .pointer:
         mov     edi, POLL_CLIENT
@@ -428,8 +431,10 @@ main_loop:
         syscall
         test    edx, POLL_PRESS or POLL_RIGHT_PRESS or POLL_MIDDLE_PRESS
         jnz     .press
-        cmp     byte [select_drag],0
+        cmp     byte [drag_kind],0
         je      .tick
+        cmp     byte [drag_kind],DRAG_SCROLL
+        je      .scroll_drag
         test    dl,1
         jz      .drag
         cmp     ax,word [drag_x]
@@ -442,11 +447,15 @@ main_loop:
         jb      .drag
         cmp     ecx,BOTTOM_Y
         jb      .wait
+.scroll_drag:
+        call    scrollbar_poll
+        jc      .wait
+        jmp     main_loop
 .drag:
         call    selection_poll
         jmp     main_loop
 .press:
-        mov     byte [select_drag],0
+        mov     byte [drag_kind],0
         movzx   edi, ax
         shr     eax, 16
         mov     esi, eax

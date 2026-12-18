@@ -1,13 +1,13 @@
 ; Selection boundaries are pointers between layout records. The same
 ; half-open span drives highlighting, forward/backward drags and copying.
 selection_clear:
-        mov     byte [select_drag],0
+        mov     byte [drag_kind],0
         mov     qword [select_begin],0
         mov     qword [select_end],0
         ret
 
 selection_all:
-        mov     byte [select_drag],0
+        mov     byte [drag_kind],0
         mov     dword [focus_link],0
         mov     rax,[records]
         mov     [select_begin],rax
@@ -27,7 +27,7 @@ selection_start:
         mov     [select_link],eax
         mov     [drag_x],edi
         mov     [drag_y],esi
-        mov     byte [select_drag],1
+        mov     byte [drag_kind],DRAG_SELECTION
         call    selection_locate
         mov     [select_anchor],rax
         ret
@@ -86,14 +86,14 @@ selection_poll:
         test    dl,1
         jnz     .done
 .release:
-        mov     byte [select_drag],0
+        mov     byte [drag_kind],0
         cmp     dword [select_link],0
         je      .done
         call    find_page_link
         cmp     eax,[select_link]
         je      open_link
 .stop:
-        mov     byte [select_drag],0
+        mov     byte [drag_kind],0
 .done:
         ret
 

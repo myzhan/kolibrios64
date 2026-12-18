@@ -170,29 +170,7 @@ paint:
         jmp     .glyph
 .scroll:
         canvas_box RIGHT_X,TOP_Y,16,VIEW_HEIGHT,0xeeeeee
-        mov     eax, VIEW_HEIGHT
-        mov     esi, TOP_Y
-        mov     ecx, [page_height]
-        cmp     ecx, eax
-        jbe     .thumb
-        imul    eax, VIEW_HEIGHT
-        xor     edx, edx
-        div     ecx
-        cmp     eax, 15
-        mov     edx, 15
-        cmovb   eax, edx
-        push    rax
-        mov     edx, VIEW_HEIGHT
-        sub     edx, eax
-        mov     eax, [scroll_y]
-        imul    eax, edx
-        xor     edx, edx
-        sub     ecx, VIEW_HEIGHT
-        div     ecx
-        add     esi, eax
-        pop     rax
-.thumb:
-        mov     r8d, eax
+        call    scrollbar_geometry
         mov     edi, RIGHT_X+2
         mov     edx, 12
         mov     ecx, 0xb5b5b5

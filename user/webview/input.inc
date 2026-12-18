@@ -385,14 +385,7 @@ click_page:
         mov     byte [editing],0
         cmp     edi, RIGHT_X
         jb      .link
-        sub     esi, TOP_Y
-        mov     eax, [page_height]
-        imul    eax, esi
-        xor     edx, edx
-        mov     ecx, VIEW_HEIGHT
-        div     ecx
-        sub     eax, VIEW_HEIGHT/2
-        jmp     set_scroll
+        jmp     scrollbar_start
 .link:
         jmp     form_click
 .out:
@@ -568,3 +561,95 @@ address_clear:
         ret
 address_copied db 'Address copied.',0
 address_paste_error db 'Paste needs a single line that fits the address bar.',0
+
+; WebView's scroll_wv uses the Box_lib runner: pressing the track centers
+; the thumb, but grabbing the thumb itself must keep the pointer offset.
+; ESI = client Y, R8D = thumb height, R9D = travel, ECX = document range.
+scrollbar_geometry:
+        mov     esi,TOP_Y
+        mov     r8d,VIEW_HEIGHT
+        xor     r9d,r9d
+        mov     ecx,[page_height]
+        cmp     ecx,VIEW_HEIGHT
+        jbe     .done
+        mov     eax,VIEW_HEIGHT*VIEW_HEIGHT
+        xor     edx,edx
+        div     ecx
+        mov     r8d,15
+        cmp     eax,r8d
+        cmova   r8d,eax
+        mov     r9d,VIEW_HEIGHT
+        sub     r9d,r8d
+        sub     ecx,VIEW_HEIGHT
+        mov     eax,[scroll_y]
+        mul     r9d
+        div     ecx
+        add     esi,eax
+.done:
+        ret
+
+scrollbar_start:
+        mov     [drag_y],esi
+        call    scrollbar_geometry
+        test    r9d,r9d
+        jz      .done
+        mov     byte [drag_kind],DRAG_SCROLL
+        mov     eax,[drag_y]
+        sub     eax,esi
+        cmp     eax,r8d
+        jae     .track
+        mov     [scroll_grab],eax
+.done:
+        ret
+.track:
+        shr     r8d,1
+        mov     [scroll_grab],r8d
+        jmp     scrollbar_move
+
+; EAX packed client position, EDX buttons. CF skips a redundant paint.
+scrollbar_poll:
+        cmp     eax,-1
+        je      .lost
+        test    dl,1
+        jnz     .move
+        mov     byte [drag_kind],0
+        shr     eax,16
+        cmp     eax,[drag_y]
+        je      .lost                   ; no motion: keep exact document offset
+        jmp     .update
+.move:
+        shr     eax,16
+        cmp     eax,[drag_y]
+        je      .idle
+.update:
+        mov     [drag_y],eax
+        call    scrollbar_geometry
+        test    r9d,r9d
+        jnz     scrollbar_move
+.lost:
+        mov     byte [drag_kind],0
+        clc
+        ret
+.idle:
+        stc
+        ret
+
+scrollbar_move:
+        mov     eax,[drag_y]
+        sub     eax,TOP_Y
+        sub     eax,[scroll_grab]
+        xor     edx,edx
+        test    eax,eax
+        cmovs   eax,edx
+        cmp     eax,r9d
+        cmova   eax,r9d
+        ; Round up so truncation in scrollbar_geometry paints the exact
+        ; requested pixel. Keep the full product for very long pages.
+        mul     ecx
+        lea     ecx,[r9-1]
+        add     eax,ecx
+        adc     edx,0
+        div     r9d
+        call    set_scroll
+        clc
+        ret

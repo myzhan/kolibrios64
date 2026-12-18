@@ -475,6 +475,36 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.wait('wheel scrolls the document down',lambda f:not welcome(f))
     scroll_steps(1)
     desktop.wait('wheel returns to the page heading',welcome)
+    # Exercise the real Welcome document, including a held drag outside
+    # the gutter. Read the thumb on its left edge, away from the pointer.
+    track = X+748-16
+    def thumb(frame):
+        return [y for y in range(TOP,BOTTOM)
+                if frame[3*(1024*y+track+2):3*(1024*y+track+3)]==b'\xb5'*3]
+    def start_thumb(frame):
+        rows = thumb(frame)
+        if rows and rows[0]==TOP and rows[-1]<BOTTOM-50:
+            return len(rows)
+    height = desktop.wait('Welcome scrollbar at top',start_thumb)
+    desktop.move(track+11, TOP+3)
+    h['runtime']['monitor'](art,'mouse_button 1')
+    try:
+        time.sleep(.15)
+        desktop.move(track-24, TOP+45)
+        desktop.wait('held thumb follows original grip away from the track',
+                     lambda f:thumb(f)==list(range(TOP+42,TOP+42+height)))
+        desktop.move(track-24, BOTTOM+4)
+        desktop.wait('held drag clamps to the last row',
+                     lambda f:thumb(f)==list(range(BOTTOM-height,BOTTOM)) and not welcome(f))
+    finally:
+        h['runtime']['monitor'](art,'mouse_button 0')
+    time.sleep(.15)
+    desktop.move(track-30, TOP+10)
+    desktop.wait('release stops scrolling',lambda f:thumb(f)==list(range(BOTTOM-height,BOTTOM)))
+    desktop.drag((track+10,BOTTOM-4),(track+10,TOP-3))
+    desktop.move(track-24, TOP+10)
+    desktop.wait('drag restores page heading',lambda f:start_thumb(f)==height and welcome(f))
+    print('PASS: WebView scrollbar grip, held drag, release and both ends')
     if wheel_only:
         print('PASS: USB wheel scrolls the Welcome page in both directions')
         return
