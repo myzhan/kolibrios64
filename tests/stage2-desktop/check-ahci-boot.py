@@ -15,6 +15,9 @@ ROOT = HARDWARE['REPO']
 
 
 def check(work, bin_dir):
+    runpy.run_path(str(HERE / 'check-serial.py'))['check_serial_fixture'](
+        work / 'wake', 'ahci-wake-model.asm',
+        'AHCI Partial and Slumber wake, pending ICC, engine ownership and bounded timeout')
     code = 'drivers/block/ahci-hotplug.inc'
     state = 'drivers/block/ahci-state.inc'
     ahci = 'drivers/block/ahci.inc'

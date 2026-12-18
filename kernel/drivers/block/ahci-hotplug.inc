@@ -54,6 +54,7 @@ ahci_start_fis:
         mov     dword [r11+AHCI_SERR],-1
         mov     dword [r11+AHCI_IS],-1
         or      dword [r11+AHCI_CMD],0x10
+        call    ahci_wake_link
         xor     eax,eax
         jmp     .out
 .unused:
@@ -215,6 +216,8 @@ ahci_spinup_port:
 .not_requested:
         xor     eax,eax
         ret
+
+include 'ahci-power.inc'
 
 ahci_reset_assert:
         mov     eax,[r11+AHCI_SCTL]
