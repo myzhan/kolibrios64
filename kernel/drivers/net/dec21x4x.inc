@@ -1,7 +1,15 @@
 ; DEC Tulip, adapted from the original dec21x4x driver.
 ; These controllers use 32-bit DMA descriptors even in long mode.
-TULIP_RX_COUNT = 8
-TULIP_RX_BYTES = 2048
+; Share the full frame arena. A 12-packet UDP burst can arrive before
+; the next pump, including the sentinel on the second socket.
+TULIP_RX_COUNT = NET_RX_COUNT
+TULIP_RX_BYTES = NET_FRAME_CAP
+if (TULIP_RX_COUNT and (TULIP_RX_COUNT-1)) | (TULIP_RX_BYTES and 3)
+        err 'Tulip ring must wrap by mask and use dword-aligned frames'
+end if
+if TULIP_RX_BYTES - 4 < 1518 | TULIP_RX_BYTES - 4 > 2047
+        err 'Tulip descriptor length must fit an Ethernet frame with FCS and the 11-bit size field'
+end if
 TULIP_TX_COUNT = 4               ; dec21x4x.asm TX_RING_SIZE
 TULIP_TX_BUFFER = net_tx_ring + 256
 if TULIP_TX_COUNT * 16 > 256 | 256 + TULIP_TX_COUNT * NET_FRAME_CAP > NET_Q_PAGES * 4096
@@ -296,6 +304,10 @@ tulip_init:
 .start_rx:
         tulip_write 5, 0x1ffff
         or      r8d,2
+        cmp     r14d,NET_CARD_TULIP
+        jne     .rx_mode
+        or      r8d,1 shl 7             ; CSR6_PM, retain station unicast filter
+.rx_mode:
         tulip_write 6,r8d
         cmp     byte [tulip_mx_mode],TULIP_MX_INTERNAL
         jne     .dec_nway
@@ -600,7 +612,7 @@ tulip_pump:
         sub     ecx, 4                 ; remove FCS
         cmp     ecx, 14
         jb      .release
-        cmp     ecx, NET_FRAME_CAP
+        cmp     ecx, TULIP_RX_BYTES - 8 ; descriptor capacity less FCS
         ja      .release
         imul    eax, r12d, TULIP_RX_BYTES
         lea     rsi, [net_rx_frames + rax]

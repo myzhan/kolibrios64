@@ -92,7 +92,7 @@ app_h_udp:
         jne     .invalid
         cmp     eax, -1
         je      .port
-        cmp     al, 224
+        cmp     al, 240
         jae     .invalid
         test    al, al
         jz      .invalid
@@ -123,6 +123,14 @@ app_h_udp:
         cmp     byte [net_ready], 0
         je      .unreachable
         mov     [r13 + udp_remote], r15d
+        call    net_multicast_mac
+        jnc     .broadcast
+        mov     dword [r13 + udp_next_ip], 0
+        mov     dword [r13 + udp_next_mac], eax
+        shr     rax, 32
+        mov     word [r13 + udp_next_mac + 4], ax
+        jmp     .same_hop
+.broadcast:
         call    net_broadcast_route
         jnc     .unicast
         mov     dword [r13 + udp_next_ip], 0

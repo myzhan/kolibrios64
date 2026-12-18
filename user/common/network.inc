@@ -120,6 +120,8 @@ SYSTEM_NET_DGRAM_CLOSE = 190
 SYSTEM_NET_DGRAM_PEEK = 191   ; R9 handle, first datagram length or zero
 SYSTEM_NET_STREAM_PEEK = 192  ; R10 handle, unread bytes, AGAIN if empty, zero at EOF
 NET_UDP_PAYLOAD = 1472        ; payload fitting one Ethernet frame
+; UDP destinations in 224/4 use the mapped Ethernet group MAC and TTL 1.
+; Local port bindings receive matching group frames delivered by the NIC.
 NET_UDP_MAX = 65507           ; IPv4 datagram, excluding IP and UDP headers
 NET_UDP_AGAIN = -12
 NET_UDP_UNREACHABLE = -7

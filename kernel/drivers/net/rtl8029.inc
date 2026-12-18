@@ -93,10 +93,17 @@ ne8029_init:
         inc     dx
         loop    .mac
         ne_set  7, [ne_next_page]
+        nic_port 8                      ; page 1 MAR0..7
+        mov     ecx, 8
+        mov     al, 0xff
+.group:
+        out     dx, al
+        inc     dx
+        loop    .group
         ne_set  0, 0x22                 ; page 0, START
         ne_set  7, 0xff
         ne_set  13, 0
-        ne_set  12, 4                   ; unicast and broadcast
+        ne_set  12, 0x0c                ; station, broadcast and multicast
         mov     eax, 1
 .out:
         app_leave

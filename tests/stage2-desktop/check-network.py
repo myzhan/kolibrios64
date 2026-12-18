@@ -98,6 +98,16 @@ def packet_link(peer):
     return send, frames
 
 
+def ip_options(packet, options, *, corrupt=False):
+    assert len(options) % 4 == 0 and len(options) <= 40
+    header = bytearray(packet[14:34] + options)
+    header[0] = 0x45 + len(options) // 4
+    struct.pack_into('!H', header, 2, len(packet) - 14 + len(options))
+    header[10:12] = bytes(2)
+    struct.pack_into('!H', header, 10, checksum(header) ^ int(corrupt))
+    return packet[:14] + header + packet[34:]
+
+
 def ip_fragment(packet, ident, start, stop=None, *, flags=0, corrupt=False):
     part = packet[34 + start:None if stop is None else 34 + stop]
     header = bytearray(packet[14:34])
@@ -129,6 +139,40 @@ def check_fragments(send, frames):
             raise ValueError(f'missing reassembled replies {pending}')
 
     payload = bytes(range(25))  # 33 bytes with ICMP header, one-byte tail
+    def option_frame(seq, options, start=0, stop=None, **kw):
+        packet = ip_fragment(echo_request(seq, payload), seq, start, stop)
+        return ip_options(packet, bytes.fromhex(options), **kw)
+
+    send(option_frame(110, '01 01 00 00'))
+    expect([110], 1)
+    send(option_frame(111, '94 04 00 00', 16))
+    send(option_frame(111, '94 04 00 00 01 01 00 00', 0, 16))
+    expect([111], 1)
+    send(option_frame(112, '01 ' * 40))
+    expect([112], 1)
+    send(option_frame(113, '01 01 01 94'))  # truncated length
+    send(option_frame(114, '44 00 00 00'))  # zero length
+    send(option_frame(115, '94 08 00 00'))  # beyond IHL
+    send(option_frame(116, '00 01 00 00'))  # nonzero padding
+    send(option_frame(117, '01 01 00 00', corrupt=True))
+    send(option_frame(118, '83 07 04 01 02 03 04 00'))
+    send(option_frame(119, '89 07 04 01 02 03 04 00'))
+    fragment(120, 0, 16)
+    send(option_frame(120, '07 03 04 00', 16))  # no copy bit on later fragment
+    send(option_frame(121, '94 02 00 00'))
+    send(option_frame(122, '01 ' * 40)[:50])  # truncated IP header
+    expect([], 1)
+    print('PASS: IPv4 variable IHL, full-header checksum, copied options and malformed TLVs')
+    # With a 60-byte first header, a last fragment at payload offset
+    # 65504 cannot fit. The entire set must be freed in either order.
+    for seq in (123, 124):
+        first = option_frame(seq, '01 ' * 40, 0, 16)
+        tail = ip_fragment(echo_request(seq, bytes(65500)), seq, 65504)
+        for part in ((first, tail) if seq == 123 else (tail, first)):
+            send(part)
+        fragment(seq, 0, 16)
+        fragment(seq, 16)
+        expect([seq], 1)
     fragment(100, 0, 16)
     fragment(101, 32)
     fragment(100, 32)

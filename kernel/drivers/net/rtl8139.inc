@@ -1,7 +1,7 @@
 ; RTL8139 legacy four-transmitter interface, including PCI OEM adapters.
 ; The active transport owns the aligned, physically contiguous ring pages.
 RTL_RX_BYTES = 8192
-RTL_RX_CONFIG = 0xe78a          ; FIFO threshold, unlimited burst, no split at wrap, broadcast + host
+RTL_RX_CONFIG = 0xe78e          ; FIFO threshold, unlimited burst, no split, broadcast + group + host
 RTL_RX = net_rx_ring
 RTL_TX = net_tx_ring
 RTL_TX_COUNT = 4
@@ -79,6 +79,11 @@ rtl8139_init:
         out     dx, al
         nic_port 0x40
         mov     eax, 0x03000600
+        out     dx, eax
+        nic_port 0x08                  ; MAR0..7, software checks group addresses
+        mov     eax, -1
+        out     dx, eax
+        nic_port 0x0c
         out     dx, eax
         nic_port 0x44
         mov     eax, RTL_RX_CONFIG

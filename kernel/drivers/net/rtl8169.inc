@@ -219,8 +219,13 @@ rtl_desc_init:
         rtl_reg 0x40
         mov     eax, 0x03000700         ; interframe gap, transmit DMA burst
         rtl_write eax
+        rtl_reg 0x08                   ; MAR0..7 as in RTL8169.asm
+        mov     eax, -1
+        rtl_write eax
+        rtl_reg 0x0c
+        rtl_write eax
         rtl_reg 0x44
-        mov     eax, 0x0000e70a         ; physical match, broadcast, RX DMA burst
+        mov     eax, 0x0000e70e         ; physical match, broadcast, multicast, RX DMA burst
         rtl_write eax
         rtl_reg 0x50
         xor     eax, eax

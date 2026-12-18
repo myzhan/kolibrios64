@@ -70,7 +70,10 @@ def bursts(peer, art):
         udp = struct.pack('!HHHH', 42000+value, dest, 12, 0) + struct.pack('<I', value)
         hdr = struct.pack('!BBHHHBBH4s4s', 0x45, 0, 32, value, 0, 64, 17, 0, source, target)
         hdr = hdr[:10] + struct.pack('!H', net['checksum'](hdr)) + hdr[12:]
-        send(link + mac + net['IPV4'] + hdr + udp)
+        wire = link + mac + net['IPV4'] + hdr + udp
+        if value == 24:
+            wire = net['ip_options'](wire, bytes.fromhex('94040000'))
+        send(wire)
 
     Desktop(art).key('meta_l-r')
     announced = False
@@ -85,17 +88,26 @@ def bursts(peer, art):
                 continue
             assert frame[38:42] == remote, 'unexpected ARP for a local or broadcast destination'
         if frame[12:14] == net['IPV4'] and frame[23] == 17 and frame[36:38] == struct.pack('!H', 54321):
-            assert expected in (22, 23)
-            address = broadcast[:4] if expected == 22 else guest[:3] + b'\xff'
-            assert frame[:12] == broadcast + nic and frame[26:34] == guest + address
+            assert expected in (22, 23, 24)
+            address, link = {
+                22: (broadcast[:4], broadcast),
+                23: (guest[:3] + b'\xff', broadcast),
+                24: (bytes((239, 171, 52, 86)), bytes.fromhex('01005e2b3456')),
+            }[expected]
+            assert frame[:12] == link + nic and frame[26:34] == guest + address
+            if expected == 24:
+                assert frame[22] == 1
+                packet(93, target=address, link=bytes.fromhex('01005e2b3457'))
+                packet(94, target=guest, link=link)
+                packet(95, source=address, target=address, link=link)
             assert net['checksum'](frame[14:34]) == 0
             assert net['checksum'](frame[26:34] + struct.pack('!BBH', 0, 17, 12) + frame[34:46]) == 0
             assert frame[42:46] == struct.pack('<I', expected)
             packet(90, source=bytes((127, 0, 0, 1)))
             packet(91, source=guest)
             packet(92, target=bytes((10, 0, 3, 255)), link=broadcast)
-            packet(expected, target=address, link=broadcast)
-            expected = 23 if expected == 22 else 0
+            packet(expected, target=address, link=link)
+            expected = expected+1 if expected<24 else 0
             continue
         if frame[12:14] == net['ARP'] and frame[38:42] == remote:
             send(nic + mac + net['ARP'] + struct.pack('!HHBBH', 1, 0x800, 6, 4, 2)
@@ -108,7 +120,7 @@ def bursts(peer, art):
         if stage == 99:
             assert announced, "guest ARP announcement missing"
             large_datagrams(send, frames)
-            print('PASS UDP local routes, limited and directed broadcasts, source filtering, 10 packets, overflow, wrap, short buffer and sender metadata')
+            print('PASS UDP local routes, limited and directed broadcasts, link multicast with IPv4 options, source filtering, 10 packets, overflow, wrap, short buffer and sender metadata')
             return
         if stage == 0:
             for value in range(10):
@@ -184,7 +196,7 @@ def input_model(art, bin_dir, disk):
     print('PASS: TCP RTT, backoff, persist, congestion window, fast recovery, queue saturation, FIFO wrap, page cleanup, ARP eviction and expiry')
 
 
-def check(art, bin_dir):
+def check(art, bin_dir, nics=('virtio-net-pci',)):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
     probe = art / 'probe.bin'
@@ -195,13 +207,17 @@ def check(art, bin_dir):
         loopback(art, bin_dir, assembler, fork, builder, dhcp=dhcp)
     disk = art / 'test.img'
     disk.write_bytes(builder['build_image'](manifest={'/PROGRAMS/RUN.BIN': probe})[0])
-    net['check'](art, bin_dir, existing_disk=disk, peer_check=bursts)
+    for nic in dict.fromkeys(nics):
+        print(f'UDP peer on {nic}')
+        net['check'](art / nic, bin_dir, nic=nic, existing_disk=disk, peer_check=bursts)
     input_model(art, bin_dir, disk)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, required=True)
+    parser.add_argument('--nic', action='append', help='repeat to share the other probes',
+                        choices=('virtio-net-pci', 'e1000', 'rtl8139', 'pcnet', 'ne2k_pci', 'tulip', 'e1000e'))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-udp-queue-',dir='/tmp') as tmp:
-        check(Path(tmp), args.bin_dir.resolve())
+        check(Path(tmp), args.bin_dir.resolve(), args.nic or ['virtio-net-pci'])

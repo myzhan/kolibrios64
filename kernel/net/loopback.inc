@@ -42,12 +42,30 @@ net_broadcast_route:
         clc
         ret
 
+; EAX IPv4 in wire order. Map the low 23 group bits to 01:00:5e.
+; CF set and RAX = MAC on success, otherwise EAX remains the destination.
+net_multicast_mac:
+        cmp     al, 224
+        jb      .no
+        cmp     al, 240
+        jae     .no
+        and     eax, 0xffff7f00
+        shl     rax, 16
+        or      rax, 0x005e0001
+        stc
+        ret
+.no:
+        clc
+        ret
+
 ; Only UDP accepts broadcast destinations. A link broadcast alone must
 ; never make a foreign IP destination or a unicast TCP segment local.
 net_accept_destination:
         mov     eax, [r14 + 16]
         cmp     dword [net_ipv4], 0
         je      .no
+        cmp     ebx, 2                   ; matching UDP group checked at ingress
+        je      .yes
         test    ebx, ebx
         jnz     .broadcast
         cmp     eax, [net_ipv4]

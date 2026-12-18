@@ -70,6 +70,25 @@ start:
         system_op SYSTEM_NET_ARP
         cmp     rax,-3
         jne     fail
+        ; Some PHYs are still negotiating when the desktop starts.
+        ; Wait for carrier before the first wire operation, at most 5 s.
+        mov     ebp,500
+.link:
+        lea     rsi,[records]
+        mov     edx,NET_IF_CAPACITY
+        system_op SYSTEM_NET_INTERFACES
+        cmp     eax,2
+        jne     fail
+        test    byte [records+NET_IF_SIZE+NET_INFO_FLAGS],NET_FLAG_LINK_DOWN
+        jz      .announce
+        mov     edi,4
+        mov     esi,1
+        mov     eax,10
+        syscall
+        dec     ebp
+        jnz     .link
+        jmp     fail
+.announce:
         mov     r10d,NET_ARP_ANNOUNCE
         system_op SYSTEM_NET_ARP
         test    rax,rax
@@ -85,6 +104,8 @@ start:
         mov     r10d,0ffffffffh
         call    destination
         mov     r10d,0ff02000ah
+        call    destination
+        mov     r10d,05634abefh          ; 239.171.52.86 -> 01:00:5e:2b:34:56
         call    destination
         xor     r14d,r14d
         mov     r13d,6

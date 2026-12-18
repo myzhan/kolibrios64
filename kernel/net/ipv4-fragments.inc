@@ -11,6 +11,7 @@ virtual at 0
         frag_bytes    dd ?
         frag_high     dd ?
         frag_final    dd ?
+        frag_options  dd ?               ; option bytes on fragment zero
         align 8
         frag_pages    rq IP_PAGE_COUNT
         frag_blocks   rb 1024              ; one bit per eight octets
@@ -45,10 +46,12 @@ net_frag_expire:
         app_leave
         ret
 
-; R12/R14 frame/IP, R15D validated IP length. Return a complete frame
+; R12/R14 normalized frame/IP, R15D IP length, R13D wire option bytes.
+; Return a complete frame
 ; in RAX or zero. RX dispatch consumes the result before the next frame.
 net_frag_receive:
         app_enter
+        mov     esi, r13d
         movzx   ebx, word [r14 + 6]
         xchg    bl, bh
         test    ebx, 0xc000              ; reserved or DF
@@ -110,11 +113,23 @@ net_frag_receive:
         test    r13d, r13d
         jnz     .bounds
 .header:
+        test    r13d, r13d
+        jnz     .save_header
+        mov     [r10 + frag_options], esi
+.save_header:
         lea     rdi, [r10 + frag_frame]
         mov     rsi, r12
         mov     ecx, ETH_HEADER + IP_HEADER
         rep movsb
 .bounds:
+        ; Only fragment zero determines the original header length. It
+        ; may arrive after the tail, whose end must then be checked again.
+        mov     eax, IP_FRAG_LIMIT
+        sub     eax, [r10 + frag_options]
+        cmp     r15d, eax
+        ja      .discard
+        cmp     [r10 + frag_high], eax
+        ja      .discard
         test    ebx, 0x2000
         jnz     .more
         cmp     dword [r10 + frag_final], 0
@@ -124,7 +139,7 @@ net_frag_receive:
         mov     [r10 + frag_final], r15d
         jmp     .map
 .more:
-        cmp     r15d, IP_FRAG_LIMIT
+        cmp     r15d, eax
         jae     .discard
         cmp     dword [r10 + frag_final], 0
         je      .map

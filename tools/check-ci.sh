@@ -224,7 +224,7 @@ run_qemu_desktop() {
     run_check jpeg2raw python3 tests/stage2-desktop/check-jpeg2raw.py --bin-dir "$bin"
     run_check rawrot python3 tests/stage2-desktop/check-rawrot.py --bin-dir "$bin"
     run_check lookup python3 tests/stage2-desktop/check-lookup.py --bin-dir "$bin"
-    run_check udp-queue python3 tests/stage2-desktop/check-udp-queue.py --bin-dir "$bin"
+    run_check udp-queue python3 tests/stage2-desktop/check-udp-queue.py --bin-dir "$bin" --nic virtio-net-pci --nic tulip
     run_check workarea python3 tests/stage2-desktop/check-workarea.py --bin-dir "$bin"
     run_check background-event python3 tests/stage2-desktop/check-background-event.py --bin-dir "$bin"
     run_check fastcall python3 tests/stage2-desktop/check-fastcall.py --bin-dir "$bin"

@@ -109,7 +109,7 @@ tulip_nway_poll:
         call    tulip_quiesce_engines
         jc      .out
         mov     ebp,r9d
-        and     ebp,TULIP_ENGINES
+        and     ebp,TULIP_ENGINES or (1 shl 7) ; keep CSR6_PM
         call    tulip_nway_clear_sense
         mov     rdi,[tulip_nway_leaves+r12*8]
         test    rdi,rdi
@@ -160,7 +160,7 @@ tulip_nway_poll:
         call    tulip_quiesce_engines
         jc      .out
         mov     ebp,r9d
-        and     ebp,TULIP_ENGINES
+        and     ebp,TULIP_ENGINES or (1 shl 7) ; keep CSR6_PM
         call    tulip_nway_prepare
         or      eax,ebp
         call    tulip_resume_engines

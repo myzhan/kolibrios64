@@ -328,7 +328,7 @@ i8254x_init:
         lea     rax, [r11 + 0x18]
         mov     [intel_tx_tail], rax
         mov     dword [rax], 0
-        mov     eax, 0x04008002        ; strip FCS, accept broadcast, enable RX
+        mov     eax, 0x04008012        ; SECRC, BAM, MPE, EN. IPv4 filters group MACs.
         mov     byte [intel_gpio_mdio], 0
         test    r13d, INTEL_COPPER_82543
         jz      .check_fiber_fcs

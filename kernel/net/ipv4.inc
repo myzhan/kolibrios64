@@ -12,6 +12,7 @@ IPV4_DEFAULT_TTL = 64
 
 include 'loopback.inc'
 include 'ipv4-fragments.inc'
+include 'ipv4-options.inc'
 
 ; RSI frame, ECX bytes. The caller owns the RX descriptor throughout.
 net_receive:
@@ -31,7 +32,15 @@ net_receive:
         jmp     .arp_type
 .broadcast:
         cmp     eax, -1
+        je      .all
+        and     eax, 0x80ffffff
+        cmp     eax, 0x005e0001         ; IPv4 group prefix 01:00:5e:0
         jne     .out
+        cmp     word [r12 + 12], ETH_IPV4
+        jne     .out
+        mov     ebx, 2
+        jmp     .ipv4
+.all:
         cmp     dx, -1
         jne     .out
         mov     ebx, 1
@@ -117,28 +126,45 @@ net_receive:
         cmp     r13d, ETH_HEADER + IP_HEADER + 1
         jb      .out
         lea     r14, [r12 + ETH_HEADER]
-        cmp     byte [r14], 0x45
-        jne     .out
+        movzx   edx, byte [r14]
+        sub     edx, 0x45
+        cmp     edx, 10                 ; version 4 and 5..15 words
+        ja      .out
+        shl     edx, 2
         cmp     byte [r14 + 8], 0
         je      .out
         test    byte [r14 + 6], 0x80     ; reserved
         jnz     .out
         movzx   eax, word [r14 + 2]
         xchg    al, ah
-        cmp     eax, IP_HEADER + 1
-        jb      .out
+        lea     ecx, [rdx + IP_HEADER]
+        cmp     eax, ecx
+        jbe     .out
         lea     ecx, [rax + ETH_HEADER]
         cmp     ecx, r13d
         ja      .out
         mov     r15d, eax
+        mov     r13d, edx               ; wire option bytes for reassembly
         mov     rsi, r14
-        mov     ecx, IP_HEADER
+        lea     ecx, [r13 + IP_HEADER]
         call    net_checksum
         test    ax, ax
         jnz     .out
+        test    r13d, r13d
+        jz      .base_header
+        cmp     r12, net_loop_frame     ; loopback always emits IHL 5
+        je      .out
+        call    net_ipv4_options
+        jc      .out
+        lea     r12, [net_frag_rx]
+        lea     r14, [r12 + ETH_HEADER]
+        sub     r15d, r13d
+.base_header:
         cmp     r12, net_loop_frame
         je      .protocol
         inc     qword [net_nic_stats]
+        cmp     byte [r14 + 12], 224    ; group addresses cannot be sources
+        jae     .out
         cmp     byte [r14 + 12], 127     ; loopback never arrives over Ethernet
         je      .out
         mov     eax, [net_ipv4]
@@ -147,6 +173,19 @@ net_receive:
         cmp     eax, [r14 + 12]          ; local peers never arrive by NIC
         je      .out
 .check_target:
+        cmp     ebx, 2
+        jne     .unicast
+        cmp     byte [r14 + 9], IP_UDP
+        jne     .out
+        mov     eax, [r14 + 16]
+        call    net_multicast_mac
+        jnc     .out
+        cmp     [r12], eax
+        jne     .out
+        shr     rax, 32
+        cmp     [r12 + 4], ax
+        jne     .out
+.unicast:
         cmp     byte [r14 + 16], 127
         je      .out
         test    word [r14 + 6], 0xff3f   ; MF or fragment offset
@@ -174,6 +213,8 @@ net_receive:
         cmp     eax, DHCP_REQUEST - DHCP_DISCOVER
         ja      .local
 .dhcp_ports:
+        cmp     ebx, 2
+        je      .local
         cmp     byte [r14 + 9], IP_UDP
         jne     .local
         cmp     dword [r14 + IP_HEADER], 0x44004300
@@ -484,7 +525,15 @@ net_ipv4_out_from:
         mov     [rdi + 2], ax
         mov     dword [rdi + 4], 0x00400000
         shl     r9d, 8
+        mov     eax, r8d
+        and     eax, 0xf0
+        cmp     eax, 0xe0
+        jne     .default_ttl
+        or      r9d, 1                   ; group traffic stays on this link
+        jmp     .ttl_ready
+.default_ttl:
         or      r9d, IPV4_DEFAULT_TTL
+.ttl_ready:
         mov     [rdi + 8], r9d
         mov     [rdi + 12], edx
         mov     [rdi + 16], r8d

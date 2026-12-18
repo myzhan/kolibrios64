@@ -89,6 +89,7 @@ pcnet_init:
 .mii_port:
         mov     word [PCNET_INIT_BLOCK],0x0180
 .port_ready:
+        mov     qword [PCNET_INIT_BLOCK + 12], -1 ; logical address filter, all multicast
         mov     dword [PCNET_INIT_BLOCK + 20], ebx
         lea     eax, [rbx + net_tx_ring - net_rx_ring]
         mov     dword [PCNET_INIT_BLOCK + 24], eax
