@@ -211,6 +211,13 @@ hda_capture_find:
         jz      .next
         mov     [hda_capture_adc],ebx
         mov     byte [hda_capture_amp],0
+        call    hda_power_input
+        jc      .io
+        mov     ecx,[hda_capture_pin]
+        mov     edx,0f0700h             ; GET_PIN_WIDGET_CONTROL in D0
+        call    hda_verb
+        jc      .io
+        mov     [hda_capture_ctl],al
         xor     eax,eax
         jmp     .out
 .next:
@@ -238,13 +245,6 @@ hda_capture_connect:
         call    hda_verb
         jc      .io
         mov     ebp,eax
-        test    eax,400h
-        jz      .amp
-        mov     ecx,ebx
-        mov     edx,HDA_SET_POWER
-        call    hda_verb
-        jc      .io
-.amp:
         test    ebp,2
         jz      .pin
         mov     ecx,ebx

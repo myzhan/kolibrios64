@@ -18,6 +18,7 @@ HDA_JACK_HP_OUT = 2
 HDA_JACK_ANY = -1
 HDA_JACK_INTERVAL = 2400000        ; 100 ms at the controller's 24 MHz WALLCLK
 
+include 'hda-power.inc'
 include 'hda-rirb.inc'
 
 hda_command_rings:
@@ -213,6 +214,12 @@ hda_codec_setup:
         jc      .io
         mov     ebx,ecx
         mov     r12d,edx
+        xor     ecx,ecx
+        mov     edx,HDA_GET_PARAMETER    ; vendor and device
+        call    hda_verb
+        jc      .io
+        shr     eax,16
+        mov     ebp,eax
 .group:
         mov     ecx,ebx
         mov     edx,HDA_GET_PARAMETER+5
@@ -222,9 +229,13 @@ hda_codec_setup:
         jne     .next_group
         mov     [hda_group],ebx
         mov     ecx,ebx
-        mov     edx,HDA_SET_POWER
-        call    hda_verb
-        jc      .io
+        xor     edx,edx
+        cmp     ebp,14f1h                ; Conexant startup settling quirk
+        jne     .power
+        mov     edx,10000
+.power:
+        call    hda_power_d0
+        jc      .next_group
         mov     ecx,ebx
         mov     edx,HDA_GET_PARAMETER+4
         call    hda_verb
@@ -711,8 +722,8 @@ hda_codec_route:
         test    ebp,400h
         jz      .already
         mov     ecx,ebx
-        mov     edx,HDA_SET_POWER
-        jmp     hda_verb
+        xor     edx,edx
+        jmp     hda_power_d0
 .already:
         clc
         ret

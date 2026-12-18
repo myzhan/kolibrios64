@@ -38,6 +38,7 @@ hda_model_immediate:
 
 hda_model_verb:
         sub     edx,HDA_GET_PARAMETER
+        jz      .vendor
         cmp     edx,4
         je      .children
         cmp     edx,5
@@ -76,7 +77,9 @@ hda_model_verb:
         cmp     eax,HDA_SET_CONNECTION
         je      .select
         cmp     edx,HDA_SET_POWER
-        je      .ok
+        je      .power_set
+        cmp     edx,0f0500h
+        je      .power_status
         cmp     edx,HDA_SET_FORMAT+HDA_FORMAT
         je      .ok
         cmp     edx,HDA_SET_TAG+(HDA_TAG shl 4)
@@ -85,6 +88,35 @@ hda_model_verb:
 .ok:
         xor     eax,eax
         ret
+.vendor:
+        test    ecx,ecx
+        jnz     .error
+        mov     eax,[hda_model_vendor]
+        jmp     .reply
+.power_set:
+        bts     [hda_model_power_writes],ecx
+        jmp     .ok
+.power_status:
+        bt      [hda_model_power_writes],ecx
+        jnc     .error
+        inc     dword [hda_model_power_reads]
+        cmp     byte [hda_model_power_mode],1
+        je      .busy
+        cmp     byte [hda_model_power_mode],2
+        je      .power_error
+        cmp     byte [hda_model_power_mode],3
+        jne     .ready
+        cmp     dword [hda_model_power_ticks],2
+        jb      .busy
+.ready:
+        mov     eax,200h               ; clock-stop permission, PS-Act = D0
+        jmp     .reply
+.busy:
+        mov     eax,30h                ; D0 requested, D3 still active
+        jmp     .reply
+.power_error:
+        mov     eax,100h
+        jmp     .reply
 .children:
         mov     eax,00020005h
         test    ecx,ecx
@@ -130,10 +162,10 @@ hda_model_verb:
         movzx   eax,[hda_model_latch]
         jmp     .reply
 .widget:
-        mov     eax,0dh
+        mov     eax,40dh
         cmp     ecx,2
         je      .reply
-        mov     eax,0300104h
+        mov     eax,0300504h
         cmp     ecx,3
         je      .reply
         mov     eax,[hda_model_extra_widget]
@@ -142,6 +174,7 @@ hda_model_verb:
         mov     eax,0400100h
         cmp     ecx,5
         jne     .reply
+        or      eax,400h
         cmp     byte [hda_model_unsol],0
         je      .reply
         or      eax,80h
@@ -520,6 +553,9 @@ hda_model_probe:
         jne     .fail
         cmp     dword [hda_model_pins],0
         jne     .fail
+        call    hda_model_power_test
+        test    eax,eax
+        jnz     .fail
         call    hda_model_unsol_test
         test    eax,eax
         jnz     .fail

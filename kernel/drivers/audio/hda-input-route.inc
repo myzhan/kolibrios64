@@ -41,11 +41,6 @@ hda_capture_pin_match:
 .match:
         cmp     eax,edx
         jne     .next
-        mov     ecx,esi
-        mov     edx,0f0700h             ; GET_PIN_WIDGET_CONTROL
-        call    hda_verb
-        jc      .io
-        mov     [hda_capture_ctl],al
         mov     [hda_capture_pin],esi
         mov     eax,1
         jmp     .out

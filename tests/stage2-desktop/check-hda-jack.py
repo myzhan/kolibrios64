@@ -16,7 +16,9 @@ def check(bin_dir):
         work = Path(directory)
         model = (HERE / 'hda-jack-model.inc').read_text()
         model += (HERE / 'hda-rirb-model.inc').read_text()
+        model += (HERE / 'hda-power-model.inc').read_text()
         fixture = hardware['fixture_kernel'](work / 'fixture', bin_dir, [
+            ('drivers/audio/hda-power.inc', 'call    pcm_io_delay', 'call    hda_model_power_delay'),
             ('drivers/audio/hda-codec.inc', 'mov     word [r14+68h],2',
              'call    hda_model_clear'),
             ('drivers/audio/hda-codec.inc', 'mov     word [r14+68h],1',
@@ -63,6 +65,12 @@ hda_model_unsol db 0
 hda_model_latch db 0
 hda_model_submit_enabled db 0
 hda_model_interleave db 0
+hda_model_vendor dd 0
+hda_model_power_writes dd 0
+hda_model_power_reads dd 0
+hda_model_power_ticks dd 0
+hda_model_power_hold dd 0
+hda_model_power_mode db 0
 hda_model_done db 0'''),
             ('desktop/desktop.inc', '        call    hda_jack_tick',
              '        call    hda_model_probe\n        call    hda_jack_tick'),
@@ -83,7 +91,7 @@ hda_model_done db 0'''),
                 time.sleep(.1)
             else:
                 raise ValueError(f'HDA jack fixture timed out:\n{log}')
-    print('PASS HDA ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD, jack insertion/removal, triggered measurement, unsolicited events interleaved with replies, overflow and timeout recovery, mute retry, and firmware-disabled detection')
+    print('PASS HDA D0 readiness, Conexant settle, power timeout and capture path, ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD, jack insertion/removal, triggered measurement, unsolicited events interleaved with replies, overflow and timeout recovery, mute retry, and firmware-disabled detection')
 
 
 if __name__ == '__main__':
