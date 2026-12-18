@@ -45,6 +45,10 @@ hda_model_extra_widget dd 0400100h
 hda_model_eapd dd 0
 hda_model_pins dd 0
 hda_model_reads db 0
+hda_model_triggers db 0
+hda_model_trigger_required db 0
+hda_model_trigger_armed db 0
+hda_model_trigger_error db 0
 hda_model_writes db 0
 hda_model_tags db 0
 hda_model_fail_disable db 0
@@ -68,7 +72,7 @@ hda_model_done db 0'''),
                 time.sleep(.1)
             else:
                 raise ValueError(f'HDA jack fixture timed out:\n{log}')
-    print('PASS HDA ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD, jack insertion/removal, mute retry, and firmware-disabled detection')
+    print('PASS HDA ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD, jack insertion/removal, triggered measurement and timeout recovery, mute retry, and firmware-disabled detection')
 
 
 if __name__ == '__main__':

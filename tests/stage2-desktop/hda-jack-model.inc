@@ -57,6 +57,8 @@ hda_model_verb:
         je      .connection
         cmp     edx,HDA_GET_PIN_DEFAULT
         je      .default
+        cmp     edx,070900h
+        je      .trigger
         cmp     edx,HDA_GET_PIN_SENSE
         je      .sense
         cmp     edx,HDA_SET_EAPD+2
@@ -134,6 +136,9 @@ hda_model_verb:
         cmp     ecx,5
         jne     .reply
         or      eax,0ch
+        cmp     byte [hda_model_trigger_required],0
+        je      .reply
+        or      eax,2
         ret
 .list_length:
         mov     eax,1
@@ -157,8 +162,24 @@ hda_model_verb:
 .default:
         mov     eax,[hda_model_speaker_default+rcx*4-16]
         jmp     .reply
+.trigger:
+        inc     byte [hda_model_triggers]
+        cmp     ecx,5
+        jne     .error
+        cmp     byte [hda_model_trigger_required],0
+        je      .error
+        cmp     byte [hda_model_trigger_error],0
+        jne     .error
+        mov     byte [hda_model_trigger_armed],1
+        jmp     .ok
 .sense:
         inc     byte [hda_model_reads]
+        cmp     ecx,5
+        jne     .error
+        mov     al,[hda_model_trigger_required]
+        cmp     al,[hda_model_trigger_armed]
+        jne     .error
+        mov     byte [hda_model_trigger_armed],0
         mov     eax,[hda_model_presence]
         jmp     .reply
 .eapd:
@@ -351,6 +372,39 @@ hda_model_probe:
         call    hda_jack_poll
         cmp     word [hda_model_pins],0040h
         jne     .fail
+        ; Ordinary pins never get SET_PIN_SENSE. For a trigger-required
+        ; pin, even the first sample must be armed, and the NID must be
+        ; reloaded after SET. Failed triggers may not consume stale data.
+        cmp     byte [hda_model_triggers],0
+        jne     .fail
+        mov     byte [hda_model_trigger_required],1
+        mov     dword [hda_model_presence],80000000h
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     byte [hda_model_triggers],1
+        jne     .fail
+        cmp     word [hda_model_pins],0c000h
+        jne     .fail
+        mov     dword [hda_model_presence],0
+        mov     byte [hda_model_trigger_error],1
+        mov     bl,[hda_model_reads]
+        mov     bh,[hda_model_writes]
+        call    hda_jack_poll
+        cmp     byte [hda_model_triggers],2
+        jne     .fail
+        cmp     bl,[hda_model_reads]
+        jne     .fail
+        cmp     bh,[hda_model_writes]
+        jne     .fail
+        cmp     word [hda_model_pins],0c000h
+        jne     .fail
+        mov     byte [hda_model_trigger_error],0
+        call    hda_jack_poll
+        cmp     byte [hda_model_triggers],3
+        jne     .fail
+        cmp     word [hda_model_pins],0040h
+        jne     .fail
         ; Fixed connections worked without any selector write. A self-loop
         ; followed by the DAC requires selecting the second entry instead.
         cmp     byte [hda_model_selected],0ffh
@@ -382,6 +436,7 @@ hda_model_probe:
         ; Firmware disables presence detection. Both pins must remain on.
         or      dword [hda_model_headphone_default],100h
         mov     bl,[hda_model_reads]
+        mov     bh,[hda_model_triggers]
         call    hda_codec_setup
         test    eax,eax
         jnz     .fail
@@ -389,6 +444,9 @@ hda_model_probe:
         jne     .fail
         cmp     bl,[hda_model_reads]
         jne     .fail
+        cmp     bh,[hda_model_triggers]
+        jne     .fail
+        mov     byte [hda_model_trigger_required],0
         ; A later line-out outranks the speaker. Preserve its HP driver
         ; bit when the separate headphone jack is unplugged again.
         and     dword [hda_model_headphone_default],not 100h

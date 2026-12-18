@@ -96,6 +96,7 @@ hda_mute_target db 0
 hda_mute_retries db 0
 hda_mute_gain rb 128               ; bit 7: output amp with mute, bits 6:0: gain
 hda_jack_active db 0
+hda_jack_trigger db 0
 hda_immediate db 0
 align 4
 hda_read_pos dd 0

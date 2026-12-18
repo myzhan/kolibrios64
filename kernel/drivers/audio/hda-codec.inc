@@ -7,6 +7,7 @@ HDA_SET_CONNECTION = 070100h
 HDA_SET_POWER = 070500h
 HDA_SET_TAG = 070600h
 HDA_SET_PIN = 070700h
+HDA_SET_PIN_SENSE = 070900h
 HDA_SET_EAPD = 070c00h
 HDA_SET_FORMAT = 020000h
 HDA_SET_AMP = 030000h
@@ -237,6 +238,7 @@ hda_codec_setup:
         mov     [hda_mute_target],al
         xor     eax,eax
         mov     [hda_jack_ctl],eax
+        mov     [hda_jack_trigger],al
         mov     byte [hda_jack_active],0
         ; intel_hda/hda_generic.inc parse_output: prefer a routable line
         ; output even when a built-in speaker has a lower node number.
@@ -350,6 +352,8 @@ hda_find_output:
         jz      .found
         test    r13d,100h              ; firmware says this jack lacks a detector
         jnz     .found
+        test    edi,2                  ; AC_PINCAP_TRIG_REQ
+        setnz   [hda_jack_trigger]
         mov     [hda_jack_ctl],ebx
 .found:
         mov     eax,ebp
@@ -442,6 +446,16 @@ hda_jack_poll:
         app_enter
         mov     eax,[r14+30h]
         mov     [hda_jack_polled],eax
+        ; intel_hda/CODEC.INC snd_hda_read_pin_sense. A triggered pin
+        ; can return its previous measurement until explicitly sampled.
+        ; On timeout leave the current route intact until the next poll.
+        cmp     byte [hda_jack_trigger],0
+        je      .sense
+        mov     ecx,[hda_headphone]
+        mov     edx,HDA_SET_PIN_SENSE
+        call    hda_verb
+        jc      .out
+.sense:
         mov     ecx,[hda_headphone]
         mov     edx,HDA_GET_PIN_SENSE
         call    hda_verb
