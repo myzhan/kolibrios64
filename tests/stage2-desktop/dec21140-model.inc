@@ -128,12 +128,14 @@ end if
 end if
 
 if TULIP_FIXTURE_FIXED = 4
+; CSR6 must keep pass-all-multicast across negotiation and every restart.
+TULIP_FIXTURE_PM = 1 shl 7
 tulip_fixture_nway_start:
         inc     byte [fixture_nway_cycles]
         cmp     byte [fixture_nway_cycles],3
         ja      tulip_fixture_nway_bad
         tulip_read 6
-        cmp     eax,0x82422002
+        cmp     eax,0x82422002 or TULIP_FIXTURE_PM
         jne     tulip_fixture_nway_bad
         tulip_read 14
         cmp     eax,0x0003ffff        ; 10-half, 100-half and 100-full
@@ -166,7 +168,7 @@ tulip_fixture_nway_link:
         tulip_read 6
         cmp     byte [fixture_nway_cycles],1
         jne     .legacy
-        cmp     eax,0x83862202
+        cmp     eax,0x83862202 or TULIP_FIXTURE_PM
         jne     tulip_fixture_nway_bad
         xor     eax,eax
         cmp     byte [fixture_nway_samples],2
@@ -178,7 +180,7 @@ tulip_fixture_nway_link:
 .legacy:
         cmp     byte [fixture_nway_cycles],2
         jne     .forced_100
-        cmp     eax,0x82422002
+        cmp     eax,0x82422002 or TULIP_FIXTURE_PM
         jne     tulip_fixture_nway_bad
         xor     eax,eax
         cmp     byte [fixture_nway_samples],2
@@ -188,7 +190,7 @@ tulip_fixture_nway_link:
         shl     eax,2
         ret
 .forced_100:
-        cmp     eax,0x83862002
+        cmp     eax,0x83862002 or TULIP_FIXTURE_PM
         jne     tulip_fixture_nway_bad
         mov     byte [fixture_nway_ready],1
         xor     eax,eax
