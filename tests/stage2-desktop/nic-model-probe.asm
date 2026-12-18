@@ -68,11 +68,17 @@ end if
         jnz     .wrap
         mov     r15d,9
         call    info_read
+; The ARP mapping is shared until carrier recovery invalidates it.
+; Resolve initially and after the explicit link flap. The watchdog
+; also cycles carrier on controllers that mark the link down on reset.
 if MODEL_NIC = NET_CARD_AR81XX
-        cmp     qword [info+NET_INFO_RX],160+26+25 ; initial RX burst plus ARP and echo
+EXPECTED_RX = 160 + 2 + 25              ; initial RX burst, ARP and echoes
+else if MODEL_NIC = NET_CARD_RHINE | MODEL_NIC = NET_CARD_FORCEDETH
+EXPECTED_RX = 2 + 25
 else
-        cmp     qword [info+NET_INFO_RX],26+25 ; ARP per attempt and 25 echo replies
+EXPECTED_RX = 3 + 25
 end if
+        cmp     qword [info+NET_INFO_RX],EXPECTED_RX
         jne     fail
         xor     edi,edi
         jmp     exit
