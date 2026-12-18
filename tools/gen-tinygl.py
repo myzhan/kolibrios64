@@ -11,6 +11,7 @@ root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--tinygl', type=Path, default=root.parent/'kolibrios/programs/develop/libraries/TinyGL')
 parser.add_argument('--clang', default='clang')
+parser.add_argument('--info3ds', action='store_true', help='Only regenerate Info3DS')
 parser.add_argument('--vox-tgl', action='store_true', help='Only regenerate the native voxel viewer')
 parser.add_argument('--cubetext',action='store_true',help='Only regenerate the textured cube')
 args = parser.parse_args()
@@ -93,6 +94,12 @@ def generate(source, prefix, out, exports=None):
     return exports
 
 
+def generate_info3ds(wd, exports):
+    for filename in ('info3ds.c','model.h','chunks.h','coords.h','editor.h'):
+        shutil.copyfile(root/'user/info3ds'/filename,wd/filename)
+    generate(wd/'info3ds.c', 'demo', root/'user/info3ds/core.inc', exports)
+
+
 def generate_viewer(wd, exports):
     from PIL import Image
     viewer = root/'user/vox_tgl'
@@ -129,9 +136,12 @@ float powf(float,float);
         shutil.copyfile(root/'user/cubetext/cubetext.c',unit)
         generate(unit, 'demo', root/'user/cubetext/core.inc', names)
         raise SystemExit
-    if args.vox_tgl:
+    if args.vox_tgl or args.info3ds:
         names = re.findall(r'^name_(\w+) db ', (lib/'exports.inc').read_text(), re.M)
-        generate_viewer(wd, names)
+        if args.info3ds:
+            generate_info3ds(wd, names)
+        else:
+            generate_viewer(wd, names)
         raise SystemExit
     feat = wd/'src/zfeatures.h'
     replace(feat, '#define TGL_FEATURE_24_BITS        1', '#define TGL_FEATURE_32_BITS        1')
@@ -197,9 +207,7 @@ void gluDeleteQuadric(GLUquadricObj *obj);''')
         unit = wd/(name+'.c')
         unit.write_text('#include <stdlib.h>\n#include "examples/'+name+'.c"\n')
         generate(unit, 'demo', root/'user'/name/'core.inc', exports)
-    for filename in ('info3ds.c','model.h','chunks.h','coords.h','editor.h'):
-        shutil.copyfile(root/'user/info3ds'/filename,wd/filename)
-    generate(wd/'info3ds.c', 'demo', root/'user/info3ds/core.inc', exports)
+    generate_info3ds(wd, exports)
     unit = wd/'cubetext.c'
     shutil.copyfile(root/'user/cubetext/cubetext.c',unit)
     generate(unit, 'demo', root/'user/cubetext/core.inc', exports)

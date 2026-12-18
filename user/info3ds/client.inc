@@ -41,11 +41,11 @@ quit:
         xor     edi,edi
         mov     eax,SYS_EXIT
         syscall
-; SysV wrappers for process pipes. Keep R8 explicit for nonblocking reads.
-new_pipe:
+; SysV wrappers for local sockets. Keep R8 explicit for nonblocking reads.
+new_pair:
         mov     eax,10
         push    rdi
-        mov     edi,PROCESS_PIPE_CREATE
+        mov     edi,PROCESS_SOCKET_PAIR
         syscall
         pop     rdi
         mov     [rdi],rdx

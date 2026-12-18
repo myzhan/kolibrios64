@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Separate Info3DS window, using the same TinyGL client. The parent keeps
 // the original chunks alive and services edits while browsing other nodes.
-extern long new_pipe(long *writer),pipe_io(long op,long h,void *p,long n,long flags);
-typedef struct { long input,output; U nv,nf; } Session;
-static long editor_pid,reader,control;
+extern long new_pair(long *local),pipe_io(long op,long h,void *p,long n,long flags);
+typedef struct { long endpoint; U nv,nf; } Session;
+static long editor_pid,channel;
 static U target;
 static int stream_all(int op,long h,Byte *p,U length) {
     while(length) {
@@ -13,7 +13,7 @@ static int stream_all(int op,long h,Byte *p,U length) {
     }
     return 1;
 }
-static void release_pipe(long h) {
+static void close_endpoint(long h) {
     if(h>0) native_call(10,21,h,0,0);
 }
 static void launch_editor(void) {
@@ -28,54 +28,52 @@ static void launch_editor(void) {
     Node *faces=NULL;
     for(U i=parent+1;i<nodes[parent].end;i=nodes[i].end)
         if(nodes[i].id==0x4120) {faces=&nodes[i];break;}
-    Session s={0,0,records(&nodes[idx]),faces?records(faces):0};
-    long writer=0;
-    s.input=new_pipe(&writer);
-    if(s.input<0) {status="No pipe available";return;}
-    reader=new_pipe(&s.output);
-    if(reader<0) {status="No return pipe";goto fail;}
+    Session s={0,records(&nodes[idx]),faces?records(faces):0};
+    s.endpoint=new_pair(&channel);
+    if(s.endpoint<0) {channel=0;status="No local socket available";return;}
     long pid=native_call(10,26,(long)"/PROGRAMS/INFO3DS.BIN",(long)"@coords",0);
     if(pid<=0) {status="Cannot start coordinate window";goto fail;}
     editor_pid=pid;
     target=idx;
-    if(native_call(10,22,s.input,pid,0) || native_call(10,22,s.output,pid,0) ||
+    if(native_call(10,22,s.endpoint,pid,0) ||
        native_call(10,6,pid,(long)&s,sizeof s)<0 ||
-       !stream_all(20,writer,i3_data+nodes[idx].off+8,s.nv*12) ||
-       (s.nf && !stream_all(20,writer,i3_data+faces->off+8,s.nf*8))) {
+       !stream_all(20,channel,i3_data+nodes[idx].off+8,s.nv*12) ||
+       (s.nf && !stream_all(20,channel,i3_data+faces->off+8,s.nf*8))) {
         status="Coordinate window failed";
         goto fail;
     }
-    // Keep the now-empty mesh stream as a lifetime signal. Exiting or
-    // closing the parent also wakes an idle child through EOF.
-    control=writer;
     status="Coordinate window open";
     return;
 fail:
-    release_pipe(s.input);release_pipe(writer);
-    if(reader>0) {release_pipe(s.output);release_pipe(reader);}
-    reader=0;
+    close_endpoint(s.endpoint);close_endpoint(channel);
+    channel=0;
 }
 static int receive_edits(void) {
+    static Change batch[64];
+    static U pending;
     int refresh=0;
-    while(reader>0) {
-        Change batch[64];
-        long n=pipe_io(19,reader,batch,sizeof batch,1);
+    while(channel>0) {
+        Byte *data=(Byte *)batch;
+        long n=pipe_io(19,channel,data+pending,sizeof batch-pending,1);
         if(n==-12) break;
-        if(n<=0 || n%sizeof(Change)) {
-            release_pipe(reader);reader=0;
-            release_pipe(control);control=0;
+        if(n<=0) {
+            pending=0;
+            close_endpoint(channel);channel=0;
             status="Coordinate window closed";
             refresh=1;
             break;
         }
+        n+=pending;
         for(U i=0;i<n/sizeof(Change);i++) {
             Node *vertex=&nodes[target];
             if(apply_change(i3_data+vertex->off+8,records(vertex),&batch[i])) {
                 dirty=1;refresh=1;
             }
         }
+        pending=n%sizeof(Change);
+        for(U i=0;i<pending;i++) data[i]=data[n-pending+i];
     }
-    if(!reader && editor_pid && native_call(10,5,editor_pid,0,0)!=-12) editor_pid=0;
+    if(!channel && editor_pid && native_call(10,5,editor_pid,0,0)!=-12) editor_pid=0;
     return refresh;
 }
 
@@ -138,7 +136,7 @@ static int publish(long out,U i) {
     change.index=i;
     for(U k=0;k<3;k++) change.xyz[k]=i3_dword(points+12*i+4*k);
     changed[i]=1;
-    return pipe_io(20,out,&change,sizeof change,0)==sizeof change;
+    return stream_all(20,out,(Byte *)&change,sizeof change);
 }
 static int editor_action(Session *s,int cmd) {
     status="";
@@ -148,7 +146,7 @@ static int editor_action(Session *s,int cmd) {
         selected=0;
     } else if(cmd<=4) {
         if(!average_coord(points,s->nv,marked,cmd-2)) status="Mark two or more vertices first";
-        else for(U i=0;i<s->nv;i++) if(marked[i] && !publish(s->output,i)) return 0;
+        else for(U i=0;i<s->nv;i++) if(marked[i] && !publish(s->endpoint,i)) return 0;
     } else if(cmd==5) {hide_mesh=0;style=(style+1)%3;}
     else if(cmd==6) unlit^=1;
     else if(cmd==7) smooth^=1;
@@ -161,8 +159,8 @@ static void coordinate_window(void) {
     U size=make_mesh(heap,s.nv,s.nf);
     if(!size) return;
     points=heap+20;
-    if(!stream_all(19,s.input,points,12*s.nv) ||
-       !stream_all(19,s.input,points+12*s.nv+8,8*s.nf)) return;
+    if(!stream_all(19,s.endpoint,points,12*s.nv) ||
+       !stream_all(19,s.endpoint,points+12*s.nv+8,8*s.nf)) return;
     if(!index_file(heap,size)) return;
     marked=heap+CAP;changed=marked+65536;
     pitch=55;yaw=25;zoom=1;view=MODEL;
@@ -173,7 +171,7 @@ static void coordinate_window(void) {
     for(;;) {
         if(refresh) draw_editor();
         refresh=0;
-        long e=native_call(15,11|128,drag?1:-1,s.input,0);
+        long e=native_call(15,11|128,drag?1:-1,s.endpoint,0);
         if(e<0 || (e&128)) return;
         if(e&1) {
             int event=key_event(),k=(event>>8)&255,c=event&255;
@@ -184,7 +182,7 @@ static void coordinate_window(void) {
                     if(!decimal_coord(input,&value)) status="Invalid coordinate";
                     else {
                         set_coord(points+12*row+4*axis,value);
-                        if(!publish(s.output,row)) return;
+                        if(!publish(s.endpoint,row)) return;
                         int next=(axis+1)%3;
                         focus_row(row);
                         if(k==15) edit_field(next);

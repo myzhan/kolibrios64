@@ -373,7 +373,7 @@ void info_main(const char *arg,int usermode) {
     for(;;) {
         if(refresh) draw();
         refresh=0;
-        long e=native_call(15,11|(reader>0?128:0)|(editor_pid?256:0),drag?1:-1,reader,editor_pid);
+        long e=native_call(15,11|(channel>0?128:0)|(editor_pid?256:0),drag?1:-1,channel,editor_pid);
         if(e<0) break;
         if(e&(128|256)) refresh|=receive_edits();
         if(e&1) {
