@@ -159,6 +159,7 @@ static void menu_command(void) {
     }
 }
 static int eolite_key(unsigned raw,unsigned ch,unsigned mods) {
+    if (dialog==FILE_INFO) {property_key(raw);return 0;}
     if (dialog==OPTIONS) {option_key(raw,ch,mods);return 0;}
     if (dialog==ABOUT) {dialog=BROWSE;return 0;}
     if (dialog==ADDRESS) {
@@ -209,6 +210,7 @@ static void eolite_context(int xy) {
 static int eolite_click(int xy) {
     int x=xy&65535,y=(unsigned)xy>>16;
     if (x>=WIDTH || y>=HEIGHT) return 0;
+    if (dialog==FILE_INFO) {property_click(x,y);return 0;}
     if (dialog==OPTIONS) {option_click(x,y);return 0;}
     if (dialog==ABOUT) {dialog=BROWSE;return 0;}
     if (dialog==ADDRESS) {

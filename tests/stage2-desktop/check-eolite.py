@@ -24,6 +24,9 @@ def check(art, bin_dir):
     config.write_bytes(original + b'[Eolite]\r\nWinX=64\r\nWinY=30\r\nUnknown=yes\r\n' + tail)
     manifest['/SETTINGS/APP.INI'] = config
     contents = {
+        '/PROPS/SET/DEEP/FILE.TXT': b'apply to children',
+        '/PROPS/A.TXT': b'read-only',
+        '/PROPS/B.TXT': b'writable',
         '/EBG/A.TXT': b'copy me!\n' * 3000,
         '/EBG/B.TXT': b'move me!\n',
         '/EBG/C.TXT': b'delete me!\n',
@@ -50,9 +53,10 @@ def check(art, bin_dir):
         payload.write_bytes(data)
         manifest[target] = payload
     disk = art / 'disk.img'
-    protected = {'/MTO/SET/C/LOCK.TXT', '/MFROM/SET/E/RO.TXT'}
+    protected = {'/PROPS/A.TXT', '/MTO/SET/C/LOCK.TXT', '/MFROM/SET/E/RO.TXT'}
     writable = ['/SETTINGS/APP.INI', *(p for p in contents if p not in protected)]
     disk.write_bytes(builder['build_image'](manifest=manifest, writable_paths=writable)[0])
+    before = editor['Fat32'](disk.read_bytes(), long_names=True)
     serial = art / 'serial.log'
     with HW['machine'](art, bin_dir, memory=256, serial=f'file:{serial}',
                        drives=[f'if=virtio,format=raw,file={disk}']):
@@ -107,6 +111,40 @@ def check(art, bin_dir):
             ui.key('end')
             selected(2)
             ui.key('alt-left')
+
+        editor['run_command'](ui, 'eolite /props')
+        selected(0)
+        ui.key('end')
+        selected(3)
+        ui.key('f1')
+        label('Read only  (R)', 419, 277, 'e9edf2', '263b4c')
+        ui.key('r')
+        label('[x]', 387, 277, 'ffd68c', '263b4c')
+        ui.key('esc')
+        ui.key('f1')
+        label('[ ]', 387, 277, 'ade8f4', '263b4c')
+        ui.click(430, 300)  # Hidden
+        label('[x]', 387, 295, 'ffd68c', '263b4c')
+        ui.click(419, 363)  # Apply
+        ui.key('ctrl-a')
+        ui.key('f1')
+        label('[-]', 387, 277, 'ade8f4', '263b4c')
+        label('[-]', 387, 295, 'ade8f4', '263b4c')
+        ui.key('s')
+        ui.key('ret')  # System on top-level entries only.
+        ui.key('home')
+        ui.key('down')
+        selected(1)
+        ui.key('f1')
+        label('[x]', 387, 313, 'ade8f4', '263b4c')
+        ui.key('i')
+        label('[x]', 387, 331, 'ade8f4', '263b4c')
+        ui.key('r')
+        ui.key('ret')
+        ui.key('f1')
+        label('[x]', 387, 277, 'ade8f4', '263b4c')
+        ui.key('ret')
+        ui.key('esc')
 
         editor['run_command'](ui, 'eolite /ebg')
         selected(0)
@@ -195,6 +233,13 @@ def check(art, bin_dir):
             ui.wait('settings closed', lambda rgb: rgb[3*(210*1024+487):3*(210*1024+488)] != bytes.fromhex('365672'))
             ui.key('esc')
     fs = editor['Fat32'](disk.read_bytes(), long_names=True)
+    for path, mask in {'/PROPS': 0, '/PROPS/SET': 5, '/PROPS/SET/DEEP': 1,
+                       '/PROPS/SET/DEEP/FILE.TXT': 1, '/PROPS/A.TXT': 4, '/PROPS/B.TXT': 6}.items():
+        old, new = before.resolve(path), fs.resolve(path)
+        assert new.attr == old.attr | mask, (path, old.attr, new.attr)
+        assert (new.created, new.modified, new.accessed) == (old.created, old.modified, old.accessed)
+        if path in contents:
+            assert fs.read(path) == contents[path]
     assert fs.read('/ECONF/A.TXT') == contents['/ECONF/A.TXT']
     for name in ('B.TXT', 'C.TXT'):
         assert fs.read('/ECONF/'+name) == contents['/EBG/'+name]
@@ -221,7 +266,7 @@ def check(art, bin_dir):
     for key, expected in dict(BigIcons=1, FontSize=14, LineHeight=35, ShowDeviceName=1,
                               DefaultPath='/sys', WinX=64, WinY=30, Unknown='yes').items():
         assert values[key] == str(expected), (key, dict(values))
-    print('PASS Eolite Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
+    print('PASS Eolite attributes, mixed selection, recursive apply, Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
 
 
 if __name__ == '__main__':

@@ -55,7 +55,18 @@ static long merge_read_dir(int fd,Dirent *out,int capacity) {
     return sizeof *e;
 }
 
+static unsigned saved_attr=33;
+static int link_entry;
 long native_call(long n,long a,long b,long c,long d) {
+    if (n==SYS_MUTATE && a==19) return link_entry?1:-3;
+    if (n==SYS_MUTATE && (a==12 || a==13)) {
+        unsigned *record=(unsigned *)c;
+        if (a==13) {record[0]=saved_attr;return 0;}
+        assert(d==1);
+        if (fail_write) return -1;
+        saved_attr=record[0];
+        return 0;
+    }
     if (n==SYS_PROCESS && a==26) {
         if (fail_spawn) return -1;
         copy_text(tool,sizeof tool,(char *)b);
@@ -473,6 +484,17 @@ int main(void) {
     current()->name=oldname;
     key(0x15d,0);assert(menu_rows==EXIF_ROW);key(1,0);
     assert(panes->selected==2 && panes->count==4);
+    key(0x3b,0);
+    assert(dialog==FILE_INFO && !attrs.mask);
+    key(0x23,0);
+    assert(attrs.mask==2 && attributes_write("/sys/alpha.txt",0) && saved_attr==35);
+    assert(!attributes_write("/sys/alpha.txt",DIRECTORY));
+    key(0x1f,0);
+    link_entry=1;assert(!attributes_write("/sys/alpha.txt",0));link_entry=0;
+    fail_write=1;assert(!attributes_write("/sys/alpha.txt",0));fail_write=0;
+    assert(saved_attr==35);
+    key(1,0);
+    assert(dialog==BROWSE);
     mouse_mods=CTRL;click(401,LIST_TOP+3*ROW_HEIGHT+2);mouse_mods=0;
     assert(marked_count(panes)==2 && current()->marked && !last_click);
     eolite_context(391|((LIST_TOP+2*ROW_HEIGHT+2)<<16));

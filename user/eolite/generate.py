@@ -31,6 +31,33 @@ def assets(source):
         (HERE / name).write_bytes((source / name).read_bytes())
 
 
+def property_scan():
+    # Reuse the same chunk budget, path bounds, handle eviction and parent
+    # exclusion as the size counter. Counting alone never writes metadata.
+    scan = (KFM / 'info.h').read_text()
+    for old, new in [
+        ('    info.marked = marked_count(pane);', """    info.marked = marked_count(pane);
+    attributes_begin(pane,info.marked);"""),
+        ('    ++frame->consumed;', """    ++frame->consumed;
+    if (attrs.applying && !attributes_child(entry)) {
+        totals.partial=1;
+        return;
+    }"""),
+        ('        if (item->directory) {', """        if (attrs.applying) {
+            if (!attributes_write(source_path,item->attributes)) {
+                totals.partial=1;
+                continue;
+            }
+            if (!attrs.recursive) continue;
+        }
+        if (item->directory) {"""),
+    ]:
+        if scan.count(old)!=1:
+            raise ValueError('KFM properties hook changed: '+old)
+        scan=scan.replace(old,new)
+    return '#include "properties.h"\n'+scan
+
+
 def variant():
     # KFM2 is Eolite's dual-panel mode. Reuse its icon map, settings,
     # dialogs and keyboard commands. Swap in the single-panel geometry
@@ -115,6 +142,12 @@ static const char *apply_resolution(void);
         ('LIST_TOP = 56,','LIST_TOP = 57,'),
         ('static int large_icons;', 'static int large_icons,row_height;'),
         ('large_icons ? 34 : 20','row_height'),
+        ('#include "info.h"',property_scan()),
+        ('static void paint_info(void) {', '#include "property-dialog.h"\nstatic void paint_info(void) {'),
+        ('    if (info.running) dialog_text(16, 140, MUTED, "Counting... Esc cancels.");\n'
+         '    else if (totals.partial) dialog_text(16, 140, MARKED, "Some entries could not be counted.");',
+         '    paint_properties();'),
+        ('dirty |= advance_info();','dirty |= properties_step();'),
         ('DIALOG_W = 576','DIALOG_W = 544'),
         ('NAME_CELLS = 66','NAME_CELLS = 62'),
         ('#include "name-edit.h"',name_edit),
