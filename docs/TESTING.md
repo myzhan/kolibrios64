@@ -866,7 +866,7 @@ python3 tests/stage2-desktop/check-suspended.py --cpus 4 --bin-dir build/fasm2
 python3 tests/stage2-desktop/check-koldbg.py --bin-dir build/fasm2
 ```
 
-KolDbg 界面用例检查加载符号、寄存器表达式、暂停目标的内存翻页和指令显示。桌面图标用例还验证双击 DEBUG 启动 MTDBG，并从 Development 菜单启动 KolDbg。
+受控进程探针同时检查单步后的 RIP 和 TF、非法步数、无效线程槽及跨进程权限。KolDbg 界面用例用一段固定指令检查 `s 2`、F7 跨系统调用、下一条 NOP 和恢复执行，还检查加载符号、寄存器表达式、暂停目标的内存翻页和指令显示。桌面图标用例还验证双击 DEBUG 启动 MTDBG，并从 Development 菜单启动 KolDbg。
 
 ## 线程通信与 Thread Info
 
@@ -1149,6 +1149,8 @@ python3 tests/stage2-desktop/check-ata.py --ebr --ahci
 python3 tests/stage2-desktop/check-ahci-boot.py --bin-dir build/fasm2
 python3 tests/stage2-desktop/check-ahci-hotplug.py build/test-ahci-hotplug --bin-dir build/fasm2
 ```
+
+`check-ahci-boot.py` 先用 EFI 寄存器模型验证 Partial 和 Slumber 的唤醒、忙端口保护与超时，再在 QEMU 验证启动和恢复。
 
 多盘用例从固件 RAM 盘启动，同时挂载一个 AHCI 盘和两个 PCI IDE 盘。它通过 `/sd0/1`、`/hd1/1`、`/hd3/1` 写入，从数字卷和宿主回读，并用 HDD Info 核对各盘的序列号。Shell 从其他卷进入设备目录，列出分区再打开分区根目录。添加 `--ahci` 可改为验证两个 AHCI 控制器上的 `/sd0` 到 `/sd2`。
 
@@ -1800,7 +1802,7 @@ python3 tools/run-qemu-debug.py --desktop --disk "$art/disk.img" --art-dir "$art
 
 ## 文件管理器与浮点转换
 
-- `python3 user/eolite/check.py` 测试设置解析和字体等逻辑。`python3 tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在临时 FAT32 盘上启动 Eolite，验证 F10 保存后重新启动能恢复设置，并核对 APP.INI 中其他应用的内容。还检查后台复制、移动、删除、父窗口刷新及同名文件的跳过、替换和记住选择。目录合并覆盖嵌套目录、只读目标、跳过文件保留和源目录清理。关机后直接核对 FAT32 文件内容。
+- `python3 user/eolite/check.py` 测试设置解析和字体等逻辑。`python3 tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在临时 FAT32 盘上启动 Eolite，检查 F1 单选、多选混合属性与递归修改，验证 F10 保存后重新启动能恢复设置，并核对 APP.INI 中其他应用的内容。还检查后台复制、移动、删除、父窗口刷新及同名文件的跳过、替换和记住选择。目录合并覆盖嵌套目录、只读目标、跳过文件保留和源目录清理。关机后直接核对 FAT32 文件内容。
 - `python3 tests/stage2-desktop/check-kfm2.py --bin-dir build/fasm2` 检查双栏文件管理器后台任务，关机后直接读取 FAT32 核对源文件、覆盖结果和目录合并。
 
 - `python3 user/kfm2/check.py` 用宿主模拟文件系统检查双栏、排序、图标、选项和第六卷。`python3 tests/stage2-desktop/check-menu-launch.py` 在 QEMU 检查左上角的 KFM2 图标、Tab 切换活动面板、KFar 图标和 MENU.DAT 级联启动。相邻的 Eolite 图标启动独立单栏程序，检查按下方向键后高亮行变化。Files 用例从 System → File Managers → Files 启动，路径坐标统一在 `check-runtime.py` 的 `FILES_CLICKS`。
