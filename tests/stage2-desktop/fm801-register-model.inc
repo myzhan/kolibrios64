@@ -6,6 +6,7 @@ fm801_model_reset:
         cmp     eax, FS_EIO
         jne     .failed
         ; Standard VRA codec with DRA and another feature initially enabled.
+        mov     word [fm801_model_codec + 0x04], 0x9a1a
         mov     word [fm801_model_codec + 0x7c], 0x4144
         mov     word [fm801_model_codec + 0x7e], 0x5361
         mov     word [fm801_model_codec + 0x28], 1
@@ -17,6 +18,16 @@ fm801_model_reset:
         jne     .failed
         cmp     word [fm801_model_codec + 0x2c], 48000
         jne     .failed
+        cmp     word [fm801_model_codec + 0x04], 0x9a1a
+        jne     .failed
+        ; A floating capability register is not an independent headphone amp.
+        mov     word [fm801_model_codec], 0xffff
+        call    fm801_reset
+        test    eax, eax
+        jnz     .failed
+        cmp     word [fm801_model_codec + 0x04], 0x9a1a
+        jne     .failed
+        mov     word [fm801_model_codec], 0x0010
         ; AD1819A must preserve serial configuration and use its own SR0.
         mov     word [fm801_model_codec + 0x7e], 0x5303
         mov     word [fm801_model_codec + 0x74], 0x42
@@ -24,6 +35,14 @@ fm801_model_reset:
         mov     word [fm801_model_codec + 0x02], 0xffff
         mov     word [fm801_model_codec + 0x26], 0xffff
         call    fm801_reset
+        test    eax,eax
+        jnz     .failed
+        cmp     word [fm801_model_regs + FM801_CODEC_COMMAND], 0x18
+        jne     .failed
+        cmp     word [fm801_model_codec + 0x04], 0
+        jne     .failed
+        cmp     word [fm801_model_codec + 0x02], 0
+        jne     .failed
         add     rsp, 40
         ret
 .failed:
@@ -77,7 +96,7 @@ fm801_model_start:
         jne     fm801_model_fail
         cmp     word [fm801_model_regs + FM801_IRQ_MASK], 0xc3
         jne     fm801_model_fail
-        cmp     word [fm801_model_regs + FM801_CODEC_COMMAND], 0x18
+        cmp     word [fm801_model_regs + FM801_CODEC_COMMAND], 0x02
         jne     fm801_model_fail
         cmp     word [fm801_model_codec + 0x74], 0x4a
         jne     fm801_model_fail
@@ -87,7 +106,9 @@ fm801_model_start:
         jne     fm801_model_fail
         cmp     word [fm801_model_codec + 0x26], 0
         jne     fm801_model_fail
-        cmp     word [fm801_model_codec + 0x02], 0
+        cmp     word [fm801_model_codec + 0x04], 0x0102
+        jne     fm801_model_fail
+        cmp     word [fm801_model_codec + 0x02], 0x0102
         jne     fm801_model_fail
         cmp     word [fm801_model_codec + 0x18], 0x0808
         jne     fm801_model_fail

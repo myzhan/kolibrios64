@@ -188,18 +188,6 @@ emu_start_codec:
         lea     rsi,[emu_codec_read]
         lea     rdi,[emu_codec_write]
         call    ac97_setup_playback
-        test    eax,eax
-        jnz     .out
-        xor     eax,eax
-        call    emu_codec_read          ; reset register reports capabilities
-        cmp     ax,0xffff
-        je      .done
-        test    ax,AC97_CAP_HEADPHONE
-        jz      .done
-        mov     eax,0x00040000          ; CODEC_AUX_VOL
-        call    emu_codec_write
-.done:
-        xor     eax,eax
 .out:
         app_leave
         ret

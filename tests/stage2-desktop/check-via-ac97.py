@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 import time
 
+from fixture_manifest import fixture_manifest
+
 HERE = Path(__file__).resolve().parent
 hardware = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
 usb = runpy.run_path(str(HERE / 'check-usb-storage.py'))
@@ -98,7 +100,7 @@ def check_variant(work, bin_dir, disk, variant, revision):
         desktop.key('home')
         desktop.key('ret')
         wait('K64-VIA-AUDIO-OK')
-    print(f'PASS: {work.name} PCI probe, AC-link, ring wrap and restart after an invalid DMA status')
+    print(f'PASS: {work.name} PCI probe, AC-link, headphone capabilities, linked hardware attenuation, ring wrap and restart after an invalid DMA status')
 
 
 def check(bin_dir):
@@ -107,10 +109,11 @@ def check(bin_dir):
         probe = work / 'pcm-probe.bin'
         fork = Path(os.environ.get('FASM2_DIR', str(ROOT.parent / 'fasm2'))).resolve()
         assembler = os.environ.get('FASMG', str(fork / 'build/fasm2-bootstrap/fasmg-macos-x64'))
-        subprocess.run([assembler, "-iInclude 'fasm2.inc'", str(HERE / 'cmi-probe.asm'), str(probe)],
+        subprocess.run([assembler, "-iInclude 'fasm2.inc'", "-iAC97_MIXER_CHECK = 1",
+                        str(HERE / 'cmi-probe.asm'), str(probe)],
                        env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
         builder = usb['builder']
-        manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+        manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
         menu = work / 'test.ini'
         menu.write_text('[Config]\ntitle=VIA audio test\ndefault_icon=35\n[Test]\n'
                         'Probe=/PROGRAMS/PCMPROBE.BIN,35\n')

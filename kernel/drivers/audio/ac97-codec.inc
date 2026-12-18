@@ -1,4 +1,4 @@
-; FM801 and VIA primary codec setup, based on drivers/audio/codec.inc.
+; FM801, VIA and EMU10K1X primary codec setup, based on drivers/audio/codec.inc.
 ; RSI reads EAX=register into AX. RDI writes EAX=(register << 16) | value.
 ; Both transports return CF on timeout. The caller has reset the link.
 ac97_setup_playback:
@@ -24,6 +24,20 @@ ac97_setup_playback:
         call    ac97_program_rate
         test    eax,eax
         jnz     .missing
+        ; codec.inc setup_codec unmutes CODEC_AUX_VOL before the master.
+        ; Reset register bit 4 identifies the independent headphone amp.
+        ; Leave vendor-specific uses of register 04h alone on other chips.
+        xor     eax,eax
+        call    rsi
+        jc      .missing
+        cmp     ax,0xffff
+        je      .master
+        test    ax,AC97_CAP_HEADPHONE
+        jz      .master
+        mov     eax,0x00040000
+        call    rdi
+        jc      .missing
+.master:
         mov     eax,0x00020000         ; unmute master volume
         call    rdi
         jc      .missing

@@ -31,6 +31,23 @@ pcm_copy_from_user:
         mov     ecx,[pcm_volume_level]
         lea     r11,[pcm_volume_gain]
         mov     ecx,[r11+rcx*4]
+        cmp     byte [pcm_backend],PCM_AC97
+        je      .hardware
+        cmp     byte [pcm_backend],PCM_FM801
+        je      .hardware
+        cmp     byte [pcm_backend],PCM_VIA_AC97
+        je      .hardware
+        cmp     byte [pcm_backend],PCM_EMU10K1X
+        jne     .software
+        ; The AC-link master already attenuates these samples. The
+        ; separately saved desktop volume still applies in software.
+.hardware:
+        mov     r9d,[ac97_mixer_trim]
+        imul    r9,rcx
+        shr     r9,16
+        mov     r10d,r9d
+        jmp     .unity
+.software:
         lea     r11,[pcm_mixer_gain]
         mov     r9d,[pcm_mixer_levels]
         mov     r10d,[pcm_mixer_levels+4]
@@ -40,6 +57,7 @@ pcm_copy_from_user:
         imul    r10,rcx
         shr     r9,16
         shr     r10,16
+.unity:
         cmp     r9d,65536
         jne     .scale
         cmp     r10d,65536
@@ -64,8 +82,8 @@ pcm_copy_from_user:
         ret
 
 ; Infinity Mixer uses linked AC97 controls and separate HDA channels.
-; Use software attenuation for every backend, leaving the saved master
-; volume, mute state and codec-specific hardware setup intact.
+; ICH, VIA, FM801 and EMU10K1X apply attenuation in the analog mixer.
+; Other backends continue to use software attenuation.
 pcm_mixer_control:
         app_enter
         cmp     rcx,PCM_MIXER_DOWN
@@ -92,11 +110,76 @@ pcm_mixer_control:
         jz      .get
         dec     eax
 .set:
-        mov     [rdi+rsi*4],eax
         cmp     byte [pcm_backend],PCM_AC97
-        je      .link
+        je      .ich
         cmp     byte [pcm_backend],PCM_VIA_AC97
-        jne     .notify
+        je      .via
+        cmp     byte [pcm_backend],PCM_FM801
+        je      .fm801
+        cmp     byte [pcm_backend],PCM_EMU10K1X
+        jne     .single
+        lea     r8,[emu_codec_read]
+        lea     r9,[emu_codec_write]
+        jmp     .stereo
+.fm801:
+        lea     r8,[fm801_codec_read]
+        lea     r9,[fm801_codec_write]
+.stereo:
+        ; Preserve the other channel's level, including across restart.
+        mov     ebx,eax
+        mov     edx,[rdi]
+        test    esi,esi
+        cmovz   edx,eax
+        cmovz   eax,[rdi+4]
+        shl     edx,8
+        or      edx,eax
+        mov     eax,0x1f1f
+        sub     eax,edx
+        call    ac97_set_stereo
+        test    eax,eax
+        jnz     .error
+        mov     eax,ebx
+        jmp     .single
+.via:
+        lea     r8,[via_codec_read]
+        lea     r9,[via_codec_write]
+        mov     ebx,eax
+        mov     eax,PCM_MIXER_MAX
+        sub     eax,ebx
+        imul    eax,eax,0x101
+        call    ac97_set_stereo
+        test    eax,eax
+        jnz     .error
+        mov     eax,ebx
+        jmp     .link
+.ich:
+        mov     ebx,eax
+        mov     ebp,65536
+        mov     eax,PCM_MIXER_MAX
+        sub     eax,ebx
+        cmp     byte [ac97_master_linear],0
+        je      .analog
+        ; Pick the lowest linear setting that can deliver this gain.
+        ; Software trims only the remainder, preserving quiet levels
+        ; below one hardware step without applying the attenuation twice.
+        imul    eax,dword [pcm_mixer_gain+rbx*4],63
+        lea     ecx,[rax+65535]
+        shr     ecx,16
+        xor     edx,edx
+        div     ecx
+        mov     ebp,eax
+        mov     eax,63
+        sub     eax,ecx
+.analog:
+        call    ac97_set_attenuation
+        test    eax,eax
+        jnz     .error
+        mov     [ac97_mixer_trim],ebp
+        mov     eax,ebx
+        jmp     .link
+.single:
+        mov     [rdi+rsi*4],eax
+        jmp     .notify
 .link:
         mov     [rdi],eax
         mov     [rdi+4],eax

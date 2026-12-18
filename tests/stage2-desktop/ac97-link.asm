@@ -160,6 +160,43 @@ start:
         jne     failed
         cmp     word [mix+0x2c],48000
         jne     failed
+        ; Six linked steps equal -9 dB. Master and auxiliary mute bits
+        ; remain independent. The stream's PCM gain is never rewritten.
+        mov     word [mix],0x10
+        mov     word [mix+2],0x803f
+        mov     word [mix+4],0x0b0b
+        mov     word [mix+0x18],0x0808
+        mov     eax,6
+        call    ac97_set_attenuation
+        test    eax,eax
+        jnz     failed
+        cmp     word [mix+2],0x8606
+        jne     failed
+        cmp     word [mix+4],0x0606
+        jne     failed
+        mov     word [mix],0
+        mov     eax,31
+        call    ac97_set_attenuation
+        test    eax,eax
+        jnz     failed
+        cmp     word [mix+2],0x9f1f
+        jne     failed
+        cmp     word [mix+4],0x0606
+        jne     failed
+        mov     eax,64
+        call    ac97_set_attenuation
+        cmp     eax,FS_EIO
+        jne     failed
+        mov     word [mix],0x10
+        mov     word [mix+4],0xffff
+        xor     eax,eax
+        call    ac97_set_attenuation
+        cmp     eax,FS_EIO
+        jne     failed
+        cmp     word [mix+2],0x9f1f
+        jne     failed
+        cmp     word [mix+0x18],0x0808
+        jne     failed
         mov     eax,33
         jmp     finish
 .init:

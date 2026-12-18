@@ -210,3 +210,74 @@ ac97_link_write:
         lea     rsp,[rsp+48]
         pop     rbx
         ret
+
+; drivers/audio/codec.inc set_master_vol: each step attenuates both
+; channels by 150 hundredths of a dB. EAX = steps below unity (0..31
+; for physical codecs, up to 63 on QEMU). Keep mute and reserved
+; bits intact. Mirror the master on a separate headphone amplifier.
+ac97_set_attenuation:
+        cmp     eax,63
+        ja      .invalid
+        imul    eax,eax,0x101
+        lea     r8,[ac97_link_read]
+        lea     r9,[ac97_link_write]
+        jmp     ac97_set_stereo
+.invalid:
+        mov     eax,FS_EIO
+        ret
+
+; EAX = left attenuation in AH and right in AL, R8/R9 read/write the
+; selected codec. The transports use the ac97_setup_playback contract.
+ac97_set_stereo:
+        app_enter
+        test    eax,not 0x3f3f
+        jnz     .error
+        mov     r14,r8
+        mov     r15,r9
+        mov     ebx,eax
+        xor     eax,eax
+        call    r14
+        jc      .error
+        cmp     ax,0xffff
+        je      .error
+        mov     esi,eax
+        mov     eax,2
+        call    r14
+        jc      .error
+        cmp     ax,0xffff
+        je      .error
+        and     eax,0xc0c0
+        or      eax,0x00020000
+        or      eax,ebx
+        mov     edi,eax
+        test    esi,AC97_CAP_HEADPHONE
+        jz      .master
+        mov     eax,4
+        call    r14
+        jc      .error
+        cmp     ax,0xffff
+        je      .error
+        movzx   ebp,ax
+        and     eax,0xc0c0
+        or      eax,0x00040000
+        or      eax,ebx
+        call    r15
+        jc      .error
+.master:
+        mov     eax,edi
+        call    r15
+        jnc     .done
+        ; The master write failed. Try to restore the
+        ; previous headphone level before reporting the rejected change.
+        test    esi,AC97_CAP_HEADPHONE
+        jz      .error
+        lea     eax,[rbp+0x00040000]
+        call    r15
+.error:
+        mov     eax,FS_EIO
+        jmp     .out
+.done:
+        xor     eax,eax
+.out:
+        app_leave
+        ret

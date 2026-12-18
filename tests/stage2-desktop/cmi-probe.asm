@@ -15,6 +15,31 @@ start:
         mov     edx, PCM_VOLUME_MAX
         xor     r10d, r10d
         syscall
+if defined AC97_MIXER_CHECK
+        ; Hardware attenuation must not alter samples in the DMA ring.
+        ; One left step, two right steps. VIA links both channels.
+        mov     ebx,0
+.adjust:
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_PCM_VOLUME
+        mov     esi,PCM_MIXER_DOWN
+        xor     edx,edx
+        test    ebx,ebx
+        setnz   dl
+        syscall
+        test    rax,rax
+        js      fail
+        inc     ebx
+        cmp     ebx,3
+        jb      .adjust
+        mov     rdx,(29 shl 32) or 30
+        cmp     rax,rdx
+        je      .checked
+        mov     rdx,(28 shl 32) or 28
+        cmp     rax,rdx
+        jne     fail
+.checked:
+end if
         lea     r12, [mono]
         mov     r13d, 2048
         mov     r14d, 1

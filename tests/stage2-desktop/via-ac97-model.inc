@@ -57,6 +57,24 @@ via_model_codec:
         and     ecx,0x7e
         test    eax,VIA_CODEC_READ
         jz      .write
+        ; The mixer reads capabilities again after setup. Verify the
+        ; initial master and headphone state before the first adjustment.
+        test    ecx,ecx
+        jnz     .sample
+        mov     edx,4
+        cmp     byte [via_revision],0
+        je      .count
+        inc     edx
+.count:
+        cmp     byte [via_model_reads],dl
+        jne     .sample
+        cmp     word [via_model_codec_regs+0x02],0
+        jne     via_model_fail
+        cmp     byte [via_revision],0
+        je      .sample
+        cmp     word [via_model_codec_regs+0x04],0
+        jne     via_model_fail
+.sample:
         inc     byte [via_model_reads]
         movzx   edx,word [via_model_codec_regs+rcx]
         mov     [via_model_regs+VIA_CODEC],edx
@@ -67,6 +85,11 @@ via_model_codec:
         ret
 .reset:
         mov     byte [via_model_reset],1
+        mov     word [via_model_codec_regs+0x04],0x9a1a
+        cmp     byte [via_revision],0
+        je      .master
+        mov     word [via_model_codec_regs],0x0010
+.master:
         mov     word [via_model_codec_regs+0x02],0xffff
         mov     word [via_model_codec_regs+0x18],0xffff
         mov     word [via_model_codec_regs+0x26],0xffff
@@ -135,7 +158,7 @@ via_model_control:
         cmp     byte [via_model_regs+VIA_CHANNEL_FORMAT],0xb0
         jne     via_model_fail
 .configured:
-        cmp     word [via_model_codec_regs+0x02],0
+        cmp     word [via_model_codec_regs+0x02],0x0303
         jne     via_model_fail
         cmp     word [via_model_codec_regs+0x18],0x0808
         jne     via_model_fail
@@ -143,7 +166,9 @@ via_model_control:
         jne     via_model_fail
         cmp     byte [via_revision],0
         je      .fixed
-        cmp     byte [via_model_reads],4
+        cmp     word [via_model_codec_regs+0x04],0x0303
+        jne     via_model_fail
+        cmp     byte [via_model_reads],14
         jne     via_model_fail
         cmp     word [via_model_codec_regs+0x2a],0x401
         jne     via_model_fail
@@ -151,7 +176,9 @@ via_model_control:
         jne     via_model_fail
         jmp     .rate_ok
 .fixed:
-        cmp     byte [via_model_reads],3
+        cmp     word [via_model_codec_regs+0x04],0x9a1a
+        jne     via_model_fail
+        cmp     byte [via_model_reads],10
         jne     via_model_fail
         cmp     word [via_model_codec_regs+0x2a],0x402
         jne     via_model_fail

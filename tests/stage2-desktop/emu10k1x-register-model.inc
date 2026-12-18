@@ -43,9 +43,9 @@ emu_model_write:
         jne     emu_model_fail
         cmp     dword [emu_model_regs+EMU_SPDIF_ROUTE*4],0x700
         jne     emu_model_fail
-        cmp     word [emu_model_codec+0x02],0
+        cmp     word [emu_model_codec+0x02],0x0102
         jne     emu_model_fail
-        cmp     word [emu_model_codec+0x04],0
+        cmp     word [emu_model_codec+0x04],0x0102
         jne     emu_model_fail
         cmp     word [emu_model_codec+0x18],0x0808
         jne     emu_model_fail
@@ -148,6 +148,12 @@ emu_model_probe:
         mov     word [emu_model_codec+0x18],0x8000
         mov     word [emu_model_codec+0x7e],0x5361
         call    emu_start_codec
+        test    eax,eax
+        jnz     .bad
+        cmp     word [emu_model_codec+2],0
+        jne     .bad
+        cmp     word [emu_model_codec+4],0
+        jne     .bad
         ; Simulate concurrent channel 2 and capture throughout PCM playback.
         mov     dword [emu_model_regs+EMU_TRIGGER*4],0x104
         jmp     .out
