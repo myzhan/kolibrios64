@@ -21,10 +21,12 @@ ATAPI_UNIT_ATTENTION = 6
 ATAPI_NO_MEDIUM = 0x3a
 ATAPI_READY_RETRIES = 5
 ATAPI_READ_ATTEMPTS = 10
-; Bound READ(10) to the SATA port's private DMA buffer for both transports.
+; Match blkdev/ahci.inc ATAPI_MAX_XFER. Stay within the 16-bit
+; packet transfer limit, including non-DMA PACKET on an AHCI controller.
+ATAPI_SATA_MAX_XFER = (AHCI_PRDT_LIMIT-1)*4096
 ATAPI_READ_BYTES = AHCI_DMA_BYTES-AHCI_DMA_BUFFER
 assert ATAPI_READ_BYTES >= ATAPI_MAX_BLOCK
-assert ATAPI_READ_BYTES < 65536
+assert ATAPI_SATA_MAX_XFER < 65536
 ATAPI_SESSION_BYTES = 12
 
 ; RCX = transport packet routine. Decode IDENTIFY PACKET, then measure
@@ -445,7 +447,7 @@ atapi_read_packet:
 
 atapi_read:
         blk_enter
-        sub     rsp,16
+        sub     rsp,32
         mov     r12,rcx
         mov     r13,rdx
         mov     r14,r8
@@ -462,6 +464,24 @@ atapi_read:
         ja      .range
         cmp     dword [blk_active_medium],BLK_MAX_MEDIA
         jae     .io
+        mov     dword [rsp+56],ATAPI_READ_BYTES/BLK_SECTOR_SIZE
+        cmp     qword [ata_packet_exec],atapi_sata_packet
+        jne     .next
+        cmp     byte [ata_read_single],0
+        jne     .next
+        cmp     r14,ATAPI_READ_BYTES/BLK_SECTOR_SIZE
+        jbe     .next
+        ; Acquire pages before encoding the CDB. On allocation failure
+        ; the reported batch size still includes the fixed bounce page.
+        call    ahci_medium
+        mov     rbp,rax
+        mov     [rsp+64],r14
+        mov     eax,ATAPI_SATA_MAX_XFER/BLK_SECTOR_SIZE
+        cmp     r14,rax
+        cmova   r14,rax
+        call    ahci_reserve_batch
+        mov     [rsp+56],eax
+        mov     r14,[rsp+64]
 .next:
         mov     rax,r12
         mov     cl,[ata_block_shift]
@@ -475,7 +495,7 @@ atapi_read:
         jb      .partial
         ; Limit the batch in sector units before converting it to CDB
         ; blocks. Direct reads never exceed the transport DMA buffer.
-        mov     eax,ATAPI_READ_BYTES/BLK_SECTOR_SIZE
+        mov     eax,[rsp+56]
         cmp     r14,rax
         cmovb   eax,r14d
         shr     eax,cl
@@ -566,7 +586,7 @@ atapi_read:
 .io:
         mov     eax,BLK_EIO
 .out:
-        add     rsp,16
+        add     rsp,32
         blk_leave
         ret
 

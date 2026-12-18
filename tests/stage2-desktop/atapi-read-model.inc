@@ -4,6 +4,9 @@ atapi_read_probe:
         blk_enter
         cmp     qword [ata_cached_block],-1
         jne     .fail
+        ; Retain the small-buffer path for both transports; the SATA
+        ; fixture injects an allocation failure on the first mount.
+        mov     byte [atapi_fixture_lowmem],1
         mov     dword [atapi_fixture_reads],0
         mov     ecx,64
         lea     rdx,[atapi_fixture_full]
@@ -59,6 +62,43 @@ atapi_read_probe:
         jne     .fail
         cmp     dword [atapi_fixture_reads],4
         jne     .fail
+        mov     byte [atapi_fixture_lowmem],0
+        cmp     qword [ata_packet_exec],atapi_sata_packet
+        jne     .events
+        ; Compare a full 32-block disc read against independent 2 KiB
+        ; packets. The 16-bit transfer limit splits it into 30 + 2.
+        xor     ebx,ebx
+.small:
+        mov     ecx,ebx
+        mov     edx,ebx
+        shl     edx,9
+        lea     rdx,[atapi_fixture_reference+rdx]
+        mov     r8d,4
+        call    atapi_read
+        test    eax,eax
+        jnz     .fail
+        add     ebx,4
+        cmp     ebx,128
+        jb      .small
+        mov     dword [atapi_fixture_reads],0
+        xor     ecx,ecx
+        lea     rdx,[atapi_fixture_sliced]
+        mov     r8d,128
+        call    atapi_read
+        test    eax,eax
+        jnz     .fail
+        cmp     dword [atapi_fixture_reads],2
+        jne     .fail
+        lea     rsi,[atapi_fixture_reference]
+        lea     rdi,[atapi_fixture_sliced]
+        mov     ecx,65536/8
+        repe    cmpsq
+        jne     .fail
+        lea     rsi,[.prdt_ok]
+        call    com1_puts
+        jmp     .events
+.prdt_ok db 'K64-SATAPI-PRDT-OK',13,10,0
+.events:
         call    atapi_event_probe
         test    eax,eax
         jnz     .fail
@@ -79,6 +119,7 @@ atapi_read_probe:
         jne     .fail
         jmp     .report
 .fail:
+        mov     byte [atapi_fixture_lowmem],0
         lea     rsi,[atapi_fixture_error]
 .report:
         call    com1_puts

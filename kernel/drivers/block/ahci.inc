@@ -637,6 +637,14 @@ ahci_issue:
 atapi_sata_packet:
         cmp     r8d,AHCI_DMA_BYTES-AHCI_DMA_BUFFER
         jbe     .bounded
+        ; Only full data sectors of a READ(10) may span DMA pages.
+        cmp     r8d,ATAPI_SATA_MAX_XFER
+        ja      .oversize
+        test    r8d,BLK_SECTOR_SIZE-1
+        jnz     .oversize
+        cmp     byte [rcx],ATAPI_MMC_READ10
+        je      .bounded
+.oversize:
         mov     eax,BLK_EOVERFLOW
         ret
 .bounded:
@@ -647,6 +655,7 @@ atapi_sata_packet:
         call    ahci_medium
         cmp     byte [rax + AHCI_DEVICE_LIVE], 0
         je      .unavailable
+        mov     rbp,rax
         lea     r15, [rdx + AHCI_DMA_BUFFER]
         mov     eax, ATAPI_PACKET
         xor     ecx, ecx
@@ -656,6 +665,15 @@ atapi_sata_packet:
         call    ahci_issue
         test    eax, eax
         jnz     .out
+        cmp     r14d,AHCI_DMA_BYTES-AHCI_DMA_BUFFER
+        jbe     .one_page
+        mov     ebx,r14d
+        shr     ebx,ATAPI_SUBBLOCK_SHIFT
+        xor     r15d,r15d
+        call    ahci_copy_batch
+        xor     eax,eax
+        jmp     .out
+.one_page:
         mov     ecx, r14d
         mov     rdi, r13
         mov     rsi, r15

@@ -54,13 +54,18 @@ def prepare(art, bin_dir):
 .decode_wire:
         cmp     word [atapi_payload],0x0a00"""
     fixture = hardware['fixture_kernel'](art, bin_dir, [
+        ('drivers/block/ahci-prdt.inc', '        cmp     qword [rsi],0', '''        cmp     byte [atapi_fixture_lowmem],0
+        jne     .done
+        cmp     qword [rsi],0'''),
         ('drivers/block/ata-pio-state.inc', 'ata_poll_hz:', '''atapi_fixture_counts: dq 0
 atapi_fixture_reads: dq 0
 atapi_fixture_case: dq 0
 atapi_fixture_real: dq 0
 atapi_fixture_short: db 0
+atapi_fixture_lowmem db 0
 atapi_fixture_full: rb 6144
-atapi_fixture_sliced: rb 6144
+atapi_fixture_reference: rb 65536
+atapi_fixture_sliced: rb 65536
 ata_poll_hz:'''),
         ('drivers/block/atapi-pio.inc', '.complete:\n', '''.complete:
         cmp     byte [atapi_fixture_short],0
@@ -155,6 +160,7 @@ def check(art, bin_dir):
         else:
             raise RuntimeError('desktop did not start with optical fixtures')
 
+        assert b'K64-SATAPI-PRDT-OK' in serial.read_bytes(), 'multi-page SATAPI READ(10) failed'
         assert b'K64-ATAPI-READY-OK' in serial.read_bytes(), 'readiness sequence failed'
         log = serial.read_bytes()
         assert b'K64-ATAPI-READ-FAIL' not in log, 'invalid ATAPI block slicing or batch count'
@@ -233,7 +239,7 @@ def check(art, bin_dir):
             event = f'K64-ATAPI-EVENT-{transport}'.encode()
             assert log.count(event) >= 2, f'{transport} stopped polling after first response'
             assert b'K64-ATAPI-RESTORE-OK' in log.split(event, 1)[1], transport
-    print('PASS: ATAPI PIO/SATA 512-4096 byte blocks, batched and cached reads, media protection, events and eject, short sense responses, sense-based retries, single-block fallback, spin-up, empty tray, attention, sense errors, last-session Joliet, absolute extents, malformed TOC fallback and interleaved reads')
+    print('PASS: ATAPI PIO/SATA 512-4096 byte blocks, 60 KiB SATAPI PRDT and low-memory fallback, batched and cached reads, media protection, events and eject, short sense responses, sense-based retries, single-block fallback, spin-up, empty tray, attention, sense errors, last-session Joliet, absolute extents, malformed TOC fallback and interleaved reads')
 
 
 if __name__ == '__main__':
