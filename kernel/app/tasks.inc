@@ -218,7 +218,6 @@ virtual at 0
         task_argument    rb APP_ARGUMENT_MAX
         task_argument_bytes dd ?
         task_debug_state db ?           ; 0 detached, otherwise APP_DEBUG_*
-        task_futex_count db ?
         task_step_armed db ?
         align 4
         task_step_left dd ?
@@ -262,7 +261,9 @@ virtual at 0
         task_trace_code db ?
         align 16
         task_futex_queue rq 2           ; circular private wait list
-        task_futex_objects rb PROCESS_FUTEX_OBJECT_LIMIT * 32
+        task_futex_pages rq FUTEX_PAGE_COUNT
+        task_futex_busy  rq PROCESS_FUTEX_OBJECT_LIMIT / 64
+        align 16
         task_threads     rb THREAD_SIZE * APP_THREAD_LIMIT
         task_surface     rd APP_SURFACE_PIXELS
         align 16

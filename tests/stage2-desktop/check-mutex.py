@@ -58,6 +58,12 @@ peer_entry:
         mov eax,10
         syscall
         ud2
+probe_free_bytes:
+        mov edi,85
+        mov eax,13
+        syscall
+        mov rax,rdx
+        ret
 wait_child:
         mov rsi,rdi
         mov edi,11

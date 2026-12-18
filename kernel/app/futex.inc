@@ -204,27 +204,8 @@ app_futex_cancel_page:
         add     rcx, THREAD_SIZE
         dec     r8d
         jnz     .next
-        ; Revoke after unlinking waiters. Live objects are task-owned and
-        ; the whole table is zeroed on task reuse.
-        test    rdx,rdx
-        jz      .done
-        cmp     byte [rbp+task_futex_count],0
-        je      .done
-        lea     rcx,[rbp+task_futex_objects]
-        mov     r8d,PROCESS_FUTEX_OBJECT_LIMIT
-.objects:
-        mov     rax,[rcx+FUTEX_OBJECT_WORD]
-        and     rax,-MM_PAGE_SIZE
-        cmp     rax,rdx
-        jne     .skip
-        dec     byte [rbp+task_futex_count]
-        mov     qword [rcx+FUTEX_OBJECT_ID],0
-        mov     qword [rcx+FUTEX_OBJECT_WORD],0
-.skip:
-        add     rcx,FUTEX_OBJECT_SIZE
-        dec     r8d
-        jnz     .objects
-.done:
+        ; Queue sentinels remain valid until all matching waits are unlinked.
+        call    app_futex_revoke
         add     rsp, 40
         ret
 

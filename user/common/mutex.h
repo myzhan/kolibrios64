@@ -6,6 +6,8 @@
 #ifndef K64_MUTEX_H
 #define K64_MUTEX_H
 
+#define K64_FUTEX_OBJECT_LIMIT 1024
+
 extern long native_call(long, long, long, long, long);
 
 static inline long _ksys_futex_create(volatile int *word) {

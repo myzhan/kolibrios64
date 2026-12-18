@@ -5,7 +5,8 @@ static __libc_mutex_t guard;
 static volatile int counter;
 static int done;
 static int results[8];
-static long handles[128];
+static long handles[K64_FUTEX_OBJECT_LIMIT];
+extern long probe_free_bytes(void);
 static volatile int control_word;
 static long object;
 static unsigned char info[120];
@@ -47,21 +48,55 @@ static long launch(long n) {
     return native_call(10, 2, (long)peer_entry, n, 0);
 }
 
+/* Mix two user mappings in one slab and completely invalidate the next.
+ * The last page remains populated, so lookups must work across holes. */
+static int transient(int i) {
+    return (i < 128 && (i & 1)) || (i >= 128 && i < 256);
+}
+
+static int exercise_slots(void) {
+    long block = native_call(10, 48, 4096, 0, 0);
+    if (block <= 0) return 11;
+    long before = probe_free_bytes();
+    for (int i = 0; i < K64_FUTEX_OBJECT_LIMIT; ++i) {
+        volatile int *word = transient(i) ? (volatile int *)block : &control_word;
+        if (!(handles[i] = _ksys_futex_create(word))) return 12;
+        if (i == 127 && before - probe_free_bytes() != 4096) return 13;
+    }
+    if (_ksys_futex_create(&control_word) || before - probe_free_bytes() != 8*4096) return 14;
+    if (native_call(10, 49, block, 0, 0)) return 15;
+    for (int i = 0; i < K64_FUTEX_OBJECT_LIMIT; ++i) {
+        long old = handles[i];
+        if (!transient(i)) {
+            if (_ksys_futex_wait(old, 1, 0) != -2) return 16;
+            continue;
+        }
+        if (_ksys_futex_wake(old, 1) != -3) return 17;
+        handles[i] = _ksys_futex_create(&control_word);
+        if (!handles[i] || _ksys_futex_destroy(old) != -1) return 18;
+    }
+    if (_ksys_futex_create(&control_word)) return 19;
+    long full = probe_free_bytes();
+    for (int i = K64_FUTEX_OBJECT_LIMIT; i-- > 0;)
+        if (_ksys_futex_destroy(handles[i])) return 20;
+    if (probe_free_bytes() - full != 8*4096) return 21;
+    return 0;
+}
+
 int probe(const char *arg) {
     if (*arg == 'x') {
         long id = 0;
         if (native_call(15, 64, 500, 0, 0) != 64) return 1;
         if (native_call(10, 7, (long)&id, 8, 0) != 8) return 1;
-        long other = _ksys_futex_create(&control_word);
-        return other && _ksys_futex_destroy(id) == -1 && _ksys_futex_wake(id, 1) == -3 ? 42 : 1;
+        /* Exit with live handles on several pages. */
+        for (int i = 0; i < 385; ++i)
+            if (!_ksys_futex_create(&control_word)) return 1;
+        return _ksys_futex_destroy(id) == -1 && _ksys_futex_wake(id, 1) == -3 ? 42 : 1;
     }
     if (_ksys_futex_create(0) || _ksys_futex_create((volatile int *)((long)&control_word + 1)) ||
         _ksys_futex_create((volatile int *)0x100400000UL)) return 1;
-    for (int i = 0; i < 128; ++i)
-        if (!(handles[i] = _ksys_futex_create(&control_word))) return 2;
-    if (_ksys_futex_create(&control_word)) return 2;
-    for (int i = 0; i < 128; ++i)
-        if (_ksys_futex_destroy(handles[i])) return 2;
+    int slots = exercise_slots();
+    if (slots) return slots;
     object = _ksys_futex_create(&control_word);
     long alias = _ksys_futex_create(&control_word);
     if (!object || !alias || alias == object || _ksys_futex_destroy(handles[0]) != -1 ||

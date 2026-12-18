@@ -23,4 +23,5 @@ PROCESS_FUTEX_DESTROY = 64      ; RSI handle, -1 if invalid or waiters remain
 ; -3 bad handle, -11 revoked mapping.
 PROCESS_FUTEX_WAIT_HANDLE = 65
 PROCESS_FUTEX_WAKE_HANDLE = 66  ; RSI handle, EDX maximum, RAX woken count
-PROCESS_FUTEX_OBJECT_LIMIT = 128
+; Objects occupy demand-allocated pages, independent of the thread count.
+PROCESS_FUTEX_OBJECT_LIMIT = 1024
