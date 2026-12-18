@@ -22,6 +22,7 @@ def check(work, bin_dir):
     state = 'drivers/block/ahci-state.inc'
     ahci = 'drivers/block/ahci.inc'
     model = (HERE / 'ahci-handoff-model.inc').read_text()
+    batch = (HERE / 'ahci-prdt-probe.inc').read_text()
 
     # Give both waits just one fallback iteration on IDENTIFY and force
     # one busy sample. Only a calibrated deadline can reach the next poll.
@@ -48,6 +49,25 @@ def check(work, bin_dir):
 ''')
 
     fixture = HARDWARE['fixture_kernel'](work, bin_dir, [
+        (state, 'ahci_scan_cursor:   dd 0', """ahci_scan_cursor:   dd 0
+ahci_fixture_calls dd 0
+ahci_fixture_multi dd 0
+ahci_fixture_batch db 0
+ahci_fixture_data: rb 137*512"""),
+        ('drivers/block/ahci-prdt.inc', '        call    pmm_alloc_page', """        cmp     byte [ahci_fixture_batch],1
+        je      .done
+        call    pmm_alloc_page"""),
+        (ahci, 'ahci_medium:\n', batch + '\nahci_medium:\n'),
+        (ahci, '        mov     dword [r15 + AHCI_DMA_COMMANDS], eax', """        mov     dword [r15 + AHCI_DMA_COMMANDS], eax
+        cmp     byte [ahci_fixture_batch],0
+        je      .fixture_done
+        test    r13d,r13d
+        jz      .fixture_done           ; exclude FLUSH CACHE
+        inc     dword [ahci_fixture_calls]
+        cmp     eax,2 shl 16
+        jb      .fixture_done
+        inc     dword [ahci_fixture_multi]
+.fixture_done:"""),
         timed_wait('idle', 1, 'busy'),
         timed_wait('command_wait', 5, 'slot_busy'),
         (ahci, '        ata_poll_continue .command_wait', '.slot_busy:\n        ata_poll_continue .command_wait'),
@@ -93,6 +113,9 @@ ahci_real_tick:
         cmp     eax,0x11
         jne     .invalid
         test    dword [r11+AHCI_IS],AHCI_BUSY_ERROR
+        jnz     .invalid
+        call    ahci_fixture_prdt
+        test    eax,eax
         jnz     .invalid
         lea     rsi,[.recovered]
         call    com1_puts
@@ -160,7 +183,7 @@ ahci_real_tick:
         marker.write_text(content, encoding='ascii')
         manifest['/MARKER.TXT'] = marker
         disk = work / f'{name}.img'
-        disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+        disk.write_bytes(builder['build_image'](manifest=manifest)[0] + b'KPRD' + bytes(137 * 512 - 4))
         return f'if=none,id={name},file={disk},format=raw'
 
     drives = (
@@ -178,6 +201,7 @@ ahci_real_tick:
         assert b'K64-AHCI-HANDOFF-OK' in serial.read_bytes()
         assert b'K64-AHCI-DISK-OK' in serial.read_bytes()
         assert serial.read_bytes().count(b'K64-AHCI-READ-ERROR-OK') >= 2
+        assert serial.read_bytes().count(b'K64-AHCI-PRDT-OK') >= 2
         wallpaper = (ROOT / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
         offset = 4 * (200 * 1024 + 13)
         HARDWARE['wait_frame'](guest, 'desktop', lambda frame:
@@ -201,7 +225,13 @@ ahci_real_tick:
         output('boot-disk-marker', 'Boot disk reset OK')
         command('cat /sd1/1/marker.txt')
         output('second-disk-marker', 'Second signature OK')
-    print('PASS: PCI memory enable, BIOS handoff and HBA reset deadlines, calibrated idle and command waits, recovery after rejected READ DMA, boot after COMRESET, one timed-out port, and a second disk with a lost signature')
+    expected = b''.join(((0x31415926 + n * 0x1789ab) & 0xffffffff).to_bytes(4, 'little')
+                        for n in range(137 * 128))
+    for name in ('system', 'second'):
+        with (work / f'{name}.img').open('rb') as disk:
+            disk.seek(-len(expected), 2)
+            assert disk.read() == expected, f'{name}: bad scatter/gather write'
+    print('PASS: 137-sector PRDT reads and writes with allocation fallback, PCI memory enable, BIOS handoff and HBA reset deadlines, calibrated idle and command waits, recovery after rejected READ DMA, boot after COMRESET, one timed-out port, and a second disk with a lost signature')
 
 
 if __name__ == '__main__':

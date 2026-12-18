@@ -515,12 +515,8 @@ ahci_issue:
 .prdt:
         test    r13d, r13d
         jz      .publish
-        or      eax, 0x10000
-        mov     rdx, [r14 + AHCI_DEVICE_PHYS]
-        add     rdx, AHCI_DMA_BUFFER
-        mov     qword [r15 + AHCI_DMA_TABLE + 128], rdx
-        lea     edx, [r13 - 1]
-        mov     dword [r15 + AHCI_DMA_TABLE + 140], edx
+        call    ahci_build_prdt
+        jc      .error
 .publish:
         mov     dword [r15 + AHCI_DMA_COMMANDS], eax
         mov     dword [r15 + AHCI_DMA_COMMANDS + 4], 0
@@ -683,7 +679,7 @@ ahci_transfer:
         mov     r14, r8
         mov     r15d, r9d
         call    ahci_medium
-        lea     rbp, [rdx + AHCI_DMA_BUFFER]
+        mov     rbp,rax
         cmp     byte [rax + AHCI_DEVICE_LIVE], 0
         je      .unavailable
         ; After a nonqueued error, the device can still report ERR in
@@ -705,17 +701,15 @@ ahci_transfer:
         jc      .range
         cmp     rax, [ata_capacity]
         ja      .range
+        call    ahci_reserve_batch
+        mov     [rsp+36],eax
 .next:
-        mov     ebx, 8
+        mov     ebx,[rsp+36]
         cmp     r14, rbx
         cmovb   ebx, r14d
-        mov     ecx, ebx
-        shl     ecx, 6
         test    r15d, r15d
         jz      .opcode
-        mov     rdi, rbp
-        mov     rsi, r13
-        rep movsq
+        call    ahci_copy_batch
 .opcode:
         cmp     dword [rsp + 32], 0
         je      .legacy_dma
@@ -740,13 +734,9 @@ ahci_transfer:
         call    ahci_issue
         test    eax, eax
         jnz     .out
-        mov     ecx, ebx
-        shl     ecx, 6
         test    r15d, r15d
         jnz     .advance
-        mov     rsi, rbp
-        mov     rdi, r13
-        rep movsq
+        call    ahci_copy_batch
 .advance:
         mov     eax, ebx
         shl     eax, 9
@@ -780,4 +770,5 @@ ahci_transfer:
         blk_leave
         ret
 
+include 'ahci-prdt.inc'
 include 'ahci-hotplug.inc'

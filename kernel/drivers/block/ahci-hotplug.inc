@@ -332,6 +332,9 @@ ahci_release_port:
         ; port's SEEN bit clear so its next connection can be probed.
         mov     dword [r11+AHCI_SERR],AHCI_LINK_CHANGE
         mov     qword [r12+AHCI_DEVICE_PORT],0
+        sub     rsp,40
+        call    ahci_release_batch
+        add     rsp,40
 .idle:
         mov     byte [r12+AHCI_DEVICE_PHASE],0
         xor     eax,eax
