@@ -73,10 +73,16 @@ def bursts(peer, art):
         send(link + mac + net['IPV4'] + hdr + udp)
 
     Desktop(art).key('meta_l-r')
+    announced = False
     expected = 22
     broadcast = b'\xff' * 6
     for frame in frames(15):
         if frame[12:14] == net['ARP']:
+            if frame[38:42] == guest:
+                assert not announced and frame[:12] == broadcast + nic
+                assert frame[20:32] == b'\x00\x01' + nic + guest
+                announced = True
+                continue
             assert frame[38:42] == remote, 'unexpected ARP for a local or broadcast destination'
         if frame[12:14] == net['IPV4'] and frame[23] == 17 and frame[36:38] == struct.pack('!H', 54321):
             assert expected in (22, 23)
@@ -100,6 +106,7 @@ def bursts(peer, art):
         stage, = struct.unpack_from('<I', frame, 42)
         assert stage == expected, (stage, expected)
         if stage == 99:
+            assert announced, "guest ARP announcement missing"
             large_datagrams(send, frames)
             print('PASS UDP local routes, limited and directed broadcasts, source filtering, 10 packets, overflow, wrap, short buffer and sender metadata')
             return
@@ -157,6 +164,26 @@ def loopback(art, bin_dir, assembler, fork, builder, *, dhcp):
         raise ValueError('loopback probe did not finish')
 
 
+def input_model(art, bin_dir, disk):
+    hw = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
+    model = (HERE / 'network-input-model.inc').read_text()
+    fixture = hw['fixture_kernel'](art / 'input-model', bin_dir, [
+        ('net/tcp-input.inc', 'tcp_input_enqueue:', model + '\ntcp_input_enqueue:'),
+        ('desktop/desktop.inc', '        call    tcp_input_drain',
+         '        call    network_input_probe\n        call    tcp_input_drain'),
+    ])
+    guest = art / 'input'
+    serial = guest / 'serial.log'
+    with hw['machine'](guest, fixture, serial=f'file:{serial}',
+                       drives=(f'if=none,id=desktop,format=raw,file={disk}',),
+                       devices=('virtio-blk-pci,drive=desktop,disable-modern=on',)):
+        hw['wait_frame'](guest, 'net-input', lambda _: serial.exists() and
+                         'K64-NET-INPUT-' in serial.read_text())
+        if 'K64-NET-INPUT-OK' not in serial.read_text():
+            raise ValueError('TCP queue or ARP table invariant failed')
+    print('PASS: TCP queue saturation, FIFO wrap, page cleanup, ARP eviction and expiry')
+
+
 def check(art, bin_dir):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
@@ -169,6 +196,7 @@ def check(art, bin_dir):
     disk = art / 'test.img'
     disk.write_bytes(builder['build_image'](manifest={'/PROGRAMS/RUN.BIN': probe})[0])
     net['check'](art, bin_dir, existing_disk=disk, peer_check=bursts)
+    input_model(art, bin_dir, disk)
 
 
 if __name__ == '__main__':

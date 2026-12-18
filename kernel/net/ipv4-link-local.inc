@@ -175,12 +175,7 @@ net_ipv4ll_receive:
 ; listeners and UDP port bindings can still receive on the next address.
 net_ipv4ll_reset_flows:
         app_enter
-        cmp     byte [net_ping_phase], PING_DONE
-        jae     .udp
-        cmp     qword [net_ping_owner], 0
-        je      .udp
-        mov     byte [net_ping_phase], PING_EXPIRED
-.udp:
+        call    net_probe_expire_all
         mov     rdx,[net_udp_sockets]
 .datagram:
         test    rdx,rdx
@@ -195,7 +190,6 @@ net_ipv4ll_reset_flows:
         mov     byte [rdx + udp_tx_state], 0
         mov     byte [rdx + udp_rx_count], 0
         mov     byte [rdx + udp_rx_head], 0
-        mov     qword [rdx + udp_cache_end], 0
         mov     rdx,[rdx+udp_next]
         jmp     .datagram
 .streams:

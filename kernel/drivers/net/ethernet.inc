@@ -579,8 +579,7 @@ net_usb_refresh:
         cmp     byte [usb_net_reset_network],0
         je      .activate
         mov     byte [usb_net_reset_network],0
-        mov     qword [net_ping_owner],0
-        mov     byte [net_ping_phase],0
+        call    net_probe_expire_all
         mov     byte [net_dhcp_state],DHCP_IDLE
         mov     qword [net_dhcp_expiry],0
         mov     qword [net_dhcp_t1],0
@@ -598,6 +597,7 @@ net_usb_refresh:
         jz      .bind
         cmp     byte [net_carrier_down],0
         jne     .bind
+        call    net_neighbors_clear
         movzx   eax,byte [net_dhcp_state]
         sub     eax,DHCP_DISCOVER
         cmp     eax,DHCP_REQUEST-DHCP_DISCOVER

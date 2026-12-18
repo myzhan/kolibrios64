@@ -1,6 +1,10 @@
 ; SYS_SYSTEM native IPv4/network status and asynchronous ICMP echo.
 SYSTEM_NET_INFO = 18           ; RSI = writable NET_INFO_SIZE record
 SYSTEM_NET_PING = 19           ; RSI = four IPv4 octets, first in low byte
+; Configurable ICMP echo. RSI destination, RDX 1..65500 data bytes,
+; R8 TTL, R10 timeout in 1/100 s. RESULT returns ticks, R8 peer, R9
+; reply TTL or ICMP error code. The original PING request stays fixed.
+SYSTEM_NET_ECHO = 196
 SYSTEM_NET_RESULT = 20         ; RAX result, RDX round-trip ticks on reply
 NET_INFO_FLAGS = 0             ; qword flags
 NET_FLAG_READY = 1             ; an interface is available
@@ -52,6 +56,28 @@ NET_INFO_SIZE = 40
 ; capacity (zero queries count). RAX count or error, never a partial list.
 ; Each record starts with the unchanged NET_INFO fields. Index 0 is local.
 SYSTEM_NET_INTERFACES = 193
+
+; RSI output, RDX byte capacity, R10 interface index. Returns zero or error.
+SYSTEM_NET_DIAGNOSTICS = 194
+; Physical IPv4 interface. R10 operation, RSI next hop (wire order).
+; SET takes MAC octets in low 48 bits of RDX, R8 lifetime in seconds
+; (0 = static). ANNOUNCE uses only the configured local addresses.
+SYSTEM_NET_ARP = 195
+NET_ARP_SET = 4
+NET_ARP_REMOVE = 5
+NET_ARP_ANNOUNCE = 6
+NET_DIAG_MISSED = 0              ; TCP receive queue full / allocation failed
+NET_DIAG_DROPPED = 8             ; invalid TCP header or checksum
+NET_DIAG_QUEUED = 16             ; pending TCP input segments
+NET_DIAG_COUNT = 24              ; active ARP entries, qword
+NET_DIAG_TABLE = 32
+NET_ARP_IP = 0
+NET_ARP_MAC = 4
+NET_ARP_STATE = 10               ; word, resolved (1) or pending (2)
+NET_ARP_TTL = 12                 ; dword, seconds remaining or -1 for static
+NET_ARP_SIZE = 16
+NET_ARP_LIMIT = 20
+NET_DIAG_SIZE = NET_DIAG_TABLE + NET_ARP_SIZE * NET_ARP_LIMIT
 NET_FLAG_LOOPBACK = 4
 NET_CARD_LOOPBACK = 36
 NET_IF_RX_BYTES = 40           ; qword bytes delivered to the stack

@@ -1,15 +1,17 @@
 ; Native KolibriOS Ping utility.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/network.inc'
+include '../common/console.inc'
 
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
@@ -19,10 +21,36 @@ input_size  rd 1
 message     rq 1
 pending     db 1
 show_time   db 1
+hostname    rb 254
+query       rb 272
+answer      rb NET_UDP_PAYLOAD
+config      rb NET_CONFIG_SIZE
+addresses   rd 1
+reply_count rd 1
+query_length rd 1
+align 16
+ping_bss = $
 end virtual
 
 start:
         cld
+        and     rsp, -16
+        mov     rbx, rdi
+        cmp     byte [rbx], 0
+        jne     .console
+        mov     edi, CONSOLE_INFO
+        mov     eax, SYS_CONSOLE
+        syscall
+        cmp     eax, CONSOLE_ATTACHED
+        jne     .window
+.console:
+        mov     rdi, rbx
+        call    ping_main
+        mov     edi, eax
+        mov     eax, SYS_EXIT
+        syscall
+        ud2
+.window:
         lea     rsi, [default_address]
         lea     rdi, [address]
         mov     ecx, default_address_end - default_address
@@ -198,5 +226,18 @@ bad_address     db 'Enter a valid unicast IPv4 address.', 0
 no_device       db 'No supported network device is connected.', 0
 default_address db '10.0.2.2', 0
 default_address_end:
-include '../common/parse-ipv4.inc'
+; SysV: IPv4, data length, TTL, timeout in hundredths.
+echo_start:
+        mov     r10, rcx
+        mov     r8, rdx
+        mov     rdx, rsi
+        mov     rsi, rdi
+        mov     edi, SYSTEM_NET_ECHO
+        jmp     system
+
+DNS_HEADER = 12
+REPLY_LIMIT = 1
+include '../common/net-console.inc'
+include '../common/dns-resolve.inc'
+include 'core.inc'
 include '../common/canvas.inc'

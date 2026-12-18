@@ -256,7 +256,7 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
         check_tcp(art, send, frames, checksum, GUEST_MAC, PEER_MAC, GUEST_IP, PEER_IP, DNS_IP, ip_fragment)
         if not (dns or tftp or config):
             return
-    check_apps(art, send, frames, dns, tftp, config, nic, link_toggle=link_toggle, msi_disk=msi_disk)
+    check_apps(art, send, frames, dns, tftp, config, nic, prior_tcp=tcp, link_toggle=link_toggle, msi_disk=msi_disk)
     if nic in USB_NICS:
         monitor = runtime['monitor']
         serial = art / 'serial.log'
@@ -349,7 +349,7 @@ def verify_msi_report(rows, nic='e1000e'):
         raise ValueError('82574L did not report an MSI delivery after ARP and ICMP')
 
 
-def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, msi_disk=None):
+def check_apps(art, send, frames, dns, tftp, config, nic, *, prior_tcp=False, link_toggle=False, msi_disk=None):
     monitor = runtime['monitor']
     mouse_x, mouse_y = 517, 387
 
@@ -372,9 +372,9 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, 
                 raise ValueError(f'QEMU rejected {name}')
             time.sleep(0.13)
 
-    def expect(name, x, y, value, ink='ade8f4', background='182532'):
+    def expect(name, x, y, value, ink='ade8f4', background='182532', timeout=15):
         goal = runtime['glyph_line'](value, bytes.fromhex(ink), bytes.fromhex(background))
-        until = time.monotonic() + 15
+        until = time.monotonic() + timeout
         while time.monotonic() < until:
             image = runtime['logical_capture'](art, 'network-current.ppm')
             if runtime['crop'](image, x, y, len(value) * 8, 16) == goal:
@@ -447,14 +447,68 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, 
         click(610, 314)
         expect('adapter-mtu', 397, 456, '1500', 'e9edf2')
         expect('ip-counts', 578, 456, 'IPv4 RX', 'acbccd')
-        keys('pgdn', 'tab')
+        keys('tab')
+        if prior_tcp:  # HTTP resolved DNS before the peer
+            keys('down')
+        expect('arp-peer', 216, 462, '10.0.2.2', 'e9edf2')
+        expect('arp-mac', 360, 462, PEER_MAC.hex(':').upper(), 'e9edf2')
+        expect('arp-ready', 536, 462, 'Resolved', 'e9edf2')
+        expect('arp-target', 216, 484, '10.0.2.99', 'e9edf2')
+        expect('arp-pending', 536, 484, 'Pending', 'e9edf2')
+        if config:
+            expect('arp-expired', 397, 308, '2' if prior_tcp else '1', 'e9edf2', timeout=25)
+            expect('arp-still-valid', 536, 462, 'Resolved', 'e9edf2')
+        keys('pgdn')
+        expect('arp-count-local', 397, 308, '0', 'e9edf2')
         expect('arp-loopback', 397, 372, '0', 'e9edf2')
         click(720, 390)
         expect('icmp-loopback', 397, 400, '0', 'e9edf2')
-        keys('tab', 'tab', 'tab')
+        keys('tab', 'tab')
+        expect('tcp-queued', 216, 484, 'Packets queued', 'acbccd')
+        expect('tcp-local', 397, 456, '0', 'e9edf2')
+        keys('pgdn')
+        # A short header and a bad TCP checksum must both reach the
+        # input queue and be accounted for only on the physical NIC.
+        for segment in (bytes(12), bytes(12) + b'\x50' + bytes(7)):
+            header = (struct.pack('!BBHHHBBH', 0x45, 0, 20 + len(segment), 0x3456,
+                                  0, 64, 6, 0) + PEER_IP + GUEST_IP)
+            header = header[:10] + struct.pack('!H', checksum(header)) + header[12:]
+            send(GUEST_MAC + PEER_MAC + IPV4 + header + segment)
+        expect('tcp-dropped', 397, 456, '3' if prior_tcp else '2', 'e9edf2')
+        expect('tcp-drained', 397, 484, '0', 'e9edf2')
+        keys('pgdn', 'tab')
         expect('loopback-bytes', 216, 428, 'Received bytes', 'acbccd')
         keys('pgdn')
         expect('netstat-return', 216, 271, NIC_NAMES[nic], 'e9edf2')
+        expect('download-label', 216, 482, 'Download (kB/s)', 'acbccd')
+        expect('upload-label', 578, 482, 'Upload (kB/s)', 'acbccd')
+        digits = {runtime['glyph_line'](c, bytes.fromhex('e9edf2'), bytes.fromhex('182532'))
+                  for c in '123456789'}
+        # Drive both directions until one full rate sample is visible.
+        until = time.monotonic() + 8
+        seq = 800
+        while time.monotonic() < until:
+            for _ in range(4):
+                send(echo_request(seq, bytes(1400)))
+                seq += 1
+            list(frames(.12))
+            screen = runtime['logical_capture'](art, 'network-rates.ppm')
+            if all(runtime['crop'](screen, x, 482, 8, 16) in digits for x in (397, 700)):
+                break
+        else:
+            raise ValueError('missing live RX/TX rates')
+        keys('pgup')
+        expect('local-idle', 397, 482, '0', 'e9edf2')
+        keys('pgdn')
+        expect('down-idle', 397, 482, '0', 'e9edf2')
+        expect('up-idle', 700, 482, '0', 'e9edf2')
+        keys('tab')
+        expect('configure-button', 226, 482, 'Configure', 'e9edf2', '263b4c')
+        click(250, 492)
+        expect('configure-app', 344, 360, 'Network devices')
+        keys('esc')
+        expect('configure-return', 397, 456, '1500', 'e9edf2')
+        click(620, 360)  # Physical
     if link_toggle:
         runtime['monitor'](art, 'set_link knet off')
         expect('carrier-loss', 397, 271, 'Link down', 'acbccd')
@@ -537,6 +591,8 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, 
     def tftp_packet(destination, matches):
         for packet in frames(4):
             if len(packet) >= 42 and packet[12:14] == ARP and packet[38:42] == PEER_IP:
+                if not link_toggle:
+                    raise ValueError('UDP did not reuse the Ping peer ARP mapping')
                 send(GUEST_MAC + PEER_MAC + ARP + struct.pack('!HHBBH', 1, 0x800, 6, 4, 2)
                      + PEER_MAC + PEER_IP + GUEST_MAC + GUEST_IP)
                 continue

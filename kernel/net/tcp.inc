@@ -374,22 +374,26 @@ net_tcp_receive:
         mov     rbp, rsi
         sub     ecx, IP_HEADER
         cmp     ecx, TCP_HEADER
-        jb      .out
+        jb      .invalid
         cmp     ecx, IP_FRAG_LIMIT
-        ja      .out
+        ja      .invalid
         lea     r12, [rbp + IP_HEADER]
         movzx   eax, byte [r12 + 12]
         shr     eax, 4
         shl     eax, 2
         cmp     eax, TCP_HEADER
-        jb      .out
+        jb      .invalid
         mov     r14d, ecx
         sub     r14d, eax
-        jb      .out
+        jb      .invalid
         lea     r15, [r12 + rax]
         call    net_transport_checksum
         test    ax, ax
-        jnz     .out
+        jz      .valid
+.invalid:
+        inc     qword [net_tcp_dropped]
+        jmp     .out
+.valid:
         mov     r13,[net_tcp_sockets]
 .find:
         test    r13,r13
@@ -713,6 +717,12 @@ net_tcp_tick:
         cmp     byte [r13 + tcp_state], TCP_ARP
         jne     .transport
         mov     eax, [r13 + tcp_hop]
+        lea     rdi, [r13 + tcp_mac]
+        call    net_arp_lookup
+        jnc     .request
+        mov     byte [r13 + tcp_state], TCP_SYN_SENT
+        jmp     .transport
+.request:
         call    net_arp_request
         jmp     .out
 .expired:

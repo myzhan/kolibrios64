@@ -274,8 +274,8 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 - `python3 tests/stage2-desktop/check-icon-popup.py --bin-dir build/fasm2` 连续启动两次，检查 [rbmenu] 的配置顺序、长标题点击、短程序名和绝对路径启动，以及快捷方式打开、属性、添加入口、锁定持久化、取消和确认移除，逐字节核对程序仍在盘上。
 - `python3 tests/stage2-desktop/check-scrshoot.py --bin-dir build/fasm2` 通过桌面打开 Screenshooter，验证 BMP 自动保存、长路径模板、重名跳过、停止连拍和序号用尽。另用剪贴板夹具和俄文键盘输入检查中文双宽字形、光标和 FAT32 混合文字文件名。
 - `python3 tests/stage2-desktop/check-serial.py --ftdi-fixture` 检查不同芯片的模式限制、控制包以及同步 GPIO 和 MPSSE 的收发。用 `--acm-fixture` 检查共享 USB 串口路径。
-- `python3 tests/stage2-desktop/check-network.py /tmp/k64-netstat --bin-dir build/fasm2` 通过菜单打开 Netstat，用 PgUp、PgDn、鼠标和 Tab 检查回环与 VirtIO 的地址、掩码、MTU、IPv4 计数和六页循环。回环探针另行核对 ICMP、UDP、TCP 与总包数的关系，确认本地访问不触发 ARP。
-- `python3 tests/stage2-desktop/check-udp-queue.py --bin-dir build/fasm2` 启动三次 QEMU。无网卡且禁用外部 IPv4、接入隔离网卡且 DHCP 等待应答时，`loopback-probe.asm` 将接口枚举、包数和字节数、 Ping、跨页 UDP、TCP 握手、双向收发和 EOF 的结果写入 `/LOOP.TXT`。接入 VirtIO 后，宿主检查本机投递、两类广播、来源过滤、广播后恢复单播、双端点 10 包队列、回绕与溢出。最后倒序发送 65507 字节 UDP 负载，核对 PEEK、短缓冲区重读、超长拒绝、完整回传和分片 ICMP 回显。
+- `python3 tests/stage2-desktop/check-network.py /tmp/k64-netstat --bin-dir build/fasm2` 通过菜单打开 Netstat，用 PgUp、PgDn、鼠标和 Tab 检查回环与 VirtIO 的地址、掩码、MTU、IPv4 计数和六页循环。注入双向流量，检查收发速率上升及空闲归零，点击 Configure 打开 NETCFG 并返回。核对 ARP 已解析和等待项、短 TCP 段及错误校验和的丢弃计数。`--config` 还验证等待项到期、有效项保留及 TFTP 复用 Ping 的映射。回环探针另行核对 ICMP、UDP、TCP 与总包数的关系，确认本地访问不触发 ARP。
+- `python3 tests/stage2-desktop/check-udp-queue.py --bin-dir build/fasm2` 启动四次 QEMU。无网卡且禁用外部 IPv4、接入隔离网卡且 DHCP 等待应答时，`loopback-probe.asm` 将接口枚举、包数和字节数、 Ping、跨页 UDP、TCP 握手、双向收发和 EOF 的结果写入 `/LOOP.TXT`。接入 VirtIO 后，探针检查静态 ARP 写入、组播 MAC 拒绝、重复删除和主动通告。宿主核对通告帧并检查本机投递、两类广播、来源过滤、广播后恢复单播、双端点 10 包队列、回绕与溢出。最后倒序发送 65507 字节 UDP 负载，核对 PEEK、短缓冲区重读、超长拒绝、完整回传和分片 ICMP 回显。第四次使用私有内核运行 `network-input-model.inc`，检查 50 项 TCP 队列溢出、回绕、跨页数据、释放，以及 ARP 满表替换和过期。
 - `python3 tests/stage2-desktop/check-network.py /tmp/k64-tcp --bin-dir build/fasm2 --tcp` 将携带 FIN 的 HTTP 响应段拆成多个 IPv4 分片，倒序送达后核对 TCP 确认号及 FAT32 文件内容。
 - `python3 tests/stage2-desktop/check-lookup.py --bin-dir build/fasm2` 在私有网络上模拟 DNS 应答，检查 IPv4 简写、端口展开、异步 CNAME 解析、9 个并行查询逆序响应、域名不存在的返回值和交互模式。宿主用例 `network-lib-native` 使用 ASan 和 UBSan 检查取消、超时、分配失败和内存回收。
 - `python3 tests/stage2-desktop/check-rawrot.py --bin-dir build/fasm2` 验证左右旋转、水平和垂直翻转、多帧坐标、像素内容及异常输入保护。
@@ -449,7 +449,7 @@ MOV 的 A-law 和 μ-law 用例覆盖两种音频描述版本，检查套用音�
 python3 tests/stage2-desktop/check-mixer.py /tmp/k64-mixer --bin-dir build/fasm2
 ```
 
-可追加 `--device hda` 或 `--device ac97` 单测一种控制器。用例检查两根音量柱的 110 行颜色、键盘和鼠标操作、上限及联动状态。将左声道降六步后关闭窗口，播放 440 Hz 单声道音源。检查 QEMU 的双声道 WAV 峰值，HDA 左右比应为约 0.355，AC97 应为 1。两种模式的左声道都必须有衰减。
+可追加 `--device hda` 或 `--device ac97` 单测一种控制器。用例检查两根音量柱的 110 行颜色、键盘和鼠标操作、上限及联动状态。将左声道降六步后关闭窗口，播放 440 Hz 单声道音源。检查 QEMU 的双声道 WAV 峰值，HDA 左右比应为约 0.355，AC97 应为 1。两种模式的左声道都必须有衰减。`check-sis-ac97.py` 的链路夹具另行核对 AC’97 硬件主音量、耳机联动和寄存器访问失败。
 
 ## ListPlay
 
@@ -835,6 +835,12 @@ FTDI 夹具还核对异步 Bit Bang 模式请求、引脚读取、退出时先�
 ## WHOIS
 
 `python3 tests/stage2-desktop/check-whois.py --bin-dir build/fasm2` 从 Run 启动普通桌面镜像中的 WHOIS 客户端。QEMU 的本地网络对端提供 DNS 和 TCP 43 号端口应答，验证请求末尾的 CRLF、分段收到的转介字段、三段查询、带空格的 FAT32 输出文件名和原始响应字节。独立的无转介应答覆盖 Terminal 输出与退出状态。修改 C 源码后，运行 `python3 tools/gen-whois.py` 更新 fasm2 包含文件。
+
+## Ping
+
+`python3 tests/stage2-desktop/check-ping.py --bin-dir build/fasm2` 从 Run 启动命令行 Ping。对端解析域名，核对 TTL、1501 字节内容和分片。用例倒序返回分片，混入数据错误但校验和正确的响应和不匹配的 ICMP 引用，核对超时、不可达、TTL 耗尽、缓存命中后的耗时和统计。另用 65500 字节回环探测验证持续模式。Shell 前台用例中断等待中的请求，确认下一进程能继续探测。并发用例启动六个子进程，混合同目标探测、Tracert、重复及乱序响应、超时和进程提前退出，核对结果隔离与单次读取。
+
+修改 Ping 或 Tracert 的 C 源码后，分别运行 `python3 tools/gen-ping.py` 或 `python3 tools/gen-tracert.py`。修改共享头 `user/common/net-console.h` 后两个命令都要运行。提交时保留生成的 core.inc，构建镜像时由 fasm2 汇编。
 
 ## Tracert
 
@@ -2140,7 +2146,7 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 ftpc reversi
 python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 ```
 
-`animage` 从桌面打开图形编辑器，使用真实鼠标绘图，检查撤销、重做、选区及整幅画布的系统剪贴板传输。Clipboard Viewer 的缩略图与独立解码后缩放的 BMP 逐像素比对，并检查图像和十六进制切换。通过 FAT32 读取导出的 BMP 和 PNG，用 Pillow 比较像素，也从宿主生成的图像反向验证导入。原生 ABI 探针另外检查堆隔离、收缩清零、图像剪贴板跨页读写及末尾短读。
+`animage` 从桌面打开图形编辑器，逐像素核对七种原版 CUR 光标、热点和离开画布后的恢复，检查 1 倍和 2 倍缩放坐标。导入 GIF 首帧、TIFF、XBM 和 XCF 后核对像素、PNG 另存和损坏文件回退。用例使用真实鼠标绘图，检查撤销、重做、选区及整幅画布的系统剪贴板传输。Clipboard Viewer 的缩略图与独立解码后缩放的 BMP 逐像素比对，并检查图像和十六进制切换。通过 FAT32 读取导出的 BMP 和 PNG，用 Pillow 比较像素，也从宿主生成的图像反向验证导入。原生 ABI 探针另外检查堆隔离、收缩清零、图像剪贴板跨页读写及末尾短读。
 
 `fasm` 从桌面编译并运行示例，将 FAT32 上的结果与宿主编译结果逐字节比对，然后检查长文件名头文件、SIMD 指令和错误恢复。镜像构建器的目录导入、Unicode 名称、跨簇目录和短名冲突由 `python3 tests/stage2-fs/fat32_model.py` 验证。
 
@@ -2252,7 +2258,7 @@ KFM 桌面用例逐像素检查上级目录、文件夹和 TXT 图标，并测�
 
 ### 长路径接收端
 
-`python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kiv-png zsea animage cedit rtfread fb2read unz` 可一起检查这些应用。KIV 用不同图案检查前后切换，ANIMAGE 导出后逐像素比对，CEdit 检查保存是否写回原长文件名。RtfRead 用红、蓝两种标题区分原文档和新文档，FB2Read 核对长路径书籍的 CP1251 字形。zSea 运行原有浏览回归，和 KIV 共用目录读取代码。
+`python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kiv-png zsea animage cedit rtfread fb2read unz` 可一起检查这些应用。KIV 用不同图案检查前后切换，ANIMAGE 按颜色数量检查 BMP 位深、调色板顺序、行补齐和位打包，导出后逐像素比对，CEdit 检查保存是否写回原长文件名。RtfRead 用红、蓝两种标题区分原文档和新文档，FB2Read 核对长路径书籍的 CP1251 字形。zSea 运行原有浏览回归，和 KIV 共用目录读取代码。
 
 ### CncEditor
 
@@ -2622,7 +2628,7 @@ python3 tests/stage2-desktop/check-http-proxy.py "$FASMG"
 python3 tests/stage2-desktop/check-webview-text.py "$FASMG"
 ```
 
-BirdBench 检查计时边界、17 项测量、取消和报告。FM801 和 VIA 共享编解码器初始化代码，驱动变更后一起检查。ICONV 验证动态加载、跨块编码转换和出错时保留目标文件。WebView 的 QEMU 测试读取图片四角和背景像素，滚动后检查固定角标与绝对定位内容。宿主测试检查字形坐标、中文宽度和选择范围。
+BirdBench 检查计时边界、17 项测量、取消和报告。FM801 和 VIA 共享编解码器初始化代码，驱动变更后一起检查。覆盖耳机能力标志、浮空读取和静音寄存器。ICONV 验证动态加载、跨块编码转换和出错时保留目标文件。WebView 的 QEMU 测试读取图片四角和背景像素，滚动后检查固定角标与绝对定位内容。宿主测试检查字形坐标、中文宽度和选择范围。
 
 Guide、Man2HTML 和 BirdBench 复用 `check-webview.py` 中的 `tab_label` 判断标题。Guide 根据屏幕中的链接下划线点击本地文档，检查俄文页面往返、DocPack 和 FASM 手册末行。修改字体或标签布局时一起运行这三项。
 

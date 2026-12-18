@@ -15,5 +15,5 @@ if __name__ == '__main__':
     app = Path(__file__).resolve().parents[1] / 'user/tracert'
     with tempfile.TemporaryDirectory() as temp:
         source = Path(shutil.copy(app / 'tracert.c', temp))
-        code = fasm_source(compile_c(source, args.clang), 'tracert', 'trace_bss')
+        code = fasm_source(compile_c(source, args.clang, extra_flags=['-I', str(app.parent/'common')]), 'tracert', 'trace_bss')
     (app / 'core.inc').write_text(code)

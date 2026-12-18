@@ -302,6 +302,7 @@ if defined K64_RUNTIME
         call    desktop_classic_clock
         call    app_window_flush
         call    net_pump
+        call    tcp_input_drain
         call    net_frag_tick
         call    net_dhcp_tick
         call    net_ipv4ll_tick

@@ -21,7 +21,6 @@ virtual at 0
         udp_owner      dq ?
         udp_deadline   dq ?
         udp_retry      dq ?
-        udp_cache_end  dq ?
         udp_handle     dd ?     ; zero reserves the process-default endpoint
         udp_port       dw ?
         udp_tx_state   db ?
@@ -129,16 +128,12 @@ app_h_udp:
         mov     dword [r13 + udp_next_ip], 0
         mov     dword [r13 + udp_next_mac], -1
         mov     word [r13 + udp_next_mac + 4], -1
-        mov     qword [r13 + udp_cache_end], -1
         jmp     .same_hop
 .unicast:
         call    net_next_hop
         test    eax, eax
         jz      .unreachable
-        cmp     [r13 + udp_next_ip], eax
-        je      .same_hop
         mov     [r13 + udp_next_ip], eax
-        mov     qword [r13 + udp_cache_end], 0
 .same_hop:
         cmp     r14, NET_UDP_PAYLOAD
         jbe     .tx_ready
@@ -163,8 +158,8 @@ app_h_udp:
         mov     byte [r13 + udp_tx_error], 0
         mov     ecx, UDP_RESOLVE
         mov     edx, UDP_SEND
-        cmp     rax, [r13 + udp_cache_end]
-        cmovb   ecx, edx
+        cmp     dword [r13 + udp_next_ip], 0
+        cmove   ecx, edx
         mov     [r13 + udp_tx_state], cl
         mov     rax, r14
         jmp     .out
@@ -562,8 +557,6 @@ net_udp_receive:
 
 ; R12 received ARP frame whose target IPv4/MAC and sender MAC were validated.
 net_udp_arp_reply:
-        mov     r9, [irq_tick_count]
-        add     r9, 30 * EVENT_TICKS_PER_SECOND
         mov     edx, [r12 + 28]
         mov     rcx,[net_udp_sockets]
 .next:
@@ -577,7 +570,6 @@ net_udp_arp_reply:
         mov     dword [rcx + udp_next_mac], eax
         mov     ax, [r12 + 26]
         mov     word [rcx + udp_next_mac + 4], ax
-        mov     [rcx + udp_cache_end], r9
         mov     byte [rcx + udp_tx_state], UDP_SEND
 .advance:
         mov     rcx,[rcx+udp_next]
@@ -613,6 +605,12 @@ net_udp_tick:
         lea     rax, [r13 + EVENT_TICKS_PER_SECOND / 2]
         mov     [r12 + udp_retry], rax
         mov     eax, [r12 + udp_next_ip]
+        lea     rdi, [r12 + udp_next_mac]
+        call    net_arp_lookup
+        jnc     .request
+        mov     byte [r12 + udp_tx_state], UDP_SEND
+        jmp     .datagram
+.request:
         call    net_arp_request
         jmp     .out
 .expired:

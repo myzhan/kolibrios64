@@ -8,6 +8,7 @@ include '../../user/common/network.inc'
 virtual at 0x100600000
 payload rd (NET_UDP_MAX + 1) / 4
 records rb NET_IF_SIZE * NET_IF_CAPACITY
+diag rb NET_DIAG_SIZE
 end virtual
 
 macro system_op op
@@ -35,6 +36,44 @@ start:
         jne     fail
         cmp     byte [records],0x5a
         jne     fail
+        mov     esi,6302000ah
+        mov     r10d,NET_ARP_SET
+        xor     r8d,r8d
+        mov     rdx,060504030201h       ; multicast MAC must be rejected
+        system_op SYSTEM_NET_ARP
+        test    rax,rax
+        jns     fail
+        mov     rdx,060504030202h
+        system_op SYSTEM_NET_ARP
+        test    rax,rax
+        jnz     fail
+        mov     r10d,1
+        lea     rsi,[diag]
+        mov     edx,NET_DIAG_SIZE
+        system_op SYSTEM_NET_DIAGNOSTICS
+        test    rax,rax
+        jnz     fail
+        cmp     qword [diag+NET_DIAG_COUNT],1
+        jne     fail
+        cmp     dword [diag+NET_DIAG_TABLE+NET_ARP_IP],6302000ah
+        jne     fail
+        cmp     dword [diag+NET_DIAG_TABLE+NET_ARP_TTL],-1
+        jne     fail
+        mov     rax,01060504030202h
+        cmp     qword [diag+NET_DIAG_TABLE+NET_ARP_MAC],rax
+        jne     fail
+        mov     esi,6302000ah
+        mov     r10d,NET_ARP_REMOVE
+        system_op SYSTEM_NET_ARP
+        test    rax,rax
+        jnz     fail
+        system_op SYSTEM_NET_ARP
+        cmp     rax,-3
+        jne     fail
+        mov     r10d,NET_ARP_ANNOUNCE
+        system_op SYSTEM_NET_ARP
+        test    rax,rax
+        jnz     fail
         mov     r14d,20
         mov     r10d,0f02000ah          ; assigned unicast address
         mov     r12d,r10d

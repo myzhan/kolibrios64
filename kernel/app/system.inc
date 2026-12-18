@@ -71,6 +71,10 @@ app_h_system:
 .not_session:
         cmp     rax,SYSTEM_READ_KEY_TEXT
         je      app_h_read_key.text
+        cmp     rax, SYSTEM_NET_ARP
+        je      .network
+        cmp     rax, SYSTEM_NET_DIAGNOSTICS
+        je      .network
         cmp     rax, SYSTEM_NET_INTERFACES
         je      .network
         lea     rdx, [rax - SYSTEM_NET_DHCP_START]
@@ -89,6 +93,8 @@ app_h_system:
         je      .check_datagram
         cmp     rax, SYSTEM_NET_DGRAM_SEND
         je      .check_datagram
+        cmp     rax, SYSTEM_NET_ECHO
+        je      .check_peer
         cmp     rax, SYSTEM_NET_PING
         je      .check_peer
         cmp     rax, SYSTEM_NET_TRACE
@@ -420,6 +426,8 @@ app_h_system:
         je      .colors
         cmp     rax, SYSTEM_REFRESH_SCREEN
         je      .refresh_screen
+        cmp     rax, SYSTEM_NET_ECHO
+        je      .network
         cmp     rax, SYSTEM_NET_TRACE
         je      .network
         cmp     rax, SYSTEM_INPUT_ACTIVITY

@@ -15,6 +15,16 @@ app_h_network:
         mov     r12, rcx
         mov     rbp, [app_task_running]
         mov     rax, [r12 + CPU_FRAME_RDI]
+        cmp     eax, SYSTEM_NET_ARP
+        jne     .check_diagnostics
+        call    net_arp_control
+        jmp     .out
+.check_diagnostics:
+        cmp     eax, SYSTEM_NET_DIAGNOSTICS
+        jne     .check_interfaces
+        call    net_diagnostics
+        jmp     .out
+.check_interfaces:
         cmp     eax, SYSTEM_NET_INTERFACES
         je      .interfaces
         cmp     eax, SYSTEM_NET_INFO
@@ -28,7 +38,7 @@ app_h_network:
         cmp     byte [net_carrier_down],0
         jne     .not_ready
 .owner:
-        cmp     qword [net_ping_owner], 0
+        cmp     qword [rbp + task_probe_next], 0
         jne     .busy
         mov     rax, [r12 + CPU_FRAME_RSI]
         mov     edx, eax
@@ -39,6 +49,32 @@ app_h_network:
         cmp     al, 224
         jae     .invalid
         xor     edx, edx
+        mov     dword [rbp + task_ping_length], PING_BYTES
+        mov     dword [rbp + task_ping_timeout], PING_TICKS
+        mov     byte [rbp + task_ping_ttl], 0
+        cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_NET_ECHO
+        jne     .legacy
+        mov     rcx, [r12 + CPU_FRAME_RDX]
+        dec     rcx
+        cmp     rcx, 65499
+        ja      .invalid
+        add     ecx, ICMP_HEADER + 1
+        mov     [rbp + task_ping_length], ecx
+        mov     rcx, [r12 + CPU_FRAME_R10]
+        dec     rcx
+        mov     r8d, 0xfffffffe
+        cmp     rcx, r8
+        ja      .invalid
+        inc     ecx
+        mov     [rbp + task_ping_timeout], ecx
+        mov     rcx, [r12 + CPU_FRAME_R8]
+        dec     rcx
+        cmp     rcx, 254
+        ja      .invalid
+        inc     cl
+        mov     [rbp + task_ping_ttl], cl
+        jmp     .request
+.legacy:
         cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_NET_TRACE
         jne     .request
         mov     rdx, [r12 + CPU_FRAME_RDX]
@@ -46,68 +82,71 @@ app_h_network:
         cmp     rcx, 254
         ja      .invalid
 .request:
-        mov     [net_ping_owner], rbp
-        mov     [net_ping_target], eax
-        mov     [net_trace_ttl], dl
-        mov     [net_trace_peer], eax
-        mov     byte [net_trace_code], 0
-        mov     byte [net_trace_result], NET_PING_REPLY
+        call    net_probe_link
+        mov     [rbp + task_ping_target], eax
+        mov     [rbp + task_trace_ttl], dl
+        mov     [rbp + task_trace_peer], eax
+        mov     byte [rbp + task_trace_code], 0
+        mov     byte [rbp + task_trace_result], NET_PING_REPLY
         xor     edx, edx
-        mov     [net_ping_elapsed], rdx
+        mov     [rbp + task_ping_elapsed], rdx
         call    net_local_route
         jc      .instant
         call    net_next_hop
         test    eax, eax
         jz      .no_route
-        mov     [net_ping_next_hop], eax
-        inc     word [net_ping_sequence]
+        mov     [rbp + task_ping_next_hop], eax
         mov     rax, [irq_tick_count]
-        mov     [net_ping_next_try], rax
-        add     rax, PING_TICKS
-        mov     [net_ping_deadline], rax
-        mov     byte [net_ping_phase], PING_RESOLVE
+        mov     [rbp + task_ping_next_try], rax
+        mov     ecx, [rbp + task_ping_timeout]
+        add     rax, rcx
+        mov     [rbp + task_ping_deadline], rax
+        mov     byte [rbp + task_ping_phase], PING_RESOLVE
         jmp     .ok
 .instant:
-        cmp     byte [net_trace_ttl], 0
+        cmp     byte [rbp + task_trace_ttl], 0
         jne     .local_trace
-        inc     word [net_ping_sequence]
         mov     rax, [irq_tick_count]
-        mov     [net_ping_sent], rax
-        mov     [net_ping_deadline], rax
-        mov     byte [net_ping_phase], PING_AWAIT
+        mov     [rbp + task_ping_sent], rax
+        mov     [rbp + task_ping_deadline], rax
+        mov     byte [rbp + task_ping_phase], PING_AWAIT
         lea     rdi, [net_loop_frame]
-        mov     r8d, [net_ping_target]
+        mov     r8d, [rbp + task_ping_target]
         call    net_build_echo
-        mov     ecx, IP_HEADER + PING_BYTES
+        mov     ecx, [rbp + task_ping_length]
+        add     ecx, IP_HEADER
         call    net_receive.loopback
         jmp     .ok
 .local_trace:
-        mov     byte [net_ping_phase], PING_DONE
+        mov     byte [rbp + task_ping_phase], PING_DONE
         jmp     .ok
 .result:
         xor     eax, eax
-        cmp     rbp, [net_ping_owner]
-        jne     .out
+        cmp     qword [rbp + task_probe_next], 0
+        je      .out
         mov     eax, NET_PING_PENDING
-        cmp     byte [net_ping_phase], PING_DONE
+        cmp     byte [rbp + task_ping_phase], PING_DONE
         jb      .out
         mov     eax, NET_PING_REPLY
-        cmp     byte [net_ping_phase], PING_DONE
+        cmp     byte [rbp + task_ping_phase], PING_DONE
         je      .received
         mov     eax, NET_PING_TIMEOUT
         xor     edx, edx
         jmp     .trace_fields
 .received:
-        movzx   eax, byte [net_trace_result]
-        mov     edx, [net_trace_peer]
+        movzx   eax, byte [rbp + task_trace_result]
+        mov     edx, [rbp + task_trace_peer]
 .trace_fields:
-        cmp     byte [net_trace_ttl], 0
+        cmp     byte [rbp + task_ping_ttl], 0
+        jne     .peer
+        cmp     byte [rbp + task_trace_ttl], 0
         je      .elapsed
+.peer:
         mov     [r12 + CPU_FRAME_R8], rdx
-        movzx   edx, byte [net_trace_code]
+        movzx   edx, byte [rbp + task_trace_code]
         mov     [r12 + CPU_FRAME_R9], rdx
 .elapsed:
-        mov     rdx, [net_ping_elapsed]
+        mov     rdx, [rbp + task_ping_elapsed]
         mov     [r12 + CPU_FRAME_RDX], rdx
         call    net_ping_release
         jmp     .out
@@ -147,25 +186,33 @@ app_h_network:
         app_leave
         ret
 
-; RBP current or exiting app. No registers are changed.
-net_ping_release:
-        cmp     rbp, [net_ping_owner]
-        jne     .out
-        mov     qword [net_ping_owner], 0
-        mov     byte [net_ping_phase], 0
-.out:
+include 'probe-list.inc'
+
+; Service each process once. Only one frame can use the driver TX slot,
+; but timeouts and loopback results remain independent of driver state.
+net_ping_tick:
+        cmp     qword [net_probe_head], 0
+        je      .idle
+        app_enter
+        mov     rbp, [net_probe_head]
+        mov     r14, rbp
+.next:
+        call    net_probe_tick
+        mov     rbp, [rbp + task_probe_next]
+        cmp     rbp, r14
+        jne     .next
+        app_leave
+.idle:
         ret
 
-net_ping_tick:
-        movzx   eax, byte [net_ping_phase]
-        test    eax, eax
-        jz      .skip
+net_probe_tick:
+        movzx   eax, byte [rbp + task_ping_phase]
         cmp     eax, PING_DONE
         jae     .skip
         app_enter
         mov     r12d, eax
         mov     r13, [irq_tick_count]
-        cmp     r13, [net_ping_deadline]
+        cmp     r13, [rbp + task_ping_deadline]
         jae     .expired
         cmp     byte [net_ready], 0
         je      .expired
@@ -180,45 +227,64 @@ net_ping_tick:
         je      .echo
         jmp     .out
 .expired:
-        mov     byte [net_ping_phase], PING_EXPIRED
+        mov     byte [rbp + task_ping_phase], PING_EXPIRED
         jmp     .out
 .arp:
-        cmp     r13, [net_ping_next_try]
+        cmp     r13, [rbp + task_ping_next_try]
         jb      .out
-        add     r13, EVENT_TICKS_PER_SECOND / 2
-        mov     [net_ping_next_try], r13
-        mov     eax, [net_ping_next_hop]
+        ; A cache hit sends immediately. Keep R13 at the actual send time.
+        lea     rax, [r13 + EVENT_TICKS_PER_SECOND / 2]
+        mov     [rbp + task_ping_next_try], rax
+        mov     eax, [rbp + task_ping_next_hop]
+        lea     rdi, [rbp + task_ping_mac]
+        call    net_arp_lookup
+        jnc     .request
+        mov     byte [rbp + task_ping_phase], PING_SEND
+        jmp     .echo
+.request:
         call    net_arp_request
-        jmp     .out
+        jmp     .rotate
 .echo:
         lea     rdi, [net_tx_frame]
-        mov     eax, [net_ping_mac]
+        cmp     dword [rbp + task_ping_length], IP_FRAG_CHUNK
+        jbe     .destination
+        cmp     dword [net_frag_left], 0
+        jne     .out
+        lea     rdi, [net_frag_tx]
+.destination:
+        mov     eax, dword [rbp + task_ping_mac]
         mov     [rdi], eax
-        mov     ax, [net_ping_mac + 4]
+        mov     ax, word [rbp + task_ping_mac + 4]
         mov     [rdi + 4], ax
-        mov     r8d, [net_ping_target]
-        cmp     byte [net_trace_ttl], 0
+        mov     r8d, [rbp + task_ping_target]
+        cmp     byte [rbp + task_trace_ttl], 0
         jne     .trace
         mov     edx, [net_ipv4]
         call    net_build_echo
-        mov     ecx, ETH_HEADER + IP_HEADER + PING_BYTES
-        jmp     .send
+        mov     r15d, [rbp + task_ping_length]
+        lea     ecx, [r15 + ETH_HEADER + IP_HEADER]
+        cmp     r15d, IP_FRAG_CHUNK
+        jbe     .send
+        mov     [rbp + task_ping_sent], r13
+        mov     byte [rbp + task_ping_phase], PING_AWAIT
+        call    net_frag_start
+        jmp     .rotate
 .trace:
         mov     r9d, IP_UDP
         mov     ecx, IP_HEADER + TRACE_BYTES
         call    net_ipv4_out
         mov     rbx, rdi
         lea     rsi, [rbx - IP_HEADER]
-        mov     al, [net_trace_ttl]
+        mov     al, [rbp + task_trace_ttl]
         mov     [rsi + 8], al
-        mov     ax, [net_ping_sequence]
+        mov     ax, [rbp + task_ping_sequence]
         xchg    al, ah
         mov     [rsi + 4], ax          ; unique IP ID, also quoted by ICMP
         mov     word [rsi + 10], 0
         mov     ecx, IP_HEADER
         call    net_checksum
         mov     [rbx - IP_HEADER + 10], ax
-        mov     ax, [net_ping_sequence]
+        mov     ax, [rbp + task_ping_sequence]
         and     ax, 0x3fff
         or      ax, 0x8000
         xchg    al, ah
@@ -237,42 +303,53 @@ net_ping_tick:
 .checksum:
         mov     [rbx + 6], ax
         mov     rax, [rbx]
-        mov     [net_trace_header], rax
+        mov     [rbp + task_trace_header], rax
         mov     ecx, ETH_HEADER + IP_HEADER + TRACE_BYTES
 .send:
-        mov     [net_ping_sent], r13
-        mov     byte [net_ping_phase], PING_AWAIT
+        mov     [rbp + task_ping_sent], r13
+        mov     byte [rbp + task_ping_phase], PING_AWAIT
         call    net_send
+.rotate:
+        mov     rax, [rbp + task_probe_next]
+        mov     [net_probe_head], rax
 .out:
         app_leave
 .skip:
         ret
 
 ; R14 = validated outer IPv4 header, R15D = total IPv4 length. The quote
-; must describe the outstanding UDP probe, including the entire UDP header.
+; must identify the first fragment and quote its first eight payload bytes.
 net_trace_receive:
-        cmp     byte [net_trace_ttl], 0
-        je      .out
-        cmp     byte [net_ping_phase], PING_AWAIT
-        jne     .out
         cmp     r15d, IP_HEADER + ICMP_HEADER + IP_HEADER + UDP_HEADER
         jb      .out
         lea     rsi, [r14 + IP_HEADER + ICMP_HEADER]
+        mov     ax, [rsi + 4]
+        xchg    al, ah
+        call    net_probe_find
+        test    rbp, rbp
+        jz      .out
+        mov     dl, IP_ICMP
+        cmp     byte [rbp + task_ping_ttl], 0
+        jne     .active
+        mov     dl, IP_UDP
+        cmp     byte [rbp + task_trace_ttl], 0
+        je      .out
+.active:
+        cmp     byte [rbp + task_ping_phase], PING_AWAIT
+        jne     .out
         cmp     byte [rsi], 0x45
         jne     .out
-        cmp     byte [rsi + 9], IP_UDP
+        test    word [rsi + 6], 0xff1f
+        jnz     .out
+        cmp     byte [rsi + 9], dl
         jne     .out
         mov     eax, [net_ipv4]
         cmp     [rsi + 12], eax
         jne     .out
-        mov     eax, [net_ping_target]
+        mov     eax, [rbp + task_ping_target]
         cmp     [rsi + 16], eax
         jne     .out
-        mov     ax, [net_ping_sequence]
-        xchg    al, ah
-        cmp     [rsi + 4], ax
-        jne     .out
-        mov     rax, [net_trace_header]
+        mov     rax, [rbp + task_trace_header]
         cmp     [rsi + IP_HEADER], rax
         jne     .out
         mov     eax, [r14 + 12]
@@ -288,38 +365,72 @@ net_trace_receive:
         jmp     .complete
 .unreachable:
         mov     edx, NET_TRACE_UNREACHABLE
+        cmp     byte [rbp + task_ping_ttl], 0
+        jne     .complete
         cmp     byte [r14 + IP_HEADER + 1], 3
         jne     .complete
-        cmp     eax, [net_ping_target]
+        cmp     eax, [rbp + task_ping_target]
         jne     .complete
         mov     edx, NET_PING_REPLY
 .complete:
-        mov     [net_trace_peer], eax
-        mov     [net_trace_result], dl
+        mov     [rbp + task_trace_peer], eax
+        mov     [rbp + task_trace_result], dl
         mov     al, [r14 + IP_HEADER + 1]
-        mov     [net_trace_code], al
+        mov     [rbp + task_trace_code], al
         mov     rax, [irq_tick_count]
-        sub     rax, [net_ping_sent]
-        mov     [net_ping_elapsed], rax
-        mov     byte [net_ping_phase], PING_DONE
+        sub     rax, [rbp + task_ping_sent]
+        mov     [rbp + task_ping_elapsed], rax
+        mov     byte [rbp + task_ping_phase], PING_DONE
 .out:
         ret
 
 ; RDI frame, EDX source, R8D destination. Shared by wire and local ping.
 net_build_echo:
         mov     r9d, IP_ICMP
-        mov     ecx, IP_HEADER + PING_BYTES
+        mov     ecx, [rbp + task_ping_length]
+        add     ecx, IP_HEADER
         call    net_ipv4_out_from
         mov     rbx, rdi
         mov     dword [rbx], 8
         mov     word [rbx + 4], PING_IDENT_WIRE
-        mov     ax, [net_ping_sequence]
+        mov     ax, [rbp + task_ping_sequence]
         xchg    al, ah
         mov     [rbx + 6], ax
+        mov     dl, [rbp + task_ping_ttl]
+        test    dl, dl
+        jz      .legacy
+        lea     rsi, [rbx - IP_HEADER]
+        mov     [rsi + 4], ax
+        mov     word [rsi + 6], 0
+        mov     [rsi + 8], dl
+        mov     word [rsi + 10], 0
+        mov     ecx, IP_HEADER
+        call    net_checksum
+        mov     [rbx - IP_HEADER + 10], ax
+        lea     rdi, [rbx + ICMP_HEADER]
+        lea     rdx, [ping_pattern]
+        mov     ecx, [rbp + task_ping_length]
+        sub     ecx, ICMP_HEADER
+        xor     eax, eax
+.fill:
+        mov     sil, [rdx + rax]
+        mov     [rdi], sil
+        inc     rdi
+        inc     eax
+        and     eax, 31
+        dec     ecx
+        jnz     .fill
+        jmp     .checksum
+.legacy:
         mov     rax, PING_PAYLOAD
         mov     [rbx + ICMP_HEADER], rax
+.checksum:
         mov     rsi, rbx
-        mov     ecx, PING_BYTES
+        mov     ecx, [rbp + task_ping_length]
         call    net_checksum
         mov     [rbx + 2], ax
+        mov     rax, [rbx]
+        mov     [rbp + task_trace_header], rax
         ret
+
+ping_pattern db 'abcdefghijklmnopqrstuvwxyz012345'

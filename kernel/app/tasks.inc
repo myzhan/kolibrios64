@@ -231,6 +231,28 @@ virtual at 0
         align 8
         task_pages       rq APP_LOAD_PAGES
         align 16
+        ; One outstanding ICMP echo or UDP trace per process. These
+        ; links are live only until result collection or process exit.
+        task_probe_next dq ?
+        task_probe_prev dq ?
+        task_ping_deadline dq ?
+        task_ping_next_try dq ?
+        task_ping_sent dq ?
+        task_ping_elapsed dq ?
+        task_trace_header dq ?
+        task_ping_target dd ?
+        task_ping_next_hop dd ?
+        task_ping_length dd ?
+        task_ping_timeout dd ?
+        task_trace_peer dd ?
+        task_ping_sequence dw ?
+        task_ping_mac rb 6
+        task_ping_phase db ?
+        task_ping_ttl db ?
+        task_trace_ttl db ?
+        task_trace_result db ?
+        task_trace_code db ?
+        align 16
         task_futex_queue rq 2           ; circular private wait list
         task_futex_objects rb PROCESS_FUTEX_OBJECT_LIMIT * 32
         task_threads     rb THREAD_SIZE * APP_THREAD_LIMIT

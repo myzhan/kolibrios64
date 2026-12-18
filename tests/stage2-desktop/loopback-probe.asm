@@ -10,6 +10,8 @@ stage   db ?
 buf     rb 5000
 record  rb NET_IF_SIZE * EXPECTED_INTERFACES
 guard   db ?
+diag    rb NET_DIAG_SIZE
+endmark db ?
 end virtual
 macro op number
         mov     edi,number
@@ -32,6 +34,15 @@ retry:
         op      number
         cmp     rax,NET_TCP_AGAIN
         je      retry
+end macro
+macro invalid_echo bytes, ttl, timeout
+        mov     esi,0x0200007f
+        mov     rdx,bytes
+        mov     r8,ttl
+        mov     r10,timeout
+        op      SYSTEM_NET_ECHO
+        cmp     rax,-1
+        jne     report
 end macro
 snapshot:
         lea     rsi,[record]
@@ -90,6 +101,39 @@ end if
         jne     report
         cmp     dword [record+NET_IF_MTU],65535
         jne     report
+        mov     byte [stage],'D'
+        xor     r10d,r10d
+        lea     rsi,[diag]
+        mov     byte [diag],0xab
+        mov     byte [endmark],0x5a
+        mov     edx,NET_DIAG_SIZE-1
+        op      SYSTEM_NET_DIAGNOSTICS
+        test    rax,rax
+        jns     report
+        cmp     byte [diag],0xab
+        jne     report
+        mov     edx,NET_DIAG_SIZE
+        mov     r10d,EXPECTED_INTERFACES
+        op      SYSTEM_NET_DIAGNOSTICS
+        test    rax,rax
+        jns     report
+        xor     r10d,r10d
+        op      SYSTEM_NET_DIAGNOSTICS
+        test    rax,rax
+        jnz     report
+        cmp     byte [endmark],0x5a
+        jne     report
+        lea     rdi,[diag]
+        mov     ecx,NET_DIAG_SIZE/8
+        repe scasq
+        jne     report
+        mov     byte [stage],'E'
+        invalid_echo 0,128,300
+        invalid_echo 65501,128,300
+        invalid_echo 1,0,300
+        invalid_echo 1,256,300
+        invalid_echo 1,1,0
+        invalid_echo 1,1,0x100000000
         mov     byte [stage],'P'
         mov     esi,0x0200007f
         op      SYSTEM_NET_PING
@@ -206,6 +250,21 @@ end if
         cmp     qword [record+NET_IF_TCP],rax
         jne     report
         cmp     qword [record+NET_IF_TCP+8],rax
+        jne     report
+        mov     byte [stage],'M'
+        mov     esi,0x0200007f
+        mov     edx,1
+        mov     r8d,255
+        mov     r10d,1
+        op      SYSTEM_NET_ECHO
+        test    rax,rax
+        jnz     report
+        op      SYSTEM_NET_RESULT
+        cmp     eax,NET_PING_REPLY
+        jne     report
+        cmp     r8d,0x0200007f
+        jne     report
+        cmp     r9d,64
         jne     report
         mov     byte [stage],'+'
 report:

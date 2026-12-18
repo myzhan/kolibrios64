@@ -10,21 +10,8 @@ net_config_candidate: dd 4 dup 0
 net_info:          db NET_INFO_SIZE dup 0
 net_conflicts:     dw 0
         align 8
-net_ping_owner:    dq 0
-net_ping_deadline: dq 0
-net_ping_next_try: dq 0
-net_ping_sent:     dq 0
-net_ping_elapsed:  dq 0
-net_ping_target:   dd 0
-net_ping_next_hop: dd 0
-net_ping_sequence: dw 0
-net_ping_mac:      db 6 dup 0
-net_ping_phase:    db 0
-net_trace_ttl:     db 0
-net_trace_result:  db 0
-net_trace_code:    db 0
-net_trace_peer:    dd 0
-net_trace_header:  dq 0
+net_probe_head: dq 0
+net_probe_serial: dw 0
         align 8
 net_udp_sockets:   dq 0
 net_udp_cursor:    dq 0
@@ -93,4 +80,12 @@ net_rx_bytes:     dq 0
 net_tx_bytes:     dq 0
 net_loop_stats: dq (NET_IF_SIZE - NET_IF_IP) / 8 dup 0
 net_nic_stats:  dq (NET_IF_SIZE - NET_IF_IP) / 8 dup 0
+net_tcp_missed: dq 0
+net_tcp_dropped: dq 0
+net_tcp_queued: dq 0
+net_tcp_head: dd 0
+net_tcp_tail: dd 0
+net_tcp_input: db TCP_INPUT_LIMIT * TCP_INPUT_SIZE dup 0
+net_arp_entries: db NET_ARP_LIMIT * ARP_SLOT_SIZE dup 0
+net_diag_buf: db NET_DIAG_SIZE dup 0
 net_interfaces_buf: db NET_IF_SIZE * NET_IF_CAPACITY dup 0

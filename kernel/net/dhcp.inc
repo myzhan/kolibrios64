@@ -574,12 +574,7 @@ net_dhcp_restart:
         mov     dword [net_dhcp_lease], 0
         call    net_config_clear
         call    tcp_time_wait_clear
-        cmp     qword [net_ping_owner], 0
-        je      .udp
-        cmp     byte [net_ping_phase], PING_DONE
-        jae     .udp
-        mov     byte [net_ping_phase], PING_EXPIRED
-.udp:
+        call    net_probe_expire_all
         call    net_udp_release_all
         mov     r14,[net_tcp_sockets]
 .stream:

@@ -92,19 +92,16 @@ net_receive:
         mov     ax, [r12 + 26]
         cmp     [r12 + 10], ax
         jne     .out
+        test    byte [r12 + 22], 1
+        jnz     .out
+        movzx   eax, word [r12 + 26]
+        or      eax, [r12 + 22]
+        jz      .out
+        call    net_arp_learn
         call    net_dhcp_arp_reply
         call    net_udp_arp_reply
         call    net_tcp_arp_reply
-        cmp     byte [net_ping_phase], PING_RESOLVE
-        jne     .out
-        mov     eax, [net_ping_next_hop]
-        cmp     [r12 + 28], eax
-        jne     .out
-        mov     ax, [r12 + 26]
-        mov     [net_ping_mac + 4], ax
-        mov     eax, [r12 + 22]
-        mov     [net_ping_mac], eax
-        mov     byte [net_ping_phase], PING_SEND
+        call    net_probe_arp_reply
         jmp     .out
 ; ECX IPv4 bytes in the private loopback frame. Only internal callers
 ; can enter here. The Ethernet path cannot select it by packet contents.
@@ -277,33 +274,60 @@ net_receive:
         call    net_send
         jmp     .out
 .echo_reply:
-        cmp     byte [net_trace_ttl], 0
-        jne     .out
-        cmp     byte [net_ping_phase], PING_AWAIT
-        jne     .out
-        cmp     r15d, IP_HEADER + PING_BYTES
-        jne     .out
-        mov     eax, [net_ping_target]
-        cmp     [r14 + 12], eax
-        jne     .out
         lea     rsi, [r14 + IP_HEADER]
         cmp     word [rsi + 4], PING_IDENT_WIRE
         jne     .out
-        mov     ax, [net_ping_sequence]
+        mov     ax, [rsi + 6]
         xchg    al, ah
-        cmp     [rsi + 6], ax
+        call    net_probe_find
+        test    rbp, rbp
+        jz      .out
+        cmp     byte [rbp + task_trace_ttl], 0
         jne     .out
+        cmp     byte [rbp + task_ping_phase], PING_AWAIT
+        jne     .out
+        lea     ecx, [r15 - IP_HEADER]
+        cmp     ecx, [rbp + task_ping_length]
+        jne     .out
+        mov     eax, [rbp + task_ping_target]
+        cmp     [r14 + 12], eax
+        jne     .out
+        cmp     byte [rbp + task_ping_ttl], 0
+        jne     .verify_data
         mov     rax, PING_PAYLOAD
         cmp     [rsi + ICMP_HEADER], rax
         jne     .out
+        jmp     .reply_ok
+.verify_data:
+        add     rsi, ICMP_HEADER
+        sub     ecx, ICMP_HEADER
+        lea     rdx, [ping_pattern]
+        xor     eax, eax
+.verify_byte:
+        mov     bl, [rdx + rax]
+        cmp     [rsi], bl
+        jne     .out
+        inc     rsi
+        inc     eax
+        and     eax, 31
+        dec     ecx
+        jnz     .verify_byte
+        mov     al, [r14 + 8]
+        mov     [rbp + task_trace_code], al
+.reply_ok:
         mov     rax, [irq_tick_count]
-        sub     rax, [net_ping_sent]
-        mov     [net_ping_elapsed], rax
-        mov     byte [net_ping_phase], PING_DONE
+        sub     rax, [rbp + task_ping_sent]
+        mov     [rbp + task_ping_elapsed], rax
+        mov     byte [rbp + task_ping_phase], PING_DONE
 .out:
         app_leave
         ret
 .tcp:
+        cmp     r12, net_loop_frame
+        je      .tcp_local
+        call    tcp_input_enqueue
+        jmp     .out
+.tcp_local:
         mov     rsi, r14
         mov     ecx, r15d
         call    net_tcp_receive

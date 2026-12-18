@@ -10,13 +10,22 @@ include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/network.inc'
+include '../common/console.inc'
+include '../common/process.inc'
+
+SAMPLE_PERIOD = EVENT_TICKS_PER_SECOND / 2
 
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
 interfaces  rb NET_IF_SIZE * NET_IF_CAPACITY
 previous    rb NET_IF_SIZE * NET_IF_CAPACITY
+samples     rb NET_IF_SIZE * NET_IF_CAPACITY
+rates       rq NET_IF_CAPACITY * 2
+sample_time rq 1
 count       rd 1
 selection   rd 1
+diagnostics rb NET_DIAG_SIZE
+arp_first   rd 1
 details     rb 1
 mac_text    rb 18
 ipv4_text   rb 16
@@ -39,6 +48,9 @@ start:
         jle     .wait
         cmp     eax, NET_IF_CAPACITY
         ja      .wait
+        mov     ebx, eax
+        call    update_rates
+        mov     eax, ebx
         cmp     eax, [count]
         je      .compare
         mov     [count], eax
@@ -47,6 +59,10 @@ start:
         mov     dword [selection], 0
         jmp     .update
 .compare:
+        cmp     byte [details], 2
+        je      .update
+        cmp     byte [details], 5
+        je      .update
         cmp     byte [first], 0
         jne     .update
         lea     rsi, [interfaces]
@@ -60,10 +76,28 @@ start:
         imul    ecx, [count], NET_IF_SIZE / 8
         rep movsq
         mov     byte [first], 0
+        cmp     byte [details], 2
+        je      .diagnose
+        cmp     byte [details], 5
+        jne     .paint
+.diagnose:
+        mov     r10d, [selection]
+        mov     edx, NET_DIAG_SIZE
+        lea     rsi, [diagnostics]
+        mov     edi, SYSTEM_NET_DIAGNOSTICS
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax
+        jnz     .wait
+        mov     eax, [arp_first]
+        cmp     eax, dword [diagnostics + NET_DIAG_COUNT]
+        jb      .paint
+        mov     dword [arp_first], 0
+.paint:
         call    paint_status
 .wait:
         mov     edi, EVENT_MASK or EVENT_REDRAW
-        mov     esi, EVENT_TICKS_PER_SECOND
+        mov     esi, SAMPLE_PERIOD
         mov     eax, SYS_WAIT_EVENT
         syscall
         test    eax, EVENT_KEY
@@ -80,6 +114,26 @@ start:
         test    edx, POLL_PRESS
         jz      .wait
         movzx   ecx, ax
+        cmp     ecx, 386
+        jae     .right
+        cmp     byte [details], 1
+        jne     .wait
+        cmp     dword [selection], 0
+        je      .wait
+        sub     ecx, 24
+        cmp     ecx, 132
+        jae     .wait
+        shr     eax, 16
+        sub     eax, 253
+        cmp     eax, 26
+        jae     .wait
+        lea     rsi, [netcfg_path]
+        xor     edx, edx
+        mov     edi, PROCESS_SPAWN_CHECKED
+        mov     eax, SYS_PROCESS
+        syscall
+        jmp     .read
+.right:
         sub     ecx, 386
         cmp     ecx, 238
         jae     .wait
@@ -121,6 +175,24 @@ start:
         je      .exit
         cmp     edx, 15
         je      .tab
+        cmp     byte [details], 2
+        jne     .device
+        cmp     edx, 0x148
+        je      .up
+        cmp     edx, 0x150
+        jne     .device
+        mov     eax, [arp_first]
+        add     eax, 2
+        cmp     eax, dword [diagnostics + NET_DIAG_COUNT]
+        jae     .wait
+        inc     dword [arp_first]
+        jmp     .repaint
+.up:
+        cmp     dword [arp_first], 0
+        je      .wait
+        dec     dword [arp_first]
+        jmp     .repaint
+.device:
         cmp     edx, 0x149
         je      .previous
         cmp     edx, 0x151
@@ -149,6 +221,68 @@ start:
         mov     eax, SYS_EXIT
         syscall
         ud2
+
+; EBX current interface count. Retain a separate baseline for each
+; interface, even when another tab is visible. A redraw is not a sample.
+update_rates:
+        xor     edi, edi
+        xor     esi, esi
+        mov     eax, SYS_WAIT_EVENT
+        syscall
+        mov     r10, rdx
+        sub     rdx, [sample_time]
+        cmp     ebx, [count]
+        jne     .reset
+        cmp     rdx, SAMPLE_PERIOD
+        jb      .done
+        imul    r9, rdx, 1000 / EVENT_TICKS_PER_SECOND
+        lea     rsi, [interfaces]
+        lea     rdi, [samples]
+        lea     r8, [rates]
+        mov     ecx, ebx
+.interface:
+        mov     eax, [rsi + NET_INFO_DRIVER]
+        cmp     eax, [rdi + NET_INFO_DRIVER]
+        jne     .reset
+        mov     rax, [rsi + NET_INFO_MAC]
+        xor     rax, [rdi + NET_INFO_MAC]
+        shl     rax, 16                 ; exclude ARP conflict count
+        jnz     .reset
+        xor     r11d, r11d
+.direction:
+        mov     rax, [rsi + NET_IF_RX_BYTES + r11]
+        sub     rax, [rdi + NET_IF_RX_BYTES + r11]
+        jc      .reset
+        xor     edx, edx
+        div     r9
+        cmp     rax, [r8 + r11]
+        je      .same
+        mov     [r8 + r11], rax
+        mov     byte [first], 1
+.same:
+        add     r11d, 8
+        cmp     r11d, 16
+        jb      .direction
+        add     rsi, NET_IF_SIZE
+        add     rdi, NET_IF_SIZE
+        add     r8, 16
+        dec     ecx
+        jnz     .interface
+        jmp     .save
+.reset:
+        lea     rdi, [rates]
+        xor     eax, eax
+        mov     ecx, NET_IF_CAPACITY * 2
+        rep stosq
+        mov     byte [first], 1
+.save:
+        mov     [sample_time], r10
+        lea     rsi, [interfaces]
+        lea     rdi, [samples]
+        imul    ecx, ebx, NET_IF_SIZE / 8
+        rep movsq
+.done:
+        ret
 
 macro status_number field, y, title
         mov     rax, [r12 + field]
@@ -221,6 +355,8 @@ paint_status:
         jz      .address
         canvas_text 205, 47, COLOR_MUTED, no_link
 .address:
+        cmp     byte [details], 2
+        je      .arp
         canvas_text 24, 284, COLOR_MUTED, hint
         test    byte [r12 + NET_INFO_FLAGS], NET_FLAG_LOOPBACK
         jnz     .local
@@ -246,12 +382,77 @@ paint_status:
         add     r12, rax
         status_number NET_IF_IP, 148, rx_label
         status_number NET_IF_IP+8, 176, tx_label
+        cmp     byte [details], 5
+        jne     present_canvas
+        lea     r12, [diagnostics]
+        status_number NET_DIAG_MISSED, 204, missed_label
+        status_number NET_DIAG_DROPPED, 232, dropped_label
+        status_number NET_DIAG_QUEUED, 260, queued_label
+        jmp     present_canvas
+.arp:
+        status_number NET_IF_ARP, 148, rx_label
+        status_number NET_IF_ARP+8, 176, tx_label
+        movzx   eax, word [r12 + NET_INFO_CONFLICTS]
+        lea     rdi, [number]
+        call    format_decimal
+        canvas_text 24, 112, COLOR_MUTED, conflicts_label
+        canvas_text 205, 112, COLOR_TEXT, number
+        lea     r12, [diagnostics]
+        status_number NET_DIAG_COUNT, 84, entries_label
+        canvas_text 24, 284, COLOR_MUTED, arp_hint
+        canvas_text 24, 216, COLOR_MUTED, arp_header
+        mov     r13d, [arp_first]
+        mov     r14d, 238
+.row:
+        cmp     r13d, dword [diagnostics + NET_DIAG_COUNT]
+        jae     present_canvas
+        imul    eax, r13d, NET_ARP_SIZE
+        lea     r12, [diagnostics + NET_DIAG_TABLE]
+        add     r12, rax
+        lea     rsi, [r12 + NET_ARP_IP]
+        lea     rdi, [ipv4_text]
+        call    format_ipv4_text
+        canvas_text 24, r14d, COLOR_TEXT, ipv4_text
+        cmp     word [r12 + NET_ARP_STATE], 1
+        jne     .pending
+        lea     rsi, [r12 + NET_ARP_MAC]
+        call    format_mac_bytes
+        canvas_text 168, r14d, COLOR_TEXT, mac_text
+        canvas_text 344, r14d, COLOR_TEXT, resolved
+        jmp     .ttl
+.pending:
+        canvas_text 344, r14d, COLOR_TEXT, pending
+.ttl:
+        mov     eax, [r12 + NET_ARP_TTL]
+        cmp     eax, -1
+        jne     .dynamic
+        canvas_text 456, r14d, COLOR_TEXT, static_label
+        jmp     .advance
+.dynamic:
+        lea     rdi, [number]
+        call    format_decimal
+        canvas_text 456, r14d, COLOR_TEXT, number
+.advance:
+        inc     r13d
+        add     r14d, 22
+        cmp     r14d, 282
+        jb      .row
         jmp     present_canvas
 .traffic:
         status_number NET_INFO_RX, 148, rx_label
         status_number NET_INFO_TX, 176, tx_label
         status_number NET_IF_RX_BYTES, 204, rx_bytes
         status_number NET_IF_TX_BYTES, 232, tx_bytes
+        mov     eax, [selection]
+        shl     eax, 4
+        lea     r12, [rates]
+        add     r12, rax
+        status_number 0, 258, download
+        mov     rax, [r12 + 8]
+        lea     rdi, [number]
+        call    format_decimal
+        canvas_text 386, 258, COLOR_MUTED, upload
+        canvas_text 508, 258, COLOR_TEXT, number
         jmp     present_canvas
 .config:
         mov     rax, [r12 + NET_IF_IP]
@@ -272,10 +473,15 @@ paint_status:
         call    format_decimal
         canvas_text 24, 232, COLOR_MUTED, mtu_label
         canvas_text 205, 232, COLOR_TEXT, number
+        test    byte [r12 + NET_INFO_FLAGS], NET_FLAG_LOOPBACK
+        jnz     present_canvas
+        canvas_box 24, 253, 132, 26, COLOR_PANEL
+        canvas_text 34, 258, COLOR_TEXT, configure
         jmp     present_canvas
 
 format_mac:
         lea     rsi, [r12 + NET_INFO_MAC]
+format_mac_bytes:
         lea     rdi, [mac_text]
         lea     r8, [digits]
         mov     ecx, 6
@@ -298,6 +504,16 @@ format_mac:
         mov     byte [rdi], 0
         ret
 
+missed_label db 'Packets missed', 0
+dropped_label db 'Packets dropped', 0
+queued_label db 'Packets queued', 0
+entries_label db 'ARP entries', 0
+conflicts_label db 'ARP conflicts', 0
+arp_header db 'IP address        MAC address           Status        TTL (s)', 0
+arp_hint db 'Up/Down  Rows    PgUp/PgDn  Interface    Tab  Protocol    Esc  Close', 0
+resolved db 'Resolved', 0
+static_label db 'Static', 0
+pending db 'Pending', 0
 physical db 'Physical', 0
 ipv4     db 'IPv4', 0
 arp      db 'ARP', 0
@@ -306,6 +522,10 @@ udp      db 'UDP', 0
 tcp      db 'TCP', 0
 ip_rx    db 'IPv4 RX', 0
 ip_tx    db 'IPv4 TX', 0
+download db 'Download (kB/s)', 0
+upload db 'Upload (kB/s)', 0
+configure db 'Configure', 0
+netcfg_path db '/PROGRAMS/NETCFG.BIN', 0
 heading      db 'Network status', 0
 include '../common/net-device.inc'
 interfaces_label db 'Interfaces', 0

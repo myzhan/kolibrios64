@@ -196,6 +196,11 @@ start:
         jne     .restart
         cmp     byte [shell_control],0
         je      .ordinary
+        cmp     dl,0x2e                ; ETX also reaches a foreground Shell child
+        jne     .check_eof
+        mov     al,3
+        jmp     .queue
+.check_eof:
         cmp     byte [program_mode],0
         je      .paste_key
         cmp     dl,0x20                ; Ctrl+D supplies EOF to console programs

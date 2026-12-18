@@ -54,7 +54,7 @@ net_config_validate:
         jmp     net_validate_ipv4_config
 
 net_config_quiet:
-        cmp     qword [net_ping_owner], 0
+        cmp     qword [net_probe_head], 0
         jne     .busy
         cmp     qword [net_udp_sockets],0
         jne     .busy
@@ -75,12 +75,14 @@ net_config_apply:
         cld
         rep     movsd
         je      .same_address
+        call    net_neighbors_clear
         call    net_frag_clear
         jmp     tcp_time_wait_clear
 .same_address:
         ret
 
 net_config_clear:
+        call    net_neighbors_clear
         mov     qword [net_config], 0
         mov     qword [net_config + 8], 0
         jmp     net_frag_clear
