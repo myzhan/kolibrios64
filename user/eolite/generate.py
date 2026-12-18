@@ -157,7 +157,10 @@ static const char *apply_resolution(void);
          '    read_preferences();\n    long base = create_canvas(2 * sizeof(Pane),win_w,win_h,550,320);'),
         # Right presses wake EVENT_AUX_POINTER, independently of left presses.
         ('11 | 512 |', '11 | 4 | 16 | 512 | 2048 |'),
-        ('(events & 2) || scroll_pane', '(events & (2 | 4)) || scroll_pane'),
+        ('(events & 2) || scroll_pane', '(events & (2 | 4)) || middle_down || scroll_pane'),
+        ('scroll_pane >= 0 ? 1 : 20', 'middle_down || scroll_pane >= 0 ? 1 : 20'),
+        ('        if (dirty) paint();', '''        if (idle_refresh(events || dirty)) dirty=1;
+        if (dirty) paint();'''),
         ('        int dirty = update_media() | check_worker();',
          '        if (events & 16) return;\n        int dirty = update_media() | check_worker() | (events & 2048);'),
         ('    unsigned which = x >= WIDTH / 2;\n    int local_x = x - which * (WIDTH/2);',
@@ -178,7 +181,8 @@ static const char *apply_resolution(void);
         ('#include "kfm2.h"',header+'\n#include "eolite.h"'),
         ('if (key_kfm2(raw, (unsigned)packed, kfm_modifiers()))','if (eolite_key(raw, (unsigned)packed, kfm_modifiers()))'),
         ('if (xy >= 0 && (buttons & 256)) {',
-         'if (xy >= 0 && (buttons & 512) && dialog == BROWSE) {\n'
+         'dirty |= middle_gesture(xy,buttons);\n'
+         '            if (xy >= 0 && (buttons & 512) && dialog == BROWSE) {\n'
          '                scroll_pane = -1; eolite_context(xy); dirty = 1;\n'
          '            } else if (xy >= 0 && (buttons & 256)) {'),
         ('if (click_kfm2(xy))','if (eolite_click(xy))'),

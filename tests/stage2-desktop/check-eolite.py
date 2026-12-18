@@ -24,6 +24,8 @@ def check(art, bin_dir):
     config.write_bytes(original + b'[Eolite]\r\nWinX=64\r\nWinY=30\r\nUnknown=yes\r\n' + tail)
     manifest['/SETTINGS/APP.INI'] = config
     contents = {
+        '/WATCH/SET/ONE.TXT': b'gesture target',
+        '/WATCH/C.TXT': b'keep selected',
         '/PROPS/SET/DEEP/FILE.TXT': b'apply to children',
         '/PROPS/A.TXT': b'read-only',
         '/PROPS/B.TXT': b'writable',
@@ -111,6 +113,58 @@ def check(art, bin_dir):
             ui.key('end')
             selected(2)
             ui.key('alt-left')
+
+        def middle_drag(start, end):
+            ui.move(*start)
+            UI['runtime']['monitor'](art, 'mouse_button 4')
+            try:
+                time.sleep(.15)
+                ui.move(*end)
+                time.sleep(.15)
+            finally:
+                UI['runtime']['monitor'](art, 'mouse_button 0')
+            time.sleep(.15)
+
+        editor['run_command'](ui, 'eolite /watch')
+        selected(0)
+        ui.key('down')
+        selected(1)
+        ui.key('ret')
+        selected(0)
+        middle_drag((540, 260), (290, 250))
+        selected(1)  # History back to SET's parent.
+        middle_drag((290, 250), (540, 260))
+        selected(0)  # Forward to SET.
+        middle_drag((410, 390), (420, 185))
+        selected(1)  # Up to WATCH.
+        ui.key('end')
+        selected(2)
+        # A different instance creates and removes a folder ahead of C.TXT.
+        # No manual refresh key or worker belongs to the original window.
+        ui.key('ctrl-n')
+        selected(0)
+        ui.key('f7')
+        for char in 'aaa':
+            ui.key(char)
+        ui.key('ret')
+        selected(0)
+        ui.key('esc')
+        selected(3)
+        ui.key('ctrl-n')
+        selected(0)
+        ui.key('down')
+        selected(1)
+        ui.key('f8')
+        label('Delete the selected entries?', 83, 236, 'ade8f4', '263b4c')
+        ui.key('ret')
+        ui.wait('second instance removed temporary folder', lambda rgb:
+                {e.name.upper() for e in editor['Fat32'](disk.read_bytes()).readdir('/WATCH')} == {'SET', 'C.TXT'})
+        ui.key('esc')
+        selected(2)
+        ui.key('f1')
+        label('/watch/C.TXT', 83, 255, 'e9edf2', '263b4c')
+        ui.key('esc')
+        ui.key('esc')
 
         editor['run_command'](ui, 'eolite /props')
         selected(0)
@@ -240,6 +294,8 @@ def check(art, bin_dir):
         assert (new.created, new.modified, new.accessed) == (old.created, old.modified, old.accessed)
         if path in contents:
             assert fs.read(path) == contents[path]
+    for name in ('/WATCH/SET/ONE.TXT', '/WATCH/C.TXT'):
+        assert fs.read(name) == contents[name]
     assert fs.read('/ECONF/A.TXT') == contents['/ECONF/A.TXT']
     for name in ('B.TXT', 'C.TXT'):
         assert fs.read('/ECONF/'+name) == contents['/EBG/'+name]
@@ -266,7 +322,7 @@ def check(art, bin_dir):
     for key, expected in dict(BigIcons=1, FontSize=14, LineHeight=35, ShowDeviceName=1,
                               DefaultPath='/sys', WinX=64, WinY=30, Unknown='yes').items():
         assert values[key] == str(expected), (key, dict(values))
-    print('PASS Eolite attributes, mixed selection, recursive apply, Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
+    print('PASS Eolite middle-button navigation, idle directory refresh, attributes, mixed selection, recursive apply, Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
 
 
 if __name__ == '__main__':

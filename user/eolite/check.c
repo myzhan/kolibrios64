@@ -180,6 +180,13 @@ const unsigned *kfm2_large_icons(void){return big;}
 const unsigned char *glyphs(void){return font_data;}
 const unsigned char *text_cjk_glyph(unsigned n){return 0;}
 const unsigned char *compact_unicode_glyph(unsigned n){return 0;}
+static long idle_count=3;
+static unsigned count_calls;
+long folder_count(const char *path) {
+    assert(!strcmp(path,panes->path));
+    count_calls++;
+    return idle_count;
+}
 long clock_ticks(void){return tick+=100;}
 long kfm_open(const char *path){launches++;return 1;}
 void kfm_text(int x,int y,unsigned c,const char *s){assert(x>=0 && y>=0 && x<WIDTH && y<HEIGHT);}
@@ -464,6 +471,29 @@ int main(void) {
     click(93,12);
     assert(!strcmp(panes->path,"/sys") && !strcmp(current()->name,"subfolder"));
     key(0x14b,ALT);
+    assert(!strcmp(panes->path,"/sys/subfolder"));
+    assert(!middle_gesture(280|(250<<16),1028));
+    assert(!middle_gesture(430|(250<<16),4));
+    assert(middle_gesture(431|(250<<16),4)); paint();
+    assert(!strcmp(panes->path,"/sys"));
+    assert(!middle_gesture(252|(250<<16),4)); // one gesture per hold
+    assert(!middle_gesture(440|(250<<16),1028));
+    assert(middle_gesture(289|(250<<16),0)); paint();
+    assert(!strcmp(panes->path,"/sys/subfolder"));
+    assert(!middle_gesture(300|(260<<16),1028));
+    assert(!middle_gesture(296|(160<<16),4));
+    assert(middle_gesture(296|(159<<16),4)); paint();
+    assert(!strcmp(panes->path,"/sys"));
+    assert(!middle_gesture(320|(260<<16),1028));
+    assert(!middle_gesture(-1,4) && !middle_down);
+    assert(!idle_refresh(1) && !idle_refresh(0) && !count_calls);
+    assert(!idle_refresh(0) && count_calls==1);
+    idle_count=-1;tick+=150;assert(!idle_refresh(0));
+    idle_count=2;current()->marked=1;tick+=150;
+    assert(!idle_refresh(0) && count_calls==2);
+    current()->marked=0;tick+=150;
+    assert(idle_refresh(0) && count_calls==3 && !strcmp(current()->name,"subfolder"));
+    idle_count=3;key(0x1c,0);
     assert(!strcmp(panes->path,"/sys/subfolder"));
     click(255,17);
     assert(dialog==ADDRESS);

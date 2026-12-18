@@ -122,6 +122,7 @@ static void history_go(int forward) {
         if (!compare_text(v->name,panes->items[i].name)) {index=i;break;}
     move_selection(panes,index);
 }
+#include "navigation.h"
 static void open_device(unsigned i) {
     if (i>=device_count) return;
     status=0;
