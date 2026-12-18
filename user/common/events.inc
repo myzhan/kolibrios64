@@ -9,7 +9,7 @@ EVENT_SCROLL = 8                ; wheel input over this window client
 EVENT_WINDOW_CLOSE = 16        ; consumed when returned, requires SYSTEM_WINDOW_CLOSE_EVENTS
 EVENT_PCM_VOLUME = 32           ; PCM setting changed, including global volume shortcuts
 EVENT_MESSAGE = 64              ; process mailbox contains a message until PROC_RECEIVE
-EVENT_PIPE_READ = 128           ; RDX = owned read endpoint. Data or EOF is ready.
+EVENT_PIPE_READ = 128           ; RDX = owned reader or socket-pair endpoint. Data or EOF is ready.
 EVENT_CHILD_EXIT = 256          ; R10 = direct child PID. PROC_WAIT still reaps the exit status.
 EVENT_BACKGROUND = 524288       ; original event 5, see SYSTEM_BACKGROUND_DAMAGE
 EVENT_SERIAL_RX = 262144        ; any process-owned COM port has unread bytes, until read or purged

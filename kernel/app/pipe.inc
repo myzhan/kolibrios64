@@ -1,5 +1,5 @@
 ; Pipe state and user buffer copies are serialized with the other
-; syscalls on the single-CPU scheduler. Only app_task_yield can switch
+; syscalls on the BSP. Only app_task_yield can switch
 ; processes while these operations are in progress.
 APP_PIPE_LIMIT = 8
 
@@ -10,6 +10,7 @@ virtual at 0
         pipe_head       dd ?
         pipe_tail       dd ?
         pipe_used       dd ?
+        pipe_duplex     dd ?             ; local socket pair if nonzero
                         align 8
         pipe_bytes      rb PROCESS_PIPE_BYTES
         APP_PIPE_SIZE = $
@@ -75,6 +76,14 @@ app_pipe_lookup:
         add     rax, APP_PIPE_SIZE
         dec     r9d
         jnz     .next
+        mov     rax, [app_local_pairs]
+.pair:
+        test    rax, rax
+        jz      .missing
+        cmp     [rax + pipe_handle], r8
+        je      .owner
+        mov     rax, [rax + pair_next]
+        jmp     .pair
 .missing:
         xor     eax, eax
         ret
@@ -96,6 +105,8 @@ app_pipe_io:
 .retry:
         call    app_pipe_find
         jc      app_h_process.missing
+        cmp     dword [r13 + pipe_duplex], 0
+        jne     app_socket_io
         cmp     edi, ebx
         jne     app_h_process.invalid
         mov     r15, [r12 + CPU_FRAME_R10]
@@ -188,6 +199,9 @@ app_pipe_close:
         jc      app_h_process.missing
         call    app_pipe_notify
         mov     qword [r13 + pipe_read_owner + rdi*8], 0
+        cmp     dword [r13 + pipe_duplex], 0
+        je      app_h_process.ok
+        call    app_socket_collect
         jmp     app_h_process.ok
 
 app_pipe_transfer:
@@ -250,21 +264,38 @@ app_pipe_release:
         lea     r13, [app_pipe_slots]
         mov     ebx, APP_PIPE_LIMIT
 .next:
+        call    .drop_pid
+        add     r13, APP_PIPE_SIZE
+        dec     ebx
+        jnz     .next
+        mov     r13, [app_local_pairs]
+.pair:
+        test    r13, r13
+        jz      .out
+        mov     r15, [r13 + pair_next]
+        call    .drop_pid
+        call    app_socket_collect
+        mov     r13, r15
+        jmp     .pair
+.out:
+        app_leave
+        ret
+.drop_pid:
         xor     edi, edi
         cmp     [r13 + pipe_read_owner], r14
         je      .close
         inc     edi
         cmp     [r13 + pipe_write_owner], r14
-        jne     .advance
+        jne     .done
 .close:
+        sub     rsp, 40
         call    app_pipe_notify
+        add     rsp, 40
         mov     qword [r13 + pipe_read_owner + rdi*8], 0
         cmp     [r13 + pipe_write_owner], r14
-        jne     .advance
+        jne     .done
         mov     qword [r13 + pipe_write_owner], 0
-.advance:
-        add     r13, APP_PIPE_SIZE
-        dec     ebx
-        jnz     .next
-        app_leave
+.done:
         ret
+
+include 'socket-pair.inc'

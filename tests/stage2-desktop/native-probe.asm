@@ -54,6 +54,7 @@ metadata_entries rb 2*UTF8_DIRENT_LONG_SIZE
 worker_ready    rb 1
                 align 8
 worker_top      rq 1
+pair_probe_data rb PROCESS_SOCKET_BYTES + 1
 assert $ < 0x1007ef000-8
 end virtual
 
@@ -73,6 +74,8 @@ start:
         je      long_argument_child
         cmp     byte [rdi], 'i'
         je      pipe_child
+        cmp     byte [rdi], 'U'
+        je      pair_child
         cmp     byte [rdi], 'm'
         je      shared_child
         cmp     byte [rdi], 'R'
@@ -187,6 +190,7 @@ start:
         call    check_shared_memory
         call    check_sized_region
         call    check_pipe
+        call    check_socket_pair
         call    check_library_link
         call    check_executable_link
         call    check_unicode_library
@@ -3468,6 +3472,7 @@ shared_child:
 shared_child_arg db 'm', 0
 
 include 'pipe-probe.inc'
+include 'socket-pair-probe.inc'
 include 'region-probe.inc'
 include 'library-probe.inc'
 

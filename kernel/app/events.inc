@@ -58,6 +58,13 @@ app_event_status:
         call    app_pipe_lookup
         test    rax, rax
         jz      .pipe_ready
+        cmp     dword [rax + pipe_duplex], 0
+        je      .simple
+        call    app_socket_available
+        cmp     rax, PROCESS_PIPE_AGAIN
+        je      .child
+        jmp     .pipe_ready
+.simple:
         cmp     dword [rax + pipe_used], 0
         jne     .pipe_ready
         cmp     qword [rax + pipe_write_owner], 0
@@ -195,12 +202,14 @@ app_h_wait_event:
         test    r14d, EVENT_PIPE_READ
         jz      .child
         mov     rdx, [r12 + CPU_FRAME_RDX]
-        test    dl, 1
-        jnz     .invalid
         mov     rcx, [rbp + task_pid]
         call    app_pipe_lookup
         test    rax, rax
         jz      .missing
+        test    dl, 1
+        jz      .child
+        cmp     dword [rax + pipe_duplex], 0
+        je      .invalid
 .child:
         test    r14d, EVENT_CHILD_EXIT
         jz      .set

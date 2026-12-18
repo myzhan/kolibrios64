@@ -866,6 +866,10 @@ assert ($ - app_process_ops) / 8 = PROCESS_CHILD_SET_REGISTER
         dq app_h_process.child_control
 assert ($ - app_process_ops) / 8 = PROCESS_CHILD_RUN_TO
         dq app_h_process.child_control
+assert ($ - app_process_ops) / 8 = PROCESS_SOCKET_PAIR
+        dq app_socket_pair
+assert ($ - app_process_ops) / 8 = PROCESS_SOCKET_PEEK
+        dq app_socket_peek
 APP_PROCESS_OP_COUNT = ($ - app_process_ops) / 8
 
 include 'current-dir.inc'
