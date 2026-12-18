@@ -300,7 +300,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 `tinypad` 用例在输入框内移动光标、Shift 扩选、修改另存路径，核对 FAT32 文件和重开后的正文。Ctrl+F 和 Ctrl+H 检查逐标签记忆与预选。另查多标签独立编辑、标签容量、打开或保存失败，以及标题栏关闭的保存、丢弃和取消路径。随后用 F6 和鼠标切换选项，检查制表位、缩进、自动补括号、行号与点击位置。保存后读取 `/SETTINGS/TINYPAD.INI` 和 `/OPTS.TXT`，核对引号及注释中的空格，重启编辑器确认设置生效。
 
-`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 tinypad fasm` 还覆盖从 Tinypad 交给 FASM 的流程。Shift+F9 用例检查跨标签编译、取消另存、删除前一标签后目标索引变更、清除默认标记和关闭目标后的回退。用例复制原生示例到未命名标签，按 Ctrl+F9 另存并编译，对照宿主生成的程序字节，再按 F9 运行。最后插入错误指令并重编译，检查源码自动保存、诊断窗口、旧输出保持不变且没有重新启动。
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 tinypad fasm` 还覆盖从 Tinypad 交给 FASM 的流程。Shift+F9 用例检查跨标签编译、取消另存、删除前一标签后目标索引变更、清除默认标记和关闭目标后的回退。用例复制原生示例到未命名标签，按 Ctrl+F9 另存并编译，对照宿主生成的程序字节，再按 F9 运行。最后插入错误指令并重编译，检查源码自动保存、诊断窗口、旧输出保持不变且没有重新启动。F10 和 FASM 的 F7 用例还检查 KolDbg 初始暂停、单步和终止，以及含空格的输出路径。
 
 用例检查启动壁纸、桌面图标和底部任务栏，从菜单启动 Run 并验证错误提示和成功启动，然后在 Tinypad 编辑、保存、重新打开文本，并校验磁盘内容。为此用例准备独立的可写磁盘副本。
 
@@ -381,14 +381,15 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 sh
 - `check-forward.py` 检查按名称和序号转发、错误回滚、重复装卸及原版两行输出。
 - `check-dbgboard.py` 逐行检查 LogGroups 的分组阈值，以及有符号和无符号 64 位整数、十六进制与字符串。
 - `check-template.py` 检查英法俄三种标题及关闭按钮。`check-example2.py` 和 `check-example3.py` 检查菜单、弹窗和原版返回码。
-- `check-suspended.py` 与 `check-mutex.py` 各用 `--cpus 1` 和 `--cpus 4` 运行，分别覆盖挂起启动、父子控制和互斥锁等待队列隔离。
+- `check-suspended.py` 与 `check-mutex.py` 各用 `--cpus 1` 和 `--cpus 4` 运行，分别覆盖挂起启动、父子控制和互斥锁等待队列隔离。后者还检查 1,024 个对象的容量、跨页复用、撤映射、旧句柄拒绝和物理页回收。
+- `check-native.py` 的管道探针同时打开 192 条管道和一对本地套接字，在同一桶中先删除中间节点，逐个核对数据、EOF 与关闭后的句柄。
 - `check-mhc.py` 用独立编码器比对 100 万字节输入，核对损坏归档和覆盖确认。
 - `check-rtl8139-tx.py`、`check-pcnet.py` 和 `check-intel-rings.py` 检查实际收发、队列回绕和模拟的延迟完成。
 - `python3 tests/stage2-desktop/check-editbox.py --bin-dir build/fasm2` 核对四个输入框的焦点、选区、覆写、滚动和数字限制。
 - `python3 tests/stage2-desktop/check-i8255x.py --bin-dir build/fasm2` 在 QEMU i82559c 上测试收发，模拟 MDI 断线、恢复和超时。加上 `--nic i82557a` 覆盖另一型号，两者均检查发送环回绕、命令重试和近 MTU 双向收发。
 - `python3 tests/stage2-desktop/check-rtl8029.py --bin-dir build/fasm2` 检查 RTL8029 的 16 位通路和模拟 8 位回退，覆盖持续收发及桌面 Ping。
 - `python3 tests/stage2-desktop/check-pasta.py --bin-dir build/fasm2` 在本机 HTTP 服务验证文件与剪贴板提交、取消、201 和 Location 检查，确认 307 不会重发内容。
-- `python3 tests/stage2-desktop/check-hda-jack.py --bin-dir build/fasm2` 检查模拟输出选择、耳机切换、双声道硬件静音、增益恢复、命令环异常和单条命令回退。响应环模型还检查异步通知与同步命令交错、标签过滤、环尾回卷、溢出重采及超时重试。
+- `python3 tests/stage2-desktop/check-hda-jack.py --bin-dir build/fasm2` 检查 D0 上电等待与超时、模拟输出选择、耳机切换、双声道硬件静音、增益恢复、命令环异常和单条命令回退。响应环模型还检查异步通知与同步命令交错、标签过滤、环尾回卷、溢出重采及超时重试。
 - `python3 tests/stage2-desktop/check-bdfe.py --bin-dir build/fasm2` 检查设备根、分区、子目录导航项和分页计数。用 FAT32 模型逐字节核对目录头、分页、文件名编码、时间戳及越界处理，并在 VirtIO 和 IDE 盘上核对元数据、卷标和容量。
 - `python3 tests/stage2-desktop/check-driver-services.py --bin-dir build/fasm2` 在双核 QEMU 检查服务注册、载入、请求、枚举和卸载，包括越界缓冲、长命令行、处理中途退出和失效句柄。
 - `python3 tests/stage2-desktop/check-drv-test.py --bin-dir build/fasm2` 通过 CMD 运行原版测试程序，检查无效选项和两种加载方式的实际加法结果。
