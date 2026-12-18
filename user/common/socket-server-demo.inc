@@ -32,7 +32,12 @@ greeting_offset rq 1
 else
 socket_open     db 1
 end if
+if SERVER_TCP
 buffer          rb NET_UDP_PAYLOAD
+else
+buffer          rb 65536       ; original udpserv BUFFERSIZE
+end if
+BUFFER_BYTES = $ - buffer
 end virtual
 
 start:
@@ -104,7 +109,7 @@ else
         mov     edi, SYSTEM_NET_UDP_RECV
 end if
         lea     rsi, [buffer]
-        mov     edx, NET_UDP_PAYLOAD
+        mov     edx, BUFFER_BYTES
         call    system_call
         cmp     rax, NET_UDP_AGAIN
         je      .loop

@@ -31,7 +31,7 @@ net_udp_cursor:    dq 0
 net_udp_count:     dd 0
         align 8
 net_udp_bound:     db 65536/8 dup 0
-net_transport_pseudo:    db UDP_PSEUDO + UDP_HEADER + NET_UDP_PAYLOAD dup 0
+net_transport_pseudo:    db UDP_PSEUDO + IP_FRAG_LIMIT dup 0
 net_udp_handle_next: dd 0
 net_udp_port_next: dw 0xc000
         align 8
@@ -74,3 +74,23 @@ net_ipv4ll_announce: db 0
 net_ipv4ll_conflicts: db 0
 net_boot_ini:       db NET_INI_CAP dup 0
 net_boot_ipv4:      db 16 dup 0
+
+        align 16
+net_fragments: db IP_FRAG_COUNT * IP_FRAG_SIZE dup 0
+net_frag_sweep:    dq 0
+net_frag_deadline: dq 0
+net_frag_left:     dd 0
+net_frag_offset:   dd 0
+net_frag_ident:    dw 0
+net_frag_rx:       db ETH_HEADER + 65535 dup 0
+net_frag_tx:       db ETH_HEADER + 65535 dup 0
+        align 16
+net_loop_frame:    db ETH_HEADER + 65535 dup 0
+        align 8
+net_loop_packets: dq 0
+net_loop_bytes:   dq 0
+net_rx_bytes:     dq 0
+net_tx_bytes:     dq 0
+net_loop_stats: dq (NET_IF_SIZE - NET_IF_IP) / 8 dup 0
+net_nic_stats:  dq (NET_IF_SIZE - NET_IF_IP) / 8 dup 0
+net_interfaces_buf: db NET_IF_SIZE * NET_IF_CAPACITY dup 0

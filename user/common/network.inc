@@ -47,6 +47,27 @@ NET_CARD_AR81XX = 35
 NET_INFO_RX = 24               ; qword count of received Ethernet frames
 NET_INFO_TX = 32               ; qword count of transmitted Ethernet frames
 NET_INFO_SIZE = 40
+
+; Enumerate active IPv4 interfaces in one snapshot. RSI output, RDX record
+; capacity (zero queries count). RAX count or error, never a partial list.
+; Each record starts with the unchanged NET_INFO fields. Index 0 is local.
+SYSTEM_NET_INTERFACES = 193
+NET_FLAG_LOOPBACK = 4
+NET_CARD_LOOPBACK = 36
+NET_IF_RX_BYTES = 40           ; qword bytes delivered to the stack
+NET_IF_TX_BYTES = 48           ; qword bytes submitted to the driver
+NET_IF_MASK = 56
+NET_IF_GATEWAY = 60
+NET_IF_DNS = 64
+NET_IF_MTU = 68
+; Qword RX/TX pairs, in Netstat tab order.
+NET_IF_IP = 72
+NET_IF_ARP = 88
+NET_IF_ICMP = 104
+NET_IF_UDP = 120
+NET_IF_TCP = 136
+NET_IF_SIZE = 152
+NET_IF_CAPACITY = 2            ; loopback and the selected hardware adapter
 NET_PING_NONE = 0
 NET_PING_PENDING = 1
 NET_PING_REPLY = 2
@@ -72,7 +93,8 @@ SYSTEM_NET_DGRAM_CLOSE = 190
 ; Handle zero selects the caller's default socket.
 SYSTEM_NET_DGRAM_PEEK = 191   ; R9 handle, first datagram length or zero
 SYSTEM_NET_STREAM_PEEK = 192  ; R10 handle, unread bytes, AGAIN if empty, zero at EOF
-NET_UDP_PAYLOAD = 1472
+NET_UDP_PAYLOAD = 1472        ; payload fitting one Ethernet frame
+NET_UDP_MAX = 65507           ; IPv4 datagram, excluding IP and UDP headers
 NET_UDP_AGAIN = -12
 NET_UDP_UNREACHABLE = -7
 

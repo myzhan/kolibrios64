@@ -66,6 +66,10 @@ hda_primary_ctl dd 0
 hda_jack_ctl dd 0
 hda_jack_polled dd 0
 hda_route_input rw 128
+hda_mute_polled dd 0
+hda_mute_target db 0
+hda_mute_retries db 0
+hda_mute_gain rb 128               ; bit 7: output amp with mute, bits 6:0: gain
 hda_jack_active db 0
 hda_immediate db 0
 align 4

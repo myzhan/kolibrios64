@@ -15,14 +15,19 @@ app_h_network:
         mov     r12, rcx
         mov     rbp, [app_task_running]
         mov     rax, [r12 + CPU_FRAME_RDI]
+        cmp     eax, SYSTEM_NET_INTERFACES
+        je      .interfaces
         cmp     eax, SYSTEM_NET_INFO
         je      .info
         cmp     eax, SYSTEM_NET_RESULT
         je      .result
+        cmp     byte [r12 + CPU_FRAME_RSI], 127
+        je      .owner
         cmp     byte [net_ready], 0
         je      .not_ready
         cmp     byte [net_carrier_down],0
         jne     .not_ready
+.owner:
         cmp     qword [net_ping_owner], 0
         jne     .busy
         mov     rax, [r12 + CPU_FRAME_RSI]
@@ -49,8 +54,8 @@ app_h_network:
         mov     byte [net_trace_result], NET_PING_REPLY
         xor     edx, edx
         mov     [net_ping_elapsed], rdx
-        cmp     eax, [net_ipv4]
-        je      .instant
+        call    net_local_route
+        jc      .instant
         call    net_next_hop
         test    eax, eax
         jz      .no_route
@@ -63,6 +68,20 @@ app_h_network:
         mov     byte [net_ping_phase], PING_RESOLVE
         jmp     .ok
 .instant:
+        cmp     byte [net_trace_ttl], 0
+        jne     .local_trace
+        inc     word [net_ping_sequence]
+        mov     rax, [irq_tick_count]
+        mov     [net_ping_sent], rax
+        mov     [net_ping_deadline], rax
+        mov     byte [net_ping_phase], PING_AWAIT
+        lea     rdi, [net_loop_frame]
+        mov     r8d, [net_ping_target]
+        call    net_build_echo
+        mov     ecx, IP_HEADER + PING_BYTES
+        call    net_receive.loopback
+        jmp     .ok
+.local_trace:
         mov     byte [net_ping_phase], PING_DONE
         jmp     .ok
 .result:
@@ -92,6 +111,9 @@ app_h_network:
         mov     [r12 + CPU_FRAME_RDX], rdx
         call    net_ping_release
         jmp     .out
+.interfaces:
+        call    net_interfaces
+        jmp     .out
 .info:
         mov     rcx, [r12 + CPU_FRAME_RSI]
         mov     edx, NET_INFO_SIZE
@@ -100,25 +122,7 @@ app_h_network:
         test    eax, eax
         jnz     .signed
         lea     rdi, [net_info]
-        movzx   eax, byte [net_ready]
-        movzx   edx, byte [net_carrier_down]
-        shl     edx,1
-        or      eax,edx
-        mov     [rdi + NET_INFO_FLAGS], rax
-        mov     eax, [net_mac]
-        mov     [rdi + NET_INFO_MAC], eax
-        mov     ax, [net_mac + 4]
-        mov     [rdi + NET_INFO_MAC + 4], ax
-        mov     ax,[net_conflicts]
-        mov     [rdi+NET_INFO_CONFLICTS],ax
-        mov     eax, [net_ipv4]
-        mov     [rdi + NET_INFO_IPV4], eax
-        mov     eax, [net_driver_kind]
-        mov     [rdi + NET_INFO_DRIVER], eax
-        mov     rax, [net_rx_packets]
-        mov     [rdi + NET_INFO_RX], rax
-        mov     rax, [net_tx_packets]
-        mov     [rdi + NET_INFO_TX], rax
+        call    net_physical_info
         mov     rcx, [r12 + CPU_FRAME_RSI]
         mov     rdx, rdi
         mov     r8d, NET_INFO_SIZE
@@ -195,21 +199,8 @@ net_ping_tick:
         mov     r8d, [net_ping_target]
         cmp     byte [net_trace_ttl], 0
         jne     .trace
-        mov     r9d, IP_ICMP
-        mov     ecx, IP_HEADER + PING_BYTES
-        call    net_ipv4_out
-        mov     rbx, rdi
-        mov     dword [rbx], 8
-        mov     word [rbx + 4], PING_IDENT_WIRE
-        mov     ax, [net_ping_sequence]
-        xchg    al, ah
-        mov     [rbx + 6], ax
-        mov     rax, PING_PAYLOAD
-        mov     [rbx + ICMP_HEADER], rax
-        mov     rsi, rbx
-        mov     ecx, PING_BYTES
-        call    net_checksum
-        mov     [rbx + 2], ax
+        mov     edx, [net_ipv4]
+        call    net_build_echo
         mov     ecx, ETH_HEADER + IP_HEADER + PING_BYTES
         jmp     .send
 .trace:
@@ -312,4 +303,23 @@ net_trace_receive:
         mov     [net_ping_elapsed], rax
         mov     byte [net_ping_phase], PING_DONE
 .out:
+        ret
+
+; RDI frame, EDX source, R8D destination. Shared by wire and local ping.
+net_build_echo:
+        mov     r9d, IP_ICMP
+        mov     ecx, IP_HEADER + PING_BYTES
+        call    net_ipv4_out_from
+        mov     rbx, rdi
+        mov     dword [rbx], 8
+        mov     word [rbx + 4], PING_IDENT_WIRE
+        mov     ax, [net_ping_sequence]
+        xchg    al, ah
+        mov     [rbx + 6], ax
+        mov     rax, PING_PAYLOAD
+        mov     [rbx + ICMP_HEADER], rax
+        mov     rsi, rbx
+        mov     ecx, PING_BYTES
+        call    net_checksum
+        mov     [rbx + 2], ax
         ret

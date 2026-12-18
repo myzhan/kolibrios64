@@ -58,9 +58,68 @@ def prepare(art, bin_dir):
 atapi_fixture_reads: dq 0
 atapi_fixture_case: dq 0
 atapi_fixture_real: dq 0
+atapi_fixture_short: db 0
 atapi_fixture_full: rb 6144
 atapi_fixture_sliced: rb 6144
 ata_poll_hz:'''),
+        ('drivers/block/atapi-pio.inc', '.complete:\n', '''.complete:
+        cmp     byte [atapi_fixture_short],0
+        je      .wire_complete
+        cmp     al,3
+        jne     .error
+        test    r13d,r13d
+        jnz     .error
+        mov     rdx,r14
+        call    atapi_fixture_reply
+        lea     rdi,[r14+rax]
+        mov     r13d,ATAPI_SENSE_BYTES
+        sub     r13d,eax
+        mov     al,3
+.wire_complete:
+'''),
+        ('drivers/block/ahci.inc', '        cmp     r8d, r13d\n', '''        cmp     byte [atapi_fixture_short],0
+        je      .wire_count
+        cmp     r8d,ATAPI_SENSE_BYTES
+        jne     .error
+        lea     rdx,[r15+AHCI_DMA_BUFFER]
+        call    atapi_fixture_reply
+        mov     r8d,eax
+.wire_count:
+        cmp     r8d, r13d
+'''),
+        ('drivers/block/atapi-events.inc', '        mov     r12d,[blk_active_medium]', '''
+        mov     r13,[blk_backend]
+        mov     r14d,[blk_active_medium]
+        mov     r12d,[blk_active_medium]'''),
+        ('drivers/block/atapi-events.inc', '        blk_leave', '''
+        lea     rsi,[atapi_fixture_restore_error]
+        cmp     [blk_active_medium],r14d
+        jne     .report
+        cmp     [blk_backend],r13
+        jne     .report
+        lea     rsi,[atapi_fixture_restore_ok]
+.report:
+        call    com1_puts
+        blk_leave'''),
+        ('drivers/block/atapi-events.inc', '        mov     r8d,ATAPI_EVENT_BYTES\n        call    qword [ata_packet_exec]', '''
+        mov     r8d,ATAPI_EVENT_BYTES
+        call    qword [ata_packet_exec]
+        cmp     qword [ata_packet_exec],atapi_pio_packet
+        je      .real_event
+        cmp     qword [ata_packet_exec],atapi_sata_packet
+        jne     .checked
+.real_event:
+        push    rax
+        push    rsi
+        lea     rsi,[atapi_fixture_event_pio]
+        cmp     qword [ata_packet_exec],atapi_pio_packet
+        je      .log
+        lea     rsi,[atapi_fixture_event_sata]
+.log:
+        call    com1_puts
+        pop     rsi
+        pop     rax
+.checked:'''),
         ('drivers/block/atapi.inc', decode, inject),
         ('drivers/block/atapi.inc', 'mov     [rsp+39],cx',
          'mov     [rsp+39],cx\n        inc     dword [atapi_fixture_reads]'),
@@ -69,6 +128,8 @@ ata_poll_hz:'''),
         ('drivers/block/atapi.inc', 'call    ata_wait_10ms', 'call    atapi_ready_tick'),
         ('drivers/block/atapi.inc', 'atapi_measure:\n',
          (HERE / 'atapi-ready-model.inc').read_text()
+         + (HERE / 'atapi-event-model.inc').read_text()
+         + (HERE / 'atapi-short-model.inc').read_text()
          + (HERE / 'atapi-read-model.inc').read_text()
          + '\natapi_measure:\n        call    atapi_ready_probe\n'),
     ])
@@ -127,7 +188,21 @@ def check(art, bin_dir):
         ui.keys('esc')
 
         monitor = hardware['monitor']
-        monitor(art, 'eject -f later')
+        def wait_tray(backend, state):
+            until = time.monotonic() + 6
+            while time.monotonic() < until:
+                lines = monitor(art, 'info block').splitlines()
+                for i, line in enumerate(lines):
+                    if line.startswith((backend + ':', backend + ' (')):
+                        if any(state in text for text in lines[i+1:i+5] if 'Removable' in text):
+                            return
+                time.sleep(.1)
+            raise AssertionError((backend, state, lines))
+
+        wait_tray('later', 'Removable device: locked, tray closed')
+        wait_tray('bogus', 'Removable device: locked, tray closed')
+        monitor(art, 'eject later')
+        wait_tray('later', 'not locked, tray open')
         output = monitor(art, f'change later "{single}" raw')
         assert 'error' not in output.lower() and 'not found' not in output.lower(), output
         browse('/sr0/1/')
@@ -144,6 +219,7 @@ def check(art, bin_dir):
 
         interleaved = art / 'interleaved.iso'
         interleaved.write_bytes(image['make_weave_iso']())
+        wait_tray('later', 'Removable device: locked, tray closed')
         monitor(art, 'eject -f bogus')
         output = monitor(art, f'change bogus "{interleaved}" raw')
         assert 'error' not in output.lower() and 'not found' not in output.lower(), output
@@ -151,7 +227,13 @@ def check(art, bin_dir):
         ui.text('Interleaved disc mounted after replacement', 396, 405, 'MIXED.TXT')
         ui.keys('down')
         preview(image['MIXED_DATA'])
-    print('PASS: ATAPI PIO/SATA 512-4096 byte blocks, batched and cached reads, sense-based retries, single-block fallback, spin-up, empty tray, attention, sense errors, last-session Joliet, absolute extents, malformed TOC fallback and interleaved reads')
+        log = serial.read_bytes().split(b'K64-FOUNDATION-OK', 1)[1]
+        assert b'K64-ATAPI-RESTORE-FAIL' not in log
+        for transport in ('PIO', 'SATA'):
+            event = f'K64-ATAPI-EVENT-{transport}'.encode()
+            assert log.count(event) >= 2, f'{transport} stopped polling after first response'
+            assert b'K64-ATAPI-RESTORE-OK' in log.split(event, 1)[1], transport
+    print('PASS: ATAPI PIO/SATA 512-4096 byte blocks, batched and cached reads, media protection, events and eject, short sense responses, sense-based retries, single-block fallback, spin-up, empty tray, attention, sense errors, last-session Joliet, absolute extents, malformed TOC fallback and interleaved reads')
 
 
 if __name__ == '__main__':

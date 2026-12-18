@@ -4,6 +4,7 @@ atapi_pio_packet:
         blk_enter
         mov     r12,rcx
         mov     rdi,rdx
+        mov     r14,rdx                ; start of data across all DRQ phases
         mov     r13d,r8d
         mov     dx,[ata_io]
         add     dx,6
@@ -86,7 +87,15 @@ atapi_pio_packet:
         cmp     al,3
         jne     .error
         test    r13d,r13d
-        jnz     .error
+        jz      .full
+        mov     rcx,r12
+        mov     rdx,r14
+        mov     r8,rdi
+        sub     r8,r14
+        lea     r9d,[r8+r13]
+        call    atapi_short_packet
+        jmp     .out
+.full:
         xor     eax,eax
         jmp     .out
 .error:

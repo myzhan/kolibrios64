@@ -136,6 +136,15 @@ edit_open     db 1
 native_size   db 1
 if defined ZSEA_VIEWER
 zoom_percent  rd 1
+zsea_ctrl     rb 2
+wall_thread   rq 1
+wall_frame    rq 1
+wall_result   rb 1
+wall_choice   rb 1
+wall_group    rb 1
+wall_anchor   rb 1
+wall_color    rd 1
+wall_rgb      rb 7
 end if
 flip_x        db 1
 flip_y        db 1
@@ -162,6 +171,8 @@ if defined ZSEA_VIEWER
         mov     byte [sort_mode], ZSEA_SORT_TYPE
         mov     dword [zsea_options + ZSEA_DELAY], 500
         mov     dword [zsea_options + ZSEA_PAN], 10
+        mov     byte [wall_anchor],4
+        mov     dword [wall_color],0xffffff
         call    zsea_load_settings
         pop     rdi
 end if
@@ -225,7 +236,17 @@ end if
         call    paint_viewer
 .wait:
         mov     edi, EVENT_MASK
+if defined ZSEA_VIEWER
+        cmp     qword [wall_thread],0
+        je      .wait_events
+        or      edi,EVENT_REDRAW
+.wait_events:
+end if
         call    viewer_wait
+if defined ZSEA_VIEWER
+        cmp     byte [wall_result],0
+        jne     .wall_done
+end if
         test    eax, EVENT_KEY
         jnz     .key
         test    eax, EVENT_POINTER
@@ -240,9 +261,32 @@ end if
         call    viewer_advance
         call    refresh_turn
         jmp     .paint
-.key:
+if defined ZSEA_VIEWER
+; Track each Ctrl in queue order, including releases while fullscreen or
+; editing. A live modifier query may already see the end of a queued chord.
+.read_key:
         mov     eax, SYS_READ_KEY
         syscall
+        mov     ecx, edx
+        and     ecx, 0x7f
+        cmp     ecx, 0x1d
+        jne     .key_ready
+        mov     ecx, edx
+        shr     ecx, 8
+        and     ecx, 1
+        lea     rdi, [zsea_ctrl]
+        test    dl, 0x80
+        setz    byte [rdi + rcx]
+.key_ready:
+        ret
+end if
+.key:
+if defined ZSEA_VIEWER
+        call    .read_key
+else
+        mov     eax, SYS_READ_KEY
+        syscall
+end if
         test    edx, 0x80
         jnz     .wait
         cmp     byte [edit_open], 0
@@ -258,6 +302,8 @@ end if
         jmp     .exit_ok
 .crop_key:
 if defined ZSEA_VIEWER
+        cmp     edx, 0x11c              ; keypad Enter
+        je      .fullscreen
         cmp     edx, 0x1c
         je      .fullscreen
         cmp     edx, 0x147
@@ -269,7 +315,22 @@ if defined ZSEA_VIEWER
         cmp     edx, 0x1f               ; S
         je      .sort_mode
         cmp     edx, 0x18               ; O
-        je      .options
+        jne     .view_keys
+        cmp     word [zsea_ctrl], 0
+        jne     .open
+        jmp     .options
+.view_keys:
+        ; zSea key.inc accepts both keyboard and keypad zoom controls.
+        cmp     edx, 0x37               ; keypad multiply
+        je      .fit
+        cmp     edx, 0x2b               ; backslash
+        je      .actual
+        cmp     edx, 0x135              ; keypad divide
+        je      .actual
+        cmp     edx, 0x4e
+        je      .zoom_in
+        cmp     edx, 0x4a
+        je      .zoom_out
         cmp     al, '0'
         je      .fit
         cmp     al, '/'
@@ -560,7 +621,32 @@ end if
         mov     qword [slide_deadline], 0
         jmp     .paint
 .wall:
+if defined ZSEA_VIEWER
+        cmp     dword [rbp+image_fd],0
+        jl      .wait
+        call    zsea_wall_open
+        jmp     .wait
+.wall_done:
+        ; The viewer owns the decoder. Apply the choice to the image on
+        ; display at confirmation, never to stale worker-side pointers.
+        mov     al,[wall_result]
+        mov     byte [wall_result],0
+        mov     qword [wall_thread],0
+        cmp     al,1
+        je      .wall_apply
+        cmp     al,2
+        je      .wait
+        lea     rax,[wall_window_error]
+        mov     [status_text],rax
+        jmp     .paint
+.wall_apply:
+        movzx   eax,byte [wall_choice]
+        lea     rdx,[wall_modes]
+        movzx   eax,byte [rdx+rax]
+        mov     [wall_mode],eax
+else
         mov     dword [wall_mode], BACKGROUND_STRETCH
+end if
         call    apply_wallpaper
         jmp     .paint
 .fullscreen:
@@ -613,13 +699,19 @@ end if
         call    refresh_turn
         jmp     .full_draw
 .full_key:
+if defined ZSEA_VIEWER
+        call    .read_key
+else
         mov     eax, SYS_READ_KEY
         syscall
+end if
         cmp     edx, 1
         je      .full_leave
         cmp     edx, 0x57
         je      .full_leave
 if defined ZSEA_VIEWER
+        cmp     edx, 0x11c
+        je      .full_leave
         cmp     edx, 0x1c
         je      .full_leave
         cmp     edx, 0x137
@@ -629,6 +721,22 @@ if defined ZSEA_VIEWER
         cmp     byte [slideshow], 0
         jne     .full_slide
 .full_browse_keys:
+        ; full_win.inc uses the active directory order, preserving the
+        ; window zoom while the image is fitted to the native display.
+        cmp     edx, 0x149
+        je      .full_previous
+        cmp     edx, 0x151
+        je      .full_next
+        cmp     edx, 0x147
+        je      .full_first
+        cmp     edx, 0x14f
+        jne     .full_arrows
+        mov     edi, -2
+        jmp     .full_browse
+.full_first:
+        mov     edi, 2
+        jmp     .full_browse
+.full_arrows:
 end if
         cmp     edx, 0x14b
         je      .full_previous
@@ -860,6 +968,7 @@ if defined ZSEA_VIEWER
 include '../zsea/info.inc'
 include '../zsea/sort.inc'
 include '../zsea/options.inc'
+include '../zsea/wallpaper.inc'
 include '../zsea/bilinear.inc'
 include '../zsea/settings.inc'
 include '../zsea/zoom.inc'

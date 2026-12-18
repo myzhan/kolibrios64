@@ -351,6 +351,14 @@ apply_wallpaper:
         mov     edx, [view_height]
         mov     [source_width], eax
         mov     [source_height], edx
+if defined ZSEA_VIEWER
+        cmp     dword [wall_mode],ZSEA_WALL_CROP
+        jb      .regular
+        mov     eax,BACKGROUND_MAX_WIDTH
+        mov     edx,BACKGROUND_MAX_HEIGHT
+        jmp     .dimensions
+.regular:
+end if
         ; The compositor needs at most one logical desktop. Stretch samples
         ; the whole view, while tiling retains the visible top-left pixels.
         mov     ecx,BACKGROUND_MAX_WIDTH
@@ -397,7 +405,15 @@ apply_wallpaper:
         add     rax,rsi
 .render:
         mov     [render_dst],rax
+if defined ZSEA_VIEWER
+        cmp     dword [wall_mode],ZSEA_WALL_CROP
+        jb      .normal
+        call    zsea_wall_render
+        jmp     .rendered
+.normal:
+end if
         call    render_image
+.rendered:
         test    eax,eax
         jnz     .release
         mov     edi,SYSTEM_BACKGROUND
@@ -406,6 +422,12 @@ apply_wallpaper:
         shl     edx, 16
         or      edx, [render_width]
         mov     r10d, [wall_mode]
+if defined ZSEA_VIEWER
+        cmp     r10d,ZSEA_WALL_CROP
+        jb      .publish_mode
+        mov     r10d,BACKGROUND_STRETCH
+.publish_mode:
+end if
         cmp     byte [wall_restore],0
         jne     .publish
         or      r10d, BACKGROUND_PERSIST
@@ -429,6 +451,10 @@ apply_wallpaper:
         jne     .ok
         ; Only an unmodified absolute image can be faithfully reopened.
         xor     r8d,r8d
+if defined ZSEA_VIEWER
+        cmp     dword [wall_mode],ZSEA_WALL_CROP
+        jae     .save                   ; S/T cannot describe a composed frame
+end if
         cmp     byte [path],'/'
         jne     .save
         mov     al,[turn]

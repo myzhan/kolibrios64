@@ -5,10 +5,10 @@ import struct
 
 h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 MASK = 0xffffffff
-BODY = bytes(range(255)) * 7 + b'end'
+BODY = bytes(range(255)) * 25 + b'end'
 
 
-def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, dns_ip):
+def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, dns_ip, ip_fragment):
     d = h['Desktop'](art)
     d.click(32,754)
     d.click(100,544)
@@ -25,7 +25,15 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
     def deliver(proto, data, src=peer_ip):
         header = struct.pack('!BBHHHBBH4s4s',0x45,0,20+len(data),1,0x4000,64,proto,0,src,guest_ip)
         header = header[:10] + struct.pack('!H',checksum(header)) + header[12:]
-        send(guest_mac+peer_mac+b'\x08\x00'+header+data)
+        packet = guest_mac + peer_mac + b'\x08\x00' + header + data
+        if len(data) <= 1480:
+            send(packet)
+            return
+        # The last segment spans a receive page and carries FIN. Deliver
+        # its IP tail first so neither FIN nor payload is visible early.
+        for start in reversed(range(0, len(data), 1480)):
+            stop = start + 1480 if start + 1480 < len(data) else None
+            send(ip_fragment(packet, 701, start, stop))
 
     def next_tcp(predicate):
         nonlocal client, last_ts
@@ -135,4 +143,4 @@ def check(art, send, frames, checksum, guest_mac, peer_mac, guest_ip, peer_ip, d
     fat = runpy.run_path(str(h['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
     assert fat((art/'disk.img').read_bytes()).read('/WIRE.BIN') == BODY
     d.key('esc')
-    print('PASS: HTTP hostname, SYN and data retries, peer MSS, negotiated window scaling, timestamps and PAWS, zero-window persist, partial ACK, wraparound, overlap, duplicate/out-of-order segments, checksum, FIN and exact FAT32 bytes')
+    print('PASS: HTTP hostname, SYN and data retries, peer MSS, negotiated window scaling, timestamps and PAWS, zero-window persist, partial ACK, wraparound, overlap, duplicate/out-of-order segments, checksum, fragmented FIN and exact FAT32 bytes')

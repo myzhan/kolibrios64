@@ -62,6 +62,8 @@ app_h_serial:
         je      .latency
         cmp     r15, SERIAL_FTDI_LATENCY_SET
         je      .latency
+        cmp     r15, SERIAL_FTDI_BITMODE
+        je      .ftdi_gpio
         cmp     r15, SERIAL_FTDI_GPIO
         je      .ftdi_gpio
         cmp     r15, SERIAL_FTDI_PINS
@@ -156,13 +158,19 @@ app_h_serial:
         je      .invalid
         test    byte [rbx+usb_serial_ftdi_flags],FTDI_AM_DIVISOR
         jnz     .invalid
-        cmp     qword [r12+CPU_FRAME_RDX],255
+        mov     r14,[r12+CPU_FRAME_RDX]
+        cmp     r15,SERIAL_FTDI_BITMODE
+        je      .bitmode
+        cmp     r14,255
+        ja      .invalid
+        or      r14d,SERIAL_BITMODE_ASYNC
+.bitmode:
+        cmp     r14,0xffff
         ja      .invalid
         call    tx_drained
         jnc     .busy
         mov     rcx,rbx
-        mov     edx,[r12+CPU_FRAME_RDX]
-        or      edx,0x100              ; asynchronous bit-bang
+        mov     edx,r14d
         call    [rbx+usb_serial_bitmode]
         cmp     eax,APP_EINVAL
         je      .signed
@@ -175,6 +183,8 @@ app_h_serial:
         cmp     qword [rbx+usb_serial_bitmode],0
         je      .invalid
         cmp     byte [rbx+usb_serial_gpio],0
+        je      .invalid
+        cmp     byte [rbx+usb_serial_gpio],SERIAL_BITMODE_MPSSE shr 8
         je      .invalid
         mov     rcx,rbx
         call    [rbx+usb_serial_pins]

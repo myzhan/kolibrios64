@@ -495,13 +495,17 @@ ahci_issue:
         or      eax, 0x40
         jmp     .prdt
 .packet_fis:
-        mov     rax, [r10]
-        mov     [r15 + AHCI_DMA_TABLE + 64], rax
-        mov     rax, [r10 + 8]
-        mov     [r15 + AHCI_DMA_TABLE + 72], rax
-        test    r13d, r13d
-        jz      .packet_header
+        ; Match blkdev/ahci.inc:ahci_atapi_cmd. IDENTIFY PACKET
+        ; selects a 12- or 16-byte CDB. Leave unused ACMD bytes zero.
+        mov     rsi, r10
+        lea     rdi, [r15 + AHCI_DMA_TABLE + 64]
+        movzx   ecx, byte [ata_packet_words]
+        rep     movsw
         mov     al, [ata_packet_features]
+        test    r13d, r13d
+        jnz     .packet_features
+        and     al, 1                   ; no DMADIR for a non-data command
+.packet_features:
         mov     [r15 + AHCI_DMA_TABLE + 3], al
         test    al, 1
         jnz     .packet_header
@@ -613,8 +617,19 @@ ahci_issue:
         lfence
         test    ebp, ebp
         jnz     .success               ; AHCI does not define PRDBC for NCQ
-        cmp     dword [r15 + AHCI_DMA_COMMANDS + 4], r13d
+        mov     r8d, [r15 + AHCI_DMA_COMMANDS + 4] ; PRDBC
+        cmp     r8d, r13d
+        je      .success
+        ja      .error
+        cmp     bl, ATAPI_PACKET
         jne     .error
+        ; The device completed the PACKET. A short reply must not
+        ; take the whole port offline or expose an incomplete sector.
+        lea     rcx, [r15 + AHCI_DMA_TABLE + 64]
+        lea     rdx, [r15 + AHCI_DMA_BUFFER]
+        mov     r9d, r13d
+        call    atapi_short_packet
+        jmp     .out
 .success:
         xor     eax, eax
 .out:

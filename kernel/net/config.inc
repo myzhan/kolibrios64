@@ -74,12 +74,15 @@ net_config_apply:
         mov     ecx, NET_CONFIG_SIZE / 4
         cld
         rep     movsd
-        jne     tcp_time_wait_clear
+        je      .same_address
+        call    net_frag_clear
+        jmp     tcp_time_wait_clear
+.same_address:
         ret
 
 net_config_clear:
         mov     qword [net_config], 0
         mov     qword [net_config + 8], 0
-        ret
+        jmp     net_frag_clear
 
 include '../../user/common/net-config-check.inc'

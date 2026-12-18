@@ -229,6 +229,13 @@ hda_codec_setup:
         xor     eax,eax
         mov     ecx,128*2/8
         rep stosq
+        lea     rdi,[hda_mute_gain]
+        mov     ecx,128/8
+        rep stosq
+        mov     byte [hda_mute_retries],0
+        mov     al,byte [pcm_volume_mute]
+        mov     [hda_mute_target],al
+        xor     eax,eax
         mov     [hda_jack_ctl],eax
         mov     byte [hda_jack_active],0
         ; intel_hda/hda_generic.inc parse_output: prefer a routable line
@@ -359,17 +366,18 @@ hda_find_output:
         app_leave
         ret
 
-; The desktop calls this outside IRQ context. Keep the same DAC stream
-; running while changing only the output pin controls.
+; The desktop calls this outside IRQ context. Keep the DAC stream
+; running. Amp control also applies on codecs without jack detection.
 hda_jack_tick:
-        cmp     dword [hda_jack_ctl],0
-        je      .done
-        cmp     dword [hda_speaker],0
-        je      .done
         cmp     byte [pcm_backend],PCM_HDA
         jne     .done
         push    r14
         mov     r14,HDA_MMIO
+        call    hda_mute_tick
+        cmp     dword [hda_jack_ctl],0
+        je      .restore
+        cmp     dword [hda_speaker],0
+        je      .restore
         mov     eax,[r14+30h]
         sub     eax,[hda_jack_polled]
         cmp     eax,HDA_JACK_INTERVAL
@@ -377,6 +385,52 @@ hda_jack_tick:
         call    hda_jack_poll
 .restore:
         pop     r14
+.done:
+        ret
+
+; intel_hda/hdaudio.asm set_master_vol, put_volume_mute. The PCM mixer
+; scales new samples. Mute the output amplifiers too, including samples
+; already queued for DMA. One stereo verb per NID handles shared routes.
+; R14 = HDA MMIO. Retry a timeout at most twice, at 100 ms intervals.
+hda_mute_tick:
+        mov     al,byte [pcm_volume_mute]
+        cmp     al,[hda_mute_target]
+        jne     .changed
+        cmp     byte [hda_mute_retries],0
+        je      .done
+        mov     eax,[r14+30h]
+        sub     eax,[hda_mute_polled]
+        cmp     eax,HDA_JACK_INTERVAL
+        jb      .done
+        jmp     .send
+.changed:
+        mov     [hda_mute_target],al
+        mov     byte [hda_mute_retries],3
+.send:
+        app_enter
+        mov     eax,[r14+30h]
+        mov     [hda_mute_polled],eax
+        dec     byte [hda_mute_retries]
+        mov     ebx,[hda_first_node]
+.next:
+        movzx   edx,byte [hda_mute_gain+rbx]
+        test    edx,edx
+        jz      .skip
+        cmp     byte [hda_mute_target],0
+        jne     .write
+        and     edx,7fh
+.write:
+        or      edx,HDA_SET_AMP+0b000h
+        mov     ecx,ebx
+        call    hda_verb
+        jc      .out
+.skip:
+        inc     ebx
+        cmp     ebx,[hda_end_node]
+        jb      .next
+        mov     byte [hda_mute_retries],0
+.out:
+        app_leave
 .done:
         ret
 
@@ -631,7 +685,18 @@ hda_codec_route:
         cmovz   ecx,[hda_group]
         call    hda_verb
         jc      .amp_done
+        test    edi,8000h               ; output amp, not a mixer input
+        jz      .gain
+        test    eax,eax                 ; bit 31: mute implemented
+        jns     .gain
+        or      al,80h
+        mov     [hda_mute_gain+rbx],al
+        cmp     byte [hda_mute_target],0
+        jne     .muted
+.gain:
         and     eax,7fh                 ; codec's 0 dB gain step
+.muted:
+        movzx   eax,al
         or      eax,edi
         lea     edx,[rax+HDA_SET_AMP]
         mov     ecx,ebx

@@ -27,6 +27,10 @@ def check(bin_dir):
 hda_model_mmio rb 128
 hda_model_dma rb 2048
 hda_model_presence dd 0
+hda_model_amp_writes dd 0
+hda_model_amp_gain db 0
+hda_model_amp_fail db 0
+hda_model_amp_target db 0
 hda_model_stop_busy db 0
 hda_model_stale db 0
 hda_model_response db 2
@@ -64,7 +68,7 @@ hda_model_done db 0'''),
                 time.sleep(.1)
             else:
                 raise ValueError(f'HDA jack fixture timed out:\n{log}')
-    print('PASS HDA ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, EAPD, jack insertion/removal, mute retry, and firmware-disabled detection')
+    print('PASS HDA ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD, jack insertion/removal, mute retry, and firmware-disabled detection')
 
 
 if __name__ == '__main__':

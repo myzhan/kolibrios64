@@ -46,9 +46,12 @@ tcp_time_wait_receive:
         mov     eax, [r12]      ; both ports, in incoming wire order
         rol     eax, 16
         mov     edx, [rbp + 12]
+        mov     r9d, [rbp + 16]
         mov     ecx, TCP_TIME_WAIT_SLOTS
 .find:
         cmp     eax, dword [rdi + tcp_local_port]
+        jne     .next
+        cmp     r9d, [rdi + tcp_local_ip]
         jne     .next
         cmp     edx, [rdi + tcp_remote]
         jne     .next
@@ -88,9 +91,6 @@ tcp_time_wait_receive:
 tcp_time_wait_ack:
         cmp     byte [net_tcp_time_wait_pending], 0
         je      .none
-        call    net_reap_tx
-        cmp     byte [net_tx_busy], 0
-        jne     .busy
         lea     r13, [net_tcp_time_wait]
         mov     ecx, TCP_TIME_WAIT_SLOTS
 .find:
@@ -107,6 +107,12 @@ tcp_time_wait_ack:
         clc
         ret
 .send:
+        call    tcp_tx_blocked
+        jnc     .emit
+        mov     byte [r13 + tcp_ack_due], 1
+        stc
+        ret
+.emit:
         mov     r10d, [r13 + tcp_nxt]
         mov     ebx, TCP_ACK
         xor     r15d, r15d

@@ -98,6 +98,69 @@ def packet_link(peer):
     return send, frames
 
 
+def ip_fragment(packet, ident, start, stop=None, *, flags=0, corrupt=False):
+    part = packet[34 + start:None if stop is None else 34 + stop]
+    header = bytearray(packet[14:34])
+    field = start // 8 | (0x2000 if stop is not None else 0) | flags
+    struct.pack_into('!HHH', header, 2, 20 + len(part), ident, field)
+    header[10:12] = bytes(2)
+    struct.pack_into('!H', header, 10, checksum(header) ^ int(corrupt))
+    return packet[:14] + header + part
+
+
+def check_fragments(send, frames):
+    def fragment(seq, start, stop=None, **options):
+        send(ip_fragment(echo_request(seq, payload), seq, start, stop, **options))
+
+    def expect(sequences, seconds):
+        pending = set(sequences)
+        for packet in frames(seconds):
+            if len(packet) < 42 or packet[12:14] != IPV4 or packet[23] != 1:
+                continue
+            total, ident, field = struct.unpack_from('!HHH', packet, 16)
+            body = packet[34:14+total]
+            if (ident not in pending or field or total != 28 + len(payload)
+                    or packet[:12] != PEER_MAC + GUEST_MAC or packet[26:34] != GUEST_IP + PEER_IP
+                    or checksum(packet[14:34]) or checksum(body) or body[:2] != bytes(2)
+                    or body[4:] != struct.pack('!HH', 0x2345, ident) + payload):
+                raise ValueError(f'bad or unexpected reassembled reply {ident}')
+            pending.remove(ident)
+        if pending:
+            raise ValueError(f'missing reassembled replies {pending}')
+
+    payload = bytes(range(25))  # 33 bytes with ICMP header, one-byte tail
+    fragment(100, 0, 16)
+    fragment(101, 32)
+    fragment(100, 32)
+    fragment(101, 16, 32)
+    fragment(101, 0, 16)
+    expect([101], 1)
+    fragment(100, 16, 32)
+    expect([100], 1)
+    fragment(102, 0, 16)
+    fragment(102, 8, 24)         # overlap must invalidate the set
+    fragment(102, 16)
+    fragment(103, 0, 16, flags=0x4000)
+    fragment(103, 16)
+    fragment(104, 0, 16, corrupt=True)
+    fragment(104, 16)
+    fragment(105, 0, 15)         # non-final fragment requires eight-byte alignment
+    fragment(105, 16)
+    fragment(108, 0, 16)
+    fragment(108, 16, flags=0x8000)
+    fragment(106, 0, 16)
+    expect([], 17)               # 15 seconds from first arrival
+    fragment(106, 16)
+    expect([], 1)
+    fragment(106, 0, 16)
+    expect([106], 1)
+    payload = bytes(range(256)) * 5 + bytes(192)
+    fragment(107, 0, 800)
+    fragment(107, 800)
+    expect([107], 1)
+    print('PASS: IPv4 reassembly, holes, overlap, bad headers, expiration and MTU boundary')
+
+
 def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', listen=False,
                sntp=False, dhcp=False, *, link_toggle=False, msi_disk=None):
     global GUEST_MAC
@@ -153,7 +216,7 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
         found = True
     if not found:
         raise ValueError('no valid IPv4 echo reply')
-    print('PASS: IPv4 and odd-length ICMP checksums, echo payload, fragment and checksum rejection')
+    print('PASS: IPv4 and odd-length ICMP checksums, echo payload, incomplete fragment and checksum rejection')
 
     # Exercise ring boundary crossings, odd-length PIO and all four RTL8139 TX slots.
     for seq in range(4, 72 if nic in USB_NICS else 36):
@@ -174,6 +237,8 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
             raise ValueError(f'{nic} lost echo {seq}')
     print(f'PASS: {nic} sustained bidirectional near-MTU frames')
 
+    if nic == 'virtio-net-pci' and config:
+        check_fragments(send, frames)
     if dhcp:
         check_dhcp = runpy.run_path(str(Path(__file__).with_name('dhcp-peer.py')))['check']
         check_dhcp(art, send, frames, checksum, GUEST_MAC, PEER_MAC)
@@ -188,7 +253,7 @@ def check_link(peer, art, dns, tftp, config, tcp=False, nic='virtio-net-pci', li
         return
     if tcp:
         check_tcp = runpy.run_path(str(Path(__file__).with_name('tcp-peer.py')))['check']
-        check_tcp(art, send, frames, checksum, GUEST_MAC, PEER_MAC, GUEST_IP, PEER_IP, DNS_IP)
+        check_tcp(art, send, frames, checksum, GUEST_MAC, PEER_MAC, GUEST_IP, PEER_IP, DNS_IP, ip_fragment)
         if not (dns or tftp or config):
             return
     check_apps(art, send, frames, dns, tftp, config, nic, link_toggle=link_toggle, msi_disk=msi_disk)
@@ -372,6 +437,24 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, 
     expect('netstat-device', 216, 271, NIC_NAMES[nic], 'e9edf2')
     expect('netstat-mac', 397, 308, GUEST_MAC.hex(':').upper(), 'e9edf2')
     expect('netstat-ipv4', 397, 336, '10.0.2.15', 'e9edf2')
+    if nic == 'virtio-net-pci':
+        keys('pgup')
+        expect('loopback-device', 216, 271, 'Loopback', 'e9edf2')
+        expect('loopback-address', 397, 336, '127.0.0.1', 'e9edf2')
+        keys('tab')
+        expect('loopback-mask', 397, 372, '255.0.0.0', 'e9edf2')
+        expect('loopback-mtu', 397, 456, '65535', 'e9edf2')
+        click(610, 314)
+        expect('adapter-mtu', 397, 456, '1500', 'e9edf2')
+        expect('ip-counts', 578, 456, 'IPv4 RX', 'acbccd')
+        keys('pgdn', 'tab')
+        expect('arp-loopback', 397, 372, '0', 'e9edf2')
+        click(720, 390)
+        expect('icmp-loopback', 397, 400, '0', 'e9edf2')
+        keys('tab', 'tab', 'tab')
+        expect('loopback-bytes', 216, 428, 'Received bytes', 'acbccd')
+        keys('pgdn')
+        expect('netstat-return', 216, 271, NIC_NAMES[nic], 'e9edf2')
     if link_toggle:
         runtime['monitor'](art, 'set_link knet off')
         expect('carrier-loss', 397, 271, 'Link down', 'acbccd')
@@ -409,7 +492,7 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, 
                 return src, udp[8:10], question
         raise ValueError('guest sent no DNS query')
 
-    def send_dns(port, payload, corrupt=False, resolver=DNS_IP):
+    def send_dns(port, payload, corrupt=False, resolver=DNS_IP, *, split=False):
         length = 8 + len(payload)
         header = (struct.pack('!BBHHHBBH', 0x45, 0, 20 + length, 0, 0, 64, 17, 0) + resolver + GUEST_IP)
         header = header[:10] + struct.pack('!H', checksum(header)) + header[12:]
@@ -417,7 +500,12 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, 
         check = checksum(resolver + GUEST_IP + struct.pack('!BBH', 0, 17, length) + udp) or 0xffff
         check ^= int(corrupt)
         udp = udp[:6] + struct.pack('!H', check) + udp[8:]
-        send(GUEST_MAC + PEER_MAC + IPV4 + header + udp)
+        packet = GUEST_MAC + PEER_MAC + IPV4 + header + udp
+        if split:
+            send(ip_fragment(packet, 101, 16))
+            send(ip_fragment(packet, 101, 0, 16))
+        else:
+            send(packet)
 
     port, transaction, question = dns_query(('example', 'test'))
     header = transaction + struct.pack('!HHHHH', 0x8180, 1, 2, 0, 0)
@@ -427,7 +515,7 @@ def check_apps(art, send, frames, dns, tftp, config, nic, *, link_toggle=False, 
     time.sleep(0.15)
     send_dns(port, header + question + answer[:-1])
     time.sleep(0.15)
-    send_dns(port, header + question + answer)
+    send_dns(port, header + question + answer, split=nic == 'virtio-net-pci' and config)
     expect('dns-first-address', 220, 381, '192.0.2.4', 'e9edf2')
     expect('dns-second-address', 220, 403, '198.51.100.8', 'e9edf2')
     keys('delete')

@@ -4,8 +4,6 @@ app_h_tcp_listen:
         app_enter
         mov     r12, rcx
         mov     rbp, [app_task_running]
-        cmp     byte [net_ready], 0
-        je      .unreachable
         cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_NET_TCP_ACCEPT
         je      .accept
 
@@ -87,8 +85,6 @@ app_h_tcp_listen:
 .nomem:
         mov     rax, APP_ENOMEM
         jmp     .out
-.unreachable:
-        mov     rax, APP_ENOTREADY
 .out:
         app_leave
         ret
@@ -108,10 +104,14 @@ tcp_receive_listener:
         jz      .out
         cmp     al, 224
         jae     .out
+        lea     rdx, [net_loop_frame + ETH_HEADER]
+        cmp     rbp, rdx
+        je      .local
         cmp     eax, [net_ipv4]
         je      .out
         test    byte [rbp - ETH_HEADER + 6], 1
         jnz     .out
+.local:
         mov     ax, [r12 + 2]
         mov     r13,[net_tcp_sockets]
 .find:
@@ -156,6 +156,11 @@ tcp_receive_listener:
         mov     [r13 + tcp_parent], rax
         mov     eax, [rbp + 12]
         mov     [r13 + tcp_remote], eax
+        mov     eax, [rbp + 16]
+        mov     [r13 + tcp_local_ip], eax
+        lea     rax, [net_loop_frame + ETH_HEADER]
+        cmp     rbp, rax
+        sete    byte [r13 + tcp_loop]
         mov     ax, [r12 + 2]
         mov     [r13 + tcp_local_port], ax
         mov     ax, [r12]

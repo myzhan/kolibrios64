@@ -289,6 +289,7 @@ run_qemu_desktop() {
     run_check rename-local python3 tests/stage2-desktop/check-rename-local.py --bin-dir "$bin"
     run_check classic-hotkeys python3 tests/stage2-desktop/check-classic-hotkeys.py --bin-dir "$bin"
     run_check classic-hotkeys-usb python3 tests/stage2-desktop/check-classic-hotkeys.py --usb --bin-dir "$bin"
+    run_check scrshoot python3 tests/stage2-desktop/check-scrshoot.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

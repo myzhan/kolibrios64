@@ -32,6 +32,14 @@ SERIAL_BREAK = 17            ; owned UART, RDX = 1 assert or 0 release
 ; RAX = total present, RDX = complete entries copied. Original SP_PORT_ENUM_ENTRY.
 SERIAL_ENUMERATE = 18
 SERIAL_GET_VERSION = 19       ; independent of COM number, returns compatible:current
+; Owned COM5/7. RDX = mode OR 8-bit direction mask (zero on RESET).
+; Drain writes first. Changing modes discards pending input. Use SERIAL_WRITE
+; and SERIAL_READ for MPSSE command/reply bytes and synchronous GPIO samples.
+SERIAL_FTDI_BITMODE = 20
+SERIAL_BITMODE_RESET = 0
+SERIAL_BITMODE_ASYNC = 0x100
+SERIAL_BITMODE_MPSSE = 0x200
+SERIAL_BITMODE_SYNCBB = 0x400
 SERIAL_COMPATIBLE_API_VER = 1
 SERIAL_API_VERSION = (SERIAL_COMPATIBLE_API_VER shl 16) or 1
 SERIAL_ENTRY_ID = 0           ; u32 COM number

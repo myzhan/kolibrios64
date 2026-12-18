@@ -326,6 +326,7 @@ start:
         cmp     dword [serial_port+serial_tx_tail],512
         jne     fail
         mov     rcx,r12
+        mov     byte [r12+usb_serial_ftdi_flags],0
         mov     edx,0x155
         call    usb_ftdi_bitmode
         test    eax,eax
@@ -423,6 +424,98 @@ start:
         cmp     byte [serial_port+serial_rx+515],'R'
         jne     fail
 
+        ; A BM cannot execute MPSSE. R supports synchronous bit-bang only.
+        mov     rcx,r12
+        mov     edx,SERIAL_BITMODE_SYNCBB
+        call    usb_ftdi_bitmode
+        cmp     eax,APP_EINVAL
+        jne     fail
+        mov     byte [r12+usb_serial_ftdi_flags],FTDI_CAN_SYNCBB
+        mov     rcx,r12
+        mov     edx,SERIAL_BITMODE_MPSSE
+        call    usb_ftdi_bitmode
+        cmp     eax,APP_EINVAL
+        jne     fail
+        mov     rcx,r12
+        mov     edx,0x0300
+        call    usb_ftdi_bitmode
+        cmp     eax,APP_EINVAL
+        jne     fail
+        mov     rcx,r12
+        call    usb_serial_service
+        cmp     qword [r12+usb_serial_rx_pending],0
+        je      fail
+        mov     rcx,r12
+        mov     edx,SERIAL_BITMODE_SYNCBB or 0x55
+        call    usb_ftdi_bitmode
+        test    eax,eax
+        jnz     fail
+        cmp     byte [r12+usb_serial_gpio],4
+        jne     fail
+        cmp     qword [r12+usb_serial_rx_pending],0
+        jne     fail
+        cmp     dword [serial_port+serial_rx_tail],516
+        jne     fail
+        mov     rcx,r12
+        call    usb_serial_service
+        mov     rdx,[r12+usb_serial_rx_pending]
+        test    rdx,rdx
+        jz      fail
+        mov     byte [serial_dma+8192+USB_SERIAL_BUFFER_BYTES+2],0xaa
+        mov     rcx,r12
+        mov     r9d,3
+        mov     r8d,(XHCI_TRB_SHORT shl 24) or 509
+        call    usb_serial_event
+        cmp     byte [serial_port+serial_rx+516],0xaa
+        jne     fail
+
+        ; FT2232H channel A. A bad MPSSE opcode returns 0xFA and the opcode.
+        mov     dword [xhci_current_id],0x60100403
+        mov     word [xhci_current_revision],0x0700
+        call    usb_ftdi_identify
+        mov     rcx,r12
+        mov     edx,SERIAL_BITMODE_MPSSE
+        call    usb_ftdi_bitmode
+        test    eax,eax
+        jnz     fail
+        cmp     byte [r12+usb_serial_gpio],2
+        jne     fail
+        mov     byte [serial_port+serial_tx+514],0xab
+        mov     dword [serial_port+serial_tx_head],515
+        mov     rcx,r12
+        call    usb_serial_service
+        cmp     byte [serial_dma+8192],0xab
+        jne     fail
+        mov     rdx,[r12+usb_serial_tx_pending]
+        test    rdx,rdx
+        jz      fail
+        mov     rcx,r12
+        mov     r9d,4
+        mov     r8d,XHCI_TRB_SUCCESS shl 24
+        call    usb_serial_event
+        mov     rdx,[r12+usb_serial_rx_pending]
+        test    rdx,rdx
+        jz      fail
+        mov     word [serial_dma+8192+USB_SERIAL_BUFFER_BYTES+2],0xabfa
+        mov     rcx,r12
+        mov     r9d,3
+        mov     r8d,(XHCI_TRB_SHORT shl 24) or 508
+        call    usb_serial_event
+        cmp     dword [serial_port+serial_rx_head],519
+        jne     fail
+        cmp     word [serial_port+serial_rx+517],0xabfa
+        jne     fail
+        mov     rcx,r12
+        xor     edx,edx
+        call    usb_ftdi_bitmode
+        test    eax,eax
+        jnz     fail
+        cmp     byte [r12+usb_serial_gpio],0
+        jne     fail
+        cmp     dword [serial_port+serial_rx_tail],519
+        jne     fail
+        mov     dword [r12+usb_serial_control_iface],0
+
         ; A failed Stop Endpoint must not reset the GPIO mode underneath TX.
         mov     qword [serial_port+serial_owner],1
         mov     rcx,r12
@@ -430,7 +523,7 @@ start:
         call    usb_ftdi_bitmode
         test    eax,eax
         jnz     fail
-        mov     dword [serial_port+serial_tx_head],515
+        mov     dword [serial_port+serial_tx_head],516
         mov     rcx,r12
         call    usb_serial_service
         cmp     qword [r12+usb_serial_tx_pending],0
@@ -445,7 +538,7 @@ start:
         jne     fail
         cmp     dword [control_count],setups.count
         jne     fail
-        cmp     dword [command_count],10
+        cmp     dword [command_count],12
         jne     fail
         mov     eax,0x21
         jmp     finish
@@ -504,16 +597,22 @@ xhci_command:
         jne     fail
         jmp     .ok
 .purge_commands:
+        cmp     eax,9
+        je      .stop_rx
         cmp     eax,5
         jne     .rx_dequeue
+.stop_rx:
         cmp     r8d,(2 shl 24) or (3 shl 16) or (XHCI_TRB_STOP_EP shl 10)
         jne     fail
         mov     r9d,3
         mov     rdx,[r12+usb_serial_rx_pending]
         jmp     .stopped
 .rx_dequeue:
+        cmp     eax,10
+        je      .verify_rx
         cmp     eax,6
         jne     .tx_stop
+.verify_rx:
         cmp     r8d,(2 shl 24) or (3 shl 16) or (XHCI_TRB_SET_DEQ shl 10)
         jne     fail
         lea     rax,[serial_dma+4097]
@@ -533,7 +632,7 @@ xhci_command:
         call    usb_serial_event
         jmp     .ok
 .stop_error:
-        cmp     eax,9
+        cmp     eax,11
         jne     fail
         cmp     r8d,(2 shl 24) or (4 shl 16) or (XHCI_TRB_STOP_EP shl 10)
         jne     fail
@@ -669,11 +768,11 @@ end macro
 models:
         model 0x60010403,0x0200,0,FTDI_AM_DIVISOR,0
         model 0x60010403,0x0400,0,0,0
-        model 0x60010403,0x0600,0,0,0
-        model 0x60100403,0x0500,0,0,1
-        model 0x60100403,0x0700,0,FTDI_HIGH_SPEED,1
-        model 0x60110403,0x0800,0,FTDI_HIGH_SPEED,1
-        model 0x60140403,0x0900,0,FTDI_HIGH_SPEED,1
+        model 0x60010403,0x0600,0,FTDI_CAN_SYNCBB,0
+        model 0x60100403,0x0500,0,FTDI_CAN_MPSSE or FTDI_CAN_SYNCBB,1
+        model 0x60100403,0x0700,0,FTDI_HIGH_SPEED or FTDI_CAN_MPSSE or FTDI_CAN_SYNCBB,1
+        model 0x60110403,0x0800,0,FTDI_HIGH_SPEED or FTDI_CAN_MPSSE or FTDI_CAN_SYNCBB,1
+        model 0x60140403,0x0900,0,FTDI_HIGH_SPEED or FTDI_CAN_MPSSE or FTDI_CAN_SYNCBB,1
         model 0x60150403,0x1000,0,0,1
         model 0x60100403,0x0100,1,0,0
         model 0x60140404,0x0900,1,0,0
@@ -734,6 +833,12 @@ setups:
 .reopen = ($ - setups) / 8
         dq 0x0000000000010040         ; purge receive queue
         dq 0x0000000000020040         ; purge transmit queue
+        dq 0x0000000004550b40         ; FT232R synchronous bit-bang
+        dq 0x0000000000010040         ; discard previous UART data
+        dq 0x0000000102000b40         ; FT2232H MPSSE channel A
+        dq 0x0000000100010040
+        dq 0x0000000100000b40         ; return to UART
+        dq 0x0000000100010040
         dq 0x0000000001550b40         ; re-enter bit-bang for failing cancellation
 .count = ($ - setups) / 8
 

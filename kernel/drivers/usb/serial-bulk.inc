@@ -33,7 +33,7 @@ virtual at 0
         usb_serial_rx_discard    db ?
         usb_serial_status_bytes  db ?
         usb_serial_ftdi_flags    db ?
-        usb_serial_gpio          db ?
+        usb_serial_gpio          db ?   ; FTDI mode byte, zero for UART
         usb_serial_stopping      db ?
         usb_serial_event_enabled db ?
         usb_serial_error_enabled db ?
@@ -314,8 +314,9 @@ usb_serial_service:
         call    xhci_bulk_submit
         mov     [r12+usb_serial_tx_pending],rdx
 .rx:
-        cmp     byte [r12+usb_serial_gpio],0
-        jne     .out
+        ; Only async bit-bang uses explicit READ_PINS instead of bulk IN.
+        cmp     byte [r12+usb_serial_gpio],SERIAL_BITMODE_ASYNC shr 8
+        je      .out
         cmp     qword [r12+usb_serial_rx_pending],0
         jne     .out
         mov     edx,dword [r12+usb_serial_pipes+USB_BULK_PIPE_SIZE+USB_BULK_PACKET]

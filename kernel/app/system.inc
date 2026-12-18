@@ -71,6 +71,8 @@ app_h_system:
 .not_session:
         cmp     rax,SYSTEM_READ_KEY_TEXT
         je      app_h_read_key.text
+        cmp     rax, SYSTEM_NET_INTERFACES
+        je      .network
         lea     rdx, [rax - SYSTEM_NET_DHCP_START]
         cmp     rdx, SYSTEM_NET_DHCP_STATUS - SYSTEM_NET_DHCP_START
         jbe     .dhcp
@@ -81,18 +83,27 @@ app_h_system:
         cmp     dword [net_ipv4], 0
         jne     .dispatch
 .no_new_network:
+        ; Bind/listen are also used by the loopback interface. Only
+        ; operations requiring an external route wait for configuration.
+        cmp     rax, SYSTEM_NET_UDP_SEND
+        je      .check_datagram
+        cmp     rax, SYSTEM_NET_DGRAM_SEND
+        je      .check_datagram
         cmp     rax, SYSTEM_NET_PING
-        je      .network_unavailable
-        cmp     rax, SYSTEM_NET_UDP_OPEN
-        je      .network_unavailable
-        cmp     rax, SYSTEM_NET_DGRAM_OPEN
-        je      .network_unavailable
+        je      .check_peer
+        cmp     rax, SYSTEM_NET_TRACE
+        je      .check_peer
         cmp     rax, SYSTEM_NET_TCP_CONNECT
-        je      .network_unavailable
+        je      .check_peer
         cmp     rax, SYSTEM_NET_STREAM_OPEN
-        je      .network_unavailable
-        cmp     rax, SYSTEM_NET_TCP_LISTEN
-        je      .network_unavailable
+        jne     .dispatch
+.check_peer:
+        cmp     byte [r12 + CPU_FRAME_RSI], 127
+        jne     .network_unavailable
+        jmp     .dispatch
+.check_datagram:
+        cmp     byte [r12 + CPU_FRAME_R10], 127
+        jne     .network_unavailable
 .dispatch:
         cmp     rax,SYSTEM_NET_STREAM_PEEK
         je      .tcp

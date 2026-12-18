@@ -1,4 +1,4 @@
-; Minimal local IPv4 receive path: ARP and ICMP echo.
+; Ethernet, ARP and local IPv4 dispatch.
 ETH_HEADER = 14
 ETH_ARP = 0x0608
 ETH_IPV4 = 0x0008
@@ -10,11 +10,15 @@ IP_UDP = 17
 ICMP_HEADER = 8
 IPV4_DEFAULT_TTL = 64
 
+include 'loopback.inc'
+include 'ipv4-fragments.inc'
+
 ; RSI frame, ECX bytes. The caller owns the RX descriptor throughout.
 net_receive:
         app_enter
         mov     r12, rsi
         mov     r13d, ecx
+        add     [net_rx_bytes], r13
         xor     ebx, ebx
         mov     eax, [r12]
         mov     edx, [r12 + 4]
@@ -42,6 +46,7 @@ net_receive:
         jne     .out
         cmp     word [r12 + 18], 0x0406
         jne     .out
+        inc     qword [net_nic_stats + NET_IF_ARP - NET_IF_IP]
         call    net_ipv4ll_receive
         jc      .out
         mov     eax, [net_ipv4]
@@ -101,19 +106,29 @@ net_receive:
         mov     [net_ping_mac], eax
         mov     byte [net_ping_phase], PING_SEND
         jmp     .out
+; ECX IPv4 bytes in the private loopback frame. Only internal callers
+; can enter here. The Ethernet path cannot select it by packet contents.
+.loopback:
+        app_enter
+        lea     r12, [net_loop_frame]
+        mov     r13d, ecx
+        inc     qword [net_loop_packets]
+        add     [net_loop_bytes], r13
+        add     r13d, ETH_HEADER
+        xor     ebx, ebx
 .ipv4:
-        cmp     r13d, ETH_HEADER + IP_HEADER + ICMP_HEADER
+        cmp     r13d, ETH_HEADER + IP_HEADER + 1
         jb      .out
         lea     r14, [r12 + ETH_HEADER]
         cmp     byte [r14], 0x45
         jne     .out
         cmp     byte [r14 + 8], 0
         je      .out
-        test    word [r14 + 6], 0xffbf   ; reserved, MF and fragment offset
+        test    byte [r14 + 6], 0x80     ; reserved
         jnz     .out
         movzx   eax, word [r14 + 2]
         xchg    al, ah
-        cmp     eax, IP_HEADER + ICMP_HEADER
+        cmp     eax, IP_HEADER + 1
         jb      .out
         lea     ecx, [rax + ETH_HEADER]
         cmp     ecx, r13d
@@ -124,8 +139,37 @@ net_receive:
         call    net_checksum
         test    ax, ax
         jnz     .out
+        cmp     r12, net_loop_frame
+        je      .protocol
+        inc     qword [net_nic_stats]
+        cmp     byte [r14 + 12], 127     ; loopback never arrives over Ethernet
+        je      .out
+        mov     eax, [net_ipv4]
+        test    eax, eax
+        jz      .check_target
+        cmp     eax, [r14 + 12]          ; local peers never arrive by NIC
+        je      .out
+.check_target:
+        cmp     byte [r14 + 16], 127
+        je      .out
+        test    word [r14 + 6], 0xff3f   ; MF or fragment offset
+        jz      .transport
+        call    net_accept_destination
+        jnc     .out
+        call    net_frag_receive
+        test    rax, rax
+        jz      .out
+        mov     r12, rax
+        lea     r14, [r12 + ETH_HEADER]
+        movzx   eax, word [r14 + 2]
+        xchg    al, ah
+        mov     r15d, eax
+        lea     r13d, [r15 + ETH_HEADER]
+.transport:
+        cmp     r15d, IP_HEADER + ICMP_HEADER
+        jb      .out
         ; DHCP is the only protocol admitted before a local address
-        ; exists for this datagram. All other traffic stays unicast-only.
+        ; exists for this datagram.
         movzx   eax, byte [net_dhcp_state]
         cmp     eax, DHCP_RENEW
         jae     .dhcp_ports
@@ -139,16 +183,28 @@ net_receive:
         jne     .local
         mov     rsi, r14
         mov     ecx, r15d
+        inc     qword [net_nic_stats + NET_IF_UDP - NET_IF_IP]
         call    net_dhcp_receive
         jmp     .out
 .local:
-        test    ebx, ebx
-        jnz     .out
-        mov     eax, [net_ipv4]
+        call    net_accept_destination
+        jnc     .out
+.protocol:
+        ; Count one dispatch per reassembled transport datagram.
+        movzx   eax, byte [r14 + 9]
+        call    net_protocol_offset
         test    eax, eax
         jz      .out
-        cmp     [r14 + 16], eax
-        jne     .out
+        cmp     r12, net_loop_frame
+        jne     .nic_stats
+        inc     qword [net_loop_stats]
+        inc     qword [net_loop_stats + 8]
+        inc     qword [net_loop_stats + rax]
+        inc     qword [net_loop_stats + rax + 8]
+        jmp     .dispatch
+.nic_stats:
+        inc     qword [net_nic_stats + rax]
+.dispatch:
         cmp     byte [r14 + 9], IP_TCP
         je      .tcp
         cmp     byte [r14 + 9], IP_UDP
@@ -164,19 +220,34 @@ net_receive:
         je      .echo_reply
         cmp     word [r14 + IP_HEADER], 8
         jne     .trace_error
+        cmp     r12, net_loop_frame
+        je      .local_echo
         cmp     byte [net_tx_busy], 0
         jne     .out
+        cmp     r15d, 1500
+        jbe     .short_echo
+        cmp     dword [net_frag_left], 0
+        jne     .out
+        lea     rdi, [net_frag_tx]
+        call    .link_to
+        jmp     .echo_header
+.short_echo:
         call    .link_reply
+.echo_header:
         mov     word [rdi + 12], ETH_IPV4
         add     rdi, ETH_HEADER
         mov     rsi, r14
         mov     ecx, r15d
+        mov     rbx, rdi
         rep movsb
-        lea     rbx, [net_tx_frame + ETH_HEADER]
+        jmp     .reply
+.local_echo:
+        mov     rbx, r14
+.reply:
         mov     eax, [rbx + 12]
+        mov     edx, [rbx + 16]
         mov     [rbx + 16], eax
-        mov     eax, [net_ipv4]
-        mov     [rbx + 12], eax
+        mov     [rbx + 12], edx
         mov     byte [rbx + 8], IPV4_DEFAULT_TTL
         mov     word [rbx + 10], 0
         mov     rsi, rbx
@@ -190,6 +261,18 @@ net_receive:
         lea     ecx, [r15 - IP_HEADER]
         call    net_checksum
         mov     [rbx + 2], ax
+        cmp     r12, net_loop_frame
+        jne     .wire_echo
+        mov     ecx, r15d
+        call    .loopback               ; echo reply cannot recurse again
+        jmp     .out
+.wire_echo:
+        cmp     r15d, 1500
+        jbe     .single_echo
+        sub     r15d, IP_HEADER
+        call    net_frag_start
+        jmp     .out
+.single_echo:
         lea     ecx, [r15 + ETH_HEADER]
         call    net_send
         jmp     .out
@@ -241,6 +324,7 @@ net_receive:
 
 .link_reply:
         lea     rdi, [net_tx_frame]
+.link_to:
         mov     eax, [r12 + 6]
         mov     [rdi], eax
         mov     ax, [r12 + 10]
@@ -297,6 +381,47 @@ net_next_hop:
         xor     eax, eax
         ret
 
+; EAX = IP protocol, returns offset in stats or zero for unknown.
+net_protocol_offset:
+        cmp     eax, IP_ICMP
+        je      .icmp
+        cmp     eax, IP_UDP
+        je      .udp
+        cmp     eax, IP_TCP
+        je      .tcp
+        xor     eax, eax
+        ret
+.icmp:
+        mov     eax, NET_IF_ICMP - NET_IF_IP
+        ret
+.udp:
+        mov     eax, NET_IF_UDP - NET_IF_IP
+        ret
+.tcp:
+        mov     eax, NET_IF_TCP - NET_IF_IP
+        ret
+
+; RDX points to a kernel-built Ethernet frame. Count fragments at IP
+; level, but only the first fragment contributes to transport totals.
+net_count_tx:
+        cmp     word [rdx + 12], ETH_ARP
+        jne     .ip
+        inc     qword [net_nic_stats + NET_IF_ARP - NET_IF_IP + 8]
+        ret
+.ip:
+        cmp     word [rdx + 12], ETH_IPV4
+        jne     .out
+        inc     qword [net_nic_stats + 8]
+        test    word [rdx + ETH_HEADER + 6], 0xff1f
+        jnz     .out
+        movzx   eax, byte [rdx + ETH_HEADER + 9]
+        call    net_protocol_offset
+        test    eax, eax
+        jz      .out
+        inc     qword [net_nic_stats + rax + 8]
+.out:
+        ret
+
 ; EAX wire-order address. The TX buffer must be available.
 net_arp_request:
         mov     edx, [net_ipv4]
@@ -324,6 +449,8 @@ net_arp_request_from:
 ; RDI Ethernet frame with destination MAC, R8D destination IPv4, R9D
 ; protocol, ECX total IPv4 bytes. Return RDI at transport header.
 net_ipv4_out:
+        mov     edx, [net_ipv4]
+net_ipv4_out_from:
         call    net_tx_source
         mov     word [rdi + 12], ETH_IPV4
         add     rdi, ETH_HEADER
@@ -335,8 +462,7 @@ net_ipv4_out:
         shl     r9d, 8
         or      r9d, IPV4_DEFAULT_TTL
         mov     [rdi + 8], r9d
-        mov     eax, [net_ipv4]
-        mov     [rdi + 12], eax
+        mov     [rdi + 12], edx
         mov     [rdi + 16], r8d
         mov     rsi, rdi
         mov     ecx, IP_HEADER

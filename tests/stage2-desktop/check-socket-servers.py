@@ -80,6 +80,9 @@ def check(art, bin_dir, source):
                 ui.wait('first datagram', console_line('Datagram one', 2))
                 peer.sendto(b'Datagram two', udp_addr)
                 ui.wait('second datagram', console_line('Datagram two', 3))
+                # CR resets the column without scrolling away the listener.
+                peer.sendto(b'\r' * 2048 + b'Across fragments', udp_addr)
+                ui.wait('fragmented datagram', console_line('Across fragments', 4))
             ui.key('esc')
             ui.wait('UDP window closed', lambda rgb: not udp_ready(rgb))
             open_app(ui, 'udpserv')

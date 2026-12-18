@@ -452,6 +452,9 @@ net_send:
         inc     ecx
         jmp     .pad
 .send:
+        mov     eax, ecx
+        add     [net_tx_bytes], rax
+        call    net_count_tx
         mov     rax, [net_ops]
         jmp     qword [rax]
 net_reap_tx:

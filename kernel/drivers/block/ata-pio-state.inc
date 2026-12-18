@@ -12,6 +12,8 @@ ata_dma_phys: dd 0                      ; PRD and bounce pages are pinned
 ata_packet_words: db 0
 ata_packet_features: db 0
 ata_packet_failed: db 0
+ata_event_disabled: db 0               ; unsupported GET EVENT, per drive
+ata_disc_lock: db 0                    ; per-drive PREVENT/ALLOW state
         align 8
 ata_packet_exec: dq 0
 ata_disc_epoch: dq 0
@@ -24,6 +26,7 @@ ata_spinup: db 0                       ; allow spindle start on next data transf
 ata_ident:    db 512 dup 0
 ata_cached_block: dq -1                 ; optical LBA, saved with this medium
 ata_device_end:
+atapi_event_due: dq ATAPI_EVENT_PERIOD
 ata_poll_hz:  dq 0
 ata_sector:   db 512 dup 0
 ata_dma_probe_sector: db 512 dup 0

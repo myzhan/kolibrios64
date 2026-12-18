@@ -276,6 +276,7 @@ if defined K64_RUNTIME
         call    net_usb_refresh
         call    fs_sdhci_poll
         call    fs_ahci_poll
+        call    atapi_poll_events
         call    fsys_poll_system_dir_search
         cmp     r15b, [input_usb_devices]
         je      .input_ready
@@ -301,6 +302,7 @@ if defined K64_RUNTIME
         call    desktop_classic_clock
         call    app_window_flush
         call    net_pump
+        call    net_frag_tick
         call    net_dhcp_tick
         call    net_ipv4ll_tick
         call    net_ping_tick

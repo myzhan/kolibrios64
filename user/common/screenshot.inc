@@ -10,6 +10,13 @@ include 'events.inc'
 include 'system.inc'
 include 'screen.inc'
 include 'display-mode.inc'
+if SHOT_PNG = 0
+include 'keyboard-layout.inc'
+include 'clipboard.inc'
+include 'cjk16.inc'
+LINE_EDIT_UTF8 = 1
+TEXT_UNICODE_UTF8 = 1
+end if
 
 SYS_STAT = 8
 SYS_MUTATE = 11
@@ -38,7 +45,32 @@ frame        rd CLIENT_W * CLIENT_H
 pixels       rd SCREEN_READ_MAX_PIXELS
 preview      rd PREVIEW_W * PREVIEW_H
 encoded      rb ENCODED_BYTES
+if SHOT_PNG
 path         rb 16
+else
+SHOT_PATH_CHARS = 260
+SHOT_PATH_MAX = 4*SHOT_PATH_CHARS
+path         rb SHOT_PATH_MAX+1
+shot_pattern rb SHOT_PATH_MAX+1
+shot_edit    rb SHOT_PATH_MAX+1
+shot_first   rb 12
+shot_width_s rb 12
+shot_ticks   rb 12
+address_view rb 51*4+1
+shot_keys    rb 2
+paste_buffer rb COMMAND_PASTE_BYTES
+paste_scratch rb COMMAND_PASTE_BYTES
+cjk16_storage
+shot_digits  rd 1
+shot_deadline rq 1
+shot_autosave rb 1
+shot_field   rb 1
+shot_bad     rb 1
+input_len    rd 1
+cursor       rd 1
+first_col    rd 1
+select_all   rb 1
+end if
 number_text  rb 21
 stat_data    rb 128
 sequence     rd 1
@@ -69,8 +101,14 @@ if SHOT_PNG
         cmp     byte [rdi+6],0
         je      .direct
 .interactive:
-end if
         mov     dword [delay], 1
+else
+        lea     rsi,[shot_default]
+        lea     rdi,[shot_pattern]
+        call    shot_copy
+        mov     dword [shot_digits],4
+        mov     dword [delay],EVENT_TICKS_PER_SECOND
+end if
         lea     rax, [ready]
         mov     [message], rax
 .paint:
@@ -80,12 +118,18 @@ end if
         mov     rsi, EVENT_FOREVER
         cmp     byte [recording], 0
         je      .sleep
+if SHOT_PNG
         mov     esi, [delay]
         test    esi, esi
         jnz     .record_interval
         inc     esi
 .record_interval:
         imul    esi, EVENT_TICKS_PER_SECOND
+else
+        ; Pointer motion must not keep restarting the autoshoot interval.
+        call    shot_timeout
+        mov     edi,EVENT_MASK
+end if
 .sleep:
         mov     eax, SYS_WAIT_EVENT
         syscall
@@ -97,8 +141,35 @@ end if
         je      .wait
         jmp     .capture
 .key:
+if SHOT_PNG
         mov     eax, SYS_READ_KEY
         syscall
+else
+        mov     edi,SYSTEM_READ_KEY_TEXT
+        call    system_call
+        mov     ecx,edx
+        and     ecx,0x7f
+        cmp     ecx,0x1d
+        jne     .key_ready
+        mov     ecx,edx
+        shr     edx,8
+        and     edx,1
+        lea     rdi,[shot_keys]
+        test    cl,0x80
+        setz    byte [rdi+rdx]
+        jmp     .wait
+.key_ready:
+        test    dl,0x80
+        jnz     .wait
+        cmp     byte [shot_field],0
+        jne     .editing
+        cmp     edx,0x3d
+        je      .settings
+        cmp     edx,0x3e
+        je      .autosave
+        cmp     edx,0x3f
+        je      .autoshoot
+end if
         cmp     edx, 1
         je      .exit
         cmp     edx, 0x1c
@@ -116,6 +187,15 @@ end if
         syscall
         test    edx, POLL_PRESS
         jz      .wait
+if SHOT_PNG = 0
+        cmp     byte [shot_field],0
+        jne     .edit_click
+        mov     ecx,eax
+        shr     ecx,16
+        sub     ecx,278
+        cmp     ecx,30
+        jb      .controls
+end if
         movzx   ecx, ax
         sub     ecx, BUTTON_X
         cmp     ecx, BUTTON_W
@@ -135,6 +215,7 @@ end if
         je      .secondary
         cmp     eax, 2
         je      .increase
+if SHOT_PNG
 .decrease:
         cmp     dword [delay], 0
         je      .wait
@@ -145,6 +226,10 @@ end if
         jae     .wait
         inc     dword [delay]
         jmp     .paint
+else
+        jmp     .decrease
+include '../scrshoot/controls.inc'
+end if
 .capture:
         cmp     byte [recording], 0
         jne     .take
@@ -152,7 +237,11 @@ end if
         mov     esi, 1
         call    system_call
         xor     edi, edi
+if SHOT_PNG
         imul    esi, [delay], EVENT_TICKS_PER_SECOND
+else
+        mov     esi,[delay]
+end if
         inc     esi                     ; compositor flush, even at zero delay
         mov     eax, SYS_WAIT_EVENT
         syscall
@@ -175,6 +264,10 @@ end if
 if SHOT_PNG
         jmp     .save
 else
+        cmp     byte [recording],0
+        jne     .save
+        cmp     byte [shot_autosave],0
+        jne     .save
         lea     rax, [captured]
         jmp     .status
 end if
@@ -187,6 +280,8 @@ if SHOT_PNG
         lea     rax, [ready]
         jmp     .status
 else
+        cmp     byte [recording],0
+        jne     .wait
         cmp     byte [have_preview], 0
         je      .wait
 end if
@@ -201,6 +296,9 @@ end if
         test    eax, eax
         lea     rax, [save_error]
         jnz     .failure
+if SHOT_PNG = 0
+        mov     qword [shot_deadline],0
+end if
         lea     rax, [path]
         jmp     .status
 .failure:
@@ -356,6 +454,10 @@ build_preview:
 
 paint_shot:
         call    clear_canvas
+if SHOT_PNG = 0
+        cmp     byte [shot_field],0
+        jne     shot_settings_paint
+end if
         canvas_text 24, 18, COLOR_TITLE, heading
         mov     edi, 24
         mov     esi, 36
@@ -394,11 +496,15 @@ paint_shot:
         call    format_decimal
         canvas_text 320, 254, COLOR_MUTED, delay_label
         canvas_text 488, 254, COLOR_TEXT, number_text
+if SHOT_PNG = 0
+        call    shot_controls_paint
+end if
         jmp     present_canvas
 
 ; Numbered FAT32 paths prevent overwriting existing shots.
 next_path:
 .next:
+if SHOT_PNG
         mov     eax, [sequence]
         cmp     eax, 9999
         ja      .full
@@ -417,6 +523,10 @@ next_path:
         mov     [rdi], dl
         dec     esi
         jnz     .digit
+else
+        call    shot_expand
+        jc      .full
+end if
         lea     rdi, [path]
         lea     rsi, [stat_data]
         mov     eax, SYS_STAT
@@ -425,6 +535,10 @@ next_path:
         je      .found
         test    rax, rax
         js      .out
+if SHOT_PNG = 0
+        cmp     dword [shot_digits],0
+        je      .full
+end if
         inc     dword [sequence]
         jmp     .next
 .found:
@@ -462,6 +576,10 @@ save_shot:
         call    mutate
         test    eax, eax
         jnz     .cancel
+if SHOT_PNG = 0
+        cmp     dword [shot_digits],0
+        je      .out
+end if
         inc     dword [sequence]
 .out:
         ret
@@ -511,13 +629,17 @@ include 'screenshot-bmp.inc'
 heading           db 'Screenshooter', 0
 secondary_label   db 'Save BMP (F2)', 0
 captured          db 'Preview ready. Press F2 to save.', 0
-path_template     db '/SHOT0000.BMP', 0
+include '../scrshoot/settings.inc'
 end if
 path_template_end:
 capture_label     db 'Screenshot (Enter)', 0
 increase_label    db 'Increase delay (Up)', 0
 decrease_label    db 'Decrease delay (Down)', 0
+if SHOT_PNG
 delay_label       db 'Delay in seconds', 0
+else
+delay_label       db 'Delay (1/100 s)', 0
+end if
 ready             db 'Ready', 0
 capture_error     db 'Could not read the desktop', 0
 save_error        db 'Could not save the screenshot', 0

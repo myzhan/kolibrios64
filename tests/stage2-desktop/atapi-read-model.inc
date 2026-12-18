@@ -59,6 +59,12 @@ atapi_read_probe:
         jne     .fail
         cmp     dword [atapi_fixture_reads],4
         jne     .fail
+        call    atapi_event_probe
+        test    eax,eax
+        jnz     .fail
+        call    atapi_short_probe
+        test    eax,eax
+        jnz     .fail
         call    atapi_retry_probe
         test    eax,eax
         jnz     .fail

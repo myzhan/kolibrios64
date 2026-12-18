@@ -50,6 +50,8 @@ hda_model_verb:
         je      .pin_caps
         cmp     edx,0eh
         je      .list_length
+        cmp     edx,12h
+        je      .amp_caps
         add     edx,HDA_GET_PARAMETER
         cmp     edx,HDA_GET_CONNECTION
         je      .connection
@@ -61,6 +63,8 @@ hda_model_verb:
         je      .eapd
         mov     eax,edx
         and     eax,0fff00h
+        cmp     eax,HDA_SET_AMP+0b000h
+        je      .amp
         cmp     eax,HDA_SET_PIN
         je      .pin
         cmp     eax,HDA_SET_CONNECTION
@@ -85,11 +89,33 @@ hda_model_verb:
         mov     eax,1
         clc
         ret
-.widget:
-        mov     eax,1
+.amp_caps:
+        mov     eax,80012017h           ; DAC override, step 23, mute
         cmp     ecx,2
         je      .reply
-        mov     eax,0300100h
+        mov     eax,00012008h           ; group default, step 8, no mute
+        cmp     ecx,1
+        jne     .error
+        jmp     .reply
+.amp:
+        cmp     ecx,2
+        je      .dac_amp
+        cmp     ecx,3
+        jne     .error
+        cmp     dl,8
+        jne     .error
+        jmp     .ok
+.dac_amp:
+        inc     dword [hda_model_amp_writes]
+        mov     [hda_model_amp_gain],dl
+        cmp     byte [hda_model_amp_fail],0
+        jne     .error
+        jmp     .ok
+.widget:
+        mov     eax,0dh
+        cmp     ecx,2
+        je      .reply
+        mov     eax,0300104h
         cmp     ecx,3
         je      .reply
         mov     eax,[hda_model_extra_widget]
@@ -243,6 +269,9 @@ hda_model_probe:
         cmp     dword [r14+60h],0
         jne     .fail
         mov     byte [hda_model_stop_busy],0
+        mov     al,byte [pcm_volume_mute]
+        mov     [hda_model_amp_target],al
+        mov     byte [pcm_volume_mute],1
         ; Root discovery can be safely retried after the DMA rings stop.
         call    hda_codec_setup
         test    eax,eax
@@ -256,6 +285,42 @@ hda_model_probe:
         cmp     dword [r14+8],1
         jne     .fail
         cmp     word [hda_model_pins],0040h
+        jne     .fail
+        ; Both outputs share one DAC. Restore boot mute and preserve its
+        ; gain when unmuting. Never send mute to selector 3.
+        cmp     byte [hda_model_amp_gain],97h
+        jne     .fail
+        mov     dword [hda_model_amp_writes],0
+        call    hda_mute_tick
+        cmp     dword [hda_model_amp_writes],0
+        jne     .fail
+        mov     byte [pcm_volume_mute],0
+        call    hda_mute_tick
+        call    hda_mute_tick
+        cmp     byte [hda_model_amp_gain],17h
+        jne     .fail
+        cmp     dword [hda_model_amp_writes],1
+        jne     .fail
+        mov     byte [pcm_volume_mute],1
+        mov     byte [hda_model_amp_fail],1
+        call    hda_mute_tick
+        call    hda_mute_tick
+        cmp     dword [hda_model_amp_writes],2
+        jne     .fail
+        repeat 3
+                add     dword [r14+30h],HDA_JACK_INTERVAL
+                call    hda_mute_tick
+        end repeat
+        cmp     dword [hda_model_amp_writes],4
+        jne     .fail
+        cmp     byte [hda_model_amp_gain],97h
+        jne     .fail
+        mov     byte [hda_model_amp_fail],0
+        mov     byte [pcm_volume_mute],0
+        call    hda_mute_tick
+        cmp     byte [hda_model_amp_gain],17h
+        jne     .fail
+        cmp     dword [hda_model_amp_writes],5
         jne     .fail
         cmp     byte [hda_model_tags],2
         jne     .fail
@@ -381,6 +446,8 @@ hda_model_probe:
 .fail:
         lea     rsi,[hda_model_error]
 .report:
+        mov     al,[hda_model_amp_target]
+        mov     byte [pcm_volume_mute],al
         mov     qword [hda_dma],0
         call    com1_puts
         app_leave

@@ -454,6 +454,6 @@ if __name__ == '__main__':
                               'CDC-ACM interface binding, line coding, masked DTR/RTS, split and complete SERIAL_STATE, notification recovery at ring wrap, repeated faults, removal during reset, bulk data, queue wrap and RX cancellation')
         elif args.ftdi_fixture:
             check_serial_fixture(Path(work), 'ftdi-fixture.asm',
-                              'FTDI model selection, AM/BM recovery, bulk, modem and flow control, GPIO cancellation')
+                              'FTDI model selection, AM/BM recovery, bulk, modem and flow control, synchronous GPIO, MPSSE and mode cancellation')
         else:
             check(Path(work), args.bin_dir.resolve(), args.terminal, args.usb, args.secondary, args.disk, args.rtdata)

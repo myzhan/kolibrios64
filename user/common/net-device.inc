@@ -1,5 +1,8 @@
 ; EAX = NET_INFO_DRIVER, return the display name in RCX.
 net_device_name:
+        lea     rcx,[net_name_loopback]
+        cmp     eax,NET_CARD_LOOPBACK
+        je      .out
         lea     rcx,[net_name_ar81xx]
         cmp     eax,NET_CARD_AR81XX
         je      .out
@@ -140,3 +143,4 @@ net_name_virtio  db 'VirtIO Ethernet', 0
 net_name_ecm     db 'USB CDC-ECM', 0
 net_name_rndis   db 'USB RNDIS', 0
 net_name_ncm     db 'USB CDC-NCM', 0
+net_name_loopback db 'Loopback', 0

@@ -36,6 +36,7 @@ virtual at 0
         tcp_ts_age      dq ?    ; tick when TS.Recent was updated
         tcp_ts_recent   dd ?
         tcp_last_ack    dd ?
+        tcp_local_ip    dd ?
         tcp_remote      dd ?
         tcp_hop         dd ?
         tcp_una         dd ?    ; first unacknowledged sequence number
@@ -51,6 +52,7 @@ virtual at 0
         tcp_mss         dw ?
         tcp_tx_len      dw ?
         tcp_mac         rb 6
+        tcp_loop        db ?
         tcp_state       db ?
         tcp_backlog     db ?
         tcp_retries     db ?
@@ -192,8 +194,6 @@ app_h_tcp:
 .open:
         test    r13, r13
         jnz     .again
-        cmp     byte [net_ready], 0
-        je      .unreachable
         mov     r14, [r12 + CPU_FRAME_RSI]
         mov     eax, r14d
         cmp     rax, r14
@@ -202,10 +202,20 @@ app_h_tcp:
         jz      .invalid
         cmp     al, 224
         jae     .invalid
+        call    net_local_route
+        jc      .local_route
+        cmp     byte [net_ready], 0
+        je      .unreachable
+        call    net_broadcast_route
+        jc      .invalid
         call    net_next_hop
         test    eax, eax
         jz      .unreachable
         mov     ebx, eax
+        jmp     .peer_port
+.local_route:
+        xor     ebx, ebx
+.peer_port:
         mov     r15, [r12 + CPU_FRAME_RDX]
         lea     rax, [r15-1]
         cmp     rax, 65534
@@ -245,7 +255,17 @@ app_h_tcp:
         jc      .port
         mov     [r13 + tcp_local_port], ax
         mov     [r13 + tcp_owner], rbp
+        mov     eax, [net_ipv4]
         mov     byte [r13 + tcp_state], TCP_ARP
+        test    ebx, ebx
+        jnz     .source
+        mov     byte [r13 + tcp_loop], 1
+        mov     byte [r13 + tcp_state], TCP_SYN_SENT
+        cmp     r14b, 127
+        jne     .source
+        mov     eax, IP_LOOPBACK
+.source:
+        mov     [r13 + tcp_local_ip], eax
         xor     eax,eax
         cmp     qword [r12+CPU_FRAME_RDI],SYSTEM_NET_STREAM_OPEN
         jne     .out
@@ -355,7 +375,7 @@ net_tcp_receive:
         sub     ecx, IP_HEADER
         cmp     ecx, TCP_HEADER
         jb      .out
-        cmp     ecx, 1500 - IP_HEADER
+        cmp     ecx, IP_FRAG_LIMIT
         ja      .out
         lea     r12, [rbp + IP_HEADER]
         movzx   eax, byte [r12 + 12]
@@ -383,6 +403,9 @@ net_tcp_receive:
         jne     .next
         mov     ax, [r12]
         cmp     ax, [r13 + tcp_remote_port]
+        jne     .next
+        mov     eax, [rbp + 16]
+        cmp     eax, [r13 + tcp_local_ip]
         jne     .next
         mov     eax, [rbp + 12]
         cmp     eax, [r13 + tcp_remote]
@@ -602,9 +625,25 @@ net_tcp_receive:
 
 include 'tcp-options.inc'
 
-net_tcp_tick:
+; A loopback peer never waits for a physical descriptor. CF means busy.
+tcp_tx_blocked:
+        cmp     byte [r13 + tcp_loop], 0
+        jne     .available
         cmp     byte [net_ready], 0
-        je      .skip
+        je      .busy
+        sub     rsp, 40
+        call    net_reap_tx
+        add     rsp, 40
+        cmp     byte [net_tx_busy], 0
+        jne     .busy
+.available:
+        clc
+        ret
+.busy:
+        stc
+        ret
+
+net_tcp_tick:
         app_enter
         mov     rbp, [irq_tick_count]
         call    tcp_time_wait_ack
@@ -632,9 +671,8 @@ net_tcp_tick:
         call    tcp_free
         jmp     .advance
 .ready:
-        call    net_reap_tx
-        cmp     byte [net_tx_busy], 0
-        jne     .out
+        call    tcp_tx_blocked
+        jc      .advance
         cmp     byte [r13 + tcp_state], TCP_ARP
         je      .retry
         cmp     byte [r13 + tcp_state], TCP_SYN_SENT
@@ -732,6 +770,11 @@ net_tcp_tick:
 ; R13 = socket, EBX flags, R10D sequence, R15D number of queued data bytes.
 tcp_send_segment:
         lea     rdi, [net_tx_frame]
+        cmp     byte [r13 + tcp_loop], 0
+        je      .frame
+        lea     rdi, [net_loop_frame]
+.frame:
+        lea     r11, [rdi + ETH_HEADER]
         mov     eax, dword [r13 + tcp_mac]
         mov     [rdi], eax
         mov     ax, word [r13 + tcp_mac + 4]
@@ -759,7 +802,8 @@ tcp_send_segment:
         lea     ecx, [r15 + r14 + TCP_HEADER + IP_HEADER]
         mov     r8d, [r13 + tcp_remote]
         mov     r9d, IP_TCP
-        call    net_ipv4_out
+        mov     edx, [r13 + tcp_local_ip]
+        call    net_ipv4_out_from
         mov     ax, [r13 + tcp_local_port]
         stosw
         mov     ax, [r13 + tcp_remote_port]
@@ -819,9 +863,15 @@ tcp_send_segment:
         mov     ecx, r15d
         rep movsb
         add     r15d, r14d
-        lea     rsi, [net_tx_frame + ETH_HEADER]
+        mov     rsi, r11
         lea     ecx, [r15 + TCP_HEADER]
         call    net_transport_checksum
-        mov     [net_tx_frame + ETH_HEADER + IP_HEADER + 16], ax
+        mov     [r11 + IP_HEADER + 16], ax
+        cmp     byte [r13 + tcp_loop], 0
+        jne     .local
         lea     ecx, [r15 + TCP_HEADER + IP_HEADER + ETH_HEADER]
         jmp     net_send
+.local:
+        ; RX schedules ACKs for the next pump and never sends recursively.
+        lea     ecx, [r15 + TCP_HEADER + IP_HEADER]
+        jmp     net_receive.loopback

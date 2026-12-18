@@ -6,6 +6,7 @@ virtual at 0
         udp_rx_port   dw ?
         udp_rx_length dw ?
         udp_rx_data   rb NET_UDP_PAYLOAD
+        udp_rx_large  rq IP_PAGE_COUNT
         UDP_RX_SIZE = $
 end virtual
 UDP_HEADER = 8
@@ -34,6 +35,7 @@ virtual at 0
         udp_remote_port dw ?
         udp_tx_length  dw ?
         udp_tx_data    rb NET_UDP_PAYLOAD
+        udp_tx_large   rq IP_PAGE_COUNT
         udp_rx_first   rb UDP_RX_SIZE
         align 8
         udp_rx_pages   rq UDP_RX_LIMIT/2
@@ -80,21 +82,22 @@ app_h_udp:
         je      .close
         cmp     r15d, SYSTEM_NET_UDP_RECV
         je      .receive
-        cmp     byte [net_ready], 0
-        je      .unreachable
         cmp     byte [r13 + udp_tx_state], 0
         jne     .busy
         mov     r14, [r12 + CPU_FRAME_RDX]
-        cmp     r14, NET_UDP_PAYLOAD
+        cmp     r14, NET_UDP_MAX
         ja      .invalid
         mov     r15, [r12 + CPU_FRAME_R10]
         mov     eax, r15d
         cmp     rax, r15
         jne     .invalid
+        cmp     eax, -1
+        je      .port
         cmp     al, 224
         jae     .invalid
         test    al, al
         jz      .invalid
+.port:
         mov     rbx, [r12 + CPU_FRAME_R8]
         lea     rax, [rbx - 1]
         cmp     rax, 65534
@@ -107,12 +110,28 @@ app_h_udp:
         jnz     .signed
         mov     rcx, [r12 + CPU_FRAME_RSI]
         lea     rdx, [r13 + udp_tx_data]
+        cmp     r14, NET_UDP_PAYLOAD
+        jbe     .copy_tx
+        lea     rdx, [net_transport_pseudo]
+.copy_tx:
         mov     r8, r14
         call    app_copy_from_user
         test    eax, eax
         jnz     .signed
-        mov     [r13 + udp_remote], r15d
         mov     eax, r15d
+        call    net_local_route
+        jc      .local
+        cmp     byte [net_ready], 0
+        je      .unreachable
+        mov     [r13 + udp_remote], r15d
+        call    net_broadcast_route
+        jnc     .unicast
+        mov     dword [r13 + udp_next_ip], 0
+        mov     dword [r13 + udp_next_mac], -1
+        mov     word [r13 + udp_next_mac + 4], -1
+        mov     qword [r13 + udp_cache_end], -1
+        jmp     .same_hop
+.unicast:
         call    net_next_hop
         test    eax, eax
         jz      .unreachable
@@ -121,6 +140,20 @@ app_h_udp:
         mov     [r13 + udp_next_ip], eax
         mov     qword [r13 + udp_cache_end], 0
 .same_hop:
+        cmp     r14, NET_UDP_PAYLOAD
+        jbe     .tx_ready
+        lea     rcx, [r13 + udp_tx_large]
+        xor     edx, edx
+        mov     r8d, r14d
+        lea     rsi, [net_transport_pseudo]
+        call    ip_pages_write
+        test    eax, eax
+        jz      .tx_ready
+        lea     rcx, [r13 + udp_tx_large]
+        call    ip_pages_free
+        mov     eax, APP_ENOMEM
+        jmp     .signed
+.tx_ready:
         mov     [r13 + udp_remote_port], bx
         mov     [r13 + udp_tx_length], r14w
         mov     rax, [irq_tick_count]
@@ -135,9 +168,47 @@ app_h_udp:
         mov     [r13 + udp_tx_state], cl
         mov     rax, r14
         jmp     .out
+; Deliver before returning, even if the sender closes immediately. Build
+; the full datagram outside the DMA frame and use the ordinary RX queue.
+.local:
+        lea     rdi, [net_loop_frame]
+        mov     r8d, r15d
+        mov     r9d, IP_UDP
+        lea     ecx, [r14 + IP_HEADER + UDP_HEADER]
+        call    net_ipv4_out_from
+        mov     ax, [r13 + udp_port]
+        xchg    al, ah
+        stosw
+        mov     eax, ebx
+        xchg    al, ah
+        stosw
+        lea     eax, [r14 + UDP_HEADER]
+        xchg    al, ah
+        stosw
+        xor     eax, eax
+        stosw
+        lea     rsi, [r13 + udp_tx_data]
+        cmp     r14, NET_UDP_PAYLOAD
+        jbe     .local_copy
+        lea     rsi, [net_transport_pseudo]
+.local_copy:
+        mov     ecx, r14d
+        rep movsb
+        lea     rsi, [net_loop_frame + ETH_HEADER]
+        lea     ecx, [r14 + UDP_HEADER]
+        call    net_transport_checksum
+        test    ax, ax
+        jnz     .local_checksum
+        mov     ax, -1
+.local_checksum:
+        lea     rsi, [net_loop_frame + ETH_HEADER]
+        mov     [rsi + IP_HEADER + 6], ax
+        lea     ecx, [r14 + IP_HEADER + UDP_HEADER]
+        call    net_receive.loopback
+        mov     byte [r13 + udp_tx_error], 0
+        mov     rax, r14
+        jmp     .out
 .open:
-        cmp     byte [net_ready], 0
-        je      .unreachable
         test    r13, r13
         jnz     .busy
         mov     rbx, [r12 + CPU_FRAME_RSI]
@@ -225,13 +296,26 @@ app_h_udp:
         call    fsys_check_range
         test    eax, eax
         jnz     .signed
-        mov     rcx, [r12 + CPU_FRAME_RSI]
         lea     rdx, [rbx + udp_rx_data]
+        cmp     r14, NET_UDP_PAYLOAD
+        jbe     .copy_rx
+        lea     rcx, [rbx + udp_rx_large]
+        lea     rdi, [net_transport_pseudo]
+        mov     r8d, r14d
+        call    ip_pages_read
+        lea     rdx, [net_transport_pseudo]
+.copy_rx:
+        mov     rcx, [r12 + CPU_FRAME_RSI]
         mov     r8, r14
         call    fsys_copy_to_user
         test    eax, eax
         jnz     .signed
         ; Keep the head queued until validation and user copy both succeed.
+        cmp     r14, NET_UDP_PAYLOAD
+        jbe     .consume
+        lea     rcx, [rbx + udp_rx_large]
+        call    ip_pages_free
+.consume:
         dec     byte [r13+udp_rx_count]
         jz      .empty
         inc     byte [r13+udp_rx_head]
@@ -319,6 +403,29 @@ net_udp_lookup:
 .out:
         ret
 
+; R13 socket. Release outstanding vectors without allocating queue slots.
+net_udp_free_large:
+        app_enter
+        lea     rcx, [r13 + udp_tx_large]
+        call    ip_pages_free
+        lea     rcx, [r13 + udp_rx_first + udp_rx_large]
+        call    ip_pages_free
+        xor     ebx, ebx
+.loop:
+        mov     rbp, [r13 + udp_rx_pages + rbx*8]
+        test    rbp, rbp
+        jz      .next
+        lea     rcx, [rbp + udp_rx_large]
+        call    ip_pages_free
+        lea     rcx, [rbp + UDP_RX_SIZE + udp_rx_large]
+        call    ip_pages_free
+.next:
+        inc     ebx
+        cmp     ebx, UDP_RX_LIMIT/2
+        jb      .loop
+        app_leave
+        ret
+
 ; R13 socket. Repair the round-robin cursor before returning any pages.
 net_udp_unlink:
         app_enter
@@ -336,6 +443,7 @@ net_udp_unlink:
         jne     .pages
         mov     [net_udp_cursor],rdx
 .pages:
+        call    net_udp_free_large
         xor     ebx,ebx
 .free:
         mov     rcx,[r13+udp_rx_pages+rbx*8]
@@ -386,7 +494,7 @@ net_udp_receive:
         sub     ecx, IP_HEADER
         cmp     ecx, UDP_HEADER
         jb      .out
-        cmp     ecx, UDP_HEADER + NET_UDP_PAYLOAD
+        cmp     ecx, UDP_HEADER + NET_UDP_MAX
         ja      .out
         lea     r13, [r12 + IP_HEADER]
         movzx   eax, word [r13 + 4]
@@ -432,8 +540,21 @@ net_udp_receive:
         mov     [r15 + udp_rx_length], r14w
         mov     ecx, r14d
         lea     rsi, [r13 + UDP_HEADER]
+        cmp     ecx, NET_UDP_PAYLOAD
+        jbe     .inline
+        mov     r8d, ecx
+        xor     edx, edx
+        lea     rcx, [r15 + udp_rx_large]
+        call    ip_pages_write
+        test    eax, eax
+        jz      .publish
+        lea     rcx, [r15 + udp_rx_large]
+        call    ip_pages_free
+        jmp     .out
+.inline:
         lea     rdi, [r15 + udp_rx_data]
         rep movsb
+.publish:
         inc     byte [rbx + udp_rx_count]
 .out:
         app_leave
@@ -495,6 +616,8 @@ net_udp_tick:
         call    net_arp_request
         jmp     .out
 .expired:
+        lea     rcx, [r12 + udp_tx_large]
+        call    ip_pages_free
         mov     byte [r12 + udp_tx_state], 0
         mov     byte [r12 + udp_tx_error], 1
 .advance:
@@ -503,6 +626,13 @@ net_udp_tick:
         jmp     .out
 .datagram:
         lea     rdi, [net_tx_frame]
+        cmp     word [r12 + udp_tx_length], NET_UDP_PAYLOAD
+        jbe     .frame
+        cmp     dword [net_frag_left], 0
+        jne     .advance
+        lea     rdi, [net_frag_tx]
+.frame:
+        mov     rbp, rdi
         mov     eax, dword [r12 + udp_next_mac]
         mov     [rdi], eax
         mov     ax, word [r12 + udp_next_mac + 4]
@@ -527,16 +657,35 @@ net_udp_tick:
         mov     rdi, rbx
         lea     rsi, [r12 + udp_tx_data]
         movzx   ecx, word [r12 + udp_tx_length]
+        cmp     ecx, NET_UDP_PAYLOAD
+        jbe     .inline
+        mov     r8d, ecx
+        lea     rcx, [r12 + udp_tx_large]
+        call    ip_pages_read
+        lea     rcx, [r12 + udp_tx_large]
+        call    ip_pages_free
+        inc     word [net_frag_ident]
+        mov     ax, [net_frag_ident]
+        xchg    al, ah
+        mov     [rbp + ETH_HEADER + 4], ax
+        jmp     .check
+.inline:
         rep movsb
-        lea     rsi, [net_tx_frame + ETH_HEADER]
+.check:
+        lea     rsi, [rbp + ETH_HEADER]
         mov     ecx, r15d
         call    net_transport_checksum
         mov     edx, 0xffff
         test    ax, ax
         cmovz   eax, edx
         mov     [rbx - 2], ax
-        lea     ecx, [r15 + ETH_HEADER + IP_HEADER]
         mov     byte [r12 + udp_tx_state], 0
+        cmp     r15d, IP_FRAG_CHUNK
+        jbe     .single
+        call    net_frag_start
+        jmp     .out
+.single:
+        lea     ecx, [r15 + ETH_HEADER + IP_HEADER]
         call    net_send
 .out:
         app_leave

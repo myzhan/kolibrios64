@@ -33,6 +33,8 @@ atapi_setup:
         blk_enter
         mov     [ata_packet_exec],rcx
         mov     byte [ata_read_single],0
+        mov     byte [ata_event_disabled],0
+        mov     byte [ata_disc_lock],0
         mov     qword [ata_disc_epoch],1
         mov     ax,[ata_ident]
         and     ax,0xdf00
@@ -64,6 +66,7 @@ atapi_setup:
 
 atapi_measure:
         blk_enter
+        call    atapi_release_lock
         mov     qword [ata_cached_block],-1
         mov     qword [ata_capacity],0
         mov     qword [blk_capacity],0
@@ -239,6 +242,58 @@ atapi_test_unit:
         xor     r8d,r8d
         jmp     qword [ata_packet_exec]
 
+; REQUEST SENSE specifies an allocation length, not a fixed transfer.
+; In particular a descriptor response without descriptors is just 8 bytes.
+; GET EVENT may return a header alone if no event is available.
+; RCX CDB, RDX private input, R8D actual, R9D requested. All other
+; commands retain the exact-length contract, including READ(10).
+atapi_short_packet:
+        cmp     byte [rcx],ATAPI_MMC_GET_EVENT
+        jne     .sense
+        cmp     r9d,ATAPI_EVENT_BYTES
+        jne     .invalid
+        cmp     r8d,4
+        jne     .invalid
+        cmp     word [rdx],0x0200
+        jne     .invalid
+        test    byte [rdx+2],0x80
+        jnz     .pad
+        jmp     .invalid
+.sense:
+        cmp     byte [rcx],ATAPI_MMC_REQUEST_SENSE
+        jne     .invalid
+        cmp     r9d,ATAPI_SENSE_BYTES
+        jne     .invalid
+        cmp     byte [rcx+4],ATAPI_SENSE_BYTES
+        jne     .invalid
+        cmp     r8d,8
+        jb      .invalid
+        cmp     r8d,r9d
+        jae     .invalid
+        movzx   eax,byte [rdx+7]        ; additional sense length
+        add     eax,8
+        cmp     eax,r8d
+        ja      .invalid
+        mov     cl,[rdx]
+        and     cl,0x7e
+        cmp     cl,0x72
+        je      .pad
+        cmp     cl,0x70
+        jne     .invalid
+        cmp     eax,14                  ; ASC and ASCQ must both be present
+        jb      .invalid
+.pad:
+        ; Never copy stale DMA bytes to the caller after a short reply.
+        mov     byte [rdx+r8],0
+        inc     r8d
+        cmp     r8d,r9d
+        jb      .pad
+        xor     eax,eax
+        ret
+.invalid:
+        mov     eax,BLK_EIO
+        ret
+
 ; EAX sense key or negative error, DL additional sense code, DH qualifier.
 ; Fixed (70h/71h) and descriptor (72h/73h) responses use different offsets.
 atapi_request_sense:
@@ -279,13 +334,15 @@ atapi_check_medium:
         jne     .unavailable
         sub     rsp,40
         call    atapi_test_unit
-        add     rsp,40
         test    eax,eax
         jz      .ok
         call    atapi_media_failed
+        add     rsp,40
 .unavailable:
         mov     eax,BLK_EIO
+        ret
 .ok:
+        add     rsp,40
         ret
 
 atapi_media_failed:
@@ -294,6 +351,7 @@ atapi_media_failed:
         jne     .done
         inc     qword [ata_disc_epoch]
         mov     byte [ata_packet_failed],1
+        jmp     atapi_release_lock
 .done:
         ret
 
@@ -306,6 +364,7 @@ atapi_control_tray:
         call    .control
         test    eax,eax
         jnz     .out
+        mov     byte [ata_disc_lock],0
         lea     rcx,[atapi_eject_cdb]
         jmp     .start_stop
 .load:
@@ -486,6 +545,11 @@ atapi_read:
         add     r12,rbx
         sub     r14,rbx
         jnz     .next
+        ; Queue protection only for a disc actually used for data.
+        cmp     byte [ata_disc_lock],0
+        jne     .success
+        mov     byte [ata_disc_lock],ATAPI_LOCK_PENDING
+.success:
         xor     eax,eax
         jmp     .out
 .fault:
@@ -515,4 +579,5 @@ atapi_unlock_cdb db ATAPI_MMC_ALLOW_REMOVAL, 15 dup 0
 atapi_eject_cdb db ATAPI_MMC_START_STOP, 3 dup 0, 2, 11 dup 0
 atapi_load_cdb db ATAPI_MMC_START_STOP, 3 dup 0, 3, 11 dup 0
 
+include 'atapi-events.inc'
 include 'atapi-audio.inc'

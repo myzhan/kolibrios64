@@ -189,6 +189,9 @@ net_ipv4ll_reset_flows:
         je      .clear_udp
         mov     byte [rdx + udp_tx_error], 1
 .clear_udp:
+        mov     r13, rdx
+        call    net_udp_free_large
+        mov     rdx, r13
         mov     byte [rdx + udp_tx_state], 0
         mov     byte [rdx + udp_rx_count], 0
         mov     byte [rdx + udp_rx_head], 0

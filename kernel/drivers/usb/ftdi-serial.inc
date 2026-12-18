@@ -2,6 +2,8 @@
 FTDI_STATUS_BYTES = 2
 FTDI_AM_DIVISOR = 1
 FTDI_HIGH_SPEED = 2
+FTDI_CAN_SYNCBB = 4
+FTDI_CAN_MPSSE = 8
 FTDI_RESET = 0x0040
 FTDI_SET_MODEM = 0x0140
 FTDI_SET_FLOW = 0x0240
@@ -100,14 +102,20 @@ usb_ftdi_identify:
         je      .high_speed
         cmp     eax,0x6010              ; FT2232C/D or FT2232H
         jne     .unknown
+        mov     edx,FTDI_CAN_SYNCBB or FTDI_CAN_MPSSE
         cmp     word [xhci_current_revision],0x0500
         je      .found
         cmp     word [xhci_current_revision],0x0700
         jne     .unknown
 .high_speed:
-        mov     edx,FTDI_HIGH_SPEED
+        mov     edx,FTDI_HIGH_SPEED or FTDI_CAN_SYNCBB or FTDI_CAN_MPSSE
         jmp     .found
 .ft232:
+        cmp     word [xhci_current_revision],0x0600 ; FT232R
+        jne     .am
+        mov     edx,FTDI_CAN_SYNCBB
+        jmp     .found
+.am:
         cmp     word [xhci_current_revision],0x0200
         jne     .found
         mov     edx,FTDI_AM_DIVISOR
@@ -326,7 +334,7 @@ usb_ftdi_end:
         cmp     byte [r12+usb_serial_gpio],0
         je      .event
         xor     edx,edx
-        call    usb_ftdi_bitmode
+        call    usb_ftdi_write_bitmode
         test    eax,eax
         jnz     .done
 .event:
@@ -352,6 +360,67 @@ usb_ftdi_end:
 
 ; RCX = device, EDX = wValue (mode in high byte, direction in low byte).
 usb_ftdi_bitmode:
+        ; usbftdi/ftdi.inc FTDI_SET_BITMODE. Only channel A is published.
+        test    byte [rcx+usb_serial_ftdi_flags],FTDI_AM_DIVISOR
+        jnz     .invalid
+        test    edx,edx
+        jz      .change
+        mov     eax,edx
+        and     eax,not 255
+        cmp     eax,SERIAL_BITMODE_ASYNC
+        je      usb_ftdi_write_bitmode
+        cmp     eax,SERIAL_BITMODE_MPSSE
+        je      .mpsse
+        cmp     eax,SERIAL_BITMODE_SYNCBB
+        jne     .invalid
+        test    byte [rcx+usb_serial_ftdi_flags],FTDI_CAN_SYNCBB
+        jz      .invalid
+        jmp     .change
+.mpsse:
+        test    byte [rcx+usb_serial_ftdi_flags],FTDI_CAN_MPSSE
+        jz      .invalid
+.change:
+        ; An old bulk IN TD must not consume the first response in the
+        ; new mode. Stop it before switching, then purge the device FIFO:
+        ; async GPIO can still be sampling until SET_BITMODE completes.
+        input_enter
+        mov     r12,rcx
+        mov     esi,edx
+        mov     ebp,[r12+usb_serial_slot]
+        test    ebp,ebp
+        jz      .gone
+        mov     ebx,USB_BULK_PIPE_SIZE
+        lea     r15,[r12+usb_serial_rx_pending]
+        call    usb_serial_cancel_pipe
+        test    eax,eax
+        jnz     .failed
+        cmp     byte [r12+usb_serial_failed],0
+        jne     .failed
+        mov     rcx,r12
+        mov     edx,esi
+        call    usb_ftdi_write_bitmode
+        test    eax,eax
+        jnz     .leave
+        mov     rcx,r12
+        mov     edx,FTDI_RESET or (SERIAL_PURGE_RX shl 16)
+        call    usb_ftdi_optional_out
+        test    eax,eax
+        jz      .leave
+.failed:
+        cmp     ebp,[r12+usb_serial_slot]
+        jne     .gone
+        mov     eax,APP_EIO
+        jmp     .leave
+.gone:
+        mov     eax,APP_ENOENT
+.leave:
+        input_leave
+        ret
+.invalid:
+        mov     eax,APP_EINVAL
+        ret
+
+usb_ftdi_write_bitmode:
         input_enter
         mov     r12,rcx
         mov     r13d,edx
@@ -363,8 +432,8 @@ usb_ftdi_bitmode:
         call    usb_serial_control_optional
         test    eax,eax
         jnz     .done
-        test    r13d,0xff00
-        setnz   [r12+usb_serial_gpio]
+        shr     r13d,8
+        mov     [r12+usb_serial_gpio],r13b
         mov     byte [r12+usb_serial_rx_discard],1
         mov     rcx,[r12+usb_serial_port]
         mov     edx,[rcx+serial_rx_head]

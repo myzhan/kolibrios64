@@ -6,7 +6,8 @@ org 0x100400000
         dq 0
 include '../../user/common/network.inc'
 virtual at 0x100600000
-payload rd NET_UDP_PAYLOAD/4
+payload rd (NET_UDP_MAX + 1) / 4
+records rb NET_IF_SIZE * NET_IF_CAPACITY
 end virtual
 
 macro system_op op
@@ -25,6 +26,27 @@ start:
         test    rax,rax
         jle     fail
         mov     r15,rax
+        mov     r14d,19
+        mov     byte [records],0x5a
+        lea     rsi,[records]
+        mov     edx,1
+        system_op SYSTEM_NET_INTERFACES
+        cmp     rax,-10
+        jne     fail
+        cmp     byte [records],0x5a
+        jne     fail
+        mov     r14d,20
+        mov     r10d,0f02000ah          ; assigned unicast address
+        mov     r12d,r10d
+        call    destination
+        mov     r10d,0100007fh
+        mov     r12d,r10d
+        call    destination
+        mov     r12d,0202000ah
+        mov     r10d,0ffffffffh
+        call    destination
+        mov     r10d,0ff02000ah
+        call    destination
         xor     r14d,r14d
         mov     r13d,6
         call    burst
@@ -37,9 +59,71 @@ start:
         call    receive
         cmp     rax,NET_UDP_AGAIN
         jne     fail
+        lea     rsi,[records]
+        mov     edx,NET_IF_CAPACITY
+        system_op SYSTEM_NET_INTERFACES
+        cmp     eax,2
+        jne     fail
+        cmp     qword [records+NET_INFO_RX],2
+        jne     fail
+        cmp     qword [records+NET_IF_TX_BYTES],64
+        jne     fail
+        cmp     dword [records+NET_IF_SIZE+NET_INFO_IPV4],0f02000ah
+        jne     fail
+        cmp     qword [records+NET_IF_SIZE+NET_IF_RX_BYTES],0
+        je      fail
+        cmp     qword [records+NET_IF_SIZE+NET_IF_TX_BYTES],0
+        je      fail
+        cmp     qword [records+NET_IF_UDP],2
+        jne     fail
+        cmp     qword [records+NET_IF_SIZE+NET_IF_UDP],0
+        je      fail
+        cmp     qword [records+NET_IF_SIZE+NET_IF_UDP+8],0
+        je      fail
         mov     r14d,99
         call    signal
+.large:
+        mov     edi,4
+        mov     esi,1
+        mov     eax,10
+        syscall
+        xor     r9d,r9d
+        system_op SYSTEM_NET_DGRAM_PEEK
+        test    rax,rax
+        jz      .large
+        cmp     rax,NET_UDP_MAX
+        jne     fail
+        lea     rsi,[payload]
+        mov     edx,NET_UDP_MAX-1
+        system_op SYSTEM_NET_UDP_RECV
+        cmp     rax,-10
+        jne     fail
+        cmp     dword [payload],99
+        jne     fail
+        lea     rsi,[payload]
+        mov     edx,NET_UDP_MAX
+        system_op SYSTEM_NET_UDP_RECV
+        cmp     rax,NET_UDP_MAX
+        jne     fail
+        cmp     edx,0202000ah
+        jne     fail
+        cmp     r8d,41001
+        jne     fail
+        mov     edx,NET_UDP_MAX+1
+        call    echo
+        cmp     rax,-1
+        jne     fail
+        mov     edx,NET_UDP_MAX
+        call    echo
+        cmp     rax,NET_UDP_MAX
+        jne     fail
         jmp     done
+echo:
+        lea     rsi,[payload]
+        mov     r10d,0202000ah
+        mov     r8d,41001
+        system_op SYSTEM_NET_UDP_SEND
+        ret
 fail:
         add     r14d,100
         call    signal
@@ -51,6 +135,32 @@ done:
         xor     edi,edi
         xor     eax,eax
         syscall
+; The host echoes both broadcasts and injects invalid addresses before
+; each valid reply. A local route must work without transmitting at all.
+destination:
+        mov     [payload],r14d
+        lea     rsi,[payload]
+        mov     edx,4
+        mov     r8d,54321
+        system_op SYSTEM_NET_UDP_SEND
+        cmp     eax,4
+        jne     fail
+.wait:
+        mov     edi,4
+        mov     esi,1
+        mov     eax,10
+        syscall
+        call    receive
+        cmp     rax,NET_UDP_AGAIN
+        je      .wait
+        cmp     rax,4
+        jne     fail
+        cmp     edx,r12d
+        jne     fail
+        cmp     [payload],r14d
+        jne     fail
+        inc     r14d
+        ret
 signal:
         mov     [payload],r14d
         lea     rsi,[payload]
