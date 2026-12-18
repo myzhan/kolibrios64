@@ -1614,7 +1614,7 @@ CCITT 1D 夹具检查低位优先码流的像素，并验证破坏条带码字�
 INCLUDE="$PWD/../fasm2/include" python3 tests/stage2-desktop/check-webview-text.py ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64
 ```
 
-桌面 CI 通过 `run-app-checks.py --jobs 1 webview` 运行完整浏览器用例，包含本地 HTTP 对端。`webview` 还检查地址栏拖选、反向选择、剪切、复制前缀、替换后缀和中文宽字符。粘贴多行文本失败后，原选区应继续高亮。Ctrl+F 查找栏会检查反向拖选、剪贴与命中数更新，以及剪切和恢复单个中文宽字符。
+桌面 CI 通过 `run-app-checks.py --jobs 1 webview` 运行完整浏览器用例，包含本地 HTTP 对端。先由转换服务写入 Cookie，再检查另一端口的页面、CSS 和图片仍可复用缓存，随后检查带本站 Cookie 的请求绕过缓存。`webview` 还检查地址栏拖选、反向选择、剪切、复制前缀、替换后缀和中文宽字符。粘贴多行文本失败后，原选区应继续高亮。Ctrl+F 查找栏会检查反向拖选、剪贴与命中数更新，以及剪切和恢复单个中文宽字符。
 
 集中回归时，`webview` 的 SELECT.HTM 用例从链接开始拖选，通过地址栏验证剪贴板文本，反向拖选后从右键菜单复制，再粘贴到查找栏。用例检查当前和其他匹配项的颜色、Shift+F3 回绕、鼠标切换匹配项、俄文粘贴和全选多行文字。
 

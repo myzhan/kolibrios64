@@ -1187,6 +1187,8 @@ def check(art, wheel_only=False, converter_port=None):
 
         def do_GET(self):
             self.server.seen.append(self.path)
+            if self.path.startswith('/reuse/'):
+                self.server.reuse_cookies.append(self.headers.get('Cookie'))
             if self.path == '/done':
                 self.server.sessions.append(self.headers.get('Cookie'))
             if self.path == '/forms':
@@ -1359,6 +1361,7 @@ def check(art, wheel_only=False, converter_port=None):
         peer.seen = []
         peer.posts = []
         peer.sessions = []
+        peer.reuse_cookies = []
         peer.release_hold = threading.Event()
         threading.Thread(target=peer.serve_forever,daemon=True).start()
         try:
@@ -1588,7 +1591,22 @@ def check(art, wheel_only=False, converter_port=None):
             desktop.wait('Ctrl+F5 also clears the shared cache',
                          lambda f:len(peer.seen)>=reuse_start+14 and reused(f))
             assert peer.seen[reuse_start+11:] == ['/reuse/b',*shared],peer.seen[reuse_start:]
+            assert peer.reuse_cookies == [None]*14, peer.reuse_cookies
             forms = f'http://10.0.2.2:{peer.server_port}/forms'
+            # The converter's cookie is on another port. /forms now sets a
+            # cookie on this origin: fresh public responses must be bypassed.
+            address(forms)
+            title('Form controls')
+            start = len(peer.seen)
+            for page in ('a','b'):
+                address(f'http://10.0.2.2:{peer.server_port}/reuse/{page}')
+                title('Reuse '+page)
+                desktop.wait('personalized CSS and PNG on '+page,reused)
+            desktop.key('alt-left')
+            title('Reuse a')
+            desktop.wait('personalized history bypasses cache',reused)
+            assert peer.seen[start:] == ['/reuse/a',*shared,'/reuse/b',*shared,'/reuse/a',*shared],peer.seen[start:]
+            assert peer.reuse_cookies[14:] == ['sid=first']*9,peer.reuse_cookies
             address(forms)
             title('Form controls')
             desktop.wait('initial form defaults',lambda f:ui(f,X+13,TOP+11,'old')

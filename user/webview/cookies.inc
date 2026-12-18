@@ -20,6 +20,7 @@ cookie_matches:
 
 ; RDI is the end of the Host field. The caller supplies the final CRLF.
 cookie_request:
+        mov     byte [cookie_sent],0
         cmp     byte [asset_mode],ASSET_SHEET
         je      .normal
         cmp     byte [asset_mode],2
@@ -66,6 +67,8 @@ cookie_request:
         mov     r10,r11
         jmp     .next
 .done:
+        cmp     r8,r9
+        setne   [cookie_sent]
         mov     rdi,r8
 .out:
         ret

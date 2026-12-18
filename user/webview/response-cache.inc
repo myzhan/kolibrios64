@@ -39,7 +39,9 @@ cache_lookup:
         mov     dword [cache_seconds],-1
         cmp     byte [cookie_direct],1
         jne     .miss
-        cmp     dword [cookie_used],0
+        ; parse_url has already generated the request header. A cookie
+        ; belonging to another host or port does not personalize this GET.
+        cmp     byte [cookie_sent],0
         jne     .miss
         lea     rsi,[url]
         xor     ecx,ecx
