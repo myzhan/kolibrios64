@@ -234,11 +234,8 @@ remember_search:
         mov     [search_length], ecx
         lea     rsi, [input_path]
         lea     rdi, [search_text]
-.copy:
-        lodsb
-        call    fold_text
-        stosb
-        loop    .copy
+        ; Keep the original spelling for the next Ctrl+F / Ctrl+H.
+        rep     movsb
         ret
 
 ; Match the original editor's case-insensitive default for ASCII and CP866.
@@ -310,7 +307,10 @@ search_document:
         mov     al, [rsi + rdx]
         call    display_byte
         call    fold_text
-        cmp     al, [rdi + rdx]
+        mov     ah, al
+        mov     al, [rdi + rdx]
+        call    fold_text
+        cmp     al, ah
         jne     .advance
         inc     edx
         cmp     edx, ecx

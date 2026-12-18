@@ -118,8 +118,11 @@ static void paste(void) {
     if(get32(buf)!=len || get32(buf+4)!=1 || !dimensions(w,h) ||
        get32(buf+16)!=24 || w*h*3+28!=(unsigned)len) return;
     int left=sel?x1:0,top=sel?y1:0;
+    /* Clip the destination to the marquee, retaining the clipboard's
+     * original pitch when advancing to the next row (menu_instruments.inc). */
+    int cols=min(w,sel?x2-x1+1:width),rows=min(h,sel?y2-y1+1:height);
     snapshot();
-    for(int y=0;y<min(h,height-top);++y) for(int x=0;x<min(w,width-left);++x) {
+    for(int y=0;y<rows;++y) for(int x=0;x<cols;++x) {
         Byte *p=buf+28+3*(y*w+x);
         canvas[(top+y)*width+left+x]=p[0]|(p[1]<<8)|(p[2]<<16);
     }

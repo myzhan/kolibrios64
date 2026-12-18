@@ -126,6 +126,9 @@ scrollbar_grab  rd 1
 reveal          db 1
 overwrite       db 1
 path_length     rd 1
+prompt_pos      rd 1
+prompt_anchor   rd 1
+prompt_left     rd 1
 prompt          db 1
 open_codec      db 1
 build_mode      db 1
@@ -734,9 +737,7 @@ start:
 .save_as:
         mov     byte [prompt], PROMPT_SAVE
 .clear_prompt:
-        mov     byte [input_path], 0
-        mov     dword [path_length], 0
-        mov     qword [message], 0
+        call    prompt_reset
         jmp     .paint
 .recode:
         mov     byte [prompt], PROMPT_RECODE
@@ -823,33 +824,8 @@ start:
 .edit_prompt:
         cmp     edx, 0x1c
         je      .submit
-        lea     rdi, [input_path]
-        mov     ecx, [path_length]
-        cmp     edx, 0x0e
-        je      .erase_prompt
-        cmp     al, 32
-        jb      .wait
-        cmp     al, 127
-        je      .wait
-        cmp     byte [prompt], PROMPT_FIND
-        jae     .text_input
-        cmp     al, 127
-        ja      .wait
-.text_input:
-        cmp     ecx, PATH_CAPACITY
-        jae     .wait
-        mov     [rdi + rcx], al
-        inc     ecx
-        jmp     .prompt_changed
-.erase_prompt:
-        test    ecx, ecx
-        jz      .key
-        dec     ecx
-.prompt_changed:
-        mov     [path_length], ecx
-        mov     byte [rdi + rcx], 0
-        mov     qword [message], 0
-        jmp     .paint
+        call    prompt_edit
+        jmp     .redraw
 .submit:
         cmp     byte [prompt], PROMPT_REPLACE_TEXT
         je      .replace_submit
@@ -1447,7 +1423,7 @@ paint_editor:
         mov     esi, 275
         mov     edx, COLOR_TITLE
         call    draw_text
-        canvas_text 12, 298, COLOR_TEXT, input_path
+        call    paint_prompt
         cmp     byte [prompt], PROMPT_OPEN
         jne     present_canvas
         movzx   eax, byte [open_codec]
@@ -1508,6 +1484,7 @@ align 8
 prompt_labels dq 0, open_hint, save_hint, close_hint, find_hint, replace_find_hint, replace_with_hint
 
 include 'editing.inc'
+include 'textbox.inc'
 include 'tabs.inc'
 include '../common/clipboard-snapshot.inc'
 include '../common/clipboard-text.inc'

@@ -250,6 +250,51 @@ def check(art,disk):
     pick('BAD.PNG')
     color_wait(31,25,red)
     after=save('AFTER.BMP'); assert after.tobytes()==bmp.tobytes()
+    # Drag the first contour through a temporary vertex, then start the
+    # next segment away from the last one. Neither preview may leave a trail.
+    menu(1,5)
+    click(10+22*10,32)
+    d.move(*paint_xy(100,110))
+    h['runtime']['monitor'](art,'mouse_button 1')
+    try:
+        time.sleep(.15)
+        d.move(*paint_xy(100,170))
+        d.wait('live contour preview',lambda f:h['pixels'](f,[paint_xy(100,130)])[0]==mixed)
+        d.move(*paint_xy(140,110))
+        d.wait('replaced contour preview',
+               lambda f:h['pixels'](f,[paint_xy(100,130),paint_xy(110,110)])==(white,mixed))
+    finally:
+        h['runtime']['monitor'](art,'mouse_button 0')
+        time.sleep(.15)
+    d.drag(paint_xy(180,144),paint_xy(140,150))
+    d.click(*paint_xy(100,150))
+    color_wait(140,125,mixed); color_wait(120,150,mixed)
+    menu(1,0); color_wait(120,150,white); color_wait(140,125,mixed)
+    menu(1,1); color_wait(120,150,mixed)
+
+    # Copy the two horizontal lines using a reverse selection. Move a
+    # smaller target to the canvas edge, then paste at a different anchor.
+    click(10+22*11,32)
+    d.drag(paint_xy(118,152),paint_xy(100,105))
+    menu(1,2)
+    d.drag(paint_xy(200,150),paint_xy(207,156))
+    d.drag(paint_xy(204,153),paint_xy(1,2))
+    color_wait(0,0,black)
+    d.drag(paint_xy(4,3),paint_xy(224,176))
+    color_wait(0,0,white); color_wait(220,173,black)
+    menu(1,3)
+    d.move(*paint_xy(222,175))
+    h['runtime']['monitor'](art,'mouse_button 2'); time.sleep(.2)
+    h['runtime']['monitor'](art,'mouse_button 0')
+    color_wait(220,173,white); color_wait(222,178,mixed)
+    menu(1,0); color_wait(222,178,white)
+    menu(1,1); color_wait(222,178,mixed)
+    expected=Image.new('RGB',(640,400),white)
+    expected.paste(mixed,(100,110,141,111))
+    expected.paste(mixed,(140,110,141,151))
+    expected.paste(mixed,(100,150,141,151))
+    expected.paste(mixed,(220,178,228,179))
+    assert save('CLIP.BMP').tobytes()==expected.tobytes()
     menu(0,0); d.key('delete'); d.key('3'); d.key('2'); d.key('tab'); d.key('delete')
     d.key('2');d.key('4');d.key('ret')
     fresh=save('SMALL.BMP'); assert fresh.size==(32,24) and fresh.getextrema()==((255,255),)*3
@@ -275,6 +320,42 @@ def check(art,disk):
     pick(LONG_PNG)
     color_wait(22,18,source().getpixel((22,18)))
     assert save('FROMPATH.BMP').tobytes()==source().tobytes()
+    # Reference octant/quadrants from ANIMAGE graphlib.inc. An odd drag
+    # rounds the center toward its starting point, including reverse drags.
+    expected=Image.new('RGB',(67,53),white)
+    def plot(cx,cy,points,mask=((0,0),)):
+        for x,y in points:
+            for dx,dy in ((x,y),(-x,y),(x,-y),(-x,-y)):
+                for i,j in mask:
+                    expected.putpixel((cx+dx+i,cy+dy+j),mixed)
+    def canvas(label):
+        d.move(730,504)
+        rgb=expected.tobytes()
+        d.wait(label,lambda f:crop(f,*paint_xy(0,0),67,53)==rgb)
+    menu(1,5)
+    click(10+22*8,32)
+    d.drag(paint_xy(7,12),paint_xy(26,23))
+    octant=list(enumerate((11,11,11,11,10,10,9,8,8)))
+    plot(16,17,octant+[(y,x) for x,y in octant])
+    canvas('midpoint circle')
+    click(10+22*9,32)
+    d.drag(paint_xy(63,44),paint_xy(30,23))
+    plot(47,34,list(enumerate((10,10,10,10,10,9,9,9,9,8,8,7,7,6,5,4)))+
+               [(15,3),(15,2),(15,1),(15,0)])
+    canvas('two-region ellipse')
+    click(47,58)
+    d.drag(paint_xy(55,4),paint_xy(66,19))
+    plot(60,11,[(0,7),(1,7),(2,6),(3,5),(3,4),(3,3),(4,2),(4,1),(4,0)],
+         ((1,0),(0,1),(1,1),(2,1),(1,2)))
+    canvas('width-three ellipse at right edge')
+    menu(3,0)
+    expected=expected.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    canvas('horizontal reflection')
+    click(10+22*14,32)
+    flipped=expected.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    assert save('CURVES.BMP').tobytes()==flipped.tobytes()
+    menu(1,0); canvas('undo vertical reflection')
+    menu(1,1); expected=flipped; canvas('redo vertical reflection')
     menu(0,4)
     d.click(32,754); d.click(100,596)
     for n,ext in enumerate(('PNG','BMP','JPEG')):
@@ -289,7 +370,7 @@ def check(art,disk):
         result=save('FROM'+ext+'.BMP')
         assert result.size==expected.size and result.tobytes()==expected.tobytes()
         menu(0,4)
-    print('PASS: ANIMAGE stock toolbar, CUR tools, zoomed coordinates, pencil, undo/redo, palette, rectangle, fill, full-image clipboard, '
+    print('PASS: ANIMAGE stock toolbar, CUR tools, zoomed coordinates, pencil, undo/redo, palette, rectangle, fill, circle, ellipse, reflection, hard contour, moving selection, clipped paste, full-image clipboard, '
           'Clipboard Viewer pixel preview, 1/4/8/24-bit BMP and PNG export, editable New dimensions and independent BMP, PNG, JPEG, GIF, TIFF, XBM and XCF imports')
 
 

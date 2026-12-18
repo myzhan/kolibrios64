@@ -20,7 +20,7 @@ static Pixel *arena,*canvas;
 static unsigned area,scratch_capacity;
 static int width,height,slot,back,forward;
 static int tool,brush,zoom_index,pan_x,pan_y,menu,modal,quit;
-static int dragging,first_x,first_y,last_x,last_y,sel,x1,y1,x2,y2,poly;
+static int dragging,first_x,first_y,last_x,last_y,sel,x1,y1,x2,y2,move_sel,poly;
 static unsigned ink;
 enum { PATH_BYTES=4096 };
 static char filename[PATH_BYTES],edit[PATH_BYTES],width_text[8],height_text[8];
@@ -107,21 +107,40 @@ static void flood(int x,int y) {
         }
     }
 }
-static void ellipse(int ax,int ay,int bx,int by) {
-    int a=absval(bx-ax),b=absval(by-ay),odd=b&1;
-    long dx=4L*(1-a)*b*b,dy=4L*(odd+1)*a*a,err=dx+dy+(long)odd*a*a;
-    int left=min(ax,bx),right=max(ax,bx),bottom=min(ay,by)+(b+1)/2,top=bottom-odd;
-    if(!a || !b) { line(ax,ay,bx,by,ink); return; }
-    long aa=8L*a*a,bb=8L*b*b;
-    do {
-        stamp(right,bottom,ink); stamp(left,bottom,ink); stamp(left,top,ink); stamp(right,top,ink);
-        long step=2*err;
-        if(step<=dy) { ++bottom; --top; err+=dy+=aa; }
-        if(step>=dx || 2*err>dy) { ++left; --right; err+=dx+=bb; }
-    } while(left<=right);
-    while(bottom-top<b) {
-        stamp(left-1,bottom,ink); stamp(right+1,bottom++,ink);
-        stamp(left-1,top,ink); stamp(right+1,top--,ink);
+/* programs/media/animage/graphlib.inc: calculate_circle and calculate_ellips.
+ * Keep the original decision thresholds and emit directly into the preview
+ * through the width_pixels stamp instead of saving 32-bit pixel pointers. */
+static void quadrant(int cx,int cy,int x,int y) {
+    stamp(cx+x,cy+y,ink); stamp(cx+x,cy-y,ink);
+    stamp(cx-x,cy+y,ink); stamp(cx-x,cy-y,ink);
+}
+static void circle(int cx,int cy,int radius) {
+    int y=radius,d=3-2*radius;
+    for(int x=0;y>=x;++x) {
+        quadrant(cx,cy,x,y); quadrant(cx,cy,y,x);
+        if(d<0) d+=4*x+6;
+        else { d+=4*(x-y)+10; --y; }
+    }
+}
+static void ellipse(int cx,int cy,int a,int b) {
+    if(!a || !b) { line(cx-a,cy-b,cx+a,cy+b,ink); return; }
+    /* Squared semiaxes occur together in the initial error terms. Use
+     * 64 bits throughout so large canvases cannot wrap the recurrence. */
+    long aa=(long)a*a,bb=(long)b*b;
+    int col=0,row=b;
+    long d=2*aa*(row-1)*row+aa+2*bb*(1-aa);
+    while(aa*row>bb*col) {
+        quadrant(cx,cy,col,row);
+        if(d>=0) { --row; d-=4*aa*row; }
+        d+=2*bb*(3+2*col);
+        ++col;
+    }
+    d=2*bb*(col+1)*col+2*aa*(row-1)*(row-1)+(1-2*aa)*bb;
+    while(row>=0) {
+        quadrant(cx,cy,col,row);
+        if(d<0) { ++col; d+=4*bb*col; }
+        --row;
+        d+=2*aa*(3-2*row);
     }
 }
 static void selection(int ax,int ay,int bx,int by) {
@@ -138,35 +157,55 @@ static void reflect(int vertical) {
 }
 static void stroke(int x,int y,int first) {
     if(first) {
-        first_x=x; first_y=y;
+        /* Hard contour starts a new segment at the last committed vertex.
+         * Keep that anchor fixed while rebuilding the live preview. */
+        first_x=tool==10 && poly?last_x:x;
+        first_y=tool==10 && poly?last_y:y;
         if(tool!=5 && tool!=11) snapshot();
-        if(tool!=10 || !poly) { last_x=x; last_y=y; }
+        if(tool==11) {
+            /* Original icons_instruments.inc crossing states 1 and 3.
+             * Moving the marquee preserves both its size and the image. */
+            move_sel=sel && x>=x1 && x<=x2 && y>=y1 && y<=y2;
+            if(move_sel) { first_x-=x1; first_y-=y1; }
+        }
+        last_x=x; last_y=y;
     }
     switch(tool) {
     case 0: case 1: case 3: line(last_x,last_y,x,y,tool==3?0xffffff:ink); break;
     case 2: stamp(x,y,ink); break;
     case 4: if(first) flood(x,y); break;
     case 5: ink=canvas[y*width+x]&0xffffff; break;
-    case 6: case 7: case 8: case 9:
+    case 6: case 7: case 8: case 9: case 10:
         memcpy(canvas,arena+((slot+2)%3)*area,area*4);
-        if(tool==6) line(first_x,first_y,x,y,ink);
+        if(tool==6 || tool==10) {
+            line(first_x,first_y,x,y,ink);
+            poly=tool==10;
+        }
         if(tool==7) {
             line(first_x,first_y,x,first_y,ink); line(x,first_y,x,y,ink);
             line(x,y,first_x,y,ink); line(first_x,y,first_x,first_y,ink);
         }
-        if(tool==8) {
+        if(tool==8 || tool==9) {
+            /* icons_instruments.inc rounds the midpoint toward the drag
+             * origin and reserves room for the line mask on both axes. */
             int dx=x-first_x,dy=y-first_y;
             int cx=first_x+dx/2,cy=first_y+dy/2;
-            double distance;
-            __asm__("sqrtsd %1,%0" : "=x"(distance) : "x"((double)(dx*dx+dy*dy)));
-            int radius=min((int)(distance+.5)/2,min(min(cx,cy),min(width-brush-cx,height-brush-cy)));
-            radius=max(0,radius);
-            ellipse(cx-radius,cy-radius,cx+radius,cy+radius);
+            int a=max(0,min(cx,width-brush-cx)),b=max(0,min(cy,height-brush-cy));
+            if(tool==8) {
+                double distance;
+                __asm__("sqrtsd %1,%0" : "=x"(distance) : "x"((double)(dx*dx+dy*dy)));
+                circle(cx,cy,min((int)(distance+.5)/2,min(a,b)));
+            } else if(!dx || !dy) line(first_x,first_y,x,y,ink);
+            else ellipse(cx,cy,min(absval(dx)/2,a),min(absval(dy)/2,b));
         }
-        if(tool==9) ellipse(first_x,first_y,x,y);
         break;
-    case 10: if(first) { line(last_x,last_y,x,y,ink); poly=1; } break;
-    case 11: selection(first_x,first_y,x,y); break;
+    case 11:
+        if(move_sel) {
+            int dx=x2-x1,dy=y2-y1;
+            int left=clamp(x-first_x,0,width-1-dx),top=clamp(y-first_y,0,height-1-dy);
+            selection(left,top,left+dx,top+dy);
+        } else selection(first_x,first_y,x,y);
+        break;
     }
     last_x=x;last_y=y;
 }

@@ -152,7 +152,7 @@ static int zoom_key(int ch) {
 static void keyboard(int event) {
     int scan=event>>8,ch=event&255;
     if(scan&128) return;
-    if(scan==1) { if(modal || menu || sel || poly) { modal=menu=sel=poly=0; } else quit=1; return; }
+    if(scan==1) { if(modal || menu || sel || poly) { modal=menu=sel=poly=dragging=0; } else quit=1; return; }
     if(modal) {
         if(scan==28) { accept(); return; }
         if(scan==15 && modal==2) { dimension_field^=1; return; }
@@ -243,14 +243,18 @@ void editor_main(const char *arg) {
             if(path) { if(!load_file(path)) status="Cannot open image"; draw(); }
         }
         /* EVENT_POINTER wakes for clicks. Sample motion on timeout too. */
-        long ev=OS(15,3,(dragging || pick_pending())?2:5,0,0);
+        long ev=OS(15,7,(dragging || pick_pending())?2:5,0,0);
         if(ev&1) { keyboard(key_event()); draw(); }
-        if(!ev || (ev&2) || dragging) {
+        if(!ev || (ev&6) || dragging) {
             unsigned long state=pointer_state();
             int xy=(int)state,buttons=state>>32,x=xy&65535,y=(unsigned)xy>>16;
             if(xy<0) { dragging=0; hover(-1,-1); continue; }
             int moved=hover(x,y);
-            if(buttons&256) { click(x,y); draw(); }
+            if((buttons&512) && !menu && !modal && tool==11 &&
+               x>=VX && x<VX+VW && y>=VY && y<VY+VH) {
+                sel=dragging=0;
+                draw();
+            } else if(buttons&256) { click(x,y); draw(); }
             else if(dragging==1) {
                 int z=zooms[zoom_index],sx=clamp(pan_x+(x-VX)/z,0,width-1),sy=clamp(pan_y+(y-VY)/z,0,height-1);
                 if(sx!=last_x || sy!=last_y || (tool==2 && (buttons&1))) { stroke(sx,sy,0); draw(); }
