@@ -32,6 +32,12 @@ browser_key:
 .press:
         test    dl, 0x80
         jnz     .out
+        ; A key can replace the field or navigate away before mouse-up.
+        ; Do not reuse a drag anchor belonging to the previous contents.
+        cmp     byte [drag_kind],DRAG_ADDRESS
+        jne     .popup
+        mov     byte [drag_kind],0
+.popup:
         cmp     byte [popup],4
         je      selection_menu_key
         cmp     byte [popup],3
@@ -194,14 +200,7 @@ browser_key:
         jne     .page
         cmp     dl, 0x1c
         je      submit_address
-        cmp     dl,0x53
-        jne     .edit_address
-        cmp     byte [select_all],0
-        jne     address_clear
-.edit_address:
-        lea     rdi, [address]
-        mov     r9d, URL_MAX
-        jmp     webview_edit_key
+        jmp     address_key
 .find:
         cmp     dl, 0x1c
         je      find_next
@@ -474,17 +473,7 @@ remove_focus:
         mov     byte [editing], 0
         mov     byte [popup], 0
         jmp     sync_address
-address_click:
-        cmp     byte [editing],1
-        jne     address_focus
-        lea     edx,[rdi-123]
-        mov     ecx,[first_col]
-        lea     rdi,[address]
-        xor     r8d,r8d
-        call    field_seek
-        mov     [cursor],ecx
-        mov     byte [select_all],0
-        ret
+include 'address-edit.inc'
 address_focus:
         mov     qword [form_focus],0
         call    selection_clear
@@ -509,7 +498,7 @@ browser_file_dialog:
 address_paste:
         lea     rdi,[address]
         mov     r9d,URL_MAX
-        call    paste_line
+        call    address_insert
         test    eax,eax
         jz      .done
         js      .failed
@@ -530,12 +519,13 @@ address_cut:
 address_publish:
         cmp     byte [select_all],0
         je      .done
-        mov     edx,[input_len]
-        test    edx,edx
+        call    address_range
+        sub     edx,ecx
         jz      .done
         push    rax
         mov     edi,SYSTEM_CLIP_PUSH
         lea     rsi,[address]
+        add     rsi,rcx
         mov     r10d,CLIPBOARD_TEXT
         mov     eax,SYS_SYSTEM
         syscall
@@ -545,19 +535,12 @@ address_publish:
         lea     rax,[address_copied]
         mov     [message],rax
         test    ecx,ecx
-        jnz     address_clear
+        jnz     address_erase
 .done:
         ret
 .failed:
         lea     rax,[link_copy_failed]
         mov     [message],rax
-        ret
-address_clear:
-        mov     byte [address],0
-        mov     byte [select_all],0
-        mov     dword [cursor],0
-        mov     dword [first_col],0
-        mov     dword [input_len],0
         ret
 address_copied db 'Address copied.',0
 address_paste_error db 'Paste needs a single line that fits the address bar.',0

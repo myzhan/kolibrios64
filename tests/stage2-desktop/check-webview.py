@@ -508,6 +508,28 @@ def check(art, wheel_only=False, converter_port=None):
     if wheel_only:
         print('PASS: USB wheel scrolls the Welcome page in both directions')
         return
+    # The address field uses byte indices but selects complete glyphs.
+    ax,ay = X+123,Y+14
+    desktop.key('f6')
+    type_text('abcde')
+    desktop.drag((ax+8,ay+6),(ax+32,ay+6))
+    desktop.move(945,670)
+    desktop.wait('select only the middle of the address',
+                 lambda f:ui(f,ax,ay,'a') and ui(f,ax+8,ay,'bcd','ffffff','266dd3')
+                 and ui(f,ax+32,ay,'e'))
+    for key in ('ctrl-x','end'):
+        desktop.key(key)
+    desktop.wait('cut only selected URL bytes', lambda f:ui(f,ax,ay,'ae'))
+    for key in ('shift-left','ctrl-v','end'):
+        desktop.key(key)
+    desktop.wait('paste replaces a backward selection',lambda f:ui(f,ax,ay,'abcd'))
+    for key in ('left','shift-home','ctrl-c','delete','end','ctrl-v'):
+        desktop.key(key)
+    desktop.wait('copy a prefix and move it after the suffix',lambda f:ui(f,ax,ay,'dabc'))
+    for key in ('home','right','shift-end','x'):
+        desktop.key(key)
+    desktop.wait('typing replaces a suffix',lambda f:ui(f,ax,ay,'dx'))
+    desktop.key('esc')
     desktop.key('end')
     signs = Image.open(ROOT/'user/webview/signs.png').convert('RGB')
     def image_visible(frame):
@@ -526,7 +548,8 @@ def check(art, wheel_only=False, converter_port=None):
             return False
         for width in range(vw-3,vw+7):
             height=width*600//800
-            top=BOTTOM-(2*19+8)-height
+            # block_finish_document adds one trailing line, then the 8px page margin.
+            top=BOTTOM-(19+8)-height
             for off in range(-3,4):
                 if all(h['pixels'](frame,[(X+8+(sx//2*width+399)//400, top+off+(sy//2*height+299)//300)])[0]==pix
                        for sx,sy,pix in candidates):
@@ -786,6 +809,11 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.key('ctrl-v')
     desktop.wait('multiline clipboard rejected by the single-line address field',
                  lambda f:ui(f,X+6,BOTTOM+1,'Paste needs a single line that fits the address bar.','404040','eaeaea'))
+    type_text('abc')
+    desktop.key('shift-left')
+    desktop.key('ctrl-v')
+    desktop.wait('rejected multiline paste keeps the selected URL range',
+                 lambda f:ui(f,ax,ay,'ab') and ui(f,ax+16,ay,'c','ffffff','266dd3'))
     desktop.key('esc')
     address('/testtext.txt')
     desktop.wait('local plain text preserves tags and entities', lambda f:ui(f,X+8,TOP+8,'<b>Raw</b>')
@@ -933,6 +961,13 @@ def check(art, wheel_only=False, converter_port=None):
     for key in ('ctrl-c','f6','ctrl-v'):
         desktop.key(key)
     desktop.wait('paste two wide glyphs into address',lambda f:unicode_line(f,X+123,Y+14,'中文'))
+    desktop.key('shift-left')
+    desktop.key('backspace')
+    desktop.wait('backspace removes only one wide character',
+                 lambda f:unicode_line(f,ax,ay,'中') and ui(f,ax+17,ay,' '))
+    desktop.key('shift-home')
+    desktop.key('ctrl-v')
+    desktop.wait('replace a complete two-cell UTF-8 scalar',lambda f:unicode_line(f,ax,ay,'中文'))
     desktop.click(X+123+16,Y+19)
     desktop.move(945,670)
     desktop.key('x')
@@ -949,6 +984,7 @@ def check(art, wheel_only=False, converter_port=None):
     find_status('1/1')
     desktop.key('esc')
     desktop.click(X+8+48+13,TOP+15)
+    desktop.move(945,670)
     desktop.wait('right half of a wide link',lambda f:ui(f,X+8,TOP+8,'Child content'))
     address('/fold.htm')
     title('Fold')

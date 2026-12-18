@@ -36,20 +36,14 @@ paint:
         lea     rsi,[rdi+rcx]
         mov     ecx,66
         call    copy_address_cells
-        cmp     byte [editing],1
-        jne     .unselected
-        cmp     byte [select_all],0
-        je      .unselected
-        mov     edx,[address_column]
-        shl     edx,3
-        jz      .unselected
-        canvas_box 123,13,edx,18,0x266dd3
-        canvas_text 123,14,0xffffff,address_view
-        jmp     .buttons
-.unselected:
         canvas_text 123,14,0,address_view
-        cmp     byte [editing], 1
+        cmp     byte [editing],1
         jne     .buttons
+        cmp     byte [select_all],0
+        je      .caret
+        call    paint_address_selection
+        jmp     .buttons
+.caret:
         mov     edi, [address_column]
         lea     edi, [rdi*8+123]
         mov     esi, 13

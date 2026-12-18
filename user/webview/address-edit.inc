@@ -1,0 +1,233 @@
+; Box_lib EditBox's shift/pos pair, as UTF-8 byte offsets. Keep the
+; shared editor's 0 (caret) and 1 (all) states, using 2 for a range.
+ADDRESS_RANGE = 2
+
+; Return the selected half-open byte range in ECX, EDX.
+address_range:
+        xor     ecx,ecx
+        mov     edx,[input_len]
+        cmp     byte [select_all],ADDRESS_RANGE
+        jne     .done
+        mov     ecx,[address_anchor]
+        mov     edx,[cursor]
+        cmp     ecx,edx
+        jbe     .done
+        xchg    ecx,edx
+.done:
+        ret
+
+address_begin:
+        cmp     byte [select_all],ADDRESS_RANGE
+        je      .done
+        mov     ecx,[cursor]
+        cmp     byte [select_all],0
+        je      .anchor
+        xor     ecx,ecx
+.anchor:
+        mov     [address_anchor],ecx
+.done:
+        ret
+
+address_extend:
+        mov     byte [select_all],0
+        mov     ecx,[cursor]
+        cmp     ecx,[address_anchor]
+        je      .done
+        mov     byte [select_all],ADDRESS_RANGE
+.done:
+        ret
+
+address_click:
+        mov     [drag_x],edi
+        mov     byte [drag_kind],DRAG_ADDRESS
+        cmp     byte [editing],1
+        je      .focused
+        ; A click on an unfocused address selects it all. If the user
+        ; moves while holding the button, start the range at the press.
+        call    address_seek
+        mov     [address_anchor],ecx
+        call    address_focus
+        mov     byte [drag_kind],DRAG_ADDRESS
+        ret
+.focused:
+        call    address_begin
+        call    address_seek
+        mov     [cursor],ecx
+        cmp     dword [shift_down],0
+        jne     address_extend
+        mov     [address_anchor],ecx
+        jmp     address_extend
+
+address_seek:
+        mov     edx,[drag_x]
+        sub     edx,123
+        mov     ecx,[first_col]
+        lea     rdi,[address]
+        xor     r8d,r8d
+        jmp     field_seek
+
+address_drag:
+        cmp     eax,-1
+        je      .lost
+        test    dl,1
+        jnz     .move
+        mov     byte [drag_kind],0
+.move:
+        movzx   eax,ax
+        cmp     eax,[drag_x]
+        jne     .seek
+        cmp     byte [drag_kind],0
+        je      .lost
+        stc
+        ret
+.seek:
+        mov     [drag_x],eax
+        call    address_seek
+        mov     [cursor],ecx
+        call    address_extend
+        clc
+        ret
+.lost:
+        mov     byte [drag_kind],0
+        clc
+        ret
+
+address_key:
+        lea     rdi,[address]
+        mov     r9d,URL_MAX
+        cmp     dl,0x47
+        je      .nav
+        cmp     dl,0x4f
+        je      .nav
+        cmp     dl,0x4b
+        je      .nav
+        cmp     dl,0x4d
+        je      .nav
+        cmp     byte [select_all],0
+        je      webview_edit_key
+        cmp     dl,0x53
+        je      address_erase
+        cmp     eax,8
+        je      address_erase
+        cmp     eax,32
+        jae     address_insert
+        ret
+.nav:
+        cmp     dword [shift_down],0
+        je      webview_edit_key
+        call    address_begin
+        call    webview_edit_key
+        jmp     address_extend
+
+address_erase:
+        call    address_range
+        mov     [cursor],ecx
+        sub     [input_len],edx
+        add     [input_len],ecx
+        lea     rdi,[address]
+        lea     rsi,[rdi+rdx]
+        add     rdi,rcx
+        mov     ecx,[input_len]
+        sub     ecx,[cursor]
+        inc     ecx
+        rep     movsb
+        mov     byte [select_all],0
+        ret
+
+; Validate the replacement in a temporary field before touching a range.
+; A rejected clipboard or a scalar too wide for the space keeps both ends.
+address_insert:
+        cmp     byte [select_all],ADDRESS_RANGE
+        je      .replace
+        cmp     byte [control_down],0
+        jne     paste_line
+        jmp     webview_edit_key
+.replace:
+        push    rdx
+        call    address_range
+        sub     r9d,[input_len]
+        add     r9d,edx
+        sub     r9d,ecx
+        pop     rdx
+        xor     ecx,ecx
+        xchg    ecx,[input_len]
+        push    rcx
+        xor     ecx,ecx
+        xchg    ecx,[cursor]
+        push    rcx
+        mov     byte [select_all],0
+        lea     rdi,[address_replace]
+        mov     byte [rdi],0
+        cmp     byte [control_down],0
+        jne     .paste
+        call    webview_edit_key
+        jmp     .restore
+.paste:
+        call    paste_line
+.restore:
+        pop     rcx
+        mov     [cursor],ecx
+        pop     rcx
+        xchg    ecx,[input_len]
+        mov     byte [select_all],ADDRESS_RANGE
+        test    ecx,ecx
+        jz      .done
+        push    rcx
+        lea     rdi,[paste_buffer]
+        lea     rsi,[address_replace]
+        rep     movsb
+        call    address_erase
+        pop     rcx
+        lea     rdi,[address]
+        mov     r9d,URL_MAX
+        jmp     line_insert_bytes
+.done:
+        ret
+
+; Recolor only the selected cells of the already rendered visible slice.
+; Use field_width for both endpoints so a CJK glyph stays in one piece.
+paint_address_selection:
+        call    address_range
+        mov     r10d,ecx
+        mov     r11d,edx
+        mov     ecx,[first_col]
+        lea     rdi,[address]
+        xor     r8d,r8d
+        xor     r9d,r9d
+        call    .measure
+        mov     esi,r9d
+        mov     r10d,r11d
+        call    .measure
+        sub     r9d,esi
+        jbe     .done
+        shl     r9d,3
+        lea     rdi,[frame + (13*CLIENT_W+123)*4]
+        shl     esi,5
+        add     rdi,rsi
+        mov     esi,18
+        mov     edx,0xffffff
+.row:
+        xor     ecx,ecx
+.pixel:
+        mov     eax,0x266dd3
+        cmp     [rdi+rcx*4],edx
+        cmovne  eax,edx
+        mov     [rdi+rcx*4],eax
+        inc     ecx
+        cmp     ecx,r9d
+        jb      .pixel
+        add     rdi,CLIENT_W*4
+        dec     esi
+        jnz     .row
+.done:
+        ret
+.measure:
+        cmp     ecx,r10d
+        jae     .done
+        call    field_width
+        add     eax,r9d
+        cmp     eax,66
+        ja      .done
+        mov     r9d,eax
+        call    line_next
+        jmp     .measure

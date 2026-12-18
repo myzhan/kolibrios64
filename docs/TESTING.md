@@ -1611,6 +1611,8 @@ CCITT 1D 夹具检查低位优先码流的像素，并验证破坏条带码字�
 INCLUDE="$PWD/../fasm2/include" python3 tests/stage2-desktop/check-webview-text.py ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64
 ```
 
+`webview` 还检查地址栏拖选、反向选择、剪切、复制前缀、替换后缀和中文宽字符。粘贴多行文本失败后，原选区应继续高亮。
+
 集中回归时，`webview` 的 SELECT.HTM 用例从链接开始拖选，通过地址栏验证剪贴板文本，反向拖选后从右键菜单复制，再粘贴到查找栏。用例检查当前和其他匹配项的颜色、Shift+F3 回绕、鼠标切换匹配项、俄文粘贴和全选多行文字。
 
 `webview` 用例通过 Ctrl+E 打开 APP.INI，检查默认搜索和 Ctrl+Enter 强制搜索生成的地址。测试盘没有配置外部代理，搜索应提示 HTTPS 不可用。回环服务保持请求未完成时，检查地址栏下方的进度条，再按 F5 取消。SIZED.HTM 使用固定颜色的 GIF，按像素检查懒加载来源、候选图、单边缩放、CSS 宽高、最大宽度及后续文字位置。远端 GIF 用例还要求双后缀移除后保留查询参数。
