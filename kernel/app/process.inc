@@ -393,6 +393,13 @@ app_h_process:
         je      .missing
         cmp     byte [rax+window_close],0
         jne     .missing
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_STEP
+        je      app_child_step
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_STATUS
+        jne     .child_read
+        movzx   eax,byte [rax+task_debug_state]
+        jmp     .out
+.child_read:
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_READ
         je      app_child_read
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_CONTEXT
@@ -410,6 +417,10 @@ app_h_process:
         cmp     rdx,CHILD_RESUME
         jne     .invalid
 .child_state:
+        cmp     byte [rax+task_debug_state],APP_DEBUG_STEP
+        jne     .set_state
+        call    app_step_cancel
+.set_state:
         mov     [rax+task_debug_state],cl
         jmp     .ok
 .kill_child:
@@ -843,11 +854,16 @@ assert ($ - app_process_ops) / 8 = PROCESS_SPAWN_ENCODED
         dq app_h_process.spawn
 assert ($ - app_process_ops) / 8 = PROCESS_GET_CWD_BOUNDED
         dq app_get_cwd
+assert ($ - app_process_ops) / 8 = PROCESS_CHILD_STEP
+        dq app_h_process.child_control
+assert ($ - app_process_ops) / 8 = PROCESS_CHILD_STATUS
+        dq app_h_process.child_control
 APP_PROCESS_OP_COUNT = ($ - app_process_ops) / 8
 
 include 'current-dir.inc'
 
 include 'child-context.inc'
+include 'child-step.inc'
 include 'process-hotkeys.inc'
 include 'ipc.inc'
 include 'signals.inc'

@@ -63,8 +63,20 @@ macro read_child address, expected, buffer:child_bytes
         jne     fail
 end macro
 
+macro step_child count, expected, idx:0
+        mov     rsi,r14
+        mov     rdx,idx
+        mov     r10,count
+        mov     edi,PROCESS_CHILD_STEP
+        mov     eax,10
+        syscall
+        cmp     rax,expected
+        jne     fail
+end macro
+
 start:
         cmp     byte [rdi],'c'
+after_cmp:
         je      child
         cmp     byte [rdi],'x'
         je      outsider
@@ -131,8 +143,36 @@ start:
         mov     r15,r13
         call    stopped
 
+        mov     byte [stage],'K'
+        step_child 0,-1
+        step_child 0x100000000,-1
+        step_child 1,-1,-1
+        step_child 1,-3,1
+        step_child 1,0
+        mov     ebx,100
+.stepping:
+        call    sleep
+        mov     rsi,r14
+        mov     edi,PROCESS_CHILD_STATUS
+        mov     eax,10
+        syscall
+        cmp     rax,CHILD_STOPPED
+        je      .stepped
+        cmp     rax,CHILD_STEPPING
+        jne     fail
+        dec     ebx
+        jnz     .stepping
+        jmp     fail
+.stepped:
+        read_context 0
+        lea     rax,[after_cmp]
+        cmp     [context_buffer],rax
+        jne     fail
+        test    dword [context_buffer+16],0x100
+        jnz     fail
         mov     byte [stage],'D'
         control CHILD_RESUME,0
+        step_child 1,-12
         read_context -12
         read_child APP_BASE,-12
         mov     ebx,100
@@ -229,6 +269,7 @@ outsider:
         call    receive
         mov     r14,[pid]
         control CHILD_RESUME,-3
+        step_child 1,-3
         read_context -3
         read_child APP_BASE,-3
         control CHILD_TERMINATE,-3

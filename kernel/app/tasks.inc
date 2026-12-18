@@ -217,6 +217,11 @@ virtual at 0
         task_argument_bytes dd ?
         task_debug_state db ?           ; 0 detached, otherwise APP_DEBUG_*
         task_futex_count db ?
+        task_step_armed db ?
+        align 4
+        task_step_left dd ?
+        align 8
+        task_step_thread dq ?
         align 8
         task_message     rb APP_MESSAGE_MAX
         task_message_size dq ?
@@ -356,8 +361,9 @@ app_task_start:
         app_leave
         ret
 
-APP_DEBUG_STOPPED = 1
-APP_DEBUG_RUNNING = 2
+APP_DEBUG_STOPPED = CHILD_STOPPED
+APP_DEBUG_RUNNING = CHILD_RUNNING
+APP_DEBUG_STEP = CHILD_STEPPING
 APP_START_SERVICE = 4                ; independent, no initial window or parent
 APP_START_CONSOLE = 1
 APP_START_FOREGROUND = 2
@@ -584,6 +590,11 @@ app_tasks_pump:
         jne     .next_thread
         cmp     byte [rbp + window_close], 0
         jne     .run
+        cmp     byte [rbp + task_debug_state], APP_DEBUG_STEP
+        jne     .check_live
+        cmp     [rbp + task_step_thread], r13
+        jne     .next_thread
+.check_live:
         cmp     byte [r13 + thread_live], 0
         je      .next_thread
         cmp     byte [r13 + thread_blocked], APP_THREAD_EVENT_WAIT
@@ -802,6 +813,14 @@ app_task_run:
 .park:
         mov     rbp, [app_task_running]
         mov     rcx, [app_thread_running]
+        cmp     byte [rbp + task_debug_state], APP_DEBUG_STEP
+        jne     .account
+        cmp     byte [rcx + thread_live], 0
+        jne     .account
+        ; A thread-exit syscall has no return on which to finish a step.
+        mov     byte [rbp + task_debug_state], APP_DEBUG_STOPPED
+        mov     byte [rbp + task_step_armed], 0
+.account:
         app_read_tsc
         sub     rax,[rcx+thread_started_tsc]
         add     [rcx+thread_runtime_tsc],rax

@@ -121,7 +121,7 @@ SFMASK_MSR = 0xC0000084
 STAR_VALUE = (0x20 << 48) | (0x08 << 32)
 SYSRET_CS = 0x33
 SYSRET_SS = 0x2B
-SFMASK_VALUE = 0x200
+SFMASK_VALUE = 0x300
 # FS-v1 M3 (task 133): the table grows 4 -> 16; numbers 0..3 stay the
 # frozen APP-v1 set, 4..9 are the file syscalls, 10..15 stay unregistered
 SYS_CALL_MAX = 16
@@ -1530,7 +1530,7 @@ def check_syscall_api(rep, img):
               [img.at('cpu_syscall_entry')], 'lea rax, [rip+cpu_syscall_entry]')
     rep.check('syscall_init.lstar_read_back',
               bytes.fromhex('48 3B 45 F0') in body, 'cmp rax, [rbp-16]')
-    rep.check('syscall_init.sfmask_clears_exactly_if',
+    rep.check('syscall_init.sfmask_clears_if_and_tf',
               (b'\xB8' + struct.pack('<I', SFMASK_VALUE)) in body and
               (bytes.fromhex('48 3D') + struct.pack('<I', SFMASK_VALUE)) in body,
               'mov eax, SFMASK; cmp rax, SFMASK')
@@ -2275,13 +2275,13 @@ FIXTURES = [
     ('star-code-drift', 'kernel/cpu/syscall.inc',
      '        mov     rcx, CPU_STAR_VALUE\n',
      '        mov     rcx, CPU_STAR_VALUE or (1 shl 48)\n', 'check'),
-    # SFMASK must clear exactly IF, nothing else
+    # SFMASK must clear exactly IF and TF
     ('sfmask-drift', 'kernel/cpu/api.inc',
-     'CPU_SFMASK_VALUE    = CPU_RFLAGS_IF         ; SYSCALL clears IF, nothing else',
-     'CPU_SFMASK_VALUE    = CPU_RFLAGS_IF or 0x100', 'assemble'),
+     'CPU_SFMASK_VALUE    = CPU_RFLAGS_IF or CPU_RFLAGS_TF',
+     'CPU_SFMASK_VALUE    = CPU_RFLAGS_IF', 'assemble'),
     ('sfmask-code-drift', 'kernel/cpu/syscall.inc',
      '        mov     eax, CPU_SFMASK_VALUE\n',
-     '        mov     eax, CPU_SFMASK_VALUE or 0x100\n', 'check'),
+     '        mov     eax, CPU_SFMASK_VALUE xor 0x100\n', 'check'),
     # the entry runs with IF cleared by SFMASK; an STI leaks interrupts
     # into a half built frame on the kernel stack
     ('entry-sti-leak', 'kernel/cpu/syscall.inc',

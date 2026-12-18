@@ -72,6 +72,16 @@ app_exception_stack:
 ; sibling user slices quiesced. Only the saved user RIP/RSP and trace
 ; flags change. The usual IRET path restores the interrupted registers.
 app_exception_dispatch:
+        cmp     qword [rcx+CPU_FRAME_VECTOR],1
+        jne     .normal
+        mov     rax,[app_task_running]
+        test    rax,rax
+        jz      .normal
+        cmp     byte [rax+task_debug_state],APP_DEBUG_STEP
+        jne     .normal
+        cmp     byte [rax+task_step_armed],0
+        jne     app_step_complete
+.normal:
         app_enter
         sub     rsp,48
         mov     r12,rcx
@@ -155,6 +165,14 @@ app_exception_dispatch:
         mov     [r12+CPU_FRAME_RSP],r15
         and     qword [r12+CPU_FRAME_RFLAGS],not (0x100 or 0x40000) ; TF, AC
 .resume:
+        ; A registered exception handler also returns to traced user code.
+        mov     rax,[app_task_running]
+        test    rax,rax
+        jz      .leave
+        cmp     byte [rax+task_debug_state],APP_DEBUG_STEP
+        jne     .leave
+        or      qword [r12+CPU_FRAME_RFLAGS],CPU_RFLAGS_TF
+.leave:
         add     rsp,48
         app_leave
         ret

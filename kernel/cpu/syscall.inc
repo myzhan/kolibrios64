@@ -8,7 +8,7 @@
 ;; SYSCALL/SYSRET: the MSR setup, the handler registrations and the thin
 ;; ring 3 entry, contract APP-v1.
 ;;
-;; The entry does not go through the IDT. SYSCALL lands here with IF
+;; The entry does not go through the IDT. SYSCALL lands here with IF and TF
 ;; cleared by SFMASK, the return RIP in RCX and the return RFLAGS in R11.
 ;; The entry parks the untrusted user RSP and switches to TSS.RSP0. In
 ;; runtime builds it uses SWAPGS only while accessing the local scratch
@@ -143,7 +143,7 @@ end if
         or      rax, rdx
         cmp     rax, [rbp-16]
         jne     .eio
-        ; SFMASK: SYSCALL clears exactly IF
+        ; SFMASK: keep both interrupts and user single-step off the entry path
         mov     ecx, CPU_SFMASK_MSR
         mov     eax, CPU_SFMASK_VALUE
         xor     edx, edx

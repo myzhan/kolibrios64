@@ -216,3 +216,13 @@ CHILD_CONTEXT_BYTES = 18*8
 ; RAX = bytes copied up to the first unmapped page, or a negative status.
 PROCESS_CHILD_READ = 72
 CHILD_READ_BYTES = 128
+
+; KolDbg s [count]. Only the selected user thread can run while stepping.
+; RSI = stopped child PID, RDX = thread index, R10 = count (1..2^32-1).
+; Returns zero when armed. SYSCALL counts once on its return to user mode.
+PROCESS_CHILD_STEP = 79
+; RSI = child PID. Same ownership checks as PROCESS_CHILD_CONTROL.
+PROCESS_CHILD_STATUS = 80
+CHILD_STOPPED = 1
+CHILD_RUNNING = 2
+CHILD_STEPPING = 3

@@ -1213,7 +1213,7 @@ K64_APP_SFMASK_MSR      = 0xC0000084
 K64_APP_STAR_VALUE      = (0x20 shl 48) or (0x08 shl 32)
 K64_APP_SYSRET_CS       = 0x33
 K64_APP_SYSRET_SS       = 0x2B
-K64_APP_SFMASK_VALUE    = 0x200
+K64_APP_SFMASK_VALUE    = 0x300
 
 ; the Linux style syscall ABI: RAX number, RDI/RSI/RDX/R10/R8/R9 args,
 ; RAX result; RCX/R11 destroyed by SYSCALL itself. Numbers 0..3 are
@@ -1296,8 +1296,8 @@ end if
 if K64_APP_SYSRET_CS <> (((K64_APP_STAR_VALUE shr 48) + 16) or 3) | K64_APP_SYSRET_SS <> (((K64_APP_STAR_VALUE shr 48) + 8) or 3)
         err 'SYSRET selectors derive from the STAR base by the SDM rule'
 end if
-if K64_APP_SFMASK_VALUE <> CPU_RFLAGS_IF
-        err 'SFMASK clears exactly IF'
+if K64_APP_SFMASK_VALUE <> (CPU_RFLAGS_IF or CPU_RFLAGS_TF)
+        err 'SFMASK clears exactly IF and TF'
 end if
 if K64_APP_SYS_VECTOR < CPU_IDT_VECTORS
         err 'the syscall frame sentinel sits past every IDT vector'

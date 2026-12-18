@@ -289,6 +289,7 @@ CPU_EXPECT_OFF_CR2_VALUE   = 24
 ; control registers, MSRs and flags this module reads or sets
 ; ------------------------------------------------------------------
 
+CPU_RFLAGS_TF       = 0x100
 CPU_RFLAGS_IF       = 0x200
 CPU_CR0_PG          = 0x80000000
 CPU_CR4_PAE         = 0x00000020
@@ -309,7 +310,7 @@ CPU_SFMASK_MSR      = 0xC0000084
 CPU_STAR_VALUE      = (0x20 shl 48) or (0x08 shl 32)
 CPU_SYSRET_CS       = 0x33                  ; (0x20 + 16) | 3
 CPU_SYSRET_SS       = 0x2B                  ; (0x20 + 8) | 3
-CPU_SFMASK_VALUE    = CPU_RFLAGS_IF         ; SYSCALL clears IF, nothing else
+CPU_SFMASK_VALUE    = CPU_RFLAGS_IF or CPU_RFLAGS_TF
 
 ; ------------------------------------------------------------------
 ; the syscall ABI, contract APP-v1 (Linux style)
@@ -339,7 +340,7 @@ CPU_SFMASK_VALUE    = CPU_RFLAGS_IF         ; SYSCALL clears IF, nothing else
 ;
 ;   cpu_syscall_entry
 ;     the LSTAR target, not callable: SYSCALL arrives with the user RSP
-;     and IF cleared by SFMASK. The entry switches to TSS.RSP0, builds
+;     and IF/TF cleared by SFMASK. The entry switches to TSS.RSP0, builds
 ;     the 184 byte frame with VECTOR = CPU_SYS_VECTOR, dispatches through
 ;     the handler table and returns with SYSRETQ. No STI anywhere.
 ; ------------------------------------------------------------------
@@ -698,8 +699,8 @@ end if
 if CPU_SYSRET_SS <> (CPU_SEL_USER_DATA or 3)
         err 'SYSRET SS must land on the user data selector'
 end if
-if CPU_SFMASK_VALUE <> CPU_RFLAGS_IF
-        err 'SFMASK must clear exactly IF'
+if CPU_SFMASK_VALUE <> 0x300
+        err 'SFMASK must clear exactly IF and TF'
 end if
 if CPU_SYS_VECTOR < CPU_IDT_VECTORS
         err 'the syscall frame sentinel must sit past every IDT vector'

@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import runpy
+import struct
 import tempfile
 
 from fixture_manifest import fixture_manifest
@@ -55,6 +56,11 @@ def check(work, bin_dir):
     disk, serial = work / 'desktop.img', work / 'serial.log'
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/KOLDBG.BIN', '/PROGRAMS/SCANCODE.BIN')}
+    probe = work / 'step.bin'
+    # PROCESS_SELF then NOP and a normal exit.
+    probe.write_bytes(struct.pack('<8sIIQ', b'K64APP01', 24, 24, 0) +
+                      bytes.fromhex('b80a000000 bf01000000 0f05 90 31ff 31c0 0f05'))
+    manifest['/PROGRAMS/STEP.BIN'] = probe
     sidecar = work / 'scancode.map'
     sidecar.write_bytes(b'.text\r\n  0x100400018 myentry\r\n')
     manifest['/PROGRAMS/SCANCODE.MAP'] = sidecar
@@ -65,7 +71,7 @@ def check(work, bin_dir):
 
         def command(text):
             for ch in text:
-                ui.key({' ': 'spc', '?': 'shift-slash', '-': 'minus'}.get(ch, ch))
+                ui.key({' ': 'spc', '?': 'shift-slash', '-': 'minus', '/': 'slash', '.': 'dot'}.get(ch, ch))
             ui.key('ret')
 
         def loaded(f):
@@ -90,6 +96,23 @@ def check(work, bin_dir):
         ui.wait('reloaded at entry', loaded)
         command('terminate')
         ui.wait('terminated', lambda f: status(f, 'No program loaded') and log(f, 'Program terminated.'))
+        command('load /programs/step.bin')
+        ui.wait('step probe', loaded)
+
+        def stepped(rip):
+            ui.wait(f'single step to {rip:x}', lambda f: status(f, 'Suspended') and
+                    matches(f, 128, 111, f'{rip:016X}', YELLOW, BACK))
+
+        command('s 0')
+        ui.wait('reject zero count', lambda f: loaded(f) and log(f, 'Invalid step count.'))
+        command('s 2')
+        stepped(0x100400022)
+        ui.key('f7')
+        stepped(0x100400024)
+        ui.key('f7')
+        stepped(0x100400025)
+        command('g')
+        ui.wait('exit after stepping', lambda f: status(f, 'No program loaded'))
         command('doload')
         ui.wait('original test program shortcut', loaded)
         command('detach')
@@ -99,7 +122,7 @@ def check(work, bin_dir):
         ui.wait('detached process survives', lambda f: any(
             matches(f, x, y, 'Key SCAN-codes', bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
             for x, y in ((216, 236), (344, 356))))
-    print('PASS KolDbg suspended launch, symbols, RIP, live memory, paging, resume, suspend, reload, terminate and detach')
+    print('PASS KolDbg suspended launch, symbols, RIP, F7, syscall stepping, live memory, paging, resume, suspend, reload, terminate and detach')
 
 
 if __name__ == '__main__':

@@ -27,11 +27,13 @@ end if
 ; RCX = complete user frame on the BSP. The selected AP is published only
 ; after the shared loader, descriptor and floating-point state is parked.
 app_smp_offer:
-        cmp     byte [app_smp_enabled], 0
-        je      .out
         mov     rax, [app_task_running]
         test    rax, rax
         jz      .out
+        cmp     byte [rax+task_debug_state],APP_DEBUG_STEP
+        je      app_step_return
+        cmp     byte [app_smp_enabled], 0
+        je      .out
         ; Keep an attached child on the BSP. A parent can suspend every
         ; thread at a syscall boundary without pinning returned AP lanes.
         cmp     byte [rax+task_debug_state],0

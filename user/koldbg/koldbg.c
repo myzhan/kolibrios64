@@ -7,8 +7,9 @@
 #include "original.h"
 
 enum { WAIT=5, SPAWN_SUSPENDED=61, CHILD_CONTROL=62, CHILD_CONTEXT=71, CHILD_READ=72,
+       CHILD_STEP=79, CHILD_STATUS=80,
        DETACH=3, SUSPEND=4, RESUME=5, TERMINATE=8, BUSY=-12,
-       NONE=0, STOPPED=1, RUNNING, CLOSING,
+       NONE=0, STOPPED=1, RUNNING, CLOSING, STEPPING,
        CYAN=0x00ffff, YELLOW=0xffff00, GREEN=0x00ff00, SILVER=0xc0c0c0 };
 static const char *const names[]={
     "rip","rsp","rflags","rax","rbx","rcx","rdx","rsi","rdi",
@@ -150,6 +151,27 @@ static void load_program(const char *s) {
     launch();
 }
 
+static void save_regs(void) {
+    if (valid) {
+        for (int i=0;i<18;i++) last[i]=regs[i];
+        changed=1;
+    }
+    forget_regs();
+}
+
+static void step(const char *arg) {
+    Word count=1;
+    if (!child) { log_line(NeedDebuggee); return; }
+    if (state!=STOPPED) { log_line(aRunningErr); return; }
+    if (*arg && !expression(arg,&count)) return;
+    if (!count || count>0xffffffffull) { log_line("Invalid step count."); return; }
+    if (native_call(10,CHILD_STEP,child,0,count)<0) {
+        log_line("Cannot step main thread."); return;
+    }
+    save_regs();
+    state=STEPPING;
+}
+
 static void control(int op,int reload) {
     if (!child) { log_line(NeedDebuggee); return; }
     if (state==CLOSING) { log_line("Waiting for termination."); return; }
@@ -163,11 +185,7 @@ static void control(int op,int reload) {
         log_line(aSuspended);
         return;
     }
-    if (valid) {
-        for (int i=0;i<18;i++) last[i]=regs[i];
-        changed=1;
-    }
-    forget_regs();
+    save_regs();
     if (op==DETACH) {
         child=0;
         state=NONE;
@@ -182,6 +200,12 @@ static void control(int op,int reload) {
 }
 
 static int poll_exit(void) {
+    if (state==STEPPING && native_call(10,CHILD_STATUS,child,0,0)==STOPPED) {
+        state=STOPPED;
+        snapshot();
+        log_line("Step complete.");
+        return 1;
+    }
     if (!child || native_call(10,WAIT,child,0,0)==BUSY) return 0;
     child=0;
     state=NONE;
@@ -205,7 +229,7 @@ static int command(char *cmd) {
         log_line("load <path> [args]   doload   reload   g   stop   terminate   detach   quit");
         log_line("r [register]   ? <hex expression>   load-symbols <file>   ps");
         log_line("d [address] / u [address]   paused memory / code    PgUp/PgDn   page");
-        log_line("Registers are read-only. Single step and breakpoints are unavailable.");
+        log_line("s [hex count] / F7   step main thread    Registers are read-only.");
     } else if (equal(op,aLoad)) load_program(arg);
     else if (equal(op,aDoLoad)) load_program("/PROGRAMS/SCANCODE.BIN");
     else if (equal(op,aReload)) {
@@ -213,6 +237,7 @@ static int command(char *cmd) {
     } else if (equal(op,aDetach)) control(DETACH,0);
     else if (equal(op,aSuspend)) control(SUSPEND,0);
     else if (equal(op,aTerminate)) control(TERMINATE,0);
+    else if (equal(op,aStep)) step(arg);
     else if (equal(op,aResume)) {
         if (*arg) log_line("Use g without an address."); else control(RESUME,0);
     } else if (equal(op,aLoadSymbols)) {
@@ -245,7 +270,7 @@ static void render(void) {
     for (int x=4;x<W-4;x++)
         pixels[24*W+x]=pixels[130*W+x]=pixels[277*W+x]=pixels[430*W+x]=CYAN;
     const char *status=state==STOPPED ? aSuspended : state==RUNNING ? "Running" :
-                       state==CLOSING ? "Terminating" : "No program loaded";
+                       state==STEPPING ? "Stepping" : state==CLOSING ? "Terminating" : "No program loaded";
     draw_text(8,4,YELLOW,status);
     if (child) {
         begin("PID "); hex(child,16); append("  "); append(executable);
@@ -302,12 +327,13 @@ void koldbg_main(const char *name) {
     int dirty=1;
     for (;;) {
         if (dirty) render();
-        long event=native_call(15,1|2048,child?20:-1,0,0);
+        long event=native_call(15,1|2048,state==STEPPING?1:child?20:-1,0,0);
         if (event<0) return;
         dirty=poll_exit() || (event&2048);
         if (event&1) {
             unsigned input_event=key_event();
-            if (!live_page(input_event) && key(input_event)) return;
+            if (((input_event>>8)&255)==0x41) step("");
+            else if (!live_page(input_event) && key(input_event)) return;
             dirty=1;
         }
     }
