@@ -62,6 +62,8 @@ HDA 耳机插孔的主动测量已通过寄存器模型验证。检测超时保�
 
 `drivers/old` 另有 AGP、ATI 2D、RadeonHD 和 UART 历史实现。`drivers/unfinished` 中的 AGP、BCM57xx、CardBus 源码与 `drivers/examples` 中的驱动示例应单独核对原版可用性。
 
+HDA 耳机插拔通知由 `check-hda-jack.py` 的寄存器模型验证，覆盖响应环回卷、命令回复与插孔事件交错、无关标签、溢出重采和轮询回退。QEMU 的播放与采集测试不代表已验证实体耳机插拔。
+
 ## 存储验证范围
 
 PCI IDE 总线主控 DMA 的固定缓冲为 64 扇区，可按需扩展到 LBA28 的 256 扇区或 LBA48 的 512 扇区。QEMU 覆盖 258 扇区跨页读写、低内存回退和 DMA 故障恢复。

@@ -277,6 +277,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 - `python3 tests/stage2-desktop/check-scrshoot.py --bin-dir build/fasm2` 通过桌面打开 Screenshooter，验证 BMP 自动保存、长路径模板、重名跳过、停止连拍和序号用尽。另用剪贴板夹具和俄文键盘输入检查中文双宽字形、光标和 FAT32 混合文字文件名。
 - `python3 tests/stage2-desktop/check-serial.py --ftdi-fixture` 检查不同芯片的模式限制、控制包以及同步 GPIO 和 MPSSE 的收发。用 `--acm-fixture` 检查共享 USB 串口路径。
 - `python3 tests/stage2-desktop/check-network.py /tmp/k64-netstat --bin-dir build/fasm2` 通过菜单打开 Netstat，用 PgUp、PgDn、鼠标和 Tab 检查回环与 VirtIO 的地址、掩码、MTU、IPv4 计数和六页循环。注入双向流量，检查收发速率上升及空闲归零，点击 Configure 打开 NETCFG 并返回。核对 ARP 已解析和等待项、短 TCP 段及错误校验和的丢弃计数。`--config` 还验证等待项到期、有效项保留及 TFTP 复用 Ping 的映射。回环探针另行核对 ICMP、UDP、TCP 与总包数的关系，确认本地访问不触发 ARP。
+- `check-udp-queue.py` 检查套接字 TTL 默认值和越界拒绝，抓包核对广播、组播和最大 UDP 数据报的每个分片。`check-network.py --listen` 核对监听端口的 SYN-ACK 和接入后发送的报文均使用指定 TTL。
 - `loopback-probe.asm` 在无网卡和等待 DHCP 两种环境下检查 UDP 来源过滤、切换对端时的队列保护、解除关联、过期句柄、TCP 监听与收发事件、EOF。连续查询同一可读事件不得消费数据。
 - `python3 tests/stage2-desktop/check-udp-queue.py --bin-dir build/fasm2` 启动四次 QEMU。内核探针用固定样本检查 TCP 平滑往返时间、偏差、退避和零窗口探测上下限，同时核对序号回绕、多段在途、快速恢复和超时后的拥塞窗口。无网卡且禁用外部 IPv4、接入隔离网卡且 DHCP 等待应答时，`loopback-probe.asm` 将接口枚举、包数和字节数、 Ping、跨页 UDP、TCP 握手、双向收发和 EOF 的结果写入 `/LOOP.TXT`。默认使用 VirtIO。可重复指定 `--nic`，只为收发用例增加虚拟机。CI 使用 `--nic virtio-net-pci --nic tulip`，也可选 `e1000`、`e1000e`、`rtl8139`、`ne2k_pci` 或 `pcnet`。探针检查静态 ARP 写入、拒绝把组播 MAC 作为单播邻居、重复删除和主动通告。组播用例核对低 23 位映射、TTL、无 ARP、带选项的回包以及错误的组地址和源地址。宿主核对通告帧并检查本机投递、两类广播、来源过滤、广播后恢复单播、双端点 10 包队列、回绕与溢出。最后倒序发送 65507 字节 UDP 负载，核对 PEEK、短缓冲区重读、超长拒绝、完整回传和分片 ICMP 回显。最后使用私有内核运行 `network-input-model.inc`，检查 50 项 TCP 队列溢出、回绕、跨页数据、释放，以及 ARP 满表替换和过期。
 - `python3 tests/stage2-desktop/check-network.py /tmp/k64-tcp --bin-dir build/fasm2 --tcp` 使用 TCP 时间戳核对 SYN、零窗口探测和数据重试间隔。对端发出两次重复 ACK 后改变窗口，再发三次重复 ACK，检查快速重传时机和未确认后缀。将携带 FIN 的 HTTP 响应段拆成多个 IPv4 分片，倒序送达后核对 TCP 确认号及 FAT32 文件内容。
@@ -387,7 +388,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 sh
 - `python3 tests/stage2-desktop/check-i8255x.py --bin-dir build/fasm2` 在 QEMU i82559c 上测试收发，模拟 MDI 断线、恢复和超时。加上 `--nic i82557a` 覆盖另一型号，两者均检查发送环回绕、命令重试和近 MTU 双向收发。
 - `python3 tests/stage2-desktop/check-rtl8029.py --bin-dir build/fasm2` 检查 RTL8029 的 16 位通路和模拟 8 位回退，覆盖持续收发及桌面 Ping。
 - `python3 tests/stage2-desktop/check-pasta.py --bin-dir build/fasm2` 在本机 HTTP 服务验证文件与剪贴板提交、取消、201 和 Location 检查，确认 307 不会重发内容。
-- `python3 tests/stage2-desktop/check-hda-jack.py --bin-dir build/fasm2` 检查模拟输出选择、耳机切换、双声道硬件静音、增益恢复、命令环异常和单条命令回退。
+- `python3 tests/stage2-desktop/check-hda-jack.py --bin-dir build/fasm2` 检查模拟输出选择、耳机切换、双声道硬件静音、增益恢复、命令环异常和单条命令回退。响应环模型还检查异步通知与同步命令交错、标签过滤、环尾回卷、溢出重采及超时重试。
 - `python3 tests/stage2-desktop/check-bdfe.py --bin-dir build/fasm2` 检查设备根、分区、子目录导航项和分页计数。用 FAT32 模型逐字节核对目录头、分页、文件名编码、时间戳及越界处理，并在 VirtIO 和 IDE 盘上核对元数据、卷标和容量。
 - `python3 tests/stage2-desktop/check-driver-services.py --bin-dir build/fasm2` 在双核 QEMU 检查服务注册、载入、请求、枚举和卸载，包括越界缓冲、长命令行、处理中途退出和失效句柄。
 - `python3 tests/stage2-desktop/check-drv-test.py --bin-dir build/fasm2` 通过 CMD 运行原版测试程序，检查无效选项和两种加载方式的实际加法结果。
@@ -838,6 +839,8 @@ FTDI 夹具还核对异步 Bit Bang 模式请求、引脚读取、退出时先�
 ## TCP 服务端
 
 先用 `K64_NATIVE_TEST=1 ./build_fasm2.sh` 编译原生测试探针，再运行 `python3 tests/stage2-desktop/check-network.py /tmp/k64-tcp-listen --bin-dir build/fasm2 --listen`。探针仅加入该用例的测试磁盘。请求 backlog 100 时，检查前 20 个握手可挂起，第 21 个无法进入队列。接受一个连接并关闭监听器后，检查对端声明 MSS 9000 并协商时间戳时，单段包含 1448 字节数据及 12 字节选项，再延迟确认，让应用暂缓读取。发送端一次写入 131,073 字节，核对只接受 128 KiB，未收到确认时最多发出 16 KiB。对端逐段核对非整页重复图案，并验证有空间后写入的最后一字节能回绕到环首。逐包核对缩放后的窗口值，填满 128 KiB 后验证零窗口、重新开放及环形缓冲区回绕，全程逐字节核对 144,000 字节。通过 STREAM_PEEK 核对满窗口时有 131,072 字节可读、读完且收到 FIN 后返回零。第一个监听器验证未协商选项时的回退，拒绝截断或重复的时间戳。主动连接用例另检查时间戳和序号同时回绕、冲突重叠保留首份数据及先到 FIN 延迟交付。监听用例从最高页开始乱序注入，跨越位图页和序号符号位，验证旧报文不能扩大新窗口。关闭端口后分别检查 SYN 和 ACK 的复位响应，向关闭端口发送 RST 和损坏报文必须保持静默。
+
+`python3 tests/stage2-desktop/check-pppoe.py --bin-dir build/fasm2` 在隔离的 QEMU 网线上模拟接入端，从 Run 启动 PPPoE。用例核对发现帧、服务名、Host-Uniq、Cookie、中继标识、LCP 回显和双向 PADT。错误来源、过期会话号、截断帧和错误长度不能触发回复。检查只覆盖控制流程，无需宽带账号。
 
 `python3 tests/stage2-desktop/check-socket-servers.py --bin-dir build/fasm2` 使用普通桌面镜像，从 Run 启动 TCPServ 与 UDPServ。QEMU 将宿主回环端口转发到访客的 TCP 和 UDP 23 号端口。检查器验证 TCP 问候语、换行、控制字节的可见表示和对端关闭提示，以及 UDP 短报文、跨分片报文末尾的实际文字和退出后的端口重开。
 
@@ -1611,7 +1614,7 @@ CCITT 1D 夹具检查低位优先码流的像素，并验证破坏条带码字�
 INCLUDE="$PWD/../fasm2/include" python3 tests/stage2-desktop/check-webview-text.py ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64
 ```
 
-`webview` 还检查地址栏拖选、反向选择、剪切、复制前缀、替换后缀和中文宽字符。粘贴多行文本失败后，原选区应继续高亮。
+桌面 CI 通过 `run-app-checks.py --jobs 1 webview` 运行完整浏览器用例，包含本地 HTTP 对端。`webview` 还检查地址栏拖选、反向选择、剪切、复制前缀、替换后缀和中文宽字符。粘贴多行文本失败后，原选区应继续高亮。Ctrl+F 查找栏会检查反向拖选、剪贴与命中数更新，以及剪切和恢复单个中文宽字符。
 
 集中回归时，`webview` 的 SELECT.HTM 用例从链接开始拖选，通过地址栏验证剪贴板文本，反向拖选后从右键菜单复制，再粘贴到查找栏。用例检查当前和其他匹配项的颜色、Shift+F3 回绕、鼠标切换匹配项、俄文粘贴和全选多行文字。
 

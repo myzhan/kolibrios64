@@ -7826,6 +7826,24 @@ AHCI 的 SATAPI READ(10) 可通过物理区域描述表一次读取最多 60 KiB
 
 参照原版 Box_lib 的 EditBox，在地址栏保留选区锚点和光标。按住 Shift 配合左右方向键、Home 或 End 扩展选区，也可直接拖选。复制、剪切、粘贴、输入、Backspace 和 Delete 均按选区处理。索引按 UTF-8 字节保存，点击和高亮按字符占用的显示列计算。粘贴失败时保留原文和选区。
 
+## 931. PPPoE 示例与会话控制
+
+从运行窗口输入 `pppoe`。程序复用 TCPServ 和 UDPServ 的 80×25 控制台，显示发现、会话确认、协议类型和远端断开。Esc 或关闭窗口会终止会话。原版 [PPPoE 示例](../../kolibrios/programs/network/pppoe/pppoe.asm) 依赖的内核入口在 [stack.inc](../../kolibrios/kernel/trunk/network/stack.inc) 中已注释。64 位版在当前以太网设备上为一个进程提供控制接口，系统调用 13 的 199、200、201 分别启动发现、读通知和关闭，`EVENT_PPPOE` 可等待通知。
+
+内核匹配每次发现的 Host-Uniq、接入端 MAC 与会话号，回送 AC-Cookie 和中继标识，处理 LCP 回显。示例只报告 PAP、CHAP、IPCP 等控制协议的类型。尚未实现认证、IP 地址协商和 IP 数据转发，不能用于实际宽带联网。
+
+## 932. HDA 耳机插拔通知
+
+对照原版 `snd_hda_enable_pin_sense` 和 `azx_update_rirb`，驱动设置并读回耳机插孔事件标签。处理响应环时区分命令回复与插孔通知，按编解码器地址和标签筛选事件，合并重复通知。响应环溢出后重新采样。不支持通知时继续轮询。
+
+## 933. TCP、UDP 的 IP_TTL
+
+原版 `socket.inc` 的 IP_TTL 对应系统调用 13 的子功能 202（UDP，R9 句柄）和 203（TCP，R10 句柄）。句柄 0 表示默认端点。RSI 为 0 时查询，1 至 255 时设置并返回生效值。新建端点默认值为原版的 128，接入的 TCP 连接继承监听器设置。已排队的 UDP 发送完成前不能修改 TTL。组播固定使用 1，普通 UDP 分片沿用首部的 TTL。
+
+## 934. WebView 查找栏
+
+页内查找栏与地址栏共用 UTF-8 选区处理。鼠标可双向拖选，Shift 配合方向键、Home 或 End 可扩展选区。剪切、粘贴和替换查询后重新匹配正文，中文宽字符按完整字符编辑。
+
 ---
 
 ## 附：待核实事项
