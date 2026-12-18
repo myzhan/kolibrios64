@@ -375,6 +375,8 @@ start:
         je      .recode
         cmp     edx, 0x43
         je      .assemble
+        cmp     edx, 0x44
+        je      .debug
         test    dword [modifiers], CTRL_MASK
         jnz     .shortcut
         cmp     edx, 0x14b
@@ -715,6 +717,15 @@ start:
 .assemble:
         test    dword [modifiers], SHIFT_MASK
         jnz     .toggle_default
+        mov     byte [build_mode], 1
+        test    dword [modifiers], CTRL_MASK
+        jnz     .build_source
+        mov     byte [build_mode], 2
+        jmp     .build_source
+.debug:
+        ; Original key.f10: compile the default tab and debug the result.
+        mov     byte [build_mode], 3
+.build_source:
         ; Reuse Save/Save As even when the selected build target is not
         ; visible. Modal prompts block tab changes until we switch back.
         mov     eax, [tab_default]
@@ -728,11 +739,6 @@ start:
         call    tab_switch
         mov     qword [message], 0
 .build_here:
-        mov     byte [build_mode], 1
-        test    dword [modifiers], CTRL_MASK
-        jnz     .build_source
-        inc     byte [build_mode]
-.build_source:
         cmp     byte [filename], 0
         je      .save_as
         cmp     byte [dirty], 0
@@ -1492,7 +1498,7 @@ separator_line db ';', 79 dup '-', 10 dup ' ', 10
 .end:
 untitled        db 'Untitled', 0
 edited          db '*', 0
-controls        db 'F2 Save  F3 Open  F4 Save As  Ctrl+F Find  F9 Build    F7 Encoding F6 Options', 0
+controls        db 'F2 Save F3 Open F4 Save As Ctrl+F Find F9 Run F10 Debug F7 Encoding F6 Options', 0
 open_hint       db 'Open path   ENTER Confirm   ESC Cancel   F7 Encoding', 0
 save_hint       db 'New file path   ENTER Confirm   ESC Cancel', 0
 close_hint      db 'Unsaved changes   S Save   ENTER Discard   ESC Cancel', 0

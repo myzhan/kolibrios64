@@ -49,7 +49,22 @@ def check(art,disk):
     def field(i,name):
         d.click(275,187+i*25);d.key('delete')
         for c in name: d.key('dot' if c=='.' else c)
-    def read(name): return model['Fat32'](disk.read_bytes()).read('/'+name)
+    def read(name): return model['Fat32'](disk.read_bytes(),long_names=True).read('/'+name)
+    debug=runpy.run_path(str(Path(__file__).with_name('check-koldbg.py')))
+    def keys(*names):
+        for name in names: d.key(name)
+    def debugger(path):
+        def stopped(frame,offset,ink):
+            return (debug['status'](frame,'Suspended') and
+                    debug['matches'](frame,424,86,path,debug['SILVER'],debug['BACK']) and
+                    debug['matches'](frame,128,111,f'{0x100400000+offset:016X}',ink,debug['BACK']))
+        d.wait('KolDbg suspended at '+path,lambda f:stopped(f,24,debug['SILVER']),timeout=60)
+        d.key('f7')  # the sample starts with CLD
+        d.wait('step first instruction',lambda f:stopped(f,25,debug['YELLOW']))
+        keys(*'terminate','ret')
+        d.wait('debuggee stopped',lambda f:debug['status'](f,'No program loaded'))
+        keys(*'quit','ret')
+        msg('Debugger started')
     d.click(921,93);d.click(921,93);d.move(708,550)
     msg('flat assembler  version g.',104)
     d.click(555,187);msg('Assembly successful')
@@ -59,8 +74,13 @@ def check(art,disk):
     sample='It looks like you have just compiled'
     d.wait('run guest-assembled executable',lambda f:text(f,sample,120,135,0x224466))
     d.key('esc')
+    d.click(555,237)
+    d.move(942,670)
+    debugger('/EXAMPLE.BIN')
     field(0,'custom.asm');field(1,'result.bin');d.key('f5');msg('Assembly successful')
     assert read('RESULT.BIN')==expected
+    d.key('f7')
+    msg('Run and Debug require a native K64APP01 executable')
     field(0,'bad.asm');d.key('f5');msg('Assembly failed')
     assert read('RESULT.BIN')==expected
     field(0,'example.asm');d.key('f5');msg('Assembly successful')
@@ -68,8 +88,6 @@ def check(art,disk):
     # Start with an unnamed copy to exercise the deferred Save As path.
     d.key('esc')
     d.click(34,92);d.click(34,92)
-    def keys(*names):
-        for name in names: d.key(name)
     keys('alt-1','f3','slash',*'example','dot',*'asm','ret')
     def default_tab(index,active):
         def marked(frame):
@@ -87,14 +105,18 @@ def check(art,disk):
     keys('ctrl-tab','ctrl-f4')
     default_tab(0,True)
     keys('ctrl-tab','ctrl-f9')
-    keys('slash',*'build','dot',*'asm','ret')
+    keys('slash',*'build','spc',*'test','dot',*'asm','ret')
     msg('Assembly successful')
-    assert read('BUILD.BIN')==native
+    assert read('build test.BIN')==native
     keys('esc')
     default_tab(0,False)
     keys('f9')
     d.wait('Tinypad F9 runs fresh output',lambda f:text(f,sample,120,135,0x224466),timeout=60)
     keys('esc','esc')
+    default_tab(0,False)
+    keys('f10')
+    debugger('/build test.BIN')
+    keys('esc')
     default_tab(0,False)
     keys('ctrl-tab','shift-f9','ctrl-tab','f9')
     # With no default, the unnamed scratch document gets its own Save As.
@@ -103,13 +125,17 @@ def check(art,disk):
     assert read('SCRATCH.ASM')==b'invalid'
     keys('esc','ctrl-tab','shift-f9','ctrl-home',*'invalid','ret','ctrl-tab','f9')
     msg('Assembly failed')
-    assert read('BUILD.ASM').startswith(b'invalid\n')
-    assert read('BUILD.BIN')==native
+    assert read('build test.asm').startswith(b'invalid\n')
+    assert read('build test.BIN')==native
     d.wait('failed build keeps the diagnostic window',lambda f:
            text(f,'Assembly failed',158,293) and not text(f,sample,120,135,0x224466))
+    keys('esc','f10')
+    msg('Assembly failed')
+    assert read('build test.BIN')==native
     keys('esc','ctrl-tab','ctrl-f4','ctrl-a','ctrl-v','ctrl-f9')
     msg('Assembly successful')
     assert read('SCRATCH.BIN')==native
+    print('PASS: FASM DEBUG, non-native rejection, Tinypad F10, spaced target path and KolDbg single-step')
     print('PASS: Tinypad Shift+F9, default target Save As/cancel, tab removal and active fallback')
     print('PASS: Tinypad Save As, Ctrl+F9 build, F9 launch and failed rebuild')
     print('PASS: FASM desktop, identical host/guest native image, Run, actual x64 and SIMD macros, '

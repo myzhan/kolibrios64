@@ -78,7 +78,7 @@ static void draw(void) {
         box(72,y,290,21,editing==i?0x3377aa:0xa4c4e4);box(73,y+1,288,19,0xffffff);
         unsigned n=length(fields[i]);text(77,y+6,fields[i]+(n>46?n-46:0),46,0);
     }
-    button(369,3,80,"COMPILE",1);button(369,28,80,"  RUN",1);button(369,53,80," DEBUG",0);
+    button(369,3,80,"COMPILE",1);button(369,28,80,"  RUN",1);button(369,53,80," DEBUG",1);
     box(5,78,15,15,0xaaaaaa);box(6,79,13,13,0xffffff);
     text(25,81,"Generate debug information",29,0x777777);
     box(4,99,442,222,0x888888);box(5,100,440,220,0xffffff);
@@ -124,7 +124,7 @@ static int compile(void) {
     status("Assembly successful");
     return 1;
 }
-static void execute(void) {
+static void execute(int debug) {
     if(child>0 && OS(10,5,child,0,0)==-12) { status("Program is running");return; }
     child=0;
     if(!join(output,fields[1])) {status("Enter an output path");return;}
@@ -134,9 +134,30 @@ static void execute(void) {
     long n=OS(5,fd,header,sizeof(header),0);OS(6,fd,0,0,0);
     int ok=n==8;
     for(int i=0;ok && i<8;++i) ok=header[i]=="K64APP01"[i];
-    if(!ok) {status("Run requires a native K64APP01 executable");return;}
-    child=OS(10,0,output,0,0);
-    status(child>0?"Program started":"Cannot start program");
+    if(!ok) {status("Run and Debug require a native K64APP01 executable");return;}
+    if(debug) {
+        // btn_rundbg in the original FASM passes the output path to the
+        // debugger. KolDbg accepts quoted paths followed by optional args.
+        static char quoted[PATH];
+        unsigned n=length(output);
+        int spaces=0;
+        for(unsigned i=0;i<n;++i) {
+            if(output[i]=='"') {status("Invalid debugger path");return;}
+            if(output[i]==' ') spaces=1;
+        }
+        const char *arg=output;
+        if(spaces) {
+            if(n+3>PATH) {status("Debugger path too long");return;}
+            quoted[0]='"';memcpy(quoted+1,output,n);
+            quoted[n+1]='"';quoted[n+2]=0;
+            arg=quoted;
+        }
+        child=OS(10,26,"/PROGRAMS/KOLDBG.BIN",arg,0);
+        status(child>0?"Debugger started":"Cannot start KolDbg");
+    } else {
+        child=OS(10,0,output,0,0);
+        status(child>0?"Program started":"Cannot start program");
+    }
 }
 static int consume_option(const char **arg,const char *prefix) {
     const char *s=*arg;
@@ -149,8 +170,9 @@ void fasm_ui(const char *arg) {
     if(arg && *arg) {
         // Treat the entire suffix as the path, including embedded spaces.
         int run=consume_option(&arg,"--run ");
-        if(!run) consume_option(&arg,"--build ");
-        if(path_fields(arg) && compile() && run) execute();
+        int debug=!run && consume_option(&arg,"--debug ");
+        if(!run && !debug) consume_option(&arg,"--build ");
+        if(path_fields(arg) && compile() && (run || debug)) execute(debug);
     } else path_fields("/EXAMPLE.ASM");
     draw();
     for(;;) {
@@ -168,7 +190,7 @@ void fasm_ui(const char *arg) {
                 int row=(y-3)/25;
                 if(x>=72 && x<362) editing=row;
                 else if(x>=369) {
-                    if(!row) compile(); else if(row==1) execute(); else status("Native debugger is unavailable");
+                    if(!row) compile(); else execute(row==2);
                 } else if(row==2 && x>=5 && x<67) open_file_dialog();
             }
             draw();
@@ -182,7 +204,7 @@ void fasm_ui(const char *arg) {
             else if(scan==14 && n) s[n-1]=0;
             else if(scan==0x153) s[0]=0;
             else if(scan==28 || scan==0x3f) compile();
-            else if(scan==0x40) execute();
+            else if(scan==0x40 || scan==0x41) execute(scan==0x41);
             else if(scan==0x149) scroll=scroll<10?0:scroll-10;
             else if(scan==0x151 && ran) { int lines=0;for(const char *p=log_text();*p;++p) if(*p=='\n')++lines;
                  if(scroll+15<lines) scroll+=10; }

@@ -14,6 +14,12 @@ launch_assembler:
         lea     rdi, [build_args]
         lea     rsi, [build_prefix]
         mov     ecx, build_prefix.end - build_prefix
+        cmp     byte [build_mode], 3
+        jne     .run
+        lea     rsi, [debug_prefix]
+        mov     ecx, debug_prefix.end - debug_prefix
+        jmp     .prefix
+.run:
         cmp     byte [build_mode], 2
         jne     .prefix
         lea     rsi, [run_prefix]
@@ -42,6 +48,8 @@ launch_assembler:
         ret
 
 build_prefix db '--build '
+.end:
+debug_prefix db '--debug '
 .end:
 run_prefix db '--run '
 .end:
