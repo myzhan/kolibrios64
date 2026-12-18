@@ -2,6 +2,8 @@
 """Drive a fresh --desktop QEMU session through its emulated PS/2 devices."""
 
 import argparse
+import gzip
+import os
 from contextlib import contextmanager
 import re
 import runpy
@@ -47,6 +49,23 @@ def logical_capture(art, name):
             offset = y * 1024 * 3 + channel
             logical[offset:offset + 1024 * 3:3] = left
     return b'P6\n1024 768\n255\n' + logical
+
+
+def wait_classic_desktop(art, name, asset):
+    # The display reaches its final resolution before the first desktop repaint.
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            frame = logical_capture(art, name)
+            for x, y in ((10, 200), (460, 300), (855, 30), (28, 34), (16, 747), (400, 752)):
+                i = (1024 * y + x) * 4
+                if crop(frame, x, y, 1, 1) != asset[i:i+3][::-1]:
+                    raise ValueError(f'classic desktop asset differs at {x},{y}')
+            return frame
+        except (OSError, ValueError):
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.2)
 
 
 def glyph_line(text, fg, bg):
@@ -229,21 +248,19 @@ def check_desktop(art, vnc_socket=None):
         for x, y in FILES_CLICKS:
             click(x, y)
 
-    deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
-        raw = capture(art, name='runtime-scanout.ppm')
-        if parse_ppm(raw)[:2] == (2048, 1536):
-            break
-        time.sleep(0.15)
-    else:
-        raise ValueError('desktop did not switch to 2048x1536 VirtIO scanout')
-    initial = logical_capture(art, 'runtime-initial.ppm')
+    asset = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    initial = wait_classic_desktop(art, 'runtime-initial.ppm', asset)
     print('PASS: initial 2048x1536 output with exact 2x2 logical pixels')
     send('sendkey ret 10')
     for _ in range(70):
         send('sendkey a 10', delay=0.05)
     idle = logical_capture(art, 'runtime-idle-keyboard.ppm')
     if crop(idle, 0, 0, 1024, 740) != crop(initial, 0, 0, 1024, 740):
+        if failure_dir := os.environ.get('K64_TEST_FAILURE_DIR'):
+            evidence = Path(failure_dir)
+            evidence.mkdir(parents=True, exist_ok=True)
+            for label, frame in (('initial', initial), ('keyboard', idle)):
+                (evidence / f'{label}.ppm.gz').write_bytes(gzip.compress(frame))
         raise ValueError('keyboard input changed the unfocused desktop')
     print('PASS: idle desktop stays clean after 140 keyboard events')
     game_rect = tuple(runner[key] for key in
