@@ -18,6 +18,8 @@ app_child_step:
         mov     r8d,ecx
         cmp     r8,rcx
         jne     app_h_process.invalid
+        mov     qword [rax+task_step_target],0
+.start:
         mov     [rax+task_step_thread],rdx
         mov     [rax+task_step_left],ecx
         mov     byte [rax+task_step_armed],0
@@ -49,13 +51,22 @@ app_step_return:
         and     qword [rcx+CPU_FRAME_R11],not CPU_RFLAGS_TF
         jmp     app_step_complete
 .arm:
+        cmp     qword [rax+task_step_target],0
+        je      .trace
+        mov     rdx,[rcx+CPU_FRAME_RIP]
+        cmp     rdx,[rax+task_step_target]
+        je      app_step_complete.stop
+.trace:
         mov     byte [rax+task_step_armed],1
         or      qword [rcx+CPU_FRAME_RFLAGS],CPU_RFLAGS_TF
         ret
 
 app_step_complete:
+        cmp     qword [rax+task_step_target],0
+        jne     app_step_return.arm
         dec     dword [rax+task_step_left]
         jnz     app_step_return.arm
+.stop:
         and     qword [rcx+CPU_FRAME_RFLAGS],not CPU_RFLAGS_TF
         mov     byte [rax+task_step_armed],0
         mov     byte [rax+task_debug_state],APP_DEBUG_STOPPED

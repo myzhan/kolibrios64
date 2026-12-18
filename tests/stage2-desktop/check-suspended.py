@@ -50,7 +50,7 @@ def check(work, bin_dir, cpus):
                          'K64-FOUNDATION-OK' in serial.read_text())
         Desktop(guest).key('meta_l-r')
         HW['wait_frame'](guest, 'child', done)
-    print(f'PASS {cpus} CPUs supervised launch, single step, registers, child memory, isolation, suspended event, detach and exit cleanup')
+    print(f'PASS {cpus} CPUs supervised launch, single step, run-to cancellation, register edits, child memory, isolation, suspended event, detach and exit cleanup')
 
 
 if __name__ == '__main__':

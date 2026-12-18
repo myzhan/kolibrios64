@@ -402,6 +402,10 @@ app_h_process:
 .child_read:
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_READ
         je      app_child_read
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_RUN_TO
+        je      app_child_context
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_SET_REGISTER
+        je      app_child_context
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_CONTEXT
         je      app_child_context
         mov     rdx,[r12+CPU_FRAME_RDX]
@@ -857,6 +861,10 @@ assert ($ - app_process_ops) / 8 = PROCESS_GET_CWD_BOUNDED
 assert ($ - app_process_ops) / 8 = PROCESS_CHILD_STEP
         dq app_h_process.child_control
 assert ($ - app_process_ops) / 8 = PROCESS_CHILD_STATUS
+        dq app_h_process.child_control
+assert ($ - app_process_ops) / 8 = PROCESS_CHILD_SET_REGISTER
+        dq app_h_process.child_control
+assert ($ - app_process_ops) / 8 = PROCESS_CHILD_RUN_TO
         dq app_h_process.child_control
 APP_PROCESS_OP_COUNT = ($ - app_process_ops) / 8
 

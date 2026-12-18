@@ -7,7 +7,7 @@
 #include "original.h"
 
 enum { WAIT=5, SPAWN_SUSPENDED=61, CHILD_CONTROL=62, CHILD_CONTEXT=71, CHILD_READ=72,
-       CHILD_STEP=79, CHILD_STATUS=80,
+       CHILD_STEP=79, CHILD_STATUS=80, CHILD_RUN_TO=82,
        DETACH=3, SUSPEND=4, RESUME=5, TERMINATE=8, BUSY=-12,
        NONE=0, STOPPED=1, RUNNING, CLOSING, STEPPING,
        CYAN=0x00ffff, YELLOW=0xffff00, GREEN=0x00ff00, SILVER=0xc0c0c0 };
@@ -15,6 +15,17 @@ static const char *const names[]={
     "rip","rsp","rflags","rax","rbx","rcx","rdx","rsi","rdi",
     "rbp","r8","r9","r10","r11","r12","r13","r14","r15"
 };
+extern long set_register(Word,Word,Word);
+static const struct { const char *name; Byte index,bits,shift; } aliases[]={
+    {"al",3,8,0},{"bl",4,8,0},{"cl",5,8,0},{"dl",6,8,0},
+    {"ah",3,8,8},{"bh",4,8,8},{"ch",5,8,8},{"dh",6,8,8},
+    {"ax",3,16,0},{"bx",4,16,0},{"cx",5,16,0},{"dx",6,16,0},
+    {"si",7,16,0},{"di",8,16,0},{"bp",9,16,0},{"sp",1,16,0},
+    {"eax",3,32,0},{"ebx",4,32,0},{"ecx",5,32,0},{"edx",6,32,0},
+    {"esi",7,32,0},{"edi",8,32,0},{"ebp",9,32,0},{"esp",1,32,0},
+    {"eip",0,32,0}
+};
+#define ALIASES (sizeof aliases/sizeof *aliases)
 static Word child, regs[18], last[18];
 static int state, valid, changed, restarting, map_end;
 static char executable[4096], args[4096], sidecar[4101];
@@ -42,6 +53,7 @@ static int read_live(Word address,int listing) {
 static void inspect(char *arg,int listing) {
     if (state!=STOPPED) { log_line(aRunningErr); return; }
     Word address=base+offset;
+    if (!*arg && live_bytes && listing==code) address=base+following;
     if (*arg && !expression(arg,&address)) return;
     if (read_live(address,listing)) pages=0;
 }
@@ -88,6 +100,11 @@ static void snapshot(void) {
     while (symbols[map_end].name) ++map_end;
     int end=map_end;
     for (int i=0;i<18 && end<SYMBOLS;i++) symbols[end++]=(Symbol){names[i],regs[i]};
+    for (unsigned i=0;i<ALIASES && end<SYMBOLS;i++) {
+        Word mask=(1ul<<aliases[i].bits)-1;
+        Word v=regs[aliases[i].index]>>aliases[i].shift;
+        symbols[end++]=(Symbol){aliases[i].name,v&mask};
+    }
     symbols[end].name=0;
     if (read_live(regs[0],1)) pages=0;
 }
@@ -159,17 +176,63 @@ static void save_regs(void) {
     forget_regs();
 }
 
-static void step(const char *arg) {
+// OnProceed in programs/develop/koldbg, with x86-64 REX and SIB bases.
+// Unrecognised or incomplete instructions fall back to a single step.
+static unsigned proceed_length(const Byte *p,unsigned n) {
+    unsigned i=0;
+    if (n>15) n=15;
+    while (i<n) {
+        unsigned b=p[i];
+        if (!((b>=0x40 && b<=0x4f) || (b>=0x64 && b<=0x67) ||
+              b==0xf2 || b==0xf3 || b==0x26 || b==0x2e || b==0x36 || b==0x3e)) break;
+        ++i;
+    }
+    if (i==n) return 0;
+    unsigned op=p[i++];
+    if (op==0xe8) i+=4;
+    else if (op>=0xe0 && op<=0xe2) ++i;
+    else if ((op>=0xa4 && op<=0xa7) || (op>=0xaa && op<=0xaf)) return i;
+    else if (op==0xff && i<n && (p[i]&0x38)==0x10) {
+        unsigned mod=p[i]>>6,base=p[i++]&7;
+        if (mod!=3 && base==4) {
+            if (i==n) return 0;
+            base=p[i++]&7;
+        }
+        if (mod==1) ++i;
+        if (mod==2 || (!mod && base==5)) i+=4;
+    } else return 0;
+    return i<=n ? i : 0;
+}
+
+static Word proceed_left;
+static void trace(int op,Word value) {
+    if (native_call(10,op,child,0,value)<0) {
+        proceed_left=0;
+        log_line("Cannot trace main thread at this address.");
+        return;
+    }
+    save_regs();
+    state=STEPPING;
+}
+
+static void proceed(void) {
+    --proceed_left;
+    unsigned length=live_bytes && base+offset==regs[0] ? proceed_length(memory,live_bytes) : 0;
+    trace(length?CHILD_RUN_TO:CHILD_STEP,length?regs[0]+length:1);
+}
+
+static void step(const char *arg,int op) {
     Word count=1;
     if (!child) { log_line(NeedDebuggee); return; }
     if (state!=STOPPED) { log_line(aRunningErr); return; }
     if (*arg && !expression(arg,&count)) return;
+    if (op==CHILD_RUN_TO) { trace(op,count); return; }
     if (!count || count>0xffffffffull) { log_line("Invalid step count."); return; }
-    if (native_call(10,CHILD_STEP,child,0,count)<0) {
-        log_line("Cannot step main thread."); return;
-    }
-    save_regs();
-    state=STEPPING;
+    if (op==CHILD_STEP) { trace(op,count); return; }
+    snapshot();
+    if (!valid) return;
+    proceed_left=count;
+    proceed();
 }
 
 static void control(int op,int reload) {
@@ -179,6 +242,7 @@ static void control(int op,int reload) {
     if (native_call(10,CHILD_CONTROL,child,op,0)<0) {
         log_line("Child control unavailable."); return;
     }
+    proceed_left=0;
     if (op==SUSPEND) {
         state=STOPPED;
         snapshot();
@@ -203,16 +267,61 @@ static int poll_exit(void) {
     if (state==STEPPING && native_call(10,CHILD_STATUS,child,0,0)==STOPPED) {
         state=STOPPED;
         snapshot();
-        log_line("Step complete.");
+        if (valid && proceed_left) proceed();
+        else {
+            proceed_left=0;
+            log_line("Step complete.");
+        }
         return 1;
     }
     if (!child || native_call(10,WAIT,child,0,0)==BUSY) return 0;
     child=0;
     state=NONE;
     forget_regs();
+    proceed_left=0;
     log_line(TerminatedMsg);
     if (restarting) { restarting=0; launch(); }
     return 1;
+}
+
+static void register_command(char *name) {
+    if (state!=STOPPED) { log_line(child?aRunningErr:NeedDebuggee); return; }
+    snapshot();
+    if (!valid || !*name) return;
+    char *p=name;
+    while (*p && *p!=' ' && *p!='\t' && *p!='=') {
+        if (*p>='A' && *p<='Z') *p+='a'-'A';
+        ++p;
+    }
+    char *rhs=spaces(p);
+    int assign=*rhs=='=';
+    if (assign) rhs=spaces(rhs+1);
+    *p=0;
+    int index=0;
+    unsigned bits=64,shift=0;
+    while (index<18 && !equal(names[index],name)) ++index;
+    for (unsigned i=0;i<ALIASES && index==18;i++) if (equal(aliases[i].name,name)) {
+        index=aliases[i].index;
+        bits=aliases[i].bits;
+        shift=aliases[i].shift;
+    }
+    if (index==18 || (assign && !*rhs)) { log_line("Use r <register> [= expression]."); return; }
+    Word mask=~0ul>>(64-bits);
+    if (*rhs) {
+        Word v;
+        if (!expression(rhs,&v)) return;
+        v=(v&mask)<<shift;
+        if (bits<32) v|=regs[index]&~(mask<<shift);
+        long rc=set_register(child,index,v);
+        if (rc<0) {
+            log_line(rc==BUSY ? "Thread is in a system call." : "Register update rejected.");
+            return;
+        }
+        save_regs();
+        snapshot();
+        if (!valid) return;
+    }
+    begin(name); append(" = "); hex((regs[index]>>shift)&mask,bits/4); log_line(line);
 }
 
 static int command(char *cmd) {
@@ -229,7 +338,8 @@ static int command(char *cmd) {
         log_line("load <path> [args]   doload   reload   g   stop   terminate   detach   quit");
         log_line("r [register]   ? <hex expression>   load-symbols <file>   ps");
         log_line("d [address] / u [address]   paused memory / code    PgUp/PgDn   page");
-        log_line("s [hex count] / F7   step main thread    Registers are read-only.");
+        log_line("p [count] / F8   step over    g <address>   run to    j <address>   view");
+        log_line("s [hex count] / F7   step main thread    r <register>=<expression>");
     } else if (equal(op,aLoad)) load_program(arg);
     else if (equal(op,aDoLoad)) load_program("/PROGRAMS/SCANCODE.BIN");
     else if (equal(op,aReload)) {
@@ -237,25 +347,17 @@ static int command(char *cmd) {
     } else if (equal(op,aDetach)) control(DETACH,0);
     else if (equal(op,aSuspend)) control(SUSPEND,0);
     else if (equal(op,aTerminate)) control(TERMINATE,0);
-    else if (equal(op,aStep)) step(arg);
+    else if (equal(op,aStep)) step(arg,CHILD_STEP);
+    else if (equal(op,aProceed)) step(arg,0);
+    else if (equal(op,aJump) && child) inspect(arg,code);
     else if (equal(op,aResume)) {
-        if (*arg) log_line("Use g without an address."); else control(RESUME,0);
+        if (*arg) step(arg,CHILD_RUN_TO); else control(RESUME,0);
     } else if (equal(op,aLoadSymbols)) {
         forget_regs();
         load_map(arg);
         if (state==STOPPED) snapshot();
     } else if (equal(op,aReg)) {
-        if (state!=STOPPED) log_line(child?aRunningErr:NeedDebuggee);
-        else {
-            snapshot();
-            if (!valid || !*arg) return 0;
-            for (char *s=arg;*s;++s) if (*s>='A' && *s<='Z') *s+='a'-'A';
-            for (int i=0;i<18;i++) if (equal(names[i],arg)) {
-                begin(names[i]); append(" = "); hex(regs[i],16); log_line(line);
-                return 0;
-            }
-            log_line("Use r or r <register>. Registers are read-only.");
-        }
+        register_command(arg);
     } else if (equal(op,aQuit) || equal(op,aExit)) return 1;
     else if (child && (equal(op,aDump) || equal(op,"u"))) inspect(arg,*op=='u');
     else if (equal(op,aCalc) || equal(op,aDump) || equal(op,"u") || equal(op,"ps")) {
@@ -332,7 +434,8 @@ void koldbg_main(const char *name) {
         dirty=poll_exit() || (event&2048);
         if (event&1) {
             unsigned input_event=key_event();
-            if (((input_event>>8)&255)==0x41) step("");
+            if (((input_event>>8)&255)==0x41) step("",CHILD_STEP);
+            else if (((input_event>>8)&255)==0x42) step("",0);
             else if (!live_page(input_event) && key(input_event)) return;
             dirty=1;
         }

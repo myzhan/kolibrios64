@@ -211,6 +211,15 @@ PROCESS_CHILD_CONTEXT = 71
 CHILD_CONTEXT_BYTES = 18*8
 ; Qwords: RIP RSP RFLAGS RAX RBX RCX RDX RSI RDI RBP R8 R9 R10 R11 R12 R13 R14 R15
 
+; Write one user register of a stopped child (original 69.2).
+; RSI = PID, RDX = thread slot, R10 = context qword index, R8 = value.
+; A blocked syscall remains read-only (-12). RIP must be executable,
+; RSP must have writable space below it. IF and bit 1 stay set.
+PROCESS_CHILD_SET_REGISTER = 81
+; Same PID and thread slot as STEP, R10 = executable user address.
+; Stop before that instruction, including an immediate hit at current RIP.
+PROCESS_CHILD_RUN_TO = 82
+
 ; Read resident user bytes of the caller's stopped, supervised child.
 ; RSI = PID, RDX = child VA, R10 = writable CHILD_READ_BYTES buffer.
 ; RAX = bytes copied up to the first unmapped page, or a negative status.

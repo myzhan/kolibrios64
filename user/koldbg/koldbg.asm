@@ -38,6 +38,17 @@ start:
         mov     eax,SYS_EXIT
         syscall
         ud2
+; SysV (child PID, register index, value), main thread only.
+set_register:
+        mov     r8,rdx
+        mov     r10,rsi
+        mov     rsi,rdi
+        xor     edx,edx
+        mov     edi,PROCESS_CHILD_SET_REGISTER
+        mov     eax,10
+        syscall
+        ret
+
 caption db 'KolDbg - SunSys Debugger 0.01+'
 .end:
 include '../common/native-calls.inc'

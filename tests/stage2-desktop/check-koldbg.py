@@ -57,9 +57,10 @@ def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/KOLDBG.BIN', '/PROGRAMS/SCANCODE.BIN')}
     probe = work / 'step.bin'
-    # PROCESS_SELF then NOP and a normal exit.
+    # PROCESS_SELF, NOP, CALL inc_r12, MOV ECX,3, LOOP $, NOP, exit, inc_r12.
     probe.write_bytes(struct.pack('<8sIIQ', b'K64APP01', 24, 24, 0) +
-                      bytes.fromhex('b80a000000 bf01000000 0f05 90 31ff 31c0 0f05'))
+                      bytes.fromhex('b80a000000 bf01000000 0f05 90 e80e000000 b903000000 '
+                                    'e2fe 90 31ff 31c0 0f05 49ffc4 c3'))
     manifest['/PROGRAMS/STEP.BIN'] = probe
     sidecar = work / 'scancode.map'
     sidecar.write_bytes(b'.text\r\n  0x100400018 myentry\r\n')
@@ -71,7 +72,7 @@ def check(work, bin_dir):
 
         def command(text):
             for ch in text:
-                ui.key({' ': 'spc', '?': 'shift-slash', '-': 'minus', '/': 'slash', '.': 'dot'}.get(ch, ch))
+                ui.key({' ': 'spc', '?': 'shift-slash', '-': 'minus', '=': 'equal', '/': 'slash', '.': 'dot'}.get(ch, ch))
             ui.key('ret')
 
         def loaded(f):
@@ -103,14 +104,34 @@ def check(work, bin_dir):
             ui.wait(f'single step to {rip:x}', lambda f: status(f, 'Suspended') and
                     matches(f, 128, 111, f'{rip:016X}', YELLOW, BACK))
 
+        command('r rbx=123456789')
+        ui.wait('write register before first entry', lambda f: log(f, 'rbx = 0000000123456789'))
+        command('r bh 42')
+        ui.wait('write high byte', lambda f: log(f, 'bh = 42'))
+        command('r rip=0')
+        ui.wait('reject unmapped instruction pointer', lambda f: log(f, 'Register update rejected.'))
         command('s 0')
         ui.wait('reject zero count', lambda f: loaded(f) and log(f, 'Invalid step count.'))
         command('s 2')
         stepped(0x100400022)
+        command('r rbx')
+        ui.wait('preserve upper bits across resume', lambda f: log(f, 'rbx = 0000000123454289'))
+        command('r r9=bh')
+        ui.wait('write expression after trap', lambda f: log(f, 'r9 = 0000000000000042'))
         ui.key('f7')
         stepped(0x100400024)
         ui.key('f7')
         stepped(0x100400025)
+        command('r r10=r9')
+        ui.wait('register after syscall', lambda f: log(f, 'r10 = 0000000000000042'))
+        ui.key('f8')
+        stepped(0x10040002a)
+        command('r r12')
+        ui.wait('call ran to return', lambda f: log(f, 'r12 = 0000000000000001'))
+        command('p 2')
+        stepped(0x100400031)
+        command('g 100400032')
+        stepped(0x100400032)
         command('g')
         ui.wait('exit after stepping', lambda f: status(f, 'No program loaded'))
         command('doload')
@@ -122,7 +143,7 @@ def check(work, bin_dir):
         ui.wait('detached process survives', lambda f: any(
             matches(f, x, y, 'Key SCAN-codes', bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
             for x, y in ((216, 236), (344, 356))))
-    print('PASS KolDbg suspended launch, symbols, RIP, F7, syscall stepping, live memory, paging, resume, suspend, reload, terminate and detach')
+    print('PASS KolDbg suspended launch, symbols, register edits, F7/F8, step over, run to, syscall stepping, live memory, paging, resume, suspend, reload, terminate and detach')
 
 
 if __name__ == '__main__':

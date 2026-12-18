@@ -14,6 +14,10 @@ app_child_context:
         jne     app_h_process.missing
         cmp     qword [r15+thread_smp_cpu],0
         jne     app_h_process.busy
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_RUN_TO
+        je      .run_to
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_SET_REGISTER
+        je      .write
         mov     rdi,[r12+CPU_FRAME_R10]
         mov     rcx,rdi
         mov     edx,CHILD_CONTEXT_BYTES
@@ -54,6 +58,95 @@ app_child_context:
         mov     rax,[rbx+rax]
         stosq
         loop    .copy
+        jmp     app_h_process.ok
+.write:
+        ; Never patch the return frame underneath a suspended kernel call.
+        cmp     qword [r15+thread_rsp],0
+        jne     app_h_process.busy
+        mov     rbx,[r12+CPU_FRAME_R10]
+        cmp     rbx,CHILD_CONTEXT_BYTES/8
+        jae     app_h_process.invalid
+        cmp     ebx,2
+        ja      .commit
+        mov     rdx,[r12+CPU_FRAME_R8]
+        jb      .address
+        ; Permit the arithmetic flags and DF. IF and reserved bit 1 are fixed.
+        test    rdx,not 0xed7
+        jnz     app_h_process.invalid
+        mov     eax,edx
+        and     eax,0x202
+        cmp     eax,0x202
+        jne     app_h_process.invalid
+        jmp     .commit
+.run_to:
+        xor     ebx,ebx
+        mov     rdx,[r12+CPU_FRAME_R10]
+.address:
+        ; Validate RIP, or the byte just below the downward-growing RSP,
+        ; in the child's address space without switching the caller's CR3.
+        sub     rdx,rbx
+        jc      app_h_process.invalid
+        mov     rax,MM_USER_VA_BASE
+        cmp     rdx,rax
+        jb      app_h_process.invalid
+        mov     rax,MM_USER_VA_LIMIT
+        mm_native_range_limit rdx
+        cmp     rdx,rax
+        jae     app_h_process.invalid
+        mov     rcx,rdx
+        lea     rdx,[app_resolve_rec]
+        mov     r8,[r13+task_pml4]
+        call    mm_vmm_resolve_root
+        test    eax,eax
+        jnz     app_h_process.invalid
+        cmp     qword [app_resolve_rec+24],1
+        jne     app_h_process.invalid
+        test    ebx,ebx
+        jnz     .stack
+        cmp     qword [app_resolve_rec+32],0
+        jne     app_h_process.invalid
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_RUN_TO
+        jne     .commit
+        mov     rcx,[r12+CPU_FRAME_R10]
+        mov     [r13+task_step_target],rcx
+        mov     rax,r13
+        mov     rdx,r15
+        xor     ecx,ecx
+        jmp     app_child_step.start
+.stack:
+        cmp     qword [app_resolve_rec+16],1
+        jne     app_h_process.invalid
+.commit:
+        lea     rdi,[r15+THREAD_SIZE-CPU_FRAME_SIZE]
+        cmp     byte [r15+thread_frame_ready],0
+        jne     .saved
+        ; Reproduce cpu_enter_user once. Subsequent edits use the same
+        ; complete frame and the ordinary scheduler IRET path.
+        cld
+        xor     eax,eax
+        mov     ecx,CPU_FRAME_SIZE/8
+        rep stosq
+        sub     rdi,CPU_FRAME_SIZE
+        mov     qword [rdi+CPU_FRAME_CS],CPU_SYSRET_CS
+        mov     qword [rdi+CPU_FRAME_SS],CPU_SYSRET_SS
+        mov     qword [rdi+CPU_FRAME_RFLAGS],CPU_RFLAGS_IF or 2
+        mov     rax,[r15+thread_ip]
+        mov     [rdi+CPU_FRAME_RIP],rax
+        mov     rax,[r15+thread_user_rsp]
+        mov     [rdi+CPU_FRAME_RSP],rax
+        mov     rax,[r13+task_pid]
+        mov     [rdi+CPU_FRAME_RSI],rax
+        mov     [rdi+CPU_FRAME_RDX],r14
+        mov     rax,[r15+thread_argument]
+        mov     [rdi+CPU_FRAME_RDI],rax
+        mov     byte [r15+thread_frame_ready],1
+.saved:
+        cmp     word [rdi+CPU_FRAME_CS],CPU_SYSRET_CS
+        jne     app_h_process.busy
+        lea     rax,[.offsets]
+        movzx   ecx,byte [rax+rbx]
+        mov     rax,[r12+CPU_FRAME_R8]
+        mov     [rdi+rcx],rax
         jmp     app_h_process.ok
 .offsets:
         db CPU_FRAME_RIP,CPU_FRAME_RSP,CPU_FRAME_RFLAGS

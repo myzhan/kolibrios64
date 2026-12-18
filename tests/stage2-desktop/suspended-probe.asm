@@ -63,11 +63,23 @@ macro read_child address, expected, buffer:child_bytes
         jne     fail
 end macro
 
-macro step_child count, expected, idx:0
+macro write_reg index, value, expected, idx:0
+        mov     rsi,r14
+        mov     rdx,idx
+        mov     r10,index
+        mov     r8,value
+        mov     edi,PROCESS_CHILD_SET_REGISTER
+        mov     eax,10
+        syscall
+        cmp     rax,expected
+        jne     fail
+end macro
+
+macro step_child count, expected, idx:0, op:PROCESS_CHILD_STEP
         mov     rsi,r14
         mov     rdx,idx
         mov     r10,count
-        mov     edi,PROCESS_CHILD_STEP
+        mov     edi,op
         mov     eax,10
         syscall
         cmp     rax,expected
@@ -143,7 +155,26 @@ after_cmp:
         mov     r15,r13
         call    stopped
 
+        mov     byte [stage],'R'
+        write_reg 0,0xffff800000000000,-1
+        write_reg 0,0x1007ef000,-1
+        write_reg 1,APP_BASE+8,-1
+        write_reg 1,0,-1
+        write_reg 2,0x3202,-1
+        write_reg 2,0x302,-1
+        write_reg 2,2,-1
+        write_reg 18,1,-1
+        write_reg 17,1,-1,-1
+        write_reg 17,1,-3,1
+        write_reg 17,0xfedcba9876543210,0
+        write_reg 0,start,0
+        write_reg 1,0x100800000,0
+        write_reg 2,0x203,0
+        read_context 0
+        cmp     qword [context_buffer+16],0x203
+        jne     fail
         mov     byte [stage],'K'
+        step_child 0x1007ef000,-1,0,PROCESS_CHILD_RUN_TO
         step_child 0,-1
         step_child 0x100000000,-1
         step_child 1,-1,-1
@@ -165,6 +196,10 @@ after_cmp:
         jmp     fail
 .stepped:
         read_context 0
+        mov     rax,0xfedcba9876543210
+        cmp     [context_buffer+17*8],rax
+        jne     fail
+        write_reg 17,0,0
         lea     rax,[after_cmp]
         cmp     [context_buffer],rax
         jne     fail
@@ -172,6 +207,8 @@ after_cmp:
         jnz     fail
         mov     byte [stage],'D'
         control CHILD_RESUME,0
+        write_reg 3,1,-12
+        step_child start,-12,0,PROCESS_CHILD_RUN_TO
         step_child 1,-12
         read_context -12
         read_child APP_BASE,-12
@@ -189,6 +226,7 @@ after_cmp:
         control CHILD_SUSPEND,0
         call    stopped
         read_context 0
+        write_reg 3,1,-12
         lea     rax,[receive.woken]
         cmp     [context_buffer],rax
         jne     fail
@@ -210,6 +248,7 @@ after_cmp:
         jne     fail
         mov     byte [stage],'F'
         control CHILD_DETACH,0
+        write_reg 3,1,-3
         read_context -3
         read_child APP_BASE,-3
         control CHILD_SUSPEND,-3
@@ -217,6 +256,30 @@ after_cmp:
         cmp     rdx,42
         jne     fail
 
+        ; A run-to blocked inside WAIT_EVENT must be cancellable. Resume
+        ; without TF so the child's first post-wait instruction is normal.
+        mov     byte [stage],'T'
+        launch PROCESS_SPAWN_SUSPENDED,wait_arg
+        step_child receive.woken,0,0,PROCESS_CHILD_RUN_TO
+        mov     ebx,100
+.wait_trace:
+        call    sleep
+        call    status
+        cmp     dword [info+THREAD_INFO_STATE],THREAD_STATE_EVENT
+        je      .cancel
+        dec     ebx
+        jnz     .wait_trace
+        jmp     fail
+.cancel:
+        control CHILD_SUSPEND,0
+        read_context 0
+        test    dword [context_buffer+16],0x100
+        jnz     fail
+        call    send
+        control CHILD_RESUME,0
+        call    reap
+        cmp     rdx,42
+        jne     fail
         mov     byte [stage],'G'
         launch PROCESS_SPAWN_SUSPENDED,forbidden_arg
         control CHILD_TERMINATE,0
@@ -269,7 +332,9 @@ outsider:
         call    receive
         mov     r14,[pid]
         control CHILD_RESUME,-3
+        step_child start,-3,0,PROCESS_CHILD_RUN_TO
         step_child 1,-3
+        write_reg 3,1,-3
         read_context -3
         read_child APP_BASE,-3
         control CHILD_TERMINATE,-3
