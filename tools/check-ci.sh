@@ -458,6 +458,7 @@ run_qemu_network() {
     run_check intel-copper python3 tests/stage2-desktop/check-intel-copper.py --bin-dir "$bin"
     run_check intel-i218 python3 tests/stage2-desktop/check-intel-i218.py --bin-dir "$bin"
     run_check ping python3 tests/stage2-desktop/check-ping.py --bin-dir "$bin"
+    run_check pppoe python3 tests/stage2-desktop/check-pppoe.py --bin-dir "$bin"
 }
 
 case ${1:-} in

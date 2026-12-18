@@ -27,6 +27,14 @@ net_receive:
         jne     .broadcast
         cmp     dx, [net_mac + 4]
         jne     .broadcast
+        cmp     word [r12+12],ETH_PPP_DISCOVERY
+        je      .pppoe
+        cmp     word [r12+12],ETH_PPP_SESSION
+        jne     .unicast_type
+.pppoe:
+        call    net_pppoe_input
+        jmp     .out
+.unicast_type:
         cmp     word [r12 + 12], ETH_IPV4
         je      .ipv4
         jmp     .arp_type

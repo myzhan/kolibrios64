@@ -740,6 +740,7 @@ app_task_run:
 .pointer_released:
         call    input_numpad_release_owner
         call    net_ping_release
+        call    net_pppoe_release
         call    net_udp_release
         call    net_tcp_release
         call    app_futex_release

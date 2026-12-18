@@ -13,6 +13,18 @@ net_conflicts:     dw 0
 net_probe_head: dq 0
 net_probe_serial: dw 0
         align 8
+pppoe_owner: dq 0
+pppoe_cookie: dq 0
+pppoe_tx_size: dd 0
+pppoe_peer: rb 6
+pppoe_sid: dw 0
+pppoe_phase: db 0
+pppoe_head: db 0
+pppoe_count: db 0
+align 2
+pppoe_events: rw PPPOE_DEPTH
+align 8
+pppoe_tx: rb NET_FRAME_CAP
 net_udp_sockets:   dq 0
 net_udp_cursor:    dq 0
 net_udp_count:     dd 0

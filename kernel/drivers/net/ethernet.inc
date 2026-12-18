@@ -586,6 +586,7 @@ net_usb_refresh:
         mov     qword [net_dhcp_t2],0
         mov     byte [net_dhcp_auto],0
         mov     byte [net_dhcp_dns_fixed],0
+        call    net_pppoe_reset
         call    net_udp_release_all
         call    net_tcp_release_all
         call    tcp_time_wait_clear

@@ -121,6 +121,20 @@ SYSTEM_NET_DGRAM_CLOSE = 190
 ; Packets from other addresses or ports never enter a connected queue.
 SYSTEM_NET_DGRAM_CONNECT = 198
 
+; PPPoE diagnostic dialer. Only the owner receives control notifications.
+SYSTEM_PPPOE_OPEN = 199       ; start discovery on the active Ethernet adapter
+SYSTEM_PPPOE_NEXT = 200       ; RAX discovery code or host-order PPP protocol
+SYSTEM_PPPOE_CLOSE = 201      ; queue PADT for an established session
+PPPOE_OFFER = 0x07
+PPPOE_CONFIRMED = 0x65
+PPPOE_TERMINATED = 0xa7
+PPPOE_LCP = 0xc021
+PPPOE_CBCP = 0xc029
+PPPOE_PAP = 0xc023
+PPPOE_CHAP = 0xc223
+PPPOE_IPCP = 0x8021
+PPPOE_CCP = 0x80fd
+
 ; Original MSG_PEEK returns byte counts without copying or consuming.
 ; Handle zero selects the caller's default socket.
 SYSTEM_NET_DGRAM_PEEK = 191   ; R9 handle, first datagram length or zero

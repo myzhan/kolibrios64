@@ -15,6 +15,7 @@ EVENT_CHILD_EXIT = 256          ; R10 = direct child PID. PROC_WAIT still reaps 
 EVENT_DGRAM_READ = 1048576      ; R8 UDP handle, datagram or pending error
 EVENT_STREAM_READ = 2097152     ; R9 TCP handle, data, FIN, failure or accept
 EVENT_STREAM_WRITE = 4194304    ; R9 TCP stream, connected with space or failure
+EVENT_PPPOE = 8388608          ; discovery or session control information
 EVENT_BACKGROUND = 524288       ; original event 5, see SYSTEM_BACKGROUND_DAMAGE
 EVENT_SERIAL_RX = 262144        ; any process-owned COM port has unread bytes, until read or purged
 EVENT_SIGNAL = 131072          ; thread has pending 24-byte signals

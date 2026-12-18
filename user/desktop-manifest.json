@@ -65,6 +65,7 @@
     "/PROGRAMS/PING.BIN": "build/user-ping/ping.bin",
     "/PROGRAMS/NETSTAT.BIN": "build/user-netstat/netstat.bin",
     "/PROGRAMS/TCPSERV.BIN": "build/user-tcpserv/tcpserv.bin",
+    "/PROGRAMS/PPPOE.BIN": "build/user-pppoe/pppoe.bin",
     "/PROGRAMS/UDPSERV.BIN": "build/user-udpserv/udpserv.bin",
     "/PROGRAMS/WHOIS.BIN": "build/user-whois/whois.bin",
     "/PROGRAMS/TRACERT.BIN": "build/user-tracert/tracert.bin",

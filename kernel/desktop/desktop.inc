@@ -307,6 +307,7 @@ if defined K64_RUNTIME
         call    net_dhcp_tick
         call    net_ipv4ll_tick
         call    net_ping_tick
+        call    net_pppoe_tick
         call    net_udp_tick
         call    net_tcp_tick
         call    video_gpu_pump

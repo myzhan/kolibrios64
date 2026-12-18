@@ -27,6 +27,15 @@ app_event_status:
         je      .watched
         or      eax, EVENT_MESSAGE
 .watched:
+        test    dword [r13+thread_event_mask],EVENT_PPPOE
+        jz      .uart
+        cmp     [pppoe_owner],rbp
+        jne     .ppp_ready
+        cmp     byte [pppoe_count],0
+        je      .uart
+.ppp_ready:
+        or      eax,EVENT_PPPOE
+.uart:
         ; UART and USB queues are contiguous. Check ownership on every
         ; pass so a close, unplug or reassignment cannot leave stale events.
         test    dword [r13 + thread_event_mask], EVENT_SERIAL_RX
@@ -255,7 +264,7 @@ app_h_wait_event:
         mov     rbp, [app_task_running]
         mov     r13, [app_thread_running]
         mov     r14, [r12 + CPU_FRAME_RDI]
-        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_THREAD_MESSAGE or EVENT_PIPE_READ or EVENT_CHILD_EXIT or EVENT_KEY_LOCKS or EVENT_REDRAW or EVENT_WINDOW_RESIZE or EVENT_CLIPBOARD or EVENT_EXT_BUTTONS or EVENT_IPC or EVENT_SIGNAL or EVENT_SERIAL_RX or EVENT_BACKGROUND or EVENT_DGRAM_READ or EVENT_STREAM_READ or EVENT_STREAM_WRITE)
+        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_THREAD_MESSAGE or EVENT_PIPE_READ or EVENT_CHILD_EXIT or EVENT_KEY_LOCKS or EVENT_REDRAW or EVENT_WINDOW_RESIZE or EVENT_CLIPBOARD or EVENT_EXT_BUTTONS or EVENT_IPC or EVENT_SIGNAL or EVENT_SERIAL_RX or EVENT_BACKGROUND or EVENT_DGRAM_READ or EVENT_STREAM_READ or EVENT_STREAM_WRITE or EVENT_PPPOE)
         jnz     .invalid
         mov     r15, [r12 + CPU_FRAME_RSI]
         cmp     r15, EVENT_FOREVER
@@ -291,6 +300,11 @@ app_h_wait_event:
         test    rax, rax
         jz      .missing
 .set:
+        test    r14d,EVENT_PPPOE
+        jz      .udp
+        cmp     [pppoe_owner],rbp
+        jne     .missing
+.udp:
         test    r14d,EVENT_DGRAM_READ
         jz      .stream
         mov     r11,[r12+CPU_FRAME_R8]
