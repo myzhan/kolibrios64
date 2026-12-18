@@ -77,7 +77,12 @@ def check_dma_recovery(directory):
              'ata_dma_buffers: rb BLK_MAX_MEDIA * ATA_DMA_STRIDE - 1\n                 db 0',
              'ata_dma_buffers: rb BLK_MAX_MEDIA * ATA_DMA_STRIDE - 1\n                 db 0\n'
              'ata_dma_test_data: db 258*512 dup 0\nata_dma_test_fail: db 0\n'
-             'ata_dma_test_caps: dw 0\nata_test_pio_commands: dd 0'),
+             'ata_dma_test_caps: dw 0\nata_test_pio_commands: dd 0\n'
+             'ata_dma_test_lowmem db 0\nata_dma_test_commands dd 0'),
+            ('drivers/block/ata-dma-pages.inc', '        call    pmm_alloc_page',
+             '        cmp     byte [ata_dma_test_lowmem],0\n        jne     .done\n        call    pmm_alloc_page'),
+            ('drivers/block/ata-dma.inc', 'ata_dma_command:\n',
+             'ata_dma_command:\n        inc     dword [ata_dma_test_commands]\n'),
             ('drivers/block/ata-dma.inc', complete, '''.completed:
         cmp byte [ata_dma_test_fail],0
         jne .error
@@ -91,6 +96,8 @@ ata_dma_test:
         je .failed
         cmp byte [ata_lba48],0
         jne .failed
+        mov byte [ata_dma_test_lowmem],1
+        mov dword [ata_dma_test_commands],0
         mov ecx,16
         lea rdx,[ata_dma_test_data]
         mov r8d,130
@@ -107,18 +114,36 @@ ata_dma_test:
         inc al
         cmp al,131
         jb .pattern
+        cmp dword [ata_dma_test_commands],3 ; 64+64+2 on allocation failure
+        jne .failed
+        mov byte [ata_dma_test_lowmem],0
+        test word [ata_dma_test_caps],0x400
+        jz .failed
+        ; DMA and PIO must both encode 256+2 for LBA28 and use a
+        ; single 258-sector command in EXT mode.
+        mov r12d,1152
+        mov r13d,2
+        jmp .io_mode
+.dma_done:
+        mov byte [ata_lba48],0
         mov byte [ata_dma_test_fail],1
-        mov byte [ata_dma_test_data],0xa5
+        lea rdi,[ata_dma_test_data]
+        mov ecx,130*512
+        mov al,0xa5
+        rep stosb
         mov ecx,16
         lea rdx,[ata_dma_test_data]
-        mov r8d,1
+        mov r8d,130
         call ata_read
         mov byte [ata_dma_test_fail],0
         cmp eax,BLK_EIO
         jne .failed
         cmp word [ata_dma_port],0
         jne .failed
-        cmp byte [ata_dma_test_data],0xa5
+        lea rdi,[ata_dma_test_data]
+        mov ecx,130*512
+        mov al,0xa5
+        repe scasb
         jne .failed
         mov ecx,16
         lea rdx,[ata_dma_test_data]
@@ -134,7 +159,7 @@ ata_dma_test:
         jz .failed
         mov r12d,384
         mov r13d,2
-.pio_mode:
+.io_mode:
         lea rdi,[ata_dma_test_data]
         mov al,1
         mov ebx,258
@@ -145,26 +170,34 @@ ata_dma_test:
         dec ebx
         jnz .fill
         mov dword [ata_test_pio_commands],0
+        mov dword [ata_dma_test_commands],0
         mov rcx,r12
         lea rdx,[ata_dma_test_data]
         mov r8d,258
         call ata_write
         test eax,eax
         jnz .failed
-        cmp [ata_test_pio_commands],r13d
+        mov eax,[ata_test_pio_commands]
+        cmp word [ata_dma_port],0
+        cmovne eax,[ata_dma_test_commands]
+        cmp eax,r13d
         jne .failed
         lea rdi,[ata_dma_test_data]
         xor eax,eax
         mov ecx,258*512/8
         rep stosq
         mov dword [ata_test_pio_commands],0
+        mov dword [ata_dma_test_commands],0
         mov rcx,r12
         lea rdx,[ata_dma_test_data]
         mov r8d,258
         call ata_read
         test eax,eax
         jnz .failed
-        cmp [ata_test_pio_commands],r13d
+        mov eax,[ata_test_pio_commands]
+        cmp word [ata_dma_port],0
+        cmovne eax,[ata_dma_test_commands]
+        cmp eax,r13d
         jne .failed
         lea rdi,[ata_dma_test_data]
         mov al,1
@@ -177,11 +210,17 @@ ata_dma_test:
         dec ebx
         jnz .verify
         cmp r13d,1
-        je .done
+        jne .ext
+        cmp r12d,1536
+        jne .done
+        cmp word [ata_dma_port],0
+        je .failed
+        jmp .dma_done
+.ext:
         mov byte [ata_lba48],1
-        mov r12d,768
+        add r12d,384
         dec r13d
-        jmp .pio_mode
+        jmp .io_mode
 .done:
         mov byte [ata_lba48],0
         lea rsi,[ata_dma_test_ok]
@@ -209,10 +248,10 @@ ata_dma_area:'''),
             hw['text'](art, 'pio-after-error', 552, 414, 'PCI IDE (ATA PIO)', '142537', 'ffffff')
         pattern = b''.join(bytes([i & 255]) * 512 for i in range(1, 259))
         with disk.open('rb') as source:
-            for start in (384, 768):
+            for start in (384, 768, 1152, 1536):
                 source.seek((start - 1) * 512)
                 assert source.read(260 * 512) == bytes(512) + pattern + bytes(512), start
-    print('PASS: 130-sector LBA28 DMA, failed read preserves buffer, PIO recovery and 258-sector LBA28/48 PIO writes and reads')
+    print('PASS: 130-sector low-memory DMA, failed scatter read preserves buffer, PIO recovery and 258-sector LBA28/48 DMA and PIO writes and reads')
 
 
 def wait_slow_ide_desktop(art):

@@ -88,6 +88,8 @@ ata_dma_probe:
         blk_leave
         ret
 
+include 'ata-dma-pages.inc'
+
 ata_dma_area:
         imul    eax,[blk_active_medium],ATA_DMA_STRIDE
         lea     rax,[ata_dma_buffers+rax]
@@ -96,8 +98,14 @@ ata_dma_area:
 ; Called by ata_transfer after its range checks. One ATA command per burst.
 ata_dma_transfer:
         blk_enter
+        movzx   esi,word [ata_dma_port]
+        mov     ebp,ATA_DMA_SECTORS
+        cmp     r14,rbp
+        jbe     .next
+        call    ata_dma_reserve
+        mov     ebp,eax
 .next:
-        mov     ebx,ATA_DMA_SECTORS
+        mov     ebx,ebp
         cmp     r14,rbx
         cmovb   rbx,r14
         mov     rcx,r12
@@ -114,6 +122,22 @@ ata_dma_transfer:
         test    r14,r14
         jnz     .next
 .out:
+        cmp     ebp,ATA_DMA_SECTORS
+        jbe     .done
+        mov     edi,eax
+        test    eax,eax
+        jz      .release
+        ; Recovery may have disabled an unresponsive bus master. Never
+        ; recycle its pages while the channel can still be writing.
+        lea     edx,[rsi+ATA_BM_STATUS]
+        in      al,dx
+        test    al,ATA_BM_ACTIVE
+        jnz     .pinned
+.release:
+        call    ata_dma_release
+.pinned:
+        mov     eax,edi
+.done:
         blk_leave
         ret
 
@@ -130,18 +154,23 @@ ata_dma_command:
         shl     r14d,9
         test    r13d,r13d
         jz      .descriptors
-        mov     rsi,rbp
-        mov     rdi,r15
-        mov     ecx,r14d
-        shr     ecx,3
-        cld
-        rep movsq
+        call    ata_dma_copy
 .descriptors:
-        ; One PRD per 4 KiB page. No PRD can cross a 64 KiB boundary.
+        ; A physical page is always contained within a 64 KiB window.
         lea     rdi,[r15+ATA_DMA_PRD_OFFSET]
-        mov     eax,[ata_dma_phys]
+        lea     rsi,[r15+ATA_DMA_EXTRA]
         mov     ecx,r14d
+        xor     r8d,r8d
 .next:
+        cmp     r8d,ATA_DMA_PRD_OFFSET
+        jae     .borrowed
+        mov     eax,[ata_dma_phys]
+        add     eax,r8d
+        jmp     .size
+.borrowed:
+        mov     eax,[rsi]
+        add     rsi,4
+.size:
         mov     edx,BLK_PAGE_SIZE
         cmp     ecx,edx
         cmovb   edx,ecx
@@ -151,7 +180,7 @@ ata_dma_command:
 .store:
         mov     [rdi],eax
         mov     [rdi+4],edx
-        add     eax,BLK_PAGE_SIZE
+        add     r8d,BLK_PAGE_SIZE
         add     rdi,8
         test    ecx,ecx
         jnz     .next
@@ -228,12 +257,7 @@ ata_dma_command:
         lfence
         test    r13d,r13d
         jnz     .out
-        mov     rsi,r15
-        mov     rdi,rbp
-        mov     ecx,r14d
-        shr     ecx,3
-        cld
-        rep movsq
+        call    ata_dma_copy
         jmp     .out
 .error:
         call    ata_dma_recover
