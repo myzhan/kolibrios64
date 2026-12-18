@@ -1,5 +1,6 @@
 check_pipe:
         mov     r14b, 'P'
+        call    check_pipe_many
         mov     edi, PROCESS_PIPE_CREATE
         call    process
         test    rax, rax
@@ -175,6 +176,80 @@ check_pipe:
         test    rax, rax
         jnz     failure
         ret
+
+; Keep colliding handles alive together, including a duplex endpoint.
+; Close the middle of a chain before walking it from oldest to newest.
+check_pipe_many:
+        lea     r13, [pipe_probe_buffer]
+        xor     ebx, ebx
+.create:
+        mov     edi, PROCESS_PIPE_CREATE
+        cmp     ebx, 64
+        jne     .open
+        mov     edi, PROCESS_SOCKET_PAIR
+.open:
+        call    process
+        test    rax, rax
+        jle     failure
+        mov     [r13 + rbx*8], rax
+        inc     rax
+        cmp     rdx, rax
+        jne     failure
+        mov     rsi, rdx
+        mov     edi, PROCESS_PIPE_WRITE
+        lea     rdx, [r13 + rbx*8]
+        mov     r10d, 8
+        mov     r8d, PROCESS_PIPE_NONBLOCK
+        call    process
+        cmp     rax, 8
+        jne     failure
+        mov     edi, PROCESS_PIPE_CLOSE
+        mov     rsi, [r13 + rbx*8]
+        inc     rsi
+        call    process
+        test    rax, rax
+        jnz     failure
+        inc     ebx
+        cmp     ebx, 193
+        jb      .create
+        mov     ebx, 64
+        call    .drain
+        xor     ebx, ebx
+.next:
+        cmp     ebx, 64
+        je      .skip
+        call    .drain
+.skip:
+        inc     ebx
+        cmp     ebx, 193
+        jb      .next
+        ret
+.drain:
+        mov     r12, [r13 + rbx*8]
+        call    .read
+        cmp     rax, 8
+        jne     failure
+        cmp     [r13 + 2048], r12
+        jne     failure
+        call    .read
+        test    rax, rax
+        jnz     failure
+        mov     edi, PROCESS_PIPE_CLOSE
+        mov     rsi, r12
+        call    process
+        test    rax, rax
+        jnz     failure
+        call    .read
+        cmp     rax, -3
+        jne     failure
+        ret
+.read:
+        mov     edi, PROCESS_PIPE_READ
+        mov     rsi, r12
+        lea     rdx, [r13 + 2048]
+        mov     r10d, 8
+        mov     r8d, PROCESS_PIPE_NONBLOCK
+        jmp     process
 
 read_pipe_probe:
         mov     edi, PROCESS_PIPE_READ

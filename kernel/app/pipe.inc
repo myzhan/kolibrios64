@@ -1,7 +1,8 @@
 ; Pipe state and user buffer copies are serialized with the other
 ; syscalls on the BSP. Only app_task_yield can switch
 ; processes while these operations are in progress.
-APP_PIPE_LIMIT = 8
+APP_ENDPOINT_BUCKETS = 64
+assert (APP_ENDPOINT_BUCKETS and (APP_ENDPOINT_BUCKETS - 1)) = 0
 
 virtual at 0
         pipe_read_owner dq ?
@@ -12,37 +13,14 @@ virtual at 0
         pipe_used       dd ?
         pipe_duplex     dd ?             ; local socket pair if nonzero
                         align 8
-        pipe_bytes      rb PROCESS_PIPE_BYTES
-        APP_PIPE_SIZE = $
+        pipe_storage = $
 end virtual
 
 app_pipe_create:
-        lea     r13, [app_pipe_slots]
-        mov     ecx, APP_PIPE_LIMIT
-.find:
-        mov     rax, [r13 + pipe_read_owner]
-        or      rax, [r13 + pipe_write_owner]
-        jz      .found
-        add     r13, APP_PIPE_SIZE
-        dec     ecx
-        jnz     .find
+        xor     edi, edi
+        jmp     app_endpoint_create
 .full:
         mov     rax, APP_ENOMEM
-        jmp     app_h_process.out
-.found:
-        mov     rax, [app_pipe_next]
-        add     rax, 2
-        js      .full
-        mov     [app_pipe_next], rax
-        mov     [r13 + pipe_handle], rax
-        mov     rcx, [rbp + task_pid]
-        mov     [r13 + pipe_read_owner], rcx
-        mov     [r13 + pipe_write_owner], rcx
-        mov     dword [r13 + pipe_head], 0
-        mov     dword [r13 + pipe_tail], 0
-        mov     dword [r13 + pipe_used], 0
-        lea     rdx, [rax + 1]
-        mov     [r12 + CPU_FRAME_RDX], rdx
         jmp     app_h_process.out
 
 ; Look up the calling process's endpoint. On success R13 is the pipe and
@@ -68,15 +46,10 @@ app_pipe_find:
 app_pipe_lookup:
         mov     r8, rdx
         and     r8, -2
-        lea     rax, [app_pipe_slots]
-        mov     r9d, APP_PIPE_LIMIT
-.next:
-        cmp     [rax + pipe_handle], r8
-        je      .owner
-        add     rax, APP_PIPE_SIZE
-        dec     r9d
-        jnz     .next
-        mov     rax, [app_local_pairs]
+        mov     eax, r8d
+        shr     eax, 1
+        and     eax, APP_ENDPOINT_BUCKETS - 1
+        mov     rax, [app_pipe_buckets + rax*8]
 .pair:
         test    rax, rax
         jz      .missing
@@ -165,13 +138,14 @@ app_pipe_io:
         mov     r10, r15
         sub     r10, rcx
         mov     r9, [r12 + CPU_FRAME_RDX]
-        lea     rsi, [r13 + pipe_bytes + rdx]
+        mov     rsi, [r13 + pipe_buffer]
+        add     rsi, rdx
         mov     rdi, r9
         cld
         test    ebx, ebx
         jnz     .fill
         rep     movsb
-        lea     rsi, [r13 + pipe_bytes]
+        mov     rsi, [r13 + pipe_buffer]
         mov     rcx, r10
         rep     movsb
         sub     [r13 + pipe_used], r15d
@@ -179,7 +153,7 @@ app_pipe_io:
 .fill:
         xchg    rsi, rdi
         rep     movsb
-        lea     rdi, [r13 + pipe_bytes]
+        mov     rdi, [r13 + pipe_buffer]
         mov     rcx, r10
         rep     movsb
         add     [r13 + pipe_used], r15d
@@ -199,9 +173,7 @@ app_pipe_close:
         jc      app_h_process.missing
         call    app_pipe_notify
         mov     qword [r13 + pipe_read_owner + rdi*8], 0
-        cmp     dword [r13 + pipe_duplex], 0
-        je      app_h_process.ok
-        call    app_socket_collect
+        call    app_endpoint_collect
         jmp     app_h_process.ok
 
 app_pipe_transfer:
@@ -261,23 +233,21 @@ app_pipe_wake:
 app_pipe_release:
         app_enter
         mov     r14, [rbp + task_pid]
-        lea     r13, [app_pipe_slots]
-        mov     ebx, APP_PIPE_LIMIT
-.next:
-        call    .drop_pid
-        add     r13, APP_PIPE_SIZE
-        dec     ebx
-        jnz     .next
-        mov     r13, [app_local_pairs]
+        xor     ebx, ebx
+.bucket:
+        mov     r13, [app_pipe_buckets + rbx*8]
 .pair:
         test    r13, r13
-        jz      .out
+        jz      .advance
         mov     r15, [r13 + pair_next]
         call    .drop_pid
-        call    app_socket_collect
+        call    app_endpoint_collect
         mov     r13, r15
         jmp     .pair
-.out:
+.advance:
+        inc     ebx
+        cmp     ebx, APP_ENDPOINT_BUCKETS
+        jb      .bucket
         app_leave
         ret
 .drop_pid:

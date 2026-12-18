@@ -8,7 +8,7 @@ virtual at 0
         pair_pages      rq PAIR_PAGES
         PAIR_RING_SIZE = $
 end virtual
-virtual at pipe_bytes
+virtual at pipe_storage
         pair_next       dq ?
         pair_link       dq ?             ; pointer to the preceding link
         pair_rings      rb PAIR_RING_SIZE * 2
@@ -17,33 +17,57 @@ end virtual
 assert PROCESS_SOCKET_BYTES = PAIR_PAGES * MM_PAGE_SIZE
 assert (PROCESS_SOCKET_BYTES and (PROCESS_SOCKET_BYTES-1)) = 0
 
+; A one-way pipe uses just the first page of the first ring.
+assert PROCESS_PIPE_BYTES = MM_PAGE_SIZE
+pipe_buffer = pair_rings + pair_pages
+
 app_socket_pair:
+        mov     edi, 1
+app_endpoint_create:
         mov     rbx, [app_pipe_next]
         add     rbx, 2
         js      app_pipe_create.full
         call    pmm_alloc_page
         test    eax, eax
         jnz     app_pipe_create.full
+        test    edi, edi
+        jnz     .publish
+        ; Reserve the entire atomic write capacity before returning handles.
+        mov     r13, rdx
+        call    pmm_alloc_page
+        test    eax, eax
+        jnz     .discard
+        mov     [r13 + pipe_buffer], rdx
+        mov     rdx, r13
+.publish:
         mov     [app_pipe_next], rbx
         mov     [rdx + pipe_handle], rbx
-        mov     dword [rdx + pipe_duplex], 1
+        mov     [rdx + pipe_duplex], edi
         mov     rax, [rbp + task_pid]
         mov     [rdx + pipe_read_owner], rax
         mov     [rdx + pipe_write_owner], rax
-        mov     rax, [app_local_pairs]
+        mov     ecx, ebx
+        shr     ecx, 1
+        and     ecx, APP_ENDPOINT_BUCKETS - 1
+        lea     rsi, [app_pipe_buckets + rcx*8]
+        mov     rax, [rsi]
         mov     [rdx + pair_next], rax
         test    rax, rax
         jz      .first
         lea     rcx, [rdx + pair_next]
         mov     [rax + pair_link], rcx
 .first:
-        lea     rcx, [app_local_pairs]
-        mov     [rdx + pair_link], rcx
-        mov     [rcx], rdx
+        mov     [rdx + pair_link], rsi
+        mov     [rsi], rdx
         lea     rdx, [rbx + 1]
         mov     [r12 + CPU_FRAME_RDX], rdx
         mov     rax, rbx
         jmp     app_h_process.out
+
+.discard:
+        mov     rcx, r13
+        call    pmm_free_page
+        jmp     app_pipe_create.full
 
 ; RAX pair and RDX handle from app_pipe_lookup. Preserve R10 event bits.
 app_socket_available:
@@ -166,7 +190,7 @@ app_socket_io:
         jmp     app_h_process.out
 
 ; R13 pair. A closed peer's pending output remains readable until EOF.
-app_socket_collect:
+app_endpoint_collect:
         mov     rax, [r13 + pipe_read_owner]
         or      rax, [r13 + pipe_write_owner]
         jnz     .done
@@ -178,6 +202,12 @@ app_socket_collect:
         jz      .free
         mov     [rax + pair_link], rcx
 .free:
+        cmp     dword [r13 + pipe_duplex], 0
+        jne     .duplex
+        mov     rcx, [r13 + pipe_buffer]
+        call    pmm_free_page
+        jmp     .metadata
+.duplex:
         lea     rsi, [r13 + pair_rings]
         mov     ebx, 2
 .ring:
@@ -194,6 +224,7 @@ app_socket_collect:
         add     rsi, PAIR_RING_SIZE
         dec     ebx
         jnz     .ring
+.metadata:
         mov     rcx, r13
         call    pmm_free_page
         app_leave
