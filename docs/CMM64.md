@@ -136,6 +136,8 @@ python3 -B tools/cmm64.py tests/stage2-desktop/cmm/base64.h \
 
 WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。运行 `python3 -B user/webview/generate-css.py` 时，生成器调用 `translate(..., pointers=('_s',))`，把调色板放进只读区并生成临时头文件。64 位适配层把 CSS 字节区间复制到限长缓冲区，供原版 GetColor 转小写。透明通道、渐变和 rgb() 继续由 64 位代码处理。
 
+`user/webview/keywords.cmm` 复用 `browser/engine/style.h` 的 `css_name_idx` 和 `css_kw`。原版把地址和长度都声明为 dword。生成器把 `_name`、`_v` 转为字符指针，把 `_list`、`p`、`e` 转为 64 位地址，保留 `_n` 的整数宽度。颜色表、表单控件类型和提交方法共用这两个函数。调用表单适配函数前先把属性解码到独立的 16 字节缓冲区，避免将网页原文改成小写。
+
 同一生成器将 `user/webview/special.cmm` 编译成 `special.inc`。该模块按原版 `browser/engine/special.h` 的顺序保留 38 个命名实体，重写了 `GetUnicodeSymbol` 的输出方式。输入为 & 之后的地址和结束地址，返回值高 32 位表示消耗的字节数，低 32 位保存字符。原版用多个 ASCII 字符近似显示的符号在这里保留为 Unicode，方便复制和表单提交。当前要求分号结尾，数字实体限于基本多文种平面。
 
 原始输入取自 `cmm_apps` 提交 `d8a5b5d16d0b94a5c8103af1b562bc676172b529` 的 `examples/window.c`、`lib/gui/checkbox.h`、`examples/array.c`、`examples/collections.c`、`lib/patterns/rgb.h`、`lib/patterns/history.h`、`examples/timers.c`、`template/t.c`、`lib/base64.h` 和 `browser/engine/colors.h`，保留代码内容并清理行尾空白。正常构建不依赖本地参考仓库。

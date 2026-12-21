@@ -27,9 +27,9 @@ form_submit:
         lea     rdi,[fc_method]
         call    form_attribute
         jc      .action
-        lea     rdi,[fc_post]
-        call    style_word_equals
-        sete    [form_post]
+        mov     edx,2
+        call    form_keyword
+        mov     [form_post],al
 .action:
         lea     rsi,[fc_action_override]
         lea     rdi,[fc_action]
@@ -243,7 +243,6 @@ fc_method db 'method',0
 fc_method_override db 'formmethod',0
 fc_action db 'action',0
 fc_action_override db 'formaction',0
-fc_post db 'post',0
 fc_limit_text db 'Form too large. Nothing sent.',0
 fc_secret_text db 'Cannot send a password in a URL.',0
 

@@ -84,12 +84,7 @@ form_tag:
         mov     dword [r12+fc_kind],FC_SELECT
         jmp     .state
 .button:
-        cmp     r14d,T_BUTTON
-        jne     .type
-        mov     dword [r12+fc_kind],FC_SUBMIT
-.type:
         call    form_input_kind
-        jc      .state
         mov     [r12+fc_kind],eax
 .state:
         lea     rsi,[fc_disabled_key]
@@ -262,25 +257,37 @@ form_decode:
 form_input_kind:
         lea     rsi,[fc_type_key]
         call    attribute
-        jc      .default
-        lea     r13,[fc_types]
-.lookup:
-        mov     edi,[r13]
-        test    edi,edi
-        jz      .default
-        lea     rax,[fc_types]
-        add     rdi,rax
-        call    style_word_equals
-        je      .kind
-        add     r13,8
-        jmp     .lookup
-.kind:
-        mov     eax,[r13+4]
-        clc
-        ret
-.default:
-        mov     eax,FC_TEXT
-        stc
+        jnc     .present
+        xor     ecx,ecx
+.present:
+        xor     edx,edx
+        cmp     r14d,T_BUTTON
+        sete    dl
+; RSI/ECX = raw type or method, EDX = input (0), button (1), method (2).
+; Decode references before case folding. The private copy is also used
+; when measuring a flex item, before any form slot exists.
+form_keyword:
+        assert FC_TEXT=1 & FC_PASSWORD=2 & FC_CHECK=3 & FC_RADIO=4
+        assert FC_SUBMIT=5 & FC_HIDDEN=6 & FC_RESET=7 & FC_BUTTON=8
+        push    rbx
+        mov     rbx,rsp
+        and     rsp,-16
+        sub     rsp,32
+        mov     [rsp+16],edx
+        mov     rdi,rsp
+        mov     eax,15
+        call    decode_attribute_text
+        ; A present but invalid button type must not become an empty
+        ; (default-submit) type. Use an unmatched keyword instead.
+        test    eax,eax
+        jns     .decoded
+        mov     word [rsp],'?'
+.decoded:
+        mov     rdi,rsp
+        mov     esi,[rsp+16]
+        call    wv_form_keyword
+        mov     rsp,rbx
+        pop     rbx
         ret
 
 ; EAX = kind. Share intrinsic widths between row planning and actual layout.
@@ -307,11 +314,6 @@ form_measure:
 .width:
         ret
 
-fc_types dd fc_password_type-fc_types,FC_PASSWORD,fc_checkbox_type-fc_types,FC_CHECK
-         dd fc_radio_type-fc_types,FC_RADIO,fc_submit_type-fc_types,FC_SUBMIT
-         dd fc_hidden_type-fc_types,FC_HIDDEN,fc_button_type-fc_types,FC_BUTTON
-         dd fc_reset_type-fc_types,FC_RESET,fc_image_type-fc_types,FC_SUBMIT,fc_file_type-fc_types,FC_BUTTON,0
-fc_file_type db 'file',0
 fc_type_key db 'type',0
 fc_size_key db 'size',0
 fc_checked_key db 'checked',0
@@ -319,14 +321,6 @@ fc_readonly_key db 'readonly',0
 fc_disabled_key db 'disabled',0
 fc_value_key db 'value',0
 fc_placeholder_key db 'placeholder',0
-fc_password_type db 'password',0
-fc_checkbox_type db 'checkbox',0
-fc_radio_type db 'radio',0
-fc_submit_type db 'submit',0
-fc_hidden_type db 'hidden',0
-fc_button_type db 'button',0
-fc_reset_type db 'reset',0
-fc_image_type db 'image',0
 fc_on db 'on',0
 
 ; Reuse the token stream for options. Only the chosen value is retained,

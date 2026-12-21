@@ -2067,6 +2067,19 @@ def check(assembler):
         assert run(base, override).startswith(b'http://host.test/b?x=\n')
         secret = '<input type=password name=p value=test>'
         assert not run(base, '<form>'+secret)
+        encoded_secret = '<input type="PaSs&#119;orD" name=p value=test>'
+        assert not run(base, '<form>'+encoded_secret)
+        assert not run(base, '<form method="P&#x4f;ST" action="https://site.test/">'+encoded_secret)
+        encoded = ('<form method="P&#x4f;sT"><input name=q value=first>'
+                   '<input type="check&#98;ox" name=off><input type="r&#97;dio" name=r checked>'
+                   '<input type="f&#105;le" name=skip><button type="bu&#116;ton" name=wrong>'
+                   'No</button><button type="Sub&#109;it" name=go value=yes>Go</button></form>')
+        sent = run(base,encoded)
+        assert b'POST ' in sent and sent.endswith(b'q=first&r=on&go=yes'),sent
+        assert run(base,encoded.replace('name=go','formmethod="g&#101;t" name=go')).splitlines()[0].endswith(b'?q=first&r=on&go=yes')
+        for kind in ('password','checkbox','submitx','submit'+'z'*20):
+            doc = '<form><input name=a><button type="'+kind+'" formaction="/wrong">X</button><button formaction="/ok">Y</button>'
+            assert run(base,doc).startswith(b'http://host.test/ok?a='),kind
         assert not run(base, '<form method=post action="https://site.test/">'+secret)
         assert not run(base, '<form><input name=q value="'+'x'*256+'">')
         assert not run(base, '<form>'+'<input name=x>'*33)

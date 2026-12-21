@@ -49,18 +49,15 @@ static unsigned wv_length(const char *s) {
 static void strlwr(char *s) {
     for (; *s; s++) if (*s>='A' && *s<='Z') *s+=32;
 }
-static int css_kw(const char *word,addr list) {
-    const char *p=(const char *)list;
-    for (int i=1;*p;i++) {
-        const char *w=word;
-        while (*p && *p!='|' && *p==*w) p++,w++;
-        if (!*w && (!*p || *p=='|')) return i;
-        while (*p && *p!='|') p++;
-        if (*p) p++;
-    }
+static int wv_compare(addr start, const char *word, unsigned n) {
+    const char *p=(const char *)start;
+    while (n--) if (*p++!=*word++) return 1;
     return 0;
 }
+#define strncmp wv_compare
 #define strlen wv_length
+#include "keywords-translated.h"
+#undef strncmp
 #include "colors-translated.h"
 #undef strlen
 static int bg_legacy(Word w,int names,int bare_hex) {

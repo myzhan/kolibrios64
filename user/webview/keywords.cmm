@@ -1,0 +1,52 @@
+// WebView engine/style.h
+int css_name_idx(dword _name, _n, _list)
+{
+	int i, k;
+	dword p, e;
+	i = 1;
+	p = _list;
+	loop() {
+		e = p;
+		WHILE (DSBYTE[e]) && (DSBYTE[e] != '|') e++;
+		k = e - p;
+		IF (k == _n) {
+			IF (!strncmp(p, _name, _n)) RETURN i;
+		}
+		IF (!DSBYTE[e]) RETURN 0;
+		p = e + 1;
+		i++;
+	}
+}
+
+// the place (1, 2...) of the whole value _v in the '|'-separated _list, 0 when it is not there
+int css_kw(dword _v, _list)
+{
+	int n;
+	n = strlen(_v);
+	RETURN css_name_idx(_v, n, _list);
+}
+
+// Adapt engine/form.h to a bounded, decoded attribute. The native layout
+// keeps reset controls distinct and implements their action locally.
+enum { FC_TEXT=1, FC_PASSWORD, FC_CHECK, FC_RADIO, FC_SUBMIT, FC_HIDDEN, FC_RESET, FC_BUTTON };
+static const byte fc_of_input[] = {
+    FC_CHECK, FC_RADIO, FC_SUBMIT, FC_SUBMIT, FC_HIDDEN,
+    FC_PASSWORD, FC_BUTTON, FC_RESET, FC_BUTTON
+};
+static const char input_names[] = "checkbox|radio|submit|image|hidden|password|button|reset|file";
+static const char post_name[] = "post";
+
+int wv_form_keyword(char *t, int mode)
+{
+    int tg;
+    strlwr(t);
+    IF (mode == 2) RETURN css_kw(t, #post_name);
+    tg = css_kw(t, #input_names);
+    IF (mode == 1) {
+        IF (!t[0]) || (tg == 3) RETURN FC_SUBMIT;
+        IF (tg == 8) RETURN FC_RESET;
+        RETURN FC_BUTTON;
+    }
+    IF (tg) RETURN fc_of_input[tg - 1];
+    RETURN FC_TEXT;
+}

@@ -48,6 +48,9 @@ def check_translation(work):
     # Exercise translation of a real browser module independently of the
     # checked-in assembly. The host CSS adapter takes bounded input spans.
     browser = ROOT/'user/webview'
+    keywords = translate((browser/'keywords.cmm').read_text(),
+                         addresses=('_list','p','e'), pointers=('_name','_v'))
+    (work/'keywords-translated.h').write_text(keywords)
     colors = translate((browser/'colors.cmm').read_text(), pointers=('_s',))
     (work/'colors-translated.h').write_text(colors)
     special = translate((browser/'special.cmm').read_text(), addresses=('bufpos','buf_end'))
@@ -66,6 +69,15 @@ int main(void) {
     p = (addr)"#X2190;";
     for (unsigned i=0; i<7; i++) assert(GetUnicodeSymbol(p,p+i)=='&');
     assert(GetUnicodeSymbol(p,p+7)==((7UL<<32)|0x2190));
+    char types[][16]={"text","password","checkbox","radio","submit","hidden","reset","button",
+                      "file","image","check","submitx","SuBmIt","post","POSTx",""};
+    int expected[]={1,2,3,4,5,6,7,8,8,5,1,1,5,1,1,1};
+    for (int i=0;i<16;i++) assert(wv_form_keyword(types[i],0)==expected[i]);
+    assert(wv_form_keyword(types[5],1)==FC_BUTTON);
+    assert(wv_form_keyword(types[6],1)==FC_RESET);
+    assert(wv_form_keyword(types[15],1)==FC_SUBMIT);
+    assert(wv_form_keyword(types[13],2)==1);
+    assert(wv_form_keyword(types[14],2)==0);
     assert(COLOR("DarkOrange")==0xff8c00);
     assert(COLOR("#aBc")==0xaabbcc);
     assert(COLOR("E0F0AA")==0xe0f0aa);

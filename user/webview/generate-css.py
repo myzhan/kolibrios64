@@ -14,6 +14,9 @@ for name,prefix in [('css-values','wvc'), ('css-selectors','wvs'), ('css-backgro
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(shutil.copy(here / (name+'.c'), tmp))
         if name == "css-background":
+            keywords = translate((here / 'keywords.cmm').read_text(),
+                                 addresses=('_list','p','e'), pointers=('_name','_v'))
+            (Path(tmp) / 'keywords-translated.h').write_text(keywords)
             colors = translate((here / 'colors.cmm').read_text(), pointers=('_s',))
             # The two original global lookup tables live in the image RX region.
             colors = colors.replace('char web_color_names[]', 'static const char web_color_names[]')
