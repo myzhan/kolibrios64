@@ -61,6 +61,10 @@ replace_range:
         ret
 
 edit_key:
+if defined TEXTEDIT
+        cmp     dl,0x3b
+        je      te_keywords
+end if
         test    byte [mods], 12
         jnz     control_key
         cmp     dl, 1

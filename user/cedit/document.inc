@@ -203,10 +203,27 @@ save_document:
         syscall
         test    rax, rax
         jnz     .abort
+if defined TEXTEDIT
+        ; Keep a manually selected syntax when saving to the same path.
+        lea     rsi,[name_path]
+        lea     rdi,[rbp+t_name]
+.same:
+        lodsb
+        scasb
+        jne     .rename
+        test    al,al
+        jnz     .same
+        jmp     .saved
+.rename:
+end if
         lea     rsi, [name_path]
         lea     rdi, [rbp+t_name]
         mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
+if defined TEXTEDIT
+        call    detect_language
+.saved:
+end if
         mov     byte [rbp+t_dirty], 0
         mov     eax, [rbp+t_undo]
         mov     [rbp+t_saved], eax
@@ -224,6 +241,9 @@ save_document:
 
 ; Index every 64th logical line, including empty final lines.
 index_document:
+if defined TEXTEDIT
+        mov     byte [te_dirty],1
+end if
         mov     rsi, [rbp+t_buf]
         mov     rdi, rsi
         mov     ecx, [rbp+t_len]

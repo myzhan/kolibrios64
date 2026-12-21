@@ -62,6 +62,10 @@ next_tab:
         jmp     activate_tab
 
 prompt_key:
+if defined TEXTEDIT
+        cmp     dword [mode],TE_KEYWORDS
+        je      te_key
+end if
         cmp     dl, 1
         je      .cancel
         cmp     dword [mode], M_DISCARD
@@ -332,7 +336,7 @@ handle_click:
 .button:
         mov     eax, edi
         sub     eax, [rsi]
-        cmp     eax, 26
+        cmp     eax, TOOL_SIZE
         jb      .action
         add     rsi, 16
         loop    .button
@@ -387,6 +391,9 @@ program_prompt:
         lea     rsi, [program_path]
         jmp     start_prompt
 lang_plain:
+if defined TEXTEDIT
+        jmp     te_plain
+end if
         mov     byte [rbp+t_lang], 0
         ret
 lang_fasm:
@@ -396,6 +403,9 @@ lang_c:
         mov     byte [rbp+t_lang], 2
         ret
 detect_language:
+if defined TEXTEDIT
+        jmp     te_detect
+end if
         lea     rdi, [rbp+t_name]
         xor     eax, eax
         mov     ecx, PROCESS_PATH_BYTES

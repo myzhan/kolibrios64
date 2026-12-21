@@ -8110,6 +8110,14 @@ QEMU 用例在独立盘上运行全部六个原版示例。检查 Lander 推力�
 
 ---
 
+## 962. TextEdit 与原版 SYN 语法表
+
+`t_edit /a.asm` 使用原版 `/KOLIBRIOS/UTILS/TEDIT` 下的七套语法文件和 T_EDIT.INI 的 Options 扩展名映射。与 CEdit 共用文档、标签页、剪贴板、撤销和存盘逻辑。工具栏图标来自原版 te_icon.png。按 F1 输入 ASCII 关键字前缀，用上下键选词并回车插入。末尾两个按钮用于轮换语法和切换纯文本。当前保留共用的窗口尺寸、菜单和标签页，尚缺原版侧栏、关键字说明显示、部分编码工具和 Window 配置。
+
+`python3 -B user/t_edit/generate.py` 用并列的原版源码、Pillow、Clang 和 fasm2 重建数据与高亮代码。常规构建直接使用生成文件。语法表按首字节索引，每条记录 48 字节，载入上限 64 KiB。QEMU 已验证关键字、原版配色、扩展名重映射和编辑保存。原版抽样 243 项中 104 项路径一致、103 项仅同名、36 项未匹配。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

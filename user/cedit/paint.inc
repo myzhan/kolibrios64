@@ -4,6 +4,9 @@ paint:
         mov     [sel_start], eax
         mov     [sel_end], edx
         canvas_box 0,0,CLIENT_W,CLIENT_H,0xeaeaea
+if defined TEXTEDIT
+        call    te_prepare
+end if
         lea     r12, [menu_names]
         lea     r13, [menus]
         mov     r14d, MENU_COUNT
@@ -22,6 +25,15 @@ paint:
         mov     r13d, TOOL_COUNT
 .tool:
         mov     edi, [r12]
+if defined TEXTEDIT
+        imul    eax,[r12+4],20*20*3
+        lea     rsi,[tool_icons]
+        add     rsi,rax
+        mov     ebx,29
+        mov     ecx,20
+        mov     edx,20
+        call    bgr_sprite
+else
         mov     esi, 26
         mov     edx, 26
         mov     r8d, 26
@@ -51,6 +63,7 @@ paint:
         xor     edx, edx
         call    draw_text
 .next:
+end if
         add     r12, 16
         dec     r13d
         jnz     .tool
@@ -102,8 +115,13 @@ paint:
         add     r12, TAB_BYTES
         dec     r13d
         jnz     .tab
+if defined TEXTEDIT
+        canvas_box 0,EDIT_TOP,CLIENT_W-16,EDIT_BOTTOM-EDIT_TOP,dword [te_table+16]
+        canvas_box 0,EDIT_TOP,GUTTER-3,EDIT_BOTTOM-EDIT_TOP,dword [te_table+12]
+else
         canvas_box 0,EDIT_TOP,CLIENT_W-16,EDIT_BOTTOM-EDIT_TOP,DOC_BACK
         canvas_box 0,EDIT_TOP,GUTTER-3,EDIT_BOTTOM-EDIT_TOP,0xe6e6e6
+end if
         mov     r15d, [rbp+t_top]
         mov     eax, r15d
         call    line_start
@@ -114,6 +132,7 @@ paint:
         jae     .status
         cmp     dword [paint_y], EDIT_TOP+VISIBLE_ROWS*18
         jae     .status
+if ~ defined TEXTEDIT
         cmp     r15d, [row]
         jne     .number
         mov     edi, GUTTER
@@ -123,6 +142,7 @@ paint:
         mov     ecx, LINE_BACK
         call    fill_box
 .number:
+end if
         cmp     byte [line_numbers], 0
         je      .line
         lea     eax, [r15+1]
@@ -130,7 +150,11 @@ paint:
         call    format_decimal
         mov     edi, 1
         mov     esi, [paint_y]
+if defined TEXTEDIT
+        mov     edx,dword [te_table+28]
+else
         mov     edx, 0x4b4d51
+end if
         lea     rcx, [status_number]
         call    draw_text
 .line:
@@ -158,7 +182,14 @@ paint:
         movzx   r14d, byte [rsi]
         cmp     r14d, 10
         je      .newline
+if defined TEXTEDIT
+        mov     rax,[te_ink]
+        movzx   eax,byte [rax+r12]
+        lea     rdx,[te_table+32]
+        mov     eax,[rdx+rax*4]
+else
         call    token_color
+end if
         mov     r13d, eax
         mov     eax, r12d
         mov     edx, [paint_col]
@@ -178,7 +209,11 @@ paint:
         mov     esi, [paint_y]
         mov     edx, 8
         mov     r8d, 18
+if defined TEXTEDIT
+        mov     ecx,dword [te_table+24]
+else
         mov     ecx, SELECT_BACK
+end if
         call    fill_box
         pop     rdi
         mov     r13d, 0xffffff
@@ -210,7 +245,11 @@ paint:
         add     esi, EDIT_TOP
         mov     edx, 1
         mov     r8d, 16
+if defined TEXTEDIT
+        mov     ecx,dword [te_table+8]
+else
         mov     ecx, 0xffffff
+end if
         call    fill_box
         canvas_text 8,CLIENT_H-20,0,line_label
         mov     eax, [row]
@@ -376,6 +415,10 @@ paint_menu:
         jnz     .next
         jmp     present_canvas
 paint_prompt:
+if defined TEXTEDIT
+        cmp     dword [mode],TE_KEYWORDS
+        je      te_browser
+end if
         canvas_box 2,EDIT_BOTTOM-54,CLIENT_W-20,54,0xeaeaea
         mov     eax, [mode]
         lea     rcx, [prompt_titles]
@@ -418,6 +461,27 @@ macro tool x, icon, fn
         dq fn
 end macro
 tools_table:
+if defined TEXTEDIT
+TOOL_SIZE = 20
+        tool 10,0,new_tab
+        tool 35,1,open_document
+        tool 60,2,save_current
+        tool 85,3,save_as
+        tool 115,4,select_all
+        tool 140,5,cut_selection
+        tool 165,6,copy_selection
+        tool 190,7,paste_selection
+        tool 215,8,find_prompt
+        tool 240,9,replace_prompt
+        tool 265,10,te_keywords
+        tool 290,11,upper_selection
+        tool 315,12,lower_selection
+        tool 345,14,undo_edit
+        tool 370,15,redo_edit
+        tool 400,17,te_cycle
+        tool 425,18,te_plain
+else
+TOOL_SIZE = 26
         tool 6,0,new_tab
         tool 37,1,open_document
         tool 68,2,save_current
@@ -428,6 +492,7 @@ tools_table:
         tool 244,9,lower_selection
         tool 282,6,program_prompt
         tool 313,7,program_prompt
+end if
 TOOL_COUNT = ($-tools_table)/16
 menu_file db 'file',0
 item_file_0 db 'New',0

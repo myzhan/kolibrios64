@@ -21,6 +21,9 @@ HISTORY_HEADER = 32
 ; Retain even a full-document replacement and its trailing size field.
 HISTORY_CAP = 2*DOC_CAP + HISTORY_HEADER + 4
 STORE_BYTES = (TABS+1)*DOC_CAP + TABS*HISTORY_CAP
+if defined TEXTEDIT
+        STORE_BYTES = STORE_BYTES + DOC_CAP
+end if
 EDIT_TOP = 83
 EDIT_BOTTOM = CLIENT_H-35
 GUTTER = 49
@@ -101,6 +104,19 @@ dialog_reader rq 1
 dialog_path rb PROCESS_PIPE_BYTES
 name_path rb PROCESS_PATH_BYTES
 save_bytes rb 4096
+if defined TEXTEDIT
+align 8
+te_ink rq 1
+te_loaded rd 1
+te_bytes rd 1
+te_links rd 256+1366
+te_table rb 65536
+te_config rb 4096
+te_choice rd 1
+te_matches rd 1
+te_rows rb 8*41
+te_dirty rb 1
+end if
 assert $ <= 0x1007ef000
 end virtual
 
@@ -121,6 +137,19 @@ start:
         mov     [undo_buf], rdx
         add     rdx, TABS*HISTORY_CAP
         mov     [scratch], rdx
+if defined TEXTEDIT
+        add     rdx,DOC_CAP
+        mov     [te_ink],rdx
+        mov     dword [te_loaded],-1
+        lea     rdi,[te_ini_path]
+        lea     rsi,[te_config]
+        mov     edx,4096
+        call    load_bounded
+        test    rax,rax
+        js      .no_config
+        mov     [te_bytes],eax
+.no_config:
+end if
         set_native_caption caption
         mov     edi, SYSTEM_WINDOW_PLACE
         mov     esi, CLIENT_W or (CLIENT_H shl 16)
@@ -270,7 +299,12 @@ include '../common/utf8.inc'
 TEXT_UNICODE_UTF8 = 1
 include '../common/path-display.inc'
 include '../common/canvas.inc'
+if defined TEXTEDIT
+include '../t_edit/editor.inc'
+caption db 'TextEdit'
+else
 caption db 'CEdit 1.1'
+end if
 .end:
 empty db 0
 untitled db 'Untitled',0
@@ -292,7 +326,11 @@ repeat 256*16
 end repeat
 unicode_font = text_unicode_font
 unicode_font_end = text_unicode_font_end
+if defined TEXTEDIT
+tool_icons file '../t_edit/toolbar.bgr'
+else
 tool_icons file 'toolbar.bgr'
+end if
 
 include '../common/clipboard-snapshot.inc'
 include '../common/clipboard-text.inc'
