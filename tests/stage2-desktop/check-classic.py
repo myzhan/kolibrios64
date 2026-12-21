@@ -131,7 +131,7 @@ def check(art, disk):
     text_at('paste', 206, 301, 'abc', TEXT, PANEL, height=14)
     keys('ctrl-home', 'ctrl-f', 'shift-a', 'shift-b', 'shift-c', 'ret')
     text_at('find-first', 206, 269, 'abc', TEXT, SELECTED, height=14)
-    keys('f5')
+    keys('f3')
     text_at('find-next', 206, 301, 'abc', TEXT, SELECTED, height=14)
     keys('f5')
     text_at('find-wrap', 206, 269, 'abc', TEXT, SELECTED, height=14)

@@ -68,9 +68,9 @@ def check(art, disk):
 
     # Original tp-tbox editing is independent of the editor's own selection.
     keys('ctrl-n', *'beta', 'ctrl-f', 'shift-b', 'e', 'shift-t', 'a', 'ret', 'ctrl-h')
-    textbox('find recalls original spelling', 'BeTa', True)
+    see('find recalls original spelling', 260, 499, 'BeTa', 'e9edf2', '365672', height=14)
     keys('ret', *'xkz', 'home', 'right', 'delete', 'y')
-    textbox('replace insert in middle', 'xyz')
+    see('replace insert in middle', 260, 522, 'xyz', 'e9edf2', '182532', height=14)
     keys('ret')
     body('case-insensitive replacement', 'xyz')
     keys('ctrl-f', *'xyq', 'shift-left')
@@ -99,10 +99,37 @@ def check(art, disk):
     keys('ctrl-f4')
     body('return to second document', 'beta')
 
+    # Tab switches between two independent editors. The original search
+    # proceeds forward without revisiting replacement text that also matches.
+    keys('ctrl-n', *'aa', 'spc', 'shift-a', 'a', 'ctrl-home', 'ctrl-h',
+         *'aa', 'tab', *'aaa', 'shift-tab', 'home', 'shift-right')
+    see('query retains its own selection', 260, 499, 'a', 'e9edf2', '365672', height=14)
+    keys('tab', 'ret')
+    body('replace first occurrence', 'aaa Aa')
+    keys('ret', 'ret')
+    body('replace only original occurrences', 'aaa aaa')
+    see('end of replace stops without wrapping', 682, 499, 'Text not found')
+    keys('esc', 'ctrl-home', 'ctrl-h')
+    see('replace recalls last query', 260, 499, 'aa', 'e9edf2', '365672', height=14)
+    keys('a','tab')
+    see('replace recalls last value', 260, 522, 'aaa', 'e9edf2', '365672', height=14)
+    keys('delete')
+    ui.click(711,529)
+    ui.move(900,560)
+    body('blank replacement removes one character', 'aa aaa')
+    ui.click(793,529)
+    ui.move(900,560)
+    keys('f4')
+    path('/repl.txt')
+    hint('save repeated replacements', 'Saved.')
+    assert Fat32(disk.read_bytes()).read('/REPL.TXT') == b'aa aaa'
+    keys('ctrl-f4')
+    body('replace preserves adjacent tab', 'beta')
+
     keys('ctrl-shift-tab')
     tab(0, 'Untitled', True)
     body('first document', 'alpha')
-    keys('ctrl-tab', 'f3')
+    keys('ctrl-tab', 'ctrl-o')
     path('/missing.txt')
     hint('failed open', 'Could not open as a text file (64 KiB maximum).')
     body('failed open preserves the current document', 'beta')
@@ -133,8 +160,8 @@ def check(art, disk):
     keys('ctrl-shift-tab', *(['ctrl-f4'] * 6))
     body('closing later tabs keeps earlier edits', 'beta')
 
-    ui.click(820, 211)
-    confirm('title bar close asks about dirty tabs')
+    keys('alt-x')
+    confirm('Alt+X asks about dirty tabs')
     body('close starts with first unsaved tab', 'alpha')
     keys('ret')
     confirm('close advances to the next unsaved tab')
@@ -145,7 +172,7 @@ def check(art, disk):
     body('cancel keeps the active contents too', 'beta')
 
     ui.click(820, 211)
-    confirm('title bar close can be requested again')
+    confirm('title bar close after cancelling Alt+X')
     keys('s')
     path('/tabone.txt')
     confirm('saving one document advances bulk close')
@@ -192,6 +219,7 @@ def check(art, disk):
     keys('f6', '1', 'esc', 'ctrl-pgdn', 'ret', 'z', 'ctrl-s')
     hint('save without auto indent', 'Saved.')
     assert Fat32(disk.read_bytes()).read('/OPTS.TXT').endswith(b"       '\nz")
+    print('PASS: Tinypad double-field replace, focus, repeat, empty replacement and cancel')
     print('PASS: Tinypad dialog caret, range edits, horizontal scrolling, query recall and replacement')
     print('PASS: Tinypad tab stops, paired brackets, line numbers, INI reload and optimized save')
     print('PASS: Tinypad tab isolation, mouse and keyboard switching, rejected open/save, cancellable title close and FAT32 saves')

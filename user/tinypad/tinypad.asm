@@ -35,6 +35,7 @@ PROMPT_REPLACE_FIND = 5
 PROMPT_REPLACE_TEXT = 6
 SHIFT_MASK = 3
 CTRL_MASK = 12
+ALT_MASK = 48
 EDIT_X = 14
 GUTTER_W = 48
 TAB_WIDTH = 8
@@ -74,6 +75,8 @@ document:
 buffer          rb FILE_CAPACITY
 filename        rb PATH_CAPACITY + 1
 search_text     rb PATH_CAPACITY + 1
+replace_text    rb PATH_CAPACITY + 1
+replace_length  rd 1
 length          rd 1
 cursor          rd 1
 selection       rd 1
@@ -107,7 +110,13 @@ line_height     rd 1
 visible_cols    rd 1
 visible_rows    rd 1
 modifiers       rd 1
-replace_offset  rd 1
+other_path      rb PATH_CAPACITY + 1
+other_length    rd 1
+other_pos       rd 1
+other_anchor    rd 1
+other_left      rd 1
+replace_repeat  db 1
+replace_status  rq 1
 dragging        db 1
 typed_byte      rb 2
 display_maps    rb 2*128
@@ -271,6 +280,8 @@ start:
         je      .recode_click
         cmp     byte [prompt], PROMPT_OPTIONS
         je      .option_click
+        cmp     byte [prompt], PROMPT_REPLACE_FIND
+        jae     .replace_click
         cmp     byte [prompt], 0
         jne     .wait
         mov     ecx, eax
@@ -340,6 +351,12 @@ start:
         je      .modifier
         inc     ebx
         cmp     ecx, 0x11d
+        je      .modifier
+        inc     ebx
+        cmp     ecx, 0x38
+        je      .modifier
+        inc     ebx
+        cmp     ecx, 0x138
         jne     .keypress
 .modifier:
         test    dl, 0x80
@@ -357,10 +374,20 @@ start:
         jne     .prompt_key
         cmp     edx, 1
         je      .exit_request
+        cmp     edx, 0x2d
+        jne     .function_keys
+        test    dword [modifiers], ALT_MASK
+        jnz     .exit_request           ; original key.alt_x
+.function_keys:
         cmp     edx, 0x3c
         je      .save
         cmp     edx, 0x3d
-        je      .open
+        jne     .not_f3
+        ; Original key.f3. Keep the native open shortcut on a fresh tab.
+        cmp     dword [search_length], 0
+        jne     .find_next
+        jmp     .open
+.not_f3:
         cmp     edx, 0x3e
         jne     .not_f4
         test    dword [modifiers], CTRL_MASK
@@ -696,11 +723,14 @@ start:
         mov     byte [prompt], PROMPT_FIND
         jmp     .clear_prompt
 .replace_find:
-        mov     byte [prompt], PROMPT_REPLACE_FIND
-        jmp     .clear_prompt
+        call    replace_open
+        jmp     .paint
 .find_next:
         call    find_next
         jmp     .paint
+.bad_input:
+        lea     rax, [input_failed]
+        jmp     .notice
 .full:
         lea     rax, [full_message]
         jmp     .notice
@@ -857,6 +887,19 @@ start:
         mov     byte [open_codec], CLIP_CP866
         jmp     .redraw
 .edit_prompt:
+        cmp     byte [prompt], PROMPT_REPLACE_FIND
+        jb      .single_field
+        cmp     edx, 15                 ; Tab or Shift+Tab
+        je      .switch_field
+        test    dword [modifiers], CTRL_MASK
+        jz      .single_field
+        cmp     edx, 0x21
+        je      .find
+        cmp     edx, 0x23
+        je      .replace_find
+.single_field:
+        cmp     edx, 0x11c
+        je      .submit
         cmp     edx, 0x1c
         je      .submit
         call    prompt_edit
@@ -879,35 +922,47 @@ start:
         call    find_next
         jmp     .cancel
 .replace_prompt:
+        ; Enter in Find previews the match. Use a reverse selection so the
+        ; replacement starts at the same byte even after editing the query.
         call    remember_search
         call    search_document
         jc      .no_match
-        mov     [replace_offset], eax
-        call    select_match
-        mov     byte [prompt], PROMPT_REPLACE_TEXT
-        jmp     .clear_prompt
+        mov     [cursor], eax
+        add     eax, [search_length]
+        mov     [selection], eax
+        mov     byte [reveal], 1
+.switch_field:
+        call    replace_switch
+        jmp     .paint
+.replace_click:
+        mov     ecx, eax
+        shr     ecx, 16
+        cmp     ecx, 271
+        jae     .dialog_click
+        mov     byte [prompt], 0
+        jmp     .normal_pointer
+.dialog_click:
+        movzx   edi, ax
+        cmp     edi, REPLACE_BUTTON_X
+        jb      .field_click
+        cmp     ecx, 294
+        jb      .wait
+        cmp     edi, CANCEL_BUTTON_X
+        jae     .cancel
+        cmp     byte [prompt], PROMPT_REPLACE_TEXT
+        je      .replace_submit
+        call    replace_switch
+        jmp     .replace_submit
+.field_click:
+        call    replace_click
+        jmp     .redraw
 .no_match:
-        lea     rax, [search_missing]
-        mov     [message], rax
-        jmp     .cancel
-.bad_input:
-        lea     rax, [input_failed]
-        mov     [message], rax
-        jmp     .cancel
+        lea     rax, [replace_missing]
+        mov     [replace_status], rax
+        jmp     .redraw
 .replace_submit:
-        lea     rsi, [input_path]
-        mov     eax, [path_length]
-        call    encode_input
-        jc      .bad_input
-        mov     eax, [replace_offset]
-        call    select_match
-        lea     rsi, [input_path]
-        mov     edi, [path_length]
-        call    replace_selection
-        jnc     .cancel
-        lea     rax, [full_message]
-        mov     [message], rax
-        jmp     .cancel
+        call    replace_next
+        jmp     .paint
 .new_file:
         lea     rsi, [input_path]
         mov     edi, 5                  ; Save As creates a new file
@@ -1448,6 +1503,8 @@ paint_editor:
         canvas_text 12, 298, COLOR_MUTED, controls
         jmp     present_canvas
 .path:
+        cmp     byte [prompt], PROMPT_REPLACE_FIND
+        jae     paint_replace
         movzx   eax, byte [prompt]
         lea     rcx, [prompt_labels]
         mov     rcx, [rcx + rax * 8]
@@ -1498,7 +1555,7 @@ separator_line db ';', 79 dup '-', 10 dup ' ', 10
 .end:
 untitled        db 'Untitled', 0
 edited          db '*', 0
-controls        db 'F2 Save F3 Open F4 Save As Ctrl+F Find F9 Run F10 Debug F7 Encoding F6 Options', 0
+controls        db 'Ctrl+O Open F2 Save F3 Next F4 Save As Ctrl+H Replace F9 Run F10 Debug', 0
 open_hint       db 'Open path   ENTER Confirm   ESC Cancel   F7 Encoding', 0
 save_hint       db 'New file path   ENTER Confirm   ESC Cancel', 0
 close_hint      db 'Unsaved changes   S Save   ENTER Discard   ESC Cancel', 0
@@ -1512,17 +1569,16 @@ clipboard_loaded db 'Clipboard text opened as a new document.', 0
 clipboard_error  db 'Clipboard item changed or cannot be opened as text.', 0
 
 find_hint        db 'Find text   ENTER Find   ESC Cancel', 0
-replace_find_hint db 'Find text to replace   ENTER Next   ESC Cancel', 0
-replace_with_hint db 'Replace with   ENTER Replace   ESC Cancel', 0
 copied_message   db 'Selection copied.', 0
 clip_push_error  db 'Could not copy to the clipboard.', 0
 clip_paste_error db 'No usable text on the clipboard.', 0
 search_missing   db 'Text not found.', 0
 align 8
-prompt_labels dq 0, open_hint, save_hint, close_hint, find_hint, replace_find_hint, replace_with_hint
+prompt_labels dq 0, open_hint, save_hint, close_hint, find_hint
 
 include 'editing.inc'
 include 'textbox.inc'
+include 'replace.inc'
 include 'tabs.inc'
 include '../common/clipboard-snapshot.inc'
 include '../common/clipboard-text.inc'

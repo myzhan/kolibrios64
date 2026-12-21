@@ -322,6 +322,13 @@ search_document:
         inc     r9d
         jmp     .next
 .wrap:
+        ; Continued Replace walks forward like tp-button.asm search.
+        ; Never revisit bytes inserted by the preceding replacement.
+        cmp     byte [prompt], PROMPT_REPLACE_FIND
+        jb      .allow_wrap
+        cmp     byte [replace_repeat], 0
+        jne     .missing
+.allow_wrap:
         test    r10d, r10d
         jnz     .missing
         mov     r10d, 1

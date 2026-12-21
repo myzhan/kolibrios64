@@ -138,49 +138,77 @@ prompt_edit:
         mov     [prompt_anchor], r8d
         add     r8d, r9d
         mov     [path_length], r8d
+        mov     qword [replace_status], 0
+        cmp     byte [prompt], PROMPT_REPLACE_FIND
+        jne     .changed
+        mov     byte [replace_repeat], 0
+.changed:
         mov     qword [message], 0
         ret
 
 paint_prompt:
+        mov     r12d, 12
+        mov     r13d, 298
+        mov     r14d, PROMPT_COLS
+paint_active_field:
         mov     eax, [prompt_pos]
         mov     ecx, [prompt_left]
         cmp     ecx, eax
         cmova   ecx, eax
-        lea     edx, [rcx+PROMPT_COLS]
+        lea     edx, [rcx+r14]
         cmp     eax, edx
         jb      .visible
-        lea     ecx, [rax-PROMPT_COLS+1]
+        lea     ecx, [rax+1]
+        sub     ecx, r14d
 .visible:
         mov     [prompt_left], ecx
         call    prompt_range
         mov     eax, [prompt_left]
         cmp     ecx, eax
         cmovb   ecx, eax
-        lea     esi, [rax+PROMPT_COLS]
+        lea     esi, [rax+r14]
         cmp     edx, esi
         cmova   edx, esi
         sub     edx, ecx
         jbe     .text
         sub     ecx, eax
-        lea     edi, [rcx*8+12]
+        lea     edi, [rcx*8+r12]
         shl     edx, 3
-        mov     esi, 298
+        mov     esi, r13d
         mov     r8d, 16
         mov     ecx, COLOR_SELECTED
         call    fill_box
 .text:
-        mov     edi, 12
-        mov     esi, 298
+        mov     edi, r12d
+        mov     esi, r13d
         mov     edx, COLOR_TEXT
         mov     eax, [prompt_left]
         lea     rcx, [input_path]
         add     rcx, rax
-        call    draw_text
+        mov     r8d, [path_length]
+        sub     r8d, eax
+        call    draw_field_text
         mov     eax, [prompt_pos]
         sub     eax, [prompt_left]
-        lea     edi, [rax*8+12]
-        mov     esi, 312
+        lea     edi, [rax*8+r12]
+        lea     esi, [r13+14]
         mov     edx, 7
         mov     r8d, 1
         mov     ecx, COLOR_TITLE
         jmp     fill_box
+
+; RCX points at the visible text, R8D = remaining bytes. Clip the
+; temporary view before drawing so long input cannot cover dialog buttons.
+draw_field_text:
+        cmp     r8d, r14d
+        jbe     draw_text
+        lea     r8, [rcx+r14]
+        push    r8
+        movzx   eax, byte [r8]
+        push    rax
+        mov     byte [r8], 0
+        call    draw_text
+        pop     rax
+        pop     r8
+        mov     [r8], al
+        ret
