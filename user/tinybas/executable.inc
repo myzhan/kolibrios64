@@ -1,6 +1,7 @@
 ; Relocatable runtime prefix for -Oexe. All code/data references within
 ; the copy are RIP-relative. RBX points to the executable's zeroed RW area,
 ; RBP to its RX base and R12D counts the separate GOSUB return stack.
+; R15D holds the current source label, including after computed jumps.
 bas_image:
         db 'K64APP01'
         dd 24,bas_start-bas_image
@@ -101,36 +102,38 @@ bas_check:
         jne     bas_overflow
         ret
 
-; INPUT reads signed decimal tokens separated by whitespace or commas.
+; Keep the last delimiter in R14B only within a single INPUT list.
+; As in interpret_input_statement, 1-2 reads as 1 and -2.
 bas_input:
-        xor     r13d,r13d
         xor     r14d,r14d
+bas_input_next:
+        xor     r13d,r13d
+.scan:
+        call    bas_get
+        cmp     al,'0'
+        jb      .skip
+        cmp     al,'9'
+        jbe     .digit
 .skip:
-        call    bas_get
-        cmp     al,'-'
-        sete    r14b
-        cmp     al,'-'
-        je      .sign
-        jmp     .test
-.sign:
-        call    bas_get
-.test:
-        sub     al,'0'
-        cmp     al,9
-        ja      .skip
+        mov     r14b,al
+        jmp     .scan
 .digit:
+        sub     al,'0'
         movzx   eax,al
         imul    r13d,r13d,10
         add     r13d,eax
         cmp     r13d,32768
         ja      bas_overflow
         call    bas_get
-        sub     al,'0'
-        cmp     al,9
+        cmp     al,'0'
+        jb      .done
+        cmp     al,'9'
         jbe     .digit
+.done:
+        cmp     r14b,'-'
+        mov     r14b,al
         mov     eax,r13d
-        test    r14d,r14d
-        jnz     bas_neg
+        je      bas_neg
         jmp     bas_check
 bas_get:
         mov     ecx,[rbx+104]
@@ -237,26 +240,43 @@ bas_write:
 .done:
         ret
 
+; Match the interpreter's ErrorCode values from inc/errors.h.
 bas_zero:
         call    bas_string
-        db 'Runtime error: Divide by zero',10,0
-        jmp     bas_failure
+        db 'Runtime error: Divide by zero',0
+        mov     r13d,14
+        jmp     bas_error
 bas_overflow:
         call    bas_string
-        db 'Runtime error: Overflow',10,0
-        jmp     bas_failure
+        db 'Runtime error: Overflow',0
+        mov     r13d,15
+        jmp     bas_error
 bas_label:
         call    bas_string
-        db 'Runtime error: Invalid line number',10,0
-        jmp     bas_failure
+        db 'Runtime error: Invalid line number',0
+        mov     r13d,1
+        jmp     bas_error
 bas_depth:
         call    bas_string
-        db 'Runtime error: Too many GOSUBs',10,0
-        jmp     bas_failure
+        db 'Runtime error: Too many gosubs',0
+        mov     r13d,17
+        jmp     bas_error
 bas_underflow:
         call    bas_string
-        db 'Runtime error: RETURN without GOSUB',10,0
-        jmp     bas_failure
+        db 'Runtime error: RETURN without GOSUB',0
+        mov     r13d,13
+        jmp     bas_error
+bas_error:
+        test    r15d,r15d
+        jz      .done
+        call    bas_string
+        db ', line label ',0
+        mov     eax,r15d
+        call    bas_number
+.done:
+        call    bas_newline
+        mov     edi,r13d
+        jmp     bas_quit
 bas_begin:
         db 0xe9                         ; skip the emitted line index
         dd 0

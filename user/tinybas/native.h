@@ -2,7 +2,7 @@
 // image has its own runtime, expressions in EAX and variables at RBX.
 typedef unsigned char Byte;
 __attribute__((visibility("hidden"))) extern const Byte bas_image[], bas_body[], bas_index[], bas_limit[], bas_optional[],
-    bas_neg[], bas_plus[], bas_minus[], bas_mul[], bas_div[], bas_input[],
+    bas_neg[], bas_plus[], bas_minus[], bas_mul[], bas_div[], bas_input[], bas_input_next[],
     bas_number[], bas_string[], bas_newline[], bas_jump[], bas_call[],
     bas_return[], bas_exit[];
 extern void save_image(const char *, const Byte *, unsigned);
@@ -103,7 +103,7 @@ static void compile_statement(StatementNode *s) {
         break;
     case STATEMENT_INPUT:
         for (VariableListNode *v=s->statement.inputn->first; v; v=v->next) {
-            invoke_op(bas_input);
+            invoke_op(v == s->statement.inputn->first ? bas_input : bas_input_next);
             variable_op(0x89,v->variable);
         }
         break;
@@ -145,6 +145,7 @@ static void output_native(ProgramNode *program) {
     for (ProgramLineNode *p=program->first;p;p=p->next) {
         patch(table+4,cursor);
         table+=8;
+        emit(0x41); emit(0xbf); emit32(p->label); // mov r15d, line label
         compile_statement(p->statement);
     }
     branch(0xe9,bas_exit);

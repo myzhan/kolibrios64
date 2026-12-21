@@ -16,6 +16,17 @@ Desktop = runpy.run_path(str(HERE / 'demo-session.py'))['Desktop']
 Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
 
 
+SAMPLES = {'l': 'lander', 'h': 'hammurabi', 'u': 'hurkle', 'm': 'mugwump',
+           't': 'tictactoe', 'w': 'wumpus'}
+PROGRAMS = ('a', 'b', 'n', 'e', *SAMPLES)
+
+
+def answer(ui, value):
+    for ch in value:
+        ui.key({',': 'comma', '-': 'minus'}.get(ch, ch))
+    ui.key('ret')
+
+
 def run(ui, args, program='tinybas '):
     ui.click(32, 754)
     ui.click(100, 699)
@@ -54,8 +65,14 @@ def check(work, bin_dir):
                        b'40 GOTO 60\n50 PRINT "BAD"\n60 END\n100 PRINT "SIGNED ",(B-A)*9/2\n110 RETURN\n')
     manifest['/N.BAS'] = native
     samples = {k.lower(): v for k, v in files.items() if '/tinybasic/bas/' in k.lower()}
-    assert len(samples) == 6
-    manifest['/L.BAS'] = samples['/kolibrios/develop/tinybasic/bas/lander.bas']
+    assert len(samples) == len(SAMPLES)
+    for stem, name in SAMPLES.items():
+        manifest[f'/{stem.upper()}.BAS'] = samples[f'/kolibrios/develop/tinybasic/bas/{name}.bas']
+    errors = work / 'errors.bas'
+    errors.write_bytes(b'10 PRINT "PAIR?"\n20 INPUT X,Y\n30 PRINT "SECOND ",Y\n'
+                       b'40 IF X=1 THEN LET X=32767+1\n50 IF X=2 THEN GOSUB 50\n'
+                       b'60 IF X=3 THEN GOTO 999\n70 RETURN\n')
+    manifest['/E.BAS'] = errors
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     drive = f'if=none,id=desktop,format=raw,file={disk}'
     with HW['machine'](work, bin_dir, serial=f'file:{serial}', memory=256,
@@ -70,16 +87,18 @@ def check(work, bin_dir):
         line(ui, '100% RESULT 42')
         line(ui, '[Program exited] Status 0')
         ui.key('esc')
-        for option, suffix in (('-Olst', 'lst'), ('-Oc', 'c')):
+        for option, suffix in (('--output', 'lst'), ('-O c', 'c')):
             run(ui, option + ' /a.bas')
             line(ui, 'Saved /a.bas.' + suffix)
             line(ui, '[Program exited] Status 0')
             ui.key('esc')
         run(ui, '/b.bas')
-        line(ui, 'Runtime error: Divide by zero')
+        line(ui, 'Runtime error: Divide by zero, line label 10')
+        line(ui, '[Program exited] Status 14')
         ui.key('esc')
-        for stem in ('a', 'b', 'n', 'l'):
-            run(ui, '-Oexe /' + stem + '.bas')
+        for stem in PROGRAMS:
+            options = '-g 2 -n m -o e -O exe' if stem == 'e' else '-Oexe'
+            run(ui, options + ' /' + stem + '.bas')
             line(ui, 'Saved /' + stem)
             line(ui, '[Program exited] Status 0')
             ui.key('esc')
@@ -98,10 +117,14 @@ def check(work, bin_dir):
     assert result.stdout == b'NUMBER?\n100% RESULT 42\n', result.stdout
     # Boot a separate volume without compiler or source files.
     programs = {p: files[p] for p in ('/PROGRAMS/RUN.BIN','/PROGRAMS/TERM.BIN')}
-    for stem in ('A','B','N','L'):
+    for name in PROGRAMS:
+        stem = name.upper()
         exe = work / stem
         payload = fs.read('/' + stem)
         assert payload[:8] == b'K64APP01' and source not in payload
+        if stem == 'E':
+            # bas_limit and bas_optional must reflect -g 2 and -n m.
+            assert payload[28:36] == (2).to_bytes(4, 'little') + bytes(4)
         exe.write_bytes(payload)
         programs['/' + stem] = exe
     clean = work / 'exe'
@@ -135,8 +158,37 @@ def check_executables(clean, bin_dir, disk):
         line(ui, 'Time:1 Alt:950 Velocity:50 Fuel:145 Thrust:5')
         ui.key('esc')
         run(ui, '/b', '')
-        line(ui, 'Runtime error: Divide by zero')
-        line(ui, '[Program exited] Status 1')
+        line(ui, 'Runtime error: Divide by zero, line label 10')
+        line(ui, '[Program exited] Status 14')
+        ui.key('esc')
+        for value, message, label, status in (
+                ('1-2', 'Overflow', 40, 15),
+                ('2,-2', 'Too many gosubs', 50, 17),
+                ('3,--2', 'Invalid line number', 60, 1),
+                ('4,-2', 'RETURN without GOSUB', 70, 13)):
+            run(ui, '/e', '')
+            line(ui, 'PAIR?')
+            answer(ui, value)
+            line(ui, 'SECOND -2')
+            line(ui, f'Runtime error: {message}, line label {label}')
+            line(ui, f'[Program exited] Status {status}')
+            ui.key('esc')
+
+        # Seed and first turns from the original 1.0.4 interpreter.
+        for stem, prompt, value, expected in (
+                ('h', 'How many acres do you wish to buy (0-164)?', '2',
+                 'How many bushels to feed the people (0-2766)?'),
+                ('u', 'Where is the hurkle? Enter column then row.', '2,3', '...to the southwest.'),
+                ('m', 'Where is the mugwump? Enter column then row.', '2,3', '...4 cells away.'),
+                ('t', 'Move?', '2', 'Computer move 5'),
+                ('w', '1:Move or 2:Shoot?', '2', 'Shoot how far (1-5)?')):
+            run(ui, '/' + stem, '')
+            line(ui, 'Play first or second (1/2)?' if stem == 't' else 'Think of a number')
+            answer(ui, '1')
+            line(ui, prompt)
+            answer(ui, value)
+            line(ui, expected)
+            ui.key('esc')
 
 
 if __name__ == '__main__':

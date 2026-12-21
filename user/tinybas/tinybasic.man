@@ -106,8 +106,9 @@ The compiler refuses to replace an existing executable.
 To generate a C source file separately, use tinybas -Oc /test.bas.
 .PP
 The executable and interpreter both use signed 16-bit arithmetic.
-The GOSUB depth defaults to 64. Pass an option argument immediately after
-its short option, for example -g128.
+The GOSUB depth defaults to 64. Use either -g128 or -g 128 to change it.
+Runtime errors report the current line label when present. The executable
+returns the same error code as the interpreter.
 .SH EXAMPLES
 Run a bundled example with
 .br

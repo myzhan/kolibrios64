@@ -165,6 +165,33 @@ void save_image(const char *path,const unsigned char *payload,unsigned bytes) {
     tb_printf("Saved %s\n", name);
 }
 
+// The upstream parser expects joined short options. Accept the spaced
+// forms from the manual too, leaving the filename after a bare -O intact.
+static int normalize_options(int argc) {
+    int out=1;
+    for (int i=1;i<argc;i++) {
+        char *arg=arguments[i];
+        if (!strcmp(arg,"--output")) {
+            arguments[out++]="-Olst";
+            continue;
+        }
+        if (arg[0]=='-' && arg[1] && !arg[2] && i+1<argc) {
+            char *value=arguments[i+1];
+            if (strchr("gnNo",arg[1]) ||
+                (arg[1]=='O' && (!strcmp(value,"exe") || !strcmp(value,"lst") ||
+                                 !strcmp(value,"c")))) {
+                // Both tokens are in argument[]. Copy toward the start,
+                // using the space formerly occupied by their separator.
+                strcpy(arg+2,value);
+                ++i;
+            }
+        }
+        arguments[out++]=arg;
+    }
+    arguments[out]=NULL;
+    return out;
+}
+
 int tb_main(const char *raw) {
     if (OS(14,2,0,0,0)!=1) {
         const char prefix[]="--exec /PROGRAMS/TINYBAS.BIN ";
@@ -193,7 +220,7 @@ int tb_main(const char *raw) {
         if (quote && !*p) fail("Unterminated path.\n");
         if (*p) *p++=0;
     }
-    int status=main(argc,arguments);
+    int status=main(normalize_options(argc),arguments);
     flush_console();
     return status;
 }
