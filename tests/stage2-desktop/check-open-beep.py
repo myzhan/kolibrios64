@@ -7,6 +7,8 @@ import runpy
 import tempfile
 import time
 
+from fixture_manifest import fixture_manifest
+
 
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -17,13 +19,14 @@ ROOT = HW['REPO']
 
 def check(art, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     document = art / 'source.txt'
     document.write_text('Association routed this document.\n', encoding='ascii')
     ini = art / 'assoc.ini'
-    ini.write_bytes(b'[Assoc]\r\nn64=$Missing\r\n[Missing]\r\n'
+    ini.write_bytes(b'[Assoc]\r\nn64=$Missing\r\n/=$Folder\r\n[Missing]\r\n'
                     b'exec=/PROGRAMS/NOFILE.BIN\r\nnext=$Editor\r\n'
-                    b'[Editor]\r\nexec=/sys/tinypad\r\n')
+                    b'[Editor]\r\nexec=/sys/tinypad\r\n'
+                    b'[Folder]\r\nexec=/PROGRAMS/CPUID.BIN\r\n')
     manifest.update({'/DATA/HELLO WORLD.N64': document, '/SETTINGS/ASSOC.INI': ini})
     disk = art / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
@@ -37,7 +40,7 @@ def check(art, bin_dir):
         def run(command):
             ui.click(32, 754)
             ui.click(100, 699)
-            keys = {' ': 'spc', '/': 'slash', '.': 'dot', '"': 'shift-apostrophe',
+            keys = {'@': 'shift-2', ' ': 'spc', '/': 'slash', '.': 'dot', '"': 'shift-apostrophe',
                     '~': 'shift-grave_accent'}
             for char in command:
                 ui.key(keys.get(char, char))
@@ -53,7 +56,7 @@ def check(art, bin_dir):
         def opens_document(name):
             text(name, 'ssociation routed this document.', 22, 45, 'e9edf2', '263b4c', 14)
 
-        run('open "/data/hello world.n64"')
+        run('/sys/@open "/data/hello world.n64"')
         opens_document('configured-file-handler')
         ui.key('esc')
         run('open ~"/data/hello world.n64"')
@@ -65,7 +68,7 @@ def check(art, bin_dir):
         ui.key('esc')
         ui.key('esc')
         run('open /data/')
-        text('directory-in-files', '/data/', 12, 8, 'ade8f4', '182532')
+        text('configured-directory-handler', 'CPUID - Processor Information', 16, 7, '161616', 'f0f0f0')
         ui.key('esc')
         run('open /programs/cpuid.bin')
         text('native-executable', 'CPUID - Processor Information', 16, 7, '161616', 'f0f0f0')

@@ -1,6 +1,13 @@
 ; RDI/ECX = mutable INI bytes/length, R9D = capacity, RSI/RDX/R8 = NUL-
 ; terminated section, key, value. EAX = new length or -1 (no modification).
 ; Replaces only the matched bytes; missing keys/sections are inserted as CRLF.
+if defined INI_LONG_VALUES
+        INI_VALUE_BYTES = INI_LONG_VALUES
+else
+        INI_VALUE_BYTES = 128
+end if
+; Space for two 127-byte names, a caller-sized value and INI delimiters.
+INI_NAMES_OFFSET = 272 + INI_VALUE_BYTES
 ini_store:
         push    rbx
         push    rbp
@@ -8,13 +15,13 @@ ini_store:
         push    r13
         push    r14
         push    r15
-        sub     rsp,432
+        sub     rsp,INI_NAMES_OFFSET+32
         mov     r12,rdi
         mov     r13d,ecx
         mov     r14d,r9d
         mov     r15,r8
-        mov     [rsp+400],rsi
-        mov     [rsp+408],rdx
+        mov     [rsp+INI_NAMES_OFFSET],rsi
+        mov     [rsp+INI_NAMES_OFFSET+8],rdx
         cmp     ecx,r9d
         ja      .bad
         call    ini_value
@@ -22,8 +29,7 @@ ini_store:
         mov     rbx,rsi                 ; insertion position
         lea     rbp,[rsi+rcx]           ; old tail
         mov     rdi,rsp
-        mov     rsi,r15
-        call    .string
+        call    .value
         jc      .bad
         jmp     .splice
 .missing:
@@ -45,7 +51,7 @@ ini_store:
         jnz     .key
         mov     al,'['
         stosb
-        mov     rsi,[rsp+400]
+        mov     rsi,[rsp+INI_NAMES_OFFSET]
         call    .string
         jc      .bad
         mov     al,']'
@@ -53,13 +59,12 @@ ini_store:
         mov     ax,0x0a0d
         stosw
 .key:
-        mov     rsi,[rsp+408]
+        mov     rsi,[rsp+INI_NAMES_OFFSET+8]
         call    .string
         jc      .bad
         mov     al,'='
         stosb
-        mov     rsi,r15
-        call    .string
+        call    .value
         jc      .bad
         mov     ax,0x0a0d
         stosw
@@ -96,7 +101,7 @@ ini_store:
 .bad:
         mov     eax,-1
 .out:
-        add     rsp,432
+        add     rsp,INI_NAMES_OFFSET+32
         pop     r15
         pop     r14
         pop     r13
@@ -104,8 +109,11 @@ ini_store:
         pop     rbp
         pop     rbx
         ret
+.value:
+        mov     rsi,r15
+        mov     ecx,INI_VALUE_BYTES
+        jmp     .char
 .string:
-        ; The three components occupy at most 3 x 127 bytes, plus delimiters.
         mov     ecx,128
 .char:
         lodsb

@@ -582,6 +582,7 @@
     "/PROGRAMS/THASHVIEW.BIN": "build/user-thashview/thashview.bin",
     "/PROGRAMS/TINFO.BIN": "build/user-tinfo/tinfo.bin",
     "/PROGRAMS/AMDTEMP.BIN": "build/user-amdtemp/amdtemp.bin",
+    "/SYS/@OPEN": "build/user-open/open.bin",
     "/PROGRAMS/OPEN.BIN": "build/user-open/open.bin",
     "/PROGRAMS/BEEP.BIN": "build/user-beep/beep.bin",
     "/PROGRAMS/SEARCHAP.BIN": "build/user-searchap/searchap.bin",

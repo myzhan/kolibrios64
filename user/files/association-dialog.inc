@@ -37,6 +37,10 @@ association_key:
         je      .cancel
         cmp     edx, 0x1c
         je      association_launch
+        cmp     edx, 0x11c
+        je      association_launch
+        cmp     edx, 0x3d
+        je      association_browse
         cmp     edx, 0x39
         je      association_toggle
         cmp     edx, 0x3e
@@ -88,6 +92,8 @@ association_click:
         jb      association_toggle
         cmp     ecx, 425
         jb      association_path_prompt
+        cmp     ecx, 528
+        jb      association_browse
         jmp     association_launch
 .out:
         ret
@@ -103,6 +109,15 @@ association_toggle:
         mov     [assoc_message], rax
         ret
 
+association_browse:
+        call    open_file_dialog
+        test    rax,rax
+        jns     .out
+        lea     rax,[text_browse_failed]
+        mov     [assoc_message],rax
+.out:
+        ret
+
 association_path_prompt:
         mov     byte [prompt_mode], EDIT_ASSOC_PATH
         xor     edi,edi
@@ -115,11 +130,11 @@ association_add_path:
         lea     rsi, [prompt_line]
         call    association_offer
         test    eax, eax
-        js      .invalid
+        js      association_bad_path
         mov     [assoc_selected], eax
         mov     qword [assoc_message], 0
         ret
-.invalid:
+association_bad_path:
         lea     rax, [text_bad_program]
         mov     [assoc_message], rax
         ret
@@ -127,7 +142,7 @@ association_add_path:
 association_launch:
         push    r12
         mov     eax, [assoc_selected]
-        shl     eax, 7
+        imul    eax, eax, ASSOC_PATH_BYTES
         lea     r12, [assoc_entries]
         add     r12, rax
         mov     rsi, r12
@@ -171,7 +186,7 @@ association_save_default:
         test    eax, eax
         js      .out
         mov     r10d, eax
-        lea     rsi, [assoc_ini_path]
+        mov     rsi, [assoc_ini_path]
         lea     rdx, [assoc_ini]
         xor     edi, edi
         mov     eax, SYS_MUTATE
@@ -227,7 +242,8 @@ paint_association:
         cmovne  rcx, rax
         call    draw_text
         assoc_label 280, ASSOC_ACTION_Y, COLOR_TEXT, text_assoc_path
-        assoc_label 456, ASSOC_ACTION_Y, COLOR_TEXT, text_assoc_open
+        assoc_label 432, ASSOC_ACTION_Y, COLOR_TEXT, text_assoc_browse
+        assoc_label 552, ASSOC_ACTION_Y, COLOR_TEXT, text_assoc_open
         mov     rcx, [assoc_message]
         test    rcx, rcx
         jz      .hint
@@ -242,9 +258,11 @@ paint_association:
 assoc_exif              db '/PROGRAMS/EXIF.BIN',0
 text_open_with          db 'Open with',0
 text_program_path      db 'Native program path',0
-text_assoc_hint        db 'UP/DOWN Select  SPACE Remember  F4 Program path  ENTER Open  ESC Cancel',0
+text_assoc_hint        db 'UP/DOWN Select  SPACE Remember  F3 Browse  F4 Path  ENTER Open  ESC Cancel',0
 text_assoc_once        db '[ ] Always use this program',0
 text_assoc_always      db '[x] Always use this program',0
+text_browse_failed     db 'Could not open the file picker.',0
+text_assoc_browse      db 'Browse...',0
 text_assoc_path        db 'Program path...',0
 text_assoc_open        db 'Open',0
 text_no_extension      db 'A default requires a file extension.',0

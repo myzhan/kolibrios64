@@ -125,7 +125,7 @@ def check(art, bin_dir):
                 UI['runtime']['monitor'](art, 'mouse_button 0')
             time.sleep(.15)
 
-        editor['run_command'](ui, 'eolite /watch')
+        editor['run_command'](ui, 'open /watch')
         selected(0)
         ui.key('down')
         selected(1)

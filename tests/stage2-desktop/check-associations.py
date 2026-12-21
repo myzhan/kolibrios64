@@ -13,7 +13,8 @@ runtime = desktop['runtime']
 ROOT = desktop['ROOT']
 builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
 Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
-INI_PATH = '/SETTINGS/ASSOC.INI'
+INI_PATH = '/SYS/SETTINGS/ASSOC.INI'
+EDITOR = '/Long editor ' + 'я'*130 + '.BIN'
 
 
 def prepare(disk):
@@ -27,7 +28,8 @@ def prepare(disk):
                         b'[Other]\r\nkeep=1\r\n')
         text = path / 'sample.txt'
         text.write_bytes(b'Association test line\n')
-        manifest.update({INI_PATH: ini, '/ASSOC.TXT': text, '/MANUAL.BBB': text})
+        manifest = {EDITOR: manifest['/PROGRAMS/TINYPAD.BIN'], **manifest}
+        manifest.update({INI_PATH: ini, '/BROWSE.XYZ': text, '/ASSOC.TXT': text, '/MANUAL.BBB': text})
         disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
 
@@ -47,7 +49,7 @@ def check(art, disk):
 
     def select(name):
         # The media has no extra mounted volume, so Files lists FAT root entries in place.
-        index = next(i for i, item in enumerate(Fat32(disk.read_bytes()).root()) if item.name == name)
+        index = next(i for i, item in enumerate(Fat32(disk.read_bytes(), long_names=True).root()) if item.name == name)
         for _ in range(index // 11):
             ui.key('right')
         for _ in range(index % 11):
@@ -93,6 +95,26 @@ def check(art, disk):
     keys(*({'/': 'slash', '.': 'dot'}.get(ch, ch) for ch in command), 'ret', 'spc', 'ret')
     tinypad()
     expect_ini(b'bbb', b'/PROGRAMS/TINYPAD.BIN')
+    keys('esc', 'esc')
+    reopen_files('BROWSE.XYZ')
+    keys('f8', 'spc')
+    for cancel in (True, False):
+        if cancel:
+            ui.key('f3')
+        else:
+            ui.click(640, 488)
+        ui.wait('Open file', lambda f: any(runtime['caption_at'](f, 'Open file', x, y)
+                                         for x, y in ((200, 204), (328, 324), (328, 320))))
+        if cancel:
+            ui.key('esc')
+            see('remember survives cancel', 216, 480, '[x] Always use this program', 'e9edf2')
+        else:
+            select(EDITOR[1:])
+            ui.key('ret')
+    tinypad()
+    expect_ini(b'xyz', EDITOR.encode())
+    keys('esc', 'ret')
+    tinypad()
     print('PASS: ASSOC.INI aliases, missing-handler fallback, cycles, chooser, native program path and persisted defaults')
 
 

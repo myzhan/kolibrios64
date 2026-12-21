@@ -43,11 +43,21 @@ if defined FILE_DIALOG_FILTERED
         jnz     .copy_filter
 .spawn_picker:
 end if
+if defined FILE_DIALOG_OPENDIAL
+        lea     rsi,[opendial_program]
+        lea     rdx,[dialog_arg]
+        mov     edi,PROCESS_SPAWN_CHECKED
+        mov     eax,10
+        syscall
+        cmp     rax,-3
+        jne     .spawned
+end if
         lea     rsi,[picker_program]
         lea     rdx,[dialog_arg]
         xor     edi,edi                ; PROC_SPAWN
         mov     eax,10
         syscall
+.spawned:
         test    rax,rax
         js      .failed
         mov     [dialog_pid],rax
@@ -118,6 +128,9 @@ close_dialog_pipe:
         syscall
         ret
 
+if defined FILE_DIALOG_OPENDIAL
+opendial_program db '/SYS/File Managers/OPENDIAL',0
+end if
 folder_prefix db '@dirp:'
 picker_prefix db '@pipe:'
 save_prefix db '@save:'

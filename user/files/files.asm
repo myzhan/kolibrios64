@@ -25,7 +25,7 @@ include '../common/file-path.inc'
 include '../common/disk.inc'
 include '../common/tmpdisk.inc'
 include '../common/virtdisk.inc'
-include '../common/pipe.inc'
+FILE_DIALOG_OPENDIAL = 1
 SYS_SYSTEM = 13
 MUT_MKDIR = 1
 MUT_DELETE = 2
@@ -126,6 +126,7 @@ picker_suggest  rb PATH_BYTES
 focus_save_name db 1
 startup_chooser db 1
 association_storage
+include '../common/dialog-storage.inc'
 assoc_choosing  db 1
 assoc_remember  db 1
 assoc_selected  rd 1
@@ -303,12 +304,12 @@ start:
         mov     edx,PATH_BYTES
         mov     eax,SYS_PROCESS
         syscall
-        cmp     rax,dialog_path_len
+        cmp     rax,opendial_path_len
         jl      .files_arguments
         lea     rsi,[target]
-        lea     rsi,[rsi+rax-dialog_path_len]
-        lea     rdi,[dialog_path]
-        mov     ecx,dialog_path_len
+        lea     rsi,[rsi+rax-opendial_path_len]
+        lea     rdi,[opendial_path]
+        mov     ecx,opendial_path_len
 .dialog_match:
         lodsb
         or      al,0x20
@@ -399,6 +400,24 @@ start:
         call    refresh_physical_volumes
         test    eax, eax
         jnz     .paint
+        cmp     qword [dialog_pid],0
+        je      .input
+        call    poll_file_dialog
+        test    eax,eax
+        jz      .input
+        cmp     byte [assoc_choosing],0
+        je      .input                   ; media change invalidated the target
+        lea     rsi,[dialog_path]
+        call    association_offer
+        test    eax,eax
+        js      .bad_picker_path
+        mov     [assoc_selected],eax
+        call    association_launch
+        jmp     .paint
+.bad_picker_path:
+        call    association_bad_path
+        jmp     .paint
+.input:
         mov     edi,SYSTEM_READ_KEY_EVENT
         mov     eax,SYS_SYSTEM
         syscall
@@ -642,6 +661,8 @@ start:
         call    begin_association
         jmp     .paint
 .association_key:
+        cmp     qword [dialog_pid],0
+        jne     .key
         call    association_key
         jmp     .paint
 .file_info:
@@ -1010,6 +1031,8 @@ start:
         mov     dword [page_number], 0
         jmp     .reload
 .association_click:
+        cmp     qword [dialog_pid],0
+        jne     .key
         call    association_click
         jmp     .paint
 .new_file:
@@ -1240,6 +1263,10 @@ refresh_physical_volumes:
         push    r9
         dialog_call od_abort_job
         call    reset_marks
+        cmp     qword [dialog_reader],0
+        je      .media_reset
+        call    close_dialog_reader     ; discard replies for the previous medium
+.media_reset:
         pop     r9
         pop     r8
         pop     rdx
@@ -2319,14 +2346,17 @@ picker_option:
         ret
 
 include '../common/picker-filter.inc'
+INI_LONG_VALUES = ASSOC_PATH_BYTES
 include '../common/ini-edit.inc'
+include '../common/decimal.inc'
+include '../common/open-dialog.inc'
 include 'association-dialog.inc'
 include 'file-info-dialog.inc'
 folder_title db 'Choose folder'
 .end:
 text_folder_keys db 'ENTER Open folder    F4 Choose this folder    F6 Change volume    ESC Cancel',0
-dialog_path db '/sys/file managers/opendial'
-dialog_path_len = $-dialog_path
+opendial_path db '/sys/file managers/opendial'
+opendial_path_len = $-opendial_path
 text_standalone_keys db 'ENTER Open folder or preview file    F6 Change volume    ESC Close',0
 picker_title      db 'Open file'
 .end:

@@ -1,47 +1,13 @@
 ; RSI points to the document. Return EAX = number of ordered candidates.
 ; Unknown extensions and malformed handlers leave the stock preview route.
 association_resolve:
-        push    rbx
         push    r12
         mov     r12, rsi
         mov     dword [assoc_count], 0
         mov     byte [assoc_ext], 0
         call    association_extension
         jc      .fallback
-        call    association_load
-        test    rax, rax
-        js      .fallback
-        lea     rsi, [assoc_root]
-        lea     rdx, [assoc_ext]
-        call    association_value
-        jc      .fallback
-        mov     ebx, ASSOC_CHAIN_LIMIT
-.next:
-        cmp     byte [assoc_ref], '$'
-        jne     .direct
-        lea     rsi, [assoc_ref + 1]
-        lea     rdi, [assoc_section]
-        mov     ecx, ASSOC_PATH_BYTES - 1
-        call    copy_bounded_text
-        test    eax, eax
-        jz      .fallback
-        lea     rsi, [assoc_section]
-        lea     rdx, [assoc_exec]
-        call    association_value
-        jc      .link
-        lea     rsi, [assoc_ref]
-        call    association_offer
-.link:
-        dec     ebx
-        jz      .fallback
-        lea     rsi, [assoc_section]
-        lea     rdx, [assoc_next]
-        call    association_value
-        jnc     .next
-        jmp     .fallback
-.direct:
-        lea     rsi, [assoc_ref]
-        call    association_offer
+        call    association_configured
 .fallback:
         ; Install the built-in handler last. Unavailable or broken
         ; configuration cannot disable the normal file preview.
@@ -54,6 +20,46 @@ association_resolve:
 .out:
         mov     eax, [assoc_count]
         pop     r12
+        ret
+
+; Resolve assoc_ext (including the original "/" directory key).
+association_configured:
+        push    rbx
+        call    association_load
+        test    rax, rax
+        js      .done
+        lea     rsi, [assoc_root]
+        lea     rdx, [assoc_ext]
+        call    association_value
+        jc      .done
+        mov     ebx, ASSOC_CHAIN_LIMIT
+.next:
+        cmp     byte [assoc_ref], '$'
+        jne     .direct
+        lea     rsi, [assoc_ref + 1]
+        lea     rdi, [assoc_section]
+        mov     ecx, ASSOC_PATH_BYTES - 1
+        call    copy_bounded_text
+        test    eax, eax
+        jz      .done
+        lea     rsi, [assoc_section]
+        lea     rdx, [assoc_exec]
+        call    association_value
+        jc      .link
+        lea     rsi, [assoc_ref]
+        call    association_offer
+.link:
+        dec     ebx
+        jz      .done
+        lea     rsi, [assoc_section]
+        lea     rdx, [assoc_next]
+        call    association_value
+        jnc     .next
+        jmp     .done
+.direct:
+        lea     rsi, [assoc_ref]
+        call    association_offer
+.done:
         pop     rbx
         ret
 
@@ -115,11 +121,18 @@ association_extension:
         ret
 
 association_load:
-        lea     rdi, [assoc_ini_path]
+        lea     rdi, [assoc_system_ini]
+        call    .read
+        cmp     rax, -3
+        jne     .done
+        lea     rdi, [assoc_default_ini]
+.read:
+        mov     [assoc_ini_path], rdi
         lea     rsi, [assoc_ini]
         mov     edx, ASSOC_INI_CAP
         call    load_bounded
         mov     [assoc_ini_size], eax
+.done:
         ret
 
 ; Section RSI, key RDX. Copy a nonempty bounded value to assoc_ref.
@@ -238,16 +251,18 @@ association_equal:
 ; RSI = document path. Try configured applications in order.
 ; Return a PID, or -3 if no application could be launched.
 association_open:
+        push    rsi
+        call    association_resolve
+        pop     rsi
+association_try_handlers:
         push    rbx
         push    r12
         mov     r12, rsi
-        call    association_resolve
         xor     ebx, ebx
 .try:
         cmp     ebx, [assoc_count]
         jae     .missing
-        mov     esi, ebx
-        shl     esi, 7
+        imul    esi, ebx, ASSOC_PATH_BYTES
         lea     rax, [assoc_entries]
         add     rsi, rax
         mov     rdx, r12
@@ -270,7 +285,8 @@ association_spawn:
         syscall
         ret
 
-assoc_ini_path db '/SETTINGS/ASSOC.INI',0
+assoc_system_ini db '/SYS/SETTINGS/ASSOC.INI',0
+assoc_default_ini db '/SETTINGS/ASSOC.INI',0
 assoc_root db 'Assoc',0
 assoc_exec db 'exec',0
 assoc_next db 'next',0

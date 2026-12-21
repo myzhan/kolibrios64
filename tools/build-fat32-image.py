@@ -223,7 +223,7 @@ def prepare_directory(node):
 def build_image(size_mib=DEFAULT_SIZE_MIB, manifest=None, *,
                 include_roms=True, diagnostic_big=False, hidden_sectors=HIDDEN_SECTORS,
                 writable_paths=("/SETTINGS/SYSTEM.INI", "/SETTINGS/NETWORK.INI",
-                                "/SETTINGS/ASSOC.INI", "/SETTINGS/LANG.INI", "/SETTINGS/APP.INI",
+                                "/SYS/SETTINGS/ASSOC.INI", "/SETTINGS/ASSOC.INI", "/SETTINGS/LANG.INI", "/SETTINGS/APP.INI",
                                 "/SETTINGS/KFAR.INI", "/SETTINGS/KEYMAP.KEY", "/SETTINGS/TASKBAR.INI", "/SYS/NOTES.TXT",
                                 "/EXAMPLE.CMD")):
     writable = {path.upper() for path in writable_paths}

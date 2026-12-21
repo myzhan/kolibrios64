@@ -11,7 +11,12 @@ static void change_option(int delta) {
         new_height=new_font+4>min?new_font+4:min;
     }
     if (choice==7) begin_edit(panes->path,0);
-    if (choice==8) spawn_tool("/PROGRAMS/CEDIT.BIN","/SETTINGS/ASSOC.INI");
+    if (choice==8) {
+        unsigned long info[8];
+        const char *path="/SYS/SETTINGS/ASSOC.INI";
+        if (ft_stat(path,info)==-3) path="/SETTINGS/ASSOC.INI";
+        spawn_tool("/PROGRAMS/CEDIT.BIN",path);
+    }
 }
 static void save_options(void) {
     if (compare_text(default_path,prompt) && stat_path(prompt)!=1) {

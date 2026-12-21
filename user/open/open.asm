@@ -59,6 +59,12 @@ start:
         lea     rdx,[chooser]
         jmp     .files
 .browse:
+        mov     word [assoc_ext],'/'
+        call    association_configured
+        lea     rsi,[path]
+        call    association_try_handlers
+        test    rax,rax
+        jns     done
         lea     rdx,[path]
 .files:
         lea     rsi,[files_path]
