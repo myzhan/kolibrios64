@@ -202,7 +202,11 @@ def check(art, bin_dir):
     disk = art/'disk.img'
     # Read-only fixtures would hide attempts to overwrite failed conversions.
     writable = ['/'+name for name in fixtures]+['/defs.obj']
-    image = builder['build_image'](manifest=files,writable_paths=writable)[0]
+    # many.obj is linked twice into big.obj, then copied by a second link
+    # into again.obj. Reserve both outputs in addition to the input.
+    extra = 5 * len(fixtures['many.obj'])
+    size = builder['DEFAULT_SIZE_MIB'] + (extra + 1048575) // 1048576
+    image = builder['build_image'](size, manifest=files, writable_paths=writable)[0]
     initial = FAT(image,long_names=True)
     for path in writable:
         assert not (initial.resolve(path).attr & 1), path
