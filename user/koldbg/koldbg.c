@@ -7,7 +7,7 @@
 #include "original.h"
 
 enum { WAIT=5, SPAWN_SUSPENDED=61, CHILD_CONTROL=62, CHILD_CONTEXT=71, CHILD_READ=72,
-       CHILD_STEP=79, CHILD_STATUS=80, CHILD_RUN_TO=82,
+       CHILD_STEP=79, CHILD_STATUS=80, CHILD_RUN_TO=82, CHILD_RUN_UNTIL=85, CHECK_TARGET=86,
        DETACH=3, SUSPEND=4, RESUME=5, TERMINATE=8, BUSY=-12,
        NONE=0, STOPPED=1, RUNNING, CLOSING, STEPPING,
        CYAN=0x00ffff, YELLOW=0xffff00, GREEN=0x00ff00, SILVER=0xc0c0c0 };
@@ -32,6 +32,75 @@ static char executable[4096], args[4096], sidecar[4101];
 
 static Byte memory[128];
 static Word live_bytes;
+
+// Stable hexadecimal indices match KolDbg BreakPointsN and GetHexNumber.
+enum { BREAKS=256 };
+static struct { Word address; int enabled; } points[BREAKS];
+static struct { unsigned count, limit; Word target[BREAKS+1]; } until;
+static int breakpoint(Word ip) {
+    for (int i=0;i<BREAKS;i++)
+        if (points[i].enabled && points[i].address==ip) return i;
+    return -1;
+}
+static void point_info(int i) {
+    begin("BP "); hex(i,2); append(points[i].enabled?" enabled  ":" disabled ");
+    hex(points[i].address,16); log_line(line);
+}
+static void break_command(const char *op,char *arg) {
+    if (state!=STOPPED) { log_line(child?aRunningErr:NeedDebuggee); return; }
+    if (equal(op,aBp)) {
+        Word addr;
+        if (!expression(arg,&addr)) return;
+        if (native_call(10,CHECK_TARGET,child,0,addr)<0) {
+            log_line("Not an executable address."); return;
+        }
+        int slot=-1;
+        for (int i=0;i<BREAKS;i++) {
+            if (points[i].address==addr) { log_line(aDuplicateBreakpoint); return; }
+            if (!points[i].address && slot<0) slot=i;
+        }
+        if (slot<0) { log_line(aBreakpointLimitExceeded); return; }
+        points[slot].address=addr;
+        points[slot].enabled=1;
+        point_info(slot);
+        return;
+    }
+    int list=equal(op,aBl), clear=equal(op,aBc);
+    if (!*arg && list) {
+        int found=0;
+        for (int i=0;i<BREAKS;i++) if (points[i].address) { point_info(i); found++; }
+        if (!found) log_line("No breakpoints.");
+        return;
+    }
+    // Validate the whole list before changing any breakpoint.
+    Byte selected[BREAKS];
+    for (int i=0;i<BREAKS;i++) selected[i]=0;
+    if (!*arg) { log_line(aInvalidBreak); return; }
+    while (*arg) {
+        unsigned id=0;
+        while (*arg && *arg!=' ' && *arg!='\t') {
+            unsigned c=*arg++;
+            if (c>='a' && c<='f') c-='a'-'A';
+            if (c>='0' && c<='9') c-='0';
+            else if (c>='A' && c<='F') c-='A'-10;
+            else { log_line(aInvalidBreak); return; }
+            id=id*16+c;
+            if (id>=BREAKS) { log_line(aInvalidBreak); return; }
+        }
+        arg=spaces(arg);
+        if (!points[id].address || (list && *arg)) { log_line(aInvalidBreak); return; }
+        selected[id]=1;
+    }
+    for (int i=0;i<BREAKS;i++) if (selected[i]) {
+        if (clear) {
+            points[i].address=0; points[i].enabled=0;
+            begin("Cleared BP "); hex(i,2); log_line(line);
+        } else {
+            if (!list) points[i].enabled=equal(op,aBe);
+            point_info(i);
+        }
+    }
+}
 
 // Keep last good view on invalid addresses and never show stale bytes
 // past a short read. The register $ in the shared expression parser is
@@ -133,6 +202,7 @@ static void launch(void) {
     if (!*executable) { log_line("load <path> [arguments]"); return; }
     long pid=native_call(10,SPAWN_SUSPENDED,(long)executable,(long)args,0);
     if (pid<=0) { log_line("Cannot load program. Check path and native executable header."); return; }
+    for (int i=0;i<BREAKS;i++) { points[i].address=0; points[i].enabled=0; }
     child=pid;
     state=STOPPED;
     changed=0;
@@ -206,6 +276,15 @@ static unsigned proceed_length(const Byte *p,unsigned n) {
 
 static Word proceed_left;
 static void trace(int op,Word value) {
+    until.count=0;
+    for (int i=0;i<BREAKS;i++)
+        if (points[i].enabled) until.target[until.count++]=points[i].address;
+    if (until.count) {
+        until.limit=op==CHILD_STEP ? value : 0;
+        if (op==CHILD_RUN_TO) until.target[until.count++]=value;
+        value=(Word)&until;
+        op=CHILD_RUN_UNTIL;
+    }
     if (native_call(10,op,child,0,value)<0) {
         proceed_left=0;
         log_line("Cannot trace main thread at this address.");
@@ -238,7 +317,12 @@ static void step(const char *arg,int op) {
 static void control(int op,int reload) {
     if (!child) { log_line(NeedDebuggee); return; }
     if (state==CLOSING) { log_line("Waiting for termination."); return; }
-    if (op==RESUME && state==RUNNING) { log_line(aRunningErr); return; }
+    if (op==RESUME) {
+        if (state!=STOPPED) { log_line(aRunningErr); return; }
+        for (int i=0;i<BREAKS;i++) if (points[i].enabled) {
+            trace(CHILD_RUN_UNTIL,0); return;
+        }
+    }
     if (native_call(10,CHILD_CONTROL,child,op,0)<0) {
         log_line("Child control unavailable."); return;
     }
@@ -267,7 +351,11 @@ static int poll_exit(void) {
     if (state==STEPPING && native_call(10,CHILD_STATUS,child,0,0)==STOPPED) {
         state=STOPPED;
         snapshot();
-        if (valid && proceed_left) proceed();
+        int hit=valid ? breakpoint(regs[0]) : -1;
+        if (hit>=0) {
+            proceed_left=0;
+            begin("Hit BP "); hex(hit,2); append(" at "); hex(regs[0],16); log_line(line);
+        } else if (valid && proceed_left) proceed();
         else {
             proceed_left=0;
             log_line("Step complete.");
@@ -340,7 +428,10 @@ static int command(char *cmd) {
         log_line("d [address] / u [address]   paused memory / code    PgUp/PgDn   page");
         log_line("p [count] / F8   step over    g <address>   run to    j <address>   view");
         log_line("s [hex count] / F7   step main thread    r <register>=<expression>");
-    } else if (equal(op,aLoad)) load_program(arg);
+        log_line("bp <address>   bl [id]   bd / be / bc <hex ids>   disable / enable / clear");
+    } else if (equal(op,aBp) || equal(op,aBl) || equal(op,aBd) || equal(op,aBe) || equal(op,aBc))
+        break_command(op,arg);
+    else if (equal(op,aLoad)) load_program(arg);
     else if (equal(op,aDoLoad)) load_program("/PROGRAMS/SCANCODE.BIN");
     else if (equal(op,aReload)) {
         if (child) control(TERMINATE,1); else launch();
@@ -398,6 +489,8 @@ static void render(void) {
         int y=157+16*row;
         begin(""); hex(base+following,16);
         draw_text(8,y,valid && regs[0]==base+following?YELLOW:CYAN,line);
+        if (live_bytes && code && breakpoint(base+following)>=0)
+            draw_text(136,y,YELLOW,"*");
         begin("");
         int count=left>16 ? 16 : (int)left;
         if (code) {
@@ -434,8 +527,16 @@ void koldbg_main(const char *name) {
         dirty=poll_exit() || (event&2048);
         if (event&1) {
             unsigned input_event=key_event();
-            if (((input_event>>8)&255)==0x41) step("",CHILD_STEP);
-            else if (((input_event>>8)&255)==0x42) step("",0);
+            // Original GetCommandLine.Enter repeats the last complete
+            // command, before the parser split its argument string.
+            unsigned scan=(input_event>>8)&255;
+            if (scan==0x1c && !len && hist) {
+                copy(input,history[(hist-1)%HISTORY],COLS);
+                while (input[len]) ++len;
+                caret=len;
+            }
+            if (scan==0x41) step("",CHILD_STEP);
+            else if (scan==0x42) step("",0);
             else if (!live_page(input_event) && key(input_event)) return;
             dirty=1;
         }

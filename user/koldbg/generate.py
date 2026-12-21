@@ -21,7 +21,8 @@ with tempfile.TemporaryDirectory() as tmp:
         for name, value in re.findall(r"^(a\w+)\s+db\s+\d+,'([^']+)',0", commands, re.M):
             print(f'#define {name} {json.dumps(value)}', file=stream)
         for name in ('aAlreadyLoaded', 'NeedDebuggee', 'TerminatedMsg', 'aSuspended',
-                     'LoadSuccMsg', 'aRunningErr'):
+                     'LoadSuccMsg', 'aRunningErr', 'aDuplicateBreakpoint',
+                     'aBreakpointLimitExceeded', 'aInvalidBreak'):
             value = re.search(r"^" + name + r"\s+db\s+'([^']+)'", captions, re.M)[1]
             print(f'#define {name} {json.dumps(value)}', file=stream)
     assembly = compile_c(source, os.getenv('CLANG', 'clang'),
