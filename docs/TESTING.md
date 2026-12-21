@@ -809,7 +809,7 @@ i440FX 用例验证缺少 ECAM 时的错误结果。双核 Q35 用例用两条 P
 
 用同一构建运行 `python3 tests/stage2-desktop/check-serial.py --bin-dir build/fasm2 --terminal`。用例验证桌面 Terminal 的 F5 刷新和端口描述、无效波特率提示、CP866 字形和 ANSI 颜色、方向键及 Ctrl 组合键的逐字节发送、本地回显、串口重开和返回 Shell。COM2 和 COM5 的桌面用例通过 F3、F4 和鼠标点击分别切换 DTR、RTS，检查两路输出互不影响，控制键没有混入发给对端的字节。COM2 用 F7 开关 BREAK，确认期间按下的普通键不会发出。COM5 另测载波状态和 RTS/CTS 模式下的自动控制。
 
-加 `--usb` 使用 QEMU 的 FT232 COM5。原生探针额外检查 DTR 切换、调制解调器和线路状态、切换流控、重开后的第一个报文、拥有打开句柄时拔出设备、旧设备槽释放，以及替换设备重新打开。组合 `--usb --terminal` 可从桌面输入 230400、选择 XON/XOFF 并验证 COM5 收发。QEMU 跟踪核对实际送出的流控模式和控制字符。CI 覆盖 COM2 和 COM5 的原生探针与 Terminal。
+加 `--usb` 使用 QEMU 的 FT232 COM5。原生探针额外检查 DTR 切换、调制解调器和线路状态、切换流控、重开后的第一个报文、拥有打开句柄时拔出设备、旧设备槽释放，以及替换设备重新打开。原生探针通过 QEMU 监控器热插拔设备，Terminal 用例在启动前接入 FT232 并等待来宾枚举。组合 `--usb --terminal` 可从桌面输入 230400、选择 XON/XOFF 并验证 COM5 收发。QEMU 跟踪核对实际送出的流控模式和控制字符。CI 覆盖 COM2 和 COM5 的原生探针与 Terminal。
 
 运行 `python3 tests/stage2-desktop/check-serial.py --bin-dir build/fasm2 --usb --terminal --secondary` 同时接入两个 FTDI。COM5 连接空后端，Terminal 通过 COM7 与宿主交换数据。检查键盘和鼠标修改延迟、255 毫秒上限、切换端口时保留各自的选择、F5／F6 清队列后的收发、流控、调制解调器信号、关闭及重开。
 

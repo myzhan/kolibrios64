@@ -297,6 +297,11 @@ def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None,
             args.extend(('-device', 'qemu-xhci,id=xhci',
                          '-trace', 'enable=usb_serial_set_flow_control',
                          '-trace', 'enable=usb_serial_set_xonxoff'))
+            # Exercise cold enumeration for Terminal. The dedicated USB
+            # probe below still hot-adds, removes and replaces the FT232.
+            if terminal:
+                args.extend(('-device', 'usb-serial,id=ftdi,chardev=serialpeer,'
+                             'always-plugged=on,bus=xhci.0'))
         else:
             args.extend(('-serial', 'chardev:serialpeer'))
         vm = subprocess.Popen(args, cwd=art, stdout=log, stderr=subprocess.STDOUT)
@@ -328,6 +333,9 @@ def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None,
                              'always-plugged=on,bus=xhci.0')
                     if 'Error' in reply:
                         raise ValueError(f'could not attach the USB serial port: {reply}')
+                    wait_ftdi(previous)
+
+                def wait_ftdi(previous):
                     deadline = time.monotonic() + 10
                     while serial.read_text().count('vid=0403 pid=6001') <= previous:
                         if time.monotonic() >= deadline:
@@ -358,7 +366,10 @@ def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None,
                     raise ValueError(f'Ring 3 serial probe did not report {expected!r}')
 
                 if usb:
-                    attach_ftdi('ftdi', previous=int(secondary))
+                    if terminal:
+                        wait_ftdi(int(secondary))
+                    else:
+                        attach_ftdi('ftdi')
                 if rtdata:
                     return check_rtdata(ui, peer)
                 if terminal:
@@ -410,7 +421,12 @@ def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None,
         finally:
             if vm.poll() is None:
                 vm.terminate()
-                vm.wait(timeout=10)
+                try:
+                    vm.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    # Preserve the original failure if QEMU stops responding.
+                    vm.kill()
+                    vm.wait()
 
 
 def require_xon_xoff(art, opens=1):
@@ -429,7 +445,7 @@ if __name__ == '__main__':
     parser.add_argument('--disk', type=Path, help='copy this FAT32 test image into the isolated VM')
     parser.add_argument('--rtdata', action='store_true', help='exercise the RTDATA COM2 example')
     parser.add_argument('--terminal', action='store_true', help='exercise the desktop Terminal')
-    parser.add_argument('--usb', action='store_true', help='hot-plug an emulated FT232 USB serial device on COM5')
+    parser.add_argument('--usb', action='store_true', help='use FT232 on COM5 (cold boot for Terminal, hot-plug for the probe)')
     parser.add_argument('--secondary', action='store_true', help='run USB Terminal on COM7 with COM5 occupied')
     fixtures = parser.add_mutually_exclusive_group()
     fixtures.add_argument('--uart-fixture', action='store_true', help='exercise the UART against an emulated 16550')
