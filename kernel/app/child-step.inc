@@ -20,6 +20,8 @@ app_child_step:
         jne     app_h_process.invalid
         mov     qword [rax+task_step_target],0
 .start:
+        mov     dword [rax+task_step_count],0
+.start_set:
         mov     [rax+task_step_thread],rdx
         mov     [rax+task_step_left],ecx
         mov     byte [rax+task_step_armed],0
@@ -62,10 +64,24 @@ app_step_return:
         ret
 
 app_step_complete:
-        cmp     qword [rax+task_step_target],0
-        jne     app_step_return.arm
+        ; Test the set only on completed instructions, never on a timer
+        ; interrupt before the first instruction at a breakpoint executes.
+        cmp     dword [rax+task_step_left],0
+        je      .targets
         dec     dword [rax+task_step_left]
-        jnz     app_step_return.arm
+        jz      .stop
+.targets:
+        mov     edx,[rax+task_step_count]
+        test    edx,edx
+        jz      app_step_return.arm
+        mov     r8,[rcx+CPU_FRAME_RIP]
+.next:
+        dec     edx
+        cmp     r8,[rax+task_step_points+rdx*8]
+        je      .stop
+        test    edx,edx
+        jnz     .next
+        jmp     app_step_return.arm
 .stop:
         and     qword [rcx+CPU_FRAME_RFLAGS],not CPU_RFLAGS_TF
         mov     byte [rax+task_step_armed],0

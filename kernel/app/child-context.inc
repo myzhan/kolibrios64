@@ -16,6 +16,10 @@ app_child_context:
         jne     app_h_process.busy
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_RUN_TO
         je      .run_to
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_CHECK_TARGET
+        je      .run_to
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_RUN_UNTIL
+        je      .until
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_SET_REGISTER
         je      .write
         mov     rdi,[r12+CPU_FRAME_R10]
@@ -78,6 +82,26 @@ app_child_context:
         cmp     eax,0x202
         jne     app_h_process.invalid
         jmp     .commit
+.until:
+        ; Copy into the stopped child's private kernel metadata. No
+        ; address from the parent's memory is dereferenced during trace.
+        mov     rsi,[r12+CPU_FRAME_R10]
+        mov     rcx,rsi
+        mov     edx,CHILD_TARGET_BYTES
+        xor     r8d,r8d
+        call    fsys_check_range
+        test    eax,eax
+        jnz     app_h_process.signed
+        mov     r14d,[rsi]
+        lea     eax,[r14-1]
+        cmp     eax,CHILD_TARGET_LIMIT
+        jae     app_h_process.invalid
+        xor     ebx,ebx
+        xor     edi,edi
+.next_target:
+        mov     rdx,[rsi+rdi*8+8]
+        mov     [r13+task_step_points+rdi*8],rdx
+        jmp     .address
 .run_to:
         xor     ebx,ebx
         mov     rdx,[r12+CPU_FRAME_R10]
@@ -105,6 +129,20 @@ app_child_context:
         jnz     .stack
         cmp     qword [app_resolve_rec+32],0
         jne     app_h_process.invalid
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_RUN_UNTIL
+        jne     .single
+        inc     edi
+        cmp     edi,r14d
+        jb      .next_target
+        mov     [r13+task_step_count],r14d
+        mov     qword [r13+task_step_target],0
+        mov     ecx,[rsi+4]
+        mov     rax,r13
+        mov     rdx,r15
+        jmp     app_child_step.start_set
+.single:
+        cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_CHECK_TARGET
+        je      app_h_process.ok
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_CHILD_RUN_TO
         jne     .commit
         mov     rcx,[r12+CPU_FRAME_R10]

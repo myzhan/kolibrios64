@@ -227,7 +227,10 @@ virtual at 0
         task_step_left dd ?
         align 8
         task_step_thread dq ?
-        task_step_target dq ?
+        task_step_target dq ?          ; immediate RUN_TO, zero otherwise
+        task_step_count  dd ?
+        align 8
+        task_step_points rq CHILD_TARGET_LIMIT
         align 8
         task_message     rb APP_MESSAGE_MAX
         task_message_size dq ?

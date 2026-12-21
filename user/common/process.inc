@@ -220,6 +220,16 @@ PROCESS_CHILD_SET_REGISTER = 81
 ; Stop before that instruction, including an immediate hit at current RIP.
 PROCESS_CHILD_RUN_TO = 82
 
+; RSI attached child PID, RDX thread index, R10 pointer to a fixed record:
+; u32 address count (1..257), u32 instruction limit (zero = unlimited),
+; 257 u64 executable addresses. Stop after at least one instruction when
+; either condition matches. Reuse a breakpoint at the current RIP safely.
+PROCESS_CHILD_RUN_UNTIL = 85
+CHILD_TARGET_LIMIT = 257         ; 256 persistent plus one temporary
+CHILD_TARGET_BYTES = 8 + 8 * CHILD_TARGET_LIMIT
+; Check one candidate execution address in R10 without resuming the child.
+PROCESS_CHILD_CHECK_TARGET = 86
+
 ; Read resident user bytes of the caller's stopped, supervised child.
 ; RSI = PID, RDX = child VA, R10 = writable CHILD_READ_BYTES buffer.
 ; RAX = bytes copied up to the first unmapped page, or a negative status.

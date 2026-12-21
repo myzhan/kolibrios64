@@ -17,6 +17,7 @@ stage   rb 1
 result  rq 1
 context_buffer rq CHILD_CONTEXT_BYTES/8
 child_bytes rb CHILD_READ_BYTES
+targets rb CHILD_TARGET_BYTES
 end virtual
 
 macro launch mode,arg
@@ -175,11 +176,50 @@ after_cmp:
         jne     fail
         mov     byte [stage],'K'
         step_child 0x1007ef000,-1,0,PROCESS_CHILD_RUN_TO
+        step_child start,0,0,PROCESS_CHILD_CHECK_TARGET
+        step_child 0x1007ef000,-1,0,PROCESS_CHILD_CHECK_TARGET
+        step_child 0x1007ffff8,-11,0,PROCESS_CHILD_RUN_UNTIL
+        mov     dword [targets],0
+        step_child targets,-1,0,PROCESS_CHILD_RUN_UNTIL
+        mov     dword [targets],CHILD_TARGET_LIMIT+1
+        step_child targets,-1,0,PROCESS_CHILD_RUN_UNTIL
+        mov     dword [targets],CHILD_TARGET_LIMIT
+        lea     rdi,[targets+8]
+        mov     ecx,CHILD_TARGET_LIMIT-1
+        lea     rax,[start]
+        rep     stosq
+        mov     rax,0x1007ef000
+        mov     [rdi],rax
+        step_child targets,-1,0,PROCESS_CHILD_RUN_UNTIL
+        lea     rax,[after_cmp]
+        mov     qword [targets+CHILD_TARGET_BYTES-8],rax
+        mov     dword [targets+4],0
+        step_child targets,0,0,PROCESS_CHILD_RUN_UNTIL
+        ; Parent buffer changes cannot affect a trace already in progress.
+        mov     qword [targets+CHILD_TARGET_BYTES-8],0
+        call    .await_step
+        read_context 0
+        lea     rax,[after_cmp]
+        cmp     [context_buffer],rax
+        jne     fail
+        write_reg 0,start,0
+        mov     dword [targets],1
+        mov     dword [targets+4],1
+        step_child targets,0,0,PROCESS_CHILD_RUN_UNTIL
+        call    .await_step
+        read_context 0
+        lea     rax,[after_cmp]
+        cmp     [context_buffer],rax
+        jne     fail
+        write_reg 0,start,0
         step_child 0,-1
         step_child 0x100000000,-1
         step_child 1,-1,-1
         step_child 1,-3,1
         step_child 1,0
+        call    .await_step
+        jmp     .stepped
+.await_step:
         mov     ebx,100
 .stepping:
         call    sleep
@@ -188,12 +228,14 @@ after_cmp:
         mov     eax,10
         syscall
         cmp     rax,CHILD_STOPPED
-        je      .stepped
+        je      .finished
         cmp     rax,CHILD_STEPPING
         jne     fail
         dec     ebx
         jnz     .stepping
         jmp     fail
+.finished:
+        ret
 .stepped:
         read_context 0
         mov     rax,0xfedcba9876543210
@@ -208,6 +250,7 @@ after_cmp:
         mov     byte [stage],'D'
         control CHILD_RESUME,0
         write_reg 3,1,-12
+        step_child targets,-12,0,PROCESS_CHILD_RUN_UNTIL
         step_child start,-12,0,PROCESS_CHILD_RUN_TO
         step_child 1,-12
         read_context -12
@@ -332,6 +375,7 @@ outsider:
         call    receive
         mov     r14,[pid]
         control CHILD_RESUME,-3
+        step_child targets,-3,0,PROCESS_CHILD_RUN_UNTIL
         step_child start,-3,0,PROCESS_CHILD_RUN_TO
         step_child 1,-3
         write_reg 3,1,-3
