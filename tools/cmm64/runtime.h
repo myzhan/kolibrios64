@@ -161,10 +161,19 @@ static int GetProcessInfo(addr out,int slot) {
     return 0;
 }
 extern qword cmm_read_input(dword syscall_id);
-static struct { int x,y; dword buttons; } mouse;
+static struct {
+    int x,y;
+    dword buttons;
+#ifdef CMM_VERTICAL_SCROLL
+    int vert;
+#endif
+} mouse;
 static int cmm_pending_mouse;
 static void cmm_mouse_get(void) {
     if (cmm_pending_mouse) { cmm_pending_mouse=0; return; }
+#ifdef CMM_VERTICAL_SCROLL
+    mouse.vert=0;
+#endif
     qword event=cmm_read_input(3);
     mouse.x=(short)event;
     mouse.y=(short)(event>>16);
@@ -192,6 +201,9 @@ static int WaitEventTimeout(long timeout) {
     if (cmm_mask&EVM_KEY) mask|=1;
     if ((cmm_mask&EVM_MOUSE) || ((cmm_mask&EVM_BUTTON) && cmm_count)) mask|=2;
     if (cmm_mask&EVM_REDRAW) mask|=2048;
+#ifdef CMM_VERTICAL_SCROLL
+    if (cmm_mask&EVM_MOUSE) mask|=8;
+#endif
     // EVENT_POINTER wakes on presses. While a button is held, sample
     // client coordinates until motion or release, keeping timed waits finite.
     cmm_pending_mouse=0;
@@ -228,6 +240,14 @@ static int WaitEventTimeout(long timeout) {
         }
         if (cmm_mask&EVM_MOUSE) { cmm_pending_mouse=1; return evMouse; }
     }
+#ifdef CMM_VERTICAL_SCROLL
+    if (events&8) {
+        cmm_mouse_get();
+        mouse.vert=(int)cmm_call(13,50,0,0,0);
+        cmm_pending_mouse=1;
+        return evMouse;
+    }
+#endif
     return events&1 ? evKey : 0;
 }
 static int WaitEvent(void) { return WaitEventTimeout(-1); }

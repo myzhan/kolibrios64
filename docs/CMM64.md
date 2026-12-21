@@ -19,6 +19,22 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 
 `--emit asm` 产出供 fasm2 包含的代码段。入口和系统调用包装见 `user/common/cmm64.inc`。常规构建使用仓库内已生成的代码。新增应用可参照 `user/cmm_timers/cmm_timers.asm`，并加入构建脚本和桌面清单。
 
+## 使用 Quark 文本查看器
+
+在桌面“运行”输入 `quark`，用 Ctrl+O 输入文件路径，也可直接运行 `quark /SETTINGS/APP.INI`。原版安装路径为 `/KOLIBRIOS/UTILS/QUARK`。Ctrl+F 查找，F3 和 Shift+F3 循环切换结果。按住 Shift 用方向键选择，或用鼠标拖选，然后按 Ctrl+C 复制。滚轮一次移动七行。Ctrl+上、Ctrl+下调整字号，Ctrl+Tab 切换编码，Ctrl+E 选择其他程序打开。Esc 先关闭打开的菜单或输入栏，再退出程序。
+
+`user/quark/data.cmm` 沿用原版英文说明、Dairy 和 Cosmos 配色与 INI 配置函数，设置保存在 `/SETTINGS/APP.INI` 的 Quark 节。主循环、排版和查找已适配 64 位。文本缓冲区使用 64 位地址，行和匹配项使用相对字节偏移。修改源码后用以下命令生成常规构建用的代码。
+
+```sh
+python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
+```
+
+当前限 2 MiB、不含 NUL 的文本。查看器只读，换行和制表符仅在显示副本中规范化。打开文件使用路径输入框，尚未接入原版文件选择器和 DocPack 的 IPC 传输。
+
+包含 `../lib/obj/iconv.h` 可用 `ChangeCharset(from, CH_CP866, #buffer)` 原地转换以 NUL 结尾的文本，返回缓冲区地址。支持 UTF-8、KOI8-R、CP1251、CP1252、ISO-8859-5 和 CP866 输入。自动模式优先识别 UTF-8，再按原版规则判断 CP1251 或 CP866。超出 CP866 字库的字符显示为问号。切换编码时从原始字节重新转换。该接口仅支持 CP866 输出。
+
+读取 `mouse.vert` 的程序在启用 `EVM_MOUSE` 后可通过 `evMouse` 和 `mouse.get()` 获取有符号滚动步数，向下为正。
+
 ## 运行 C-- 下载管理器
 
 在常规构建的桌面“运行”输入 `dlcmm`，粘贴 HTTP 地址后按回车，Esc 取消。默认保存到 `/tmp0/1/Downloads`，没有该挂载点时用 `/Downloads`。优先采用服务器提供的安全文件名，重名时尝试加 `1_` 到 `9_` 前缀。静默下载到指定位置可用 `dlcmm -i http://host/file.bin|/Downloads/file.bin`。显式路径只在成功接收完整响应后覆盖。另有 `-e` 完成后关闭、`-eo` 完成后打开和 `-test` 仅测速。HTTPS 依赖 APP.INI 中 WebView 的代理设置。

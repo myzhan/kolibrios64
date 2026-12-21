@@ -69,7 +69,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
-                          '../lib/obj/http.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
+                          '../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -177,17 +177,32 @@ def pattern_source(name):
     return translate(source)
 
 
+def iconv_binding():
+    # The native C-- text and drawing interfaces consume CP866.
+    def table(chars):
+        return ','.join(str(b) for b in chars.encode('cp866','replace'))
+    pages = [table(bytes(range(128,256)).decode(name,'replace'))
+             for name in ('koi8_r','cp1251','cp1252','iso8859_5')]
+    return (RUNTIME.with_name('iconv.hpp').read_text()
+            .replace('CMM_PAGE_TABLES', ',\n'.join('{'+page+'}' for page in pages))
+            .replace('CMM_OEM_UNICODE', ','.join(str(ord(c)) for c in
+                     bytes(range(128,256)).decode('cp866'))))
+
+
 def translation_unit(source, addresses, pointers):
     bindings = set()
     body = translate(source, addresses, pointers, bindings=bindings)
     runtime = RUNTIME.read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
+    if re.search(r'\bmouse\s*\.\s*vert\b', masked):
+        runtime = '#define CMM_VERTICAL_SCROLL 1\n'+runtime
+    uses_iconv = '../lib/obj/iconv.h' in bindings
     uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|cmm_load_box)\b', masked)
     uses_clip = uses_box or '../lib/clipboard.h' in bindings or re.search(r'\bClipboard__\w+\s*\(', masked)
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
-    if not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    if not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -207,6 +222,8 @@ def translation_unit(source, addresses, pointers):
     for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
         forwards.append(m[0]+';')
     objects = RUNTIME.with_name('objects.hpp').read_text()
+    if uses_iconv:
+        objects += '\n'+iconv_binding()
     if uses_fs:
         objects += '\n'+RUNTIME.with_name('fs.hpp').read_text()
     if uses_ini:

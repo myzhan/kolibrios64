@@ -27,7 +27,7 @@ def compile_app(source, target, *args):
 
 def check_translation(work):
     sys.path.insert(0, str(ROOT/'tools'))
-    from cmm64 import translate, read_source
+    from cmm64 import translate, read_source, iconv_binding
     local=work/'loop.cmm'
     local.write_text('#include "loop.cmm"')
     try:
@@ -92,6 +92,24 @@ int main(void) {
     subprocess.run([os.environ.get('CLANG','clang'), '-I',browser,'-I',work,
                     probe,'-o',work/'probe'],check=True)
     subprocess.run([work/'probe'],check=True)
+    # Build the same conversion tables as the guest, including every
+    # single-byte value and Unicode scalars outside the CP866 font.
+    enc=work/'charset.cpp'
+    enc.write_text((ROOT/'tools/cmm64/runtime.h').read_text()+'\n'+iconv_binding()+"""
+#include <stdio.h>
+int main(int argc,char **argv) {
+    byte input[1024];
+    unsigned long n=fread(input,1,sizeof(input)-1,stdin);
+    input[n]=0;
+    if (argc!=2 || !ChangeCharset(argv[1][0]-'0',CH_CP866,(addr)input)) return 1;
+    fwrite(input,1,cmm_length((const char*)input),stdout);
+}
+""")
+    subprocess.run([os.environ.get('CLANG','clang'),'-std=c++17',enc,'-o',work/'charset'],check=True)
+    for i,codec in enumerate(('utf8','koi8_r','cp1251','cp1252','iso8859_5','cp866','utf8')):
+        src=('Привет, ё! 中文 🌍'.encode('utf-8-sig') if codec=='utf8' else bytes(range(1,256)))
+        expected=src.decode(codec,'replace').lstrip('\ufeff').encode('cp866','replace')
+        assert subprocess.check_output([work/'charset',str(i)],input=src)==expected,codec
     boxlib=ROOT/'user/boxlib'
     subprocess.run([os.environ.get('CLANG','clang'),'-I',boxlib,boxlib/'library.c',
                     HERE/'cmm/box-host.c','-o',work/'box-host'],check=True)
@@ -192,11 +210,15 @@ void main() {
     config=work/'app.ini'
     config.write_bytes(b'[WebView]\r\nsmall_font=1\r\nshow_images=0\r\n[Keep]\r\nkey=value\r\n')
     manifest['/SETTINGS/APP.INI']=config
+    sample_text=work/'sample.txt'
+    sample_text.write_bytes(b'\xef\xbb\xbfAlpha first\r\nBeta\rALPHA last\n'+b'Lower row\n'*50)
+    manifest['/SAMPLE.TXT']=sample_text
     index=work/'index.ini'
     index.write_bytes(b'[css]\n/CACHE/SITE.CSS=https://site/a?x=y\n[img]\n/CACHE/SITE.CSS=/CACHE/PIX.BIN\n')
     manifest['/INDEX.INI']=index
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
+                             ('quark',ROOT/'user/quark/quark.c',()),
                              ('box',box,()),
                              ('paste',paste,paste_flags),
                              ('http',http,()),
@@ -238,6 +260,39 @@ void main() {
             return lambda frame: all(frame[start+i*3072:start+i*3072+w] == expected[i*w:(i+1)*w]
                                      for i in range(16))
 
+        launch('quark')
+        def page(y,s,bg='fcf0da'):
+            return text(155,y,s,'171501',bg)
+        ui.wait('Quark introduction',page(113,' Quark'))
+        ui.key('ctrl-o')
+        for ch in '/sample.txt':
+            ui.key(HTTP['KEYS'].get(ch,ch))
+        ui.key('ret')
+        ui.wait('Quark UTF-8 BOM and line endings',
+                lambda f:page(113,'Alpha first')(f) and page(131,'Beta')(f) and page(149,'ALPHA last')(f))
+        ui.move(430,300)
+        HW['runtime']['monitor'](work,'mouse_move 0 0 -1')
+        ui.wait('Quark wheel down',page(113,'Lower row'))
+        HW['runtime']['monitor'](work,'mouse_move 0 0 1')
+        ui.wait('Quark wheel up',page(113,'Alpha first'))
+        for key in ('shift-right',)*5+('ctrl-c','ctrl-f','ctrl-v','ret'):
+            ui.key(key)
+        ui.wait('Quark selection, clipboard and search',page(147,'Alpha','fec53a'))
+        ui.key('f3')
+        ui.wait('Quark next match',page(183,'ALPHA','fec53a'))
+        ui.key('shift-f3')
+        ui.wait('Quark prior match',page(147,'Alpha','fec53a'))
+        ui.key('esc')
+        ui.click(435,91)
+        ui.wait('Quark Cosmos palette',text(155,131,'Beta','d8d8d2','282923'))
+        ui.key('esc')
+        def preferences(_):
+            try:
+                data=fat['Fat32'](disk.read_bytes()).read('/SETTINGS/APP.INI')
+                return b'[Quark]' in data and b'ColorScheme=1' in data and b'[Keep]' in data
+            except fat['Fat32Error']:
+                return False
+        ui.wait('Quark settings saved',preferences)
         launch('dltest')
         def dl_saved(_):
             try:
@@ -458,7 +513,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- Quark, DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':
