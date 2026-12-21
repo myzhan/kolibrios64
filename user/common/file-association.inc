@@ -82,7 +82,7 @@ file_handlers:
         db 'txt',0,'log',0,'ini',0,'c',0,'cpp',0,'h',0,'pas',0,'pp',0,'lua',0,'ob07',0,'json',0,'asm',0,'inc',0,'mac',0,'inf',0,'conf',0,0
         dd 0
 assoc_chip8 db '/PROGRAMS/CHIP8.BIN',0
-assoc_tinybasic db '/PROGRAMS/TINYBASIC.BIN',0
+assoc_tinybasic db '/PROGRAMS/TINYBAS.BIN',0
 assoc_midamp db '/PROGRAMS/MIDAMP.BIN',0
 assoc_graph db '/PROGRAMS/GRAPH.BIN',0
 assoc_fb2read db '/PROGRAMS/FB2READ.BIN',0

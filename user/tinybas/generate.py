@@ -20,10 +20,9 @@ def adapt(path):
     code = path.read_text()
     if path.stem == 'tinybasic':
         # The old -Oexe action requires Kolibri's 32-bit Tiny C Compiler.
-        code = code[:code.index('static void output_exe')] + code[code.index('int main ('):]
+        code = code[:code.index('static void output_exe')] + (here / 'native.h').read_text() + code[code.index('int main ('):]
         code = code[:code.index('    case OUTPUT_EXE:')] + '''    case OUTPUT_EXE:
-      printf ("No native C compiler. Use -Oc to emit C source.\\n");
-      code = E_BAD_COMMAND_LINE;
+      output_native (program);
       break;
   }
 

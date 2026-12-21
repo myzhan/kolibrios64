@@ -8078,6 +8078,18 @@ QEMU 的 `check-open-beep.py` 使用测试 ROM 覆盖自然到期、写零、长
 
 ---
 
+## 959. Tiny BASIC 1.0.4 原生可执行文件
+
+更正 §957 的判断。仓库中已有两个独立的 BASIC 方言。§293 的交互式 IL 解释器通过 `tinybasic` 启动，仍接受 `-i`、`-o`、`-b`。原版发行路径 `/KOLIBRIOS/DEVELOP/TinyBasic/TinyBasic` 和 `.bas` 文件关联现已改用 `tinybas`，对应 §754 记录的 1.0.4 批处理实现。它使用原版 12 个 C 源文件，支持带空格的文件路径。原版目录含六个随附示例与适配 64 位命令的手册。
+
+在“运行”中输入 `tinybas /demo.bas` 解释执行。使用 `tinybas -Oexe /demo.bas` 生成 `/demo`，随后可直接运行 `/demo`。无扩展名时追加 `.out`。自动推导的目标已存在时拒绝覆盖。源文件上限 64 KiB，生成的映像上限 1 MiB。保留 `-Olst` 和 `-Oc`。与原版调用 KTCC 的流程有一处区别，若需要 C 源文件，须另用 `-Oc`。
+
+`user/tinybas/native.h` 把原版解析树翻译为 x86-64 指令。输出采用 `K64APP01` 头和 `executable.inc` 中的独立运行时，按行号表处理计算得到的跳转目标，维护单独的 GOSUB 栈。程序从桌面启动时通过 Terminal 连接控制台。修改 C 后用 `python3 -B user/tinybas/generate.py` 从并列的 32 位源码目录再生 `core.inc`，常规构建直接使用已提交的汇编文件。
+
+QEMU 在第一张 FAT32 盘上编译，再将四个产物复制到只配有 Run 和 Terminal 的新盘启动。验证输入、表达式、嵌套条件、计算跳转、子程序返回、除零报错及 `lander.bas` 的第一轮输入和状态更新。其余五个示例仅核对了源码。另测了交互式 IL、文件关联、清单和 C 翻译。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

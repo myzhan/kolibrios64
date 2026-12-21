@@ -1,5 +1,5 @@
 // Native C environment for Damian Gareth Walker's Tiny BASIC 1.0.4.
-// Each process reads one source file and optionally emits a listing or C.
+// Each process reads one source file and optionally emits a listing, C or a native program.
 #include "document-runtime.h"
 extern long load_bounded(const char *,void *,size_t);
 extern int main(int,char **);
@@ -148,6 +148,23 @@ int tb_getchar(void) {
     return line[at++];
 }
 
+// Drop only the final filename extension. Never overwrite a sibling
+// file or a previous build through the automatically derived path.
+void save_image(const char *path,const unsigned char *payload,unsigned bytes) {
+    char *name=tb_malloc(strlen(path)+5);
+    strcpy(name,path);
+    char *component=name,*dot=NULL;
+    for (char *p=name; *p; ++p) {
+        if (*p=='/') {component=p+1;dot=NULL;}
+        if (*p=='.' && p!=component) dot=p;
+    }
+    if (dot) *dot=0;
+    else strcat(name,".out");
+    if (strlen(name)>=ARGUMENT_BYTES || OS(11,5,name,payload,bytes)<0)
+        fail("Cannot create executable. Check the destination and remove any previous build.\n");
+    tb_printf("Saved %s\n", name);
+}
+
 int tb_main(const char *raw) {
     if (OS(14,2,0,0,0)!=1) {
         const char prefix[]="--exec /PROGRAMS/TINYBAS.BIN ";
@@ -160,6 +177,11 @@ int tb_main(const char *raw) {
     int argc=1;
     arguments[0]="tinybas";
     char *p=argument;
+    unsigned long info[8];
+    if ((*p=='/' || (isdigit(*p) && p[1]==':')) && !OS(8,p,info,0,0)) {
+        arguments[argc++]=p;
+        p+=strlen(p);
+    }
     while (*p) {
         while (*p==' ' || *p=='\t') ++p;
         if (!*p) break;

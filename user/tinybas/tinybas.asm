@@ -31,3 +31,5 @@ native_call:
         ret
 include '../common/fileio.inc'
 include 'core.inc'
+
+include 'executable.inc'

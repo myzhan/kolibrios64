@@ -5035,89 +5035,86 @@ main:
         push r13
         push r12
         push rbx
-        push rax
-        mov r14, rsi
-        mov ebx, edi
+        sub rsp, 24
+        mov rbx, rsi
+        mov r14d, edi
         call new_ErrorHandler
         mov qword[tb_tinybasic_errors], rax
         call new_LanguageOptions
         mov qword[tb_tinybasic_loptions], rax
-        movsxd r13, ebx
+        movsxd r12, r14d
         push 1
-        pop rbx
-        lea r15, [tb_tinybasic__L_str_6]
+        pop r13
+        lea r14, [tb_tinybasic__L_str_5]
         push 2
-        pop r12
-        push 8
-        pop rax
-        mov dword[rbp - 44], eax
+        pop r15
 tb_tinybasic__LBB0_1:
-        cmp rbx, r13
+        cmp r13, r12
         jge tb_tinybasic__LBB0_32
         mov rdi, qword[tb_tinybasic_errors]
         call qword[rdi + 16]
         test eax, eax
         jne tb_tinybasic__LBB0_32
-        mov rdi, qword[r14 + 8*rbx]
-        mov rsi, r15
-        mov rdx, r12
+        mov rdi, qword[rbx + 8*r13]
+        mov rsi, r14
+        mov rdx, r15
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_15
-        lea rsi, [tb_tinybasic__L_str_7]
+        lea rsi, [tb_tinybasic__L_str_6]
         push 15
         pop rdx
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_17
-        lea rsi, [tb_tinybasic__L_str_8]
-        mov rdx, r12
+        lea rsi, [tb_tinybasic__L_str_7]
+        mov rdx, r15
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_18
-        lea rsi, [tb_tinybasic__L_str_9]
+        lea rsi, [tb_tinybasic__L_str_8]
         push 13
         pop rdx
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_20
-        lea rsi, [tb_tinybasic__L_str_10]
-        mov rdx, r12
+        lea rsi, [tb_tinybasic__L_str_9]
+        mov rdx, r15
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_21
-        lea rsi, [tb_tinybasic__L_str_11]
+        lea rsi, [tb_tinybasic__L_str_10]
         push 11
         pop rdx
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_23
-        lea rsi, [tb_tinybasic__L_str_12]
-        mov rdx, r12
+        lea rsi, [tb_tinybasic__L_str_11]
+        mov rdx, r15
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_24
-        lea rsi, [tb_tinybasic__L_str_13]
+        lea rsi, [tb_tinybasic__L_str_12]
         push 9
         pop rdx
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_26
-        lea rsi, [tb_tinybasic__L_str_14]
-        mov rdx, r12
+        lea rsi, [tb_tinybasic__L_str_13]
+        mov rdx, r15
         call tb_strncmp
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         test eax, eax
         je tb_tinybasic__LBB0_27
-        lea rsi, [tb_tinybasic__L_str_15]
+        lea rsi, [tb_tinybasic__L_str_14]
         push 14
         pop rdx
         call tb_strncmp
@@ -5168,15 +5165,15 @@ tb_tinybasic__LBB0_27:
         add rdi, 2
         jmp tb_tinybasic__LBB0_28
 tb_tinybasic__LBB0_29:
-        mov rdi, qword[r14 + 8*rbx]
+        mov rdi, qword[rbx + 8*r13]
         add rdi, 14
 tb_tinybasic__LBB0_28:
         call tb_tinybasic_set_gosub_limit
 tb_tinybasic__LBB0_31:
-        inc rbx
+        inc r13
         jmp tb_tinybasic__LBB0_1
 tb_tinybasic__LBB0_30:
-        mov rax, qword[r14 + 8*rbx]
+        mov rax, qword[rbx + 8*r13]
         mov qword[tb_tinybasic_input_filename], rax
         jmp tb_tinybasic__LBB0_31
 tb_tinybasic__LBB0_32:
@@ -5187,7 +5184,7 @@ tb_tinybasic__LBB0_32:
         call tb_fopen
         test rax, rax
         je tb_tinybasic__LBB0_37
-        mov rbx, rax
+        mov r14, rax
         mov rdi, qword[tb_tinybasic_errors]
         mov rsi, qword[tb_tinybasic_loptions]
         mov rdx, rax
@@ -5195,35 +5192,35 @@ tb_tinybasic__LBB0_32:
         mov r15, rax
         mov rdi, rax
         call qword[rax + 8]
-        mov r14, rax
+        mov rbx, rax
         mov rdi, r15
         call qword[r15 + 32]
-        mov rdi, rbx
+        mov rdi, r14
         call tb_fclose
         mov rdi, qword[tb_tinybasic_errors]
         call qword[rdi + 16]
         test eax, eax
         je tb_tinybasic__LBB0_40
-        mov ebx, eax
+        mov r14d, eax
         lea r15, [tb_tinybasic_errors]
         mov rdi, qword[tb_tinybasic_errors]
         call qword[rdi + 40]
-        mov r14, rax
+        mov rbx, rax
         lea rdi, [tb_tinybasic__L_str_3]
         mov rsi, rax
         xor eax, eax
         call tb_printf
-        mov rdi, r14
+        mov rdi, rbx
         call tb_free
         push 48
-        pop r14
+        pop rbx
         push 72
         pop rax
         lea rcx, [tb_tinybasic_loptions]
         jmp tb_tinybasic__LBB0_39
 tb_tinybasic__LBB0_36:
         lea rdi, [tb_tinybasic__L_str]
-        xor ebx, ebx
+        xor r14d, r14d
         xor eax, eax
         call tb_printf
         jmp tb_tinybasic__LBB0_38
@@ -5233,10 +5230,10 @@ tb_tinybasic__LBB0_37:
         xor eax, eax
         call tb_printf
         push 9
-        pop rbx
+        pop r14
 tb_tinybasic__LBB0_38:
         push 72
-        pop r14
+        pop rbx
         lea r15, [tb_tinybasic_loptions]
         push 48
         pop rax
@@ -5245,9 +5242,9 @@ tb_tinybasic__LBB0_39:
         mov rdi, qword[rcx]
         call qword[rdi + rax]
         mov rdi, qword[r15]
-        call qword[rdi + r14]
-        mov eax, ebx
-        add rsp, 8
+        call qword[rdi + rbx]
+        mov eax, r14d
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -5256,135 +5253,377 @@ tb_tinybasic__LBB0_39:
         pop rbp
         ret
 tb_tinybasic__LBB0_40:
+        mov qword[rbp - 48], rbx
         mov eax, dword[tb_tinybasic_output]
         cmp eax, 3
         je tb_tinybasic__LBB0_45
         cmp eax, 1
-        je tb_tinybasic__LBB0_46
+        je tb_tinybasic__LBB0_48
         cmp eax, 2
-        jne tb_tinybasic__LBB0_48
+        jne tb_tinybasic__LBB0_92
         mov rdi, qword[tb_tinybasic_input_filename]
         call tb_strlen
         lea rdi, [rax + 5]
         call tb_malloc
-        mov rbx, rax
+        mov r14, rax
         mov rdx, qword[tb_tinybasic_input_filename]
-        lea rsi, [tb_tinybasic__L_str_28]
+        lea rsi, [tb_tinybasic__L_str_27]
         mov rdi, rax
         xor eax, eax
         call tb_sprintf
-        lea rsi, [tb_tinybasic__L_str_26]
-        mov rdi, rbx
+        lea rsi, [tb_tinybasic__L_str_25]
+        mov rdi, r14
         call tb_fopen
         mov rdi, qword[tb_tinybasic_errors]
         test rax, rax
-        je tb_tinybasic__LBB0_51
+        je tb_tinybasic__LBB0_96
         mov r15, rax
         mov rsi, qword[tb_tinybasic_loptions]
         call new_CProgram
-        jmp tb_tinybasic__LBB0_53
+        jmp tb_tinybasic__LBB0_98
 tb_tinybasic__LBB0_45:
-        lea rdi, [tb_tinybasic__L_str_5]
-        xor eax, eax
-        call tb_printf
-        jmp tb_tinybasic__LBB0_59
+        mov edi, 1048576
+        call tb_malloc
+        mov qword[tb_tinybasic_image], rax
+        and dword[tb_tinybasic_cursor], 0
+        lea rbx, [bas_image]
+        lea r14, [bas_body]
+        sub r14d, ebx
+        xor r15d, r15d
 tb_tinybasic__LBB0_46:
+        cmp r14, r15
+        je tb_tinybasic__LBB0_50
+        movzx edi, byte[r15 + rbx]
+        call tb_tinybasic_emit
+        inc r15
+        jmp tb_tinybasic__LBB0_46
+tb_tinybasic__LBB0_48:
         mov rdi, qword[tb_tinybasic_input_filename]
         call tb_strlen
         lea rdi, [rax + 5]
         call tb_malloc
         test rax, rax
-        jne tb_tinybasic__LBB0_50
+        jne tb_tinybasic__LBB0_95
         mov rdi, qword[tb_tinybasic_errors]
         push 16
         pop rsi
-        mov dword[rbp - 44], 0
+        xor r14d, r14d
         xor edx, edx
         xor ecx, ecx
         call qword[rdi + 8]
-        jmp tb_tinybasic__LBB0_59
-tb_tinybasic__LBB0_48:
+        jmp tb_tinybasic__LBB0_105
+tb_tinybasic__LBB0_50:
+        mov rdi, qword[tb_tinybasic_loptions]
+        call qword[rdi + 64]
+        lea rbx, [bas_image]
+        lea rdi, [bas_limit]
+        sub edi, ebx
+        mov esi, eax
+        call tb_tinybasic_patch
+        mov rdi, qword[tb_tinybasic_loptions]
+        call qword[rdi + 40]
+        xor esi, esi
+        test eax, eax
+        sete sil
+        lea rdi, [bas_optional]
+        sub edi, ebx
+        call tb_tinybasic_patch
+        mov esi, dword[tb_tinybasic_cursor]
+        lea rdi, [bas_index]
+        sub edi, ebx
+        mov qword[rbp - 64], rsi
+        call tb_tinybasic_patch
+        mov rbx, qword[rbp - 48]
+tb_tinybasic__LBB0_51:
+        mov rbx, qword[rbx]
+        test rbx, rbx
+        je tb_tinybasic__LBB0_53
+        mov edi, dword[rbx]
+        call tb_tinybasic_emit32
+        xor edi, edi
+        call tb_tinybasic_emit32
+        add rbx, 16
+        jmp tb_tinybasic__LBB0_51
+tb_tinybasic__LBB0_53:
+        xor edi, edi
+        call tb_tinybasic_emit32
+        xor edi, edi
+        call tb_tinybasic_emit32
+        mov ecx, dword[tb_tinybasic_cursor]
+        lea rax, [bas_image]
+        lea rdi, [bas_body]
+        sub edi, eax
+        mov qword[rbp - 56], rcx
+        mov esi, ecx
+        sub esi, edi
+        add edi, -4
+        call tb_tinybasic_patch
+        mov rbx, qword[rbp - 48]
+tb_tinybasic__LBB0_54:
+        mov rbx, qword[rbx]
+        test rbx, rbx
+        mov r12, qword[rbp - 64]
+        je tb_tinybasic__LBB0_106
+        lea edi, [r12 + 4]
+        mov rsi, qword[rbp - 56]
+        call tb_tinybasic_patch
+        add r12d, 8
+        lea r15, [rbx + 8]
+        xor r13d, r13d
+tb_tinybasic__LBB0_56:
+        mov r15, qword[r15]
+        test r15, r15
+        je tb_tinybasic__LBB0_85
+        mov eax, dword[r15]
+        cmp eax, 2
+        jne tb_tinybasic__LBB0_59
+        mov r15, qword[r15 + 8]
+        mov rdi, qword[r15]
+        call tb_tinybasic_compile_expression
+        push 80
+        pop rdi
+        call tb_tinybasic_emit
+        mov rdi, qword[r15 + 16]
+        call tb_tinybasic_compile_expression
+        push 89
+        pop rdi
+        call tb_tinybasic_emit
+        push 57
+        pop rdi
+        call tb_tinybasic_emit
+        mov edi, 193
+        call tb_tinybasic_emit
+        push 15
+        pop rdi
+        call tb_tinybasic_emit
+        mov eax, dword[r15 + 8]
+        lea rcx, [tb_tinybasic_compile_statement_inverse]
+        movzx edi, byte[rax + rcx]
+        call tb_tinybasic_emit
+        mov r14d, dword[tb_tinybasic_cursor]
+        mov edi, r13d
+        call tb_tinybasic_emit32
+        add r15, 24
+        mov r13d, r14d
+        jmp tb_tinybasic__LBB0_56
+tb_tinybasic__LBB0_59:
+        test eax, eax
+        je tb_tinybasic__LBB0_85
+        cmp eax, 1
+        je tb_tinybasic__LBB0_70
+        cmp eax, 3
+        je tb_tinybasic__LBB0_72
+        cmp eax, 4
+        je tb_tinybasic__LBB0_82
+        cmp eax, 5
+        je tb_tinybasic__LBB0_71
+        cmp eax, 6
+        je tb_tinybasic__LBB0_83
+        cmp eax, 7
+        je tb_tinybasic__LBB0_73
+        cmp eax, 8
+        jne tb_tinybasic__LBB0_94
+        mov r14, qword[r15 + 8]
+tb_tinybasic__LBB0_68:
+        mov r14, qword[r14]
+        test r14, r14
+        je tb_tinybasic__LBB0_85
+        lea rdi, [bas_input]
+        call tb_tinybasic_invoke_op
+        mov esi, dword[r14]
+        mov edi, 137
+        call tb_tinybasic_variable_op
+        add r14, 8
+        jmp tb_tinybasic__LBB0_68
+tb_tinybasic__LBB0_70:
+        mov rax, qword[r15 + 8]
+        mov rdi, qword[rax + 8]
+        call tb_tinybasic_compile_expression
+        mov rax, qword[r15 + 8]
+        mov esi, dword[rax]
+        mov edi, 137
+        call tb_tinybasic_variable_op
+        jmp tb_tinybasic__LBB0_85
+tb_tinybasic__LBB0_71:
+        mov edi, 233
+        lea rsi, [bas_return]
+        jmp tb_tinybasic__LBB0_84
+tb_tinybasic__LBB0_72:
+        mov rax, qword[r15 + 8]
+        mov rdi, qword[rax]
+        call tb_tinybasic_compile_expression
+        mov edi, 233
+        lea rsi, [bas_jump]
+        jmp tb_tinybasic__LBB0_84
+tb_tinybasic__LBB0_73:
+        mov r14, qword[r15 + 8]
+tb_tinybasic__LBB0_74:
+        mov r14, qword[r14]
+        test r14, r14
+        je tb_tinybasic__LBB0_80
+        cmp dword[r14], 0
+        mov r15, qword[r14 + 8]
+        je tb_tinybasic__LBB0_77
+        mov rdi, r15
+        call tb_tinybasic_compile_expression
+        lea rdi, [bas_number]
+        call tb_tinybasic_invoke_op
+        jmp tb_tinybasic__LBB0_79
+tb_tinybasic__LBB0_77:
+        lea rdi, [bas_string]
+        call tb_tinybasic_invoke_op
+tb_tinybasic__LBB0_78:
+        movsx edi, byte[r15]
+        call tb_tinybasic_emit
+        cmp byte[r15], 0
+        lea r15, [r15 + 1]
+        jne tb_tinybasic__LBB0_78
+tb_tinybasic__LBB0_79:
+        add r14, 16
+        jmp tb_tinybasic__LBB0_74
+tb_tinybasic__LBB0_80:
+        lea rdi, [bas_newline]
+        jmp tb_tinybasic__LBB0_81
+tb_tinybasic__LBB0_82:
+        mov rax, qword[r15 + 8]
+        mov rdi, qword[rax]
+        call tb_tinybasic_compile_expression
+        lea rdi, [bas_call]
+tb_tinybasic__LBB0_81:
+        call tb_tinybasic_invoke_op
+        jmp tb_tinybasic__LBB0_85
+tb_tinybasic__LBB0_83:
+        mov edi, 233
+        lea rsi, [bas_exit]
+tb_tinybasic__LBB0_84:
+        call tb_tinybasic_branch
+tb_tinybasic__LBB0_85:
+        mov qword[rbp - 64], r12
+        mov r14, qword[tb_tinybasic_image]
+        mov eax, dword[tb_tinybasic_cursor]
+        mov qword[rbp - 56], rax
+        lea r12d, [rax - 4]
+tb_tinybasic__LBB0_86:
+        test r13d, r13d
+        je tb_tinybasic__LBB0_91
+        xor r15d, r15d
+        push 3
+        pop rax
+tb_tinybasic__LBB0_88:
+        test eax, eax
+        js tb_tinybasic__LBB0_90
+        shl r15d, 8
+        lea ecx, [rax + r13]
+        movzx ecx, byte[r14 + rcx]
+        or r15d, ecx
+        dec eax
+        jmp tb_tinybasic__LBB0_88
+tb_tinybasic__LBB0_90:
+        mov esi, r12d
+        sub esi, r13d
+        mov edi, r13d
+        call tb_tinybasic_patch
+        mov r13d, r15d
+        jmp tb_tinybasic__LBB0_86
+tb_tinybasic__LBB0_91:
+        add rbx, 16
+        jmp tb_tinybasic__LBB0_54
+tb_tinybasic__LBB0_92:
         mov rdi, qword[tb_tinybasic_errors]
         mov rsi, qword[tb_tinybasic_loptions]
         call new_Interpreter
-        mov rbx, rax
+        mov r14, rax
         mov rdi, rax
-        mov rsi, r14
+        mov rsi, qword[rbp - 48]
         call qword[rax + 8]
-        mov rdi, rbx
-        call qword[rbx + 16]
+        mov rdi, r14
+        call qword[r14 + 16]
         mov rdi, qword[tb_tinybasic_errors]
         call qword[rdi + 16]
-        mov dword[rbp - 44], 0
+        xor r14d, r14d
         test eax, eax
-        je tb_tinybasic__LBB0_59
-        mov ebx, eax
+        je tb_tinybasic__LBB0_105
+        mov r15d, eax
         mov rdi, qword[tb_tinybasic_errors]
         call qword[rdi + 40]
-        mov r15, rax
+        mov r14, rax
         lea rdi, [tb_tinybasic__L_str_4]
         mov rsi, rax
         xor eax, eax
         call tb_printf
-        mov rdi, r15
+        mov rdi, r14
         call tb_free
-        mov dword[rbp - 44], ebx
-        jmp tb_tinybasic__LBB0_59
-tb_tinybasic__LBB0_50:
-        mov rbx, rax
+        mov r14d, r15d
+        jmp tb_tinybasic__LBB0_105
+tb_tinybasic__LBB0_94:
+        lea rdi, [tb_tinybasic__L_str_30]
+        call tb_tinybasic_compile_error
+tb_tinybasic__LBB0_95:
+        mov r14, rax
         mov rdx, qword[tb_tinybasic_input_filename]
-        lea rsi, [tb_tinybasic__L_str_25]
+        lea rsi, [tb_tinybasic__L_str_24]
         mov rdi, rax
         xor eax, eax
         call tb_sprintf
-        lea rsi, [tb_tinybasic__L_str_26]
-        mov rdi, rbx
+        lea rsi, [tb_tinybasic__L_str_25]
+        mov rdi, r14
         call tb_fopen
         mov rdi, qword[tb_tinybasic_errors]
         test rax, rax
-        jne tb_tinybasic__LBB0_52
-tb_tinybasic__LBB0_51:
+        jne tb_tinybasic__LBB0_97
+tb_tinybasic__LBB0_96:
         push 9
         pop rsi
         xor edx, edx
         xor ecx, ecx
         call qword[rdi + 8]
-        jmp tb_tinybasic__LBB0_58
-tb_tinybasic__LBB0_52:
+        jmp tb_tinybasic__LBB0_103
+tb_tinybasic__LBB0_97:
         mov r15, rax
         call new_Formatter
-tb_tinybasic__LBB0_53:
+tb_tinybasic__LBB0_98:
         test rax, rax
-        je tb_tinybasic__LBB0_57
+        je tb_tinybasic__LBB0_102
         mov r12, rax
         mov rdi, rax
-        mov rsi, r14
+        mov rsi, qword[rbp - 48]
         call qword[rax + 16]
         mov rdx, qword[r12 + 8]
         test rdx, rdx
-        je tb_tinybasic__LBB0_56
-        lea rsi, [tb_tinybasic__L_str_27]
+        je tb_tinybasic__LBB0_101
+        lea rsi, [tb_tinybasic__L_str_26]
         mov rdi, r15
         call tb_fprintf
-tb_tinybasic__LBB0_56:
+tb_tinybasic__LBB0_101:
         mov rdi, r12
         call qword[r12 + 24]
-tb_tinybasic__LBB0_57:
+tb_tinybasic__LBB0_102:
         mov rdi, r15
         call tb_fclose
-tb_tinybasic__LBB0_58:
-        mov rdi, rbx
-        call tb_free
-        mov dword[rbp - 44], 0
-tb_tinybasic__LBB0_59:
+tb_tinybasic__LBB0_103:
         mov rdi, r14
+tb_tinybasic__LBB0_104:
+        call tb_free
+        xor r14d, r14d
+tb_tinybasic__LBB0_105:
+        mov rdi, qword[rbp - 48]
         call program_destroy
         mov rdi, qword[tb_tinybasic_loptions]
         call qword[rdi + 72]
         mov rdi, qword[tb_tinybasic_errors]
         call qword[rdi + 48]
-        mov edi, dword[rbp - 44]
+        mov edi, r14d
         call tb_exit
+tb_tinybasic__LBB0_106:
+        lea rsi, [bas_exit]
+        mov edi, 233
+        call tb_tinybasic_branch
+        mov rdi, qword[tb_tinybasic_input_filename]
+        mov rsi, qword[tb_tinybasic_image]
+        mov edx, dword[tb_tinybasic_cursor]
+        call save_image
+        mov rdi, qword[tb_tinybasic_image]
+        jmp tb_tinybasic__LBB0_104
 tb_tinybasic__Lfunc_end0:
 tb_tinybasic_set_line_numbers:
         push rbp
@@ -5393,7 +5632,7 @@ tb_tinybasic_set_line_numbers:
         push rax
         mov rbx, rdi
         call tb_strlen
-        lea rdi, [tb_tinybasic__L_str_16]
+        lea rdi, [tb_tinybasic__L_str_15]
         mov rsi, rbx
         mov rdx, rax
         call tb_strncmp
@@ -5401,7 +5640,7 @@ tb_tinybasic_set_line_numbers:
         je tb_tinybasic__LBB1_4
         mov rdi, rbx
         call tb_strlen
-        lea rdi, [tb_tinybasic__L_str_17]
+        lea rdi, [tb_tinybasic__L_str_16]
         mov rsi, rbx
         mov rdx, rax
         call tb_strncmp
@@ -5409,7 +5648,7 @@ tb_tinybasic_set_line_numbers:
         je tb_tinybasic__LBB1_5
         mov rdi, rbx
         call tb_strlen
-        lea rdi, [tb_tinybasic__L_str_18]
+        lea rdi, [tb_tinybasic__L_str_17]
         mov rsi, rbx
         mov rdx, rax
         call tb_strncmp
@@ -5451,7 +5690,7 @@ tb_tinybasic_set_line_limit:
         push rbp
         mov rbp, rsp
         sub rsp, 16
-        lea rsi, [tb_tinybasic__L_str_19]
+        lea rsi, [tb_tinybasic__L_str_18]
         lea rdx, [rbp - 4]
         call tb_sscanf
         test eax, eax
@@ -5479,7 +5718,7 @@ tb_tinybasic_set_comments:
         push rax
         mov rbx, rdi
         call tb_strlen
-        lea rdi, [tb_tinybasic__L_str_20]
+        lea rdi, [tb_tinybasic__L_str_19]
         mov rsi, rbx
         mov rdx, rax
         call tb_strncmp
@@ -5487,7 +5726,7 @@ tb_tinybasic_set_comments:
         je tb_tinybasic__LBB3_1
         mov rdi, rbx
         call tb_strlen
-        lea rdi, [tb_tinybasic__L_str_21]
+        lea rdi, [tb_tinybasic__L_str_20]
         mov rsi, rbx
         mov rdx, rax
         call tb_strncmp
@@ -5527,17 +5766,17 @@ tb_tinybasic_set_output:
         cmp byte[rdi], 0
         je tb_tinybasic__LBB4_2
         mov rbx, rdi
-        lea rdi, [tb_tinybasic__L_str_22]
+        lea rdi, [tb_tinybasic__L_str_21]
         mov rsi, rbx
         call tb_strcmp
         test eax, eax
         je tb_tinybasic__LBB4_2
-        lea rdi, [tb_tinybasic__L_str_23]
+        lea rdi, [tb_tinybasic__L_str_22]
         mov rsi, rbx
         call tb_strcmp
         test eax, eax
         je tb_tinybasic__LBB4_4
-        lea rdi, [tb_tinybasic__L_str_24]
+        lea rdi, [tb_tinybasic__L_str_23]
         mov rsi, rbx
         call tb_strcmp
         test eax, eax
@@ -5570,7 +5809,7 @@ tb_tinybasic_set_gosub_limit:
         push rbp
         mov rbp, rsp
         sub rsp, 16
-        lea rsi, [tb_tinybasic__L_str_19]
+        lea rsi, [tb_tinybasic__L_str_18]
         lea rdx, [rbp - 4]
         call tb_sscanf
         test eax, eax
@@ -5591,6 +5830,253 @@ tb_tinybasic__LBB5_3:
         pop rbp
         ret
 tb_tinybasic__Lfunc_end5:
+tb_tinybasic_emit:
+        mov eax, dword[tb_tinybasic_cursor]
+        cmp rax, 1048576
+        je tb_tinybasic__LBB6_2
+        mov rcx, qword[tb_tinybasic_image]
+        lea edx, [rax + 1]
+        mov dword[tb_tinybasic_cursor], edx
+        mov byte[rcx + rax], dil
+        ret
+tb_tinybasic__LBB6_2:
+        push rbp
+        mov rbp, rsp
+        lea rdi, [tb_tinybasic__L_str_28]
+        call tb_tinybasic_compile_error
+tb_tinybasic__Lfunc_end6:
+tb_tinybasic_patch:
+        push rbp
+        mov rbp, rsp
+        mov rax, qword[tb_tinybasic_image]
+        xor ecx, ecx
+tb_tinybasic__LBB7_1:
+        cmp rcx, 32
+        je tb_tinybasic__LBB7_2
+        mov edx, esi
+        shr edx, cl
+        mov r8d, edi
+        mov byte[rax + r8], dl
+        inc edi
+        add rcx, 8
+        jmp tb_tinybasic__LBB7_1
+tb_tinybasic__LBB7_2:
+        pop rbp
+        ret
+tb_tinybasic__Lfunc_end7:
+tb_tinybasic_emit32:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        mov ebx, edi
+        xor r14d, r14d
+tb_tinybasic__LBB8_1:
+        cmp r14d, 32
+        je tb_tinybasic__LBB8_2
+        mov edi, ebx
+        mov ecx, r14d
+        shr edi, cl
+        call tb_tinybasic_emit
+        add r14d, 8
+        jmp tb_tinybasic__LBB8_1
+tb_tinybasic__LBB8_2:
+        pop rbx
+        pop r14
+        pop rbp
+        ret
+tb_tinybasic__Lfunc_end8:
+tb_tinybasic_branch:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov rbx, rsi
+        call tb_tinybasic_emit
+        lea rax, [bas_image]
+        sub ebx, eax
+        sub ebx, dword[tb_tinybasic_cursor]
+        add ebx, -4
+        mov edi, ebx
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp tb_tinybasic_emit32
+tb_tinybasic__Lfunc_end9:
+tb_tinybasic_compile_error:
+        push rbp
+        mov rbp, rsp
+        mov rsi, rdi
+        lea rdi, [tb_tinybasic__L_str_29]
+        xor eax, eax
+        call tb_printf
+        push 1
+        pop rdi
+        call tb_exit
+tb_tinybasic__Lfunc_end10:
+tb_tinybasic_compile_expression:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov rbx, rdi
+        mov rdi, qword[rdi]
+        call tb_tinybasic_compile_term
+        add rbx, 8
+        push 80
+        pop r14
+        push 89
+        pop r15
+        lea r12, [bas_minus]
+        lea r13, [bas_plus]
+tb_tinybasic__LBB11_1:
+        mov rbx, qword[rbx]
+        test rbx, rbx
+        je tb_tinybasic__LBB11_2
+        mov edi, r14d
+        call tb_tinybasic_emit
+        mov rdi, qword[rbx + 8]
+        call tb_tinybasic_compile_term
+        mov edi, r15d
+        call tb_tinybasic_emit
+        cmp dword[rbx], 2
+        mov rdi, r13
+        cmove rdi, r12
+        call tb_tinybasic_invoke_op
+        add rbx, 16
+        jmp tb_tinybasic__LBB11_1
+tb_tinybasic__LBB11_2:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+tb_tinybasic__Lfunc_end11:
+tb_tinybasic_variable_op:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov ebx, esi
+        lea eax, [rbx - 27]
+        cmp eax, -27
+        jbe tb_tinybasic__LBB12_1
+        call tb_tinybasic_emit
+        push 67
+        pop rdi
+        call tb_tinybasic_emit
+        lea edi, [4*rbx - 4]
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp tb_tinybasic_emit
+tb_tinybasic__LBB12_1:
+        lea rdi, [tb_tinybasic__L_str_32]
+        call tb_tinybasic_compile_error
+tb_tinybasic__Lfunc_end12:
+tb_tinybasic_invoke_op:
+        push rbp
+        mov rbp, rsp
+        mov rsi, rdi
+        mov edi, 232
+        pop rbp
+        jmp tb_tinybasic_branch
+tb_tinybasic__Lfunc_end13:
+tb_tinybasic_compile_term:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov rbx, rdi
+        mov rdi, qword[rdi]
+        call tb_tinybasic_compile_factor
+        add rbx, 8
+        push 80
+        pop r14
+        push 89
+        pop r15
+        lea r12, [bas_div]
+        lea r13, [bas_mul]
+tb_tinybasic__LBB14_1:
+        mov rbx, qword[rbx]
+        test rbx, rbx
+        je tb_tinybasic__LBB14_2
+        mov edi, r14d
+        call tb_tinybasic_emit
+        mov rdi, qword[rbx + 8]
+        call tb_tinybasic_compile_factor
+        mov edi, r15d
+        call tb_tinybasic_emit
+        cmp dword[rbx], 2
+        mov rdi, r13
+        cmove rdi, r12
+        call tb_tinybasic_invoke_op
+        add rbx, 16
+        jmp tb_tinybasic__LBB14_1
+tb_tinybasic__LBB14_2:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+tb_tinybasic__Lfunc_end14:
+tb_tinybasic_compile_factor:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov rbx, rdi
+        mov eax, dword[rdi]
+        cmp eax, 1
+        je tb_tinybasic__LBB15_6
+        cmp eax, 3
+        je tb_tinybasic__LBB15_4
+        cmp eax, 2
+        jne tb_tinybasic__LBB15_5
+        mov edi, 184
+        call tb_tinybasic_emit
+        mov edi, dword[rbx + 8]
+        call tb_tinybasic_emit32
+        jmp tb_tinybasic__LBB15_7
+tb_tinybasic__LBB15_4:
+        mov rdi, qword[rbx + 8]
+        call tb_tinybasic_compile_expression
+        jmp tb_tinybasic__LBB15_7
+tb_tinybasic__LBB15_6:
+        mov esi, dword[rbx + 8]
+        mov edi, 139
+        call tb_tinybasic_variable_op
+tb_tinybasic__LBB15_7:
+        cmp dword[rbx + 4], 1
+        jne tb_tinybasic__LBB15_8
+        lea rdi, [bas_neg]
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp tb_tinybasic_invoke_op
+tb_tinybasic__LBB15_8:
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
+tb_tinybasic__LBB15_5:
+        lea rdi, [tb_tinybasic__L_str_31]
+        call tb_tinybasic_compile_error
+tb_tinybasic__Lfunc_end15:
 tb_tinybasic__L_str:
         db 85,115,97,103,101,58,32,116,105,110,121,98,97,115,32,91,79,80,84,73,79,78,83,93,32,73,78,80,85,84,45,70,73,76,69,10,0
 tb_tinybasic__L_str_1:
@@ -5602,53 +6088,63 @@ tb_tinybasic__L_str_3:
 tb_tinybasic__L_str_4:
         db 82,117,110,116,105,109,101,32,101,114,114,111,114,58,32,37,115,10,0
 tb_tinybasic__L_str_5:
-        db 78,111,32,110,97,116,105,118,101,32,67,32,99,111,109,112,105,108,101,114,46,32,85,115,101,32,45,79,99,32,116,111,32,101,109,105,116,32,67,32,115,111,117,114,99,101,46,10,0
-tb_tinybasic__L_str_6:
         db 45,110,0
-tb_tinybasic__L_str_7:
+tb_tinybasic__L_str_6:
         db 45,45,108,105,110,101,45,110,117,109,98,101,114,115,61,0
-tb_tinybasic__L_str_8:
+tb_tinybasic__L_str_7:
         db 45,78,0
-tb_tinybasic__L_str_9:
+tb_tinybasic__L_str_8:
         db 45,45,108,105,110,101,45,108,105,109,105,116,61,0
-tb_tinybasic__L_str_10:
+tb_tinybasic__L_str_9:
         db 45,111,0
-tb_tinybasic__L_str_11:
+tb_tinybasic__L_str_10:
         db 45,45,99,111,109,109,101,110,116,115,61,0
-tb_tinybasic__L_str_12:
+tb_tinybasic__L_str_11:
         db 45,79,0
-tb_tinybasic__L_str_13:
+tb_tinybasic__L_str_12:
         db 45,45,111,117,116,112,117,116,61,0
-tb_tinybasic__L_str_14:
+tb_tinybasic__L_str_13:
         db 45,103,0
-tb_tinybasic__L_str_15:
+tb_tinybasic__L_str_14:
         db 45,45,103,111,115,117,98,45,108,105,109,105,116,61,0
-tb_tinybasic__L_str_16:
+tb_tinybasic__L_str_15:
         db 111,112,116,105,111,110,97,108,0
-tb_tinybasic__L_str_17:
+tb_tinybasic__L_str_16:
         db 105,109,112,108,105,101,100,0
-tb_tinybasic__L_str_18:
+tb_tinybasic__L_str_17:
         db 109,97,110,100,97,116,111,114,121,0
-tb_tinybasic__L_str_19:
+tb_tinybasic__L_str_18:
         db 37,100,0
-tb_tinybasic__L_str_20:
+tb_tinybasic__L_str_19:
         db 101,110,97,98,108,101,100,0
-tb_tinybasic__L_str_21:
+tb_tinybasic__L_str_20:
         db 100,105,115,97,98,108,101,100,0
-tb_tinybasic__L_str_22:
+tb_tinybasic__L_str_21:
         db 108,115,116,0
-tb_tinybasic__L_str_23:
+tb_tinybasic__L_str_22:
         db 99,0
-tb_tinybasic__L_str_24:
+tb_tinybasic__L_str_23:
         db 101,120,101,0
-tb_tinybasic__L_str_25:
+tb_tinybasic__L_str_24:
         db 37,115,46,108,115,116,0
-tb_tinybasic__L_str_26:
+tb_tinybasic__L_str_25:
         db 119,0
-tb_tinybasic__L_str_27:
+tb_tinybasic__L_str_26:
         db 37,115,0
-tb_tinybasic__L_str_28:
+tb_tinybasic__L_str_27:
         db 37,115,46,99,0
+tb_tinybasic__L_str_28:
+        db 112,114,111,103,114,97,109,32,116,111,111,32,108,97,114,103,101,0
+tb_tinybasic__L_str_29:
+        db 67,111,109,112,105,108,97,116,105,111,110,32,101,114,114,111,114,58,32,37,115,10,0
+tb_tinybasic_compile_statement_inverse:
+        db 133,132,141,143,142,140
+tb_tinybasic__L_str_30:
+        db 105,110,118,97,108,105,100,32,115,116,97,116,101,109,101,110,116,0
+tb_tinybasic__L_str_31:
+        db 105,110,118,97,108,105,100,32,102,97,99,116,111,114,0
+tb_tinybasic__L_str_32:
+        db 105,110,118,97,108,105,100,32,118,97,114,105,97,98,108,101,0
 new_Token:
         push rbp
         mov rbp, rsp
@@ -6965,7 +7461,7 @@ tb_runtime_format_to:
         mov r13, rdx
         mov rbx, rsi
         mov r14, rdi
-        lea rdi, [tb_runtime__L_str_17]
+        lea rdi, [tb_runtime__L_str_19]
         mov qword[rbp - 48], rdx
 tb_runtime__LBB23_2:
         movzx eax, byte[rbx]
@@ -6977,7 +7473,7 @@ tb_runtime__LBB23_2:
         movsx esi, al
         mov rdi, r14
         call tb_runtime_write_char
-        lea rdi, [tb_runtime__L_str_17]
+        lea rdi, [tb_runtime__L_str_19]
         jmp tb_runtime__LBB23_2
 tb_runtime__LBB23_5:
         inc rbx
@@ -7051,7 +7547,7 @@ tb_runtime__LBB23_23:
         push 37
         pop rsi
         call tb_runtime_write_char
-        lea rdi, [tb_runtime__L_str_17]
+        lea rdi, [tb_runtime__L_str_19]
         cmp byte[rbx], 37
         jne tb_runtime__LBB23_2
         jmp tb_runtime__LBB23_51
@@ -7104,7 +7600,7 @@ tb_runtime__LBB23_36:
         mov rdi, r14
         call tb_runtime_write_char
 tb_runtime__LBB23_34:
-        lea rdi, [tb_runtime__L_str_17]
+        lea rdi, [tb_runtime__L_str_19]
         jmp tb_runtime__LBB23_51
 tb_runtime__LBB23_37:
         mov rax, qword[r13 + 8]
@@ -7126,7 +7622,7 @@ tb_runtime__LBB23_41:
         push 45
         pop rsi
         call tb_runtime_write_char
-        lea rdi, [tb_runtime__L_str_17]
+        lea rdi, [tb_runtime__L_str_19]
         neg r13
         dec r12d
 tb_runtime__LBB23_43:
@@ -7169,7 +7665,7 @@ tb_runtime__LBB23_48:
 tb_runtime__LBB23_49:
         cmp ebx, -1
         jne tb_runtime__LBB23_48
-        lea rdi, [tb_runtime__L_str_17]
+        lea rdi, [tb_runtime__L_str_19]
         mov rbx, qword[rbp - 56]
 tb_runtime__LBB23_51:
         inc rbx
@@ -7753,130 +8249,238 @@ tb_runtime__LBB35_14:
         pop rdi
         call quit
 tb_runtime__Lfunc_end35:
+save_image:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        mov r15d, edx
+        mov r14, rsi
+        mov r12, rdi
+        call tb_runtime_strlen
+        lea rdi, [rax + 5]
+        call tb_malloc
+        mov rbx, rax
+        mov rdi, rax
+        mov rsi, r12
+        call tb_runtime_strcpy
+        xor eax, eax
+        mov rcx, rbx
+        mov rdx, rbx
+tb_runtime__LBB36_1:
+        movzx esi, byte[rdx]
+        cmp esi, 47
+        je tb_runtime__LBB36_5
+        test esi, esi
+        je tb_runtime__LBB36_3
+        jmp tb_runtime__LBB36_6
+tb_runtime__LBB36_5:
+        lea rcx, [rdx + 1]
+        xor eax, eax
+tb_runtime__LBB36_6:
+        cmp rdx, rcx
+        mov rdi, rdx
+        cmove rdi, rax
+        cmp sil, 46
+        cmove rax, rdi
+        inc rdx
+        jmp tb_runtime__LBB36_1
+tb_runtime__LBB36_3:
+        test rax, rax
+        je tb_runtime__LBB36_7
+        mov byte[rax], 0
+        jmp tb_runtime__LBB36_8
+tb_runtime__LBB36_7:
+        lea rsi, [tb_runtime__L_str_13]
+        mov rdi, rbx
+        call tb_runtime_strcat
+tb_runtime__LBB36_8:
+        mov rdi, rbx
+        call tb_runtime_strlen
+        cmp rax, 4095
+        ja tb_runtime__LBB36_10
+        mov r8d, r15d
+        push 11
+        pop rdi
+        push 5
+        pop rsi
+        mov rdx, rbx
+        mov rcx, r14
+        call native_call
+        test rax, rax
+        js tb_runtime__LBB36_10
+        lea rdi, [tb_runtime__L_str_11]
+        mov rsi, rbx
+        xor eax, eax
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        jmp tb_printf
+tb_runtime__LBB36_10:
+        lea rdi, [tb_runtime__L_str_14]
+        call tb_runtime_fail
+tb_runtime__Lfunc_end36:
 tb_main:
         push rbp
         mov rbp, rsp
+        push r15
         push r14
         push rbx
-        mov r14, rdi
+        sub rsp, 72
+        mov rbx, rdi
         push 14
         pop rdi
         push 2
-        pop rsi
+        pop r15
+        mov rsi, r15
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
         cmp rax, 1
-        jne tb_runtime__LBB36_1
-        lea rbx, [tb_runtime_argument]
-        mov rdi, rbx
-        mov rsi, r14
+        jne tb_runtime__LBB37_1
+        lea r14, [tb_runtime_argument]
+        mov rdi, r14
+        mov rsi, rbx
         call tb_runtime_strcpy
-        lea rax, [tb_runtime__L_str_14]
+        lea rax, [tb_runtime__L_str_16]
         mov qword[tb_runtime_arguments], rax
+        movsx eax, byte[tb_runtime_argument]
         push 1
+        pop rbx
+        cmp eax, 47
+        je tb_runtime__LBB37_7
+        add eax, -48
+        cmp eax, 9
+        ja tb_runtime__LBB37_9
+        cmp byte[tb_runtime_argument+1], 58
+        jne tb_runtime__LBB37_9
+tb_runtime__LBB37_7:
+        lea r14, [tb_runtime_argument]
+        push 8
         pop rdi
+        lea rdx, [rbp - 96]
+        mov rsi, r14
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jne tb_runtime__LBB37_9
+        lea rbx, [tb_runtime_argument]
+        mov qword[tb_runtime_arguments+8], rbx
+        mov rdi, rbx
+        call tb_runtime_strlen
+        mov r14, rax
+        add r14, rbx
+        mov rbx, r15
+tb_runtime__LBB37_9:
         lea rax, [tb_runtime_arguments]
-tb_runtime__LBB36_4:
-        mov cl, byte[rbx]
+tb_runtime__LBB37_10:
+        mov cl, byte[r14]
         test cl, cl
-        je tb_runtime__LBB36_20
-        lea rdx, [rbx + 1]
-        jmp tb_runtime__LBB36_6
-tb_runtime__LBB36_24:
-        mov cl, byte[rbx + 1]
-        inc rbx
+        je tb_runtime__LBB37_26
+        lea rdx, [r14 + 1]
+        jmp tb_runtime__LBB37_12
+tb_runtime__LBB37_28:
+        mov cl, byte[r14 + 1]
+        inc r14
         inc rdx
-tb_runtime__LBB36_6:
+tb_runtime__LBB37_12:
         cmp cl, 9
-        je tb_runtime__LBB36_24
+        je tb_runtime__LBB37_28
         movzx esi, cl
         cmp esi, 32
-        je tb_runtime__LBB36_24
+        je tb_runtime__LBB37_28
         test esi, esi
-        je tb_runtime__LBB36_20
-        cmp rdi, 33
-        je tb_runtime__LBB36_25
-        xor r8d, r8d
+        je tb_runtime__LBB37_26
+        cmp rbx, 33
+        je tb_runtime__LBB37_29
+        xor edi, edi
         cmp cl, 34
-        sete r8b
-        mov rsi, rbx
-        add rsi, r8
-        mov qword[rax + 8*rdi], rsi
-        inc rdi
-        add rdx, r8
-        mov rbx, rdx
-tb_runtime__LBB36_11:
+        sete dil
+        mov rsi, r14
+        add rsi, rdi
+        mov qword[rax + 8*rbx], rsi
+        inc rbx
+        add rdx, rdi
+        mov r14, rdx
+tb_runtime__LBB37_17:
         movzx edx, byte[rsi]
         test edx, edx
-        je tb_runtime__LBB36_18
+        je tb_runtime__LBB37_24
         cmp cl, 34
-        jne tb_runtime__LBB36_15
+        jne tb_runtime__LBB37_21
         cmp edx, 34
-        je tb_runtime__LBB36_14
-        jmp tb_runtime__LBB36_17
-tb_runtime__LBB36_15:
+        je tb_runtime__LBB37_20
+        jmp tb_runtime__LBB37_23
+tb_runtime__LBB37_21:
         cmp edx, 9
-        je tb_runtime__LBB36_14
+        je tb_runtime__LBB37_20
         cmp edx, 32
-        je tb_runtime__LBB36_14
-tb_runtime__LBB36_17:
+        je tb_runtime__LBB37_20
+tb_runtime__LBB37_23:
         inc rsi
-        inc rbx
-        jmp tb_runtime__LBB36_11
-tb_runtime__LBB36_14:
+        inc r14
+        jmp tb_runtime__LBB37_17
+tb_runtime__LBB37_20:
         mov byte[rsi], 0
-        jmp tb_runtime__LBB36_4
-tb_runtime__LBB36_18:
-        mov rbx, rsi
+        jmp tb_runtime__LBB37_10
+tb_runtime__LBB37_24:
+        mov r14, rsi
         cmp cl, 34
-        jne tb_runtime__LBB36_4
-        lea rdi, [tb_runtime__L_str_16]
+        jne tb_runtime__LBB37_10
+        lea rdi, [tb_runtime__L_str_18]
         call tb_runtime_fail
-tb_runtime__LBB36_1:
-        mov rdi, r14
+tb_runtime__LBB37_1:
+        mov rdi, rbx
         call tb_runtime_strlen
         add rax, -4067
         cmp rax, -4097
-        jae tb_runtime__LBB36_21
+        jae tb_runtime__LBB37_3
         push 1
-        pop rax
-        jmp tb_runtime__LBB36_22
-tb_runtime__LBB36_20:
+        pop rbx
+        jmp tb_runtime__LBB37_27
+tb_runtime__LBB37_26:
         lea rsi, [tb_runtime_arguments]
+        mov edi, ebx
         call main
         mov ebx, eax
         call tb_runtime_flush_console
-        mov eax, ebx
-        jmp tb_runtime__LBB36_23
-tb_runtime__LBB36_21:
-        lea rbx, [tb_runtime_argument]
+        jmp tb_runtime__LBB37_27
+tb_runtime__LBB37_3:
+        lea r14, [tb_runtime_argument]
         lea rsi, [tb_runtime__L__const_tb_main_prefix]
-        mov rdi, rbx
+        mov rdi, r14
         call tb_runtime_strcpy
-        mov rdi, rbx
-        mov rsi, r14
+        mov rdi, r14
+        mov rsi, rbx
         call tb_runtime_strcat
-        lea rdx, [tb_runtime__L_str_13]
+        lea rdx, [tb_runtime__L_str_15]
         push 10
         pop rdi
         push 26
         pop rsi
-        mov rcx, rbx
+        mov rcx, r14
         xor r8d, r8d
         call native_call
-        shr rax, 63
-tb_runtime__LBB36_22:
-tb_runtime__LBB36_23:
+        mov rbx, rax
+        shr rbx, 63
+tb_runtime__LBB37_27:
+        mov eax, ebx
+        add rsp, 72
         pop rbx
         pop r14
+        pop r15
         pop rbp
         ret
-tb_runtime__LBB36_25:
-        lea rdi, [tb_runtime__L_str_15]
+tb_runtime__LBB37_29:
+        lea rdi, [tb_runtime__L_str_17]
         call tb_runtime_fail
-tb_runtime__Lfunc_end36:
+tb_runtime__Lfunc_end37:
 tb_runtime__L_str:
         db 80,114,111,103,114,97,109,32,116,111,111,32,108,97,114,103,101,46,10,0
 tb_runtime__L_str_1:
@@ -7903,18 +8507,22 @@ tb_runtime__L_str_11:
         db 83,97,118,101,100,32,37,115,10,0
 tb_runtime__L_str_12:
         db 8,32,8,0
+tb_runtime__L_str_13:
+        db 46,111,117,116,0
+tb_runtime__L_str_14:
+        db 67,97,110,110,111,116,32,99,114,101,97,116,101,32,101,120,101,99,117,116,97,98,108,101,46,32,67,104,101,99,107,32,116,104,101,32,100,101,115,116,105,110,97,116,105,111,110,32,97,110,100,32,114,101,109,111,118,101,32,97,110,121,32,112,114,101,118,105,111,117,115,32,98,117,105,108,100,46,10,0
         align 16
 tb_runtime__L__const_tb_main_prefix:
         db 45,45,101,120,101,99,32,47,80,82,79,71,82,65,77,83,47,84,73,78,89,66,65,83,46,66,73,78,32,0
-tb_runtime__L_str_13:
-        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
-tb_runtime__L_str_14:
-        db 116,105,110,121,98,97,115,0
 tb_runtime__L_str_15:
-        db 84,111,111,32,109,97,110,121,32,111,112,116,105,111,110,115,46,10,0
+        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
 tb_runtime__L_str_16:
-        db 85,110,116,101,114,109,105,110,97,116,101,100,32,112,97,116,104,46,10,0
+        db 116,105,110,121,98,97,115,0
 tb_runtime__L_str_17:
+        db 84,111,111,32,109,97,110,121,32,111,112,116,105,111,110,115,46,10,0
+tb_runtime__L_str_18:
+        db 85,110,116,101,114,109,105,110,97,116,101,100,32,112,97,116,104,46,10,0
+tb_runtime__L_str_19:
         db 48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0
 align 16
 tb_initial:
@@ -7967,6 +8575,12 @@ tb_tinybasic_input_filename:
         rb 8
         align 4
 tb_tinybasic_output:
+        rb 4
+        align 8
+tb_tinybasic_image:
+        rb 8
+        align 4
+tb_tinybasic_cursor:
         rb 4
         align 8
 tb_token_this:
