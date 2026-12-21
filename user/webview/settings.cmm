@@ -1,0 +1,15 @@
+_ini ini;
+
+void LoadIniConfig()
+{
+    ini.path = GetIni(#settings_file, "app.ini");
+    ini.section = "WebView";
+
+    ini.GetString("proxy_address", #proxy_address, sizeof(proxy_address), NULL);
+    ini.GetString("search_engine", #search_engine, sizeof(search_engine), "https://lite.duckduckgo.com/lite/?q=");
+    IF (ini.GetInt("small_font", 0)) font_set_small(true);
+    // SVG/WebP converter, wsrv.nl parameters are appended; empty: such pictures are skipped
+    ini.GetString("image_converter", #image_converter, sizeof(image_converter), "http://wsrv.nl/?url=");
+    IF (!ini.GetInt("show_images", 1)) show_images = false;
+    IF (!ini.GetInt("show_css", 1)) show_css = false;
+}

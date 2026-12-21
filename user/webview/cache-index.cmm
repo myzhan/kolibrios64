@@ -96,3 +96,16 @@ void cache2_drop_big()
 		IF (sz > IMG_CACHE_BIG) cache2_evict(i);
 	}
 }
+
+byte _cache2_load_css(dword key_value, key_name, sec_name, f_name)
+{
+	// key_name = path, key_value = url; add() drops entries whose file is gone
+	cache2_add(key_value, key_name, 1);
+	RETURN true;
+}
+
+byte _cache2_load_sections(dword key_value, key_name, sec_name, f_name)
+{
+	cache2_add(key_value, key_name, 0);
+	RETURN true;
+}

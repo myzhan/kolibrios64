@@ -41,7 +41,27 @@ if (data) {
 
 编译这段原版写法时加 `--address data`，转换器会保留 `size` 的 32 位类型。省略地址标注会触发编译错误。读取失败时两个输出都为零。当前仅读原始字节，未接入 KPACK 自动解压。
 
-`user/webview/cache-index.cmm` 取自原版 `browser/cache.h` 第 61 至 158 行。可将其与 `tests/stage2-desktop/cmm/files.c` 顺序拼接，使用 `--pointer _url --pointer _path --pointer u --pointer p --address data` 编译。测试程序会写入临时磁盘的 `/CACHE`。WebView 主程序仍使用已有缓存实现。
+`user/webview/cache-index.cmm` 取自原版 `browser/cache.h` 第 61 至 158 行及第 220 至 232 行。可将其与 `tests/stage2-desktop/cmm/files.c` 顺序拼接，使用 `--pointer _url --pointer _path --pointer u --pointer p --address data --pointer key_value --pointer key_name --pointer sec_name --pointer f_name` 编译。测试程序会写入临时磁盘的 `/CACHE`，并通过 LibINI 读取测试脚本准备的 `/INDEX.INI`。WebView 主程序仍使用已有缓存实现。
+
+## 动态装载 LibINI
+
+`tools/cmm64/ini.hpp` 通过内核的库装载和按名称查找接口调用 `/LIB/LIBINI.K64`。函数签名取自 `user/libini/libini.h`。库句柄保留到进程退出，缺少库或必要导出时结束进程。
+
+```c
+#include "../lib/obj/libini.h"
+_ini ini;
+char settings_file[256], proxy_address[256];
+void main() {
+    load_dll(libini, #lib_init, 1);
+    ini.path = GetIni(#settings_file, "app.ini");
+    ini.section = "WebView";
+    ini.GetString("proxy_address", #proxy_address, sizeof(proxy_address), NULL);
+}
+```
+
+`GetIni` 依次检查 `/kolibrios/settings/` 和 `/sys/SETTINGS/`，找不到时使用 K64 的 `/SETTINGS/`。目标应为字符数组。支持 `GetInt`、`SetInt`、`GetString` 和 `SetString`。用 `ini_enum_keys stdcall (path, section, #callback)` 枚举键，原版回调依次收到值、键、节名、文件名。字符串仅在回调期间有效，返回零可提前停止。枚举节名可参照 `tests/stage2-desktop/cmm/dl-settings.c`。
+
+原版 `downloader/settings.h` 和 `browser/settings.h` 分别保存在 `user/dl/settings.cmm` 和 `user/webview/settings.cmm`。专项测试将两份代码分别编入独立程序，验证共享配置。桌面 DL 和 WebView 的主程序尚未切换。
 
 ## 对象方法与集合
 
@@ -81,4 +101,4 @@ WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。�
 - 前端处理部分大写控制语句、连写条件、`loop()`、省略重复参数类型、`#变量`、`@函数`、`DSBYTE` 等访问，以及部分方法调用。字符串和注释与代码分开处理。
 - `tools/cmm64/runtime.h` 提供窗口创建、基本绘图、事件、按键、鼠标、主题色和定时器。按已实现的函数绑定少量原版头文件。未知头文件和内联汇编会报错。
 - 当前运行库仅支持一个窗口，画布上限 480,000 像素，文本支持 6×9 和 8×16 字形。原版 MEMSIZE、窗口样式和字体参数未全部复现。进程信息只提供自身的部分字段。
-- 尚缺复杂结构体声明、通用寄存器表达式、库装载与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。
+- 尚缺复杂结构体声明、通用寄存器表达式、LibINI 以外的动态库绑定与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。

@@ -66,7 +66,7 @@ def translate(source, addresses=(), pointers=()):
                 patterns.append(header)
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
-                          '../lib/array.h','../lib/collection.h','../lib/io.h'):
+                          '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -135,6 +135,10 @@ def translate(source, addresses=(), pointers=()):
         if not re.fullmatch(r'[A-Za-z_]\w*', name):
             raise ValueError('invalid pointer identifier: '+name)
         src = re.sub(r'\bdword\s+'+name+r'\b', 'char *'+name, src)
+    src = re.sub(r'\bGetIni\s*\(\s*#(\w+)\s*,', r'cmm_get_ini(\1,', src)
+    src = re.sub(r'\bload_dll\s*\(\s*libini\s*,\s*#lib_init\s*,', 'cmm_load_ini(', src)
+    src = re.sub(r'\bini_enum_(keys|sections)\s+(?:stdcall\s*)?\(([^();]+),\s*#(\w+)\s*\)',
+                 r'cmm_enum_\1<\3>(\2)', src)
     # Use byte addresses throughout, even for #array + offset.
     src = re.sub(r'#(?!define\b|undef\b|if\b|ifdef\b|ifndef\b|endif\b|else\b)(\w+)', r'((addr)&\1)', src)
     src = re.sub(r'@(\w+)(?=\s*\()', r'\1', src)
@@ -172,8 +176,9 @@ def translation_unit(source, addresses, pointers):
     body = translate(source, addresses, pointers)
     runtime = RUNTIME.read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
-    uses_fs = re.search(r'\b(?:cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
-    if not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
+    uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
+    if not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -195,6 +200,9 @@ def translation_unit(source, addresses, pointers):
     objects = RUNTIME.with_name('objects.hpp').read_text()
     if uses_fs:
         objects += '\n'+RUNTIME.with_name('fs.hpp').read_text()
+    if uses_ini:
+        abi = (ROOT/'user/libini/libini.h').read_text()
+        objects += '\nnamespace NativeIni {\n'+abi+'\n}\n'+RUNTIME.with_name('ini.hpp').read_text()
     unit = ['extern "C" {', runtime, 'void cmm_entry();', '}', objects, *forwards, body]
     return 'cpp', '\n'.join(unit)
 

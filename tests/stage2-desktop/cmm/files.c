@@ -28,5 +28,12 @@ void main() {
     cache2_drop_big();
     if (cache2_is_contain(picture) || file_exists(#picture)) return;
     if (cache2.total_size!=5 || !cache2_is_contain(sheet)) return;
+    load_dll(libini, #lib_init,1);
+    ini_enum_keys stdcall ("/INDEX.INI", "css", #_cache2_load_css);
+    ini_enum_keys stdcall ("/INDEX.INI", "img", #_cache2_load_sections);
+    char url[]="https://site/a?x=y";
+    if (!cache2_is_contain(url) || !cache2.css.get(cache2.cur)) return;
+    if (!cache2_is_contain(picture) || cache2.css.get(cache2.cur)) return;
+    if (cache2.total_size!=15) return;
     CreateFile(2,"OK","/CACHE/PASS");
 }

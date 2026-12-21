@@ -66,7 +66,7 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE')}
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
@@ -117,10 +117,23 @@ void main() {
     cache.write_bytes((ROOT/'user/webview/cache-index.cmm').read_bytes()+b'\n'+
                       (HERE/'cmm/files.c').read_bytes())
     cache_flags = ('--pointer','_url','--pointer','_path','--pointer','u','--pointer','p',
-                   '--address','data')
+                   '--address','data','--pointer','key_value','--pointer','key_name',
+                   '--pointer','sec_name','--pointer','f_name')
+    for app,fixture in [('webview','web'),('dl','dl')]:
+        source=(HERE/('cmm/'+fixture+'-settings.c')).read_bytes()
+        original=(ROOT/'user'/app/'settings.cmm').read_bytes()
+        (work/(fixture+'.c')).write_bytes(source.replace(b'// SETTINGS',original))
+    config=work/'app.ini'
+    config.write_bytes(b'[WebView]\r\nsmall_font=1\r\nshow_images=0\r\n[Keep]\r\nkey=value\r\n')
+    manifest['/SETTINGS/APP.INI']=config
+    index=work/'index.ini'
+    index.write_bytes(b'[css]\n/CACHE/SITE.CSS=https://site/a?x=y\n[img]\n/CACHE/SITE.CSS=/CACHE/PIX.BIN\n')
+    manifest['/INDEX.INI']=index
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
                              ('cache',cache,cache_flags),
+                             ('webcfg',work/'web.c',()),
+                             ('dlcfg',work/'dl.c',('--pointer','section','--pointer','path')),
                              ('controls', HERE/'cmm/controls.c', ()),
                              ('array', ROOT/'user/cmm_array/array.c', ()),
                              ('collections', ROOT/'user/cmm_collections/collections.c', ()),
@@ -218,6 +231,17 @@ void main() {
             except fat['Fat32Error']:
                 return False
         ui.wait('WebView cache and file operations',saved)
+        def config_saved(name):
+            try:
+                volume=fat['Fat32'](disk.read_bytes())
+                data=volume.read('/SETTINGS/APP.INI')
+                return (volume.read('/'+name+'.OK')==b'OK' and b'small_font=0' in data and
+                        b'proxy_address=http://proxy/' in data and b'[Keep]\r\nkey=value' in data)
+            except fat['Fat32Error']:
+                return False
+        for name in ('web','dl'):
+            launch(name+'cfg')
+            ui.wait(name+' shared APP.INI',lambda f:config_saved(name.upper()))
         launch('collections')
         def board(_):
             try:
@@ -258,7 +282,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, native LibINI, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':
