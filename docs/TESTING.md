@@ -261,7 +261,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
-`python3 -B tests/stage2-desktop/check-cmm64.py --bin-dir build/fasm2` 在宿主机检查语法转换、拒绝不支持的头文件与汇编，并编译 WebView 颜色模块。随后用 Clang 和项目 fasm2 从原版 C-- 源码构建三个程序，在 QEMU 中验证窗口模板退出、Base64 编码、定时器回调及取消。工具设置见 [CMM64.md](CMM64.md)。
+`python3 -B tests/stage2-desktop/check-cmm64.py --bin-dir build/fasm2` 在宿主机检查语法转换、拒绝不支持的头文件与汇编，并编译 WebView 颜色模块。随后用 Clang 和项目 fasm2 从原版 C-- 源码及测试入口构建六个程序，在 QEMU 中验证窗口模板退出、Base64 编码、定时器回调及取消、万项数组和字典、RGB 混色与历史记录分支。集合用例还会读取 BOARD 保存的日志，逐项核对补零、交换和弹出操作。工具设置见 [CMM64.md](CMM64.md)。
 
 ## TextEdit
 

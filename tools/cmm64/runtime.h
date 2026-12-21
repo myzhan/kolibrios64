@@ -3,7 +3,9 @@ typedef unsigned char byte;
 typedef unsigned short word;
 typedef unsigned int dword;
 typedef unsigned long qword, addr;
+#ifndef __cplusplus
 typedef struct { int left,top,width,height; dword background; const char *caption; void (*ondraw)(void); } window;
+#endif
 _Static_assert(sizeof(addr)==sizeof(void*) && sizeof(dword)==4,"K64 data model");
 extern long cmm_call(long,long,long,long,long);
 extern unsigned long cmm_ticks(void);

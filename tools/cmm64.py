@@ -52,9 +52,16 @@ def translate(source, addresses=(), pointers=()):
     if '__CMM_LITERAL_' in source:
         raise ValueError('reserved literal placeholder in input')
     src = LEX.sub(protect, source)
+    patterns = []
+
     def binding(match):
         header = literals[int(match[1])][1:-1].replace('\\','/')
-        if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h'):
+        if header in ('../lib/patterns/rgb.h', '../lib/patterns/history.h'):
+            if header not in patterns:
+                patterns.append(header)
+            return ''
+        if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
+                          '../lib/array.h','../lib/collection.h','../lib/io.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -67,13 +74,20 @@ def translate(source, addresses=(), pointers=()):
     src = re.sub(r'\b([01]+)[bB]\b', r'0b\1', src)
     src = re.sub(r'\b[A-Z]+\b', lambda m: KEYWORDS.get(m[0], m[0]), src)
     src = conditions(src)
+    src = re.sub(r'\bcalc(?=\s*\()', '', src)
     src = re.sub(r'\bloop\s*\(\s*\)', 'for (;;)', src)
     src = re.sub(r'\bTimer\s*\.\s*revise\b', 'cmm_revise', src)
     src = re.sub(r'\b(sc|mouse)\s*\.\s*get(?=\s*\()', r'cmm_\1_get', src)
-    src = re.sub(r'\bwindow\s+(\w+)\s*=\s*0\s*;', r'window \1={0};', src)
+    src = re.sub(r'\b(window|collection_int|collection|Array|Dictionary)\s+(\w+)\s*=\s*0\s*;', r'\1 \2={};', src)
     src = re.sub(r'\bvoid\s+main\s*\(', 'void cmm_entry(', src)
     src = re.sub(r'\binline\s+', 'static inline ', src)
     src = re.sub(r':dword\s+(\w+)\s*=\s*(__CMM_LITERAL_\d+__)', r'static const char \1[]=\2', src)
+
+    # C-- also permits local declarations between the signature and opening brace.
+    src = re.sub(r'(\b\w+\s+\w+\s*\([^(){};]*\))\s*((?:\w+\s+\w+\s*(?:=\s*\{\}|=\s*\w+)?\s*;\s*)+)\{',
+                 r'\1 {\n\2', src)
+    src = re.sub(r'(?m)^([ \t]*):(?=struct\b|\w+\s+\w+\s*(?:::|\())', r'\1', src)
+    src = re.sub(r'(\.(?:ondraw|onkey|onbutton)\s*=\s*)#(\w+)', r'\1&\2', src)
 
     def signature(m):
         # C-- carries the last explicit type through a parameter list.
@@ -88,7 +102,19 @@ def translate(source, addresses=(), pointers=()):
                 return m[0]
             params.append(('addr' if name in addresses else kind)+' '+name)
         return m[1]+', '.join(params)+')'
-    src = re.sub(r'(\b(?:void|byte|word|dword|qword|int|char)\s+\w+\s*\()([^()]+)\)(?=\s*\{)', signature, src)
+    src = re.sub(r'(\b(?:void|byte|word|dword|qword|int|char)\s+(?:\w+::)?\w+\s*\()([^()]+)\)(?=\s*\{)', signature, src)
+    # C-- functions may return the last explicit EAX computation. Limit
+    # this to straight-line bodies: no implicit incoming register state.
+    def accumulator(m):
+        body = m[2]
+        if not re.search(r'\bEAX\s*=(?!=)',body) or re.search(r'\breturn\b',body):
+            return m[0]
+        if not re.fullmatch(r'(?:\s*EAX\s*(?:[+*/&|^-]|<<|>>)?=[^;]+;)+\s*',body):
+            return m[0]
+        if not re.match(r'\s*EAX\s*=(?!=)',body):
+            return m[0]
+        return m[1]+'dword EAX;'+body+'return EAX;}'
+    src = re.sub(r'(\bdword\s+(?:\w+::)?\w+\s*\([^()]*\)\s*\{)([^{}]*)\}', accumulator, src)
     for name in addresses:
         if not re.fullmatch(r'[A-Za-z_]\w*', name):
             raise ValueError('invalid address identifier: '+name)
@@ -104,14 +130,57 @@ def translate(source, addresses=(), pointers=()):
     def access(m):
         return '(*('+m[1].lower()+' *)(addr)('+m[2]+'))'
     src = re.sub(r'\bDS(BYTE|WORD|DWORD|QWORD)\[([^\[\]]+)\]', access, src)
-    return re.sub(r'__CMM_LITERAL_(\d+)__', lambda m: literals[int(m[1])], src)
+    body = re.sub(r'__CMM_LITERAL_(\d+)__', lambda m: literals[int(m[1])], src)
+    return '\n'.join([*(pattern_source(Path(h).name) for h in patterns), body])
+
+
+def pattern_source(name):
+    source = (RUNTIME.parent/'patterns'/name).read_text()
+    if name == 'history.h':
+        # The 32-bit source stores both input and result pointers in dwords.
+        # Reclaim the abandoned forward branch before appending another URL.
+        source = source.replace('dword in)', 'const char *in)')
+        source = source.replace('dword current()', 'char *current()')
+        source = source.replace('dword _history::current()', 'char *_history::current()')
+        source = source.replace('strcmp(', 'cmm_compare(')
+        source = source.replace('items.count = active;', 'items.truncate(active);')
+        source = source.replace('active==1', 'active<=1')
+    return translate(source)
+
+
+def translation_unit(source, addresses, pointers):
+    body = translate(source, addresses, pointers)
+    runtime = RUNTIME.read_text()
+    masked = LEX.sub(lambda m: ' '*len(m[0]), body)
+    if not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+        return 'c', runtime+'\n'+body
+    # Namespace-qualified definitions supply argument types omitted from
+    # C-- class declarations. Keep forward calls (including #callbacks) valid.
+    methods = {}
+    for m in re.finditer(r'\b(\w+)::(\w+)\s*\(([^()]*)\)\s*\{', masked):
+        methods[m[1],m[2]] = body[m.start(3):m.end(3)]
+    edits = []
+    for cls in re.finditer(r'\bstruct\s+(\w+)\s*\{([^{}]*)\}', masked):
+        for decl in re.finditer(r'\b(\w+)\s*\(\s*\)\s*;', cls[2]):
+            params = methods.get((cls[1],decl[1]))
+            if params:
+                at = cls.start(2)+decl.start()+decl[0].index('(')+1
+                edits.append((at, params))
+    for at, params in reversed(edits):
+        body = body[:at]+params+body[at:]
+    forwards = []
+    for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
+        forwards.append(m[0]+';')
+    objects = RUNTIME.with_name('objects.hpp').read_text()
+    unit = ['extern "C" {', runtime, 'void cmm_entry();', '}', objects, *forwards, body]
+    return 'cpp', '\n'.join(unit)
 
 
 def generate(source, addresses, clang, pointers=()):
-    body = translate(source, addresses, pointers)
+    ext, body = translation_unit(source, addresses, pointers)
     with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder)/'app.c'
-        path.write_bytes((RUNTIME.read_text()+'\n'+body).encode('latin1'))
+        path = Path(folder)/('app.'+ext)
+        path.write_bytes(body.encode('latin1'))
         assembly = compile_c(path, clang, extra_flags=('-mno-sse','-mno-sse2','-Werror',
             '-Werror=pointer-to-int-cast','-Werror=int-to-pointer-cast','-Wshorten-64-to-32'))
     result = fasm_source(assembly, 'cmm', 'CMM_DATA', initialized_data=True)
@@ -124,7 +193,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('source', type=Path)
     ap.add_argument('-o','--output', required=True, type=Path)
-    ap.add_argument('--emit', choices=('bin','asm','c'), default='bin')
+    ap.add_argument('--emit', choices=('bin','asm','c','cpp'), default='bin')
     ap.add_argument('--address', action='append', default=[], help='dword holding a byte address')
     ap.add_argument('--pointer', action='append', default=[], help='dword used as char *')
     ap.add_argument('--clang', default=os.getenv('CLANG','clang'))
@@ -133,8 +202,11 @@ def main():
     args = ap.parse_args()
     try:
         source = args.source.read_text(encoding='latin1')
-        if args.emit=='c':
-            args.output.write_bytes((RUNTIME.read_text()+'\n'+translate(source,args.address,args.pointer)).encode('latin1'))
+        if args.emit in ('c','cpp'):
+            ext, body = translation_unit(source, args.address, args.pointer)
+            if args.emit=='c' and ext=='cpp':
+                raise ValueError('object methods require --emit cpp')
+            args.output.write_bytes(body.encode('latin1'))
             return
         code = generate(source, args.address, args.clang, args.pointer)
         if args.emit=='asm':

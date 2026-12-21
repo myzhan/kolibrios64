@@ -1,6 +1,6 @@
 # 从 Kolibri C-- 源码生成原生 64 位程序
 
-`tools/cmm64.py` 在宿主机处理 Kolibri C-- 的一部分语法，用 Clang 生成 x86-64 指令，再由项目的 fasm2 组装为 `K64APP01`。当前可直接编译原版窗口模板和定时器示例，也可复用单独的函数或库。系统内尚无 C-- 编译器。
+`tools/cmm64.py` 在宿主机处理 Kolibri C-- 的一部分语法，用 Clang 生成 x86-64 指令，再由项目的 fasm2 组装为 `K64APP01`。当前可直接编译原版窗口模板、定时器、数组和集合示例，也可复用单独的函数或库。系统内尚无 C-- 编译器。
 
 ## 编译与运行
 
@@ -11,13 +11,29 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c -o /tmp/timers.bin
 python3 -B tools/cmm64.py tests/stage2-desktop/cmm/template.c -o /tmp/blank.bin
 ```
 
-常规构建已经包含定时器示例。在桌面“运行”输入 `timers`，窗口从 Start! 开始每秒更新一次，计数到 10 时取消回调。程序和源码也装在 `/KOLIBRIOS/DEVELOP/C--/EXAMPLES/`。修改定时器或运行库后用以下命令更新常规构建使用的汇编文件。
+常规构建已经包含 timers、array、collections 三个示例。在桌面“运行”输入 `timers`，窗口从 Start! 开始每秒更新一次，计数到 10 时取消回调。程序和源码也装在 `/KOLIBRIOS/DEVELOP/C--/EXAMPLES/`。修改定时器或运行库后用以下命令更新常规构建使用的汇编文件。
 
 ```sh
 python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers/core.inc
 ```
 
 `--emit asm` 产出供 fasm2 包含的代码段。入口和系统调用包装见 `user/common/cmm64.inc`。常规构建使用仓库内已生成的代码。新增应用可参照 `user/cmm_timers/cmm_timers.asm`，并加入构建脚本和桌面清单。
+
+## 对象方法与集合
+
+在“运行”输入 `array`。原版例程先向数组和字典各写入 10,000 项，再显示改动过的三行。预期结果为 `9990 345`、`120 222` 和 `123 Okey`。输入 `collections` 会自动打开 BOARD，展示整数和字符串集合的操作结果。
+
+```sh
+python3 -B tools/cmm64.py user/cmm_array/array.c --emit cpp -o /tmp/array.cpp
+python3 -B tools/cmm64.py user/cmm_array/array.c --emit asm -o user/cmm_array/core.inc
+python3 -B tools/cmm64.py user/cmm_collections/collections.c --emit asm -o user/cmm_collections/core.inc
+```
+
+包含对象方法的源码走独立的 C++17 编译路径，不依赖 C++ 标准库。前端可从 `Type::method` 定义补全简单结构体中省略的参数类型，处理函数体前的局部变量和窗口回调前向引用。用 `--emit cpp` 可以查看中间代码。
+
+- `tools/cmm64/objects.hpp` 提供 window、Array、Dictionary、collection_int 和 collection。字典复制键并逐字节比对，值可容纳 64 位地址。字符串集合在 pop、drop 和截断时释放对应副本。容器使用原生进程堆，按大小复用已释放的块。
+- 编译器可直接处理 `../lib/patterns/rgb.h` 和 `../lib/patterns/history.h`，包含路径支持两种斜杠。历史记录模块在转换时适配字符串指针、空列表后退和前进分支截断。RGB 模块支持只含连续 EAX 赋值的隐式返回。
+- 容器的内存布局已改变。直接访问旧版树节点、字符串偏移表或把对象按固定字节数复制的代码仍须单独迁移。
 
 ## 迁移指针
 
@@ -34,11 +50,11 @@ python3 -B tools/cmm64.py tests/stage2-desktop/cmm/base64.h \
 
 WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。运行 `python3 -B user/webview/generate-css.py` 时，生成器调用 `translate(..., pointers=('_s',))`，把调色板放进只读区并生成临时头文件。64 位适配层把 CSS 字节区间复制到限长缓冲区，供原版 GetColor 转小写。透明通道、渐变和 rgb() 继续由 64 位代码处理。
 
-原始输入取自 `cmm_apps` 提交 `d8a5b5d16d0b94a5c8103af1b562bc676172b529` 的 `examples/timers.c`、`template/t.c`、`lib/base64.h` 和 `browser/engine/colors.h`，保留代码内容并清理行尾空白。正常构建不依赖本地参考仓库。
+原始输入取自 `cmm_apps` 提交 `d8a5b5d16d0b94a5c8103af1b562bc676172b529` 的 `examples/array.c`、`examples/collections.c`、`lib/patterns/rgb.h`、`lib/patterns/history.h`、`examples/timers.c`、`template/t.c`、`lib/base64.h` 和 `browser/engine/colors.h`，保留代码内容并清理行尾空白。正常构建不依赖本地参考仓库。
 
 ## 支持边界
 
 - 前端处理部分大写控制语句、连写条件、`loop()`、省略重复参数类型、`#变量`、`@函数`、`DSBYTE` 等访问，以及部分方法调用。字符串和注释与代码分开处理。
 - `tools/cmm64/runtime.h` 提供窗口创建、基本绘图、事件、按键、鼠标、主题色和定时器。按已实现的函数绑定少量原版头文件。未知头文件和内联汇编会报错。
 - 当前运行库仅支持一个窗口，画布上限 480,000 像素，文本使用 8×16 字形。原版 MEMSIZE、窗口样式和字体参数未全部复现。进程信息只提供自身的部分字段。
-- 尚缺通用结构体方法、寄存器表达式、库装载与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。
+- 尚缺复杂结构体声明、通用寄存器表达式、库装载与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。

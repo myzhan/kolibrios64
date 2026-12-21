@@ -66,7 +66,8 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {'/PROGRAMS/RUN.BIN': files['/PROGRAMS/RUN.BIN']}
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD')}
+    fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
     sample.write_bytes((HERE/'cmm/base64.h').read_bytes()+b'''
@@ -85,14 +86,46 @@ void main()
     }
 }
 ''')
-    for name, src, flags in [('timers', ROOT/'user/cmm_timers/timers.c', ()),
+    rgb = work/'rgb.c'
+    rgb.write_bytes(rb'''
+#include "../lib/patterns/rgb.h"
+#include "..\lib\patterns\history.h"
+_history history;
+void main() {
+    loop() switch(WaitEvent()) {
+        case evReDraw:
+            DefineAndDrawWindow(20,30,360,160,WINDOW_NORMAL,0xDED7CE,"RGB",0);
+            history.clear();
+            if (history.back() || history.current()) ExitProcess();
+            history.add("one");
+            if (history.add("one")) ExitProcess();
+            history.add("two");
+            if (!history.back() || !history.forward()) ExitProcess();
+            if (history.forward() || !history.back()) ExitProcess();
+            history.add("other");
+            if (history.forward() || history.items.count!=2) ExitProcess();
+            WriteText(10,100,0x90,0,history.current());
+            rgb.SetRgb(255,0,0);
+            DrawBar(0,0,80,80,MixColors(rgb.RgbToDword(),0x00FF00,127));
+            break;
+        case evButton: ExitProcess();
+        case evKey: GetKeys(); break;
+    }
+}
+''')
+    for name, src, flags in [('array', ROOT/'user/cmm_array/array.c', ()),
+                             ('collections', ROOT/'user/cmm_collections/collections.c', ()),
+                             ('rgb', rgb, ()),
+                             ('timers', ROOT/'user/cmm_timers/timers.c', ()),
                              ('blank', HERE/'cmm/template.c', ()),
                              ('encode', sample, ('--address','data','--address','buffer','--address','end'))]:
         output = work/(name+'.bin')
         compile_app(src, output, *flags)
         manifest['/PROGRAMS/'+name.upper()+'.BIN'] = output
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
-    with HW['machine'](work, bin_dir, disk, serial=f'file:{serial}', memory=256):
+    drive = f'if=none,id=desktop,format=raw,file={disk}'
+    with HW['machine'](work, bin_dir, serial=f'file:{serial}', memory=256,
+                       devices=('virtio-blk-pci,drive=desktop',), drives=(drive,)):
         ui = Desktop(work)
         ui.wait('desktop', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
 
@@ -103,8 +136,8 @@ void main()
                 ui.key(ch)
             ui.key('ret')
 
-        def text(x,y,value):
-            expected = HW['runtime']['glyph_line'](value,bytes(3),bytes.fromhex('ded7ce'))
+        def text(x,y,value,ink='000000',bg='ded7ce'):
+            expected = HW['runtime']['glyph_line'](value,bytes.fromhex(ink),bytes.fromhex(bg))
             w = len(value)*24
             start = 3*(1024*y+x)
             return lambda frame: all(frame[start+i*3072:start+i*3072+w] == expected[i*w:(i+1)*w]
@@ -118,6 +151,28 @@ void main()
         ui.click(250,200)
         ui.key('esc')
         ui.wait('template Esc', lambda frame: not solid(frame))
+        launch('collections')
+        def board(_):
+            try:
+                content = fat['Fat32'](disk.read_bytes()).read('/BOARDLOG.TXT')
+            except fat['Fat32Error']:
+                return None
+            return content if b'Kolibri' in content else None
+        log = ui.wait('collection output',board)
+        expected = []
+        for values in ('0 1 2 3','0 1 4','0 9 4','0 9 4 0 0 0 6','4 9 0 0 0 0 6'):
+            expected.extend(['-> '+values,*values.split()])
+        expected.extend(['Hello','World','Hello','0','Hello','Kolibri'])
+        assert ('\n'.join(expected)+'\n').encode() in log, log[-300:]
+        ui.key('esc')
+        launch('array')
+        for n,(key,value) in enumerate([('9990','345'),('120','222'),('123','Okey')]):
+            for x,v in ((215,key),(295,value)):
+                ui.wait('array lookup '+v,text(x,234+n*25,v,'ff0000','ffffff'))
+        ui.click(538,212)
+        launch('rgb')
+        ui.wait('RGB methods',lambda f:f[3*(80*1024+40):3*(80*1024+40)+3]==bytes.fromhex('7f8000'))
+        ui.wait('history branch',text(30,154,'other'))
         launch('encode')
         ui.wait('Base64 result',text(30,64,'S2V2aW4gdmFuIFpvbm5ldmVsZA=='))
         launch('timers')
@@ -127,7 +182,7 @@ void main()
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- template, Base64 and interval callback on K64')
+    print('PASS C-- template, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':
