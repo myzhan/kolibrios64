@@ -14,7 +14,12 @@ extern unsigned pixels[] __attribute__((visibility("hidden")));
 #define IMAGE_ROWS 12
 #endif
 enum { W=768,H=464,BG=0x1d272f,LINE=0x00b9a0,INK=0xffffff,
-       VALUE=0xec9300,NAME=0x22b14c, COLS=92, HISTORY=16, LOG=11,
+       VALUE=0xec9300,NAME=0x22b14c, COLS=92, HISTORY=16,
+#ifdef KOLDBG
+       LOG=320, // Retain a full 256-entry breakpoint listing plus context.
+#else
+       LOG=11,
+#endif
        LIMIT=8*1024*1024, SYMBOLS=2048 };
 typedef struct {
     Word pid;

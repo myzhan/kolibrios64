@@ -80,6 +80,27 @@ def check(work, bin_dir):
 
         run(ui, 'koldbg /programs/scancode.bin native64')
         ui.wait('suspended at first instruction', loaded)
+        command('help')
+        ui.wait('original help groups', lambda f: log(f, 'List of known command groups'))
+        command('h control')
+        ui.wait('end of long help', lambda f: log(f, 'p [<num>]'))
+        ui.key('shift-pgup')
+        ui.wait('older command output', lambda f: log(f, 'List of control commands') and
+                matches(f, 704, 217, 'Shift+PgDn', YELLOW, BACK))
+        ui.key('shift-pgdn')
+        ui.wait('return to latest output', lambda f: log(f, 'p [<num>]') and
+                not matches(f, 704, 217, 'Shift+PgDn', YELLOW, BACK))
+        command('h data')
+        ui.wait('native data commands', lambda f: log(f, 'u [<expression>]'))
+        command('h breakpoints')
+        ui.wait('breakpoint commands', lambda f: log(f, 'bl [<number>]'))
+        command('h g')
+        ui.wait('command syntax with continuation', lambda f: log(f, 'Usage: g') and
+                log(f, '   or: g <expression>'))
+        command('h doload')
+        ui.wait('test program syntax', lambda f: log(f, 'Usage: doload'))
+        command('h nope')
+        ui.wait('reject unknown help topic', lambda f: log(f, 'Unknown command. Type help.'))
         check_memory(ui, command)
         command('? myentry')
         ui.wait('automatic symbol file', lambda f: log(f, '= 0000000100400018h'))

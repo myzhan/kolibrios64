@@ -21,59 +21,63 @@ koldbg_main:
         mov rdi, rbx
         call load_program
 kdbg_LBB0_3:
+        push 1
+        pop rdx
         push 8
         pop r13
 kdbg_LBB0_4:
+        test edx, edx
+        je kdbg_LBB0_124
         xor eax, eax
         lea rdx, [pixels]
-kdbg_LBB0_5:
+kdbg_LBB0_6:
         cmp rax, 1425408
-        je kdbg_LBB0_7
+        je kdbg_LBB0_8
         mov dword[rax + rdx], 1910575
         add rax, 4
-        jmp kdbg_LBB0_5
-kdbg_LBB0_7:
-        xor eax, eax
-        push 4
-        pop r14
-        mov r15b, 6
+        jmp kdbg_LBB0_6
 kdbg_LBB0_8:
+        xor eax, eax
+        mov r14b, 6
+        push 4
+        pop r15
+kdbg_LBB0_9:
         cmp rax, 760
-        je kdbg_LBB0_10
+        je kdbg_LBB0_11
         mov ecx, 65535
         mov dword[rdx + 4*rax + 1320976], ecx
         mov dword[rdx + 4*rax + 850960], ecx
         mov dword[rdx + 4*rax + 399376], ecx
         mov dword[rdx + 4*rax + 73744], ecx
         inc rax
-        jmp kdbg_LBB0_8
-kdbg_LBB0_10:
+        jmp kdbg_LBB0_9
+kdbg_LBB0_11:
         mov eax, dword[state]
         lea rcx, [kdbg_L_str_70]
         cmp eax, 1
-        je kdbg_LBB0_16
+        je kdbg_LBB0_17
         cmp eax, 2
-        je kdbg_LBB0_14
+        je kdbg_LBB0_15
         cmp eax, 4
-        jne kdbg_LBB0_15
+        jne kdbg_LBB0_16
         lea rcx, [kdbg_L_str_72]
-        jmp kdbg_LBB0_16
-kdbg_LBB0_14:
-        lea rcx, [kdbg_L_str_71]
-        jmp kdbg_LBB0_16
+        jmp kdbg_LBB0_17
 kdbg_LBB0_15:
+        lea rcx, [kdbg_L_str_71]
+        jmp kdbg_LBB0_17
+kdbg_LBB0_16:
         cmp eax, 3
         lea rcx, [kdbg_L_str_74]
         lea rax, [kdbg_L_str_73]
         cmove rcx, rax
-kdbg_LBB0_16:
+kdbg_LBB0_17:
         mov edi, r13d
-        mov esi, r14d
+        mov esi, r15d
         mov edx, 16776960
         call draw_text
         mov rbx, qword[child]
         test rbx, rbx
-        je kdbg_LBB0_18
+        je kdbg_LBB0_19
         lea rdi, [kdbg_L_str_75]
         call begin
         mov rdi, rbx
@@ -85,38 +89,38 @@ kdbg_LBB0_16:
         lea rdi, [executable]
         call append
         mov edi, 192
-        mov esi, r14d
+        mov esi, r15d
         mov edx, 12632256
         lea rcx, [line]
         call draw_text
-kdbg_LBB0_18:
-        mov r14b, 29
+kdbg_LBB0_19:
+        mov r15b, 29
         xor r12d, r12d
         xor r13d, r13d
-kdbg_LBB0_19:
+kdbg_LBB0_20:
         movzx eax, r13b
-        div r15b
+        div r14b
         cmp r13, 18
-        je kdbg_LBB0_25
+        je kdbg_LBB0_26
         movzx eax, al
         imul eax, eax, 96
-        mov ecx, r14d
+        mov ecx, r15d
         sub cl, al
         movzx eax, r13b
-        div r15b
+        div r14b
         movzx ebx, al
         shl ebx, 8
         lea edi, [rbx + 8]
-        movzx r15d, cl
+        movzx r14d, cl
         lea rax, [names]
         mov rcx, qword[r12 + rax]
-        mov esi, r15d
+        mov esi, r14d
         mov edx, 65535
         call draw_text
         lea rdi, [kdbg_L_str_2]
         call begin
         cmp byte[valid], 0
-        je kdbg_LBB0_23
+        je kdbg_LBB0_24
         lea rax, [regs]
         mov rdi, qword[r12 + rax]
         push 16
@@ -124,7 +128,7 @@ kdbg_LBB0_19:
         call hex
         mov edx, 12632256
         cmp byte[changed], 1
-        jne kdbg_LBB0_24
+        jne kdbg_LBB0_25
         lea rax, [regs]
         mov rax, qword[r12 + rax]
         lea rcx, [last]
@@ -132,23 +136,23 @@ kdbg_LBB0_19:
         mov edx, 16776960
         mov eax, 12632256
         cmove edx, eax
-        jmp kdbg_LBB0_24
-kdbg_LBB0_23:
+        jmp kdbg_LBB0_25
+kdbg_LBB0_24:
         lea rdi, [kdbg_L_str_77]
         call append
         mov edx, 12632256
-kdbg_LBB0_24:
+kdbg_LBB0_25:
         or ebx, 72
         mov edi, ebx
-        mov esi, r15d
+        mov esi, r14d
         lea rcx, [line]
         call draw_text
         inc r13
         add r12, 8
-        add r14b, 16
-        mov r15b, 6
-        jmp kdbg_LBB0_19
-kdbg_LBB0_25:
+        add r15b, 16
+        mov r14b, 6
+        jmp kdbg_LBB0_20
+kdbg_LBB0_26:
         cmp dword[code], 0
         lea rax, [kdbg_L_str_78]
         lea rcx, [kdbg_L_str_79]
@@ -159,14 +163,14 @@ kdbg_LBB0_25:
         cmp qword[live_bytes], 0
         cmovne rcx, rax
         push 8
-        pop r13
-        mov edi, r13d
+        pop r14
+        mov edi, r14d
         mov esi, 135
         mov edx, 65280
         call draw_text
         mov rbx, qword[size]
         test rbx, rbx
-        je kdbg_LBB0_27
+        je kdbg_LBB0_28
         lea rdi, [kdbg_L_str_82]
         call begin
         mov rdi, qword[entry]
@@ -176,95 +180,96 @@ kdbg_LBB0_25:
         lea rdi, [kdbg_L_str_83]
         call append
         mov rdi, rbx
-        mov esi, r13d
+        mov esi, r14d
         call hex
         mov edi, 208
         mov esi, 135
         mov edx, 12632256
         lea rcx, [line]
         call draw_text
-        mov r12, qword[size]
-        jmp kdbg_LBB0_28
-kdbg_LBB0_27:
-        xor r12d, r12d
+        mov r13, qword[size]
+        jmp kdbg_LBB0_29
 kdbg_LBB0_28:
-        mov r15, qword[offset]
-        mov qword[following], r15
-        mov rax, qword[live_bytes]
-        sub r12, r15
-        test rax, rax
-        cmovne r12, rax
-        xor ebx, ebx
+        xor r13d, r13d
 kdbg_LBB0_29:
+        mov r14, qword[offset]
+        mov qword[following], r14
+        mov rax, qword[live_bytes]
+        sub r13, r14
+        test rax, rax
+        cmovne r13, rax
+        xor ebx, ebx
+kdbg_LBB0_30:
         cmp ebx, 6
-        ja kdbg_LBB0_114
-        test r12, r12
-        je kdbg_LBB0_114
-        mov rax, r15
+        ja kdbg_LBB0_115
+        test r13, r13
+        je kdbg_LBB0_115
+        mov rax, r14
         sub rax, qword[offset]
         lea rcx, [memory]
         add rax, rcx
-        mov r14, qword[image]
-        add r14, r15
+        mov r12, qword[image]
+        add r12, r14
         cmp qword[live_bytes], 0
-        cmovne r14, rax
+        cmovne r12, rax
         mov dword[rbp - 64], ebx
         shl ebx, 4
         add ebx, 157
         lea rdi, [kdbg_L_str_2]
         call begin
-        add r15, qword[base]
-        mov rdi, r15
+        add r14, qword[base]
+        mov rdi, r14
         push 16
         pop rsi
         call hex
-        cmp qword[regs], r15
+        cmp qword[regs], r14
         mov edx, 65535
         mov eax, 16776960
         cmove edx, eax
         cmp byte[valid], 0
         mov eax, 65535
         cmove edx, eax
-        mov edi, r13d
+        push 8
+        pop rdi
         mov esi, ebx
         lea rcx, [line]
         call draw_text
         cmp qword[live_bytes], 0
         setne al
-        mov r13d, dword[code]
-        test r13d, r13d
+        mov r15d, dword[code]
+        test r15d, r15d
         setne cl
         and cl, al
         cmp cl, 1
-        jne kdbg_LBB0_34
+        jne kdbg_LBB0_35
         mov rdi, qword[following]
         add rdi, qword[base]
         call breakpoint
         push 1
-        pop r13
+        pop r15
         test eax, eax
-        js kdbg_LBB0_34
+        js kdbg_LBB0_35
         mov edi, 136
         mov esi, ebx
         mov edx, 16776960
         lea rcx, [kdbg_L_str_84]
         call draw_text
-        mov r13d, dword[code]
-kdbg_LBB0_34:
+        mov r15d, dword[code]
+kdbg_LBB0_35:
         lea rdi, [kdbg_L_str_2]
         call begin
-        cmp r12, 16
+        cmp r13, 16
         push 16
-        pop r15
-        cmovb r15, r12
-        test r13d, r13d
-        mov qword[rbp - 48], r12
-        je kdbg_LBB0_42
+        pop r14
+        cmovb r14, r13
+        test r15d, r15d
+        mov qword[rbp - 48], r13
+        je kdbg_LBB0_43
         xor r15d, r15d
         mov edx, 0
-        cmp r12, 2
-        jb kdbg_LBB0_37
-        movzx edx, byte[r14]
+        cmp r13, 2
+        jb kdbg_LBB0_38
+        movzx edx, byte[r12]
         mov eax, edx
         and eax, -16
         xor r15d, r15d
@@ -272,123 +277,125 @@ kdbg_LBB0_34:
         sete r15b
         mov eax, 0
         cmovne edx, eax
-kdbg_LBB0_37:
+kdbg_LBB0_38:
         mov r11, qword[following]
         add r11, qword[base]
-        mov r13d, r15d
-        mov cl, byte[r14 + r13]
-        inc r13
+        mov r14d, r15d
+        mov cl, byte[r12 + r14]
+        inc r14
         movzx eax, cl
         mov r9d, edx
         and r9d, 8
         lea r10d, [8*rdx]
         and r10d, 8
         test edx, edx
-        jne kdbg_LBB0_48
+        jne kdbg_LBB0_49
         cmp cl, 15
-        jne kdbg_LBB0_48
-        cmp r12, r13
-        jbe kdbg_LBB0_67
-        cmp byte[r14 + r13], 5
-        jne kdbg_LBB0_67
-        lea rdi, [kdbg_L_str_86]
+        jne kdbg_LBB0_49
+        cmp r13, r14
+        jbe kdbg_LBB0_68
+        cmp byte[r12 + r14], 5
+        jne kdbg_LBB0_68
+        lea rdi, [kdbg_L_str_87]
         call append
         push 2
-        jmp kdbg_LBB0_99
-kdbg_LBB0_42:
-        xor r13d, r13d
+        jmp kdbg_LBB0_100
 kdbg_LBB0_43:
-        cmp r15, r13
-        je kdbg_LBB0_47
-        movzx eax, byte[r14 + r13]
+        xor r15d, r15d
+kdbg_LBB0_44:
+        cmp r14, r15
+        je kdbg_LBB0_48
+        movzx eax, byte[r12 + r15]
         lea ecx, [rax - 32]
         cmp cl, 95
-        jb kdbg_LBB0_46
+        jb kdbg_LBB0_47
         push 46
         pop rax
-kdbg_LBB0_46:
+kdbg_LBB0_47:
         movsx edi, al
         call put
-        inc r13
-        jmp kdbg_LBB0_43
-kdbg_LBB0_47:
+        inc r15
+        jmp kdbg_LBB0_44
+kdbg_LBB0_48:
         mov edi, 544
         mov esi, ebx
         mov edx, 16777215
         lea rcx, [line]
         call draw_text
-        mov r12d, r15d
-        jmp kdbg_LBB0_102
-kdbg_LBB0_48:
+        mov r13d, r14d
+        jmp kdbg_LBB0_103
+kdbg_LBB0_49:
         test edx, edx
-        jne kdbg_LBB0_51
+        jne kdbg_LBB0_52
         cmp cl, -61
-        jne kdbg_LBB0_51
-        lea rdi, [kdbg_L_str_87]
-        jmp kdbg_LBB0_60
-kdbg_LBB0_51:
-        test edx, edx
-        jne kdbg_LBB0_54
-        cmp al, -112
-        jne kdbg_LBB0_54
+        jne kdbg_LBB0_52
         lea rdi, [kdbg_L_str_88]
-        jmp kdbg_LBB0_60
-kdbg_LBB0_54:
+        jmp kdbg_LBB0_61
+kdbg_LBB0_52:
         test edx, edx
-        jne kdbg_LBB0_57
-        cmp cl, -4
-        jne kdbg_LBB0_57
+        jne kdbg_LBB0_55
+        cmp al, -112
+        jne kdbg_LBB0_55
         lea rdi, [kdbg_L_str_89]
-        jmp kdbg_LBB0_60
-kdbg_LBB0_57:
+        jmp kdbg_LBB0_61
+kdbg_LBB0_55:
         test edx, edx
-        jne kdbg_LBB0_61
-        cmp al, -55
-        jne kdbg_LBB0_61
+        jne kdbg_LBB0_58
+        cmp cl, -4
+        jne kdbg_LBB0_58
         lea rdi, [kdbg_L_str_90]
-kdbg_LBB0_60:
-        call append
-        jmp kdbg_LBB0_98
+        jmp kdbg_LBB0_61
+kdbg_LBB0_58:
+        test edx, edx
+        jne kdbg_LBB0_62
+        cmp al, -55
+        jne kdbg_LBB0_62
+        lea rdi, [kdbg_L_str_91]
 kdbg_LBB0_61:
-        mov r12d, eax
-        and r12d, 7
-        or r12d, r10d
+        call append
+        jmp kdbg_LBB0_99
+kdbg_LBB0_62:
+        mov r13d, eax
+        and r13d, 7
+        or r13d, r10d
         mov esi, ecx
         and sil, -16
         cmp sil, 80
-        jne kdbg_LBB0_63
+        jne kdbg_LBB0_64
         cmp al, 88
-        lea rdi, [kdbg_L_str_92]
-        lea rax, [kdbg_L_str_91]
+        lea rdi, [kdbg_L_str_93]
+        lea rax, [kdbg_L_str_92]
         cmovb rdi, rax
         call append
-        mov edi, r12d
+        mov edi, r13d
         push 1
         pop rsi
         call reg_name
-        jmp kdbg_LBB0_101
-kdbg_LBB0_63:
+        mov r15d, r14d
+        jmp kdbg_LBB0_102
+kdbg_LBB0_64:
         mov esi, eax
         and sil, -8
-        mov r8d, r13d
+        mov r8d, r14d
         cmp sil, -72
-        jne kdbg_LBB0_65
+        jne kdbg_LBB0_66
         xor esi, esi
         test r9d, r9d
         setne sil
-        lea edi, [r13 + 4*rsi + 4]
+        lea edi, [r14 + 4*rsi]
+        add edi, 4
         mov qword[rbp - 56], rdi
         cmp qword[rbp - 48], rdi
-        jae kdbg_LBB0_112
-kdbg_LBB0_65:
+        jae kdbg_LBB0_113
+kdbg_LBB0_66:
         mov esi, ecx
         and sil, -2
         cmp sil, -24
-        jne kdbg_LBB0_67
+        jne kdbg_LBB0_68
         lea esi, [r15 + 5]
         cmp qword[rbp - 48], rsi
-        jae kdbg_LBB0_113
-kdbg_LBB0_67:
+        jae kdbg_LBB0_114
+kdbg_LBB0_68:
         cmp eax, 235
         sete sil
         mov edi, eax
@@ -398,210 +405,205 @@ kdbg_LBB0_67:
         or dil, sil
         cmp dil, 1
         mov r8, qword[rbp - 48]
-        jne kdbg_LBB0_73
-        cmp r8, r13
-        jbe kdbg_LBB0_73
-        mov r12, r11
-        lea rdi, [kdbg_L_str_113]
+        jne kdbg_LBB0_74
+        cmp r8, r14
+        jbe kdbg_LBB0_74
+        mov r13, r11
+        lea rdi, [kdbg_L_str_114]
         cmp eax, 235
-        je kdbg_LBB0_71
+        je kdbg_LBB0_72
         and eax, 15
         lea rcx, [instruction.branch.rel]
         movsxd rdi, dword[rcx + 4*rax]
         add rdi, rcx
-kdbg_LBB0_71:
+kdbg_LBB0_72:
         call append
         push 32
         pop rdi
         call put
-        movsx rax, byte[r14 + r13]
-        add r12, r13
-        lea rdi, [rax + r12]
+        movsx rax, byte[r12 + r14]
+        add r13, r14
+        lea rdi, [rax + r13]
         inc rdi
         push 16
         pop rsi
         call hex
         or r15d, 2
-kdbg_LBB0_72:
-        mov r13d, r15d
-        jmp kdbg_LBB0_101
 kdbg_LBB0_73:
-        cmp r8, r13
-        jbe kdbg_LBB0_91
+        jmp kdbg_LBB0_102
+kdbg_LBB0_74:
+        cmp r8, r14
+        jbe kdbg_LBB0_92
         cmp eax, 57
-        ja kdbg_LBB0_76
+        ja kdbg_LBB0_77
         mov esi, eax
         mov rdi, 146932136866217986
         bt rdi, rsi
-        jb kdbg_LBB0_78
-kdbg_LBB0_76:
+        jb kdbg_LBB0_79
+kdbg_LBB0_77:
         lea esi, [rax - 133]
         cmp esi, 8
-        ja kdbg_LBB0_91
+        ja kdbg_LBB0_92
         mov edi, 337
         bt edi, esi
-        jae kdbg_LBB0_91
-kdbg_LBB0_78:
+        jae kdbg_LBB0_92
+kdbg_LBB0_79:
         lea esi, [r15 + 2]
         mov qword[rbp - 56], rsi
-        movzx r12d, byte[r14 + r13]
-        mov esi, r12d
+        movzx r13d, byte[r12 + r14]
+        mov esi, r13d
         shr esi, 3
         and esi, 7
         and edx, 4
         lea esi, [rsi + 2*rdx]
-        mov edx, r12d
+        mov edx, r13d
         and edx, -57
         cmp edx, 5
-        jne kdbg_LBB0_82
+        jne kdbg_LBB0_83
         cmp rax, 141
-        je kdbg_LBB0_81
+        je kdbg_LBB0_82
         cmp eax, 139
-        jne kdbg_LBB0_82
-kdbg_LBB0_81:
+        jne kdbg_LBB0_83
+kdbg_LBB0_82:
         or r15d, 6
         cmp r8, r15
-        jae kdbg_LBB0_106
-kdbg_LBB0_82:
-        cmp r12b, -64
-        jb kdbg_LBB0_89
+        jae kdbg_LBB0_107
+kdbg_LBB0_83:
+        cmp r13b, -64
+        jb kdbg_LBB0_90
         cmp al, -115
-        mov r13, qword[rbp - 56]
-        je kdbg_LBB0_90
+        mov r14, qword[rbp - 56]
+        je kdbg_LBB0_91
         cmp eax, 1
         mov dword[rbp - 72], r9d
         mov dword[rbp - 84], esi
-        je kdbg_LBB0_109
-        cmp eax, 41
-        je kdbg_LBB0_107
-        cmp eax, 57
-        je kdbg_LBB0_108
-        lea rdi, [kdbg_L_str_116]
-        cmp eax, 133
         je kdbg_LBB0_110
+        cmp eax, 41
+        je kdbg_LBB0_108
+        cmp eax, 57
+        je kdbg_LBB0_109
+        lea rdi, [kdbg_L_str_117]
+        cmp eax, 133
+        je kdbg_LBB0_111
         cmp cl, -119
-        lea rdi, [kdbg_L_str_120]
-        lea rcx, [kdbg_L_str_93]
+        lea rdi, [kdbg_L_str_121]
+        lea rcx, [kdbg_L_str_94]
         cmovae rdi, rcx
-        jmp kdbg_LBB0_110
-kdbg_LBB0_89:
-        mov r13, qword[rbp - 56]
+        jmp kdbg_LBB0_111
 kdbg_LBB0_90:
+        mov r14, qword[rbp - 56]
 kdbg_LBB0_91:
+kdbg_LBB0_92:
         cmp eax, 131
-        jne kdbg_LBB0_97
-        lea eax, [r13 + 2]
-        mov qword[rbp - 56], rax
-        cmp r8, rax
-        jb kdbg_LBB0_97
-        mov r15d, r13d
-        movzx eax, byte[r14 + r15]
+        jne kdbg_LBB0_98
+        lea r15d, [r14 + 2]
+        cmp r8, r15
+        jb kdbg_LBB0_98
+        mov r14d, r14d
+        movzx eax, byte[r12 + r14]
         cmp rax, 192
-        jb kdbg_LBB0_97
+        jb kdbg_LBB0_98
         shr eax, 1
         and eax, 28
         lea rcx, [instruction.alu.rel]
         movsxd rdi, dword[rax + rcx]
         add rdi, rcx
-        mov r12d, r9d
+        mov dword[rbp - 72], r9d
         mov r13d, r10d
         call append
-        movzx eax, byte[r14 + r15]
+        movzx eax, byte[r12 + r14]
         and eax, 7
         or r13d, eax
         mov edi, r13d
-        mov esi, r12d
+        mov esi, dword[rbp - 72]
         call reg_name
-        lea rdi, [kdbg_L_str_94]
+        lea rdi, [kdbg_L_str_95]
         call append
-        movsx r15d, byte[r14 + r15 + 1]
-        test r15d, r15d
-        jns kdbg_LBB0_96
+        movsx r14d, byte[r12 + r14 + 1]
+        test r14d, r14d
+        jns kdbg_LBB0_97
         push 45
         pop rdi
         call put
-        neg r15d
-kdbg_LBB0_96:
-        mov r13, qword[rbp - 56]
-        mov edi, r15d
-        push 2
-        pop rsi
-        call hex
-        jmp kdbg_LBB0_101
+        neg r14d
 kdbg_LBB0_97:
-        lea rdi, [kdbg_L_str_125]
-        call append
-        movzx edi, byte[r14]
+        mov edi, r14d
         push 2
         pop rsi
         call hex
+        jmp kdbg_LBB0_102
 kdbg_LBB0_98:
-        push 1
+        lea rdi, [kdbg_L_str_126]
+        call append
+        movzx edi, byte[r12]
+        push 2
+        pop rsi
+        call hex
 kdbg_LBB0_99:
+        push 1
+kdbg_LBB0_100:
         pop rax
-        mov r13d, eax
-kdbg_LBB0_101:
+        mov r15d, eax
+kdbg_LBB0_102:
         mov edi, 408
         mov esi, ebx
         mov edx, 16777215
         lea rcx, [line]
         call draw_text
-        mov r12, r13
-        mov r15d, r13d
-kdbg_LBB0_102:
+        mov r13, r15
+        mov r14d, r15d
+kdbg_LBB0_103:
         lea rdi, [kdbg_L_str_2]
         call begin
-        xor r13d, r13d
-kdbg_LBB0_103:
-        cmp r15, r13
-        je kdbg_LBB0_105
-        movzx edi, byte[r14 + r13]
+        xor r15d, r15d
+kdbg_LBB0_104:
+        cmp r14, r15
+        je kdbg_LBB0_106
+        movzx edi, byte[r12 + r15]
         push 2
         pop rsi
         call hex
         push 32
         pop rdi
         call put
-        inc r13
-        jmp kdbg_LBB0_103
-kdbg_LBB0_105:
+        inc r15
+        jmp kdbg_LBB0_104
+kdbg_LBB0_106:
         mov edi, 152
         mov esi, ebx
         mov edx, 12632256
         lea rcx, [line]
         call draw_text
-        mov r15d, r12d
-        mov r12, qword[rbp - 48]
-        sub r12, r15
-        add r15, qword[following]
-        mov qword[following], r15
+        mov r14d, r13d
+        mov r13, qword[rbp - 48]
+        sub r13, r14
+        add r14, qword[following]
+        mov qword[following], r14
         mov ebx, dword[rbp - 64]
         inc ebx
-        push 8
-        pop r13
-        jmp kdbg_LBB0_29
-kdbg_LBB0_106:
+        jmp kdbg_LBB0_30
+kdbg_LBB0_107:
         cmp eax, 141
-        lea rdi, [kdbg_L_str_93]
-        lea rax, [kdbg_L_str_114]
+        lea rdi, [kdbg_L_str_94]
+        lea rax, [kdbg_L_str_115]
         cmove rdi, rax
         mov dword[rbp - 72], r9d
-        mov r12, r11
-        mov r13d, esi
+        mov r13, r11
+        mov r14d, esi
         call append
-        mov edi, r13d
+        mov edi, r14d
         mov esi, dword[rbp - 72]
         call reg_name
-        lea rdi, [kdbg_L_str_115]
+        lea rdi, [kdbg_L_str_116]
         call append
-        mov r13d, dword[rbp - 56]
-        lea rdi, [r14 + r13]
+        mov r14d, dword[rbp - 56]
+        lea rdi, [r12 + r14]
         push 4
         pop rsi
         call little
         cdqe
-        add r12, r13
-        lea rdi, [rax + r12]
+        add r13, r14
+        lea rdi, [rax + r13]
         add rdi, 4
         push 16
         pop rsi
@@ -609,119 +611,129 @@ kdbg_LBB0_106:
         push 93
         pop rdi
         call put
-        jmp kdbg_LBB0_72
-kdbg_LBB0_107:
-        lea rdi, [kdbg_L_str_118]
-        jmp kdbg_LBB0_110
+        jmp kdbg_LBB0_73
 kdbg_LBB0_108:
         lea rdi, [kdbg_L_str_119]
-        jmp kdbg_LBB0_110
+        jmp kdbg_LBB0_111
 kdbg_LBB0_109:
-        lea rdi, [kdbg_L_str_117]
+        lea rdi, [kdbg_L_str_120]
+        jmp kdbg_LBB0_111
 kdbg_LBB0_110:
-        and r12d, 7
-        or r12d, r10d
+        lea rdi, [kdbg_L_str_118]
+kdbg_LBB0_111:
+        and r13d, 7
+        or r13d, r10d
         cmp eax, 51
-        sete r15b
+        sete r14b
         cmp eax, 139
-        sete r13b
+        sete r15b
         call append
-        or r13b, r15b
-        test r13b, r13b
-        mov edi, r12d
+        or r15b, r14b
+        test r15b, r15b
+        mov edi, r13d
         mov eax, dword[rbp - 84]
         cmovne edi, eax
-        cmove r12d, eax
-        mov r15d, dword[rbp - 72]
-        mov esi, r15d
+        cmove r13d, eax
+        mov r14d, dword[rbp - 72]
+        mov esi, r14d
         call reg_name
-        lea rdi, [kdbg_L_str_94]
-        call append
-        mov edi, r12d
-        mov esi, r15d
-        call reg_name
-kdbg_LBB0_111:
-        mov r13, qword[rbp - 56]
-        jmp kdbg_LBB0_101
-kdbg_LBB0_112:
-        lea r15d, [4*rsi + 4]
-        lea rdi, [kdbg_L_str_93]
-        mov dword[rbp - 72], r9d
-        mov r13d, r12d
-        mov r12, r8
+        lea rdi, [kdbg_L_str_95]
         call append
         mov edi, r13d
+        mov esi, r14d
+        call reg_name
+kdbg_LBB0_112:
+        mov r15, qword[rbp - 56]
+        jmp kdbg_LBB0_102
+kdbg_LBB0_113:
+        lea r15d, [4*rsi + 4]
+        lea rdi, [kdbg_L_str_94]
+        mov dword[rbp - 72], r9d
+        mov r14d, r13d
+        mov r13, r8
+        call append
+        mov edi, r14d
         mov esi, dword[rbp - 72]
         call reg_name
-        lea rdi, [kdbg_L_str_94]
+        lea rdi, [kdbg_L_str_95]
         call append
-        add r12, r14
-        mov rdi, r12
+        add r13, r12
+        mov rdi, r13
         mov esi, r15d
         call little
         add r15d, r15d
         mov rdi, rax
         mov esi, r15d
         call hex
-        jmp kdbg_LBB0_111
-kdbg_LBB0_113:
-        mov r12, rsi
+        jmp kdbg_LBB0_112
+kdbg_LBB0_114:
+        mov r13, rsi
         cmp eax, 232
-        lea rdi, [kdbg_L_str_96]
-        lea rax, [kdbg_L_str_95]
+        lea rdi, [kdbg_L_str_97]
+        lea rax, [kdbg_L_str_96]
         cmove rdi, rax
-        mov r15, r11
-        mov r13, r8
+        mov r14, r11
+        mov r15, r8
         call append
-        lea rdi, [r14 + r13]
+        lea rdi, [r12 + r15]
         push 4
         pop rsi
         call little
         cdqe
-        add r15, r13
-        lea rdi, [rax + r15]
+        add r14, r15
+        lea rdi, [rax + r14]
         add rdi, 4
         push 16
         pop rsi
         call hex
-        mov r13, r12
-        jmp kdbg_LBB0_101
-kdbg_LBB0_114:
-        mov ecx, dword[logged]
-        cmp ecx, 10
-        push 9
-        pop rax
-        mov ebx, eax
-        cmovge ebx, ecx
-        add ebx, -9
-        imul r14, rbx, 93
-        lea rax, [messages]
-        add r14, rax
-        mov r15d, 282
-        push 11
-        pop r12
+        mov r15, r13
+        jmp kdbg_LBB0_102
 kdbg_LBB0_115:
+        mov r15d, dword[logged]
+        mov eax, dword[scrollback]
+        sub r15d, eax
+        cmp r15d, 10
+        push 9
+        pop rbx
+        cmovge ebx, r15d
+        test eax, eax
+        je kdbg_LBB0_117
+        mov edi, 648
+        mov esi, 135
+        mov edx, 16776960
+        lea rcx, [kdbg_L_str_85]
+        call draw_text
+kdbg_LBB0_117:
+        add ebx, -9
+        mov ebx, ebx
+        imul r12, rbx, 93
+        lea rax, [messages]
+        add r12, rax
+        mov r14d, 282
+        push 8
+        pop r13
+kdbg_LBB0_118:
         mov rax, rbx
         xor edx, edx
-        div r12
-        cmp ebx, ecx
-        jge kdbg_LBB0_117
-        imul rcx, rax, -1023
-        add rcx, r14
+        mov ecx, 320
+        div rcx
+        cmp ebx, r15d
+        jge kdbg_LBB0_120
+        imul rcx, rax, -29760
+        add rcx, r12
         mov edi, r13d
-        mov esi, r15d
+        mov esi, r14d
         mov edx, 16777215
         call draw_text
         inc rbx
-        mov ecx, dword[logged]
-        add r14, 93
-        add r15d, 16
-        jmp kdbg_LBB0_115
-kdbg_LBB0_117:
+        add r12, 93
+        add r14d, 16
+        jmp kdbg_LBB0_118
+kdbg_LBB0_120:
         mov edi, r13d
         mov esi, 438
         mov edx, 65280
-        lea rcx, [kdbg_L_str_85]
+        lea rcx, [kdbg_L_str_86]
         call draw_text
         push 24
         pop rdi
@@ -735,18 +747,18 @@ kdbg_LBB0_117:
         shl rax, 2
         xor ecx, ecx
         lea rsi, [pixels]
-kdbg_LBB0_118:
+kdbg_LBB0_121:
         cmp rcx, 8
-        je kdbg_LBB0_120
+        je kdbg_LBB0_123
         lea rdx, [rax + 4*rcx]
         mov dword[rsi + rdx], 16776960
         inc rcx
-        jmp kdbg_LBB0_118
-kdbg_LBB0_120:
+        jmp kdbg_LBB0_121
+kdbg_LBB0_123:
         mov edi, 768
         mov esi, 464
         call present
-kdbg_LBB0_121:
+kdbg_LBB0_124:
         cmp qword[child], 1
         mov edx, 0
         sbb rdx, rdx
@@ -762,10 +774,10 @@ kdbg_LBB0_121:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js kdbg_LBB0_412
+        js kdbg_LBB0_473
         mov rbx, rax
         cmp dword[state], 4
-        jne kdbg_LBB0_127
+        jne kdbg_LBB0_130
         mov rdx, qword[child]
         push 10
         pop rdi
@@ -775,36 +787,36 @@ kdbg_LBB0_121:
         xor r8d, r8d
         call native_call
         cmp rax, 1
-        jne kdbg_LBB0_127
+        jne kdbg_LBB0_130
         mov dword[state], 1
         call snapshot
         cmp byte[valid], 1
-        jne kdbg_LBB0_134
+        jne kdbg_LBB0_137
         mov rdi, qword[regs]
         call breakpoint
         test eax, eax
-        js kdbg_LBB0_132
-        mov r15d, eax
+        js kdbg_LBB0_135
+        mov r14d, eax
         and qword[proceed_left], 0
-        lea rdi, [kdbg_L_str_126]
+        lea rdi, [kdbg_L_str_127]
         call begin
-        mov edi, r15d
+        mov edi, r14d
         push 2
         pop rsi
         call hex
-        lea rdi, [kdbg_L_str_127]
+        lea rdi, [kdbg_L_str_128]
         call append
         mov rdi, qword[regs]
         push 16
         pop rsi
         call hex
         lea rdi, [line]
-        jmp kdbg_LBB0_135
-kdbg_LBB0_127:
+        jmp kdbg_LBB0_138
+kdbg_LBB0_130:
         mov rdx, qword[child]
-        mov r14b, 1
+        xor r14d, r14d
         test rdx, rdx
-        je kdbg_LBB0_137
+        je kdbg_LBB0_134
         push 10
         pop rdi
         push 5
@@ -815,62 +827,122 @@ kdbg_LBB0_127:
         cmp rax, -12
         push 8
         pop r13
-        je kdbg_LBB0_138
+        je kdbg_LBB0_141
         and qword[child], 0
         and dword[state], 0
         call forget_regs
         and qword[proceed_left], 0
-        lea rdi, [kdbg_L_str_129]
+        lea rdi, [kdbg_L_str_130]
         call log_line
         cmp dword[restarting], 0
-        je kdbg_LBB0_131
+        je kdbg_LBB0_140
         and dword[restarting], 0
         call launch
-kdbg_LBB0_131:
-        xor r14d, r14d
-        jmp kdbg_LBB0_138
-kdbg_LBB0_132:
-        cmp qword[proceed_left], 0
-        je kdbg_LBB0_134
-        call proceed
-        jmp kdbg_LBB0_136
+        jmp kdbg_LBB0_140
 kdbg_LBB0_134:
-        and qword[proceed_left], 0
-        lea rdi, [kdbg_L_str_128]
-kdbg_LBB0_135:
-        call log_line
-kdbg_LBB0_136:
-        xor r14d, r14d
-kdbg_LBB0_137:
         push 8
         pop r13
+        jmp kdbg_LBB0_141
+kdbg_LBB0_135:
+        cmp qword[proceed_left], 0
+        je kdbg_LBB0_137
+        call proceed
+        jmp kdbg_LBB0_139
+kdbg_LBB0_137:
+        and qword[proceed_left], 0
+        lea rdi, [kdbg_L_str_129]
 kdbg_LBB0_138:
-        bt ebx, 11
-        setae al
-        test bl, 1
-        jne kdbg_LBB0_140
-        and al, r14b
-        je kdbg_LBB0_4
-        jmp kdbg_LBB0_121
+        call log_line
+kdbg_LBB0_139:
+        push 8
+        pop r13
 kdbg_LBB0_140:
+        and dword[scrollback], 0
+        push 1
+        pop rax
+        mov r14d, eax
+kdbg_LBB0_141:
+        mov edx, ebx
+        shr edx, 11
+        and edx, 1
+        or edx, r14d
+        test bl, 1
+        je kdbg_LBB0_4
         call key_event
         mov r12d, eax
         shr r12d, 8
         movzx r15d, r12b
+        mov ecx, r12d
+        and ecx, 127
+        cmp ecx, 54
+        je kdbg_LBB0_144
+        cmp ecx, 42
+        jne kdbg_LBB0_148
+kdbg_LBB0_144:
+        xor eax, eax
+        cmp ecx, 42
+        setne al
+        inc eax
+        cmp r15d, 128
+        jae kdbg_LBB0_146
+        or eax, dword[shifts]
+        jmp kdbg_LBB0_147
+kdbg_LBB0_146:
+        not eax
+        and eax, dword[shifts]
+kdbg_LBB0_147:
+        mov dword[shifts], eax
+        push 1
+        pop rdx
+        jmp kdbg_LBB0_4
+kdbg_LBB0_148:
+        mov ebx, eax
+        cmp dword[shifts], 0
+        je kdbg_LBB0_152
+        cmp r12b, 81
+        je kdbg_LBB0_151
+        movzx eax, r12b
+        cmp eax, 73
+        jne kdbg_LBB0_152
+kdbg_LBB0_151:
+        mov eax, dword[logged]
+        mov ecx, 320
+        cmp eax, ecx
+        cmovge eax, ecx
+        add eax, -9
+        cmp r15d, 73
+        push -9
+        pop rcx
+        push 9
+        pop rdx
+        cmove ecx, edx
+        add ecx, dword[scrollback]
+        cmp ecx, eax
+        cmovge ecx, eax
+        test ecx, ecx
+        mov eax, 0
+        cmovle ecx, eax
+        mov dword[scrollback], ecx
+        push 1
+        pop rdx
+        jmp kdbg_LBB0_4
+kdbg_LBB0_152:
+        test bx, bx
+        js kdbg_LBB0_154
+        and dword[scrollback], 0
+kdbg_LBB0_154:
         mov ecx, r15d
         xor ecx, 28
-        mov r9d, dword[len]
-        or ecx, r9d
+        mov eax, dword[len]
+        or ecx, eax
         sete cl
-        mov r10d, dword[hist]
-        test r10d, r10d
+        mov r14d, dword[hist]
+        test r14d, r14d
         setne dl
         and dl, cl
         cmp dl, 1
-        jne kdbg_LBB0_145
-        mov r14d, eax
-        mov qword[rbp - 48], r10
-        lea eax, [r10 - 1]
+        jne kdbg_LBB0_159
+        lea eax, [r14 - 1]
         cdq
         push 16
         pop rcx
@@ -879,99 +951,131 @@ kdbg_LBB0_140:
         imul rsi, rax, 93
         lea rax, [history]
         add rsi, rax
-        lea rbx, [input]
-        mov rdi, rbx
+        lea r13, [input]
+        mov rdi, r13
         push 92
         pop rdx
         call copy
-        xor r9d, r9d
-kdbg_LBB0_142:
-        cmp byte[r9 + rbx], 0
-        je kdbg_LBB0_144
-        inc r9
-        mov dword[len], r9d
-        jmp kdbg_LBB0_142
-kdbg_LBB0_144:
-        mov dword[caret], r9d
-        mov eax, r14d
-        mov r10, qword[rbp - 48]
-kdbg_LBB0_145:
+        xor eax, eax
+kdbg_LBB0_156:
+        cmp byte[rax + r13], 0
+        je kdbg_LBB0_158
+        inc rax
+        mov dword[len], eax
+        jmp kdbg_LBB0_156
+kdbg_LBB0_158:
+        mov dword[caret], eax
+        push 8
+        pop r13
+kdbg_LBB0_159:
         cmp r12b, 66
-        je kdbg_LBB0_148
+        je kdbg_LBB0_162
         movzx ecx, r12b
         cmp ecx, 65
-        jne kdbg_LBB0_149
+        jne kdbg_LBB0_164
         lea rdi, [kdbg_L_str_2]
         push 79
         pop rsi
-        call step
-        jmp kdbg_LBB0_4
-kdbg_LBB0_148:
+        jmp kdbg_LBB0_163
+kdbg_LBB0_162:
         lea rdi, [kdbg_L_str_2]
         xor esi, esi
+kdbg_LBB0_163:
         call step
+        push 1
+        pop rdx
         jmp kdbg_LBB0_4
-kdbg_LBB0_149:
+kdbg_LBB0_164:
         cmp qword[live_bytes], 0
-        je kdbg_LBB0_158
+        je kdbg_LBB0_173
         cmp r12b, 81
-        je kdbg_LBB0_152
+        je kdbg_LBB0_167
         cmp ecx, 73
-        jne kdbg_LBB0_158
-kdbg_LBB0_152:
-        mov rdi, qword[base]
-        mov r15, qword[offset]
-        add r15, rdi
-        and eax, 65280
-        cmp eax, 20736
         jne kdbg_LBB0_173
+kdbg_LBB0_167:
+        mov rdi, qword[base]
+        mov r14, qword[offset]
+        add r14, rdi
+        and ebx, 65280
+        cmp ebx, 20736
+        jne kdbg_LBB0_178
         add rdi, qword[following]
         mov esi, dword[code]
         call read_live
+        push 1
+        pop rdx
         test eax, eax
         je kdbg_LBB0_4
         mov eax, dword[pages]
         cmp eax, 64
         lea rdx, [previous]
-        jne kdbg_LBB0_180
+        jne kdbg_LBB0_198
         push 1
         pop rax
-kdbg_LBB0_156:
+kdbg_LBB0_171:
         cmp rax, 64
-        je kdbg_LBB0_179
+        je kdbg_LBB0_197
         mov rcx, qword[rdx + 8*rax]
         mov qword[rdx + 8*rax - 8], rcx
         inc rax
-        jmp kdbg_LBB0_156
-kdbg_LBB0_158:
-        test ax, ax
+        jmp kdbg_LBB0_171
+kdbg_LBB0_173:
+        push 1
+        pop rdx
+        test bx, bx
         js kdbg_LBB0_4
         cmp r15d, 28
-        je kdbg_LBB0_176
+        je kdbg_LBB0_181
         cmp r15d, 1
-        je kdbg_LBB0_212
+        jne kdbg_LBB0_182
+        test eax, eax
+        je kdbg_LBB0_473
+        and dword[back], 0
+        and dword[caret], 0
+        and dword[len], 0
+        mov byte[input], 0
+        jmp kdbg_LBB0_4
+kdbg_LBB0_178:
+        movsxd rax, dword[pages]
+        test rax, rax
+        je kdbg_LBB0_195
+        lea rcx, [previous]
+        mov rdi, qword[rcx + 8*rax - 8]
+        mov esi, dword[code]
+        call read_live
+        push 1
+        pop rdx
+        test eax, eax
+        je kdbg_LBB0_4
+        dec dword[pages]
+        jmp kdbg_LBB0_4
+kdbg_LBB0_181:
+        test eax, eax
+        je kdbg_LBB0_4
+        jmp kdbg_LBB0_232
+kdbg_LBB0_182:
         cmp r15d, 72
         lea rdi, [previous]
-        je kdbg_LBB0_165
+        je kdbg_LBB0_186
         cmp r15d, 73
-        je kdbg_LBB0_181
+        je kdbg_LBB0_199
         cmp r15d, 81
-        je kdbg_LBB0_183
+        je kdbg_LBB0_201
         cmp r15d, 80
-        jne kdbg_LBB0_188
-kdbg_LBB0_165:
+        jne kdbg_LBB0_206
+kdbg_LBB0_186:
         cmp r15d, 72
         sete dl
         mov eax, dword[back]
         cmp eax, 16
         setl cl
-        cmp eax, r10d
+        cmp eax, r14d
         setl sil
         and sil, cl
         push 1
         pop rcx
         test sil, dl
-        jne kdbg_LBB0_167
+        jne kdbg_LBB0_188
         cmp r15d, 80
         sete cl
         test eax, eax
@@ -980,16 +1084,16 @@ kdbg_LBB0_165:
         push -1
         pop rcx
         cmp dl, 1
-        jne kdbg_LBB0_168
-kdbg_LBB0_167:
+        jne kdbg_LBB0_189
+kdbg_LBB0_188:
         add eax, ecx
         mov dword[back], eax
-kdbg_LBB0_168:
+kdbg_LBB0_189:
         lea rsi, [kdbg_L_str_2]
         test eax, eax
-        je kdbg_LBB0_170
-        sub r10d, eax
-        mov eax, r10d
+        je kdbg_LBB0_191
+        sub r14d, eax
+        mov eax, r14d
         cdq
         push 16
         pop rcx
@@ -998,85 +1102,78 @@ kdbg_LBB0_168:
         imul rsi, rax, 93
         lea rax, [history]
         add rsi, rax
-kdbg_LBB0_170:
+kdbg_LBB0_191:
         lea rbx, [input]
         mov rdi, rbx
         push 92
         pop rdx
         call copy
         xor eax, eax
-kdbg_LBB0_171:
+kdbg_LBB0_192:
         cmp byte[rax + rbx], 0
         lea rax, [rax + 1]
-        jne kdbg_LBB0_171
+        jne kdbg_LBB0_192
         dec eax
         mov dword[len], eax
+kdbg_LBB0_194:
         mov dword[caret], eax
+        push 1
+        pop rdx
         jmp kdbg_LBB0_4
-kdbg_LBB0_173:
-        movsxd rax, dword[pages]
-        test rax, rax
-        je kdbg_LBB0_177
-        lea rcx, [previous]
-        mov rdi, qword[rcx + 8*rax - 8]
-        mov esi, dword[code]
-        call read_live
-        test eax, eax
-        je kdbg_LBB0_4
-        dec dword[pages]
-        jmp kdbg_LBB0_4
-kdbg_LBB0_176:
-        test r9d, r9d
-        je kdbg_LBB0_4
-        jmp kdbg_LBB0_213
-kdbg_LBB0_177:
+kdbg_LBB0_195:
         cmp dword[code], 0
         sete al
-        cmp r15, 112
+        cmp r14, 112
         setae cl
         and cl, al
+        push 1
+        pop rdx
         cmp cl, 1
         jne kdbg_LBB0_4
-        add r15, -112
-        mov rdi, r15
+        add r14, -112
+        mov rdi, r14
         xor esi, esi
         call read_live
+        push 1
+        pop rdx
         jmp kdbg_LBB0_4
-kdbg_LBB0_179:
+kdbg_LBB0_197:
         push 63
         pop rax
-kdbg_LBB0_180:
+kdbg_LBB0_198:
         lea ecx, [rax + 1]
         mov dword[pages], ecx
         cdqe
-        mov qword[rdx + 8*rax], r15
+        mov qword[rdx + 8*rax], r14
+        push 1
+        pop rdx
         jmp kdbg_LBB0_4
-kdbg_LBB0_181:
+kdbg_LBB0_199:
         movsxd rax, dword[pages]
         test rax, rax
-        je kdbg_LBB0_192
+        je kdbg_LBB0_211
         lea rcx, [rax - 1]
         mov dword[pages], ecx
         mov rax, qword[rdi + 8*rax - 8]
         mov qword[offset], rax
         jmp kdbg_LBB0_4
-kdbg_LBB0_183:
+kdbg_LBB0_201:
         mov rcx, qword[following]
         cmp rcx, qword[size]
-        jae kdbg_LBB0_188
+        jae kdbg_LBB0_206
         mov eax, dword[pages]
         cmp eax, 64
-        jne kdbg_LBB0_198
+        jne kdbg_LBB0_217
         push 1
         pop rax
-kdbg_LBB0_186:
+kdbg_LBB0_204:
         cmp rax, 64
-        je kdbg_LBB0_197
+        je kdbg_LBB0_216
         mov rdx, qword[rdi + 8*rax]
         mov qword[rdi + 8*rax - 8], rdx
         inc rax
-        jmp kdbg_LBB0_186
-kdbg_LBB0_188:
+        jmp kdbg_LBB0_204
+kdbg_LBB0_206:
         cmp r15d, 75
         sete dl
         mov ecx, dword[caret]
@@ -1084,25 +1181,27 @@ kdbg_LBB0_188:
         setne sil
         and sil, dl
         cmp sil, 1
-        jne kdbg_LBB0_190
+        jne kdbg_LBB0_208
         dec ecx
-        mov dword[caret], ecx
-        jmp kdbg_LBB0_4
-kdbg_LBB0_190:
+        jmp kdbg_LBB0_210
+kdbg_LBB0_208:
         cmp r15d, 77
         sete dl
-        cmp ecx, r9d
+        cmp ecx, eax
         setl sil
         and sil, dl
         cmp sil, 1
-        jne kdbg_LBB0_194
+        jne kdbg_LBB0_213
         inc ecx
+kdbg_LBB0_210:
         mov dword[caret], ecx
+        push 1
+        pop rdx
         jmp kdbg_LBB0_4
-kdbg_LBB0_192:
+kdbg_LBB0_211:
         cmp dword[code], 0
         mov rax, qword[offset]
-        je kdbg_LBB0_199
+        je kdbg_LBB0_218
         mov rcx, qword[entry]
         sub rcx, qword[base]
         cmp rax, rcx
@@ -1110,94 +1209,103 @@ kdbg_LBB0_192:
         cmovbe rcx, rax
         mov qword[offset], rcx
         jmp kdbg_LBB0_4
-kdbg_LBB0_194:
+kdbg_LBB0_213:
         cmp r15d, 79
-        je kdbg_LBB0_200
+        je kdbg_LBB0_194
         cmp r15d, 71
-        jne kdbg_LBB0_201
+        jne kdbg_LBB0_219
         and dword[caret], 0
+        push 1
+        pop rdx
         jmp kdbg_LBB0_4
-kdbg_LBB0_197:
+kdbg_LBB0_216:
         push 63
         pop rax
-kdbg_LBB0_198:
+kdbg_LBB0_217:
         mov rdx, qword[offset]
         lea esi, [rax + 1]
         mov dword[pages], esi
         cdqe
         mov qword[rdi + 8*rax], rdx
         mov qword[offset], rcx
+        push 1
+        pop rdx
         jmp kdbg_LBB0_4
-kdbg_LBB0_199:
+kdbg_LBB0_218:
         sub rax, 112
         mov ecx, 0
         cmovae rcx, rax
         mov qword[offset], rcx
         jmp kdbg_LBB0_4
-kdbg_LBB0_200:
-        mov dword[caret], r9d
-        jmp kdbg_LBB0_4
-kdbg_LBB0_201:
+kdbg_LBB0_219:
         test ecx, ecx
         setne dl
         cmp r15d, 14
         sete sil
         test sil, dl
-        je kdbg_LBB0_203
+        je kdbg_LBB0_221
         dec ecx
         mov dword[caret], ecx
-        jmp kdbg_LBB0_204
-kdbg_LBB0_203:
-        cmp ecx, r9d
+        jmp kdbg_LBB0_222
+kdbg_LBB0_221:
+        cmp ecx, eax
         setl dl
         cmp r15d, 83
         sete sil
         test sil, dl
-        je kdbg_LBB0_208
-kdbg_LBB0_204:
+        je kdbg_LBB0_227
+kdbg_LBB0_222:
         movsxd rdx, ecx
-        movsxd rcx, r9d
-kdbg_LBB0_205:
+        movsxd rcx, eax
+kdbg_LBB0_223:
         cmp rdx, rcx
-        jge kdbg_LBB0_207
+        jge kdbg_LBB0_225
         lea rdi, [input]
         mov sil, byte[rdx + rdi + 1]
         mov byte[rdx + rdi], sil
         inc rdx
-        jmp kdbg_LBB0_205
-kdbg_LBB0_207:
-        dec r9d
-        mov dword[len], r9d
+        jmp kdbg_LBB0_223
+kdbg_LBB0_225:
+        dec eax
+kdbg_LBB0_226:
+        mov dword[len], eax
+        push 1
+        pop rdx
         jmp kdbg_LBB0_4
-kdbg_LBB0_208:
-        movzx edx, al
+kdbg_LBB0_227:
+        movzx edx, bl
         add edx, -32
         cmp edx, 95
         setb dl
-        cmp r9d, 92
+        cmp eax, 92
         setl sil
         and sil, dl
+        push 1
+        pop rdx
         cmp sil, 1
         jne kdbg_LBB0_4
         movsxd rdx, ecx
-        movsxd rsi, r9d
-kdbg_LBB0_210:
+        movsxd rsi, eax
+kdbg_LBB0_229:
         cmp rsi, rdx
-        jl kdbg_LBB0_272
+        jl kdbg_LBB0_231
         lea r8, [input]
         mov dil, byte[rsi + r8]
         mov byte[rsi + r8 + 1], dil
         dec rsi
-        jmp kdbg_LBB0_210
-kdbg_LBB0_212:
-        test r9d, r9d
-        jne kdbg_LBB0_224
-        jmp kdbg_LBB0_412
-kdbg_LBB0_213:
-        mov eax, r10d
+        jmp kdbg_LBB0_229
+kdbg_LBB0_231:
+        inc ecx
+        mov dword[caret], ecx
+        lea rcx, [input]
+        mov byte[rdx + rcx], bl
+        inc eax
+        jmp kdbg_LBB0_226
+kdbg_LBB0_232:
+        mov eax, r14d
         inc eax
         mov dword[hist], eax
-        mov eax, r10d
+        mov eax, r14d
         cdq
         push 16
         pop rcx
@@ -1211,7 +1319,7 @@ kdbg_LBB0_213:
         push 92
         pop rdx
         call copy
-        lea rdi, [kdbg_L_str_136]
+        lea rdi, [kdbg_L_str_137]
         call begin
         mov rdi, rbx
         call append
@@ -1220,76 +1328,121 @@ kdbg_LBB0_213:
         mov rdi, rbx
         call spaces
         mov rbx, rax
-        mov r14, rax
+        mov r15, rax
         mov rcx, 4294967809
-kdbg_LBB0_214:
-        movzx r12d, byte[r14]
+kdbg_LBB0_233:
+        movzx r12d, byte[r15]
         cmp r12, 32
-        ja kdbg_LBB0_216
+        ja kdbg_LBB0_235
         bt rcx, r12
-        jb kdbg_LBB0_219
-kdbg_LBB0_216:
+        jb kdbg_LBB0_238
+kdbg_LBB0_235:
         lea eax, [r12 - 65]
         cmp al, 25
-        ja kdbg_LBB0_218
+        ja kdbg_LBB0_237
         or r12b, 32
-        mov byte[r14], r12b
-kdbg_LBB0_218:
-        inc r14
-        jmp kdbg_LBB0_214
-kdbg_LBB0_219:
-        mov byte[r14], 0
+        mov byte[r15], r12b
+kdbg_LBB0_237:
+        inc r15
+        jmp kdbg_LBB0_233
+kdbg_LBB0_238:
+        mov byte[r15], 0
         cmp r12b, 1
-        mov rdi, r14
+        mov rdi, r15
         sbb rdi, -1
         call spaces
+        mov qword[rbp - 48], rax
         mov r13b, byte[rbx]
         test r13b, r13b
-        je kdbg_LBB0_224
-        mov qword[rbp - 48], rax
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_137]
-        call equal
-        test eax, eax
-        jne kdbg_LBB0_222
+        je kdbg_LBB0_282
         mov rdi, rbx
         lea rsi, [kdbg_L_str_138]
         call equal
         test eax, eax
-        je kdbg_LBB0_225
-kdbg_LBB0_222:
-        lea rdi, [kdbg_L_str_139]
-        call log_line
+        jne kdbg_LBB0_241
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_139]
+        call equal
+        test eax, eax
+        je kdbg_LBB0_252
+kdbg_LBB0_241:
+        mov r13, qword[rbp - 48]
+        mov rbx, r13
+        mov rdx, 4294967809
+kdbg_LBB0_242:
+        movzx eax, byte[rbx]
+        cmp rax, 32
+        ja kdbg_LBB0_244
+        bt rdx, rax
+        jb kdbg_LBB0_247
+kdbg_LBB0_244:
+        lea ecx, [rax - 65]
+        cmp cl, 25
+        ja kdbg_LBB0_246
+        or al, 32
+        mov byte[rbx], al
+kdbg_LBB0_246:
+        inc rbx
+        jmp kdbg_LBB0_242
+kdbg_LBB0_247:
+        mov rdi, rbx
+        call spaces
+        cmp byte[rax], 0
+        je kdbg_LBB0_249
         lea rdi, [kdbg_L_str_140]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_249:
+        mov byte[rbx], 0
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_2]
+        call equal
+        lea rbx, [kdbg_L_str_164]
+        lea r14, [kdbg_L_str_165]
+        lea r15, [kdbg_L_str_166]
+        lea rcx, [kdbg_L_str_167]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_168]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_169]
+        test eax, eax
+        jne kdbg_LBB0_277
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_170]
+        call equal
+        test eax, eax
+        je kdbg_LBB0_275
+        lea rdi, [kdbg_L_str_171]
         call log_line
-        lea rdi, [kdbg_L_str_141]
+        lea rdi, [kdbg_L_str_172]
         call log_line
-        lea rdi, [kdbg_L_str_142]
+        lea rdi, [kdbg_L_str_173]
         call log_line
-        lea rdi, [kdbg_L_str_143]
+        lea rdi, [kdbg_L_str_174]
         call log_line
-        lea rdi, [kdbg_L_str_144]
-kdbg_LBB0_223:
+        lea rdi, [kdbg_L_str_175]
         call log_line
-kdbg_LBB0_224:
-        and dword[back], 0
-        and dword[caret], 0
-        and dword[len], 0
-        mov byte[input], 0
-        jmp kdbg_LBB0_3
-kdbg_LBB0_225:
+        lea rdi, [kdbg_L_str_176]
+        lea rsi, [kdbg_L_str_177]
+        lea rbx, [kdbg_L_str_178]
+        lea r14, [kdbg_L_str_179]
+        lea r15, [kdbg_L_str_180]
+        lea rdx, [kdbg_L_str_181]
+        lea rcx, [kdbg_L_str_182]
+        lea r12, [kdbg_L_str_183]
+        jmp kdbg_LBB0_276
+kdbg_LBB0_252:
         mov rdi, rbx
         lea rsi, [kdbg_L_str_56]
         call equal
         test eax, eax
-        je kdbg_LBB0_233
+        je kdbg_LBB0_260
         cmp dword[state], 1
-        jne kdbg_LBB0_245
+        jne kdbg_LBB0_272
         mov rdi, qword[rbp - 48]
         lea rsi, [rbp - 624]
         call expression
         test eax, eax
-        je kdbg_LBB0_224
+        je kdbg_LBB0_282
         mov rdx, qword[child]
         mov r8, qword[rbp - 624]
         push 10
@@ -1299,18 +1452,18 @@ kdbg_LBB0_225:
         xor ecx, ecx
         call native_call
         test rax, rax
-        js kdbg_LBB0_268
+        js kdbg_LBB0_329
         mov rax, qword[rbp - 624]
         lea rcx, [points]
         xor edx, edx
         push -1
         pop rdi
-kdbg_LBB0_230:
+kdbg_LBB0_257:
         cmp rdx, 256
-        je kdbg_LBB0_269
+        je kdbg_LBB0_330
         mov rsi, qword[rcx]
         cmp rsi, rax
-        je kdbg_LBB0_271
+        je kdbg_LBB0_332
         test edi, edi
         mov r8d, edx
         cmovns r8d, edi
@@ -1318,673 +1471,925 @@ kdbg_LBB0_230:
         cmove edi, r8d
         inc rdx
         add rcx, 16
-        jmp kdbg_LBB0_230
-kdbg_LBB0_233:
+        jmp kdbg_LBB0_257
+kdbg_LBB0_260:
         mov rdi, rbx
         lea rsi, [kdbg_L_str_43]
         call equal
-        mov r15d, eax
+        mov r14d, eax
         test eax, eax
-        jne kdbg_LBB0_237
+        jne kdbg_LBB0_264
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_145]
+        lea rsi, [kdbg_L_str_141]
         call equal
         test eax, eax
-        jne kdbg_LBB0_237
+        jne kdbg_LBB0_264
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_146]
+        lea rsi, [kdbg_L_str_142]
         call equal
         test eax, eax
-        jne kdbg_LBB0_237
+        jne kdbg_LBB0_264
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_147]
+        lea rsi, [kdbg_L_str_143]
         call equal
         test eax, eax
-        je kdbg_LBB0_274
-kdbg_LBB0_237:
+        je kdbg_LBB0_334
+kdbg_LBB0_264:
         cmp dword[state], 1
-        jne kdbg_LBB0_245
+        jne kdbg_LBB0_272
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_147]
+        lea rsi, [kdbg_L_str_143]
         call equal
+        mov r13d, eax
         mov rdi, qword[rbp - 48]
-        mov sil, byte[rdi]
-        test r15d, r15d
-        je kdbg_LBB0_248
-        test sil, sil
-        jne kdbg_LBB0_248
+        mov al, byte[rdi]
+        test r14d, r14d
+        je kdbg_LBB0_309
+        test al, al
+        jne kdbg_LBB0_309
         xor ebx, ebx
         lea r14, [points]
         xor r15d, r15d
-kdbg_LBB0_241:
+kdbg_LBB0_268:
         cmp rbx, 256
-        je kdbg_LBB0_265
+        je kdbg_LBB0_312
         cmp qword[r14], 0
-        je kdbg_LBB0_244
+        je kdbg_LBB0_271
         mov edi, ebx
         call point_info
         inc r15d
-kdbg_LBB0_244:
+kdbg_LBB0_271:
         inc rbx
         add r14, 16
-        jmp kdbg_LBB0_241
-kdbg_LBB0_245:
+        jmp kdbg_LBB0_268
+kdbg_LBB0_272:
         cmp qword[child], 0
-kdbg_LBB0_246:
-        lea rdi, [kdbg_L_str_132]
-        lea rax, [kdbg_L_str_131]
-kdbg_LBB0_247:
+kdbg_LBB0_273:
+        lea rdi, [kdbg_L_str_133]
+        lea rax, [kdbg_L_str_132]
+kdbg_LBB0_274:
         cmove rdi, rax
-        jmp kdbg_LBB0_223
-kdbg_LBB0_248:
-        mov dword[rbp - 64], eax
+        jmp kdbg_LBB0_281
+kdbg_LBB0_275:
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_184]
+        call equal
+        lea rdi, [kdbg_L_str_185]
+        lea rsi, [kdbg_L_str_186]
+        lea rbx, [kdbg_L_str_187]
+        lea r14, [kdbg_L_str_188]
+        lea r15, [kdbg_L_str_189]
+        lea rdx, [kdbg_L_str_190]
+        lea rcx, [kdbg_L_str_191]
+        lea r12, [kdbg_L_str_192]
+        test eax, eax
+        je kdbg_LBB0_283
+kdbg_LBB0_276:
+        mov qword[rbp - 56], rdx
+        mov qword[rbp - 64], rcx
+        mov r13, rsi
+        call log_line
+        mov rdi, r13
+        call log_line
+kdbg_LBB0_277:
+        mov rdi, rbx
+        call log_line
+        mov rdi, r14
+        call log_line
+kdbg_LBB0_278:
+        mov rdi, r15
+        call log_line
+kdbg_LBB0_279:
+        mov rdi, qword[rbp - 56]
+        call log_line
+        mov rcx, qword[rbp - 64]
+kdbg_LBB0_280:
+        mov rdi, rcx
+        call log_line
+        mov rdi, r12
+kdbg_LBB0_281:
+        call log_line
+kdbg_LBB0_282:
+        and dword[back], 0
+        and dword[caret], 0
+        and dword[len], 0
+        mov byte[input], 0
+        jmp kdbg_LBB0_3
+kdbg_LBB0_283:
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_193]
+        call equal
+        lea rbx, [kdbg_L_str_194]
+        lea r14, [kdbg_L_str_195]
+        lea r15, [kdbg_L_str_196]
+        lea rcx, [kdbg_L_str_197]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_198]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_199]
+        test eax, eax
+        jne kdbg_LBB0_277
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_139]
+        call equal
+        lea rcx, [kdbg_L_str_200]
+        lea r12, [kdbg_L_str_201]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_138]
+        call equal
+        lea rcx, [kdbg_L_str_200]
+        lea r12, [kdbg_L_str_201]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_157]
+        call equal
+        lea rcx, [kdbg_L_str_202]
+        lea r12, [kdbg_L_str_203]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_158]
+        call equal
+        lea rcx, [kdbg_L_str_204]
+        lea r12, [kdbg_L_str_205]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_144]
+        call equal
+        lea rcx, [kdbg_L_str_206]
+        lea r12, [kdbg_L_str_207]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_147]
+        call equal
+        lea rcx, [kdbg_L_str_208]
+        lea r12, [kdbg_L_str_209]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_150]
+        call equal
+        lea rcx, [kdbg_L_str_210]
+        lea r12, [kdbg_L_str_211]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_148]
+        call equal
+        lea rcx, [kdbg_L_str_212]
+        lea r12, [kdbg_L_str_213]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_149]
+        call equal
+        lea rcx, [kdbg_L_str_214]
+        lea r12, [kdbg_L_str_215]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, r13
+        lea rsi, [kdbg_L_str_154]
+        call equal
+        lea rcx, [kdbg_L_str_216]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_217]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_218]
+        test eax, eax
+        jne kdbg_LBB0_279
+        mov rbx, qword[rbp - 48]
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_151]
+        call equal
+        lea rcx, [kdbg_L_str_219]
+        lea r12, [kdbg_L_str_220]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_152]
+        call equal
+        lea rcx, [kdbg_L_str_221]
+        lea r12, [kdbg_L_str_222]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_161]
+        call equal
+        lea rcx, [kdbg_L_str_223]
+        lea r12, [kdbg_L_str_224]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_159]
+        call equal
+        lea rcx, [kdbg_L_str_225]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_226]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_227]
+        test eax, eax
+        jne kdbg_LBB0_279
+        mov rbx, qword[rbp - 48]
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_56]
+        call equal
+        lea rcx, [kdbg_L_str_228]
+        lea r12, [kdbg_L_str_229]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_43]
+        call equal
+        lea rcx, [kdbg_L_str_230]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_231]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_232]
+        test eax, eax
+        jne kdbg_LBB0_279
+        mov rdi, qword[rbp - 48]
+        lea rsi, [kdbg_L_str_143]
+        call equal
+        lea r15, [kdbg_L_str_233]
+        lea rcx, [kdbg_L_str_234]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_235]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_236]
+        test eax, eax
+        jne kdbg_LBB0_278
+        mov rdi, qword[rbp - 48]
+        lea rsi, [kdbg_L_str_141]
+        call equal
+        lea r15, [kdbg_L_str_237]
+        lea rcx, [kdbg_L_str_238]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_239]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_240]
+        test eax, eax
+        jne kdbg_LBB0_278
+        mov rdi, qword[rbp - 48]
+        lea rsi, [kdbg_L_str_142]
+        call equal
+        lea r15, [kdbg_L_str_241]
+        lea rcx, [kdbg_L_str_242]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_243]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_244]
+        test eax, eax
+        jne kdbg_LBB0_278
+        mov rdi, qword[rbp - 48]
+        lea rsi, [kdbg_L_str_156]
+        call equal
+        lea rcx, [kdbg_L_str_245]
+        mov qword[rbp - 56], rcx
+        lea rcx, [kdbg_L_str_246]
+        mov qword[rbp - 64], rcx
+        lea r12, [kdbg_L_str_247]
+        test eax, eax
+        jne kdbg_LBB0_279
+        mov rbx, qword[rbp - 48]
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_155]
+        call equal
+        lea rcx, [kdbg_L_str_248]
+        lea r12, [kdbg_L_str_249]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_153]
+        call equal
+        lea rcx, [kdbg_L_str_250]
+        lea r12, [kdbg_L_str_251]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_145]
+        call equal
+        lea rcx, [kdbg_L_str_252]
+        lea r12, [kdbg_L_str_253]
+        test eax, eax
+        jne kdbg_LBB0_280
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_160]
+        call equal
+        lea rdi, [kdbg_L_str_254]
+        test eax, eax
+        jne kdbg_LBB0_281
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_162]
+        call equal
+        lea rcx, [kdbg_L_str_255]
+        lea r12, [kdbg_L_str_256]
+        lea rdi, [kdbg_L_str_257]
+        test eax, eax
+        jne kdbg_LBB0_280
+        jmp kdbg_LBB0_281
+kdbg_LBB0_309:
         xor ecx, ecx
-        mov r12, 4294967809
-kdbg_LBB0_249:
+kdbg_LBB0_310:
         cmp rcx, 256
-        je kdbg_LBB0_251
+        je kdbg_LBB0_314
         mov byte[rbp + rcx - 624], 0
         inc rcx
-        jmp kdbg_LBB0_249
-kdbg_LBB0_251:
-        test sil, sil
-        je kdbg_LBB0_267
-kdbg_LBB0_252:
-        test sil, sil
-        je kdbg_LBB0_276
-        xor r14d, r14d
-kdbg_LBB0_254:
-        cmp sil, 32
-        ja kdbg_LBB0_256
-        movzx ecx, sil
-        bt r12, rcx
-        jb kdbg_LBB0_261
-kdbg_LBB0_256:
-        movsx edx, sil
-        add sil, -97
+        jmp kdbg_LBB0_310
+kdbg_LBB0_312:
+        test r15d, r15d
+        jne kdbg_LBB0_282
+        lea rdi, [kdbg_L_str_261]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_314:
+        test al, al
+        je kdbg_LBB0_328
+kdbg_LBB0_315:
+        test al, al
+        je kdbg_LBB0_336
+        xor r15d, r15d
+kdbg_LBB0_317:
+        cmp al, 32
+        ja kdbg_LBB0_319
+        movzx ecx, al
+        mov rdx, 4294967809
+        bt rdx, rcx
+        jb kdbg_LBB0_324
+kdbg_LBB0_319:
+        movsx edx, al
+        add al, -97
         lea ecx, [rdx - 32]
-        cmp sil, 6
+        cmp al, 6
         cmovae ecx, edx
         lea eax, [rcx - 48]
         cmp eax, 10
-        jb kdbg_LBB0_259
+        jb kdbg_LBB0_322
         lea eax, [rcx - 65]
         cmp eax, 5
-        ja kdbg_LBB0_267
+        ja kdbg_LBB0_328
         add ecx, -55
         mov eax, ecx
-kdbg_LBB0_259:
-        shl r14d, 4
-        add r14d, eax
-        cmp r14d, 255
-        ja kdbg_LBB0_267
+kdbg_LBB0_322:
+        shl r15d, 4
+        add r15d, eax
+        cmp r15d, 255
+        ja kdbg_LBB0_328
         inc rdi
-        mov sil, byte[rdi]
-        jmp kdbg_LBB0_254
-kdbg_LBB0_261:
+        mov al, byte[rdi]
+        jmp kdbg_LBB0_317
+kdbg_LBB0_324:
         call spaces
         mov rdi, rax
-        mov eax, r14d
+        mov eax, r15d
         mov rcx, rax
         shl rcx, 4
         lea rdx, [points]
         cmp qword[rcx + rdx], 0
-        je kdbg_LBB0_267
-        test r15d, r15d
-        je kdbg_LBB0_264
+        je kdbg_LBB0_328
+        test r14d, r14d
+        je kdbg_LBB0_327
         cmp byte[rdi], 0
-        jne kdbg_LBB0_267
-kdbg_LBB0_264:
+        jne kdbg_LBB0_328
+kdbg_LBB0_327:
         mov byte[rbp + rax - 624], 1
-        mov sil, byte[rdi]
-        jmp kdbg_LBB0_252
-kdbg_LBB0_265:
-        test r15d, r15d
-        jne kdbg_LBB0_224
-        lea rdi, [kdbg_L_str_171]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_267:
-        lea rdi, [kdbg_L_str_172]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_268:
-        lea rdi, [kdbg_L_str_168]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_269:
+        mov al, byte[rdi]
+        jmp kdbg_LBB0_315
+kdbg_LBB0_328:
+        lea rdi, [kdbg_L_str_262]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_329:
+        lea rdi, [kdbg_L_str_258]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_330:
         test edi, edi
-        js kdbg_LBB0_273
+        js kdbg_LBB0_333
         mov ecx, edi
         shl rcx, 4
         lea rdx, [points]
         mov qword[rcx + rdx], rax
         mov dword[rcx + rdx + 8], 1
         call point_info
-        jmp kdbg_LBB0_224
-kdbg_LBB0_271:
-        lea rdi, [kdbg_L_str_169]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_272:
-        inc ecx
-        mov dword[caret], ecx
-        lea rcx, [input]
-        mov byte[rdx + rcx], al
-        inc r9d
-        mov dword[len], r9d
-        jmp kdbg_LBB0_3
-kdbg_LBB0_273:
-        lea rdi, [kdbg_L_str_170]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_274:
+        jmp kdbg_LBB0_282
+kdbg_LBB0_332:
+        lea rdi, [kdbg_L_str_259]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_333:
+        lea rdi, [kdbg_L_str_260]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_334:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_148]
+        lea rsi, [kdbg_L_str_144]
         call equal
         test eax, eax
-        je kdbg_LBB0_285
+        je kdbg_LBB0_345
         mov rdi, qword[rbp - 48]
-        jmp kdbg_LBB0_287
-kdbg_LBB0_276:
-        lea r14, [points+8]
-        xor r13d, r13d
-        mov r12d, dword[rbp - 64]
-kdbg_LBB0_277:
-        cmp r13, 256
-        je kdbg_LBB0_224
-        cmp byte[rbp + r13 - 624], 0
-        je kdbg_LBB0_284
-        test r12d, r12d
-        je kdbg_LBB0_281
-        and qword[r14 - 8], 0
-        and dword[r14], 0
-        lea rdi, [kdbg_L_str_173]
+        jmp kdbg_LBB0_347
+kdbg_LBB0_336:
+        lea r12, [points+8]
+        xor r15d, r15d
+kdbg_LBB0_337:
+        cmp r15, 256
+        je kdbg_LBB0_282
+        cmp byte[rbp + r15 - 624], 0
+        je kdbg_LBB0_344
+        test r13d, r13d
+        je kdbg_LBB0_341
+        and qword[r12 - 8], 0
+        and dword[r12], 0
+        lea rdi, [kdbg_L_str_263]
         call begin
-        mov rdi, r13
+        mov rdi, r15
         push 2
         pop rsi
         call hex
         lea rdi, [line]
         call log_line
-        jmp kdbg_LBB0_284
-kdbg_LBB0_281:
-        test r15d, r15d
-        jne kdbg_LBB0_283
+        jmp kdbg_LBB0_344
+kdbg_LBB0_341:
+        test r14d, r14d
+        jne kdbg_LBB0_343
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_146]
+        lea rsi, [kdbg_L_str_142]
         call equal
-        mov dword[r14], eax
-kdbg_LBB0_283:
-        mov edi, r13d
+        mov dword[r12], eax
+kdbg_LBB0_343:
+        mov edi, r15d
         call point_info
-        mov r12d, dword[rbp - 64]
-kdbg_LBB0_284:
-        inc r13
-        add r14, 16
-        jmp kdbg_LBB0_277
-kdbg_LBB0_285:
+kdbg_LBB0_344:
+        inc r15
+        add r12, 16
+        jmp kdbg_LBB0_337
+kdbg_LBB0_345:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_149]
+        lea rsi, [kdbg_L_str_145]
         call equal
         test eax, eax
-        je kdbg_LBB0_288
-        lea rdi, [kdbg_L_str_150]
-kdbg_LBB0_287:
+        je kdbg_LBB0_348
+        lea rdi, [kdbg_L_str_146]
+kdbg_LBB0_347:
         call load_program
-        jmp kdbg_LBB0_224
-kdbg_LBB0_288:
+        jmp kdbg_LBB0_282
+kdbg_LBB0_348:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_151]
+        lea rsi, [kdbg_L_str_147]
         call equal
         test eax, eax
-        je kdbg_LBB0_291
+        je kdbg_LBB0_351
         cmp qword[child], 0
-        je kdbg_LBB0_293
+        je kdbg_LBB0_353
         push 8
         pop rdi
         push 1
         pop rsi
-        jmp kdbg_LBB0_300
-kdbg_LBB0_291:
+        jmp kdbg_LBB0_360
+kdbg_LBB0_351:
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_148]
+        call equal
+        test eax, eax
+        je kdbg_LBB0_354
+        push 3
+        jmp kdbg_LBB0_358
+kdbg_LBB0_353:
+        call launch
+        jmp kdbg_LBB0_282
+kdbg_LBB0_354:
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_149]
+        call equal
+        test eax, eax
+        je kdbg_LBB0_356
+        push 4
+        jmp kdbg_LBB0_358
+kdbg_LBB0_356:
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_150]
+        call equal
+        test eax, eax
+        je kdbg_LBB0_361
+        push 8
+kdbg_LBB0_358:
+        pop rdi
+        xor esi, esi
+kdbg_LBB0_360:
+        call control
+        jmp kdbg_LBB0_282
+kdbg_LBB0_361:
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_151]
+        call equal
+        test eax, eax
+        je kdbg_LBB0_365
+        mov rdi, qword[rbp - 48]
+        push 79
+kdbg_LBB0_363:
+        pop rsi
+        jmp kdbg_LBB0_364
+kdbg_LBB0_365:
         mov rdi, rbx
         lea rsi, [kdbg_L_str_152]
         call equal
         test eax, eax
-        je kdbg_LBB0_294
-        push 3
-        jmp kdbg_LBB0_298
-kdbg_LBB0_293:
-        call launch
-        jmp kdbg_LBB0_224
-kdbg_LBB0_294:
+        je kdbg_LBB0_367
+        mov rdi, qword[rbp - 48]
+        xor esi, esi
+kdbg_LBB0_364:
+        call step
+        jmp kdbg_LBB0_282
+kdbg_LBB0_367:
         mov rdi, rbx
         lea rsi, [kdbg_L_str_153]
         call equal
-        test eax, eax
-        je kdbg_LBB0_296
-        push 4
-        jmp kdbg_LBB0_298
-kdbg_LBB0_296:
+        mov r14, qword[child]
+        test r14, r14
+        setne cl
+        and cl, al
+        cmp cl, 1
+        jne kdbg_LBB0_370
+        mov esi, dword[code]
+kdbg_LBB0_369:
+        mov rdi, qword[rbp - 48]
+        call inspect
+        jmp kdbg_LBB0_282
+kdbg_LBB0_370:
         mov rdi, rbx
         lea rsi, [kdbg_L_str_154]
         call equal
         test eax, eax
-        je kdbg_LBB0_301
-        push 8
-kdbg_LBB0_298:
-        pop rdi
-        xor esi, esi
-kdbg_LBB0_300:
-        call control
-        jmp kdbg_LBB0_224
-kdbg_LBB0_301:
+        je kdbg_LBB0_373
+        mov rax, qword[rbp - 48]
+        cmp byte[rax], 0
+        je kdbg_LBB0_376
+        mov rdi, qword[rbp - 48]
+        push 82
+        jmp kdbg_LBB0_363
+kdbg_LBB0_373:
         mov rdi, rbx
         lea rsi, [kdbg_L_str_155]
         call equal
         test eax, eax
-        je kdbg_LBB0_305
-        mov rdi, qword[rbp - 48]
-        push 79
-kdbg_LBB0_303:
-        pop rsi
-        jmp kdbg_LBB0_304
-kdbg_LBB0_305:
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_156]
-        call equal
-        test eax, eax
-        je kdbg_LBB0_307
-        mov rdi, qword[rbp - 48]
-        xor esi, esi
-kdbg_LBB0_304:
-        call step
-        jmp kdbg_LBB0_224
-kdbg_LBB0_307:
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_157]
-        call equal
-        mov r15, qword[child]
-        test r15, r15
-        setne cl
-        and cl, al
-        cmp cl, 1
-        jne kdbg_LBB0_310
-        mov esi, dword[code]
-kdbg_LBB0_309:
-        mov rdi, qword[rbp - 48]
-        call inspect
-        jmp kdbg_LBB0_224
-kdbg_LBB0_310:
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_158]
-        call equal
-        test eax, eax
-        je kdbg_LBB0_313
-        mov rax, qword[rbp - 48]
-        cmp byte[rax], 0
-        je kdbg_LBB0_316
-        mov rdi, qword[rbp - 48]
-        push 82
-        jmp kdbg_LBB0_303
-kdbg_LBB0_313:
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_159]
-        call equal
-        test eax, eax
-        je kdbg_LBB0_317
+        je kdbg_LBB0_377
         call forget_regs
         mov rdi, qword[rbp - 48]
         call load_map
         cmp dword[state], 1
-        jne kdbg_LBB0_224
+        jne kdbg_LBB0_282
         call snapshot
-        jmp kdbg_LBB0_224
-kdbg_LBB0_316:
+        jmp kdbg_LBB0_282
+kdbg_LBB0_376:
         push 5
-        jmp kdbg_LBB0_298
-kdbg_LBB0_317:
+        jmp kdbg_LBB0_358
+kdbg_LBB0_377:
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_156]
+        call equal
+        test eax, eax
+        je kdbg_LBB0_387
+        cmp dword[state], 1
+        jne kdbg_LBB0_393
+        call snapshot
+        cmp byte[valid], 1
+        jne kdbg_LBB0_282
+        mov rax, qword[rbp - 48]
+        mov al, byte[rax]
+        test al, al
+        je kdbg_LBB0_282
+        mov rbx, qword[rbp - 48]
+kdbg_LBB0_382:
+        cmp al, 61
+        ja kdbg_LBB0_384
+        movzx ecx, al
+        mov rdx, 2305843013508661761
+        bt rdx, rcx
+        jb kdbg_LBB0_412
+kdbg_LBB0_384:
+        lea ecx, [rax - 65]
+        cmp cl, 25
+        ja kdbg_LBB0_386
+        or al, 32
+        mov byte[rbx], al
+kdbg_LBB0_386:
+        mov al, byte[rbx + 1]
+        inc rbx
+        jmp kdbg_LBB0_382
+kdbg_LBB0_387:
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_157]
+        call equal
+        test eax, eax
+        jne kdbg_LBB0_473
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_158]
+        call equal
+        test eax, eax
+        jne kdbg_LBB0_473
+        test r14, r14
+        je kdbg_LBB0_394
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_159]
+        call equal
+        test eax, eax
+        jne kdbg_LBB0_392
         mov rdi, rbx
         lea rsi, [kdbg_L_str_160]
         call equal
         test eax, eax
-        je kdbg_LBB0_326
-        cmp dword[state], 1
-        jne kdbg_LBB0_332
-        call snapshot
-        cmp byte[valid], 1
-        mov rbx, qword[rbp - 48]
-        jne kdbg_LBB0_224
-        mov al, byte[rbx]
-        test al, al
-        je kdbg_LBB0_224
-kdbg_LBB0_321:
-        cmp al, 61
-        ja kdbg_LBB0_323
-        movzx ecx, al
-        mov rdx, 2305843013508661761
-        bt rdx, rcx
-        jb kdbg_LBB0_351
-kdbg_LBB0_323:
-        lea ecx, [rax - 65]
-        cmp cl, 25
-        ja kdbg_LBB0_325
-        or al, 32
-        mov byte[rbx], al
-kdbg_LBB0_325:
-        mov al, byte[rbx + 1]
-        inc rbx
-        jmp kdbg_LBB0_321
-kdbg_LBB0_326:
+        je kdbg_LBB0_394
+kdbg_LBB0_392:
+        xor esi, esi
+        cmp r13b, 117
+        sete sil
+        jmp kdbg_LBB0_369
+kdbg_LBB0_393:
+        test r14, r14
+        jmp kdbg_LBB0_273
+kdbg_LBB0_394:
         mov rdi, rbx
         lea rsi, [kdbg_L_str_161]
         call equal
         test eax, eax
-        jne kdbg_LBB0_412
+        jne kdbg_LBB0_398
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_159]
+        call equal
+        test eax, eax
+        jne kdbg_LBB0_398
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_160]
+        call equal
+        test eax, eax
+        jne kdbg_LBB0_398
         mov rdi, rbx
         lea rsi, [kdbg_L_str_162]
         call equal
         test eax, eax
-        jne kdbg_LBB0_412
-        test r15, r15
-        je kdbg_LBB0_333
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_163]
-        call equal
-        test eax, eax
-        jne kdbg_LBB0_331
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_164]
-        call equal
-        test eax, eax
-        je kdbg_LBB0_333
-kdbg_LBB0_331:
-        xor esi, esi
-        cmp r13b, 117
-        sete sil
-        jmp kdbg_LBB0_309
-kdbg_LBB0_332:
-        test r15, r15
-        jmp kdbg_LBB0_246
-kdbg_LBB0_333:
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_165]
-        call equal
-        test eax, eax
-        jne kdbg_LBB0_337
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_163]
-        call equal
-        test eax, eax
-        jne kdbg_LBB0_337
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_164]
-        call equal
-        test eax, eax
-        jne kdbg_LBB0_337
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_166]
-        call equal
-        test eax, eax
-        je kdbg_LBB0_385
-kdbg_LBB0_337:
-        mov byte[r14], r12b
+        je kdbg_LBB0_446
+kdbg_LBB0_398:
+        mov byte[r15], r12b
         mov rdi, rbx
         call spaces
         mov rbx, rax
         mov rdi, rax
-kdbg_LBB0_338:
+kdbg_LBB0_399:
         movzx eax, byte[rdi]
         test eax, eax
-        je kdbg_LBB0_345
+        je kdbg_LBB0_406
         cmp eax, 9
-        je kdbg_LBB0_344
+        je kdbg_LBB0_405
         cmp eax, 32
-        je kdbg_LBB0_344
+        je kdbg_LBB0_405
         lea ecx, [rax - 65]
         cmp cl, 25
-        ja kdbg_LBB0_343
+        ja kdbg_LBB0_404
         or al, 32
         mov byte[rdi], al
-kdbg_LBB0_343:
+kdbg_LBB0_404:
         inc rdi
-        jmp kdbg_LBB0_338
-kdbg_LBB0_344:
+        jmp kdbg_LBB0_399
+kdbg_LBB0_405:
         mov byte[rdi], 0
         inc rdi
-kdbg_LBB0_345:
+kdbg_LBB0_406:
         call spaces
-        mov r14b, byte[rbx]
-        test r14b, r14b
-        je kdbg_LBB0_224
-        mov r15, rax
+        mov r15b, byte[rbx]
+        test r15b, r15b
+        je kdbg_LBB0_282
+        mov r14, rax
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_161]
+        lea rsi, [kdbg_L_str_157]
         call equal
         test eax, eax
-        jne kdbg_LBB0_412
+        jne kdbg_LBB0_473
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_162]
+        lea rsi, [kdbg_L_str_158]
         call equal
         test eax, eax
-        jne kdbg_LBB0_412
+        jne kdbg_LBB0_473
+        mov rdi, rbx
+        lea rsi, [kdbg_L_str_139]
+        call equal
+        test eax, eax
+        jne kdbg_LBB0_411
         mov rdi, rbx
         lea rsi, [kdbg_L_str_138]
         call equal
         test eax, eax
-        jne kdbg_LBB0_350
-        mov rdi, rbx
-        lea rsi, [kdbg_L_str_137]
-        call equal
-        test eax, eax
-        je kdbg_LBB0_375
-kdbg_LBB0_350:
-        lea rdi, [kdbg_L_str_185]
+        je kdbg_LBB0_436
+kdbg_LBB0_411:
+        lea rdi, [kdbg_L_str_275]
         call log_line
-        lea rdi, [kdbg_L_str_186]
+        lea rdi, [kdbg_L_str_276]
         call log_line
-        lea rdi, [kdbg_L_str_187]
+        lea rdi, [kdbg_L_str_277]
         call log_line
-        lea rdi, [kdbg_L_str_188]
+        lea rdi, [kdbg_L_str_278]
         call log_line
-        lea rdi, [kdbg_L_str_189]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_351:
+        lea rdi, [kdbg_L_str_279]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_412:
         mov rdi, rbx
         call spaces
         mov qword[rbp - 64], rax
         mov al, byte[rax]
         mov byte[rbp - 56], al
         cmp al, 61
-        jne kdbg_LBB0_353
+        jne kdbg_LBB0_414
         mov rdi, qword[rbp - 64]
         inc rdi
         call spaces
         mov qword[rbp - 64], rax
-kdbg_LBB0_353:
+kdbg_LBB0_414:
         mov byte[rbx], 0
         lea rbx, [names]
-        xor r14d, r14d
-kdbg_LBB0_354:
-        cmp r14, 18
-        je kdbg_LBB0_357
+        xor r12d, r12d
+kdbg_LBB0_415:
+        cmp r12, 18
+        je kdbg_LBB0_418
         mov rdi, qword[rbx]
         mov rsi, qword[rbp - 48]
         call equal
         test eax, eax
-        jne kdbg_LBB0_358
-        inc r14
+        jne kdbg_LBB0_419
+        inc r12
         add rbx, 8
-        jmp kdbg_LBB0_354
-kdbg_LBB0_357:
+        jmp kdbg_LBB0_415
+kdbg_LBB0_418:
         push 18
         pop rax
-        mov r14d, eax
-kdbg_LBB0_358:
-        xor r12d, r12d
-        lea r15, [aliases+10]
+        mov r12d, eax
+kdbg_LBB0_419:
+        xor r13d, r13d
+        lea r14, [aliases+10]
         push 64
         pop rbx
-        xor r13d, r13d
-kdbg_LBB0_359:
-        cmp r12, 24
-        ja kdbg_LBB0_364
-        cmp r14d, 18
-        jne kdbg_LBB0_364
-        mov rdi, qword[r15 - 10]
+        xor r15d, r15d
+kdbg_LBB0_420:
+        cmp r13, 24
+        ja kdbg_LBB0_425
+        cmp r12d, 18
+        jne kdbg_LBB0_425
+        mov rdi, qword[r14 - 10]
         mov rsi, qword[rbp - 48]
         call equal
         push 18
         pop rcx
-        mov r14d, ecx
+        mov r12d, ecx
         test eax, eax
-        je kdbg_LBB0_363
-        movzx r14d, byte[r15 - 2]
-        movzx ebx, byte[r15 - 1]
-        movzx r13d, byte[r15]
-kdbg_LBB0_363:
-        inc r12
-        add r15, 16
-        jmp kdbg_LBB0_359
-kdbg_LBB0_364:
-        cmp r14d, 18
-        jne kdbg_LBB0_366
-kdbg_LBB0_365:
-        lea rdi, [kdbg_L_str_181]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_366:
+        je kdbg_LBB0_424
+        movzx r12d, byte[r14 - 2]
+        movzx ebx, byte[r14 - 1]
+        movzx r15d, byte[r14]
+kdbg_LBB0_424:
+        inc r13
+        add r14, 16
+        jmp kdbg_LBB0_420
+kdbg_LBB0_425:
+        cmp r12d, 18
+        jne kdbg_LBB0_427
+kdbg_LBB0_426:
+        lea rdi, [kdbg_L_str_271]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_427:
         mov rax, qword[rbp - 64]
         mov al, byte[rax]
-        mov ecx, r13d
+        mov ecx, r15d
         mov qword[rbp - 72], rcx
         cmp byte[rbp - 56], 61
-        jne kdbg_LBB0_369
+        jne kdbg_LBB0_430
         test al, al
-        je kdbg_LBB0_365
+        je kdbg_LBB0_426
         mov ecx, ebx
         neg cl
         push -1
-        pop r12
-        shr r12, cl
-        jmp kdbg_LBB0_370
-kdbg_LBB0_369:
+        pop r13
+        shr r13, cl
+        jmp kdbg_LBB0_431
+kdbg_LBB0_430:
         mov ecx, ebx
         neg cl
         push -1
-        pop r12
-        shr r12, cl
+        pop r13
+        shr r13, cl
         test al, al
-        je kdbg_LBB0_378
-kdbg_LBB0_370:
+        je kdbg_LBB0_439
+kdbg_LBB0_431:
         mov rdi, qword[rbp - 64]
         lea rsi, [rbp - 624]
         call expression
         test eax, eax
-        je kdbg_LBB0_224
+        je kdbg_LBB0_282
         mov rdx, qword[rbp - 624]
-        and rdx, r12
-        mov ecx, r13d
+        and rdx, r13
+        mov ecx, r15d
         shl rdx, cl
         mov qword[rbp - 624], rdx
-        movsxd r15, r14d
+        movsxd r14, r12d
         cmp ebx, 31
-        ja kdbg_LBB0_373
-        mov rax, r12
+        ja kdbg_LBB0_434
+        mov rax, r13
         mov rcx, qword[rbp - 72]
         shl rax, cl
         not rax
         lea rcx, [regs]
-        and rax, qword[rcx + 8*r15]
+        and rax, qword[rcx + 8*r14]
         or rdx, rax
         mov qword[rbp - 624], rdx
-kdbg_LBB0_373:
+kdbg_LBB0_434:
         mov rdi, qword[child]
-        mov rsi, r15
+        mov rsi, r14
         call set_register
         test rax, rax
-        js kdbg_LBB0_381
+        js kdbg_LBB0_442
         call save_regs
         call snapshot
         cmp byte[valid], 1
-        mov rdi, qword[rbp - 48]
-        jne kdbg_LBB0_224
-        jmp kdbg_LBB0_379
-kdbg_LBB0_375:
+        jne kdbg_LBB0_282
+        jmp kdbg_LBB0_440
+kdbg_LBB0_436:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_165]
+        lea rsi, [kdbg_L_str_161]
         call equal
         test eax, eax
-        je kdbg_LBB0_382
-        mov rdi, r15
+        je kdbg_LBB0_443
+        mov rdi, r14
         lea rsi, [rbp - 80]
         call expression
         test eax, eax
-        je kdbg_LBB0_224
-        lea rdi, [kdbg_L_str_190]
+        je kdbg_LBB0_282
+        lea rdi, [kdbg_L_str_280]
         call begin
         mov rdi, qword[rbp - 80]
         push 16
         pop rsi
         call hex
-        lea rdi, [kdbg_L_str_191]
+        lea rdi, [kdbg_L_str_281]
         call append
         mov rdi, qword[rbp - 80]
         call number
-        jmp kdbg_LBB0_380
-kdbg_LBB0_378:
-        movsxd r15, r14d
+        jmp kdbg_LBB0_441
+kdbg_LBB0_439:
+        movsxd r14, r12d
+kdbg_LBB0_440:
         mov rdi, qword[rbp - 48]
-kdbg_LBB0_379:
         call begin
-        lea rdi, [kdbg_L_str_184]
+        lea rdi, [kdbg_L_str_274]
         call append
         lea rax, [regs]
-        mov rdi, qword[rax + 8*r15]
+        mov rdi, qword[rax + 8*r14]
         mov rcx, qword[rbp - 72]
         shr rdi, cl
-        and rdi, r12
+        and rdi, r13
         shr ebx, 2
         mov esi, ebx
         call hex
-kdbg_LBB0_380:
+kdbg_LBB0_441:
         lea rdi, [line]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_381:
+        jmp kdbg_LBB0_281
+kdbg_LBB0_442:
         cmp rax, -12
-        lea rdi, [kdbg_L_str_183]
-        lea rax, [kdbg_L_str_182]
-        jmp kdbg_LBB0_247
-kdbg_LBB0_382:
+        lea rdi, [kdbg_L_str_273]
+        lea rax, [kdbg_L_str_272]
+        jmp kdbg_LBB0_274
+kdbg_LBB0_443:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_148]
+        lea rsi, [kdbg_L_str_144]
         call equal
         test eax, eax
-        je kdbg_LBB0_386
-        mov rdi, r15
-        jmp kdbg_LBB0_384
-kdbg_LBB0_385:
-        lea rdi, [kdbg_L_str_167]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_386:
+        je kdbg_LBB0_447
+        mov rdi, r14
+        jmp kdbg_LBB0_445
+kdbg_LBB0_446:
+        lea rdi, [kdbg_L_str_163]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_447:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_151]
+        lea rsi, [kdbg_L_str_147]
         call equal
         test eax, eax
-        je kdbg_LBB0_388
+        je kdbg_LBB0_449
         lea rdi, [path]
-kdbg_LBB0_384:
+kdbg_LBB0_445:
         call load_image
-        jmp kdbg_LBB0_224
-kdbg_LBB0_388:
+        jmp kdbg_LBB0_282
+kdbg_LBB0_449:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_159]
+        lea rsi, [kdbg_L_str_155]
         call equal
         test eax, eax
-        je kdbg_LBB0_390
-        mov rdi, r15
+        je kdbg_LBB0_451
+        mov rdi, r14
         call load_map
-        jmp kdbg_LBB0_224
-kdbg_LBB0_390:
+        jmp kdbg_LBB0_282
+kdbg_LBB0_451:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_166]
+        lea rsi, [kdbg_L_str_162]
         call equal
         test eax, eax
-        je kdbg_LBB0_399
+        je kdbg_LBB0_460
         mov ecx, 528
         push 13
         pop rdi
@@ -1994,7 +2399,7 @@ kdbg_LBB0_390:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js kdbg_LBB0_408
+        js kdbg_LBB0_469
         mov rbx, rax
         cmp rax, 11
         push 11
@@ -2002,9 +2407,9 @@ kdbg_LBB0_390:
         cmovae rbx, rax
         lea r14, [rbp - 616]
         xor r15d, r15d
-kdbg_LBB0_393:
+kdbg_LBB0_454:
         cmp r15, rbx
-        je kdbg_LBB0_224
+        je kdbg_LBB0_282
         lea rdi, [kdbg_L_str_75]
         call begin
         imul r12, r15, 48
@@ -2012,50 +2417,50 @@ kdbg_LBB0_393:
         push 16
         pop rsi
         call hex
-        lea rdi, [kdbg_L_str_196]
+        lea rdi, [kdbg_L_str_286]
         call append
         mov edi, dword[rbp + r12 - 584]
         call number
-        lea rdi, [kdbg_L_str_197]
+        lea rdi, [kdbg_L_str_287]
         call append
         xor r12d, r12d
-kdbg_LBB0_395:
+kdbg_LBB0_456:
         cmp r12, 32
-        je kdbg_LBB0_398
+        je kdbg_LBB0_459
         mov al, byte[r14 + r12]
         test al, al
-        je kdbg_LBB0_398
+        je kdbg_LBB0_459
         movsx edi, al
         call put
         inc r12
-        jmp kdbg_LBB0_395
-kdbg_LBB0_398:
+        jmp kdbg_LBB0_456
+kdbg_LBB0_459:
         lea rdi, [line]
         call log_line
         inc r15
         add r14, 48
-        jmp kdbg_LBB0_393
-kdbg_LBB0_399:
+        jmp kdbg_LBB0_454
+kdbg_LBB0_460:
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_163]
+        lea rsi, [kdbg_L_str_159]
         call equal
         test eax, eax
-        jne kdbg_LBB0_401
+        jne kdbg_LBB0_462
         mov rdi, rbx
-        lea rsi, [kdbg_L_str_164]
+        lea rsi, [kdbg_L_str_160]
         call equal
         test eax, eax
-        je kdbg_LBB0_409
-kdbg_LBB0_401:
+        je kdbg_LBB0_470
+kdbg_LBB0_462:
         cmp qword[size], 0
-        je kdbg_LBB0_410
-        cmp byte[r15], 0
-        je kdbg_LBB0_407
-        mov rdi, r15
+        je kdbg_LBB0_471
+        cmp byte[r14], 0
+        je kdbg_LBB0_468
+        mov rdi, r14
         lea rsi, [rbp - 80]
         call expression
         test eax, eax
-        je kdbg_LBB0_224
+        je kdbg_LBB0_282
         mov rcx, qword[rbp - 80]
         mov rax, rcx
         sub rax, qword[base]
@@ -2064,33 +2469,33 @@ kdbg_LBB0_401:
         cmp rax, rdx
         setb dil
         test sil, dil
-        jne kdbg_LBB0_406
+        jne kdbg_LBB0_467
         mov rax, rcx
         cmp rcx, rdx
-        jae kdbg_LBB0_411
-kdbg_LBB0_406:
+        jae kdbg_LBB0_472
+kdbg_LBB0_467:
         mov qword[offset], rax
-        mov r14b, byte[rbx]
-kdbg_LBB0_407:
+        mov r15b, byte[rbx]
+kdbg_LBB0_468:
         and dword[pages], 0
         xor eax, eax
-        cmp r14b, 117
+        cmp r15b, 117
         sete al
         mov dword[code], eax
-        jmp kdbg_LBB0_224
-kdbg_LBB0_408:
-        lea rdi, [kdbg_L_str_195]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_409:
-        lea rdi, [kdbg_L_str_194]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_410:
-        lea rdi, [kdbg_L_str_192]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_411:
-        lea rdi, [kdbg_L_str_193]
-        jmp kdbg_LBB0_223
-kdbg_LBB0_412:
+        jmp kdbg_LBB0_282
+kdbg_LBB0_469:
+        lea rdi, [kdbg_L_str_285]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_470:
+        lea rdi, [kdbg_L_str_284]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_471:
+        lea rdi, [kdbg_L_str_282]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_472:
+        lea rdi, [kdbg_L_str_283]
+        jmp kdbg_LBB0_281
+kdbg_LBB0_473:
         add rsp, 584
         pop rbx
         pop r12
@@ -2128,8 +2533,7 @@ log_line:
         mov eax, dword[logged]
         lea ecx, [rax + 1]
         mov dword[logged], ecx
-        push 11
-        pop rcx
+        mov ecx, 320
         cdq
         idiv ecx
         movsxd rax, edx
@@ -2257,10 +2661,10 @@ kdbg_LBB5_6:
         call trace
         jmp kdbg_LBB5_16
 kdbg_LBB5_7:
-        lea rdi, [kdbg_L_str_131]
+        lea rdi, [kdbg_L_str_132]
         jmp kdbg_LBB5_9
 kdbg_LBB5_8:
-        lea rdi, [kdbg_L_str_132]
+        lea rdi, [kdbg_L_str_133]
 kdbg_LBB5_9:
         add rsp, 8
         pop rbx
@@ -2272,7 +2676,7 @@ kdbg_LBB5_10:
         inc rax
         cmp rcx, rax
         jae kdbg_LBB5_12
-        lea rdi, [kdbg_L_str_133]
+        lea rdi, [kdbg_L_str_134]
         call log_line
 kdbg_LBB5_16:
         add rsp, 8
@@ -3327,7 +3731,7 @@ kdbg_LBB23_10:
         ret
 kdbg_LBB23_12:
         and qword[proceed_left], 0
-        lea rdi, [kdbg_L_str_130]
+        lea rdi, [kdbg_L_str_131]
         pop rbp
         jmp log_line
 save_regs:
@@ -3365,8 +3769,8 @@ expression:
         test eax, eax
         je kdbg_LBB25_2
         cmp ebx, 2
-        lea rax, [kdbg_L_str_134]
-        lea rdi, [kdbg_L_str_135]
+        lea rax, [kdbg_L_str_135]
+        lea rdi, [kdbg_L_str_136]
         cmove rdi, rax
         call log_line
 kdbg_LBB25_2:
@@ -3388,10 +3792,10 @@ control:
         mov eax, dword[state]
         cmp eax, 3
         jne kdbg_LBB26_5
-        lea rdi, [kdbg_L_str_177]
+        lea rdi, [kdbg_L_str_267]
         jmp kdbg_LBB26_2
 kdbg_LBB26_1:
-        lea rdi, [kdbg_L_str_131]
+        lea rdi, [kdbg_L_str_132]
 kdbg_LBB26_2:
         pop rbx
         pop r14
@@ -3439,10 +3843,10 @@ kdbg_LBB26_11:
         lea rdi, [kdbg_L_str_70]
         jmp kdbg_LBB26_2
 kdbg_LBB26_20:
-        lea rdi, [kdbg_L_str_132]
+        lea rdi, [kdbg_L_str_133]
         jmp kdbg_LBB26_2
 kdbg_LBB26_12:
-        lea rdi, [kdbg_L_str_178]
+        lea rdi, [kdbg_L_str_268]
         jmp kdbg_LBB26_2
 kdbg_LBB26_15:
         call save_regs
@@ -3452,7 +3856,7 @@ kdbg_LBB26_15:
         jne kdbg_LBB26_19
         and qword[child], 0
         and dword[state], 0
-        lea rdi, [kdbg_L_str_179]
+        lea rdi, [kdbg_L_str_269]
         jmp kdbg_LBB26_2
 kdbg_LBB26_18:
         mov dword[restarting], ebx
@@ -3463,7 +3867,7 @@ kdbg_LBB26_18:
         ret
 kdbg_LBB26_19:
         mov dword[state], 2
-        lea rdi, [kdbg_L_str_180]
+        lea rdi, [kdbg_L_str_270]
         jmp kdbg_LBB26_2
 inspect:
         cmp dword[state], 1
@@ -3489,7 +3893,7 @@ inspect:
         mov rax, rcx
         jmp kdbg_LBB27_8
 kdbg_LBB27_11:
-        lea rdi, [kdbg_L_str_132]
+        lea rdi, [kdbg_L_str_133]
         jmp log_line
 kdbg_LBB27_5:
         test dl, dl
@@ -3517,7 +3921,7 @@ point_info:
         push r14
         push rbx
         mov ebx, edi
-        lea rdi, [kdbg_L_str_174]
+        lea rdi, [kdbg_L_str_264]
         call begin
         movsxd rbx, ebx
         push 2
@@ -3527,8 +3931,8 @@ point_info:
         shl rbx, 4
         lea r14, [points]
         cmp dword[rbx + r14 + 8], 0
-        lea rax, [kdbg_L_str_176]
-        lea rdi, [kdbg_L_str_175]
+        lea rax, [kdbg_L_str_266]
+        lea rdi, [kdbg_L_str_265]
         cmove rdi, rax
         call append
         mov rdi, qword[rbx + r14]
@@ -3856,32 +4260,33 @@ kdbg_L_str_83:
 kdbg_L_str_84:
         db 42,0
 kdbg_L_str_85:
-        db 62,0
+        db 83,104,105,102,116,43,80,103,68,110,0
 kdbg_L_str_86:
-        db 115,121,115,99,97,108,108,0
+        db 62,0
 kdbg_L_str_87:
-        db 114,101,116,0
+        db 115,121,115,99,97,108,108,0
 kdbg_L_str_88:
-        db 110,111,112,0
+        db 114,101,116,0
 kdbg_L_str_89:
-        db 99,108,100,0
+        db 110,111,112,0
 kdbg_L_str_90:
-        db 108,101,97,118,101,0
+        db 99,108,100,0
 kdbg_L_str_91:
-        db 112,117,115,104,32,0
+        db 108,101,97,118,101,0
 kdbg_L_str_92:
-        db 112,111,112,32,0
+        db 112,117,115,104,32,0
 kdbg_L_str_93:
-        db 109,111,118,32,0
+        db 112,111,112,32,0
 kdbg_L_str_94:
-        db 44,32,0
+        db 109,111,118,32,0
 kdbg_L_str_95:
-        db 99,97,108,108,32,0
+        db 44,32,0
 kdbg_L_str_96:
+        db 99,97,108,108,32,0
+kdbg_L_str_97:
         db 106,109,112,32,0
         align 4
 instruction.branch.rel:
-        dd kdbg_L_str_97-instruction.branch.rel
         dd kdbg_L_str_98-instruction.branch.rel
         dd kdbg_L_str_99-instruction.branch.rel
         dd kdbg_L_str_100-instruction.branch.rel
@@ -3897,220 +4302,399 @@ instruction.branch.rel:
         dd kdbg_L_str_110-instruction.branch.rel
         dd kdbg_L_str_111-instruction.branch.rel
         dd kdbg_L_str_112-instruction.branch.rel
-kdbg_L_str_97:
-        db 106,111,0
+        dd kdbg_L_str_113-instruction.branch.rel
 kdbg_L_str_98:
-        db 106,110,111,0
+        db 106,111,0
 kdbg_L_str_99:
-        db 106,98,0
+        db 106,110,111,0
 kdbg_L_str_100:
-        db 106,97,101,0
+        db 106,98,0
 kdbg_L_str_101:
-        db 106,101,0
+        db 106,97,101,0
 kdbg_L_str_102:
-        db 106,110,101,0
+        db 106,101,0
 kdbg_L_str_103:
-        db 106,98,101,0
+        db 106,110,101,0
 kdbg_L_str_104:
-        db 106,97,0
+        db 106,98,101,0
 kdbg_L_str_105:
-        db 106,115,0
+        db 106,97,0
 kdbg_L_str_106:
-        db 106,110,115,0
+        db 106,115,0
 kdbg_L_str_107:
-        db 106,112,0
+        db 106,110,115,0
 kdbg_L_str_108:
-        db 106,110,112,0
+        db 106,112,0
 kdbg_L_str_109:
-        db 106,108,0
+        db 106,110,112,0
 kdbg_L_str_110:
-        db 106,103,101,0
+        db 106,108,0
 kdbg_L_str_111:
-        db 106,108,101,0
+        db 106,103,101,0
 kdbg_L_str_112:
-        db 106,103,0
+        db 106,108,101,0
 kdbg_L_str_113:
-        db 106,109,112,0
+        db 106,103,0
 kdbg_L_str_114:
-        db 108,101,97,32,0
+        db 106,109,112,0
 kdbg_L_str_115:
-        db 44,32,91,0
+        db 108,101,97,32,0
 kdbg_L_str_116:
-        db 116,101,115,116,32,0
+        db 44,32,91,0
 kdbg_L_str_117:
-        db 97,100,100,32,0
+        db 116,101,115,116,32,0
 kdbg_L_str_118:
-        db 115,117,98,32,0
+        db 97,100,100,32,0
 kdbg_L_str_119:
-        db 99,109,112,32,0
+        db 115,117,98,32,0
 kdbg_L_str_120:
+        db 99,109,112,32,0
+kdbg_L_str_121:
         db 120,111,114,32,0
         align 4
 instruction.alu.rel:
-        dd kdbg_L_str_117-instruction.alu.rel
-        dd kdbg_L_str_121-instruction.alu.rel
+        dd kdbg_L_str_118-instruction.alu.rel
         dd kdbg_L_str_122-instruction.alu.rel
         dd kdbg_L_str_123-instruction.alu.rel
         dd kdbg_L_str_124-instruction.alu.rel
-        dd kdbg_L_str_118-instruction.alu.rel
-        dd kdbg_L_str_120-instruction.alu.rel
+        dd kdbg_L_str_125-instruction.alu.rel
         dd kdbg_L_str_119-instruction.alu.rel
-kdbg_L_str_121:
-        db 111,114,32,0
+        dd kdbg_L_str_121-instruction.alu.rel
+        dd kdbg_L_str_120-instruction.alu.rel
 kdbg_L_str_122:
-        db 97,100,99,32,0
+        db 111,114,32,0
 kdbg_L_str_123:
-        db 115,98,98,32,0
+        db 97,100,99,32,0
 kdbg_L_str_124:
-        db 97,110,100,32,0
+        db 115,98,98,32,0
 kdbg_L_str_125:
+        db 97,110,100,32,0
+kdbg_L_str_126:
         db 100,98,32,0
         align 16
 reg_name.names:
         db 97,120,99,120,100,120,98,120,115,112,98,112,115,105,100,105,0
-kdbg_L_str_126:
-        db 72,105,116,32,66,80,32,0
 kdbg_L_str_127:
-        db 32,97,116,32,0
+        db 72,105,116,32,66,80,32,0
 kdbg_L_str_128:
-        db 83,116,101,112,32,99,111,109,112,108,101,116,101,46,0
+        db 32,97,116,32,0
 kdbg_L_str_129:
-        db 80,114,111,103,114,97,109,32,116,101,114,109,105,110,97,116,101,100,46,0
+        db 83,116,101,112,32,99,111,109,112,108,101,116,101,46,0
 kdbg_L_str_130:
-        db 67,97,110,110,111,116,32,116,114,97,99,101,32,109,97,105,110,32,116,104,114,101,97,100,32,97,116,32,116,104,105,115,32,97,100,100,114,101,115,115,46,0
+        db 80,114,111,103,114,97,109,32,116,101,114,109,105,110,97,116,101,100,46,0
 kdbg_L_str_131:
-        db 78,111,32,112,114,111,103,114,97,109,32,108,111,97,100,101,100,46,32,85,115,101,32,34,108,111,97,100,34,32,99,111,109,109,97,110,100,46,0
+        db 67,97,110,110,111,116,32,116,114,97,99,101,32,109,97,105,110,32,116,104,114,101,97,100,32,97,116,32,116,104,105,115,32,97,100,100,114,101,115,115,46,0
 kdbg_L_str_132:
-        db 80,114,111,103,114,97,109,32,105,115,32,114,117,110,110,105,110,103,0
+        db 78,111,32,112,114,111,103,114,97,109,32,108,111,97,100,101,100,46,32,85,115,101,32,34,108,111,97,100,34,32,99,111,109,109,97,110,100,46,0
 kdbg_L_str_133:
-        db 73,110,118,97,108,105,100,32,115,116,101,112,32,99,111,117,110,116,46,0
+        db 80,114,111,103,114,97,109,32,105,115,32,114,117,110,110,105,110,103,0
 kdbg_L_str_134:
-        db 68,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,46,0
+        db 73,110,118,97,108,105,100,32,115,116,101,112,32,99,111,117,110,116,46,0
 kdbg_L_str_135:
-        db 69,120,112,114,101,115,115,105,111,110,32,115,121,110,116,97,120,32,101,114,114,111,114,32,111,114,32,117,110,107,110,111,119,110,32,115,121,109,98,111,108,46,0
+        db 68,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,46,0
 kdbg_L_str_136:
-        db 62,32,0
+        db 69,120,112,114,101,115,115,105,111,110,32,115,121,110,116,97,120,32,101,114,114,111,114,32,111,114,32,117,110,107,110,111,119,110,32,115,121,109,98,111,108,46,0
 kdbg_L_str_137:
-        db 104,101,108,112,0
+        db 62,32,0
 kdbg_L_str_138:
-        db 104,0
+        db 104,101,108,112,0
 kdbg_L_str_139:
-        db 108,111,97,100,32,60,112,97,116,104,62,32,91,97,114,103,115,93,32,32,32,100,111,108,111,97,100,32,32,32,114,101,108,111,97,100,32,32,32,103,32,32,32,115,116,111,112,32,32,32,116,101,114,109,105,110,97,116,101,32,32,32,100,101,116,97,99,104,32,32,32,113,117,105,116,0
+        db 104,0
 kdbg_L_str_140:
-        db 114,32,91,114,101,103,105,115,116,101,114,93,32,32,32,63,32,60,104,101,120,32,101,120,112,114,101,115,115,105,111,110,62,32,32,32,108,111,97,100,45,115,121,109,98,111,108,115,32,60,102,105,108,101,62,32,32,32,112,115,0
+        db 69,120,112,101,99,116,101,100,32,111,110,101,32,104,101,108,112,32,116,111,112,105,99,46,0
 kdbg_L_str_141:
-        db 100,32,91,97,100,100,114,101,115,115,93,32,47,32,117,32,91,97,100,100,114,101,115,115,93,32,32,32,112,97,117,115,101,100,32,109,101,109,111,114,121,32,47,32,99,111,100,101,32,32,32,32,80,103,85,112,47,80,103,68,110,32,32,32,112,97,103,101,0
-kdbg_L_str_142:
-        db 112,32,91,99,111,117,110,116,93,32,47,32,70,56,32,32,32,115,116,101,112,32,111,118,101,114,32,32,32,32,103,32,60,97,100,100,114,101,115,115,62,32,32,32,114,117,110,32,116,111,32,32,32,32,106,32,60,97,100,100,114,101,115,115,62,32,32,32,118,105,101,119,0
-kdbg_L_str_143:
-        db 115,32,91,104,101,120,32,99,111,117,110,116,93,32,47,32,70,55,32,32,32,115,116,101,112,32,109,97,105,110,32,116,104,114,101,97,100,32,32,32,32,114,32,60,114,101,103,105,115,116,101,114,62,61,60,101,120,112,114,101,115,115,105,111,110,62,0
-kdbg_L_str_144:
-        db 98,112,32,60,97,100,100,114,101,115,115,62,32,32,32,98,108,32,91,105,100,93,32,32,32,98,100,32,47,32,98,101,32,47,32,98,99,32,60,104,101,120,32,105,100,115,62,32,32,32,100,105,115,97,98,108,101,32,47,32,101,110,97,98,108,101,32,47,32,99,108,101,97,114,0
-kdbg_L_str_145:
         db 98,100,0
-kdbg_L_str_146:
+kdbg_L_str_142:
         db 98,101,0
-kdbg_L_str_147:
+kdbg_L_str_143:
         db 98,99,0
-kdbg_L_str_148:
+kdbg_L_str_144:
         db 108,111,97,100,0
-kdbg_L_str_149:
+kdbg_L_str_145:
         db 100,111,108,111,97,100,0
-kdbg_L_str_150:
+kdbg_L_str_146:
         db 47,80,82,79,71,82,65,77,83,47,83,67,65,78,67,79,68,69,46,66,73,78,0
-kdbg_L_str_151:
+kdbg_L_str_147:
         db 114,101,108,111,97,100,0
-kdbg_L_str_152:
+kdbg_L_str_148:
         db 100,101,116,97,99,104,0
-kdbg_L_str_153:
+kdbg_L_str_149:
         db 115,116,111,112,0
-kdbg_L_str_154:
+kdbg_L_str_150:
         db 116,101,114,109,105,110,97,116,101,0
-kdbg_L_str_155:
+kdbg_L_str_151:
         db 115,0
-kdbg_L_str_156:
+kdbg_L_str_152:
         db 112,0
-kdbg_L_str_157:
+kdbg_L_str_153:
         db 106,0
-kdbg_L_str_158:
+kdbg_L_str_154:
         db 103,0
-kdbg_L_str_159:
+kdbg_L_str_155:
         db 108,111,97,100,45,115,121,109,98,111,108,115,0
-kdbg_L_str_160:
+kdbg_L_str_156:
         db 114,0
-kdbg_L_str_161:
+kdbg_L_str_157:
         db 113,117,105,116,0
-kdbg_L_str_162:
+kdbg_L_str_158:
         db 101,120,105,116,0
-kdbg_L_str_163:
+kdbg_L_str_159:
         db 100,0
-kdbg_L_str_164:
+kdbg_L_str_160:
         db 117,0
-kdbg_L_str_165:
+kdbg_L_str_161:
         db 63,0
-kdbg_L_str_166:
+kdbg_L_str_162:
         db 112,115,0
-kdbg_L_str_167:
+kdbg_L_str_163:
         db 85,110,115,117,112,112,111,114,116,101,100,32,99,111,109,109,97,110,100,46,32,84,121,112,101,32,104,101,108,112,46,0
+kdbg_L_str_164:
+        db 76,105,115,116,32,111,102,32,107,110,111,119,110,32,99,111,109,109,97,110,100,32,103,114,111,117,112,115,58,0
+kdbg_L_str_165:
+        db 34,104,101,108,112,32,99,111,110,116,114,111,108,34,32,32,32,32,32,45,32,100,105,115,112,108,97,121,32,108,105,115,116,32,111,102,32,99,111,110,116,114,111,108,32,99,111,109,109,97,110,100,115,0
+kdbg_L_str_166:
+        db 34,104,101,108,112,32,100,97,116,97,34,32,32,32,32,32,32,32,32,45,32,100,105,115,112,108,97,121,32,108,105,115,116,32,111,102,32,99,111,109,109,97,110,100,115,32,99,111,110,99,101,114,110,105,110,103,32,100,97,116,97,0
+kdbg_L_str_167:
+        db 34,104,101,108,112,32,98,114,101,97,107,112,111,105,110,116,115,34,32,45,32,100,105,115,112,108,97,121,32,108,105,115,116,32,111,102,32,99,111,109,109,97,110,100,115,32,99,111,110,99,101,114,110,105,110,103,32,98,114,101,97,107,112,111,105,110,116,115,0
 kdbg_L_str_168:
-        db 78,111,116,32,97,110,32,101,120,101,99,117,116,97,98,108,101,32,97,100,100,114,101,115,115,46,0
+        db 104,101,108,112,32,60,99,111,109,109,97,110,100,62,32,115,104,111,119,115,32,115,121,110,116,97,120,46,32,83,104,105,102,116,43,80,103,85,112,47,80,103,68,110,32,115,99,114,111,108,108,115,32,111,117,116,112,117,116,46,0
 kdbg_L_str_169:
-        db 68,117,112,108,105,99,97,116,101,32,98,114,101,97,107,112,111,105,110,116,0
+        db 80,103,85,112,47,80,103,68,110,32,112,97,103,101,115,32,109,101,109,111,114,121,46,32,70,55,32,115,116,101,112,115,32,105,110,116,111,32,97,32,99,97,108,108,46,32,70,56,32,115,116,101,112,115,32,111,118,101,114,32,105,116,46,0
 kdbg_L_str_170:
-        db 66,114,101,97,107,112,111,105,110,116,32,108,105,109,105,116,32,101,120,99,101,101,100,101,100,0
+        db 99,111,110,116,114,111,108,0
 kdbg_L_str_171:
-        db 78,111,32,98,114,101,97,107,112,111,105,110,116,115,46,0
+        db 76,105,115,116,32,111,102,32,99,111,110,116,114,111,108,32,99,111,109,109,97,110,100,115,58,0
 kdbg_L_str_172:
-        db 73,110,118,97,108,105,100,32,98,114,101,97,107,112,111,105,110,116,32,110,117,109,98,101,114,0
+        db 104,32,61,32,104,101,108,112,32,32,32,32,32,32,32,32,32,32,32,32,32,45,32,104,101,108,112,0
 kdbg_L_str_173:
-        db 67,108,101,97,114,101,100,32,66,80,32,0
+        db 101,120,105,116,47,113,117,105,116,32,32,32,32,32,32,32,32,32,32,32,32,45,32,101,120,105,116,32,102,114,111,109,32,100,101,98,117,103,103,101,114,0
 kdbg_L_str_174:
-        db 66,80,32,0
+        db 108,111,97,100,32,60,110,97,109,101,62,32,91,112,97,114,97,109,115,93,32,45,32,108,111,97,100,32,112,114,111,103,114,97,109,32,102,111,114,32,100,101,98,117,103,103,105,110,103,0
 kdbg_L_str_175:
-        db 32,101,110,97,98,108,101,100,32,32,0
+        db 100,111,108,111,97,100,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,45,32,108,111,97,100,32,116,104,101,32,115,99,97,110,32,99,111,100,101,32,101,120,97,109,112,108,101,0
 kdbg_L_str_176:
-        db 32,100,105,115,97,98,108,101,100,32,0
+        db 114,101,108,111,97,100,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,45,32,114,101,108,111,97,100,32,100,101,98,117,103,103,105,110,103,32,112,114,111,103,114,97,109,0
 kdbg_L_str_177:
-        db 87,97,105,116,105,110,103,32,102,111,114,32,116,101,114,109,105,110,97,116,105,111,110,46,0
+        db 108,111,97,100,45,115,121,109,98,111,108,115,32,60,110,97,109,101,62,32,32,45,32,108,111,97,100,32,105,110,102,111,114,109,97,116,105,111,110,32,111,110,32,115,121,109,98,111,108,115,32,102,111,114,32,112,114,111,103,114,97,109,0
 kdbg_L_str_178:
-        db 67,104,105,108,100,32,99,111,110,116,114,111,108,32,117,110,97,118,97,105,108,97,98,108,101,46,0
+        db 116,101,114,109,105,110,97,116,101,32,32,32,32,32,32,32,32,32,32,32,32,45,32,116,101,114,109,105,110,97,116,101,32,108,111,97,100,101,100,32,112,114,111,103,114,97,109,0
 kdbg_L_str_179:
-        db 80,114,111,103,114,97,109,32,100,101,116,97,99,104,101,100,46,0
+        db 100,101,116,97,99,104,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,45,32,100,101,116,97,99,104,32,102,114,111,109,32,100,101,98,117,103,103,105,110,103,32,112,114,111,103,114,97,109,0
 kdbg_L_str_180:
-        db 82,117,110,110,105,110,103,46,0
+        db 115,116,111,112,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,45,32,115,117,115,112,101,110,100,32,101,120,101,99,117,116,105,111,110,32,111,102,32,100,101,98,117,103,103,105,110,103,32,112,114,111,103,114,97,109,0
 kdbg_L_str_181:
-        db 85,115,101,32,114,32,60,114,101,103,105,115,116,101,114,62,32,91,61,32,101,120,112,114,101,115,115,105,111,110,93,46,0
+        db 103,32,91,60,101,120,112,114,101,115,115,105,111,110,62,93,32,32,32,32,32,45,32,103,111,32,111,110,32,40,114,101,115,117,109,101,32,101,120,101,99,117,116,105,111,110,32,111,102,32,100,101,98,117,103,103,105,110,103,32,112,114,111,103,114,97,109,41,0
 kdbg_L_str_182:
-        db 84,104,114,101,97,100,32,105,115,32,105,110,32,97,32,115,121,115,116,101,109,32,99,97,108,108,46,0
+        db 115,32,91,60,110,117,109,62,93,32,32,32,32,32,32,32,32,32,32,32,32,45,32,112,114,111,103,114,97,109,32,115,116,101,112,44,32,97,108,115,111,32,60,70,55,62,0
 kdbg_L_str_183:
-        db 82,101,103,105,115,116,101,114,32,117,112,100,97,116,101,32,114,101,106,101,99,116,101,100,46,0
+        db 112,32,91,60,110,117,109,62,93,32,32,32,32,32,32,32,32,32,32,32,32,45,32,112,114,111,103,114,97,109,32,119,105,100,101,32,115,116,101,112,44,32,97,108,115,111,32,60,70,56,62,0
 kdbg_L_str_184:
-        db 32,61,32,0
+        db 100,97,116,97,0
 kdbg_L_str_185:
-        db 108,111,97,100,32,60,102,105,108,101,62,32,32,32,32,114,101,108,111,97,100,32,32,32,32,108,111,97,100,45,115,121,109,98,111,108,115,32,60,71,78,85,32,109,97,112,62,32,32,32,32,112,115,32,32,32,32,113,117,105,116,0
+        db 76,105,115,116,32,111,102,32,100,97,116,97,32,99,111,109,109,97,110,100,115,58,0
 kdbg_L_str_186:
-        db 100,32,91,97,100,100,114,101,115,115,93,32,32,32,32,104,101,120,32,100,117,109,112,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,32,91,97,100,100,114,101,115,115,93,32,32,32,32,98,97,115,105,99,32,120,56,54,45,54,52,32,108,105,115,116,105,110,103,0
+        db 63,32,60,101,120,112,114,101,115,115,105,111,110,62,32,32,32,32,32,32,32,45,32,99,97,108,99,117,108,97,116,101,32,118,97,108,117,101,32,111,102,32,101,120,112,114,101,115,115,105,111,110,0
 kdbg_L_str_187:
-        db 63,32,60,101,120,112,114,101,115,115,105,111,110,62,32,32,32,32,104,101,120,32,99,111,110,115,116,97,110,116,115,44,32,115,121,109,98,111,108,115,44,32,98,97,115,101,44,32,101,110,116,114,121,44,32,115,105,122,101,44,32,36,44,32,43,32,45,32,42,32,47,32,40,32,41,0
+        db 100,32,91,60,101,120,112,114,101,115,115,105,111,110,62,93,32,32,32,32,32,45,32,100,117,109,112,32,100,97,116,97,32,97,116,32,103,105,118,101,110,32,97,100,100,114,101,115,115,0
 kdbg_L_str_188:
-        db 80,103,85,112,47,80,103,68,110,32,32,32,112,97,103,101,32,32,32,32,32,32,85,112,47,68,111,119,110,32,32,32,99,111,109,109,97,110,100,32,104,105,115,116,111,114,121,32,32,32,32,32,32,69,115,99,32,32,32,99,108,101,97,114,32,47,32,113,117,105,116,0
+        db 114,32,60,114,101,103,105,115,116,101,114,62,32,60,101,120,112,114,101,115,115,105,111,110,62,32,111,114,0
 kdbg_L_str_189:
-        db 79,102,102,108,105,110,101,32,105,109,97,103,101,115,32,111,110,108,121,46,32,76,105,118,101,32,114,101,103,105,115,116,101,114,115,44,32,101,120,101,99,117,116,105,111,110,32,99,111,110,116,114,111,108,32,97,110,100,32,98,114,101,97,107,112,111,105,110,116,115,32,117,110,97,118,97,105,108,97,98,108,101,46,0
+        db 114,32,60,114,101,103,105,115,116,101,114,62,61,60,101,120,112,114,101,115,115,105,111,110,62,32,45,32,115,101,116,32,114,101,103,105,115,116,101,114,32,118,97,108,117,101,0
 kdbg_L_str_190:
-        db 61,32,0
+        db 106,32,60,101,120,112,114,101,115,115,105,111,110,62,32,32,32,32,32,32,32,45,32,109,111,118,101,32,116,104,101,32,99,117,114,114,101,110,116,32,118,105,101,119,0
 kdbg_L_str_191:
-        db 104,32,32,32,32,0
+        db 117,32,91,60,101,120,112,114,101,115,115,105,111,110,62,93,32,32,32,32,32,45,32,100,105,115,97,115,115,101,109,98,108,101,32,120,56,54,45,54,52,32,105,110,115,116,114,117,99,116,105,111,110,115,0
 kdbg_L_str_192:
-        db 78,111,32,105,109,97,103,101,32,108,111,97,100,101,100,46,0
+        db 112,115,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,45,32,108,105,115,116,32,112,114,111,99,101,115,115,101,115,0
 kdbg_L_str_193:
-        db 65,100,100,114,101,115,115,32,111,117,116,115,105,100,101,32,105,109,97,103,101,46,0
+        db 98,114,101,97,107,112,111,105,110,116,115,0
 kdbg_L_str_194:
-        db 85,110,115,117,112,112,111,114,116,101,100,32,99,111,109,109,97,110,100,46,32,84,121,112,101,32,104,101,108,112,32,102,111,114,32,116,104,101,32,97,118,97,105,108,97,98,108,101,32,111,102,102,108,105,110,101,32,99,111,109,109,97,110,100,115,46,0
+        db 76,105,115,116,32,111,102,32,98,114,101,97,107,112,111,105,110,116,115,32,99,111,109,109,97,110,100,115,58,0
 kdbg_L_str_195:
-        db 80,114,111,99,101,115,115,32,115,110,97,112,115,104,111,116,32,117,110,97,118,97,105,108,97,98,108,101,46,0
+        db 98,112,32,60,101,120,112,114,101,115,115,105,111,110,62,32,32,32,32,32,32,45,32,115,101,116,32,98,114,101,97,107,112,111,105,110,116,32,111,110,32,101,120,101,99,117,116,105,111,110,0
 kdbg_L_str_196:
-        db 32,32,32,116,104,114,101,97,100,115,32,0
+        db 98,108,32,91,60,110,117,109,98,101,114,62,93,32,32,32,32,32,32,32,32,45,32,98,114,101,97,107,112,111,105,110,116,40,115,41,32,105,110,102,111,0
 kdbg_L_str_197:
+        db 98,99,32,60,110,117,109,98,101,114,62,46,46,46,32,32,32,32,32,32,32,45,32,99,108,101,97,114,32,98,114,101,97,107,112,111,105,110,116,0
+kdbg_L_str_198:
+        db 98,100,32,60,110,117,109,98,101,114,62,46,46,46,32,32,32,32,32,32,32,45,32,100,105,115,97,98,108,101,32,98,114,101,97,107,112,111,105,110,116,0
+kdbg_L_str_199:
+        db 98,101,32,60,110,117,109,98,101,114,62,46,46,46,32,32,32,32,32,32,32,45,32,101,110,97,98,108,101,32,98,114,101,97,107,112,111,105,110,116,0
+kdbg_L_str_200:
+        db 72,101,108,112,32,111,110,32,115,112,101,99,105,102,105,101,100,32,102,117,110,99,116,105,111,110,0
+kdbg_L_str_201:
+        db 85,115,97,103,101,58,32,104,32,111,114,32,104,101,108,112,32,91,103,114,111,117,112,32,124,32,99,111,109,109,97,110,100,93,0
+kdbg_L_str_202:
+        db 81,117,105,116,32,102,114,111,109,32,100,101,98,117,103,103,101,114,0
+kdbg_L_str_203:
+        db 85,115,97,103,101,58,32,113,117,105,116,0
+kdbg_L_str_204:
+        db 69,120,105,116,32,102,114,111,109,32,100,101,98,117,103,103,101,114,0
+kdbg_L_str_205:
+        db 85,115,97,103,101,58,32,101,120,105,116,0
+kdbg_L_str_206:
+        db 76,111,97,100,32,112,114,111,103,114,97,109,32,102,111,114,32,100,101,98,117,103,103,105,110,103,0
+kdbg_L_str_207:
+        db 85,115,97,103,101,58,32,108,111,97,100,32,60,112,114,111,103,114,97,109,45,110,97,109,101,62,32,91,112,97,114,97,109,101,116,101,114,115,93,0
+kdbg_L_str_208:
+        db 82,101,108,111,97,100,32,100,101,98,117,103,103,105,110,103,32,112,114,111,103,114,97,109,32,40,114,101,115,116,97,114,116,32,100,101,98,117,103,32,115,101,115,115,105,111,110,41,0
+kdbg_L_str_209:
+        db 85,115,97,103,101,58,32,114,101,108,111,97,100,0
+kdbg_L_str_210:
+        db 84,101,114,109,105,110,97,116,101,32,100,101,98,117,103,103,101,100,32,112,114,111,103,114,97,109,0
+kdbg_L_str_211:
+        db 85,115,97,103,101,58,32,116,101,114,109,105,110,97,116,101,0
+kdbg_L_str_212:
+        db 68,101,116,97,99,104,32,102,114,111,109,32,100,101,98,117,103,103,101,100,32,112,114,111,103,114,97,109,0
+kdbg_L_str_213:
+        db 85,115,97,103,101,58,32,100,101,116,97,99,104,0
+kdbg_L_str_214:
+        db 83,117,115,112,101,110,100,32,101,120,101,99,117,116,105,111,110,32,111,102,32,100,101,98,117,103,103,101,100,32,112,114,111,103,114,97,109,0
+kdbg_L_str_215:
+        db 85,115,97,103,101,58,32,115,116,111,112,0
+kdbg_L_str_216:
+        db 71,111,32,40,114,101,115,117,109,101,32,101,120,101,99,117,116,105,111,110,32,111,102,32,100,101,98,117,103,103,101,100,32,112,114,111,103,114,97,109,41,0
+kdbg_L_str_217:
+        db 85,115,97,103,101,58,32,103,0
+kdbg_L_str_218:
+        db 32,32,32,111,114,58,32,103,32,60,101,120,112,114,101,115,115,105,111,110,62,32,45,32,119,97,105,116,32,117,110,116,105,108,32,115,112,101,99,105,102,105,101,100,32,97,100,100,114,101,115,115,32,105,115,32,114,101,97,99,104,101,100,0
+kdbg_L_str_219:
+        db 77,97,107,101,32,115,116,101,112,32,105,110,32,100,101,98,117,103,103,101,100,32,112,114,111,103,114,97,109,0
+kdbg_L_str_220:
+        db 85,115,97,103,101,58,32,115,32,91,60,110,117,109,98,101,114,62,93,0
+kdbg_L_str_221:
+        db 77,97,107,101,32,119,105,100,101,32,115,116,101,112,32,105,110,32,100,101,98,117,103,103,101,100,32,112,114,111,103,114,97,109,32,40,115,116,101,112,32,111,118,101,114,32,67,65,76,76,44,32,82,69,80,120,120,44,32,76,79,79,80,41,0
+kdbg_L_str_222:
+        db 85,115,97,103,101,58,32,112,32,91,60,110,117,109,98,101,114,62,93,0
+kdbg_L_str_223:
+        db 67,97,108,99,117,108,97,116,101,32,118,97,108,117,101,32,111,102,32,101,120,112,114,101,115,115,105,111,110,0
+kdbg_L_str_224:
+        db 85,115,97,103,101,58,32,63,32,60,101,120,112,114,101,115,115,105,111,110,62,0
+kdbg_L_str_225:
+        db 68,117,109,112,32,100,97,116,97,32,111,102,32,100,101,98,117,103,103,101,100,32,112,114,111,103,114,97,109,0
+kdbg_L_str_226:
+        db 85,115,97,103,101,58,32,100,32,60,101,120,112,114,101,115,115,105,111,110,62,32,45,32,100,117,109,112,32,100,97,116,97,32,97,116,32,115,112,101,99,105,102,105,101,100,32,97,100,100,114,101,115,115,0
+kdbg_L_str_227:
+        db 32,32,32,111,114,58,32,100,32,32,32,32,32,32,32,32,32,32,32,32,32,32,45,32,99,111,110,116,105,110,117,101,32,99,117,114,114,101,110,116,32,100,117,109,112,0
+kdbg_L_str_228:
+        db 115,101,116,32,66,114,101,97,107,80,111,105,110,116,32,111,110,32,101,120,101,99,117,116,105,111,110,0
+kdbg_L_str_229:
+        db 85,115,97,103,101,58,32,98,112,32,60,101,120,112,114,101,115,115,105,111,110,62,0
+kdbg_L_str_230:
+        db 66,114,101,97,107,112,111,105,110,116,32,76,105,115,116,0
+kdbg_L_str_231:
+        db 85,115,97,103,101,58,32,98,108,32,32,32,32,32,32,32,32,32,32,45,32,108,105,115,116,32,97,108,108,32,98,114,101,97,107,112,111,105,110,116,115,0
+kdbg_L_str_232:
+        db 32,32,32,32,32,32,32,98,108,32,60,110,117,109,98,101,114,62,32,45,32,100,105,115,112,108,97,121,32,105,110,102,111,32,111,110,32,112,97,114,116,105,99,117,108,97,114,32,98,114,101,97,107,112,111,105,110,116,0
+kdbg_L_str_233:
+        db 66,114,101,97,107,112,111,105,110,116,32,67,108,101,97,114,0
+kdbg_L_str_234:
+        db 85,115,97,103,101,58,32,98,99,32,60,110,117,109,98,101,114,45,108,105,115,116,62,0
+kdbg_L_str_235:
+        db 69,120,97,109,112,108,101,115,58,32,98,99,32,50,0
+kdbg_L_str_236:
+        db 32,32,32,32,32,32,32,32,32,32,98,99,32,49,32,51,32,52,32,65,0
+kdbg_L_str_237:
+        db 66,114,101,97,107,112,111,105,110,116,32,68,105,115,97,98,108,101,0
+kdbg_L_str_238:
+        db 85,115,97,103,101,58,32,98,100,32,60,110,117,109,98,101,114,45,108,105,115,116,62,0
+kdbg_L_str_239:
+        db 69,120,97,109,112,108,101,115,58,32,98,100,32,50,0
+kdbg_L_str_240:
+        db 32,32,32,32,32,32,32,32,32,32,98,100,32,49,32,51,32,52,32,65,0
+kdbg_L_str_241:
+        db 66,114,101,97,107,112,111,105,110,116,32,69,110,97,98,108,101,0
+kdbg_L_str_242:
+        db 85,115,97,103,101,58,32,98,101,32,60,110,117,109,98,101,114,45,108,105,115,116,62,0
+kdbg_L_str_243:
+        db 69,120,97,109,112,108,101,115,58,32,98,101,32,50,0
+kdbg_L_str_244:
+        db 32,32,32,32,32,32,32,32,32,32,98,101,32,49,32,51,32,52,32,65,0
+kdbg_L_str_245:
+        db 83,101,116,32,114,101,103,105,115,116,101,114,32,118,97,108,117,101,0
+kdbg_L_str_246:
+        db 85,115,97,103,101,58,32,114,32,60,114,101,103,105,115,116,101,114,62,32,60,101,120,112,114,101,115,115,105,111,110,62,0
+kdbg_L_str_247:
+        db 32,32,32,111,114,58,32,114,32,60,114,101,103,105,115,116,101,114,62,61,60,101,120,112,114,101,115,115,105,111,110,62,32,45,32,115,101,116,32,118,97,108,117,101,32,111,102,32,60,114,101,103,105,115,116,101,114,62,32,116,111,32,60,101,120,112,114,101,115,115,105,111,110,62,0
+kdbg_L_str_248:
+        db 76,111,97,100,32,115,121,109,98,111,108,105,99,32,105,110,102,111,114,109,97,116,105,111,110,32,102,111,114,32,101,120,101,99,117,116,97,98,108,101,0
+kdbg_L_str_249:
+        db 85,115,97,103,101,58,32,108,111,97,100,45,115,121,109,98,111,108,115,32,60,115,121,109,98,111,108,115,45,102,105,108,101,45,110,97,109,101,62,0
+kdbg_L_str_250:
+        db 77,111,118,101,32,116,104,101,32,99,117,114,114,101,110,116,32,118,105,101,119,46,0
+kdbg_L_str_251:
+        db 85,115,97,103,101,58,32,106,32,60,101,120,112,114,101,115,115,105,111,110,62,0
+kdbg_L_str_252:
+        db 76,111,97,100,32,116,101,115,116,32,112,114,111,103,114,97,109,32,102,111,114,32,100,101,98,117,103,103,105,110,103,0
+kdbg_L_str_253:
+        db 85,115,97,103,101,58,32,100,111,108,111,97,100,0
+kdbg_L_str_254:
+        db 85,115,97,103,101,58,32,117,32,91,60,101,120,112,114,101,115,115,105,111,110,62,93,0
+kdbg_L_str_255:
+        db 76,105,115,116,32,112,114,111,99,101,115,115,101,115,46,0
+kdbg_L_str_256:
+        db 85,115,97,103,101,58,32,112,115,0
+kdbg_L_str_257:
+        db 85,110,107,110,111,119,110,32,99,111,109,109,97,110,100,46,32,84,121,112,101,32,104,101,108,112,46,0
+kdbg_L_str_258:
+        db 78,111,116,32,97,110,32,101,120,101,99,117,116,97,98,108,101,32,97,100,100,114,101,115,115,46,0
+kdbg_L_str_259:
+        db 68,117,112,108,105,99,97,116,101,32,98,114,101,97,107,112,111,105,110,116,0
+kdbg_L_str_260:
+        db 66,114,101,97,107,112,111,105,110,116,32,108,105,109,105,116,32,101,120,99,101,101,100,101,100,0
+kdbg_L_str_261:
+        db 78,111,32,98,114,101,97,107,112,111,105,110,116,115,46,0
+kdbg_L_str_262:
+        db 73,110,118,97,108,105,100,32,98,114,101,97,107,112,111,105,110,116,32,110,117,109,98,101,114,0
+kdbg_L_str_263:
+        db 67,108,101,97,114,101,100,32,66,80,32,0
+kdbg_L_str_264:
+        db 66,80,32,0
+kdbg_L_str_265:
+        db 32,101,110,97,98,108,101,100,32,32,0
+kdbg_L_str_266:
+        db 32,100,105,115,97,98,108,101,100,32,0
+kdbg_L_str_267:
+        db 87,97,105,116,105,110,103,32,102,111,114,32,116,101,114,109,105,110,97,116,105,111,110,46,0
+kdbg_L_str_268:
+        db 67,104,105,108,100,32,99,111,110,116,114,111,108,32,117,110,97,118,97,105,108,97,98,108,101,46,0
+kdbg_L_str_269:
+        db 80,114,111,103,114,97,109,32,100,101,116,97,99,104,101,100,46,0
+kdbg_L_str_270:
+        db 82,117,110,110,105,110,103,46,0
+kdbg_L_str_271:
+        db 85,115,101,32,114,32,60,114,101,103,105,115,116,101,114,62,32,91,61,32,101,120,112,114,101,115,115,105,111,110,93,46,0
+kdbg_L_str_272:
+        db 84,104,114,101,97,100,32,105,115,32,105,110,32,97,32,115,121,115,116,101,109,32,99,97,108,108,46,0
+kdbg_L_str_273:
+        db 82,101,103,105,115,116,101,114,32,117,112,100,97,116,101,32,114,101,106,101,99,116,101,100,46,0
+kdbg_L_str_274:
+        db 32,61,32,0
+kdbg_L_str_275:
+        db 108,111,97,100,32,60,102,105,108,101,62,32,32,32,32,114,101,108,111,97,100,32,32,32,32,108,111,97,100,45,115,121,109,98,111,108,115,32,60,71,78,85,32,109,97,112,62,32,32,32,32,112,115,32,32,32,32,113,117,105,116,0
+kdbg_L_str_276:
+        db 100,32,91,97,100,100,114,101,115,115,93,32,32,32,32,104,101,120,32,100,117,109,112,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,32,91,97,100,100,114,101,115,115,93,32,32,32,32,98,97,115,105,99,32,120,56,54,45,54,52,32,108,105,115,116,105,110,103,0
+kdbg_L_str_277:
+        db 63,32,60,101,120,112,114,101,115,115,105,111,110,62,32,32,32,32,104,101,120,32,99,111,110,115,116,97,110,116,115,44,32,115,121,109,98,111,108,115,44,32,98,97,115,101,44,32,101,110,116,114,121,44,32,115,105,122,101,44,32,36,44,32,43,32,45,32,42,32,47,32,40,32,41,0
+kdbg_L_str_278:
+        db 80,103,85,112,47,80,103,68,110,32,32,32,112,97,103,101,32,32,32,32,32,32,85,112,47,68,111,119,110,32,32,32,99,111,109,109,97,110,100,32,104,105,115,116,111,114,121,32,32,32,32,32,32,69,115,99,32,32,32,99,108,101,97,114,32,47,32,113,117,105,116,0
+kdbg_L_str_279:
+        db 79,102,102,108,105,110,101,32,105,109,97,103,101,115,32,111,110,108,121,46,32,76,105,118,101,32,114,101,103,105,115,116,101,114,115,44,32,101,120,101,99,117,116,105,111,110,32,99,111,110,116,114,111,108,32,97,110,100,32,98,114,101,97,107,112,111,105,110,116,115,32,117,110,97,118,97,105,108,97,98,108,101,46,0
+kdbg_L_str_280:
+        db 61,32,0
+kdbg_L_str_281:
+        db 104,32,32,32,32,0
+kdbg_L_str_282:
+        db 78,111,32,105,109,97,103,101,32,108,111,97,100,101,100,46,0
+kdbg_L_str_283:
+        db 65,100,100,114,101,115,115,32,111,117,116,115,105,100,101,32,105,109,97,103,101,46,0
+kdbg_L_str_284:
+        db 85,110,115,117,112,112,111,114,116,101,100,32,99,111,109,109,97,110,100,46,32,84,121,112,101,32,104,101,108,112,32,102,111,114,32,116,104,101,32,97,118,97,105,108,97,98,108,101,32,111,102,102,108,105,110,101,32,99,111,109,109,97,110,100,115,46,0
+kdbg_L_str_285:
+        db 80,114,111,99,101,115,115,32,115,110,97,112,115,104,111,116,32,117,110,97,118,97,105,108,97,98,108,101,46,0
+kdbg_L_str_286:
+        db 32,32,32,116,104,114,101,97,100,115,32,0
+kdbg_L_str_287:
         db 32,32,32,0
 virtual at koldbg_bss
         align 4
@@ -4119,6 +4703,9 @@ state:
         align 8
 child:
         rb 8
+        align 4
+scrollback:
+        rb 4
         align 4
 len:
         rb 4
@@ -4151,7 +4738,7 @@ offset:
         rb 8
         align 16
 messages:
-        rb 1023
+        rb 29760
         align 4
 logged:
         rb 4
@@ -4224,6 +4811,9 @@ restarting:
         align 8
 until:
         rb 2064
+        align 4
+shifts:
+        rb 4
         align 16
 previous:
         rb 512

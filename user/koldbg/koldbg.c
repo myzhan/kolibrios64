@@ -423,12 +423,13 @@ static int command(char *cmd) {
     char *arg=spaces(end+(sep!=0));
     if (!*op) return 0;
     if (equal(op,aHelp) || equal(op,aHlp)) {
-        log_line("load <path> [args]   doload   reload   g   stop   terminate   detach   quit");
-        log_line("r [register]   ? <hex expression>   load-symbols <file>   ps");
-        log_line("d [address] / u [address]   paused memory / code    PgUp/PgDn   page");
-        log_line("p [count] / F8   step over    g <address>   run to    j <address>   view");
-        log_line("s [hex count] / F7   step main thread    r <register>=<expression>");
-        log_line("bp <address>   bl [id]   bd / be / bc <hex ids>   disable / enable / clear");
+        char *tail=arg;
+        while (*tail && *tail!=' ' && *tail!='\t') {
+            if (*tail>='A' && *tail<='Z') *tail+='a'-'A';
+            ++tail;
+        }
+        if (*spaces(tail)) log_line("Expected one help topic.");
+        else { *tail=0; show_help(arg); }
     } else if (equal(op,aBp) || equal(op,aBl) || equal(op,aBd) || equal(op,aBe) || equal(op,aBc))
         break_command(op,arg);
     else if (equal(op,aLoad)) load_program(arg);
@@ -456,6 +457,25 @@ static int command(char *cmd) {
         return image_command(op);
     } else log_line("Unsupported command. Type help.");
     return 0;
+}
+
+enum { LOG_ROWS=9 };
+static int scrollback, shifts;
+
+static int log_key(unsigned scan) {
+    unsigned keycode=scan&127;
+    if (keycode==0x2a || keycode==0x36) {
+        int bit=keycode==0x2a ? 1 : 2;
+        if (scan&128) shifts&=~bit;
+        else shifts|=bit;
+        return 1;
+    }
+    if (!shifts || (scan!=0x49 && scan!=0x51)) return 0;
+    int limit=(logged<LOG ? logged : LOG)-LOG_ROWS;
+    scrollback+=scan==0x49 ? LOG_ROWS : -LOG_ROWS;
+    if (scrollback>limit) scrollback=limit;
+    if (scrollback<0) scrollback=0;
+    return 1;
 }
 
 static void render(void) {
@@ -506,8 +526,10 @@ static void render(void) {
         following+=count;
         left-=count;
     }
-    int first=logged>9 ? logged-9 : 0;
-    for (int i=first;i<logged;i++) draw_text(8,282+(i-first)*16,INK,messages[i%LOG]);
+    int end=logged-scrollback;
+    int first=end>LOG_ROWS ? end-LOG_ROWS : 0;
+    if (scrollback) draw_text(648,135,YELLOW,"Shift+PgDn");
+    for (int i=first;i<end;i++) draw_text(8,282+(i-first)*16,INK,messages[i%LOG]);
     draw_text(8,438,GREEN,">");
     draw_text(24,438,INK,input);
     for (int x=0;x<8;x++) pixels[455*W+24+8*caret+x]=YELLOW;
@@ -524,12 +546,16 @@ void koldbg_main(const char *name) {
         if (dirty) render();
         long event=native_call(15,1|2048,state==STEPPING?1:child?20:-1,0,0);
         if (event<0) return;
-        dirty=poll_exit() || (event&2048);
+        dirty=poll_exit();
+        if (dirty) scrollback=0;
+        dirty|=(event&2048)!=0;
         if (event&1) {
             unsigned input_event=key_event();
             // Original GetCommandLine.Enter repeats the last complete
             // command, before the parser split its argument string.
             unsigned scan=(input_event>>8)&255;
+            if (log_key(scan)) { dirty=1; continue; }
+            if (!(scan&128)) scrollback=0;
             if (scan==0x1c && !len && hist) {
                 copy(input,history[(hist-1)%HISTORY],COLS);
                 while (input[len]) ++len;
