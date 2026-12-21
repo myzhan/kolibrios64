@@ -29,7 +29,9 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
 ```
 
-当前限 2 MiB、不含 NUL 的文本。查看器只读，换行和制表符仅在显示副本中规范化。文件选择器不可用时自动切换到路径输入框。DocPack 的 IPC 传输尚未接入。
+当前限 2 MiB、不含 NUL 的文本。查看器只读，换行和制表符仅在显示副本中规范化。文件选择器不可用时自动切换到路径输入框。
+
+在“运行”中输入 `docpack -q`，从文档菜单选择本地文档交给 Quark。输入 `docpack -q s` 直接查看系统调用手册。省略 `-q` 时沿用原版的 CEdit 入口。DocPack 通过线程 IPC 分块发送文本，接收完毕后再显示。Quark 的文档接收上限为 512 KiB，CEdit 为每标签 320 KiB。CEdit 用文档名显示标签，按 Ctrl+S 会提示另存为。
 
 包含 `../lib/obj/iconv.h` 可用 `ChangeCharset(from, CH_CP866, #buffer)` 原地转换以 NUL 结尾的文本，返回缓冲区地址。支持 UTF-8、KOI8-R、CP1251、CP1252、ISO-8859-5 和 CP866 输入。自动模式优先识别 UTF-8，再按原版规则判断 CP1251 或 CP866。超出 CP866 字库的字符显示为问号。切换编码时从原始字节重新转换。该接口仅支持 CP866 输出。
 

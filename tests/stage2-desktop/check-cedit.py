@@ -9,7 +9,7 @@ import tempfile
 h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 Fat32 = runpy.run_path(str(h['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
 FONT = (h['ROOT']/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
-KEYS = {'/':'slash','.':'dot',' ':'spc','!':'shift-1'}
+KEYS = {'-':'minus','/':'slash','.':'dot',' ':'spc','!':'shift-1'}
 
 
 LONG_DOC = 'longdocumentname' + 'я' * 120 + '.txt'
@@ -61,6 +61,10 @@ def check(art,disk):
     lines = raw.decode('cp866').split('\n')
     status(1,1)
     d.wait('actual manual body',lambda f:doc_text(f,199,171+18*7,'SYSTEM FUNCTIONS'))
+    # A DocPack snapshot has a caption but no writable source path.
+    d.key('ctrl-s')
+    prompt('Save as')
+    d.key('esc')
     # Colour toolbar pixels against the imported, original sprite sheet.
     sheet = (h['ROOT']/'user/cedit/toolbar.bgr').read_bytes()
     samples=[(1,2),(6,8),(12,10),(16,14)]
@@ -135,6 +139,18 @@ def check(art,disk):
     tab('SYSFUNCS.TXT')
     d.key('ctrl-w')
     d.wait('DocPack remains open',lambda f:text(f,ox+226+12,oy+34+36+4,'System functions','000000','fafafa'))
+    d.click(32,754)
+    d.click(100,699)
+    typed('docpack -q s')
+    d.key('ret')
+    def quark_line(f,row,part):
+        return text(f,155,113+row*18,part,'171501','fcf0da')
+    d.wait('Quark receives first manual chunk',lambda f:quark_line(f,7,'SYSTEM FUNCTIONS'))
+    d.key('ctrl-end')
+    d.wait('Quark receives final manual chunk',lambda f:any(
+        quark_line(f,row,'  * 32 = 0x20 = too many processes') for row in (26,27)))
+    d.key('esc')
+    d.wait('DocPack after Quark',lambda f:text(f,ox+226+12,oy+34+36+4,'System functions','000000','fafafa'))
     d.key('i')
     tab('INI.TXT')
     d.click(32,754)

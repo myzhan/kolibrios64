@@ -113,10 +113,19 @@ void EncodeToDos() {
     Parse();
     find_all();
 }
+extern "C" long docpack_receive(const char *,addr,qword);
+bool from_docpack;
 bool LoadFile(char *name) {
     addr data=#intro;
     dword size=sizeof(intro)-1;
-    if (*name) {
+    bool snapshot=*name=='*';
+    if (snapshot) {
+        data=(addr)cmm_try_allocate(524288);
+        if (!data) { status="Out of memory"; return false; }
+        long n=docpack_receive(name,data,524288);
+        if (n<=0) { free(data); status="IPC failed"; return false; }
+        size=(dword)n;
+    } else if (*name) {
         CmmFileInfo info;
         if (strlen(name)>=sizeof(path) || GetFileInfo(name,#info) || (info.attributes&0x18)) {
             status="Cannot open file"; return false;
@@ -127,6 +136,8 @@ bool LoadFile(char *name) {
         if (!data || (size && ReadFile(0,size,data,name))) {
             free(data); status="Read failed"; return false;
         }
+    }
+    if (*name) {
         for (dword i=0;i<size;i++) if (!DSBYTE[data+i]) {
             free(data); status="Not a text file"; return false;
         }
@@ -138,7 +149,9 @@ bool LoadFile(char *name) {
     textbuf.p=p;
     source=data;
     source_size=size;
-    copy(path,name);
+    from_docpack=snapshot;
+    if (snapshot) path[0]=0;
+    else copy(path,name);
     bar=0;
     query[0]=0;
     EncodeToDos();
@@ -216,7 +229,7 @@ void button(int x,int y,int w,int id,const char *label) {
 int page_top() { return TOOLBAR_H+(bar ? SEARCH_H : 0); }
 void draw_window() {
     dword *theme=color_schemes+curcol_scheme*6;
-    DefineAndDrawWindow(Form.left,Form.top,Form.width,Form.height,0x34,theme[0],path[0]?path:"Quark",0);
+    DefineAndDrawWindow(Form.left,Form.top,Form.width,Form.height,0x34,theme[0],path[0]?path:from_docpack?"#DOCPACK - Quark":"Quark",0);
     DrawBar(0,0,Form.width,page_top(),sc.work);
     button(6,6,54,OPEN,"Open");
     button(64,6,54,INFO,"Info");

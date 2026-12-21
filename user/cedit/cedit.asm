@@ -59,6 +59,7 @@ t_utf8 db ?
 t_bom db ?
 t_lang db ?
 t_name rb PROCESS_PATH_BYTES
+t_label rb 20
 align 8
 TAB_BYTES = $
 end virtual
@@ -205,6 +206,32 @@ end if
         mov     [status], rax
         jmp     run.draw
 .file:
+        cmp     byte [name_path],'*'
+        jne     .path
+        lea     rdi,[name_path]
+        mov     rsi,[scratch]
+        mov     edx,DOC_CAP
+        call    docpack_receive
+        mov     byte [name_path],0
+        test    rax,rax
+        js      .ipc_error
+        push    rdx
+        xor     r9d,r9d
+        call    load_document.from_buffer
+        pop     rsi
+        test    rsi,rsi
+        jz      run.draw
+        cmp     qword [status],0
+        jne     run.draw
+        lea     rdi,[rbp+t_label]
+        mov     ecx,19
+        call    copy_bounded_text
+        jmp     run.draw
+.ipc_error:
+        lea     rax,[load_error]
+        mov     [status],rax
+        jmp     run.draw
+.path:
         call    load_document
 run:
 .draw:
@@ -289,6 +316,7 @@ exit_app:
         xor     eax, eax
         syscall
 
+include '../common/docpack-ipc.inc'
 include 'document.inc'
 include 'editing.inc'
 include 'controls.inc'

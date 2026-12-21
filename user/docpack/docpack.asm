@@ -22,16 +22,32 @@ WINDOW_CLIENT_WIDTH = 2*GROUP_W+3*GAP
 WINDOW_CLIENT_HEIGHT = ONLINE_Y+ONLINE_H+GAP
 include '../common/window.inc'
 include '../common/events.inc'
+include '../common/process.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/clipboard.inc'
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 notice rq 1
+reader rq 1
+doc_arg rb 128
 char_text rb 2
 end virtual
 start:
         cld
+        lea     rax,[editor]
+        mov     [reader],rax
+        cmp     word [rdi],'-q'
+        jne     .key_arg
+        add     rdi,2
+        lea     rax,[quark]
+        mov     [reader],rax
+        lea     rax,[quark_notice]
+        mov     [notice],rax
+        cmp     byte [rdi],' '
+        jne     .key_arg
+        inc     rdi
+.key_arg:
         mov     al, [rdi]
         or      al, 32
         lea     r12, [items]
@@ -110,14 +126,16 @@ quit:
 launch:
         mov     qword [notice], 0
         mov     rdx, [r12+24]
-        lea     rsi, [editor]
         cmp     byte [rdx], '/'
-        je      .spawn
+        jne     .web
+        call    send_document
+        jmp     .check
+.web:
         lea     rsi, [browser]
-.spawn:
         xor     edi, edi
         mov     eax, 10
         syscall
+.check:
         test    rax, rax
         jns     .out
         lea     rcx, [unavailable]
@@ -143,6 +161,92 @@ launch:
         mov     rax, -1
 .out:
         ret
+
+; Keep DocPack's source snapshot alive through the final queued copy.
+; All but the last packet fill the queue, so one record is outstanding.
+send_document:
+        mov     rsi,rdx
+        mov     edi,PROCESS_LOAD_FILE
+        mov     eax,10
+        syscall
+        test    rax,rax
+        js      .out
+        mov     r13,rax
+        mov     r15,rax
+        mov     r14,rdx
+        test    rdx,rdx
+        jz      .failed
+        cmp     rdx,524288
+        ja      .failed
+        lea     rdi,[doc_arg]
+        mov     al,'*'
+        stosb
+        mov     rax,r14
+        call    format_decimal
+        mov     byte [rdi-1],':'
+        push    rdi
+        mov     eax,10
+        mov     edi,PROCESS_THREAD_SELF
+        syscall
+        pop     rdi
+        call    format_decimal
+        mov     byte [rdi-1],':'
+        mov     rsi,[r12+24]
+        add     rsi,10                    ; /SYS/DOCS/
+        mov     ecx,64
+        call    copy_bounded_text
+        mov     edi,PROCESS_SPAWN_IDENTIFIED
+        mov     rsi,[reader]
+        lea     rdx,[doc_arg]
+        mov     eax,10
+        syscall
+        test    rax,rax
+        js      .failed
+        mov     rbx,rdx
+.chunk:
+        mov     ebp,200
+.send:
+        mov     edi,PROCESS_IPC_SEND
+        mov     rsi,rbx
+        mov     rdx,r15
+        mov     r10d,IPC_MAX_BYTES-IPC_HEADER-IPC_DATA
+        cmp     r14,r10
+        cmovb   r10,r14
+        push    r10
+        mov     eax,10
+        syscall
+        pop     r10
+        test    rax,rax
+        jz      .sent
+        cmp     rax,-7                    ; receiver starting
+        je      .delay
+        cmp     rax,-10                   ; previous chunk queued
+        je      .delay
+        cmp     rax,-12                   ; receiver copying
+        jne     .failed
+.delay:
+        mov     eax,SYS_WAIT_EVENT
+        xor     edi,edi                  ; timed sleep, sender has no IPC queue
+        mov     esi,1
+        syscall
+        dec     ebp
+        jnz     .send
+.failed:
+        mov     r14,-1
+        jmp     .release
+.sent:
+        add     r15,r10
+        sub     r14,r10
+        jnz     .chunk
+.release:
+        mov     eax,10
+        mov     edi,PROCESS_BLOCK_FREE
+        mov     rsi,r13
+        syscall
+        mov     rax,r14
+.out:
+        ret
+include '../common/fileio.inc'
 
 paint:
         canvas_box 0,0,CLIENT_W,CLIENT_H,0xeaeaea
@@ -286,6 +390,8 @@ paint:
 include '../common/canvas.inc'
 caption db 'KolibriOS Documentation'
 .end:
+quark db '/PROGRAMS/QUARK.BIN',0
+quark_notice db 'Viewer: Quark',0
 editor db '/PROGRAMS/CEDIT.BIN',0
 browser db '/PROGRAMS/WEBVIEW.BIN',0
 unavailable db 'Could not open.',0

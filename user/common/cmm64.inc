@@ -152,3 +152,9 @@ cmm_clip_convert:
         ret
 include 'clipboard-text.inc'
 end if
+
+if used docpack_receive
+include 'process.inc'
+include 'events.inc'
+include 'docpack-ipc.inc'
+end if

@@ -85,6 +85,9 @@ end if
         lea     rsi, [r12+t_name]
         cmp     byte [rsi], 0
         jne     .filename
+        lea     rsi, [r12+t_label]
+        cmp     byte [rsi], 0
+        jne     .filename
         lea     rsi, [untitled]
 .filename:
         mov     rdx, rsi

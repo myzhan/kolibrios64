@@ -2129,7 +2129,7 @@ python3 tests/stage2-desktop/run-app-checks.py httpget
 python3 tests/stage2-desktop/check-network.py /tmp/kolibri-net --bin-dir build/fasm2 --tcp
 ```
 
-`cedit` 从 DocPack 打开完整系统调用手册，并核对原版工具栏、字形、跳行、搜索替换、多标签编辑、剪贴板、撤销与重做和 FAT32 保存。
+`cedit` 从 DocPack 向 CEdit 和 Quark 分块发送完整系统调用手册，检查 CEdit 的另存为提示、全文行数、Quark 的首尾内容和返回菜单后再次打开 INI 文档。还核对原版工具栏、字形、跳行、搜索替换、多标签编辑、剪贴板、撤销与重做和 FAT32 保存。
 
 `dl` 同时启动两个下载进程，让后启动的进程先完成，逐字节检查两个文件。另测隐藏模式、显式目标、截断响应、非法附件名和 ZIP 自动解压。`check-stream-media.py` 使用临时 RAM 盘和只读 USB 盘，验证跨设备复制文件与目录、移动拒绝及暂存文件改名提交。结束后自动删除测试镜像。
 
