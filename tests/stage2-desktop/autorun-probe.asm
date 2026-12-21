@@ -1,4 +1,6 @@
 use64
+include '../../user/common/debuglog.inc'
+include '../../user/common/process.inc'
 include '../../user/common/console.inc'
 include '../../user/common/events.inc'
 include '../../user/common/file-write.inc'
@@ -7,15 +9,44 @@ APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 virtual at 0x100600000
 sample dq 1
 sample_label rb 24
+records rb DEBUG_LOG_BYTES
 end virtual
 
 start:
         cld
+        cmp     dword [rdi],'wide'
+        jne     .check_log
+        cmp     byte [rdi+4094],'!'
+        jne     exit_app
+        cmp     byte [rdi+4095],0
+        jne     exit_app
+        mov     byte [rdi+4],0
+.check_log:
+        cmp     dword [rdi],'last'
+        jne     .sample
+        push    rdi
+        mov     edi,SYSTEM_DEBUG_READ
+        lea     rsi,[records]
+        mov     edx,DEBUG_LOG_BYTES
+        xor     r10d,r10d
+        mov     eax,13
+        syscall
+        test    eax,eax
+        jle     .skip
+        lea     r10d,[eax+eax]
+        xor     edi,edi
+        lea     rsi,[board_file]
+        lea     rdx,[records]
+        mov     eax,11
+        syscall
+.skip:
+        pop     rdi
+.sample:
         mov     rsi,rdi
         lea     rdi,[sample_label]
         mov     ecx,23
@@ -56,3 +87,4 @@ append_sample:
 include '../../user/common/fileio.inc'
 path db '/BOOT.LOG',0
 finished db 'wait done',0
+board_file db '/BOARD.LOG',0

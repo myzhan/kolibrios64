@@ -181,6 +181,8 @@ def build(source, out, games=False):
         if path:
             lines.append(asm_string(f'path_{index}', path))
         if argument:
+            if not games and argument.lower() == '/settings/autorun.dat':
+                lines.append('autorun_argument:')
             lines.append(asm_string(f'argument_{index}', argument))
 
     if games:

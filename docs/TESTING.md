@@ -1029,7 +1029,7 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 ## Autorun 启动列表
 
-`python3 tests/stage2-desktop/check-autorun.py --bin-dir build/fasm2` 从可写 FAT32 镜像启动。启动探针记录收到的参数和内核节拍，用来核对启动顺序、负延时等待退出、正延时、带引号路径和参数、跳过无效行以及末行无换行。另用 `check-syspanel.py` 验证 Autorun 入口在 CEdit 中打开正确的文件。
+`python3 tests/stage2-desktop/check-autorun.py --bin-dir build/fasm2` 分别从原版目录和原生目录启动可写 FAT32 卷。探针核对启动顺序、负延时等待退出、正延时、带引号的 UTF-8 长路径、4095 字节参数、无效行和 BOARD 记录。两种布局都通过 System Panel 打开 CEdit 核对文件名。原版目录用例还验证超过 64 KiB 的列表和两次启动 @RESHARE 后的图标像素。另用 `check-syspanel.py` 验证 Autorun 入口在 CEdit 中打开正确的文件。
 
 ## QEMU 现代 VirtIO 网卡
 

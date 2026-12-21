@@ -318,16 +318,30 @@ end if
 if defined K64_RUNTIME
 desktop_start_autorun:
         sub     rsp,40+FS_STAT_SIZE
+        ; An explicitly empty original list also overrides the native fallback.
+        lea     rcx,[desktop_autorun_original]
+        lea     rdx,[rsp+32]
+        call    fs_stat
+        cmp     eax,FS_ENOENT
+        jne     .check
         lea     rcx,[desktop_autorun_config]
         lea     rdx,[rsp+32]
         call    fs_stat
+.check:
         test    eax,eax
         jnz     .out
         test    byte [rsp+32+8],FS_ATTR_DIRECTORY
         jnz     .out
         cmp     qword [rsp+32],0
         je      .out
+        lea     rcx,[desktop_launcher_original]
+        lea     rdx,[rsp+32]
+        call    fs_stat
+        lea     rcx,[desktop_launcher_original]
+        cmp     eax,FS_ENOENT
+        jne     .start
         lea     rcx,[desktop_autorun_program]
+.start:
         xor     edx,edx
         xor     r8d,r8d
         xor     r9d,r9d
@@ -337,6 +351,8 @@ desktop_start_autorun:
         add     rsp,40+FS_STAT_SIZE
         ret
 
+desktop_autorun_original db '/SYS/SETTINGS/AUTORUN.DAT',0
+desktop_launcher_original db '/SYS/LAUNCHER',0
 desktop_autorun_config db '/SETTINGS/AUTORUN.DAT',0
 desktop_autorun_program db '/PROGRAMS/LAUNCHER.BIN',0
 

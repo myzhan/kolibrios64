@@ -37,6 +37,7 @@ packed_ptr      rq 1
 packed_end      rq 1
 service_failed  db 1
 active_tab      db 1
+publisher_found db 1
 number          rb 12
 icon_x          rd 1
 icon_y          rd 1
@@ -48,6 +49,38 @@ start:
         cld
         cmp     dword [rdi], 'daem'
         je      daemon
+        ; The original @RESHARE is the publisher on the first invocation.
+        ; The native menu entry always opens the viewer, starting its own
+        ; publisher on demand when needed. Use the unpainted frame as scratch.
+        mov     edi, PROCESS_EXEC_PATH
+        lea     rsi, [frame]
+        mov     edx, PROCESS_PATH_BYTES
+        call    process
+        cmp     rax, original_size
+        jl      .viewer
+        lea     rsi, [frame]
+        lea     rsi, [rsi+rax-original_size]
+        lea     rdi, [original_path]
+        mov     ecx, original_size
+.match:
+        lodsb
+        cmp     al, 'A'
+        jb      .compare
+        cmp     al, 'Z'
+        ja      .compare
+        or      al, 0x20
+.compare:
+        scasb
+        jne     .viewer
+        loop    .match
+        mov     rsi, META_KEY
+        call    read_region
+        test    rax, rax
+        js      daemon
+        mov     rsi, rax
+        call    close_region
+        mov     byte [publisher_found],1
+.viewer:
         mov     edi, SYSTEM_WINDOW_PLACE
         mov     esi, CLIENT_W or (CLIENT_H shl 16)
         mov     edx, 128 or (80 shl 16)
@@ -58,12 +91,15 @@ start:
         call    service_ready
         test    eax, eax
         jnz     .paint
+        cmp     byte [publisher_found],0
+        jne     .pending
         mov     edi, PROCESS_SPAWN_CHECKED
         lea     rsi, [service_path]
         lea     rdx, [daemon_arg]
         call    process
         test    rax, rax
         js      .failed
+.pending:
         mov     ebx, 100
 .wait_service:
         xor     edi, edi
@@ -287,6 +323,8 @@ INFLATE_ZLIB = 1
 include '../common/inflate.inc'
 include '../common/canvas.inc'
 
+original_path db '/sys/@reshare'
+original_size = $-original_path
 service_path db '/PROGRAMS/RESHARE.BIN', 0
 daemon_arg   db 'daemon', 0
 meta_template:

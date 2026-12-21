@@ -12,11 +12,13 @@ include '../common/process.inc'
 include '../common/screen.inc'
 include '../common/system.inc'
 
-CONFIG_CAP = 65536
-PATH_CAP = 128
+include '../common/debuglog.inc'
+include '../common/debug-fdo.inc'
+__DEBUG__ = 1
+__DEBUG_LEVEL__ = 1
 virtual at 0x100600000
-config    rb CONFIG_CAP
-program   rb PATH_CAP
+config    rq 1
+program   rb PROCESS_PATH_BYTES
 argument  rb PROCESS_ARGUMENT_BYTES
 duration  rb 12
 end virtual
@@ -27,15 +29,23 @@ start:
         xor     esi,esi
         mov     eax,SYS_SYSTEM
         syscall
-        lea     rdi,[config_path]
-        lea     rsi,[config]
-        mov     edx,CONFIG_CAP
-        call    load_bounded
+        lea     rsi,[original_path]
+        mov     edi,PROCESS_LOAD_FILE
+        mov     eax,SYS_PROCESS
+        syscall
+        cmp     rax,-3                 ; only ENOENT falls back
+        jne     .loaded
+        lea     rsi,[config_path]
+        mov     edi,PROCESS_LOAD_FILE
+        mov     eax,SYS_PROCESS
+        syscall
+.loaded:
         test    rax,rax
         js      .failed
-        lea     r12,[config]
-        lea     r13,[r12+rax]
-        cmp     rax,3
+        mov     [config],rax
+        mov     r12,rax
+        lea     r13,[rax+rdx]
+        cmp     rdx,3
         jb      .line
         cmp     word [r12],0xbbef
         jne     .line
@@ -64,7 +74,7 @@ start:
         cmp     byte [rsi],'#'
         je      .line
         lea     rdi,[program]
-        mov     ecx,PATH_CAP-1
+        mov     ecx,PROCESS_PATH_BYTES-1
         call    read_field
         jc      .line
         cmp     byte [program],0
@@ -90,6 +100,7 @@ start:
         mov     edi,PROCESS_SPAWN_CHECKED
         mov     eax,SYS_PROCESS
         syscall
+        call    trace_spawn
         test    ebp,ebp
         js      .wait_child
         jz      .line
@@ -107,9 +118,15 @@ start:
         syscall
         jmp     .line
 .done:
+        mov     rsi,[config]
+        mov     edi,PROCESS_BLOCK_FREE
+        mov     eax,SYS_PROCESS
+        syscall
+        call    trace_done
         xor     edi,edi
         jmp     .exit
 .failed:
+        call    trace_error
         mov     edi,1
 .exit:
         xor     eax,eax
@@ -219,5 +236,17 @@ read_delay:
         stc
         ret
 
-include '../common/fileio.inc'
+ ; Keep startup arguments out of the system-wide diagnostics.
+trace_spawn:
+        lea     rsi,[program]
+        DEBUGF 1, 'L: result=%d %s\n', rax, rsi
+        ret
+trace_done:
+        DEBUGF 1, 'L: AUTORUN.DAT processed\n'
+        ret
+trace_error:
+        DEBUGF 1, 'L: AUTORUN.DAT read error %d\n', rax
+        ret
+include_debug_strings
+original_path db '/SYS/SETTINGS/AUTORUN.DAT',0
 config_path db '/SETTINGS/AUTORUN.DAT',0

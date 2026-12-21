@@ -301,6 +301,11 @@ start:
         mov     rsi, [rsi + 32]
         test    rsi, rsi
         jz      .unported
+        lea     rax,[autorun_argument]       ; stock Autorun editor entry
+        cmp     rdx,rax
+        jne     .spawn
+        call    resolve_autorun_path
+.spawn:
         xor     edi, edi
         mov     eax, SYS_PROCESS
         syscall
@@ -584,3 +589,4 @@ games_view:
 include 'game-config.inc'
 include '../common/fileio.inc'
 include '../common/canvas.inc'
+include '../common/autorun-path.inc'

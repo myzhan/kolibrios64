@@ -32,6 +32,11 @@ guide_action:
         add     rsp,16
         mov     rsi,[r9+8]
         mov     rdx,[r9+16]
+        lea     rax,[guide_commands.autorun]
+        cmp     rdx,rax
+        jne     .spawn
+        call    resolve_autorun_path
+.spawn:
         mov     edi,PROCESS_SPAWN_CHECKED
         mov     eax,10
         syscall
@@ -98,3 +103,4 @@ guide_commands:
 .tinypad db '/PROGRAMS/TINYPAD.BIN',0
 .autorun db '/SETTINGS/AUTORUN.DAT',0
 .setup db '/PROGRAMS/SETUP.BIN',0
+include '../common/autorun-path.inc'
