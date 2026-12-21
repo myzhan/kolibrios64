@@ -58,6 +58,9 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
         header = literals[int(match[1])][1:-1].replace('\\','/')
         if bindings is not None:
             bindings.add(header)
+        if header == '../lib/patterns/simple_open_dialog.h':
+            # Keep the initializer after the application's filter/default_dir.
+            return (RUNTIME.parent/'patterns/simple_open_dialog.h').read_text()
         if header == '../lib/gui/checkbox.h':
             for part in ('../lib/patterns/rgb.h',header):
                 if part not in patterns:
@@ -69,7 +72,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
-                          '../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
+                          '../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -144,6 +147,23 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     src = re.sub(r'\bload_dll\s*\(\s*libini\s*,\s*#lib_init\s*,', 'cmm_load_ini(', src)
     src = re.sub(r'\bini_enum_(keys|sections)\s+(?:stdcall\s*)?\(([^();]+),\s*#(\w+)\s*\)',
                  r'cmm_enum_\1<\3>(\2)', src)
+    src = re.sub(r'\bload_dll\s*\(\s*Proc_lib\s*,\s*#OpenDialog_init\s*,', 'cmm_load_proc(', src)
+    # Retain the sizes of the caller-owned arrays for the three outputs.
+    # Folder-only users can omit both directory and leaf buffers.
+    def dialog_init(m):
+        fields = [v.strip() for v in m[2].split(',')]
+        if len(fields)<12:
+            raise ValueError('incomplete C-- opendialog initializer')
+        for index in (4,9,10):
+            value = fields[index]
+            if value in ('0','NULL'):
+                fields[index] = '{0,0}'
+            elif re.fullmatch(r'#\w+',value):
+                fields[index] = '{'+value+',cmm_dialog_capacity('+value[1:]+')}'
+            else:
+                raise ValueError('opendialog outputs must be named byte arrays')
+        return m[1]+', '.join(fields)+'}'
+    src = re.sub(r'(\bopendialog\s+\w+\s*=\s*\{)([^{}]+)\}',dialog_init,src)
     # Use byte addresses throughout, even for #array + offset.
     src = re.sub(r'#(?!define\b|undef\b|if\b|ifdef\b|ifndef\b|endif\b|else\b)(\w+)', r'((addr)&\1)', src)
     src = re.sub(r'@(\w+)(?=\s*\()', r'\1', src)
@@ -196,13 +216,14 @@ def translation_unit(source, addresses, pointers):
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
     if re.search(r'\bmouse\s*\.\s*vert\b', masked):
         runtime = '#define CMM_VERTICAL_SCROLL 1\n'+runtime
+    uses_proc = bool(bindings & {'../lib/obj/proc_lib.h','../lib/patterns/simple_open_dialog.h'})
     uses_iconv = '../lib/obj/iconv.h' in bindings
     uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|cmm_load_box)\b', masked)
     uses_clip = uses_box or '../lib/clipboard.h' in bindings or re.search(r'\bClipboard__\w+\s*\(', masked)
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
-    if not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    if not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -222,6 +243,10 @@ def translation_unit(source, addresses, pointers):
     for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
         forwards.append(m[0]+';')
     objects = RUNTIME.with_name('objects.hpp').read_text()
+    if uses_proc:
+        abi = (ROOT/'user/proc_lib/dialog.h').read_text().replace('#pragma once','')
+        abi = abi.replace('#include "color-dialog.h"',(ROOT/'user/common/color-dialog.h').read_text())
+        objects += '\nnamespace NativeProc {\n'+abi+'\n}\n'+RUNTIME.with_name('proc.hpp').read_text()
     if uses_iconv:
         objects += '\n'+iconv_binding()
     if uses_fs:

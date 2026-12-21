@@ -138,7 +138,8 @@ def check_guest(work, bin_dir, server):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64')}
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
+                                               '/LIB/PROC_LIB.K64','/SYS/File Managers/OPENDIAL','/LIB/SORT.K64')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
@@ -213,11 +214,17 @@ void main() {
     sample_text=work/'sample.txt'
     sample_text.write_bytes(b'\xef\xbb\xbfAlpha first\r\nBeta\rALPHA last\n'+b'Lower row\n'*50)
     manifest['/SAMPLE.TXT']=sample_text
+    picked_file=work/'picked.txt'
+    picked_file.write_bytes(b'From picker')
+    manifest['/SYS/Z.TXT']=picked_file
+    manifest['/TEST/Example File.txt']=sample_text
+    manifest['/TEST/A.BIN']=sample_text
     index=work/'index.ini'
     index.write_bytes(b'[css]\n/CACHE/SITE.CSS=https://site/a?x=y\n[img]\n/CACHE/SITE.CSS=/CACHE/PIX.BIN\n')
     manifest['/INDEX.INI']=index
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
+                             ('odtest',HERE/'cmm/dialog.c',()),
                              ('quark',ROOT/'user/quark/quark.c',()),
                              ('box',box,()),
                              ('paste',paste,paste_flags),
@@ -260,11 +267,20 @@ void main() {
             return lambda frame: all(frame[start+i*3072:start+i*3072+w] == expected[i*w:(i+1)*w]
                                      for i in range(16))
 
+        def picker_visible(frame,title='Open file'):
+            return any(HW['runtime']['caption_at'](frame,title,x,y)
+                       for x,y in ((200,204),(328,324),(328,320)))
         launch('quark')
         def page(y,s,bg='fcf0da'):
             return text(155,y,s,'171501',bg)
         ui.wait('Quark introduction',page(113,' Quark'))
         ui.key('ctrl-o')
+        ui.wait('Quark open dialog',picker_visible)
+        ui.key('end')
+        ui.key('kp_enter')
+        ui.wait('Quark reads selected file',page(113,'From picker'))
+        ui.key('ctrl-l')
+        ui.key('ctrl-a')
         for ch in '/sample.txt':
             ui.key(HTTP['KEYS'].get(ch,ch))
         ui.key('ret')
@@ -278,6 +294,11 @@ void main() {
         for key in ('shift-right',)*5+('ctrl-c','ctrl-f','ctrl-v','ret'):
             ui.key(key)
         ui.wait('Quark selection, clipboard and search',page(147,'Alpha','fec53a'))
+        ui.key('ctrl-o')
+        ui.wait('Quark reopen',picker_visible)
+        ui.key('esc')
+        ui.wait('Quark cancel preserves search',
+                lambda f:not picker_visible(f) and page(147,'Alpha','fec53a')(f))
         ui.key('f3')
         ui.wait('Quark next match',page(183,'ALPHA','fec53a'))
         ui.key('shift-f3')
@@ -293,6 +314,23 @@ void main() {
             except fat['Fat32Error']:
                 return False
         ui.wait('Quark settings saved',preferences)
+        launch('odtest')
+        ui.wait('C-- picker ready',text(30,64,'Ready'))
+        ui.key('ret')
+        ui.wait('C-- filtered file list',picker_visible)
+        ui.key('kp_enter')
+        ui.wait('C-- save as',lambda f:picker_visible(f,'Save file'))
+        for key in ('n','e','w','ret'):
+            ui.key(key)
+        ui.wait('C-- folder picker',lambda f:picker_visible(f,'Choose folder'))
+        ui.key('f4')
+        def picked(_):
+            try:
+                vol=fat['Fat32'](disk.read_bytes(),long_names=True)
+                return vol.read('/PICK.OK')==b'OK' and len(vol.readdir('/TEST'))==2
+            except fat['Fat32Error']:
+                return False
+        ui.wait('C-- picker output and cancellation safety',picked)
         launch('dltest')
         def dl_saved(_):
             try:
@@ -513,7 +551,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- Quark, DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- Quark, PROC_LIB OpenDialog, DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':

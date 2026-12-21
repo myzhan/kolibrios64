@@ -6,6 +6,11 @@
 #include "../lib/obj/iconv.h"
 #include "../lib/obj/libini.h"
 #include "../lib/clipboard.h"
+#include "../lib/obj/proc_lib.h"
+
+char default_dir[]="/sys";
+od_filter filter2 = {0, ""};
+#include "../lib/patterns/simple_open_dialog.h"
 
 proc_info Form;
 int font_size, user_encoding, real_encoding, curcol_scheme;
@@ -162,11 +167,20 @@ void EventCopy() {
     dword a=anchor<caret ? anchor : caret, b=anchor<caret ? caret : anchor;
     status=cmm_call(13,131,textbuf.p+a,b-a,1) ? "Copy failed" : "Copied";
 }
+void EventOpenDialog() {
+    int result=OpenDialog_start stdcall (#o_dialog);
+    if (o_dialog.status) LoadFile(openfile_path);
+    else if (result==NativeProc::UNAVAILABLE) {
+        prompt(OPEN);
+        status="Enter path manually";
+    }
+}
 void action(int id) {
     status="";
     menu=false;
     if (id==1) { SaveIniSettings(); ExitProcess(); }
-    if (id==OPEN || id==FIND) prompt(id);
+    if (id==OPEN) EventOpenDialog();
+    if (id==FIND) prompt(FIND);
     if (id==CLOSE_BAR) { bar=0; Parse(); }
     if (id==GO) {
         if (bar==OPEN) LoadFile(input);
@@ -279,6 +293,7 @@ void HandleKeyEvent() {
     if (k==61 && bar!=OPEN) { action(mods&3 ? PREV : NEXT); return; }
     if (bar && k==28) { action((mods&3) && bar==FIND ? PREV : GO); return; }
     if (mods&4) {
+        if (k==38) { prompt(OPEN); return; }
         if (k==24) { action(OPEN); return; }
         if (k==33) { action(FIND); return; }
         if (k==23) { action(INFO); return; }
@@ -334,6 +349,8 @@ void HandleMouseEvent() {
 void main(char *param) {
     sc.get();
     LoadIniSettings();
+    load_dll(Proc_lib, #OpenDialog_init,0);
+    OpenDialog_init stdcall (#o_dialog);
     font_size=clamp(font_size,0,5);
     user_encoding=clamp(user_encoding,0,CH_AUTO);
     curcol_scheme=clamp(curcol_scheme,0,1);
