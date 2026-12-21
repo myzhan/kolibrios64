@@ -322,6 +322,7 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
                 mkdir -p "$root/build/user-$app"
                 assemble "user/$app/$app.asm" "$root/build/user-$app/$app.bin"
         done
+        assemble user/dl/dlcmm.asm "$root/build/user-dl/dlcmm.bin"
         assemble user/notify/test_ctrl.asm "$root/build/user-notify/test_ctrl.bin"
         python3 "$root/tools/build-fat32-image.py" \
                 --size-mib 36 --manifest "$root/user/desktop-manifest.json" \

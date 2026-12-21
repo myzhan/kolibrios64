@@ -1,5 +1,6 @@
 ; Resolve Location against the effective HTTP URL. Fragment-only loops and
 ; redirect cycles share the original Download Manager's four-hop limit.
+if ~ defined HTTP_RAW_RESPONSE
 follow_redirect:
         inc     dword [redirects]
         cmp     dword [redirects], 5
@@ -20,6 +21,7 @@ end if
         jc      download_http_error
         call    http_url_changed
         jmp     start_http_request
+end if
 
 ; RSI = nonempty terminated URI reference (<= URL_MAX). Write next_url.
 resolve_http_reference:

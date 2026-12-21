@@ -37,6 +37,9 @@ class Peer(socketserver.StreamRequestHandler):
         elif target == '/form' and method == 'POST':
             data=self.rfile.read(int(headers[b'content-length']))
             parts=[f'HTTP/1.1 200 OK\r\nContent-Length: {len(data)}\r\n\r\n'.encode()+data]
+        elif target == '/named':
+            parts=[b'HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename="chosen.bin"\r\n'
+                   b'Content-Length: 4\r\n\r\nname']
         elif target == '/color.ppm':
             parts = [f'HTTP/1.1 200 OK\r\nContent-Length: {len(PPM)}\r\n\r\n'.encode()+PPM]
         elif target == '/cancel.bin':

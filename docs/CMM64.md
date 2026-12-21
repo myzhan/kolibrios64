@@ -19,6 +19,18 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 
 `--emit asm` 产出供 fasm2 包含的代码段。入口和系统调用包装见 `user/common/cmm64.inc`。常规构建使用仓库内已生成的代码。新增应用可参照 `user/cmm_timers/cmm_timers.asm`，并加入构建脚本和桌面清单。
 
+## 运行 C-- 下载管理器
+
+在常规构建的桌面“运行”输入 `dlcmm`，粘贴 HTTP 地址后按回车，Esc 取消。默认保存到 `/tmp0/1/Downloads`，没有该挂载点时用 `/Downloads`。优先采用服务器提供的安全文件名，重名时尝试加 `1_` 到 `9_` 前缀。静默下载到指定位置可用 `dlcmm -i http://host/file.bin|/Downloads/file.bin`。显式路径只在成功接收完整响应后覆盖。另有 `-e` 完成后关闭、`-eo` 完成后打开和 `-test` 仅测速。HTTPS 依赖 APP.INI 中 WebView 的代理设置。
+
+`user/dl/dlcmm.c` 通过同目录的 `#include "controls.cmm"` 和 `#include "settings.cmm"` 复用原版控件、按键及配置读取，入口 `void main(char *param)` 接收命令行。转换器拒绝递归包含。修改程序或运行库后执行以下命令更新常规构建用的汇编。
+
+```sh
+python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
+```
+
+`http.receive(true)` 流式接收，按 `http.delivered()` 给出的长度使用 `http.span()`，在下一次接收或停止前写完。收到数据后不可切换到缓冲模式。读完重定向响应后用 `http.target()` 获取下一跳地址，最多跟随四次。成功响应的同一接口返回建议文件名。取消、短读或写入失败时丢弃暂存内容。当前版本没有自动解压和下载通知。
+
 ## 窗口和控件
 
 在“运行”输入 `window`，能看到程序目录、按钮、两种字号的文字和放大的字符表。原版示例最后绘制字符表，部分字符会覆盖之前的内容。
@@ -34,7 +46,7 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 - 收到 `evKey` 时先调用 `@GetKey()`，再调用 `edit_box_key stdcall (#ed)`。启用 `EVM_MOUSE` 后把 `evMouse` 交给 `edit_box_mouse stdcall (#ed)`。支持 Shift 选区、Ctrl+A、鼠标拖选、插入和覆盖、数字限制、密码遮罩及禁用状态。Ctrl+C、Ctrl+X 和 Ctrl+V 使用系统剪贴板。输入框按 CP866 字节编辑，不能保存任意 Unicode 字符。
 - `progressbar_draw stdcall (#pb)` 按当前值绘制。`progressbar_progress stdcall (#pb)` 加一后重绘。值超出范围时截到边界，范围为空时只画背景和边框。
 
-`user/dl/controls.cmm` 保留原版 DL 的控件声明、常量和 `ProcessKeyPress`。测试入口 `tests/stage2-desktop/cmm/box.c` 将回车和 Esc 分别接到完成进度条和保存编辑结果。桌面 DL 仍使用已有汇编主程序。
+`user/dl/controls.cmm` 保留原版 DL 的控件声明、常量和 `ProcessKeyPress`。测试入口 `tests/stage2-desktop/cmm/box.c` 将回车和 Esc 分别接到完成进度条和保存编辑结果。默认入口 `dl` 仍使用汇编主程序，`dlcmm` 则复用上述源码。
 
 ### 剪贴板
 
@@ -79,7 +91,7 @@ void main() {
 
 `GetIni` 依次检查 `/kolibrios/settings/` 和 `/sys/SETTINGS/`，找不到时使用 K64 的 `/SETTINGS/`。目标应为字符数组。支持 `GetInt`、`SetInt`、`GetString` 和 `SetString`。用 `ini_enum_keys stdcall (path, section, #callback)` 枚举键，原版回调依次收到值、键、节名、文件名。字符串仅在回调期间有效，返回零可提前停止。枚举节名可参照 `tests/stage2-desktop/cmm/dl-settings.c`。
 
-原版 `downloader/settings.h` 和 `browser/settings.h` 分别保存在 `user/dl/settings.cmm` 和 `user/webview/settings.cmm`。专项测试将两份代码分别编入独立程序，验证共享配置。桌面 DL 和 WebView 的主程序尚未切换。
+原版 `downloader/settings.h` 和 `browser/settings.h` 分别保存在 `user/dl/settings.cmm` 和 `user/webview/settings.cmm`。专项测试将两份代码分别编入独立程序，验证共享配置。DLCMM 直接包含 DL 设置模块。
 
 ## HTTP 下载和表单
 
@@ -131,4 +143,4 @@ WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。�
 - 前端处理部分大写控制语句、连写条件、`loop()`、省略重复参数类型、`#变量`、`@函数`、`DSBYTE` 等访问，以及部分方法调用。字符串和注释与代码分开处理。
 - `tools/cmm64/runtime.h` 提供窗口创建、基本绘图、事件、按键、鼠标、主题色和定时器。按已实现的函数绑定少量原版头文件。未知头文件和内联汇编会报错。
 - 当前运行库仅支持一个窗口，画布上限 480,000 像素，文本支持 6×9 和 8×16 字形。原版 MEMSIZE、窗口样式和字体参数未全部复现。进程信息只提供自身的部分字段。
-- 尚缺复杂结构体声明、通用寄存器表达式、LibINI、HTTP 和 BoxLib 以外的动态库绑定与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。
+- 尚缺复杂结构体声明、通用寄存器表达式、LibINI、HTTP 和 BoxLib 以外的动态库绑定与大量 GUI、文件和网络接口。上游 DL 和 WebView 尚不能原样整包编译，DLCMM 已针对 64 位接口改写主循环和保存逻辑。原版 32 位二进制不参与执行。

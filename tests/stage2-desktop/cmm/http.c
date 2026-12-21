@@ -43,7 +43,10 @@ void main() {
         http.receive();
         WaitEventTimeout(1);
     }
-    if (!http.receive_result || !(http.flags & FLAG_CONNECTED) || !http.stop()) return;
+    if (!http.receive_result || !(http.flags & FLAG_CONNECTED)) return;
+    http.receive(true);
+    if (http.receive_result || http.delivered() || !(http.flags & FLAG_TRANSFER_FAILED)) return;
+    if (!http.stop()) return;
     if (http.transfer || http.content_pointer || (http.flags & FLAG_CONNECTED)) return;
     http.headers=#extra;
     if (!http.post("http://10.0.2.2:PORT/form",#form,7)) return;

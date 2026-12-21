@@ -220,7 +220,8 @@ def translation_unit(source, addresses, pointers):
     if uses_box:
         abi = (ROOT/'user/boxlib/box.h').read_text()
         objects += '\nnamespace NativeBox {\n'+abi+'\n}\n'+RUNTIME.with_name('box.hpp').read_text()
-    unit = ['extern "C" {', runtime, 'void cmm_entry();', '}', objects, *forwards, body]
+    entry = 'void cmm_entry(char *);' if re.search(r'\bcmm_entry\s*\(\s*char\s*\*', masked) else 'void cmm_entry();'
+    unit = ['extern "C" {', runtime, entry, '}', objects, *forwards, body]
     return 'cpp', '\n'.join(unit)
 
 
@@ -237,6 +238,24 @@ def generate(source, addresses, clang, pointers=()):
     return result.replace('end virtual\n', 'assert $ <= 0x1007ef000\nend virtual\n')
 
 
+def read_source(path, stack=()):
+    # Local .cmm fragments live beside the program. Keep library includes
+    # for binding() and never treat strings or comments as directives.
+    path = path.resolve()
+    if path in stack:
+        raise ValueError('recursive C-- include: '+str(path))
+    source = path.read_text(encoding='latin1')
+    def expand(m):
+        if not m[1]:
+            return m[0]
+        child = (path.parent/m[1]).resolve()
+        if child.parent != path.parent:
+            raise ValueError('C-- include outside program directory')
+        return read_source(child,stack+(path,))+'\n'
+    return re.sub(LEX.pattern+r'|^[ \t]*\#include[ \t]+"([\w.-]+\.cmm)"[ \t]*$',
+                  expand, source, flags=re.M|re.S|re.X)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('source', type=Path)
@@ -249,7 +268,7 @@ def main():
     ap.add_argument('--host', type=Path, default=os.getenv('FASMG'))
     args = ap.parse_args()
     try:
-        source = args.source.read_text(encoding='latin1')
+        source = read_source(args.source)
         if args.emit in ('c','cpp'):
             ext, body = translation_unit(source, args.address, args.pointer)
             if args.emit=='c' and ext=='cpp':

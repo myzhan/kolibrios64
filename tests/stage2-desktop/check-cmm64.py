@@ -27,7 +27,15 @@ def compile_app(source, target, *args):
 
 def check_translation(work):
     sys.path.insert(0, str(ROOT/'tools'))
-    from cmm64 import translate
+    from cmm64 import translate, read_source
+    local=work/'loop.cmm'
+    local.write_text('#include "loop.cmm"')
+    try:
+        read_source(local)
+    except ValueError as exc:
+        assert 'recursive' in str(exc)
+    else:
+        raise AssertionError('recursive local source include was accepted')
     assert translate('IF (a) && (b) RETURN 10b;') == 'if ((a) && (b)) return 0b10;'
     literal = 'char s[]="IF (a) #x @copy() 10b";'
     assert translate(literal) == literal
@@ -145,6 +153,8 @@ void main() {
         b'// FORM_PASTE',(ROOT/'user/webview/form-paste.cmm').read_bytes()))
     paste_flags=('--address','fv_slot','--address','fv_find','--address','p','--address','s',
                  '--address','_text','--address','data','--address','slot')
+    download = work/'download.c'
+    download.write_bytes((HERE/'cmm/download.c').read_bytes().replace(b':PORT/',b':'+str(server.server_address[1]).encode()+b'/'))
     http = work/'http.c'
     http.write_bytes((HERE/'cmm/http.c').read_bytes().replace(b':PORT/',b':'+str(server.server_address[1]).encode()+b'/'))
     cache = work/'cache.c'
@@ -168,6 +178,8 @@ void main() {
                              ('box',box,()),
                              ('paste',paste,paste_flags),
                              ('http',http,()),
+                             ('dltest',download,()),
+                             ('dlcmm',ROOT/'user/dl/dlcmm.c',()),
                              ('cache',cache,cache_flags),
                              ('webcfg',work/'web.c',()),
                              ('dlcfg',work/'dl.c',('--pointer','section','--pointer','path')),
@@ -204,6 +216,52 @@ void main() {
             return lambda frame: all(frame[start+i*3072:start+i*3072+w] == expected[i*w:(i+1)*w]
                                      for i in range(16))
 
+        launch('dltest')
+        def dl_saved(_):
+            try:
+                v=fat['Fat32'](disk.read_bytes(),long_names=True)
+                return (v.read('/DLTEST.OK')==b'OK' and v.read('/FIXED.BIN')==b''.join(HTTP['CHUNKS']) and
+                        v.read('/Downloads/raw.bin')==HTTP['PAYLOAD'][:37] and
+                        v.read('/Downloads/1_raw.bin')==HTTP['PAYLOAD'][:37] and
+                        v.read('/Downloads/chosen.bin')==b'name')
+            except fat['Fat32Error']:
+                return False
+        ui.wait('DL staged save, short read, redirects and naming',dl_saved,timeout=60)
+        assert [r[1] for r in server.requests]==['/chunk.bin','/short.bin','/missing','/dir/jump.bin',
+            '/raw.bin?one','/raw.bin?two','/raw.bin','/raw.bin','/named'],server.requests
+        server.requests.clear()
+        launch('dlcmm')
+        ui.wait('C-- Download Manager',text(127,146,'http:','000000','ffffff'))
+        ui.key('ctrl-a')
+        for ch in 'http://10.0.2.2:'+str(server.server_address[1])+'/chunk.bin':
+            ui.key(HTTP['KEYS'].get(ch,ch))
+        ui.key('ret')
+        def visible_saved(f):
+            try:
+                i=3*(1024*181+615)
+                return (f[i:i+3]==bytes.fromhex('74da00') and
+                        fat['Fat32'](disk.read_bytes(),long_names=True).read('/Downloads/chunk.bin')==b''.join(HTTP['CHUNKS']))
+            except fat['Fat32Error']:
+                return False
+        ui.wait('interactive C-- download',visible_saved)
+        ui.click(521,235)  # New download
+        for key in ('ctrl-a','ctrl-v','ret'):
+            ui.key(key)
+        assert server.cancel_started.wait(10),server.requests
+        def receiving(f):
+            i=3*(1024*181+150)
+            return f[i:i+3]==bytes.fromhex('297ffd')
+        ui.wait('C-- DL received partial data',receiving)
+        ui.click(372,235)  # Cancel
+        ui.wait('C-- DL reset after cancellation',lambda f:not receiving(f))
+        server.finish_cancel.set()
+        ui.click(624,112)
+        v=fat['Fat32'](disk.read_bytes(),long_names=True)
+        assert 'cancel.bin' not in {e.name.lower() for e in v.readdir('/Downloads')}
+        assert [r[1] for r in server.requests]==['/chunk.bin','/cancel.bin']
+        server.cancel_started=threading.Event()
+        server.finish_cancel=threading.Event()
+        server.requests.clear()
         launch('box')
         def bar(frame,x):
             i=3*(1024*181+x)
@@ -378,7 +436,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':

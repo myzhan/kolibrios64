@@ -14,3 +14,6 @@ int prepare(struct K64HttpState *,const char *);
 int start(struct K64HttpState *);
 int receive(struct K64HttpState *);
 int stop(struct K64HttpState *);
+// Borrowed until stop. Validated filename after headers or absolute URL
+// after a completed 3xx. NULL when no target can be resolved.
+const char *response_target(struct K64HttpState *);

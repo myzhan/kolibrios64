@@ -11,6 +11,7 @@ static struct {
     decltype(&NativeHttp::start) start;
     decltype(&NativeHttp::receive) receive;
     decltype(&NativeHttp::stop) stop;
+    decltype(&NativeHttp::response_target) target;
 } cmm_http;
 static void cmm_load_http(int) {
     if (cmm_http.handle) return;
@@ -117,15 +118,37 @@ struct _http {
         hfree();
         return true;
     }
-    void receive() {
+    const char *target() {
+        if (!transfer) return nullptr;
+        if (!cmm_http.target && !cmm_import(cmm_http.handle,"response_target",cmm_http.target)) return nullptr;
+        return cmm_http.target((HttpState *)transfer);
+    }
+    // In streaming mode each span is borrowed only until the next receive.
+    void receive(bool stream=false) {
         if (!transfer || !receive_result) return;
         HttpState *s=(HttpState *)transfer;
+        // Once bytes have arrived the two storage models cannot be mixed.
+        if (content_received && stream==bool(allocated)) {
+            s->delivered=0;
+            flags=(flags&~FLAG_GOT_ALL_DATA)|FLAG_TRANSFER_FAILED;
+            receive_result=0;
+            return;
+        }
         int result=cmm_http.receive(s);
         flags=s->flags;
         status_code=s->status;
         content_length=(dword)s->expected;
         receive_result=result>0;
         if (result<0) { flags=FLAG_TRANSFER_FAILED|(flags&~FLAG_GOT_ALL_DATA); return; }
+        if (stream) {
+            if (s->delivered>0xffffffffu-content_received) {
+                flags=(flags&~FLAG_GOT_ALL_DATA)|FLAG_TRANSFER_FAILED;
+                receive_result=0;
+                return;
+            }
+            content_received+=s->delivered;
+            return;
+        }
         qword need=(qword)content_received+s->delivered+1;
         if (need>allocated && (s->delivered || !result)) {
             dword cap=4096;
@@ -145,6 +168,8 @@ struct _http {
         for (dword i=0;i<s->delivered;i++) dst[content_received++]=s->span[i];
         if (dst) dst[content_received]=0;
     }
+    addr span() const { return transfer ? (addr)((HttpState *)transfer)->span : 0; }
+    dword delivered() const { return transfer ? ((HttpState *)transfer)->delivered : 0; }
     template<class P> addr header_field(P name,addr dst,dword capacity) const {
         if (!transfer || !name || !dst || !capacity) return 0;
         HttpState *s=(HttpState *)transfer;

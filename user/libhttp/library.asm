@@ -11,11 +11,13 @@ include '../common/http-api.inc'
 base = 0x100400000
 org base
         dq LIBRARY_V2_MAGIC
-        dd image_end-base,4,image_end-base,memory_end-base,0,code_start-base
+        dd image_end-base,5,image_end-base,memory_end-base,0,code_start-base
         dd prepare-base,prepare_name-base
         dd start_transfer-base,start_name-base
         dd receive-base,receive_name-base
         dd stop_transfer-base,stop_name-base
+        dd response_target-base,target_name-base
+target_name db 'response_target',0
 prepare_name db 'prepare',0
 start_name db 'start',0
 receive_name db 'receive',0
@@ -217,6 +219,39 @@ http_output_write:
         xor     eax,eax
         ret
 
+; After the request has gone out its buffer can hold the absolute
+; redirect URL. The other result is a validated single filename.
+response_target:
+        xor     eax,eax
+        test    rdi,rdi
+        jz      .out
+        cmp     [owner],rdi
+        jne     .out
+        test    dword [rdi+FLAGS],2
+        jz      .out
+        mov     edx,[status_code]
+        sub     edx,300
+        cmp     edx,100
+        jae     .filename
+        cmp     dword [phase],COMPLETE
+        jne     .out
+        cmp     byte [location],0
+        je      .out
+        lea     rsi,[location]
+        call    resolve_http_reference
+        mov     eax,0
+        jc      .out
+        lea     rax,[next_url]
+        ret
+.filename:
+        lea     rax,[suggested_path+1]
+        cmp     byte [content_name],0
+        je      .out
+        lea     rax,[content_name]
+.out:
+        ret
+next_url = request
+include '../common/http-redirect.inc'
 include '../common/http-client.inc'
 include '../common/http-response.inc'
 include '../common/dns-query.inc'
