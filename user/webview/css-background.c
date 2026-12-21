@@ -36,28 +36,46 @@ static int bg_take(Word *s,int ch) {
 // engine/style.h. Inputs are bounded slices of a downloaded stylesheet.
 #define INVALID (-1)
 #define CLEAR (-2)
-static int bg_named(Word w) {
-    static const char names[] =
-        "white|black|red|gray|grey|silver|blue|green|"
-        "orange|yellow|navy|purple|aqua|brown|cyan|darkblue|"
-        "darkgray|darkgreen|darkgrey|darkorange|darkred|fuchsia|ivory|lightblue|"
-        "lightgray|lightgreen|lightgrey|lightyellow|lime|maroon|olive|pink|"
-        "teal|violet|";
-    static const unsigned colors[] = {
-        0xFFFFFF,0x000000,0xFF0000,0x808080,0x808080,0xC0C0C0,0x0000FF,0x008000,
-        0xFFA500,0xFFFF00,0x000080,0x800080,0x00FFFF,0xA52A2A,0x00FFFF,0x00008B,
-        0xA9A9A9,0x006400,0xA9A9A9,0xFF8C00,0x8B0000,0xFF00FF,0xFFFFF0,0xADD8E6,
-        0xD3D3D3,0x90EE90,0xD3D3D3,0xFFFFE0,0x00FF00,0x800000,0x808000,0xFFC0CB,
-        0x008080,0xEE82EE
-    };
-    const char *start=names;
-    for (unsigned i=0;i<sizeof(colors)/sizeof(*colors);i++) {
-        const char *end=start;
-        while (*end!='|') end++;
-        if (bg_eq(w,start,end-start)) return colors[i];
-        start=end+1;
+// Original C-- GetColor lowercases its input. Give it a private copy,
+// never a pointer into the HTML buffer. CSS keywords are ASCII.
+typedef unsigned dword;
+typedef unsigned long addr;
+typedef unsigned char byte;
+static unsigned wv_length(const char *s) {
+    unsigned n=0;
+    while (s[n]) n++;
+    return n;
+}
+static void strlwr(char *s) {
+    for (; *s; s++) if (*s>='A' && *s<='Z') *s+=32;
+}
+static int css_kw(const char *word,addr list) {
+    const char *p=(const char *)list;
+    for (int i=1;*p;i++) {
+        const char *w=word;
+        while (*p && *p!='|' && *p==*w) p++,w++;
+        if (!*w && (!*p || *p=='|')) return i;
+        while (*p && *p!='|') p++;
+        if (*p) p++;
     }
-    return INVALID;
+    return 0;
+}
+#define strlen wv_length
+#include "colors-translated.h"
+#undef strlen
+static int bg_legacy(Word w,int names,int bare_hex) {
+    char token[32];
+    if (w.end-w.p>=sizeof(token)) return INVALID;
+    unsigned n=0;
+    if (!names) token[n++]='#';
+    while (w.p<w.end) {
+        if (!*w.p || *w.p=='#' || n==sizeof(token)-1) return INVALID;
+        token[n++]=*w.p++;
+    }
+    token[n]=0;
+    if (bare_hex) return GetColor(token);
+    strlwr(token);
+    return named_color(token);
 }
 static int bg_blend(unsigned rgb,int alpha,unsigned base) {
     if (!alpha) return CLEAR;
@@ -117,22 +135,19 @@ static int bg_color_word(Word s,unsigned base,int bare_hex) {
             s.end--;
             return bg_rgb(s,base);
         }
-        int name=bg_named(s);
-        if (name>=0 || !bare_hex || (s.end-s.p!=3 && s.end-s.p!=6)) return name;
+        return bg_legacy(s,1,bare_hex);
     }
+    if (s.end-s.p==3 || s.end-s.p==6) return bg_legacy(s,0,1);
+    if (s.end-s.p!=4 && s.end-s.p!=8) return INVALID;
     int n=s.end-s.p;
-    if (n!=3 && n!=4 && n!=6 && n!=8) return INVALID;
     unsigned value=0;
     while (s.p<s.end) {
-        int c=*s.p++, digit=c-'0';
-        if ((unsigned)digit>9) {
-            digit=(c|32)-'a';
-            if ((unsigned)digit>5) return INVALID;
-            digit+=10;
-        }
-        value=n<=4 ? (value<<8)|digit*17 : (value<<4)|digit;
+        int c=*s.p++;
+        int digit=color_hex_digit(c>='A' && c<='F' ? c+32 : c);
+        if (digit<0) return INVALID;
+        value=n==4 ? (value<<8)|digit*17 : (value<<4)|digit;
     }
-    return n==4 || n==8 ? bg_blend(value>>8,value&255,base) : (int)value;
+    return bg_blend(value>>8,value&255,base);
 }
 // Stop at the matching close, including nested rgb() components.
 static int bg_function(Word *s) {

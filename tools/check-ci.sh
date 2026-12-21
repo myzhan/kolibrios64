@@ -91,6 +91,7 @@ run_qemu_desktop() {
     run_check dictionary python3 tests/stage2-desktop/check-dictionary.py --bin-dir "$bin"
     run_check protection python3 tests/stage2-desktop/check-protection.py --bin-dir "$bin"
     run_check tinybas python3 tests/stage2-desktop/check-tinybas.py --bin-dir "$bin"
+    run_check cmm64 python3 tests/stage2-desktop/check-cmm64.py --bin-dir "$bin"
     run_check t-edit python3 tests/stage2-desktop/check-t-edit.py --bin-dir "$bin"
     run_check tte python3 tests/stage2-desktop/check-tte.py --bin-dir "$bin"
     run_check webview-background python3 tests/stage2-desktop/check-webview-background.py --bin-dir "$bin"

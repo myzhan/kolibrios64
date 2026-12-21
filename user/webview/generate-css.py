@@ -7,11 +7,18 @@ import tempfile
 
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parents[1] / 'tools'))
+from cmm64 import translate
 from native_fasm import compile_c, fasm_source
 
 for name,prefix in [('css-values','wvc'), ('css-selectors','wvs'), ('css-background','wvb'), ('css-flex','wvf')]:
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(shutil.copy(here / (name+'.c'), tmp))
+        if name == "css-background":
+            colors = translate((here / 'colors.cmm').read_text(), pointers=('_s',))
+            # The two original global lookup tables live in the image RX region.
+            colors = colors.replace('char web_color_names[]', 'static const char web_color_names[]')
+            colors = colors.replace('dword web_color_rgb[]', 'static const dword web_color_rgb[]')
+            (Path(tmp) / 'colors-translated.h').write_text(colors)
         if name == "css-flex":
             shutil.copy(here / "css-grid.h", tmp)
             shutil.copy(here / "css-position.h", tmp)

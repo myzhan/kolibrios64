@@ -1,0 +1,44 @@
+# 从 Kolibri C-- 源码生成原生 64 位程序
+
+`tools/cmm64.py` 在宿主机处理 Kolibri C-- 的一部分语法，用 Clang 生成 x86-64 指令，再由项目的 fasm2 组装为 `K64APP01`。当前可直接编译原版窗口模板和定时器示例，也可复用单独的函数或库。系统内尚无 C-- 编译器。
+
+## 编译与运行
+
+在 kolibrios64 根目录执行。默认使用相邻的 fasm2 和 macOS 引导程序。其他环境可通过 `FASM2_DIR`、`FASMG`、`CLANG` 指定工具。
+
+```sh
+python3 -B tools/cmm64.py user/cmm_timers/timers.c -o /tmp/timers.bin
+python3 -B tools/cmm64.py tests/stage2-desktop/cmm/template.c -o /tmp/blank.bin
+```
+
+常规构建已经包含定时器示例。在桌面“运行”输入 `timers`，窗口从 Start! 开始每秒更新一次，计数到 10 时取消回调。程序和源码也装在 `/KOLIBRIOS/DEVELOP/C--/EXAMPLES/`。修改定时器或运行库后用以下命令更新常规构建使用的汇编文件。
+
+```sh
+python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers/core.inc
+```
+
+`--emit asm` 产出供 fasm2 包含的代码段。入口和系统调用包装见 `user/common/cmm64.inc`。常规构建使用仓库内已生成的代码。新增应用可参照 `user/cmm_timers/cmm_timers.asm`，并加入构建脚本和桌面清单。
+
+## 迁移指针
+
+`byte`、`word`、`dword` 和 `qword` 分别占 1、2、4、8 字节。普通整数、颜色和定时器编号继续用 dword。地址和回调占 8 字节。原版源码常把地址也放进 dword，移植时须标出这些变量。可以查看翻译后的 C 代码核实。
+
+```sh
+python3 -B tools/cmm64.py tests/stage2-desktop/cmm/base64.h \
+  --address data --address buffer --address end --emit c -o /tmp/base64.c
+```
+
+`--address` 将指定名字的 dword 声明转为 64 位字节地址，保留按字节加减的语义。`--pointer` 将指定名字的 dword 转为 `char *`。两种标注对本次翻译单元内的同名声明都生效。存在同名不同义的局部变量时，先拆分模块或在源码中显式标类型。生成程序时启用指针截断和 64 位转 32 位隐式缩窄诊断。
+
+## 复用现有模块
+
+WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。运行 `python3 -B user/webview/generate-css.py` 时，生成器调用 `translate(..., pointers=('_s',))`，把调色板放进只读区并生成临时头文件。64 位适配层把 CSS 字节区间复制到限长缓冲区，供原版 GetColor 转小写。透明通道、渐变和 rgb() 继续由 64 位代码处理。
+
+原始输入取自 `cmm_apps` 提交 `d8a5b5d16d0b94a5c8103af1b562bc676172b529` 的 `examples/timers.c`、`template/t.c`、`lib/base64.h` 和 `browser/engine/colors.h`，保留代码内容并清理行尾空白。正常构建不依赖本地参考仓库。
+
+## 支持边界
+
+- 前端处理部分大写控制语句、连写条件、`loop()`、省略重复参数类型、`#变量`、`@函数`、`DSBYTE` 等访问，以及部分方法调用。字符串和注释与代码分开处理。
+- `tools/cmm64/runtime.h` 提供窗口创建、基本绘图、事件、按键、鼠标、主题色和定时器。按已实现的函数绑定少量原版头文件。未知头文件和内联汇编会报错。
+- 当前运行库仅支持一个窗口，画布上限 480,000 像素，文本使用 8×16 字形。原版 MEMSIZE、窗口样式和字体参数未全部复现。进程信息只提供自身的部分字段。
+- 尚缺通用结构体方法、寄存器表达式、库装载与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。

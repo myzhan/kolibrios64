@@ -1,0 +1,68 @@
+
+// the named colors, most used on real sites first (named_color scans them): the
+// names, each ended by "|", and in the same order their RGB
+char web_color_names[] = "white|black|red|gray|grey|silver|blue|green|"
+	"orange|yellow|navy|purple|aqua|brown|cyan|darkblue|"
+	"darkgray|darkgreen|darkgrey|darkorange|darkred|fuchsia|ivory|lightblue|"
+	"lightgray|lightgreen|lightgrey|lightyellow|lime|maroon|olive|pink|"
+	"teal|violet|";
+dword web_color_rgb[] = {
+	0xFFFFFF, 0x000000, 0xFF0000, 0x808080, 0x808080, 0xC0C0C0, 0x0000FF, 0x008000,
+	0xFFA500, 0xFFFF00, 0x000080, 0x800080, 0x00FFFF, 0xA52A2A, 0x00FFFF, 0x00008B,
+	0xA9A9A9, 0x006400, 0xA9A9A9, 0xFF8C00, 0x8B0000, 0xFF00FF, 0xFFFFF0, 0xADD8E6,
+	0xD3D3D3, 0x90EE90, 0xD3D3D3, 0xFFFFE0, 0x00FF00, 0x800000, 0x808000, 0xFFC0CB,
+	0x008080, 0xEE82EE
+};
+
+// the RGB of the color named _s, 0xFFFFFFFF (NO_COLOR) for none
+dword named_color(dword _s)
+{
+	int i;
+	i = css_kw(_s, #web_color_names);   // style.h: 1, 2... or 0
+	IF (!i) RETURN 0xFFFFFFFF;
+	i--;
+	RETURN web_color_rgb[i];
+}
+
+
+// a hex digit's value, -1 for anything else
+int color_hex_digit(dword _c)
+{
+	IF (_c >= '0') && (_c <= '9') RETURN _c - '0';
+	IF (_c >= 'a') && (_c <= 'f') RETURN _c - 87;
+	RETURN -1;
+}
+
+// 0xFFFFFFFF (NO_COLOR, dom.h is included later) for a name not in the table or
+// a broken hex value: the caller keeps the inherited color instead of black
+dword GetColor(char* color_str)
+{
+	int ii;
+	int d;
+	dword c;
+	dword textlen=0;
+	dword color=0;
+
+	strlwr(color_str);
+	IF (DSBYTE[color_str] == '#') {
+		color_str++;
+	} ELSE {
+		c = named_color(color_str);
+		IF (c != 0xFFFFFFFF) RETURN c;
+	}
+
+	textlen = strlen(color_str);
+	IF (textlen==6) || (textlen==3)
+	{
+		FOR (ii=0;  ii<textlen;  ii++)
+		{
+			c = DSBYTE[color_str+ii];
+			d = color_hex_digit(c);
+			IF (d < 0) RETURN 0xFFFFFFFF;
+			color = color*0x10 + d;
+			IF (textlen==3) color = color*0x10 + d; //#abc ->> #aabbcc
+		}
+		RETURN color;
+	}
+	RETURN 0xFFFFFFFF;
+}

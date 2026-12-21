@@ -259,6 +259,10 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 `python3 tests/stage2-desktop/check-tinybas.py --bin-dir build/fasm2` 在第一张临时 FAT32 盘上检查解释执行、格式化清单、C 翻译和原生编译。测试用宿主 Clang 编译生成的 C 程序，输入相同数据核对结果。第二张盘只装 Run、Terminal 和十个编译产物，用于检查独立运行、带符号的多变量输入、计算跳转、五类错误的行标签与退出码，以及六个随附示例的首轮交互。
 
+## C-- 源码编译
+
+`python3 -B tests/stage2-desktop/check-cmm64.py --bin-dir build/fasm2` 在宿主机检查语法转换、拒绝不支持的头文件与汇编，并编译 WebView 颜色模块。随后用 Clang 和项目 fasm2 从原版 C-- 源码构建三个程序，在 QEMU 中验证窗口模板退出、Base64 编码、定时器回调及取消。工具设置见 [CMM64.md](CMM64.md)。
+
 ## TextEdit
 
 `python3 tests/stage2-desktop/check-t-edit.py --bin-dir build/fasm2` 用独立 FAT32 卷验证 ASM、HTML、C++ 与自定义 CFG 映射，核对关键字插入、工具栏撤销重做、纯文本与语法切换和 CRLF 保存。最后启动共用编辑代码的 CEdit 核对配色。
