@@ -69,9 +69,7 @@ hda_capture_unread dd 0
 hda_capture_time dd 0
 hda_capture_ctl db 0
 hda_capture_dead db 0
-hda_capture_amp db 0
-hda_capture_left db 0
-hda_capture_right db 0
+hda_capture_amp rb 3                  ; restore mask, left, right
 align 8
 hda_owner dq 0
 hda_stream dq 0

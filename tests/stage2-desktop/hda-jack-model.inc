@@ -66,7 +66,11 @@ hda_model_verb:
         je      .trigger
         cmp     edx,HDA_GET_PIN_SENSE
         je      .sense
-        cmp     edx,HDA_SET_EAPD+2
+        cmp     edx,0f0c00h
+        je      .get_eapd
+        mov     eax,edx
+        and     eax,0fff00h
+        cmp     eax,HDA_SET_EAPD
         je      .eapd
         mov     eax,edx
         and     eax,0fff00h
@@ -236,7 +240,27 @@ hda_model_verb:
         mov     byte [hda_model_trigger_armed],0
         mov     eax,[hda_model_presence]
         jmp     .reply
+.get_eapd:
+        mov     eax,1                  ; speaker in balanced mode
+        cmp     ecx,4
+        je      .reply
+        mov     eax,4                  ; headphone channels swapped
+        cmp     ecx,5
+        je      .reply
+        mov     eax,2                  ; already powered, no write allowed
+        jmp     .reply
 .eapd:
+        cmp     ecx,4
+        jne     .hp_eapd
+        cmp     dl,3
+        jne     .error
+        jmp     .record_eapd
+.hp_eapd:
+        cmp     ecx,5
+        jne     .error
+        cmp     dl,6
+        jne     .error
+.record_eapd:
         bts     dword [hda_model_eapd],ecx
         jmp     .ok
 .pin:

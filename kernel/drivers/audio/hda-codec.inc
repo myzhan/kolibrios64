@@ -8,6 +8,7 @@ HDA_SET_POWER = 070500h
 HDA_SET_TAG = 070600h
 HDA_SET_PIN = 070700h
 HDA_SET_PIN_SENSE = 070900h
+HDA_GET_EAPD = 0f0c00h
 HDA_SET_EAPD = 070c00h
 HDA_SET_FORMAT = 020000h
 HDA_SET_AMP = 030000h
@@ -358,7 +359,16 @@ hda_find_output:
         test    edi,10000h
         jz      .ready
         mov     ecx,ebp
-        mov     edx,HDA_SET_EAPD+2
+        ; hda_generic.inc set_eapd, preserving firmware BTL and LR_SWAP
+        ; (CODEC_H.INC AC_EAPDBTL_BALANCED / AC_EAPDBTL_LR_SWAP).
+        mov     edx,HDA_GET_EAPD
+        call    hda_verb
+        jc      .io
+        test    al,2
+        jnz     .ready
+        and     eax,5
+        lea     edx,[rax+HDA_SET_EAPD+2]
+        mov     ecx,ebp
         call    hda_verb
         jc      .io
 .ready:

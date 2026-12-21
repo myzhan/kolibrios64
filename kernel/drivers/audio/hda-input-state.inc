@@ -3,6 +3,10 @@ hda_input_widget dd 0
 hda_input_caps dd 0
 hda_input_count dd 0
 hda_input_index dd 0
+hda_input_pin_wcaps dd 0
+hda_input_pin_caps dd 0
+hda_input_mic db 0
+hda_input_pin_amp rb 3
 hda_input_selector db 0
 hda_input_gain db 0
 hda_input_saved db 0

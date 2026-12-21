@@ -11,7 +11,9 @@ HDA_GET_CONNECTION = 0f0200h
 HDA_GET_PIN_DEFAULT = 0f1c00h
 HDA_SET_CONNECTION = 070100h
 HDA_SET_AMP = 030000h
+HDA_SET_PIN = 070700h
 include '../../kernel/drivers/audio/hda-input-route.inc'
+include '../../kernel/drivers/audio/hda-input-pin.inc'
 
 start:
         sub     rsp,40
@@ -85,8 +87,79 @@ start:
         cmp     eax,FS_EIO
         jne     failed
         call    verify_restore
+        mov     byte [stuck],0
+        ; A line-in pin must stay unbiased even if the pin advertises
+        ; microphone bias and firmware had already selected it.
+        mov     r13d,PCM_CAPTURE_LINE
+        call    find
+        cmp     eax,1
+        jne     failed
+        mov     byte [hda_capture_ctl],24h
+        call    hda_input_pin_enable
+        test    eax,eax
+        jnz     failed
+        cmp     byte [pin_ctl],20h
+        jne     failed
+        cmp     word [pin_gain],0909h
+        jne     failed
+        call    restore_pin
+        mov     r13d,PCM_CAPTURE_MIC
+        lea     r12,[bias_cases]
+.bias:
+        movzx   eax,byte [r12]
+        shl     eax,8
+        or      eax,20h
+        mov     [pin_caps],eax
+        mov     al,[r12+1]
+        mov     [hda_capture_ctl],al
+        call    find
+        cmp     eax,1
+        jne     failed
+        call    hda_input_pin_enable
+        test    eax,eax
+        jnz     failed
+        mov     al,[r12+2]
+        cmp     [pin_ctl],al
+        jne     failed
+        cmp     word [pin_gain],0909h
+        jne     failed
+        call    restore_pin
+        add     r12,3
+        cmp     byte [r12],0ffh
+        jne     .bias
+        ; A timeout after changing gain still requires full rollback.
+        mov     byte [pin_error],1
+        call    hda_input_pin_enable
+        cmp     eax,FS_EIO
+        jne     failed
+        mov     byte [pin_error],0
+        call    restore_pin
+        ; Mono pin has no right amplifier. Preserve that register.
+        and     dword [hda_input_pin_wcaps],not 1
+        call    hda_input_pin_enable
+        test    eax,eax
+        jnz     failed
+        cmp     word [pin_gain],8309h
+        jne     failed
+        call    restore_pin
         mov     eax,33
         jmp     finish
+restore_pin:
+        sub     rsp,40
+        call    hda_input_pin_restore
+        add     rsp,40
+        test    eax,eax
+        jnz     failed
+        cmp     word [pin_gain],8384h
+        jne     failed
+        mov     al,[hda_capture_ctl]
+        cmp     [pin_ctl],al
+        jne     failed
+        ret
+bias_cases:
+        ; VREF mask, saved firmware control, expected input control
+        db 32h,0,24h, 32h,21h,21h, 22h,0,21h, 20h,0,25h
+        db 05h,22h,20h, 00h,0,20h, 12h,25h,24h, 0ffh
 failed:
         mov     eax,34
 finish:
@@ -119,10 +192,26 @@ hda_verb:
         jb      failed
         cmp     ecx,5
         ja      failed
-        mov     eax,0400000h
+        mov     eax,040000bh
         cmp     edx,HDA_GET_PARAMETER+9
         je      .ok
-        mov     eax,20h
+        mov     eax,80001209h
+        cmp     edx,HDA_GET_PARAMETER+0dh
+        je      .ok
+        movzx   eax,byte [pin_gain]
+        cmp     edx,0a2000h
+        je      .ok
+        movzx   eax,byte [pin_gain+1]
+        cmp     edx,0a0000h
+        je      .ok
+        mov     eax,edx
+        and     eax,0fff00h
+        cmp     eax,HDA_SET_PIN
+        je      .control
+        and     eax,0fc000h
+        cmp     eax,HDA_SET_AMP+4000h
+        je      .pin_amp
+        mov     eax,[pin_caps]
         cmp     edx,HDA_GET_PARAMETER+0ch
         je      .ok
         cmp     edx,0f0700h
@@ -134,6 +223,21 @@ hda_verb:
         je      .ok
         mov     eax,0800000h
         jmp     .ok
+.pin_amp:
+        test    edx,2000h
+        jz      .right_pin
+        mov     byte [pin_gain],dl
+.right_pin:
+        test    edx,1000h
+        jz      .ok
+        mov     byte [pin_gain+1],dl
+        jmp     .ok
+.control:
+        mov     [pin_ctl],dl
+        cmp     byte [pin_error],0
+        je      .ok
+        stc
+        ret
 .route:
         mov     eax,[widget]
         cmp     edx,HDA_GET_PARAMETER+9
@@ -215,3 +319,7 @@ amps dd 12218304h
 selector db 0
 stuck db 0
 last dw 5
+pin_ctl db 0
+pin_error db 0
+pin_gain dw 8384h
+pin_caps dd 3220h

@@ -211,6 +211,7 @@ hda_capture_find:
         jz      .next
         mov     [hda_capture_adc],ebx
         mov     byte [hda_capture_amp],0
+        mov     byte [hda_input_pin_amp],0
         call    hda_power_input
         jc      .io
         mov     ecx,[hda_capture_pin]
@@ -233,6 +234,7 @@ hda_capture_find:
         ret
 
 include 'hda-input-route.inc'
+include 'hda-input-pin.inc'
 
 hda_capture_connect:
         app_enter
@@ -244,36 +246,15 @@ hda_capture_connect:
         mov     edx,HDA_GET_PARAMETER+9
         call    hda_verb
         jc      .io
-        mov     ebp,eax
-        test    ebp,2
-        jz      .pin
+        mov     edx,eax
         mov     ecx,ebx
-        mov     edx,0a2000h             ; GET input amp left, index 0
-        call    hda_verb
-        jc      .io
-        mov     [hda_capture_left],al
-        mov     ecx,ebx
-        mov     edx,0a0000h
-        call    hda_verb
-        jc      .io
-        mov     [hda_capture_right],al
-        mov     ecx,ebx
-        test    ebp,8
-        cmovz   ecx,[hda_group]
-        mov     edx,HDA_GET_PARAMETER+0dh
-        call    hda_verb
-        jc      .io
-        and     eax,7fh
-        lea     edx,[rax+HDA_SET_AMP+7000h]
-        mov     byte [hda_capture_amp],1
-        mov     ecx,ebx
-        call    hda_verb
-        jc      .io
-.pin:
-        mov     ecx,[hda_capture_pin]
-        mov     edx,HDA_SET_PIN+20h
-        call    hda_verb
-        jc      .io
+        lea     r8,[hda_capture_amp]
+        call    hda_input_amp_enable
+        test    eax,eax
+        jnz     .io
+        call    hda_input_pin_enable
+        test    eax,eax
+        jnz     .io
         mov     ecx,ebx
         mov     edx,HDA_SET_FORMAT+HDA_FORMAT
         call    hda_verb
@@ -306,36 +287,24 @@ hda_capture_release:
         mov     ebx,[hda_capture_adc]
         mov     ecx,ebx
         mov     edx,HDA_SET_TAG
-        call    .restore
-        mov     ecx,[hda_capture_pin]
-        movzx   edx,[hda_capture_ctl]
-        or      edx,HDA_SET_PIN
-        call    .restore
-        cmp     byte [hda_capture_amp],0
-        je      .clean
+        call    hda_verb
+        jnc     .pin
+        mov     esi,FS_EIO
+.pin:
+        call    hda_input_pin_restore
+        test    eax,eax
+        cmovnz  esi,eax
         mov     ecx,ebx
-        movzx   edx,[hda_capture_left]
-        or      edx,HDA_SET_AMP+6000h
-        call    .restore
-        mov     ecx,ebx
-        movzx   edx,[hda_capture_right]
-        or      edx,HDA_SET_AMP+5000h
-        call    .restore
-.clean:
+        lea     r8,[hda_capture_amp]
+        call    hda_input_amp_restore
+        test    eax,eax
+        cmovnz  esi,eax
         call    hda_input_restore
         test    eax,eax
         cmovnz  esi,eax
         call    hda_capture_clear
         mov     eax,esi
         app_leave
-        ret
-.restore:
-        sub     rsp,40
-        call    hda_verb
-        jnc     .done
-        mov     esi,FS_EIO
-.done:
-        add     rsp,40
         ret
 .idle:
         xor     eax,eax

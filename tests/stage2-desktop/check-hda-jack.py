@@ -91,7 +91,7 @@ hda_model_done db 0'''),
                 time.sleep(.1)
             else:
                 raise ValueError(f'HDA jack fixture timed out:\n{log}')
-    print('PASS HDA D0 readiness, Conexant settle, power timeout and capture path, ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD, jack insertion/removal, triggered measurement, unsolicited events interleaved with replies, overflow and timeout recovery, mute retry, and firmware-disabled detection')
+    print('PASS HDA D0 readiness, Conexant settle, power timeout and capture path, ring stop and command failures, fixed, cyclic and ranged connections, line-out priority, fallback, shared route, stereo amplifier mute, unmute and bounded retries, EAPD with balanced and swapped outputs, jack insertion/removal, triggered measurement, unsolicited events interleaved with replies, overflow and timeout recovery, mute retry, and firmware-disabled detection')
 
 
 if __name__ == '__main__':

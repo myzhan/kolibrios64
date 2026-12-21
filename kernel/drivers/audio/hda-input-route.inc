@@ -15,6 +15,7 @@ hda_capture_pin_match:
         mov     edx,HDA_GET_PARAMETER+9
         call    hda_verb
         jc      .io
+        mov     ebp,eax
         and     eax,0f00200h
         cmp     eax,0400000h
         jne     .next
@@ -24,6 +25,7 @@ hda_capture_pin_match:
         jc      .io
         test    al,20h
         jz      .next
+        mov     edi,eax
         mov     ecx,esi
         mov     edx,HDA_GET_PIN_DEFAULT
         call    hda_verb
@@ -42,6 +44,10 @@ hda_capture_pin_match:
         cmp     eax,edx
         jne     .next
         mov     [hda_capture_pin],esi
+        mov     [hda_input_pin_wcaps],ebp
+        mov     [hda_input_pin_caps],edi
+        cmp     r13,PCM_CAPTURE_MIC
+        sete    [hda_input_mic]
         mov     eax,1
         jmp     .out
 .next:
