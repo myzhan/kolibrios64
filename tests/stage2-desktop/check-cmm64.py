@@ -50,12 +50,22 @@ def check_translation(work):
     browser = ROOT/'user/webview'
     colors = translate((browser/'colors.cmm').read_text(), pointers=('_s',))
     (work/'colors-translated.h').write_text(colors)
+    special = translate((browser/'special.cmm').read_text(), addresses=('bufpos','buf_end'))
+    (work/'special-translated.h').write_text(special)
     probe = work/'probe.c'
     probe.write_text("""
 #include <assert.h>
 #include "css-background.c"
+typedef unsigned long qword;
+#include "special-translated.h"
 #define COLOR(s) wv_css_color((const Byte *)(s),sizeof(s)-1,0)
 int main(void) {
+    addr p = (addr)"hellip;ignored";
+    for (unsigned i=0; i<7; i++) assert(GetUnicodeSymbol(p,p+i)=='&');
+    assert(GetUnicodeSymbol(p,p+7)==((7UL<<32)|0x2026));
+    p = (addr)"#X2190;";
+    for (unsigned i=0; i<7; i++) assert(GetUnicodeSymbol(p,p+i)=='&');
+    assert(GetUnicodeSymbol(p,p+7)==((7UL<<32)|0x2190));
     assert(COLOR("DarkOrange")==0xff8c00);
     assert(COLOR("#aBc")==0xaabbcc);
     assert(COLOR("E0F0AA")==0xe0f0aa);

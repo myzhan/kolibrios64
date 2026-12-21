@@ -1168,6 +1168,17 @@ def check(assembler):
         def listing(html, mode='88'):
             raw = run(base,html,'',('', mode))
             return [(chr(c),x,y,ink,style) for x,c,y,ink,_,style,_,_ in iter_unpack('<HHIIIBBH',raw)]
+        from html.entities import html5
+        names = ('quot amp lt gt middot nbsp emsp copy laquo reg raquo lsaquo rsaquo '
+                 'hellip trade bdquo minus ndash mdash rsquo apos sect ensp emsp13 '
+                 'emsp14 numsp puncsp thinsp ldquo rdquo uarr darr rarr larr bull '
+                 'percnt times lowast').split()
+        encoded = ''.join('&'+name+';' for name in names)
+        expected = ''.join(html5[name+';'] for name in names)
+        assert ''.join(r[0] for r in listing(encoded)) == expected
+        for literal in ('&', '&copy', '&unknown;', '&#;', '&#x;', '&#xG;', '&#65536;', '&#x10000;'):
+            assert ''.join(r[0] for r in listing(literal)) == literal, literal
+        assert ''.join(r[0] for r in listing('&#X2190;&#8594;')) == '←→'
         def positioned(html, expected):
             actual=[r[:3] for r in listing(html)]
             assert actual==expected,(html,actual)
@@ -1554,7 +1565,7 @@ def check(assembler):
             assert (rows[0][1],rows[-3][1])==(start,second),(attrs,rows)
         rows = auto_cells('width=100','ABC DEF GHI')
         assert rows[-3][1]==76 and rows[-4][2]==19,rows
-        for first, width in (('ABC    DEF',56),('ABC<br>DEFG',32),('A&amp;BC',32),
+        for first, width in (('ABC    DEF',56),('ABC<br>DEFG',32),('A&amp;BC',32),('A&copy;&trade;B',32),
                              ('ABC<span hidden>invisible</span>D',32),('<img width=80>',80)):
             rows = auto_cells('', first)
             assert rows[-3][1]==width,(first,rows)
@@ -2009,6 +2020,8 @@ def check(assembler):
         assert css('span{color:navy}/*'+'x'*33000+'*/span{color:red}') == '0 ff0000 000000 0'
         assert css('span{color:navy}'+' '*33000+'span{color:red}') == '0 000080 000000 0'
         print('PASS WebView embedded CSS, selector matching, specificity, inline styles and limits')
+        form = '<form action="/query"><input name=q value="&copy;&rarr;&hellip;"></form>'
+        assert run(base,form).splitlines()[0].endswith(('/query?q='+quote_plus('©→…')).encode())
         fields = ('<input name=q value="中文 &amp; text+"><input disabled name=skip value=x>'
                   '<input type=checkbox name=flag checked><input type=checkbox name=off>'
                   '<input type=radio name=r value=A><input type=radio name=r value=B checked>'

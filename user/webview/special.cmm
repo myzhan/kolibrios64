@@ -1,0 +1,66 @@
+// WebView engine/special.h, adapted to return one Unicode scalar per
+// record. Keep the original named entries in source order. K64 can
+// display Unicode directly instead of inserting "(c)", "->", etc.
+static const char entity_names[] =
+    "quot;amp;lt;gt;middot;nbsp;emsp;copy;"
+    "laquo;reg;raquo;lsaquo;rsaquo;hellip;trade;bdquo;"
+    "minus;ndash;mdash;rsquo;apos;sect;ensp;emsp13;"
+    "emsp14;numsp;puncsp;thinsp;ldquo;rdquo;uarr;darr;"
+    "rarr;larr;bull;percnt;times;lowast;"
+    ;
+static const dword entity_values[] = {
+    0x22, 0x26, 0x3c, 0x3e, 0xb7, 0xa0, 0x2003, 0xa9,
+    0xab, 0xae, 0xbb, 0x2039, 0x203a, 0x2026, 0x2122, 0x201e,
+    0x2212, 0x2013, 0x2014, 0x2019, 0x27, 0xa7, 0x2002, 0x2004,
+    0x2005, 0x2007, 0x2008, 0x2009, 0x201c, 0x201d, 0x2191, 0x2193,
+    0x2192, 0x2190, 0x2022, 0x25, 0xd7, 0x2217,
+};
+
+// Input starts after '&'. Return consumed bytes in the upper half and
+// the BMP value in the lower half. Failure consumes no additional bytes.
+qword GetUnicodeSymbol(dword bufpos, buf_end)
+{
+    dword i, j, p, c, code, base, first;
+    IF (bufpos >= buf_end) RETURN '&';
+    IF (DSBYTE[bufpos] == '#') {
+        i = 1;
+        base = 10;
+        IF (bufpos+i >= buf_end) RETURN '&';
+        IF (DSBYTE[bufpos+i]=='x') || (DSBYTE[bufpos+i]=='X') {
+            i++;
+            base = 16;
+        }
+        first = i;
+        code = 0;
+        WHILE (bufpos+i < buf_end) {
+            c = DSBYTE[bufpos+i];
+            IF (c == ';') {
+                IF (i==first) RETURN '&';
+                RETURN ((qword)(i+1)<<32) | code;
+            }
+            IF (c>='0') && (c<='9') c -= '0';
+            ELSE IF (base==16) && (c>='a') && (c<='f') c -= 'a'-10;
+            ELSE IF (base==16) && (c>='A') && (c<='F') c -= 'A'-10;
+            ELSE RETURN '&';
+            code = code*base+c;
+            IF (code>65535) RETURN '&';
+            i++;
+        }
+        RETURN '&';
+    }
+    p = 0;
+    j = 0;
+    WHILE (entity_names[p]) {
+        i = 0;
+        WHILE (bufpos+i < buf_end) {
+            c = DSBYTE[bufpos+i];
+            IF (c != entity_names[p+i]) BREAK;
+            i++;
+            IF (c == ';') RETURN ((qword)i<<32) | entity_values[j];
+        }
+        WHILE (entity_names[p]!=';') p++;
+        p++;
+        j++;
+    }
+    RETURN '&';
+}

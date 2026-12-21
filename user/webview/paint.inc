@@ -546,6 +546,14 @@ source_title db 'Page source',0
 webview_extra_glyph:
         cmp     eax,0xffff
         ja      .unknown
+        ; The fixed-width page font uses a blank cell for Unicode spaces.
+        lea     edx,[rax-0x2000]
+        cmp     edx,10
+        ja      .symbol
+        lea     rsi,[text_unicode_font+32*16]
+        clc
+        ret
+.symbol:
         lea     rsi,[extra_page_glyphs]
         lea     rdx,[extra_page_glyphs.end]
 .next:
@@ -581,8 +589,14 @@ macro page_glyph scalar, rows&
         db rows
 end macro
 
-; Supplement Latin punctuation missing from the distribution font.
+; Supplement punctuation and mathematical symbols missing from the distribution font.
 extra_page_glyphs:
+        page_glyph 0x2190, 0,0,0,0,8,4,2,0x7f,2,4,8,0,0,0,0,0
+        page_glyph 0x2191, 0,0,0,8,0x1c,0x2a,0x49,8,8,8,8,8,8,0,0,0
+        page_glyph 0x2192, 0,0,0,0,8,16,32,0x7f,32,16,8,0,0,0,0,0
+        page_glyph 0x2193, 0,0,0,8,8,8,8,8,8,0x49,0x2a,0x1c,8,0,0,0
+        page_glyph 0x2212, 0,0,0,0,0,0,0,0x3e,0,0,0,0,0,0,0,0
+        page_glyph 0x2217, 0,0,0,0,0,8,0x2a,0x1c,0x2a,8,0,0,0,0,0,0
         page_glyph 0x2013, 0,0,0,0,0,0,0,0x3e,0,0,0,0,0,0,0,0
         page_glyph 0x2014, 0,0,0,0,0,0,0,0x7f,0,0,0,0,0,0,0,0
         page_glyph 0x2018, 0,0,0x10,8,8,0x18,0x18,0,0,0,0,0,0,0,0,0

@@ -1,4 +1,4 @@
-"""Regenerate WebView CSS expression code."""
+"""Regenerate WebView CSS and HTML entity code."""
 import os
 from pathlib import Path
 import shutil
@@ -24,3 +24,11 @@ for name,prefix in [('css-values','wvc'), ('css-selectors','wvs'), ('css-backgro
             shutil.copy(here / "css-position.h", tmp)
         assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
         (here / (name+'.inc')).write_text(fasm_source(assembly,prefix,'0'))
+
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(tmp) / 'special.c'
+    body = translate((here / 'special.cmm').read_text(), addresses=('bufpos','buf_end'))
+    source.write_text('typedef unsigned char byte; typedef unsigned dword; '
+                      'typedef unsigned long addr, qword;\n'+body)
+    assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
+    (here / 'special.inc').write_text(fasm_source(assembly,'wve','0'))

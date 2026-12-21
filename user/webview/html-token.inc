@@ -534,69 +534,21 @@ style_word_equals:
 
 ; RSI is the first character following '&'. Only consume a valid entity.
 read_entity:
-        mov     r8, rsi
-        cmp     byte [rsi], '#'
-        jne     .named
-        inc     rsi
-        mov     edi, 10
-        mov     al, [rsi]
-        or      al, 32
-        cmp     al, 'x'
-        jne     .digits
-        inc     rsi
-        mov     edi, 16
-.digits:
-        mov     r9, rsi
-        xor     edx, edx
-.number:
-        movzx   eax, byte [rsi]
-        cmp     al, ';'
-        je      .number_end
-        call    hex_digit
-        jc      .unknown
-        cmp     eax, edi
-        jae     .unknown
-        imul    edx, edi
-        add     edx, eax
-        cmp     edx, 0xffff
-        ja      .unknown
-        inc     rsi
-        jmp     .number
-.number_end:
-        cmp     rsi, r9
-        je      .unknown
-        mov     eax, edx
-        jmp     .found
-.named:
-        lea     r9, [entities]
-.next:
-        mov     edx, [r9]
-        test    edx, edx
-        jz      .unknown
-        lea     rdi, [r9+4]
-        mov     rsi, r8
-.compare:
-        lodsb
-        cmp     al, [rdi]
-        jne     .skip
-        inc     rdi
-        cmp     al, ';'
-        jne     .compare
-        dec     rsi
-        mov     eax, edx
-.found:
-        inc     rsi
-        mov     [html_cursor], rsi
+        push    rcx
+        push    r10
+        push    r11
+        mov     rdi,rsi
+        mov     rsi,[html_end]
+        call    GetUnicodeSymbol
+        pop     r11
+        pop     r10
+        pop     rcx
+        mov     rdx,rax
+        shr     rdx,32
+        add     [html_cursor],rdx
+        mov     eax,eax
         ret
-.skip:
-        cmp     byte [rdi], ';'
-        lea     rdi, [rdi+1]
-        jne     .skip
-        mov     r9, rdi
-        jmp     .next
-.unknown:
-        mov     eax, '&'
-        ret
+include 'special.inc'
 hex_digit:
         sub     eax, '0'
         cmp     eax, 9
@@ -613,27 +565,6 @@ hex_digit:
 .bad:
         stc
         ret
-entities:
-        dd 160
-        db 'nbsp;'
-        dd '<'
-        db 'lt;'
-        dd '>'
-        db 'gt;'
-        dd '"'
-        db 'quot;'
-        dd '&'
-        db 'amp;'
-        dd 39
-        db 'apos;'
-        dd 0x2022
-        db 'bull;'
-        dd 0x2014
-        db 'mdash;'
-        dd 0x2013
-        db 'ndash;'
-        dd 0
-
 ; RSI/ECX are a bounded HTML attribute. Write up to EAX bytes to RDI.
 ; Return the UTF-8 length or -1 when the entire value cannot be decoded.
 decode_attribute_text:
