@@ -1,0 +1,74 @@
+#define FORM_FIELDS 32
+#define FORM_VAL    256
+#define FORM_POST_MAX 1024   // body of a POST form
+
+dword fv_node[32];        // FORM_FIELDS
+char  fv_text[8192];      // FORM_FIELDS * FORM_VAL, cp866 like the page text
+int   fv_count;
+dword form_focus;     // text field with the caret, 0 = none
+char  form_show[264];     // FORM_VAL + 8: what paint draws for a changed field
+
+void form_reset()
+{
+	fv_count = 0;
+	form_focus = 0;
+}
+
+dword fv_slot(int _i)
+{
+	dword p;
+	p = _i * FORM_VAL;
+	p += #fv_text;
+	RETURN p;
+}
+
+// changed value of a control, or 0 when the user has not touched it
+dword fv_find(dword _idx)
+{
+	int i;
+	FOR (i = 0; i < fv_count; i++) {
+		IF (fv_node[i] == _idx) RETURN fv_slot(i);
+	}
+	RETURN 0;
+}
+
+void form_insert(dword _text)
+{
+	dword s, p;
+	int n;
+	s = fv_find(form_focus);
+	IF (!s) RETURN;
+	n = strlen(s);
+	p = _text;
+	WHILE (DSBYTE[p]) && (n < FORM_VAL - 1) {
+		IF (DSBYTE[p] == 13) { p++; CONTINUE; }
+		IF (DSBYTE[p] == 10) || (DSBYTE[p] == 9) DSBYTE[s + n] = ' '; ELSE DSBYTE[s + n] = DSBYTE[p];
+		n++;
+		p++;
+	}
+	DSBYTE[s + n] = 0;
+}
+
+void EventFormPaste()
+{
+	dword cnt, data, size, enc;
+	char buf[256];
+	cnt = Clipboard__GetSlotCount();
+	IF (!cnt) || (cnt == -1) return;
+	cnt--;
+	// the kernel copies the slot into our heap: it is ours to free
+	data = Clipboard__GetSlotData(cnt);
+	IF (!data) || (data == 1) || (data == -1) return;
+	IF (DSDWORD[data + 4] != SLOT_DATA_TYPE_TEXT) && (DSDWORD[data + 4] != SLOT_DATA_TYPE_TEXT_BLOCK) { free(data); RETURN; }
+	size = DSDWORD[data];
+	IF (size <= 12) { free(data); RETURN; }
+	size -= 12;
+	IF (size > 255) size = 255;
+	memmov(#buf, data + 12, size);
+	buf[size] = 0;
+	enc = DSDWORD[data + 8];   // 0 = UTF-8, 1 = cp866
+	free(data);
+	IF (!enc) utf8rutodos(#buf);
+	form_insert(#buf);
+	WB1.DrawPage();
+}

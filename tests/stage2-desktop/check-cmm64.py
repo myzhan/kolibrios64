@@ -140,6 +140,11 @@ void main() {
     box = work/'box.c'
     box.write_bytes((HERE/'cmm/box.c').read_bytes().replace(
         b'// DL_CONTROLS',(ROOT/'user/dl/controls.cmm').read_bytes()))
+    paste = work/'paste.c'
+    paste.write_bytes((HERE/'cmm/paste.c').read_bytes().replace(
+        b'// FORM_PASTE',(ROOT/'user/webview/form-paste.cmm').read_bytes()))
+    paste_flags=('--address','fv_slot','--address','fv_find','--address','p','--address','s',
+                 '--address','_text','--address','data','--address','slot')
     http = work/'http.c'
     http.write_bytes((HERE/'cmm/http.c').read_bytes().replace(b':PORT/',b':'+str(server.server_address[1]).encode()+b'/'))
     cache = work/'cache.c'
@@ -161,6 +166,7 @@ void main() {
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
                              ('box',box,()),
+                             ('paste',paste,paste_flags),
                              ('http',http,()),
                              ('cache',cache,cache_flags),
                              ('webcfg',work/'web.c',()),
@@ -211,17 +217,34 @@ void main() {
         ui.drag((173,152),(117,152))
         ui.move(660,300)
         ui.wait('DL mouse selection',text(117,146,'http://','000000','94aece'))
-        for key in ('z','home','right','insert','b','ret'):
+        for key in ('z','home','right','insert','b','ctrl-a','ctrl-c','end','ctrl-v','home'):
+            ui.key(key)
+        ui.wait('DL clipboard append',text(117,146,'zbxzbx','000000',white))
+        for key in ('shift-right','shift-right','shift-right','ctrl-x','ctrl-a','ctrl-v','ret'):
             ui.key(key)
         ui.wait('DL Enter completes progress',lambda f:bar(f,609)==bytes.fromhex('74da00'))
         ui.key('q')
         ui.key('esc')
-        def edited(_):
+        def edited(_,expected=b'zbx'):
             try:
-                return fat['Fat32'](disk.read_bytes()).read('/EDIT.TXT')==b'zbx'
+                return fat['Fat32'](disk.read_bytes()).read('/EDIT.TXT')==expected
             except fat['Fat32Error']:
                 return False
         ui.wait('DL disabled input and Esc',edited)
+        launch('paste')
+        def pasted(_):
+            try:
+                return fat['Fat32'](disk.read_bytes()).read('/PASTE.TXT')=='zbxzbxa b cя'.encode('cp866')
+            except fat['Fat32Error']:
+                return False
+        ui.wait('WebView form paste across processes',pasted)
+        # The last slot now holds a UTF-8 я. Paste it and type the same
+        # character with the Russian keyboard layout in a fresh process.
+        launch('box')
+        ui.wait('DL clipboard destination',lambda f:bar(f,362)==bytes.fromhex('297ffd'))
+        for key in ('ctrl-a','ctrl-v','alt-2','z','alt-1','esc'):
+            ui.key(key)
+        ui.wait('DL clipboard and keyboard CP866',lambda f:edited(f,'яя'.encode('cp866')))
         launch('http')
         def downloaded(_):
             try:
@@ -355,7 +378,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':

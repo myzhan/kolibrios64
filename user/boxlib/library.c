@@ -77,6 +77,32 @@ void edit_box_mouse(edit_box *e,const BoxCanvas *c,int x,int y,unsigned buttons)
     if (!(buttons&1)) e->flags&=~ed_mouse_on;
     edit_box_draw(e,c);
 }
+// Replace a selection atomically. src is a separate CP866 byte span.
+// Empty replacement is used for cut after the clipboard accepted the text.
+int edit_box_replace(edit_box *e,const BoxCanvas *c,const char *src,unsigned length) {
+    if (!e->text || !(e->flags&ed_focus) || (e->flags&ed_disabled)) return 0;
+    geometry(e);
+    unsigned a=low(e->shift,e->pos),b=high(e->shift,e->pos);
+    unsigned remaining=e->size-(b-a);
+    if (length>limit(e)-remaining || (length && !src)) return 0;
+    for (unsigned i=0;i<length;i++) {
+        unsigned char ch=src[i];
+        if (ch<32 || ch==127) return 0;
+        if ((e->flags&ed_figure_only) && (ch<'0' || ch>'9')) return 0;
+    }
+    char *s=(char *)e->text;
+    if (a+length>b) {
+        for (unsigned i=e->size;i>b;--i) s[a+length+(i-1-b)]=s[i-1];
+    } else if (a+length<b) {
+        for (unsigned i=b;i<e->size;i++) s[a+length+i-b]=s[i];
+    }
+    for (unsigned i=0;i<length;i++) s[a+i]=src[i];
+    e->size=remaining+length;
+    e->pos=a+length;
+    e->flags&=~ed_select;
+    edit_box_draw(e,c);
+    return 1;
+}
 void edit_box_key(edit_box *e,const BoxCanvas *c,unsigned key,unsigned scan,unsigned mods) {
     if (!e->text || !(e->flags&ed_focus) || (e->flags&ed_disabled) || (scan&128)) return;
     geometry(e);

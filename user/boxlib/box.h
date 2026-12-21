@@ -20,6 +20,7 @@ typedef struct {
 } progress_bar;
 void edit_box_draw(edit_box *,const BoxCanvas *);
 void edit_box_set_text(edit_box *,const BoxCanvas *,const char *);
+int edit_box_replace(edit_box *,const BoxCanvas *,const char *,unsigned);
 void edit_box_key(edit_box *,const BoxCanvas *,unsigned,unsigned,unsigned);
 void edit_box_mouse(edit_box *,const BoxCanvas *,int,int,unsigned);
 void progressbar_draw(progress_bar *,const BoxCanvas *);

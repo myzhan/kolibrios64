@@ -48,9 +48,6 @@ template<class P> static void cmm_read_file(P path,addr &out,dword &size) {
     out=(addr)p;
     size=(dword)info.size;
 }
-static addr cmm_free(addr p) { cmm_release((void *)p); return 0; }
-#define free(p) cmm_free((addr)(p))
-#define streq(a,b) cmm_equal((const char *)(a),(const char *)(b))
 
 // Original search order, followed by K64's native SETTINGS mount. Preserve
 // the actual array extent instead of trusting a cast of #settings_file.

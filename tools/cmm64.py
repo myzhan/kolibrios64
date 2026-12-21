@@ -69,7 +69,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
-                          '../lib/obj/http.h','../lib/obj/box_lib.h'):
+                          '../lib/obj/http.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -150,7 +150,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     src = re.sub(r'\b(\w+)\s+stdcall\s*\(', r'\1(', src)
     def access(m):
         return '(*('+m[1].lower()+' *)(addr)('+m[2]+'))'
-    src = re.sub(r'\bDS(BYTE|WORD|DWORD|QWORD)\[([^\[\]]+)\]', access, src)
+    src = re.sub(r'\b(?:DS|ES)(BYTE|WORD|DWORD|QWORD)\[([^\[\]]+)\]', access, src)
     body = re.sub(r'__CMM_LITERAL_(\d+)__', lambda m: literals[int(m[1])], src)
     return '\n'.join([*(pattern_source(Path(h).name) for h in patterns), body])
 
@@ -183,10 +183,11 @@ def translation_unit(source, addresses, pointers):
     runtime = RUNTIME.read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
     uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|cmm_load_box)\b', masked)
+    uses_clip = uses_box or '../lib/clipboard.h' in bindings or re.search(r'\bClipboard__\w+\s*\(', masked)
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
-    if not uses_box and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    if not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -214,6 +215,8 @@ def translation_unit(source, addresses, pointers):
     if uses_http:
         abi = (ROOT/'user/libhttp/http.h').read_text()
         objects += '\nnamespace NativeHttp {\n'+abi+'\n}\n'+RUNTIME.with_name('http.hpp').read_text()
+    if uses_clip:
+        objects += '\n'+RUNTIME.with_name('clipboard.hpp').read_text()
     if uses_box:
         abi = (ROOT/'user/boxlib/box.h').read_text()
         objects += '\nnamespace NativeBox {\n'+abi+'\n}\n'+RUNTIME.with_name('box.hpp').read_text()

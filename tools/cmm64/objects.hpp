@@ -309,3 +309,19 @@ template<class F> static bool cmm_import(long h,const char *name,F &target) {
     target=(F)value;
     return true;
 }
+
+static addr cmm_free(addr p) { cmm_release((void *)p); return 0; }
+#define free(p) cmm_free((addr)(p))
+#define streq(a,b) cmm_equal((const char *)(a),(const char *)(b))
+static addr memmov(addr dst,addr src,dword n) {
+    byte *out=(byte *)dst;
+    const byte *in=(const byte *)src;
+    if (dst>src) {
+        while (n) { --n; out[n]=in[n]; }
+    } else {
+        for (dword i=0;i<n;i++) out[i]=in[i];
+    }
+    return dst;
+}
+static dword strlen(addr p) { return cmm_length((const char *)p); }
+static dword strlen(const char *p) { return cmm_length(p); }

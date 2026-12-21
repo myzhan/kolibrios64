@@ -88,6 +88,22 @@ cmm_box_event:
         mov     eax,SYS_SYSTEM
         mov     edi,204                 ; SYSTEM_READ_KEY_EVENT
         syscall
+        ; BoxLib fields store CP866. Translate the scalar captured with
+        ; this event, even if a layout switch has already followed it.
+        cmp     eax,128
+        jb      .ready
+        cmp     eax,0xffff
+        ja      .unmapped
+        lea     rdi,[clip_cp866_map]
+        mov     ecx,128
+        repne scasw
+        jne     .unmapped
+        mov     eax,255
+        sub     eax,ecx
+        jmp     .ready
+.unmapped:
+        xor     eax,eax
+.ready:
         mov     eax,eax
         movzx   edx,dl
         shl     rdx,32
@@ -95,4 +111,44 @@ cmm_box_event:
         or      rax,rdx
         or      rax,r9
         ret
+end if
+
+if used cmm_clip_count | used cmm_clip_read | used cmm_clip_convert | used cmm_box_event
+include 'clipboard.inc'
+cmm_clip_count:
+        push    rdi
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_CLIP_COUNT
+        syscall
+        pop     rdi
+        mov     [rdi],rdx
+        ret
+
+; (index, destination, capacity, revision, metadata) -> count or -errno.
+cmm_clip_read:
+        push    r8
+        mov     r8,rcx
+        mov     r10,rdx
+        mov     rdx,rsi
+        mov     rsi,rdi
+        call    clipboard_read_snapshot
+        pop     rdi
+        mov     [rdi],edx
+        mov     [rdi+4],r9d
+        ret
+include 'clipboard-snapshot.inc'
+
+; Convert a legacy clipboard payload in place using a separate scratch area.
+cmm_clip_convert:
+        mov     r9d,ecx
+        mov     r10d,edx
+        mov     eax,edx
+        xchg    rdi,rsi
+        mov     r8d,CLIP_CP866
+        call    clipboard_convert
+        jnc     .done
+        mov     rax,-1
+.done:
+        ret
+include 'clipboard-text.inc'
 end if

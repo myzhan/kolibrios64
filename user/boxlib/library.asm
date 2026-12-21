@@ -4,13 +4,15 @@ include '../common/library.inc'
 base = 0x100400000
 org base
         dq LIBRARY_V2_MAGIC
-        dd image_end-base,6,image_end-base,image_end-base,0,code_start-base
+        dd image_end-base,7,image_end-base,image_end-base,0,code_start-base
         dd edit_box_draw-base,draw_name-base
         dd edit_box_set_text-base,set_name-base
         dd edit_box_key-base,key_name-base
         dd edit_box_mouse-base,mouse_name-base
         dd progressbar_draw-base,progress_name-base
         dd progressbar_progress-base,advance_name-base
+        dd edit_box_replace-base,replace_name-base
+replace_name db 'edit_box_replace',0
 draw_name db 'edit_box',0
 set_name db 'edit_box_set_text',0
 key_name db 'edit_box_key',0

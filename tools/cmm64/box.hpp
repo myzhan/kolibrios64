@@ -7,6 +7,7 @@ static struct {
     long handle;
     decltype(&NativeBox::edit_box_draw) draw;
     decltype(&NativeBox::edit_box_set_text) set;
+    decltype(&NativeBox::edit_box_replace) replace;
     decltype(&NativeBox::edit_box_key) key;
     decltype(&NativeBox::edit_box_mouse) mouse;
     decltype(&NativeBox::progressbar_draw) progress;
@@ -18,6 +19,7 @@ static void cmm_load_box(int) {
     if (h<0) ExitProcess();
     if (!cmm_import(h,"edit_box",cmm_box.draw) ||
         !cmm_import(h,"edit_box_set_text",cmm_box.set) ||
+        !cmm_import(h,"edit_box_replace",cmm_box.replace) ||
         !cmm_import(h,"edit_box_key",cmm_box.key) ||
         !cmm_import(h,"edit_box_mouse",cmm_box.mouse) ||
         !cmm_import(h,"progressbar_draw",cmm_box.progress) ||
@@ -61,7 +63,32 @@ static dword GetKey() {
 }
 static void edit_box_key(addr p) {
     const BoxCanvas *c=cmm_canvas();
-    cmm_box.key((edit_box *)p,c,(dword)cmm_key,key_scancode,(byte)(cmm_key>>40));
+    edit_box *e=(edit_box *)p;
+    byte mods=(byte)(cmm_key>>40);
+    if ((mods&12)==4 && e->text && (e->flags&ed_focus) && !(e->flags&ed_disabled)) {
+        if (key_scancode==0x2e || key_scancode==0x2d) { // Ctrl+C / Ctrl+X
+            if (!(e->flags&ed_select) || e->pos==e->shift || e->size>e->max ||
+                e->pos>e->size || e->shift>e->size) return;
+            dword a=e->pos,b=e->shift;
+            if (a>b) { a=e->shift; b=e->pos; }
+            if (!cmm_call(13,131,e->text+a,b-a,1) && key_scancode==0x2d)
+                cmm_box.replace(e,c,nullptr,0);
+            return;
+        }
+        if (key_scancode==0x2f) { // Ctrl+V
+            addr slot=cmm_clip_slot(0,true);
+            if (!slot) return;
+            dword *header=(dword *)slot;
+            char *s=(char *)(slot+12);
+            dword n=header[0]-12;
+            if (n && !s[n-1]) --n;
+            long count=cmm_to_oem(s,n,header[2]);
+            if (count>0) cmm_box.replace(e,c,s,(dword)count);
+            cmm_release(header);
+            return;
+        }
+    }
+    cmm_box.key(e,c,(dword)cmm_key,key_scancode,mods);
 }
 static void progressbar_draw(addr p) {
     const BoxCanvas *c=cmm_canvas();
