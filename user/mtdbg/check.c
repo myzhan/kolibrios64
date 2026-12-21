@@ -9,6 +9,8 @@
 static int (*parse)(const char *,const Symbol *,Word *);
 int evaluate(const char *s,const Symbol *table,Word *value) { return parse(s,table,value); }
 static Byte heap[LIMIT*2];
+static HistoryEntry blocks[2][HISTORY_PER_PAGE];
+static int allocated;
 unsigned pixels[W*H];
 void draw_text(int x,int y,unsigned ink,const char *s) {
     (void)ink;
@@ -19,6 +21,10 @@ unsigned key_event(void) { return 0x100; }
 long native_call(long n,long a,long b,long c,long d) {
     (void)b; (void)c; (void)d;
     if (n==13 && a==57) return (long)heap;
+    if (n==10 && a==48) {
+        assert(b==4096);
+        return allocated<2 ? (long)blocks[allocated++] : -1;
+    }
     if (n==15) return 1;
     return -1;
 }
@@ -103,5 +109,21 @@ int main(int argc,char **argv) {
     key(0x4800); assert(equal(input,"? 1"));
     key(0x4b00); key('2'); assert(equal(input,"? 21"));
     key(0xe00); assert(equal(input,"? 1"));
+    key(0x5000); assert(!len);
+    for (unsigned i=1;i<2*HISTORY_PER_PAGE;i++) {
+        len=caret=snprintf(input,sizeof input,"? %x",i);
+        key(0x1c00);
+    }
+    assert(allocated==2);
+    HistoryEntry *end=latest;
+    key('?'); key(' '); key('f'); key(0x1c00);
+    assert(latest==end); // failed allocation preserves the old chain
+    key('a'); key('b'); key(0x4b00);
+    key(0x5000); assert(equal(input,"ab") && caret==1);
+    for (unsigned i=0;i<2*HISTORY_PER_PAGE+1;i++) key(0x4800);
+    assert(browsing==blocks[0] && equal(input,"? 1"));
+    for (unsigned i=0;i<2*HISTORY_PER_PAGE;i++) key(0x5000);
+    assert(!browsing && equal(input,"ab") && caret==1);
+    key('x'); assert(equal(input,"axb"));
     return 0;
 }

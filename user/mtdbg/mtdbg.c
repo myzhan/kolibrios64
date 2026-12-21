@@ -14,7 +14,7 @@ extern unsigned pixels[] __attribute__((visibility("hidden")));
 #define IMAGE_ROWS 12
 #endif
 enum { W=768,H=464,BG=0x1d272f,LINE=0x00b9a0,INK=0xffffff,
-       VALUE=0xec9300,NAME=0x22b14c, COLS=92, HISTORY=16,
+       VALUE=0xec9300,NAME=0x22b14c, COLS=92,
 #ifdef KOLDBG
        LOG=320, // Retain a full 256-entry breakpoint listing plus context.
 #else
@@ -28,9 +28,9 @@ typedef struct {
 } Task;
 _Static_assert(sizeof(Task)==48 && sizeof(Word)==8, "K64 process layout");
 static Symbol symbols[SYMBOLS+1];
-static char map[131073],path[4096],input[COLS+1],history[HISTORY][COLS+1];
+static char map[131073],path[4096],input[COLS+1];
 static char messages[LOG][COLS+1],line[COLS+1];
-static int len,caret,hist,back,logged,pos,code;
+static int len,caret,logged,pos,code;
 static Word base,size,entry,offset,following,previous[64];
 static int pages;
 static Byte *image,*scratch;
@@ -306,24 +306,64 @@ static void render(void) {
     present(W,H);
 }
 #endif
+// Port of cmd_hist.inc / cmdhist.inc. Private 4 KiB blocks keep links
+// stable as the list grows and are released with the debugger process.
+typedef struct HistoryEntry {
+    struct HistoryEntry *older,*newer;
+    char text[COLS+1];
+} HistoryEntry;
+enum { HISTORY_PER_PAGE=4096/sizeof(HistoryEntry) };
+static HistoryEntry *history_page,*latest,*browsing;
+static unsigned history_used;
+static char draft[COLS+1];
+static int draft_caret;
+
+static void remember_command(void) {
+    if (!history_page || history_used==HISTORY_PER_PAGE) {
+        long address=native_call(10,48,4096,0,0); // PROCESS_BLOCK_ALLOC
+        if (address<=0) { log_line("Cannot extend command history."); return; }
+        history_page=(HistoryEntry *)address;
+        history_used=0;
+    }
+    HistoryEntry *item=&history_page[history_used++];
+    item->older=latest;
+    item->newer=0;
+    if (latest) latest->newer=item;
+    copy(item->text,input,COLS);
+    latest=item;
+}
+
+static void recall_command(int older) {
+    if (!browsing) {
+        if (!older || !latest) return;
+        copy(draft,input,COLS);
+        draft_caret=caret;
+        browsing=latest;
+    } else if (older) {
+        if (!browsing->older) return;
+        browsing=browsing->older;
+    } else browsing=browsing->newer;
+    copy(input,browsing ? browsing->text : draft,COLS);
+    for (len=0;input[len];++len) {}
+    caret=browsing ? len : draft_caret;
+}
+
 static int key(unsigned event) {
     int sc=(event>>8)&255, ch=event&255;
     if (sc&128) return 0;
     if (sc==1) {
-        if (!len) return 1;
-        input[len=caret=back=0]=0;
+        if (!len && !browsing) return 1;
+        browsing=0;
+        input[len=caret=0]=0;
     } else if (sc==0x1c) {
         if (!len) return 0;
-        copy(history[hist++%HISTORY],input,COLS);
+        browsing=0;
+        remember_command();
         begin("> "); append(input); log_line(line);
         if (command(input)) return 1;
-        input[len=caret=back=0]=0;
+        input[len=caret=0]=0;
     } else if (sc==0x48 || sc==0x50) {
-        if (sc==0x48 && back<HISTORY && back<hist) back++;
-        if (sc==0x50 && back) back--;
-        copy(input,back ? history[(hist-back)%HISTORY] : "",COLS);
-        for (len=0;input[len];++len) {}
-        caret=len;
+        recall_command(sc==0x48);
     } else if (sc==0x51 && following<size) {
         if (pages==64) {
             for (int i=1;i<64;i++) previous[i-1]=previous[i];

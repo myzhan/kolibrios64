@@ -101,6 +101,13 @@ def check(work, bin_dir):
         ui.wait('test program syntax', lambda f: log(f, 'Usage: doload'))
         command('h nope')
         ui.wait('reject unknown help topic', lambda f: log(f, 'Unknown command. Type help.'))
+        # Keep a partially edited command and its caret while looking back.
+        for k in ('h','spc','b','left','up'):
+            ui.key(k)
+        ui.wait('recall prior help', lambda f: matches(f, 80, 520, 'h nope', WHITE, BACK))
+        for k in ('down','right','p','ret'):
+            ui.key(k)
+        ui.wait('restore command draft', lambda f: log(f, 'Usage: bp <expression>'))
         check_memory(ui, command)
         command('? myentry')
         ui.wait('automatic symbol file', lambda f: log(f, '= 0000000100400018h'))

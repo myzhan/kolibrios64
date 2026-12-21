@@ -556,8 +556,8 @@ void koldbg_main(const char *name) {
             unsigned scan=(input_event>>8)&255;
             if (log_key(scan)) { dirty=1; continue; }
             if (!(scan&128)) scrollback=0;
-            if (scan==0x1c && !len && hist) {
-                copy(input,history[(hist-1)%HISTORY],COLS);
+            if (scan==0x1c && !len && latest) {
+                copy(input,latest->text,COLS);
                 while (input[len]) ++len;
                 caret=len;
             }
