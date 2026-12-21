@@ -26,6 +26,16 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 - `io.dir.load(0, DIR_ONLYREAL)` 读取程序所在目录，跳过 `.` 和 `..`。用 `io.dir.count` 取条目数，`io.dir.position(i)` 返回指向 CP866 文件名的指针。再次成功加载或调用 `io.dir.drop()` 后，旧指针失效。
 - `win.onbutton` 接收按钮编号。见 `tests/stage2-desktop/cmm/controls.c`，通过 `checkbox.draw` 注册方框和文字区域，在回调中调用 `checkbox.click` 判断并切换状态。没有 CHECKBOX 共享图像时，沿用原版绿色填充。
 
+### BoxLib 编辑框和进度条
+
+包含 `../lib/obj/box_lib.h` 后，原版 `load_dll(boxlib, #box_lib_init, 0)` 装载 `/LIB/BOXLIB.K64`。控件保存自己的编辑位置和选区，绘图通过应用提供的回调进入窗口画布。修改库的 C 源码后运行 `python3 -B user/boxlib/generate.py` 更新 fasm2 使用的 `library.inc`。
+
+- 编辑框的 `text` 和 `mouse_variable` 是 64 位地址。为 `text` 至少预留 `max+1` 字节。调用 `edit_box_set_text stdcall (#ed, "http://")` 设置初始内容。直接修改缓冲区后用 `EditBox_UpdateText` 重新计算长度。
+- 收到 `evKey` 时先调用 `@GetKey()`，再调用 `edit_box_key stdcall (#ed)`。启用 `EVM_MOUSE` 后把 `evMouse` 交给 `edit_box_mouse stdcall (#ed)`。支持 Shift 选区、Ctrl+A、鼠标拖选、插入和覆盖、数字限制、密码遮罩及禁用状态。当前按单字节编辑，尚未接入剪贴板或 UTF-8 多字节编辑。
+- `progressbar_draw stdcall (#pb)` 按当前值绘制。`progressbar_progress stdcall (#pb)` 加一后重绘。值超出范围时截到边界，范围为空时只画背景和边框。
+
+`user/dl/controls.cmm` 保留原版 DL 的控件声明、常量和 `ProcessKeyPress`。测试入口 `tests/stage2-desktop/cmm/box.c` 将回车和 Esc 分别接到完成进度条和保存编辑结果。桌面 DL 仍使用已有汇编主程序。
+
 ## 文件操作
 
 `../lib/fs.h` 可调用 `CreateDir`、`ReadDir`、`GetFileInfo`、`file_exists`、`get_file_size`、`CreateFile`、`WriteFile`、`ReadFile`、`DeleteFile` 和 `RunProgram`。这些接口使用内核路径解析。创建文件会截断旧内容，偏移写入要求文件已存在。完整读写返回 0，短读返回 1，错误沿用内核负值。
@@ -113,4 +123,4 @@ WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。�
 - 前端处理部分大写控制语句、连写条件、`loop()`、省略重复参数类型、`#变量`、`@函数`、`DSBYTE` 等访问，以及部分方法调用。字符串和注释与代码分开处理。
 - `tools/cmm64/runtime.h` 提供窗口创建、基本绘图、事件、按键、鼠标、主题色和定时器。按已实现的函数绑定少量原版头文件。未知头文件和内联汇编会报错。
 - 当前运行库仅支持一个窗口，画布上限 480,000 像素，文本支持 6×9 和 8×16 字形。原版 MEMSIZE、窗口样式和字体参数未全部复现。进程信息只提供自身的部分字段。
-- 尚缺复杂结构体声明、通用寄存器表达式、LibINI 和 HTTP 以外的动态库绑定与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。
+- 尚缺复杂结构体声明、通用寄存器表达式、LibINI、HTTP 和 BoxLib 以外的动态库绑定与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。

@@ -1,0 +1,40 @@
+#define WIN_W 526
+#define WIN_H 195
+
+#define GAPX 15
+#define BUT_W 148
+
+#define DEFAULT_SAVE_DIR "/tmp0/1/Downloads"
+
+char dl_shared[] = "DL";
+
+#define URL_SPEED_TEST "http://kolibrios.org/speedtest/100MB.zip"
+
+enum {
+	BTN_EXIT=1,
+	BTN_START,
+	BTN_STOP,
+	BTN_DIR,
+	BTN_RUN,
+	BTN_NEW
+};
+
+#define PB_COL_ERROR 0xF55353
+#define PB_COL_PROGRESS 0x297FFD
+#define PB_COL_COMPLETE 0x74DA00
+
+char uEdit[URL_SIZE];
+
+edit_box ed = {WIN_W-GAPX-GAPX,GAPX,20,0xffffff,0x94AECE,0xffffff,0xffffff,
+	0x10000000, sizeof(uEdit)-2, #uEdit, 0, ed_focus + ed_always_focus, 19, 19};
+progress_bar pb = {0, GAPX, 52, WIN_W - GAPX - GAPX, 17, 0, NULL, NULL,
+	0xFFFfff, 0, NULL};
+
+void ProcessKeyPress()
+{
+	@GetKey();
+	edit_box_key stdcall(#ed);
+	EAX >>= 16;
+	if (AL == SCAN_CODE_ENTER) ProcessButtonClick(BTN_START);
+	if (AL == SCAN_CODE_ESC) ProcessButtonClick(BTN_STOP);
+}

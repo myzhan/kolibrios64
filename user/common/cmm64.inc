@@ -83,3 +83,16 @@ cmm_font6:
 cmm_font8:
         file '../charsets/fonts/Unicode-8x16.raw':0,128*16
 include 'font866.inc'
+if used cmm_box_event
+cmm_box_event:
+        mov     eax,SYS_SYSTEM
+        mov     edi,204                 ; SYSTEM_READ_KEY_EVENT
+        syscall
+        mov     eax,eax
+        movzx   edx,dl
+        shl     rdx,32
+        shl     r9,40
+        or      rax,rdx
+        or      rax,r9
+        ret
+end if

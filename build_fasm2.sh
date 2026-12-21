@@ -299,6 +299,8 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         mkdir -p "$root/build/user-libio"
         assemble user/libio/library.asm "$root/build/user-libio/libio.k64"
         assemble user/libio/fileio.asm "$root/build/user-libio/fileio.bin"
+        mkdir -p "$root/build/user-boxlib"
+        assemble user/boxlib/library.asm "$root/build/user-boxlib/boxlib.k64"
         mkdir -p "$root/build/user-libhttp"
         assemble user/libhttp/library.asm "$root/build/user-libhttp/http.k64"
         mkdir -p "$root/build/user-libini"

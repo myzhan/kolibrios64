@@ -170,7 +170,9 @@ static void cmm_mouse_get(void) {
     mouse.y=(short)(event>>16);
     mouse.buttons=(dword)(event>>32);
 }
-static byte AL,key_scancode;
+static byte key_scancode;
+static dword EAX;
+#define AL (*(byte *)&EAX)
 static int GetKeyScancode(void) {
     AL=key_scancode=(byte)(cmm_read_input(2)>>32);
     return AL;
@@ -190,12 +192,29 @@ static int WaitEventTimeout(long timeout) {
     if (cmm_mask&EVM_KEY) mask|=1;
     if ((cmm_mask&EVM_MOUSE) || ((cmm_mask&EVM_BUTTON) && cmm_count)) mask|=2;
     if (cmm_mask&EVM_REDRAW) mask|=2048;
-    long events=cmm_call(15,mask,timeout,0,0);
+    // EVENT_POINTER wakes on presses. While a button is held, sample
+    // client coordinates until motion or release, keeping timed waits finite.
+    cmm_pending_mouse=0;
+    long events;
+    int dragging=(cmm_mask&EVM_MOUSE) && (mouse.buttons&7);
+    for (;;) {
+        events=cmm_call(15,mask,dragging && timeout ? 1 : timeout,0,0);
+        if (!dragging || events) break;
+        int x=mouse.x,y=mouse.y;
+        dword held=mouse.buttons&7;
+        cmm_pending_mouse=0;
+        cmm_mouse_get();
+        if (x!=mouse.x || y!=mouse.y || held!=(mouse.buttons&7) || (mouse.buttons&0x700)) {
+            cmm_pending_mouse=1;
+            events=2;
+            break;
+        }
+        if (timeout>=0 && timeout--<=1) return 0;
+    }
     if (events<0) ExitProcess();
     if (events&16) { cmm_last=1; return evButton; }
     if (events&2048) return evReDraw;
     if (events&2) {
-        cmm_pending_mouse=0;
         cmm_mouse_get();
         if ((mouse.buttons&0x100) && (cmm_mask&EVM_BUTTON)) {
             for (unsigned i=cmm_count;i;i--) {

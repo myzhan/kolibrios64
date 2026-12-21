@@ -62,6 +62,10 @@ int main(void) {
     subprocess.run([os.environ.get('CLANG','clang'), '-I',browser,'-I',work,
                     probe,'-o',work/'probe'],check=True)
     subprocess.run([work/'probe'],check=True)
+    boxlib=ROOT/'user/boxlib'
+    subprocess.run([os.environ.get('CLANG','clang'),'-I',boxlib,boxlib/'library.c',
+                    HERE/'cmm/box-host.c','-o',work/'box-host'],check=True)
+    subprocess.run([work/'box-host'],check=True)
 
 
 HTTP = runpy.run_path(str(HERE/'check-httpget.py'))
@@ -86,7 +90,7 @@ def check_guest(work, bin_dir, server):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64')}
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
@@ -133,6 +137,9 @@ void main() {
     }
 }
 ''')
+    box = work/'box.c'
+    box.write_bytes((HERE/'cmm/box.c').read_bytes().replace(
+        b'// DL_CONTROLS',(ROOT/'user/dl/controls.cmm').read_bytes()))
     http = work/'http.c'
     http.write_bytes((HERE/'cmm/http.c').read_bytes().replace(b':PORT/',b':'+str(server.server_address[1]).encode()+b'/'))
     cache = work/'cache.c'
@@ -153,6 +160,7 @@ void main() {
     manifest['/INDEX.INI']=index
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
+                             ('box',box,()),
                              ('http',http,()),
                              ('cache',cache,cache_flags),
                              ('webcfg',work/'web.c',()),
@@ -190,6 +198,30 @@ void main() {
             return lambda frame: all(frame[start+i*3072:start+i*3072+w] == expected[i*w:(i+1)*w]
                                      for i in range(16))
 
+        launch('box')
+        def bar(frame,x):
+            i=3*(1024*181+x)
+            return frame[i:i+3]
+        ui.wait('DL half progress',lambda f:bar(f,362)==bytes.fromhex('297ffd')
+                and bar(f,363)==bytes.fromhex('ffffff'))
+        for key in ('a','b','c','shift-left','shift-left','x','home'):
+            ui.key(key)
+        white='ffffff'
+        ui.wait('DL shift selection replaced',text(117,146,'http://ax','000000',white))
+        ui.drag((173,152),(117,152))
+        ui.move(660,300)
+        ui.wait('DL mouse selection',text(117,146,'http://','000000','94aece'))
+        for key in ('z','home','right','insert','b','ret'):
+            ui.key(key)
+        ui.wait('DL Enter completes progress',lambda f:bar(f,609)==bytes.fromhex('74da00'))
+        ui.key('q')
+        ui.key('esc')
+        def edited(_):
+            try:
+                return fat['Fat32'](disk.read_bytes()).read('/EDIT.TXT')==b'zbx'
+            except fat['Fat32Error']:
+                return False
+        ui.wait('DL disabled input and Esc',edited)
         launch('http')
         def downloaded(_):
             try:
@@ -323,7 +355,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, native LibINI and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':

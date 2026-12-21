@@ -41,7 +41,7 @@ def conditions(src):
     return src
 
 
-def translate(source, addresses=(), pointers=()):
+def translate(source, addresses=(), pointers=(), *, bindings=None):
     literals = []
     def protect(m):
         if m[0].startswith('/'):
@@ -56,6 +56,8 @@ def translate(source, addresses=(), pointers=()):
 
     def binding(match):
         header = literals[int(match[1])][1:-1].replace('\\','/')
+        if bindings is not None:
+            bindings.add(header)
         if header == '../lib/gui/checkbox.h':
             for part in ('../lib/patterns/rgb.h',header):
                 if part not in patterns:
@@ -67,7 +69,7 @@ def translate(source, addresses=(), pointers=()):
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
-                          '../lib/obj/http.h'):
+                          '../lib/obj/http.h','../lib/obj/box_lib.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -137,6 +139,7 @@ def translate(source, addresses=(), pointers=()):
             raise ValueError('invalid pointer identifier: '+name)
         src = re.sub(r'\bdword\s+'+name+r'\b', 'char *'+name, src)
     src = re.sub(r'\bGetIni\s*\(\s*#(\w+)\s*,', r'cmm_get_ini(\1,', src)
+    src = re.sub(r'\bload_dll\s*\(\s*boxlib\s*,\s*#box_lib_init\s*,', 'cmm_load_box(', src)
     src = re.sub(r'\bload_dll\s*\(\s*libHTTP\s*,\s*#http_lib_init\s*,', 'cmm_load_http(', src)
     src = re.sub(r'\bload_dll\s*\(\s*libini\s*,\s*#lib_init\s*,', 'cmm_load_ini(', src)
     src = re.sub(r'\bini_enum_(keys|sections)\s+(?:stdcall\s*)?\(([^();]+),\s*#(\w+)\s*\)',
@@ -175,13 +178,15 @@ def pattern_source(name):
 
 
 def translation_unit(source, addresses, pointers):
-    body = translate(source, addresses, pointers)
+    bindings = set()
+    body = translate(source, addresses, pointers, bindings=bindings)
     runtime = RUNTIME.read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
-    uses_http = re.search(r'\b(?:_http|cmm_load_http)\b', masked)
+    uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|cmm_load_box)\b', masked)
+    uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
-    if not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    if not uses_box and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -209,6 +214,9 @@ def translation_unit(source, addresses, pointers):
     if uses_http:
         abi = (ROOT/'user/libhttp/http.h').read_text()
         objects += '\nnamespace NativeHttp {\n'+abi+'\n}\n'+RUNTIME.with_name('http.hpp').read_text()
+    if uses_box:
+        abi = (ROOT/'user/boxlib/box.h').read_text()
+        objects += '\nnamespace NativeBox {\n'+abi+'\n}\n'+RUNTIME.with_name('box.hpp').read_text()
     unit = ['extern "C" {', runtime, 'void cmm_entry();', '}', objects, *forwards, body]
     return 'cpp', '\n'.join(unit)
 
