@@ -31,3 +31,8 @@ KEYBOARD_STOCK_BYTES = KEYBOARD_LAYOUT_COUNT*KEYBOARD_LAYOUT_BYTES
 ; RAX = Unicode scalar (zero for non-text), RDX = original Set 1 code.
 ; RAX = RDX = 0 if empty. The layout is captured when the key is queued.
 SYSTEM_READ_KEY_TEXT = 134
+
+; Like SYSTEM_READ_KEY_TEXT. R9 bits 0..7 hold the queued INPUT_MOD_* mask.
+; Bits 8..15 hold the physical side flags from SYSTEM_INPUT_ACTIVITY (R8).
+; Empty reads, focus-loss releases and hotkey notifications return R9=0.
+SYSTEM_READ_KEY_EVENT = 204

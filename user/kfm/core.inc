@@ -412,22 +412,21 @@ kfm_LBB0_78:
 kfm_LBB0_80:
         test r14b, 1
         je kfm_LBB0_83
-        call text_key_event
-        mov rbx, rax
-        mov r15, rax
-        shr r15, 32
-        setne al
-        test r15b, r15b
-        setns cl
-        and cl, al
-        cmp cl, 1
+        call kfm_key_event
+        mov rcx, rax
+        shr rcx, 32
+        mov edi, ecx
+        and edi, 65535
+        sete dl
+        test cl, cl
+        sets cl
+        or cl, dl
         jne kfm_LBB0_83
         and qword[last_click], 0
         or dword[scroll_pane], -1
-        call kfm_modifiers
-        mov edi, r15d
-        mov esi, ebx
-        mov edx, eax
+        mov rdx, rax
+        shr rdx, 48
+        mov esi, eax
         call on_key
         mov r12d, r13d
         test eax, eax

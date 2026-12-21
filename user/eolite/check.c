@@ -244,6 +244,7 @@ long ft_stat(const char *p,unsigned long *n) {
     return 0;
 }
 long ft_mutate(unsigned a,const char *b,const char *c,unsigned long d){abort();}
+unsigned long kfm_key_event(void){return 0;}
 unsigned long text_key_event(void) {
     assert(answers && *answers);
     if (change_during_prompt==1) changed_source=1;

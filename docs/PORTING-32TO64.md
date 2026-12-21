@@ -7916,6 +7916,16 @@ KolDbg 和 MTDBG 复用原版 `cmdhist.inc` 与 `cmd_hist.inc` 的双向链表�
 
 ---
 
+## 946. 文件管理器组合键与键盘事件
+
+Classic KFM 的中文重命名测试在 CI 中偶发打开移动窗口。原先程序从队列取出 F6 后查询当前的 Shift 状态。如果 Shift 已松开，程序就会执行移动。
+
+新增 `SYS_SYSTEM` 子操作 204（`SYSTEM_READ_KEY_EVENT`），与 134 共用队列。RAX 返回 Unicode 码点，RDX 返回 Set 1 扫描码，R9 低字节保存入队时的修饰键和锁定键，高字节保存物理键盘左右侧状态。屏幕键盘只给本次合成序列叠加修饰键。旧接口和每个 16 字节的队列项保持原样，快照另存。
+
+KFM、KFM2、KFar、Eolite 和 fNav 的主键盘循环改用事件快照。KFar 仍可区分右 Ctrl 的目录快捷键。鼠标点击和功能键栏显示继续使用实时状态。键盘探针在 PS/2 和 USB 下分别检查 Shift+F6、右 Ctrl+F6、单独 F6，KFM 用例另外验证短按 Shift+F6 后的中文文件名编辑和落盘。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

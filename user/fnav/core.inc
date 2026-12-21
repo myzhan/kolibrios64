@@ -9,17 +9,17 @@ nav_main:
         push rbx
         sub rsp, 120
         mov rbx, rdi
-        mov qword[client_prefix], 1985104
+        mov qword[client_prefix], 1984592
         push 13
         pop rdi
         push 57
         pop rsi
-        mov edx, 3173968
+        mov edx, 3173456
         xor ecx, ecx
         xor r8d, r8d
         call native_call
         test rax, rax
-        js nav_LBB0_399
+        js nav_LBB0_397
         mov r14, rax
         mov rax, qword[client_prefix]
         add rax, r14
@@ -52,7 +52,7 @@ nav_LBB0_3:
         xor esi, esi
         call nav_visit
         test eax, eax
-        je nav_LBB0_399
+        je nav_LBB0_397
         cmp byte[rbx], 0
         je nav_LBB0_6
         lea rax, [nav_L_str_1]
@@ -86,7 +86,7 @@ nav_LBB0_10:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js nav_LBB0_398
+        js nav_LBB0_396
         mov r14, rax
         bt r14d, 12
         mov qword[rbp - 48], rax
@@ -251,7 +251,7 @@ nav_LBB0_26:
         xor esi, esi
         call nav_visit
         test eax, eax
-        je nav_LBB0_399
+        je nav_LBB0_397
 nav_LBB0_28:
         lea rax, [nav_L_str_2]
         mov qword[status], rax
@@ -282,45 +282,44 @@ nav_LBB0_33:
         mov r12d, eax
 nav_LBB0_34:
         test r14b, 1
-        je nav_LBB0_99
+        je nav_LBB0_98
         call cancel_drag
-        call text_key_event
+        call kfm_key_event
         mov r14, rax
         mov rbx, rax
         shr rbx, 32
-        call kfm_modifiers
-        mov ecx, eax
         mov eax, ebx
         and eax, 255
-        sete dl
+        sete cl
         test bl, bl
-        sets sil
-        or sil, dl
+        sets dl
+        or dl, cl
         push 1
-        pop rdx
-        mov r12d, edx
-        jne nav_LBB0_99
+        pop rcx
+        mov r12d, ecx
+        jne nav_LBB0_98
         and qword[last_click], 0
         and qword[status], 0
         mov edx, dword[dialog]
         cmp edx, 8
         jne nav_LBB0_39
-        push 1
-        pop rcx
         mov r12d, ecx
         cmp eax, 1
-        jne nav_LBB0_99
+        jne nav_LBB0_98
         lea rdi, [nav_L_str_49]
         call end_batch
-        jmp nav_LBB0_98
+        jmp nav_LBB0_97
 nav_LBB0_39:
         cmp eax, 1
         jne nav_LBB0_42
         test edx, edx
-        je nav_LBB0_399
+        je nav_LBB0_397
         and dword[dialog], 0
-        jmp nav_LBB0_98
+        jmp nav_LBB0_97
 nav_LBB0_42:
+        movzx edi, bx
+        mov rcx, r14
+        shr rcx, 48
         mov r15d, ecx
         and r15d, 3
         and ecx, 4
@@ -335,17 +334,17 @@ nav_LBB0_42:
         mov r12d, ecx
         cmp eax, 28
         je nav_LBB0_57
-        jmp nav_LBB0_99
+        jmp nav_LBB0_98
 nav_LBB0_46:
         cmp eax, 28
-        je nav_LBB0_81
+        je nav_LBB0_80
         cmp eax, 80
         je nav_LBB0_49
         push 1
         pop rcx
         mov r12d, ecx
         cmp eax, 72
-        jne nav_LBB0_99
+        jne nav_LBB0_98
 nav_LBB0_49:
         xor ecx, ecx
         cmp eax, 72
@@ -358,109 +357,113 @@ nav_LBB0_49:
         pop rcx
         div ecx
         mov dword[menu_at], edx
-        jmp nav_LBB0_98
+        jmp nav_LBB0_97
 nav_LBB0_50:
         cmp eax, 71
         je nav_LBB0_68
         cmp eax, 79
         je nav_LBB0_68
-        mov edx, ebx
-        and edx, 126
-        cmp edx, 80
+        and ebx, 126
+        cmp ebx, 80
         je nav_LBB0_68
-        cmp edx, 72
+        cmp ebx, 72
         je nav_LBB0_68
-        lea rdx, [rbx - 361]
-        cmp rdx, 2
+        lea edx, [rdi - 361]
+        cmp edx, 2
         jae nav_LBB0_71
 nav_LBB0_55:
         cmp eax, 75
         sete al
-        cmp ebx, 362
+        cmp edi, 362
         sete cl
         or cl, al
         movzx edi, cl
         neg edi
         or edi, 1
         call history_move
-        jmp nav_LBB0_98
+        jmp nav_LBB0_97
 nav_LBB0_56:
         cmp eax, 28
         jne nav_LBB0_58
 nav_LBB0_57:
         call nav_confirm
-        jmp nav_LBB0_98
+        jmp nav_LBB0_97
 nav_LBB0_58:
         push 1
         pop rax
         mov r12d, eax
         cmp edx, 6
-        je nav_LBB0_99
+        je nav_LBB0_98
         test ecx, ecx
-        jne nav_LBB0_83
+        jne nav_LBB0_82
 nav_LBB0_60:
         test r15d, r15d
         je nav_LBB0_62
-        mov edi, ebx
         push 1
         pop r15
+        mov r12, rdi
         mov esi, r15d
         call move_editor
+        mov rdi, r12
         mov r12d, r15d
         test eax, eax
-        jne nav_LBB0_99
+        jne nav_LBB0_98
 nav_LBB0_62:
         and qword[edit_error], 0
-        mov edi, ebx
+        mov r15, rdi
         xor esi, esi
         call move_editor
         push 1
         pop rcx
         mov r12d, ecx
         test eax, eax
-        jne nav_LBB0_99
-        cmp ebx, 339
+        jne nav_LBB0_98
+        mov rdx, r15
+        cmp bx, 339
         je nav_LBB0_65
-        cmp ebx, 14
-        jne nav_LBB0_240
+        movzx eax, bx
+        cmp eax, 14
+        jne nav_LBB0_238
 nav_LBB0_65:
         mov edi, dword[caret]
         cmp edi, dword[anchor]
-        jne nav_LBB0_258
-        cmp ebx, 14
         jne nav_LBB0_256
+        cmp edx, 14
+        jne nav_LBB0_254
         call prev_char
-        jmp nav_LBB0_257
+        jmp nav_LBB0_255
 nav_LBB0_68:
         xor edi, edi
         cmp eax, 71
-        je nav_LBB0_97
+        je nav_LBB0_96
         mov rdx, qword[nav_list]
         cmp eax, 79
-        jne nav_LBB0_86
+        jne nav_LBB0_85
         mov edi, dword[rdx + 819216]
         dec edi
-        jmp nav_LBB0_97
+        jmp nav_LBB0_96
 nav_LBB0_71:
         cmp eax, 14
-        je nav_LBB0_222
+        je nav_LBB0_221
         cmp eax, 28
-        je nav_LBB0_223
+        je nav_LBB0_222
         cmp eax, 75
         je nav_LBB0_55
         cmp eax, 93
-        je nav_LBB0_80
+        je nav_LBB0_79
         cmp eax, 82
-        je nav_LBB0_220
+        je nav_LBB0_219
         cmp eax, 83
-        je nav_LBB0_218
+        je nav_LBB0_217
         cmp eax, 77
         je nav_LBB0_55
         test r15d, r15d
-        je nav_LBB0_232
+        sete dl
         cmp eax, 68
-        jne nav_LBB0_232
-nav_LBB0_80:
+        setne sil
+        or sil, dl
+        jne nav_LBB0_231
+nav_LBB0_79:
         mov rax, qword[nav_list]
         mov ecx, dword[rax + 819220]
         sub ecx, dword[rax + 819224]
@@ -469,87 +472,88 @@ nav_LBB0_80:
         push 30
         pop rdi
         call nav_popup
-        jmp nav_LBB0_98
-nav_LBB0_81:
+        jmp nav_LBB0_97
+nav_LBB0_80:
         mov edi, dword[menu_at]
-nav_LBB0_82:
+nav_LBB0_81:
         call nav_invoke
-        jmp nav_LBB0_98
-nav_LBB0_83:
-        cmp ebx, 30
-        jne nav_LBB0_89
+        jmp nav_LBB0_97
+nav_LBB0_82:
+        cmp edi, 30
+        jne nav_LBB0_88
         lea rdi, [prompt]
         mov esi, 4096
         call ft_length
         mov dword[caret], eax
         and dword[anchor], 0
-nav_LBB0_85:
+nav_LBB0_84:
         and qword[edit_error], 0
-        jmp nav_LBB0_98
-nav_LBB0_86:
+        jmp nav_LBB0_97
+nav_LBB0_85:
         mov esi, dword[rdx + 819220]
         cmp eax, 81
-        je nav_LBB0_92
+        je nav_LBB0_91
         cmp eax, 73
-        jne nav_LBB0_95
+        jne nav_LBB0_94
         mov eax, dword[client_height]
         add eax, -71
         cdq
         push -19
-        jmp nav_LBB0_93
-nav_LBB0_89:
-        lea eax, [rbx - 45]
+        jmp nav_LBB0_92
+nav_LBB0_88:
+        lea eax, [rdi - 45]
         cmp eax, 1
-        ja nav_LBB0_224
+        ja nav_LBB0_223
+        mov r15, rdi
         mov eax, dword[caret]
-        mov r14d, dword[anchor]
-        cmp eax, r14d
-        jne nav_LBB0_235
+        mov ebx, dword[anchor]
+        cmp eax, ebx
+        jne nav_LBB0_233
         lea rdi, [prompt]
         mov esi, 4096
         call ft_length
-        mov r14d, eax
-        xor r15d, r15d
-        jmp nav_LBB0_236
-nav_LBB0_92:
+        mov ebx, eax
+        xor r14d, r14d
+        jmp nav_LBB0_234
+nav_LBB0_91:
         mov eax, dword[client_height]
         add eax, -71
         cdq
         push 19
-nav_LBB0_93:
+nav_LBB0_92:
         pop rdi
         idiv edi
         mov edi, eax
-        jmp nav_LBB0_96
-nav_LBB0_95:
+        jmp nav_LBB0_95
+nav_LBB0_94:
         xor edx, edx
         cmp eax, 72
         setne dl
         lea edi, [2*rdx - 1]
-nav_LBB0_96:
+nav_LBB0_95:
         add edi, esi
-nav_LBB0_97:
+nav_LBB0_96:
         mov esi, r15d
         mov edx, ecx
         call choose
-nav_LBB0_98:
+nav_LBB0_97:
         push 1
         pop rax
         mov r12d, eax
-nav_LBB0_99:
+nav_LBB0_98:
         mov r14, qword[rbp - 48]
         test r14b, 6
-        jne nav_LBB0_101
+        jne nav_LBB0_100
         cmp dword[dragging], 0
-        je nav_LBB0_156
-nav_LBB0_101:
+        je nav_LBB0_155
+nav_LBB0_100:
         call nav_pointer
         cmp eax, -1
-        jne nav_LBB0_103
+        jne nav_LBB0_102
         call cancel_drag
         xor esi, esi
-        jmp nav_LBB0_155
-nav_LBB0_103:
+        jmp nav_LBB0_154
+nav_LBB0_102:
         movzx ebx, ax
         mov r15d, eax
         shr r15d, 16
@@ -557,27 +561,27 @@ nav_LBB0_103:
         shr r14, 32
         mov ecx, dword[dragging]
         test ecx, ecx
-        je nav_LBB0_107
+        je nav_LBB0_106
         cmp ecx, 2
-        jne nav_LBB0_112
+        jne nav_LBB0_111
         test r14b, 1
-        jne nav_LBB0_127
+        jne nav_LBB0_126
         call cancel_drag
-        jmp nav_LBB0_126
-nav_LBB0_107:
+        jmp nav_LBB0_125
+nav_LBB0_106:
         test r14w, 1792
-        je nav_LBB0_126
+        je nav_LBB0_125
         and qword[status], 0
         mov edi, dword[dialog]
         cmp edi, 2
-        jne nav_LBB0_130
+        jne nav_LBB0_129
         and dword[dialog], 0
         mov eax, dword[menu_x]
         push 1
         pop rsi
         cmp ebx, eax
         mov r14, qword[rbp - 48]
-        jl nav_LBB0_155
+        jl nav_LBB0_154
         sub r15d, dword[menu_y]
         add r15d, -2
         add eax, 134
@@ -587,43 +591,43 @@ nav_LBB0_107:
         setb cl
         and cl, al
         cmp cl, 1
-        jne nav_LBB0_155
+        jne nav_LBB0_154
         movzx eax, r15b
         mov cl, 20
         div cl
         movzx edi, al
         call nav_invoke
-        jmp nav_LBB0_142
-nav_LBB0_112:
+        jmp nav_LBB0_141
+nav_LBB0_111:
         sub ebx, dword[start_x]
         sub r15d, dword[start_y]
         cmp r15d, -19
-        jg nav_LBB0_115
+        jg nav_LBB0_114
         mov eax, r15d
         neg eax
         cmp ebx, eax
-        jge nav_LBB0_115
+        jge nav_LBB0_114
         push 1
         pop rdi
         cmp ebx, r15d
-        jg nav_LBB0_117
-nav_LBB0_115:
+        jg nav_LBB0_116
+nav_LBB0_114:
         push 2
         pop rdi
         cmp ebx, 18
-        jg nav_LBB0_117
+        jg nav_LBB0_116
         xor eax, eax
         cmp ebx, -18
         setl al
         lea edi, [rax + 2*rax]
-nav_LBB0_117:
+nav_LBB0_116:
         cmp edi, dword[nav_direction]
-        je nav_LBB0_119
+        je nav_LBB0_118
         mov dword[nav_direction], edi
         call nav_cursor
-nav_LBB0_119:
+nav_LBB0_118:
         test r14b, 4
-        jne nav_LBB0_126
+        jne nav_LBB0_125
         and dword[dragging], 0
         push -1
         pop rdi
@@ -632,29 +636,29 @@ nav_LBB0_119:
         push 1
         pop rsi
         mov r14, qword[rbp - 48]
-        jne nav_LBB0_155
+        jne nav_LBB0_154
         mov eax, dword[nav_direction]
         cmp eax, 1
-        jne nav_LBB0_123
+        jne nav_LBB0_122
         call parent_dir
         mov eax, dword[nav_direction]
-nav_LBB0_123:
+nav_LBB0_122:
         push 1
         pop rsi
         cmp eax, 2
-        jl nav_LBB0_155
+        jl nav_LBB0_154
         sete al
         movzx eax, al
         lea edi, [2*rax - 1]
-nav_LBB0_125:
+nav_LBB0_124:
         call history_move
-        jmp nav_LBB0_142
-nav_LBB0_126:
+        jmp nav_LBB0_141
+nav_LBB0_125:
         xor esi, esi
-nav_LBB0_154:
+nav_LBB0_153:
         mov r14, qword[rbp - 48]
-        jmp nav_LBB0_155
-nav_LBB0_127:
+        jmp nav_LBB0_154
+nav_LBB0_126:
         call nav_track
         mov rcx, rax
         sub r15d, dword[start_y]
@@ -669,17 +673,17 @@ nav_LBB0_127:
         mov eax, 0
         cmp dil, 1
         mov r14, qword[rbp - 48]
-        jne nav_LBB0_140
+        jne nav_LBB0_139
         cmp r15d, ecx
-        jge nav_LBB0_139
+        jge nav_LBB0_138
         imul r15d, edx
         mov eax, ecx
         shr eax, 1
         add eax, r15d
         cdq
         idiv ecx
-        jmp nav_LBB0_140
-nav_LBB0_130:
+        jmp nav_LBB0_139
+nav_LBB0_129:
         cmp edi, 1
         sete cl
         lea edx, [rax - 262144]
@@ -690,11 +694,11 @@ nav_LBB0_130:
         and sil, dl
         and sil, cl
         cmp sil, 1
-        jne nav_LBB0_134
+        jne nav_LBB0_133
         mov ecx, dword[client_width]
         lea edx, [rcx - 33]
         cmp ebx, edx
-        jge nav_LBB0_148
+        jge nav_LBB0_147
         add ebx, -87
         mov eax, ebx
         cdq
@@ -712,12 +716,12 @@ nav_LBB0_130:
         or eax, esi
         mov eax, 0
         cmovs edi, eax
-nav_LBB0_133:
+nav_LBB0_132:
         call place_caret
-        jmp nav_LBB0_153
-nav_LBB0_134:
+        jmp nav_LBB0_152
+nav_LBB0_133:
         cmp edi, 8
-        jne nav_LBB0_143
+        jne nav_LBB0_142
         mov eax, dword[client_width]
         mov ecx, -688
         add eax, ecx
@@ -735,41 +739,41 @@ nav_LBB0_134:
         push 1
         pop rsi
         mov r14, qword[rbp - 48]
-        jae nav_LBB0_155
+        jae nav_LBB0_154
         add ecx, ebx
         add ecx, -411
         cmp ecx, 80
-        ja nav_LBB0_155
+        ja nav_LBB0_154
         add eax, r15d
         add eax, -232
         cmp eax, 22
-        ja nav_LBB0_155
+        ja nav_LBB0_154
         lea rdi, [nav_L_str_49]
         call end_batch
-        jmp nav_LBB0_142
-nav_LBB0_139:
+        jmp nav_LBB0_141
+nav_LBB0_138:
         mov eax, edx
-nav_LBB0_140:
+nav_LBB0_139:
         mov rcx, qword[nav_list]
         cmp eax, dword[rcx + 819224]
-        je nav_LBB0_155
+        je nav_LBB0_154
         mov dword[rcx + 819224], eax
-nav_LBB0_142:
+nav_LBB0_141:
         push 1
         pop rsi
-nav_LBB0_155:
+nav_LBB0_154:
         or r12d, esi
-nav_LBB0_156:
+nav_LBB0_155:
         test r14b, 8
-        jne nav_LBB0_158
+        jne nav_LBB0_157
         mov ecx, dword[dialog]
-        jmp nav_LBB0_161
-nav_LBB0_158:
+        jmp nav_LBB0_160
+nav_LBB0_157:
         lea rdi, [rbp - 160]
         call kfm_scroll
         mov ecx, dword[dialog]
         test ecx, ecx
-        jne nav_LBB0_160
+        jne nav_LBB0_159
         mov rsi, qword[nav_list]
         lea edi, [rax + 2*rax]
         add edi, dword[rsi + 819224]
@@ -787,28 +791,28 @@ nav_LBB0_158:
         mov eax, 0
         cmovs edx, eax
         mov dword[rsi + 819224], edx
-nav_LBB0_160:
+nav_LBB0_159:
         push 1
         pop rax
         mov r12d, eax
-nav_LBB0_161:
+nav_LBB0_160:
         cmp dword[rbp - 64], 8
-        jne nav_LBB0_378
+        jne nav_LBB0_376
         cmp ecx, 8
-        jne nav_LBB0_378
+        jne nav_LBB0_376
         cmp byte[batch.7], 1
         mov qword[rbp - 48], r12
-        jne nav_LBB0_182
+        jne nav_LBB0_181
         call ft_revision
         cmp rax, qword[ft_seen]
-        jne nav_LBB0_191
+        jne nav_LBB0_190
         mov rax, qword[batch.16]
         cmp rax, qword[media_generation]
-        jne nav_LBB0_192
+        jne nav_LBB0_191
         cmp qword[batch.15], 0
-        jne nav_LBB0_303
+        jne nav_LBB0_301
         test byte[batch.13], 1
-        jne nav_LBB0_303
+        jne nav_LBB0_301
         mov r15d, dword[batch.9]
         mov dword[batch.10], r15d
         mov r13d, dword[ft_used]
@@ -819,7 +823,7 @@ nav_LBB0_161:
         setb cl
         or cl, al
         lea rbx, [nav_L_str_122]
-        jne nav_LBB0_298
+        jne nav_LBB0_296
         mov r14, qword[nav_list]
         mov eax, 819236
         add r14, rax
@@ -834,14 +838,14 @@ nav_LBB0_161:
         lea eax, [r12 - 4096]
         lea rbx, [nav_L_str_134]
         cmp eax, -4095
-        jb nav_LBB0_298
+        jb nav_LBB0_296
         mov eax, r12d
         and eax, 4088
         add eax, r15d
         add eax, 24
         lea rbx, [nav_L_str_135]
         cmp eax, r13d
-        ja nav_LBB0_298
+        ja nav_LBB0_296
         mov r13d, eax
         mov rax, qword[rbp - 56]
         lea rsi, [rax + 24]
@@ -851,7 +855,7 @@ nav_LBB0_161:
         call ft_join
         lea rbx, [nav_L_str_135]
         test eax, eax
-        je nav_LBB0_298
+        je nav_LBB0_296
         lea rdi, [ft_target]
         mov rsi, r14
         mov rdx, qword[rbp - 64]
@@ -859,47 +863,47 @@ nav_LBB0_161:
         call ft_join
         lea rbx, [nav_L_str_135]
         test eax, eax
-        je nav_LBB0_298
+        je nav_LBB0_296
         lea rdi, [ft_source]
         lea rsi, [rbp - 160]
         call ft_stat
         lea rbx, [nav_L_str_136]
         test rax, rax
-        jne nav_LBB0_298
+        jne nav_LBB0_296
         mov rcx, qword[rbp - 56]
         add rcx, r15
         mov rax, qword[rbp - 160]
         lea rbx, [nav_L_str_136]
         cmp rax, qword[rcx]
-        jne nav_LBB0_298
+        jne nav_LBB0_296
         mov rdx, rcx
         mov rax, qword[rbp - 152]
         mov ecx, dword[rcx + 12]
         lea rbx, [nav_L_str_136]
         cmp rax, rcx
-        jne nav_LBB0_298
+        jne nav_LBB0_296
         mov ecx, dword[rdx + 8]
         lea rbx, [nav_L_str_136]
         cmp ecx, dword[rbp - 144]
-        jne nav_LBB0_298
+        jne nav_LBB0_296
         test al, 1
-        je nav_LBB0_179
+        je nav_LBB0_178
         mov rax, qword[transfer]
         cmp dword[rax + 4], 3
         lea rbx, [nav_L_str_137]
-        je nav_LBB0_298
-nav_LBB0_179:
+        je nav_LBB0_296
+nav_LBB0_178:
         lea rdi, [ft_target]
         lea rsi, [rbp - 160]
         call ft_stat
         cmp rax, -3
-        je nav_LBB0_293
+        je nav_LBB0_291
         lea rbx, [nav_L_str_138]
         test rax, rax
-        je nav_LBB0_298
+        je nav_LBB0_296
         lea rbx, [nav_L_str_139]
-        jmp nav_LBB0_298
-nav_LBB0_182:
+        jmp nav_LBB0_296
+nav_LBB0_181:
         mov rax, qword[batch.4]
         mov ecx, dword[batch.2]
         mov eax, dword[rax + 4*rcx]
@@ -909,9 +913,9 @@ nav_LBB0_182:
         mov r12d, dword[rsi + rax + 16]
         mov r13d, dword[rsi + rax + 20]
         cmp qword[batch.15], 0
-        jne nav_LBB0_304
+        jne nav_LBB0_302
         test byte[batch.13], 1
-        jne nav_LBB0_304
+        jne nav_LBB0_302
         mov r15, rdi
         lea r14, [rsi + rax]
         add r14, 16
@@ -921,47 +925,47 @@ nav_LBB0_182:
         call nav_join
         lea rbx, [nav_L_str_140]
         test eax, eax
-        je nav_LBB0_190
+        je nav_LBB0_189
         lea rdi, [source_path]
         lea rsi, [rbp - 160]
         call ft_stat
         lea rbx, [nav_L_str_141]
         test rax, rax
-        jne nav_LBB0_190
+        jne nav_LBB0_189
         mov rax, qword[rbp - 160]
         lea rbx, [nav_L_str_141]
         cmp rax, qword[r14 + 8]
-        jne nav_LBB0_190
+        jne nav_LBB0_189
         mov eax, dword[r14]
         lea rbx, [nav_L_str_141]
         cmp qword[rbp - 152], rax
-        jne nav_LBB0_190
+        jne nav_LBB0_189
         mov ecx, dword[r14 + 4]
         lea rbx, [nav_L_str_141]
         cmp ecx, dword[rbp - 144]
-        jne nav_LBB0_190
+        jne nav_LBB0_189
         test al, 1
         lea rbx, [nav_L_str_142]
         mov eax, 0
         cmove rbx, rax
-nav_LBB0_190:
+nav_LBB0_189:
         mov rdi, r15
-        jmp nav_LBB0_305
-nav_LBB0_191:
+        jmp nav_LBB0_303
+nav_LBB0_190:
         xor r12d, r12d
         xor r13d, r13d
         xor edi, edi
         lea rbx, [nav_L_str_127]
-        jmp nav_LBB0_305
-nav_LBB0_192:
+        jmp nav_LBB0_303
+nav_LBB0_191:
         xor r12d, r12d
         xor r13d, r13d
         xor edi, edi
         lea rbx, [nav_L_str_120]
-        jmp nav_LBB0_305
-nav_LBB0_143:
+        jmp nav_LBB0_303
+nav_LBB0_142:
         cmp edi, 3
-        jl nav_LBB0_148
+        jl nav_LBB0_147
         mov eax, dword[client_width]
         mov ecx, -688
         add eax, ecx
@@ -977,15 +981,15 @@ nav_LBB0_143:
         cdq
         idiv r8d
         cmp edi, 5
-        ja nav_LBB0_200
+        ja nav_LBB0_199
         lea edx, [rsi + rbx]
         add edx, -190
         cmp edx, 307
-        ja nav_LBB0_200
+        ja nav_LBB0_199
         lea edx, [rax + r15]
         add edx, -199
         cmp edx, 20
-        ja nav_LBB0_200
+        ja nav_LBB0_199
         add ecx, -191
         mov eax, ecx
         cwd
@@ -996,88 +1000,88 @@ nav_LBB0_143:
         pop rcx
         cmovb ecx, eax
         movzx edi, cx
-        jmp nav_LBB0_133
-nav_LBB0_148:
+        jmp nav_LBB0_132
+nav_LBB0_147:
         and dword[dialog], 0
         bt r14d, 10
-        jb nav_LBB0_152
+        jb nav_LBB0_151
         cmp eax, 1900543
-        ja nav_LBB0_193
+        ja nav_LBB0_192
         cmp ebx, 27
         mov r14, qword[rbp - 48]
-        ja nav_LBB0_203
+        ja nav_LBB0_202
         push -1
         pop rdi
-        jmp nav_LBB0_125
-nav_LBB0_152:
+        jmp nav_LBB0_124
+nav_LBB0_151:
         and dword[nav_direction], 0
         mov dword[dragging], 1
         mov dword[start_x], ebx
         mov dword[start_y], r15d
         xor edi, edi
         call nav_cursor
-nav_LBB0_153:
+nav_LBB0_152:
         push 1
         pop rsi
-        jmp nav_LBB0_154
-nav_LBB0_193:
+        jmp nav_LBB0_153
+nav_LBB0_192:
         cmp eax, 3211263
-        ja nav_LBB0_206
+        ja nav_LBB0_205
         xor edi, edi
         cmp ebx, 24
-        jb nav_LBB0_199
+        jb nav_LBB0_198
         mov eax, dword[client_width]
         lea ecx, [rax - 331]
         push 1
         pop rdi
         cmp ebx, ecx
-        jl nav_LBB0_199
+        jl nav_LBB0_198
         lea ecx, [rax - 270]
         push 2
         pop rdi
         cmp ebx, ecx
-        jl nav_LBB0_199
+        jl nav_LBB0_198
         lea ecx, [rax - 184]
         push 3
         pop rdi
         cmp ebx, ecx
-        jl nav_LBB0_199
+        jl nav_LBB0_198
         add eax, -67
         xor edi, edi
         cmp ebx, eax
         setl dil
         xor edi, 5
-nav_LBB0_199:
+nav_LBB0_198:
         call nav_order
-        jmp nav_LBB0_153
-nav_LBB0_200:
+        jmp nav_LBB0_152
+nav_LBB0_199:
         add eax, r15d
         add eax, -232
         push 1
         pop rsi
         cmp eax, 22
         mov r14, qword[rbp - 48]
-        ja nav_LBB0_155
+        ja nav_LBB0_154
         lea eax, [rcx - 323]
         cmp eax, 76
-        ja nav_LBB0_228
+        ja nav_LBB0_227
         call nav_confirm
-        jmp nav_LBB0_142
-nav_LBB0_203:
+        jmp nav_LBB0_141
+nav_LBB0_202:
         cmp ebx, 54
-        ja nav_LBB0_216
+        ja nav_LBB0_215
         push 1
         pop rbx
         mov edi, ebx
         call history_move
-nav_LBB0_205:
+nav_LBB0_204:
         mov esi, ebx
-        jmp nav_LBB0_155
-nav_LBB0_206:
+        jmp nav_LBB0_154
+nav_LBB0_205:
         mov eax, dword[client_width]
         add eax, -16
         cmp ebx, eax
-        jl nav_LBB0_211
+        jl nav_LBB0_210
         mov ecx, dword[client_height]
         lea edi, [rcx - 71]
         mov eax, edi
@@ -1088,7 +1092,7 @@ nav_LBB0_206:
         sub ecx, edx
         add ecx, -22
         cmp r15d, ecx
-        jge nav_LBB0_211
+        jge nav_LBB0_210
         mov ebx, edi
         mov dword[rbp - 56], eax
         call nav_track
@@ -1099,7 +1103,7 @@ nav_LBB0_206:
         setae sil
         or sil, dl
         mov r14, qword[rbp - 48]
-        jne nav_LBB0_270
+        jne nav_LBB0_268
         mov rdx, rcx
         shr rdx, 32
         sub r15d, edx
@@ -1108,11 +1112,11 @@ nav_LBB0_206:
         cmp r15d, eax
         setl al
         test dl, al
-        je nav_LBB0_269
+        je nav_LBB0_267
         mov dword[dragging], 2
         mov dword[start_y], r15d
-        jmp nav_LBB0_270
-nav_LBB0_211:
+        jmp nav_LBB0_268
+nav_LBB0_210:
         mov rcx, qword[nav_list]
         movsxd rsi, dword[rcx + 819224]
         lea eax, [r15 - 49]
@@ -1123,7 +1127,7 @@ nav_LBB0_211:
         mov edi, eax
         add rdi, rsi
         cmp edi, dword[rcx + 819216]
-        jge nav_LBB0_267
+        jge nav_LBB0_265
         mov ecx, dword[client_height]
         lea eax, [rcx - 71]
         cdq
@@ -1134,108 +1138,111 @@ nav_LBB0_211:
         lea eax, [rcx + rdx]
         add eax, -22
         cmp r15d, eax
-        jge nav_LBB0_267
+        jge nav_LBB0_265
         mov qword[rbp - 56], rdi
         call kfm_modifiers
         mov rdi, qword[rbp - 56]
         bt r14d, 9
-        jae nav_LBB0_247
+        jae nav_LBB0_245
         mov rcx, qword[nav_list]
         cmp byte[rcx + rdi + 786448], 0
-        je nav_LBB0_247
+        je nav_LBB0_245
         mov dword[rcx + 819220], edi
-        jmp nav_LBB0_264
-nav_LBB0_216:
+        jmp nav_LBB0_262
+nav_LBB0_215:
         cmp ebx, 81
-        ja nav_LBB0_230
+        ja nav_LBB0_229
         call parent_dir
-        jmp nav_LBB0_142
-nav_LBB0_218:
+        jmp nav_LBB0_141
+nav_LBB0_217:
         push 6
-nav_LBB0_219:
+nav_LBB0_218:
         pop rdi
-        jmp nav_LBB0_221
-nav_LBB0_220:
+        jmp nav_LBB0_220
+nav_LBB0_219:
         cmp r15d, 1
         push 4
         pop rdi
         sbb edi, 0
-nav_LBB0_221:
+nav_LBB0_220:
         call nav_start_edit
-        jmp nav_LBB0_98
-nav_LBB0_222:
+        jmp nav_LBB0_97
+nav_LBB0_221:
         call parent_dir
-        jmp nav_LBB0_98
-nav_LBB0_223:
+        jmp nav_LBB0_97
+nav_LBB0_222:
         call open_current
-        jmp nav_LBB0_98
-nav_LBB0_224:
-        cmp ebx, 47
+        jmp nav_LBB0_97
+nav_LBB0_223:
+        cmp edi, 47
         jne nav_LBB0_60
         mov esi, 4096
         lea rbx, [name_shortcut.edit_scratch]
         mov rdi, rbx
         call text_clip_read
         test rax, rax
-        jle nav_LBB0_253
+        jle nav_LBB0_251
         mov rdi, rbx
         mov esi, eax
         push 1
         pop rbx
         mov edx, ebx
         call replace_text
-nav_LBB0_227:
+nav_LBB0_226:
         mov r12d, ebx
-        jmp nav_LBB0_99
-nav_LBB0_228:
+        jmp nav_LBB0_98
+nav_LBB0_227:
         add ecx, -411
         cmp ecx, 80
-        ja nav_LBB0_155
+        ja nav_LBB0_154
         and dword[dialog], 0
-        jmp nav_LBB0_155
-nav_LBB0_230:
+        jmp nav_LBB0_154
+nav_LBB0_229:
         mov eax, dword[client_width]
         add eax, -33
         cmp ebx, eax
-        jge nav_LBB0_249
+        jge nav_LBB0_247
         push 1
         pop rbx
         mov edi, ebx
         call nav_start_edit
-        jmp nav_LBB0_205
-nav_LBB0_232:
+        jmp nav_LBB0_204
+nav_LBB0_231:
         test ecx, ecx
-        je nav_LBB0_250
+        setne dl
         lea edi, [rax - 60]
-        cmp edi, 5
-        ja nav_LBB0_250
+        cmp edi, 6
+        setb sil
+        and sil, dl
+        cmp sil, 1
+        jne nav_LBB0_248
         call nav_order
-        jmp nav_LBB0_98
-nav_LBB0_235:
-        mov r15d, r14d
-        cmovb r15d, eax
-        cmova r14d, eax
-nav_LBB0_236:
-        mov esi, r14d
-        sub esi, r15d
-        jbe nav_LBB0_238
-        mov edi, r15d
+        jmp nav_LBB0_97
+nav_LBB0_233:
+        mov r14d, ebx
+        cmovb r14d, eax
+        cmova ebx, eax
+nav_LBB0_234:
+        mov esi, ebx
+        sub esi, r14d
+        jbe nav_LBB0_236
+        mov edi, r14d
         lea rax, [prompt]
         add rdi, rax
         call text_clip_push
         test rax, rax
-        js nav_LBB0_254
-nav_LBB0_238:
-        cmp ebx, 45
-        jne nav_LBB0_85
-        mov dword[anchor], r15d
-        mov dword[caret], r14d
+        js nav_LBB0_252
+nav_LBB0_236:
+        cmp r15d, 45
+        jne nav_LBB0_84
+        mov dword[anchor], r14d
+        mov dword[caret], ebx
         lea rdi, [nav_L_str_8]
         xor esi, esi
         xor edx, edx
         call replace_text
-        jmp nav_LBB0_85
-nav_LBB0_240:
+        jmp nav_LBB0_84
+nav_LBB0_238:
         lea eax, [r14 - 32]
         cmp eax, 1114080
         setb al
@@ -1247,80 +1254,80 @@ nav_LBB0_240:
         pop rax
         mov r12d, eax
         cmp cl, 1
-        jne nav_LBB0_99
+        jne nav_LBB0_98
         cmp r14d, 128
-        jb nav_LBB0_244
+        jb nav_LBB0_242
         push 2
         pop rax
         cmp r14d, 2048
-        jb nav_LBB0_244
+        jb nav_LBB0_242
         cmp r14d, 65536
         push 4
         pop rax
         sbb eax, 0
-nav_LBB0_244:
+nav_LBB0_242:
         mov esi, eax
         mov rax, rsi
-nav_LBB0_245:
+nav_LBB0_243:
         cmp rax, 1
-        jbe nav_LBB0_260
+        jbe nav_LBB0_258
         mov ecx, r14d
         and cl, 63
         or cl, -128
         mov byte[rbp + rax - 161], cl
         dec rax
         shr r14d, 6
-        jmp nav_LBB0_245
-nav_LBB0_247:
+        jmp nav_LBB0_243
+nav_LBB0_245:
         test al, 4
-        jne nav_LBB0_263
+        jne nav_LBB0_261
         and eax, 3
         mov esi, eax
         xor edx, edx
         call choose
-        jmp nav_LBB0_264
-nav_LBB0_249:
+        jmp nav_LBB0_262
+nav_LBB0_247:
         call nav_refresh
-        jmp nav_LBB0_142
-nav_LBB0_250:
+        jmp nav_LBB0_141
+nav_LBB0_248:
         cmp eax, 59
-        je nav_LBB0_271
+        je nav_LBB0_269
         cmp eax, 63
-        jne nav_LBB0_272
+        jne nav_LBB0_270
         call nav_refresh
-        jmp nav_LBB0_98
-nav_LBB0_253:
+        jmp nav_LBB0_97
+nav_LBB0_251:
         lea rax, [nav_L_str_67]
-        jmp nav_LBB0_255
-nav_LBB0_254:
+        jmp nav_LBB0_253
+nav_LBB0_252:
         lea rax, [nav_L_str_66]
-nav_LBB0_255:
+nav_LBB0_253:
         mov qword[edit_error], rax
-        jmp nav_LBB0_98
-nav_LBB0_256:
+        jmp nav_LBB0_97
+nav_LBB0_254:
         call next_char
-nav_LBB0_257:
+nav_LBB0_255:
         mov dword[anchor], eax
-nav_LBB0_258:
+nav_LBB0_256:
         lea rdi, [nav_L_str_8]
         xor esi, esi
-nav_LBB0_259:
+nav_LBB0_257:
         xor edx, edx
         call replace_text
-        jmp nav_LBB0_98
-nav_LBB0_260:
+        jmp nav_LBB0_97
+nav_LBB0_258:
         cmp rsi, 1
-        je nav_LBB0_279
+        je nav_LBB0_277
         cmp esi, 2
-        jne nav_LBB0_280
+        jne nav_LBB0_278
         mov eax, 192
-        jmp nav_LBB0_281
-nav_LBB0_263:
+        jmp nav_LBB0_279
+nav_LBB0_261:
         mov rax, qword[nav_list]
         xor byte[rax + rdi + 786448], 1
         mov dword[rax + 819228], edi
         mov dword[rax + 819220], edi
-nav_LBB0_264:
+nav_LBB0_262:
         call clock_ticks
         mov ecx, r14d
         shr ecx, 8
@@ -1338,26 +1345,26 @@ nav_LBB0_264:
         and dl, sil
         and dl, cl
         cmp dl, 1
-        jne nav_LBB0_266
+        jne nav_LBB0_264
         and qword[last_click], 0
         call open_current
-        jmp nav_LBB0_267
-nav_LBB0_266:
+        jmp nav_LBB0_265
+nav_LBB0_264:
         mov rcx, r8
         mov qword[last_click], rax
         mov dword[last_row], ecx
-nav_LBB0_267:
+nav_LBB0_265:
         bt r14d, 9
         push 1
         pop rsi
         mov r14, qword[rbp - 48]
-        jae nav_LBB0_155
+        jae nav_LBB0_154
         and qword[last_click], 0
         mov edi, ebx
         mov esi, r15d
         call nav_popup
-        jmp nav_LBB0_142
-nav_LBB0_269:
+        jmp nav_LBB0_141
+nav_LBB0_267:
         mov eax, ebx
         cdq
         push -19
@@ -1374,51 +1381,51 @@ nav_LBB0_269:
         mov eax, 0
         cmovs esi, eax
         mov dword[rdx + 819224], esi
-nav_LBB0_270:
+nav_LBB0_268:
         and qword[last_click], 0
-        jmp nav_LBB0_142
-nav_LBB0_271:
+        jmp nav_LBB0_141
+nav_LBB0_269:
         push 9
         pop rdi
-        jmp nav_LBB0_82
-nav_LBB0_272:
+        jmp nav_LBB0_81
+nav_LBB0_270:
         test ecx, ecx
         sete cl
         lea edx, [r14 - 1]
         cmp edx, 26
         setae dl
-        test cl, dl
-        jne nav_LBB0_282
+        test dl, cl
+        jne nav_LBB0_280
         cmp eax, 19
-        je nav_LBB0_393
+        je nav_LBB0_391
         cmp eax, 38
-        je nav_LBB0_392
+        je nav_LBB0_390
         cmp eax, 30
-        jne nav_LBB0_295
+        jne nav_LBB0_293
         mov rcx, qword[nav_list]
         xor edx, edx
-nav_LBB0_277:
+nav_LBB0_275:
         movsxd rsi, dword[rcx + 819216]
         cmp rdx, rsi
-        jge nav_LBB0_295
+        jge nav_LBB0_293
         mov byte[rcx + rdx + 786448], 1
         inc rdx
-        jmp nav_LBB0_277
-nav_LBB0_279:
+        jmp nav_LBB0_275
+nav_LBB0_277:
         xor eax, eax
-        jmp nav_LBB0_281
-nav_LBB0_280:
+        jmp nav_LBB0_279
+nav_LBB0_278:
         xor eax, eax
         cmp esi, 3
         setne al
         or eax, 14
         shl eax, 4
-nav_LBB0_281:
+nav_LBB0_279:
         or eax, r14d
         mov byte[rbp - 160], al
         lea rdi, [rbp - 160]
-        jmp nav_LBB0_259
-nav_LBB0_282:
+        jmp nav_LBB0_257
+nav_LBB0_280:
         cmp r14d, 32
         setb al
         cmp r14d, 127
@@ -1427,7 +1434,7 @@ nav_LBB0_282:
         push 1
         pop rax
         mov r12d, eax
-        jne nav_LBB0_99
+        jne nav_LBB0_98
         mov edi, r14d
         call nav_fold
         mov dword[rbp - 56], eax
@@ -1447,9 +1454,9 @@ nav_LBB0_282:
         cmovg r13d, ebx
         push 63
         pop r12
-nav_LBB0_284:
+nav_LBB0_282:
         cmp r15d, r13d
-        je nav_LBB0_397
+        je nav_LBB0_395
         add r14d, dword[rbp - 72]
         mov eax, r14d
         cdq
@@ -1461,19 +1468,19 @@ nav_LBB0_284:
         mov rax, qword[rcx + rax + 32]
         movzx edi, byte[rax]
         test dil, dil
-        jns nav_LBB0_288
+        jns nav_LBB0_286
         lea ecx, [rdi + 11]
         cmp cl, -51
-        jae nav_LBB0_289
-nav_LBB0_287:
+        jae nav_LBB0_287
+nav_LBB0_285:
         xor edi, edi
-nav_LBB0_288:
+nav_LBB0_286:
         call nav_fold
         inc r15d
         cmp eax, dword[rbp - 56]
-        jne nav_LBB0_284
-        jmp nav_LBB0_396
-nav_LBB0_289:
+        jne nav_LBB0_282
+        jmp nav_LBB0_394
+nav_LBB0_287:
         cmp dil, -16
         push 3
         pop rcx
@@ -1487,94 +1494,94 @@ nav_LBB0_289:
         and esi, edi
         xor edx, edx
         mov edi, esi
-nav_LBB0_290:
+nav_LBB0_288:
         cmp ecx, edx
-        je nav_LBB0_288
+        je nav_LBB0_286
         movzx esi, byte[rax + rdx + 1]
         mov r8d, esi
         and r8d, -64
         cmp r8d, 128
-        jne nav_LBB0_287
+        jne nav_LBB0_285
         shl edi, 6
         and esi, 63
         or edi, esi
         inc rdx
-        jmp nav_LBB0_290
-nav_LBB0_293:
+        jmp nav_LBB0_288
+nav_LBB0_291:
         mov dword[batch.10], r13d
         mov eax, dword[batch.2]
         inc eax
         cmp eax, dword[batch.1]
-        jne nav_LBB0_297
+        jne nav_LBB0_295
         cmp r13d, dword[ft_used]
         lea rbx, [nav_L_str_122]
         mov eax, 0
         cmove rbx, rax
-        jmp nav_LBB0_298
-nav_LBB0_295:
+        jmp nav_LBB0_296
+nav_LBB0_293:
         lea ecx, [rax - 45]
         cmp ecx, 1
-        ja nav_LBB0_394
+        ja nav_LBB0_392
         xor edi, edi
         cmp eax, 45
         sete dil
         call nav_stage
         push 1
         pop r12
-        jmp nav_LBB0_99
-nav_LBB0_297:
+        jmp nav_LBB0_98
+nav_LBB0_295:
         xor ebx, ebx
-nav_LBB0_298:
+nav_LBB0_296:
         test rbx, rbx
-        jne nav_LBB0_301
+        jne nav_LBB0_299
         test byte[batch.3], 1
-        je nav_LBB0_301
+        je nav_LBB0_299
         lea rdi, [source_path]
         lea rsi, [ft_source]
         call ft_append
         lea rdi, [dest_path]
         lea rsi, [ft_target]
         call ft_append
-        jmp nav_LBB0_303
-nav_LBB0_301:
+        jmp nav_LBB0_301
+nav_LBB0_299:
         test rbx, rbx
-        je nav_LBB0_303
+        je nav_LBB0_301
         xor r12d, r12d
         xor r13d, r13d
         xor edi, edi
-        jmp nav_LBB0_305
-nav_LBB0_303:
+        jmp nav_LBB0_303
+nav_LBB0_301:
         mov eax, dword[batch.9]
         mov rcx, qword[transfer]
         mov rdi, qword[rcx + rax]
         mov r13d, dword[rcx + rax + 8]
         mov r12d, dword[rcx + rax + 12]
-nav_LBB0_304:
+nav_LBB0_302:
         xor ebx, ebx
-nav_LBB0_305:
+nav_LBB0_303:
         mov al, byte[batch.3]
         mov r15d, r12d
         and r15d, 16
         test rbx, rbx
-        jne nav_LBB0_320
+        jne nav_LBB0_318
         test al, 1
-        je nav_LBB0_320
+        je nav_LBB0_318
         test r15d, r15d
-        je nav_LBB0_320
+        je nav_LBB0_318
         mov al, byte[batch.13]
         mov r14d, dword[batch.0]
         cmp r14d, 10
         setne cl
         or cl, al
         test cl, 1
-        jne nav_LBB0_311
+        jne nav_LBB0_309
         mov r14, rdi
         call cross_volume
         test eax, eax
-        je nav_LBB0_319
+        je nav_LBB0_317
         mov r14d, dword[batch.0]
         mov al, byte[batch.13]
-nav_LBB0_311:
+nav_LBB0_309:
         xor edi, edi
         cmp r14d, 10
         setne dil
@@ -1589,32 +1596,32 @@ nav_LBB0_311:
         cmove rbx, rcx
         mov rcx, qword[batch.16]
         test al, 1
-        je nav_LBB0_313
+        je nav_LBB0_311
         push 27
         pop rdi
         xor esi, esi
         xor edx, edx
-        jmp nav_LBB0_314
-nav_LBB0_313:
+        jmp nav_LBB0_312
+nav_LBB0_311:
         lea rsi, [source_path]
         mov rdx, rbx
-nav_LBB0_314:
+nav_LBB0_312:
         call kfm_mutate
         mov r12, qword[rbp - 48]
         push 15
         pop r13
         mov cl, byte[batch.13]
         test cl, cl
-        jne nav_LBB0_317
+        jne nav_LBB0_315
         cmp rax, -16
-        jne nav_LBB0_317
+        jne nav_LBB0_315
         movzx eax, byte[batch.14]
         xor eax, 1
         mov byte[batch.14], 1
-        jmp nav_LBB0_377
-nav_LBB0_317:
+        jmp nav_LBB0_375
+nav_LBB0_315:
         test rax, rax
-        jle nav_LBB0_334
+        jle nav_LBB0_332
         dec rax
         cmp byte[batch.14], 0
         mov byte[batch.14], 0
@@ -1622,20 +1629,20 @@ nav_LBB0_317:
         mov qword[batch.11], rax
         push 1
         pop rax
-        jne nav_LBB0_377
-        jmp nav_LBB0_362
-nav_LBB0_319:
+        jne nav_LBB0_375
+        jmp nav_LBB0_360
+nav_LBB0_317:
         mov al, byte[batch.3]
         mov rdi, r14
-nav_LBB0_320:
+nav_LBB0_318:
         test rbx, rbx
-        jne nav_LBB0_350
+        jne nav_LBB0_348
         test al, 1
-        je nav_LBB0_350
+        je nav_LBB0_348
         test r15d, r15d
-        jne nav_LBB0_350
+        jne nav_LBB0_348
         cmp rdi, 16385
-        jb nav_LBB0_350
+        jb nav_LBB0_348
         mov r14, qword[batch.15]
         test r14, r14
         setne al
@@ -1643,20 +1650,20 @@ nav_LBB0_320:
         cmp ecx, 2
         sete dl
         or dl, al
-        jne nav_LBB0_328
+        jne nav_LBB0_326
         mov al, 1
         cmp ecx, 10
-        jne nav_LBB0_350
+        jne nav_LBB0_348
         mov qword[rbp - 64], rdi
         call cross_volume
         test eax, eax
-        je nav_LBB0_349
+        je nav_LBB0_347
         mov r14, qword[batch.15]
         mov rdi, qword[rbp - 64]
-nav_LBB0_328:
+nav_LBB0_326:
         test r14, r14
-        je nav_LBB0_341
-nav_LBB0_329:
+        je nav_LBB0_339
+nav_LBB0_327:
         mov qword[rbp - 64], rdi
         mov r15, rdi
         sub r15, qword[batch.11]
@@ -1673,11 +1680,11 @@ nav_LBB0_329:
         call native_call
         lea rbx, [nav_L_str_146]
         test rax, rax
-        jle nav_LBB0_370
+        jle nav_LBB0_368
         mov r14, rax
         lea rbx, [nav_L_str_146]
         cmp rax, r15
-        ja nav_LBB0_370
+        ja nav_LBB0_368
         mov rcx, qword[batch.16]
         push 7
         pop rdi
@@ -1686,19 +1693,19 @@ nav_LBB0_329:
         call kfm_stream
         lea rbx, [nav_L_str_147]
         test rax, rax
-        jne nav_LBB0_370
+        jne nav_LBB0_368
         add r14, qword[batch.11]
         mov qword[batch.11], r14
         cmp r14, qword[rbp - 64]
-        jae nav_LBB0_369
-nav_LBB0_333:
+        jae nav_LBB0_367
+nav_LBB0_331:
         xor ebx, ebx
-        jmp nav_LBB0_370
-nav_LBB0_334:
+        jmp nav_LBB0_368
+nav_LBB0_332:
         cmp rax, -6
         setne dl
         or cl, dl
-        jne nav_LBB0_336
+        jne nav_LBB0_334
         cmp r14d, 10
         push 10
         pop rdi
@@ -1713,30 +1720,30 @@ nav_LBB0_334:
         lea rsi, [source_path]
         mov rdx, rbx
         call kfm_mutate
-nav_LBB0_336:
+nav_LBB0_334:
         lea rcx, [rax + 15]
         cmp rcx, 1
-        ja nav_LBB0_345
+        ja nav_LBB0_343
         cmp rax, -14
         mov dword[batch.12], 1
         lea rbx, [nav_L_str_129]
         lea rcx, [nav_L_str_128]
         cmove rbx, rcx
-nav_LBB0_338:
+nav_LBB0_336:
         mov byte[batch.14], 0
         test rax, rax
-        je nav_LBB0_340
+        je nav_LBB0_338
         cmp dword[batch.12], 0
-        je nav_LBB0_374
-nav_LBB0_340:
+        je nav_LBB0_372
+nav_LBB0_338:
         mov byte[batch.13], 0
         and qword[batch.11], 0
-        jmp nav_LBB0_374
-nav_LBB0_341:
+        jmp nav_LBB0_372
+nav_LBB0_339:
         mov rax, rdi
         shr rax, 32
         lea rbx, [nav_L_str_143]
-        jne nav_LBB0_370
+        jne nav_LBB0_368
         mov r15, rdi
         push 4
         pop rdi
@@ -1747,7 +1754,7 @@ nav_LBB0_341:
         call native_call
         lea rbx, [nav_L_str_144]
         test rax, rax
-        js nav_LBB0_370
+        js nav_LBB0_368
         mov r14, rax
         mov rcx, qword[batch.16]
         push 6
@@ -1757,7 +1764,7 @@ nav_LBB0_341:
         pop rdx
         call kfm_stream
         test rax, rax
-        je nav_LBB0_382
+        je nav_LBB0_380
         push 6
         pop rdi
         mov rsi, r14
@@ -1766,41 +1773,41 @@ nav_LBB0_341:
         xor r8d, r8d
         call native_call
         lea rbx, [nav_L_str_145]
-        jmp nav_LBB0_370
-nav_LBB0_345:
+        jmp nav_LBB0_368
+nav_LBB0_343:
         lea rbx, [nav_L_str_130]
         cmp rax, -12
-        je nav_LBB0_338
+        je nav_LBB0_336
         test rax, rax
-        je nav_LBB0_380
+        je nav_LBB0_378
         cmp rax, -4
-        jne nav_LBB0_381
+        jne nav_LBB0_379
         lea rbx, [nav_L_str_131]
-        jmp nav_LBB0_338
-nav_LBB0_349:
+        jmp nav_LBB0_336
+nav_LBB0_347:
         mov al, byte[batch.3]
-nav_LBB0_350:
+nav_LBB0_348:
         test rbx, rbx
-        jne nav_LBB0_373
+        jne nav_LBB0_371
         test al, 1
         push 15
         pop r13
-        je nav_LBB0_374
+        je nav_LBB0_372
         mov eax, dword[batch.0]
         push 4
         pop rdi
         cmp eax, 2
-        je nav_LBB0_356
+        je nav_LBB0_354
         cmp eax, 10
-        jne nav_LBB0_355
+        jne nav_LBB0_353
         push 3
         pop rdi
-        jmp nav_LBB0_356
-nav_LBB0_355:
+        jmp nav_LBB0_354
+nav_LBB0_353:
         shr r15d, 1
         or r15d, 2
         mov edi, r15d
-nav_LBB0_356:
+nav_LBB0_354:
         cmp eax, 11
         lea rdx, [dest_path]
         mov eax, 0
@@ -1813,49 +1820,49 @@ nav_LBB0_356:
         lea rcx, [nav_L_str_131]
         cmove rbx, rcx
         test rax, rax
-        jne nav_LBB0_375
-nav_LBB0_357:
+        jne nav_LBB0_373
+nav_LBB0_355:
         mov al, byte[batch.7]
         cmp al, 1
-        jne nav_LBB0_359
+        jne nav_LBB0_357
         mov ecx, dword[batch.10]
         mov dword[batch.9], ecx
-nav_LBB0_359:
+nav_LBB0_357:
         mov ecx, dword[batch.2]
         inc ecx
         mov dword[batch.2], ecx
         cmp ecx, dword[batch.1]
         mov r12, qword[rbp - 48]
-        jne nav_LBB0_362
+        jne nav_LBB0_360
         cmp dword[batch.8], 0
-        je nav_LBB0_363
+        je nav_LBB0_361
         mov dword[dialog], 7
-        jmp nav_LBB0_368
-nav_LBB0_362:
+        jmp nav_LBB0_366
+nav_LBB0_360:
         call repaint_due
-        jmp nav_LBB0_377
-nav_LBB0_363:
+        jmp nav_LBB0_375
+nav_LBB0_361:
         cmp byte[batch.3], 1
-        jne nav_LBB0_365
+        jne nav_LBB0_363
         xor edi, edi
         call end_batch
-        jmp nav_LBB0_368
-nav_LBB0_365:
+        jmp nav_LBB0_366
+nav_LBB0_363:
         test al, al
-        je nav_LBB0_367
+        je nav_LBB0_365
         mov rax, qword[transfer]
         mov eax, dword[rax + 20]
         mov dword[batch.9], eax
-nav_LBB0_367:
+nav_LBB0_365:
         mov byte[batch.3], 1
         and dword[batch.2], 0
         call clock_ticks
         mov qword[batch.17], rax
-nav_LBB0_368:
+nav_LBB0_366:
         push 1
         pop rax
-        jmp nav_LBB0_377
-nav_LBB0_369:
+        jmp nav_LBB0_375
+nav_LBB0_367:
         mov rsi, qword[batch.15]
         dec rsi
         push 5
@@ -1867,54 +1874,54 @@ nav_LBB0_369:
         call native_call
         lea rbx, [nav_L_str_148]
         test rax, rax
-        je nav_LBB0_383
-nav_LBB0_370:
+        je nav_LBB0_381
+nav_LBB0_368:
         test rbx, rbx
-        jne nav_LBB0_373
+        jne nav_LBB0_371
         cmp qword[batch.15], 0
         push 15
         pop r13
-        je nav_LBB0_374
+        je nav_LBB0_372
         call repaint_due
-        jmp nav_LBB0_376
-nav_LBB0_373:
+        jmp nav_LBB0_374
+nav_LBB0_371:
         push 15
         pop r13
-nav_LBB0_374:
+nav_LBB0_372:
         test rbx, rbx
-        je nav_LBB0_357
-nav_LBB0_375:
+        je nav_LBB0_355
+nav_LBB0_373:
         mov rdi, rbx
         call end_batch
         push 1
         pop rax
-nav_LBB0_376:
+nav_LBB0_374:
         mov r12, qword[rbp - 48]
-nav_LBB0_377:
+nav_LBB0_375:
         or r12d, eax
-nav_LBB0_378:
+nav_LBB0_376:
         test r12d, r12d
         je nav_LBB0_7
         call nav_draw
         jmp nav_LBB0_7
-nav_LBB0_380:
+nav_LBB0_378:
         xor ebx, ebx
-        jmp nav_LBB0_338
-nav_LBB0_381:
+        jmp nav_LBB0_336
+nav_LBB0_379:
         lea rbx, [nav_L_str_132]
-        jmp nav_LBB0_338
-nav_LBB0_382:
+        jmp nav_LBB0_336
+nav_LBB0_380:
         inc r14
         mov qword[batch.15], r14
         mov rdi, r15
-        jmp nav_LBB0_329
-nav_LBB0_383:
+        jmp nav_LBB0_327
+nav_LBB0_381:
         mov eax, r13d
         shl rax, 8
         mov edx, r12d
         or rdx, rax
         cmp dword[batch.0], 10
-        jne nav_LBB0_387
+        jne nav_LBB0_385
         mov rax, qword[batch.15]
         dec rax
         mov rcx, qword[batch.16]
@@ -1924,32 +1931,32 @@ nav_LBB0_383:
         call kfm_move_stream
         lea rbx, [nav_L_str_131]
         cmp rax, -4
-        je nav_LBB0_370
+        je nav_LBB0_368
         cmp rax, -12
-        jne nav_LBB0_390
+        jne nav_LBB0_388
         lea rbx, [nav_L_str_149]
-        jmp nav_LBB0_370
-nav_LBB0_387:
+        jmp nav_LBB0_368
+nav_LBB0_385:
         mov rcx, qword[batch.16]
         push 24
         pop rdi
         lea rsi, [source_path]
         call kfm_stream
         test rax, rax
-        je nav_LBB0_389
+        je nav_LBB0_387
         cmp rax, -4
         lea rbx, [nav_L_str_151]
         lea rax, [nav_L_str_131]
         cmove rbx, rax
-        jmp nav_LBB0_370
-nav_LBB0_389:
+        jmp nav_LBB0_368
+nav_LBB0_387:
         xor edi, edi
         call close_stream
-        jmp nav_LBB0_333
-nav_LBB0_390:
+        jmp nav_LBB0_331
+nav_LBB0_388:
         lea rbx, [nav_L_str_150]
         test rax, rax
-        js nav_LBB0_370
+        js nav_LBB0_368
         and qword[batch.15], 0
         and qword[batch.11], 0
         xor ecx, ecx
@@ -1959,40 +1966,40 @@ nav_LBB0_390:
         lea rcx, [nav_L_str_128]
         cmovne rax, rcx
         mov rbx, rax
-        jmp nav_LBB0_370
-nav_LBB0_392:
+        jmp nav_LBB0_368
+nav_LBB0_390:
         push 1
         pop rbx
         mov edi, ebx
         call nav_start_edit
-        jmp nav_LBB0_227
-nav_LBB0_393:
+        jmp nav_LBB0_226
+nav_LBB0_391:
         push 5
-        jmp nav_LBB0_219
-nav_LBB0_394:
+        jmp nav_LBB0_218
+nav_LBB0_392:
         push 1
         pop r12
         cmp eax, 47
-        jne nav_LBB0_99
+        jne nav_LBB0_98
         call begin_paste
-        jmp nav_LBB0_98
-nav_LBB0_396:
+        jmp nav_LBB0_97
+nav_LBB0_394:
         mov edi, r14d
         xor esi, esi
         xor edx, edx
         call choose
-nav_LBB0_397:
+nav_LBB0_395:
         push 1
         pop rax
         mov r12d, eax
         push 15
         pop r13
-        jmp nav_LBB0_99
-nav_LBB0_398:
+        jmp nav_LBB0_98
+nav_LBB0_396:
         push 1
         pop rdi
         call close_stream
-nav_LBB0_399:
+nav_LBB0_397:
         add rsp, 120
         pop rbx
         pop r12
@@ -2004,12 +2011,12 @@ nav_LBB0_399:
 configure:
         push rbp
         mov rbp, rsp
-        mov edi, 1972816
+        mov edi, 1972304
         add rdi, qword[nav_store]
         lea rsi, [nav_L_str_3]
         mov edx, 4096
         call config
-        mov edi, 1976912
+        mov edi, 1976400
         add rdi, qword[nav_store]
         lea rsi, [nav_L_str_4]
         mov edx, 8192
@@ -2181,9 +2188,9 @@ nav_LBB2_36:
         lea r14, [rbp - 93]
 nav_LBB2_37:
         mov rdi, r14
-        mov esi, 992
+        mov esi, 984
         call ft_length
-        cmp eax, 992
+        cmp eax, 984
         mov r8, qword[rbp - 48]
         je nav_LBB2_53
         mov r12d, eax
@@ -2325,7 +2332,7 @@ nav_LBB2_59:
         jne nav_LBB2_67
         mov rax, qword[nav_store]
         movsxd rcx, dword[nav_page]
-        imul rcx, rcx, 5096
+        imul rcx, rcx, 5088
         lea r15, [rax + rcx]
         add r15, 1646672
         lea rsi, [r14 + 819236]
@@ -2333,7 +2340,7 @@ nav_LBB2_59:
         call copy_path
         mov rcx, qword[r14 + 819220]
         movsxd rax, dword[r14 + 819220]
-        mov qword[r15 + 5088], rcx
+        mov qword[r15 + 5080], rcx
         cmp dword[r14 + 819216], 0
         je nav_LBB2_61
         imul rax, rax, 24
@@ -2374,13 +2381,13 @@ nav_LBB2_67:
         xor r8d, r8d
         push 64
         pop rax
-        mov r9d, 5096
+        mov r9d, 5088
 nav_LBB2_71:
-        cmp r8, 321048
+        cmp r8, 320544
         je nav_LBB2_74
         lea rdi, [rdx + r8]
         lea rsi, [rdi + r9]
-        mov ecx, 5096
+        mov ecx, 5088
         rep movsb
         add r8, r9
         jmp nav_LBB2_71
@@ -2751,7 +2758,7 @@ nav_LBB3_24:
         test byte[r14], 16
         jne nav_LBB3_34
         mov rbx, qword[nav_store]
-        mov eax, 1972816
+        mov eax, 1972304
         add rbx, rax
         mov rdi, qword[r14 + 16]
         call extension
@@ -3530,7 +3537,7 @@ history_move:
         jge nav_LBB6_6
         mov rax, qword[nav_store]
         mov ecx, r14d
-        imul rcx, rcx, 5096
+        imul rcx, rcx, 5088
         lea rbx, [rax + rcx]
         add rbx, 1646672
         push -1
@@ -3540,14 +3547,14 @@ history_move:
         test eax, eax
         je nav_LBB6_6
         mov dword[nav_page], r14d
-        mov eax, dword[rbx + 5092]
+        mov eax, dword[rbx + 5084]
         mov rcx, qword[nav_list]
         mov dword[rcx + 819224], eax
         lea rdi, [rbx + 4096]
         call nav_find
         test eax, eax
         jns nav_LBB6_5
-        mov eax, dword[rbx + 5088]
+        mov eax, dword[rbx + 5080]
 nav_LBB6_5:
         mov edi, eax
         xor esi, esi
@@ -3837,7 +3844,7 @@ resize_names:
         mov ecx, dword[client_height]
         imul rcx, rax
         lea rdx, [r15 + 4*rcx]
-        add rdx, 1985104
+        add rdx, 1984592
         xor r14d, r14d
         push 13
         pop rdi
@@ -3848,8 +3855,8 @@ resize_names:
         call native_call
         test rax, rax
         jle nav_LBB16_2
-        add r15, 1985104
-        lea rcx, [rax + 1985104]
+        add r15, 1984592
+        lea rcx, [rax + 1984592]
         mov qword[name_base], rcx
         mov dword[name_blocks], ebx
         mov qword[client_prefix], r15
@@ -5405,7 +5412,7 @@ move_editor:
         push rax
         mov ebx, esi
         xor eax, eax
-        cmp edi, 327
+        cmp di, 327
         je nav_LBB37_13
         cmp edi, 331
         je nav_LBB37_5
@@ -5546,7 +5553,7 @@ open_current:
         add rax, 16
         test byte[rax], 16
         jne nav_LBB39_14
-        mov ebx, 1976912
+        mov ebx, 1976400
         add rbx, qword[nav_store]
         mov rdi, qword[rax + 16]
         call extension

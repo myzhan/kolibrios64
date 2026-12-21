@@ -9,7 +9,7 @@ extern long native_call(long, long, long, long, long);
 #define VISIBLE_ROWS ((HEIGHT-50-LIST_TOP)/ROW_HEIGHT)
 #define LIST_HEIGHT (VISIBLE_ROWS*ROW_HEIGHT)
 #define FOOTER_Y (HEIGHT-20)
-extern unsigned long text_key_event(void);
+extern unsigned long kfm_key_event(void), text_key_event(void);
 extern unsigned kfm_media(unsigned long *), kfm_modifiers(void);
 extern unsigned long nav_pointer(void);
 extern int kfm_scroll(unsigned *), kfm_hscroll(unsigned *);
@@ -951,12 +951,12 @@ void kfm_main(const char *arg) {
         unsigned row = function_row(kfm_modifiers());
         if (row != modifier_row) {modifier_row = row;dirty = 1;}
         if (events & 1) {
-            unsigned long packed = text_key_event();
-            unsigned raw = packed >> 32;
+            unsigned long packed = kfm_key_event();
+            unsigned raw = (packed >> 32) & 0xffff;
             if (raw && !(raw & 128)) {
                 last_click = 0;
                 scroll_pane = -1;
-                if (on_key(raw, (unsigned)packed, kfm_modifiers())) return;
+                if (on_key(raw, (unsigned)packed, packed >> 48)) return;
                 dirty = 1;
             }
         }

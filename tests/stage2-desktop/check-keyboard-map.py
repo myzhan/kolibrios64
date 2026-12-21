@@ -63,10 +63,11 @@ def check(art, bin_dir, usb):
         ui.key('ret')
         HW['wait_frame'](guest, 'keyboard-map-ready', ready)
         for key in ('a', 'shift-a', 'alt-a', 'alt-b', 'caps_lock', 'a',
-                    'shift-a', 'caps_lock', 'ctrl-a', 'alt_r-a', 'a', 'semicolon', 'a'):
+                    'shift-a', 'caps_lock', 'ctrl-a', 'alt_r-a', 'a', 'semicolon', 'a',
+                    'shift-f6', 'ctrl_r-f6', 'f6'):
             ui.key(key)
         HW['wait_frame'](guest, 'keyboard-map-exit', exit_status)
-    print(f'PASS ({"USB" if usb else "PS/2"}): get, set, reset, modifier planes, queued Unicode, raw key codes and CP866 paste')
+    print(f'PASS ({"USB" if usb else "PS/2"}): get, set, reset, modifier planes, queued Unicode, modifier snapshots, raw key codes and CP866 paste')
 
 
 if __name__ == '__main__':

@@ -259,8 +259,12 @@ def check(art, disk):
         ui.key(key)
     disk_wait('The name editor should paste text without initiating a file transfer',
               lambda fs: fs.read('/AAB/CLIP.TXT') == b'' and 'TEMP.TXT' not in names(fs,'/AAB'))
-    for key in ('backspace', 'down', 'ret', 'down', 'shift-f6'):
+    for key in ('backspace', 'down', 'ret', 'down'):
         ui.key(key)
+    small('0:/AAC', 448, 5, 0xbbddff)
+    # Shift can be released before KFM drains the F6 make. The queued
+    # chord must still rename, while plain F6 above must still move.
+    UI['runtime']['monitor'](art, 'sendkey shift-f6 5')
     text('Rename selected item',168,178,'ade8f4','263b4c')
     tiles = (ROOT / 'user/charsets/fonts/CJK16.RAW').read_bytes()
     points, expected = [], []

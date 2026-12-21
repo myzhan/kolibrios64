@@ -4,7 +4,7 @@ typedef unsigned U;
 typedef unsigned long UL;
 typedef unsigned char Byte;
 extern long native_call(long,long,long,long,long),load_bounded(const char *,void *,long);
-extern UL text_key_event(void);
+extern UL kfm_key_event(void);
 extern U kfm_media(UL *), kfm_modifiers(void);
 extern int kfm_scroll(U *);
 extern U kfm_side_press(void);
@@ -457,8 +457,8 @@ static void nav_cycle(U character,int backward) {
     }
 }
 static int nav_key(void) {
-    UL key=text_key_event();
-    U scan=key>>32,raw=scan&255,character=(U)key,mods=kfm_modifiers();
+    UL key=kfm_key_event();
+    U scan=(key>>32)&65535,raw=scan&255,character=(U)key,mods=key>>48;
     if(!raw || raw&128) return 0;
     int shift=mods&3,ctrl=mods&4;
     last_click=0;status=0;

@@ -179,7 +179,7 @@ static const char *apply_resolution(void);
         ('    draw_popup();','    draw_eolite_dialog();'),
         ('static void draw_popup(void);','static void draw_eolite_dialog(void);'),
         ('#include "kfm2.h"',header+'\n#include "eolite.h"'),
-        ('if (key_kfm2(raw, (unsigned)packed, kfm_modifiers()))','if (eolite_key(raw, (unsigned)packed, kfm_modifiers()))'),
+        ('if (key_kfm2(raw, (unsigned)packed, packed >> 48))','if (eolite_key(raw, (unsigned)packed, packed >> 48))'),
         ('if (xy >= 0 && (buttons & 256)) {',
          'dirty |= middle_gesture(xy,buttons);\n'
          '            if (xy >= 0 && (buttons & 512) && dialog == BROWSE) {\n'

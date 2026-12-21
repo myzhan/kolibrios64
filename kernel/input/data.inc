@@ -100,6 +100,7 @@ input_custom_stock_keymaps db KEYBOARD_STOCK_BYTES dup 0
 input_custom_keymaps       db KEYBOARD_LAYOUT_BYTES dup 0
 input_keymap_staging       db KEYBOARD_MAP_BYTES dup 0
 input_kbd_layout           db INPUT_KBD_CAP dup 0
+input_kbd_event_mods       dw INPUT_KBD_CAP dup 0
 end if
 
 ; tail padding, emitted as data so the file keeps every zero byte

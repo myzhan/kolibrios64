@@ -41,38 +41,35 @@ app_h_keypanel:
         jz      .makes
         and     r14d, not PANEL_ALT
 .makes:
+        ; Overlay synthetic modifiers only on this sequence. Physical
+        ; keyboard state stays intact, including keys held after release.
         xor     r8d, r8d
         mov     r10d, INPUT_SC_LSHIFT
         test    r14b, PANEL_SHIFT
         jz      .ctrl_down
+        or      r15d, INPUT_MOD_LSHIFT
         call    .enqueue
 .ctrl_down:
         mov     r10d, INPUT_SC_CTRL
         test    r14b, PANEL_CTRL
         jz      .alt_down
+        or      r15d, INPUT_MOD_CTRL
         call    .enqueue
 .alt_down:
         mov     r10d, INPUT_SC_ALT
         test    r14b, PANEL_ALT
         jz      .key
+        or      r15d, INPUT_MOD_ALT
         call    .enqueue
 .key:
         mov     r10d, ebx
+        test    r13b,PANEL_CAPS
+        jz      .translate
+        xor     r15d,INPUT_MOD_CAPS
+.translate:
         test    ebx, INPUT_RAW_E0_FLAG
         jnz     .make
         mov     r11d,r15d
-        test    r13b,PANEL_SHIFT
-        jz      .alt_layout
-        or      r11d,INPUT_MOD_LSHIFT
-.alt_layout:
-        test    r13b,PANEL_ALT
-        jz      .caps
-        or      r11d,INPUT_MOD_ALT
-.caps:
-        test    r13b,PANEL_CAPS
-        jz      .translate
-        xor     r11d,INPUT_MOD_CAPS
-.translate:
         mov     r9d,ebx
         call    input_translate_layout
 .make:
@@ -83,16 +80,19 @@ app_h_keypanel:
         mov     r10d, INPUT_SC_ALT or INPUT_SCANCODE_BREAK
         test    r14b, PANEL_ALT
         jz      .ctrl_up
+        and     r15d, not INPUT_MOD_ALT
         call    .enqueue
 .ctrl_up:
         mov     r10d, INPUT_SC_CTRL or INPUT_SCANCODE_BREAK
         test    r14b, PANEL_CTRL
         jz      .shift_up
+        and     r15d, not INPUT_MOD_CTRL
         call    .enqueue
 .shift_up:
         mov     r10d, INPUT_SC_LSHIFT or INPUT_SCANCODE_BREAK
         test    r14b, PANEL_SHIFT
         jz      .ok
+        and     r15d, not INPUT_MOD_LSHIFT
         call    .enqueue
         jmp     .ok
 .register:
@@ -129,7 +129,8 @@ app_h_keypanel:
         app_leave
         ret
 .enqueue:
-        jmp     input_publish_key
+        mov     r11d,r15d
+        jmp     input_publish_key.with_modifiers
 
 ; RBP is the exiting task.
 app_input_release:

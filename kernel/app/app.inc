@@ -318,6 +318,10 @@ if defined K64_RUNTIME
 .text:
         ; app_h_system already entered with R12 pointing at the frame.
         mov     r13d,1
+        jmp     .read
+.event:
+        mov     r13d,2
+        mov     qword [r12+CPU_FRAME_R9],0
 .read:
         mov     rbx, [app_window_running]
         cmp     byte [rbx + task_focus_lost], 0
@@ -371,9 +375,14 @@ end if
 if defined K64_RUNTIME
         test    r13d,r13d
         jz      .track
+        shr     eax,4
+        cmp     r13d,2
+        jne     .decode_text
+        movzx   r9d,word [input_kbd_event_mods+rax*2]
+        mov     [r12+CPU_FRAME_R9],r9
+.decode_text:
         cmp     edx,128
         jb      .track
-        shr     eax,4
         movzx   eax,byte [input_kbd_layout+rax]
         call    input_text_codepoint
 .track:

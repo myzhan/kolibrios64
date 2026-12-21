@@ -71,6 +71,8 @@ app_h_system:
 .not_session:
         cmp     rax,SYSTEM_READ_KEY_TEXT
         je      app_h_read_key.text
+        cmp     rax,SYSTEM_READ_KEY_EVENT
+        je      app_h_read_key.event
         lea     rdx,[rax-SYSTEM_PPPOE_OPEN]
         cmp     rdx,SYSTEM_PPPOE_CLOSE-SYSTEM_PPPOE_OPEN
         ja      .not_pppoe

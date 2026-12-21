@@ -112,7 +112,7 @@ long native_call(long n,long a,long b,long c,long d) {
 
 unsigned kfm_media(unsigned long *gen){*gen=generation;return 1;}
 unsigned kfm_modifiers(void){return 0;}
-unsigned long text_key_event(void){return 0;}
+unsigned long kfm_key_event(void){return 0;}
 unsigned long nav_pointer(void){return 0;}
 int kfm_scroll(unsigned *p){return 0;}
 int kfm_hscroll(unsigned *p){return 0;}

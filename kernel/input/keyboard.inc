@@ -281,6 +281,10 @@ end if
 ; Both physical input and the key panel publish here with interrupts off.
 ; The caller has reserved a slot. Keep the original 16-byte ABI unchanged.
 input_publish_key:
+if defined K64_RUNTIME
+        mov     r11b,[input_kbd_mods]
+.with_modifiers:
+end if
         mov     rax, [input_kbd_used]
         input_kbd_slot
         lea     rdx, [input_kbd_buf]
@@ -290,6 +294,9 @@ if defined K64_RUNTIME
         shr     eax,4
         mov     dl,byte [desktop_keyboard_layout]
         mov     [input_kbd_layout+rax],dl
+        mov     byte [input_kbd_event_mods+rax*2],r11b
+        mov     dl,byte [desktop_hotkey_mods]
+        mov     byte [input_kbd_event_mods+rax*2+1],dl
 end if
         inc     qword [input_kbd_used]
         ret

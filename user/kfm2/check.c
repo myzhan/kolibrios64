@@ -58,7 +58,7 @@ unsigned long ft_revision(void){return revision;}
 long ft_pop_at(unsigned long n){assert(n==revision);++revision;return 0;}
 long ft_stat(const char *p,unsigned long *n){return -1;}
 long ft_mutate(unsigned a,const char *b,const char *c,unsigned long d){abort();}
-unsigned long text_key_event(void){return 0;}
+unsigned long kfm_key_event(void){return 0;}
 unsigned kfm_media(unsigned long *a){*a=0;return 1;}
 static unsigned mouse_mods;
 unsigned kfm_modifiers(void){return mouse_mods;}

@@ -17,6 +17,26 @@ kfm_mutate:
         mov     eax,11
         syscall
         ret
+; SysV packed result: Unicode, Set 1 code, then the modifier snapshot.
+kfm_key_event:
+        mov     edi,SYSTEM_READ_KEY_EVENT
+        mov     eax,SYS_SYSTEM
+        syscall
+if defined KFAR_SIDE_KEYS
+        test    r9d,INPUT_SIDE_RCTRL shl 8
+        movzx   r9d,r9b
+        jz      .packed
+        or      r9d,256
+.packed:
+else
+        movzx   r9d,r9b
+end if
+        shl     r9,48
+        shl     rdx,32
+        or      rax,rdx
+        or      rax,r9
+        ret
+
 kfm_modifiers:
         mov     edi,SYSTEM_INPUT_ACTIVITY
         mov     eax,SYS_SYSTEM
