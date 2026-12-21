@@ -229,7 +229,7 @@ dlg_LBB6_2:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jle dlg_LBB6_61
+        jle dlg_LBB6_63
         mov r14, rax
         push 10
         pop r13
@@ -241,16 +241,16 @@ dlg_LBB6_2:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js dlg_LBB6_60
+        js dlg_LBB6_62
         mov r12, rdx
         mov qword[rbp - 48], rax
         mov eax, dword[rbx]
         cmp eax, 1
-        lea rcx, [dlg_L_str_4]
-        lea rdx, [dlg_L_str_5]
+        lea rcx, [dlg_L_str_5]
+        lea rdx, [dlg_L_str_6]
         cmove rdx, rcx
         cmp eax, 2
-        lea rax, [dlg_L_str_3]
+        lea rax, [dlg_L_str_4]
         cmovne rax, rdx
         xor r15d, r15d
 dlg_LBB6_5:
@@ -307,7 +307,7 @@ dlg_LBB6_14:
         sub edx, r8d
         call copy_field
         test eax, eax
-        je dlg_LBB6_39
+        je dlg_LBB6_41
 dlg_LBB6_15:
         mov eax, r13d
         inc r13d
@@ -330,10 +330,10 @@ dlg_LBB6_17:
 dlg_LBB6_21:
         cmp r13d, 4093
         jbe dlg_LBB6_22
-dlg_LBB6_39:
+dlg_LBB6_41:
         test r12, r12
         mov r15, qword[rbp - 48]
-        js dlg_LBB6_59
+        js dlg_LBB6_61
         push 10
         pop rdi
         push 21
@@ -342,7 +342,7 @@ dlg_LBB6_39:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-dlg_LBB6_59:
+dlg_LBB6_61:
         push 10
         pop rdi
         push 21
@@ -351,7 +351,7 @@ dlg_LBB6_59:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-dlg_LBB6_60:
+dlg_LBB6_62:
         push 10
         pop rdi
         push 49
@@ -360,7 +360,7 @@ dlg_LBB6_60:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-dlg_LBB6_61:
+dlg_LBB6_63:
         mov eax, dword[rbx + 4]
         add rsp, 8
         pop rbx
@@ -384,13 +384,13 @@ dlg_LBB6_22:
         sub edx, r13d
         call copy_field
         test eax, eax
-        je dlg_LBB6_39
+        je dlg_LBB6_41
 dlg_LBB6_25:
         inc r13d
         cmp byte[r14 + r13], 0
         jne dlg_LBB6_25
         cmp r13d, 4094
-        ja dlg_LBB6_39
+        ja dlg_LBB6_41
         lea eax, [r13 + 1]
         mov edx, r13d
         jmp dlg_LBB6_28
@@ -416,60 +416,72 @@ dlg_LBB6_36:
         mov rcx, r14
         xor r8d, r8d
         call native_call
-        test rax, rax
-        jle dlg_LBB6_39
         mov r13, rax
+        cmp rax, -3
+        jne dlg_LBB6_38
+        lea rdx, [dlg_L_str_1]
+        push 10
+        pop rdi
+        push 26
+        pop rsi
+        mov rcx, r14
+        xor r8d, r8d
+        call native_call
+        mov r13, rax
+dlg_LBB6_38:
+        test r13, r13
+        jle dlg_LBB6_41
         push 10
         pop rdi
         push 22
         pop rsi
         mov rdx, r12
-        mov rcx, rax
+        mov rcx, r13
         xor r8d, r8d
         call native_call
         test rax, rax
-        js dlg_LBB6_38
+        js dlg_LBB6_40
         mov rsi, qword[rbx + 9240]
         mov rdi, r13
         call wait_for
         test rax, rax
         mov r15, qword[rbp - 48]
-        js dlg_LBB6_59
+        js dlg_LBB6_61
         mov rdi, r15
         mov rsi, r14
         call read_reply
         test rax, rax
-        je dlg_LBB6_52
+        je dlg_LBB6_54
         lea rcx, [rax - 2]
         cmp rcx, 4094
-        ja dlg_LBB6_59
+        ja dlg_LBB6_61
         cmp byte[r14 + rax - 1], 0
-        jne dlg_LBB6_59
+        jne dlg_LBB6_61
         cmp byte[r14], 0
-        je dlg_LBB6_59
+        je dlg_LBB6_61
         mov rdi, rbx
         mov rsi, r14
         call remember
         test eax, eax
-        je dlg_LBB6_59
+        je dlg_LBB6_61
         lea rdi, [rbx + 8]
         mov rsi, r14
         mov edx, 4096
         call copy_field
         test eax, eax
-        je dlg_LBB6_59
+        je dlg_LBB6_61
         mov dword[rbx + 4], 1
-        jmp dlg_LBB6_59
+        jmp dlg_LBB6_61
 dlg_LBB6_30:
         mov r8d, dword[rcx]
         test r8d, r8d
         je dlg_LBB6_36
         cmp r8d, 256
-        ja dlg_LBB6_39
+        ja dlg_LBB6_41
         mov esi, 4095
         sub esi, edx
         cmp r8d, esi
-        ja dlg_LBB6_39
+        ja dlg_LBB6_41
         xor edx, edx
         mov rsi, 1125899906842677
         xor edi, edi
@@ -480,35 +492,35 @@ dlg_LBB6_34:
         mov r9b, byte[rcx + rdx + 4]
         mov r8d, eax
         test r9b, r9b
-        je dlg_LBB6_42
+        je dlg_LBB6_44
         lea r10d, [r9 - 127]
         cmp r10b, -94
-        jb dlg_LBB6_39
+        jb dlg_LBB6_41
         movzx r10d, r9b
         add r10d, -42
         cmp r10d, 50
-        ja dlg_LBB6_48
+        ja dlg_LBB6_50
         bt rsi, r10
-        jb dlg_LBB6_39
-dlg_LBB6_48:
+        jb dlg_LBB6_41
+dlg_LBB6_50:
         inc eax
         mov byte[r14 + r8], r9b
         inc edi
-        jmp dlg_LBB6_49
-dlg_LBB6_42:
+        jmp dlg_LBB6_51
+dlg_LBB6_44:
         test edi, edi
-        je dlg_LBB6_39
+        je dlg_LBB6_41
         lea r9, [rdx + 1]
         xor edi, edi
         cmp r9, r10
-        jae dlg_LBB6_49
+        jae dlg_LBB6_51
         inc eax
         mov byte[r14 + r8], 44
-dlg_LBB6_49:
+dlg_LBB6_51:
         mov r8d, dword[rcx]
         inc rdx
         jmp dlg_LBB6_34
-dlg_LBB6_38:
+dlg_LBB6_40:
         push 13
         pop rdi
         push 2
@@ -520,13 +532,13 @@ dlg_LBB6_38:
         mov rdi, r13
         xor esi, esi
         call wait_for
-        jmp dlg_LBB6_39
-dlg_LBB6_52:
+        jmp dlg_LBB6_41
+dlg_LBB6_54:
         and dword[rbx + 4], 0
-        jmp dlg_LBB6_59
+        jmp dlg_LBB6_61
 dlg_LBB6_35:
         test edi, edi
-        jne dlg_LBB6_39
+        jne dlg_LBB6_41
         jmp dlg_LBB6_36
 wait_for:
         push rbp
@@ -651,7 +663,7 @@ dlg_LBB9_5:
         mov byte[rax - 1], 64
         push 60
         pop rcx
-        lea rdx, [dlg_L_str_1]
+        lea rdx, [dlg_L_str_2]
 dlg_LBB9_6:
         cmp rcx, -4
         je dlg_LBB9_7
@@ -666,7 +678,7 @@ dlg_LBB9_6:
 dlg_LBB9_7:
         lea rcx, [rbp - 48]
         mov byte[rcx + 17], 0
-        lea rdx, [dlg_L_str_2]
+        lea rdx, [dlg_L_str_3]
         push 10
         pop rdi
         push 26
@@ -717,16 +729,18 @@ dlg_LBB9_11:
         pop rbp
         ret
 dlg_L_str:
-        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
+        db 47,83,89,83,47,70,105,108,101,32,77,97,110,97,103,101,114,115,47,79,80,69,78,68,73,65,76,0
 dlg_L_str_1:
-        db 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,0
+        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
 dlg_L_str_2:
-        db 47,83,89,83,47,67,79,76,82,68,73,65,76,0
+        db 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,0
 dlg_L_str_3:
-        db 64,100,105,114,112,58,0
+        db 47,83,89,83,47,67,79,76,82,68,73,65,76,0
 dlg_L_str_4:
-        db 64,115,97,118,101,58,0
+        db 64,100,105,114,112,58,0
 dlg_L_str_5:
+        db 64,115,97,118,101,58,0
+dlg_L_str_6:
         db 64,112,105,112,101,58,0
 virtual at image_end
 

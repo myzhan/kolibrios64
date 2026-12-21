@@ -1,5 +1,6 @@
 {
     "/PROGRAMS/CHIP8.BIN": "build/user-chip8/chip8.bin",
+    "/SYS/File Managers/OPENDIAL": "build/user-files/files.bin",
     "/PROGRAMS/FILES.BIN": "build/user-files/files.bin",
     "/PROGRAMS/EOLITE.BIN": "build/user-eolite/eolite.bin",
     "/SYS/File Managers/Eolite": "build/user-eolite/eolite.bin",

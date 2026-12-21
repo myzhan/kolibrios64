@@ -118,7 +118,9 @@ int OpenDialog_start(open_dialog *d) {
     if(pipe.status<0) goto done;
     long reader=pipe.status,writer=pipe.value;
     if(!options(d,buffer,writer)) goto cleanup;
-    long pid=PROC(26,"/PROGRAMS/FILES.BIN",buffer);
+    long pid=PROC(26,"/SYS/File Managers/OPENDIAL",buffer);
+    // Older native volumes only have the Files entry point.
+    if(pid==-3) pid=PROC(26,"/PROGRAMS/FILES.BIN",buffer);
     if(pid<=0) goto cleanup;
     if(PROC(22,writer,pid)<0) {
         CALL(13,2,pid,0);

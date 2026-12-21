@@ -19,11 +19,12 @@ def check(work, bin_dir):
     disk, serial = work / 'desktop.img', work / 'serial.log'
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/DIALOG.BIN',
-             '/PROGRAMS/FILES.BIN', '/SYS/COLRDIAL', '/LIB/PROC_LIB.K64', '/LIB/SORT.K64')
+             '/SYS/File Managers/OPENDIAL', '/SYS/COLRDIAL', '/LIB/PROC_LIB.K64', '/LIB/SORT.K64')
     manifest = {p: files[p] for p in paths}
     src = work / 'example'
     src.write_bytes(b'example')
-    manifest.update({'/TEST/OTHER.BIN': src, '/TEST/Example File.txt': src})
+    manifest.update({'/SYS/Z.TXT': src, '/NEST/child/item.txt': src,
+                     '/TEST/OTHER.BIN': src, '/TEST/Example File.txt': src})
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     drive = f'if=none,id=desktop,format=raw,file={disk}'
     with HW['machine'](work, bin_dir, serial=f'file:{serial}', memory=256,
@@ -31,11 +32,11 @@ def check(work, bin_dir):
         ui = Desktop(work)
         ui.wait('boot', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
 
-        def run(args):
+        def run(args, program='dialog'):
             ui.click(32, 754)
             ui.click(100, 699)
-            for ch in ('dialog ' + args).strip():
-                ui.key({' ': 'spc', '/': 'slash', '.': 'dot'}.get(ch, ch))
+            for ch in (program + ' ' + args).strip():
+                ui.key({'"': 'shift-apostrophe', ' ': 'spc', '/': 'slash', '.': 'dot'}.get(ch, ch))
             ui.key('ret')
 
         def line(text):
@@ -75,14 +76,19 @@ def check(work, bin_dir):
 
         run('open /test txt')
         picker('Open file')
-        ui.key('ret')
+        ui.key('kp_enter')
         finish("File selected '/test/Example File.txt'")
 
         run('save /test one.dat txt')
         picker('Save file')
-        ui.key('f4')
         ui.key('ret')
         finish("File selected '/test/one.txt'")
+
+        run('save /nest one.dat txt')
+        picker('Save file')
+        for key in ('n', 'e', 'w', 'tab', 'ret', 'tab', 'kp_enter'):
+            ui.key(key)
+        finish("File selected '/nest/child/new'")
 
         run('folder /test')
         picker('Choose folder')
@@ -98,9 +104,25 @@ def check(work, bin_dir):
         color()
         ui.key('esc')
         finish('No color selected!')
+
+        run('', '"/sys/file managers/opendial"')
+        picker('Open file')
+        text = runpy.run_path(str(HERE / 'check-runod.py'))['text']
+
+        def heading(path):
+            matches = [text(path, x+12, y+8, 'ade8f4') for x, y in ((192, 224), (320, 344))]
+            ui.wait(path, lambda f: any(match(f) for match in matches))
+
+        heading('/sys')
+        ui.key('end')
+        ui.key('kp_enter')
+        heading('/sys/Z.TXT')
+        ui.key('backspace')
+        heading('/sys')
+        ui.key('esc')
     fs = Fat32(disk.read_bytes(), long_names=True)
     assert len(fs.readdir('/TEST')) == 2  # Save As returns a name only.
-    print('PASS PROC_LIB.K64, ktcc sample, filtered open, save name, folder and RGB dialogs')
+    print('PASS PROC_LIB.K64, ktcc sample, filtered open, save draft, folder, RGB and standalone preview')
 
 
 if __name__ == '__main__':

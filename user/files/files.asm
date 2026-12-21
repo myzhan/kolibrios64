@@ -11,7 +11,6 @@ org APP_CODE_BASE
 
 SYS_EXIT = 0
 SYS_BLIT = 1
-SYS_READ_KEY = 2
 SYS_POLL = 3
 SYS_OPEN = 4
 SYS_READ = 5
@@ -123,7 +122,8 @@ folder_picker   db 1
 save_picker     db 1
 picker_pipe     db 1
 picker_filter   rb PICKER_FILTER_MAX+1
-picker_suggest  rb 1024
+picker_suggest  rb PATH_BYTES
+focus_save_name db 1
 startup_chooser db 1
 association_storage
 assoc_choosing  db 1
@@ -220,6 +220,8 @@ start:
 ; PROC_LIB optional suffix: TAB directory TAB default name TAB extensions.
 ; Keeping this separate preserves the original pipe and message protocols.
 .picker_options:
+        mov     cl,[save_picker]
+        mov     [focus_save_name],cl
         cmp     byte [picker_pipe],0
         je      .exit
         mov     r12,rax
@@ -295,6 +297,29 @@ start:
         syscall
         jmp     .load_initial
 .normal:
+        ; The standalone OpenDialog has no caller to receive a selection.
+        mov     edi,PROCESS_EXEC_PATH
+        lea     rsi,[target]
+        mov     edx,PATH_BYTES
+        mov     eax,SYS_PROCESS
+        syscall
+        cmp     rax,dialog_path_len
+        jl      .files_arguments
+        lea     rsi,[target]
+        lea     rsi,[rsi+rax-dialog_path_len]
+        lea     rdi,[dialog_path]
+        mov     ecx,dialog_path_len
+.dialog_match:
+        lodsb
+        or      al,0x20
+        scasb
+        jne     .files_arguments
+        loop    .dialog_match
+        mov     dword [directory],'/sys'
+        mov     byte [directory+4],0
+        mov     rax,-1
+        jmp     .save_picker
+.files_arguments:
         cmp     byte [r14],'~'
         jne     .absolute
         inc     r14
@@ -356,6 +381,8 @@ start:
 .load_initial:
         mov     dword [last_click_row], -1
         call    load_directory
+        cmp     byte [focus_save_name],0
+        jne     .edit_save_name
         cmp     byte [show_preview], 0
         je      .paint
         cmp     byte [startup_chooser],0
@@ -372,25 +399,20 @@ start:
         call    refresh_physical_volumes
         test    eax, eax
         jnz     .paint
-        mov     eax, SYS_READ_KEY
-        cmp     byte [prompt_mode],0
-        je      .read_key
-        mov     edi,SYSTEM_READ_KEY_TEXT
+        mov     edi,SYSTEM_READ_KEY_EVENT
         mov     eax,SYS_SYSTEM
-.read_key:
         syscall
-        test    edx, edx
+        test    edx,edx
         jz      .park
-        mov     ecx, edx
-        and     ecx, 0x7f
-        cmp     ecx,0x2a
-        je      .shift_key
-        cmp     ecx,0x36
-        je      .shift_key
-        cmp     ecx, 0x1d
-        je      .control_key
-        cmp     ecx,0x38
-        je      .alt_key
+        ; Use the modifier snapshot queued with this event, including both sides.
+        mov     ecx,r9d
+        and     ecx,3
+        mov     [browse_shift],ecx
+        mov     ecx,r9d
+        and     ecx,4
+        mov     [browse_ctrl],ecx
+        and     r9d,8
+        mov     [browse_alt],r9d
         test    edx, 0x80               ; release
         jnz     .key
         cmp     dword [od_running],0
@@ -572,8 +594,11 @@ start:
 .file_commands:
         cmp     byte [save_picker], 0
         je      .browse_commands
+        cmp     edx, 0x0f              ; Tab toggles focus between name and list
+        je      .edit_save_name
         cmp     edx, 0x3e
         jne     .browse_commands
+.edit_save_name:
         mov     ebx, EDIT_SAVE_NAME
         jmp     .start_prompt
 .browse_commands:
@@ -582,6 +607,8 @@ start:
         cmp     edx, 0x40               ; F6
         je      .volume
         cmp     edx, 0x1c
+        je      .open
+        cmp     edx, 0x11c
         je      .open
         cmp     qword [picker_pid], 0
         jne     .key
@@ -779,36 +806,6 @@ start:
         jc      .select_volume
 .clear_click:
         mov     dword [last_click_row], -1
-        jmp     .key
-.alt_key:
-        mov     ecx,edx
-        shr     ecx,8
-        test    edx,0x80
-        jnz     .release_alt
-        bts     [browse_alt],ecx
-        jmp     .key
-.release_alt:
-        btr     [browse_alt],ecx
-        jmp     .key
-.shift_key:
-        cmp     ecx,0x36
-        sete    cl
-        test    edx,0x80
-        jnz     .release_shift
-        bts     [browse_shift],ecx
-        jmp     .key
-.release_shift:
-        btr     [browse_shift],ecx
-        jmp     .key
-.control_key:
-        mov     ecx, edx
-        shr     ecx, 8                  ; left and right Ctrl occupy separate bits
-        test    edx, 0x80
-        jnz     .release_control
-        bts     [browse_ctrl], ecx
-        jmp     .key
-.release_control:
-        btr     [browse_ctrl], ecx
         jmp     .key
 .up:
         cmp     dword [selected], 0
@@ -1061,6 +1058,17 @@ start:
         mov     [prompt_length],eax
         jmp     .paint
 .prompt_key:
+        cmp     byte [prompt_mode],EDIT_SAVE_NAME
+        jne     .edit_key
+        cmp     edx,0x0f
+        jne     .edit_key
+        lea     rsi,[prompt_line]
+        lea     rdi,[picker_suggest]
+        mov     ecx,[prompt_length]
+        inc     ecx                     ; include the terminator
+        rep     movsb
+        jmp     .cancel_prompt
+.edit_key:
         cmp     edx, 0x01
         je      .cancel_prompt
         cmp     edx, 0x1c
@@ -1663,6 +1671,7 @@ open_selection:
         mov     rsi, [picker_pid]
         test    rsi, rsi
         jz      .associate
+        js      preview_target
         cmp     byte [save_picker], 0
         jne     choose_existing_save_path
         lea     rdx, [target]
@@ -2107,6 +2116,8 @@ paint:
         cmp     qword [picker_pid], 0
         lea     rax, [text_picker_keys]
         cmovne  rcx, rax
+        lea     rax, [text_standalone_keys]
+        cmovs   rcx, rax
         cmp     byte [folder_picker], 0
         lea     rax, [text_folder_keys]
         cmovne  rcx, rax
@@ -2115,6 +2126,9 @@ paint:
         cmovne  rcx, rax
         call    draw_text
         lea     rcx, [text_browse_keys]
+        cmp     qword [picker_pid],0
+        lea     rax,[text_dialog_browse_keys]
+        cmovne  rcx,rax
         cmp     dword [entry_count], 0
         jne     .footer
         cmp     qword [message], 0
@@ -2311,14 +2325,17 @@ include 'file-info-dialog.inc'
 folder_title db 'Choose folder'
 .end:
 text_folder_keys db 'ENTER Open folder    F4 Choose this folder    F6 Change volume    ESC Cancel',0
+dialog_path db '/sys/file managers/opendial'
+dialog_path_len = $-dialog_path
+text_standalone_keys db 'ENTER Open folder or preview file    F6 Change volume    ESC Close',0
 picker_title      db 'Open file'
 .end:
 save_title        db 'Save file'
 .end:
-text_save_keys    db 'F4 New name  ENTER Open folder or choose file  F6 Volume  ESC Cancel', 0
+text_save_keys    db 'Tab/F4 Name  ENTER Open folder or choose file  F6 Volume  ESC Cancel', 0
 text_save_invalid db 'Enter a valid filename in the current folder.', 0
 text_save_unavailable db 'This path cannot be used for saving.', 0
-text_save_name    db 'Save as a new file in this folder', 0
+text_save_name    db 'Save as a new file in this folder    Tab Browse', 0
 text_save_replace db 'Replace the existing file?', 0
 save_forbidden_chars db '/', 92, ':*?"<>|'
 .end:
@@ -2332,6 +2349,7 @@ text_long_path    db 'Path is too long.', 0
 text_empty_dir    db 'Empty folder.', 0
 text_empty_file   db 'Empty file.', 0
 text_menu_keys    db 'Alt+F1 Disks      Alt+F2 Sort       Alt+F3 Filter     Ins Mark   Ctrl+A All',0
+text_dialog_browse_keys db 'Ctrl+R Refresh   Backspace Parent   Home/End First/Last   PgUp/PgDn Page',0
 text_browse_keys  db 'Ctrl+C Copy   Ctrl+X Cut   Ctrl+V Paste   Ctrl+R Refresh   BS Parent', 0
 text_preview_keys db 'LEFT/RIGHT or PGUP/PGDN Page   HOME/END   BACKSPACE Folder   ESC Exit', 0
 text_offset       db 'Offset 0x'
