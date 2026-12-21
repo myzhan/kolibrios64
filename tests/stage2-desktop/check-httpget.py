@@ -34,6 +34,9 @@ class Peer(socketserver.StreamRequestHandler):
             for data in CHUNKS:
                 parts.extend([f'{len(data):x};test=yes\r'.encode(), b'\n'+data, b'\r', b'\n'])
             parts.extend([b'0\r\nX-Test: 1\r', b'\n\r\n'])
+        elif target == '/form' and method == 'POST':
+            data=self.rfile.read(int(headers[b'content-length']))
+            parts=[f'HTTP/1.1 200 OK\r\nContent-Length: {len(data)}\r\n\r\n'.encode()+data]
         elif target == '/color.ppm':
             parts = [f'HTTP/1.1 200 OK\r\nContent-Length: {len(PPM)}\r\n\r\n'.encode()+PPM]
         elif target == '/cancel.bin':

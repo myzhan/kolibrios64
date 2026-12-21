@@ -232,6 +232,7 @@
     "/LIB/LIBIO.K64": "build/user-libio/libio.k64",
     "/PROGRAMS/INI.BIN": "build/user-libini/ini.bin",
     "/SYS/INI": "build/user-libini/ini.bin",
+    "/LIB/HTTP.K64": "build/user-libhttp/http.k64",
     "/LIB/LIBINI.K64": "build/user-libini/libini.k64",
     "/PROGRAMS/DOC2TXT.BIN": "build/user-wword/doc2txt.bin",
     "/SYS/DOC2TXT": "build/user-wword/doc2txt.bin",

@@ -54,8 +54,15 @@ consume_response:
         mov     ecx, [line_len]
         mov     byte [rsi+rcx], 0
         mov     dword [line_len], 0
+if defined HTTP_RAW_RESPONSE
+        call    http_capture_line
+end if
         call    process_line
+if defined HTTP_RAW_RESPONSE
+        jc      http_invalid_header
+else
         jc      download_http_error
+end if
         cmp     dword [phase], FAILED
         je      .out
         jmp     .next
@@ -324,6 +331,7 @@ end if
         jb      .bad
         cmp     edx, 101
         je      .bad
+if ~ defined HTTP_RAW_RESPONSE
         cmp     edx, 300
         jb      .accepted
         cmp     edx, 301
@@ -337,6 +345,7 @@ end if
         cmp     edx, 308
         jne     .bad
 .accepted:
+end if
         mov     [status_code], edx
         mov     dword [body_state], H_FIELDS
         jmp     .ok
@@ -356,6 +365,7 @@ if defined HTTP_CAPTURE_CONTENT_TYPE
 end if
         jmp     .ok
 .final:
+if ~ defined HTTP_RAW_RESPONSE
         cmp     dword [status_code], 300
         jb      .open_output
         cmp     byte [location], 0
@@ -363,6 +373,7 @@ end if
         mov     dword [body_state], H_REDIRECT
         jmp     .ok
 .open_output:
+end if
         call    http_output_begin
         test    rax, rax
         jz      .opened

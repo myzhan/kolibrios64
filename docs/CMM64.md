@@ -63,6 +63,18 @@ void main() {
 
 原版 `downloader/settings.h` 和 `browser/settings.h` 分别保存在 `user/dl/settings.cmm` 和 `user/webview/settings.cmm`。专项测试将两份代码分别编入独立程序，验证共享配置。桌面 DL 和 WebView 的主程序尚未切换。
 
+## HTTP 下载和表单
+
+C-- 的 `../lib/obj/http.h` 由 `tools/cmm64/http.hpp` 绑定到 `/LIB/HTTP.K64`。示例见 `tests/stage2-desktop/cmm/http.c`。调用顺序如下。
+
+1. 声明全局 `_http http;`，用 `load_dll(libHTTP, #http_lib_init, 1)` 装载。应用可将附加请求头的地址写入 `http.headers`，默认发送英文 Accept-Language。
+2. 调用 `http.get(#url)` 或 `http.post(#url, #form, size)`。返回零表示启动失败。POST 使用表单编码，请求行、头和正文合计不得超过 21,131 字节。
+3. 循环调用 `http.receive()`，每次处理至多 4096 字节网络数据。`receive_result` 归零表示请求已结束。没有网络进展时，传输超时为 5 秒。
+4. 先检查 `http.flags & HTTP_GOT_ALL_DATA`，再检查 `http.status_code`。例如完整的 404 响应也会置位。重定向由应用通过 `http.header_field("location", #buf, sizeof(buf))` 获取目标并决定如何处理。
+5. 保存时使用 `content_received` 作为二进制长度。响应缓冲区由对象管理，下一次接收时地址可能改变。`http.stop()` 可以中途取消，也可在完成后释放响应，随后原指针失效。
+
+每个进程只允许一个活动传输。整包缓冲受进程堆限制，容量上限 32 MiB，含末尾零字节。HTTPS 地址仍依赖 APP.INI 中显式配置的 HTTP 代理，代理可以读取流量。没有原生 TLS。原生库接口见 `user/libhttp/http.h`，支持按块消费响应。
+
 ## 对象方法与集合
 
 在“运行”输入 `array`。原版例程先向数组和字典各写入 10,000 项，再显示改动过的三行。预期结果为 `9990 345`、`120 222` 和 `123 Okey`。输入 `collections` 会自动打开 BOARD，展示整数和字符串集合的操作结果。
@@ -101,4 +113,4 @@ WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。�
 - 前端处理部分大写控制语句、连写条件、`loop()`、省略重复参数类型、`#变量`、`@函数`、`DSBYTE` 等访问，以及部分方法调用。字符串和注释与代码分开处理。
 - `tools/cmm64/runtime.h` 提供窗口创建、基本绘图、事件、按键、鼠标、主题色和定时器。按已实现的函数绑定少量原版头文件。未知头文件和内联汇编会报错。
 - 当前运行库仅支持一个窗口，画布上限 480,000 像素，文本支持 6×9 和 8×16 字形。原版 MEMSIZE、窗口样式和字体参数未全部复现。进程信息只提供自身的部分字段。
-- 尚缺复杂结构体声明、通用寄存器表达式、LibINI 以外的动态库绑定与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。
+- 尚缺复杂结构体声明、通用寄存器表达式、LibINI 和 HTTP 以外的动态库绑定与大量 GUI、文件和网络接口。完整 DL 和 WebView 仍无法整包直接编译。原版 32 位二进制不参与执行。

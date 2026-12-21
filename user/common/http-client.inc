@@ -72,7 +72,11 @@ advance_download:
         mov     eax, SYS_WAIT_EVENT
         syscall
         cmp     rdx, [deadline]
+if defined HTTP_RAW_RESPONSE
+        jae     http_timeout
+else
         jae     download_http_error
+end if
         cmp     dword [phase], RESOLVE
         je      .dns
         cmp     dword [phase], RECEIVING
@@ -129,8 +133,10 @@ advance_download:
         call    consume_response
         cmp     dword [phase], RECEIVING
         jne     .out
+if ~ defined HTTP_RAW_RESPONSE
         cmp     dword [body_state], H_REDIRECT
         je      follow_redirect
+end if
         cmp     dword [body_state], H_DONE
         je      finish_download
         jmp     refresh_deadline
@@ -198,7 +204,11 @@ refresh_deadline:
         xor     esi, esi
         mov     eax, SYS_WAIT_EVENT
         syscall
+if defined HTTP_RAW_RESPONSE
+        lea     rax, [rdx+5*EVENT_TICKS_PER_SECOND]
+else
         lea     rax, [rdx+30*EVENT_TICKS_PER_SECOND]
+end if
         mov     [deadline], rax
         ret
 system_call:
@@ -206,4 +216,6 @@ system_call:
         syscall
         ret
 
+if ~ defined HTTP_RAW_RESPONSE
 include 'http-redirect.inc'
+end if

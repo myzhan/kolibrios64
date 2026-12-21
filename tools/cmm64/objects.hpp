@@ -300,3 +300,12 @@ struct CmmIO {
     }
 };
 static CmmIO io;
+
+// Keep the native module open for the lifetime of the C-- process. Resolve
+// against the actual K64 ABI declarations, never an array of 32-bit slots.
+template<class F> static bool cmm_import(long h,const char *name,F &target) {
+    long value=cmm_call(10,29,h,(addr)name,0);
+    if (value<=0) return false;
+    target=(F)value;
+    return true;
+}

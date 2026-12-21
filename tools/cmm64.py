@@ -66,7 +66,8 @@ def translate(source, addresses=(), pointers=()):
                 patterns.append(header)
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
-                          '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h'):
+                          '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
+                          '../lib/obj/http.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -83,7 +84,7 @@ def translate(source, addresses=(), pointers=()):
     src = re.sub(r'\bloop\s*\(\s*\)', 'for (;;)', src)
     src = re.sub(r'\bTimer\s*\.\s*revise\b', 'cmm_revise', src)
     src = re.sub(r'\b(sc|mouse)\s*\.\s*get(?=\s*\()', r'cmm_\1_get', src)
-    src = re.sub(r'\b(window|collection_int|collection|Array|Dictionary)\s+(\w+)\s*=\s*0\s*;', r'\1 \2={};', src)
+    src = re.sub(r'\b(window|_http|collection_int|collection|Array|Dictionary)\s+(\w+)\s*=\s*0\s*;', r'\1 \2={};', src)
     src = re.sub(r'\bvoid\s+main\s*\(', 'void cmm_entry(', src)
     src = re.sub(r'\binline\s+', 'static inline ', src)
     src = re.sub(r':dword\s+(\w+)\s*=\s*(__CMM_LITERAL_\d+__)', r'static const char \1[]=\2', src)
@@ -136,6 +137,7 @@ def translate(source, addresses=(), pointers=()):
             raise ValueError('invalid pointer identifier: '+name)
         src = re.sub(r'\bdword\s+'+name+r'\b', 'char *'+name, src)
     src = re.sub(r'\bGetIni\s*\(\s*#(\w+)\s*,', r'cmm_get_ini(\1,', src)
+    src = re.sub(r'\bload_dll\s*\(\s*libHTTP\s*,\s*#http_lib_init\s*,', 'cmm_load_http(', src)
     src = re.sub(r'\bload_dll\s*\(\s*libini\s*,\s*#lib_init\s*,', 'cmm_load_ini(', src)
     src = re.sub(r'\bini_enum_(keys|sections)\s+(?:stdcall\s*)?\(([^();]+),\s*#(\w+)\s*\)',
                  r'cmm_enum_\1<\3>(\2)', src)
@@ -176,9 +178,10 @@ def translation_unit(source, addresses, pointers):
     body = translate(source, addresses, pointers)
     runtime = RUNTIME.read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
+    uses_http = re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
-    if not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    if not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -203,6 +206,9 @@ def translation_unit(source, addresses, pointers):
     if uses_ini:
         abi = (ROOT/'user/libini/libini.h').read_text()
         objects += '\nnamespace NativeIni {\n'+abi+'\n}\n'+RUNTIME.with_name('ini.hpp').read_text()
+    if uses_http:
+        abi = (ROOT/'user/libhttp/http.h').read_text()
+        objects += '\nnamespace NativeHttp {\n'+abi+'\n}\n'+RUNTIME.with_name('http.hpp').read_text()
     unit = ['extern "C" {', runtime, 'void cmm_entry();', '}', objects, *forwards, body]
     return 'cpp', '\n'.join(unit)
 

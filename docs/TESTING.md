@@ -261,7 +261,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
-`python3 -B tests/stage2-desktop/check-cmm64.py --bin-dir build/fasm2` 在宿主机检查语法转换、拒绝不支持的头文件与汇编，并编译 WebView 颜色模块。随后用 Clang 和项目 fasm2 从原版 C-- 源码及测试入口构建十一个程序，在 QEMU 中验证窗口模板退出、两种字号、相对目录长文件名、复选框的方框与标签点击、禁用状态、按钮回调、启动 @RESHARE 前后的复选框图像、Base64 编码、定时器回调及取消、万项数组和字典、RGB 混色与历史记录分支。文件用例直接编译 WebView 缓存索引代码，检查偏移读写、短读、整文件读取、重复 URL 和超大图片淘汰，并从 FAT32 磁盘核对剩余文件和内容。配置用例将原版 WebView 和 DL 设置模块分别编译，动态装载 `/LIB/LIBINI.K64`，跨进程读写 `/SETTINGS/APP.INI`，检查默认值、原有配置节、CRLF 和缓存索引枚举回调。集合用例还会读取 BOARD 保存的日志，逐项核对补零、交换和弹出操作。工具设置见 [CMM64.md](CMM64.md)。
+`python3 -B tests/stage2-desktop/check-cmm64.py --bin-dir build/fasm2` 在宿主机检查语法转换、拒绝不支持的头文件与汇编，并编译 WebView 颜色模块。随后用 Clang 和项目 fasm2 从原版 C-- 源码及测试入口构建十二个程序，在 QEMU 中验证窗口模板退出、两种字号、相对目录长文件名、复选框的方框与标签点击、禁用状态、按钮回调、启动 @RESHARE 前后的复选框图像、Base64 编码、定时器回调及取消、万项数组和字典、RGB 混色与历史记录分支。网络用例在宿主回环地址启动临时服务，QEMU 经用户模式网络访问。验证分块响应、短读、302、404、冲突的长度头、取消后再次发送表单及自定义请求头，并逐字节比对 FAT32 上的响应。文件用例直接编译 WebView 缓存索引代码，检查偏移读写、短读、整文件读取、重复 URL 和超大图片淘汰，并从 FAT32 磁盘核对剩余文件和内容。配置用例将原版 WebView 和 DL 设置模块分别编译，动态装载 `/LIB/LIBINI.K64`，跨进程读写 `/SETTINGS/APP.INI`，检查默认值、原有配置节、CRLF 和缓存索引枚举回调。集合用例还会读取 BOARD 保存的日志，逐项核对补零、交换和弹出操作。工具设置见 [CMM64.md](CMM64.md)。
 
 ## TextEdit
 

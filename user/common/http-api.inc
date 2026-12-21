@@ -27,7 +27,9 @@ H_REDIRECT = 10
 
 macro http_client_storage
         url rb URL_MAX+1
+if ~ defined HTTP_RAW_RESPONSE
         destination rb PROCESS_PATH_BYTES
+end if
         hostname rb 254
         authority rb 262
         proxy_address rb 256
@@ -73,6 +75,8 @@ end if
         suggested_path rb HTTP_LEAF_BYTES+1
         content_name rb HTTP_LEAF_BYTES
         location rb URL_MAX+1
+if ~ defined HTTP_RAW_RESPONSE
         next_url rb URL_MAX+1
+end if
         redirects rd 1
 end macro

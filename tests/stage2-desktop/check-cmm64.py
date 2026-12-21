@@ -6,6 +6,8 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+import socketserver
+import threading
 import tempfile
 import time
 
@@ -62,11 +64,29 @@ int main(void) {
     subprocess.run([work/'probe'],check=True)
 
 
+HTTP = runpy.run_path(str(HERE/'check-httpget.py'))
+
+
 def check(work, bin_dir):
+    with socketserver.ThreadingTCPServer(('127.0.0.1',0), HTTP['Peer']) as server:
+        server.requests=[]
+        server.cancel_started=threading.Event()
+        server.finish_cancel=threading.Event()
+        worker=threading.Thread(target=server.serve_forever,daemon=True)
+        worker.start()
+        try:
+            check_guest(work,bin_dir,server)
+        finally:
+            server.finish_cancel.set()
+            server.shutdown()
+            worker.join()
+
+
+def check_guest(work, bin_dir, server):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64')}
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
@@ -113,6 +133,8 @@ void main() {
     }
 }
 ''')
+    http = work/'http.c'
+    http.write_bytes((HERE/'cmm/http.c').read_bytes().replace(b':PORT/',b':'+str(server.server_address[1]).encode()+b'/'))
     cache = work/'cache.c'
     cache.write_bytes((ROOT/'user/webview/cache-index.cmm').read_bytes()+b'\n'+
                       (HERE/'cmm/files.c').read_bytes())
@@ -131,6 +153,7 @@ void main() {
     manifest['/INDEX.INI']=index
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
+                             ('http',http,()),
                              ('cache',cache,cache_flags),
                              ('webcfg',work/'web.c',()),
                              ('dlcfg',work/'dl.c',('--pointer','section','--pointer','path')),
@@ -147,7 +170,9 @@ void main() {
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
     drive = f'if=none,id=desktop,format=raw,file={disk}'
     with HW['machine'](work, bin_dir, serial=f'file:{serial}', memory=256,
-                       devices=('virtio-blk-pci,drive=desktop',), drives=(drive,)):
+                       netdevs=('user,id=knet,ipv6=off',),
+                       devices=('virtio-blk-pci,drive=desktop','virtio-net-pci-non-transitional,netdev=knet'),
+                       drives=(drive,)):
         ui = Desktop(work)
         ui.wait('desktop', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
 
@@ -165,6 +190,22 @@ void main() {
             return lambda frame: all(frame[start+i*3072:start+i*3072+w] == expected[i*w:(i+1)*w]
                                      for i in range(16))
 
+        launch('http')
+        def downloaded(_):
+            try:
+                volume=fat['Fat32'](disk.read_bytes())
+                return (volume.read('/FORM.BIN')==b'a=b&c=d' and
+                        volume.read('/CHUNK.BIN')==b''.join(HTTP['CHUNKS']))
+            except fat['Fat32Error']:
+                return False
+        ui.wait('native HTTP downloads and POST',downloaded,timeout=60)
+        assert [(m,t) for m,t,_,_ in server.requests]==[
+            ('GET','/chunk.bin'),('GET','/short.bin'),('GET','/dir/jump.bin'),
+            ('GET','/missing'),('GET','/invalid.bin'),('GET','/cancel.bin'),('POST','/form')],server.requests
+        assert server.cancel_started.is_set()
+        server.finish_cancel.set()
+        headers=server.requests[-1][-1]
+        assert headers[b'x-cmm']==b'test' and headers[b'content-type']==b'application/x-www-form-urlencoded'
         launch('blank')
         def solid(frame):
             off = 3*(1024*150+110)
@@ -282,7 +323,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, native LibINI, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, native LibINI and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':
