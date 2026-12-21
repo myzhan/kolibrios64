@@ -38,11 +38,42 @@ org     APP_CODE_BASE
 
 include 'api.inc'
 
+if defined CHIP8_DESKTOP
+        include '../common/process.inc'
+        include '../common/system.inc'
+        db 'K64APP01'
+        dd 24,start-APP_CODE_BASE
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
+end if
+
 ; ------------------------------------------------------------------
 ; entry point, must stay at APP_CODE_BASE (api.inc emits no bytes)
 ; ------------------------------------------------------------------
 
 start:
+if defined CHIP8_DESKTOP
+        cld
+        cmp     byte [rdi],0
+        je      .demo
+        ; A file manager supplies one literal path, including spaces.
+        call64  chip8_init
+        mov     rsi,CHIP8_RAM_VA + ROM_LOAD_ADDR
+        mov     edx,MEM_SIZE - ROM_LOAD_ADDR
+        call    load_bounded
+        cmp     rax,2
+        jl      .bad_rom
+        jmp     .interactive
+.bad_rom:
+        mov     edi,SYSTEM_NOTIFY
+        lea     rsi,[rom_error]
+        mov     edx,rom_error_end-rom_error
+        xor     r10d,r10d
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     ecx,EXIT_FS_LOAD
+        call    sys_exit
+.demo:
+end if
         ; deterministic IBM leg, the ROM lands via the FS read syscall
         call64  chip8_init
         call64  load_rom_fs, path_ibm, ROM_IBM_SIZE
@@ -63,6 +94,7 @@ start:
 .game:
         call64  chip8_init
         call64  load_rom_fs, path_tetris, ROM_TETRIS_SIZE
+.interactive:
         mov     byte [st_mode], 1
         ; interactive loop, task 141 W1: a FIXED instruction budget per
         ; POLL wake. The POLL r8d snapshot (irq_test_ticks) is frozen at
@@ -105,6 +137,12 @@ start:
 include 'emu.inc'
 include 'gui.inc'
 include 'input.inc'
+
+if defined CHIP8_DESKTOP
+include '../common/fileio.inc'
+rom_error db 'CHIP-8: cannot read ROM or size outside 2 to 3584 bytes.'
+rom_error_end:
+end if
 
 ; ------------------------------------------------------------------
 ; syscall wrappers, frozen APP-v1 ABI
@@ -269,6 +307,6 @@ app_image_end:
 if app_image_end - APP_CODE_BASE > APP_CODE_LIMIT
         err 'user image exceeds the 16 KiB code domain'
 end if
-if start <> APP_CODE_BASE
+if ~ defined CHIP8_DESKTOP & start <> APP_CODE_BASE
         err 'entry must sit at the code domain base'
 end if

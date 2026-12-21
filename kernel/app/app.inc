@@ -796,9 +796,17 @@ end if
         jnz     .fail_eio
 if defined K64_RUNTIME
         mov     rax, APP_USER_CODE_BASE
-        cmp     byte [rbp + task_legacy], 0
-        jne     .short_argument
         mov     rdx, [rbp + task_pages]
+        cmp     byte [rbp + task_legacy], 0
+        je      .check_packed
+        ; Only the frozen diagnostic CHIP-8 image has no header. A native
+        ; program installed at the same path still needs full validation.
+        mov     rcx, APP_EXEC_MAGIC
+        cmp     [rdx], rcx
+        jne     .short_argument
+        mov     byte [rbp + task_legacy], 0
+        jmp     .native_header
+.check_packed:
         cmp     dword [rdx],'KPCK'
         jne     .native_header
         call    app_kpck_image

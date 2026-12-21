@@ -50,7 +50,7 @@ def prepare(disk):
     manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        files = {'/ORIGINAL/SONG.MID': fixture(), '/ORIGINAL/WRONG.MID': fixture()[:-3],
+        files = {'/ORIGINAL/SONG.MID': fixture(), '/ORIGINAL/LONG.MIDI': fixture(), '/ORIGINAL/WRONG.MID': fixture()[:-3],
                  '/Drop Frame.KaR': smpte_fixture(), LONG_MIDI: fixture(),
                  '/IGNORE.MID/NESTED.KAR': fixture(),
                  '/NOTMIDI.TXT': fixture(), '/SETTINGS/MIDAMP.LST': b'/ORIGINAL/SONG.MID\r\n'}
@@ -179,6 +179,10 @@ def check(art, disk):
     assert Fat32(disk.read_bytes()).read('/SETTINGS/MIDAMP.LST') == b''
     ui.key('esc')
     ui.wait('MidAMP closes', lambda frame: desktop['pixels'](frame, shade_points) == backdrop)
+    run_command(ui, 'open /original/long.midi')
+    text('MIDI association parses melody', 'Trk 01  Ch 02', 64, 73, 'e9edf2')
+    ui.key('esc')
+    ui.wait('associated player closes', lambda frame: desktop['pixels'](frame, shade_points) == backdrop)
     run_command(ui, 'midamp w /original/song.mid')
     text('W loads MIDI and waits', 'Ready')
     text('W has parsed the melody track', 'Trk 01  Ch 02', 64, 73, 'e9edf2')

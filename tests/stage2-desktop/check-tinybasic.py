@@ -19,6 +19,7 @@ def prepare(disk):
     source.write_bytes(b'10 LET A=6*7\r\n20 GOSUB 100\r\n30 PRINT "BASIC RESULT ";A\r\n'
                        b'40 END\r\n100 LET A=A+7\r\n110 RETURN\r\nRUN')
     manifest['/SAMPLE.BAS'] = source
+    manifest['/Sample Program.bas'] = source
     alt = disk.with_name('alt.il')
     # Print the literal, emit a newline and wait for console input (GL).
     alt.write_bytes(b'0000 ; alternate listing\r\n0000 24414c5445524e4154452049cc2327;')
@@ -77,6 +78,11 @@ def check(art, disk):
     volume = fat['Fat32'](disk.read_bytes())
     if volume.read('/ALTOUT.TXT') != b'ALTERNATE IL\n':
         raise ValueError('alternate IL transcript differs from console output')
+    ui.key('esc')
+    run('open "/sample program.bas"')
+    line('BASIC RESULT 49')
+    ui.key('ctrl-d')
+    line('[Program exited] Status 0')
     print('PASS: TinyBasic script, interactive execution, alternate IL, transcript and console restart')
 
 

@@ -17,7 +17,7 @@ TEXT_UNICODE_UTF8 = 1
 
 FILE_DIALOG_LONG = 1
 FILE_DIALOG_FILTERED = 1
-dialog_filter db 'mid,kar',0
+dialog_filter db 'mid,midi,kar',0
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
 dialog_pid  rq 1

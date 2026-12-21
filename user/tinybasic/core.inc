@@ -2953,9 +2953,9 @@ tiny_main:
         push r13
         push r12
         push rbx
-        sub rsp, 40
+        sub rsp, 104
         mov rbx, rdi
-        xor r14d, r14d
+        xor r15d, r15d
         push 14
         pop rdi
         push 2
@@ -2970,7 +2970,7 @@ tiny_main:
         lea rdx, [tinybasic_L__const_tiny_main_prefix]
         lea rsi, [argument]
         push 31
-        pop r14
+        pop r15
 tinybasic_LBB40_2:
         mov dil, byte[rcx + rdx]
         mov byte[rcx + rsi], dil
@@ -2978,68 +2978,89 @@ tinybasic_LBB40_2:
         cmp rcx, 31
         jne tinybasic_LBB40_2
 tinybasic_LBB40_3:
-        lea rcx, [argument]
+        lea r12, [argument]
 tinybasic_LBB40_4:
-        mov dl, byte[rbx]
-        test dl, dl
+        mov cl, byte[rbx]
+        test cl, cl
         je tinybasic_LBB40_7
-        cmp r14, 4094
+        cmp r15, 4094
         ja tinybasic_LBB40_7
         inc rbx
-        mov byte[r14 + rcx], dl
-        inc r14
+        mov byte[r15 + r12], cl
+        inc r15
         jmp tinybasic_LBB40_4
 tinybasic_LBB40_7:
         push 1
-        pop rsi
-        test dl, dl
-        jne tinybasic_LBB40_33
-        mov byte[r14 + rcx], 0
+        pop rdx
+        test cl, cl
+        jne tinybasic_LBB40_38
+        mov byte[r15 + r12], 0
         cmp rax, 1
         jne tinybasic_LBB40_9
-        lea r15, [rbp - 80]
-        mov qword[r15], rcx
-        lea rbx, [rbp - 48]
-        and qword[rbx], 0
-        lea rax, [rbp - 64]
-        and qword[rax], 0
-        lea rax, [rbp - 56]
-        and qword[rax], 0
+        and qword[rbp - 48], 0
+        and qword[rbp - 64], 0
+        and qword[rbp - 56], 0
+        mov qword[rbp - 72], r12
+        mov al, byte[argument]
+        cmp al, 47
+        je tinybasic_LBB40_13
+        add al, -48
+        cmp al, 9
+        ja tinybasic_LBB40_15
+        cmp byte[argument+1], 58
+        jne tinybasic_LBB40_15
+tinybasic_LBB40_13:
+        lea r14, [argument]
+        push 8
+        pop rdi
+        lea rdx, [rbp - 144]
+        mov rsi, r14
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jne tinybasic_LBB40_15
+        add r12, r15
+        mov qword[rbp - 48], r14
+        mov qword[rbp - 72], r12
+tinybasic_LBB40_15:
+        lea r15, [rbp - 72]
         lea r12, [tinybasic_L_str_86]
-tinybasic_LBB40_11:
+        lea rbx, [rbp - 48]
+tinybasic_LBB40_16:
         mov rdi, r15
         call next_word
         test rax, rax
-        je tinybasic_LBB40_19
+        je tinybasic_LBB40_24
         mov r14, rax
         mov rdi, rax
         mov rsi, r12
         call equal
         mov r13, rbx
         test eax, eax
-        jne tinybasic_LBB40_16
+        jne tinybasic_LBB40_21
         mov rdi, r14
         lea rsi, [tinybasic_L_str_87]
         call equal
         lea r13, [rbp - 64]
         test eax, eax
-        jne tinybasic_LBB40_16
+        jne tinybasic_LBB40_21
         mov rdi, r14
         lea rsi, [tinybasic_L_str_88]
         call equal
         lea r13, [rbp - 56]
         test eax, eax
-        je tinybasic_LBB40_15
-tinybasic_LBB40_16:
+        je tinybasic_LBB40_20
+tinybasic_LBB40_21:
         mov rdi, r15
         call next_word
         mov qword[r13], rax
         test rax, rax
-        je tinybasic_LBB40_17
+        je tinybasic_LBB40_22
         cmp byte[rax], 0
-        jne tinybasic_LBB40_11
-        jmp tinybasic_LBB40_17
-tinybasic_LBB40_15:
+        jne tinybasic_LBB40_16
+        jmp tinybasic_LBB40_22
+tinybasic_LBB40_20:
         cmp byte[r14], 45
         sete al
         mov rcx, qword[rbp - 48]
@@ -3048,14 +3069,14 @@ tinybasic_LBB40_15:
         or dl, al
         cmovne r14, rcx
         mov qword[rbp - 48], r14
-        je tinybasic_LBB40_11
-tinybasic_LBB40_17:
+        je tinybasic_LBB40_16
+tinybasic_LBB40_22:
         lea rdi, [tinybasic_L_str_94]
-tinybasic_LBB40_32:
+tinybasic_LBB40_37:
         call console_text
         push 1
-        pop rsi
-        jmp tinybasic_LBB40_33
+        pop rdx
+        jmp tinybasic_LBB40_38
 tinybasic_LBB40_9:
         lea rdx, [tinybasic_L_str_85]
         lea rcx, [argument]
@@ -3065,11 +3086,11 @@ tinybasic_LBB40_9:
         pop rsi
         xor r8d, r8d
         call native_call
-        mov rsi, rax
-        shr rsi, 63
-tinybasic_LBB40_33:
-        mov eax, esi
-        add rsp, 40
+        mov rdx, rax
+        shr rdx, 63
+tinybasic_LBB40_38:
+        mov eax, edx
+        add rsp, 104
         pop rbx
         pop r12
         pop r13
@@ -3077,10 +3098,10 @@ tinybasic_LBB40_33:
         pop r15
         pop rbp
         ret
-tinybasic_LBB40_19:
+tinybasic_LBB40_24:
         mov r12, qword[rbp - 56]
         test r12, r12
-        je tinybasic_LBB40_27
+        je tinybasic_LBB40_32
         xor r15d, r15d
         push 4
         pop rdi
@@ -3091,12 +3112,12 @@ tinybasic_LBB40_19:
         call native_call
         lea rdi, [tinybasic_L_str_89]
         test rax, rax
-        js tinybasic_LBB40_32
+        js tinybasic_LBB40_37
         mov r14, rax
-        mov qword[rbp - 72], r12
+        mov qword[rbp - 80], r12
         push 5
         pop r12
-tinybasic_LBB40_22:
+tinybasic_LBB40_27:
         mov ebx, r15d
         mov eax, r15d
         lea rcx, [il_listing]
@@ -3113,10 +3134,10 @@ tinybasic_LBB40_22:
         cmovg r15, rax
         add r15d, ebx
         test rax, rax
-        jle tinybasic_LBB40_24
+        jle tinybasic_LBB40_29
         cmp r15d, 65536
-        jb tinybasic_LBB40_22
-tinybasic_LBB40_24:
+        jb tinybasic_LBB40_27
+tinybasic_LBB40_29:
         push 6
         pop rdi
         mov rsi, r14
@@ -3129,18 +3150,18 @@ tinybasic_LBB40_24:
         cmp r15d, 65536
         sete cl
         or cl, al
-        je tinybasic_LBB40_26
+        je tinybasic_LBB40_31
         lea rdi, [tinybasic_L_str_89]
-        jmp tinybasic_LBB40_32
-tinybasic_LBB40_26:
+        jmp tinybasic_LBB40_37
+tinybasic_LBB40_31:
         mov eax, r15d
         lea rcx, [il_listing]
         mov byte[rax + rcx], 0
         test r15d, r15d
         lea rdi, [tinybasic_L_str_89]
-        mov r12, qword[rbp - 72]
-        je tinybasic_LBB40_32
-tinybasic_LBB40_27:
+        mov r12, qword[rbp - 80]
+        je tinybasic_LBB40_37
+tinybasic_LBB40_32:
         mov rax, qword[rbp - 48]
         test rax, rax
         lea rsi, [tinybasic_L_str_90]
@@ -3156,10 +3177,10 @@ tinybasic_LBB40_27:
         test rax, rax
         sets al
         test bl, al
-        je tinybasic_LBB40_29
+        je tinybasic_LBB40_34
         lea rdi, [tinybasic_L_str_91]
-        jmp tinybasic_LBB40_32
-tinybasic_LBB40_29:
+        jmp tinybasic_LBB40_37
+tinybasic_LBB40_34:
         mov rbx, qword[rbp - 64]
         test rbx, rbx
         lea rdx, [tinybasic_L_str_92]
@@ -3176,12 +3197,12 @@ tinybasic_LBB40_29:
         sete cl
         mov dword[recording], ecx
         test rbx, rbx
-        je tinybasic_LBB40_34
+        je tinybasic_LBB40_39
         test rax, rax
-        je tinybasic_LBB40_34
+        je tinybasic_LBB40_39
         lea rdi, [tinybasic_L_str_93]
-        jmp tinybasic_LBB40_32
-tinybasic_LBB40_34:
+        jmp tinybasic_LBB40_37
+tinybasic_LBB40_39:
         test r12, r12
         lea rdi, [il_listing]
         cmove rdi, r12

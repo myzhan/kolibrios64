@@ -317,6 +317,8 @@ static void add_and_save(const char *path) {
     save_playlist();
 }
 static int midi_name(const char *name, unsigned len) {
+    if (len > 5 && name[len-5] == '.' && (name[len-4] | 32) == 'm' &&
+        (name[len-3] | 32) == 'i' && (name[len-2] | 32) == 'd' && (name[len-1] | 32) == 'i') return 1;
     if (len <= 4 || name[len-4] != '.') return 0;
     unsigned a = name[len-3] | 32, b = name[len-2] | 32, c = name[len-1] | 32;
     return (a == 'm' && b == 'i' && c == 'd') || (a == 'k' && b == 'a' && c == 'r');

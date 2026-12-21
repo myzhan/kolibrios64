@@ -57,6 +57,12 @@ native_file_handler:
         ret
 
 file_handlers:
+        dd assoc_chip8-file_handlers
+        db 'ch8',0,0
+        dd assoc_tinybasic-file_handlers
+        db 'bas',0,0
+        dd assoc_midamp-file_handlers
+        db 'mid',0,'midi',0,'kar',0,0
         dd assoc_webview-file_handlers
         db 'htm',0,'html',0,'docx',0,0
         dd assoc_unz-file_handlers
@@ -75,6 +81,9 @@ file_handlers:
         dd assoc_cedit-file_handlers
         db 'txt',0,'log',0,'ini',0,'c',0,'cpp',0,'h',0,'pas',0,'pp',0,'lua',0,'ob07',0,'json',0,'asm',0,'inc',0,'mac',0,'inf',0,'conf',0,0
         dd 0
+assoc_chip8 db '/PROGRAMS/CHIP8.BIN',0
+assoc_tinybasic db '/PROGRAMS/TINYBASIC.BIN',0
+assoc_midamp db '/PROGRAMS/MIDAMP.BIN',0
 assoc_graph db '/PROGRAMS/GRAPH.BIN',0
 assoc_fb2read db '/PROGRAMS/FB2READ.BIN',0
 assoc_rtfread db '/PROGRAMS/RTFREAD.BIN',0

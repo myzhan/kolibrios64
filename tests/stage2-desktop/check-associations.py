@@ -14,6 +14,7 @@ ROOT = desktop['ROOT']
 builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
 Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
 INI_PATH = '/SYS/SETTINGS/ASSOC.INI'
+ROM = '/Test ROM ' + 'я'*80 + '.CH8'
 EDITOR = '/Long editor ' + 'я'*130 + '.BIN'
 
 
@@ -34,7 +35,10 @@ def prepare(disk):
                                    for i in reversed(range(12))))
         text = path / 'sample.txt'
         text.write_bytes(b'Association test line\n')
-        manifest = {EDITOR: manifest['/PROGRAMS/TINYPAD.BIN'], **manifest}
+        rom = path / 'rom.ch8'
+        # Draw bits 0 and 7 using the last available RAM byte, then loop.
+        rom.write_bytes(bytes.fromhex('6000 6100 afff d011 1208').ljust(3583, b'\0') + b'\x81')
+        manifest = {ROM: rom, EDITOR: manifest['/PROGRAMS/TINYPAD.BIN'], **manifest}
         manifest.update({INI_PATH: ini, '/NAMED.QQQ': text, '/BROWSE.XYZ': text, '/ASSOC.TXT': text, '/MANUAL.BBB': text})
         disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
@@ -140,6 +144,11 @@ def check(art, disk):
                     return False
         return True
     ui.wait('TinyPad icon from original strip', icon_matches)
+    ui.move(510, 374)
+    runtime['monitor'](art, 'mouse_move 0 0 -1')
+    see('wheel moves down', 216, 294, '/PROGRAMS/TINYPAD.BIN', 'e9edf2', '304b65')
+    runtime['monitor'](art, 'mouse_move 0 0 1')
+    see('wheel moves up', 216, 294, '/PROGRAMS/TINYPAD.BIN', 'e9edf2')
     keys('pgdn', 'end')
     see('last handler', 240, 454, 'Zulu', 'e9edf2', '304b65')
     ui.key('home')
@@ -154,6 +163,19 @@ def check(art, disk):
     expect_ini(b'qqq', b'$Tool11')
     keys('esc', 'ret')
     tinypad()
+    keys('esc', 'esc')
+    reopen_files(ROM[1:])
+    ui.key('ret')
+    def chip8_frame(rgb):
+        for x, y in ((192, 224), (320, 344)):
+            start = 3*((y+4)*1024+x)
+            if rgb[start:start+240] == (bytes.fromhex('ade8f4')*10 + bytes(180) +
+                                         bytes.fromhex('ade8f4')*10):
+                return True
+        return False
+    ui.wait('CHIP-8 runs a full-size ROM with a long UTF-8 path', chip8_frame)
+    ui.key('esc')
+    see('return from CHIP-8', 204, 232, '/')
     print('PASS: ASSOC.INI aliases, missing-handler fallback, cycles, chooser, native program path and persisted defaults')
 
 

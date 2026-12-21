@@ -5,7 +5,7 @@ extern long native_call(long, long, long, long, long);
 #define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
 
 enum {
-    SYS_EXIT = 0, SYS_OPEN = 4, SYS_READ = 5, SYS_CLOSE = 6,
+    SYS_EXIT = 0, SYS_OPEN = 4, SYS_READ = 5, SYS_CLOSE = 6, SYS_STAT = 8,
     SYS_PROCESS = 10, SYS_MUTATE = 11, SYS_CONSOLE = 14,
     PROC_SPAWN_CHECKED = 26, CONSOLE_READ = 0, CONSOLE_WRITE = 1,
     CONSOLE_INFO = 2, CONSOLE_ATTACHED = 1,
@@ -171,6 +171,14 @@ int tiny_main(const char *raw) {
 
     char *source = argument, *word;
     const char *input = 0, *output = 0, *listing = 0;
+    // Files passes a literal absolute path. Keep spaces when that entire
+    // name exists, while still supporting positional input plus options.
+    unsigned long info[8];
+    if ((argument[0]=='/' || (argument[0]>='0' && argument[0]<='9' && argument[1]==':')) &&
+        !OS(SYS_STAT, argument, info, 0, 0)) {
+        input = argument;
+        source += used;
+    }
     while ((word = next_word(&source))) {
         const char **destination;
         if (equal(word,"-i")) destination = &input;

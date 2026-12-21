@@ -1759,7 +1759,7 @@ midamp_LBB4_17:
         mov dword[rbp - 44], eax
 midamp_LBB4_18:
         cmp eax, 39
-        ja midamp_LBB4_46
+        ja midamp_LBB4_52
         mov r8d, 1024
         push 13
         pop rdi
@@ -1768,68 +1768,96 @@ midamp_LBB4_18:
         mov rcx, r14
         call native_call
         cmp rax, 1024
-        jne midamp_LBB4_45
+        jne midamp_LBB4_51
         test byte[rbp - 1104], 24
-        je midamp_LBB4_22
-midamp_LBB4_21:
-        mov r12d, 1024
-        mov eax, dword[count]
-        jmp midamp_LBB4_18
-midamp_LBB4_22:
+        jne midamp_LBB4_35
         cmp byte[rbp - 1072], 0
         lea r12, [rbp - 1072]
-        jne midamp_LBB4_35
+        jne midamp_LBB4_34
         xor eax, eax
-midamp_LBB4_24:
+midamp_LBB4_23:
         cmp rax, 8
-        je midamp_LBB4_27
+        je midamp_LBB4_26
         mov cl, byte[rbp + rax - 1088]
         cmp cl, 32
-        je midamp_LBB4_28
+        je midamp_LBB4_27
         mov byte[rbp + rax - 57], cl
         inc rax
-        jmp midamp_LBB4_24
-midamp_LBB4_27:
+        jmp midamp_LBB4_23
+midamp_LBB4_26:
         push 8
         pop rax
-midamp_LBB4_28:
+midamp_LBB4_27:
         cmp byte[rbp - 1080], 32
-        je midamp_LBB4_34
+        je midamp_LBB4_33
         mov ecx, eax
         lea rdx, [rcx + rbp]
         add rdx, -56
         mov byte[rdx - 1], 46
         add eax, 4
         xor esi, esi
-midamp_LBB4_30:
+midamp_LBB4_29:
         cmp rsi, 3
-        je midamp_LBB4_34
+        je midamp_LBB4_33
         mov dil, byte[rbp + rsi - 1080]
         cmp dil, 32
-        je midamp_LBB4_33
+        je midamp_LBB4_32
         mov byte[rdx + rsi], dil
         inc rsi
-        jmp midamp_LBB4_30
-midamp_LBB4_33:
+        jmp midamp_LBB4_29
+midamp_LBB4_32:
         lea eax, [rcx + rsi]
         inc eax
-midamp_LBB4_34:
+midamp_LBB4_33:
         mov eax, eax
         mov byte[rbp + rax - 57], 0
         lea r12, [rbp - 57]
-midamp_LBB4_35:
+midamp_LBB4_34:
         mov rdi, qword[rbp - 72]
         mov rsi, r12
         mov edx, r15d
         call copy
-        cmp eax, 5
-        jb midamp_LBB4_21
         mov ecx, eax
         cmp byte[r12 + rcx], 0
-        jne midamp_LBB4_21
+        je midamp_LBB4_36
+midamp_LBB4_35:
+        mov r12d, 1024
+        mov eax, dword[count]
+        jmp midamp_LBB4_18
+midamp_LBB4_36:
+        cmp eax, 6
+        jb midamp_LBB4_42
+        lea ecx, [rax - 5]
+        cmp byte[r12 + rcx], 46
+        jne midamp_LBB4_43
+        lea ecx, [rax - 4]
+        mov cl, byte[r12 + rcx]
+        and cl, -33
+        cmp cl, 77
+        jne midamp_LBB4_43
+        lea ecx, [rax - 3]
+        mov cl, byte[r12 + rcx]
+        and cl, -33
+        cmp cl, 73
+        jne midamp_LBB4_43
+        lea ecx, [rax - 2]
+        mov cl, byte[r12 + rcx]
+        and cl, -33
+        cmp cl, 68
+        jne midamp_LBB4_43
+        lea ecx, [rax - 1]
+        mov cl, byte[r12 + rcx]
+        and cl, -33
+        cmp cl, 73
+        jne midamp_LBB4_43
+        jmp midamp_LBB4_50
+midamp_LBB4_42:
+        cmp eax, 5
+        jne midamp_LBB4_35
+midamp_LBB4_43:
         lea ecx, [rax - 4]
         cmp byte[r12 + rcx], 46
-        jne midamp_LBB4_21
+        jne midamp_LBB4_35
         lea ecx, [rax - 3]
         mov cl, byte[r12 + rcx]
         or cl, 32
@@ -1840,25 +1868,25 @@ midamp_LBB4_35:
         mov al, byte[r12 + rax]
         or al, 32
         cmp cl, 109
-        jne midamp_LBB4_41
+        jne midamp_LBB4_47
         cmp dl, 105
-        jne midamp_LBB4_41
+        jne midamp_LBB4_47
         cmp al, 100
-        je midamp_LBB4_44
-midamp_LBB4_41:
+        je midamp_LBB4_50
+midamp_LBB4_47:
         cmp cl, 107
-        jne midamp_LBB4_21
+        jne midamp_LBB4_35
         cmp dl, 97
-        jne midamp_LBB4_21
+        jne midamp_LBB4_35
         cmp al, 114
-        jne midamp_LBB4_21
-midamp_LBB4_44:
+        jne midamp_LBB4_35
+midamp_LBB4_50:
         lea rdi, [rbp - 5200]
         call add_path
-        jmp midamp_LBB4_21
-midamp_LBB4_45:
+        jmp midamp_LBB4_35
+midamp_LBB4_51:
         mov r12, rax
-midamp_LBB4_46:
+midamp_LBB4_52:
         push 6
         pop rdi
         mov rsi, rbx
@@ -1868,14 +1896,14 @@ midamp_LBB4_46:
         call native_call
         mov eax, dword[count]
         cmp eax, dword[rbp - 44]
-        jne midamp_LBB4_48
+        jne midamp_LBB4_54
         test r12, r12
         lea rax, [midamp_L_str_31]
         lea rcx, [midamp_L_str_32]
         cmovs rcx, rax
         mov qword[status], rcx
         jmp midamp_LBB4_9
-midamp_LBB4_48:
+midamp_LBB4_54:
         cmp eax, 40
         lea rax, [midamp_L_str_29]
         lea rcx, [midamp_L_str_34]

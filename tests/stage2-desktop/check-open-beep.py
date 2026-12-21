@@ -23,7 +23,7 @@ def check(art, bin_dir):
     document = art / 'source.txt'
     document.write_text('Association routed this document.\n', encoding='ascii')
     ini = art / 'assoc.ini'
-    ini.write_bytes(b'[Assoc]\r\nn64=$Missing\r\n/=$Folder\r\n[Missing]\r\n'
+    ini.write_bytes(b'[Assoc]\r\nch8=/kolibrios/emul/chip8/chip8\r\nn64=$Missing\r\n/=$Folder\r\n[Missing]\r\n'
                     b'exec=/PROGRAMS/NOFILE.BIN\r\nnext=$Editor\r\n'
                     b'[Editor]\r\nexec=/sys/tinypad\r\n'
                     b'[Folder]\r\nexec=/PROGRAMS/CPUID.BIN\r\n')
@@ -73,6 +73,25 @@ def check(art, bin_dir):
         run('open /programs/cpuid.bin')
         text('native-executable', 'CPUID - Processor Information', 16, 7, '161616', 'f0f0f0')
         ui.key('esc')
+        model = runpy.run_path(str(ROOT / 'tests/stage2-app/chip8_model.py'))
+        machine = model['Chip8']((ROOT / 'user/chip8/roms/ibm.ch8').read_bytes())
+        machine.run(model['IBM_STEPS'])
+        expected = b''.join(bytes.fromhex('ade8f4') if bit else bytes(3) for bit in machine.gfx)
+
+        def logo(rgb):
+            for left, top in ((192, 224), (320, 344)):
+                samples = [3*((top+10*y+5)*1024+left+10*x+5) for y in range(32) for x in range(64)]
+                if b''.join(rgb[i:i+3] for i in samples) == expected:
+                    return True
+            return False
+
+        # Both the historical launch path and the upstream installation
+        # path now use K64APP01, with distinct no-argument and ROM modes.
+        for command in ('chip8', 'open /roms/ibm.ch8'):
+            run(command)
+            ui.wait(command, logo)
+            ui.key('esc')
+            ui.wait('CHIP-8 closed', lambda rgb: not logo(rgb))
         run('beep')
         time.sleep(3.5)
     target_hz = 1193182 / (0x3264 >> 3)
