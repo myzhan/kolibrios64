@@ -117,6 +117,8 @@
     "/SYS/SYSPANEL": "build/user-syspanel/syspanel.bin",
     "/PROGRAMS/CPUID.BIN": "build/user-cpuid/cpuid.bin",
     "/SYS/CPUID": "build/user-cpuid/cpuid.bin",
+    "/PROGRAMS/TEST.BIN": "build/user-protection/protection.bin",
+    "/SYS/TEST": "build/user-protection/protection.bin",
     "/PROGRAMS/DISPTEST.BIN": "build/user-disptest/disptest.bin",
     "/PROGRAMS/HDDINFO.BIN": "build/user-hddinfo/hddinfo.bin",
     "/SYS/HDD_INFO": "build/user-hddinfo/hddinfo.bin",

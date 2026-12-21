@@ -251,6 +251,10 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 `python3 tests/stage2-desktop/check-dictionary.py --bin-dir build/fasm2` 用词库原文和 CP866 字形核对精确查询、前缀、翻页、选词、长释义和最后一条词目。无结果时应清除旧内容。
 
+## 用户态保护测试
+
+`python3 tests/stage2-desktop/check-protection.py --bin-dir build/fasm2` 启动四核 QEMU，通过“运行”分别使用 `/sys/test` 和 `test` 打开测试窗口，依次点击七个按钮。每次确认窗口消失并继续启动下一个进程，最后从 BOARD 自动保存的 `/BOARDLOG.TXT` 核对七条记录的操作名、顺序和异常向量。
+
 ## Tiny BASIC 文件解释器和原生编译器
 
 `python3 tests/stage2-desktop/check-tinybas.py --bin-dir build/fasm2` 在第一张临时 FAT32 盘上检查解释执行、格式化清单、C 翻译和原生编译。测试用宿主 Clang 编译生成的 C 程序，输入相同数据核对结果。第二张盘只装 Run、Terminal 和十个编译产物，用于检查独立运行、带符号的多变量输入、计算跳转、五类错误的行标签与退出码，以及六个随附示例的首轮交互。
