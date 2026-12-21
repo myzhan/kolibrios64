@@ -26,6 +26,23 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 - `io.dir.load(0, DIR_ONLYREAL)` 读取程序所在目录，跳过 `.` 和 `..`。用 `io.dir.count` 取条目数，`io.dir.position(i)` 返回指向 CP866 文件名的指针。再次成功加载或调用 `io.dir.drop()` 后，旧指针失效。
 - `win.onbutton` 接收按钮编号。见 `tests/stage2-desktop/cmm/controls.c`，通过 `checkbox.draw` 注册方框和文字区域，在回调中调用 `checkbox.click` 判断并切换状态。没有 CHECKBOX 共享图像时，沿用原版绿色填充。
 
+## 文件操作
+
+`../lib/fs.h` 可调用 `CreateDir`、`ReadDir`、`GetFileInfo`、`file_exists`、`get_file_size`、`CreateFile`、`WriteFile`、`ReadFile`、`DeleteFile` 和 `RunProgram`。这些接口使用内核路径解析。创建文件会截断旧内容，偏移写入要求文件已存在。完整读写返回 0，短读返回 1，错误沿用内核负值。
+
+```c
+dword data, size;
+read_file("/CACHE/SITE.CSS", #data, #size);
+if (data) {
+    // size 不包含末尾补的零字节
+    free(data);
+}
+```
+
+编译这段原版写法时加 `--address data`，转换器会保留 `size` 的 32 位类型。省略地址标注会触发编译错误。读取失败时两个输出都为零。当前仅读原始字节，未接入 KPACK 自动解压。
+
+`user/webview/cache-index.cmm` 取自原版 `browser/cache.h` 第 61 至 158 行。可将其与 `tests/stage2-desktop/cmm/files.c` 顺序拼接，使用 `--pointer _url --pointer _path --pointer u --pointer p --address data` 编译。测试程序会写入临时磁盘的 `/CACHE`。WebView 主程序仍使用已有缓存实现。
+
 ## 对象方法与集合
 
 在“运行”输入 `array`。原版例程先向数组和字典各写入 10,000 项，再显示改动过的三行。预期结果为 `9990 345`、`120 222` 和 `123 Okey`。输入 `collections` 会自动打开 BOARD，展示整数和字符串集合的操作结果。

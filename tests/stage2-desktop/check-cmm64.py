@@ -113,8 +113,14 @@ void main() {
     }
 }
 ''')
+    cache = work/'cache.c'
+    cache.write_bytes((ROOT/'user/webview/cache-index.cmm').read_bytes()+b'\n'+
+                      (HERE/'cmm/files.c').read_bytes())
+    cache_flags = ('--pointer','_url','--pointer','_path','--pointer','u','--pointer','p',
+                   '--address','data')
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
+                             ('cache',cache,cache_flags),
                              ('controls', HERE/'cmm/controls.c', ()),
                              ('array', ROOT/'user/cmm_array/array.c', ()),
                              ('collections', ROOT/'user/cmm_collections/collections.c', ()),
@@ -202,6 +208,16 @@ void main() {
         ui.wait('shared checkbox image',lambda f:all(
             pixel(f,101+i%13,115+i//13)==sprite[3*i:3*i+3][::-1] for i in range(169)))
         ui.click(418,82)
+        launch('cache')
+        def saved(_):
+            try:
+                volume = fat['Fat32'](disk.read_bytes())
+                return (volume.read('/CACHE/PASS')==b'OK' and
+                        volume.read('/CACHE/SITE.CSS')==b'abcde' and
+                        {e.name for e in volume.readdir('/CACHE')} - {'.','..'} == {'SITE.CSS','PASS'})
+            except fat['Fat32Error']:
+                return False
+        ui.wait('WebView cache and file operations',saved)
         launch('collections')
         def board(_):
             try:
@@ -242,7 +258,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- template, directory, fonts, buttons, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- template, directory, fonts, buttons, files, WebView cache, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':

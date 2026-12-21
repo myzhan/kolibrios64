@@ -31,12 +31,13 @@ cmm_start:
         syscall
         ud2
 cmm_call:
+        xor     r9d,r9d             ; folder reads start at record zero
+cmm_call_at:                        ; sixth SysV argument is already in r9
         mov     rax,rdi
         mov     rdi,rsi
         mov     rsi,rdx
         mov     rdx,rcx
         mov     r10,r8
-        xor     r9d,r9d             ; folder reads start at record zero
         syscall
         ret
 cmm_read_input:

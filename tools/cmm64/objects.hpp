@@ -2,13 +2,13 @@
 // The kernel keeps the heap base stable as it grows. Recycle power-of-two
 // blocks so repeated collection growth and drop do not exhaust the heap.
 static void *cmm_bins[23];
-static void *cmm_allocate(qword bytes) {
+static void *cmm_try_allocate(qword bytes) {
     static qword used, mapped;
     static byte *base;
     unsigned bin=0;
     qword size=16;
     while (size<bytes) {
-        if (bin==22) ExitProcess();
+        if (bin==22) return nullptr;
         ++bin;
         size*=2;
     }
@@ -20,13 +20,18 @@ static void *cmm_allocate(qword bytes) {
     if (next>mapped) {
         mapped=(next+65535)&~65535UL;
         long p=cmm_call(13,57,(long)mapped,0,0);
-        if (p<0) ExitProcess();
+        if (p<0) { mapped=used; return nullptr; }
         base=(byte *)p;
     }
     byte *block=base+used;
     *(unsigned *)block=bin;
     used=next;
     return block+16;
+}
+static void *cmm_allocate(qword bytes) {
+    void *p=cmm_try_allocate(bytes);
+    if (!p) ExitProcess();
+    return p;
 }
 static void cmm_release(void *p) {
     if (!p) return;

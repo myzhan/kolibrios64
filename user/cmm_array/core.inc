@@ -826,7 +826,7 @@ cmm_LBB15_1:
         cmp rcx, rdi
         jae cmm_LBB15_4
         cmp ebx, 22
-        je cmm_LBB15_12
+        je cmm_LBB15_13
         inc ebx
         add rcx, rcx
         add rdx, 8
@@ -834,19 +834,19 @@ cmm_LBB15_1:
 cmm_LBB15_4:
         mov rax, qword[rdx]
         test rax, rax
-        je cmm_LBB15_6
+        je cmm_LBB15_7
         mov rcx, qword[rax]
         mov qword[rdx], rcx
-        jmp cmm_LBB15_11
-cmm_LBB15_6:
-        mov rdx, qword[_ZZL12cmm_allocatemE4used]
+        jmp cmm_LBB15_6
+cmm_LBB15_7:
+        mov rdx, qword[_ZZL16cmm_try_allocatemE4used]
         lea r14, [rcx + rdx]
         add r14, 16
-        cmp r14, qword[_ZZL12cmm_allocatemE6mapped]
-        jbe cmm_LBB15_7
+        cmp r14, qword[_ZZL16cmm_try_allocatemE6mapped]
+        jbe cmm_LBB15_8
         lea rdx, [r14 + 65535]
         and rdx, -65536
-        mov qword[_ZZL12cmm_allocatemE6mapped], rdx
+        mov qword[_ZZL16cmm_try_allocatemE6mapped], rdx
         push 13
         pop rdi
         push 57
@@ -856,22 +856,25 @@ cmm_LBB15_6:
         call cmm_call
         test rax, rax
         js cmm_LBB15_12
-        mov qword[_ZZL12cmm_allocatemE4base], rax
-        mov rdx, qword[_ZZL12cmm_allocatemE4used]
-        jmp cmm_LBB15_10
-cmm_LBB15_7:
-        mov rax, qword[_ZZL12cmm_allocatemE4base]
-cmm_LBB15_10:
+        mov qword[_ZZL16cmm_try_allocatemE4base], rax
+        mov rdx, qword[_ZZL16cmm_try_allocatemE4used]
+        jmp cmm_LBB15_11
+cmm_LBB15_8:
+        mov rax, qword[_ZZL16cmm_try_allocatemE4base]
+cmm_LBB15_11:
         add rax, rdx
         add rax, 16
         mov dword[rax - 16], ebx
-        mov qword[_ZZL12cmm_allocatemE4used], r14
-cmm_LBB15_11:
+        mov qword[_ZZL16cmm_try_allocatemE4used], r14
+cmm_LBB15_6:
         pop rbx
         pop r14
         pop rbp
         ret
 cmm_LBB15_12:
+        mov rax, qword[_ZZL16cmm_try_allocatemE4used]
+        mov qword[_ZZL16cmm_try_allocatemE6mapped], rax
+cmm_LBB15_13:
         call _ZL11ExitProcessv
         align 2, 0x90
 _ZN6CmmMapIjjE4growEv:
@@ -999,13 +1002,13 @@ _ZL7cmm_top:
 _ZZL4itoaiE3buf:
         rb 12
         align 8
-_ZZL12cmm_allocatemE4used:
+_ZZL16cmm_try_allocatemE4used:
         rb 8
         align 8
-_ZZL12cmm_allocatemE6mapped:
+_ZZL16cmm_try_allocatemE6mapped:
         rb 8
         align 8
-_ZZL12cmm_allocatemE4base:
+_ZZL16cmm_try_allocatemE4base:
         rb 8
         align 16
 _ZL8cmm_bins:

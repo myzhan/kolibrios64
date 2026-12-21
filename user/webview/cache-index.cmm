@@ -1,0 +1,98 @@
+// Image and stylesheet cache stored on the RAM disk, index is kept in _list_db.ini
+// as "path=url" (the url may contain '=', the path never does): sheets in [css],
+// pictures in [img].
+#define IMG_CACHE_DIR   "/tmp0/1/Cache"
+#define IMG_CACHE_DB    "/tmp0/1/Cache/_list_db.ini"
+#define IMG_CACHE_LIMIT 8388608
+#define IMG_CACHE_BIG   262144   // a bigger picture is not kept once its page is laid out
+
+// Plain functions on the global instance, not methods: C-- miscompiles a member
+// collection's method called from a method of the owner.
+struct _cache2
+{
+	collection url;
+	collection path;
+	collection_int fsize; // 0 => entry was evicted
+	collection_int css;   // 1 => a stylesheet: evicted only after every picture
+	dword total_size;
+	dword cur;
+} cache2;
+
+bool cache2_is_contain(dword _url)
+{
+	dword i, sz, u;
+	FOR (i = 0; i < cache2.url.count; i++) {
+		sz = cache2.fsize.get(i);
+		IF (!sz) CONTINUE;
+		u = cache2.url.get(i);
+		IF (streq(u, _url)) {
+			cache2.cur = i;
+			RETURN true;
+		}
+	}
+	cache2.cur = -1;
+	RETURN false;
+}
+
+// Register a downloaded file. Returns false and leaves the collections
+// untouched if the file is missing or empty (download failed, disk full).
+bool cache2_add(dword _url, _path, _css)
+{
+	dword sz;
+	IF (cache2_is_contain(_url)) RETURN true;
+	sz = get_file_size(_path);
+	IF (!sz) {
+		DeleteFile(_path);
+		RETURN false;
+	}
+	cache2.url.add(_url);
+	cache2.path.add(_path);
+	cache2.fsize.add(sz);
+	cache2.css.add(_css);
+	cache2.total_size += sz;
+	RETURN true;
+}
+
+// Evict one entry: delete the file and mark the slot as free.
+void cache2_evict(dword _pos)
+{
+	dword sz, p;
+	IF (_pos >= cache2.url.count) RETURN;
+	sz = cache2.fsize.get(_pos);
+	IF (!sz) RETURN;
+	p = cache2.path.get(_pos);
+	DeleteFile(p);
+	cache2.total_size -= sz;
+	cache2.fsize.set(_pos, 0);
+}
+
+// Keep the cache under IMG_CACHE_LIMIT by evicting the oldest entries: pictures
+// first, stylesheets only when the pictures alone are not enough. A page shown
+// again (tab switch) is restyled from here: without its sheets it is unreadable,
+// a missing picture is only a placeholder.
+void cache2_trim()
+{
+	dword i, c;
+	FOR (i = 0; i < cache2.url.count; i++) {
+		IF (cache2.total_size <= IMG_CACHE_LIMIT) RETURN;
+		c = cache2.css.get(i);
+		IF (!c) cache2_evict(i);
+	}
+	FOR (i = 0; i < cache2.url.count; i++) {
+		IF (cache2.total_size <= IMG_CACHE_LIMIT) RETURN;
+		cache2_evict(i);
+	}
+}
+
+// Pictures over IMG_CACHE_BIG are dropped once the page is laid out: its nodes hold
+// the decoded copies, and a few photos would push every stylesheet out otherwise.
+void cache2_drop_big()
+{
+	dword i, c, sz;
+	FOR (i = 0; i < cache2.url.count; i++) {
+		c = cache2.css.get(i);
+		IF (c) CONTINUE;
+		sz = cache2.fsize.get(i);
+		IF (sz > IMG_CACHE_BIG) cache2_evict(i);
+	}
+}

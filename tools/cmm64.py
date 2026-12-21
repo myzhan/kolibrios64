@@ -107,7 +107,7 @@ def translate(source, addresses=(), pointers=()):
                 return m[0]
             params.append(('addr' if name in addresses else kind)+' '+name)
         return m[1]+', '.join(params)+')'
-    src = re.sub(r'(\b(?:void|byte|word|dword|qword|int|char)\s+(?:\w+::)?\w+\s*\()([^()]+)\)(?=\s*\{)', signature, src)
+    src = re.sub(r'(\b(?:void|bool|byte|word|dword|qword|int|char)\s+(?:\w+::)?\w+\s*\()([^()]+)\)(?=\s*\{)', signature, src)
     # C-- functions may return the last explicit EAX computation. Limit
     # this to straight-line bodies: no implicit incoming register state.
     def accumulator(m):
@@ -120,6 +120,13 @@ def translate(source, addresses=(), pointers=()):
             return m[0]
         return m[1]+'dword EAX;'+body+'return EAX;}'
     src = re.sub(r'(\bdword\s+(?:\w+::)?\w+\s*\([^()]*\)\s*\{)([^{}]*)\}', accumulator, src)
+    # Preserve the widths of siblings in "dword data, size;".
+    if addresses or pointers:
+        src = re.sub(r'\bdword\s+(\w+(?:\s*,\s*\w+)+)\s*;',
+                     lambda m: ''.join('dword '+v.strip()+';' for v in m[1].split(',')), src)
+    # Keep output references typed: a stale dword must never receive a pointer.
+    src = re.sub(r'\bread_file\s*\(([^,;]+),\s*#(\w+)\s*,\s*#(\w+)\s*\)',
+                 r'cmm_read_file(\1, \2, \3)', src)
     for name in addresses:
         if not re.fullmatch(r'[A-Za-z_]\w*', name):
             raise ValueError('invalid address identifier: '+name)
@@ -165,7 +172,8 @@ def translation_unit(source, addresses, pointers):
     body = translate(source, addresses, pointers)
     runtime = RUNTIME.read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
-    if not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    uses_fs = re.search(r'\b(?:cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
+    if not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -185,6 +193,8 @@ def translation_unit(source, addresses, pointers):
     for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
         forwards.append(m[0]+';')
     objects = RUNTIME.with_name('objects.hpp').read_text()
+    if uses_fs:
+        objects += '\n'+RUNTIME.with_name('fs.hpp').read_text()
     unit = ['extern "C" {', runtime, 'void cmm_entry();', '}', objects, *forwards, body]
     return 'cpp', '\n'.join(unit)
 
