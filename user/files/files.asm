@@ -48,6 +48,7 @@ FILE_NOT_FOUND = -3
 POLL_CLIENT = 0x434C4E54
 POLL_PRESS = 0x100
 include '../common/pointer-config.inc'
+include '../common/screen.inc'
 DOUBLE_CLICK_SLOP = 4
 
 CLIENT_X = 192
@@ -77,6 +78,10 @@ COLOR_TEXT = 0xE9EDF2
 COLOR_MUTED = 0xACBCCD
 COLOR_TITLE = 0xADE8F4
 
+INI_ENUM_SECTIONS = 1
+ASSOC_NAMED_MAX = 256
+ASSOC_NAME_BYTES = 128
+ASSOC_NAMED_BYTES = ASSOC_NAME_BYTES + 4
 include '../common/file-association-state.inc'
 include '../common/cjk16.inc'
 virtual at 0x100600000
@@ -130,6 +135,10 @@ include '../common/dialog-storage.inc'
 assoc_choosing  db 1
 assoc_remember  db 1
 assoc_selected  rd 1
+assoc_first     rd 1
+assoc_named     rd 1
+assoc_order     rq ASSOC_NAMED_MAX
+assoc_records   rb ASSOC_NAMED_MAX * ASSOC_NAMED_BYTES
 assoc_message   rq 1
 browse_alt      rd 1
 batch_mode      rb 1
@@ -411,7 +420,7 @@ start:
         call    association_offer
         test    eax,eax
         js      .bad_picker_path
-        mov     [assoc_selected],eax
+        call    association_select
         call    association_launch
         jmp     .paint
 .bad_picker_path:
@@ -686,6 +695,21 @@ start:
         call    preview_target
         jmp     .paint
 .park:
+        cmp     byte [assoc_choosing],0
+        je      .poll
+        cmp     byte [prompt_mode],0
+        jne     .poll
+        cmp     qword [dialog_pid],0
+        jne     .poll
+        mov     edi,SYSTEM_POINTER_SCROLL
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    eax,eax
+        jz      .poll
+        add     eax,[assoc_selected]
+        call    association_select
+        jmp     .paint
+.poll:
         mov     eax, SYS_POLL
         mov     edi, POLL_CLIENT
         syscall
@@ -2350,6 +2374,7 @@ INI_LONG_VALUES = ASSOC_PATH_BYTES
 include '../common/ini-edit.inc'
 include '../common/decimal.inc'
 include '../common/open-dialog.inc'
+include 'association-catalog.inc'
 include 'association-dialog.inc'
 include 'file-info-dialog.inc'
 folder_title db 'Choose folder'

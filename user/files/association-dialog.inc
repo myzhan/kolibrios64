@@ -1,6 +1,9 @@
+ASSOC_ROWS = 12
 ASSOC_LIST_Y = 54
 ASSOC_ROW_H = 16
 ASSOC_ACTION_Y = 256
+ASSOC_TRACK_X = 618
+ASSOC_TRACK_H = ASSOC_ROW_H * ASSOC_ROWS
 
 begin_association:
         lea     rsi, [target]
@@ -26,6 +29,8 @@ begin_association:
         call    association_offer
         lea     rsi, [assoc_heed]
         call    association_offer
+        call    association_catalog
+        mov     dword [assoc_first],0
         mov     byte [assoc_choosing], 1
         mov     byte [assoc_remember], 0
         mov     dword [assoc_selected], 0
@@ -49,42 +54,89 @@ association_key:
         cmp     edx, 0x150
         je      .next
         cmp     edx, 0x148
+        je      .prev
+        cmp     edx, 0x149
+        je      .page_up
+        cmp     edx, 0x151
+        je      .page_down
+        cmp     edx, 0x147
+        je      .home
+        cmp     edx, 0x14f
         jne     .out
-        test    eax, eax
-        jz      .out
+        mov     eax,0x7fffffff
+        jmp     association_select
+.home:
+        xor     eax,eax
+        jmp     association_select
+.page_up:
+        sub     eax,ASSOC_ROWS
+        jmp     association_select
+.page_down:
+        add     eax,ASSOC_ROWS
+        jmp     association_select
+.prev:
         dec     eax
-        jmp     .select
+        jmp     association_select
 .next:
         inc     eax
-        cmp     eax, [assoc_count]
-        jae     .out
-.select:
-        mov     [assoc_selected], eax
-        mov     qword [assoc_message], 0
-.out:
-        ret
+        jmp     association_select
 .cancel:
         mov     byte [assoc_choosing], 0
+.out:
+        ret
+
+association_select:
+        mov     edx,[assoc_count]
+        add     edx,[assoc_named]
+        dec     edx
+        cmp     eax,edx
+        cmovg   eax,edx
+        xor     ecx,ecx
+        test    eax,eax
+        cmovs   eax,ecx
+        mov     [assoc_selected],eax
+        mov     qword [assoc_message],0
+        mov     edx,[assoc_first]
+        cmp     eax,edx
+        cmovb   edx,eax
+        sub     eax,ASSOC_ROWS-1
+        cmp     eax,edx
+        cmovg   edx,eax
+        mov     [assoc_first],edx
         ret
 
 association_click:
         movzx   ecx, ax
         cmp     ecx, 24
         jb      .out
-        cmp     ecx, 616
-        jae     .out
         shr     eax, 16
+        cmp     ecx, ASSOC_TRACK_X
+        jae     .track
         cmp     eax, ASSOC_ACTION_Y
         jae     .action
         sub     eax, ASSOC_LIST_Y
-        cmp     eax, ASSOC_LIMIT * ASSOC_ROW_H
+        cmp     eax, ASSOC_ROWS * ASSOC_ROW_H
         jae     .out
         shr     eax, 4
-        cmp     eax, [assoc_count]
-        jae     .out
-        mov     [assoc_selected], eax
-        mov     qword [assoc_message], 0
+        add     eax,[assoc_first]
+        mov     edx,[assoc_count]
+        add     edx,[assoc_named]
+        cmp     eax,edx
+        jb      association_select
         ret
+.track:
+        sub     eax,ASSOC_LIST_Y
+        cmp     eax,ASSOC_TRACK_H
+        jae     .out
+        mov     ecx,[assoc_count]
+        add     ecx,[assoc_named]
+        cmp     ecx,ASSOC_ROWS
+        jbe     .out
+        imul    eax,ecx
+        xor     edx,edx
+        mov     ecx,ASSOC_TRACK_H
+        div     ecx
+        jmp     association_select
 .action:
         cmp     eax, ASSOC_ACTION_Y + 24
         jae     .out
@@ -131,9 +183,7 @@ association_add_path:
         call    association_offer
         test    eax, eax
         js      association_bad_path
-        mov     [assoc_selected], eax
-        mov     qword [assoc_message], 0
-        ret
+        jmp     association_select
 association_bad_path:
         lea     rax, [text_bad_program]
         mov     [assoc_message], rax
@@ -142,10 +192,16 @@ association_bad_path:
 association_launch:
         push    r12
         mov     eax, [assoc_selected]
-        imul    eax, eax, ASSOC_PATH_BYTES
-        lea     r12, [assoc_entries]
-        add     r12, rax
-        mov     rsi, r12
+        call    association_row
+        mov     r12,rax
+        mov     rsi,rax
+        cmp     byte [r12],'$'
+        jne     .spawn
+        call    association_named_program
+        test    rax,rax
+        jz      .failed
+        mov     rsi,rax
+.spawn:
         lea     rdx, [target]
         call    association_spawn
         test    rax, rax
@@ -166,7 +222,7 @@ association_launch:
         pop     r12
         ret
 
-; R12 = chosen executable. Read the latest configuration and only
+; R12 = executable path or $section. Read the latest configuration and only
 ; replace this extension's value, using the transactional file API.
 association_save_default:
         call    association_load
@@ -206,11 +262,15 @@ paint_association:
         assoc_label 24, 12, COLOR_TITLE, text_open_with
         assoc_label 24, 32, COLOR_MUTED, target
         xor     r12d, r12d
-        lea     r13, [assoc_entries]
+        mov     r13d,[assoc_first]
 .row:
-        cmp     r12d, [assoc_count]
+        cmp     r12d,ASSOC_ROWS
         jae     .footer
-        cmp     r12d, [assoc_selected]
+        mov     eax,[assoc_count]
+        add     eax,[assoc_named]
+        cmp     r13d,eax
+        jae     .footer
+        cmp     r13d, [assoc_selected]
         jne     .label
         mov     eax, r12d
         shl     eax, 4
@@ -226,13 +286,22 @@ paint_association:
         mov     esi, r12d
         shl     esi, 4
         add     esi, ASSOC_LIST_Y
-        mov     edx, COLOR_TEXT
-        mov     rcx, r13
+        mov     eax,r13d
+        call    association_row
+        mov     rcx,rax
+        cmp     byte [rcx],'$'
+        jne     .draw
+        call    association_draw_icon
+        inc     rcx
+        mov     edi,48
+.draw:
+        mov     edx,COLOR_TEXT
         call    draw_text
         inc     r12d
-        add     r13, ASSOC_PATH_BYTES
+        inc     r13d
         jmp     .row
 .footer:
+        call    association_scrollbar
         mov     edi, 24
         mov     esi, ASSOC_ACTION_Y
         mov     edx, COLOR_TEXT
@@ -253,6 +322,42 @@ paint_association:
         call    draw_text
 .hint:
         assoc_label 24, 298, COLOR_MUTED, text_assoc_hint
+        ret
+
+; Scale the visible interval into the track. Both endpoints use
+; the same divisor so the thumb reaches the bottom on the last page.
+association_scrollbar:
+        mov     ecx,[assoc_count]
+        add     ecx,[assoc_named]
+        cmp     ecx,ASSOC_ROWS
+        jbe     .out
+        imul    eax,[assoc_first],ASSOC_TRACK_H
+        xor     edx,edx
+        div     ecx
+        mov     r8d,eax
+        mov     eax,[assoc_first]
+        add     eax,ASSOC_ROWS
+        imul    eax,ASSOC_TRACK_H
+        xor     edx,edx
+        div     ecx
+        mov     r9d,eax
+        lea     rdi,[frame+ASSOC_LIST_Y*STRIDE+ASSOC_TRACK_X*4]
+        xor     r10d,r10d
+.line:
+        mov     eax,COLOR_SELECT
+        cmp     r10d,r8d
+        jb      .draw
+        cmp     r10d,r9d
+        jae     .draw
+        mov     eax,COLOR_TITLE
+.draw:
+        mov     ecx,10
+        rep     stosd
+        add     rdi,STRIDE-40
+        inc     r10d
+        cmp     r10d,ASSOC_TRACK_H
+        jb      .line
+.out:
         ret
 
 assoc_exif              db '/PROGRAMS/EXIF.BIN',0

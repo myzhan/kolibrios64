@@ -5,6 +5,13 @@
 ; For ordered enumeration, set RDX=0. On success R10/R11 holds the
 ; trimmed key span, RSI/ECX the value, and RDX the next line. Continue
 ; at that line with RSI=RDX=0 to stop at the next section.
+if defined INI_ENUM_SECTIONS
+; RDI/ECX = remaining bytes. On success RSI/ECX = trimmed section
+; name, RDX = continuation pointer. Carry set at end of input.
+ini_next_section:
+        mov     rsi,-1
+        xor     edx,edx
+end if
 ini_value:
         push    rbx
         push    rbp
@@ -108,6 +115,19 @@ ini_value:
         inc     r8
         dec     r9
         call    .strip
+if defined INI_ENUM_SECTIONS
+        cmp     r14,-1
+        jne     .match_section
+        cmp     r8,r9
+        jae     .line
+        mov     rdx,r12
+        mov     rsi,r8
+        mov     rcx,r9
+        sub     rcx,r8
+        clc
+        jmp     .return
+.match_section:
+end if
         mov     rdi, r14
         call    .matches
         sete    bpl

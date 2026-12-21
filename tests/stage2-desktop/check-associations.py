@@ -25,11 +25,17 @@ def prepare(disk):
         ini.write_bytes(b'; preserve this comment\r\n[Assoc]\r\ntxt=$Missing\r\n'
                         b'bbb=$Loop\r\n[Missing]\r\nexec=/PROGRAMS/NOFILE.BIN\r\nnext=$Editor\r\n'
                         b'[Editor]\r\nexec=/sys/tinypad\r\n[Loop]\r\nnext=$Loop\r\n'
-                        b'[Other]\r\nkeep=1\r\n')
+                        b'[Other]\r\nkeep=1\r\n'
+                        b'[Zulu]\r\nexec=/sys/tinypad\r\nicon=9\r\n'
+                        b'[alpha]\r\nexec=/sys/tinypad\r\nicon=9\r\n'
+                        b'[ALPHA]\r\nexec=/sys/tinypad\r\n'
+                        b'[A directory]\r\nexec=/PROGRAMS\r\n'
+                        + b''.join(f'[Tool{i:02}]\r\nexec=/sys/tinypad\r\nicon=999\r\n'.encode()
+                                   for i in reversed(range(12))))
         text = path / 'sample.txt'
         text.write_bytes(b'Association test line\n')
         manifest = {EDITOR: manifest['/PROGRAMS/TINYPAD.BIN'], **manifest}
-        manifest.update({INI_PATH: ini, '/BROWSE.XYZ': text, '/ASSOC.TXT': text, '/MANUAL.BBB': text})
+        manifest.update({INI_PATH: ini, '/NAMED.QQQ': text, '/BROWSE.XYZ': text, '/ASSOC.TXT': text, '/MANUAL.BBB': text})
         disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
 
@@ -113,6 +119,39 @@ def check(art, disk):
             ui.key('ret')
     tinypad()
     expect_ini(b'xyz', EDITOR.encode())
+    keys('esc', 'ret')
+    tinypad()
+    keys('esc', 'esc')
+    reopen_files('NAMED.QQQ')
+    ui.key('f8')
+    see('sorted named programs', 240, 326, 'alpha', 'e9edf2')
+    see('unique names', 240, 342, 'Editor', 'e9edf2')
+    see('missing executable omitted', 240, 358, 'Tool00', 'e9edf2')
+
+    strip = (ROOT / 'kernel/desktop/assets/dock-icons.bgra').read_bytes()
+    def icon_matches(rgb):
+        for y in range(16):
+            for x in range(16):
+                pos = 9*4096 + y*256 + x*8
+                b, g, r, a = strip[pos:pos+4]
+                pixel = bytes((r, g, b)) if a >= 128 else bytes.fromhex('182532')
+                offset = 3*((326+y)*1024+216+x)
+                if rgb[offset:offset+3] != pixel:
+                    return False
+        return True
+    ui.wait('TinyPad icon from original strip', icon_matches)
+    keys('pgdn', 'end')
+    see('last handler', 240, 454, 'Zulu', 'e9edf2', '304b65')
+    ui.key('home')
+    see('back at top', 240, 326, 'alpha', 'e9edf2')
+    ui.click(815, 468)
+    see('scrollbar selects last row', 240, 454, 'Zulu', 'e9edf2', '304b65')
+    ui.key('spc')
+    ui.click(500, 442)
+    see('click on scrolled list', 240, 438, 'Tool11', 'e9edf2', '304b65')
+    ui.key('ret')
+    tinypad()
+    expect_ini(b'qqq', b'$Tool11')
     keys('esc', 'ret')
     tinypad()
     print('PASS: ASSOC.INI aliases, missing-handler fallback, cycles, chooser, native program path and persisted defaults')

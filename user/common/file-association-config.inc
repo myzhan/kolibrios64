@@ -154,9 +154,8 @@ association_value:
         stc
         ret
 
-; Add one native program path. EAX = entry index or -1. The old /sys
-; paths listed below are translated before looking up the installed app.
-association_offer:
+; RSI = configured path. RAX = validated alias or zero.
+association_program:
         push    rbx
         push    r12
         mov     r12, rsi
@@ -187,12 +186,27 @@ association_offer:
 .check:
         lodsb
         test    al, al
-        jz      .find
+        jz      .valid
         cmp     al, 32
         jb      .bad
         loop    .check
         jmp     .bad
-.find:
+.bad:
+        xor     r12d,r12d
+.valid:
+        mov     rax,r12
+        pop     r12
+        pop     rbx
+        ret
+
+; Add one native program path. EAX = entry index or -1.
+association_offer:
+        push    rbx
+        push    r12
+        call    association_program
+        test    rax,rax
+        jz      .bad
+        mov     r12,rax
         lea     rbx, [assoc_entries]
         xor     edx, edx
 .entry:
