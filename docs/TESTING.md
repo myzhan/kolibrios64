@@ -903,7 +903,7 @@ KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行�
 
 `check-native.py` 的内存探针还覆盖 10.60 按页释放，检查舍入和越界、重复释放、IPC 接收区撤销、带空洞搬迁、用户读写和系统调用首次访问时的清零、私有内存计数、线程栈保护及退出回收。
 
-`python3 tests/stage2-desktop/check-taskbar-paths.py --bin-dir build/fasm2` 在顶部和底部任务栏下检查自定义快捷键、菜单几何参数和直接截图参数。
+`python3 tests/stage2-desktop/check-taskbar-paths.py --bin-dir build/fasm2` 在双核 QEMU 的顶部和底部任务栏下检查自定义快捷键、UTF-8 长路径、菜单几何参数和直接截图参数。顶部用例通过 @TASKBAR 恢复超过 4 KiB 的原版路径 INI，并逐字节核对原生设置未被覆盖。
 
 `python3 tests/stage2-desktop/check-clip-examples.py --bin-dir build/fasm2` 启动 CLIP_PUT 和 CLIP_GET，检查跨进程文本读写、删除、空历史、编码识别和长内容截断。
 
@@ -965,7 +965,7 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 ## 任务栏
 
-`python3 tests/stage2-desktop/check-taskbar.py --bin-dir build/fasm2` 通过 Panels 把任务栏移到顶部并增高，检查菜单方向和点击启动、重新定位的快捷方式、最大化窗口边界，以及重启恢复和隐藏任务栏后的 Ctrl+Esc。
+`python3 tests/stage2-desktop/check-taskbar.py --bin-dir build/fasm2` 通过 Panels 把任务栏移到顶部并增高，检查菜单方向和点击启动、重新定位的快捷方式、最大化窗口边界，以及重启恢复、F5 重载 INI 后原生设置保持不变和隐藏任务栏后的 Ctrl+Esc。
 
 `python3 tests/stage2-desktop/check-taskbar-tray.py --bin-dir build/fasm2` 在双核 QEMU 中从 Panels 设置启动布局和 CPU 仪表，检查托盘点击、键盘切换、CEdit 保存的 CP866 字节及重启恢复。用例还启动两个原生工作线程，检查仪表在空闲、忙碌和恢复空闲时的变化，并点击仪表打开 Ghost Monitor。另用自定义 TASKBAR.INI 验证仪表启动 System Monitor、时钟启动 Ghost Monitor，以及非法尺寸和开关值回退。
 

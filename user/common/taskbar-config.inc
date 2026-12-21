@@ -1,6 +1,7 @@
 ; SYS_SYSTEM / SYSTEM_TASKBAR, RSI = read (0) or persist and apply (1).
 ; RDX points to TASKBAR_BYTES bytes. Flags and sizes are little-endian dwords.
 SYSTEM_TASKBAR = 96
+TASKBAR_RELOAD_INI = 2      ; reload live settings, keep the saved KTB1 record
 TASKBAR_MAGIC = 'KTB1'
 TASKBAR_FLAGS = 4
 TASKBAR_HEIGHT = 8

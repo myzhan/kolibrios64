@@ -7,6 +7,8 @@ import runpy
 import struct
 import tempfile
 
+from fixture_manifest import fixture_manifest
+
 
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -26,7 +28,7 @@ def top_bar(frame):
 
 def check(root, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     disk = root / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     drive = f'if=none,id=desktop,format=raw,file={disk}'
@@ -93,6 +95,10 @@ def check(root, bin_dir):
         ui = DESKTOP(guest)
         wait(guest, 'taskbar-restored', top_bar)
         open_panels(guest, ui, 30)
+        ui.key('f5')
+        wait(guest, 'reload-ini', lambda f: not top_bar(f) and
+             text(f, 167, 543, 'INI reloaded.', '326684'))
+        assert FAT['Fat32'](disk.read_bytes(), long_names=True).read('/SETTINGS/TASKBAR64.CFG') == saved
         ui.click(202, 162)              # Disable the taskbar.
         apply(guest, ui)
         ui.key('esc')

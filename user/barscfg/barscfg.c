@@ -130,6 +130,7 @@ static void draw_taskbar_page(void)
     }
     draw_text(318, 216, INK, "Startup keyboard layout");
     button(318, 253, 175, GREY, keyboard_layouts[taskbar_config.keyboard]);
+    button(318, 293, 235, GREY, "Reload TASKBAR.INI (F5)");
     draw_text(17, 370, INK, "Ctrl+Esc opens the menu.");
 }
 
@@ -141,8 +142,10 @@ static void paint(void)
     button(269, 370, 104, BLUE, "Apply");
     button(400, 370, 109, taskbar_page ? BLUE : GREY, "Taskbar");
     button(525, 370, 109, taskbar_page ? GREY : BLUE, "Docky");
-    const char *hint = taskbar_page ? "F2 Apply   F6 Docky" : "F2 Apply   F3 Browse   F5 Add   F6 Taskbar   F8 Remove";
+    const char *hint = taskbar_page ? "F2 Apply   F5 Reload INI   F6 Docky" : "F2 Apply   F3 Browse   F5 Add   F6 Taskbar   F8 Remove";
     draw_text(17, 408, status < 0 ? RED : status > 0 ? ACCENT : INK,
+              status == -2 ? "Could not reload TASKBAR.INI." :
+              status == 2 ? "INI reloaded. F2 saves the panel settings." :
               status < 0 ? "Could not save panel settings." : status > 0 ? "Settings applied." : hint);
     present(WIDTH, HEIGHT);
 }
@@ -187,6 +190,12 @@ static void remove_pin(void)
     select_pin(selected < dock_config.count ? selected : dock_config.count-1);
 }
 
+static void reload_taskbar(void)
+{
+    status = OS(SYS_SYSTEM, SYSTEM_TASKBAR, 2, 0, 0) < 0 ||
+             OS(SYS_SYSTEM, SYSTEM_TASKBAR, 0, &taskbar_config, 0) < 0 ? -2 : 2;
+}
+
 static void taskbar_click(unsigned x, unsigned y)
 {
     if (y >= 22 && y < 202 && (y-22)%36 < 22) {
@@ -196,6 +205,8 @@ static void taskbar_click(unsigned x, unsigned y)
     } else if (x >= 318 && x < 493 && y >= 253 && y < 275) {
         taskbar_config.keyboard = (taskbar_config.keyboard+1) %
                                   (sizeof(keyboard_layouts)/sizeof(keyboard_layouts[0]));
+    } else if (x >= 318 && x < 553 && y >= 293 && y < 315) {
+        reload_taskbar();
     } else if (y >= 213 && y < 333 && (y-213)%40 < 22) {
         unsigned index = (y-213)/40;
         uint32_t *n = bar_size(index);
@@ -243,7 +254,10 @@ static int key(unsigned value)
     if (scan == 1) return 0;
     if (scan == 0x40) { taskbar_page ^= 1; return 1; }
     if (scan == 0x3c || scan == 0x1c) { apply(); return 1; }
-    if (taskbar_page) return 1;
+    if (taskbar_page) {
+        if (scan == 0x3f) reload_taskbar();
+        return 1;
+    }
     switch (scan) {
     case 15: edit_field = (edit_field+1)%5; return 1;
     case 0x148: if (selected) select_pin(selected-1); return 1;

@@ -1,17 +1,70 @@
 ; Import stock settings first. The validated native BarsCfg record can then
 ; override geometry and flags without replacing custom launch paths.
+TASKBAR_INI_CAP = 65536
+
+; The keyboard setting comes from LANG.INI or KTB1, never TASKBAR.INI.
+; A reload must discard removed paths, colors, widths and button overrides.
+macro taskbar_defaults_copy save
+        local cursor
+        cursor = desktop_bar_defaults
+        iterate <first,limit>, desktop_taskbar,desktop_taskbar+TASKBAR_KEYBOARD, desktop_bar_bottom_offset,desktop_bar_w, desktop_bar_palette,desktop_bar_fold_color
+                if save
+                        lea     rsi,[first]
+                        lea     rdi,[cursor]
+                else
+                        lea     rsi,[cursor]
+                        lea     rdi,[first]
+                end if
+                mov     ecx,(limit-first)/4
+                rep     movsd
+                cursor = cursor + (limit-first)
+        end iterate
+        assert cursor = desktop_taskbar_text
+end macro
+
 desktop_taskbar_ini_restore:
+        push    rsi
+        push    rdi
+        cld
+        taskbar_defaults_copy 1
+        pop     rdi
+        pop     rsi
+        sub     rsp,40
+        call    desktop_taskbar_ini_reload
+        add     rsp,40
+        test    eax,eax
+        jz      desktop_taskbar_layout
+        ret
+
+desktop_taskbar_ini_reload:
         desktop_enter
         cld
         mov     r14d,[fs_active_volume]
+        mov     r15d,APP_EINVAL
+        lea     rcx,[taskbar_original_path]
+        lea     rdx,[desktop_taskbar_text]
+        mov     r8d,TASKBAR_INI_CAP+1
+        call    desktop_read_settings_into
+        test    eax,eax
+        jns     .loaded
         lea     rcx,[taskbar_ini_path]
-        mov     r8d,SETUP_INI_CAP+1
-        call    desktop_read_settings
+        lea     rdx,[desktop_taskbar_text]
+        mov     r8d,TASKBAR_INI_CAP+1
+        call    desktop_read_settings_into
+.loaded:
         test    eax,eax
         jle     .done
-        cmp     eax,SETUP_INI_CAP
+        cmp     eax,TASKBAR_INI_CAP
         ja      .done
         mov     r13d,eax
+        taskbar_defaults_copy 0
+        lea     rbx,[taskbar_app_paths]
+.clear_path:
+        mov     rdi,[rbx+8]
+        mov     byte [rdi],0
+        add     rbx,24
+        cmp     rbx,taskbar_app_paths_end
+        jb      .clear_path
         lea     rdx,[taskbar_clean_key]
         call    .boolean
         jc      .apps
@@ -96,13 +149,14 @@ desktop_taskbar_ini_restore:
         add     rbx,24
         cmp     rbx,taskbar_app_paths_end
         jb      .program
-        call    desktop_taskbar_layout
+        xor     r15d,r15d
 .done:
         test    r14d,r14d
         js      .out
         mov     eax,r14d
         call    fs_select_volume
 .out:
+        movsxd  rax,r15d
         desktop_leave
         ret
 .boolean:
@@ -125,7 +179,7 @@ desktop_taskbar_ini_restore:
         call    .lookup
         jc      .skip
         lea     eax,[rcx-2]
-        cmp     eax,125
+        cmp     eax,FS_PATH_MAX-3
         ja      .skip
         cmp     byte [rsi],'/'
         jne     .skip
@@ -159,7 +213,7 @@ desktop_taskbar_ini_restore:
 .skip:
         ret
 .lookup:
-        lea     rdi,[desktop_saver_text]
+        lea     rdi,[desktop_taskbar_text]
         mov     ecx,r13d
         jmp     ini_value
 
@@ -218,6 +272,7 @@ desktop_taskbar_rgb:
         clc
         ret
 
+taskbar_original_path db '/SYS/SETTINGS/TASKBAR.INI',0
 taskbar_ini_path db '/SETTINGS/TASKBAR.INI',0
 taskbar_flags_section db 'Flags',0
 taskbar_variables_section db 'Variables',0

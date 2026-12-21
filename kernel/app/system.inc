@@ -1094,7 +1094,7 @@ app_h_system:
         call    desktop_dock_system
         jmp     .out
 .taskbar_config:
-        call    desktop_taskbar_system
+        call    desktop_taskbar_control
         jmp     .out
 .keyboard_layout:
         mov     rax,[r12+CPU_FRAME_RSI]

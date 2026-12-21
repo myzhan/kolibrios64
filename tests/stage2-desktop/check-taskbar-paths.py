@@ -20,7 +20,7 @@ def check(work, bin_dir):
     subprocess.run([assembler, "-iInclude 'fasm2.inc'", HERE / 'taskbar-path-probe.asm', probe],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    paths = dict(Menu='/CUSTOM/M.BIN', Run='/CUSTOM/R.BIN', End='/CUSTOM/E.BIN',
+    paths = dict(Menu='/CUSTOM/M.BIN', Run='/CUSTOM/' + 'я'*96 + ' program.BIN', End='/CUSTOM/E.BIN',
                  PrnScr='/CUSTOM/P.BIN', MouseEmul='/CUSTOM/N.BIN')
     manifest = {path: probe for path in paths.values()}
     ini = work / 'taskbar.ini'
@@ -34,6 +34,8 @@ def check(work, bin_dir):
              ('fallback', 1, 28, dict(Menu='/SYS/@Menu', Run='/CUSTOM/R.BIN\x00extra',
                                       End='/sys/end', PrnScr='/SYS/SCRSHOOT',
                                       MouseEmul='/SYS/MOUSEMUL')))
+    from fixture_manifest import fixture_manifest
+    files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     for label, bottom, height, config in cases:
         fallback = label == 'fallback'
         targets = defaults if fallback else paths
@@ -42,7 +44,21 @@ def check(work, bin_dir):
         ini.write_text(f'[Variables]\nPanelHeight={height}\n[Flags]\nAttachment={bottom}\n'
                        '[ApplicationsPaths]\n' +
                        ''.join(f'{k.lower()} = {path} \n' for k, path in config.items()))
-        disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+        payloads = dict(manifest)
+        if label == 'top':
+            # Start with a disabled KTB1 override. Launching @TASKBAR must
+            # restore INI geometry, without overwriting the saved record.
+            override = work / 'override'
+            override.write_bytes(struct.pack('<4sIIIII', b'KTB1', 0, 28, 4, 3, 0))
+            startup = work / 'autorun'
+            startup.write_text('/SYS/@TASKBAR "" -1\n')
+            ini.write_text(';' + 'x'*4096 + '\n' + ini.read_text())
+            del payloads['/SETTINGS/TASKBAR.INI']
+            payloads.update({'/SYS/SETTINGS/TASKBAR.INI': ini, '/SETTINGS/TASKBAR64.CFG': override,
+                             '/SETTINGS/AUTORUN.DAT': startup})
+            for path in ('/SYS/@TASKBAR', '/PROGRAMS/LAUNCHER.BIN'):
+                payloads[path] = files[path]
+        disk.write_bytes(builder['build_image'](manifest=payloads)[0])
         menu = f'000a002d0000{height:04x}{height:04x}{bottom:04x}'
 
         def expect(name, argument=''):
@@ -62,6 +78,9 @@ def check(work, bin_dir):
             HW['wait_frame'](guest, 'boot', lambda _: serial.is_file() and
                              'K64-FOUNDATION-OK' in serial.read_text())
             ui = Desktop(guest)
+            if label == 'top':
+                HW['wait_frame'](guest, 'reloaded', lambda f:
+                                 HW['crop'](f, 520, 34, 1, 1) == bytes.fromhex('586786'))
             ui.key('meta_l')
             if fallback:
                 match = runpy.run_path(str(HERE / 'check-hot-angles.py'))['text']
@@ -84,7 +103,9 @@ def check(work, bin_dir):
             expect('PrnScr', 'DIRECT')
             ui.key('alt-shift-num_lock')
             expect('MouseEmul')
-    print('PASS: five taskbar program paths, menu geometry, direct capture, stock aliases and NUL rejection')
+        if label == 'top':
+            assert FAT['Fat32'](disk.read_bytes(), long_names=True).read('/SETTINGS/TASKBAR64.CFG') == override.read_bytes()
+    print('PASS: @TASKBAR reload, long UTF-8 paths, five taskbar program paths, menu geometry, direct capture, stock aliases and NUL rejection')
 
 
 if __name__ == '__main__':

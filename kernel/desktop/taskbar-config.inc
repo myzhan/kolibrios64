@@ -390,5 +390,18 @@ desktop_taskbar_publish:
         call    desktop_dock_layout
         jmp     desktop_dock_update
 
+desktop_taskbar_control:
+        cmp     qword [r12+CPU_FRAME_RSI],TASKBAR_RELOAD_INI
+        jne     desktop_taskbar_system
+        desktop_enter
+        call    desktop_taskbar_ini_reload
+        test    eax,eax
+        jnz     .out
+        call    desktop_taskbar_publish.geometry
+        xor     eax,eax
+.out:
+        desktop_leave
+        ret
+
 desktop_taskbar_path db '/SETTINGS/TASKBAR64.CFG',0
 desktop_settings_io desktop_taskbar_restore, desktop_taskbar_system, desktop_taskbar_path, desktop_taskbar, desktop_taskbar_stage, TASKBAR_BYTES, desktop_taskbar_validate, desktop_taskbar_publish

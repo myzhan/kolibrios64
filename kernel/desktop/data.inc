@@ -185,14 +185,17 @@ desktop_bar_page_color dd 0xffffff
 desktop_bar_text_color dd 0xffffff
 desktop_bar_switch_color dd 0xff8000
 desktop_bar_fold_color dd 0x687796
+; Snapshot the initial INI defaults once, before the first disk read.
+desktop_bar_defaults db (TASKBAR_KEYBOARD+16+36) dup 0
+desktop_taskbar_text db TASKBAR_INI_CAP+1 dup 0
 desktop_taskbar_stage db TASKBAR_BYTES+1 dup 0
-desktop_clock_program db 128 dup 0
-desktop_monitor_program db 128 dup 0
-desktop_run_program db 128 dup 0
-desktop_end_program db 128 dup 0
-desktop_menu_program db 128 dup 0
-desktop_shot_program db 128 dup 0
-desktop_mouse_program db 128 dup 0
+desktop_clock_program db FS_PATH_MAX dup 0
+desktop_monitor_program db FS_PATH_MAX dup 0
+desktop_run_program db FS_PATH_MAX dup 0
+desktop_end_program db FS_PATH_MAX dup 0
+desktop_menu_program db FS_PATH_MAX dup 0
+desktop_shot_program db FS_PATH_MAX dup 0
+desktop_mouse_program db FS_PATH_MAX dup 0
 desktop_menu_argument db 25 dup 0
 align 4
 classic_shortcut_step dd CLASSIC_CELL
