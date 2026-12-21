@@ -49,6 +49,15 @@ def check(work, bin_dir):
     target = '/Oversize ' + 'я' * 130 + 'a' * 74 + '.BIN'
     manifest = {target: manifest['/PROGRAMS/TINYPAD.BIN'], **manifest}
     manifest['/GESTURE.TXT'] = sample
+    # Import the original text format on first boot. Keep it on disk across
+    # reboot so the second launch must prefer the new native settings.
+    autorun = work / 'autorun.dat'
+    autorun.write_text('/SYS/@HA "boot" -1\n')
+    source = work / 'HA.CFG'
+    source.write_bytes(b'n\r\n/sys/HACONFIG\r\n-\r\n/sys/HACONFIG\r\n'
+                       b'/Program With Spaces  \t|arg one|two\r\nSpace\r\n57\r\n10\r\ns')
+    manifest['/SETTINGS/AUTORUN.DAT'] = autorun
+    manifest['/SYS/SETTINGS/HA.CFG'] = source
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     drive = f'if=none,id=desktop,format=raw,file={disk}'
@@ -80,6 +89,14 @@ def check(work, bin_dir):
             frame = HW['capture'](guest, name=f'{label}.ppm')
             assert not any(mode(frame, item) for item in ('Disabled', 'Classic mode', 'Hot key mode', 'Gesture mode')), label
 
+        def imported(_):
+            try:
+                record = FAT['Fat32'](disk.read_bytes()).read('/SETTINGS/HA64.CFG')
+            except FAT['Fat32Error']:
+                return False
+            return record[:16] == struct.pack('<4sIII', b'KHA1', 0, 57, 10)
+
+        expect('first-boot-HA-import', imported)
         ui.click(990, 161)
         ui.click(990, 161)
         expect('system-panel', lambda f: text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
@@ -140,6 +157,9 @@ def check(work, bin_dir):
     assert saved[action:action+4096].split(b'\0')[0].removeprefix(b'0:') == target.encode()
     assert saved[action+4096:action+8192].split(b'\0')[0] == b'/gesture.txt'
 
+    last = 16 + 3*8192
+    assert saved[last:last+4096].split(b'\0')[0] == b'/Program With Spaces'
+    assert saved[last+4096:].split(b'\0')[0] == b'arg one|two'
     guest = work / 'reboot'
     with boot(guest, enable_qmp=True), socket.socket(socket.AF_UNIX) as connection:
         wait_boot(guest)

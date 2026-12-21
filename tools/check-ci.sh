@@ -476,6 +476,10 @@ case ${1:-} in
             "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
         run_check pci-topology-native env INCLUDE="$fork/include" python3 tests/stage2-desktop/check-pci-topology.py \
             "${FASMG:-$fork/build/fasm2-bootstrap/fasmg-macos-x64}"
+        run_check hot-angles-native bash -c '
+            "${CLANG:-clang}" -O2 -fsanitize=address,undefined -fno-sanitize-recover=all user/ha/check.c -o "$1/ha-model" &&
+                "$1/ha-model"
+        ' _ "$art"
         run_check synergyc-native bash -c '
             "${CLANG:-clang}" -O2 -fsanitize=address,undefined -fno-sanitize-recover=all user/synergyc/check.c -o "$1/synergyc-model" &&
                 "$1/synergyc-model"

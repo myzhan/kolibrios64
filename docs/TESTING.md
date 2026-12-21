@@ -925,7 +925,7 @@ KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行�
 
 ## Hot Angles
 
-`python3 tests/stage2-desktop/check-hot-angles.py --bin-dir build/fasm2` 从 System Panel 配置热角，检查指针进入角落只启动一次、离开后重新触发，以及按住 Shift 才触发。用例从 FAT32 读回配置，重新启动 QEMU，验证禁用的手势方向和带参数启动 Tinypad。
+`python3 tests/stage2-desktop/check-hot-angles.py --bin-dir build/fasm2` 从原版 `HA.CFG` 首次导入热角，核对带空格的路径和含竖线的参数。再从 System Panel 配置热角，检查指针进入角落只启动一次、离开后重新触发，以及按住 Shift 才触发。用例从 FAT32 读回配置，重新启动 QEMU，验证禁用的手势方向和带参数启动 Tinypad。
 
 ## Video Mode
 
