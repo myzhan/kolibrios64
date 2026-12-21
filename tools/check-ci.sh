@@ -480,6 +480,10 @@ case ${1:-} in
             "${CLANG:-clang}" -O2 -fsanitize=address,undefined -fno-sanitize-recover=all user/ha/check.c -o "$1/ha-model" &&
                 "$1/ha-model"
         ' _ "$art"
+        run_check docky-native bash -c '
+            "${CLANG:-clang}" -O2 -fsanitize=address,undefined -fno-sanitize-recover=all user/docky/check.c -o "$1/docky-model" &&
+                "$1/docky-model"
+        ' _ "$art"
         run_check synergyc-native bash -c '
             "${CLANG:-clang}" -O2 -fsanitize=address,undefined -fno-sanitize-recover=all user/synergyc/check.c -o "$1/synergyc-model" &&
                 "$1/synergyc-model"

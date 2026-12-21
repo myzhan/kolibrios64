@@ -23,6 +23,7 @@ DOCK_CONTROL_FULL = 3           ; toggle full-size mode
 DOCK_CONTROL_START = 4
 DOCK_CONTROL_STOP = 5
 DOCK_PIN_ICON = 0
+DOCK_PIN_SEPARATOR = 4         ; 1 draws a divider after this shortcut
 DOCK_PIN_NAME = 8
 DOCK_PIN_PATH = 40
 DOCK_PIN_ARG = 168

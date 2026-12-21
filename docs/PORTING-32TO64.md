@@ -7986,6 +7986,18 @@ s
 
 ---
 
+## 951. Docky 原版配置、快捷方式与分隔线
+
+原版 `data/common/settings/docky.ini` 随系统安装至 `/SYS/SETTINGS/DOCKY.INI`。启动项 `/SYS/@DOCKY "boot" 0` 仅在缺少 `/SETTINGS/DOCKY64.CFG` 时导入。设置面板继续保存原生记录。要用 INI 文件替换已保存的配置，在“运行”输入 `docky`。两种导入方式都不会回写 INI。渲染和输入继续由桌面处理。
+
+- 读取 `[@]` 下的 `location`、`fsize` 和 `ashow`，按其余节的顺序导入名称、路径、参数、图标和分隔线。相对路径从 `/SYS/` 起算。原版默认关闭停靠条，保留九个快捷方式。补齐了 Unz、Pixie、MidAmp、CPUid、Volume 和 SysPanel 的安装路径。
+- `$=1` 在对应快捷方式后绘制两像素分隔线。Panels 中选中快捷方式后按 F4 或点击 Separator after 切换，F2 应用。在 KDK1 和 KDK2 的每条记录中用偏移 4 的保留字段存储标记。
+- 文本文件上限 64 KiB，最多 16 个快捷方式。名称最多 31 字节，路径和参数各最多 4095 字节。超限或缺失路径时放弃整个导入。修改 C 代码后运行 `python3 -B tools/gen-barscfg.py`。
+
+宿主机以 ASan 和 UBSan 检查解析器。QEMU 检查首次启动导入、四边定位、横竖分隔线、自动隐藏、长路径保存、重启后打开 MGB 和文档。与热角共用 `user/common/import-settings.inc`，已一并检查热角的导入与重启。按 §945 复算有 343 份程序产物，原版 243 个抽样入口中 87 个同路径、117 个仅同名、39 个未匹配。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

@@ -4,3 +4,4 @@
 # /PROGRAMS/EXAMPLE.BIN "" 0
 /SYS/ESKIN "" 0
 /SYS/@HA "boot" 0
+/SYS/@DOCKY "boot" 0

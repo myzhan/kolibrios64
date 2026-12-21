@@ -1,6 +1,6 @@
-macro dock_pin icon, caption, program
+macro dock_pin icon, caption, program, separator:0
         local name, path
-        dd icon,0
+        dd icon,separator
 name:   db caption,0
         db DOCK_NAME_BYTES-($-name) dup 0
 path:   db program,0
@@ -14,9 +14,9 @@ desktop_dock dd DOCK_WIDE_MAGIC,DOCK_DISABLED,0,9
         dock_pin 89,'Unz','/PROGRAMS/UNZ.BIN'
         dock_pin 65,'Pixie','/PROGRAMS/PIXIE.BIN'
         dock_pin 74,'MidAmp','/PROGRAMS/MIDAMP.BIN'
-        dock_pin 70,'KIV','/PROGRAMS/KIV.BIN'
+        dock_pin 70,'KIV','/PROGRAMS/KIV.BIN',1
         dock_pin 38,'KGB','/PROGRAMS/MGB.BIN'
-        dock_pin 37,'CPU Info','/PROGRAMS/CPUID.BIN'
+        dock_pin 37,'CPU Info','/PROGRAMS/CPUID.BIN',1
         dock_pin 64,'Volume','/PROGRAMS/VOLUME.BIN'
         dock_pin 6,'System Panel','/PROGRAMS/SYSPANEL.BIN'
         db DOCK_WIDE_BYTES-($-desktop_dock) dup 0

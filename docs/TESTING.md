@@ -957,7 +957,7 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 ## Docky
 
-`python3 tests/stage2-desktop/check-dock.py --bin-dir build/fasm2` 从 System Panel 配置停靠条，验证四边定位、自动隐藏、满边显示和鼠标提示。用例新增一个带参数的快捷方式，读回 FAT32 配置，重启后从停靠条点击打开 Tinypad 文档。
+`python3 tests/stage2-desktop/check-dock.py --bin-dir build/fasm2` 从默认启动项导入原版 DOCKY.INI，再从 System Panel 配置停靠条，验证 F4 切换分隔线、横竖方向的分隔位置、四边定位、自动隐藏、满边显示和鼠标提示。用例新增一个带参数的快捷方式，读回 FAT32 配置，重启后从停靠条点击打开 Tinypad 文档。
 
 ### DeskCfg
 

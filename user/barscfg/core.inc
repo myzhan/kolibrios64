@@ -21,7 +21,7 @@ barscfg_main:
         push 1
         pop r12
         test rax, rax
-        js barscfg_LBB0_132
+        js barscfg_LBB0_136
         lea rcx, [taskbar_config]
         push 13
         pop rdi
@@ -31,7 +31,7 @@ barscfg_main:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js barscfg_LBB0_132
+        js barscfg_LBB0_136
         push 13
         pop rdi
         push 31
@@ -41,7 +41,7 @@ barscfg_main:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js barscfg_LBB0_132
+        js barscfg_LBB0_136
         lea rdx, [barscfg_L_str]
         push 13
         pop rbx
@@ -313,11 +313,20 @@ barscfg_LBB0_25:
         mov edx, 161
         mov ecx, 14869736
         call button
+        cmp dword[r14 + 4], 1
+        lea r8, [barscfg_L_str_42]
+        lea rax, [barscfg_L_str_41]
+        cmove r8, rax
+        mov edi, 340
+        mov esi, ebx
+        mov edx, 243
+        mov ecx, 14869736
+        call button
         mov edi, r15d
         push 90
         pop rsi
         mov edx, 1184274
-        lea rcx, [barscfg_L_str_41]
+        lea rcx, [barscfg_L_str_43]
         call draw_text
         mov edi, r15d
         push 114
@@ -362,7 +371,7 @@ barscfg_LBB0_33:
         cmove ecx, eax
         test edx, edx
         lea r8, [rbp - 96]
-        lea rax, [barscfg_L_str_42]
+        lea rax, [barscfg_L_str_44]
         cmove r8, rax
         mov edi, r15d
         mov edx, 225
@@ -374,7 +383,7 @@ barscfg_LBB0_34:
         push 90
         pop rsi
         mov edx, 1184274
-        lea rcx, [barscfg_L_str_43]
+        lea rcx, [barscfg_L_str_45]
         call draw_text
         lea rdx, [r14 + 8]
         push 114
@@ -385,7 +394,7 @@ barscfg_LBB0_34:
         mov edi, 269
         mov esi, 151
         mov edx, 1184274
-        lea rcx, [barscfg_L_str_44]
+        lea rcx, [barscfg_L_str_46]
         call draw_text
         lea rdx, [r14 + 40]
         mov edi, 174
@@ -397,12 +406,12 @@ barscfg_LBB0_34:
         push 94
         pop rdx
         mov ecx, 14869736
-        lea r8, [barscfg_L_str_45]
+        lea r8, [barscfg_L_str_47]
         call button
         mov edi, 269
         mov esi, 238
         mov edx, 1184274
-        lea rcx, [barscfg_L_str_46]
+        lea rcx, [barscfg_L_str_48]
         call draw_text
         add r14, 4136
         mov edi, 261
@@ -413,7 +422,7 @@ barscfg_LBB0_34:
         mov edi, 269
         mov esi, 300
         mov edx, 1184274
-        lea rcx, [barscfg_L_str_47]
+        lea rcx, [barscfg_L_str_49]
         call draw_text
         mov edi, 323
         push 4
@@ -425,7 +434,7 @@ barscfg_LBB0_34:
         push 91
         pop rdx
         mov ecx, 14869736
-        lea r8, [barscfg_L_str_48]
+        lea r8, [barscfg_L_str_50]
         call button
         push 120
         pop rdi
@@ -433,7 +442,7 @@ barscfg_LBB0_34:
         push 122
         pop rdx
         mov ecx, 14869736
-        lea r8, [barscfg_L_str_49]
+        lea r8, [barscfg_L_str_51]
         call button
 barscfg_LBB0_35:
         mov edi, 269
@@ -499,7 +508,7 @@ barscfg_LBB0_35:
         mov r14, rax
         mov rax, -9223372036854775792
         test r14, rax
-        jne barscfg_LBB0_132
+        jne barscfg_LBB0_136
         test r14b, 1
         je barscfg_LBB0_44
         call key_event
@@ -512,7 +521,7 @@ barscfg_LBB0_35:
         cmp ebx, 64
         je barscfg_LBB0_42
         cmp ebx, 1
-        je barscfg_LBB0_132
+        je barscfg_LBB0_136
         mov eax, ecx
         and eax, -41216
         cmp eax, 7168
@@ -577,9 +586,9 @@ barscfg_LBB0_53:
         ja barscfg_LBB0_60
         lea ecx, [rsi - 17]
         cmp ecx, 277
-        ja barscfg_LBB0_77
+        ja barscfg_LBB0_78
         push 1
-        jmp barscfg_LBB0_79
+        jmp barscfg_LBB0_80
 barscfg_LBB0_58:
         lea edx, [rax - 917504]
         cmp edx, 1441792
@@ -606,7 +615,7 @@ barscfg_LBB0_60:
         setb dil
         and dil, al
         cmp dil, 1
-        jne barscfg_LBB0_72
+        jne barscfg_LBB0_73
         mov eax, dword[taskbar_config+20]
         inc eax
         xor edx, edx
@@ -624,15 +633,17 @@ barscfg_LBB0_62:
         setb r10b
         and r10b, r9b
         cmp r10b, 1
-        jne barscfg_LBB0_81
+        jne barscfg_LBB0_82
         xor byte[dock_config+8], 1
         jmp barscfg_LBB0_4
 barscfg_LBB0_64:
         cmp ebx, 336
-        je barscfg_LBB0_97
+        je barscfg_LBB0_106
         cmp ebx, 59
-        je barscfg_LBB0_105
+        je barscfg_LBB0_97
         cmp ebx, 61
+        je barscfg_LBB0_105
+        cmp ebx, 62
         je barscfg_LBB0_104
         cmp ebx, 63
         je barscfg_LBB0_92
@@ -650,7 +661,7 @@ barscfg_LBB0_64:
         div ecx
         mov dword[edit_field], edx
         jmp barscfg_LBB0_44
-barscfg_LBB0_72:
+barscfg_LBB0_73:
         add ecx, -213
         movzx eax, cl
         mov dil, 40
@@ -680,7 +691,7 @@ barscfg_LBB0_72:
         cmovb edx, edi
         lea edi, [rsi - 204]
         cmp edi, 24
-        ja barscfg_LBB0_85
+        ja barscfg_LBB0_86
         cmp ecx, 40
         mov edx, 0
         push 20
@@ -691,37 +702,66 @@ barscfg_LBB0_72:
         cmp ecx, edx
         jbe barscfg_LBB0_4
         dec ecx
-        jmp barscfg_LBB0_88
-barscfg_LBB0_77:
+        jmp barscfg_LBB0_89
+barscfg_LBB0_78:
         add esi, -318
         cmp esi, 277
         ja barscfg_LBB0_4
         push 32
-barscfg_LBB0_79:
+barscfg_LBB0_80:
         pop rdx
         mov ecx, eax
         shl edx, cl
         xor dword[taskbar_config+4], edx
         jmp barscfg_LBB0_4
-barscfg_LBB0_81:
+barscfg_LBB0_82:
+        cmp r8d, 1441792
+        setb r9b
+        lea r10d, [rsi - 165]
+        cmp r10d, 161
+        setb r10b
+        and r10b, r9b
+        cmp r10b, 1
+        jne barscfg_LBB0_84
+        xor byte[dock_config+8], 2
+        jmp barscfg_LBB0_4
+barscfg_LBB0_84:
         cmp r8d, 1441792
         setb r8b
-        lea r9d, [rsi - 165]
-        cmp r9d, 161
+        lea r9d, [rsi - 340]
+        cmp r9d, 243
         setb r9b
         and r9b, r8b
         cmp r9b, 1
-        jne barscfg_LBB0_83
-        xor byte[dock_config+8], 2
+        jne barscfg_LBB0_90
+        mov eax, dword[selected]
+        imul rax, rax, 8232
+        xor ecx, ecx
+        cmp dword[rax + r13 + 20], 1
+        setne cl
+        mov dword[rax + r13 + 20], ecx
         jmp barscfg_LBB0_4
-barscfg_LBB0_83:
+barscfg_LBB0_86:
+        add esi, -280
+        cmp esi, 24
+        ja barscfg_LBB0_4
+        lea rcx, [taskbar_config]
+        mov ecx, dword[rax + rcx]
+        cmp ecx, edx
+        jae barscfg_LBB0_4
+        inc ecx
+barscfg_LBB0_89:
+        lea rdx, [taskbar_config]
+        mov dword[rax + rdx], ecx
+        jmp barscfg_LBB0_4
+barscfg_LBB0_90:
         cmp edx, 225
         setae r9b
         lea r8d, [rax - 7471104]
         cmp r8d, 15859712
         setae r10b
         or r10b, r9b
-        jne barscfg_LBB0_89
+        jne barscfg_LBB0_107
         add ecx, -114
         mov eax, ecx
         xor edx, edx
@@ -732,27 +772,6 @@ barscfg_LBB0_83:
         mov edi, eax
         call select_pin
         and dword[edit_field], 0
-        jmp barscfg_LBB0_4
-barscfg_LBB0_85:
-        add esi, -280
-        cmp esi, 24
-        ja barscfg_LBB0_4
-        lea rcx, [taskbar_config]
-        mov ecx, dword[rax + rcx]
-        cmp ecx, edx
-        jae barscfg_LBB0_4
-        inc ecx
-barscfg_LBB0_88:
-        lea rdx, [taskbar_config]
-        mov dword[rax + rdx], ecx
-        jmp barscfg_LBB0_4
-barscfg_LBB0_89:
-        lea ecx, [rsi - 269]
-        cmp ecx, 413
-        ja barscfg_LBB0_106
-        cmp r8d, 1441791
-        ja barscfg_LBB0_109
-        mov dword[edit_field], 1
         jmp barscfg_LBB0_4
 barscfg_LBB0_92:
         call add_pin
@@ -767,10 +786,13 @@ barscfg_LBB0_96:
         call remove_pin
         jmp barscfg_LBB0_44
 barscfg_LBB0_97:
-        mov edi, dword[selected]
-        inc edi
-barscfg_LBB0_95:
-        call select_pin
+        mov eax, dword[dock_config+4]
+        inc eax
+        xor edx, edx
+        push 5
+        pop rcx
+        div ecx
+        mov dword[dock_config+4], edx
         jmp barscfg_LBB0_44
 barscfg_LBB0_98:
         mov r12d, dword[edit_field]
@@ -784,9 +806,9 @@ barscfg_LBB0_98:
         push 8
         pop rax
         cmp r12d, 1
-        je barscfg_LBB0_112
+        je barscfg_LBB0_114
         cmp r12d, 4
-        jne barscfg_LBB0_111
+        jne barscfg_LBB0_113
         cmp ebx, 14
         je barscfg_LBB0_124
         cmp ebx, 65
@@ -794,47 +816,54 @@ barscfg_LBB0_98:
         and dword[r15], 0
         jmp barscfg_LBB0_44
 barscfg_LBB0_104:
-        call browse
+        mov eax, dword[selected]
+        imul rax, rax, 8232
+        xor ecx, ecx
+        cmp dword[rax + r13 + 20], 1
+        setne cl
+        mov dword[rax + r13 + 20], ecx
         jmp barscfg_LBB0_44
 barscfg_LBB0_105:
-        mov eax, dword[dock_config+4]
-        inc eax
-        xor edx, edx
-        push 5
-        pop rcx
-        div ecx
-        mov dword[dock_config+4], edx
+        call browse
         jmp barscfg_LBB0_44
 barscfg_LBB0_106:
+        mov edi, dword[selected]
+        inc edi
+barscfg_LBB0_95:
+        call select_pin
+        jmp barscfg_LBB0_44
+barscfg_LBB0_107:
+        lea ecx, [rsi - 269]
+        cmp ecx, 413
+        ja barscfg_LBB0_110
+        cmp r8d, 1441791
+        ja barscfg_LBB0_119
+        mov dword[edit_field], 1
+        jmp barscfg_LBB0_4
+barscfg_LBB0_110:
         cmp edi, 1441791
         ja barscfg_LBB0_4
         cmp edx, 90
-        ja barscfg_LBB0_117
+        ja barscfg_LBB0_128
         call add_pin
         jmp barscfg_LBB0_4
-barscfg_LBB0_109:
-        lea ecx, [rax - 11403264]
-        cmp ecx, 1441791
-        ja barscfg_LBB0_119
-        mov dword[edit_field], 2
-        jmp barscfg_LBB0_4
-barscfg_LBB0_111:
+barscfg_LBB0_113:
         xor eax, eax
         cmp r12d, 2
         setne al
         shl eax, 12
         or rax, 40
-barscfg_LBB0_112:
+barscfg_LBB0_114:
         mov dword[rbp - 60], edx
         mov dword[rbp - 56], ecx
         add r15, rax
         mov rdi, r15
         call length
         cmp ebx, 65
-        jne barscfg_LBB0_114
+        jne barscfg_LBB0_116
         mov byte[r15], 0
         jmp barscfg_LBB0_44
-barscfg_LBB0_114:
+barscfg_LBB0_116:
         cmp ebx, 14
         jne barscfg_LBB0_121
         test eax, eax
@@ -842,22 +871,11 @@ barscfg_LBB0_114:
         dec eax
         mov byte[r15 + rax], 0
         jmp barscfg_LBB0_44
-barscfg_LBB0_117:
-        add esi, -120
-        cmp esi, 121
-        ja barscfg_LBB0_4
-        call remove_pin
-        jmp barscfg_LBB0_4
 barscfg_LBB0_119:
-        lea ecx, [rax - 13303808]
-        cmp ecx, 1441792
-        setb cl
-        cmp esi, 363
-        setb dl
-        and dl, cl
-        cmp dl, 1
-        jne barscfg_LBB0_128
-        call browse
+        lea ecx, [rax - 11403264]
+        cmp ecx, 1441791
+        ja barscfg_LBB0_130
+        mov dword[edit_field], 2
         jmp barscfg_LBB0_4
 barscfg_LBB0_121:
         mov esi, dword[rbp - 60]
@@ -895,18 +913,35 @@ barscfg_LBB0_126:
         ja barscfg_LBB0_44
         jmp barscfg_LBB0_125
 barscfg_LBB0_128:
-        lea ecx, [rax - 17104896]
-        cmp ecx, 1441791
-        ja barscfg_LBB0_130
-        mov dword[edit_field], 3
+        add esi, -120
+        cmp esi, 121
+        ja barscfg_LBB0_4
+        call remove_pin
         jmp barscfg_LBB0_4
 barscfg_LBB0_130:
+        lea ecx, [rax - 13303808]
+        cmp ecx, 1441792
+        setb cl
+        cmp esi, 363
+        setb dl
+        and dl, cl
+        cmp dl, 1
+        jne barscfg_LBB0_132
+        call browse
+        jmp barscfg_LBB0_4
+barscfg_LBB0_132:
+        lea ecx, [rax - 17104896]
+        cmp ecx, 1441791
+        ja barscfg_LBB0_134
+        mov dword[edit_field], 3
+        jmp barscfg_LBB0_4
+barscfg_LBB0_134:
         add eax, -21168128
         cmp eax, 1441791
         ja barscfg_LBB0_4
         mov dword[edit_field], 4
         jmp barscfg_LBB0_4
-barscfg_LBB0_132:
+barscfg_LBB0_136:
         mov eax, r12d
         add rsp, 56
         pop rbx
@@ -1100,9 +1135,9 @@ add_pin:
         mov dword[dock_config+12], eax
         lea rax, [dock_config]
         imul rcx, rdx, 8232
-        movups xmm0, dqword[barscfg_L_str_55+4]
+        movups xmm0, dqword[barscfg_L_str_57+4]
         movaps dqword[rbp - 32], xmm0
-        movups xmm0, dqword[barscfg_L_str_55+16]
+        movups xmm0, dqword[barscfg_L_str_57+16]
         movups dqword[rbp - 20], xmm0
         lea rdi, [rcx + rax + 56]
         mov dword[rdi - 40], 6
@@ -1261,11 +1296,11 @@ barscfg_L_str_36:
         db 68,111,99,107,32,112,111,115,105,116,105,111,110,0
         align 4
 edges.rel:
-        dd barscfg_L_str_50-edges.rel
-        dd barscfg_L_str_51-edges.rel
         dd barscfg_L_str_52-edges.rel
         dd barscfg_L_str_53-edges.rel
         dd barscfg_L_str_54-edges.rel
+        dd barscfg_L_str_55-edges.rel
+        dd barscfg_L_str_56-edges.rel
 barscfg_L_str_37:
         db 91,120,93,32,70,117,108,108,32,115,105,122,101,0
 barscfg_L_str_38:
@@ -1275,35 +1310,39 @@ barscfg_L_str_39:
 barscfg_L_str_40:
         db 91,32,93,32,65,108,119,97,121,115,32,115,104,111,119,0
 barscfg_L_str_41:
-        db 83,104,111,114,116,99,117,116,115,0
+        db 91,120,93,32,83,101,112,97,114,97,116,111,114,32,97,102,116,101,114,32,40,70,52,41,0
 barscfg_L_str_42:
-        db 40,117,110,110,97,109,101,100,41,0
+        db 91,32,93,32,83,101,112,97,114,97,116,111,114,32,97,102,116,101,114,32,40,70,52,41,0
 barscfg_L_str_43:
-        db 78,97,109,101,0
+        db 83,104,111,114,116,99,117,116,115,0
 barscfg_L_str_44:
-        db 80,114,111,103,114,97,109,32,112,97,116,104,0
+        db 40,117,110,110,97,109,101,100,41,0
 barscfg_L_str_45:
-        db 66,114,111,119,115,101,0
+        db 78,97,109,101,0
 barscfg_L_str_46:
-        db 65,114,103,117,109,101,110,116,115,0
+        db 80,114,111,103,114,97,109,32,112,97,116,104,0
 barscfg_L_str_47:
-        db 73,99,111,110,32,105,110,100,101,120,32,40,48,45,49,51,48,41,0
+        db 66,114,111,119,115,101,0
 barscfg_L_str_48:
-        db 65,100,100,0
+        db 65,114,103,117,109,101,110,116,115,0
 barscfg_L_str_49:
-        db 82,101,109,111,118,101,0
+        db 73,99,111,110,32,105,110,100,101,120,32,40,48,45,49,51,48,41,0
 barscfg_L_str_50:
-        db 68,105,115,97,98,108,101,100,0
+        db 65,100,100,0
 barscfg_L_str_51:
-        db 84,111,112,0
+        db 82,101,109,111,118,101,0
 barscfg_L_str_52:
-        db 76,101,102,116,0
+        db 68,105,115,97,98,108,101,100,0
 barscfg_L_str_53:
-        db 66,111,116,116,111,109,0
+        db 84,111,112,0
 barscfg_L_str_54:
+        db 76,101,102,116,0
+barscfg_L_str_55:
+        db 66,111,116,116,111,109,0
+barscfg_L_str_56:
         db 82,105,103,104,116,0
         align 4
-barscfg_L_str_55:
+barscfg_L_str_57:
         db 83,104,111,114,116,99,117,116,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 virtual at barscfg_bss
         align 4

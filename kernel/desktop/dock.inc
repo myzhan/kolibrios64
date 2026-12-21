@@ -257,6 +257,25 @@ desktop_dock_draw:
         add     edx,r13d
         mov     r8d,[r15+DOCK_PIN_ICON]
         call    desktop_dock_icon
+        cmp     dword [r15+DOCK_PIN_SEPARATOR],1
+        jne     .next_pin
+        ; One pixel on either side of the boundary, including compressed rows.
+        lea     ecx,[r12+4]
+        lea     edx,[r13+4]
+        mov     r8d,DOCK_CELL-8
+        mov     r9d,2
+        test    dword [desktop_dock+DOCK_EDGE],1
+        jz      .vertical_divider
+        lea     ecx,[r12+DOCK_CELL-1]
+        xchg    r8d,r9d
+        jmp     .divider
+.vertical_divider:
+        mov     edx,[dock_cell_size]
+        lea     edx,[r13+rdx-1]
+.divider:
+        mov     dword [rsp+32],DOCK_BORDER
+        call    video_fill_rect
+.next_pin:
         add     r15,DOCK_WIDE_PIN_BYTES
         inc     ebx
         cmp     ebx,[desktop_dock+DOCK_COUNT]

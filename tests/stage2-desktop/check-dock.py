@@ -36,6 +36,7 @@ def check(work, bin_dir):
     target = '/Oversize ' + 'я' * 130 + 'a' * 74 + '.BIN'
     manifest = {target: manifest['/PROGRAMS/TINYPAD.BIN'], **manifest}
     manifest['/DOCK.TXT'] = sample
+    assert '/SYS/SETTINGS/DOCKY.INI' in manifest
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     drive = f'if=none,id=desktop,format=raw,file={disk}'
@@ -61,17 +62,29 @@ def check(work, bin_dir):
             ui.key('f2')
             wait('applied', lambda f: text(f, 167, 543, 'Settings applied.', '326684'))
 
+        def imported(_):
+            try:
+                record = FAT['Fat32'](disk.read_bytes()).read('/SETTINGS/DOCKY64.CFG')
+            except FAT['Fat32Error']:
+                return False
+            return (record[:16] == struct.pack('<4sIII', b'KDK1', 0, 0, 9) and
+                    record[56:184].split(b'\0')[0] == b'/SYS/network/ircc')
+
+        wait('import-docky', imported)
         ui.click(990, 161)
         ui.click(990, 161)
         wait('system-panel', lambda f: text(f, 424, 229, 'KolibriOS System Panel', paper='dce0e7'))
         ui.click(210, 389)
         wait('panels', lambda f: text(f, 167, 153, 'Dock position'))
+        ui.key('f4')  # Add a divider after IRC, preserving the two imported ones.
         for pos, point, sample_point in ((2, (0, 260), (0, 190)),
                                          (4, (1023, 260), (1023, 190)),
                                          (3, (360, 739), (350, 696))):
             edge(pos)
             ui.move(*point)
             wait(f'edge-{pos}-shown', lambda f: border(f, *sample_point))
+            if pos == 2:
+                wait('left-dividers', lambda f: all(border(f, 20, y) for y in (216, 392, 480)))
             ui.move(498, 595)
             wait(f'edge-{pos}-hidden', lambda f: not border(f, *sample_point))
 
@@ -95,6 +108,7 @@ def check(work, bin_dir):
 
     saved = FAT['Fat32'](disk.read_bytes()).read('/SETTINGS/DOCKY64.CFG')
     assert len(saved) == 131728 and struct.unpack_from('<4sIII', saved) == (b'KDK2', 1, 3, 10)
+    assert [i for i in range(10) if struct.unpack_from('<I', saved, 20+i*8232)[0]] == [0, 4, 6]
     last = 16+9*8232
     assert saved[last+40:last+4136].split(b'\0')[0].removeprefix(b'0:') == target.encode()
     assert saved[last+4136:last+8232].split(b'\0')[0] == b'/dock.txt'
@@ -104,6 +118,8 @@ def check(work, bin_dir):
         wait_boot(guest)
         ui = DESKTOP(guest)
         HW['wait_frame'](guest, 'dock-restored', lambda f: border(f, 25, 0) and border(f, 990, 0))
+        HW['wait_frame'](guest, 'top-dividers', lambda f: all(
+            border(f, x, 20) and border(f, x-1, 20) for x in (336, 512, 600)))
         ui.click(534, 22)
         ui.move(990, 675)
         HW['wait_frame'](guest, 'kgb-benchmark', lambda f:

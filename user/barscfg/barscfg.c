@@ -17,7 +17,7 @@ enum { KEY = 1, CLICK = 2, CLOSE = 16, FULL = 1, ALWAYS = 2 };
 enum { PAPER = 0xf0f0f0, WHITE = 0xffffff, BLUE = 0xdaeefa, GREY = 0xe2e4e8,
        INK = 0x121212, ACCENT = 0x326684, RED = 0xb63a47 };
 
-struct Pin { uint32_t icon, reserved; char name[32], path[4096], args[4096]; };
+struct Pin { uint32_t icon, separator; char name[32], path[4096], args[4096]; };
 struct Dock { uint32_t magic, edge, flags, count; struct Pin pins[MAX_PINS]; };
 struct Taskbar { uint32_t magic, flags, height, soften, offset, keyboard; };
 _Static_assert(sizeof(struct Dock) == 131728, "Docky settings ABI");
@@ -80,6 +80,7 @@ static void draw_dock_page(void)
         button(151 + 105*i, 14, 98, i == dock_config.edge ? BLUE : GREY, edges[i]);
     button(17, 50, 137, GREY, dock_config.flags & FULL ? "[x] Full size" : "[ ] Full size");
     button(165, 50, 161, GREY, dock_config.flags & ALWAYS ? "[x] Always show" : "[ ] Always show");
+    button(340, 50, 243, GREY, pin->separator == 1 ? "[x] Separator after (F4)" : "[ ] Separator after (F4)");
     draw_text(17, 90, INK, "Shortcuts");
     box(17, 114, 225, 22*LIST_ROWS, WHITE);
     for (unsigned row = 0; row < LIST_ROWS && list_top+row < dock_config.count; ++row) {
@@ -219,6 +220,8 @@ static void click(unsigned xy)
     if (y >= 14 && y < 36 && x >= 151 && x < 669) dock_config.edge = (x-151)/105;
     else if (y >= 50 && y < 72 && x >= 17 && x < 154) dock_config.flags ^= FULL;
     else if (y >= 50 && y < 72 && x >= 165 && x < 326) dock_config.flags ^= ALWAYS;
+    else if (y >= 50 && y < 72 && x >= 340 && x < 583)
+        dock_config.pins[selected].separator = dock_config.pins[selected].separator != 1;
     else if (x >= 17 && x < 242 && y >= 114 && y < 356) { select_pin(list_top+(y-114)/22); edit_field = 0; }
     else if (x >= 269 && x < 683) {
         if (y >= 114 && y < 136) edit_field = 1;
@@ -247,6 +250,7 @@ static int key(unsigned value)
     case 0x150: select_pin(selected+1); return 1;
     case 0x3b: dock_config.edge = (dock_config.edge+1)%5; return 1;
     case 0x3d: browse(); return 1;
+    case 0x3e: dock_config.pins[selected].separator = dock_config.pins[selected].separator != 1; return 1;
     case 0x3f: add_pin(); return 1;
     case 0x42: remove_pin(); return 1;
     }
