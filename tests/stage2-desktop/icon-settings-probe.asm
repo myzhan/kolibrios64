@@ -13,6 +13,7 @@ status  rq 1
         rb 4096-13
 record  rb ICONS_BYTES
 saved   rb ICONS_BYTES
+wide    rb ICONS_ITEMS+ICONS_MAX*(ICON_PATH+8192)
 end virtual
 
 macro request tag,operation,address,expected
@@ -90,6 +91,27 @@ start:
         verify saved
         request 'a',ICONS_SNAPSHOT,record,0
         mov     r15,r8
+        ; A wide save cannot be read through KIC1 if a live field overflows.
+        ; Failed legacy snapshots must not modify the caller's buffer.
+        request 'f',ICONS_WIDE_SNAPSHOT,wide,0
+        cmp     dword [wide],ICONS_WIDE_MAGIC
+        jne     report
+        lea     rdi,[wide+ICONS_ITEMS+ICON_PATH+4096]
+        mov     ecx,4095
+        mov     al,'x'
+        rep stosb
+        mov     byte [rdi],0
+        mov     r10,r8
+        request 'g',ICONS_WIDE_SAVE_CHECKED,wide,0
+        request 'h',ICONS_SNAPSHOT,record,-10
+        verify saved
+        mov     r10,r15
+        request 'i',ICONS_WIDE_SAVE_CHECKED,wide,-12
+        mov     r10,r15
+        request 'j',ICONS_WIDE_RESET_CHECKED,0,-12
+        request 'k',ICONS_WIDE_SNAPSHOT,wide,0
+        mov     r10,r8
+        request 'l',ICONS_WIDE_RESET_CHECKED,0,0
         request 'V',1,layout,0
         mov     r10,r15
         request 'b',ICONS_SAVE_CHECKED,saved,-12

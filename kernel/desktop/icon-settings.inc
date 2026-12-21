@@ -143,14 +143,13 @@ desktop_icons_validate:
         cmp     byte [r13+1],'.'
         je      .invalid
 .checked:
-        test    al,al
-        jnz     .slash
-        lea     rcx,[rsi+ICON_PATH]
-        mov     rdx,rdi
-        sub     rdx,rcx
-        call    fs_lfn_prepare          ; reject malformed UTF-8
+        ; FAT32 limits each UTF-8 component separately, not the entire path.
+        mov     rcx,r13
+        call    fs_lfn_prepare
         test    eax,eax
         jnz     .invalid
+        cmp     byte [rdi],0
+        jne     .slash
         add     rsi,ICON_BYTES
         dec     ebp
         jnz     .next
@@ -183,27 +182,48 @@ desktop_icons_publish:
         ret
 
 desktop_icons_path db '/SETTINGS/ICONS64.CFG',0
-desktop_settings_io desktop_icons_restore_file, desktop_icons_system, desktop_icons_path, desktop_icons, desktop_icons_stage, ICONS_BYTES, desktop_icons_validate, desktop_icons_publish, desktop_icons_reset
+desktop_action_copy icons_expand, ICONS_LEGACY_MAGIC, ICONS_MAGIC, 128, ICON_TEXT_BYTES, ICON_PATH, ICONS_MAX, ICONS_ITEMS
+desktop_action_copy icons_pack, ICONS_MAGIC, ICONS_LEGACY_MAGIC, ICON_TEXT_BYTES, 128, ICON_PATH, ICONS_MAX, ICONS_ITEMS
+desktop_settings_io desktop_icons_restore_file, desktop_icons_system, desktop_icons_path, desktop_icons, desktop_icons_stage, ICONS_BYTES, desktop_icons_validate, desktop_icons_publish, desktop_icons_reset, ICONS_WIDE_SNAPSHOT, ICONS_LEGACY_BYTES, icons_expand, icons_pack
 
 ; Serialize the revision check with the existing desktop transaction on
 ; the BSP. Preserve the legacy selectors and their register contract.
 desktop_icons_request:
         desktop_enter
         mov     r15,[r12+CPU_FRAME_RSI]
+        cmp     r15,ICONS_RELOAD_INI
+        je      .reload
+        cmp     r15,ICONS_WIDE_SNAPSHOT
+        jb      .legacy
+        je      .invoke
+        cmp     r15,ICONS_WIDE_RESET_CHECKED
+        ja      .invoke
+        cmp     r15,ICONS_WIDE_SAVE_CHECKED
+        je      .check
+        mov     qword [r12+CPU_FRAME_RSI],2
+        jmp     .check
+.legacy:
         cmp     r15,ICONS_SNAPSHOT
         jb      .invoke
         cmp     r15,ICONS_RESET_CHECKED
         ja      .invoke
         cmp     r15,ICONS_SNAPSHOT
         je      .map
+.check:
         mov     rax,[r12+CPU_FRAME_R10]
         cmp     rax,[desktop_icons_revision]
         jne     .conflict
+        cmp     r15,ICONS_WIDE_SNAPSHOT
+        jae     .invoke
 .map:
         sub     qword [r12+CPU_FRAME_RSI],ICONS_SNAPSHOT
 .invoke:
         call    desktop_icons_system
         mov     rbx,[r12+CPU_FRAME_RSI]
+        cmp     rbx,ICONS_WIDE_SNAPSHOT
+        jne     .restore
+        xor     ebx,ebx
+.restore:
         mov     [r12+CPU_FRAME_RSI],r15
         test    rax,rax
         jnz     .out
@@ -214,9 +234,19 @@ desktop_icons_request:
 .notify:
         test    rbx,rbx
         jz      .out
+.changed:
         call    app_background_changed
+        xor     eax,eax
+        jmp     .out
+.reload:
+        mov     rbx,[desktop_icons_revision]
+        call    desktop_icons_import
+        cmp     rbx,[desktop_icons_revision]
+        jne     .changed
+        mov     rax,APP_EINVAL
         jmp     .out
 .conflict:
+        mov     [r12+CPU_FRAME_RSI],r15
         mov     rax,FS_EBUSY
 .out:
         desktop_leave

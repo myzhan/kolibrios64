@@ -1,6 +1,7 @@
 ; icon_new/LoadIconsData. Read the same file for shortcuts and [rbmenu].
 ; No changes are published until the entire native record validates.
-ICON_INI_CAP = 24576
+ICON_INI_CAP = 640*1024
+desktop_icon_original db '/SYS/SETTINGS/ICON.INI',0
 desktop_menu_file db '/SETTINGS/ICON.INI',0
 desktop_icon_text rb ICON_INI_CAP+1
 
@@ -12,10 +13,17 @@ desktop_icon_read_ini:
         js      .bad
         xor     eax,eax
         call    fs_select_volume
+        lea     rcx,[desktop_icon_original]
+        lea     rdx,[desktop_icon_text]
+        mov     r8d,ICON_INI_CAP+1
+        call    desktop_read_settings_into
+        test    eax,eax
+        jns     .loaded
         lea     rcx,[desktop_menu_file]
         lea     rdx,[desktop_icon_text]
         mov     r8d,ICON_INI_CAP+1
         call    desktop_read_settings_into
+.loaded:
         mov     r13d,eax
         mov     eax,r14d
         call    fs_select_volume

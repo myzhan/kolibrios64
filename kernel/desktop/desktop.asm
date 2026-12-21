@@ -68,6 +68,7 @@ include 'taskbar.inc'
 include 'selftest.inc'
 include 'wallpaper.inc'
 if defined K64_RUNTIME
+ICONS_USE_WIDE = 1
 include '../../user/common/desktop-icons.inc'
 include 'icon-defaults.inc'
 include 'classic.inc'

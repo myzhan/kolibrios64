@@ -635,6 +635,8 @@
     "/PROGRAMS/FASM.BIN": "build/user-fasm/fasm.bin",
     "/PROGRAMS/ANIMAGE.BIN": "build/user-animage/animage.bin",
     "/PROGRAMS/ICON.BIN": "build/user-icon/icon.bin",
+    "/PROGRAMS/ICON_NEW.BIN": "build/user-icon_new/icon_new.bin",
+    "/SYS/@ICON": "build/user-icon_new/icon_new.bin",
     "/SYS/ICON": "build/user-icon/icon.bin",
     "/PROGRAMS/ICONEDIT.BIN": "build/user-iconedit/iconedit.bin",
     "/PROGRAMS/IMG_TRANSFORM.BIN": "build/user-img_transform/img_transform.bin",

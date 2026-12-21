@@ -7,6 +7,7 @@ DEMO_X = 210
 DEMO_Y = 30
 RGB_PASS_ARGUMENT = 1
 include '../common/rgb-demo.inc'
+ICONS_USE_WIDE = 1
 include '../common/desktop-icons.inc'
 include '../common/clipboard.inc'
 include '../common/button.inc'
@@ -49,13 +50,14 @@ field_column rd 1
 temp rb 64
 x_text rb 16
 y_text rb 16
+assert $ <= 0x100800000-0x4000
 end virtual
 
 main:
         mov     [initial_argument],r15
         set_native_caption title
 read_settings:
-        mov     esi,ICONS_SNAPSHOT
+        mov     esi,ICONS_WIDE_SNAPSHOT
         call    settings
         test    rax,rax
         js      quit
@@ -399,7 +401,7 @@ reset:
         lea     rax,[reset_text]
         jmp     status
 .apply:
-        mov     esi,ICONS_RESET_CHECKED
+        mov     esi,ICONS_WIDE_RESET_CHECKED
         call    settings
         test    rax,rax
         js      failed
@@ -410,7 +412,7 @@ reset:
 save:
         call    finish_edit
         jc      redraw
-        mov     esi,ICONS_SAVE_CHECKED
+        mov     esi,ICONS_WIDE_SAVE_CHECKED
         call    settings
         test    rax,rax
         js      failed
@@ -428,7 +430,7 @@ background_event:
         mov     edi,SYSTEM_BACKGROUND_DAMAGE
         mov     eax,SYS_SYSTEM
         syscall
-        mov     esi,ICONS_SNAPSHOT
+        mov     esi,ICONS_WIDE_SNAPSHOT
         lea     rdx,[snapshot]
         call    request_settings
         test    rax,rax

@@ -271,8 +271,8 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 以下脚本位于 `tests/stage2-desktop/`，均使用 `python3` 启动并传入 `--bin-dir build/fasm2`。
 
-- `check-icon-settings.py` 用原生探针验证图标配置的缓冲区、路径和位置校验，检查损坏文件回退、重启恢复、重置以及旧版本写入和重置被拒绝。
-- `python3 tests/stage2-desktop/check-icon-ini.py --bin-dir build/fasm2` 用原版布局和额外的非网格快捷方式验证参数、路径映射、负锚点、拖动、重启和整批对齐。
+- `check-icon-settings.py` 用原生探针验证图标配置的缓冲区、路径和位置校验，检查损坏文件回退、重启恢复、重置、KIC2 长参数、KIC1 读取溢出时缓冲区不变以及旧版本写入和重置被拒绝。
+- `python3 tests/stage2-desktop/check-icon-ini.py --bin-dir build/fasm2` 用原版布局和额外的非网格快捷方式验证参数、路径映射、负锚点、拖动、重启和整批对齐。另从原版目录导入多段 UTF-8 长路径，等 FAT32 提交完整 KIC2 记录后再重启，双击验证 4095 字节参数并用 `/sys/@icon ini` 临时重载。
 - `python3 tests/stage2-desktop/check-icon-popup.py --bin-dir build/fasm2` 连续启动两次，检查 [rbmenu] 的配置顺序、长标题点击、短程序名和绝对路径启动，以及快捷方式打开、属性、添加入口、锁定持久化、取消和确认移除，逐字节核对程序仍在盘上。
 - `python3 tests/stage2-desktop/check-scrshoot.py --bin-dir build/fasm2` 通过桌面打开 Screenshooter，验证 BMP 自动保存、长路径模板、重名跳过、停止连拍和序号用尽。另用剪贴板夹具和俄文键盘输入检查中文双宽字形、光标和 FAT32 混合文字文件名。
 - `python3 tests/stage2-desktop/check-serial.py --ftdi-fixture` 检查不同芯片的模式限制、控制包以及同步 GPIO 和 MPSSE 的收发。用 `--acm-fixture` 检查共享 USB 串口路径。

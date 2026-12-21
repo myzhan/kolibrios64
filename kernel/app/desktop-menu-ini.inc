@@ -2,7 +2,7 @@
 ; its menu. Keep all strings independent of the shared INI scratch area.
 DESKTOP_USER_ROWS = 30
 DESKTOP_NAME_CAP = 64
-DESKTOP_PROGRAM_CAP = 128
+DESKTOP_PROGRAM_CAP = FS_PATH_MAX
 desktop_menu_section db 'rbmenu',0
 desktop_menu_aliases:
         dq .cpu,app_cpu_path
