@@ -85,7 +85,7 @@ http_output_commit:
 
 choose_free_name:
 .next:
-        cmp     dword [attempt], 9
+        cmp     dword [attempt], 65535  ; FAT directory slot limit
         ja      .full
         lea     rsi, [save_dir]
         lea     rdi, [destination]
@@ -99,23 +99,13 @@ choose_free_name:
         mov     al, '/'
         stosb
 .prefix:
-        mov     eax, [attempt]
-        test    eax, eax
-        jz      .leaf
-        lea     rcx,[destination+PROCESS_PATH_BYTES-3]
-        cmp     rdi,rcx
-        jae     .full
-        add     al, '0'
-        stosb
-        mov     al, '_'
-        stosb
-.leaf:
-        lea     rcx, [destination+PROCESS_PATH_BYTES-1]
-        sub     rcx, rdi
+        lea     rcx,[destination+PROCESS_PATH_BYTES-1]
+        sub     rcx,rdi
         jbe     .full
-        lea     rsi, [leaf_name]
-        cmp     dword [attempt],0
-        je      .copy
+        lea     rsi,[leaf_name]
+        mov     eax,[attempt]
+        test    eax,eax
+        jz      .copy
         call    numbered_name
         jc      .full
 .copy:

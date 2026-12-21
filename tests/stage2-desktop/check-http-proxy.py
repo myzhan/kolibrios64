@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import platform
 import subprocess
-from urllib.parse import quote_plus
+from urllib.parse import quote as url_quote, quote_plus
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -968,6 +968,17 @@ def check(assembler):
         expected = (f'{direct}\n/test\nhost.test:80\nGET /test?k=1&v=+ HTTP/1.1\r\n'
                     'Host: host.test\r\nConnection: close\r\n\r\n').encode()
         assert run(direct) == run(origin, direct) == expected
+        for leaf in ('报告 1.txt', 'a😀.bin', 'файл', '中'*1350):
+            resource = '/目录/'+leaf+'?q=文%20&x=+#frag'
+            wire = url_quote(resource.split('#')[0], safe='/%?=&+')
+            name = leaf if len(leaf) <= 255 else 'index.html'
+            base = 'http://host.test'+resource
+            assert run(base) == (f'{base}\n/{name}\nhost.test:80\nGET {wire} HTTP/1.1\r\n'
+                                 'Host: host.test\r\nConnection: close\r\n\r\n').encode()
+            base = 'https://x'+resource
+            relay = wire.replace('%','%25').replace('&','%26').replace('+','%2B')
+            assert run(base) == (f'{base}\n/{name}\nrelay.test:8081\nGET /get?site=https://x{relay} HTTP/1.1\r\n'
+                                 'Host: relay.test:8081\r\nConnection: close\r\n\r\n').encode()
         assert run(direct, origin) == run(origin)
         assert not run(direct, origin, config='')
         def cached(policy='public, MAX-AGE=2', extra='', action='', source=direct, mode='91'):

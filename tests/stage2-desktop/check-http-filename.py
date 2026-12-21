@@ -27,6 +27,12 @@ entry_point:
         jnz     .fit
         mov     ecx,765
 .fit:
+        mov     eax,1
+        cmp     byte [rsi],'#'
+        jne     .single
+        inc     rsi
+        mov     eax,10
+.single:
         call    numbered_name
         jc      .done
 .copy:
@@ -37,6 +43,7 @@ entry_point:
 .done:
         ret
 include 'user/dl/numbered-name.inc'
+include 'user/common/decimal.inc'
 include 'user/common/http-filename.inc'
 include 'user/common/utf8.inc'
 """
@@ -59,12 +66,16 @@ int main(void) {
 
 
 def cases():
-    yield 'N0' + '文'*251+'.txt', '文'*249+'.txt'
-    yield 'N0' + '😀'*127+'x', '😀'*126+'x'
-    yield 'N0a😀' + '文'*252, '文'*252
-    yield 'N0' + 'b'*253, 'b'*253
-    yield 'N7报告.txt', '告.txt'
-    yield 'N2报', 'default'
+    yield 'N0' + '文'*251+'.txt', '1_'+'文'*249+'.txt'
+    yield 'N0' + '😀'*127+'x', '1_'+'😀'*126+'x'
+    yield 'N0a😀' + '文'*252, '1_'+'文'*252
+    yield 'N0' + 'b'*253, '1_'+'b'*253
+    yield 'N9报告.txt', '1_告.txt'
+    yield 'N0#'+'文'*251+'.txt', '10_'+'文'*248+'.txt'
+    yield 'N0#'+'😀'*127+'x', '10_'+'😀'*125+'x'
+    yield 'N9#报告.txt', '10_.txt'
+    yield 'N4报', 'default'
+    yield 'N2#x', 'default'
     yield 'Hattachment; filename="a;b.txt"', 'a;b.txt'
     yield 'Hattachment; other="; filename=bad"; filename=ok', 'ok'
     yield 'Hinline; filename=first; filename*=UTF-8\'en\'%ZZ', 'first'

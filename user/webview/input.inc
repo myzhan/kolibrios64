@@ -1,34 +1,21 @@
 browser_key:
-        mov     ecx, edx
-        and     ecx, 0x7f
-        cmp     ecx, 0x1d
-        jne     .alt
-        test    dl, 0x80
-        setz    [control_down]
-        ret
-.alt:
-        cmp     ecx, 0x38
-        jne     .shift
-        test    dl, 0x80
-        setz    [alt_down]
-        ret
-.shift:
+        ; A release on one side must not clear the other side's modifier.
+        test    r9b,INPUT_ACTIVITY_CTRL
+        setnz   [control_down]
+        test    r9b,8
+        setnz   [alt_down]
+        and     r9d,3
+        mov     [shift_down],r9d
+        mov     ecx,edx
+        and     ecx,0x7f
+        cmp     ecx,0x1d
+        je      .out
+        cmp     ecx,0x38
+        je      .out
         cmp     ecx,0x2a
-        je      .left_shift
+        je      .out
         cmp     ecx,0x36
-        jne     .press
-        mov     ecx,1
-        jmp     .shift_state
-.left_shift:
-        xor     ecx,ecx
-.shift_state:
-        test    dl,0x80
-        jnz     .release_shift
-        bts     [shift_down],ecx
-        ret
-.release_shift:
-        btr     [shift_down],ecx
-        ret
+        je      .out
 .press:
         test    dl, 0x80
         jnz     .out

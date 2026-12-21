@@ -80,8 +80,10 @@ end if
         cmp     byte [rsi], 0
         jne     .bad
 .path:
-        mov     r14, rsi
-        mov     r15, rsi
+        ; Keep the original URL for history. Derive the filename from
+        ; the encoded path, so raw UTF-8 and %XX produce the same leaf.
+        mov     r14, rdi
+        mov     r15, rdi
         xor     edx, edx
 .character:
         lodsb
@@ -89,19 +91,29 @@ end if
         jz      .headers
         cmp     al, '#'
         je      .headers
-        cmp     al, 33
+        cmp     al, 32
         jb      .bad
+        je      .escape
         cmp     al, 127
-        jae     .bad
+        je      .bad
+        ja      .escape
         stosb
         test    edx, edx
         jnz     .character
         cmp     al, '?'
         je      .query
-        mov     r15, rsi
+        mov     r15, rdi
         cmp     al, '/'
         jne     .character
-        mov     r14, rsi
+        mov     r14, rdi
+        jmp     .character
+.escape:
+        mov     byte [rdi],'%'
+        inc     rdi
+        call    http_hex_byte
+        test    edx,edx
+        jnz     .character
+        mov     r15,rdi
         jmp     .character
 .query:
         inc     edx
@@ -245,3 +257,17 @@ http_read_authority:
 .bad:
         stc
         ret
+
+; AL = octet. Append two uppercase hex digits, preserving the query flag.
+http_hex_byte:
+        lea     r8,[.digits]
+        movzx   ecx,al
+        shr     ecx,4
+        and     eax,15
+        mov     cl,[r8+rcx]
+        mov     [rdi],cl
+        mov     al,[r8+rax]
+        mov     [rdi+1],al
+        add     rdi,2
+        ret
+.digits db '0123456789ABCDEF'

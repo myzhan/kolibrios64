@@ -13,6 +13,7 @@ WINDOW_CLIENT_HEIGHT = 300-24
 FILE_DIALOG_LONG = 1
 TEXT_UNICODE_UTF8 = 1
 LINE_EDIT_UTF8 = 1
+HTTP_UNICODE_KEYS = 1
 SYS_OPEN = 4
 SYS_READ = 5
 SYS_CLOSE = 6
@@ -221,16 +222,11 @@ still:
         jmp     red
 
 key:
-        mov     eax,SYS_READ_KEY
-        syscall
+        call    http_read_key
         mov     ecx,edx
         and     ecx,0x7f
-        cmp     ecx,1dh
-        jne     .normal
-        test    dl,80h
-        setz    [control_down]
-        jmp     still
-.normal:
+        cmp     ecx,0x1d
+        je      still
         test    dl,80h
         jnz     still
         cmp     dl,3dh
@@ -239,7 +235,7 @@ key:
         je      .view
         cmp     dl,1
         je      .cancel
-        cmp     al,13
+        cmp     eax,13
         je      openfile
         lea     rdi,[fn_input]
         mov     r9d,PROCESS_PATH_BYTES-1
@@ -266,7 +262,7 @@ key:
 .view:
         cmp     dl,1
         je      quit
-        cmp     al,13
+        cmp     eax,13
         je      begin_entry
         cmp     dl,4bh
         je      .left

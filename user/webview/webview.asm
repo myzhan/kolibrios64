@@ -505,7 +505,7 @@ main_loop:
         call    set_scroll
         jmp     main_loop
 .key:
-        mov     edi, SYSTEM_READ_KEY_TEXT
+        mov     edi, SYSTEM_READ_KEY_EVENT
         mov     eax, SYS_SYSTEM
         syscall
         call    browser_key

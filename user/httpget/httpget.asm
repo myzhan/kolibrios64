@@ -16,6 +16,7 @@ include '../common/screen.inc'
 FILE_DIALOG_LONG = 1
 TEXT_UNICODE_UTF8 = 1
 LINE_EDIT_UTF8 = 1
+HTTP_UNICODE_KEYS = 1
 include '../common/clipboard.inc'
 include '../common/http-api.inc'
 include '../common/file-association-state.inc'
@@ -134,16 +135,11 @@ start:
         call    advance_download
         jmp     .draw
 .key:
-        mov     eax, SYS_READ_KEY
-        syscall
+        call    http_read_key
         mov     ecx,edx
         and     ecx,0x7f
         cmp     ecx,0x1d
-        jne     .ordinary_key
-        test    dl,0x80
-        setz    [control_down]
-        jmp     .tick
-.ordinary_key:
+        je      .tick
         test    dl, 0x80
         jnz     .tick
         cmp     dl, 1
@@ -157,7 +153,7 @@ start:
         call    open_folder_dialog
         jmp     .wait
 .enter:
-        cmp     al, 13
+        cmp     eax, 13
         je      .action
         cmp     dword [phase], SAVE_AS
         jbe     .edit
@@ -169,7 +165,7 @@ start:
         jne     .wait
         jmp     .replace
 .printable:
-        cmp     al, 32
+        cmp     eax, 32
         jb      .wait
 .replace:
         call    reset_url_field

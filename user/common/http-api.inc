@@ -31,7 +31,8 @@ macro http_client_storage
         hostname rb 254
         authority rb 262
         proxy_address rb 256
-        request rb 3*URL_MAX+256+400
+        ; A UTF-8 byte becomes %XX directly or %25XX inside the relay URL.
+        request rb 5*URL_MAX+256+400
 if defined HTTP_REQUEST_EXTRA
         rb HTTP_REQUEST_EXTRA
 end if

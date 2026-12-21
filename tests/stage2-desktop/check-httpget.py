@@ -26,7 +26,7 @@ class Peer(socketserver.StreamRequestHandler):
             name, value = line.split(b':', 1)
             headers[name.lower()] = value.strip()
         self.server.requests.append((method, target, version, headers))
-        if target == '/store.bin?q=1':
+        if target in ('/store.bin?q=1', '/%D1%8F%20file.txt'):
             parts = [b'HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Len',
                      f'gth: {len(PAYLOAD)}\r\n\r'.encode(), b'\n'+PAYLOAD]
         elif target == '/chunk.bin':
@@ -78,7 +78,11 @@ def check(art, disk):
 
     def type_text(text):
         for ch in text:
-            d.key(KEYS.get(ch,ch))
+            if ch == 'я':
+                for key in ('alt-2', 'z', 'alt-1'):
+                    d.key(key)
+            else:
+                d.key('spc' if ch == ' ' else KEYS.get(ch,ch))
 
     def status(text):
         d.wait(text, lambda f:label(f,60,444,text), timeout=40)
@@ -93,6 +97,7 @@ def check(art, disk):
         try:
             for resource, expected, save_as in (
                 ('/store.bin?q=1',PAYLOAD,None),
+                ('/я file.txt',PAYLOAD,None),
                 ('/chunk.bin', b''.join(CHUNKS),'/result.bin'),
                 ('/raw.bin', PAYLOAD[:37],None),
                 ('/dir/jump.bin', PAYLOAD[:37],'/jump.bin'),
@@ -117,10 +122,14 @@ def check(art, disk):
                 d.key('ret')
                 status('HTTP error!' if expected is None else 'Download completed')
                 result_path = save_as or resource.split('?')[0]
-                content = Fat32(disk.read_bytes()).read(result_path.upper())
+                if resource == '/я file.txt':
+                    content = Fat32(disk.read_bytes(),long_names=True).read(result_path)
+                else:
+                    content = Fat32(disk.read_bytes()).read(result_path.upper())
                 assert content == (PAYLOAD if expected is None else expected), result_path
                 method, target, version, headers = server.requests[-1]
-                assert (method,target,version) == ('GET','/raw.bin' if resource == '/dir/jump.bin' else resource,'HTTP/1.1')
+                expected_target = {'/dir/jump.bin':'/raw.bin', '/я file.txt':'/%D1%8F%20file.txt'}
+                assert (method,target,version) == ('GET',expected_target.get(resource,resource),'HTTP/1.1')
                 assert headers[b'host'] == authority.encode()
                 assert headers[b'connection'].lower() == b'close'
             d.key('ret')

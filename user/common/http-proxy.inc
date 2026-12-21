@@ -66,17 +66,19 @@ set_http_endpoint:
         ret
 
 ; Append the original URL to the request target. The proxy decodes once.
-; request has room for every source byte to expand into three ASCII bytes.
+; The inner URL needs its own escapes for spaces and non-ASCII octets.
 append_proxy_site:
         lea     rsi,[url]
 .next:
         lodsb
         test    al,al
         jz      .done
-        cmp     al,33
+        cmp     al,32
         jb      .bad
+        je      .inner
         cmp     al,127
-        jae     .bad
+        je      .bad
+        ja      .inner
         cmp     al,'%'
         je      .escape
         cmp     al,'&'
@@ -87,6 +89,12 @@ append_proxy_site:
         jne     .write
         mov     al,'B'
         jmp     .prefix
+.inner:
+        mov     word [rdi],'%2'
+        mov     byte [rdi+2],'5'
+        add     rdi,3
+        call    http_hex_byte
+        jmp     .next
 .escape:
         add     al,'0'-32
 .prefix:

@@ -69,13 +69,29 @@ http_field_position:
 .out:
         ret
 
+if defined HTTP_UNICODE_KEYS
+include 'keyboard-layout.inc'
+include 'line-unicode.inc'
+
+; Read the modifier state captured with this make, even after focus changes.
+http_read_key:
+        mov     edi,SYSTEM_READ_KEY_EVENT
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    r9b,INPUT_ACTIVITY_CTRL
+        setnz   [control_down]
+        ret
+else
+line_unicode_key = line_edit_key
+end if
+
 http_field_key:
         cmp     byte [control_down],0
         jne     .control
         cmp     dl,0x53
-        jne     line_edit_key
+        jne     line_unicode_key
         cmp     byte [select_all],0
-        je      line_edit_key
+        je      line_unicode_key
         jmp     .clear
 .control:
         cmp     dl,0x1e

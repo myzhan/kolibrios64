@@ -1,7 +1,23 @@
-; RSI points to an already validated UTF-8 leaf. Reserve two UTF-16 units
-; for "N_" and fit ECX remaining path bytes, keeping the extension intact.
-; Return a nonempty suffix in RSI or set carry if no character fits.
+; EAX = collision number, RSI = validated UTF-8 leaf, RDI = destination,
+; ECX = available path bytes excluding NUL. Fit both bytes and UTF-16
+; units before writing any prefix. Keep the tail, including the extension.
 numbered_name:
+        sub     rsp,16
+        mov     r11,rdi
+        mov     r10d,ecx
+        push    rsi
+        lea     rdi,[rsp+8]
+        call    format_decimal
+        pop     rsi
+        mov     byte [rdi-1],'_'
+        sub     rdi,rsp
+        mov     ecx,r10d
+        mov     r10d,255
+        sub     r10d,edi
+        mov     r9d,edi
+        mov     rdi,r11
+        sub     ecx,r9d
+        jbe     .empty
         mov     r8,rsi
         xor     edx,edx
 .count:
@@ -22,12 +38,20 @@ numbered_name:
 .check:
         cmp     rsi,r8
         je      .empty
-        cmp     edx,253
+        cmp     edx,r10d
         ja      .skip
         mov     rax,r8
         sub     rax,rsi
         cmp     eax,ecx
         ja      .skip
+        mov     r8,rsi
+        mov     rsi,rsp
+        mov     edx,ecx
+        mov     ecx,r9d
+        rep movsb
+        mov     ecx,edx
+        mov     rsi,r8
+        add     rsp,16
         clc
         ret
 .skip:
@@ -43,5 +67,6 @@ numbered_name:
         je      .advance
         jmp     .check
 .empty:
+        add     rsp,16
         stc
         ret

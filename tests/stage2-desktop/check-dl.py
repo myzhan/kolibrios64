@@ -70,6 +70,8 @@ def proxy_fixture(disk, manifest):
         key = next((k for k in files if k.upper() == '/SETTINGS/APP.INI'), '/SETTINGS/APP.INI')
         ini.write_text(f'[WebView]\nproxy_address=http://10.0.2.2:{server.server_port}/get?site=\n')
         files[key] = ini
+        for number in range(2,10):
+            files[f'/Downloads/{number}_TITLE.BIN'] = ini
         disk.write_bytes(builder['build_image'](manifest=files)[0])
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
@@ -205,6 +207,10 @@ def check(art, disk):
             stored('@/SAFE.TXT',b'safe')
             assert 'OUTSIDE.BIN' not in {e.name.upper() for e in model['Fat32'](disk.read_bytes()).root()}
             if disk.with_name('relay.ini').exists():
+                command('-i '+url+'/second')
+                stored('/Downloads/10_TITLE.BIN',payload[::-1])
+                stored('@/TITLE.BIN',payload[::-1])
+                stored('@/1_TITLE.BIN',payload)
                 command('-i https://origin.test/start')
                 stored('@/RELAY.BIN',b'proxied download')
             command('-test '+url+'/speed')
