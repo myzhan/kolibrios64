@@ -46,7 +46,7 @@ HDA 耳机插孔的主动测量已通过寄存器模型验证。检测超时保�
 | 类别 | 64 位已有实现 | 32 位对照与剩余工作 |
 | --- | --- | --- |
 | 磁盘 | PCI IDE 的 ATA PIO 和总线主控 DMA，SATA AHCI 的 PCI 内存解码恢复、BIOS 所有权交接、控制器复位、ATA DMA、单命令 NCQ、冷启动链路恢复和端口热插拔，LBA28/LBA48，及两类控制器的只读 ATAPI 数据光盘（逻辑块 512、1024、2048 或 4096 字节）、运行时换盘和多会话目录定位。另有启动 RAM 盘、FAT32 临时盘、按物理连续区间合并读写的 RAW 文件镜像、只读 ISO9660／Joliet 镜像、VirtIO 和 USB BOT | `trunk/blkdev` 的软驱和 AHCI 多命令队列待实现。AHCI 冷启动链路恢复、热插拔和 ATAPI 多会话已用 QEMU 夹具验证，真机仍待验证 |
-| USB 主控制器 | 按 PCI 枚举顺序支持两块 xHCI 的 HID、Hub、BOT、USB 串口与网卡，根端口和 USB 2.0 Hub 下游的枚举、热插拔、挂起唤醒及端口禁用恢复。USB 2.0 端口上的 HID 唤醒超时后可重新枚举一次，不重置上游 Hub。先向固件申请控制权，再探测物理 PS/2 | `drivers/usb` 的 UHCI、OHCI、EHCI，第三块及后续 xHCI、真机高速 Hub 的事务转换验证 |
+| USB 主控制器 | UHCI、OHCI、EHCI 各支持最多八块控制器，已接入 BOT 存储，UHCI 和 OHCI 另有 HID 和 Hub 支持。按 PCI 枚举顺序支持两块 xHCI 的 HID、Hub、BOT、USB 串口与网卡，根端口和 USB 2.0 Hub 下游的枚举、热插拔、挂起唤醒及端口禁用恢复。USB 2.0 端口上的 HID 唤醒超时后可重新枚举一次，不重置上游 Hub。先向固件申请控制权，再探测物理 PS/2 | `drivers/usb` 的其余设备绑定路径，第三块及后续 xHCI、真机高速 Hub 的事务转换验证 |
 | USB 外设 | 引导协议键鼠、支持 Boot 的多键无冲键盘自动选择报告模式、同一 HID 接口上的组合键鼠输入和键盘指示灯、每块控制器最多四把 USB 键盘和四个 USB 指针接口并用（可来自同一设备）、同一接口内共享或分用报告 ID 的多个指针集合、18 个 Consumer Control 多媒体键（含 Boot 键盘同接口的组合报告）、报告协议指针的 1–32 位坐标、32 键位图与数组选择值、跨 Report ID 的按键合并和双轴滚轮、HID 笔与单点触摸及其压力采样、BOT 存储、FTDI 和 CDC-ACM USB 串口、CDC-ECM、CDC-NCM 与 RNDIS 网卡 | 多点触摸手势及其他通用 `usbhid` 用法、同一控制器的多路 CDC-ACM 设备及通知端点恢复的真机验证、FTDI 多通道及定制产品 ID、`usbother` 与原版设备绑定接口 |
 | I²C HID | 已由固件开启的 Intel LPSS 和 AMD FCH DesignWare 控制器，支持指针及精密触摸板的轻触、滚动和拖动 | 仅绑定一个设备。ACPI 隐藏控制器、挂起恢复及真机验证待补 |
 | 键鼠与串口 | 8042、PS/2 与 USB 键鼠并用、IntelliMouse、Explorer 侧键和双轴滚轮、可选旧式双滚轮编码、串口鼠标，16550 COM1 诊断、COM2–4、FTDI COM5／7 和 CDC-ACM COM6／8 原生串口服务。COM2–8 支持分别控制 DTR、RTS 和 BREAK。FTDI 增加延迟读写、事件及错误字符、单向清队列，FT232AM 不支持延迟调节。COM2–5 和 COM7 可查询调制解调器信号，COM6／8 可接收 DCD、DSR、RI 及线路错误通知，支持通知端点停顿后自动重试一次 | Explorer 与旧式双滚轮真机验证、FTDI 和 CDC-ACM 真机验证 |
