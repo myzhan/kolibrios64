@@ -7,6 +7,7 @@ org APP_BASE
         dq 1
 include 'system.inc'
 include 'screen.inc'
+include 'shared-memory.inc'
 virtual at 0x100600000
 frame rd 480000
 frame_w rd 1
@@ -35,6 +36,7 @@ cmm_call:
         mov     rsi,rdx
         mov     rdx,rcx
         mov     r10,r8
+        xor     r9d,r9d             ; folder reads start at record zero
         syscall
         ret
 cmm_read_input:
@@ -60,6 +62,23 @@ cmm_present:
         mov     r8d,[frame_h]
         syscall
         ret
-cmm_text:
-TEXT_DYNAMIC_STRIDE = 1
-include 'text.inc'
+cmm_checkbox_image:
+        mov     eax,10
+        mov     edi,PROCESS_REGION_OPEN
+        mov     rsi,'CHECKBOX'
+        xor     edx,edx
+        xor     r10d,r10d
+        syscall
+        test    rax,rax
+        js      .missing
+        cmp     rdx,13*13*3
+        jae     .done
+.missing:
+        xor     eax,eax
+.done:
+        ret
+cmm_font6:
+        file '../../kernel/desktop/assets/classic-font.raw'
+cmm_font8:
+        file '../charsets/fonts/Unicode-8x16.raw':0,128*16
+include 'font866.inc'

@@ -9,7 +9,8 @@ typedef struct { int left,top,width,height; dword background; const char *captio
 _Static_assert(sizeof(addr)==sizeof(void*) && sizeof(dword)==4,"K64 data model");
 extern long cmm_call(long,long,long,long,long);
 extern unsigned long cmm_ticks(void);
-extern void cmm_text(int,int,dword,const char *);
+extern __attribute__((visibility("hidden"))) const byte cmm_font6[],cmm_font8[];
+extern addr cmm_checkbox_image(void);
 extern void cmm_present(void);
 extern __attribute__((visibility("hidden"))) dword frame[],frame_w;
 extern __attribute__((visibility("hidden"))) int frame_h;
@@ -28,6 +29,9 @@ static void DrawBar(int x,int y,int w,int h,dword color) {
         for (int i=x;i<right && i<(int)frame_w;i++) frame[j*frame_w+i]=color;
     cmm_dirty=1;
 }
+typedef struct { int x,y,w,h; dword id; } CmmButton;
+static CmmButton cmm_buttons[512];
+static unsigned cmm_count,cmm_last;
 static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
                                 const char *title,int flags) {
     if (w<1 || h<1 || w>65535 || h>65535 || (long)w*h>480000) ExitProcess();
@@ -40,12 +44,91 @@ static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
     int n=0;
     while (title[n]) ++n;
     cmm_call(13,35,(addr)title,n,0);
+    cmm_count=0;
     DrawBar(0,0,w,h,bg);
 }
+static void cmm_write(int x,int y,int style,dword ink,const char *text,int fill,dword bg) {
+    if (!text || y>=frame_h || x>=(int)frame_w) return;
+    int scale=(style&15)+1, big=style&16;
+    int cw=big ? 8 : 6, ch=big ? 16 : 9;
+    const byte *font=big ? cmm_font8 : cmm_font6;
+    while (*text && x<(int)frame_w) {
+        const byte *glyph=font+(byte)*text++*ch;
+        if (fill) DrawBar(x,y,cw*scale,ch*scale,bg);
+        for (int r=0;r<ch;r++) {
+            for (int c=0;c<cw;c++) if (glyph[r]&(1u<<c))
+                DrawBar(x+c*scale,y+r*scale,scale,scale,ink);
+        }
+        x+=cw*scale;
+    }
+}
 static void WriteText(int x,int y,int style,dword ink,const char *text) {
-    if (x<0 || x>=(int)frame_w || y<0 || y>frame_h-16) return;
-    cmm_text(x,y,ink,text);
-    cmm_dirty=1;
+    cmm_write(x,y,style,ink,text,0,0);
+}
+static void WriteTextWithBg(int x,int y,int style,dword ink,const char *text,dword bg) {
+    cmm_write(x,y,style,ink,text,1,bg);
+}
+static void DrawRectangle3D(int x,int y,int w,int h,dword first,dword second) {
+    DrawBar(x,y,w+1,1,first);
+    DrawBar(x,y+1,1,h-1,first);
+    DrawBar(x+w,y+1,1,h,second);
+    DrawBar(x,y+h,w,1,second);
+}
+static void DrawRectangle(int x,int y,int w,int h,dword color) {
+    DrawRectangle3D(x,y,w,h,color,color);
+}
+
+enum { BT_HIDE=0x40000000, BT_NOFRAME=0x20000000, BT_DEL=0x80000000u, CLOSE_BTN=1 };
+static int GetFreeButtonId(void) {
+    for (unsigned id=2;;id++) {
+        unsigned i=0;
+        while (i<cmm_count && (cmm_buttons[i].id&0xffffff)!=id) i++;
+        if (i==cmm_count) return (int)id;
+    }
+}
+static void DeleteButton(dword id) {
+    unsigned out=0;
+    for (unsigned i=0;i<cmm_count;i++) {
+        if ((cmm_buttons[i].id&0xffffff)!=(id&0xffffff))
+            cmm_buttons[out++]=cmm_buttons[i];
+    }
+    cmm_count=out;
+}
+static void DefineButton(int x,int y,int w,int h,dword id,dword color) {
+    if (id&BT_DEL) { DeleteButton(id); return; }
+    if (w<=0 || h<=0) return;
+    // A checkbox registers both a hidden label and a visible square.
+    unsigned i=0;
+    while (i<cmm_count && cmm_buttons[i].id!=id) ++i;
+    if (i==512) return;
+    if (i==cmm_count) ++cmm_count;
+    cmm_buttons[i]=(CmmButton){x,y,w,h,id};
+    if (id&BT_HIDE) return;
+    DrawBar(x,y,w,h,color);
+    if (!(id&BT_NOFRAME)) DrawRectangle3D(x,y,w-1,h-1,0xffffff,0x808080);
+}
+#define UnsafeDefineButton DefineButton
+static void DefineHiddenButton(int x,int y,int w,int h,dword id) {
+    DefineButton(x,y,w,h,id|BT_HIDE,0);
+}
+static dword cmm_length(const char *s) {
+    dword n=0;
+    if (s) while (s[n]) ++n;
+    return n;
+}
+static void DrawCaptButton(int x,int y,int w,int h,dword id,dword bg,dword ink,const char *label) {
+    DefineButton(x,y,w,h,id,bg);
+    x+=(w-(int)cmm_length(label)*8)/2+1;
+    y+=h/2-6;
+    dword shadow=0;
+    for (int bit=0;bit<24;bit+=8) shadow|=(((bg>>bit)&255)*230/255)<<bit;
+    WriteText(x+1,y+1,0x90,shadow,label);
+    WriteText(x,y,0x90,ink,label);
+}
+static void PutImage(int x,int y,int w,int h,addr pixels) {
+    const byte *p=(const byte *)pixels;
+    for (int j=0;j<h;j++) for (int i=0;i<w;i++,p+=3)
+        DrawBar(x+i,y+j,1,1,(dword)p[0]|((dword)p[1]<<8)|((dword)p[2]<<16));
 }
 static const char *itoa(int value) {
     static char buf[12];
@@ -79,7 +162,9 @@ static int GetProcessInfo(addr out,int slot) {
 }
 extern qword cmm_read_input(dword syscall_id);
 static struct { int x,y; dword buttons; } mouse;
+static int cmm_pending_mouse;
 static void cmm_mouse_get(void) {
+    if (cmm_pending_mouse) { cmm_pending_mouse=0; return; }
     qword event=cmm_read_input(3);
     mouse.x=(short)event;
     mouse.y=(short)(event>>16);
@@ -103,17 +188,31 @@ static int WaitEventTimeout(long timeout) {
     }
     int mask=16;
     if (cmm_mask&EVM_KEY) mask|=1;
-    if (cmm_mask&EVM_MOUSE) mask|=2;
+    if ((cmm_mask&EVM_MOUSE) || ((cmm_mask&EVM_BUTTON) && cmm_count)) mask|=2;
     if (cmm_mask&EVM_REDRAW) mask|=2048;
     long events=cmm_call(15,mask,timeout,0,0);
     if (events<0) ExitProcess();
-    if (events&16) return evButton;
+    if (events&16) { cmm_last=1; return evButton; }
     if (events&2048) return evReDraw;
-    if (events&2) return evMouse;
+    if (events&2) {
+        cmm_pending_mouse=0;
+        cmm_mouse_get();
+        if ((mouse.buttons&0x100) && (cmm_mask&EVM_BUTTON)) {
+            for (unsigned i=cmm_count;i;i--) {
+                CmmButton *b=&cmm_buttons[i-1];
+                if ((unsigned)(mouse.x-b->x)<(unsigned)b->w &&
+                    (unsigned)(mouse.y-b->y)<(unsigned)b->h) {
+                    cmm_last=b->id&0xffffff;
+                    return evButton;
+                }
+            }
+        }
+        if (cmm_mask&EVM_MOUSE) { cmm_pending_mouse=1; return evMouse; }
+    }
     return events&1 ? evKey : 0;
 }
 static int WaitEvent(void) { return WaitEventTimeout(-1); }
-static int GetButtonID(void) { return 1; } // only close is registered
+static word GetButtonID(void) { return (word)cmm_last; }
 static int GetKeys(void) { return GetKeyScancode(); }
 
 // Timer IDs stay 32 bit. Never put a callback address in a dword.

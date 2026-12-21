@@ -66,7 +66,7 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD')}
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
@@ -113,7 +113,10 @@ void main() {
     }
 }
 ''')
-    for name, src, flags in [('array', ROOT/'user/cmm_array/array.c', ()),
+    manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
+    for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
+                             ('controls', HERE/'cmm/controls.c', ()),
+                             ('array', ROOT/'user/cmm_array/array.c', ()),
                              ('collections', ROOT/'user/cmm_collections/collections.c', ()),
                              ('rgb', rgb, ()),
                              ('timers', ROOT/'user/cmm_timers/timers.c', ()),
@@ -151,6 +154,54 @@ void main() {
         ui.click(250,200)
         ui.key('esc')
         ui.wait('template Esc', lambda frame: not solid(frame))
+        launch('window')
+        def pixel(f,x,y):
+            off = 3*(1024*y+x)
+            return f[off:off+3]
+        def window_origin(f):
+            for y in range(24,70):
+                if (pixel(f,310,y+120)==bytes.fromhex('66af86') and
+                    pixel(f,310,y+109)==bytes.fromhex('ffffff') and
+                    pixel(f,310,y+110)==bytes.fromhex('66af86')):
+                    return y
+        top = ui.wait('window drawing callback',window_origin)
+        font6 = (ROOT/'kernel/desktop/assets/classic-font.raw').read_bytes()
+        def small(frame):
+            # Ignore the overlapping scaled ASCII grid. Match set pixels.
+            return all(pixel(frame,300+i*6+x,top+50+y)==bytes(3)
+                       for i,c in enumerate(b'Textline small') for y in range(9)
+                       for x in range(5) if font6[c*9+y]&(1<<x))
+        ui.wait('classic small font',small)
+        ui.click(538,top-12)
+        font8 = (ROOT/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
+        launch('controls')
+        ui.wait('relative folder and long name',lambda f:all(
+            pixel(f,100+i*8+x,224+y)==bytes(3)
+            for i,c in enumerate(b'LONG NAME.TXT') for y in range(16)
+            for x in range(8) if font8[c*16+y]&(1<<x)))
+        def square(f):
+            return pixel(f,106,120)
+        ui.wait('initial checkbox',lambda f:square(f)==bytes.fromhex('ffffff'))
+        ui.click(150,119)
+        ui.wait('label toggled checkbox',lambda f:square(f)==bytes.fromhex('58c33c'))
+        ui.click(105,119)
+        ui.move(350,260)
+        ui.wait('box toggled checkbox',lambda f:square(f)==bytes.fromhex('ffffff'))
+        ui.click(150,119)
+        ui.click(150,149)
+        ui.click(146,185)
+        ui.wait('button callback after disabled click',lambda f:
+                pixel(f,270,135)==bytes.fromhex('123456') and
+                pixel(f,106,150)==bytes.fromhex('cccccc'))
+        # The button also starts the original asset publisher. Rechecking
+        # must now render the shared BGR sprite instead of the fallback.
+        ui.click(150,119)
+        ui.wait('unchecked before shared image',lambda f:square(f)==bytes.fromhex('ffffff'))
+        ui.click(150,119)
+        sprite=(ROOT/'user/reshare/assets/checkbox.bgr').read_bytes()
+        ui.wait('shared checkbox image',lambda f:all(
+            pixel(f,101+i%13,115+i//13)==sprite[3*i:3*i+3][::-1] for i in range(169)))
+        ui.click(418,82)
         launch('collections')
         def board(_):
             try:
@@ -165,10 +216,19 @@ void main() {
         expected.extend(['Hello','World','Hello','0','Hello','Kolibri'])
         assert ('\n'.join(expected)+'\n').encode() in log, log[-300:]
         ui.key('esc')
+        def scaled_number(x,y,value):
+            # 0x81 selects the 6x9 face at double size.
+            red,white=bytes.fromhex('ff0000'),bytes.fromhex('ffffff')
+            expected=[b''.join((red if font6[c*9+r]&(1<<bit) else white)*2
+                               for c in value.encode() for bit in range(6))
+                      for r in range(9)]
+            start=3*(1024*y+x)
+            return lambda f: all(f[start+i*3072:start+i*3072+len(row)]==row
+                                 for i,row in enumerate(expected[r//2] for r in range(18)))
         launch('array')
         for n,(key,value) in enumerate([('9990','345'),('120','222'),('123','Okey')]):
             for x,v in ((215,key),(295,value)):
-                ui.wait('array lookup '+v,text(x,234+n*25,v,'ff0000','ffffff'))
+                ui.wait('array lookup '+v,scaled_number(x,234+n*25,v))
         ui.click(538,212)
         launch('rgb')
         ui.wait('RGB methods',lambda f:f[3*(80*1024+40):3*(80*1024+40)+3]==bytes.fromhex('7f8000'))
@@ -182,7 +242,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- template, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- template, directory, fonts, buttons, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':

@@ -56,6 +56,11 @@ def translate(source, addresses=(), pointers=()):
 
     def binding(match):
         header = literals[int(match[1])][1:-1].replace('\\','/')
+        if header == '../lib/gui/checkbox.h':
+            for part in ('../lib/patterns/rgb.h',header):
+                if part not in patterns:
+                    patterns.append(part)
+            return ''
         if header in ('../lib/patterns/rgb.h', '../lib/patterns/history.h'):
             if header not in patterns:
                 patterns.append(header)
@@ -124,7 +129,7 @@ def translate(source, addresses=(), pointers=()):
             raise ValueError('invalid pointer identifier: '+name)
         src = re.sub(r'\bdword\s+'+name+r'\b', 'char *'+name, src)
     # Use byte addresses throughout, even for #array + offset.
-    src = re.sub(r'#(?!define\b|if\b|ifdef\b|ifndef\b|endif\b|else\b)(\w+)', r'((addr)&\1)', src)
+    src = re.sub(r'#(?!define\b|undef\b|if\b|ifdef\b|ifndef\b|endif\b|else\b)(\w+)', r'((addr)&\1)', src)
     src = re.sub(r'@(\w+)(?=\s*\()', r'\1', src)
     src = re.sub(r'\b(\w+)\s+stdcall\s*\(', r'\1(', src)
     def access(m):
@@ -136,6 +141,14 @@ def translate(source, addresses=(), pointers=()):
 
 def pattern_source(name):
     source = (RUNTIME.parent/'patterns'/name).read_text()
+    if name == 'checkbox.h':
+        source = source.replace('dword text;', 'const char *text;')
+        source = source.replace('static dword checkbox_flag;', 'static addr checkbox_flag;')
+        source = source.replace('memopen("CHECKBOX", NULL, SHM_READ)', 'cmm_checkbox_image()')
+        source = source.replace('strlen(text)', 'cmm_length(text)')
+        source = source.replace('sc.line', 'sc.work_graph').replace('sc.dark', 'sc.work_dark')
+        source = source.replace('sc.light', 'sc.work_light')
+        source += '\n#undef SIZE\n'
     if name == 'history.h':
         # The 32-bit source stores both input and result pointers in dwords.
         # Reclaim the abandoned forward branch before appending another URL.

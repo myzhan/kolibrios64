@@ -224,7 +224,72 @@ static void debugln(const char *s) {
     }
     cmm_call(13,39,(addr)"\n",1,0);
 }
+// C-- io.dir uses the original 32-byte header and 304-byte CP866 records.
+// Resolve relative names against the executable directory, as __PATH::path does.
+enum { DIR_ALL, DIR_NOROOT, DIR_ONLYREAL };
+struct CmmDir {
+    addr buffer;
+    int count;
+    const char *resolve(const char *name,char *path) {
+        if (name && (*name=='/' || (name[0]=='.' && name[1]=='/'))) return name;
+        long n=cmm_call(10,31,(addr)path,4096,0);
+        if (n<0 || n>=4096) return nullptr;
+        while (n && path[n-1]!='/') --n;
+        if (!n) return nullptr;
+        if (name && name[0]) {
+            while (*name && n<4095) path[n++]=*name++;
+            if (*name) return nullptr;
+        } else if (n>1) --n;
+        path[n]=0;
+        return path;
+    }
+    const char *position(unsigned i) const {
+        if (!buffer || count<0 || i>=(unsigned)count) return nullptr;
+        return (const char *)(buffer+72+i*304);
+    }
+    int make(const char *name) {
+        char path[4096];
+        const char *p=resolve(name,path);
+        return p ? (int)cmm_call(11,1,(addr)p,0,0) : -1;
+    }
+    void drop() {
+        cmm_release((void *)buffer);
+        buffer=0;
+        count=0;
+    }
+    addr load(const char *name,int options=DIR_ALL) {
+        char path[4096];
+        dword header[8];
+        const char *p=resolve(name,path);
+        count=-1;
+        if (!p || cmm_call(11,41,(addr)p,(addr)header,0)<0) return 0;
+        unsigned total=header[2];
+        if (total>(32u*1024*1024-32)/304) return 0;
+        byte *data=(byte *)cmm_allocate(32+304*total);
+        long status=cmm_call(11,41,(addr)p,(addr)data,total);
+        dword *info=(dword *)data;
+        if (status<0 || info[1]>total || info[1]!=info[2]) {
+            cmm_release(data);
+            return 0;
+        }
+        unsigned out=0;
+        for (unsigned i=0;i<info[1];i++) {
+            byte *record=data+32+i*304;
+            const char *entry=(const char *)(record+40);
+            if (options!=DIR_ALL && cmm_equal(entry,".")) continue;
+            if (options==DIR_ONLYREAL && cmm_equal(entry,"..")) continue;
+            if (out!=i) for (unsigned j=0;j<304;j++) data[32+out*304+j]=record[j];
+            ++out;
+        }
+        info[1]=info[2]=out;
+        cmm_release((void *)buffer);
+        buffer=(addr)data;
+        count=(int)out;
+        return buffer;
+    }
+};
 struct CmmIO {
+    CmmDir dir;
     long run(const char *path,const char *args) {
         return cmm_call(10,26,(addr)path,(addr)args,0);
     }

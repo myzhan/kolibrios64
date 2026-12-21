@@ -706,9 +706,9 @@ align 8
 cmm_constructors:
 cmm_constructors_end:
 virtual at CMM_DATA
-        align 1
+        align 8
 _ZL2io:
-        rb 1
+        rb 16
         align 1
 _ZZL4itoaiE3buf:
         rb 12
