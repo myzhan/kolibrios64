@@ -40,6 +40,14 @@ app_endpoint_create:
         mov     [r13 + pipe_buffer], rdx
         mov     rdx, r13
 .publish:
+        lea     rcx, [rdx + pipe_waiters]
+        mov     eax, PIPE_QUEUE_COUNT
+.queue:
+        mov     [rcx], rcx
+        mov     [rcx + 8], rcx
+        add     rcx, 16
+        dec     eax
+        jnz     .queue
         mov     [app_pipe_next], rbx
         mov     [rdx + pipe_handle], rbx
         mov     [rdx + pipe_duplex], edi
@@ -130,7 +138,7 @@ app_socket_io:
         xor     r8d, 1
         call    fsys_check_range
         test    eax, eax
-        jnz     app_h_process.signed
+        jnz     app_pipe_io.bad_range
         xor     edi, edi                 ; bytes copied
 .next:
         mov     esi, [r14 + pair_head]
@@ -175,7 +183,7 @@ app_socket_io:
         jb      .next
 .short:
         test    edi, edi
-        jz      app_pipe_create.full
+        jz      .no_memory
         test    ebx, ebx
         jnz     .publish
         add     [r14 + pair_head], edi
@@ -188,6 +196,10 @@ app_socket_io:
         call    app_pipe_notify
         mov     eax, edi
         jmp     app_h_process.out
+
+.no_memory:
+        call    app_pipe_notify
+        jmp     app_pipe_create.full
 
 ; R13 pair. A closed peer's pending output remains readable until EOF.
 app_endpoint_collect:

@@ -342,6 +342,9 @@ app_h_process:
         mov     eax,APP_EFAULT
         call    app_futex_complete
 .retire:
+        ; A runnable waiter can still own the next turn in a pipe queue.
+        mov     rcx,r13
+        call    app_pipe_cancel_thread
         ; Other waits are slot-local. Clear them before publishing the
         ; free slot, including the IPC alias used by foreign senders.
         mov     rcx,r13

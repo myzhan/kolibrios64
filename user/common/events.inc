@@ -10,6 +10,9 @@ EVENT_WINDOW_CLOSE = 16        ; consumed when returned, requires SYSTEM_WINDOW_
 EVENT_PCM_VOLUME = 32           ; PCM setting changed, including global volume shortcuts
 EVENT_MESSAGE = 64              ; process mailbox contains a message until PROC_RECEIVE
 EVENT_PIPE_READ = 128           ; RDX = owned reader or socket-pair endpoint. Data or EOF is ready.
+EVENT_PIPE_WRITE = 16777216     ; RDX = writer or pair. Space for >=1 byte or peer closed.
+; Combine READ and WRITE on one duplex endpoint. A ready writer may
+; still need to wait for enough space for a larger atomic pipe write.
 EVENT_CHILD_EXIT = 256          ; R10 = direct child PID. PROC_WAIT still reaps the exit status.
 ; Socket events are level-triggered. Zero watches the process default.
 EVENT_DGRAM_READ = 1048576      ; R8 UDP handle, datagram or pending error

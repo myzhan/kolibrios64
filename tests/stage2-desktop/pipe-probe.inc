@@ -1,6 +1,9 @@
+include 'pipe-wait-probe.inc'
+
 check_pipe:
         mov     r14b, 'P'
         call    check_pipe_many
+        call    check_pipe_queue
         mov     edi, PROCESS_PIPE_CREATE
         call    process
         test    rax, rax

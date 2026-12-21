@@ -13,6 +13,9 @@ virtual at 0
         pipe_used       dd ?
         pipe_duplex     dd ?             ; local socket pair if nonzero
                         align 8
+        ; For each receive ring, a circular reader and writer FIFO.
+        PIPE_QUEUE_COUNT = 4
+        pipe_waiters    rq PIPE_QUEUE_COUNT * 2
         pipe_storage = $
 end virtual
 
@@ -96,11 +99,10 @@ app_pipe_io:
 .wait:
         cmp     qword [r12 + CPU_FRAME_R8], PROCESS_PIPE_NONBLOCK
         je      .again
-        mov     rax, [app_thread_running]
-        mov     rcx, [r12 + CPU_FRAME_RSI]
-        mov     [rax + thread_pipe_handle], rcx
-        mov     byte [rax + thread_blocked], APP_THREAD_PIPE_WAIT
+        call    app_pipe_park
         call    app_task_yield
+        mov     rcx, [app_thread_running]
+        call    app_pipe_unlink
         jmp     .retry
 .again:
         mov     rax, PROCESS_PIPE_AGAIN
@@ -125,7 +127,7 @@ app_pipe_io:
         xor     r8d, 1
         call    fsys_check_range
         test    eax, eax
-        jnz     app_h_process.signed
+        jnz     .bad_range
 
         ; The complete user range is valid before either half of a
         ; wrapped copy changes memory or advances a cursor.
@@ -164,6 +166,13 @@ app_pipe_io:
         call    app_pipe_notify
         mov     rax, r15
         jmp     app_h_process.out
+.bad_range:
+        ; A sibling may have unmapped a sleeping reader's buffer. Give
+        ; another waiter the chance to consume the still available data.
+        mov     r15d, eax
+        call    app_pipe_notify
+        mov     eax, r15d
+        jmp     app_h_process.signed
 .broken:
         mov     rax, PROCESS_PIPE_BROKEN
         jmp     app_h_process.out
@@ -171,7 +180,7 @@ app_pipe_io:
 app_pipe_close:
         call    app_pipe_find
         jc      app_h_process.missing
-        call    app_pipe_notify
+        call    app_pipe_flush
         mov     qword [r13 + pipe_read_owner + rdi*8], 0
         call    app_endpoint_collect
         jmp     app_h_process.ok
@@ -187,47 +196,14 @@ app_pipe_transfer:
         mov     rcx, [rbp + task_pid]
         cmp     [rax + task_parent], rcx
         jne     .denied
-        call    app_pipe_notify
+        call    app_pipe_flush
         mov     [r13 + pipe_read_owner + rdi*8], r14
         jmp     app_h_process.ok
 .denied:
         mov     rax, APP_EPERM
         jmp     app_h_process.out
 
-; Wake owners blocked on this pipe. Rechecking after a switch covers
-; several threads waiting on an endpoint or an endpoint changing owner.
-app_pipe_notify:
-        sub     rsp, 40
-        mov     rcx, [r13 + pipe_read_owner]
-        mov     r9, [r13 + pipe_handle]
-        call    app_pipe_wake
-        mov     rcx, [r13 + pipe_write_owner]
-        mov     r9, [r13 + pipe_handle]
-        inc     r9
-        call    app_pipe_wake
-        add     rsp, 40
-        ret
-
-app_pipe_wake:
-        sub     rsp, 40
-        call    app_task_lookup
-        test    rax, rax
-        jz      .out
-        lea     rdx, [rax + task_threads]
-        mov     ecx, APP_THREAD_LIMIT
-.next:
-        cmp     byte [rdx + thread_blocked], APP_THREAD_PIPE_WAIT
-        jne     .advance
-        cmp     [rdx + thread_pipe_handle], r9
-        jne     .advance
-        mov     byte [rdx + thread_blocked], 0
-.advance:
-        add     rdx, THREAD_SIZE
-        dec     ecx
-        jnz     .next
-.out:
-        add     rsp, 40
-        ret
+include 'pipe-wait.inc'
 
 ; RBP = process exiting, including faults and forced window close.
 app_pipe_release:
@@ -259,7 +235,7 @@ app_pipe_release:
         jne     .done
 .close:
         sub     rsp, 40
-        call    app_pipe_notify
+        call    app_pipe_flush
         add     rsp, 40
         mov     qword [r13 + pipe_read_owner + rdi*8], 0
         cmp     [r13 + pipe_write_owner], r14

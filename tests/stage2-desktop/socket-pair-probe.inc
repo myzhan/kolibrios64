@@ -28,6 +28,13 @@ check_socket_pair:
         mov     r13,rdx
         pair_status PROCESS_SOCKET_PEEK,r13,PROCESS_PIPE_AGAIN
         pair_io PROCESS_PIPE_READ,r12,result,1,PROCESS_PIPE_AGAIN
+        endpoint_poll r12,EVENT_PIPE_READ or EVENT_PIPE_WRITE,EVENT_PIPE_WRITE
+        queued_io 1,PROCESS_PIPE_READ,r12,4
+        queued_io 2,PROCESS_PIPE_READ,r13,4
+        pair_io PROCESS_PIPE_WRITE,r12,message,4,4
+        queued_result 2,4
+        pair_io PROCESS_PIPE_WRITE,r13,message,4,4
+        queued_result 1,4
         lea     rdi,[pair_probe_data]
         mov     ecx,PROCESS_SOCKET_BYTES/4
 .pattern:
@@ -36,6 +43,8 @@ check_socket_pair:
         loop    .pattern
         pair_io PROCESS_PIPE_WRITE,r12,pair_probe_data,PROCESS_SOCKET_BYTES+1,PROCESS_SOCKET_BYTES
         pair_io PROCESS_PIPE_WRITE,r12,message,1,PROCESS_PIPE_AGAIN
+        endpoint_poll r12,EVENT_PIPE_READ or EVENT_PIPE_WRITE,0
+        endpoint_poll r13,EVENT_PIPE_READ or EVENT_PIPE_WRITE,EVENT_PIPE_READ or EVENT_PIPE_WRITE
         pair_status PROCESS_SOCKET_PEEK,r13,PROCESS_SOCKET_BYTES
         pair_io PROCESS_PIPE_READ,r13,message,4,-11
         pair_status PROCESS_SOCKET_PEEK,r13,PROCESS_SOCKET_BYTES
@@ -66,6 +75,9 @@ check_socket_pair:
         jne     failure
         pair_status PROCESS_SOCKET_PEEK,r13,PROCESS_PIPE_AGAIN
 
+        ; Transfer while the original owner has a reader parked. The
+        ; old syscall must fail even if the new owner receives data.
+        queued_io 1,PROCESS_PIPE_READ,r12,4
         lea     rdx,[pair_child_arg]
         call    spawn_probe
         mov     rbx,rax
@@ -75,6 +87,9 @@ check_socket_pair:
         call    process
         test    rax,rax
         jnz     failure
+        push    rbx
+        queued_result 1,-3
+        pop     rbx
         pair_status PROCESS_SOCKET_PEEK,r12,-3
         pair_status PROCESS_PIPE_CLOSE,r12,-3
         mov     edi,EVENT_PIPE_READ
@@ -108,6 +123,7 @@ check_socket_pair:
         cmp     dword [result],'PONG'
         jne     failure
         pair_status PROCESS_SOCKET_PEEK,r13,0
+        endpoint_poll r13,EVENT_PIPE_READ or EVENT_PIPE_WRITE,EVENT_PIPE_READ or EVENT_PIPE_WRITE
         pair_io PROCESS_PIPE_READ,r13,result,1,0
         pair_io PROCESS_PIPE_WRITE,r13,message,1,PROCESS_PIPE_BROKEN
         pair_status PROCESS_PIPE_CLOSE,r13,0
@@ -143,11 +159,16 @@ pair_child:
         call    process
         cmp     rax,4
         jne     child_error
-        ; Leave another pair owned solely by this process for exit cleanup.
+        ; Exit with live readers in both directions of another pair.
+        ; Cleanup must unlink them before releasing the endpoint page.
         mov     edi,PROCESS_SOCKET_PAIR
         call    process
         test    rax,rax
         jle     child_error
+        mov     r12,rax
+        mov     r13,rdx
+        queued_io 1,PROCESS_PIPE_READ,r12,4
+        queued_io 2,PROCESS_PIPE_READ,r13,4
         mov     edi,42
         jmp     exit
 pair_child_arg db 'U',0

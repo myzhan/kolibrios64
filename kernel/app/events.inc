@@ -56,30 +56,49 @@ app_event_status:
 .serial_ready:
         or      eax, EVENT_SERIAL_RX
 .pipe_child:
-        test    dword [r13 + thread_event_mask], EVENT_PIPE_READ or EVENT_CHILD_EXIT
+        test    dword [r13 + thread_event_mask], EVENT_PIPE_READ or EVENT_PIPE_WRITE or EVENT_CHILD_EXIT
         jz      .volume
         mov     r10d, eax
         sub     rsp, 40
-        test    dword [r13 + thread_event_mask], EVENT_PIPE_READ
+        test    dword [r13 + thread_event_mask], EVENT_PIPE_READ or EVENT_PIPE_WRITE
         jz      .child
         mov     rcx, [rbp + task_pid]
         mov     rdx, [r13 + thread_pipe_handle]
         call    app_pipe_lookup
         test    rax, rax
-        jz      .pipe_ready
+        jz      .lost
         cmp     dword [rax + pipe_duplex], 0
         je      .simple
-        call    app_socket_available
-        cmp     rax, PROCESS_PIPE_AGAIN
-        je      .child
-        jmp     .pipe_ready
-.simple:
-        cmp     dword [rax + pipe_used], 0
-        jne     .pipe_ready
-        cmp     qword [rax + pipe_write_owner], 0
-        jne     .child
-.pipe_ready:
+        and     edx, 1
+        mov     ecx, edx
+        xor     edx, 1
+        cmp     qword [rax + pipe_read_owner + rdx*8], 0
+        je      .lost                   ; EOF/data and broken write
+        imul    ecx, ecx, PAIR_RING_SIZE
+        cmp     dword [rax + pair_rings + pair_used + rcx], 0
+        je      .peer
         or      r10d, EVENT_PIPE_READ
+.peer:
+        imul    edx, edx, PAIR_RING_SIZE
+        cmp     dword [rax + pair_rings + pair_used + rdx], PROCESS_SOCKET_BYTES
+        jb      .writable
+        jmp     .child
+.simple:
+        cmp     qword [rax + pipe_read_owner], 0
+        je      .lost
+        cmp     qword [rax + pipe_write_owner], 0
+        je      .lost
+        cmp     dword [rax + pipe_used], 0
+        je      .writable
+        or      r10d, EVENT_PIPE_READ
+        cmp     dword [rax + pipe_used], PROCESS_PIPE_BYTES
+        je      .child
+.writable:
+        or      r10d, EVENT_PIPE_WRITE
+        jmp     .child
+.lost:
+        ; The final mask keeps only requested directions.
+        or      r10d, EVENT_PIPE_READ or EVENT_PIPE_WRITE
 .child:
         test    dword [r13 + thread_event_mask], EVENT_CHILD_EXIT
         jz      .watched_done
@@ -264,7 +283,7 @@ app_h_wait_event:
         mov     rbp, [app_task_running]
         mov     r13, [app_thread_running]
         mov     r14, [r12 + CPU_FRAME_RDI]
-        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_THREAD_MESSAGE or EVENT_PIPE_READ or EVENT_CHILD_EXIT or EVENT_KEY_LOCKS or EVENT_REDRAW or EVENT_WINDOW_RESIZE or EVENT_CLIPBOARD or EVENT_EXT_BUTTONS or EVENT_IPC or EVENT_SIGNAL or EVENT_SERIAL_RX or EVENT_BACKGROUND or EVENT_DGRAM_READ or EVENT_STREAM_READ or EVENT_STREAM_WRITE or EVENT_PPPOE)
+        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_THREAD_MESSAGE or EVENT_PIPE_READ or EVENT_PIPE_WRITE or EVENT_CHILD_EXIT or EVENT_KEY_LOCKS or EVENT_REDRAW or EVENT_WINDOW_RESIZE or EVENT_CLIPBOARD or EVENT_EXT_BUTTONS or EVENT_IPC or EVENT_SIGNAL or EVENT_SERIAL_RX or EVENT_BACKGROUND or EVENT_DGRAM_READ or EVENT_STREAM_READ or EVENT_STREAM_WRITE or EVENT_PPPOE)
         jnz     .invalid
         mov     r15, [r12 + CPU_FRAME_RSI]
         cmp     r15, EVENT_FOREVER
@@ -273,17 +292,21 @@ app_h_wait_event:
         ja      .invalid
         add     r15, [irq_tick_count]
 .pipe:
-        test    r14d, EVENT_PIPE_READ
+        test    r14d, EVENT_PIPE_READ or EVENT_PIPE_WRITE
         jz      .child
         mov     rdx, [r12 + CPU_FRAME_RDX]
         mov     rcx, [rbp + task_pid]
         call    app_pipe_lookup
         test    rax, rax
         jz      .missing
-        test    dl, 1
-        jz      .child
         cmp     dword [rax + pipe_duplex], 0
-        je      .invalid
+        jne     .child
+        mov     eax, EVENT_PIPE_WRITE
+        mov     ecx, EVENT_PIPE_READ
+        test    dl, 1
+        cmovnz  eax, ecx
+        test    r14d, eax
+        jnz     .invalid
 .child:
         test    r14d, EVENT_CHILD_EXIT
         jz      .set

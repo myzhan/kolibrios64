@@ -98,6 +98,10 @@ virtual at 0
         thread_argument  dq ?
         thread_futex_word dq ?
         thread_futex_link rq 2          ; next, previous
+        ; A syscall can only be queued on one pipe or futex at a time.
+        thread_pipe_link = thread_futex_link
+        thread_pipe_need = thread_futex_word
+        thread_pipe_endpoint dq ?      ; linked until retry, termination or close
         thread_pipe_handle dq ?
         thread_event_child dq ?
         thread_event_udp dq ?
@@ -968,6 +972,7 @@ app_thread_reset:
         and     al, INPUT_ACTIVITY_LOCKS
         mov     [rcx + thread_key_locks_seen], al
         mov     qword [rcx + thread_futex_word], 0
+        mov     qword [rcx + thread_pipe_endpoint], 0
         mov     dword [rcx + thread_futex_result], 0
         mov     byte [rcx + thread_blocked], 0
         mov     byte [rcx + thread_frame_ready], 0
