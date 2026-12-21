@@ -74,7 +74,11 @@ exit:
         syscall
 
 terminal db '/PROGRAMS/TERM.BIN',0
+if defined CONSOLE_EDIT_KEYS
+prefix db '--exec= /PROGRAMS/',tool_file,'.BIN '
+else
 prefix db '--exec /PROGRAMS/',tool_file,'.BIN '
+end if
 prefix_end:
 empty db 0
 

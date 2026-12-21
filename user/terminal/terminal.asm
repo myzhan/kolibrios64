@@ -9,6 +9,7 @@ org APP_BASE
 
 include '../common/window.inc'
 include '../common/console.inc'
+include '../common/keyboard-layout.inc'
 include '../common/system.inc'
 include '../common/events.inc'
 include '../common/screen.inc'
@@ -25,21 +26,21 @@ SERIAL_H = SERIAL_BAR_Y + 24
 TEXT_COLS = CONSOLE_TEXT_COLUMNS
 TEXT_PITCH = TEXT_COLS*4 + 1
 DISPLAY_ROWS = 17
-HISTORY_ROWS = 128
+HISTORY_ROWS = 512
 CONSOLE_CHUNK = 512
 
 virtual at 0x100600000
 frame           rd CLIENT_W * SERIAL_H
 history         rb HISTORY_ROWS * TEXT_PITCH
-history_styles  rw HISTORY_ROWS * TEXT_COLS
+history_styles  rq HISTORY_ROWS * TEXT_COLS
 wrapped_rows    rb HISTORY_ROWS
-shell_fg        db 1
-shell_bg        db 1
+shell_fg        rd 1
+shell_bg        rd 1
 shell_bold      db 1
 shell_inverse   db 1
 shell_escape    db 1
 shell_sgr_index db 1
-shell_sgr       rd 8
+shell_sgr       rd 16
 row_bytes       rd 1
 utf8_bytes      rb 4
 utf8_needed     db 1
@@ -59,6 +60,7 @@ shell_argument  rq 1
 program_mode    db 1
 close_success   db 1
 pass_escape     db 1
+edit_keys       db 1
 program_path    rb PROCESS_ARGUMENT_BYTES
 pending_key     db 1
 finished        db 1
@@ -100,18 +102,48 @@ attr            db 1
 esc_state       db 1
 arg_count       db 1
 dirty           db 1
+assert $ <= 0x1007ef000
 end virtual
 
 start:
         cld
         mov     r12, rdi
         set_native_caption terminal_caption
+        ; The original /SYS/TERMINAL opens the serial setup directly.
+        ; Use the command scratch area before parse_program fills it.
+        mov     edi,PROCESS_EXEC_PATH
+        lea     rsi,[program_path]
+        mov     edx,PROCESS_PATH_BYTES
+        mov     eax,SYS_PROCESS
+        syscall
+        cmp     rax,13
+        jl      .arguments
+        lea     rsi,[program_path]
+        lea     rsi,[rsi+rax-13]
+        lea     rdi,[serial_path]
+        mov     ecx,13
+.path:
+        lodsb
+        or      al,0x20
+        scasb
+        jne     .arguments
+        loop    .path
+        call    serial_session
+        jmp     .exit
+.arguments:
         cmp     dword [r12], '--ex'
         jne     .serial_arg
         cmp     word [r12+4], 'ec'
         jne     .serial_arg
         ; --exec! closes this terminal only after a successful child exit.
         ; --exec+ also forwards Escape to interactive console children.
+        ; --exec= forwards line editing keys and closes on normal exit.
+        cmp     word [r12+6], '= '
+        jne     .check_escape
+        mov     byte [edit_keys],1
+        mov     byte [pass_escape],1
+        jmp     .close_on_success
+.check_escape:
         cmp     word [r12+6], '+ '
         jne     .check_close
         mov     byte [pass_escape],1
@@ -163,17 +195,13 @@ start:
         call    send_paste
         jmp     .park
 .keyboard:
-        mov     eax, SYS_READ_KEY
+        mov     edi,SYSTEM_READ_KEY_EVENT
+        mov     eax,SYS_SYSTEM
         syscall
         test    edx,edx
         jz      .park
-        mov     ecx,edx
-        and     ecx,0x7f
-        cmp     ecx,0x1d
-        jne     .key_press
-        test    dl,0x80
-        setz    [shell_control]
-        jmp     .main
+        test    r9b,INPUT_ACTIVITY_CTRL
+        setnz   [shell_control]
 .key_press:
         test    dl,0x80
         jnz     .main
@@ -213,6 +241,27 @@ start:
         call    read_paste
         jmp     .main
 .ordinary:
+        cmp     byte [edit_keys],0
+        je      .text
+        mov     ecx,1
+        cmp     edx,0x147              ; Home
+        je      .editing
+        mov     ecx,2
+        cmp     edx,0x14b              ; Left
+        je      .editing
+        mov     ecx,5
+        cmp     edx,0x14f              ; End
+        je      .editing
+        mov     ecx,6
+        cmp     edx,0x14d              ; Right
+        je      .editing
+        mov     ecx,127
+        cmp     edx,0x153              ; Delete
+        jne     .text
+.editing:
+        mov     eax,ecx
+        jmp     .queue
+.text:
         cmp     edx, 0x1c
         je      .enter
         cmp     edx, 0x0e
@@ -221,11 +270,17 @@ start:
         je      .history_up
         cmp     edx,0x150
         je      .history_down
-        cmp     al, 32
+        cmp     eax,32
         jb      .main
-        cmp     al, 126
-        ja      .main
-        jmp     .queue
+        cmp     eax,127
+        jb      .queue
+        je      .main
+        lea     rsi,[paste_buffer]
+        call    encode_scalar
+        test    ecx,ecx
+        jz      .main
+        mov     [paste_size],ecx
+        jmp     .sequence
 .enter:
         mov     al, 10
         jmp     .queue
@@ -247,8 +302,9 @@ start:
         mov     eax,0x00425b1b        ; ESC [ B
 .history:
         mov     dword [paste_buffer],eax
-        mov     dword [paste_offset],0
         mov     dword [paste_size],3
+.sequence:
+        mov     dword [paste_offset],0
         mov     dword [scroll_rows],0
         mov     byte [redraw],1
         jmp     .main
@@ -431,6 +487,7 @@ read_output:
 .out:
         ret
 
+include '../common/encode-scalar.inc'
 include 'shell-text.inc'
 include 'shell-color.inc'
 
@@ -449,7 +506,7 @@ paint_terminal:
 .row:
         mov     eax, r12d
         and     eax, HISTORY_ROWS - 1
-        imul    r8d, eax, TEXT_COLS * 2
+        imul    r8d, eax, TEXT_COLS * 8
         lea     r9, [history_styles]
         add     r8, r9
         imul    eax, TEXT_PITCH
@@ -464,6 +521,11 @@ paint_terminal:
         jbe     .row
         cmp     byte [finished], 0
         jne     .finished
+        cmp     byte [edit_keys],0
+        je      .normal_help
+        canvas_text 12, 298, COLOR_MUTED, edit_help
+        jmp     .present
+.normal_help:
         canvas_text 12, 298, COLOR_MUTED, help_keys
         jmp     .present
 .finished:
@@ -477,11 +539,13 @@ paint_terminal:
         mov     byte [redraw], 0
         jmp     present_canvas
 
+serial_path   db '/sys/terminal'
 shell_path    db '/PROGRAMS/SHELL.BIN', 0
 launch_failed db 'Could not launch Shell.', 0
 program_failed db 'Could not launch console program.', 0
 exit_prefix   db 10, '[Shell exited] Status ', 0
 program_exit  db 10, '[Program exited] Status ', 0
+edit_help     db 'HOME / END / Arrows Edit   CTRL+V Paste   ESC Clear   CTRL+D Exit',0
 help_keys     db 'PGUP / PGDN Scroll   CTRL+V Paste   F2 Serial   ESC Close', 0
 restart_keys  db 'ENTER Restart Shell   PGUP / PGDN Scroll   F2 Serial   ESC Close', 0
 program_restart_keys db 'ENTER Restart Program   PGUP / PGDN Scroll   ESC Close',0

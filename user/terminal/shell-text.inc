@@ -113,17 +113,29 @@ append_byte:
         imul    edx,ecx,TEXT_COLS
         add     edx,[column]
         lea     r10,[history_styles]
-        mov     al,[shell_fg]
-        cmp     al,8
+        mov     eax,[shell_fg]
+        cmp     eax,8
         jae     .foreground
         or      al,[shell_bold]
 .foreground:
-        mov     ah,[shell_bg]
+        lea     r8,[console_colors]
+        test    eax,eax
+        js      .rgb_fg
+        mov     eax,[r8+rax*4]
+.rgb_fg:
+        and     eax,0xffffff
+        mov     ecx,[shell_bg]
+        test    ecx,ecx
+        js      .rgb_bg
+        mov     ecx,[r8+rcx*4]
+.rgb_bg:
+        and     ecx,0xffffff
         cmp     byte [shell_inverse],0
         je      .style
-        xchg    al,ah
+        xchg    eax,ecx
 .style:
-        mov     [r10+rdx*2],ax
+        mov     [r10+rdx*8],eax
+        mov     [r10+rdx*8+4],ecx
         mov     eax,[row_bytes]
         lea     r8,[utf8_bytes]
         xor     ecx,ecx

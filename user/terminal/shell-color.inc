@@ -6,8 +6,8 @@ SHELL_OSC = 4
 SHELL_OSC_END = 5
 
 shell_reset_color:
-        mov     byte [shell_fg],16
-        mov     byte [shell_bg],17
+        mov     dword [shell_fg],16
+        mov     dword [shell_bg],17
         mov     byte [shell_bold],0
         mov     byte [shell_inverse],0
         ret
@@ -46,7 +46,7 @@ shell_escape_byte:
 .done:
         ret
 .separator:
-        cmp     ecx,7
+        cmp     ecx,15
         jae     .discard
         inc     byte [shell_sgr_index]
         ret
@@ -62,7 +62,7 @@ shell_escape_byte:
         mov     byte [shell_escape],SHELL_CSI
         mov     byte [shell_sgr_index],0
         lea     rdi,[shell_sgr]
-        mov     ecx,8
+        mov     ecx,16
         xor     eax,eax
         rep stosd
         ret
@@ -154,27 +154,77 @@ shell_escape_byte:
 .bright_fg:
         add     eax,8
 .fg:
-        mov     [shell_fg],al
+        mov     [shell_fg],eax
         jmp     .next
 .bright_bg:
         add     eax,8
 .bg:
-        mov     [shell_bg],al
+        mov     [shell_bg],eax
         jmp     .next
-; Consume unsupported indexed/RGB operands before interpreting later SGR codes.
+; A negative value carries an explicit RGB colour. Other values are
+; palette indices, allowing bold to brighten the normal foreground.
 .extended:
         cmp     ecx,2
         jb      .done
+        mov     r8d,eax
         mov     edx,[rdi]
-        mov     eax,2
         cmp     edx,5
-        je      .skip_operands
+        je      .indexed
         cmp     edx,2
         jne     .done
-        mov     eax,4
-.skip_operands:
-        cmp     ecx,eax
-        jbe     .done
-        lea     rdi,[rdi+rax*4]
-        sub     ecx,eax
-        jmp     .next
+        cmp     ecx,5
+        jb      .done
+        add     rdi,16
+        sub     ecx,4
+        mov     eax,[rdi-12]
+        mov     edx,eax
+        or      edx,[rdi-8]
+        or      edx,[rdi-4]
+        cmp     edx,255
+        ja      .next
+        shl     eax,8
+        or      eax,[rdi-8]
+        shl     eax,8
+        or      eax,[rdi-4]
+        jmp     .rgb
+.indexed:
+        cmp     ecx,3
+        jb      .done
+        mov     eax,[rdi+4]
+        add     rdi,8
+        sub     ecx,2
+        cmp     eax,255
+        ja      .next
+        cmp     eax,16
+        jae     .cube
+        lea     rdx,[console_colors]
+        mov     eax,[rdx+rax*4]
+        jmp     .rgb
+.cube:
+        cmp     eax,232
+        jb      .lookup
+        sub     eax,232
+        imul    eax,10
+        add     eax,8
+        imul    eax,0x010101
+        jmp     .rgb
+.lookup:
+        sub     eax,16
+        mov     r9d,6
+        lea     r10,[.levels]
+        xor     edx,edx
+        div     r9d
+        movzx   r11d,byte [r10+rdx]
+        xor     edx,edx
+        div     r9d
+        movzx   eax,byte [r10+rax]
+        shl     eax,8
+        mov     al,[r10+rdx]
+        shl     eax,8
+        or      eax,r11d
+.rgb:
+        bts     eax,31
+        cmp     r8d,38
+        je      .fg
+        jmp     .bg
+.levels db 0,95,135,175,215,255

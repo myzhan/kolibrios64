@@ -7936,6 +7936,20 @@ DL 自动保存遇到重名时继续尝试 `10_` 及以上编号。按实际前�
 
 ---
 
+## 948. 原版控制台示例、彩色回滚和串口入口
+
+按原版 `programs/develop/libraries/console_coff/examples` 中的 `test_gets.asm` 和 `testcon2_eng.asm`、`testcon2_rus.asm` 移植两个原生应用。可在“运行”中输入 `conget` 或 `testcon2`，也保留了 `/KOLIBRIOS/DEVELOP/EXAMPLES/` 下的原版路径。程序使用原生控制台通道，独立启动时打开 Terminal。
+
+- CONGET 以 256 字节缓冲区接收 UTF-8 行，支持左右移动、Home、End、插入、Delete 和退格。Esc 清空当前行，空行回车退出。独立启动的 Terminal 通过 `--exec=` 向子进程传递行编辑键。其他启动模式的快捷键保持原样。
+- TESTCON2 依系统语言显示英文或俄文，按原版色表输出 256 种前景与背景组合及转义序列示例。Terminal 的本地控制台回滚从 128 行增至 512 行，逐字符记录 RGB 值，支持 ANSI SGR 基本色、256 色和真彩色。串口数据仍使用独立的串口收发逻辑。
+- `/SYS/TERMINAL` 直接进入串口设置，桌面的 Shell 快捷方式继续启动命令行。补齐 `/SYS/HDD_INFO` 和 `/SYS/APP_PLUS` 两个已有应用的安装路径。
+
+双核 QEMU 用例 `tests/stage2-desktop/check-console-examples.py` 检查行编辑、跨页回滚的全部 256 种颜色、串口和 Shell 两个入口、索引色与非法颜色参数。另跑了前台控制台嵌套与退出清理。俄文版 TESTCON2 的文案已移植，当前颜色测试覆盖英文版。
+
+按 §945 的脚本复算，清单有 341 份不同程序产物。原版 243 个抽样入口中 77 个同路径、124 个只有同名候选、42 个未匹配。本轮的五个新增同路径项中两个是新移植的应用。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

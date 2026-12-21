@@ -1,5 +1,5 @@
 if defined TEXT_CELL_ATTRIBUTES
-; As draw_text, with R8 pointing to two palette indices per character.
+; As draw_text, with R8 pointing to foreground and background RGB dwords per character.
 draw_styled_text:
         push    rbx
         mov     rbx,r8
@@ -217,12 +217,9 @@ end if
 
 if defined TEXT_CELL_ATTRIBUTES
 .styled_glyph:
-        movzx   eax,byte [rbx]
-        lea     rdx,[console_colors]
-        mov     r14d,[rdx+rax*4]
-        movzx   eax,byte [rbx+1]
-        mov     r9d,[rdx+rax*4]
-        add     rbx,2
+        mov     r14d,[rbx]
+        mov     r9d,[rbx+4]
+        add     rbx,8
         mov     rdi,r13
         mov     ecx,16
 .styled_row:
