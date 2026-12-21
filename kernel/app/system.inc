@@ -1033,7 +1033,10 @@ app_h_system:
         cmp     rax,SPEAKER_SEQUENCE_LIMIT-1
         ja      .invalid
         cmp     qword [r12+CPU_FRAME_R10], SPEAKER_SEQUENCE_IF_IDLE
+        je      .sequence_owner
+        cmp     qword [r12+CPU_FRAME_R10], SPEAKER_SEQUENCE_BOUND
         jne     .sequence_copy
+.sequence_owner:
         mov     rcx, [app_task_running]
         mov     rcx, [rcx+task_pid]
         xor     edx, edx
@@ -1057,6 +1060,7 @@ app_h_system:
         mov     ecx,r13d
         mov     rdx,[app_task_running]
         mov     rdx,[rdx+task_pid]
+        mov     r8,[r12+CPU_FRAME_R10]
         call    pc_speaker_sequence_start
         jmp     .out
 .note:

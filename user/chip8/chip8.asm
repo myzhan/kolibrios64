@@ -96,7 +96,10 @@ end if
         call64  load_rom_fs, path_tetris, ROM_TETRIS_SIZE
 .interactive:
         mov     byte [st_mode], 1
-        ; interactive loop, task 141 W1: a FIXED instruction budget per
+if defined CHIP8_DESKTOP
+        call    timer_start
+else
+        ; APP-v1 probe, task 141 W1: a FIXED instruction budget per
         ; POLL wake. The POLL r8d snapshot (irq_test_ticks) is frozen at
         ; 11 under the LVT-mask caliber and is NOT consumed here: the
         ; old tick-delta budget was always zero (the W1 dead end). Each
@@ -104,15 +107,28 @@ end if
         ; ~12 ms nominal) + IPS_PER_TICK instructions (~417 ips) +
         ; TIMER_HZ accumulator units, drained by TIMER_ACC_BASE below
         ; for the 60 Hz delay/sound timers. No timer tick dependency.
+end if
 .main_loop:
         call64  key_drain
         call64  sys_poll
         mov     ebx, IPS_PER_TICK     ; fixed budget per wake round
+if defined CHIP8_DESKTOP
+        call    timer_update
+        mov     r15b,[st_sound]
+else
         add     dword [st_timer_acc], TIMER_HZ
+end if
 .run_instr:
         call64  chip8_step
         dec     ebx
         jnz     .run_instr
+if defined CHIP8_DESKTOP
+        ; chip8_step preserves R15. An unchanged countdown already has
+        ; a matching PIT deadline, including a natural transition to zero.
+        cmp     r15b,[st_sound]
+        je      .present
+        call    sound_update
+else
         ; 60Hz divider: while acc >= 100 decrement both timers
 .timer_drain:
         cmp     dword [st_timer_acc], TIMER_ACC_BASE
@@ -126,6 +142,7 @@ end if
         je      .timer_drain
         dec     byte [st_sound]       ; sound output is a stub
         jmp     .timer_drain
+end if
 .present:
         cmp     byte [st_draw], 0
         je      .main_loop
@@ -140,6 +157,7 @@ include 'input.inc'
 
 if defined CHIP8_DESKTOP
 include '../common/fileio.inc'
+include 'timers.inc'
 rom_error db 'CHIP-8: cannot read ROM or size outside 2 to 3584 bytes.'
 rom_error_end:
 end if

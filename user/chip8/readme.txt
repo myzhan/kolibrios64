@@ -13,4 +13,5 @@ Keys 0-9 and A-F control the CHIP-8 keypad. The arrow keys also map
 to 4 (Up), 5 (Left), 6 (Right) and 7 (Down).
 
 The emulator loads 2 to 3584 bytes at address 0x200. It implements
-the 64 by 32 display. The sound timer runs without audio output.
+the 64 by 32 display. Delay and sound timers run at 60 Hz.
+The sound timer requests a 440 Hz tone on the PC speaker when free.

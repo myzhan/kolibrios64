@@ -757,6 +757,8 @@ app_task_run:
         call    serial_release_task
         mov     rcx, rbp
         call    mpu401_release_task
+        mov     rcx,[rbp+task_pid]
+        call    pc_speaker_release_task
         mov     rcx,rbp
         call    pcm_capture_release
         cmp     byte [rbp+task_tree_live],0

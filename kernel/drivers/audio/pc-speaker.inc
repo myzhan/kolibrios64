@@ -19,6 +19,7 @@ pc_speaker_play:
         add     r9, rdx
         mov     [pc_speaker_deadline], r9
         mov     [pc_speaker_owner], r10
+        mov     byte [pc_speaker_bound],0
         lea     rdx, [pc_speaker_divisors]
         movzx   edx, word [rdx + r8*2]
         shr     ecx, 4
@@ -57,7 +58,7 @@ pc_speaker_mute:
 
 ; Validate all notes before replacing the current sound. A zero divisor
 ; means a rest. RDX is the submitting process. The driver owns the copy
-; for the full playback duration.
+; for the full playback duration. R8 selects the sequence lifetime.
 pc_speaker_sequence_start:
         lea     rsi,[pc_speaker_pending]
         mov     r9d,ecx
@@ -72,6 +73,8 @@ pc_speaker_sequence_start:
         rep movsb
         mov     [pc_speaker_count],r9d
         mov     [pc_speaker_owner],rdx
+        cmp     r8,SPEAKER_SEQUENCE_BOUND
+        sete    [pc_speaker_bound]
         mov     dword [pc_speaker_index],0
         jmp     pc_speaker_next
 .invalid:
@@ -109,6 +112,18 @@ pc_speaker_tick:
         out     0x61, al
         mov     qword [pc_speaker_deadline], 0
         mov     qword [pc_speaker_owner], 0
+.done:
+        ret
+
+; RCX = exiting PID. Ordinary notes and buffered sequences may outlive
+; the submitter. Bound sequences stop even on forced window close.
+pc_speaker_release_task:
+        cmp     byte [pc_speaker_bound],0
+        je      .done
+        cmp     [pc_speaker_owner],rcx
+        jne     .done
+        mov     edx,SPEAKER_STOP
+        jmp     pc_speaker_control
 .done:
         ret
 

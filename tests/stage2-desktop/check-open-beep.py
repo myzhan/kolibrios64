@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the native Open dispatcher and measure the legacy Beep note."""
+"""Exercise Open and measure CHIP-8 sound timers and the legacy Beep note."""
 
 import argparse
 from pathlib import Path
@@ -17,6 +17,25 @@ PIANO = runpy.run_path(str(HERE / 'check-piano.py'))
 ROOT = HW['REPO']
 
 
+def sound_rom():
+    """Exercise expiry, explicit FX18 zero and process cleanup during a tone."""
+    words = []
+
+    def delay(ticks):
+        loop = 0x200 + 2*len(words) + 4
+        words.extend((0x6100 | ticks, 0xf115, 0xf107, 0x3100, 0x1000 | loop))
+
+    words.extend((0x6012, 0xf018))  # 18/60 s
+    delay(36)
+    words.extend((0x60ff, 0xf018))  # 255/60 s, cut short by FX18
+    delay(18)
+    words.extend((0x6000, 0xf018))
+    delay(18)
+    words.extend((0x60ff, 0xf018, 0x6200, 0x6300, 0xa300, 0xd231))
+    words.append(0x1200 + len(words)*2)
+    return b''.join(word.to_bytes(2, 'big') for word in words).ljust(256, b'\0') + b'\x80'
+
+
 def check(art, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
@@ -28,6 +47,9 @@ def check(art, bin_dir):
                     b'[Editor]\r\nexec=/sys/tinypad\r\n'
                     b'[Folder]\r\nexec=/PROGRAMS/CPUID.BIN\r\n')
     manifest.update({'/DATA/HELLO WORLD.N64': document, '/SETTINGS/ASSOC.INI': ini})
+    tone = art / 'tone.ch8'
+    tone.write_bytes(sound_rom())
+    manifest['/TONE.CH8'] = tone
     disk = art / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     serial = art / 'serial.log'
@@ -92,13 +114,29 @@ def check(art, bin_dir):
             ui.wait(command, logo)
             ui.key('esc')
             ui.wait('CHIP-8 closed', lambda rgb: not logo(rgb))
+        run('chip8 /tone.ch8')
+        # The last instruction draws one cell in the upper left.
+        def marker(rgb):
+            for left, top in ((192, 224), (320, 344)):
+                start = 3*((top+4)*1024 + left)
+                if rgb[start:start+60] == bytes.fromhex('ade8f4')*10 + bytes(30):
+                    return left, top
+        left, top = ui.wait('CHIP-8 delay and sound timers', marker)
+        time.sleep(.30)
+        ui.click(left+630, top-12)
+        ui.wait('close CHIP-8 during sound', lambda rgb: not marker(rgb))
         run('beep')
         time.sleep(3.5)
     target_hz = 1193182 / (0x3264 >> 3)
     pitches = PIANO['measure_tones'](recording, .095)
+    # The WAV backend omits silence. Count overlapping windows rather
+    # than comparing wall time to file length. An orphaned final tone
+    # would play for 4.25 s and also prevent the first Beep pulses.
+    tones = [p for p in pitches if abs(p/440-1) < .025]
+    assert 35 <= len(tones) <= 200, f'unexpected CHIP-8 tone duration ({len(tones)} windows)'
     matches = [pitch for pitch in pitches if abs(pitch/target_hz-1) < .025]
     assert len(matches) >= 8, f'missing repeated Beep tones near {target_hz:.1f} Hz'
-    print('PASS: Open association fallback, forced chooser, folders, native programs and Beep speaker audio')
+    print('PASS: Open association fallback, forced chooser, folders, native programs, CHIP-8 timers and Beep speaker audio')
 
 
 if __name__ == '__main__':

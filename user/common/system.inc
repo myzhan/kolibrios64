@@ -42,6 +42,7 @@ SYSTEM_FIND_AUX_DIR = 90       ; discover and bind the mounted distribution with
 
 SYSTEM_SPEAKER_SEQUENCE = 60   ; RSI = records (ticks u8, PIT divisor u16 LE), RDX = count 1..64
 SPEAKER_SEQUENCE_LIMIT = 64
+SPEAKER_SEQUENCE_BOUND = 0x53455132 ; as IF_IDLE, automatically stop when the caller exits
 SPEAKER_SEQUENCE_IF_IDLE = 0x53455131 ; optional R10, EBUSY when another process owns a sequence
 SYSTEM_SPEAKER_CONTROL = 83    ; RSI operation. RAX remaining ticks, EBUSY for another owner.
 SPEAKER_STATUS = 0

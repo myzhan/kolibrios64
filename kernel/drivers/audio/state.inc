@@ -1,6 +1,7 @@
 ; PIT channel 2 is shared by every process. Zero means the gate is closed.
 pc_speaker_deadline dq 0
 pc_speaker_muted db 0
+pc_speaker_bound db 0
 pc_speaker_owner dq 0
 
 pc_speaker_sequence rb SPEAKER_SEQUENCE_LIMIT*3
