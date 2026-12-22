@@ -240,8 +240,18 @@ static void cmm_mouse_get(void) {
 static byte key_scancode;
 static dword EAX;
 #define AL (*(byte *)&EAX)
+#ifdef CMM_LIST_BOX
+extern qword cmm_box_event(void);
+static byte key_modifier;
+#endif
 static int GetKeyScancode(void) {
+#ifdef CMM_LIST_BOX
+    qword event=cmm_box_event();
+    key_modifier=(byte)(event>>40)&7;
+    AL=key_scancode=(byte)(event>>32);
+#else
     AL=key_scancode=(byte)(cmm_read_input(2)>>32);
+#endif
     return AL;
 }
 // DS and ES take byte offsets, including unaligned fields outside IPC.

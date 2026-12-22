@@ -80,11 +80,11 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
                 if part not in patterns:
                     patterns.append(part)
             return ''
-        if header in ('../lib/patterns/rgb.h', '../lib/patterns/history.h'):
+        if header in ('../lib/patterns/rgb.h', '../lib/patterns/history.h', '../lib/list_box.h'):
             if header not in patterns:
                 patterns.append(header)
             return ''
-        if header not in ('../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
+        if header not in ('../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
                           '../lib/gui/menu.h','../lib/mouse.h','../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
@@ -127,7 +127,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
                 return m[0]
             params.append(('addr' if name in addresses else kind)+' '+name)
         return m[1]+', '.join(params)+')'
-    src = re.sub(r'(\b(?:void|bool|byte|word|dword|qword|int|char)\s+(?:\w+::)?\w+\s*\()([^()]+)\)(?=\s*\{)', signature, src)
+    src = re.sub(r'(\b(?:void|bool|byte|word|dword|qword|int|char)\s+(?:\w+::)?\w+\s*\()([^()]+)\)(?=\s*[{;])', signature, src)
     # C-- functions may return the last explicit EAX computation. Limit
     # this to straight-line bodies: no implicit incoming register state.
     def accumulator(m):
@@ -162,6 +162,18 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     src = re.sub(r'\bini_enum_(keys|sections)\s+(?:stdcall\s*)?\(([^();]+),\s*#(\w+)\s*\)',
                  r'cmm_enum_\1<\3>(\2)', src)
     src = re.sub(r'\bload_dll\s*\(\s*Proc_lib\s*,\s*#OpenDialog_init\s*,', 'cmm_load_proc(', src)
+    src = re.sub(r'\bload_dll\s*\(\s*libConsole\s*,\s*#con_init\s*,', 'cmm_load_console(', src)
+    # Original zero-argument main() programs use a writable global array.
+    # Keep #param pointing at its first byte, not a pointer variable.
+    if re.search(r'\b(?:param|I_Param)\b',src) and re.search(r'\bvoid cmm_entry\s*\(\s*(?:void)?\s*\)\s*\{',src):
+        src = re.sub(r'\bvoid cmm_entry\s*\(\s*(?:void)?\s*\)\s*\{',
+            '''void cmm_entry(char *cmm_args) {
+    if (cmm_args) {
+        unsigned n=0;
+        while (n+1<sizeof(param) && cmm_args[n]) { param[n]=cmm_args[n]; ++n; }
+        param[n]=0;
+    }''', src)
+        src='static char param[4096];\n#define I_Param ((addr)param)\n'+src
     # Retain the sizes of the caller-owned arrays for the three outputs.
     # Folder-only users can omit both directory and leaf buffers.
     def dialog_init(m):
@@ -269,6 +281,9 @@ def translation_unit(source, addresses, pointers):
     bindings = set()
     body = translate(source, addresses, pointers, bindings=bindings)
     runtime = RUNTIME.read_text()
+    uses_console = '../lib/obj/console.h' in bindings
+    if '../lib/list_box.h' in bindings:
+        runtime = '#define CMM_LIST_BOX 1\n'+runtime
     if '../lib/random.h' in bindings:
         runtime += '\n'+RUNTIME.with_name('random.h').read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
@@ -294,7 +309,10 @@ def translation_unit(source, addresses, pointers):
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
     uses_strings = '../lib/strings.h' in bindings or re.search(
         r'\b(?:strlwr|strtrim|strltrim|strrtrim|strchrw|chrlnum|__isWhite|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
-    if not re.search(r'\b(?:malloc|free)\s*\(', masked) and not uses_strings and not uses_ipc and not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    uses_objects = re.search(
+        r'::|\b(?:collection_int|collection|Array|Dictionary)\b|(?:\.\s*\w+|\bmalloc|\bfree)\s*\(', masked)
+    if not any((uses_console, '../lib/list_box.h' in bindings, uses_objects, uses_strings,
+                uses_ipc, uses_proc, uses_iconv, uses_clip, uses_http, uses_ini, uses_fs)):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -314,6 +332,10 @@ def translation_unit(source, addresses, pointers):
     for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
         forwards.append(m[0]+';')
     objects = RUNTIME.with_name('objects.hpp').read_text()
+    if uses_console:
+        console = RUNTIME.with_name('console.hpp').read_text()
+        objects += '\n'+console.replace('CMM_CONSOLE_MAP', ','.join(
+            str(ord(c)) for c in bytes(range(128,256)).decode('cp866')))
     if uses_proc:
         abi = (ROOT/'user/proc_lib/dialog.h').read_text().replace('#pragma once','')
         abi = abi.replace('#include "color-dialog.h"',(ROOT/'user/common/color-dialog.h').read_text())

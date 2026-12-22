@@ -264,6 +264,10 @@ void main() {
     manifest['/INDEX.INI']=index
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
+                             ('console',ROOT/'user/cmm_console/console.c',()),
+                             ('math',ROOT/'user/cmm_math/math.c',()),
+                             ('menutest',ROOT/'user/cmm_menu/menu.c',()),
+                             ('conprobe',HERE/'cmm/conprobe.c',()),
                              ('odtest',HERE/'cmm/dialog.c',()),
                              ('ipcmm',HERE/'cmm/ipc.c',()),
                              ('quark',ROOT/'user/quark/quark.c',()),
@@ -312,6 +316,52 @@ void main() {
         def picker_visible(frame,title='Open file'):
             return any(HW['runtime']['caption_at'](frame,title,x,y)
                        for x,y in ((200,204),(328,324),(328,320)))
+        launch('conprobe')
+        def console_done(_):
+            try:
+                return fat['Fat32'](disk.read_bytes()).read('/CON.OK')==b'OK'
+            except fat['Fat32Error']:
+                return False
+        ui.wait('C-- list navigation, console attachment and UTF-8',console_done)
+        launch('console')
+        greeting=text(200,74,'Console test','ffffff','000080')
+        ui.wait('original console example VGA colors',greeting)
+        ui.key('esc')
+        ui.wait('console closed',lambda f:not greeting(f))
+        launch('math')
+        math_title=text(200,74,'Math interpreter v1.0','c0c0c0','000000')
+        ui.wait('C-- math console',math_title)
+        for key in ('9','minus','4','backspace','2','ret'):
+            ui.key(key)
+        ui.wait('edited expression',text(200,122,'Result: 7','c0c0c0','000000'))
+        for key in ('8','slash','0','ret'):
+            ui.key(key)
+        ui.wait('guarded divide',text(200,170,'Invalid expression','c0c0c0','000000'))
+        ui.key('ret')
+        ui.wait('empty line exits math',lambda f:not math_title(f))
+        launch('menutest')
+        def menu_ready(f):
+            i=3*(1024*150+237)
+            return f[i:i+3]==bytes.fromhex('cccccc')
+        ui.wait('C-- menu example',menu_ready)
+        onion=text(248,170,'Onion',bg='ddd7cf')
+        tomato=text(248,218,'Tomato',bg='ddd7cf')
+        ui.click(320,149)
+        ui.wait('vegetables default third item',lambda f:onion(f) and not tomato(f))
+        ui.key('home')
+        ui.key('ret')
+        ui.wait('menu example selection',lambda f:not onion(f) and not tomato(f))
+        ui.click(320,149)
+        ui.wait('menu example remembers first item',lambda f:tomato(f) and not onion(f))
+        ui.key('esc')
+        ui.wait('menu example popup closed',lambda f:not tomato(f))
+        ui.click(380,149)
+        dog=text(392,194,'Dog',bg='ddd7cf')
+        ui.wait('independent right-aligned menu',dog)
+        ui.key('esc')
+        ui.wait('animal popup closed',lambda f:not dog(f))
+        ui.click(553,112)
+        ui.wait('menu example closed',lambda f:not menu_ready(f))
         launch('ipcmm')
         def ipc_done(_):
             try:
@@ -679,7 +729,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- IPC, Quark, PROC_LIB OpenDialog, DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- console, math, list box, menu, IPC, Quark, PROC_LIB OpenDialog, DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':

@@ -11,13 +11,31 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c -o /tmp/timers.bin
 python3 -B tools/cmm64.py tests/stage2-desktop/cmm/template.c -o /tmp/blank.bin
 ```
 
-常规构建已经包含 timers、array、collections、window 四个示例。在桌面“运行”输入 `timers`，窗口从 Start! 开始每秒更新一次，计数到 10 时取消回调。程序和源码也装在 `/KOLIBRIOS/DEVELOP/C--/EXAMPLES/`。修改定时器或运行库后用以下命令更新常规构建使用的汇编文件。
+常规构建包含 timers、array、collections、window、menutest、console 和 math 七个示例。在桌面“运行”输入 `timers`，窗口从 Start! 开始每秒更新一次，计数到 10 时取消回调。程序和源码也装在 `/KOLIBRIOS/DEVELOP/C--/EXAMPLES/`。修改定时器或运行库后用以下命令更新常规构建使用的汇编文件。
 
 ```sh
 python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers/core.inc
 ```
 
 `--emit asm` 产出供 fasm2 包含的代码段。入口和系统调用包装见 `user/common/cmm64.inc`。常规构建使用仓库内已生成的代码。新增应用可参照 `user/cmm_timers/cmm_timers.asm`，并加入构建脚本和桌面清单。
+
+## 控制台和菜单示例
+
+在桌面“运行”输入 `console`，原版示例会显示蓝底白字的 Console test，按 Enter 或 Esc 关闭。运行 `math` 后输入表达式并回车，空行退出。沿用上游从右向左的整数求值顺序，例如 `8-3-2` 得到 7。也可用 `math /TEST.TXT` 读取文件首行。运算使用 32 位无符号整数，结果按有符号十进制显示。除零或递归次数超过 128 时显示 Invalid expression。
+
+引入 `../lib/obj/console.h` 后可保留原有的 `load_dll(libConsole, #con_init, 0)` 调用。控制台绑定随程序静态编译。桌面启动时默认显示 80×25 个字符，保留 300 行，可滚轮回看。通过原生控制台通道启动时，程序与终端交换 UTF-8 数据，C-- 端使用 CP866。光标定位、标题和历史缓冲区只在独立窗口中控制。终端模式支持顺序输出、颜色、按键和行输入。独立窗口支持光标定位和滚轮回看，上限为 100×37 个可见字符、512×4096 个缓冲字符。两种模式均未实现带回调的 `con_gets2`。
+
+`con_write_string` 按长度输出，`con_write_asciiz` 按结束零字节输出。`con_printf` 支持 `%s`、`%c`、`%d`、`%i`、`%u`、`%x`、`%X` 和 `%%`，可指定宽度和补零。`con_gets(#buf,sizeof(buf))` 支持退格和 Esc 清行，缓冲区有空间时保留换行，始终为结束零字节留位。调用者须提供真实缓冲区容量。
+
+运行 `menutest`，两个按钮分别从左边缘和右边缘对齐弹出菜单，重新打开时保留各自的选择。原版示例安装在 `/KOLIBRIOS/DEVELOP/C--/EXAMPLES/MENU`。在无参数 `main()` 中使用 `param` 或 `I_Param` 时，前端会将启动参数复制到可写的 4096 字节数组。`../lib/list_box.h` 提供原版 `llist`，支持行列选择、键盘翻页、鼠标命中和滚轮。方法声明与定义均可省略重复参数类型。
+
+修改上述示例后重新生成汇编。
+
+```sh
+for app in console math menu; do
+    python3 -B tools/cmm64.py "user/cmm_$app/$app.c" --emit asm -o "user/cmm_$app/core.inc"
+done
+```
 
 ## 使用 Quark 文本查看器
 
