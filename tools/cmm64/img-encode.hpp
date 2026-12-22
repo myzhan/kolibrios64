@@ -109,8 +109,16 @@ static addr img_pnm(const libimg_image *p,dword &size) {
 static addr img_encode(addr image,unsigned format,unsigned options,dword &size) {
     size=0;
     auto p=(const libimg_image *)image;
-    if (!p || !p->imgsrc || !img_channels(p->type) || !p->w || !p->h ||
+    if (!p || !p->imgsrc || !p->w || !p->h ||
         p->w>65535 || p->h>65535 || options) return 0;
+    if (p->type==IMAGE_BPP1 || p->type==IMAGE_BPP8g) {
+        addr rgb=img_convert(image,0,IMAGE_BPP24,0,0);
+        if (!rgb) return 0;
+        addr result=img_encode(rgb,format,options,size);
+        img_destroy(rgb);
+        return result;
+    }
+    if (!img_channels(p->type)) return 0;
     if (format==LIBIMG_FORMAT_PNG) return img_png(p,size);
     if (format==LIBIMG_FORMAT_BMP) return img_bmp(p,size);
     if (format==LIBIMG_FORMAT_PNM) return img_pnm(p,size);

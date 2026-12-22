@@ -280,11 +280,18 @@ void main() {
     source=work/'test.pnm'
     source.write_bytes(b'P6\n# source\n3 2\n255\n'+source_rgb)
     manifest['/TEST.PNM']=source
+    # Nine pixels per row force different packed strides after a quarter turn.
+    editor_source=work/'edit.pnm'
+    editor_pixels=[(255,0,0),(127,127,127),(126,126,126),(0,255,255)] + [(255,255,255)]*5
+    editor_pixels+= [(0,0,0)]*8+[(0,255,0)]
+    editor_source.write_bytes(b'P6\n9 2\n255\n'+b''.join(map(bytes,editor_pixels)))
+    manifest['/EDIT.PNM']=editor_source
     (work/'img-export.cmm').write_bytes((HERE/'cmm/img-export.cmm').read_bytes())
     image=work/'libimg.c'
     image.write_bytes((HERE/'cmm/libimg.c').read_bytes())
     (work/'img-scaled.cmm').write_bytes((ROOT/'user/webview/img-scaled.cmm').read_bytes())
-    for name, src, flags in [('libimg',image,('--address','img_scaled','--address','_img','--address','scaled')),
+    for name, src, flags in [('imgedit',ROOT/'user/imgedit/imgedit.c',()),
+                             ('libimg',image,('--address','img_scaled','--address','_img','--address','scaled')),
                              ('window', ROOT/'user/cmm_window/window.c', ()),
                              ('console',ROOT/'user/cmm_console/console.c',()),
                              ('math',ROOT/'user/cmm_math/math.c',()),
@@ -328,7 +335,7 @@ void main() {
             ui.click(32,754)
             ui.click(100,699)
             for ch in name:
-                ui.key(ch)
+                ui.key({' ':'spc','/':'slash','.':'dot'}.get(ch,ch))
             ui.key('ret')
 
         def text(x,y,value,ink='000000',bg='ded7ce'):
@@ -762,6 +769,52 @@ void main() {
         assert zlib.crc32(exported_pixels('LARGE.PNG',(18,1350),'RGBA'))==0x29f28b63
         ui.key('esc')
         ui.wait('libimg exit',lambda f:not image_pixels(f))
+        launch('imgedit /edit.pnm')
+        def editor_row(f,y,n):
+            return b''.join(pixel(f,275+i,138+y) for i in range(n))
+        ui.wait('ImageEditor Pro launch file',lambda f:editor_row(f,0,9)==b''.join(map(bytes,editor_pixels[:9])))
+        ui.key('ctrl-o')
+        ui.wait('ImageEditor open',picker_visible)
+        ui.key('esc')
+        ui.wait('cancel open retains original',lambda f:not picker_visible(f) and
+                editor_row(f,0,1)==bytes.fromhex('ff0000'))
+        ui.click(171,240)
+        ui.click(540,116)
+        ui.wait('ImageEditor gray',lambda f:editor_row(f,0,4)==bytes([85]*3+[127]*3+[126]*3+[170]*3))
+        ui.click(484,116)
+        mono=[255 if sum(c)//3>=127 else 0 for c in editor_pixels]
+        ui.wait('ImageEditor mono',lambda f:editor_row(f,0,9)==b''.join(bytes([c])*3 for c in mono[:9]))
+        ui.click(172,278)
+        ui.key('ctrl-r')
+        ui.wait('ImageEditor rotate packed rows',lambda f:all(
+            editor_row(f,j,2)==bytes([mono[9+j]]*3+[mono[j]]*3) for j in range(9)))
+        ui.click(500,116)
+        ui.key('ctrl-h')
+        ui.wait('ImageEditor horizontal flip',lambda f:editor_row(f,0,1)==b'\xff'*3)
+        ui.click(168,311)
+        ui.key('ctrl-a')
+        ui.key('1')
+        ui.key('8')
+        ui.key('ret')
+        ui.wait('ImageEditor keep ratio 18x4',lambda f:pixel(f,292,141)==bytes(3) and
+                pixel(f,293,141)==pixel(f,292,142)==bytes.fromhex('1d1d1d'))
+        ui.key('ctrl-s')
+        ui.click(365,116)
+        ui.click(550,116)
+        ui.wait('ImageEditor export dialog',lambda f:picker_visible(f,'Save file'))
+        ui.key('ret')
+        def editor_export(_):
+            try:
+                volume=fat['Fat32'](disk.read_bytes(),long_names=True)
+                return volume.read('/EDIT_IEP.PNG')
+            except fat['Fat32Error']:
+                return None
+        exported_file=ui.wait('ImageEditor saved PNG',editor_export)
+        with Image.open(BytesIO(exported_file)) as saved:
+            assert saved.size==(18,4)
+            assert saved.getpixel((0,0))==(255,255,255) and saved.getpixel((17,3))==(0,0,0)
+        ui.key('esc')
+        ui.wait('ImageEditor exit',lambda f:pixel(f,293,141)!=bytes.fromhex('1d1d1d'))
         launch('tag')
         def parsed(_):
             try:

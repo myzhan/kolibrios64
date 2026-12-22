@@ -1,6 +1,7 @@
 // Source bindings for lib/obj/libimg.h. All image handles and data pointers
 // are native addresses. The i386 field offsets are not a wire format.
-enum { IMAGE_BPP24=2, IMAGE_BPP32=3, LIBIMG_FORMAT_BMP=1, LIBIMG_FORMAT_PNG=5, LIBIMG_FORMAT_PNM=11,
+enum { IMAGE_BPP24=2, IMAGE_BPP32=3, IMAGE_BPP1=6, IMAGE_BPP8g=7,
+       LIBIMG_FORMAT_BMP=1, LIBIMG_FORMAT_PNG=5, LIBIMG_FORMAT_PNM=11,
        FLIP_VERTICAL=1, FLIP_HORIZONTAL=2,
        ROTATE_90_CW=1, ROTATE_180=2, ROTATE_270_CW=3,
        ROTATE_90_CCW=ROTATE_270_CW, ROTATE_270_CCW=ROTATE_90_CW,
@@ -22,29 +23,54 @@ struct libimg_image {
     void draw(int x,int y,int width,int height,int sx,int sy);
 };
 static unsigned img_channels(unsigned type) {
-    return type==IMAGE_BPP32 ? 4 : type==IMAGE_BPP24 ? 3 : 0;
+    return type==IMAGE_BPP32 ? 4 : type==IMAGE_BPP24 ? 3 : type==IMAGE_BPP8g ? 1 : 0;
 }
 static addr img_create(unsigned w,unsigned h,unsigned type) {
-    unsigned channels=img_channels(type);
-    if (!channels || !w || !h || w>65535 || h>65535) return 0;
-    qword n=(qword)w*h*channels;
+    if (!w || !h || w>65535 || h>65535) return 0;
+    qword n=(qword)w*h*img_channels(type);
+    if (type==IMAGE_BPP1) {
+        // Rows end on byte boundaries. Reserve enough for either orientation
+        // so a quarter turn preserves the application's cached pixel pointer.
+        qword normal=((w+7)/8)*h,turned=((h+7)/8)*w;
+        n=(normal>turned ? normal : turned)+8;
+    }
+    if (!n) return 0;
     auto p=(libimg_image *)cmm_try_allocate(sizeof(libimg_image)+n);
     if (!p) return 0;
     for (qword i=0;i<sizeof(*p)+n;i++) ((byte *)p)[i]=0;
     p->w=w; p->h=h; p->type=type;
     p->imgsrc=(addr)(p+1);
+    if (type==IMAGE_BPP1) {
+        p->palette=p->imgsrc+n-8;
+        ((cmm_packed_dword *)p->palette)[1]=0xffffffffu;
+    }
     return p->image=(addr)p;
 }
 static void img_destroy(addr image) { cmm_release((void *)image); }
 static dword img_pixel(const libimg_image *p,unsigned x,unsigned y) {
     unsigned channels=img_channels(p->type);
     byte *v=(byte *)p->imgsrc+(y*p->w+x)*channels;
+    if (p->type==IMAGE_BPP1) {
+        byte bits=v[y*((p->w+7)/8)+x/8];
+        return 0xff000000u|((cmm_packed_dword *)p->palette)[(bits>>(7-x%8))&1];
+    }
+    if (channels==1) return 0xff000000u|(*v*0x10101u);
     if (channels==4) return *(cmm_packed_dword *)v;
     return 0xff000000u|(v[2]<<16)|(v[1]<<8)|v[0];
 }
 static void img_store(libimg_image *p,unsigned x,unsigned y,dword color) {
     unsigned channels=img_channels(p->type);
     byte *v=(byte *)p->imgsrc+(y*p->w+x)*channels;
+    if (p->type==IMAGE_BPP1 || channels==1) {
+        unsigned gray=((color&255)+((color>>8)&255)+((color>>16)&255))/3;
+        if (channels==1) *v=gray;
+        else {
+            byte &bits=v[y*((p->w+7)/8)+x/8];
+            byte mask=128>>(x%8);
+            bits=(bits&~mask)|(gray>=127 ? mask : 0);
+        }
+        return;
+    }
     v[0]=color; v[1]=color>>8; v[2]=color>>16;
     if (channels==4) v[3]=color>>24;
 }
@@ -55,7 +81,7 @@ static libimg_image *img_output(addr dst,unsigned w,unsigned h,unsigned type) {
 }
 static addr img_convert(addr src,addr dst,unsigned type,addr palette,unsigned flags) {
     auto s=(libimg_image *)src;
-    if (!s || !img_channels(type) || palette || flags) return 0;
+    if (!s || (!img_channels(type) && type!=IMAGE_BPP1) || palette || flags) return 0;
     auto d=img_output(dst,s->w,s->h,type);
     if (!d) return 0;
     for (unsigned y=0;y<s->h;y++)
@@ -342,7 +368,7 @@ void libimg_image::draw(int x,int y,int width,int height,int sx,int sy) {
 // and exchanges its own width and height after quarter turns.
 static int img_flip(addr image,unsigned flags) {
     auto p=(libimg_image *)image;
-    if (!p || !flags || flags>3 || !img_channels(p->type)) return 0;
+    if (!p || !flags || flags>3 || (!img_channels(p->type) && p->type!=IMAGE_BPP1)) return 0;
     for (unsigned y=0;y<p->h;y++) for (unsigned x=0;x<p->w;x++) {
         unsigned u=flags&FLIP_HORIZONTAL ? p->w-1-x : x;
         unsigned v=flags&FLIP_VERTICAL ? p->h-1-y : y;
@@ -358,10 +384,11 @@ static int img_rotate(addr image,unsigned turn) {
     auto p=(libimg_image *)image;
     if (!p || (turn!=ROTATE_90_CW && turn!=ROTATE_270_CW)) return 0;
     unsigned ch=img_channels(p->type);
-    if (!ch) return 0;
-    unsigned size=p->w*p->h*ch;
+    if (!ch && p->type!=IMAGE_BPP1) return 0;
+    unsigned size=ch ? p->w*p->h*ch : ((p->h+7)/8)*p->w;
     ImgBuffer tmp(size);
     if (!tmp.p) return 0;
+    if (!ch) for (unsigned i=0;i<size;i++) tmp.p[i]=0;
     libimg_image dest=*p;
     dest.w=p->h; dest.h=p->w; dest.imgsrc=(addr)tmp.p;
     for (unsigned y=0;y<p->h;y++) for (unsigned x=0;x<p->w;x++) {

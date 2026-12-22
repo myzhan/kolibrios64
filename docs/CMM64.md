@@ -45,8 +45,22 @@ icons.draw(10,10,32,32,0,0);
 ```
 
 - `img_from_file` 和 `img_decode` 返回 64 位句柄。支持非交错 PNG 的 1/2/4/8 位索引色和灰度，以及每通道 8 位的灰度加透明度、RGB 和 RGBA。PNG 解码为 BGRA。还可读取 24/32 位 BI_RGB BMP、单通道 P5 和三通道 P6（最大样本值 1 至 255），这些格式解码为 BGR。暂不支持 JPEG、GIF、交错 PNG 和 16 位通道。
-- `img_draw` 直接拷贝颜色，合成透明图层用 `img_blend`。`img_scale` 支持平铺、最近邻和双线性拉伸。`convert_into` 可在 BGR 和 BGRA 间转换。`load` 与 `convert_into` 成功后替换旧图，失败保留原图。
+- `img_draw` 直接拷贝颜色，合成透明图层用 `img_blend`。`img_scale` 支持平铺、最近邻和双线性拉伸。`convert_into` 支持 BGR、BGRA、8 位灰度和 1 位单色互转。`load` 与 `convert_into` 成功后替换旧图，失败保留原图。
 - 句柄、像素地址和函数返回值用 `addr`。例如编译原版 `user/webview/img-scaled.cmm` 时传入 `--address img_scaled --address _img --address scaled`，前端会合并 `img_scale stdcall (...); scaled = EAX;`。缩放成功后该函数释放旧图，调用方需更新 `image` 并调用 `set_vars()`。所有权结束时调用 `img_destroy`。图像结构的指针字段已经加宽，移植时须把固定偏移访问改成字段访问。
+
+### ImageEditor Pro
+
+在“运行”输入 `imgedit` 或 `imgedit /sys/icons18.png`。也可以从 APP+ 的 Misc 分组选择 ImgEdit。编辑器沿用原版深色工具栏和系统图标。客户区上限为 800×600，大图可用方向键、滚轮和滚动条查看。
+
+- Ctrl+O 打开图像。取消或读取失败时保留原图。
+- Color depth 提供 24、32、mono 和 8gray。按原版取三个通道的整数平均值，灰度大于等于 127 时单色像素为白色。
+- 在 Flip/Rotate 中按 Ctrl+H 或 Ctrl+V 翻转，Ctrl+L 或 Ctrl+R 旋转。
+- Scale 中用 Tab 切换宽高。Keep ratio 默认开启，按 Enter 或 Apply 应用。
+- Ctrl+S 打开导出面板，选择 PNG、PNM 或 BMP 后点 Export。保存对话框默认给文件名加上 `_IEP`，写入完成后提交。Esc 退出编辑器。
+
+```sh
+python3 -B tools/cmm64.py user/imgedit/imgedit.c --emit asm -o user/imgedit/core.inc
+```
 
 ### 截图与图像保存
 
@@ -59,7 +73,7 @@ if (CopyScreen(#crop,20,30,100,50)) {
 }
 ```
 
-- `img_encode` 接收 24 位或 32 位图像。PNG 保留透明通道，使用未压缩的 DEFLATE 块。BMP 输出 24 位，PNM 输出二进制 P6。编码结果受进程堆容量限制。
+- `img_encode` 接收 24 位或 32 位图像，灰度和单色输入会在导出时转成 24 位。PNG 保留透明通道，使用未压缩的 DEFLATE 块。BMP 输出 24 位，PNM 输出二进制 P6。编码结果受进程堆容量限制。
 - 可沿用 `img_encode stdcall(image, format, 0); data=EAX; size=ECX;`，声明 `addr data;` 和 `dword size;`。失败时两个结果都为零。使用完调用 `free(data)`。可参考 `tests/stage2-desktop/cmm/img-export.cmm`。
 - `img_flip` 支持水平和垂直翻转，`img_rotate` 支持顺时针 90、180、270 度。图像句柄和像素地址都保持有效。旋转后调用对象的 `set_vars()` 更新缓存宽高。
 

@@ -8349,6 +8349,14 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 990. C-- ImageEditor Pro
+
+- 依据 imgedit/imgedit.c 和 data.h 移植工具栏、深色面板、画布滚动、颜色转换、翻转旋转、等比缩放与三种导出格式。注册 IMGEDIT.BIN、/SYS/MEDIA/IMGEDIT、/KOLIBRIOS/MEDIA/IMGEDIT 和 APP+ 的 ImgEdit。窗口按钮由 64 位窗口管理器提供，保持现有默认图像查看器。
+- libimg 增加 8 位灰度和单色转换，按原版 convert.asm 的平均值和 127 阈值进行量化。单色按行高位优先打包，分配时预留转置后的行尾填充，旋转后保持像素地址稳定。
+- 宿主检查和 30 个程序编译通过。QEMU 分组验证 libimg、ImageEditor 的打开和取消、变换、等比缩放及 FAT32 保存，常规汇编与直接编译的编辑器二进制一致。未验证 APP+ 新入口或全系统回归。当前编辑器支持的输入限于 C-- 绑定已有的 PNG、BMP 和 P5/P6。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用
