@@ -9,13 +9,22 @@ include 'system.inc'
 include 'screen.inc'
 include 'shared-memory.inc'
 virtual at 0x100600000
-frame rd 480000
+; Checked clients can use the remaining space after static data.
+; Legacy clients rely on an unconditional 800 x 600 allocation.
+if used cmm_frame_pixels
+        frame = (cmm_rw + (cmm_initial_end-cmm_initial) + 15) and -16
+else
+        frame rd 480000
+end if
 frame_w rd 1
 frame_h rd 1
 align 16
 CMM_DATA = $
 end virtual
 
+if used cmm_frame_pixels
+        cmm_frame_pixels dd (0x1007ef000-frame)/4
+end if
 cmm_start:
         cld
         and     rsp,-16
@@ -40,6 +49,37 @@ cmm_call_at:                        ; sixth SysV argument is already in r9
         mov     r10,r8
         syscall
         ret
+if used cmm_workarea
+cmm_workarea:
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_SCREEN_WORKAREA
+        syscall
+        mov     eax,edx
+        shl     r8,32
+        or      rax,r8
+        ret
+end if
+if used cmm_icon_region
+cmm_icon_region:
+        push    rsi
+        lea     rax,[.keys]
+        mov     rsi,[rax+rdi*8]
+        xor     edx,edx
+        xor     r10d,r10d
+        mov     edi,PROCESS_REGION_OPEN
+        mov     eax,10
+        syscall
+        pop     rsi
+        test    rax,rax
+        js      .missing
+        cmp     rdx,rsi
+        jae     .done
+.missing:
+        xor     eax,eax
+.done:
+        ret
+.keys   dq 'ICONS32','ICONS18','ICONS18W'
+end if
 if used cmm_menu_geometry
 cmm_menu_geometry:
         mov     eax,SYS_SYSTEM

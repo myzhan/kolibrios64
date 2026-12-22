@@ -84,13 +84,21 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             if header not in patterns:
                 patterns.append(header)
             return ''
-        if header not in ('../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
+        if header not in ('../lib/kolibri.h','../lib/gui/reshare.h','../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
                           '../lib/gui/menu.h','../lib/mouse.h','../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
     src = re.sub(r'(?m)^[ \t]*#include[ \t]+__CMM_LITERAL_(\d+)__[ \t]*$', binding, src)
+    if re.search(r'\b_rgb\b',src) and '../lib/gui.h' in (bindings or ()) and '../lib/patterns/rgb.h' not in patterns:
+        patterns.append('../lib/patterns/rgb.h')
+    # Resolve logical dimensions afresh on each redraw after a screen change.
+    src = re.sub(r'\bscreen\s*\.\s*w\b', '(GetScreenWidth()+1)',src)
+    src = re.sub(r'\bscreen\s*\.\s*h\b', '(GetScreenHeight()+1)',src)
+    src = re.sub(r'\bskin_h\b', 'GetSkinHeight()',src)
+    src = re.sub(r'\bsc\s*\.\s*(button_text|button|dark|light|line)\b',
+                 lambda m:'sc.work_'+('graph' if m[1]=='line' else m[1]),src)
     bad = re.search(r'(?m)^[ \t]*#\s*(?:include|pragma|error)\b.*$|\$[a-zA-Z]+', src)
     if bad:
         raise ValueError('unsupported C-- directive or assembly: '+bad[0].strip())
@@ -250,8 +258,6 @@ def pattern_source(name):
         source = source.replace('static dword checkbox_flag;', 'static addr checkbox_flag;')
         source = source.replace('memopen("CHECKBOX", NULL, SHM_READ)', 'cmm_checkbox_image()')
         source = source.replace('strlen(text)', 'cmm_length(text)')
-        source = source.replace('sc.line', 'sc.work_graph').replace('sc.dark', 'sc.work_dark')
-        source = source.replace('sc.light', 'sc.work_light')
         source += '\n#undef SIZE\n'
     if name == 'history.h':
         # The 32-bit source stores both input and result pointers in dwords.
@@ -281,12 +287,16 @@ def translation_unit(source, addresses, pointers):
     bindings = set()
     body = translate(source, addresses, pointers, bindings=bindings)
     runtime = RUNTIME.read_text()
+    masked = LEX.sub(lambda m: ' '*len(m[0]), body)
+    uses_background = re.search(r'\b(?:SetBackgroundImage|BG_\w+|DRAW_DESKTOP_BG_\w+)\b',masked)
+    if '../lib/gui/reshare.h' in bindings or re.search(
+            r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
+        runtime += '\n'+RUNTIME.with_name('graphics.h').read_text()
     uses_console = '../lib/obj/console.h' in bindings
     if '../lib/list_box.h' in bindings:
         runtime = '#define CMM_LIST_BOX 1\n'+runtime
     if '../lib/random.h' in bindings:
         runtime += '\n'+RUNTIME.with_name('random.h').read_text()
-    masked = LEX.sub(lambda m: ' '*len(m[0]), body)
     if re.search(r'\bmouse\s*\.\s*vert\b', masked):
         runtime = '#define CMM_VERTICAL_SCROLL 1\n'+runtime
     if '../lib/mouse.h' in bindings or re.search(
@@ -311,7 +321,7 @@ def translation_unit(source, addresses, pointers):
         r'\b(?:strlwr|strtrim|strltrim|strrtrim|strchrw|chrlnum|__isWhite|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
     uses_objects = re.search(
         r'::|\b(?:collection_int|collection|Array|Dictionary)\b|(?:\.\s*\w+|\bmalloc|\bfree)\s*\(', masked)
-    if not any((uses_console, '../lib/list_box.h' in bindings, uses_objects, uses_strings,
+    if not any((uses_background, uses_console, '../lib/list_box.h' in bindings, uses_objects, uses_strings,
                 uses_ipc, uses_proc, uses_iconv, uses_clip, uses_http, uses_ini, uses_fs)):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
@@ -332,6 +342,8 @@ def translation_unit(source, addresses, pointers):
     for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
         forwards.append(m[0]+';')
     objects = RUNTIME.with_name('objects.hpp').read_text()
+    if uses_background:
+        objects += '\n'+RUNTIME.with_name('background.hpp').read_text()
     if uses_console:
         console = RUNTIME.with_name('console.hpp').read_text()
         objects += '\n'+console.replace('CMM_CONSOLE_MAP', ','.join(

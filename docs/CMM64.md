@@ -11,13 +11,26 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c -o /tmp/timers.bin
 python3 -B tools/cmm64.py tests/stage2-desktop/cmm/template.c -o /tmp/blank.bin
 ```
 
-常规构建包含 timers、array、collections、window、menutest、console 和 math 七个示例。在桌面“运行”输入 `timers`，窗口从 Start! 开始每秒更新一次，计数到 10 时取消回调。程序和源码也装在 `/KOLIBRIOS/DEVELOP/C--/EXAMPLES/`。修改定时器或运行库后用以下命令更新常规构建使用的汇编文件。
+常规构建包含 timers、array、collections、window、menutest、console、math、rgb 和 info 九个示例。在桌面“运行”输入 `timers`，窗口从 Start! 开始每秒更新一次，计数到 10 时取消回调。程序和源码也装在 `/KOLIBRIOS/DEVELOP/C--/EXAMPLES/`。修改定时器或运行库后用以下命令更新常规构建使用的汇编文件。
 
 ```sh
 python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers/core.inc
 ```
 
 `--emit asm` 产出供 fasm2 包含的代码段。入口和系统调用包装见 `user/common/cmm64.inc`。常规构建使用仓库内已生成的代码。新增应用可参照 `user/cmm_timers/cmm_timers.asm`，并加入构建脚本和桌面清单。
+
+## 图像和桌面示例
+
+运行 `rgb`，依次点 Draw 1、Draw 2 查看渐变，点 Background 把当前图像拉伸为桌面壁纸。壁纸仅在当前会话生效。运行 `info` 可在工作区右下角查看当前内核的应用签名和版本。两个示例都用 Esc 退出。
+
+```sh
+python3 -B tools/cmm64.py user/cmm_rgb/rgb.c --emit asm -o user/cmm_rgb/core.inc
+python3 -B tools/cmm64.py user/cmm_info/info.c --emit asm -o user/cmm_info/core.inc
+```
+
+- `PutImage` 读取紧排列 BGR。`PutPaletteImage` 还支持 1、2、4、8 位索引色（高位在前）、模式 9 的单字节灰度、RGB555、RGB565 和 BGRX。裁剪后仍按原始行宽取像素。`draw_icon_32`、`draw_icon_16` 和 `draw_icon_16w` 需要先启动 `@RESHARE`。
+- `BG_PaintMode` 的 1 表示平铺，2 表示拉伸。`BG_SetImageSize` 分配清零的 BGR 缓冲区，`BG_PutPixels` 的偏移和长度以字节计。越界写入后须重新设定尺寸才能用 `BG_Redraw` 提交。
+- 新生成的窗口程序把画布放在静态数据之后，止于启动参数页之前。窗口客户区最多 480000 像素，实际容量还取决于静态数据大小。`DefineUnDragableWindow` 的宽高参数传末端坐标，实际宽度至少 128 像素，顶部须留出一个标题栏高度供窗口形状遮罩使用。
 
 ## 控制台和菜单示例
 

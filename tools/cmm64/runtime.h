@@ -31,6 +31,11 @@ extern addr cmm_checkbox_image(void);
 extern void cmm_present(void);
 extern __attribute__((visibility("hidden"))) dword frame[],frame_w;
 extern __attribute__((visibility("hidden"))) int frame_h;
+#if __STDC_HOSTED__
+#define cmm_frame_pixels 480000u
+#else
+extern __attribute__((visibility("hidden"))) const dword cmm_frame_pixels;
+#endif
 static int cmm_dirty,cmm_left,cmm_top;
 enum { evReDraw=1, evKey=2, evButton=3, WINDOW_NORMAL=0x34, SCAN_CODE_ESC=1 };
 static _Noreturn void ExitProcess(void) {
@@ -51,7 +56,7 @@ static CmmButton cmm_buttons[512];
 static unsigned cmm_count,cmm_last;
 static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
                                 const char *title,int flags) {
-    if (w<1 || h<1 || w>65535 || h>65535 || (long)w*h>480000) ExitProcess();
+    if (w<1 || h<1 || w>65535 || h>65535 || (long)w*h>480000 || (long)w*h>cmm_frame_pixels) ExitProcess();
     if (frame_w!=(unsigned)w || frame_h!=h || cmm_left!=x || cmm_top!=y) {
         if (cmm_call(13,31,w|((long)h<<16),(word)x|((long)(word)y<<16),0)<0) ExitProcess();
         cmm_left=x; cmm_top=y;
@@ -141,11 +146,6 @@ static void DrawCaptButton(int x,int y,int w,int h,dword id,dword bg,dword ink,c
     for (int bit=0;bit<24;bit+=8) shadow|=(((bg>>bit)&255)*230/255)<<bit;
     WriteText(x+1,y+1,0x90,shadow,label);
     WriteText(x,y,0x90,ink,label);
-}
-static void PutImage(int x,int y,int w,int h,addr pixels) {
-    const byte *p=(const byte *)pixels;
-    for (int j=0;j<h;j++) for (int i=0;i<w;i++,p+=3)
-        DrawBar(x+i,y+j,1,1,(dword)p[0]|((dword)p[1]<<8)|((dword)p[2]<<16));
 }
 static const char *itoa(int value) {
     static char buf[12];

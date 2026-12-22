@@ -10,6 +10,7 @@ import socketserver
 import threading
 import tempfile
 import time
+import zlib
 
 from fixture_manifest import fixture_manifest
 
@@ -283,7 +284,10 @@ void main() {
                              ('controls', HERE/'cmm/controls.c', ()),
                              ('array', ROOT/'user/cmm_array/array.c', ()),
                              ('collections', ROOT/'user/cmm_collections/collections.c', ()),
-                             ('rgb', rgb, ()),
+                             ('rgbstate', rgb, ()),
+                             ('rgb', ROOT/'user/cmm_rgb/rgb.c', ()),
+                             ('info', ROOT/'user/cmm_info/info.c', ()),
+                             ('graphics', HERE/'cmm/graphics.c', ()),
                              ('timers', ROOT/'user/cmm_timers/timers.c', ()),
                              ('blank', HERE/'cmm/template.c', ()),
                              ('encode', sample, ('--address','data','--address','buffer','--address','end'))]:
@@ -661,6 +665,50 @@ void main() {
         ui.wait('shared checkbox image',lambda f:all(
             pixel(f,101+i%13,115+i//13)==sprite[3*i:3*i+3][::-1] for i in range(169)))
         ui.click(418,82)
+        launch('graphics')
+        def formats(f):
+            values=['000000','000000','669922','669922','994411','373737',
+                    'f8f8f8','f8fcf8','123456','edcba9']
+            return (all(pixel(f,210+i,194)==bytes.fromhex(v) for i,v in enumerate(values)) and
+                    pixel(f,210,195)==bytes.fromhex('994411') and
+                    pixel(f,800,431)==bytes.fromhex('123456') and pixel(f,801,431)==bytes.fromhex('ffff37'))
+        ui.wait('C-- clipped palettes, packed images and split tile upload',formats)
+        for x,size,work_colors in ((220,32,False),(260,18,False),(290,18,True)):
+            raw=zlib.decompress((ROOT/f'user/reshare/assets/icons{size}.bgra.z').read_bytes())
+            expected=[]
+            for n in range(size*size):
+                color=int.from_bytes(raw[n*4:n*4+4],'little')
+                if size==32 and not color: color=0xabcdef
+                if work_colors: color={0xffffffff:0x182532,0xffcacbd6:0x263b4c}.get(color,color)
+                expected.append((color&0xffffff).to_bytes(3,'big'))
+            ui.wait(f'C-- shared icons {size} work={work_colors}',lambda f:all(
+                pixel(f,x+n%size,214+n//size)==rgb for n,rgb in enumerate(expected)))
+        ui.key('esc')
+        launch('rgb')
+        ui.wait('RGB sample opens',lambda f:pixel(f,310,261)==bytes(3) and
+                pixel(f,565,290)==bytes.fromhex('e0dfe3'))
+        ui.click(620,286)
+        ui.wait('RGB blue ramp',lambda f:pixel(f,340,451)==bytes((0,0,200)))
+        ui.click(620,326)
+        ui.wait('RGB red and green ramp',lambda f:pixel(f,340,451)==bytes((40,200,0)))
+        ui.click(620,366)
+        ui.wait('RGB stretched desktop',lambda f:pixel(f,800,420)==bytes((200,140,0)) and
+                pixel(f,912,630)==bytes((228,210,0)))
+        ui.key('esc')
+        launch('info')
+        def info(f):
+            if pixel(f,859,645)!=bytes.fromhex('5555ff') or pixel(f,880,630)!=bytes((220,210,0)):
+                return False
+            for y,text_line in ((665,b'K64APP01'),(690,b'v1.0')):
+                for i,c in enumerate(text_line):
+                    for row in range(9):
+                        for bit in range(6):
+                            color='ffff55' if font6[9*c+row]&(1<<bit) else '414155'
+                            if pixel(f,874+i*12+bit*2,y+2*row)!=bytes.fromhex(color): return False
+            return True
+        ui.wait('borderless info, live ABI and version',info)
+        ui.key('esc')
+        ui.wait('info closes with Esc',lambda f:not info(f))
         launch('tag')
         def parsed(_):
             try:
@@ -717,7 +765,7 @@ void main() {
             for x,v in ((215,key),(295,value)):
                 ui.wait('array lookup '+v,scaled_number(x,234+n*25,v))
         ui.click(538,212)
-        launch('rgb')
+        launch('rgbstate')
         ui.wait('RGB methods',lambda f:f[3*(80*1024+40):3*(80*1024+40)+3]==bytes.fromhex('7f8000'))
         ui.wait('history branch',text(30,154,'other'))
         launch('encode')
