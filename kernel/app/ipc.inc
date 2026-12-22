@@ -5,6 +5,77 @@
 assert (thread_rsp-thread_ipc_pages) >= (IPC_MAX_BYTES/MM_PAGE_SIZE+1)*8
 assert IPC_HEADER = 8
 
+; Discovery and initial queue installation share the serialized syscall
+; path. Compare only immutable image bytes, never a mutable window caption
+; or a basename. Aliases of one executable may therefore share a receiver.
+app_ipc_join:
+        lea     rax,[rbp+task_threads]
+        cmp     rax,[app_thread_running]
+        jne     app_h_process.invalid
+        cmp     qword [r12+CPU_FRAME_RDX],0
+        je      app_h_process.invalid
+        cmp     qword [r12+CPU_FRAME_R10],IPC_JOIN_EXTERNAL
+        ja      app_h_process.invalid
+        cmp     qword [r12+CPU_FRAME_R10],IPC_JOIN_INDEPENDENT
+        je      app_ipc_register
+        mov     r14d,[rbp+task_image_bytes]
+        test    r14d,r14d
+        jz      app_h_process.invalid
+        lea     rbx,[app_task_slots]
+        mov     r8d,APP_PROCESS_LIMIT
+        mov     r9,-1
+        xor     r10d,r10d
+        cld
+.next:
+        cmp     rbx,rbp
+        je      .advance
+        cmp     byte [rbx+task_status],APP_TASK_LIVE
+        jne     .advance
+        cmp     byte [rbx+task_threads+thread_live],0
+        je      .advance
+        cmp     byte [rbx+task_threads+thread_ipc_join],0
+        je      .advance
+        cmp     qword [rbx+task_threads+thread_ipc_page],0
+        je      .advance
+        cmp     [rbx+task_image_bytes],r14d
+        jne     .advance
+        xor     edx,edx
+        mov     r15d,r14d
+.page:
+        mov     rsi,[rbp+task_pages+rdx*8]
+        mov     rdi,[rbx+task_pages+rdx*8]
+        mov     ecx,MM_PAGE_SIZE
+        cmp     r15d,ecx
+        cmovb   ecx,r15d
+        mov     eax,ecx
+        shr     ecx,3
+        repe cmpsq
+        jne     .advance
+        mov     ecx,eax
+        and     ecx,7
+        repe cmpsb
+        jne     .advance
+        inc     edx
+        sub     r15d,MM_PAGE_SIZE
+        ja      .page
+        mov     rax,[rbx+task_pid]
+        cmp     qword [r12+CPU_FRAME_R10],IPC_JOIN_EXTERNAL
+        jne     .candidate
+        cmp     rax,[rbp+task_parent]
+        je      app_ipc_register
+.candidate:
+        cmp     rax,r9
+        jae     .advance
+        mov     r9,rax
+        mov     r10,qword [rbx+task_threads+thread_tid]
+.advance:
+        add     rbx,APP_TASK_SIZE
+        dec     r8d
+        jnz     .next
+        mov     rax,r10
+        test    rax,rax
+        jnz     app_h_process.out
+
 app_ipc_register:
         mov     r13, [app_thread_running]
         mov     r14, [r12 + CPU_FRAME_RSI]
@@ -99,6 +170,8 @@ app_ipc_register:
         ; Do not change format when validation of a replacement fails.
         cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_IPC_REGISTER_PID
         sete    byte [r13 + thread_ipc_pid]
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_IPC_JOIN
+        sete    byte [r13 + thread_ipc_join]
         mov     [r13 + thread_ipc_page], rax
         mov     [r13 + thread_ipc_va], r14
         mov     [r13 + thread_ipc_size], r15

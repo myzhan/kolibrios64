@@ -912,7 +912,7 @@ KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行�
 - `python3 tests/stage2-desktop/check-ipc.py --bin-dir build/fasm2` 在 QEMU 打开两个 IPC 窗口，检查双向消息、POP 和接收进程退出。
 - `python3 tests/stage2-desktop/check-libipc.py --bin-dir build/fasm2` 通过 Clang 和 fasm2 编译 C 客户端，在四核 QEMU 中验证连续不对齐消息、锁冲突、损坏长度、最大消息和线程唤醒。
 
-- `check-native.py` 中的 `large-ipc-probe.inc` 让非页对齐的 64 KiB 接收区跨越 17 页，检查跨进程填满、溢出、自发重叠消息、注销和失败时保留原队列。
+- `check-native.py` 中的 `large-ipc-probe.inc` 让非页对齐的 64 KiB 接收区跨越 17 页，检查跨进程填满、溢出、自发重叠消息、注销和失败时保留原队列。子进程使用 `PROCESS_IPC_JOIN` 获取同一程序的父线程 TID，再以 `IPC_JOIN_EXTERNAL` 注册自己的独立队列。
 - 同一探针的 `signal-probe.inc` 检查线程信号队列填满和回绕、跨页、无效接收地址、超时、跨进程唤醒及发送者退出。
 
 `python3 tests/stage2-desktop/check-tinfo.py --bin-dir build/fasm2` 默认在双核 QEMU 中运行。IPC 测试检查 32 位事件掩码、高位等待事件快照、新旧邮箱同时就绪、独立读取、重复注册、未读消息随线程退出清理和旧 TID 失效。原生探针核对调用者快照、参数和写入范围校验、同进程工作线程的等待状态与调度计数，并通过返回的 TID 再次查询同一线程。桌面用例从 Run 启动 `tinfo`，检查窗口状态及目标不存在时的反馈。可用 `--cpus 1` 验证单核调度。
@@ -1670,6 +1670,8 @@ WebView 表格用例按实际像素位置核对自动列、固定像素列、百
 `check-webview-text.py` 直接编译翻译后的 C-- 历史模块。测试分配器每次扩容都移动内存，也能模拟分配失败。用例覆盖 301 条访问记录、4095 字节地址、重复访问、后退后另开分支和释放。QEMU 的 `check-webview.py` 在独立标签页连续打开 9 个本地页面，验证历史翻页、从旧记录打开页面再返回，以及一路退回首页。
 
 资源缓存测试覆盖宿主和 QEMU。`check-http-proxy.py` 用 fasm2 编译实际缓存代码，由 `webview-cache.c` 模拟扩容失败和内存搬移，检查 8 MiB 总预算、256 KiB 图片边界、样式表保留顺序、64 位过期时间及刷新后的空间回收。`webview-disk-cache.c` 用模拟文件系统检查索引更新失败回滚、同地址不同类型、过期、孤立文件清理和非法路径。`check-webview.py` 在 QEMU 内创建 33 MiB 的 tmp0，连续打开两个共享 14 张图片和一个样式表的页面，再通过 Ctrl+N 打开新进程。检查两个窗口的渲染像素和 HTTP 请求列表，第二个进程应只请求主文档。
+
+启动参数用例从 Run 使用 `/sys/network/webview` 和 `webview` 连续打开本地文件，检查新标签页以及关闭后的原页恢复。`-source` 和 `-new` 单独打开窗口。网络用例还通过剪贴板传递长地址，核对 Run 转发至已有窗口、Shell 使用 `-new` 打开新窗口及服务端收到的完整路径。
 
 页面右键菜单用例在普通文本和页面空白处打开菜单，检查标签和快捷键、悬停高亮、回车、方向键循环、右下角定位和 Esc 关闭。用两个本地页面验证前进和后退，打开源码标签页后返回，再核对 CEdit 收到的文件名。
 

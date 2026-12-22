@@ -28,10 +28,17 @@ check_large_ipc:
         cmp     rax,-1
         jne     failure
         dec     edx
+        mov     edi,PROCESS_IPC_JOIN
+        mov     r10d,IPC_JOIN_EXTERNAL+1
+        call    process
+        cmp     rax,-1
+        jne     failure
+        xor     r10d,r10d
         call    process
         test    rax,rax
         jnz     failure
-        ; A failed replacement must not destroy the previous aliases.
+        ; A failed replacement must preserve both the queue and discovery.
+        mov     edi,PROCESS_IPC_REGISTER
         lea     rsi,[r13+8192]
         call    process
         cmp     rax,-11
@@ -127,7 +134,23 @@ large_ipc_child:
         xor     edx,edx
         mov     edi,PROCESS_THREAD_LOOKUP
         call    process
-        mov     rsi,rax
+        mov     r15,rax
+        ; Normal discovery returns the parent TID without installing a
+        ; queue. EXTERNAL is an independent launch for a same-image child.
+        mov     edi,PROCESS_IPC_JOIN
+        lea     rsi,[spawn_test_pages]
+        mov     edx,4096
+        xor     r10d,r10d
+        call    process
+        cmp     rax,r15
+        jne     child_error
+        mov     r10d,IPC_JOIN_EXTERNAL
+        call    process
+        test    rax,rax
+        jnz     child_error
+        cmp     dword [spawn_test_pages+IPC_USED],IPC_HEADER
+        jne     child_error
+        mov     rsi,r15
         lea     rdi,[payload]
         mov     ecx,IPC_SECOND
         mov     al,0xb4

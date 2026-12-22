@@ -67,7 +67,9 @@ virtual at 0
         align 4
         thread_futex_result dd ?
         thread_redraw_seen dd ?
-        thread_ipc_pid   dd ?          ; use process IDs in this receive queue
+        thread_ipc_pid   db ?          ; use process IDs in this receive queue
+        thread_ipc_join  db ?          ; accepts launches of the same RX image
+        rb 2
         align 8
         thread_tid       dq ?
         thread_window    dq ?
@@ -208,6 +210,7 @@ virtual at 0
         task_shared_pages dd ?
         task_shared_regions dd ?        ; installed mappings
         task_process_regions dd ?       ; references from process-wide opens
+        task_image_bytes dd ?           ; exact unpacked RX length for IPC_JOIN
         align 8
         task_rings       rq MM_NATIVE_RING_SLOTS ; span and installed leaf count
         task_block_pages dd ?           ; reserved + backed private block pages

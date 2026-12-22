@@ -668,6 +668,32 @@ def check(art, wheel_only=False, converter_port=None):
                         {'type':'btn','data':{'button':button,'down':down}}])
                 title(page)
     desktop.move(*old_position)
+    def run_browser(command):
+        desktop.click(32,754)
+        desktop.click(100,699)
+        type_text(command)
+        desktop.key('ret')
+        desktop.move(945,670)
+    run_browser('/sys/network/webview /h0.htm')
+    desktop.wait('same image under the system alias joins WebView',
+                 lambda f:tab_label(f,1,'Visit 0'))
+    run_browser('webview /h1.htm')
+    desktop.wait('a second forwarded address opens another tab',
+                 lambda f:tab_label(f,2,'Visit 1',3))
+    desktop.key('ctrl-w')
+    desktop.wait('previous forwarded page survives',lambda f:tab_label(f,1,'Visit 0'))
+    desktop.key('ctrl-w')
+    title('Welcome notes')
+    run_browser('webview -source /h0.htm')
+    title('Page source')
+    desktop.wait('independent source launch shows HTML markup',
+                 lambda f:ui(f,X+8,TOP+8,'<title>Visit 0</title>'))
+    desktop.key('esc')
+    title('Welcome notes')
+    run_browser('webview -new /h1.htm')
+    title('Visit 1')
+    desktop.key('esc')
+    title('Welcome notes')
     desktop.key('ctrl-n')
     title('New tab')
     desktop.key('esc')
@@ -1696,9 +1722,10 @@ def check(art, wheel_only=False, converter_port=None):
             type_text('webview ')
             desktop.key('ret')
             desktop.move(945,670)
-            title('Long target')
+            desktop.wait('Run forwards the complete URL into the existing browser',
+                         lambda f:tab_label(f,1,'Long target'))
             assert peer.seen.count(window_request) == 2, peer.seen
-            desktop.key('esc')
+            desktop.key('ctrl-w')
             title('Link actions')
 
             desktop.click(32,754)
@@ -1711,7 +1738,7 @@ def check(art, wheel_only=False, converter_port=None):
                            for x,y in ((204,234),(332,354)) for row in range(17))
             desktop.wait('Shell prompt for clipboard input',
                          lambda f:shell_line(f,'0:/> '))
-            type_text('run /programs/webview.bin ')
+            type_text('run /programs/webview.bin -new ')
             desktop.key('ctrl-v')
             desktop.key('ret')
             title('Long target')

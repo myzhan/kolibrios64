@@ -272,6 +272,18 @@ link_menu_action:
         lea     rdx,[link_spawn_target]
         jmp     .spawn
 .window:
+        cmp     dword [link_menu_length],URL_MAX-5
+        ja      .full_url
+        lea     rdi,[link_spawn_target]
+        mov     dword [rdi],'-new'
+        mov     byte [rdi+4],' '
+        add     rdi,5
+        mov     ecx,URL_MAX-5
+        call    copy_bounded_text
+        lea     rsi,[link_spawn_target]
+.full_url:
+        ; IPC_JOIN_EXTERNAL also recognizes a child of this browser
+        ; when the URL leaves no room for the "-new " prefix.
         mov     rdx,rsi
         lea     rsi,[link_browser]
 .spawn:

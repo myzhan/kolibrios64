@@ -149,6 +149,7 @@ app_kpck_decode:
 ; EAX = validated image size. Return R14D = code plus data pages.
 ; Both direct and KPCK launches use the same workspace floor.
 app_native_layout:
+        mov     [rbp+task_image_bytes],eax
         add     eax,MM_PAGE_SIZE-1
         shr     eax,MM_PAGE_SHIFT
         mov     [rbp+task_code_pages],eax

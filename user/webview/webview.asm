@@ -119,6 +119,8 @@ active_tab rq 1
 tab_index rd 1
 tab_total rd 1
 tab_width rd 1
+launch_queue rq 1
+launch_prefix rd 1
 address rb URL_MAX+1
 address_view rb 70*4+1
 address_column rd 1
@@ -334,23 +336,7 @@ start:
         mov     dword [hover_point],-1
         call    load_http_proxy
         call    load_browser_settings
-        mov     rsi, rdi
-        cmp     dword [rsi], '-sou'
-        jne     .default
-        cmp     dword [rsi+4], 'rce '
-        jne     .default
-        add     rsi,8
-        mov     byte [source_mode],1
-.default:
-        cmp     byte [rsi],0
-        jne     .argument
-        lea     rsi,[home_uri]
-.argument:
-        lea     rdi, [address]
-        mov     ecx, URL_MAX
-        call    copy_bounded_text
-        cmp     byte [rsi+rax],0
-        setne   r13b
+        call    browser_launch
         set_native_caption caption
         mov     eax, SYS_SYSTEM
         mov     edi, SYSTEM_WINDOW_PLACE
@@ -441,15 +427,32 @@ main_loop:
         jne     .poll
         cmp     qword [dialog_pid], 0
         jne     .poll
-        mov     eax, [phase]
-        sub     eax, RESOLVE
-        cmp     eax, RECEIVING-RESOLVE
-        ja      .sleep
+        ; Delay forwarded URLs until a pending main response can be
+        ; saved without replaying a POST. Assets may be restarted.
+        mov     eax,[phase]
+        sub     eax,RESOLVE
+        cmp     eax,RECEIVING-RESOLVE
+        ja      .ready
+        cmp     byte [asset_mode],0
+        je      .poll
+        mov     esi,2
+.ready:
+        cmp     qword [launch_queue],0
+        je      .sleep
+        or      edi,EVENT_IPC
+        jmp     .sleep
 .poll:
         mov     esi, 2
 .sleep:
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    rax,rax
+        jns     .event
+        ; A detached queue wakes a waiter with ENOTREADY. Never treat a
+        ; signed syscall error as a mask of user input events.
+        mov     qword [launch_queue],0
+        jmp     .tick
+.event:
         test    eax, EVENT_FOCUS_LOST
         jz      .input
         mov     dword [hover_point],-1
@@ -463,6 +466,11 @@ main_loop:
         jne     main_loop
         jmp     .tick
 .input:
+        test    eax,EVENT_IPC
+        jz      .keyboard
+        call    receive_launch
+        jmp     main_loop
+.keyboard:
         test    eax, EVENT_KEY
         jnz     .key
         test    eax, EVENT_EXT_BUTTONS
@@ -588,6 +596,7 @@ quit:
         xor     eax, eax
         syscall
 
+include 'launch.inc'
 include 'local-path.inc'
 include 'navigation.inc'
 include 'guide.inc'

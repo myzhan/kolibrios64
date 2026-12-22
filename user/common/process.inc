@@ -79,6 +79,16 @@ PROCESS_IPC_SEND = 44
 ; Same 64-bit queue pointer, lock, USED word, target TID and SEND operation.
 ; Each record contains u32 process ID, u32 length, then the payload.
 PROCESS_IPC_REGISTER_PID = 87
+; Main thread only. RSI and RDX specify a TID-format queue as for REGISTER.
+; R10=0 returns the oldest live peer TID with an identical loaded RX image
+; that opted in via JOIN, leaving the caller's queue unchanged. With no
+; peer (or R10=1), register the caller as a receiver and return zero.
+; R10=2 behaves like 0 except that a child launched by a matching
+; receiver registers independently, preserving the full argument page.
+; Unregister or replace via REGISTER to stop accepting new launches.
+PROCESS_IPC_JOIN = 88
+IPC_JOIN_INDEPENDENT = 1
+IPC_JOIN_EXTERNAL = 2
 IPC_PID_DATA = 8
 IPC_LOCK = 0                    ; u32, zero when available
 IPC_USED = 4                    ; u32 including queue header
