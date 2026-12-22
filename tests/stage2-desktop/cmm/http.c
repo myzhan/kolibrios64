@@ -2,6 +2,7 @@
 #include "../lib/fs.h"
 
 _http http=0;
+http_handoff handoff;
 char field[64];
 char extra[]="X-Cmm: test\n";
 char form[]="a=b&c=d";
@@ -15,7 +16,10 @@ void drain() {
 
 void main() {
     load_dll(libHTTP, #http_lib_init,1);
+    if (http.adopt("0",handoff) || http.adopt("4x",handoff) ||
+        http.adopt("9223372036854775808",handoff) || http.transfer) return;
     if (!http.get("http://10.0.2.2:PORT/chunk.bin")) return;
+    if (http.adopt("2",handoff)) return;
     drain();
     if (http.status_code!=200 || !(http.flags & HTTP_GOT_ALL_DATA) || !(http.flags & FLAG_CHUNKED)) return;
     if (CreateFile(http.content_received,http.content_pointer,"/CHUNK.BIN")) return;

@@ -8488,6 +8488,14 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 1007. C-- 下载器接收 WebView 的现有响应
+
+- 将连接接收和正文解析入口提取到 `user/common/http-handoff.inc`，汇编版 DL 和 HTTP.K64 共用。HTTP.K64 新增 `adopt` 导出，保留原有传输结构布局。接手以前会重置上次响应的文件名、长度和分块解析状态。
+- C-- 的 `http.adopt(reader, info)` 接收十进制管道读端，后续沿用流式或缓冲接收接口。DLCMM 支持 `-wv`，显示最长 4095 字节的地址，保存浏览器附件时跳过自动解压，独立图片成功落盘后交给 KIV。
+- C-- 测试盘用 DLCMM 接替 DL 验证浏览器交接。常规镜像仍使用汇编版 DL。HTTP.K64、DL、DLCMM、WebView 和 C-- HTTP 探针编译通过。QEMU 与全量回归待执行。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

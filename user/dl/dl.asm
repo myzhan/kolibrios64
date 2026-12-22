@@ -23,13 +23,7 @@ include '../common/file-association-state.inc'
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 http_client_storage
-webview_download_header
-relay_reader rq 1
-relay_ptr rq 1
-relay_left rd 1
-relay_state rd 1
-relay_budget rd 1
-relay_leaf rb HTTP_LEAF_BYTES
+webview_download_receiver
 input_len rd 1
 cursor rd 1
 first_col rd 1
@@ -187,6 +181,7 @@ start:
         cmp     qword [relay_reader],0
         je      .manual
         call    relay_begin
+        mov     [start_ticks],rdx
         jmp     .draw
 .manual:
         cmp     byte [url], 0
@@ -555,7 +550,8 @@ include '../common/clipboard-snapshot.inc'
 include '../common/clipboard-text.inc'
 include '../common/utf8.inc'
 include '../common/open-dialog.inc'
-include 'transfer.inc'
+HTTP_HANDOFF_EDITOR = 1
+include '../common/http-handoff.inc'
 include '../common/dns-query.inc'
 include '../common/parse-ipv4.inc'
 include '../common/fileio.inc'

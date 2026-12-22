@@ -4,10 +4,13 @@ enum { FLAG_HTTP11=1, FLAG_GOT_HEADER=2, FLAG_GOT_ALL_DATA=4, HTTP_GOT_ALL_DATA=
        FLAG_INVALID_HEADER=65536, FLAG_NO_RAM=131072, FLAG_SOCKET_ERROR=262144,
        FLAG_TIMEOUT_ERROR=524288, FLAG_TRANSFER_FAILED=1048576 };
 using HttpState=NativeHttp::K64HttpState;
+using http_handoff=NativeHttp::K64HttpHandoff;
+static_assert(sizeof(http_handoff)==4100);
 static_assert(__builtin_offsetof(HttpState,lines)==4136);
 static struct {
     long handle;
     decltype(&NativeHttp::prepare) prepare;
+    decltype(&NativeHttp::adopt) adopt;
     decltype(&NativeHttp::start) start;
     decltype(&NativeHttp::receive) receive;
     decltype(&NativeHttp::stop) stop;
@@ -99,6 +102,23 @@ struct _http {
         }
         receive_result=1;
         return transfer;
+    }
+    // Taking over an endpoint must never close a different live transfer.
+    template<class P> addr adopt(P reader,http_handoff &info) {
+        if (transfer || !reader) return 0;
+        cmm_load_http(1);
+        flags=content_length=content_received=status_code=receive_result=allocated=0;
+        content_pointer=cur_url=0;
+        if (!cmm_http.adopt && !cmm_import(cmm_http.handle,"adopt",cmm_http.adopt)) return 0;
+        HttpState *s=(HttpState *)cmm_try_allocate(sizeof(HttpState));
+        if (!s) { flags=FLAG_NO_RAM; return 0; }
+        if (cmm_http.adopt(s,(const char *)reader,&info)<0) {
+            cmm_release(s);
+            return 0;
+        }
+        cur_url=(addr)info.url;
+        receive_result=1;
+        return transfer=(addr)s;
     }
     template<class P> addr get(P url) { return begin((addr)url,nullptr,0,false); }
     template<class P,class B> addr post(P url,B body,dword n) {

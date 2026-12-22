@@ -17,3 +17,14 @@ int stop(struct K64HttpState *);
 // Borrowed until stop. Validated filename after headers or absolute URL
 // after a completed 3xx. NULL when no target can be resolved.
 const char *response_target(struct K64HttpState *);
+
+// Receiver side of a WebView download. Pass the decimal pipe reader from
+// -wv and keep info alive until stop. Success takes ownership of the reader
+// and the transferred default TCP socket. Call receive as usual. Once the
+// header flag is set, info and response_target are available. The original
+// header lines are not forwarded. There is no prepare/start or second GET.
+struct K64HttpHandoff {
+    unsigned kind;  // 1 save, 2 view in KIV after successful save
+    char url[4096];
+};
+int adopt(struct K64HttpState *,const char *reader,struct K64HttpHandoff *info);

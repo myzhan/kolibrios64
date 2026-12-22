@@ -317,6 +317,8 @@ C-- 的 `../lib/obj/http.h` 由 `tools/cmm64/http.hpp` 绑定到 `/LIB/HTTP.K64`
 4. 先检查 `http.flags & HTTP_GOT_ALL_DATA`，再检查 `http.status_code`。例如完整的 404 响应也会置位。重定向由应用通过 `http.header_field("location", #buf, sizeof(buf))` 获取目标并决定如何处理。
 5. 保存时使用 `content_received` 作为二进制长度。响应缓冲区由对象管理，下一次接收时地址可能改变。`http.stop()` 可以中途取消，也可在完成后释放响应，随后原指针失效。
 
+收到 WebView 的 `-wv 管道读端` 参数时，可用 `http.adopt(reader, info)` 接手当前响应。`reader` 是表示句柄的十进制字符串，`info` 是保持到 `http.stop()` 的 `http_handoff` 变量。接手成功后直接循环调用 `http.receive(true)`。观察到 `FLAG_GOT_HEADER` 后，`info.url`、`info.kind` 和 `http.target()` 分别给出最终地址、处理方式和建议文件名。处理方式 1 表示保存，2 表示保存后交给 KIV。只移交解析正文需要的信息，`header_field` 无法取得原始响应头。接手失败返回零，已有传输保持原状。
+
 每个进程只允许一个活动传输。整包缓冲受进程堆限制，容量上限 32 MiB，含末尾零字节。HTTPS 地址仍依赖 APP.INI 中显式配置的 HTTP 代理，代理可以读取流量。没有原生 TLS。原生库接口见 `user/libhttp/http.h`，支持按块消费响应。
 
 ## 对象方法与集合

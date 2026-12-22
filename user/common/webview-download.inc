@@ -12,3 +12,13 @@ macro webview_download_header
         relay_prefix_size rd 1
         relay_header_size = $-relay_magic
 end macro
+
+macro webview_download_receiver
+        webview_download_header
+        relay_reader rq 1
+        relay_ptr rq 1
+        relay_left rd 1
+        relay_state rd 1
+        relay_budget rd 1
+        relay_leaf rb HTTP_LEAF_BYTES
+end macro

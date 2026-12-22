@@ -393,8 +393,8 @@ if ~ defined HTTP_RAW_RESPONSE
         je      .bad
         mov     dword [body_state], H_REDIRECT
         jmp     .ok
-.open_output:
 end if
+.open_output:
         ; Reject ambiguous framing before opening a file or moving a socket.
         cmp     byte [chunked],0
         je      .begin

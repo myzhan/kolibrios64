@@ -1,9 +1,7 @@
 include 'http-proxy.inc'
 include 'http-url.inc'
 
-begin_download:
-        mov     dword [redirects], 0
-start_http_request:
+reset_http_response:
 if defined HTTP_CAPTURE_CONTENT_TYPE
         mov     byte [http_attachment],0
         mov     byte [http_text_plain],0
@@ -21,6 +19,12 @@ end if
         mov     byte [chunked], 0
         lea     rax, [downloading]
         mov     [message], rax
+        ret
+
+begin_download:
+        mov     dword [redirects], 0
+start_http_request:
+        call    reset_http_response
         lea     rsi, [hostname]
         call    parse_ipv4_text
         jnc     connect_http

@@ -24,14 +24,16 @@ relay_argument:
         stc
         ret
 
+; Returns start ticks in RDX. Clear parser state also when a library
+; caller previously stopped halfway through a header or chunk size.
 relay_begin:
+        call    reset_http_response
+        mov     dword [relay_state],0
+        mov     dword [status_code],0
         ; Also close a transferred connection on malformed/aborted prefaces.
         mov     byte [tcp_open],1
         mov     dword [phase],RECEIVING
-        lea     rax,[downloading]
-        mov     [message],rax
         call    refresh_deadline
-        mov     [start_ticks],rdx
         lea     rax,[relay_magic]
         mov     [relay_ptr],rax
         mov     dword [relay_left],relay_header_size
@@ -41,7 +43,11 @@ relay_close:
         xor     esi,esi
         xchg    rsi,[relay_reader]
         test    rsi,rsi
-        jnz     close_dialog_pipe
+        jz      .done
+        mov     edi,PROCESS_PIPE_CLOSE
+        mov     eax,10
+        syscall
+.done:
         ret
 
 ; Keep partial fields between wakeups. Never wait inside a pipe read.
@@ -128,8 +134,10 @@ relay_pump:
         stosb
         call    parse_url
         jc      .fail
+if defined HTTP_HANDOFF_EDITOR
         lea     rsi,[url]
         call    field_from_string
+end if
         mov     ecx,[relay_leaf_size]
         test    ecx,ecx
         jz      .prefix

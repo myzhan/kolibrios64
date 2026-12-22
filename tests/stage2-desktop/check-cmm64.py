@@ -229,7 +229,7 @@ def check_guest(work, bin_dir, server):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/@OPEN','/PROGRAMS/FILES.BIN','/PROGRAMS/EOLITE.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/PROGRAMS/WEBVIEW.BIN','/LIB/UNICODE.K64','/SYS/@OPEN','/PROGRAMS/FILES.BIN','/PROGRAMS/EOLITE.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
                                                '/LIB/PROC_LIB.K64','/SYS/File Managers/OPENDIAL','/LIB/SORT.K64',
                                                '/LIB/CNV_JPEG.K64','/LIB/CNV_GIF.K64','/SYS/UNZ')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
@@ -460,6 +460,8 @@ void main() {
         output = work/(name+'.bin')
         compile_app(src, output, *flags)
         manifest['/PROGRAMS/'+name.upper()+'.BIN'] = output
+    # Exercise the real browser's DL launch path with the C-- receiver.
+    manifest['/PROGRAMS/DL.BIN'] = work/'dlcmm.bin'
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
     drive = f'if=none,id=desktop,format=raw,file={disk}'
     with HW['machine'](work, bin_dir, serial=f'file:{serial}', memory=256,
@@ -771,6 +773,19 @@ void main() {
         server.requests.clear()
         v=fat['Fat32'](disk.read_bytes(),long_names=True)
         assert not {'image','speed.bin','1_speed.bin'} & {e.name.lower() for e in v.readdir('/Downloads')}
+        server.fixtures['/fromweb']=(b'fromweb.zip',archive.getvalue())
+        origin='http://10.0.2.2:'+str(server.server_address[1])
+        launch('webview '+origin+'/fromweb')
+        dx,dy=ui.wait('WebView hands its connection to DLCMM',download_manager)
+        ui.wait('DLCMM shows the original URL',text(127+dx,146+dy,origin+'/fromweb','000000','ffffff'))
+        ui.wait('DLCMM receives the attachment',text(125+dx,198+dy,'Download completed successfully.',bg='ddd7cf'))
+        ui.click(624+dx,112+dy)
+        ui.key('esc')
+        v=fat['Fat32'](disk.read_bytes(),long_names=True)
+        assert v.read('/Downloads/fromweb.zip')==archive.getvalue()
+        assert 'fromweb' not in {e.name.lower() for e in v.readdir('/Downloads')}
+        assert [r[1] for r in server.requests]==['/fromweb']
+        server.requests.clear()
         launch('box')
         def bar(frame,x):
             i=3*(1024*181+x)

@@ -14,6 +14,8 @@ char settings_file[256], proxy_address[256];
 #include "settings.cmm"
 
 _http http;
+http_handoff web;
+bool from_web;
 checkbox autoclose;
 #include "progress.cmm"
 char filepath[4096];
@@ -68,6 +70,11 @@ void DlExit() {
     ExitProcess();
 }
 void InitDownload() {
+    if (from_web) {
+        if (image_action) autoclose.checked=false;
+        image_action=0;
+        from_web=false;
+    }
     pb.value=0;
     pb.max=100;
     pb.back_color=sc.work_light;
@@ -167,6 +174,7 @@ bool dispatch_file() {
     // WebView image operations bypass extension-based actions entirely.
     if (image_action=='s') return true;
     if (image_action=='i') return RunProgram("/PROGRAMS/KIV.BIN",#filepath)>0;
+    if (from_web) return true;  // no automatic extraction of attachments
     int len=(int)strlen(filepath);
     if (len>4 && !strcmpi(#filepath+len-4,".zip")) {
         // Unz derives the output directory from the archive's stem.
@@ -223,6 +231,13 @@ void MonitorProgress() {
     http.receive(true);
     if (http.flags & FLAG_TRANSFER_FAILED) { DownloadBroken("Download interrupted, nothing saved."); return; }
     if ((http.flags & FLAG_GOT_HEADER) && http.status_code>=200 && http.status_code<300) {
+        if (from_web && !staged) {
+            edit_box_set_text stdcall (#ed,web.url);
+            if (web.kind==2) {
+                image_action='i';
+                autoclose.checked=true;
+            }
+        }
         if (!SaveSpan()) { DownloadBroken("Could not write file"); return; }
     }
     if (http.receive_result) {
@@ -277,7 +292,12 @@ void main(char *param) {
     autoclose.text="Close this window when download completes";
     autoclose.id=32;
     InitDownload();
-    if (!strncmp(param,"-i ",3)) { invisible=true; autoclose.checked=true; param+=3; }
+    const char *reader=0;
+    if (!strncmp(param,"-wv ",4)) {
+        reader=param+4;
+        param+=strlen(param);
+    }
+    else if (!strncmp(param,"-i ",3)) { invisible=true; autoclose.checked=true; param+=3; }
     else if (!strncmp(param,"-ei ",4) || !strncmp(param,"-es ",4)) {
         image_action=param[2];
         autoclose.checked=true;
@@ -311,7 +331,17 @@ void main(char *param) {
         if (win_x>max_x) win_x=max_x>0 ? max_x : 0;
         if (win_y>max_y) win_y=max_y>0 ? max_y : 0;
     }
-    if (uEdit[0]) StartDownloading();
+    if (reader) {
+        from_web=true;
+        start_time=last_draw=cmm_ticks();
+        ResetDownloadSpeed(start_time);
+        if (!http.adopt(reader,web)) DlFail();
+        pb.back_color=0xffffff;
+        active_status="Downloading...";
+        EditBox_UpdateText(#ed,ed_disabled);
+        DrawWindow();
+    }
+    else if (uEdit[0]) StartDownloading();
     else if (invisible) DlFail();
     else edit_box_set_text stdcall (#ed,"http://");
     @SetEventMask(EVM_REDRAW + EVM_KEY + EVM_BUTTON + EVM_MOUSE);
