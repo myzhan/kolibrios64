@@ -82,6 +82,14 @@ def check_translation(work):
     # Exercise translation of a real browser module independently of the
     # checked-in assembly. The host CSS adapter takes bounded input spans.
     browser = ROOT/'user/webview'
+    sys.path.insert(0, str(browser))
+    from css_source import css_source
+    for module in ('css-selectors', 'css-background', 'css-flex', 'css-values'):
+        (work/(module+'-translated.h')).write_text(css_source(module))
+    for probe in ('layout-host', 'values-host'):
+        subprocess.run([os.environ.get('CLANG','clang'), '-I', work,
+                        HERE/'cmm'/(probe+'.c'), '-o', work/probe], check=True)
+        subprocess.run([work/probe], check=True)
     scanner=translate((browser/'tag-scan.cmm').read_text())
     (work/'tag-scan-translated.h').write_text(scanner)
     subprocess.run([os.environ.get('CLANG','clang'),'-I',browser,'-I',work,
@@ -103,7 +111,7 @@ def check_translation(work):
     probe = work/'probe.c'
     probe.write_text("""
 #include <assert.h>
-#include "css-background.c"
+#include "css-background-translated.h"
 typedef unsigned long qword;
 #include "special-translated.h"
 typedef unsigned short word;
@@ -118,7 +126,7 @@ static bool UrlExtIs(addr path,const char *ext) {
 #define strlen(s) wv_length((const char *)(s))
 #include "shortcut-translated.h"
 #undef strlen
-#define COLOR(s) wv_css_color((const Byte *)(s),sizeof(s)-1,0)
+#define COLOR(s) wv_css_color((const byte *)(s),sizeof(s)-1,0)
 int main(void) {
     struct record { word x,glyph; dword y,ink,paper; byte style,flags; word link; };
     struct record cells[2]={{8,0x4e00,10,0,0,0,0,1},{16,'T',10,0,0,0,0,2}};

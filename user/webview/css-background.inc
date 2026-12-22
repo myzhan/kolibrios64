@@ -775,7 +775,7 @@ wv_bg_property:
         push r13
         push r12
         push rbx
-        sub rsp, 136
+        sub rsp, 120
         mov qword[rbp - 80], rsi
         mov ebx, edx
         add rbx, rsi
@@ -790,11 +790,11 @@ wvb_LBB13_2:
         mov r15, rsi
         mov dword[rbp - 60], ecx
         test ecx, ecx
-        mov dword[rbp - 148], r8d
-        mov dword[rbp - 108], r9d
+        mov dword[rbp - 140], r8d
+        mov dword[rbp - 112], r9d
         je wvb_LBB13_4
         mov eax, dword[rdi + 20]
-        mov dword[rbp - 100], eax
+        mov dword[rbp - 104], eax
         mov eax, dword[rdi + 16]
         mov dword[rbp - 88], eax
         mov eax, dword[rdi + 12]
@@ -802,21 +802,21 @@ wvb_LBB13_2:
         mov eax, dword[rdi + 8]
         mov dword[rbp - 56], eax
         mov eax, dword[rdi]
-        mov dword[rbp - 112], eax
+        mov dword[rbp - 116], eax
         mov eax, dword[rdi + 4]
         mov dword[rbp - 48], eax
         jmp wvb_LBB13_5
 wvb_LBB13_4:
-        mov dword[rbp - 112], 0
+        mov dword[rbp - 116], 0
         push 3
         pop rax
         mov dword[rbp - 48], eax
         mov dword[rbp - 56], 0
         mov dword[rbp - 52], 0
         mov dword[rbp - 88], 0
-        mov dword[rbp - 100], 0
+        mov dword[rbp - 104], 0
 wvb_LBB13_5:
-        mov qword[rbp - 168], rdi
+        mov qword[rbp - 160], rdi
         mov ecx, dword[rbp - 60]
         test ecx, ecx
         sete al
@@ -832,13 +832,13 @@ wvb_LBB13_5:
         pop rax
         push 8
         pop rcx
-        mov dword[rbp - 96], eax
-        mov dword[rbp - 116], eax
+        mov dword[rbp - 100], eax
+        mov dword[rbp - 120], eax
         mov dword[rbp - 84], 0
         mov dword[rbp - 92], 0
+        mov dword[rbp - 96], 0
+        mov qword[rbp - 152], 0
         mov qword[rbp - 136], 0
-        mov qword[rbp - 160], 0
-        mov qword[rbp - 144], 0
 wvb_LBB13_6:
         mov r13, r15
         mov r15d, dword[rbp - 60]
@@ -932,13 +932,13 @@ wvb_LBB13_28:
         mov rbx, qword[rbp - 80]
         lea rsi, [rbx - 1]
         mov rdi, r15
-        mov edx, dword[rbp - 108]
+        mov edx, dword[rbp - 112]
         call bg_gradient
         mov r15, rbx
         push 1
         pop rcx
         mov qword[rbp - 128], rcx
-        mov dword[rbp - 116], eax
+        mov dword[rbp - 120], eax
         cmp eax, -1
         mov edx, r14d
         je wvb_LBB13_1
@@ -957,7 +957,7 @@ wvb_LBB13_31:
         push 1
         pop rax
         mov qword[rbp - 128], rax
-        mov qword[rbp - 144], 0
+        mov qword[rbp - 136], 0
         jmp wvb_LBB13_82
 wvb_LBB13_33:
         test eax, -3
@@ -1034,8 +1034,8 @@ wvb_LBB13_50:
         inc r15
         mov qword[rbp - 80], r15
         mov rax, r13
-        mov qword[rbp - 160], r13
-        mov qword[rbp - 144], rbx
+        mov qword[rbp - 152], r13
+        mov qword[rbp - 136], rbx
         sub rax, rbx
         push 1
         pop rcx
@@ -1071,7 +1071,7 @@ wvb_LBB13_55:
 wvb_LBB13_57:
         test edx, edx
         setne al
-        mov rsi, qword[rbp - 136]
+        mov esi, dword[rbp - 96]
         cmp esi, 2
         setl cl
         and cl, al
@@ -1084,17 +1084,17 @@ wvb_LBB13_59:
         mov rsi, r15
         push 1
         pop rdx
-        lea rcx, [rbp - 104]
+        lea rcx, [rbp - 108]
         call bg_measure
         test eax, eax
         je wvb_LBB13_67
-        mov rax, qword[rbp - 136]
-        test eax, eax
-        mov esi, dword[rbp - 104]
+        mov edx, dword[rbp - 96]
+        test edx, edx
+        mov esi, dword[rbp - 108]
         mov ecx, dword[rbp - 88]
         cmove ecx, esi
-        lea edx, [rax + 1]
-        cmove esi, eax
+        cmove esi, edx
+        inc edx
         jmp wvb_LBB13_76
 wvb_LBB13_61:
         test edx, edx
@@ -1108,7 +1108,7 @@ wvb_LBB13_61:
         mov rdi, r13
         mov rsi, r15
         xor edx, edx
-        lea rcx, [rbp - 104]
+        lea rcx, [rbp - 108]
         call bg_measure
         test eax, eax
         je wvb_LBB13_67
@@ -1153,13 +1153,13 @@ wvb_LBB13_67:
 wvb_LBB13_72:
         mov rdi, r13
         mov rsi, r15
-        mov edx, dword[rbp - 108]
+        mov edx, dword[rbp - 112]
         xor ecx, ecx
         call bg_color_word
         cmp eax, -1
-        mov ecx, dword[rbp - 96]
+        mov ecx, dword[rbp - 100]
         cmovne ecx, eax
-        mov dword[rbp - 96], ecx
+        mov dword[rbp - 100], ecx
         jmp wvb_LBB13_81
 wvb_LBB13_73:
         mov rdi, r13
@@ -1189,10 +1189,9 @@ wvb_LBB13_75:
         test eax, eax
         je wvb_LBB13_59
 wvb_LBB13_76:
-        mov eax, edx
-        mov qword[rbp - 136], rax
+        mov dword[rbp - 96], edx
         mov dword[rbp - 88], ecx
-        mov dword[rbp - 100], esi
+        mov dword[rbp - 104], esi
         jmp wvb_LBB13_81
 wvb_LBB13_77:
         mov rdi, r13
@@ -1228,7 +1227,7 @@ wvb_LBB13_80:
         mov esi, dword[rbp - 84]
         mov dword[rbp - 92], edi
         cmp edi, esi
-        mov eax, dword[rbp - 104]
+        mov eax, dword[rbp - 108]
         cmove ecx, eax
         mov dword[rbp - 56], ecx
         cmovne edx, eax
@@ -1249,10 +1248,10 @@ wvb_LBB13_83:
         test al, cl
         mov edx, dword[rbp - 56]
         mov esi, dword[rbp - 52]
-        mov rdi, qword[rbp - 168]
+        mov rdi, qword[rbp - 160]
         jne wvb_LBB13_88
-        mov r8, qword[rbp - 144]
-        mov r9, qword[rbp - 160]
+        mov r8, qword[rbp - 136]
+        mov r9, qword[rbp - 152]
         sub r9d, r8d
         test r8, r8
         cmove r9, r8
@@ -1266,10 +1265,10 @@ wvb_LBB13_85:
         jmp wvb_LBB13_85
 wvb_LBB13_87:
         mov byte[rdi + r9 + 28], 0
-        mov eax, dword[rbp - 148]
+        mov eax, dword[rbp - 140]
         mov dword[rdi + 24], eax
 wvb_LBB13_88:
-        mov eax, dword[rbp - 112]
+        mov eax, dword[rbp - 116]
         mov dword[rdi], eax
         mov eax, dword[rbp - 48]
         mov dword[rdi + 4], eax
@@ -1277,12 +1276,12 @@ wvb_LBB13_88:
         mov dword[rdi + 12], esi
         mov eax, dword[rbp - 88]
         mov dword[rdi + 16], eax
-        mov eax, dword[rbp - 100]
+        mov eax, dword[rbp - 104]
         mov dword[rdi + 20], eax
-        mov eax, dword[rbp - 116]
+        mov eax, dword[rbp - 120]
         test eax, eax
         jns wvb_LBB13_90
-        mov ecx, dword[rbp - 96]
+        mov ecx, dword[rbp - 100]
         mov eax, ecx
         not eax
         or r15d, eax
@@ -1290,7 +1289,7 @@ wvb_LBB13_88:
         pop rax
         cmovne eax, ecx
 wvb_LBB13_90:
-        add rsp, 136
+        add rsp, 120
         pop rbx
         pop r12
         pop r13
@@ -1320,22 +1319,23 @@ bg_eq:
         sub rsi, rdi
         mov ecx, ecx
         cmp rsi, rcx
-        jne wvb_LBB15_4
+        jne wvb_LBB15_1
         xor esi, esi
         push 1
         pop rax
-wvb_LBB15_2:
+wvb_LBB15_4:
         cmp ecx, esi
-        je wvb_LBB15_5
+        je wvb_LBB15_2
         movzx r8d, byte[rdi + rsi]
         or r8d, 32
         movsx r9d, byte[rdx + rsi]
-        inc rsi
         cmp r8d, r9d
-        je wvb_LBB15_2
-wvb_LBB15_4:
+        jne wvb_LBB15_1
+        inc rsi
+        jmp wvb_LBB15_4
+wvb_LBB15_1:
         xor eax, eax
-wvb_LBB15_5:
+wvb_LBB15_2:
         pop rbp
         ret
 bg_measure:
@@ -1373,14 +1373,14 @@ wvb_LBB16_12:
         cmp r13, r14
         jae wvb_LBB16_17
         movzx eax, byte[r13]
-        lea edx, [rax - 48]
-        cmp dl, 9
-        ja wvb_LBB16_17
+        lea edx, [rax - 58]
+        cmp dl, -10
+        jb wvb_LBB16_17
         imul edx, ebx, 10
         lea ebx, [rdx + rax]
         add ebx, -48
         cmp ebx, 32768
-        jg wvb_LBB16_15
+        ja wvb_LBB16_15
         inc rcx
         jmp wvb_LBB16_12
 wvb_LBB16_3:
@@ -1437,7 +1437,7 @@ wvb_LBB16_20:
         mov edx, 1000
         cmove edx, ecx
         cmp ebx, edx
-        jg wvb_LBB16_23
+        ja wvb_LBB16_23
         mov rsi, r12
         or al, sil
         test al, 1
@@ -1520,244 +1520,243 @@ wv_bg_paint:
         push r13
         push r12
         push rbx
-        sub rsp, 88
+        sub rsp, 72
         mov r10d, ecx
-        mov qword[rbp - 112], rdx
+        mov qword[rbp - 104], rdx
         mov rbx, rdi
         movzx r11d, byte[rdi + 23]
         add r11d, dword[rdi]
         mov edi, dword[rdi + 4]
-        mov r14d, dword[rbx + 8]
+        mov r13d, dword[rbx + 8]
         movzx eax, byte[rbx + 20]
-        sub r14d, r9d
-        add r14d, eax
+        sub r13d, r9d
+        add r13d, eax
         movzx eax, byte[rbx + 21]
         sub edi, eax
-        mov r12d, dword[rbx + 12]
+        mov r15d, dword[rbx + 12]
         movzx eax, byte[rbx + 22]
         add eax, r9d
-        sub r12d, eax
-        mov ecx, r12d
-        sub ecx, r14d
-        mov r15d, edi
-        sub r15d, r11d
-        mov r13d, dword[rsi + 36]
+        sub r15d, eax
+        mov dword[rbp - 56], r15d
+        sub r15d, r13d
+        mov r12d, edi
+        sub r12d, r11d
+        mov r14d, dword[rsi + 36]
         setle al
-        mov dword[rbp - 48], ecx
-        test ecx, ecx
+        test r15d, r15d
         setle cl
-        test r13d, r13d
+        test r14d, r14d
         setle dl
         or dl, al
-        mov qword[rbp - 80], rsi
+        mov qword[rbp - 64], rsi
         mov eax, dword[rsi + 40]
         test eax, eax
         setle sil
         or sil, dl
         or sil, cl
-        jne wvb_LBB17_25
-        mov rcx, qword[rbp - 80]
+        jne wvb_LBB17_24
+        mov rcx, qword[rbp - 64]
         cmp dword[rcx + 16], 0
-        jle wvb_LBB17_25
-        mov rcx, qword[rbp - 80]
+        jle wvb_LBB17_24
+        mov rcx, qword[rbp - 64]
         cmp dword[rcx + 20], 0
-        jle wvb_LBB17_25
-        mov dword[rbp - 88], r12d
-        mov dword[rbp - 60], r14d
-        mov dword[rbp - 56], edi
-        mov edx, r13d
-        mov r12d, eax
+        jle wvb_LBB17_24
+        mov dword[rbp - 108], r13d
+        mov dword[rbp - 48], edi
+        mov r9d, r14d
+        mov edx, eax
         mov edi, dword[rbx + 40]
         mov eax, edi
         and eax, -2
         cmp eax, -2002
-        mov dword[rbp - 96], r10d
-        mov dword[rbp - 104], r11d
+        mov dword[rbp - 88], r10d
+        mov dword[rbp - 96], r11d
         jne wvb_LBB17_7
-        mov eax, r15d
-        imul rax, r12
-        mov r9d, dword[rbp - 48]
-        mov ecx, r9d
+        mov ecx, r12d
         imul rcx, rdx
-        cmp rax, rcx
-        mov r13, rdx
-        setae dl
+        mov esi, r15d
+        imul rsi, r9
+        cmp rcx, rsi
+        setae al
         cmp edi, -2002
-        setne sil
-        cmp dl, sil
-        je wvb_LBB17_9
-        xor edx, edx
-        div r13
-        mov r9, rax
-        cmp rax, 1
-        adc r9, 0
-        mov eax, 1073741823
-        cmp r9, rax
-        cmovae r9, rax
-        mov esi, r15d
-        jmp wvb_LBB17_6
-wvb_LBB17_7:
-        mov qword[rbp - 120], rdx
-        mov dword[rbp - 72], r8d
-        mov esi, r15d
-        call bg_axis
-        mov r14d, eax
-        mov edi, dword[rbx + 44]
-        mov esi, dword[rbp - 48]
-        call bg_axis
-        mov rsi, r14
-        mov r9d, eax
-        test esi, esi
-        je wvb_LBB17_10
-        test r9d, r9d
-        mov r8d, dword[rbp - 72]
-        mov r14d, dword[rbp - 56]
-        je wvb_LBB17_13
-        jmp wvb_LBB17_14
-wvb_LBB17_9:
+        mov rdi, rdx
+        setne dl
+        cmp al, dl
+        je wvb_LBB17_6
+        mov r13d, r12d
         mov rax, rcx
         xor edx, edx
-        div r12
-        mov rsi, rax
-        cmp rax, 1
-        adc rsi, 0
-        mov eax, 1073741823
-        cmp rsi, rax
-        cmovae rsi, rax
-wvb_LBB17_6:
-        mov r14d, dword[rbp - 56]
-        jmp wvb_LBB17_14
-wvb_LBB17_10:
-        test r9d, r9d
-        mov r14d, dword[rbp - 56]
-        je wvb_LBB17_12
-        movsxd rax, r9d
-        imul rax, qword[rbp - 120]
-        cqo
-        idiv r12
-        cmp rax, 2
-        push 1
-        pop rsi
-        cmovge rsi, rax
-        mov eax, 1073741823
-        cmp rsi, rax
-        cmovge rsi, rax
-        mov r8d, dword[rbp - 72]
-        jmp wvb_LBB17_14
-wvb_LBB17_12:
-        mov esi, r13d
-        mov r8d, dword[rbp - 72]
-wvb_LBB17_13:
-        movsxd rax, esi
-        imul rax, r12
-        cqo
-        idiv qword[rbp - 120]
-        cmp rax, 2
+        div r9
+        mov edx, 1073741823
+        cmp rax, rdx
+        cmovb rdx, rax
+        cmp rcx, r9
         push 1
         pop r9
-        cmovge r9, rax
-        mov eax, 1073741823
-        cmp r9, rax
-        cmovge r9, rax
-wvb_LBB17_14:
-        mov qword[rbp - 56], rsi
-        test esi, esi
-        jle wvb_LBB17_25
-        test r9d, r9d
-        jle wvb_LBB17_25
-        mov edi, dword[rbx + 32]
-        sub r15d, dword[rbp - 56]
+        cmovae r9d, edx
+        jmp wvb_LBB17_13
+wvb_LBB17_7:
+        mov qword[rbp - 72], rdx
+        mov qword[rbp - 80], r9
+        mov dword[rbp - 44], r8d
+        mov esi, r12d
+        call bg_axis
+        mov r13d, eax
+        mov edi, dword[rbx + 44]
         mov esi, r15d
-        mov r15d, r8d
-        mov r13, r9
         call bg_axis
-        mov r12d, eax
+        mov r9d, eax
+        test r13d, r13d
+        je wvb_LBB17_8
+        test r9d, r9d
+        mov r8d, dword[rbp - 44]
+        je wvb_LBB17_12
+        jmp wvb_LBB17_13
+wvb_LBB17_6:
+        mov rax, rsi
+        xor edx, edx
+        div rdi
+        mov ecx, 1073741823
+        cmp rax, rcx
+        cmovb rcx, rax
+        cmp rsi, rdi
+        push 1
+        pop r13
+        cmovae r13d, ecx
+        mov r9d, r15d
+        jmp wvb_LBB17_13
+wvb_LBB17_8:
+        test r9d, r9d
+        je wvb_LBB17_9
+        movsxd rax, r9d
+        imul rax, qword[rbp - 80]
+        cqo
+        idiv qword[rbp - 72]
+        mov ecx, 1073741823
+        cmp rax, rcx
+        cmovb rcx, rax
+        test rax, rax
+        push 1
+        pop r13
+        cmovg r13d, ecx
+        mov r8d, dword[rbp - 44]
+        jmp wvb_LBB17_13
+wvb_LBB17_9:
+        mov r13d, r14d
+        mov r8d, dword[rbp - 44]
+wvb_LBB17_12:
+        movsxd rax, r13d
+        imul rax, qword[rbp - 72]
+        cqo
+        idiv qword[rbp - 80]
+        mov ecx, 1073741823
+        cmp rax, rcx
+        cmovb rcx, rax
+        test rax, rax
+        push 1
+        pop r9
+        cmovg r9d, ecx
+wvb_LBB17_13:
+        mov dword[rbp - 44], r13d
+        test r13d, r13d
+        jle wvb_LBB17_24
+        test r9d, r9d
+        jle wvb_LBB17_24
+        mov edi, dword[rbx + 32]
+        sub r12d, dword[rbp - 44]
+        mov esi, r12d
+        mov r12d, r8d
+        mov r14d, r9d
+        call bg_axis
+        mov r13d, eax
         mov edi, dword[rbx + 36]
-        mov qword[rbp - 72], r13
-        mov esi, dword[rbp - 48]
-        sub esi, r13d
+        mov dword[rbp - 80], r14d
+        sub r15d, r14d
+        mov esi, r15d
         call bg_axis
-        mov esi, dword[rbp - 96]
-        cmp r14d, esi
-        cmovge r14d, esi
-        mov ecx, dword[rbp - 88]
-        cmp ecx, r15d
-        cmovl r15d, ecx
-        xor ecx, ecx
-        mov edi, dword[rbp - 60]
-        test edi, edi
-        mov edx, 0
-        cmovg edx, edi
-        add eax, edi
-        mov dword[rbp - 60], eax
-        mov eax, dword[rbp - 104]
-        test eax, eax
-        cmovg ecx, eax
-        mov qword[rbp - 88], rcx
-        add r12d, eax
-        movsxd r13, r14d
-        movsxd rax, r15d
-        mov qword[rbp - 104], rax
-        movsxd rsi, esi
+        xor edx, edx
+        mov r8d, dword[rbp - 96]
+        test r8d, r8d
+        mov ecx, 0
+        cmovg ecx, r8d
+        mov qword[rbp - 72], rcx
+        mov r9d, dword[rbp - 108]
+        test r9d, r9d
+        cmovg edx, r9d
+        mov ecx, dword[rbp - 48]
+        mov edi, dword[rbp - 88]
+        cmp ecx, edi
+        cmovge ecx, edi
+        mov esi, ecx
+        mov ecx, dword[rbp - 56]
+        cmp ecx, r12d
+        cmovl r12d, ecx
+        add eax, r9d
+        mov dword[rbp - 48], eax
+        add r13d, r8d
+        movsxd r15, esi
+        movsxd rax, r12d
+        mov qword[rbp - 96], rax
+        movsxd rsi, edi
         mov rax, rsi
         imul rax, rdx
-        mov rcx, qword[rbp - 112]
+        mov rcx, qword[rbp - 104]
         lea rax, [rcx + 4*rax]
-        mov qword[rbp - 48], rax
+        mov qword[rbp - 56], rax
         shl rsi, 2
-        mov qword[rbp - 96], rsi
-        neg r12d
-wvb_LBB17_17:
-        cmp rdx, qword[rbp - 104]
-        mov rsi, qword[rbp - 72]
-        jge wvb_LBB17_25
-        mov qword[rbp - 112], rdx
+        mov qword[rbp - 88], rsi
+        neg r13d
+wvb_LBB17_16:
+        cmp rdx, qword[rbp - 96]
+        mov esi, dword[rbp - 80]
+        jge wvb_LBB17_24
+        mov qword[rbp - 104], rdx
         mov edi, edx
-        sub edi, dword[rbp - 60]
+        sub edi, dword[rbp - 48]
         mov r14, rbx
         mov edx, dword[rbx + 28]
         and edx, 2
-        mov rax, qword[rbp - 80]
+        mov rax, qword[rbp - 64]
         mov ecx, dword[rax + 20]
         call bg_sample
         test eax, eax
-        js wvb_LBB17_24
-        mov rdx, qword[rbp - 80]
+        js wvb_LBB17_23
+        mov rdx, qword[rbp - 64]
         movsxd rcx, dword[rdx + 16]
         movsxd rbx, eax
         imul rbx, rcx
         shl rbx, 2
         add rbx, qword[rdx]
-        mov r15, qword[rbp - 88]
-wvb_LBB17_20:
-        cmp r15, r13
-        jge wvb_LBB17_24
-        lea edi, [r12 + r15]
+        mov r12, qword[rbp - 72]
+wvb_LBB17_19:
+        cmp r12, r15
+        jge wvb_LBB17_23
+        lea edi, [r12 + r13]
         mov edx, dword[r14 + 28]
         and edx, 1
-        mov rax, qword[rbp - 80]
+        mov rax, qword[rbp - 64]
         mov ecx, dword[rax + 16]
-        mov rsi, qword[rbp - 56]
+        mov esi, dword[rbp - 44]
         call bg_sample
         test eax, eax
-        js wvb_LBB17_23
+        js wvb_LBB17_22
         mov eax, eax
         mov eax, dword[rbx + 4*rax]
-        mov rcx, qword[rbp - 48]
-        mov dword[rcx + 4*r15], eax
+        mov rcx, qword[rbp - 56]
+        mov dword[rcx + 4*r12], eax
+wvb_LBB17_22:
+        inc r12
+        jmp wvb_LBB17_19
 wvb_LBB17_23:
-        inc r15
-        jmp wvb_LBB17_20
-wvb_LBB17_24:
-        mov rdx, qword[rbp - 112]
+        mov rdx, qword[rbp - 104]
         inc rdx
-        mov rax, qword[rbp - 48]
-        add rax, qword[rbp - 96]
-        mov qword[rbp - 48], rax
+        mov rax, qword[rbp - 56]
+        add rax, qword[rbp - 88]
+        mov qword[rbp - 56], rax
         mov rbx, r14
-        jmp wvb_LBB17_17
-wvb_LBB17_25:
-        add rsp, 88
+        jmp wvb_LBB17_16
+wvb_LBB17_24:
+        add rsp, 72
         pop rbx
         pop r12
         pop r13
@@ -1874,30 +1873,30 @@ wvb_LBB20_13:
 bg_blend:
         push rbp
         mov rbp, rsp
-        test esi, esi
+        test sil, sil
         je wvb_LBB21_1
         cmp esi, 255
         je wvb_LBB21_6
         mov r8d, edx
-        mov r9d, 255
-        mov r10d, 255
-        sub r10d, esi
+        mov r9d, esi
+        xor r9d, 255
         xor ecx, ecx
+        mov r10d, 255
         xor r11d, r11d
 wvb_LBB21_4:
         cmp ecx, 23
         ja wvb_LBB21_5
         mov eax, edi
         shr eax, cl
-        and eax, r9d
+        and eax, r10d
         mov edx, r8d
         shr edx, cl
-        and edx, r9d
-        imul edx, r10d
+        and edx, r10d
+        imul edx, r9d
         imul eax, esi
         add eax, edx
         xor edx, edx
-        div r9d
+        div r10d
         shl eax, cl
         or r11d, eax
         add ecx, 8
@@ -1915,78 +1914,84 @@ wvb_LBB21_6:
 bg_component:
         push rbp
         mov rbp, rsp
+        push r15
         push r14
+        push r13
+        push r12
         push rbx
-        mov r14d, esi
+        push rax
+        mov r12d, esi
         mov rbx, rdi
         call bg_skip
-        mov rdx, qword[rbx]
-        mov rcx, qword[rbx + 8]
-        xor eax, eax
-        xor esi, esi
+        xor r14d, r14d
+        xor r13d, r13d
 wvb_LBB22_1:
-        cmp rdx, rcx
-        jae wvb_LBB22_9
-        movzx r8d, byte[rdx]
-        lea edi, [r8 - 48]
-        cmp edi, 9
-        ja wvb_LBB22_4
-        imul r8d, eax, 10
-        add edi, r8d
-        cmp eax, 1000
-        cmovl eax, edi
-        inc rdx
-        mov qword[rbx], rdx
-        inc esi
+        mov rdi, rbx
+        call bg_digit
+        test eax, eax
+        js wvb_LBB22_3
+        imul ecx, r14d, 10
+        add eax, ecx
+        cmp r14d, 1000
+        cmovl r14d, eax
+        inc r13d
         jmp wvb_LBB22_1
-wvb_LBB22_9:
-        imul edi, eax, 100
-        jmp wvb_LBB22_10
-wvb_LBB22_4:
-        imul edi, eax, 100
-        cmp r8b, 46
-        jne wvb_LBB22_10
-        inc rdx
-        mov qword[rbx], rdx
+wvb_LBB22_3:
+        imul r15d, r14d, 100
+        mov rax, qword[rbx]
+        cmp rax, qword[rbx + 8]
+        jae wvb_LBB22_8
+        cmp byte[rax], 46
+        jne wvb_LBB22_8
+        mov dword[rbp - 44], r12d
+        inc rax
+        mov qword[rbx], rax
         push 10
-        pop r8
-        mov eax, r8d
+        pop r14
+        mov r12d, r14d
 wvb_LBB22_6:
-        cmp rdx, rcx
-        jae wvb_LBB22_10
-        mov r9b, byte[rdx]
-        add r9b, -48
-        cmp r9b, 9
-        ja wvb_LBB22_10
-        lea r9, [rdx + 1]
-        mov qword[rbx], r9
-        movzx edx, byte[rdx]
-        add edx, -48
-        imul edx, eax
-        add edi, edx
+        mov rdi, rbx
+        call bg_digit
+        test eax, eax
+        js wvb_LBB22_7
+        imul eax, r12d
+        add r15d, eax
+        mov eax, r12d
         xor edx, edx
-        div r8d
-        inc esi
-        mov rdx, r9
+        div r14d
+        inc r13d
+        mov r12d, eax
         jmp wvb_LBB22_6
-wvb_LBB22_10:
-        test esi, esi
+wvb_LBB22_7:
+        mov r12d, dword[rbp - 44]
+wvb_LBB22_8:
+        test r13d, r13d
         je wvb_LBB22_16
-        cmp rdx, rcx
-        jae wvb_LBB22_14
-        cmp byte[rdx], 37
-        jne wvb_LBB22_14
-        inc rdx
-        mov qword[rbx], rdx
-        imul eax, edi, 255
+        mov rax, qword[rbx]
+        cmp rax, qword[rbx + 8]
+        jae wvb_LBB22_12
+        cmp byte[rax], 37
+        jne wvb_LBB22_12
+        inc rax
+        mov qword[rbx], rax
+        imul eax, r15d, 255
         mov ecx, 10000
         jmp wvb_LBB22_15
-wvb_LBB22_14:
-        imul eax, edi, 255
-        test r14d, r14d
-        cmove eax, edi
+wvb_LBB22_12:
+        test r12d, r12d
+        je wvb_LBB22_14
+        imul eax, r15d, 255
         push 100
         pop rcx
+        jmp wvb_LBB22_15
+wvb_LBB22_16:
+        push -1
+        pop rax
+        jmp wvb_LBB22_17
+wvb_LBB22_14:
+        push 100
+        pop rcx
+        mov eax, r15d
 wvb_LBB22_15:
         cdq
         idiv ecx
@@ -1994,14 +1999,34 @@ wvb_LBB22_15:
         cmp eax, ecx
         cmovl ecx, eax
         mov eax, ecx
-        jmp wvb_LBB22_17
-wvb_LBB22_16:
+wvb_LBB22_17:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+bg_digit:
+        mov rcx, qword[rdi]
         push -1
         pop rax
-wvb_LBB22_17:
-        pop rbx
-        pop r14
+        cmp rcx, qword[rdi + 8]
+        jae wvb_LBB23_4
+        push rbp
+        mov rbp, rsp
+        movzx edx, byte[rcx]
+        lea esi, [rdx - 58]
+        cmp sil, -10
+        jb wvb_LBB23_3
+        inc rcx
+        mov qword[rdi], rcx
+        add edx, -48
+        mov eax, edx
+wvb_LBB23_3:
         pop rbp
+wvb_LBB23_4:
         ret
 post_name:
         db 112,111,115,116,0

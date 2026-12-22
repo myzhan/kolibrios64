@@ -1,7 +1,7 @@
 // Test both public consumers of the generated C-- scanner over read-only spans.
 #include <assert.h>
 #include <string.h>
-#include "css-selectors.c"
+#include "css-selectors-translated.h"
 
 static void expect(Span html, Span key, const char *value) {
     AttrValue attr=wv_attribute((addr)html.p,(addr)html.end,(addr)key.p);

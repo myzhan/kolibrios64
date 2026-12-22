@@ -1,0 +1,427 @@
+// Native WebView single-layer backgrounds. CSS pixels refer to the original
+// dimensions; samples come from the bounded, sometimes downsampled cache.
+typedef struct {const byte *p,*end;} Word;
+typedef struct __attribute__((packed)) {
+    dword image,repeat;
+    int x,y,w,h;
+} Brush;
+typedef struct __attribute__((packed)) {
+    Brush brush;
+    dword owner;
+    byte url[4096];
+} Source;
+typedef struct __attribute__((packed)) {
+    const dword *pixels;
+    int x,y,w,h,view_w,view_h,tag,original_w,original_h;
+} Image;
+typedef struct __attribute__((packed)) {
+    int left,right,top,bottom,color;
+    byte border[4];
+    Brush brush;
+} Box;
+
+// Shared with background.inc and the image cache.
+_Static_assert(sizeof(Brush)==24 && sizeof(Source)==4124,"background source ABI");
+_Static_assert(sizeof(Image)==44 && sizeof(Box)==48,"background paint ABI");
+
+#define EQ(w,str) bg_eq(w,str,sizeof(str)-1)
+static int bg_eq(Word w,const char *name,int len)
+{
+    IF (w.end-w.p!=len) RETURN 0;
+    WHILE (len) {
+        IF ((DSBYTE[w.p] | 32) != *name) RETURN 0;
+        w.p++;
+        name++;
+        len--;
+    }
+    RETURN 1;
+}
+
+static void bg_skip(Word *s)
+{
+    WHILE (s->p < s->end) && (*s->p <= 32) s->p++;
+}
+
+static int bg_take(Word *s,int ch)
+{
+    IF (s->p >= s->end) || (*s->p != ch) RETURN 0;
+    s->p++;
+    RETURN 1;
+}
+
+// Color vocabulary and integer blending follow engine/colors.h and
+// engine/style.h. Inputs are bounded slices of a downloaded stylesheet.
+#define INVALID (-1)
+#define CLEAR (-2)
+// Original C-- GetColor lowercases its input. Give it a private copy,
+// never a pointer into the HTML buffer. CSS keywords are ASCII.
+static dword wv_length(const char *s)
+{
+    dword n=0;
+    WHILE (s[n]) n++;
+    RETURN n;
+}
+#include "cmm_strings.h"
+#define strlen wv_length
+#include "keywords-translated.h"
+#include "colors-translated.h"
+#undef strlen
+static int bg_legacy(Word w,int names,int bare_hex)
+{
+    char token[32];
+    IF (w.end-w.p>=sizeof(token)) RETURN INVALID;
+    dword n=0;
+    IF (!names) token[n++]='#';
+    WHILE (w.p<w.end) {
+        IF (!*w.p || *w.p=='#' || n==sizeof(token)-1) RETURN INVALID;
+        token[n++]=*w.p++;
+    }
+    token[n]=0;
+    IF (bare_hex) RETURN GetColor(token);
+    strlwr(token);
+    RETURN named_color(token);
+}
+
+static int bg_blend(dword rgb, int alpha, dword base)
+{
+    dword out, shift, a, b;
+    IF (!alpha) RETURN CLEAR;
+    IF (alpha == 255) RETURN rgb;
+    out = 0;
+    shift = 0;
+    WHILE (shift < 24) {
+        a = (rgb >> shift) & 255;
+        b = (base >> shift) & 255;
+        out |= ((a * alpha + b * (255 - alpha)) / 255) << shift;
+        shift += 8;
+    }
+    RETURN out;
+}
+
+// Accumulate hundredths, consuming any extra fractional digits as well.
+static int bg_digit(Word *s)
+{
+    IF (s->p >= s->end) RETURN -1;
+    int c = DSBYTE[s->p];
+    IF (c < '0') || (c > '9') RETURN -1;
+    s->p++;
+    RETURN c - '0';
+}
+
+static int bg_component(Word *s, int alpha)
+{
+    int n, digit, digits, factor;
+    bg_skip(s);
+    n = digits = 0;
+    WHILE ((digit = bg_digit(s)) >= 0) {
+        IF (n < 1000) n = n * 10 + digit;
+        digits++;
+    }
+    n *= 100;
+    IF (bg_take(s,'.')) {
+        factor = 10;
+        WHILE ((digit = bg_digit(s)) >= 0) {
+            n += factor * digit;
+            factor /= 10;
+            digits++;
+        }
+    }
+    IF (!digits) RETURN INVALID;
+    IF (bg_take(s,'%')) n = n * 255 / 10000;
+    ELSE IF (alpha) n = n * 255 / 100;
+    ELSE n /= 100;
+    IF (n > 255) RETURN 255;
+    RETURN n;
+}
+
+static int bg_rgb(Word s,dword base)
+{
+    dword rgb=0;
+    int a=255;
+    FOR (int i=0;i<3;i++) {
+        int n=bg_component(&s,0);
+        IF (n<0) RETURN INVALID;
+        rgb=(rgb<<8)|n;
+        const byte *stop=s.p;
+        bg_skip(&s);
+        IF (i<2 && !bg_take(&s,',') && s.p==stop) RETURN INVALID;
+    }
+    IF (bg_take(&s,',') || bg_take(&s,'/')) {
+        a=bg_component(&s,1);
+        IF (a<0) RETURN INVALID;
+        bg_skip(&s);
+    }
+    RETURN s.p==s.end ? bg_blend(rgb,a,base) : INVALID;
+}
+
+static int bg_color_word(Word s,dword base,int bare_hex)
+{
+    IF (EQ(s,"transparent")) RETURN CLEAR;
+    IF (!bg_take(&s,'#')) {
+        IF (s.end-s.p>=5 && s.end[-1]==')' && bg_eq((Word){s.p,s.p+3},"rgb",3)) {
+            s.p+=3;
+            IF (!bg_take(&s,'a')) bg_take(&s,'A');
+            IF (!bg_take(&s,'(')) RETURN INVALID;
+            s.end--;
+            RETURN bg_rgb(s,base);
+        }
+        RETURN bg_legacy(s,1,bare_hex);
+    }
+    IF (s.end-s.p==3 || s.end-s.p==6) RETURN bg_legacy(s,0,1);
+    IF (s.end-s.p!=4 && s.end-s.p!=8) RETURN INVALID;
+    int n=s.end-s.p;
+    dword value=0;
+    WHILE (s.p<s.end) {
+        int c=*s.p++;
+        int digit=color_hex_digit(c>='A' && c<='F' ? c+32 : c);
+        IF (digit<0) RETURN INVALID;
+        value=n==4 ? (value<<8)|digit*17 : (value<<4)|digit;
+    }
+    RETURN bg_blend(value>>8,value&255,base);
+}
+
+// Stop at the matching close, including nested rgb() components.
+static int bg_function(Word *s)
+{
+    IF (!bg_take(s,'(')) RETURN 0;
+    dword depth=1;
+    WHILE (s->p<s->end) {
+        int c=*s->p++;
+        IF (c=='(') depth++;
+        IF (c == ')') {
+            depth--;
+            IF (!depth) RETURN 1;
+        }
+    }
+    RETURN 0;
+}
+
+static int bg_is_gradient(Word name)
+{
+    RETURN name.end-name.p>=8 && bg_eq((Word){name.end-8,name.end},"gradient",8);
+}
+
+// Upstream chooses one solid fill. The second stop replaces an initial
+// hairline. A transparent stop leaves the underlying color visible.
+static int bg_gradient(Word s,dword base)
+{
+    int first=INVALID,second=INVALID,hairline=0,stops=0;
+    WHILE (s.p<s.end) {
+        bg_skip(&s);
+        IF (s.p==s.end) BREAK;
+        IF (bg_take(&s,',')) CONTINUE;
+        Word tok={s.p,s.p};
+        WHILE (s.p<s.end && *s.p>32 && *s.p!=',' && *s.p!='(') s.p++;
+        IF (s.p<s.end && *s.p=='(' && !bg_function(&s)) RETURN INVALID;
+        tok.end=s.p;
+        int c=bg_color_word(tok,base,0);
+        IF (c==CLEAR) RETURN CLEAR;
+        IF (c<0) CONTINUE;
+        IF (!stops) first=c;
+        stops++;
+        IF (stops==2) {
+            second=c;
+            bg_skip(&s);
+            Word pos={s.p,s.p};
+            WHILE (pos.end<s.end && *pos.end>32 && *pos.end!=',') pos.end++;
+            hairline=EQ(pos,"0") || EQ(pos,"0px") || EQ(pos,"1px") || EQ(pos,"2px");
+        }
+    }
+    RETURN hairline ? second : first;
+}
+
+int wv_css_color(const byte *p,dword len,dword base)
+{
+    Word w={p,p+len},name={p,p};
+    WHILE (name.end<w.end && *name.end!='(' && *name.end>32) name.end++;
+    IF (bg_is_gradient(name)) {
+        Word rest={name.end,w.end};
+        IF (!bg_function(&rest)) RETURN INVALID;
+        int c=bg_gradient((Word){name.end+1,rest.p-1},base);
+        RETURN c==CLEAR ? INVALID : c;
+    }
+    RETURN bg_color_word(w,base,1);
+}
+
+// Percentages are bitwise complements. Zero size denotes auto. Negative
+// sprite offsets occupy a separate range from the percentage encodings.
+enum {CONTAIN=-2001,COVER=-2002,OFFSET=-4096};
+static int bg_measure(Word s,int size,int *v)
+{
+    IF (size && EQ(s,"auto")) { *v=0; RETURN 1; }
+    IF (!size) {
+        IF (EQ(s,"left") || EQ(s,"top")) { *v=~0; RETURN 1; }
+        IF (EQ(s,"center")) { *v=~50; RETURN 1; }
+        IF (EQ(s,"right") || EQ(s,"bottom")) { *v=~100; RETURN 1; }
+    }
+    int negative=!size && bg_take(&s,'-');
+    int digit, n=0, count=0;
+    WHILE ((digit = bg_digit(&s)) >= 0) {
+        n = n * 10 + digit;
+        IF (n>32768) RETURN 0;
+        count++;
+    }
+    IF (!count || (size && !n)) RETURN 0;
+    IF (EQ(s,"%") && !negative && n<=(size?1000:100)) n=~n;
+    ELSE IF (!EQ(s,"px") && (s.p!=s.end || n)) RETURN 0;
+    *v=negative ? OFFSET-n : n;
+    RETURN 1;
+}
+
+enum {ALL,IMAGE,REPEAT,POSITION,SIZE};
+// Return a blended RGB value, INVALID to keep the previous color, or
+// CLEAR to reset a shorthand without an opaque color.
+int wv_bg_property(Source *source,const byte *p,dword len,int kind,dword owner,dword base)
+{
+    Word s={p,p+len},url={0,0};
+    Brush b=source->brush;
+    IF (len>65535) RETURN INVALID;
+    IF (kind==ALL) b=(Brush){0,3,0,0,0,0};
+    int color=INVALID,gradient=INVALID,seen=0,position=0,vertical=0,sizing=kind==SIZE,sizes=0;
+    WHILE (s.p<s.end) {
+        bg_skip(&s);
+        IF (s.p==s.end) BREAK;
+        IF (kind==ALL && bg_take(&s,'/')) { sizing=1; CONTINUE; }
+        Word tok={s.p,s.p};
+        WHILE (s.p<s.end && *s.p>32 && *s.p!='(' && *s.p!='/') s.p++;
+        tok.end=s.p;
+        IF (tok.p==tok.end) RETURN INVALID;
+        IF ((kind==ALL || kind==IMAGE) && EQ(tok,"url") && bg_take(&s,'(')) {
+            bg_skip(&s);
+            int quote=0;
+            IF (s.p<s.end && (*s.p=='"' || *s.p==39)) quote=*s.p++;
+            url.p=s.p;
+            WHILE (s.p<s.end && *s.p!=(quote?quote:')')) s.p++;
+            url.end=s.p;
+            IF (quote && !bg_take(&s,quote)) RETURN INVALID;
+            IF (!quote) WHILE (url.end>url.p && url.end[-1]<=32) url.end--;
+            bg_skip(&s);
+            IF (!bg_take(&s,')') || url.end-url.p>=4096) RETURN INVALID;
+            seen=1;
+            CONTINUE;
+        }
+        IF ((kind==ALL || kind==IMAGE) && bg_is_gradient(tok)) {
+            const byte *start=s.p;
+            IF (!bg_function(&s)) RETURN INVALID;
+            gradient=bg_gradient((Word){start+1,s.p-1},base);
+            IF (gradient==INVALID) RETURN INVALID;
+            seen=1;
+            CONTINUE;
+        }
+        IF ((kind==ALL || kind==IMAGE) && EQ(tok,"none")) {seen=1; url.p=0; CONTINUE;}
+        IF (kind==ALL || kind==REPEAT) {
+            IF (EQ(tok,"repeat")) { b.repeat=3; CONTINUE; }
+            IF (EQ(tok,"no-repeat")) { b.repeat=0; CONTINUE; }
+            IF (EQ(tok,"repeat-x")) { b.repeat=1; CONTINUE; }
+            IF (EQ(tok,"repeat-y")) { b.repeat=2; CONTINUE; }
+        }
+        IF (sizing && sizes<2) {
+            int n;
+            IF (!sizes && (EQ(tok,"contain") || EQ(tok,"cover"))) {
+                b.w=EQ(tok,"contain") ? CONTAIN : COVER;
+                b.h=0; sizes=2; CONTINUE;
+            }
+            IF (bg_measure(tok,1,&n)) {
+                IF (sizes) b.h=n; ELSE {b.w=n; b.h=0;}
+                sizes++;
+                CONTINUE;
+            }
+        }
+        IF (!sizing && (kind==ALL || kind==POSITION) && position<2) {
+            int n;
+            IF (bg_measure(tok,0,&n)) {
+                IF (!position) {
+                    vertical=EQ(tok,"top") || EQ(tok,"bottom");
+                    b.x=b.y=~50;
+                } ELSE IF (EQ(tok,"left") || EQ(tok,"right")) {
+                    IF (!vertical) b.y=b.x;
+                    vertical=1;
+                }
+                IF (vertical^position) b.y=n; ELSE b.x=n;
+                position++;
+                CONTINUE;
+            }
+        }
+        IF (kind!=ALL) RETURN INVALID;
+        IF (s.p<s.end && *s.p=='(') {
+            IF (!bg_function(&s)) RETURN INVALID;
+            tok.end=s.p;
+        }
+        int ink=bg_color_word(tok,base,0);
+        IF (ink!=INVALID) color=ink;
+    }
+    IF (seen || kind==ALL) {
+        dword n=url.p ? url.end-url.p : 0;
+        FOR (dword i=0;i<n;i++) source->url[i]=url.p[i];
+        source->url[n]=0;
+        source->owner=owner;
+    }
+    source->brush=b;
+    IF (gradient>=0) RETURN gradient;
+    IF (kind==ALL && color==INVALID) RETURN CLEAR;
+    RETURN color;
+}
+
+static int bg_axis(int value, span)
+{
+    IF (value<=OFFSET) RETURN value-OFFSET;
+    IF (value>=0) RETURN value;
+    long long n=(long long)span*(~value)/100;
+    RETURN n>0x3fffffff ? 0x3fffffff : (int)n;
+}
+
+static int bg_sample(int pos, span, repeat, samples)
+{
+    IF ((dword)pos>=(dword)span) {
+        IF (!repeat) RETURN -1;
+        pos%=span;
+        IF (pos<0) pos+=span;
+    }
+    RETURN (long long)pos*samples/span;
+}
+
+static int bg_ratio(int a, b, c)
+{
+    long long n=(long long)a*b/c;
+    IF (n < 1) RETURN 1;
+    IF (n > 0x3fffffff) RETURN 0x3fffffff;
+    RETURN (int)n;
+}
+
+void wv_bg_paint(const Box *box,const Image *image,dword *frame,int stride,int height,int scroll)
+{
+    const Brush *b=&box->brush;
+    int x=box->left+box->border[3], y=box->top+box->border[0]-scroll;
+    int width=box->right-box->border[1]-x, h=box->bottom-box->border[2]-scroll-y;
+    int iw=image->original_w,ih=image->original_h;
+    IF (width<=0 || h<=0 || iw<=0 || ih<=0 || image->w<=0 || image->h<=0) RETURN;
+    int tw,th;
+    IF (b->w==COVER || b->w==CONTAIN) {
+        IF (((long long)width*ih >= (long long)h*iw)==(b->w==COVER)) {
+            tw=width; th=bg_ratio(tw,ih,iw);
+        } ELSE { th=h; tw=bg_ratio(th,iw,ih); }
+    } ELSE {
+        tw=bg_axis(b->w,width); th=bg_axis(b->h,h);
+        IF (!tw) tw=th ? bg_ratio(th,iw,ih) : iw;
+        IF (!th) th=bg_ratio(tw,ih,iw);
+    }
+    IF (tw<=0 || th<=0) RETURN;
+    int dx=bg_axis(b->x,width-tw),dy=bg_axis(b->y,h-th);
+    int left=x, top=y, right=x+width, bottom=y+h;
+    int i, j, sx, sy;
+    const dword *row;
+    // Clip the destination only. Tile coordinates still start at (x,y).
+    IF (left < 0) left = 0;
+    IF (top < 0) top = 0;
+    IF (right > stride) right = stride;
+    IF (bottom > height) bottom = height;
+    FOR (j = top; j < bottom; j++) {
+        sy = bg_sample(j-y-dy, th, b->repeat & 2, image->h);
+        IF (sy < 0) CONTINUE;
+        row = image->pixels + sy * image->w;
+        FOR (i = left; i < right; i++) {
+            sx = bg_sample(i-x-dx, tw, b->repeat & 1, image->w);
+            IF (sx >= 0) frame[j*stride+i] = row[sx];
+        }
+    }
+}

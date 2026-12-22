@@ -1,0 +1,602 @@
+// WebView selector engine. The path runs from body through the current tag.
+// A mask records which nodes match a selector prefix. This avoids enumerating
+// combinations of nested :is() alternatives or backtracking over ancestors.
+typedef struct __attribute__((packed)) {const byte *p,*end;} Span;
+typedef struct __attribute__((packed)) {
+    dword selector, length, values, end, rank;
+    qword order;
+} Rule;
+_Static_assert(sizeof(Rule)==28,"packed CSS rule stride");
+typedef struct __attribute__((packed)) {
+    dword offset;
+    word length,parent,index,children;
+    word group,position,group_size,collision;
+    dword end;
+    word previous,last_child;
+    byte role,mapped,closed,flags;
+} Node;
+_Static_assert(sizeof(Node)==32,"sheet_tree node stride");
+typedef struct { dword offset,index; } Close;
+typedef struct __attribute__((packed)) {
+    dword count,open,closes,inline_table;
+    word buckets[1024];
+    Node nodes[8193];
+    Close closing[8192];
+} Tree;
+_Static_assert(sizeof(Tree)==16+2048+8193*32+8192*8,"sheet_tree size");
+typedef struct __attribute__((packed)) {Span tag,id,classes; const byte *key; const Node *node;} Cache;
+_Static_assert(sizeof(Cache)==64,"sheet_keys stride");
+typedef struct {
+    const byte *raw;
+    const Span *parents;
+    Span self;
+    Cache *cache;
+    Tree *tree;
+    int last;
+    dword *budget;
+} Path;
+typedef struct {byte yes[66];} Mask;
+
+static int sel_peek(Span s)
+{
+    IF (s.p < s.end) RETURN DSBYTE[s.p];
+    RETURN 0;
+}
+static int sel_take(Span *s,int c) {
+    IF (s->p >= s->end) || (DSBYTE[s->p] != c) RETURN 0;
+    s->p++;
+    RETURN 1;
+}
+static void sel_space(Span *s) {
+    WHILE (s->p < s->end) && (DSBYTE[s->p] <= 32) s->p++;
+}
+static int sel_lower(int c)
+{
+    IF (c >= 'A') && (c <= 'Z') RETURN c + 32;
+    RETURN c;
+}
+static int sel_equal(Span a,Span b,int fold) {
+    IF (!a.p || a.end-a.p!=b.end-b.p) RETURN 0;
+    WHILE (a.p<a.end) {
+        int c=*a.p++, d=*b.p++;
+        IF (c!=d && (!fold || sel_lower(c)!=sel_lower(d))) RETURN 0;
+    }
+    RETURN 1;
+}
+#define WORD(x) ((Span){(const byte *)(x),(const byte *)(x)+sizeof(x)-1})
+#define IS(s,x) sel_equal(s,WORD(x),1)
+static Span sel_name(Span *s) {
+    const byte *p=s->p;
+    WHILE (s->p<s->end) {
+        int c=sel_lower(DSBYTE[s->p]);
+        IF (c<128 && c!='-' && c!='_' && !(c>='a' && c<='z') && !(c>='0' && c<='9')) BREAK;
+        s->p++;
+    }
+    RETURN (Span){p,s->p};
+}
+static Span sel_quoted(Span *s) {
+    byte q=DSBYTE[s->p];
+    s->p++;
+    const byte *p=s->p;
+    WHILE (s->p < s->end) && (DSBYTE[s->p] != q) s->p++;
+    Span value={p,s->p};
+    IF (!sel_take(s,q)) value.p=0;
+    RETURN value;
+}
+#include "tag-scan-translated.h"
+
+// SysV returns the two full-width fields in RAX and RDX. HTML layout
+// can retain this span through a nested lookup without copying the page.
+typedef struct {addr start,length;} AttrValue;
+AttrValue wv_attribute(addr begin,addr end,addr key) {
+    AttrValue result;
+    result.start=wv_attr_span(begin,end,key,0,(addr)&result.length);
+    RETURN result;
+}
+static Span sel_attr(Span html,Span key) {
+    addr length;
+    addr p=wv_attr_span((addr)html.p,(addr)html.end,(addr)key.p,(addr)key.end,#length);
+    RETURN (Span){(const byte *)p,(const byte *)(p+length)};
+}
+static Span sel_html(Path *path,int i) {
+    RETURN i==path->last ? path->self : path->parents[i];
+}
+static Span sel_tag(const byte *raw,const Node *n) {
+    const byte *end=raw+n->offset;
+    RETURN (Span){end-n->length,end};
+}
+static int sel_has_table(Span s) {
+    FOR (;s.end-s.p>=5;s.p++)
+        IF (sel_lower(s.p[0])=='t' && sel_lower(s.p[1])=='a' && sel_lower(s.p[2])=='b' &&
+            sel_lower(s.p[3])=='l' && sel_lower(s.p[4])=='e') RETURN 1;
+    RETURN 0;
+}
+enum { INLINE_STYLE=1, LIVE=2, CHECKED=4, EMPTY_NODE=8 };
+void wv_record_tag(Tree *tree,const byte *raw,const byte *attrs,const byte *end,int close) {
+    IF (tree->count>=8192) RETURN;
+    Span name={attrs,attrs};
+    WHILE (name.p>raw && name.p[-1]!='<') {
+        IF (close && name.p[-1]=='/') BREAK;
+        name.p--;
+    }
+    IF (name.end-name.p>65535) RETURN;
+    dword parent=tree->open;
+    IF (close) {
+        FOR (int i=0;parent && i<64;i++) {
+            Node *n=tree->nodes+parent;
+            IF (sel_equal(name,sel_tag(raw,n),1)) {
+                n->closed=1;
+                // Comments do not make a node nonempty, text (even a
+                // whitespace text node) does. End points at the opening >.
+                IF (!n->children && name.p-raw>=2) {
+                    const byte *p=raw+n->end+1,*limit=name.p-2;
+                    WHILE (limit-p>=7 && p[0]=='<' && p[1]=='!' && p[2]=='-' && p[3]=='-') {
+                        p+=4;
+                        WHILE (limit-p>=3 && !(p[0]=='-' && p[1]=='-' && p[2]=='>')) p++;
+                        IF (limit-p<3) BREAK;
+                        p+=3;
+                    }
+                    IF (p==limit) n->flags|=EMPTY_NODE;
+                }
+                tree->closing[tree->closes++]=(Close){attrs-raw,parent};
+                tree->open=n->parent;
+                BREAK;
+            }
+            parent=n->parent;
+        }
+        RETURN;
+    }
+    IF (parent) {
+        Span prev=sel_tag(raw,tree->nodes+parent);
+        IF (((IS(name,"li") || IS(name,"p") || IS(name,"option") || IS(name,"tr")) &&
+              sel_equal(name,prev,1)) ||
+             ((IS(name,"td") || IS(name,"th")) && (IS(prev,"td") || IS(prev,"th"))))
+            parent=tree->nodes[parent].parent;
+    }
+    Node *n=tree->nodes+(++tree->count);
+    n->offset=attrs-raw;
+    n->end=end-raw;
+    n->role=n->mapped=n->closed=0;
+    // The table keyword can come from a custom property in a stylesheet
+    // even when all display declarations are inline.
+    Span style=sel_attr((Span){attrs,end},WORD("style"));
+    n->flags=style.p ? INLINE_STYLE : 0;
+    IF (style.p && sel_has_table(style)) tree->inline_table=1;
+    n->length=name.end-name.p;
+    n->parent=parent;
+    n->index=++tree->nodes[parent].children;
+    n->children=n->last_child=0;
+    n->previous=tree->nodes[parent].last_child;
+    tree->nodes[parent].last_child=tree->count;
+    // The first element of each (parent, tag name) group owns its count.
+    // Once the metadata pass ends, forward and reverse queries are O(1).
+    dword hash=parent;
+    FOR (const byte *p=name.p;p<name.end;p++) hash=hash*33+sel_lower(*p);
+    dword bucket=hash%1024;
+    dword group=tree->buckets[bucket];
+    WHILE (group) {
+        Node *first=tree->nodes+group;
+        IF (first->parent==parent && sel_equal(sel_tag(raw,first),name,1)) BREAK;
+        group=first->collision;
+    }
+    IF (!group) {
+        group=tree->count;
+        n->group_size=0;
+        n->collision=tree->buckets[bucket];
+        tree->buckets[bucket]=group;
+    }
+    n->group=group;
+    n->position=++tree->nodes[group].group_size;
+    IF ((end>attrs && end[-1]=='/') || IS(name,"img") || IS(name,"br") || IS(name,"hr") ||
+        IS(name,"input") || IS(name,"link") || IS(name,"meta") || IS(name,"base") ||
+        IS(name,"area") || IS(name,"embed") || IS(name,"col") || IS(name,"param") ||
+        IS(name,"source") || IS(name,"track") || IS(name,"wbr") || IS(name,"script") ||
+        IS(name,"style") || IS(name,"title") || IS(name,"iframe") || IS(name,"textarea")) {
+        IF (!IS(name,"script") && !IS(name,"style") && !IS(name,"title") &&
+            !IS(name,"textarea") && !IS(name,"iframe")) n->flags|=EMPTY_NODE;
+        tree->open=parent;
+    } ELSE tree->open=tree->count;
+}
+static Node *sel_index(Tree *tree,dword offset) {
+    dword lo=1, hi=tree->count;
+    WHILE (lo<=hi) {
+        dword mid=(lo+hi)/2;
+        Node *n=tree->nodes+mid;
+        IF (n->offset==offset) RETURN n;
+        IF (n->offset<offset) lo=mid+1;
+        ELSE hi=mid-1;
+    }
+    RETURN 0;
+}
+// State 2 restores the attribute default. [checked] always tests the markup.
+void wv_checked(Tree *tree,dword offset,dword state) {
+    Node *n=sel_index(tree,offset);
+    IF (!n) RETURN;
+    n->flags=(n->flags&~(LIVE|CHECKED)) | (state==2 ? 0 : LIVE | (state ? CHECKED : 0));
+}
+static Cache *sel_node(Path *path,int i) {
+    Cache *c=path->cache+i;
+    Span tag=sel_html(path,i);
+    IF (tag.p!=c->key) {
+        c->key=tag.p;
+        c->tag=(Span){tag.p,tag.p};
+        WHILE (c->tag.p>path->raw && c->tag.p[-1]!='<') c->tag.p--;
+        c->id=sel_attr(tag,WORD("id"));
+        c->classes=sel_attr(tag,WORD("class"));
+        c->node=sel_index(path->tree,tag.p-path->raw);
+    }
+    RETURN c;
+}
+// Parse An+B with bounded coefficients, including negative progressions.
+static int css_nth_parse(Span *s,int *a,int *b) {
+    sel_space(s);
+    Span probe=*s, keyword=sel_name(&probe);
+    IF (IS(keyword,"odd") || IS(keyword,"even")) {
+        *a=2; *b=IS(keyword,"odd");
+        *s=probe;
+    } ELSE {
+        int sign=sel_take(s,'-') ? -1 : 1;
+        IF (sign>0) sel_take(s,'+');
+        int n=0,digits=0;
+        WHILE ((dword)(sel_peek(*s)-'0')<10) {
+            IF (n>100000) RETURN 0;
+            n=n*10+(*s->p++-'0'); digits++;
+        }
+        IF (sel_take(s,'n') || sel_take(s,'N')) {
+            *a=sign*(digits?n:1);
+            *b=0;
+            sel_space(s);
+            IF (sel_peek(*s)=='+' || sel_peek(*s)=='-') {
+                sign=(*s->p++=='-')?-1:1;
+                sel_space(s);
+                IF ((dword)(sel_peek(*s)-'0')>=10) RETURN 0;
+                WHILE ((dword)(sel_peek(*s)-'0')<10) {
+                    IF (*b>100000) RETURN 0;
+                    *b=*b*10+(*s->p++-'0');
+                }
+                *b*=sign;
+            }
+        } ELSE {
+            IF (!digits) RETURN 0;
+            *a=0; *b=n*sign;
+        }
+    }
+    sel_space(s);
+    RETURN sel_take(s,')');
+}
+// engine/style.h uses global coefficients. Keep them local to each
+// compound so nested selectors can evaluate their own progressions.
+static int css_nth_fits(int _pos, a, b)
+{
+    int d;
+    IF (!a) RETURN _pos == b;
+    IF (a > 0) d = _pos - b;
+    ELSE {
+        d = b - _pos;
+        a = -a;
+    }
+    RETURN d >= 0 && d % a == 0;
+}
+
+static int css_match_attr(Span value,int op,Span test,int fold) {
+    IF (!value.p) RETURN 0;
+    IF (!op) RETURN 1;
+    IF (op=='=') RETURN sel_equal(value,test,fold);
+    int n=test.end-test.p;
+    IF (!n || value.end-value.p<n) RETURN 0;
+    IF (op=='~') {
+        WHILE (value.p<value.end) {
+            sel_space(&value);
+            const byte *p=value.p;
+            WHILE (value.p<value.end && *value.p>32) value.p++;
+            IF (sel_equal((Span){p,value.p},test,fold)) RETURN 1;
+        }
+        RETURN 0;
+    }
+    IF (op=='$') value.p=value.end-n;
+    IF (op=='|' && value.end-value.p>n && value.p[n]!='-') RETURN 0;
+    loop() {
+        IF (sel_equal((Span){value.p,value.p+n},test,fold)) RETURN 1;
+        value.p++;
+        IF (op!='*') || (value.end-value.p<n) BREAK;
+    }
+    RETURN 0;
+}
+
+enum {TAG,CLASS,ID,ATTRIBUTE,FORWARD,REVERSE,ONLY,LINK,ROOT,TOGGLED,EMPTY};
+static int sel_complex(Span *,Path *,Mask *,dword);
+static int sel_group(Span *s,Path *path,Mask *result,dword depth,int invert) {
+    IF (!depth) RETURN -1;
+    int highest=0;
+    Mask any, branch;
+    int last=path ? path->last : -1;
+    FOR (int i=0;i<=last;i++) any.yes[i]=0;
+    loop() {
+        int rank=sel_complex(s,path,&branch,depth-1);
+        IF (rank<0) RETURN -1;
+        IF (rank>highest) highest=rank;
+        FOR (int i=0;i<=last;i++) any.yes[i]|=branch.yes[i];
+        IF (!sel_take(s,',')) BREAK;
+    }
+    IF (!sel_take(s,')')) RETURN -1;
+    FOR (int i=0;i<=last;i++) result->yes[i]&=any.yes[i]^invert;
+    RETURN highest;
+}
+static int sel_complex(Span *s,Path *path,Mask *result,dword depth) {
+    const byte *start=s->p;
+    int rank=0, last=path ? path->last : -1;
+    FOR (int i=0;i<=last;i++) result->yes[i]=!!sel_html(path,i).p;
+    loop() {
+        sel_space(s);
+        int terms=0;
+        WHILE (s->p<s->end && *s->p>32 && *s->p!=',' && *s->p!='>' && *s->p!='+' && *s->p!='~' && *s->p!=')') {
+            int kind,op=0,fold=0,a=0,b=1,typed=0;
+            Span key={0,0},test={0,0};
+            terms++;
+            IF (sel_take(s,':')) {
+                key=sel_name(s);
+                IF (sel_take(s,'(')) {
+                    typed=IS(key,"nth-of-type") || IS(key,"nth-last-of-type");
+                    IF (typed || IS(key,"nth-child") || IS(key,"nth-last-child")) {
+                        kind=(IS(key,"nth-child") || IS(key,"nth-of-type")) ? FORWARD : REVERSE;
+                        IF (!css_nth_parse(s,&a,&b)) RETURN -1;
+                        rank+=256;
+                        goto evaluate;
+                    }
+                    int where=IS(key,"where"), invert=IS(key,"not");
+                    IF (!where && !invert && !IS(key,"is") && !IS(key,"matches") &&
+                        !IS(key,"-webkit-any") && !IS(key,"-moz-any")) RETURN -1;
+                    int sub=sel_group(s,path,result,depth,invert);
+                    IF (sub<0) RETURN -1;
+                    IF (!where) rank+=sub;
+                    CONTINUE;
+                }
+                IF (IS(key,"first-of-type")) {kind=FORWARD; typed=1;}
+                ELSE IF (IS(key,"last-of-type")) {kind=REVERSE; typed=1;}
+                ELSE IF (IS(key,"only-of-type")) {kind=ONLY; typed=1;}
+                ELSE IF (IS(key,"first-child")) kind=FORWARD;
+                ELSE IF (IS(key,"last-child")) kind=REVERSE;
+                ELSE IF (IS(key,"only-child")) kind=ONLY;
+                ELSE IF (IS(key,"link") || IS(key,"any-link")) kind=LINK;
+                ELSE IF (IS(key,"root")) kind=ROOT;
+                ELSE IF (IS(key,"empty")) kind=EMPTY;
+                ELSE IF (IS(key,"checked")) kind=TOGGLED;
+                ELSE IF (IS(key,"disabled")) kind=ATTRIBUTE;
+                ELSE RETURN -1;
+                rank+=256;
+            } ELSE IF (sel_take(s,'[')) {
+                kind=ATTRIBUTE;
+                rank+=256;
+                sel_space(s);
+                key=sel_name(s);
+                IF (key.p==key.end) RETURN -1;
+                sel_space(s);
+                IF (!sel_take(s,']')) {
+                    op=sel_peek(*s);
+                    IF (op=='~'||op=='|'||op=='^'||op=='$'||op=='*') s->p++;
+                    IF (!sel_take(s,'=')) RETURN -1;
+                    sel_space(s);
+                    IF (sel_peek(*s)=='\'' || sel_peek(*s)=='"') test=sel_quoted(s);
+                    ELSE { test=sel_name(s); IF (test.p==test.end) RETURN -1; }
+                    IF (!test.p) RETURN -1;
+                    sel_space(s);
+                    IF (sel_take(s,'i') || sel_take(s,'I')) fold=1;
+                    ELSE IF (!sel_take(s,'s')) sel_take(s,'S');
+                    sel_space(s);
+                    IF (!sel_take(s,']')) RETURN -1;
+                }
+            } ELSE {
+                IF (sel_take(s,'#')) {kind=ID; rank+=65536;}
+                ELSE IF (sel_take(s,'.')) {kind=CLASS; rank+=256;}
+                ELSE {
+                    IF (terms>1) RETURN -1;
+                    IF (sel_take(s,'*')) CONTINUE;
+                    kind=TAG;
+                    rank++;
+                }
+                key=sel_name(s);
+                IF (key.p==key.end) RETURN -1;
+            }
+evaluate:
+            FOR (int i=0;i<=last;i++) {
+                IF (!result->yes[i]) CONTINUE;
+                Cache *c=sel_node(path,i);
+                int hit;
+                IF (kind==TAG) hit=sel_equal(c->tag,key,1);
+                ELSE IF (kind==CLASS) hit=css_match_attr(c->classes,'~',key,0);
+                ELSE IF (kind==ID) hit=sel_equal(c->id,key,0);
+                ELSE IF (kind==LINK) hit=IS(c->tag,"a") && sel_attr(sel_html(path,i),WORD("href")).p;
+                ELSE IF (kind==FORWARD || kind==REVERSE || kind==ONLY) {
+                    const Node *n=c->node;
+                    hit=0;
+                    IF (n) {
+                        const Node *nodes=path->tree->nodes;
+                        int count=typed ? nodes[n->group].group_size : nodes[n->parent].children;
+                        int index=typed ? n->position : n->index;
+                        IF (kind==REVERSE) index=count+1-index;
+                        IF (kind==ONLY) hit=count==1;
+                        ELSE hit=css_nth_fits(index,a,b);
+                    }
+                }
+                ELSE IF (kind==EMPTY) hit=c->node && (c->node->flags&EMPTY_NODE);
+                ELSE IF (kind==TOGGLED) {
+                    IF (!IS(c->tag,"input")) hit=!!sel_attr(sel_html(path,i),WORD("selected")).p;
+                    ELSE IF (c->node && (c->node->flags&LIVE)) hit=!!(c->node->flags&CHECKED);
+                    ELSE hit=!!sel_attr(sel_html(path,i),WORD("checked")).p;
+                }
+                ELSE IF (kind==ROOT) hit=IS(c->tag,"body") || IS(c->tag,"html");
+                ELSE hit=css_match_attr(sel_attr(sel_html(path,i),key),op,test,fold);
+                result->yes[i]=hit;
+            }
+        }
+        IF (!terms) RETURN -1;
+        sel_space(s);
+        IF (s->p==s->end || *s->p==',' || *s->p==')') RETURN rank;
+        // A sibling is outside the ancestor mask. Re-evaluate the prefix
+        // with just the last element replaced. The cache is keyed by raw
+        // attribute address and can safely be reused by the original path.
+        const byte *prefix_end=s->p;
+        IF (sel_take(s,'+') || sel_take(s,'~')) {
+            IF (!depth) RETURN -1;
+            int adjacent=prefix_end[0]=='+';
+            FOR (int i=0;i<=last;i++) {
+                result->yes[i]=0;
+                IF (!sel_html(path,i).p) CONTINUE;
+                const Node *cur=sel_node(path,i)->node;
+                WHILE (cur && cur->previous) {
+                    IF (!*path->budget) RETURN -1;
+                    --*path->budget;
+                    cur=path->tree->nodes+cur->previous;
+                    Path other=*path;
+                    other.last=i;
+                    other.self=(Span){path->raw+cur->offset,path->raw+cur->end};
+                    Span prefix={start,prefix_end};
+                    Mask matched;
+                    IF (sel_complex(&prefix,&other,&matched,depth-1)<0) RETURN -1;
+                    IF (matched.yes[i]) { result->yes[i]=1; BREAK; }
+                    IF (adjacent) BREAK;
+                }
+            }
+            CONTINUE;
+        }
+        int direct=sel_take(s,'>'), ancestor=0;
+        FOR (int i=0;i<=last;i++) {
+            int old=result->yes[i];
+            result->yes[i]=ancestor && sel_html(path,i).p;
+            ancestor=direct ? old : (ancestor|old);
+        }
+    }
+}
+
+// Bounded engine/style.h css_list_comma. A comma in a quoted value,
+// attribute or functional pseudo-class belongs to the current selector.
+static addr css_list_comma(addr _s, addr end)
+{
+    addr p = _s;
+    int d = 0, brackets = 0;
+    byte c, quote = 0;
+    WHILE (p < end) {
+        c = DSBYTE[p];
+        IF (quote) {
+            IF (c == quote) quote = 0;
+        }
+        ELSE IF (c == 0x27) || (c == '"') quote = c;
+        ELSE IF (c == '(') d++;
+        ELSE IF (c == ')') && (d) d--;
+        ELSE IF (c == '[') brackets++;
+        ELSE IF (c == ']') && (brackets) brackets--;
+        ELSE IF (c == ',') && (!d) && (!brackets) RETURN p;
+        p++;
+    }
+    RETURN end;
+}
+
+// Count trailing whitespace in the low dword, but exclude it from parsing.
+// The high dword carries specificity, or -1 for an unsupported selector.
+qword wv_selector_rank(const byte *start,dword size)
+{
+    addr p = css_list_comma((addr)start, (addr)(start+size));
+    dword len = p - (addr)start;
+    WHILE (p > (addr)start) && (DSBYTE[p-1] <= 32) p--;
+    Span part={start,(const byte *)p};
+    int rank=part.end-start>255 ? -1 : sel_complex(&part,0,0,6);
+    IF (part.p!=part.end) rank=-1;
+    RETURN ((qword)(dword)rank<<32)|len;
+}
+dword wv_select(const byte *text,const Rule *rules,Rule const **matches,
+                   const byte *raw,const Span *parents,qword info) {
+    dword depth=info, total=info>>32;
+    IF (depth>64 || total>256) RETURN 0;
+    const Span *self=parents+65;
+    Cache *cache=(Cache *)(self+1);
+    typedef struct __attribute__((packed)) {Tree *tree;} TreePtr;
+    Tree *tree=((const TreePtr *)(cache+66))->tree;
+    dword budget=8192;
+    Path path={raw,parents,*self,cache,tree,depth+(parents[depth].p!=self->p),&budget};
+    dword count=0;
+    FOR (dword i=0;i<total;i++) {
+        const Rule *r=rules+i;
+        Span part={text+r->selector,text+r->selector+r->length};
+        Mask result;
+        IF (sel_complex(&part,&path,&result,6)>=0 && result.yes[path.last]) matches[count++]=r;
+    }
+    RETURN count;
+}
+
+// Display-table boxes use the existing HTML table engine. Preserve the DOM
+// names so selectors such as .row > div:first-child still match their source.
+// Constants mirror html-token.inc.
+enum { TABLE=20, ROW=21, CELL=22, CAPTION=27, GROUP=39 };
+static int sel_table_native(Span tag) {
+    IF (IS(tag,"table")) RETURN TABLE;
+    IF (IS(tag,"tr")) RETURN ROW;
+    IF (IS(tag,"th") || IS(tag,"td")) RETURN CELL;
+    IF (IS(tag,"tbody") || IS(tag,"thead") || IS(tag,"tfoot")) RETURN GROUP;
+    RETURN 0;
+}
+int wv_table_needed(const Tree *tree,const byte *css,dword len) {
+    RETURN tree->count && (tree->inline_table || sel_has_table((Span){css,css+len}));
+}
+// Return an index and depth for the ordinary cascade. The layout and width
+// probes use the same cached roles even while skipping nested tables.
+qword wv_table_node(Tree *t,const byte *raw,Span *parents,
+                                 dword prev,dword role,int stylesheet) {
+    IF (prev) t->nodes[prev].role=role;
+    FOR (dword i=prev+1;i<=t->count;i++) {
+        Node *n=t->nodes+i;
+        Span name=sel_tag(raw,n);
+        n->mapped=0;
+        n->role=sel_table_native(name);
+        IF (n->role || !n->closed || (!stylesheet && !(n->flags&INLINE_STYLE))) CONTINUE;
+        IF (IS(name,"body") || IS(name,"head") || IS(name,"html") ||
+            IS(name,"style") || IS(name,"script") || IS(name,"title") ||
+            IS(name,"textarea") || IS(name,"select") || IS(name,"form")) CONTINUE;
+        dword chain[64],depth=0,p=n->parent;
+        parents[0]=(Span){0,0};
+        WHILE (p && depth<64) {
+            Node *a=t->nodes+p;
+            Span tag=sel_tag(raw,a);
+            IF (IS(tag,"body")) { parents[0]=(Span){raw+a->offset,raw+a->end}; BREAK; }
+            IF (IS(tag,"html")) BREAK;
+            chain[depth++]=p;
+            p=a->parent;
+        }
+        IF (depth==64) CONTINUE;
+        FOR (dword j=0;j<depth;j++) {
+            Node *a=t->nodes+chain[depth-j-1];
+            parents[j+1]=(Span){raw+a->offset,raw+a->end};
+        }
+        parents[65]=(Span){raw+n->offset,raw+n->end};
+        RETURN ((qword)depth<<32)|i;
+    }
+    // table_has_cells: only rows and row groups may intervene. A table
+    // containing ordinary flow content must stay a block, as in layout.h.
+    dword tables=0;
+    FOR (dword i=1;i<=t->count;i++) {
+        Node *n=t->nodes+i;
+        IF (n->role!=CELL) CONTINUE;
+        Node *p=t->nodes+n->parent;
+        IF (p->role==ROW) p=t->nodes+p->parent;
+        IF (p->role==GROUP) p=t->nodes+p->parent;
+        IF (p->role!=TABLE) CONTINUE;
+        FOR (Node *a=n;a!=p;a=t->nodes+a->parent) a->mapped=a->role;
+        p->mapped=TABLE;
+        tables++;
+    }
+    IF (tables) FOR (dword i=1;i<=t->count;i++) {
+        Node *n=t->nodes+i;
+        IF (n->role==CAPTION && t->nodes[n->parent].mapped==TABLE) n->mapped=CAPTION;
+    }
+    RETURN (qword)tables<<32;
+}
+dword wv_table_tag(const Tree *tree,dword offset,int close) {
+    dword lo=0,hi=close ? tree->closes : tree->count;
+    WHILE (lo<hi) {
+        dword mid=(lo+hi)/2;
+        dword value=close ? tree->closing[mid].offset : tree->nodes[mid+1].offset;
+        IF (value==offset) RETURN tree->nodes[close ? tree->closing[mid].index : mid+1].mapped;
+        IF (value<offset) lo=mid+1;
+        ELSE hi=mid;
+    }
+    RETURN 0;
+}

@@ -1,0 +1,287 @@
+// Port of engine/layout.h grid_children. Each column participates in
+// intrinsic measurement once, even when several rows use the same track.
+#define GRID_COLS 16
+#define GRID_ROWS 96
+typedef struct { int width,weight,minimum,preferred,automatic,clip,capped; } Track;
+static Token grid_trim(Token t) {
+    WHILE (t.p<t.end && *t.p<=32) t.p++;
+    WHILE (t.end>t.p && t.end[-1]<=32) t.end--;
+    RETURN t;
+}
+static Token grid_part(Token *s,int separator) {
+    *s=grid_trim(*s);
+    Token a={s->p,s->p};
+    int nest=0;
+    WHILE (s->p<s->end) {
+        int c=*s->p;
+        IF (!nest && (separator ? c==separator : c<=32)) BREAK;
+        nest+=(c=='(')-(c==')');
+        s->p++;
+    }
+    a.end=s->p;
+    IF (s->p<s->end) s->p++;
+    RETURN grid_trim(a);
+}
+static int grid_function(Token *s,const char *name) {
+    IF (s->p>=s->end || s->end[-1]!=')') RETURN 0;
+    Token function_name={s->p,s->p};
+    WHILE (function_name.end<s->end && *function_name.end!='(') function_name.end++;
+    IF (function_name.end==s->end || !fx_equal(function_name,name)) RETURN 0;
+    s->p=function_name.end+1;
+    s->end--;
+    RETURN 1;
+}
+static int grid_weight(Token t) {
+    IF (t.end-t.p<3 || (t.end[-2]|32)!='f' || (t.end[-1]|32)!='r') RETURN 0;
+    t.end-=2;
+    Token whole=grid_part(&t,'.');
+    int n=whole.p==whole.end ? 0 : fx_number(whole,0);
+    IF (n<0) RETURN 0;
+    RETURN 10*n+(t.p<t.end && (dword)(*t.p-'0')<10 ? *t.p-'0' : 0);
+}
+static int grid_tracks(Track *tr,Token s,int width,int gap,int count) {
+    // css_grid_list: parse a repeated group once, then copy complete
+    // track records. A repeat cannot contain another repeat.
+    Token rest={0};
+    int n=0,first=0,remaining=0;
+    WHILE (n<GRID_COLS) {
+        IF (s.p==s.end) {
+            IF (!remaining) BREAK;
+            IF (first==n) RETURN 0;
+            int end=n;
+            WHILE (--remaining && n<GRID_COLS)
+                FOR (int j=first;j<end && n<GRID_COLS;j++) {tr[n]=tr[j];n++;}
+            remaining=0;
+            s=rest;
+            CONTINUE;
+        }
+        // Track line names do not consume a column (style.h css_grid_put).
+        s=grid_trim(s);
+        IF (s.p<s.end && *s.p=='[') {
+            WHILE (s.p<s.end && *s.p!=']') s.p++;
+            IF (s.p==s.end) RETURN 0;
+            s.p++;
+            CONTINUE;
+        }
+        Token t=grid_part(&s,0);
+        IF (t.p==t.end) BREAK;
+        int copies=1,fit=0,minimum=0,clip=0,capped=0;
+        IF (grid_function(&t,"repeat")) {
+            IF (remaining) RETURN 0;
+            Token k=grid_part(&t,',');
+            fit=fx_equal(k,"auto-fit");
+            IF (!fit && !fx_equal(k,"auto-fill")) {
+                remaining=fx_number(k,0);
+                IF (remaining<=0) RETURN 0;
+                rest=s;
+                first=n;
+                s=grid_trim(t);
+                CONTINUE;
+            }
+            copies=-1;
+            t=grid_trim(t);
+        }
+        IF (grid_function(&t,"minmax")) {
+            Token low=grid_part(&t,',');
+            minimum=fx_max(0,fx_number(low,1));
+            capped=1;
+            clip=minimum==0;
+            t=grid_trim(t);
+        }
+        IF (copies<0) {
+            IF (!minimum) minimum=fx_number(t,1);
+            IF (minimum<=0) RETURN 0;
+            copies=fx_max(1,(width+gap)/(minimum+gap));
+            IF (fit) copies=fx_min(copies,count);
+            minimum=fx_min(width,minimum);
+        }
+        int fixed=fx_parse_basis(t),weight=grid_weight(t);
+        IF (fixed<-1) fixed=(int)((long long)width*(-fixed-1)/100);
+        IF (fixed==-1 && !weight && !fx_equal(t,"auto") && !fx_equal(t,"min-content")
+            && !fx_equal(t,"max-content")) RETURN 0;
+        WHILE (copies-->0 && n<GRID_COLS) {
+            Track *a=tr+n++;
+            a->capped=capped && fixed>=0;
+            a->width=a->capped ? fx_max(minimum,fixed) : fx_max(0,fixed);
+            a->weight=weight;
+            a->automatic=!weight && fixed==-1;
+            a->minimum=minimum;
+            a->preferred=0;
+            a->clip=clip;
+        }
+    }
+    RETURN n;
+}
+static int grid_name(Token a,Token b) {
+    IF (a.end-a.p!=b.end-b.p) RETURN 0;
+    WHILE (a.p<a.end) IF (*a.p++!=*b.p++) RETURN 0;
+    RETURN 1;
+}
+// Resolve named rectangles without sorting the DOM or changing link order.
+static int grid_areas(Item *items,int count,Token s) {
+    int rows=0,cols=0;
+    FOR (int i=0;i<count;i++) items[i].row=-1;
+    WHILE (s.p<s.end && rows<GRID_ROWS) {
+        s=grid_trim(s);
+        IF (s.p==s.end) BREAK;
+        int q=*s.p++;
+        IF (q!=39 && q!=34) RETURN 0;
+        Token line={s.p,s.p};
+        WHILE (s.p<s.end && *s.p!=q) s.p++;
+        IF (s.p==s.end) RETURN 0;
+        line.end=s.p++;
+        int col=0;
+        WHILE (line.p<line.end) {
+            Token name=fx_next(&line);
+            IF (name.p==name.end) BREAK;
+            IF (col>=GRID_COLS) RETURN 0;
+            IF (*name.p!='.') FOR (int i=0;i<count;i++) {
+                Item *a=items+i;
+                IF (!a->area.p || !grid_name(a->area,name)) CONTINUE;
+                IF (a->row<0) {a->row=rows;a->column=col;}
+                IF (col<a->column) RETURN 0;
+                a->span=col-a->column+1;
+                a->rows=rows-a->row+1;
+            }
+            col++;
+        }
+        IF (rows && col!=cols) RETURN 0;
+        cols=col;
+        rows++;
+    }
+    FOR (int i=0;i<count;i++) IF (items[i].row<0) RETURN 0;
+    RETURN cols;
+}
+static int grid_columns(Item *items,int count,int width,const Options *o) {
+    Track tracks[GRID_COLS];
+    int gap=o->gap,n=grid_tracks(tracks,o->tracks,width,gap,count);
+    IF (o->areas.p) {
+        int cols=grid_areas(items,count,o->areas);
+        IF (!cols) RETURN 0;
+        WHILE (n<cols) {
+            Track *t=tracks+n++;
+            t->width=t->weight=t->minimum=t->preferred=t->clip=t->capped=0;
+            t->automatic=1;
+        }
+    } ELSE {
+        IF (!n) RETURN 0;
+        int fixed=0;
+        FOR (int i=0;i<count;i++) IF (items[i].own)
+            fixed=fx_max(fixed,items[i].own+items[i].left+items[i].right+items[i].inset);
+        FOR (int j=0;j<n;j++) IF (!tracks[j].weight) fixed=0;
+        IF (fixed) n=fx_min(n,fx_max(1,(width+gap)/(fixed+gap)));
+        int col=0,row=0;
+        FOR (int i=0;i<count;i++) {
+            Item *a=items+i;
+            int span=fx_max(1,fx_min(n,a->span));
+            IF (a->column>0) {
+                int start=fx_min(n,a->column)-1;
+                IF (start<col) row++;
+                col=start;
+            } ELSE IF (col+span>n) {row++;col=0;}
+            a->column=col;
+            a->span=fx_min(span,n-col);
+            a->row=row;
+            a->rows=1;
+            col+=a->span;
+            IF (col>=n) {col=0;row++;}
+        }
+    }
+    FOR (int i=0;i<count;i++) {
+        Item *a=items+i;
+        IF (a->span!=1) CONTINUE;
+        Track *t=tracks+a->column;
+        int inset=a->inset+a->left+a->right;
+        IF (!t->capped && !t->clip && !a->clip)
+            t->minimum=fx_max(t->minimum,a->minimum+inset);
+        t->preferred=fx_max(t->preferred,fx_max(a->ideal+inset,t->minimum));
+    }
+    int free=width-(n-1)*gap,weight=0,autos=0,give=0,reserve=0;
+    FOR (int j=0;j<n;j++) {
+        Track *t=tracks+j;
+        IF (t->automatic) {
+            autos++;
+            t->width=t->preferred;
+            give+=t->width-t->minimum;
+        }
+        IF (t->weight) reserve+=t->minimum;
+        free-=t->width;
+        weight+=t->weight;
+    }
+    // layout.h grid_children: shrink minmax tracks with a length cap
+    // before dividing the remaining room among fractional tracks.
+    FOR (int j=0;j<n && free<reserve;j++) {
+        Track *t=tracks+j;
+        IF (!t->capped) CONTINUE;
+        int take=fx_min(reserve-free,t->width-t->minimum);
+        t->width-=take;
+        free+=take;
+    }
+    int need=fx_min(give,reserve-free);
+    FOR (int j=0;j<n && need>0 && give;j++) {
+        Track *t=tracks+j;
+        IF (!t->automatic) CONTINUE;
+        int extra=t->width-t->minimum;
+        int take=(long long)need*extra/give;
+        t->width-=take;free+=take;need-=take;give-=extra;
+    }
+    IF (!weight) {
+        FOR (int j=0;j<n && free>0;j++) IF (tracks[j].automatic) {
+            int extra=free/autos--;
+            tracks[j].width+=extra;
+            free-=extra;
+        }
+    }
+    FOR (int j=0;j<n && weight;j++) {
+        Track *t=tracks+j;
+        IF (!t->weight || (long long)free*t->weight>=(long long)t->minimum*weight) CONTINUE;
+        t->width=t->minimum;
+        free-=t->width;weight-=t->weight;t->weight=0;
+        j=-1;
+    }
+    FOR (int j=0;j<n;j++) {
+        Track *t=tracks+j;
+        IF (!t->weight) CONTINUE;
+        t->width=(long long)free*t->weight/weight;
+        free-=t->width;weight-=t->weight;
+    }
+    FOR (int i=0;i<count;i++) {
+        Item *a=items+i;
+        int x=0,w=-gap;
+        FOR (int j=0;j<a->column;j++) x+=tracks[j].width+gap;
+        FOR (int j=0;j<a->span;j++) w+=tracks[a->column+j].width+gap;
+        a->x=x+a->left;
+        a->width=fx_max(1,w-a->left-a->right);
+        a->last=i==count-1;
+        a->box=0;
+    }
+    RETURN 1;
+}
+// Measure all cells at the same origin. Delay final Y placement until the
+// last cell closes so a late cell can enlarge an earlier row.
+int wv_grid_heights(Item *items,int count,const Options *o) {
+    int h[GRID_ROWS+1],n=0;
+    FOR (int i=0;i<count;i++) n=fx_max(n,items[i].row+items[i].rows);
+    IF (n>GRID_ROWS) RETURN 0;
+    FOR (int j=0;j<n;j++) h[j]=0;
+    FOR (int pass=0;pass<2;pass++) FOR (int i=0;i<count;i++) {
+        Item *a=items+i;
+        IF ((a->rows>1)!=pass) CONTINUE;
+        int deficit=a->ideal-(a->rows-1)*o->rowgap;
+        FOR (int j=0;j<a->rows;j++) deficit-=h[a->row+j];
+        IF (deficit>0) h[a->row+a->rows-1]+=deficit;
+    }
+    int y=0;
+    FOR (int j=0;j<n;j++) {
+        int size=h[j];h[j]=y;
+        IF (size) y+=size+o->rowgap;
+    }
+    h[n]=y;
+    FOR (int i=0;i<count;i++) {
+        Item *a=items+i;
+        int extra=fx_max(0,h[a->row+a->rows]-h[a->row]-o->rowgap-a->ideal);
+        a->minimum=h[a->row]+(o->align==1 ? extra/2 : o->align==2 ? extra : 0);
+        a->inset=(!o->align && !a->fixed_height) ? extra : 0;
+    }
+    RETURN fx_max(0,y-o->rowgap);
+}

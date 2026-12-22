@@ -7,72 +7,72 @@ _Static_assert(sizeof(Position)==32 && sizeof(Rect)==16,"position ABI");
 #define POS_PIXEL 65536
 static int pos_length(Token s) {
     s=grid_trim(s);
-    if (s.p==s.end) return 0;
+    IF (s.p==s.end) RETURN 0;
     int sign=1;
-    if (*s.p=='-') {sign=-1;s.p++;}
-    else if (*s.p=='+') s.p++;
-    if (s.p<s.end && s.end[-1]=='%') {
+    IF (*s.p=='-') {sign=-1;s.p++;}
+    ELSE IF (*s.p=='+') s.p++;
+    IF (s.p<s.end && s.end[-1]=='%') {
         s.end--;
         int v=fx_number(s,0);
-        return v<0 ? 0 : sign*(POS_PERCENT+v);
+        RETURN v<0 ? 0 : sign*(POS_PERCENT+v);
     }
     int v=fx_number(s,1);
-    return v<0 ? 0 : sign*(POS_PIXEL+v);
+    RETURN v<0 ? 0 : sign*(POS_PIXEL+v);
 }
 static int pos_value(int value,int basis) {
-    if (!value) return 0;
+    IF (!value) RETURN 0;
     int sign=value<0?-1:1;
     int n=value*sign;
-    if (n>=POS_PERCENT) return sign*(int)((long long)basis*(n-POS_PERCENT)/100);
-    return sign*(n-POS_PIXEL);
+    IF (n>=POS_PERCENT) RETURN sign*(int)((long long)basis*(n-POS_PERCENT)/100);
+    RETURN sign*(n-POS_PIXEL);
 }
-void wv_position_css(Position *o,const unsigned char *p,unsigned n,int key) {
+void wv_position_css(Position *o,const byte *p,dword n,int key) {
     Token s={p,p+n},a=grid_trim(s);
-    switch (key) {
-    case 0:
+    SWITCH (key) {
+    CASE 0:
         o->mode=fx_equal(a,"relative") ? 1 : fx_equal(a,"absolute") ? 2 :
                 fx_equal(a,"fixed") ? 3 : 0;
-        break;
-    case 1: o->top=pos_length(a); break;
-    case 2: o->right=pos_length(a); break;
-    case 3: o->bottom=pos_length(a); break;
-    case 4: o->left=pos_length(a); break;
-    case 5:
-        if (grid_function(&a,"translate")) {
+        BREAK;
+    CASE 1: o->top=pos_length(a); BREAK;
+    CASE 2: o->right=pos_length(a); BREAK;
+    CASE 3: o->bottom=pos_length(a); BREAK;
+    CASE 4: o->left=pos_length(a); BREAK;
+    CASE 5:
+        IF (grid_function(&a,"translate")) {
             o->tx=pos_length(grid_part(&a,','));
             o->ty=pos_length(a);
-        } else if (grid_function(&a,"translatex")) {
+        } ELSE IF (grid_function(&a,"translatex")) {
             o->tx=pos_length(a);o->ty=0;
-        } else if (grid_function(&a,"translatey")) {
+        } ELSE IF (grid_function(&a,"translatey")) {
             o->ty=pos_length(a);o->tx=0;
-        } else if (fx_equal(a,"none")) o->tx=o->ty=0;
-        break;
-    case 6: o->max_height=pos_length(a); break;
-    case 7: {
+        } ELSE IF (fx_equal(a,"none")) o->tx=o->ty=0;
+        BREAK;
+    CASE 6: o->max_height=pos_length(a); BREAK;
+    CASE 7: {
         Token t=fx_next(&s),r=fx_next(&s),b=fx_next(&s),l=fx_next(&s);
         o->top=pos_length(t);
         o->right=r.p==r.end?o->top:pos_length(r);
         o->bottom=b.p==b.end?o->top:pos_length(b);
         o->left=l.p==l.end?o->right:pos_length(l);
-        break;
+        BREAK;
     }
     }
 }
 int wv_position_height(const Position *p,int basis) {
-    return pos_value(p->max_height,basis);
+    RETURN pos_value(p->max_height,basis);
 }
-void wv_position_rect(const Position *p,const Rect *cb,Rect *item,unsigned auto_size) {
+void wv_position_rect(const Position *p,const Rect *cb,Rect *item,dword auto_size) {
     int x=item->x,y=item->y;
     int l=pos_value(p->left,cb->w),r=pos_value(p->right,cb->w);
     int t=pos_value(p->top,cb->h),b=pos_value(p->bottom,cb->h);
-    if (p->mode>=2) {
-        if ((auto_size&1) && p->left && p->right) item->w=fx_max(1,cb->w-l-r);
-        if ((auto_size&2) && p->top && p->bottom && cb->h) item->h=fx_max(1,cb->h-t-b);
-        if (p->left) x=cb->x+l;
-        else if (p->right) x=cb->x+cb->w-r-item->w;
-        if (p->top) y=cb->y+t;
-        else if (p->bottom && cb->h) y=cb->y+cb->h-b-item->h;
-    } else if (p->mode==1) {
+    IF (p->mode>=2) {
+        IF ((auto_size&1) && p->left && p->right) item->w=fx_max(1,cb->w-l-r);
+        IF ((auto_size&2) && p->top && p->bottom && cb->h) item->h=fx_max(1,cb->h-t-b);
+        IF (p->left) x=cb->x+l;
+        ELSE IF (p->right) x=cb->x+cb->w-r-item->w;
+        IF (p->top) y=cb->y+t;
+        ELSE IF (p->bottom && cb->h) y=cb->y+cb->h-b-item->h;
+    } ELSE IF (p->mode==1) {
         x+=p->left ? l : -r;
         y+=p->top ? t : -b;
     }
@@ -84,5 +84,5 @@ void wv_position_rect(const Position *p,const Rect *cb,Rect *item,unsigned auto_
 // the height of the containing block. See block_abs_run in engine/layout.h.
 int wv_position_vertical(int top,int bottom,int ty,int origin,int basis,int height) {
     int y=top ? pos_value(top,basis) : basis-height-pos_value(bottom,basis);
-    return fx_max(0,origin+y+pos_value(ty,height));
+    RETURN fx_max(0,origin+y+pos_value(ty,height));
 }

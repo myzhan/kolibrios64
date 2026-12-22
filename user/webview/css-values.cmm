@@ -1,0 +1,242 @@
+// Native counterpart of browser/engine/style.h css_var_* and css_calc_*.
+// Input spans point into HTML or the stylesheet and are never NUL terminated.
+typedef long long Number;
+typedef struct { const byte *p, *end; } Span;
+typedef struct __attribute__((packed)) {
+    dword selector, length, values, end, rank;
+    qword order;
+} Rule;
+// Same layout as sheet_inline through sheet_matches in sheet-state.inc.
+typedef struct __attribute__((packed)) {
+    Span style;
+    dword count, matched;
+    const Rule *matches[];
+} Scope;
+_Static_assert(sizeof(Rule)==28 && sizeof(Scope)==24, "sheet-state.inc layout");
+
+typedef struct {
+    const byte *text;
+    const Rule *rules;
+    const Scope *scope;
+    dword remaining;
+    byte *out;
+    int used;
+    dword basis;
+} Context;
+
+static int wv_peek(Span *s) { RETURN s->p < s->end ? DSBYTE[s->p] : 0; }
+static int wv_take(Span *s, int ch) {
+    IF (s->p == s->end || DSBYTE[s->p] != ch) RETURN 0;
+    s->p++;
+    RETURN 1;
+}
+static void wv_space(Span *s) {
+    WHILE (s->p < s->end) && (DSBYTE[s->p] <= ' ') s->p++;
+}
+static void wv_trim(Span *s) {
+    wv_space(s);
+    WHILE (s->end > s->p) && (DSBYTE[s->end-1] <= ' ') s->end--;
+}
+static int wv_name(int c) {
+    RETURN ((c|32)>='a' && (c|32)<='z') || (c>='0' && c<='9')
+        || c=='-' || c=='_' || c>=128;
+}
+// Case-fold up to four ASCII letters without reading across the span.
+static dword wv_word(Span s, int n) {
+    dword key=0;
+    WHILE (n-- && s.p<s.end) key=(key<<8)|(DSBYTE[s.p++]|32);
+    RETURN key;
+}
+static Span css_var_lookup(Context *ctx, Span name) {
+    Span found={0,0};
+    const Scope *scope=ctx->scope;
+    dword end=scope->count+scope->matched;
+    // Root defaults, then matching rules in specificity order, then inline.
+    FOR (dword i=0; i<=end; i++) {
+        IF (!ctx->remaining) BREAK;
+        ctx->remaining--;
+        Span block=scope->style;
+        IF (i<end) {
+            const Rule *r;
+            IF (i<scope->count) {
+                r=ctx->rules+i;
+                IF (r->length!=5) CONTINUE;
+                const byte *sel=ctx->text+r->selector;
+                IF (DSBYTE[sel]!=':' || wv_word((Span){sel+1,sel+5},4)!=0x726f6f74) CONTINUE;
+            } ELSE {
+                r=scope->matches[i-scope->count];
+            }
+            block=(Span){ctx->text+r->values,ctx->text+r->end};
+        }
+        IF (!block.p) CONTINUE;
+        WHILE (block.p<block.end) {
+            IF (!ctx->remaining) RETURN found;
+            ctx->remaining--;
+            Span key={block.p,block.end};
+            WHILE (block.p<block.end) && (DSBYTE[block.p]!=';') && (DSBYTE[block.p]!=':') block.p++;
+            key.end=block.p;
+            IF (wv_take(&block,';')) CONTINUE;
+            IF (!wv_take(&block,':')) BREAK;
+            Span value={block.p,block.end};
+            WHILE (block.p<block.end) && (DSBYTE[block.p]!=';') block.p++;
+            value.end=block.p;
+            wv_take(&block,';');
+            wv_trim(&key);
+            IF (key.end-key.p!=name.end-name.p) CONTINUE;
+            const byte *p=name.p;
+            WHILE (key.p<key.end) && (DSBYTE[key.p]==DSBYTE[p]) { key.p++; p++; }
+            IF (key.p==key.end) { wv_trim(&value); found=value; }
+        }
+    }
+    RETURN found;
+}
+
+#define UNIT 10000LL
+#define LIMIT (1000000LL*UNIT)
+static int css_calc_one(Span *s, dword depth, Number *result, dword basis);
+static int css_calc_value(Span *s, dword depth, Number *result, dword basis) {
+    wv_space(s);
+    int negative=wv_take(s,'-');
+    IF (!negative) wv_take(s,'+');
+    Number v=0;
+    IF (wv_take(s,'(')) {
+        IF (!depth || !css_calc_one(s,depth-1,&v,basis)) RETURN 0;
+    } ELSE {
+        int digits=0;
+        WHILE ((dword)(wv_peek(s)-'0')<10) {
+            v=v*10+(DSBYTE[s->p++]-'0');
+            IF (v>1000000) RETURN 0;
+            digits++;
+        }
+        v*=UNIT;
+        IF (wv_take(s,'.')) {
+            Number scale=UNIT;
+            WHILE ((dword)(wv_peek(s)-'0')<10) {
+                scale/=10;
+                v+=scale*(DSBYTE[s->p++]-'0');
+                digits++;
+            }
+        }
+        IF (!digits) RETURN 0;
+        IF (wv_word(*s,2)==0x7078) s->p+=2; // px
+        ELSE IF (wv_word(*s,2)==0x656d) { v*=14; s->p+=2; }
+        ELSE IF (wv_word(*s,3)==0x72656d) { v*=14; s->p+=3; }
+        ELSE IF (wv_take(s,'%')) {
+            IF (!basis || basis>65535) RETURN 0;
+            v=v*basis/100;
+        }
+    }
+    IF (v>LIMIT || v< -LIMIT) RETURN 0;
+    *result=negative ? -v : v;
+    RETURN 1;
+}
+static int css_calc_one(Span *s, dword depth, Number *result, dword basis) {
+    Number sum=0;
+    int subtract=0;
+    loop() {
+        Number term;
+        IF (!css_calc_value(s,depth,&term,basis)) RETURN 0;
+        wv_space(s);
+        WHILE (wv_peek(s)=='*' || wv_peek(s)=='/') {
+            int divide=DSBYTE[s->p++]=='/';
+            Number v;
+            IF (!css_calc_value(s,depth,&v,basis)) RETURN 0;
+            IF (divide) {
+                IF (!v) RETURN 0;
+                term=term*UNIT/v;
+            } ELSE {
+                IF (__builtin_mul_overflow(term,v,&term)) RETURN 0;
+                term/=UNIT;
+            }
+            IF (term>LIMIT || term< -LIMIT) RETURN 0;
+            wv_space(s);
+        }
+        sum+=subtract ? -term : term;
+        IF (sum>LIMIT || sum< -LIMIT) RETURN 0;
+        IF (wv_take(s,')')) { *result=sum; RETURN 1; }
+        subtract=wv_take(s,'-');
+        IF (!subtract && !wv_take(s,'+')) RETURN 0;
+    }
+}
+// Resolve nested var() references first, then evaluate calc() in the expanded span.
+static int css_var_expand(Context *ctx, Span s, dword depth, int math) {
+    IF (!depth) RETURN 0;
+    int boundary=1;
+    WHILE (s.p<s.end) {
+        IF (ctx->used>=255) RETURN 0;
+        dword key=boundary ? wv_word(s,4) : 0;
+        IF (!math && key==0x76617228) { // var(
+            s.p+=4;
+            Span name={s.p,s.end};
+            WHILE (s.p<s.end) && (DSBYTE[s.p]!=',') && (DSBYTE[s.p]!=0x29) s.p++;
+            name.end=s.p;
+            wv_trim(&name);
+            IF (name.end-name.p<3 || DSBYTE[name.p]!='-' || DSBYTE[name.p+1]!='-') RETURN 0;
+            Span v=css_var_lookup(ctx,name);
+            IF (!ctx->remaining) RETURN 0;
+            IF (wv_take(&s,',')) {
+                Span fallback={s.p,s.end};
+                int level=0;
+                WHILE (s.p<s.end) {
+                    IF (DSBYTE[s.p]==0x28) level++;
+                    IF (DSBYTE[s.p]==0x29) {
+                        IF (!level) BREAK;
+                        level--;
+                    }
+                    s.p++;
+                }
+                fallback.end=s.p;
+                wv_trim(&fallback);
+                IF (!v.p) v=fallback;
+            }
+            IF (!wv_take(&s,')') || !v.p || !css_var_expand(ctx,v,depth-1,0)) RETURN 0;
+        } ELSE IF (math && key==0x63616c63 && s.end-s.p>=5 && DSBYTE[s.p+4]=='(') {
+            s.p+=5;
+            Number n;
+            IF (!css_calc_one(&s,4,&n,ctx->basis) || n<0 || ctx->used>246) RETURN 0;
+            dword px=n/UNIT, scale=1;
+            WHILE (scale<=px/10) scale*=10;
+            WHILE (scale) {
+                DSBYTE[ctx->out+ctx->used++]='0'+px/scale;
+                px%=scale;
+                scale/=10;
+            }
+            DSBYTE[ctx->out+ctx->used++]='p';
+            DSBYTE[ctx->out+ctx->used++]='x';
+        } ELSE {
+            int c=DSBYTE[s.p++];
+            DSBYTE[ctx->out+ctx->used++]=c;
+            IF (c=='\'' || c=='"') {
+                WHILE (s.p<s.end) {
+                    IF (ctx->used>=255) RETURN 0;
+                    DSBYTE[ctx->out+ctx->used++]=DSBYTE[s.p];
+                    IF (DSBYTE[s.p++]==c) BREAK;
+                }
+            }
+            boundary=!wv_name(c);
+        }
+    }
+    RETURN 1;
+}
+int wv_values(const byte *p, dword len, byte *out, const byte *text,
+              const Rule *rules, const Scope *scope, dword basis) {
+    byte temp[256];
+    Context ctx={text,rules,scope,4096,temp,0,basis};
+    IF (!css_var_expand(&ctx,(Span){p,p+len},8,0)) RETURN -1;
+    Span expanded={temp,temp+ctx.used};
+    ctx.out=out;
+    ctx.used=0;
+    IF (!css_var_expand(&ctx,expanded,1,1) || !ctx.used) RETURN -1;
+    DSBYTE[out+ctx.used]=0;
+    RETURN ctx.used;
+}
+
+// engine/style.h css_text_indent: a large displacement is used by logo
+// replacements. Ordinary paragraph indents leave the line unchanged.
+int wv_hide_indent(const byte *p, dword len) {
+    Span s={p,p+len};
+    Number v;
+    IF (!len || !css_calc_value(&s,0,&v,0) || s.p!=s.end) RETURN 0;
+    IF ((dword)(DSBYTE[p+len-1]-'0')<10) RETURN 0;
+    RETURN v>=1000*UNIT || v<=-1000*UNIT;
+}

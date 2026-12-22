@@ -75,6 +75,12 @@ input:checked + .slide {display:block}
 <input type=radio name=s id=first checked><span style="background:#aa7733"><label for=last>Next</label></span>
 <input type=radio name=s id=last><span style="background:#1155aa"><label for=first>Back</label></span>
 </div><div style="height:16px;background:#227755"></div></body>""")
+    (work/'grid.htm').write_text("""<body>
+<div style="display:grid;width:320px;gap:.5rem;grid-template-columns:40px [main] minmax(0,96rem) 40px">
+<div style="background:#1155aa;height:32px">A</div>
+<div style="background:#aa7733;height:32px">B</div>
+<div style="background:#227755;height:32px">C</div></div></body>""")
+    manifest['/GRID.HTM']=work/'grid.htm'
     manifest['/ORDER.HTM']=work/'order.htm'
     manifest.update({'/SWITCH.HTM':work/'switch.htm','/POS.HTM':work/'pos.htm','/PAGE.HTM':work/'page.htm','/STYLE/MAIN.CSS':work/'main.css',
                      '/STYLE/TILE.PNG':work/'tile.png'})
@@ -173,6 +179,14 @@ input:checked + .slide {display:block}
         ui.click(248,181)
         ui.move(420,280)
         ui.wait('translated radio hit area selects first slide',lambda f:matches(f,first))
+        ui.key('f6')
+        for key in ('slash','g','r','i','d','dot','h','t','m','ret'):
+            ui.key(key)
+        # 320px row at x=140, with two 40px columns and two 8px gaps.
+        ui.wait('capped grid track fits between gutters',lambda f:matches(f,[
+            (179,174,'1155aa'),(183,174,'ffffff'),(188,174,'aa7733'),
+            (411,174,'aa7733'),(415,174,'ffffff'),(420,174,'227755'),
+            (459,174,'227755'),(460,174,'ffffff')]))
         with ThreadingHTTPServer(('127.0.0.1',0),Peer) as peer:
             threading.Thread(target=peer.serve_forever,daemon=True).start()
             try:

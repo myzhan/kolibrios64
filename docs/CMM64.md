@@ -518,6 +518,8 @@ python3 -B tools/cmm64.py tests/stage2-desktop/cmm/base64.h \
 
 `user/webview/tag.cmm` 保留了原版 `browser/engine/tag.h` 的 `_tag::get_next_param`。用 `--address get_next_param` 同时转换方法声明和定义的返回类型，其他参数见 `check-cmm64.py` 的 `tag_flags`。外层 `parse` 和桌面 WebView 共用 `tag-scan.cmm` 里的标签名、注释和结束位置扫描函数。需要独立副本时，`_tag::get_next_param` 从后向前将属性加入两个集合。
 
+WebView 的 CSS 源码在 `user/webview/css-*.cmm`。数值、选择器、背景和 Flex 分别生成汇编，Flex 还包含 Grid 和定位模块。运行 `python3 -B user/webview/generate-css.py` 同步生成文件，再用 fasm2 汇编 `webview.asm`。生成器和宿主测试共用 `css_source.py` 展开本地 C-- 文件，标签扫描和颜色函数分别按各自的指针类型转换。改动结构时需保持与汇编使用的字段偏移一致。
+
 桌面 WebView 的布局和 CSS 选择器通过 `wv_attr_span` 查询同一份 HTML 原文。返回值是原文中的地址和字节长度，页面释放后失效。布尔属性和空字符串的长度为 0，缺失的属性地址为 0。重复属性取第一项。修改 `tag-scan.cmm` 后运行 `python3 -B user/webview/generate-css.py` 更新 `css-selectors.inc`，再用 fasm2 汇编 WebView。
 
 WebView 直接复用 `tools/cmm64/patterns/history.h`。独立翻译 C-- 模块时，`pattern_source()` 从类外定义补全方法声明的参数类型。`user/webview/history-storage.cmm` 提供带页面状态的集合，扩容后原地址可能失效，汇编侧只保存记录下标。`history.cmm` 按每页七条记录生成历史页，分别对链接属性和可见文字做 HTML 转义。点击时仍使用完整原始地址。修改后运行 `python3 -B user/webview/generate-css.py` 重新生成 `history.inc`。

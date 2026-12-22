@@ -2100,6 +2100,8 @@ INCLUDE="$PWD/../fasm2/include" python3 tests/stage2-desktop/check-http-proxy.py
 
 第二条命令还会将带有多条 Set-Cookie 的 103 和 302 响应逐字节送入 HTTP 解析器，检查下一次请求的 Cookie、主机和端口隔离、代理隔离、删除和容量边界。它也会运行 WebView 的 HTML 标签解析和表单提交代码。用例逐字节比较 GET 和 POST 请求，检查中文、HTML 实体、隐藏字段、禁用控件、首个提交按钮和提交目标覆盖。307 和 308 检查同源重发与跨源拒绝，301、302 和 303 检查请求体已移除。
 
+WebView 样式回归使用 `check-cmm64.py` 中的两个宿主程序。`cmm/values-host.c` 验证变量回退、循环、百分比基准、引号和除零。`cmm/layout-host.c` 验证宽窄容器、小数间距、多列重复和定位。`check-webview-background.py` 还在 QEMU 中打开 `/GRID.HTM`，核对宽 320 像素的三列网格。两侧列各宽 40 像素，两个间距各占 8 像素，中央列应收缩至 224 像素。
+
 WebView 的标签扫描由三个入口验证。`check-cmm64.py` 从 C-- 源码生成宿主代码，对照布局和 CSS 查询返回的地址和长度，检查截断注释、带引号的属性以及无终止符的键名。`check-http-proxy.py` 用汇编入口检查属性匹配。`check-webview.py` 通过 FIT.HTM 的裁剪颜色和点击后的页面标题验证属性中的撇号、多个等号、注释、大小写和重复链接。
 
 `check-http-proxy.py` 还会临时汇编 WebView 的 CSS 解析、选择器匹配、声明处理和图片尺寸计算代码，在简化的标签栈上比较颜色、文字样式位、对齐和图片宽高。用例覆盖后置样式表、分组和嵌套选择器、优先级、`!important`、隐藏表单、关闭 CSS 和容量边界。集中运行 `webview` 时，`STYLES.HTM` 检查隐藏区域是否留白、文字对齐和配色，`SIZED.HTM` 检查图片的类选择器是否限制实际绘制宽度。
