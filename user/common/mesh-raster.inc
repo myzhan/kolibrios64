@@ -17,7 +17,12 @@ macro bounds component, limit, low, high
         xor     ecx, ecx
         test    eax, eax
         cmovs   eax, ecx
+if defined MESH_BANDS
+        mov     ecx, [limit]
+        dec     ecx
+else
         mov     ecx, limit-1
+end if
         cmp     edx, ecx
         cmovg   edx, ecx
         cmp     eax, edx
@@ -72,8 +77,13 @@ triangle:
         cvtsi2ss xmm6, eax
         shufps  xmm6, xmm6, 0
         xchg    r9, r10
+if defined MESH_BANDS
+        bounds  0, render_width, span_x, x_end
+        bounds  4, band_rows, span_y, y_end
+else
         bounds  0, VIEW_W, span_x, x_end
         bounds  4, VIEW_H, span_y, y_end
+end if
         xorps   xmm3, xmm3
         xorps   xmm4, xmm4
         xorps   xmm5, xmm5
@@ -86,13 +96,22 @@ triangle:
         mov     r14, [color_table]
         mov     r15d, [span_y]
 .scanline:
+if defined MESH_BANDS
+        mov     edi, r15d
+        imul    edi, [render_width]
+else
         imul    edi, r15d, VIEW_W
+end if
         add     edi, [span_x]
         lea     rsi, [depth_buffer]
         lea     rsi, [rsi+rdi*4]
+if defined MESH_BANDS
+        lea     rax, [frame]
+else
         imul    edi, r15d, CLIENT_W
         add     edi, [span_x]
         lea     rax, [frame + VIEW_Y*STRIDE + VIEW_X*4]
+end if
         lea     rdi, [rax+rdi*4]
         mov     r8d, [edge_row]
         mov     r9d, [edge_row+4]

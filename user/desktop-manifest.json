@@ -947,6 +947,7 @@
     "/PROGRAMS/VIEW3DS.BIN": "build/user-view3ds/view3ds.bin",
     "/SYS/3D/VIEW3DS": "build/user-view3ds/view3ds.bin",
     "/PROGRAMS/GEARS.BIN": "build/user-gears/gears.bin",
+    "/KOLIBRIOS/3D/GEARS": "build/user-gears/gcc.bin",
     "/SYS/3D/GEARS": "build/user-gears/gears.bin",
     "/EXAMPLE.ASM": "user/example/example.asm",
     "/PROGRAMS/EXAMPLE.BIN": "build/user-example/example.bin",

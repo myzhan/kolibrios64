@@ -694,6 +694,10 @@ python3 tools/run-qemu-debug.py --desktop --disk "$art/disk.img" --art-dir "$art
 
 关闭 QEMU 后，用同一可写磁盘副本启动新会话。`check-palitra.py <新工件目录> --restored-disk <磁盘副本>` 会从 FAT32 读取背景记录并比对启动画面。追加 `--reference-frame <前次会话的 palitra-hidden-noise.ppm>` 可核对重启前后的实际像素。给包含损坏背景记录的独立磁盘副本启动，再用 `--fallback` 检查内置墙纸。在块设备以只读方式挂载的会话用 `--read-only-save` 验证保存失败提示及当前会话的背景。
 
+## QEMU Gears
+
+运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 gears`。用例先从菜单打开 TinyGL 版，检查暂停、视角、缩放和恢复动画。退出后从运行框打开 `/kolibrios/3d/gears`，检查窗口边界、三个齿轮的轮廓变化、F 切换全屏并恢复，以及再次全屏后按 Esc 返回桌面。
+
 ## QEMU 菜单选择与 Pipet
 
 运行 `python3 tests/stage2-desktop/check-classic-pipet.py --bin-dir build/fasm2` 测试原版汇编入口 `/sys/develop/pipet`。用 KRuler 的黄黑边界比对 49 个采样点、红框位置、HEX 和分色数字，点击冻结后切换像素，验证重新取色、屏幕边缘及剪贴板内容。图形菜单里的 `develop/pipet` 指向该入口。在“运行”中输入 `pipet` 仍能单独打开 C-- 版。

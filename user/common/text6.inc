@@ -22,7 +22,11 @@ draw_text6:
         inc     r9d
         cmp     r9d, 6
         jb      .bit
+if defined TEXT6_WIDTH_R11
+        lea     rdi, [rdi+r11*4]
+else
         add     rdi, STRIDE
+end if
         loop    .row
         add     r8, 24
         jmp     .char

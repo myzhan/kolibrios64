@@ -1,11 +1,75 @@
 #!/usr/bin/env python3
-"""Check three-dimensional gear geometry, lighting, animation and paused camera controls."""
+"""Check TinyGL Gears controls and the standalone GCC Gears fullscreen cycle."""
 import argparse
 from pathlib import Path
 import runpy
 import time
 
 helpers = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
+run_command = runpy.run_path(str(Path(__file__).with_name('check-ac97snd.py')))['run_command']
+
+
+def check_gcc(d):
+    pixels = helpers['pixels']
+    black = (0, 0, 0)
+    # Probe both sides of the window edges and the 24-pixel title/client seam.
+    outside = [(300, 99), (99, 324), (500, 324), (300, 524)]
+    title = [(420, 100), (420, 112), (420, 123)]
+    client = [(100, 124), (300, 124), (499, 124), (100, 523), (499, 523)]
+    screen = [(0, 0), (1023, 0), (0, 767), (1023, 767), (512, 767)]
+    probes = outside + title + client + screen
+    background = d.wait('desktop before GCC Gears', lambda rgb: pixels(rgb, probes))
+    run_command(d, '/kolibrios/3d/gears')
+    d.move(922, 710)
+
+    def scene(rgb, full=False):
+        if full:
+            if pixels(rgb, screen) != (black,) * len(screen):
+                return None
+            x, y, w, h = 0, 0, 1024, 768
+        else:
+            if pixels(rgb, outside) != background[:len(outside)]:
+                return None
+            bar = pixels(rgb, title)
+            if bar[0] == background[len(outside)] or black in bar:
+                return None
+            if pixels(rgb, client) != (black,) * len(client):
+                return None
+            x, y, w, h = 100, 124, 400, 400
+
+        # Track each material's silhouette, excluding the FPS overlay.
+        gears = (set(), set(), set())
+        for row in range(y + 24, y + h, 4):
+            for col in range(x, x + w, 4):
+                i = 3 * (row * 1024 + col)
+                r, g, b = rgb[i:i+3]
+                if r > 2 * max(g, b):
+                    gears[0].add(i)
+                elif g > 2 * max(r, b):
+                    gears[1].add(i)
+                elif b > 2 * max(r, g):
+                    gears[2].add(i)
+        if min(map(len, gears)) > 100:
+            return gears
+        return None
+
+    first = d.wait('GCC Gears at (100,100), 24px title and 400x400 client', scene)
+    d.wait('all three GCC gears rotate', lambda rgb:
+           (now := scene(rgb)) and all(a != b for a, b in zip(first, now)))
+
+    def fullscreen(rgb):
+        gears = scene(rgb, full=True)
+        return gears and all(len(a) > 2 * len(b) for a, b in zip(gears, first))
+
+    d.key('f')
+    d.wait('GCC Gears fills logical 1024x768 screen', fullscreen)
+    d.key('f')
+    d.wait('GCC Gears restores original window', scene)
+    d.key('f')
+    d.wait('GCC Gears re-enters fullscreen', fullscreen)
+    d.key('esc')
+    d.wait('Escape exits GCC Gears from fullscreen', lambda rgb: pixels(rgb, probes) == background)
+    print('PASS: GCC Gears window geometry, RGB animation, fullscreen toggle and fullscreen exit')
 
 
 def check(art):
@@ -56,6 +120,7 @@ def check(art):
     d.key('esc')
     d.wait('desktop restored',desktop)
     print('PASS: gear surfaces and shading, rotation, pause, camera, zoom, resume and exit')
+    check_gcc(d)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,42 @@
+virtual at RGB_DATA_END
+depth_buffer rd VIEW_W*VIEW_H
+align 16
+camera rb 1024*16
+polygon_a rb 8*16
+polygon_b rb 8*16
+screen_poly rb 8*16
+degree_x rd 1
+degree_y rd 1
+rotation rd 1
+scale rd 1
+zoom_steps rd 1
+cos_x rd 1
+sin_x rd 1
+cos_y rd 1
+sin_y rd 1
+cos_w rd 1
+sin_w rd 1
+offset_x rd 1
+offset_y rd 1
+wheel rd 1
+face_count rd 1
+vertex_count rd 1
+face_stream rq 1
+mesh_ptr rq 1
+color_table rq 1
+paused rd 1
+frames rd 1
+last_tick rq 1
+clock_tick rq 1
+previous_frame rq 1
+fps_text rb 24
+span_x rd 1
+span_y rd 1
+x_end rd 1
+y_end rd 1
+edge_row rd 3
+edge_dx rd 3
+edge_dy rd 3
+align 16
+gear_data_end = $
+end virtual

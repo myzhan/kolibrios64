@@ -30,7 +30,8 @@ def check_programs(desktop):
                  '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
         assert path in installed, path
     for classic, command in [('/SYS/DEVELOP/MENU', 'MENU'), ('/SYS/TINFO', 'TINFO'),
-                             ('/SYS/DEVELOP/PIPET', 'PIPET')]:
+                             ('/SYS/DEVELOP/PIPET', 'PIPET'),
+                             ('/KOLIBRIOS/3D/GEARS', 'GEARS')]:
         assert installed[classic] != installed[f'/PROGRAMS/{command}.BIN'], classic
     print(f'PASS {len(installed)} native paths, {len(set(installed.values()))} program payloads')
 
