@@ -12,7 +12,12 @@ app_ipc_register:
         mov     rax, r14
         or      rax, r15
         jz      .install                 ; both zero unregister
-        cmp     r15, IPC_HEADER + IPC_DATA
+        mov     eax, IPC_HEADER + IPC_DATA
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_IPC_REGISTER_PID
+        jne     .minimum
+        mov     eax, IPC_HEADER + IPC_PID_DATA
+.minimum:
+        cmp     r15, rax
         jbe     app_h_process.invalid
         cmp     r15, IPC_MAX_BYTES
         ja      app_h_process.invalid
@@ -91,6 +96,9 @@ app_ipc_register:
         mov     dword [rax+IPC_USED],IPC_HEADER
         mov     dword [rax+IPC_LOCK],0
 .install:
+        ; Do not change format when validation of a replacement fails.
+        cmp     qword [r12 + CPU_FRAME_RDI], PROCESS_IPC_REGISTER_PID
+        sete    byte [r13 + thread_ipc_pid]
         mov     [r13 + thread_ipc_page], rax
         mov     [r13 + thread_ipc_va], r14
         mov     [r13 + thread_ipc_size], r15
@@ -109,7 +117,15 @@ app_ipc_send:
         mov     r14, [r12 + CPU_FRAME_R10]
         test    r14, r14
         jz      app_h_process.invalid
-        cmp     r14, IPC_MAX_BYTES - IPC_HEADER - IPC_DATA
+        ; Stage all payloads at offset 16. The compact header uses the
+        ; last eight bytes before the payload, without moving its data.
+        assert IPC_DATA = IPC_HEADER + IPC_PID_DATA
+        mov     eax, IPC_MAX_BYTES - IPC_HEADER - IPC_DATA
+        cmp     byte [rsi + thread_ipc_pid],0
+        je      .maximum
+        mov     eax, IPC_MAX_BYTES - IPC_HEADER - IPC_PID_DATA
+.maximum:
+        cmp     r14,rax
         ja      .full
         ; Stage before locking so a bad source or overlapping self-send
         ; cannot publish a partial record or leave the queue locked.
@@ -132,21 +148,35 @@ app_ipc_send:
         mov     ebx, [r13 + IPC_USED]
         cmp     ebx, IPC_HEADER
         jb      .overflow
-        lea     r9, [rbx + r14 + IPC_DATA]
-        cmp     r9, r15
-        ja      .overflow
-        ; Stage the header together with the payload. USED may place
-        ; even the sender or length field astride two unrelated frames.
+        ; A header may straddle unrelated physical frames. Copy it with
+        ; the payload, using the receiver's choice of sender identity.
+        lea     r8,[app_ipc_scratch]
+        cmp     byte [rsi+thread_ipc_pid],0
+        jne     .pid
         mov     rax,[app_thread_running]
         mov     rax,[rax+thread_tid]
-        mov     [app_ipc_scratch+IPC_SENDER],rax
-        mov     [app_ipc_scratch+IPC_LENGTH],r14
+        mov     [r8+IPC_SENDER],rax
+        mov     [r8+IPC_LENGTH],r14
+        add     r14,IPC_DATA
+        jmp     .space
+.pid:
+        mov     rax,[rbp+task_pid]
+        mov     edx,eax
+        cmp     rdx,rax
+        jne     .overflow               ; never truncate a sender identifier
+        add     r8,IPC_DATA-IPC_PID_DATA
+        mov     [r8],eax
+        mov     [r8+4],r14d
+        add     r14,IPC_PID_DATA
+.space:
+        lea     r9,[rbx+r14]
+        cmp     r9,r15
+        ja      .overflow
         mov     r10,[rsi+thread_ipc_va]
         and     r10d,MM_PAGE_SIZE-1
         add     rbx,r10
         lea     r11,[rsi+thread_ipc_pages]
-        lea     rsi,[app_ipc_scratch]
-        add     r14,IPC_DATA
+        mov     rsi,r8
         cld
 .copy:
         mov     eax,ebx

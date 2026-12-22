@@ -109,6 +109,17 @@ if (data) {
 
 `user/webview/cache-index.cmm` 取自原版 `browser/cache.h` 第 61 至 158 行及第 220 至 232 行。可将其与 `tests/stage2-desktop/cmm/files.c` 顺序拼接，使用 `--pointer _url --pointer _path --pointer u --pointer p --address data --pointer key_value --pointer key_name --pointer sec_name --pointer f_name` 编译。测试程序会写入临时磁盘的 `/CACHE`，并通过 LibINI 读取测试脚本准备的 `/INDEX.INI`。WebView 主程序仍使用已有缓存实现。
 
+## 进程通信
+
+引入 `../lib/ipc.h` 后，可以沿用原版 Quark 接收文档时的字段偏移。将保存地址的 `dword` 改为 `addr`，或给编译器传入 `--address bufpointer`。长度和进程号仍用 `dword`。
+
+- 主线程用 `IpcSetArea(bufpointer, bufsize)` 注册 8 字节对齐的私有缓冲区，容量为 17 至 65536 字节。成功返回 0，失败保留旧队列。用 `IpcSetArea(0,0)` 注销。释放包含队列的 C-- 堆块时也会注销。
+- 发送方调用 `SendIpcMessage(pid, data, size)` 向目标进程主线程送达数据。返回 0 表示成功，1 表示未注册，2 表示队列被锁，3 表示容量不足，4 表示目标不存在。单条消息最多 65520 字节。
+- 接收方用 `SetEventMask(EVM_IPC)` 和 `@WaitEventTimeout(200)` 等待 `evIPC`。队列未清空时事件持续有效。随后启用 `EVM_REDRAW` 可取得首次重绘。
+- 偏移 0 和 4 分别存放锁和已用字节数。首条记录的发送进程号、长度、正文分别位于偏移 8、12、16。下一条紧跟正文，无填充。连续接收时应原子取得队列锁，处理所有记录后把已用字节数复位为 8，再释放锁。
+
+完整的双进程示例见 `tests/stage2-desktop/cmm/ipc.c`。DocPack 的分块协议使用 64 位线程号，现有 Quark 继续通过专用接收函数处理。
+
 ## 动态装载 LibINI
 
 `tools/cmm64/ini.hpp` 通过内核的库装载和按名称查找接口调用 `/LIB/LIBINI.K64`。函数签名取自 `user/libini/libini.h`。库句柄保留到进程退出，缺少库或必要导出时结束进程。

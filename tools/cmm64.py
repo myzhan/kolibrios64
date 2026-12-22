@@ -72,7 +72,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
-                          '../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
+                          '../lib/ipc.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -169,7 +169,10 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     src = re.sub(r'@(\w+)(?=\s*\()', r'\1', src)
     src = re.sub(r'\b(\w+)\s+stdcall\s*\(', r'\1(', src)
     def access(m):
-        return '(*('+m[1].lower()+' *)(addr)('+m[2]+'))'
+        kind = m[1].lower()
+        if bindings and '../lib/ipc.h' in bindings and kind != 'byte':
+            kind = 'cmm_packed_'+kind
+        return '(*('+kind+' *)(addr)('+m[2]+'))'
     src = re.sub(r'\b(?:DS|ES)(BYTE|WORD|DWORD|QWORD)\[([^\[\]]+)\]', access, src)
     body = re.sub(r'__CMM_LITERAL_(\d+)__', lambda m: literals[int(m[1])], src)
     return '\n'.join([*(pattern_source(Path(h).name) for h in patterns), body])
@@ -216,6 +219,9 @@ def translation_unit(source, addresses, pointers):
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
     if re.search(r'\bmouse\s*\.\s*vert\b', masked):
         runtime = '#define CMM_VERTICAL_SCROLL 1\n'+runtime
+    uses_ipc = '../lib/ipc.h' in bindings
+    if uses_ipc:
+        runtime = '#define CMM_IPC 1\n'+runtime
     uses_proc = bool(bindings & {'../lib/obj/proc_lib.h','../lib/patterns/simple_open_dialog.h'})
     uses_iconv = '../lib/obj/iconv.h' in bindings
     uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|cmm_load_box)\b', masked)
@@ -223,7 +229,7 @@ def translation_unit(source, addresses, pointers):
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
-    if not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    if not uses_ipc and not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.

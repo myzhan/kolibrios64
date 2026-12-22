@@ -67,6 +67,7 @@ virtual at 0
         align 4
         thread_futex_result dd ?
         thread_redraw_seen dd ?
+        thread_ipc_pid   dd ?          ; use process IDs in this receive queue
         align 8
         thread_tid       dq ?
         thread_window    dq ?
@@ -927,6 +928,7 @@ macro app_ipc_detach thread
         mov     qword [thread + thread_ipc_page], 0
         mov     qword [thread + thread_ipc_va], 0
         mov     qword [thread + thread_ipc_size], 0
+        mov     dword [thread + thread_ipc_pid], 0
 end macro
 
 app_thread_reset:

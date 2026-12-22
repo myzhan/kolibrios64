@@ -75,6 +75,11 @@ PROCESS_THREAD_SET_PRIORITY = 40
 ; receive area unregisters the queue, including during heap shrink.
 PROCESS_IPC_REGISTER = 43
 PROCESS_IPC_SEND = 44
+; Alternative record layout for source ports using a process ID.
+; Same 64-bit queue pointer, lock, USED word, target TID and SEND operation.
+; Each record contains u32 process ID, u32 length, then the payload.
+PROCESS_IPC_REGISTER_PID = 87
+IPC_PID_DATA = 8
 IPC_LOCK = 0                    ; u32, zero when available
 IPC_USED = 4                    ; u32 including queue header
 IPC_HEADER = 8

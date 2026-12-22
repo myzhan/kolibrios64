@@ -36,6 +36,12 @@ static void *cmm_allocate(qword bytes) {
 static void cmm_release(void *p) {
     if (!p) return;
     unsigned bin=*(unsigned *)((byte *)p-16);
+#ifdef CMM_IPC
+    // Free-list blocks stay mapped. Detach a queue before reusing the block.
+    if (cmm_ipc_area && cmm_ipc_area>=(addr)p &&
+        cmm_ipc_area-(addr)p<(16UL<<bin) && IpcSetArea(0,0))
+        ExitProcess();
+#endif
     *(void **)p=cmm_bins[bin];
     cmm_bins[bin]=p;
 }
@@ -311,6 +317,9 @@ template<class F> static bool cmm_import(long h,const char *name,F &target) {
 }
 
 static addr cmm_free(addr p) { cmm_release((void *)p); return 0; }
+#ifdef CMM_IPC
+#define malloc(size) ((addr)cmm_try_allocate(size))
+#endif
 #define free(p) cmm_free((addr)(p))
 #define streq(a,b) cmm_equal((const char *)(a),(const char *)(b))
 static addr memmov(addr dst,addr src,dword n) {

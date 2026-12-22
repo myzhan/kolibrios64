@@ -225,6 +225,7 @@ void main() {
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
                              ('odtest',HERE/'cmm/dialog.c',()),
+                             ('ipcmm',HERE/'cmm/ipc.c',()),
                              ('quark',ROOT/'user/quark/quark.c',()),
                              ('box',box,()),
                              ('paste',paste,paste_flags),
@@ -270,6 +271,13 @@ void main() {
         def picker_visible(frame,title='Open file'):
             return any(HW['runtime']['caption_at'](frame,title,x,y)
                        for x,y in ((200,204),(328,324),(328,320)))
+        launch('ipcmm')
+        def ipc_done(_):
+            try:
+                return fat['Fat32'](disk.read_bytes()).read('/IPC.OK')==b'OK'
+            except fat['Fat32Error']:
+                return False
+        ui.wait('C-- IPC queue and cross-process delivery',ipc_done)
         launch('quark')
         def page(y,s,bg='fcf0da'):
             return text(155,y,s,'171501',bg)
@@ -551,7 +559,7 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
-    print('PASS C-- Quark, PROC_LIB OpenDialog, DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
+    print('PASS C-- IPC, Quark, PROC_LIB OpenDialog, DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 
 if __name__ == '__main__':

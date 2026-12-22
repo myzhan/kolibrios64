@@ -186,18 +186,58 @@ static int GetKeyScancode(void) {
     AL=key_scancode=(byte)(cmm_read_input(2)>>32);
     return AL;
 }
+#ifdef CMM_IPC
+// Each IPC payload can have an odd size, so subsequent fields may be unaligned.
+typedef word cmm_packed_word __attribute__((aligned(1),may_alias));
+typedef dword cmm_packed_dword __attribute__((aligned(1),may_alias));
+typedef qword cmm_packed_qword __attribute__((aligned(1),may_alias));
+// Original C-- lib/ipc.h records begin at 8 with u32 PID and byte count.
+enum { EVM_IPC=64, evIPC=7 };
+static addr cmm_ipc_area;
+static int cmm_ipc_register(addr p,dword size) {
+    long rc=cmm_call(10,87,p,size,0);
+    if (!rc) cmm_ipc_area=p;
+    return (int)rc;
+}
+#define IpcSetArea(p,n) cmm_ipc_register((addr)(p),(n))
+static int cmm_ipc_send(qword pid,addr p,dword size) {
+    // Resolve the main thread once. Never retry against a recycled PID.
+    long tid=cmm_call(10,37,pid,0,0);
+    if (tid<0) return 4;
+    long rc=cmm_call(10,44,tid,p,size);
+    if (rc==-7) return 1;
+    if (rc==-12) return 2;
+    if (rc==-10) return 3;
+    if (rc==-3) return 4;
+    return (int)rc;
+}
+#define SendIpcMessage(pid,p,n) cmm_ipc_send((pid),(addr)(p),(n))
+#endif
 static int WaitEventTimeout(long timeout) {
     static int started;
     if (!started) {
         started=1;
         cmm_call(13,72,1,0,0);
+#ifndef CMM_IPC
+        return evReDraw;
+#endif
+    }
+#ifdef CMM_IPC
+    // A document consumer can wait for its data before creating a window.
+    static int initial_redraw;
+    if (!initial_redraw && (cmm_mask&EVM_REDRAW)) {
+        initial_redraw=1;
         return evReDraw;
     }
+#endif
     if (cmm_dirty) {
         cmm_present();
         cmm_dirty=0;
     }
     int mask=16;
+#ifdef CMM_IPC
+    if ((cmm_mask&EVM_IPC) && cmm_ipc_area) mask|=65536;
+#endif
     if (cmm_mask&EVM_KEY) mask|=1;
     if ((cmm_mask&EVM_MOUSE) || ((cmm_mask&EVM_BUTTON) && cmm_count)) mask|=2;
     if (cmm_mask&EVM_REDRAW) mask|=2048;
@@ -223,8 +263,14 @@ static int WaitEventTimeout(long timeout) {
         }
         if (timeout>=0 && timeout--<=1) return 0;
     }
+#ifdef CMM_IPC
+    if (events==-7 && (mask&65536)) { cmm_ipc_area=0; return 0; }
+#endif
     if (events<0) ExitProcess();
     if (events&16) { cmm_last=1; return evButton; }
+#ifdef CMM_IPC
+    if (events&65536) return evIPC;
+#endif
     if (events&2048) return evReDraw;
     if (events&2) {
         cmm_mouse_get();

@@ -881,6 +881,8 @@ assert ($ - app_process_ops) / 8 = PROCESS_CHILD_RUN_UNTIL
         dq app_h_process.child_control
 assert ($ - app_process_ops) / 8 = PROCESS_CHILD_CHECK_TARGET
         dq app_h_process.child_control
+assert ($ - app_process_ops) / 8 = PROCESS_IPC_REGISTER_PID
+        dq app_ipc_register
 APP_PROCESS_OP_COUNT = ($ - app_process_ops) / 8
 
 include 'current-dir.inc'
