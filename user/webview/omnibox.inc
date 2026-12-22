@@ -81,85 +81,19 @@ open_browser_settings:
         lea     rdx,[proxy_ini]
         jmp     launch_webview_tool
 
-; Explicit schemes and local paths always win. Keep host:port and bare
-; localhost useful with a local server, even without a dot in the host.
-submit_address:
-        lea     rsi,[address]
-        cmp     byte [rsi],0
-        je      .done
-        cmp     byte [rsi],'/'
-        je      navigate
-        xor     ecx,ecx
-        mov     rdx,rsi
-.scan:
-        mov     al,[rdx]
-        test    al,al
-        jz      .classify
-        cmp     al,' '
-        je      search_web
-        cmp     al,':'
-        je      .scheme_or_port
-        cmp     al,'.'
-        je      .host
-        cmp     al,'/'
-        jne     .next
-.host:
-        inc     ecx
-.next:
-        inc     rdx
-        jmp     .scan
-.classify:
-        test    ecx,ecx
-        jnz     .bare
-        lea     rdi,[local_host]
-        mov     ecx,10
-        repe cmpsb
-        jne     search_web
-        lea     rsi,[address]
-        jmp     .bare
-.scheme_or_port:
-        movzx   eax,byte [rdx+1]
-        sub     eax,'0'
-        cmp     eax,9
-        ja      navigate
-.bare:
-        lea     rdi,[next_url]
-        mov     dword [rdi],'http'
-        mov     word [rdi+4],':/'
-        mov     byte [rdi+6],'/'
-        add     rdi,7
-        mov     ecx,URL_MAX-7
-        call    copy_bounded_text
-        cmp     byte [rsi+rax],0
-        jne     omnibox_limit
-        lea     rsi,[next_url]
-        jmp     navigate
-.done:
-        ret
-
-search_web:
-        cmp     byte [address],0
-        je      .done
-        cmp     byte [search_engine],0
-        je      .disabled
-        lea     rsi,[search_engine]
-        lea     rdi,[next_url]
-        mov     ecx,255
-        call    copy_bounded_text
+encode_search:
+        lea     rax,[next_url]
         add     rdi,rax
-        lea     r8,[next_url+URL_MAX]
         lea     rsi,[address]
+        lea     r8,[next_url+URL_MAX]
         call    encode_query_value
-        jc      omnibox_limit
+        jc      .full
         mov     byte [rdi],0
-        lea     rsi,[next_url]
-        jmp     navigate
-.disabled:
-        lea     rax,[search_disabled]
-        mov     [message],rax
-.done:
+        mov     eax,1
         ret
-
+.full:
+        xor     eax,eax
+        ret
 ; RSI terminated UTF-8, RDI output, R8 reserved terminator position.
 encode_query_value:
         lea     r9,[query_digits]
@@ -215,11 +149,7 @@ encode_query_value:
         stc
         ret
 
-omnibox_limit:
-        lea     rax,[address_limit]
-        mov     [message],rax
-        ret
-
+http_prefix db 'http://'
 default_engine db 'https://lite.duckduckgo.com/lite/?q=',0
 engine_key db 'search_engine',0
 font_key db 'small_font',0

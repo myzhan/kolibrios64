@@ -1,0 +1,381 @@
+// Software Center v2.87 (misc/software_widget.c), native System Panel.
+// Regenerate with python3 tools/cmm64.py user/syspanel/syspanel.cmm --emit asm -o user/syspanel/core.inc
+#define VIEW_TOP 32
+#define VIEW_BOTTOM 300
+#define VIEW_HEIGHT (VIEW_BOTTOM - VIEW_TOP)
+#define CANVAS_W 750
+#define CANVAS_H 320
+#define CELL 84
+#define MAX_ITEMS 96
+#define MAX_GROUPS 16
+#define LIGHT 0xf0f0f0
+#define WORK 0xdce0e7
+#define RULE 0xa2a8b4
+#define INK 0x121212
+#define DISABLED 0x666666
+
+// Shared binary record layout of catalog.inc and games.inc.
+typedef struct {
+    int x, y;
+    dword icon_offset, argument;
+    const char *first, *second, *path;
+} Item;
+typedef struct { int y, len; const char *name; } Section;
+typedef struct {
+    const Item *items;
+    const Section *groups;
+    const char *title, *image;
+    int count, sections, bottom, bytes;
+} Catalog;
+typedef struct { const char *source, *binary; } Target;
+_Static_assert(sizeof(Item)==40 && sizeof(Section)==16 && sizeof(Catalog)==48, "catalog layout");
+
+#define DATA extern __attribute__((visibility("hidden")))
+DATA const Catalog system_view, games_view;
+DATA const Target game_targets[];
+DATA const int game_icon_count;
+DATA const dword game_offsets[];
+DATA const char autorun_argument[];
+DATA byte icons[];
+extern long load_bounded(const char *, void *, long);
+extern int read_scan(void);
+extern dword read_click(void);
+extern const char *autorun_path(void);
+extern void panel_box(int, int, int, int, dword);
+extern void draw_text(int, int, dword, const char *);
+extern void panel_label(int, int, dword, const char *, int);
+extern void draw_tile(int, int, const byte *);
+extern void panel_present(int);
+
+static Item rows[MAX_ITEMS];
+static Section groups[MAX_GROUPS];
+static char labels[MAX_ITEMS][32], game_ini[8193];
+static const Item *items;
+static const Section *visible_groups;
+static const char *window_title, *status, *argument_base;
+static int window_width, item_w, item_h, column_max, default_icon;
+static int list_pos, row, col, count, group_count, selection;
+static int scroll, scroll_range, thumb_height, bar_x, heading_x;
+static int extra_mode, have_icons;
+
+int fold_ascii(int c)
+{
+    if (c >= 'A' && c <= 'Z') return c + 32;
+    return c;
+}
+
+int same(const char *a, const char *b)
+{
+    while (*a && fold_ascii(*a) == fold_ascii(*b)) { a++; b++; }
+    return *a == *b;
+}
+
+int number(const char *p, int low, int high, int fallback)
+{
+    int n = 0;
+    while (*p) {
+        if (*p < '0' || *p > '9') return fallback;
+        n = n * 10 + *p++ - '0';
+        if (n > high) return fallback;
+    }
+    if (n < low) return fallback;
+    return n;
+}
+
+void load_ini_config(const char *key, const char *value)
+{
+    if (same(key, "title")) window_title = value;
+    else if (same(key, "default_icon"))
+        default_icon = number(value, 0, game_icon_count-1, default_icon);
+    else if (!count) {
+        if (same(key, "win_width")) window_width = number(value, 360, CANVAS_W, window_width);
+        if (same(key, "cell_w")) item_w = number(value, 72, 120, item_w);
+        if (same(key, "cell_h")) item_h = number(value, 68, 128, item_h);
+        column_max = (window_width - 16) / item_w;
+    }
+}
+
+// Stock /k/, /kg/ and short names are mapped by the packaged native table.
+// An explicit path outside the table must name a native executable.
+static const char *resolve_target(const char *path, const char *arg)
+{
+    for (const Target *t = game_targets; t->source; t++) {
+        if (!same(t->source, path)) continue;
+        byte info[64];
+        if (extra_mode && arg && *arg == '/' && cmm_call(8,(long)arg,#info,0,0)) return NULL;
+        return t->binary;
+    }
+    if (*path != '/' && (!*path || path[1] != ':' || path[2] != '/')) return NULL;
+    long fd = cmm_call(4,(long)path,0,0,0);
+    if (fd < 0) return NULL;
+    char magic[8];
+    long n = cmm_call(5,fd,#magic,8,0);
+    cmm_call(6,fd,0,0,0);
+    if (n != 8) return NULL;
+    for (int i = 0; i < 8; i++) if (magic[i] != "K64APP01"[i]) return NULL;
+    return path;
+}
+
+byte process_sections(char *sec_name, int len)
+{
+    // Finish the preceding grid, including its partially filled last row.
+    list_pos += (row + (col != 0)) * item_h;
+    row = col = 0;
+    if (same(sec_name, "Config")) return 1;
+    if (group_count == MAX_GROUPS) return 0;
+    Section *s = &groups[group_count++];
+    s->name = sec_name;
+    s->len = len;
+    s->y = list_pos;
+    list_pos += 29;
+    return 1;
+}
+
+byte draw_icons_from_section(char *key_value, const char *key_name)
+{
+    if (count == MAX_ITEMS) return 0;
+    if (col == column_max) { row++; col = 0; }
+    Item *item = &rows[count];
+    item->x = col * item_w + 6;
+    item->y = row * item_h + list_pos;
+
+    // The classic bitmap font uses two lines of up to 14 glyphs.
+    item->first = labels[count];
+    item->second = labels[count] + 16;
+    for (int line = 0; line < 2; line++) {
+        char *out = labels[count] + line * 16;
+        for (int i = 0; i < 14 && *key_name; i++) *out++ = *key_name++;
+        *out = 0;
+    }
+
+    int icon_id = default_icon;
+    char *icon_char_pos = NULL;
+    for (char *p = key_value; *p; p++) if (*p == ',') icon_char_pos = p;
+    if (icon_char_pos) {
+        *icon_char_pos++ = 0;
+        icon_id = number(icon_char_pos, 0, game_icon_count-1, default_icon);
+    }
+    item->icon_offset = game_offsets[icon_id];
+    char *arg = key_value;
+    while (*arg && *arg != '|') arg++;
+    if (*arg) {
+        *arg++ = 0;
+        item->argument = (dword)(arg - game_ini);
+    } else arg = NULL;
+    item->path = resolve_target(key_value, arg);
+    count++;
+    col++;
+    return 1;
+}
+
+int load_catalog(const char *path)
+{
+    long size = load_bounded(path, game_ini, sizeof(game_ini)-1);
+    if (size <= 0) return 0;
+    game_ini[size] = 0;
+    list_pos = VIEW_TOP;
+    default_icon = 35;
+    int config = 1;
+    char *p = game_ini;
+    while (*p) {
+        if ((byte)*p <= ' ') { p++; continue; }
+        char *line = p;
+        while (*p && *p != 10 && *p != 13) p++;
+        if (*p) *p++ = 0;
+        if (*line == ';' || *line == '#') continue;
+        if (*line == '[') {
+            char *end = ++line;
+            while (*end && *end != ']') end++;
+            if (!*end) continue;
+            *end = 0;
+            int len = (int)(end - line);
+            if (len > 60) return 0;
+            int before = group_count;
+            if (!process_sections(line, len)) return 0;
+            config = before == group_count;
+        } else {
+            char *value = line;
+            while (*value && *value != '=') value++;
+            if (!*value) continue;
+            *value++ = 0;
+            if (config) load_ini_config(line, value);
+            else if (!draw_icons_from_section(value, line)) return 0;
+        }
+    }
+    if (!count) return 0;
+    list_pos += (row + (col != 0)) * item_h;
+    items = rows;
+    visible_groups = groups;
+    argument_base = game_ini;
+    return 1;
+}
+
+void DrawTopBar()
+{
+    panel_box(0, 0, CANVAS_W, VIEW_TOP-1, WORK);
+    panel_box(0, VIEW_TOP-1, CANVAS_W, 1, RULE);
+    draw_text(heading_x, 5, INK, window_title);
+}
+
+void DrawSelection(int x, y)
+{
+    dword color = 0x0080FF;
+    panel_box(x, y, 36, 2, color);
+    panel_box(x, y+34, 36, 2, color);
+    panel_box(x, y, 2, 36, color);
+    panel_box(x+34, y, 2, 36, color);
+}
+
+void DrawList()
+{
+    panel_box(0, 0, CANVAS_W, CANVAS_H, LIGHT);
+    DrawTopBar();
+    for (int i = 0; i < group_count; i++) {
+        const Section *s = &visible_groups[i];
+        int y = s->y - scroll;
+        if (y+8 < VIEW_TOP || y+8 > VIEW_BOTTOM-16) continue;
+        draw_text(10, y+8, INK, s->name);
+        int x = s->len * 8 + 20;
+        if (x < bar_x-8) panel_box(x, y+18, bar_x-8-x, 2, RULE);
+    }
+    for (int i = 0; i < count; i++) {
+        const Item *item = &items[i];
+        int y = item->y - scroll;
+        if (y >= VIEW_BOTTOM) break;
+        if (y <= VIEW_TOP-CELL) continue;
+        if (have_icons) {
+            int icon_x = item->x + item_w/2 - 17;
+            draw_tile(icon_x, y+5, icons + item->icon_offset);
+            if (i == selection && y >= VIEW_TOP && y <= VIEW_BOTTOM-39)
+                DrawSelection(icon_x-2, y+3);
+        }
+        dword color = item->path ? INK : DISABLED;
+        panel_label(item->x, y+45, color, item->first, item_w);
+        panel_label(item->x, y+56, color, item->second, item_w);
+    }
+    int thumb_y = VIEW_TOP;
+    if (scroll_range) thumb_y += scroll * (VIEW_HEIGHT-thumb_height) / scroll_range;
+    panel_box(bar_x, VIEW_TOP, 12, VIEW_HEIGHT, WORK);
+    panel_box(bar_x+2, thumb_y, 8, thumb_height, RULE);
+    if (status) draw_text(10, VIEW_BOTTOM+2, INK, status);
+    panel_present(window_width);
+}
+
+void EventIconClick(int appid)
+{
+    if (appid < 0 || appid >= count) return;
+    const Item *app = &items[appid];
+    if (!app->path) {
+        status = "This tool has not been ported yet.";
+        return;
+    }
+    const char *arg = NULL;
+    if (app->argument) arg = argument_base + app->argument;
+    if (arg == autorun_argument) arg = autorun_path();
+    long result = cmm_call(10,0,(long)app->path,(long)arg,0);
+    status = NULL;
+    if (result == -2) status = "Not enough memory or no free process slot.";
+    else if (result < 0) status = "Could not start this tool.";
+}
+
+void SetScroll(int y)
+{
+    if (y < 0) y = 0;
+    if (y > scroll_range) y = scroll_range;
+    scroll = y;
+}
+
+int ProcessKey(int scan)
+{
+    if (scan & 0x80) return 0;
+    if (scan == 1) ExitProcess();
+    if (scan == 0x1c) {
+        if (selection < 0) return 0;
+        EventIconClick(selection);
+        return 1;
+    }
+    if (scan == 0x149 || scan == 0x151) {
+        int page = VIEW_HEIGHT - item_h;
+        SetScroll(scroll + (scan == 0x149 ? -page : page));
+        return 1;
+    }
+    if (scan == 0x147) selection = 0;
+    else if (scan == 0x14f) selection = count-1;
+    else if (scan == 0x148 || scan == 0x14b) selection--;
+    else if (scan == 0x150 || scan == 0x14d) selection++;
+    else return 0;
+    if (selection < 0) selection = 0;
+    if (selection >= count) selection = count-1;
+    int y = items[selection].y;
+    if (y-scroll < VIEW_TOP) SetScroll(y-VIEW_TOP);
+    else if (y-scroll+item_h > VIEW_BOTTOM) SetScroll(y+item_h-VIEW_BOTTOM);
+    return 1;
+}
+
+int EventButton(dword pos)
+{
+    int x = (word)pos;
+    int y = pos >> 16;
+    if (y < VIEW_TOP || y >= VIEW_BOTTOM) return 0;
+    if (x >= bar_x) {
+        SetScroll((y-VIEW_TOP) * scroll_range / (VIEW_HEIGHT-1));
+        return 1;
+    }
+    y += scroll;
+    for (int i = 0; i < count; i++) {
+        const Item *item = &items[i];
+        if (x >= item->x && x < item->x+item_w && y >= item->y && y < item->y+item_h) {
+            selection = i;
+            EventIconClick(i);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void main(char *param)
+{
+    extra_mode = param && same(param, "/settings/app_plus.ini");
+    int games = extra_mode || (param && same(param, "/settings/games.ini"));
+    const Catalog *view = games ? &games_view : &system_view;
+    have_icons = load_bounded(view->image, icons, view->bytes) == view->bytes;
+    window_width = games ? CANVAS_W : 700;
+    item_w = item_h = CELL;
+    column_max = 8;
+    window_title = view->title;
+    selection = -1;
+
+    if (!games || !load_catalog(param)) {
+        if (extra_mode) return;
+        // Discard partially parsed geometry along with the rejected table.
+        window_width = games ? CANVAS_W : 700;
+        item_w = item_h = CELL;
+        window_title = view->title;
+        items = view->items;
+        visible_groups = view->groups;
+        count = view->count;
+        group_count = view->sections;
+        list_pos = view->bottom;
+        argument_base = (const char *)items;
+    }
+    scroll_range = list_pos > VIEW_BOTTOM ? list_pos - VIEW_BOTTOM : 0;
+    thumb_height = VIEW_HEIGHT * VIEW_HEIGHT / (VIEW_HEIGHT + scroll_range);
+    bar_x = window_width - 28;
+    heading_x = 262;
+    int origin = 162 | (200 << 16);
+    if (games) {
+        int len = 0;
+        while (window_title[len]) len++;
+        cmm_call(13,35,(long)window_title,len,0);
+        heading_x = (window_width - len*8) / 2;
+        if (heading_x < 0) heading_x = 0;
+        origin = 137 | (192 << 16);
+    }
+    cmm_call(13,31,window_width | (CANVAS_H << 16),origin,0);
+    DrawList();
+    loop() {
+        if (cmm_call(15,3,-1,0,0) & 1) {
+            if (ProcessKey(@read_scan())) DrawList();
+        } else if (EventButton(@read_click())) DrawList();
+    }
+}

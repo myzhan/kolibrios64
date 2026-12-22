@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Adapted from MineSweeper draw.h-- using the native 8x16 video font.
+extern __attribute__((visibility("hidden"))) const byte video_font[];
+extern __attribute__((visibility("hidden"))) const dword smile[];
+static const dword num_colors[] = {
+    0x4444d0, 0x118811, 0xd04444, 0x111199,
+    0x991111, 0x117089, 0, 0x808080
+};
+
+void glyph(int x, int y, int ch, dword ink)
+{
+    FOR (int row = 0; row < 16; row++) {
+        byte bits = video_font[(ch-32)*16 + row];
+        FOR (int i = 0; i < 8; i++)
+            IF (bits & (1 << i)) frame[(y+row)*xsize + x+i] = ink;
+    }
+}
+
+void number(int x, int n, dword ink)
+{
+    int first = 0;
+    IF (n < 0) {
+        glyph(x,9,'-',ink);
+        n = -n;
+        first = 1;
+    }
+    FOR (int i = 2; i >= first; i--) {
+        glyph(x+i*8,9,'0'+n%10,ink);
+        n /= 10;
+    }
+}
+
+void draw_rectangle(int x, int y, int w, int h)
+{
+    DrawBar(x,y,w,h,0x707070);
+    DrawBar(x,y,w-1,h-1,0xffffff);
+    DrawBar(x+1,y+1,w-2,h-2,0xc0c0c0);
+}
+
+void draw_square(int x, int y)
+{
+    int p = cell(x,y);
+    int state = mark[p], tval = value[p], tchar;
+    dword tcolor;
+    x = XST + XPX*x;
+    y = YST + YPX*y;
+    IF (playing == LOST && tval == MINE) state = OPEN;
+    IF (state == OPEN) {
+        DrawBar(x,y,XPX,YPX,0x707070);
+        DrawBar(x+1,y+1,XPX-1,YPX-1,0xc0c0c0);
+        IF (!tval) RETURN;
+        x++;
+        IF (tval == MINE) {
+            tcolor = 0xee1111;
+            tchar = '*';
+        } ELSE {
+            tcolor = num_colors[tval-1];
+            tchar = '0' + tval;
+        }
+    } ELSE {
+        draw_rectangle(x,y,XPX,YPX);
+        IF (!state) RETURN;
+        IF (state == FLAG && playing == LOST) {
+            FOR (int i = 0; i < XPX; i++) {
+                int left = (y+i)*xsize + x;
+                frame[left+i] = frame[left+XPX-1-i] = 0;
+            }
+            RETURN;
+        }
+        tcolor = state == FLAG ? 0xd04444 : 0x121288;
+        tchar = state == FLAG ? 'P' : '?';
+    }
+    glyph(x+6,y+4,tchar,tcolor);
+    glyph(x+7,y+4,tchar,tcolor);
+}
+
+void draw_window()
+{
+    DrawBar(0,0,xsize,ysize,0xcccccc);
+    draw_rectangle(5,5,33,22);
+    glyph(9,9,'0'+mode,0x656565);
+    glyph(17,9,'/',0x656565);
+    glyph(25,9,'3',0x656565);
+    draw_rectangle(CENTER_POS,5,22,22);
+    FOR (int y = 0; y < 18; y++)
+        FOR (int x = 0; x < 18; x++) {
+            dword pixel = smile[y*18+x];
+            IF (!(pixel >> 24)) frame[(y+7)*xsize+CENTER_POS+2+x] = pixel;
+        }
+    DrawBar(xsize-68,5,63,22,0xe2e2e2);
+    number(xsize-63,seconds,0x1166c3);
+    number(xsize-34,cmines,0xff0000);
+    FOR (int y = 0; y < ncy; y++)
+        FOR (int x = 0; x < ncx; x++)
+            draw_square(x,y);
+    cmm_present();
+}

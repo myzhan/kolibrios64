@@ -335,13 +335,26 @@ box_replace rb URL_MAX+1
 if $ > 0x1007ef000
         err 'WebView data overlaps stack'
 end if
+key_fallback db 1
+align 16
+CMM_DATA = $
 end virtual
+
 start:
         cld
-        mov     dword [hover_point],-1
-        call    load_http_proxy
-        call    load_browser_settings
-        call    browser_launch
+        and     rsp,-16
+        call    cmm_entry
+quit:
+        call    release_download
+        xor     edi,edi
+        xor     eax,eax
+        syscall
+
+include 'core.inc'
+include 'bindings.inc'
+
+; Allocate and partition the shared document, table and image buffers.
+initialize_view:
         set_native_caption caption
         mov     eax, SYS_SYSTEM
         mov     edi, SYSTEM_WINDOW_PLACE
@@ -389,218 +402,7 @@ start:
         call    load_bounded
         cmp     eax, ICON_BYTES
         sete    [has_icons]
-        mov     rax, [tab_store]
-        mov     [active_tab], rax
-        mov     dword [tab_total], 1
-        mov     rdi,rax
-        call    history_prepare
-        test    eax,eax
-        jz      quit
-        mov     edi,4                  ; sweep orphaned cache files on tmp0
-        call    disk_cache
-        test    r13b,r13b
-        jnz     .long_url
-        lea     rsi,[address]
-        movzx   edx,byte [source_mode]
-        call    navigate_with_mode
-        jmp     main_loop
-.long_url:
-        lea     rsi,[home_uri]
-        call    navigate
-        lea     rax,[address_limit]
-        mov     [message],rax
-main_loop:
-        cmp     byte [drag_kind],0
-        jne     .draw
-        call    pump_images
-.draw:
-        call    refresh_hover
-        call    paint
-.wait:
-        cmp     qword [dialog_pid], 0
-        je      .events
-        call    poll_file_dialog
-        test    eax, eax
-        jz      .events
-        lea     rsi, [dialog_path]
-        call    navigate
-        jmp     main_loop
-.events:
-        mov     edi, EVENT_MASK or EVENT_SCROLL or EVENT_AUX_POINTER or EVENT_EXT_BUTTONS or EVENT_POINTER_MOVE or EVENT_FOCUS_LOST
-        mov     rsi, EVENT_FOREVER
-        cmp     byte [drag_kind],0
-        jne     .poll
-        cmp     qword [dialog_pid], 0
-        jne     .poll
-        ; Delay forwarded URLs until a pending main response can be
-        ; saved without replaying a POST. Assets may be restarted.
-        mov     eax,[phase]
-        sub     eax,RESOLVE
-        cmp     eax,RECEIVING-RESOLVE
-        ja      .ready
-        cmp     byte [asset_mode],0
-        je      .poll
-        mov     esi,2
-.ready:
-        cmp     qword [launch_queue],0
-        je      .sleep
-        or      edi,EVENT_IPC
-        jmp     .sleep
-.poll:
-        mov     esi, 2
-.sleep:
-        mov     eax, SYS_WAIT_EVENT
-        syscall
-        test    rax,rax
-        jns     .event
-        ; A detached queue wakes a waiter with ENOTREADY. Never treat a
-        ; signed syscall error as a mask of user input events.
-        mov     qword [launch_queue],0
-        jmp     .tick
-.event:
-        test    eax, EVENT_FOCUS_LOST
-        jz      .input
-        mov     dword [hover_point],-1
-        mov     byte [drag_kind],0
-        cmp     byte [popup],0
-        je      .lost_hover
-        mov     byte [popup],0
-        jmp     main_loop
-.lost_hover:
-        call    clear_hover
-        jne     main_loop
-        jmp     .tick
-.input:
-        test    eax,EVENT_IPC
-        jz      .keyboard
-        call    receive_launch
-        jmp     main_loop
-.keyboard:
-        test    eax, EVENT_KEY
-        jnz     .key
-        test    eax, EVENT_EXT_BUTTONS
-        jnz     .side
-        test    eax, EVENT_SCROLL
-        jnz     .wheel
-        test    eax, EVENT_POINTER or EVENT_AUX_POINTER or EVENT_POINTER_MOVE
-        jnz     .pointer
-        cmp     byte [drag_kind],0
-        je      .tick
-.pointer:
-        mov     edi, POLL_CLIENT
-        mov     eax, SYS_POLL
-        syscall
-        mov     ecx,[hover_point]
-        mov     [hover_point],eax
-        test    edx, POLL_PRESS or POLL_RIGHT_PRESS or POLL_MIDDLE_PRESS
-        jnz     .press
-        cmp     byte [drag_kind],0
-        jne     .dragging
-        cmp     byte [popup],3
-        jne     .document_hover
-        cmp     eax,ecx
-        je      .tick
-        call    context_hover
-        jmp     .hover_result
-.document_hover:
-        call    refresh_hover
-.hover_result:
-        je      .tick
-        call    paint
-        jmp     .tick
-.dragging:
-        cmp     byte [drag_kind],DRAG_BOX
-        je      .box_drag
-        cmp     byte [drag_kind],DRAG_SCROLL
-        je      .scroll_drag
-        test    dl,1
-        jz      .drag
-        cmp     ax,word [drag_x]
-        jne     .drag
-        mov     ecx,eax
-        shr     ecx,16
-        cmp     ecx,[drag_y]
-        jne     .drag
-        cmp     ecx,TOP_Y
-        jb      .drag
-        cmp     ecx,[page_bottom]
-        jb      .wait
-.drag:
-        call    selection_poll
-        jmp     main_loop
-.box_drag:
-        call    box_drag
-        jc      .wait
-        jmp     main_loop
-.scroll_drag:
-        call    scrollbar_poll
-        jc      .wait
-        jmp     main_loop
-.press:
-        mov     byte [drag_kind],0
-        movzx   edi, ax
-        shr     eax, 16
-        mov     esi, eax
-        test    edx,POLL_PRESS
-        jz      .auxiliary
-        call    click_page
-        jmp     main_loop
-.auxiliary:
-        call    auxiliary_click
-        jmp     main_loop
-.side:
-        mov     edi,SYSTEM_POINTER_EXT
-        mov     eax,SYS_SYSTEM
-        syscall
-        and     eax,edx
-        and     eax,POINTER_BUTTON_SIDE or POINTER_BUTTON_EXTRA
-        cmp     eax,POINTER_BUTTON_SIDE
-        je      .back
-        cmp     eax,POINTER_BUTTON_EXTRA
-        jne     .wait
-        call    history_forward
-        jmp     main_loop
-.back:
-        call    history_back
-        jmp     main_loop
-.wheel:
-        mov     edi,SYSTEM_POINTER_SCROLL
-        mov     eax,SYS_SYSTEM
-        syscall
-        shr     edx,16
-        sub     edx,TOP_Y
-        cmp     edx,[page_view_h]
-        jae     .wait
-        mov     byte [popup],0
-        imul    eax,48
-        add     eax,[scroll_y]
-        call    set_scroll
-        jmp     main_loop
-.key:
-        mov     dword [hover_point],-1
-        mov     edi, SYSTEM_READ_KEY_EVENT
-        mov     eax, SYS_SYSTEM
-        syscall
-        call    browser_key
-        jmp     main_loop
-.tick:
-        mov     eax, [phase]
-        sub     eax, RESOLVE
-        cmp     eax, RECEIVING-RESOLVE
-        ja      .wait
-        call    advance_download
-        cmp     dword [phase], COMPLETE
-        jne     main_loop
-        cmp     byte [asset_mode], 0
-        jne     main_loop
-        call    display_document
-        jmp     main_loop
-quit:
-        call    release_download
-        xor     edi, edi
-        xor     eax, eax
-        syscall
-
+        ret
 include 'launch.inc'
 include 'local-path.inc'
 include 'navigation.inc'

@@ -1,48 +1,4 @@
-smaller_font:
-        mov     al,1
-        jmp     set_page_font
-larger_font:
-        xor     eax,eax
-set_page_font:
-        mov     byte [popup],0
-        cmp     [font_compact],al
-        je      .done
-        mov     [font_compact],al
-        call    persist_page_font
-        cmp     byte [document_ready],0
-        je      .done
-        ; Leave the active transfer and form values intact. Anchor the
-        ; viewport to the first visible record across changes in wrapping.
-        mov     rsi,[records]
-        xor     ecx,ecx
-        mov     edx,[scroll_y]
-        test    edx,edx
-        jz      .reflow
-.scan:
-        cmp     ecx,[total_glyphs]
-        jae     .reflow
-        cmp     [rsi+4],edx
-        jae     .reflow
-        add     rsi,RECORD_SIZE
-        inc     ecx
-        jmp     .scan
-.reflow:
-        push    rcx
-        call    layout_document
-        pop     rcx
-        mov     eax,[scroll_y]
-        test    eax,eax
-        jz      .scroll
-        cmp     ecx,[total_glyphs]
-        jae     .scroll
-        imul    ecx,RECORD_SIZE
-        add     rcx,[records]
-        mov     eax,[rcx+4]
-.scroll:
-        jmp     set_scroll
-.done:
-        ret
-
+; EventSetSmallFont keeps the viewport anchored during reflow.
 ; APP.INI is shared with other applications. Re-read the latest version
 ; into private scratch space, never into a live HTTP request or body.
 persist_page_font:

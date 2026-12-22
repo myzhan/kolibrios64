@@ -1,0 +1,225 @@
+// Just Clicks v2.2, adapted from programs/games/clicks/clicks.c.
+#include "../lib/kolibri.h"
+#include "../lib/random.h"
+
+byte block = FROM "boxes.raw";
+
+#define USER_PANEL_HEIGHT 35
+#define BLOCK_SIZE 21
+#define MARKED 7
+#define DELETED_BLOCK 6
+#define HEADER "Just Clicks v2.2"
+#define NEW_GAME_TEXT "New Game [F2]"
+#define RESULT_TEXT "Result: "
+#define WORK 0xf0f0f0
+#define INK 0x121212
+
+int DIFFICULTY_LEVEL=1;
+char BOARD_SIZES[][2]={"S","M","L"};
+int DIFFICULTY_LEV_PARAMS[]={9,12,16};
+int BLOCKS_NUM, BLOCKS_LEFT;
+int blocks_matrix[16*16];
+
+// Preserve the dragged position. Commit the new board only after placement.
+int resize_board(int level)
+{
+    int n=DIFFICULTY_LEV_PARAMS[level];
+    int side=BLOCK_SIZE*n;
+    int height=side+USER_PANEL_HEIGHT;
+    dword x=300, y=176;
+    if (BLOCKS_NUM) {
+        dword client=(dword)cmm_call(13,40,0,0,0);
+        x=(word)client;
+        y=(client>>16)-24;
+        if (x>1024-side) x=1024-side;
+        if (y>740-24-height) y=740-24-height;
+    }
+    if (cmm_call(13,31,side|(height<<16),x|(y<<16),0)) return 0;
+    frame_w=side;
+    frame_h=height;
+    DIFFICULTY_LEVEL=level;
+    BLOCKS_NUM=n;
+    return 1;
+}
+
+void new_game()
+{
+    int i;
+    for (i=0;i<BLOCKS_NUM*BLOCKS_NUM;i++)
+        blocks_matrix[i]=random(5);
+    DeleteButton(3);
+}
+
+void move_blocks(int button_id)
+{
+    int i,j,p,restart,marked_num=1;
+    int old_marker=blocks_matrix[button_id];
+    if (old_marker==DELETED_BLOCK) return;
+    blocks_matrix[button_id]=MARKED;
+
+    // Repeat the original four-neighbour marking pass to a fixed point.
+    do {
+        restart=0;
+        for (i=0;i<BLOCKS_NUM;i++)
+            for (j=0;j<BLOCKS_NUM;j++) {
+                p=i*BLOCKS_NUM+j;
+                if (blocks_matrix[p]!=old_marker) continue;
+                if ((j>0 && blocks_matrix[p-1]==MARKED) ||
+                    (i>0 && blocks_matrix[p-BLOCKS_NUM]==MARKED) ||
+                    (j<BLOCKS_NUM-1 && blocks_matrix[p+1]==MARKED) ||
+                    (i<BLOCKS_NUM-1 && blocks_matrix[p+BLOCKS_NUM]==MARKED)) {
+                    blocks_matrix[p]=MARKED;
+                    restart=1;
+                    marked_num++;
+                }
+            }
+    } while (restart);
+
+    if (marked_num==1) {
+        blocks_matrix[button_id]=old_marker;
+        return;
+    }
+
+    // Bubble marks up, keeping both swap operands inside the board.
+    do {
+        restart=0;
+        for (i=BLOCKS_NUM-1;i>0;i--)
+            for (j=BLOCKS_NUM-1;j>=0;j--) {
+                p=i*BLOCKS_NUM+j;
+                if (blocks_matrix[p]==MARKED) && (blocks_matrix[p-BLOCKS_NUM]!=MARKED) {
+                    blocks_matrix[p]><blocks_matrix[p-BLOCKS_NUM];
+                    restart=1;
+                }
+            }
+    } while (restart);
+    for (i=0;i<BLOCKS_NUM*BLOCKS_NUM;i++)
+        if (blocks_matrix[i]==MARKED) blocks_matrix[i]=DELETED_BLOCK;
+
+    // After gravity a deleted bottom cell identifies an empty column.
+    for (restart=BLOCKS_NUM;restart>0;restart--)
+        for (j=0;j<BLOCKS_NUM-1;j++)
+            if (blocks_matrix[(BLOCKS_NUM-1)*BLOCKS_NUM+j]==DELETED_BLOCK)
+                for (i=0;i<BLOCKS_NUM;i++)
+                    blocks_matrix[i*BLOCKS_NUM+j]><blocks_matrix[i*BLOCKS_NUM+j+1];
+}
+
+int check_for_end()
+{
+    int i,j,p,button_id;
+    if (!BLOCKS_LEFT) return 1;
+    for (i=0;i<BLOCKS_NUM;i++)
+        for (j=0;j<BLOCKS_NUM;j++) {
+            p=i*BLOCKS_NUM+j;
+            button_id=blocks_matrix[p];
+            if (button_id==DELETED_BLOCK) continue;
+            if (j<BLOCKS_NUM-1) && (blocks_matrix[p+1]==button_id) return 0;
+            if (i<BLOCKS_NUM-1) && (blocks_matrix[p+BLOCKS_NUM]==button_id) return 0;
+        }
+    return 2;
+}
+
+void draw_field()
+{
+    int i,j,current_id,x,y;
+    for (i=0;i<BLOCKS_NUM;i++)
+        for (j=0;j<BLOCKS_NUM;j++) {
+            current_id=i*BLOCKS_NUM+j;
+            x=j*BLOCK_SIZE;
+            y=i*BLOCK_SIZE;
+            if (blocks_matrix[current_id]==DELETED_BLOCK)
+                DrawBar(x,y,BLOCK_SIZE,BLOCK_SIZE,0xb2b4bf);
+            else {
+                DefineHiddenButton(x,y,BLOCK_SIZE,BLOCK_SIZE,current_id+100);
+                PutImage(x,y,BLOCK_SIZE,BLOCK_SIZE,#block+blocks_matrix[current_id]*1323);
+            }
+        }
+}
+
+void DrawFlatButton(int x,int y,int width,int height,int id,const char *text)
+{
+    int len=0;
+    while (text[len]) len++;
+    DrawBar(x,y,width,height,0x666666);
+    DrawBar(x+1,y+1,width-2,height-2,WORK);
+    DefineHiddenButton(x,y,width,height,id);
+    WriteText(x+width/2-len*3,y+height/2-4,0x80,INK,text);
+}
+
+void draw_clicks_num()
+{
+    char rezult[15]=RESULT_TEXT;
+    char *digits=rezult+sizeof(RESULT_TEXT)-1;
+    int i,n,end;
+    int TEXT_Y=BLOCK_SIZE*BLOCKS_NUM+14;
+    int TEXT_X=TEXT_Y/2+48;
+    BLOCKS_LEFT=0;
+    for (i=0;i<BLOCKS_NUM*BLOCKS_NUM;i++)
+        if (blocks_matrix[i]!=DELETED_BLOCK) BLOCKS_LEFT++;
+
+    n=BLOCKS_LEFT;
+    i=0;
+    if (n>=100) digits[i++]='0'+n/100;
+    if (n>=10) digits[i++]='0'+n/10%10;
+    digits[i]='0'+n%10;
+    WriteText(TEXT_X,TEXT_Y,0x80,INK,digits);
+    end=check_for_end();
+    if (end)
+        DrawFlatButton(BLOCK_SIZE*BLOCKS_NUM/2-70,BLOCK_SIZE*BLOCKS_NUM/2-20,
+                       140,40,3,end==1 ? "Epic WIN!!1" : rezult);
+}
+
+void draw_panel_button(int x,int y,int width,int id,const char *text)
+{
+    DefineHiddenButton(x,y,width,20,id);
+    DrawBar(x,y,width,20,0x888888);
+    DrawBar(x+1,y+1,width-2,18,0xdce0e7);
+    WriteText(x+(id==2 ? 6 : 7),y+6,0x80,INK,text);
+}
+
+void draw_window()
+{
+    int PANEL_Y=BLOCK_SIZE*BLOCKS_NUM;
+    // Rebuild hit regions too, including after a change to a smaller board.
+    cmm_count=0;
+    DrawBar(0,PANEL_Y,PANEL_Y,USER_PANEL_HEIGHT,WORK);
+    draw_panel_button(10,PANEL_Y+7,90,2,NEW_GAME_TEXT);
+    draw_panel_button(105,PANEL_Y+7,20,10,BOARD_SIZES[DIFFICULTY_LEVEL]);
+    draw_field();
+    draw_clicks_num();
+}
+
+void main()
+{
+    int id,key;
+    cmm_call(13,35,(addr)HEADER,sizeof(HEADER)-1,0);
+    if (!resize_board(DIFFICULTY_LEVEL)) ExitProcess();
+    new_game();
+    loop()
+        switch (WaitEvent()) {
+            case evButton:
+                id=@GetButtonID();
+                if (id==1) ExitProcess();
+                if (id==10) {
+                    if (!resize_board((DIFFICULTY_LEVEL+1)%3)) break;
+                    new_game();
+                } else if (id==2) || (id==3) {
+                    new_game();
+                } else if (id>=100) {
+                    if (check_for_end()) break;
+                    move_blocks(id-100);
+                }
+                draw_window();
+                break;
+            case evKey:
+                key=@GetKeyScancode();
+                if (key==1) ExitProcess();
+                if (key==60) {
+                    new_game();
+                    draw_window();
+                }
+                break;
+            case evReDraw:
+                draw_window();
+                break;
+        }
+}

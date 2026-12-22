@@ -1,0 +1,163 @@
+// Port of misc/osupdate.c for the K64 UEFI release layout.
+// Never unpack a floppy image over the running native desktop.
+#include "../lib/gui.h"
+#include "../lib/fs.h"
+#include "../lib/obj/proc_lib.h"
+#define RELEASE "https://github.com/myzhan/kolibrios64/releases/latest/download/KolibriOS64.img"
+#define IMAGE "KolibriOS64.img"
+#define WINW 500
+#define WINH 310
+extern "C" void sha256_init(void *);
+extern "C" void sha256_update(void *,const byte *,qword);
+extern "C" void sha256_final(void *,byte *);
+static char folder[4096], target[4096], partial[4096], checksum[4096], command[4096];
+static const char *notice;
+static bool complete;
+static int progress;
+opendialog picker={2,0,0,0,0,0,#open_dialog_path,#draw_window,0,#folder,0,0,420,0,320,0};
+
+void draw_window() {
+    DefineAndDrawWindow(200,100,WINW,WINH,WINDOW_NORMAL,0xf0f0f0,"KolibriOS64 Online Updater",0);
+    WriteText(25,24,0x90,0x137bb0,"Online Updater");
+    WriteText(25,57,0x90,0x202020,"Download the latest 64-bit Ventoy image and verify");
+    WriteText(25,76,0x90,0x202020,"its SHA-256 checksum. The running system is kept.");
+    WriteText(25,102,0x80,0x333333,"Choose a writable disk with enough free space. HTTPS uses the WebView proxy.");
+    WriteText(25,132,0x80,0x333333,folder[0] ? folder : "No folder selected");
+    DrawBar(25,162,450,16,0xd8d8d8);
+    if (progress) DrawBar(25,162,progress,16,0x0092d8);
+    if (notice) WriteText(25,195,0x90,0x222222,notice);
+    DrawCaptButton(25,244,140,28,8,0x787878,0xffffff,"Folder...");
+    DrawCaptButton(180,244,140,28,9,0x0092d8,0xffffff,complete ? "Exit" : "Download");
+    DrawCaptButton(335,244,140,28,10,0x787878,0xffffff,"Check local");
+}
+
+// The normal event loop presents on the next wait. Flush progress before
+// waiting for the downloader or reading another block of the release.
+static void show_progress() {
+    draw_window();
+    cmm_present();
+    cmm_dirty=0;
+}
+
+static void join(char *out,const char *name) {
+    int i=0;
+    while (folder[i]) { out[i]=folder[i]; i++; }
+    if (out[i-1]!='/') out[i++]='/';
+    while (*name) out[i++]=*name++;
+    out[i]=0;
+}
+
+static bool download(const char *prefix,const char *path) {
+    int i=0;
+    while (*prefix) command[i++]=*prefix++;
+    while (*path) command[i++]=*path++;
+    command[i]=0;
+    int pid=RunProgram("/PROGRAMS/DL.BIN",command);
+    return pid>0 && WaitProcess(pid)==0;
+}
+
+static bool verify(const char *path) {
+    char expected[65];
+    byte digest[32], sector[512];
+    qword ctx[16];
+    CmmFileInfo info;
+    if (ReadFile(0,65,expected,checksum) || (expected[64]!=' ' && expected[64]!=10 && expected[64]!=13)) return false;
+    if (GetFileInfo(path,&info) || info.size<33554432 || info.size>0xffffffffUL ||
+        ReadFile(0,512,sector,path) || sector[450]!=0xef || sector[510]!=0x55 || sector[511]!=0xaa) return false;
+    qword start=DSDWORD[(addr)sector+454], sectors=DSDWORD[(addr)sector+458];
+    if (!start || !sectors || (start+sectors)*512!=info.size ||
+        ReadFile(start*512,512,sector,path) || sector[510]!=0x55 || sector[511]!=0xaa ||
+        DSDWORD[(addr)sector+32]!=sectors || DSDWORD[(addr)sector+82]!=0x33544146 || sector[86]!='2') return false;
+    byte *chunk=(byte *)cmm_try_allocate(65536);
+    if (!chunk) return false;
+    sha256_init(ctx);
+    qword pos=0;
+    long fd=cmm_call(4,(addr)path,0,0,0);
+    while (fd>=0 && pos<info.size) {
+        long n=cmm_call(5,fd,(addr)chunk,65536,0);
+        if (n<=0) break;
+        sha256_update(ctx,chunk,n);
+        pos+=n;
+        int bar=(int)(pos*450/info.size);
+        if (bar>=progress+15) { progress=bar; show_progress(); }
+    }
+    if (fd>=0) cmm_call(6,fd,0,0,0);
+    cmm_release(chunk);
+    if (pos!=info.size) return false;
+    sha256_final(ctx,digest);
+    for (int i=0;i<64;i++) {
+        int digit=(digest[i/2]>>(i%2 ? 0 : 4))&15;
+        if (expected[i]!="0123456789abcdef"[digit] && expected[i]!="0123456789ABCDEF"[digit]) return false;
+    }
+    return true;
+}
+
+static void EventInstall(bool local) {
+    progress=0;
+    complete=false;
+    if (!folder[0] || cmm_length(folder)>3800 || !real_dir_exists(folder)) {
+        notice="Select a writable destination folder first.";
+        return;
+    }
+    join(target,IMAGE);
+    join(partial,IMAGE ".part");
+    join(checksum,IMAGE ".sha256");
+    if (!local) {
+        if (file_exists(target) || file_exists(partial) || file_exists(checksum)) {
+            notice="Files exist. Check local or select another folder.";
+            return;
+        }
+        notice="Downloading release checksum...";
+        show_progress();
+        if (!download("-i " RELEASE ".sha256|",checksum)) {
+            notice="Cannot download checksum. Check proxy and release.";
+            return;
+        }
+        notice="Downloading Ventoy image...";
+        show_progress();
+        if (!download("-i " RELEASE "|",partial)) {
+            DeleteFile(checksum);
+            notice="Download failed. Check disk space and connection.";
+            return;
+        }
+    }
+    notice="Checking EFI partition and SHA-256...";
+    show_progress();
+    if (!verify(local ? target : partial)) {
+        notice="Image or checksum invalid. No image installed.";
+        if (!local) { DeleteFile(partial); DeleteFile(checksum); }
+        return;
+    }
+    if (!local && cmm_call(11,37,(addr)partial,(addr)IMAGE,0)) {
+        notice="Verified. Could not rename the .part file.";
+        return;
+    }
+    complete=true;
+    progress=450;
+    notice="Checksum matched. Boot KolibriOS64.img via Ventoy.";
+}
+
+void main() {
+    load_dll(Proc_lib,#OpenDialog_init,1);
+    OpenDialog_init(#picker);
+    SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON);
+    loop() {
+        int event=WaitEvent();
+        if (event==evReDraw) { draw_window(); continue; }
+        int id=0;
+        if (event==evKey) {
+            int scan=GetKeyScancode();
+            if (scan==1) return;
+            if (scan==28) id=folder[0] ? 9 : 8;
+        }
+        if (event==evButton) id=GetButtonID();
+        if (id==1 || (id==9 && complete)) return;
+        if (id==8) {
+            int result=OpenDialog_start(#picker);
+            if (result==NativeProc::UNAVAILABLE) notice="Folder chooser unavailable.";
+            else if (picker.status) { complete=false; progress=0; notice=0; }
+        }
+        if (id==9 || id==10) EventInstall(id==10);
+        draw_window();
+    }
+}

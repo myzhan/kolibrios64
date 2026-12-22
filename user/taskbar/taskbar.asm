@@ -1,24 +1,19 @@
-; Restart the desktop-owned taskbar from its text configuration.
-use64
-APP_BASE = 0x100400000
-org APP_BASE
-        db 'K64APP01'
-        dd 24,start-APP_BASE
-        dq 0
-include '../common/screen.inc'
-include '../common/taskbar-config.inc'
-start:
-        mov     edi,SYSTEM_WINDOW_VISIBLE
-        xor     esi,esi
-        mov     eax,13
+; python3 tools/cmm64.py user/taskbar/taskbar.cmm --emit asm -o user/taskbar/core.inc
+include '../common/cmm64.inc'
+
+; WINDOW_GET_ACTIVE returns the foreground PID in the second result.
+active_pid:
+        mov     edi,SYSTEM_WINDOW_CONTROL
+        mov     esi,WINDOW_GET_ACTIVE
+        xor     edx,edx
+        mov     eax,SYS_SYSTEM
         syscall
-        mov     edi,SYSTEM_TASKBAR
-        mov     esi,TASKBAR_RELOAD_INI
-        mov     eax,13
-        syscall
-        xor     edi,edi
         test    rax,rax
-        sets    dil
+        js      .failed
+        mov     rax,rdx
+        ret
+.failed:
         xor     eax,eax
-        syscall
-        ud2
+        ret
+
+include 'core.inc'

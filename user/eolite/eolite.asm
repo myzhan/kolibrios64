@@ -35,7 +35,7 @@ start:
         mov     r12,rdi
         set_native_caption caption
         mov     rdi,r12
-        call    kfm_main
+        call    cmm_entry
         call    eolite_exit
         xor     edi,edi
         mov     eax,SYS_EXIT

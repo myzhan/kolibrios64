@@ -1,0 +1,19 @@
+// KFM2 selects Eolite's dual-list layout directly. The original misc/kfm2.c
+// renamed the executable twice to select this mode, which races other launches.
+#define SINGLE_LIST 0
+static void run_manager(void);
+
+void main(const char *arg) {
+    long base = create_canvas(2 * sizeof(Pane),800,440,704,320);
+    if (base <= 0) return;
+    panes = (Pane *)base;
+    scroll_pane = -1;
+    load_settings();
+    volume_mask = read_volumes(&media_generation);
+    dword volume = volume_mask ? __builtin_ctzl(volume_mask) : 0;
+    set_volume(panes, volume);
+    set_volume(panes+1, volume);
+    if (*arg == '/' || (*arg >= '0' && *arg < '0'+PHYSICAL_VOLUMES && arg[1] == ':'))
+        open_initial_directory(panes, arg);
+    run_manager();
+}

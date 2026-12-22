@@ -21,7 +21,9 @@ SOURCES = {
     **{name: name+'.c' for name in
        'appplus easyshot iconedit imgedit lmenu pipet quark'.split()},
     **{name: name+'.cmm' for name in
-       'appearance barscfg bbench clipview dicty diff drvinst mousecfg notes pixie reshare search sysmon tmpdisk unimg'.split()},
+       ('acpi_install appearance barscfg bbench clicks clipview dicty diff dl drvinst '
+        'eolite flood-it kfm2 mblocks mine mousecfg nextinst notes numbers osupdate '
+        'pixie reshare search syspanel sysmon taskbar the_bus tmpdisk unimg webview').split()},
     'dlcmm': 'dlcmm.c',
 }
 
@@ -32,20 +34,37 @@ SOURCES = {
 UPSTREAM = {
     **{'examples/'+name+'.c': 'cmm_'+name for name in
        'array collections console info math menu pigex rgb timers window'.split()},
-    **{'misc/'+name+'.c': name for name in 'easyshot pipet reshare search'.split()},
-    'app_plus/app_plus.c': 'appplus', 'downloader/dl.c': 'dlcmm',
+    **{'misc/'+name+'.c': name for name in 'acpi_install easyshot kfm2 mblocks osupdate pipet reshare search'.split()},
+    'games/FindNumbers/FindNumbers.c--': 'numbers', 'games/mine/mine.c--': 'mine',
+    'games/clicks/clicks.c': 'clicks', 'games/flood-it/flood-it.c': 'flood-it',
+    'app_plus/app_plus.c': 'appplus', 'downloader/dl.c': 'dl',
+    'browser/WebView.c': 'webview', 'misc/software_widget.c': 'syspanel',
+    'taskbar2/taskbar2.c': 'taskbar', 'misc/install.c': 'nextinst',
     'menu/menu.c': 'lmenu', 'misc/notify.c': 'cmm_notify',
     'template/t.c': 'cmm_template', 'misc/unimg.c': 'unimg', 'pixie2/pixie.c': 'pixie',
 }
 
 
-def inventory(root):
-    entries = set()
-    for tup in root.glob('*/Tupfile.lua'):
-        for pattern in re.findall(r'tup\.(?:foreach_)?rule\("([^"]+\.c)"', tup.read_text()):
-            entries.update(str(p.relative_to(root)) for p in tup.parent.glob(pattern))
+def tup_entries(root, tups):
+    for tup in tups:
+        for pattern in re.findall(r'tup\.(?:foreach_)?rule\("([^"]+\.c(?:--)?)"', tup.read_text()):
+            for src in tup.parent.glob(pattern):
+                yield src.relative_to(root).as_posix()
+
+
+def inventory(root, programs):
+    entries = set(tup_entries(root, root.glob('*/Tupfile.lua')))
     if not entries:
         raise SystemExit('No C-- targets found in '+str(root))
+    if programs:
+        # Four original game ports have their own Tupfiles outside cmm_apps.
+        # Filter by compiler so ordinary C games do not enter this inventory.
+        tups = [p for p in programs.glob('games/*/Tupfile.lua')
+                if 'NO_CMM' in p.read_text(errors='replace')]
+        games = set(tup_entries(programs, tups))
+        if not games:
+            raise SystemExit('No C-- games found in '+str(programs))
+        entries.update(games)
     mapped = set()
     for original in sorted(entries):
         name = UPSTREAM.get(original, original.split('/')[0])
@@ -57,7 +76,7 @@ def inventory(root):
     print(f'{len(mapped)} C-- targets for {len(entries)} upstream entry points')
     extra = SOURCES.keys()-mapped
     if extra:
-        print('Unmapped local targets:', ', '.join(sorted(extra)))
+        print('Additional local targets:', ', '.join(sorted(extra)))
 
 
 def paths(name):
@@ -68,8 +87,8 @@ def paths(name):
 
 def build(name, args):
     src, entry, target = paths(name)
-    if name == 'dicty':
-        # Dicty shares the lexicon, speech backend and resizing headers.
+    if name in ('dicty', 'eolite', 'kfm2'):
+        # These programs share headers and state with native C backends.
         code = runpy.run_path(str(src.parent/'generate.py'))['generate'](args.clang)
     else:
         code = cmm64.generate(cmm64.read_source(src), [], args.clang)
@@ -107,6 +126,7 @@ def main():
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--inventory', type=Path, metavar='CMM_APPS',
                     help='compare source targets with an upstream cmm_apps checkout')
+    ap.add_argument('--programs', type=Path, help='include C-- games from the original programs tree')
     ap.add_argument('--assemble', action='store_true', help='also assemble each entry with fasm2')
     ap.add_argument('-j', '--jobs', type=int, default=4)
     ap.add_argument('--clang', default=os.getenv('CLANG','clang'))
@@ -114,7 +134,9 @@ def main():
     ap.add_argument('--host', type=Path, default=os.getenv('FASMG'))
     args = ap.parse_args()
     if args.inventory:
-        return inventory(args.inventory)
+        return inventory(args.inventory, args.programs)
+    if args.programs:
+        ap.error('--programs requires --inventory')
     if args.list:
         for name in sorted(SOURCES):
             print(name, paths(name)[0].relative_to(cmm64.ROOT))

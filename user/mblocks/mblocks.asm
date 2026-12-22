@@ -6,41 +6,30 @@ DEMO_Y = 100
 include '../common/rgb-demo.inc'
 include '../common/kolibri-random.inc'
 virtual at RGB_DATA_END
-items rb 60
-states rb 60
-first rd 1
-second rd 1
+bitpict rb 60
+bitstat rb 60
 picks rd 1
 seed rd 1
 number rb 16
+align 16
+CMM_DATA = $
 end virtual
 
 main:
         set_native_caption caption
-.new:
-        lea     rdi, [items]
-        xor     eax, eax
-        mov     ecx, 120/4
-        rep stosd
-        mov     [picks], eax
-        mov     dword [first], -1
-        mov     dword [second], -1
-        xor     ebp, ebp
-        lea     rdi, [items]
-.deal:
-        mov     ecx, 60
-        call    random_below
-        cmp     byte [rdi+rax], 0
-        jne     .deal
-        mov     edx, ebp
-        shr     edx, 1
-        inc     edx
-        mov     [rdi+rax], dl
-        inc     ebp
-        cmp     ebp, 60
-        jb      .deal
-.draw:
-        call    paint
+        and     rsp,-16
+        lea     rsi,[cmm_initial]
+        lea     rdi,[cmm_rw]
+        mov     ecx,cmm_initial_end-cmm_initial
+        rep movsb
+        call    cmm_entry
+        jmp     quit
+
+random_slot:
+        mov     ecx,60
+        jmp     random_below
+
+next_pick:
 .wait:
         mov     edi, EVENT_MASK
         mov     rsi, EVENT_FOREVER
@@ -51,9 +40,9 @@ main:
         mov     eax, SYS_READ_KEY
         syscall
         cmp     dl, 1
-        je      quit
+        je      .exit
         cmp     dl, 0x3c
-        je      .new
+        je      .restart
         jmp     .wait
 .mouse:
         mov     edi, POLL_CLIENT
@@ -61,61 +50,31 @@ main:
         syscall
         test    edx, POLL_PRESS
         jz      .wait
-        movzx   ebx, ax
-        shr     eax, 16
-        lea     edx, [rax-260]
-        cmp     edx, 22
-        jae     .grid
-        sub     ebx, 14
-        cmp     ebx, 108
-        jb      .new
-        jmp     .wait
-.grid:
-        sub     eax, 4
-        cmp     eax, 42*6
-        jae     .wait
-        sub     ebx, 9
-        cmp     ebx, 42*10
-        jae     .wait
-        mov     ecx, 42
-        xor     edx, edx
-        div     ecx
-        cmp     edx, 38
-        ja      .wait
-        mov     esi, eax
-        mov     eax, ebx
-        xor     edx, edx
-        div     ecx
-        cmp     edx, 38
-        ja      .wait
-        imul    eax, 6
-        add     esi, eax
-        lea     rdi, [states]
-        cmp     byte [rdi+rsi], 0
-        jne     .wait
-        mov     eax, [first]
-        cmp     eax, -1
-        je      .first
-        mov     edx, [second]
-        cmp     edx, -1
-        je      .second
-        lea     r8, [items]
-        mov     cl, [r8+rax]
-        cmp     cl, [r8+rdx]
-        sete    cl
-        add     cl, cl
-        mov     [rdi+rax], cl
-        mov     [rdi+rdx], cl
-        mov     dword [second], -1
-.first:
-        mov     [first], esi
-        jmp     .reveal
-.second:
-        mov     [second], esi
-.reveal:
-        mov     byte [rdi+rsi], 1
-        inc     dword [picks]
-        jmp     .draw
+        ret
+.exit:
+        mov     eax,-1
+        ret
+.restart:
+        mov     eax,-2
+        ret
+
+paint_board:
+        push    rbx
+        push    rbp
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        call    paint
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbp
+        pop     rbx
+        ret
+
+include 'core.inc'
 
 ; Rectangles within the current cell (base R14D/R15D).
 macro card_box x,y,w,h,color
@@ -140,7 +99,7 @@ paint:
         imul    r15d, edx, 42
         add     r15d, 4
         card_box 0,0,39,39,0x94aece
-        lea     rsi, [states]
+        lea     rsi, [bitstat]
         movzx   eax, byte [rsi+r12]
         test    eax, eax
         jnz     .face
@@ -157,7 +116,7 @@ paint:
 .border:
         card_box 1,1,37,37,ecx
         card_box 3,3,33,33,0xefebef
-        lea     rsi, [items]
+        lea     rsi, [bitpict]
         movzx   eax, byte [rsi+r12]
         dec     eax
         shl     eax, 10

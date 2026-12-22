@@ -1,0 +1,95 @@
+// Common Eolite / KFM2 event dispatch. K64 returns several pending events
+// in one wakeup. Process each bit before repainting the client once.
+static void run_manager(void) {
+    paint();
+    loop() {
+        int running = dialog == PROGRESS;
+        int tracking = scroll_pane >= 0;
+        dword mask = 1 | 2 | 8 | 512;
+#if SINGLE_LIST
+        tracking |= middle_down;
+        mask |= 4 | 16 | 2048;
+#endif
+        if (!retry_resize) mask |= RESIZE_EVENT;
+        int delay = info.running ? 0 : running ? (batch.waiting ? 5 : 0) : (tracking ? 1 : 20);
+        long events = OS(SYS_WAIT, mask, delay, 0, 0);
+        if (events < 0 || (events & 16)) return;
+        int dirty = update_media() | check_worker() | (events & 2048);
+        if (((events & RESIZE_EVENT) || retry_resize) && resize_canvas()) {
+            for (dword i=0; i<(SINGLE_LIST ? 1 : 2); i++) {
+                dword max_top = pane_track(&panes[i]).limit;
+                if (panes[i].first > max_top) panes[i].first = max_top;
+                move_selection(&panes[i],0);
+            }
+            last_click = 0;
+            dirty = 1;
+        }
+        if (dirty) scroll_pane = -1;
+        dword row = function_row(kfm_modifiers());
+        if (row != modifier_row) {modifier_row = row; dirty = 1;}
+        if (events & 1) {
+            qword packed = kfm_key_event();
+            dword raw = (packed >> 32) & 0xffff;
+            if (raw && !(raw & 128)) {
+                last_click = 0;
+                scroll_pane = -1;
+#if SINGLE_LIST
+                if (eolite_key(raw, (dword)packed, packed >> 48)) return;
+#else
+                if (key_kfm2(raw, (dword)packed, packed >> 48)) return;
+#endif
+                dirty = 1;
+            }
+        }
+        int poll_pointer = (events & 2) || scroll_pane >= 0;
+#if SINGLE_LIST
+        poll_pointer |= (events & 4) || middle_down;
+#endif
+        if (poll_pointer) {
+            qword sample = nav_pointer();
+            int xy = (int)sample;
+            dword buttons = sample >> 32;
+            if (xy < 0 || !(buttons & 1)) scroll_pane = -1;
+#if SINGLE_LIST
+            dirty |= middle_gesture(xy,buttons);
+            if (xy >= 0 && (buttons & 512) && dialog == BROWSE) {
+                scroll_pane = -1;
+                eolite_context(xy);
+                dirty = 1;
+            } else
+#endif
+            if (xy >= 0 && (buttons & 256)) {
+                scroll_pane = -1;
+#if SINGLE_LIST
+                if (eolite_click(xy)) return;
+#else
+                if (click_kfm2(xy)) return;
+#endif
+                dirty = 1;
+            } else if (scroll_pane >= 0) {
+                Pane *pane = &panes[scroll_pane];
+                int offset = (xy >> 16) - LIST_TOP - scroll_grab;
+                dirty |= scroll_to(pane,file_scroll_drag(pane_track(pane),offset));
+            }
+        }
+        for (dword axis = 0; axis < 2; ++axis) {
+            if (!(events & (axis ? 512 : 8))) continue;
+            dword xy;
+            int steps = axis ? kfm_hscroll(&xy) : kfm_scroll(&xy);
+            int x = xy & 0xffff, y = xy >> 16;
+            if (dialog == BROWSE && x >= (SINGLE_LIST ? 192 : 0) &&
+                x < WIDTH && y >= LIST_TOP && y < LIST_TOP + LIST_HEIGHT) {
+                Pane *pane = &panes[!SINGLE_LIST && x >= WIDTH/2];
+                dirty |= scroll_to(pane,(int)pane->first+steps);
+            }
+        }
+        if (running && dialog == PROGRESS) dirty |= advance_batch();
+#if SINGLE_LIST
+        if (info.running) dirty |= properties_step();
+        if (idle_refresh(events || dirty)) dirty=1;
+#else
+        if (info.running) dirty |= advance_info();
+#endif
+        if (dirty) paint();
+    }
+}

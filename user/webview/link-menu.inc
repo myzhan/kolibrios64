@@ -190,7 +190,7 @@ link_menu_key:
         jne     .navigate
 .shortcut:
         mov     byte [popup],0
-        jmp     browser_key.normal_tab
+        jmp     pass_browser_key
 .navigate:
         mov     eax,[link_menu_selection]
         cmp     dl,0x1c

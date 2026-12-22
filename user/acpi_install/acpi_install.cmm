@@ -1,0 +1,63 @@
+// misc/acpi_install.c + drivers/devman/acpi.c write_device_dat().
+// Query the native kernel's ACPI routes instead of waiting for an external
+// AML interpreter and testing for a possibly stale output file.
+#include "../lib/fs.h"
+#define DEVICE_PATH "/SYS/DRIVERS/DEVICES.DAT"
+#define SYSTEM_PCI_RESOURCES 136
+#define PCI_FUNC_GSI 4
+#define PCI_BDF_END 65536
+
+struct Resource {
+    word bdf;
+    byte kind, flags, count, header, line, pin;
+    dword id, command, buses;
+    word parent, gsi;
+};
+struct DevInfo { dword busaddr, devid, irq, unused; };
+static_assert(sizeof(Resource)==24);
+static_assert(sizeof(DevInfo)==16);
+
+static int write_device_dat(DevInfo *data) {
+    Resource rows[8];
+    int count=0;
+    long cursor=0;
+    WHILE (cursor<PCI_BDF_END) {
+        long next=cmm_call(13,SYSTEM_PCI_RESOURCES,(addr)rows,cursor,0);
+        if (!next) break;
+        if (next<=cursor || next>PCI_BDF_END || rows[0].bdf+1!=next ||
+            rows[0].kind || !rows[0].count || rows[0].count>8) return -1;
+        cursor=next;
+        if (!rows[0].pin || !(rows[0].flags & PCI_FUNC_GSI)) continue;
+        data[count].busaddr=rows[0].bdf;
+        data[count].devid=rows[0].id;
+        data[count].irq=rows[0].gsi;
+        data[count].unused=0;
+        count++;
+    }
+    if (!count) return 0;
+    data[count].busaddr=0xffffffff;
+    dword length=(dword)count*16+4;
+    if (cmm_file_op(0,(addr)DEVICE_PATH,(addr)data,length)) return -2;
+    return count;
+}
+
+void main() {
+    cmm_call(13,82,0,0,0);
+    DevInfo *data=(DevInfo *)cmm_try_allocate((PCI_BDF_END+1)*sizeof(DevInfo));
+    if (!data) {
+        cmm_notice(2,"ACPI/APIC","Cannot allocate the PCI routing table.");
+        return;
+    }
+    int count=write_device_dat(data);
+    cmm_release(data);
+    if (count<0) {
+        cmm_notice(2,"ACPI/APIC",count==-2 ? "Cannot save " DEVICE_PATH : "PCI resource scan failed.");
+        return;
+    }
+    if (!count) {
+        cmm_notice(3,"ACPI/APIC","No ACPI PCI interrupt routes available. No file was written.");
+        return;
+    }
+    cmm_notice(10,"ACPI/APIC","Exported PCI interrupt routes to " DEVICE_PATH);
+    RunProgram("/SYS/@OPEN","/KOLIBRIOS/DRIVERS/ACPI/README.TXT");
+}

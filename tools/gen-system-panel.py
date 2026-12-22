@@ -73,6 +73,7 @@ NATIVE = {
     '/kg/marblematch3': 'MARBLE',
     'games/numbers': 'NUMBERS',
     'games/foxhunt': 'FOXHUNT',
+    '/kg/the_bus/the_bus': 'THE_BUS',
 }
 PANEL_TARGETS = {
     **NATIVE,

@@ -41,7 +41,7 @@ start:
         mov     eax,SYS_SYSTEM
         syscall
         mov     rdi,r12
-        call    kfm_main
+        call    cmm_entry
         xor     edi,edi
         mov     eax,SYS_EXIT
         syscall

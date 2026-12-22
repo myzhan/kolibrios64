@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// KolibriOS MineSweeper v0.62, adapted from mine.c--
+// Copyright (C) 2003, 2004 Ivan Poddubny and 2010-2025 Leency.
+
+#define XST 5
+#define YST 32
+#define XPX 21
+#define YPX 21
+#define CENTER_POS (xsize / 2 - 10)
+#define MINE 255
+#define WALL 254
+#define PITCH 32
+#define SLOTS (PITCH * 18)
+#define FLAG 1
+#define OPEN 3
+#define READY 0
+#define RUNNING 1
+#define LOST 2
+#define WON 3
+
+extern dword mine_wait(qword *ticks);
+extern int mine_random(int limit);
+extern __attribute__((visibility("hidden"))) dword seed;
+
+static const byte stdmodes[] = {9,9,10, 16,16,40, 30,16,99};
+// Original eight neighbours as direct offsets into the padded field.
+static const int matrix[] = {-33,-32,-31,-1,1,31,32,33};
+static byte value[SLOTS], mark[SLOTS];
+static word pending[30*16];
+static int ncx, ncy, cmines, initmines, sqclosed;
+static int mode, xsize, ysize, playing, seconds;
+static qword start_tick, now_tick;
+
+inline int cell(int x, int y)
+{
+    RETURN (y + 1) * PITCH + x + 1;
+}
+
+#include "draw.cmm"
+
+void new_game()
+{
+    int x, y, i;
+    FOR (i = 0; i < SLOTS; i++) {
+        value[i] = WALL;
+        mark[i] = 0;
+    }
+    FOR (y = 0; y < ncy; y++)
+        FOR (x = 0; x < ncx; x++)
+            value[cell(x,y)] = 0;
+    cmines = initmines;
+    playing = READY;
+    seconds = 0;
+}
+
+int init(int next)
+{
+    int i = (next - 1) * 3;
+    int w = stdmodes[i] * XPX + XST + XST;
+    int h = stdmodes[i+1] * YPX + YST + XST;
+    int xpos = 100, ypos = 100;
+    IF (mode) {
+        dword pos = (dword)cmm_call(13,40,0,0,0);
+        xpos = (word)pos;
+        ypos = (word)((pos >> 16) - 24);
+        IF (xpos > 1024-w) xpos = 1024-w;
+        IF (ypos > 740-24-h) ypos = 740-24-h;
+    }
+    // Commit the new field only after the window manager accepts it.
+    IF (cmm_call(13,31,w | (h << 16),xpos | (ypos << 16),0)) RETURN 0;
+    mode = next;
+    ncx = stdmodes[i];
+    ncy = stdmodes[i+1];
+    initmines = stdmodes[i+2];
+    frame_w = xsize = w;
+    frame_h = ysize = h;
+    new_game();
+    RETURN 1;
+}
+
+void set_mines(int nminas, int no_x, int no_y)
+{
+    int i, x, y, p;
+    sqclosed = ncx * ncy - nminas;
+    FOR (i = nminas; i > 0; i--) {
+        do {
+            y = mine_random(ncy);
+            x = mine_random(ncx);
+        } while (value[cell(x,y)] == MINE || (x == no_x && y == no_y));
+        value[cell(x,y)] = MINE;
+    }
+    FOR (x = ncx-1; x >= 0; x--)
+        FOR (y = ncy-1; y >= 0; y--) {
+            p = cell(x,y);
+            IF (value[p] == MINE) CONTINUE;
+            FOR (i = 0; i < 8; i++)
+                IF (value[p + matrix[i]] == MINE) value[p]++;
+        }
+}
+
+// Mark before enqueueing so each empty square occupies at most one slot.
+int open_cell(int p, int tail)
+{
+    IF (value[p] == WALL || mark[p] == OPEN || mark[p] == FLAG) RETURN tail;
+    mark[p] = OPEN;
+    IF (value[p] == MINE) playing = LOST;
+    ELSE {
+        sqclosed--;
+        IF (!value[p]) pending[tail++] = p;
+    }
+    RETURN tail;
+}
+
+void open_square(int p)
+{
+    int head = 0, tail = open_cell(p,0);
+    WHILE (head < tail) {
+        int a = pending[head++];
+        FOR (int i = 0; i < 8; i++)
+            tail = open_cell(a + matrix[i],tail);
+    }
+}
+
+void open_near_squares(int p)
+{
+    int i, suma = 0;
+    FOR (i = 0; i < 8; i++)
+        IF (mark[p + matrix[i]] == FLAG) suma++;
+    IF (suma == value[p])
+        FOR (i = 0; i < 8; i++)
+            open_square(p + matrix[i]);
+}
+
+int do_mouse(int x, int y, int mouse_status)
+{
+    IF (y < YST) {
+        IF (mouse_status != 1 || y < 5 || y >= 27) RETURN 0;
+        IF (x >= 5 && x < 38) RETURN init(mode % 3 + 1);
+        IF (x < CENTER_POS || x >= CENTER_POS + 22) RETURN 0;
+        new_game();
+        RETURN 1;
+    }
+    IF (playing >= LOST || x < XST) RETURN 0;
+    x = (x - XST) / XPX;
+    y = (y - YST) / YPX;
+    IF (x >= ncx || y >= ncy) RETURN 0;
+    int p = cell(x,y);
+    IF (mouse_status == 1 && mark[p] != OPEN && mark[p] != FLAG) {
+        IF (playing == READY) {
+            set_mines(initmines,x,y);
+            playing = RUNNING;
+            start_tick = now_tick;
+            seconds = 1;
+        }
+        open_square(p);
+    }
+    ELSE IF (mouse_status == 2 && mark[p] != OPEN) {
+        mark[p] = (mark[p] + 1) % 3;
+        SWITCH (mark[p]) {
+            CASE 2: cmines++; BREAK;
+            CASE 1: cmines--; BREAK;
+        }
+        RETURN 1;
+    }
+    ELSE IF (mouse_status == 3 && mark[p] == OPEN)
+        open_near_squares(p);
+    ELSE RETURN 0;
+
+    IF (playing != LOST && sqclosed == 0) {
+        playing = WON;
+        FOR (int i = 0; i < SLOTS; i++)
+            IF (value[i] == MINE) mark[i] = FLAG;
+        cmines = 0;
+    }
+    RETURN 1;
+}
+
+void main()
+{
+    int previous = 0;
+    cmm_call(13,35,(long)"MineSweeper",11,0);
+    seed = (dword)cmm_call(13,3,0,0,0);
+    IF (!init(2)) RETURN;
+    draw_window();
+    loop() {
+        dword events = mine_wait(&now_tick);
+        IF ((events & 1) && (cmm_read_input(2) >> 32) == 1) RETURN;
+        IF (playing == RUNNING) {
+            qword elapsed = (now_tick - start_tick) / 100 + 1;
+            int n = elapsed > 999 ? 999 : (int)elapsed;
+            IF (seconds != n) {
+                seconds = n;
+                draw_window();
+            }
+        }
+        qword input = cmm_read_input(3);
+        dword pos = (dword)input, flags = (dword)(input >> 32);
+        int buttons = flags & 3;
+        int pressed = (flags & 0x300) || (buttons & ~previous);
+        previous = buttons;
+        IF (buttons && pressed && pos != 0xffffffff)
+            IF (do_mouse((word)pos,pos >> 16,buttons)) draw_window();
+    }
+}

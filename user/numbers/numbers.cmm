@@ -1,0 +1,107 @@
+// (C) Artemonische, 2010. Adapted from FindNumbers.c--.
+// Keep both languages in the same executable. The system 6x9 font uses CP866.
+#include "../lib/gui.h"
+#include "../lib/random.h"
+
+#define BUTTON_NEW_GAME 582
+#define PAPER 0xdcffdc
+#define TILE 0xafffaf
+static int find,ru;
+static int box[81];
+
+static void WriteNumber(int x,int y,int value) {
+    char text[3];
+    text[0]=(char)('0'+value/10);
+    text[1]=(char)('0'+value%10);
+    text[2]=0;
+    WriteText(x,y,0x80,0,text);
+}
+
+static void counters() {
+    int x=ru ? 70 : 116;
+    DrawBar(x,289,12,9,PAPER);
+    DrawBar(252,289,12,9,PAPER);
+    WriteNumber(x,289,find);
+    WriteNumber(252,289,91-find);
+}
+
+static void DrawNewGameButton(int x,int y,int w,int h,dword color) {
+    DefineButton(x,y,w,h,BUTTON_NEW_GAME|BT_NOFRAME,color);
+    WriteText(x+(w-66)/2+1,y+h/2-3,0x80,0,ru ? "\207\240\255\256\242\256 (F2)" : " Anew (F2) ");
+}
+
+static void draw_buttons() {
+    FOR (int i=0;i<81;i++) {
+        if (box[i]<find) continue;
+        int x=i%9*30, y=i/9*30+14;
+        DefineButton(x,y,29,29,(501+i)|BT_NOFRAME,TILE);
+        WriteNumber(x+11,y+11,box[i]);
+    }
+}
+
+static void draw_window() {
+    DefineAndDrawWindow(300,176,271,315,WINDOW_NORMAL,PAPER,"FindNumbers",0);
+    DrawBar(0,13,271,1,0x0cff0c);
+    DrawBar(0,285,271,1,0x0cff0c);
+    DrawBar(0,299,271,1,0x0cff0c);
+    IF (find==91) {
+        WriteText(70,100,0x80,0,ru ? "\202\353 \255\240\350\253\250 \242\341\245 \347\250\341\253\240! :)" : "You have found all numbers! :)");
+        DrawNewGameButton(100,110,70,20,0xe4dfe1);
+        return;
+    }
+    WriteText(ru ? 4 : 2,4,0x80,0,ru ? "\221\256\241\245\340\250\342\245 \242\341\245 \347\250\341\253\240 \256\342 10 \244\256 90 \257\256 \257\256\340\357\244\252\343..." :
+                                      "Collect all numbers from 10 to 90 in order...");
+    WriteText(ru ? 4 : 2,289,0x80,0,ru ? "\210\351\245\254 \347\250\341\253\256:" : "Looking for number:");
+    WriteText(ru ? 162 : 156,289,0x80,0,ru ? "\216\341\342\240\253\256\341\354 \255\240\251\342\250:" : "Remains to find:");
+    WriteText(2,304,0x80,0,"Made by Artemonische,2010");
+    counters();
+    DrawNewGameButton(155,300,115,14,TILE);
+    draw_buttons();
+}
+
+static void initialization() {
+    // Shuffle a dense permutation. Button IDs 501..581 map to slots 0..80.
+    FOR (int i=0;i<81;i++) box[i]=i+10;
+    FOR (int i=80;i>0;i--) {
+        int j=random(i+1);
+        int t=box[i];
+        box[i]=box[j];
+        box[j]=t;
+    }
+}
+
+static void new_game() {
+    find=10;
+    initialization();
+    draw_window();
+}
+
+void main() {
+    ru=(byte)cmm_call(13,115,0,0,0)==3;
+    randomize();
+    new_game();
+    loop() switch(@WaitEvent()) {
+        case evButton: {
+            int button=@GetButtonID();
+            IF (button==1) return;
+            IF (button==BUTTON_NEW_GAME) { new_game(); break; }
+            int i=button-501;
+            IF (i<0 || i>=81 || box[i]!=find) break;
+            find++;
+            IF (find==91) draw_window();
+            else {
+                DeleteButton(button);
+                DrawBar(i%9*30,i/9*30+14,30,30,PAPER);
+                counters();
+            }
+            break;
+        }
+        case evKey: {
+            int key=GetKeyScancode();
+            if (key==SCAN_CODE_ESC) return;
+            if (key==SCAN_CODE_F2) new_game();
+            break;
+        }
+        case evReDraw: draw_window(); break;
+    }
+}

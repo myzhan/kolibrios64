@@ -45,6 +45,7 @@ BOOT_SIG = 0x29                 # extended BPB present
 DRIVE_NUMBER = 0x80
 
 DEFAULT_SIZE_MIB = 34
+DESKTOP_SIZE_MIB = 36
 
 
 class BuildError(Exception):
@@ -220,12 +221,18 @@ def prepare_directory(node):
     return slots
 
 
-def build_image(size_mib=DEFAULT_SIZE_MIB, manifest=None, *,
+def build_image(size_mib=None, manifest=None, *,
                 include_roms=True, diagnostic_big=False, hidden_sectors=HIDDEN_SECTORS,
                 writable_paths=("/SETTINGS/SYSTEM.INI", "/SETTINGS/NETWORK.INI",
                                 "/SYS/SETTINGS/ASSOC.INI", "/SETTINGS/ASSOC.INI", "/SETTINGS/LANG.INI", "/SETTINGS/APP.INI",
                                 "/SETTINGS/KFAR.INI", "/SETTINGS/KEYMAP.KEY", "/SETTINGS/TASKBAR.INI", "/SYS/NOTES.TXT",
+                                "/SETTINGS/ICON.INI", "/SETTINGS/APP_PLUS.INI", "/SYS/SETTINGS/DOCKY.INI",
                                 "/EXAMPLE.CMD")):
+    # Full desktop fixtures need the same space as the packaged RAM disk.
+    # Keep the frozen geometry of minimal images and all explicit sizes.
+    if size_mib is None:
+        desktop = manifest and any(path.upper() == "/PROGRAMS/SYSPANEL.BIN" for path in manifest)
+        size_mib = DESKTOP_SIZE_MIB if desktop else DEFAULT_SIZE_MIB
     writable = {path.upper() for path in writable_paths}
     geo = pick_geometry(size_mib)
     cb = geo["cluster_bytes"]
@@ -384,8 +391,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default=str(DEFAULT_OUT),
                     help="output image path (default build/fs-v1/disk.img)")
-    ap.add_argument("--size-mib", type=int, default=DEFAULT_SIZE_MIB,
-                    help=f"image size in MiB (default {DEFAULT_SIZE_MIB})")
+    ap.add_argument("--size-mib", type=int,
+                    help=f"image size in MiB (default {DEFAULT_SIZE_MIB}, desktop {DESKTOP_SIZE_MIB})")
     ap.add_argument("--manifest", default=None,
                     help="JSON object mapping image paths to host files")
     ap.add_argument("--diagnostic-big", action="store_true",

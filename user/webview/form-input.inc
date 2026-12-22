@@ -123,13 +123,13 @@ form_key:
         cmp     dl,15
         jne     .kind
         cmp     byte [control_down],0
-        jne     browser_key.normal_tab
+        jne     pass_browser_key
         jmp     .tab
 .kind:
         cmp     dword [r12+fc_kind],FC_PASSWORD
         jbe     .text
         cmp     byte [control_down],0
-        jne     browser_key.shortcut
+        jne     pass_browser_key
         cmp     dl,0x39
         je      form_click.activate
         cmp     dl,0x1c
@@ -179,7 +179,7 @@ form_key:
         cmp     dl,0x2e
         je      .publish
         cmp     dl,0x2d
-        jne     browser_key.shortcut
+        jne     pass_browser_key
 .publish:
         cmp     dword [r12+fc_kind],FC_PASSWORD
         je      .done

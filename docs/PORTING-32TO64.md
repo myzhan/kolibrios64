@@ -8591,6 +8591,18 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 1019. 补齐 C-- 构建入口并接入原版安装路径
+
+本次从 `cmm_apps` 扩展到 `programs/games` 的独立 C-- 构建规则。两个来源共 49 个上游入口，现均有原生 x86-64 C-- 构建目标。另保留 DLCMM。入口覆盖不代表操作、界面、驱动或系统功能已经全部一致。
+
+- WebView 和默认 DL 的控制逻辑迁回 C--，保留底层网络、文件、排版和图像代码。Eolite 和 KFM2 共用 C-- 事件循环，双栏入口不再依赖临时改名。
+- Software Widget 处理系统面板、游戏中心及 APP+。TaskBar2 适配桌面常驻任务栏，支持重读配置和查看窗口。Memory Blocks、The Bus、Clicks、FindNumbers、Flood-it 和 Mine 均接入 C-- 生成器。
+- ACPI Install 使用内核提供的 PCI 资源和 GSI 生成原格式记录。KolibriNext 安装器使用本机应用路径。OSUpdate 下载和校验 64 位 UEFI 镜像，保留当前 RAM 盘。没有加入 32 位执行环境。
+- 对照原版 `data/Tupfile.lua` 补齐发行路径。桌面测试盘默认使用 36 MiB，最小 FAT32 盘仍为 34 MiB。主题所需三份 INI 可写。批量编译和清点命令见 [CMM64.md](CMM64.md)。
+- 本批 50 个本地目标通过编译和 fasm2 组装。The Bus 已补充游戏中心入口和键盘用例。未重建镜像，QEMU、真机和 CI 回归尚未执行。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

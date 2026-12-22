@@ -5,31 +5,8 @@ LAUNCH_MAGIC = 'WV64'
 assert launch_prefix+4 = address
 
 browser_launch:
+        mov     r10d,esi
         mov     rsi,rdi
-        mov     r10d,IPC_JOIN_INDEPENDENT
-        cmp     dword [rsi],'-new'
-        jne     .source
-        cmp     byte [rsi+4],' '
-        jne     .ordinary
-        add     rsi,5
-        jmp     .default
-.source:
-        cmp     dword [rsi],'-sou'
-        jne     .ordinary
-        cmp     dword [rsi+4],'rce '
-        jne     .ordinary
-        add     rsi,8
-        mov     byte [source_mode],1
-        jmp     .default
-.ordinary:
-        cmp     byte [rsi],0
-        je      .default
-        mov     r10d,IPC_JOIN_EXTERNAL
-.default:
-        cmp     byte [rsi],0
-        jne     .argument
-        lea     rsi,[home_uri]
-.argument:
         lea     rdi,[address]
         mov     ecx,URL_MAX
         call    copy_bounded_text
@@ -76,6 +53,7 @@ browser_launch:
         mov     eax,SYS_PROCESS
         syscall
 .done:
+        movzx   eax,r13b
         ret
 
 ; Consume one packed record per event. Never hold the queue lock across

@@ -1,0 +1,105 @@
+// KolibriN10 theme installer, adapted from misc/install.c.
+// Use native launcher paths and the desktop's settings import processes.
+#include "../lib/gui.h"
+#include "../lib/fs.h"
+#include "../lib/obj/libini.h"
+
+#define B_INSTALL 10
+#define B_EXIT 11
+#define TASKBAR "/SETTINGS/TASKBAR.INI"
+#define WALLPAPER "/KOLIBRIOS/RES/WALLPAPERS/Free Yourself.jpg"
+byte app_settings = FROM "app_plus.ini";
+byte dock_settings = FROM "docky.ini";
+byte icon_settings = FROM "icon.ini";
+static const char *notice;
+static bool install_complete;
+static dword taskbar[6];
+
+static bool restart(const char *path,const char *args) {
+    int pid=RunProgram(path,args);
+    return pid>0 && WaitProcess(pid)==0;
+}
+
+static void EventInstall() {
+    // Preflight dependencies before replacing any preferences.
+    if (!file_exists("/SYS/@ICON") || !file_exists("/SYS/@DOCKY") ||
+        !file_exists("/SYS/MEDIA/KIV") || !file_exists(WALLPAPER) ||
+        !file_exists(TASKBAR) || cmm_call(13,96,0,(addr)taskbar,0)<0) {
+        notice="Theme resources unavailable.";
+        return;
+    }
+    load_dll(libini,#lib_init,1);
+    // MUTATE_WRITE_FILE atomically replaces each individual INI file.
+    if (cmm_file_op(0,(addr)"/SETTINGS/APP_PLUS.INI",(addr)app_settings,sizeof(app_settings)) ||
+        cmm_file_op(0,(addr)"/SYS/SETTINGS/DOCKY.INI",(addr)dock_settings,sizeof(dock_settings)) ||
+        cmm_file_op(0,(addr)"/SETTINGS/ICON.INI",(addr)icon_settings,sizeof(icon_settings)) ||
+        cmm_ini.ini_set_int(TASKBAR,"Flags","Attachment",0)) {
+        notice="Some settings could not be saved.";
+        return;
+    }
+    // Persist top attachment in KTB1 too. A saved binary layout takes
+    // precedence over TASKBAR.INI at boot.
+    taskbar[1]|=2;
+    if (cmm_call(13,96,1,(addr)taskbar,0)<0 ||
+        !restart("/SYS/@ICON","ini") || !restart("/SYS/@DOCKY","")) {
+        notice="Settings saved. Desktop reload failed.";
+        return;
+    }
+    if (!restart("/SYS/MEDIA/KIV","\\s " WALLPAPER)) {
+        notice="Layout applied. Wallpaper failed.";
+        return;
+    }
+    install_complete=true;
+    notice="Install complete";
+}
+
+static void DrawLogo() {
+    // Seven rows of the original NEXT bitmap lettering.
+    static const char *rows[]={
+        "####   ### ########## ####   #### ###########",
+        " ####  ##  ###         ### ###   ##  ###  ##",
+        " ##### ##  ###          #####        ###",
+        " ## #####  #######       ###         ###",
+        " ##  ####  ###          #####        ###",
+        " ##   ###  ###         ### ###       ###",
+        "###    ##  ########## ####   ####   #####"};
+    FOR (int y=0;y<7;y++) FOR (int x=0;rows[y][x];x++) {
+        if (rows[y][x]=='#') {
+            DrawBar(62+x*6,28+y*9,11,9,0x7ed1e3);
+            DrawBar(60+x*6,28+y*9,8,9,0xec008c);
+        }
+    }
+}
+
+static void draw_window() {
+    DefineAndDrawWindow(215,100,400,300,WINDOW_NORMAL,0xf0f0f0,"KolibriN10",0);
+    DrawLogo();
+    if (!install_complete) {
+        WriteText(26,124,0x90,0x222222,"Install the KolibriNext desktop theme?");
+        WriteText(26,149,0x80,0x333333,"Replaces icons, Docky and AppPlus settings,");
+        WriteText(26,165,0x80,0x333333,"moves the taskbar and changes the wallpaper.");
+    }
+    if (notice) WriteText(26,198,0x90,0x222222,notice);
+    DrawCaptButton(145,230,110,28,install_complete ? B_EXIT : B_INSTALL,
+                   0x0092d8,0xffffff,install_complete ? "Exit" : "Install");
+}
+
+void main() {
+    SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON);
+    loop() {
+        int event=WaitEvent();
+        if (event==evReDraw) { draw_window(); continue; }
+        int button=0;
+        if (event==evButton) button=GetButtonID();
+        if (event==evKey) {
+            int key=GetKeyScancode();
+            if (key==1) return;
+            if (key==28) button=install_complete ? B_EXIT : B_INSTALL;
+        }
+        if (button==1 || button==B_EXIT) return;
+        if (button==B_INSTALL && !install_complete) {
+            EventInstall();
+            draw_window();
+        }
+    }
+}

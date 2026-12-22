@@ -1,0 +1,17 @@
+// Eolite 5.34, single list. Process a worker request before opening a window.
+#define SINGLE_LIST 1
+static void run_manager(void);
+
+void main(const char *arg) {
+    if (worker_command(arg)) return;
+    read_preferences();
+    long base = create_canvas(2 * sizeof(Pane),win_w,win_h,550,320);
+    if (base <= 0) return;
+    panes = (Pane *)base;
+    scroll_pane = -1;
+    load_settings();
+    volume_mask = read_volumes(&media_generation);
+    set_volume(panes, volume_mask ? __builtin_ctzl(volume_mask) : 0);
+    open_argument(arg);
+    run_manager();
+}

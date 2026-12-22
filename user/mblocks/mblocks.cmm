@@ -1,0 +1,61 @@
+// Memory Blocks v1.2, Leency & Veliant edition. Port of misc/mblocks.c.
+#define BTN_CLOSED 0
+#define BTN_PRESSED 1
+#define BTN_OPEN 2
+#define ROWS 6
+#define COLS 10
+#define COUNT (ROWS*COLS)
+#define CELL 42
+
+extern byte bitstat[COUNT], bitpict[COUNT];
+extern dword picks;
+extern int random_slot(void);
+extern int next_pick(void);
+extern void paint_board(void);
+static int firstbit, secondbit;
+
+static void NewGame(void) {
+    FOR (int i=0; i<COUNT; i++) {
+        bitstat[i]=BTN_CLOSED;
+        bitpict[i]=0;
+    }
+    picks=0;
+    firstbit=secondbit=-1;
+    // Keep zero exclusively for empty slots, including during the first deal.
+    FOR (int i=0; i<COUNT; i++) {
+        int off;
+        do off=random_slot(); while (bitpict[off]);
+        bitpict[off]=(byte)(i/2+1);
+    }
+}
+
+static void Pick(int id) {
+    if (bitstat[id]!=BTN_CLOSED) return;
+    if (secondbit>=0) {
+        byte state=bitpict[firstbit]==bitpict[secondbit] ? BTN_OPEN : BTN_CLOSED;
+        bitstat[firstbit]=bitstat[secondbit]=state;
+        firstbit=secondbit=-1;
+    }
+    if (firstbit<0) firstbit=id;
+    else secondbit=id;
+    bitstat[id]=BTN_PRESSED;
+    picks++;
+}
+
+void main() {
+    NewGame();
+    loop() {
+        paint_board();
+        int xy=next_pick();
+        if (xy==-1) return;
+        int x=xy & 65535, y=xy>>16;
+        if (xy==-2 || (x>=14 && x<122 && y>=260 && y<282)) {
+            NewGame();
+            continue;
+        }
+        x-=9;
+        y-=4;
+        if (x<0 || x>=CELL*COLS || y<0 || y>=CELL*ROWS) continue;
+        if (x%CELL<39 && y%CELL<39) Pick(x/CELL*ROWS+y/CELL);
+    }
+}

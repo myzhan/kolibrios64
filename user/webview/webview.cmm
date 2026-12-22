@@ -1,0 +1,492 @@
+// Native port of browser/WebView.c. Regenerate core.inc with
+// python3 tools/cmm64.py user/webview/webview.cmm --emit asm -o user/webview/core.inc
+#include "bindings.cmm"
+
+enum { WIDTH=748, TOP=65, TAB_LIMIT=5, RECORD_BYTES=20,
+       DRAG_BAR=2, DRAG_FIELD=3, RESOLVING=2, RECEIVING_BODY=4, LOADED=5 };
+
+dword HandleParam(addr args)
+{
+    dword join=1;
+    IF (DSDWORD[args]==0x77656e2d && DSBYTE[args+4]==' ') args+=5; // -new
+    ELSE IF (DSDWORD[args]==0x756f732d && DSDWORD[args+4]==0x20656372) {
+        args+=8; // -source
+        source_mode=1;
+    } ELSE IF (DSBYTE[args]) join=2;
+    IF (!DSBYTE[args]) args=#home_uri;
+    RETURN wv_browser_launch(args,join);
+}
+
+dword Loading()
+{
+    RETURN phase>=RESOLVING && phase<=RECEIVING_BODY;
+}
+
+void StopLoading()
+{
+    wv_release_download();
+    asset_mode=0;
+    assets_paused=1;
+    phase=0;
+    message=#cancelled;
+}
+
+void ReloadPage()
+{
+    cache_refresh=1;
+    wv_remember_scroll();
+    wv_load_with_cache_policy();
+}
+
+void EventRefreshPage()
+{
+    IF (Loading()) StopLoading();
+    ELSE ReloadPage();
+}
+
+void EventClearCache()
+{
+    wv_disk_cache(3);
+    wv_cache_clear();
+    popup=0;
+    wv_notify_cache_clear();
+    EventRefreshPage();
+}
+
+void EventSetSmallFont(byte on)
+{
+    dword anchor=0;
+    popup=0;
+    IF (font_compact==on) RETURN;
+    font_compact=on;
+    wv_persist_page_font();
+    IF (!document_ready) RETURN;
+    // Anchor by record index while layout changes the line breaks.
+    WHILE (anchor<total_glyphs && DSDWORD[records+anchor*RECORD_BYTES+4]<scroll_y)
+        anchor++;
+    wv_layout_document();
+    IF (scroll_y && anchor<total_glyphs)
+        wv_set_scroll(DSDWORD[records+anchor*RECORD_BYTES+4]);
+    ELSE wv_set_scroll(scroll_y);
+}
+
+void EventOpenDialog()
+{
+    // The picker may receive the releases.
+    control_down=alt_down=0;
+    shift_down=0;
+    wv_open_file_dialog();
+}
+
+enum { URL_SIZE=4095, FIND_Y=536-27 };
+
+void EventSearchWeb()
+{
+    dword i=0;
+    IF (!address[0]) RETURN;
+    IF (!search_engine[0]) { message=#search_disabled; RETURN; }
+    WHILE (search_engine[i]) {
+        next_url[i]=search_engine[i];
+        i++;
+    }
+    IF (!wv_encode_search(i)) { message=#address_limit; RETURN; }
+    wv_navigate_with_mode(#next_url,0);
+}
+
+// Explicit schemes and local paths take precedence over search. Also
+// recognize bare localhost and host:port for local development servers.
+enum { QUERY, HOST, EXPLICIT_URL };
+dword IsAddress()
+{
+    dword i;
+    dword host=0;
+    IF (address[0]=='/') RETURN EXPLICIT_URL;
+    FOR (i=0; address[i]; i++) {
+        byte c=address[i];
+        IF (c==' ') RETURN QUERY;
+        IF (c==':') RETURN (address[i+1]>='0' && address[i+1]<='9') ? HOST : EXPLICIT_URL;
+        IF (c=='.' || c=='/') host=1;
+    }
+    IF (host) RETURN HOST;
+    FOR (i=0; i<10; i++) IF (address[i]!=local_host[i]) RETURN QUERY;
+    RETURN HOST;
+}
+
+void EventSubmitOmnibox()
+{
+    dword i;
+    IF (!address[0]) RETURN;
+    SWITCH (IsAddress()) {
+        CASE QUERY: RETURN EventSearchWeb();
+        CASE EXPLICIT_URL: RETURN wv_navigate_with_mode(#address,0);
+    }
+    FOR (i=0; i<7; i++) next_url[i]=http_prefix[i];
+    FOR (i=0; address[i]; i++) {
+        IF (i==URL_SIZE-7) { message=#address_limit; RETURN; }
+        next_url[i+7]=address[i];
+    }
+    next_url[i+7]=0;
+    wv_navigate_with_mode(#next_url,0);
+}
+
+void EventFindOpen()
+{
+    form_focus=0;
+    wv_selection_clear();
+    focus_link=0;
+    editing=2;
+    find_visible=1;
+    page_bottom=FIND_Y;
+    page_view_h=FIND_Y-TOP;
+}
+
+void EventFindClose()
+{
+    editing=0;
+    message=#ready_text;
+    wv_find_reset();
+    wv_find_rebuild();
+    wv_set_scroll(scroll_y);
+}
+
+void EventFindNext(dword backward)
+{
+    IF (!find_visible || !find_count) RETURN EventFindOpen();
+    IF (backward) find_at=(find_at ? find_at : find_count)-1;
+    ELSE find_at++;
+    wv_selection_clear();
+    focus_link=0;
+    wv_find_select();
+    wv_find_scroll();
+}
+
+void EventFindClick(dword x,y)
+{
+    IF (y-FIND_Y-4>=20) RETURN;
+    IF (x-6<17) RETURN EventFindClose();
+    IF (x-82<240) {
+        editing=2;
+        RETURN wv_find_position(x,y);
+    }
+    IF (find_count && (x-330<20 || x-353<20)) {
+        editing=2;
+        EventFindNext(x<353);
+    }
+}
+
+void EventEscape()
+{
+    IF (popup || editing) {
+        IF (editing==2) EventFindClose();
+        ELSE {
+            popup=editing=0;
+            wv_sync_address();
+        }
+    } ELSE IF (select_begin!=select_end) wv_selection_clear();
+    ELSE IF (find_visible) EventFindClose();
+    ELSE IF (Loading()) StopLoading();
+    ELSE quit();
+}
+
+void page_scroll(int delta)
+{
+    wv_set_scroll(scroll_y+delta);
+}
+
+void EventScrollUpAndDown(dword direction)
+{
+    int d=wv_line_height();
+    IF (direction==SCAN_CODE_UP) page_scroll(0-d);
+    ELSE page_scroll(d);
+}
+
+void FocusNextLink()
+{
+    dword i;
+    IF (!link_count) RETURN;
+    IF (++focus_link>link_count) focus_link=1;
+    FOR (i=0; i<total_glyphs; i++) {
+        addr record=records+i*RECORD_BYTES;
+        IF (DSWORD[record+18]==focus_link) {
+            wv_set_scroll(DSDWORD[record+4]-20);
+            RETURN;
+        }
+    }
+}
+
+void ProcessKeyEvent(qword event)
+{
+    dword scalar=(dword)event;
+    dword scan=(word)(event>>32);
+    dword k=(byte)scan;
+    dword mods=(byte)(event>>48);
+    control_down=(mods&4)!=0;
+    alt_down=(mods&8)!=0;
+    shift_down=mods&3;
+    IF ((k&128) || k==29 || k==56 || k==42 || k==54) RETURN;
+    IF (drag_kind==DRAG_FIELD) drag_kind=0;
+    key_fallback=0;
+    IF (popup==4) RETURN wv_selection_menu_key(scalar,scan);
+    IF (popup==3) {
+        wv_link_menu_key(scalar,scan);
+        IF (!key_fallback) RETURN;
+    } ELSE {
+        SWITCH (scan) {
+            CASE 0x16a: RETURN wv_history_back();
+            CASE 0x169: RETURN wv_history_forward();
+            CASE 0x132: RETURN wv_navigate_with_mode(#home_uri,0);
+            CASE 0x165: RETURN EventFindOpen();
+            CASE 0x167: RETURN ReloadPage();
+            CASE 0x168: IF (Loading()) StopLoading(); RETURN;
+        }
+        IF (form_focus && !alt_down && (k<59 || (k>68 && k!=87))) {
+            wv_form_key(scalar,scan);
+            IF (!key_fallback) RETURN;
+        }
+    }
+
+    IF (shift_down && k==SCAN_CODE_TAB)
+        RETURN wv_switch_tab((tab_index ? tab_index : tab_total)-1);
+    IF (k==SCAN_CODE_ESC) RETURN EventEscape();
+    IF (control_down) {
+        IF (editing==2) {
+            IF (k==SCAN_CODE_KEY_V) RETURN wv_find_edit(scalar,scan);
+            IF (k==SCAN_CODE_KEY_A) RETURN wv_find_all();
+            IF (k==SCAN_CODE_KEY_C || k==SCAN_CODE_KEY_X) RETURN wv_find_publish(scalar,scan);
+        } ELSE IF (editing==1) {
+            IF (k==SCAN_CODE_KEY_A) RETURN wv_address_focus();
+            IF (k==SCAN_CODE_KEY_C) RETURN wv_address_copy();
+            IF (k==SCAN_CODE_KEY_X) RETURN wv_address_cut();
+            IF (k==SCAN_CODE_KEY_V) RETURN wv_address_paste();
+        } ELSE {
+            IF (k==SCAN_CODE_KEY_A) RETURN wv_selection_all();
+            IF (k==SCAN_CODE_KEY_C) RETURN wv_selection_copy();
+        }
+        SWITCH (k) {
+            CASE SCAN_CODE_KEY_O: RETURN EventOpenDialog();
+            CASE SCAN_CODE_KEY_E: RETURN wv_open_browser_settings();
+            CASE SCAN_CODE_KEY_U: RETURN wv_view_source();
+            CASE SCAN_CODE_KEY_T: RETURN wv_new_tab();
+            CASE SCAN_CODE_KEY_N: RETURN wv_new_browser_window();
+            CASE SCAN_CODE_KEY_J: RETURN wv_open_download_manager();
+            CASE SCAN_CODE_KEY_R: RETURN EventRefreshPage();
+            CASE SCAN_CODE_ENTER: IF (editing==1) EventSearchWeb(); RETURN;
+            CASE SCAN_CODE_LEFT: RETURN wv_history_back();
+            CASE SCAN_CODE_RIGHT: RETURN wv_history_forward();
+            CASE SCAN_CODE_KEY_W: RETURN wv_close_tab();
+            CASE SCAN_CODE_KEY_F: RETURN EventFindOpen();
+            CASE SCAN_CODE_KEY_H: RETURN wv_show_history();
+            CASE SCAN_CODE_KEY_L: RETURN wv_address_focus();
+            CASE SCAN_CODE_TAB: RETURN wv_switch_tab(tab_index+1<tab_total ? tab_index+1 : 0);
+            CASE SCAN_CODE_F5: RETURN EventClearCache();
+            CASE 74: CASE SCAN_CODE_MINUS: RETURN EventSetSmallFont(1);
+            CASE 78: CASE SCAN_CODE_PLUS: RETURN EventSetSmallFont(0);
+        }
+    }
+    IF (alt_down) {
+        IF (k==SCAN_CODE_LEFT) RETURN wv_history_back();
+        IF (k==SCAN_CODE_RIGHT) RETURN wv_history_forward();
+        IF (k==SCAN_CODE_HOME) RETURN wv_navigate_with_mode(#home_uri,0);
+    }
+    SWITCH (k) {
+        CASE SCAN_CODE_F2: RETURN wv_edit_source();
+        CASE SCAN_CODE_F3: RETURN EventFindNext(shift_down);
+        CASE SCAN_CODE_F6: RETURN wv_address_focus();
+        CASE SCAN_CODE_F5: RETURN EventRefreshPage();
+        CASE SCAN_CODE_F11: images_hidden^=1; wv_cache_clear(); RETURN ReloadPage();
+    }
+    IF (editing==2) {
+        IF (k==SCAN_CODE_ENTER) RETURN EventFindNext(shift_down);
+        RETURN wv_find_edit(scalar,scan);
+    }
+    IF (editing==1) {
+        IF (k==SCAN_CODE_ENTER) RETURN EventSubmitOmnibox();
+        RETURN wv_box_key(scalar,scan);
+    }
+    SWITCH (k) {
+        CASE SCAN_CODE_UP: CASE SCAN_CODE_DOWN: RETURN EventScrollUpAndDown(k);
+        CASE SCAN_CODE_PGDN: RETURN page_scroll(page_view_h-38);
+        CASE SCAN_CODE_PGUP: RETURN page_scroll(38-page_view_h);
+        CASE SCAN_CODE_HOME: RETURN wv_set_scroll(0);
+        CASE SCAN_CODE_END: RETURN wv_set_scroll(page_height);
+        CASE SCAN_CODE_BS: RETURN wv_history_back();
+        CASE SCAN_CODE_TAB: RETURN FocusNextLink();
+        CASE SCAN_CODE_ENTER: RETURN wv_open_link(focus_link);
+    }
+}
+
+void ProcessMenuClick(dword y)
+{
+    IF (y<24) RETURN EventOpenDialog();
+    IF (y<46) RETURN wv_navigate_with_mode(#home_uri,0);
+    IF (y<68) RETURN EventFindOpen();
+    IF (y<90) RETURN wv_new_tab();
+    IF (y<112) RETURN wv_view_source();
+    IF (y<134) RETURN wv_edit_source();
+    IF (y<156) RETURN wv_show_history();
+    IF (y<178) RETURN wv_open_browser_settings();
+    IF (y<200) RETURN EventClearCache();
+    IF (y<222) RETURN wv_open_download_manager();
+    IF (y<244) RETURN EventSetSmallFont(1);
+    IF (y<266) RETURN EventSetSmallFont(0);
+    IF (y<294) wv_open_netsurf();
+}
+
+void EventAllTabsClick(dword x)
+{
+    dword index=x/tab_width;
+    dword offset=x%tab_width;
+    IF (index<tab_total) {
+        IF (offset<tab_width-18) wv_switch_tab(index);
+        ELSE wv_close_tab_at(index);
+    } ELSE IF (index==tab_total && index<TAB_LIMIT && offset<20) wv_new_tab();
+}
+
+void ProcessButtonClick(dword x, y)
+{
+    form_focus=0;
+    IF (popup==4) RETURN wv_selection_menu_click(x,y);
+    IF (popup==3) RETURN wv_link_menu_click(x,y);
+    IF (popup==2) RETURN wv_encoding_menu_click(x,y);
+    IF (popup) {
+        popup=0;
+        IF (x>=WIDTH-181) RETURN ProcessMenuClick(y-36);
+    }
+    IF (y<44) {
+        IF (x<40) RETURN wv_history_back();
+        IF (x<74) RETURN wv_history_forward();
+        IF (x<113) RETURN EventRefreshPage();
+        IF (x<WIDTH-85) RETURN wv_address_click(x,y);
+        IF (x<WIDTH-46) RETURN wv_open_downloads_folder();
+        popup=1;
+        RETURN;
+    }
+    IF (y<TOP) RETURN EventAllTabsClick(x);
+    IF (y>=page_bottom && find_visible) RETURN EventFindClick(x,y);
+    editing=0;
+    IF (y>=page_bottom) RETURN wv_open_encoding_menu(x);
+    IF (x>=WIDTH-16) RETURN wv_scrollbar_start(x,y);
+    wv_form_click(x,y);
+}
+
+enum { WAIT_MORE, REDRAW_PAGE, DOWNLOAD_TICK };
+dword ProcessMouse()
+{
+    qword state=read_pointer();
+    dword point=(dword)state;
+    dword buttons=(dword)(state>>32);
+    dword x=(word)point;
+    dword y=point>>16;
+    dword previous=hover_point;
+    hover_point=point;
+    IF (buttons&0x700) {
+        drag_kind=0;
+        IF (buttons&0x100) ProcessButtonClick(x,y);
+        ELSE wv_auxiliary_click(x,y,buttons);
+        RETURN REDRAW_PAGE;
+    }
+    IF (drag_kind==DRAG_FIELD) RETURN wv_box_drag(point,buttons);
+    IF (drag_kind==DRAG_BAR) RETURN wv_scrollbar_poll(point,buttons);
+    IF (drag_kind) {
+        IF ((buttons&1) && x==(word)drag_x && y==drag_y && y>=TOP && y<page_bottom)
+            RETURN WAIT_MORE;
+        wv_selection_poll(point,buttons);
+        RETURN REDRAW_PAGE;
+    }
+    IF (popup==3) {
+        IF (point!=previous && wv_context_hover(point)) wv_paint();
+    } ELSE IF (wv_refresh_hover()) wv_paint();
+    // Continuous mouse motion must still advance the active transfer.
+    RETURN DOWNLOAD_TICK;
+}
+
+enum { KEY_EVENT=1, POINTER_EVENT=2, AUX_EVENT=4, WHEEL_EVENT=8,
+       SIDE_EVENT=32768, IPC_EVENT=65536, LOST_EVENT=1<<25, MOVE_EVENT=1<<26 };
+
+dword WaitBrowserEvent()
+{
+    dword mask=KEY_EVENT|POINTER_EVENT|AUX_EVENT|WHEEL_EVENT|SIDE_EVENT|LOST_EVENT|MOVE_EVENT;
+    long ticks=-1;
+    long event;
+    IF (drag_kind || dialog_pid || Loading()) ticks=2;
+    // Save the current page before accepting forwarded URLs. A pending
+    // POST cannot be replayed safely, but asset downloads can restart.
+    IF (!drag_kind && !dialog_pid && (!Loading() || asset_mode) && launch_queue)
+        mask|=IPC_EVENT;
+    event=wait_browser(mask,ticks);
+    IF (event<0) {
+        launch_queue=0;
+        RETURN DOWNLOAD_TICK;
+    }
+    IF (event&LOST_EVENT) {
+        hover_point=-1;
+        drag_kind=0;
+        IF (popup) { popup=0; RETURN REDRAW_PAGE; }
+        RETURN wv_clear_hover() ? REDRAW_PAGE : DOWNLOAD_TICK;
+    }
+    IF (event&IPC_EVENT) {
+        wv_receive_launch();
+        RETURN REDRAW_PAGE;
+    }
+    IF (event&KEY_EVENT) {
+        hover_point=-1;
+        ProcessKeyEvent(read_browser_key());
+        RETURN REDRAW_PAGE;
+    }
+    IF (event&SIDE_EVENT) {
+        dword side=read_side();
+        IF (side==8) wv_history_back();
+        ELSE IF (side==16) wv_history_forward();
+        ELSE RETURN WAIT_MORE;
+        RETURN REDRAW_PAGE;
+    }
+    IF (event&WHEEL_EVENT) {
+        qword wheel=read_wheel();
+        IF ((dword)(wheel>>48)-TOP>=page_view_h) RETURN WAIT_MORE;
+        popup=0;
+        page_scroll((dword)wheel*48);
+        RETURN REDRAW_PAGE;
+    }
+    IF ((event&(POINTER_EVENT|AUX_EVENT|MOVE_EVENT)) || drag_kind) RETURN ProcessMouse();
+    RETURN DOWNLOAD_TICK;
+}
+
+void draw_window()
+{
+    IF (!drag_kind) wv_pump_images();
+    wv_refresh_hover();
+    wv_paint();
+}
+
+void main(addr args)
+{
+    dword too_long, action;
+    hover_point=-1;
+    wv_load_settings();
+    too_long=HandleParam(args);
+    wv_initialize_view();
+    active_tab=tab_store;
+    tab_total=1;
+    IF (!wv_history_prepare(active_tab)) RETURN;
+    wv_disk_cache(4);
+    IF (too_long) {
+        wv_navigate_with_mode(#home_uri,0);
+        message=#address_limit;
+    } ELSE wv_navigate_with_mode(#address,source_mode);
+
+    draw_window();
+    loop() {
+        IF (dialog_pid && wv_poll_file_dialog()) {
+            wv_navigate_with_mode(#dialog_path,0);
+            draw_window();
+            CONTINUE;
+        }
+        action=WaitBrowserEvent();
+        IF (action==DOWNLOAD_TICK && Loading()) {
+            wv_advance_download();
+            IF (phase==LOADED && !asset_mode) wv_display_document();
+            action=REDRAW_PAGE;
+        }
+        IF (action==REDRAW_PAGE) draw_window();
+    }
+}

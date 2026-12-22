@@ -1,0 +1,250 @@
+// Adapted from Leency's programs/cmm/downloader/dl.c (2020-2025).
+// python3 tools/cmm64.py user/dl/dl.cmm --emit asm -o user/dl/core.inc
+#include "bindings.cmm"
+
+enum { BTN_EXIT=1, BTN_START, BTN_STOP, BTN_DIR, BTN_RUN, BTN_NEW, BTN_FOLDER };
+enum { IDLE=0, RESOLVE=2, RECEIVING=4, COMPLETE=5, FAILED=6 };
+enum { KEY_EVENT=1, POINTER_EVENT=2, PIPE_READ=128, STREAM_READ=2097152 };
+
+int Prefix(const char *p, const char *flag)
+{
+    while (*flag) if (*p++ != *flag++) return 0;
+    return 1;
+}
+
+int HandleParam(const char *param)
+{
+    const char *path_pointer=param;
+    if (Prefix(param,"-test") && (!param[5] || param[5]==' ')) {
+        speed_test=1;
+        path_pointer=param[5] && param[6] ? param+6 : speed_url;
+    } else if (Prefix(param,"-wv ")) {
+        return dl_relay_argument(param+4);
+    } else if (Prefix(param,"-i ")) {
+        silent=autoclose=1;
+        path_pointer+=3;
+    } else if (Prefix(param,"-e ")) {
+        autoclose=1;
+        path_pointer+=3;
+    } else if (Prefix(param,"-eo ")) {
+        autoclose=open_after=1;
+        path_pointer+=4;
+    } else if (Prefix(param,"-ei ") || Prefix(param,"-es ")) {
+        autoclose=1;
+        image_action=(byte)param[2];
+        path_pointer+=4;
+    }
+
+    // Split URL|destination without modifying the launch buffer.
+    dword n=0;
+    while (*path_pointer && *path_pointer!='|') {
+        if (n==sizeof(url)-1) return 0;
+        url[n++]=*path_pointer++;
+    }
+    url[n]=0;
+    if (*path_pointer) {
+        path_pointer++;
+        n=dl_copy(explicit_path,path_pointer);
+        if (path_pointer[n]) return 0;
+    }
+    return 1;
+}
+
+int Downloading()
+{
+    return phase>=RESOLVE && phase<=RECEIVING;
+}
+
+void DrawWindow()
+{
+    if (!silent) dl_paint();
+}
+
+void InitDownload()
+{
+    relay_kind=0;
+    dl_sync_field();
+    phase=IDLE;
+    message=#ready_text;
+    DrawWindow();
+}
+
+void StopDownloading()
+{
+    dl_relay_close();
+    dl_release();
+}
+
+void DlExit(int status)
+{
+    StopDownloading();
+    dl_exit(status);
+}
+
+void CompleteDownload()
+{
+    // WebView files and images must never trigger automatic extraction.
+    if (speed_test || relay_kind==1) return;
+    if (relay_kind==2 || image_action=='i') {
+        dl_view_image();
+        if (relay_kind==2) DlExit(0);
+    } else if (!image_action) {
+        dl_unpack();
+        if (open_after) dl_open();
+    }
+    if (autoclose) DlExit(0);
+}
+
+void DownloadResult()
+{
+    if (phase==FAILED && silent) DlExit(1);
+    if (phase==COMPLETE) CompleteDownload();
+    DrawWindow();
+}
+
+void StartDownloading()
+{
+    if (Downloading()) return;
+    relay_kind=0;
+    if (dl_parse_url()) {
+        start_ticks=dl_refresh_deadline();
+        dl_begin();
+    } else if (dl_scheme()==2 && !proxy_address[0]) {
+        dl_fail(proxy_missing);
+    } else dl_http_error();
+    DownloadResult();
+}
+
+void MonitorProgress()
+{
+    if (!Downloading()) return;
+    if (relay_reader) dl_relay_pump();
+    else {
+        // Yield to input after 32 reads even if TCP stays ready.
+        for (int i=0; i<32; i++) {
+            qword before=total_read;
+            dl_advance();
+            if (phase!=RECEIVING || total_read==before) break;
+        }
+    }
+    DownloadResult();
+}
+
+void ProcessButtonClick(int id)
+{
+    switch (id) {
+        case BTN_EXIT: DlExit(0); break;
+        case BTN_START: StartDownloading(); break;
+        case BTN_STOP:
+            StopDownloading();
+            InitDownload();
+            break;
+        case BTN_NEW:
+            explicit_path[0]=0;
+            dl_copy(url,http_prefix);
+            InitDownload();
+            break;
+        case BTN_DIR: dl_folder(); break;
+        case BTN_RUN: dl_open(); break;
+        case BTN_FOLDER:
+            if (phase==IDLE && !speed_test) {
+                control_down=0;
+                dl_browse();
+            } else MonitorProgress();
+            break;
+    }
+}
+
+void ProcessKeyPress()
+{
+    qword key=dl_read_key();
+    byte scan=(byte)(key>>32);
+    if ((scan & 128) || scan==0x1d) MonitorProgress();
+    else if (scan==1) ProcessButtonClick(Downloading() ? BTN_STOP : BTN_EXIT);
+    else if (phase==COMPLETE) {
+        if (scan==0x1c) ProcessButtonClick(speed_test ? BTN_START : BTN_RUN);
+        if (scan==0x31) ProcessButtonClick(BTN_NEW);
+    } else if (phase!=IDLE && phase!=FAILED) MonitorProgress();
+    else if (scan==0x3d) ProcessButtonClick(BTN_FOLDER);
+    else if (scan==0x1c) ProcessButtonClick(BTN_START);
+    else {
+        phase=IDLE;
+        dl_edit(key);
+        DrawWindow();
+    }
+}
+
+void ProcessMouse()
+{
+    int point=dl_press();
+    int x=point & 65535, y=point>>16;
+    if (y>=19 && y<=44 && phase<RESOLVE && x>=15 && x<511) {
+        cursor=dl_position((x-15)/8);
+        select_all=0;
+        DrawWindow();
+        return;
+    }
+    if (y>=102 && y<127) {
+        if (phase==COMPLETE && !speed_test) {
+            if (x>=15 && x<164) ProcessButtonClick(BTN_RUN);
+            if (x>=189 && x<338) ProcessButtonClick(BTN_DIR);
+            if (x>=363 && x<512) ProcessButtonClick(BTN_NEW);
+            return;
+        }
+        if (x>=189 && x<338) {
+            ProcessButtonClick(Downloading() ? BTN_STOP : BTN_START);
+            return;
+        }
+    }
+    if (y>=145 && !speed_test && phase==IDLE) {
+        if (y<168) ProcessButtonClick(BTN_FOLDER);
+        else {
+            autoclose^=1;
+            DrawWindow();
+        }
+        return;
+    }
+    MonitorProgress();
+}
+
+void main(char *param)
+{
+    dl_load_proxy();
+    dl_copy(save_dir,default_dir);
+    int valid=HandleParam(param);
+    dl_place();
+    if (!valid) {
+        url[0]=explicit_path[0]=0;
+        message=#argument_error;
+        phase=FAILED;
+        DownloadResult();
+    } else if (relay_reader) {
+        start_ticks=dl_relay_begin();
+        DrawWindow();
+    } else if (url[0]) {
+        dl_sync_field();
+        StartDownloading();
+    } else ProcessButtonClick(BTN_NEW);
+
+    loop() {
+        if (dialog_pid && dl_poll_dialog()) {
+            dl_copy(save_dir,dialog_path);
+            explicit_path[0]=0;
+            DrawWindow();
+            continue;
+        }
+        dword mask=KEY_EVENT | POINTER_EVENT;
+        long timeout=-1;
+        if (dialog_pid || Downloading()) {
+            timeout=2;
+            if (relay_reader) mask|=PIPE_READ;
+            else if (phase==RECEIVING) mask|=STREAM_READ;
+        }
+        long event=dl_wait(mask,timeout,relay_reader);
+        // Pipe ownership may still be pending on the first wakeup.
+        if (event<0) MonitorProgress();
+        else if (event & KEY_EVENT) ProcessKeyPress();
+        else if (event & POINTER_EVENT) ProcessMouse();
+        else MonitorProgress();
+    }
+}

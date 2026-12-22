@@ -25,15 +25,24 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 python3 -B tools/gen-cmm-apps.py --list
 python3 -B tools/gen-cmm-apps.py --assemble search tmpdisk pipet
 python3 -B tools/gen-cmm-apps.py --all --assemble -j 4
-python3 -B tools/gen-cmm-apps.py --inventory build/cmm-apps-reference
+python3 -B tools/gen-cmm-apps.py --inventory build/cmm-apps-reference --programs ../kolibrios/programs
 ```
 
 前两条分别列出本地入口、重新生成指定应用。第三条并行处理全部目标。`--assemble` 会用项目 fasm2 组装各自的入口，成功后才替换该应用的生成文件。临时二进制随编译结束清理，不更新磁盘镜像。只生成汇编时可省略此选项。部分应用有独立的系统调用或资源绑定，需从应用自己的 `.asm` 入口组装。Dicty 的生成器还会引入共享词典、Marat 语音和窗口缩放代码。
 
 最后一条命令接受原版 `cmm_apps` 检出目录，读取各子目录 `Tupfile.lua` 中的程序入口，展开 `examples` 和 `misc` 的通配符。它只核对本地源文件、汇编入口和生成文件是否存在。未单独声明构建目标的实验目录、库及其他 KolibriOS 仓库不在分母内。若清理过 build 目录，也可传入另一个本地检出路径。常规构建不依赖该目录。
 
+带上 `--programs` 时还会读取 `programs/games` 中单独使用 C-- 编译的 Tup 规则，包括 `.c--` 后缀的 FindNumbers 和 Mine。目前 `cmm_apps` 有 45 个入口，游戏目录另有 Clicks、FindNumbers、Flood-it 和 Mine 四个。本地还保留独立的 DLCMM，一共 50 个编译目标。
+
+Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共用的 `user/eolite/events.cmm` 和原生文件管理后端编译为同一单元。改动共享事件循环后用 `python3 -B tools/gen-cmm-apps.py --assemble eolite kfm2` 同步更新两份输出。
+
 ### 应用入口
 
+- `webview` 的事件、菜单、地址栏、搜索和查找在 `user/webview/webview.cmm` 中。排版、图像、网络和表单后端通过 `bindings.cmm` 和 `bindings.inc` 接入。
+- `syspanel` 处理系统面板、游戏中心和 APP+。`taskbar` 无参时重读配置，`taskbar /status` 查看任务栏状态和窗口，F5 重载配置，Esc 退出。桌面仍负责绘制系统栏。
+- `nextinst` 安装 KolibriNext 桌面主题。确认后会覆盖图标、Docky 和 APP+ 配置，移动任务栏并设置壁纸。各文件独立提交，安装前请备份自定义设置。
+- `acpiinst` 也可从 DrvInst 的 ACPI/APIC 项启动。它将内核已解析的 PCI 中断路由导出到 `/SYS/DRIVERS/DEVICES.DAT`。没有可用路由时保留旧文件。
+- `osupdate` 从 GitHub Release 下载 `KolibriOS64.img` 和对应的 `.sha256`。选择有足够空间的可写目录，校验通过后才把临时文件改为正式文件名。已有文件时可用 Check local。HTTPS 依赖 WebView 代理。同源校验只能发现内容不一致，启动前应通过可信渠道独立核对摘要。升级需另行从 Ventoy 启动新镜像。更新摘要实现时，在相邻目录放置原版 kolibrios，运行 `python3 -B user/osupdate/generate-sha.py` 重新生成 libcryptal 绑定。
 - `cmmt` 是原版 C-- 窗口模板，`template` 仍是独立的汇编示例。
 - `notify 文本` 启动 Notify 0.8，保留渐暗背景和点击关闭。`@notify` 保留 Notify 3 的句柄和进度控制。
 - `pigex` 需要外部发行目录提供 `/kolibrios/games/pig/pig.zip` 和已挂载的 tmp0。它等待自己的 UNZ 子进程完成，只尝试启动带 `K64APP01` 头的程序。镜像不含游戏。
@@ -175,6 +184,8 @@ python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
 
 ## 运行 C-- 下载管理器
 
+默认 `dl` 和 `/SYS/NETWORK/DL` 由 `user/dl/dl.cmm` 驱动，解析命令行并处理事件、下载进度和完成动作，沿用原生流式传输和写盘实现。修改后运行 `python3 -B tools/gen-cmm-apps.py --assemble dl`。以下操作针对独立的 DLCMM 版本。
+
 在常规构建的桌面“运行”输入 `dlcmm`，粘贴 HTTP 地址后按回车，Esc 取消。默认保存到 `/tmp0/1/Downloads`，没有该挂载点时用 `/Downloads`。优先采用服务器提供的安全文件名，重名时依次尝试 `1_` 到 `65535_` 前缀。超过 FAT 长文件名限制时，从原文件名开头按完整字符裁剪，保留扩展名。静默下载到指定位置可用 `dlcmm -i http://host/file.bin|/Downloads/file.bin`。显式路径只在成功接收完整响应后覆盖。HTTPS 依赖 APP.INI 中 WebView 的代理设置。
 
 开始下载前，按 F3 或点击路径行选择目录，按 F2 指定文件名。另存为对话框会在覆盖已有文件前询问。关闭对话框不会启动下载，取消时保留原设置。长路径在窗口里只显示末尾，写盘使用完整 UTF-8 路径。
@@ -310,7 +321,7 @@ od_filter filter2={8,"TXT\0\0"};
 - 编辑 UTF-8 路径时，在初始化文本前设置 `ed.flags |= ed_utf8`。调用 `EditBox_UpdateText` 时也要在标志中保留这一位。`max`、`size`、`pos`、`shift` 和 `offset` 仍以字节计。左右移动、删除和覆盖按 Unicode 码点处理，鼠标拖选和横向滚动按显示格计算。密码模式每个码点显示一个星号。
 - `progressbar_draw stdcall (#pb)` 按当前值绘制。`progressbar_progress stdcall (#pb)` 加一后重绘。值超出范围时截到边界，范围为空时只画背景和边框。
 
-`user/dl/controls.cmm` 保留原版 DL 的控件声明、常量和 `ProcessKeyPress`。测试入口 `tests/stage2-desktop/cmm/box.c` 将回车和 Esc 分别接到完成进度条和保存编辑结果。默认入口 `dl` 仍使用汇编主程序，`dlcmm` 则复用上述源码。
+`user/dl/controls.cmm` 保留原版 DL 的控件声明、常量和 `ProcessKeyPress`。测试入口 `tests/stage2-desktop/cmm/box.c` 将回车和 Esc 分别接到完成进度条和保存编辑结果。`dlcmm` 复用上述控件，默认入口 `dl` 保留自己的控件和键盘处理。
 
 原版 `scroll_bar` 保留 88 字节布局。先设置位置和大小，`max_area` 为总行数，`cur_area` 为可见行数，`position` 为首行序号。将 `btn_height` 设为零可隐藏两端箭头，`ar_offset` 控制每次点击的步长。横向使用 `scrollbar_h_draw` 和 `scrollbar_h_mouse`。
 

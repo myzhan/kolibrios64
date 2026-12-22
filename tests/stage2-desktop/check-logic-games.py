@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Play the stock Lights and Memory entries via the Game Center and verify their boards."""
+"""Exercise Game Center launches, board state and The Bus menu and pause controls."""
 import argparse
 from collections import Counter
+from configparser import ConfigParser
 from pathlib import Path
 import runpy
 from PIL import Image
@@ -108,9 +109,38 @@ def memory(d):
     print('PASS: Memory complete 60-card game, stock palette, matches, misses and F2')
 
 
+def the_bus(d):
+    ini = ConfigParser(interpolation=None, delimiters=('=',))
+    ini.read(h['ROOT']/'user/settings/games.ini')
+    entries = [key for section in ini.sections() if section != 'Config' for key in ini[section]]
+    open_game(d, len(entries) - entries.index('thebus') - 1)
+    red = (255, 0, 0)
+
+    def selected(frame, index):
+        top = 150 + 24 + 116 + index*56
+        return h['pixels'](frame, [(x, y) for x in range(270, 354, 2)
+                                    for y in range(top, top+18, 2)]).count(red) > 20
+
+    d.wait('New game selected', lambda f: selected(f, 0))
+    d.key('up')
+    d.wait('wrapped to Exit', lambda f: selected(f, 3))
+    d.key('down')
+    d.wait('wrapped back to New game', lambda f: selected(f, 0))
+    d.key('ret')
+    d.key('p')
+    corners = [(252, 176), (387, 176), (252, 231), (387, 231)]
+    d.wait('red pause panel', lambda f: h['pixels'](f, corners) == (red,)*4)
+    d.key('p')
+    d.wait('road resumed', lambda f: h['pixels'](f, corners) != (red,)*4)
+    d.key('esc')
+    d.wait('back to menu', lambda f: selected(f, 0))
+    print('PASS The Bus Game Center launch, menu wrap, pause and resume')
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('art', type=Path)
-    ap.add_argument('game', choices=['lights', 'mblocks'])
+    games = {'lights': lights, 'mblocks': memory, 'the_bus': the_bus}
+    ap.add_argument('game', choices=games)
     args = ap.parse_args()
-    (lights if args.game == 'lights' else memory)(h['Desktop'](args.art))
+    games[args.game](h['Desktop'](args.art))

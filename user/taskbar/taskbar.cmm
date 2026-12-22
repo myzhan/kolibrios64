@@ -1,0 +1,125 @@
+#include "..\lib\kolibri.h"
+#include "..\lib\gui.h"
+
+// Adapted from taskbar2/taskbar2.c. The desktop owns the bar, work area,
+// pinned launchers and tray. Only /status opens a normal inspector window.
+extern qword active_pid();
+enum { SYSTEM_PROCESSES=1, SYSTEM_WINDOW_VISIBLE=82, SYSTEM_TASKBAR=96,
+       SYSTEM_WINDOW_CONTROL=99, TASKBAR_RELOAD_INI=2,
+       WINDOW_GET_LAYER=0, WINDOW_MINIMIZE=2, WINDOW_ACTIVATE=4 };
+enum { ATTACHEMENT_BOTTOM, ATTACHEMENT_LEFT, ATTACHEMENT_TOP, ATTACHEMENT_RIGHT };
+enum { ENABLED=1, TOP=2, MENU=4, CLOCK=8, LANGUAGE=256, CPU=512 };
+enum { WIDTH=448, HEIGHT=376, ROW=26, FIRST=76, MAX_PROCESS_COUNT=11 };
+enum { COLOR_BG=0x3b3b3b, COLOR_MENU_BG=0x323232, COLOR_OPENED=0x999999,
+       COLOR_ACTIVE=0x0099ff, COLOR_TEXT=0xffffff };
+
+typedef struct Taskbar { dword magic, flags, height, soften, offset, keyboard; } Taskbar;
+typedef struct Process { qword pid; char name[32]; dword threads, mode; } Process;
+_Static_assert(sizeof(Taskbar)==24 && sizeof(Process)==48, "K64 system records");
+Taskbar config;
+Process snapshot[MAX_PROCESS_COUNT];
+int proc_list[MAX_PROCESS_COUNT], count;
+qword current_process_id, self;
+
+void RestartTaskbar()
+{
+    cmm_call(13,SYSTEM_WINDOW_VISIBLE,0,0,0);
+    long result=cmm_call(13,SYSTEM_TASKBAR,TASKBAR_RELOAD_INI,0,0);
+    cmm_call(0,result<0,0,0,0);
+}
+
+void GetProcessList()
+{
+    count=0;
+    current_process_id=active_pid();
+    long n=cmm_call(13,SYSTEM_PROCESSES,#snapshot,sizeof(snapshot),0);
+    for (int i=0; i<n && i<MAX_PROCESS_COUNT; i++) {
+        Process *p=&snapshot[i];
+        p->name[31]=0;
+        if (!p->pid || p->pid==self || p->mode==3 || p->name[0]=='@') continue;
+        int j=0;
+        while (p->name[j]==' ') j++;
+        if (!p->name[j]) continue;
+        if (cmm_call(13,SYSTEM_WINDOW_CONTROL,WINDOW_GET_LAYER,p->pid,0)<0) continue;
+        proc_list[count++]=i;
+    }
+}
+
+void DrawSettings()
+{
+    if (cmm_call(13,SYSTEM_TASKBAR,0,#config,0)<0) {
+        WriteText(14,12,0x90,COLOR_TEXT,"Cannot read taskbar settings");
+        return;
+    }
+    dword flags=config.flags;
+    int attachement=(flags & TOP) ? ATTACHEMENT_TOP : ATTACHEMENT_BOTTOM;
+    char height[]="00 px";
+    height[0]+=(config.height/10)%10;
+    height[1]+=config.height%10;
+    WriteText(14,10,0x90,COLOR_TEXT,flags & ENABLED ? "Enabled" : "Disabled");
+    WriteText(110,10,0x90,COLOR_TEXT,attachement==ATTACHEMENT_TOP ? "Top" : "Bottom");
+    WriteText(190,10,0x90,COLOR_TEXT,height);
+    WriteText(14,36,0x90,flags & MENU ? COLOR_TEXT : COLOR_OPENED,flags & MENU ? "Menu on" : "Menu off");
+    WriteText(110,36,0x90,COLOR_TEXT,flags & CLOCK ? "Clock on" : "Clock off");
+    WriteText(214,36,0x90,COLOR_TEXT,flags & LANGUAGE ? "Language on" : "Language off");
+    WriteText(350,36,0x90,COLOR_TEXT,flags & CPU ? "CPU on" : "CPU off");
+}
+
+void DrawProcessList()
+{
+    cmm_count=0;
+    DrawBar(0,0,WIDTH,HEIGHT,COLOR_BG);
+    DrawSettings();
+    GetProcessList();
+    if (!count) WriteText(14,FIRST,0x90,COLOR_TEXT,"No other windows");
+    for (int i=0; i<count; i++) {
+        Process *p=&snapshot[proc_list[i]];
+        int posy=FIRST+i*ROW;
+        int active=p->pid==current_process_id && p->mode!=2;
+        DrawBar(12,posy,WIDTH-24,ROW-2,COLOR_MENU_BG);
+        DefineButton(12,posy,WIDTH-24,ROW-2,100+i+BT_HIDE+BT_NOFRAME,0);
+        DrawBar(12,posy,3,ROW-2,active ? COLOR_ACTIVE : COLOR_OPENED);
+        WriteText(22,posy+4,0x90,COLOR_TEXT,p->name);
+        WriteText(306,posy+4,0x90,COLOR_TEXT,active ? "Active" :
+                  p->mode==2 ? "Minimized" : p->mode==1 ? "Maximized" : "Open");
+    }
+    WriteText(14,348,0x90,COLOR_TEXT,"Click to focus/minimize   F5 reloads INI");
+}
+
+void EventSetActiveProcess(int i)
+{
+    // Use the displayed PID even if focus changed on the pointer press.
+    if (i<0 || i>=count) return;
+    Process *p=&snapshot[proc_list[i]];
+    int action=(current_process_id==p->pid && p->mode!=2) ? WINDOW_MINIMIZE : WINDOW_ACTIVATE;
+    cmm_call(13,SYSTEM_WINDOW_CONTROL,action,p->pid,0);
+}
+
+void main(const char *args)
+{
+    const char *option="/status";
+    while (*option && *args==*option) { args++; option++; }
+    if (*args || *option) { RestartTaskbar(); return; }
+
+    self=cmm_call(10,1,0,0,0);
+    SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON);
+    loop() {
+        switch (@WaitEventTimeout(50)) {
+        case evReDraw:
+            DefineAndDrawWindow(120,90,WIDTH,HEIGHT,WINDOW_NORMAL,COLOR_BG,"Taskbar status",0);
+            break;
+        case evKey:
+            GetKeys();
+            if (key_scancode==SCAN_CODE_ESC) return;
+            if (key_scancode==0x3f) cmm_call(13,SYSTEM_TASKBAR,TASKBAR_RELOAD_INI,0,0);
+            break;
+        case evButton: {
+            int btn=@GetButtonID();
+            if (btn==CLOSE_BTN) return;
+            EventSetActiveProcess(btn-100);
+            break;
+        }
+        }
+        DrawProcessList();
+    }
+}

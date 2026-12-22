@@ -16,25 +16,7 @@ find_reset:
         mov     qword [find_end],0
         ret
 
-find_prompt:
-        mov     qword [form_focus],0
-        call    selection_clear
-        mov     dword [focus_link],0
-        mov     byte [editing],2
-        mov     byte [find_visible],1
-        mov     dword [page_bottom],FIND_TOP
-        mov     dword [page_view_h],FIND_TOP-TOP_Y
-        ret
-
-find_close:
-        mov     byte [editing],0
-        lea     rax,[ready_text]
-        mov     [message],rax
-        call    find_reset
-        call    find_rebuild
-        mov     eax,[scroll_y]
-        jmp     set_scroll
-
+; Visibility and focus are managed by EventFindOpen and EventFindClose.
 find_all:
         mov     byte [find_selected],1
         mov     eax,[find_len]
@@ -111,26 +93,7 @@ swap_find_fields:
         mov     [find_selected],cl
         ret
 
-find_next:
-        cmp     byte [find_visible],0
-        je      find_prompt
-        cmp     dword [find_count],0
-        je      find_prompt
-        cmp     dword [shift_down],0
-        jne     find_backward
-find_forward:
-        inc     dword [find_at]
-        jmp     find_show
-find_backward:
-        mov     eax,[find_at]
-        test    eax,eax
-        cmovz   eax,[find_count]
-        dec     eax
-        mov     [find_at],eax
-find_show:
-        call    selection_clear
-        mov     dword [focus_link],0
-        call    find_select
+; Also used after live edits rebuild the match list.
 find_scroll:
         mov     rax,[find_current]
         test    rax,rax
@@ -145,39 +108,12 @@ find_scroll:
 .done:
         ret
 
-find_click:
-        lea     eax,[rsi-FIND_TOP-4]
-        cmp     eax,20
-        jae     .done
-        lea     eax,[rdi-6]
-        cmp     eax,17
-        jb      find_close
-        lea     eax,[rdi-FIND_BOX_X]
-        cmp     eax,FIND_BOX_W
-        jb      .position
-        cmp     dword [find_count],0
-        je      .done
-        lea     eax,[rdi-FIND_PREV_X]
-        cmp     eax,20
-        jb      .previous
-        lea     eax,[rdi-FIND_NEXT_X]
-        cmp     eax,20
-        jae     .done
-        mov     byte [editing],2
-        jmp     find_forward
-.previous:
-        mov     byte [editing],2
-        jmp     find_backward
-.position:
-        mov     byte [editing],2
+find_position:
         mov     [drag_x],edi
         mov     byte [drag_kind],DRAG_BOX
         call    swap_find_fields
         call    box_press
         jmp     swap_find_fields
-.done:
-        ret
-
 paint_find_bar:
         canvas_box 0,FIND_TOP,CLIENT_W,27,0xeaeaea
         canvas_box 0,FIND_TOP,CLIENT_W,1,0x888888

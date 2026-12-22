@@ -1,0 +1,183 @@
+/*
+THE BUS (C) 2008, 2012, 2017 Leency. Menu image from Freepik.com.
+D O N K E Y (C) 2008 O.Bogomaz.
+Native adaptation of the English v1.01 source.
+*/
+#define WIN_X 516
+#define WIN_Y 382
+#define SCR_MENU_MAIN 1
+#define SCR_GAME 2
+#define SCR_PAUSE 3
+#define COLOR_ROAD 0x6D879B
+#define WHITE 0xFFFFFF
+
+extern void load_picture(int id);
+extern void copy_background(void);
+extern void show_notice(int item);
+extern int random_below_n(int n);
+extern __attribute__((visibility("hidden"))) dword sprites[];
+
+static int screen_type=SCR_MENU_MAIN, active_menu_item;
+static int lifes, level, score, line_y;
+static int bus_x, bus_y, don_x, don_y, don_h, don_image_y, don_step_y;
+static const int don_h_mas[8]={36,72,36,74,24,64,48,74};
+static const char *MENU_LIST[]={"New game","Control keys","About","Exit"};
+
+static void GetNewObstacle(void) {
+    don_x=random_below_n(2);
+    int type=random_below_n(7);
+    don_h=don_h_mas[type];
+    don_y=-don_h;
+    don_image_y=0;
+    for (int i=0;i<type;i++) don_image_y+=don_h_mas[i]+2;
+}
+
+static void StartNewGame(void) {
+    lifes=3;
+    level=score=0;
+    bus_y=290;
+    don_step_y=3;
+    GetNewObstacle();
+}
+
+static void DrawObject(int x,int y,int w,int h,int src) {
+    for (int row=0;row<h;row++) {
+        if (y+row<0 || y+row>=WIN_Y) continue;
+        for (int col=0;col<w;col++)
+            frame[(y+row)*WIN_X+x+col]=sprites[(src+row)*78+col];
+    }
+}
+
+static void DrawRoad(void) {
+    for (int y=line_y-20;y<WIN_Y;y+=20) {
+        DrawBar(258,y,2,10,0xDDE9F2);
+        DrawBar(258,y+10,2,10,COLOR_ROAD);
+    }
+    DrawObject(186+78*don_x,don_y,68,don_h,don_image_y);
+    DrawObject(bus_x*80+200,bus_y,42,88,444);
+}
+
+static void WriteTextB(int x,int y,int style,dword ink,const char *s) {
+    WriteText(x,y,style,ink,s);
+    WriteText(x+1,y,style,ink,s);
+}
+
+static void DrawScreen(void) {
+    copy_background();
+    if (screen_type==SCR_MENU_MAIN) {
+        WriteTextB(20,20,0x83,0xE8783F,"THE BUS");
+        for (int i=0;i<4;i++) {
+            WriteText(22,118+i*56,0x81,0xAAAAAA,MENU_LIST[i]);
+            WriteText(20,116+i*56,0x81,i==active_menu_item ? 0xFF0000 : WHITE,MENU_LIST[i]);
+        }
+        return;
+    }
+    WriteText(20,20,0x81,WHITE,"Lifes");
+    WriteText(20,46,0x81,WHITE,itoa(lifes));
+    WriteText(20,80,0x81,WHITE,"Level");
+    WriteText(20,106,0x81,WHITE,itoa(level));
+    WriteText(20,140,0x81,WHITE,"Score");
+    WriteText(20,166,0x81,WHITE,itoa(score));
+    DrawRoad();
+    if (screen_type==SCR_PAUSE) {
+        DrawBar(0,0,140,60,0xFF0000);
+        WriteText(10,14,0x83,WHITE,"PAUSE");
+    }
+}
+
+static void SetScreen(int next) {
+    if ((screen_type==SCR_MENU_MAIN)!=(next==SCR_MENU_MAIN))
+        load_picture(next==SCR_MENU_MAIN ? 0 : 1);
+    screen_type=next;
+    DrawScreen();
+}
+
+static void HoldFrame(int ticks) {
+    cmm_present();
+    cmm_call(15,0,ticks,0,0);
+}
+
+static void DrawGameOverMessage(void) {
+    DrawBar(0,0,WIN_X,WIN_Y,0xF3E1BD);
+    WriteText(40,40,0x81,0xA48C74,"GAME OVER");
+    WriteText(40,75,0x81,0xA48C74,"Final Score");
+    WriteTextB(40,140,0x85,0xA48C74,itoa(score));
+    HoldFrame(350);
+    active_menu_item=0;
+    SetScreen(SCR_MENU_MAIN);
+}
+
+static void Advance(void) {
+    // Keep the original obstacle-height collision window and level bonus.
+    if (don_x==bus_x && don_y+don_h>bus_y && don_y<bus_y+don_h) {
+        lifes--;
+        DrawObject(bus_x*80+180,bus_y+10,78,66,536);
+        HoldFrame(150);
+        GetNewObstacle();
+        if (!lifes) {
+            DrawGameOverMessage();
+            return;
+        }
+    }
+    if (don_y>=WIN_Y) {
+        GetNewObstacle();
+        score++;
+        bus_y-=don_step_y+1;
+        if (score%15==0) {
+            score++;
+            level++;
+            bus_y=290;
+            don_step_y++;
+        }
+    } else don_y+=don_step_y;
+    line_y+=don_step_y;
+    if (line_y>=20) line_y=0;
+    DrawScreen();
+}
+
+static void HandleKey(int key) {
+    if (screen_type==SCR_MENU_MAIN) {
+        if (key==SCAN_CODE_ESC) ExitProcess();
+        if (key==SCAN_CODE_DOWN || key==SCAN_CODE_UP) {
+            active_menu_item=(active_menu_item+(key==SCAN_CODE_DOWN ? 1 : 3))%4;
+            DrawScreen();
+        }
+        if (key==SCAN_CODE_ENTER) {
+            if (active_menu_item==3) ExitProcess();
+            if (active_menu_item) show_notice(active_menu_item);
+            else {
+                StartNewGame();
+                SetScreen(SCR_GAME);
+            }
+        }
+    } else if (key==SCAN_CODE_KEY_P) {
+        SetScreen(screen_type==SCR_GAME ? SCR_PAUSE : SCR_GAME);
+    } else if (screen_type==SCR_GAME) {
+        if (key==SCAN_CODE_ESC) SetScreen(SCR_MENU_MAIN);
+        else {
+            if (key==SCAN_CODE_SPACE) bus_x=1-bus_x;
+            else if (key==SCAN_CODE_LEFT) bus_x=0;
+            else if (key==SCAN_CODE_RIGHT) bus_x=1;
+            else return;
+            DrawScreen();
+        }
+    }
+}
+
+void main() {
+    load_picture(2);
+    load_picture(0);
+    loop() switch (WaitEventTimeout(screen_type==SCR_GAME ? 1 : -1)) {
+        case evReDraw:
+            DefineAndDrawWindow(250,150,WIN_X,WIN_Y,1,0,"THE BUS",0);
+            DrawScreen();
+            break;
+        case evKey:
+            GetKeys();
+            HandleKey(key_scancode);
+            break;
+        case evButton: ExitProcess();
+        default:
+            if (screen_type==SCR_GAME) Advance();
+    }
+}

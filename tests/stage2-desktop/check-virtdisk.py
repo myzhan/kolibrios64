@@ -54,7 +54,7 @@ def outer_size_mib(*fixtures):
     # Keep room for the complete desktop disk plus a MiB for directory
     # growth and guest writes. The larger outer disk has larger FATs too.
     mib = 1 << 20
-    reserve = (builder['DEFAULT_SIZE_MIB'] + 1) * mib
+    reserve = (builder['DESKTOP_SIZE_MIB'] + 1) * mib
     lengths = [path.stat().st_size for path in fixtures]
     size = (reserve + sum(lengths) + mib - 1) // mib
     while True:

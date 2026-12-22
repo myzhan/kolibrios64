@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import re
 import runpy
-import tempfile
 
 HERE = Path(__file__).resolve().parent
 DUAL = HERE.parent / 'kfm2'
@@ -147,50 +146,29 @@ static const char *apply_resolution(void);
         ('    if (info.running) dialog_text(16, 140, MUTED, "Counting... Esc cancels.");\n'
          '    else if (totals.partial) dialog_text(16, 140, MARKED, "Some entries could not be counted.");',
          '    paint_properties();'),
-        ('dirty |= advance_info();','dirty |= properties_step();'),
         ('DIALOG_W = 576','DIALOG_W = 544'),
         ('NAME_CELLS = 66','NAME_CELLS = 62'),
         ('#include "name-edit.h"',name_edit),
         ('x >= 446 && x < 556','x >= 436 && x < 526'),
         ('x >= 16 && x < 556','x >= 16 && x < 524'),
-        ('    long base = create_canvas(2 * sizeof(Pane),800,440,704,320);',
-         '    read_preferences();\n    long base = create_canvas(2 * sizeof(Pane),win_w,win_h,550,320);'),
-        # Right presses wake EVENT_AUX_POINTER, independently of left presses.
-        ('11 | 512 |', '11 | 4 | 16 | 512 | 2048 |'),
-        ('(events & 2) || scroll_pane', '(events & (2 | 4)) || middle_down || scroll_pane'),
-        ('scroll_pane >= 0 ? 1 : 20', 'middle_down || scroll_pane >= 0 ? 1 : 20'),
-        ('        if (dirty) paint();', '''        if (idle_refresh(events || dirty)) dirty=1;
-        if (dirty) paint();'''),
-        ('        int dirty = update_media() | check_worker();',
-         '        if (events & 16) return;\n        int dirty = update_media() | check_worker() | (events & 2048);'),
         ('    unsigned which = x >= WIDTH / 2;\n    int local_x = x - which * (WIDTH/2);',
          '    unsigned which = 0;\n    int local_x = x - 192 + 4;'),
-        ('Pane *pane = &panes[x >= WIDTH/2];','Pane *pane = panes;'),
-        ('dialog == BROWSE && x < WIDTH && y >= LIST_TOP',
-         'dialog == BROWSE && x >= 192 && x < WIDTH && y >= LIST_TOP'),
-        ('    set_volume(&panes[1], volume);',''),
         ('#include "../common/file-transfer.h"', transfer),
         ('#include "batch.h"', batch),
-        ('void kfm_main(const char *arg) {', 'void kfm_main(const char *arg) {\n    if (worker_command(arg)) return;'),
-        ('    if (*arg == \'/\' || (*arg >= \'0\' && *arg < \'0\'+PHYSICAL_VOLUMES && arg[1] == \':\'))\n        open_initial_directory(&panes[0], arg);',
-         '    open_argument(arg);'),
         ('    draw_kfm2();','    draw_eolite();'),
         ('static void draw_kfm2(void);','static void draw_eolite(void);'),
         ('    draw_popup();','    draw_eolite_dialog();'),
         ('static void draw_popup(void);','static void draw_eolite_dialog(void);'),
         ('#include "kfm2.h"',header+'\n#include "eolite.h"'),
-        ('if (key_kfm2(raw, (unsigned)packed, packed >> 48))','if (eolite_key(raw, (unsigned)packed, packed >> 48))'),
-        ('if (xy >= 0 && (buttons & 256)) {',
-         'dirty |= middle_gesture(xy,buttons);\n'
-         '            if (xy >= 0 && (buttons & 512) && dialog == BROWSE) {\n'
-         '                scroll_pane = -1; eolite_context(xy); dirty = 1;\n'
-         '            } else if (xy >= 0 && (buttons & 256)) {'),
-        ('if (click_kfm2(xy))','if (eolite_click(xy))'),
     ]:
         if source.count(old)!=1:
             raise ValueError('KFM2 hook changed: '+old)
         source=source.replace(old,new)
     return source.replace('dialog_y()+82, 544','dialog_y()+82, 512').replace('dialog_y()+105, 544','dialog_y()+105, 512')
+
+
+def generate(clang='clang'):
+    return kfm2['build_manager'](HERE, variant(), clang)
 
 
 if __name__ == '__main__':
@@ -199,10 +177,4 @@ if __name__ == '__main__':
     args=parser.parse_args()
     if args.assets:
         assets(args.assets)
-    with tempfile.TemporaryDirectory() as directory:
-        path=Path(directory)/'eolite.c'
-        path.write_text(variant())
-        flags=('-I'+str(HERE),'-I'+str(KFM))
-        code=kfm2['compile_c'](path,os.getenv('CLANG','clang'),extra_flags=flags)
-        asm=kfm2['fasm_source'](code,'eolite','kfm_bss',read_only_tables=True)
-        (HERE/'core.inc').write_text(asm.replace('end virtual\n','assert $ <= 0x1007ef000\nend virtual\n'))
+    (HERE/'core.inc').write_text(generate(os.getenv('CLANG','clang')))

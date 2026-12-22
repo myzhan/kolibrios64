@@ -126,7 +126,7 @@ def check(work, bin_dir):
     disk = work / 'desktop.img'
     # Preserve the desktop volume's free space as the movie corpus grows.
     extra = sum(len(movie) for _, movie in movies)
-    size = BUILDER['DEFAULT_SIZE_MIB'] + (extra + 1048575) // 1048576
+    size = BUILDER['DESKTOP_SIZE_MIB'] + (extra + 1048575) // 1048576
     disk.write_bytes(BUILDER['build_image'](size, manifest=manifest)[0])
     audio = work / 'playback.wav'
     pixel = VOLUME['desktop']['pixels']
