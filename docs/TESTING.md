@@ -696,6 +696,8 @@ python3 tools/run-qemu-debug.py --desktop --disk "$art/disk.img" --art-dir "$art
 
 ## QEMU 菜单选择与 Pipet
 
+运行 `python3 tests/stage2-desktop/check-classic-pipet.py --bin-dir build/fasm2` 测试原版汇编入口 `/sys/develop/pipet`。用 KRuler 的黄黑边界比对 49 个采样点、红框位置、HEX 和分色数字，点击冻结后切换像素，验证重新取色、屏幕边缘及剪贴板内容。图形菜单里的 `develop/pipet` 指向该入口。在“运行”中输入 `pipet` 仍能单独打开 C-- 版。
+
 在普通 `--desktop` 会话运行 `python3 tests/stage2-desktop/check-pipet.py <art-dir>`。用例核对主菜单与子菜单的悬停高亮、方向键和回车操作，再通过 Graphics 菜单启动 Pipet。用 KRuler 的像素验证鼠标箭头下取样、快速点击冻结、格内像素选择和剪贴板中的实际色值。
 
 ## QEMU 屏幕工具和小尺寸窗口
@@ -934,7 +936,9 @@ KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行�
 - `check-native.py` 中的 `large-ipc-probe.inc` 让非页对齐的 64 KiB 接收区跨越 17 页，检查跨进程填满、溢出、自发重叠消息、注销和失败时保留原队列。子进程使用 `PROCESS_IPC_JOIN` 获取同一程序的父线程 TID，再以 `IPC_JOIN_EXTERNAL` 注册自己的独立队列。
 - 同一探针的 `signal-probe.inc` 检查线程信号队列填满和回绕、跨页、无效接收地址、超时、跨进程唤醒及发送者退出。
 
-`python3 tests/stage2-desktop/check-tinfo.py --bin-dir build/fasm2` 默认在双核 QEMU 中运行。IPC 测试检查 32 位事件掩码、高位等待事件快照、新旧邮箱同时就绪、独立读取、重复注册、未读消息随线程退出清理和旧 TID 失效。原生探针核对调用者快照、参数和写入范围校验、同进程工作线程的等待状态与调度计数，并通过返回的 TID 再次查询同一线程。桌面用例从 Run 启动 `tinfo`，检查窗口状态及目标不存在时的反馈。可用 `--cpus 1` 验证单核调度。
+`python3 tests/stage2-desktop/check-tinfo.py --bin-dir build/fasm2` 默认在双核 QEMU 中运行。原版 `/sys/tinfo` 默认显示调用线程，`/sys/tinfo 1` 查看第一个全局线程槽。检查器还会读取空槽、无效参数提示、闪烁指示点以及连续两次 CPU 计数。扩展版 `tinfo` 保留 PID、TID、线程索引和 `s 槽号` 参数。
+
+IPC 测试检查 32 位事件掩码、高位等待事件快照、新旧邮箱同时就绪、独立读取、重复注册、未读消息随线程退出清理和旧 TID 失效。原生探针核对调用者快照、参数和写入范围校验、同进程工作线程的等待状态与调度计数，并通过返回的 TID 再次查询同一线程。桌面用例从 Run 启动 `tinfo`，检查窗口状态及目标不存在时的反馈。可用 `--cpus 1` 验证单核调度。
 
 ## 窗口层级与控制
 

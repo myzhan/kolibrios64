@@ -94,6 +94,8 @@ static const char *resolve(Menu *m, const char *target) {
         return "/PROGRAMS/SYSPANEL.BIN";
     }
     if (same(target,"/sys/@reshare")) return "/PROGRAMS/RESHARE.BIN";
+    // Graphics uses Burer's assembly picker. Bare pipet is the C-- app.
+    if (same(target,"develop/pipet")) return "/SYS/DEVELOP/PIPET";
     if (same(target,"terminal")) return "/PROGRAMS/TERM.BIN";
     if (same(target,"File Managers/kfar")) return "/PROGRAMS/KFAR.BIN";
     if (same(target,"File Managers/kfm2")) return "/PROGRAMS/KFM2.BIN";

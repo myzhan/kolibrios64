@@ -592,85 +592,93 @@ menu_LBB6_38:
         lea rax, [menu_L_str_21]
         jmp menu_LBB6_13
 menu_LBB6_40:
-        mov r15b, byte[r14]
-        cmp r15b, 47
-        jne menu_LBB6_46
         lea rsi, [menu_L_str_22]
         mov rdi, r14
         call same
         test eax, eax
-        jne menu_LBB6_46
-        lea rsi, [menu_L_str_23]
-        mov rdi, r14
-        call same
-        test eax, eax
-        jne menu_LBB6_46
+        je menu_LBB6_42
+        lea rax, [menu_L_str_23]
+        jmp menu_LBB6_13
+menu_LBB6_42:
+        mov r15b, byte[r14]
+        cmp r15b, 47
+        jne menu_LBB6_48
         lea rsi, [menu_L_str_24]
         mov rdi, r14
         call same
         test eax, eax
-        jne menu_LBB6_46
+        jne menu_LBB6_48
         lea rsi, [menu_L_str_25]
         mov rdi, r14
         call same
         test eax, eax
-        je menu_LBB6_45
-menu_LBB6_46:
+        jne menu_LBB6_48
+        lea rsi, [menu_L_str_26]
+        mov rdi, r14
+        call same
+        test eax, eax
+        jne menu_LBB6_48
+        lea rsi, [menu_L_str_27]
+        mov rdi, r14
+        call same
+        test eax, eax
+        je menu_LBB6_47
+menu_LBB6_48:
         lea rax, [r14 + 1]
-menu_LBB6_47:
+menu_LBB6_49:
         cmp r15b, 47
-        je menu_LBB6_57
+        je menu_LBB6_59
         movzx ecx, r15b
         test ecx, ecx
-        je menu_LBB6_49
-        jmp menu_LBB6_58
-menu_LBB6_57:
+        je menu_LBB6_51
+        jmp menu_LBB6_60
+menu_LBB6_59:
         mov r14, rax
-menu_LBB6_58:
+menu_LBB6_60:
         mov r15b, byte[rax]
         inc rax
-        jmp menu_LBB6_47
-menu_LBB6_49:
+        jmp menu_LBB6_49
+menu_LBB6_51:
         cmp byte[r14], 0
         je menu_LBB6_20
         xor eax, eax
-        lea rcx, [menu_L_str_26]
-menu_LBB6_51:
+        lea rcx, [menu_L_str_28]
+menu_LBB6_53:
         cmp rax, 10
-        je menu_LBB6_52
+        je menu_LBB6_54
         mov dl, byte[rax + rcx]
         mov byte[rbx + rax + 13912], dl
         inc rax
-        jmp menu_LBB6_51
-menu_LBB6_52:
+        jmp menu_LBB6_53
+menu_LBB6_54:
         lea rax, [rbx + 13912]
         xor ecx, ecx
-menu_LBB6_53:
+menu_LBB6_55:
         mov dl, byte[r14 + rcx]
         test dl, dl
-        je menu_LBB6_54
+        je menu_LBB6_56
         cmp rcx, 4081
         je menu_LBB6_20
         mov byte[rbx + rcx + 13922], dl
         inc rcx
-        jmp menu_LBB6_53
-menu_LBB6_54:
+        jmp menu_LBB6_55
+menu_LBB6_56:
         lea rsi, [rbx + 13922]
         xor edx, edx
-        lea rdi, [menu_L_str_27]
-menu_LBB6_55:
+        lea rdi, [menu_L_str_29]
+menu_LBB6_57:
         cmp rdx, 4
-        je menu_LBB6_56
+        je menu_LBB6_58
         lea r8, [rsi + rdx]
         mov r9b, byte[rdx + rdi]
         mov byte[r8 + rcx], r9b
         inc rdx
-        jmp menu_LBB6_55
-menu_LBB6_56:
+        jmp menu_LBB6_57
+menu_LBB6_58:
         add rbx, rdx
         mov byte[rcx + rbx + 13922], 0
         jmp menu_LBB6_13
-menu_LBB6_45:
+menu_LBB6_47:
         mov rax, r14
         jmp menu_LBB6_13
 arguments:
@@ -1113,32 +1121,36 @@ menu_L_str_12:
 menu_L_str_13:
         db 47,80,82,79,71,82,65,77,83,47,82,69,83,72,65,82,69,46,66,73,78,0
 menu_L_str_14:
-        db 116,101,114,109,105,110,97,108,0
+        db 100,101,118,101,108,111,112,47,112,105,112,101,116,0
 menu_L_str_15:
-        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
+        db 47,83,89,83,47,68,69,86,69,76,79,80,47,80,73,80,69,84,0
 menu_L_str_16:
-        db 70,105,108,101,32,77,97,110,97,103,101,114,115,47,107,102,97,114,0
+        db 116,101,114,109,105,110,97,108,0
 menu_L_str_17:
-        db 47,80,82,79,71,82,65,77,83,47,75,70,65,82,46,66,73,78,0
+        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
 menu_L_str_18:
-        db 70,105,108,101,32,77,97,110,97,103,101,114,115,47,107,102,109,50,0
+        db 70,105,108,101,32,77,97,110,97,103,101,114,115,47,107,102,97,114,0
 menu_L_str_19:
-        db 47,80,82,79,71,82,65,77,83,47,75,70,77,50,46,66,73,78,0
+        db 47,80,82,79,71,82,65,77,83,47,75,70,65,82,46,66,73,78,0
 menu_L_str_20:
-        db 70,105,108,101,32,77,97,110,97,103,101,114,115,47,69,111,108,105,116,101,0
+        db 70,105,108,101,32,77,97,110,97,103,101,114,115,47,107,102,109,50,0
 menu_L_str_21:
-        db 47,80,82,79,71,82,65,77,83,47,69,79,76,73,84,69,46,66,73,78,0
+        db 47,80,82,79,71,82,65,77,83,47,75,70,77,50,46,66,73,78,0
 menu_L_str_22:
-        db 47,107,111,108,105,98,114,105,111,115,47,109,101,100,105,97,47,122,115,101,97,47,122,115,101,97,0
+        db 70,105,108,101,32,77,97,110,97,103,101,114,115,47,69,111,108,105,116,101,0
 menu_L_str_23:
-        db 47,107,111,108,105,98,114,105,111,115,47,109,101,100,105,97,47,73,109,103,70,47,73,109,103,70,0
+        db 47,80,82,79,71,82,65,77,83,47,69,79,76,73,84,69,46,66,73,78,0
 menu_L_str_24:
-        db 47,107,111,108,105,98,114,105,111,115,47,109,101,100,105,97,47,102,112,108,97,121,0
+        db 47,107,111,108,105,98,114,105,111,115,47,109,101,100,105,97,47,122,115,101,97,47,122,115,101,97,0
 menu_L_str_25:
-        db 47,107,111,108,105,98,114,105,111,115,47,101,109,117,108,47,101,56,48,47,101,56,48,0
+        db 47,107,111,108,105,98,114,105,111,115,47,109,101,100,105,97,47,73,109,103,70,47,73,109,103,70,0
 menu_L_str_26:
-        db 47,80,82,79,71,82,65,77,83,47,0
+        db 47,107,111,108,105,98,114,105,111,115,47,109,101,100,105,97,47,102,112,108,97,121,0
 menu_L_str_27:
+        db 47,107,111,108,105,98,114,105,111,115,47,101,109,117,108,47,101,56,48,47,101,56,48,0
+menu_L_str_28:
+        db 47,80,82,79,71,82,65,77,83,47,0
+menu_L_str_29:
         db 46,66,73,78,0
 virtual at scratch_end
 

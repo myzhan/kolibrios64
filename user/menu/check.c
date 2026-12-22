@@ -38,6 +38,8 @@ int main(void) {
     read_data("menu.dat",source,65536);
     read_data("../../kernel/desktop/assets/classic-menu.bgrx",icons,sizeof icons);
     read_data("../charsets/fonts/cp866-8x16.raw",font,sizeof font);
+    assert(same(resolve(&m,"develop/pipet"),"/SYS/DEVELOP/PIPET"));
+    assert(same(resolve(&m,"pipet"),"/PROGRAMS/pipet.BIN"));
     assert(parse(source)==16);
     for (int i=0; i<15; ++i) {
         Page *page=&m.pages[i];

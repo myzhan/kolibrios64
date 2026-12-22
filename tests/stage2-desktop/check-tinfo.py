@@ -70,6 +70,54 @@ def check(art, bin_dir, cpus):
                 HW['crop'](frame, left+x, top+y, len(label)*8, 16) == expected
                 for left, top in ((192, 224), (320, 344), (256, 284), (384, 404))))
 
+        def classic(label, x, row, ink='000000'):
+            bg = 'f4f4f4' if row%2 else 'eaeaea'
+            expected = HW['glyph_line'](label, bytes.fromhex(ink), bytes.fromhex(bg))
+            HW['wait_frame'](guest, 'classic-'+str(row)+'-'+str(x), lambda frame:
+                HW['crop'](frame, 283+x, 188+13+22*row, len(label)*8, 16) == expected)
+
+        launch('/sys/tinfo')
+        classic('Name',13,0)
+        classic('running',237,1)
+        classic('SCAN + text',237,4)
+        # CPU usage counts TSC ticks. A label alone would not catch a
+        # missing value or a refresh that only blinks the indicator.
+        digits = {HW['glyph_line'](str(i),bytes(3),bytes.fromhex('f4f4f4')):i
+                  for i in range(10)}
+        readings = []
+        def advancing(frame):
+            n = 0
+            for i in range(12):
+                digit = digits.get(HW['crop'](frame,412+8*i,311,8,16))
+                if digit is None:
+                    break
+                n = 10*n + digit
+            if n:
+                readings.append(n)
+            return len(readings)>1 and readings[-1]>readings[0]
+
+        HW['wait_frame'](guest,'runtime-advances',advancing)
+        classic('46116860',237,8)
+        classic('Client Size Y',13,17)
+        # Check both phases, regardless of which one the first capture saw.
+        for color in ('000fa0','0af000'):
+            HW['wait_frame'](guest,'indicator-'+color,lambda frame:
+                HW['crop'](frame,734,192,3,3)==bytes.fromhex(color)*9)
+        ui.key('esc')
+        launch('/sys/tinfo 1')
+        classic('Slot 1',237,0)
+        classic('Identifier',13,8)
+        ui.key('esc')
+        # Last worker slot of the terminal is empty, unlike its main slot.
+        launch('/sys/tinfo 16')
+        classic('Slot 16',237,0)
+        classic('slot is free',237,1)
+        ui.key('esc')
+        launch('/sys/tinfo 0')
+        expected = HW['glyph_line']('Usage:',bytes(3),bytes.fromhex('ffffff'))
+        HW['wait_frame'](guest,'invalid-slot',lambda frame:
+            HW['crop'](frame,296,201,48,16)==expected)
+        ui.key('esc')
         launch('tinfo')
         shows('Thread Info', 16, 16, 'ade8f4')
         shows('Priority', 332, 16, 'acbccd')

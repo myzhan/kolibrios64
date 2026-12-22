@@ -190,6 +190,7 @@ run_qemu_desktop() {
     run_check system-panel python3 tests/stage2-desktop/check-syspanel.py "$art/system-panel" --bin-dir "$bin"
     run_check ipc python3 tests/stage2-desktop/check-ipc.py --bin-dir "$bin"
     run_check libipc python3 tests/stage2-desktop/check-libipc.py --bin-dir "$bin"
+    run_check classic-pipet python3 tests/stage2-desktop/check-classic-pipet.py --bin-dir "$bin"
     run_check tinfo python3 tests/stage2-desktop/check-tinfo.py --bin-dir "$bin"
     run_check window-control python3 tests/stage2-desktop/check-window-control.py --bin-dir "$bin"
     run_check thread-example python3 tests/stage2-desktop/check-thread.py --bin-dir "$bin"

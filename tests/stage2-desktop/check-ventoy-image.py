@@ -29,7 +29,9 @@ def check_programs(desktop):
     for path in ('/SYS/CPU', '/SYS/DEVELOP/MENU', '/SYS/MEDIA/PIANO',
                  '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
         assert path in installed, path
-    assert installed['/SYS/DEVELOP/MENU'] != installed['/PROGRAMS/MENU.BIN']
+    for classic, command in [('/SYS/DEVELOP/MENU', 'MENU'), ('/SYS/TINFO', 'TINFO'),
+                             ('/SYS/DEVELOP/PIPET', 'PIPET')]:
+        assert installed[classic] != installed[f'/PROGRAMS/{command}.BIN'], classic
     print(f'PASS {len(installed)} native paths, {len(set(installed.values()))} program payloads')
 
 
