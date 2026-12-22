@@ -58,6 +58,14 @@ python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
 - `io.dir.load(0, DIR_ONLYREAL)` 读取程序所在目录，跳过 `.` 和 `..`。用 `io.dir.count` 取条目数，`io.dir.position(i)` 返回指向 CP866 文件名的指针。再次成功加载或调用 `io.dir.drop()` 后，旧指针失效。
 - `win.onbutton` 接收按钮编号。见 `tests/stage2-desktop/cmm/controls.c`，通过 `checkbox.draw` 注册方框和文字区域，在回调中调用 `checkbox.click` 判断并切换状态。没有 CHECKBOX 共享图像时，沿用原版绿色填充。
 
+### 鼠标输入
+
+包含 `../lib/mouse.h` 后，在 `evMouse` 中调用 `mouse.get()` 读取客户区坐标。按下和松开分别检查 `mouse.down` 和 `mouse.up`。松开时 `mouse.key` 保留刚刚释放的按钮，Quark 用 `(mouse.key & MOUSE_RIGHT) && mouse.up` 打开右键菜单。
+
+- `lkm`、`pkm`、`mkm` 分别表示左、右、中键。`move` 表示坐标变化，读取该字段的程序会订阅无按键移动事件。`drag` 表示按住并移动。
+- `click` 表示未拖动的单击。同一位置、同一按钮在系统双击间隔内再次点击时设置 `dblclick`。`vert` 和 `hor` 提供纵向及横向滚轮步数。
+- 移动和失焦通过内核事件通知。按住按钮期间仍按系统时钟采样释放状态，不能还原采样间隔内的所有按键变化。
+
 ### 弹出菜单
 
 引入 `../lib/gui/menu.h`，用 `open_lmenu(x,y,position,selected,text)` 打开菜单。坐标相对于客户区，定位方式为 `MENU_TOP_LEFT`、`MENU_TOP_RIGHT`、`MENU_BOT_LEFT` 或 `MENU_BOT_RIGHT`。预选项从 1 开始，传 0 默认选中首项。
@@ -66,9 +74,9 @@ python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
 open_lmenu(mouse.x,mouse.y,MENU_TOP_LEFT,NULL,"Copy|Ctrl+C\n-\nCopy file path");
 ```
 
-每行一个选项，单独的 `-` 表示分隔线，不占用编号。`|` 右侧是快捷键提示，快捷键处理由应用负责。支持换行转义和源码中的多行字符串。按上下键、Home、End 或滚动鼠标切换选项，回车或左键确认，Esc 或点击客户区内菜单以外的位置取消。在 `evReDraw` 中调用 `get_menu_click()` 取走结果，然后重绘窗口。未选择时返回 0。
+每行一个选项，单独的 `-` 表示分隔线，不占用编号。`|` 右侧是快捷键提示，快捷键处理由应用负责。支持换行转义和源码中的多行字符串。移动鼠标、按上下键、Home、End 或滚动鼠标切换选项，回车或左键确认，Esc 或点击客户区内菜单以外的位置取消。在 `evReDraw` 中调用 `get_menu_click()` 取走结果，然后重绘窗口。未选择时返回 0。
 
-运行库在当前窗口内覆盖绘制菜单，保留一份文字副本，最多 4095 字节、128 个可选项。超限时不打开。未实现独立菜单进程、跨窗口弹出和失焦自动关闭。原版依赖 `menu_process_id` 的代码需改用重绘事件取结果。
+运行库在当前窗口内覆盖绘制菜单，保留一份文字副本，最多 4095 字节、128 个可选项。超限时不打开。窗口失焦或系统菜单接管输入时，弹出菜单自动关闭。尚未实现独立菜单进程和跨窗口弹出。原版依赖 `menu_process_id` 的代码需改用重绘事件取结果。
 
 ### PROC_LIB 文件选择器
 

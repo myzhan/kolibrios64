@@ -1,5 +1,11 @@
 assert INPUT_ACTIVITY_LOCKS = (INPUT_MOD_CAPS or INPUT_MOD_NUM or INPUT_MOD_SCROLL)
 
+macro app_pointer_sample dst
+        mov     dst,[input_mouse_y]
+        shl     dst,16
+        or      dst,[input_mouse_x]
+end macro
+
 ; The same readiness check gates scheduling and completes the syscall.
 ; RBP = task, R13 = thread. Returns RAX = ready flags and RDX = ticks.
 ; CF is set while input and the deadline are both pending.
@@ -160,6 +166,10 @@ app_event_status:
         je      .input
         or      eax, EVENT_WINDOW_CLOSE
 .input:
+        cmp     byte [rbp+window_focus_pending],0
+        je      .hotkeys
+        or      eax,EVENT_FOCUS_LOST
+.hotkeys:
         cmp     dword [rbp+task_hotkey_used],0
         je      .ordinary
         or      eax,EVENT_KEY
@@ -198,6 +208,13 @@ app_event_status:
 .keyboard:
         cmp     rbp, [app_window_front]
         jne     .focus_lost
+        test    dword [r13+thread_event_mask],EVENT_POINTER_MOVE
+        jz      .keys
+        app_pointer_sample r8d
+        cmp     r8d,[rbp+window_pointer_seen]
+        je      .keys
+        or      eax,EVENT_POINTER_MOVE
+.keys:
         mov     r8, [input_kbd_head]
         cmp     r8, [input_kbd_used]
         jb      .key_ready
@@ -283,7 +300,7 @@ app_h_wait_event:
         mov     rbp, [app_task_running]
         mov     r13, [app_thread_running]
         mov     r14, [r12 + CPU_FRAME_RDI]
-        test    r14, not (EVENT_MASK or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_THREAD_MESSAGE or EVENT_PIPE_READ or EVENT_PIPE_WRITE or EVENT_CHILD_EXIT or EVENT_KEY_LOCKS or EVENT_REDRAW or EVENT_WINDOW_RESIZE or EVENT_CLIPBOARD or EVENT_EXT_BUTTONS or EVENT_IPC or EVENT_SIGNAL or EVENT_SERIAL_RX or EVENT_BACKGROUND or EVENT_DGRAM_READ or EVENT_STREAM_READ or EVENT_STREAM_WRITE or EVENT_PPPOE)
+        test    r14, not (EVENT_MASK or EVENT_FOCUS_LOST or EVENT_POINTER_MOVE or EVENT_AUX_POINTER or EVENT_SCROLL or EVENT_HSCROLL or EVENT_WINDOW_CLOSE or EVENT_PCM_VOLUME or EVENT_MESSAGE or EVENT_THREAD_MESSAGE or EVENT_PIPE_READ or EVENT_PIPE_WRITE or EVENT_CHILD_EXIT or EVENT_KEY_LOCKS or EVENT_REDRAW or EVENT_WINDOW_RESIZE or EVENT_CLIPBOARD or EVENT_EXT_BUTTONS or EVENT_IPC or EVENT_SIGNAL or EVENT_SERIAL_RX or EVENT_BACKGROUND or EVENT_DGRAM_READ or EVENT_STREAM_READ or EVENT_STREAM_WRITE or EVENT_PPPOE)
         jnz     .invalid
         mov     r15, [r12 + CPU_FRAME_RSI]
         cmp     r15, EVENT_FOREVER
@@ -373,9 +390,18 @@ app_h_wait_event:
         mov     rax, APP_ENOTREADY
         jmp     .resume
 .window_close:
+        mov     r8,[r13+thread_window]
+        test    eax,EVENT_FOCUS_LOST
+        jz      .motion
+        mov     byte [r8+window_focus_pending],0
+.motion:
+        test    eax,EVENT_POINTER_MOVE
+        jz      .close
+        app_pointer_sample r9d
+        mov     [r8+window_pointer_seen],r9d
+.close:
         test    eax, EVENT_WINDOW_CLOSE
         jz      .wake
-        mov     r8,[r13+thread_window]
         mov     byte [r8 + window_close_pending], 0
 .wake:
         test    eax,EVENT_BACKGROUND

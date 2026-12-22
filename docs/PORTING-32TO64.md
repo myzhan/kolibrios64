@@ -8270,6 +8270,16 @@ QEMU 通过 `check-cmm64.py`，其中验证编码与主题保存、取消选择�
 
 ---
 
+## 981. 窗口失焦、指针移动和 C-- 鼠标事件
+
+`SYS_WAIT_EVENT` 新增可选的 `EVENT_FOCUS_LOST` 和 `EVENT_POINTER_MOVE`。窗口丢失键盘焦点或系统菜单接管输入时记录失焦，快速切回仍能收到。前台窗口可以等待指针位置变化。事件按窗口合并，只在等待返回对应位时确认，保留点击和键盘释放队列。
+
+C-- 的 `mouse.get()` 提供按下、松开、拖动、单击、双击和横向滚轮状态。Quark 沿用原版右键松开判断。弹出菜单支持悬停高亮和失焦取消。独立 MENU 启动器也改为等待失焦事件，仍定时检查透明区域外的点击。
+
+QEMU 通过 `check-cmm64.py` 和 `check-menu-launch.py`。测试检查悬停、系统开始菜单抢占、恢复焦点后重新选择，以及重新启动 MENU 后逐级启动 KFAR。宿主鼠标和菜单测试通过 AddressSanitizer 和 UndefinedBehaviorSanitizer 检查。未运行全量回归或重建发布镜像。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

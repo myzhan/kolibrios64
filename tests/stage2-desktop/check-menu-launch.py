@@ -59,6 +59,11 @@ def check(art, bin_dir, disk):
         ui.wait('kfar-exit', lambda f: not kfar(f))
         run_command(ui, 'menu')
         root = ui.wait('menu', lambda f: menu(f) if menu(f) > 48000 else None)
+        ui.click(32,754)
+        ui.key('esc')
+        ui.wait('launcher dismissed by system menu', lambda f: menu(f)<48000)
+        run_command(ui, 'menu')
+        root = ui.wait('reopened launcher', lambda f: menu(f) if menu(f)>48000 else None)
         for _ in range(6):
             ui.key('down')
         ui.key('right')

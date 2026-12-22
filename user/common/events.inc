@@ -6,6 +6,13 @@ EVENT_KEY = 1
 EVENT_POINTER = 2
 EVENT_AUX_POINTER = 4           ; opt in to right/middle press events
 EVENT_SCROLL = 8                ; wheel input over this window client
+; Coalesced per window. Losing keyboard ownership or entering a system
+; menu sets FOCUS_LOST even if focus returns before the next wait.
+; POINTER_MOVE is ready in the foreground when the desktop pointer differs
+; from its last reported position (initially 0,0). SYS_POLL reads the
+; latest client position. Neither event consumes clicks or key releases.
+EVENT_FOCUS_LOST = 1 shl 25
+EVENT_POINTER_MOVE = 1 shl 26
 EVENT_WINDOW_CLOSE = 16        ; consumed when returned, requires SYSTEM_WINDOW_CLOSE_EVENTS
 EVENT_PCM_VOLUME = 32           ; PCM setting changed, including global volume shortcuts
 EVENT_MESSAGE = 64              ; process mailbox contains a message until PROC_RECEIVE

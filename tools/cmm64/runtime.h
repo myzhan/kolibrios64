@@ -161,9 +161,18 @@ static int GetProcessInfo(addr out,int slot) {
     return 0;
 }
 extern qword cmm_read_input(dword syscall_id);
+enum { CMM_FOCUS_LOST=1<<25, CMM_POINTER_MOVE=1<<26 };
+#ifdef CMM_MOUSE
+enum { MOUSE_LEFT=1, MOUSE_RIGHT=2, MOUSE_LR=3, MOUSE_MIDDLE=4 };
+#endif
 static struct {
     int x,y;
     dword buttons;
+#ifdef CMM_MOUSE
+    int key,lkm,pkm,mkm,down,up,move,drag,click,dblclick,hor;
+    int held,last_click,click_x,click_y;
+    qword click_tick;
+#endif
 #ifdef CMM_VERTICAL_SCROLL
     int vert;
 #endif
@@ -175,6 +184,38 @@ static void cmm_mouse_get(void) {
     mouse.vert=0;
 #endif
     qword event=cmm_read_input(3);
+#ifdef CMM_MOUSE
+    int x=(short)event,y=(short)(event>>16);
+    int pressed=(int)(event>>40)&7;
+    int held=((int)(event>>32)&7)|pressed;
+    mouse.hor=0;
+    mouse.move=x!=mouse.x || y!=mouse.y;
+    mouse.down=pressed!=0;
+    mouse.up=mouse.held && !held;
+    mouse.key=mouse.up ? mouse.held : held;
+    mouse.lkm=mouse.key&MOUSE_LEFT;
+    mouse.pkm=(mouse.key&MOUSE_RIGHT)!=0;
+    mouse.mkm=(mouse.key&MOUSE_MIDDLE)!=0;
+    if (mouse.down) mouse.drag=0;
+    else if (mouse.held && mouse.move) mouse.drag=1;
+    mouse.click=mouse.up && !mouse.drag;
+    mouse.dblclick=0;
+    if (mouse.click) {
+        qword now=cmm_ticks();
+        long delay=cmm_call(13,49,2,-1,0);
+        if (mouse.last_click==mouse.key && x==mouse.click_x && y==mouse.click_y &&
+            delay>0 && now-mouse.click_tick<=(qword)delay) {
+            mouse.dblclick=1;
+            mouse.click=0;
+        }
+        mouse.click_tick=now;
+        mouse.click_x=x;
+        mouse.click_y=y;
+        mouse.last_click=mouse.dblclick ? 0 : mouse.key;
+    }
+    if (mouse.up) mouse.drag=0;
+    mouse.held=held;
+#endif
     mouse.x=(short)event;
     mouse.y=(short)(event>>16);
     mouse.buttons=(dword)(event>>32);
@@ -240,8 +281,17 @@ static int WaitEventTimeout(long timeout) {
     }
     int mask=16;
 #ifdef CMM_MENU
+    if (cmm_popup.count) mask|=1|2|4|8|CMM_POINTER_MOVE;
+#endif
+#if defined(CMM_MENU) || defined(CMM_MOUSE)
+    mask|=CMM_FOCUS_LOST;
     if (cmm_mask&EVM_MOUSE) mask|=4;
-    if (cmm_popup.count) mask|=1|2|4|8;
+#endif
+#ifdef CMM_MOUSE_MOVE
+    if (cmm_mask&EVM_MOUSE) mask|=CMM_POINTER_MOVE;
+#endif
+#ifdef CMM_MOUSE
+    if (cmm_mask&EVM_MOUSE) mask|=512;
 #endif
 #ifdef CMM_IPC
     if ((cmm_mask&EVM_IPC) && cmm_ipc_area) mask|=65536;
@@ -256,12 +306,20 @@ static int WaitEventTimeout(long timeout) {
     // client coordinates until motion or release, keeping timed waits finite.
     cmm_pending_mouse=0;
     long events;
+#ifdef CMM_MOUSE
+    int dragging=(cmm_mask&EVM_MOUSE) && mouse.held;
+#else
     int dragging=(cmm_mask&EVM_MOUSE) && (mouse.buttons&7);
+#endif
     for (;;) {
         events=cmm_call(15,mask,dragging && timeout ? 1 : timeout,0,0);
         if (!dragging || events) break;
         int x=mouse.x,y=mouse.y;
+#ifdef CMM_MOUSE
+        dword held=mouse.held;
+#else
         dword held=mouse.buttons&7;
+#endif
         cmm_pending_mouse=0;
         cmm_mouse_get();
         if (x!=mouse.x || y!=mouse.y || held!=(mouse.buttons&7) || (mouse.buttons&0x700)) {
@@ -276,15 +334,39 @@ static int WaitEventTimeout(long timeout) {
 #endif
     if (events<0) ExitProcess();
     if (events&16) { cmm_last=1; return evButton; }
+#if defined(CMM_MENU) || defined(CMM_MOUSE)
+    if (events&CMM_FOCUS_LOST) {
+        mouse.buttons=0;
+#ifdef CMM_MOUSE
+        mouse.held=mouse.last_click=mouse.drag=0;
+#endif
+#ifdef CMM_MENU
+        if (cmm_popup.count) {
+            cmm_menu_event(CMM_FOCUS_LOST);
+            return evReDraw;
+        }
+#endif
+    }
+#endif
 #ifdef CMM_IPC
     if (events&65536) return evIPC;
 #endif
 #ifdef CMM_MENU
-    if (cmm_popup.count && (events&15)) {
+    if (cmm_popup.count && (events&(15|CMM_POINTER_MOVE))) {
         cmm_menu_event(events);
         return evReDraw;
     }
-    if (events&4) events|=2;
+#endif
+#if defined(CMM_MENU) || defined(CMM_MOUSE)
+    if (events&(4|CMM_POINTER_MOVE)) events|=2;
+#endif
+#ifdef CMM_MOUSE
+    if ((events&512) && !(events&2)) {
+        cmm_mouse_get();
+        mouse.hor=(int)cmm_call(13,102,0,0,0);
+        cmm_pending_mouse=1;
+        return evMouse;
+    }
 #endif
     if (events&2048) return evReDraw;
     if (events&2) {

@@ -1085,6 +1085,7 @@ app_window_suspend_input:
         test    rax, rax
         jz      .done
         mov     byte [rax + task_focus_lost], 1
+        mov     byte [rax + window_focus_pending], 1
         mov     byte [rax + window_pressed], 0
         mov     qword [rax+window_ext_head],0
 .done:

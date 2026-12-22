@@ -1,6 +1,7 @@
 // Exercise the actual C-- popup state with synthetic client input.
 #include <assert.h>
 #include <string.h>
+#define CMM_MOUSE 1
 #include "runtime.h"
 #include "menu.h"
 
@@ -8,8 +9,12 @@ dword frame_w=240;
 int frame_h=90;
 static qword input;
 static int wheel;
+static qword tick;
+qword cmm_ticks(void) {return tick;}
 qword cmm_read_input(dword op) { return input; }
 long cmm_call(long sys,long op,long a,long b,long c) {
+    if (sys==15 && op==CMM_POINTER_MOVE && !a) return 0;
+    if (sys==13 && op==49 && a==2 && b==-1) return 35;
     assert(sys==13 && op==50);
     return wheel;
 }
@@ -22,6 +27,26 @@ static void key(unsigned code) {
     cmm_menu_event(1);
 }
 int main(void) {
+    input=((qword)0x202<<32)|((qword)8<<16)|47;
+    cmm_mouse_get();
+    assert(mouse.down && mouse.pkm && mouse.move && mouse.key==MOUSE_RIGHT);
+    input&=0xffffffffu;
+    cmm_mouse_get();
+    assert(mouse.up && mouse.click && !mouse.dblclick && mouse.pkm);
+    tick=20;
+    input|=(qword)0x202<<32;
+    cmm_mouse_get();
+    input&=0xffffffffu;
+    cmm_mouse_get();
+    assert(mouse.up && !mouse.click && mouse.dblclick);
+    input=((qword)0x101<<32)|10;
+    cmm_mouse_get();
+    input=((qword)1<<32)|11;
+    cmm_mouse_get();
+    assert(mouse.drag && mouse.move && mouse.lkm);
+    input=11;
+    cmm_mouse_get();
+    assert(mouse.up && !mouse.drag && !mouse.click);
     char data[]="First|Ctrl+1\r\n-\nSecond\nThird";
     open_lmenu(239,89,MENU_TOP_LEFT,2,data);
     data[0]='?';
@@ -29,6 +54,9 @@ int main(void) {
     assert(cmm_popup.x+cmm_popup.w==240 && cmm_popup.y+cmm_popup.h==90);
     assert(!strcmp(cmm_popup.items[0].name,"First"));
     assert(!strcmp(cmm_popup.items[0].key,"Ctrl+1"));
+    input=((qword)(cmm_popup.y+6)<<16)|(cmm_popup.x+4);
+    cmm_menu_event(CMM_POINTER_MOVE);
+    assert(cmm_popup.current==0 && !get_menu_click());
     click(cmm_popup.x+4,cmm_popup.y+27);
     assert(cmm_popup.count && !get_menu_click());
     click(cmm_popup.x+4,cmm_popup.y+31);
@@ -52,6 +80,9 @@ int main(void) {
     key(1);
     assert(!cmm_popup.count && !get_menu_click());
 
+    open_lmenu(0,0,0,0,"a");
+    cmm_menu_event(CMM_FOCUS_LOST|2);
+    assert(!cmm_popup.count && !get_menu_click());
     char many[4097];
     memset(many,'a',sizeof many);
     many[4096]=0;

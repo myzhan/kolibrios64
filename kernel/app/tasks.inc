@@ -162,6 +162,7 @@ virtual at 0
         window_shape_cols dd ?
         window_shape_rows dd ?
         window_shape_scale db ?
+        window_focus_pending db ?      ; independent of synthetic key releases
         align 8
         window_shape_mask dq ?
         window_click_tick dq ?
@@ -186,6 +187,7 @@ virtual at 0
         window_cursor_region dq ?
         window_cursor_pixels rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
         window_button_index dd ?
+        window_pointer_seen dd ?       ; logical desktop X | Y << 16
         align 16
         ; Worker windows only require this prefix, not the scheduler,
         ; filesystem, private page tables or an embedded large surface.

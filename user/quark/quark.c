@@ -370,7 +370,7 @@ void HandleKeyEvent() {
 }
 void HandleMouseEvent() {
     mouse.get();
-    if ((mouse.buttons&0x200) && mouse.y>=page_top() && mouse.y<Form.height-STATUSBAR_H) {
+    if ((mouse.key&MOUSE_RIGHT) && mouse.up && mouse.y>=page_top() && mouse.y<Form.height-STATUSBAR_H) {
         dragging=0;
         menu_id=RMB_MENU;
         open_lmenu(mouse.x,mouse.y,MENU_TOP_LEFT,NULL,#rmb_menu);
@@ -378,8 +378,8 @@ void HandleMouseEvent() {
     }
     if (mouse.vert) { first+=mouse.vert*7; return; }
     if (bar && (field.flags&ed_mouse_on)) { edit_box_mouse stdcall (#field); return; }
-    if (!(mouse.buttons&1)) { dragging=0; return; }
-    if (mouse.buttons&256) {
+    if (!mouse.lkm || mouse.up) { dragging=0; return; }
+    if (mouse.down) {
         if (mouse.y<page_top()) {
             if (bar) edit_box_mouse stdcall (#field);
             return;
@@ -397,7 +397,7 @@ void HandleMouseEvent() {
     int row=clamp(first+(mouse.y-page_top())/ch,0,(int)lines.count-1);
     caret=lines.get(row)+clamp((mouse.x-5+cw/2)/cw,0,cols);
     if (caret>row_end(row)) caret=row_end(row);
-    if (mouse.buttons&256) anchor=caret;
+    if (mouse.down) anchor=caret;
     reveal();
 }
 void main(char *param) {

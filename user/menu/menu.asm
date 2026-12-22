@@ -136,9 +136,13 @@ start:
         syscall
 .wait:
         mov     eax, SYS_WAIT_EVENT
-        mov     edi, EVENT_KEY or EVENT_POINTER or EVENT_REDRAW
+        mov     edi, EVENT_KEY or EVENT_POINTER or EVENT_REDRAW or EVENT_FOCUS_LOST or EVENT_POINTER_MOVE
+        ; Also check the global press token for clicks through transparent
+        ; parts of the menu that do not transfer keyboard focus.
         mov     esi, 3
         syscall
+        test    eax, EVENT_FOCUS_LOST
+        jnz     .exit
         test    eax, EVENT_POINTER
         jnz     .click
         test    eax, EVENT_KEY
@@ -149,10 +153,8 @@ start:
 .keyboard:
         mov     eax, SYS_READ_KEY
         syscall
-        ; On focus loss EVENT_KEY drains synthesized break codes and then
-        ; reports an empty queue. No other thread consumes keys in this app.
         test    edx, edx
-        jz      .exit
+        jz      .wait
         test    dl, 0x80
         jnz     .wait
         cmp     dl, 1

@@ -60,6 +60,9 @@ static void cmm_open_lmenu(int x,int y,int position,int selected,const char *tex
     cmm_popup.h=height+4>frame_h ? frame_h : height+4;
     cmm_popup.x=cmm_menu_anchor(x,cmm_popup.w,(int)frame_w,position&1);
     cmm_popup.y=cmm_menu_anchor(y,cmm_popup.h,frame_h,position&2);
+    // Ignore motion before opening, so a stationary pointer cannot
+    // override a keyboard selection. This never drains a press.
+    cmm_call(15,CMM_POINTER_MOVE,0,0,0);
     cmm_popup.count=rows;
     cmm_menu_select(selected>0 && selected<=rows ? selected-1 : 0);
 }
@@ -92,20 +95,27 @@ static void cmm_menu_draw(void) {
 // caller a chance to take the one-based result, including on cancellation.
 static void cmm_menu_event(long events) {
     int index=cmm_popup.current,count=cmm_popup.count;
-    if (events&6) {
+    if (events&CMM_FOCUS_LOST) {
+        cmm_popup.count=cmm_popup.result=0;
+        return;
+    }
+    if (events&(6|CMM_POINTER_MOVE)) {
         cmm_mouse_get();
-        if (!(mouse.buttons&0x700)) return;
+        int press=mouse.buttons&0x700;
+        if (!press && !(events&CMM_POINTER_MOVE)) return;
         int x=mouse.x-cmm_popup.x,y=mouse.y-cmm_popup.y-2;
-        if ((mouse.buttons&0x100) && x>=2 && x<cmm_popup.w-2 && y>=0 && y<cmm_popup.h-4) {
+        if ((!press || (press&0x100)) && x>=2 && x<cmm_popup.w-2 && y>=0 && y<cmm_popup.h-4) {
             for (int i=0;i<count;++i) {
                 int top=cmm_popup.items[i].top-cmm_popup.scroll;
                 if (top>=0 && top+CMM_ITEM_H<=cmm_popup.h-4 && y>=top && y<top+CMM_ITEM_H) {
+                    if (!press) { cmm_menu_select(i); return; }
                     cmm_popup.result=i+1;
                     break;
                 }
             }
             if (!cmm_popup.result) return;
         }
+        if (!press) return;
     } else if (events&8) {
         int delta=(int)cmm_call(13,50,0,0,0);
         cmm_menu_select((index+count+delta%count)%count);
