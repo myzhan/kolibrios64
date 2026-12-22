@@ -41,7 +41,14 @@ transfer_classify:
 
 transfer_begin:
         mov     [relay_kind],eax
-        mov     dword [relay_magic],'WVD1'
+        mov     dword [relay_magic],'WVD2'
+        mov     eax,[header_bytes]
+        mov     [relay_header_bytes],eax
+        mov     rax,r13
+        sub     rax,r12
+        mov     [relay_prefix_size],eax
+        movzx   eax,byte [chunked]
+        mov     [relay_chunked],eax
         mov     rax,-1
         cmp     byte [has_length],0
         cmovne  rax,[expected]
@@ -69,7 +76,14 @@ transfer_begin:
         syscall
         test    rax,rax
         js      .failed
-        mov     rdx,rax
+        ; DL cannot consume the preface until it owns the connection.
+        mov     rsi,rax
+        mov     edi,SYSTEM_NET_TCP_TRANSFER
+        call    system_call
+        test    rax,rax
+        js      .failed
+        mov     byte [tcp_open],0
+        mov     rdx,rsi
         mov     rsi,[rsp]
         mov     edi,PROCESS_PIPE_TRANSFER
         mov     eax,10
@@ -87,8 +101,15 @@ transfer_begin:
         jnz     .abort
         mov     r10d,[relay_leaf_size]
         test    r10d,r10d
-        jz      .out
+        jz      .prefix
         lea     rdx,[content_name]
+        call    transfer_send
+        jnz     .abort
+.prefix:
+        mov     r10d,[relay_prefix_size]
+        test    r10d,r10d
+        jz      .out
+        mov     rdx,r12
         call    transfer_send
         jnz     .abort
 .out:
@@ -132,30 +153,12 @@ transfer_send:
         sub     rax,r10
         ret
 
-transfer_write:
-        push    rsi
-        mov     [relay_span],edx
-        lea     rdx,[relay_span]
-        mov     r10d,4
-        call    transfer_send
-        pop     rdx
-        jnz     .out
-        mov     r10d,[relay_span]
-        jmp     transfer_send
-.out:
-        ret
-
 transfer_abort:
         xor     esi,esi
         xchg    rsi,[transfer_writer]
         jmp     close_dialog_pipe
 
 transfer_commit:
-        mov     dword [relay_span],0
-        lea     rdx,[relay_span]
-        mov     r10d,4
-        call    transfer_send
-        jnz     .out
         call    transfer_abort
         ; Report handoff only. Publication and storage errors belong to DL.
         mov     rdi,[raw]
@@ -171,4 +174,3 @@ transfer_commit:
         ret
 .receipt db '<title>Download</title><body>Sent to Download Manager.</body>'
 .end:
-transfer_error db 'Download Manager disconnected.',0

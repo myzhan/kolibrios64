@@ -236,7 +236,13 @@ start:
         mov     esi, 2
         mov     rdx,[relay_reader]
         test    rdx,rdx
-        jz      .sleep
+        jnz     .pipe
+        cmp     dword [phase],RECEIVING
+        jne     .sleep
+        xor     r9d,r9d               ; default TCP stream, including handoffs
+        or      edi,EVENT_STREAM_READ
+        jmp     .sleep
+.pipe:
         or      edi,EVENT_PIPE_READ
 .sleep:
         mov     eax, SYS_WAIT_EVENT
@@ -432,7 +438,7 @@ start:
         call    relay_pump
         jmp     .result
 .socket:
-        ; Drain a bounded burst before redrawing the speed meter. Keep
+        ; Drain a bounded burst before redrawing progress. Keep
         ; polling input between bursts even on a continuously ready socket.
         mov     ebp,32
 .receive:
@@ -442,8 +448,6 @@ start:
         call    advance_download
         pop     r15
         pop     rbp
-        cmp     byte [speed_test],0
-        je      .result
         cmp     dword [phase],RECEIVING
         jne     .result
         cmp     r15,[total_read]

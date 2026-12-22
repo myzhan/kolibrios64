@@ -159,11 +159,6 @@ finish_download:
         mov     [message], rax
         ret
 download_write_error:
-if defined WEBVIEW_HANDOFF
-        lea     rax,[transfer_error]
-        cmp     qword [transfer_writer],0
-        jne     fail_download
-end if
         lea     rax, [disk_full]
         jmp     fail_download
 download_file_error:

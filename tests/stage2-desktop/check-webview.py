@@ -1416,6 +1416,18 @@ def check(art, wheel_only=False, converter_port=None):
 
         def do_GET(self):
             self.server.seen.append(self.path)
+            if self.path == '/detached.bin':
+                # No Content-Length. The last bytes and FIN arrive only
+                # after the browser has opened another page and exited.
+                self.send_response(200)
+                self.send_header('Content-Type','application/octet-stream')
+                self.send_header('Connection','close')
+                self.end_headers()
+                self.wfile.write(exported[:13])
+                if self.server.finish_download.wait(25):
+                    self.wfile.write(exported[13:])
+                self.close_connection = True
+                return
             if self.path == '/cut.bin':
                 self.send_response(200)
                 self.send_header('Content-Type','application/octet-stream')
@@ -1627,6 +1639,7 @@ def check(art, wheel_only=False, converter_port=None):
         peer.sessions = []
         peer.reuse_cookies = []
         peer.release_hold = threading.Event()
+        peer.finish_download = threading.Event()
         threading.Thread(target=peer.serve_forever,daemon=True).start()
         try:
             address(f'10.0.2.2:{peer.server_port}/start')
@@ -2011,8 +2024,23 @@ def check(art, wheel_only=False, converter_port=None):
                              and ui(f,X+6,BOTTOM+1,'HTTPS transport unavailable.','404040','eaeaea'))
             address('https://example.test')
             desktop.wait('explicit HTTPS status',lambda f:ui(f,X+6,BOTTOM+1,'HTTPS transport unavailable.','404040','eaeaea'))
+            address(f'http://10.0.2.2:{peer.server_port}/detached.bin')
+            title('Download')
+            desktop.wait('DL receives the prefix while the origin waits',
+                         lambda f:ui(f,195,258,'Downloading... 13','000000','eaeaea'))
+            desktop.click(X+32,Y+53)
+            address(f'http://10.0.2.2:{peer.server_port}/disconnected')
+            title('Next page')
+            desktop.key('esc')
+            desktop.wait('DL remains after WebView exits',
+                         lambda f:not tab_label(f,0,'Next page')
+                         and ui(f,195,258,'Downloading... 13','000000','eaeaea'))
+            peer.finish_download.set()
+            downloaded('detached.bin',exported)
+            assert peer.seen.count('/detached.bin') == 1
         finally:
             peer.release_hold.set()
+            peer.finish_download.set()
             peer.shutdown()
     print('PASS: Welcome HTML, tables, PNG/JPEG/GIF, embedded and lazy images, inline styles, '
           'plain text, encodings, source tabs, shortcuts, iframe links, link actions and history')

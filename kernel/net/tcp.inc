@@ -117,6 +117,8 @@ app_h_tcp:
         mov     rbp, [app_task_running]
         xor     r11d,r11d
         mov     rax,[r12+CPU_FRAME_RDI]
+        cmp     eax,SYSTEM_NET_TCP_TRANSFER
+        je      .transfer
         cmp     eax,SYSTEM_NET_STREAM_OPEN
         jb      .lookup
         jne     .handle
@@ -290,6 +292,33 @@ app_h_tcp:
         jne     .out
         call    tcp_assign_handle
         jmp     .out
+; Only handle zero can move. Resolve both endpoints on this serialized
+; syscall path before changing ownership. RX, FIN and timers stay in place.
+.transfer:
+        call    net_tcp_lookup
+        test    r13,r13
+        jz      .missing
+        cmp     byte [r13+tcp_state],TCP_CONNECTED
+        jne     .unreachable
+        mov     r14,r13
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        call    app_task_lookup
+        test    rax,rax
+        jz      .missing
+        mov     rcx,[rbp+task_pid]
+        cmp     [rax+task_parent],rcx
+        jne     .denied
+        mov     rbp,rax
+        xor     r11d,r11d
+        call    net_tcp_lookup
+        test    r13,r13
+        jnz     .again
+        mov     [r14+tcp_owner],rbp
+        xor     eax,eax
+        jmp     .out
+.denied:
+        mov     eax,APP_EPERM
+        jmp     .signed
 .close:
         call    tcp_detach
         xor     eax, eax

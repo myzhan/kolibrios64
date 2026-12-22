@@ -25,6 +25,8 @@ relay_argument:
         ret
 
 relay_begin:
+        ; Also close a transferred connection on malformed/aborted prefaces.
+        mov     byte [tcp_open],1
         mov     dword [phase],RECEIVING
         lea     rax,[downloading]
         mov     [message],rax
@@ -84,19 +86,16 @@ relay_pump:
         je      .url
         cmp     eax,2
         je      .name
-        cmp     eax,3
-        je      .span
-        lea     rsi,[incoming]
-        mov     edx,[relay_span]
-        call    http_output_write
-        test    rax,rax
-        jnz     .disk
-        mov     eax,[relay_span]
-        add     [total_read],rax
-        jmp     .next_span
+        jmp     .resume
 .header:
-        cmp     dword [relay_magic],'WVD1'
+        cmp     dword [relay_magic],'WVD2'
         jne     .fail
+        cmp     dword [relay_chunked],1
+        ja      .fail
+        cmp     dword [relay_prefix_size],4096
+        ja      .fail
+        cmp     dword [relay_header_bytes],HTTP_HEADER_LIMIT
+        ja      .fail
         mov     eax,[relay_kind]
         dec     eax
         cmp     eax,1
@@ -133,7 +132,7 @@ relay_pump:
         call    field_from_string
         mov     ecx,[relay_leaf_size]
         test    ecx,ecx
-        jz      .open
+        jz      .prefix
         lea     rdi,[relay_leaf]
         mov     eax,2
         jmp     .field
@@ -144,29 +143,11 @@ relay_pump:
         mov     r10d,2
         call    http_decode_leaf
         jc      .fail
-.open:
-        call    http_output_begin
-        test    rax,rax
-        jnz     .file
-        mov     byte [staged],1
-.next_span:
-        mov     eax,3
-        lea     rdi,[relay_span]
-        mov     ecx,4
-        jmp     .field
-.span:
-        mov     ecx,[relay_span]
+.prefix:
+        mov     ecx,[relay_prefix_size]
         test    ecx,ecx
-        jz      .commit
-        cmp     ecx,4096
-        ja      .fail
-        mov     rax,[total_read]
-        add     rax,rcx
-        cmp     rax,[relay_expected]
-        ja      .fail
-        shr     rax,32
-        jnz     .fail
-        mov     eax,4
+        jz      .resume
+        mov     eax,3
         lea     rdi,[incoming]
 .field:
         mov     [relay_state],eax
@@ -176,21 +157,34 @@ relay_pump:
         dec     dword [relay_budget]
         jnz     .read
         ret
-.commit:
-        cmp     byte [has_length],0
-        je      .publish
-        mov     rax,[total_read]
-        cmp     rax,[expected]
-        jne     .fail
-.publish:
+.resume:
         call    relay_close
-        jmp     finish_download
-.disk:
-        call    relay_close
-        jmp     download_write_error
-.file:
-        call    relay_close
-        jmp     download_file_error
+        mov     edi,SYSTEM_NET_TCP_STATUS
+        call    system_call
+        cmp     rax,1
+        jne     download_http_error
+        ; Resume exactly at the empty line following the final headers.
+        ; The prefix may end inside a size line, a CRLF or a trailer.
+        mov     eax,[relay_chunked]
+        mov     [chunked],al
+        mov     eax,[relay_header_bytes]
+        mov     [header_bytes],eax
+        mov     dword [status_code],200
+        call    process_line.open_output
+        jc      download_http_error
+        cmp     dword [phase],FAILED
+        je      .done
+        lea     r12,[incoming]
+        mov     r13d,[relay_prefix_size]
+        add     r13,r12
+        call    consume_response
+        cmp     dword [phase],RECEIVING
+        jne     .done
+        cmp     dword [body_state],H_DONE
+        je      finish_download
+        jmp     refresh_deadline
+.done:
+        ret
 .fail:
         call    relay_close
         jmp     download_http_error

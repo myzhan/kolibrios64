@@ -26,10 +26,6 @@ end if
         xor     eax, eax
         ret
 http_output_write:
-if defined WEBVIEW_HANDOFF
-        cmp     qword [transfer_writer],0
-        jne     transfer_write
-end if
         cmp     byte [asset_mode], 0
         je      .page
         mov     eax, [wire_size]

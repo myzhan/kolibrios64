@@ -395,6 +395,12 @@ if ~ defined HTTP_RAW_RESPONSE
         jmp     .ok
 .open_output:
 end if
+        ; Reject ambiguous framing before opening a file or moving a socket.
+        cmp     byte [chunked],0
+        je      .begin
+        cmp     byte [has_length],0
+        jne     .bad
+.begin:
         call    http_output_begin
         test    rax, rax
         jz      .opened
@@ -402,12 +408,14 @@ end if
         jmp     .ok
 .opened:
         mov     byte [staged], 1
+if defined WEBVIEW_HANDOFF
+        cmp     qword [transfer_writer],0
+        jne     .complete              ; DL owns the body and any prefetched bytes
+end if
         cmp     dword [status_code], 204
         je      .complete
         cmp     byte [chunked], 0
         je      .fixed
-        cmp     byte [has_length], 0
-        jne     .bad
         mov     dword [body_state], H_CHUNK
         jmp     .ok
 .fixed:

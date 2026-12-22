@@ -167,6 +167,9 @@ NET_CONFIG_SIZE = 16
 ; not acknowledgements. Send/receive can return a short byte count or
 ; NET_TCP_AGAIN when no progress is possible. Receive returns
 ; zero after the peer's FIN and all buffered data, or a negative error.
+; Move the connected default TCP endpoint to a live direct child (RSI PID).
+; RAX 0 on success. Neither a missing child nor a busy child changes ownership.
+SYSTEM_NET_TCP_TRANSFER = 205
 SYSTEM_NET_TCP_CONNECT = 45    ; RSI IPv4 wire order, RDX remote port
 SYSTEM_NET_TCP_SEND = 46       ; RSI input, RDX bytes (nonzero)
 SYSTEM_NET_TCP_RECV = 47       ; RSI output, RDX capacity (nonzero)
