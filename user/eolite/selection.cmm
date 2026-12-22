@@ -1,0 +1,40 @@
+// Eolite.c EventChooseFile and EventChooseFilesRange, shared by single
+// and dual panels. A range toggles the lower endpoint through the item
+// before the upper endpoint, so retracing a Shift movement undoes it.
+static void toggle_item(Pane *p,dword row) {
+    IF (row<p->count && !p->items[row].parent) p->items[row].marked^=1;
+}
+static void toggle_range(Pane *p,dword first,dword end) {
+    IF (first>end) {dword swap=first;first=end;end=swap;}
+    FOR (;first<end && first<p->count;first++) toggle_item(p,first);
+}
+static int select_click(Pane *p,dword row,dword mods) {
+    dword before=p->selected;
+    IF (mods&SHIFT) toggle_range(p,before,row);
+    ELSE IF (mods&CTRL) {
+        IF (row!=before && !marked_count(p)) toggle_item(p,before);
+        toggle_item(p,row);
+    } ELSE RETURN 0;
+    p->selected=row;
+    last_click=0;
+    status=0;
+    RETURN 1;
+}
+static int shift_range(Pane *p,dword raw) {
+    dword before=p->selected;
+    int dy;
+    SWITCH (raw&127) {
+        CASE 0x47: dy=-ITEM_LIMIT;BREAK;
+        CASE 0x4f: dy=ITEM_LIMIT;BREAK;
+        CASE 0x48: dy=-1;BREAK;
+        CASE 0x50: dy=1;BREAK;
+        CASE 0x49: dy=-VISIBLE_ROWS;BREAK;
+        CASE 0x51: dy=VISIBLE_ROWS;BREAK;
+        default: RETURN 0;
+    }
+    move_selection(p,dy);
+    toggle_range(p,before,p->selected);
+    last_click=0;
+    status=0;
+    RETURN 1;
+}

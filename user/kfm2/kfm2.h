@@ -15,29 +15,6 @@ static const char config_path[]="/SETTINGS/KFM2.CFG";
 extern const unsigned char *kfm2_devices(void);
 extern const unsigned *kfm2_icons(void), *kfm2_large_icons(void);
 
-static void apply_settings(unsigned flags) {
-    settings=flags;
-    large_icons=!!(flags&BIG);
-    for (int i=0;i<2;i++) {
-        Pane *p=&panes[i];
-        unsigned limit=pane_track(p).limit;
-        if (p->first>limit) p->first=limit;
-        move_selection(p,0);
-    }
-}
-static void load_settings(void) {
-    unsigned data[2];
-    unsigned valid=load_bounded(config_path,data,sizeof data)==sizeof data &&
-                   data[0]==0x324d464b && data[1]<8;
-    apply_settings(valid ? data[1] : STRIPES);
-}
-static void save_settings(void) {
-    unsigned data[]={0x324d464b,pending};
-    apply_settings(pending);
-    if (OS(SYS_MUTATE,0,config_path,data,sizeof data)<0)
-        status="Settings applied for this session only.";
-    dialog=BROWSE;
-}
 static int function_x(int id) {
     // Eolite's DrawFuncButtonsInKfm distributes excess width across the strip.
     int sum=0,total=0;
@@ -145,21 +122,8 @@ static void draw_kfm2(void) {
         small(x+19,HEIGHT-15,(w-21)/6,INK,labels[i]);
     }
 }
-static void begin_parents(void) {
-    Pane *p=panes+active;
-    unsigned n=ft_length(p->path,PATH_LIMIT);
-    parents=0;
-    while (n>p->root_length && parents<sizeof ends/sizeof *ends) {
-        while (n>p->root_length && p->path[n-1]!='/') n--;
-        if (n>p->root_length) n--;
-        ends[parents++]=n;
-    }
-    if (parents) {
-        first_parent=choice=0;
-        dialog=ANCESTORS;
-    }
-}
 static int popup_x(void) { return 4+active*(WIDTH/2)+DDW+4; }
+static int popup_width(void) { return PANE_WIDTH-DDW-4; }
 static void draw_popup(void) {
     if (dialog==OPTIONS) {
         kfm_box(dialog_x(),dialog_y(),DIALOG_W,DIALOG_H,PANEL);
@@ -178,7 +142,7 @@ static void draw_popup(void) {
     }
     if (dialog==ANCESTORS) {
         static char ancestor[PATH_LIMIT];
-        int x=popup_x(),w=PANE_WIDTH-DDW-4;
+        int x=popup_x(),w=popup_width();
         for (unsigned i=first_parent;i<parents && i<first_parent+8;i++) {
             int y=31+DEVH*(i-first_parent);
             box_button(x,y,w,DEVH,i==choice);
@@ -188,12 +152,6 @@ static void draw_popup(void) {
         return;
     }
     paint_dialog();
-}
-static void choose_parent(void) {
-    Pane *p=panes+active;
-    p->path[ends[choice]]=0;
-    dialog=BROWSE;
-    load_pane(p);
 }
 static void spawn_tool(const char *tool,const char *argument) {
     if (OS(SYS_PROCESS,26,tool,argument,0)<0) status="Could not start application.";
@@ -233,47 +191,5 @@ static void selected_path(unsigned fn) {
 static void function_key(unsigned fn);
 static void sort_column(Pane *p,unsigned column);
 static int key_kfm2(unsigned raw,unsigned ch,unsigned mods);
-static int click_kfm2(int xy) {
-    int x=xy&65535,y=(unsigned)xy>>16;
-    if (x>=WIDTH || y>=HEIGHT) return 0;
-    if (dialog==OPTIONS) {
-        x-=dialog_x(); y-=dialog_y();
-        if (x>=16 && x<DIALOG_W-16 && y>=41 && y<119) {
-            choice=(y-41)/26;
-            pending^=1u<<choice;
-        } else if (y>=134 && y<160) {
-            if (x>=216 && x<364) save_settings();
-            if (x>=382 && x<535) dialog=BROWSE;
-        }
-        return 0;
-    }
-    if (dialog==ANCESTORS) {
-        int row=y<31?-1:(y-31)/DEVH;
-        if (x>=popup_x() && x<popup_x()+PANE_WIDTH-DDW-4 && row>=0 && row<8 &&
-            first_parent+row<parents) {
-            choice=first_parent+row;
-            choose_parent();
-        } else dialog=BROWSE;
-        return 0;
-    }
-    if (dialog!=BROWSE || (y>=LIST_TOP && y<LIST_TOP+LIST_HEIGHT)) return on_click(xy);
-    last_click=0;
-    if (y>=HEIGHT-19 && y<HEIGHT-2) {
-        for (int j=0;j<COMMANDS;j++)
-            if (x>=function_x(j) && x<function_x(j+1)) {function_key(j+1); break;}
-        return 0;
-    }
-    unsigned which=x>=WIDTH/2;
-    int local=x-which*(WIDTH/2)-4;
-    if (local<0 || local>=PANE_WIDTH) return 0;
-    if (y>=SELECTY-1 && y<=SELECTY+DEVH) {
-        active=which;
-        if (local<DDW) choose_disk(which);
-        else if (local>=DDW+4) begin_parents();
-    } else if (y>=34 && y<54) {
-        active=which;
-        for (unsigned i=0;i<4;i++)
-            if (local>=field_x(i) && local<field_x(i+1)) sort_column(panes+active,i);
-    }
-    return 0;
-}
+static int click_kfm2(int xy);
+static void begin_parents(void);

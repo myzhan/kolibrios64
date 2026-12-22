@@ -1,0 +1,53 @@
+// browser/cache.h _cache::has/add, with the K64 HTTP expiry and refresh
+// rules. The four document buffers are allocated with the browser view.
+#define PAGE_LIMIT 262144
+#define PAGE_COUNT 4
+typedef struct {
+    qword deadline;
+    dword size;
+    byte reserved, plain, encoding, pad;
+    byte url[CACHE_URL+1];
+    byte body[PAGE_LIMIT];
+} Page;
+typedef struct {
+    Page *slots;
+    dword next;
+} PageCache;
+
+_Static_assert(__builtin_offsetof(Page,body)==4112 && sizeof(Page)==4112+PAGE_LIMIT, "page ABI");
+
+// A null destination means F5. Invalidate before requesting the replacement,
+// even if that transfer later fails or returns a no-store response.
+Page *page_lookup(PageCache *cache,const Request *r,const byte *url,byte *out)
+{
+    IF (!r->key || r->key>CACHE_URL) RETURN 0;
+    FOR (dword i=0;i<PAGE_COUNT;i++) {
+        Page *page=cache->slots+i;
+        IF (page->deadline<=r->start || page->url[r->key]) CONTINUE;
+        dword j=0;
+        WHILE (j<r->key && page->url[j]==url[j]) j++;
+        IF (j!=r->key) CONTINUE;
+        IF (!out) {
+            page->deadline=0;
+            CONTINUE;
+        }
+        copy_bytes(out,page->body,page->size);
+        RETURN page;
+    }
+    RETURN 0;
+}
+
+void page_store(PageCache *cache,const Request *r,const byte *url,
+                const byte *body,dword size, dword mode)
+{
+    IF (!size || size>PAGE_LIMIT || !r->key || r->key>CACHE_URL || r->deadline<=r->start) RETURN;
+    Page *page=cache->slots+cache->next;
+    cache->next=(cache->next+1)%PAGE_COUNT;
+    page->deadline=r->deadline;
+    page->size=size;
+    page->plain=(byte)mode;
+    page->encoding=(byte)(mode>>8);
+    copy_bytes(page->body,body,size);
+    copy_bytes(page->url,url,r->key);
+    page->url[r->key]=0;
+}

@@ -1,6 +1,7 @@
 // KFM2 selects Eolite's dual-list layout directly. The original misc/kfm2.c
 // renamed the executable twice to select this mode, which races other launches.
 #define SINGLE_LIST 0
+#include "settings.cmm"
 static void run_manager(void);
 
 void main(const char *arg) {

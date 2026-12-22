@@ -1,0 +1,238 @@
+// WebView cache.h: [css] and [img] store path=url. The filename holds
+// expiry (boot ticks), exact length and a collision suffix. Never pass a
+// path read from the index to a system call without checking its grammar.
+#include "cache-policy.cmm"
+#define DIR "/tmp0/1/Cache"
+#define DB DIR "/_list_db.ini"
+#define PREFIX DIR "/wv_"
+#define PATH_LEN (sizeof(PREFIX)-1+16+8+4+4)
+#define INDEX_LIMIT (128*1024)
+#define MAX_ROWS 256
+
+enum { GET, DROP, PUT, CLEAR, SWEEP, SHEET=CACHE_SHEET };
+enum { REPLACE=0, MKDIR=1, REMOVE=2, CREATE=5 };
+
+typedef struct {
+    qword deadline;
+    dword size, kind, length;
+    char path[PATH_LEN+1];
+    const char *url;
+    int removed;
+} Row;
+typedef struct {
+    char input[INDEX_LIMIT], output[INDEX_LIMIT];
+    Row rows[MAX_ROWS+1];
+    dword count;
+} Index;
+
+extern long wvd_lock(dword bytes);
+extern void wvd_unlock(Index *index);
+extern long wvd_list(const char *path,void *dest,dword first,dword count);
+extern long wvd_read(const char *path,void *dest,dword limit);
+extern long wvd_change(dword operation,const char *path,const void *data,dword size);
+
+static int same(const char *p,const char *q,dword n) {
+    FOR (dword i=0;i<n;i++) IF (p[i]!=q[i]) RETURN 0;
+    RETURN 1;
+}
+static char *append(char *p,const char *s,dword n) {
+    WHILE (n--) *p++=*s++;
+    RETURN p;
+}
+static char *hex(char *p,qword value,dword digits) {
+    FOR (dword i=digits;i;i--) {
+        dword n=value&15;
+        p[i-1]=n<10?'0'+n:'a'+n-10;
+        value>>=4;
+    }
+    RETURN p+digits;
+}
+static void filename(Row *r,dword id) {
+    char *p=append(r->path,PREFIX,sizeof(PREFIX)-1);
+    p=hex(p,r->deadline,16);
+    p=hex(p,r->size,8);
+    p=hex(p,id,4);
+    append(p,".bin",5);
+}
+static int valid_url(const char *url,dword n) {
+    IF (n<8 || n>CACHE_URL) RETURN 0;
+    FOR (dword i=0;i<n;i++)
+        IF ((byte)url[i]<32 || url[i]=='#') RETURN 0;
+    RETURN 1;
+}
+static int parse(Index *index,dword len) {
+    dword kind=0;
+    const char *end=index->input+len;
+    FOR (const char *p=index->input;p<end;) {
+        const char *line=p;
+        WHILE (p<end && *p!='\n') ++p;
+        IF (p==end) RETURN 0;
+        dword n=p++-line;
+        IF (n==5 && same(line,"[css]",5) && !kind) { kind=SHEET; CONTINUE; }
+        IF (n==5 && same(line,"[img]",5) && kind==SHEET) { kind=1; CONTINUE; }
+        IF (!kind || index->count>=MAX_ROWS || n<=PATH_LEN+1 ||
+            line[PATH_LEN]!='=' || !same(line,PREFIX,sizeof(PREFIX)-1)) RETURN 0;
+        Row *r=&index->rows[index->count++];
+        qword v=0;
+        const char *digits=line+sizeof(PREFIX)-1;
+        FOR (dword j=0;j<28;j++) {
+            dword c=digits[j];
+            IF (c>='0' && c<='9') c-='0';
+            ELSE IF (c>='a' && c<='f') c=c-'a'+10;
+            ELSE RETURN 0;
+            v=(v<<4)|c;
+            IF (j==15) { r->deadline=v; v=0; }
+            IF (j==23) { r->size=v; v=0; }
+        }
+        IF (!r->size || r->size>(kind==SHEET?CACHE_WIRE:IMG_CACHE_BIG)) RETURN 0;
+        filename(r,v);
+        IF (!same(r->path,line,PATH_LEN)) RETURN 0;
+        // One physical file may only back one record.
+        FOR (dword j=0;j+1<index->count;j++)
+            IF (same(index->rows[j].path,r->path,PATH_LEN)) RETURN 0;
+        r->kind=kind;
+        r->length=n-PATH_LEN-1;
+        r->url=line+PATH_LEN+1;
+        IF (!valid_url(r->url,r->length)) RETURN 0;
+        r->removed=0;
+    }
+    RETURN kind==1;
+}
+
+// Adapted from cache2_save_part. URL values can themselves contain '='.
+static char *cache2_save_part(Index *index,char *p,dword kind)
+{
+    p=append(p,kind==SHEET?"[css]\n":"[img]\n",6);
+    FOR (dword i=0;i<index->count;i++) {
+        Row *r=&index->rows[i];
+        IF (r->removed || r->kind!=kind) CONTINUE;
+        p=append(p,r->path,PATH_LEN);
+        *p++='=';
+        p=append(p,r->url,r->length);
+        *p++='\n';
+    }
+    RETURN p;
+}
+
+static int publish(Index *index) {
+    char *p=cache2_save_part(index,index->output,SHEET);
+    p=cache2_save_part(index,p,1);
+    IF (wvd_change(REPLACE,DB,index->output,p-index->output)) RETURN 0;
+    // Readers always see a complete index before old files disappear.
+    FOR (dword i=0;i<index->count;i++)
+        IF (index->rows[i].removed) wvd_change(REMOVE,index->rows[i].path,0,0);
+    RETURN 1;
+}
+
+// Enumerate backwards so deleting an unindexed file cannot skip the
+// next entry. The exclusive lock covers writers in every WebView process.
+static void cache2_remove_orphans(Index *index) {
+    long end=wvd_list(DIR,0,0,0);
+    WHILE (end>0) {
+        dword count=end>128?128:end;
+        end-=count;
+        long got=wvd_list(DIR,index->output,end,count);
+        IF (got!=count) RETURN;
+        WHILE (count) {
+            const char *record=index->output+1024*--count;
+            const char *name=record+32;
+            IF ((record[0]&16) || !same(name,"wv_",3) || !same(name+31,".bin",5)) CONTINUE;
+            dword j=3;
+            FOR (;j<31;j++)
+                IF (!(name[j]>='0' && name[j]<='9') && !(name[j]>='a' && name[j]<='f')) BREAK;
+            IF (j!=31) CONTINUE;
+            char path[PATH_LEN+1];
+            append(append(path,DIR "/",sizeof(DIR)),name,36);
+            dword i=0;
+            WHILE (i<index->count && !same(path,index->rows[i].path,PATH_LEN)) ++i;
+            IF (i==index->count) wvd_change(REMOVE,path,0,0);
+        }
+    }
+}
+
+static dword transaction(Index *index,dword op,const Request *req,
+                            const char *url,byte *body,dword size) {
+    index->count=0;
+    long n=wvd_read(DB,index->input,INDEX_LIMIT);
+    IF (n==-3 && (op==SWEEP || op==CLEAR)) {
+        cache2_remove_orphans(index);
+        RETURN 0;
+    }
+    IF (n==-3 && op==PUT) {
+        wvd_change(MKDIR,"/tmp0/1",0,0);
+        wvd_change(MKDIR,DIR,0,0);
+    } ELSE IF (n<0 || n>INDEX_LIMIT || !parse(index,n)) RETURN 0;
+    IF (op==SWEEP || op==CLEAR) cache2_remove_orphans(index);
+    IF (op==SWEEP) RETURN 0;
+    dword bytes=0,lines=12,count=0,dirty=0;
+    FOR (dword i=0;i<index->count;i++) {
+        Row *r=&index->rows[i];
+        IF (op==CLEAR || r->deadline<=req->start) {
+            dirty=r->removed=1;
+            CONTINUE;
+        }
+        IF (r->kind==req->kind && r->length==req->key && same(r->url,url,r->length)) {
+            IF (op==GET && wvd_read(r->path,body,r->size)==r->size) RETURN r->size;
+            dirty=r->removed=1;
+            CONTINUE;
+        }
+        bytes+=r->size;
+        lines+=PATH_LEN+2+r->length;
+        count++;
+    }
+    IF (op!=PUT) {
+        IF (dirty) publish(index);
+        RETURN 0;
+    }
+    // Preserve FIFO order within each section, evicting images first.
+    bytes+=size;
+    lines+=PATH_LEN+2+req->key;
+    FOR (dword pass=0;pass<2;pass++) {
+        IF (pass && req->kind!=SHEET) BREAK;
+        FOR (dword i=0;i<index->count;i++) {
+            IF (bytes<=IMG_CACHE_LIMIT && lines<=INDEX_LIMIT && count<MAX_ROWS) BREAK;
+            Row *r=&index->rows[i];
+            IF (r->removed || !cache2_can_evict(pass,req->kind,r->kind)) CONTINUE;
+            bytes-=r->size;
+            lines-=PATH_LEN+2+r->length;
+            count--;
+            r->removed=1;
+        }
+    }
+    IF (bytes>IMG_CACHE_LIMIT || lines>INDEX_LIMIT || count>=MAX_ROWS) RETURN 0;
+    Row *r=&index->rows[index->count++];
+    r->size=size;
+    r->deadline=req->deadline;
+    r->length=req->key;
+    r->url=url;
+    r->kind=req->kind;
+    r->removed=0;
+    // Write a fresh file, never overwrite a live record on a failed commit.
+    FOR (dword id=0;id<=MAX_ROWS;id++) {
+        filename(r,id);
+        // Reserve every indexed name through commit. A missing file may
+        // still belong to another URL or to the index restored on rollback.
+        dword i=0;
+        WHILE (i+1<index->count && !same(index->rows[i].path,r->path,PATH_LEN)) i++;
+        IF (i+1<index->count) CONTINUE;
+        long status=wvd_change(CREATE,r->path,body,size);
+        IF (status==-4) CONTINUE;
+        IF (status) RETURN 0;
+        IF (publish(index)) RETURN 1;
+        wvd_change(REMOVE,r->path,0,0);
+        RETURN 0;
+    }
+    RETURN 0;
+}
+
+dword disk_cache(dword op,const Request *req,const char *url,byte *body,dword size) {
+    IF (op!=CLEAR && op!=SWEEP) {
+        IF ((req->kind!=1 && req->kind!=SHEET) || !valid_url(url,req->key)) RETURN 0;
+        IF (op==PUT && !cache2_accept(req,size)) RETURN 0;
+    }
+    long block=wvd_lock(sizeof(Index));
+    IF (block<=0) RETURN 0;
+    dword result=transaction((Index *)block,op,req,url,body,size);
+    wvd_unlock((Index *)block);
+    RETURN result;
+}

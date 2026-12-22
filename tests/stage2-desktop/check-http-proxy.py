@@ -953,8 +953,11 @@ int main(int argc, char **argv) {
 
 
 def check_asset_cache(assembler,folder,arch,mac):
+    sys.path.insert(0,str(ROOT/'tools'))
+    from cmm64 import read_source, translate
+    (folder/'disk-cache.h').write_text(translate(read_source(ROOT/'user/webview/disk-cache.cmm')))
     disk=folder/'disk-cache'
-    subprocess.run(['cc','-I',ROOT/'user/webview',Path(__file__).with_name('webview-disk-cache.c'),
+    subprocess.run(['cc','-I',folder,Path(__file__).with_name('webview-disk-cache.c'),
                     '-o',disk],check=True)
     subprocess.run([disk],check=True)
     src,blob=folder/'cache.asm',folder/'cache.bin'
@@ -966,6 +969,10 @@ URL_MAX=4095
         jmp asset_lookup
         align 16
         jmp asset_store
+        align 16
+        jmp page_lookup
+        align 16
+        jmp page_store
 asset_resize:
         jmp qword [rdi+16]
 include 'user/webview/asset-cache.inc'
@@ -979,7 +986,13 @@ include 'user/webview/asset-cache.inc'
 {prefix}lookup:
 .incbin "{blob}",0,16
 {prefix}store:
-.incbin "{blob}",16
+.incbin "{blob}",16,16
+.globl {prefix}page_lookup
+{prefix}page_lookup:
+.incbin "{blob}",32,16
+.globl {prefix}page_store
+{prefix}page_store:
+.incbin "{blob}",48
 """)
     subprocess.run(['cc',*arch,stub,Path(__file__).with_name('webview-cache.c'),'-o',exe],check=True)
     subprocess.run([exe],check=True)

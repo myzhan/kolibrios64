@@ -1,0 +1,24 @@
+// KFM2 stores the three display options independently of Eolite.
+static void apply_settings(dword flags) {
+    settings=flags;
+    large_icons=!!(flags&BIG);
+    FOR (int i=0;i<2;i++) {
+        Pane *p=&panes[i];
+        dword limit=pane_track(p).limit;
+        IF (p->first>limit) p->first=limit;
+        move_selection(p,0);
+    }
+}
+static void load_settings(void) {
+    dword data[2];
+    dword valid=load_bounded(config_path,data,sizeof data)==sizeof data &&
+                   data[0]==0x324d464b && data[1]<8;
+    apply_settings(valid ? data[1] : STRIPES);
+}
+static void save_settings(void) {
+    dword data[]={0x324d464b,pending};
+    apply_settings(pending);
+    IF (OS(SYS_MUTATE,0,config_path,data,sizeof data)<0)
+        status="Settings applied for this session only.";
+    dialog=BROWSE;
+}

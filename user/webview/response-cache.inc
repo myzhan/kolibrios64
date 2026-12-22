@@ -1,5 +1,6 @@
 ; Shared public assets on tmp0, other entries private to this browser. Only reuse explicitly fresh direct GETs.
 ; Zero seconds means no policy yet, -1 vetoes the whole response.
+assert PAGE_CACHE_SLOTS = 4 & CACHE_BODY = 4112 & RAW_MAX = 262144
 include 'asset-cache.inc'
 
 cache_clear:
@@ -87,40 +88,25 @@ cache_lookup:
         stc
         ret
 .page:
-        mov     r8,[cache_base]
-        mov     r9d,PAGE_CACHE_SLOTS
-.next:
-        cmp     [r8],rdx
-        jbe     .skip
-        lea     rsi,[url]
-        lea     rdi,[r8+16]
-        mov     ecx,[cache_key_size]
-        cmp     byte [rdi+rcx],0
-        jne     .skip
-        repe cmpsb
-        jne     .skip
-        ; F5 discards only matching entries. An error or no-store reply
-        ; must not make the old body visible on the next history visit.
+        lea     rdi,[cache_base]
+        lea     rsi,[cache_start]
+        lea     rdx,[url]
+        mov     rcx,[raw]
         cmp     byte [cache_refresh],0
-        je      .hit
-        mov     qword [r8],0
-        jmp     .miss
-.hit:
-        mov     ecx,[r8+8]
-        lea     rsi,[r8+CACHE_BODY]
-        mov     al,[r8+13]
-        mov     [document_plain],al
-        mov     al,[r8+14]
-        mov     [http_encoding],al
+        je      .lookup
+        xor     ecx,ecx
+.lookup:
+        call    page_lookup
+        test    rax,rax
+        jz      .miss
+        mov     ecx,[rax+8]
         mov     [raw_size],ecx
-        mov     rdi,[raw]
-        rep movsb
+        mov     cl,[rax+13]
+        mov     [document_plain],cl
+        mov     cl,[rax+14]
+        mov     [http_encoding],cl
         stc
         ret
-.skip:
-        add     r8,PAGE_CACHE_STRIDE
-        dec     r9d
-        jnz     .next
 .miss:
         clc
         ret
@@ -156,35 +142,15 @@ cache_store:
         mov     r8d,[wire_size]
         jmp     asset_store
 .document:
-        mov     ecx,[raw_size]
-        mov     rsi,[raw]
-        test    ecx,ecx
-        jz      .out
-        cmp     ecx,RAW_MAX
-        ja      .out
-        mov     eax,[page_cache_next]
-        lea     edx,[rax+1]
-        cmp     edx,PAGE_CACHE_SLOTS
-        jb      .advance
-        xor     edx,edx
-.advance:
-        mov     [page_cache_next],edx
-        imul    eax,PAGE_CACHE_STRIDE
-        add     rax,[cache_base]
-        mov     rdx,[cache_deadline]
-        mov     [rax],rdx
-        mov     [rax+8],ecx
-        mov     dl,[document_plain]
-        mov     [rax+13],dl
-        mov     dl,[http_encoding]
-        mov     [rax+14],dl
-        lea     rdi,[rax+CACHE_BODY]
-        rep movsb
-        lea     rdi,[rax+16]
-        lea     rsi,[url]
-        mov     ecx,[cache_key_size]
-        rep movsb
-        mov     byte [rdi],0
+        lea     rdi,[cache_base]
+        lea     rsi,[cache_start]
+        lea     rdx,[url]
+        mov     rcx,[raw]
+        mov     r8d,[raw_size]
+        movzx   r9d,byte [http_encoding]
+        shl     r9d,8
+        mov     r9b,[document_plain]
+        jmp     page_store
 .out:
         ret
 

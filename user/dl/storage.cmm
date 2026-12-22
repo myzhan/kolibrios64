@@ -4,7 +4,7 @@ extern dword attempt;
 extern qword speed_ticks;
 extern long dl_mutate(dword op, const char *data, qword size_or_flags);
 extern long dl_stat(const char *path);
-extern int dl_copy_leaf(char *dst, const char *src, dword number, dword available);
+#include "numbered-name.cmm"
 
 enum { DL_MKDIR=1, DL_BEGIN=6, DL_WRITE=7, DL_COMMIT=8, DL_ABORT=9, DL_COMMIT_AS=11 };
 enum { DL_MISSING=-3, DL_EXISTS=-4 };

@@ -45,7 +45,50 @@ static void expect(unsigned kind,unsigned id,unsigned size) {
     assert(lookup(&a,key,len,kind,now,out)==size);
     for (unsigned i=0;i<size;i++) assert(out[i]==(byte)id);
 }
+typedef struct {
+    unsigned long deadline;
+    unsigned size;
+    byte pad,plain,encoding,reserved;
+    char url[4096];
+    byte body[262144];
+} Page;
+typedef struct { Page *slots; unsigned next; } PageCache;
+extern Page *page_lookup(PageCache *,const Request *,const char *,byte *);
+extern void page_store(PageCache *,const Request *,const char *,const byte *,unsigned,unsigned);
+
+static void pages(void) {
+    static Page slots[4];
+    PageCache c={slots,0};
+    Request r={now,now+100,4095,0};
+    char key[4096];
+    memset(key,'x',4095);
+    key[4095]=0;
+    for (int i=0;i<5;i++) {
+        key[4094]='a'+i;
+        memset(in,i,sizeof slots[0].body);
+        page_store(&c,&r,key,in,sizeof slots[0].body,0x601);
+    }
+    assert(c.next==1);
+    key[4094]='a';
+    assert(!page_lookup(&c,&r,key,out));
+    key[4094]='e';
+    Page *page=page_lookup(&c,&r,key,out);
+    assert(page==slots && page->size==262144 && page->plain && page->encoding==6);
+    assert(!memcmp(in,out,262144));
+    r.key--;
+    assert(!page_lookup(&c,&r,key,out));
+    r.key++;
+    page_store(&c,&r,key,in,262145,0);
+    assert(c.next==1);
+    assert(!page_lookup(&c,&r,key,NULL) && !page_lookup(&c,&r,key,out));
+    key[4094]='d';
+    assert(page_lookup(&c,&r,key,out)==slots+3);
+    r.start=r.deadline;
+    assert(!page_lookup(&c,&r,key,out));
+    puts("PASS WebView page FIFO, full URL keys, body capacity, encoding, refresh and expiry");
+}
 int main(void) {
+    pages();
     add(4,1,100);
     fail=1;
     add(1,1,262144);

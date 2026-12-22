@@ -34,7 +34,9 @@ python3 -B tools/gen-cmm-apps.py --inventory build/cmm-apps-reference --programs
 
 带上 `--programs` 时还会读取 `programs/games` 中单独使用 C-- 编译的 Tup 规则，包括 `.c--` 后缀的 FindNumbers 和 Mine。目前 `cmm_apps` 有 45 个入口，游戏目录另有 Clicks、FindNumbers、Flood-it 和 Mine 四个。这 49 个入口均有本地构建目标。另有六个实验入口和独立的 DLCMM，合计 56 个本地目标。入口统计只表示有对应构建目标，部分程序仍调用原生 C 或汇编后端。
 
-Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共用的 `user/eolite/events.cmm`、`commands.cmm` 和原生文件管理后端编译为同一单元。单栏的路径导航、历史、菜单和鼠标事件在 `user/eolite/navigation.cmm`。F10 设置页由 `options.cmm` 处理按键、鼠标、字号和行高联动及默认路径校验，`options.h` 负责绘制。两个版本用 Ctrl+F 启动 Search，把当前目录作为 `--root ` 之后的完整参数传入。普通参数仍作为查询词。改动共享事件或命令后用 `python3 -B tools/gen-cmm-apps.py --assemble eolite kfm2` 同步更新两份输出。
+Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共享模块和原生文件管理后端编译为同一单元。`user/eolite/` 下的 `events.cmm`、`commands.cmm` 处理事件和命令，`selection.cmm` 处理 Ctrl 和 Shift 选择，`pane-input.cmm` 负责上级目录菜单与面板点击，`worker-launch.cmm` 启动和跟踪后台文件操作。两个版本的 `settings.cmm` 分别维护 APP.INI 和 KFM2.CFG。
+
+单栏的路径导航、历史、菜单和鼠标事件在 `user/eolite/navigation.cmm`。F10 设置页由 `options.cmm` 处理按键、鼠标、字号和行高联动及默认路径校验，`options.h` 负责绘制。`settings.cmm` 读取系统字体选项，保存 APP.INI 里的 Eolite 设置和窗口位置。两个版本用 Ctrl+F 启动 Search，把当前目录作为 `--root ` 之后的完整参数传入。普通参数仍作为查询词。改动共享事件或命令后用 `python3 -B tools/gen-cmm-apps.py --assemble eolite kfm2` 同步更新两份输出。
 
 ### 独立实验程序
 
@@ -208,7 +210,7 @@ python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
 
 ## 运行 C-- 下载管理器
 
-默认 DL 的 `user/dl/storage.cmm` 负责自动命名、并发重名重试、提交、回滚和测速模式。`view.cmm` 根据传输状态选择按钮、提示文字和进度条颜色。下载总长度未知时保留空进度条。字节数和计时用 64 位整数，比例换算保留完整乘积。
+默认 DL 的 `user/dl/storage.cmm` 负责自动命名、并发重名重试、提交、回滚和测速模式。`numbered-name.cmm` 给重名文件加上十进制序号和下划线，从末尾按完整 UTF-8 字符保留文件名，同时满足路径字节数和 FAT32 的 255 个 UTF-16 代码单元上限。`view.cmm` 根据传输状态选择按钮、提示文字和进度条颜色。下载总长度未知时保留空进度条。字节数和计时用 64 位整数，比例换算保留完整乘积。
 
 默认 `dl` 和 `/SYS/NETWORK/DL` 由 `user/dl/dl.cmm` 驱动，解析命令行并处理事件、下载进度和完成动作，沿用原生流式传输和写盘实现。修改后运行 `python3 -B tools/gen-cmm-apps.py --assemble dl`。以下操作针对独立的 DLCMM 版本。
 
@@ -402,9 +404,11 @@ if (data) {
 
 编译这段原版写法时加 `--address data`，转换器会保留 `size` 的 32 位类型。省略地址标注会触发编译错误。读取失败时两个输出都为零。当前仅读原始字节，未接入 KPACK 自动解压。
 
-`user/webview/cache-index.cmm` 取自原版 `browser/cache.h` 第 61 至 158 行及第 220 至 232 行。可将其与 `tests/stage2-desktop/cmm/files.c` 顺序拼接，使用 `--pointer _url --pointer _path --pointer u --pointer p --address data --pointer key_value --pointer key_name --pointer sec_name --pointer f_name` 编译。测试程序会写入临时磁盘的 `/CACHE`，并通过 LibINI 读取测试脚本准备的 `/INDEX.INI`。这段原版代码用于独立测试。主程序通过 `user/webview/disk-cache.c` 读写 RAM 盘上的 `_list_db.ini`，按原版分区保存路径和 URL，使用 64 位时钟检查到期时间。修改后用 `python3 -B user/webview/generate-css.py` 更新 `disk-cache.inc`。
+`user/webview/cache-index.cmm` 取自原版 `browser/cache.h` 第 61 至 158 行及第 220 至 232 行。可将其与 `tests/stage2-desktop/cmm/files.c` 顺序拼接，使用 `--pointer _url --pointer _path --pointer u --pointer p --address data --pointer key_value --pointer key_name --pointer sec_name --pointer f_name` 编译。测试程序会写入临时磁盘的 `/CACHE`，并通过 LibINI 读取测试脚本准备的 `/INDEX.INI`。这段原版代码用于独立测试。主程序通过 `user/webview/disk-cache.cmm` 读写 RAM 盘上的 `_list_db.ini`，按原版分区保存路径和 URL，使用 64 位时钟检查到期时间。修改后用 `python3 -B user/webview/generate-css.py` 更新 `disk-cache.inc`。
 
-WebView 主程序通过 `user/webview/cache-trim.cmm` 移植原版 `cache2_trim` 的淘汰顺序。`records`、`p` 和 `end` 使用 64 位地址，过期时间为 64 位时钟值。`asset-cache.c` 处理按需扩容、查询和记录搬移。修改后运行 `python3 -B user/webview/generate-css.py` 更新 `asset-cache.inc`。
+WebView 主程序通过 `user/webview/cache-trim.cmm` 移植原版 `cache2_trim` 的淘汰顺序。`records`、`p` 和 `end` 使用 64 位地址，过期时间为 64 位时钟值。`asset-cache.cmm` 处理按需扩容、查询和记录搬移。它和共享磁盘缓存通过 `cache-policy.cmm` 共用大小限制及图片优先淘汰规则。磁盘分配新文件名时避开索引中的所有路径，包括文件已经丢失的记录。
+
+`page-cache.cmm` 用四个循环槽位保存页面正文、纯文本模式和编码。匹配 URL 时忽略片段，按 F5 会先使已有副本失效。修改后运行 `python3 -B user/webview/generate-css.py` 更新 `asset-cache.inc`。
 
 ## 进程通信
 

@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include "disk-cache.c"
+#include "disk-cache.h"
 
 static struct File { char path[128]; byte *data; unsigned size; } files[260];
 static int busy,fail_publish;
@@ -47,7 +47,7 @@ long wvd_change(unsigned op,const char *path,const void *data,unsigned size) {
     writes++;
     struct File *f=file(path);
     if (op==REMOVE) {
-        assert(f);
+        if (!f) return -3;
         free(f->data);
         memset(f,0,sizeof *f);
         return 0;
@@ -66,7 +66,7 @@ long wvd_change(unsigned op,const char *path,const void *data,unsigned size) {
 }
 static byte body[1048576];
 static const char url[]="http://site/a?x=1&y=2";
-static DiskRequest r={1UL<<34,(1UL<<34)+20,sizeof(url)-1,SHEET};
+static Request r={1UL<<34,(1UL<<34)+20,sizeof(url)-1,SHEET};
 static unsigned run(unsigned op,unsigned size) {
     return disk_cache(op,&r,url,body,size);
 }
@@ -75,6 +75,24 @@ int main(void) {
     memset(body,'a',sizeof body);
     assert(run(PUT,100));
     assert(strstr((char *)file(DB)->data,".bin=http://site/a?x=1&y=2\n"));
+    // The old URL still owns the same size/deadline/suffix after a lost
+    // data file. A replacement must neither alias it nor be swept with it.
+    char old_path[PATH_LEN+1]={0};
+    memcpy(old_path,file(DB)->data+6,PATH_LEN);
+    held=1;
+    assert(!wvd_change(REMOVE,old_path,NULL,0));
+    held=0;
+    const char other[]="http://site/b?x=1&y=2";
+    memset(body,'z',100);
+    fail_publish=1;
+    assert(!disk_cache(PUT,&r,other,body,100) && !file(old_path));
+    fail_publish=0;
+    assert(disk_cache(PUT,&r,other,body,100) && !file(old_path));
+    assert(!run(GET,0));
+    assert(disk_cache(GET,&r,other,body,0)==100 && body[99]=='z');
+    disk_cache(DROP,&r,other,NULL,0);
+    memset(body,'a',100);
+    assert(run(PUT,100));
     const char orphan[]=PREFIX "0000000000000001000000010000.bin";
     held=1;
     assert(!wvd_change(CREATE,orphan,body,1));
@@ -113,6 +131,15 @@ int main(void) {
     disk_cache(CLEAR,NULL,NULL,NULL,0);
     assert(!strcmp((char *)file(DB)->data,"[css]\n[img]\n"));
     for (unsigned i=0;i<260;i++) assert(!files[i].data || !strcmp(files[i].path,DB));
+    // Do not accept two URLs pointing to the same file.
+    const char duplicate[]="[css]\n" PREFIX "0000000000000001000000010000.bin=http://site/a\n"
+                           "[img]\n" PREFIX "0000000000000001000000010000.bin=http://site/b\n";
+    held=1;
+    assert(!wvd_change(REPLACE,DB,duplicate,sizeof(duplicate)-1));
+    held=0;
+    unsigned previous=writes;
+    disk_cache(CLEAR,NULL,NULL,NULL,0);
+    assert(writes==previous && !held);
     const char spoof[]="[css]\n/tmp0/1/keep.txt=http://site/a\n[img]\n";
     struct File *index=file(DB);
     free(index->data);

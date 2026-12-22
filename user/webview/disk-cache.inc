@@ -7,76 +7,82 @@ disk_cache:
         push r13
         push r12
         push rbx
-        sub rsp, 104
-        mov r14d, r8d
-        mov qword[rbp - 128], rcx
-        mov r13, rdx
-        mov r12d, edi
-        lea eax, [r12 - 5]
+        sub rsp, 136
+        mov dword[rbp - 60], r8d
+        mov r13, rcx
+        mov r15d, edi
+        lea eax, [r15 - 5]
         cmp eax, -3
-        ja wvdisk_LBB0_8
-        mov ebx, dword[rsi + 20]
-        xor r15d, r15d
-        cmp ebx, 4
+        ja wvdisk_LBB0_9
+        mov r14d, dword[rsi + 20]
+        xor eax, eax
+        cmp r14d, 4
         je wvdisk_LBB0_3
-        cmp ebx, 1
-        jne wvdisk_LBB0_14
+        cmp r14d, 1
+        jne wvdisk_LBB0_101
 wvdisk_LBB0_3:
-        mov r15, rsi
-        mov esi, dword[rsi + 16]
-        mov rdi, r13
+        mov qword[rbp - 56], r13
+        mov r13, rsi
+        mov ebx, dword[rsi + 16]
+        mov r12, rdx
+        mov rdi, rdx
+        mov esi, ebx
         call valid_url
         test eax, eax
-        je wvdisk_LBB0_13
-        cmp r12d, 2
-        mov rsi, r15
-        mov r15d, 0
-        jne wvdisk_LBB0_8
-        test r14d, r14d
-        je wvdisk_LBB0_14
-        cmp ebx, 4
-        mov eax, 1048576
-        mov ecx, 262144
-        cmove ecx, eax
-        cmp r14d, ecx
-        ja wvdisk_LBB0_14
-        mov rax, qword[rsi + 8]
-        cmp rax, qword[rsi]
-        jbe wvdisk_LBB0_14
-wvdisk_LBB0_8:
+        je wvdisk_LBB0_10
+        cmp r15d, 2
+        mov rsi, r13
+        mov eax, 0
+        mov r13, qword[rbp - 56]
+        mov rdx, r12
+        jne wvdisk_LBB0_9
+        add ebx, -4096
+        cmp ebx, -4095
+        jb wvdisk_LBB0_101
+        cmp dword[rbp - 60], 0
+        je wvdisk_LBB0_101
+        mov rcx, qword[rsi]
+        cmp qword[rsi + 8], rcx
+        jbe wvdisk_LBB0_101
+        cmp r14d, 4
+        mov edi, 1048577
+        mov ecx, 262145
+        cmove ecx, edi
+        cmp dword[rbp - 60], ecx
+        jae wvdisk_LBB0_101
+wvdisk_LBB0_9:
+        mov r14, rdx
         mov qword[rbp - 104], rsi
         mov edi, 284768
         call wvd_lock
         test rax, rax
-        jle wvdisk_LBB0_13
+        jle wvdisk_LBB0_10
         mov rbx, rax
-        mov qword[rbp - 120], r13
         and dword[rax + 284760], 0
         lea rdi, [wvdisk_L_str]
         mov rsi, rax
         mov edx, 131072
         call wvd_read
-        mov r13, rax
         cmp rax, -3
-        setne al
-        lea edx, [r12 - 3]
-        cmp edx, 2
+        setne sil
+        lea r8d, [r15 - 3]
+        cmp r8d, 2
         setae cl
-        or cl, al
-        jne wvdisk_LBB0_15
+        or cl, sil
+        jne wvdisk_LBB0_13
         mov rdi, rbx
-        call sweep
-wvdisk_LBB0_11:
-        xor r15d, r15d
-wvdisk_LBB0_12:
+        call cache2_remove_orphans
+wvdisk_LBB0_16:
+        mov qword[rbp - 48], 0
+wvdisk_LBB0_100:
         mov rdi, rbx
         call wvd_unlock
-        jmp wvdisk_LBB0_14
-wvdisk_LBB0_13:
-        xor r15d, r15d
-wvdisk_LBB0_14:
-        mov eax, r15d
-        add rsp, 104
+        mov rax, qword[rbp - 48]
+        jmp wvdisk_LBB0_101
+wvdisk_LBB0_10:
+        xor eax, eax
+wvdisk_LBB0_101:
+        add rsp, 136
         pop rbx
         pop r12
         pop r13
@@ -84,15 +90,16 @@ wvdisk_LBB0_14:
         pop r15
         pop rbp
         ret
-wvdisk_LBB0_15:
-        cmp r13, -3
-        setne al
-        cmp r12d, 2
+wvdisk_LBB0_13:
+        cmp rax, -3
+        setne sil
+        cmp r15d, 2
         setne cl
-        or cl, al
-        jne wvdisk_LBB0_29
-        mov qword[rbp - 88], r12
-        mov dword[rbp - 68], r14d
+        or cl, sil
+        jne wvdisk_LBB0_15
+        mov qword[rbp - 72], r15
+        mov qword[rbp - 96], r14
+        mov qword[rbp - 56], r13
         lea rsi, [wvdisk_L_str_1]
         push 1
         pop r14
@@ -105,297 +112,344 @@ wvdisk_LBB0_15:
         xor edx, edx
         xor ecx, ecx
         call wvd_change
-        xor r8d, r8d
-wvdisk_LBB0_17:
+        xor r9d, r9d
+wvdisk_LBB0_58:
         lea r14, [rbx + 262144]
         push 12
         pop rsi
         xor r12d, r12d
         push 1
         pop rdi
-        mov qword[rbp - 56], r14
+        mov qword[rbp - 88], r14
         xor r13d, r13d
         xor ecx, ecx
         xor r15d, r15d
-        mov r10, qword[rbp - 104]
-        mov qword[rbp - 80], r8
-wvdisk_LBB0_18:
+        mov r11, qword[rbp - 104]
+        mov qword[rbp - 112], r9
+wvdisk_LBB0_59:
         mov eax, dword[rbx + 284760]
         cmp r12, rax
-        jae wvdisk_LBB0_66
-        test r8b, r8b
-        jne wvdisk_LBB0_26
+        jae wvdisk_LBB0_71
+        test r9b, r9b
+        jne wvdisk_LBB0_62
         mov rax, qword[r14]
-        cmp rax, qword[r10]
-        jbe wvdisk_LBB0_26
+        cmp rax, qword[r11]
+        jbe wvdisk_LBB0_62
         mov eax, dword[r14 + 12]
         mov edx, dword[r14 + 16]
-        cmp eax, dword[r10 + 20]
-        jne wvdisk_LBB0_27
-        cmp edx, dword[r10 + 16]
-        jne wvdisk_LBB0_27
+        cmp eax, dword[r11 + 20]
+        jne wvdisk_LBB0_69
+        cmp edx, dword[r11 + 16]
+        jne wvdisk_LBB0_69
         mov rdi, qword[r14 + 72]
         mov qword[rbp - 48], rsi
-        mov rsi, qword[rbp - 120]
-        mov dword[rbp - 64], ecx
-        mov qword[rbp - 96], rdx
+        mov rsi, qword[rbp - 96]
+        mov dword[rbp - 80], ecx
+        mov qword[rbp - 120], rdx
         call same
-        mov rdx, qword[rbp - 96]
-        mov ecx, dword[rbp - 64]
+        mov rdx, qword[rbp - 120]
+        mov ecx, dword[rbp - 80]
         push 1
         pop rdi
         mov rsi, qword[rbp - 48]
-        mov r8, qword[rbp - 80]
-        mov r10, qword[rbp - 104]
+        mov r9, qword[rbp - 112]
+        mov r11, qword[rbp - 104]
         test eax, eax
-        je wvdisk_LBB0_27
-        cmp dword[rbp - 88], 0
-        jne wvdisk_LBB0_26
+        je wvdisk_LBB0_69
+        cmp dword[rbp - 72], 0
+        jne wvdisk_LBB0_62
         lea rdi, [r14 + 20]
         mov edx, dword[r14 + 8]
-        mov rsi, qword[rbp - 128]
+        mov rsi, qword[rbp - 56]
         call wvd_read
         push 1
         pop rdi
         mov rsi, qword[rbp - 48]
-        mov r8, qword[rbp - 80]
-        mov r10, qword[rbp - 104]
+        mov r9, qword[rbp - 112]
+        mov r11, qword[rbp - 104]
         mov ecx, dword[r14 + 8]
         cmp rax, rcx
-        je wvdisk_LBB0_101
-wvdisk_LBB0_26:
+        je wvdisk_LBB0_68
+wvdisk_LBB0_62:
         mov dword[r14 + 80], 1
         mov ecx, edi
-        jmp wvdisk_LBB0_28
-wvdisk_LBB0_27:
+        jmp wvdisk_LBB0_70
+wvdisk_LBB0_69:
         add r15d, dword[r14 + 8]
         add esi, edx
         add esi, 51
         inc r13d
-wvdisk_LBB0_28:
+wvdisk_LBB0_70:
         inc r12
         add r14, 88
-        jmp wvdisk_LBB0_18
-wvdisk_LBB0_29:
-        cmp r13, 131072
-        ja wvdisk_LBB0_11
-        mov dword[rbp - 108], edx
-        mov qword[rbp - 88], r12
-        mov dword[rbp - 68], r14d
-        add r13, rbx
-        lea rax, [rbx + 262144]
-        mov qword[rbp - 96], rax
-        xor ecx, ecx
-        mov eax, 1048576
-        push 5
-        pop r14
-        mov r15, rbx
-wvdisk_LBB0_31:
-        cmp ecx, 4
-        mov edx, 262144
-        cmove edx, eax
-        mov dword[rbp - 80], edx
-        mov qword[rbp - 48], rcx
-wvdisk_LBB0_32:
-        cmp r15, r13
-        jae wvdisk_LBB0_97
+        jmp wvdisk_LBB0_59
+wvdisk_LBB0_15:
+        cmp rax, 131072
+        ja wvdisk_LBB0_16
+        mov r9, r14
+        add rax, rbx
+        lea rcx, [rbx + 262144]
+        mov qword[rbp - 112], rcx
+        lea rcx, [rbx + 262164]
+        mov qword[rbp - 168], rcx
         xor r12d, r12d
-        mov rax, r15
-wvdisk_LBB0_34:
-        cmp rax, r13
-        jae wvdisk_LBB0_37
-        cmp byte[rax], 10
-        je wvdisk_LBB0_37
-        inc rax
-        dec r12
-        jmp wvdisk_LBB0_34
-wvdisk_LBB0_37:
-        cmp rax, r13
-        je wvdisk_LBB0_11
-        mov rax, r15
-        sub rax, r12
-        mov qword[rbp - 64], rax
-        mov eax, r12d
-        neg eax
-        cmp eax, 5
-        jne wvdisk_LBB0_41
-        mov qword[rbp - 136], rax
-        test ecx, ecx
+        mov ecx, 1048576
+        push 5
+        pop rdx
+        mov r14, rbx
+        mov dword[rbp - 88], r8d
+        mov qword[rbp - 128], rax
+        mov qword[rbp - 96], r9
+        mov qword[rbp - 72], r15
+wvdisk_LBB0_19:
+        cmp r12d, 4
+        mov esi, 262144
+        cmove esi, ecx
+        mov dword[rbp - 132], esi
+        mov rdi, r14
+        mov qword[rbp - 152], r12
+wvdisk_LBB0_20:
+        cmp rdi, rax
+        jae wvdisk_LBB0_55
+        xor esi, esi
+        mov rcx, rdi
+wvdisk_LBB0_22:
+        cmp rcx, rax
+        jae wvdisk_LBB0_25
+        cmp byte[rcx], 10
+        je wvdisk_LBB0_25
+        inc rcx
+        dec rsi
+        jmp wvdisk_LBB0_22
+wvdisk_LBB0_25:
+        cmp rcx, rax
+        je wvdisk_LBB0_16
+        mov r14, rdi
+        sub r14, rsi
+        mov qword[rbp - 160], rsi
+        mov r15d, esi
+        neg r15d
+        cmp r15d, 5
+        jne wvdisk_LBB0_31
+        mov qword[rbp - 80], r14
+        test r12d, r12d
         sete byte[rbp - 56]
-        mov rdi, r15
         lea rsi, [wvdisk_L_str_6]
-        mov edx, r14d
+        mov r14, rdi
         call same
         test byte[rbp - 56], al
-        jne wvdisk_LBB0_62
-        cmp dword[rbp - 48], 4
+        jne wvdisk_LBB0_28
+        cmp r12d, 4
         sete byte[rbp - 56]
-        mov rdi, r15
+        mov rdi, r14
         lea rsi, [wvdisk_L_str_7]
-        mov edx, r14d
+        push 5
+        pop rdx
         call same
         test byte[rbp - 56], al
-        mov rcx, qword[rbp - 48]
-        mov rax, qword[rbp - 136]
-        jne wvdisk_LBB0_63
-wvdisk_LBB0_41:
-        test ecx, ecx
-        je wvdisk_LBB0_11
-        mov r14d, dword[rbx + 284760]
-        cmp r14, 255
-        ja wvdisk_LBB0_11
-        cmp eax, 51
-        jb wvdisk_LBB0_11
-        cmp byte[r15 + 49], 61
-        jne wvdisk_LBB0_11
-        mov rdi, r15
+        mov r8d, dword[rbp - 88]
+        mov rax, qword[rbp - 128]
+        push 5
+        pop rdx
+        mov rdi, r14
+        mov r14, qword[rbp - 80]
+        jne wvdisk_LBB0_30
+wvdisk_LBB0_31:
+        mov qword[rbp - 48], 0
+        test r12d, r12d
+        je wvdisk_LBB0_100
+        mov r12d, dword[rbx + 284760]
+        cmp r12, 255
+        ja wvdisk_LBB0_100
+        cmp r15d, 51
+        jb wvdisk_LBB0_100
+        cmp byte[rdi + 49], 61
+        jne wvdisk_LBB0_100
+        mov qword[rbp - 120], rdi
         lea rsi, [wvdisk_L_str_8]
         push 17
         pop rdx
         call same
         test eax, eax
-        je wvdisk_LBB0_11
-        inc qword[rbp - 64]
-        lea eax, [r14 + 1]
+        je wvdisk_LBB0_100
+        inc r14
+        mov qword[rbp - 80], r14
+        lea eax, [r12 + 1]
         mov dword[rbx + 284760], eax
-        imul r14, r14, 88
-        add r14, qword[rbp - 96]
+        imul r15, r12, 88
+        add r15, qword[rbp - 112]
         xor eax, eax
         xor esi, esi
         mov r8d, 4294967209
-wvdisk_LBB0_47:
+        mov r14, qword[rbp - 120]
+wvdisk_LBB0_37:
         cmp rax, 28
-        je wvdisk_LBB0_57
-        movsx rdx, byte[r15 + rax + 17]
+        je wvdisk_LBB0_47
+        movsx rdx, byte[r14 + rax + 17]
         lea ecx, [rdx - 48]
         cmp cl, 10
-        jae wvdisk_LBB0_50
+        jae wvdisk_LBB0_40
         lea rcx, [r8 + 39]
-        jmp wvdisk_LBB0_51
-wvdisk_LBB0_50:
+        jmp wvdisk_LBB0_41
+wvdisk_LBB0_40:
         lea edi, [rdx - 97]
         mov ecx, 4294967209
         cmp dil, 5
-        ja wvdisk_LBB0_11
-wvdisk_LBB0_51:
+        ja wvdisk_LBB0_100
+wvdisk_LBB0_41:
         add ecx, edx
         shl rsi, 4
         or rcx, rsi
         cmp eax, 23
-        je wvdisk_LBB0_54
+        je wvdisk_LBB0_44
         cmp eax, 15
-        jne wvdisk_LBB0_56
-        mov qword[r14], rcx
-        jmp wvdisk_LBB0_55
-wvdisk_LBB0_54:
-        mov dword[r14 + 8], ecx
-wvdisk_LBB0_55:
+        jne wvdisk_LBB0_46
+        mov qword[r15], rcx
+        jmp wvdisk_LBB0_45
+wvdisk_LBB0_44:
+        mov dword[r15 + 8], ecx
+wvdisk_LBB0_45:
         xor ecx, ecx
-wvdisk_LBB0_56:
+wvdisk_LBB0_46:
         inc rax
         mov rsi, rcx
-        jmp wvdisk_LBB0_47
-wvdisk_LBB0_57:
-        mov eax, dword[r14 + 8]
+        jmp wvdisk_LBB0_37
+wvdisk_LBB0_47:
+        mov eax, dword[r15 + 8]
         test eax, eax
-        je wvdisk_LBB0_11
-        cmp eax, dword[rbp - 80]
-        ja wvdisk_LBB0_11
-        mov rdi, r14
+        je wvdisk_LBB0_100
+        cmp eax, dword[rbp - 132]
+        ja wvdisk_LBB0_100
+        mov rdi, r15
         call filename
-        lea rdi, [r14 + 20]
-        mov rsi, r15
+        mov qword[rbp - 144], r15
+        add r15, 20
+        mov rdi, r15
+        mov rsi, r14
         push 49
         pop rdx
         call same
         test eax, eax
-        je wvdisk_LBB0_11
-        mov rax, qword[rbp - 48]
-        mov dword[r14 + 12], eax
+        je wvdisk_LBB0_100
+        mov qword[rbp - 56], r13
+        mov r12d, dword[rbx + 284760]
+        mov rdi, qword[rbp - 168]
+        xor r13d, r13d
+wvdisk_LBB0_51:
+        inc r13
+        cmp r13, r12
+        jae wvdisk_LBB0_53
+        lea r14, [rdi + 88]
+        mov rsi, r15
+        push 49
+        pop rdx
+        call same
+        mov rdi, r14
+        test eax, eax
+        je wvdisk_LBB0_51
+        jmp wvdisk_LBB0_100
+wvdisk_LBB0_53:
+        mov r12, qword[rbp - 152]
+        mov r14, qword[rbp - 144]
+        mov dword[r14 + 12], r12d
         push -50
         pop rsi
-        sub esi, r12d
+        sub esi, dword[rbp - 160]
         mov dword[r14 + 16], esi
-        add r15, 50
-        mov qword[r14 + 72], r15
-        mov rdi, r15
+        mov rdi, qword[rbp - 120]
+        add rdi, 50
+        mov qword[r14 + 72], rdi
         call valid_url
         test eax, eax
-        mov r15d, 0
-        je wvdisk_LBB0_12
+        je wvdisk_LBB0_100
         and dword[r14 + 80], 0
-        mov r15, qword[rbp - 64]
-        mov rcx, qword[rbp - 48]
+        mov rdi, qword[rbp - 80]
+        mov r13, qword[rbp - 56]
+        mov r15, qword[rbp - 72]
+        mov r8d, dword[rbp - 88]
+        mov rax, qword[rbp - 128]
         push 5
-        pop r14
-        jmp wvdisk_LBB0_32
-wvdisk_LBB0_62:
+        pop rdx
+        jmp wvdisk_LBB0_20
+wvdisk_LBB0_28:
         push 4
-        jmp wvdisk_LBB0_64
-wvdisk_LBB0_63:
-        push 1
-wvdisk_LBB0_64:
         pop rax
-        mov ecx, eax
-        mov r15, qword[rbp - 64]
-        inc r15
-        mov eax, 1048576
-        jmp wvdisk_LBB0_31
-wvdisk_LBB0_66:
-        cmp dword[rbp - 88], 2
-        jne wvdisk_LBB0_82
-        mov r9d, dword[rbp - 68]
-        add r15d, r9d
-        mov edx, dword[r10 + 16]
+        mov r12d, eax
+        mov r8d, dword[rbp - 88]
+        mov rax, qword[rbp - 128]
+        push 5
+        pop rdx
+        mov r14, qword[rbp - 80]
+        jmp wvdisk_LBB0_18
+wvdisk_LBB0_30:
+        push 1
+        pop rcx
+        mov r12d, ecx
+wvdisk_LBB0_18:
+        inc r14
+        mov r15, qword[rbp - 72]
+        mov ecx, 1048576
+        jmp wvdisk_LBB0_19
+wvdisk_LBB0_71:
+        cmp dword[rbp - 72], 2
+        jne wvdisk_LBB0_72
+        add r15d, dword[rbp - 60]
+        mov edx, dword[r11 + 16]
         add esi, edx
         add esi, 51
         imul rcx, rax, 88
         xor edi, edi
-wvdisk_LBB0_68:
+        mov r12, qword[rbp - 96]
+wvdisk_LBB0_75:
         cmp edi, 2
-        je wvdisk_LBB0_84
+        je wvdisk_LBB0_88
         test edi, edi
-        je wvdisk_LBB0_71
-        cmp dword[r10 + 20], 4
-        jne wvdisk_LBB0_84
-wvdisk_LBB0_71:
+        je wvdisk_LBB0_78
+        cmp dword[r11 + 20], 4
+        jne wvdisk_LBB0_88
+wvdisk_LBB0_78:
         xor r8d, r8d
-wvdisk_LBB0_72:
-        cmp rcx, r8
-        je wvdisk_LBB0_81
-        cmp r15d, 8388608
-        ja wvdisk_LBB0_76
-        cmp esi, 131072
-        ja wvdisk_LBB0_76
-        cmp r13d, 256
-        jb wvdisk_LBB0_81
-wvdisk_LBB0_76:
-        cmp dword[rbx + r8 + 262224], 0
-        jne wvdisk_LBB0_80
-        test edi, edi
-        jne wvdisk_LBB0_79
-        cmp dword[rbx + r8 + 262156], 4
-        je wvdisk_LBB0_80
 wvdisk_LBB0_79:
+        cmp rcx, r8
+        je wvdisk_LBB0_87
+        cmp r15d, 8388608
+        ja wvdisk_LBB0_83
+        cmp esi, 131072
+        ja wvdisk_LBB0_83
+        cmp r13d, 256
+        jb wvdisk_LBB0_87
+wvdisk_LBB0_83:
+        cmp dword[rbx + r8 + 262224], 0
+        jne wvdisk_LBB0_86
+        xor r9d, r9d
+        cmp dword[r11 + 20], 4
+        setne r9b
+        xor r10d, r10d
+        cmp dword[rbx + r8 + 262156], 4
+        sete r10b
+        test edi, edi
+        cmove r9d, r10d
+        test r9b, r9b
+        jne wvdisk_LBB0_86
         sub r15d, dword[rbx + r8 + 262152]
         sub esi, dword[rbx + r8 + 262160]
         add esi, -51
         dec r13d
         mov dword[rbx + r8 + 262224], 1
-wvdisk_LBB0_80:
+wvdisk_LBB0_86:
         add r8, 88
-        jmp wvdisk_LBB0_72
-wvdisk_LBB0_81:
+        jmp wvdisk_LBB0_79
+wvdisk_LBB0_87:
         inc edi
-        jmp wvdisk_LBB0_68
-wvdisk_LBB0_82:
-        xor r15d, r15d
+        jmp wvdisk_LBB0_75
+wvdisk_LBB0_72:
+        mov qword[rbp - 48], 0
         test ecx, ecx
-        je wvdisk_LBB0_12
+        je wvdisk_LBB0_100
         mov rdi, rbx
         call publish
-        jmp wvdisk_LBB0_12
-wvdisk_LBB0_84:
+        jmp wvdisk_LBB0_100
+wvdisk_LBB0_88:
         cmp r15d, 8388609
         setae dil
         cmp esi, 131073
@@ -404,100 +458,102 @@ wvdisk_LBB0_84:
         cmp r13d, 256
         setae dil
         or dil, sil
-        jne wvdisk_LBB0_11
+        jne wvdisk_LBB0_16
         inc eax
         mov dword[rbx + 284760], eax
-        mov rsi, qword[rbp - 56]
+        mov rsi, qword[rbp - 88]
         lea r14, [rsi + rcx]
         add r14, 20
-        mov r12d, r9d
-        mov dword[r14 - 12], r9d
-        mov rax, qword[r10 + 8]
+        mov eax, dword[rbp - 60]
+        mov dword[r14 - 12], eax
+        mov rax, qword[r11 + 8]
         mov qword[r14 - 20], rax
         mov dword[r14 - 4], edx
-        mov rax, qword[rbp - 120]
-        mov qword[r14 + 52], rax
-        mov eax, dword[r10 + 20]
+        mov qword[r14 + 52], r12
+        mov eax, dword[r11 + 20]
         mov dword[r14 - 8], eax
         and dword[r14 + 60], 0
-        lea r15, [rsi + rcx]
-        xor r13d, r13d
-wvdisk_LBB0_86:
-        cmp r13d, 257
-        je wvdisk_LBB0_11
-        mov rdi, r15
-        mov esi, r13d
+        lea rax, [rsi + rcx]
+        mov qword[rbp - 96], rax
+        mov rax, rbx
+        add rax, 262164
+        mov qword[rbp - 72], rax
+        mov qword[rbp - 48], 0
+        xor esi, esi
+wvdisk_LBB0_90:
+        cmp esi, 257
+        je wvdisk_LBB0_100
+        mov rdi, qword[rbp - 96]
+        mov dword[rbp - 104], esi
         call filename
-        push 5
-        pop rdi
-        mov rsi, r14
-        mov rdx, qword[rbp - 128]
-        mov ecx, r12d
-        call wvd_change
-        cmp rax, -4
-        jne wvdisk_LBB0_89
-        inc r13d
-        jmp wvdisk_LBB0_86
-wvdisk_LBB0_89:
-        test rax, rax
-        mov r15d, 0
-        jne wvdisk_LBB0_12
-        mov r13d, dword[rbx + 284760]
-        mov r15, rbx
-        add r15, 262164
-        push 1
-        pop r12
-wvdisk_LBB0_91:
-        cmp r12, r13
+        mov r15d, dword[rbx + 284760]
+        mov rdi, qword[rbp - 72]
+        xor r13d, r13d
+wvdisk_LBB0_92:
+        inc r13
+        cmp r13, r15
         jae wvdisk_LBB0_95
-        mov rdi, r15
+        lea r12, [rdi + 88]
         mov rsi, r14
         push 49
         pop rdx
         call same
+        mov rdi, r12
         test eax, eax
-        je wvdisk_LBB0_94
-        mov byte[r15], 0
-wvdisk_LBB0_94:
-        add r15, 88
-        inc r12
-        jmp wvdisk_LBB0_91
+        je wvdisk_LBB0_92
+        jmp wvdisk_LBB0_94
 wvdisk_LBB0_95:
+        push 5
+        pop rdi
+        mov rsi, r14
+        mov rdx, qword[rbp - 56]
+        mov ecx, dword[rbp - 60]
+        call wvd_change
+        cmp rax, -4
+        jne wvdisk_LBB0_96
+wvdisk_LBB0_94:
+        mov esi, dword[rbp - 104]
+        inc esi
+        jmp wvdisk_LBB0_90
+wvdisk_LBB0_96:
+        test rax, rax
+        jne wvdisk_LBB0_100
         mov rdi, rbx
         call publish
         test eax, eax
-        je wvdisk_LBB0_100
+        je wvdisk_LBB0_99
         push 1
-        pop r15
-        jmp wvdisk_LBB0_12
-wvdisk_LBB0_97:
-        xor r15d, r15d
-        cmp ecx, 1
-        jne wvdisk_LBB0_12
-        mov r14, qword[rbp - 88]
-        cmp r14d, 3
-        sete r8b
-        cmp dword[rbp - 108], 1
-        ja wvdisk_LBB0_17
-        mov rdi, rbx
-        mov r12, r8
-        call sweep
-        mov r8, r12
-        cmp r14d, 4
-        je wvdisk_LBB0_12
-        jmp wvdisk_LBB0_17
-wvdisk_LBB0_100:
-        xor r15d, r15d
+        pop rax
+        mov qword[rbp - 48], rax
+        jmp wvdisk_LBB0_100
+wvdisk_LBB0_99:
+        mov qword[rbp - 48], 0
         push 2
         pop rdi
         mov rsi, r14
         xor edx, edx
         xor ecx, ecx
         call wvd_change
-        jmp wvdisk_LBB0_12
-wvdisk_LBB0_101:
-        mov r15, rcx
-        jmp wvdisk_LBB0_12
+        jmp wvdisk_LBB0_100
+wvdisk_LBB0_55:
+        cmp r12d, 1
+        jne wvdisk_LBB0_16
+        mov qword[rbp - 56], r13
+        cmp r15d, 3
+        sete r9b
+        cmp r8d, 1
+        ja wvdisk_LBB0_58
+        mov qword[rbp - 48], 0
+        mov rdi, rbx
+        mov r14, r9
+        call cache2_remove_orphans
+        mov r9, r14
+        cmp r15d, 4
+        je wvdisk_LBB0_100
+        jmp wvdisk_LBB0_58
+wvdisk_LBB0_68:
+        mov qword[rbp - 48], rcx
+        jmp wvdisk_LBB0_100
 valid_url:
         push rbp
         mov rbp, rsp
@@ -524,7 +580,7 @@ wvdisk_LBB1_5:
 wvdisk_LBB1_6:
         pop rbp
         ret
-sweep:
+cache2_remove_orphans:
         push rbp
         mov rbp, rsp
         push r15
@@ -690,70 +746,52 @@ publish:
         push r13
         push r12
         push rbx
-        sub rsp, 24
+        push rax
         mov rbx, rdi
-        lea rax, [rdi + 131072]
-        lea rcx, [rdi + 262156]
-        mov qword[rbp - 56], rcx
-        xor r14d, r14d
-        mov qword[rbp - 48], rax
-wvdisk_LBB4_1:
-        cmp r14d, 2
-        je wvdisk_LBB4_2
-        xor r15d, r15d
-        test r14d, r14d
-        sete r15b
-        lea rsi, [wvdisk_L_str_9]
-        lea rcx, [wvdisk_L_str_10]
-        cmove rsi, rcx
-        mov rdi, rax
-        push 6
+        lea r12, [rdi + 131072]
+        push 4
         pop rdx
-        call append
-        lea r15d, [r15 + 2*r15]
-        inc r15d
-        mov r13, qword[rbp - 56]
-        xor r12d, r12d
-wvdisk_LBB4_10:
-        mov ecx, dword[rbx + 284760]
-        cmp r12, rcx
-        jae wvdisk_LBB4_11
-        cmp dword[r13 + 68], 0
-        jne wvdisk_LBB4_15
-        cmp dword[r13], r15d
-        jne wvdisk_LBB4_15
-        lea rsi, [r13 + 8]
-        mov rdi, rax
-        push 49
-        pop rdx
-        call append
-        mov byte[rax], 61
-        lea rdi, [rax + 1]
-        mov rsi, qword[r13 + 60]
-        mov edx, dword[r13 + 4]
-        call append
-        mov byte[rax], 10
-        inc rax
-wvdisk_LBB4_15:
-        inc r12
-        add r13, 88
-        jmp wvdisk_LBB4_10
-wvdisk_LBB4_11:
-        inc r14d
-        jmp wvdisk_LBB4_1
-wvdisk_LBB4_2:
-        mov rdx, qword[rbp - 48]
-        sub eax, edx
+        mov rsi, r12
+        call cache2_save_part
+        push 1
+        pop r14
+        mov rdi, rbx
+        mov rsi, rax
+        mov edx, r14d
+        call cache2_save_part
+        sub eax, r12d
         lea rsi, [wvdisk_L_str]
         xor r15d, r15d
         xor edi, edi
+        mov rdx, r12
         mov ecx, eax
         call wvd_change
         test rax, rax
-        je wvdisk_LBB4_3
-wvdisk_LBB4_16:
+        jne wvdisk_LBB4_4
+        lea r15, [rbx + 262164]
+        xor r13d, r13d
+        push 2
+        pop r12
+wvdisk_LBB4_2:
+        mov eax, dword[rbx + 284760]
+        cmp r13, rax
+        jae wvdisk_LBB4_3
+        cmp dword[r15 + 60], 0
+        je wvdisk_LBB4_7
+        mov edi, r12d
+        mov rsi, r15
+        xor edx, edx
+        xor ecx, ecx
+        call wvd_change
+wvdisk_LBB4_7:
+        inc r13
+        add r15, 88
+        jmp wvdisk_LBB4_2
+wvdisk_LBB4_3:
+        mov r15d, r14d
+wvdisk_LBB4_4:
         mov eax, r15d
-        add rsp, 24
+        add rsp, 8
         pop rbx
         pop r12
         pop r13
@@ -761,30 +799,6 @@ wvdisk_LBB4_16:
         pop r15
         pop rbp
         ret
-wvdisk_LBB4_3:
-        lea r14, [rbx + 262164]
-        xor r13d, r13d
-        push 1
-        pop r15
-        push 2
-        pop r12
-wvdisk_LBB4_4:
-        mov eax, dword[rbx + 284760]
-        cmp r13, rax
-        jae wvdisk_LBB4_16
-        cmp dword[r14 + 60], 0
-        je wvdisk_LBB4_8
-        cmp byte[r14], 0
-        je wvdisk_LBB4_8
-        mov edi, r12d
-        mov rsi, r14
-        xor edx, edx
-        xor ecx, ecx
-        call wvd_change
-wvdisk_LBB4_8:
-        inc r13
-        add r14, 88
-        jmp wvdisk_LBB4_4
 filename:
         push rbp
         mov rbp, rsp
@@ -837,6 +851,62 @@ wvdisk_LBB6_3:
         add rax, rcx
         pop rbp
         ret
+cache2_save_part:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov ebx, edx
+        mov rax, rsi
+        mov r14, rdi
+        cmp edx, 4
+        lea rcx, [wvdisk_L_str_9]
+        lea rsi, [wvdisk_L_str_10]
+        cmove rsi, rcx
+        push 6
+        pop rdx
+        mov rdi, rax
+        call append
+        lea r12, [r14 + 262156]
+        xor r13d, r13d
+        push 49
+        pop r15
+wvdisk_LBB7_1:
+        mov ecx, dword[r14 + 284760]
+        cmp r13, rcx
+        jae wvdisk_LBB7_6
+        cmp dword[r12 + 68], 0
+        jne wvdisk_LBB7_5
+        cmp dword[r12], ebx
+        jne wvdisk_LBB7_5
+        lea rsi, [r12 + 8]
+        mov rdi, rax
+        mov edx, r15d
+        call append
+        mov byte[rax], 61
+        lea rdi, [rax + 1]
+        mov rsi, qword[r12 + 60]
+        mov edx, dword[r12 + 4]
+        call append
+        mov byte[rax], 10
+        inc rax
+wvdisk_LBB7_5:
+        inc r13
+        add r12, 88
+        jmp wvdisk_LBB7_1
+wvdisk_LBB7_6:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
 hex:
         push rbp
         mov rbp, rsp
@@ -844,9 +914,9 @@ hex:
         mov ecx, edx
         mov rdi, rcx
         mov rdx, rcx
-wvdisk_LBB7_1:
+wvdisk_LBB8_1:
         sub rdx, 1
-        jb wvdisk_LBB7_2
+        jb wvdisk_LBB8_2
         mov r8d, esi
         and r8d, 15
         lea r9d, [r8 + 87]
@@ -858,8 +928,8 @@ wvdisk_LBB7_1:
         mov byte[rax + rdi - 1], r9b
         shr rsi, 4
         mov rdi, rdx
-        jmp wvdisk_LBB7_1
-wvdisk_LBB7_2:
+        jmp wvdisk_LBB8_1
+wvdisk_LBB8_2:
         add rax, rcx
         pop rbp
         ret
@@ -882,9 +952,9 @@ wvdisk_L_str_7:
 wvdisk_L_str_8:
         db 47,116,109,112,48,47,49,47,67,97,99,104,101,47,119,118,95,0
 wvdisk_L_str_9:
-        db 91,105,109,103,93,10,0
-wvdisk_L_str_10:
         db 91,99,115,115,93,10,0
+wvdisk_L_str_10:
+        db 91,105,109,103,93,10,0
 virtual at 0
 
 end virtual

@@ -1,12 +1,9 @@
 // WebView cache.h cache2_trim, adapted to a packed, ordered index.
 // A zero deadline marks a hole until the caller compacts the block.
-#define IMG_CACHE_LIMIT 8388608
-#define IMG_CACHE_BIG 262144
-#define CACHE_SHEET 4
-
-dword cache2_trim(dword records, used, need, kind, qword now)
+dword cache2_trim(addr records, dword used, need, kind, qword now)
 {
-    dword p, end, total, pass, c;
+    addr p, end;
+    dword total, pass, c;
     end = records + used;
     total = used;
     // Expired sheets should never force out a fresh picture.
@@ -23,7 +20,7 @@ dword cache2_trim(dword records, used, need, kind, qword now)
             IF (total + need <= IMG_CACHE_LIMIT) RETURN total;
             IF (!DSQWORD[p]) CONTINUE;
             c = DSDWORD[p + 12];
-            IF (!pass) && (c == CACHE_SHEET) CONTINUE;
+            IF (!cache2_can_evict(pass,kind,c)) CONTINUE;
             DSQWORD[p] = 0;
             total -= DSDWORD[p + 8];
         }

@@ -110,20 +110,18 @@ static unsigned resolution,skipped;
 static const char *apply_resolution(void);
 """ + batch
     header = (DUAL/'kfm2.h').read_text()
-    header = header[:header.index('static void draw_directory(')] + header[header.index('static void begin_parents('):]
+    header = header[:header.index('static void draw_directory(')] + header[header.index('static int popup_x('):]
     header = (header[:header.index('static const char *const option_labels')]
               + 'static unsigned choice;\n'
               + header[header.index('static unsigned ends'):])
     header = header[:header.index('static const char config_path')] + header[header.index('extern const unsigned char *kfm2_devices'):]
-    header = (header[:header.index('static void apply_settings')]
+    header = (header[:header.index('static int function_x')]
               + '#include "settings.h"\n'
               + header[header.index('static void box_button'):])
     header = header.replace('pressed ? 0xb5d9ed : 0xf3efe9','pressed ? colors.pressed : colors.button')
     header = header.replace('w,h,EDGE','w,h,colors.edge')
-    for _ in range(2):
-        at = header.index('    if (dialog==OPTIONS) {')
-        header = header[:at]+header[header.index('    if (dialog==ANCESTORS) {',at):]
-    header = header[:header.index('    if (dialog!=BROWSE || (y>=LIST_TOP')]+'    return on_click(xy);\n}\n'
+    at = header.index('    if (dialog==OPTIONS) {')
+    header = header[:at]+header[header.index('    if (dialog==ANCESTORS) {',at):]
     header = header.replace('return 4+active*(WIDTH/2)+DDW+4;', 'return 246;')
     header = header.replace('PANE_WIDTH-DDW-4','WIDTH-278')
     name_edit = (KFM/'name-edit.h').read_text().replace('540, 22','508, 22').replace('446,','436,').replace('110, 24','90, 24').replace('476,','457,')

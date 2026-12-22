@@ -1,0 +1,42 @@
+// The caller supplies a validated UTF-8 leaf and reserves the final NUL.
+int dl_copy_leaf(char *dst, const char *src, dword number, dword available)
+{
+    if (number) {
+        char prefix[11]; // ten decimal digits and the separator
+        dword first=sizeof(prefix);
+        prefix[--first]='_';
+        while (number) {
+            prefix[--first]='0'+number%10;
+            number/=10;
+        }
+        dword length=sizeof(prefix)-first;
+        if (available<=length) return 0;
+        available-=length;
+
+        // Keep the longest whole suffix within both the path byte budget
+        // and FAT's 255 UTF-16 units. Four-byte characters use two units.
+        dword units=255-length;
+        dword end=0;
+        while (src[end]) end++;
+        dword start=end;
+        while (start) {
+            dword pos=start-1;
+            while (pos && ((byte)src[pos] & 0xc0)==0x80) pos--;
+            dword cost=(byte)src[pos]>=0xf0 ? 2 : 1;
+            if (end-pos>available || cost>units) break;
+            units-=cost;
+            start=pos;
+        }
+        if (start==end) return 0;
+        src+=start;
+        while (first<sizeof(prefix)) *dst++=prefix[first++];
+    }
+
+    dword n=0;
+    while (n<available && src[n]) {
+        dst[n]=src[n];
+        n++;
+    }
+    dst[n]=0;
+    return !src[n];
+}

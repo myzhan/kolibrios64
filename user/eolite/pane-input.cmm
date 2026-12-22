@@ -1,0 +1,71 @@
+// Eolite and KFM2 share ancestor navigation and menu hit testing.
+static void begin_parents(void) {
+    Pane *p=panes+active;
+    dword n=ft_length(p->path,PATH_LIMIT);
+    parents=0;
+    WHILE (n>p->root_length && parents<sizeof ends/sizeof *ends) {
+        WHILE (n>p->root_length && p->path[n-1]!='/') n--;
+        IF (n>p->root_length) n--;
+        ends[parents++]=n;
+    }
+    IF (parents) {
+        first_parent=choice=0;
+        dialog=ANCESTORS;
+    }
+}
+static void choose_parent(void) {
+    Pane *p=panes+active;
+    p->path[ends[choice]]=0;
+    dialog=BROWSE;
+    load_pane(p);
+}
+static int click_kfm2(int xy) {
+    int x=xy&65535,y=(unsigned)xy>>16;
+    IF (x>=WIDTH || y>=HEIGHT) RETURN 0;
+#if !SINGLE_LIST
+    IF (dialog==OPTIONS) {
+        x-=dialog_x(); y-=dialog_y();
+        IF (x>=16 && x<DIALOG_W-16 && y>=41 && y<119) {
+            choice=(y-41)/26;
+            pending^=1u<<choice;
+        } ELSE IF (y>=134 && y<160) {
+            IF (x>=216 && x<364) save_settings();
+            IF (x>=382 && x<535) dialog=BROWSE;
+        }
+        RETURN 0;
+    }
+#endif
+    IF (dialog==ANCESTORS) {
+        int row=y<31?-1:(y-31)/DEVH;
+        IF (x>=popup_x() && x<popup_x()+popup_width() && row>=0 && row<8 &&
+            first_parent+row<parents) {
+            choice=first_parent+row;
+            choose_parent();
+        } ELSE dialog=BROWSE;
+        RETURN 0;
+    }
+#if SINGLE_LIST
+    RETURN on_click(xy);
+#else
+    IF (dialog!=BROWSE || (y>=LIST_TOP && y<LIST_TOP+LIST_HEIGHT)) RETURN on_click(xy);
+    last_click=0;
+    IF (y>=HEIGHT-19 && y<HEIGHT-2) {
+        FOR (int j=0;j<COMMANDS;j++)
+            IF (x>=function_x(j) && x<function_x(j+1)) {function_key(j+1); BREAK;}
+        RETURN 0;
+    }
+    dword which=x>=WIDTH/2;
+    int local=x-which*(WIDTH/2)-4;
+    IF (local<0 || local>=PANE_WIDTH) RETURN 0;
+    IF (y>=SELECTY-1 && y<=SELECTY+DEVH) {
+        active=which;
+        IF (local<DDW) choose_disk(which);
+        ELSE IF (local>=DDW+4) begin_parents();
+    } ELSE IF (y>=34 && y<54) {
+        active=which;
+        FOR (dword i=0;i<4;i++)
+            IF (local>=field_x(i) && local<field_x(i+1)) sort_column(panes+active,i);
+    }
+    RETURN 0;
+#endif
+}

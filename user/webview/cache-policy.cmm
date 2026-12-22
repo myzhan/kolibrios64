@@ -1,0 +1,30 @@
+// browser/cache.h. Both private and shared assets use the same size limits
+// and FIFO priority. Images must never displace a stylesheet.
+typedef unsigned dword;
+typedef unsigned long addr, qword;
+typedef unsigned char byte;
+#define IMG_CACHE_LIMIT 8388608
+#define IMG_CACHE_BIG 262144
+#define CACHE_SHEET 4
+#define CACHE_WIRE 1048576
+#define CACHE_URL 4095
+
+// cache-state.inc supplies the start tick before the first byte arrives.
+typedef struct {
+    qword start, deadline;
+    dword key, kind;
+} Request;
+_Static_assert(sizeof(Request)==24 && __builtin_offsetof(Request,key)==16, "request ABI");
+
+static int cache2_accept(const Request *r,dword size)
+{
+    IF (!r->key || r->key>CACHE_URL || r->deadline<=r->start || !size) RETURN 0;
+    IF (r->kind==CACHE_SHEET) RETURN size<=CACHE_WIRE;
+    RETURN size<=IMG_CACHE_BIG;
+}
+
+static int cache2_can_evict(dword pass, incoming, stored)
+{
+    IF (!pass) RETURN stored!=CACHE_SHEET;
+    RETURN incoming==CACHE_SHEET;
+}

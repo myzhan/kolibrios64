@@ -83,7 +83,7 @@ static const char *copy_file_list(Pane *pane, unsigned op) {
         ('#include "icons.h"', '#include "icons.h"\n'+icon_map()[0]),
         ("item->directory ? 0 : file_icon(item->name)", "item->directory ? 1 : icon_id(item->name)"),
         ("static int on_click(int packed) {",
-         '#include "../kfm2/selection.h"\n#include "../kfm2/worker-launch.h"\nstatic int on_click(int packed) {'),
+         'static long worker_pid;\nstatic int select_click(Pane *,unsigned,unsigned);\nstatic int on_click(int packed) {'),
         ("    pane->selected = row;\n    long tick = clock_ticks();",
          "    if (select_click(pane,row,kfm_modifiers())) return 0;\n"
          "    pane->selected = row;\n    long tick = clock_ticks();"),
@@ -103,9 +103,12 @@ static const char *copy_file_list(Pane *pane, unsigned op) {
 def manager_source(app, backend):
     # Keep Pane and the transfer state in one translation unit with the
     # C-- event handlers so there is no duplicated structure ABI.
-    source = cmm64.read_source(app/(app.name+'.cmm'))
-    for part in ('commands.cmm', 'events.cmm'):
-        source += '\n' + cmm64.read_source(HERE.parent/'eolite'/part)
+    shared = HERE.parent/'eolite'
+    source = cmm64.read_source(shared/'selection.cmm')
+    source += '\n' + cmm64.read_source(shared/'worker-launch.cmm')
+    source += '\n' + cmm64.read_source(app/(app.name+'.cmm'))
+    for part in ('pane-input.cmm', 'commands.cmm', 'events.cmm'):
+        source += '\n' + cmm64.read_source(shared/part)
     return backend + '\ntypedef unsigned dword; typedef unsigned long qword;\n' + cmm64.translate(source)
 
 

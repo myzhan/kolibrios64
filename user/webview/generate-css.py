@@ -8,7 +8,7 @@ import tempfile
 
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parents[1] / 'tools'))
-from cmm64 import translate
+from cmm64 import translate, read_source
 from native_fasm import compile_c, fasm_source
 
 for name,prefix in [('css-values','wvc'), ('css-selectors','wvs'), ('css-background','wvb'), ('css-flex','wvf')]:
@@ -68,15 +68,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
     (here / 'history.inc').write_text(fasm_source(assembly,'wvhist','0'))
 
-with tempfile.TemporaryDirectory() as tmp:
-    source = Path(shutil.copy(here / 'asset-cache.c',tmp))
-    trim = translate((here / 'cache-trim.cmm').read_text(), addresses=('records','p','end'))
-    (Path(tmp)/'cache-trim.h').write_text(trim)
-    assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
-    (here / 'asset-cache.inc').write_text('assert ASSET_SHEET = 4 & WIRE_BYTES = 1048576 & URL_MAX = 4095\n'
-                                        + fasm_source(assembly,'wvassets','0'))
-
-with tempfile.TemporaryDirectory() as tmp:
-    source = Path(shutil.copy(here / 'disk-cache.c',tmp))
-    assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
-    (here / 'disk-cache.inc').write_text(fasm_source(assembly,'wvdisk','0'))
+for name, prefix in [('asset-cache','wvassets'), ('disk-cache','wvdisk')]:
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp)/(name+'.c')
+        source.write_text(translate(read_source(here/(name+'.cmm'))))
+        assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
+        checks = 'assert ASSET_SHEET = 4 & WIRE_BYTES = 1048576 & URL_MAX = 4095\n' if name=='asset-cache' else ''
+        (here/(name+'.inc')).write_text(checks+fasm_source(assembly,prefix,'0'))
