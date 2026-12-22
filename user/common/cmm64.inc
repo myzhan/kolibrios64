@@ -40,6 +40,36 @@ cmm_call_at:                        ; sixth SysV argument is already in r9
         mov     r10,r8
         syscall
         ret
+if used cmm_menu_geometry
+cmm_menu_geometry:
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_WINDOW_GEOMETRY
+        syscall
+        test    rax,rax
+        js      .missing
+        shl     rdx,32
+        or      rax,rdx
+        ret
+.missing:
+        xor     eax,eax
+        ret
+end if
+if used cmm_menu_result
+cmm_menu_result:
+        mov     rsi,rdi
+        mov     edi,5                   ; reap this child only
+        mov     eax,10
+        syscall
+        test    rax,rax
+        jnz     .cancel
+        cmp     rdx,128
+        ja      .cancel
+        mov     eax,edx
+        ret
+.cancel:
+        xor     eax,eax
+        ret
+end if
 cmm_read_input:
         mov     eax,edi
         mov     edi,0x434c4e54

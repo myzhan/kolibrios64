@@ -46,6 +46,8 @@
     "/PROGRAMS/FORWARDED.K64": "build/user-forward/forwarded.k64",
     "/PROGRAMS/FORWARDER.K64": "build/user-forward/forwarder.k64",
     "/KOLIBRIOS/DEVELOP/EXAMPLES/PE_FORWARDED_EXPORT/MAIN": "build/user-forward/forward.bin",
+    "/SYS/DEVELOP/MENU": "build/user-lmenu/lmenu.bin",
+    "/KOLIBRIOS/DEVELOP/C--/MENU/MENU.C": "user/lmenu/lmenu.c",
     "/PROGRAMS/QUARK.BIN": "build/user-quark/quark.bin",
     "/KOLIBRIOS/UTILS/QUARK": "build/user-quark/quark.bin",
     "/KOLIBRIOS/DEVELOP/C--/QUARK/QUARK.C": "user/quark/quark.c",

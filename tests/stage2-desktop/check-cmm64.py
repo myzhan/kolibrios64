@@ -240,6 +240,8 @@ void main() {
     sample_text=work/'sample.txt'
     sample_text.write_bytes(b'\xef\xbb\xbfAlpha first\r\nBeta\rALPHA last\n'+b'Lower row\n'*50)
     manifest['/SAMPLE.TXT']=sample_text
+    compile_app(ROOT/'user/lmenu/lmenu.c',work/'lmenu.bin')
+    manifest['/SYS/DEVELOP/MENU']=work/'lmenu.bin'
     picked_file=work/'picked.txt'
     picked_file.write_bytes(b'From picker')
     manifest['/SYS/Z.TXT']=picked_file
@@ -356,10 +358,12 @@ void main() {
         for key in ('shift-right',)*5:
             ui.key(key)
         ui.wait('Quark highlighted selection',page(113,'Alph','d8caa7'))
-        ui.move(430,300)
+        # The second label must extend past Quark's right edge (790).
+        # The in-window fallback would clamp this popup left.
+        ui.move(770,300)
         HW['runtime']['monitor'](work,'mouse_button 2')
         HW['runtime']['monitor'](work,'mouse_button 0')
-        ui.wait('Quark context menu with separator',text(443,334,'Reveal in folder',bg='ddd7cf'))
+        ui.wait('Quark context menu with separator',text(783,334,'Reveal in folder',bg='ddd7cf'))
         for key in ('end','down','ret'):
             ui.key(key)
         ui.wait('Quark context copy',text(506,619,'Copied',bg='ddd7cf'))

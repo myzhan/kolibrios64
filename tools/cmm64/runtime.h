@@ -280,8 +280,11 @@ static int WaitEventTimeout(long timeout) {
         cmm_dirty=0;
     }
     int mask=16;
+    long child=0;
 #ifdef CMM_MENU
     if (cmm_popup.count) mask|=1|2|4|8|CMM_POINTER_MOVE;
+    child=menu_process_id;
+    if (child) mask|=256;
 #endif
 #if defined(CMM_MENU) || defined(CMM_MOUSE)
     mask|=CMM_FOCUS_LOST;
@@ -312,7 +315,7 @@ static int WaitEventTimeout(long timeout) {
     int dragging=(cmm_mask&EVM_MOUSE) && (mouse.buttons&7);
 #endif
     for (;;) {
-        events=cmm_call(15,mask,dragging && timeout ? 1 : timeout,0,0);
+        events=cmm_call(15,mask,dragging && timeout ? 1 : timeout,0,child);
         if (!dragging || events) break;
         int x=mouse.x,y=mouse.y;
 #ifdef CMM_MOUSE
@@ -331,6 +334,13 @@ static int WaitEventTimeout(long timeout) {
     }
 #ifdef CMM_IPC
     if (events==-7 && (mask&65536)) { cmm_ipc_area=0; return 0; }
+#endif
+#ifdef CMM_MENU
+    if (child && (events==-3 || (events>=0 && (events&256)))) {
+        cmm_popup.result=events<0 ? 0 : cmm_menu_result(child);
+        menu_process_id=0;
+        if (!(events&16) || events<0) return evReDraw;
+    }
 #endif
     if (events<0) ExitProcess();
     if (events&16) { cmm_last=1; return evButton; }
