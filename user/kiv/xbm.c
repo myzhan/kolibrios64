@@ -1,5 +1,7 @@
 /* X11 XBM, with the padded 16-bit rows used by early X10 bitmaps. */
+#ifndef K64_MEMORY_RASTER
 #include "raster-image.h"
+#endif
 
 typedef unsigned long Size;
 struct xbm_token { const unsigned char *start; unsigned length; };
@@ -89,9 +91,14 @@ static int field(struct xbm_token token, struct xbm_token stem, const char *suff
     return equal(token,suffix);
 }
 
-static int decode_xbm(unsigned char *heap, Size offset, Size bytes, struct k64_decoded_image *image)
+struct xbm_layout {
+    struct xbm_input data;
+    unsigned width, height, word_bits;
+};
+
+static int xbm_header(const unsigned char *file, Size bytes, struct xbm_layout *layout)
 {
-    struct xbm_input in = {heap+offset, heap+offset+bytes};
+    struct xbm_input in = {file, file+bytes};
     struct xbm_token header = next(&in), stem = {0};
     unsigned width=0, height=0;
     while (equal(header,"#")) {
@@ -127,11 +134,14 @@ static int decode_xbm(unsigned char *heap, Size offset, Size bytes, struct k64_d
     if (!equal(bracket,"]") || !equal(next(&in),"=") || !equal(next(&in),"{"))
         return -1;
 
-    Size count=(Size)width*height;
-    Size start=(offset+bytes+3)&~3UL;
-    if (count*4+start > 64UL*1024*1024 || k64_image_resize(count*4+start)<0)
-        return -1;
-    unsigned *pixels=(unsigned *)(heap+start);
+    *layout=(struct xbm_layout){in,width,height,word_bits};
+    return 0;
+}
+
+static int xbm_pixels(struct xbm_layout layout, unsigned *pixels)
+{
+    struct xbm_input in=layout.data;
+    unsigned width=layout.width,height=layout.height,word_bits=layout.word_bits;
     struct xbm_token separator;
     unsigned maximum=(1u<<word_bits)-1;
     for (unsigned y=0; y<height; ++y) {
@@ -151,6 +161,23 @@ static int decode_xbm(unsigned char *heap, Size offset, Size bytes, struct k64_d
         separator=next(&in);
     if (!equal(separator,"}"))
         return -1;
+    return 0;
+}
+
+#ifndef K64_MEMORY_RASTER
+static int decode_xbm(unsigned char *heap, Size offset, Size bytes, struct k64_decoded_image *image)
+{
+    struct xbm_layout layout;
+    if (xbm_header(heap+offset,bytes,&layout))
+        return -1;
+    unsigned width=layout.width,height=layout.height;
+    Size count=(Size)width*height;
+    Size start=(offset+bytes+3)&~3UL;
+    if (count*4+start > 64UL*1024*1024 || k64_image_resize(count*4+start)<0)
+        return -1;
+    unsigned *pixels=(unsigned *)(heap+start);
+    if (xbm_pixels(layout,pixels))
+        return -1;
     *image=(struct k64_decoded_image){heap, pixels, width, height, 1};
     return 0;
 }
@@ -165,3 +192,4 @@ int k64_xbm_file(int fd, Size bytes, Size preserve, struct k64_decoded_image *im
     k64_image_resize(preserve);
     return -1;
 }
+#endif

@@ -7,27 +7,27 @@ k64_xbm_file:
         push r13
         push r12
         push rbx
-        sub rsp, 120
-        mov rbx, rcx
-        mov r14, rdx
+        sub rsp, 136
+        mov r14, rcx
+        mov rbx, rdx
         mov r15, rsi
         call k64_read_image_file
         mov rcx, rax
         push -1
         pop rax
         test rcx, rcx
-        je xbm_LBB0_57
-        mov qword[rbp - 160], rbx
-        mov qword[rbp - 120], r14
-        mov qword[rbp - 112], rcx
-        lea rax, [rcx + r14]
-        lea rcx, [rbp - 72]
+        je xbm_LBB0_54
+        mov qword[rbp - 152], r14
+        mov qword[rbp - 104], rbx
+        mov qword[rbp - 128], rcx
+        lea rax, [rcx + rbx]
+        lea rcx, [rbp - 64]
         mov qword[rcx], rax
         mov qword[rbp - 88], r15
         add rax, r15
         mov qword[rcx + 8], rax
-        mov qword[rbp - 80], 0
-        mov qword[rbp - 56], 0
+        mov qword[rbp - 96], 0
+        mov qword[rbp - 72], 0
         xor r12d, r12d
         mov qword[rbp - 48], 0
 xbm_LBB0_2:
@@ -35,8 +35,8 @@ xbm_LBB0_2:
 xbm_LBB0_3:
         mov r12d, ecx
 xbm_LBB0_4:
-        lea r13, [rbp - 72]
-        mov rdi, r13
+        lea r15, [rbp - 64]
+        mov rdi, r15
         call next
         mov rbx, rax
         mov r14d, edx
@@ -46,29 +46,29 @@ xbm_LBB0_4:
         call equal
         test eax, eax
         je xbm_LBB0_19
-        mov rdi, r13
+        mov rdi, r15
         call next
         mov rdi, rax
         mov esi, edx
         lea rdx, [xbm_L_str_1]
         call equal
         test eax, eax
-        je xbm_LBB0_56
-        mov rdi, r13
+        je xbm_LBB0_52
+        mov rdi, r15
+        call next
+        mov r14, rax
+        mov r13d, edx
+        mov rdi, r15
         call next
         mov r15, rax
-        mov rdi, r13
-        mov r13d, edx
-        call next
-        mov rbx, rax
-        mov r14d, edx
+        mov ebx, edx
         test r12d, r12d
         jne xbm_LBB0_15
         xor r12d, r12d
         cmp r13d, 7
         jb xbm_LBB0_4
         mov r12d, r13d
-        lea rdi, [r15 + r12]
+        lea rdi, [r14 + r12]
         add rdi, -6
         push 6
         pop rsi
@@ -76,7 +76,7 @@ xbm_LBB0_4:
         call equal
         test eax, eax
         jne xbm_LBB0_12
-        mov rdi, r15
+        mov rdi, r14
         add rdi, r12
         cmp r13d, 7
         mov r12d, 0
@@ -95,11 +95,11 @@ xbm_LBB0_12:
 xbm_LBB0_13:
         pop r12
         xor ecx, ecx
-        mov qword[rbp - 48], r15
+        mov qword[rbp - 48], r14
         add r12d, r13d
         je xbm_LBB0_3
 xbm_LBB0_15:
-        mov rdi, r15
+        mov rdi, r14
         mov esi, r13d
         mov rdx, qword[rbp - 48]
         mov qword[rbp - 48], rdx
@@ -108,7 +108,7 @@ xbm_LBB0_15:
         call field
         test eax, eax
         jne xbm_LBB0_18
-        mov rdi, r15
+        mov rdi, r14
         mov esi, r13d
         mov rdx, qword[rbp - 48]
         mov ecx, r12d
@@ -117,35 +117,35 @@ xbm_LBB0_15:
         mov ecx, r12d
         test eax, eax
         je xbm_LBB0_3
-        mov rdi, rbx
-        mov esi, r14d
+        mov rdi, r15
+        mov esi, ebx
         mov edx, 8192
         call number
-        mov qword[rbp - 80], rax
+        mov qword[rbp - 96], rax
         jmp xbm_LBB0_2
 xbm_LBB0_18:
-        mov rdi, rbx
-        mov esi, r14d
+        mov rdi, r15
+        mov esi, ebx
         mov edx, 8192
         call number
-        mov qword[rbp - 56], rax
+        mov qword[rbp - 72], rax
         jmp xbm_LBB0_2
 xbm_LBB0_19:
         mov eax, -8193
-        mov rcx, qword[rbp - 56]
+        mov rcx, qword[rbp - 72]
         add ecx, eax
         cmp ecx, -8192
-        jb xbm_LBB0_56
-        add eax, dword[rbp - 80]
+        jb xbm_LBB0_52
+        add eax, dword[rbp - 96]
         cmp eax, -8192
-        jb xbm_LBB0_56
+        jb xbm_LBB0_52
         lea rdx, [xbm_L_str_4]
         mov rdi, rbx
         mov esi, r14d
         call equal
         test eax, eax
-        je xbm_LBB0_56
-        lea rdi, [rbp - 72]
+        je xbm_LBB0_52
+        lea rdi, [rbp - 64]
         call next
         mov r14, rax
         mov r15d, edx
@@ -155,7 +155,7 @@ xbm_LBB0_19:
         call equal
         test eax, eax
         je xbm_LBB0_24
-        lea rdi, [rbp - 72]
+        lea rdi, [rbp - 64]
         call next
         mov r14, rax
         mov r15d, edx
@@ -166,7 +166,7 @@ xbm_LBB0_24:
         call equal
         test eax, eax
         je xbm_LBB0_26
-        lea rdi, [rbp - 72]
+        lea rdi, [rbp - 64]
         call next
         mov r14, rax
         mov r15d, edx
@@ -183,9 +183,9 @@ xbm_LBB0_26:
         mov esi, r15d
         call equal
         test eax, eax
-        je xbm_LBB0_56
+        je xbm_LBB0_52
 xbm_LBB0_28:
-        lea rdi, [rbp - 72]
+        lea rdi, [rbp - 64]
         call next
         lea r8, [xbm_L_str_9]
         mov rdi, rax
@@ -194,8 +194,8 @@ xbm_LBB0_28:
         mov ecx, r12d
         call field
         test eax, eax
-        je xbm_LBB0_56
-        lea rdi, [rbp - 72]
+        je xbm_LBB0_52
+        lea rdi, [rbp - 64]
         call next
         lea rcx, [xbm_L_str_10]
         mov rdi, rax
@@ -203,8 +203,8 @@ xbm_LBB0_28:
         mov rdx, rcx
         call equal
         test eax, eax
-        je xbm_LBB0_56
-        lea rdi, [rbp - 72]
+        je xbm_LBB0_52
+        lea rdi, [rbp - 64]
         call next
         mov r14, rax
         test edx, edx
@@ -214,7 +214,7 @@ xbm_LBB0_28:
         call is_name
         test eax, eax
         je xbm_LBB0_34
-        lea rdi, [rbp - 72]
+        lea rdi, [rbp - 64]
         call next
         mov r14, rax
         mov r15d, edx
@@ -227,8 +227,8 @@ xbm_LBB0_34:
         mov esi, r15d
         call equal
         test eax, eax
-        je xbm_LBB0_56
-        lea rdi, [rbp - 72]
+        je xbm_LBB0_52
+        lea rdi, [rbp - 64]
         call next
         lea rcx, [xbm_L_str_12]
         mov rdi, rax
@@ -236,8 +236,8 @@ xbm_LBB0_34:
         mov rdx, rcx
         call equal
         test eax, eax
-        je xbm_LBB0_56
-        lea rdi, [rbp - 72]
+        je xbm_LBB0_52
+        lea rdi, [rbp - 64]
         call next
         lea rcx, [xbm_L_str_13]
         mov rdi, rax
@@ -245,57 +245,59 @@ xbm_LBB0_34:
         mov rdx, rcx
         call equal
         test eax, eax
-        je xbm_LBB0_56
-        mov rax, qword[rbp - 120]
-        mov rcx, qword[rbp - 88]
-        lea r14, [rcx + rax]
+        je xbm_LBB0_52
+        movups xmm0, dqword[rbp - 64]
+        movaps dqword[rbp - 176], xmm0
+        mov r15d, dword[rbp - 72]
+        mov ecx, dword[rbp - 96]
+        mov r12, qword[rbp - 104]
+        mov rax, qword[rbp - 88]
+        lea r14, [rax + r12]
         add r14, 3
         and r14, -4
-        mov rdi, qword[rbp - 80]
-        imul edi, dword[rbp - 56]
-        shl edi, 2
-        add rdi, r14
+        mov qword[rbp - 120], rcx
+        mov rax, rcx
+        imul rax, r15
+        lea rdi, [r14 + 4*rax]
         cmp rdi, 67108864
-        ja xbm_LBB0_56
+        ja xbm_LBB0_53
         call k64_image_resize
         test rax, rax
-        js xbm_LBB0_56
+        js xbm_LBB0_53
         lea ebx, [8*rbx + 8]
-        mov r15d, dword[rbp - 56]
-        mov r12, qword[rbp - 112]
+        mov r12, qword[rbp - 128]
         add r12, r14
+        movaps xmm0, dqword[rbp - 176]
         push -1
         pop rax
         mov ecx, ebx
         shl eax, cl
+        lea rcx, [rbp - 64]
+        movaps dqword[rcx], xmm0
         not eax
         mov dword[rbp - 48], eax
-        mov rax, qword[rbp - 80]
-        lea ecx, [rax - 1]
-        mov qword[rbp - 152], rcx
-        mov eax, eax
-        lea rcx, [4*r15]
-        mov qword[rbp - 136], rcx
-        xor ecx, ecx
-        mov r13d, 16777215
-        mov qword[rbp - 128], r12
+        lea rax, [4*r15]
         mov qword[rbp - 144], rax
+        xor eax, eax
+        mov r13d, 16777215
+        mov qword[rbp - 136], r12
 xbm_LBB0_40:
-        cmp rcx, rax
-        je xbm_LBB0_52
-        mov qword[rbp - 104], rcx
+        cmp rax, qword[rbp - 120]
+        je xbm_LBB0_55
+        inc rax
+        mov qword[rbp - 112], rax
         xor r14d, r14d
 xbm_LBB0_42:
-        cmp r14d, dword[rbp - 56]
+        cmp r14d, dword[rbp - 72]
         jae xbm_LBB0_51
-        lea rdi, [rbp - 72]
+        lea rdi, [rbp - 64]
         call next
         mov rdi, rax
         mov esi, edx
         mov edx, dword[rbp - 48]
         call number
         cmp eax, dword[rbp - 48]
-        ja xbm_LBB0_56
+        ja xbm_LBB0_52
         mov r14d, r14d
         xor ecx, ecx
 xbm_LBB0_45:
@@ -311,72 +313,40 @@ xbm_LBB0_45:
         inc r14
         jmp xbm_LBB0_45
 xbm_LBB0_48:
-        lea rdi, [rbp - 72]
+        lea rdi, [rbp - 64]
         call next
-        mov rsi, rax
-        mov r8d, edx
-        cmp r14, r15
+        mov rcx, rax
+        mov esi, edx
+        mov rax, qword[rbp - 112]
+        cmp rax, qword[rbp - 120]
         jb xbm_LBB0_50
-        mov rax, qword[rbp - 104]
-        cmp rax, qword[rbp - 152]
+        cmp r14, r15
         jae xbm_LBB0_42
 xbm_LBB0_50:
-        mov qword[rbp - 88], rsi
+        mov qword[rbp - 88], rcx
         mov rdi, qword[rbp - 88]
-        mov esi, r8d
+        mov dword[rbp - 76], esi
+        mov esi, dword[rbp - 76]
         lea rdx, [xbm_L_str_14]
-        mov dword[rbp - 92], r8d
         call equal
-        mov r8d, dword[rbp - 92]
-        mov rsi, qword[rbp - 88]
+        mov esi, dword[rbp - 76]
+        mov rcx, qword[rbp - 88]
         test eax, eax
         jne xbm_LBB0_42
-        jmp xbm_LBB0_56
+        jmp xbm_LBB0_52
 xbm_LBB0_51:
-        mov rcx, qword[rbp - 104]
-        inc rcx
-        add r12, qword[rbp - 136]
-        mov rax, qword[rbp - 144]
+        add r12, qword[rbp - 144]
+        mov rax, qword[rbp - 112]
         jmp xbm_LBB0_40
 xbm_LBB0_52:
-        lea rdx, [xbm_L_str_14]
-        mov rbx, rsi
-        mov rdi, rsi
-        mov esi, r8d
-        mov r14d, r8d
-        call equal
-        test eax, eax
-        je xbm_LBB0_54
-        lea rdi, [rbp - 72]
-        call next
-        mov rbx, rax
-        mov r14d, edx
-xbm_LBB0_54:
-        lea rdx, [xbm_L_str_15]
-        mov rdi, rbx
-        mov esi, r14d
-        call equal
-        test eax, eax
-        je xbm_LBB0_56
-        mov rax, qword[rbp - 160]
-        mov rcx, qword[rbp - 112]
-        mov qword[rax], rcx
-        mov rcx, qword[rbp - 128]
-        mov qword[rax + 8], rcx
-        mov rcx, qword[rbp - 56]
-        mov dword[rax + 16], ecx
-        mov rcx, qword[rbp - 80]
-        mov dword[rax + 20], ecx
-        mov qword[rax + 24], 1
-        xor eax, eax
-        jmp xbm_LBB0_57
-xbm_LBB0_56:
-        mov rdi, qword[rbp - 120]
+        mov r12, qword[rbp - 104]
+xbm_LBB0_53:
+        mov rdi, r12
         call k64_image_resize
         push -1
         pop rax
-xbm_LBB0_57:
-        add rsp, 120
+xbm_LBB0_54:
+        add rsp, 136
         pop rbx
         pop r12
         pop r13
@@ -384,6 +354,38 @@ xbm_LBB0_57:
         pop r15
         pop rbp
         ret
+xbm_LBB0_55:
+        lea rdx, [xbm_L_str_14]
+        mov rbx, rcx
+        mov rdi, rcx
+        mov r14d, esi
+        call equal
+        test eax, eax
+        je xbm_LBB0_57
+        lea rdi, [rbp - 64]
+        call next
+        mov rbx, rax
+        mov r14d, edx
+xbm_LBB0_57:
+        lea rdx, [xbm_L_str_15]
+        mov rdi, rbx
+        mov esi, r14d
+        call equal
+        test eax, eax
+        mov r12, qword[rbp - 104]
+        je xbm_LBB0_53
+        mov rax, qword[rbp - 152]
+        mov rcx, qword[rbp - 128]
+        mov qword[rax], rcx
+        mov rcx, qword[rbp - 136]
+        mov qword[rax + 8], rcx
+        mov rcx, qword[rbp - 72]
+        mov dword[rax + 16], ecx
+        mov rcx, qword[rbp - 96]
+        mov dword[rax + 20], ecx
+        mov qword[rax + 24], 1
+        xor eax, eax
+        jmp xbm_LBB0_54
 next:
         push rbp
         mov rbp, rsp

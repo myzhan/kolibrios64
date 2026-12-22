@@ -273,6 +273,31 @@ void main() {
         path=work/name
         path.write_bytes(data)
         manifest['/'+name]=path
+    from PIL import Image
+    from io import BytesIO
+    from PIL.TiffImagePlugin import ImageFileDirectory_v2
+    tiff=Image.new('RGBA',(2,1))
+    tiff.putdata([(55,88,123,128),(9,10,11,255)])
+    directory=ImageFileDirectory_v2()
+    directory[274]=6  # rotate clockwise
+    stream=BytesIO()
+    tiff.save(stream,format='TIFF',compression='tiff_lzw',tiffinfo=directory)
+    image_input('SIDE.TIF',stream.getvalue())
+    image_input('SHORT.TIF',stream.getvalue()[:22])
+    xcf=runpy.run_path(str(HERE/'check-xcf.py'))['make_fixtures']()
+    image_input('MIX.XCF',xcf['/XCF/A.XCF'])
+    image_input('INDEX.XCF',xcf['/XCF/B.XCF'])
+    image_input('BROKEN.XCF',xcf['/BROKEN.XCF'])
+    xbm=b'/* X10 */\n#define a_width 9\n#define a_height 2\nstatic short a_bits[]={1,0x100};'
+    image_input('OLD.XBM',xbm)
+    image_input('CUT.XBM',xbm[:-3])
+    screen=bytearray(6912)
+    screen[0]=128
+    screen[256]=64
+    screen[6144]=0x4a  # BRIGHT red on blue
+    image_input('STATIC.Z80',screen)
+    screen[6144]|=128
+    image_input('FLASH.Z80',bytes(17)+screen)
     jpeg=runpy.run_path(str(HERE/'check-jpeg2raw.py'))
     jpeg_pixels={}
     for name,(encoded,raw) in zip(('RGB','PROG','CMYK','GREY'),jpeg['fixtures']()):
@@ -801,8 +826,6 @@ void main() {
             except fat['Fat32Error']:
                 return None
         volume=ui.wait('EasyShot crop on FAT32',exported)
-        from PIL import Image
-        from io import BytesIO
         def exported_pixels(name,shape,mode):
             payload=volume.read('/'+name)
             with Image.open(BytesIO(payload)) as saved:

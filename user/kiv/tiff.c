@@ -1,10 +1,12 @@
 /* Classical TIFF strip decoder for the native image viewers. */
+#ifndef K64_MEMORY_RASTER
 #include "raster-image.h"
+#endif
 #include "tiff-ccitt.h"
 
 typedef unsigned char Byte;
 typedef unsigned long Size;
-#define HEAP_LIMIT (64UL * 1024 * 1024)
+
 
 enum Tag {
     WIDTH, HEIGHT, DEPTH, COMPRESSION, PHOTO, FILL, OFFSETS, ORIENTATION,
@@ -412,7 +414,8 @@ static void tiff_composite(unsigned *pixels, Size count, unsigned alpha_type)
     }
 }
 
-static int tiff_decode(const struct Tiff *t, unsigned *pixels, Byte *scratch, struct Lzw *dict)
+static int tiff_decode(const struct Tiff *t, unsigned *pixels, Byte *scratch, struct Lzw *dict,
+                       int keep_alpha)
 {
     unsigned planes = t->planar == 2 ? t->samples : 1;
     unsigned channels = t->planar == 2 ? 1 : t->samples;
@@ -449,7 +452,21 @@ static int tiff_decode(const struct Tiff *t, unsigned *pixels, Byte *scratch, st
             }
         }
     }
-    if (t->alpha)
+    if (keep_alpha) {
+        for (Size i = 0; i < (Size)t->width * t->height; ++i) {
+            if (!t->alpha) {
+                pixels[i] |= 0xff000000u;
+            } else if (t->alpha == 1) {
+                // TIFF associated alpha stores premultiplied color channels.
+                unsigned pixel = pixels[i], alpha = pixel >> 24, color = alpha << 24;
+                for (unsigned shift = 0; alpha && shift < 24; shift += 8) {
+                    unsigned value = (((pixel >> shift) & 255) * 255 + alpha / 2) / alpha;
+                    color |= (value > 255 ? 255 : value) << shift;
+                }
+                pixels[i] = color;
+            }
+        }
+    } else if (t->alpha)
         tiff_composite(pixels, (Size)t->width * t->height, t->alpha);
     else if (t->samples == 2 || t->samples == 4)
         for (Size i = 0; i < (Size)t->width * t->height; ++i)
@@ -457,6 +474,8 @@ static int tiff_decode(const struct Tiff *t, unsigned *pixels, Byte *scratch, st
     return 1;
 }
 
+#ifndef K64_MEMORY_RASTER
+#define HEAP_LIMIT (64UL * 1024 * 1024)
 int k64_tiff_file(int fd, Size bytes, Size preserve, struct k64_decoded_image *image,
                   unsigned max_side, unsigned max_pixels)
 {
@@ -471,7 +490,7 @@ int k64_tiff_file(int fd, Size bytes, Size preserve, struct k64_decoded_image *i
         Size total = scratch_end + (tiff.compression == LZW ? sizeof(struct Lzw) : 0);
         if (total <= HEAP_LIMIT && k64_image_resize(total) >= 0 &&
             tiff_decode(&tiff, (unsigned *)(heap + start), heap + raster_end,
-                   (struct Lzw *)(heap + scratch_end))) {
+                   (struct Lzw *)(heap + scratch_end), 0)) {
             unsigned width = tiff.width, height = tiff.height;
             if (tiff.orientation >= 5) {
                 width = tiff.height;
@@ -485,3 +504,4 @@ int k64_tiff_file(int fd, Size bytes, Size preserve, struct k64_decoded_image *i
     k64_image_resize(preserve);
     return -1;
 }
+#endif

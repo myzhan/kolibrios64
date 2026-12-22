@@ -8,6 +8,12 @@ org APP_BASE
 include 'system.inc'
 include 'screen.inc'
 include 'shared-memory.inc'
+if used cmm_spectrum_row
+; SysV RDI = output, RSI = bitmap, EDX = row, ECX = FLASH phase.
+cmm_spectrum_row:
+        mov     eax,edx
+include 'spectrum-screen.inc'
+end if
 if used cmm_inflate
         INFLATE_ZLIB = 1
         include 'inflate.inc'

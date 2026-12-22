@@ -1,5 +1,7 @@
 /* Classic GIMP XCF raster decoder for KIV and zSea. */
+#ifndef K64_MEMORY_RASTER
 #include "raster-image.h"
+#endif
 
 typedef unsigned char Byte;
 typedef unsigned long Size;
@@ -421,6 +423,35 @@ static int xcf_draw_layer(const struct Xcf *xcf, const struct Layer *layer, unsi
     return 1;
 }
 
+static int xcf_render(const struct Xcf *xcf, unsigned *raster, Byte *scratch,
+                      unsigned max_side, unsigned max_pixels)
+{
+    Size count = (Size)xcf->width * xcf->height;
+    for (Size i = 0; i < count; ++i)
+        raster[i] = 0;
+    int bottom = 1;
+    Size work = (Size)max_pixels * 32;
+    for (unsigned i = xcf->layer_count; i; --i) {
+        struct Layer layer;
+        if (!xcf_read_layer(xcf, xcf_dword(xcf->layers + (i - 1) * 4), &layer))
+            return 0;
+        if (!layer.visible)
+            continue;
+        Size pixels = (Size)layer.width * layer.height;
+        if (layer.width > max_side || layer.height > max_side || pixels > max_pixels || pixels > work)
+            return 0;
+        work -= pixels;
+        unsigned mode = layer.mode;
+        if ((bottom || xcf->type == INDEXED || (xcf->type == GRAY && mode >= 11 && mode <= 14)) && mode >= 3)
+            mode = 0;
+        if (mode == 2 || !xcf_draw_layer(xcf, &layer, mode, raster, scratch))
+            return 0;
+        bottom = 0;
+    }
+    return 1;
+}
+
+#ifndef K64_MEMORY_RASTER
 int k64_xcf_file(int fd, Size bytes, Size preserve, struct k64_decoded_image *image,
                  unsigned max_side, unsigned max_pixels)
 {
@@ -437,27 +468,8 @@ int k64_xcf_file(int fd, Size bytes, Size preserve, struct k64_decoded_image *im
     if (required > HEAP_LIMIT || k64_image_resize(required) < 0)
         goto bad;
     unsigned *raster = (unsigned *)(heap + start);
-    for (Size i = 0; i < count; ++i)
-        raster[i] = 0;
-    int bottom = 1;
-    Size work = (Size)max_pixels * 32;
-    for (unsigned i = xcf.layer_count; i; --i) {
-        struct Layer layer;
-        if (!xcf_read_layer(&xcf, xcf_dword(xcf.layers + (i - 1) * 4), &layer))
-            goto bad;
-        if (!layer.visible)
-            continue;
-        Size pixels = (Size)layer.width * layer.height;
-        if (layer.width > max_side || layer.height > max_side || pixels > max_pixels || pixels > work)
-            goto bad;
-        work -= pixels;
-        unsigned mode = layer.mode;
-        if ((bottom || xcf.type == INDEXED || (xcf.type == GRAY && mode >= 11 && mode <= 14)) && mode >= 3)
-            mode = 0;
-        if (mode == 2 || !xcf_draw_layer(&xcf, &layer, mode, raster, heap + end))
-            goto bad;
-        bottom = 0;
-    }
+    if (!xcf_render(&xcf, raster, heap + end, max_side, max_pixels))
+        goto bad;
     for (Size i = 0; i < count; ++i)
         raster[i] = xcf_composite(0xffffffffu, raster[i], raster[i] >> 24, 0) & 0xffffff;
     *image = (struct k64_decoded_image){heap, raster, xcf.width, xcf.height,
@@ -467,3 +479,4 @@ bad:
     k64_image_resize(preserve);
     return -1;
 }
+#endif

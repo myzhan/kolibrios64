@@ -370,6 +370,16 @@ def translation_unit(source, addresses, pointers):
         abi = (ROOT/'user/common/zsea-raw.h').read_text().replace('#pragma once','')
         objects += '\nnamespace NativeRaster {\n'+abi+'\n}\n'
         objects += RUNTIME.with_name('libimg.hpp').read_text()
+        # Compile the viewer decoders directly against resident input. Keep
+        # --emit cpp self-contained and isolate the C files' private names.
+        kiv = ROOT/'user/kiv'
+        objects += '\n#define K64_MEMORY_RASTER 1\n'
+        for decoder in ('tiff', 'xbm', 'xcf'):
+            code = (kiv/(decoder+'.c')).read_text()
+            if decoder == 'tiff':
+                code = code.replace('#include "tiff-ccitt.h"', (kiv/'tiff-ccitt.h').read_text())
+            objects += 'namespace kiv_'+decoder+' {\n'+code+'\n}\n'
+        objects += '#undef K64_MEMORY_RASTER\n'+RUNTIME.with_name('img-viewer.hpp').read_text()
         objects += '\n'+RUNTIME.with_name('img-raster.hpp').read_text()
         objects += '\n'+RUNTIME.with_name('img-plugins.hpp').read_text()
         if re.search(r'\b(?:img_encode|save_image)\s*\(',masked):

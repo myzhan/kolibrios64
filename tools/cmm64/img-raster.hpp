@@ -145,6 +145,8 @@ static addr img_wbmp(const byte *p,unsigned size) {
 static addr img_decode(addr data,dword size,unsigned options) {
     const byte *p=(const byte *)data;
     if (options || !p || size<2) return 0;
+    if ((p[0]=='I' && p[1]=='I') || (p[0]=='M' && p[1]=='M')) return img_tiff(p,size);
+    if (size>=8 && img_be(p)==0x67696d70 && img_be(p+4)==0x20786366) return img_xcf(p,size);
     if (p[0]==0xff && p[1]==0xd8) return img_plugin(p,size,false);
     if (size>=6 && p[0]=='G' && p[1]=='I' && p[2]=='F') return img_plugin(p,size,true);
     if (p[0]=='B' && p[1]=='M') {
@@ -158,6 +160,8 @@ static addr img_decode(addr data,dword size,unsigned options) {
         if (icon) return icon;
     }
     addr raster=img_tga(p,size);
-    if (!raster && !img_le16(p)) return img_wbmp(p,size);
+    if (!raster && !img_le16(p)) raster=img_wbmp(p,size);
+    if (!raster && (*p=='#' || *p=='/' || img_space(*p))) raster=img_xbm(p,size);
+    if (!raster && (size==6912 || size==6929)) raster=img_spectrum(p+size-6912);
     return raster;
 }

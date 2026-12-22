@@ -47,6 +47,8 @@ icons.draw(10,10,32,32,0,0);
 - `img_from_file` 和 `img_decode` 返回 64 位句柄。PNG 支持普通扫描和 Adam7 交错，索引色支持 1/2/4/8 位，灰度还可用 16 位，灰度加透明度、RGB 和 RGBA 支持每通道 8/16 位。透明色按原始精度匹配，输出每通道 8 位 BGRA。
 - BI_RGB BMP 支持 1/4/8 位索引色和 24/32 位真彩色，与 P5、P6（最大样本值 1 至 255）一样输出 BGR。ICO 和 CUR 可嵌入 PNG 或上述位图，优先选面积最大、同面积位深最高的可读图像。使用有效的 32 位透明通道，否则按 AND 掩码处理位图。编辑器只读取图像，不保留光标热点。
 - TGA 支持原始和 RLE 压缩的真彩色及灰度图，输出 BGRA。WBMP 类型 0 保持 1 位单色，每行按字节对齐。
+- TIFF 读取首个条带式图像，支持未压缩、PackBits、LZW 和 CCITT 一维压缩。根据方向标签调整像素，预乘透明度转换成直通透明度。经典 XCF（文件版本 0 至 3）按可见图层、偏移和蒙版合成一张带透明度的图像，不能单独编辑图层。XBM 支持 X11 字节及 X10 短整型行填充。
+- ZX Spectrum 屏幕转储支持 6912 字节裸数据及带 17 字节头的 6929 字节文件。存在 FLASH 属性时生成两帧，帧间隔 0.32 秒。此格式没有固定签名，按文件长度兜底识别。
 - JPEG 和 GIF 按文件头分别加载 `/LIB/CNV_JPEG.K64` 和 `/LIB/CNV_GIF.K64`。RGB 与 CMYK JPEG 解码为 BGR，灰度 JPEG 保留单通道。GIF 输出整幅 BGRA 帧，`previous` 和 `next` 是 64 位帧地址，`delay` 单位为百分之一秒。切换帧时先给 `image` 赋值，再调用 `set_vars()`。对任意一帧调用一次 `img_destroy` 即可释放整组，其他帧地址同时失效。
 - `img_draw` 直接拷贝颜色，合成透明图层用 `img_blend`。`img_scale` 支持平铺、最近邻和双线性拉伸。`convert_into` 支持 BGR、BGRA、8 位灰度和 1 位单色互转。`load` 与 `convert_into` 成功后替换旧图，失败保留原图。
 - 句柄、像素地址和函数返回值用 `addr`。例如编译原版 `user/webview/img-scaled.cmm` 时传入 `--address img_scaled --address _img --address scaled`，前端会合并 `img_scale stdcall (...); scaled = EAX;`。缩放成功后该函数释放旧图，调用方需更新 `image` 并调用 `set_vars()`。所有权结束时调用 `img_destroy`。图像结构的指针字段已经加宽，移植时须把固定偏移访问改成字段访问。
@@ -56,7 +58,7 @@ icons.draw(10,10,32,32,0,0);
 在“运行”输入 `imgedit` 或 `imgedit /sys/icons18.png`。也可以从 APP+ 的 Misc 分组选择 ImgEdit。编辑器沿用原版深色工具栏和系统图标。客户区上限为 800×600，大图可用方向键、滚轮和滚动条查看。
 
 - Ctrl+O 打开图像。取消或读取失败时保留原图。
-- 多帧 GIF 用空格播放或暂停，Page Up 和 Page Down 切换帧。编辑操作会暂停播放并应用到所有帧，导出仅保存选中的一帧。播放时循环到手动暂停，零延时按 0.1 秒处理。长动画会受进程堆容量限制。
+- 多帧 GIF 和带闪烁的 Z80 屏幕图用空格播放或暂停，Page Up 和 Page Down 切换帧。编辑操作会暂停播放并应用到所有帧，导出仅保存选中的一帧。播放时循环到手动暂停，零延时按 0.1 秒处理。长动画会受进程堆容量限制。
 - Color depth 提供 24、32、mono 和 8gray。按原版取三个通道的整数平均值，灰度大于等于 127 时单色像素为白色。
 - 在 Flip/Rotate 中按 Ctrl+H 或 Ctrl+V 翻转，Ctrl+L 或 Ctrl+R 旋转。
 - Scale 中用 Tab 切换宽高。Keep ratio 默认开启，按 Enter 或 Apply 应用。
