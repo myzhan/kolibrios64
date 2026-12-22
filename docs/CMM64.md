@@ -32,18 +32,27 @@ python3 -B tools/gen-cmm-apps.py --inventory build/cmm-apps-reference --programs
 
 最后一条命令接受原版 `cmm_apps` 检出目录，读取各子目录 `Tupfile.lua` 中的程序入口，展开 `examples` 和 `misc` 的通配符。它只核对本地源文件、汇编入口和生成文件是否存在。实验程序另行统计。库及其他 KolibriOS 仓库不在分母内。若清理过 build 目录，也可传入另一个本地检出路径。常规构建不依赖该目录。
 
-带上 `--programs` 时还会读取 `programs/games` 中单独使用 C-- 编译的 Tup 规则，包括 `.c--` 后缀的 FindNumbers 和 Mine。目前 `cmm_apps` 有 45 个入口，游戏目录另有 Clicks、FindNumbers、Flood-it 和 Mine 四个。这 49 个入口均有本地构建目标。另有四个实验程序和独立的 DLCMM，合计 54 个本地目标。
+带上 `--programs` 时还会读取 `programs/games` 中单独使用 C-- 编译的 Tup 规则，包括 `.c--` 后缀的 FindNumbers 和 Mine。目前 `cmm_apps` 有 45 个入口，游戏目录另有 Clicks、FindNumbers、Flood-it 和 Mine 四个。这 49 个入口均有本地构建目标。另有六个实验入口和独立的 DLCMM，合计 56 个本地目标。入口统计只表示有对应构建目标，部分程序仍调用原生 C 或汇编后端。
 
 Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共用的 `user/eolite/events.cmm`、`commands.cmm` 和原生文件管理后端编译为同一单元。单栏的路径导航、历史、菜单和鼠标事件在 `user/eolite/navigation.cmm`。两个版本用 Ctrl+F 启动 Search，把当前目录作为 `--root ` 之后的完整参数传入。普通参数仍作为查询词。改动共享事件或命令后用 `python3 -B tools/gen-cmm-apps.py --assemble eolite kfm2` 同步更新两份输出。
 
 ### 独立实验程序
 
-原版 `experimental` 中有六个已知的独立编译脚本入口。当前移植了其中四个。Liza 和使用原版 32 位系统调用注册机制的 KERNEL 示例尚未移植。可在桌面“运行”中使用以下命令，源代码随盘放在 `/KOLIBRIOS/DEVELOP/C--/EXPERIMENTAL`。
+原版 `experimental` 中有六个已知的独立编译脚本入口。六个入口均有本地目标，其中 KERNEL 只验证未实现调用的返回值。可在桌面“运行”中使用以下命令，源代码随盘放在 `/KOLIBRIOS/DEVELOP/C--/EXPERIMENTAL`。
 
 - `brainfuck` 进入交互解释器，输入空行退出。也可在命令后加文件路径。使用居中的 30000 字节纸带，执行前匹配括号。Esc 可以中止正在运算的循环。
 - `lisp` 支持文件和交互输入，空行退出。试试 `setq x 7` 和 `+ x 5`。保留原版 TEST、SLEEP、PRINT、INPUT、SETQ、DEFVAR、加减及比较。原版 STDCALL 直接使用 int 0x40，本版本未接入该接口。文件上限 32 KiB，嵌套上限 64 层。
 - `armdemo` 在本地字节数组中演示 ARM 的相对地址加载和寄存器移位，输出 R1 和 R2。只支持部分无条件指令，不能装载 ARM 应用。
 - `allocdemo` 重复分配、扩容和释放，检查内容及空闲块复用。按 Esc 停止。
+
+- `kernprobe` 对应 KERNEL 样例。原版内核的 81 号表项指向 `undefined_syscall`。64 位程序不传入代码地址，只在收到 `CPU_ENOTSUP`（-6）时以 0 退出。可在 Shell 输入 `run /programs/kernprobe.bin` 查看退出码。
+- `liza /MAIL0001.EML` 打开本地邮件。也可以在文件管理器里直接打开 EML 文件。
+
+### Liza 收信
+
+运行 `liza` 打开登录页。默认连接邮箱域名前加 `pop.` 的主机，端口 110，用户名取 @ 前面的部分。点 Settings，按空格关闭自动配置，填入主机和端口后按 Enter 应用。**目前只支持明文 POP3，请仅在可信测试网络使用测试账号。** 密码不会写入配置文件。995 端口和 pop.gmail.com 会在发送凭据前拒绝连接。
+
+连接后自动读取第一封邮件。上下方向键切换邮件，PgUp 和 PgDn 翻页，F5 刷新。F2 将原文保存为根目录下首个空闲的 `MAILnnnn.EML` 并用 TinyPad 打开。Esc 返回登录页，再按一次退出。每个邮箱最多 2048 封，单封小于 2 MiB。正文预览最多 65535 字节，支持 UTF-8 纯文本、Base64 和 quoted-printable。多段邮件选取非附件的纯文本部分，暂不渲染 HTML、提取附件或转换旧字符集。
 
 ### 应用入口
 
@@ -125,6 +134,8 @@ python3 -B tools/cmm64.py user/imgedit/imgedit.c --emit asm -o user/imgedit/core
 C-- 可在鼠标事件中调用 `GetKeyModifier()` 查询当前修饰键和锁定键，同时更新 `key_modifier`。例如用 `GetKeyModifier() & (KEY_LSHIFT | KEY_RSHIFT)` 判断任一 Shift 是否按下。
 
 C-- 引入 `../lib/obj/proc_lib.h` 后可以声明 `color_dialog picker;`，初始化时调用 `ColorDialog_init(#picker)`。每次设置 `picker.color` 为 24 位 RGB 后调用 `ColorDialog_start(#picker)`。仅在返回 `NativeProc::SUCCESS` 时采用结果。复用同一对象可保留取色器的十条历史。等待期间可通过 `picker.draw_window=draw_window` 处理重绘。
+
+Liza 的图标使用原版数组声明 `byte letter_icons[sizeof(file "letter_icons.raw")] = FROM "letter_icons.raw";`。也可省略方括号内的长度。显式写出文件名时必须与 FROM 指向同一资源。
 
 C-- 编译器支持 `dword CursorPencil = FROM "cursors/pencil.cur";` 形式的局部资源声明，路径相对源文件且限定在其目录内。生成的只读字节数组可传给 `CustomCursor.Load(#CursorPencil,sizeof(CursorPencil))`。Set 选用光标，Restore 恢复默认光标并保留句柄，Delete 释放句柄。
 

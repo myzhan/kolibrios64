@@ -1,0 +1,6 @@
+// Adapted from experimental/KERNEL/kernel.c. Native syscall 81 is undefined.
+void main()
+{
+    long result = cmm_call(81,81,0,0,0);
+    cmm_call(0,result == -6 ? 0 : 1,0,0,0);
+}

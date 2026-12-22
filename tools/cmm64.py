@@ -454,9 +454,11 @@ def read_source(path, stack=()):
     def expand(m):
         if m[2]:
             # FROM exposes a binary address, not a 32-bit integer.
-            asset = (path.parent/m[3].replace('\\','/')).resolve()
+            asset = (path.parent/m[4].replace('\\','/')).resolve()
             if path.parent not in asset.parents:
                 raise ValueError('C-- asset outside program directory')
+            if m[3] and (path.parent/m[3].replace('\\','/')).resolve()!=asset:
+                raise ValueError('sizeof(file) must refer to the FROM asset')
             data = asset.read_bytes()
             if not data:
                 raise ValueError('empty C-- asset: '+str(asset))
@@ -468,7 +470,9 @@ def read_source(path, stack=()):
             raise ValueError('C-- include outside program directory')
         return read_source(child,stack+(path,))+'\n'
     return re.sub(LEX.pattern+r'|^[ \t]*\#include[ \t]+"([\w.-]+\.cmm)"[ \t]*$'
-                  r'|^[ \t]*(?:dword|byte)[ \t]+(\w+)[ \t]*=[ \t]*FROM[ \t]+"([^"\r\n]+)"[ \t]*;',
+                  r'|^[ \t]*(?:dword|byte)[ \t]+(\w+)[ \t]*'
+                  r'(?:\[\s*(?:sizeof\s*\(\s*file\s+"([^"\r\n]+)"\s*\)\s*)?\][ \t]*)?'
+                  r'=[ \t]*FROM[ \t]+"([^"\r\n]+)"[ \t]*;',
                   expand, source, flags=re.M|re.S|re.X)
 
 

@@ -1,0 +1,99 @@
+// Adapted from experimental/liza/login.c and settings.c (Leency & SoUrcerer, LGPL).
+static edit_box liza_email={214,193,157,0xffffff,0x94aece,0x2478ac,0xcacaca,
+    0x10000000,sizeof(email)-1,#email,0,ed_focus|ed_utf8};
+static edit_box liza_password={214,193,205,0xffffff,0x94aece,0x2478ac,0xcacaca,
+    0x10000000,sizeof(password)-1,#password,0,ed_pass|ed_utf8};
+static edit_box liza_host={210,230,125,0xffffff,0x94aece,0x2478ac,0xcacaca,
+    0x10000000,sizeof(pop_host)-1,#pop_host,0,0};
+static edit_box liza_port={210,230,160,0xffffff,0x94aece,0x2478ac,0xcacaca,
+    0x10000000,sizeof(pop_port)-1,#pop_port,0,ed_figure_only};
+static bool liza_settings;
+
+static void LizaFocus(edit_box &first,edit_box &second,bool next) {
+    first.flags&=~(ed_focus|ed_select|ed_mouse_on);
+    second.flags&=~(ed_focus|ed_select|ed_mouse_on);
+    if (next) second.flags|=ed_focus;
+    else first.flags|=ed_focus;
+}
+
+static void LizaField(edit_box &field,bool disabled) {
+    // Synchronize BoxLib's length with values supplied by the main program.
+    unsigned flags=field.flags&~ed_disabled;
+    if (disabled) flags=(flags&~(ed_focus|ed_select|ed_mouse_on))|ed_disabled;
+    EditBox_UpdateText((addr)&field,flags);
+    field.bg_color=disabled ? 0xe5e8eb : 0xffffff;
+    edit_box_draw stdcall ((addr)&field);
+}
+
+void DrawLoginScreen() {
+    DefineAndDrawWindow(212,140,600,440,WINDOW_NORMAL,0xf4f5f6,
+        liza_settings ? "Options - Email client Liza" : "Login - Email client Liza",0);
+    if (liza_settings) {
+        WriteText(25,20,0x90,0x193f60,"Network settings");
+        DefineHiddenButton(25,60,230,24,18);
+        WriteText(25,64,0x90,0x202020,automatic ? "[x] Automatic configuration" :
+                                                "[ ] Automatic configuration");
+        WriteText(65,128,0x90,0x202020,"POP server address:");
+        WriteText(65,163,0x90,0x202020,"POP server port:");
+        if (!automatic && !((liza_host.flags|liza_port.flags)&ed_focus))
+            LizaFocus(liza_host,liza_port,false);
+        LizaField(liza_host,automatic);
+        LizaField(liza_port,automatic);
+        DrawBar(0,400,600,1,0xcacaca);
+        DrawCaptButton(521,408,70,25,19,0x2478ac,0xffffff,"Apply");
+    } else {
+        WriteText(190,142,0x80,0x202020,"Your Email:");
+        WriteText(190,190,0x80,0x202020,"Password:");
+        if (!busy && !((liza_email.flags|liza_password.flags)&ed_focus))
+            LizaFocus(liza_email,liza_password,false);
+        LizaField(liza_email,busy);
+        LizaField(liza_password,busy);
+        if (!busy) DrawCaptButton(190,245,100,26,11,0x536b80,0xffffff,"Settings");
+        DrawCaptButton(310,245,100,26,12,0x2478ac,0xffffff,busy ? "Stop" : "Enter >");
+        if (status_text) WriteText(10,418,0x80,0x202020,status_text);
+    }
+    WriteText(25,355,0x90,0x923b16,"POP3 without TLS. Password sent in plain text and never saved.");
+}
+
+void LoginEvent(int event) {
+    edit_box &first=liza_settings ? liza_host : liza_email;
+    edit_box &second=liza_settings ? liza_port : liza_password;
+    bool editable=!busy && (!liza_settings || !automatic);
+    if (event==evButton) {
+        int id=GetButtonID();
+        if (id==1) { CloseLiza(); return; }
+        if (liza_settings) {
+            if (id==18) automatic=!automatic;
+            if (id==19) liza_settings=false;
+        } else if (id==11 && !busy) {
+            liza_settings=true;
+            if (!automatic) LizaFocus(liza_host,liza_port,false);
+        } else if (id==12) {
+            if (busy) Disconnect();
+            else StartLogin();
+        }
+    } else if (event==evKey) {
+        @GetKey();
+        if (key_scancode&128) return;
+        if (key_scancode==1) { CloseLiza(); return; }
+        if (key_scancode==0x1c) {
+            if (liza_settings) liza_settings=false;
+            else if (!busy) StartLogin();
+        } else if (liza_settings && key_scancode==0x39) {
+            automatic=!automatic;
+        } else if (editable && key_scancode==0x0f) {
+            LizaFocus(first,second,first.flags&ed_focus);
+        } else if (editable) {
+            edit_box &field=(second.flags&ed_focus) ? second : first;
+            // BoxLib's clipboard handler copies the underlying unmasked bytes.
+            if ((field.flags&ed_pass) && ((cmm_key>>40)&4) &&
+                (key_scancode==0x2e || key_scancode==0x2d)) return;
+            edit_box_key stdcall ((addr)&field);
+        }
+    } else if (event==evMouse && editable) {
+        mouse.get();
+        if (!(mouse.buttons&0x100) && !((first.flags|second.flags)&ed_mouse_on)) return;
+        edit_box_mouse stdcall ((addr)&first);
+        edit_box_mouse stdcall ((addr)&second);
+    } else if (event!=evReDraw) return;
+}

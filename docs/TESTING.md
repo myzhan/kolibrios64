@@ -261,7 +261,9 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
-`python3 -B tests/stage2-desktop/check-cmm-experiments.py --bin-dir build/fasm2` 在临时 FAT32 盘放入输入文件，再从“运行”打开四个程序。检查 ARM 示例的两个寄存器结果、内存分配示例复用四个块、Lisp 的文件及交互求值、异常括号和深度限制。BrainF*ck 用例检查循环跳转、两侧越界、Esc 中止和键盘输入。CI 中的任务名为 `cmm-experiments`。
+`python3 -B tests/stage2-desktop/check-cmm-experiments.py --bin-dir build/fasm2` 在临时 FAT32 盘放入输入文件，再从“运行”打开四个程序。检查 ARM 示例的两个寄存器结果、内存分配示例复用四个块、Lisp 的文件及交互求值、异常括号和深度限制。BrainF*ck 用例检查循环跳转、两侧越界、Esc 中止和键盘输入。Shell 还会启动 kernprobe 并检查退出状态，确认未注册的 81 号调用返回 -6。CI 中的任务名为 `cmm-experiments`。
+
+`python3 -B tests/stage2-desktop/check-liza.py --bin-dir build/fasm2` 通过 OPEN 关联打开本地 EML，然后在 QEMU 里配置测试账号并收信。宿主机只在回环地址的随机端口启动模拟 POP3 服务，来宾使用 10.0.2.2 连接。用例检查分段响应、点转义、刷新、头部解码、多段正文、翻页和保存后的文件内容。无需外部邮箱。CI 任务名为 `liza`。
 
 `python3 -B tests/stage2-desktop/check-cmm-tools.py --bin-dir build/fasm2` 先翻译 ACPI Install 的路由导出函数，检查 PCI 枚举、无路由、异常游标、写失败和 DEVICES.DAT 的记录布局。随后启动两个隔离的 QEMU 实例，依次验证任务栏固定项翻页、F5 重载、点击启动 OSUPDATE、未选择目录时的更新提示、KolibriNext 主题落盘和 OSUPDATE 本地校验。最后一项选择卷根目录，读取临时 EFI 镜像并计算 SHA-256。测试不访问网络，也不修改发布镜像。
 

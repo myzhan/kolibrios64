@@ -1,0 +1,281 @@
+// POP3 on an independent nonblocking K64 stream. Never store credentials on disk.
+enum { STOPPED, RESOLVING, CONNECTING, GREETING, USER_REPLY, PASS_REPLY,
+       STAT_REPLY, LIST_REPLY, LIST_ROWS, RETR_REPLY, RETR_DATA };
+static int stage,listed;
+static long stream;
+static qword last_progress;
+static dword port, sent, pending, line_size, line_start;
+static char login_name[128],server_name[132],request[160],reply[1024];
+
+static void erase(char *s,dword n)
+{
+    volatile char *p=s;
+    WHILE (n--) *p++=0;
+}
+
+void Disconnect()
+{
+    IF (stage==RESOLVING) cmm_call(13,24,0,0,0);
+    IF (stream>0) {
+        IF (stage==STOPPED) cmm_call(13,53,(addr)"QUIT\r\n",6,stream);
+        cmm_call(13,55,0,0,stream);
+    }
+    erase(request,sizeof(request));
+    erase(password,sizeof(password));
+    stream=busy=stage=pending=sent=0;
+    mailbox=local_file=count=first=selected=scroll=0;
+    raw_size=line_start=line_size=0;
+    loaded=-1;
+    status_text="Disconnected.";
+}
+
+void CloseLiza()
+{
+    Disconnect();
+    ExitProcess();
+}
+
+static void FailMail(const char *reason)
+{
+    Disconnect();
+    status_text=reason;
+}
+
+static int decimalField(const char **cursor,dword *out)
+{
+    const char *p=*cursor;
+    WHILE (*p==' ') p++;
+    IF (*p<'0' || *p>'9') RETURN 0;
+    qword n=0;
+    WHILE (*p>='0' && *p<='9') {
+        n=n*10+(*p++-'0');
+        IF (n>0xffffffffUL) RETURN 0;
+    }
+    IF (*p && *p!=' ') RETURN 0;
+    *out=(dword)n;
+    *cursor=p;
+    RETURN 1;
+}
+
+static void ConnectMail(long ip)
+{
+    IF (!ip) RETURN;
+    cmm_call(13,24,0,0,0);
+    IF (ip<0) { FailMail("Cannot resolve POP server."); RETURN; }
+    stage=CONNECTING;
+    stream=cmm_call(13,52,ip,port,0);
+    IF (stream<=0) { FailMail("Cannot open POP connection."); RETURN; }
+    status_text="Connecting...";
+}
+
+void StartLogin()
+{
+    IF (busy) RETURN;
+    dword at=0;
+    WHILE (email[at] && email[at]!='@') at++;
+    IF (!at || email[at]!='@' || !email[at+1] || !password[0]) {
+        status_text="Enter your email address and password."; RETURN;
+    }
+    FOR (dword i=0;email[i];i++) {
+        IF ((byte)email[i]<=32 || (i!=at && email[i]=='@')) {
+            status_text="Invalid email address."; RETURN;
+        }
+    }
+    FOR (dword i=0;password[i];i++) {
+        IF ((byte)password[i]<32) { status_text="Invalid password."; RETURN; }
+    }
+    FOR (dword i=0;i<at;i++) login_name[i]=email[i];
+    login_name[at]=0;
+    port=110;
+    const char *host=automatic ? email+at+1 : pop_host;
+    IF (!automatic) {
+        const char *number=pop_port;
+        IF (!decimalField(&number,&port) || *number || !port || port>65535 || !*host) {
+            status_text="Check the POP server and port."; RETURN;
+        }
+    }
+    dword n=0;
+    IF (automatic) { server_name[0]='p';server_name[1]='o';server_name[2]='p';server_name[3]='.';n=4; }
+    WHILE (*host) {
+        char c=*host++;
+        IF (!((c>='0' && c<='9') || (c>='a' && c<='z') || (c>='A' && c<='Z') || c=='.' || c=='-')) {
+            status_text="Invalid POP server name."; RETURN;
+        }
+        server_name[n++]=c;
+    }
+    server_name[n]=0;
+    IF (port==995 || !strcmpi(server_name,"pop.gmail.com")) {
+        status_text="TLS is unavailable. No credentials sent."; RETURN;
+    }
+    busy=1;
+    stage=RESOLVING;
+    last_progress=cmm_ticks();
+    status_text="Resolving server...";
+    ConnectMail(resolve_start(server_name));
+}
+
+static void GetRequest(int next,const char *command,const char *argument)
+{
+    pending=sent=0;
+    WHILE (*command) request[pending++]=*command++;
+    IF (argument) {
+        request[pending++]=' ';
+        WHILE (*argument) request[pending++]=*argument++;
+    }
+    request[pending++]=13;
+    request[pending++]=10;
+    last_progress=cmm_ticks();
+    busy=1;
+    stage=next;
+}
+
+static void RefreshMail()
+{
+    status_text="Counting mail...";
+    first=selected=count=listed=0;
+    loaded=-1;
+    GetRequest(STAT_REPLY,"STAT",0);
+}
+
+static void Retrieve(int index)
+{
+    IF (busy || index<0 || index>=count || local_file) RETURN;
+    selected=index;
+    IF (selected<first) first=selected;
+    IF (selected>=first+VISIBLE) first=selected-VISIBLE+1;
+    loaded=-1;
+    scroll=raw_size=line_start=0;
+    IF (entries[index].size>=MAX_BYTES) {status_text="Letter too large (2 MiB limit)."; RETURN;}
+    status_text="Receiving letter...";
+    GetRequest(RETR_REPLY,"RETR",itoa(index+1));
+}
+
+static void ShowLetter()
+{
+    raw[raw_size]=0;
+    ParseMail(raw,raw_size,&letter);
+    LayoutBody();
+    loaded=selected;
+    char *title=entries[selected].title;
+    dword n=0;
+    WHILE (letter.subject[n] && n<sizeof(entries[0].title)-1) {
+        title[n]=letter.subject[n]; n++;
+    }
+    WHILE (n && ((byte)letter.subject[n]&192)==128) n--;
+    title[n]=0;
+    stage=busy=scroll=0;
+    status_text=local_file ? "Local letter" : "Ready";
+}
+
+static void ReplyLine()
+{
+    const char *p=reply;
+    IF (stage==LIST_ROWS) {
+        IF (p[0]=='.' && !p[1]) {
+            IF (listed!=count) { FailMail("Incomplete mail list."); RETURN; }
+            mailbox=1;
+            stage=busy=0;
+            IF (count) Retrieve(0);
+            ELSE status_text="Mailbox empty.";
+            RETURN;
+        }
+        dword id,size;
+        IF (!decimalField(&p,&id) || !id || id>(dword)count || !decimalField(&p,&size) ||
+            entries[id-1].size!=0xffffffff || size==0xffffffff) {
+            FailMail("Invalid mail list."); RETURN;
+        }
+        entries[id-1].size=size;
+        listed++;
+        RETURN;
+    }
+    IF (p[0]!='+' || p[1]!='O' || p[2]!='K' || (p[3] && p[3]!=' ')) {
+        IF (stage==RETR_REPLY && p[0]=='-') {
+            stage=busy=0; status_text="Cannot retrieve letter."; RETURN;
+        }
+        FailMail(stage==PASS_REPLY || stage==USER_REPLY ? "Login failed." : "POP server error.");
+        RETURN;
+    }
+    SWITCH (stage) {
+        CASE GREETING: GetRequest(USER_REPLY,"USER",login_name); BREAK;
+        CASE USER_REPLY:
+            GetRequest(PASS_REPLY,"PASS",password);
+            erase(password,sizeof(password));
+            BREAK;
+        CASE PASS_REPLY: RefreshMail(); BREAK;
+        CASE STAT_REPLY: {
+            dword amount;
+            p+=3;
+            IF (!decimalField(&p,&amount) || amount>MAX_MAIL) {
+                FailMail("Invalid mailbox size (2048 messages maximum)."); RETURN;
+            }
+            count=(int)amount;
+            FOR (int i=0;i<count;i++) { entries[i].size=0xffffffff; entries[i].title[0]=0; }
+            status_text="Receiving mail list...";
+            GetRequest(LIST_REPLY,"LIST",0);
+            BREAK;
+        }
+        CASE LIST_REPLY: stage=LIST_ROWS; BREAK;
+        CASE RETR_REPLY: stage=RETR_DATA; BREAK;
+    }
+}
+
+static void ReceiveByte(char ch)
+{
+    IF (stage==RETR_DATA) {
+        IF (raw_size>=MAX_BYTES+3) { FailMail("Letter too large."); RETURN; }
+        raw[raw_size++]=ch;
+        IF (ch!=10) RETURN;
+        dword len=raw_size-line_start;
+        IF (raw[line_start]=='.') {
+            IF (len==2 || (len==3 && raw[line_start+1]==13)) {
+                raw_size=line_start;
+                ShowLetter();
+                RETURN;
+            }
+            // POP3 dot stuffing. Unescape exactly one dot, including in saved EML.
+            FOR (dword i=line_start+1;i<raw_size;i++) raw[i-1]=raw[i];
+            raw_size--;
+        }
+        IF (raw_size>=MAX_BYTES) { FailMail("Letter too large."); RETURN; }
+        line_start=raw_size;
+    } ELSE IF (ch==10) {
+        IF (line_size && reply[line_size-1]==13) line_size--;
+        reply[line_size]=0;
+        line_size=0;
+        ReplyLine();
+    } ELSE IF (!ch || line_size>=sizeof(reply)-1) FailMail("Invalid server response.");
+    ELSE reply[line_size++]=ch;
+}
+
+void MailBoxNetworkProcess()
+{
+    IF (cmm_ticks()-last_progress>3000) { FailMail("Connection timed out."); RETURN; }
+    IF (stage==RESOLVING) { ConnectMail(resolve_poll()); RETURN; }
+    IF (stage==CONNECTING) {
+        long rc=cmm_call(13,56,0,0,stream);
+        IF (!rc) RETURN;
+        IF (rc<0) { FailMail("Connection failed."); RETURN; }
+        stage=GREETING;
+        status_text="Waiting for server...";
+    }
+    IF (pending) {
+        long n=cmm_call(13,53,(addr)(request+sent),pending-sent,stream);
+        IF (n==-12) RETURN;
+        IF (n<=0) { FailMail("Send failed."); RETURN; }
+        last_progress=cmm_ticks();
+        sent+=(dword)n;
+        IF (sent==pending) { erase(request,pending); pending=sent=0; }
+        RETURN;
+    }
+    char chunk[4096];
+    FOR (int pass=0;pass<8;pass++) {
+        long n=cmm_call(13,54,(addr)chunk,sizeof(chunk),stream);
+        IF (n==-12) RETURN;
+        IF (n<=0) { FailMail("Connection closed by server."); RETURN; }
+        last_progress=cmm_ticks();
+        FOR (long i=0;i<n;i++) {
+            ReceiveByte(chunk[i]);
+            IF (!busy || pending) RETURN;
+        }
+    }
+}

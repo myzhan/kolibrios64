@@ -94,6 +94,7 @@ run_qemu_desktop() {
     run_check cmm64 python3 tests/stage2-desktop/check-cmm64.py --bin-dir "$bin"
     run_check osupdate-local python3 tests/stage2-desktop/check-osupdate-local.py
     run_check cmm-tools python3 tests/stage2-desktop/check-cmm-tools.py --bin-dir "$bin"
+    run_check liza python3 tests/stage2-desktop/check-liza.py --bin-dir "$bin"
     run_check cmm-experiments python3 tests/stage2-desktop/check-cmm-experiments.py --bin-dir "$bin"
     run_check cmm-games python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 the_bus numbers numbers-ru mblocks clicks mine flood
     run_check appplus-paths python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 appplus-choose appplus-volume

@@ -44,6 +44,16 @@ def check_translation(work):
     (work/'tool.cur').write_bytes(bytes([0,34,255]))
     local.write_text('// dword ignore = FROM "bad";\ndword tip = FROM "tool.cur";')
     assert 'byte tip[]={0,34,255};' in read_source(local)
+    for size in ('', 'sizeof(file "tool.cur")'):
+        local.write_text(f'byte tip[{size}] = FROM "tool.cur";')
+        assert 'byte tip[]={0,34,255};' in read_source(local)
+    local.write_text('byte tip[sizeof(file "other.cur")] = FROM "tool.cur";')
+    try:
+        read_source(local)
+    except ValueError as exc:
+        assert 'sizeof(file)' in str(exc)
+    else:
+        raise AssertionError('inconsistent embedded resource was accepted')
     local.write_text('byte outside = FROM "../tool.cur";')
     try:
         read_source(local)

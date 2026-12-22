@@ -25,7 +25,7 @@ SOURCES = {
         'eolite flood-it kfm2 mblocks mine mousecfg nextinst notes numbers osupdate '
         'pixie reshare search syspanel sysmon taskbar the_bus tmpdisk unimg webview').split()},
     'dlcmm': 'dlcmm.c',
-    'lisp': 'lisp.cmm',
+    'lisp': 'lisp.cmm', 'liza': 'liza.cmm', 'kernprobe': 'kernprobe.cmm',
     'allocdemo': 'allocdemo.cmm',
 }
 
@@ -54,8 +54,8 @@ EXPERIMENTS = {
     'BrainFuck/brainfuck.c': 'brainfuck',
     'allocation/mallocFreeRealloc.c': 'allocdemo',
     'lisp/lisp.c': 'lisp',
-    'liza/liza.c': None,
-    'KERNEL/kernel.c': None,
+    'liza/liza.c': 'liza',
+    'KERNEL/kernel.c': 'kernprobe',
 }
 
 

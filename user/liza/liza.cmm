@@ -1,0 +1,65 @@
+// Leency & SoUrcerer, LGPL. Native port of experimental/liza.
+#include "../lib/gui.h"
+#include "../lib/fs.h"
+#include "../lib/strings.h"
+#include "../lib/keyboard.h"
+#include "../lib/obj/box_lib.h"
+
+extern "C" long resolve_start(const char *);
+extern "C" long resolve_poll();
+byte dns_space[4096];
+char email[128],password[128],pop_host[128],pop_port[8]="110";
+int automatic=1,busy=0;
+const char *status_text="POP3 without TLS. Use a trusted test server only.";
+struct Letter {
+    char sender[256],recipient[256],date[128],subject[256],body[65536];
+};
+Letter letter;
+enum { MAX_MAIL=2048, MAX_BYTES=2097152, VISIBLE=8, BODY_ROWS=10 };
+struct Entry { dword size; char title[96]; };
+Entry entries[MAX_MAIL];
+int mailbox, selected, first, count, loaded=-1, scroll, local_file;
+char *raw;
+dword raw_size;
+void StartLogin();
+void Disconnect();
+void CloseLiza();
+static void LayoutBody();
+#include "mail.cmm"
+#include "login.cmm"
+#include "pop.cmm"
+#include "view.cmm"
+
+void main(char *args)
+{
+    // Leave room for POP3 dot stuffing and the terminating line.
+    raw=(char *)cmm_try_allocate(MAX_BYTES+4);
+    IF (!raw) { cmm_notice(2,"Liza","Not enough memory."); RETURN; }
+    IF (*args) {
+        CmmFileInfo info;
+        IF (GetFileInfo(args,&info) || (info.attributes&0x18) || info.size>=MAX_BYTES ||
+            ReadFile(0,(dword)info.size,raw,args)) {
+            status_text="Cannot open letter. Choose an EML file smaller than 2 MiB.";
+        } ELSE {
+            local_file=mailbox=count=1;
+            entries[0].size=raw_size=(dword)info.size;
+            ShowLetter();
+        }
+    }
+    SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
+    loop() {
+        int event=WaitEventTimeout(busy ? 1 : -1);
+        int redraw=event!=0;
+        IF (event==evButton && GetButtonID()==1) CloseLiza();
+        IF (mailbox) MailboxEvent(event);
+        ELSE IF (event) LoginEvent(event);
+        IF (busy) {
+            int before=stage;
+            MailBoxNetworkProcess();
+            redraw|=before!=stage || !busy;
+        }
+        IF (!redraw) CONTINUE;
+        IF (mailbox) DrawMailBox();
+        ELSE DrawLoginScreen();
+    }
+}

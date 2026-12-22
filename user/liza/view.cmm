@@ -1,0 +1,145 @@
+// Layout and the three indexed icons come from experimental/liza/mail_box.c.
+byte letter_icons[sizeof(file "letter_icons.raw")] = FROM "letter_icons.raw";
+#include "palette.cmm"
+
+// Byte offsets for UTF-8 visual lines.
+static dword body_at[65537];
+static int lines;
+
+static void LayoutBody()
+{
+    lines=0;
+    dword at=0;
+    WHILE (letter.body[at]) {
+        body_at[lines++]=at;
+        int columns=0;
+        WHILE (letter.body[at] && letter.body[at]!=10) {
+            dword cp;
+            dword bytes=utf8_cell(letter.body+at,4,&cp);
+            int width=cp==13 ? 0 : (int)utf8_cell_width(cp);
+            IF (columns+width>70) BREAK;
+            columns+=width;
+            at+=bytes;
+        }
+        IF (letter.body[at]==10) at++;
+    }
+    body_at[lines]=at;
+}
+
+static void ScrollMail(int amount)
+{
+    int limit=lines-BODY_ROWS;
+    scroll+=amount;
+    IF (scroll>limit) scroll=limit;
+    IF (scroll<0) scroll=0;
+}
+
+static void SaveLetter()
+{
+    IF (loaded<0 || busy) RETURN;
+    // Retain the exact message for re-opening, without replacing earlier mail.
+    char path[32]="/MAIL0000.EML";
+    FOR (int index=1;index<=9999;index++) {
+        int digits=index;
+        FOR (int i=8;i>=5;i--) { path[i]=(char)('0'+digits%10); digits/=10; }
+        IF (file_exists(path)) CONTINUE;
+        long rc=cmm_call(11,6,(addr)path,1,0);
+        IF (rc==-4) CONTINUE;
+        IF (rc<0) BREAK;
+        rc=cmm_call(11,7,(addr)raw,raw_size,0);
+        IF (!rc) rc=cmm_call(11,8,(addr)path,0,0);
+        IF (!rc) {
+            status_text="Letter saved.";
+            RunProgram("/SYS/TINYPAD",path);
+            RETURN;
+        }
+        cmm_call(11,9,0,0,0);
+        IF (rc!=-4) BREAK;
+    }
+    status_text="Cannot save letter.";
+}
+
+static void DrawMailBox()
+{
+    DefineAndDrawWindow(212,140,600,440,WINDOW_NORMAL,0xf4f5f6,"Mail Box - Email client Liza",0);
+    IF (!local_file) DrawCaptButton(10,7,82,22,21,0x2478ac,0xffffff,busy ? "Stop" : "Get mail");
+    IF (loaded>=0) DrawCaptButton(102,7,106,22,22,0x536b80,0xffffff,"Save letter");
+    DrawCaptButton(516,7,74,22,23,0x536b80,0xffffff,"< Exit");
+    DrawBar(0,36,600,1,0x9cabb8);
+    DrawBar(0,37,600,VISIBLE*18,0xffffff);
+    FOR (int i=0;i<VISIBLE && first+i<count;i++) {
+        int index=first+i, y=37+i*18;
+        dword bg=selected==index ? 0xeeeeee : 0xffffff;
+        Entry *e=entries+index;
+        DrawBar(0,y,583,17,bg);
+        DefineHiddenButton(0,y,583,17,30+i);
+        WriteText(8,y+4,0x80,0,itoa(index+1));
+        letter_icons_pal[0]=bg;
+        int icon=index==loaded ? 1 : e->title[0] ? 2 : 0;
+        PutPaletteImage(#letter_icons+216*icon,18,12,36,y+3,8,#letter_icons_pal);
+        DrawPathUTF8(61,y+1,425,1,0,e->title[0] ? e->title : "(no subject)");
+        WriteText(503,y+4,0x80,0x354c60,itoa((int)(e->size/1024)));
+        WriteText(553,y+4,0x80,0x354c60,"KiB");
+        DrawBar(0,y+17,583,1,0xcccccc);
+    }
+    IF (count>VISIBLE) {
+        DrawCaptButton(584,37,16,18,24,0x536b80,0xffffff,"^");
+        DrawCaptButton(584,163,16,18,25,0x536b80,0xffffff,"v");
+        DrawBar(584,55+88*first/(count-VISIBLE),16,20,0x94aece);
+    }
+    DrawBar(0,181,600,1,0x9cabb8);
+    const char *labels[]={"From:","To:","Date:","Subj:"};
+    const char *values[]={letter.sender,letter.recipient,letter.date,letter.subject};
+    FOR (int i=0;i<4;i++) {
+        WriteText(10,186+16*i,0x90,0x193f60,labels[i]);
+        IF (loaded>=0) DrawPathUTF8(64,186+16*i,526,1,0x202020,values[i]);
+    }
+    DrawBar(0,255,600,166,0xffffff);
+    IF (loaded>=0) {
+        FOR (int i=0;i<BODY_ROWS && i+scroll<lines;i++) {
+            char line[284];
+            dword n=0;
+            FOR (dword j=body_at[i+scroll];j<body_at[i+scroll+1] && n<sizeof(line)-1;j++) {
+                char c=letter.body[j];
+                IF (c!=13 && c!=10) line[n++]=(byte)c<32 ? ' ' : c;
+            }
+            line[n]=0;
+            WriteTextUTF8(10,258+16*i,0x90,0x202020,line);
+        }
+        IF (lines>BODY_ROWS) {
+            DrawCaptButton(584,255,16,18,26,0x536b80,0xffffff,"^");
+            DrawCaptButton(584,403,16,18,27,0x536b80,0xffffff,"v");
+            DrawBar(584,273+110*scroll/(lines-BODY_ROWS),16,20,0x94aece);
+        }
+    }
+    WriteText(10,423,0x90,0x193f60,status_text);
+}
+
+static void MailboxEvent(int event)
+{
+    int id=0;
+    IF (event==evButton) id=GetButtonID();
+    ELSE IF (event==evKey) {
+        @GetKey();
+        SWITCH (key_scancode) {
+            CASE 1: id=23; BREAK;
+            CASE 0x3f: id=21; BREAK;
+            CASE 0x3c: id=22; BREAK;
+            CASE 0x48: id=24; BREAK;
+            CASE 0x50: id=25; BREAK;
+            CASE 0x49: id=26; BREAK;
+            CASE 0x51: id=27; BREAK;
+            CASE 0x1c: Retrieve(selected); RETURN;
+        }
+    } ELSE IF (event==evMouse) {
+        mouse.get();
+        IF (mouse.vert && loaded>=0) ScrollMail(mouse.vert*3);
+    }
+    IF (id==23 || (busy && id==21)) { Disconnect(); RETURN; }
+    IF (busy) RETURN;
+    IF (id==21 && !local_file) RefreshMail();
+    ELSE IF (id==22) SaveLetter();
+    ELSE IF (id==24 || id==25) Retrieve(selected+(id==24 ? -1 : 1));
+    ELSE IF (id==26 || id==27) ScrollMail(id==26 ? -BODY_ROWS : BODY_ROWS);
+    ELSE IF (id>=30 && id<30+VISIBLE) Retrieve(first+id-30);
+}

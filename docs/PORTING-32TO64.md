@@ -8617,6 +8617,12 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 - 新增 `brainfuck`、`lisp`、`armdemo`、`allocdemo`。四个程序都由本机 C-- 工具链和 fasm2 构建。原版实验脚本中 Liza 和 KERNEL 尚未移植。Lisp 未提供调用旧 int 0x40 的 STDCALL 接口。ARM 示例只演示部分指令。
 - 常规入口 49/49，独立实验入口 4/6，另有 DLCMM。54 个本地目标统一生成并组装通过。WebView、DL、TaskBar2 状态窗口及四个实验程序的相关 QEMU 用例通过。详细命令和边界见 [CMM64.md](CMM64.md) 和 [TESTING.md](TESTING.md)。未执行全系统回归和真机测试。
 
+## 1022. Liza、资源数组和 KERNEL 实验入口
+
+- 用 C-- 移植 Liza 登录、网络设置、非阻塞 POP3 收信、MIME 纯文本预览和 EML 保存。桌面菜单和 OPEN 文件关联已接入。仅支持明文 POP3，使用测试账号，不持久化密码。原版信封图标通过 `sizeof(file ...)` 和 `FROM` 直接编入程序。
+- 对照原版 `core/syscall.inc`，81 号调用落在未定义区间。KERNEL 对应的 kernprobe 只检查未注册调用的错误码，未引入动态内核代码注册。
+- 原版常规入口 49/49，实验入口 6/6，外加独立 DLCMM，共 56 个本地构建目标。入口覆盖不代表功能全部等价。操作和限制见 [CMM64.md](CMM64.md)，测试方法见 [TESTING.md](TESTING.md)。
+
 ---
 
 ## 附：待核实事项

@@ -82,6 +82,17 @@ def check(work, bin_dir):
         keys('shift-equal', 'spc', 'x', 'spc', '5', 'ret')
         line(5, '12')
         ui.key('ret')
+        # Shell waits for the child and reports its exit status.
+        contains = runpy.run_path(str(HERE/'check-console-foreground.py'))['contains']
+        ui.click(854, 160)
+        ui.click(854, 160)
+        ui.wait('Shell prompt', contains('0:/> '))
+        keymap = {' ': 'spc', '/': 'slash', '.': 'dot'}
+        for ch in 'run /programs/kernprobe.bin':
+            ui.key(keymap.get(ch, ch))
+        ui.key('ret')
+        ui.wait('kernprobe exit status', contains('Exit status: 0'))
+        print('PASS kernprobe received -6 for undefined syscall 81')
         print('PASS allocation reuse, Lisp file execution, parse errors and REPL variables')
         print('PASS ARM literal and shift, BrainF*ck loops, bounds and interactive input')
 
