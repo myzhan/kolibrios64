@@ -1948,32 +1948,36 @@ _ZL6GetKeyv:
         mov rbp, rsp
         call cmm_box_event
         mov rcx, rax
-        shr rcx, 32
-        movzx ecx, cl
-        mov dword[_ZL12key_scancode], ecx
-        shr rax, 40
-        mov ecx, eax
-        shr ecx, 8
-        and ecx, 63
-        mov edx, eax
-        and edx, 112
-        mov esi, eax
-        and esi, 3
-        lea edx, [rsi + 4*rdx]
-        or edx, ecx
-        mov ecx, eax
-        and ecx, 3076
-        mov esi, edx
-        or esi, 4
-        cmp ecx, 4
-        cmovne esi, edx
-        mov ecx, esi
-        or ecx, 16
-        test sil, 48
-        cmovne ecx, esi
-        test al, 8
-        cmove ecx, esi
-        mov dword[_ZL12key_modifier], ecx
+        shr rcx, 40
+        mov edx, ecx
+        shr edx, 8
+        and edx, 63
+        mov esi, ecx
+        and esi, 112
+        mov edi, ecx
+        shr edi, 5
+        and edi, 1536
+        mov r8d, ecx
+        and r8d, 3
+        or r8d, edi
+        lea esi, [r8 + 4*rsi]
+        or esi, edx
+        mov edx, ecx
+        and edx, 3076
+        mov edi, esi
+        or edi, 4
+        cmp edx, 4
+        cmovne edi, esi
+        mov edx, edi
+        or edx, 16
+        test dil, 48
+        cmovne edx, edi
+        test cl, 8
+        cmove edx, edi
+        mov dword[_ZL12key_modifier], edx
+        shr rax, 32
+        movzx eax, al
+        mov dword[_ZL12key_scancode], eax
         pop rbp
         ret
 cmm_L_str:

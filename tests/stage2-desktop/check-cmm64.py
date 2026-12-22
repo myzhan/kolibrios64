@@ -898,8 +898,10 @@ void main() {
             return frame[off:off+840] == frame[off:off+3]*280
         ui.wait('template window', solid)
         ui.click(250,200)
+        ui.key('f2')
+        ui.key('right')
         ui.key('esc')
-        ui.wait('template Esc', lambda frame: not solid(frame))
+        ui.wait('template raw E0 make and break then text Esc', lambda frame: not solid(frame))
         launch('window')
         def pixel(f,x,y):
             off = 3*(1024*y+x)

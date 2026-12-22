@@ -164,8 +164,10 @@ SYSTEM_WINDOW_TITLE = 35       ; RSI = UTF-8 caption, RDX = bytes (0 resets), CP
 SYSTEM_WINDOW_GEOMETRY = 40    ; RAX = displayed client left | top << 16, RDX = width | height << 16
                                ; a shaded window has zero client height
 SYSTEM_INPUT_ACTIVITY = 41     ; RAX = input sequence, RDX = keyboard modifier bits (bits 0,1 = Shift)
-; R8 = side-specific modifier bits, left then right for Shift, Ctrl and Alt.
+; R8 = side-specific modifier bits, left then right for Shift, Ctrl, Alt and Win.
 INPUT_SIDE_RCTRL = 8
+INPUT_SIDE_LWIN = 64
+INPUT_SIDE_RWIN = 128
 INPUT_ACTIVITY_CTRL = 4       ; either Control key is held
 INPUT_ACTIVITY_CAPS = 0x10    ; Caps Lock is on
 INPUT_ACTIVITY_NUM = 0x20     ; Num Lock is on

@@ -445,7 +445,7 @@ app_h_system:
         jne     .not_activity
         mov     rdx, [input_kbd_mods]
         and     edx,not INPUT_MOD_CTRL
-        mov     eax,[desktop_hotkey_mods]
+        call    input_side_modifiers
         mov     [r12 + CPU_FRAME_R8],rax
         test    eax,12
         jz      .activity_ready

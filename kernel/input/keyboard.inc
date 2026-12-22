@@ -295,14 +295,32 @@ if defined K64_RUNTIME
         mov     dl,byte [desktop_keyboard_layout]
         mov     [input_kbd_layout+rax],dl
         mov     byte [input_kbd_event_mods+rax*2],r11b
-        mov     dl,byte [desktop_hotkey_mods]
-        mov     byte [input_kbd_event_mods+rax*2+1],dl
+        mov     edx,eax
+        call    input_side_modifiers
+        mov     byte [input_kbd_event_mods+rdx*2+1],al
 end if
         inc     qword [input_kbd_used]
         ret
 
 
 ; ------------------------------------------------------------------
+if defined K64_RUNTIME
+; EAX = physical sides for both the live query and queued key events.
+; Read Super from the combined device sources. A desktop shortcut may
+; consume its make without passing it to the menu gesture handler.
+input_side_modifiers:
+        mov     eax,[desktop_hotkey_mods]
+        cmp     byte [input_key_sources+INPUT_RAW_E0_FLAG+0x5b],0
+        je      .right
+        or      eax,INPUT_SIDE_LWIN
+.right:
+        cmp     byte [input_key_sources+INPUT_RAW_E0_FLAG+0x5c],0
+        je      .done
+        or      eax,INPUT_SIDE_RWIN
+.done:
+        ret
+end if
+
 ; the frozen en_US set 1 maps, 128 bytes each, indexed by the make
 ; code; 0 means "no ascii" (modifiers, function keys, unknown codes).
 ; Semantics follow the 32 bit data32.inc keymap/keymap_shift rows.

@@ -223,6 +223,9 @@ cmm_key_modifiers:
         syscall
         mov     eax,r8d
         and     eax,63
+        and     r8d,INPUT_SIDE_LWIN or INPUT_SIDE_RWIN
+        shl     r8d,3
+        or      eax,r8d
         and     edx,INPUT_ACTIVITY_LOCKS
         shl     edx,2
         or      eax,edx
@@ -289,6 +292,13 @@ cmm_box_event:
         xor     eax,eax
 .ready:
         mov     eax,eax
+        ; Preserve the E0 flag above the two modifier bytes. Keep the
+        ; original byte offsets for native consumers of cmm_box_event.
+        and     edx,0x1ff
+        mov     ecx,edx
+        and     ecx,0x100
+        shl     rcx,48
+        or      rax,rcx
         movzx   edx,dl
         shl     rdx,32
         shl     r9,40

@@ -173,7 +173,7 @@ start:
         cmp     eax,0x0444
         jne     fail
         select_layout KEYBOARD_EN
-        ; Same F6 make, three different modifier snapshots. In particular
+        ; Same F6 make, five different modifier snapshots. In particular
         ; KFar distinguishes the physical right Ctrl from left Ctrl.
         call    read_f6
         test    r9b,3
@@ -183,6 +183,14 @@ start:
         jz      fail
         test    r9b,INPUT_ACTIVITY_CTRL
         jz      fail
+        call    read_f6
+        and     r9d,(INPUT_SIDE_LWIN or INPUT_SIDE_RWIN) shl 8
+        cmp     r9d,INPUT_SIDE_LWIN shl 8
+        jne     fail
+        call    read_f6
+        and     r9d,(INPUT_SIDE_LWIN or INPUT_SIDE_RWIN) shl 8
+        cmp     r9d,INPUT_SIDE_RWIN shl 8
+        jne     fail
         call    read_f6
         test    r9d,0xff0f
         jnz     fail

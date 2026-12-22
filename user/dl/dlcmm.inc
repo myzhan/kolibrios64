@@ -649,26 +649,38 @@ cmm_LBB14_3:
 _ZL6GetKeyv:
         push rbp
         mov rbp, rsp
+        push r14
         push rbx
-        push rax
         call cmm_box_event
+        mov r14, rax
         mov qword[_ZL7cmm_key], rax
         mov rbx, rax
         shr rbx, 32
         mov edi, 255
         and ebx, edi
         mov dword[_ZL12key_scancode], ebx
-        and edi, eax
+        and edi, r14d
         mov esi, ebx
         call _ZL17cmm_key_characterhh
-        shl ebx, 16
+        shr r14, 56
         movzx eax, al
         shl eax, 8
-        or eax, ebx
-        mov dword[_ZL11key_editbox], eax
-        mov dword[_ZL3EAX], eax
-        add rsp, 8
+        cmp ebx, 28
+        mov ecx, 3328
+        cmovne ecx, eax
+        test r14b, 1
+        cmove ecx, eax
+        cmp ebx, 53
+        mov eax, 12032
+        cmovne eax, ecx
+        test r14b, 1
+        cmove eax, ecx
+        shl ebx, 16
+        or ebx, eax
+        mov dword[_ZL11key_editbox], ebx
+        mov dword[_ZL3EAX], ebx
         pop rbx
+        pop r14
         pop rbp
         ret
 _ZL12edit_box_keym:

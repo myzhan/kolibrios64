@@ -349,7 +349,8 @@ enum {
 // of keyboard events (e.g. when starting a mouse drag).
 enum { KEY_LSHIFT=1, KEY_RSHIFT=2, KEY_LCTRL=4, KEY_RCTRL=8,
        KEY_LALT=16, KEY_RALT=32, KEY_MODIFIERS=63,
-       KEY_CAPSLOCK=64, KEY_NUMLOCK=128, KEY_SCROLLLOCK=256 };
+       KEY_CAPSLOCK=64, KEY_NUMLOCK=128, KEY_SCROLLLOCK=256,
+       KEY_LWIN=512, KEY_RWIN=1024 };
 extern dword cmm_key_modifiers(void);
 static dword key_modifier;
 static dword GetKeyModifier(void) { return key_modifier=cmm_key_modifiers(); }
@@ -359,11 +360,19 @@ static dword key_scancode,key_editbox,EAX;
 #define AH (((byte *)&EAX)[1])
 extern qword cmm_box_event(void);
 static qword cmm_key;
+static byte cmm_scan_mode,cmm_scan_tail;
+static void SetKeyboardMode(dword mode) {
+    // Switching back to text must not turn a pending E0 tail into text.
+    cmm_scan_mode=mode!=0;
+    if (!cmm_scan_mode) cmm_scan_tail=0;
+}
+static int GetKeyboardMode(void) { return cmm_scan_mode; }
 
 // Physical sides come from the enqueue-time snapshot. The on-screen
 // keyboard can add a modifier without holding either physical key.
 static dword cmm_event_modifiers(word flags) {
     dword mods=((flags>>8)&KEY_MODIFIERS) | ((flags&0x70)<<2);
+    mods |= (flags&0xc000)>>5;
     mods |= flags&3;
     if ((flags&4) && !(mods&(KEY_LCTRL|KEY_RCTRL))) mods |= KEY_LCTRL;
     if ((flags&8) && !(mods&(KEY_LALT|KEY_RALT))) mods |= KEY_LALT;
@@ -386,17 +395,29 @@ static byte cmm_key_character(byte text,byte scan) {
     }
 }
 static dword GetKey(void) {
-    cmm_key=cmm_box_event();
-    key_scancode=(byte)(cmm_key>>32);
+    // In scan mode the original kernel puts a Set 1 byte in AH and
+    // clears the high word. Both bytes of an E0 key share one snapshot.
+    if (!cmm_scan_tail) cmm_key=cmm_box_event();
+    byte scan=(byte)(cmm_key>>32);
+    int extended=(cmm_key>>56)&1;
     key_modifier=cmm_event_modifiers((word)(cmm_key>>40));
-    key_ascii=cmm_key_character((byte)cmm_key,(byte)key_scancode);
+    if (cmm_scan_mode) {
+        cmm_scan_tail=extended && !cmm_scan_tail;
+        key_ascii=cmm_scan_tail ? 0xe0 : scan;
+        key_scancode=0;
+    } else {
+        key_scancode=scan;
+        key_ascii=cmm_key_character((byte)cmm_key,scan);
+        if (extended && scan==SCAN_CODE_ENTER) key_ascii=ASCII_KEY_ENTER;
+        if (extended && scan==0x35) key_ascii='/';
+    }
     key_editbox=(key_scancode<<16)|((dword)key_ascii<<8);
     return EAX=key_editbox;
 }
 static int GetKeys(void) { GetKey(); return key_ascii; }
 static int GetKeyScancode(void) {
     GetKey();
-    return EAX=key_scancode;
+    return EAX=cmm_scan_mode ? key_ascii : key_scancode;
 }
 // DS and ES take byte offsets, including unaligned fields outside IPC.
 typedef word cmm_packed_word __attribute__((aligned(1),may_alias));
@@ -453,6 +474,9 @@ static int WaitEventTimeout(long timeout) {
         cmm_present();
         cmm_dirty=0;
     }
+    // The second byte has already left the kernel queue. Deliver it
+    // before sleeping, but still honor the application's event mask.
+    if (cmm_scan_tail && (cmm_mask&EVM_KEY)) return evKey;
     int mask=16;
 #ifdef CMM_RESIZE
     if (frame_w) {

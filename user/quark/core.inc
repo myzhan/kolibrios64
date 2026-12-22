@@ -4987,49 +4987,64 @@ cmm_LBB55_2:
 _ZL6GetKeyv:
         push rbp
         mov rbp, rsp
+        push r14
         push rbx
-        push rax
         call cmm_box_event
-        mov qword[_ZL7cmm_key], rax
         mov rbx, rax
-        shr rbx, 32
+        shr rax, 40
+        mov ecx, eax
+        shr ecx, 8
+        and ecx, 63
+        mov edx, eax
+        and edx, 112
+        mov esi, eax
+        shr esi, 5
+        and esi, 1536
+        mov edi, eax
+        and edi, 3
+        or edi, esi
+        lea edx, [rdi + 4*rdx]
+        or edx, ecx
+        mov ecx, eax
+        and ecx, 3076
+        mov esi, edx
+        or esi, 4
+        cmp ecx, 4
+        cmovne esi, edx
+        mov ecx, esi
+        or ecx, 16
+        test sil, 48
+        cmovne ecx, esi
+        test al, 8
+        cmove ecx, esi
+        mov qword[_ZL7cmm_key], rbx
+        mov dword[_ZL12key_modifier], ecx
+        mov r14, rbx
+        shr r14, 32
         mov edi, 255
-        and ebx, edi
-        mov dword[_ZL12key_scancode], ebx
-        mov rcx, rax
-        shr rcx, 40
-        mov edx, ecx
-        shr edx, 8
-        and edx, 63
-        mov esi, ecx
-        and esi, 112
-        mov r8d, ecx
-        and r8d, 3
-        lea esi, [r8 + 4*rsi]
-        or esi, edx
-        mov edx, ecx
-        and edx, 3076
-        mov r8d, esi
-        or r8d, 4
-        cmp edx, 4
-        cmovne r8d, esi
-        mov edx, r8d
-        or edx, 16
-        test r8b, 48
-        cmovne edx, r8d
-        test cl, 8
-        cmove edx, r8d
-        mov dword[_ZL12key_modifier], edx
-        and edi, eax
-        mov esi, ebx
+        and r14d, edi
+        mov dword[_ZL12key_scancode], r14d
+        and edi, ebx
+        mov esi, r14d
         call _ZL17cmm_key_characterhh
-        shl ebx, 16
+        shr rbx, 56
         movzx eax, al
         shl eax, 8
-        or eax, ebx
-        mov dword[_ZL11key_editbox], eax
-        add rsp, 8
+        cmp r14d, 28
+        mov ecx, 3328
+        cmovne ecx, eax
+        test bl, 1
+        cmove ecx, eax
+        cmp r14d, 53
+        mov eax, 12032
+        cmovne eax, ecx
+        test bl, 1
+        cmove eax, ecx
+        shl r14d, 16
+        or r14d, eax
+        mov dword[_ZL11key_editbox], r14d
         pop rbx
+        pop r14
         pop rbp
         ret
 _ZL17cmm_key_characterhh:
