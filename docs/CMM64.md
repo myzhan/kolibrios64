@@ -150,7 +150,11 @@ python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
 
 在常规构建的桌面“运行”输入 `dlcmm`，粘贴 HTTP 地址后按回车，Esc 取消。默认保存到 `/tmp0/1/Downloads`，没有该挂载点时用 `/Downloads`。优先采用服务器提供的安全文件名，重名时依次尝试 `1_` 到 `65535_` 前缀。超过 FAT 长文件名限制时，从原文件名开头按完整字符裁剪，保留扩展名。静默下载到指定位置可用 `dlcmm -i http://host/file.bin|/Downloads/file.bin`。显式路径只在成功接收完整响应后覆盖。HTTPS 依赖 APP.INI 中 WebView 的代理设置。
 
-`user/dl/dlcmm.c` 通过同目录的 `controls.cmm`、`settings.cmm` 和 `progress.cmm` 复用原版控件、按键、配置读取和进度文字，入口 `void main(char *param)` 接收命令行。转换器拒绝递归包含。修改程序或运行库后执行以下命令更新常规构建用的汇编。
+开始下载前，按 F3 或点击路径行选择目录，按 F2 指定文件名。另存为对话框会在覆盖已有文件前询问。关闭对话框不会启动下载，取消时保留原设置。长路径在窗口里只显示末尾，写盘使用完整 UTF-8 路径。
+
+下载中按 Esc 取消，空闲时按 Esc 退出。失败后可改地址并按回车重试。下载成功后按回车打开文件，按 N 开始下一次下载。新下载保留目录，恢复自动命名。测速模式不显示目录选择按钮。
+
+`user/dl/dlcmm.c` 通过同目录的 `controls.cmm`、`settings.cmm` 和 `progress.cmm` 复用原版控件、按键、配置读取和进度文字，目录与另存为操作由 `destination.cmm` 调用 PROC_LIB。入口 `void main(char *param)` 接收命令行。转换器拒绝递归包含。修改程序或运行库后执行以下命令更新常规构建用的汇编。
 
 ```sh
 python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc

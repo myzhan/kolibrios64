@@ -16,7 +16,9 @@ enum {
 	BTN_STOP,
 	BTN_DIR,
 	BTN_RUN,
-	BTN_NEW
+	BTN_NEW,
+	BTN_FOLDER,
+	BTN_SAVE_AS
 };
 
 #define PB_COL_ERROR 0xF55353

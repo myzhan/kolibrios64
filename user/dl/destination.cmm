@@ -1,0 +1,51 @@
+// Keep the dialog's writable fields separate from the live download.
+char chosen_path[4096], chosen_dir[4096], chosen_leaf[1024];
+opendialog destination_dialog={2,0,0,0,#chosen_dir,0,#open_dialog_path,
+    #DrawWindow,0,#chosen_path,#chosen_leaf,0,420,0,320,0};
+
+void ChooseDestination(bool save_as) {
+    if (http.transfer || complete || speed_test) return;
+    chosen_path[0]=chosen_leaf[0]=0;
+    strcpy(#chosen_dir,save_dir);
+    if (save_path_set) {
+        // strrchr gives the offset immediately after the separator.
+        dword split=strrchr(filepath,'/');
+        if (split) {
+            strcpy(#chosen_dir,filepath);
+            chosen_dir[split]=0;
+        }
+        if (save_as) strcpy(#chosen_leaf,#filepath+split);
+    }
+    if (!dir_exists(chosen_dir)) strcpy(#chosen_dir,"/");
+    destination_dialog.type=save_as ? 1 : 2;
+    int result=OpenDialog_start(#destination_dialog);
+    if (result==NativeProc::SUCCESS) {
+        strcpy(#save_dir,chosen_dir);
+        save_path_set=save_as;
+        if (save_as) strcpy(#filepath,chosen_path);
+        else filepath[0]=0;
+        InitDownload();
+    } else if (result==NativeProc::UNAVAILABLE) {
+        active_status="Cannot open the file dialog.";
+    }
+    DrawWindow();
+}
+
+void DrawDestination() {
+    const char *name=(save_path_set || staged || complete) ? filepath : save_dir;
+    char display[4096];
+    strcpy(#display,name);
+    utf8rutodos(#display);
+    int len=(int)strlen(display);
+    int left=GAPX+108;
+    int cells=(WIN_W-GAPX-left)/8;
+    WriteTextWithBg(GAPX,WIN_H-48,0xD0,sc.work_text,"Download to:",sc.work);
+    if (len>cells) {
+        WriteTextWithBg(left,WIN_H-48,0xD0,sc.work_text,"...",sc.work_light);
+        left+=24;
+        name=display+len-cells+3;
+    } else name=display;
+    WriteTextWithBg(left,WIN_H-48,0xD0,sc.work_text,name,sc.work_light);
+    if (!http.transfer && !complete)
+        DefineHiddenButton(GAPX,WIN_H-50,WIN_W-2*GAPX,20,BTN_FOLDER);
+}

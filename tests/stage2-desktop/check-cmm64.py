@@ -773,8 +773,54 @@ void main() {
         server.requests.clear()
         v=fat['Fat32'](disk.read_bytes(),long_names=True)
         assert not {'image','speed.bin','1_speed.bin'} & {e.name.lower() for e in v.readdir('/Downloads')}
-        server.fixtures['/fromweb']=(b'fromweb.zip',archive.getvalue())
         origin='http://10.0.2.2:'+str(server.server_address[1])
+        launch('dlcmm')
+        dx,dy=ui.wait('DLCMM destination controls',download_manager)
+        def set_download_url(path):
+            ui.key('ctrl-a')
+            for ch in origin+path:
+                ui.key(HTTP['KEYS'].get(ch,ch))
+        def choose_folder():
+            ui.wait('DL folder picker',lambda f:picker_visible(f,'Choose folder'))
+        def download_ready():
+            ui.wait('DL ready',text(125+dx,198+dy,'Ready to download',bg='ddd7cf'))
+        def download_done():
+            ui.wait('DL complete',text(125+dx,198+dy,'Download completed successfully.',bg='ddd7cf'))
+        set_download_url('/named')
+        ui.key('f3')
+        choose_folder()
+        ui.key('backspace')
+        ui.key('f4')
+        download_ready()
+        ui.key('f2')
+        ui.wait('DL save as',lambda f:picker_visible(f,'Save file'))
+        for key in ('m','y','spc','f','i','l','e','dot','b','i','n','ret'):
+            ui.key(key)
+        download_ready()
+        ui.click(200+dx,235+dy)
+        choose_folder()
+        ui.key('esc')
+        download_ready()
+        assert not server.requests
+        ui.key('ret')
+        download_done()
+        v=fat['Fat32'](disk.read_bytes(),long_names=True)
+        assert v.read('/my file.bin')==b'name'
+        ui.key('n')
+        download_ready()
+        set_download_url('/short.bin')
+        ui.key('ret')
+        ui.wait('DL short response',text(125+dx,198+dy,'Download interrupted, nothing saved.',bg='ddd7cf'))
+        set_download_url('/speed')
+        ui.key('ret')
+        download_done()
+        v=fat['Fat32'](disk.read_bytes(),long_names=True)
+        assert v.read('/my file.bin')==b'name' and v.read('/speed.bin')==HTTP['PAYLOAD'][:37]
+        assert 'short.bin' not in {e.name.lower() for e in v.root()}
+        assert [r[1] for r in server.requests]==['/named','/short.bin','/speed']
+        ui.key('esc')
+        server.requests.clear()
+        server.fixtures['/fromweb']=(b'fromweb.zip',archive.getvalue())
         launch('webview '+origin+'/fromweb')
         dx,dy=ui.wait('WebView hands its connection to DLCMM',download_manager)
         ui.wait('DLCMM shows the original URL',text(127+dx,146+dy,origin+'/fromweb','000000','ffffff'))

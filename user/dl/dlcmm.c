@@ -8,6 +8,7 @@
 #include "../lib/obj/box_lib.h"
 #include "../lib/obj/http.h"
 #include "../lib/fs.h"
+#include "../lib/obj/proc_lib.h"
 #include "controls.cmm"
 
 char settings_file[256], proxy_address[256];
@@ -18,13 +19,15 @@ http_handoff web;
 bool from_web;
 checkbox autoclose;
 #include "progress.cmm"
-char filepath[4096];
-const char *save_dir, *active_status;
+char filepath[4096], save_dir[4096];
+const char *active_status;
 bool invisible, open_file, save_path_set, staged, complete, speed_test;
 int redirect_count, attempt, win_x, win_y;
 int image_action;
 char test_result[80];
 qword start_time, last_draw;
+
+#include "destination.cmm"
 
 void DrawDlButton(int x,int id,const char *t) {
     DrawCaptButton(x,102,BUT_W,24,id,sc.work_button,sc.work_button_text,t);
@@ -39,7 +42,13 @@ void DrawWindow() {
         DrawDlButton(GAPX,BTN_RUN,"Open file");
         DrawDlButton((WIN_W-BUT_W)/2,BTN_DIR," Show in folder ");
         DrawDlButton(WIN_W-BUT_W-GAPX,BTN_NEW,"New download");
-    } else DrawDlButton((WIN_W-BUT_W)/2,BTN_START,speed_test ? "Start test" : "Download");
+    } else {
+        if (!speed_test) {
+            DrawDlButton(GAPX,BTN_FOLDER,"Folder...  F3");
+            DrawDlButton(WIN_W-BUT_W-GAPX,BTN_SAVE_AS,"Save as...  F2");
+        }
+        DrawDlButton((WIN_W-BUT_W)/2,BTN_START,speed_test ? "Start test" : "Download");
+    }
     WriteTextWithBg(GAPX,pb.top+22,0xD0,sc.work_text,active_status,sc.work);
     DrawBar(GAPX,WIN_H-58,WIN_W-GAPX-GAPX,1,sc.work_light);
     DrawBar(GAPX,WIN_H-57,WIN_W-GAPX-GAPX,1,sc.work_dark);
@@ -47,8 +56,7 @@ void DrawWindow() {
         WriteText(GAPX,WIN_H-48,0x90,sc.work_text,"Network speed test. No file is saved.");
         WriteText(GAPX,WIN_H-24,0x90,sc.work_text,"Enter to retry    N for a new URL    Esc to cancel or close");
     } else {
-        WriteTextWithBg(GAPX,WIN_H-48,0xD0,sc.work_text,"Download to:",sc.work);
-        WriteTextWithBg(GAPX+108,WIN_H-48,0xD0,sc.work_text,filepath[0]?filepath:save_dir,sc.work_light);
+        DrawDestination();
         autoclose.draw(GAPX,WIN_H-24);
     }
     edit_box_draw stdcall (#ed);
@@ -121,7 +129,9 @@ bool choose_name() {
         if ((*p&192)!=128) units+=*p>=240 ? 2 : 1;
     unsigned bytes=(unsigned)strlen(leaf);
     while (attempt<=65535) {
-        if (!strcpy(#filepath,save_dir) || !chrcat(#filepath,'/')) return false;
+        if (!strcpy(#filepath,save_dir)) return false;
+        unsigned dir_len=(unsigned)strlen(filepath);
+        if (!dir_len || (filepath[dir_len-1]!='/' && !chrcat(#filepath,'/'))) return false;
         unsigned base=(unsigned)strlen(filepath);
         if (attempt && (!strcat(#filepath,itoa(attempt)) || !chrcat(#filepath,'_'))) return false;
         attempt++;
@@ -270,8 +280,18 @@ void ProcessButtonClick(int id) {
     if (autoclose.click(id)) return;
     switch (id) {
         case BTN_EXIT: DlExit(); break;
-        case BTN_START: StartDownloading(); break;
-        case BTN_STOP: StopDownloading(); InitDownload(); DrawWindow(); break;
+        case BTN_FOLDER: ChooseDestination(false); break;
+        case BTN_SAVE_AS: ChooseDestination(true); break;
+        case BTN_START:
+            if (complete) RunProgram("/SYS/@OPEN",#filepath);
+            else StartDownloading();
+            break;
+        case BTN_STOP:
+            if (!http.transfer) DlExit();
+            StopDownloading();
+            InitDownload();
+            DrawWindow();
+            break;
         case BTN_NEW:
             speed_test=save_path_set=open_file=false;
             image_action=0;
@@ -288,7 +308,7 @@ void main(char *param) {
     load_dll(libHTTP, #http_lib_init,1);
     LoadIniConfig();
     sc.get();
-    save_dir=dir_exists("/tmp0/1") ? DEFAULT_SAVE_DIR : "/Downloads";
+    strcpy(#save_dir,dir_exists("/tmp0/1") ? DEFAULT_SAVE_DIR : "/Downloads");
     autoclose.text="Close this window when download completes";
     autoclose.id=32;
     InitDownload();
@@ -350,8 +370,12 @@ void main(char *param) {
             case evMouse: edit_box_mouse stdcall (#ed); break;
             case evButton: ProcessButtonClick(@GetButtonID()); break;
             case evKey:
-                if (!speed_test) ProcessKeyPress();
-                else {
+                if (!speed_test) {
+                    ProcessKeyPress();
+                    if (key_scancode==0x3c) ChooseDestination(true);
+                    if (key_scancode==0x3d) ChooseDestination(false);
+                    if (complete && key_scancode==49) ProcessButtonClick(BTN_NEW);
+                } else {
                     GetKey();
                     if (key_scancode==SCAN_CODE_ESC) {
                         if (!http.transfer) DlExit();
@@ -366,6 +390,11 @@ void main(char *param) {
                 break;
             case evReDraw: DrawWindow(); break;
         }
-        MonitorProgress();
+        // Drain queued spans before sleeping, but bound work between UI events.
+        for (int burst=0;http.transfer && burst<32;burst++) {
+            dword before=http.content_received;
+            MonitorProgress();
+            if (http.content_received==before) break;
+        }
     }
 }
