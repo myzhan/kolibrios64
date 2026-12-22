@@ -261,7 +261,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
-PathShow 宿主用例检查恰好填满、窄字段、原地缩写及输出缓冲区边界，客体检查带背景的路径文字。Eolite 的 `python3 -B user/eolite/check.py` 另查中文双格字符和西里尔字符的显示宽度。
+PathShow 宿主用例检查恰好填满、窄字段、原地缩写及输出缓冲区边界，宿主还覆盖截断、代理码点和过长编码。客体检查带背景的路径文字，从 CJK16 字库独立计算“中”的 16×16 和 12×9 点阵，核对后续 ASCII 字符位置。Eolite 的 `python3 -B user/eolite/check.py` 另查中文双格字符和西里尔字符的显示宽度。
 
 BoxLib 宿主用例覆盖横纵滚动条的移动范围、两端箭头、抓取偏移、拖出边界、极小尺寸、空内容和 32 位最大行数。Quark 用例在浅色主题下检查滑块两端像素和实际显示的首行，验证抓住滑块下缘不会跳行、拖出轨道可到底、点击空白轨道可回到开头。ImageEditor 打开 800×700 的 PNG，通过画布左上角的定位像素检查横纵箭头各前进一个像素、拖到最右端和最下端。
 

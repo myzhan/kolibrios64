@@ -38,6 +38,7 @@ void scrollbar_h_draw(scroll_bar *,const BoxCanvas *);
 void scrollbar_v_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
 void scrollbar_h_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
 
+enum { PATHSHOW_UTF8=1 };
 // C-- PathShow_data with native pointers and a checked output capacity.
 typedef struct {
     unsigned type;

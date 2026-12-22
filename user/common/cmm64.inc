@@ -270,6 +270,15 @@ cmm_font6:
 cmm_font8:
         file '../charsets/fonts/Unicode-8x16.raw':0,128*16
 include 'font866.inc'
+if used compact_unicode_glyph
+text_unicode_font:
+        file '../charsets/fonts/Unicode-8x16.raw'
+text_unicode_font_end:
+        include 'compact-text.inc'
+end if
+if used load_bounded
+        include 'fileio.inc'
+end if
 if used cmm_box_event
 cmm_box_event:
         mov     eax,SYS_SYSTEM

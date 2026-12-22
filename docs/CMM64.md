@@ -295,7 +295,9 @@ PathShow_prepare stdcall (#FileShow);
 PathShow_draw stdcall (#FileShow);
 ```
 
-控件按 CP866 字节计宽。文件系统路径可调用 `DrawPathUTF8(x,y,width,font,ink,path)` 转换显示副本，字体 0 和 1 分别为 6×9 和 8×16。路径过长时保留前六格和末尾。空间不足十格时优先保留末尾。保存和打开文件仍使用原始路径。
+默认按 CP866 字节计宽。对 UTF-8 路径可把 `PathShow_data.type` 设为 `PATHSHOW_UTF8`，工作区按字节分配并预留结尾零。也可直接调用 `DrawPathUTF8(x,y,width,font,ink,path)`。字体 0 和 1 分别为 6×9 和 8×16。路径过长时保留前六格和末尾，空间不足十格时优先保留末尾。打开和保存仍使用原始路径。
+
+一般文字可用 `WriteTextUTF8(x,y,style,ink,text)`，其中 `0x80` 选小字，`0x90` 选大字。U+3000 至 U+9FFF 占两格，第一次显示时从 `/FONTS/CJK16.RAW` 加载字形。缺少字库时用问号占位并保留双格间距。其他字符使用内置 Unicode 字库，超出覆盖范围时显示问号。编辑框仍按 CP866 输入。
 
 ### 剪贴板
 

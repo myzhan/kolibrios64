@@ -11,12 +11,12 @@ static unsigned path_show_format(char *out,unsigned capacity,const char *src,
         ++n;
         if (width) while (((unsigned char)src[n]&192)==128) ++n;
     }
-    if (!width && cells>=capacity) cells=capacity-1;
+    if (!width && cells>=capacity) { cells=capacity-1; exact=0; }
     unsigned head=n,tail=n,dots=0;
-    if (total>cells || (total==cells && exact && cells>=10)) {
+    if (n>=capacity || total>cells || (total==cells && exact && cells>=10)) {
         // In narrow fields prefer a useful suffix over a partial prefix.
-        dots=cells>3 ? 3 : 0;
-        unsigned keep=cells>=10 ? 6 : 0;
+        dots=cells>3 && capacity>3 ? 3 : 0;
+        unsigned keep=cells>=10 && total>=cells ? 6 : 0;
         unsigned used=0;
         head=0;
         while (head<n && used<keep) {
@@ -36,9 +36,16 @@ static unsigned path_show_format(char *out,unsigned capacity,const char *src,
             tail=prev;
         }
     }
-    // UTF-8 callers reserve the full source size. OEM callers may use
-    // a buffer as small as the visible field plus its terminator.
-    if (head+dots+(n-tail)>=capacity) { out[0]=0; return n; }
+    // A byte-limited UTF-8 work area may run out of space before the
+    // display runs out of cells. Drop the prefix first, then keep as
+    // much of the complete suffix as fits alongside the dots.
+    if (head+dots+(n-tail)>=capacity) {
+        head=0;
+        while (tail<n && dots+n-tail>=capacity) {
+            ++tail;
+            if (width) while (((unsigned char)src[tail]&192)==128) ++tail;
+        }
+    }
     for (unsigned i=0;i<head;i++) out[i]=src[i];
     for (unsigned i=0;i<dots;i++) out[head+i]='.';
     for (unsigned i=tail;i<n;i++) out[head+dots+i-tail]=src[i];

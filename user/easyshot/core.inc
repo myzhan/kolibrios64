@@ -73,7 +73,7 @@ cmm_LBB0_5:
         mov eax, r14d
         imul eax, ebx
         cmp eax, dword[cmm_frame_pixels]
-        ja cmm_LBB0_32
+        ja cmm_LBB0_28
         mov r15d, dword[_ZL2sc+20]
         cmp dword[frame_w], ebx
         jne cmm_LBB0_10
@@ -98,7 +98,7 @@ cmm_LBB0_10:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB0_32
+        js cmm_LBB0_28
         mov dword[_ZL8cmm_left], r12d
         mov dword[_ZL7cmm_top], r13d
         mov dword[frame_w], ebx
@@ -217,57 +217,34 @@ cmm_LBB0_16:
         add ebx, 5
         jmp cmm_LBB0_16
 cmm_LBB0_17:
-        mov r14d, dword[frame_w]
+        mov ecx, dword[frame_w]
         mov rax, qword[status]
         test rax, rax
-        sete cl
-        cmp r14d, 37
-        setl dl
-        or dl, cl
-        jne cmm_LBB0_29
-        mov r15d, dword[_ZL2sc+32]
-        mov r12d, dword[_ZL2sc+12]
-        xor ecx, ecx
-cmm_LBB0_19:
-        cmp rcx, 4094
-        ja cmm_LBB0_22
-        mov dl, byte[rax + rcx]
-        test dl, dl
-        je cmm_LBB0_22
-        mov byte[rbp + rcx - 4192], dl
-        inc rcx
-        jmp cmm_LBB0_19
-cmm_LBB0_22:
-        xor r13d, r13d
-        mov byte[rbp + rcx - 4192], r13b
-        lea rbx, [rbp - 4192]
-        mov rdi, rbx
-        call _ZL10cmm_lengthPKc
-        mov rdi, rbx
-        mov esi, eax
-        xor edx, edx
-        call _ZL10cmm_to_oemPcjj
-        test rax, rax
-        mov ecx, 0
-        cmovg rcx, rax
-        mov byte[rbp + rcx - 4192], r13b
-        mov rax, 5066777214058496
-        mov qword[rbp - 96], rax
+        sete dl
+        cmp ecx, 37
+        setl sil
+        or sil, dl
+        jne cmm_LBB0_25
+        mov edx, dword[_ZL2sc+12]
+        mov esi, dword[_ZL2sc+32]
+        mov rdi, 5066777214058497
+        mov qword[rbp - 96], rdi
         mov word[rbp - 88], 8
-        add r14d, -36
-        mov word[rbp - 86], r14w
-        mov rax, 4294967297
-        mov qword[rbp - 84], rax
-        mov dword[rbp - 76], r15d
-        mov dword[rbp - 72], r12d
-        mov qword[rbp - 64], rbx
-        mov qword[rbp - 56], rbx
+        add ecx, -36
+        mov word[rbp - 86], cx
+        mov rcx, 4294967297
+        mov qword[rbp - 84], rcx
+        mov dword[rbp - 76], esi
+        mov dword[rbp - 72], edx
+        mov qword[rbp - 64], rax
+        lea rax, [rbp - 4192]
+        mov qword[rbp - 56], rax
         mov rax, 17592186044416
         mov qword[rbp - 48], rax
         call _ZL12cmm_load_boxi
         mov rax, qword[_ZZL16PathShow_preparemE7prepare]
         test rax, rax
-        jne cmm_LBB0_25
+        jne cmm_LBB0_21
         mov rdx, qword[_ZL7cmm_box]
         lea rcx, [cmm_L_str_20]
         push 10
@@ -277,15 +254,15 @@ cmm_LBB0_22:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB0_32
+        jle cmm_LBB0_28
         mov qword[_ZZL16PathShow_preparemE7prepare], rax
-cmm_LBB0_25:
+cmm_LBB0_21:
         lea rdi, [rbp - 96]
         call rax
         call _ZL10cmm_canvasv
         mov rax, qword[_ZZL13PathShow_drawmE4draw]
         test rax, rax
-        jne cmm_LBB0_28
+        jne cmm_LBB0_24
         mov rdx, qword[_ZL7cmm_box]
         lea rcx, [cmm_L_str_29]
         push 10
@@ -295,15 +272,18 @@ cmm_LBB0_25:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB0_32
+        jle cmm_LBB0_28
         mov qword[_ZZL13PathShow_drawmE4draw], rax
-cmm_LBB0_28:
-        lea rsi, [_ZZL10cmm_canvasvE6canvas]
+cmm_LBB0_24:
         lea rdi, [rbp - 96]
+        cmp dword[rdi], 1
+        lea rcx, [_ZZL13PathShow_drawmE7unicode]
+        lea rsi, [_ZZL10cmm_canvasvE6canvas]
+        cmove rsi, rcx
         call rax
-cmm_LBB0_29:
+cmm_LBB0_25:
         cmp byte[show_settings], 0
-        je cmm_LBB0_31
+        je cmm_LBB0_27
         mov ecx, dword[_ZL2sc+32]
         lea r8, [cmm_L_str_5]
         push 18
@@ -383,7 +363,7 @@ cmm_LBB0_29:
         call _ZL14DrawCaptButtoniiiijjjPKc
         pop rax
         pop rcx
-cmm_LBB0_31:
+cmm_LBB0_27:
         add rsp, 4152
         pop rbx
         pop r12
@@ -392,7 +372,7 @@ cmm_LBB0_31:
         pop r15
         pop rbp
         ret
-cmm_LBB0_32:
+cmm_LBB0_28:
         call _ZL11ExitProcessv
 _ZL14DrawCaptButtoniiiijjjPKc:
         push rbp
@@ -1103,7 +1083,7 @@ cmm_LBB14_8:
         jmp cmm_LBB14_8
 cmm_LBB14_11:
         cmp sil, dil
-        jne cmm_LBB14_70
+        jne cmm_LBB14_74
         push 13
         pop rdi
         push 82
@@ -1137,13 +1117,13 @@ cmm_LBB14_11:
         jmp cmm_call
 cmm_LBB14_13:
         test al, 16
-        jne cmm_LBB14_100
+        jne cmm_LBB14_104
         bt eax, 11
-        jb cmm_LBB14_85
+        jb cmm_LBB14_89
         test al, 2
-        jne cmm_LBB14_91
+        jne cmm_LBB14_95
         test al, 1
-        je cmm_LBB14_86
+        je cmm_LBB14_90
         call cmm_box_event
         mov r13, rax
         mov qword[_ZL7cmm_key], rax
@@ -1181,9 +1161,9 @@ cmm_LBB14_13:
         cmp r12d, 80
         je cmm_LBB14_39
         cmp r12d, 1
-        je cmm_LBB14_100
+        je cmm_LBB14_104
         cmp byte[show_settings], 1
-        jne cmm_LBB14_85
+        jne cmm_LBB14_89
         test r14b, r14b
         je cmm_LBB14_40
         movzx esi, bl
@@ -1199,7 +1179,7 @@ cmm_LBB14_25:
         mov byte[recording], 0
 cmm_LBB14_26:
         call _Z10DrawWindowv
-        jmp cmm_LBB14_70
+        jmp cmm_LBB14_74
 cmm_LBB14_27:
         movzx eax, word[rcx + rdi - 4]
         cmp eax, 10
@@ -1211,11 +1191,11 @@ cmm_LBB14_27:
         cmp eax, 13
         je cmm_LBB14_38
         cmp eax, 1
-        je cmm_LBB14_100
+        je cmm_LBB14_104
         mov ecx, eax
         and ecx, 65534
         cmp cx, 14
-        jne cmm_LBB14_85
+        jne cmm_LBB14_89
         xor ecx, ecx
         cmp ax, 15
         sete cl
@@ -1223,16 +1203,16 @@ cmm_LBB14_27:
         jmp cmm_LBB14_34
 cmm_LBB14_35:
         call _Z19EventRecordingClickv
-        jmp cmm_LBB14_85
+        jmp cmm_LBB14_89
 cmm_LBB14_36:
         call _Z20EventScreenshotClickv
-        jmp cmm_LBB14_85
+        jmp cmm_LBB14_89
 cmm_LBB14_37:
         xor byte[show_settings], 1
-        jmp cmm_LBB14_85
+        jmp cmm_LBB14_89
 cmm_LBB14_38:
         call _Z24EventChooseSavePathClickv
-        jmp cmm_LBB14_85
+        jmp cmm_LBB14_89
 cmm_LBB14_39:
         xor eax, eax
         cmp r12d, 72
@@ -1240,7 +1220,7 @@ cmm_LBB14_39:
         lea edi, [2*rax - 1]
 cmm_LBB14_34:
         call _Z11ChangeDelayi
-        jmp cmm_LBB14_85
+        jmp cmm_LBB14_89
 cmm_LBB14_40:
         xor ebx, ebx
 cmm_LBB14_41:
@@ -1338,7 +1318,7 @@ cmm_LBB14_52:
         lea r8, [rbp - 48]
         call cmm_clip_read
         cmp rax, r15
-        jne cmm_LBB14_69
+        jne cmm_LBB14_73
         lea eax, [r15 + 12]
         mov dword[rbx], eax
         mov eax, dword[rbp - 48]
@@ -1354,13 +1334,13 @@ cmm_LBB14_52:
         mov dword[rbx + 8], eax
 cmm_LBB14_62:
         mov byte[rbx + r15 + 12], 0
-        mov eax, dword[rbx]
-        mov esi, eax
-        add esi, -12
+        mov ecx, dword[rbx]
+        mov eax, ecx
+        add eax, -12
         je cmm_LBB14_66
-        add eax, -13
-        cmp byte[r14 + rax], 0
-        cmove esi, eax
+        add ecx, -13
+        cmp byte[r14 + rcx], 0
+        cmove eax, ecx
         jmp cmm_LBB14_67
 cmm_LBB14_64:
         movzx r8d, al
@@ -1371,49 +1351,69 @@ cmm_LBB14_64:
         call qword[_ZL7cmm_box+32]
 cmm_LBB14_65:
         mov dword[next_number], 1
-        jmp cmm_LBB14_85
+        jmp cmm_LBB14_89
 cmm_LBB14_66:
-        xor esi, esi
+        xor eax, eax
 cmm_LBB14_67:
-        mov edx, dword[rbx + 8]
-        mov rdi, r14
-        call _ZL10cmm_to_oemPcjj
+        mov r12d, eax
+        test eax, eax
+        je cmm_LBB14_71
+        mov r15d, dword[rbx + 8]
+        cmp r15d, 1
+        je cmm_LBB14_71
+        mov rdi, r12
+        call _ZL16cmm_try_allocatem
         test rax, rax
-        jle cmm_LBB14_69
+        je cmm_LBB14_73
+        mov r13, rax
+        mov rdi, r14
+        mov rsi, rax
+        mov edx, r12d
+        mov ecx, r15d
+        call cmm_clip_convert
+        mov r12, rax
+        mov eax, dword[r13 - 16]
+        lea rdx, [_ZL8cmm_bins]
+        mov rcx, qword[rdx + 8*rax]
+        mov qword[r13], rcx
+        mov qword[rdx + 8*rax], r13
+cmm_LBB14_71:
+        test r12, r12
+        jle cmm_LBB14_73
         lea rdi, [edit_save]
         lea rsi, [_ZZL10cmm_canvasvE6canvas]
         mov rdx, r14
-        mov ecx, eax
+        mov ecx, r12d
         call qword[_ZL7cmm_box+24]
-cmm_LBB14_69:
+cmm_LBB14_73:
         mov eax, dword[rbx - 16]
         lea rdx, [_ZL8cmm_bins]
         mov rcx, qword[rdx + 8*rax]
         mov qword[rbx], rcx
         mov qword[rdx + 8*rax], rbx
         jmp cmm_LBB14_65
-cmm_LBB14_70:
+cmm_LBB14_74:
         cmp byte[recording], 1
         push -1
         pop r13
-        jne cmm_LBB14_72
+        jne cmm_LBB14_76
         call cmm_ticks
         mov r13, qword[deadline]
         sub r13, rax
         mov eax, 0
         cmovb r13, rax
-cmm_LBB14_72:
+cmm_LBB14_76:
         cmp byte[_ZZL16WaitEventTimeoutlE7started], 0
-        je cmm_LBB14_84
+        je cmm_LBB14_88
         cmp byte[_ZL9cmm_dirty], 1
-        jne cmm_LBB14_75
+        jne cmm_LBB14_79
         call cmm_present
         mov byte[_ZL9cmm_dirty], 0
-cmm_LBB14_75:
+cmm_LBB14_79:
         mov byte[_ZL17cmm_pending_mouse], 0
         mov ebx, dword[_ZL5mouse.2]
         mov rax, r13
-cmm_LBB14_76:
+cmm_LBB14_80:
         add rax, -1
         mov qword[rbp - 64], rax
         mov rcx, r13
@@ -1423,7 +1423,7 @@ cmm_LBB14_76:
         test bl, 7
         cmove rcx, r13
         mov qword[rbp - 72], rcx
-cmm_LBB14_77:
+cmm_LBB14_81:
         mov esi, 2067
         push 15
         pop rdi
@@ -1432,32 +1432,32 @@ cmm_LBB14_77:
         xor r8d, r8d
         call cmm_call
         test bl, 7
-        je cmm_LBB14_99
+        je cmm_LBB14_103
         test rax, rax
-        jne cmm_LBB14_99
+        jne cmm_LBB14_103
         mov r12d, dword[_ZL5mouse.0]
         mov r14d, dword[_ZL5mouse.1]
         mov r15d, dword[_ZL5mouse.2]
         mov byte[_ZL17cmm_pending_mouse], 0
         call _ZL13cmm_mouse_getv
         cmp r12d, dword[_ZL5mouse.0]
-        jne cmm_LBB14_90
+        jne cmm_LBB14_94
         cmp r14d, dword[_ZL5mouse.1]
-        jne cmm_LBB14_90
+        jne cmm_LBB14_94
         mov eax, dword[_ZL5mouse.2]
         xor r15d, eax
         and r15d, 7
         and eax, 1792
         or eax, r15d
-        jne cmm_LBB14_90
+        jne cmm_LBB14_94
         test r13, r13
-        js cmm_LBB14_77
+        js cmm_LBB14_81
         cmp r13, 2
         mov rax, qword[rbp - 64]
         mov r13, rax
-        jae cmm_LBB14_76
-        jmp cmm_LBB14_86
-cmm_LBB14_84:
+        jae cmm_LBB14_80
+        jmp cmm_LBB14_90
+cmm_LBB14_88:
         mov byte[_ZZL16WaitEventTimeoutlE7started], 1
         push 13
         pop rdi
@@ -1468,30 +1468,30 @@ cmm_LBB14_84:
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
-cmm_LBB14_85:
+cmm_LBB14_89:
         call _Z10DrawWindowv
-cmm_LBB14_86:
+cmm_LBB14_90:
         cmp byte[recording], 1
-        jne cmm_LBB14_70
+        jne cmm_LBB14_74
         call cmm_ticks
         cmp rax, qword[deadline]
-        jb cmm_LBB14_70
+        jb cmm_LBB14_74
         call _Z14MakeScreenshotv
         test al, al
         je cmm_LBB14_25
         call _Z9NextFramev
         jmp cmm_LBB14_26
-cmm_LBB14_90:
+cmm_LBB14_94:
         mov byte[_ZL17cmm_pending_mouse], 1
-cmm_LBB14_91:
+cmm_LBB14_95:
         call _ZL13cmm_mouse_getv
         test byte[_ZL5mouse.2+1], 1
         lea rdi, [_ZL11cmm_buttons]
-        jne cmm_LBB14_94
-cmm_LBB14_92:
+        jne cmm_LBB14_98
+cmm_LBB14_96:
         mov byte[_ZL17cmm_pending_mouse], 1
         cmp byte[show_settings], 1
-        jne cmm_LBB14_86
+        jne cmm_LBB14_90
         call _ZL10cmm_canvasv
         mov edx, dword[_ZL5mouse.0]
         mov ecx, dword[_ZL5mouse.1]
@@ -1499,30 +1499,30 @@ cmm_LBB14_92:
         lea rdi, [edit_save]
         lea rsi, [_ZZL10cmm_canvasvE6canvas]
         call qword[_ZL7cmm_box+40]
-        jmp cmm_LBB14_86
-cmm_LBB14_94:
+        jmp cmm_LBB14_90
+cmm_LBB14_98:
         mov ecx, dword[_ZL9cmm_count]
         mov eax, dword[_ZL5mouse.0]
         mov edx, dword[_ZL5mouse.1]
         imul rcx, rcx, 20
-cmm_LBB14_95:
+cmm_LBB14_99:
         test rcx, rcx
-        je cmm_LBB14_92
+        je cmm_LBB14_96
         mov esi, eax
         sub esi, dword[rcx + rdi - 20]
         cmp esi, dword[rcx + rdi - 12]
-        jae cmm_LBB14_98
+        jae cmm_LBB14_102
         mov esi, edx
         sub esi, dword[rcx + rdi - 16]
         cmp esi, dword[rcx + rdi - 8]
         jb cmm_LBB14_27
-cmm_LBB14_98:
+cmm_LBB14_102:
         add rcx, -20
-        jmp cmm_LBB14_95
-cmm_LBB14_99:
+        jmp cmm_LBB14_99
+cmm_LBB14_103:
         test rax, rax
         jns cmm_LBB14_13
-cmm_LBB14_100:
+cmm_LBB14_104:
         call _ZL11ExitProcessv
 _ZL11ExitProcessv:
         push rbp
@@ -1550,120 +1550,13 @@ cmm_LBB16_1:
 cmm_LBB16_4:
         pop rbp
         ret
-_ZL10cmm_to_oemPcjj:
-        push rbp
-        mov rbp, rsp
-        push r15
-        push r14
-        push r12
-        push rbx
-        test esi, esi
-        sete al
-        cmp edx, 1
-        sete cl
-        or cl, al
-        mov eax, esi
-        jne cmm_LBB17_4
-        mov ebx, edx
-        mov r14d, esi
-        mov r15, rdi
-        mov rdi, rax
-        call _ZL16cmm_try_allocatem
-        test rax, rax
-        je cmm_LBB17_2
-        mov r12, rax
-        mov rdi, r15
-        mov rsi, rax
-        mov edx, r14d
-        mov ecx, ebx
-        call cmm_clip_convert
-        mov ecx, dword[r12 - 16]
-        lea rdx, [_ZL8cmm_bins]
-        mov rsi, qword[rdx + 8*rcx]
-        mov qword[r12], rsi
-        mov qword[rdx + 8*rcx], r12
-        jmp cmm_LBB17_4
-cmm_LBB17_2:
-        push -1
-        pop rax
-cmm_LBB17_4:
-        pop rbx
-        pop r12
-        pop r14
-        pop r15
-        pop rbp
-        ret
-_ZL16cmm_try_allocatem:
-        push rbp
-        mov rbp, rsp
-        push r14
-        push rbx
-        xor eax, eax
-        push 16
-        pop rcx
-        lea rdx, [_ZL8cmm_bins]
-        xor ebx, ebx
-cmm_LBB18_1:
-        cmp rcx, rdi
-        jae cmm_LBB18_4
-        cmp ebx, 22
-        je cmm_LBB18_11
-        inc ebx
-        add rcx, rcx
-        add rdx, 8
-        jmp cmm_LBB18_1
-cmm_LBB18_4:
-        mov rax, qword[rdx]
-        test rax, rax
-        je cmm_LBB18_6
-        mov rcx, qword[rax]
-        mov qword[rdx], rcx
-        jmp cmm_LBB18_11
-cmm_LBB18_6:
-        mov rdx, qword[_ZZL16cmm_try_allocatemE4used]
-        lea r14, [rcx + rdx]
-        add r14, 16
-        cmp r14, qword[_ZZL16cmm_try_allocatemE6mapped]
-        jbe cmm_LBB18_7
-        lea rdx, [r14 + 65535]
-        and rdx, -65536
-        mov qword[_ZZL16cmm_try_allocatemE6mapped], rdx
-        push 13
-        pop rdi
-        push 57
-        pop rsi
-        xor ecx, ecx
-        xor r8d, r8d
-        call cmm_call
-        test rax, rax
-        js cmm_LBB18_12
-        mov qword[_ZZL16cmm_try_allocatemE4base], rax
-        mov rdx, qword[_ZZL16cmm_try_allocatemE4used]
-        jmp cmm_LBB18_10
-cmm_LBB18_7:
-        mov rax, qword[_ZZL16cmm_try_allocatemE4base]
-cmm_LBB18_10:
-        add rax, rdx
-        add rax, 16
-        mov dword[rax - 16], ebx
-        mov qword[_ZZL16cmm_try_allocatemE4used], r14
-cmm_LBB18_11:
-        pop rbx
-        pop r14
-        pop rbp
-        ret
-cmm_LBB18_12:
-        mov rax, qword[_ZZL16cmm_try_allocatemE4used]
-        mov qword[_ZZL16cmm_try_allocatemE6mapped], rax
-        xor eax, eax
-        jmp cmm_LBB18_11
 _ZL12cmm_load_boxi:
         push rbp
         mov rbp, rsp
         push rbx
         push rax
         cmp qword[_ZL7cmm_box], 0
-        jne cmm_LBB19_10
+        jne cmm_LBB17_10
         lea rdx, [cmm_L_str_21]
         push 10
         pop rdi
@@ -1673,7 +1566,7 @@ _ZL12cmm_load_boxi:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB19_12
+        js cmm_LBB17_12
         mov rbx, rax
         lea rcx, [cmm_L_str_22]
         push 10
@@ -1684,7 +1577,7 @@ _ZL12cmm_load_boxi:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB19_11
+        jle cmm_LBB17_11
         mov qword[_ZL7cmm_box+8], rax
         lea rcx, [cmm_L_str_23]
         push 10
@@ -1695,7 +1588,7 @@ _ZL12cmm_load_boxi:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB19_11
+        jle cmm_LBB17_11
         mov qword[_ZL7cmm_box+16], rax
         lea rcx, [cmm_L_str_24]
         push 10
@@ -1706,7 +1599,7 @@ _ZL12cmm_load_boxi:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB19_11
+        jle cmm_LBB17_11
         mov qword[_ZL7cmm_box+24], rax
         lea rcx, [cmm_L_str_25]
         push 10
@@ -1717,7 +1610,7 @@ _ZL12cmm_load_boxi:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB19_11
+        jle cmm_LBB17_11
         mov qword[_ZL7cmm_box+32], rax
         lea rcx, [cmm_L_str_26]
         push 10
@@ -1728,27 +1621,27 @@ _ZL12cmm_load_boxi:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB19_11
+        jle cmm_LBB17_11
         mov qword[_ZL7cmm_box+40], rax
         lea rsi, [cmm_L_str_27]
         lea rdx, [_ZL7cmm_box+48]
         mov rdi, rbx
         call _ZL10cmm_importIPFvPN9NativeBox12progress_barEPKNS0_9BoxCanvasEEEblPKcRT_
         test al, al
-        je cmm_LBB19_11
+        je cmm_LBB17_11
         lea rsi, [cmm_L_str_28]
         lea rdx, [_ZL7cmm_box+56]
         mov rdi, rbx
         call _ZL10cmm_importIPFvPN9NativeBox12progress_barEPKNS0_9BoxCanvasEEEblPKcRT_
         test al, al
-        je cmm_LBB19_11
+        je cmm_LBB17_11
         mov qword[_ZL7cmm_box], rbx
-cmm_LBB19_10:
+cmm_LBB17_10:
         add rsp, 8
         pop rbx
         pop rbp
         ret
-cmm_LBB19_11:
+cmm_LBB17_11:
         push 10
         pop rdi
         push 25
@@ -1757,7 +1650,7 @@ cmm_LBB19_11:
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
-cmm_LBB19_12:
+cmm_LBB17_12:
         call _ZL11ExitProcessv
 _ZL10cmm_importIPFvPN9NativeBox12progress_barEPKNS0_9BoxCanvasEEEblPKcRT_:
         push rbp
@@ -1774,9 +1667,9 @@ _ZL10cmm_importIPFvPN9NativeBox12progress_barEPKNS0_9BoxCanvasEEEblPKcRT_:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB20_2
+        jle cmm_LBB18_2
         mov qword[rbx], rax
-cmm_LBB20_2:
+cmm_LBB18_2:
         test rax, rax
         setg al
         add rsp, 8
@@ -1788,6 +1681,412 @@ _ZL10cmm_canvasv:
         mov rbp, rsp
         pop rbp
         jmp _ZL12cmm_load_boxi
+_ZL13WriteTextUTF8iiijPKc:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 88
+        mov dword[rbp - 68], ecx
+        mov dword[rbp - 52], edx
+        mov dword[rbp - 64], esi
+        mov dword[rbp - 60], edi
+        mov qword[rbp - 80], r8
+        test r8, r8
+        je cmm_LBB20_55
+        mov r10d, dword[rbp - 52]
+        mov eax, r10d
+        and eax, 16
+        and r10d, 15
+        inc r10d
+        mov ecx, eax
+        shr ecx, 3
+        add ecx, 6
+        mov dword[rbp - 84], ecx
+        xor ecx, ecx
+        test eax, eax
+        sete cl
+        push 9
+        pop rax
+        push 16
+        pop rdx
+        cmove edx, eax
+        mov dword[rbp - 92], edx
+        inc ecx
+        mov dword[rbp - 96], ecx
+        mov dword[rbp - 48], r10d
+cmm_LBB20_2:
+        mov r14d, dword[rbp - 60]
+        mov rax, qword[rbp - 80]
+        movzx esi, byte[rax]
+        test esi, esi
+        je cmm_LBB20_55
+        mov eax, dword[frame_w]
+        cmp r14d, eax
+        jge cmm_LBB20_55
+        test sil, sil
+        js cmm_LBB20_6
+        mov edx, esi
+        push 1
+        pop rcx
+cmm_LBB20_17:
+        mov edi, ecx
+        mov r12d, edx
+        jmp cmm_LBB20_18
+cmm_LBB20_6:
+        lea ecx, [rsi + 11]
+        push 63
+        pop rdx
+        mov r12d, edx
+        push 1
+        pop rdi
+        cmp cl, -51
+        jb cmm_LBB20_18
+        cmp sil, -16
+        push 4
+        pop rcx
+        sbb ecx, 0
+        cmp sil, -32
+        push 2
+        pop rdx
+        cmovb ecx, edx
+        push 127
+        pop rdx
+        shr edx, cl
+        and edx, esi
+cmm_LBB20_8:
+        cmp rdi, rcx
+        jae cmm_LBB20_12
+        mov r8, qword[rbp - 80]
+        movzx r8d, byte[r8 + rdi]
+        mov r9d, r8d
+        and r9d, -64
+        cmp r9d, 128
+        jne cmm_LBB20_10
+        shl edx, 6
+        and r8d, 63
+        or edx, r8d
+        inc rdi
+        jmp cmm_LBB20_8
+cmm_LBB20_12:
+        and sil, -16
+        cmp sil, -32
+        jne cmm_LBB20_14
+        push 63
+        pop rsi
+        mov r12d, esi
+        push 1
+        pop rdi
+        cmp edx, 2048
+        jb cmm_LBB20_18
+cmm_LBB20_14:
+        cmp ecx, 4
+        jne cmm_LBB20_16
+        push 63
+        pop rsi
+        mov r12d, esi
+        push 1
+        pop rdi
+        cmp edx, 65536
+        jb cmm_LBB20_18
+cmm_LBB20_16:
+        mov esi, edx
+        and esi, -2048
+        cmp esi, 55296
+        sete sil
+        cmp edx, 1114112
+        setae dil
+        or dil, sil
+        push 63
+        pop rsi
+        mov r12d, esi
+        push 1
+        pop rdi
+        je cmm_LBB20_17
+        jmp cmm_LBB20_18
+cmm_LBB20_10:
+        push 63
+        pop rcx
+        mov r12d, ecx
+        push 1
+        pop rdi
+cmm_LBB20_18:
+        lea r8d, [r12 - 12288]
+        cmp r8d, 28672
+        setb cl
+        mov r9d, dword[rbp - 84]
+        shl r9d, cl
+        mov ecx, r9d
+        imul ecx, r10d
+        add ecx, r14d
+        mov dword[rbp - 60], ecx
+        cmp ecx, eax
+        jg cmm_LBB20_55
+        add qword[rbp - 80], rdi
+        cmp r8d, 28671
+        mov dword[rbp - 56], r8d
+        ja cmm_LBB20_31
+        cmp byte[_ZZL14cmm_wide_glyphjE5tried], 1
+        jne cmm_LBB20_24
+        mov rcx, qword[_ZZL14cmm_wide_glyphjE5tiles]
+        jmp cmm_LBB20_22
+cmm_LBB20_31:
+        cmp r12d, 128
+        jb cmm_LBB20_30
+        mov edi, r12d
+        mov ebx, r9d
+        call compact_unicode_glyph
+        mov r9d, ebx
+        mov r8d, dword[rbp - 56]
+        mov r10d, dword[rbp - 48]
+        mov r11, rax
+        jmp cmm_LBB20_33
+cmm_LBB20_24:
+        mov byte[_ZZL14cmm_wide_glyphjE5tried], 1
+        mov edi, 917504
+        mov ebx, r9d
+        call _ZL16cmm_try_allocatem
+        mov qword[_ZZL14cmm_wide_glyphjE5tiles], rax
+        test rax, rax
+        je cmm_LBB20_30
+        mov edx, 917504
+        lea rdi, [cmm_L_str_30]
+        mov rsi, rax
+        call load_bounded
+        mov rcx, qword[_ZZL14cmm_wide_glyphjE5tiles]
+        cmp rax, 917504
+        jne cmm_LBB20_27
+        mov r10d, dword[rbp - 48]
+        mov r8d, dword[rbp - 56]
+        mov r9d, ebx
+cmm_LBB20_22:
+        test rcx, rcx
+        je cmm_LBB20_30
+        mov eax, r12d
+        shl eax, 5
+        lea r11, [rcx + rax]
+        add r11, -393216
+cmm_LBB20_33:
+        test r11, r11
+        je cmm_LBB20_30
+        xor ebx, ebx
+        mov dword[rbp - 88], r14d
+        mov qword[rbp - 112], r11
+cmm_LBB20_35:
+        cmp ebx, dword[rbp - 92]
+        je cmm_LBB20_2
+        test byte[rbp - 52], 16
+        jne cmm_LBB20_56
+        cmp r8d, 28672
+        jae cmm_LBB20_39
+        mov esi, ebx
+        shl esi, 4
+        mov eax, esi
+        xor edx, edx
+        push 9
+        pop rdi
+        div edi
+        mov ecx, eax
+        add esi, 16
+        mov eax, esi
+        xor edx, edx
+        div edi
+        jmp cmm_LBB20_40
+cmm_LBB20_56:
+        lea eax, [rbx + 1]
+        mov ecx, ebx
+        jmp cmm_LBB20_40
+cmm_LBB20_39:
+        imul esi, ebx, 14
+        mov eax, esi
+        xor edx, edx
+        push 9
+        pop rdi
+        div edi
+        mov ecx, eax
+        inc ecx
+        add esi, 14
+        mov eax, esi
+        xor edx, edx
+        div edi
+        inc eax
+cmm_LBB20_40:
+        mov ecx, ecx
+        cdqe
+        xor r13d, r13d
+cmm_LBB20_41:
+        cmp rcx, rax
+        jae cmm_LBB20_42
+        cmp r8d, 28671
+        ja cmm_LBB20_47
+        movzx edx, word[r11 + 2*rcx]
+        rol dx, 8
+        movzx edx, dx
+        jmp cmm_LBB20_48
+cmm_LBB20_47:
+        movzx edx, byte[r11 + rcx]
+cmm_LBB20_48:
+        or r13d, edx
+        inc rcx
+        jmp cmm_LBB20_41
+cmm_LBB20_42:
+        mov qword[rbp - 120], rbx
+        mov eax, ebx
+        imul eax, r10d
+        add eax, dword[rbp - 64]
+        mov dword[rbp - 100], eax
+        xor ebx, ebx
+        push 16
+        pop rax
+        mov r15d, eax
+cmm_LBB20_43:
+        cmp r9d, ebx
+        je cmm_LBB20_44
+        cmp r8d, 28671
+        ja cmm_LBB20_51
+        lea eax, [r15 - 16]
+        xor edx, edx
+        div r9d
+        mov esi, 65535
+        mov ecx, eax
+        shr esi, cl
+        mov eax, r15d
+        xor edx, edx
+        div r9d
+        mov edx, 65535
+        mov ecx, eax
+        shr edx, cl
+        xor edx, esi
+        jmp cmm_LBB20_52
+cmm_LBB20_51:
+        mov edx, dword[rbp - 96]
+        mov ecx, ebx
+        shl edx, cl
+cmm_LBB20_52:
+        test edx, r13d
+        je cmm_LBB20_54
+        mov edi, r14d
+        mov esi, dword[rbp - 100]
+        mov edx, r10d
+        mov ecx, r10d
+        mov r8d, dword[rbp - 68]
+        mov r12d, r9d
+        call _ZL7DrawBariiiij
+        mov r9d, r12d
+        mov r8d, dword[rbp - 56]
+        mov r10d, dword[rbp - 48]
+cmm_LBB20_54:
+        inc ebx
+        add r15d, 16
+        add r14d, r10d
+        jmp cmm_LBB20_43
+cmm_LBB20_44:
+        mov rbx, qword[rbp - 120]
+        inc ebx
+        mov r14d, dword[rbp - 88]
+        mov r11, qword[rbp - 112]
+        jmp cmm_LBB20_35
+cmm_LBB20_27:
+        test rcx, rcx
+        je cmm_LBB20_29
+        mov eax, dword[rcx - 16]
+        lea rsi, [_ZL8cmm_bins]
+        mov rdx, qword[rsi + 8*rax]
+        mov qword[rcx], rdx
+        mov qword[rsi + 8*rax], rcx
+cmm_LBB20_29:
+        and qword[_ZZL14cmm_wide_glyphjE5tiles], 0
+cmm_LBB20_30:
+        cmp r12d, 128
+        push 63
+        pop rax
+        cmovae r12d, eax
+        mov byte[rbp - 42], r12b
+        mov byte[rbp - 41], 0
+        mov edi, r14d
+        mov esi, dword[rbp - 64]
+        mov edx, dword[rbp - 52]
+        mov ecx, dword[rbp - 68]
+        lea r8, [rbp - 42]
+        call _ZL9WriteTextiiijPKc
+        mov r10d, dword[rbp - 48]
+        jmp cmm_LBB20_2
+cmm_LBB20_55:
+        add rsp, 88
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+_ZL16cmm_try_allocatem:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        xor eax, eax
+        push 16
+        pop rcx
+        lea rdx, [_ZL8cmm_bins]
+        xor ebx, ebx
+cmm_LBB21_1:
+        cmp rcx, rdi
+        jae cmm_LBB21_4
+        cmp ebx, 22
+        je cmm_LBB21_11
+        inc ebx
+        add rcx, rcx
+        add rdx, 8
+        jmp cmm_LBB21_1
+cmm_LBB21_4:
+        mov rax, qword[rdx]
+        test rax, rax
+        je cmm_LBB21_6
+        mov rcx, qword[rax]
+        mov qword[rdx], rcx
+        jmp cmm_LBB21_11
+cmm_LBB21_6:
+        mov rdx, qword[_ZZL16cmm_try_allocatemE4used]
+        lea r14, [rcx + rdx]
+        add r14, 16
+        cmp r14, qword[_ZZL16cmm_try_allocatemE6mapped]
+        jbe cmm_LBB21_7
+        lea rdx, [r14 + 65535]
+        and rdx, -65536
+        mov qword[_ZZL16cmm_try_allocatemE6mapped], rdx
+        push 13
+        pop rdi
+        push 57
+        pop rsi
+        xor ecx, ecx
+        xor r8d, r8d
+        call cmm_call
+        test rax, rax
+        js cmm_LBB21_12
+        mov qword[_ZZL16cmm_try_allocatemE4base], rax
+        mov rdx, qword[_ZZL16cmm_try_allocatemE4used]
+        jmp cmm_LBB21_10
+cmm_LBB21_7:
+        mov rax, qword[_ZZL16cmm_try_allocatemE4base]
+cmm_LBB21_10:
+        add rax, rdx
+        add rax, 16
+        mov dword[rax - 16], ebx
+        mov qword[_ZZL16cmm_try_allocatemE4used], r14
+cmm_LBB21_11:
+        pop rbx
+        pop r14
+        pop rbp
+        ret
+cmm_LBB21_12:
+        mov rax, qword[_ZZL16cmm_try_allocatemE4used]
+        mov qword[_ZZL16cmm_try_allocatemE6mapped], rax
+        xor eax, eax
+        jmp cmm_LBB21_11
 _ZL6memmovmmj:
         push rbp
         mov rbp, rsp
@@ -1912,7 +2211,7 @@ cmm_LBB23_23:
         dec rcx
         jmp cmm_LBB23_23
 cmm_LBB23_4:
-        lea rdx, [cmm_L_str_30]
+        lea rdx, [cmm_L_str_31]
         push 10
         pop rdi
         push 23
@@ -1923,7 +2222,7 @@ cmm_LBB23_4:
         test rax, rax
         js cmm_LBB23_34
         mov r14, rax
-        lea rcx, [cmm_L_str_31]
+        lea rcx, [cmm_L_str_32]
         push 10
         pop rdi
         push 29
@@ -1934,7 +2233,7 @@ cmm_LBB23_4:
         test rax, rax
         jle cmm_LBB23_35
         mov qword[_ZL8cmm_proc+8], rax
-        lea rcx, [cmm_L_str_32]
+        lea rcx, [cmm_L_str_33]
         push 10
         pop rdi
         push 29
@@ -2252,14 +2551,20 @@ cmm_L_str_28:
 cmm_L_str_29:
         db 80,97,116,104,83,104,111,119,95,100,114,97,119,0
         align 8
+_ZZL13PathShow_drawmE7unicode:
+        dq _ZL7DrawBariiiij
+        dq _ZL13WriteTextUTF8iiijPKc
+        align 8
 _ZZL10cmm_canvasvE6canvas:
         dq _ZL7DrawBariiiij
         dq _ZL9WriteTextiiijPKc
 cmm_L_str_30:
-        db 47,76,73,66,47,80,82,79,67,95,76,73,66,46,75,54,52,0
+        db 47,70,79,78,84,83,47,67,74,75,49,54,46,82,65,87,0
 cmm_L_str_31:
-        db 79,112,101,110,68,105,97,108,111,103,95,105,110,105,116,0
+        db 47,76,73,66,47,80,82,79,67,95,76,73,66,46,75,54,52,0
 cmm_L_str_32:
+        db 79,112,101,110,68,105,97,108,111,103,95,105,110,105,116,0
+cmm_L_str_33:
         db 79,112,101,110,68,105,97,108,111,103,95,115,116,97,114,116,0
 align 16
 cmm_initial:
@@ -2369,6 +2674,21 @@ _ZL11cmm_buttons:
 _ZL9cmm_dirty:
         rb 1
         align 8
+_ZZL16PathShow_preparemE7prepare:
+        rb 8
+        align 8
+_ZL7cmm_box:
+        rb 64
+        align 8
+_ZZL13PathShow_drawmE4draw:
+        rb 8
+        align 8
+_ZZL14cmm_wide_glyphjE5tiles:
+        rb 8
+        align 1
+_ZZL14cmm_wide_glyphjE5tried:
+        rb 1
+        align 8
 _ZZL16cmm_try_allocatemE4used:
         rb 8
         align 8
@@ -2380,15 +2700,6 @@ _ZZL16cmm_try_allocatemE4base:
         align 16
 _ZL8cmm_bins:
         rb 184
-        align 8
-_ZZL16PathShow_preparemE7prepare:
-        rb 8
-        align 8
-_ZL7cmm_box:
-        rb 64
-        align 8
-_ZZL13PathShow_drawmE4draw:
-        rb 8
         align 1
 _ZZL4itoaiE3buf:
         rb 12

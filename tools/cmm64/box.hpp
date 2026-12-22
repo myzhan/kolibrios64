@@ -144,20 +144,21 @@ static void PathShow_draw(addr p) {
     static decltype(&NativeBox::PathShow_draw) draw;
     const BoxCanvas *c=cmm_canvas();
     if (!draw && !cmm_import(cmm_box.handle,"PathShow_draw",draw)) ExitProcess();
+#ifdef CMM_UTF8_TEXT
+    static const BoxCanvas unicode={DrawBar,WriteTextUTF8};
+    if (((PathShow_data *)p)->type==PATHSHOW_UTF8) c=&unicode;
+#endif
     draw((PathShow_data *)p,c);
 }
-// Keep native paths in UTF-8. Convert only the temporary display copy.
+#ifdef CMM_UTF8_TEXT
 static void DrawPathUTF8(int x,int y,int width,int font,dword ink,const char *s,
                          int fill=0,dword background=0) {
     if (!s || width<=0) return;
     char display[4096];
-    unsigned n=0;
-    while (s[n] && n+1<sizeof(display)) { display[n]=s[n]; ++n; }
-    display[n]=0;
-    utf8rutodos((addr)display);
-    PathShow_data p={0,(word)y,(word)x,(word)(font ? 8:6),(word)width,
-                     (dword)font,(dword)fill,ink,background,(addr)display,
+    PathShow_data p={PATHSHOW_UTF8,(word)y,(word)x,(word)(font ? 8:6),(word)width,
+                     (dword)font,(dword)fill,ink,background,(addr)s,
                      (addr)display,0,sizeof(display)};
     PathShow_prepare((addr)&p);
     PathShow_draw((addr)&p);
 }
+#endif

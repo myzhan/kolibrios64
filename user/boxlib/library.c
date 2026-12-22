@@ -263,18 +263,43 @@ void scrollbar_v_mouse(scroll_bar *s,const BoxCanvas *c,int x,int y,unsigned b) 
 void scrollbar_h_mouse(scroll_bar *s,const BoxCanvas *c,int x,int y,unsigned b) { mouse_scroll(s,c,1,x,y,b); }
 
 #include "../common/path-show.h"
+#include "../common/utf8-cell.h"
+static unsigned path_cells(const char *s) {
+    unsigned code;
+    utf8_cell(s,4,&code);
+    return utf8_cell_width(code);
+}
 void PathShow_prepare(PathShow_data *p) {
     char *out=(char *)p->work_area_pointer;
     p->temp_text_length=0;
     if (!out || !p->work_capacity) return;
     if (!p->text_pointer || !p->font_w) { out[0]=0; return; }
     p->temp_text_length=path_show_format(out,p->work_capacity,(const char *)p->text_pointer,
-        p->area_size_x/p->font_w,p->area_size_x%p->font_w==0,0);
+        p->area_size_x/p->font_w,p->area_size_x%p->font_w==0,p->type==PATHSHOW_UTF8 ? path_cells : 0);
 }
 void PathShow_draw(PathShow_data *p,const BoxCanvas *c) {
     const char *s=(const char *)p->work_area_pointer;
     if (!s || !p->work_capacity || !p->font_w) return;
     unsigned big=p->font_number&1,cell=big ? 8 : 6;
+    if (p->type==PATHSHOW_UTF8) {
+        unsigned x=0,remaining=p->work_capacity-1;
+        while (remaining && *s) {
+            unsigned code;
+            unsigned bytes=utf8_cell(s,remaining,&code);
+            unsigned advance=cell*utf8_cell_width(code);
+            if (x+advance>p->area_size_x) break;
+            char glyph[5];
+            for (unsigned i=0;i<bytes;i++) glyph[i]=s[i];
+            glyph[bytes]=0;
+            if (p->background_flag&1)
+                c->fill(p->start_x+x,p->start_y,advance,big ? 16 : 9,p->background_color&0xffffff);
+            c->glyph(p->start_x+x,p->start_y,big<<4,p->font_color&0xffffff,glyph);
+            remaining-=bytes;
+            s+=bytes;
+            x+=advance;
+        }
+        return;
+    }
     unsigned max=low(p->area_size_x/cell,p->work_capacity-1);
     unsigned n=0;
     while (n<max && s[n]) ++n;

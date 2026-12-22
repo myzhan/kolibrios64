@@ -236,6 +236,8 @@ def check_guest(work, bin_dir, server):
     manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/PROGRAMS/WEBVIEW.BIN','/LIB/UNICODE.K64','/SYS/@OPEN','/PROGRAMS/FILES.BIN','/PROGRAMS/EOLITE.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
                                                '/LIB/PROC_LIB.K64','/SYS/File Managers/OPENDIAL','/LIB/SORT.K64',
                                                '/LIB/CNV_JPEG.K64','/LIB/CNV_GIF.K64','/SYS/UNZ')}
+    cjk_font=ROOT/'user/charsets/fonts/CJK16.RAW'
+    manifest['/FONTS/CJK16.RAW']=files.get('/FONTS/CJK16.RAW',cjk_font)
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
@@ -864,6 +866,28 @@ void main() {
                 and bar(f,363)==bytes.fromhex('ffffff'))
         ui.wait('BoxLib abbreviated path and background',
                 text(115,214,'/sys/a...e.txt','123456','ffffcc'))
+        # Independently sample the original MSB-first bitmap. The small
+        # renderer covers 12x9 pixels, while the large one uses all 16x16.
+        start=(ord('中')-0x3000)*32
+        tile=cjk_font.read_bytes()[start:start+32]
+        ink,paper=bytes.fromhex('123456'),bytes.fromhex('ffffcc')
+        def wide_label(y,w,h):
+            rows=[]
+            for j in range(h):
+                row=bytearray()
+                for i in range(w):
+                    lit=any(tile[r*2+c//8]&(128>>(c%8))
+                            for r in range(j*16//h,(j+1)*16//h)
+                            for c in range(i*16//w,(i+1)*16//w))
+                    row+=ink if lit else paper
+                rows.append(row)
+            return lambda f:all(f[off:off+3*w]==row for j,row in enumerate(rows)
+                                for off in [3*(1024*(y+j)+115)])
+        large_label=wide_label(236,16,16)
+        small_label=wide_label(258,12,9)
+        following=text(131,236,'A','123456','ffffcc')
+        ui.wait('UTF-8 CJK path in both fonts and adjacent ASCII cell',
+                lambda f:large_label(f) and small_label(f) and following(f))
         for key in ('a','b','c','shift-left','shift-left','x','home'):
             ui.key(key)
         white='ffffff'

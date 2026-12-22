@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <string.h>
 #include "box.h"
+#include "../common/utf8-cell.h"
 
 static char visible[16];
 static unsigned count,progress;
@@ -16,6 +17,13 @@ static void glyph(int x,int y,int style,unsigned ink,const char *s) {
     assert(count+1<sizeof visible);
     visible[count++]=*s;
     visible[count]=0;
+}
+static unsigned utf8_count;
+static void utf8_glyph(int x,int y,int style,unsigned ink,const char *s) {
+    assert(y==20 && style==16);
+    if (!utf8_count) assert(x==10 && !strcmp(s,"中"));
+    else assert(utf8_count==1 && x==26 && !strcmp(s,"я"));
+    ++utf8_count;
 }
 int main(void) {
     const BoxCanvas canvas={fill,glyph};
@@ -54,6 +62,32 @@ int main(void) {
     path.font_w=0;
     PathShow_prepare(&path);
     assert(!*work && !path.temp_text_length);
+    unsigned scalar;
+    assert(utf8_cell("中",3,&scalar)==3 && scalar==0x4e2d && utf8_cell_width(scalar)==2);
+    assert(utf8_cell("中",2,&scalar)==1 && scalar=='?');
+    assert(utf8_cell("\xf0\x9f\x98\x80",4,&scalar)==4 && scalar==0x1f600);
+    assert(utf8_cell("\xed\xa0\x80",3,&scalar)==1 && scalar=='?');
+    assert(utf8_cell("\xc0\x80",2,&scalar)==1 && scalar=='?');
+    const BoxCanvas unicode={fill,utf8_glyph};
+    path.type=PATHSHOW_UTF8;
+    path.font_w=8;
+    path.area_size_x=24;
+    path.text_pointer=(unsigned long)"中я";
+    PathShow_prepare(&path);
+    assert(path.temp_text_length==5 && !strcmp(work,"中я"));
+    PathShow_draw(&path,&unicode);
+    assert(utf8_count==2);
+    path.area_size_x=160;
+    path.work_capacity=3;
+    PathShow_prepare(&path);
+    assert(!strcmp(work,"я"));
+    path.text_pointer=(unsigned long)"/sys/目录/abcdefgh/文件.txt";
+    path.area_size_x=17*8;
+    path.work_capacity=12;
+    work[12]='!';
+    PathShow_prepare(&path);
+    assert(!strcmp(work,"...件.txt") && work[12]=='!');
+    progress=0;
     char text[6]={0,0,0,0,0,'!'};
     edit_box e={.width=16,.max=4,.text=(unsigned long)text,.flags=ed_focus|ed_figure_only};
     edit_box_set_text(&e,&canvas,"123456");

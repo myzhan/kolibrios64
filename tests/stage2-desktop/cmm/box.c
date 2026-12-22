@@ -33,6 +33,8 @@ void main() {
             progressbar_progress stdcall (#pb);
             PathShow_prepare stdcall (#FileShow);
             PathShow_draw stdcall (#FileShow);
+            DrawPathUTF8(15,112,48,1,0x123456,"中A",1,0xffffcc);
+            DrawPathUTF8(15,134,48,0,0x123456,"中A",1,0xffffcc);
             break;
         case evMouse: edit_box_mouse stdcall (#ed); break;
         case evKey: ProcessKeyPress(); break;
