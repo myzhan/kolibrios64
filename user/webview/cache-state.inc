@@ -17,4 +17,5 @@ macro response_cache_storage
         cache_seconds rd 1
         page_cache_next rd 1
         cache_refresh db 1
+        cache_share db 1
 end macro

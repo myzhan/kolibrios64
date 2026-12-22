@@ -464,6 +464,8 @@ find_page_link:
         ret
 
 clear_browser_cache:
+        mov     edi,3
+        call    disk_cache
         call    cache_clear
         mov     byte [popup],0
         mov     edi,SYSTEM_NOTIFY

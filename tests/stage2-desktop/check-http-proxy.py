@@ -857,6 +857,9 @@ charset_parameter:
 cache_clock:
         mov rdx,[cache_ticks]
         ret
+disk_cache:
+        xor eax,eax
+        ret
 asset_resize:
         ; The wrapper only stores one tiny HTTP body. Address the buffer
         ; relative to Assets because the compiled code owns RBP.
@@ -937,6 +940,10 @@ int main(int argc, char **argv) {
 
 
 def check_asset_cache(assembler,folder,arch,mac):
+    disk=folder/'disk-cache'
+    subprocess.run(['cc','-I',ROOT/'user/webview',Path(__file__).with_name('webview-disk-cache.c'),
+                    '-o',disk],check=True)
+    subprocess.run([disk],check=True)
     src,blob=folder/'cache.asm',folder/'cache.bin'
     src.write_text("""use64
 org 0x100400000

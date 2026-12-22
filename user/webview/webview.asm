@@ -405,6 +405,8 @@ start:
         call    history_prepare
         test    eax,eax
         jz      quit
+        mov     edi,4                  ; sweep orphaned cache files on tmp0
+        call    disk_cache
         test    r13b,r13b
         jnz     .long_url
         lea     rsi,[address]
@@ -612,6 +614,7 @@ include 'form-view.inc'
 include 'form-input.inc'
 include 'form-submit.inc'
 include 'cookies.inc'
+include 'disk-io.inc'
 include 'response-cache.inc'
 cache_clock:
         xor     edi,edi

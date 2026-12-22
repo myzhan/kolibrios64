@@ -1,4 +1,4 @@
-; Process-local caches shared by tabs. Only reuse explicitly fresh direct GETs.
+; Shared public assets on tmp0, other entries private to this browser. Only reuse explicitly fresh direct GETs.
 ; Zero seconds means no policy yet, -1 vetoes the whole response.
 include 'asset-cache.inc'
 
@@ -29,6 +29,7 @@ cache_clear:
 
 ; Called after parse_url. CF set when raw or wire already holds the body.
 cache_lookup:
+        mov     byte [cache_share],0
         mov     dword [cache_seconds],-1
         cmp     byte [cookie_direct],1
         jne     .miss
@@ -71,7 +72,17 @@ cache_lookup:
         mov     edx,[cache_key_size]
         call    asset_lookup
         test    eax,eax
+        jnz     .found
+        ; A refresh removes the old disk entry even if the new request fails.
+        movzx   edi,byte [cache_refresh]
+        lea     rsi,[cache_start]
+        lea     rdx,[url]
+        mov     rcx,[wire]
+        xor     r8d,r8d
+        call    disk_cache
+        test    eax,eax
         jz      .miss
+.found:
         mov     [wire_size],eax
         stc
         ret
@@ -127,6 +138,17 @@ cache_store:
         mov     [cache_deadline],rdx
         cmp     byte [asset_mode],0
         je      .document
+        cmp     byte [cache_share],0
+        je      .private
+        mov     edi,2
+        lea     rsi,[cache_start]
+        lea     rdx,[url]
+        mov     rcx,[wire]
+        mov     r8d,[wire_size]
+        call    disk_cache
+        test    eax,eax
+        jnz     .out
+.private:
         lea     rdi,[asset_cache]
         lea     rsi,[cache_start]
         lea     rdx,[url]
@@ -231,6 +253,7 @@ cache_field:
 .public:
         call    .literal
         jne     .veto
+        mov     byte [cache_share],1
 .separator:
         call    .space
         cmp     byte [rsi],0

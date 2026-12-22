@@ -1757,6 +1757,19 @@ def check(art, wheel_only=False, converter_port=None):
             desktop.key('alt-left')
             title('Next page')
             assert peer.seen[-1] == '/images/next?a=1&b=2' and peer.seen.count('/move') == 1,peer.seen[-4:]
+            # Create the same optional tmp0 used by the original WebView.
+            desktop.click(32,754)
+            desktop.click(100,493)
+            desktop.click(300,728)
+            desktop.move(945,670)
+            tx,ty=desktop.wait('temporary volume control panel',lambda f:next(
+                ((x,y) for x,y in ((216,236),(344,356))
+                 if ui(f,x,y,'Temporary FAT32 volumes','ade8f4','182532')),None))
+            for key in ('f2','3','3','ret'):
+                desktop.key(key)
+            desktop.wait('WebView tmp0 ready',lambda f:ui(f,tx+152,ty+28,'33','e9edf2','365672'))
+            desktop.key('esc')
+            title('Next page')
             crowded_start = len(peer.seen)
             for page in ('a','b'):
                 address(f'http://10.0.2.2:{peer.server_port}/crowded/{page}')
@@ -1768,6 +1781,16 @@ def check(art, wheel_only=False, converter_port=None):
             assert crowded[0]=='/crowded/a' and crowded[-1]=='/crowded/b',crowded
             assert sorted(crowded[1:-1])==sorted(['/crowded/theme.css']+
                    [f'/crowded/tile{i}.png' for i in range(14)]),crowded
+            desktop.key('ctrl-n')
+            title('New tab')
+            address(f'http://10.0.2.2:{peer.server_port}/crowded/a')
+            title('Crowded a')
+            desktop.wait('new process restores the shared stylesheet and 14 images',lambda f:
+                f.count(bytes.fromhex('1b4e7b')*20)>=280 and
+                h['pixels'](f,[(X+510,TOP+110)])[0]==(225,242,220))
+            assert peer.seen[crowded_start+len(crowded):]==['/crowded/a'],peer.seen[crowded_start:]
+            desktop.key('esc')
+            title('Crowded b')
             reuse_start = len(peer.seen)
             def reused(frame):
                 return (frame.count(bytes.fromhex('1b4e7b')*20)>65 and
