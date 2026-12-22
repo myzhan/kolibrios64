@@ -261,6 +261,8 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
+`check-cmm64.py` 用同一段文本生成原始文件和 KPCK 文件，检查 Quark 打开两者后的正文位置与主题。`cmm/controls.c` 在客体程序目录创建临时子目录，检查中文长文件名、目录重载失败、偏移读写、空文件、损坏的 KPCK、复制、移动和递归删除。全部成功才绘制蓝色标记，原有 CP866 目录和复选框检查继续执行。
+
 BoxLib 的 `cmm/box-host.c` 覆盖 UTF-8 光标、双格拖选、覆盖、密码遮罩及无效输入和容量不足时的选区保护。`check-cmm64.py` 在客体中先复制 CP866 文本，再启动 `box utf8` 粘贴、剪切并移动“中”，切到德语键盘输入 ö，最后检查 FAT32 上的 `/EDIT.TXT` 是否包含预期的 UTF-8 字节序列 `AZяя中ö`。
 
 PathShow 宿主用例检查恰好填满、窄字段、原地缩写及输出缓冲区边界，宿主还覆盖截断、代理码点和过长编码。客体检查带背景的路径文字，从 CJK16 字库独立计算“中”的 16×16 和 12×9 点阵，核对后续 ASCII 字符位置。Eolite 的 `python3 -B user/eolite/check.py` 另查中文双格字符和西里尔字符的显示宽度。

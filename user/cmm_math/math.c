@@ -6,7 +6,7 @@
 
 // Native port of examples/math.c. Preserve its right-to-left evaluation.
 #include "../lib/obj/console.h"
-#include "../lib/fs.h"
+#include "../lib/io.h"
 
 char buffer[10000];
 addr code;
@@ -79,9 +79,7 @@ void main()
     con_init stdcall (-1,-1,-1,-1,"Math interpreter");
     con_printf stdcall ("Math interpreter v1.0");
     if (DSBYTE[I_Param]) {
-        addr data;
-        dword size;
-        read_file(I_Param,#data,#size);
+        addr data=io.read_path(param);
         con_printf stdcall ("\r\n");
         if (data) { evaluate(data); free(data); }
         else con_printf stdcall ("Cannot read input file");

@@ -3,6 +3,7 @@
 import argparse
 import io
 import zipfile
+import lzma
 import os
 from pathlib import Path
 import runpy
@@ -321,6 +322,13 @@ void main() {
     sample_text.write_bytes(b'\xef\xbb\xbfAlpha first\r\nBeta\rALPHA last\n'+b'Lower row\n'*8+
                             b'W'*77+b'End\n'+b'Lower row\n'*42)
     manifest['/SAMPLE.TXT']=sample_text
+    raw=sample_text.read_bytes()
+    payload=lzma.compress(raw,format=lzma.FORMAT_RAW,
+                          filters=[dict(id=lzma.FILTER_LZMA1,dict_size=1<<20)])
+    assert payload[0]==0
+    packed_text=work/'sample.kpk'
+    packed_text.write_bytes(b'KPCK'+struct.pack('<II',len(raw),1)+payload[1:5][::-1]+payload[5:])
+    manifest['/SAMPLE.KPK']=packed_text
     compile_app(ROOT/'user/lmenu/lmenu.c',work/'lmenu.bin')
     manifest['/SYS/DEVELOP/MENU']=work/'lmenu.bin'
     picked_file=work/'picked.txt'
@@ -683,6 +691,10 @@ void main() {
         ui.wait('Quark restores large canvas and theme',restored)
         ui.key('esc')
         ui.wait('Quark closes restored window',lambda f:not restored(f))
+        launch('quark /sample.kpk')
+        ui.wait('Quark opens KPCK text with the same content and layout',restored)
+        ui.key('esc')
+        ui.wait('Quark closes packed document',lambda f:not restored(f))
         launch('odtest')
         ui.wait('C-- picker ready',text(30,64,'Ready'))
         ui.key('ret')
@@ -979,6 +991,8 @@ void main() {
         ui.click(538,top-12)
         font8 = (ROOT/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
         launch('controls')
+        ui.wait('C-- UTF-8 folder, file ranges, empty and malformed KPCK',
+                lambda f:pixel(f,110,258)==bytes.fromhex('315ac8'))
         ui.wait('relative folder and long name',lambda f:all(
             pixel(f,100+i*8+x,224+y)==bytes(3)
             for i,c in enumerate(b'LONG NAME.TXT') for y in range(16)

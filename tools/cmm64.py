@@ -336,6 +336,7 @@ def translation_unit(source, addresses, pointers):
             r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|cmm_screen_png|CopyScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
         runtime += '\n'+RUNTIME.with_name('graphics.h').read_text()
     uses_utf8_text = re.search(r'\b(?:WriteTextUTF8|DrawPathUTF8|PATHSHOW_UTF8|PathShow_data|ed_utf8)\b',masked)
+    uses_io = '../lib/io.h' in bindings or re.search(r'\bio\s*\.',masked)
     uses_console = '../lib/obj/console.h' in bindings
     if '../lib/random.h' in bindings:
         runtime += '\n'+RUNTIME.with_name('random.h').read_text()
@@ -363,7 +364,7 @@ def translation_unit(source, addresses, pointers):
         r'\b(?:strlwr|strtrim|strltrim|strrtrim|strchrw|chrlnum|__isWhite|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
     uses_objects = re.search(
         r'::|\b(?:collection_int|collection|Array|Dictionary)\b|(?:\.\s*\w+|\bmalloc|\bfree)\s*\(', masked)
-    if not any(('../lib/cursor.h' in bindings, uses_background, uses_console, uses_utf8_text, '../lib/list_box.h' in bindings, uses_objects, uses_strings,
+    if not any(('../lib/cursor.h' in bindings, uses_background, uses_console, uses_io, uses_utf8_text, '../lib/list_box.h' in bindings, uses_objects, uses_strings,
                 uses_ipc, uses_proc, uses_iconv, uses_clip, uses_http, uses_ini, uses_fs)):
         return 'c', runtime+'\n'+body
     body = resolve_method_declarations(body, masked)
@@ -371,6 +372,8 @@ def translation_unit(source, addresses, pointers):
     for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
         forwards.append(m[0]+';')
     objects = RUNTIME.with_name('objects.hpp').read_text()
+    if uses_io:
+        objects += '\n'+RUNTIME.with_name('io.hpp').read_text()
     if uses_utf8_text:
         objects += '\n#define CMM_UTF8_TEXT 1\n'+(ROOT/'user/common/utf8-cell.h').read_text()
         objects += '\n'+RUNTIME.with_name('utf8.hpp').read_text()

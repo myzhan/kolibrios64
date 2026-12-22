@@ -3,6 +3,7 @@
 #include "../lib/keyboard.h"
 #include "../lib/gui/menu.h"
 #include "../lib/fs.h"
+#include "../lib/io.h"
 #include "../lib/collection.h"
 #include "../lib/obj/box_lib.h"
 #include "../lib/obj/iconv.h"
@@ -136,11 +137,9 @@ bool LoadFile(char *name) {
             status="Cannot open file"; return false;
         }
         if (info.size>FILE_LIMIT) { status="File exceeds 2 MiB"; return false; }
-        size=(dword)info.size;
-        data=(addr)cmm_try_allocate(size+1);
-        if (!data || (size && ReadFile(0,size,data,name))) {
-            free(data); status="Read failed"; return false;
-        }
+        data=io.read_path(name,FILE_LIMIT);
+        if (!data) { status="Read failed or decoded text exceeds 2 MiB"; return false; }
+        size=io.FILES_SIZE;
     }
     if (*name) {
         for (dword i=0;i<size;i++) if (!DSBYTE[data+i]) {

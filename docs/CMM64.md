@@ -183,6 +183,24 @@ python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
 
 C-- 可调用 `notify(args)` 启动原版命令接口 `/SYS/@NOTIFY`。需要显示服务器提供的文件名时，使用 `cmm_notice(icon,title,body)` 直接提交两行 CP866 文本，每行 1 到 120 字节，避免将文件名解析为选项。
 
+## io.h 文件和目录
+
+引入 `../lib/io.h`。普通相对路径从程序所在目录解析，`./` 开头的路径使用进程工作目录，绝对路径直接传入内核。`io.path.path(name)` 返回解析后的路径，内部暂存区可能在下次调用时被覆盖。`io.path.file(name)` 返回原字符串中最后一个路径分量的地址。
+
+```c
+addr data=io.read("README.TXT");
+if (data) {
+    CreateFile(io.FILES_SIZE,data,"/COPY.TXT");
+    free(data);
+}
+```
+
+- `io.read` 和 `io.readKPACK` 调用内核整文件装载，自动解压 KPCK。`io.buffer_data` 保存返回地址，`io.FILES_SIZE` 表示解压后的字节数。末尾额外补零，空文件也返回可释放的地址。失败时两个字段都清零。调用者负责释放每次成功读取的缓冲区。
+- `io.read_path(path,limit)` 直接使用内核路径语义，解压结果超过字节上限时返回 0。Quark 的上限为 2 MiB。
+- `io.write(path,text)` 重写文件。`io.file.write(offset,len,buf,path)` 在偏移为零时创建或重写，非零时更新已有文件。`io.file.read(offset,len,buf,path)` 读取原始字节。读写完整时返回 0，短读返回 1。
+- `io.dir.load(path,DIR_ONLYREAL,DIR_UTF8)` 返回 UTF-8 目录快照，记录宽度为 560 字节。省略编码时使用 CP866 和 304 字节记录。`io.dir.position(i)` 返回文件名指针，越界返回 0。加载失败保留上一次快照，成功重载或 `io.dir.drop()` 后旧指针失效。`io.count(path)` 查询未过滤的条目总数。
+- `io.copy(src,folder)`、`io.move(src,folder)` 把源文件或目录放入已有目标目录，保留原名，文件可能覆盖同名目标。`io.del(path)` 可递归删除目录。这三个接口成功返回 true。目录树操作受内核 FAT32 支持范围限制。仅删除文件或空目录可用 `io.file.del(path)`，成功返回 0。
+
 ## 窗口和控件
 
 `GetScreenWidth()` 和 `GetScreenHeight()` 返回屏幕最后一个有效坐标，求宽高时要加 1。`GetStartTime()` 读取系统启动后的时钟计数。引入 `../lib/random.h` 后可用 `random(n)` 和 `randomize()`。正整数 n 的取值范围是 0 到 n−1，传 0 返回 0。DLCMM 在首次显示前计算随机偏移，限制在屏幕可用范围内，重绘时不重新取随机数。

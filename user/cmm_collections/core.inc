@@ -5,23 +5,46 @@ cmm_entry:
         lea rdi, [_ZL2io]
         lea rsi, [cmm_L_str]
         lea rdx, [cmm_L_str_1]
-        call _ZN5CmmIO3runEPKcS1_
+        call _ZN5CmmIO3runIPKcS2_EElT_T0_
         call _Z8test_intv
         call _Z8test_strv
         call _ZL11ExitProcessv
         align 2, 0x90
-_ZN5CmmIO3runEPKcS1_:
+_ZN5CmmIO3runIPKcS2_EElT_T0_:
+        test rsi, rsi
+        je cmm_LBB1_1
         push rbp
         mov rbp, rsp
-        mov rcx, rdx
-        mov rdx, rsi
+        push rbx
+        sub rsp, 4104
+        mov rbx, rdx
+        lea rax, [rbp - 4112]
+        mov rdi, rsi
+        mov rsi, rax
+        call _ZN7CmmPath7resolveEPKcPc
+        test rax, rax
+        je cmm_LBB1_3
         push 10
         pop rdi
         push 26
         pop rsi
+        mov rdx, rax
+        mov rcx, rbx
         xor r8d, r8d
+        call cmm_call
+        jmp cmm_LBB1_5
+cmm_LBB1_1:
+        push -1
+        pop rax
+        ret
+cmm_LBB1_3:
+        push -1
+        pop rax
+cmm_LBB1_5:
+        add rsp, 4104
+        pop rbx
         pop rbp
-        jmp cmm_call
+        ret
 _Z8test_intv:
         push rbp
         mov rbp, rsp
@@ -678,6 +701,83 @@ cmm_LBB17_2:
         and qword[rdi], 0
         and qword[rdi + 8], 0
         ret
+        align 2, 0x90
+_ZN7CmmPath7resolveEPKcPc:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        mov rbx, rsi
+        mov r14, rdi
+        test rdi, rdi
+        je cmm_LBB18_6
+        movzx eax, byte[r14]
+        test eax, eax
+        je cmm_LBB18_2
+        cmp eax, 47
+        je cmm_LBB18_17
+        cmp eax, 46
+        jne cmm_LBB18_6
+        cmp byte[r14 + 1], 47
+        jne cmm_LBB18_6
+cmm_LBB18_17:
+        mov r15, r14
+        jmp cmm_LBB18_18
+cmm_LBB18_6:
+        xor r15d, r15d
+        push 10
+        pop rdi
+        push 31
+        pop rsi
+        mov ecx, 4096
+        mov rdx, rbx
+        xor r8d, r8d
+        call cmm_call
+        cmp rax, 4095
+        ja cmm_LBB18_18
+        xor r15d, r15d
+cmm_LBB18_8:
+        mov rcx, rax
+        sub rax, 1
+        jb cmm_LBB18_18
+        cmp byte[rbx + rcx - 1], 47
+        jne cmm_LBB18_8
+        test r14, r14
+        je cmm_LBB18_15
+cmm_LBB18_11:
+        mov al, byte[r14]
+        test al, al
+        je cmm_LBB18_14
+        cmp rcx, 4094
+        jg cmm_LBB18_14
+        inc r14
+        mov byte[rbx + rcx], al
+        inc rcx
+        jmp cmm_LBB18_11
+cmm_LBB18_14:
+        test al, al
+        je cmm_LBB18_16
+cmm_LBB18_2:
+        xor r15d, r15d
+        jmp cmm_LBB18_18
+cmm_LBB18_15:
+        xor eax, eax
+        cmp rcx, 2
+        setge al
+        sub rcx, rax
+cmm_LBB18_16:
+        mov byte[rbx + rcx], 0
+        mov r15, rbx
+cmm_LBB18_18:
+        mov rax, r15
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
 cmm_L_str:
         db 47,115,121,115,47,100,101,118,101,108,111,112,47,98,111,97,114,100,0
 cmm_L_str_1:
@@ -711,7 +811,7 @@ cmm_constructors_end:
 virtual at CMM_DATA
         align 8
 _ZL2io:
-        rb 16
+        rb 40
         align 1
 _ZZL4itoaiE3buf:
         rb 12

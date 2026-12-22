@@ -147,6 +147,14 @@ cmm_call_at:                        ; sixth SysV argument is already in r9
         mov     r10,r8
         syscall
         ret
+if used cmm_load_file
+cmm_load_file:
+        mov     rsi,rdi
+        mov     edi,51                  ; PROCESS_LOAD_FILE
+        mov     eax,10                  ; SYS_PROCESS
+        syscall
+        ret
+end if
 if used cmm_workarea
 cmm_workarea:
         mov     eax,SYS_SYSTEM
