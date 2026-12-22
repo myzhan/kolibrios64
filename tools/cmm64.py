@@ -84,7 +84,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             if header not in patterns:
                 patterns.append(header)
             return ''
-        if header not in ('../lib/kolibri.h','../lib/gui/reshare.h','../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
+        if header not in ('../lib/obj/libimg.h','../lib/kolibri.h','../lib/gui/reshare.h','../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
                           '../lib/gui/menu.h','../lib/mouse.h','../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
@@ -164,6 +164,11 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             raise ValueError('invalid pointer identifier: '+name)
         src = re.sub(r'\bdword\s+'+name+r'\b', 'char *'+name, src)
     src = re.sub(r'\bGetIni\s*\(\s*#(\w+)\s*,', r'cmm_get_ini(\1,', src)
+    src = re.sub(r'\bload_dll\s*\(\s*libimg\s*,\s*#libimg_init\s*,', 'cmm_load_img(', src)
+    # A captured image pointer is an address, even when the i386 source
+    # transfers the return value through EAX in a separate statement.
+    src = re.sub(r'\b(img_(?:create|from_file|decode|convert|scale))\s+stdcall\s*(\([^;]+?\))\s*;\s*(\w+(?:\.\w+)*)\s*=\s*EAX\s*;',
+                 r'\3 = \1\2;',src)
     src = re.sub(r'\bload_dll\s*\(\s*boxlib\s*,\s*#box_lib_init\s*,', 'cmm_load_box(', src)
     src = re.sub(r'\bload_dll\s*\(\s*libHTTP\s*,\s*#http_lib_init\s*,', 'cmm_load_http(', src)
     src = re.sub(r'\bload_dll\s*\(\s*libini\s*,\s*#lib_init\s*,', 'cmm_load_ini(', src)
@@ -289,7 +294,8 @@ def translation_unit(source, addresses, pointers):
     runtime = RUNTIME.read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
     uses_background = re.search(r'\b(?:SetBackgroundImage|BG_\w+|DRAW_DESKTOP_BG_\w+)\b',masked)
-    if '../lib/gui/reshare.h' in bindings or re.search(
+    uses_img = '../lib/obj/libimg.h' in bindings
+    if uses_img or '../lib/gui/reshare.h' in bindings or re.search(
             r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
         runtime += '\n'+RUNTIME.with_name('graphics.h').read_text()
     uses_console = '../lib/obj/console.h' in bindings
@@ -316,7 +322,7 @@ def translation_unit(source, addresses, pointers):
     uses_clip = uses_box or '../lib/clipboard.h' in bindings or re.search(r'\bClipboard__\w+\s*\(', masked)
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
-    uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
+    uses_fs = uses_img or re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
     uses_strings = '../lib/strings.h' in bindings or re.search(
         r'\b(?:strlwr|strtrim|strltrim|strrtrim|strchrw|chrlnum|__isWhite|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
     uses_objects = re.search(
@@ -356,6 +362,8 @@ def translation_unit(source, addresses, pointers):
         objects += '\n'+iconv_binding()
     if uses_fs:
         objects += '\n'+RUNTIME.with_name('fs.hpp').read_text()
+    if uses_img:
+        objects += '\n'+RUNTIME.with_name('libimg.hpp').read_text()
     if uses_ini:
         abi = (ROOT/'user/libini/libini.h').read_text()
         objects += '\nnamespace NativeIni {\n'+abi+'\n}\n'+RUNTIME.with_name('ini.hpp').read_text()

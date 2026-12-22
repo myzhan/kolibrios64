@@ -264,7 +264,22 @@ void main() {
     index.write_bytes(b'[css]\n/CACHE/SITE.CSS=https://site/a?x=y\n[img]\n/CACHE/SITE.CSS=/CACHE/PIX.BIN\n')
     manifest['/INDEX.INI']=index
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
-    for name, src, flags in [('window', ROOT/'user/cmm_window/window.c', ()),
+    for side in (18,32):
+        manifest[f'/SYS/ICONS{side}.PNG']=ROOT/f'user/reshare/assets/icons{side}.png'
+    manifest['/SIGNS.PNG']=ROOT/'user/webview/signs.png'
+    def chunk(tag,data):
+        return len(data).to_bytes(4,'big')+tag+data+zlib.crc32(tag+data).to_bytes(4,'big')
+    header=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',bytes.fromhex('00000002000000010806000000'))
+    stream=zlib.compress(bytes.fromhex('00ff0000800000ffff'))
+    for name,data in [('STRIP',stream),('BAD',stream[:-1]+bytes([stream[-1]^1])),('SHORT',zlib.compress(b'x'))]:
+        path=work/(name+'.PNG')
+        path.write_bytes(header+chunk(b'IDAT',data[:3])+chunk(b'IDAT',data[3:])+chunk(b'IEND',b''))
+        manifest['/'+path.name]=path
+    image=work/'libimg.c'
+    image.write_bytes((HERE/'cmm/libimg.c').read_bytes())
+    (work/'img-scaled.cmm').write_bytes((ROOT/'user/webview/img-scaled.cmm').read_bytes())
+    for name, src, flags in [('libimg',image,('--address','img_scaled','--address','_img','--address','scaled')),
+                             ('window', ROOT/'user/cmm_window/window.c', ()),
                              ('console',ROOT/'user/cmm_console/console.c',()),
                              ('math',ROOT/'user/cmm_math/math.c',()),
                              ('menutest',ROOT/'user/cmm_menu/menu.c',()),
@@ -709,6 +724,13 @@ void main() {
         ui.wait('borderless info, live ABI and version',info)
         ui.key('esc')
         ui.wait('info closes with Esc',lambda f:not info(f))
+        launch('libimg')
+        def image_pixels(f):
+            return b''.join(pixel(f,x,194) for x in range(210,216))==bytes.fromhex(
+                '30312b 80007f 00ff00 008080 0000ff eeeeee')
+        ui.wait('PNG palette, cropped draw, alpha blend and WebView scaling',image_pixels)
+        ui.key('esc')
+        ui.wait('libimg exit',lambda f:not image_pixels(f))
         launch('tag')
         def parsed(_):
             try:

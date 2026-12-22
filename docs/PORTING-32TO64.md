@@ -8324,6 +8324,14 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 987. C-- libimg 与原版 WebView 缩放函数
+
+- 新增静态图像绑定，支持非交错 PNG 解码、BGR/BGRA 转换、替色、裁剪、透明混合、平铺和拉伸。PNG 与 KIV 复用 DEFLATE 实现，输入位置保存在进程工作区，避免与 Huffman 解码寄存器冲突。原版两套 PNG 图标加入 /SYS。
+- 保留 browser/engine/paint.h 中的 img_scaled。前端把图像调用后紧跟的 EAX 赋值合并为一次原生返回值赋值，配合 --address 保留完整地址。该函数目前接入了 C-- 测试程序，桌面 WebView 仍使用现有绘制路径。JPEG、GIF、交错 PNG 和编码尚未接入此绑定。
+- 宿主检查和 29 个程序编译通过。QEMU 专项核对 ICONS18、ICONS32 全图校验和，SIGNS 索引色裁剪，跨 IDAT 解码、损坏校验和与短流拒绝、透明混合和缩放结果。未执行全系统回归。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

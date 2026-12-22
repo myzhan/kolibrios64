@@ -292,6 +292,8 @@
     "/PROGRAMS/MIDAMP.BIN": "build/user-midamp/midamp.bin",
     "/SYS/MEDIA/MIDAMP": "build/user-midamp/midamp.bin",
     "/PROGRAMS/ZSEA.BIN": "build/user-zsea/zsea.bin",
+    "/SYS/ICONS18.PNG": "user/reshare/assets/icons18.png",
+    "/SYS/ICONS32.PNG": "user/reshare/assets/icons32.png",
     "/SYS/@RESHARE": "build/user-reshare/reshare.bin",
     "/PROGRAMS/RESHARE.BIN": "build/user-reshare/reshare.bin",
     "/PROGRAMS/TPRELOAD.BIN": "build/user-tpreload/tpreload.bin",

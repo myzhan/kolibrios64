@@ -32,6 +32,22 @@ python3 -B tools/cmm64.py user/cmm_info/info.c --emit asm -o user/cmm_info/core.
 - `BG_PaintMode` 的 1 表示平铺，2 表示拉伸。`BG_SetImageSize` 分配清零的 BGR 缓冲区，`BG_PutPixels` 的偏移和长度以字节计。越界写入后须重新设定尺寸才能用 `BG_Redraw` 提交。
 - 新生成的窗口程序把画布放在静态数据之后，止于启动参数页之前。窗口客户区最多 480000 像素，实际容量还取决于静态数据大小。`DefineUnDragableWindow` 的宽高参数传末端坐标，实际宽度至少 128 像素，顶部须留出一个标题栏高度供窗口形状遮罩使用。
 
+### libimg 图像对象
+
+`../lib/obj/libimg.h` 由 `tools/cmm64/libimg.hpp` 静态提供。可沿用原版的 `load_dll(libimg, #libimg_init, 1)`，在重绘时调用 `draw`。例如在窗口创建后显示第一枚系统图标。
+
+```c
+libimg_image icons;
+// 初始化时加载一次
+icons.load("/SYS/ICONS32.PNG");
+// 每次重绘时从源图 (0,0) 截取 32×32 像素
+icons.draw(10,10,32,32,0,0);
+```
+
+- `img_from_file` 和 `img_decode` 返回 64 位句柄。支持非交错 PNG 的 1/2/4/8 位索引色和灰度，以及每通道 8 位的灰度加透明度、RGB 和 RGBA。解码为 BGRA。暂不支持 JPEG、GIF、交错 PNG、16 位通道和图像编码。
+- `img_draw` 直接拷贝颜色，合成透明图层用 `img_blend`。`img_scale` 支持平铺、最近邻和双线性拉伸。`convert_into` 可在 BGR 和 BGRA 间转换。`load` 与 `convert_into` 成功后替换旧图，失败保留原图。
+- 句柄、像素地址和函数返回值用 `addr`。例如编译原版 `user/webview/img-scaled.cmm` 时传入 `--address img_scaled --address _img --address scaled`，前端会合并 `img_scale stdcall (...); scaled = EAX;`。缩放成功后该函数释放旧图，调用方需更新 `image` 并调用 `set_vars()`。所有权结束时调用 `img_destroy`。图像结构的指针字段已经加宽，移植时须把固定偏移访问改成字段访问。
+
 ## 控制台和菜单示例
 
 在桌面“运行”输入 `console`，原版示例会显示蓝底白字的 Console test，按 Enter 或 Esc 关闭。运行 `math` 后输入表达式并回车，空行退出。沿用上游从右向左的整数求值顺序，例如 `8-3-2` 得到 7。也可用 `math /TEST.TXT` 读取文件首行。运算使用 32 位无符号整数，结果按有符号十进制显示。除零或递归次数超过 128 时显示 Invalid expression。

@@ -8,7 +8,65 @@ org APP_BASE
 include 'system.inc'
 include 'screen.inc'
 include 'shared-memory.inc'
+if used cmm_inflate
+        INFLATE_ZLIB = 1
+        include 'inflate.inc'
+; Decode one complete zlib stream into an exact-size destination.
+cmm_inflate:
+        push    r14
+        push    r15
+        mov     [cmm_png_pos],rdi
+        add     rdi,rsi
+        mov     [cmm_png_end],rdi
+        mov     r14,rdx
+        lea     r15,[rdx+rcx]
+        call    inflate_start
+        test    eax,eax
+        jnz     .bad
+.next:
+        call    inflate_next
+        test    eax,eax
+        js      .end
+        cmp     r14,r15
+        jae     .bad
+        mov     [r14],al
+        inc     r14
+        jmp     .next
+.end:
+        cmp     eax,-2
+        jne     .bad
+        mov     rax,[cmm_png_pos]
+        cmp     rax,[cmm_png_end]
+        jne     .bad
+        cmp     r14,r15
+        jne     .bad
+        xor     eax,eax
+        jmp     .done
+.bad:
+        mov     eax,-1
+.done:
+        pop     r15
+        pop     r14
+        ret
+; Huffman decoding calls back while using its own register state.
+inflate_source_byte:
+        mov     rax,[cmm_png_pos]
+        cmp     rax,[cmm_png_end]
+        jae     .empty
+        movzx   eax,byte [rax]
+        inc     qword [cmm_png_pos]
+        ret
+.empty:
+        mov     eax,-1
+        ret
+end if
 virtual at 0x100600000
+if used cmm_inflate
+        cmm_png_pos rq 1
+        cmm_png_end rq 1
+        inflate_storage
+        align 16
+end if
 ; Checked clients can use the remaining space after static data.
 ; Legacy clients rely on an unconditional 800 x 600 allocation.
 if used cmm_frame_pixels

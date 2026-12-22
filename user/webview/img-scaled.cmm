@@ -1,0 +1,12 @@
+// Original browser/engine/paint.h. Compile with --address img_scaled --address _img --address scaled.
+dword img_scaled(dword _img, int _iw, _ih, _w, _h)
+{
+	dword scaled;
+	IF (_w == _iw) && (_h == _ih) RETURN _img;
+	IF (_w > 4000) || (_h > 4000) RETURN _img;
+	img_scale stdcall (_img, 0, 0, _iw, _ih, 0, LIBIMG_SCALE_STRETCH, LIBIMG_INTER_DEFAULT, _w, _h);
+	scaled = EAX;
+	IF (!scaled) RETURN _img;
+	img_destroy stdcall (_img);
+	RETURN scaled;
+}
