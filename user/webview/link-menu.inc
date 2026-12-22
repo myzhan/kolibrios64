@@ -14,28 +14,40 @@ auxiliary_click:
         div     ecx
         jmp     close_tab_at
 .page:
-        test    edx,POLL_RIGHT_PRESS
-        jz      .link
         cmp     esi,TOP_Y
-        jb      .link
+        jb      .done
         cmp     esi,[page_bottom]
-        jae     .link
-        mov     rax,[select_begin]
-        cmp     rax,[select_end]
+        jae     .done
+        cmp     edi,RIGHT_X
+        jae     .done
+        push    rdx
+        call    find_page_link
+        pop     rdx
+        ; As in WebView.c, links take priority over a selection. A right
+        ; click elsewhere offers Copy, image actions or the page menu.
+        test    eax,eax
+        jnz     .link
+        test    edx,POLL_RIGHT_PRESS
+        jz      .done
+        mov     rcx,[select_begin]
+        cmp     rcx,[select_end]
         jne     selection_menu
+        test    rbx,rbx
+        jnz     .link
+        mov     byte [context_kind],CONTEXT_PAGE
+        mov     dword [link_menu_rows],4
+        mov     ecx,esi
+        jmp     .position
+.done:
+        ret
 .link:
         push    rdx
         push    rdi
         push    rsi
-        call    find_page_link
-        mov     byte [image_menu],0
+        mov     byte [context_kind],CONTEXT_LINK
         mov     dword [link_menu_rows],LINK_MENU_ROWS
         test    eax,eax
         jnz     .read_link
-        test    dword [rsp+16],POLL_RIGHT_PRESS
-        jz      .invalid
-        test    rbx,rbx
-        jz      .invalid
         mov     esi,[rbx+img_tag]
         mov     ecx,[rbx+img_src_len]
         mov     eax,[raw_size]
@@ -60,7 +72,7 @@ auxiliary_click:
         cmp     byte [rsi+4],':'
         je      .invalid
 .image:
-        mov     byte [image_menu],1
+        mov     byte [context_kind],CONTEXT_IMAGE
         mov     dword [link_menu_rows],3
         jmp     .resolve
 .read_link:
@@ -74,17 +86,8 @@ auxiliary_click:
         pop     rdx
         test    edx,POLL_MIDDLE_PRESS
         jnz     open_target_tab
-        mov     eax,CLIENT_W-LINK_MENU_W
-        cmp     edi,eax
-        cmova   edi,eax
-        mov     [link_menu_x],edi
-        imul    edx,[link_menu_rows],LINK_MENU_ROW
-        mov     eax,[page_bottom]
-        sub     eax,2
-        sub     eax,edx
-        cmp     ecx,eax
-        cmova   ecx,eax
-        mov     [link_menu_y],ecx
+        push    rdi
+        push    rcx
         call    link_http_scheme
         cmp     eax,2
         jne     .ordinary
@@ -99,6 +102,20 @@ auxiliary_click:
         mov     ecx,URL_MAX
         call    copy_bounded_text
         mov     [link_menu_length],eax
+        pop     rcx
+        pop     rdi
+.position:
+        mov     eax,CLIENT_W-LINK_MENU_W
+        cmp     edi,eax
+        cmova   edi,eax
+        mov     [link_menu_x],edi
+        imul    edx,[link_menu_rows],LINK_MENU_ROW
+        mov     eax,[page_bottom]
+        sub     eax,2
+        sub     eax,edx
+        cmp     ecx,eax
+        cmova   ecx,eax
+        mov     [link_menu_y],ecx
         mov     dword [link_menu_selection],0
         mov     dword [focus_link],0
         mov     byte [editing],0
@@ -113,31 +130,68 @@ open_target_tab:
         call    allocate_tab
         pop     rsi
         jnc     navigate
-        lea     rax,[link_tab_limit]
-        mov     [message],rax
+        ret
+
+; Only pointer events update the highlighted row. A repaint must not
+; undo a keyboard selection while the mouse stays still.
+context_hover:
+        movzx   edi,ax
+        shr     eax,16
+        mov     esi,eax
+        call    context_row
+        jc      .outside
+        cmp     eax,[link_menu_selection]
+        mov     [link_menu_selection],eax
+        ret
+.outside:
+        xor     eax,eax
         ret
 
 link_menu_click:
         mov     byte [popup],0
+        call    context_row
+        jnc     link_menu_action
+        ret
+
+context_row:
         sub     edi,[link_menu_x]
-        cmp     edi,LINK_MENU_W
-        jae     .done
+        dec     edi
+        cmp     edi,LINK_MENU_W-2
+        jae     .outside
         sub     esi,[link_menu_y]
         dec     esi
         imul    eax,[link_menu_rows],LINK_MENU_ROW
         cmp     esi,eax
-        jae     .done
+        jae     .outside
         mov     eax,esi
         xor     edx,edx
         mov     ecx,LINK_MENU_ROW
         div     ecx
-        jmp     link_menu_action
-.done:
+        clc
+        ret
+.outside:
+        stc
         ret
 
 link_menu_key:
         cmp     dl,1
         je      .dismiss
+        cmp     byte [context_kind],CONTEXT_PAGE
+        jne     .navigate
+        cmp     dl,0x3c
+        je      .shortcut
+        cmp     byte [control_down],0
+        je      .navigate
+        cmp     dl,0x4b
+        je      .shortcut
+        cmp     dl,0x4d
+        je      .shortcut
+        cmp     dl,0x16
+        jne     .navigate
+.shortcut:
+        mov     byte [popup],0
+        jmp     browser_key.normal_tab
+.navigate:
         mov     eax,[link_menu_selection]
         cmp     dl,0x1c
         je      link_menu_action
@@ -167,8 +221,18 @@ link_menu_key:
 
 link_menu_action:
         mov     byte [popup],0
+        cmp     byte [context_kind],CONTEXT_PAGE
+        jne     .target
+        test    eax,eax
+        jz      history_back
+        cmp     eax,1
+        je      history_forward
+        cmp     eax,2
+        je      view_source
+        jmp     edit_source
+.target:
         lea     rsi,[link_menu_target]
-        cmp     byte [image_menu],0
+        cmp     byte [context_kind],CONTEXT_LINK
         je      .link
         cmp     eax,2
         je      .copy
@@ -246,7 +310,7 @@ link_menu_action:
 download_link_argument:
         lea     rdi,[link_spawn_target]
         mov     ecx,URL_MAX
-        cmp     byte [image_menu],0
+        cmp     byte [context_kind],CONTEXT_LINK
         je      .next
         mov     eax,'-ei '
         cmp     dword [link_menu_selection],0
@@ -320,9 +384,11 @@ paint_link_menu:
         add     esi,[link_menu_y]
         add     esi,3
         xor     edx,edx
+        cmp     byte [context_kind],CONTEXT_PAGE
+        je      .page
         mov     eax,[link_menu_rows]
         sub     eax,1
-        cmp     byte [image_menu],0
+        cmp     byte [context_kind],CONTEXT_LINK
         je      .check
         dec     eax
 .check:
@@ -333,16 +399,52 @@ paint_link_menu:
         mov     edx,0x707070
 .label:
         lea     rcx,[link_menu_labels]
-        cmp     byte [image_menu],0
+        cmp     byte [context_kind],CONTEXT_LINK
         je      .text
         lea     rcx,[image_menu_labels]
+        jmp     .text
+.page:
+        lea     rcx,[page_menu_labels]
 .text:
         mov     rcx,[rcx+r12*8]
         call    draw_text
+        cmp     byte [context_kind],CONTEXT_PAGE
+        jne     .next
+        mov     edi,[link_menu_x]
+        add     edi,LINK_MENU_W-8-6*8
+        imul    esi,r12d,LINK_MENU_ROW
+        add     esi,[link_menu_y]
+        add     esi,3
+        xor     edx,edx
+        lea     rcx,[page_menu_keys]
+        mov     rcx,[rcx+r12*8]
+        call    draw_text
+        cmp     r12d,1
+        jne     .next
+        mov     edi,[link_menu_x]
+        add     edi,4
+        mov     esi,[link_menu_y]
+        add     esi,LINK_MENU_ROW*2
+        mov     edx,LINK_MENU_W-8
+        mov     r8d,1
+        mov     ecx,0xaaaaaa
+        call    fill_box
+.next:
         inc     r12d
         cmp     r12d,[link_menu_rows]
         jb      .row
         jmp     present_canvas
+
+page_menu_labels dq page_back,page_forward,page_view,page_edit
+page_menu_keys dq page_back_key,page_forward_key,page_view_key,page_edit_key
+page_back db 'Back',0
+page_forward db 'Forward',0
+page_view db 'View source',0
+page_edit db 'Edit source',0
+page_back_key db 'Ctrl+<',0
+page_forward_key db 'Ctrl+>',0
+page_view_key db 'Ctrl+U',0
+page_edit_key db '    F2',0
 
 image_menu_labels dq image_open_label,image_save_label,image_copy_label
 image_open_label db 'Open image',0

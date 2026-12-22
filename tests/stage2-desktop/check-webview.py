@@ -917,9 +917,55 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.wait('rejected multiline paste keeps the selected URL range',
                  lambda f:ui(f,ax,ay,'ab') and ui(f,ax+16,ay,'c','ffffff','266dd3'))
     desktop.key('esc')
+    # Ordinary text and blank space share the original rmb_menu. Use a
+    # known previous page to check both history directions.
+    address('/h0.htm')
+    title('Visit 0')
     address('/testtext.txt')
     desktop.wait('local plain text preserves tags and entities', lambda f:ui(f,X+8,TOP+8,'<b>Raw</b>')
                  and ui(f,X+8,TOP+27,'&amp; text'))
+    def page_menu():
+        x,y=X+300,TOP+60
+        auxiliary(x,y)
+        desktop.move(945,670)
+        desktop.wait('page menu with shortcut labels',lambda f:
+                     ui(f,x+8,y+3,'Back','000000','c8def7')
+                     and ui(f,x+128,y+3,'Ctrl+<','000000','c8def7')
+                     and ui(f,x+8,y+25,'Forward','000000','f2f2f2')
+                     and ui(f,x+8,y+47,'View source','000000','f2f2f2')
+                     and ui(f,x+8,y+69,'Edit source','000000','f2f2f2'))
+        return x,y
+    x,y=page_menu()
+    desktop.key('ret')
+    title('Visit 0')
+    page_menu()
+    desktop.move(x+125,y+32)
+    desktop.wait('pointer highlights Forward',lambda f:
+                 ui(f,x+8,y+25,'Forward','000000','c8def7'))
+    desktop.key('ret')
+    desktop.wait('page menu forward',lambda f:ui(f,X+8,TOP+8,'<b>Raw</b>'))
+    auxiliary(X+12,TOP+16)
+    desktop.move(945,670)
+    desktop.wait('ordinary text menu',lambda f:
+                 ui(f,X+20,TOP+19,'Back','000000','c8def7'))
+    desktop.click(X+42,TOP+70)
+    desktop.wait('view source from page menu',lambda f:tab_label(f,1,'Page source'))
+    desktop.key('ctrl-w')
+    desktop.wait('return from source tab',lambda f:ui(f,X+8,TOP+8,'<b>Raw</b>'))
+    auxiliary(X+720,BOTTOM-4)
+    desktop.move(945,670)
+    desktop.wait('page menu clamped to bottom right',lambda f:
+                 ui(f,X+572,BOTTOM-21,'Edit source','000000','f2f2f2'))
+    desktop.key('esc')
+    desktop.wait('dismiss page menu',lambda f:
+                 not ui(f,X+572,BOTTOM-21,'Edit source','000000','f2f2f2'))
+    page_menu()
+    desktop.key('up')
+    desktop.key('ret')
+    desktop.wait('page menu edits the local file in CEdit',
+                 lambda f:ui(f,158,150,'testtext.txt','000000','ffffff'))
+    desktop.key('ctrl-w')
+    desktop.wait('return after context edit',lambda f:ui(f,X+8,TOP+8,'<b>Raw</b>'))
     desktop.key('f2')
     desktop.wait('CEdit opens the existing local file',
                  lambda f:ui(f,158,150,'testtext.txt','000000','ffffff'))

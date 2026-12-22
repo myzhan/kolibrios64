@@ -38,6 +38,9 @@ TAB_CLOSE_SIZE = 13
 LINK_MENU_W = 184
 LINK_MENU_ROW = 22
 LINK_MENU_ROWS = 4
+CONTEXT_LINK = 0
+CONTEXT_IMAGE = 1
+CONTEXT_PAGE = 2
 BOTTOM_Y = CLIENT_H-17
 FIND_TOP = CLIENT_H-27
 FIND_BOX_X = 82
@@ -137,7 +140,7 @@ link_menu_length rd 1
 link_menu_target rb URL_MAX+1
 link_spawn_target rb URL_MAX+1
 link_menu_http db 1
-image_menu db 1
+context_kind db 1
 link_menu_rows rd 1
 paint_bitmap rq 1
 raw rq 1
@@ -449,6 +452,11 @@ main_loop:
         jz      .input
         mov     dword [hover_point],-1
         mov     byte [drag_kind],0
+        cmp     byte [popup],0
+        je      .lost_hover
+        mov     byte [popup],0
+        jmp     main_loop
+.lost_hover:
         call    clear_hover
         jne     main_loop
         jmp     .tick
@@ -467,12 +475,21 @@ main_loop:
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
+        mov     ecx,[hover_point]
         mov     [hover_point],eax
         test    edx, POLL_PRESS or POLL_RIGHT_PRESS or POLL_MIDDLE_PRESS
         jnz     .press
         cmp     byte [drag_kind],0
         jne     .dragging
+        cmp     byte [popup],3
+        jne     .document_hover
+        cmp     eax,ecx
+        je      .tick
+        call    context_hover
+        jmp     .hover_result
+.document_hover:
         call    refresh_hover
+.hover_result:
         je      .tick
         call    paint
         jmp     .tick
@@ -539,6 +556,7 @@ main_loop:
         sub     edx,TOP_Y
         cmp     edx,[page_view_h]
         jae     .wait
+        mov     byte [popup],0
         imul    eax,48
         add     eax,[scroll_y]
         call    set_scroll

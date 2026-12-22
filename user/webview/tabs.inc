@@ -144,11 +144,10 @@ allocate_tab:
         ret
 .memory:
         lea     rax,[history_no_memory]
-        mov     [message],rax
-        stc
-        ret
+        jmp     .report
 .full:
         lea     rax,[link_tab_limit]
+.report:
         mov     [message],rax
         stc
         ret
