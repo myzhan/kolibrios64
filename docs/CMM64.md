@@ -44,7 +44,9 @@ icons.load("/SYS/ICONS32.PNG");
 icons.draw(10,10,32,32,0,0);
 ```
 
-- `img_from_file` 和 `img_decode` 返回 64 位句柄。支持非交错 PNG 的 1/2/4/8 位索引色和灰度，以及每通道 8 位的灰度加透明度、RGB 和 RGBA。PNG 解码为 BGRA。还可读取 24/32 位 BI_RGB BMP、单通道 P5 和三通道 P6（最大样本值 1 至 255），这些格式解码为 BGR。当前 PNG 解码器尚不支持交错和 16 位通道。
+- `img_from_file` 和 `img_decode` 返回 64 位句柄。PNG 支持普通扫描和 Adam7 交错，索引色支持 1/2/4/8 位，灰度还可用 16 位，灰度加透明度、RGB 和 RGBA 支持每通道 8/16 位。透明色按原始精度匹配，输出每通道 8 位 BGRA。
+- BI_RGB BMP 支持 1/4/8 位索引色和 24/32 位真彩色，与 P5、P6（最大样本值 1 至 255）一样输出 BGR。ICO 和 CUR 可嵌入 PNG 或上述位图，优先选面积最大、同面积位深最高的可读图像。使用有效的 32 位透明通道，否则按 AND 掩码处理位图。编辑器只读取图像，不保留光标热点。
+- TGA 支持原始和 RLE 压缩的真彩色及灰度图，输出 BGRA。WBMP 类型 0 保持 1 位单色，每行按字节对齐。
 - JPEG 和 GIF 按文件头分别加载 `/LIB/CNV_JPEG.K64` 和 `/LIB/CNV_GIF.K64`。RGB 与 CMYK JPEG 解码为 BGR，灰度 JPEG 保留单通道。GIF 输出整幅 BGRA 帧，`previous` 和 `next` 是 64 位帧地址，`delay` 单位为百分之一秒。切换帧时先给 `image` 赋值，再调用 `set_vars()`。对任意一帧调用一次 `img_destroy` 即可释放整组，其他帧地址同时失效。
 - `img_draw` 直接拷贝颜色，合成透明图层用 `img_blend`。`img_scale` 支持平铺、最近邻和双线性拉伸。`convert_into` 支持 BGR、BGRA、8 位灰度和 1 位单色互转。`load` 与 `convert_into` 成功后替换旧图，失败保留原图。
 - 句柄、像素地址和函数返回值用 `addr`。例如编译原版 `user/webview/img-scaled.cmm` 时传入 `--address img_scaled --address _img --address scaled`，前端会合并 `img_scale stdcall (...); scaled = EAX;`。缩放成功后该函数释放旧图，调用方需更新 `image` 并调用 `set_vars()`。所有权结束时调用 `img_destroy`。图像结构的指针字段已经加宽，移植时须把固定偏移访问改成字段访问。

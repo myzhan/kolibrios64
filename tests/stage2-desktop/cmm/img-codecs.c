@@ -8,6 +8,24 @@ bool save_pixels(const char *input,const char *output) {
     return !CreateFile(src.w*src.h*(src.type==IMAGE_BPP8g ? 1 : 3),src.imgsrc,output);
 }
 void main() {
+    if (!src.load("/ADAM.PNG") || src.w!=9 || src.h!=9 ||
+        CreateFile(324,src.imgsrc,"/ADAM.BIN")) return;
+    if (!src.load("/KEY.PNG") || src.h!=5 || DSDWORD[src.imgsrc+32]!=0x0012569a ||
+        DSDWORD[src.imgsrc+36]!=0xff12569a) return;
+    if (!src.load("/ADAM.ICO") || DSDWORD[src.imgsrc]!=0xffff0000 ||
+        DSDWORD[src.imgsrc+8]!=0x8000ff00) return;
+    if (!src.load("/MASK.CUR") || DSDWORD[src.imgsrc]!=0x00ff0000 ||
+        DSDWORD[src.imgsrc+8]!=0xff00ff00) return;
+    if (!src.load("/PAL.BMP") || !src.convert_into(IMAGE_BPP32) ||
+        DSDWORD[src.imgsrc]!=0xffff0000 || DSDWORD[src.imgsrc+4]!=0xff00ff00) return;
+    if (!src.load("/RUN.TGA") || DSDWORD[src.imgsrc]!=0xff00ff00 ||
+        DSDWORD[src.imgsrc+12]!=0xffff0000) return;
+    if (!src.load("/MONO.WBMP") || src.w!=129 || src.type!=IMAGE_BPP1 ||
+        !src.convert_into(IMAGE_BPP32) || DSDWORD[src.imgsrc]!=0xffffffff ||
+        DSDWORD[src.imgsrc+4]!=0xff000000) return;
+    addr previous_pixels=src.imgsrc;
+    if (src.load("/CUT.PNG") || src.load("/CUT.CUR") || src.load("/BAD.TGA") ||
+        src.imgsrc!=previous_pixels) return;
     if (!save_pixels("/RGB.JPG","/RGB.BIN") || !save_pixels("/PROG.JPG","/PROG.BIN") ||
         !save_pixels("/CMYK.JPG","/CMYK.BIN") || !save_pixels("/GREY.JPG","/GREY.BIN")) return;
     if (!src.load("/MOVIE.GIF") || src.w!=3 || src.h!=1 || src.flags!=1 || src.delay!=35 ||

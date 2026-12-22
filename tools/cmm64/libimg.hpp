@@ -215,40 +215,12 @@ static byte img_paeth(int a,int b,int c) {
     int pa=img_abs(b-c),pb=img_abs(a-c),pc=img_abs(a+b-2*c);
     return pa<=pb && pa<=pc ? a : pb<=pc ? b : c;
 }
-// Non-interlaced PNG. Validate chunks before allocating the decoded surface.
 // The temporary buffers are released on every exit, including bad filters.
 struct ImgBuffer {
     byte *p;
     explicit ImgBuffer(qword n):p((byte *)cmm_try_allocate(n)) {}
     ~ImgBuffer() { cmm_release(p); }
 };
-// Windows BITMAPINFOHEADER family, BI_RGB. The high byte of a 32-bit
-// BI_RGB pixel is padding, not an alpha channel.
-static addr img_read_bmp(const byte *p,unsigned n) {
-    if (n<54) return 0;
-    unsigned offset=*(const cmm_packed_dword *)(p+10);
-    unsigned dib=*(const cmm_packed_dword *)(p+14);
-    unsigned w=*(const cmm_packed_dword *)(p+18);
-    int rows=(int)*(const cmm_packed_dword *)(p+22);
-    unsigned bits=*(const cmm_packed_word *)(p+28);
-    if (offset>n || offset<54 || dib<40 || dib>offset-14 ||
-        !w || w>65535 || !rows || rows< -65535 || rows>65535 ||
-        *(const cmm_packed_word *)(p+26)!=1 || (bits!=24 && bits!=32) ||
-        *(const cmm_packed_dword *)(p+30)) return 0;
-    unsigned h=rows<0 ? -rows : rows;
-    unsigned stride=(w*(bits/8)+3)&~3u;
-    if ((qword)stride*h>n-offset) return 0;
-    auto out=(libimg_image *)img_create(w,h,IMAGE_BPP24);
-    if (!out) return 0;
-    for (unsigned y=0;y<h;y++) {
-        const byte *row=p+offset+stride*(rows<0 ? y : h-y-1);
-        for (unsigned x=0;x<w;x++) {
-            const byte *v=row+x*(bits/8);
-            img_store(out,x,y,v[0]|(v[1]<<8)|(v[2]<<16));
-        }
-    }
-    return (addr)out;
-}
 static bool img_space(byte c) { return c==' ' || (c>=9 && c<=13); }
 static unsigned img_number(const byte *&p,const byte *end) {
     while (p!=end) {
@@ -283,19 +255,13 @@ static addr img_read_pnm(const byte *p,unsigned n) {
     return (addr)out;
 }
 static addr img_plugin(const byte *,unsigned,bool);
-static addr img_decode(addr data,dword size,unsigned options) {
-    const byte *p=(const byte *)data;
-    if (options || !p || size<2) return 0;
-    if (p[0]==0xff && p[1]==0xd8) return img_plugin(p,size,false);
-    if (size>=6 && p[0]=='G' && p[1]=='I' && p[2]=='F') return img_plugin(p,size,true);
-    if (p[0]=='B' && p[1]=='M') return img_read_bmp(p,size);
-    if (p[0]=='P' && (p[1]=='5' || p[1]=='6')) return img_read_pnm(p,size);
+static addr img_read_png(const byte *p,unsigned size) {
     if (size<45 || img_be(p)!=0x89504e47 || img_be(p+4)!=0x0d0a1a0a ||
-        img_be(p+8)!=13 || img_be(p+12)!=0x49484452 || p[26] || p[27] || p[28]) return 0;
+        img_be(p+8)!=13 || img_be(p+12)!=0x49484452 || p[26] || p[27] || p[28]>1) return 0;
     unsigned w=img_be(p+16),h=img_be(p+20),depth=p[24],kind=p[25];
     if (!w || !h || w>65535 || h>65535 || (qword)w*h>0xffffff) return 0;
     unsigned ch=kind==0 || kind==3 ? 1 : kind==2 ? 3 : kind==4 ? 2 : kind==6 ? 4 : 0;
-    if (!ch || (depth!=8 && !(ch==1 && (depth==1 || depth==2 || depth==4)))) return 0;
+    if (!ch || (depth!=8 && !(depth==16 && kind!=3) && !(ch==1 && (depth==1 || depth==2 || depth==4)))) return 0;
     const byte *pal=nullptr,*alpha=nullptr;
     unsigned count=0,trans=0,n=0;
     ImgBuffer packed(size);
@@ -326,48 +292,73 @@ static addr img_decode(addr data,dword size,unsigned options) {
         at+=12+len;
     }
     if (!done || !n) return 0;
-    unsigned stride=(w*ch*depth+7)/8+1;
-    ImgBuffer raw((qword)stride*h);
-    if (!raw.p || cmm_inflate(packed.p,n,raw.p,(qword)stride*h)) return 0;
+    // Pass zero describes a normal raster. Adam7 has independent filter
+    // history and byte alignment for each of its seven subimages.
+    struct Pass { byte x,y,dx,dy; };
+    static const Pass passes[]={{0,0,1,1},{0,0,8,8},{4,0,8,8},{0,4,4,8},
+                                {2,0,4,4},{0,2,2,4},{1,0,2,2},{0,1,1,2}};
+    unsigned first=p[28],last=first ? 7 : 0,step=(ch*depth+7)/8;
+    auto stride=[=](Pass pass) {
+        unsigned width=(w-pass.x+pass.dx-1)/pass.dx;
+        return (width*ch*depth+7)/8+1;
+    };
+    qword bytes=0;
+    for (unsigned k=first;k<=last;k++) {
+        Pass pass=passes[k];
+        if (pass.x<w && pass.y<h) bytes+=(qword)stride(pass)*((h-pass.y+pass.dy-1)/pass.dy);
+    }
+    ImgBuffer raw(bytes);
+    if (!raw.p || cmm_inflate(packed.p,n,raw.p,bytes)) return 0;
     auto out=(libimg_image *)img_create(w,h,IMAGE_BPP32);
     if (!out) return 0;
-    for (unsigned y=0;y<h;y++) {
-        byte *row=raw.p+y*stride+1;
-        byte filter=row[-1];
-        if (filter>4) { img_destroy((addr)out); return 0; }
-        for (unsigned i=0;filter && i<stride-1;i++) {
-            int a=i>=ch ? row[i-ch] : 0,b=y ? (row-stride)[i] : 0;
-            int c=y && i>=ch ? (row-stride)[i-ch] : 0;
-            row[i]+=filter==1 ? a : filter==2 ? b : filter==3 ? (a+b)/2 : img_paeth(a,b,c);
-        }
-        for (unsigned x=0;x<w;x++) {
-            unsigned r,g,b,a=255;
-            if (ch==1) {
-                unsigned bit=x*depth,mask=(1u<<depth)-1;
-                unsigned index=(row[bit/8]>>(8-depth-bit%8))&mask;
-                if (kind==3) {
-                    if (index>=count) { img_destroy((addr)out); return 0; }
-                    r=pal[index*3]; g=pal[index*3+1]; b=pal[index*3+2];
-                    if (index<trans) a=alpha[index];
-                } else {
-                    r=g=b=index*255/mask;
-                    if (alpha && !alpha[0] && alpha[1]==index) a=0;
-                }
-            } else {
-                const byte *v=row+x*ch;
-                if (kind==4) { r=g=b=v[0]; a=v[1]; }
-                else {
-                    r=v[0]; g=v[1]; b=v[2];
-                    if (kind==6) a=v[3];
-                    else if (alpha && !(alpha[0]|alpha[2]|alpha[4]) &&
-                             r==alpha[1] && g==alpha[3] && b==alpha[5]) a=0;
-                }
+    byte *next=raw.p;
+    for (unsigned k=first;k<=last;k++) {
+        Pass pass=passes[k];
+        if (pass.x>=w || pass.y>=h) continue;
+        unsigned pitch=stride(pass);
+        for (unsigned y=pass.y;y<h;y+=pass.dy) {
+            byte filter=*next,*row=next+1;
+            next+=pitch;
+            if (filter>4) { img_destroy((addr)out); return 0; }
+            for (unsigned i=0;filter && i<pitch-1;i++) {
+                int a=i>=step ? row[i-step] : 0,b=y>pass.y ? (row-pitch)[i] : 0;
+                int c=y>pass.y && i>=step ? (row-pitch)[i-step] : 0;
+                row[i]+=filter==1 ? a : filter==2 ? b : filter==3 ? (a+b)/2 : img_paeth(a,b,c);
             }
-            img_store(out,x,y,(a<<24)|(r<<16)|(g<<8)|b);
+            for (unsigned x=pass.x,j=0;x<w;x+=pass.dx,j++) {
+                unsigned r,g,b,a=255;
+                if (depth<8 || kind==3) {
+                    unsigned bit=j*depth,mask=(1u<<depth)-1;
+                    unsigned index=(row[bit/8]>>(8-depth-bit%8))&mask;
+                    if (kind==3) {
+                        if (index>=count) { img_destroy((addr)out); return 0; }
+                        r=pal[index*3]; g=pal[index*3+1]; b=pal[index*3+2];
+                        if (index<trans) a=alpha[index];
+                    } else {
+                        r=g=b=index*255/mask;
+                        if (alpha && !alpha[0] && alpha[1]==index) a=0;
+                    }
+                } else {
+                    const byte *v=row+j*step;
+                    unsigned unit=depth/8;
+                    r=v[0]; g=ch<3 ? r : v[unit]; b=ch<3 ? r : v[2*unit];
+                    if (kind==4 || kind==6) a=v[step-unit];
+                    // Match tRNS at source precision before dropping low bytes.
+                    if (alpha) {
+                        a=0;
+                        for (unsigned i=0;i<ch;i++) {
+                            if (alpha[2*i]!=(unit==2 ? v[2*i] : 0) ||
+                                alpha[2*i+1]!=v[(i+1)*unit-1]) a=255;
+                        }
+                    }
+                }
+                img_store(out,x,y,(a<<24)|(r<<16)|(g<<8)|b);
+            }
         }
     }
     return (addr)out;
 }
+static addr img_decode(addr,dword,unsigned);
 template<class P> static addr img_from_file(P path) {
     addr data;
     dword size;

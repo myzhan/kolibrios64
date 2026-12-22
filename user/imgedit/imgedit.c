@@ -9,7 +9,7 @@
 #include "../lib/obj/proc_lib.h"
 
 char default_dir[4096]="/sys";
-od_filter filter2={42,"BMP\0PNG\0PNM\0PPM\0PGM\0GIF\0JPG\0JPEG\0JPE\0\0"};
+od_filter filter2={59,"BMP\0PNG\0PNM\0PPM\0PGM\0GIF\0JPG\0JPEG\0JPE\0ICO\0CUR\0TGA\0WBMP\0\0"};
 #include "../lib/patterns/simple_open_dialog.h"
 
 #define PAD 13

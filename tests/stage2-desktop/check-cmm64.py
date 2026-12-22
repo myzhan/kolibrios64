@@ -7,6 +7,7 @@ import runpy
 import subprocess
 import sys
 import socketserver
+import struct
 import threading
 import tempfile
 import time
@@ -291,6 +292,33 @@ void main() {
     image_input('SHORT.GIF',movie[:-1])
     def chunk(tag,data):
         return len(data).to_bytes(4,'big')+tag+data+zlib.crc32(tag+data).to_bytes(4,'big')
+    png=runpy.run_path(str(HERE/'check-kiv-png.py'))
+    grid=[[png['adam_sample'](x,y) for x in range(9)] for y in range(9)]
+    image_input('ADAM.PNG',png['adam_rgb'](grid))
+    adam_pixels=b''.join(c[::-1]+b'\xff' for row in grid for c in row)
+    key=bytes.fromhex('1234 5678 9abc')
+    rows=[key+key[:-1]+b'\xbd']*5
+    raw=bytes(png['filtered'](rows,6))
+    image_input('KEY.PNG',png['png'](2,5,16,2,[zlib.compress(raw)],chunk(b'tRNS',key)))
+    packed=png['adam7']([[0,1],[1,0]],lambda row:bytes([row[0]<<7]),1)
+    palette=chunk(b'PLTE',bytes.fromhex('ff0000 00ff00'))+chunk(b'tRNS',bytes([255,128]))
+    def indexed(data):
+        return png['png'](2,2,1,3,[zlib.compress(data)],palette,interlace=1)
+    image_input('CUT.PNG',indexed(packed[:-1]))
+    def icon(kind,data):
+        return struct.pack('<HHHBBBBHHII',0,kind,1,2,2,0,0,1,1,len(data),22)+data
+    image_input('ADAM.ICO',icon(1,indexed(packed)))
+    dib=struct.pack('<IiiHH6I',40,2,4,1,1,0,0,0,0,0,0)
+    colors=bytes.fromhex('0000ff00 00ff0000 80000000 40000000')
+    cursor=icon(2,dib+colors+bytes.fromhex('40000000 80000000'))
+    image_input('MASK.CUR',cursor)
+    image_input('CUT.CUR',icon(2,dib+colors+bytes(7)))
+    bitmap=struct.pack('<2sIII',b'BM',14+len(dib+colors),0,62)
+    image_input('PAL.BMP',bitmap+dib[:8]+struct.pack('<i',2)+dib[12:]+colors)
+    tga=struct.pack('<BBB9xHHBB',0,0,10,2,2,24,16)
+    image_input('RUN.TGA',tga+bytes.fromhex('82 0000ff 00 00ff00'))
+    image_input('BAD.TGA',tga+bytes.fromhex('84 0000ff'))
+    image_input('MONO.WBMP',bytes.fromhex('0000 8101 01 80')+bytes(16))
     header=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',bytes.fromhex('00000002000000010806000000'))
     stream=zlib.compress(bytes.fromhex('00ff0000800000ffff'))
     for name,data in [('STRIP',stream),('BAD',stream[:-1]+bytes([stream[-1]^1])),('SHORT',zlib.compress(b'x'))]:
@@ -845,7 +873,8 @@ void main() {
                 return disk_view if disk_view.read('/CODEC.OK')==b'OK' else None
             except fat['Fat32Error']:
                 return None
-        disk_view=ui.wait('JPEG and GIF frame ownership and transforms',codecs)
+        disk_view=ui.wait('Raster formats, JPEG and GIF transforms',codecs)
+        assert disk_view.read('/ADAM.BIN')==adam_pixels
         for name,expected in jpeg_pixels.items():
             assert disk_view.read('/'+name+'.BIN')==expected,name
         launch('imgedit /movie.gif')
