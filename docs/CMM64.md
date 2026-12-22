@@ -259,7 +259,7 @@ od_filter filter2={8,"TXT\0\0"};
 - `od_filter.size` 包含开头 4 字节和各扩展名的 NUL 结束符。0 表示不过滤。绑定将其转换为原生过滤器长度。
 - 实际选择由 `/LIB/PROC_LIB.K64` 调用 `/SYS/File Managers/OPENDIAL` 完成。旧版通信区名称和窗口几何字段保留在声明里，对话框位置由原生程序控制。
 
-### BoxLib 编辑框和进度条
+### BoxLib 编辑框、进度条和滚动条
 
 包含 `../lib/obj/box_lib.h` 后，原版 `load_dll(boxlib, #box_lib_init, 0)` 装载 `/LIB/BOXLIB.K64`。控件保存自己的编辑位置和选区，绘图通过应用提供的回调进入窗口画布。修改库的 C 源码后运行 `python3 -B user/boxlib/generate.py` 更新 fasm2 使用的 `library.inc`。
 
@@ -268,6 +268,21 @@ od_filter filter2={8,"TXT\0\0"};
 - `progressbar_draw stdcall (#pb)` 按当前值绘制。`progressbar_progress stdcall (#pb)` 加一后重绘。值超出范围时截到边界，范围为空时只画背景和边框。
 
 `user/dl/controls.cmm` 保留原版 DL 的控件声明、常量和 `ProcessKeyPress`。测试入口 `tests/stage2-desktop/cmm/box.c` 将回车和 Esc 分别接到完成进度条和保存编辑结果。默认入口 `dl` 仍使用汇编主程序，`dlcmm` 则复用上述源码。
+
+原版 `scroll_bar` 保留 88 字节布局。先设置位置和大小，`max_area` 为总行数，`cur_area` 为可见行数，`position` 为首行序号。将 `btn_height` 设为零可隐藏两端箭头，`ar_offset` 控制每次点击的步长。横向使用 `scrollbar_h_draw` 和 `scrollbar_h_mouse`。
+
+```c
+scrollbar_v_draw(#scroll);
+// evMouse 中先读取一次鼠标，再把移动和释放事件交给滚动条。
+mouse.get();
+scrollbar_v_mouse(#scroll);
+if (first!=scroll.position) {
+    first=scroll.position;
+    DrawPage();
+}
+```
+
+拖动期间 `delta2` 为 1。离开轨道也要转交鼠标事件，松开后结束拖动。鼠标改变位置时控件将 `redraw` 置 1，应用处理后可将它清零。
 
 ### 剪贴板
 

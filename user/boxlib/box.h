@@ -25,3 +25,15 @@ void edit_box_key(edit_box *,const BoxCanvas *,unsigned,unsigned,unsigned);
 void edit_box_mouse(edit_box *,const BoxCanvas *,int,int,unsigned);
 void progressbar_draw(progress_bar *,const BoxCanvas *);
 void progressbar_progress(progress_bar *,const BoxCanvas *);
+
+// lib/obj/box_lib.h. No pointers, so the original 88-byte layout is retained.
+typedef struct {
+    unsigned short size_x,start_x,size_y,start_y;
+    unsigned btn_height,type,max_area,cur_area,position,bckg_col,frnt_col,line_col,redraw;
+    unsigned short delta,delta2,r_size_x,r_start_x,r_size_y,r_start_y;
+    unsigned m_pos,m_pos_2,m_keys,run_size,position2,work_size,all_redraw,ar_offset;
+} scroll_bar;
+void scrollbar_v_draw(scroll_bar *,const BoxCanvas *);
+void scrollbar_h_draw(scroll_bar *,const BoxCanvas *);
+void scrollbar_v_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
+void scrollbar_h_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);

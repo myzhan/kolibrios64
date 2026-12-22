@@ -341,7 +341,7 @@ def translation_unit(source, addresses, pointers):
         runtime = '#define CMM_IPC 1\n'+runtime
     uses_proc = bool(bindings & {'../lib/obj/proc_lib.h','../lib/patterns/simple_open_dialog.h'})
     uses_iconv = '../lib/obj/iconv.h' in bindings
-    uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|cmm_load_box)\b', masked)
+    uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|scroll_bar|cmm_load_box)\b', masked)
     uses_clip = uses_box or '../lib/clipboard.h' in bindings or re.search(r'\bClipboard__\w+\s*\(', masked)
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)

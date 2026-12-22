@@ -4,7 +4,12 @@
 
 static char visible[16];
 static unsigned count,progress;
+static int width_limit,height_limit;
 static void fill(int x,int y,int width,int height,unsigned color) {
+    if (width_limit) {
+        assert(x>=10 && y>=20 && width>0 && height>0);
+        assert(x+width<=10+width_limit && y+height<=20+height_limit);
+    }
     if (color==0xabcdef) progress=width;
 }
 static void glyph(int x,int y,int style,unsigned ink,const char *s) {
@@ -56,4 +61,51 @@ int main(void) {
     p.min=0;
     progressbar_draw(&p,&canvas);
     assert(progress==50);
+
+    scroll_bar s={.start_x=10,.start_y=20,.size_x=15,.size_y=120,.btn_height=10,
+                  .max_area=100,.cur_area=20,.position=30,.ar_offset=7};
+    width_limit=15;
+    height_limit=120;
+    scrollbar_v_draw(&s,&canvas);
+    assert(s.work_size==100 && s.run_size==20 && s.position2==30);
+    assert(s.r_start_x==10 && s.r_start_y==60 && s.r_size_y==20);
+    scrollbar_v_mouse(&s,&canvas,12,78,0x101);
+    assert(s.position==30 && s.delta2 && !s.redraw);
+    scrollbar_v_mouse(&s,&canvas,-50,82,1);
+    assert(s.position==34 && s.redraw);
+    scrollbar_v_mouse(&s,&canvas,10,1000,1);
+    assert(s.position==80 && s.r_start_y==110);
+    scrollbar_v_mouse(&s,&canvas,10,10,0);
+    assert(!s.delta2 && s.position==80);
+    scrollbar_v_mouse(&s,&canvas,12,24,0x101);
+    assert(s.position==73);
+    scrollbar_v_mouse(&s,&canvas,12,139,0x101);
+    assert(s.position==80);
+    scrollbar_v_mouse(&s,&canvas,12,40,0x101);
+    assert(s.position==0 && s.delta2);
+    scrollbar_v_mouse(&s,&canvas,12,40,0);
+    s.size_x=width_limit=120;
+    s.size_y=height_limit=15;
+    s.type=2;
+    s.max_area=0xffffffffu;
+    s.cur_area=1;
+    scrollbar_h_draw(&s,&canvas);
+    assert(s.run_size==10 && s.r_start_x==20 && s.r_size_x==10);
+    scrollbar_h_mouse(&s,&canvas,21,25,0x101);
+    scrollbar_h_mouse(&s,&canvas,200,50,1);
+    assert(s.position==0xfffffffeu && s.r_start_x==110);
+    scrollbar_h_mouse(&s,&canvas,-1,50,1);
+    assert(s.position==0);
+    s.cur_area=s.max_area;
+    scrollbar_h_draw(&s,&canvas);
+    assert(!s.delta2 && s.run_size==100 && !s.position);
+    s.size_x=width_limit=5;
+    s.type=1;
+    s.btn_height=0xffffffffu;
+    s.cur_area=0;
+    scrollbar_h_draw(&s,&canvas);
+    assert(s.run_size==1 && s.work_size==1);
+    s.max_area=0;
+    s.size_y=0;
+    scrollbar_h_draw(&s,&canvas);
 }

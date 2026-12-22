@@ -8537,6 +8537,14 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 1013. BoxLib 滚动条与 C-- 应用接入
+
+- 参考原版 `box_lib/scrollbar.asm` 和 C-- 的 `lib/obj/box_lib.h`，在原生 BoxLib 末尾追加横纵滚动条的绘制和鼠标接口，保留原七个导出序号和 88 字节的 `scroll_bar` 布局。使用 64 位乘法计算滑块比例，支持箭头步进、轨道定位和保留抓取偏移的拖动。
+- Quark 使用当前主题的无箭头滚动条。ImageEditor 改用原版带箭头的两个控件，保留滚轮和键盘操作。应用使用滚动条时才解析新增的四个导出。
+- BoxLib、Quark、ImageEditor、DL、EasyShot、IconEdit 和宿主控件用例已编译。新增拖出边界、范围变化、滑块着色和大图双轴滚动用例，运行验证留待集中回归。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

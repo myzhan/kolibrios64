@@ -95,3 +95,37 @@ static void progressbar_progress(addr p) {
     const BoxCanvas *c=cmm_canvas();
     cmm_box.advance((progress_bar *)p,c);
 }
+
+// Resolve the extra exports only in programs using scroll bars.
+static struct {
+    decltype(&NativeBox::scrollbar_v_draw) vertical;
+    decltype(&NativeBox::scrollbar_h_draw) horizontal;
+    decltype(&NativeBox::scrollbar_v_mouse) v_mouse;
+    decltype(&NativeBox::scrollbar_h_mouse) h_mouse;
+} cmm_scroll;
+static const BoxCanvas *scroll_canvas() {
+    const BoxCanvas *c=cmm_canvas();
+    long h=cmm_box.handle;
+    if (!cmm_scroll.vertical &&
+        (!cmm_import(h,"scrollbar_v_draw",cmm_scroll.vertical) ||
+         !cmm_import(h,"scrollbar_h_draw",cmm_scroll.horizontal) ||
+         !cmm_import(h,"scrollbar_v_mouse",cmm_scroll.v_mouse) ||
+         !cmm_import(h,"scrollbar_h_mouse",cmm_scroll.h_mouse))) ExitProcess();
+    return c;
+}
+static void scrollbar_v_draw(addr p) {
+    const BoxCanvas *c=scroll_canvas();
+    cmm_scroll.vertical((scroll_bar *)p,c);
+}
+static void scrollbar_h_draw(addr p) {
+    const BoxCanvas *c=scroll_canvas();
+    cmm_scroll.horizontal((scroll_bar *)p,c);
+}
+static void scrollbar_v_mouse(addr p) {
+    const BoxCanvas *c=scroll_canvas();
+    cmm_scroll.v_mouse((scroll_bar *)p,c,mouse.x,mouse.y,mouse.buttons);
+}
+static void scrollbar_h_mouse(addr p) {
+    const BoxCanvas *c=scroll_canvas();
+    cmm_scroll.h_mouse((scroll_bar *)p,c,mouse.x,mouse.y,mouse.buttons);
+}

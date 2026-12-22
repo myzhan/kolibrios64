@@ -15,6 +15,8 @@ od_filter filter2 = {0, ""};
 #include "../lib/patterns/simple_open_dialog.h"
 
 proc_info Form;
+scroll_bar scroll = {15,200,398,44,0,2,115,15,0,0xeeeeee,
+    0xbbbbbb,0xeeeeee,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1};
 int font_size, user_encoding, real_encoding, curcol_scheme;
 #include "data.cmm"
 
@@ -336,12 +338,16 @@ void draw_window() {
             DrawBar(3+(int)(caret-a)*cw,y,2,ch,theme[4]);
     }
     int bottom=Form.height-STATUSBAR_H;
-    int h=bottom-page_top();
-    if (limit>0) {
-        int thumb=clamp(h*visible/(int)lines.count,10,h);
-        DrawBar(Form.width-15,page_top(),15,h,sc.work);
-        DrawBar(Form.width-15,page_top()+(int)((long)first*(h-thumb)/limit),15,thumb,theme[2]);
-    }
+    scroll.max_area=lines.count;
+    scroll.cur_area=visible;
+    scroll.position=first;
+    scroll.start_x=Form.width-scroll.size_x;
+    scroll.start_y=page_top();
+    scroll.size_y=bottom-page_top();
+    scroll.bckg_col=theme[0];
+    scroll.frnt_col=scroll.line_col=theme[2];
+    if (limit>0) scrollbar_v_draw(#scroll);
+    else scroll.delta2=0;
     DrawBar(0,bottom,Form.width,STATUSBAR_H,sc.work);
     bottom+=2;
     WriteText(6,bottom,0x90,sc.work_text,details ? "Bytes" : "Line");
@@ -397,22 +403,23 @@ void HandleMouseEvent() {
     }
     if (mouse.vert) { first+=mouse.vert*7; return; }
     if (bar && (field.flags&ed_mouse_on)) { edit_box_mouse stdcall (#field); return; }
-    if (!mouse.lkm || mouse.up) { dragging=0; return; }
     if (mouse.down) {
+        dragging=0;
         if (mouse.y<page_top()) {
             if (bar) edit_box_mouse stdcall (#field);
             return;
         }
         if (mouse.y>=Form.height-STATUSBAR_H) return;
         field.flags=0;
-        dragging=mouse.x>=Form.width-15 ? 2 : 1;
+        if (mouse.lkm && mouse.x<scroll.start_x) dragging=1;
     }
-    if (!dragging) return;
-    if (dragging==2) {
-        int h=Form.height-STATUSBAR_H-page_top();
-        first=(int)((long)clamp(mouse.y-page_top(),0,h)*lines.count/h)-visible/2;
+    if (!dragging && scroll.max_area>scroll.cur_area) {
+        scrollbar_v_mouse(#scroll);
+        first=scroll.position;
         return;
     }
+    if (!mouse.lkm || mouse.up) { dragging=0; return; }
+    if (!dragging) return;
     int row=clamp(first+(mouse.y-page_top())/ch,0,(int)lines.count-1);
     caret=lines.get(row)+clamp((mouse.x-5+cw/2)/cw,0,cols);
     if (caret>row_end(row)) caret=row_end(row);

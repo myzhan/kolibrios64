@@ -62,7 +62,9 @@ void advance_frame(bool forward) {
     schedule_frame();
 }
 proc_info Form;
-int win_w,win_h,canvas_w,canvas_h,scroll_x,scroll_y,drag_axis,drag_offset;
+int win_w,win_h,canvas_w,canvas_h,scroll_x,scroll_y;
+scroll_bar scroll_v={15,0,0,CANVASY,15,2,0,0,0,COL_DARK,COL_LIGHT,COL_LINE};
+scroll_bar scroll_h={0,163,15,0,15,2,0,0,0,COL_DARK,COL_LIGHT,COL_LINE};
 char text_w[16],text_h[16],info[128],current_path[4096];
 const char *message;
 edit_box edit_w={56,252,10,0xeeeeee,0x94aece,0x18a2cc,0xeeeeee,0,5,#text_w,0,ed_focus+ed_figure_only};
@@ -144,10 +146,6 @@ void draw_status_bar() {
     WriteText(326,win_h-18,0x90,COL_BUTTON_TEXT,current_path+(n>room ? n-room : 0));
 }
 
-int thumb_length(int extent,int total) {
-    int size=extent*extent/total;
-    return size<15 ? 15 : size;
-}
 void draw_canvas() {
     canvas_w=win_w-CANVASX-2;
     canvas_h=win_h-CANVASY-STATUSBAR_H-1;
@@ -161,15 +159,19 @@ void draw_canvas() {
     if (!main_image.image) return;
     img_draw stdcall(main_image.image,163,CANVASY,canvas_w,canvas_h,scroll_x,scroll_y);
     if ((int)main_image.w>canvas_w) {
-        int len=thumb_length(canvas_w,main_image.w);
-        DrawBar(163,CANVASY+canvas_h,canvas_w,15,COL_DARK);
-        DrawBar(163+scroll_x*(canvas_w-len)/(main_image.w-canvas_w),CANVASY+canvas_h,len,15,COL_LIGHT);
-    }
+        scroll_h.max_area=main_image.w;
+        scroll_h.cur_area=scroll_h.size_x=canvas_w;
+        scroll_h.start_y=CANVASY+canvas_h;
+        scroll_h.position=scroll_x;
+        scrollbar_h_draw stdcall (#scroll_h);
+    } else scroll_h.delta2=0;
     if ((int)main_image.h>canvas_h) {
-        int len=thumb_length(canvas_h,main_image.h);
-        DrawBar(163+canvas_w,CANVASY,15,canvas_h,COL_DARK);
-        DrawBar(163+canvas_w,CANVASY+scroll_y*(canvas_h-len)/(main_image.h-canvas_h),15,len,COL_LIGHT);
-    }
+        scroll_v.max_area=main_image.h;
+        scroll_v.cur_area=scroll_v.size_y=canvas_h;
+        scroll_v.start_x=163+canvas_w;
+        scroll_v.position=scroll_y;
+        scrollbar_v_draw stdcall (#scroll_v);
+    } else scroll_v.delta2=0;
 }
 void draw_window() {
     DefineAndDrawWindow((screen.w-win_w)/2,(screen.h-win_h-skin_h)/2,win_w,win_h,
@@ -178,7 +180,7 @@ void draw_window() {
     if (win_w!=Form.width || win_h!=Form.height) {
         win_w=Form.width;
         win_h=Form.height;
-        drag_axis=0;
+        scroll_v.delta2=scroll_h.delta2=0;
     }
     DrawBar(2,2,160,39,COL_DARK);
     WriteText(18,13,0x90,COL_WORK_TEXT,"ImageEditor Pro");
@@ -222,7 +224,7 @@ void open_image(const char *path) {
         memmov(#opendir_path,#current_path,last+1);
         opendir_path[last+1]=0;
     }
-    active_tool=scroll_x=scroll_y=drag_axis=0;
+    active_tool=scroll_x=scroll_y=scroll_v.delta2=scroll_h.delta2=0;
     message=NULL;
 }
 void event_open() {
@@ -383,12 +385,6 @@ void keyboard() {
     if (k==75) scroll_x-=25;
     if (k==77) scroll_x+=25;
 }
-int move_thumb(int pos,int coordinate,int extent,int total) {
-    int len=thumb_length(extent,total);
-    int start=pos*(extent-len)/(total-extent);
-    if (mouse.down) drag_offset=coordinate>=start && coordinate<start+len ? coordinate-start : len/2;
-    return bound(coordinate-drag_offset,extent-len)*(total-extent)/(extent-len);
-}
 void pointer() {
     mouse.get();
     if (active_tool==TOOL_SCALE) {
@@ -400,17 +396,18 @@ void pointer() {
         scroll_y+=mouse.vert*25;
         draw_canvas();
     }
-    if (mouse.down) {
-        drag_axis=0;
-        if (mouse.x>=163 && mouse.x<163+canvas_w && mouse.y>=CANVASY+canvas_h && mouse.y<CANVASY+canvas_h+15 &&
-            (int)main_image.w>canvas_w) drag_axis=1;
-        if (mouse.x>=163+canvas_w && mouse.x<163+canvas_w+15 && mouse.y>=CANVASY && mouse.y<CANVASY+canvas_h &&
-            (int)main_image.h>canvas_h) drag_axis=2;
+    if ((int)main_image.w>canvas_w) {
+        scrollbar_h_mouse stdcall (#scroll_h);
+        scroll_x=scroll_h.position;
     }
-    if (!mouse.held) drag_axis=0;
-    if (drag_axis==1 && (int)main_image.w>canvas_w) scroll_x=move_thumb(scroll_x,mouse.x-163,canvas_w,main_image.w);
-    if (drag_axis==2 && (int)main_image.h>canvas_h) scroll_y=move_thumb(scroll_y,mouse.y-CANVASY,canvas_h,main_image.h);
-    if (drag_axis) draw_canvas();
+    if ((int)main_image.h>canvas_h) {
+        scrollbar_v_mouse stdcall (#scroll_v);
+        scroll_y=scroll_v.position;
+    }
+    if (scroll_h.redraw || scroll_v.redraw) {
+        scroll_h.redraw=scroll_v.redraw=0;
+        draw_canvas();
+    }
 }
 void main() {
     load_dll(libimg,#libimg_init,1);

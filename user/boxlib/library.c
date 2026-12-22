@@ -159,3 +159,105 @@ void progressbar_progress(progress_bar *p,const BoxCanvas *c) {
     if (p->value<p->max) ++p->value;
     progressbar_draw(p,c);
 }
+
+// Share geometry and hit testing between axes. All coordinates below are
+// relative to the start of the control, along or across the scroll axis.
+_Static_assert(sizeof(scroll_bar)==88,"scroll_bar layout");
+static unsigned scaled(unsigned n,unsigned extent,unsigned total) {
+    return total ? ((unsigned long)n*extent+total/2)/total : 0;
+}
+static unsigned layout_scroll(scroll_bar *s,int horizontal) {
+    unsigned size=horizontal?s->size_x:s->size_y;
+    unsigned button=low(s->btn_height,size/2);
+    unsigned range=s->max_area> s->cur_area ? s->max_area-s->cur_area : 0;
+    s->position=low(s->position,range);
+    s->work_size=size-2*button;
+    s->run_size=range ? low(s->work_size,high(10,scaled(s->cur_area,s->work_size,s->max_area))) : s->work_size;
+    s->position2=scaled(s->position,s->work_size-s->run_size,range);
+    if (!range || s->run_size==s->work_size) s->delta2=0;
+    s->r_start_x=s->start_x+(horizontal ? button+s->position2 : 0);
+    s->r_start_y=s->start_y+(horizontal ? 0 : button+s->position2);
+    s->r_size_x=horizontal?s->run_size:s->size_x;
+    s->r_size_y=horizontal?s->size_y:s->run_size;
+    return button;
+}
+static void scroll_fill(scroll_bar *s,const BoxCanvas *c,int horizontal,
+                        unsigned at,unsigned across,unsigned length,unsigned width,unsigned color) {
+    if (!length || !width) return;
+    if (horizontal) c->fill(s->start_x+at,s->start_y+across,length,width,color);
+    else c->fill(s->start_x+across,s->start_y+at,width,length,color);
+}
+static void draw_scroll(scroll_bar *s,const BoxCanvas *c,int horizontal) {
+    unsigned button=layout_scroll(s,horizontal);
+    unsigned width=horizontal?s->size_y:s->size_x;
+    unsigned size=horizontal?s->size_x:s->size_y;
+    unsigned at=button+s->position2;
+    s->all_redraw=0;
+    if (!size || !width) return;
+    scroll_fill(s,c,horizontal,0,0,size,width,s->bckg_col);
+    for (unsigned end=0;button && end<2;end++) {
+        unsigned off=end ? size-button : 0;
+        scroll_fill(s,c,horizontal,off,0,button,width,s->frnt_col);
+        scroll_fill(s,c,horizontal,end ? off : button-1,0,1,width,s->line_col);
+        if (button<7 || width<7) continue;
+        for (unsigned i=0;i<4;i++) {
+            unsigned row=off+button/2+(end ? 2-(int)i : (int)i-2);
+            if (s->type==2) {
+                scroll_fill(s,c,horizontal,row,width/2-i,1,1,s->line_col);
+                scroll_fill(s,c,horizontal,row,width/2+i,1,1,s->line_col);
+            } else scroll_fill(s,c,horizontal,row,width/2-i,1,2*i+1,s->line_col);
+        }
+    }
+    if (!s->run_size) return;
+    scroll_fill(s,c,horizontal,at,0,s->run_size,width,s->line_col);
+    if (width>2 && s->run_size>2) {
+        scroll_fill(s,c,horizontal,at+1,1,s->run_size-2,width-2,s->frnt_col);
+        if (s->type==1) {
+            scroll_fill(s,c,horizontal,at+1,1,1,width-2,s->bckg_col);
+            scroll_fill(s,c,horizontal,at+1,1,s->run_size-2,1,s->bckg_col);
+        }
+        if (s->type!=2 && width>=7 && s->run_size>=10)
+            for (int i=-2;i<=2;i+=2)
+                scroll_fill(s,c,horizontal,at+s->run_size/2+i,2,1,width-4,s->line_col);
+    }
+}
+static void mouse_scroll(scroll_bar *s,const BoxCanvas *c,int horizontal,int x,int y,unsigned buttons) {
+    unsigned button=layout_scroll(s,horizontal);
+    unsigned size=horizontal?s->size_x:s->size_y;
+    unsigned limit=s->max_area>s->cur_area ? s->max_area-s->cur_area : 0;
+    unsigned old=s->position,step=s->ar_offset?s->ar_offset:1;
+    long at=horizontal ? (long)x-s->start_x : (long)y-s->start_y;
+    s->m_pos_2=s->m_pos;
+    s->m_pos=((unsigned)x<<16)|(unsigned short)y;
+    s->m_keys=buttons&7;
+    if (!(buttons&0x101)) { s->delta2=0; return; }
+    if (buttons&0x100) {
+        s->delta2=0;
+        if ((unsigned)x-s->start_x>=s->size_x || (unsigned)y-s->start_y>=s->size_y) return;
+        if (at<button) s->position-=low(step,old);
+        else if (at>=size-button) s->position+=low(step,limit-old);
+        else if (s->work_size>s->run_size) {
+            long offset=at-button-s->position2;
+            s->delta2=1;
+            if (offset>=0 && offset<s->run_size) {
+                s->delta=offset;
+                return; // A grab alone must not quantize the logical position.
+            }
+            s->delta=s->run_size/2;
+        }
+    }
+    if (s->delta2) {
+        unsigned travel=s->work_size-s->run_size;
+        long pos=at-button-s->delta;
+        unsigned next=pos<=0 ? 0 : pos>=travel ? travel : (unsigned)pos;
+        if (next!=s->position2) s->position=scaled(next,limit,travel);
+    }
+    if (old!=s->position) {
+        s->redraw=1;
+        draw_scroll(s,c,horizontal);
+    }
+}
+void scrollbar_v_draw(scroll_bar *s,const BoxCanvas *c) { draw_scroll(s,c,0); }
+void scrollbar_h_draw(scroll_bar *s,const BoxCanvas *c) { draw_scroll(s,c,1); }
+void scrollbar_v_mouse(scroll_bar *s,const BoxCanvas *c,int x,int y,unsigned b) { mouse_scroll(s,c,0,x,y,b); }
+void scrollbar_h_mouse(scroll_bar *s,const BoxCanvas *c,int x,int y,unsigned b) { mouse_scroll(s,c,1,x,y,b); }

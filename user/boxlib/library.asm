@@ -4,7 +4,7 @@ include '../common/library.inc'
 base = 0x100400000
 org base
         dq LIBRARY_V2_MAGIC
-        dd image_end-base,7,image_end-base,image_end-base,0,code_start-base
+        dd image_end-base,11,image_end-base,image_end-base,0,code_start-base
         dd edit_box_draw-base,draw_name-base
         dd edit_box_set_text-base,set_name-base
         dd edit_box_key-base,key_name-base
@@ -12,6 +12,14 @@ org base
         dd progressbar_draw-base,progress_name-base
         dd progressbar_progress-base,advance_name-base
         dd edit_box_replace-base,replace_name-base
+        dd scrollbar_v_draw-base,scrollbar_v_draw_name-base
+        dd scrollbar_v_mouse-base,scrollbar_v_mouse_name-base
+        dd scrollbar_h_draw-base,scrollbar_h_draw_name-base
+        dd scrollbar_h_mouse-base,scrollbar_h_mouse_name-base
+scrollbar_v_draw_name db 'scrollbar_v_draw',0
+scrollbar_v_mouse_name db 'scrollbar_v_mouse',0
+scrollbar_h_draw_name db 'scrollbar_h_draw',0
+scrollbar_h_mouse_name db 'scrollbar_h_mouse',0
 replace_name db 'edit_box_replace',0
 draw_name db 'edit_box',0
 set_name db 'edit_box_set_text',0

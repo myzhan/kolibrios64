@@ -426,6 +426,11 @@ void main() {
     editor_pixels+= [(0,0,0)]*8+[(0,255,0)]
     editor_source.write_bytes(b'P6\n9 2\n255\n'+b''.join(map(bytes,editor_pixels)))
     manifest['/EDIT.PNM']=editor_source
+    large_editor=Image.new('RGB',(800,700),(11,23,42))
+    for x,y in [(1,0),(1,1),(180,1),(180,179)]:
+        large_editor.putpixel((x,y),(x,y,42))
+    large_editor.save(work/'pan.png')
+    manifest['/PAN.PNG']=work/'pan.png'
     (work/'img-export.cmm').write_bytes((HERE/'cmm/img-export.cmm').read_bytes())
     image=work/'libimg.c'
     image.write_bytes((HERE/'cmm/libimg.c').read_bytes())
@@ -601,6 +606,21 @@ void main() {
         ui.wait('Quark wheel down',page(113,'Lower row'))
         HW['runtime']['monitor'](work,'mouse_move 0 0 1')
         ui.wait('Quark wheel up',page(113,'Alpha first'))
+        # Grab near the end of the thumb. A centered grab would jump
+        # several lines on the initial press even without any motion.
+        def strip(frame,y):
+            off=3*(1024*y+780)
+            return frame[off:off+3]
+        thumb=bytes.fromhex('b2aca0')
+        paper=bytes.fromhex('fcf0da')
+        ui.click(780,348)
+        ui.wait('Quark thumb keeps the grab offset',lambda f:
+                page(113,'Alpha first')(f) and strip(f,117)==thumb and strip(f,610)==paper)
+        ui.drag((780,348),(740,625))
+        ui.wait('Quark drag outside track to last page',lambda f:
+                page(113,'Lower row')(f) and strip(f,117)==paper and strip(f,610)==thumb)
+        ui.click(780,117)
+        ui.wait('Quark track click restores start',page(113,'Alpha first'))
         for key in ('shift-right',)*5:
             ui.key(key)
         ui.wait('Quark highlighted selection',page(113,'Alph','d8caa7'))
@@ -1084,6 +1104,20 @@ void main() {
             assert saved.getpixel((0,0))==(255,255,255) and saved.getpixel((17,3))==(0,0,0)
         ui.key('esc')
         ui.wait('ImageEditor exit',lambda f:pixel(f,293,141)!=bytes.fromhex('1d1d1d'))
+        launch('imgedit /pan.png')
+        def origin(x,y):
+            return lambda f:pixel(f,275,138)==bytes((x,y,42))
+        ui.wait('ImageEditor large canvas',origin(11,23))
+        ui.click(888,666)
+        ui.wait('ImageEditor right arrow',origin(1,0))
+        ui.click(902,651)
+        ui.wait('ImageEditor down arrow',origin(1,1))
+        ui.drag((310,666),(888,666))
+        ui.wait('ImageEditor drag horizontal thumb',origin(180,1))
+        ui.drag((902,175),(902,651))
+        ui.wait('ImageEditor drag vertical thumb',origin(180,179))
+        ui.key('esc')
+        ui.wait('ImageEditor closes panned canvas',lambda f:not origin(180,179)(f))
         launch('imgcodec')
         def codecs(_):
             try:
