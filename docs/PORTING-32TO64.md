@@ -8242,6 +8242,14 @@ QEMU 通过 `check-cmm64.py` 和 `check-ipc.py`。新增用例覆盖两进程顺
 
 ---
 
+## 978. DL 和 WebView 共用 C-- 字符串函数
+
+`tools/cmm64/cmm_strings.h` 提供九个字符串函数，按原版约定区分字节地址和从 1 开始的位置。DL 用 `strncmp` 和 `strchr` 解析参数与保存路径。WebView 生成 CSS 代码时复用同一份大小写转换和比较函数。转换器支持在条件中对简单变量赋值后取反。
+
+宿主测试复用原版 WebView 的 `HandleUrlFiles`，用测试函数记录目标地址。浏览器实际打开快捷方式时继续使用带长度检查和跳转次数限制的 INI 解析路径。QEMU 通过 `check-cmm64.py` 和 `check-webview-background.py`，覆盖原版 `IsAddress`、DL 命令行和下载、背景绘制及滚动。最后补充条件赋值转换和字符替换后，复编的 19 个程序与受测程序逐字节一致。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

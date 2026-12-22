@@ -5,6 +5,8 @@ void run_download(const char *args) {
     if (pid<=0 || cmm_call(10,11,pid,0,0)<0) ExitProcess();
 }
 void main() {
+    // An explicit empty output path must fail before opening a connection.
+    run_download("-i http://10.0.2.2:PORT/invalid|");
     run_download("-i http://10.0.2.2:PORT/chunk.bin|/FIXED.BIN");
     run_download("-i http://10.0.2.2:PORT/short.bin|/FIXED.BIN");
     run_download("-i http://10.0.2.2:PORT/missing|/FIXED.BIN");

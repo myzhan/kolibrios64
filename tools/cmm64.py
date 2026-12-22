@@ -30,14 +30,24 @@ def conditions(src):
                 end += 1
             if depth:
                 raise ValueError('unclosed condition')
+            # C-- tests an assignment's result, including "! p = find()".
+            # Insert inside the matched operand so chained conditions keep
+            # their original short-circuit order.
+            assign = re.match(r'\s*!?\s*(\w+)\s*=(?!=)', src[start+1:end-1])
+            if assign:
+                edits.append((start+1+assign.start(1),'('))
+                edits.append((end-1,')'))
             more = re.match(r'\s*(?:&&|\|\|)\s*\(', src[end:])
             if not more:
                 break
             start = end+more.end()-1
         if start!=first:
-            edits.append((first,end))
-    for start,end in reversed(edits):
-        src = src[:start]+'('+src[start:end]+')'+src[end:]
+            edits.append((first,'('))
+            edits.append((end,')'))
+    # Insert from right to left. The outer parentheses and an inner
+    # assignment can share a condition but have distinct endpoints.
+    for at,token in sorted(edits, reverse=True):
+        src = src[:at]+token+src[at:]
     return src
 
 
@@ -72,7 +82,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
-                          '../lib/ipc.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
+                          '../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -229,7 +239,9 @@ def translation_unit(source, addresses, pointers):
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
-    if not uses_ipc and not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+    uses_strings = '../lib/strings.h' in bindings or re.search(
+        r'\b(?:strlwr|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char)\s*\(', masked)
+    if not uses_strings and not uses_ipc and not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
@@ -268,6 +280,8 @@ def translation_unit(source, addresses, pointers):
     if uses_box:
         abi = (ROOT/'user/boxlib/box.h').read_text()
         objects += '\nnamespace NativeBox {\n'+abi+'\n}\n'+RUNTIME.with_name('box.hpp').read_text()
+    if uses_strings:
+        objects += '\n'+RUNTIME.with_name('cmm_strings.h').read_text()
     entry = 'void cmm_entry(char *);' if re.search(r'\bcmm_entry\s*\(\s*char\s*\*', masked) else 'void cmm_entry();'
     unit = ['extern "C" {', runtime, entry, '}', objects, *forwards, body]
     return 'cpp', '\n'.join(unit)

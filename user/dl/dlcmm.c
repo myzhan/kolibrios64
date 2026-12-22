@@ -1,6 +1,7 @@
 // Native adaptation of Leency's C-- downloader. Keep upstream controls,
 // settings and key dispatch, stream responses into K64 staged writes.
 #include "../lib/gui.h"
+#include "../lib/strings.h"
 #include "../lib/gui/checkbox.h"
 #include "../lib/obj/libini.h"
 #include "../lib/obj/box_lib.h"
@@ -26,11 +27,6 @@ bool append(char *dst, dword cap, const char *s) {
     dst[n]=0;
     return true;
 }
-bool prefix(const char *s,const char *p) {
-    while (*p) if (*s++!=*p++) return false;
-    return true;
-}
-
 void DrawDlButton(int x,int id,const char *t) {
     DrawCaptButton(x,102,BUT_W,24,id,sc.work_button,sc.work_button_text,t);
 }
@@ -88,7 +84,7 @@ void StartDownloading() {
     if (http.transfer || complete) return;
     InitDownload();
     start_time=last_draw=cmm_ticks();
-    if (prefix(uEdit,"https://") && !proxy_address[0]) {
+    if (!strncmp(uEdit,"https://",8) && !proxy_address[0]) {
         DownloadBroken("HTTPS requires proxy_address in app.ini");
         return;
     }
@@ -215,23 +211,25 @@ void main(char *param) {
     autoclose.text="Close this window when download completes";
     autoclose.id=32;
     InitDownload();
-    if (prefix(param,"-i ")) { invisible=true; autoclose.checked=true; param+=3; }
-    else if (prefix(param,"-eo ")) { open_file=true; autoclose.checked=true; param+=4; }
-    else if (prefix(param,"-e ")) { autoclose.checked=true; param+=3; }
-    else if (prefix(param,"-test ") || streq(param,"-test")) {
+    if (!strncmp(param,"-i ",3)) { invisible=true; autoclose.checked=true; param+=3; }
+    else if (!strncmp(param,"-eo ",4)) { open_file=true; autoclose.checked=true; param+=4; }
+    else if (!strncmp(param,"-e ",3)) { autoclose.checked=true; param+=3; }
+    else if (!strncmp(param,"-test ",6) || streq(param,"-test")) {
         speed_test=true;
         param+=5;
         if (*param) param++;
         else append(uEdit,sizeof(uEdit),URL_SPEED_TEST);
     }
-    dword n=0;
-    while (param[n] && param[n]!='|') {
-        if (n>=ed.max) DlExit();
-        uEdit[n]=param[n];
-        n++;
+    addr separator=strchr(param,'|');
+    qword n=separator ? separator-(addr)param : strlen(param);
+    if (n>ed.max || n>=sizeof(uEdit)) DlExit();
+    if (n) {
+        memmov(#uEdit,(addr)param,(dword)n);
+        uEdit[n]=0;
     }
-    if (param[n]=='|') {
-        if (!param[n+1] || !append(filepath,sizeof(filepath),param+n+1)) DlExit();
+    if (separator) {
+        const char *path=(const char *)(separator+1);
+        if (!*path || !append(filepath,sizeof(filepath),path)) DlExit();
         save_path_set=true;
     }
     if (!save_path_set && !speed_test && !dir_exists(save_dir)) CreateDir(save_dir);

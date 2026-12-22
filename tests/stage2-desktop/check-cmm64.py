@@ -37,6 +37,8 @@ def check_translation(work):
     else:
         raise AssertionError('recursive local source include was accepted')
     assert translate('IF (a) && (b) RETURN 10b;') == 'if ((a) && (b)) return 0b10;'
+    assert translate('IF (p = next()) && (! q = find(p)) BREAK;') == 'if (((p = next())) && (! (q = find(p)))) break;'
+    assert translate('WHILE (p == next()) BREAK;') == 'while (p == next()) break;'
     literal = 'char s[]="IF (a) #x @copy() 10b";'
     assert translate(literal) == literal
     for bad in ('#include "../lib/missing.h"', '$int 0x40'):
@@ -55,14 +57,32 @@ def check_translation(work):
     (work/'colors-translated.h').write_text(colors)
     special = translate((browser/'special.cmm').read_text(), addresses=('bufpos','buf_end'))
     (work/'special-translated.h').write_text(special)
+    shortcut = translate((HERE/'cmm/shortcut.cmm').read_text(),
+                         addresses=('_path','_data','url_from_file'))
+    (work/'shortcut-translated.h').write_text(shortcut)
     probe = work/'probe.c'
     probe.write_text("""
 #include <assert.h>
 #include "css-background.c"
 typedef unsigned long qword;
 #include "special-translated.h"
+#include <stdbool.h>
+static addr opened;
+static void OpenPage(addr url) { opened=url; }
+static bool UrlExtIs(addr path,const char *ext) {
+    unsigned n=wv_length((const char *)path);
+    return n>=3 && !strcmpi(path+n-3,ext);
+}
+#define strlen(s) wv_length((const char *)(s))
+#include "shortcut-translated.h"
+#undef strlen
 #define COLOR(s) wv_css_color((const Byte *)(s),sizeof(s)-1,0)
 int main(void) {
+    char link[]="[InternetShortcut]\\nuRl=http://example/\\nextra";
+    assert(!HandleUrlFiles((addr)"test.txt",(addr)link));
+    assert(!HandleUrlFiles((addr)"test.url",(addr)"missing"));
+    assert(!opened && HandleUrlFiles((addr)"test.URL",(addr)link));
+    assert(opened==(addr)link+23 && !strcmpi(opened,"http://example/"));
     addr p = (addr)"hellip;ignored";
     for (unsigned i=0; i<7; i++) assert(GetUnicodeSymbol(p,p+i)=='&');
     assert(GetUnicodeSymbol(p,p+7)==((7UL<<32)|0x2026));
@@ -89,7 +109,7 @@ int main(void) {
     return 0;
 }
 """)
-    subprocess.run([os.environ.get('CLANG','clang'), '-I',browser,'-I',work,
+    subprocess.run([os.environ.get('CLANG','clang'), '-I',browser,'-I',work,'-I',ROOT/'tools/cmm64',
                     probe,'-o',work/'probe'],check=True)
     subprocess.run([work/'probe'],check=True)
     # Build the same conversion tables as the guest, including every

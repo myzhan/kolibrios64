@@ -168,6 +168,22 @@ python3 -B tools/cmm64.py user/cmm_collections/collections.c --emit asm -o user/
 - 编译器可直接处理 `../lib/patterns/rgb.h` 和 `../lib/patterns/history.h`，包含路径支持两种斜杠。历史记录模块在转换时适配字符串指针、空列表后退和前进分支截断。RGB 模块支持只含连续 EAX 赋值的隐式返回。
 - 容器的内存布局已改变。直接访问旧版树节点、字符串偏移表或把对象按固定字节数复制的代码仍须单独迁移。
 
+## 字符串和条件赋值
+
+`../lib/strings.h` 目前提供下列九个接口。前端也会识别通过原版 GUI 等头文件间接使用这些函数的代码。字符串按字节读取，大小写转换限 ASCII。
+
+| 调用 | 结果 |
+| --- | --- |
+| `strchr(s,c)` | 第一次出现的地址，未找到或查找零字节返回 0 |
+| `strrchr(s,c)` | 最后一次出现的位置，从 1 开始，包含结束零字节，未找到返回 0 |
+| `strstr(s,t)` | 匹配起始地址，空模式或未找到返回 0 |
+| `strstri(s,t)` | 忽略大小写，返回匹配之后的地址，空模式或未找到返回 0 |
+| `strnlen(s,n)` | 最多读取 n 字节的长度 |
+| `strncmp(a,b,n)`、`strcmpi(a,b)` | 分别按长度上限比较、忽略大小写比较，相等返回 0 |
+| `strlwr(s)`、`replace_char(s,a,b,n)` | 原地转小写、在指定的 n 字节内替换字符 |
+
+原版 WebView 用 `IF (! url_from_file = strstri(_data, "URL=")) RETURN false;` 查找快捷方式的地址。前端会先给简单变量赋值，再判断结果。保存地址的变量要用 `addr` 或 `--address`，保存 `strrchr` 结果的变量仍用整数。可参考 `tests/stage2-desktop/cmm/shortcut.cmm`。
+
 ## 迁移指针
 
 `byte`、`word`、`dword` 和 `qword` 分别占 1、2、4、8 字节。普通整数、颜色和定时器编号继续用 dword。地址和回调占 8 字节。原版源码常把地址也放进 dword，移植时须标出这些变量。可以查看翻译后的 C 代码核实。

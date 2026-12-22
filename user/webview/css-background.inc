@@ -2,6 +2,7 @@
 css_name_idx:
         push rbp
         mov rbp, rsp
+        push rbx
         mov ecx, esi
         push 1
         pop rax
@@ -19,25 +20,32 @@ wvb_LBB0_2:
         jmp wvb_LBB0_2
 wvb_LBB0_5:
         test r10d, r10d
-        jne wvb_LBB0_9
+        jne wvb_LBB0_11
         xor r10d, r10d
 wvb_LBB0_7:
         cmp ecx, r10d
-        je wvb_LBB0_11
-        mov r11b, byte[rdx + r10]
-        cmp r11b, byte[rdi + r10]
-        lea r10, [r10 + 1]
-        je wvb_LBB0_7
-wvb_LBB0_9:
+        je wvb_LBB0_13
+        mov r11b, byte[rdi + r10]
+        mov bl, byte[rdx + r10]
+        cmp bl, r11b
+        jne wvb_LBB0_10
+        inc r10
+        test bl, bl
+        jne wvb_LBB0_7
+wvb_LBB0_10:
+        cmp bl, r11b
+        je wvb_LBB0_13
+wvb_LBB0_11:
         test r9b, r9b
-        je wvb_LBB0_10
+        je wvb_LBB0_12
         inc r8
         inc eax
         mov rdx, r8
         jmp wvb_LBB0_1
-wvb_LBB0_10:
+wvb_LBB0_12:
         xor eax, eax
-wvb_LBB0_11:
+wvb_LBB0_13:
+        pop rbx
         pop rbp
         ret
 css_kw:
@@ -73,7 +81,7 @@ wv_form_keyword:
         push rbx
         mov r14d, esi
         mov rbx, rdi
-        call strlwr
+        call cmm_lower
         cmp r14d, 2
         jne wvb_LBB3_2
         lea rsi, [post_name]
@@ -119,22 +127,23 @@ wvb_LBB3_10:
         pop r14
         pop rbp
         ret
-strlwr:
+cmm_lower:
         push rbp
         mov rbp, rsp
 wvb_LBB4_1:
         mov al, byte[rdi]
         test al, al
-        je wvb_LBB4_5
+        je wvb_LBB4_3
         lea ecx, [rax - 65]
-        cmp cl, 25
-        ja wvb_LBB4_4
-        or al, 32
-        mov byte[rdi], al
-wvb_LBB4_4:
+        lea edx, [rax + 32]
+        cmp cl, 26
+        movzx eax, al
+        movzx ecx, dl
+        cmovae ecx, eax
+        mov byte[rdi], cl
         inc rdi
         jmp wvb_LBB4_1
-wvb_LBB4_5:
+wvb_LBB4_3:
         pop rbp
         ret
 named_color:
@@ -174,7 +183,7 @@ GetColor:
         push rbx
         push rax
         mov rbx, rdi
-        call strlwr
+        call cmm_lower
         cmp byte[rbx], 35
         jne wvb_LBB7_2
         inc rbx
@@ -1853,7 +1862,7 @@ wvb_LBB20_9:
 wvb_LBB20_11:
         lea rbx, [rbp - 48]
         mov rdi, rbx
-        call strlwr
+        call cmm_lower
         mov rdi, rbx
         call named_color
 wvb_LBB20_12:

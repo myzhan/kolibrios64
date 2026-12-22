@@ -14,6 +14,7 @@ for name,prefix in [('css-values','wvc'), ('css-selectors','wvs'), ('css-backgro
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(shutil.copy(here / (name+'.c'), tmp))
         if name == "css-background":
+            shutil.copy(here.parents[1] / 'tools/cmm64/cmm_strings.h', tmp)
             keywords = translate((here / 'keywords.cmm').read_text(),
                                  addresses=('_list','p','e'), pointers=('_name','_v'))
             (Path(tmp) / 'keywords-translated.h').write_text(keywords)

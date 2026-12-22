@@ -1,0 +1,9 @@
+bool HandleUrlFiles(dword _path, _data)
+{
+	dword url_from_file;
+	IF (!UrlExtIs(_path, "url")) RETURN false;
+	IF (! url_from_file = strstri(_data, "URL=")) RETURN false;
+	replace_char(url_from_file, '\n', '\0', strlen(url_from_file));
+	OpenPage(url_from_file);
+	RETURN true;
+}
