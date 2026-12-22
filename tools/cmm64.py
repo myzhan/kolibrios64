@@ -207,6 +207,18 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
                 raise ValueError('opendialog outputs must be named byte arrays')
         return m[1]+', '.join(fields)+'}'
     src = re.sub(r'(\bopendialog\s+\w+\s*=\s*\{)([^{}]+)\}',dialog_init,src)
+    # PathShow's original fields end with the source length. Retain
+    # the size of the named scratch array after widening both pointers.
+    def path_init(m):
+        fields=[v.strip() for v in m[2].split(',')]
+        if len(fields) in (11,12):
+            if not re.fullmatch(r'#\w+',fields[10]):
+                raise ValueError('PathShow output must be a named byte array')
+            if len(fields)==11:
+                fields.append('0')
+            fields.append('cmm_path_capacity('+fields[10][1:]+')')
+        return m[1]+', '.join(fields)+'}'
+    src = re.sub(r'(\bPathShow_data\s+\w+\s*=\s*\{)([^{}]+)\}',path_init,src)
     # Keep the destination array type for checked writes, including when
     # the source is itself an address expression such as #url + offset.
     def string_output(m):
@@ -341,7 +353,7 @@ def translation_unit(source, addresses, pointers):
         runtime = '#define CMM_IPC 1\n'+runtime
     uses_proc = bool(bindings & {'../lib/obj/proc_lib.h','../lib/patterns/simple_open_dialog.h'})
     uses_iconv = '../lib/obj/iconv.h' in bindings
-    uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|scroll_bar|cmm_load_box)\b', masked)
+    uses_box = '../lib/obj/box_lib.h' in bindings or re.search(r'\b(?:edit_box|progress_bar|scroll_bar|PathShow_data|cmm_load_box)\b', masked)
     uses_clip = uses_box or '../lib/clipboard.h' in bindings or re.search(r'\bClipboard__\w+\s*\(', masked)
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)

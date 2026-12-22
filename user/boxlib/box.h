@@ -37,3 +37,14 @@ void scrollbar_v_draw(scroll_bar *,const BoxCanvas *);
 void scrollbar_h_draw(scroll_bar *,const BoxCanvas *);
 void scrollbar_v_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
 void scrollbar_h_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
+
+// C-- PathShow_data with native pointers and a checked output capacity.
+typedef struct {
+    unsigned type;
+    unsigned short start_y,start_x,font_w,area_size_x;
+    unsigned font_number,background_flag,font_color,background_color;
+    unsigned long text_pointer,work_area_pointer;
+    unsigned temp_text_length,work_capacity;
+} PathShow_data;
+void PathShow_prepare(PathShow_data *);
+void PathShow_draw(PathShow_data *,const BoxCanvas *);

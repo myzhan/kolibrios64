@@ -129,3 +129,35 @@ static void scrollbar_h_mouse(addr p) {
     const BoxCanvas *c=scroll_canvas();
     cmm_scroll.h_mouse((scroll_bar *)p,c,mouse.x,mouse.y,mouse.buttons);
 }
+
+template<class T,qword N> constexpr dword cmm_path_capacity(T (&)[N]) {
+    static_assert(sizeof(T)==1, "PathShow output requires a byte array");
+    return N;
+}
+static void PathShow_prepare(addr p) {
+    static decltype(&NativeBox::PathShow_prepare) prepare;
+    cmm_load_box(0);
+    if (!prepare && !cmm_import(cmm_box.handle,"PathShow_prepare",prepare)) ExitProcess();
+    prepare((PathShow_data *)p);
+}
+static void PathShow_draw(addr p) {
+    static decltype(&NativeBox::PathShow_draw) draw;
+    const BoxCanvas *c=cmm_canvas();
+    if (!draw && !cmm_import(cmm_box.handle,"PathShow_draw",draw)) ExitProcess();
+    draw((PathShow_data *)p,c);
+}
+// Keep native paths in UTF-8. Convert only the temporary display copy.
+static void DrawPathUTF8(int x,int y,int width,int font,dword ink,const char *s,
+                         int fill=0,dword background=0) {
+    if (!s || width<=0) return;
+    char display[4096];
+    unsigned n=0;
+    while (s[n] && n+1<sizeof(display)) { display[n]=s[n]; ++n; }
+    display[n]=0;
+    utf8rutodos((addr)display);
+    PathShow_data p={0,(word)y,(word)x,(word)(font ? 8:6),(word)width,
+                     (dword)font,(dword)fill,ink,background,(addr)display,
+                     (addr)display,0,sizeof(display)};
+    PathShow_prepare((addr)&p);
+    PathShow_draw((addr)&p);
+}

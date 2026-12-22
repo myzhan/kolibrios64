@@ -61,7 +61,8 @@ def check_translation(work):
         subprocess.run([os.environ.get('CLANG','clang'),'-I',ROOT/'tools/cmm64',
                         HERE/'cmm'/(probe+'.c'),'-o',work/probe],check=True)
         subprocess.run([work/probe],check=True)
-    for bad in ('#include "../lib/missing.h"', '$int 0x40','DSBYTE[a[b]','DSBYTE[p] >< 5;'):
+    assert 'cmm_path_capacity(buf)' in translate('PathShow_data p={0,0,0,8,96,1,0,0,0,#name,#buf,0};')
+    for bad in ('PathShow_data p={0,0,0,8,96,1,0,0,0,#name,1234,0};','#include "../lib/missing.h"', '$int 0x40','DSBYTE[a[b]','DSBYTE[p] >< 5;'):
         try:
             translate(bad)
         except ValueError:
@@ -861,6 +862,8 @@ void main() {
             return frame[i:i+3]
         ui.wait('DL half progress',lambda f:bar(f,362)==bytes.fromhex('297ffd')
                 and bar(f,363)==bytes.fromhex('ffffff'))
+        ui.wait('BoxLib abbreviated path and background',
+                text(115,214,'/sys/a...e.txt','123456','ffffcc'))
         for key in ('a','b','c','shift-left','shift-left','x','home'):
             ui.key(key)
         white='ffffff'

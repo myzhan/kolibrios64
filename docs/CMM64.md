@@ -284,6 +284,19 @@ if (first!=scroll.position) {
 
 拖动期间 `delta2` 为 1。离开轨道也要转交鼠标事件，松开后结束拖动。鼠标改变位置时控件将 `redraw` 置 1，应用处理后可将它清零。
 
+### PathShow 路径显示
+
+引入 `../lib/obj/box_lib.h` 后可沿用原版写法。下例在 112 像素内用 8×16 字体显示 `/sys/a...e.txt`。工作区使用具名的字节数组，转换器自动传递容量。两个指针在原生程序中均为 64 位，`temp_text_length` 保存源串的字节数。
+
+```c
+char full_path[]="/sys/apps/large/example.txt",short_name[15];
+PathShow_data FileShow={0,90,15,8,112,1,1,0x123456,0xffffcc,#full_path,#short_name,0};
+PathShow_prepare stdcall (#FileShow);
+PathShow_draw stdcall (#FileShow);
+```
+
+控件按 CP866 字节计宽。文件系统路径可调用 `DrawPathUTF8(x,y,width,font,ink,path)` 转换显示副本，字体 0 和 1 分别为 6×9 和 8×16。路径过长时保留前六格和末尾。空间不足十格时优先保留末尾。保存和打开文件仍使用原始路径。
+
 ### 剪贴板
 
 `../lib/clipboard.h` 支持 `Clipboard__CopyText`、`Clipboard__GetSlotCount`、`Clipboard__GetSlotData`、`Clipboard__SetSlotData` 和 `Clipboard__DeleteLastSlot`。索引从零开始，最近一项的索引为数量减一。读取失败返回零，成功返回调用者负责 `free` 的堆地址。槽位前两个 dword 分别存放含头部的总字节数和类型，文本另有一个 dword 存放编码。原始数据与图像的负载从偏移 8 开始。尚未支持原版块文本类型和文件列表格式转换。

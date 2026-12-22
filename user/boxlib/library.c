@@ -261,3 +261,27 @@ void scrollbar_v_draw(scroll_bar *s,const BoxCanvas *c) { draw_scroll(s,c,0); }
 void scrollbar_h_draw(scroll_bar *s,const BoxCanvas *c) { draw_scroll(s,c,1); }
 void scrollbar_v_mouse(scroll_bar *s,const BoxCanvas *c,int x,int y,unsigned b) { mouse_scroll(s,c,0,x,y,b); }
 void scrollbar_h_mouse(scroll_bar *s,const BoxCanvas *c,int x,int y,unsigned b) { mouse_scroll(s,c,1,x,y,b); }
+
+#include "../common/path-show.h"
+void PathShow_prepare(PathShow_data *p) {
+    char *out=(char *)p->work_area_pointer;
+    p->temp_text_length=0;
+    if (!out || !p->work_capacity) return;
+    if (!p->text_pointer || !p->font_w) { out[0]=0; return; }
+    p->temp_text_length=path_show_format(out,p->work_capacity,(const char *)p->text_pointer,
+        p->area_size_x/p->font_w,p->area_size_x%p->font_w==0,0);
+}
+void PathShow_draw(PathShow_data *p,const BoxCanvas *c) {
+    const char *s=(const char *)p->work_area_pointer;
+    if (!s || !p->work_capacity || !p->font_w) return;
+    unsigned big=p->font_number&1,cell=big ? 8 : 6;
+    unsigned max=low(p->area_size_x/cell,p->work_capacity-1);
+    unsigned n=0;
+    while (n<max && s[n]) ++n;
+    if (n && (p->background_flag&1))
+        c->fill(p->start_x,p->start_y,n*cell,big ? 16 : 9,p->background_color&0xffffff);
+    for (unsigned i=0;i<n;i++) {
+        char glyph[2]={s[i],0};
+        c->glyph(p->start_x+i*cell,p->start_y,big<<4,p->font_color&0xffffff,glyph);
+    }
+}

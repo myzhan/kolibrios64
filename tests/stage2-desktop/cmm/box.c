@@ -3,6 +3,8 @@
 #include "../lib/fs.h"
 
 // DL_CONTROLS
+char full_path[]="/sys/apps/large/example.txt",short_name[15];
+PathShow_data FileShow={0,90,15,8,112,1,1,0x123456,0xffffcc,#full_path,#short_name,0};
 
 void ProcessButtonClick(int id) {
     if (id==BTN_START) {
@@ -29,6 +31,8 @@ void main() {
             DefineAndDrawWindow(100,100,WIN_W,WIN_H,WINDOW_NORMAL,0xDED7CE,"Download",0);
             edit_box_set_text stdcall (#ed,"http://");
             progressbar_progress stdcall (#pb);
+            PathShow_prepare stdcall (#FileShow);
+            PathShow_draw stdcall (#FileShow);
             break;
         case evMouse: edit_box_mouse stdcall (#ed); break;
         case evKey: ProcessKeyPress(); break;

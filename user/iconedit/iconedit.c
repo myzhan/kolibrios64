@@ -209,10 +209,12 @@ void draw_window() {
     strcat(#label,itoa(w)); strcat(#label," x "); strcat(#label,itoa(h));
     WriteText(92,Form.height-23,0x80,sc.work_text,#label);
     WriteText(199,Form.height-23,0x80,sc.work_text,editing==1 ? "Path" : editing==2 ? "W x H" : message ? message : "F4 Path");
-    const char *value=editing ? input_text : info[0] ? info : path;
-    int n=(int)strlen(value);
-    int room=(Form.width-400)/6;
-    WriteText(380,Form.height-23,0x80,sc.work_text,value+(n>room ? n-room : 0));
+    if (editing || info[0]) {
+        const char *value=editing ? input_text : info;
+        int n=(int)strlen(value);
+        int room=(Form.width-400)/6;
+        WriteText(380,Form.height-23,0x80,sc.work_text,value+(n>room ? n-room : 0));
+    } else DrawPathUTF8(380,Form.height-23,Form.width-400,0,sc.work_text,path);
     if (testing) {
         int pane=(area_w-20)/2;
         int step=larger(1,larger((w+pane-1)/pane,(h+area_h-21)/(area_h-20)));

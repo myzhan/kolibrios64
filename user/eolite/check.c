@@ -450,6 +450,13 @@ static void check_background(void) {
     open_argument("/sys/alpha.txt");
 }
 int main(void) {
+    char shown[64];
+    path_show_format(shown,sizeof shown,"/sys/中/ф",10,0,name_cells);
+    assert(!strcmp(shown,"/sys/中/ф"));
+    path_show_format(shown,sizeof shown,"/sys/目录/abcdefgh/文件.txt",17,0,name_cells);
+    assert(!strcmp(shown,"/sys/.../文件.txt"));
+    path_show_format(shown,sizeof shown,"/sys/目录/abcdefgh/文件.txt",15,0,name_cells);
+    assert(!strcmp(shown,"/sys/...件.txt"));
     asset("../kfm2/dev.raw",devices,sizeof devices);
     asset("../../kernel/desktop/assets/classic-menu.bgrx",icons,sizeof icons);
     asset("../../kernel/desktop/assets/classic-font.raw",font_data,sizeof font_data);

@@ -142,8 +142,7 @@ void draw_status_bar() {
     strcat(#info,main_image.type==IMAGE_BPP1 ? "mono" : main_image.type==IMAGE_BPP8g ? "8gray" :
         main_image.type==IMAGE_BPP24 ? "24" : "32");
     WriteText(166,win_h-18,0x90,COL_WORK_TEXT,info);
-    int n=(int)strlen(#current_path),room=(win_w-334)/8;
-    WriteText(326,win_h-18,0x90,COL_BUTTON_TEXT,current_path+(n>room ? n-room : 0));
+    DrawPathUTF8(326,win_h-18,win_w-334,1,COL_BUTTON_TEXT,current_path);
 }
 
 void draw_canvas() {

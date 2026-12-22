@@ -19,6 +19,41 @@ static void glyph(int x,int y,int style,unsigned ink,const char *s) {
 }
 int main(void) {
     const BoxCanvas canvas={fill,glyph};
+    char name[]="/sys/apps/large/example.txt",work[16];
+    work[15]='!';
+    PathShow_data path={0,20,10,8,112,1,1,0,0xabcdef,
+                     (unsigned long)name,(unsigned long)work,0,15};
+    PathShow_prepare(&path);
+    assert(!strcmp(work,"/sys/a...e.txt") && work[15]=='!' && path.temp_text_length==strlen(name));
+    PathShow_draw(&path,&canvas);
+    assert(!strcmp(visible,work) && progress==112);
+    count=progress=0;
+    path.area_size_x=16;
+    PathShow_prepare(&path);
+    assert(!strcmp(work,"xt"));
+    path.area_size_x=4096;
+    path.work_capacity=6;
+    work[6]='!';
+    PathShow_prepare(&path);
+    assert(!strcmp(work,"...xt") && work[6]=='!');
+    path.work_capacity=1;
+    PathShow_prepare(&path);
+    assert(!work[0]);
+    path.work_capacity=15;
+    path.area_size_x=8*12;
+    path.text_pointer=(unsigned long)"123456789012";
+    PathShow_prepare(&path);
+    assert(!strcmp(work,"123456...012"));
+    path.area_size_x++;
+    PathShow_prepare(&path);
+    assert(!strcmp(work,"123456789012"));
+    path.text_pointer=(unsigned long)work;
+    path.area_size_x=8*10;
+    PathShow_prepare(&path);
+    assert(!strcmp(work,"123456...2"));
+    path.font_w=0;
+    PathShow_prepare(&path);
+    assert(!*work && !path.temp_text_length);
     char text[6]={0,0,0,0,0,'!'};
     edit_box e={.width=16,.max=4,.text=(unsigned long)text,.flags=ed_focus|ed_figure_only};
     edit_box_set_text(&e,&canvas,"123456");

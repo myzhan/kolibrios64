@@ -36,16 +36,12 @@ void DrawDestination() {
     char display[4096];
     strcpy(#display,name);
     utf8rutodos(#display);
-    int len=(int)strlen(display);
-    int left=GAPX+108;
-    int cells=(WIN_W-GAPX-left)/8;
+    char short_path[64];
+    PathShow_data label={0,WIN_H-48,GAPX+108,8,WIN_W-2*GAPX-108,1,1,
+                         sc.work_text,sc.work_light,#display,#short_path,0};
     WriteTextWithBg(GAPX,WIN_H-48,0xD0,sc.work_text,"Download to:",sc.work);
-    if (len>cells) {
-        WriteTextWithBg(left,WIN_H-48,0xD0,sc.work_text,"...",sc.work_light);
-        left+=24;
-        name=display+len-cells+3;
-    } else name=display;
-    WriteTextWithBg(left,WIN_H-48,0xD0,sc.work_text,name,sc.work_light);
+    PathShow_prepare stdcall (#label);
+    PathShow_draw stdcall (#label);
     if (!http.transfer && !complete)
         DefineHiddenButton(GAPX,WIN_H-50,WIN_W-2*GAPX,20,BTN_FOLDER);
 }

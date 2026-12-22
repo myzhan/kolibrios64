@@ -4,6 +4,7 @@
 // include/left_panel.h and include/menu.h). The volume, list and transfer
 // services are shared with the native dual-panel KFM2 entry.
 #include "palettes.h"
+#include "../common/path-show.h"
 enum { SIDEBAR=192, DEVICE_Y=76, DEVICE_H=18, SB_X=17, SB_W=160,
        ADDRESS=110, BURGER, FILE_MENU, ABOUT, HISTORY=48, MENU_W=196 };
 extern const unsigned char *eolite_assets(void);
@@ -318,14 +319,10 @@ static void toolbar(void) {
     kfm_box(127,8,1,25,colors.edge);
     kfm_box(246,10,WIDTH-296,21,colors.edge);
     kfm_box(247,11,WIDTH-298,19,colors.odd);
-    const char *path=panes->path;
-    unsigned cells=(WIDTH-306)/6,n=ft_length(path,PATH_LIMIT);
-    if (n>cells) {
-        path+=n-cells+3;
-        while (((unsigned char)*path&192)==128) path++;
-        small(250,16,3,colors.ink,"...");
-        small(268,16,cells-3,colors.ink,path);
-    } else small(250,16,cells,colors.ink,path);
+    char path[PATH_LIMIT];
+    unsigned path_width=WIDTH-306;
+    path_show_format(path,sizeof path,panes->path,path_width/6,path_width%6==0,name_cells);
+    small(250,16,path_width/6,colors.ink,path);
     box_button(WIDTH-50,10,18,21,0);
     small(WIDTH-44,16,1,colors.ink,"v");
     for (int j=0;j<3;j++) kfm_box(WIDTH-17,12+6*j,3,3,colors.dark?colors.ink:0x54504b);

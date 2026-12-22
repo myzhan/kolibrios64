@@ -8545,6 +8545,14 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 1014. BoxLib PathShow 与文件路径显示
+
+- 对照原版 `box_lib/pathshow.asm`，新增 `PathShow_prepare` 和 `PathShow_draw`，保留现有导出顺序。原版 C-- 初始化器使用具名工作数组时，转换器自动附加容量。两个指针扩展到 64 位。
+- Eolite 地址栏按 UTF-8 字符计宽，中文双格字符不会被切开。DL、ImageEditor、IconEdit 和 EasyShot 使用 BoxLib 缩写显示副本，保留打开和保存所需的原路径。C-- 控件仍使用 CP866 字体，字库之外的字符无法完整显示。
+- BoxLib、五个接入应用和 Quark、客体控件示例及两个宿主用例均已编译。已补充中英文路径、恰好填满、短工作区、原地缩写和背景色用例，未运行回归或重建镜像。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

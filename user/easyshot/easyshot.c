@@ -46,9 +46,7 @@ void DrawWindow() {
     }
     DefineButton(PD+200,PD,35,28,BTN_SETTINGS,sc.button);
     for (int i=0;i<=2;i++) DrawBar(PD+210,i*5+PD+9,15,2,sc.button_text);
-    int room=((int)frame_w-2*PD)/8;
-    int n=(int)strlen(status);
-    WriteTextWithBg(PD,35+PD,0xD0,sc.work_text,status+(n>room ? n-room : 0),sc.light);
+    DrawPathUTF8(PD,35+PD,(int)frame_w-2*PD,1,sc.work_text,status,1,sc.light);
     if (show_settings) {
         WriteText(PD,SETTINGS_Y,0x90,sc.work_text,"Delay in seconds");
         DrawCaptButton(192,SETTINGS_Y-6,28,24,BTN_LESS,sc.button,sc.button_text,"-");
