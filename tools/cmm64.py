@@ -297,6 +297,8 @@ def translation_unit(source, addresses, pointers):
     body = translate(source, addresses, pointers, bindings=bindings)
     runtime = RUNTIME.read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
+    if re.search(r'\bEnableWindowResize\s*\(', masked):
+        runtime = '#define CMM_RESIZE 1\n'+runtime
     uses_background = re.search(r'\b(?:SetBackgroundImage|BG_\w+|DRAW_DESKTOP_BG_\w+)\b',masked)
     uses_img = '../lib/obj/libimg.h' in bindings
     if uses_img or '../lib/gui/reshare.h' in bindings or re.search(

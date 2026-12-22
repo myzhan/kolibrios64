@@ -47,9 +47,11 @@ dword CursorSelect = FROM "cursors/select.cur";
 CustomCursor cursors[7];
 int editing,length,testing;
 int active_cursor=-1;
+int sidebar,area_w,area_h,preferred_zoom=11;
+proc_info Form;
 void select_cursor() {
-    int id=tool<CAPTURE && !editing && !testing && mouse.x>=34 && mouse.x<446 &&
-           mouse.y>=32 && mouse.y<481 ? tool : -1;
+    int id=tool<CAPTURE && !editing && !testing && mouse.x>=34 && mouse.x<34+area_w &&
+           mouse.y>=32 && mouse.y<32+area_h ? tool : -1;
     if (id==active_cursor) return;
     if (id>=0) cursors[id].Set();
     else cursors[active_cursor].Restore();
@@ -76,7 +78,7 @@ void read_icon(const char *name) {
     for (int i=0;i<w*h;i++) pixels[i]&=0xffffff;
     if (name!=path) strcpy(#path,name);
     info[0]=0;
-    zoom=11;
+    preferred_zoom=11;
     message="Loaded";
 }
 void save_icon(const char *name,bool png) {
@@ -140,19 +142,31 @@ void label_button(int id,int x,int y,int width,const char *label) {
     DefineHiddenButton(x,y,width,22,id);
 }
 void draw_window() {
-    select_cursor();
     DefineAndDrawWindow(100,100,700,516,WINDOW_NORMAL,sc.work,"Icon Editor 0.70 Beta",0);
+    GetProcessInfo(#Form,SelfInfo);
+    sidebar=Form.width-244;
+    area_w=sidebar-44;
+    area_h=Form.height-67;
+    select_cursor();
     for (int i=0;i<12;i++) icon_button(i==11 ? CROP : NEW_ICON+i,top_x[i],3,top_icons[i],false);
-    label_button(UNDO,428,4,43,"Undo");
-    label_button(REDO,476,4,43,"Redo");
-    label_button(CLEAR,524,4,46,"Clear");
-    label_button(TEST,575,4,46,"Test");
-    label_button(TILE,626,4,61,"Set BGR");
+    if (Form.width>=692) {
+        label_button(UNDO,428,4,43,"Undo");
+        label_button(REDO,476,4,43,"Redo");
+        label_button(CLEAR,524,4,46,"Clear");
+        label_button(TEST,575,4,46,"Test");
+        label_button(TILE,626,4,61,"Set BGR");
+    } else {
+        label_button(UNDO,418,4,18,"Z");
+        label_button(REDO,438,4,18,"Y");
+        label_button(CLEAR,458,4,28,"Clr");
+        label_button(TEST,488,4,36,"Test");
+        label_button(TILE,526,4,28,"BG");
+    }
     for (int i=0;i<8;i++) icon_button(TOOL+i,4,40+i*28,38+i,tool==i);
-    DrawBar(34,32,412,449,0xc0c0c0);
-    zoom=larger(1,smaller(zoom,smaller(410/w,447/h)));
-    canvas_x=34+(412-w*zoom)/2;
-    canvas_y=32+(449-h*zoom)/2;
+    DrawBar(34,32,area_w,area_h,0xc0c0c0);
+    zoom=larger(1,smaller(preferred_zoom,smaller((area_w-2)/w,(area_h-2)/h)));
+    canvas_x=34+(area_w-w*zoom)/2;
+    canvas_y=32+(area_h-h*zoom)/2;
     DrawRectangle(canvas_x-1,canvas_y-1,w*zoom+1,h*zoom+1,0x808080);
     int side=zoom-(zoom>=5);
     for (int y=0;y<h;y++) for (int x=0;x<w;x++)
@@ -162,31 +176,36 @@ void draw_window() {
         DrawRectangle(canvas_x+x*zoom,canvas_y+y*zoom,(larger(start_x,end_x)-x+1)*zoom-1,
                       (larger(start_y,end_y)-y+1)*zoom-1,0xff8000);
     }
-    swatch(456,color1); swatch(573,color2);
-    for (int x=0;x<234;x++) DrawBar(456+x,72,1,25,gradient(x));
-    for (int i=0;i<13;i++) DrawBar(456+18*i,107,17,17,last_used_colors[i]);
-    for (int i=0;i<117;i++) DrawBar(456+18*(i%13),135+18*(i/13),17,17,default_palette[i]);
-    label_button(COUNT_COLORS,456,306,88,"Count colors");
-    label_button(REPLACE,549,306,78,"Replace 1>2");
-    label_button(RESIZE,632,306,58,"Resize");
-    int scale=larger(1,larger((w+219)/220,(h+134)/135));
+    swatch(sidebar,color1); swatch(sidebar+117,color2);
+    for (int x=0;x<234;x++) DrawBar(sidebar+x,72,1,25,gradient(x));
+    for (int i=0;i<13;i++) DrawBar(sidebar+18*i,107,17,17,last_used_colors[i]);
+    for (int i=0;i<117;i++) DrawBar(sidebar+18*(i%13),135+18*(i/13),17,17,default_palette[i]);
+    label_button(COUNT_COLORS,sidebar,306,88,"Count colors");
+    label_button(REPLACE,sidebar+93,306,78,"Replace 1>2");
+    label_button(RESIZE,sidebar+176,306,58,"Resize");
+    int preview_h=Form.height-374;
+    int scale=larger(1,larger((w+219)/220,(h+preview_h-1)/preview_h));
     for (int y=0;y<h;y+=scale) for (int x=0;x<w;x+=scale)
-        PutPixel(462+x/scale,340+y/scale,pixels[y*w+x]);
-    label_button(MINUS,35,487,22,"-");
-    label_button(PLUS,62,487,22,"+");
+        PutPixel(sidebar+6+x/scale,340+y/scale,pixels[y*w+x]);
+    label_button(MINUS,35,Form.height-29,22,"-");
+    label_button(PLUS,62,Form.height-29,22,"+");
     char label[64];
     strcpy(#label,itoa(zoom)); strcat(#label,"x   ");
     strcat(#label,itoa(w)); strcat(#label," x "); strcat(#label,itoa(h));
-    WriteText(92,493,0x80,sc.work_text,#label);
-    WriteText(199,493,0x80,sc.work_text,editing==1 ? "Path" : editing==2 ? "W x H" : message ? message : "F4 Path");
+    WriteText(92,Form.height-23,0x80,sc.work_text,#label);
+    WriteText(199,Form.height-23,0x80,sc.work_text,editing==1 ? "Path" : editing==2 ? "W x H" : message ? message : "F4 Path");
     const char *value=editing ? input_text : info[0] ? info : path;
     int n=(int)strlen(value);
-    WriteText(380,493,0x80,sc.work_text,value+(n>50 ? n-50 : 0));
+    int room=(Form.width-400)/6;
+    WriteText(380,Form.height-23,0x80,sc.work_text,value+(n>room ? n-room : 0));
     if (testing) {
-        DrawBar(58,60,364,372,0xffffff);
-        DrawBar(240,60,182,372,0x202020);
-        for (int k=0;k<2;k++) for (int j=0;j<h && j<170;j++) for (int i=0;i<w && i<170;i++)
-            if (pixels[j*w+i]!=0xbfcad2) PutPixel(64+182*k+i,153+j,pixels[j*w+i]);
+        int pane=(area_w-20)/2;
+        int step=larger(1,larger((w+pane-1)/pane,(h+area_h-21)/(area_h-20)));
+        int x0=44+(pane-w/step)/2,y0=32+(area_h-h/step)/2;
+        DrawBar(44,42,pane,area_h-20,0xffffff);
+        DrawBar(44+pane,42,pane,area_h-20,0x202020);
+        for (int k=0;k<2;k++) for (int j=0;j<h;j+=step) for (int i=0;i<w;i+=step)
+            if (pixels[j*w+i]!=0xbfcad2) PutPixel(x0+pane*k+i/step,y0+j/step,pixels[j*w+i]);
     }
 }
 void command(int id) {
@@ -200,7 +219,7 @@ void command(int id) {
     if (testing) { testing=0; return; }
     if (editing) return;
     if (id>=TOOL && id<TOOL+8) { tool=id-TOOL; selected=0; return; }
-    if (id==NEW_ICON) { new_canvas(32,32,false); zoom=11; }
+    if (id==NEW_ICON) { new_canvas(32,32,false); preferred_zoom=11; }
     if (id==OPEN_ICON) {
         o_dialog.type=0;
         OpenDialog_start stdcall(#o_dialog);
@@ -209,7 +228,7 @@ void command(int id) {
     if (id==SAVE_ICON) export_icon();
     if (id==CLEAR && snapshot()) for (int i=0;i<w*h;i++) pixels[i]=color2;
     if (id==UNDO || id==REDO) undo(id==REDO);
-    if (id==MINUS || id==PLUS) zoom=clamp(zoom+(id==PLUS ? 1 : -1),40);
+    if (id==MINUS || id==PLUS) preferred_zoom=larger(1,smaller(zoom+(id==PLUS ? 1 : -1),40));
     if (id>=LEFT && id<=DOWN) shift((id==RIGHT)-(id==LEFT),(id==DOWN)-(id==UP));
     if (id>=FLIP_H && id<=TURN_R && snapshot()) {
         if (id==FLIP_H || id==FLIP_V) img_flip(picture,id==FLIP_H ? FLIP_HORIZONTAL : FLIP_VERTICAL);
@@ -307,11 +326,11 @@ bool pointer() {
         info[0]=0;
         dragging=0;
         if (tool==CAPTURE) { capture_screen(); return true; }
-        if (x>=456 && x<690) {
-            int i=(x-456)/18;
+        if (x>=sidebar && x<sidebar+234) {
+            int i=(x-sidebar)/18;
             if (y>=135 && y<297) pick_color(default_palette[i+(y-135)/18*13],mouse.pkm);
             else if (y>=107 && y<125) pick_color(last_used_colors[i],mouse.pkm);
-            else if (y>=72 && y<97) pick_color(gradient(x-456),mouse.pkm);
+            else if (y>=72 && y<97) pick_color(gradient(x-sidebar),mouse.pkm);
             else if (y>=42 && y<64) { dword tmp=color1; color1=color2; color2=tmp; }
             return true;
         }
@@ -347,6 +366,7 @@ void main() {
     else if (file_exists(path)) read_icon(path);
     if (!picture) new_canvas(32,32,false);
     if (!picture) ExitProcess();
+    EnableWindowResize(560,406);
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
     loop() {
         switch(WaitEvent()) {

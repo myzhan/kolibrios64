@@ -60,6 +60,7 @@ void advance_frame(bool forward) {
     main_image.set_vars();
     schedule_frame();
 }
+proc_info Form;
 int win_w,win_h,canvas_w,canvas_h,scroll_x,scroll_y,drag_axis,drag_offset;
 char text_w[16],text_h[16],info[128],current_path[4096];
 const char *message;
@@ -172,6 +173,12 @@ void draw_canvas() {
 void draw_window() {
     DefineAndDrawWindow((screen.w-win_w)/2,(screen.h-win_h-skin_h)/2,win_w,win_h,
         WINDOW_NORMAL,COL_WORK,"ImageEditor Pro",0);
+    GetProcessInfo(#Form,SelfInfo);
+    if (win_w!=Form.width || win_h!=Form.height) {
+        win_w=Form.width;
+        win_h=Form.height;
+        drag_axis=0;
+    }
     DrawBar(2,2,160,39,COL_DARK);
     WriteText(18,13,0x90,COL_WORK_TEXT,"ImageEditor Pro");
     DrawBar(CANVASX,0,1,win_h,COL_LINE);
@@ -421,6 +428,9 @@ void main() {
     sc.dark=COL_DARK;
     sc.line=COL_LINE;
     if (param[0]) open_image(param);
+    if (win_w<640) win_w=640;
+    if (win_h<320) win_h=320;
+    EnableWindowResize(640,320);
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
     loop() {
         long timeout=-1;

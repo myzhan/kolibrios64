@@ -203,7 +203,11 @@ void EventOpenDialog() {
 }
 void action(int id) {
     status="";
-    if (id==1) { SaveIniSettings(); ExitProcess(); }
+    if (id==1) {
+        GetProcessInfo(#Form,SelfInfo);
+        SaveIniSettings();
+        ExitProcess();
+    }
     if (id==OPEN) EventOpenDialog();
     if (id==FIND) prompt(FIND);
     if (id==CLOSE_BAR) { bar=0; Parse(); }
@@ -275,6 +279,16 @@ int page_top() { return TOOLBAR_H+(bar ? SEARCH_H : 0); }
 void draw_window() {
     dword *theme=color_schemes+curcol_scheme*6;
     DefineAndDrawWindow(Form.left,Form.top,Form.width,Form.height,0x34,theme[0],path[0]?path:from_docpack?"#DOCPACK - Quark":"Quark",0);
+    int width=Form.width,height=Form.height;
+    GetProcessInfo(#Form,SelfInfo);
+    if (Form.width!=width || Form.height!=height) {
+        // Preserve the first visible byte, including when the user scrolled
+        // away from the caret. Selection and search offsets are byte based.
+        dword top=lines.get(first);
+        Parse();
+        first=row_at(top);
+        dragging=0;
+    }
     DrawBar(0,0,Form.width,page_top(),sc.work);
     button(6,6,54,OPEN,"Open");
     button(64,6,54,INFO,"Info");
@@ -410,12 +424,19 @@ void main(char *param) {
     font_size=clamp(font_size,0,5);
     user_encoding=clamp(user_encoding,0,CH_AUTO);
     curcol_scheme=clamp(curcol_scheme,0,1);
-    Form.width=clamp(Form.width,640,800);
-    Form.height=clamp(Form.height,250,600);
-    Form.left=clamp(Form.left,0,400);
-    Form.top=clamp(Form.top,0,300);
+    // Work-area coordinates have inclusive endpoints. A saved window
+    // from a larger desktop may no longer fit at its old position.
+    int top=GetClientTop(),bottom=GetClientHeight()+1;
+    int width=screen.w,height=bottom-top-skin_h;
+    if (width<640) width=640;
+    if (height<250) height=250;
+    Form.width=clamp(Form.width,640,width);
+    Form.height=clamp(Form.height,250,height);
+    Form.left=clamp(Form.left,0,width-Form.width);
+    Form.top=clamp(Form.top,top,top+height-Form.height);
     status="";
     if (!LoadFile(param) && !LoadFile((char *)"")) ExitProcess();
+    EnableWindowResize(640,250);
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
     loop() {
         switch (WaitEvent()) {

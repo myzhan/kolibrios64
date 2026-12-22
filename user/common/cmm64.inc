@@ -103,12 +103,16 @@ if used cmm_inflate
         inflate_storage
         align 16
 end if
+if used cmm_present_buffer
+        frame rq 1                   ; process block, independent of C-- object heap
+else
 ; Checked clients can use the remaining space after static data.
 ; Legacy clients rely on an unconditional 800 x 600 allocation.
 if used cmm_frame_pixels
         frame = (cmm_rw + (cmm_initial_end-cmm_initial) + 15) and -16
 else
         frame rd 480000
+end if
 end if
 frame_w rd 1
 frame_h rd 1
@@ -218,9 +222,13 @@ cmm_ticks:
         syscall
         mov     rax,rdx
         ret
+if used cmm_present_buffer
+cmm_present_buffer:                  ; RDI = current client pixels
+else
 cmm_present:
-        mov     eax,1
         lea     rdi,[frame]
+end if
+        mov     eax,1
         mov     esi,192
         mov     edx,224
         mov     r10d,[frame_w]

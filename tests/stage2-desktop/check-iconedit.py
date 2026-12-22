@@ -68,6 +68,26 @@ def check(art, disk):
     ui.click(300, 648)                 # IconEdit
     expected = source()
     preview('top-down BMP appears in the live icon preview', 3, 28, expected.getpixel((3, 28)))
+    # A compact client must change the zoom, move hit targets and keep
+    # the actual raster at its original resolution. Maximize and restore
+    # must not overwrite the preferred zoom or normal window geometry.
+    ui.drag((795,635),(611,486))
+    wait_pixels('minimum client and relocated palette',
+                [(657,527),(CLIENT_X+316+40,CLIENT_Y+211),(CLIENT_X+322+3,CLIENT_Y+340+28)],
+                [(120,134,144),(255,255,0),expected.getpixel((3,28))])
+    click(356,211)
+    click(42+8*2+3,73+8*4+3)
+    wait_pixels('compact grid hit test',[(CLIENT_X+324,CLIENT_Y+344)],[(255,255,0)])
+    ui.click(624,112)
+    wait_pixels('maximized native preview',[(786+2,24+340+4)],[(255,255,0)])
+    ui.click(988,12)
+    wait_pixels('restored compact client',[(657,527)],[(120,134,144)])
+    ui.drag((655,525),(795,635))
+    ui.key('ctrl-z')
+    preview('history survives resizing',2,4,expected.getpixel((2,4)))
+    wait_pixels('restored preferred zoom',[(CLIENT_X+64+11*3+1,CLIENT_Y+80+11*6+1)],
+                [expected.getpixel((3,6))])
+
     def grid(x,y):
         return CLIENT_X+64+11*x+4,CLIENT_Y+80+11*y+4
 

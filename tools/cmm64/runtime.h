@@ -28,8 +28,15 @@ static int GetScreenHeight(void) { return (word)(cmm_call(13,9,0,0,0)>>16)-1; }
 } while (0)
 extern __attribute__((visibility("hidden"))) const byte cmm_font6[],cmm_font8[];
 extern addr cmm_checkbox_image(void);
+#ifdef CMM_RESIZE
+extern __attribute__((visibility("hidden"))) dword *frame;
+extern void cmm_present_buffer(dword *);
+#define cmm_present() cmm_present_buffer(frame)
+#else
 extern void cmm_present(void);
-extern __attribute__((visibility("hidden"))) dword frame[],frame_w;
+extern __attribute__((visibility("hidden"))) dword frame[];
+#endif
+extern __attribute__((visibility("hidden"))) dword frame_w;
 extern __attribute__((visibility("hidden"))) int frame_h;
 #if __STDC_HOSTED__
 #define cmm_frame_pixels 480000u
@@ -54,8 +61,70 @@ static void DrawBar(int x,int y,int w,int h,dword color) {
 typedef struct { int x,y,w,h; dword id; } CmmButton;
 static CmmButton cmm_buttons[512];
 static unsigned cmm_count,cmm_last;
+#ifdef CMM_RESIZE
+extern qword cmm_workarea(void);
+enum { CMM_RESIZE_EVENT=4096 };
+static dword cmm_min_size;
+static qword cmm_retry_at;
+
+// Call before the first DefineAndDrawWindow. Placement is initial only:
+// subsequent redraws must not undo a drag or reset the normal size.
+static void EnableWindowResize(unsigned w,unsigned h) {
+    if (w>=128 && w<=65535 && h>=10 && h<=65535 && !frame_w)
+        cmm_min_size=w|(h<<16);
+}
+static int cmm_reserve_canvas(long pixels) {
+    long block=cmm_call(10,50,(long)frame,pixels*4,0);
+    if (block<=0) return 0;
+    frame=(dword *)block;
+    return 1;
+}
+static int cmm_resize_canvas(void) {
+    long size=cmm_call(13,99,8,0,0);
+    cmm_retry_at=0;
+    if (size<=0) return 0;
+    unsigned w=(word)size,h=(word)(size>>16);
+    long before=(long)frame_w*frame_h,after=(long)w*h;
+    // Grow first and shrink last. If the target changed while allocating,
+    // the old geometry and its contents must still be usable.
+    if (after>before && !cmm_reserve_canvas(after)) {
+        cmm_retry_at=cmm_ticks()+25;
+        return 0;
+    }
+    if (cmm_call(13,99,8,0,size)!=size) {
+        if (after>before) cmm_reserve_canvas(before);
+        cmm_retry_at=cmm_ticks()+5;
+        return 0;
+    }
+    frame_w=w;
+    frame_h=h;
+    if (after<before) cmm_reserve_canvas(after);
+    cmm_count=0;
+    return 1;
+}
+static void cmm_draw_grip(void) {
+    for (int y=0;y<3;y++) for (int x=0;x<3-y;x++) {
+        unsigned i=(frame_h-3-y*3)*frame_w+frame_w-3-x*3;
+        frame[i]=0x788690;
+        frame[i-1]=0xc0c8cf;
+    }
+}
+#endif
 static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
                                 const char *title,int flags) {
+#ifdef CMM_RESIZE
+    if (frame_w) {
+        w=(int)frame_w;
+        h=frame_h;
+    } else {
+        if (!cmm_min_size || w<(word)cmm_min_size || h<(int)(cmm_min_size>>16) ||
+            w>65535 || h>65535 || !cmm_reserve_canvas((long)w*h)) ExitProcess();
+        if (cmm_call(13,31,w|((long)h<<16),(word)x|((long)(word)y<<16),0)<0 ||
+            cmm_call(13,99,7,0,cmm_min_size)<0) ExitProcess();
+        cmm_left=x; cmm_top=y;
+        frame_w=w; frame_h=h;
+    }
+#else
     if (w<1 || h<1 || w>65535 || h>65535 || (long)w*h>480000 || (long)w*h>cmm_frame_pixels) ExitProcess();
     if (frame_w!=(unsigned)w || frame_h!=h || cmm_left!=x || cmm_top!=y) {
         if (cmm_call(13,31,w|((long)h<<16),(word)x|((long)(word)y<<16),0)<0) ExitProcess();
@@ -63,6 +132,7 @@ static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
         frame_w=w;
         frame_h=h;
     }
+#endif
     int n=0;
     while (title[n]) ++n;
     cmm_call(13,35,(addr)title,n,0);
@@ -171,6 +241,13 @@ static int GetProcessInfo(addr out,int slot) {
     if (slot!=SelfInfo) return -1;
     proc_info *p=(proc_info *)out;
     p->pid=(dword)cmm_call(10,1,0,0,0);
+#ifdef CMM_RESIZE
+    long origin=cmm_call(13,40,0,0,0);
+    if (origin>=0) {
+        cmm_left=(short)origin;
+        cmm_top=(short)(origin>>16)-(int)(cmm_workarea()>>32);
+    }
+#endif
     p->left=cmm_left;
     p->top=cmm_top;
     p->width=(int)frame_w;
@@ -303,10 +380,20 @@ static int WaitEventTimeout(long timeout) {
 #ifdef CMM_MENU
         if (cmm_popup.count) cmm_menu_draw();
 #endif
+#ifdef CMM_RESIZE
+        if (frame_w) cmm_draw_grip();
+#endif
         cmm_present();
         cmm_dirty=0;
     }
     int mask=16;
+#ifdef CMM_RESIZE
+    if (frame_w) {
+        qword now=cmm_ticks();
+        if (now>=cmm_retry_at) mask|=CMM_RESIZE_EVENT;
+        else if (timeout<0 || timeout>(long)(cmm_retry_at-now)) timeout=(long)(cmm_retry_at-now);
+    }
+#endif
     long child=0;
 #ifdef CMM_MENU
     if (cmm_popup.count) mask|=1|2|4|8|CMM_POINTER_MOVE;
@@ -404,6 +491,9 @@ static int WaitEventTimeout(long timeout) {
         cmm_pending_mouse=1;
         return evMouse;
     }
+#endif
+#ifdef CMM_RESIZE
+    if ((events&CMM_RESIZE_EVENT) && cmm_resize_canvas()) return evReDraw;
 #endif
     if (events&2048) return evReDraw;
     if (events&2) {

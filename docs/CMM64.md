@@ -30,7 +30,7 @@ python3 -B tools/cmm64.py user/cmm_info/info.c --emit asm -o user/cmm_info/core.
 
 - `PutImage` 读取紧排列 BGR。`PutPaletteImage` 还支持 1、2、4、8 位索引色（高位在前）、模式 9 的单字节灰度、RGB555、RGB565 和 BGRX。裁剪后仍按原始行宽取像素。`draw_icon_32`、`draw_icon_16` 和 `draw_icon_16w` 需要先启动 `@RESHARE`。
 - `BG_PaintMode` 的 1 表示平铺，2 表示拉伸。`BG_SetImageSize` 分配清零的 BGR 缓冲区，`BG_PutPixels` 的偏移和长度以字节计。越界写入后须重新设定尺寸才能用 `BG_Redraw` 提交。
-- 新生成的窗口程序把画布放在静态数据之后，止于启动参数页之前。窗口客户区最多 480000 像素，实际容量还取决于静态数据大小。`DefineUnDragableWindow` 的宽高参数传末端坐标，实际宽度至少 128 像素，顶部须留出一个标题栏高度供窗口形状遮罩使用。
+- 默认窗口把画布放在静态数据之后，止于启动参数页之前。窗口客户区最多 480000 像素，实际容量还取决于静态数据大小。`DefineUnDragableWindow` 的宽高参数传末端坐标，实际宽度至少 128 像素，顶部须留出一个标题栏高度供窗口形状遮罩使用。
 
 ### libimg 图像对象
 
@@ -55,7 +55,7 @@ icons.draw(10,10,32,32,0,0);
 
 ### ImageEditor Pro
 
-在“运行”输入 `imgedit` 或 `imgedit /sys/icons18.png`。也可以从 APP+ 的 Misc 分组选择 ImgEdit。编辑器沿用原版深色工具栏和系统图标。客户区上限为 800×600，大图可用方向键、滚轮和滚动条查看。
+在“运行”输入 `imgedit` 或 `imgedit /sys/icons18.png`。也可以从 APP+ 的 Misc 分组选择 ImgEdit。编辑器沿用原版深色工具栏和系统图标。初始客户区最大 800×600，拖动右下角可调整大小，最小为 640×320。最大化后使用工作区重新绘制。大图可用方向键、滚轮和滚动条查看。
 
 - Ctrl+O 打开图像。取消或读取失败时保留原图。
 - 多帧 GIF 和带闪烁的 Z80 屏幕图用空格播放或暂停，Page Up 和 Page Down 切换帧。编辑操作会暂停播放并应用到所有帧，导出仅保存选中的一帧。播放时循环到手动暂停，零延时按 0.1 秒处理。长动画会受进程堆容量限制。
@@ -70,7 +70,7 @@ python3 -B tools/cmm64.py user/imgedit/imgedit.c --emit asm -o user/imgedit/core
 
 ### Icon Editor
 
-从 Graphics → IconEdit 打开，或在“运行”输入 `iconedit /write.bmp`。不带参数时优先读取已有的 `/WRITE.BMP`，否则创建 32×32 画布。最大 256×256。编辑器取第一帧的 RGB，保存时不保留透明通道。
+从 Graphics → IconEdit 打开，或在“运行”输入 `iconedit /write.bmp`。不带参数时优先读取已有的 `/WRITE.BMP`，否则创建 32×32 画布。图标最大 256×256。窗口客户区最小 560×406，收窄时自动切换紧凑工具栏，放大后恢复先前选择的缩放比例。编辑器取第一帧的 RGB，保存时不保留透明通道。
 
 - P、I、F、L、R、B、S、Q 分别切换铅笔、吸管、填充、直线、矩形、实心矩形、选区和屏幕取图。左右键分别使用颜色 1 和 2，点击当前色块交换两色。点击屏幕取图工具后，在客户区单击采集鼠标周围的画面。
 - Ctrl+方向键循环移动，Ctrl+L 和 Ctrl+R 旋转，滚轮或加减键缩放。Resize 输入 `48x32` 后按 Enter，保留左上角内容。Z、Y 撤销和重做，最多记录 24 步。
@@ -132,7 +132,7 @@ done
 
 在桌面“运行”输入 `quark`，用 Ctrl+O 打开系统文件选择器，或用 Ctrl+L 输入文件路径，也可直接运行 `quark /SETTINGS/APP.INI`。原版安装路径为 `/KOLIBRIOS/UTILS/QUARK`。打开本地文件后，Ctrl+I 或工具栏 Info 通过 Eolite 显示文件属性。无文件路径时切换状态栏的字节数和行号。Ctrl+F 查找，F3 和 Shift+F3 循环切换结果。按住 Shift 用方向键选择，或用鼠标拖选，然后按 Ctrl+C 复制。滚轮一次移动七行。Ctrl+上、Ctrl+下调整字号，Ctrl+Tab 打开编码列表，Ctrl+E 选择其他程序打开。选 Other 会进入系统的“打开方式”窗口。点击工具栏中的主题名称切换 Dairy 和 Cosmos。正文右键菜单提供复制选区、在文件夹中显示、复制路径。Esc 先关闭打开的菜单或输入栏，再退出程序。
 
-`user/quark/data.cmm` 沿用原版英文说明、Dairy 和 Cosmos 配色与 INI 配置函数，设置保存在 `/SETTINGS/APP.INI` 的 Quark 节。主循环、排版和查找已适配 64 位。文本缓冲区使用 64 位地址，行和匹配项使用相对字节偏移。修改源码后用以下命令生成常规构建用的代码。
+`user/quark/data.cmm` 沿用原版英文说明、Dairy 和 Cosmos 配色与 INI 配置函数，设置保存在 `/SETTINGS/APP.INI` 的 Quark 节。调整窗口时按首个可见字节重新排版，保留选区与查找结果。再次启动时把保存的窗口位置和大小限制在当前桌面内，最小客户区为 640×250。文本缓冲区使用 64 位地址，行和匹配项使用相对字节偏移。修改源码后用以下命令生成常规构建用的代码。
 
 ```sh
 python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
@@ -168,6 +168,21 @@ python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
 
 - `io.dir.load(0, DIR_ONLYREAL)` 读取程序所在目录，跳过 `.` 和 `..`。用 `io.dir.count` 取条目数，`io.dir.position(i)` 返回指向 CP866 文件名的指针。再次成功加载或调用 `io.dir.drop()` 后，旧指针失效。
 - `win.onbutton` 接收按钮编号。见 `tests/stage2-desktop/cmm/controls.c`，通过 `checkbox.draw` 注册方框和文字区域，在回调中调用 `checkbox.click` 判断并切换状态。没有 CHECKBOX 共享图像时，沿用原版绿色填充。
+
+### 可调整大小的窗口
+
+在创建窗口之前调用一次 `EnableWindowResize(最小客户区宽度, 最小客户区高度)`。初始宽高必须满足最小值。第一次 `DefineAndDrawWindow` 设置位置和大小，之后由内核处理拖动、最大化和还原。每次收到 `evReDraw` 都要重新查询尺寸并计算布局。
+
+```c
+proc_info Form;
+void draw_window() {
+    DefineAndDrawWindow(100,100,700,516,WINDOW_NORMAL,sc.work,"Editor",0);
+    GetProcessInfo(#Form,SelfInfo);
+    DrawBar(0,Form.height-24,Form.width,24,sc.dark);
+}
+```
+
+可调整大小的窗口使用独立的进程内存块，容量受进程可用内存和系统窗口尺寸限制。改变尺寸后像素地址可能变化，应用应从自身数据重画内容。增长失败或拖动目标已改变时保留原画布和按钮，稍后重试。缩小时先让内核接受尺寸，再释放多余的页。
 
 ### 鼠标输入
 

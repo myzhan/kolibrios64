@@ -55,9 +55,10 @@ def check_translation(work):
     assert translate('IF (x) a.flags >< b.flags;')=='if (x) CMM_EXCHANGE(a.flags,b.flags);'
     assert translate(literal) == literal
     assert translate('char labels[]="Copy|Ctrl+C\r\n-\nOpen";') == r'char labels[]="Copy|Ctrl+C\n-\nOpen";'
-    subprocess.run([os.environ.get('CLANG','clang'),'-I',ROOT/'tools/cmm64',
-                    HERE/'cmm/menu-host.c','-o',work/'menu-host'],check=True)
-    subprocess.run([work/'menu-host'],check=True)
+    for probe in ('menu-host','resize-host'):
+        subprocess.run([os.environ.get('CLANG','clang'),'-I',ROOT/'tools/cmm64',
+                        HERE/'cmm'/(probe+'.c'),'-o',work/probe],check=True)
+        subprocess.run([work/probe],check=True)
     for bad in ('#include "../lib/missing.h"', '$int 0x40','DSBYTE[a[b]','DSBYTE[p] >< 5;'):
         try:
             translate(bad)
@@ -263,13 +264,13 @@ void main() {
     config.write_bytes(b'[WebView]\r\nsmall_font=1\r\nshow_images=0\r\n[Keep]\r\nkey=value\r\n')
     manifest['/SETTINGS/APP.INI']=config
     sample_text=work/'sample.txt'
-    sample_text.write_bytes(b'\xef\xbb\xbfAlpha first\r\nBeta\rALPHA last\n'+b'Lower row\n'*50)
+    sample_text.write_bytes(b'\xef\xbb\xbfAlpha first\r\nBeta\rALPHA last\n'+b'Lower row\n'*8+
+                            b'W'*77+b'End\n'+b'Lower row\n'*42)
     manifest['/SAMPLE.TXT']=sample_text
     compile_app(ROOT/'user/lmenu/lmenu.c',work/'lmenu.bin')
     manifest['/SYS/DEVELOP/MENU']=work/'lmenu.bin'
     picked_file=work/'picked.txt'
     picked_file.write_bytes(b'From picker')
-    manifest['/SYS/Z.TXT']=picked_file
     manifest['/TEST/Example File.txt']=sample_text
     manifest['/TEST/A.BIN']=sample_text
     index=work/'index.ini'
@@ -278,6 +279,9 @@ void main() {
     manifest['/PROGRAMS/SAMPLE/LONG NAME.TXT'] = HERE/'cmm/controls.c'
     for side in (18,32):
         manifest[f'/SYS/ICONS{side}.PNG']=ROOT/f'user/reshare/assets/icons{side}.png'
+    # Files uses FAT directory order. End must select the text fixture
+    # after the system icon sheets, not the final PNG.
+    manifest['/SYS/Z.TXT']=picked_file
     manifest['/SIGNS.PNG']=ROOT/'user/webview/signs.png'
     def image_input(name,data):
         path=work/name
@@ -503,6 +507,14 @@ void main() {
         ui.key('ret')
         ui.wait('Quark UTF-8 BOM and line endings',
                 lambda f:page(113,'Alpha first')(f) and page(131,'Beta')(f) and page(149,'ALPHA last')(f))
+        ui.wait('Quark wraps at 77 columns',page(329,'End'))
+        ui.drag((785,632),(965,672))
+        ui.move(996,698)
+        ui.wait('Quark reflows past 480000 pixels',lambda f:
+                text(771,311,'End','171501','fcf0da')(f) and page(329,'Lower row')(f))
+        ui.drag((965,672),(785,632))
+        ui.move(996,698)
+        ui.wait('Quark restores wrap after shrinking',page(329,'End'))
         ui.key('ctrl-i')
         # Eolite can be offset by one window slot when launched from Quark.
         paths=[text(x,255,'/SAMPLE.TXT','e9edf2','263b4c') for x in (83,119)]
@@ -578,14 +590,23 @@ void main() {
         ui.wait('Quark popup after focus returns',cosmos)
         ui.click(438,141)
         ui.wait('Quark Cosmos palette',text(155,131,'Beta','d8d8d2','282923'))
+        ui.drag((785,632),(965,672))
+        ui.move(996,698)
+        ui.wait('Quark expanded before exit',text(771,311,'End','d8d8d2','282923'))
         ui.key('esc')
         def preferences(_):
             try:
                 data=fat['Fat32'](disk.read_bytes()).read('/SETTINGS/APP.INI')
-                return b'[Quark]' in data and b'ColorScheme=1' in data and b'Encoding=0' in data and b'[Keep]' in data
+                return all(key in data for key in (b'[Quark]',b'ColorScheme=1',b'Encoding=0',
+                                                  b'WinW=820',b'WinH=603',b'[Keep]'))
             except fat['Fat32Error']:
                 return False
         ui.wait('Quark settings saved',preferences)
+        launch('quark /sample.txt')
+        restored=text(771,311,'End','d8d8d2','282923')
+        ui.wait('Quark restores large canvas and theme',restored)
+        ui.key('esc')
+        ui.wait('Quark closes restored window',lambda f:not restored(f))
         launch('odtest')
         ui.wait('C-- picker ready',text(30,64,'Ready'))
         ui.key('ret')
@@ -857,6 +878,20 @@ void main() {
         def editor_row(f,y,n):
             return b''.join(pixel(f,275+i,138+y) for i in range(n))
         ui.wait('ImageEditor Pro launch file',lambda f:editor_row(f,0,9)==b''.join(map(bytes,editor_pixels[:9])))
+        ui.click(876,84)
+        ui.move(996,698)
+        ui.wait('ImageEditor maximized unscaled pixels',lambda f:
+                b''.join(pixel(f,163+i,66) for i in range(9))==b''.join(map(bytes,editor_pixels[:9]))
+                and pixel(f,968,607)==bytes.fromhex('1d1d1d'))
+        ui.click(988,12)
+        ui.wait('ImageEditor restore',lambda f:editor_row(f,0,9)==b''.join(map(bytes,editor_pixels[:9])))
+        ui.drag((907,691),(727,341))
+        ui.move(996,698)
+        ui.wait('ImageEditor minimum client size',lambda f:
+                pixel(f,749,413)==bytes.fromhex('788690') and editor_row(f,0,1)==bytes.fromhex('ff0000'))
+        ui.drag((747,411),(907,691))
+        ui.move(996,698)
+        ui.wait('ImageEditor resized client and grip',lambda f:pixel(f,909,693)==bytes.fromhex('788690'))
         ui.key('ctrl-o')
         ui.wait('ImageEditor open',picker_visible)
         ui.key('esc')
