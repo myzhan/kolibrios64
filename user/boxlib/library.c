@@ -1,9 +1,40 @@
 // Native adaptation of programs/develop/libraries/box_lib/{editbox,progressbar}.asm.
 #include "box.h"
+#include "../common/utf8-cell.h"
 
 static unsigned limit(const edit_box *e) { return e->max<65535 ? e->max : 65535; }
 static unsigned low(unsigned a,unsigned b) { return a<b ? a:b; }
 static unsigned high(unsigned a,unsigned b) { return a>b ? a:b; }
+// All public offsets and capacities are bytes. Only the viewport, hit
+// testing and movement use character boundaries and display columns.
+static unsigned advance(const edit_box *e,unsigned at,unsigned *cells) {
+    *cells=1;
+    if (at>=e->size) return e->size;
+    if (!(e->flags&ed_utf8)) return at+1;
+    unsigned code;
+    unsigned n=utf8_cell((const char *)e->text+at,e->size-at,&code);
+    if (!(e->flags&ed_pass)) *cells=utf8_cell_width(code);
+    return at+(n?n:1);
+}
+static unsigned boundary(const edit_box *e,unsigned at) {
+    if (e->flags&ed_utf8)
+        while (at && at<e->size && (((unsigned char *)e->text)[at]&192)==128) --at;
+    return at;
+}
+static unsigned previous(const edit_box *e,unsigned at) {
+    return at ? boundary(e,at-1) : 0;
+}
+static unsigned encode_key(unsigned value,char *out) {
+    if (value<128) { out[0]=value; return 1; }
+    if (value>0x10ffff || (value>=0xd800 && value<=0xdfff)) return 0;
+    unsigned n=value<0x800 ? 2 : value<0x10000 ? 3 : 4;
+    for (unsigned i=n-1;i;i--) {
+        out[i]=128|(value&63);
+        value>>=6;
+    }
+    out[0]=(n==2 ? 192 : n==3 ? 224 : 240)|value;
+    return n;
+}
 static void geometry(edit_box *e) {
     unsigned scale=((e->text_color>>24)&7)+1, big=e->text_color&0x10000000;
     e->height=(big?16:9)*scale+4;
@@ -11,13 +42,36 @@ static void geometry(edit_box *e) {
     unsigned visible=e->width>4 ? (e->width-4)/e->char_width : 0;
     e->shift_old=low(visible,65535);
     e->size=low(e->size,limit(e));
-    e->pos=low(e->pos,e->size);
-    e->shift=low(e->shift,e->size);
+    e->pos=boundary(e,low(e->pos,e->size));
+    e->shift=boundary(e,low(e->shift,e->size));
     if (!(e->flags&ed_select)) e->shift=e->pos;
     if (e->shift==e->pos) e->flags&=~ed_select;
-    e->offset=low(e->offset,low(e->pos,e->size>visible ? e->size-visible : 0));
-    if (e->pos-e->offset>visible) e->offset=e->pos-visible;
-    e->cl_curs_x=e->left+1+(e->pos-e->offset)*e->char_width;
+    e->offset=boundary(e,low(e->offset,e->pos));
+    unsigned col=0,width;
+    for (unsigned i=e->offset;i<e->pos;) {
+        i=advance(e,i,&width);
+        col+=width;
+    }
+    while (col>visible) {
+        e->offset=advance(e,e->offset,&width);
+        col-=width;
+    }
+    // When the line shrinks, fill unused space from the left, without
+    // moving a partially visible double-width character into the field.
+    unsigned used=col;
+    for (unsigned i=e->pos;i<e->size && used<visible;) {
+        i=advance(e,i,&width);
+        used+=width;
+    }
+    while (e->offset && used<visible) {
+        unsigned prev=previous(e,e->offset);
+        advance(e,prev,&width);
+        if (used+width>visible) break;
+        e->offset=prev;
+        col+=width;
+        used+=width;
+    }
+    e->cl_curs_x=e->left+1+col*e->char_width;
     e->cl_curs_y=e->top+2;
 }
 void edit_box_draw(edit_box *e,const BoxCanvas *c) {
@@ -30,11 +84,20 @@ void edit_box_draw(edit_box *e,const BoxCanvas *c) {
     c->fill(x,y,w+1,h+1,focused ? e->focus_border_color:e->border_color);
     c->fill(x+1,y+1,w-1,h-1,e->bg_color);
     unsigned a=low(e->shift,e->pos),b=high(e->shift,e->pos);
-    for (unsigned i=e->offset;i<e->size && i-e->offset<e->shift_old;i++) {
-        unsigned left=x+2+(i-e->offset)*e->char_width;
-        if (focused && a<=i && i<b) c->fill(left,y+2,e->char_width,h-3,e->selec_color);
-        char glyph[2]={(e->flags&ed_pass) ? '*':s[i],0};
+    for (unsigned i=e->offset,col=0;i<e->size;) {
+        unsigned width,next=advance(e,i,&width);
+        if (col+width>e->shift_old) break;
+        unsigned left=x+2+col*e->char_width;
+        if (focused && a<=i && i<b) c->fill(left,y+2,width*e->char_width,h-3,e->selec_color);
+        char glyph[5];
+        if (e->flags&ed_pass) { glyph[0]='*'; glyph[1]=0; }
+        else {
+            for (unsigned j=i;j<next;j++) glyph[j-i]=s[j];
+            glyph[next-i]=0;
+        }
         c->glyph(left,y+2,(e->text_color>>24)&0x17,ink,glyph);
+        i=next;
+        col+=width;
     }
     if (focused && !(e->flags&ed_disabled))
         c->fill(e->cl_curs_x,e->cl_curs_y,1,h-3,ink);
@@ -44,7 +107,15 @@ void edit_box_set_text(edit_box *e,const BoxCanvas *c,const char *src) {
     if (!src || !e->text) return;
     char *s=(char *)e->text;
     unsigned n=0;
-    while (n<limit(e) && src[n]) { s[n]=src[n]; n++; }
+    while (n<limit(e) && src[n]) {
+        unsigned code,bytes=1;
+        if (e->flags&ed_utf8) {
+            bytes=utf8_cell(src+n,limit(e)-n,&code);
+            if (bytes==1 && (unsigned char)src[n]>=128) break;
+        }
+        for (unsigned i=0;i<bytes;i++) s[n+i]=src[n+i];
+        n+=bytes;
+    }
     s[n]=0;
     e->pos=e->size=n;
     e->flags&=~(ed_select|ed_mouse_on);
@@ -57,7 +128,7 @@ static void select_to(edit_box *e,unsigned next,int extend) {
     else e->flags&=~ed_select;
 }
 void edit_box_mouse(edit_box *e,const BoxCanvas *c,int x,int y,unsigned buttons) {
-    if (e->flags&ed_disabled) return;
+    if (!e->text || (e->flags&ed_disabled)) return;
     geometry(e);
     int dx=x-(int)e->left,dy=y-(int)e->top;
     if (buttons&0x100) {
@@ -69,24 +140,33 @@ void edit_box_mouse(edit_box *e,const BoxCanvas *c,int x,int y,unsigned buttons)
         }
     }
     if (e->flags&ed_mouse_on) {
-        unsigned col=dx<=1 ? 0 : (dx-2+e->char_width/2)/e->char_width;
-        unsigned pos=e->offset+col;
-        if (dx<0 && pos) pos--;
+        unsigned pos=e->offset,px=2;
+        if (dx<0) pos=previous(e,pos);
+        else while (pos<e->size) {
+            unsigned width,next=advance(e,pos,&width);
+            width*=e->char_width;
+            if ((unsigned)dx<px+width/2) break;
+            px+=width;
+            pos=next;
+            if (px>e->width) break;
+        }
         select_to(e,low(pos,e->size),!(buttons&0x100));
     }
     if (!(buttons&1)) e->flags&=~ed_mouse_on;
     edit_box_draw(e,c);
 }
-// Replace a selection atomically. src is a separate CP866 byte span.
-// Empty replacement is used for cut after the clipboard accepted the text.
-int edit_box_replace(edit_box *e,const BoxCanvas *c,const char *src,unsigned length) {
-    if (!e->text || !(e->flags&ed_focus) || (e->flags&ed_disabled)) return 0;
-    geometry(e);
-    unsigned a=low(e->shift,e->pos),b=high(e->shift,e->pos);
+// Validate the whole span before modifying the caller's text or selection.
+static int replace_span(edit_box *e,const BoxCanvas *c,unsigned a,unsigned b,
+                        const char *src,unsigned length) {
     unsigned remaining=e->size-(b-a);
     if (length>limit(e)-remaining || (length && !src)) return 0;
-    for (unsigned i=0;i<length;i++) {
-        unsigned char ch=src[i];
+    for (unsigned i=0;i<length;) {
+        unsigned ch=(unsigned char)src[i];
+        if (e->flags&ed_utf8) {
+            unsigned bytes=utf8_cell(src+i,length-i,&ch);
+            if (!bytes || (bytes==1 && (unsigned char)src[i]>=128)) return 0;
+            i+=bytes;
+        } else ++i;
         if (ch<32 || ch==127) return 0;
         if ((e->flags&ed_figure_only) && (ch<'0' || ch>'9')) return 0;
     }
@@ -98,15 +178,21 @@ int edit_box_replace(edit_box *e,const BoxCanvas *c,const char *src,unsigned len
     }
     for (unsigned i=0;i<length;i++) s[a+i]=src[i];
     e->size=remaining+length;
+    s[e->size]=0;
     e->pos=a+length;
     e->flags&=~ed_select;
     edit_box_draw(e,c);
     return 1;
 }
+int edit_box_replace(edit_box *e,const BoxCanvas *c,const char *src,unsigned length) {
+    if (!e->text || !(e->flags&ed_focus) || (e->flags&ed_disabled)) return 0;
+    geometry(e);
+    return replace_span(e,c,low(e->shift,e->pos),high(e->shift,e->pos),src,length);
+}
 void edit_box_key(edit_box *e,const BoxCanvas *c,unsigned key,unsigned scan,unsigned mods) {
     if (!e->text || !(e->flags&ed_focus) || (e->flags&ed_disabled) || (scan&128)) return;
     geometry(e);
-    char *s=(char *)e->text;
+    unsigned width;
     unsigned pos=e->pos,n=e->size,a=low(e->shift,pos),b=high(e->shift,pos);
     int extend=mods&3;
     if ((mods&4) && scan==0x1e) {
@@ -117,30 +203,29 @@ void edit_box_key(edit_box *e,const BoxCanvas *c,unsigned key,unsigned scan,unsi
     else if (scan==0x52) e->flags^=ed_insert;
     else if (scan==0x47) select_to(e,0,extend);
     else if (scan==0x4f) select_to(e,n,extend);
-    else if (scan==0x4b) select_to(e,(!extend && a!=b)?a:(pos?pos-1:0),extend);
-    else if (scan==0x4d) select_to(e,(!extend && a!=b)?b:low(pos+1,n),extend);
+    else if (scan==0x4b) select_to(e,(!extend && a!=b)?a:previous(e,pos),extend);
+    else if (scan==0x4d) select_to(e,(!extend && a!=b)?b:advance(e,pos,&width),extend);
     else {
         int erase=scan==0x53 || scan==0x0e;
+        char input[4];
+        unsigned bytes=0;
         if (!erase) {
-            if (key<32 || key==127 || key>255) return;
-            if ((e->flags&ed_figure_only) && (key<'0' || key>'9')) return;
+            if (!key) return;
+            if (e->flags&ed_utf8) {
+                bytes=encode_key(key,input);
+                if (!bytes) return;
+            } else {
+                if (key>255) return;
+                input[0]=key;
+                bytes=1;
+            }
         }
         if (a==b) {
-            if (scan==0x0e && a) --a;
-            else if (scan!=0x0e && (erase || (e->flags&ed_insert)) && b<n) ++b;
+            if (scan==0x0e) a=previous(e,a);
+            else if (erase || (e->flags&ed_insert)) b=advance(e,b,&width);
         }
-        if (a!=b) {
-            for (unsigned i=b;i<=n;i++) s[i-b+a]=s[i];
-            n-=b-a;
-        }
-        if (!erase && n<limit(e)) {
-            for (unsigned i=n;i>a;i--) s[i]=s[i-1];
-            s[a++]=(char)key;
-            n++;
-        }
-        e->flags&=~ed_select;
-        e->size=n;
-        e->pos=a;
+        replace_span(e,c,a,b,input,bytes);
+        return;
     }
     edit_box_draw(e,c);
 }
@@ -263,7 +348,6 @@ void scrollbar_v_mouse(scroll_bar *s,const BoxCanvas *c,int x,int y,unsigned b) 
 void scrollbar_h_mouse(scroll_bar *s,const BoxCanvas *c,int x,int y,unsigned b) { mouse_scroll(s,c,1,x,y,b); }
 
 #include "../common/path-show.h"
-#include "../common/utf8-cell.h"
 static unsigned path_cells(const char *s) {
     unsigned code;
     utf8_cell(s,4,&code);

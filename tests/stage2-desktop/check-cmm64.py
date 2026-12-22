@@ -920,9 +920,18 @@ void main() {
         # character with the Russian keyboard layout in a fresh process.
         launch('box')
         ui.wait('DL clipboard destination',lambda f:bar(f,362)==bytes.fromhex('297ffd'))
-        for key in ('ctrl-a','ctrl-v','alt-2','z','alt-1','esc'):
+        for key in ('ctrl-a','ctrl-v','alt-2','z','alt-1','ctrl-a','ctrl-c','esc'):
             ui.key(key)
         ui.wait('DL clipboard and keyboard CP866',lambda f:edited(f,'яя'.encode('cp866')))
+        # Convert the prior CP866 clipboard, cut a double-cell glyph,
+        # paste it at the end, then enter a scalar absent from CP866 (ö).
+        launch('box utf8')
+        ui.wait('UTF-8 edit field',text(117,146,'A','000000',white))
+        for key in ('end','ctrl-v','home','right','shift-right','ctrl-x',
+                    'end','ctrl-v','alt-4','semicolon','alt-1','esc'):
+            ui.key(key)
+        ui.wait('UTF-8 conversion, cut, paste and keyboard',
+                lambda f:edited(f,'AZяя中ö'.encode()))
         launch('http')
         def downloaded(_):
             try:

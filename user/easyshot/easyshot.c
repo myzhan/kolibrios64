@@ -21,7 +21,7 @@ qword deadline;
 char save_path[4096]="/", save_file_name[4096], selected[4096];
 const char *status="Ready.";
 edit_box edit_save={260,PD,SETTINGS_Y+50,0xffffff,0x94AECE,0x808080,0x808080,
-    0x10000000,sizeof(save_path)-18,#save_path,0,0,1,1};
+    0x10000000,sizeof(save_path)-18,#save_path,0,ed_utf8,1,1};
 opendialog open_folder_dialog={2,#Form,#communication_area_name,0,0,#save_path,
     #open_dialog_path,#DrawWindow,0,#selected,0,0,420,NULL,320,NULL};
 

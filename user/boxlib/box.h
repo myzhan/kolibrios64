@@ -6,7 +6,7 @@ typedef struct {
 enum {
     ed_pass=1, ed_focus=2, ed_select=4, ed_shift=4, ed_shift_on=8,
     ed_drawn=16, ed_insert=128, ed_mouse_on=256, ed_disabled=2048,
-    ed_always_focus=16384, ed_figure_only=32768
+    ed_always_focus=16384, ed_figure_only=32768, ed_utf8=65536
 };
 typedef struct {
     unsigned width,left,top,bg_color,selec_color,focus_border_color,border_color,text_color,max;

@@ -264,7 +264,8 @@ od_filter filter2={8,"TXT\0\0"};
 包含 `../lib/obj/box_lib.h` 后，原版 `load_dll(boxlib, #box_lib_init, 0)` 装载 `/LIB/BOXLIB.K64`。控件保存自己的编辑位置和选区，绘图通过应用提供的回调进入窗口画布。修改库的 C 源码后运行 `python3 -B user/boxlib/generate.py` 更新 fasm2 使用的 `library.inc`。
 
 - 编辑框的 `text` 和 `mouse_variable` 是 64 位地址。为 `text` 至少预留 `max+1` 字节。调用 `edit_box_set_text stdcall (#ed, "http://")` 设置初始内容。直接修改缓冲区后用 `EditBox_UpdateText` 重新计算长度。
-- 收到 `evKey` 时先调用 `@GetKey()`，再调用 `edit_box_key stdcall (#ed)`。启用 `EVM_MOUSE` 后把 `evMouse` 交给 `edit_box_mouse stdcall (#ed)`。支持 Shift 选区、Ctrl+A、鼠标拖选、插入和覆盖、数字限制、密码遮罩及禁用状态。Ctrl+C、Ctrl+X 和 Ctrl+V 使用系统剪贴板。输入框按 CP866 字节编辑，不能保存任意 Unicode 字符。
+- 收到 `evKey` 时先调用 `@GetKey()`，再调用 `edit_box_key stdcall (#ed)`。启用 `EVM_MOUSE` 后把 `evMouse` 交给 `edit_box_mouse stdcall (#ed)`。支持 Shift 选区、Ctrl+A、鼠标拖选、插入和覆盖、数字限制、密码遮罩及禁用状态。Ctrl+C、Ctrl+X 和 Ctrl+V 使用系统剪贴板。默认按 CP866 字节编辑。
+- 编辑 UTF-8 路径时，在初始化文本前设置 `ed.flags |= ed_utf8`。调用 `EditBox_UpdateText` 时也要在标志中保留这一位。`max`、`size`、`pos`、`shift` 和 `offset` 仍以字节计。左右移动、删除和覆盖按 Unicode 码点处理，鼠标拖选和横向滚动按显示格计算。密码模式每个码点显示一个星号。
 - `progressbar_draw stdcall (#pb)` 按当前值绘制。`progressbar_progress stdcall (#pb)` 加一后重绘。值超出范围时截到边界，范围为空时只画背景和边框。
 
 `user/dl/controls.cmm` 保留原版 DL 的控件声明、常量和 `ProcessKeyPress`。测试入口 `tests/stage2-desktop/cmm/box.c` 将回车和 Esc 分别接到完成进度条和保存编辑结果。默认入口 `dl` 仍使用汇编主程序，`dlcmm` 则复用上述源码。
@@ -297,13 +298,13 @@ PathShow_draw stdcall (#FileShow);
 
 默认按 CP866 字节计宽。对 UTF-8 路径可把 `PathShow_data.type` 设为 `PATHSHOW_UTF8`，工作区按字节分配并预留结尾零。也可直接调用 `DrawPathUTF8(x,y,width,font,ink,path)`。字体 0 和 1 分别为 6×9 和 8×16。路径过长时保留前六格和末尾，空间不足十格时优先保留末尾。打开和保存仍使用原始路径。
 
-一般文字可用 `WriteTextUTF8(x,y,style,ink,text)`，其中 `0x80` 选小字，`0x90` 选大字。U+3000 至 U+9FFF 占两格，第一次显示时从 `/FONTS/CJK16.RAW` 加载字形。缺少字库时用问号占位并保留双格间距。其他字符使用内置 Unicode 字库，超出覆盖范围时显示问号。编辑框仍按 CP866 输入。
+一般文字可用 `WriteTextUTF8(x,y,style,ink,text)`，其中 `0x80` 选小字，`0x90` 选大字。U+3000 至 U+9FFF 占两格，第一次显示时从 `/FONTS/CJK16.RAW` 加载字形。缺少字库时用问号占位并保留双格间距。其他字符使用内置 Unicode 字库，超出覆盖范围时显示问号。启用 `ed_utf8` 的编辑框接收当前键盘布局提供的 Unicode 码点，暂不支持中文输入法和组合字符整体编辑。
 
 ### 剪贴板
 
 `../lib/clipboard.h` 支持 `Clipboard__CopyText`、`Clipboard__GetSlotCount`、`Clipboard__GetSlotData`、`Clipboard__SetSlotData` 和 `Clipboard__DeleteLastSlot`。索引从零开始，最近一项的索引为数量减一。读取失败返回零，成功返回调用者负责 `free` 的堆地址。槽位前两个 dword 分别存放含头部的总字节数和类型，文本另有一个 dword 存放编码。原始数据与图像的负载从偏移 8 开始。尚未支持原版块文本类型和文件列表格式转换。
 
-`Clipboard__CopyText` 按 CP866 写入。BoxLib 从剪贴板粘贴时会将 UTF-8、CP1251 和 KOI8-R 转为 CP866。文本过长、含控制字符或无法转换时保留原选区。数字框还会检查每个字节是否为数字。
+`Clipboard__CopyText` 按 CP866 写入。BoxLib 默认将 UTF-8、CP1251 和 KOI8-R 转为 CP866。`ed_utf8` 编辑框复制和剪切时写入 UTF-8，粘贴时接受 UTF-8、CP866、CP1251 和 KOI8-R。文本过长、含控制字符或无法转换时保留原选区。数字框还会检查每个字节是否为数字。
 
 原版 WebView 的 `EventFormPaste` 和 `form_insert` 等函数保存在 `user/webview/form-paste.cmm`。它们使用原版的 256 字节表单字段，将换行和制表符转为空格。测试入口和地址标注见 `tests/stage2-desktop/cmm/paste.c` 和 `check-cmm64.py`。
 

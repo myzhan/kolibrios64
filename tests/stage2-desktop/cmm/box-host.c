@@ -25,7 +25,57 @@ static void utf8_glyph(int x,int y,int style,unsigned ink,const char *s) {
     else assert(utf8_count==1 && x==26 && !strcmp(s,"я"));
     ++utf8_count;
 }
+static void check_cell(int x,int y,int style,unsigned ink,const char *s) {
+    unsigned cp;
+    assert(utf8_cell(s,4,&cp)==strlen(s));
+}
+static void edit_unicode(void) {
+    const BoxCanvas canvas={fill,check_cell};
+    char text[18];
+    text[17]='!';
+    edit_box e={.width=28,.max=16,.text=(unsigned long)text,.flags=ed_focus|ed_utf8};
+    edit_box_set_text(&e,&canvas,"A中яZ");
+    assert(e.pos==7 && e.offset==1 && e.cl_curs_x==25);
+    edit_box_key(&e,&canvas,0,0x47,0);
+    assert(e.pos==0 && e.offset==0);
+    edit_box_key(&e,&canvas,0,0x4d,0);
+    edit_box_key(&e,&canvas,0,0x4d,1);
+    assert(e.shift==1 && e.pos==4 && e.cl_curs_x==19);
+    assert(!edit_box_replace(&e,&canvas,"\xe4\xb8",2));
+    assert(!edit_box_replace(&e,&canvas,"\xf0\x80\x80\x80",4));
+    assert(!edit_box_replace(&e,&canvas,"abc\0d",5));
+    assert(!strcmp(text,"A中яZ") && (e.flags&ed_select));
+    edit_box_key(&e,&canvas,0x1f600,0,0);
+    assert(!strcmp(text,"A😀яZ") && e.pos==5);
+    edit_box_key(&e,&canvas,8,14,0);
+    assert(!strcmp(text,"AяZ") && e.pos==1);
+    edit_box_key(&e,&canvas,0,0x53,0);
+    assert(!strcmp(text,"AZ"));
+    edit_box_key(&e,&canvas,0x4e2d,0,0);
+    assert(!strcmp(text,"A中Z"));
+    edit_box_mouse(&e,&canvas,11,3,0x101);
+    edit_box_mouse(&e,&canvas,17,3,1);
+    edit_box_mouse(&e,&canvas,17,3,0);
+    assert(e.shift==1 && e.pos==4 && (e.flags&ed_select));
+    assert(edit_box_replace(&e,&canvas,"目录",6));
+    assert(!strcmp(text,"A目录Z") && e.pos==7);
+    e.max=8;
+    edit_box_key(&e,&canvas,0,0x52,0);
+    edit_box_key(&e,&canvas,0x44f,0,0);
+    assert(!strcmp(text,"A目录Z") && e.pos==7);
+    edit_box_key(&e,&canvas,0,0x4b,0);
+    edit_box_key(&e,&canvas,0x44f,0,0);
+    assert(!strcmp(text,"A目яZ") && e.pos==6);
+    e.max=3;
+    edit_box_set_text(&e,&canvas,"A中");
+    assert(!strcmp(text,"A") && e.size==1 && text[17]=='!');
+    e.max=16;
+    e.flags=ed_focus|ed_pass|ed_utf8;
+    edit_box_set_text(&e,&canvas,"中文");
+    assert(e.cl_curs_x==13 && e.size==6 && text[17]=='!');
+}
 int main(void) {
+    edit_unicode();
     const BoxCanvas canvas={fill,glyph};
     char name[]="/sys/apps/large/example.txt",work[16];
     work[15]='!';

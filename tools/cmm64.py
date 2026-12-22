@@ -335,7 +335,7 @@ def translation_unit(source, addresses, pointers):
     if uses_img or '../lib/gui/reshare.h' in bindings or re.search(
             r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|cmm_screen_png|CopyScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
         runtime += '\n'+RUNTIME.with_name('graphics.h').read_text()
-    uses_utf8_text = re.search(r'\b(?:WriteTextUTF8|DrawPathUTF8|PATHSHOW_UTF8|PathShow_data)\b',masked)
+    uses_utf8_text = re.search(r'\b(?:WriteTextUTF8|DrawPathUTF8|PATHSHOW_UTF8|PathShow_data|ed_utf8)\b',masked)
     uses_console = '../lib/obj/console.h' in bindings
     if '../lib/random.h' in bindings:
         runtime += '\n'+RUNTIME.with_name('random.h').read_text()

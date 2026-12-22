@@ -29,7 +29,8 @@ void main() {
     loop() switch(WaitEvent()) {
         case evReDraw:
             DefineAndDrawWindow(100,100,WIN_W,WIN_H,WINDOW_NORMAL,0xDED7CE,"Download",0);
-            edit_box_set_text stdcall (#ed,"http://");
+            if (param[0]) ed.flags|=ed_utf8;
+            edit_box_set_text stdcall (#ed,param[0] ? "A中Z" : "http://");
             progressbar_progress stdcall (#pb);
             PathShow_prepare stdcall (#FileShow);
             PathShow_draw stdcall (#FileShow);

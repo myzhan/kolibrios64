@@ -165,8 +165,9 @@ bool LoadFile(char *name) {
 void prompt(int mode) {
     bar=mode;
     field.max=mode==OPEN ? 4095 : 63;
+    field.flags=ed_focus+ed_always_focus+(mode==OPEN ? ed_utf8 : 0);
     edit_box_set_text stdcall (#field, mode==OPEN ? path : query);
-    field.flags=ed_focus+ed_always_focus+ed_select;
+    field.flags|=ed_select;
     field.pos=field.size;
     field.shift=0;
     Parse();
@@ -241,7 +242,7 @@ void action(int id) {
             open_lmenu(426,30,MENU_TOP_LEFT,NULL,
                        "Tinypad\nCodeEdit\nWebView\nFB2Read\nHexView\nOther\nT_Edit");
         }
-        if (id==PATH_COPY) { Clipboard__CopyText(path); status="Path copied"; }
+        if (id==PATH_COPY) { status=cmm_call(13,131,#path,strlen(path),0) ? "Copy failed" : "Path copied"; }
         if (id==FOLDER) RunProgram("/PROGRAMS/EOLITE.BIN",#path);
         if (id>=APP_FIRST) {
             if (id==APP_FIRST+5) {
@@ -410,7 +411,7 @@ void HandleMouseEvent() {
             return;
         }
         if (mouse.y>=Form.height-STATUSBAR_H) return;
-        field.flags=0;
+        field.flags&=ed_utf8;
         if (mouse.lkm && mouse.x<scroll.start_x) dragging=1;
     }
     if (!dragging && scroll.max_area>scroll.cur_area) {

@@ -284,8 +284,10 @@ cmm_box_event:
         mov     eax,SYS_SYSTEM
         mov     edi,204                 ; SYSTEM_READ_KEY_EVENT
         syscall
-        ; BoxLib fields store CP866. Translate the scalar captured with
-        ; this event, even if a layout switch has already followed it.
+        ; Keep the original Unicode scalar in bits 8..28 alongside the
+        ; legacy CP866 byte. Both belong to the same queued layout.
+        mov     r10d,eax
+        shl     r10d,8
         cmp     eax,128
         jb      .ready
         cmp     eax,0xffff
@@ -300,7 +302,7 @@ cmm_box_event:
 .unmapped:
         xor     eax,eax
 .ready:
-        mov     eax,eax
+        or      eax,r10d
         ; Preserve the E0 flag above the two modifier bytes. Keep the
         ; original byte offsets for native consumers of cmm_box_event.
         and     edx,0x1ff
@@ -316,7 +318,7 @@ cmm_box_event:
         ret
 end if
 
-if used cmm_clip_count | used cmm_clip_read | used cmm_clip_convert
+if used cmm_clip_count | used cmm_clip_read | used cmm_clip_convert | used cmm_clip_expand
 include 'clipboard.inc'
 cmm_clip_count:
         push    rdi
@@ -353,6 +355,20 @@ cmm_clip_convert:
         mov     rax,-1
 .done:
         ret
+if used cmm_clip_expand
+; Each buffer holds 3 * length bytes for legacy single-byte code pages.
+cmm_clip_expand:
+        mov     r9d,ecx
+        lea     r10d,[rdx+rdx*2]
+        mov     eax,edx
+        xchg    rdi,rsi
+        mov     r8d,CLIP_UTF8
+        call    clipboard_convert
+        jnc     .done
+        mov     rax,-1
+.done:
+        ret
+end if
 include 'clipboard-text.inc'
 else if used cmm_box_event
 clip_cp866_map:

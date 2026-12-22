@@ -48,7 +48,7 @@ dword CursorRectangle = FROM "cursors/rectangle.cur";
 dword CursorSelect = FROM "cursors/select.cur";
 
 CustomCursor cursors[7];
-int editing,length,testing;
+int editing,testing;
 int active_cursor=-1;
 int sidebar,area_w,area_h,preferred_zoom=11;
 proc_info Form;
@@ -62,7 +62,9 @@ void select_cursor() {
 }
 
 libimg_image icons18;
-char path[4096]="/WRITE.BMP",input_text[256],info[96];
+char path[4096]="/WRITE.BMP",input_text[4096],info[96];
+edit_box entry={0,380,0,0xffffff,0x94aece,0x808080,0x808080,0,
+                sizeof(input_text)-1,#input_text,0,ed_utf8+ed_focus+ed_always_focus};
 enum {NEW_ICON=10,OPEN_ICON,SAVE_ICON,LEFT,RIGHT,UP,DOWN,FLIP_H,FLIP_V,TURN_L,TURN_R,
       CLEAR,UNDO,REDO,TEST,TILE,MINUS,PLUS,RESIZE,COUNT_COLORS,REPLACE=40,TOOL=50};
 #include "selection.cmm"
@@ -209,11 +211,13 @@ void draw_window() {
     strcat(#label,itoa(w)); strcat(#label," x "); strcat(#label,itoa(h));
     WriteText(92,Form.height-23,0x80,sc.work_text,#label);
     WriteText(199,Form.height-23,0x80,sc.work_text,editing==1 ? "Path" : editing==2 ? "W x H" : message ? message : "F4 Path");
-    if (editing || info[0]) {
-        const char *value=editing ? input_text : info;
-        int n=(int)strlen(value);
-        int room=(Form.width-400)/6;
-        WriteText(380,Form.height-23,0x80,sc.work_text,value+(n>room ? n-room : 0));
+    if (editing) {
+        entry.width=Form.width-400;
+        entry.top=Form.height-25;
+        edit_box_draw stdcall (#entry);
+    } else if (info[0]) {
+        int n=(int)strlen(info),room=(Form.width-400)/6;
+        WriteText(380,Form.height-23,0x80,sc.work_text,info+(n>room ? n-room : 0));
     } else DrawPathUTF8(380,Form.height-23,Form.width-400,0,sc.work_text,path);
     if (testing) {
         int pane=(area_w-20)/2;
@@ -270,13 +274,17 @@ void command(int id) {
         message="Unique colors";
         strcpy(#info,itoa(unique));
     }
-    if (id==RESIZE) { editing=2; length=input_text[0]=0; }
+    if (id==RESIZE) {
+        editing=2;
+        entry.max=15;
+        edit_box_set_text stdcall (#entry,"");
+    }
 }
 void finish_entry() {
-    if (editing==1 && length) strcpy(#path,#input_text);
+    if (editing==1 && entry.size) strcpy(#path,#input_text);
     if (editing==2) {
         int width=0,height=0,sep=0;
-        for (int i=0;i<length;i++) {
+        for (unsigned i=0;i<entry.size;i++) {
             int c=input_text[i];
             if ((c=='x' || c=='X') && !sep) sep=1;
             else if (c<'0' || c>'9') { width=0; break; }
@@ -290,12 +298,11 @@ void finish_entry() {
 }
 void keyboard() {
     GetKeys();
-    int k=key_scancode,c=key_ascii;
+    int k=key_scancode;
     if (editing) {
         if (k==1) editing=0;
         else if (k==28) finish_entry();
-        else if (k==14 && length) input_text[--length]=0;
-        else if (c>=32 && c<127 && length<255) { input_text[length++]=c; input_text[length]=0; }
+        else edit_box_key_c stdcall (#entry,key_editbox);
         return;
     }
     if (testing) { testing=0; return; }
@@ -313,7 +320,15 @@ void keyboard() {
     if (k==83 && selected) { delete_selection(); return; }
     if (k==60) { save_named(false); return; }
     if (k==61) { read_icon(path); return; }
-    if (k==62) { editing=1; info[0]=0; length=input_text[0]=0; return; }
+    if (k==62) {
+        editing=1;
+        info[0]=0;
+        entry.max=sizeof(input_text)-1;
+        edit_box_set_text stdcall (#entry,path);
+        entry.flags|=ed_select;
+        entry.shift=0;
+        return;
+    }
     if (key_modifier&(KEY_LCTRL|KEY_RCTRL)) {
         if (k==30) {
             finish_selection();
@@ -346,7 +361,7 @@ void keyboard() {
 bool pointer() {
     mouse.get();
     if (mouse.move) select_cursor();
-    if (editing) return false;
+    if (editing) { edit_box_mouse stdcall (#entry); return false; }
     if (testing) { if (mouse.down) testing=0; return !testing; }
     if (!dragging && mouse.vert) { command(mouse.vert==1 ? MINUS : PLUS); return true; }
     int x=mouse.x,y=mouse.y;
