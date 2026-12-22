@@ -328,7 +328,7 @@ def translation_unit(source, addresses, pointers):
     uses_clip = uses_box or '../lib/clipboard.h' in bindings or re.search(r'\bClipboard__\w+\s*\(', masked)
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
-    uses_fs = uses_img or re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
+    uses_fs = uses_img or re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram|notify|cmm_notice)\s*\(', masked)
     uses_strings = '../lib/strings.h' in bindings or re.search(
         r'\b(?:strlwr|strtrim|strltrim|strrtrim|strchrw|chrlnum|__isWhite|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
     uses_objects = re.search(

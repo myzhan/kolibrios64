@@ -37,6 +37,10 @@ class Peer(socketserver.StreamRequestHandler):
         elif target == '/form' and method == 'POST':
             data=self.rfile.read(int(headers[b'content-length']))
             parts=[f'HTTP/1.1 200 OK\r\nContent-Length: {len(data)}\r\n\r\n'.encode()+data]
+        elif target in getattr(self.server,'fixtures',{}):
+            name,body=self.server.fixtures[target]
+            parts=[b'HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename="'+name+b'"\r\n'
+                   +f'Content-Length: {len(body)}\r\n\r\n'.encode()+body]
         elif target == '/named':
             parts=[b'HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename="chosen.bin"\r\n'
                    b'Content-Length: 4\r\n\r\nname']

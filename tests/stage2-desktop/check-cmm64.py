@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Compile original C-- sources and exercise native callbacks and byte addresses."""
 import argparse
+import io
+import zipfile
 import os
 from pathlib import Path
 import runpy
@@ -183,7 +185,7 @@ def check_guest(work, bin_dir, server):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/@OPEN','/PROGRAMS/FILES.BIN','/PROGRAMS/EOLITE.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
                                                '/LIB/PROC_LIB.K64','/SYS/File Managers/OPENDIAL','/LIB/SORT.K64',
-                                               '/LIB/CNV_JPEG.K64','/LIB/CNV_GIF.K64')}
+                                               '/LIB/CNV_JPEG.K64','/LIB/CNV_GIF.K64','/SYS/UNZ')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
@@ -425,7 +427,7 @@ void main() {
             ui.click(32,754)
             ui.click(100,699)
             for ch in name:
-                ui.key({' ':'spc','/':'slash','.':'dot'}.get(ch,ch))
+                ui.key({' ':'spc','-':'minus'}.get(ch,HTTP['KEYS'].get(ch,ch)))
             ui.key('ret')
 
         def text(x,y,value,ink='000000',bg='ded7ce'):
@@ -624,6 +626,12 @@ void main() {
             except fat['Fat32Error']:
                 return False
         ui.wait('C-- picker output and cancellation safety',picked)
+        archive=io.BytesIO()
+        with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+            z.writestr('TEST.TXT',b'Unz data')
+        server.fixtures={'/archive':(b'Bundle pack.ZIP',archive.getvalue()),
+                         '/image-zip':(b'image.zip',archive.getvalue()),
+                         '/ten':(b'taken.bin',b'new'),'/speed':(b'speed.bin',HTTP['PAYLOAD'][:37])}
         launch('dltest')
         def dl_saved(_):
             try:
@@ -631,12 +639,16 @@ void main() {
                 return (v.read('/DLTEST.OK')==b'OK' and v.read('/FIXED.BIN')==b''.join(HTTP['CHUNKS']) and
                         v.read('/Downloads/raw.bin')==HTTP['PAYLOAD'][:37] and
                         v.read('/Downloads/1_raw.bin')==HTTP['PAYLOAD'][:37] and
-                        v.read('/Downloads/chosen.bin')==b'name')
+                        v.read('/Downloads/chosen.bin')==b'name' and
+                        v.read('/Downloads/9_taken.bin')==b'old' and
+                        v.read('/Downloads/10_taken.bin')==b'new' and
+                        v.read('/Downloads/image.zip')==archive.getvalue() and
+                        v.read('/Downloads/Bundle pack/TEST.TXT')==b'Unz data')
             except fat['Fat32Error']:
                 return False
         ui.wait('DL staged save, short read, redirects and naming',dl_saved,timeout=60)
         assert [r[1] for r in server.requests]==['/chunk.bin','/short.bin','/missing','/dir/jump.bin',
-            '/raw.bin?one','/raw.bin?two','/raw.bin','/raw.bin','/named'],server.requests
+            '/raw.bin?one','/raw.bin?two','/raw.bin','/raw.bin','/named','/ten','/image-zip','/archive'],server.requests
         server.requests.clear()
         launch('dlcmm')
         # DL chooses its initial position once. Locate the address field
@@ -668,6 +680,21 @@ void main() {
             except fat['Fat32Error']:
                 return False
         ui.wait('interactive C-- download',visible_saved)
+        pixels=runpy.run_path(str(HERE/'demo-session.py'))['pixels']
+        font=(ROOT/'kernel/desktop/assets/classic-font.raw').read_bytes()
+        message='File saved as /Downloads/chunk.bin'
+        x=1000-6*len(message)
+        def saved_notice(frame):
+            # The earlier -e notice may still occupy the first five rows.
+            for y in (39,99):
+                points=[(x+i*6+col,y+row) for i in range(len(message))
+                        for row in range(9) for col in range(5)]
+                if pixels(frame,points)==expected_notice:
+                    return True
+            return False
+        expected_notice=tuple((208,)*3 if font[ord(c)*9+row] & (1<<col) else (34,)*3
+                              for c in message for row in range(9) for col in range(5))
+        ui.wait('DL saved path in desktop notification',saved_notice)
         ui.click(521+dx,235+dy)  # New download
         for key in ('ctrl-a','ctrl-v','ret'):
             ui.key(key)
@@ -687,6 +714,17 @@ void main() {
         server.cancel_started=threading.Event()
         server.finish_cancel=threading.Event()
         server.requests.clear()
+        launch('dlcmm -test http://10.0.2.2:'+str(server.server_address[1])+'/speed')
+        dx,dy=ui.wait('DL speed test',download_manager)
+        result=text(125+dx,198+dy,'Received 37 bytes (',bg='ddd7cf')
+        ui.wait('DL speed summary',result)
+        ui.key('ret')
+        ui.wait('DL speed retry',lambda f:len(server.requests)>=2 and result(f))
+        ui.key('esc')
+        assert [r[1] for r in server.requests]==['/speed','/speed']
+        server.requests.clear()
+        v=fat['Fat32'](disk.read_bytes(),long_names=True)
+        assert not {'image','speed.bin','1_speed.bin'} & {e.name.lower() for e in v.readdir('/Downloads')}
         launch('box')
         def bar(frame,x):
             i=3*(1024*181+x)

@@ -13,6 +13,15 @@ void main() {
     run_download("-i http://10.0.2.2:PORT/dir/jump.bin");
     run_download("-e http://10.0.2.2:PORT/raw.bin");
     run_download("-i http://10.0.2.2:PORT/named");
+    char path[]="/Downloads/1_taken.bin";
+    CreateFile(3,"old","/Downloads/taken.bin");
+    for (int i=1;i<=9;i++) {
+        path[11]='0'+i;
+        CreateFile(3,"old",#path);
+    }
+    run_download("-i http://10.0.2.2:PORT/ten");
+    run_download("-es http://10.0.2.2:PORT/image-zip");
+    run_download("-i http://10.0.2.2:PORT/archive");
     Clipboard__CopyText("http://10.0.2.2:PORT/cancel.bin");
     CreateFile(2,"OK","/DLTEST.OK");
 }

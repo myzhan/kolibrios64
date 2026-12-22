@@ -12,6 +12,23 @@ static int cmm_file_op(long op,addr path,addr data=0,dword size=0,qword offset=0
 #define ReadDir(n,p,path) cmm_file_op(41,(addr)(path),(addr)(p),(n))
 #define GetFileInfo(path,p) cmm_file_op(34,(addr)(path),(addr)(p),40)
 #define RunProgram(path,args) ((int)cmm_call(10,26,(addr)(path),(addr)(args),0))
+// Command syntax from lib/fs.h. Use a structured notice for text that
+// includes file names or other data that must never become command flags.
+#define notify(args) RunProgram("/SYS/@NOTIFY",(args))
+static long cmm_notice(unsigned icon,const char *title,const char *body) {
+    struct { dword length,icon,flags,current,maximum; char text[256]; } request;
+    unsigned first=cmm_length(title),second=cmm_length(body);
+    if (!first || first>120 || !second || second>120) return -1;
+    request.length=first+1+second;
+    request.icon=icon;
+    request.flags=4;
+    request.current=0;
+    request.maximum=100;
+    for (unsigned i=0;i<first;i++) request.text[i]=title[i];
+    request.text[first]=10;
+    for (unsigned i=0;i<second;i++) request.text[first+1+i]=(byte)body[i]<32 ? ' ' : body[i];
+    return cmm_call(13,76,(addr)&request,0,0);
+}
 struct CmmFileInfo {
     dword attributes,encoding;
     qword created,accessed,modified,size;

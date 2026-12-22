@@ -20,6 +20,8 @@ char filepath[4096];
 const char *save_dir, *active_status;
 bool invisible, open_file, save_path_set, staged, complete, speed_test;
 int redirect_count, attempt, win_x, win_y;
+int image_action;
+char test_result[80];
 qword start_time, last_draw;
 
 void DrawDlButton(int x,int id,const char *t) {
@@ -27,7 +29,7 @@ void DrawDlButton(int x,int id,const char *t) {
 }
 void DrawWindow() {
     if (invisible) return;
-    DefineAndDrawWindow(win_x,win_y,WIN_W,WIN_H,0x34,sc.work,"Download Manager",0);
+    DefineAndDrawWindow(win_x,win_y,WIN_W,WIN_H,0x34,sc.work,speed_test ? "Network speed test" : "Download Manager",0);
     pb.frame_color=ed.border_color=ed.focus_border_color=sc.work_graph;
     autoclose.disabled=complete;
     if (http.transfer) DrawDlButton((WIN_W-BUT_W)/2,BTN_STOP,"Cancel");
@@ -35,21 +37,31 @@ void DrawWindow() {
         DrawDlButton(GAPX,BTN_RUN,"Open file");
         DrawDlButton((WIN_W-BUT_W)/2,BTN_DIR," Show in folder ");
         DrawDlButton(WIN_W-BUT_W-GAPX,BTN_NEW,"New download");
-    } else DrawDlButton((WIN_W-BUT_W)/2,BTN_START,"Download");
+    } else DrawDlButton((WIN_W-BUT_W)/2,BTN_START,speed_test ? "Start test" : "Download");
     WriteTextWithBg(GAPX,pb.top+22,0xD0,sc.work_text,active_status,sc.work);
     DrawBar(GAPX,WIN_H-58,WIN_W-GAPX-GAPX,1,sc.work_light);
     DrawBar(GAPX,WIN_H-57,WIN_W-GAPX-GAPX,1,sc.work_dark);
-    WriteTextWithBg(GAPX,WIN_H-48,0xD0,sc.work_text,"Download to:",sc.work);
-    WriteTextWithBg(GAPX+108,WIN_H-48,0xD0,sc.work_text,filepath[0]?filepath:save_dir,sc.work_light);
+    if (speed_test) {
+        WriteText(GAPX,WIN_H-48,0x90,sc.work_text,"Network speed test. No file is saved.");
+        WriteText(GAPX,WIN_H-24,0x90,sc.work_text,"Enter to retry    N for a new URL    Esc to cancel or close");
+    } else {
+        WriteTextWithBg(GAPX,WIN_H-48,0xD0,sc.work_text,"Download to:",sc.work);
+        WriteTextWithBg(GAPX+108,WIN_H-48,0xD0,sc.work_text,filepath[0]?filepath:save_dir,sc.work_light);
+        autoclose.draw(GAPX,WIN_H-24);
+    }
     edit_box_draw stdcall (#ed);
     progressbar_draw stdcall (#pb);
-    autoclose.draw(GAPX,WIN_H-24);
 }
 
 void StopDownloading() {
     if (staged) cmm_call(11,9,0,0,0);
     staged=false;
     http.stop();
+}
+void DlFail() {
+    StopDownloading();
+    cmm_call(0,1,0,0,0);
+    __builtin_unreachable();
 }
 void DlExit() {
     StopDownloading();
@@ -67,8 +79,9 @@ void InitDownload() {
     EditBox_UpdateText(#ed,ed_focus+ed_always_focus);
 }
 void DownloadBroken(const char *reason) {
-    if (invisible) DlExit();
+    if (invisible) DlFail();
     StopDownloading();
+    cmm_notice(2,"Download manager",reason);
     pb.progress_color=PB_COL_ERROR;
     pb.max=pb.value=1;
     active_status=reason;
@@ -91,16 +104,26 @@ void StartDownloading() {
     DrawWindow();
 }
 
+// Keep the extension and the end of a long UTF-8 name when a collision
+// prefix would exceed FAT's 255 UTF-16 units or the native path buffer.
 bool choose_name() {
     const char *leaf=http.target();
     if (!leaf || !*leaf) return false;
-    while (attempt<10) {
+    unsigned units=0;
+    for (const byte *p=(const byte *)leaf;*p;p++)
+        if ((*p&192)!=128) units+=*p>=240 ? 2 : 1;
+    unsigned bytes=(unsigned)strlen(leaf);
+    while (attempt<=65535) {
         if (!strcpy(#filepath,save_dir) || !chrcat(#filepath,'/')) return false;
-        if (attempt) {
-            if (!strcat(#filepath,itoa(attempt)) || !chrcat(#filepath,'_')) return false;
-        }
+        unsigned base=(unsigned)strlen(filepath);
+        if (attempt && (!strcat(#filepath,itoa(attempt)) || !chrcat(#filepath,'_'))) return false;
         attempt++;
-        if (!strcat(#filepath,leaf)) return false;
+        unsigned length=(unsigned)strlen(filepath);
+        while (*leaf && (units+length-base>255 || length+bytes>=sizeof(filepath))) {
+            units-=(byte)*leaf>=240 ? 2 : 1;
+            do { leaf++; bytes--; } while (((byte)*leaf&192)==128);
+        }
+        if (!*leaf || !strcat(#filepath,leaf)) return false;
         if (!file_exists(#filepath)) return true;
     }
     return false;
@@ -109,7 +132,10 @@ bool SaveSpan() {
     if (speed_test) return true;
     if (!staged) {
         attempt=0;
-        if (!save_path_set && !choose_name()) return false;
+        if (!save_path_set) {
+            if (!dir_exists(save_dir)) CreateDir(save_dir);
+            if (!choose_name()) return false;
+        }
         if (cmm_call(11,6,#filepath,!save_path_set,0)) return false;
         staged=true;
     }
@@ -124,6 +150,49 @@ void DrawDownloadingProgress() {
     active_status=received_status;
     DrawWindow();
 }
+void report_saved() {
+    if (invisible || image_action) return;
+    char text[121],display[4096];
+    strcpy(#display,#filepath);
+    utf8rutodos(#display);
+    strcpy(#text,"File saved as ");
+    int len=(int)strlen(display);
+    if (len>106) {
+        strcat(#text,"...");
+        strcat(#text,#display+len-103);
+    } else strcat(#text,#display);
+    cmm_notice(10,"Download manager",text);
+}
+bool dispatch_file() {
+    // WebView image operations bypass extension-based actions entirely.
+    if (image_action=='s') return true;
+    if (image_action=='i') return RunProgram("/PROGRAMS/KIV.BIN",#filepath)>0;
+    int len=(int)strlen(filepath);
+    if (len>4 && !strcmpi(#filepath+len-4,".zip")) {
+        // Unz derives the output directory from the archive's stem.
+        char args[4096];
+        if (strchr(filepath,'"') || !strcpy(#args,"-h \"") ||
+            !strcat(#args,#filepath) || !chrcat(#args,'"')) return false;
+        return RunProgram("/SYS/UNZ",#args)>0;
+    }
+    return !open_file || RunProgram("/SYS/@OPEN",#filepath)>0;
+}
+void test_summary() {
+    qword elapsed=cmm_ticks()-start_time;
+    if (!elapsed) elapsed=1;
+    qword average=(qword)http.content_received*100/elapsed/1024;
+    char digits[12];
+    unsigned i=11;
+    digits[i]=0;
+    dword value=http.content_received;
+    do { digits[--i]='0'+value%10; value/=10; } while (value);
+    strcpy(#test_result,"Received ");
+    strcat(#test_result,#digits+i);
+    strcat(#test_result," bytes (");
+    strcat(#test_result,itoa((int)average));
+    strcat(#test_result," KB/s)");
+    active_status=test_result;
+}
 void CompleteDownload() {
     if (staged) {
         long status=cmm_call(11,8,#filepath,0,0);
@@ -133,18 +202,24 @@ void CompleteDownload() {
         staged=false;
     }
     StopDownloading();
-    if (open_file) RunProgram("/SYS/@OPEN",#filepath);
+    bool launched=true;
+    if (!speed_test) {
+        launched=dispatch_file();
+        if (launched) report_saved();
+        else if (!invisible) cmm_notice(3,"Download manager","File saved, unable to start handler.");
+    }
     if (autoclose.checked) DlExit();
     pb.value=pb.max=1;
     pb.progress_color=PB_COL_COMPLETE;
-    active_status="Download completed successfully.";
+    active_status=launched ? "Download completed successfully." : "File saved, unable to start handler.";
+    if (speed_test) test_summary();
     complete=!speed_test;
     if (speed_test) EditBox_UpdateText(#ed,ed_focus+ed_always_focus);
     DrawWindow();
 }
 void MonitorProgress() {
     if (!http.transfer) return;
-    if (invisible && cmm_ticks()-start_time>2500) DlExit();
+    if (invisible && cmm_ticks()-start_time>2500) DlFail();
     http.receive(true);
     if (http.flags & FLAG_TRANSFER_FAILED) { DownloadBroken("Download interrupted, nothing saved."); return; }
     if ((http.flags & FLAG_GOT_HEADER) && http.status_code>=200 && http.status_code<300) {
@@ -184,6 +259,7 @@ void ProcessButtonClick(int id) {
         case BTN_STOP: StopDownloading(); InitDownload(); DrawWindow(); break;
         case BTN_NEW:
             speed_test=save_path_set=open_file=false;
+            image_action=0;
             InitDownload();
             DrawWindow();
             break;
@@ -202,27 +278,31 @@ void main(char *param) {
     autoclose.id=32;
     InitDownload();
     if (!strncmp(param,"-i ",3)) { invisible=true; autoclose.checked=true; param+=3; }
+    else if (!strncmp(param,"-ei ",4) || !strncmp(param,"-es ",4)) {
+        image_action=param[2];
+        autoclose.checked=true;
+        param+=4;
+    }
     else if (!strncmp(param,"-eo ",4)) { open_file=true; autoclose.checked=true; param+=4; }
     else if (!strncmp(param,"-e ",3)) { autoclose.checked=true; param+=3; }
     else if (!strncmp(param,"-test ",6) || streq(param,"-test")) {
         speed_test=true;
         param+=5;
         if (*param) param++;
-        else if (!strcpy(#uEdit,URL_SPEED_TEST)) DlExit();
+        if (!*param && !strcpy(#uEdit,URL_SPEED_TEST)) DlFail();
     }
     addr separator=strchr(param,'|');
     qword n=separator ? separator-(addr)param : strlen(param);
-    if (n>ed.max || n>=sizeof(uEdit)) DlExit();
+    if (n>ed.max || n>=sizeof(uEdit)) DlFail();
     if (n) {
         memmov(#uEdit,(addr)param,(dword)n);
         uEdit[n]=0;
     }
     if (separator) {
         const char *path=(const char *)(separator+1);
-        if (!*path || !strcpy(#filepath,path)) DlExit();
+        if (!*path || !strcpy(#filepath,path)) DlFail();
         save_path_set=true;
     }
-    if (!save_path_set && !speed_test && !dir_exists(save_dir)) CreateDir(save_dir);
     if (!invisible) {
         int max_x=GetScreenWidth()+1-WIN_W;
         int max_y=GetScreenHeight()+1-WIN_H-24-32;
@@ -232,14 +312,28 @@ void main(char *param) {
         if (win_y>max_y) win_y=max_y>0 ? max_y : 0;
     }
     if (uEdit[0]) StartDownloading();
-    else if (invisible) DlExit();
+    else if (invisible) DlFail();
     else edit_box_set_text stdcall (#ed,"http://");
     @SetEventMask(EVM_REDRAW + EVM_KEY + EVM_BUTTON + EVM_MOUSE);
     loop() {
         switch (@WaitEventTimeout(http.transfer ? 1 : -1)) {
             case evMouse: edit_box_mouse stdcall (#ed); break;
             case evButton: ProcessButtonClick(@GetButtonID()); break;
-            case evKey: ProcessKeyPress(); break;
+            case evKey:
+                if (!speed_test) ProcessKeyPress();
+                else {
+                    GetKey();
+                    if (key_scancode==SCAN_CODE_ESC) {
+                        if (!http.transfer) DlExit();
+                        ProcessButtonClick(BTN_STOP);
+                    } else if (key_scancode==SCAN_CODE_ENTER) StartDownloading();
+                    else if (!http.transfer && key_scancode==49 && active_status==test_result) {
+                        InitDownload();
+                        edit_box_set_text stdcall (#ed,"");
+                        DrawWindow();
+                    } else edit_box_key stdcall (#ed);
+                }
+                break;
             case evReDraw: DrawWindow(); break;
         }
         MonitorProgress();

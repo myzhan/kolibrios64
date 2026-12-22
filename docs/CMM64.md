@@ -148,7 +148,7 @@ python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
 
 ## 运行 C-- 下载管理器
 
-在常规构建的桌面“运行”输入 `dlcmm`，粘贴 HTTP 地址后按回车，Esc 取消。默认保存到 `/tmp0/1/Downloads`，没有该挂载点时用 `/Downloads`。优先采用服务器提供的安全文件名，重名时尝试加 `1_` 到 `9_` 前缀。静默下载到指定位置可用 `dlcmm -i http://host/file.bin|/Downloads/file.bin`。显式路径只在成功接收完整响应后覆盖。另有 `-e` 完成后关闭、`-eo` 完成后打开和 `-test` 仅测速。HTTPS 依赖 APP.INI 中 WebView 的代理设置。
+在常规构建的桌面“运行”输入 `dlcmm`，粘贴 HTTP 地址后按回车，Esc 取消。默认保存到 `/tmp0/1/Downloads`，没有该挂载点时用 `/Downloads`。优先采用服务器提供的安全文件名，重名时依次尝试 `1_` 到 `65535_` 前缀。超过 FAT 长文件名限制时，从原文件名开头按完整字符裁剪，保留扩展名。静默下载到指定位置可用 `dlcmm -i http://host/file.bin|/Downloads/file.bin`。显式路径只在成功接收完整响应后覆盖。HTTPS 依赖 APP.INI 中 WebView 的代理设置。
 
 `user/dl/dlcmm.c` 通过同目录的 `controls.cmm`、`settings.cmm` 和 `progress.cmm` 复用原版控件、按键、配置读取和进度文字，入口 `void main(char *param)` 接收命令行。转换器拒绝递归包含。修改程序或运行库后执行以下命令更新常规构建用的汇编。
 
@@ -158,7 +158,20 @@ python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
 
 下载进度按原版格式显示已接收的 MB 和速度。速度以两次采样的字节差和实际时间差计算，至少间隔两秒，开始新下载或跟随重定向时重新计时。
 
-`http.receive(true)` 流式接收，按 `http.delivered()` 给出的长度使用 `http.span()`，在下一次接收或停止前写完。收到数据后不可切换到缓冲模式。读完重定向响应后用 `http.target()` 获取下一跳地址，最多跟随四次。成功响应的同一接口返回建议文件名。取消、短读或写入失败时丢弃暂存内容。当前版本没有自动解压和下载通知。
+`http.receive(true)` 流式接收，按 `http.delivered()` 给出的长度使用 `http.span()`，在下一次接收或停止前写完。收到数据后不可切换到缓冲模式。读完重定向响应后用 `http.target()` 获取下一跳地址，最多跟随四次。成功响应的同一接口返回建议文件名。取消、短读或写入失败时丢弃暂存内容。
+
+| 参数 | 下载成功后的行为 |
+| --- | --- |
+| 无参数或直接传 URL | 保留窗口，通知显示保存路径 |
+| `-e URL` | 通知后关闭 |
+| `-eo URL` | 打开文件并关闭下载窗口 |
+| `-i URL` | 静默保存，下载失败返回非零退出码 |
+| `-es URL`、`-ei URL` | WebView 图片操作，分别为仅保存、保存后启动 KIV，跳过自动解压和保存通知 |
+| `-test [URL]` | 只显示接收字节数和平均速度。回车重试，完成后按 N 清空地址，Esc 取消传输或关闭空闲窗口 |
+
+普通下载和静默下载在 ZIP 保存成功后启动 `/SYS/UNZ`，由它创建同名目录。`-eo` 对 ZIP 只启动一次 Unz。通知表示文件已保存，解压异步执行。暂未接入 7z 自动解压。
+
+C-- 可调用 `notify(args)` 启动原版命令接口 `/SYS/@NOTIFY`。需要显示服务器提供的文件名时，使用 `cmm_notice(icon,title,body)` 直接提交两行 CP866 文本，每行 1 到 120 字节，避免将文件名解析为选项。
 
 ## 窗口和控件
 
