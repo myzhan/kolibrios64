@@ -26,7 +26,7 @@ void EventOpenApp() {
     else ExitProcess();
 }
 void CheckKosMounted() {
-    if (real_dir_exists("/kolibrios")) { EventOpenApp(); return; }
+    if (dir_exists("/kolibrios")) { EventOpenApp(); return; }
     // Physical volume zero is already covered by the default alias.
     long count=cmm_call(12,0,0,0,0);
     char physical[]="1:/kolibrios";

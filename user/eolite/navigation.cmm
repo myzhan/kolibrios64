@@ -1,0 +1,199 @@
+static void open_argument(const char *arg) {
+    build_devices();
+    int properties=arg[0]=='-' && arg[1]=='p' && arg[2]==' ';
+    if (properties) arg+=3;
+    if (!*arg) {
+        if (stat_path(default_path)==1) eolite_open(default_path);
+        else if (device_count) eolite_open(devices_path[0]);
+        return;
+    }
+    unsigned n=ft_length(arg,PATH_LIMIT);
+    if (n==PATH_LIMIT || !(*arg=='/' || (n>=3 && arg[1]==':' && arg[2]=='/'))) {
+        status="Enter an absolute file or folder path.";
+        return;
+    }
+    int dir=stat_path(arg);
+    if (dir<0) {status="Path not found.";return;}
+    if (dir && !properties) eolite_open(arg);
+    else {
+        // Eolite accepts a filename as an argument and highlights it.
+        static char path[PATH_LIMIT];
+        copy_text(path,sizeof path,arg);
+        while (n>1 && path[n-1]=='/') path[--n]=0;
+        unsigned at=n;
+        while (at && path[at-1]!='/') --at;
+        if (!at || at==n) {status="Choose a file or folder.";return;}
+        copy_text(dest_path,sizeof dest_path,path+at);
+        path[at]=0;
+        eolite_open(path);
+        for (unsigned i=0;i<panes->count;i++) if (!compare_text(panes->items[i].name,dest_path)) {
+            move_selection(panes,i);
+            if (properties) show_file_info();
+            return;
+        }
+        status="Item not found.";
+    }
+}
+static Visit *visit(unsigned i) {return visits+(visit_base+i)%HISTORY;}
+static void remember(void) {
+    if (history_generation!=media_generation) {
+        if (visit_count) build_devices();
+        history_generation=media_generation;
+        visit_base=visit_count=slot=0;
+    }
+    if (panes->failed || !panes->path[0]) return;
+    if (!visit_count || compare_text(panes->path,visit(slot)->path)) {
+        if (visit_count && slot+1==HISTORY) visit_base=(visit_base+1)%HISTORY;
+        else if (visit_count) slot++;
+        visit_count=slot+1;
+        copy_text(visit(slot)->path,PATH_LIMIT,panes->path);
+    }
+    Visit *v=visit(slot);
+    v->index=panes->selected;
+    copy_text(v->name,sizeof v->name,current()?current()->name:"");
+}
+static void history_go(int forward) {
+    if (!visit_count || (forward ? slot+1>=visit_count : !slot)) return;
+    unsigned to=forward?slot+1:slot-1;
+    Visit *v=visit(to);
+    if (stat_path(v->path)!=1) {status="Folder no longer available.";return;}
+    slot=to;
+    eolite_open(v->path);
+    unsigned index=v->index;
+    for (unsigned i=0;i<panes->count;i++)
+        if (!compare_text(v->name,panes->items[i].name)) {index=i;break;}
+    move_selection(panes,index);
+}
+static void open_device(unsigned i) {
+    if (i>=device_count) return;
+    status=0;
+    eolite_open(devices_path[i]);
+    if (i<device_first) device_first=i;
+    if (device_rows && i>=device_first+device_rows) device_first=i-device_rows+1;
+}
+static void begin_path(void) {
+    begin_edit(panes->path,0);
+    dialog=ADDRESS;
+}
+static void begin_menu(int type,int x,int y,int blank) {
+    // menu.h EventShowListMenu: no file commands for an empty list.
+    paste_only=type==FILE_MENU && (blank || !current() || current()->parent);
+    menu_rows=type==BURGER?sizeof burger/sizeof *burger:paste_only?1:EXIF_ROW+jpeg_selected();
+    menu_row=0;
+    menu_left=x+MENU_W>WIDTH?WIDTH-MENU_W:x;
+    menu_top=y+20*(int)menu_rows>HEIGHT?HEIGHT-20*(int)menu_rows:y;
+    dialog=type;
+}
+static void menu_command(void) {
+    unsigned mode=dialog;
+    dialog=BROWSE;
+    IF (mode==BURGER) {
+        static const unsigned keys[]={0x31,0x22,0x21};
+        if (menu_row<3) key_kfm2(keys[menu_row],0,CTRL);
+        else if (menu_row==3) function_key(10);
+        else dialog=ABOUT;
+    } else if (paste_only) begin_paste();
+    else if (menu_row==EXIF_ROW) {
+        show_exif();
+    } else {
+        static const unsigned keys[]={0x1c,0x1c,0x19,0x2e,0x2d,0x2f,0x3c,0x153,0x3b};
+        key_kfm2(keys[menu_row],0,menu_row>=1 && menu_row<=5?CTRL:0);
+    }
+}
+static int eolite_key(unsigned raw,unsigned ch,unsigned mods) {
+    if (dialog==FILE_INFO) {property_key(raw);return 0;}
+    if (dialog==OPTIONS) {option_key(raw,ch,mods);return 0;}
+    if (dialog==ABOUT) {dialog=BROWSE;return 0;}
+    if (dialog==ADDRESS) {
+        if (raw==1) dialog=BROWSE;
+        else if ((raw&127)==0x1c) {
+            dialog=BROWSE;status=0;
+            if (prompt[0]) open_argument(prompt);
+        } else if ((mods&CTRL) && name_shortcut(raw)) return 0;
+        else if ((mods&SHIFT) && move_editor(raw,1)) return 0;
+        else edit_name(raw,ch);
+        return 0;
+    }
+    if (dialog==BURGER || dialog==FILE_MENU) {
+        if (raw==1) dialog=BROWSE;
+        else if ((raw&127)==0x1c) menu_command();
+        else if ((raw&127)==0x48) menu_row=(menu_row+menu_rows-1)%menu_rows;
+        else if ((raw&127)==0x50) menu_row=(menu_row+1)%menu_rows;
+        return 0;
+    }
+    if (dialog!=BROWSE) return key_kfm2(raw,ch,mods);
+    status=0;
+    if (raw==0x0f) return 0; // Tab toggles panels only in KFM2.
+    if ((mods&CTRL) && raw>=2 && raw<=11) open_device(raw-2);
+    else if ((mods&CTRL) && raw==0x26) begin_path();
+    else if ((mods&ALT) && (raw==0x14b || raw==0x14d)) history_go(raw==0x14d);
+    else if ((mods&ALT) && (raw==0x3b || raw==0x3c)) choose_disk(0);
+    else if (raw==0x15d) begin_menu(FILE_MENU,SIDEBAR+14,LIST_TOP+(panes->selected-panes->first)*ROW_HEIGHT,0);
+    else return key_kfm2(raw,ch,mods);
+    return 0;
+}
+static int field_edge(int i) {
+    int right=WIDTH-2-TRACK;
+    return i==0?SIDEBAR:i==1?right-141:i==2?right-68:right;
+}
+static void eolite_context(int xy) {
+    int x=xy&65535,y=(unsigned)xy>>16;
+    last_click=0;
+    if (x<SIDEBAR || x>=field_edge(3) || y<LIST_TOP || y>=LIST_TOP+LIST_HEIGHT) return;
+    unsigned row=panes->first+(y-LIST_TOP)/ROW_HEIGHT;
+    if (row<panes->count) {
+        panes->selected=row;
+        // A menu on a selected item operates on the selection. A menu on
+        // another item must never delete or move the old selection.
+        if (!current()->marked) mark_items(panes,0);
+    }
+    begin_menu(FILE_MENU,x,y,row>=panes->count);
+}
+static int eolite_click(int xy) {
+    int x=xy&65535,y=(unsigned)xy>>16;
+    if (x>=WIDTH || y>=HEIGHT) return 0;
+    if (dialog==FILE_INFO) {property_click(x,y);return 0;}
+    if (dialog==OPTIONS) {option_click(x,y);return 0;}
+    if (dialog==ABOUT) {dialog=BROWSE;return 0;}
+    if (dialog==ADDRESS) {
+        if (x>=dialog_x()+16 && x<dialog_x()+526 && y>=dialog_y()+44 && y<dialog_y()+66)
+            place_caret((x-dialog_x()-20>0?x-dialog_x()-20:0)/8);
+        else dialog=BROWSE;
+        return 0;
+    }
+    if (dialog==BURGER || dialog==FILE_MENU) {
+        if (x>=menu_left && x<menu_left+MENU_W && y>=menu_top && y<menu_top+20*(int)menu_rows) {
+            menu_row=(y-menu_top)/20;
+            menu_command();
+        } else dialog=BROWSE;
+        return 0;
+    }
+    if (dialog!=BROWSE) return click_kfm2(xy);
+    if (x>=SIDEBAR && y>=LIST_TOP && y<LIST_TOP+LIST_HEIGHT) return on_click(xy);
+    last_click=0;
+    status=0;
+    if (y>=5 && y<34) {
+        for (int i=0;i<6;i++) if (x>=toolbar_x[i] && x<toolbar_x[i]+31) {
+            if (i<2) history_go(i);
+            else if (i==2) go_parent(panes);
+            else if (i==3 || i==4) status=copy_file_list(panes,i==3?FT_MOVE:FT_COPY);
+            else begin_paste();
+            return 0;
+        }
+        if (x>=WIDTH-26) begin_menu(BURGER,WIDTH-MENU_W,34,0);
+        else if (x>=WIDTH-50 && x<WIDTH-32) begin_parents();
+        else if (x>=246 && x<WIDTH-50) begin_path();
+    } else if (x>=SIDEBAR && y>=40 && y<LIST_TOP) {
+        for (unsigned i=0;i<3;i++) if (x>=field_edge(i) && x<field_edge(i+1)) sort_column(panes,i);
+    } else if (x>=SB_X && x<SB_X+SB_W) {
+        if (y>=DEVICE_Y && y<DEVICE_Y+device_rows*DEVICE_H) open_device(device_first+(y-DEVICE_Y)/DEVICE_H);
+        else if (y>=actions_y && y<actions_y+DEVICE_H*3) function_key(actions[(y-actions_y)/DEVICE_H]);
+        else if (y>=56 && y<74) {
+            if (device_count>(unsigned)device_rows) {
+                device_first+=device_rows;
+                if (device_first>=device_count) device_first=0;
+            } else choose_disk(0);
+        }
+    }
+    return 0;
+}

@@ -269,7 +269,6 @@ if defined HTTP_CAPTURE_CONTENT_TYPE
         lea     rdi,[type_field]
         call    field_equals
         jne     .ok
-        mov     byte [http_attachment],0
         mov     byte [http_text_plain],0
         mov     rsi,r9
         lea     rdi,[http_content_type]
@@ -382,6 +381,7 @@ end if
         mov     byte [chunked], 0
 if defined HTTP_CAPTURE_CONTENT_TYPE
         mov     byte [http_text_plain],0
+        mov     byte [http_attachment],0
         mov     byte [http_content_type],0
 end if
         jmp     .ok

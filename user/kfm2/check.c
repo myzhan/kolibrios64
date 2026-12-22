@@ -155,6 +155,8 @@ int main(void) {
     assert(dialog==BROWSE && !panes[0].selected);
     click_kfm2(((LIST_TOP+2*ROW_HEIGHT)<<16)+5);
     assert(panes[0].selected==2);
+    key_kfm2(0x21,0,CTRL);
+    assert(!strcmp(tool,"/PROGRAMS/SEARCH.BIN") && !strcmp(argument,"--root 0:/A/B/C"));
     mouse_mods=CTRL;
     click_kfm2(((LIST_TOP+6*ROW_HEIGHT)<<16)+5);
     assert(marked_count(panes)==2 && current()->marked && panes->items[2].marked && !last_click);

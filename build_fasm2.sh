@@ -325,7 +325,7 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         assemble user/dl/dlcmm.asm "$root/build/user-dl/dlcmm.bin"
         assemble user/notify/test_ctrl.asm "$root/build/user-notify/test_ctrl.bin"
         python3 "$root/tools/build-fat32-image.py" \
-                --size-mib 36 --manifest "$root/user/desktop-manifest.json" \
+                --manifest "$root/user/desktop-manifest.json" \
                 --out "$root/build/fs-v1/disk-desktop.img"
         if [ "${K64_NATIVE_TEST:-0}" = 1 ]; then
                 mkdir -p "$root/build/native-test"

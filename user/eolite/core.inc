@@ -903,8 +903,8 @@ eolite_LBB2_104:
         cmp dword[info], 0
         jne eolite_LBB2_108
         cmp dword[totals+24], 0
-        lea rdi, [eolite_L_str_293]
-        lea rax, [eolite_L_str_294]
+        lea rdi, [eolite_L_str_295]
+        lea rax, [eolite_L_str_296]
         cmove rdi, rax
         call finish_properties
 eolite_LBB2_108:
@@ -11228,7 +11228,7 @@ eolite_LBB85_49:
         mov rsi, r14
         call item_path
         test eax, eax
-        je eolite_LBB85_84
+        je eolite_LBB85_83
         test byte[r14 + 12], 1
         jne eolite_LBB85_81
         lea rbx, [source_path]
@@ -11236,7 +11236,7 @@ eolite_LBB85_49:
         mov esi, 4096
         call ft_length
         cmp eax, 4095
-        jae eolite_LBB85_84
+        jae eolite_LBB85_83
         inc eax
 eolite_LBB85_56:
         test rax, rax
@@ -11322,9 +11322,9 @@ eolite_LBB85_72:
         cmp edi, 31
         je eolite_LBB85_80
         cmp edi, 33
-        je eolite_LBB85_85
+        je eolite_LBB85_84
         cmp edi, 34
-        je eolite_LBB85_83
+        je eolite_LBB85_82
         cmp edi, 25
         jne eolite_LBB85_32
         xor edi, edi
@@ -11338,26 +11338,40 @@ eolite_LBB85_80:
         call set_wallpaper
         jmp eolite_LBB85_46
 eolite_LBB85_81:
-        lea rdi, [eolite_L_str_252]
+        lea rdi, [eolite_L_str_290]
         lea rsi, [source_path]
-        jmp eolite_LBB85_82
-eolite_LBB85_83:
+        jmp eolite_LBB85_97
+eolite_LBB85_82:
         mov rdi, rbx
         mov esi, 4096
         call ft_length
         cmp eax, 4090
         jbe eolite_LBB85_89
-eolite_LBB85_84:
+eolite_LBB85_83:
         lea rax, [eolite_L_str_242]
         jmp eolite_LBB85_61
-eolite_LBB85_85:
-        lea rdi, [eolite_L_str_251]
-        lea rsi, [eolite_L_str_170]
-        jmp eolite_LBB85_82
-eolite_LBB85_86:
+eolite_LBB85_84:
+        mov rdi, rbx
+        mov esi, 4096
+        call ft_length
+        dec eax
+        cmp eax, 4088
+        jae eolite_LBB85_94
+        lea r14, [source_path]
+        lea rdx, [key_kfm2.prefix]
+        mov rdi, r14
+        mov esi, 4096
+        call copy_text
+        lea rdi, [source_path+7]
+        mov esi, 4089
+        mov rdx, rbx
+        call copy_text
         lea rdi, [eolite_L_str_252]
+        jmp eolite_LBB85_96
+eolite_LBB85_86:
+        lea rdi, [eolite_L_str_253]
         mov rsi, rbx
-        jmp eolite_LBB85_82
+        jmp eolite_LBB85_97
 eolite_LBB85_87:
         mov rdi, rbx
         xor esi, esi
@@ -11366,14 +11380,14 @@ eolite_LBB85_87:
 eolite_LBB85_88:
         mov byte[source_path], 126
         lea rsi, [source_path]
-        lea rdi, [eolite_L_str_289]
-        jmp eolite_LBB85_82
+        lea rdi, [eolite_L_str_291]
+        jmp eolite_LBB85_97
 eolite_LBB85_89:
         mov r15d, eax
         xor eax, eax
 eolite_LBB85_90:
         cmp r15, rax
-        je eolite_LBB85_94
+        je eolite_LBB85_95
         mov cl, byte[rbx + rax]
         cmp cl, 32
         jb eolite_LBB85_93
@@ -11381,11 +11395,14 @@ eolite_LBB85_90:
         cmp cl, 34
         jne eolite_LBB85_90
 eolite_LBB85_93:
-        lea rax, [eolite_L_str_253]
+        lea rax, [eolite_L_str_254]
         jmp eolite_LBB85_61
 eolite_LBB85_94:
+        lea rax, [eolite_L_str_251]
+        jmp eolite_LBB85_61
+eolite_LBB85_95:
         lea r14, [source_path]
-        lea rdx, [eolite_L_str_254]
+        lea rdx, [eolite_L_str_255]
         mov rdi, r14
         mov esi, 4096
         call copy_text
@@ -11394,9 +11411,10 @@ eolite_LBB85_94:
         mov rdx, rbx
         call copy_text
         mov word[r15 + r14 + 4], 34
-        lea rdi, [eolite_L_str_255]
+        lea rdi, [eolite_L_str_256]
+eolite_LBB85_96:
         mov rsi, r14
-eolite_LBB85_82:
+eolite_LBB85_97:
         call spawn_tool
         jmp eolite_LBB85_46
 open_device:
@@ -11507,7 +11525,7 @@ eolite_LBB88_9:
         add r14, 24
         jmp eolite_LBB88_9
 eolite_LBB88_12:
-        lea rax, [eolite_L_str_292]
+        lea rax, [eolite_L_str_294]
         mov qword[status], rax
 eolite_LBB88_13:
         add rsp, 8
@@ -12683,10 +12701,10 @@ set_wallpaper:
         mov rdx, rbx
         call copy_text
         mov eax, eax
-        lea r14, [eolite_L_str_291]
+        lea r14, [eolite_L_str_293]
         cmp byte[rax + rbx], 0
         jne eolite_LBB110_6
-        lea rdx, [eolite_L_str_290]
+        lea rdx, [eolite_L_str_292]
         lea rcx, [set_wallpaper.argument]
         push 10
         pop rdi
@@ -12698,7 +12716,7 @@ set_wallpaper:
         js eolite_LBB110_6
         jmp eolite_LBB110_7
 eolite_LBB110_3:
-        lea r14, [eolite_L_str_286]
+        lea r14, [eolite_L_str_287]
 eolite_LBB110_6:
         mov qword[status], r14
 eolite_LBB110_7:
@@ -12846,8 +12864,8 @@ eolite_LBB112_16:
         test rax, rax
         je eolite_LBB112_81
         cmp rax, -4
-        lea rax, [eolite_L_str_257]
-        lea r12, [eolite_L_str_266]
+        lea rax, [eolite_L_str_258]
+        lea r12, [eolite_L_str_267]
         jmp eolite_LBB112_79
 eolite_LBB112_27:
         mov edi, ebx
@@ -12895,7 +12913,7 @@ eolite_LBB112_34:
 eolite_LBB112_35:
         and dword[dialog], 0
 eolite_LBB112_36:
-        lea rax, [eolite_L_str_256]
+        lea rax, [eolite_L_str_257]
         mov qword[status], rax
         jmp eolite_LBB112_8
 eolite_LBB112_37:
@@ -12988,7 +13006,7 @@ eolite_LBB112_56:
         mov r15d, eax
         call refresh_disk_choices
         xor r14d, r14d
-        lea r13, [eolite_L_str_262]
+        lea r13, [eolite_L_str_263]
 eolite_LBB112_60:
         cmp r14, 6
         je eolite_LBB112_65
@@ -13041,11 +13059,11 @@ eolite_LBB112_73:
         cmp r15d, 4
         jne eolite_LBB112_75
         test rax, rax
-        lea rcx, [eolite_L_str_259]
-        lea rdx, [eolite_L_str_258]
+        lea rcx, [eolite_L_str_260]
+        lea rdx, [eolite_L_str_259]
         cmove rdx, rcx
         cmp rax, -4
-        lea rcx, [eolite_L_str_257]
+        lea rcx, [eolite_L_str_258]
         cmovne rcx, rdx
         mov qword[status], rcx
         test rax, rax
@@ -13053,8 +13071,8 @@ eolite_LBB112_73:
         jmp eolite_LBB112_76
 eolite_LBB112_75:
         test rax, rax
-        lea rax, [eolite_L_str_261]
-        lea rcx, [eolite_L_str_260]
+        lea rax, [eolite_L_str_262]
+        lea rcx, [eolite_L_str_261]
         cmove rcx, rax
         mov qword[status], rcx
 eolite_LBB112_76:
@@ -13072,7 +13090,7 @@ eolite_LBB112_77:
         jmp eolite_LBB112_80
 eolite_LBB112_78:
         test rax, rax
-        lea rax, [eolite_L_str_257]
+        lea rax, [eolite_L_str_258]
         lea r12, [eolite_L_str_102]
 eolite_LBB112_79:
         cmove r12, rax
@@ -13097,7 +13115,7 @@ eolite_LBB112_83:
         mov r13d, dword[rbx + 4096]
         lea r15, [rbx + 4160]
         xor r14d, r14d
-        lea r12, [eolite_L_str_267]
+        lea r12, [eolite_L_str_268]
 eolite_LBB112_84:
         cmp r13, r14
         je eolite_LBB112_80
@@ -13168,16 +13186,16 @@ eolite_LBB114_1:
         call ft_push
         test rax, rax
         je eolite_LBB114_5
-        lea rax, [eolite_L_str_283]
+        lea rax, [eolite_L_str_284]
         jmp eolite_LBB114_6
 eolite_LBB114_2:
-        lea rax, [eolite_L_str_282]
+        lea rax, [eolite_L_str_283]
         jmp eolite_LBB114_6
 eolite_LBB114_5:
         mov rax, qword[transfer]
         cmp dword[rax + 4], 3
-        lea rcx, [eolite_L_str_284]
-        lea rax, [eolite_L_str_285]
+        lea rcx, [eolite_L_str_285]
+        lea rax, [eolite_L_str_286]
         cmove rax, rcx
         jmp eolite_LBB114_6
 go_parent:
@@ -13270,7 +13288,7 @@ open_item:
         test rax, rax
         jns eolite_LBB116_11
 eolite_LBB116_8:
-        lea rdx, [eolite_L_str_287]
+        lea rdx, [eolite_L_str_288]
         lea rcx, [source_path]
         push 10
         pop rdi
@@ -13280,7 +13298,7 @@ eolite_LBB116_8:
         call native_call
         test rax, rax
         jns eolite_LBB116_11
-        lea rax, [eolite_L_str_288]
+        lea rax, [eolite_L_str_289]
         jmp eolite_LBB116_10
 eolite_LBB116_12:
         mov rdi, r15
@@ -13291,7 +13309,7 @@ eolite_LBB116_12:
         pop rbp
         jmp go_parent
 eolite_LBB116_4:
-        lea rax, [eolite_L_str_286]
+        lea rax, [eolite_L_str_287]
 eolite_LBB116_10:
         mov qword[status], rax
 eolite_LBB116_11:
@@ -13360,14 +13378,14 @@ change_tray:
         call native_call
         test rax, rax
         je eolite_LBB118_3
-        lea rax, [eolite_L_str_265]
+        lea rax, [eolite_L_str_266]
         jmp eolite_LBB118_4
 eolite_LBB118_3:
         call refresh_disk_choices
         mov dword[dialog], 2
         cmp ebx, 2
-        lea rcx, [eolite_L_str_263]
-        lea rax, [eolite_L_str_264]
+        lea rcx, [eolite_L_str_264]
+        lea rax, [eolite_L_str_265]
         cmove rax, rcx
 eolite_LBB118_4:
         mov qword[status], rax
@@ -13379,7 +13397,7 @@ eolite_LBB118_5:
 launch_worker:
         cmp qword[worker_pid], 0
         je eolite_LBB119_3
-        lea rax, [eolite_L_str_268]
+        lea rax, [eolite_L_str_269]
         mov qword[status], rax
         ret
 eolite_LBB119_3:
@@ -13415,13 +13433,13 @@ eolite_LBB119_26:
         mov rax, qword[transfer]
         mov eax, dword[rax + 4]
         cmp eax, 5066582
-        lea rcx, [eolite_L_str_274]
-        lea rdx, [eolite_L_str_275]
+        lea rcx, [eolite_L_str_275]
+        lea rdx, [eolite_L_str_276]
         cmove rdx, rcx
         cmp eax, 3
         cmove rdx, rcx
         cmp r14d, 7
-        lea rsi, [eolite_L_str_273]
+        lea rsi, [eolite_L_str_274]
         cmovne rsi, rdx
         lea rdi, [dest_path]
         call ft_append
@@ -13442,7 +13460,7 @@ eolite_LBB119_26:
         add rax, r13
         cmp rax, 4095
         jle eolite_LBB119_30
-        lea rax, [eolite_L_str_276]
+        lea rax, [eolite_L_str_277]
         mov edx, dword[rbp - 44]
         jmp eolite_LBB119_32
 eolite_LBB119_5:
@@ -13529,19 +13547,19 @@ eolite_LBB119_24:
         call ft_push
         test rax, rax
         je eolite_LBB119_25
-        lea rax, [eolite_L_str_272]
+        lea rax, [eolite_L_str_273]
         jmp eolite_LBB119_37
 eolite_LBB119_27:
         lea rax, [eolite_L_str_19]
         jmp eolite_LBB119_37
 eolite_LBB119_36:
-        lea rax, [eolite_L_str_269]
+        lea rax, [eolite_L_str_270]
         jmp eolite_LBB119_37
 eolite_LBB119_30:
         mov rdi, r12
         mov rsi, r15
         call ft_append
-        lea rdx, [eolite_L_str_252]
+        lea rdx, [eolite_L_str_253]
         lea rcx, [dest_path]
         push 10
         pop rdi
@@ -13555,7 +13573,7 @@ eolite_LBB119_30:
         cmp r14d, 7
         setne cl
         mov qword[worker_pid], rax
-        lea rax, [eolite_L_str_278]
+        lea rax, [eolite_L_str_279]
         mov qword[status], rax
         cmp edx, 6
         setne al
@@ -13566,7 +13584,7 @@ eolite_LBB119_30:
         call mark_items
         jmp eolite_LBB119_38
 eolite_LBB119_31:
-        lea rax, [eolite_L_str_277]
+        lea rax, [eolite_L_str_278]
 eolite_LBB119_32:
         mov qword[status], rax
         cmp edx, 9
@@ -13575,7 +13593,7 @@ eolite_LBB119_32:
         call ft_pop_at
         jmp eolite_LBB119_38
 eolite_LBB119_14:
-        lea rax, [eolite_L_str_270]
+        lea rax, [eolite_L_str_271]
         jmp eolite_LBB119_37
 eolite_LBB119_16:
         mov qword[rbp - 56], rax
@@ -13618,7 +13636,7 @@ eolite_LBB119_16:
         add dword[ft_used], r12d
         jmp eolite_LBB119_21
 eolite_LBB119_19:
-        lea rax, [eolite_L_str_271]
+        lea rax, [eolite_L_str_272]
         jmp eolite_LBB119_37
 eolite_LBB119_25:
         inc r13
@@ -13678,7 +13696,7 @@ collect_file_list:
         call ft_length
         mov esi, eax
         lea ecx, [rsi - 4096]
-        lea rax, [eolite_L_str_279]
+        lea rax, [eolite_L_str_280]
         cmp ecx, -4095
         jb eolite_LBB121_13
         mov r13, rax
@@ -13815,10 +13833,10 @@ eolite_LBB121_12:
         xor eax, eax
         jmp eolite_LBB121_13
 eolite_LBB121_19:
-        lea rax, [eolite_L_str_280]
+        lea rax, [eolite_L_str_281]
         jmp eolite_LBB121_13
 eolite_LBB121_22:
-        lea rax, [eolite_L_str_281]
+        lea rax, [eolite_L_str_282]
 eolite_LBB121_13:
         add rsp, 56
         pop rbx
@@ -15483,89 +15501,95 @@ eolite_L_str_249:
         db 106,112,101,0
 eolite_L_str_250:
         db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
+key_kfm2.prefix:
+        db 45,45,114,111,111,116,32,0
 eolite_L_str_251:
-        db 47,80,82,79,71,82,65,77,83,47,83,69,65,82,67,72,46,66,73,78,0
+        db 73,110,118,97,108,105,100,32,115,101,97,114,99,104,32,112,97,116,104,46,0
 eolite_L_str_252:
-        db 47,80,82,79,71,82,65,77,83,47,69,79,76,73,84,69,46,66,73,78,0
+        db 47,80,82,79,71,82,65,77,83,47,83,69,65,82,67,72,46,66,73,78,0
 eolite_L_str_253:
-        db 80,97,116,104,32,99,97,110,110,111,116,32,98,101,32,112,97,115,115,101,100,32,116,111,32,116,104,101,32,115,104,101,108,108,46,0
+        db 47,80,82,79,71,82,65,77,83,47,69,79,76,73,84,69,46,66,73,78,0
 eolite_L_str_254:
-        db 99,100,32,34,0
+        db 80,97,116,104,32,99,97,110,110,111,116,32,98,101,32,112,97,115,115,101,100,32,116,111,32,116,104,101,32,115,104,101,108,108,46,0
 eolite_L_str_255:
-        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
+        db 99,100,32,34,0
 eolite_L_str_256:
-        db 73,110,118,97,108,105,100,32,110,97,109,101,46,0
+        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
 eolite_L_str_257:
-        db 70,105,108,101,32,97,108,114,101,97,100,121,32,101,120,105,115,116,115,46,0
+        db 73,110,118,97,108,105,100,32,110,97,109,101,46,0
 eolite_L_str_258:
-        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,105,108,101,46,0
+        db 70,105,108,101,32,97,108,114,101,97,100,121,32,101,120,105,115,116,115,46,0
 eolite_L_str_259:
-        db 70,105,108,101,32,99,114,101,97,116,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,105,108,101,46,0
 eolite_L_str_260:
-        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,111,108,100,101,114,46,0
+        db 70,105,108,101,32,99,114,101,97,116,101,100,46,0
 eolite_L_str_261:
-        db 70,111,108,100,101,114,32,99,114,101,97,116,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,111,108,100,101,114,46,0
 eolite_L_str_262:
-        db 78,111,32,114,101,97,100,97,98,108,101,32,100,105,115,99,32,105,110,32,116,104,105,115,32,100,114,105,118,101,46,0
+        db 70,111,108,100,101,114,32,99,114,101,97,116,101,100,46,0
 eolite_L_str_263:
-        db 84,114,97,121,32,99,108,111,115,101,100,46,0
+        db 78,111,32,114,101,97,100,97,98,108,101,32,100,105,115,99,32,105,110,32,116,104,105,115,32,100,114,105,118,101,46,0
 eolite_L_str_264:
-        db 68,105,115,99,32,101,106,101,99,116,101,100,46,0
+        db 84,114,97,121,32,99,108,111,115,101,100,46,0
 eolite_L_str_265:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,114,97,116,101,32,116,104,101,32,111,112,116,105,99,97,108,32,116,114,97,121,46,0
+        db 68,105,115,99,32,101,106,101,99,116,101,100,46,0
 eolite_L_str_266:
-        db 67,111,117,108,100,32,110,111,116,32,114,101,110,97,109,101,32,116,104,101,32,105,116,101,109,46,0
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,114,97,116,101,32,116,104,101,32,111,112,116,105,99,97,108,32,116,114,97,121,46,0
 eolite_L_str_267:
-        db 82,101,110,97,109,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,114,101,110,97,109,101,32,116,104,101,32,105,116,101,109,46,0
 eolite_L_str_268:
-        db 65,110,111,116,104,101,114,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,105,115,32,114,117,110,110,105,110,103,46,0
+        db 82,101,110,97,109,101,100,46,0
 eolite_L_str_269:
-        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,0
+        db 65,110,111,116,104,101,114,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,105,115,32,114,117,110,110,105,110,103,46,0
 eolite_L_str_270:
-        db 83,101,108,101,99,116,32,97,32,102,105,108,101,32,111,114,32,102,111,108,100,101,114,46,0
+        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,0
 eolite_L_str_271:
-        db 73,110,118,97,108,105,100,32,111,114,32,111,118,101,114,108,111,110,103,32,100,101,115,116,105,110,97,116,105,111,110,32,110,97,109,101,46,0
+        db 83,101,108,101,99,116,32,97,32,102,105,108,101,32,111,114,32,102,111,108,100,101,114,46,0
 eolite_L_str_272:
-        db 67,97,110,110,111,116,32,112,117,98,108,105,115,104,32,115,101,108,101,99,116,105,111,110,46,0
+        db 73,110,118,97,108,105,100,32,111,114,32,111,118,101,114,108,111,110,103,32,100,101,115,116,105,110,97,116,105,111,110,32,110,97,109,101,46,0
 eolite_L_str_273:
-        db 45,100,64,0
+        db 67,97,110,110,111,116,32,112,117,98,108,105,115,104,32,115,101,108,101,99,116,105,111,110,46,0
 eolite_L_str_274:
-        db 45,118,49,64,0
+        db 45,100,64,0
 eolite_L_str_275:
-        db 45,118,48,64,0
+        db 45,118,49,64,0
 eolite_L_str_276:
-        db 80,97,116,104,32,116,111,111,32,108,111,110,103,32,102,111,114,32,98,97,99,107,103,114,111,117,110,100,32,111,112,101,114,97,116,105,111,110,46,0
+        db 45,118,48,64,0
 eolite_L_str_277:
-        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,46,0
+        db 80,97,116,104,32,116,111,111,32,108,111,110,103,32,102,111,114,32,98,97,99,107,103,114,111,117,110,100,32,111,112,101,114,97,116,105,111,110,46,0
 eolite_L_str_278:
-        db 66,97,99,107,103,114,111,117,110,100,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,115,116,97,114,116,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,46,0
 eolite_L_str_279:
-        db 67,97,110,110,111,116,32,97,108,108,111,99,97,116,101,32,99,108,105,112,98,111,97,114,100,32,108,105,115,116,46,0
+        db 66,97,99,107,103,114,111,117,110,100,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,115,116,97,114,116,101,100,46,0
 eolite_L_str_280:
-        db 73,110,118,97,108,105,100,32,115,111,117,114,99,101,32,112,97,116,104,46,0
+        db 67,97,110,110,111,116,32,97,108,108,111,99,97,116,101,32,99,108,105,112,98,111,97,114,100,32,108,105,115,116,46,0
 eolite_L_str_281:
-        db 70,105,108,101,32,108,105,115,116,32,116,111,111,32,108,97,114,103,101,46,32,83,101,108,101,99,116,32,102,101,119,101,114,32,101,110,116,114,105,101,115,46,0
+        db 73,110,118,97,108,105,100,32,115,111,117,114,99,101,32,112,97,116,104,46,0
 eolite_L_str_282:
-        db 83,101,108,101,99,116,32,102,105,108,101,115,32,111,114,32,102,111,108,100,101,114,115,32,102,105,114,115,116,46,0
+        db 70,105,108,101,32,108,105,115,116,32,116,111,111,32,108,97,114,103,101,46,32,83,101,108,101,99,116,32,102,101,119,101,114,32,101,110,116,114,105,101,115,46,0
 eolite_L_str_283:
-        db 67,97,110,110,111,116,32,112,117,116,32,102,105,108,101,32,108,105,115,116,32,111,110,32,99,108,105,112,98,111,97,114,100,46,0
+        db 83,101,108,101,99,116,32,102,105,108,101,115,32,111,114,32,102,111,108,100,101,114,115,32,102,105,114,115,116,46,0
 eolite_L_str_284:
-        db 67,117,116,32,115,101,108,101,99,116,101,100,32,105,116,101,109,115,46,32,67,116,114,108,43,86,32,116,111,32,109,111,118,101,46,0
+        db 67,97,110,110,111,116,32,112,117,116,32,102,105,108,101,32,108,105,115,116,32,111,110,32,99,108,105,112,98,111,97,114,100,46,0
 eolite_L_str_285:
-        db 67,111,112,105,101,100,32,102,105,108,101,32,108,105,115,116,46,32,67,116,114,108,43,86,32,116,111,32,112,97,115,116,101,46,0
+        db 67,117,116,32,115,101,108,101,99,116,101,100,32,105,116,101,109,115,46,32,67,116,114,108,43,86,32,116,111,32,109,111,118,101,46,0
 eolite_L_str_286:
-        db 70,105,108,101,32,112,97,116,104,32,105,115,32,116,111,111,32,108,111,110,103,46,0
+        db 67,111,112,105,101,100,32,102,105,108,101,32,108,105,115,116,46,32,67,116,114,108,43,86,32,116,111,32,112,97,115,116,101,46,0
 eolite_L_str_287:
-        db 47,80,82,79,71,82,65,77,83,47,84,73,78,89,80,65,68,46,66,73,78,0
+        db 70,105,108,101,32,112,97,116,104,32,105,115,32,116,111,111,32,108,111,110,103,46,0
 eolite_L_str_288:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
+        db 47,80,82,79,71,82,65,77,83,47,84,73,78,89,80,65,68,46,66,73,78,0
 eolite_L_str_289:
-        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
 eolite_L_str_290:
-        db 47,80,82,79,71,82,65,77,83,47,75,73,86,46,66,73,78,0
+        db 47,80,82,79,71,82,65,77,83,47,75,70,77,50,46,66,73,78,0
 eolite_L_str_291:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,105,109,97,103,101,32,102,111,114,32,119,97,108,108,112,97,112,101,114,46,0
+        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
 eolite_L_str_292:
+        db 47,80,82,79,71,82,65,77,83,47,75,73,86,46,66,73,78,0
+eolite_L_str_293:
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,105,109,97,103,101,32,102,111,114,32,119,97,108,108,112,97,112,101,114,46,0
+eolite_L_str_294:
         db 70,111,108,100,101,114,32,110,111,32,108,111,110,103,101,114,32,97,118,97,105,108,97,98,108,101,46,0
         align 16
 toolbar_x:
@@ -15580,9 +15604,9 @@ actions:
         dd 9
         dd 7
         dd 10
-eolite_L_str_293:
+eolite_L_str_295:
         db 83,111,109,101,32,97,116,116,114,105,98,117,116,101,115,32,99,111,117,108,100,32,110,111,116,32,98,101,32,99,104,97,110,103,101,100,46,0
-eolite_L_str_294:
+eolite_L_str_296:
         db 65,116,116,114,105,98,117,116,101,115,32,117,112,100,97,116,101,100,46,0
 virtual at kfm_bss
         align 8

@@ -95,7 +95,7 @@ static bool verify(const char *path) {
 static void EventInstall(bool local) {
     progress=0;
     complete=false;
-    if (!folder[0] || cmm_length(folder)>3800 || !real_dir_exists(folder)) {
+    if (!folder[0] || cmm_length(folder)>3800 || !dir_exists(folder)) {
         notice="Select a writable destination folder first.";
         return;
     }

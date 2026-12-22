@@ -464,7 +464,7 @@ int main(void) {
     asset("toolbar.raw",assets,246*34);
     asset("actions.raw",assets+246*34,14*13*3*3);
     asset("blue_hl8.raw",assets+246*34+14*13*3*3,190*268);
-    kfm_main("");
+    cmm_entry("");
     assert(WIDTH==550 && HEIGHT==517 && LIST_TOP==57 && ROW_HEIGHT==19);
     assert(device_count==4 && !strcmp(panes->path,"/sys"));
     assert(visit_count==1 && current()->parent);
@@ -562,6 +562,7 @@ int main(void) {
     key(0x40,0);assert(dialog==BROWSE);
     key(0x3d,0);assert(!strcmp(tool,"/PROGRAMS/HEED.BIN"));
     key(0x3e,0);assert(!strcmp(tool,"/PROGRAMS/CEDIT.BIN"));
+    key(0x21,CTRL);assert(!strcmp(tool,"/PROGRAMS/SEARCH.BIN") && !strcmp(argument,"--root /sys"));
     key(0x31,CTRL);assert(!strcmp(tool,"/PROGRAMS/EOLITE.BIN") && !strcmp(argument,"/sys"));
     click(field_edge(2)+4,45);
     assert(panes->sort==BY_SIZE && !strcmp(panes->items[2].name,"beta.bin"));

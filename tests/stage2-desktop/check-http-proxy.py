@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Exercise the shared HTTP request builder and URI resolver without a server."""
 import argparse
+import os
+import re
+import sys
 from pathlib import Path
 import platform
 import subprocess
@@ -134,6 +137,7 @@ test_table_boxes rb TABLE_BOX_BYTES
 anchor_count rd 1
 anchors rb 256*12
 page_bottom rd 1
+host_navigation rq 1
 frame rd 16*14
 test_pixels rd 8*4
 assert $-rbp <= 7*1024*1024
@@ -666,11 +670,13 @@ end virtual
         pop rsi
         cmp byte [rsi+1],'s'
         jne .auto
-        call search_web
+        call EventSearchWeb
         jmp .result
 .auto:
-        call submit_address
+        call EventSubmitOmnibox
 .result:
+        mov rax,[host_navigation]
+        mov [rbx],rax
         movzx eax,byte [images_hidden]
         mov [rbx+32],eax
         movzx eax,byte [css_hidden]
@@ -829,6 +835,13 @@ attr_src db 'src',0
 include 'user/webview/image-source.inc'
 include 'user/webview/image-converter.inc'
 include 'user/webview/omnibox.inc'
+; Host equivalent of the two WebView calls used by the address field.
+wv_encode_search:
+        jmp encode_search
+wv_navigate_with_mode:
+        mov [host_navigation],rdi
+        ret
+; CMM_OMNIBOX
 RIGHT_X=732
 VIEW_HEIGHT=454
 STYLE_BOLD=1
@@ -972,11 +985,32 @@ include 'user/webview/asset-cache.inc'
     subprocess.run([exe],check=True)
 
 
+def omnibox_code(folder):
+    # Use the application's translated handlers and the same native URL encoder.
+    # The host harness keeps WebView's writable data relative to RBP.
+    sys.path.insert(0, str(ROOT/'tools'))
+    import cmm64
+    app = ROOT/'user/webview'
+    source = cmm64.read_source(app/'bindings.cmm') + '\n' + cmm64.read_source(app/'omnibox.cmm')
+    path = folder/'omnibox.c'
+    path.write_text('typedef unsigned char byte; typedef unsigned dword; '
+                    'typedef unsigned long addr, qword;\n' + cmm64.translate(source))
+    asm = cmm64.compile_c(path, os.getenv('CLANG','clang'), extra_flags=('-fomit-frame-pointer',))
+    code = cmm64.fasm_source(asm, 'omnibox', '0')
+    # Relocate compiler temporaries to an unused SysV callee-saved register.
+    # Keep RBP intact even when the compiler selects BPL for an 8-bit value.
+    for reg in ('r15', 'r14', 'r13', 'r12'):
+        if not re.search(r'\b'+reg+r'[bdw]?\b', code):
+            aliases = {'rbp': reg, 'ebp': reg+'d', 'bp': reg+'w', 'bpl': reg+'b'}
+            return re.sub(r'\b(?:rbp|ebp|bp|bpl)\b', lambda m: aliases[m[0]], code)
+    raise ValueError('no spare register for the omnibox fixture')
+
+
 def check(assembler):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         src, blob = folder/'build.asm', folder/'build.bin'
-        src.write_text(WRAPPER)
+        src.write_text(WRAPPER.replace("; CMM_OMNIBOX", omnibox_code(folder)))
         subprocess.run([assembler, "-iInclude 'fasm2.inc'", src, blob], cwd=ROOT, check=True)
         mac = platform.system() == 'Darwin'
         symbol = '_build' if mac else 'build'

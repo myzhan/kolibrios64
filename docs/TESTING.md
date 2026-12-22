@@ -33,7 +33,7 @@ UEFI 引导器加载 64 位内核，传递固件内存图和显示信息。内�
 K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 ```
 
-构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘为 36 MiB，打包检查要求至少保留 3 MiB 空闲空间，供全屏 PNG 和设置写入。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
+构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘为 40 MiB，打包检查要求至少保留 3 MiB 空闲空间，供全屏 PNG 和设置写入。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
 
 ## GitHub Actions
 
@@ -261,7 +261,13 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
-`python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 the_bus numbers numbers-ru mblocks clicks mine` 使用已构建的测试桌面。The Bus 从游戏中心启动，检查菜单首尾循环、暂停、继续及 Esc 返回菜单。FindNumbers 检查英文与俄文标签、完整排列、错误点击、顺序消除和重新开局。
+`python3 -B tests/stage2-desktop/check-cmm-tools.py --bin-dir build/fasm2` 先翻译 ACPI Install 的路由导出函数，检查 PCI 枚举、无路由、异常游标、写失败和 DEVICES.DAT 的记录布局。随后启动两个隔离的 QEMU 实例，依次验证任务栏状态、未选择目录时的更新提示、KolibriNext 主题落盘和 OSUPDATE 本地校验。最后一项选择卷根目录，读取临时 EFI 镜像并计算 SHA-256。测试不访问网络，也不修改发布镜像。
+
+`python3 -B tests/stage2-desktop/check-osupdate-local.py` 在宿主机模拟文件系统，用 hashlib 校验更新程序传入的数据块，覆盖短读、损坏的 EFI 分区、校验文件格式和摘要不匹配。
+
+`python3 -B tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在两个目录放置同名文件，检查 Ctrl+F 只返回当前目录树下的结果。单栏、双栏的快捷键和文件操作还可分别用 `python3 -B user/eolite/check.py` 和 `python3 -B user/kfm2/check.py` 在宿主机检查。
+
+`python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 the_bus numbers numbers-ru mblocks clicks mine flood` 使用已构建的测试桌面。The Bus 从游戏中心启动，检查菜单首尾循环、暂停、继续及 Esc 返回菜单。FindNumbers 检查英文与俄文标签、完整排列、错误点击、顺序消除和重新开局。
 
 `python3 -B tools/gen-cmm-apps.py --all --assemble` 只验证从 C-- 到各应用实际 fasm2 入口的编译链。运行时回归由桌面用例负责。`check-cmm64.py` 还覆盖原版模板的 Esc 关闭、属性读写、目录树统计及 PIGEX 等待 UNZ 子进程。PIGEX 用例将写标记文件的原生小程序放入 ZIP，在临时系统盘上检查 `/PIGEX.OK`。另由 `check-search.py` 检查含空格的长目录名和文件名，由 `check-tmpdisk.py` 检查命令行创建、拒绝错误删除参数及删除后其他卷保持不变。
 
@@ -581,7 +587,7 @@ python3 tools/run-qemu-debug.py --desktop --display none \
 
 `python3 tests/stage2-desktop/check-zeroconf.py --bin-dir build/fasm2` 使用 e1000e 和隔离 DHCP 对端。检查首次租约、忽略自身 ARP、冲突通知、断线重连、配置重载和停止。另用 `check-dhcp-boot.py` 覆盖冷启动、固定 DNS 和 Auto 回退。
 
-`check-search.py --prepare disk.img` 生成嵌套路径夹具。使用该镜像启动普通桌面，然后将会话目录传给检查器，验证查找、打开结果与 Files 预览。
+`python3 -B tests/stage2-desktop/check-search.py --bin-dir build/fasm2` 自动创建测试盘并启动 QEMU。也可用 `check-search.py --prepare disk.img` 生成嵌套路径夹具。使用该镜像启动普通桌面，然后将会话目录传给检查器，验证查找、打开结果与 Files 预览。
 
 网络检查器启动并关闭独立 QEMU。它在本机建立隔离 Ethernet 测试链路。
 

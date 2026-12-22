@@ -1,5 +1,6 @@
 // Eolite 5.34, single list. Process a worker request before opening a window.
 #define SINGLE_LIST 1
+#include "navigation.cmm"
 static void run_manager(void);
 
 void main(const char *arg) {

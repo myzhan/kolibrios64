@@ -24,6 +24,7 @@ def check(art, bin_dir):
     config.write_bytes(original + b'[Eolite]\r\nWinX=64\r\nWinY=30\r\nUnknown=yes\r\n' + tail)
     manifest['/SETTINGS/APP.INI'] = config
     contents = {
+        '/OTHER/ONE.TXT': b'outside the current search root',
         '/WATCH/SET/ONE.TXT': b'gesture target',
         '/WATCH/C.TXT': b'keep selected',
         '/PROPS/SET/DEEP/FILE.TXT': b'apply to children',
@@ -126,6 +127,15 @@ def check(art, bin_dir):
             time.sleep(.15)
 
         editor['run_command'](ui, 'open /watch')
+        selected(0)
+        ui.key('ctrl-f')
+        label('Search', 216, 238, 'ade8f4', '182532')
+        for key in ('o', 'n', 'e', 'dot', 't', 'x', 't', 'ret'):
+            ui.key(key)
+        label('F9 opens the result in Files.', 361, 518, 'acbccd', '182532')
+        label('1', 216, 518, 'ade8f4', '182532')
+        label('/watch/SET/ONE.TXT', 222, 327, 'e9edf2', '365672')
+        ui.key('esc')
         selected(0)
         ui.key('down')
         selected(1)

@@ -232,8 +232,17 @@ void paint(int busy) {
 
 void main() {
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_MOUSE+EVM_BUTTON);
-    edit_box_set_text stdcall (#query,param);
-    edit_box_set_text stdcall (#folder,"/");
+    // Preserve plain query arguments. File managers pass a complete path
+    // after --root, so spaces in a directory name require no shell quoting.
+    int scoped=param[0]=='-' && param[1]=='-' && param[2]=='r' && param[3]=='o' &&
+               param[4]=='o' && param[5]=='t' && param[6]==' ' && param[7];
+    IF (scoped) {
+        edit_box_set_text stdcall (#query,"");
+        edit_box_set_text stdcall (#folder,param+7);
+    } ELSE {
+        edit_box_set_text stdcall (#query,param);
+        edit_box_set_text stdcall (#folder,"/");
+    }
     int busy=0;
     loop() {
         int event=WaitEventTimeout(busy ? 10 : -1);

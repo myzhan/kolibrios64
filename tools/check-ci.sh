@@ -92,6 +92,10 @@ run_qemu_desktop() {
     run_check protection python3 tests/stage2-desktop/check-protection.py --bin-dir "$bin"
     run_check tinybas python3 tests/stage2-desktop/check-tinybas.py --bin-dir "$bin"
     run_check cmm64 python3 tests/stage2-desktop/check-cmm64.py --bin-dir "$bin"
+    run_check osupdate-local python3 tests/stage2-desktop/check-osupdate-local.py
+    run_check cmm-tools python3 tests/stage2-desktop/check-cmm-tools.py --bin-dir "$bin"
+    run_check cmm-games python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 the_bus numbers numbers-ru mblocks clicks mine flood
+    run_check appplus-paths python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 appplus-choose appplus-volume
     run_check t-edit python3 tests/stage2-desktop/check-t-edit.py --bin-dir "$bin"
     run_check tte python3 tests/stage2-desktop/check-tte.py --bin-dir "$bin"
     run_check webview-background python3 tests/stage2-desktop/check-webview-background.py --bin-dir "$bin"
@@ -177,6 +181,7 @@ run_qemu_desktop() {
     run_check files-nav python3 tests/stage2-desktop/check-files-navigation.py --bin-dir "$bin"
     run_check cpuspeed python3 tests/stage2-desktop/check-cpuspeed.py --bin-dir "$bin"
     run_check spedump python3 tests/stage2-desktop/check-spedump.py --bin-dir "$bin"
+    run_check search python3 tests/stage2-desktop/check-search.py --bin-dir "$bin"
     run_check searchap python3 tests/stage2-desktop/check-searchap.py --bin-dir "$bin"
     run_check autorun python3 tests/stage2-desktop/check-autorun.py --bin-dir "$bin"
     run_check bus-disconnect python3 tests/stage2-desktop/check-bus-disconnect.py --bin-dir "$bin"

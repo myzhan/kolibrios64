@@ -7,6 +7,8 @@ import runpy
 import tempfile
 import time
 
+from fixture_manifest import fixture_manifest
+
 REPO = Path(__file__).resolve().parents[2]
 runtime = runpy.run_path(str(Path(__file__).with_name('check-runtime.py')))
 monitor = runtime['monitor']
@@ -22,7 +24,7 @@ MUTED = bytes.fromhex('acbccd')
 
 def prepare(disk):
     builder = runpy.run_path(str(REPO / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](REPO / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, REPO / 'user/desktop-manifest.json')
     with tempfile.TemporaryDirectory() as tmp:
         local = Path(tmp)
         for path, data in (('/DOCS/NEEDLE2.BIN', b'second'),
@@ -50,20 +52,8 @@ def check(art):
     wait('scanout', lambda: runtime['parse_ppm'](
         runtime['capture'](art, name='search-scanout.ppm'))[:2] == (2048, 1536))
 
-    mouse_x, mouse_y = 517, 387
-
-    def click(x, y):
-        nonlocal mouse_x, mouse_y
-        while (mouse_x, mouse_y) != (x, y):
-            dx = min(127, max(-127, x - mouse_x))
-            dy = min(127, max(-127, y - mouse_y))
-            monitor(art, f'mouse_move {dx} {dy}')
-            mouse_x += dx
-            mouse_y += dy
-            time.sleep(0.05)
-        for button in (1, 0):
-            monitor(art, f'mouse_button {button}')
-            time.sleep(0.16)
+    ui = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))['Desktop'](art)
+    click = ui.click
 
     def keys(*names):
         for name in names:
@@ -105,11 +95,23 @@ def check(art):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('path', type=Path)
+    parser.add_argument('path', type=Path, nargs='?')
+    parser.add_argument('--bin-dir', type=Path)
     parser.add_argument('--prepare', action='store_true')
     args = parser.parse_args()
     try:
-        if args.prepare:
+        if args.bin_dir:
+            if args.path or args.prepare:
+                parser.error('--bin-dir creates a temporary disk and session')
+            setup = runpy.run_path(str(Path(__file__).with_name('check-setup.py')))
+            with tempfile.TemporaryDirectory() as tmp:
+                disk, art = Path(tmp)/'disk.img', Path(tmp)/'vm'
+                prepare(disk)
+                with setup['machine'](art, args.bin_dir.resolve(), disk):
+                    check(art)
+        elif not args.path:
+            parser.error('provide --bin-dir or a disk/session path')
+        elif args.prepare:
             prepare(args.path.resolve())
         else:
             check(args.path.resolve())

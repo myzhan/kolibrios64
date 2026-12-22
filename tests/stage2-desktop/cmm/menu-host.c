@@ -10,6 +10,7 @@ int frame_h=90;
 static qword input;
 static int wheel;
 static qword tick;
+qword cmm_box_event(void) { return input; }
 qword cmm_ticks(void) {return tick;}
 qword cmm_read_input(dword op) { return input; }
 long cmm_call(long sys,long op,long a,long b,long c) {

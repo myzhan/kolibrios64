@@ -100,15 +100,19 @@ static const char *copy_file_list(Pane *pane, unsigned op) {
 """ + source[end:]
 
 
-def build_manager(app, backend, clang):
+def manager_source(app, backend):
     # Keep Pane and the transfer state in one translation unit with the
     # C-- event handlers so there is no duplicated structure ABI.
     source = cmm64.read_source(app/(app.name+'.cmm'))
-    source += '\n' + cmm64.read_source(HERE.parent/'eolite/events.cmm')
+    for part in ('commands.cmm', 'events.cmm'):
+        source += '\n' + cmm64.read_source(HERE.parent/'eolite'/part)
+    return backend + '\ntypedef unsigned dword; typedef unsigned long qword;\n' + cmm64.translate(source)
+
+
+def build_manager(app, backend, clang):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / (app.name+'.c')
-        path.write_text(backend + '\ntypedef unsigned dword; typedef unsigned long qword;\n'
-                        + cmm64.translate(source))
+        path.write_text(manager_source(app, backend))
         flags = ("-I"+str(app), "-I"+str(KFM))
         output = fasm_source(compile_c(path,clang,extra_flags=flags),
                              app.name,"kfm_bss",read_only_tables=True)

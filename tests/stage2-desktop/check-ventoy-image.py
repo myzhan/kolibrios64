@@ -37,6 +37,9 @@ def main():
         ('/SETTINGS/APP.INI', 'user/settings/app.ini'),
         ('/SETTINGS/ASSOC.INI', 'user/settings/assoc.ini'),
         ('/SETTINGS/TASKBAR.INI', 'user/settings/taskbar.ini'),
+        ('/SETTINGS/ICON.INI', 'user/settings/icon.ini'),
+        ('/SETTINGS/APP_PLUS.INI', 'user/settings/app_plus.ini'),
+        ('/SYS/SETTINGS/DOCKY.INI', 'user/docky/docky.ini'),
         ('/SETTINGS/LANG.INI', 'user/settings/lang.ini'),
         ('/SETTINGS/KEYMAP.KEY', 'kernel/desktop/assets/classic-keymaps.raw'),
     ]:

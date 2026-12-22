@@ -3,11 +3,11 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-from generate import variant, HERE, KFM
+from generate import kfm2, variant, HERE, KFM
 
 with tempfile.TemporaryDirectory() as directory:
     tmp = Path(directory)
-    (tmp / 'backend.h').write_text(variant())
+    (tmp / 'backend.h').write_text(kfm2['manager_source'](HERE, variant()))
     subprocess.run([os.getenv('CLANG', 'clang'), '-I'+directory, '-I'+str(KFM),
                     '-I'+str(HERE), '-O2', '-fsanitize=address,undefined',
                     '-fno-sanitize-recover=all', HERE / 'check.c', '-o', tmp/'check'], check=True)

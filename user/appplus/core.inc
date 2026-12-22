@@ -160,8 +160,12 @@ _Z12EventOpenAppv:
         push rbp
         mov rbp, rsp
         sub rsp, 48
-        lea rdi, [cmm_L_str]
-        lea rsi, [rbp - 40]
+        lea rsi, [cmm_L_str]
+        push 34
+        pop rdi
+        lea rdx, [rbp - 40]
+        push 40
+        pop rcx
         call _ZL11cmm_file_oplmmjm
         test eax, eax
         je cmm_LBB2_2
@@ -202,15 +206,14 @@ _Z15CheckKosMountedv:
         push r14
         push rbx
         sub rsp, 40
-        lea rdi, [cmm_L_str_4]
-        lea rsi, [rbp - 64]
+        lea rsi, [cmm_L_str_4]
+        push 41
+        pop rdi
+        lea rdx, [rbp - 64]
+        xor ecx, ecx
         call _ZL11cmm_file_oplmmjm
         test eax, eax
-        jne cmm_LBB4_2
-        mov eax, dword[rbp - 64]
-        and eax, 16
-        jne cmm_LBB4_5
-cmm_LBB4_2:
+        je cmm_LBB4_4
         push 12
         pop rdi
         xor esi, esi
@@ -229,19 +232,19 @@ cmm_LBB4_2:
         cmovl r14, rax
         push 1
         pop r15
-cmm_LBB4_3:
+cmm_LBB4_2:
         cmp r15, r14
-        jge cmm_LBB4_6
+        jge cmm_LBB4_5
         lea eax, [r15 + 48]
         mov byte[rbp - 64], al
         mov rdi, rbx
         call _Z28SetAdditionalSystemDirectoryPKc
         inc r15
         test al, al
-        je cmm_LBB4_3
-cmm_LBB4_5:
+        je cmm_LBB4_2
+cmm_LBB4_4:
         call _Z12EventOpenAppv
-cmm_LBB4_6:
+cmm_LBB4_5:
         add rsp, 40
         pop rbx
         pop r14
@@ -964,14 +967,13 @@ cmm_LBB16_4:
 _ZL11cmm_file_oplmmjm:
         push rbp
         mov rbp, rsp
-        mov rcx, rsi
-        mov rdx, rdi
+        mov rax, rdx
+        mov rdx, rsi
+        mov rsi, rdi
+        mov r8d, ecx
         push 11
         pop rdi
-        push 34
-        pop rsi
-        push 40
-        pop r8
+        mov rcx, rax
         xor r9d, r9d
         pop rbp
         jmp cmm_call_at

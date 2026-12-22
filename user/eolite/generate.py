@@ -111,7 +111,6 @@ static const char *apply_resolution(void);
 """ + batch
     header = (DUAL/'kfm2.h').read_text()
     header = header[:header.index('static void draw_directory(')] + header[header.index('static void begin_parents('):]
-    header = header.replace('KFM2.BIN','EOLITE.BIN')
     header = (header[:header.index('static const char *const option_labels')]
               + 'static unsigned choice;\n'
               + header[header.index('static unsigned ends'):])
@@ -124,16 +123,9 @@ static const char *apply_resolution(void);
     for _ in range(2):
         at = header.index('    if (dialog==OPTIONS) {')
         header = header[:at]+header[header.index('    if (dialog==ANCESTORS) {',at):]
-    header = header.replace('choice=0; pending=settings; dialog=OPTIONS;', 'begin_options();')
-    header = header.replace('dialog==OPTIONS || dialog==ANCESTORS','dialog==ANCESTORS')
-    header = header.replace('dialog==OPTIONS?3:parents','parents')
-    at = header.index('        else if (key==0x39 && dialog==OPTIONS)')
-    header = header[:at]+'        else if (key==0x1c) choose_parent();\n'+header[header.index('        if (choice<first_parent)',at):]
     header = header[:header.index('    if (dialog!=BROWSE || (y>=LIST_TOP')]+'    return on_click(xy);\n}\n'
     header = header.replace('return 4+active*(WIDTH/2)+DDW+4;', 'return 246;')
     header = header.replace('PANE_WIDTH-DDW-4','WIDTH-278')
-    header = header.replace('case 5: begin_action(COPY_ITEMS);', 'case 5: refresh_pane(panes);')
-    header = header.replace('case 6: begin_action(MOVE_ITEMS);', 'case 6:')
     name_edit = (KFM/'name-edit.h').read_text().replace('540, 22','508, 22').replace('446,','436,').replace('110, 24','90, 24').replace('476,','457,')
     for old, new in [
         ('#define PANE_WIDTH (WIDTH/2-8)', '#define PANE_WIDTH (WIDTH-194)'),

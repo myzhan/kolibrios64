@@ -1120,7 +1120,9 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.key('ret')
     desktop.wait('native file association opens DOCX in WebView',
                  lambda f:ui(f,X+8,TOP+8,'Stored Word body'))
-    desktop.key('esc')
+    # The association has no -new flag. A normal external launch joins
+    # the running WebView, so close just that tab and check the prior page.
+    desktop.key('ctrl-w')
     desktop.wait('return from associated DOCX',lambda f:ui(f,X+6,BOTTOM+1,
                  'Cannot open DOCX body (256 KiB XML limit).','404040','eaeaea'))
 
@@ -1438,8 +1440,8 @@ def check(art, wheel_only=False, converter_port=None):
                 return
             if self.path == '/attachment':
                 self.send_response(200)
-                self.send_header('Content-Type','text/plain')
                 self.send_header('Content-Disposition','AtTaChMeNt; filename="LINK.BIN"')
+                self.send_header('Content-Type','text/plain')
                 self.send_header('Content-Length',str(len(attachment)))
                 self.end_headers()
                 self.wfile.write(attachment)
@@ -1725,6 +1727,8 @@ def check(art, wheel_only=False, converter_port=None):
             desktop.wait('long history target',lambda f:tab_label(f,1,'History target'))
             desktop.click(X+724,Y+20)
             desktop.click(X+590,Y+179)
+            # The wrapped link spans the menu position and turns red on hover.
+            desktop.move(945,670)
             prefix = f'http://10.0.2.2:{peer.server_port}/history-'
             def history_row(frame):
                 if not tab_label(frame,1,'History'):

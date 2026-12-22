@@ -19,7 +19,7 @@ cmm_entry:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js kfm2_LBB0_565
+        js kfm2_LBB0_567
         mov r14, rax
         mov rax, qword[client_prefix]
         add rax, r14
@@ -37,7 +37,7 @@ cmm_entry:
         xor ecx, ecx
         call native_call
         test r14, r14
-        je kfm2_LBB0_565
+        je kfm2_LBB0_567
         mov qword[panes], r14
         or dword[scroll_pane], -1
         lea rdi, [config_path]
@@ -84,7 +84,7 @@ kfm2_LBB0_3:
         lea r12, [rbp - 160]
 kfm2_LBB0_4:
         cmp r15, 54
-        je kfm2_LBB0_566
+        je kfm2_LBB0_568
         bt r13, r15
         jae kfm2_LBB0_9
         mov rdi, r12
@@ -165,7 +165,7 @@ kfm2_LBB0_24:
         mov rax, -9223372036854775792
         mov qword[rbp - 56], rcx
         test rcx, rax
-        jne kfm2_LBB0_565
+        jne kfm2_LBB0_567
         call update_media
         mov r14d, eax
         mov rdx, qword[worker_pid]
@@ -556,17 +556,17 @@ kfm2_LBB0_104:
         call extension
         mov r14, rax
         mov rdi, rax
-        lea rsi, [kfm2_L_str_158]
-        call compare_text
-        test eax, eax
-        je kfm2_LBB0_111
-        mov rdi, r14
         lea rsi, [kfm2_L_str_159]
         call compare_text
         test eax, eax
         je kfm2_LBB0_111
         mov rdi, r14
         lea rsi, [kfm2_L_str_160]
+        call compare_text
+        test eax, eax
+        je kfm2_LBB0_111
+        mov rdi, r14
+        lea rsi, [kfm2_L_str_161]
         call compare_text
         mov r14d, ebx
         test eax, eax
@@ -577,7 +577,7 @@ kfm2_LBB0_111:
         call item_path
         test eax, eax
         je kfm2_LBB0_386
-        lea rdi, [kfm2_L_str_157]
+        lea rdi, [kfm2_L_str_158]
 kfm2_LBB0_113:
         lea rsi, [source_path]
 kfm2_LBB0_114:
@@ -949,7 +949,7 @@ kfm2_LBB0_194:
         jne kfm2_LBB0_216
         cmp dword[dialog], 14
         mov r14d, dword[rbp - 48]
-        jne kfm2_LBB0_509
+        jne kfm2_LBB0_511
         cmp dword[batch+4128], 0
         je kfm2_LBB0_217
         call ft_revision
@@ -959,9 +959,9 @@ kfm2_LBB0_194:
         cmp rax, qword[media_generation]
         jne kfm2_LBB0_227
         cmp qword[batch+4168], 0
-        jne kfm2_LBB0_435
+        jne kfm2_LBB0_437
         cmp dword[batch+4156], 0
-        jne kfm2_LBB0_435
+        jne kfm2_LBB0_437
         mov r15d, dword[batch+4136]
         mov dword[batch+4140], r15d
         mov r14d, dword[ft_used]
@@ -971,8 +971,8 @@ kfm2_LBB0_194:
         cmp esi, 17
         setb cl
         or cl, al
-        lea rbx, [kfm2_L_str_141]
-        jne kfm2_LBB0_430
+        lea rbx, [kfm2_L_str_142]
+        jne kfm2_LBB0_432
         mov eax, dword[active]
         imul r12, rax, 790576
         add r12, qword[panes]
@@ -985,87 +985,87 @@ kfm2_LBB0_194:
         call ft_name
         mov r13d, eax
         lea eax, [r13 - 4096]
-        lea rbx, [kfm2_L_str_168]
+        lea rbx, [kfm2_L_str_169]
         cmp eax, -4095
-        jb kfm2_LBB0_430
+        jb kfm2_LBB0_432
         mov eax, r13d
         and eax, 4088
         add eax, r15d
         add eax, 24
-        lea rbx, [kfm2_L_str_169]
+        lea rbx, [kfm2_L_str_170]
         mov dword[rbp - 64], eax
         cmp eax, r14d
-        ja kfm2_LBB0_430
+        ja kfm2_LBB0_432
         mov rax, qword[rbp - 80]
         lea rsi, [rax + 24]
         lea rdi, [ft_source]
         mov rdx, qword[rbp - 56]
         mov ecx, r13d
         call ft_join
-        lea rbx, [kfm2_L_str_169]
+        lea rbx, [kfm2_L_str_170]
         test eax, eax
-        je kfm2_LBB0_430
+        je kfm2_LBB0_432
         lea rdi, [ft_target]
         mov rsi, r12
         mov rdx, qword[rbp - 56]
         mov ecx, r13d
         call ft_join
-        lea rbx, [kfm2_L_str_169]
+        lea rbx, [kfm2_L_str_170]
         test eax, eax
-        je kfm2_LBB0_430
+        je kfm2_LBB0_432
         lea rdi, [ft_source]
         lea r14, [rbp - 160]
         mov rsi, r14
         call ft_stat
-        lea rbx, [kfm2_L_str_170]
+        lea rbx, [kfm2_L_str_171]
         test rax, rax
-        jne kfm2_LBB0_430
+        jne kfm2_LBB0_432
         mov rcx, qword[rbp - 80]
         add rcx, r15
         mov rax, qword[rbp - 160]
-        lea rbx, [kfm2_L_str_170]
+        lea rbx, [kfm2_L_str_171]
         cmp rax, qword[rcx]
-        jne kfm2_LBB0_430
+        jne kfm2_LBB0_432
         mov rdx, rcx
         mov rax, qword[rbp - 152]
         mov ecx, dword[rcx + 12]
-        lea rbx, [kfm2_L_str_170]
+        lea rbx, [kfm2_L_str_171]
         cmp rax, rcx
-        jne kfm2_LBB0_430
+        jne kfm2_LBB0_432
         mov ecx, dword[rdx + 8]
-        lea rbx, [kfm2_L_str_170]
+        lea rbx, [kfm2_L_str_171]
         cmp ecx, dword[rbp - 144]
-        jne kfm2_LBB0_430
+        jne kfm2_LBB0_432
         test al, 1
         je kfm2_LBB0_212
         mov rax, qword[transfer]
         cmp dword[rax + 4], 3
-        lea rbx, [kfm2_L_str_171]
-        je kfm2_LBB0_430
+        lea rbx, [kfm2_L_str_172]
+        je kfm2_LBB0_432
 kfm2_LBB0_212:
         lea rdi, [ft_target]
         mov rsi, r14
         call ft_stat
         cmp rax, -3
         je kfm2_LBB0_214
-        lea rbx, [kfm2_L_str_113]
+        lea rbx, [kfm2_L_str_114]
         test rax, rax
-        jne kfm2_LBB0_430
+        jne kfm2_LBB0_432
 kfm2_LBB0_214:
         mov ecx, dword[rbp - 64]
         mov dword[batch+4140], ecx
         mov eax, dword[batch+8]
         inc eax
         cmp eax, dword[batch+4]
-        jne kfm2_LBB0_429
+        jne kfm2_LBB0_431
         cmp ecx, dword[ft_used]
-        lea rbx, [kfm2_L_str_141]
+        lea rbx, [kfm2_L_str_142]
         mov eax, 0
         cmove rbx, rax
-        jmp kfm2_LBB0_430
+        jmp kfm2_LBB0_432
 kfm2_LBB0_216:
         mov r14d, dword[rbp - 48]
-        jmp kfm2_LBB0_509
+        jmp kfm2_LBB0_511
 kfm2_LBB0_217:
         mov rax, qword[batch+16]
         mov ecx, dword[batch+8]
@@ -1115,30 +1115,30 @@ kfm2_LBB0_224:
         mov rsi, r13
         call ft_stat
         cmp rax, -3
-        lea rbx, [kfm2_L_str_113]
+        lea rbx, [kfm2_L_str_114]
         mov ecx, 0
         cmove rbx, rcx
         test rax, rax
-        lea rax, [kfm2_L_str_165]
+        lea rax, [kfm2_L_str_166]
         cmove rbx, rax
         jmp kfm2_LBB0_253
 kfm2_LBB0_226:
         xor r13d, r13d
         mov dword[rbp - 56], 0
         xor esi, esi
-        lea rbx, [kfm2_L_str_161]
-        jmp kfm2_LBB0_436
+        lea rbx, [kfm2_L_str_162]
+        jmp kfm2_LBB0_438
 kfm2_LBB0_227:
         xor r13d, r13d
         mov dword[rbp - 56], 0
         xor esi, esi
-        lea rbx, [kfm2_L_str_139]
-        jmp kfm2_LBB0_436
+        lea rbx, [kfm2_L_str_140]
+        jmp kfm2_LBB0_438
 kfm2_LBB0_228:
-        lea rbx, [kfm2_L_str_120]
+        lea rbx, [kfm2_L_str_121]
         jmp kfm2_LBB0_253
 kfm2_LBB0_229:
-        lea rbx, [kfm2_L_str_112]
+        lea rbx, [kfm2_L_str_113]
         jmp kfm2_LBB0_253
 kfm2_LBB0_230:
         mov rsi, r12
@@ -1150,7 +1150,7 @@ kfm2_LBB0_232:
         xor ebx, ebx
 kfm2_LBB0_251:
         mov r13, r15
-        jmp kfm2_LBB0_436
+        jmp kfm2_LBB0_438
 kfm2_LBB0_233:
         mov dword[anchor], r14d
         push 20
@@ -1247,14 +1247,14 @@ kfm2_LBB0_245:
         xor dword[pending], eax
         jmp kfm2_LBB0_318
 kfm2_LBB0_250:
-        lea rbx, [kfm2_L_str_172]
+        lea rbx, [kfm2_L_str_173]
         jmp kfm2_LBB0_251
 kfm2_LBB0_252:
-        lea rbx, [kfm2_L_str_173]
+        lea rbx, [kfm2_L_str_174]
 kfm2_LBB0_253:
         mov r13, r15
         mov rsi, r12
-        jmp kfm2_LBB0_436
+        jmp kfm2_LBB0_438
 kfm2_LBB0_254:
         add r12d, -446
         mov dword[rbp - 48], ebx
@@ -1323,12 +1323,12 @@ kfm2_LBB0_257:
         mov r15, qword[rbp - 72]
         mov r14d, dword[r15 + 4100]
         test al, 3
-        je kfm2_LBB0_396
+        je kfm2_LBB0_397
         mov rdi, r15
         mov esi, r14d
         mov edx, r13d
         call toggle_range
-        jmp kfm2_LBB0_416
+        jmp kfm2_LBB0_418
 kfm2_LBB0_264:
         push -1
         pop rax
@@ -1460,7 +1460,7 @@ kfm2_LBB0_286:
         inc eax
 kfm2_LBB0_293:
         test rax, rax
-        je kfm2_LBB0_401
+        je kfm2_LBB0_402
         lea rcx, [rax - 1]
         mov edx, ecx
         lea rsi, [source_path]
@@ -1536,11 +1536,11 @@ kfm2_LBB0_309:
         call sort_column
         jmp kfm2_LBB0_158
 kfm2_LBB0_311:
-        lea rax, [kfm2_L_str_91]
+        lea rax, [kfm2_L_str_92]
         mov qword[edit_error], rax
         jmp kfm2_LBB0_158
 kfm2_LBB0_312:
-        lea rax, [kfm2_L_str_90]
+        lea rax, [kfm2_L_str_91]
         mov qword[edit_error], rax
         jmp kfm2_LBB0_103
 kfm2_LBB0_313:
@@ -1608,9 +1608,9 @@ kfm2_LBB0_328:
         je kfm2_LBB0_364
         movzx ecx, cx
         cmp ecx, 22
-        je kfm2_LBB0_390
+        je kfm2_LBB0_391
         cmp ecx, 49
-        je kfm2_LBB0_389
+        je kfm2_LBB0_390
         cmp ecx, 31
         je kfm2_LBB0_364
         cmp ecx, 33
@@ -1680,18 +1680,18 @@ kfm2_LBB0_345:
         jne kfm2_LBB0_387
         mov rdi, qword[transfer]
         cmp dword[rdi + 16], 0
-        lea rax, [kfm2_L_str_133]
+        lea rax, [kfm2_L_str_134]
         je kfm2_LBB0_387
         mov esi, dword[ft_used]
         call ft_push
         mov rcx, rax
-        lea rax, [kfm2_L_str_134]
+        lea rax, [kfm2_L_str_135]
         test rcx, rcx
         jne kfm2_LBB0_387
         mov rax, qword[transfer]
         cmp dword[rax + 4], 3
-        lea rax, [kfm2_L_str_136]
-        lea rcx, [kfm2_L_str_135]
+        lea rax, [kfm2_L_str_137]
+        lea rcx, [kfm2_L_str_136]
         cmove rax, rcx
         jmp kfm2_LBB0_387
 kfm2_LBB0_351:
@@ -1760,12 +1760,12 @@ kfm2_LBB0_364:
         jmp kfm2_LBB0_304
 kfm2_LBB0_365:
         test dil, 4
-        je kfm2_LBB0_393
+        je kfm2_LBB0_394
         cmp r13d, 47
-        jne kfm2_LBB0_393
+        jne kfm2_LBB0_394
         mov r12, qword[media_generation]
         call ft_allocate
-        lea rcx, [kfm2_L_str_137]
+        lea rcx, [kfm2_L_str_138]
         test eax, eax
         je kfm2_LBB0_379
         mov rdi, qword[transfer]
@@ -1774,24 +1774,24 @@ kfm2_LBB0_365:
         call ft_read
         mov r14, rax
         add rax, -1048577
-        lea rcx, [kfm2_L_str_138]
+        lea rcx, [kfm2_L_str_139]
         cmp rax, -1048552
         jb kfm2_LBB0_379
         mov r13, qword[transfer]
         cmp dword[r13], 826690635
-        lea rcx, [kfm2_L_str_138]
+        lea rcx, [kfm2_L_str_139]
         jne kfm2_LBB0_379
         mov r15d, dword[r13 + 4]
         lea eax, [r15 - 3]
-        lea rcx, [kfm2_L_str_138]
+        lea rcx, [kfm2_L_str_139]
         cmp eax, 1
         ja kfm2_LBB0_379
         mov eax, dword[r13 + 16]
-        lea rcx, [kfm2_L_str_138]
+        lea rcx, [kfm2_L_str_139]
         mov dword[rbp - 48], eax
         test eax, eax
         je kfm2_LBB0_379
-        lea rcx, [kfm2_L_str_139]
+        lea rcx, [kfm2_L_str_140]
         cmp qword[r13 + 8], r12
         jne kfm2_LBB0_379
         mov dword[ft_used], r14d
@@ -1800,7 +1800,7 @@ kfm2_LBB0_365:
         mov qword[rbp - 72], rdi
         mov dword[rbp - 64], esi
         call ft_length
-        lea rcx, [kfm2_L_str_140]
+        lea rcx, [kfm2_L_str_141]
         test eax, eax
         je kfm2_LBB0_379
         mov r12d, eax
@@ -1809,20 +1809,20 @@ kfm2_LBB0_365:
         cmp r12d, 4096
         setae cl
         or cl, al
-        lea rcx, [kfm2_L_str_140]
+        lea rcx, [kfm2_L_str_141]
         jne kfm2_LBB0_379
         mov rdi, qword[rbp - 72]
         mov esi, r12d
         call ft_directory
-        lea rcx, [kfm2_L_str_140]
+        lea rcx, [kfm2_L_str_141]
         test eax, eax
         je kfm2_LBB0_379
         and r12d, 4088
         add r12d, 32
-        lea rcx, [kfm2_L_str_140]
+        lea rcx, [kfm2_L_str_141]
         cmp r12d, dword[r13 + 20]
         jne kfm2_LBB0_379
-        lea rcx, [kfm2_L_str_141]
+        lea rcx, [kfm2_L_str_142]
         sub r14d, r12d
         jb kfm2_LBB0_379
         mov eax, r14d
@@ -1830,9 +1830,9 @@ kfm2_LBB0_365:
         push 24
         pop rcx
         div ecx
-        lea rcx, [kfm2_L_str_141]
+        lea rcx, [kfm2_L_str_142]
         cmp dword[rbp - 48], eax
-        jbe kfm2_LBB0_558
+        jbe kfm2_LBB0_560
 kfm2_LBB0_379:
         mov qword[status], rcx
         jmp kfm2_LBB0_158
@@ -1847,7 +1847,7 @@ kfm2_LBB0_380:
         mov dword[dialog], 101
         jmp kfm2_LBB0_318
 kfm2_LBB0_382:
-        lea rdi, [kfm2_L_str_84]
+        lea rdi, [kfm2_L_str_85]
         jmp kfm2_LBB0_113
 kfm2_LBB0_383:
         mov eax, dword[rbp - 96]
@@ -1866,38 +1866,53 @@ kfm2_LBB0_385:
         mov esi, 4096
         call ft_length
         cmp eax, 4090
-        jbe kfm2_LBB0_402
+        jbe kfm2_LBB0_403
 kfm2_LBB0_386:
-        lea rax, [kfm2_L_str_85]
+        lea rax, [kfm2_L_str_86]
 kfm2_LBB0_387:
         mov qword[status], rax
         jmp kfm2_LBB0_158
 kfm2_LBB0_388:
-        lea rdi, [kfm2_L_str_83]
-        lea rsi, [kfm2_L_str_7]
-        jmp kfm2_LBB0_114
-kfm2_LBB0_389:
+        mov rdi, r15
+        mov esi, 4096
+        call ft_length
+        dec eax
+        cmp eax, 4088
+        jae kfm2_LBB0_408
+        lea r14, [source_path]
+        mov rdi, r14
+        mov esi, 4096
+        lea rdx, [key_kfm2.prefix]
+        call copy_text
+        lea rdi, [source_path+7]
+        mov esi, 4089
+        mov rdx, r15
+        call copy_text
         lea rdi, [kfm2_L_str_84]
-        mov rsi, r15
+        mov rsi, r14
         jmp kfm2_LBB0_114
 kfm2_LBB0_390:
-        mov rdi, r15
+        lea rdi, [kfm2_L_str_85]
+        mov rsi, r15
+        jmp kfm2_LBB0_114
 kfm2_LBB0_391:
-        xor esi, esi
+        mov rdi, r15
 kfm2_LBB0_392:
+        xor esi, esi
+kfm2_LBB0_393:
         call mark_items
         jmp kfm2_LBB0_158
-kfm2_LBB0_393:
+kfm2_LBB0_394:
         test dil, 4
-        je kfm2_LBB0_407
+        je kfm2_LBB0_409
         cmp r13d, 19
-        jne kfm2_LBB0_407
+        jne kfm2_LBB0_409
         mov rdi, r12
         call refresh_pane
         jmp kfm2_LBB0_158
-kfm2_LBB0_396:
+kfm2_LBB0_397:
         test al, 4
-        jne kfm2_LBB0_412
+        jne kfm2_LBB0_414
         mov dword[r15 + 4100], r13d
         call clock_ticks
         mov rcx, qword[last_click]
@@ -1910,118 +1925,121 @@ kfm2_LBB0_396:
         and sil, dl
         mov ecx, dword[active]
         cmp sil, 1
-        jne kfm2_LBB0_417
+        jne kfm2_LBB0_419
         cmp dword[clicked_pane], ecx
-        jne kfm2_LBB0_417
+        jne kfm2_LBB0_419
         cmp dword[clicked_row], r13d
-        jne kfm2_LBB0_417
+        jne kfm2_LBB0_419
         and qword[last_click], 0
         xor edi, edi
         call open_item
         jmp kfm2_LBB0_320
-kfm2_LBB0_401:
-        mov byte[source_path], 126
-        lea rdi, [kfm2_L_str_149]
-        jmp kfm2_LBB0_113
 kfm2_LBB0_402:
+        mov byte[source_path], 126
+        lea rdi, [kfm2_L_str_150]
+        jmp kfm2_LBB0_113
+kfm2_LBB0_403:
         mov ebx, eax
         xor eax, eax
-kfm2_LBB0_403:
+kfm2_LBB0_404:
         cmp rbx, rax
-        je kfm2_LBB0_418
+        je kfm2_LBB0_420
         mov cl, byte[r15 + rax]
         cmp cl, 32
-        jb kfm2_LBB0_406
+        jb kfm2_LBB0_407
         inc rax
         cmp cl, 34
-        jne kfm2_LBB0_403
-kfm2_LBB0_406:
-        lea rax, [kfm2_L_str_86]
-        jmp kfm2_LBB0_306
+        jne kfm2_LBB0_404
 kfm2_LBB0_407:
+        lea rax, [kfm2_L_str_87]
+        jmp kfm2_LBB0_306
+kfm2_LBB0_408:
+        lea rax, [kfm2_L_str_83]
+        jmp kfm2_LBB0_387
+kfm2_LBB0_409:
         test dil, 4
-        je kfm2_LBB0_419
+        je kfm2_LBB0_421
         cmp r13d, 78
-        je kfm2_LBB0_411
+        je kfm2_LBB0_413
         cmp r13d, 74
-        je kfm2_LBB0_524
+        je kfm2_LBB0_526
         cmp r13d, 30
-        jne kfm2_LBB0_525
-kfm2_LBB0_411:
+        jne kfm2_LBB0_527
+kfm2_LBB0_413:
         mov rdi, r12
         mov esi, ebx
-        jmp kfm2_LBB0_392
-kfm2_LBB0_412:
+        jmp kfm2_LBB0_393
+kfm2_LBB0_414:
         cmp r13d, r14d
-        je kfm2_LBB0_415
+        je kfm2_LBB0_417
         mov rdi, r15
         call marked_count
         test eax, eax
-        jne kfm2_LBB0_415
+        jne kfm2_LBB0_417
         mov rdi, r15
         mov esi, r14d
         call toggle_item
-kfm2_LBB0_415:
+kfm2_LBB0_417:
         mov rdi, r15
         mov esi, r13d
         call toggle_item
-kfm2_LBB0_416:
+kfm2_LBB0_418:
         mov dword[r15 + 4100], r13d
         and qword[last_click], 0
         and qword[status], 0
         jmp kfm2_LBB0_320
-kfm2_LBB0_417:
+kfm2_LBB0_419:
         mov dword[clicked_pane], ecx
         mov dword[clicked_row], r13d
         mov qword[last_click], rax
         jmp kfm2_LBB0_320
-kfm2_LBB0_418:
+kfm2_LBB0_420:
         lea r14, [source_path]
         mov rdi, r14
         mov esi, 4096
-        lea rdx, [kfm2_L_str_87]
+        lea rdx, [kfm2_L_str_88]
         call copy_text
         lea rdi, [source_path+4]
         mov esi, 4092
         mov rdx, r15
         call copy_text
         mov word[rbx + r14 + 4], 34
-        lea rdi, [kfm2_L_str_88]
+        lea rdi, [kfm2_L_str_89]
         mov rsi, r14
         call spawn_tool
         jmp kfm2_LBB0_103
-kfm2_LBB0_419:
+kfm2_LBB0_421:
         mov ecx, r13d
         and ecx, 65279
-kfm2_LBB0_420:
+kfm2_LBB0_422:
         cmp r13d, 14
-        je kfm2_LBB0_539
+        je kfm2_LBB0_541
         cmp r13d, 15
-        je kfm2_LBB0_529
+        je kfm2_LBB0_531
         cmp r13d, 327
-        je kfm2_LBB0_540
+        je kfm2_LBB0_542
         cmp r13d, 337
-        je kfm2_LBB0_537
+        je kfm2_LBB0_539
         cmp r13d, 329
-        je kfm2_LBB0_527
+        je kfm2_LBB0_529
         cmp r13d, 335
-        je kfm2_LBB0_530
+        je kfm2_LBB0_532
         cmp r13d, 336
-        je kfm2_LBB0_528
+        je kfm2_LBB0_530
         cmp r13d, 328
-        jne kfm2_LBB0_531
+        jne kfm2_LBB0_533
         mov rdi, r12
         push -1
         pop rsi
         call move_selection
         jmp kfm2_LBB0_103
-kfm2_LBB0_429:
+kfm2_LBB0_431:
         xor ebx, ebx
-kfm2_LBB0_430:
+kfm2_LBB0_432:
         test rbx, rbx
-        jne kfm2_LBB0_433
+        jne kfm2_LBB0_435
         cmp dword[batch+12], 0
-        je kfm2_LBB0_433
+        je kfm2_LBB0_435
         lea rdi, [source_path]
         lea rsi, [ft_source]
         call ft_append
@@ -2029,16 +2047,16 @@ kfm2_LBB0_430:
         lea rsi, [ft_target]
         call ft_append
         mov r14d, dword[rbp - 48]
-        jmp kfm2_LBB0_435
-kfm2_LBB0_433:
+        jmp kfm2_LBB0_437
+kfm2_LBB0_435:
         test rbx, rbx
         mov r14d, dword[rbp - 48]
-        je kfm2_LBB0_435
+        je kfm2_LBB0_437
         xor r13d, r13d
         mov dword[rbp - 56], 0
         xor esi, esi
-        jmp kfm2_LBB0_436
-kfm2_LBB0_435:
+        jmp kfm2_LBB0_438
+kfm2_LBB0_437:
         mov eax, dword[batch+4136]
         mov rcx, qword[transfer]
         mov rsi, qword[rcx + rax]
@@ -2046,29 +2064,29 @@ kfm2_LBB0_435:
         mov dword[rbp - 56], edx
         mov r13d, dword[rcx + rax + 12]
         xor ebx, ebx
-kfm2_LBB0_436:
+kfm2_LBB0_438:
         mov eax, dword[batch+12]
         mov r15d, r13d
         and r15d, 16
         test rbx, rbx
-        jne kfm2_LBB0_452
+        jne kfm2_LBB0_454
         test eax, eax
-        je kfm2_LBB0_452
+        je kfm2_LBB0_454
         test r15d, r15d
-        je kfm2_LBB0_452
+        je kfm2_LBB0_454
         mov eax, dword[batch+4156]
         mov r12d, dword[batch]
         mov ecx, r12d
         xor ecx, 6
         or ecx, eax
-        jne kfm2_LBB0_442
+        jne kfm2_LBB0_444
         mov r12, rsi
         call cross_volume
         test eax, eax
-        je kfm2_LBB0_451
+        je kfm2_LBB0_453
         mov r12d, dword[batch]
         mov eax, dword[batch+4156]
-kfm2_LBB0_442:
+kfm2_LBB0_444:
         xor edi, edi
         cmp r12d, 6
         setne dil
@@ -2083,30 +2101,30 @@ kfm2_LBB0_442:
         cmove rbx, rcx
         mov rcx, qword[batch+4176]
         test eax, eax
-        je kfm2_LBB0_444
+        je kfm2_LBB0_446
         push 27
         pop rdi
         xor esi, esi
         xor edx, edx
-        jmp kfm2_LBB0_445
-kfm2_LBB0_444:
+        jmp kfm2_LBB0_447
+kfm2_LBB0_446:
         lea rsi, [source_path]
         mov rdx, rbx
-kfm2_LBB0_445:
+kfm2_LBB0_447:
         call kfm_mutate
         mov ecx, dword[batch+4156]
         test ecx, ecx
-        jne kfm2_LBB0_449
+        jne kfm2_LBB0_451
         cmp rax, -16
-        jne kfm2_LBB0_449
+        jne kfm2_LBB0_451
         xor eax, eax
         cmp dword[batch+4160], 0
         sete al
         mov dword[batch+4160], 1
-        jmp kfm2_LBB0_448
-kfm2_LBB0_449:
+        jmp kfm2_LBB0_450
+kfm2_LBB0_451:
         test rax, rax
-        jle kfm2_LBB0_466
+        jle kfm2_LBB0_468
         dec rax
         cmp dword[batch+4160], 0
         mov qword[batch+4156], 1
@@ -2114,20 +2132,20 @@ kfm2_LBB0_449:
         push 1
         pop rbx
         mov eax, ebx
-        jne kfm2_LBB0_508
-        jmp kfm2_LBB0_495
-kfm2_LBB0_451:
+        jne kfm2_LBB0_510
+        jmp kfm2_LBB0_497
+kfm2_LBB0_453:
         mov eax, dword[batch+12]
         mov rsi, r12
-kfm2_LBB0_452:
+kfm2_LBB0_454:
         test rbx, rbx
-        jne kfm2_LBB0_483
+        jne kfm2_LBB0_485
         test eax, eax
-        je kfm2_LBB0_483
+        je kfm2_LBB0_485
         test r15d, r15d
-        jne kfm2_LBB0_483
+        jne kfm2_LBB0_485
         cmp rsi, 16385
-        jb kfm2_LBB0_483
+        jb kfm2_LBB0_485
         mov r12, qword[batch+4168]
         test r12, r12
         setne al
@@ -2135,22 +2153,22 @@ kfm2_LBB0_452:
         cmp ecx, 5
         sete dl
         or dl, al
-        jne kfm2_LBB0_460
+        jne kfm2_LBB0_462
         push 1
         pop rax
         cmp ecx, 6
-        jne kfm2_LBB0_483
+        jne kfm2_LBB0_485
         mov qword[rbp - 48], rsi
         call cross_volume
         test eax, eax
-        je kfm2_LBB0_482
+        je kfm2_LBB0_484
         mov r12, qword[batch+4168]
         mov rsi, qword[rbp - 48]
-kfm2_LBB0_460:
+kfm2_LBB0_462:
         mov qword[rbp - 48], r13
         test r12, r12
-        je kfm2_LBB0_474
-kfm2_LBB0_461:
+        je kfm2_LBB0_476
+kfm2_LBB0_463:
         mov r15, rsi
         mov r13, rsi
         sub r13, qword[batch+4144]
@@ -2165,34 +2183,34 @@ kfm2_LBB0_461:
         mov rcx, r13
         xor r8d, r8d
         call native_call
-        lea rbx, [kfm2_L_str_177]
+        lea rbx, [kfm2_L_str_178]
         test rax, rax
-        jle kfm2_LBB0_502
+        jle kfm2_LBB0_504
         mov r12, rax
-        lea rbx, [kfm2_L_str_177]
+        lea rbx, [kfm2_L_str_178]
         cmp rax, r13
-        ja kfm2_LBB0_502
+        ja kfm2_LBB0_504
         mov rcx, qword[batch+4176]
         push 7
         pop rdi
         lea rsi, [read_buffer]
         mov rdx, r12
         call kfm_stream
-        lea rbx, [kfm2_L_str_178]
+        lea rbx, [kfm2_L_str_179]
         test rax, rax
-        jne kfm2_LBB0_502
+        jne kfm2_LBB0_504
         add r12, qword[batch+4144]
         mov qword[batch+4144], r12
         cmp r12, r15
-        jae kfm2_LBB0_501
-kfm2_LBB0_465:
+        jae kfm2_LBB0_503
+kfm2_LBB0_467:
         xor ebx, ebx
-        jmp kfm2_LBB0_502
-kfm2_LBB0_466:
+        jmp kfm2_LBB0_504
+kfm2_LBB0_468:
         test ecx, ecx
-        jne kfm2_LBB0_469
+        jne kfm2_LBB0_471
         cmp rax, -6
-        jne kfm2_LBB0_469
+        jne kfm2_LBB0_471
         cmp r12d, 6
         push 10
         pop rdi
@@ -2207,30 +2225,30 @@ kfm2_LBB0_466:
         lea rsi, [source_path]
         mov rdx, rbx
         call kfm_mutate
-kfm2_LBB0_469:
+kfm2_LBB0_471:
         lea rcx, [rax + 15]
         cmp rcx, 1
-        ja kfm2_LBB0_478
+        ja kfm2_LBB0_480
         cmp rax, -14
         mov dword[batch+4152], 1
-        lea rbx, [kfm2_L_str_163]
-        lea rcx, [kfm2_L_str_162]
+        lea rbx, [kfm2_L_str_164]
+        lea rcx, [kfm2_L_str_163]
         cmove rbx, rcx
-kfm2_LBB0_471:
+kfm2_LBB0_473:
         and dword[batch+4160], 0
         test rax, rax
-        je kfm2_LBB0_473
+        je kfm2_LBB0_475
         cmp dword[batch+4152], 0
-        je kfm2_LBB0_505
-kfm2_LBB0_473:
+        je kfm2_LBB0_507
+kfm2_LBB0_475:
         and dword[batch+4156], 0
         and qword[batch+4144], 0
-        jmp kfm2_LBB0_505
-kfm2_LBB0_474:
+        jmp kfm2_LBB0_507
+kfm2_LBB0_476:
         mov rax, rsi
         shr rax, 32
-        lea rbx, [kfm2_L_str_174]
-        jne kfm2_LBB0_502
+        lea rbx, [kfm2_L_str_175]
+        jne kfm2_LBB0_504
         mov r15, rsi
         push 4
         pop rdi
@@ -2239,9 +2257,9 @@ kfm2_LBB0_474:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        lea rbx, [kfm2_L_str_175]
+        lea rbx, [kfm2_L_str_176]
         test rax, rax
-        js kfm2_LBB0_502
+        js kfm2_LBB0_504
         mov r12, rax
         mov rcx, qword[batch+4176]
         push 6
@@ -2251,7 +2269,7 @@ kfm2_LBB0_474:
         pop rdx
         call kfm_stream
         test rax, rax
-        je kfm2_LBB0_514
+        je kfm2_LBB0_516
         push 6
         pop rdi
         mov rsi, r12
@@ -2259,41 +2277,41 @@ kfm2_LBB0_474:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        lea rbx, [kfm2_L_str_176]
-        jmp kfm2_LBB0_502
-kfm2_LBB0_478:
-        lea rbx, [kfm2_L_str_164]
-        cmp rax, -12
-        je kfm2_LBB0_471
-        test rax, rax
-        je kfm2_LBB0_512
-        cmp rax, -4
-        jne kfm2_LBB0_513
+        lea rbx, [kfm2_L_str_177]
+        jmp kfm2_LBB0_504
+kfm2_LBB0_480:
         lea rbx, [kfm2_L_str_165]
-        jmp kfm2_LBB0_471
-kfm2_LBB0_482:
+        cmp rax, -12
+        je kfm2_LBB0_473
+        test rax, rax
+        je kfm2_LBB0_514
+        cmp rax, -4
+        jne kfm2_LBB0_515
+        lea rbx, [kfm2_L_str_166]
+        jmp kfm2_LBB0_473
+kfm2_LBB0_484:
         mov eax, dword[batch+12]
-kfm2_LBB0_483:
+kfm2_LBB0_485:
         test rbx, rbx
-        jne kfm2_LBB0_505
+        jne kfm2_LBB0_507
         test eax, eax
-        je kfm2_LBB0_505
+        je kfm2_LBB0_507
         mov eax, dword[batch]
         push 4
         pop rdi
         cmp eax, 5
         lea rdx, [dest_path]
-        je kfm2_LBB0_489
+        je kfm2_LBB0_491
         cmp eax, 6
-        jne kfm2_LBB0_488
+        jne kfm2_LBB0_490
         push 3
         pop rdi
-        jmp kfm2_LBB0_489
-kfm2_LBB0_488:
+        jmp kfm2_LBB0_491
+kfm2_LBB0_490:
         shr r15d, 1
         or r15d, 2
         mov edi, r15d
-kfm2_LBB0_489:
+kfm2_LBB0_491:
         cmp eax, 7
         mov eax, 0
         cmove rdx, rax
@@ -2301,51 +2319,51 @@ kfm2_LBB0_489:
         lea rsi, [source_path]
         call kfm_mutate
         cmp rax, -4
-        lea rbx, [kfm2_L_str_167]
-        lea rcx, [kfm2_L_str_165]
+        lea rbx, [kfm2_L_str_168]
+        lea rcx, [kfm2_L_str_166]
         cmove rbx, rcx
         test rax, rax
-        jne kfm2_LBB0_506
-kfm2_LBB0_490:
+        jne kfm2_LBB0_508
+kfm2_LBB0_492:
         mov eax, dword[batch+4128]
         test eax, eax
-        je kfm2_LBB0_492
+        je kfm2_LBB0_494
         mov ecx, dword[batch+4140]
         mov dword[batch+4136], ecx
-kfm2_LBB0_492:
+kfm2_LBB0_494:
         mov ecx, dword[batch+8]
         inc ecx
         mov dword[batch+8], ecx
         cmp ecx, dword[batch+4]
         push 1
         pop rbx
-        jne kfm2_LBB0_495
+        jne kfm2_LBB0_497
         cmp dword[batch+4132], 0
-        je kfm2_LBB0_496
-        mov dword[dialog], 9
-        jmp kfm2_LBB0_507
-kfm2_LBB0_495:
-        call repaint_due
-        jmp kfm2_LBB0_508
-kfm2_LBB0_496:
-        cmp dword[batch+12], 0
         je kfm2_LBB0_498
+        mov dword[dialog], 9
+        jmp kfm2_LBB0_509
+kfm2_LBB0_497:
+        call repaint_due
+        jmp kfm2_LBB0_510
+kfm2_LBB0_498:
+        cmp dword[batch+12], 0
+        je kfm2_LBB0_500
         xor edi, edi
         call end_batch
-        jmp kfm2_LBB0_507
-kfm2_LBB0_498:
+        jmp kfm2_LBB0_509
+kfm2_LBB0_500:
         test eax, eax
-        je kfm2_LBB0_500
+        je kfm2_LBB0_502
         mov rax, qword[transfer]
         mov eax, dword[rax + 20]
         mov dword[batch+4136], eax
-kfm2_LBB0_500:
+kfm2_LBB0_502:
         mov rax, 4294967296
         mov qword[batch+8], rax
         call clock_ticks
         mov qword[batch+4184], rax
-        jmp kfm2_LBB0_507
-kfm2_LBB0_501:
+        jmp kfm2_LBB0_509
+kfm2_LBB0_503:
         mov rsi, qword[batch+4168]
         dec rsi
         push 5
@@ -2355,58 +2373,58 @@ kfm2_LBB0_501:
         pop rcx
         xor r8d, r8d
         call native_call
-        lea rbx, [kfm2_L_str_179]
+        lea rbx, [kfm2_L_str_180]
         test rax, rax
-        je kfm2_LBB0_515
-kfm2_LBB0_502:
+        je kfm2_LBB0_517
+kfm2_LBB0_504:
         test rbx, rbx
-        jne kfm2_LBB0_505
+        jne kfm2_LBB0_507
         cmp qword[batch+4168], 0
-        je kfm2_LBB0_505
+        je kfm2_LBB0_507
         call repaint_due
-kfm2_LBB0_448:
+kfm2_LBB0_450:
         push 1
         pop rbx
-        jmp kfm2_LBB0_508
-kfm2_LBB0_505:
+        jmp kfm2_LBB0_510
+kfm2_LBB0_507:
         test rbx, rbx
-        je kfm2_LBB0_490
-kfm2_LBB0_506:
+        je kfm2_LBB0_492
+kfm2_LBB0_508:
         mov rdi, rbx
         call end_batch
         push 1
         pop rbx
-kfm2_LBB0_507:
-        mov eax, ebx
-kfm2_LBB0_508:
-        or r14d, eax
 kfm2_LBB0_509:
-        cmp dword[info], 0
-        je kfm2_LBB0_511
-        call advance_info
+        mov eax, ebx
+kfm2_LBB0_510:
         or r14d, eax
 kfm2_LBB0_511:
+        cmp dword[info], 0
+        je kfm2_LBB0_513
+        call advance_info
+        or r14d, eax
+kfm2_LBB0_513:
         test r14d, r14d
         jne kfm2_LBB0_18
         jmp kfm2_LBB0_19
-kfm2_LBB0_512:
-        xor ebx, ebx
-        jmp kfm2_LBB0_471
-kfm2_LBB0_513:
-        lea rbx, [kfm2_L_str_166]
-        jmp kfm2_LBB0_471
 kfm2_LBB0_514:
+        xor ebx, ebx
+        jmp kfm2_LBB0_473
+kfm2_LBB0_515:
+        lea rbx, [kfm2_L_str_167]
+        jmp kfm2_LBB0_473
+kfm2_LBB0_516:
         inc r12
         mov qword[batch+4168], r12
         mov rsi, r15
-        jmp kfm2_LBB0_461
-kfm2_LBB0_515:
+        jmp kfm2_LBB0_463
+kfm2_LBB0_517:
         mov eax, dword[rbp - 56]
         shl rax, 8
         mov edx, dword[rbp - 48]
         or rdx, rax
         cmp dword[batch], 6
-        jne kfm2_LBB0_519
+        jne kfm2_LBB0_521
         mov rax, qword[batch+4168]
         dec rax
         mov rcx, qword[batch+4176]
@@ -2414,57 +2432,57 @@ kfm2_LBB0_515:
         mov rsi, rdx
         mov rdx, rax
         call kfm_move_stream
-        lea rbx, [kfm2_L_str_165]
+        lea rbx, [kfm2_L_str_166]
         cmp rax, -4
-        je kfm2_LBB0_502
+        je kfm2_LBB0_504
         cmp rax, -12
-        jne kfm2_LBB0_522
-        lea rbx, [kfm2_L_str_180]
-        jmp kfm2_LBB0_502
-kfm2_LBB0_519:
+        jne kfm2_LBB0_524
+        lea rbx, [kfm2_L_str_181]
+        jmp kfm2_LBB0_504
+kfm2_LBB0_521:
         mov rcx, qword[batch+4176]
         push 24
         pop rdi
         lea rsi, [source_path]
         call kfm_stream
         test rax, rax
-        je kfm2_LBB0_521
+        je kfm2_LBB0_523
         cmp rax, -4
-        lea rbx, [kfm2_L_str_182]
-        lea rax, [kfm2_L_str_165]
+        lea rbx, [kfm2_L_str_183]
+        lea rax, [kfm2_L_str_166]
         cmove rbx, rax
-        jmp kfm2_LBB0_502
-kfm2_LBB0_521:
+        jmp kfm2_LBB0_504
+kfm2_LBB0_523:
         xor edi, edi
         call close_stream
-        jmp kfm2_LBB0_465
-kfm2_LBB0_522:
-        lea rbx, [kfm2_L_str_181]
+        jmp kfm2_LBB0_467
+kfm2_LBB0_524:
+        lea rbx, [kfm2_L_str_182]
         test rax, rax
-        js kfm2_LBB0_502
+        js kfm2_LBB0_504
         and qword[batch+4168], 0
         and qword[batch+4144], 0
         xor ecx, ecx
         test rax, rax
         setne cl
         mov dword[batch+4152], ecx
-        lea rcx, [kfm2_L_str_162]
+        lea rcx, [kfm2_L_str_163]
         cmovne rax, rcx
         mov rbx, rax
-        jmp kfm2_LBB0_502
-kfm2_LBB0_524:
+        jmp kfm2_LBB0_504
+kfm2_LBB0_526:
         mov rdi, r12
-        jmp kfm2_LBB0_391
-kfm2_LBB0_525:
+        jmp kfm2_LBB0_392
+kfm2_LBB0_527:
         mov ecx, r13d
         and ecx, 65279
         cmp ecx, 55
-        jne kfm2_LBB0_420
+        jne kfm2_LBB0_422
         mov rdi, r12
         push 2
         pop rsi
-        jmp kfm2_LBB0_392
-kfm2_LBB0_527:
+        jmp kfm2_LBB0_393
+kfm2_LBB0_529:
         mov eax, dword[client_height]
         add eax, -106
         cmp dword[large_icons], 0
@@ -2476,37 +2494,37 @@ kfm2_LBB0_527:
         cdq
         idiv ecx
         neg eax
-        jmp kfm2_LBB0_538
-kfm2_LBB0_528:
+        jmp kfm2_LBB0_540
+kfm2_LBB0_530:
         mov rdi, r12
-        jmp kfm2_LBB0_536
-kfm2_LBB0_529:
+        jmp kfm2_LBB0_538
+kfm2_LBB0_531:
         xor eax, 1
         mov dword[active], eax
         jmp kfm2_LBB0_158
-kfm2_LBB0_530:
+kfm2_LBB0_532:
         mov rdi, r12
         mov esi, 32768
         jmp kfm2_LBB0_327
-kfm2_LBB0_531:
+kfm2_LBB0_533:
         cmp ecx, 82
-        jne kfm2_LBB0_541
+        jne kfm2_LBB0_543
         call current
         test rax, rax
-        je kfm2_LBB0_535
+        je kfm2_LBB0_537
         mov cl, byte[rax + 12]
         test cl, 2
-        jne kfm2_LBB0_535
+        jne kfm2_LBB0_537
         xor cl, 4
         mov byte[rax + 12], cl
-kfm2_LBB0_535:
+kfm2_LBB0_537:
         mov rdi, r12
         push 1
         pop rbx
-kfm2_LBB0_536:
+kfm2_LBB0_538:
         mov esi, ebx
         jmp kfm2_LBB0_327
-kfm2_LBB0_537:
+kfm2_LBB0_539:
         mov eax, dword[client_height]
         add eax, -106
         cmp dword[large_icons], 0
@@ -2517,71 +2535,71 @@ kfm2_LBB0_537:
         cmove ecx, edx
         cdq
         idiv ecx
-kfm2_LBB0_538:
+kfm2_LBB0_540:
         mov rdi, r12
         mov esi, eax
         jmp kfm2_LBB0_327
-kfm2_LBB0_539:
+kfm2_LBB0_541:
         mov rdi, r12
         call go_parent
         jmp kfm2_LBB0_158
-kfm2_LBB0_540:
+kfm2_LBB0_542:
         mov rdi, r12
         mov esi, -32768
         jmp kfm2_LBB0_327
-kfm2_LBB0_541:
+kfm2_LBB0_543:
         cmp r13d, 28
-        je kfm2_LBB0_545
-        cmp r13d, 59
-        je kfm2_LBB0_546
-        cmp r13d, 62
         je kfm2_LBB0_547
+        cmp r13d, 59
+        je kfm2_LBB0_548
+        cmp r13d, 62
+        je kfm2_LBB0_549
         cmp r13d, 61
-        jne kfm2_LBB0_548
-kfm2_LBB0_545:
+        jne kfm2_LBB0_550
+kfm2_LBB0_547:
         xor edi, edi
         call open_item
         jmp kfm2_LBB0_103
-kfm2_LBB0_546:
+kfm2_LBB0_548:
         mov dword[dialog], 1
         jmp kfm2_LBB0_103
-kfm2_LBB0_547:
+kfm2_LBB0_549:
         push 1
         pop rbx
         mov edi, ebx
         call open_item
         jmp kfm2_LBB0_158
-kfm2_LBB0_548:
-        cmp r13d, 63
-        jne kfm2_LBB0_550
-        push 5
-        jmp kfm2_LBB0_561
 kfm2_LBB0_550:
-        cmp r13d, 64
+        cmp r13d, 63
         jne kfm2_LBB0_552
-        push 6
-        jmp kfm2_LBB0_561
+        push 5
+        jmp kfm2_LBB0_563
 kfm2_LBB0_552:
+        cmp r13d, 64
+        jne kfm2_LBB0_554
+        push 6
+        jmp kfm2_LBB0_563
+kfm2_LBB0_554:
         cmp r13d, 65
-        je kfm2_LBB0_560
+        je kfm2_LBB0_562
         cmp r13d, 66
-        je kfm2_LBB0_559
+        je kfm2_LBB0_561
         cmp r13d, 67
-        je kfm2_LBB0_563
+        je kfm2_LBB0_565
         cmp r13d, 339
-        je kfm2_LBB0_559
+        je kfm2_LBB0_561
         cmp r13d, 1
         push 1
         pop rbx
-        je kfm2_LBB0_565
+        je kfm2_LBB0_567
         mov r14d, ebx
         cmp r13d, 88
         jne kfm2_LBB0_159
-        jmp kfm2_LBB0_565
-kfm2_LBB0_558:
+        jmp kfm2_LBB0_567
+kfm2_LBB0_560:
         cmp r15d, 3
-        lea rsi, [kfm2_L_str_143]
-        lea rax, [kfm2_L_str_142]
+        lea rsi, [kfm2_L_str_144]
+        lea rax, [kfm2_L_str_143]
         cmove rsi, rax
         lea rdi, [ft_message]
         call ft_append
@@ -2589,8 +2607,8 @@ kfm2_LBB0_558:
         mov rdi, rax
         call ft_number
         cmp dword[r13 + 16], 1
-        lea rsi, [kfm2_L_str_145]
-        lea rcx, [kfm2_L_str_144]
+        lea rsi, [kfm2_L_str_146]
+        lea rcx, [kfm2_L_str_145]
         cmove rsi, rcx
         mov rdi, rax
         call ft_append
@@ -2616,16 +2634,16 @@ kfm2_LBB0_558:
         mov qword[batch+4184], rax
         mov dword[dialog], 14
         jmp kfm2_LBB0_158
-kfm2_LBB0_559:
-        push 7
-        jmp kfm2_LBB0_561
-kfm2_LBB0_560:
-        push 3
 kfm2_LBB0_561:
+        push 7
+        jmp kfm2_LBB0_563
+kfm2_LBB0_562:
+        push 3
+kfm2_LBB0_563:
         pop rdi
         call begin_action
         jmp kfm2_LBB0_103
-kfm2_LBB0_563:
+kfm2_LBB0_565:
         push 1
         pop rbx
         mov r14d, ebx
@@ -2635,7 +2653,7 @@ kfm2_LBB0_563:
         pop rdi
         call begin_action
         jmp kfm2_LBB0_158
-kfm2_LBB0_565:
+kfm2_LBB0_567:
         add rsp, 120
         pop rbx
         pop r12
@@ -2644,7 +2662,7 @@ kfm2_LBB0_565:
         pop r15
         pop rbp
         ret
-kfm2_LBB0_566:
+kfm2_LBB0_568:
         push 1
         pop rax
         jmp kfm2_LBB0_11
@@ -6478,7 +6496,7 @@ save_settings:
         call native_call
         test rax, rax
         jns kfm2_LBB43_2
-        lea rax, [kfm2_L_str_89]
+        lea rax, [kfm2_L_str_90]
         mov qword[status], rax
 kfm2_LBB43_2:
         and dword[dialog], 0
@@ -6564,8 +6582,8 @@ selected_path:
         test ebx, ebx
         je kfm2_LBB48_6
         cmp ebx, 3
-        lea rax, [kfm2_L_str_152]
-        lea rdi, [kfm2_L_str_153]
+        lea rax, [kfm2_L_str_153]
+        lea rdi, [kfm2_L_str_154]
         cmove rdi, rax
         lea rsi, [source_path]
         add rsp, 8
@@ -6573,7 +6591,7 @@ selected_path:
         pop rbp
         jmp spawn_tool
 kfm2_LBB48_4:
-        lea rax, [kfm2_L_str_85]
+        lea rax, [kfm2_L_str_86]
         mov qword[status], rax
         jmp kfm2_LBB48_7
 kfm2_LBB48_6:
@@ -6585,8 +6603,8 @@ kfm2_LBB48_6:
         mov rdi, rbx
         call text_clip_push
         test rax, rax
-        lea rax, [kfm2_L_str_150]
-        lea rcx, [kfm2_L_str_151]
+        lea rax, [kfm2_L_str_151]
+        lea rcx, [kfm2_L_str_152]
         cmovs rcx, rax
         mov qword[status], rcx
 kfm2_LBB48_7:
@@ -6635,7 +6653,7 @@ spawn_tool:
         call native_call
         test rax, rax
         jns kfm2_LBB50_2
-        lea rax, [kfm2_L_str_154]
+        lea rax, [kfm2_L_str_155]
         mov qword[status], rax
 kfm2_LBB50_2:
         pop rbp
@@ -6670,10 +6688,10 @@ set_wallpaper:
         mov rdx, rbx
         call copy_text
         mov eax, eax
-        lea r14, [kfm2_L_str_156]
+        lea r14, [kfm2_L_str_157]
         cmp byte[rax + rbx], 0
         jne kfm2_LBB51_6
-        lea rdx, [kfm2_L_str_155]
+        lea rdx, [kfm2_L_str_156]
         lea rcx, [set_wallpaper.argument]
         push 10
         pop rdi
@@ -6685,7 +6703,7 @@ set_wallpaper:
         js kfm2_LBB51_6
         jmp kfm2_LBB51_7
 kfm2_LBB51_3:
-        lea r14, [kfm2_L_str_146]
+        lea r14, [kfm2_L_str_147]
 kfm2_LBB51_6:
         mov qword[status], r14
 kfm2_LBB51_7:
@@ -6846,7 +6864,7 @@ dialog_key:
         jne kfm2_LBB55_3
         cmp ebx, 1
         jne kfm2_LBB55_8
-        lea rdi, [kfm2_L_str_95]
+        lea rdi, [kfm2_L_str_96]
         add rsp, 72
         pop rbx
         pop r12
@@ -6956,8 +6974,8 @@ kfm2_LBB55_16:
         test rax, rax
         je kfm2_LBB55_106
         cmp rax, -4
-        lea rax, [kfm2_L_str_97]
-        lea r12, [kfm2_L_str_114]
+        lea rax, [kfm2_L_str_98]
+        lea r12, [kfm2_L_str_115]
         jmp kfm2_LBB55_104
 kfm2_LBB55_27:
         and qword[edit_error], 0
@@ -7013,7 +7031,7 @@ kfm2_LBB55_39:
 kfm2_LBB55_40:
         and dword[dialog], 0
 kfm2_LBB55_41:
-        lea rax, [kfm2_L_str_96]
+        lea rax, [kfm2_L_str_97]
         mov qword[status], rax
         jmp kfm2_LBB55_8
 kfm2_LBB55_42:
@@ -7135,7 +7153,7 @@ kfm2_LBB55_68:
         mov r15d, eax
         call refresh_disk_choices
         xor r14d, r14d
-        lea r13, [kfm2_L_str_108]
+        lea r13, [kfm2_L_str_109]
 kfm2_LBB55_72:
         cmp r14, 6
         je kfm2_LBB55_82
@@ -7167,11 +7185,11 @@ kfm2_LBB55_78:
         cmp r15d, 4
         jne kfm2_LBB55_80
         test rax, rax
-        lea rcx, [kfm2_L_str_99]
-        lea rdx, [kfm2_L_str_98]
+        lea rcx, [kfm2_L_str_100]
+        lea rdx, [kfm2_L_str_99]
         cmove rdx, rcx
         cmp rax, -4
-        lea rcx, [kfm2_L_str_97]
+        lea rcx, [kfm2_L_str_98]
         cmovne rcx, rdx
         mov qword[status], rcx
         test rax, rax
@@ -7179,8 +7197,8 @@ kfm2_LBB55_78:
         jmp kfm2_LBB55_81
 kfm2_LBB55_80:
         test rax, rax
-        lea rax, [kfm2_L_str_101]
-        lea rcx, [kfm2_L_str_100]
+        lea rax, [kfm2_L_str_102]
+        lea rcx, [kfm2_L_str_101]
         cmove rcx, rax
         mov qword[status], rcx
 kfm2_LBB55_81:
@@ -7267,12 +7285,12 @@ kfm2_LBB55_101:
         call replace_text
         jmp kfm2_LBB55_8
 kfm2_LBB55_102:
-        lea r12, [kfm2_L_str_112]
+        lea r12, [kfm2_L_str_113]
         jmp kfm2_LBB55_105
 kfm2_LBB55_103:
         test rax, rax
-        lea rax, [kfm2_L_str_97]
-        lea r12, [kfm2_L_str_113]
+        lea rax, [kfm2_L_str_98]
+        lea r12, [kfm2_L_str_114]
 kfm2_LBB55_104:
         cmove r12, rax
 kfm2_LBB55_105:
@@ -7296,7 +7314,7 @@ kfm2_LBB55_108:
         mov r13d, dword[rbx + 4096]
         lea r15, [rbx + 4160]
         xor r14d, r14d
-        lea r12, [kfm2_L_str_115]
+        lea r12, [kfm2_L_str_116]
 kfm2_LBB55_109:
         cmp r13, r14
         je kfm2_LBB55_105
@@ -7544,7 +7562,7 @@ open_item:
         test rax, rax
         jns kfm2_LBB61_11
 kfm2_LBB61_8:
-        lea rdx, [kfm2_L_str_147]
+        lea rdx, [kfm2_L_str_148]
         lea rcx, [source_path]
         push 10
         pop rdi
@@ -7554,7 +7572,7 @@ kfm2_LBB61_8:
         call native_call
         test rax, rax
         jns kfm2_LBB61_11
-        lea rax, [kfm2_L_str_148]
+        lea rax, [kfm2_L_str_149]
         jmp kfm2_LBB61_10
 kfm2_LBB61_12:
         mov rdi, r15
@@ -7565,7 +7583,7 @@ kfm2_LBB61_12:
         pop rbp
         jmp go_parent
 kfm2_LBB61_4:
-        lea rax, [kfm2_L_str_146]
+        lea rax, [kfm2_L_str_147]
 kfm2_LBB61_10:
         mov qword[status], rax
 kfm2_LBB61_11:
@@ -7690,11 +7708,11 @@ kfm2_LBB63_11:
         inc r11
         jmp kfm2_LBB63_3
 kfm2_LBB63_1:
-        lea rax, [kfm2_L_str_92]
+        lea rax, [kfm2_L_str_93]
         jmp kfm2_LBB63_10
 kfm2_LBB63_9:
-        lea rcx, [kfm2_L_str_93]
-        lea rax, [kfm2_L_str_94]
+        lea rcx, [kfm2_L_str_94]
+        lea rax, [kfm2_L_str_95]
         test r9b, 1
         cmovne rax, rcx
         jmp kfm2_LBB63_10
@@ -7802,7 +7820,7 @@ end_batch:
 kfm2_LBB65_2:
         test r14, r14
         setne r12b
-        lea rsi, [kfm2_L_str_102]
+        lea rsi, [kfm2_L_str_103]
         cmovne rsi, r14
         lea r15, [batch_message]
         mov rdi, r15
@@ -7819,7 +7837,7 @@ kfm2_LBB65_2:
         mov esi, dword[batch+4]
         mov rdi, rax
         call ft_number
-        lea rsi, [kfm2_L_str_103]
+        lea rsi, [kfm2_L_str_104]
         mov rdi, rax
         call ft_append
         and dword[dialog], 0
@@ -7846,12 +7864,12 @@ kfm2_LBB65_3:
         mov rdi, qword[ft_seen]
         call ft_pop_at
         cmp dword[batch], 6
-        lea rax, [kfm2_L_str_104]
-        lea rsi, [kfm2_L_str_105]
+        lea rax, [kfm2_L_str_105]
+        lea rsi, [kfm2_L_str_106]
         cmove rsi, rax
         jmp kfm2_LBB65_6
 kfm2_LBB65_4:
-        lea rsi, [kfm2_L_str_105]
+        lea rsi, [kfm2_L_str_106]
 kfm2_LBB65_6:
         lea rdi, [batch_message]
         call ft_append
@@ -7859,8 +7877,8 @@ kfm2_LBB65_6:
         mov esi, ebx
         call ft_number
         cmp ebx, 1
-        lea rcx, [kfm2_L_str_106]
-        lea rsi, [kfm2_L_str_107]
+        lea rcx, [kfm2_L_str_107]
+        lea rsi, [kfm2_L_str_108]
         cmove rsi, rcx
         mov rdi, rax
         call ft_append
@@ -7932,14 +7950,14 @@ change_tray:
         call native_call
         test rax, rax
         je kfm2_LBB67_3
-        lea rax, [kfm2_L_str_111]
+        lea rax, [kfm2_L_str_112]
         jmp kfm2_LBB67_4
 kfm2_LBB67_3:
         call refresh_disk_choices
         mov dword[dialog], 2
         cmp ebx, 2
-        lea rcx, [kfm2_L_str_109]
-        lea rax, [kfm2_L_str_110]
+        lea rcx, [kfm2_L_str_110]
+        lea rax, [kfm2_L_str_111]
         cmove rax, rcx
 kfm2_LBB67_4:
         mov qword[status], rax
@@ -8003,7 +8021,7 @@ kfm2_LBB68_7:
 launch_worker:
         cmp qword[worker_pid], 0
         je kfm2_LBB69_3
-        lea rax, [kfm2_L_str_116]
+        lea rax, [kfm2_L_str_117]
         mov qword[status], rax
         ret
 kfm2_LBB69_3:
@@ -8039,13 +8057,13 @@ kfm2_LBB69_26:
         mov rax, qword[transfer]
         mov eax, dword[rax + 4]
         cmp eax, 5066582
-        lea rcx, [kfm2_L_str_124]
-        lea rdx, [kfm2_L_str_125]
+        lea rcx, [kfm2_L_str_125]
+        lea rdx, [kfm2_L_str_126]
         cmove rdx, rcx
         cmp eax, 3
         cmove rdx, rcx
         cmp r14d, 7
-        lea rsi, [kfm2_L_str_123]
+        lea rsi, [kfm2_L_str_124]
         cmovne rsi, rdx
         lea rdi, [dest_path]
         call ft_append
@@ -8066,7 +8084,7 @@ kfm2_LBB69_26:
         add rax, r13
         cmp rax, 4095
         jle kfm2_LBB69_30
-        lea rax, [kfm2_L_str_126]
+        lea rax, [kfm2_L_str_127]
         mov edx, dword[rbp - 44]
         jmp kfm2_LBB69_32
 kfm2_LBB69_5:
@@ -8153,19 +8171,19 @@ kfm2_LBB69_24:
         call ft_push
         test rax, rax
         je kfm2_LBB69_25
-        lea rax, [kfm2_L_str_121]
-        jmp kfm2_LBB69_37
-kfm2_LBB69_27:
         lea rax, [kfm2_L_str_122]
         jmp kfm2_LBB69_37
+kfm2_LBB69_27:
+        lea rax, [kfm2_L_str_123]
+        jmp kfm2_LBB69_37
 kfm2_LBB69_36:
-        lea rax, [kfm2_L_str_117]
+        lea rax, [kfm2_L_str_118]
         jmp kfm2_LBB69_37
 kfm2_LBB69_30:
         mov rdi, r12
         mov rsi, r15
         call ft_append
-        lea rdx, [kfm2_L_str_127]
+        lea rdx, [kfm2_L_str_128]
         lea rcx, [dest_path]
         push 10
         pop rdi
@@ -8179,7 +8197,7 @@ kfm2_LBB69_30:
         cmp r14d, 7
         setne cl
         mov qword[worker_pid], rax
-        lea rax, [kfm2_L_str_129]
+        lea rax, [kfm2_L_str_130]
         mov qword[status], rax
         cmp edx, 6
         setne al
@@ -8190,7 +8208,7 @@ kfm2_LBB69_30:
         call mark_items
         jmp kfm2_LBB69_38
 kfm2_LBB69_31:
-        lea rax, [kfm2_L_str_128]
+        lea rax, [kfm2_L_str_129]
 kfm2_LBB69_32:
         mov qword[status], rax
         cmp edx, 9
@@ -8199,7 +8217,7 @@ kfm2_LBB69_32:
         call ft_pop_at
         jmp kfm2_LBB69_38
 kfm2_LBB69_14:
-        lea rax, [kfm2_L_str_118]
+        lea rax, [kfm2_L_str_119]
         jmp kfm2_LBB69_37
 kfm2_LBB69_16:
         mov qword[rbp - 56], rax
@@ -8242,14 +8260,14 @@ kfm2_LBB69_16:
         add dword[ft_used], r12d
         jmp kfm2_LBB69_21
 kfm2_LBB69_19:
-        lea rax, [kfm2_L_str_119]
+        lea rax, [kfm2_L_str_120]
         jmp kfm2_LBB69_37
 kfm2_LBB69_25:
         inc r13
         mov r12d, dword[rbp - 44]
         jmp kfm2_LBB69_26
 kfm2_LBB69_23:
-        lea rax, [kfm2_L_str_120]
+        lea rax, [kfm2_L_str_121]
 kfm2_LBB69_37:
         mov qword[status], rax
 kfm2_LBB69_38:
@@ -8373,7 +8391,7 @@ collect_file_list:
         call ft_length
         mov esi, eax
         lea ecx, [rsi - 4096]
-        lea rax, [kfm2_L_str_130]
+        lea rax, [kfm2_L_str_131]
         cmp ecx, -4095
         jb kfm2_LBB73_13
         mov r13, rax
@@ -8510,10 +8528,10 @@ kfm2_LBB73_12:
         xor eax, eax
         jmp kfm2_LBB73_13
 kfm2_LBB73_19:
-        lea rax, [kfm2_L_str_131]
+        lea rax, [kfm2_L_str_132]
         jmp kfm2_LBB73_13
 kfm2_LBB73_22:
-        lea rax, [kfm2_L_str_132]
+        lea rax, [kfm2_L_str_133]
 kfm2_LBB73_13:
         add rsp, 56
         pop rbx
@@ -9556,205 +9574,209 @@ kfm2_L_str_81:
         db 77,101,100,105,97,32,99,104,97,110,103,101,100,46,32,79,112,101,114,97,116,105,111,110,32,115,116,111,112,112,101,100,46,0
 kfm2_L_str_82:
         db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
+key_kfm2.prefix:
+        db 45,45,114,111,111,116,32,0
 kfm2_L_str_83:
-        db 47,80,82,79,71,82,65,77,83,47,83,69,65,82,67,72,46,66,73,78,0
+        db 73,110,118,97,108,105,100,32,115,101,97,114,99,104,32,112,97,116,104,46,0
 kfm2_L_str_84:
-        db 47,80,82,79,71,82,65,77,83,47,75,70,77,50,46,66,73,78,0
+        db 47,80,82,79,71,82,65,77,83,47,83,69,65,82,67,72,46,66,73,78,0
 kfm2_L_str_85:
-        db 80,97,116,104,32,116,111,111,32,108,111,110,103,46,0
+        db 47,80,82,79,71,82,65,77,83,47,75,70,77,50,46,66,73,78,0
 kfm2_L_str_86:
-        db 80,97,116,104,32,99,97,110,110,111,116,32,98,101,32,112,97,115,115,101,100,32,116,111,32,116,104,101,32,115,104,101,108,108,46,0
+        db 80,97,116,104,32,116,111,111,32,108,111,110,103,46,0
 kfm2_L_str_87:
-        db 99,100,32,34,0
+        db 80,97,116,104,32,99,97,110,110,111,116,32,98,101,32,112,97,115,115,101,100,32,116,111,32,116,104,101,32,115,104,101,108,108,46,0
 kfm2_L_str_88:
-        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
+        db 99,100,32,34,0
 kfm2_L_str_89:
-        db 83,101,116,116,105,110,103,115,32,97,112,112,108,105,101,100,32,102,111,114,32,116,104,105,115,32,115,101,115,115,105,111,110,32,111,110,108,121,46,0
+        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
 kfm2_L_str_90:
-        db 67,111,117,108,100,32,110,111,116,32,99,111,112,121,32,116,104,101,32,116,101,120,116,46,0
+        db 83,101,116,116,105,110,103,115,32,97,112,112,108,105,101,100,32,102,111,114,32,116,104,105,115,32,115,101,115,115,105,111,110,32,111,110,108,121,46,0
 kfm2_L_str_91:
-        db 67,97,110,110,111,116,32,112,97,115,116,101,32,116,104,105,115,32,99,108,105,112,98,111,97,114,100,32,105,116,101,109,32,97,115,32,116,101,120,116,46,0
+        db 67,111,117,108,100,32,110,111,116,32,99,111,112,121,32,116,104,101,32,116,101,120,116,46,0
 kfm2_L_str_92:
-        db 84,101,120,116,32,116,111,111,32,108,111,110,103,46,0
+        db 67,97,110,110,111,116,32,112,97,115,116,101,32,116,104,105,115,32,99,108,105,112,98,111,97,114,100,32,105,116,101,109,32,97,115,32,116,101,120,116,46,0
 kfm2_L_str_93:
-        db 69,110,116,101,114,32,97,32,115,105,110,103,108,101,32,110,97,109,101,32,119,105,116,104,111,117,116,32,115,101,112,97,114,97,116,111,114,115,46,0
+        db 84,101,120,116,32,116,111,111,32,108,111,110,103,46,0
 kfm2_L_str_94:
-        db 79,110,108,121,32,115,105,110,103,108,101,45,108,105,110,101,32,116,101,120,116,32,105,115,32,97,108,108,111,119,101,100,46,0
+        db 69,110,116,101,114,32,97,32,115,105,110,103,108,101,32,110,97,109,101,32,119,105,116,104,111,117,116,32,115,101,112,97,114,97,116,111,114,115,46,0
 kfm2_L_str_95:
-        db 67,97,110,99,101,108,108,101,100,46,0
+        db 79,110,108,121,32,115,105,110,103,108,101,45,108,105,110,101,32,116,101,120,116,32,105,115,32,97,108,108,111,119,101,100,46,0
 kfm2_L_str_96:
-        db 73,110,118,97,108,105,100,32,110,97,109,101,46,0
+        db 67,97,110,99,101,108,108,101,100,46,0
 kfm2_L_str_97:
-        db 70,105,108,101,32,97,108,114,101,97,100,121,32,101,120,105,115,116,115,46,0
+        db 73,110,118,97,108,105,100,32,110,97,109,101,46,0
 kfm2_L_str_98:
-        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,105,108,101,46,0
+        db 70,105,108,101,32,97,108,114,101,97,100,121,32,101,120,105,115,116,115,46,0
 kfm2_L_str_99:
-        db 70,105,108,101,32,99,114,101,97,116,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,105,108,101,46,0
 kfm2_L_str_100:
-        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,111,108,100,101,114,46,0
+        db 70,105,108,101,32,99,114,101,97,116,101,100,46,0
 kfm2_L_str_101:
-        db 70,111,108,100,101,114,32,99,114,101,97,116,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,111,108,100,101,114,46,0
 kfm2_L_str_102:
-        db 68,111,110,101,46,0
+        db 70,111,108,100,101,114,32,99,114,101,97,116,101,100,46,0
 kfm2_L_str_103:
-        db 32,99,111,109,112,108,101,116,101,100,46,0
+        db 68,111,110,101,46,0
 kfm2_L_str_104:
-        db 77,111,118,101,100,32,0
+        db 32,99,111,109,112,108,101,116,101,100,46,0
 kfm2_L_str_105:
-        db 67,111,112,105,101,100,32,0
+        db 77,111,118,101,100,32,0
 kfm2_L_str_106:
-        db 32,105,116,101,109,46,0
+        db 67,111,112,105,101,100,32,0
 kfm2_L_str_107:
-        db 32,105,116,101,109,115,46,0
+        db 32,105,116,101,109,46,0
 kfm2_L_str_108:
-        db 78,111,32,114,101,97,100,97,98,108,101,32,100,105,115,99,32,105,110,32,116,104,105,115,32,100,114,105,118,101,46,0
+        db 32,105,116,101,109,115,46,0
 kfm2_L_str_109:
-        db 84,114,97,121,32,99,108,111,115,101,100,46,0
+        db 78,111,32,114,101,97,100,97,98,108,101,32,100,105,115,99,32,105,110,32,116,104,105,115,32,100,114,105,118,101,46,0
 kfm2_L_str_110:
-        db 68,105,115,99,32,101,106,101,99,116,101,100,46,0
+        db 84,114,97,121,32,99,108,111,115,101,100,46,0
 kfm2_L_str_111:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,114,97,116,101,32,116,104,101,32,111,112,116,105,99,97,108,32,116,114,97,121,46,0
+        db 68,105,115,99,32,101,106,101,99,116,101,100,46,0
 kfm2_L_str_112:
-        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,32,82,101,102,114,101,115,104,32,116,104,101,32,100,105,114,101,99,116,111,114,121,46,0
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,114,97,116,101,32,116,104,101,32,111,112,116,105,99,97,108,32,116,114,97,121,46,0
 kfm2_L_str_113:
-        db 67,97,110,110,111,116,32,99,104,101,99,107,32,100,101,115,116,105,110,97,116,105,111,110,46,0
+        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,32,82,101,102,114,101,115,104,32,116,104,101,32,100,105,114,101,99,116,111,114,121,46,0
 kfm2_L_str_114:
-        db 67,111,117,108,100,32,110,111,116,32,114,101,110,97,109,101,32,116,104,101,32,105,116,101,109,46,0
+        db 67,97,110,110,111,116,32,99,104,101,99,107,32,100,101,115,116,105,110,97,116,105,111,110,46,0
 kfm2_L_str_115:
-        db 82,101,110,97,109,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,114,101,110,97,109,101,32,116,104,101,32,105,116,101,109,46,0
 kfm2_L_str_116:
-        db 65,110,111,116,104,101,114,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,105,115,32,114,117,110,110,105,110,103,46,0
+        db 82,101,110,97,109,101,100,46,0
 kfm2_L_str_117:
-        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,0
+        db 65,110,111,116,104,101,114,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,105,115,32,114,117,110,110,105,110,103,46,0
 kfm2_L_str_118:
-        db 83,101,108,101,99,116,32,97,32,102,105,108,101,32,111,114,32,102,111,108,100,101,114,46,0
+        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,0
 kfm2_L_str_119:
-        db 73,110,118,97,108,105,100,32,111,114,32,111,118,101,114,108,111,110,103,32,100,101,115,116,105,110,97,116,105,111,110,32,110,97,109,101,46,0
+        db 83,101,108,101,99,116,32,97,32,102,105,108,101,32,111,114,32,102,111,108,100,101,114,46,0
 kfm2_L_str_120:
-        db 83,111,117,114,99,101,32,112,97,116,104,32,116,111,111,32,108,111,110,103,46,0
+        db 73,110,118,97,108,105,100,32,111,114,32,111,118,101,114,108,111,110,103,32,100,101,115,116,105,110,97,116,105,111,110,32,110,97,109,101,46,0
 kfm2_L_str_121:
-        db 67,97,110,110,111,116,32,112,117,98,108,105,115,104,32,115,101,108,101,99,116,105,111,110,46,0
+        db 83,111,117,114,99,101,32,112,97,116,104,32,116,111,111,32,108,111,110,103,46,0
 kfm2_L_str_122:
-        db 67,108,105,112,98,111,97,114,100,32,99,104,97,110,103,101,100,46,32,84,114,121,32,97,103,97,105,110,46,0
+        db 67,97,110,110,111,116,32,112,117,98,108,105,115,104,32,115,101,108,101,99,116,105,111,110,46,0
 kfm2_L_str_123:
-        db 45,100,64,0
+        db 67,108,105,112,98,111,97,114,100,32,99,104,97,110,103,101,100,46,32,84,114,121,32,97,103,97,105,110,46,0
 kfm2_L_str_124:
-        db 45,118,49,64,0
+        db 45,100,64,0
 kfm2_L_str_125:
-        db 45,118,48,64,0
+        db 45,118,49,64,0
 kfm2_L_str_126:
-        db 80,97,116,104,32,116,111,111,32,108,111,110,103,32,102,111,114,32,98,97,99,107,103,114,111,117,110,100,32,111,112,101,114,97,116,105,111,110,46,0
+        db 45,118,48,64,0
 kfm2_L_str_127:
-        db 47,80,82,79,71,82,65,77,83,47,69,79,76,73,84,69,46,66,73,78,0
+        db 80,97,116,104,32,116,111,111,32,108,111,110,103,32,102,111,114,32,98,97,99,107,103,114,111,117,110,100,32,111,112,101,114,97,116,105,111,110,46,0
 kfm2_L_str_128:
-        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,46,0
+        db 47,80,82,79,71,82,65,77,83,47,69,79,76,73,84,69,46,66,73,78,0
 kfm2_L_str_129:
-        db 66,97,99,107,103,114,111,117,110,100,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,115,116,97,114,116,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,46,0
 kfm2_L_str_130:
-        db 67,97,110,110,111,116,32,97,108,108,111,99,97,116,101,32,99,108,105,112,98,111,97,114,100,32,108,105,115,116,46,0
+        db 66,97,99,107,103,114,111,117,110,100,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,115,116,97,114,116,101,100,46,0
 kfm2_L_str_131:
-        db 73,110,118,97,108,105,100,32,115,111,117,114,99,101,32,112,97,116,104,46,0
+        db 67,97,110,110,111,116,32,97,108,108,111,99,97,116,101,32,99,108,105,112,98,111,97,114,100,32,108,105,115,116,46,0
 kfm2_L_str_132:
-        db 70,105,108,101,32,108,105,115,116,32,116,111,111,32,108,97,114,103,101,46,32,83,101,108,101,99,116,32,102,101,119,101,114,32,101,110,116,114,105,101,115,46,0
+        db 73,110,118,97,108,105,100,32,115,111,117,114,99,101,32,112,97,116,104,46,0
 kfm2_L_str_133:
-        db 83,101,108,101,99,116,32,102,105,108,101,115,32,111,114,32,102,111,108,100,101,114,115,32,102,105,114,115,116,46,0
+        db 70,105,108,101,32,108,105,115,116,32,116,111,111,32,108,97,114,103,101,46,32,83,101,108,101,99,116,32,102,101,119,101,114,32,101,110,116,114,105,101,115,46,0
 kfm2_L_str_134:
-        db 67,97,110,110,111,116,32,112,117,116,32,102,105,108,101,32,108,105,115,116,32,111,110,32,99,108,105,112,98,111,97,114,100,46,0
+        db 83,101,108,101,99,116,32,102,105,108,101,115,32,111,114,32,102,111,108,100,101,114,115,32,102,105,114,115,116,46,0
 kfm2_L_str_135:
-        db 67,117,116,32,115,101,108,101,99,116,101,100,32,105,116,101,109,115,46,32,67,116,114,108,43,86,32,116,111,32,109,111,118,101,46,0
+        db 67,97,110,110,111,116,32,112,117,116,32,102,105,108,101,32,108,105,115,116,32,111,110,32,99,108,105,112,98,111,97,114,100,46,0
 kfm2_L_str_136:
-        db 67,111,112,105,101,100,32,102,105,108,101,32,108,105,115,116,46,32,67,116,114,108,43,86,32,116,111,32,112,97,115,116,101,46,0
+        db 67,117,116,32,115,101,108,101,99,116,101,100,32,105,116,101,109,115,46,32,67,116,114,108,43,86,32,116,111,32,109,111,118,101,46,0
 kfm2_L_str_137:
-        db 78,111,116,32,101,110,111,117,103,104,32,109,101,109,111,114,121,32,102,111,114,32,99,108,105,112,98,111,97,114,100,46,0
+        db 67,111,112,105,101,100,32,102,105,108,101,32,108,105,115,116,46,32,67,116,114,108,43,86,32,116,111,32,112,97,115,116,101,46,0
 kfm2_L_str_138:
-        db 78,111,32,117,115,97,98,108,101,32,102,105,108,101,32,108,105,115,116,32,111,110,32,99,108,105,112,98,111,97,114,100,46,0
+        db 78,111,116,32,101,110,111,117,103,104,32,109,101,109,111,114,121,32,102,111,114,32,99,108,105,112,98,111,97,114,100,46,0
 kfm2_L_str_139:
-        db 77,101,100,105,97,32,99,104,97,110,103,101,100,46,32,67,111,112,121,32,116,104,101,32,115,101,108,101,99,116,105,111,110,32,97,103,97,105,110,46,0
+        db 78,111,32,117,115,97,98,108,101,32,102,105,108,101,32,108,105,115,116,32,111,110,32,99,108,105,112,98,111,97,114,100,46,0
 kfm2_L_str_140:
-        db 73,110,118,97,108,105,100,32,99,108,105,112,98,111,97,114,100,32,102,111,108,100,101,114,46,0
+        db 77,101,100,105,97,32,99,104,97,110,103,101,100,46,32,67,111,112,121,32,116,104,101,32,115,101,108,101,99,116,105,111,110,32,97,103,97,105,110,46,0
 kfm2_L_str_141:
-        db 73,110,118,97,108,105,100,32,99,108,105,112,98,111,97,114,100,32,102,105,108,101,32,108,105,115,116,46,0
+        db 73,110,118,97,108,105,100,32,99,108,105,112,98,111,97,114,100,32,102,111,108,100,101,114,46,0
 kfm2_L_str_142:
-        db 77,111,118,101,32,0
+        db 73,110,118,97,108,105,100,32,99,108,105,112,98,111,97,114,100,32,102,105,108,101,32,108,105,115,116,46,0
 kfm2_L_str_143:
-        db 67,111,112,121,32,0
+        db 77,111,118,101,32,0
 kfm2_L_str_144:
-        db 32,99,108,105,112,98,111,97,114,100,32,105,116,101,109,32,104,101,114,101,63,0
+        db 67,111,112,121,32,0
 kfm2_L_str_145:
-        db 32,99,108,105,112,98,111,97,114,100,32,105,116,101,109,115,32,104,101,114,101,63,0
+        db 32,99,108,105,112,98,111,97,114,100,32,105,116,101,109,32,104,101,114,101,63,0
 kfm2_L_str_146:
-        db 70,105,108,101,32,112,97,116,104,32,105,115,32,116,111,111,32,108,111,110,103,46,0
+        db 32,99,108,105,112,98,111,97,114,100,32,105,116,101,109,115,32,104,101,114,101,63,0
 kfm2_L_str_147:
-        db 47,80,82,79,71,82,65,77,83,47,84,73,78,89,80,65,68,46,66,73,78,0
+        db 70,105,108,101,32,112,97,116,104,32,105,115,32,116,111,111,32,108,111,110,103,46,0
 kfm2_L_str_148:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
+        db 47,80,82,79,71,82,65,77,83,47,84,73,78,89,80,65,68,46,66,73,78,0
 kfm2_L_str_149:
-        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
 kfm2_L_str_150:
-        db 67,97,110,110,111,116,32,99,111,112,121,32,112,97,116,104,46,0
+        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
 kfm2_L_str_151:
-        db 80,97,116,104,32,99,111,112,105,101,100,46,0
+        db 67,97,110,110,111,116,32,99,111,112,121,32,112,97,116,104,46,0
 kfm2_L_str_152:
-        db 47,80,82,79,71,82,65,77,83,47,72,69,69,68,46,66,73,78,0
+        db 80,97,116,104,32,99,111,112,105,101,100,46,0
 kfm2_L_str_153:
-        db 47,80,82,79,71,82,65,77,83,47,67,69,68,73,84,46,66,73,78,0
+        db 47,80,82,79,71,82,65,77,83,47,72,69,69,68,46,66,73,78,0
 kfm2_L_str_154:
-        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,97,112,112,108,105,99,97,116,105,111,110,46,0
+        db 47,80,82,79,71,82,65,77,83,47,67,69,68,73,84,46,66,73,78,0
 kfm2_L_str_155:
-        db 47,80,82,79,71,82,65,77,83,47,75,73,86,46,66,73,78,0
+        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,97,112,112,108,105,99,97,116,105,111,110,46,0
 kfm2_L_str_156:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,105,109,97,103,101,32,102,111,114,32,119,97,108,108,112,97,112,101,114,46,0
+        db 47,80,82,79,71,82,65,77,83,47,75,73,86,46,66,73,78,0
 kfm2_L_str_157:
-        db 47,80,82,79,71,82,65,77,83,47,69,88,73,70,46,66,73,78,0
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,105,109,97,103,101,32,102,111,114,32,119,97,108,108,112,97,112,101,114,46,0
 kfm2_L_str_158:
-        db 106,112,103,0
+        db 47,80,82,79,71,82,65,77,83,47,69,88,73,70,46,66,73,78,0
 kfm2_L_str_159:
-        db 106,112,101,103,0
+        db 106,112,103,0
 kfm2_L_str_160:
-        db 106,112,101,0
+        db 106,112,101,103,0
 kfm2_L_str_161:
-        db 67,108,105,112,98,111,97,114,100,32,99,104,97,110,103,101,100,46,32,80,97,115,116,101,32,97,103,97,105,110,46,0
+        db 106,112,101,0
 kfm2_L_str_162:
-        db 84,97,114,103,101,116,32,115,97,118,101,100,46,32,67,104,101,99,107,32,115,111,117,114,99,101,46,0
+        db 67,108,105,112,98,111,97,114,100,32,99,104,97,110,103,101,100,46,32,80,97,115,116,101,32,97,103,97,105,110,46,0
 kfm2_L_str_163:
-        db 70,111,108,100,101,114,32,114,101,109,111,118,101,100,46,32,67,104,101,99,107,32,100,105,115,107,32,115,112,97,99,101,46,0
+        db 84,97,114,103,101,116,32,115,97,118,101,100,46,32,67,104,101,99,107,32,115,111,117,114,99,101,46,0
 kfm2_L_str_164:
-        db 70,111,108,100,101,114,32,111,114,32,116,114,97,110,115,102,101,114,32,105,115,32,105,110,32,117,115,101,46,0
+        db 70,111,108,100,101,114,32,114,101,109,111,118,101,100,46,32,67,104,101,99,107,32,100,105,115,107,32,115,112,97,99,101,46,0
 kfm2_L_str_165:
-        db 68,101,115,116,105,110,97,116,105,111,110,32,97,108,114,101,97,100,121,32,101,120,105,115,116,115,46,0
+        db 70,111,108,100,101,114,32,111,114,32,116,114,97,110,115,102,101,114,32,105,115,32,105,110,32,117,115,101,46,0
 kfm2_L_str_166:
-        db 70,111,108,100,101,114,32,111,112,101,114,97,116,105,111,110,32,115,116,111,112,112,101,100,46,0
+        db 68,101,115,116,105,110,97,116,105,111,110,32,97,108,114,101,97,100,121,32,101,120,105,115,116,115,46,0
 kfm2_L_str_167:
-        db 79,112,101,114,97,116,105,111,110,32,102,97,105,108,101,100,46,0
+        db 70,111,108,100,101,114,32,111,112,101,114,97,116,105,111,110,32,115,116,111,112,112,101,100,46,0
 kfm2_L_str_168:
-        db 73,110,118,97,108,105,100,32,99,108,105,112,98,111,97,114,100,32,102,105,108,101,32,110,97,109,101,46,0
+        db 79,112,101,114,97,116,105,111,110,32,102,97,105,108,101,100,46,0
 kfm2_L_str_169:
-        db 73,110,118,97,108,105,100,32,102,105,108,101,32,112,97,116,104,46,0
+        db 73,110,118,97,108,105,100,32,99,108,105,112,98,111,97,114,100,32,102,105,108,101,32,110,97,109,101,46,0
 kfm2_L_str_170:
-        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,32,67,111,112,121,32,116,104,101,32,115,101,108,101,99,116,105,111,110,32,97,103,97,105,110,46,0
+        db 73,110,118,97,108,105,100,32,102,105,108,101,32,112,97,116,104,46,0
 kfm2_L_str_171:
-        db 67,97,110,110,111,116,32,109,111,118,101,32,97,32,114,101,97,100,45,111,110,108,121,32,105,116,101,109,46,0
+        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,32,67,111,112,121,32,116,104,101,32,115,101,108,101,99,116,105,111,110,32,97,103,97,105,110,46,0
 kfm2_L_str_172:
-        db 82,101,97,100,45,111,110,108,121,32,105,116,101,109,46,0
+        db 67,97,110,110,111,116,32,109,111,118,101,32,97,32,114,101,97,100,45,111,110,108,121,32,105,116,101,109,46,0
 kfm2_L_str_173:
-        db 84,97,114,103,101,116,32,112,97,116,104,32,116,111,111,32,108,111,110,103,46,0
+        db 82,101,97,100,45,111,110,108,121,32,105,116,101,109,46,0
 kfm2_L_str_174:
-        db 70,105,108,101,32,101,120,99,101,101,100,115,32,70,65,84,51,50,32,115,105,122,101,32,108,105,109,105,116,46,0
+        db 84,97,114,103,101,116,32,112,97,116,104,32,116,111,111,32,108,111,110,103,46,0
 kfm2_L_str_175:
-        db 67,97,110,110,111,116,32,111,112,101,110,32,115,111,117,114,99,101,46,0
+        db 70,105,108,101,32,101,120,99,101,101,100,115,32,70,65,84,51,50,32,115,105,122,101,32,108,105,109,105,116,46,0
 kfm2_L_str_176:
-        db 67,97,110,110,111,116,32,115,116,97,103,101,32,99,111,112,121,46,0
+        db 67,97,110,110,111,116,32,111,112,101,110,32,115,111,117,114,99,101,46,0
 kfm2_L_str_177:
-        db 83,111,117,114,99,101,32,114,101,97,100,32,102,97,105,108,101,100,46,0
+        db 67,97,110,110,111,116,32,115,116,97,103,101,32,99,111,112,121,46,0
 kfm2_L_str_178:
-        db 67,111,112,121,32,119,114,105,116,101,32,102,97,105,108,101,100,46,0
+        db 83,111,117,114,99,101,32,114,101,97,100,32,102,97,105,108,101,100,46,0
 kfm2_L_str_179:
-        db 83,111,117,114,99,101,32,108,101,110,103,116,104,32,99,104,97,110,103,101,100,46,0
+        db 67,111,112,121,32,119,114,105,116,101,32,102,97,105,108,101,100,46,0
 kfm2_L_str_180:
-        db 83,111,117,114,99,101,32,105,115,32,105,110,32,117,115,101,46,0
+        db 83,111,117,114,99,101,32,108,101,110,103,116,104,32,99,104,97,110,103,101,100,46,0
 kfm2_L_str_181:
-        db 67,97,110,110,111,116,32,99,111,109,109,105,116,32,109,111,118,101,46,0
+        db 83,111,117,114,99,101,32,105,115,32,105,110,32,117,115,101,46,0
 kfm2_L_str_182:
+        db 67,97,110,110,111,116,32,99,111,109,109,105,116,32,109,111,118,101,46,0
+kfm2_L_str_183:
         db 67,97,110,110,111,116,32,112,117,98,108,105,115,104,32,99,111,112,121,46,0
 virtual at kfm_bss
         align 8

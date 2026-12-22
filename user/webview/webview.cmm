@@ -78,57 +78,9 @@ void EventOpenDialog()
     wv_open_file_dialog();
 }
 
-enum { URL_SIZE=4095, FIND_Y=536-27 };
+#include "omnibox.cmm"
 
-void EventSearchWeb()
-{
-    dword i=0;
-    IF (!address[0]) RETURN;
-    IF (!search_engine[0]) { message=#search_disabled; RETURN; }
-    WHILE (search_engine[i]) {
-        next_url[i]=search_engine[i];
-        i++;
-    }
-    IF (!wv_encode_search(i)) { message=#address_limit; RETURN; }
-    wv_navigate_with_mode(#next_url,0);
-}
-
-// Explicit schemes and local paths take precedence over search. Also
-// recognize bare localhost and host:port for local development servers.
-enum { QUERY, HOST, EXPLICIT_URL };
-dword IsAddress()
-{
-    dword i;
-    dword host=0;
-    IF (address[0]=='/') RETURN EXPLICIT_URL;
-    FOR (i=0; address[i]; i++) {
-        byte c=address[i];
-        IF (c==' ') RETURN QUERY;
-        IF (c==':') RETURN (address[i+1]>='0' && address[i+1]<='9') ? HOST : EXPLICIT_URL;
-        IF (c=='.' || c=='/') host=1;
-    }
-    IF (host) RETURN HOST;
-    FOR (i=0; i<10; i++) IF (address[i]!=local_host[i]) RETURN QUERY;
-    RETURN HOST;
-}
-
-void EventSubmitOmnibox()
-{
-    dword i;
-    IF (!address[0]) RETURN;
-    SWITCH (IsAddress()) {
-        CASE QUERY: RETURN EventSearchWeb();
-        CASE EXPLICIT_URL: RETURN wv_navigate_with_mode(#address,0);
-    }
-    FOR (i=0; i<7; i++) next_url[i]=http_prefix[i];
-    FOR (i=0; address[i]; i++) {
-        IF (i==URL_SIZE-7) { message=#address_limit; RETURN; }
-        next_url[i+7]=address[i];
-    }
-    next_url[i+7]=0;
-    wv_navigate_with_mode(#next_url,0);
-}
-
+enum { FIND_Y=536-27 };
 void EventFindOpen()
 {
     form_focus=0;
