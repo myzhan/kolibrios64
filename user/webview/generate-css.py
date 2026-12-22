@@ -8,7 +8,7 @@ import tempfile
 
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parents[1] / 'tools'))
-from cmm64 import translate
+from cmm64 import translate, pattern_source
 from native_fasm import compile_c, fasm_source
 
 for name,prefix in [('css-values','wvc'), ('css-selectors','wvs'), ('css-background','wvb'), ('css-flex','wvf')]:
@@ -60,3 +60,9 @@ with tempfile.TemporaryDirectory() as tmp:
                       'typedef unsigned dword; typedef unsigned long addr;\n'+body)
     assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
     (here / 'find-run.inc').write_text(fasm_source(assembly,'wvfind','0'))
+
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(shutil.copy(here / 'history.cpp',tmp))
+    (Path(tmp)/'history-translated.h').write_text(pattern_source('history.h'))
+    assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
+    (here / 'history.inc').write_text(fasm_source(assembly,'wvhist','0'))

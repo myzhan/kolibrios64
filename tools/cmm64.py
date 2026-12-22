@@ -260,6 +260,24 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     return '\n'.join([*(pattern_source(Path(h).name) for h in patterns), body])
 
 
+def resolve_method_declarations(body, masked):
+    # Namespace-qualified definitions supply argument types omitted from
+    # C-- class declarations. Keep forward calls (including #callbacks) valid.
+    methods = {}
+    for m in re.finditer(r'\b(\w+)::(\w+)\s*\(([^()]*)\)\s*\{', masked):
+        methods[m[1],m[2]] = body[m.start(3):m.end(3)]
+    edits = []
+    for cls in re.finditer(r'\bstruct\s+(\w+)\s*\{([^{}]*)\}', masked):
+        for decl in re.finditer(r'\b(\w+)\s*\(\s*\)\s*;', cls[2]):
+            params = methods.get((cls[1],decl[1]))
+            if params:
+                at = cls.start(2)+decl.start()+decl[0].index('(')+1
+                edits.append((at, params))
+    for at, params in reversed(edits):
+        body = body[:at]+params+body[at:]
+    return body
+
+
 def pattern_source(name):
     source = (RUNTIME.parent/'patterns'/name).read_text()
     if name == 'checkbox.h':
@@ -277,7 +295,8 @@ def pattern_source(name):
         source = source.replace('strcmp(', 'cmm_compare(')
         source = source.replace('items.count = active;', 'items.truncate(active);')
         source = source.replace('active==1', 'active<=1')
-    return translate(source)
+    body = translate(source)
+    return resolve_method_declarations(body, LEX.sub(lambda m: " "*len(m[0]), body))
 
 
 def iconv_binding():
@@ -336,20 +355,7 @@ def translation_unit(source, addresses, pointers):
     if not any(('../lib/cursor.h' in bindings, uses_background, uses_console, '../lib/list_box.h' in bindings, uses_objects, uses_strings,
                 uses_ipc, uses_proc, uses_iconv, uses_clip, uses_http, uses_ini, uses_fs)):
         return 'c', runtime+'\n'+body
-    # Namespace-qualified definitions supply argument types omitted from
-    # C-- class declarations. Keep forward calls (including #callbacks) valid.
-    methods = {}
-    for m in re.finditer(r'\b(\w+)::(\w+)\s*\(([^()]*)\)\s*\{', masked):
-        methods[m[1],m[2]] = body[m.start(3):m.end(3)]
-    edits = []
-    for cls in re.finditer(r'\bstruct\s+(\w+)\s*\{([^{}]*)\}', masked):
-        for decl in re.finditer(r'\b(\w+)\s*\(\s*\)\s*;', cls[2]):
-            params = methods.get((cls[1],decl[1]))
-            if params:
-                at = cls.start(2)+decl.start()+decl[0].index('(')+1
-                edits.append((at, params))
-    for at, params in reversed(edits):
-        body = body[:at]+params+body[at:]
+    body = resolve_method_declarations(body, masked)
     forwards = []
     for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
         forwards.append(m[0]+';')

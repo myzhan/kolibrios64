@@ -334,8 +334,9 @@ encoding_menu_click:
         je      .done
         mov     [encoding_override],al
         mov     rbx,[active_tab]
-        mov     edx,[rbx+tab_at]
-        mov     [rbx+hist_encoding+rdx],al
+        mov     edx,eax
+        call    current_visit
+        mov     [rax+visit_encoding],dl
         mov     dword [focus_link],0
         mov     qword [form_focus],0
         lea     rdi,[form_slots]

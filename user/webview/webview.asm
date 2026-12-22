@@ -61,7 +61,7 @@ RECORD_SIZE = 20
 LINK_MAX = 512
 ICON_BYTES = 75*18*18*4
 TAB_MAX = 5
-HISTORY_MAX = 8
+HISTORY_ROWS = 7
 STYLE_BOLD = 1
 STYLE_ITALIC = 2
 STYLE_UNDERLINE = 4
@@ -267,7 +267,7 @@ hit_sample rb RECORD_SIZE
 include 'list-state.inc'
 links rb LINK_MAX*8
 history_listing db 1
-history_link_slots rb HISTORY_MAX
+history_link_slots rd HISTORY_ROWS+2
 link_count rd 1
 anchor_count rd 1
 anchors rb 256*12
@@ -398,6 +398,10 @@ start:
         mov     rax, [tab_store]
         mov     [active_tab], rax
         mov     dword [tab_total], 1
+        mov     rdi,rax
+        call    history_prepare
+        test    eax,eax
+        jz      quit
         test    r13b,r13b
         jnz     .long_url
         lea     rsi,[address]
@@ -568,6 +572,16 @@ include 'local-path.inc'
 include 'navigation.inc'
 include 'guide.inc'
 include 'history-page.inc'
+include 'history.inc'
+
+; PROCESS_BLOCK_RESIZE preserves the old block if growth fails.
+history_resize:
+        mov     rdx,rsi
+        mov     rsi,rdi
+        mov     edi,PROCESS_BLOCK_RESIZE
+        mov     eax,10
+        syscall
+        ret
 include 'docx.inc'
 include 'docx-format.inc'
 include 'docx-table.inc'

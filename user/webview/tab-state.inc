@@ -1,11 +1,12 @@
 DISCLOSURE_MAX = 64
 virtual at 0
-hist_url rb HISTORY_MAX*(URL_MAX+1)
-hist_pos rd HISTORY_MAX
-hist_encoding rb HISTORY_MAX
-hist_source rb HISTORY_MAX
+; _history and its collection in history.cpp. Active is one-based.
+tab_history rq 1
 tab_count rd 1
-tab_at rd 1
+tab_capacity rd 1
+tab_active rd 1
+align 8
+assert $ = 24
 tab_title rb 64
 tab_toggles rd DISCLOSURE_MAX
 tab_saved db ?
@@ -18,4 +19,15 @@ align 8
 tab_raw rq 1
 TAB_BYTES = $
 assert tab_raw+8 = TAB_BYTES
+end virtual
+
+virtual at 0
+visit_scroll rd 1
+visit_encoding db 1
+visit_source db 1
+align 4
+visit_page rd 1
+align 8
+visit_url rb URL_MAX+1
+VISIT_BYTES = $
 end virtual

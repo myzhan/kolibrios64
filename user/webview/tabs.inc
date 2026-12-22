@@ -1,8 +1,19 @@
+; RBX is the tab. Only use the returned entry until the next navigation.
+current_visit:
+        mov     eax,[rbx+tab_active]
+        dec     eax
+        imul    rax,VISIT_BYTES
+        add     rax,[rbx+tab_history]
+        ret
+
 remember_scroll:
-        mov     rax, [active_tab]
-        mov     ecx, [rax+tab_at]
-        mov     edx, [scroll_y]
-        mov     [rax+hist_pos+rcx*4], edx
+        mov     rbx,[active_tab]
+        cmp     dword [rbx+tab_active],0
+        je      .done
+        call    current_visit
+        mov     edx,[scroll_y]
+        mov     [rax+visit_scroll],edx
+.done:
         ret
 
 ; RAX points at the original document area. RCX points past the shared
@@ -115,18 +126,26 @@ allocate_tab:
         mov     eax, [tab_total]
         cmp     eax, TAB_MAX
         jae     .full
-        call    save_tab_document
-        mov     eax, [tab_total]
-        inc     dword [tab_total]
-        mov     [tab_index], eax
-        imul    eax, TAB_BYTES
-        mov     rdi, [tab_store]
-        add     rdi, rax
-        mov     [active_tab], rdi
-        mov     ecx, tab_raw
-        xor     eax, eax
+        imul    eax,TAB_BYTES
+        add     rax,[tab_store]
+        mov     rdi,rax
+        mov     ecx,tab_raw
+        xor     eax,eax
         rep stosb
+        sub     rdi,tab_raw
+        call    history_prepare
+        test    eax,eax
+        jz      .memory
+        call    save_tab_document
+        mov     eax,[tab_total]
+        inc     dword [tab_total]
+        call    set_active_tab
         clc
+        ret
+.memory:
+        lea     rax,[history_no_memory]
+        mov     [message],rax
+        stc
         ret
 .full:
         lea     rax,[link_tab_limit]
@@ -174,6 +193,11 @@ close_tab_at:
         imul    eax,TAB_BYTES
         mov     rdi,[tab_store]
         add     rdi,rax
+        push    rdi
+        push    rdx
+        call    history_release
+        pop     rdx
+        pop     rdi
         mov     r8,[rdi+tab_raw]
         lea     rsi, [rdi+TAB_BYTES]
         dec     dword [tab_total]

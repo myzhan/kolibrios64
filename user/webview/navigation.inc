@@ -11,64 +11,29 @@ navigate_with_mode:
         mov     ecx, URL_MAX
         call    copy_bounded_text
         call    remember_scroll
-        mov     rbx, [active_tab]
-        xor     eax, eax
-        cmp     dword [rbx+tab_count], 0
-        je      .slot
-        mov     eax, [rbx+tab_at]
-        inc     eax
-        cmp     eax, HISTORY_MAX
-        jb      .slot
-        lea     rsi, [rbx+hist_url+URL_MAX+1]
-        lea     rdi, [rbx+hist_url]
-        mov     ecx, (HISTORY_MAX-1)*(URL_MAX+1)/8
-        rep movsq
-        lea     rsi, [rbx+hist_pos+4]
-        lea     rdi, [rbx+hist_pos]
-        mov     ecx, HISTORY_MAX-1
-        rep movsd
-        lea     rsi, [rbx+hist_encoding+1]
-        lea     rdi, [rbx+hist_encoding]
-        mov     ecx, HISTORY_MAX-1
-        rep movsb
-        lea     rsi,[rbx+hist_source+1]
-        lea     rdi,[rbx+hist_source]
-        mov     ecx,HISTORY_MAX-1
-        rep movsb
-        mov     eax, HISTORY_MAX-1
-.slot:
         pop     rdx
-        mov     [rbx+hist_source+rax],dl
-        mov     [rbx+tab_at], eax
-        mov     dword [rbx+hist_pos+rax*4], 0
-        mov     [rbx+hist_encoding+rax],dh
-        lea     edx, [rax+1]
-        mov     [rbx+tab_count], edx
-        imul    eax, URL_MAX+1
-        lea     rdi, [rbx+rax+hist_url]
-        lea     rsi, [address]
-        mov     ecx, URL_MAX
-        call    copy_bounded_text
-        jmp     load_current
+        mov     rdi,[active_tab]
+        lea     rsi,[address]
+        call    history_add
+        test    eax,eax
+        jnz     load_current
+        lea     rax,[history_no_memory]
+        mov     [message],rax
 .done:
         ret
+history_no_memory db 'Not enough memory for browser history.',0
 
 history_back:
-        call    remember_scroll
-        mov     rbx, [active_tab]
-        cmp     dword [rbx+tab_at], 0
-        je      history_done
-        dec     dword [rbx+tab_at]
-        jmp     load_current
+        mov     esi,-1
+        jmp     history_move
 history_forward:
+        mov     esi,1
+history_move:
         call    remember_scroll
-        mov     rbx, [active_tab]
-        mov     eax, [rbx+tab_at]
-        inc     eax
-        cmp     eax, [rbx+tab_count]
-        jae     history_done
-        mov     [rbx+tab_at], eax
-        jmp     load_current
+        mov     rdi,[active_tab]
+        call    history_step
+        test    eax,eax
+        jnz     load_current
 history_done:
         ret
 
@@ -96,15 +61,14 @@ load_replacement:
         mov     rbx, [active_tab]
         mov     rax,[rbx+tab_raw]
         mov     [raw],rax
-        mov     eax, [rbx+tab_at]
-        mov     dl,[rbx+hist_source+rax]
+        call    current_visit
+        mov     dl,[rax+visit_source]
         mov     [source_mode],dl
-        mov     dl, [rbx+hist_encoding+rax]
-        mov     [encoding_override], dl
-        mov     edx, [rbx+hist_pos+rax*4]
-        mov     [restore_y], edx
-        imul    eax, URL_MAX+1
-        lea     rsi, [rbx+rax]
+        mov     dl,[rax+visit_encoding]
+        mov     [encoding_override],dl
+        mov     edx,[rax+visit_scroll]
+        mov     [restore_y],edx
+        lea     rsi,[rax+visit_url]
         lea     rdi, [url]
         mov     ecx, URL_MAX
         call    copy_bounded_text
@@ -322,9 +286,8 @@ http_url_changed:
         cmp     byte [asset_mode], 0
         jne     history_done
         mov     rbx, [active_tab]
-        mov     eax, [rbx+tab_at]
-        imul    eax, URL_MAX+1
-        lea     rdi, [rbx+rax]
+        call    current_visit
+        lea     rdi,[rax+visit_url]
         lea     rsi, [url]
         mov     ecx, URL_MAX
         call    copy_bounded_text
@@ -354,11 +317,10 @@ display_document:
         jc      .layout
         ; Keep one history slot, including for local shortcut chains.
         mov     rbx,[active_tab]
-        mov     eax,[rbx+tab_at]
-        mov     dword [rbx+hist_pos+rax*4],0
-        mov     byte [rbx+hist_encoding+rax],0
-        imul    eax,URL_MAX+1
-        lea     rdi,[rbx+rax]
+        call    current_visit
+        mov     dword [rax+visit_scroll],0
+        mov     byte [rax+visit_encoding],0
+        lea     rdi,[rax+visit_url]
         mov     ecx,URL_MAX
         call    copy_bounded_text
         jmp     load_replacement
@@ -417,6 +379,9 @@ set_scroll:
         ret
 
 open_link:
+        cmp     byte [history_listing],0
+        jne     open_history_link
+.read:
         call    read_link_reference
         jc      history_done
         cmp     byte [history_listing],0

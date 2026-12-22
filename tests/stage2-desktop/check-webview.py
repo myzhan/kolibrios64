@@ -353,6 +353,8 @@ def prepare(disk, converter_port=None):
             'HISTORY.URL': b'[InternetShortcut]\r\nURL=WebView:history\r\n',
             'LOOP.URL': b'[InternetShortcut]\nURL=/loop.url\n',
         }
+        for i in range(9):
+            pages[f'H{i}.HTM']=f'<title>Visit {i}</title><a href="/h{i+1}.htm">Next visit</a>'.encode()
         for name, contents in pages.items():
             page = Path(directory) / name
             page.write_bytes(contents)
@@ -589,6 +591,54 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.click(X+24,TOP+32)
     desktop.move(945,670)
     desktop.wait('history reopens the internal home page',lambda f:tab_label(f,1,'New tab'))
+    desktop.key('ctrl-w')
+    title('Welcome notes')
+    # A fresh tab starts with about:home. Cross multiple block growth
+    # boundaries, then check pages and back/forward after the old limit.
+    desktop.key('ctrl-t')
+    def second(label):
+        desktop.wait('history tab '+label,lambda f:tab_label(f,1,label))
+    second('New tab')
+    address('/h0.htm')
+    second('Visit 0')
+    for i in range(1,9):
+        desktop.click(X+20,TOP+14)
+        desktop.move(945,670)
+        second('Visit '+str(i))
+    address('/h8.htm')
+    desktop.key('ctrl-left')
+    second('Visit 7')
+    desktop.key('ctrl-right')
+    second('Visit 8')
+    desktop.key('ctrl-h')
+    second('History')
+    def history_line(frame,i,value):
+        return ui(frame,X+8,TOP+27+19*i,value,'0000ff',rows=13)
+    def newest(f):
+        return history_line(f,0,'Older visits') and history_line(f,1,'/h2.htm') and history_line(f,7,'/h8.htm')
+    def oldest(f):
+        return history_line(f,0,'about:home') and history_line(f,2,'/h1.htm') and history_line(f,3,'Newer visits')
+    def visit_row(i):
+        desktop.click(X+24,TOP+32+19*i)
+        desktop.move(945,670)
+    desktop.wait('newest history slice',newest)
+    visit_row(0)
+    desktop.wait('earliest visits retained',oldest)
+    visit_row(3)
+    desktop.wait('newer visits without recording the pager',newest)
+    visit_row(0)
+    desktop.wait('return to older slice',oldest)
+    visit_row(1)
+    second('Visit 0')
+    desktop.key('ctrl-left')
+    desktop.wait('history restores page after back',oldest)
+    desktop.key('ctrl-left')
+    second('Visit 8')
+    for i in reversed(range(8)):
+        desktop.key('ctrl-left')
+        second('Visit '+str(i))
+    desktop.key('ctrl-left')
+    second('New tab')
     desktop.key('ctrl-w')
     title('Welcome notes')
     address('/history.url')

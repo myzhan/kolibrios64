@@ -6,7 +6,6 @@ CLIENT_W = 748
 TAB_MAX = 5
 TAB_DEFAULT_WIDTH = 220
 TAB_HEIGHT = 20
-HISTORY_MAX = 8
 URL_MAX = 31
 PROCESS_PATH_BYTES = 32
 RAW_STORAGE = 64
@@ -159,6 +158,13 @@ include 'user/common/fileio.inc'
 include 'user/webview/tabs.inc'
 home_uri db 0
 link_tab_limit db 0
+history_no_memory db 0
+; The native allocator and the original history code are covered by the
+; separate history driver. These tabs contain only snapshot documents.
+history_prepare:
+        mov     eax,1
+        ret
+history_release:
 select_document_encoding:
 select_page_base:
 address_focus:

@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import platform
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -527,6 +528,12 @@ int main(void) {
 def check(assembler):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
+        sys.path.insert(0,str(ROOT/'tools'))
+        from cmm64 import pattern_source
+        (folder/'history-translated.h').write_text(pattern_source('history.h'))
+        subprocess.run(['c++','-std=c++17','-I',folder,'-I',ROOT/'user/webview',
+                        Path(__file__).with_name('webview-history.cpp'),'-o',folder/'history'],check=True)
+        subprocess.run([folder/'history'],check=True)
         src, blob = folder/'text.asm', folder/'text.bin'
         src.write_text(WRAPPER)
         subprocess.run([assembler, "-iInclude 'fasm2.inc'", src, blob], cwd=ROOT, check=True)
