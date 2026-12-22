@@ -377,29 +377,88 @@ click_page:
 .out:
         ret
 
-; Client coordinates to link id (EAX) and topmost image, if any (RBX).
+; One hit test for clicks, hover and context menus. Preserve client X/Y.
+; EAX link id, RBX image, R12 control. R13D is -1 for its label, positive
+; for a details summary key. A link nested inside a label takes priority.
 find_page_link:
+        push    rdi
+        push    rsi
+        xor     ebx,ebx
+        xor     r12d,r12d
+        xor     r13d,r13d
         cmp     edi,RIGHT_X
-        jae     .miss
+        jae     .no_link
         sub     esi,TOP_Y
         cmp     esi,VIEW_HEIGHT
-        jae     .miss
-        add     esi, [scroll_y]
+        jae     .no_link
+        add     esi,[scroll_y]
         mov     rdx,[records]
         mov     ecx,[total_glyphs]
         lea     r8,[hit_metrics]
-        push    rdi
-        push    rsi
         call    frag_at
+        test    eax,eax
+        js      .controls
+        imul    edx,eax,RECORD_SIZE
+        add     rdx,[records]
+        mov     ecx,eax
+        movzx   eax,word [rdx+18]
+        test    eax,eax
+        jnz     .done
+        mov     edx,[form_label_count]
+        lea     r8,[form_labels]
+.label:
+        test    edx,edx
+        jz      .no_link
+        cmp     ecx,[r8+fl_first]
+        jb      .next
+        cmp     ecx,[r8+fl_last]
+        jb      .target
+.next:
+        add     r8,FL_BYTES
+        dec     edx
+        jmp     .label
+.controls:
+        mov     edi,[rsp+8]
+        mov     esi,[rsp]
+        sub     esi,TOP_Y
+        mov     r8d,[scroll_y]
+        add     esi,r8d
+        lea     rdx,[form_slots]
+        mov     ecx,[form_count]
+        mov     r9d,VIEW_HEIGHT
+        call    form_control_at
+        mov     r12,rax
+        test    rax,rax
+        jnz     .no_link
+        mov     edi,[rsp+8]
+        mov     esi,[rsp]
+        sub     esi,TOP_Y
+        add     esi,[scroll_y]
+        call    find_image_link
+        test    eax,eax
+        jnz     .done
+        test    rbx,rbx
+        jz      .done
+        movzx   edx,byte [rbx+img_label]
+        dec     edx
+        cmp     edx,[form_label_count]
+        jae     .done
+        imul    edx,FL_BYTES
+        lea     r8,[form_labels]
+        add     r8,rdx
+.target:
+        mov     r13d,[r8+fl_disclosure]
+        test    r13d,r13d
+        jnz     .no_link
+        mov     r12,[r8+fl_target]
+        test    r12,r12
+        jz      .no_link
+        mov     r13d,-1
+.no_link:
+        xor     eax,eax
+.done:
         pop     rsi
         pop     rdi
-        test    eax,eax
-        js      find_image_link
-        xor     ebx,ebx
-        ret
-.miss:
-        xor     ebx,ebx
-        xor     eax,eax
         ret
 
 clear_browser_cache:

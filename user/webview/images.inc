@@ -259,6 +259,10 @@ image_cache_commit:
 
 include 'image-size.inc'
 place_image:
+        xor     eax,eax
+        cmp     qword [form_label_open],0
+        cmovne  eax,[form_label_count]
+        mov     [r15+img_label],al
         mov     word [r15+img_clip_h],0
         mov     dword [r15+img_viewport],0
         mov     eax,[img_src_length]

@@ -16,6 +16,7 @@ img_fit db 1
 img_position_x db 1
 img_position_y db 1
 img_clip_h rw 1
+img_label db 1                   ; one-based index for this layout
         align 4
 img_src_len rd 1
 img_viewport rd 1

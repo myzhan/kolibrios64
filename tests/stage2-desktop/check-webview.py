@@ -318,6 +318,11 @@ def prepare(disk, converter_port=None):
             'CJK.HTM': ('<meta charset="utf-8"><title>中文</title>A中文B<a href="child.htm">页</a>').encode(),
             'FOLD.HTM': (b'<title>Fold</title><details><summary>Options</summary>'
                          b'<input name=q size=8></details>After'),
+            'RADIO.HTM': (b'<title>Switches</title><form><input type=radio name=r checked>'
+                          b'<input type=radio name=r disabled><input type=radio name=r>'
+                          b'<input type=radio checked><input type=radio>'
+                          b'<input type=checkbox id=t><label for=t><img src="LOCAL.GIF" width=32 height=20></label>'
+                          b'<input type=submit value=Go></form>'),
             'FIELDS.HTM': (b'<title>Fields</title><form><input name=q size=8>'
                            b'<input type=password name=p size=8>'
                            b'<input id=opt type=checkbox><label for=opt>First</label>'
@@ -1024,6 +1029,38 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.click(X+8+48+13,TOP+15)
     desktop.move(945,670)
     desktop.wait('right half of a wide link',lambda f:ui(f,X+8,TOP+8,'Child content'))
+    def finger(f,x,y):
+        # Original engine/pointer.cur, hotspot (5,0), first two rows.
+        return h['pixels'](f,[(x,y),(x+1,y),(x-1,y+1),(x,y+1),(x+1,y+1)])==(
+            (68,)*3,(0,)*3,(68,)*3,(238,)*3,(229,)*3)
+    def hand_at(x,y,expected=True):
+        desktop.move(X+x,TOP+y)
+        desktop.wait(f'form hand {expected} at {x},{y}',
+                     lambda f:finger(f,X+x,TOP+y)==expected)
+    address('/radio.htm')
+    title('Switches')
+    def radio_state(first,third,last):
+        desktop.move(945,670)
+        desktop.wait(f'radio choices {first},{third},{last}',lambda f:
+                     all(ui(f,X+14+i*24,TOP+11,'o' if checked else ' ')
+                         for i,checked in ((0,first),(2,third),(3,True),(4,last))))
+    radio_state(True,False,False)
+    hand_at(17,16)
+    hand_at(40,16,False)
+    desktop.click(X+17,TOP+16)
+    desktop.key('right')
+    radio_state(False,True,False)
+    desktop.key('down')
+    radio_state(True,False,False)
+    desktop.key('up')
+    radio_state(False,True,False)
+    desktop.click(X+113,TOP+16)
+    radio_state(False,True,True)
+    hand_at(165,16)
+    desktop.click(X+165,TOP+16)
+    hand_at(209,16)
+    desktop.wait('image label toggles checkbox',lambda f:ui(f,X+134,TOP+11,'x'))
+    desktop.move(945,670)
     address('/fold.htm')
     title('Fold')
     def fold_state(expanded, edited=False):
@@ -1036,6 +1073,7 @@ def check(art, wheel_only=False, converter_port=None):
         desktop.click(X+20,TOP+14)
         desktop.move(945,670)
     fold_state(False)
+    hand_at(20,14)
     toggle_options()
     fold_state(True)
     desktop.click(X+15,TOP+36)
@@ -1053,6 +1091,9 @@ def check(art, wheel_only=False, converter_port=None):
     fold_state(False)
     address('/fields.htm')
     title('Fields')
+    hand_at(208,15)
+    hand_at(248,15)
+    hand_at(20,15,False)
     desktop.click(X+20,TOP+15)
     desktop.key('ctrl-v')
     desktop.click(X+13+16,TOP+15)
@@ -1102,10 +1143,6 @@ def check(art, wheel_only=False, converter_port=None):
     title('Hover fixture')
     def hover_url(f,value):
         return ui(f,X+6,BOTTOM+1,value,'404040','eaeaea')
-    def finger(f,x,y):
-        # Original engine/pointer.cur, hotspot (5,0), first two rows.
-        return h['pixels'](f,[(x,y),(x+1,y),(x-1,y+1),(x,y+1),(x+1,y+1)])==(
-            (68,)*3,(0,)*3,(68,)*3,(238,)*3,(229,)*3)
     def link_ink(f,color):
         return ui(f,X+8,TOP+8,'Follow',color,rows=14)
     desktop.wait('normal link color',lambda f:link_ink(f,'0000ff'))

@@ -1,6 +1,5 @@
 // Adapted from WebView engine/hit.h. K64 paints text after images.
-// Return -1 for a miss, 0 for an unlinked fragment covering a link,
-// otherwise the one-based link id. Coordinates are in document pixels.
+// Return the topmost glyph index for link and label lookup, -1 on a miss.
 int frag_at(dword _x, _y, records, count, metrics)
 {
     dword f, fx, fy, fw, fh, glyph, flags, index;
@@ -24,7 +23,7 @@ int frag_at(dword _x, _y, records, count, metrics)
             fh = DSBYTE[metrics + index * 2 + 1];
             IF (glyph >= 0x3000) && (glyph < 0xa000) fw += fw;
         }
-        IF (_x - fx < fw) && (_y - fy < fh) RETURN DSWORD[f+18];
+        IF (_x - fx < fw) && (_y - fy < fh) RETURN k;
     }
     RETURN -1;
 }

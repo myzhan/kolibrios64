@@ -252,6 +252,7 @@ link_color rd 1
 body_link_active rd 1
 hover_point rd 1
 hover_link rd 1
+hover_hand db 1
 cursor_finger rq 1
 hit_metrics rb 64
 hit_sample rb RECORD_SIZE

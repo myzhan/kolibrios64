@@ -36,15 +36,32 @@ refresh_hover:
         shr     eax,16
         mov     esi,eax
         call    find_page_link
+        mov     edx,1
+        test    eax,eax
+        jnz     set_hover
+        test    r13d,r13d
+        jg      set_hover
+        test    r12,r12
+        jz      clear_hover
+        mov     rdi,r12
+        call    form_is_clickable
+        mov     edx,eax
+        xor     eax,eax
         jmp     set_hover
 clear_hover:
         xor     eax,eax
+        xor     edx,edx
 set_hover:
+        cmp     dl,[hover_hand]
+        jne     .cursor
         cmp     eax,[hover_link]
-        je      .done
         mov     [hover_link],eax
+        ret
+.cursor:
+        mov     [hover_link],eax
+        mov     [hover_hand],dl
         xor     esi,esi
-        test    eax,eax
+        test    dl,dl
         jz      .select
         mov     rsi,[cursor_finger]
         test    rsi,rsi

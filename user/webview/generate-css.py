@@ -1,5 +1,6 @@
 """Regenerate WebView CSS, HTML tag scanning and entity code."""
 import os
+import re
 from pathlib import Path
 import shutil
 import sys
@@ -43,7 +44,11 @@ with tempfile.TemporaryDirectory() as tmp:
 with tempfile.TemporaryDirectory() as tmp:
     source = Path(tmp) / 'hit.c'
     body = translate((here / 'hit.cmm').read_text(), addresses=('records','metrics','f'))
+    forms = (here / 'form-hit.cmm').read_text()
+    body += translate(forms, addresses=('slots','ctrl','f'))
     source.write_text('typedef unsigned char byte; typedef unsigned short word; '
-                      'typedef unsigned dword; typedef unsigned long addr;\n'+body)
+                      'typedef unsigned dword; typedef unsigned long addr, qword;\n'+body)
     assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
-    (here / 'hit.inc').write_text(fasm_source(assembly,'wvh','0'))
+    checks = ''.join(f'assert {key} = {value}\n' for key,value in
+                     re.findall(r'^#define (\w+) (\d+)$',forms,re.M))
+    (here / 'hit.inc').write_text(checks+fasm_source(assembly,'wvh','0'))

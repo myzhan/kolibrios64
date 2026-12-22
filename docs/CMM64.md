@@ -378,7 +378,9 @@ python3 -B tools/cmm64.py tests/stage2-desktop/cmm/base64.h \
 
 桌面 WebView 的布局和 CSS 选择器通过 `wv_attr_span` 查询同一份 HTML 原文。返回值是原文中的地址和字节长度，页面释放后失效。布尔属性和空字符串的长度为 0，缺失的属性地址为 0。重复属性取第一项。修改 `tag-scan.cmm` 后运行 `python3 -B user/webview/generate-css.py` 更新 `css-selectors.inc`，再用 fasm2 汇编 WebView。
 
-WebView 的 `user/webview/hit.cmm` 将原版 `engine/hit.h` 的 `frag_at` 适配到 20 字节排版记录。生成器将 `records`、`metrics`、`f` 标记为 64 位地址。每次排版时从当前字体取得普通和下沉字符的命中尺寸。返回正数表示链接编号，0 表示命中无链接的字符，−1 表示还需检查图片。修改后用同一条 `generate-css.py` 命令更新 `hit.inc`。
+WebView 的 `user/webview/hit.cmm` 将原版 `engine/hit.h` 的 `frag_at` 适配到 20 字节排版记录。生成器将 `records`、`metrics`、`f` 标记为 64 位地址。每次排版时从当前字体取得普通和下沉字符的命中尺寸。返回值是最上层字符的下标，−1 表示继续查找控件和图片。链接和标签都使用这个下标，标签内的链接可独立打开。
+
+`user/webview/form-hit.cmm` 适配原版 `engine/form.h` 的控件命中、手形指针判断和单选框分组。控件地址和表单归属地址为 64 位，坐标、计数和类型仍为 32 位。生成器从模块中的数字常量生成 fasm2 断言，确保字段偏移和 `form-state.inc` 一致。修改这两个命中模块后运行 `python3 -B user/webview/generate-css.py` 更新 `hit.inc`。
 
 WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。运行 `python3 -B user/webview/generate-css.py` 时，生成器调用 `translate(..., pointers=('_s',))`，把调色板放进只读区并生成临时头文件。64 位适配层把 CSS 字节区间复制到限长缓冲区，供原版 GetColor 转小写。透明通道、渐变和 rgb() 继续由 64 位代码处理。
 

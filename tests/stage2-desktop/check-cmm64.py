@@ -81,6 +81,7 @@ def check_translation(work):
     colors = translate((browser/'colors.cmm').read_text(), pointers=('_s',))
     (work/'colors-translated.h').write_text(colors)
     hit = translate((browser/'hit.cmm').read_text(), addresses=('records','metrics','f'))
+    hit += translate((browser/'form-hit.cmm').read_text(), addresses=('slots','ctrl','f'))
     (work/'hit-translated.h').write_text(hit)
     special = translate((browser/'special.cmm').read_text(), addresses=('bufpos','buf_end'))
     (work/'special-translated.h').write_text(special)
@@ -113,15 +114,40 @@ int main(void) {
     metrics[32]=8;
     metrics[33]=16;
     assert(sizeof(struct record)==20);
-    assert(frag_at(23,10,(addr)cells,2,(addr)metrics)==2);
-    cells[1].link=0;
-    assert(frag_at(23,10,(addr)cells,2,(addr)metrics)==0);
-    cells[1].x=0xffff;
     assert(frag_at(23,10,(addr)cells,2,(addr)metrics)==1);
+    cells[1].link=0;
+    assert(frag_at(23,10,(addr)cells,2,(addr)metrics)==1);
+    cells[1].x=0xffff;
+    assert(frag_at(23,10,(addr)cells,2,(addr)metrics)==0);
     assert(frag_at(24,10,(addr)cells,2,(addr)metrics)==-1);
     cells[0].flags=128+6;
     assert(frag_at(8,12,(addr)cells,2,(addr)metrics)==-1);
-    assert(frag_at(8,28,(addr)cells,2,(addr)metrics)==1);
+    assert(frag_at(8,28,(addr)cells,2,(addr)metrics)==0);
+    _Alignas(8) byte slots[6][FC_BYTES]={0};
+    for (int i=0;i<6;i++) {
+        slots[i][fc_kind]=FC_RADIO;
+        slots[i][fc_name]='r';
+        slots[i][fc_checked]=1;
+        slots[i][fc_width]=20;
+        slots[i][fc_height]=22;
+        slots[i][fc_y]=30;
+    }
+    slots[1][fc_disabled]=1;
+    slots[2][fc_width]=0;
+    slots[3][fc_owner+4]=1;
+    slots[4][fc_name+1]='a';
+    assert(form_control_at(19,51,(addr)slots,6,30,22)==(addr)slots[5]);
+    assert(!form_control_at(19,51,(addr)slots,6,31,22));
+    assert(!form_control_at(20,51,(addr)slots,6,30,22));
+    assert(!form_control_at(19,52,(addr)slots,6,30,22));
+    assert(!form_is_clickable((addr)slots[1]) && form_is_clickable((addr)slots[0]));
+    assert(form_radio((addr)slots[0],(addr)slots,6,1)==(addr)slots[5]);
+    assert(form_radio((addr)slots[0],(addr)slots,6,-1)==(addr)slots[5]);
+    form_radio((addr)slots[0],(addr)slots,6,0);
+    for (int i=0;i<6;i++) assert(slots[i][fc_checked]==(i==0 || i==3 || i==4));
+    slots[0][fc_name]=slots[5][fc_name]=0;
+    form_radio((addr)slots[5],(addr)slots,6,0);
+    assert(slots[0][fc_checked] && slots[5][fc_checked]);
     assert(frag_at(8,29,(addr)cells,2,(addr)metrics)==-1);
     char link[]="[InternetShortcut]\\nuRl=http://example/\\nextra";
     assert(!HandleUrlFiles((addr)"test.txt",(addr)link));

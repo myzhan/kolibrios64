@@ -1,0 +1,77 @@
+// Adapted from browser/engine/form.h. The generator also emits fasm2
+// assertions for these offsets into K64's form-state.inc control slots.
+#define FC_BYTES 872
+#define fc_owner 16
+#define fc_x 40
+#define fc_y 44
+#define fc_width 48
+#define fc_kind 52
+#define fc_disabled 56
+#define fc_checked 57
+#define fc_name 88
+#define fc_height 856
+#define FC_CHECK 3
+#define FC_RADIO 4
+#define FC_SUBMIT 5
+#define FC_RESET 7
+#define FC_SELECT 9
+
+// Called after testing text and before images, in reverse paint order.
+// Only controls entirely inside the viewport are drawn by paint_forms.
+qword form_control_at(dword _x, _y, slots, count, scroll, height)
+{
+    dword f, y, h;
+    WHILE (count) {
+        count--;
+        f = slots + count * FC_BYTES;
+        IF (_x - DSDWORD[f + fc_x] >= DSDWORD[f + fc_width]) CONTINUE;
+        y = DSDWORD[f + fc_y];
+        h = DSDWORD[f + fc_height];
+        IF (h > height) || (y - scroll > height - h) CONTINUE;
+        IF (_y - y < h) RETURN f;
+    }
+    RETURN 0;
+}
+
+int form_is_clickable(dword ctrl)
+{
+    dword kind;
+    IF (DSBYTE[ctrl + fc_disabled]) RETURN 0;
+    kind = DSDWORD[ctrl + fc_kind];
+    IF (kind == FC_SUBMIT) || (kind == FC_CHECK) || (kind == FC_RADIO) RETURN 1;
+    IF (kind == FC_RESET) || (kind == FC_SELECT) RETURN 1;
+    RETURN 0;
+}
+
+// A zero step activates the clicked radio. Arrow keys wrap within the
+// same named group and skip disabled or invisible controls. All members,
+// including hidden ones, participate in clearing the previous selection.
+qword form_radio(dword ctrl, slots, count, int step)
+{
+    dword f, i, k;
+    f = ctrl;
+    IF (DSBYTE[ctrl + fc_name]) {
+        FOR (i = 0; i < count; i++) {
+            IF (step < 0) {
+                IF (f == slots) f += count * FC_BYTES;
+                f -= FC_BYTES;
+            } ELSE {
+                f += FC_BYTES;
+                IF (f == slots + count * FC_BYTES) f = slots;
+            }
+            IF (f == ctrl) BREAK;
+            IF (DSDWORD[f + fc_kind] != FC_RADIO) CONTINUE;
+            IF (DSQWORD[f + fc_owner] != DSQWORD[ctrl + fc_owner]) CONTINUE;
+            k = 0;
+            WHILE (k < 256) && (DSBYTE[f + fc_name + k] == DSBYTE[ctrl + fc_name + k]) {
+                IF (!DSBYTE[f + fc_name + k]) BREAK;
+                k++;
+            }
+            IF (k == 256) || (DSBYTE[f + fc_name + k]) || (DSBYTE[ctrl + fc_name + k]) CONTINUE;
+            IF (!step) DSBYTE[f + fc_checked] = 0;
+            ELSE IF (!DSBYTE[f + fc_disabled]) && (DSDWORD[f + fc_width]) RETURN f;
+        }
+    }
+    IF (!step) DSBYTE[ctrl + fc_checked] = 1;
+    RETURN ctrl;
+}

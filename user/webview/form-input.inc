@@ -1,28 +1,20 @@
 form_click:
-        lea     r12,[form_slots]
-        mov     ecx,[form_count]
-        lea     r8d,[rsi-TOP_Y]
-        add     r8d,[scroll_y]
-.next:
-        test    ecx,ecx
-        jz      form_label_click
-        mov     eax,edi
-        sub     eax,[r12+fc_x]
-        cmp     eax,[r12+fc_width]
-        jae     .skip
-        mov     edx,r8d
-        sub     edx,[r12+fc_y]
-        cmp     edx,[r12+fc_height]
-        jb      .found
-.skip:
-        add     r12,FC_BYTES
-        dec     ecx
-        jmp     .next
-.found:
-        call    selection_clear
-        mov     dword [focus_link],0
+        call    find_page_link
+        test    r13d,r13d
+        jg      toggle_disclosure
+        test    r12,r12
+        jz      selection_start
         cmp     byte [r12+fc_disabled],0
         jne     .done
+        call    selection_clear
+        mov     dword [focus_link],0
+        test    r13d,r13d
+        jz      .direct
+        cmp     dword [r12+fc_kind],FC_PASSWORD
+        jbe     form_key.focus
+.direct:
+        mov     eax,edi
+        sub     eax,[r12+fc_x]
         mov     [form_focus],r12
 .activate:
         mov     edx,[r12+fc_kind]
@@ -83,28 +75,8 @@ form_click:
         loop    .clear
         jmp     .restyle
 .radio:
-        lea     r8,[form_slots]
-        mov     r9d,[form_count]
-        mov     rdx,[r12+fc_owner]
-.group:
-        cmp     [r8+fc_owner],rdx
-        jne     .advance
-        cmp     dword [r8+fc_kind],FC_RADIO
-        jne     .advance
-        lea     rsi,[r12+fc_name]
-        lea     rdi,[r8+fc_name]
-.compare:
-        lodsb
-        scasb
-        jne     .advance
-        test    al,al
-        jnz     .compare
-        mov     byte [r8+fc_checked],0
-.advance:
-        add     r8,FC_BYTES
-        dec     r9d
-        jnz     .group
-        mov     byte [r12+fc_checked],1
+        xor     ecx,ecx
+        call    radio_group
 .changed:
         ; Synchronize the entire radio group before matching any selectors.
         lea     r13,[form_slots]
@@ -137,6 +109,13 @@ form_click:
         pop     rbx
         ret
 
+; ECX is the direction for navigation or zero for activation.
+radio_group:
+        mov     rdi,r12
+        lea     rsi,[form_slots]
+        mov     edx,[form_count]
+        jmp     form_radio
+
 form_key:
         mov     r12,[form_focus]
         cmp     dl,1
@@ -155,6 +134,26 @@ form_key:
         je      form_click.activate
         cmp     dl,0x1c
         je      form_click.activate
+        cmp     dword [r12+fc_kind],FC_RADIO
+        jne     .select
+        mov     ecx,-1
+        cmp     dl,0x4b
+        je      .radio
+        cmp     dl,0x48
+        je      .radio
+        mov     ecx,1
+        cmp     dl,0x4d
+        je      .radio
+        cmp     dl,0x50
+        jne     .done
+.radio:
+        call    radio_group
+        cmp     rax,r12
+        je      .done
+        mov     r12,rax
+        call    .focus
+        jmp     form_click.radio
+.select:
         cmp     dword [r12+fc_kind],FC_SELECT
         jne     .done
         cmp     dl,0x50
@@ -285,65 +284,8 @@ swap_form_fields:
         mov     [r12+fc_selected],cl
         ret
 
-; Hit-test only the rendered text of a label. A hyperlink inside a label
-; keeps its own navigation and drag behaviour.
-form_label_click:
-        lea     r13,[form_labels]
-        mov     r14d,[form_label_count]
-.next:
-        test    r14d,r14d
-        jz      selection_start
-        mov     r12,[r13+fl_target]
-        test    r12,r12
-        jnz     .range
-        cmp     dword [r13+fl_disclosure],0
-        je      .skip
-.range:
-        mov     ecx,[r13+fl_last]
-        cmp     ecx,[total_glyphs]
-        cmova   ecx,[total_glyphs]
-        mov     eax,[r13+fl_first]
-        sub     ecx,eax
-        jbe     .skip
-        imul    eax,RECORD_SIZE
-        add     rax,[records]
-        mov     rbx,rax
-.glyph:
-        cmp     word [rbx+18],0
-        jne     .advance
-        movzx   edx,word [rbx]
-        sub     edx,edi
-        neg     edx
-        call    glyph_hit_size
-        cmp     edx,r8d
-        jae     .advance
-        lea     edx,[rsi-TOP_Y]
-        add     edx,[scroll_y]
-        call    glyph_relative_y
-        cmp     edx,r9d
-        jb      .activate
-.advance:
-        add     rbx,RECORD_SIZE
-        dec     ecx
-        jnz     .glyph
-.skip:
-        add     r13,FL_BYTES
-        dec     r14d
-        jmp     .next
-.activate:
-        mov     eax,[r13+fl_disclosure]
-        test    eax,eax
-        jnz     toggle_disclosure
-        cmp     byte [r12+fc_disabled],0
-        jne     selection_start
-        call    selection_clear
-        mov     dword [focus_link],0
-        cmp     dword [r12+fc_kind],FC_PASSWORD
-        jbe     form_key.focus
-        mov     [form_focus],r12
-        jmp     form_click.activate
-
 toggle_disclosure:
+        mov     eax,r13d
         call    disclosure_toggle_key
         mov     qword [form_focus],0
         mov     dword [focus_link],0

@@ -19,11 +19,6 @@ selection_all:
 selection_start:
         call    selection_clear
         mov     dword [focus_link],0
-        push    rdi
-        push    rsi
-        call    find_page_link
-        pop     rsi
-        pop     rdi
         mov     [select_link],eax
         mov     [drag_x],edi
         mov     [drag_y],esi
