@@ -68,6 +68,21 @@ icons.draw(10,10,32,32,0,0);
 python3 -B tools/cmm64.py user/imgedit/imgedit.c --emit asm -o user/imgedit/core.inc
 ```
 
+### Icon Editor
+
+从 Graphics → IconEdit 打开，或在“运行”输入 `iconedit /write.bmp`。不带参数时优先读取已有的 `/WRITE.BMP`，否则创建 32×32 画布。最大 256×256。编辑器取第一帧的 RGB，保存时不保留透明通道。
+
+- P、I、F、L、R、B、S、Q 分别切换铅笔、吸管、填充、直线、矩形、实心矩形、选区和屏幕取图。左右键分别使用颜色 1 和 2，点击当前色块交换两色。点击屏幕取图工具后，在客户区单击采集鼠标周围的画面。
+- Ctrl+方向键循环移动，Ctrl+L 和 Ctrl+R 旋转，滚轮或加减键缩放。Resize 输入 `48x32` 后按 Enter，保留左上角内容。Z、Y 撤销和重做，最多记录 24 步。
+- 选区可裁剪，用 Ctrl+C、Ctrl+X、Ctrl+V 与系统图像剪贴板交换 BGR24。无选区时复制整图，粘贴从左上角开始。Ctrl+T 在浅色和深色背景预览，按任意键返回。
+- Ctrl+O 选择文件。Ctrl+S 在 `/tmp0/1` 目录下按序导出 `icon_1.png` 等，该目录不存在时使用根目录。F4 设置路径，F2 写入指定 BMP 或 PNG，F3 重读。Set BGR 将当前图像平铺到桌面。
+
+C-- 编译器支持 `dword CursorPencil = FROM "cursors/pencil.cur";` 形式的局部资源声明，路径相对源文件且限定在其目录内。生成的只读字节数组可传给 `CustomCursor.Load(#CursorPencil,sizeof(CursorPencil))`。Set 选用光标，Restore 恢复默认光标并保留句柄，Delete 释放句柄。
+
+```sh
+python3 -B tools/cmm64.py user/iconedit/iconedit.c --emit asm -o user/iconedit/core.inc
+```
+
 ### 截图与图像保存
 
 `CopyScreen` 把逻辑桌面的矩形从同一份内核快照分批拷贝成紧排列 BGR，成功返回 1。调用者需提供至少宽 × 高 × 3 字节的可写空间。`save_image` 直接使用 BGR 缓冲区，写入 PNG，成功返回 0，失败返回静态错误字符串地址。

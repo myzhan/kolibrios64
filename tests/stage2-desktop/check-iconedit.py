@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise IconEdit from the Graphics menu and decode its exported BMP."""
+"""Exercise IconEdit from the Graphics menu and verify BMP and PNG exports."""
 
 import argparse
 from io import BytesIO
@@ -14,7 +14,8 @@ from fixture_manifest import fixture_manifest
 
 desktop = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 ROOT = desktop['ROOT']
-Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
+model = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))
+Fat32 = model['Fat32']
 CLIENT_X, CLIENT_Y = 100, 124
 
 
@@ -54,7 +55,7 @@ def check(art, disk):
         ui.wait(label, lambda frame: desktop['pixels'](frame, points) == tuple(colors))
 
     def preview(label, x, y, color):
-        wait_pixels(label, [(CLIENT_X + 290 + x, CLIENT_Y + 12 + y)], [color])
+        wait_pixels(label, [(CLIENT_X + 462 + x, CLIENT_Y + 340 + y)], [color])
 
     def type_path(value):
         ui.key('f4')
@@ -67,41 +68,130 @@ def check(art, disk):
     ui.click(300, 648)                 # IconEdit
     expected = source()
     preview('top-down BMP appears in the live icon preview', 3, 28, expected.getpixel((3, 28)))
-    click(272, 204)
-    click(8 + 8 * 5 + 2, 12 + 8 * 7 + 2)
-    expected.putpixel((5, 7), (255, 255, 0))
-    preview('palette color paints the enlarged grid and live icon', 5, 7, (255, 255, 0))
-    ui.move(CLIENT_X + 8 + 8 * 6 + 2, CLIENT_Y + 12 + 8 * 8 + 2)
-    for buttons in (2, 0):
-        desktop['runtime']['monitor'](art, f'mouse_button {buttons}')
-        time.sleep(.15)
-    expected.putpixel((6, 8), (0, 0, 0))
-    preview('right button erases a pixel', 6, 8, (0, 0, 0))
-    click(300, 49 + 3 * 22 + 5)
-    expected = expected.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-    preview('vertical flip', 5, 24, (255, 255, 0))
-    click(300, 49 + 4 * 22 + 5)
-    expected = expected.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    preview('horizontal flip', 26, 24, (255, 255, 0))
-    click(300, 49 + 5 * 22 + 5)
-    expected = expected.transpose(Image.Transpose.ROTATE_180)
-    preview('combined flip', 5, 7, (255, 255, 0))
+    def grid(x,y):
+        return CLIENT_X+64+11*x+4,CLIENT_Y+80+11*y+4
+
+    def right(x,y):
+        ui.move(*grid(x,y))
+        for buttons in (2,0):
+            desktop['runtime']['monitor'](art,f'mouse_button {buttons}')
+            time.sleep(.15)
+
+    # Decode each original monochrome CUR independently of the OS loader.
+    for key,name in zip('iflrbsp',('pipette','fill','line','rectangle','bar','select','pencil')):
+        cur=(ROOT/'user/iconedit/cursors'/(name+'.cur')).read_bytes()
+        hot_x,hot_y=struct.unpack_from('<HH',cur,10)
+        x,y=grid(12,13)
+        points=[]
+        colors=[]
+        for j in range(32):
+            for i in range(32):
+                offset=(31-j)*4+i//8
+                bit=128>>(i%8)
+                if not cur[198+offset]&bit:
+                    start=66 if cur[70+offset]&bit else 62
+                    points.append((x-hot_x+i,y-hot_y+j))
+                    colors.append(tuple(cur[start:start+3][::-1]))
+        assert points
+        ui.key(key)
+        ui.move(x,y)
+        ui.wait(name+' cursor and hotspot',lambda f:desktop['pixels'](f,points)==tuple(colors))
+
+    yellow=(255,255,0)
+    secondary=(191,202,210)
+    click(456+2*18+5,135+4*18+5)
+    ui.click(*grid(5,7))
+    expected.putpixel((5,7),yellow)
+    preview('palette color paints the enlarged grid and live icon',5,7,yellow)
+    right(6,8)
+    expected.putpixel((6,8),secondary)
+    preview('right button paints the secondary color',6,8,secondary)
+    click(286,11)
+    expected=expected.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    preview('vertical flip',5,24,yellow)
+    click(256,11)
+    expected=expected.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    preview('horizontal flip',26,24,yellow)
+    for turn in range(2):
+        ui.key('ctrl-r')
+        expected=expected.transpose(Image.Transpose.ROTATE_270)
+    preview('two clockwise turns',5,7,yellow)
+    ui.key('ctrl-right')
+    preview('shift',6,7,yellow)
+    ui.key('ctrl-z')
+    preview('undo shift',5,7,yellow)
     type_path('/bad.bmp')
     ui.key('f3')
     preview('invalid bitmap preserves the current icon', 5, 7, (255, 255, 0))
     type_path('/out.bmp')
     ui.key('f2')
-    click(300, 49 + 2 * 22 + 5)
-    preview('clear icon', 5, 7, (0, 0, 0))
+    click(541,12)
+    preview('clear icon',5,7,secondary)
     ui.key('f3')
     preview('saved bitmap reloads', 5, 7, (255, 255, 0))
-    click(300, 49 + 6 * 22 + 5)
-    point = (513, 500)
+    click(647,13)
+    point = (851, 500)
     wait_pixels('icon tiles the desktop', [point],
                 [expected.getpixel(tuple(value % 32 for value in point))])
     with Image.open(BytesIO(Fat32(disk.read_bytes()).read('/OUT.BMP'))) as saved:
         assert saved.size == expected.size and saved.convert('RGB').tobytes() == expected.tobytes()
-    print('PASS: IconEdit menu route, BMP loading, palette, flips, malformed input, clear, save/reload and tiled background')
+    # A drag is one history operation. Filling inside must stop at the outline.
+    click(541,12)
+    ui.key('r')
+    ui.drag(grid(2,3),grid(8,7))
+    preview('rectangle',8,4,yellow)
+    preview('empty rectangle center',3,4,secondary)
+    ui.key('z')
+    preview('undo entire rectangle',8,4,secondary)
+    ui.key('y')
+    preview('redo rectangle',8,4,yellow)
+    ui.key('f')
+    ui.click(*grid(4,4))
+    preview('flood fills center',3,4,yellow)
+    preview('flood respects border',9,4,secondary)
+    ui.key('s')
+    ui.drag(grid(2,3),grid(8,7))
+    ui.key('ctrl-c')
+    click(541,12)
+    ui.key('ctrl-v')
+    preview('paste selection at origin',0,0,yellow)
+    preview('paste bounds',7,0,secondary)
+    ui.key('s')
+    ui.drag(grid(0,0),grid(8,5))
+    click(398,12)
+    ui.key('ctrl-r')
+    type_path('/crop.png')
+    ui.key('f2')
+    def exported(_):
+        try:
+            data=Fat32(disk.read_bytes()).read('/CROP.PNG')
+            with Image.open(BytesIO(data)) as png:
+                return png.convert('RGB')
+        except (ValueError, OSError, KeyError, model['Fat32Error']):
+            return None
+    saved=ui.wait('rotated PNG stored on disk',exported)
+    cropped=Image.new('RGB',(9,6),secondary)
+    cropped.paste(yellow,(0,0,7,5))
+    expected=cropped.transpose(Image.Transpose.ROTATE_270)
+    assert saved.size==expected.size and saved.tobytes()==expected.tobytes()
+    click(650,318)
+    for key in ('1','2','x','8','ret'):
+        ui.key(key)
+    preview('resize retains the top left',1,2,yellow)
+    preview('resize extends with secondary color',11,7,secondary)
+    ui.key('ctrl-s')
+    def numbered(_):
+        try:
+            data=Fat32(disk.read_bytes()).read('/ICON_1.PNG')
+            with Image.open(BytesIO(data)) as png:
+                return png.convert('RGB')
+        except (ValueError, OSError, KeyError, model['Fat32Error']):
+            return None
+    resized=ui.wait('numbered PNG export',numbered)
+    expanded=Image.new('RGB',(12,8),secondary)
+    expanded.paste(expected,(0,0))
+    assert resized.size==expanded.size and resized.tobytes()==expanded.tobytes()
+    print('PASS IconEdit palette, drawing, transforms, history, clipboard, crop, BMP, PNG and desktop tile')
 
 
 if __name__ == '__main__':

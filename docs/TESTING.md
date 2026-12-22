@@ -1577,7 +1577,7 @@ python3 tests/stage2-desktop/check-usb-storage.py build/test-usb/removable \
 
 ## IconEdit
 
-`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 iconedit` 从 Graphics 菜单启动应用，检查 BMP 的加载与拒绝、调色板、绘制和擦除、三种翻转、清空、保存重读和背景平铺。宿主用 Pillow 独立解码保存的 BMP，并逐像素核对。
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 iconedit` 从 Graphics 菜单启动应用，按原版 CUR 文件的调色板、掩码及热点检查七个工具光标。测试覆盖 BMP 加载及错误回退、左右键绘制、翻转、旋转、平移、撤销重做、矩形和区域填充、剪贴板复制粘贴、裁剪、调整画布、清空、重读和背景平铺。宿主用 Pillow 解码指定路径的 BMP、PNG 和自动编号 PNG，逐像素比对。
 
 ## Image Filtering
 

@@ -1,0 +1,171 @@
+// Each history entry owns one complete image, including its dimensions.
+// A drag takes one snapshot, shared by the previews of all its endpoints.
+#define HISTORY 24
+int w,h,zoom=11,canvas_x,canvas_y,tool;
+int start_x,start_y,end_x,end_y,dragging,selected;
+dword color1=0,color2=0xbfcad2,ink;
+const char *message;
+addr picture,history[HISTORY],future[HISTORY];
+int past_count,future_count;
+dword *pixels;
+enum {PENCIL,PICK,FILL,LINE,RECT,BAR,SELECT,CAPTURE};
+int smaller(int a,int b) { return a<b ? a : b; }
+int larger(int a,int b) { return a>b ? a : b; }
+int clamp(int n,int maxval) { return smaller(larger(n,0),maxval); }
+dword *data_of(addr handle) { return (dword *)((libimg_image *)handle)->imgsrc; }
+void adopt(addr handle) {
+    picture=handle;
+    w=((libimg_image *)handle)->w;
+    h=((libimg_image *)handle)->h;
+    pixels=data_of(handle);
+    selected=dragging=0;
+}
+void push(addr *items,int *count,addr handle) {
+    if (*count==HISTORY) {
+        img_destroy(items[0]);
+        for (int i=1;i<HISTORY;i++) items[i-1]=items[i];
+        --*count;
+    }
+    items[(*count)++]=handle;
+}
+void replace_image(addr handle) {
+    if (picture) push(history,&past_count,picture);
+    while (future_count) img_destroy(future[--future_count]);
+    adopt(handle);
+}
+bool snapshot() {
+    addr copy=img_create(w,h,IMAGE_BPP32);
+    if (!copy) { message="Not enough memory"; return false; }
+    memmov((addr)data_of(copy),(addr)pixels,w*h*4);
+    replace_image(copy);
+    return true;
+}
+void undo(bool redo) {
+    if (redo && future_count) {
+        push(history,&past_count,picture);
+        adopt(future[--future_count]);
+    } else if (!redo && past_count) {
+        push(future,&future_count,picture);
+        adopt(history[--past_count]);
+    }
+}
+void new_canvas(int width,int height,bool keep) {
+    addr handle=img_create(width,height,IMAGE_BPP32);
+    if (!handle) { message="Not enough memory"; return; }
+    dword *dest=data_of(handle);
+    for (int y=0;y<height;y++) for (int x=0;x<width;x++)
+        dest[y*width+x]=keep && x<w && y<h ? pixels[y*w+x] : color2;
+    replace_image(handle);
+}
+void shift(int dx,int dy) {
+    if (!snapshot()) return;
+    dword *old=data_of(history[past_count-1]);
+    for (int y=0;y<h;y++) for (int x=0;x<w;x++)
+        pixels[y*w+x]=old[((y+h-dy)%h)*w+(x+w-dx)%w];
+}
+void stroke(int x,int y,int u,int v) {
+    int dx=larger(u-x,x-u),dy=-larger(v-y,y-v),err=dx+dy;
+    while (true) {
+        pixels[y*w+x]=ink;
+        if (x==u && y==v) return;
+        int e=err*2;
+        if (e>=dy) { err+=dy; x+=x<u ? 1 : -1; }
+        if (e<=dx) { err+=dx; y+=y<v ? 1 : -1; }
+    }
+}
+void flood(int x,int y) {
+    dword old=pixels[y*w+x];
+    if (ink==old) return;
+    int *queue=(int *)cmm_try_allocate(w*h*4);
+    if (!queue) { message="Not enough memory"; return; }
+    int end=1;
+    queue[0]=y*w+x;
+    pixels[y*w+x]=ink;
+    for (int i=0;i<end;i++) {
+        int at=queue[i];
+        for (int j=0;j<4;j++) {
+            if ((j==0 && at%w==0) || (j==1 && at%w==w-1)) continue;
+            int n=at+(j==0 ? -1 : j==1 ? 1 : j==2 ? -w : w);
+            if (n>=0 && n<w*h && pixels[n]==old) {
+                pixels[n]=ink;
+                queue[end++]=n;
+            }
+        }
+    }
+    cmm_release(queue);
+}
+void shape(int x,int y) {
+    if (tool==PENCIL) stroke(end_x,end_y,x,y);
+    else if (tool!=SELECT) {
+        memmov((addr)pixels,(addr)data_of(history[past_count-1]),w*h*4);
+        if (tool==LINE) stroke(start_x,start_y,x,y);
+        else for (int j=smaller(start_y,y);j<=larger(start_y,y);j++)
+            for (int i=smaller(start_x,x);i<=larger(start_x,x);i++)
+                if (tool==BAR || j==y || j==start_y || i==x || i==start_x) pixels[j*w+i]=ink;
+    }
+    end_x=x; end_y=y;
+}
+void pick_color(dword color,bool right) {
+    if (right) color2=color; else color1=color;
+    int i=0;
+    while (i<12 && last_used_colors[i]!=color) i++;
+    while (i>0) { last_used_colors[i]=last_used_colors[i-1]; i--; }
+    last_used_colors[0]=color;
+}
+void capture_screen() {
+    qword pos=cmm_menu_geometry();
+    int x=clamp((short)pos+mouse.x-w/2,screen.w-w);
+    int y=clamp((short)(pos>>16)+mouse.y-h/2,screen.h-h);
+    ImgBuffer rgb(w*h*3);
+    if (!rgb.p || !CopyScreen((addr)rgb.p,x,y,w,h)) { message="Capture failed"; return; }
+    if (!snapshot()) return;
+    for (int i=0;i<w*h;i++) pixels[i]=img_bgr(rgb.p+3*i);
+    tool=PENCIL;
+}
+enum {CROP=30,COPY,CUT,PASTE};
+void region(int action) {
+    int x=selected ? smaller(start_x,end_x) : 0,y=selected ? smaller(start_y,end_y) : 0;
+    int cols=selected ? larger(start_x,end_x)-x+1 : w,rows=selected ? larger(start_y,end_y)-y+1 : h;
+    if (action==CROP) {
+        if (!selected) { message="Select a region first"; return; }
+        addr part=img_create(cols,rows,IMAGE_BPP32);
+        if (!part) return;
+        for (int j=0;j<rows;j++)
+            memmov((addr)(data_of(part)+cols*j),(addr)(pixels+(j+y)*w+x),cols*4);
+        replace_image(part);
+        return;
+    }
+    if (action==PASTE) {
+        qword revision;
+        long count=cmm_clip_count(&revision);
+        CmmClipMeta meta;
+        long n=count>0 ? cmm_clip_read((dword)count-1,NULL,0,revision,&meta) : 0;
+        if (n<31 || n>8*1024*1024 || meta.type!=1) { message="No clipboard image"; return; }
+        ImgBuffer input(n);
+        if (!input.p || cmm_clip_read((dword)count-1,input.p,n,revision,&meta)!=n) return;
+        dword *header=(dword *)input.p;
+        unsigned u=header[2],v=header[3];
+        if (header[0]!=n || header[1]!=1 || header[4]!=24 || !u || !v ||
+            u>65535 || v>65535 || 28+3UL*u*v!=(qword)n || !snapshot()) return;
+        for (int j=0;j<smaller(h-y,v);j++) for (int i=0;i<smaller(w-x,u);i++)
+            pixels[(y+j)*w+x+i]=img_bgr(input.p+28+3*(j*u+i));
+        return;
+    }
+    // ANIMAGE BGR24 layout, also consumed by ClipView.
+    unsigned bytes=28+cols*rows*3;
+    ImgBuffer block(bytes);
+    if (!block.p) return;
+    dword *header=(dword *)block.p;
+    header[0]=bytes; header[1]=1; header[2]=cols; header[3]=rows;
+    header[4]=24; header[5]=header[6]=0;
+    byte *out=block.p+28;
+    for (int j=0;j<rows;j++) for (int i=0;i<cols;i++) {
+        dword c=pixels[(y+j)*w+x+i];
+        *out++=c; *out++=c>>8; *out++=c>>16;
+    }
+    if (cmm_call(13,6,(addr)block.p,bytes,1)) { message="Copy failed"; return; }
+    if (action==CUT && snapshot()) {
+        for (int j=0;j<rows;j++) for (int i=0;i<cols;i++) pixels[(y+j)*w+x+i]=color2;
+    }
+    message="Copied";
+}

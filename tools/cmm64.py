@@ -84,7 +84,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             if header not in patterns:
                 patterns.append(header)
             return ''
-        if header not in ('../lib/obj/libimg.h','../lib/kolibri.h','../lib/gui/reshare.h','../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
+        if header not in ('../lib/cursor.h','../lib/obj/libimg.h','../lib/kolibri.h','../lib/gui/reshare.h','../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
                           '../lib/gui/menu.h','../lib/mouse.h','../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
@@ -331,7 +331,7 @@ def translation_unit(source, addresses, pointers):
         r'\b(?:strlwr|strtrim|strltrim|strrtrim|strchrw|chrlnum|__isWhite|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
     uses_objects = re.search(
         r'::|\b(?:collection_int|collection|Array|Dictionary)\b|(?:\.\s*\w+|\bmalloc|\bfree)\s*\(', masked)
-    if not any((uses_background, uses_console, '../lib/list_box.h' in bindings, uses_objects, uses_strings,
+    if not any(('../lib/cursor.h' in bindings, uses_background, uses_console, '../lib/list_box.h' in bindings, uses_objects, uses_strings,
                 uses_ipc, uses_proc, uses_iconv, uses_clip, uses_http, uses_ini, uses_fs)):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
@@ -352,6 +352,8 @@ def translation_unit(source, addresses, pointers):
     for m in re.finditer(r'(?m)^[ \t]*(?:static\s+inline\s+)?(?:void|int|dword|byte|word|qword|addr|bool)\s+\w+\s*\([^(){};]*\)(?=\s*\{)', masked):
         forwards.append(m[0]+';')
     objects = RUNTIME.with_name('objects.hpp').read_text()
+    if '../lib/cursor.h' in bindings:
+        objects += '\n'+RUNTIME.with_name('cursor.hpp').read_text()
     if uses_background:
         objects += '\n'+RUNTIME.with_name('background.hpp').read_text()
     if uses_console:
@@ -424,13 +426,23 @@ def read_source(path, stack=()):
         raise ValueError('recursive C-- include: '+str(path))
     source = path.read_text(encoding='latin1')
     def expand(m):
+        if m[2]:
+            # FROM exposes a binary address, not a 32-bit integer.
+            asset = (path.parent/m[3].replace('\\','/')).resolve()
+            if path.parent not in asset.parents:
+                raise ValueError('C-- asset outside program directory')
+            data = asset.read_bytes()
+            if not data:
+                raise ValueError('empty C-- asset: '+str(asset))
+            return 'static const byte '+m[2]+'[]={'+','.join(map(str,data))+'};'
         if not m[1]:
             return m[0]
         child = (path.parent/m[1]).resolve()
         if child.parent != path.parent:
             raise ValueError('C-- include outside program directory')
         return read_source(child,stack+(path,))+'\n'
-    return re.sub(LEX.pattern+r'|^[ \t]*\#include[ \t]+"([\w.-]+\.cmm)"[ \t]*$',
+    return re.sub(LEX.pattern+r'|^[ \t]*\#include[ \t]+"([\w.-]+\.cmm)"[ \t]*$'
+                  r'|^[ \t]*(?:dword|byte)[ \t]+(\w+)[ \t]*=[ \t]*FROM[ \t]+"([^"\r\n]+)"[ \t]*;',
                   expand, source, flags=re.M|re.S|re.X)
 
 

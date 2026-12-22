@@ -38,6 +38,16 @@ def check_translation(work):
         assert 'recursive' in str(exc)
     else:
         raise AssertionError('recursive local source include was accepted')
+    (work/'tool.cur').write_bytes(bytes([0,34,255]))
+    local.write_text('// dword ignore = FROM "bad";\ndword tip = FROM "tool.cur";')
+    assert 'byte tip[]={0,34,255};' in read_source(local)
+    local.write_text('byte outside = FROM "../tool.cur";')
+    try:
+        read_source(local)
+    except ValueError as exc:
+        assert 'outside' in str(exc)
+    else:
+        raise AssertionError('FROM escaped its program directory')
     assert translate('IF (a) && (b) RETURN 10b;') == 'if ((a) && (b)) return 0b10;'
     assert translate('IF (p = next()) && (! q = find(p)) BREAK;') == 'if (((p = next())) && (! (q = find(p)))) break;'
     assert translate('WHILE (p == next()) BREAK;') == 'while (p == next()) break;'

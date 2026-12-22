@@ -1,0 +1,359 @@
+// Icon Editor for KolibriOS, Leency and Nicolas, GPL v2.
+// Native adaptation of cmm_apps/iconedit, using the shared C-- bindings.
+#include "../lib/gui.h"
+#include "../lib/mouse.h"
+#include "../lib/strings.h"
+#include "../lib/fs.h"
+#include "../lib/cursor.h"
+#include "../lib/obj/libimg.h"
+#include "../lib/obj/box_lib.h"
+#include "../lib/obj/proc_lib.h"
+
+char default_dir[4096]="/sys";
+od_filter filter2={80,"BMP\0PNG\0PNM\0PPM\0PGM\0GIF\0JPG\0JPEG\0JPE\0ICO\0CUR\0TGA\0WBMP\0TIF\0TIFF\0XBM\0XCF\0Z80\0\0"};
+#include "../lib/patterns/simple_open_dialog.h"
+
+dword default_palette[] = {
+0x330000,0x331900,0x333300,0x193300,0x003300,0x003319,0x003333,0x001933,0x000033,0x190033,
+0x330033,0x330019,0x000000,0x660000,0x663300,0x666600,0x336600,0x006600,0x006633,0x006666,
+0x003366,0x000066,0x330066,0x660066,0x660033,0x202020,0x990000,0x994C00,0x999900,0x4C9900,
+0x009900,0x00994C,0x009999,0x004C99,0x000099,0x4C0099,0x990099,0x99004C,0x404040,0xCC0000,
+0xCC6600,0xCCCC00,0x66CC00,0x00CC00,0x00CC66,0x00CCCC,0x0066CC,0x0000CC,0x6600CC,0xCC00CC,
+0xCC0066,0x606060,0xFF0000,0xFF8000,0xFFFF00,0x80FF00,0x00FF00,0x00FF80,0x00FFFF,0x0080FF,
+0x0000FF,0x7F00FF,0xFF00FF,0xFF007F,0x808080,0xFF3333,0xFF9933,0xFFFF33,0x99FF33,0x33FF33,
+0x33FF99,0x33FFFF,0x3399FF,0x3333FF,0x9933FF,0xFF33FF,0xFF3399,0xA0A0A0,0xFF6666,0xFFB266,
+0xFFFF66,0xB2FF66,0x66FF66,0x66FFB2,0x66FFFF,0x66B2FF,0x6666FF,0xB266FF,0xFF66FF,0xFF66B2,
+0xC0C0C0,0xFF9999,0xFFCC99,0xFFFF99,0xCCFF99,0x99FF99,0x99FFCC,0x99FFFF,0x99CCFF,0x9999FF,
+0xCC99FF,0xFF99FF,0xFF99CC,0xE0E0E0,0xFFCCCC,0xFFE5CC,0xFFFFCC,0xE5FFCC,0xCCFFCC,0xCCFFE5,
+0xCCFFFF,0xCCE5FF,0xCCCCFF,0xE5CCFF,0xFFCCFF,0xFFCCE5,0xFFFFFF
+};
+
+#define LAST_USED_MAX 13
+dword last_used_colors[LAST_USED_MAX] = {
+0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF,
+0xFFFFFF,0xFFFFFF,0xFFFFFF
+};
+
+#include "tools.cmm"
+
+dword CursorBar = FROM "cursors/bar.cur";
+dword CursorFill = FROM "cursors/fill.cur";
+dword CursorLine = FROM "cursors/line.cur";
+dword CursorPencil = FROM "cursors/pencil.cur";
+dword CursorPipette = FROM "cursors/pipette.cur";
+dword CursorRectangle = FROM "cursors/rectangle.cur";
+dword CursorSelect = FROM "cursors/select.cur";
+
+CustomCursor cursors[7];
+int editing,length,testing;
+int active_cursor=-1;
+void select_cursor() {
+    int id=tool<CAPTURE && !editing && !testing && mouse.x>=34 && mouse.x<446 &&
+           mouse.y>=32 && mouse.y<481 ? tool : -1;
+    if (id==active_cursor) return;
+    if (id>=0) cursors[id].Set();
+    else cursors[active_cursor].Restore();
+    active_cursor=id;
+}
+
+libimg_image icons18;
+char path[4096]="/WRITE.BMP",input_text[256],info[96];
+enum {NEW_ICON=10,OPEN_ICON,SAVE_ICON,LEFT,RIGHT,UP,DOWN,FLIP_H,FLIP_V,TURN_L,TURN_R,
+      CLEAR,UNDO,REDO,TEST,TILE,MINUS,PLUS,RESIZE,COUNT_COLORS,REPLACE=40,TOOL=50};
+int top_x[]={7,38,69,113,144,175,206,250,281,312,343,387};
+int top_icons[]={2,0,5,30,31,32,33,34,35,37,36,46};
+int tool_keys[]={25,23,33,38,19,48,31,16};
+
+void read_icon(const char *name) {
+    addr source=img_from_file(name);
+    if (!source) { message="Cannot open image"; return; }
+    libimg_image *src=(libimg_image *)source;
+    addr image=0;
+    if (src->w<=256 && src->h<=256) image=img_convert_layer(source,0,IMAGE_BPP32,0,0);
+    img_destroy(source);
+    if (!image) { message="Cannot open (max 256 x 256)"; return; }
+    replace_image(image);
+    for (int i=0;i<w*h;i++) pixels[i]&=0xffffff;
+    if (name!=path) strcpy(#path,name);
+    info[0]=0;
+    zoom=11;
+    message="Loaded";
+}
+void save_icon(const char *name,bool png) {
+    addr rgb=img_convert_layer(picture,0,IMAGE_BPP24,0,0);
+    if (!rgb) { message="Not enough memory"; return; }
+    dword count;
+    addr bytes=img_encode(rgb,png ? LIBIMG_FORMAT_PNG : LIBIMG_FORMAT_BMP,0,count);
+    img_destroy(rgb);
+    if (!bytes) { message="Encoding failed"; return; }
+    bool ok=!cmm_call(11,6,(addr)name,0,0);
+    if (ok) {
+        for (unsigned i=0;i<count;i+=16384) {
+            if (cmm_call(11,7,bytes+i,smaller(16384,count-i),0)) { ok=false; break; }
+        }
+        if (ok) ok=!cmm_call(11,8,0,0,0);
+        if (!ok) cmm_call(11,9,0,0,0);
+    }
+    cmm_release((void *)bytes);
+    message=ok ? "Saved" : "Save failed";
+}
+void export_icon() {
+    char name[64];
+    for (int n=1;n<=9999;n++) {
+        strcpy(#name,real_dir_exists("/tmp0/1") ? "/tmp0/1/icon_" : "/icon_");
+        strcat(#name,itoa(n));
+        strcat(#name,".png");
+        if (!file_exists(name)) {
+            save_icon(name,true);
+            strcpy(#info,#name);
+            return;
+        }
+    }
+    message="No free icon filename";
+}
+int hex_digit(int i) { return i<10 ? '0'+i : 'A'+i-10; }
+void swatch(int x,dword color) {
+    char label[7];
+    for (int j=0;j<6;j++) label[j]=hex_digit((color>>(20-4*j))&15);
+    label[6]=0;
+    DrawBar(x,42,42,22,color);
+    DrawRectangle(x,42,42,22,sc.line);
+    WriteText(x+50,46,0x90,sc.work_text,#label);
+}
+dword gradient(int x) {
+    unsigned c=0;
+    for (int j=0;j<24;j+=8) {
+        unsigned k=(color1>>j)&255;
+        c|=(x<117 ? k*x/117 : k+(255-k)*(x-117)/116)<<j;
+    }
+    return c;
+}
+void icon_button(int id,int x,int y,int icon,bool active) {
+    DrawBar(x,y,26,25,active ? sc.dark : sc.work);
+    if (icons18.image) img_draw(icons18.image,x+4,y+3,18,18,0,icon*18);
+    DrawRectangle(x,y,26,25,active ? sc.work_text : sc.line);
+    DefineHiddenButton(x,y,26,25,id);
+}
+void label_button(int id,int x,int y,int width,const char *label) {
+    DrawRectangle(x,y,width,22,sc.line);
+    WriteText(x+5,y+6,0x80,sc.work_text,label);
+    DefineHiddenButton(x,y,width,22,id);
+}
+void draw_window() {
+    select_cursor();
+    DefineAndDrawWindow(100,100,700,516,WINDOW_NORMAL,sc.work,"Icon Editor 0.70 Beta",0);
+    for (int i=0;i<12;i++) icon_button(i==11 ? CROP : NEW_ICON+i,top_x[i],3,top_icons[i],false);
+    label_button(UNDO,428,4,43,"Undo");
+    label_button(REDO,476,4,43,"Redo");
+    label_button(CLEAR,524,4,46,"Clear");
+    label_button(TEST,575,4,46,"Test");
+    label_button(TILE,626,4,61,"Set BGR");
+    for (int i=0;i<8;i++) icon_button(TOOL+i,4,40+i*28,38+i,tool==i);
+    DrawBar(34,32,412,449,0xc0c0c0);
+    zoom=larger(1,smaller(zoom,smaller(410/w,447/h)));
+    canvas_x=34+(412-w*zoom)/2;
+    canvas_y=32+(449-h*zoom)/2;
+    DrawRectangle(canvas_x-1,canvas_y-1,w*zoom+1,h*zoom+1,0x808080);
+    int side=zoom-(zoom>=5);
+    for (int y=0;y<h;y++) for (int x=0;x<w;x++)
+        DrawBar(canvas_x+x*zoom,canvas_y+y*zoom,side,side,pixels[y*w+x]);
+    if (selected) {
+        int x=smaller(start_x,end_x),y=smaller(start_y,end_y);
+        DrawRectangle(canvas_x+x*zoom,canvas_y+y*zoom,(larger(start_x,end_x)-x+1)*zoom-1,
+                      (larger(start_y,end_y)-y+1)*zoom-1,0xff8000);
+    }
+    swatch(456,color1); swatch(573,color2);
+    for (int x=0;x<234;x++) DrawBar(456+x,72,1,25,gradient(x));
+    for (int i=0;i<13;i++) DrawBar(456+18*i,107,17,17,last_used_colors[i]);
+    for (int i=0;i<117;i++) DrawBar(456+18*(i%13),135+18*(i/13),17,17,default_palette[i]);
+    label_button(COUNT_COLORS,456,306,88,"Count colors");
+    label_button(REPLACE,549,306,78,"Replace 1>2");
+    label_button(RESIZE,632,306,58,"Resize");
+    int scale=larger(1,larger((w+219)/220,(h+134)/135));
+    for (int y=0;y<h;y+=scale) for (int x=0;x<w;x+=scale)
+        PutPixel(462+x/scale,340+y/scale,pixels[y*w+x]);
+    label_button(MINUS,35,487,22,"-");
+    label_button(PLUS,62,487,22,"+");
+    char label[64];
+    strcpy(#label,itoa(zoom)); strcat(#label,"x   ");
+    strcat(#label,itoa(w)); strcat(#label," x "); strcat(#label,itoa(h));
+    WriteText(92,493,0x80,sc.work_text,#label);
+    WriteText(199,493,0x80,sc.work_text,editing==1 ? "Path" : editing==2 ? "W x H" : message ? message : "F4 Path");
+    const char *value=editing ? input_text : info[0] ? info : path;
+    int n=(int)strlen(value);
+    WriteText(380,493,0x80,sc.work_text,value+(n>50 ? n-50 : 0));
+    if (testing) {
+        DrawBar(58,60,364,372,0xffffff);
+        DrawBar(240,60,182,372,0x202020);
+        for (int k=0;k<2;k++) for (int j=0;j<h && j<170;j++) for (int i=0;i<w && i<170;i++)
+            if (pixels[j*w+i]!=0xbfcad2) PutPixel(64+182*k+i,153+j,pixels[j*w+i]);
+    }
+}
+void command(int id) {
+    message=NULL;
+    info[0]=0;
+    dragging=0;
+    if (id==1) {
+        for (int i=0;i<7;i++) cursors[i].Delete();
+        ExitProcess();
+    }
+    if (testing) { testing=0; return; }
+    if (editing) return;
+    if (id>=TOOL && id<TOOL+8) { tool=id-TOOL; selected=0; return; }
+    if (id==NEW_ICON) { new_canvas(32,32,false); zoom=11; }
+    if (id==OPEN_ICON) {
+        o_dialog.type=0;
+        OpenDialog_start stdcall(#o_dialog);
+        if (o_dialog.status) read_icon(openfile_path);
+    }
+    if (id==SAVE_ICON) export_icon();
+    if (id==CLEAR && snapshot()) for (int i=0;i<w*h;i++) pixels[i]=color2;
+    if (id==UNDO || id==REDO) undo(id==REDO);
+    if (id==MINUS || id==PLUS) zoom=clamp(zoom+(id==PLUS ? 1 : -1),40);
+    if (id>=LEFT && id<=DOWN) shift((id==RIGHT)-(id==LEFT),(id==DOWN)-(id==UP));
+    if (id>=FLIP_H && id<=TURN_R && snapshot()) {
+        if (id==FLIP_H || id==FLIP_V) img_flip(picture,id==FLIP_H ? FLIP_HORIZONTAL : FLIP_VERTICAL);
+        else img_rotate(picture,id==TURN_L ? ROTATE_90_CCW : ROTATE_90_CW);
+        adopt(picture);
+    }
+    if (id>=CROP && id<=PASTE) region(id);
+    if (id==TEST) testing=1;
+    if (id==TILE) message=cmm_call(13,34,(addr)pixels,w|(h<<16),1) ? "Background failed" : "Background set";
+    if (id==REPLACE && snapshot())
+        for (int i=0;i<w*h;i++) if (pixels[i]==color1) pixels[i]=color2;
+    if (id==COUNT_COLORS) {
+        ImgBuffer bits(1<<21);
+        if (!bits.p) { message="Not enough memory"; return; }
+        for (int i=0;i<(1<<21);i++) bits.p[i]=0;
+        int unique=0;
+        for (int i=0;i<w*h;i++) {
+            dword c=pixels[i],mask=1<<(c&7);
+            if (!(bits.p[c>>3]&mask)) { bits.p[c>>3]|=mask; unique++; }
+        }
+        message="Unique colors";
+        strcpy(#info,itoa(unique));
+    }
+    if (id==RESIZE) { editing=2; length=input_text[0]=0; }
+}
+void finish_entry() {
+    if (editing==1 && length) strcpy(#path,#input_text);
+    if (editing==2) {
+        int width=0,height=0,sep=0;
+        for (int i=0;i<length;i++) {
+            int c=input_text[i];
+            if ((c=='x' || c=='X') && !sep) sep=1;
+            else if (c<'0' || c>'9') { width=0; break; }
+            else if (sep) height=clamp(height*10+c-'0',257);
+            else width=clamp(width*10+c-'0',257);
+        }
+        if (width && height && width<=256 && height<=256) new_canvas(width,height,true);
+        else message="Use 1x1 to 256x256";
+    }
+    editing=0;
+}
+void keyboard() {
+    GetKey();
+    int k=key_scancode,c=(byte)cmm_key;
+    if (editing) {
+        if (k==1) editing=0;
+        else if (k==28) finish_entry();
+        else if (k==14 && length) input_text[--length]=0;
+        else if (c>=32 && c<127 && length<255) { input_text[length++]=c; input_text[length]=0; }
+        return;
+    }
+    if (testing) { testing=0; return; }
+    if (k==1) {
+        if (selected || tool!=PENCIL) { tool=PENCIL; selected=dragging=0; }
+        else command(1);
+        return;
+    }
+    if (k==44 || k==21) { command(k==44 ? UNDO : REDO); return; }
+    if (k==12 || k==13) { command(k==12 ? MINUS : PLUS); return; }
+    if (k==83 && ((cmm_key>>40)&3)) { command(CLEAR); return; }
+    if (k==60) {
+        info[0]=0;
+        int n=(int)strlen(path);
+        bool png=n>=4 && path[n-4]=='.' && (path[n-3]|32)=='p' && (path[n-2]|32)=='n' && (path[n-1]|32)=='g';
+        bool bmp=n>=4 && path[n-4]=='.' && (path[n-3]|32)=='b' && (path[n-2]|32)=='m' && (path[n-1]|32)=='p';
+        if (!png && !bmp) { message="Use F4 for BMP or PNG"; return; }
+        save_icon(path,png);
+        return;
+    }
+    if (k==61) { read_icon(path); return; }
+    if (k==62) { editing=1; info[0]=0; length=input_text[0]=0; return; }
+    if ((cmm_key>>40)&4) {
+        if (k==49) command(NEW_ICON);
+        if (k==24) command(OPEN_ICON);
+        if (k==31) command(SAVE_ICON);
+        if (k==38 || k==19) command(k==38 ? TURN_L : TURN_R);
+        if (k==20) command(TEST);
+        if (k==46 || k==45 || k==47) command(k==46 ? COPY : k==45 ? CUT : PASTE);
+        if (k==75 || k==77) command(k==75 ? LEFT : RIGHT);
+        if (k==72 || k==80) command(k==72 ? UP : DOWN);
+        return;
+    }
+    if (k==28 && tool==CAPTURE) capture_screen();
+    for (int i=0;i<8;i++) if (k==tool_keys[i]) command(TOOL+i);
+}
+bool pointer() {
+    mouse.get();
+    if (mouse.move) select_cursor();
+    if (editing) return false;
+    if (testing) { if (mouse.down) testing=0; return !testing; }
+    if (!dragging && mouse.vert) { command(mouse.vert==1 ? MINUS : PLUS); return true; }
+    int x=mouse.x,y=mouse.y;
+    if (mouse.down && !mouse.mkm) {
+        message=NULL;
+        info[0]=0;
+        dragging=0;
+        if (tool==CAPTURE) { capture_screen(); return true; }
+        if (x>=456 && x<690) {
+            int i=(x-456)/18;
+            if (y>=135 && y<297) pick_color(default_palette[i+(y-135)/18*13],mouse.pkm);
+            else if (y>=107 && y<125) pick_color(last_used_colors[i],mouse.pkm);
+            else if (y>=72 && y<97) pick_color(gradient(x-456),mouse.pkm);
+            else if (y>=42 && y<64) { dword tmp=color1; color1=color2; color2=tmp; }
+            return true;
+        }
+        if (x<canvas_x || y<canvas_y || x>=canvas_x+zoom*w || y>=canvas_y+zoom*h) return false;
+        start_x=end_x=(x-canvas_x)/zoom; start_y=end_y=(y-canvas_y)/zoom;
+        ink=mouse.pkm ? color2 : color1;
+        if (tool==PICK) { pick_color(pixels[start_y*w+start_x],mouse.pkm); tool=PENCIL; return true; }
+        if (tool==SELECT) selected=1;
+        else if (!snapshot()) return true;
+        if (tool==FILL) { flood(start_x,start_y); return true; }
+        dragging=1;
+    }
+    if (!dragging) return false;
+    shape(clamp((x-canvas_x)/zoom,w-1),clamp((y-canvas_y)/zoom,h-1));
+    if (!mouse.held) dragging=0;
+    return true;
+}
+void main() {
+    load_dll(libimg,#libimg_init,1);
+    load_dll(boxlib,#box_lib_init,0);
+    load_dll(Proc_lib,#OpenDialog_init,0);
+    OpenDialog_init stdcall(#o_dialog);
+    sc.get();
+    if (icons18.load("/sys/icons18.png")) icons18.replace_2colors(0xffffffff,sc.work,0xffcacbd6,sc.dark);
+    cursors[0].Load(#CursorPencil,sizeof(CursorPencil));
+    cursors[1].Load(#CursorPipette,sizeof(CursorPipette));
+    cursors[2].Load(#CursorFill,sizeof(CursorFill));
+    cursors[3].Load(#CursorLine,sizeof(CursorLine));
+    cursors[4].Load(#CursorRectangle,sizeof(CursorRectangle));
+    cursors[5].Load(#CursorBar,sizeof(CursorBar));
+    cursors[6].Load(#CursorSelect,sizeof(CursorSelect));
+    if (param[0]) read_icon(param);
+    else if (file_exists(path)) read_icon(path);
+    if (!picture) new_canvas(32,32,false);
+    if (!picture) ExitProcess();
+    SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
+    loop() {
+        switch(WaitEvent()) {
+        case evReDraw: draw_window(); break;
+        case evButton: command(GetButtonID()); draw_window(); break;
+        case evKey: keyboard(); draw_window(); break;
+        case evMouse: if (pointer()) draw_window(); break;
+        }
+    }
+}
