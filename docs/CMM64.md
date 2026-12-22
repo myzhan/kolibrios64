@@ -237,7 +237,9 @@ python3 -B tools/cmm64.py tests/stage2-desktop/cmm/base64.h \
 
 ## 复用现有模块
 
-`user/webview/tag.cmm` 保留了原版 `browser/engine/tag.h` 的 `_tag::get_next_param`。用 `--address get_next_param` 同时转换方法声明和定义的返回类型，其他参数见 `check-cmm64.py` 的 `tag_flags`。外层 `parse` 用 64 位游标和结束地址扫描标签，跳过引号中的大于号。该模块目前由独立的 C-- 用例调用，桌面 WebView 仍使用原有解析流程。
+`user/webview/tag.cmm` 保留了原版 `browser/engine/tag.h` 的 `_tag::get_next_param`。用 `--address get_next_param` 同时转换方法声明和定义的返回类型，其他参数见 `check-cmm64.py` 的 `tag_flags`。外层 `parse` 和桌面 WebView 共用 `tag-scan.cmm` 里的标签名、注释和结束位置扫描函数。需要独立副本时，`_tag::get_next_param` 从后向前将属性加入两个集合。
+
+桌面 WebView 的布局和 CSS 选择器通过 `wv_attr_span` 查询同一份 HTML 原文。返回值是原文中的地址和字节长度，页面释放后失效。布尔属性和空字符串的长度为 0，缺失的属性地址为 0。重复属性取第一项。修改 `tag-scan.cmm` 后运行 `python3 -B user/webview/generate-css.py` 更新 `css-selectors.inc`，再用 fasm2 汇编 WebView。
 
 WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。运行 `python3 -B user/webview/generate-css.py` 时，生成器调用 `translate(..., pointers=('_s',))`，把调色板放进只读区并生成临时头文件。64 位适配层把 CSS 字节区间复制到限长缓冲区，供原版 GetColor 转小写。透明通道、渐变和 rgb() 继续由 64 位代码处理。
 

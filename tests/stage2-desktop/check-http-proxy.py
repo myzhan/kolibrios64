@@ -1875,6 +1875,9 @@ def check(assembler):
                 ('[data-a="a,b > c" i]', '<span data-a="A,B > C">'),
                 ('[class~=f][lang|=en][title^=lo][title$=ng][title*=on]', '<span class="e f" lang=en-US title=long>'),
                 (':matches([title]):not([hidden])', '<span title="ok">'),
+                ('[data-side="r=1"]', "<span alt=it's DATA-SIDE=r=1 src=BANDS.PNG>"),
+                ('[title="First"][disabled]', '<span title="First" TITLE=Second disabled>'),
+                ('[alt=" x "]', '<!-- x > --><span alt = " x ">'),
                 ('div > .a span','<div><b class=a><i><b class=a><span>')]:
             assert css(selector+'{color:red}',tree).split()[1]=='ff0000',(selector,tree)
         for selector,tree in [

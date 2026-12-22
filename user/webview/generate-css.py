@@ -1,4 +1,4 @@
-"""Regenerate WebView CSS and HTML entity code."""
+"""Regenerate WebView CSS, HTML tag scanning and entity code."""
 import os
 from pathlib import Path
 import shutil
@@ -13,6 +13,9 @@ from native_fasm import compile_c, fasm_source
 for name,prefix in [('css-values','wvc'), ('css-selectors','wvs'), ('css-background','wvb'), ('css-flex','wvf')]:
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(shutil.copy(here / (name+'.c'), tmp))
+        if name == "css-selectors":
+            scanner = translate((here / 'tag-scan.cmm').read_text())
+            (Path(tmp) / 'tag-scan-translated.h').write_text(scanner)
         if name == "css-background":
             shutil.copy(here.parents[1] / 'tools/cmm64/cmm_strings.h', tmp)
             keywords = translate((here / 'keywords.cmm').read_text(),

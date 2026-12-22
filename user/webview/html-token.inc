@@ -56,17 +56,25 @@ T_LINK=53
 
 read_tag:
         mov     r12, rsi
-        ; The comment opener has only three bytes; its fourth is arbitrary.
-        mov     eax, [rsi]
-        and     eax, 0xffffff
-        cmp     eax, '!--'
+        mov     rax,[html_end]
+        cmp     rsi,rax
+        jae     .truncated
+        sub     rax,rsi
+        cmp     rax,3
+        jb      .normal_tag
+        cmp     word [rsi],'!-'
+        jne     .normal_tag
+        cmp     byte [rsi+2],'-'
         je      .comment
+.normal_tag:
         mov     byte [close_tag], 0
         cmp     byte [rsi], '/'
         jne     .name
         inc     rsi
         mov     byte [close_tag], 1
 .name:
+        cmp     rsi,[html_end]
+        jae     .truncated
         movzx   eax, byte [rsi]
         or      eax, 32
         sub     eax, 'a'
@@ -89,51 +97,35 @@ read_tag:
         mov     eax, '<'
         jmp     emit_character
 .letters:
-        lea     rdi, [tag_name]
-        mov     ecx, 23
-.word:
+        mov     rdi,rsi
+        mov     rsi,[html_end]
+        lea     rdx,[tag_name]
+        mov     ecx,24
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        call    wv_tag_name
+        leave
+        mov     rsi,rax
+        mov     [attrs], rsi
+        xor     edx,edx
+        jmp     .scan
+.declaration:
+        mov     edx,1
+.scan:
+        mov     rdi,rsi
+        mov     rsi,[html_end]
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        call    wv_tag_end
+        leave
+        mov     rsi,rax
         cmp     rsi,[html_end]
         jae     .truncated
-        movzx   eax, byte [rsi]
-        cmp     al, 32
-        jbe     .end_name
-        cmp     al, '>'
-        je      .end_name
-        cmp     al, '/'
-        je      .end_name
+        cmp     byte [rsi],'>'
+        jne     .truncated
         inc     rsi
-        test    ecx, ecx
-        jz      .word
-        or      al, 32
-        stosb
-        dec     ecx
-        jmp     .word
-.end_name:
-        mov     byte [rdi], 0
-        mov     [attrs], rsi
-.declaration:
-        xor     ecx, ecx
-.scan:
-        cmp     rsi, [html_end]
-        jae     .truncated
-        lodsb
-        test    cl, cl
-        jz      .unquoted
-        cmp     al, cl
-        jne     .scan
-        xor     ecx, ecx
-        jmp     .scan
-.unquoted:
-        cmp     al, '>'
-        je      .parsed
-        cmp     al, '"'
-        je      .quote
-        cmp     al, 39
-        jne     .scan
-.quote:
-        mov     cl, al
-        jmp     .scan
-.parsed:
         mov     [html_cursor], rsi
         dec     rsi
         mov     [tag_end], rsi
@@ -350,122 +342,36 @@ read_tag:
         jmp     record_tag_anchor
 
 .comment:
-        add     rsi, 3
-.comment_byte:
-        cmp     rsi, [html_end]
+        lea     rdi,[rsi+3]
+        mov     rsi,[html_end]
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        call    wv_comment_end
+        leave
+        mov     rsi,rax
+        cmp     rsi,[html_end]
         jae     .truncated
-        mov     eax, [rsi]
-        and     eax, 0xffffff
         inc     rsi
-        cmp     eax, '-->'
-        jne     .comment_byte
-        add     rsi, 2
 .truncated:
         mov     [html_cursor], rsi
 .out:
         ret
 
-; Return RSI, ECX for a bounded attribute value. Supports single/double quotes,
-; whitespace around equals, ASCII case-insensitive keys and unquoted URLs.
+; RSI is the NUL-terminated key. Return a borrowed RSI/ECX value span.
+; CF is set only for a missing key. Empty values have a nonzero address.
 attribute:
-        mov     r11, rsi
-        mov     r8, [attrs]
-.next:
-        cmp     r8, [tag_end]
-        jae     .absent
-        mov     al, [r8]
-        inc     r8
-        cmp     al, 32
-        jbe     .next
-        cmp     al, '/'
-        je      .next
-        lea     r9, [r8-1]
-.key:
-        cmp     r8, [tag_end]
-        jae     .key_end
-        mov     al, [r8]
-        cmp     al, '/'
-        je      .key_end
-        cmp     al, '='
-        je      .key_end
-        cmp     al, 32
-        jbe     .key_end
-        inc     r8
-        jmp     .key
-.key_end:
-        mov     r10, r8
-        sub     r10, r9
-.blank:
-        cmp     r8, [tag_end]
-        jae     .bare
-        cmp     byte [r8], 32
-        ja      .equal
-        inc     r8
-        jmp     .blank
-.bare:
-        mov     rsi,r8
-        xor     ecx,ecx
-        jmp     .match
-.equal:
-        cmp     byte [r8], '='
-        jne     .bare
-        inc     r8
-.space:
-        cmp     r8, [tag_end]
-        jae     .absent
-        cmp     byte [r8], 32
-        ja      .value
-        inc     r8
-        jmp     .space
-.value:
-        xor     edx, edx
-        mov     al, [r8]
-        cmp     al, 39
-        je      .quoted
-        cmp     al, '"'
-        jne     .begin
-.quoted:
-        mov     dl, al
-        inc     r8
-.begin:
-        mov     rsi, r8
-.span:
-        cmp     r8, [tag_end]
-        jae     .length
-        mov     al, [r8]
-        cmp     al, dl
-        je      .length
-        test    dl, dl
-        jnz     .advance
-        cmp     al, 32
-        jbe     .length
-.advance:
-        inc     r8
-        jmp     .span
-.length:
-        mov     rcx, r8
-        sub     rcx, rsi
-        cmp     r8, [tag_end]
-        jae     .match
-        inc     r8
-.match:
-        xor     edi, edi
-.cmp:
-        cmp     rdi, r10
-        jae     .end
-        mov     al, [r9+rdi]
-        or      al, 32
-        cmp     al, [r11+rdi]
-        jne     .next
-        inc     edi
-        jmp     .cmp
-.end:
-        cmp     byte [r11+rdi], 0
-        jne     .next
-        clc
-        ret
-.absent:
-        stc
+        mov     rdx,rsi
+        mov     rdi,[attrs]
+        mov     rsi,[tag_end]
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        call    wv_attribute
+        leave
+        mov     rsi,rax
+        mov     ecx,edx
+        cmp     rax,1
         ret
 
 decimal_attr:

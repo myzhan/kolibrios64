@@ -300,10 +300,12 @@ def prepare(disk, converter_port=None):
         fit = Path(directory)/'FIT.HTM'
         fit.write_bytes(b'<title>Object fit</title>'
                         b'<style>img{width:40px;height:40px;object-fit:cover}'
-                        b'.left{object-position:left}.right{object-position:right}'
+                        b'.left{object-position:left}[data-side="r=1"]{object-position:right}'
                         b'.inside{object-fit:contain;object-position:bottom}</style>'
-                        b'<img src="BANDS.PNG" class=left><img src="BANDS.PNG" class=right>'
-                        b'<a href="/styles.htm"><img src="BANDS.PNG" class=inside></a>End')
+                        b'<!-- <img src="wrong"> -->'
+                        b'<img title="Next >>" SRC = "BANDS.PNG" class=left>'
+                        b'<img alt=it\'s DATA-SIDE=r=1 src=BANDS.PNG>'
+                        b'<a HREF = "/styles.htm" href="wrong.htm"><img src="BANDS.PNG" class=inside></a>End')
         manifest['/BANDS.PNG'] = bands
         manifest['/FIT.HTM'] = fit
         selection = Path(directory)/'SELECT.HTM'

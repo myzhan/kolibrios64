@@ -73,27 +73,22 @@ static Span sel_quoted(Span *s) {
     if (!sel_take(s,q)) value.p=0;
     return value;
 }
+typedef unsigned long addr, qword;
+typedef Byte byte;
+#include "tag-scan-translated.h"
+
+// SysV returns the two full-width fields in RAX and RDX. HTML layout
+// can retain this span through a nested lookup without copying the page.
+typedef struct {addr start,length;} AttrValue;
+AttrValue wv_attribute(addr begin,addr end,addr key) {
+    AttrValue result;
+    result.start=wv_attr_span(begin,end,key,0,(addr)&result.length);
+    return result;
+}
 static Span sel_attr(Span html,Span key) {
-    while (html.p<html.end) {
-        sel_space(&html);
-        if (sel_take(&html,'/') || sel_take(&html,'=')) continue;
-        Span name={html.p,html.p};
-        while (html.p<html.end && *html.p>32 && *html.p!='=' && *html.p!='/') html.p++;
-        name.end=html.p;
-        sel_space(&html);
-        Span value={html.p,html.p};
-        if (sel_take(&html,'=')) {
-            sel_space(&html);
-            if (sel_peek(html)=='\'' || sel_peek(html)=='"') value=sel_quoted(&html);
-            else {
-                value.p=html.p;
-                while (html.p<html.end && *html.p>32) html.p++;
-                value.end=html.p;
-            }
-        }
-        if (sel_equal(name,key,1)) return value;
-    }
-    return (Span){0,0};
+    addr length;
+    addr p=wv_attr_span((addr)html.p,(addr)html.end,(addr)key.p,(addr)key.end,(addr)&length);
+    return (Span){(const Byte *)p,(const Byte *)(p+length)};
 }
 static Span sel_html(Path *path,int i) {
     return i==path->last ? path->self : path->parents[i];

@@ -8298,6 +8298,14 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 984. 桌面 WebView 接入 C-- 标签扫描
+
+桌面 WebView 和 C-- 的 `_tag::parse` 共用 `tag-scan.cmm` 解析标签名称、注释和标签边界。布局与 CSS 通过 `wv_attr_span` 读取原文中的属性区间，保留大小写、引号内空白和未加引号的链接参数。属性名按 ASCII 忽略大小写，重复时取第一项。原版 `get_next_param` 仍供需要复制属性集合的程序使用。
+
+`check-http-proxy.py` 和 `check-cmm64.py` 的宿主转换检查通过。QEMU 运行独立 TAG 用例，并用新汇编的桌面 WebView 打开 FIT.HTM，核对图片裁剪、链接跳转和目标页列表样式。此次只运行相关场景，未跑全系统回归或重建发布镜像。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

@@ -55,6 +55,11 @@ def check_translation(work):
     # Exercise translation of a real browser module independently of the
     # checked-in assembly. The host CSS adapter takes bounded input spans.
     browser = ROOT/'user/webview'
+    scanner=translate((browser/'tag-scan.cmm').read_text())
+    (work/'tag-scan-translated.h').write_text(scanner)
+    subprocess.run([os.environ.get('CLANG','clang'),'-I',browser,'-I',work,
+                    HERE/'cmm/tag-host.c','-o',work/'tag-host'],check=True)
+    subprocess.run([work/'tag-host'],check=True)
     keywords = translate((browser/'keywords.cmm').read_text(),
                          addresses=('_list','p','e'), pointers=('_name','_v'))
     (work/'keywords-translated.h').write_text(keywords)
@@ -224,6 +229,7 @@ void main() {
     http = work/'http.c'
     http.write_bytes((HERE/'cmm/http.c').read_bytes().replace(b':PORT/',b':'+str(server.server_address[1]).encode()+b'/'))
     tag = work/'tag.c'
+    (work/'tag-scan.cmm').write_bytes((ROOT/'user/webview/tag-scan.cmm').read_bytes())
     tag.write_bytes((HERE/'cmm/tag.c').read_bytes().replace(
         b'// TAG_SOURCE',(ROOT/'user/webview/tag.cmm').read_bytes()))
     tag_flags=tuple(arg for name in ('get_next_param','ps','pe','initial_pe','fixeq','val','attr')

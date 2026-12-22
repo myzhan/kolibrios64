@@ -1,0 +1,101 @@
+// Non-owning WebView tag operations. The input ends at limit (exclusive).
+// Return the closing '>' or limit when a comment runs off the document.
+addr wv_comment_end(addr p, addr limit)
+{
+    WHILE (p < limit) && (limit-p >= 3) {
+        IF (DSBYTE[p]=='-') && (DSBYTE[p+1]=='-') && (DSBYTE[p+2]=='>') RETURN p+2;
+        p++;
+    }
+    RETURN limit;
+}
+
+// Keep the original attribute offset even when the name does not fit.
+// A truncated name must never match a shorter supported element.
+addr wv_tag_name(addr start, addr limit, addr dest, addr capacity)
+{
+    addr p=start;
+    WHILE (p<limit) {
+        byte c=DSBYTE[p];
+        IF (c<=32 || c=='/' || c=='>' || c=='<') BREAK;
+        IF (c>='A' && c<='Z') c+=32;
+        IF (p-start+1<capacity) DSBYTE[dest+(p-start)]=c;
+        p++;
+    }
+    IF (capacity) {
+        addr count=p-start;
+        IF (count>=capacity) count=0;
+        DSBYTE[dest+count]=0;
+    }
+    RETURN p;
+}
+
+// An apostrophe inside an unquoted URL is data. Only start a quotation
+// after '=' except in declarations, e.g. a DOCTYPE public identifier.
+addr wv_tag_end(addr p, addr limit, int declaration)
+{
+    byte quote=0, after_equal=0, unquoted=0;
+    WHILE (p < limit) {
+        byte c=DSBYTE[p];
+        IF (quote) {
+            IF (c==quote) quote=0;
+        } ELSE IF (c=='>' || c=='<' || !c) RETURN p;
+        ELSE IF (c<=32) unquoted=0;
+        ELSE IF (after_equal || declaration) {
+            after_equal=0;
+            IF (c==34 || c==39) quote=c;
+            ELSE unquoted=1;
+        } ELSE IF (!unquoted && c=='=') after_equal=1;
+        p++;
+    }
+    RETURN limit;
+}
+
+// Lookup in the raw attribute region. HTML callers pass a zero-terminated
+// key, selectors pass a slice. Empty attributes still have a nonzero address.
+addr wv_attr_span(addr p, addr limit, addr key, addr key_end, addr length)
+{
+    DSQWORD[length]=0;
+    IF (!key_end) {
+        key_end=key;
+        WHILE (DSBYTE[key_end]) key_end++;
+    }
+    IF (key_end<=key) RETURN 0;
+    WHILE (p<limit) {
+        byte c=DSBYTE[p];
+        IF (c<=32 || c=='/' || c=='=') { p++; CONTINUE; }
+        addr name=p;
+        WHILE (p<limit && DSBYTE[p]>32 && DSBYTE[p]!='=' && DSBYTE[p]!='/') p++;
+        addr name_end=p;
+        WHILE (p<limit && DSBYTE[p]<=32) p++;
+        addr value=p, end=p;
+        IF (p<limit && DSBYTE[p]=='=') {
+            p++;
+            WHILE (p<limit && DSBYTE[p]<=32) p++;
+            value=p;
+            IF (p<limit && (DSBYTE[p]==34 || DSBYTE[p]==39)) {
+                byte quote=DSBYTE[p++];
+                value=p;
+                WHILE (p<limit && DSBYTE[p]!=quote) p++;
+                IF (p==limit) RETURN 0;
+                end=p++;
+            } ELSE {
+                WHILE (p<limit && DSBYTE[p]>32) p++;
+                end=p;
+            }
+        }
+        IF (name_end-name!=key_end-key) CONTINUE;
+        addr k=key;
+        WHILE (k<key_end) {
+            byte a=DSBYTE[name++], b=DSBYTE[k];
+            IF (a>='A' && a<='Z') a+=32;
+            IF (b>='A' && b<='Z') b+=32;
+            IF (a!=b) BREAK;
+            k++;
+        }
+        IF (k==key_end) {
+            DSQWORD[length]=end-value;
+            RETURN value;
+        }
+    }
+    RETURN 0;
+}
