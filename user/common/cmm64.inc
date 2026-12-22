@@ -216,6 +216,18 @@ cmm_read_input:
         shl     rdx,32
         or      rax,rdx
         ret
+if used cmm_key_modifiers
+cmm_key_modifiers:
+        mov     edi,SYSTEM_INPUT_ACTIVITY
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     eax,r8d
+        and     eax,63
+        and     edx,INPUT_ACTIVITY_LOCKS
+        shl     edx,2
+        or      eax,edx
+        ret
+end if
 cmm_ticks:
         mov     eax,SYS_SYSTEM
         mov     edi,SYSTEM_UPTIME

@@ -1,0 +1,96 @@
+// IconEdit tools/selection.h: a floating rectangle with an independent
+// background. Keep the composited picture available to preview and export.
+enum { DRAWING=1, GRABBED, MOVING };
+int grab_x,grab_y,source_x,source_y;
+bool cut_source;
+
+void normalize_selection() {
+    if (end_x<start_x) start_x >< end_x;
+    if (end_y<start_y) start_y >< end_y;
+}
+
+bool inside_selection(int x,int y) {
+    return selected && x>=start_x && x<=end_x && y>=start_y && y<=end_y;
+}
+
+// The previous history image supplies the immutable source for every frame
+// of one gesture. Never share ownership of the background with history.
+bool begin_selection_edit() {
+    normalize_selection();
+    source_x=start_x;
+    source_y=start_y;
+    if (!selection_base) {
+        selection_base=copy_canvas();
+        if (!selection_base) return false;
+    }
+    addr copy=copy_canvas();
+    if (!copy) return false;
+    remember_picture();
+    picture=copy;
+    pixels=data_of(copy);
+    return true;
+}
+
+void move_selection(int x,int y) {
+    int cols=end_x-start_x+1,rows=end_y-start_y+1;
+    x=clamp(x,w-cols);
+    y=clamp(y,h-rows);
+    if (x==start_x && y==start_y) return;
+    if (dragging!=MOVING) {
+        if (!begin_selection_edit()) { dragging=0; return; }
+        dragging=MOVING;
+        if (cut_source) {
+            dword *under=data_of(selection_base);
+            for (int j=0;j<rows;j++) for (int i=0;i<cols;i++)
+                under[(source_y+j)*w+source_x+i]=color2;
+        }
+    }
+    memmov((addr)pixels,(addr)data_of(selection_base),w*h*4);
+    dword *old=data_of(history[past_count-1]);
+    for (int j=0;j<rows;j++)
+        memmov((addr)(pixels+(y+j)*w+x),(addr)(old+(source_y+j)*w+source_x),cols*4);
+    start_x=x; start_y=y;
+    end_x=x+cols-1; end_y=y+rows-1;
+}
+
+void transform_selection(int id) {
+    normalize_selection();
+    int cols=end_x-start_x+1,rows=end_y-start_y+1;
+    bool turn=id==TURN_L || id==TURN_R;
+    if (turn && (cols>h || rows>w)) { message="Rotation does not fit"; return; }
+    if (!begin_selection_edit()) return;
+    dword *old=data_of(history[past_count-1]);
+    if (turn) {
+        start_x=smaller(start_x,w-rows);
+        start_y=smaller(start_y,h-cols);
+        end_x=start_x+rows-1;
+        end_y=start_y+cols-1;
+        memmov((addr)pixels,(addr)data_of(selection_base),w*h*4);
+    }
+    for (int j=0;j<rows;j++) for (int i=0;i<cols;i++) {
+        int x=i,y=j;
+        if (id==LEFT) x=(i+cols-1)%cols;
+        if (id==RIGHT) x=(i+1)%cols;
+        if (id==UP) y=(j+rows-1)%rows;
+        if (id==DOWN) y=(j+1)%rows;
+        if (id==FLIP_H) x=cols-1-i;
+        if (id==FLIP_V) y=rows-1-j;
+        if (id==TURN_L) { x=j; y=cols-1-i; }
+        if (id==TURN_R) { x=rows-1-j; y=i; }
+        pixels[(start_y+y)*w+start_x+x]=old[(source_y+j)*w+source_x+i];
+    }
+}
+
+void delete_selection() {
+    normalize_selection();
+    if (!snapshot()) return;
+    for (int y=start_y;y<=end_y;y++)
+        for (int x=start_x;x<=end_x;x++) pixels[y*w+x]=color2;
+}
+
+void grab_selection(int x,int y) {
+    grab_x=x-start_x;
+    grab_y=y-start_y;
+    cut_source=(GetKeyModifier() & (KEY_LSHIFT|KEY_RSHIFT))!=0;
+    dragging=GRABBED;
+}

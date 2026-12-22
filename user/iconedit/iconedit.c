@@ -64,6 +64,7 @@ libimg_image icons18;
 char path[4096]="/WRITE.BMP",input_text[256],info[96];
 enum {NEW_ICON=10,OPEN_ICON,SAVE_ICON,LEFT,RIGHT,UP,DOWN,FLIP_H,FLIP_V,TURN_L,TURN_R,
       CLEAR,UNDO,REDO,TEST,TILE,MINUS,PLUS,RESIZE,COUNT_COLORS,REPLACE=40,TOOL=50};
+#include "selection.cmm"
 int top_x[]={7,38,69,113,144,175,206,250,281,312,343,387};
 int top_icons[]={2,0,5,30,31,32,33,34,35,37,36,46};
 int tool_keys[]={25,23,33,38,19,48,31,16};
@@ -184,12 +185,12 @@ void draw_window() {
     canvas_y=32+(area_h-h*zoom)/2;
     DrawRectangle(canvas_x-1,canvas_y-1,w*zoom+1,h*zoom+1,0x808080);
     int side=zoom-(zoom>=5);
-    for (int y=0;y<h;y++) for (int x=0;x<w;x++)
-        DrawBar(canvas_x+x*zoom,canvas_y+y*zoom,side,side,pixels[y*w+x]);
-    if (selected) {
-        int x=smaller(start_x,end_x),y=smaller(start_y,end_y);
-        DrawRectangle(canvas_x+x*zoom,canvas_y+y*zoom,(larger(start_x,end_x)-x+1)*zoom-1,
-                      (larger(start_y,end_y)-y+1)*zoom-1,0xff8000);
+    int x1=smaller(start_x,end_x),x2=larger(start_x,end_x);
+    int y1=smaller(start_y,end_y),y2=larger(start_y,end_y);
+    for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
+        dword c=pixels[y*w+x];
+        if (selected && x>=x1 && x<=x2 && y>=y1 && y<=y2) c=MixColors(c,0xaae5ef,64);
+        DrawBar(canvas_x+x*zoom,canvas_y+y*zoom,side,side,c);
     }
     swatch(sidebar,color1); swatch(sidebar+117,color2);
     draw_palette(sidebar);
@@ -231,7 +232,7 @@ void command(int id) {
     }
     if (testing) { testing=0; return; }
     if (editing) return;
-    if (id>=TOOL && id<TOOL+8) { tool=id-TOOL; selected=0; return; }
+    if (id>=TOOL && id<TOOL+8) { tool=id-TOOL; finish_selection(); return; }
     if (id==NEW_ICON) { new_canvas(32,32,false); preferred_zoom=11; }
     if (id==OPEN_ICON) {
         o_dialog.type=0;
@@ -242,6 +243,7 @@ void command(int id) {
     if (id==CLEAR && snapshot()) for (int i=0;i<w*h;i++) pixels[i]=color2;
     if (id==UNDO || id==REDO) undo(id==REDO);
     if (id==MINUS || id==PLUS) preferred_zoom=larger(1,smaller(zoom+(id==PLUS ? 1 : -1),40));
+    if (selected && id>=LEFT && id<=TURN_R) { transform_selection(id); return; }
     if (id>=LEFT && id<=DOWN) shift((id==RIGHT)-(id==LEFT),(id==DOWN)-(id==UP));
     if (id>=FLIP_H && id<=TURN_R && snapshot()) {
         if (id==FLIP_H || id==FLIP_V) img_flip(picture,id==FLIP_H ? FLIP_HORIZONTAL : FLIP_VERTICAL);
@@ -295,17 +297,28 @@ void keyboard() {
     }
     if (testing) { testing=0; return; }
     if (k==1) {
-        if (selected || tool!=PENCIL) { tool=PENCIL; selected=dragging=0; }
+        if (selected) finish_selection();
+        else if (tool!=PENCIL) { tool=PENCIL; dragging=0; }
         else command(1);
         return;
     }
+    // Keep the source image stable until the pointer gesture ends.
+    if (dragging) return;
     if (k==44 || k==21) { command(k==44 ? UNDO : REDO); return; }
     if (k==12 || k==13) { command(k==12 ? MINUS : PLUS); return; }
     if (k==83 && ((cmm_key>>40)&3)) { command(CLEAR); return; }
+    if (k==83 && selected) { delete_selection(); return; }
     if (k==60) { save_named(false); return; }
     if (k==61) { read_icon(path); return; }
     if (k==62) { editing=1; info[0]=0; length=input_text[0]=0; return; }
     if ((cmm_key>>40)&4) {
+        if (k==30) {
+            finish_selection();
+            tool=SELECT;
+            start_x=start_y=0;
+            end_x=w-1; end_y=h-1;
+            selected=1;
+        }
         if (k==49) command(NEW_ICON);
         if (k==24) command(OPEN_ICON);
         if (k==31) {
@@ -318,6 +331,11 @@ void keyboard() {
         if (k==75 || k==77) command(k==75 ? LEFT : RIGHT);
         if (k==72 || k==80) command(k==72 ? UP : DOWN);
         return;
+    }
+    if (k==47 && selected && !dragging) {
+        cut_source=false;
+        move_selection(0,0);
+        dragging=0;
     }
     if (k==28 && tool==CAPTURE) capture_screen();
     for (int i=0;i<8;i++) if (k==tool_keys[i]) command(TOOL+i);
@@ -339,17 +357,28 @@ bool pointer() {
             return true;
         }
         if (x<canvas_x || y<canvas_y || x>=canvas_x+zoom*w || y>=canvas_y+zoom*h) return false;
-        start_x=end_x=(x-canvas_x)/zoom; start_y=end_y=(y-canvas_y)/zoom;
+        int column=(x-canvas_x)/zoom,row=(y-canvas_y)/zoom;
+        if (tool==SELECT && inside_selection(column,row)) {
+            grab_selection(column,row);
+            return true;
+        }
+        finish_selection();
+        start_x=end_x=column; start_y=end_y=row;
         ink=mouse.pkm ? color2 : color1;
         if (tool==PICK) { pick_color(pixels[start_y*w+start_x],mouse.pkm); tool=PENCIL; return true; }
         if (tool==SELECT) selected=1;
         else if (!snapshot()) return true;
         if (tool==FILL) { flood(start_x,start_y); return true; }
-        dragging=1;
+        dragging=DRAWING;
     }
     if (!dragging) return false;
-    shape(clamp((x-canvas_x)/zoom,w-1),clamp((y-canvas_y)/zoom,h-1));
-    if (!mouse.held) dragging=0;
+    int column=clamp((x-canvas_x)/zoom,w-1),row=clamp((y-canvas_y)/zoom,h-1);
+    if (dragging==DRAWING) shape(column,row);
+    else move_selection(column-grab_x,row-grab_y);
+    if (!mouse.held) {
+        dragging=0;
+        if (selected) normalize_selection();
+    }
     return true;
 }
 void main() {

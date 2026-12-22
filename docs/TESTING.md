@@ -1581,6 +1581,8 @@ python3 tests/stage2-desktop/check-usb-storage.py build/test-usb/removable \
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 iconedit` 从 Graphics 菜单启动应用，调整窗口到紧凑布局、最大化再还原，核对画笔落点和撤销历史。按原版 CUR 文件的调色板、掩码及热点检查七个工具光标。检查倒序调色板的首尾色块和边界、渐变亮度位置与连续取样、最近用色、系统取色器输入和取消、两色共享取色历史。Ctrl+Shift+S 另存为 BMP 后，独立读取文件并比对调整尺寸后的图像。测试覆盖 BMP 加载及错误回退、左右键绘制、翻转、旋转、平移、撤销重做、矩形和区域填充、剪贴板复制粘贴、裁剪、调整画布、清空、重读和背景平铺。宿主用 Pillow 解码指定路径的 BMP、PNG 和自动编号 PNG，逐像素比对。
 
+选区用例通过渐变 BMP 检查反向拖框的高亮，再逐像素核对未着色的实时预览。覆盖普通拖动和 Shift 拖动、移动到原点、整次拖动撤销、局部循环平移、翻转、旋转、删除、贴边矩形旋转、全选和粘贴后拖动。
+
 ## Image Filtering
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 imgf animage` 检查 Graphics 菜单入口、BMP 和 PNG 读写、滤镜复位和叠加。宿主用 Pillow 独立核对灰度 PNG 和反色镜像 BMP 的全部像素。ANIMAGE 用例同时验证共享编解码改动。

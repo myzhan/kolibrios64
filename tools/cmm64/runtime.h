@@ -314,12 +314,19 @@ static void cmm_mouse_get(void) {
     mouse.y=(short)(event>>16);
     mouse.buttons=(dword)(event>>32);
 }
+// C-- lib/keyboard.h, syscall 66.3. Query held modifiers independently
+// of keyboard events (e.g. when starting a mouse drag).
+enum { KEY_LSHIFT=1, KEY_RSHIFT=2, KEY_LCTRL=4, KEY_RCTRL=8,
+       KEY_LALT=16, KEY_RALT=32, KEY_MODIFIERS=63,
+       KEY_CAPSLOCK=64, KEY_NUMLOCK=128, KEY_SCROLLLOCK=256 };
+extern dword cmm_key_modifiers(void);
+static dword key_modifier;
+static dword GetKeyModifier(void) { return key_modifier=cmm_key_modifiers(); }
 static byte key_scancode;
 static dword EAX;
 #define AL (*(byte *)&EAX)
 #ifdef CMM_LIST_BOX
 extern qword cmm_box_event(void);
-static byte key_modifier;
 #endif
 static int GetKeyScancode(void) {
 #ifdef CMM_LIST_BOX

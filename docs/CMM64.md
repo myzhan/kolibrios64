@@ -74,8 +74,12 @@ python3 -B tools/cmm64.py user/imgedit/imgedit.c --emit asm -o user/imgedit/core
 
 - P、I、F、L、R、B、S、Q 分别切换铅笔、吸管、填充、直线、矩形、实心矩形、选区和屏幕取图。左右键分别使用颜色 1 和 2，点击当前色块交换两色。点击色块旁的六位颜色值打开系统取色器，Tab 可直接输入十六进制 RGB，回车确认，Esc 取消。下方渐变条从白色经过主色过渡到黑色，点击渐变条可连续取样，最近使用的 13 个颜色保留在下一行。点击屏幕取图工具后，在客户区单击采集鼠标周围的画面。
 - Ctrl+方向键循环移动，Ctrl+L 和 Ctrl+R 旋转，滚轮或加减键缩放。Resize 输入 `48x32` 后按 Enter，保留左上角内容。Z、Y 撤销和重做，最多记录 24 步。
-- 选区可裁剪，用 Ctrl+C、Ctrl+X、Ctrl+V 与系统图像剪贴板交换 BGR24。无选区时复制整图，粘贴从左上角开始。Ctrl+T 在浅色和深色背景预览，按任意键返回。
+- S 拖框，Ctrl+A 全选。拖动选区保留原图，按住 Shift 开始拖动会用颜色 2 清空原位置。V 移至左上角，Delete 清空选区，Shift+Delete 清空画布。Esc 结束选区并保留修改。一次拖动可一步撤销。
+- 有选区时，循环移动、翻转和旋转只处理选中内容。矩形旋转后若越界，会向画布内平移，放不下时保留原图。
+- 选区可裁剪，用 Ctrl+C、Ctrl+X、Ctrl+V 与系统图像剪贴板交换 BGR24。无选区时复制整图，粘贴从左上角开始。粘贴后可直接拖动，超出画布的部分会被裁掉。Ctrl+T 在浅色和深色背景预览，按任意键返回。
 - Ctrl+O 选择文件。Ctrl+S 在 `/tmp0/1` 目录下按序导出 `icon_1.png` 等，该目录不存在时使用根目录。Ctrl+Shift+S 打开另存为对话框，输入带 .bmp 或 .png 扩展名的路径后保存。F4 设置路径，F2 写入指定 BMP 或 PNG，F3 重读。Set BGR 将当前图像平铺到桌面。
+
+C-- 可在鼠标事件中调用 `GetKeyModifier()` 查询当前修饰键和锁定键，同时更新 `key_modifier`。例如用 `GetKeyModifier() & (KEY_LSHIFT | KEY_RSHIFT)` 判断任一 Shift 是否按下。
 
 C-- 引入 `../lib/obj/proc_lib.h` 后可以声明 `color_dialog picker;`，初始化时调用 `ColorDialog_init(#picker)`。每次设置 `picker.color` 为 24 位 RGB 后调用 `ColorDialog_start(#picker)`。仅在返回 `NativeProc::SUCCESS` 时采用结果。复用同一对象可保留取色器的十条历史。等待期间可通过 `picker.draw_window=draw_window` 处理重绘。
 

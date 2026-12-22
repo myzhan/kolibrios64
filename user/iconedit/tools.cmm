@@ -3,6 +3,12 @@
 #define HISTORY 24
 int w,h,zoom=11,canvas_x,canvas_y,tool;
 int start_x,start_y,end_x,end_y,dragging,selected;
+addr selection_base;
+void finish_selection() {
+    if (selection_base) img_destroy(selection_base);
+    selection_base=0;
+    selected=dragging=0;
+}
 dword color1=0,color2=0xbfcad2,ink;
 const char *message;
 addr picture,history[HISTORY],future[HISTORY];
@@ -18,7 +24,7 @@ void adopt(addr handle) {
     w=((libimg_image *)handle)->w;
     h=((libimg_image *)handle)->h;
     pixels=data_of(handle);
-    selected=dragging=0;
+    finish_selection();
 }
 void push(addr *items,int *count,addr handle) {
     if (*count==HISTORY) {
@@ -28,15 +34,23 @@ void push(addr *items,int *count,addr handle) {
     }
     items[(*count)++]=handle;
 }
-void replace_image(addr handle) {
+void remember_picture() {
     if (picture) push(history,&past_count,picture);
     while (future_count) img_destroy(future[--future_count]);
+}
+void replace_image(addr handle) {
+    remember_picture();
     adopt(handle);
 }
-bool snapshot() {
+addr copy_canvas() {
     addr copy=img_create(w,h,IMAGE_BPP32);
-    if (!copy) { message="Not enough memory"; return false; }
+    if (!copy) { message="Not enough memory"; return 0; }
     memmov((addr)data_of(copy),(addr)pixels,w*h*4);
+    return copy;
+}
+bool snapshot() {
+    addr copy=copy_canvas();
+    if (!copy) return false;
     replace_image(copy);
     return true;
 }
@@ -139,8 +153,16 @@ void region(int action) {
         dword *header=(dword *)input.p;
         unsigned u=header[2],v=header[3];
         if (header[0]!=n || header[1]!=1 || header[4]!=24 || !u || !v ||
-            u>65535 || v>65535 || 28+3UL*u*v!=(qword)n || !snapshot()) return;
-        for (int j=0;j<smaller(h-y,v);j++) for (int i=0;i<smaller(w-x,u);i++)
+            u>65535 || v>65535 || 28+3UL*u*v!=(qword)n) return;
+        addr under=copy_canvas();
+        if (!under) return;
+        if (!snapshot()) { img_destroy(under); return; }
+        selection_base=under;
+        tool=SELECT;
+        selected=1;
+        start_x=x; start_y=y;
+        end_x=x+smaller(w-x,u)-1; end_y=y+smaller(h-y,v)-1;
+        for (int j=0;j<=end_y-y;j++) for (int i=0;i<=end_x-x;i++)
             pixels[(y+j)*w+x+i]=img_bgr(input.p+28+3*(j*u+i));
         return;
     }
