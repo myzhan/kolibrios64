@@ -112,7 +112,7 @@ static addr img_encode(addr image,unsigned format,unsigned options,dword &size) 
     if (!p || !p->imgsrc || !p->w || !p->h ||
         p->w>65535 || p->h>65535 || options) return 0;
     if (p->type==IMAGE_BPP1 || p->type==IMAGE_BPP8g) {
-        addr rgb=img_convert(image,0,IMAGE_BPP24,0,0);
+        addr rgb=img_convert_layer(image,0,IMAGE_BPP24,0,0);
         if (!rgb) return 0;
         addr result=img_encode(rgb,format,options,size);
         img_destroy(rgb);

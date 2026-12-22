@@ -9,7 +9,7 @@
 #include "../lib/obj/proc_lib.h"
 
 char default_dir[4096]="/sys";
-od_filter filter2={25,"BMP\0PNG\0PNM\0PPM\0PGM\0\0"};
+od_filter filter2={42,"BMP\0PNG\0PNM\0PPM\0PGM\0GIF\0JPG\0JPEG\0JPE\0\0"};
 #include "../lib/patterns/simple_open_dialog.h"
 
 #define PAD 13
@@ -25,9 +25,41 @@ od_filter filter2={25,"BMP\0PNG\0PNM\0PPM\0PGM\0\0"};
 #define COL_BUTTON_TEXT 0x18a2cc
 
 enum { OPEN_IMAGE=10,TOOL_EXPORT,TOOL_COLOR_DEPTH,TOOL_FLIP_ROTATE,TOOL_SCALE,
-       FLIP_H,FLIP_V,TURN_L,TURN_R,APPLY,SAVE_PNG,SAVE_PNM,SAVE_BMP,EXPORT_FILE,DEPTH=40 };
+       FLIP_H,FLIP_V,TURN_L,TURN_R,APPLY,SAVE_PNG,SAVE_PNM,SAVE_BMP,EXPORT_FILE,PREVIOUS_FRAME,PLAY_PAUSE,NEXT_FRAME,DEPTH=40 };
 libimg_image icons18,icons18a,main_image;
 int active_tool,saving_type;
+int frame_index,frame_count;
+bool playing;
+qword frame_deadline;
+addr first_frame,last_frame;
+
+void schedule_frame() {
+    frame_deadline=cmm_ticks()+(main_image.delay ? main_image.delay : 10);
+}
+void index_animation() {
+    first_frame=last_frame=main_image.image;
+    frame_index=1;
+    while (((libimg_image *)first_frame)->previous) {
+        first_frame=((libimg_image *)first_frame)->previous;
+        frame_index++;
+    }
+    frame_count=frame_index;
+    while (((libimg_image *)last_frame)->next) {
+        last_frame=((libimg_image *)last_frame)->next;
+        frame_count++;
+    }
+}
+void advance_frame(bool forward) {
+    if (forward) {
+        main_image.image=main_image.next ? main_image.next : first_frame;
+        frame_index=main_image.next ? frame_index+1 : 1;
+    } else {
+        main_image.image=main_image.previous ? main_image.previous : last_frame;
+        frame_index=main_image.previous ? frame_index-1 : frame_count;
+    }
+    main_image.set_vars();
+    schedule_frame();
+}
 int win_w,win_h,canvas_w,canvas_h,scroll_x,scroll_y,drag_axis,drag_offset;
 char text_w[16],text_h[16],info[128],current_path[4096];
 const char *message;
@@ -151,6 +183,16 @@ void draw_window() {
         draw_tool_btn(TOOL_FLIP_ROTATE,PAD,170,36,"Flip/Rotate ",active_tool==TOOL_FLIP_ROTATE);
         draw_tool_btn(TOOL_SCALE,PAD,204,6,"Scale       ",active_tool==TOOL_SCALE);
     }
+    if (frame_count>1) {
+        char label[40];
+        strcpy(#label,itoa(frame_index));
+        strcat(#label," / ");
+        strcat(#label,itoa(frame_count));
+        WriteText(18,246,0x90,COL_WORK_TEXT,label);
+        draw_tool_btn(PREVIOUS_FRAME,13,270,-1,"<",false);
+        draw_tool_btn(PLAY_PAUSE,44,270,-1,playing ? "Pause" : "Play ",playing);
+        draw_tool_btn(NEXT_FRAME,108,270,-1,">",false);
+    }
     draw_active_panel();
     draw_canvas();
     draw_status_bar();
@@ -161,6 +203,8 @@ void open_image(const char *path) {
         message="Unable to load image";
         return;
     }
+    index_animation();
+    playing=false;
     strcpy(#current_path,path);
     strcpy(#openfile_path,path);
     OpenDialog_init stdcall(#o_dialog);
@@ -254,12 +298,23 @@ void event_scale() {
     if (!scaled) { message="Unable to scale image"; return; }
     img_destroy stdcall(main_image.image);
     main_image.image=scaled;
+    index_animation();
     main_image.set_vars();
     scroll_x=scroll_y=0;
 }
 void command(int id) {
     message=NULL;
     if (id==1) ExitProcess();
+    if (frame_count>1 && id==PLAY_PAUSE) {
+        playing=!playing;
+        schedule_frame();
+        return;
+    }
+    playing=false;
+    if (frame_count>1 && (id==PREVIOUS_FRAME || id==NEXT_FRAME)) {
+        advance_frame(id==NEXT_FRAME);
+        return;
+    }
     if (id==OPEN_IMAGE) { event_open(); return; }
     if (!main_image.image) return;
     if (id>=TOOL_EXPORT && id<=TOOL_SCALE) {
@@ -277,6 +332,7 @@ void command(int id) {
         if (active_tool==TOOL_SCALE) set_text_scale_edits();
     } else if (id>DEPTH) {
         if (!main_image.convert_into(id-DEPTH)) message="Unable to convert image";
+        else index_animation();
     } else if (id==APPLY) event_scale();
     else if (id>=SAVE_PNG && id<=SAVE_BMP) saving_type=id;
     else if (id==EXPORT_FILE) event_save();
@@ -287,6 +343,10 @@ void keyboard() {
     GetKey();
     int k=key_scancode;
     if (k==SCAN_CODE_ESC) ExitProcess();
+    if (frame_count>1) {
+        if (k==57) { command(PLAY_PAUSE); return; }
+        if (k==73 || k==81) { command(k==73 ? PREVIOUS_FRAME : NEXT_FRAME); return; }
+    }
     if ((cmm_key>>40)&4) {
         if (k==24) { command(OPEN_IMAGE); return; }
         if (k==31) { command(TOOL_EXPORT); return; }
@@ -362,10 +422,21 @@ void main() {
     sc.line=COL_LINE;
     if (param[0]) open_image(param);
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
-    loop() switch(WaitEvent()) {
+    loop() {
+        long timeout=-1;
+        if (playing) {
+            qword now=cmm_ticks();
+            timeout=frame_deadline>now ? (long)(frame_deadline-now) : 0;
+        }
+        switch(WaitEventTimeout(timeout)) {
         case evReDraw: draw_window(); break;
         case evButton: command(GetButtonID()); draw_window(); break;
         case evKey: keyboard(); draw_window(); break;
         case evMouse: pointer(); break;
+        }
+        if (playing && cmm_ticks()>=frame_deadline) {
+            advance_frame(true);
+            draw_window();
+        }
     }
 }

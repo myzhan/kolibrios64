@@ -35,9 +35,6 @@
 #include "zsea-raw.h"
 typedef unsigned char Byte;
 typedef unsigned long Size;
-typedef struct { unsigned magic,count,width,height; } Animation;
-typedef struct { unsigned offset,x,y; unsigned short delay; Byte flags,key; } Frame;
-_Static_assert(sizeof(Frame)==16 && sizeof(Animation)==16,"RAW1 layout");
 typedef struct {
     Byte *workspace,*temp;
     unsigned bytes,frames,scratch;

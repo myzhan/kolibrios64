@@ -170,7 +170,8 @@ def check_guest(work, bin_dir, server):
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/@OPEN','/PROGRAMS/FILES.BIN','/PROGRAMS/EOLITE.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
-                                               '/LIB/PROC_LIB.K64','/SYS/File Managers/OPENDIAL','/LIB/SORT.K64')}
+                                               '/LIB/PROC_LIB.K64','/SYS/File Managers/OPENDIAL','/LIB/SORT.K64',
+                                               '/LIB/CNV_JPEG.K64','/LIB/CNV_GIF.K64')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
     sample = work/'encode.c'
@@ -267,6 +268,27 @@ void main() {
     for side in (18,32):
         manifest[f'/SYS/ICONS{side}.PNG']=ROOT/f'user/reshare/assets/icons{side}.png'
     manifest['/SIGNS.PNG']=ROOT/'user/webview/signs.png'
+    def image_input(name,data):
+        path=work/name
+        path.write_bytes(data)
+        manifest['/'+name]=path
+    jpeg=runpy.run_path(str(HERE/'check-jpeg2raw.py'))
+    jpeg_pixels={}
+    for name,(encoded,raw) in zip(('RGB','PROG','CMYK','GREY'),jpeg['fixtures']()):
+        image_input(name+'.JPG',encoded)
+        jpeg_pixels[name]=raw[int.from_bytes(raw[28:32],'little'):]
+    image_input('SHORT.JPG',encoded[:26])
+    gif=runpy.run_path(str(HERE/'check-gif2raw.py'))
+    def gce(disposal,delay):
+        return bytes([33,249,4,4*disposal+1,delay,0,0,0])
+    # The blue patch restores the previous state. The following orange
+    # patch clears its own area before the final frame is composited.
+    movie=(gif['screen'](3,1)+gce(1,35)+gif['frame'](0,0,3,1,[1,0,0])+
+           gce(3,47)+gif['frame'](1,0,1,1,[1],gif['LOCAL'][3:]+gif['LOCAL'][:3])+
+           gce(2,51)+gif['frame'](2,0,1,1,[1])+
+           gce(1,57)+gif['frame'](1,0,1,1,[1])+b';')
+    image_input('MOVIE.GIF',movie)
+    image_input('SHORT.GIF',movie[:-1])
     def chunk(tag,data):
         return len(data).to_bytes(4,'big')+tag+data+zlib.crc32(tag+data).to_bytes(4,'big')
     header=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',bytes.fromhex('00000002000000010806000000'))
@@ -290,7 +312,8 @@ void main() {
     image=work/'libimg.c'
     image.write_bytes((HERE/'cmm/libimg.c').read_bytes())
     (work/'img-scaled.cmm').write_bytes((ROOT/'user/webview/img-scaled.cmm').read_bytes())
-    for name, src, flags in [('imgedit',ROOT/'user/imgedit/imgedit.c',()),
+    for name, src, flags in [('imgcodec',HERE/'cmm/img-codecs.c',()),
+                             ('imgedit',ROOT/'user/imgedit/imgedit.c',()),
                              ('libimg',image,('--address','img_scaled','--address','_img','--address','scaled')),
                              ('window', ROOT/'user/cmm_window/window.c', ()),
                              ('console',ROOT/'user/cmm_console/console.c',()),
@@ -815,6 +838,37 @@ void main() {
             assert saved.getpixel((0,0))==(255,255,255) and saved.getpixel((17,3))==(0,0,0)
         ui.key('esc')
         ui.wait('ImageEditor exit',lambda f:pixel(f,293,141)!=bytes.fromhex('1d1d1d'))
+        launch('imgcodec')
+        def codecs(_):
+            try:
+                disk_view=fat['Fat32'](disk.read_bytes())
+                return disk_view if disk_view.read('/CODEC.OK')==b'OK' else None
+            except fat['Fat32Error']:
+                return None
+        disk_view=ui.wait('JPEG and GIF frame ownership and transforms',codecs)
+        for name,expected in jpeg_pixels.items():
+            assert disk_view.read('/'+name+'.BIN')==expected,name
+        launch('imgedit /movie.gif')
+        def gif_row(hex_colors):
+            return lambda f:editor_row(f,0,3)==bytes.fromhex(hex_colors)
+        first=gif_row('fe8040 000000 000000')
+        second=gif_row('fe8040 4080fe 000000')
+        third=gif_row('fe8040 000000 fe8040')
+        fourth=gif_row('fe8040 fe8040 000000')
+        ui.wait('GIF first frame',first)
+        ui.key('pgdn')
+        ui.wait('GIF local palette',second)
+        ui.key('pgdn')
+        ui.wait('GIF restore previous',third)
+        ui.key('pgdn')
+        ui.wait('GIF clear rectangle',fourth)
+        ui.key('pgup')
+        ui.wait('GIF step back',third)
+        ui.key('spc')
+        ui.wait('GIF automatic advance',fourth)
+        ui.wait('GIF playback wraps',first)
+        ui.key('esc')
+        ui.wait('GIF close',lambda f:pixel(f,293,141)!=bytes.fromhex('1d1d1d'))
         launch('tag')
         def parsed(_):
             try:

@@ -367,7 +367,10 @@ def translation_unit(source, addresses, pointers):
     if uses_fs:
         objects += '\n'+RUNTIME.with_name('fs.hpp').read_text()
     if uses_img:
-        objects += '\n'+RUNTIME.with_name('libimg.hpp').read_text()
+        abi = (ROOT/'user/common/zsea-raw.h').read_text().replace('#pragma once','')
+        objects += '\nnamespace NativeRaster {\n'+abi+'\n}\n'
+        objects += RUNTIME.with_name('libimg.hpp').read_text()
+        objects += '\n'+RUNTIME.with_name('img-plugins.hpp').read_text()
         if re.search(r'\b(?:img_encode|save_image)\s*\(',masked):
             objects += '\n'+RUNTIME.with_name('img-encode.hpp').read_text()
     if uses_ini:

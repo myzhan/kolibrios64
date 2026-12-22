@@ -1,7 +1,7 @@
 // Source bindings for lib/obj/libimg.h. All image handles and data pointers
 // are native addresses. The i386 field offsets are not a wire format.
 enum { IMAGE_BPP24=2, IMAGE_BPP32=3, IMAGE_BPP1=6, IMAGE_BPP8g=7,
-       LIBIMG_FORMAT_BMP=1, LIBIMG_FORMAT_PNG=5, LIBIMG_FORMAT_PNM=11,
+       LIBIMG_FORMAT_BMP=1, LIBIMG_FORMAT_GIF=4, LIBIMG_FORMAT_PNG=5, LIBIMG_FORMAT_JPEG=6, LIBIMG_FORMAT_PNM=11,
        FLIP_VERTICAL=1, FLIP_HORIZONTAL=2,
        ROTATE_90_CW=1, ROTATE_180=2, ROTATE_270_CW=3,
        ROTATE_90_CCW=ROTATE_270_CW, ROTATE_270_CCW=ROTATE_90_CW,
@@ -46,7 +46,37 @@ static addr img_create(unsigned w,unsigned h,unsigned type) {
     }
     return p->image=(addr)p;
 }
-static void img_destroy(addr image) { cmm_release((void *)image); }
+static libimg_image *img_first(addr image) {
+    auto p=(libimg_image *)image;
+    while (p && p->previous) p=(libimg_image *)p->previous;
+    return p;
+}
+static void img_destroy(addr image) {
+    auto p=img_first(image);
+    while (p) {
+        auto next=(libimg_image *)p->next;
+        cmm_release(p);
+        p=next;
+    }
+}
+// Build a complete replacement before releasing any source frame. Keep
+// the caller's current frame selected, including when editing mid-animation.
+template<class Transform> static addr img_map_frames(addr src,addr dst,Transform transform) {
+    auto p=img_first(src);
+    if (!p || (dst && (p->next || ((libimg_image *)dst)->previous || ((libimg_image *)dst)->next))) return 0;
+    libimg_image *tail=nullptr;
+    addr selected=0;
+    for (;p;p=(libimg_image *)p->next) {
+        auto frame=(libimg_image *)transform((addr)p);
+        if (!frame) { img_destroy((addr)tail); return 0; }
+        if (tail) { tail->next=(addr)frame; frame->previous=(addr)tail; }
+        frame->flags=p->flags;
+        frame->delay=p->delay;
+        if ((addr)p==src) selected=(addr)frame;
+        tail=frame;
+    }
+    return selected;
+}
 static dword img_pixel(const libimg_image *p,unsigned x,unsigned y) {
     unsigned channels=img_channels(p->type);
     byte *v=(byte *)p->imgsrc+(y*p->w+x)*channels;
@@ -79,7 +109,7 @@ static libimg_image *img_output(addr dst,unsigned w,unsigned h,unsigned type) {
     auto p=(libimg_image *)dst;
     return p->w==w && p->h==h && p->type==type && p->imgsrc ? p : nullptr;
 }
-static addr img_convert(addr src,addr dst,unsigned type,addr palette,unsigned flags) {
+static addr img_convert_layer(addr src,addr dst,unsigned type,addr palette,unsigned flags) {
     auto s=(libimg_image *)src;
     if (!s || (!img_channels(type) && type!=IMAGE_BPP1) || palette || flags) return 0;
     auto d=img_output(dst,s->w,s->h,type);
@@ -87,6 +117,11 @@ static addr img_convert(addr src,addr dst,unsigned type,addr palette,unsigned fl
     for (unsigned y=0;y<s->h;y++)
         for (unsigned x=0;x<s->w;x++) img_store(d,x,y,img_pixel(s,x,y));
     return (addr)d;
+}
+static addr img_convert(addr src,addr dst,unsigned type,addr palette,unsigned flags) {
+    return img_map_frames(src,dst,[=](addr frame) {
+        return img_convert_layer(frame,dst,type,palette,flags);
+    });
 }
 // Clip corresponding source and destination intervals before forming any
 // addresses. Use signed 64-bit endpoints even for extreme negative origins.
@@ -133,7 +168,7 @@ static dword img_lerp(dword a,dword b,unsigned t) {
         out|=((((a>>shift)&255)*(256-t)+((b>>shift)&255)*t+128)>>8)<<shift;
     return out;
 }
-static addr img_scale(addr src,unsigned x,unsigned y,unsigned w,unsigned h,addr dst,
+static addr img_scale_layer(addr src,unsigned x,unsigned y,unsigned w,unsigned h,addr dst,
                       unsigned mode,unsigned inter,unsigned width,unsigned height) {
     auto s=(libimg_image *)src;
     if (!s || src==dst || !w || !h || x>=s->w || y>=s->h || w>s->w-x || h>s->h-y ||
@@ -157,6 +192,12 @@ static addr img_scale(addr src,unsigned x,unsigned y,unsigned w,unsigned h,addr 
     return (addr)d;
 }
 
+static addr img_scale(addr src,unsigned x,unsigned y,unsigned w,unsigned h,addr dst,
+                      unsigned mode,unsigned inter,unsigned width,unsigned height) {
+    return img_map_frames(src,dst,[=](addr frame) {
+        return img_scale_layer(frame,x,y,w,h,dst,mode,inter,width,height);
+    });
+}
 extern "C" int cmm_inflate(const byte *,qword,byte *,qword);
 static unsigned img_be(const byte *p) {
     return ((unsigned)p[0]<<24)|(p[1]<<16)|(p[2]<<8)|p[3];
@@ -241,9 +282,12 @@ static addr img_read_pnm(const byte *p,unsigned n) {
     }
     return (addr)out;
 }
+static addr img_plugin(const byte *,unsigned,bool);
 static addr img_decode(addr data,dword size,unsigned options) {
     const byte *p=(const byte *)data;
     if (options || !p || size<2) return 0;
+    if (p[0]==0xff && p[1]==0xd8) return img_plugin(p,size,false);
+    if (size>=6 && p[0]=='G' && p[1]=='I' && p[2]=='F') return img_plugin(p,size,true);
     if (p[0]=='B' && p[1]=='M') return img_read_bmp(p,size);
     if (p[0]=='P' && (p[1]=='5' || p[1]=='6')) return img_read_pnm(p,size);
     if (size<45 || img_be(p)!=0x89504e47 || img_be(p+4)!=0x0d0a1a0a ||
@@ -366,9 +410,7 @@ void libimg_image::draw(int x,int y,int width,int height,int sx,int sy) {
 
 // Preserve the handle and pixel address. ImageEdit keeps a cached imgsrc
 // and exchanges its own width and height after quarter turns.
-static int img_flip(addr image,unsigned flags) {
-    auto p=(libimg_image *)image;
-    if (!p || !flags || flags>3 || (!img_channels(p->type) && p->type!=IMAGE_BPP1)) return 0;
+static void img_flip_layer(libimg_image *p,unsigned flags) {
     for (unsigned y=0;y<p->h;y++) for (unsigned x=0;x<p->w;x++) {
         unsigned u=flags&FLIP_HORIZONTAL ? p->w-1-x : x;
         unsigned v=flags&FLIP_VERTICAL ? p->h-1-y : y;
@@ -377,26 +419,37 @@ static int img_flip(addr image,unsigned flags) {
         img_store(p,x,y,img_pixel(p,u,v));
         img_store(p,u,v,c);
     }
+}
+static int img_flip(addr image,unsigned flags) {
+    auto first=img_first(image);
+    if (!first || !flags || flags>3) return 0;
+    for (auto p=first;p;p=(libimg_image *)p->next)
+        if (!img_channels(p->type) && p->type!=IMAGE_BPP1) return 0;
+    for (auto p=first;p;p=(libimg_image *)p->next) img_flip_layer(p,flags);
     return 1;
 }
 static int img_rotate(addr image,unsigned turn) {
     if (turn==ROTATE_180) return img_flip(image,FLIP_HORIZONTAL|FLIP_VERTICAL);
-    auto p=(libimg_image *)image;
-    if (!p || (turn!=ROTATE_90_CW && turn!=ROTATE_270_CW)) return 0;
-    unsigned ch=img_channels(p->type);
-    if (!ch && p->type!=IMAGE_BPP1) return 0;
-    unsigned size=ch ? p->w*p->h*ch : ((p->h+7)/8)*p->w;
+    auto first=img_first(image);
+    if (!first || (turn!=ROTATE_90_CW && turn!=ROTATE_270_CW)) return 0;
+    unsigned ch=img_channels(first->type);
+    if (!ch && first->type!=IMAGE_BPP1) return 0;
+    for (auto p=first;p;p=(libimg_image *)p->next)
+        if (p->type!=first->type || p->w!=first->w || p->h!=first->h) return 0;
+    unsigned size=ch ? first->w*first->h*ch : ((first->h+7)/8)*first->w;
     ImgBuffer tmp(size);
     if (!tmp.p) return 0;
-    if (!ch) for (unsigned i=0;i<size;i++) tmp.p[i]=0;
-    libimg_image dest=*p;
-    dest.w=p->h; dest.h=p->w; dest.imgsrc=(addr)tmp.p;
-    for (unsigned y=0;y<p->h;y++) for (unsigned x=0;x<p->w;x++) {
-        unsigned u=turn==ROTATE_90_CW ? p->h-1-y : y;
-        unsigned v=turn==ROTATE_90_CW ? x : p->w-1-x;
-        img_store(&dest,u,v,img_pixel(p,x,y));
+    for (auto p=first;p;p=(libimg_image *)p->next) {
+        if (!ch) for (unsigned i=0;i<size;i++) tmp.p[i]=0;
+        libimg_image dest=*p;
+        dest.w=p->h; dest.h=p->w; dest.imgsrc=(addr)tmp.p;
+        for (unsigned y=0;y<p->h;y++) for (unsigned x=0;x<p->w;x++) {
+            unsigned u=turn==ROTATE_90_CW ? p->h-1-y : y;
+            unsigned v=turn==ROTATE_90_CW ? x : p->w-1-x;
+            img_store(&dest,u,v,img_pixel(p,x,y));
+        }
+        memmov(p->imgsrc,dest.imgsrc,size);
+        p->w=dest.w; p->h=dest.h;
     }
-    memmov(p->imgsrc,dest.imgsrc,size);
-    p->w=dest.w; p->h=dest.h;
     return 1;
 }

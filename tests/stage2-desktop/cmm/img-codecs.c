@@ -1,0 +1,32 @@
+#include "../lib/obj/libimg.h"
+
+libimg_image src;
+bool save_pixels(const char *input,const char *output) {
+    if (!src.load(input) || src.w!=17 || src.h!=9) return false;
+    addr pixels=src.imgsrc;
+    if (src.load("/SHORT.JPG") || src.imgsrc!=pixels) return false;
+    return !CreateFile(src.w*src.h*(src.type==IMAGE_BPP8g ? 1 : 3),src.imgsrc,output);
+}
+void main() {
+    if (!save_pixels("/RGB.JPG","/RGB.BIN") || !save_pixels("/PROG.JPG","/PROG.BIN") ||
+        !save_pixels("/CMYK.JPG","/CMYK.BIN") || !save_pixels("/GREY.JPG","/GREY.BIN")) return;
+    if (!src.load("/MOVIE.GIF") || src.w!=3 || src.h!=1 || src.flags!=1 || src.delay!=35 ||
+        !src.next || src.previous || src.load("/SHORT.GIF")) return;
+    if (DSDWORD[src.imgsrc]!=0xfffe8040 || DSDWORD[src.imgsrc+4]!=0) return;
+    src.image=src.next;
+    src.set_vars();
+    if (!src.previous || src.delay!=47 || DSDWORD[src.imgsrc+4]!=0xff4080fe) return;
+    if (!src.convert_into(IMAGE_BPP24) || src.delay!=47 || !src.previous || !src.next) return;
+    addr scaled=img_scale(src.image,0,0,3,1,0,LIBIMG_SCALE_STRETCH,LIBIMG_INTER_NONE,6,2);
+    if (!scaled) return;
+    img_destroy(src.image);
+    src.image=scaled;
+    src.set_vars();
+    if (!src.next || !src.previous || src.delay!=47 || src.w!=6 || src.h!=2) return;
+    if (!img_rotate(src.image,ROTATE_90_CW) || !img_flip(src.image,FLIP_VERTICAL)) return;
+    src.image=src.next;
+    src.set_vars();
+    if (src.w!=2 || src.h!=6 || src.delay!=51 || DSBYTE[src.imgsrc]!=0x40) return;
+    img_destroy(src.image);
+    CreateFile(2,"OK","/CODEC.OK");
+}
