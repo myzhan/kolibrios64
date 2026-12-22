@@ -176,7 +176,11 @@ paint:
         call    paint_find_bar
         jmp     .popup
 .link:
+        mov     eax,[hover_link]
+        test    eax,eax
+        jnz     .reference
         mov     eax, [focus_link]
+.reference:
         test    eax, eax
         jz      .status
         call    read_link_reference
@@ -199,6 +203,8 @@ paint:
         je      .charset
         cmp     byte [editing],2
         je      .charset
+        cmp     dword [hover_link],0
+        jne     .charset
         cmp     dword [focus_link],0
         jne     .charset
         lea     rsi,[doc_url]
@@ -437,6 +443,10 @@ draw_record:
         movzx   edx, word [r15+18]
         test    edx, edx
         jz      .pixels
+        cmp     edx,[hover_link]
+        jne     .keyboard
+        mov     r9d,[body_link_active]
+.keyboard:
         cmp     edx, [focus_link]
         jne     .pixels
         mov     r8d, 0xffefaa

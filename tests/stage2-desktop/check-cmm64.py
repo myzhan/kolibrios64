@@ -80,6 +80,8 @@ def check_translation(work):
     (work/'keywords-translated.h').write_text(keywords)
     colors = translate((browser/'colors.cmm').read_text(), pointers=('_s',))
     (work/'colors-translated.h').write_text(colors)
+    hit = translate((browser/'hit.cmm').read_text(), addresses=('records','metrics','f'))
+    (work/'hit-translated.h').write_text(hit)
     special = translate((browser/'special.cmm').read_text(), addresses=('bufpos','buf_end'))
     (work/'special-translated.h').write_text(special)
     shortcut = translate((HERE/'cmm/shortcut.cmm').read_text(),
@@ -91,6 +93,8 @@ def check_translation(work):
 #include "css-background.c"
 typedef unsigned long qword;
 #include "special-translated.h"
+typedef unsigned short word;
+#include "hit-translated.h"
 #include <stdbool.h>
 static addr opened;
 static void OpenPage(addr url) { opened=url; }
@@ -103,6 +107,22 @@ static bool UrlExtIs(addr path,const char *ext) {
 #undef strlen
 #define COLOR(s) wv_css_color((const Byte *)(s),sizeof(s)-1,0)
 int main(void) {
+    struct record { word x,glyph; dword y,ink,paper; byte style,flags; word link; };
+    struct record cells[2]={{8,0x4e00,10,0,0,0,0,1},{16,'T',10,0,0,0,0,2}};
+    byte metrics[64]={8,19};
+    metrics[32]=8;
+    metrics[33]=16;
+    assert(sizeof(struct record)==20);
+    assert(frag_at(23,10,(addr)cells,2,(addr)metrics)==2);
+    cells[1].link=0;
+    assert(frag_at(23,10,(addr)cells,2,(addr)metrics)==0);
+    cells[1].x=0xffff;
+    assert(frag_at(23,10,(addr)cells,2,(addr)metrics)==1);
+    assert(frag_at(24,10,(addr)cells,2,(addr)metrics)==-1);
+    cells[0].flags=128+6;
+    assert(frag_at(8,12,(addr)cells,2,(addr)metrics)==-1);
+    assert(frag_at(8,28,(addr)cells,2,(addr)metrics)==1);
+    assert(frag_at(8,29,(addr)cells,2,(addr)metrics)==-1);
     char link[]="[InternetShortcut]\\nuRl=http://example/\\nextra";
     assert(!HandleUrlFiles((addr)"test.txt",(addr)link));
     assert(!HandleUrlFiles((addr)"test.url",(addr)"missing"));

@@ -1,6 +1,8 @@
 ; Each layout record contains x, Unicode glyph, y, ink, paper, style and
 ; link index. Link and anchor strings refer to slices of the original page.
 layout_document:
+        call    build_hit_metrics
+        mov     dword [body_link_active],0xff0000
         mov     dword [disclosure_depth],0
         mov     dword [disclosure_hidden],0
         mov     dword [form_label_count],0

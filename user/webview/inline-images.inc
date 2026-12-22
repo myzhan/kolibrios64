@@ -113,42 +113,35 @@ align_line_images:
 .done:
         ret
 
-; Text is above images in the painter, so the caller checks text first.
+; Test images in reverse paint order. An unlinked image still obscures
+; earlier links. Return its address in RBX for the image context menu.
 find_image_link:
-        xor     r10d,r10d
-        jmp     image_hit
-find_page_image:
-        mov     r10d,1
-image_hit:
-        lea     rbx,[images]
         mov     ecx,[img_count]
+        imul    eax,ecx,IMG_BYTES
+        lea     rbx,[images]
+        add     rbx,rax
 .next:
         test    ecx,ecx
         jz      .miss
-        mov     eax,[rbx+img_link]
-        or      eax,r10d
-        jz      .skip
+        dec     ecx
+        sub     rbx,IMG_BYTES
         mov     edx,edi
         sub     edx,[rbx+img_x]
         cmp     edx,[rbx+img_view_w]
-        jae     .skip
+        jae     .next
         mov     edx,esi
         sub     edx,[rbx+img_y]
-        cmp     word [rbx+img_clip_h],0
-        je      .height
-        movzx   eax,word [rbx+img_clip_h]
-        cmp     edx,eax
-        jae     .skip
-        mov     eax,[rbx+img_link]
-        or      eax,r10d
-.height:
         cmp     edx,[rbx+img_view_h]
-        jb      .found
-.skip:
-        add     rbx,IMG_BYTES
-        dec     ecx
-        jmp     .next
-.miss:
-        xor     eax,eax
+        jae     .next
+        movzx   eax,word [rbx+img_clip_h]
+        test    eax,eax
+        jz      .found
+        cmp     edx,eax
+        jae     .next
 .found:
+        mov     eax,[rbx+img_link]
+        ret
+.miss:
+        xor     ebx,ebx
+        xor     eax,eax
         ret

@@ -249,6 +249,12 @@ link_id rd 1
 depth rd 1
 style_stack rb 64*STYLE_ENTRY_BYTES
 link_color rd 1
+body_link_active rd 1
+hover_point rd 1
+hover_link rd 1
+cursor_finger rq 1
+hit_metrics rb 64
+hit_sample rb RECORD_SIZE
 include 'list-state.inc'
 links rb LINK_MAX*8
 history_listing db 1
@@ -309,6 +315,7 @@ end if
 end virtual
 start:
         cld
+        mov     dword [hover_point],-1
         call    load_http_proxy
         call    load_browser_settings
         mov     rsi, rdi
@@ -394,6 +401,7 @@ main_loop:
         jne     .draw
         call    pump_images
 .draw:
+        call    refresh_hover
         call    paint
 .wait:
         cmp     qword [dialog_pid], 0
@@ -405,7 +413,7 @@ main_loop:
         call    navigate
         jmp     main_loop
 .events:
-        mov     edi, EVENT_MASK or EVENT_SCROLL or EVENT_AUX_POINTER or EVENT_EXT_BUTTONS
+        mov     edi, EVENT_MASK or EVENT_SCROLL or EVENT_AUX_POINTER or EVENT_EXT_BUTTONS or EVENT_POINTER_MOVE or EVENT_FOCUS_LOST
         mov     rsi, EVENT_FOREVER
         cmp     byte [drag_kind],0
         jne     .poll
@@ -420,13 +428,21 @@ main_loop:
 .sleep:
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    eax, EVENT_FOCUS_LOST
+        jz      .input
+        mov     dword [hover_point],-1
+        mov     byte [drag_kind],0
+        call    clear_hover
+        jne     main_loop
+        jmp     .tick
+.input:
         test    eax, EVENT_KEY
         jnz     .key
         test    eax, EVENT_EXT_BUTTONS
         jnz     .side
         test    eax, EVENT_SCROLL
         jnz     .wheel
-        test    eax, EVENT_POINTER or EVENT_AUX_POINTER
+        test    eax, EVENT_POINTER or EVENT_AUX_POINTER or EVENT_POINTER_MOVE
         jnz     .pointer
         cmp     byte [drag_kind],0
         je      .tick
@@ -434,10 +450,16 @@ main_loop:
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
+        mov     [hover_point],eax
         test    edx, POLL_PRESS or POLL_RIGHT_PRESS or POLL_MIDDLE_PRESS
         jnz     .press
         cmp     byte [drag_kind],0
+        jne     .dragging
+        call    refresh_hover
         je      .tick
+        call    paint
+        jmp     .tick
+.dragging:
         cmp     byte [drag_kind],DRAG_BOX
         je      .box_drag
         cmp     byte [drag_kind],DRAG_SCROLL
@@ -505,6 +527,7 @@ main_loop:
         call    set_scroll
         jmp     main_loop
 .key:
+        mov     dword [hover_point],-1
         mov     edi, SYSTEM_READ_KEY_EVENT
         mov     eax, SYS_SYSTEM
         syscall
@@ -565,6 +588,7 @@ include 'text-records.inc'
 include 'selection.inc'
 include 'find.inc'
 include 'input.inc'
+include 'hover.inc'
 include 'source-editor.inc'
 include 'link-menu.inc'
 include '../kiv/png.inc'

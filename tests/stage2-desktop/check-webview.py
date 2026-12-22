@@ -335,6 +335,8 @@ def prepare(disk, converter_port=None):
             'MANUAL.HTM': '<meta charset=cp866>Привет'.encode('cp1251'),
             'WEST.HTM': ('<meta charset=windows-1252><title>Café</title>\n'
                          'Café €…').encode('cp1252'),
+            'HOVER.HTM': (b'<title>Hover fixture</title><body alink="#127654">'
+                          b'<a href="child.htm">Follow this link</a>'),
             'FRAME.HTM': (b'<title>Frame fixture</title>'
                           b'<iframe src="child.htm">Unpainted fallback</iframe>After'),
             'CHILD.HTM': (b'<title>Frame child</title>Child content' + b'<br>'*40
@@ -1096,6 +1098,25 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.wait('original page survives closing source tab',
                  lambda f:unicode_line(f,X+8,TOP+8,'Café €…'))
 
+    address('/hover.htm')
+    title('Hover fixture')
+    def hover_url(f,value):
+        return ui(f,X+6,BOTTOM+1,value,'404040','eaeaea')
+    def finger(f,x,y):
+        # Original engine/pointer.cur, hotspot (5,0), first two rows.
+        return h['pixels'](f,[(x,y),(x+1,y),(x-1,y+1),(x,y+1),(x+1,y+1)])==(
+            (68,)*3,(0,)*3,(68,)*3,(238,)*3,(229,)*3)
+    def link_ink(f,color):
+        return ui(f,X+8,TOP+8,'Follow',color,rows=14)
+    desktop.wait('normal link color',lambda f:link_ink(f,'0000ff'))
+    for _ in range(2):
+        desktop.move(X+101,TOP+12)
+        desktop.wait('alink color, raw href and hand cursor',lambda f:
+                     link_ink(f,'127654') and hover_url(f,'child.htm') and finger(f,X+101,TOP+12))
+        desktop.move(X+101,TOP+50)
+        desktop.wait('leaving link restores cursor, text and status',lambda f:
+                     link_ink(f,'0000ff') and not hover_url(f,'child.htm') and not finger(f,X+101,TOP+50))
+    desktop.move(945,670)
     address('/loop.url')
     desktop.wait('cycle in Internet Shortcut is limited',
                  lambda f:ui(f,X+6,BOTTOM+1,'Shortcut redirect limit reached.','404040','eaeaea'))
@@ -1158,6 +1179,8 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.wait('centered text and linked image share a line',
                  lambda f:ui(f,X+320,TOP+26,'L') and ui(f,X+407,TOP+26,'R')
                  and h['pixels'](f,[(X+328,TOP+9),(X+406,TOP+9)])==(INLINE_PNG_COLOR,)*2)
+    desktop.move(X+350,TOP+24)
+    desktop.wait('image link hover',lambda f:hover_url(f,'child.htm#arrival') and finger(f,X+350,TOP+24))
     auxiliary(X+350,TOP+24,4)
     desktop.move(945,670)
     desktop.wait('middle-click on image opens the target anchor',

@@ -377,7 +377,7 @@ click_page:
 .out:
         ret
 
-; Find a link at client coordinates, using the document's scroll position.
+; Client coordinates to link id (EAX) and topmost image, if any (RBX).
 find_page_link:
         cmp     edi,RIGHT_X
         jae     .miss
@@ -385,31 +385,21 @@ find_page_link:
         cmp     esi,VIEW_HEIGHT
         jae     .miss
         add     esi, [scroll_y]
-        mov     rbx, [records]
-        mov     ecx, [total_glyphs]
-.hit:
-        test    ecx, ecx
-        jz      find_image_link
-        movzx   eax, word [rbx+18]
-        test    eax, eax
-        jz      .next
-        movzx   edx, word [rbx]
-        sub     edx, edi
-        neg     edx
-        call    glyph_hit_size
-        cmp     edx, r8d
-        jae     .next
-        mov     edx, esi
-        call    glyph_relative_y
-        cmp     edx, r9d
-        jb      .found
-.next:
-        add     rbx, RECORD_SIZE
-        dec     ecx
-        jmp     .hit
+        mov     rdx,[records]
+        mov     ecx,[total_glyphs]
+        lea     r8,[hit_metrics]
+        push    rdi
+        push    rsi
+        call    frag_at
+        pop     rsi
+        pop     rdi
+        test    eax,eax
+        js      find_image_link
+        xor     ebx,ebx
+        ret
 .miss:
+        xor     ebx,ebx
         xor     eax,eax
-.found:
         ret
 
 clear_browser_cache:

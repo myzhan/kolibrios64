@@ -141,10 +141,17 @@ opening_tag:
 .body_link:
         lea     rsi,[attr_link]
         call    attribute
+        jc      .body_active
+        call    read_color
+        jc      .body_active
+        mov     [link_color],eax
+.body_active:
+        lea     rsi,[attr_alink]
+        call    attribute
         jc      .body_css
         call    read_color
         jc      .body_css
-        mov     [link_color],eax
+        mov     [body_link_active],eax
 .body_css:
         call    sheet_save_node
         call    apply_inline_style
@@ -345,6 +352,7 @@ attr_bg db 'bg',0
 attr_bgcolor db 'bgcolor',0
 attr_text db 'text',0
 attr_link db 'link',0
+attr_alink db 'alink',0
 attr_n db 'n',0
 attr_src db 'src',0
 attr_alt db 'alt',0

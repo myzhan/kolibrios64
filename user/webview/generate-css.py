@@ -39,3 +39,11 @@ with tempfile.TemporaryDirectory() as tmp:
                       'typedef unsigned long addr, qword;\n'+body)
     assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
     (here / 'special.inc').write_text(fasm_source(assembly,'wve','0'))
+
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(tmp) / 'hit.c'
+    body = translate((here / 'hit.cmm').read_text(), addresses=('records','metrics','f'))
+    source.write_text('typedef unsigned char byte; typedef unsigned short word; '
+                      'typedef unsigned dword; typedef unsigned long addr;\n'+body)
+    assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
+    (here / 'hit.inc').write_text(fasm_source(assembly,'wvh','0'))

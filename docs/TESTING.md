@@ -1663,7 +1663,7 @@ WebView 表格用例按实际像素位置核对自动列、固定像素列、百
 
 同一用例核对 Windows-1252 的重音字母、欧元符号和省略号，验证本地及 HTTP 页面能在独立的标签页显示源码、浏览历史恢复显示模式、相对 iframe 链接、带 BOM 的 Internet Shortcut 以及快捷方式循环的退出条件。
 
-链接操作和剪贴板用例一起跑可用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 3 webview clipboard dl`。WebView 用例操作右键菜单、键盘选择和图片中键，确认剪贴板中的实际路径、独立窗口与标签页、跨页面锚点及 Downloader 在 FAT32 上写入的内容。
+链接操作和剪贴板用例一起跑可用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 3 webview clipboard dl`。WebView 用例检查文字和图片链接悬停时原版手形光标的像素、`alink` 颜色、底栏地址及移开后的恢复。再操作右键菜单、键盘选择和图片中键，确认剪贴板中的实际路径、独立窗口与标签页、跨页面锚点及 Downloader 在 FAT32 上写入的内容。
 
 用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 3 webview cedit dl` 验证浏览器与编辑器、下载管理器的联动。WebView 用例确认 Ctrl+N 和 Ctrl+J 打开相应窗口，F2 直接打开本地文件，两次编辑同一个 HTTP 页面会留下两个与服务器响应正文逐字节一致的 FAT32 副本。F11 隐藏图片时保留替代文本，测试服务记录到的只有页面请求，再按 F11 会恢复图片。
 

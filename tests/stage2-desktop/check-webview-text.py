@@ -167,11 +167,23 @@ end virtual
         mov esi,eax
         cmp byte [reflow],3
         jne .linked
-        call find_page_image
+        call find_image_link
+        test rbx,rbx
+        setnz al
+        movzx eax,al
         jmp .hit
 .linked:
+        cmp byte [reflow],4
+        jne .ordinary
+        ; Overlap two images, clipping the top image to the first five rows.
+        mov eax,dword [images+img_x]
+        mov dword [images+IMG_BYTES+img_x],eax
+        mov word [images+IMG_BYTES+img_clip_h],5
+        jmp .image_link
+.ordinary:
         cmp byte [reflow],2
         jne .selection
+.image_link:
         call find_image_link
 .hit:
         pop rdi
@@ -407,6 +419,15 @@ int main(void) {
         anchor[0].link=0;
         line(100,1); state[1]=3;
         assert(verify(state,anchor,1,"",out,14*65536+x)==(x>=40 && x<60));
+    }
+    memset(state,0,sizeof state);
+    for (unsigned top=0;top<=1;top++) {
+        struct glyph overlap[]={{.c=0xfffc,.x=20,.y=15,.link=42},
+                                {.c=0xfffc,.x=20,.y=15,.link=top}};
+        line(100,0); state[1]=4;
+        assert(verify(state,overlap,2,"",out,4*65536+10)==top);
+        line(100,0); state[1]=4;
+        assert(verify(state,overlap,2,"",out,5*65536+10)==42);
     }
     memset(state,0,sizeof state);
     puts("PASS inline images, tall lines, wrapping, block sizing and link bounds");

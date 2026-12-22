@@ -34,16 +34,7 @@ auxiliary_click:
         jnz     .read_link
         test    dword [rsp+16],POLL_RIGHT_PRESS
         jz      .invalid
-        mov     edi,[rsp+8]
-        cmp     edi,RIGHT_X
-        jae     .invalid
-        mov     esi,[rsp]
-        sub     esi,TOP_Y
-        cmp     esi,VIEW_HEIGHT
-        jae     .invalid
-        add     esi,[scroll_y]
-        call    find_page_image
-        test    eax,eax
+        test    rbx,rbx
         jz      .invalid
         mov     esi,[rbx+img_tag]
         mov     ecx,[rbx+img_src_len]
