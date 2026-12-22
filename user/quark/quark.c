@@ -33,7 +33,6 @@ dword caret, anchor;
 const char *status;
 bool details, menu;
 int clamp(int n,int low,int high) { return n<low ? low : n>high ? high : n; }
-void copy(char *d,const char *s) { while ((*d++=*s++)) {} }
 byte fold(byte c) {
     if (c>='A' && c<='Z') return c+32;
     if (c>=128 && c<144) return c+32;
@@ -151,7 +150,7 @@ bool LoadFile(char *name) {
     source_size=size;
     from_docpack=snapshot;
     if (snapshot) path[0]=0;
-    else copy(path,name);
+    else strcpy(#path,name);
     bar=0;
     query[0]=0;
     EncodeToDos();
@@ -167,7 +166,7 @@ void prompt(int mode) {
     Parse();
 }
 void search_step(int delta) {
-    if (bar==FIND && !streq(input,query)) { copy(query,input); find_all(); }
+    if (bar==FIND && !streq(input,query)) { if (strcpy(#query,#input)) find_all(); }
     if (!query[0]) { prompt(FIND); return; }
     if (!found.count) { status="No matches"; return; }
     if (match_index<0) match_index=delta>0 ? 0 : (int)found.count-1;
@@ -179,6 +178,16 @@ void EventCopy() {
     if (anchor==caret) { status="No selection"; return; }
     dword a=anchor<caret ? anchor : caret, b=anchor<caret ? caret : anchor;
     status=cmm_call(13,131,textbuf.p+a,b-a,1) ? "Copy failed" : "Copied";
+}
+void EventShowFileInfo() {
+    if (!path[0]) { details=!details; return; }
+    char ss_param[4096];
+    strcpy(#ss_param, "-p ");
+    if (!strcpy(#ss_param+3, #path)) { status="Path too long"; return; }
+    if (RunProgram("/PROGRAMS/EOLITE.BIN", #ss_param)<0) {
+        details=!details;
+        status="Cannot open properties";
+    }
 }
 void EventOpenDialog() {
     int result=OpenDialog_start stdcall (#o_dialog);
@@ -202,7 +211,7 @@ void action(int id) {
     if (id==NEXT || id==PREV) search_step(id==NEXT ? 1 : -1);
     if (id==THEME) curcol_scheme^=1;
     if (id==CHARSET) { user_encoding=(user_encoding+1)%7; EncodeToDos(); }
-    if (id==INFO) details=!details;
+    if (id==INFO) EventShowFileInfo();
     if (id==COPY) EventCopy();
     if (id==ZOOM_IN || id==ZOOM_OUT) {
         font_size=clamp(font_size+(id==ZOOM_IN ? 1 : -1),0,5);

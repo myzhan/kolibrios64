@@ -14,19 +14,13 @@ char settings_file[256], proxy_address[256];
 
 _http http;
 checkbox autoclose;
-char filepath[4096], progress[80];
+#include "progress.cmm"
+char filepath[4096];
 const char *save_dir, *active_status;
 bool invisible, open_file, save_path_set, staged, complete, speed_test;
 int redirect_count, attempt;
 qword start_time, last_draw;
 
-bool append(char *dst, dword cap, const char *s) {
-    dword n=strlen(dst);
-    if (n>=cap || strlen(s)>=cap-n) return false;
-    while (*s) dst[n++]=*s++;
-    dst[n]=0;
-    return true;
-}
 void DrawDlButton(int x,int id,const char *t) {
     DrawCaptButton(x,102,BUT_W,24,id,sc.work_button,sc.work_button_text,t);
 }
@@ -84,6 +78,7 @@ void StartDownloading() {
     if (http.transfer || complete) return;
     InitDownload();
     start_time=last_draw=cmm_ticks();
+    ResetDownloadSpeed(start_time);
     if (!strncmp(uEdit,"https://",8) && !proxy_address[0]) {
         DownloadBroken("HTTPS requires proxy_address in app.ini");
         return;
@@ -99,13 +94,12 @@ bool choose_name() {
     const char *leaf=http.target();
     if (!leaf || !*leaf) return false;
     while (attempt<10) {
-        filepath[0]=0;
-        if (!append(filepath,sizeof(filepath),save_dir) || !append(filepath,sizeof(filepath),"/")) return false;
+        if (!strcpy(#filepath,save_dir) || !chrcat(#filepath,'/')) return false;
         if (attempt) {
-            if (!append(filepath,sizeof(filepath),itoa(attempt)) || !append(filepath,sizeof(filepath),"_")) return false;
+            if (!strcat(#filepath,itoa(attempt)) || !chrcat(#filepath,'_')) return false;
         }
         attempt++;
-        if (!append(filepath,sizeof(filepath),leaf)) return false;
+        if (!strcat(#filepath,leaf)) return false;
         if (!file_exists(#filepath)) return true;
     }
     return false;
@@ -122,17 +116,11 @@ bool SaveSpan() {
 }
 void DrawDownloadingProgress() {
     dword kb=http.content_received/1024;
-    qword elapsed=cmm_ticks()-start_time;
     pb.max=http.content_length;
     pb.value=http.content_received;
     if (!pb.max) { pb.max=100; pb.value=kb%100; }
-    progress[0]=0;
-    append(progress,sizeof(progress),"Downloading... ");
-    append(progress,sizeof(progress),itoa((int)kb));
-    append(progress,sizeof(progress)," KB received (");
-    append(progress,sizeof(progress),itoa((int)((qword)kb*100/(elapsed?elapsed:1))));
-    append(progress,sizeof(progress)," KB/s)");
-    active_status=progress;
+    DownloadStatus(http.content_received,last_draw);
+    active_status=received_status;
     DrawWindow();
 }
 void CompleteDownload() {
@@ -177,6 +165,7 @@ void MonitorProgress() {
         }
         edit_box_set_text stdcall (#ed,next);
         http.stop();
+        ResetDownloadSpeed(cmm_ticks());
         if (!http.get(#uEdit)) DownloadBroken("Cannot follow redirect");
         return;
     }
@@ -218,7 +207,7 @@ void main(char *param) {
         speed_test=true;
         param+=5;
         if (*param) param++;
-        else append(uEdit,sizeof(uEdit),URL_SPEED_TEST);
+        else if (!strcpy(#uEdit,URL_SPEED_TEST)) DlExit();
     }
     addr separator=strchr(param,'|');
     qword n=separator ? separator-(addr)param : strlen(param);
@@ -229,7 +218,7 @@ void main(char *param) {
     }
     if (separator) {
         const char *path=(const char *)(separator+1);
-        if (!*path || !append(filepath,sizeof(filepath),path)) DlExit();
+        if (!*path || !strcpy(#filepath,path)) DlExit();
         save_path_set=true;
     }
     if (!save_path_set && !speed_test && !dir_exists(save_dir)) CreateDir(save_dir);

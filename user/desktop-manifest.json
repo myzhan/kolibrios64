@@ -727,6 +727,7 @@
     "/PROGRAMS/DLCMM.BIN": "build/user-dl/dlcmm.bin",
     "/KOLIBRIOS/DEVELOP/C--/DL/DLCMM.C": "user/dl/dlcmm.c",
     "/KOLIBRIOS/DEVELOP/C--/DL/CONTROLS.CMM": "user/dl/controls.cmm",
+    "/KOLIBRIOS/DEVELOP/C--/DL/PROGRESS.CMM": "user/dl/progress.cmm",
     "/KOLIBRIOS/DEVELOP/C--/DL/SETTINGS.CMM": "user/dl/settings.cmm",
     "/PROGRAMS/DL.BIN": "build/user-dl/dl.bin",
     "/SYS/NETWORK/DL": "build/user-dl/dl.bin",

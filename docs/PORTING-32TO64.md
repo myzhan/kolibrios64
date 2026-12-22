@@ -8250,6 +8250,16 @@ QEMU 通过 `check-cmm64.py` 和 `check-ipc.py`。新增用例覆盖两进程顺
 
 ---
 
+## 979. C-- 数组写入、DL 进度与 Quark 文件属性
+
+转换器保留 `#数组` 和 `#数组+偏移` 的目标容量，支持 `strcpy`、`strcat`、`chrcat`、`strncpy`、`strncat`。复制和追加前检查可用空间，允许源与目标重叠。目标须为已知容量的数组。
+
+`dlcmm` 用这些函数拼接下载路径，复用原版状态文字和 MB 显示规则。下载速度根据至少两秒内接收的字节差计算，重定向后重新采样。默认 `dl` 入口仍使用汇编版本。Quark 的 Info 按钮和 Ctrl+I 通过 `-p 路径` 调起 Eolite 属性窗口，查看无路径文档时保留行号和字节数切换。
+
+QEMU 通过 `check-cmm64.py`，包括属性页文件名、关闭返回、下载中的屏幕文字、取消、速度采样和数组边界。DL 和 Quark 常规汇编入口生成的程序与本轮受测程序逐字节相同。宿主用 AddressSanitizer 和 UndefinedBehaviorSanitizer 另测复制偏移和追加长度组合。未运行全量回归。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

@@ -1,0 +1,40 @@
+// Leency's downloader/dl.c and English downloader/const.h.
+// Keep the text alive between redraws while the transfer is active.
+#define T_STATUS_DL_P1 "Downloading... "
+#define T_STATUS_DL_P2 " MB received ("
+#define T_STATUS_DL_P3 " KB/s)    "
+
+char received_status[70];
+qword speed_time;
+dword netdata_received, speed;
+
+void ResetDownloadSpeed(qword now)
+{
+    speed_time=now;
+    netdata_received=0;
+    speed=0;
+}
+
+void CalculateDownloadSpeed(dword received, qword now)
+{
+    qword gone=now-speed_time;
+    if (gone>=200) {
+        // 100 ticks per second. Widen before scaling the byte delta.
+        speed=(dword)((qword)(received-netdata_received)*100/gone/1024);
+        speed_time=now;
+        netdata_received=received;
+    }
+}
+
+void DownloadStatus(dword received, qword now)
+{
+    dword gotkb=received/1024;
+    CalculateDownloadSpeed(received,now);
+    strcpy(#received_status, T_STATUS_DL_P1);
+    strcat(#received_status, itoa(gotkb/1024));
+    strcat(#received_status, ".");
+    strcat(#received_status, itoa(gotkb%1024/103));
+    strcat(#received_status, T_STATUS_DL_P2);
+    strcat(#received_status, itoa(speed));
+    strcat(#received_status, T_STATUS_DL_P3);
+}

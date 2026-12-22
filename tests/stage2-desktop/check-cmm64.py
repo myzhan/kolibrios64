@@ -158,7 +158,7 @@ def check_guest(work, bin_dir, server):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/PROGRAMS/EOLITE.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
                                                '/LIB/PROC_LIB.K64','/SYS/File Managers/OPENDIAL','/LIB/SORT.K64')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
@@ -227,6 +227,8 @@ void main() {
     for app,fixture in [('webview','web'),('dl','dl')]:
         source=(HERE/('cmm/'+fixture+'-settings.c')).read_bytes()
         original=(ROOT/'user'/app/'settings.cmm').read_bytes()
+        if app=='dl':
+            original+=b'\n'+(ROOT/'user/dl/progress.cmm').read_bytes()
         (work/(fixture+'.c')).write_bytes(source.replace(b'// SETTINGS',original))
     config=work/'app.ini'
     config.write_bytes(b'[WebView]\r\nsmall_font=1\r\nshow_images=0\r\n[Keep]\r\nkey=value\r\n')
@@ -314,6 +316,16 @@ void main() {
         ui.key('ret')
         ui.wait('Quark UTF-8 BOM and line endings',
                 lambda f:page(113,'Alpha first')(f) and page(131,'Beta')(f) and page(149,'ALPHA last')(f))
+        ui.key('ctrl-i')
+        # Eolite can be offset by one window slot when launched from Quark.
+        paths=[text(x,255,'/SAMPLE.TXT','e9edf2','263b4c') for x in (83,119)]
+        def properties(frame):
+            return any(matches(frame) for matches in paths)
+        ui.wait('Quark opens Eolite properties',properties)
+        ui.key('esc')
+        ui.wait('Eolite property sheet closed',lambda f:not properties(f))
+        ui.key('esc')
+        ui.wait('Quark returns from Eolite',page(113,'Alpha first'))
         ui.move(430,300)
         HW['runtime']['monitor'](work,'mouse_move 0 0 -1')
         ui.wait('Quark wheel down',page(113,'Lower row'))
@@ -395,6 +407,7 @@ void main() {
             i=3*(1024*181+150)
             return f[i:i+3]==bytes.fromhex('297ffd')
         ui.wait('C-- DL received partial data',receiving)
+        ui.wait('C-- DL live status',text(125,198,'Downloading... 0.0 MB received (',bg='ddd7cf'))
         ui.click(372,235)  # Cancel
         ui.wait('C-- DL reset after cancellation',lambda f:not receiving(f))
         server.finish_cancel.set()

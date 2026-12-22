@@ -174,6 +174,13 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
                 raise ValueError('opendialog outputs must be named byte arrays')
         return m[1]+', '.join(fields)+'}'
     src = re.sub(r'(\bopendialog\s+\w+\s*=\s*\{)([^{}]+)\}',dialog_init,src)
+    # Keep the destination array type for checked writes, including when
+    # the source is itself an address expression such as #url + offset.
+    def string_output(m):
+        offset = ','+m[3] if m[3] else ''
+        return f'{m[1]}(CmmOutput({m[2]}{offset}),'
+    src = re.sub(r'\b(strcpy|strcat|strncpy|strncat|chrcat)\s*\(\s*#(\w+)\s*(?:\+\s*(\w+)\s*)?,',
+                 string_output, src)
     # Use byte addresses throughout, even for #array + offset.
     src = re.sub(r'#(?!define\b|undef\b|if\b|ifdef\b|ifndef\b|endif\b|else\b)(\w+)', r'((addr)&\1)', src)
     src = re.sub(r'@(\w+)(?=\s*\()', r'\1', src)
@@ -240,7 +247,7 @@ def translation_unit(source, addresses, pointers):
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
     uses_strings = '../lib/strings.h' in bindings or re.search(
-        r'\b(?:strlwr|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char)\s*\(', masked)
+        r'\b(?:strlwr|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
     if not uses_strings and not uses_ipc and not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
@@ -282,6 +289,7 @@ def translation_unit(source, addresses, pointers):
         objects += '\nnamespace NativeBox {\n'+abi+'\n}\n'+RUNTIME.with_name('box.hpp').read_text()
     if uses_strings:
         objects += '\n'+RUNTIME.with_name('cmm_strings.h').read_text()
+        objects += '\n'+RUNTIME.with_name('string_output.hpp').read_text()
     entry = 'void cmm_entry(char *);' if re.search(r'\bcmm_entry\s*\(\s*char\s*\*', masked) else 'void cmm_entry();'
     unit = ['extern "C" {', runtime, entry, '}', objects, *forwards, body]
     return 'cpp', '\n'.join(unit)

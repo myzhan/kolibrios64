@@ -21,7 +21,7 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 
 ## 使用 Quark 文本查看器
 
-在桌面“运行”输入 `quark`，用 Ctrl+O 打开系统文件选择器，或用 Ctrl+L 输入文件路径，也可直接运行 `quark /SETTINGS/APP.INI`。原版安装路径为 `/KOLIBRIOS/UTILS/QUARK`。Ctrl+F 查找，F3 和 Shift+F3 循环切换结果。按住 Shift 用方向键选择，或用鼠标拖选，然后按 Ctrl+C 复制。滚轮一次移动七行。Ctrl+上、Ctrl+下调整字号，Ctrl+Tab 切换编码，Ctrl+E 选择其他程序打开。Esc 先关闭打开的菜单或输入栏，再退出程序。
+在桌面“运行”输入 `quark`，用 Ctrl+O 打开系统文件选择器，或用 Ctrl+L 输入文件路径，也可直接运行 `quark /SETTINGS/APP.INI`。原版安装路径为 `/KOLIBRIOS/UTILS/QUARK`。打开本地文件后，Ctrl+I 或工具栏 Info 通过 Eolite 显示文件属性。无文件路径时切换状态栏的字节数和行号。Ctrl+F 查找，F3 和 Shift+F3 循环切换结果。按住 Shift 用方向键选择，或用鼠标拖选，然后按 Ctrl+C 复制。滚轮一次移动七行。Ctrl+上、Ctrl+下调整字号，Ctrl+Tab 切换编码，Ctrl+E 选择其他程序打开。Esc 先关闭打开的菜单或输入栏，再退出程序。
 
 `user/quark/data.cmm` 沿用原版英文说明、Dairy 和 Cosmos 配色与 INI 配置函数，设置保存在 `/SETTINGS/APP.INI` 的 Quark 节。主循环、排版和查找已适配 64 位。文本缓冲区使用 64 位地址，行和匹配项使用相对字节偏移。修改源码后用以下命令生成常规构建用的代码。
 
@@ -41,11 +41,13 @@ python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
 
 在常规构建的桌面“运行”输入 `dlcmm`，粘贴 HTTP 地址后按回车，Esc 取消。默认保存到 `/tmp0/1/Downloads`，没有该挂载点时用 `/Downloads`。优先采用服务器提供的安全文件名，重名时尝试加 `1_` 到 `9_` 前缀。静默下载到指定位置可用 `dlcmm -i http://host/file.bin|/Downloads/file.bin`。显式路径只在成功接收完整响应后覆盖。另有 `-e` 完成后关闭、`-eo` 完成后打开和 `-test` 仅测速。HTTPS 依赖 APP.INI 中 WebView 的代理设置。
 
-`user/dl/dlcmm.c` 通过同目录的 `#include "controls.cmm"` 和 `#include "settings.cmm"` 复用原版控件、按键及配置读取，入口 `void main(char *param)` 接收命令行。转换器拒绝递归包含。修改程序或运行库后执行以下命令更新常规构建用的汇编。
+`user/dl/dlcmm.c` 通过同目录的 `controls.cmm`、`settings.cmm` 和 `progress.cmm` 复用原版控件、按键、配置读取和进度文字，入口 `void main(char *param)` 接收命令行。转换器拒绝递归包含。修改程序或运行库后执行以下命令更新常规构建用的汇编。
 
 ```sh
 python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
 ```
+
+下载进度按原版格式显示已接收的 MB 和速度。速度以两次采样的字节差和实际时间差计算，至少间隔两秒，开始新下载或跟随重定向时重新计时。
 
 `http.receive(true)` 流式接收，按 `http.delivered()` 给出的长度使用 `http.span()`，在下一次接收或停止前写完。收到数据后不可切换到缓冲模式。读完重定向响应后用 `http.target()` 获取下一跳地址，最多跟随四次。成功响应的同一接口返回建议文件名。取消、短读或写入失败时丢弃暂存内容。当前版本没有自动解压和下载通知。
 
@@ -170,7 +172,7 @@ python3 -B tools/cmm64.py user/cmm_collections/collections.c --emit asm -o user/
 
 ## 字符串和条件赋值
 
-`../lib/strings.h` 目前提供下列九个接口。前端也会识别通过原版 GUI 等头文件间接使用这些函数的代码。字符串按字节读取，大小写转换限 ASCII。
+`../lib/strings.h` 目前提供下列十四个接口。前端也会识别通过原版 GUI 等头文件间接使用这些函数的代码。字符串按字节读取，大小写转换限 ASCII。
 
 | 调用 | 结果 |
 | --- | --- |
@@ -181,6 +183,11 @@ python3 -B tools/cmm64.py user/cmm_collections/collections.c --emit asm -o user/
 | `strnlen(s,n)` | 最多读取 n 字节的长度 |
 | `strncmp(a,b,n)`、`strcmpi(a,b)` | 分别按长度上限比较、忽略大小写比较，相等返回 0 |
 | `strlwr(s)`、`replace_char(s,a,b,n)` | 原地转小写、在指定的 n 字节内替换字符 |
+| `strcpy(dst,s)`、`strcat(dst,s)`、`chrcat(dst,c)` | 复制、追加字符串、追加单个字节 |
+| `strncpy(dst,s,n)` | 最多复制 n 字节，再写入结束零字节 |
+| `strncat(dst,s,n)` | 追加到总容量 n 以内，包含结束零字节，按可用空间截短 |
+
+最后五个写入函数接受命名字符或字节数组。可用 `#数组`、`#数组+常数` 或 `#数组+变量` 指定起点，例如 Quark 用 `strcpy(#ss_param+3,#path)` 在 `-p ` 后面接上文件路径。转换器保留数组容量。偏移越界或放不下要求写入的内容时返回 false，保留原数据。成功返回 true。裸地址无法推断可写范围，编译时会报错。
 
 原版 WebView 用 `IF (! url_from_file = strstri(_data, "URL=")) RETURN false;` 查找快捷方式的地址。前端会先给简单变量赋值，再判断结果。保存地址的变量要用 `addr` 或 `--address`，保存 `strrchr` 结果的变量仍用整数。可参考 `tests/stage2-desktop/cmm/shortcut.cmm`。
 
