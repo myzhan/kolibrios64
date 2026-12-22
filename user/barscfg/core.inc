@@ -1,5 +1,46 @@
 ; Generated native x86-64 assembly.
-barscfg_main:
+        align 2, 0x90
+_ZN8checkbox4drawEjj:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        mov ebx, edx
+        mov r14d, esi
+        mov r15, rdi
+        mov ecx, 536870912
+        add ecx, dword[rdi + 8]
+        cmp dword[rdi + 12], 0
+        mov eax, 14869736
+        mov r8d, 14348026
+        cmove r8d, eax
+        mov edi, esi
+        mov esi, edx
+        mov edx, 278
+        call _ZL12DefineButtoniiiijj
+        lea edi, [r14 + 6]
+        add ebx, 3
+        cmp dword[r15 + 12], 0
+        lea rax, [cmm_L_str_1]
+        lea rcx, [cmm_L_str]
+        cmove rcx, rax
+        mov esi, ebx
+        mov edx, 1184274
+        call draw_text
+        add r14d, 36
+        mov rcx, qword[r15]
+        mov edi, r14d
+        mov esi, ebx
+        mov edx, 1184274
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        jmp draw_text
+_ZL12DefineButtoniiiijj:
         push rbp
         mov rbp, rsp
         push r15
@@ -7,973 +48,125 @@ barscfg_main:
         push r13
         push r12
         push rbx
-        sub rsp, 56
-        lea r13, [dock_config]
-        push 13
-        pop rdi
-        push 95
-        pop rsi
-        push 6
-        pop rdx
-        mov rcx, r13
-        xor r8d, r8d
-        call native_call
-        push 1
-        pop r12
-        test rax, rax
-        js barscfg_LBB0_144
-        lea rcx, [taskbar_config]
-        push 13
-        pop rdi
-        push 96
-        pop rsi
-        xor edx, edx
-        xor r8d, r8d
-        call native_call
-        test rax, rax
-        js barscfg_LBB0_144
-        push 13
-        pop rdi
-        push 31
-        pop rsi
-        mov edx, 29164220
-        mov ecx, 7274646
-        xor r8d, r8d
-        call native_call
-        test rax, rax
-        js barscfg_LBB0_144
-        lea rdx, [barscfg_L_str]
-        push 13
-        pop rbx
-        push 35
-        pop rsi
-        push 6
-        pop rcx
-        mov rdi, rbx
-        xor r8d, r8d
-        call native_call
-        push 72
-        pop rsi
-        push 1
-        pop rdx
-        mov rdi, rbx
-        xor ecx, ecx
-        xor r8d, r8d
-        call native_call
-        push 10
-        pop rbx
-barscfg_LBB0_4:
-        call poll_file_dialog
-        test eax, eax
-        je barscfg_LBB0_10
-        mov edi, dword[browse_pin]
-        imul rax, rdi, 8232
-        lea rdx, [rax + r13]
-        add rdx, 56
-        xor ecx, ecx
-        lea r8, [dialog_path]
-barscfg_LBB0_6:
-        cmp rcx, 4095
-        je barscfg_LBB0_9
-        mov sil, byte[rcx + r8]
-        test sil, sil
-        je barscfg_LBB0_9
-        mov byte[rdx + rcx], sil
-        inc rcx
-        jmp barscfg_LBB0_6
-barscfg_LBB0_9:
-        add rax, r13
-        mov byte[rcx + rax + 56], 0
-        call select_pin
-        mov dword[edit_field], 2
-barscfg_LBB0_10:
-        xor edi, edi
-        xor esi, esi
-        mov edx, 700
-        mov ecx, 445
-        mov r8d, 15790320
-        call box
-        cmp dword[taskbar_page], 0
-        je barscfg_LBB0_18
-        lea r15, [bar_options.rel]
-        xor r12d, r12d
-        mov r13d, 14869736
-barscfg_LBB0_12:
-        cmp r12, 10
-        je barscfg_LBB0_14
-        mov rax, r12
-        sub rax, 5
-        mov ebx, 0
-        mov ecx, 301
-        cmovae ebx, ecx
-        cmovb eax, r12d
-        lea edi, [rbx + 17]
-        imul r14d, eax, 36
-        mov eax, dword[taskbar_config+4]
-        bt eax, r12d
-        mov ecx, 14348026
-        cmovae ecx, r13d
-        lea esi, [r14 + 22]
-        lea r8, [barscfg_L_str_10]
-        lea rax, [barscfg_L_str_11]
-        cmovae r8, rax
-        mov edx, 278
-        call button
-        add ebx, 53
-        add r14d, 25
-        movsxd rcx, dword[r15]
-        lea rax, [bar_options.rel]
-        add rcx, rax
-        mov edi, ebx
-        mov esi, r14d
-        mov edx, 1184274
-        call draw_text
-        inc r12
-        add r15, 4
-        jmp barscfg_LBB0_12
-barscfg_LBB0_14:
-        xor r13d, r13d
-        lea r15, [bar_sizes.rel]
-barscfg_LBB0_15:
-        cmp r13, 120
-        je barscfg_LBB0_17
-        xor eax, eax
-        cmp r13, 40
-        setne al
-        lea rax, [4*rax + 12]
-        test r13, r13
-        push 8
-        pop rcx
-        cmove rax, rcx
-        lea rcx, [taskbar_config]
-        mov ebx, dword[rax + rcx]
-        mov eax, ebx
-        xor edx, edx
-        push 10
-        pop rcx
-        div ecx
-        add al, 48
-        mov byte[rbp - 96], al
-        or dl, 48
-        mov byte[rbp - 95], dl
-        mov byte[rbp - 94], 0
-        movsxd rcx, dword[r15]
-        lea rax, [bar_sizes.rel]
-        add rcx, rax
-        lea r14d, [r13 + 216]
-        push 17
-        pop rdi
-        mov qword[rbp - 56], r15
-        mov esi, r14d
-        mov edx, 1184274
-        call draw_text
-        lea r12d, [r13 + 213]
-        mov edi, 204
-        mov esi, r12d
-        push 25
-        pop r15
-        mov edx, r15d
-        mov ecx, 14869736
-        lea r8, [barscfg_L_str_12]
-        call button
-        cmp ebx, 10
-        lea rcx, [rbp - 96]
-        lea rax, [rbp - 95]
-        cmovb rcx, rax
-        mov edi, 244
-        mov esi, r14d
-        mov edx, 1184274
-        call draw_text
-        mov edi, 280
-        mov esi, r12d
-        mov edx, r15d
-        mov ecx, 14869736
-        lea r8, [barscfg_L_str_13]
-        call button
-        mov r15, qword[rbp - 56]
-        add r15, 4
-        add r13, 40
-        jmp barscfg_LBB0_15
-barscfg_LBB0_17:
-        mov edi, 318
-        mov esi, 216
-        mov edx, 1184274
-        lea rcx, [barscfg_L_str_14]
-        call draw_text
-        mov eax, dword[taskbar_config+20]
-        lea rcx, [keyboard_layouts.rel]
-        movsxd r8, dword[rcx + 4*rax]
-        add r8, rcx
-        mov edi, 318
-        mov esi, 253
-        mov edx, 175
-        mov ecx, 14869736
-        call button
-        mov edi, 318
-        mov esi, 293
-        mov edx, 235
-        mov ecx, 14869736
-        lea r8, [barscfg_L_str_15]
-        call button
-        push 17
-        pop rdi
-        mov esi, 370
-        mov edx, 1184274
-        lea rcx, [barscfg_L_str_16]
-        call draw_text
-        lea r13, [dock_config]
-        jmp barscfg_LBB0_35
-barscfg_LBB0_18:
-        mov eax, dword[selected]
-        imul rsi, rax, 8232
-        mov ecx, dword[rsi + r13 + 16]
-        cmp ecx, 100
-        jb barscfg_LBB0_20
-        mov eax, ecx
-        xor edx, edx
-        push 100
-        pop rdi
-        div edi
-        add al, 48
-        mov byte[rbp - 44], al
-        push 1
-        pop rdi
-        jmp barscfg_LBB0_21
-barscfg_LBB0_20:
-        xor edi, edi
-        cmp ecx, 10
-        jb barscfg_LBB0_22
-barscfg_LBB0_21:
-        mov eax, ecx
-        xor edx, edx
-        div ebx
-        xor edx, edx
-        div ebx
-        or dl, 48
-        mov eax, edi
-        inc edi
-        mov byte[rbp + rax - 44], dl
-barscfg_LBB0_22:
-        lea r14, [rsi + r13]
-        add r14, 16
-        mov eax, ecx
-        xor edx, edx
-        div ebx
-        or dl, 48
-        mov eax, edi
-        mov byte[rbp + rax - 44], dl
-        mov byte[rbp + rax - 43], 0
-        push 17
-        pop rdi
-        push 18
-        pop rsi
-        mov edx, 1184274
-        lea rcx, [barscfg_L_str_39]
-        call draw_text
-        mov ebx, 151
-        lea r15, [edges.rel]
-        xor r12d, r12d
-barscfg_LBB0_23:
-        cmp r12, 5
-        je barscfg_LBB0_25
-        mov eax, dword[dock_config+4]
-        cmp r12, rax
-        mov ecx, 14869736
-        mov eax, 14348026
-        cmove ecx, eax
-        movsxd r8, dword[r15]
-        lea rax, [edges.rel]
-        add r8, rax
-        mov edi, ebx
-        push 14
-        pop rsi
-        push 98
-        pop rdx
-        call button
-        inc r12
-        add r15, 4
-        add ebx, 105
-        jmp barscfg_LBB0_23
-barscfg_LBB0_25:
-        test byte[dock_config+8], 1
-        lea r8, [barscfg_L_str_40]
-        lea rax, [barscfg_L_str_41]
-        cmove r8, rax
-        push 17
-        pop rbx
-        mov edi, ebx
-        push 50
-        pop r15
-        mov esi, r15d
-        mov edx, 137
-        mov ecx, 14869736
-        call button
-        test byte[dock_config+8], 2
-        lea r8, [barscfg_L_str_42]
-        lea rax, [barscfg_L_str_43]
-        cmove r8, rax
-        mov edi, 165
-        mov esi, r15d
-        mov edx, 161
-        mov ecx, 14869736
-        call button
-        cmp dword[r14 + 4], 1
-        lea r8, [barscfg_L_str_45]
-        lea rax, [barscfg_L_str_44]
-        cmove r8, rax
-        mov edi, 340
-        mov esi, r15d
-        mov edx, 243
-        mov ecx, 14869736
-        call button
-        mov edi, ebx
-        push 90
-        pop rsi
-        mov edx, 1184274
-        lea rcx, [barscfg_L_str_46]
-        call draw_text
-        mov edi, ebx
-        push 114
-        pop rsi
-        mov edx, 225
-        mov ecx, 242
-        mov r8d, 16777215
-        call box
-        xor ebx, ebx
-        lea r15, [barscfg_L_str_47]
-barscfg_LBB0_26:
-        cmp ebx, 11
-        je barscfg_LBB0_34
-        mov eax, dword[list_top]
-        add eax, ebx
-        cmp eax, dword[dock_config+12]
-        jae barscfg_LBB0_34
-        imul rcx, rax, 8232
-        add rcx, r13
-        add rcx, 24
-        xor edx, edx
-barscfg_LBB0_29:
-        cmp rdx, 26
-        je barscfg_LBB0_32
-        mov sil, byte[rcx + rdx]
-        test sil, sil
-        je barscfg_LBB0_33
-        mov byte[rbp + rdx - 96], sil
-        inc rdx
-        jmp barscfg_LBB0_29
-barscfg_LBB0_32:
-        push 26
-        pop rcx
-        mov edx, ecx
-barscfg_LBB0_33:
-        imul esi, ebx, 22
-        add esi, 114
-        cmp eax, dword[selected]
-        mov eax, edx
-        mov byte[rbp + rax - 96], 0
-        mov ecx, 16777215
-        mov eax, 14348026
-        cmove ecx, eax
-        test edx, edx
-        lea r8, [rbp - 96]
-        cmove r8, r15
-        push 17
-        pop rdi
-        mov edx, 225
-        call button
-        inc ebx
-        jmp barscfg_LBB0_26
-barscfg_LBB0_34:
-        mov edi, 269
-        push 90
-        pop rsi
-        mov edx, 1184274
-        lea rcx, [barscfg_L_str_48]
-        call draw_text
-        lea rdx, [r14 + 8]
-        push 114
-        pop rdi
-        push 1
-        pop rsi
-        call field
-        mov edi, 269
-        mov esi, 151
-        mov edx, 1184274
-        lea rcx, [barscfg_L_str_49]
-        call draw_text
-        lea rdx, [r14 + 40]
-        mov edi, 174
-        push 2
-        pop rsi
-        call field
-        mov edi, 269
-        mov esi, 203
-        push 94
-        pop rdx
-        mov ecx, 14869736
-        lea r8, [barscfg_L_str_50]
-        call button
-        mov edi, 269
-        mov esi, 238
-        mov edx, 1184274
-        lea rcx, [barscfg_L_str_51]
-        call draw_text
-        add r14, 4136
-        mov edi, 261
-        push 3
-        pop rsi
-        mov rdx, r14
-        call field
-        mov edi, 269
-        mov esi, 300
-        mov edx, 1184274
-        lea rcx, [barscfg_L_str_52]
-        call draw_text
-        mov edi, 323
-        push 4
-        pop rsi
-        lea rdx, [rbp - 44]
-        call field
-        push 17
-        pop rdi
-        mov esi, 370
-        push 91
-        pop rdx
-        mov ecx, 14869736
-        lea r8, [barscfg_L_str_53]
-        call button
-        push 120
-        pop rdi
-        mov esi, 370
-        push 122
-        pop rdx
-        mov ecx, 14869736
-        lea r8, [barscfg_L_str_54]
-        call button
-barscfg_LBB0_35:
-        mov edi, 269
-        mov esi, 370
-        push 104
-        pop rdx
-        mov ecx, 14348026
-        lea r8, [barscfg_L_str_1]
-        call button
-        cmp dword[taskbar_page], 0
-        mov ecx, 14348026
-        mov eax, 14869736
-        cmove ecx, eax
-        mov edi, 400
-        mov esi, 370
-        push 109
-        pop rbx
-        mov edx, ebx
-        lea r8, [barscfg_L_str_2]
-        call button
-        cmp dword[taskbar_page], 0
-        mov ecx, 14869736
-        mov eax, 14348026
-        cmove ecx, eax
-        mov edi, 525
-        mov esi, 370
-        mov edx, ebx
-        lea r8, [barscfg_L_str_3]
-        call button
-        mov eax, dword[status]
-        lea rcx, [barscfg_L_str_6]
-        cmp eax, -2
-        je barscfg_LBB0_39
-        cmp eax, 2
-        jne barscfg_LBB0_38
-        lea rcx, [barscfg_L_str_7]
-        jmp barscfg_LBB0_39
-barscfg_LBB0_38:
-        cmp dword[taskbar_page], 0
-        lea rcx, [barscfg_L_str_4]
-        lea rdx, [barscfg_L_str_5]
-        cmove rcx, rdx
-        test eax, eax
-        lea rdx, [barscfg_L_str_9]
-        cmovne rcx, rdx
-        lea rdx, [barscfg_L_str_8]
-        cmovs rcx, rdx
-barscfg_LBB0_39:
-        test eax, eax
-        mov edx, 3303044
-        mov eax, 1184274
-        cmove edx, eax
-        mov eax, 11942471
-        cmovs edx, eax
-        push 17
-        pop rdi
-        mov esi, 408
-        call draw_text
-        mov edi, 700
-        mov esi, 445
-        call present
-        mov r8, qword[dialog_pid]
-        xor esi, esi
-        test r8, r8
-        setne sil
-        shl esi, 8
-        or rsi, 19
-        xor r12d, r12d
-        push 15
-        pop rdi
-        push -1
-        pop rdx
-        xor ecx, ecx
-        call native_call
-        mov r14, rax
-        mov rax, -9223372036854775792
-        test r14, rax
-        jne barscfg_LBB0_144
-        test r14b, 1
-        je barscfg_LBB0_47
-        call key_event
-        mov ecx, eax
-        test cx, cx
-        js barscfg_LBB0_47
+        push rax
         mov ebx, ecx
-        shr ebx, 8
-        and dword[status], 0
-        cmp ebx, 64
-        je barscfg_LBB0_46
-        cmp ebx, 1
-        je barscfg_LBB0_144
-        mov eax, ecx
-        and eax, -41216
-        cmp eax, 7168
-        jne barscfg_LBB0_54
-        call apply
-        jmp barscfg_LBB0_47
-barscfg_LBB0_46:
-        xor byte[taskbar_page], 1
-barscfg_LBB0_47:
-        test r14b, 2
-        push 10
-        pop rbx
-        je barscfg_LBB0_4
-        call click_event
-        movzx esi, ax
-        mov ecx, eax
-        shr ecx, 16
-        cmp esi, 700
-        setae dl
-        cmp eax, 29163520
-        setae dil
-        or dil, dl
-        jne barscfg_LBB0_4
-        and dword[status], 0
-        lea edi, [rax - 24248320]
-        cmp edi, 1441791
-        ja barscfg_LBB0_59
-        lea edx, [rsi - 400]
-        cmp edx, 108
-        ja barscfg_LBB0_52
-        mov dword[taskbar_page], 1
-        jmp barscfg_LBB0_4
-barscfg_LBB0_52:
-        lea edx, [rsi - 525]
-        cmp edx, 108
-        ja barscfg_LBB0_57
-        and dword[taskbar_page], 0
-        jmp barscfg_LBB0_4
-barscfg_LBB0_54:
-        cmp dword[taskbar_page], 0
-        je barscfg_LBB0_70
-        cmp ebx, 63
-        jne barscfg_LBB0_47
-        call reload_taskbar
-        jmp barscfg_LBB0_47
-barscfg_LBB0_57:
-        lea edx, [rsi - 269]
-        cmp edx, 103
-        ja barscfg_LBB0_59
-        call apply
-        jmp barscfg_LBB0_4
-barscfg_LBB0_59:
-        cmp dword[taskbar_page], 0
-        je barscfg_LBB0_64
-        lea edi, [rcx - 22]
-        movzx eax, dil
-        mov dl, 36
-        div dl
-        movzx edx, ah
-        cmp edi, 179
-        ja barscfg_LBB0_66
-        cmp dl, 21
-        ja barscfg_LBB0_66
-        lea ecx, [rsi - 17]
-        cmp ecx, 277
-        ja barscfg_LBB0_81
-        push 1
-        jmp barscfg_LBB0_83
-barscfg_LBB0_64:
-        lea edx, [rax - 917504]
-        cmp edx, 1441792
-        setb r8b
-        lea edx, [rsi - 151]
-        cmp edx, 518
-        setb r9b
-        and r9b, r8b
-        cmp r9b, 1
-        jne barscfg_LBB0_68
-        mov eax, edx
-        xor edx, edx
-        mov cx, 105
-        div cx
-        movzx eax, ax
-        mov dword[dock_config+4], eax
-        jmp barscfg_LBB0_4
-barscfg_LBB0_66:
-        lea eax, [rsi - 318]
-        cmp eax, 175
-        setb dil
-        lea edx, [rcx - 253]
-        cmp edx, 22
-        setb r8b
-        and r8b, dil
-        cmp r8b, 1
-        jne barscfg_LBB0_79
-        mov eax, dword[taskbar_config+20]
-        inc eax
-        xor edx, edx
-        push 9
-        pop rcx
-        div ecx
-        mov dword[taskbar_config+20], edx
-        jmp barscfg_LBB0_4
-barscfg_LBB0_68:
-        lea r8d, [rax - 3276800]
-        cmp r8d, 1441792
-        setb r9b
-        lea edx, [rsi - 17]
-        cmp edx, 137
-        setb r10b
-        and r10b, r9b
-        cmp r10b, 1
-        jne barscfg_LBB0_85
-        xor byte[dock_config+8], 1
-        jmp barscfg_LBB0_4
-barscfg_LBB0_70:
-        cmp ebx, 336
-        je barscfg_LBB0_114
-        cmp ebx, 59
-        je barscfg_LBB0_105
-        cmp ebx, 61
-        je barscfg_LBB0_113
-        cmp ebx, 62
-        je barscfg_LBB0_112
-        cmp ebx, 63
-        je barscfg_LBB0_100
-        cmp ebx, 66
-        je barscfg_LBB0_104
-        cmp ebx, 328
-        je barscfg_LBB0_101
-        cmp ebx, 15
-        jne barscfg_LBB0_106
-        mov eax, dword[edit_field]
-        inc eax
-        xor edx, edx
-        push 5
-        pop rcx
-        div ecx
-        mov dword[edit_field], edx
-        jmp barscfg_LBB0_47
-barscfg_LBB0_79:
-        cmp eax, 235
-        setb al
-        lea edi, [rcx - 293]
-        cmp edi, 22
-        setb dil
-        and dil, al
-        cmp dil, 1
-        jne barscfg_LBB0_87
-        call reload_taskbar
-        jmp barscfg_LBB0_4
-barscfg_LBB0_81:
-        add esi, -318
-        cmp esi, 277
-        ja barscfg_LBB0_4
-        push 32
-barscfg_LBB0_83:
-        pop rdx
-        mov ecx, eax
-        shl edx, cl
-        xor dword[taskbar_config+4], edx
-        jmp barscfg_LBB0_4
-barscfg_LBB0_85:
-        cmp r8d, 1441792
-        setb r9b
-        lea r10d, [rsi - 165]
-        cmp r10d, 161
-        setb r10b
-        and r10b, r9b
-        cmp r10b, 1
-        jne barscfg_LBB0_92
-        xor byte[dock_config+8], 2
-        jmp barscfg_LBB0_4
-barscfg_LBB0_87:
-        add ecx, -213
-        movzx eax, cl
-        mov dil, 40
-        div dil
-        movzx eax, ah
-        cmp ecx, 119
-        ja barscfg_LBB0_4
-        cmp al, 21
-        ja barscfg_LBB0_4
-        lea eax, [rcx - 40]
-        xor edi, edi
-        cmp al, 40
-        setae dil
-        cmp edx, 40
-        push 98
-        pop rdx
-        push 16
-        pop rax
-        cmovb edx, eax
-        lea rax, [4*rdi + 12]
-        cmp ecx, 40
-        push 8
-        pop rdi
-        cmovb rax, rdi
-        push 99
-        pop rdi
-        cmovb edx, edi
-        lea edi, [rsi - 204]
-        cmp edi, 24
-        ja barscfg_LBB0_96
-        cmp ecx, 40
-        mov edx, 0
-        push 20
-        pop rcx
-        cmovb edx, ecx
-        lea rcx, [taskbar_config]
-        mov ecx, dword[rax + rcx]
-        cmp ecx, edx
-        jbe barscfg_LBB0_4
-        dec ecx
-        jmp barscfg_LBB0_99
-barscfg_LBB0_92:
-        cmp r8d, 1441792
-        setb r8b
-        lea r9d, [rsi - 340]
-        cmp r9d, 243
-        setb r9b
-        and r9b, r8b
-        cmp r9b, 1
-        jne barscfg_LBB0_94
-        mov eax, dword[selected]
-        imul rax, rax, 8232
+        test ecx, ecx
+        js cmm_LBB1_1
+        mov r12d, edx
+        test edx, edx
+        jle cmm_LBB1_19
+        mov r14d, esi
+        mov r15d, edi
+        mov eax, dword[_ZL9cmm_count]
+        lea rdx, [_ZL11cmm_buttons+16]
         xor ecx, ecx
-        cmp dword[rax + r13 + 20], 1
-        setne cl
-        mov dword[rax + r13 + 20], ecx
-        jmp barscfg_LBB0_4
-barscfg_LBB0_94:
-        cmp edx, 225
-        setae r9b
-        lea r8d, [rax - 7471104]
-        cmp r8d, 15859712
-        setae r10b
-        or r10b, r9b
-        jne barscfg_LBB0_115
-        add ecx, -114
+cmm_LBB1_8:
+        cmp rax, rcx
+        je cmm_LBB1_11
+        cmp dword[rdx], ebx
+        je cmm_LBB1_12
+        inc rcx
+        add rdx, 20
+        jmp cmm_LBB1_8
+cmm_LBB1_1:
+        mov eax, dword[_ZL9cmm_count]
+        imul rax, rax, 20
+        xor ecx, ecx
+        lea rdx, [_ZL11cmm_buttons]
+        xor esi, esi
+cmm_LBB1_2:
+        cmp rax, rcx
+        je cmm_LBB1_18
+        mov edi, dword[rcx + rdx + 16]
+        xor edi, ebx
+        test edi, 16777215
+        je cmm_LBB1_5
+        lea rdi, [rdx + rcx]
+        mov r8d, esi
+        inc esi
+        imul r8, r8, 20
+        mov r9d, dword[rdi + 16]
+        mov dword[r8 + rdx + 16], r9d
+        mov r9, qword[rdi]
+        mov rdi, qword[rdi + 8]
+        mov qword[r8 + rdx + 8], rdi
+        mov qword[r8 + rdx], r9
+cmm_LBB1_5:
+        add rcx, 20
+        jmp cmm_LBB1_2
+cmm_LBB1_18:
+        mov dword[_ZL9cmm_count], esi
+        jmp cmm_LBB1_19
+cmm_LBB1_11:
+        mov ecx, eax
+cmm_LBB1_12:
+        cmp ecx, 512
+        je cmm_LBB1_19
+        cmp ecx, eax
+        jne cmm_LBB1_15
+        inc eax
+        mov dword[_ZL9cmm_count], eax
+cmm_LBB1_15:
         mov eax, ecx
-        xor edx, edx
+        imul rax, rax, 20
+        lea rcx, [_ZL11cmm_buttons]
+        mov dword[rax + rcx], r15d
+        mov dword[rax + rcx + 4], r14d
+        mov dword[rax + rcx + 8], r12d
+        mov dword[rax + rcx + 12], 22
+        mov dword[rax + rcx + 16], ebx
+        cmp ebx, 1073741823
+        ja cmm_LBB1_19
         push 22
         pop rcx
-        div ecx
-        add eax, dword[list_top]
-        mov edi, eax
-        call select_pin
-        and dword[edit_field], 0
-        jmp barscfg_LBB0_4
-barscfg_LBB0_96:
-        add esi, -280
-        cmp esi, 24
-        ja barscfg_LBB0_4
-        lea rcx, [taskbar_config]
-        mov ecx, dword[rax + rcx]
-        cmp ecx, edx
-        jae barscfg_LBB0_4
-        inc ecx
-barscfg_LBB0_99:
-        lea rdx, [taskbar_config]
-        mov dword[rax + rdx], ecx
-        jmp barscfg_LBB0_4
-barscfg_LBB0_100:
-        call add_pin
-        jmp barscfg_LBB0_47
-barscfg_LBB0_101:
-        mov edi, dword[selected]
-        test edi, edi
-        je barscfg_LBB0_47
+        mov edi, r15d
+        mov esi, r14d
+        mov edx, r12d
+        call _ZL7DrawBariiiij
+        cmp ebx, 536870911
+        ja cmm_LBB1_19
+        lea eax, [r12 - 1]
+        mov dword[rbp - 44], eax
+        push 1
+        pop r13
+        mov edi, r15d
+        mov esi, r14d
+        mov edx, r12d
+        mov ecx, r13d
+        mov r8d, 16777215
+        call _ZL7DrawBariiiij
+        lea ebx, [r14 + 1]
+        push 20
+        pop rcx
+        mov edi, r15d
+        mov esi, ebx
+        mov edx, r13d
+        mov r8d, 16777215
+        call _ZL7DrawBariiiij
+        lea edi, [r12 + r15]
         dec edi
-        jmp barscfg_LBB0_103
-barscfg_LBB0_104:
-        call remove_pin
-        jmp barscfg_LBB0_47
-barscfg_LBB0_105:
-        mov eax, dword[dock_config+4]
-        inc eax
-        xor edx, edx
-        push 5
+        push 21
         pop rcx
-        div ecx
-        mov dword[dock_config+4], edx
-        jmp barscfg_LBB0_47
-barscfg_LBB0_106:
-        mov r12d, dword[edit_field]
-        test r12d, r12d
-        je barscfg_LBB0_47
-        movzx edx, cl
-        mov eax, dword[selected]
-        imul rax, rax, 8232
-        lea r15, [rax + r13]
-        add r15, 16
-        push 8
-        pop rax
-        cmp r12d, 1
-        je barscfg_LBB0_122
-        cmp r12d, 4
-        jne barscfg_LBB0_121
-        cmp ebx, 14
-        je barscfg_LBB0_132
-        cmp ebx, 65
-        jne barscfg_LBB0_134
-        and dword[r15], 0
-        jmp barscfg_LBB0_47
-barscfg_LBB0_112:
-        mov eax, dword[selected]
-        imul rax, rax, 8232
-        xor ecx, ecx
-        cmp dword[rax + r13 + 20], 1
-        setne cl
-        mov dword[rax + r13 + 20], ecx
-        jmp barscfg_LBB0_47
-barscfg_LBB0_113:
-        call browse
-        jmp barscfg_LBB0_47
-barscfg_LBB0_114:
-        mov edi, dword[selected]
-        inc edi
-barscfg_LBB0_103:
-        call select_pin
-        jmp barscfg_LBB0_47
-barscfg_LBB0_115:
-        lea ecx, [rsi - 269]
-        cmp ecx, 413
-        ja barscfg_LBB0_118
-        cmp r8d, 1441791
-        ja barscfg_LBB0_127
-        mov dword[edit_field], 1
-        jmp barscfg_LBB0_4
-barscfg_LBB0_118:
-        cmp edi, 1441791
-        ja barscfg_LBB0_4
-        cmp edx, 90
-        ja barscfg_LBB0_136
-        call add_pin
-        jmp barscfg_LBB0_4
-barscfg_LBB0_121:
-        xor eax, eax
-        cmp r12d, 2
-        setne al
-        shl eax, 12
-        or rax, 40
-barscfg_LBB0_122:
-        mov dword[rbp - 60], edx
-        mov dword[rbp - 56], ecx
-        add r15, rax
-        mov rdi, r15
-        call length
-        cmp ebx, 65
-        jne barscfg_LBB0_124
-        mov byte[r15], 0
-        jmp barscfg_LBB0_47
-barscfg_LBB0_124:
-        cmp ebx, 14
-        jne barscfg_LBB0_129
-        test eax, eax
-        je barscfg_LBB0_129
-        dec eax
-        mov byte[r15 + rax], 0
-        jmp barscfg_LBB0_47
-barscfg_LBB0_127:
-        lea ecx, [rax - 11403264]
-        cmp ecx, 1441791
-        ja barscfg_LBB0_138
-        mov dword[edit_field], 2
-        jmp barscfg_LBB0_4
-barscfg_LBB0_129:
-        mov esi, dword[rbp - 60]
-        add esi, -32
-        cmp r12d, 1
-        mov ecx, 4095
-        push 31
-        pop rdx
-        cmove ecx, edx
-        cmp esi, 94
-        mov edx, dword[rbp - 56]
-        ja barscfg_LBB0_47
-        cmp eax, ecx
-        jae barscfg_LBB0_47
-        mov eax, eax
-        mov byte[r15 + rax], dl
-        mov byte[r15 + rax + 1], 0
-        jmp barscfg_LBB0_47
-barscfg_LBB0_132:
-        mov eax, dword[r15]
-        xor edx, edx
-        push 10
-        pop rcx
-        div ecx
-barscfg_LBB0_133:
-        mov dword[r15], eax
-        jmp barscfg_LBB0_47
-barscfg_LBB0_134:
-        add edx, -48
-        cmp edx, 9
-        ja barscfg_LBB0_47
-        imul eax, dword[r15], 10
-        add eax, edx
-        cmp eax, 130
-        ja barscfg_LBB0_47
-        jmp barscfg_LBB0_133
-barscfg_LBB0_136:
-        add esi, -120
-        cmp esi, 121
-        ja barscfg_LBB0_4
-        call remove_pin
-        jmp barscfg_LBB0_4
-barscfg_LBB0_138:
-        lea ecx, [rax - 13303808]
-        cmp ecx, 1441792
-        setb cl
-        cmp esi, 363
-        setb dl
-        and dl, cl
-        cmp dl, 1
-        jne barscfg_LBB0_140
-        call browse
-        jmp barscfg_LBB0_4
-barscfg_LBB0_140:
-        lea ecx, [rax - 17104896]
-        cmp ecx, 1441791
-        ja barscfg_LBB0_142
-        mov dword[edit_field], 3
-        jmp barscfg_LBB0_4
-barscfg_LBB0_142:
-        add eax, -21168128
-        cmp eax, 1441791
-        ja barscfg_LBB0_4
-        mov dword[edit_field], 4
-        jmp barscfg_LBB0_4
-barscfg_LBB0_144:
-        mov eax, r12d
-        add rsp, 56
+        mov esi, ebx
+        mov edx, r13d
+        mov r8d, 8421504
+        call _ZL7DrawBariiiij
+        add r14d, 21
+        mov edi, r15d
+        mov esi, r14d
+        mov edx, dword[rbp - 44]
+        mov ecx, r13d
+        mov r8d, 8421504
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp _ZL7DrawBariiiij
+cmm_LBB1_19:
+        add rsp, 8
         pop rbx
         pop r12
         pop r13
@@ -981,51 +174,82 @@ barscfg_LBB0_144:
         pop r15
         pop rbp
         ret
-select_pin:
+        align 2, 0x90
+_ZN8checkbox5clickEj:
         push rbp
         mov rbp, rsp
-        cmp edi, dword[dock_config+12]
-        jae barscfg_LBB1_5
-        mov dword[selected], edi
-        mov eax, dword[list_top]
-        cmp edi, eax
-        jb barscfg_LBB1_4
-        add eax, 11
-        cmp edi, eax
-        jb barscfg_LBB1_5
-        add edi, -10
-barscfg_LBB1_4:
-        mov dword[list_top], edi
-barscfg_LBB1_5:
+        cmp esi, dword[rdi + 8]
+        jne cmm_LBB2_1
+        xor byte[rdi + 12], 1
+        mov al, 1
+        jmp cmm_LBB2_3
+cmm_LBB2_1:
+        xor eax, eax
+cmm_LBB2_3:
         pop rbp
         ret
-box:
+        align 2, 0x90
+_ZN13more_less_box4drawEjj:
         push rbp
         mov rbp, rsp
-        add ecx, esi
-        add edx, edi
-        mov eax, edi
-        imul edi, esi, 700
-        lea r9, [pixels]
-barscfg_LBB2_1:
-        mov r10, rax
-        cmp esi, ecx
-        jae barscfg_LBB2_5
-        jmp barscfg_LBB2_2
-barscfg_LBB2_4:
-        lea r11d, [rdi + r10]
-        mov dword[r9 + 4*r11], r8d
-        inc r10
-barscfg_LBB2_2:
-        cmp r10, rdx
-        jb barscfg_LBB2_4
-        inc esi
-        add rdi, 700
-        jmp barscfg_LBB2_1
-barscfg_LBB2_5:
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov ebx, edx
+        mov r14, rdi
+        mov eax, dword[rdi]
+        push 10
+        pop rcx
+        xor edx, edx
+        div ecx
+        add al, 48
+        lea r13, [rbp - 42]
+        mov byte[r13 - 1], al
+        or dl, 48
+        mov byte[r13], dl
+        mov byte[r13 + 1], 0
+        lea r15d, [rbx + 3]
+        mov rcx, qword[rdi + 16]
+        mov edi, esi
+        mov esi, r15d
+        mov edx, 1184274
+        call draw_text
+        mov r9d, dword[r14 + 24]
+        lea r8, [cmm_L_str_17]
+        push 25
+        pop r12
+        mov edi, 204
+        mov esi, ebx
+        mov edx, r12d
+        mov ecx, 14869736
+        call _Z6buttonjjjjPKcj
+        cmp dword[r14], 10
+        lea rcx, [rbp - 43]
+        cmovb rcx, r13
+        mov edi, 244
+        mov esi, r15d
+        mov edx, 1184274
+        call draw_text
+        mov r9d, dword[r14 + 24]
+        inc r9d
+        lea r8, [cmm_L_str_18]
+        mov edi, 280
+        mov esi, ebx
+        mov edx, r12d
+        mov ecx, 14869736
+        call _Z6buttonjjjjPKcj
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
         pop rbp
         ret
-button:
+_Z6buttonjjjjPKcj:
         push rbp
         mov rbp, rsp
         push r15
@@ -1036,9 +260,8 @@ button:
         mov r8d, ecx
         mov r14d, esi
         mov r15d, edi
-        push 22
-        pop rcx
-        call box
+        lea ecx, [r9 + 536870912]
+        call _ZL12DefineButtoniiiijj
         add r15d, 6
         add r14d, 3
         mov edi, r15d
@@ -1051,86 +274,195 @@ button:
         pop r15
         pop rbp
         jmp draw_text
-field:
+        align 2, 0x90
+_ZN13more_less_box5clickEj:
         push rbp
         mov rbp, rsp
-        push r15
-        push r14
-        push rbx
-        sub rsp, 56
-        mov r15, rdx
-        mov r14d, esi
-        mov ebx, edi
-        mov rdi, rdx
-        call length
-        mov ecx, dword[edit_field]
-        lea esi, [rax - 50]
-        xor edx, edx
-        cmp eax, 51
-        cmovb rsi, rdx
-        cmp r14d, ecx
-        cmovne rsi, rdx
-        add rsi, r15
-barscfg_LBB4_1:
-        cmp rdx, 50
-        je barscfg_LBB4_4
-        mov al, byte[rsi + rdx]
-        test al, al
-        je barscfg_LBB4_4
-        mov byte[rbp + rdx - 80], al
-        inc rdx
-        jmp barscfg_LBB4_1
-barscfg_LBB4_4:
-        cmp r14d, ecx
-        mov byte[rbp + rdx - 80], 0
-        mov eax, 14348026
-        mov ecx, 16777215
-        cmove ecx, eax
-        lea r8, [rbp - 80]
-        mov edi, 269
-        mov esi, ebx
-        mov edx, 414
-        call button
-        add rsp, 56
-        pop rbx
-        pop r14
-        pop r15
-        pop rbp
-        ret
-length:
-        push rbp
-        mov rbp, rsp
-        push -1
-        pop rax
-barscfg_LBB5_1:
+        mov ecx, dword[rdi + 24]
+        cmp esi, ecx
+        jne cmm_LBB5_3
+        mov eax, dword[rdi]
+        cmp eax, dword[rdi + 4]
+        jbe cmm_LBB5_3
+        dec eax
+        jmp cmm_LBB5_7
+cmm_LBB5_3:
+        inc ecx
+        cmp esi, ecx
+        jne cmm_LBB5_4
+        mov eax, dword[rdi]
+        cmp eax, dword[rdi + 8]
+        jae cmm_LBB5_4
         inc eax
-        cmp byte[rdi + rax], 0
-        jne barscfg_LBB5_1
+cmm_LBB5_7:
+        mov dword[rdi], eax
+        mov al, 1
+        jmp cmm_LBB5_8
+cmm_LBB5_4:
+        xor eax, eax
+cmm_LBB5_8:
         pop rbp
         ret
-apply:
+_Z11LoadTaskbarv:
         push rbp
         mov rbp, rsp
-        cmp dword[taskbar_page], 0
-        je barscfg_LBB6_2
+        mov eax, dword[taskbar_config+4]
+        mov ecx, eax
+        and ecx, 1
+        mov dword[taskbar_on+12], ecx
+        mov ecx, eax
+        shr ecx, 1
+        and ecx, 1
+        mov dword[tbAttach+12], ecx
+        mov ecx, eax
+        shr ecx, 2
+        and ecx, 1
+        mov dword[tbMenuButton+12], ecx
+        mov ecx, eax
+        shr ecx, 3
+        and ecx, 1
+        mov dword[tbClock+12], ecx
+        mov ecx, eax
+        shr ecx, 4
+        and ecx, 1
+        mov dword[tbMinLeftButton+12], ecx
+        mov ecx, eax
+        shr ecx, 5
+        and ecx, 1
+        mov dword[tbMinRightButton+12], ecx
+        mov ecx, eax
+        shr ecx, 6
+        and ecx, 1
+        mov dword[tbSoftenUp+12], ecx
+        mov ecx, eax
+        shr ecx, 7
+        and ecx, 1
+        mov dword[tbSoftenDown+12], ecx
+        mov ecx, eax
+        shr ecx, 8
+        and ecx, 1
+        mov dword[tbChangeLang+12], ecx
+        shr eax, 9
+        and eax, 1
+        mov dword[tbCpuUsage+12], eax
+        mov eax, dword[taskbar_config+8]
+        mov dword[tbPanelHeight], eax
+        mov eax, dword[taskbar_config+12]
+        mov dword[tbSoftenHeight], eax
+        mov eax, dword[taskbar_config+16]
+        mov dword[tbButtonOffset], eax
+        pop rbp
+        ret
+_Z7LoadCfgv:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        lea rcx, [dock_config]
+        xor ebx, ebx
+        push 13
+        pop rdi
+        push 95
+        pop rsi
+        push 6
+        pop rdx
+        xor r8d, r8d
+        call cmm_call
+        test rax, rax
+        js cmm_LBB7_3
         lea rcx, [taskbar_config]
+        xor ebx, ebx
         push 13
         pop rdi
         push 96
         pop rsi
-        push 1
-        jmp barscfg_LBB6_3
-barscfg_LBB6_2:
+        xor edx, edx
+        xor r8d, r8d
+        call cmm_call
+        test rax, rax
+        js cmm_LBB7_3
+        call _Z11LoadTaskbarv
+        mov eax, dword[dock_config+8]
+        mov ecx, eax
+        and ecx, 1
+        mov dword[dkFsize+12], ecx
+        shr eax, 1
+        and eax, 1
+        mov dword[dkAshow+12], eax
+        mov bl, 1
+cmm_LBB7_3:
+        mov eax, ebx
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
+_Z29SaveSettingsAndRestartProcessh:
+        push rbp
+        mov rbp, rsp
+        test edi, edi
+        je cmm_LBB8_2
         lea rcx, [dock_config]
+        mov eax, dword[dock_config+8]
+        and eax, -4
+        or eax, dword[dkFsize+12]
+        mov edx, dword[dkAshow+12]
+        add edx, edx
+        or edx, eax
+        mov dword[dock_config+8], edx
         push 13
         pop rdi
         push 95
         pop rsi
         push 7
-barscfg_LBB6_3:
+        jmp cmm_LBB8_3
+cmm_LBB8_2:
+        lea rcx, [taskbar_config]
+        mov eax, -1024
+        and eax, dword[taskbar_config+4]
+        or eax, dword[taskbar_on+12]
+        mov edx, dword[tbAttach+12]
+        add edx, edx
+        mov esi, dword[tbMenuButton+12]
+        shl esi, 2
+        or esi, edx
+        or esi, eax
+        mov eax, dword[tbClock+12]
+        shl eax, 3
+        mov edx, dword[tbMinLeftButton+12]
+        shl edx, 4
+        or edx, eax
+        mov eax, dword[tbMinRightButton+12]
+        shl eax, 5
+        or eax, edx
+        or eax, esi
+        mov edx, dword[tbSoftenUp+12]
+        shl edx, 6
+        mov esi, dword[tbSoftenDown+12]
+        shl esi, 7
+        or esi, edx
+        mov edx, dword[tbChangeLang+12]
+        shl edx, 8
+        or edx, esi
+        mov esi, dword[tbCpuUsage+12]
+        shl esi, 9
+        or esi, edx
+        or esi, eax
+        mov dword[taskbar_config+4], esi
+        mov eax, dword[tbPanelHeight]
+        mov dword[taskbar_config+8], eax
+        mov eax, dword[tbSoftenHeight]
+        mov dword[taskbar_config+12], eax
+        mov eax, dword[tbButtonOffset]
+        mov dword[taskbar_config+16], eax
+        push 13
+        pop rdi
+        push 96
+        pop rsi
+        push 1
+cmm_LBB8_3:
         pop rdx
         xor r8d, r8d
-        call native_call
+        call cmm_call
         xor ecx, ecx
         neg rax
         setae cl
@@ -1138,9 +470,11 @@ barscfg_LBB6_3:
         mov dword[status], eax
         pop rbp
         ret
-reload_taskbar:
+_Z14reload_taskbarv:
         push rbp
         mov rbp, rsp
+        push rbx
+        push rax
         push 13
         pop rdi
         push 96
@@ -1149,9 +483,11 @@ reload_taskbar:
         pop rdx
         xor ecx, ecx
         xor r8d, r8d
-        call native_call
+        call cmm_call
+        push -2
+        pop rbx
         test rax, rax
-        js barscfg_LBB7_1
+        js cmm_LBB9_3
         lea rcx, [taskbar_config]
         push 13
         pop rdi
@@ -1159,25 +495,597 @@ reload_taskbar:
         pop rsi
         xor edx, edx
         xor r8d, r8d
-        call native_call
-        xor ecx, ecx
+        call cmm_call
         test rax, rax
-        setns cl
-        lea eax, [4*rcx - 2]
-        jmp barscfg_LBB7_3
-barscfg_LBB7_1:
-        push -2
-        pop rax
-barscfg_LBB7_3:
-        mov dword[status], eax
+        js cmm_LBB9_3
+        call _Z11LoadTaskbarv
+        push 2
+        pop rbx
+cmm_LBB9_3:
+        mov dword[status], ebx
+        add rsp, 8
+        pop rbx
         pop rbp
         ret
-browse:
-        cmp qword[dialog_pid], 0
-        je barscfg_LBB8_1
-barscfg_LBB8_3:
+_Z6lengthPKc:
+        push rbp
+        mov rbp, rsp
+        push -1
+        pop rax
+cmm_LBB10_1:
+        inc eax
+        cmp byte[rdi + rax], 0
+        jne cmm_LBB10_1
+        pop rbp
         ret
-barscfg_LBB8_1:
+_Z5fieldjjPKc:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        sub rsp, 56
+        mov r15, rdx
+        mov ebx, esi
+        mov r14d, edi
+        mov rdi, rdx
+        call _Z6lengthPKc
+        mov ecx, dword[edit_field]
+        lea esi, [rax - 50]
+        xor edx, edx
+        cmp ebx, ecx
+        cmovne rsi, rdx
+        cmp eax, 51
+        cmovb rsi, rdx
+        add rsi, r15
+cmm_LBB11_1:
+        cmp rdx, 50
+        je cmm_LBB11_4
+        mov al, byte[rsi + rdx]
+        test al, al
+        je cmm_LBB11_4
+        mov byte[rbp + rdx - 80], al
+        inc rdx
+        jmp cmm_LBB11_1
+cmm_LBB11_4:
+        cmp ebx, ecx
+        mov byte[rbp + rdx - 80], 0
+        mov eax, 14348026
+        mov ecx, 16777215
+        cmove ecx, eax
+        add ebx, 240
+        lea r8, [rbp - 80]
+        mov edi, 269
+        mov esi, r14d
+        mov edx, 414
+        mov r9d, ebx
+        call _Z6buttonjjjjPKcj
+        add rsp, 56
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
+_Z14draw_dock_pagev:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 56
+        mov eax, dword[selected]
+        imul rsi, rax, 8232
+        lea rax, [dock_config]
+        mov ecx, dword[rsi + rax + 16]
+        push 10
+        pop rdi
+        cmp ecx, 100
+        jb cmm_LBB12_2
+        push 1
+        pop r8
+        push 100
+        pop r9
+        mov eax, ecx
+        xor edx, edx
+        div r9d
+        add al, 48
+        mov byte[rbp - 44], al
+        jmp cmm_LBB12_3
+cmm_LBB12_2:
+        xor r8d, r8d
+        cmp ecx, 10
+        jb cmm_LBB12_4
+cmm_LBB12_3:
+        mov eax, ecx
+        xor edx, edx
+        div edi
+        xor edx, edx
+        div edi
+        or dl, 48
+        mov eax, r8d
+        inc r8d
+        mov byte[rbp + rax - 44], dl
+cmm_LBB12_4:
+        lea rax, [dock_config]
+        add rax, rsi
+        add rax, 16
+        mov qword[rbp - 56], rax
+        xor ebx, ebx
+        mov eax, ecx
+        xor edx, edx
+        div edi
+        or dl, 48
+        mov eax, r8d
+        mov byte[rbp + rax - 44], dl
+        mov byte[rbp + rax - 43], 0
+        lea rcx, [cmm_L_str_19]
+        push 17
+        pop rdi
+        push 18
+        pop rsi
+        mov edx, 1184274
+        call draw_text
+        lea r13, [_ZL5edges.rel]
+        mov r14d, 151
+        push 98
+        pop r12
+        mov r15, r13
+cmm_LBB12_5:
+        cmp rbx, 5
+        je cmm_LBB12_6
+        mov eax, dword[dock_config+4]
+        cmp rbx, rax
+        mov ecx, 14869736
+        mov eax, 14348026
+        cmove ecx, eax
+        movsxd r8, dword[r13]
+        add r8, r15
+        lea r9d, [rbx + 210]
+        mov edi, r14d
+        push 14
+        pop rsi
+        mov edx, r12d
+        call _Z6buttonjjjjPKcj
+        inc rbx
+        add r13, 4
+        add r14d, 105
+        jmp cmm_LBB12_5
+cmm_LBB12_6:
+        cmp dword[dkFsize+12], 0
+        lea rax, [cmm_L_str_21]
+        lea r8, [cmm_L_str_20]
+        cmove r8, rax
+        mov r9d, dword[dkFsize+8]
+        push 17
+        pop r14
+        push 50
+        pop r15
+        mov edi, r14d
+        mov esi, r15d
+        mov edx, 137
+        mov ecx, 14869736
+        call _Z6buttonjjjjPKcj
+        cmp dword[dkAshow+12], 0
+        lea rax, [cmm_L_str_23]
+        lea r8, [cmm_L_str_22]
+        cmove r8, rax
+        mov r9d, dword[dkAshow+8]
+        mov edi, 165
+        mov esi, r15d
+        mov edx, 161
+        mov ecx, 14869736
+        call _Z6buttonjjjjPKcj
+        mov rax, qword[rbp - 56]
+        cmp dword[rax + 4], 1
+        lea rax, [cmm_L_str_24]
+        lea r8, [cmm_L_str_25]
+        cmove r8, rax
+        mov edi, 340
+        mov esi, r15d
+        mov edx, 243
+        mov ecx, 14869736
+        mov r9d, 258
+        call _Z6buttonjjjjPKcj
+        lea rcx, [cmm_L_str_26]
+        push 90
+        pop rsi
+        mov edi, r14d
+        mov edx, 1184274
+        call draw_text
+        push 114
+        pop rsi
+        mov edi, r14d
+        mov edx, 225
+        mov ecx, 242
+        mov r8d, 16777215
+        call _ZL7DrawBariiiij
+        xor r15d, r15d
+        mov ebx, 14348026
+        lea r13, [cmm_L_str_27]
+        lea r12, [rbp - 96]
+cmm_LBB12_7:
+        cmp r15d, 11
+        je cmm_LBB12_16
+        mov r9d, dword[list_top]
+        add r9d, r15d
+        cmp r9d, dword[dock_config+12]
+        jae cmm_LBB12_16
+        imul rax, r9, 8232
+        lea rcx, [dock_config]
+        add rcx, rax
+        add rcx, 24
+        xor eax, eax
+cmm_LBB12_10:
+        cmp rax, 26
+        je cmm_LBB12_11
+        mov dl, byte[rcx + rax]
+        test dl, dl
+        je cmm_LBB12_12
+        mov byte[rbp + rax - 96], dl
+        inc rax
+        jmp cmm_LBB12_10
+cmm_LBB12_11:
+        push 26
+        pop rax
+cmm_LBB12_12:
+        mov ecx, eax
+        mov byte[rbp + rcx - 96], 0
+        imul esi, r15d, 22
+        add esi, 114
+        cmp r9d, dword[selected]
+        mov ecx, 16777215
+        cmove ecx, ebx
+        test eax, eax
+        mov r8, r12
+        cmove r8, r13
+        add r9d, 220
+        mov edi, r14d
+        mov edx, 225
+        call _Z6buttonjjjjPKcj
+        inc r15d
+        jmp cmm_LBB12_7
+cmm_LBB12_16:
+        lea rcx, [cmm_L_str_28]
+        push 90
+        pop rsi
+        mov edi, 269
+        mov edx, 1184274
+        call draw_text
+        mov rbx, qword[rbp - 56]
+        lea rdx, [rbx + 8]
+        push 114
+        pop rdi
+        push 1
+        pop rsi
+        call _Z5fieldjjPKc
+        lea rcx, [cmm_L_str_29]
+        mov edi, 269
+        mov esi, 151
+        mov edx, 1184274
+        call draw_text
+        lea rdx, [rbx + 40]
+        push 2
+        pop rsi
+        mov edi, 174
+        call _Z5fieldjjPKc
+        lea r8, [cmm_L_str_30]
+        push 94
+        pop rdx
+        mov edi, 269
+        mov esi, 203
+        mov ecx, 14869736
+        mov r9d, 250
+        call _Z6buttonjjjjPKcj
+        lea rcx, [cmm_L_str_31]
+        mov edi, 269
+        mov esi, 238
+        mov edx, 1184274
+        call draw_text
+        add rbx, 4136
+        push 3
+        pop rsi
+        mov edi, 261
+        mov rdx, rbx
+        call _Z5fieldjjPKc
+        lea rcx, [cmm_L_str_32]
+        mov edi, 269
+        mov esi, 300
+        mov edx, 1184274
+        call draw_text
+        push 4
+        pop rsi
+        lea rdx, [rbp - 44]
+        mov edi, 323
+        call _Z5fieldjjPKc
+        lea r8, [cmm_L_str_33]
+        push 17
+        pop rdi
+        push 91
+        pop rdx
+        mov esi, 370
+        mov ecx, 14869736
+        mov r9d, 251
+        call _Z6buttonjjjjPKcj
+        lea r8, [cmm_L_str_34]
+        push 120
+        pop rdi
+        push 122
+        pop rdx
+        mov esi, 370
+        mov ecx, 14869736
+        mov r9d, 252
+        call _Z6buttonjjjjPKcj
+        add rsp, 56
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+_ZL7DrawBariiiij:
+        test edx, edx
+        je cmm_LBB13_8
+        push rbp
+        mov rbp, rsp
+        push rbx
+        movsxd rax, edi
+        mov edx, edx
+        add rdx, rax
+        movsxd rdi, esi
+        mov ecx, ecx
+        add rcx, rdi
+        xor esi, esi
+        test eax, eax
+        cmovle eax, esi
+        test edi, edi
+        cmovg esi, edi
+        mov edi, dword[frame_w]
+        movsxd r9, dword[frame_h]
+        cmp rcx, r9
+        cmovge rcx, r9
+        movsxd r9, edi
+        cmp rdx, r9
+        cmovge rdx, r9
+        mov edi, esi
+        imul edi, r9d
+        mov r9d, r9d
+        lea r10, [frame]
+cmm_LBB13_2:
+        cmp rsi, rcx
+        jge cmm_LBB13_7
+        mov r11, rax
+cmm_LBB13_4:
+        cmp r11, rdx
+        jge cmm_LBB13_5
+        lea ebx, [rdi + r11]
+        mov dword[r10 + 4*rbx], r8d
+        inc r11
+        jmp cmm_LBB13_4
+cmm_LBB13_5:
+        inc rsi
+        add rdi, r9
+        jmp cmm_LBB13_2
+cmm_LBB13_7:
+        pop rbx
+        pop rbp
+cmm_LBB13_8:
+        ret
+_Z11DrawTaskbarv:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        lea rdi, [taskbar_on]
+        push 17
+        pop rbx
+        push 22
+        pop r14
+        mov esi, ebx
+        mov edx, r14d
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbAttach]
+        push 58
+        pop r15
+        mov esi, ebx
+        mov edx, r15d
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbMenuButton]
+        push 94
+        pop r12
+        mov esi, ebx
+        mov edx, r12d
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbClock]
+        mov esi, ebx
+        mov edx, 130
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbMinLeftButton]
+        mov esi, ebx
+        mov edx, 166
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbMinRightButton]
+        mov esi, 318
+        mov edx, r14d
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbSoftenUp]
+        mov esi, 318
+        mov edx, r15d
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbSoftenDown]
+        mov esi, 318
+        mov edx, r12d
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbChangeLang]
+        mov esi, 318
+        mov edx, 130
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbCpuUsage]
+        mov esi, 318
+        mov edx, 166
+        call _ZN8checkbox4drawEjj
+        lea rdi, [tbPanelHeight]
+        mov esi, ebx
+        mov edx, 213
+        call _ZN13more_less_box4drawEjj
+        lea rdi, [tbSoftenHeight]
+        mov esi, ebx
+        mov edx, 253
+        call _ZN13more_less_box4drawEjj
+        lea rdi, [tbButtonOffset]
+        mov esi, ebx
+        mov edx, 293
+        call _ZN13more_less_box4drawEjj
+        lea rcx, [cmm_L_str_35]
+        mov edi, 318
+        mov esi, 216
+        mov edx, 1184274
+        call draw_text
+        mov eax, dword[taskbar_config+20]
+        lea rcx, [_ZL16keyboard_layouts.rel]
+        movsxd r8, dword[rcx + 4*rax]
+        add r8, rcx
+        mov edi, 318
+        mov esi, 253
+        mov edx, 175
+        mov ecx, 14869736
+        mov r9d, 256
+        call _Z6buttonjjjjPKcj
+        lea r8, [cmm_L_str_36]
+        mov edi, 318
+        mov esi, 293
+        mov edx, 235
+        mov ecx, 14869736
+        mov r9d, 257
+        call _Z6buttonjjjjPKcj
+        lea rcx, [cmm_L_str_37]
+        mov edi, ebx
+        mov esi, 370
+        mov edx, 1184274
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        jmp draw_text
+_Z17DrawWindowContentv:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        and dword[_ZL9cmm_count], 0
+        xor edi, edi
+        xor esi, esi
+        mov edx, 700
+        mov ecx, 445
+        mov r8d, 15790320
+        call _ZL7DrawBariiiij
+        cmp byte[panel_type], 0
+        je cmm_LBB15_1
+        call _Z14draw_dock_pagev
+        jmp cmm_LBB15_3
+cmm_LBB15_1:
+        call _Z11DrawTaskbarv
+cmm_LBB15_3:
+        lea r8, [cmm_L_str_38]
+        push 104
+        pop rdx
+        mov ebx, 14348026
+        mov edi, 269
+        mov esi, 370
+        mov ecx, 14348026
+        mov r9d, 253
+        call _Z6buttonjjjjPKcj
+        cmp byte[panel_type], 0
+        mov r15d, 14869736
+        mov ecx, 14869736
+        cmove ecx, ebx
+        lea r8, [cmm_L_str_39]
+        push 109
+        pop r14
+        mov edi, 400
+        mov esi, 370
+        mov edx, r14d
+        mov r9d, 254
+        call _Z6buttonjjjjPKcj
+        cmp byte[panel_type], 0
+        cmove ebx, r15d
+        lea r8, [cmm_L_str_40]
+        mov edi, 525
+        mov esi, 370
+        mov edx, r14d
+        mov ecx, ebx
+        mov r9d, 255
+        call _Z6buttonjjjjPKcj
+        mov eax, dword[status]
+        cmp eax, -2
+        je cmm_LBB15_4
+        cmp eax, 2
+        jne cmm_LBB15_6
+        lea rcx, [cmm_L_str_44]
+        jmp cmm_LBB15_8
+cmm_LBB15_4:
+        lea rcx, [cmm_L_str_43]
+        jmp cmm_LBB15_8
+cmm_LBB15_6:
+        cmp byte[panel_type], 0
+        lea rcx, [cmm_L_str_41]
+        lea rdx, [cmm_L_str_42]
+        cmove rdx, rcx
+        test eax, eax
+        lea rsi, [cmm_L_str_46]
+        cmove rsi, rdx
+        lea rcx, [cmm_L_str_45]
+        cmovns rcx, rsi
+cmm_LBB15_8:
+        test eax, eax
+        mov eax, 1184274
+        mov esi, 3303044
+        cmove esi, eax
+        mov edx, 11942471
+        cmovns edx, esi
+        push 17
+        pop rdi
+        mov esi, 408
+        call draw_text
+        mov edi, 700
+        mov esi, 445
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        jmp present
+_Z10select_pinj:
+        push rbp
+        mov rbp, rsp
+        cmp edi, dword[dock_config+12]
+        jae cmm_LBB16_5
+        mov dword[selected], edi
+        mov eax, dword[list_top]
+        cmp edi, eax
+        jb cmm_LBB16_4
+        add eax, 11
+        cmp edi, eax
+        jb cmm_LBB16_5
+        add edi, -10
+cmm_LBB16_4:
+        mov dword[list_top], edi
+cmm_LBB16_5:
+        pop rbp
+        ret
+_Z6browsev:
+        cmp qword[dialog_pid], 0
+        je cmm_LBB17_1
+cmm_LBB17_3:
+        ret
+cmm_LBB17_1:
         push rbp
         mov rbp, rsp
         mov eax, dword[selected]
@@ -1185,48 +1093,53 @@ barscfg_LBB8_1:
         call open_file_dialog
         test rax, rax
         pop rbp
-        jns barscfg_LBB8_3
+        jns cmm_LBB17_3
         or dword[status], -1
         ret
-add_pin:
+_Z7add_pinv:
         mov edx, dword[dock_config+12]
         cmp rdx, 16
-        je barscfg_LBB9_2
+        je cmm_LBB18_2
         push rbp
         mov rbp, rsp
         sub rsp, 32
+        and dword[rbp - 8], 0
+        and qword[rbp - 16], 0
         lea eax, [rdx + 1]
+        and qword[rbp - 24], 0
         mov dword[dock_config+12], eax
         lea rax, [dock_config]
+        mov qword[rbp - 32], 1953850228
         imul rcx, rdx, 8232
-        movups xmm0, dqword[barscfg_L_str_60+4]
-        movaps dqword[rbp - 32], xmm0
-        movups xmm0, dqword[barscfg_L_str_60+16]
-        movups dqword[rbp - 20], xmm0
-        lea rdi, [rcx + rax + 56]
+        lea rdi, [rcx + rax]
+        add rdi, 56
         mov dword[rdi - 40], 6
         mov rax, 8245924148430241792
         mov qword[rdi - 36], rax
-        movaps xmm0, dqword[rbp - 32]
-        movups dqword[rdi - 28], xmm0
-        movups xmm0, dqword[rbp - 20]
-        movups dqword[rdi - 16], xmm0
+        mov rax, qword[rbp - 32]
+        mov rcx, qword[rbp - 24]
+        mov qword[rdi - 28], rax
+        mov qword[rdi - 20], rcx
+        mov rax, qword[rbp - 16]
+        mov qword[rdi - 12], rax
+        mov eax, dword[rbp - 8]
+        mov dword[rdi - 4], eax
         mov ecx, 2048
         xor eax, eax
         rep stosd
         mov edi, edx
-        call select_pin
+        call _Z10select_pinj
         mov dword[edit_field], 2
         add rsp, 32
         pop rbp
-barscfg_LBB9_2:
+cmm_LBB18_2:
         ret
-remove_pin:
+_Z10remove_pinv:
         mov eax, dword[dock_config+12]
         cmp eax, 2
-        jb barscfg_LBB10_5
+        jb cmm_LBB19_5
         cmp qword[dialog_pid], 0
-        jne barscfg_LBB10_5
+        jne cmm_LBB19_5
         push rbp
         mov rbp, rsp
         lea r8d, [rax - 1]
@@ -1237,184 +1150,829 @@ remove_pin:
         add rdx, rcx
         add rdx, 8248
         mov r10, r9
-barscfg_LBB10_3:
+cmm_LBB19_3:
         cmp r10, r8
-        jae barscfg_LBB10_6
-        lea rdi, [rdx - 8232]
+        jae cmm_LBB19_6
         inc r10
+        lea rdi, [rdx - 8232]
         mov ecx, 8232
         mov rsi, rdx
         rep movsb
         add rdx, 8232
-        jmp barscfg_LBB10_3
-barscfg_LBB10_5:
+        jmp cmm_LBB19_3
+cmm_LBB19_5:
         ret
-barscfg_LBB10_6:
+cmm_LBB19_6:
         add eax, -2
         cmp r9d, r8d
         cmovb eax, r9d
         mov edi, eax
         pop rbp
-        jmp select_pin
-barscfg_L_str:
-        db 80,97,110,101,108,115,0
-barscfg_L_str_1:
-        db 65,112,112,108,121,0
-barscfg_L_str_2:
-        db 84,97,115,107,98,97,114,0
-barscfg_L_str_3:
-        db 68,111,99,107,121,0
-barscfg_L_str_4:
-        db 70,50,32,65,112,112,108,121,32,32,32,70,53,32,82,101,108,111,97,100,32,73,78,73,32,32,32,70,54,32,68,111,99,107,121,0
-barscfg_L_str_5:
-        db 70,50,32,65,112,112,108,121,32,32,32,70,51,32,66,114,111,119,115,101,32,32,32,70,53,32,65,100,100,32,32,32,70,54,32,84,97,115,107,98,97,114,32,32,32,70,56,32,82,101,109,111,118,101,0
-barscfg_L_str_6:
-        db 67,111,117,108,100,32,110,111,116,32,114,101,108,111,97,100,32,84,65,83,75,66,65,82,46,73,78,73,46,0
-barscfg_L_str_7:
-        db 73,78,73,32,114,101,108,111,97,100,101,100,46,32,70,50,32,115,97,118,101,115,32,116,104,101,32,112,97,110,101,108,32,115,101,116,116,105,110,103,115,46,0
-barscfg_L_str_8:
-        db 67,111,117,108,100,32,110,111,116,32,115,97,118,101,32,112,97,110,101,108,32,115,101,116,116,105,110,103,115,46,0
-barscfg_L_str_9:
-        db 83,101,116,116,105,110,103,115,32,97,112,112,108,105,101,100,46,0
-barscfg_L_str_10:
+        jmp _Z10select_pinj
+_Z25EventTaskbarProcessButtonj:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        cmp edi, 100
+        jne cmm_LBB20_2
+        xor byte[tbAttach+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_2:
+        mov ebx, edi
+        cmp edi, dword[tbSoftenUp+8]
+        jne cmm_LBB20_4
+        xor byte[tbSoftenUp+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_4:
+        cmp ebx, dword[tbSoftenDown+8]
+        jne cmm_LBB20_6
+        xor byte[tbSoftenDown+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_6:
+        cmp ebx, dword[tbMinLeftButton+8]
+        jne cmm_LBB20_8
+        xor byte[tbMinLeftButton+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_8:
+        cmp ebx, dword[tbMinRightButton+8]
+        jne cmm_LBB20_10
+        xor byte[tbMinRightButton+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_10:
+        cmp ebx, dword[taskbar_on+8]
+        jne cmm_LBB20_12
+        xor byte[taskbar_on+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_12:
+        cmp ebx, dword[tbClock+8]
+        jne cmm_LBB20_14
+        xor byte[tbClock+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_14:
+        cmp ebx, dword[tbCpuUsage+8]
+        jne cmm_LBB20_16
+        xor byte[tbCpuUsage+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_16:
+        cmp ebx, dword[tbChangeLang+8]
+        jne cmm_LBB20_18
+        xor byte[tbChangeLang+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_18:
+        cmp ebx, dword[tbMenuButton+8]
+        jne cmm_LBB20_20
+        xor byte[tbMenuButton+12], 1
+        jmp cmm_LBB20_26
+cmm_LBB20_20:
+        lea rdi, [tbPanelHeight]
+        mov esi, ebx
+        call _ZN13more_less_box5clickEj
+        test al, al
+        jne cmm_LBB20_26
+        lea rdi, [tbSoftenHeight]
+        mov esi, ebx
+        call _ZN13more_less_box5clickEj
+        test al, al
+        jne cmm_LBB20_26
+        lea rdi, [tbButtonOffset]
+        mov esi, ebx
+        call _ZN13more_less_box5clickEj
+        test al, al
+        je cmm_LBB20_23
+cmm_LBB20_26:
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
+cmm_LBB20_23:
+        cmp ebx, 257
+        je cmm_LBB20_27
+        cmp ebx, 256
+        jne cmm_LBB20_26
+        mov eax, dword[taskbar_config+20]
+        inc eax
+        push 9
+        pop rcx
+        xor edx, edx
+        div ecx
+        mov dword[taskbar_config+20], edx
+        jmp cmm_LBB20_26
+cmm_LBB20_27:
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp _Z14reload_taskbarv
+_Z23EventDockyProcessButtonj:
+        cmp edi, 200
+        jne cmm_LBB21_2
+        mov eax, dword[dock_config+4]
+        inc eax
+        xor ecx, ecx
+        cmp eax, 5
+        cmovb ecx, eax
+        mov dword[dock_config+4], ecx
+        ret
+cmm_LBB21_2:
+        cmp edi, dword[dkFsize+8]
+        jne cmm_LBB21_4
+        xor byte[dkFsize+12], 1
+        ret
+cmm_LBB21_4:
+        cmp edi, dword[dkAshow+8]
+        jne cmm_LBB21_6
+        xor byte[dkAshow+12], 1
+        ret
+cmm_LBB21_6:
+        lea eax, [rdi - 210]
+        cmp eax, 4
+        ja cmm_LBB21_8
+        mov dword[dock_config+4], eax
+        ret
+cmm_LBB21_8:
+        lea eax, [rdi - 220]
+        cmp eax, 15
+        ja cmm_LBB21_10
+        push rbp
+        mov rbp, rsp
+        mov edi, eax
+        call _Z10select_pinj
+        and dword[edit_field], 0
+        pop rbp
+        ret
+cmm_LBB21_10:
+        lea eax, [rdi - 241]
+        cmp eax, 3
+        ja cmm_LBB21_12
+        add edi, -240
+        mov dword[edit_field], edi
+        ret
+cmm_LBB21_12:
+        cmp edi, 250
+        je _Z6browsev
+        cmp edi, 251
+        je _Z7add_pinv
+        cmp edi, 252
+        je _Z10remove_pinv
+        cmp edi, 258
+        jne cmm_LBB21_17
+        mov eax, dword[selected]
+        imul rax, rax, 8232
+        lea rcx, [dock_config]
+        xor edx, edx
+        cmp dword[rax + rcx + 20], 1
+        setne dl
+        mov dword[rax + rcx + 20], edx
+cmm_LBB21_17:
+        ret
+_Z11EventButtonj:
+        push rbp
+        mov rbp, rsp
+        movzx esi, di
+        cmp esi, 700
+        setae al
+        cmp edi, 29163520
+        setae cl
+        or cl, al
+        je cmm_LBB22_1
+cmm_LBB22_22:
+        pop rbp
+        ret
+cmm_LBB22_1:
+        mov eax, edi
+        and dword[status], 0
+        shr eax, 16
+        mov ecx, dword[_ZL9cmm_count]
+        imul rcx, rcx, 20
+        lea rdx, [_ZL11cmm_buttons]
+cmm_LBB22_2:
+        test rcx, rcx
+        je cmm_LBB22_3
+        mov r8d, dword[rcx + rdx - 20]
+        cmp esi, r8d
+        jl cmm_LBB22_10
+        add r8d, dword[rcx + rdx - 12]
+        cmp esi, r8d
+        jge cmm_LBB22_10
+        mov r8d, dword[rcx + rdx - 16]
+        cmp eax, r8d
+        jl cmm_LBB22_10
+        add r8d, dword[rcx + rdx - 8]
+        cmp eax, r8d
+        jl cmm_LBB22_11
+cmm_LBB22_10:
+        add rcx, -20
+        jmp cmm_LBB22_2
+cmm_LBB22_3:
+        xor ecx, ecx
+cmm_LBB22_4:
+        cmp byte[panel_type], 0
+        je cmm_LBB22_5
+        lea eax, [rdi - 917504]
+        cmp eax, 1441792
+        setb dl
+        lea eax, [rsi - 151]
+        cmp eax, 518
+        setb r8b
+        and r8b, dl
+        cmp r8b, 1
+        jne cmm_LBB22_18
+        mov cx, 105
+        xor edx, edx
+        div cx
+        add eax, 210
+        movzx ecx, ax
+cmm_LBB22_18:
+        add esi, -17
+        cmp esi, 225
+        setae al
+        add edi, -7471104
+        cmp edi, 15859712
+        setae dl
+        or dl, al
+        jne cmm_LBB22_20
+        and dword[edit_field], 0
+cmm_LBB22_20:
+        mov edi, ecx
+        pop rbp
+        jmp _Z23EventDockyProcessButtonj
+cmm_LBB22_5:
+        mov edi, ecx
+        pop rbp
+        jmp _Z25EventTaskbarProcessButtonj
+cmm_LBB22_11:
+        mov eax, dword[rcx + rdx - 4]
+        cmp ax, 253
+        je cmm_LBB22_15
+        movzx ecx, ax
+        cmp ecx, 255
+        je cmm_LBB22_21
+        cmp ecx, 254
+        jne cmm_LBB22_4
+        mov byte[panel_type], 0
+        jmp cmm_LBB22_22
+cmm_LBB22_21:
+        mov byte[panel_type], 1
+        jmp cmm_LBB22_22
+cmm_LBB22_15:
+        movzx edi, byte[panel_type]
+        pop rbp
+        jmp _Z29SaveSettingsAndRestartProcessh
+_Z8EventKeyj:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov r14d, edi
+        mov bl, 1
+        test r14w, r14w
+        js cmm_LBB23_7
+        mov r12d, r14d
+        shr r12d, 8
+        and dword[status], 0
+        cmp r12d, 1
+        je cmm_LBB23_4
+        cmp r12d, 64
+        jne cmm_LBB23_5
+        xor byte[panel_type], 1
+        jmp cmm_LBB23_7
+cmm_LBB23_4:
+        xor ebx, ebx
+        jmp cmm_LBB23_7
+cmm_LBB23_5:
+        mov ecx, r14d
+        and ecx, -41216
+        mov al, byte[panel_type]
+        cmp ecx, 7168
+        jne cmm_LBB23_8
+        movzx edi, al
+        call _Z29SaveSettingsAndRestartProcessh
+        jmp cmm_LBB23_7
+cmm_LBB23_8:
+        test al, al
+        je cmm_LBB23_18
+        cmp r12d, 336
+        je cmm_LBB23_35
+        cmp r12d, 59
+        je cmm_LBB23_25
+        cmp r12d, 61
+        je cmm_LBB23_33
+        cmp r12d, 62
+        je cmm_LBB23_32
+        cmp r12d, 63
+        je cmm_LBB23_20
+        cmp r12d, 66
+        je cmm_LBB23_24
+        cmp r12d, 328
+        je cmm_LBB23_21
+        cmp r12d, 15
+        jne cmm_LBB23_26
+        mov eax, dword[edit_field]
+        inc eax
+        push 5
+        pop rcx
+        xor edx, edx
+        div ecx
+        mov dword[edit_field], edx
+        jmp cmm_LBB23_7
+cmm_LBB23_18:
+        cmp r12d, 63
+        jne cmm_LBB23_7
+        mov edi, 257
+        call _Z25EventTaskbarProcessButtonj
+        jmp cmm_LBB23_7
+cmm_LBB23_20:
+        mov edi, 251
+        jmp cmm_LBB23_34
+cmm_LBB23_21:
+        mov edi, dword[selected]
+        test edi, edi
+        je cmm_LBB23_7
+        dec edi
+        jmp cmm_LBB23_23
+cmm_LBB23_24:
+        mov edi, 252
+        jmp cmm_LBB23_34
+cmm_LBB23_25:
+        mov eax, dword[dock_config+4]
+        inc eax
+        xor ecx, ecx
+        cmp eax, 5
+        cmovb ecx, eax
+        mov dword[dock_config+4], ecx
+        jmp cmm_LBB23_7
+cmm_LBB23_26:
+        mov r13d, dword[edit_field]
+        test r13d, r13d
+        je cmm_LBB23_7
+        movzx edx, r14b
+        mov eax, dword[selected]
+        imul rax, rax, 8232
+        lea rcx, [dock_config]
+        lea r15, [rax + rcx]
+        add r15, 16
+        cmp r13d, 1
+        je cmm_LBB23_36
+        cmp r13d, 4
+        jne cmm_LBB23_37
+        cmp r12d, 14
+        je cmm_LBB23_46
+        cmp r12d, 65
+        jne cmm_LBB23_47
+        and dword[r15], 0
+        jmp cmm_LBB23_7
+cmm_LBB23_32:
+        mov edi, 258
+        jmp cmm_LBB23_34
+cmm_LBB23_33:
+        mov edi, 250
+cmm_LBB23_34:
+        call _Z23EventDockyProcessButtonj
+        jmp cmm_LBB23_7
+cmm_LBB23_35:
+        mov edi, dword[selected]
+        inc edi
+cmm_LBB23_23:
+        call _Z10select_pinj
+cmm_LBB23_7:
+        mov eax, ebx
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+cmm_LBB23_36:
+        mov dword[rbp - 44], edx
+        push 8
+        pop rax
+        jmp cmm_LBB23_38
+cmm_LBB23_37:
+        mov dword[rbp - 44], edx
+        xor eax, eax
+        cmp r13d, 2
+        setne al
+        shl eax, 12
+        or rax, 40
+cmm_LBB23_38:
+        add r15, rax
+        mov rdi, r15
+        call _Z6lengthPKc
+        cmp r12d, 65
+        jne cmm_LBB23_40
+        mov byte[r15], 0
+        jmp cmm_LBB23_7
+cmm_LBB23_40:
+        cmp r12d, 14
+        jne cmm_LBB23_43
+        test eax, eax
+        je cmm_LBB23_43
+        dec eax
+        mov byte[r15 + rax], 0
+        jmp cmm_LBB23_7
+cmm_LBB23_43:
+        mov esi, dword[rbp - 44]
+        add esi, -32
+        cmp r13d, 1
+        push 31
+        pop rdx
+        mov ecx, 4095
+        cmove ecx, edx
+        cmp esi, 94
+        ja cmm_LBB23_7
+        cmp eax, ecx
+        jae cmm_LBB23_7
+        mov eax, eax
+        mov byte[r15 + rax], r14b
+        mov byte[r15 + rax + 1], 0
+        jmp cmm_LBB23_7
+cmm_LBB23_46:
+        mov eax, dword[r15]
+        push 10
+        pop rcx
+        xor edx, edx
+        div ecx
+        mov dword[r15], eax
+        jmp cmm_LBB23_7
+cmm_LBB23_47:
+        add edx, -48
+        cmp edx, 9
+        ja cmm_LBB23_7
+        imul eax, dword[r15], 10
+        add edx, eax
+        cmp edx, 130
+        ja cmm_LBB23_7
+        mov dword[r15], edx
+        jmp cmm_LBB23_7
+cmm_entry:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        call _Z7LoadCfgv
+        test al, al
+        je cmm_LBB24_14
+        push 13
+        pop rdi
+        push 31
+        pop rsi
+        mov edx, 29164220
+        mov ecx, 7274646
+        xor r8d, r8d
+        call cmm_call
+        test rax, rax
+        js cmm_LBB24_14
+        lea rdx, [cmm_L_str_48]
+        push 13
+        pop rbx
+        push 35
+        pop rsi
+        push 6
+        pop rcx
+        mov rdi, rbx
+        xor r8d, r8d
+        call cmm_call
+        push 72
+        pop rsi
+        push 1
+        pop rdx
+        mov rdi, rbx
+        xor ecx, ecx
+        xor r8d, r8d
+        call cmm_call
+        push -1
+        pop r14
+        mov r12, -9223372036854775792
+        lea r13, [dock_config]
+        lea rbx, [dialog_path]
+cmm_LBB24_3:
+        call poll_file_dialog
+        test eax, eax
+        je cmm_LBB24_9
+        mov edi, dword[browse_pin]
+        imul rax, rdi, 8232
+        lea rdx, [rax + r13]
+        add rdx, 56
+        xor ecx, ecx
+cmm_LBB24_5:
+        cmp rcx, 4095
+        je cmm_LBB24_8
+        mov sil, byte[rcx + rbx]
+        test sil, sil
+        je cmm_LBB24_8
+        mov byte[rdx + rcx], sil
+        inc rcx
+        jmp cmm_LBB24_5
+cmm_LBB24_8:
+        add rax, r13
+        mov byte[rcx + rax + 56], 0
+        call _Z10select_pinj
+        mov dword[edit_field], 2
+cmm_LBB24_9:
+        call _Z17DrawWindowContentv
+        mov r8, qword[dialog_pid]
+        xor esi, esi
+        test r8, r8
+        setne sil
+        shl esi, 8
+        or rsi, 19
+        push 15
+        pop rdi
+        mov rdx, r14
+        xor ecx, ecx
+        call cmm_call
+        test rax, r12
+        jne cmm_LBB24_15
+        mov r15, rax
+        test r15b, 1
+        je cmm_LBB24_12
+        call key_event
+        mov edi, eax
+        call _Z8EventKeyj
+        test al, al
+        je cmm_LBB24_15
+cmm_LBB24_12:
+        test r15b, 2
+        je cmm_LBB24_3
+        call click_event
+        mov edi, eax
+        call _Z11EventButtonj
+        jmp cmm_LBB24_3
+cmm_LBB24_14:
+        push 1
+        pop rsi
+        xor edi, edi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp cmm_call
+cmm_LBB24_15:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+cmm_L_str:
         db 91,120,93,0
-barscfg_L_str_11:
+cmm_L_str_1:
         db 91,32,93,0
-        align 4
-bar_options.rel:
-        dd barscfg_L_str_17-bar_options.rel
-        dd barscfg_L_str_18-bar_options.rel
-        dd barscfg_L_str_19-bar_options.rel
-        dd barscfg_L_str_20-bar_options.rel
-        dd barscfg_L_str_21-bar_options.rel
-        dd barscfg_L_str_22-bar_options.rel
-        dd barscfg_L_str_23-bar_options.rel
-        dd barscfg_L_str_24-bar_options.rel
-        dd barscfg_L_str_25-bar_options.rel
-        dd barscfg_L_str_26-bar_options.rel
-        align 4
-bar_sizes.rel:
-        dd barscfg_L_str_27-bar_sizes.rel
-        dd barscfg_L_str_28-bar_sizes.rel
-        dd barscfg_L_str_29-bar_sizes.rel
-barscfg_L_str_12:
-        db 45,0
-barscfg_L_str_13:
-        db 43,0
-barscfg_L_str_14:
-        db 83,116,97,114,116,117,112,32,107,101,121,98,111,97,114,100,32,108,97,121,111,117,116,0
-        align 4
-keyboard_layouts.rel:
-        dd barscfg_L_str_30-keyboard_layouts.rel
-        dd barscfg_L_str_31-keyboard_layouts.rel
-        dd barscfg_L_str_32-keyboard_layouts.rel
-        dd barscfg_L_str_33-keyboard_layouts.rel
-        dd barscfg_L_str_34-keyboard_layouts.rel
-        dd barscfg_L_str_35-keyboard_layouts.rel
-        dd barscfg_L_str_36-keyboard_layouts.rel
-        dd barscfg_L_str_37-keyboard_layouts.rel
-        dd barscfg_L_str_38-keyboard_layouts.rel
-barscfg_L_str_15:
-        db 82,101,108,111,97,100,32,84,65,83,75,66,65,82,46,73,78,73,32,40,70,53,41,0
-barscfg_L_str_16:
-        db 67,116,114,108,43,69,115,99,32,111,112,101,110,115,32,116,104,101,32,109,101,110,117,46,0
-barscfg_L_str_17:
+cmm_L_str_2:
         db 83,104,111,119,32,116,97,115,107,98,97,114,0
-barscfg_L_str_18:
+cmm_L_str_3:
         db 65,116,116,97,99,104,32,97,116,32,116,111,112,0
-barscfg_L_str_19:
+cmm_L_str_4:
         db 77,101,110,117,32,98,117,116,116,111,110,0
-barscfg_L_str_20:
+cmm_L_str_5:
         db 67,108,111,99,107,0
-barscfg_L_str_21:
+cmm_L_str_6:
         db 77,105,110,105,109,105,122,101,32,97,108,108,32,111,110,32,108,101,102,116,0
-barscfg_L_str_22:
+cmm_L_str_7:
         db 77,105,110,105,109,105,122,101,32,97,108,108,32,111,110,32,114,105,103,104,116,0
-barscfg_L_str_23:
+cmm_L_str_8:
         db 83,111,102,116,101,110,32,116,111,112,32,101,100,103,101,0
-barscfg_L_str_24:
+cmm_L_str_9:
         db 83,111,102,116,101,110,32,98,111,116,116,111,109,32,101,100,103,101,0
-barscfg_L_str_25:
+cmm_L_str_10:
         db 76,97,110,103,117,97,103,101,32,115,119,105,116,99,104,101,114,0
-barscfg_L_str_26:
+cmm_L_str_11:
         db 67,80,85,32,117,115,97,103,101,0
-barscfg_L_str_27:
+cmm_L_str_12:
+        db 70,117,108,108,32,115,105,122,101,0
+cmm_L_str_13:
+        db 65,108,119,97,121,115,32,115,104,111,119,0
+cmm_L_str_14:
         db 80,97,110,101,108,32,104,101,105,103,104,116,0
-barscfg_L_str_28:
+cmm_L_str_15:
         db 83,111,102,116,101,110,32,104,101,105,103,104,116,0
-barscfg_L_str_29:
+cmm_L_str_16:
         db 66,117,116,116,111,110,32,111,102,102,115,101,116,0
-barscfg_L_str_30:
-        db 69,110,103,108,105,115,104,0
-barscfg_L_str_31:
-        db 70,105,110,110,105,115,104,0
-barscfg_L_str_32:
-        db 71,101,114,109,97,110,0
-barscfg_L_str_33:
-        db 82,117,115,115,105,97,110,0
-barscfg_L_str_34:
-        db 70,114,101,110,99,104,0
-barscfg_L_str_35:
-        db 69,115,116,111,110,105,97,110,0
-barscfg_L_str_36:
-        db 85,107,114,97,105,110,105,97,110,0
-barscfg_L_str_37:
-        db 73,116,97,108,105,97,110,0
-barscfg_L_str_38:
-        db 66,101,108,103,105,97,110,0
-barscfg_L_str_39:
+cmm_L_str_17:
+        db 45,0
+cmm_L_str_18:
+        db 43,0
+cmm_L_str_19:
         db 68,111,99,107,32,112,111,115,105,116,105,111,110,0
         align 4
-edges.rel:
-        dd barscfg_L_str_55-edges.rel
-        dd barscfg_L_str_56-edges.rel
-        dd barscfg_L_str_57-edges.rel
-        dd barscfg_L_str_58-edges.rel
-        dd barscfg_L_str_59-edges.rel
-barscfg_L_str_40:
+_ZL5edges.rel:
+        dd cmm_L_str_49-_ZL5edges.rel
+        dd cmm_L_str_50-_ZL5edges.rel
+        dd cmm_L_str_51-_ZL5edges.rel
+        dd cmm_L_str_52-_ZL5edges.rel
+        dd cmm_L_str_53-_ZL5edges.rel
+cmm_L_str_20:
         db 91,120,93,32,70,117,108,108,32,115,105,122,101,0
-barscfg_L_str_41:
+cmm_L_str_21:
         db 91,32,93,32,70,117,108,108,32,115,105,122,101,0
-barscfg_L_str_42:
+cmm_L_str_22:
         db 91,120,93,32,65,108,119,97,121,115,32,115,104,111,119,0
-barscfg_L_str_43:
+cmm_L_str_23:
         db 91,32,93,32,65,108,119,97,121,115,32,115,104,111,119,0
-barscfg_L_str_44:
+cmm_L_str_24:
         db 91,120,93,32,83,101,112,97,114,97,116,111,114,32,97,102,116,101,114,32,40,70,52,41,0
-barscfg_L_str_45:
+cmm_L_str_25:
         db 91,32,93,32,83,101,112,97,114,97,116,111,114,32,97,102,116,101,114,32,40,70,52,41,0
-barscfg_L_str_46:
+cmm_L_str_26:
         db 83,104,111,114,116,99,117,116,115,0
-barscfg_L_str_47:
+cmm_L_str_27:
         db 40,117,110,110,97,109,101,100,41,0
-barscfg_L_str_48:
+cmm_L_str_28:
         db 78,97,109,101,0
-barscfg_L_str_49:
+cmm_L_str_29:
         db 80,114,111,103,114,97,109,32,112,97,116,104,0
-barscfg_L_str_50:
+cmm_L_str_30:
         db 66,114,111,119,115,101,0
-barscfg_L_str_51:
+cmm_L_str_31:
         db 65,114,103,117,109,101,110,116,115,0
-barscfg_L_str_52:
+cmm_L_str_32:
         db 73,99,111,110,32,105,110,100,101,120,32,40,48,45,49,51,48,41,0
-barscfg_L_str_53:
+cmm_L_str_33:
         db 65,100,100,0
-barscfg_L_str_54:
+cmm_L_str_34:
         db 82,101,109,111,118,101,0
-barscfg_L_str_55:
-        db 68,105,115,97,98,108,101,100,0
-barscfg_L_str_56:
-        db 84,111,112,0
-barscfg_L_str_57:
-        db 76,101,102,116,0
-barscfg_L_str_58:
-        db 66,111,116,116,111,109,0
-barscfg_L_str_59:
-        db 82,105,103,104,116,0
+cmm_L_str_35:
+        db 83,116,97,114,116,117,112,32,107,101,121,98,111,97,114,100,32,108,97,121,111,117,116,0
         align 4
-barscfg_L_str_60:
+_ZL16keyboard_layouts.rel:
+        dd cmm_L_str_54-_ZL16keyboard_layouts.rel
+        dd cmm_L_str_55-_ZL16keyboard_layouts.rel
+        dd cmm_L_str_56-_ZL16keyboard_layouts.rel
+        dd cmm_L_str_57-_ZL16keyboard_layouts.rel
+        dd cmm_L_str_58-_ZL16keyboard_layouts.rel
+        dd cmm_L_str_59-_ZL16keyboard_layouts.rel
+        dd cmm_L_str_60-_ZL16keyboard_layouts.rel
+        dd cmm_L_str_61-_ZL16keyboard_layouts.rel
+        dd cmm_L_str_62-_ZL16keyboard_layouts.rel
+cmm_L_str_36:
+        db 82,101,108,111,97,100,32,84,65,83,75,66,65,82,46,73,78,73,32,40,70,53,41,0
+cmm_L_str_37:
+        db 67,116,114,108,43,69,115,99,32,111,112,101,110,115,32,116,104,101,32,109,101,110,117,46,0
+cmm_L_str_38:
+        db 65,112,112,108,121,0
+cmm_L_str_39:
+        db 84,97,115,107,98,97,114,0
+cmm_L_str_40:
+        db 68,111,99,107,121,0
+cmm_L_str_41:
+        db 70,50,32,65,112,112,108,121,32,32,32,70,53,32,82,101,108,111,97,100,32,73,78,73,32,32,32,70,54,32,68,111,99,107,121,0
+cmm_L_str_42:
+        db 70,50,32,65,112,112,108,121,32,32,32,70,51,32,66,114,111,119,115,101,32,32,32,70,53,32,65,100,100,32,32,32,70,54,32,84,97,115,107,98,97,114,32,32,32,70,56,32,82,101,109,111,118,101,0
+cmm_L_str_43:
+        db 67,111,117,108,100,32,110,111,116,32,114,101,108,111,97,100,32,84,65,83,75,66,65,82,46,73,78,73,46,0
+cmm_L_str_44:
+        db 73,78,73,32,114,101,108,111,97,100,101,100,46,32,70,50,32,115,97,118,101,115,32,116,104,101,32,112,97,110,101,108,32,115,101,116,116,105,110,103,115,46,0
+cmm_L_str_45:
+        db 67,111,117,108,100,32,110,111,116,32,115,97,118,101,32,112,97,110,101,108,32,115,101,116,116,105,110,103,115,46,0
+cmm_L_str_46:
+        db 83,101,116,116,105,110,103,115,32,97,112,112,108,105,101,100,46,0
+        align 4
+cmm_L_str_47:
         db 83,104,111,114,116,99,117,116,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-virtual at barscfg_bss
+cmm_L_str_48:
+        db 80,97,110,101,108,115,0
+cmm_L_str_49:
+        db 68,105,115,97,98,108,101,100,0
+cmm_L_str_50:
+        db 84,111,112,0
+cmm_L_str_51:
+        db 76,101,102,116,0
+cmm_L_str_52:
+        db 66,111,116,116,111,109,0
+cmm_L_str_53:
+        db 82,105,103,104,116,0
+cmm_L_str_54:
+        db 69,110,103,108,105,115,104,0
+cmm_L_str_55:
+        db 70,105,110,110,105,115,104,0
+cmm_L_str_56:
+        db 71,101,114,109,97,110,0
+cmm_L_str_57:
+        db 82,117,115,115,105,97,110,0
+cmm_L_str_58:
+        db 70,114,101,110,99,104,0
+cmm_L_str_59:
+        db 69,115,116,111,110,105,97,110,0
+cmm_L_str_60:
+        db 85,107,114,97,105,110,105,97,110,0
+cmm_L_str_61:
+        db 73,116,97,108,105,97,110,0
+cmm_L_str_62:
+        db 66,101,108,103,105,97,110,0
+align 16
+cmm_initial:
+        panel_type = cmm_rw + ($ - cmm_initial)
+        db 1
+        align 8
+        taskbar_on = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_2
+        dd 101
+        dd 0
+        align 8
+        tbAttach = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_3
+        dd 100
+        dd 0
+        align 8
+        tbMenuButton = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_4
+        dd 102
+        dd 0
+        align 8
+        tbClock = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_5
+        dd 103
+        dd 0
+        align 8
+        tbMinLeftButton = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_6
+        dd 104
+        dd 0
+        align 8
+        tbMinRightButton = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_7
+        dd 105
+        dd 0
+        align 8
+        tbSoftenUp = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_8
+        dd 106
+        dd 0
+        align 8
+        tbSoftenDown = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_9
+        dd 107
+        dd 0
+        align 8
+        tbChangeLang = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_10
+        dd 108
+        dd 0
+        align 8
+        tbCpuUsage = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_11
+        dd 109
+        dd 0
+        align 8
+        dkFsize = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_12
+        dd 201
+        dd 0
+        align 8
+        dkAshow = cmm_rw + ($ - cmm_initial)
+        dq cmm_L_str_13
+        dd 202
+        dd 0
+        align 8
+        tbPanelHeight = cmm_rw + ($ - cmm_initial)
+        dd 0
+        dd 20
+        dd 99
+        db 4 dup 0
+        dq cmm_L_str_14
+        dd 110
+        db 4 dup 0
+        align 8
+        tbSoftenHeight = cmm_rw + ($ - cmm_initial)
+        dd 0
+        dd 0
+        dd 16
+        db 4 dup 0
+        dq cmm_L_str_15
+        dd 112
+        db 4 dup 0
+        align 8
+        tbButtonOffset = cmm_rw + ($ - cmm_initial)
+        dd 0
+        dd 0
+        dd 98
+        db 4 dup 0
+        dq cmm_L_str_16
+        dd 114
+        db 4 dup 0
+cmm_initial_end:
+align 8
+cmm_constructors:
+cmm_constructors_end:
+virtual at CMM_DATA
         align 4
 dock_config:
         rb 131728
@@ -1422,21 +1980,28 @@ dock_config:
 taskbar_config:
         rb 24
         align 4
-browse_pin:
-        rb 4
-        align 4
-edit_field:
-        rb 4
-        align 4
 selected:
-        rb 4
+        dd 0
         align 4
 list_top:
-        rb 4
+        dd 0
         align 4
-taskbar_page:
-        rb 4
+edit_field:
+        dd 0
+        align 4
+browse_pin:
+        dd 0
         align 4
 status:
+        dd 0
+        align 4
+_ZL9cmm_count:
         rb 4
+        align 16
+_ZL11cmm_buttons:
+        rb 10240
+align 16
+cmm_rw:
+        rb cmm_initial_end - cmm_initial
+assert $ <= 0x1007ef000
 end virtual

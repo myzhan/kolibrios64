@@ -1,0 +1,260 @@
+// Visual text comparer by den po (jdp@bk.ru), adapted from diff.c and if.h.
+// Fixed collections replace the 32-bit TCollection and register operations.
+#define FILE_MAX 131072
+#define LINE_MAX 4096
+#define MAX_PATH 128
+#define maxcmpoffset 100
+#define ROWS 12
+#define ROW_Y 96
+#define ROW_H 16
+#define COLS 32
+#define PANEL 0x263b4c
+#define TITLE 0xade8f4
+#define MUTED 0xacbccd
+#define TEXT 0xe9edf2
+#define CHANGED 0x2e344a
+#define GAINED 0x204c3e
+#define LOST 0x4a3037
+
+extern long load_bounded(char *path, byte *data, long capacity);
+extern qword wait_input(void);
+extern void clear_canvas(void);
+extern void present_canvas(void);
+extern void fill_box(int x,y,w,dword color,int h);
+extern void draw_text(int x,int y,dword color,const char *text);
+extern void decimal_text(char *out, int value);
+
+struct FileLines {
+    byte data[FILE_MAX];
+    char path[MAX_PATH];
+    int Count;
+    int start[LINE_MAX], length[LINE_MAX], links[LINE_MAX];
+};
+static struct FileLines files[3];
+static int srcfile, dstfile, spare;
+static int srcfilenums[LINE_MAX*2], dstfilenums[LINE_MAX*2];
+static int diffs[LINE_MAX*2], diffcount, rows, cursor, page;
+static int prompt, typed, failed;
+static char input_text[MAX_PATH];
+
+static int first(struct FileLines *f, int i) {
+    return f->length[i] ? f->data[f->start[i]] : 0;
+}
+
+// Preserve embedded zeroes and compare the entire line, including hidden columns.
+static int getstrings(struct FileLines *f, int size) {
+    int i=0, cache[256];
+    f->Count=0;
+    WHILE(i<size) {
+        if (f->Count==LINE_MAX) return 0;
+        int n=f->Count++;
+        f->start[n]=i;
+        WHILE(i<size && f->data[i]!=13 && f->data[i]!=10) i++;
+        f->length[n]=i-f->start[n];
+        if (i<size && f->data[i++]==13 && i<size && f->data[i]==10) i++;
+    }
+
+    // Link each line to the next one with the same first symbol.
+    for (i=0; i<256; i++) cache[i]=-1;
+    i=f->Count;
+    WHILE(i) {
+        i--;
+        int symbol=first(f,i);
+        f->links[i]=cache[symbol];
+        cache[symbol]=i;
+    }
+    return 1;
+}
+
+static int equal(struct FileLines *a, int i, struct FileLines *b, int j) {
+    if (a->length[i]!=b->length[j]) return 0;
+    for (int k=0; k<a->length[i]; k++)
+        if (a->data[a->start[i]+k]!=b->data[b->start[j]+k]) return 0;
+    return 1;
+}
+
+// Share the original bs/bd searches between the two panels.
+static int findline(struct FileLines *a, int pos, struct FileLines *b, int j) {
+    int s1=first(b,j);
+    int bs=pos+1;
+    WHILE(bs!=-1 && bs-pos<=maxcmpoffset && bs<a->Count) {
+        if (first(a,bs)==s1) {
+            if (equal(a,bs,b,j)) return bs-pos;
+            bs=a->links[bs];
+        } else bs++;
+    }
+    return maxcmpoffset+1;
+}
+
+static void compare() {
+    struct FileLines *src=&files[srcfile], *dst=&files[dstfile];
+    int bsp=0, bdp=0;
+    rows=diffcount=cursor=page=0;
+    WHILE(bsp<src->Count || bdp<dst->Count) {
+        int left=bsp<src->Count, right=bdp<dst->Count;
+        if (!left || !right || !equal(src,bsp,dst,bdp)) {
+            diffs[diffcount++]=rows;
+            if (left && right) {
+                // K64 advances one row at a time. Equal distances prefer deletion.
+                int bs=findline(src,bsp,dst,bdp);
+                int bd=findline(dst,bdp,src,bsp);
+                if (bs<=maxcmpoffset && bs<=bd) right=0;
+                else if (bd<=maxcmpoffset) left=0;
+            }
+        }
+        srcfilenums[rows]=left ? bsp++ : -1;
+        dstfilenums[rows]=right ? bdp++ : -1;
+        rows++;
+    }
+}
+
+static void load_side(int side) {
+    struct FileLines *f=&files[spare];
+    long size=load_bounded(input_text,f->data,FILE_MAX);
+    failed=size<0 || !getstrings(f,(int)size);
+    if (failed) return;
+    for (int i=0; i<=typed; i++) f->path[i]=input_text[i];
+    // Publish only after both limits pass. Reuse the old side as scratch.
+    if (side==1) { srcfile >< spare; }
+    else { dstfile >< spare; }
+    compare();
+}
+
+static void getparam(const char *args) {
+    for (int side=1; side<=2; side++) {
+        if (*args++!='"') return;
+        typed=0;
+        WHILE(*args!='"') {
+            if (!*args || typed==MAX_PATH-1) return;
+            input_text[typed++]=*args++;
+        }
+        if (!typed) return;
+        input_text[typed]=0;
+        load_side(side);
+        args++;
+        WHILE(*args==' ') args++;
+    }
+}
+
+static void drawline(int x,y,slot,ln) {
+    char temp[12], str[COLS+1];
+    if (ln==-1) return;
+    struct FileLines *f=&files[slot];
+    decimal_text(temp,ln+1);
+    draw_text(x,y,MUTED,temp);
+    int i=0;
+    WHILE(i<COLS && i<f->length[ln]) {
+        byte c=f->data[f->start[ln]+i];
+        str[i++]=(c>=32 && c<=126) ? c : '.';
+    }
+    str[i]=0;
+    draw_text(x+38,y,TEXT,str);
+}
+
+static void printpanel() {
+    if (cursor<page) page=cursor;
+    if (cursor>=page+ROWS) page=cursor-ROWS+1;
+    clear_canvas();
+    draw_text(20,14,TITLE,"Diff Tool");
+    fill_box(16,34,608,PANEL,18);
+    fill_box(16,54,608,PANEL,18);
+    draw_text(24,35,MUTED,"Left F3");
+    draw_text(24,55,MUTED,"Right F4");
+    draw_text(112,35,TEXT,files[srcfile].path);
+    draw_text(112,55,TEXT,files[dstfile].path);
+    fill_box(318,ROW_Y-5,3,PANEL,ROWS*ROW_H+5);
+    for (int i=page; i<rows && i<page+ROWS; i++) {
+        int y=ROW_Y+(i-page)*ROW_H;
+        int a=srcfilenums[i], b=dstfilenums[i];
+        if (a==-1) fill_box(323,y,302,GAINED,ROW_H);
+        else if (b==-1) fill_box(14,y,302,LOST,ROW_H);
+        else if (!equal(&files[srcfile],a,&files[dstfile],b)) {
+            fill_box(14,y,302,CHANGED,ROW_H);
+            fill_box(323,y,302,CHANGED,ROW_H);
+        }
+        if (i==cursor) fill_box(6,y,4,TITLE,ROW_H);
+        drawline(20,y,srcfile,a);
+        drawline(328,y,dstfile,b);
+    }
+    if (prompt) {
+        fill_box(16,261,608,PANEL,53);
+        draw_text(24,267,TITLE,"File path. Enter opens, Esc cancels.");
+        draw_text(24,289,TEXT,input_text);
+    } else draw_text(20,299,MUTED,failed ?
+        "Cannot open file, or exceeds 128 KiB / 4096 lines." :
+        "Arrows / Page keys scroll. F7 next / F8 previous difference.");
+    present_canvas();
+}
+
+static void begin_path(int side) {
+    prompt=side;
+    typed=0;
+    input_text[0]=0;
+}
+
+static int edit_path(int scan,byte c) {
+    if (scan==1) prompt=0;
+    else if (scan==0x1c && typed) {
+        load_side(prompt);
+        prompt=0;
+    } else if (scan==14 && typed) typed--;
+    else if (c>=32 && c<=126 && typed<MAX_PATH-1) input_text[typed++]=c;
+    else return 0;
+    input_text[typed]=0;
+    return 1;
+}
+
+static int select_row(int n) {
+    if (n<0) n=0;
+    if (n>=rows) return 0;
+    cursor=n;
+    return 1;
+}
+
+static int navigate(int scan) {
+    switch (scan) {
+        case 0x3d: begin_path(1); return 1;
+        case 0x3e: begin_path(2); return 1;
+        case 0x147: return select_row(0);
+        case 0x14f: return select_row(rows-1);
+        case 0x148: return select_row(cursor-1);
+        case 0x150: return select_row(cursor+1);
+        case 0x149: return select_row(cursor-ROWS);
+        case 0x151: return select_row(cursor+ROWS);
+        case 0x41:
+            for (int i=0; i<diffcount; i++)
+                if (diffs[i]>cursor) return select_row(diffs[i]);
+            break;
+        case 0x42:
+            for (int i=diffcount-1; i>=0; i--)
+                if (diffs[i]<cursor) return select_row(diffs[i]);
+            break;
+    }
+    return 0;
+}
+
+void main(const char *args) {
+    srcfile=0;
+    dstfile=1;
+    spare=2;
+    getparam(args);
+    printpanel();
+    loop() {
+        qword event=wait_input();
+        int scan=(word)(event>>32);
+        if (event>>63) {
+            if (prompt || !(scan&0x100)) continue;
+            int y=(word)(event>>16);
+            if (y>=35 && y<75) begin_path(y<55 ? 1 : 2);
+            else if (y<ROW_Y || y>=ROW_Y+ROWS*ROW_H ||
+                     !select_row(page+(y-ROW_Y)/ROW_H)) continue;
+        } else {
+            if (scan&0x80) continue;
+            if (prompt) {
+                if (!edit_path(scan,(byte)event)) continue;
+            } else if (scan==1) return;
+            else if (!navigate(scan)) continue;
+        }
+        printpanel();
+    }
+}

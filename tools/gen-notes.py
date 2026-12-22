@@ -3,8 +3,7 @@
 import argparse
 from pathlib import Path
 import shutil
-import tempfile
-from native_fasm import compile_c, fasm_source
+import cmm64
 
 root=Path(__file__).resolve().parents[1]
 app=root/'user/notes'
@@ -17,6 +16,4 @@ if __name__=='__main__':
         for name in ('edge','checkbox'):
             shutil.copyfile(args.stock/'img'/(name+'.raw'),app/(name+'.bgr'))
         shutil.copyfile(args.stock/'notes.txt',app/'notes.txt')
-    with tempfile.TemporaryDirectory() as tmp:
-        src=Path(tmp)/'notes.c';shutil.copyfile(app/'notes.c',src)
-        (app/'core.inc').write_text(fasm_source(compile_c(src,args.clang),'notes','notes_bss'))
+    (app/'core.inc').write_text(cmm64.generate(cmm64.read_source(app/'notes.cmm'), [], args.clang))

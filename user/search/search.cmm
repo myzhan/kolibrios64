@@ -1,0 +1,248 @@
+// Adapted from misc/search.c. K64 hosts the search view in this process.
+#include "../lib/io.h"
+#include "../lib/strings.h"
+
+#include "../lib/obj/box_lib.h"
+#include "../lib/keyboard.h"
+
+#define PATH_SIZE 4096
+#define FOLDER_LIMIT 4096
+#define RESULT_LIMIT 512
+#define DIR_ATTR 0x10
+#define ROWS 10
+#define ROW_Y 102
+#define ROW_H 18
+#define PANEL 0x263B4C
+#define SELECTED 0x365672
+#define TEXT 0xE9EDF2
+#define MUTED 0xACBCCD
+#define TITLE 0xADE8F4
+
+extern "C" long start_worker();
+char needle[1024], root[PATH_SIZE];
+edit_box query={372,119,39,PANEL,0x588db2,SELECTED,PANEL,0x10e9edf2,
+                sizeof(needle)-1,#needle,0,ed_focus+ed_always_focus+ed_utf8};
+edit_box folder={496,119,66,PANEL,0x588db2,SELECTED,PANEL,0x10e9edf2,
+                 sizeof(root)-1,#root,0,ed_always_focus+ed_utf8};
+int active_field, selection, page, has_run, open_error;
+const char *folders[FOLDER_LIMIT];
+int folder_write;
+struct Result {
+    const char *path;
+    byte directory;
+};
+Result results[RESULT_LIMIT];
+int running, cancelled, match_count, root_error, incomplete;
+
+// Publish complete rows to the UI and release the buffers when the scan ends.
+#define snapshot(v) __atomic_load_n(&(v), __ATOMIC_ACQUIRE)
+#define publish(v,n) __atomic_store_n(&(v), (n), __ATOMIC_RELEASE)
+
+// The worker never touches the UI allocator. Keep published strings
+// stationary until a new scan starts, including across page changes.
+struct PathBlock {
+    PathBlock *previous;
+    unsigned used;
+    char data[65536-16];
+};
+PathBlock *paths;
+const char *save_path(const char *s,unsigned length) {
+    if (!paths || length>sizeof(paths->data)-paths->used) {
+        long base=cmm_call(10,48,sizeof(PathBlock),0,0);
+        if (base<=0) return NULL;
+        PathBlock *next=(PathBlock *)base;
+        next->previous=paths;
+        next->used=0;
+        paths=next;
+    }
+    char *out=paths->data+paths->used;
+    memmov((addr)out,(addr)s,length);
+    paths->used+=length;
+    return out;
+}
+void visit_entry(const char *parent, const CmmDisk::Dirent *entry)
+{
+    char alias[13], path[PATH_SIZE];
+    const char *filename=entry->name;
+    if (!*filename) {
+        CmmDisk::alias_name(alias,entry->raw_name);
+        filename=alias;
+    }
+    if (!*filename || streq(filename,".") || streq(filename,"..")) return;
+    byte directory=entry->attr&DIR_ATTR;
+    bool found=!needle[0] || strstri(filename,needle);
+    if (!directory && !found) return;
+    unsigned len=strlen(parent),leaf=strlen(filename);
+    if (!len || len+leaf+(parent[len-1]!='/')>=PATH_SIZE) { incomplete=1; return; }
+    memmov(#path,(addr)parent,len);
+    if (path[len-1]!='/') path[len++]='/';
+    memmov(#path+len,(addr)filename,leaf+1);
+    int index=snapshot(match_count);
+    if (directory && folder_write==FOLDER_LIMIT) incomplete=1;
+    if (found && index==RESULT_LIMIT) incomplete=1;
+    if ((!directory || folder_write==FOLDER_LIMIT) && (!found || index==RESULT_LIMIT)) return;
+    const char *saved=save_path(path,len+leaf+1);
+    if (!saved) { incomplete=1; return; }
+    if (directory && folder_write<FOLDER_LIMIT) folders[folder_write++]=saved;
+    if (!found || index==RESULT_LIMIT) return;
+    results[index].path=saved;
+    results[index].directory=directory;
+    publish(match_count,index+1);
+}
+
+int scan_directory(const char *path)
+{
+    CmmDisk::Dirent entries[4];
+    long fd = cmm_call(4, (addr)path, 0, 0, 0);
+    if (fd < 0) return 0;
+    long count = 0;
+    while (!snapshot(cancelled)) {
+        count = cmm_call(13,105,fd,#entries,sizeof(entries));
+        if (count <= 0) break;
+        for (unsigned i=0;i<(qword)count/sizeof(entries[0]) && !snapshot(cancelled);i++)
+            visit_entry(path, entries + i);
+    }
+    cmm_call(6, fd, 0, 0, 0);
+    return count >= 0;
+}
+
+extern "C" void scan_worker()
+{
+    for (int i = 0; i < folder_write && !snapshot(cancelled); i++) {
+        if (!scan_directory(folders[i])) {
+            if (!i) root_error = 1;
+            incomplete = 1;
+        }
+    }
+    publish(running, 0);
+}
+
+int begin_search()
+{
+    if (snapshot(running)) return 0;
+    has_run = 1;
+    incomplete = root_error = open_error = selection = page = 0;
+    publish(cancelled, 0);
+    publish(match_count, 0);
+    while (paths) {
+        PathBlock *old=paths;
+        paths=old->previous;
+        cmm_call(10,49,(addr)old,0,0);
+    }
+    folders[0]=root;
+    folder_write = 1;
+    publish(running, 1);
+    if (start_worker() < 0) {
+        incomplete = 1;
+        publish(running, 0);
+    }
+    return 1;
+}
+
+int select_row(int index)
+{
+    if (index < 0) index = 0;
+    if (index >= snapshot(match_count)) return 0;
+    selection = index;
+    if (selection < page) page = selection;
+    if (selection >= page + ROWS) page = selection - ROWS + 1;
+    return 1;
+}
+
+void focus_field(int which) {
+    active_field=which;
+    query.flags&=~(ed_focus|ed_mouse_on);
+    folder.flags&=~(ed_focus|ed_mouse_on);
+    if (which) folder.flags|=ed_focus;
+    else query.flags|=ed_focus;
+}
+void keypress() {
+    @GetKey();
+    if (key_scancode&128) return;
+    switch (key_scancode) {
+        case 1:
+            if (!snapshot(running)) ExitProcess();
+            publish(cancelled,1);
+            return;
+        case 0x1c: begin_search(); return;
+        case 0x43:
+            if (selection<snapshot(match_count))
+                open_error=cmm_call(10,26,(addr)"/PROGRAMS/FILES.BIN",(addr)results[selection].path,0)<0;
+            return;
+        case 0x48: select_row(selection-1); return;
+        case 0x50: select_row(selection+1); return;
+        case 0x49: select_row(selection-ROWS); return;
+        case 0x51: select_row(selection+ROWS); return;
+        case 0x0f: focus_field(!active_field); return;
+    }
+    if (snapshot(running)) return;
+    addr ed=active_field ? #folder : #query;
+    if (key_scancode==0x53 && (cmm_key>>56)&1) {
+        edit_box_set_text stdcall (ed,"");
+    } else edit_box_key stdcall (ed);
+}
+void pointer() {
+    mouse.get();
+    if (mouse.buttons&0x100) {
+        if (mouse.y>=38 && mouse.y<60 && mouse.x>=499) { begin_search(); return; }
+        if (mouse.x>=24 && mouse.x<616 && mouse.y>=ROW_Y && mouse.y<ROW_Y+ROWS*ROW_H) {
+            select_row(page+(mouse.y-ROW_Y)/ROW_H);
+            return;
+        }
+        if (mouse.y>=38 && mouse.y<60) focus_field(0);
+        if (mouse.y>=65 && mouse.y<87) focus_field(1);
+    }
+    if (!snapshot(running)) edit_box_mouse stdcall (active_field ? #folder : #query);
+}
+
+const char *status_text(int busy)
+{
+    if (busy) return "Searching. Esc cancels.";
+    if (root_error) return "Cannot open the starting directory.";
+    if (incomplete) return "Some results or directories were omitted.";
+    if (snapshot(cancelled)) return "Search cancelled.";
+    if (open_error) return "Could not open Files.";
+    return "F9 opens the result in Files.";
+}
+
+void paint(int busy) {
+    int count=snapshot(match_count);
+    DefineAndDrawWindow(192,200,640,320,WINDOW_NORMAL,0x182532,"Search",0);
+    WriteText(24,14,0x90,TITLE,"Search");
+    WriteText(24,42,0x90,MUTED,"File name");
+    WriteText(24,69,0x90,MUTED,"Search in");
+    query.bg_color=active_field ? PANEL : SELECTED;
+    folder.bg_color=active_field ? SELECTED : PANEL;
+    edit_box_draw stdcall (#query);
+    edit_box_draw stdcall (#folder);
+    DrawBar(500,38,116,22,SELECTED);
+    WriteText(514,41,0x90,TEXT,"Search");
+    for (int i=page;i<count && i<page+ROWS;i++) {
+        int y=ROW_Y+(i-page)*ROW_H;
+        if (i==selection) DrawBar(24,y,592,ROW_H-1,SELECTED);
+        DrawPathUTF8(30,y+1,568,1,TEXT,results[i].path);
+        if (results[i].directory) WriteText(602,y+1,0x90,MUTED,"/");
+    }
+    if (has_run) {
+        WriteText(24,294,0x90,TITLE,itoa(count));
+        WriteText(60,294,0x90,MUTED,"result(s)");
+        WriteText(169,294,0x90,MUTED,status_text(busy));
+    } else WriteText(24,294,0x90,MUTED,"Enter searches. Tab switches fields.");
+}
+
+void main() {
+    SetEventMask(EVM_REDRAW+EVM_KEY+EVM_MOUSE+EVM_BUTTON);
+    edit_box_set_text stdcall (#query,param);
+    edit_box_set_text stdcall (#folder,"/");
+    int busy=0;
+    loop() {
+        int event=WaitEventTimeout(busy ? 10 : -1);
+        if (event==evButton) ExitProcess();
+        if (event==evKey) keypress();
+        if (event==evMouse) pointer();
+        // Use the same snapshot for the status and the next wait. Even if
+        // the worker finishes during paint, a final redraw is guaranteed.
+        busy=snapshot(running);
+        paint(busy);
+    }
+}

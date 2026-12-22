@@ -1574,7 +1574,7 @@ cmm_LBB17_12:
         align 2, 0x90
 _ZN5CmmIO9read_pathEPKcj:
         and qword[rdi + 24], 0
-        and dword[rdi + 32], 0
+        and qword[rdi + 32], 0
         test rsi, rsi
         je cmm_LBB18_1
         cmp byte[rsi], 0
@@ -1616,7 +1616,8 @@ cmm_LBB18_5:
         jmp cmm_LBB18_12
 cmm_LBB18_10:
         mov byte[rax + r15], 0
-        mov dword[rbx + 32], r15d
+        mov ecx, r15d
+        mov qword[rbx + 32], rcx
         mov qword[rbx + 24], rax
 cmm_LBB18_11:
         push 10
@@ -6323,7 +6324,7 @@ from_docpack:
         db 0
         align 8
 _ZL2io:
-        rb 40
+        rb 56
         align 4
 _ZL2sc:
         rb 40

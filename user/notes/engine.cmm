@@ -1,0 +1,129 @@
+#define MAX_LINE_CHARS 128
+#define CHBOX 12
+#define COL_BG_ACTIVE 0xFFF0A9
+#define COL_BG_INACTIVE 0xFFFFFF
+#define TEXT_X 30
+#define VISIBLE_CHARS 39
+
+byte checkbox = FROM "checkbox.bgr";
+
+struct NOTE_LINE
+{
+    bool state;
+    char data[MAX_LINE_CHARS];
+    void Delete();
+};
+
+void NOTE_LINE::Delete()
+{
+    state = false;
+    data[0] = NULL;
+}
+
+struct NOTES : llist
+{
+    addr txt_path;
+    char txt_data[4097];
+    NOTE_LINE lines[LINES_COUNT];
+    bool locked, save_failed;
+
+    int OpenTxt(addr file_path);
+    void SaveTxt();
+    void DrawList();
+    void DrawLine(int line_n, int draw_h);
+    int TextOffset(int line_n);
+} notes;
+
+int NOTES::OpenTxt(addr file_path)
+{
+    int i=0, linepos, item_n=0;
+    count = LINES_COUNT;
+    txt_path = file_path;
+    int size = load_bounded(txt_path, #txt_data, 4096);
+    if (size == -3) return 0;
+
+    // Keep a malformed or oversized notebook read-only.
+    locked = true;
+    if (size<5) || (!Equals(#txt_data, 5, "notes")) return 0;
+    i += 5;
+    while (i<size) && (item_n<count)
+    {
+        if (txt_data[i]=='\r') i++;
+        if (i==size) || (txt_data[i++]!='\n') return 0;
+        if (i==size) break;
+        if (i+2>size) || (txt_data[i+1]!=' ') return 0;
+        if (txt_data[i]=='-') lines[item_n].state=false;
+        else if (txt_data[i]=='+') lines[item_n].state=true;
+        else return 0;
+        i += 2;
+        linepos = 0;
+        while (i<size) && (txt_data[i]!='\n') && (txt_data[i]!='\r')
+        {
+            if (linepos>=MAX_LINE_CHARS-1) || (!txt_data[i]) return 0;
+            lines[item_n].data[linepos++] = txt_data[i++];
+        }
+        lines[item_n].data[linepos] = NULL;
+        item_n++;
+    }
+
+    // Older SaveTxt wrote one extra empty item after the visible list.
+    while (i<size && (txt_data[i]=='\n' || txt_data[i]=='\r')) i++;
+    if (i<size && !(size-i==2 && txt_data[i]=='-' && txt_data[i+1]==' ')) return 0;
+    locked = false;
+    return 1;
+}
+
+void NOTES::SaveTxt()
+{
+    int i;
+    if (locked) return;
+    strcpy(#txt_data, "notes");
+    for (i=0; i<count; i++)
+    {
+        if (lines[i].state==false) strcat(#txt_data, "\n- ");
+        else strcat(#txt_data, "\n+ ");
+        strcat(#txt_data, lines[i].data);
+    }
+    save_failed = !ReplaceFile(txt_path, #txt_data, strlen(#txt_data));
+}
+
+void NOTES::DrawList()
+{
+    int i;
+    for (i=0; i<visible; i++) DrawLine(i, item_h);
+}
+
+int NOTES::TextOffset(int line_n)
+{
+    if (line_n==cur_y) && (notebox.pos>=VISIBLE_CHARS)
+        return notebox.pos-VISIBLE_CHARS+1;
+    return 0;
+}
+
+void NOTES::DrawLine(int line_n, draw_h)
+{
+    dword COL_BOTTOM_LINE=0xE8EFF4, COL_BG;
+    int row_y = line_n*item_h+y;
+    int drawy = row_y+5;
+    char line_text[VISIBLE_CHARS+1];
+
+    if (line_n==cur_y) COL_BG=COL_BG_ACTIVE;
+    else COL_BG=COL_BG_INACTIVE;
+    DrawBar(x,row_y,RED_LINE_X,draw_h-1,COL_BG_INACTIVE);
+    DrawBar(x+RED_LINE_X,row_y,w-RED_LINE_X,draw_h-1,COL_BG);
+    DrawBar(x,row_y+draw_h-1,w,1,COL_BOTTOM_LINE);
+    DrawBar(x+RED_LINE_X-1,row_y,1,draw_h,COL_RED_LINE);
+
+    PutImage(RED_LINE_X-CHBOX/2+x,drawy,CHBOX,CHBOX,
+             lines[line_n].state*CHBOX*CHBOX*3+#checkbox);
+    int offset = TextOffset(line_n);
+    addr cur_text = (addr)lines[line_n].data + offset;
+    int size = strlen(cur_text);
+    if (size>VISIBLE_CHARS) size=VISIBLE_CHARS;
+    memmov(#line_text,cur_text,size);
+    line_text[size]=NULL;
+    WriteText(TEXT_X,drawy+2,0x80,lines[line_n].state*0x777777,line_text);
+    if (lines[line_n].state) DrawBar(TEXT_X,drawy+6,size*6,1,0x444444);
+    if (line_n==cur_y) && (!delete_active)
+        DrawBar(TEXT_X+6*(notebox.pos-offset),drawy,1,13,0x444444);
+}

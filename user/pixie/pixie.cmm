@@ -1,0 +1,538 @@
+// Pixie 2.95 folder player. AC97snd owns decoding and the PCM queue.
+#include "../lib/kolibri.h"
+#include "native.cmm"
+
+enum { WIDTH = 322, HEADER = 75, ROW = 15, ROWS = 22, FOOTER = 20, CAPACITY = 2000 };
+enum { COMPACT_WIDTH = 128, COMPACT_HEIGHT = 31, WIN_TITLE = 24, DESKTOP_W = 1024, WORK_Y = 740 };
+enum { PATH = 4096, NAME_BYTES = 984 };
+enum { SYS_OPEN = 4, SYS_READ, SYS_CLOSE, SYS_SEEK, SYS_STAT,
+       SYS_PROCESS = 10, SYS_MUTATE, SYS_SYSTEM = 13, SYS_WAIT = 15 };
+enum { SPAWN_CHECKED = 26, TERMINATE = 2, MINIMIZE = 15, HEAP_RESIZE = 57, WINDOW_PLACE = 31,
+       WINDOW_TITLE = 35, WHEEL = 50, CLOSE_EVENTS = 72, PCM_VOLUME = 80 };
+enum { KEY_EVENT = 1, CLICK_EVENT = 2, WHEEL_EVENT = 8, CLOSE_EVENT = 16,
+       VOLUME_EVENT = 32, CHILD_EVENT = 256 };
+enum { BUSY = -12, NO_TRACK = -1, SHIFT = 3, CTRL = 4, DIR = 16 };
+enum { LIST = 0x313031, BORDER = 0x121212, TEXT = 0xadaead, BRIGHT = 0xeeeeee,
+       ACTIVE = 0x17a2cc, ROW_SELECTED = 0x434343, SCROLLER = 0xbbbbbb };
+
+#define OS(n,a,b,c,d) cmm_call((n),(long)(a),(long)(b),(long)(c),(long)(d))
+
+static const char settings[] = "/SETTINGS/PIXIE.INI";
+static const char settings_prefix[] = "[Pixie]\nlast_folder=";
+char work_folder[PATH], remove_path[PATH];
+addr buf;
+word files_mas[CAPACITY];
+struct {
+    dword count, cur_y, first;
+} list;
+enum { WINDOW_MODE_NORMAL, WINDOW_MODE_SMALL };
+int current_playing_file_n, queued, window_mode, repeat_track, shuffle, stop_requested, deleting, help, close_requested;
+long player_run_id, last_click, folder_generation;
+dword placed_size;
+dword window_x[2], window_y[2];
+dword random_state;
+static const char *status;
+char detail[40];
+
+
+addr ItemName(dword i)
+{
+    return buf + files_mas[i] * NAME_BYTES;
+}
+
+addr GetPlayingItemName()
+{
+    return ItemName(current_playing_file_n);
+}
+
+addr GetSelectedItemName()
+{
+    return ItemName(list.cur_y);
+}
+
+dword length(addr text)
+{
+    dword n = 0;
+    WHILE (DSBYTE[text+n]) n++;
+    return n;
+}
+
+dword lower(byte ch)
+{
+    IF (ch >= 'A') && (ch <= 'Z') return ch + 32;
+    return ch;
+}
+
+int compare(addr a, b)
+{
+    WHILE (DSBYTE[a]) && (lower(DSBYTE[a]) == lower(DSBYTE[b])) {
+        a++;
+        b++;
+    }
+    return (int)lower(DSBYTE[a]) - (int)lower(DSBYTE[b]);
+}
+
+int supported(addr name)
+{
+    dword n = length(name);
+    addr end_pointer = name + n;
+    IF (n >= 4) && (!compare(end_pointer-4, (addr)".mp3") || !compare(end_pointer-4, (addr)".wav")) return 1;
+    return n >= 3 && !compare(end_pointer-3, (addr)".xm");
+}
+
+static const char *basename(const char *path) {
+    const char *leaf = path;
+    FOR (; *path; ++path) IF (*path == '/') leaf = path + 1;
+    return leaf;
+}
+
+dword full_path(dword item, char path[PATH]) {
+    dword n = length(#work_folder);
+    memcpy(path, work_folder, n);
+    IF (path[n - 1] != '/') path[n++] = '/';
+    const char *name = (const char *)ItemName(item);
+    dword size = length((addr)name);
+    memcpy(path + n, name, size + 1);
+    return n + size;
+}
+
+dword height() {
+    dword rows = list.count < ROWS ? list.count : ROWS;
+    return window_mode ? COMPACT_HEIGHT : HEADER + rows * ROW + FOOTER;
+}
+
+void remember_position() {
+    IF (!placed_size) return;
+    long point = window_origin(placed_size);
+    IF (point < 0 || (dword)(point >> 16) < WIN_TITLE) return;
+    window_x[window_mode] = point & 65535;
+    window_y[window_mode] = (dword)(point >> 16) - WIN_TITLE;
+}
+
+void place() {
+    dword w = window_mode ? COMPACT_WIDTH : WIDTH, h = height();
+    dword x = window_x[window_mode], y = window_y[window_mode];
+    IF (x > DESKTOP_W - w) x = DESKTOP_W - w;
+    IF (y > WORK_Y - WIN_TITLE - h) y = WORK_Y - WIN_TITLE - h;
+    dword size = w | h << 16;
+    IF (OS(SYS_SYSTEM, WINDOW_PLACE, size, x | y << 16, 0) == 0) placed_size = size;
+}
+
+void EventChangeWindowMode() {
+    remember_position();
+    IF (window_mode == WINDOW_MODE_NORMAL) window_mode = WINDOW_MODE_SMALL;
+    else window_mode = WINDOW_MODE_NORMAL;
+    place();
+}
+
+void select_row(dword row) {
+    IF (row >= list.count) return;
+    list.cur_y = row;
+    IF (row < list.first) list.first = row;
+    else IF (row >= list.first + ROWS) list.first = row - ROWS + 1;
+}
+
+
+void EventStopPlaying()
+{
+    queued = NO_TRACK;
+    IF (!player_run_id) || (stop_requested) return;
+    OS(SYS_SYSTEM, TERMINATE, player_run_id, 0, 0);
+    stop_requested = 1;
+}
+
+// Keep the old index until PROC_WAIT reports exit. A new selection can
+// replace the pending one while the decoder releases its PCM stream.
+void EventStartPlaying(int item)
+{
+    IF (item < 0) || (item >= (int)list.count) return;
+    EventStopPlaying();
+    queued = item;
+    select_row(item);
+}
+
+void EventStartPlayingSelectedItem()
+{
+    EventStartPlaying(list.cur_y);
+}
+
+void EventPlayAndPause()
+{
+    IF (player_run_id) && (!stop_requested) EventStopPlaying();
+    else EventStartPlayingSelectedItem();
+}
+
+int PlaybackIndex()
+{
+    IF (current_playing_file_n >= 0) return current_playing_file_n;
+    return list.cur_y;
+}
+
+int ShuffleIndex()
+{
+    random_state = 1664525 * random_state + 1013904223;
+    int i = (random_state >> 8) % (list.count - 1);
+    return i + (i >= PlaybackIndex());
+}
+
+void EventPlaybackPrevious()
+{
+    IF (shuffle) && (list.count > 1) EventStartPlaying(ShuffleIndex());
+    else EventStartPlaying(PlaybackIndex()-1);
+}
+
+void EventPlaybackNext()
+{
+    IF (shuffle) && (list.count > 1) EventStartPlaying(ShuffleIndex());
+    else EventStartPlaying(PlaybackIndex()+1);
+}
+
+void EventRepeatClick() { repeat_track ^= 1; }
+void EventShuffleClick() { shuffle ^= 1; }
+
+int EventCheckSongFinished()
+{
+    IF (player_run_id) {
+        long result = child_status(player_run_id);
+        IF (result == BUSY) return 0;
+        player_run_id = 0;
+        IF (!stop_requested) {
+            IF (result) status = "Could not play this file";
+            else IF (repeat_track) EventStartPlaying(current_playing_file_n);
+            else EventPlaybackNext();
+        }
+        current_playing_file_n = NO_TRACK;
+        stop_requested = 0;
+    } else IF (queued < 0) return 0;
+    IF (queued >= 0 && (dword)queued < list.count) {
+        char argument[PATH + 3];
+        memcpy(argument, "-h ", 3);
+        IF (full_path(queued, argument + 3) + 3 >= PATH) {
+            status = "Path too long for AC97snd";
+            queued = NO_TRACK;
+            return 1;
+        }
+        player_run_id = OS(SYS_PROCESS, SPAWN_CHECKED, "/PROGRAMS/AC97SND.BIN", argument, 0);
+        IF (player_run_id > 0) {
+            current_playing_file_n = queued;
+            select_row(current_playing_file_n);
+            status = 0;
+        } else {
+            player_run_id = 0;
+            status = "Could not start AC97snd";
+        }
+    }
+    queued = NO_TRACK;
+    return 1;
+}
+
+#include "settings.cmm"
+#include "get_files_list.cmm"
+
+void EventRemoveItemFromList()
+{
+    IF (!list.count) return;
+    IF (current_playing_file_n == (int)list.cur_y) { EventStopPlaying(); current_playing_file_n = NO_TRACK; }
+    else IF (current_playing_file_n > (int)list.cur_y) --current_playing_file_n;
+    IF (queued == (int)list.cur_y) queued = NO_TRACK;
+    else IF (queued > (int)list.cur_y) --queued;
+    remember_position();
+    dword slot = files_mas[list.cur_y];
+    --list.count;
+    FOR (dword i=list.cur_y; i<list.count; i++) files_mas[i] = files_mas[i+1];
+    IF (slot < list.count) {
+        memcpy((void *)(buf+slot*NAME_BYTES), (void *)(buf+list.count*NAME_BYTES), NAME_BYTES);
+        FOR (dword i = 0; i < list.count; ++i) IF (files_mas[i] == list.count) { files_mas[i] = slot; break; }
+    }
+    IF (list.cur_y >= list.count) list.cur_y = list.count ? list.count - 1 : 0;
+    IF (list.first > (list.count > ROWS ? list.count - ROWS : 0)) list.first = list.count > ROWS ? list.count - ROWS : 0;
+    place();
+}
+
+void EventPermanentlyDeleteFile()
+{
+    IF (!list.count) return;
+    IF (player_run_id && current_playing_file_n == (int)list.cur_y) {
+        EventStopPlaying();
+        OS(SYS_PROCESS, 11, player_run_id, 0, 0); /* reap before removing the open file */
+        player_run_id = 0;
+        current_playing_file_n = NO_TRACK;
+        stop_requested = 0;
+    }
+    IF (delete_file(remove_path, folder_generation)) {
+        status = "Could not delete file";
+        return;
+    }
+    EventRemoveItemFromList();
+}
+
+void EventShowTagInfo() {
+    IF (!list.count) return;
+    const char *name = (const char *)GetSelectedItemName();
+    char path[PATH];
+    full_path(list.cur_y, path);
+    IF (length((addr)name) >= 4 && compare((addr)name + length((addr)name) - 4, (addr)".mp3") == 0) {
+        IF (OS(SYS_PROCESS, SPAWN_CHECKED, "/PROGRAMS/MP3INFO.BIN", path, 0) > 0) return;
+    }
+    qword record[8];
+    IF (OS(SYS_STAT, path, record, 0, 0)) { status = "Could not read file information"; return; }
+    dword n = 0;
+    char digits[21];
+    qword size = record[0];
+    do { digits[n++] = '0' + size % 10; size /= 10; } WHILE (size);
+    FOR (dword i = 0; i < n; ++i) detail[i] = digits[n - 1 - i];
+    memcpy(detail + n, " bytes", 7);
+    status = detail;
+}
+
+void box(dword x, y, w, h, color) {
+    FOR (dword r = y; r < y + h; ++r)
+        FOR (dword c = x; c < x + w; ++c)
+            frame[r * (window_mode ? COMPACT_WIDTH : WIDTH) + c] = color;
+}
+
+void skin_piece(dword x, y, w, h, sx, sy) {
+    dword stride = window_mode ? COMPACT_WIDTH : WIDTH;
+    FOR (dword r = 0; r < h; ++r)
+        FOR (dword c = 0; c < w; ++c)
+            frame[(y + r) * stride + x + c] =
+                DSDWORD[#pixie_skin + 4 * pixie_skin[1024 + (sy+r)*447 + sx+c]];
+}
+
+void draw_label(dword x, dword y, dword color, const char *text,
+                       dword max_glyphs, int omit_extension) {
+    char label[4 * 48 + 1];
+    const char *end = text + length((addr)text);
+    IF (omit_extension) {
+        FOR (const char *p = end; p != text;) IF (*--p == '.') { end = p; break; }
+    }
+    dword n = 0;
+    WHILE (text < end && max_glyphs && n + 4 < sizeof(label)) {
+        label[n++] = *text++;
+        WHILE (text < end && ((byte)*text & 0xc0) == 0x80 && n + 1 < sizeof(label))
+            label[n++] = *text++;
+        --max_glyphs;
+    }
+    label[n] = 0;
+    draw_text(x, y, color, label);
+}
+
+void DrawScroller()
+{
+    IF (list.count <= ROWS) return;
+    dword list_width = WIDTH - 9;
+    dword space = ROW * ROWS - 4;
+    dword thumb = space * ROWS / list.count;
+    IF (thumb < 12) thumb = 12;
+    box(list_width, HEADER, 9, ROW * ROWS, BORDER);
+    box(list_width + 2, HEADER + 2 + list.first * (space - thumb) / (list.count - ROWS), 5, thumb, SCROLLER);
+}
+
+void DrawPlayList()
+{
+    dword w = list.count > ROWS ? WIDTH-9 : WIDTH;
+    box(0, HEADER, w, height()-HEADER-FOOTER, LIST);
+    FOR (dword i=0; i<ROWS && i+list.first<list.count; i++) {
+        dword yyy = i*ROW + HEADER;
+        dword text_color = TEXT;
+        IF (list.cur_y == list.first+i) box(0, yyy, w, ROW, ROW_SELECTED);
+        IF ((int)(i+list.first) == current_playing_file_n) {
+            text_color = ACTIVE;
+            draw_text(6, yyy, BRIGHT, ">");
+        }
+        draw_label(20, yyy, text_color, (const char *)ItemName(i+list.first), 36, 1);
+    }
+    DrawScroller();
+}
+
+void DrawPixieTitle(const char *title)
+{
+    draw_label(8, 4, BRIGHT, title, 28, 0);
+}
+
+void DrawTopPanel()
+{
+    int active = player_run_id && !stop_requested;
+    IF (window_mode == WINDOW_MODE_SMALL) {
+        box(126, 0, 2, COMPACT_HEIGHT, BORDER);
+        skin_piece(0, 0, 126, COMPACT_HEIGHT, WIDTH-1, 0);
+        IF (active) skin_piece(46, 6, 27, 19, WIDTH+83, COMPACT_HEIGHT+1);
+        return;
+    }
+    #define BIGBUTTON_Y 46
+    skin_piece(0, 0, WIDTH, HEADER, 0, 0);
+    IF (active) skin_piece(47, BIGBUTTON_Y, 41, 21, WIDTH+1, COMPACT_HEIGHT+1);
+    IF (repeat_track) skin_piece(189, BIGBUTTON_Y+5, 14, 14, WIDTH+44, COMPACT_HEIGHT+3);
+    IF (shuffle) skin_piece(212, BIGBUTTON_Y+5, 14, 14, WIDTH+59, COMPACT_HEIGHT+3);
+    const char *folder = basename(work_folder);
+    DrawPixieTitle(*folder ? folder : *work_folder ? work_folder : "Pixie");
+    IF (status) draw_label(8, 23, TEXT, status, 38, 0);
+    else IF (current_playing_file_n >= 0) draw_label(8, 23, ACTIVE, (const char *)GetPlayingItemName(), 38, 1);
+    else IF (!list.count) draw_text(8, 23, TEXT, "Open an MP3, WAV or XM file");
+}
+
+void draw_window()
+{
+    DrawTopPanel();
+    IF (window_mode == WINDOW_MODE_SMALL) {
+        present(COMPACT_WIDTH, COMPACT_HEIGHT);
+        return;
+    }
+    DrawPlayList();
+    dword size = height();
+    dword y = size - FOOTER;
+    box(0, y, WIDTH, FOOTER, BORDER);
+    long volume = OS(SYS_SYSTEM, PCM_VOLUME, 0, 0, 0);
+    char level[] = "Volume 00/10";
+    IF (volume >= 0) {
+        level[7] += (int)volume / 10;
+        level[8] += (int)volume % 10;
+    }
+    const char *footer = deleting ? "Delete file? Enter / Esc" :
+                         help ? "O Open / P Play / R Repeat / S Shuffle" :
+                         volume >= (1L << 32) ? "Muted" : level;
+    draw_text(8, y + 2, TEXT, footer);
+    present(WIDTH, size);
+}
+
+void EventFileDialogOpen() { open_file_dialog(); }
+void EventShowAbout() { help ^= 1; }
+
+void EventExitApp()
+{
+    EventStopPlaying();
+    long picker = picker_process();
+    IF (picker) OS(SYS_SYSTEM, TERMINATE, picker, 0, 0);
+    SaveIniConfig();
+}
+
+int key(dword scancode) {
+    IF (scancode & 0x80) return 1;
+    dword mods = modifiers();
+    IF (deleting) {
+        IF (scancode == 0x1c) EventPermanentlyDeleteFile();
+        IF (scancode == 0x1c || scancode == 1) deleting = 0;
+        return 1;
+    }
+    switch (scancode) {
+    case 1: return 0;
+    case 0x3b: EventShowAbout(); break;
+    case 0x3c: EventChangeWindowMode(); break;
+    case 0x3d: case 0x18: EventFileDialogOpen(); break;
+    case 0x3e: open_folder_dialog(); break;
+    case 0x19: case 0x39: EventPlayAndPause(); break;
+    case 0x1c: EventStartPlayingSelectedItem(); break;
+    case 0x13: EventRepeatClick(); break;
+    case 0x1f: EventShuffleClick(); break;
+    case 0x17: EventShowTagInfo(); break;
+    case 0x32: OS(SYS_SYSTEM, PCM_VOLUME, 4, 0, 0); break;
+    case 0x14b: case 0x14d:
+        IF (mods & CTRL) {
+            IF (scancode == 0x14b) EventPlaybackPrevious();
+            else EventPlaybackNext();
+        }
+        else OS(SYS_SYSTEM, PCM_VOLUME, scancode == 0x14b ? 3 : 2, 0, 0);
+        break;
+    case 0x148: IF (list.cur_y) select_row(list.cur_y - 1); break;
+    case 0x150: select_row(list.cur_y + 1); break;
+    case 0x147: select_row(0); break;
+    case 0x14f: IF (list.count) select_row(list.count - 1); break;
+    case 0x153:
+        IF (list.count && mods & SHIFT) {
+            full_path(list.cur_y, remove_path);
+            deleting = 1;
+            IF (window_mode) EventChangeWindowMode();
+        } else EventRemoveItemFromList();
+        break;
+    }
+    return 1;
+}
+
+void click(dword point) {
+    IF (deleting) return;
+    dword x = point & 65535, y = point >> 16;
+    IF (y >= height() || x >= (window_mode ? COMPACT_WIDTH : WIDTH)) return;
+    IF (window_mode) {
+        IF (x >= 106 && x < 126) {
+            IF (y < 15) close_requested = 1;
+            else EventChangeWindowMode();
+        } else IF (y >= 6 && y < 25) {
+            IF (x >= 20 && x < 46) EventPlaybackPrevious();
+            else IF (x >= 46 && x < 72) EventPlayAndPause();
+            else IF (x >= 72 && x < 98) EventPlaybackNext();
+        }
+        return;
+    }
+    IF (y < 18 && x >= 237) {
+        IF (x < 266) EventChangeWindowMode();
+        else IF (x < 294) OS(SYS_SYSTEM, MINIMIZE, 1, 0, 0);
+        else close_requested = 1;
+    } else IF (y >= 46 && y < 67) {
+        IF (x >= 7 && x < 46) EventPlaybackPrevious();
+        else IF (x >= 47 && x < 88) EventPlayAndPause();
+        else IF (x >= 88 && x < 127) EventPlaybackNext();
+        else IF (x >= 184 && x < 207) EventRepeatClick();
+        else IF (x >= 207 && x < 231) EventShuffleClick();
+        else IF (x >= 258 && x < 280) EventFileDialogOpen();
+        else IF (x >= 288 && x < 310) OS(SYS_PROCESS, SPAWN_CHECKED, "/PROGRAMS/VOLUME.BIN", 0, 0);
+    } else IF (y >= HEADER && y < height() - FOOTER) {
+        IF (list.count > ROWS && x >= WIDTH - 9) {
+            list.first = (y - HEADER) * (list.count - ROWS) / (ROW * ROWS - 1);
+            return;
+        }
+        dword item = list.first + (y - HEADER) / ROW;
+        IF (item >= list.count) return;
+        long tick = cmm_ticks();
+        IF (item == list.cur_y && last_click && tick - last_click <= 35) {
+            EventStartPlayingSelectedItem();
+            last_click = 0;
+        } else {
+            select_row(item);
+            last_click = tick;
+        }
+    }
+}
+
+void main(char *argument) {
+    char path[PATH];
+    path[0] = 0;
+    current_playing_file_n = queued = NO_TRACK;
+    random_state = (dword)cmm_ticks();
+    LoadIniConfig(path);
+    OS(SYS_SYSTEM, WINDOW_TITLE, "Pixie Audio", 11, 0);
+    OS(SYS_SYSTEM, CLOSE_EVENTS, 1, 0, 0);
+    place();
+    IF (argument && *argument) {
+        dword size = length((addr)argument);
+        IF (size > 1 && argument[0] == '"' && argument[size-1] == '"' && size - 2 < PATH) {
+            memcpy(path, argument + 1, size - 2);
+            path[size - 2] = 0;
+            argument = path;
+        }
+        EventOpenFolder(argument);
+    } else IF (*path) EventOpenFolder(path);
+    draw_window();
+    loop() {
+        const char *chosen = picked_file();
+        IF (chosen) EventOpenFolder(chosen);
+        IF (EventCheckSongFinished() || chosen) draw_window();
+        long picker = picker_process();
+        dword mask = KEY_EVENT | CLICK_EVENT | WHEEL_EVENT | CLOSE_EVENT | VOLUME_EVENT;
+        long watched = player_run_id ? player_run_id : picker;
+        IF (watched) mask |= CHILD_EVENT;
+        long events = OS(SYS_WAIT, mask, player_run_id && picker ? 10 : -1, 0, watched);
+        IF (events < 0 || (events & CLOSE_EVENT)) break;
+        IF ((events & KEY_EVENT) && !key((dword)(key_event() >> 8))) break;
+        IF (events & CLICK_EVENT) click(click_event());
+        IF (close_requested) break;
+        IF (events & WHEEL_EVENT) {
+            long steps = OS(SYS_SYSTEM, WHEEL, 0, 0, 0);
+            IF (!deleting && !window_mode && list.count) {
+                long row = (long)list.cur_y - steps;
+                select_row(row < 0 ? 0 : row >= list.count ? list.count - 1 : (dword)row);
+            }
+        }
+        IF (events & (KEY_EVENT | CLICK_EVENT | WHEEL_EVENT | VOLUME_EVENT)) draw_window();
+    }
+    EventExitApp();
+}

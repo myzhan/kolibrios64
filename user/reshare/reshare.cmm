@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Adapted from misc/reshare.c for the native viewer and resident publisher.
+#define WINW 768
+#define WINH 558
+#define BTNW (WINW/4)
+#define PAD 8
+#define BTNH 28
+#define RESY 48
+#define ICONS32_COUNT 131
+#define ICONS18_COUNT 75
+#define size32 (ICONS32_COUNT*32*32*4)
+#define size16 (ICONS18_COUNT*18*18*4)
+#define TEXT_COLOR 0xe9edf2
+
+byte checkbox_flag = FROM "assets/checkbox.bgr";
+extern long region_open(qword key, int bytes, dword *actual);
+extern int unpack_icons(void *dest, int bytes, int small);
+extern int read_scan(void);
+extern qword poll_client(void);
+extern void clear_canvas(void);
+extern void present_canvas(void);
+extern void fill_box(int x,y,w,dword color,int h);
+extern void draw_text(int x,int y,dword color,const char *text);
+extern void decimal_text(char *out,int value);
+extern void draw_sprite(dword *dest,const dword *src,int side);
+
+static long memopen(const char *name,int bytes,dword *actual)
+{
+    qword key=0;
+    for (int i=0; i<8 && name[i]; i++) key |= (qword)name[i] << (8*i);
+    return region_open(key,bytes,actual);
+}
+
+static void memclose(long base)
+{
+    cmm_call(10,28,base,0,0);
+}
+
+static void fail()
+{
+    cmm_call(0,1,0,0,0);
+    __builtin_unreachable();
+}
+
+static void *create_region(const char *name,int bytes)
+{
+    dword actual;
+    long base=memopen(name,bytes,&actual);
+    if (base<0) fail();
+    return (void *)base;
+}
+
+static void replace_2cols(dword *dest,const dword *src,int bytes)
+{
+    for (int i=0; i<bytes/4; i++) {
+        dword color=src[i];
+        if (color==0xffffffff) color=0xff182532;
+        else if (color==0xffcacbd6) color=0xff263b4c;
+        dest[i]=color;
+    }
+}
+
+// The last word becomes visible only after all four resources are populated.
+static const dword metadata[]={ICONS32_COUNT,32,ICONS18_COUNT,18,
+                              ICONS18_COUNT,18,13,13,sizeof(checkbox_flag),1};
+static void start_daemon()
+{
+    cmm_call(13,82,0,0,0);
+    dword actual;
+    long base=memopen("RESHMETA",sizeof(metadata),&actual);
+    if (base==-4) return;
+    if (base<0) fail();
+
+    void *shared_i32=create_region("ICONS32",size32);
+    if (unpack_icons(shared_i32,size32,0)) fail();
+    dword *shared_i16=create_region("ICONS18",size16);
+    if (unpack_icons(shared_i16,size16,1)) fail();
+    dword *shared_i16w=create_region("ICONS18W",size16);
+    replace_2cols(shared_i16w,shared_i16,size16);
+    byte *shared_chbox=create_region("CHECKBOX",sizeof(checkbox_flag));
+    for (int i=0; i<sizeof(checkbox_flag); i++) shared_chbox[i]=checkbox_flag[i];
+    volatile dword *meta=(volatile dword *)base;
+    for (int i=0; i<10; i++) meta[i]=metadata[i];
+    loop() cmm_call(15,0,-1,0,0);
+}
+
+// Distinguish an absent publisher from one still decoding the sheets.
+static int service_state()
+{
+    dword actual;
+    long base=memopen("RESHMETA",0,&actual);
+    if (base<0) return -1;
+    int ready=actual==sizeof(metadata) && ((dword *)base)[9];
+    memclose(base);
+    return ready;
+}
+
+static int service_ready(int publisher_found)
+{
+    if (service_state()>0) return 1;
+    if (!publisher_found && cmm_call(10,26,(long)"/PROGRAMS/RESHARE.BIN",(long)"daemon",0)<0)
+        return 0;
+    for (int i=0; i<100; i++) {
+        cmm_call(15,0,5,0,0);
+        if (service_state()>0) return 1;
+    }
+    return 0;
+}
+
+enum { ACTIVE_ICONS32=1, ACTIVE_ICONS18=2, ACTIVE_ICONS18W=4, ACTIVE_CHECKBOX=8 };
+static int active_tab=ACTIVE_ICONS32;
+static int service_failed;
+
+static void DrawFlatButton(int x,const char *label,int id)
+{
+    fill_box(x+PAD,PAD,BTNW-2*PAD,active_tab & id ? 0x365672 : 0x263b4c,BTNH);
+    draw_text(x+PAD+10,PAD+6,TEXT_COLOR,label);
+}
+
+static void draw_checkbox(const byte *src)
+{
+    dword pixels[13*13];
+    for (int i=0; i<13*13; i++) {
+        pixels[i]=src[0] | (src[1]<<8) | (src[2]<<16);
+        src+=3;
+    }
+    draw_sprite(frame+270*WINW+(WINW-13)/2,pixels,13);
+}
+
+static int draw_tab_icons32()
+{
+    const char *name;
+    int iconw=18, count=ICONS18_COUNT;
+    if (active_tab & ACTIVE_ICONS32) {
+        name="ICONS32";
+        iconw=32;
+        count=ICONS32_COUNT;
+    } else if (active_tab & ACTIVE_ICONS18) name="ICONS18";
+    else if (active_tab & ACTIVE_ICONS18W) name="ICONS18W";
+    else name="CHECKBOX";
+
+    dword actual;
+    long base=memopen(name,0,&actual);
+    if (base<0) return 0;
+    if (active_tab==ACTIVE_CHECKBOX) {
+        if (actual==sizeof(checkbox_flag)) draw_checkbox((byte *)base);
+    } else if (actual==iconw*iconw*4*count) {
+        int x=0,y=RESY;
+        char number[12];
+        for (int i=0; i<count; i++) {
+            draw_sprite(frame+y*WINW+x+(48-iconw)/2,(dword *)base+iconw*iconw*i,iconw);
+            decimal_text(number,i);
+            draw_text(x+12,y+iconw+1,TEXT_COLOR,number);
+            x+=48;
+            if (x+48>WINW) {
+                x=0;
+                y+=54;
+            }
+        }
+    }
+    memclose(base);
+    return 1;
+}
+
+static void draw_tabs()
+{
+    clear_canvas();
+    DrawFlatButton(0,"ICONS32   32x32",ACTIVE_ICONS32);
+    DrawFlatButton(BTNW,"ICONS18   18x18",ACTIVE_ICONS18);
+    DrawFlatButton(BTNW*2,"ICONS18W  18x18",ACTIVE_ICONS18W);
+    DrawFlatButton(BTNW*3,"CHECKBOX  13x13",ACTIVE_CHECKBOX);
+    if (service_failed || !draw_tab_icons32())
+        draw_text(10,52,0xade8f4,"Shared resources could not be opened.");
+    else draw_text(10,540,0xacbccd,"Tab names are the keys for opening the read-only shared regions.");
+    present_canvas();
+}
+
+static void start_ui(int publisher_found)
+{
+    if (cmm_call(13,31,WINW|(WINH<<16),128|(80<<16),0)<0) fail();
+    service_failed=!service_ready(publisher_found);
+    draw_tabs();
+    loop() {
+        long events=cmm_call(15,3,-1,0,0);
+        if (events & 1) {
+            int scan=read_scan();
+            if (scan==SCAN_CODE_ESC) return;
+            if (scan!=SCAN_CODE_TAB) continue;
+            active_tab <<= 1;
+            if (active_tab>ACTIVE_CHECKBOX) active_tab=ACTIVE_ICONS32;
+        } else if (events & 2) {
+            qword mouse=poll_client();
+            int x=(word)mouse,y=(word)(mouse>>16);
+            if (!((mouse>>32)&0x100) || y<PAD || y>=PAD+BTNH || x>=WINW) continue;
+            active_tab=1<<(x/BTNW);
+        } else continue;
+        draw_tabs();
+    }
+}
+
+static int original_path()
+{
+    const char *suffix="/sys/@reshare";
+    char *path=(char *)frame;
+    long length=cmm_call(10,31,(long)path,4096,0);
+    if (length<13 || length>4096) return 0;
+    for (int i=0; i<13; i++) {
+        char ch=path[length-13+i];
+        if (ch>='A' && ch<='Z') ch|=32;
+        if (ch!=suffix[i]) return 0;
+    }
+    return 1;
+}
+
+void main(char *args)
+{
+    // First /SYS/@RESHARE invocation publishes. The menu always opens the UI.
+    if (args[0]=='d' && args[1]=='a' && args[2]=='e' && args[3]=='m') {
+        start_daemon();
+        return;
+    }
+    int original=original_path();
+    if (original && service_state()<0) start_daemon();
+    else start_ui(original);
+}

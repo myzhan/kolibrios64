@@ -1,0 +1,401 @@
+// Kolibri cmm_apps/appearance, adapted to the K64 window and settings ABI.
+#include "../lib/strings.h"
+#include "../lib/collection.h"
+#include "../lib/fs.h"
+#include "../lib/gui.h"
+
+extern "C" {
+extern long load_bounded(const char *,char *,long);
+extern int get_setting(const char *,const char *,char *,int,char *,int);
+extern int ini_store(char *,const char *,const char *,int,const char *,int);
+extern int install_skin(const char *), wait_result(long), pick_folder(char *);
+extern dword key_event(void), click_event(void);
+extern void present(int,int), draw_text(int,int,int,const char *), read_button_style(void);
+extern void draw_button(dword *dest,int offset,int width,int color,int height);
+}
+#define OS(n,a,b,c,d) cmm_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
+
+enum { W=560, H=445, ROWS=16, LIMIT=512, PATH=4096 };
+enum { TAB_SKINS, TAB_WALLPAPERS, TAB_SCREENSAVERS };
+enum { PAPER=0xf0f0f0, INK=0x121212, PANEL=0xdce0e7, BLUE=0x326684, WHITE=0xffffff };
+static const char ini_path[]="/SETTINGS/SYSTEM.INI";
+static const char style[]="style", saver_section[]="screensaver";
+static const char *const pages[]={"Skins","Wallpapers","Screensaver"};
+static const char *const modes[]={"Stretch","Tiled","Auto"};
+
+collection list;
+struct TabState { int active_tab; };
+struct Selection { int cur_y, first; };
+TabState tabs;
+Selection select_list;
+char data[4096], folder_path[PATH], opendir_path[PATH];
+char default_skin[PATH], default_wallp[PATH], previous_skin[PATH], previous_wallp[PATH];
+char ss_available[4097], previous_ss[PATH];
+int bytes, minutes, mode;
+const char *notice;
+dword colors[10], scan[1024], thumbnail[240*180];
+byte record[1024];
+
+int load_settings() {
+    bytes=(int)load_bounded(ini_path,data,sizeof data);
+    if (bytes==-3) bytes=0;
+    return bytes>=0;
+}
+void get(const char *section,const char *key,char *s,int capacity) {
+    if (bytes<0 || !get_setting(section,key,data,bytes,s,capacity)) *s=0;
+}
+int put(const char *section,const char *key,const char *value) {
+    bytes=ini_store(data,section,key,bytes,value,sizeof data);
+    return bytes>=0;
+}
+int commit() { return !OS(11,0,ini_path,data,bytes); }
+void saved() {
+    dword disk[36];
+    notice=(!OS(13,29,disk,0,0) && disk[3]==2)?"Saved on RAM disk until shutdown.":"Settings saved.";
+}
+
+void GetIniSettings()
+{
+    char value[12];
+    load_settings();
+    get(style,"default_skin",default_skin,PATH);
+    get(style,"default_wallp",default_wallp,PATH);
+    get(style,"skin",previous_skin,PATH);
+    get(style,"bg_param",previous_wallp,PATH);
+    get(saver_section,"available",ss_available,sizeof(ss_available));
+    get(saver_section,"program",previous_ss,PATH);
+    get(saver_section,"timeout",value,sizeof(value));
+    minutes=0;
+    for (int i=0; value[i]; i++) {
+        IF (value[i]<'0' || value[i]>'9' || minutes>90) {
+            minutes=0;
+            break;
+        }
+        minutes=minutes*10+value[i]-'0';
+    }
+    IF (!minutes || minutes>90) minutes=10;
+    IF (!ss_available[0]) strcpy(#ss_available,"3d/crownscr|demos/web|demos/zeroline|demos/spiral");
+}
+
+// Directory records carry a long name at offset 32 or an 8.3 alias.
+void add_filesnames_into_the_list()
+{
+    char param[PATH], alias[13], suffix[PATH];
+    long fd=OS(4,folder_path,0,0,0);
+    IF (fd<0) return;
+    dword nbase=strlen(#folder_path);
+    IF (folder_path[nbase-1]!='/') chrcat(#folder_path,'/');
+    WHILE (list.count<LIMIT) && (OS(13,105,fd,record,sizeof(record))==sizeof(record)) {
+        IF (record[0]&16) continue;
+        addr name=#record+32;
+        IF (!ESBYTE[name]) {
+            int n=0;
+            for (int i=16; i<27; i++) {
+                IF (record[i]==' ') continue;
+                IF (i==24) alias[n++]='.';
+                alias[n++]=record[i];
+            }
+            alias[n]=0;
+            name=#alias;
+        }
+        dword dot=strrchr(name,'.');
+        IF (!dot) continue;
+        strcpy(#suffix,name+dot);
+        strlwr(#suffix);
+        IF (tabs.active_tab==TAB_SKINS) {
+            IF (!streq(#suffix,"skn")) continue;
+        } ELSE {
+            IF (!streq(#suffix,"png")) && (!streq(#suffix,"jpg"))
+            && (!streq(#suffix,"jpeg")) && (!streq(#suffix,"bmp"))
+            && (!streq(#suffix,"gif")) && (!streq(#suffix,"pcx"))
+            && (!streq(#suffix,"tga")) && (!streq(#suffix,"ppm")) continue;
+        }
+        strcpy(#param,#folder_path);
+        IF (!strcat(#param,name)) continue;
+        list.add(#param);
+    }
+    OS(6,fd,0,0,0);
+}
+
+void RestoreSelection(addr previous)
+{
+    for (dword j=0; j<list.count; j++) {
+        IF (!strcmpi(list.get(j),previous)) select_list.cur_y=(int)j;
+    }
+}
+
+void Open_Dir()
+{
+    addr previous;
+    IF (tabs.active_tab==TAB_SKINS) {
+        list.add(default_skin[0]=='/' ? default_skin : "/SYS/DEFAULT.SKN");
+        previous=#previous_skin;
+    } ELSE {
+        list.add(default_wallp[0]=='/' ? default_wallp : "/SYS/HOME.PNG");
+        previous=#previous_wallp;
+        IF (previous_wallp[0]=='\\') && (strlen(previous)>=4) {
+            mode=previous_wallp[1]=='t' || previous_wallp[1]=='T';
+            previous+=4;
+        }
+    }
+    // Preserve the native volume order and keep an out-of-folder selection.
+    IF (folder_path[0]) add_filesnames_into_the_list();
+    RestoreSelection(previous);
+    IF (ESBYTE[previous]=='/') && (!select_list.cur_y) &&
+       (strcmpi(list.get(0),previous)) && (list.count<LIMIT) {
+        select_list.cur_y=(int)list.count;
+        list.add(previous);
+    }
+}
+
+void preview() {
+    for (int y=0;y<180;y++) {
+        if (OS(13,126,scan,y*768/180,sizeof scan)<0) return;
+        for (int x=0;x<240;x++) thumbnail[240*y+x]=scan[x*1024/240];
+    }
+}
+
+void EventTabSkinsClick()
+{
+    strcpy(#folder_path,"/KOLIBRIOS/RES/SKINS");
+    Open_Dir();
+}
+
+void EventTabWallpappersClick()
+{
+    IF (opendir_path[0]) strcpy(#folder_path,#opendir_path);
+    ELSE strcpy(#folder_path,"/KOLIBRIOS/RES/WALLPAPERS");
+    Open_Dir();
+    preview();
+}
+
+void EventTabScreensaverClick()
+{
+    dword j;
+    char param[PATH];
+    list.add("");
+    do {
+        j=strrchr(#ss_available,'|');
+        IF (ss_available[j]) {
+            IF (ss_available[j]=='/') param[0]=0;
+            ELSE strcpy(#param,"/sys/");
+            IF (strcat(#param,#ss_available+j)) list.add(#param);
+        }
+        IF (j) ESBYTE[#ss_available+j-1]=0;
+    } while (j && list.count<LIMIT);
+    RestoreSelection(#previous_ss);
+}
+
+void SelectTab(int id)
+{
+    tabs.active_tab=id;
+    list.drop();
+    select_list.cur_y=select_list.first=0;
+    notice="";
+    GetIniSettings();
+    switch (id) {
+        CASE TAB_SKINS: EventTabSkinsClick(); BREAK;
+        CASE TAB_WALLPAPERS: EventTabWallpappersClick(); BREAK;
+        CASE TAB_SCREENSAVERS: EventTabScreensaverClick(); BREAK;
+    }
+    IF (select_list.cur_y>=ROWS) select_list.first=select_list.cur_y-ROWS+1;
+}
+
+void EventSelectWallpFolder()
+{
+    IF (pick_folder(opendir_path)) SelectTab(TAB_WALLPAPERS);
+}
+
+void EventApply()
+{
+    char kivparam[PATH];
+    addr file_name=(addr)list.get(select_list.cur_y);
+    notice="Could not save settings.";
+    IF (tabs.active_tab==TAB_SKINS) {
+        const char *file=list.get(select_list.cur_y);
+        IF (install_skin(file)) { notice="Cannot load skin."; return; }
+        IF (load_settings() && put(style,"skin",file) && commit()) saved();
+    }
+    IF (tabs.active_tab==TAB_WALLPAPERS) {
+        // K64 KIV takes a three-byte argument prefix and saves bg_param.
+        strcpy(#kivparam,"\\s ");
+        IF (!strcat(#kivparam,file_name)) { notice="Path too long for KIV."; return; }
+        IF (mode==1) || (!select_list.cur_y) kivparam[1]='t';
+        IF (mode==2) {
+            file_name+=strrchr(file_name,'/');
+            IF (ESBYTE[file_name]=='T') && (ESBYTE[file_name+1]=='_') kivparam[1]='t';
+        }
+        int pid=RunProgram("/sys/media/kiv",#kivparam);
+        IF (pid<=0 || wait_result(pid)) notice="Could not apply or save the wallpaper.";
+        ELSE saved();
+        preview();
+    }
+}
+
+void EventSetWallpMode(dword stretch, tiled, automatic)
+{
+    IF (stretch) mode=0;
+    IF (tiled) mode=1;
+    IF (automatic) mode=2;
+    EventApply();
+}
+
+void EventOpenFile()
+{
+    int pid=0;
+    switch (tabs.active_tab) {
+        CASE TAB_SKINS:
+            pid=RunProgram("/sys/skincfg",list.get(select_list.cur_y));
+            BREAK;
+        CASE TAB_WALLPAPERS:
+            pid=RunProgram("/sys/media/kiv",list.get(select_list.cur_y));
+            BREAK;
+        CASE TAB_SCREENSAVERS:
+            IF (!select_list.cur_y) return;
+            pid=RunProgram(list.get(select_list.cur_y),"@ss");
+            BREAK;
+    }
+    IF (pid<=0) notice="Cannot open selection.";
+}
+
+void EventSetSs()
+{
+    const char *cur_ss=list.get(select_list.cur_y);
+    char number[3];
+    int i=0;
+    IF (minutes>=10) number[i++]='0'+minutes/10;
+    number[i++]='0'+minutes%10;
+    number[i]=0;
+    notice="Could not save settings.";
+    IF (load_settings() && put(saver_section,"program",cur_ss) &&
+        put(saver_section,"timeout",number) && commit() && !OS(13,125,0,0,0)) saved();
+}
+
+void SelectList_DrawLine(int i)
+{
+    int draw_y=51+i*22;
+    int i_abs=select_list.first+i;
+    addr filename=(addr)list.get(i_abs);
+    char filename_buf[31];
+    filename+=strrchr(filename,'/');
+    strncpy(#filename_buf,filename,30);
+    IF (!i_abs) {
+        IF (tabs.active_tab==TAB_SCREENSAVERS) strcpy(#filename_buf,"[Disable]");
+        ELSE strcpy(#filename_buf,"[Default]");
+    }
+    IF (select_list.cur_y==i_abs) DrawBar(9,draw_y,258,22,BLUE);
+    draw_text(16,draw_y+3,select_list.cur_y==i_abs?WHITE:INK,filename_buf);
+}
+
+void draw_timeout()
+{
+    char number[3];
+    number[0]='0'+minutes/10;
+    number[1]='0'+minutes%10;
+    number[2]=0;
+    draw_text(292,56,INK,"Wait in minutes");
+    draw_text(486,56,INK,number);
+    DrawBar(292,91,240,6,0xaaaaaa);
+    DrawBar(292+(minutes-1)*228/89,84,12,20,BLUE);
+}
+
+void button(int x,int y,int w,const char *label,int selected) {
+    draw_button(frame+y*W+x,0,w,selected?BLUE:PANEL,28);
+    draw_text(x+(w-(int)strlen(label)*8)/2,y+6,selected?WHITE:INK,label);
+}
+void draw_window() {
+    read_button_style();
+    DrawBar(0,0,W,H,PAPER);
+    for (int i=0;i<3;i++) button(8+i*182,8,178,pages[i],tabs.active_tab==TAB_SKINS+i);
+    DrawBar(8,50,260,354,WHITE);
+    for (int i=0; i<ROWS && select_list.first+i<(int)list.count; i++) SelectList_DrawLine(i);
+    IF (tabs.active_tab==TAB_SKINS) {
+        OS(13,120,colors,sizeof colors,0);
+        draw_text(292,56,INK,"Components Preview");
+        DrawBar(292,86,240,134,colors[0]);
+        DrawBar(294,88,236,26,colors[1]);
+        draw_text(302,93,colors[4],"Window");
+        DrawBar(294,114,236,104,colors[5]);
+        draw_text(304,130,colors[8],"Window text");
+        draw_button(frame+166*W+304,0,104,colors[6],28);
+        draw_text(332,172,colors[7],"Button");
+        button(292,244,240,"Skin Config",0);
+    } else IF (tabs.active_tab==TAB_WALLPAPERS) {
+        for (int y=0;y<180;y++) for (int x=0;x<240;x++)
+            frame[(50+y)*W+292+x]=thumbnail[y*240+x];
+        draw_text(292,242,INK,"Picture Mode");
+        for (int i=0;i<3;i++) button(292+81*i,264,78,modes[i],mode==i);
+        button(292,304,240,"Select folder",0);
+        button(292,344,240,"View",0);
+    } else {
+        draw_timeout();
+        button(292,128,112,"View",0);
+        button(420,128,112,"Set",0);
+    }
+    draw_text(12,416,INK,notice);
+    present(W,H);
+}
+void choose(int index) {
+    IF (index<0 || index>=(int)list.count) return;
+    select_list.cur_y=index;
+    IF (select_list.cur_y<select_list.first) select_list.first=select_list.cur_y;
+    IF (select_list.cur_y>=select_list.first+ROWS) select_list.first=select_list.cur_y-ROWS+1;
+    notice="";
+    IF (tabs.active_tab!=TAB_SCREENSAVERS) EventApply();
+}
+void click(dword x,dword y) {
+    IF (y>=8 && y<36 && x>=8 && x<554) {SelectTab(TAB_SKINS+(x-8)/182);return;}
+    IF (x>=8 && x<268 && y>=51 && y<403) {choose(select_list.first+(y-51)/22);return;}
+    IF (x<292 || x>=532) return;
+    IF (tabs.active_tab==TAB_SKINS && y>=244 && y<272) EventOpenFile();
+    IF (tabs.active_tab==TAB_WALLPAPERS) {
+        IF (y>=264 && y<292) {
+            dword id=(x-292)/81;
+            EventSetWallpMode(id==0,id==1,id==2);
+        }
+        IF (y>=304 && y<332) EventSelectWallpFolder();
+        IF (y>=344 && y<372) EventOpenFile();
+    }
+    IF (tabs.active_tab==TAB_SCREENSAVERS) {
+        IF (y>=80 && y<110) minutes=1+(x-292)*89/239;
+        IF (y>=128 && y<156) {
+            IF (x<404) EventOpenFile();
+            IF (x>=420) EventSetSs();
+        }
+    }
+}
+void main()
+{
+    mode=2;
+    SelectTab(TAB_SKINS);
+    loop() {
+        draw_window();
+        long e=OS(15,1|2|8|16|2048,-1,0,0);
+        IF (e<0 || (e&16)) return;
+        IF (e&1) {
+            dword k=key_event()>>8;
+            IF (k==1) return;
+            IF (k>=59 && k<=61) SelectTab(TAB_SKINS+k-59);
+            IF (k==15) SelectTab(tabs.active_tab==TAB_SCREENSAVERS?TAB_SKINS:tabs.active_tab+1);
+            IF (k==0x148) choose(select_list.cur_y-1);
+            IF (k==0x150) choose(select_list.cur_y+1);
+            IF (k==0x147) choose(0);
+            IF (k==0x14f) choose((int)list.count-1);
+            IF (k==0x14b && minutes>1) minutes--;
+            IF (k==0x14d && minutes<90) minutes++;
+            IF (k==28) {
+                IF (tabs.active_tab==TAB_SCREENSAVERS) EventSetSs();
+                else EventApply();
+            }
+            IF (k==57) EventOpenFile();
+        }
+        IF (e&2) {
+            dword p=click_event();
+            IF (p!=~0u) click(p&65535,p>>16);
+        }
+        IF (e&8) {
+            long steps=OS(13,50,0,0,0);
+            IF (steps) choose(select_list.cur_y+(steps>0?-1:1));
+        }
+    }
+}

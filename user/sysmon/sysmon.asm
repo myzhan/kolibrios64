@@ -1,4 +1,4 @@
-; Original System Monitor on the native scheduler and volume services.
+; python3 tools/cmm64.py user/sysmon/sysmon.cmm --emit asm -o user/sysmon/core.inc
 use64
 APP_BASE = 0x100400000
 org APP_BASE
@@ -17,15 +17,20 @@ include '../common/decimal.inc'
 virtual at 0x100600000
 frame rd CLIENT_W * CLIENT_H
 align 16
-sysmon_bss = $
+CMM_DATA = $
 end virtual
-pixels = frame
+frame_w dd CLIENT_W
+frame_h dd CLIENT_H
 
 start:
         cld
         and     rsp,-16
-        call    sysmon_main
-        mov     edi,eax
+        lea     rsi,[cmm_initial]
+        lea     rdi,[cmm_rw]
+        mov     ecx,cmm_initial_end-cmm_initial
+        rep movsb
+        call    cmm_entry
+        xor     edi,edi
         xor     eax,eax
         syscall
         ud2
@@ -109,6 +114,8 @@ memcpy:
         ret
 
 include '../common/native-calls.inc'
+cmm_call = native_call
+cmm_ticks = clock_ticks
 include '../common/text.inc'
 font = video_font
 include 'core.inc'

@@ -15,7 +15,7 @@ include '../common/file-write.inc'
 virtual at 0x100600000
 frame rd CLIENT_W * CLIENT_H
 align 16
-bbench_bss = $
+CMM_DATA = $
 end virtual
 pixels = frame
 start:
@@ -32,7 +32,11 @@ start:
         mov esi,1
         mov eax,SYS_SYSTEM
         syscall
-        call bird_main
+        lea rsi,[cmm_initial]
+        lea rdi,[cmm_rw]
+        mov ecx,cmm_initial_end-cmm_initial
+        rep movsb
+        call cmm_entry
         xor edi,edi
         xor eax,eax
         syscall
@@ -102,4 +106,8 @@ memset:
 include '../common/native-calls.inc'
 include '../common/text.inc'
 font = video_font
+; Clang spells out the implicit ST(0) operand of FUCOMI.
+macro fucomi dest*,src*
+        fucomi src
+end macro
 include 'core.inc'

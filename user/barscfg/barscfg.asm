@@ -18,15 +18,20 @@ virtual at 0x100600000
 frame rd CLIENT_W * CLIENT_H
 include '../common/dialog-storage.inc'
 align 16
-barscfg_bss = $
+CMM_DATA = $
 end virtual
-pixels = frame
+frame_w dd CLIENT_W
+frame_h dd CLIENT_H
 
 start:
         cld
         and     rsp,-16
-        call    barscfg_main
-        mov     edi,eax
+        lea     rsi,[cmm_initial]
+        lea     rdi,[cmm_rw]
+        mov     ecx,cmm_initial_end-cmm_initial
+        rep movsb
+        call    cmm_entry
+        xor     edi,edi
         xor     eax,eax
         syscall
         ud2
@@ -49,4 +54,5 @@ include '../common/open-dialog.inc'
 include '../common/native-calls.inc'
 include '../common/text.inc'
 font = video_font
+cmm_call = native_call
 include 'core.inc'

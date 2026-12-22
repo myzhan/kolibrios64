@@ -1,0 +1,111 @@
+#define REF_FILL    20000     // 200.00 MPix/s
+#define REF_BLIT    10000     // 100.00 MPix/s
+#define REF_READ    5000      //  50.00 MPix/s  (VRAM read is slow)
+#define REF_VWRITE  100000    // 1000.00 MB/s   (direct LFB write, WC-dependent)
+#define REF_LINE    50000     // 500.00 Kline/s
+#define REF_TEXT    30000     // 300.00 Kchar/s
+
+static void line_pixels(int x,int y,int u,int v,dword color) {
+    int sx=x<u?1:-1,sy=y<v?1:-1,dx=(u-x)*sx,dy=(y-v)*sy,e=dx+dy;
+    loop() {
+        pixels[(y+Y)*W+x]=color;
+        if (x==u && y==v) return;
+        int twice=2*e;
+        if (twice>=dy) {e+=dy;x+=sx;}
+        if (twice<=dx) {e+=dx;y+=sy;}
+    }
+}
+
+qword PixelRate(qword count)
+{
+    IF (stop) return 0;
+    return rate_per_second(count*W*240, bench_now-bench_t0, 1000000);
+}
+
+qword t_gpu_fill()
+{
+    dword c=0, col=0;
+    BenchBegin();
+    do {
+        box(0,Y,W,240,col);
+        present(W,H);
+        col = (col+0x123457) & 0xffffff;
+        c++;
+    } while (BenchTicks() < 100);
+    return PixelRate(c);
+}
+
+qword t_gpu_blit()
+{
+    dword c=0, i;
+    FOR (i=0; i<W*240; i++) pixels[W*Y+i]=(i*0x030201)&0xffffff;
+    BenchBegin();
+    do { present(W,H); c++; } while (BenchTicks() < 100);
+    return PixelRate(c);
+}
+
+// Read in eight-row strips from the compositor at the window origin.
+qword t_gpu_read()
+{
+    dword c=0, j, origin;
+    origin = (dword)OS(13,40,0,0,0);
+    BenchBegin();
+    do {
+        FOR (j=0; j<240; j+=8)
+            IF (OS(13,112,buf_b+j*W*4,origin+((j+Y)<<16),W|(8<<16))!=W*8*4) return 0;
+        c++;
+    } while (BenchTicks() < 100);
+    return PixelRate(c);
+}
+
+// K64 exposes a client surface in place of the GS framebuffer selector.
+qword t_gpu_vramwrite()
+{
+    dword c=0, col=0;
+    BenchBegin();
+    do {
+        surface_store(pixels+W*Y,col);
+        col = (col+0x123457) & 0xffffff;
+        c++;
+    } while (BenchTicks() < 100);
+    IF (stop) return 0;
+    return rate_per_second((qword)c*W*240*4, bench_now-bench_t0, MB);
+}
+
+qword t_gpu_lines()
+{
+    dword c=0, i, col=0;
+    BenchBegin();
+    do {
+        FOR (i=0; i<1000; i++)
+            line_pixels(i*7%W,i*13%240,i*29%W,i*23%240,(col+i)&0xffffff);
+        present(W,H);
+        col = (col+0x123457) & 0xffffff;
+        c++;
+    } while (BenchTicks() < 100);
+    return PerSecX100(c);
+}
+
+qword t_gpu_text()
+{
+    dword c=0, i, col=0;
+    BenchBegin();
+    do {
+        FOR (i=0; i<50; i++)
+            draw_text(i*11%(W-160),Y+i*17%225,col,"KolibriOS BirdBench!");
+        present(W,H);
+        col = (col+0x123457) & 0xffffff;
+        c++;
+    } while (BenchTicks() < 100);
+    return PerSecX100(c);
+}
+
+void Register_GPU()
+{
+	RegisterTest(SECT_GPU, "Fill Rate",      "MPix/s",  REF_FILL,   #t_gpu_fill);
+	RegisterTest(SECT_GPU, "Blit",      "MPix/s",  REF_BLIT,   #t_gpu_blit);
+	RegisterTest(SECT_GPU, "Screen Read","MPix/s",  REF_READ,   #t_gpu_read);
+	RegisterTest(SECT_GPU, "Surface Write","MiB/s",    REF_VWRITE, #t_gpu_vramwrite);
+	RegisterTest(SECT_GPU, "Lines",    "Kline/s", REF_LINE,   #t_gpu_lines);
+	RegisterTest(SECT_GPU, "Text",      "Kchar/s", REF_TEXT,   #t_gpu_text);
+}

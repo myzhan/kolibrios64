@@ -970,7 +970,7 @@ win1:
         rb 80
         align 8
 _ZL2io:
-        rb 40
+        rb 56
         align 4
 _ZZL16WaitEventTimeoutlE7started:
         rb 1

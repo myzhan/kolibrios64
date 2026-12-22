@@ -17,7 +17,6 @@ include '../common/process.inc'
 
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
-pixels = frame
 include '../common/dialog-storage.inc'
 button_style rd 1
 skin_buffer rb SKIN_MAX_BYTES
@@ -38,7 +37,11 @@ start:
         mov     esi,1
         mov     eax,SYS_SYSTEM
         syscall
-        call    appearance_main
+        lea     rsi,[cmm_initial]
+        lea     rdi,[cmm_rw]
+        mov     ecx,cmm_initial_end-cmm_initial
+        rep movsb
+        call    cmm_entry
         xor     edi,edi
         xor     eax,eax
         syscall
@@ -116,5 +119,8 @@ include '../common/text.inc'
 include '../common/button.inc'
 include '../common/skin-file.inc'
 font = video_font
-appearance_bss = kp_decode_end
+frame_w dd CLIENT_W
+frame_h dd CLIENT_H
+cmm_call = native_call
+CMM_DATA = kp_decode_end
 include 'core.inc'

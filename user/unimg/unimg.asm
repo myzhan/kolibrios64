@@ -12,7 +12,7 @@ terminal_args rb PROCESS_ARGUMENT_BYTES
 ; Room for recursive directory traversal, separate from the process entry stack.
 align 16
 rb 256*1024
-demo_bss = $
+CMM_DATA = $
 end virtual
 start:
         cld
@@ -23,14 +23,14 @@ start:
         syscall
         cmp     eax,CONSOLE_ATTACHED
         jne     .terminal
-        lea     rsi,[demo_initial]
-        lea     rdi,[demo_rw]
-        mov     ecx,demo_initial_end-demo_initial
+        lea     rsi,[cmm_initial]
+        lea     rdi,[cmm_rw]
+        mov     ecx,cmm_initial_end-cmm_initial
         rep movsb
         mov     rdi,r12
-        mov     rsp,demo_bss
-        call    run_unimg
-        mov     edi,eax
+        mov     rsp,CMM_DATA
+        call    cmm_entry
+        mov     edi,[exit_status]
         jmp     quit
 .terminal:
         lea     rdi,[terminal_args]
@@ -64,7 +64,7 @@ quit:
         xor     eax,eax
         syscall
         ud2
-native_call:
+cmm_call:
         mov     rax,rdi
         mov     rdi,rsi
         mov     rsi,rdx

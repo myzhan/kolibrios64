@@ -8577,6 +8577,20 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 1018. 原版 C-- 应用批量回迁
+
+参考本地 `cmm_apps` 的 45 个 Tup 构建入口，已有 35 个对应的 C-- 构建目标。本批新增或迁回 20 个。该数字只衡量源码入口覆盖，不代表功能复刻比例。
+
+- 汇编主逻辑迁回 C-- 的有 APP+、Pipet、MouseCfg、TmpDisk、Diff、ClipView、Search 和 ReShare。
+- 独立 C 主逻辑迁回 C-- 的有 Notes、BarsCfg、SysMon、Appearance、BirdBench、DrvInst、Dicty、Pixie 和 UnImg。共享语音、文件系统、绘图和设备服务仍按原生 x86-64 接口调用。
+- 新接入 C-- 原版模板、Notify 0.8 和 PIGEX 启动器。PIGEX 需要另行提供原生游戏包。DLCMM 仍是独立入口，默认 DL 尚未切换。
+- 公共接口增加窗口层级、取色快照、图像暗化、子进程等待、递归容量统计和属性修改。Search 使用后台线程和长文件名，TmpDisk 增加命令行模式，Diff 恢复原版 100 行查找范围。
+- 还缺完整 C-- 入口的十项为 WebView、Eolite、KFM2、TaskBar2、Software Widget、MBlocks、The Bus、ACPI Install、Install 和 OSUpdate。前几项已有其他实现或部分 C-- 模块。安装和更新工具还要适配 64 位发行内容，不能沿用原来的 32 位系统包。
+
+`tools/gen-cmm-apps.py` 提供分组编译和上游清单对照。35 项通过宿主编译和项目 fasm2 组装。已补充回归用例，尚未运行客体测试或重建镜像。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

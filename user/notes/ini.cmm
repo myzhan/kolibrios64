@@ -1,0 +1,96 @@
+#define INI_PATH "/SETTINGS/APP.INI"
+char settings[8193], updated[8300];
+
+int ReadCoordinate(int start, end, fallback)
+{
+    int value=0;
+    if (start==end) return fallback;
+    while (start<end)
+    {
+        char c=settings[start++];
+        if (c<'0') || (c>'9') || (value>3276) return fallback;
+        value=value*10+c-'0';
+    }
+    if (value>32767) return fallback;
+    return value;
+}
+
+int WriteCoordinate(int out, value)
+{
+    if (value>=10) out=WriteCoordinate(out,value/10);
+    updated[out++]='0'+value%10;
+    return out;
+}
+
+int WritePosition(int out, int add_section)
+{
+    if (out) && (updated[out-1]!='\n') updated[out++]='\n';
+    if (add_section)
+    {
+        strcpy(#updated+out,"[Notes]\n");
+        out+=8;
+    }
+    strcpy(#updated+out,"WinX=");
+    out=WriteCoordinate(out+5,Form.left);
+    updated[out++]='\n';
+    strcpy(#updated+out,"WinY=");
+    out=WriteCoordinate(out+5,Form.top);
+    updated[out++]='\n';
+    return out;
+}
+
+// Copy unrelated keys, comments and line endings unchanged on every move.
+void Geometry(int write)
+{
+    int size=load_bounded((addr)INI_PATH,#settings,8192);
+    if (size<0) && (size!=-3) return;
+    int pos=0, out=0, start, end, key;
+    bool in_notes=false, seen=false;
+    while (pos<size)
+    {
+        start=pos;
+        while (pos<size) && (settings[pos]!='\r') && (settings[pos]!='\n') pos++;
+        end=pos;
+        if (pos<size) && (settings[pos]=='\r') pos++;
+        if (pos<size) && (settings[pos]=='\n') pos++;
+        if (settings[start]=='[') in_notes=Equals(#settings+start,end-start,"[Notes]");
+        key=start;
+        while (key<end) && (settings[key]!='=') key++;
+        if (in_notes) && (key<end)
+        {
+            if (Equals(#settings+start,key-start,"WinX"))
+            {
+                if (!write) Form.left=ReadCoordinate(key+1,end,Form.left);
+                continue;
+            }
+            if (Equals(#settings+start,key-start,"WinY"))
+            {
+                if (!write) Form.top=ReadCoordinate(key+1,end,Form.top);
+                continue;
+            }
+        }
+        if (!write) continue;
+        memmov(#updated+out,#settings+start,pos-start);
+        out+=pos-start;
+        if (in_notes) && (!seen)
+        {
+            seen=true;
+            out=WritePosition(out,false);
+        }
+    }
+    if (!write) return;
+    if (!seen) out=WritePosition(out,true);
+    ReplaceFile((addr)INI_PATH,#updated,out);
+}
+
+void LoadIniSettings()
+{
+    Form.left=150;
+    Form.top=50;
+    Geometry(false);
+}
+
+void SaveIniSettings()
+{
+    Geometry(true);
+}

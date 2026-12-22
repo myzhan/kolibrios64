@@ -1,5 +1,7 @@
 enum { DIR_ALL, DIR_NOROOT, DIR_ONLYREAL };
 enum { DIR_CP866=1, DIR_UTF8=3 };
+enum { ATR_READONLY=1, ATR_NOREADONLY=2, ATR_HIDDEN=4, ATR_NOHIDDEN=8,
+       ATR_SYSTEM=16, ATR_NOSYSTEM=32 };
 extern "C" long cmm_call_at(long,long,long,long,long,qword);
 // PROCESS_LOAD_FILE returns the native allocation and byte length in RAX:RDX.
 struct CmmLoadedFile { long base; qword size; };
@@ -114,7 +116,118 @@ struct CmmIO {
     CmmPath path;
     CmmFile file;
     addr buffer_data;
-    dword FILES_SIZE;
+    qword FILES_SIZE,count_files,count_dirs;
+    const char *convert_size() const {
+        static char formatted[32];
+        qword bytes=FILES_SIZE;
+        unsigned unit=0;
+        while (bytes>=1024 && unit<6) { bytes/=1024; ++unit; }
+        char *out=formatted+sizeof(formatted);
+        *--out=0;
+        *--out='B';
+        if (unit) *--out=" KMGTPE"[unit];
+        *--out=' ';
+        do { *--out=(char)('0'+bytes%10); bytes/=10; } while (bytes);
+        return out;
+    }
+    // Follow lib/io.h's attribute pairs. Change only FILE_INFO_ATTRIBUTES
+    // so the filesystem keeps the timestamps and the directory type.
+    template<class P> bool set(P name,unsigned commands) {
+        if (!(addr)name || commands>63) return false;
+        char tmp[4096];
+        const char *p=CmmPath::resolve(CmmPath::input(name),tmp);
+        dword info[10];
+        if (!p || cmm_call(11,34,(addr)p,(addr)info,sizeof(info))) return false;
+        for (int i=0;i<3;i++) {
+            unsigned cmd=(commands>>(2*i))&3;
+            if (cmd==3) return false;
+            if (cmd==1) info[0]|=1u<<i;
+            if (cmd==2) info[0]&=~(1u<<i);
+        }
+        return !cmm_call_at(11,35,(addr)p,(addr)info,32,1);
+    }
+    struct Pending {
+        Pending *next;
+        char path[4096];
+    };
+    // Keep just one open directory. Queue only subdirectories, never the
+    // complete file list, and leave the caller's io.dir snapshot untouched.
+    static bool scan(Pending *current,Pending *&pending,qword &bytes,qword &files,qword &dirs) {
+        unsigned n=cmm_length(current->path);
+        bool slash=n && current->path[n-1]!='/';
+        long fd=cmm_call(4,(addr)current->path,0,0,0);
+        if (fd<0) return false;
+        bool ok=true;
+        CmmDisk::Dirent records[4];
+        while (ok) {
+            long got=cmm_call(13,105,fd,(addr)records,sizeof(records));
+            if (!got) break;
+            if (got<0 || got>(long)sizeof(records) || got%sizeof(CmmDisk::Dirent)) { ok=false; break; }
+            for (unsigned i=0;i<(qword)got/sizeof(CmmDisk::Dirent);i++) {
+                const CmmDisk::Dirent &r=records[i];
+                if (r.attr&8) continue;
+                if (!(r.attr&16)) {
+                    if (r.size>0x7fffffffffffffffUL-bytes) { ok=false; break; }
+                    bytes+=r.size;
+                    ++files;
+                    continue;
+                }
+                char alias[13];
+                const char *leaf=r.name;
+                if (!*leaf) {
+                    CmmDisk::alias_name(alias,r.raw_name);
+                    leaf=alias;
+                }
+                if (!valid_leaf(leaf)) continue;
+                unsigned m=cmm_length(leaf);
+                if (n+slash+m>=4096) { ok=false; break; }
+                Pending *node=(Pending *)cmm_try_allocate(sizeof(Pending));
+                if (!node) { ok=false; break; }
+                for (unsigned j=0;j<n;j++) node->path[j]=current->path[j];
+                if (slash) node->path[n]='/';
+                for (unsigned j=0;j<=m;j++) node->path[n+slash+j]=leaf[j];
+                node->next=pending;
+                pending=node;
+                ++dirs;
+            }
+        }
+        cmm_call(6,fd,0,0,0);
+        return ok;
+    }
+    template<class P> long size(P name) {
+        FILES_SIZE=count_files=count_dirs=0;
+        if (!(addr)name) return -1;
+        Pending *work=(Pending *)cmm_try_allocate(sizeof(Pending));
+        if (!work) return -1;
+        work->next=nullptr;
+        const char *p=CmmPath::resolve(CmmPath::input(name),work->path);
+        qword info[5];
+        if (!p || cmm_length(p)>=4096 || cmm_call(11,34,(addr)p,(addr)info,40) || (info[0]&8)) {
+            cmm_release(work);
+            return -1;
+        }
+        if (!(info[0]&16)) {
+            cmm_release(work);
+            if (info[4]>0x7fffffffffffffffUL) return -1;
+            FILES_SIZE=info[4];
+            count_files=1;
+            return (long)FILES_SIZE;
+        }
+        if (p!=work->path) for (unsigned i=0;(work->path[i]=p[i]);i++) {}
+        qword bytes=0,files=0,dirs=0;
+        bool ok=true;
+        while (work) {
+            Pending *node=work;
+            work=node->next;
+            if (ok) ok=scan(node,work,bytes,files,dirs);
+            cmm_release(node);
+        }
+        if (!ok) return -1;
+        FILES_SIZE=bytes;
+        count_files=files;
+        count_dirs=dirs;
+        return (long)bytes;
+    }
     template<class P> int count(P name) {
         char tmp[4096];
         dword header[8];

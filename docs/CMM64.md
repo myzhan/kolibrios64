@@ -19,6 +19,27 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 
 `--emit asm` 产出供 fasm2 包含的代码段。入口和系统调用包装见 `user/common/cmm64.inc`。常规构建使用仓库内已生成的代码。新增应用可参照 `user/cmm_timers/cmm_timers.asm`，并加入构建脚本和桌面清单。
 
+### 批量生成与清点
+
+```sh
+python3 -B tools/gen-cmm-apps.py --list
+python3 -B tools/gen-cmm-apps.py --assemble search tmpdisk pipet
+python3 -B tools/gen-cmm-apps.py --all --assemble -j 4
+python3 -B tools/gen-cmm-apps.py --inventory build/cmm-apps-reference
+```
+
+前两条分别列出本地入口、重新生成指定应用。第三条并行处理全部目标。`--assemble` 会用项目 fasm2 组装各自的入口，成功后才替换该应用的生成文件。临时二进制随编译结束清理，不更新磁盘镜像。只生成汇编时可省略此选项。部分应用有独立的系统调用或资源绑定，需从应用自己的 `.asm` 入口组装。Dicty 的生成器还会引入共享词典、Marat 语音和窗口缩放代码。
+
+最后一条命令接受原版 `cmm_apps` 检出目录，读取各子目录 `Tupfile.lua` 中的程序入口，展开 `examples` 和 `misc` 的通配符。它只核对本地源文件、汇编入口和生成文件是否存在。未单独声明构建目标的实验目录、库及其他 KolibriOS 仓库不在分母内。若清理过 build 目录，也可传入另一个本地检出路径。常规构建不依赖该目录。
+
+### 应用入口
+
+- `cmmt` 是原版 C-- 窗口模板，`template` 仍是独立的汇编示例。
+- `notify 文本` 启动 Notify 0.8，保留渐暗背景和点击关闭。`@notify` 保留 Notify 3 的句柄和进度控制。
+- `pigex` 需要外部发行目录提供 `/kolibrios/games/pig/pig.zip` 和已挂载的 tmp0。它等待自己的 UNZ 子进程完成，只尝试启动带 `K64APP01` 头的程序。镜像不含游戏。
+- `search` 使用 UTF-8 路径和文件名，支持粘贴。Tab 切换字段，Delete 清空当前字段，Enter 启动搜索，Esc 取消，F9 在 Files 中打开结果。搜索在工作线程中执行，按 ASCII 忽略大小写，其余字符按 UTF-8 精确匹配。上限为 4096 个待遍历目录和 512 个结果。
+- `tmpdisk a2s64` 创建 64 MiB 的 tmp2，`tmpdisk d2` 删除 tmp2。省略容量时取空闲物理内存的五分之一，受 33 至 1024 MiB 的限制。命令行删除无需图形确认，操作前应先保存数据。
+
 ## 图像和桌面示例
 
 运行 `rgb`，依次点 Draw 1、Draw 2 查看渐变，点 Background 把当前图像拉伸为桌面壁纸。壁纸仅在当前会话生效。运行 `info` 可在工作区右下角查看当前内核的应用签名和版本。两个示例都用 Esc 退出。
@@ -200,6 +221,9 @@ if (data) {
 - `io.write(path,text)` 重写文件。`io.file.write(offset,len,buf,path)` 在偏移为零时创建或重写，非零时更新已有文件。`io.file.read(offset,len,buf,path)` 读取原始字节。读写完整时返回 0，短读返回 1。
 - `io.dir.load(path,DIR_ONLYREAL,DIR_UTF8)` 返回 UTF-8 目录快照，记录宽度为 560 字节。省略编码时使用 CP866 和 304 字节记录。`io.dir.position(i)` 返回文件名指针，越界返回 0。加载失败保留上一次快照，成功重载或 `io.dir.drop()` 后旧指针失效。`io.count(path)` 查询未过滤的条目总数。
 - `io.copy(src,folder)`、`io.move(src,folder)` 把源文件或目录放入已有目标目录，保留原名，文件可能覆盖同名目标。`io.del(path)` 可递归删除目录。这三个接口成功返回 true。目录树操作受内核 FAT32 支持范围限制。仅删除文件或空目录可用 `io.file.del(path)`，成功返回 0。
+- `io.size(path)` 返回文件或目录树占用的文件字节总数，失败返回 −1。每次调用重置 `io.count_files`、`io.count_dirs` 和 64 位 `io.FILES_SIZE`，目录数不含起始目录。`io.convert_size()` 使用 1024 进制和整数单位。
+- `io.set(path,ATR_HIDDEN|ATR_READONLY)` 更新指定条目的标志。支持只读、隐藏、系统及相应的 `ATR_NOREADONLY`、`ATR_NOHIDDEN`、`ATR_NOSYSTEM`，同一属性不能同时要求设置和清除。时间字段保留。
+- `WaitProcess(pid)` 等待指定子进程并返回退出值。等待失败时返回内核错误码。
 
 ## 窗口和控件
 

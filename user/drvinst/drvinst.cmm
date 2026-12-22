@@ -1,0 +1,274 @@
+// Driver Installer, ported from cmm_apps/drvinst/drvinst.c.
+#include "../lib/kolibri.h"
+
+#define W 600
+#define H 400
+#define PADDING 12
+#define ROWS 15
+#define INK 0x121212
+#define BLUE 0x326684
+#define WHITE 0xffffff
+#define T_CAUTION_TITLE "CAUTION"
+#define T_CAUTION_PARAGRAPH "Installing additional drivers can affect operating system stability and may damage hardware. Only run packages you trust."
+#define T_ASSEPT_RISK "I accept the risk"
+#define T_README "Readme"
+#define T_INSTALL "Install"
+#define BUTTON_ID_ASSEPT_RISK 10
+#define BUTTON_ID_README 11
+#define BUTTON_ID_INSTALL 12
+#define WINDOW_STEP_INTRO 1
+#define WINDOW_STEP_DRIVER_LIST 2
+
+#include "native.cmm"
+
+char window_step = WINDOW_STEP_INTRO;
+int active_button_id = BUTTON_ID_ASSEPT_RISK;
+struct { int count, cur_y, first; } select_list;
+char ini_sections[128][64];
+:dword drvinf_path = "/KOLIBRIOS/DRIVERS/DRVINF.INI";
+:dword description_name = "description_en";
+char cur_version[33];
+int cur_icon;
+char cur_description[1024];
+char cur_readme_path[4096];
+char cur_install_path[4096];
+int live, ready;
+const char *notice;
+
+byte process_sections(addr sec_name, int len)
+{
+    if (len<1) || (len>=64) return 1;
+    int row=select_list.count++;
+    for (int i=0; i<len; i++) ini_sections[row][i]=((char *)sec_name)[i];
+    ini_sections[row][len]=0;
+    return select_list.count<128;
+}
+
+void GetIniData()
+{
+    select_list.count=0;
+    EnumSections stdcall (drvinf_path, process_sections);
+}
+
+void GetCurrentSectionData()
+{
+    addr section_name=(addr)ini_sections[select_list.cur_y];
+    ReadField stdcall (section_name,"ver",#cur_version,sizeof(cur_version));
+    cur_icon=ReadIcon(section_name);
+    ReadField stdcall (section_name,description_name,#cur_description,sizeof(cur_description));
+    ReadField stdcall (section_name,"readme",#cur_readme_path,sizeof(cur_readme_path));
+    ReadField stdcall (section_name,"install",#cur_install_path,sizeof(cur_install_path));
+    ready=NativePackage(#cur_install_path);
+    active_button_id=BUTTON_ID_INSTALL;
+    if (ready!=1) && (cur_readme_path[0]) active_button_id=BUTTON_ID_README;
+    if (ready==1) notice="Native installer available.";
+    else if (ready<0) notice="Unsupported executable format.";
+    else notice="Native installer not packaged.";
+}
+
+// Refresh metadata on selection changes only. Redraws preserve action feedback.
+void SelectList_LineChanged(int row)
+{
+    if (!select_list.count) {
+        notice=live ? "No bound drivers." : "Driver catalog unavailable.";
+        return;
+    }
+    if (row<0) row=0;
+    if (row>=select_list.count) row=select_list.count-1;
+    select_list.cur_y=row;
+    if (row<select_list.first) select_list.first=row;
+    if (row>=select_list.first+ROWS) select_list.first=row-ROWS+1;
+    if (live) notice="";
+    else GetCurrentSectionData();
+}
+
+void Refresh(int mode)
+{
+    live=mode;
+    select_list.first=select_list.cur_y=0;
+    if (live) select_list.count=ReadInventory();
+    else GetIniData();
+    SelectList_LineChanged(0);
+}
+
+void Event_AsseptRisk()
+{
+    window_step=WINDOW_STEP_DRIVER_LIST;
+    active_button_id=BUTTON_ID_INSTALL;
+    Refresh(0);
+}
+
+void Event_ShowReadme()
+{
+    if (cur_readme_path[0]=='/') && (OS(10,26,"/PROGRAMS/OPEN.BIN",#cur_readme_path,0)<0)
+        notice="Cannot open Readme.";
+}
+
+void Event_RunInstall()
+{
+    if (ready!=1) return;
+    if (NativePackage(#cur_install_path)!=1) || (OS(10,26,#cur_install_path,0,0)<=0) {
+        notice="Installer could not start.";
+        return;
+    }
+    notice="Installer started.";
+    OS(13,63,notice,18,0);
+}
+
+void Event_ProcessButtonId(int id)
+{
+    if (id==BUTTON_ID_ASSEPT_RISK) Event_AsseptRisk();
+    if (live) || (!select_list.count) return;
+    if (id==BUTTON_ID_README) Event_ShowReadme();
+    if (id==BUTTON_ID_INSTALL) Event_RunInstall();
+}
+
+void DrawButtonLabel(int x, int y, int w, const char *text, int active)
+{
+    draw_button(#frame+4*(y*W+x),0,w,active>0 ? BLUE : 0xdce0e7,28);
+    draw_text(x+10,y+6,active>0 ? WHITE : active<0 ? 0x777777 : INK,text);
+}
+
+void Draw_IntroWindow()
+{
+    int y=H/2-80;
+    draw_text(30,y,0xb92234,T_CAUTION_TITLE);
+    DrawTextViewArea(30,y+30,66,226,T_CAUTION_PARAGRAPH);
+    active_button_id=BUTTON_ID_ASSEPT_RISK;
+    DrawButtonLabel(30,226,160,T_ASSEPT_RISK,1);
+}
+
+void SelectList_DrawLine(int i)
+{
+    int yyy=i*22+52;
+    int row=i+select_list.first;
+    const char *name=live ? snapshot[row].name : ini_sections[row];
+    char label[30];
+    int n=0;
+    while (n<29) && (name[n]) {
+        label[n]=name[n];
+        n++;
+    }
+    label[n]=0;
+    if (select_list.cur_y-select_list.first==i) {
+        DrawBar(14,yyy-2,248,21,BLUE);
+        draw_text(20,yyy,WHITE,label);
+    } else draw_text(20,yyy,INK,label);
+}
+
+void DrawInventory(int row)
+{
+    dword category=snapshot[row].category;
+    dword v=snapshot[row].instances;
+    char number[12];
+    int i=11;
+    number[i]=0;
+    do {
+        number[--i]='0'+v%10;
+        v/=10;
+    } while (v);
+    draw_text(276,16,INK,snapshot[row].name);
+    if (category<8) draw_text(276,46,INK,classes[category]);
+    draw_text(276,76,INK,"Bound instances");
+    draw_text(420,76,INK,number+i);
+    draw_text(276,118,INK,"F5 refreshes the kernel snapshot.");
+}
+
+void Draw_DriverListWindow()
+{
+    int right_frame_x=W*46/100;
+    int readme_w=0;
+    DrawButtonLabel(PADDING,10,124,"Packages",!live);
+    DrawButtonLabel(140,10,124,"In use",live);
+    DrawBar(PADDING,48,252,338,WHITE);
+    for (int i=0; i<ROWS && i+select_list.first<select_list.count; i++)
+        SelectList_DrawLine(i);
+
+    if (select_list.count) && (!live) {
+        DrawPackageIcon(right_frame_x,PADDING,cur_icon);
+        draw_text(right_frame_x+44,PADDING,INK,ini_sections[select_list.cur_y]);
+        draw_text(right_frame_x+44,PADDING+20,INK,cur_version);
+        if (cur_readme_path[0]) {
+            DrawButtonLabel(right_frame_x,58,90,T_README,active_button_id==BUTTON_ID_README);
+            readme_w=98;
+        }
+        DrawButtonLabel(right_frame_x+readme_w,58,90,T_INSTALL,
+                        ready==1 ? active_button_id==BUTTON_ID_INSTALL : -1);
+        DrawTextViewArea(right_frame_x,102,38,316,cur_description);
+        DrawTextViewArea(right_frame_x,320,38,358,cur_install_path);
+    } else if (select_list.count) DrawInventory(select_list.cur_y);
+    draw_text(right_frame_x,366,INK,notice);
+}
+
+void Event_DrawWindow()
+{
+    read_button_style();
+    DrawBar(0,0,W,H,0xf0f0f0);
+    if (window_step==WINDOW_STEP_INTRO) Draw_IntroWindow();
+    if (window_step==WINDOW_STEP_DRIVER_LIST) Draw_DriverListWindow();
+    present(W,H);
+}
+
+void SelectList_ProcessMouse(int x,y)
+{
+    if (window_step==WINDOW_STEP_INTRO) {
+        if (x>=30) && (x<190) && (y>=226) && (y<254)
+            Event_ProcessButtonId(BUTTON_ID_ASSEPT_RISK);
+    } else if (y>=10) && (y<38) && (x>=12) && (x<264) Refresh(x>=140);
+    else if (x>=12) && (x<264) && (y>=50) && (y<380) {
+        int row=select_list.first+(y-50)/22;
+        if (row<select_list.count) SelectList_LineChanged(row);
+    } else if (!live) && (y>=58) && (y<86) && (x>=276) {
+        int base=cur_readme_path[0] ? 374 : 276;
+        if (x>=base) && (x<base+90) Event_ProcessButtonId(BUTTON_ID_INSTALL);
+        else if (cur_readme_path[0]) && (x<366) Event_ProcessButtonId(BUTTON_ID_README);
+    }
+}
+
+void SelectList_ProcessKey(dword key)
+{
+    int row=select_list.cur_y;
+    switch (key) {
+        case 63: Refresh(live); break;
+        case 0x14b: Refresh(0); break;
+        case 0x14d: Refresh(1); break;
+        case 0x148: SelectList_LineChanged(row-1); break;
+        case 0x150: SelectList_LineChanged(row+1); break;
+        case 0x149: SelectList_LineChanged(row-ROWS); break;
+        case 0x151: SelectList_LineChanged(row+ROWS); break;
+        case 0x147: SelectList_LineChanged(0); break;
+        case 0x14f: SelectList_LineChanged(select_list.count-1); break;
+        case 15:
+            if (!live) && (cur_readme_path[0]) && (ready==1)
+                active_button_id=active_button_id==BUTTON_ID_README ? BUTTON_ID_INSTALL : BUTTON_ID_README;
+            break;
+    }
+}
+
+void main()
+{
+    loop() {
+        Event_DrawWindow();
+        long events=OS(15,1|2|8|2048,-1,0,0);
+        if (events<0) return;
+        if (events&1) {
+            key_scancode=key_event()>>8;
+            if (key_scancode==1) return;
+            if (window_step==WINDOW_STEP_INTRO) {
+                if (key_scancode==28) Event_ProcessButtonId(active_button_id);
+                continue;
+            }
+            if (key_scancode==28) Event_ProcessButtonId(active_button_id);
+            else SelectList_ProcessKey(key_scancode);
+        }
+        if (events&2) {
+            dword pos=click_event();
+            if (pos!=0xffffffff) SelectList_ProcessMouse(pos&65535,pos>>16);
+        }
+        if (events&8) {
+            long wheel=OS(13,50,0,0,0);
+            if (wheel) && (window_step==WINDOW_STEP_DRIVER_LIST)
+                SelectList_LineChanged(select_list.cur_y+(wheel<0 ? 1 : -1));
+        }
+    }
+}

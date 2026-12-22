@@ -261,6 +261,8 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
+`python3 -B tools/gen-cmm-apps.py --all --assemble` 只验证从 C-- 到各应用实际 fasm2 入口的编译链。运行时回归由桌面用例负责。`check-cmm64.py` 还覆盖原版模板的 Esc 关闭、属性读写、目录树统计及 PIGEX 等待 UNZ 子进程。PIGEX 用例将写标记文件的原生小程序放入 ZIP，在临时系统盘上检查 `/PIGEX.OK`。另由 `check-search.py` 检查含空格的长目录名和文件名，由 `check-tmpdisk.py` 检查命令行创建、拒绝错误删除参数及删除后其他卷保持不变。
+
 `check-cmm64.py` 用同一段文本生成原始文件和 KPCK 文件，检查 Quark 打开两者后的正文位置与主题。`cmm/controls.c` 在客体程序目录创建临时子目录，检查中文长文件名、目录重载失败、偏移读写、空文件、损坏的 KPCK、复制、移动和递归删除。全部成功才绘制蓝色标记，原有 CP866 目录和复选框检查继续执行。
 
 BoxLib 的 `cmm/box-host.c` 覆盖 UTF-8 光标、双格拖选、覆盖、密码遮罩及无效输入和容量不足时的选区保护。`check-cmm64.py` 在客体中先复制 CP866 文本，再启动 `box utf8` 粘贴、剪切并移动“中”，切到德语键盘输入 ö，最后检查 FAT32 上的 `/EDIT.TXT` 是否包含预期的 UTF-8 字节序列 `AZяя中ö`。

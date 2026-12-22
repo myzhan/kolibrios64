@@ -1,0 +1,445 @@
+#include "..\lib\kolibri.h"
+#include "..\lib\gui.h"
+
+// K64 keeps the packed key events, wide Docky records and asynchronous picker.
+extern "C" {
+extern dword key_event(), click_event();
+extern void present(dword, dword);
+extern void draw_text(dword, dword, dword, const char *);
+extern long open_file_dialog();
+extern int poll_file_dialog();
+extern char dialog_path[] __attribute__((visibility("hidden")));
+extern qword dialog_pid __attribute__((visibility("hidden")));
+}
+
+enum { WIDTH = 700, HEIGHT = 445, MAX_PINS = 16, ICONS = 131, LIST_ROWS = 11,
+       SYS_SYSTEM = 13, SYS_WAIT = 15, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72,
+       SYSTEM_DOCK = 95, DOCK_READ_WIDE = 6, DOCK_WRITE_WIDE = 7, SYSTEM_TASKBAR = 96 };
+enum { KEY = 1, CLICK = 2, CLOSE = 16, FULL = 1, ALWAYS = 2 };
+enum { PAPER = 0xf0f0f0, WHITE = 0xffffff, BLUE = 0xdaeefa, GREY = 0xe2e4e8,
+       INK = 0x121212, ACCENT = 0x326684, RED = 0xb63a47 };
+
+struct Pin { dword icon, separator; char name[32], path[4096], args[4096]; };
+struct Dock { dword magic, edge, flags, count; struct Pin pins[MAX_PINS]; };
+struct Taskbar { dword magic, flags, height, soften, offset, keyboard; };
+_Static_assert(sizeof(struct Dock) == 131728, "Docky settings ABI");
+_Static_assert(sizeof(struct Taskbar) == 24, "Taskbar settings ABI");
+
+Dock dock_config;
+Taskbar taskbar_config;
+dword selected, list_top, edit_field, browse_pin;
+int status;
+static const char *const edges[] = {"Disabled", "Top", "Left", "Bottom", "Right"};
+
+enum { TASKBAR, DOCKY };
+byte panel_type = DOCKY;
+enum { BTN_TB_ATTACHEMENT=100, BTN_DOCKY_ATTACHEMENT=200,
+       BTN_EDGE=210, BTN_PIN=220, BTN_FIELD=240,
+       BTN_BROWSE=250, BTN_ADD, BTN_REMOVE, BTN_APPLY, BTN_TASKBAR, BTN_DOCKY,
+       BTN_LAYOUT, BTN_RELOAD, BTN_SEPARATOR };
+
+#define OS(n,a,b,c,d) cmm_call((n), (long)(a), (long)(b), (long)(c), (long)(d))
+#define dkLocation dock_config.edge
+#define tbAttachment tbAttach.checked
+
+// Bind the original checkbox and more_less_box operations to the flat K64 UI.
+struct checkbox {
+    const char *label;
+    dword id, checked;
+    void draw(dword x, dword y);
+    byte click(dword button_id);
+};
+
+void checkbox::draw(dword x, y)
+{
+    DefineButton(x,y,278,22,id+BT_NOFRAME,checked ? BLUE : GREY);
+    draw_text(x+6,y+3,INK,checked ? "[x]" : "[ ]");
+    draw_text(x+36,y+3,INK,label);
+}
+
+byte checkbox::click(dword button_id)
+{
+    IF (button_id != id) return 0;
+    checked ^= 1;
+    return 1;
+}
+
+checkbox taskbar_on = {"Show taskbar",101};
+checkbox tbAttach = {"Attach at top",BTN_TB_ATTACHEMENT};
+checkbox tbMenuButton = {"Menu button",102};
+checkbox tbClock = {"Clock",103};
+checkbox tbMinLeftButton = {"Minimize all on left",104};
+checkbox tbMinRightButton = {"Minimize all on right",105};
+checkbox tbSoftenUp = {"Soften top edge",106};
+checkbox tbSoftenDown = {"Soften bottom edge",107};
+checkbox tbChangeLang = {"Language switcher",108};
+checkbox tbCpuUsage = {"CPU usage",109};
+checkbox dkFsize = {"Full size",201};
+checkbox dkAshow = {"Always show",202};
+
+struct more_less_box {
+    dword value, minimum, maximum;
+    const char *label;
+    dword id;
+    void draw(dword x, dword y);
+    byte click(dword button_id);
+};
+
+more_less_box tbPanelHeight = {0,20,99,"Panel height",110};
+more_less_box tbSoftenHeight = {0,0,16,"Soften height",112};
+more_less_box tbButtonOffset = {0,0,98,"Button offset",114};
+
+void more_less_box::draw(dword x, y)
+{
+    char digits[3];
+    digits[0]='0'+value/10;
+    digits[1]='0'+value%10;
+    digits[2]=0;
+    draw_text(x,y+3,INK,label);
+    button(204,y,25,GREY,"-",id);
+    draw_text(244,y+3,INK,value<10 ? digits+1 : digits);
+    button(280,y,25,GREY,"+",id+1);
+}
+
+byte more_less_box::click(dword button_id)
+{
+    IF (button_id==id) && (value>minimum) value--;
+    ELSE IF (button_id==id+1) && (value<maximum) value++;
+    ELSE return 0;
+    return 1;
+}
+
+static const char *const keyboard_layouts[] = {"English", "Finnish", "German", "Russian", "French",
+    "Estonian", "Ukrainian", "Italian", "Belgian"};
+
+
+void LoadTaskbar()
+{
+    dword flags = taskbar_config.flags;
+    taskbar_on.checked = flags & 1;
+    tbAttachment = flags >> 1 & 1;
+    tbMenuButton.checked = flags >> 2 & 1;
+    tbClock.checked = flags >> 3 & 1;
+    tbMinLeftButton.checked = flags >> 4 & 1;
+    tbMinRightButton.checked = flags >> 5 & 1;
+    tbSoftenUp.checked = flags >> 6 & 1;
+    tbSoftenDown.checked = flags >> 7 & 1;
+    tbChangeLang.checked = flags >> 8 & 1;
+    tbCpuUsage.checked = flags >> 9 & 1;
+    tbPanelHeight.value = taskbar_config.height;
+    tbSoftenHeight.value = taskbar_config.soften;
+    tbButtonOffset.value = taskbar_config.offset;
+}
+
+byte LoadCfg()
+{
+    IF (OS(SYS_SYSTEM,SYSTEM_DOCK,DOCK_READ_WIDE,#dock_config,0)<0) return 0;
+    IF (OS(SYS_SYSTEM,SYSTEM_TASKBAR,0,#taskbar_config,0)<0) return 0;
+    LoadTaskbar();
+    dkFsize.checked = dock_config.flags & FULL;
+    dkAshow.checked = (dock_config.flags & ALWAYS) != 0;
+    return 1;
+}
+
+// The system service persists settings and updates the running panel.
+void SaveSettingsAndRestartProcess(byte panel)
+{
+    long result;
+    IF (panel==TASKBAR) {
+        taskbar_config.flags = (taskbar_config.flags & ~1023) |
+            taskbar_on.checked | tbAttachment<<1 | tbMenuButton.checked<<2 |
+            tbClock.checked<<3 | tbMinLeftButton.checked<<4 | tbMinRightButton.checked<<5 |
+            tbSoftenUp.checked<<6 | tbSoftenDown.checked<<7 |
+            tbChangeLang.checked<<8 | tbCpuUsage.checked<<9;
+        taskbar_config.height = tbPanelHeight.value;
+        taskbar_config.soften = tbSoftenHeight.value;
+        taskbar_config.offset = tbButtonOffset.value;
+        result = OS(SYS_SYSTEM,SYSTEM_TASKBAR,1,#taskbar_config,0);
+    } ELSE {
+        dock_config.flags = (dock_config.flags & ~(FULL|ALWAYS)) |
+            dkFsize.checked*FULL | dkAshow.checked*ALWAYS;
+        result = OS(SYS_SYSTEM,SYSTEM_DOCK,DOCK_WRITE_WIDE,#dock_config,0);
+    }
+    status = result ? -1 : 1;
+}
+
+void reload_taskbar()
+{
+    IF (OS(SYS_SYSTEM,SYSTEM_TASKBAR,2,0,0)<0)
+    || (OS(SYS_SYSTEM,SYSTEM_TASKBAR,0,#taskbar_config,0)<0) status = -2;
+    ELSE {
+        LoadTaskbar();
+        status = 2;
+    }
+}
+
+void button(dword x, dword y, dword w, dword color, const char *label, dword id)
+{
+    DefineButton(x,y,w,22,id+BT_NOFRAME,color);
+    draw_text(x+6,y+3,INK,label);
+}
+
+dword length(const char *text)
+{
+    dword n = 0;
+    while (text[n]) ++n;
+    return n;
+}
+
+void field(dword y, dword index, const char *value)
+{
+    char view[51];
+    dword n = length(value);
+    const char *start = value + (index == edit_field && n > 50 ? n-50 : 0);
+    dword i = 0;
+    while (i < 50 && start[i]) { view[i] = start[i]; ++i; }
+    view[i] = 0;
+    button(269, y, 414, index == edit_field ? BLUE : WHITE, view, BTN_FIELD+index);
+}
+
+void draw_dock_page()
+{
+    const Pin &pin = dock_config.pins[selected];
+    char icon[4];
+    dword n = 0, value = pin.icon;
+    if (value >= 100) icon[n++] = '0' + value/100;
+    if (value >= 10) icon[n++] = '0' + value/10%10;
+    icon[n++] = '0' + value%10;
+    icon[n] = 0;
+    draw_text(17, 18, INK, "Dock position");
+    for (dword i = 0; i < 5; ++i)
+        button(151 + 105*i, 14, 98, i == dkLocation ? BLUE : GREY, edges[i], BTN_EDGE+i);
+    button(17, 50, 137, GREY, dkFsize.checked ? "[x] Full size" : "[ ] Full size", dkFsize.id);
+    button(165, 50, 161, GREY, dkAshow.checked ? "[x] Always show" : "[ ] Always show", dkAshow.id);
+    button(340, 50, 243, GREY, pin.separator == 1 ? "[x] Separator after (F4)" : "[ ] Separator after (F4)", BTN_SEPARATOR);
+    draw_text(17, 90, INK, "Shortcuts");
+    DrawBar(17, 114, 225, 22*LIST_ROWS, WHITE);
+    for (dword row = 0; row < LIST_ROWS && list_top+row < dock_config.count; ++row) {
+        dword index = list_top+row;
+        char name[27];
+        const char *source = dock_config.pins[index].name;
+        dword i = 0;
+        while (i < 26 && source[i]) { name[i] = source[i]; ++i; }
+        name[i] = 0;
+        button(17, 114+22*row, 225, index == selected ? BLUE : WHITE, i ? name : "(unnamed)", BTN_PIN+index);
+    }
+    draw_text(269, 90, INK, "Name");
+    field(114, 1, pin.name);
+    draw_text(269, 151, INK, "Program path");
+    field(174, 2, pin.path);
+    button(269, 203, 94, GREY, "Browse", BTN_BROWSE);
+    draw_text(269, 238, INK, "Arguments");
+    field(261, 3, pin.args);
+    draw_text(269, 300, INK, "Icon index (0-130)");
+    field(323, 4, icon);
+    button(17, 370, 91, GREY, "Add", BTN_ADD);
+    button(120, 370, 122, GREY, "Remove", BTN_REMOVE);
+}
+
+
+void DrawTaskbar()
+{
+    taskbar_on.draw(17,22);
+    tbAttach.draw(17,58);
+    tbMenuButton.draw(17,94);
+    tbClock.draw(17,130);
+    tbMinLeftButton.draw(17,166);
+    tbMinRightButton.draw(318,22);
+    tbSoftenUp.draw(318,58);
+    tbSoftenDown.draw(318,94);
+    tbChangeLang.draw(318,130);
+    tbCpuUsage.draw(318,166);
+    tbPanelHeight.draw(17,213);
+    tbSoftenHeight.draw(17,253);
+    tbButtonOffset.draw(17,293);
+    draw_text(318, 216, INK, "Startup keyboard layout");
+    button(318, 253, 175, GREY, keyboard_layouts[taskbar_config.keyboard], BTN_LAYOUT);
+    button(318, 293, 235, GREY, "Reload TASKBAR.INI (F5)", BTN_RELOAD);
+    draw_text(17, 370, INK, "Ctrl+Esc opens the menu.");
+}
+
+void DrawWindowContent()
+{
+    cmm_count = 0;
+    DrawBar(0, 0, WIDTH, HEIGHT, PAPER);
+    if (panel_type==TASKBAR) DrawTaskbar();
+    else draw_dock_page();
+    button(269, 370, 104, BLUE, "Apply", BTN_APPLY);
+    button(400, 370, 109, panel_type==TASKBAR ? BLUE : GREY, "Taskbar", BTN_TASKBAR);
+    button(525, 370, 109, panel_type==TASKBAR ? GREY : BLUE, "Docky", BTN_DOCKY);
+    const char *hint = panel_type==TASKBAR ? "F2 Apply   F5 Reload INI   F6 Docky" : "F2 Apply   F3 Browse   F5 Add   F6 Taskbar   F8 Remove";
+    draw_text(17, 408, status < 0 ? RED : status > 0 ? ACCENT : INK,
+              status == -2 ? "Could not reload TASKBAR.INI." :
+              status == 2 ? "INI reloaded. F2 saves the panel settings." :
+              status < 0 ? "Could not save panel settings." : status > 0 ? "Settings applied." : hint);
+    present(WIDTH, HEIGHT);
+}
+
+void select_pin(dword index)
+{
+    if (index >= dock_config.count) return;
+    selected = index;
+    if (index < list_top) list_top = index;
+    else if (index >= list_top+LIST_ROWS) list_top = index-LIST_ROWS+1;
+}
+
+void browse()
+{
+    if (!dialog_pid) {
+        browse_pin = selected;
+        if (open_file_dialog() < 0) status = -1;
+    }
+}
+
+void add_pin()
+{
+    if (dock_config.count == MAX_PINS) return;
+    dword index = dock_config.count++;
+    dock_config.pins[index] = Pin{6, 0, "Shortcut"};
+    select_pin(index);
+    edit_field = 2;
+}
+
+void remove_pin()
+{
+    if (dock_config.count <= 1 || dialog_pid) return;
+    --dock_config.count;
+    for (dword i = selected; i < dock_config.count; ++i) dock_config.pins[i] = dock_config.pins[i+1];
+    select_pin(selected < dock_config.count ? selected : dock_config.count-1);
+}
+
+
+void EventTaskbarProcessButton(dword id)
+{
+    IF (BTN_TB_ATTACHEMENT == id) {
+        tbAttachment ^= 1;
+        return;
+    }
+    IF (tbSoftenUp.click(id)) || (tbSoftenDown.click(id))
+    || (tbMinLeftButton.click(id)) || (tbMinRightButton.click(id))
+    || (taskbar_on.click(id)) return;
+
+    IF (tbClock.click(id)) || (tbCpuUsage.click(id))
+    || (tbChangeLang.click(id)) || (tbMenuButton.click(id))
+    || (tbPanelHeight.click(id)) || (tbSoftenHeight.click(id))
+    || (tbButtonOffset.click(id)) return;
+
+    IF (id==BTN_LAYOUT)
+        taskbar_config.keyboard = (taskbar_config.keyboard+1) %
+            (sizeof(keyboard_layouts)/sizeof(keyboard_layouts[0]));
+    IF (id==BTN_RELOAD) reload_taskbar();
+}
+
+void EventDockyProcessButton(dword id)
+{
+    IF (BTN_DOCKY_ATTACHEMENT == id) {
+        dkLocation++;
+        IF (dkLocation>4) dkLocation=0;
+        return;
+    }
+    IF (dkFsize.click(id)) || (dkAshow.click(id)) return;
+    IF (id>=BTN_EDGE) && (id<BTN_EDGE+5) dkLocation=id-BTN_EDGE;
+    ELSE IF (id>=BTN_PIN) && (id<BTN_PIN+MAX_PINS) {
+        select_pin(id-BTN_PIN);
+        edit_field=0;
+    }
+    ELSE IF (id>BTN_FIELD) && (id<=BTN_FIELD+4) edit_field=id-BTN_FIELD;
+    ELSE SWITCH (id) {
+        CASE BTN_SEPARATOR:
+            dock_config.pins[selected].separator = dock_config.pins[selected].separator != 1;
+            BREAK;
+        CASE BTN_BROWSE: browse(); BREAK;
+        CASE BTN_ADD: add_pin(); BREAK;
+        CASE BTN_REMOVE: remove_pin(); BREAK;
+    }
+}
+
+// Keep the native wait mask for dialog completion. Resolve client clicks
+// against the same DefineButton records used to draw the current page.
+void EventButton(dword xy)
+{
+    int x=xy & 65535, y=xy >> 16;
+    IF (x>=WIDTH) || (y>=HEIGHT) return;
+    status=0;
+    dword id=0;
+    for (dword i=cmm_count; i; i--) {
+        CmmButton &b=cmm_buttons[i-1];
+        IF (x>=b.x) && (x<b.x+b.w) && (y>=b.y) && (y<b.y+b.h) {
+            cmm_last=b.id & 0xffffff;
+            id=@GetButtonID();
+            break;
+        }
+    }
+    IF (id==BTN_TASKBAR) panel_type=TASKBAR;
+    ELSE IF (id==BTN_DOCKY) panel_type=DOCKY;
+    ELSE IF (id==BTN_APPLY) SaveSettingsAndRestartProcess(panel_type);
+    ELSE IF (panel_type==TASKBAR) EventTaskbarProcessButton(id);
+    ELSE {
+        // The original K64 position strip includes the gaps between buttons.
+        IF (y>=14) && (y<36) && (x>=151) && (x<669) id=BTN_EDGE+(x-151)/105;
+        IF (x>=17) && (x<242) && (y>=114) && (y<356) edit_field=0;
+        EventDockyProcessButton(id);
+    }
+}
+
+byte EventKey(dword value)
+{
+    dword scan = value >> 8, ch = value & 255;
+    if (scan & 128) return 1;
+    status = 0;
+    if (scan == 1) return 0;
+    if (scan == 0x40) { panel_type ^= 1; return 1; }
+    if (scan == 0x3c || scan == 0x1c) { SaveSettingsAndRestartProcess(panel_type); return 1; }
+    IF (panel_type==TASKBAR) {
+        if (scan == 0x3f) EventTaskbarProcessButton(BTN_RELOAD);
+        return 1;
+    }
+    switch (scan) {
+    case 15: edit_field = (edit_field+1)%5; return 1;
+    case 0x148: if (selected) select_pin(selected-1); return 1;
+    case 0x150: select_pin(selected+1); return 1;
+    case 0x3b: EventDockyProcessButton(BTN_DOCKY_ATTACHEMENT); return 1;
+    case 0x3d: EventDockyProcessButton(BTN_BROWSE); return 1;
+    case 0x3e: EventDockyProcessButton(BTN_SEPARATOR); return 1;
+    case 0x3f: EventDockyProcessButton(BTN_ADD); return 1;
+    case 0x42: EventDockyProcessButton(BTN_REMOVE); return 1;
+    }
+    Pin &pin = dock_config.pins[selected];
+    if (edit_field == 4) {
+        if (scan == 0x41) pin.icon = 0;
+        else if (scan == 14) pin.icon /= 10;
+        else if (ch >= '0' && ch <= '9' && pin.icon*10+ch-'0' < ICONS) pin.icon = pin.icon*10+ch-'0';
+    } else if (edit_field) {
+        char *text = edit_field == 1 ? pin.name : edit_field == 2 ? pin.path : pin.args;
+        dword limit = edit_field == 1 ? sizeof(pin.name) : sizeof(pin.path);
+        dword n = length(text);
+        if (scan == 0x41) text[0] = 0;
+        else if (scan == 14 && n) text[n-1] = 0;
+        else if (ch >= 32 && ch < 127 && n < limit-1) { text[n] = ch; text[n+1] = 0; }
+    }
+    return 1;
+}
+
+void main()
+{
+    IF (!LoadCfg()) { cmm_call(0,1,0,0,0); return; }
+    if (OS(SYS_SYSTEM, PLACE, WIDTH | HEIGHT<<16, 150 | 111<<16, 0) < 0) { cmm_call(0,1,0,0,0); return; }
+    OS(SYS_SYSTEM, TITLE, "Panels", 6, 0);
+    OS(SYS_SYSTEM, CLOSE_EVENTS, 1, 0, 0);
+    loop() {
+        if (poll_file_dialog()) {
+            char *path = dock_config.pins[browse_pin].path;
+            dword n = 0;
+            while (n < sizeof(dock_config.pins[0].path)-1 && dialog_path[n]) { path[n] = dialog_path[n]; ++n; }
+            path[n] = 0;
+            select_pin(browse_pin);
+            edit_field = 2;
+        }
+        DrawWindowContent();
+        long events = OS(SYS_WAIT, KEY | CLICK | CLOSE | (dialog_pid ? 256 : 0), -1, 0, dialog_pid);
+        if (events < 0 || (events & CLOSE)) break;
+        if ((events & KEY) && !EventKey(key_event())) break;
+        if (events & CLICK) EventButton(click_event());
+    }
+
+}

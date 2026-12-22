@@ -1,0 +1,216 @@
+// Notes v1.1, English layout
+#include "../lib/kolibri.h"
+#include "../lib/gui.h"
+#include "../lib/list_box.h"
+#include "../lib/strings.h"
+
+#define WINDOW_CAPTION "Notes and reminders"
+#define DELETE_TEXT "Delete"
+#define RED_LINE_X 22
+#define COL_RED_LINE 0xF3C9C9
+#define EDGE_H 6
+#define TITLE_H 24
+#define HEADER_HEIGHT (TITLE_H+EDGE_H)
+#define LINES_COUNT 13
+#define WIN_W 270
+#define WIN_H (RED_LINE_X*LINES_COUNT+HEADER_HEIGHT+4)
+#define DELETE_W 51
+#define DELETE_X (WIN_W-DELETE_W-1)
+
+byte edge = FROM "edge.bgr";
+proc_info Form;
+bool delete_active;
+struct NOTEBOX
+{
+    int pos, size;
+    addr text;
+} notebox;
+
+// K64 bounded reads distinguish a missing file from a truncated one.
+extern "C" int load_bounded(addr path, addr buffer, dword capacity);
+extern "C" dword notes_modifiers();
+
+bool Equals(addr p, int n, const char *key)
+{
+    int i=0;
+    while (i<n) && (key[i]) && ((DSBYTE[p+i]|32)==(key[i]|32)) i++;
+    return i==n && !key[i];
+}
+
+bool ReplaceFile(addr path, buffer, dword size)
+{
+    if (cmm_call(11,6,path,0,0)<0) return false;
+    if (cmm_call(11,7,buffer,size,0)>=0) && (cmm_call(11,8,0,0,0)>=0) return true;
+    cmm_call(11,9,0,0,0);
+    return false;
+}
+
+#include "engine.cmm"
+#include "ini.cmm"
+
+void EventActivateLine(int line_n)
+{
+    if (line_n<0) || (line_n>=notes.count) return;
+    notes.cur_y = line_n;
+    delete_active = false;
+    notebox.text = (addr)notes.lines[line_n].data;
+    notebox.size = strlen(notebox.text);
+    if (notebox.pos>notebox.size) notebox.pos=notebox.size;
+}
+
+void EventDeleteCurrentNode()
+{
+    notes.lines[notes.cur_y].Delete();
+    EventActivateLine(notes.cur_y);
+    notes.SaveTxt();
+}
+
+void EventCheckBoxClick(int id)
+{
+    if (notes.locked) return;
+    notes.lines[id].state ^= 1;
+    notes.SaveTxt();
+}
+
+void EventDrawDeleteButton()
+{
+    int y=notes.cur_y*notes.item_h+notes.y;
+    DrawBar(DELETE_X,y,DELETE_W,notes.item_h-1,0xFF0000);
+    WriteText(DELETE_X+6,y+7,0x80,0xFFFFFF,DELETE_TEXT);
+}
+
+void DrawCloseButton(dword x,y,w,h)
+{
+    DrawBar(x,y,w,h,0xC96832);
+    WriteText(x+5,y+4,0x80,0xFFFFFF,"x");
+}
+
+void EventListRedraw()
+{
+    notes.DrawList();
+    if (delete_active) EventDrawDeleteButton();
+    cmm_present();
+}
+
+void draw_window()
+{
+    DrawBar(0,0,WIN_W,WIN_H,0xBBBBBB);
+    DrawBar(1,1,WIN_W-2,TITLE_H-2,0xE08C5E);
+    WriteText(8,8,0x80,0xFFFFFF,notes.locked ? "Invalid notes file" :
+              notes.save_failed ? "Could not save notes" : WINDOW_CAPTION);
+    DrawCloseButton(WIN_W-23,4,16,16);
+    PutImage(1,TITLE_H,292,EDGE_H,#edge);
+    DrawBar(WIN_W-1,TITLE_H,1,EDGE_H,0xBBBBBB);
+    EventListRedraw();
+}
+
+bool EventMouse()
+{
+    qword event=cmm_read_input(3);
+    int x=(word)event, y=(word)(event>>16);
+    dword buttons=(dword)(event>>32);
+    if (buttons&256) && (y<22) && (x>=WIN_W-23) && (x<WIN_W-7) return false;
+    if (!(buttons&768)) || (y<notes.y) || (y>=notes.y+notes.h) return true;
+
+    int row=(y-notes.y)/notes.item_h;
+    if (!notes.locked) && (delete_active) && (row==notes.cur_y) &&
+       (x>=DELETE_X) && (buttons&256)
+        EventDeleteCurrentNode();
+    else
+    {
+        int offset=notes.TextOffset(row);
+        EventActivateLine(row);
+        if (buttons&512) delete_active=true;
+        else if (!notes.locked) && (x>=17) && (x<17+CHBOX) EventCheckBoxClick(row);
+        else
+        {
+            notebox.pos=offset;
+            if (x>=TEXT_X) notebox.pos+=(x-TEXT_X)/6;
+            EventActivateLine(row);
+        }
+    }
+    draw_window();
+    return true;
+}
+
+#define EXTENDED 0x100
+void EditLine(int scan, byte ch)
+{
+    int pos=notebox.pos, size=notebox.size;
+    addr text=notebox.text;
+    if (scan==EXTENDED+SCAN_CODE_HOME) notebox.pos=0;
+    else if (scan==EXTENDED+SCAN_CODE_END) notebox.pos=size;
+    else if (scan==EXTENDED+SCAN_CODE_LEFT) && (pos) notebox.pos--;
+    else if (scan==EXTENDED+SCAN_CODE_RIGHT) && (pos<size) notebox.pos++;
+    else if (!notes.locked)
+    {
+        if (scan==SCAN_CODE_SPACE) && (notes_modifiers()&12)
+        {
+            EventCheckBoxClick(notes.cur_y);
+            return;
+        }
+        if (scan==SCAN_CODE_BS) && (pos)
+        {
+            memmov(text+pos-1,text+pos,size-pos+1);
+            notebox.pos--;
+        }
+        else if (scan==EXTENDED+SCAN_CODE_DEL) && (pos<size)
+            memmov(text+pos,text+pos+1,size-pos);
+        else if (ch>=32) && (ch!=127) && (size<MAX_LINE_CHARS-1)
+        {
+            memmov(text+pos+1,text+pos,size-pos+1);
+            DSBYTE[text+pos]=ch;
+            notebox.pos++;
+        }
+        else return;
+        notebox.size=strlen(text);
+        notes.SaveTxt();
+    }
+}
+
+bool EventKey()
+{
+    qword event=cmm_read_input(2);
+    int scan=(int)(event>>32);
+    if (scan&128) return true;
+    delete_active=false;
+    switch (scan)
+    {
+        case SCAN_CODE_ESC: return false;
+        case EXTENDED+SCAN_CODE_DOWN: EventActivateLine(notes.cur_y+1); break;
+        case EXTENDED+SCAN_CODE_UP: EventActivateLine(notes.cur_y-1); break;
+        default: EditLine(scan,(byte)event);
+    }
+    draw_window();
+    return true;
+}
+
+void EventDragWindow()
+{
+    long position=cmm_call(13,40,0,0,0);
+    if (position<0) return;
+    int x=(word)position, y=(int)(position>>16)-TITLE_H;
+    if (y<0) || (Form.left==x && Form.top==y) return;
+    Form.left=x;
+    Form.top=y;
+    SaveIniSettings();
+}
+
+void main()
+{
+    if (param[0]) notes.OpenTxt(#param);
+    else notes.OpenTxt((addr)"/SYS/NOTES.TXT");
+    LoadIniSettings();
+    DefineAndDrawWindow(Form.left,Form.top,WIN_W,WIN_H,0,0xBBBBBB,WINDOW_CAPTION,0);
+    notes.SetSizes(1,HEADER_HEIGHT,WIN_W-2,RED_LINE_X*LINES_COUNT,RED_LINE_X);
+    EventActivateLine(0);
+    draw_window();
+    loop()
+    {
+        long events=cmm_call(15,7,25,0,0);
+        EventDragWindow();
+        if (events&6) && (!EventMouse()) break;
+        if (events&1) && (!EventKey()) break;
+    }
+    if (notes.save_failed) notes.SaveTxt();
+}

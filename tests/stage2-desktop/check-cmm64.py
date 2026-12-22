@@ -329,6 +329,13 @@ void main() {
     packed_text=work/'sample.kpk'
     packed_text.write_bytes(b'KPCK'+struct.pack('<II',len(raw),1)+payload[1:5][::-1]+payload[5:])
     manifest['/SAMPLE.KPK']=packed_text
+    # A native marker app exercises the extractor without any game data.
+    marker=work/'marker.c'
+    marker.write_text('#include "../lib/fs.h"\nvoid main() { CreateFile(2,"OK","/PIGEX.OK"); }\n')
+    compile_app(marker,work/'marker.bin')
+    with zipfile.ZipFile(work/'pig.zip','w',zipfile.ZIP_DEFLATED) as z:
+        z.write(work/'marker.bin','pig')
+    manifest['/KOLIBRIOS/GAMES/PIG/PIG.ZIP']=work/'pig.zip'
     compile_app(ROOT/'user/lmenu/lmenu.c',work/'lmenu.bin')
     manifest['/SYS/DEVELOP/MENU']=work/'lmenu.bin'
     picked_file=work/'picked.txt'
@@ -449,6 +456,9 @@ void main() {
     for name, src, flags in [('imgcodec',HERE/'cmm/img-codecs.c',()),
                              ('imgedit',ROOT/'user/imgedit/imgedit.c',()),
                              ('libimg',image,('--address','img_scaled','--address','_img','--address','scaled')),
+                             ('pigex',ROOT/'user/cmm_pigex/pigex.c',()),
+                             ('pigtest',HERE/'cmm/pigtest.c',()),
+                             ('cmmt',ROOT/'user/cmm_template/t.c',()),
                              ('window', ROOT/'user/cmm_window/window.c', ()),
                              ('console',ROOT/'user/cmm_console/console.c',()),
                              ('math',ROOT/'user/cmm_math/math.c',()),
@@ -970,6 +980,10 @@ void main() {
         ui.key('right')
         ui.key('esc')
         ui.wait('template raw E0 make and break then text Esc', lambda frame: not solid(frame))
+        launch('cmmt')
+        ui.wait('stock C-- template',solid)
+        ui.key('esc')
+        ui.wait('stock C-- template closes',lambda frame:not solid(frame))
         launch('window')
         def pixel(f,x,y):
             off = 3*(1024*y+x)
@@ -1268,6 +1282,13 @@ void main() {
         ui.wait('tenth callback',finished,timeout=60)
         time.sleep(2)
         ui.wait('cancelled interval',finished,timeout=3)
+        launch('pigtest')
+        def extracted(_):
+            try:
+                return fat['Fat32'](disk.read_bytes()).read('/PIGEX.OK')==b'OK'
+            except fat['Fat32Error']:
+                return False
+        ui.wait('PIGEX launches native marker after UNZ exits',extracted)
     print('PASS C-- console, math, list box, menu, IPC, Quark, PROC_LIB OpenDialog, DL streaming and cancellation, template, directory, fonts, buttons, files, WebView cache, native LibINI, BoxLib, clipboard and HTTP, containers, RGB and history methods, Base64 and interval callback on K64')
 
 

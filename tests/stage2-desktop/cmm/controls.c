@@ -18,6 +18,12 @@ bool check_io() {
     if (!streq(io.dir.position(i),"中文.txt") || !streq(io.dir.position(1-i),"EMPTY")) return false;
     if (io.dir.load("U8TEST/MISSING",DIR_ONLYREAL) || io.dir.count!=2 ||
         !streq(io.dir.position(i),"中文.txt") || io.dir.position(2)) return false;
+    if (io.size("U8TEST")!=5 || io.count_files!=2 || io.count_dirs ||
+        !streq(io.convert_size(),"5 B") || !streq(io.dir.position(i),"中文.txt")) return false;
+    if (!io.set(#file_name,ATR_HIDDEN) || !(io.attributes(io.path.path(#file_name))&2) ||
+        !io.set(#file_name,ATR_NOHIDDEN) || (io.attributes(io.path.path(#file_name))&2)) return false;
+    io.FILES_SIZE=5UL<<30;
+    if (!streq(io.convert_size(),"5 GB")) return false;
     io.dir.drop();
     addr buf=io.read(#file_name);
     if (!buf || buf!=io.buffer_data || io.FILES_SIZE!=5 || !streq(buf,"heXYo")) return false;
@@ -33,7 +39,8 @@ bool check_io() {
     if (!buf || !streq(buf,"heXYo")) return false;
     free(buf);
     if (io.read("U8TEST/EMPTY") || io.file.del("U8COPY/EMPTY")) return false;
-    if (!io.copy("U8TEST","U8COPY") || !io.del("U8TEST") ||
+    if (!io.copy("U8TEST","U8COPY") || io.size("U8COPY")!=14 ||
+        io.count_files!=3 || io.count_dirs!=1 || !io.del("U8TEST") ||
         !io.move("U8COPY/U8TEST","/PROGRAMS")) return false;
     return io.del("U8COPY") && io.del("U8TEST");
 }

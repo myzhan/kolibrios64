@@ -77,6 +77,13 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
         elif not line.endswith(':'):
             if op.startswith('.'):
                 raise ValueError(line)
+            # K64 flat images link their assets and code in one address
+            # space. Resolve Clang's external object address loads directly.
+            if '@GOTPCREL' in arg:
+                ref = re.fullmatch(r'(r[a-z0-9]+),\s*qword ptr \[rip \+ ([.A-Za-z_][.A-Za-z0-9_]*)@GOTPCREL\]', arg)
+                if op!='mov' or not ref:
+                    raise ValueError('unsupported GOT reference: '+line)
+                op,arg='lea',f'{ref[1]}, [{ref[2]}]'
             arg = arg.replace('@PLT', '').replace('rip + ', '').replace(' ptr ', '')
             arg = re.sub(r'\bxmmword\b', 'dqword', arg)
             if op in ('shl', 'shr', 'sar', 'rol', 'ror') and ',' not in arg:

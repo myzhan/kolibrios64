@@ -333,7 +333,7 @@ def translation_unit(source, addresses, pointers):
     uses_background = re.search(r'\b(?:SetBackgroundImage|BG_\w+|DRAW_DESKTOP_BG_\w+)\b',masked)
     uses_img = '../lib/obj/libimg.h' in bindings
     if uses_img or '../lib/gui/reshare.h' in bindings or re.search(
-            r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|cmm_screen_png|CopyScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
+            r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|GetScreenPick|cmm_screen_png|CopyScreen|ShadowImage|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
         runtime += '\n'+RUNTIME.with_name('graphics.h').read_text()
     uses_utf8_text = re.search(r'\b(?:WriteTextUTF8|DrawPathUTF8|PATHSHOW_UTF8|PathShow_data|ed_utf8)\b',masked)
     uses_io = '../lib/io.h' in bindings or re.search(r'\bio\s*\.',masked)
@@ -359,7 +359,7 @@ def translation_unit(source, addresses, pointers):
     uses_clip = uses_box or '../lib/clipboard.h' in bindings or re.search(r'\bClipboard__\w+\s*\(', masked)
     uses_http = '../lib/obj/http.h' in bindings or re.search(r'\b(?:_http|cmm_load_http)\b', masked)
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
-    uses_fs = uses_img or re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram|notify|cmm_notice)\s*\(', masked)
+    uses_fs = uses_img or re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram|WaitProcess|notify|cmm_notice)\s*\(', masked)
     uses_strings = '../lib/strings.h' in bindings or re.search(
         r'\b(?:strlwr|strtrim|strltrim|strrtrim|strchrw|chrlnum|__isWhite|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
     uses_objects = re.search(
@@ -373,7 +373,8 @@ def translation_unit(source, addresses, pointers):
         forwards.append(m[0]+';')
     objects = RUNTIME.with_name('objects.hpp').read_text()
     if uses_io:
-        objects += '\n'+RUNTIME.with_name('io.hpp').read_text()
+        dirent = (ROOT/'user/common/dirent.h').read_text().replace('#pragma once','')
+        objects += '\nnamespace CmmDisk {\n'+dirent+'\n}\n'+RUNTIME.with_name('io.hpp').read_text()
     if uses_utf8_text:
         objects += '\n#define CMM_UTF8_TEXT 1\n'+(ROOT/'user/common/utf8-cell.h').read_text()
         objects += '\n'+RUNTIME.with_name('utf8.hpp').read_text()

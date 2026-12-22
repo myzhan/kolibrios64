@@ -1,0 +1,102 @@
+// SysV bindings for the K64 window, catalog and executable loader.
+extern long load_bounded(const char *, addr, long);
+extern int get_setting(addr, const char *, addr, int, addr, int);
+extern dword click_event(), key_event();
+extern void draw_text(int, int, dword, const char *);
+extern void draw_button(addr, int, int, dword, int);
+extern void present(int, int), read_button_style();
+extern const dword icons[] __attribute__((visibility("hidden")));
+#define OS(n,a,b,c,d) cmm_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
+
+struct Driver { dword category, instances; char name[32]; };
+struct Driver snapshot[32];
+const char *const classes[] = {"Platform","Display","Input","Storage","Network","Audio","USB","Serial"};
+
+int ReadInventory()
+{
+    long n = OS(13,104,#snapshot,sizeof(snapshot),0);
+    if (n<0) || (n>32) return 0;
+    return (int)n;
+}
+
+// Missing, compatible and unsupported packages have distinct UI states.
+int NativePackage(addr path)
+{
+    qword magic = 0;
+    if (*(char *)path!='/') return 0;
+    long fd = OS(4,path,0,0,0);
+    if (fd<0) return 0;
+    long n = OS(5,fd,#magic,8,0);
+    OS(6,fd,0,0,0);
+    if (n==8) && (magic==0x313050504134364b) return 1;
+    return -1;
+}
+
+// Enumerate and query the same bounded DRVINF.INI snapshot.
+byte ini[65536];
+int ini_size;
+
+byte Space(byte c)
+{
+    return c==' ' || c=='\t';
+}
+
+void EnumSections(const char *path, byte (*callback)(addr,int))
+{
+    int pos = 0;
+    ini_size = (int)load_bounded(path,#ini,sizeof(ini));
+    if (ini_size>=3) && (ini[0]==239) && (ini[1]==187) && (ini[2]==191) pos=3;
+    while (pos<ini_size) {
+        int begin=pos;
+        while (pos<ini_size) && (ini[pos]!='\r') && (ini[pos]!='\n') pos++;
+        int end=pos++;
+        while (begin<end) && (Space(ini[begin])) begin++;
+        while (end>begin) && (Space(ini[end-1])) end--;
+        if (end-begin<3) || (ini[begin]!='[') || (ini[end-1]!=']') continue;
+        begin++;
+        end--;
+        while (begin<end) && (Space(ini[begin])) begin++;
+        while (end>begin) && (Space(ini[end-1])) end--;
+        if (!callback(#ini+begin,end-begin)) break;
+    }
+}
+
+void ReadField(addr section, const char *key, addr output, int capacity)
+{
+    if (!get_setting(section,key,#ini,ini_size,output,capacity)) *(char *)output=0;
+}
+
+int ReadIcon(addr section)
+{
+    char digits[8];
+    int id=0, i=0;
+    ReadField(section,"icon",#digits,sizeof(digits));
+    while (digits[i]>='0') && (digits[i]<='9') id=id*10+digits[i++]-'0';
+    return id;
+}
+
+void DrawPackageIcon(int x,y,id)
+{
+    int tile=id==37 ? 0 : id==61 ? 2 : id==64 ? 3 : 1;
+    for (int i=0; i<1024; i++)
+        frame[(y+i/32)*W+x+i%32]=icons[tile*1024+i];
+}
+
+void DrawTextViewArea(int x, int y, int width, int bottom, const char *p)
+{
+    char chunk[72];
+    while (*p) && (y+16<=bottom) {
+        int n=0, space=0;
+        while (n<width) && (p[n]) {
+            if (p[n]==' ') space=n;
+            chunk[n]=p[n];
+            n++;
+        }
+        if (p[n]) && (space) n=space;
+        chunk[n]=0;
+        draw_text(x,y,INK,chunk);
+        p+=n;
+        while (*p==' ') p++;
+        y+=18;
+    }
+}

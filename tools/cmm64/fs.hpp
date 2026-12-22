@@ -11,6 +11,8 @@ static int cmm_file_op(long op,addr path,addr data=0,dword size=0,qword offset=0
 #define ReadFile(off,n,p,path) cmm_file_op(31,(addr)(path),(addr)(p),(n),(off))
 #define ReadDir(n,p,path) cmm_file_op(41,(addr)(path),(addr)(p),(n))
 #define GetFileInfo(path,p) cmm_file_op(34,(addr)(path),(addr)(p),40)
+// Wait for the specific child, even if another copy of the program runs.
+extern "C" long WaitProcess(long pid);
 #define RunProgram(path,args) ((int)cmm_call(10,26,(addr)(path),(addr)(args),0))
 // Command syntax from lib/fs.h. Use a structured notice for text that
 // includes file names or other data that must never become command flags.

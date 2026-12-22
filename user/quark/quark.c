@@ -139,7 +139,7 @@ bool LoadFile(char *name) {
         if (info.size>FILE_LIMIT) { status="File exceeds 2 MiB"; return false; }
         data=io.read_path(name,FILE_LIMIT);
         if (!data) { status="Read failed or decoded text exceeds 2 MiB"; return false; }
-        size=io.FILES_SIZE;
+        size=(dword)io.FILES_SIZE;
     }
     if (*name) {
         for (dword i=0;i<size;i++) if (!DSBYTE[data+i]) {

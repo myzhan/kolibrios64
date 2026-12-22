@@ -2,12 +2,10 @@
 """Regenerate the native BirdBench assembly."""
 import argparse
 from pathlib import Path
-import shutil
-import tempfile
 
 from PIL import Image
 
-from native_fasm import compile_c, fasm_source
+import cmm64
 
 
 def main():
@@ -21,10 +19,8 @@ def main():
             tile = Image.new('RGBA', (32, 32), (240, 240, 240, 255))
             tile.alpha_composite(atlas.crop((0, index*32, 32, (index+1)*32)))
             out.write(tile.convert('RGB').tobytes('raw', 'BGRX'))
-    with tempfile.TemporaryDirectory() as work:
-        source = Path(shutil.copyfile(directory / 'bbench.c', Path(work) / 'bbench.c'))
-        assembly = compile_c(source, args.clang)
-    (directory / 'core.inc').write_text(fasm_source(assembly, 'bbench', 'bbench_bss', read_only_tables=True))
+    code = cmm64.generate(cmm64.read_source(directory / 'bbench.cmm'), [], args.clang)
+    (directory / 'core.inc').write_text(code)
 
 
 if __name__ == '__main__':

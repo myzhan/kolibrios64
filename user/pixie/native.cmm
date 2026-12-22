@@ -1,0 +1,19 @@
+// SysV bindings supplied by pixie.asm and common/native-calls.inc.
+extern long child_status(long pid);
+extern long media_generation();
+extern long delete_file(const char *path, long generation);
+extern dword modifiers();
+extern long window_origin(dword size);
+extern int pixie_setting(const char *ini, dword size, const char *key, char *out, dword capacity);
+extern long key_event();
+extern dword click_event();
+extern void present(int, int);
+extern void draw_text(int, int, dword, const char *);
+extern void open_file_dialog();
+extern void open_folder_dialog();
+extern const char *picked_file();
+extern long picker_process();
+extern long ReadFolderEntry(long fd);
+extern byte folder_entry[], entry_name[];
+extern const byte pixie_skin[];
+extern void *memcpy(void *, const void *, __SIZE_TYPE__);

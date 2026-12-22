@@ -1,0 +1,87 @@
+#define REF_DWRITE 5000       // 50.00 MB/s
+#define REF_DREAD  5000
+#define REF_RWRITE 1000       // 10.00 MB/s  (random 4K is much slower)
+#define REF_RREAD  1000
+#define REF_FS     50000      // 500.00 op/s (create/delete metadata ops)
+
+static void volume_name(char *s,int slot) {
+    if (slot<4) append(num(s,slot),":/");
+    else append(num(append(s,"/tmp"),slot-4),"/");
+}
+static void ScanDisks() {
+    media=media_generation();
+    available=(volume_mask()&15)|(((dword)OS(13,73,0,0,0)&1023)<<4);
+    if (!(available&(1u<<target))) target=0;
+    volume_name(root,target);
+}
+static long change(int op,const char *path) {
+    return guarded(op,path,buf_a,0,media,0);
+}
+static int prepare_disk(void) {
+    char *p=append(append(scratch,root),"BB");
+    for (int i=0;i<8;i++) {
+        num(p,(clock_ticks()+i)%1000000);
+        if (change(1,scratch)) continue;
+        append(append(test_file,scratch),"/TEST.DAT");
+        for (int j=0;j<20;j++) num(append(append(paths[j],scratch),j<10?"/F":"/D"),j);
+        return 1;
+    }
+    return 0;
+}
+static int metadata(void) {
+    int made=0,ok=1;
+    for (;made<20;made++) if (change(made<10?5:1,paths[made])) { ok=0;break; }
+    while (made>0) {
+        --made;
+        if (change(made<10?2:15,paths[made])) ok=0;
+    }
+    return ok;
+}
+int folder;
+qword DiskRate(byte random, reading, filesystem)
+{
+    IF (!folder) folder=prepare_disk()?1:-1;
+    IF (folder<0) return 0;
+    dword seed=0x12345678,block=random?4096:2*MB;
+    long fd=-1;
+    qword result=0;
+    if (!filesystem) {
+        if (change(5,test_file)) return 0;
+        for (int i=0;i<(random?4:1);i++)
+            if (guarded(18,test_file,buf_a,2*MB,media,i*2*MB)) goto done;
+        if (reading && (fd=OS(4,test_file,0,0,0))<0) goto done;
+    }
+    qword start=clock_ns(),now=start,count=0;
+    do {
+        seed=seed*1103515245+12345;
+        qword offset=random?((seed>>8)%2048)*4096:0;
+        if (filesystem) {
+            if (!metadata()) goto done;
+        } else if (reading) {
+            if (OS(7,fd,offset,0,0)!=(long)offset || OS(5,fd,buf_b,block,0)!=block) goto done;
+        } else if (guarded(18,test_file,buf_a,block,media,offset)) goto done;
+        count++;
+        now=clock_ns();
+        poll_stop();
+    } while (!stop && now-start<SECOND_NS);
+    if (!stop) result=rate_per_second(count*(filesystem?40:block),now-start,filesystem?1:MB);
+done:
+    if (fd>=0) OS(6,fd,0,0,0);
+    if (!filesystem && change(2,test_file)) return 0;
+    return result;
+}
+
+qword t_disk_write()  { return DiskRate(0,0,0); }
+qword t_disk_read()   { return DiskRate(0,1,0); }
+qword t_disk_rwrite() { return DiskRate(1,0,0); }
+qword t_disk_rread()  { return DiskRate(1,1,0); }
+qword t_disk_fs()     { return DiskRate(0,0,1); }
+
+void Register_DISK()
+{
+	RegisterTest(SECT_DISK, "Seq Write",   "MiB/s", REF_DWRITE, #t_disk_write);
+	RegisterTest(SECT_DISK, "Seq Read",    "MiB/s", REF_DREAD,  #t_disk_read);
+	RegisterTest(SECT_DISK, "Rand Write",  "MiB/s", REF_RWRITE, #t_disk_rwrite);
+	RegisterTest(SECT_DISK, "Rand Read",   "MiB/s", REF_RREAD,  #t_disk_rread);
+	RegisterTest(SECT_DISK, "File System", "op/s", REF_FS,     #t_disk_fs);
+}

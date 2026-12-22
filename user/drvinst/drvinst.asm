@@ -17,14 +17,19 @@ include '../common/process.inc'
 
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
-pixels = frame
 button_style rd 1
 align 16
-drvinst_bss = $
+CMM_DATA = $
 end virtual
+frame_w dd CLIENT_W
+frame_h dd CLIENT_H
 start:
         cld
         and rsp,-16
+        lea rsi,[cmm_initial]
+        lea rdi,[cmm_rw]
+        mov ecx,cmm_initial_end-cmm_initial
+        rep movsb
         set_native_caption caption
         mov edi,SYSTEM_WINDOW_PLACE
         mov esi,CLIENT_W or CLIENT_H shl 16
@@ -32,7 +37,7 @@ start:
         xor r10d,r10d
         mov eax,SYS_SYSTEM
         syscall
-        call driver_main
+        call cmm_entry
         xor edi,edi
         xor eax,eax
         syscall
@@ -47,4 +52,5 @@ include '../common/ini-c.inc'
 include '../common/text.inc'
 include '../common/button.inc'
 font = video_font
+cmm_call = native_call
 include 'core.inc'

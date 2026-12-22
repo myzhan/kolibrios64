@@ -1,0 +1,194 @@
+// Mouse Configuration Utility 1.71, adapted for the K64 pointer service.
+#include "../lib/mouse.h"
+#define FRAME_X 18
+#define FRAME_Y 18
+#define FIELD 0xf0f2f3
+#define IMG_W 59
+#define IMG_H 100
+#define red 0xff0000
+#define yellow 0xffff00
+#define white 0xffffff
+#define dgrey 0x2d353d
+
+// Setting indices follow common/pointer-config.inc, independent of row order.
+enum { SPEED, ACCELERATION, DOUBLE_CLICK, EMULATION, MADMOUSE, COMMOUSE, LEGACY, SETTINGS };
+enum { PROBING=2, KEY_EVENT=1, WHEEL_EVENTS=8+512, PRESS=0x100 };
+extern dword wait_input(long timeout, addr ticks);
+extern dword read_scroll(dword events);
+extern int read_scan();
+extern dword poll_client(addr buttons);
+extern int pointer_setting(int id, long value);
+extern void draw_text(int x, int y, dword ink, const char *text);
+extern void present_canvas();
+extern long load_bounded(const char *path, char *data, long capacity);
+extern int ini_store(char *data, const char *section, const char *key,
+                     int length, const char *value, int capacity);
+extern long write_ini(const char *path, char *data, long length);
+extern __attribute__((visibility("hidden"))) const char *mouse_ini_keys[];
+extern __attribute__((visibility("hidden"))) const char mouse_ini_section[], mouse_driver_section[];
+
+static int values[SETTINGS];
+static dword held;
+static qword wheel_until;
+static const char *message;
+static const byte check_order[] = { EMULATION, COMMOUSE, MADMOUSE, LEGACY };
+static const char *const labels[] = {
+    "Mouse pointer speed divider",
+    "Mouse pointer sensitivity",
+    "Mouse double click delay",
+    "Enable mouse emulation using keyboard NumPad (F1)",
+    "Through screen sides for pointer",
+    "Load mouse driver for COM-port (F2)",
+    "Legacy PS/2 dual-wheel encoding (F3)"
+};
+
+byte panels_img_data = FROM "mouse.raw";
+static struct IMG_PAL {
+    dword back, shad1, contour, left, right, middle, mwhite;
+} pal = { FIELD, 0xabb0b2, dgrey, white, white, dgrey, white };
+
+void DrawMouseImage(dword l,r,m,v) {
+    IF (l) pal.left = red; ELSE pal.left = white;
+    IF (r) pal.right = red; ELSE pal.right = white;
+    IF (m) pal.middle = red;
+    ELSE IF (v) pal.middle = yellow;
+    ELSE pal.middle = dgrey;
+    PutPaletteImage(#panels_img_data,IMG_W,IMG_H,FRAME_X+30,FRAME_Y+16,8,#pal);
+}
+
+void DrawControls() {
+    int i, y;
+    for (i=SPEED, y=163; i<=DOUBLE_CLICK; i++, y+=30) {
+        DrawBar(17,y-1,72,20,0xc5bdb9);
+        DrawBar(18,y,35,18,0x7e7e7e);
+        DrawBar(19,y+1,33,16,white);
+        DrawBar(53,y,17,18,0x7887a6);
+        DrawBar(71,y,17,18,0x7887a6);
+        draw_text(58,y+1,0xfefefe,"+");
+        draw_text(76,y+1,0xfefefe,"-");
+        const char *number = itoa(values[i]);
+        int x = 47;
+        for (int j=0; number[j]; j++) x-=8;
+        draw_text(x,y+2,0x333333,number);
+        draw_text(98,y+2,0,labels[i]);
+    }
+    for (i=0, y=256; i<sizeof(check_order); i++, y+=27) {
+        int id = check_order[i];
+        DrawBar(18,y,14,14,0x7e7e7e);
+        DrawBar(19,y+1,12,12,white);
+        IF (values[id]==1) DrawBar(21,y+3,8,8,0x586786);
+        draw_text(40,y,0,labels[id]);
+    }
+}
+
+void ReDraw() {
+    DrawBar(0,0,frame_w,frame_h,0xddd7cf);
+    DrawBar(FRAME_X,FRAME_Y,frame_w-2*FRAME_X,130,FIELD);
+    draw_text(FRAME_X+110,FRAME_Y+25,0x2c343c,"Click on this area to");
+    draw_text(FRAME_X+110,FRAME_Y+45,0x2c343c,"check your mouse buttons");
+    DrawMouseImage(held&MOUSE_LEFT,held&MOUSE_RIGHT,held&MOUSE_MIDDLE,wheel_until!=0);
+    DrawControls();
+    IF (message) draw_text(128,104,0x2c343c,message);
+    present_canvas();
+}
+
+void LoadCfg() {
+    for (int i=0; i<SETTINGS; i++) values[i]=pointer_setting(i,-1);
+}
+
+// Reload on every change so edits from other settings panels survive.
+#define INI_CAP 16384
+static char ini_data[INI_CAP];
+static const char ini_path[] = "/SETTINGS/SYSTEM.INI";
+void SaveCfg(int id,value) {
+    long size = load_bounded(ini_path,ini_data,INI_CAP);
+    IF (size==-3) size=0;
+    const char *section = id==COMMOUSE ? mouse_driver_section : mouse_ini_section;
+    IF (size>=0) size=ini_store(ini_data,section,mouse_ini_keys[id],(int)size,itoa(value),INI_CAP);
+    IF (size<0 || write_ini(ini_path,ini_data,size)<0) message="Could not save settings";
+}
+
+void ApplyCfg(int id,value) {
+    int result=pointer_setting(id,value);
+    IF (result>=0) {
+        values[id]=result;
+        message=NULL;
+        IF (id==COMMOUSE && result==PROBING) message="Detecting serial mouse...";
+        ELSE SaveCfg(id,result);
+    }
+    ReDraw();
+}
+
+void Toggle(int id) {
+    // A second click during detection cancels the pending probe.
+    ApplyCfg(id,values[id]!=1 && values[id]!=PROBING);
+}
+
+void CheckComMouse() {
+    IF (values[COMMOUSE]!=PROBING) return;
+    int result=pointer_setting(COMMOUSE,-1);
+    IF (result==PROBING) return;
+    values[COMMOUSE]=result;
+    message=result==1 ? "Serial mouse detected" : "Serial mouse not found";
+    SaveCfg(COMMOUSE,result==1);
+    ReDraw();
+}
+
+void ClickControl(int x,y) {
+    IF (y>=256) {
+        y-=256;
+        IF (x>=17 && x<430 && y/27<sizeof(check_order) && y%27<15)
+            Toggle(check_order[y/27]);
+        return;
+    }
+    y-=163;
+    IF (x<53 || x>=88 || y<0 || y>=78 || y%30>=18) return;
+    int id=y/30;
+    int step=id==DOUBLE_CLICK ? 8 : 1;
+    int limit=id==DOUBLE_CLICK ? 999 : 64;
+    int value=values[id]+(x<70 ? step : -step);
+    IF (value<0) value=0;
+    IF (value>limit) value=limit;
+    ApplyCfg(id,value);
+}
+
+int Hovered(dword pos) {
+    dword x=(word)pos, y=pos>>16;
+    return x-FRAME_X<frame_w-2*FRAME_X && y-FRAME_Y<130;
+}
+
+void main() {
+    LoadCfg();
+    ReDraw();
+    loop() {
+        qword now;
+        int timed=held || wheel_until || values[COMMOUSE]==PROBING;
+        dword events=wait_input(timed ? 4 : -1,#now);
+        IF (events & WHEEL_EVENTS) {
+            IF (Hovered(read_scroll(events))) {
+                wheel_until=now+10;
+                ReDraw();
+            }
+        } ELSE IF (wheel_until && now>=wheel_until) {
+            wheel_until=0;
+            ReDraw();
+        } ELSE IF (events & KEY_EVENT) {
+            switch (read_scan()) {
+                case 1: return;
+                case 0x3b: Toggle(EMULATION); break;
+                case 0x3c: Toggle(COMMOUSE); break;
+                case 0x3d: Toggle(LEGACY); break;
+            }
+        } ELSE {
+            dword buttons;
+            dword pos=poll_client(#buttons);
+            int inside=Hovered(pos);
+            dword down=inside ? buttons&7 : 0;
+            IF (held!=down) {
+                held=down;
+                ReDraw();
+            } ELSE IF (!inside && (buttons & PRESS)) ClickControl((word)pos,pos>>16);
+            ELSE CheckComMouse();
+        }
+    }
+}

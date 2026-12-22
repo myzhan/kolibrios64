@@ -41,6 +41,19 @@ def check(art):
     keys('esc','delete','ret')
     text('Remove first volume',368,264,'Available slot',bg='365672')
     text('Second volume remains at its original ID',368,283,'64')
+    def command(args):
+        ui.click(32,754)
+        ui.click(100,699)
+        keys(*'tmpdisk','spc',*args,'ret')
+        ui.move(920,550)
+        keys('f5')
+    command('a0s34')
+    text('Console creates a 34 MiB disk',368,264,'34',bg='365672')
+    command('d0x')
+    text('Reject malformed delete',368,264,'34',bg='365672')
+    command('d0')
+    text('Console deletes selected ID',368,264,'Available slot',bg='365672')
+    text('Other disk survives console operations',368,283,'64')
     print('PASS: Virtual disks menu, create two FAT32 volumes, write through Files, F6, remove a single volume')
 
 

@@ -147,6 +147,33 @@ cmm_call_at:                        ; sixth SysV argument is already in r9
         mov     r10,r8
         syscall
         ret
+if used WaitProcess
+WaitProcess:
+        mov     rsi,rdi
+        mov     edi,11                  ; PROC_WAIT_BLOCK
+        mov     eax,10
+        syscall
+        test    rax,rax
+        cmovz   rax,rdx
+        ret
+end if
+if used cmm_screen_pick
+cmm_screen_pick:
+        mov     r10d,edx
+        mov     r8,rsi
+        mov     rdx,[rsi]
+        mov     rsi,rdi
+        mov     edi,SYSTEM_SCREEN_PICK
+        mov     eax,SYS_SYSTEM
+        push    r8                      ; R8 returns the sampled center
+        syscall
+        pop     r8
+        test    rax,rax
+        js      .done
+        mov     [r8],rdx
+.done:
+        ret
+end if
 if used cmm_load_file
 cmm_load_file:
         mov     rsi,rdi

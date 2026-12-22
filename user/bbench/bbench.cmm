@@ -1,0 +1,417 @@
+// BirdBench revision 1. K64 uses byte addresses for work buffers and callbacks.
+extern long native_call(long,long,long,long,long);
+#define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
+extern void present(int,int), draw_text(int,int,dword,const char *);
+extern dword key_event(void), click_event(void), volume_mask(void);
+extern qword clock_ticks(void), clock_ns(void), media_generation(void);
+extern long guarded(long,const char *,addr,qword,qword,qword);
+extern void copy_forward(addr,addr), surface_store(void *,dword);
+extern dword pixels[] __attribute__((visibility("hidden")));
+extern const dword icons[] __attribute__((visibility("hidden")));
+
+enum { W=455,H=282,Y=42,N=17,MB=1048576,INK=0x121212,BG=0xf0f0f0,BLUE=0x4a90e2 };
+
+#define SECT_CPU 0
+#define SECT_GPU 1
+#define SECT_DISK 2
+#define SECT_NUM 3
+#define BB_REVISION 1
+#define SECOND_NS 1000000000
+#define POLL_NS 10000000
+addr buf_a, buf_b;
+dword target, available, stop, closing, menu;
+qword media, hz;
+extern qword rate_per_second(qword count, elapsed_ns, unit_size);
+static const char *const sections[]={"CPU","Graphics","Disk"};
+static const int left[]={16,170,328};
+static char footer[64],root[10],scratch[40],test_file[52],paths[20][52],html[8192],report[64];
+static const char *status;
+
+static char *append(char *dst,const char *s) {
+    while (*s) *dst++=*s++;
+    *dst=0;
+    return dst;
+}
+static char *decimal_digits(char *s,qword n,int digits) {
+    if (n>=10 || digits>1) s=decimal_digits(s,n/10,digits-1);
+    *s++='0'+n%10;
+    *s=0;
+    return s;
+}
+static char *num(char *s,qword n) { return decimal_digits(s,n,1); }
+static void box(int x,int y,int w,int h,dword color) {
+    for (int j=0;j<h;j++) for (int i=0;i<w;i++) pixels[(j+y)*W+x+i]=color;
+}
+static void poll_stop(void) {
+    long e=OS(15,17,0,0,0);
+    if (e&16) closing=stop=1;
+    if ((e&1) && (key_event()>>8)==1) stop=1;
+}
+
+const char *t_name[N], *t_unit[N];
+addr t_fn[N];
+dword t_ref[N], t_sect[N];
+qword t_raw[N], t_score[N];
+byte t_enabled[N], t_done[N];
+int t_count;
+
+void RegisterTest(dword sect, const char *name, const char *unit, dword ref, addr fn)
+{
+	t_sect [t_count] = sect;
+	t_name [t_count] = name;
+	t_unit [t_count] = unit;
+	t_ref  [t_count] = ref;
+	t_fn   [t_count] = fn;
+	t_raw  [t_count] = 0;
+	t_score[t_count] = 0;
+	t_done [t_count] = 0;
+	t_count++;
+}
+
+byte SectionRan(dword sect)      // true if any test here produced a result
+{
+	int i;
+	for (i=0; i<t_count; i++) if (t_sect[i]==sect) && (t_done[i]==1) return 1;
+	return 0;
+}
+byte SectionAllOn(dword sect)
+{
+	int i;
+	for (i=0; i<t_count; i++) if (t_sect[i]==sect) && (!t_enabled[i]) return 0;
+	return 1;
+}
+
+void ToggleSection(dword sect)
+{
+	int i;
+	byte v;
+	v = SectionAllOn(sect);  v = v ^ 1;
+	for (i=0; i<t_count; i++) if (t_sect[i]==sect) t_enabled[i] = v;
+}
+
+void SetAll(byte v)
+{
+	int i;
+	for (i=0; i<t_count; i++) t_enabled[i] = v;
+}
+
+qword bench_t0, bench_now;
+void BenchBegin()
+{
+    bench_t0 = clock_ns();
+    bench_now = bench_t0;
+}
+
+// Keep the original centisecond loop condition and use ns for the rate.
+dword BenchTicks()
+{
+    qword previous = bench_now;
+    bench_now = clock_ns();
+    IF (bench_now-bench_t0 >= SECOND_NS) return 100;
+    IF (bench_now/POLL_NS != previous/POLL_NS) poll_stop();
+    IF (stop) return 100;
+    return (dword)((bench_now-bench_t0)/POLL_NS);
+}
+
+qword PerSecX100(qword count)
+{
+    IF (stop) return 0;
+    return rate_per_second(count, bench_now-bench_t0, 1);
+}
+
+#include "tests_cpu.cmm"
+#include "tests_gpu.cmm"
+#include "tests_disk.cmm"
+#include "cpudb.cmm"
+
+byte SectionSelected(dword sect)
+{
+    int i;
+    for (i=0; i<t_count; i++) if (t_sect[i]==sect) && (t_enabled[i]) return 1;
+    return 0;
+}
+
+void RunOne(int i)
+{
+    qword raw = ((qword (*)(void))t_fn[i])();
+    t_raw[i] = raw;
+    t_done[i] = raw ? 1 : 2;
+    t_score[i] = raw*1000/t_ref[i];
+}
+
+// Preserve K64's integer floor of the geometric mean.
+static qword geometric(int s) {
+    if (!SectionRan(s)) return 0;
+    double product=1;
+    int n=0;
+    qword high=0,low=0;
+    for (int i=0;i<t_count;i++) if (t_sect[i]==s) && (t_done[i]==1) {
+        qword v=t_score[i];
+        if (!v) v=1;
+        product*=v;
+        if (v>high) high=v;
+        n++;
+    }
+    while (low<high) {
+        qword mid=(low+high+1)/2;
+        double trial=1;
+        for (int i=0;i<n;i++) trial*=mid;
+        if (trial<=product) low=mid; else high=mid-1;
+    }
+    return low;
+}
+static char *field(char *p,const char *value,int width) {
+    char *end=p+width;
+    p=append(p,value);
+    while (p<end) *p++=' ';
+    return p;
+}
+static char *chart_row(char *p,const char *name,qword value,const char *info,qword maximum,int odd) {
+    char numeric[24];
+    num(numeric,value);
+    p=field(field(field(p,name,20),numeric,8),info,16);
+    int filled=value<maximum?(int)(26*value/maximum):26;
+    p=append(p,odd?"<font bg=#4a90e2>":"<font bg=#2c7be5>");
+    p=field(p,"",filled);
+    p=append(p,odd?"</font><font bg=#e4e7ec>":"</font><font bg=#cdd2da>");
+    return append(field(p,"",26-filled),"</font>\n");
+}
+
+static char *ExportCompare(char *p)
+{
+    int i;
+    char info[32];
+    qword current=geometric(SECT_CPU), maximum=current;
+    for (i=0;i<cpudb_count;i++)
+        if (cpudb_score[i]>maximum) maximum=cpudb_score[i];
+    p=append(p,"<h3>CPU compare</h3>Other CPUs are examples from the upstream database.\n");
+    append(num(info,hz/1000000)," MHz");
+    p=chart_row(p,"This PC (TSC)",current,info,maximum,0);
+    for (i=0;i<cpudb_count;i++) {
+        append(num(info,cpudb_mhz[i])," MHz");
+        p=chart_row(p,cpudb_name[i],cpudb_score[i],info,maximum,(i+1)&1);
+    }
+    return p;
+}
+
+static char *timestamp(char *p,dword date,dword time) {
+    p=decimal_digits(p,(date>>16)%100,2);
+    p=decimal_digits(p,(date>>8)&255,2);
+    p=decimal_digits(p,date&255,2);
+    *p++='_';
+    p=decimal_digits(p,(time>>16)&255,2);
+    p=decimal_digits(p,(time>>8)&255,2);
+    return decimal_digits(p,time&255,2);
+}
+void ExportHTML() {
+    char *p=append(html,"<html><head><title>BirdBench</title></head><body><h1>BirdBench x86-64</h1>");
+    p=append(append(p,footer),"<br>Single thread. Reference score = 1000.<pre>");
+    for (int s=0;s<3;s++) if (SectionSelected(s)) {
+        p=append(append(p,"<h2>"),sections[s]);
+        if (s==2) p=append(append(p," "),root);
+        p=num(append(p," - "),geometric(s));
+        p=append(p,"</h2>");
+        for (int i=0;i<t_count;i++) if (t_sect[i]==s) && (t_enabled[i]) {
+            if (!t_raw[i]) {p=append(field(p,t_name[i],20),"Unavailable\n");continue;}
+            char info[48];
+            char *fraction=decimal_digits(append(num(info,t_raw[i]/100),"."),t_raw[i]%100,2);
+            append(append(fraction," "),t_unit[i]);
+            p=chart_row(p,t_name[i],t_score[i],info,3000,i&1);
+        }
+    }
+    if (SectionAllOn(SECT_CPU) && geometric(0)) p=ExportCompare(p);
+    p=append(p,"</pre><p>Screen Read uses the compositor. Surface Write measures client memory.</p></body></html>");
+    dword date=(dword)OS(13,0,0,0,0),time=(dword)OS(13,3,0,0,0);
+    for (int dest=0;dest<3;dest++) {
+        if (!dest && !(available&16)) continue;
+        if (dest==2 && !target) break;
+        char *base=append(report,!dest?"/tmp0/":dest==1?"/":root);
+        char *suffix=timestamp(append(base,"bb_"),date,time);
+        for (int j=0;j<10;j++) {
+            append(j?num(append(suffix,"_"),j):suffix,".htm");
+            if (!guarded(5,report,#html,p-html,media,0)) {
+                status=report;
+                if (OS(10,26,"/PROGRAMS/WEBVIEW.BIN",report,0)<0) status="Report saved. WebView unavailable.";
+                return;
+            }
+        }
+    }
+    status="Could not create report on a writable disk.";
+}
+
+void DrawRunStatus(const char *name, int idx, int total)
+{
+    char title[64];
+    char *p=append(append(title,"Running "),name);
+    append(num(append(num(append(p," ("),idx),"/"),total),")");
+    box(0,0,W,H,BG);
+    draw_text(16,12,INK,title);
+    box(16,134,W-32,12,0xd6d6d6);
+    box(16,134,(W-32)*idx/total,12,BLUE);
+    draw_text(156,166,INK,"Esc to cancel");
+    present(W,H);
+}
+
+byte BenchAllocBuffers()
+{
+    long heap=OS(13,57,4*MB,0,0);
+    IF (heap<=0) return 0;
+    buf_a=heap;
+    buf_b=buf_a+2*MB;
+    FOR (dword i=0;i<2*MB;i+=4) ESDWORD[buf_a+i]=i;
+    return 1;
+}
+
+void RunSelected()
+{
+    int i, idx, total, cleanup;
+    total = 0;
+    for (i=0; i<t_count; i++) if (t_enabled[i]) total++;
+    if (total < 1) return;
+    if (media_generation()!=media) {
+        ScanDisks();
+        status="Media changed. Select a disk and run again.";
+        return;
+    }
+    if (!BenchAllocBuffers()) {
+        status="Not enough memory for 4 MiB work buffers.";
+        return;
+    }
+    for (i=0; i<t_count; i++) t_done[i] = 0;
+    stop=0;
+    folder=0;
+    OS(13,99,1,0,1);
+    idx = 0;
+    for (i=0; i<t_count; i++) {
+        if (t_enabled[i]) {
+            idx++;
+            DrawRunStatus(t_name[i], idx, total);
+            RunOne(i);
+            poll_stop();
+            if (stop) break;
+        }
+    }
+    cleanup=folder==1 && change(15,scratch);
+    OS(13,99,1,0,0);
+    // Do not keep four MiB pinned while the report browser starts.
+    OS(13,57,0,0,0);
+    buf_a=buf_b=0;
+    status=footer;
+    if (!stop) ExportHTML();
+    if (cleanup) status="Could not remove benchmark directory.";
+}
+static void check_box(int x,int y,byte checked,byte partial,const char *title) {
+    box(x,y+1,14,14,0x808080);
+    box(x+1,y+2,12,12,0xffffff);
+    if (checked) {
+        for (int j=0;j<4;j++) box(x+2+j,y+7+j,2,2,0x235d9a);
+        for (int j=0;j<7;j++) box(x+5+j,y+10-j,2,2,0x235d9a);
+    } else if (partial) box(x+3,y+7,8,3,BLUE);
+    draw_text(x+20,y,INK,title);
+}
+static void FlatButton(int x,const char *label,int primary) {
+    box(x,220,70,24,primary?BLUE:0xd9d9d9);
+    draw_text(x+20,224,primary?0xffffff:INK,label);
+}
+#define ROW_H 22
+void DrawSectionChecks(dword sect, x, y)
+{
+    int i;
+    check_box(x,y,SectionAllOn(sect),SectionSelected(sect),sections[sect]);
+    box(x-1,y+22,sect==SECT_DISK?116:140,2,0xc4c4c4);
+    y = y + 30;
+    for (i=0; i<t_count; i++) {
+        if (t_sect[i]==sect) {
+            check_box(x,y,t_enabled[i],0,t_name[i]);
+            y = y + ROW_H;
+        }
+    }
+}
+
+void draw_window() {
+    box(0,0,W,H,BG);
+    for (int s=0;s<SECT_NUM;s++) {
+        int ix=s==0?67:s==1?225:362;
+        for (int j=0;j<1024;j++) pixels[(6+j/32)*W+ix+j%32]=icons[s*1024+j];
+        DrawSectionChecks(s,left[s],52);
+    }
+    box(328,192,112,22,0xffffff);
+    draw_text(332,195,INK,root);
+    draw_text(424,195,INK,"v");
+    FlatButton(16,"All",0);FlatButton(95,"None",0);FlatButton(369,"Run",1);
+    box(0,257,W,2,0xc4c4c4);
+    draw_text(16,263,INK,status);
+    if (menu) {
+        int j=0;
+        for (int slot=0;slot<14;slot++) if (available&(1u<<slot)) {
+            char label[10];
+            volume_name(label,slot);
+            box(326,j*19,116,19,slot==(int)target?BLUE:0xffffff);
+            draw_text(334,j*19+1,INK,label);
+            j++;
+        }
+    }
+    present(W,H);
+}
+static void choose(int x,int y) {
+    if (menu) {
+        menu=0;
+        if (x>=326 && x<442) {
+            int j=0;
+            for (int slot=0;slot<14;slot++) if (available&(1u<<slot))
+                if (j++==y/19) {target=slot;volume_name(root,slot);break;}
+        }
+        return;
+    }
+    if (y>=220 && y<244) {
+        if (x>=16 && x<86) SetAll(1);
+        if (x>=95 && x<165) SetAll(0);
+        if (x>=369 && x<439) RunSelected();
+        return;
+    }
+    if (x<16 || x>=440) return;
+    int s=x<170?0:x<328?1:2;
+    if (y>=50 && y<74) {
+        ToggleSection(s);
+    } else if (s==2 && y>=192 && y<214) {
+        ScanDisks();
+        menu=1;
+    } else if (y>=80 && y<212) {
+        int row=(y-80)/ROW_H;
+        for (int i=0; i<t_count; i++) if (t_sect[i]==s) && (row--==0) {
+            t_enabled[i]^=1;
+            break;
+        }
+    }
+}
+void main()
+{
+    cpudb_init();
+    Register_CPU();
+    Register_GPU();
+    Register_DISK();
+    SetAll(1);
+    ScanDisks();
+    long frequency=OS(13,118,0,0,0);
+    hz=frequency>0?(qword)frequency:0;
+    char *p=num(append(footer,"TSC "),hz/1000000);
+    p=num(append(p," MHz   RAM "),OS(13,85,0,0,0)/MB);
+    dword size=(dword)OS(13,9,0,0,0);
+    p=num(append(p," MiB   Screen "),size&65535);
+    num(append(p,"x"),size>>16);
+    status=footer;
+    while (!closing) {
+        draw_window();
+        long e=OS(15,1|2|16|2048,-1,0,0);
+        if (e<0 || (e&16)) break;
+        if (e&1) {
+            dword k=key_event()>>8;
+            if (k==1) {if (menu) menu=0;else break;}
+            if (k==28 && !menu) RunSelected();
+        }
+        if (e&2) {
+            dword pos=click_event();
+            if (pos!=~0u) choose(pos&65535,pos>>16);
+        }
+    }
+}

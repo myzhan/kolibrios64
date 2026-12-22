@@ -9,10 +9,10 @@ cmm_entry:
         push rbx
         sub rsp, 72
         test rdi, rdi
-        je cmm_LBB0_110
+        je cmm_LBB0_117
         mov r14, rdi
         cmp byte[rdi], 64
-        jne cmm_LBB0_110
+        jne cmm_LBB0_117
         push 1
         pop rax
         xor r12d, r12d
@@ -31,7 +31,7 @@ cmm_LBB0_3:
         lea r8d, [rsi - 97]
         mov rdi, rdx
         cmp r8b, 5
-        ja cmm_LBB0_110
+        ja cmm_LBB0_117
 cmm_LBB0_6:
         shl r12, 4
         add r12, rdi
@@ -45,7 +45,7 @@ cmm_LBB0_7:
         cmp ebx, 129
         setae cl
         or cl, al
-        jne cmm_LBB0_110
+        jne cmm_LBB0_117
         push 13
         pop rdi
         push 9
@@ -60,7 +60,7 @@ cmm_LBB0_7:
         cmp eax, 3407872
         setb dl
         or dl, cl
-        jne cmm_LBB0_110
+        jne cmm_LBB0_117
         mov edx, eax
         shr edx, 16
         mov ecx, 800
@@ -75,7 +75,7 @@ cmm_LBB0_7:
         and qword[cmm_popup+7192], 0
         and dword[cmm_popup+7184], 0
         cmp eax, 28
-        jl cmm_LBB0_110
+        jl cmm_LBB0_117
         mov r9, r12
         shr r9, 28
         mov eax, r12d
@@ -229,7 +229,7 @@ cmm_LBB0_32:
         mov r8d, r15d
 cmm_LBB0_34:
         cmp dword[cmm_popup+7184], 0
-        je cmm_LBB0_110
+        je cmm_LBB0_117
         mov ebx, dword[cmm_popup+7176]
         xor ecx, ecx
         mov eax, 0
@@ -292,7 +292,7 @@ cmm_LBB0_41:
         pop r8
         call cmm_call
         test rax, rax
-        jne cmm_LBB0_110
+        jne cmm_LBB0_117
         cmp r14d, -23
         push -24
         pop rax
@@ -303,7 +303,7 @@ cmm_LBB0_41:
         lea rsi, [frame]
 cmm_LBB0_43:
         cmp edx, eax
-        je cmm_LBB0_109
+        je cmm_LBB0_116
         xor edi, edi
 cmm_LBB0_45:
         cmp ecx, edi
@@ -328,7 +328,7 @@ cmm_LBB0_46:
         inc edx
         add rsi, rdi
         jmp cmm_LBB0_43
-cmm_LBB0_109:
+cmm_LBB0_116:
         lea rdx, [frame]
         push 13
         pop rdi
@@ -339,7 +339,7 @@ cmm_LBB0_109:
         call cmm_call
         test rax, rax
         je cmm_LBB0_52
-cmm_LBB0_110:
+cmm_LBB0_117:
         add rsp, 72
         pop rbx
         pop r12
@@ -369,7 +369,7 @@ cmm_LBB0_52:
         call cmm_call
 cmm_LBB0_53:
         cmp dword[cmm_popup+7184], 0
-        je cmm_LBB0_108
+        je cmm_LBB0_115
         mov r15d, dword[cmm_popup+7168]
         mov r13d, dword[cmm_popup+7172]
         mov r12d, dword[cmm_popup+7176]
@@ -540,7 +540,7 @@ cmm_LBB0_66:
         mov r14, rax
         mov rax, -9223372036854775792
         test r14, rax
-        jne cmm_LBB0_110
+        jne cmm_LBB0_117
         test r14d, 100663311
         je cmm_LBB0_53
         bt r14d, 25
@@ -571,37 +571,36 @@ cmm_LBB0_66:
         cmp eax, 2
         setge sil
         test dl, sil
-        je cmm_LBB0_107
+        je cmm_LBB0_114
         jmp cmm_LBB0_75
 cmm_LBB0_69:
         and dword[cmm_popup+7196], 0
-cmm_LBB0_107:
+cmm_LBB0_114:
         and dword[cmm_popup+7184], 0
         jmp cmm_LBB0_53
 cmm_LBB0_91:
         mov ebx, dword[cmm_popup+7188]
         test r14b, 8
         jne cmm_LBB0_92
-        push 2
-        pop rdi
-        call cmm_read_input
-        shr rax, 32
-        cmp al, 1
-        je cmm_LBB0_107
-        movzx eax, al
-        cmp eax, 80
-        je cmm_LBB0_104
-        cmp eax, 71
+        call cmm_box_event
+        mov rdx, rax
+        shr rdx, 32
+        movzx ecx, dl
+        test al, al
+        je cmm_LBB0_94
+        cmp dl, 1
+        je cmm_LBB0_114
+        cmp ecx, 80
         je cmm_LBB0_100
-        cmp eax, 72
-        je cmm_LBB0_102
-        cmp eax, 79
-        je cmm_LBB0_101
-        cmp eax, 28
+        cmp ecx, 71
+        je cmm_LBB0_109
+        cmp ecx, 72
+        je cmm_LBB0_111
+        cmp ecx, 79
+        je cmm_LBB0_110
+        cmp ecx, 28
         jne cmm_LBB0_53
-        inc ebx
-        mov dword[cmm_popup+7196], ebx
-        jmp cmm_LBB0_107
+        jmp cmm_LBB0_108
 cmm_LBB0_92:
         push 13
         pop rdi
@@ -615,9 +614,9 @@ cmm_LBB0_92:
         cdq
         idiv r13d
         add ebx, edx
-cmm_LBB0_105:
+cmm_LBB0_101:
         mov eax, ebx
-cmm_LBB0_103:
+cmm_LBB0_112:
         cdq
         idiv r13d
         mov edi, edx
@@ -635,11 +634,11 @@ cmm_LBB0_75:
         setge dl
         and dl, al
         cmp dl, 1
-        jne cmm_LBB0_106
+        jne cmm_LBB0_113
         mov eax, dword[cmm_popup+7180]
         lea edx, [rax - 2]
         cmp ecx, edx
-        jge cmm_LBB0_106
+        jge cmm_LBB0_113
         add ecx, -2
         mov edx, dword[cmm_popup+7192]
         add eax, -4
@@ -665,26 +664,43 @@ cmm_LBB0_90:
         inc rdi
         add rsi, 24
         jmp cmm_LBB0_78
-cmm_LBB0_106:
+cmm_LBB0_113:
         test bx, 1792
         je cmm_LBB0_53
-        jmp cmm_LBB0_107
+        jmp cmm_LBB0_114
+cmm_LBB0_94:
+        cmp dl, 1
+        je cmm_LBB0_114
+        cmp ecx, 28
+        je cmm_LBB0_108
+        cmp ecx, 71
+        je cmm_LBB0_109
+        cmp ecx, 72
+        je cmm_LBB0_111
+        cmp ecx, 79
+        je cmm_LBB0_110
+        cmp ecx, 80
+        jne cmm_LBB0_53
 cmm_LBB0_100:
+        inc ebx
+        jmp cmm_LBB0_101
+cmm_LBB0_109:
         xor edi, edi
         call cmm_menu_select
         jmp cmm_LBB0_53
-cmm_LBB0_101:
+cmm_LBB0_110:
         dec r13d
         mov edi, r13d
         call cmm_menu_select
         jmp cmm_LBB0_53
-cmm_LBB0_102:
+cmm_LBB0_111:
         lea eax, [rbx + r13]
         dec eax
-        jmp cmm_LBB0_103
-cmm_LBB0_104:
+        jmp cmm_LBB0_112
+cmm_LBB0_108:
         inc ebx
-        jmp cmm_LBB0_105
+        mov dword[cmm_popup+7196], ebx
+        jmp cmm_LBB0_114
 cmm_LBB0_84:
         test bx, 1792
         je cmm_LBB0_85
@@ -700,12 +716,12 @@ cmm_LBB0_86:
         jne cmm_LBB0_53
         test ecx, ecx
         je cmm_LBB0_53
-        jmp cmm_LBB0_107
+        jmp cmm_LBB0_114
 cmm_LBB0_85:
         call cmm_menu_select
         mov al, 1
         jmp cmm_LBB0_86
-cmm_LBB0_108:
+cmm_LBB0_115:
         movsxd rsi, dword[cmm_popup+7196]
         and dword[cmm_popup+7196], 0
         xor edi, edi

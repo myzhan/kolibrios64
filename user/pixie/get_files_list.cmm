@@ -1,0 +1,128 @@
+// Keep names in the growable native heap. Only indices move during sorting.
+int AddEntry(addr name, dword size)
+{
+    static dword slots;
+    IF (list.count == slots) {
+        dword next = slots ? slots * 2 : 32;
+        IF (next > CAPACITY) next = CAPACITY;
+        long base = OS(SYS_SYSTEM, HEAP_RESIZE, next * NAME_BYTES, 0, 0);
+        IF (base <= 0) return 0;
+        buf = base;
+        slots = next;
+    }
+    files_mas[list.count] = list.count;
+    memcpy((void *)ItemName(list.count), (const void *)name, size+1);
+    list.count++;
+    return 1;
+}
+
+// Partition as in Pixie, breaking case-insensitive ties by directory order.
+// Recurse on the shorter partition to bound stack use for sorted folders.
+void SortByName(int a, b)
+{
+    WHILE (a < b) {
+        files_mas[(a+b)/2] >< files_mas[b];
+        int i = a;
+        FOR (int j = a; j < b; j++) {
+            int cmp = compare(ItemName(j), ItemName(b));
+            IF (cmp < 0) || (!cmp && files_mas[j] < files_mas[b]) {
+                files_mas[i] >< files_mas[j];
+                i++;
+            }
+        }
+        files_mas[i] >< files_mas[b];
+        IF (i-a < b-i) {
+            SortByName(a, i-1);
+            a = i+1;
+        } else {
+            SortByName(i+1, b);
+            b = i-1;
+        }
+    }
+}
+
+void SetOpenedFileFirst(addr opened_filename)
+{
+    FOR (int i=0; i<(int)list.count; i++) {
+        IF (!compare(opened_filename, ItemName(i))) {
+            // Keep the remaining tracks in alphabetical order.
+            WHILE (i > 0) {
+                files_mas[i-1] >< files_mas[i];
+                i--;
+            }
+            return;
+        }
+    }
+}
+
+addr EntryName()
+{
+    IF (entry_name[0]) return #entry_name;
+    // FAT alias fallback when the long name is absent.
+    addr raw = #folder_entry + 16;
+    dword n = 0;
+    FOR (int i=0; i<8 && DSBYTE[raw+i]!=' '; i++) entry_name[n++] = DSBYTE[raw+i];
+    IF (DSBYTE[raw+8]!=' ') {
+        entry_name[n++] = '.';
+        FOR (int i=8; i<11 && DSBYTE[raw+i]!=' '; i++) entry_name[n++] = DSBYTE[raw+i];
+    }
+    entry_name[n] = 0;
+    return #entry_name;
+}
+
+void OpenDirectory(long fd, addr leaf, dword prefix)
+{
+    long result = 0;
+    list.count = 0;
+    IF (leaf) && (!AddEntry(leaf,length(leaf))) {
+        status = "Out of memory";
+        return;
+    }
+    WHILE (list.count < CAPACITY) {
+        result = ReadFolderEntry(fd);
+        IF (result <= 0) break;
+        IF (folder_entry[0] & DIR) continue;
+        addr name = EntryName();
+        dword n = length(name);
+        IF (!supported(name)) || (prefix+n+(work_folder[prefix-1]!='/') >= PATH) continue;
+        IF (leaf) && (!compare(leaf,name)) memcpy((void *)buf,(const void *)name,n+1);
+        else IF (!AddEntry(name,n)) { status = "Out of memory"; break; }
+    }
+    IF (result < 0) status = "Could not read every entry";
+    else IF (!list.count) status = "No supported audio files";
+    SortByName(0, (int)list.count-1);
+}
+
+void EventOpenFolder(const char *path) {
+    dword size = length((addr)path);
+    IF (!size || size >= PATH) { status = "Path is too long"; return; }
+    qword info[8];
+    IF (OS(SYS_STAT, path, info, 0, 0)) { status = "Could not open path"; return; }
+    int is_folder = (info[1] & DIR) != 0;
+    const char *leaf = is_folder ? 0 : basename(path);
+    IF (leaf && !supported((addr)leaf)) { status = "Open an MP3, WAV or XM file"; return; }
+    IF (leaf && length((addr)leaf) >= NAME_BYTES) { status = "File name is too long"; return; }
+    dword prefix = leaf ? (dword)(leaf - path) : size;
+    IF (!prefix) { status = "Use an absolute file path"; return; }
+    char folder[PATH];
+    memcpy(folder, path, prefix);
+    IF (prefix > 1 && folder[prefix - 1] == '/' && folder[prefix - 2] != ':') --prefix;
+    folder[prefix] = 0;
+    long generation = media_generation();
+    long fd = OS(SYS_OPEN, folder, 0, 0, 0);
+    IF (fd < 0) { status = "Could not open folder"; return; }
+    remember_position();
+    EventStopPlaying();
+    current_playing_file_n = NO_TRACK;
+    list.cur_y = list.first = 0;
+    folder_generation = generation;
+    status = 0;
+    memcpy(work_folder, folder, prefix + 1);
+    OpenDirectory(fd, (addr)leaf, prefix);
+    OS(SYS_CLOSE, fd, 0, 0, 0);
+    place();
+    IF (leaf) && (list.count) {
+        SetOpenedFileFirst((addr)leaf);
+        EventStartPlayingSelectedItem();
+    }
+}

@@ -1,0 +1,365 @@
+// Adapted from KolibriOS develop/clipview/clipview.c.
+// Native slots expose metadata and revision-checked slices separately.
+#define T_COLUMNS_TITLE "#       Size    Type      Contents"
+#define LIST_Y 54
+#define LINE_H 20
+#define DETAIL_ROWS 12
+#define BUTTON_Y 269
+#define FOOTER 295
+#define TITLE 0xade8f4
+#define MUTED 0xacbccd
+#define INK 0xe9edf2
+
+enum { BT_DELETE_LAST = 10, BT_DELETE_ALL, BT_LIST_LEFT, BT_LIST_RIGHT };
+enum { SLOT_DATA_TYPE_TEXT, SLOT_IMAGE, SLOT_RAW, SLOT_FILES };
+enum { LIST_VIEW, TEXT_VIEW, HEX_VIEW, IMAGE_VIEW };
+enum { KEY_EVENT=1, POINTER_EVENT=2, CLIP_EVENT=16384 };
+enum { PGUP=0x149, PGDN=0x151, F4=0x3e, F5=0x3f };
+
+struct LIST {
+    int count, first, visible;
+} list = {0, 0, 10};
+
+struct clipboard_data {
+    dword type, encoding;
+    int size;
+} cdata;
+
+extern const int tiny_limit, cedit_limit, image_limit;
+extern int clip_count(qword *);
+extern int clip_read(int, byte *, int, qword, qword, struct clipboard_data *);
+extern void clip_pop(qword);
+extern void clip_clear();
+extern long resize_heap(int);
+extern long spawn_editor(const char *, const char *);
+extern int wait_input();
+extern int read_scan();
+extern dword poll_press();
+extern void clear_canvas();
+extern void present_canvas();
+extern void draw_text(int, int, dword, const char *);
+extern void fill_box(int, int, int, dword, int);
+extern char *append_number(char *, qword);
+extern int to_utf8(char *text, byte *buffer, int length, dword codec, int capacity);
+
+const char *data_type[] = {"Text", "Image", "Raw", "Files"};
+const char *encodings[] = {"UTF-8", "CP866", "CP1251", "KOI8-R"};
+const char *buttons[] = {"Delete last", "Delete all", "Previous page", "Next page"};
+const char heading[] = "Clipboard Viewer";
+const char image_hint[] = "Tab: Image / Hex   Esc: Back";
+qword revision;
+int selection, mode, offset, editor_failed;
+byte slot_data[DETAIL_ROWS*64 + 3];
+char line_text[64*3 + 1];
+byte scratch[64*3];
+
+int ReadMetadata(int slot_id)
+{
+    cdata.size = clip_read(slot_id, NULL, 0, revision, -1, &cdata);
+    return cdata.size >= 0;
+}
+
+int ReadPage(int slot_id, int start, int span)
+{
+    // Up to three extra bytes complete a UTF-8 scalar across a page.
+    return clip_read(slot_id, slot_data, span+3, revision, start, &cdata) >= 0;
+}
+
+void TextBytes(int pos, int count)
+{
+    int end = pos + count;
+    int n = 0;
+    dword codec = cdata.type == SLOT_DATA_TYPE_TEXT ? cdata.encoding : 255;
+    IF (!codec) {
+        while (pos < end && (slot_data[pos]&0xc0)==0x80) pos++;
+        int limit = end + 3;
+        while (pos < end && end < limit && end < cdata.size-offset &&
+               (slot_data[end]&0xc0)==0x80) end++;
+    }
+    while (pos < end) {
+        byte ch = slot_data[pos++];
+        if (ch < 32 || ch == 127 || (codec > 3 && ch >= 128)) ch = '.';
+        line_text[n++] = ch;
+    }
+    if (codec && codec <= 3) n = to_utf8(line_text, scratch, n, codec, sizeof(scratch));
+    line_text[n] = 0;
+}
+
+void HexBytes(int pos, int count)
+{
+    const char *digits = "0123456789ABCDEF";
+    int n = 0;
+    while (count--) {
+        byte ch = slot_data[pos++];
+        line_text[n++] = digits[ch >> 4];
+        line_text[n++] = digits[ch & 15];
+        line_text[n++] = ' ';
+    }
+    line_text[n] = 0;
+}
+
+int FileSummary()
+{
+    if (cdata.size <= 24 || ESDWORD[#slot_data] != 0x31464c4b) return 0;
+    dword action = ESDWORD[#slot_data+4];
+    dword count = ESDWORD[#slot_data+16];
+    if (!count || (action != 3 && action != 4)) return 0;
+    const char *label = action == 4 ? "Copy " : "Move ";
+    char *p = line_text;
+    while (*label) *p++ = *label++;
+    p = append_number(p, count);
+    label = " from ";
+    while (*label) *p++ = *label++;
+    for (int i=24; i<48 && i<cdata.size && slot_data[i]>=32; i++)
+        *p++ = slot_data[i];
+    *p = 0;
+    return 1;
+}
+
+int SelectList_DrawLine(int i)
+{
+    int yyy = i*LINE_H + LIST_Y;
+    int slot_id = list.first + i;
+    if (slot_id >= list.count || !ReadMetadata(slot_id) || !ReadPage(slot_id,0,45))
+        return 0;
+    draw_text(24, yyy, INK, itoa(slot_id));
+    draw_text(88, yyy, INK, itoa(cdata.size));
+    const char *label = cdata.type <= SLOT_FILES ? data_type[cdata.type] : "Unknown";
+    if (cdata.type == SLOT_DATA_TYPE_TEXT && cdata.encoding <= 3)
+        label = encodings[cdata.encoding];
+    draw_text(152, yyy, INK, label);
+    if (cdata.type != SLOT_FILES || !FileSummary())
+        TextBytes(0, cdata.size < 45 ? cdata.size : 45);
+    draw_text(232, yyy, INK, line_text);
+    return 1;
+}
+
+void ClipViewSelectListDraw()
+{
+    int i, list_last;
+    if (list.count > list.visible) list_last = list.visible; else list_last = list.count;
+    for (i=0; i<list_last; i++)
+        if (!SelectList_DrawLine(i)) break;
+    for (i=0; i<4; i++) {
+        int x = 24 + i*144;
+        fill_box(x, BUTTON_Y, 136, 0x365672, 28);
+        draw_text(x+8, BUTTON_Y+6, INK, buttons[i]);
+    }
+}
+
+// ANIMAGE stores a 28-byte header followed by packed BGR24 pixels.
+int DrawImage(addr image)
+{
+    if (clip_read(selection, (byte *)image, cdata.size, revision, -1, &cdata) != cdata.size ||
+        cdata.type != SLOT_IMAGE || ESDWORD[image] != (dword)cdata.size ||
+        ESDWORD[image+4] != 1 || ESDWORD[image+16] != 24) return 0;
+    qword sw = ESDWORD[image+8], sh = ESDWORD[image+12];
+    if (!sw || !sh || sw > (qword)cdata.size || sh > (qword)cdata.size ||
+        sw*sh*3+28 != (qword)cdata.size) return 0;
+
+    qword w = sw < 592 ? sw : 592;
+    qword h = w*sh/sw;
+    if (h > 230) {
+        h = 230;
+        w = h*sw/sh;
+    }
+    if (!w) w = 1;
+    if (!h) h = 1;
+    dword *dest = frame + (57+(230-h)/2)*640 + 24+(592-w)/2;
+    for (qword y=0; y<h; y++) {
+        addr row = image+28+(y*sh/h)*sw*3;
+        for (qword x=0; x<w; x++) {
+            addr pixel = row+(x*sw/w)*3;
+            dest[x] = ESWORD[pixel] | (ESBYTE[pixel+2]<<16);
+        }
+        dest += 640;
+    }
+    return 1;
+}
+
+void ImagePreview()
+{
+    int ok = 0;
+    if (cdata.size >= 28 && cdata.size <= image_limit) {
+        long image = resize_heap(cdata.size);
+        if (image > 0) {
+            ok = DrawImage(image);
+            resize_heap(0);
+        }
+    }
+    if (!ok) draw_text(24,65,TITLE,"Image preview unavailable.");
+}
+
+int RowBytes()
+{
+    return mode == TEXT_VIEW ? 64 : 16;
+}
+
+void DrawWindowContent()
+{
+    clear_canvas();
+    draw_text(24,14,TITLE,heading);
+    if (!mode) {
+        offset = 0;
+        draw_text(24,34,MUTED,T_COLUMNS_TITLE);
+        ClipViewSelectListDraw();
+    } else {
+        draw_text(24,37,MUTED,cdata.type == SLOT_IMAGE ? image_hint :
+                  "Tab: Text / Hex   Page Up / Down: Scroll   Esc: Back");
+        if (mode == IMAGE_VIEW) ImagePreview();
+        else {
+            int width = RowBytes();
+            if (!ReadPage(selection, offset, width*DETAIL_ROWS)) return;
+            for (int i=0; i<DETAIL_ROWS; i++) {
+                int pos = i*width;
+                int n = cdata.size-offset-pos;
+                if (n <= 0) break;
+                if (n > width) n = width;
+                if (mode == TEXT_VIEW) TextBytes(pos,n);
+                else HexBytes(pos,n);
+                draw_text(24,67+i*18,INK,line_text);
+            }
+            if (cdata.type == SLOT_DATA_TYPE_TEXT) {
+                if (cdata.size > cedit_limit)
+                    draw_text(24,FOOTER,MUTED,"Preview only. Text exceeds the 320 KiB editor limit.");
+                else {
+                    draw_text(448,FOOTER,TITLE,cdata.size > tiny_limit ?
+                              "F4: Open in CEdit" : "F4 Tinypad  F5 CEdit");
+                    if (editor_failed) draw_text(24,FOOTER,MUTED,"Could not start editor.");
+                }
+            }
+        }
+    }
+    present_canvas();
+}
+
+void Refresh()
+{
+    qword current;
+    int count = clip_count(&current);
+    if (current == revision) return;
+    revision = current;
+    list.count = count;
+    while (list.first && list.first >= list.count) list.first -= list.visible;
+    if (mode) {
+        if (selection >= count || !ReadMetadata(selection)) mode = LIST_VIEW;
+        else if (offset >= cdata.size) offset = 0;
+    }
+    DrawWindowContent();
+}
+
+void EventDeleteLastSlot()
+{
+    clip_pop(revision);
+    Refresh();
+}
+
+void EventDeleteAllSlots()
+{
+    clip_clear();
+    Refresh();
+}
+
+void ListButton(int id)
+{
+    switch (id) {
+        case BT_DELETE_LAST: EventDeleteLastSlot(); return;
+        case BT_DELETE_ALL: EventDeleteAllSlots(); return;
+        case BT_LIST_LEFT:
+            if (list.first < list.visible) return;
+            list.first -= list.visible;
+            break;
+        case BT_LIST_RIGHT:
+            if (list.first + list.visible >= list.count) return;
+            list.first += list.visible;
+            break;
+    }
+    DrawWindowContent();
+}
+
+void EventOpenAsText(int slot_id)
+{
+    if (slot_id >= list.count) return;
+    if (!ReadMetadata(slot_id)) {
+        Refresh();
+        return;
+    }
+    selection = slot_id;
+    mode = cdata.type == SLOT_IMAGE ? IMAGE_VIEW : TEXT_VIEW;
+    offset = editor_failed = 0;
+    DrawWindowContent();
+}
+
+void OpenEditor(int key)
+{
+    if (cdata.type != SLOT_DATA_TYPE_TEXT || cdata.size > cedit_limit) return;
+    const char *path = key == F5 || cdata.size > tiny_limit ?
+                       "/PROGRAMS/CEDIT.BIN" : "/PROGRAMS/TINYPAD.BIN";
+    const char *prefix = "--clipboard ";
+    char args[56];
+    char *p = args;
+    while (*prefix) *p++ = *prefix++;
+    p = append_number(p, selection);
+    *p++ = ' ';
+    append_number(p, revision);
+    if (spawn_editor(path, args) < 0) {
+        editor_failed = 1;
+        DrawWindowContent();
+    }
+}
+
+void Click(int x, int y)
+{
+    if (mode) {
+        if (y >= FOOTER && x >= 440 && x < 616) OpenEditor(F4);
+    } else if (y >= LIST_Y && y < LIST_Y + LINE_H*list.visible) {
+        if (x >= 24 && x < 616) EventOpenAsText(list.first+(y-LIST_Y)/LINE_H);
+    } else if (y >= BUTTON_Y && y < BUTTON_Y+28) {
+        x -= 24;
+        if (x >= 0 && x < 4*144 && x%144 < 136) ListButton(BT_DELETE_LAST+x/144);
+    }
+}
+
+void DetailKey(int key)
+{
+    int span = RowBytes()*DETAIL_ROWS;
+    if (key == 1) {
+        mode = LIST_VIEW;
+    } else if (key == 15) {
+        if (mode != HEX_VIEW) mode = HEX_VIEW;
+        else mode = cdata.type == SLOT_IMAGE ? IMAGE_VIEW : TEXT_VIEW;
+        offset = 0;
+    } else if (key == F4 || key == F5) {
+        OpenEditor(key);
+        return;
+    } else if (mode == IMAGE_VIEW) return;
+    else if (key == PGUP && offset >= span) offset -= span;
+    else if (key == PGDN && offset+span < cdata.size) offset += span;
+    else return;
+    DrawWindowContent();
+}
+
+void main()
+{
+    revision = -1;
+    Refresh();
+    loop() {
+        int events = @wait_input();
+        if (events & CLIP_EVENT) Refresh();
+        else if (events & KEY_EVENT) {
+            int key = @read_scan();
+            if (key & 0x80) continue;
+            if (mode) DetailKey(key);
+            else switch (key) {
+                case 1: return;
+                case 0x153: ListButton(BT_DELETE_LAST); break;
+                case PGUP: ListButton(BT_LIST_LEFT); break;
+                case PGDN: ListButton(BT_LIST_RIGHT); break;
+            }
+        } else if (events & POINTER_EVENT) {
+            dword pos = @poll_press();
+            if (pos == 0xffffffff) Refresh();
+            else Click(pos & 65535, pos >> 16);
+        }
+    }
+}

@@ -110,6 +110,15 @@ static void cmm_draw_grip(void) {
     }
 }
 #endif
+enum { ZPOS_DESKTOP=-2, ZPOS_ALWAYS_BACK=-1, ZPOS_NORMAL=0, ZPOS_ALWAYS_TOP=1 };
+static int cmm_layer;
+static int SetWindowLayerBehaviour(int pid,int layer) {
+    if (layer<ZPOS_DESKTOP || layer>ZPOS_ALWAYS_TOP || pid<-1) return 0;
+    int self=pid==-1 || !pid;
+    if ((!self || frame_w) && cmm_call(13,99,1,self ? 0 : pid,layer)) return 0;
+    if (self) cmm_layer=layer;
+    return 1;
+}
 static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
                                 const char *title,int flags) {
 #ifdef CMM_RESIZE
@@ -119,7 +128,7 @@ static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
     } else {
         if (!cmm_min_size || w<(word)cmm_min_size || h<(int)(cmm_min_size>>16) ||
             w>65535 || h>65535 || !cmm_reserve_canvas((long)w*h)) ExitProcess();
-        if (cmm_call(13,31,w|((long)h<<16),(word)x|((long)(word)y<<16),0)<0 ||
+        if (cmm_call(13,31,w|((long)h<<16),(word)x|((long)(word)y<<16),cmm_layer)<0 ||
             cmm_call(13,99,7,0,cmm_min_size)<0) ExitProcess();
         cmm_left=x; cmm_top=y;
         frame_w=w; frame_h=h;
@@ -127,7 +136,7 @@ static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
 #else
     if (w<1 || h<1 || w>65535 || h>65535 || (long)w*h>480000 || (long)w*h>cmm_frame_pixels) ExitProcess();
     if (frame_w!=(unsigned)w || frame_h!=h || cmm_left!=x || cmm_top!=y) {
-        if (cmm_call(13,31,w|((long)h<<16),(word)x|((long)(word)y<<16),0)<0) ExitProcess();
+        if (cmm_call(13,31,w|((long)h<<16),(word)x|((long)(word)y<<16),cmm_layer)<0) ExitProcess();
         cmm_left=x; cmm_top=y;
         frame_w=w;
         frame_h=h;

@@ -27,7 +27,8 @@ def prepare(disk):
         local = Path(tmp)
         for path, data in (('/DOCS/NEEDLE2.BIN', b'second'),
                            ('/DOCS/DEEP/NEEDLE.TXT', b'deep content'),
-                           ('/DOCS/DEEP/OTHER.TXT', b'other')):
+                           ('/DOCS/DEEP/OTHER.TXT', b'other'),
+                           ('/DOCS/Long Folder/File With Spaces.txt', b'long file')):
             file = local / path.split('/')[-1]
             file.write_bytes(data)
             manifest[path] = str(file)
@@ -91,6 +92,10 @@ def check(art):
     frame('parent', lambda image: has_text(image, 332, 352, '/DOCS/DEEP'))
     keys('esc')
     frame('back', lambda image: has_text(image, 216, 238, 'Search'))
+    keys('delete', *'spaces', 'ret')
+    frame('long-path', lambda image: has_text(image, 216, 518, '1')
+          and has_text(image, 222, 327, '/DOCS/Long Folder/File With Spaces.txt', TEXT, SELECTED)
+          and has_text(image, 361, 518, 'F9 opens the result in Files.', MUTED))
     keys('tab', 'delete', 'slash', *'missing', 'ret')
     frame('invalid-path', lambda image: has_text(
         image, 361, 518, 'Cannot open the starting directory.', MUTED))

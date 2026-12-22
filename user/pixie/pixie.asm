@@ -14,6 +14,7 @@ include '../common/events.inc'
 include '../common/screen.inc'
 include '../common/system.inc'
 include '../common/decimal.inc'
+include '../common/dirent.inc'
 
 FILE_DIALOG_LONG = 1
 FILE_DIALOG_FILTERED = 1
@@ -25,18 +26,35 @@ dialog_reader rq 1
 dialog_arg  rb 32 + 256
 dialog_path rb PROCESS_PATH_BYTES
 align 16
-pixie_bss = $
+folder_entry rb UTF8_DIRENT_LONG_SIZE
+entry_name = folder_entry + UTF8_DIRENT_NAME
+assert UTF8_DIRENT_LONG_NAME_BYTES = 984
+CMM_DATA = $
 end virtual
-pixels = frame
 
 start:
         cld
         and     rsp,-16
-        call    pixie_main
-        mov     edi,eax
+        mov     r8,rdi
+        lea     rsi,[cmm_initial]
+        lea     rdi,[cmm_rw]
+        mov     ecx,cmm_initial_end-cmm_initial
+        rep     movsb
+        mov     rdi,r8
+        call    cmm_entry
+        xor     edi,edi
         mov     eax,SYS_EXIT
         syscall
         ud2
+
+ReadFolderEntry:
+        mov     rsi,rdi
+        mov     edi,SYSTEM_READDIR_UTF8_LONG
+        lea     rdx,[folder_entry]
+        mov     r10d,UTF8_DIRENT_LONG_SIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        ret
 
 picked_file:
         sub     rsp,8
@@ -144,6 +162,8 @@ memmove:
 
 include '../common/open-dialog.inc'
 include '../common/native-calls.inc'
+cmm_call = native_call
+cmm_ticks = clock_ticks
 include '../common/ini.inc'
 TEXT_CYRILLIC_UTF8 = 1
 include '../common/text.inc'

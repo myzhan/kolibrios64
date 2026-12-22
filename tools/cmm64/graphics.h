@@ -8,10 +8,25 @@ static int GetClientTop(void) { return (word)(cmm_workarea()>>16); }
 static int GetClientHeight(void) { return (word)cmm_workarea(); }
 static int GetSkinHeight(void) { return (int)(cmm_workarea()>>32); }
 
+// A press between samples freezes the square at the press position.
+extern long cmm_screen_pick(dword *pixels,qword *token,unsigned side);
+static int GetScreenPick(dword *pixels,qword *token,unsigned side) {
+    if (!pixels || !token || !(side&1) || side>63) return 0;
+    return cmm_screen_pick(pixels,token,side)==(long)side*side*4;
+}
 static dword GetPixelColorFromScreen(unsigned x,unsigned y) {
     dword size=(dword)cmm_call(13,9,0,0,0);
     if (x>=(word)size || y>=(size>>16)) return ~0u;
     return (dword)cmm_call(13,167,(long)y*(word)size+x,0,0);
+}
+// gui.h ShadowImage operates on tightly packed 24-bit BGR triples.
+static void ShadowImage(addr image,int w,int h,int strength) {
+    if (!image || w<=0 || h<=0 || w>65535 || h>65535) return;
+    long factor=10L-strength;
+    for (qword i=0;i<(qword)w*h*3;i++) {
+        long c=factor*((byte *)image)[i]/10;
+        ((byte *)image)[i]=c<0 ? 0 : c>255 ? 255 : (byte)c;
+    }
 }
 static void PutPixel(int x,int y,dword color) {
     if ((unsigned)x>=frame_w || (unsigned)y>=(unsigned)frame_h) return;
