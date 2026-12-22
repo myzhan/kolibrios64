@@ -11,11 +11,11 @@ cmm_entry:
         push -1
         pop r14
         push 13
-        pop r13
-        push 72
-        pop r15
-        push 1
         pop r12
+        push 72
+        pop r13
+        push 1
+        pop r15
 cmm_LBB0_1:
         cmp byte[_ZZL16WaitEventTimeoutlE7started], 0
         je cmm_LBB0_2
@@ -46,9 +46,7 @@ cmm_LBB0_6:
 cmm_LBB0_11:
         test bl, 1
         je cmm_LBB0_1
-        push 2
-        pop rdi
-        call cmm_read_input
+        call cmm_box_event
         mov rcx, 1095216660480
         and rax, rcx
         mov rcx, 4294967296
@@ -57,9 +55,9 @@ cmm_LBB0_11:
         jmp cmm_LBB0_13
 cmm_LBB0_2:
         mov byte[_ZZL16WaitEventTimeoutlE7started], 1
-        mov rdi, r13
-        mov rsi, r15
-        mov rdx, r12
+        mov rdi, r12
+        mov rsi, r13
+        mov rdx, r15
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call

@@ -2,7 +2,6 @@ using namespace NativeBox;
 #ifndef NULL
 #define NULL 0
 #endif
-enum { SCAN_CODE_ENTER=28 };
 static struct {
     long handle;
     decltype(&NativeBox::edit_box_draw) draw;
@@ -53,29 +52,26 @@ static void edit_box_mouse(addr p) {
     const BoxCanvas *c=cmm_canvas();
     cmm_box.mouse((edit_box *)p,c,mouse.x,mouse.y,mouse.buttons);
 }
-extern "C" qword cmm_box_event();
-static qword cmm_key;
-static dword GetKey() {
-    cmm_key=cmm_box_event();
-    key_scancode=(byte)(cmm_key>>32);
-    EAX=((dword)key_scancode<<16)|(((dword)cmm_key&255)<<8);
-    return EAX;
-}
-static void edit_box_key(addr p) {
+static void edit_box_key_c(addr p,dword packed) {
+    byte scan=(byte)(packed>>16);
+    byte text=(byte)(packed>>8);
+    // C-- navigation codes overlap printable CP866. Only pass the
+    // scan to BoxLib for non-text navigation (especially Up and PgUp).
+    if (text && text==cmm_key_character(0,scan)) text=0;
     const BoxCanvas *c=cmm_canvas();
     edit_box *e=(edit_box *)p;
     byte mods=(byte)(cmm_key>>40);
     if ((mods&12)==4 && e->text && (e->flags&ed_focus) && !(e->flags&ed_disabled)) {
-        if (key_scancode==0x2e || key_scancode==0x2d) { // Ctrl+C / Ctrl+X
+        if (scan==0x2e || scan==0x2d) { // Ctrl+C / Ctrl+X
             if (!(e->flags&ed_select) || e->pos==e->shift || e->size>e->max ||
                 e->pos>e->size || e->shift>e->size) return;
             dword a=e->pos,b=e->shift;
             if (a>b) { a=e->shift; b=e->pos; }
-            if (!cmm_call(13,131,e->text+a,b-a,1) && key_scancode==0x2d)
+            if (!cmm_call(13,131,e->text+a,b-a,1) && scan==0x2d)
                 cmm_box.replace(e,c,nullptr,0);
             return;
         }
-        if (key_scancode==0x2f) { // Ctrl+V
+        if (scan==0x2f) { // Ctrl+V
             addr slot=cmm_clip_slot(0,true);
             if (!slot) return;
             dword *header=(dword *)slot;
@@ -88,8 +84,9 @@ static void edit_box_key(addr p) {
             return;
         }
     }
-    cmm_box.key(e,c,(dword)cmm_key,key_scancode,mods);
+    cmm_box.key(e,c,text,scan,mods);
 }
+static void edit_box_key(addr p) { edit_box_key_c(p,key_editbox); }
 static void progressbar_draw(addr p) {
     const BoxCanvas *c=cmm_canvas();
     cmm_box.progress((progress_bar *)p,c);

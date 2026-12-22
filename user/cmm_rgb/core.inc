@@ -104,11 +104,11 @@ cmm_entry:
         push r12
         push rbx
         push rax
-        push 2
-        pop r15
-        lea r13, [_ZL11cmm_buttons]
+        lea rbx, [_ZL11cmm_buttons]
         push 13
         pop r12
+        push 2
+        pop r14
 cmm_LBB4_1:
         cmp byte[_ZZL16WaitEventTimeoutlE7started], 0
         je cmm_LBB4_2
@@ -130,12 +130,12 @@ cmm_LBB4_13:
         call cmm_call
         test rax, rax
         js cmm_LBB4_32
-        mov rbx, rax
-        test bl, 16
+        mov r13, rax
+        test r13b, 16
         jne cmm_LBB4_32
-        bt ebx, 11
+        bt r13d, 11
         jb cmm_LBB4_3
-        test bl, 2
+        test r13b, 2
         je cmm_LBB4_30
         push 3
         pop rdi
@@ -143,14 +143,15 @@ cmm_LBB4_13:
         bt rax, 40
         jb cmm_LBB4_18
 cmm_LBB4_30:
-        test bl, 1
+        test r13b, 1
         je cmm_LBB4_1
-        mov edi, r15d
-        call cmm_read_input
-        mov rcx, 1095216660480
-        and rax, rcx
-        mov rcx, 4294967296
-        cmp rax, rcx
+        call cmm_box_event
+        movzx eax, al
+        test rax, rax
+        sete cl
+        cmp rax, 27
+        setne al
+        or al, cl
         jne cmm_LBB4_1
         jmp cmm_LBB4_32
 cmm_LBB4_2:
@@ -174,8 +175,8 @@ cmm_LBB4_3:
         call cmm_call
         mov rdi, r12
         push 9
-        pop r14
-        mov rsi, r14
+        pop r15
+        mov rsi, r15
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
@@ -183,37 +184,37 @@ cmm_LBB4_3:
         movzx eax, ax
         add eax, -423
         cdq
-        idiv r15d
-        mov ebx, eax
+        idiv r14d
+        mov r13d, eax
         mov rdi, r12
-        mov rsi, r14
+        mov rsi, r15
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
-        mov r14, rax
-        shr r14d, 16
+        mov r15, rax
+        shr r15d, 16
         call cmm_workarea
         shr rax, 32
-        sub r14d, eax
-        add r14d, -290
-        mov eax, r14d
+        sub r15d, eax
+        add r15d, -290
+        mov eax, r15d
         cdq
-        idiv r15d
+        idiv r14d
         cmp dword[cmm_frame_pixels], 122669
         jbe cmm_LBB4_32
-        mov r14d, eax
+        mov r15d, eax
         cmp dword[frame_w], 423
         jne cmm_LBB4_8
         cmp dword[frame_h], 290
         jne cmm_LBB4_8
-        cmp dword[_ZL8cmm_left], ebx
+        cmp dword[_ZL8cmm_left], r13d
         jne cmm_LBB4_8
-        cmp dword[_ZL7cmm_top], r14d
+        cmp dword[_ZL7cmm_top], r15d
         je cmm_LBB4_10
 cmm_LBB4_8:
-        movzx eax, bx
-        mov ecx, r14d
+        movzx eax, r13w
+        mov ecx, r15d
         shl ecx, 16
         or ecx, eax
         mov edx, 19005863
@@ -224,8 +225,8 @@ cmm_LBB4_8:
         call cmm_call
         test rax, rax
         js cmm_LBB4_32
-        mov dword[_ZL8cmm_left], ebx
-        mov dword[_ZL7cmm_top], r14d
+        mov dword[_ZL8cmm_left], r13d
+        mov dword[_ZL7cmm_top], r15d
         mov dword[frame_w], 423
         mov dword[frame_h], 290
 cmm_LBB4_10:
@@ -279,18 +280,18 @@ cmm_LBB4_19:
         test rdx, rdx
         je cmm_LBB4_30
         mov esi, ecx
-        sub esi, dword[rdx + r13 - 20]
-        cmp esi, dword[rdx + r13 - 12]
+        sub esi, dword[rdx + rbx - 20]
+        cmp esi, dword[rdx + rbx - 12]
         jae cmm_LBB4_22
         mov esi, eax
-        sub esi, dword[rdx + r13 - 16]
-        cmp esi, dword[rdx + r13 - 8]
+        sub esi, dword[rdx + rbx - 16]
+        cmp esi, dword[rdx + rbx - 8]
         jb cmm_LBB4_23
 cmm_LBB4_22:
         add rdx, -20
         jmp cmm_LBB4_19
 cmm_LBB4_23:
-        movzx eax, word[rdx + r13 - 4]
+        movzx eax, word[rdx + rbx - 4]
         cmp eax, 10
         je cmm_LBB4_27
         cmp eax, 11

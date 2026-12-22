@@ -207,6 +207,14 @@ void draw_window() {
 
 可调整大小的窗口使用独立的进程内存块，容量受进程可用内存和系统窗口尺寸限制。改变尺寸后像素地址可能变化，应用应从自身数据重画内容。增长失败或拖动目标已改变时保留原画布和按钮，稍后重试。缩小时先让内核接受尺寸，再释放多余的页。
 
+### 键盘输入
+
+包含 `../lib/keyboard.h` 后，收到 `evKey` 时选择一个入口。每次调用只取队列中的一个事件。
+
+- `GetKeys()` 返回 CP866 字节或原版导航键值。原先用返回值判断扫描码的程序应改用 `GetKeyScancode()` 或读取 `key_scancode`。松键时扫描码保留最高位。
+- `GetKey()` 返回打包的 `key_editbox`，低字节为零，接下来两个字节依次为 `key_ascii` 和 `key_scancode`。`GetKeys()` 同样将打包值留在 EAX。快捷键未消费时可直接调用 `edit_box_key_c stdcall (#field,key_editbox)`。
+- 三个入口都更新 `key_modifier`，记录按键入队时的左右 Shift、Ctrl、Alt 和三个锁定键。屏幕键盘未标明左右侧的 Ctrl、Alt 按左侧处理。`GetKeyModifier()` 单独查询当前状态，适合鼠标拖动。
+
 ### 鼠标输入
 
 包含 `../lib/mouse.h` 后，在 `evMouse` 中调用 `mouse.get()` 读取客户区坐标。按下和松开分别检查 `mouse.down` 和 `mouse.up`。松开时 `mouse.key` 保留刚刚释放的按钮，Quark 用 `(mouse.key & MOUSE_RIGHT) && mouse.up` 打开右键菜单。

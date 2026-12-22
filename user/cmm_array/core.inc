@@ -182,6 +182,11 @@ cmm_LBB2_8:
         jne cmm_LBB2_10
         mov dword[rbx + 28], 14604238
 cmm_LBB2_10:
+        mov eax, dword[cmm_frame_pixels]
+        mov ecx, 480000
+        cmp eax, ecx
+        cmovb ecx, eax
+        mov qword[rbp - 64], rcx
         mov r12d, -65536
         mov qword[rbp - 56], rbx
 cmm_LBB2_11:
@@ -215,9 +220,7 @@ cmm_LBB2_28:
 cmm_LBB2_36:
         test r14b, 1
         je cmm_LBB2_11
-        push 2
-        pop rdi
-        call cmm_read_input
+        call cmm_box_event
         mov rcx, qword[rbx + 40]
         test rcx, rcx
         je cmm_LBB2_11
@@ -247,27 +250,27 @@ cmm_LBB2_13:
         jb cmm_LBB2_32
         mov rax, r15
         imul rax, r14
-        cmp rax, 480001
-        jae cmm_LBB2_32
+        cmp rax, qword[rbp - 64]
+        ja cmm_LBB2_32
         mov esi, dword[rbx]
-        mov r13d, dword[rbx + 4]
+        mov r12d, dword[rbx + 4]
         mov eax, dword[rbx + 28]
         mov dword[rbp - 44], eax
-        mov r12, qword[rbx + 16]
+        mov r13, qword[rbx + 16]
         cmp dword[frame_w], r14d
         jne cmm_LBB2_20
         cmp dword[frame_h], r15d
         jne cmm_LBB2_20
         cmp dword[_ZL8cmm_left], esi
         jne cmm_LBB2_20
-        cmp dword[_ZL7cmm_top], r13d
+        cmp dword[_ZL7cmm_top], r12d
         je cmm_LBB2_22
 cmm_LBB2_20:
         mov rdx, r15
         shl rdx, 16
         or rdx, r14
         movzx eax, si
-        mov ecx, r13d
+        mov ecx, r12d
         shl ecx, 16
         or ecx, eax
         push 13
@@ -280,7 +283,7 @@ cmm_LBB2_20:
         test rax, rax
         js cmm_LBB2_32
         mov dword[_ZL8cmm_left], ebx
-        mov dword[_ZL7cmm_top], r13d
+        mov dword[_ZL7cmm_top], r12d
         mov dword[frame_w], r14d
         mov dword[frame_h], r15d
         mov rbx, qword[rbp - 56]
@@ -288,14 +291,14 @@ cmm_LBB2_22:
         push -1
         pop rcx
 cmm_LBB2_23:
-        cmp byte[r12 + rcx + 1], 0
+        cmp byte[r13 + rcx + 1], 0
         lea rcx, [rcx + 1]
         jne cmm_LBB2_23
         push 13
         pop rdi
         push 35
         pop rsi
-        mov rdx, r12
+        mov rdx, r13
         xor r8d, r8d
         call cmm_call
         xor edi, edi

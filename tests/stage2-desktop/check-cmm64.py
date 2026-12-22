@@ -201,6 +201,9 @@ int main(int argc,char **argv) {
         src=('Привет, ё! 中文 🌍'.encode('utf-8-sig') if codec=='utf8' else bytes(range(1,256)))
         expected=src.decode(codec,'replace').lstrip('\ufeff').encode('cp866','replace')
         assert subprocess.check_output([work/'charset',str(i)],input=src)==expected,codec
+    subprocess.run([os.environ.get('CLANG','clang'),'-I',ROOT/'tools/cmm64',
+                    HERE/'cmm/keyboard-host.c','-o',work/'keyboard-host'],check=True)
+    subprocess.run([work/'keyboard-host'],check=True)
     boxlib=ROOT/'user/boxlib'
     subprocess.run([os.environ.get('CLANG','clang'),'-I',boxlib,boxlib/'library.c',
                     HERE/'cmm/box-host.c','-o',work/'box-host'],check=True)

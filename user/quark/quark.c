@@ -1,5 +1,6 @@
 // Quark text viewer. Native adaptation of Leency's C-- Quark (GPLv2).
 #include "../lib/gui.h"
+#include "../lib/keyboard.h"
 #include "../lib/gui/menu.h"
 #include "../lib/fs.h"
 #include "../lib/collection.h"
@@ -351,13 +352,15 @@ void draw_window() {
     WriteText(356,bottom,0x90,sc.work_text,status);
 }
 void HandleKeyEvent() {
-    @GetKey();
-    int k=key_scancode, mods=(byte)(cmm_key>>40);
+    @GetKeys();
+    int k=key_scancode;
+    bool ctrl=key_modifier&(KEY_LCTRL|KEY_RCTRL);
+    bool shift=key_modifier&(KEY_LSHIFT|KEY_RSHIFT);
     if (k>=128 || !k) return;
     if (k==1) { action(bar ? CLOSE_BAR : 1); return; }
-    if (k==61 && bar!=OPEN) { action(mods&3 ? PREV : NEXT); return; }
-    if (bar && k==28) { action((mods&3) && bar==FIND ? PREV : GO); return; }
-    if (mods&4) {
+    if (k==61 && bar!=OPEN) { action(shift ? PREV : NEXT); return; }
+    if (bar && k==28) { action(shift && bar==FIND ? PREV : GO); return; }
+    if (ctrl) {
         if (k==38) { prompt(OPEN); return; }
         if (k==24) { action(OPEN); return; }
         if (k==33) { action(FIND); return; }
@@ -367,21 +370,21 @@ void HandleKeyEvent() {
         if (k==72 || k==13) { action(ZOOM_IN); return; }
         if (k==80 || k==12) { action(ZOOM_OUT); return; }
     }
-    if (bar && (field.flags&ed_focus)) { edit_box_key stdcall (#field); return; }
-    if ((mods&4) && k==30) { anchor=0; caret=textbuf.len; reveal(); return; }
-    if ((mods&4) && k==46) { action(COPY); return; }
+    if (bar && (field.flags&ed_focus)) { edit_box_key_c stdcall (#field,key_editbox); return; }
+    if (ctrl && k==30) { anchor=0; caret=textbuf.len; reveal(); return; }
+    if (ctrl && k==46) { action(COPY); return; }
     int row=row_at(caret);
     int col=(int)(caret-lines.get(row));
     if (k==75 && caret) caret--;
     else if (k==77 && caret<textbuf.len) caret++;
-    else if (k==71) caret=(mods&4) ? 0 : lines.get(row);
-    else if (k==79) caret=(mods&4) ? textbuf.len : row_end(row);
+    else if (k==71) caret=ctrl ? 0 : lines.get(row);
+    else if (k==79) caret=ctrl ? textbuf.len : row_end(row);
     else if (k==72 || k==80 || k==73 || k==81) {
         row=clamp(row+(k==72 ? -1 : k==80 ? 1 : k==73 ? -visible : visible),0,(int)lines.count-1);
         caret=lines.get(row)+col;
         if (caret>row_end(row)) caret=row_end(row);
     } else return;
-    if (!(mods&3)) anchor=caret;
+    if (!shift) anchor=caret;
     reveal();
 }
 void HandleMouseEvent() {

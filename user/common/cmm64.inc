@@ -297,7 +297,7 @@ cmm_box_event:
         ret
 end if
 
-if used cmm_clip_count | used cmm_clip_read | used cmm_clip_convert | used cmm_box_event
+if used cmm_clip_count | used cmm_clip_read | used cmm_clip_convert
 include 'clipboard.inc'
 cmm_clip_count:
         push    rdi
@@ -335,6 +335,9 @@ cmm_clip_convert:
 .done:
         ret
 include 'clipboard-text.inc'
+else if used cmm_box_event
+clip_cp866_map:
+include 'cp866-unicode.inc'
 end if
 
 if used docpack_receive

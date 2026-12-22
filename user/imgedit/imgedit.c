@@ -1,6 +1,7 @@
 // Based on C-- imgedit/imgedit.c and data.h. The native window manager
 // owns the title, minimize, maximize and close controls.
 #include "../lib/gui.h"
+#include "../lib/keyboard.h"
 #include "../lib/mouse.h"
 #include "../lib/strings.h"
 #include "../lib/gui/checkbox.h"
@@ -347,14 +348,14 @@ void command(int id) {
 }
 
 void keyboard() {
-    GetKey();
+    GetKeys();
     int k=key_scancode;
     if (k==SCAN_CODE_ESC) ExitProcess();
     if (frame_count>1) {
         if (k==57) { command(PLAY_PAUSE); return; }
         if (k==73 || k==81) { command(k==73 ? PREVIOUS_FRAME : NEXT_FRAME); return; }
     }
-    if ((cmm_key>>40)&4) {
+    if (key_modifier&(KEY_LCTRL|KEY_RCTRL)) {
         if (k==24) { command(OPEN_IMAGE); return; }
         if (k==31) { command(TOOL_EXPORT); return; }
         if (active_tool==TOOL_FLIP_ROTATE) {

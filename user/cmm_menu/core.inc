@@ -229,40 +229,8 @@ _ZN5llist10ProcessKeyEj:
         mov rbx, rdi
         cmp byte[rdi + 58], 0
         je cmm_LBB7_27
-        test byte[_ZL12key_modifier], 4
-        jne cmm_LBB7_2
-        cmp esi, 71
-        je cmm_LBB7_22
-        cmp esi, 72
-        je cmm_LBB7_34
-        cmp esi, 73
-        je cmm_LBB7_37
-        cmp esi, 81
-        je cmm_LBB7_38
-        cmp esi, 77
-        je cmm_LBB7_20
-        cmp esi, 79
-        je cmm_LBB7_26
-        cmp esi, 80
-        je cmm_LBB7_33
-        cmp esi, 75
-        jne cmm_LBB7_10
-        jmp cmm_LBB7_19
-cmm_LBB7_27:
-        cmp esi, 71
-        je cmm_LBB7_35
-        cmp esi, 72
-        je cmm_LBB7_34
-        cmp esi, 73
-        je cmm_LBB7_37
-        cmp esi, 79
-        je cmm_LBB7_36
-        cmp esi, 81
-        je cmm_LBB7_38
-        cmp esi, 80
-        jne cmm_LBB7_10
-        jmp cmm_LBB7_33
-cmm_LBB7_2:
+        test byte[_ZL12key_modifier], 12
+        je cmm_LBB7_11
         cmp esi, 81
         je cmm_LBB7_38
         cmp esi, 72
@@ -281,20 +249,44 @@ cmm_LBB7_2:
         jne cmm_LBB7_10
         mov rdi, rbx
         call _ZN5llist7KeyHomeEv
-cmm_LBB7_22:
-        cmp dword[rbx + 40], 0
-        je cmm_LBB7_10
-        and dword[rbx + 40], 0
-        push 1
-        pop rax
-        jmp cmm_LBB7_24
-cmm_LBB7_10:
-        xor eax, eax
-cmm_LBB7_24:
+        jmp cmm_LBB7_22
+cmm_LBB7_27:
+        cmp esi, 71
+        je cmm_LBB7_35
+        cmp esi, 72
+        je cmm_LBB7_34
+        cmp esi, 73
+        je cmm_LBB7_37
+        cmp esi, 79
+        je cmm_LBB7_36
+        cmp esi, 81
+        je cmm_LBB7_38
+        cmp esi, 80
+        je cmm_LBB7_33
+        jmp cmm_LBB7_10
+cmm_LBB7_11:
+        cmp esi, 71
+        je cmm_LBB7_22
+        cmp esi, 72
+        je cmm_LBB7_34
+        cmp esi, 73
+        je cmm_LBB7_37
+        cmp esi, 81
+        je cmm_LBB7_38
+        cmp esi, 77
+        je cmm_LBB7_20
+        cmp esi, 79
+        je cmm_LBB7_26
+        cmp esi, 80
+        je cmm_LBB7_33
+        cmp esi, 75
+        jne cmm_LBB7_10
+cmm_LBB7_19:
+        mov rdi, rbx
         add rsp, 8
         pop rbx
         pop rbp
-        ret
+        jmp _ZN5llist7KeyLeftEv
 cmm_LBB7_33:
         mov rdi, rbx
         add rsp, 8
@@ -325,12 +317,20 @@ cmm_LBB7_20:
         pop rbx
         pop rbp
         jmp _ZN5llist8KeyRightEv
-cmm_LBB7_19:
-        mov rdi, rbx
+cmm_LBB7_22:
+        cmp dword[rbx + 40], 0
+        je cmm_LBB7_10
+        and dword[rbx + 40], 0
+        push 1
+        pop rax
+        jmp cmm_LBB7_24
+cmm_LBB7_10:
+        xor eax, eax
+cmm_LBB7_24:
         add rsp, 8
         pop rbx
         pop rbp
-        jmp _ZN5llist7KeyLeftEv
+        ret
 cmm_LBB7_36:
         mov rdi, rbx
         add rsp, 8
@@ -860,10 +860,10 @@ cmm_LBB19_29:
         jmp cmm_LBB19_31
 cmm_LBB19_30:
         test rbx, rbx
-        js cmm_LBB19_66
+        js cmm_LBB19_67
 cmm_LBB19_31:
         test bl, 16
-        jne cmm_LBB19_66
+        jne cmm_LBB19_67
         bt ebx, 25
         mov eax, dword[_ZL9cmm_popup+7184]
         jae cmm_LBB19_34
@@ -892,7 +892,7 @@ cmm_LBB19_36:
 cmm_LBB19_39:
         test r14b, 1
         je cmm_LBB19_9
-        call _ZL14GetKeyScancodev
+        call _ZL6GetKeyv
         jmp cmm_LBB19_9
 cmm_LBB19_41:
         mov ecx, dword[_ZL9cmm_count]
@@ -916,7 +916,7 @@ cmm_LBB19_45:
 cmm_LBB19_46:
         movzx ebx, word[rcx + rbx - 4]
         cmp ebx, 1
-        je cmm_LBB19_66
+        je cmm_LBB19_67
         cmp dword[butv+16], ebx
         jne cmm_LBB19_49
         mov edi, dword[butv]
@@ -982,15 +982,17 @@ cmm_LBB19_56:
 cmm_LBB19_58:
         mov bl, byte[rbp - 42]
 cmm_LBB19_59:
+        cmp dword[cmm_frame_pixels], 104999
+        jbe cmm_LBB19_67
         cmp dword[frame_w], 350
-        jne cmm_LBB19_63
+        jne cmm_LBB19_64
         cmp dword[frame_h], 300
-        jne cmm_LBB19_63
+        jne cmm_LBB19_64
         cmp byte[_ZL8cmm_left], 1
-        jne cmm_LBB19_63
+        jne cmm_LBB19_64
         cmp byte[_ZL7cmm_top], 0
-        jne cmm_LBB19_65
-cmm_LBB19_63:
+        jne cmm_LBB19_66
+cmm_LBB19_64:
         mov edx, 19661150
         mov ecx, 6553815
         push 13
@@ -1000,13 +1002,13 @@ cmm_LBB19_63:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB19_66
+        js cmm_LBB19_67
         mov al, 1
         mov byte[_ZL8cmm_left], al
         mov byte[_ZL7cmm_top], al
         mov dword[frame_w], 350
         mov dword[frame_h], 300
-cmm_LBB19_65:
+cmm_LBB19_66:
         push 13
         pop rcx
         mov rdi, rcx
@@ -1069,7 +1071,7 @@ cmm_LBB19_65:
         lea r9, [cmm_L_str_2]
         call _ZL14DrawCaptButtoniiiijjjPKc
         jmp cmm_LBB19_8
-cmm_LBB19_66:
+cmm_LBB19_67:
         call _ZL11ExitProcessv
 _ZL11ExitProcessv:
         push rbp
@@ -1571,8 +1573,9 @@ cmm_LBB24_23:
         mov r14d, dword[_ZL9cmm_popup+7188]
         test r15b, 8
         jne cmm_LBB24_24
-        call _ZL14GetKeyScancodev
-        cmp eax, 1
+        call _ZL6GetKeyv
+        mov eax, dword[_ZL12key_scancode]
+        cmp al, 1
         je cmm_LBB24_40
         cmp eax, 80
         je cmm_LBB24_37
@@ -1940,16 +1943,37 @@ cmm_LBB29_4:
         mov byte[_ZL9cmm_dirty], 1
         pop rbp
         ret
-_ZL14GetKeyScancodev:
+_ZL6GetKeyv:
         push rbp
         mov rbp, rsp
         call cmm_box_event
         mov rcx, rax
-        shr rcx, 40
-        and cl, 7
-        mov byte[_ZL12key_modifier], cl
-        shr rax, 32
-        movzx eax, al
+        shr rcx, 32
+        movzx ecx, cl
+        mov dword[_ZL12key_scancode], ecx
+        shr rax, 40
+        mov ecx, eax
+        shr ecx, 8
+        and ecx, 63
+        mov edx, eax
+        and edx, 112
+        mov esi, eax
+        and esi, 3
+        lea edx, [rsi + 4*rdx]
+        or edx, ecx
+        mov ecx, eax
+        and ecx, 3076
+        mov esi, edx
+        or esi, 4
+        cmp ecx, 4
+        cmovne esi, edx
+        mov ecx, esi
+        or ecx, 16
+        test sil, 48
+        cmovne ecx, esi
+        test al, 8
+        cmove ecx, esi
+        mov dword[_ZL12key_modifier], ecx
         pop rbp
         ret
 cmm_L_str:
@@ -1989,9 +2013,9 @@ align 8
 cmm_constructors:
 cmm_constructors_end:
 virtual at CMM_DATA
-        align 1
+        align 4
 _ZL12key_modifier:
-        rb 1
+        rb 4
         align 4
 Form:
         rb 20
@@ -2025,6 +2049,9 @@ _ZL5mouse.2:
         align 16
 _ZL11cmm_buttons:
         rb 10240
+        align 4
+_ZL12key_scancode:
+        rb 4
         align 16
 _ZZL16cmm_launch_lmenuiiiiPKcE4args:
         rb 4096

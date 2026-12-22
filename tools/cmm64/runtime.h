@@ -44,7 +44,7 @@ extern __attribute__((visibility("hidden"))) int frame_h;
 extern __attribute__((visibility("hidden"))) const dword cmm_frame_pixels;
 #endif
 static int cmm_dirty,cmm_left,cmm_top;
-enum { evReDraw=1, evKey=2, evButton=3, WINDOW_NORMAL=0x34, SCAN_CODE_ESC=1 };
+enum { evReDraw=1, evKey=2, evButton=3, WINDOW_NORMAL=0x34 };
 static _Noreturn void ExitProcess(void) {
     cmm_call(0,0,0,0,0);
     __builtin_unreachable();
@@ -314,6 +314,37 @@ static void cmm_mouse_get(void) {
     mouse.y=(short)(event>>16);
     mouse.buttons=(dword)(event>>32);
 }
+// lib/keyboard.h uses decimal literals even with leading zeroes.
+enum {
+    ASCII_KEY_BS=8, ASCII_KEY_TAB=9, ASCII_KEY_ENTER=13,
+    ASCII_KEY_ESC=27, ASCII_KEY_DEL=182, ASCII_KEY_INS=185,
+    ASCII_KEY_SPACE=32, ASCII_KEY_PLUS=43, ASCII_KEY_MINUS=45,
+    ASCII_KEY_EQU=61, ASCII_KEY_LEFT=176, ASCII_KEY_RIGHT=179,
+    ASCII_KEY_DOWN=177, ASCII_KEY_UP=178, ASCII_KEY_HOME=180,
+    ASCII_KEY_END=181, ASCII_KEY_PGDN=183, ASCII_KEY_PGUP=184,
+    SCAN_CODE_BS=14, SCAN_CODE_TAB=15, SCAN_CODE_ENTER=28,
+    SCAN_CODE_ESC=1, SCAN_CODE_DEL=83, SCAN_CODE_INS=82,
+    SCAN_CODE_SPACE=57, SCAN_CODE_MENU=93, SCAN_CODE_LEFT=75,
+    SCAN_CODE_RIGHT=77, SCAN_CODE_DOWN=80, SCAN_CODE_UP=72,
+    SCAN_CODE_HOME=71, SCAN_CODE_END=79, SCAN_CODE_PGDN=81,
+    SCAN_CODE_PGUP=73, SCAN_CODE_MINUS=12, SCAN_CODE_PLUS=13,
+    SCAN_CODE_F1=59, SCAN_CODE_F2=60, SCAN_CODE_F3=61,
+    SCAN_CODE_F4=62, SCAN_CODE_F5=63, SCAN_CODE_F6=64,
+    SCAN_CODE_F7=65, SCAN_CODE_F8=66, SCAN_CODE_F9=67,
+    SCAN_CODE_F10=68, SCAN_CODE_F11=87, SCAN_CODE_F12=88,
+    SCAN_CODE_1=2, SCAN_CODE_2=3, SCAN_CODE_3=4,
+    SCAN_CODE_4=5, SCAN_CODE_5=6, SCAN_CODE_6=7,
+    SCAN_CODE_7=8, SCAN_CODE_8=9, SCAN_CODE_9=10,
+    SCAN_CODE_10=11, SCAN_CODE_KEY_K=37, SCAN_CODE_KEY_A=30, SCAN_CODE_KEY_B=48,
+    SCAN_CODE_KEY_C=46, SCAN_CODE_KEY_D=32, SCAN_CODE_KEY_E=18,
+    SCAN_CODE_KEY_F=33, SCAN_CODE_KEY_G=34, SCAN_CODE_KEY_J=36,
+    SCAN_CODE_KEY_H=35, SCAN_CODE_KEY_I=23, SCAN_CODE_KEY_L=38,
+    SCAN_CODE_KEY_M=50, SCAN_CODE_KEY_N=49, SCAN_CODE_KEY_O=24,
+    SCAN_CODE_KEY_P=25, SCAN_CODE_KEY_Q=16, SCAN_CODE_KEY_R=19,
+    SCAN_CODE_KEY_S=31, SCAN_CODE_KEY_T=20, SCAN_CODE_KEY_U=22,
+    SCAN_CODE_KEY_V=47, SCAN_CODE_KEY_W=17, SCAN_CODE_KEY_X=45,
+    SCAN_CODE_KEY_Y=21, SCAN_CODE_KEY_Z=44,
+};
 // C-- lib/keyboard.h, syscall 66.3. Query held modifiers independently
 // of keyboard events (e.g. when starting a mouse drag).
 enum { KEY_LSHIFT=1, KEY_RSHIFT=2, KEY_LCTRL=4, KEY_RCTRL=8,
@@ -322,21 +353,50 @@ enum { KEY_LSHIFT=1, KEY_RSHIFT=2, KEY_LCTRL=4, KEY_RCTRL=8,
 extern dword cmm_key_modifiers(void);
 static dword key_modifier;
 static dword GetKeyModifier(void) { return key_modifier=cmm_key_modifiers(); }
-static byte key_scancode;
-static dword EAX;
+static byte key_ascii;
+static dword key_scancode,key_editbox,EAX;
 #define AL (*(byte *)&EAX)
-#ifdef CMM_LIST_BOX
+#define AH (((byte *)&EAX)[1])
 extern qword cmm_box_event(void);
-#endif
+static qword cmm_key;
+
+// Physical sides come from the enqueue-time snapshot. The on-screen
+// keyboard can add a modifier without holding either physical key.
+static dword cmm_event_modifiers(word flags) {
+    dword mods=((flags>>8)&KEY_MODIFIERS) | ((flags&0x70)<<2);
+    mods |= flags&3;
+    if ((flags&4) && !(mods&(KEY_LCTRL|KEY_RCTRL))) mods |= KEY_LCTRL;
+    if ((flags&8) && !(mods&(KEY_LALT|KEY_RALT))) mods |= KEY_LALT;
+    return mods;
+}
+static byte cmm_key_character(byte text,byte scan) {
+    if (text) return text;
+    switch (scan) {
+    case SCAN_CODE_LEFT: return ASCII_KEY_LEFT;
+    case SCAN_CODE_RIGHT: return ASCII_KEY_RIGHT;
+    case SCAN_CODE_UP: return ASCII_KEY_UP;
+    case SCAN_CODE_DOWN: return ASCII_KEY_DOWN;
+    case SCAN_CODE_HOME: return ASCII_KEY_HOME;
+    case SCAN_CODE_END: return ASCII_KEY_END;
+    case SCAN_CODE_PGUP: return ASCII_KEY_PGUP;
+    case SCAN_CODE_PGDN: return ASCII_KEY_PGDN;
+    case SCAN_CODE_DEL: return ASCII_KEY_DEL;
+    case SCAN_CODE_INS: return ASCII_KEY_INS;
+    default: return 0;
+    }
+}
+static dword GetKey(void) {
+    cmm_key=cmm_box_event();
+    key_scancode=(byte)(cmm_key>>32);
+    key_modifier=cmm_event_modifiers((word)(cmm_key>>40));
+    key_ascii=cmm_key_character((byte)cmm_key,(byte)key_scancode);
+    key_editbox=(key_scancode<<16)|((dword)key_ascii<<8);
+    return EAX=key_editbox;
+}
+static int GetKeys(void) { GetKey(); return key_ascii; }
 static int GetKeyScancode(void) {
-#ifdef CMM_LIST_BOX
-    qword event=cmm_box_event();
-    key_modifier=(byte)(event>>40)&7;
-    AL=key_scancode=(byte)(event>>32);
-#else
-    AL=key_scancode=(byte)(cmm_read_input(2)>>32);
-#endif
-    return AL;
+    GetKey();
+    return EAX=key_scancode;
 }
 // DS and ES take byte offsets, including unaligned fields outside IPC.
 typedef word cmm_packed_word __attribute__((aligned(1),may_alias));
@@ -529,7 +589,6 @@ static int WaitEventTimeout(long timeout) {
 }
 static int WaitEvent(void) { return WaitEventTimeout(-1); }
 static word GetButtonID(void) { return (word)cmm_last; }
-static int GetKeys(void) { return GetKeyScancode(); }
 
 // Timer IDs stay 32 bit. Never put a callback address in a dword.
 typedef void (*Callback)(void);

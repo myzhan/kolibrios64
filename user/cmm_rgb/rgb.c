@@ -41,7 +41,7 @@ int id;
 		if (id==SETBG_BTN) EventSetBackground(#image,256,256);
 		break;
 	case evKey:
-		if (GetKeyScancode()==SCAN_CODE_ESC) ExitProcess();
+		if (GetKeys()==27) ExitProcess();
 		break;
 	case evReDraw:
 		sc.get();

@@ -1,7 +1,4 @@
 // Kolibri C-- lib/list_box.h. Parenthesize C-- left-to-right arithmetic.
-enum { SCAN_CODE_HOME=71, SCAN_CODE_UP=72, SCAN_CODE_PGUP=73,
-       SCAN_CODE_LEFT=75, SCAN_CODE_RIGHT=77, SCAN_CODE_END=79,
-       SCAN_CODE_DOWN=80, SCAN_CODE_PGDN=81 };
 struct llist
 {
 	int x, y, w, h, item_h, item_w;

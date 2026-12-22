@@ -1,6 +1,7 @@
 // Icon Editor for KolibriOS, Leency and Nicolas, GPL v2.
 // Native adaptation of cmm_apps/iconedit, using the shared C-- bindings.
 #include "../lib/gui.h"
+#include "../lib/keyboard.h"
 #include "../lib/mouse.h"
 #include "../lib/patterns/rgb.h"
 #include "../lib/strings.h"
@@ -286,8 +287,8 @@ void finish_entry() {
     editing=0;
 }
 void keyboard() {
-    GetKey();
-    int k=key_scancode,c=(byte)cmm_key;
+    GetKeys();
+    int k=key_scancode,c=key_ascii;
     if (editing) {
         if (k==1) editing=0;
         else if (k==28) finish_entry();
@@ -306,12 +307,12 @@ void keyboard() {
     if (dragging) return;
     if (k==44 || k==21) { command(k==44 ? UNDO : REDO); return; }
     if (k==12 || k==13) { command(k==12 ? MINUS : PLUS); return; }
-    if (k==83 && ((cmm_key>>40)&3)) { command(CLEAR); return; }
+    if (k==83 && (key_modifier&(KEY_LSHIFT|KEY_RSHIFT))) { command(CLEAR); return; }
     if (k==83 && selected) { delete_selection(); return; }
     if (k==60) { save_named(false); return; }
     if (k==61) { read_icon(path); return; }
     if (k==62) { editing=1; info[0]=0; length=input_text[0]=0; return; }
-    if ((cmm_key>>40)&4) {
+    if (key_modifier&(KEY_LCTRL|KEY_RCTRL)) {
         if (k==30) {
             finish_selection();
             tool=SELECT;
@@ -322,7 +323,7 @@ void keyboard() {
         if (k==49) command(NEW_ICON);
         if (k==24) command(OPEN_ICON);
         if (k==31) {
-            if ((cmm_key>>40)&3) save_named(true);
+            if (key_modifier&(KEY_LSHIFT|KEY_RSHIFT)) save_named(true);
             else command(SAVE_ICON);
         }
         if (k==38 || k==19) command(k==38 ? TURN_L : TURN_R);

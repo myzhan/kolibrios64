@@ -27,7 +27,7 @@ void main() {
         case evButton: ExitProcess(); break;
         case evReDraw: draw_window(); break;
         case evKey:
-            if (GetKeys()!=28) break;
+            if (GetKeyScancode()!=SCAN_CODE_ENTER) break;
             OpenDialog_start stdcall (#o_dialog);
             if (!o_dialog.status || !streq(openfile_path,"/test/Example File.txt") ||
                 !streq(opendir_path,"/test/") || !streq(filename_area,"Example File.txt")) return;

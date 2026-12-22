@@ -5472,32 +5472,82 @@ _Z8keyboardv:
         push r12
         push rbx
         call cmm_box_event
-        mov r14, rax
-        shr r14, 32
-        mov r15d, 255
+        mov rbx, rax
+        shr rbx, 32
+        mov rdx, rax
+        shr rdx, 40
+        mov ecx, edx
+        shr ecx, 8
+        and ecx, 63
+        mov esi, edx
+        and esi, 112
+        mov edi, edx
+        and edi, 3
+        lea esi, [rdi + 4*rsi]
+        or esi, ecx
+        mov ecx, edx
+        and ecx, 3076
+        mov edi, esi
+        or edi, 4
+        cmp ecx, 4
+        cmovne edi, esi
+        mov ecx, edi
+        or ecx, 16
+        test dil, 48
+        cmovne ecx, edi
+        test dl, 8
+        cmove ecx, edi
+        test al, al
+        je cmm_LBB77_5
+cmm_LBB77_1:
+        movzx r14d, bl
         cmp dword[editing], 0
-        movzx ebx, r14b
-        je cmm_LBB77_4
-        cmp r14b, 28
-        je cmm_LBB77_6
-        cmp ebx, 1
-        jne cmm_LBB77_7
+        je cmm_LBB77_16
+        cmp bl, 28
+        je cmm_LBB77_18
+        movzx ecx, bl
+        cmp ecx, 1
+        jne cmm_LBB77_19
         and dword[editing], 0
-        jmp cmm_LBB77_20
-cmm_LBB77_4:
+        jmp cmm_LBB77_42
+cmm_LBB77_5:
+        cmp bl, 71
+        je cmm_LBB77_38
+        movzx eax, bl
+        cmp eax, 72
+        je cmm_LBB77_31
+        cmp eax, 73
+        je cmm_LBB77_39
+        cmp eax, 75
+        je cmm_LBB77_34
+        cmp eax, 83
+        je cmm_LBB77_37
+        cmp eax, 79
+        je cmm_LBB77_36
+        cmp eax, 80
+        je cmm_LBB77_30
+        cmp eax, 81
+        je cmm_LBB77_33
+        cmp eax, 82
+        je cmm_LBB77_32
+        cmp eax, 77
+        jne cmm_LBB77_35
+        mov al, -77
+        jmp cmm_LBB77_1
+cmm_LBB77_16:
         cmp dword[testing], 0
-        je cmm_LBB77_9
+        je cmm_LBB77_21
         and dword[testing], 0
-        jmp cmm_LBB77_20
-cmm_LBB77_6:
+        jmp cmm_LBB77_42
+cmm_LBB77_18:
         pop rbx
         pop r12
         pop r14
         pop r15
         pop rbp
         jmp _Z12finish_entryv
-cmm_LBB77_7:
-        cmp r14b, 14
+cmm_LBB77_19:
+        cmp r14d, 14
         sete dl
         mov ecx, dword[length]
         movsxd rcx, ecx
@@ -5505,127 +5555,150 @@ cmm_LBB77_7:
         setne sil
         and sil, dl
         cmp sil, 1
-        jne cmm_LBB77_12
+        jne cmm_LBB77_24
         lea rax, [rcx - 1]
         mov dword[length], eax
         lea rax, [input_text]
         mov byte[rcx + rax - 1], 0
-        jmp cmm_LBB77_20
-cmm_LBB77_9:
-        cmp r14b, 1
-        jne cmm_LBB77_14
+        jmp cmm_LBB77_42
+cmm_LBB77_21:
+        cmp r14d, 1
+        jne cmm_LBB77_26
         cmp dword[selected], 0
-        je cmm_LBB77_18
+        je cmm_LBB77_40
         pop rbx
         pop r12
         pop r14
         pop r15
         pop rbp
         jmp _Z16finish_selectionv
-cmm_LBB77_12:
-        and r15d, eax
-        add r15d, -32
-        cmp r15d, 95
+cmm_LBB77_24:
+        lea edx, [rax - 32]
+        cmp dl, 95
         setb dl
         cmp ecx, 255
         setl sil
         and sil, dl
         cmp sil, 1
-        jne cmm_LBB77_20
+        jne cmm_LBB77_42
         lea rdx, [rcx + 1]
         mov dword[length], edx
         lea rdx, [input_text]
         mov byte[rcx + rdx], al
         mov byte[rcx + rdx + 1], 0
-        jmp cmm_LBB77_20
-cmm_LBB77_14:
+        jmp cmm_LBB77_42
+cmm_LBB77_26:
         cmp dword[dragging], 0
-        jne cmm_LBB77_20
-        cmp r14b, 44
-        je cmm_LBB77_17
-        cmp ebx, 21
-        jne cmm_LBB77_22
-cmm_LBB77_17:
+        jne cmm_LBB77_42
+        cmp bl, 44
+        je cmm_LBB77_29
+        movzx eax, bl
+        cmp eax, 21
+        jne cmm_LBB77_44
+cmm_LBB77_29:
         xor edi, edi
-        cmp r14b, 44
+        cmp r14d, 44
         sete dil
         xor edi, 23
-        jmp cmm_LBB77_27
-cmm_LBB77_18:
+        jmp cmm_LBB77_50
+cmm_LBB77_30:
+        mov al, -79
+        jmp cmm_LBB77_1
+cmm_LBB77_31:
+        mov al, -78
+        jmp cmm_LBB77_1
+cmm_LBB77_32:
+        mov al, -71
+        jmp cmm_LBB77_1
+cmm_LBB77_33:
+        mov al, -73
+        jmp cmm_LBB77_1
+cmm_LBB77_34:
+        mov al, -80
+        jmp cmm_LBB77_1
+cmm_LBB77_35:
+        xor eax, eax
+        jmp cmm_LBB77_1
+cmm_LBB77_36:
+        mov al, -75
+        jmp cmm_LBB77_1
+cmm_LBB77_37:
+        mov al, -74
+        jmp cmm_LBB77_1
+cmm_LBB77_38:
+        mov al, -76
+        jmp cmm_LBB77_1
+cmm_LBB77_39:
+        mov al, -72
+        jmp cmm_LBB77_1
+cmm_LBB77_40:
         cmp dword[tool], 0
-        je cmm_LBB77_21
+        je cmm_LBB77_43
         and dword[tool], 0
         and dword[dragging], 0
-cmm_LBB77_20:
+cmm_LBB77_42:
         pop rbx
         pop r12
         pop r14
         pop r15
         pop rbp
         ret
-cmm_LBB77_21:
+cmm_LBB77_43:
         push 1
-cmm_LBB77_26:
+cmm_LBB77_49:
         pop rdi
-        jmp cmm_LBB77_27
-cmm_LBB77_22:
-        mov ecx, r14d
-        and cl, -2
-        cmp cl, 12
-        jne cmm_LBB77_24
+        jmp cmm_LBB77_50
+cmm_LBB77_44:
+        mov eax, ebx
+        and eax, 254
+        cmp eax, 12
+        jne cmm_LBB77_46
         xor edi, edi
-        cmp r14b, 12
+        cmp r14d, 12
         sete dil
         xor edi, 27
-cmm_LBB77_27:
+cmm_LBB77_50:
         pop rbx
         pop r12
         pop r14
         pop r15
         pop rbp
         jmp _Z7commandi
-cmm_LBB77_24:
-        cmp r14b, 83
-        sete dl
-        mov rcx, 3298534883328
-        test rax, rcx
-        setne sil
-        and sil, dl
-        cmp sil, 1
-        jne cmm_LBB77_28
+cmm_LBB77_46:
+        movzx r15d, bl
+        cmp r14d, 83
+        jne cmm_LBB77_51
+        test cl, 3
+        je cmm_LBB77_56
         push 21
-        jmp cmm_LBB77_26
-cmm_LBB77_28:
-        cmp r14b, 83
-        sete sil
-        mov edx, dword[selected]
-        test edx, edx
-        setne dil
-        and dil, sil
-        cmp dil, 1
-        jne cmm_LBB77_30
-        pop rbx
-        pop r12
-        pop r14
-        pop r15
-        pop rbp
-        jmp _Z16delete_selectionv
-cmm_LBB77_30:
-        cmp r14b, 62
-        je cmm_LBB77_36
-        cmp ebx, 61
-        je cmm_LBB77_35
-        cmp ebx, 60
-        jne cmm_LBB77_37
+        jmp cmm_LBB77_49
+cmm_LBB77_51:
+        cmp dword[selected], 0
+        setne al
+        cmp bl, 62
+        je cmm_LBB77_59
+        cmp r15d, 61
+        je cmm_LBB77_58
+        cmp r15d, 60
+        jne cmm_LBB77_61
         xor edi, edi
-cmm_LBB77_34:
+cmm_LBB77_55:
         pop rbx
         pop r12
         pop r14
         pop r15
         pop rbp
         jmp _Z10save_namedb
-cmm_LBB77_35:
+cmm_LBB77_56:
+        cmp dword[selected], 0
+        je cmm_LBB77_60
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        jmp _Z16delete_selectionv
+cmm_LBB77_58:
         lea rdi, [path]
         pop rbx
         pop r12
@@ -5633,66 +5706,32 @@ cmm_LBB77_35:
         pop r15
         pop rbp
         jmp _Z9read_iconPKc
-cmm_LBB77_36:
+cmm_LBB77_59:
         mov dword[editing], 1
         xor eax, eax
         mov byte[info], al
         mov byte[input_text], al
         and dword[length], 0
-        jmp cmm_LBB77_20
-cmm_LBB77_37:
-        bt rax, 42
-        jb cmm_LBB77_48
-        test edx, edx
-        setne al
-        cmp r14b, 47
-        sete cl
-        and cl, al
-        cmp cl, 1
-        jne cmm_LBB77_40
-        mov byte[cut_source], 0
-        xor edi, edi
-        xor esi, esi
-        call _Z14move_selectionii
-        and dword[dragging], 0
-cmm_LBB77_40:
-        cmp r14b, 28
-        jne cmm_LBB77_43
-        cmp dword[tool], 7
-        jne cmm_LBB77_43
-        call _Z14capture_screenv
-cmm_LBB77_43:
-        and r14d, r15d
-        push 50
-        pop rbx
-        xor r15d, r15d
-        lea r12, [tool_keys]
-cmm_LBB77_44:
-        cmp r15, 32
-        je cmm_LBB77_20
-        cmp dword[r15 + r12], r14d
-        jne cmm_LBB77_47
-        mov edi, ebx
-        call _Z7commandi
-cmm_LBB77_47:
-        inc ebx
-        add r15, 4
-        jmp cmm_LBB77_44
-cmm_LBB77_48:
-        cmp r14b, 19
-        je cmm_LBB77_56
-        cmp ebx, 20
-        je cmm_LBB77_57
-        cmp ebx, 24
-        je cmm_LBB77_68
-        cmp ebx, 49
-        je cmm_LBB77_58
-        cmp ebx, 31
-        je cmm_LBB77_59
-        cmp ebx, 38
-        je cmm_LBB77_56
-        cmp ebx, 30
-        jne cmm_LBB77_61
+        jmp cmm_LBB77_42
+cmm_LBB77_60:
+        xor eax, eax
+cmm_LBB77_61:
+        test cl, 12
+        je cmm_LBB77_70
+        cmp bl, 19
+        je cmm_LBB77_80
+        cmp r15d, 20
+        je cmm_LBB77_81
+        cmp r15d, 24
+        je cmm_LBB77_94
+        cmp r15d, 49
+        je cmm_LBB77_82
+        cmp r15d, 31
+        je cmm_LBB77_83
+        cmp r15d, 38
+        je cmm_LBB77_80
+        cmp r15d, 30
+        jne cmm_LBB77_85
         call _Z16finish_selectionv
         and dword[start_y], 0
         and dword[start_x], 0
@@ -5704,67 +5743,104 @@ cmm_LBB77_48:
         dec eax
         mov dword[end_y], eax
         mov dword[selected], 1
-        jmp cmm_LBB77_20
-cmm_LBB77_56:
+        jmp cmm_LBB77_42
+cmm_LBB77_70:
+        cmp r14d, 47
+        sete cl
+        and cl, al
+        cmp cl, 1
+        jne cmm_LBB77_72
+        mov byte[cut_source], 0
         xor edi, edi
-        cmp r14b, 38
+        xor esi, esi
+        call _Z14move_selectionii
+        and dword[dragging], 0
+cmm_LBB77_72:
+        cmp r14d, 28
+        jne cmm_LBB77_75
+        cmp dword[tool], 7
+        jne cmm_LBB77_75
+        call _Z14capture_screenv
+cmm_LBB77_75:
+        push 50
+        pop rbx
+        xor r15d, r15d
+        lea r12, [tool_keys]
+cmm_LBB77_76:
+        cmp r15, 32
+        je cmm_LBB77_42
+        cmp r14d, dword[r15 + r12]
+        jne cmm_LBB77_79
+        mov edi, ebx
+        call _Z7commandi
+cmm_LBB77_79:
+        inc ebx
+        add r15, 4
+        jmp cmm_LBB77_76
+cmm_LBB77_80:
+        xor edi, edi
+        cmp r14d, 38
         setne dil
         add edi, 19
         call _Z7commandi
-        cmp r14b, 20
-        jne cmm_LBB77_20
-cmm_LBB77_57:
+        cmp r14d, 20
+        jne cmm_LBB77_87
+cmm_LBB77_81:
         push 24
-        jmp cmm_LBB77_26
-cmm_LBB77_58:
+        jmp cmm_LBB77_49
+cmm_LBB77_82:
         push 10
-        jmp cmm_LBB77_26
-cmm_LBB77_59:
-        test rax, rcx
-        je cmm_LBB77_70
+        jmp cmm_LBB77_49
+cmm_LBB77_83:
+        test cl, 3
+        je cmm_LBB77_95
         push 1
         pop rdi
-        jmp cmm_LBB77_34
-cmm_LBB77_61:
+        jmp cmm_LBB77_55
+cmm_LBB77_85:
         lea eax, [r14 - 45]
-        cmp al, 2
-        ja cmm_LBB77_63
+        cmp eax, 2
+        ja cmm_LBB77_87
         xor eax, eax
-        cmp r14b, 45
+        cmp r14d, 45
         sete al
         xor eax, 33
-        cmp r14b, 46
+        cmp r14d, 46
         push 31
         pop rdi
         cmovne edi, eax
         call _Z7commandi
-cmm_LBB77_63:
-        cmp r14b, 72
-        je cmm_LBB77_69
-        cmp ebx, 75
-        je cmm_LBB77_67
-        cmp ebx, 80
-        je cmm_LBB77_69
-        cmp ebx, 77
-        jne cmm_LBB77_20
-cmm_LBB77_67:
+cmm_LBB77_87:
+        cmp bl, 72
+        je cmm_LBB77_93
+        cmp r15d, 75
+        je cmm_LBB77_91
+        cmp r15d, 80
+        je cmm_LBB77_93
+        cmp r15d, 77
+        jne cmm_LBB77_42
+cmm_LBB77_91:
         xor edi, edi
-        cmp r14b, 75
+        cmp r14d, 75
         setne dil
         add edi, 13
-        jmp cmm_LBB77_27
-cmm_LBB77_68:
-        push 11
-        jmp cmm_LBB77_26
-cmm_LBB77_69:
+        call _Z7commandi
+        cmp bl, 80
+        je cmm_LBB77_93
+        cmp r15d, 72
+        jne cmm_LBB77_42
+cmm_LBB77_93:
         xor edi, edi
-        cmp r14b, 72
+        cmp r14d, 72
         setne dil
         add edi, 15
-        jmp cmm_LBB77_27
-cmm_LBB77_70:
+        jmp cmm_LBB77_50
+cmm_LBB77_94:
+        push 11
+        jmp cmm_LBB77_49
+cmm_LBB77_95:
         push 12
-        jmp cmm_LBB77_26
+        jmp cmm_LBB77_49
 _Z7pointerv:
         push rbp
         mov rbp, rsp

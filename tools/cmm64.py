@@ -84,7 +84,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             if header not in patterns:
                 patterns.append(header)
             return ''
-        if header not in ('../lib/cursor.h','../lib/obj/libimg.h','../lib/kolibri.h','../lib/gui/reshare.h','../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
+        if header not in ('../lib/keyboard.h','../lib/cursor.h','../lib/obj/libimg.h','../lib/kolibri.h','../lib/gui/reshare.h','../lib/obj/console.h','../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
                           '../lib/gui/menu.h','../lib/mouse.h','../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
@@ -324,8 +324,6 @@ def translation_unit(source, addresses, pointers):
             r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|cmm_screen_png|CopyScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
         runtime += '\n'+RUNTIME.with_name('graphics.h').read_text()
     uses_console = '../lib/obj/console.h' in bindings
-    if '../lib/list_box.h' in bindings:
-        runtime = '#define CMM_LIST_BOX 1\n'+runtime
     if '../lib/random.h' in bindings:
         runtime += '\n'+RUNTIME.with_name('random.h').read_text()
     if re.search(r'\bmouse\s*\.\s*vert\b', masked):
