@@ -151,6 +151,8 @@ http_decode_leaf:
         cmp     rsi,r9
         jae     .end
         lodsb
+        cmp     r10d,2                ; already decoded UTF-8 from WebView
+        je      .byte
         cmp     al,127
         jae     .bad
         test    r10d,r10d

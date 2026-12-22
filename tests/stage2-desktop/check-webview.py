@@ -1392,9 +1392,21 @@ def check(art, wheel_only=False, converter_port=None):
     window_request = '/window?'+long_query
     history_request = '/history-probe?literal=&amp;' + '&x=1'*400
 
+    attachment = bytes(range(256))*1025
+    exported = b'POST response'+bytes(4200)+b'end'
     class Peer(BaseHTTPRequestHandler):
         def do_POST(self):
             data = self.rfile.read(int(self.headers.get('Content-Length',0)))
+            if self.path == '/export.bin':
+                self.server.exports.append(data)
+                self.send_response(200)
+                self.send_header('Content-Type','application/octet-stream')
+                self.send_header('Transfer-Encoding','chunked')
+                self.end_headers()
+                for chunk in (exported[:1],exported[1:]):
+                    self.wfile.write(f'{len(chunk):x}\r\n'.encode()+chunk+b'\r\n')
+                self.wfile.write(b'0\r\n\r\n')
+                return
             self.server.sessions.append(self.headers.get('Cookie'))
             self.server.posts.append((self.path,self.headers.get('Content-Type'),data))
             self.send_response(307 if self.path.startswith('/save?') else 303)
@@ -1404,6 +1416,30 @@ def check(art, wheel_only=False, converter_port=None):
 
         def do_GET(self):
             self.server.seen.append(self.path)
+            if self.path == '/cut.bin':
+                self.send_response(200)
+                self.send_header('Content-Type','application/octet-stream')
+                self.send_header('Content-Length','10000')
+                self.end_headers()
+                self.wfile.write(exported)
+                self.close_connection = True
+                return
+            if self.path == '/attachment':
+                self.send_response(200)
+                self.send_header('Content-Type','text/plain')
+                self.send_header('Content-Disposition','AtTaChMeNt; filename="LINK.BIN"')
+                self.send_header('Content-Length',str(len(attachment)))
+                self.end_headers()
+                self.wfile.write(attachment)
+                return
+            if self.path == '/export':
+                body = (b'<title>Export</title><form action="/export.bin" method=post>'
+                        b'<input name=q value=one></form>')
+                self.send_response(200)
+                self.send_header('Content-Length',str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path.startswith('/reuse/'):
                 self.server.reuse_cookies.append(self.headers.get('Cookie'))
             if self.path == '/done':
@@ -1500,7 +1536,7 @@ def check(art, wheel_only=False, converter_port=None):
                 self.end_headers()
                 return
             if self.path == '/dir/page.htm':
-                self.wfile.write(b'HTTP/1.1 103 Early Hints\r\nContent-Type: text/plain\r\n\r\n')
+                self.wfile.write(b'HTTP/1.1 103 Early Hints\r\nContent-Type: text/plain\r\nContent-Disposition: attachment\r\n\r\n')
                 body = (b'<title>HTTP test</title><body bgcolor="#e0f0d0"><script>hidden</script>'
                         b'<a href="../end">Next page</a><br><img src="wrong" data-src="sample.png">'
                         b'<img src="wrong" data-src="wrong" data-large-image="photo">'
@@ -1586,6 +1622,7 @@ def check(art, wheel_only=False, converter_port=None):
             pass
     with ThreadingHTTPServer(('127.0.0.1',0),Peer) as peer:
         peer.seen = []
+        peer.exports = []
         peer.posts = []
         peer.sessions = []
         peer.reuse_cookies = []
@@ -1750,20 +1787,36 @@ def check(art, wheel_only=False, converter_port=None):
             title('Link actions')
 
             context(X+24,TOP+14,3)
-            until = time.monotonic()+15
-            while time.monotonic() < until:
+            def downloaded(path, expected):
+                desktop.wait('DL published '+path,lambda f:ui(f,195,258,
+                             'Download completed succesfully.','000000','eaeaea'))
                 volume = model['Fat32']((art/'disk.img').read_bytes(),long_names=True)
-                try:
-                    if volume.read('/Downloads/LINK.BIN') == b'WebView delegated download':
-                        break
-                except model['Fat32Error']:
-                    pass
-                time.sleep(.1)
-            else:
-                raise AssertionError(f'WebView download did not finish: {peer.seen}')
+                assert volume.read('/Downloads/'+path) == expected,path
+                desktop.key('esc')
+                return volume
+
+            downloaded('LINK.BIN',b'WebView delegated download')
             assert download_request in peer.seen, peer.seen
-            desktop.key('esc')
             title('Link actions')
+            address(f'http://10.0.2.2:{peer.server_port}/attachment')
+            volume = downloaded('1_LINK.BIN',attachment)
+            title('Download')
+            assert peer.seen.count('/attachment') == 1
+            assert volume.read('/Downloads/LINK.BIN') == b'WebView delegated download'
+            address(f'http://10.0.2.2:{peer.server_port}/export')
+            title('Export')
+            desktop.click(X+19,TOP+15)
+            desktop.key('ret')
+            downloaded('export.bin',exported)
+            title('Download')
+            assert peer.exports == [b'q=one'] and '/export.bin' not in peer.seen
+            address(f'http://10.0.2.2:{peer.server_port}/cut.bin')
+            desktop.wait('DL rolls back truncated attachment',lambda f:ui(f,195,258,
+                         'Download interrupted, nothing saved.','000000','eaeaea'))
+            volume = model['Fat32']((art/'disk.img').read_bytes(),long_names=True)
+            assert not any(e.name.lower() == 'cut.bin' for e in volume.readdir('/Downloads'))
+            assert peer.seen.count('/cut.bin') == 1
+            desktop.key('esc')
             base_page = f'http://10.0.2.2:{peer.server_port}/docs/base.htm'
             start_base = len(peer.seen)
             address(base_page)

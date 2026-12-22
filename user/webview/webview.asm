@@ -27,7 +27,9 @@ include '../common/screen.inc'
 include '../common/network.inc'
 FILE_DIALOG_LONG = 1
 HTTP_CAPTURE_CONTENT_TYPE = 1
+WEBVIEW_HANDOFF = 1
 include '../common/http-api.inc'
+include '../common/webview-download.inc'
 TEXT_UNICODE_UTF8 = 1
 TEXT_UNICODE_EXTRA = webview_extra_glyph
 TOP_Y = 65
@@ -119,6 +121,9 @@ active_tab rq 1
 tab_index rd 1
 tab_total rd 1
 tab_width rd 1
+webview_download_header
+transfer_writer rq 1
+transfer_arg rb 32
 launch_queue rq 1
 launch_prefix rd 1
 address rb URL_MAX+1
@@ -659,6 +664,7 @@ include '../common/http-response.inc'
 include '../common/dns-query.inc'
 include '../common/parse-ipv4.inc'
 include '../common/open-dialog.inc'
+include 'transfer.inc'
 LINE_EDIT_UTF8 = 1
 include '../common/line-edit.inc'
 include '../common/line-paste.inc'

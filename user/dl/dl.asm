@@ -18,10 +18,18 @@ LINE_EDIT_UTF8 = 1
 HTTP_UNICODE_KEYS = 1
 include '../common/clipboard.inc'
 include '../common/http-api.inc'
+include '../common/webview-download.inc'
 include '../common/file-association-state.inc'
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 http_client_storage
+webview_download_header
+relay_reader rq 1
+relay_ptr rq 1
+relay_left rd 1
+relay_state rd 1
+relay_budget rd 1
+relay_leaf rb HTTP_LEAF_BYTES
 input_len rd 1
 cursor rd 1
 first_col rd 1
@@ -76,6 +84,14 @@ start:
         mov     byte [speed_test],1
         jmp     .argument
 .normal:
+        cmp     dword [r12],'-wv '
+        jne     .legacy
+        lea     rsi,[r12+4]
+        xor     r13d,r13d
+        call    relay_argument
+        setc    r13b
+        jmp     .place
+.legacy:
         cmp     word [r12], '-i'
         jne     .autoclose
         cmp     byte [r12+2], ' '
@@ -168,6 +184,11 @@ start:
         mov     dword [phase],FAILED
         jmp     .result
 .valid:
+        cmp     qword [relay_reader],0
+        je      .manual
+        call    relay_begin
+        jmp     .draw
+.manual:
         cmp     byte [url], 0
         je      .new
         lea     rsi, [url]
@@ -180,6 +201,7 @@ start:
         mov     ecx, 7
         call    copy_bounded_text
 .reset:
+        mov     dword [relay_kind],0
         lea     rsi, [url]
         call    field_from_string
         mov     dword [phase], IDLE
@@ -212,9 +234,15 @@ start:
         ja      .sleep
 .poll:
         mov     esi, 2
+        mov     rdx,[relay_reader]
+        test    rdx,rdx
+        jz      .sleep
+        or      edi,EVENT_PIPE_READ
 .sleep:
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    rax,rax
+        js      .tick                 ; ownership transfer can still be pending
         test    eax, EVENT_KEY
         jnz     .key
         test    eax, EVENT_POINTER
@@ -343,6 +371,7 @@ start:
         cmp     dword [phase], COMPLETE
         jae     quit
 .cancel:
+        call    relay_close
         call    release_download
         jmp     .reset
 .editor:
@@ -373,6 +402,7 @@ start:
         je      .new
         jmp     .wait
 .start:
+        mov     dword [relay_kind],0
         call    parse_url
         jc      .bad
         call    refresh_deadline
@@ -397,6 +427,11 @@ start:
         sub     eax, RESOLVE
         cmp     eax, RECEIVING-RESOLVE
         ja      .wait
+        cmp     qword [relay_reader],0
+        je      .socket
+        call    relay_pump
+        jmp     .result
+.socket:
         ; Drain a bounded burst before redrawing the speed meter. Keep
         ; polling input between bursts even on a continuously ready socket.
         mov     ebp,32
@@ -426,13 +461,20 @@ start:
         jne     .draw
         cmp     byte [speed_test],0
         jne     .draw
+        cmp     dword [relay_kind],2
+        je      .view_image
+        cmp     dword [relay_kind],1
+        je      .draw                 ; no automatic dispatch or extraction
         cmp     byte [image_action],0
         je      .ordinary
         cmp     byte [image_action],'i'
         jne     .auto_exit
+.view_image:
         lea     rsi,[assoc_kiv]
         lea     rdx,[destination]
         call    spawn
+        cmp     dword [relay_kind],2
+        je      quit
         jmp     .auto_exit
 .ordinary:
         call    unpack_zip
@@ -509,6 +551,7 @@ include '../common/clipboard-snapshot.inc'
 include '../common/clipboard-text.inc'
 include '../common/utf8.inc'
 include '../common/open-dialog.inc'
+include 'transfer.inc'
 include '../common/dns-query.inc'
 include '../common/parse-ipv4.inc'
 include '../common/fileio.inc'

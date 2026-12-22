@@ -241,6 +241,25 @@ end if
         lea     rdi, [disposition_field]
         call    field_equals
         jne     .ok
+if defined HTTP_CAPTURE_CONTENT_TYPE
+        mov     r8,r9
+        lea     rdi,[attachment_token]
+        mov     edx,10
+        call    field_equals
+        jne     .filename
+        mov     al,[rsi]
+        test    al,al
+        jz      .attachment
+        cmp     al,';'
+        je      .attachment
+        cmp     al,' '
+        je      .attachment
+        cmp     al,9
+        jne     .filename
+.attachment:
+        mov     byte [http_attachment],1
+.filename:
+end if
         mov     rsi, r9
         lea     rdi,[content_name]
         call    read_attachment_name
@@ -250,6 +269,7 @@ if defined HTTP_CAPTURE_CONTENT_TYPE
         lea     rdi,[type_field]
         call    field_equals
         jne     .ok
+        mov     byte [http_attachment],0
         mov     byte [http_text_plain],0
         mov     rsi,r9
         lea     rdi,[http_content_type]
@@ -355,6 +375,7 @@ end if
         cmp     dword [status_code], 200
         jae     .final
         ; An interim response (e.g. 103) cannot supply a final Location.
+        mov     byte [content_name],0
         mov     byte [location], 0
         mov     dword [body_state], H_STATUS
         mov     byte [has_length], 0
@@ -454,4 +475,7 @@ token_punctuation db "!#$%&'*+-.^_",96,'|~'
 .end:
 
 location_field db 'location'
+if defined HTTP_CAPTURE_CONTENT_TYPE
+attachment_token db 'attachment'
+end if
 disposition_field db 'content-disposition'

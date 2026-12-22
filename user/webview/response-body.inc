@@ -5,6 +5,11 @@ http_output_begin:
         xor     eax, eax
         ret
 .page:
+if defined WEBVIEW_HANDOFF
+        call    transfer_classify
+        test    eax,eax
+        jnz     transfer_begin
+end if
         mov     al,[http_text_plain]
         mov     [document_plain],al
         lea     rsi,[http_content_type]
@@ -21,6 +26,10 @@ http_output_begin:
         xor     eax, eax
         ret
 http_output_write:
+if defined WEBVIEW_HANDOFF
+        cmp     qword [transfer_writer],0
+        jne     transfer_write
+end if
         cmp     byte [asset_mode], 0
         je      .page
         mov     eax, [wire_size]
@@ -47,6 +56,10 @@ http_output_write:
         mov     rax, -10
         ret
 http_output_abort:
+if defined WEBVIEW_HANDOFF
+        cmp     qword [transfer_writer],0
+        jne     transfer_abort
+end if
         cmp     byte [asset_mode], 0
         jne     .out
         mov     dword [raw_size], 0
@@ -54,6 +67,10 @@ http_output_abort:
         xor     eax,eax
         ret
 http_output_commit:
+if defined WEBVIEW_HANDOFF
+        cmp     qword [transfer_writer],0
+        jne     transfer_commit
+end if
         call    cache_store
         xor     eax, eax
         ret

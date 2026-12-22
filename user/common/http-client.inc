@@ -5,6 +5,7 @@ begin_download:
         mov     dword [redirects], 0
 start_http_request:
 if defined HTTP_CAPTURE_CONTENT_TYPE
+        mov     byte [http_attachment],0
         mov     byte [http_text_plain],0
         mov     byte [http_content_type],0
 end if
@@ -158,6 +159,11 @@ finish_download:
         mov     [message], rax
         ret
 download_write_error:
+if defined WEBVIEW_HANDOFF
+        lea     rax,[transfer_error]
+        cmp     qword [transfer_writer],0
+        jne     fail_download
+end if
         lea     rax, [disk_full]
         jmp     fail_download
 download_file_error:
