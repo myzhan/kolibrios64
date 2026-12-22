@@ -1,0 +1,89 @@
+#include "../lib/patterns/history.h"
+
+static_assert(sizeof(Visit)==4112 && __builtin_offsetof(Visit,url)==16);
+static_assert(sizeof(_history)==24 && __builtin_offsetof(_history,active)==16);
+
+extern "C" int history_prepare(_history *h) { RETURN h->items.reserve(1); }
+extern "C" void history_release(_history *h) { h->clear(); }
+extern "C" int history_step(_history *h,int direction) {
+    RETURN direction<0 ? h->back() : h->forward();
+}
+extern "C" int history_add(_history *h,const char *url,unsigned mode) {
+    // Reloading the current address must work even at the memory limit.
+    IF (cmm_compare(url,h->current()) && !h->items.reserve(h->active+1)) RETURN 0;
+    h->add(url);
+    Visit &v=h->items.data[h->active-1];
+    v.source=(byte)mode;
+    v.encoding=(byte)(mode>>8);
+    v.scroll=v.page=0;
+    RETURN 1;
+}
+
+// Use the newest page first, in visit order within a page. Internal
+// history documents are excluded before counting page boundaries.
+extern "C" dword history_rows(_history *h, dword *rows, dword limit) {
+    IF (!h->active || !limit) RETURN 0;
+    Visit *v=h->items.data;
+    unsigned page=v[h->active-1].page, skip=page*limit, used=0;
+    FOR (int i=h->active-2;i>=0;--i) {
+        IF (!cmm_compare(v[i].url,"WebView:history")) CONTINUE;
+        IF (skip) { --skip; CONTINUE; }
+        IF (used==limit) { rows[used++]=0xffffffffu; BREAK; }
+        rows[used++]=i;
+    }
+    FOR (unsigned i=0;i<used/2;++i) {
+        unsigned j=used-1-i, t=rows[i];
+        rows[i]=rows[j]; rows[j]=t;
+    }
+    IF (page) rows[used++]=0xfffffffeu;
+    RETURN used;
+}
+
+// The link table retains original visit indices, independent of HTML entities.
+struct HistoryPage {
+    char *data;
+    dword used, capacity;
+
+    void put(char c) {
+        IF (used<capacity) data[used]=c;
+        used++;
+    }
+
+    void append(const char *s) {
+        WHILE (*s) put(*s++);
+    }
+
+    void url(const char *s) {
+        WHILE (*s) {
+            SWITCH (*s) {
+                CASE '&': append("&amp;"); BREAK;
+                CASE '<': append("&lt;"); BREAK;
+                CASE '>': append("&gt;"); BREAK;
+                CASE '"': append("&quot;"); BREAK;
+                default: put(*s);
+            }
+            s++;
+        }
+    }
+};
+
+extern "C" dword history_render(_history *h,dword *rows,dword limit,char *buffer,dword capacity)
+{
+    HistoryPage page={buffer,0,capacity};
+    dword count=history_rows(h,rows,limit);
+    page.append("<html><title>History</title><body><b>Visited pages</b><br>");
+    FOR (dword i=0;i<count;i++) {
+        IF (rows[i]==0xffffffffu) page.append("<a href=\"#older\">Older visits</a><br>");
+        ELSE IF (rows[i]==0xfffffffeu) page.append("<a href=\"#newer\">Newer visits</a><br>");
+        ELSE {
+            const char *address=h->items.get(rows[i]);
+            page.append("<a href=\"");
+            page.url(address);
+            page.append("\">");
+            page.url(address);
+            page.append("</a><br>");
+        }
+    }
+    // Never submit truncated markup to the document parser.
+    RETURN page.used<=capacity ? page.used : 0;
+}

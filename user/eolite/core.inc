@@ -11732,60 +11732,15 @@ eolite_LBB93_4:
         ret
 change_option:
         mov ecx, dword[choice]
-        cmp ecx, 3
-        ja eolite_LBB94_2
-        push 1
-        pop rax
-        shl eax, cl
-        xor dword[pending], eax
-        jmp eolite_LBB94_6
-eolite_LBB94_2:
-        cmp ecx, 5
-        je eolite_LBB94_12
         cmp ecx, 4
-        jne eolite_LBB94_6
-        mov eax, dword[new_font]
-        lea ecx, [rax + rdi]
-        add ecx, -9
-        cmp ecx, 13
-        ja eolite_LBB94_11
-        add eax, edi
-        mov dword[new_font], eax
-        jmp eolite_LBB94_11
-eolite_LBB94_6:
-        test ecx, -5
-        je eolite_LBB94_10
-        cmp ecx, 8
-        je eolite_LBB94_15
+        jb eolite_LBB94_7
+        je eolite_LBB94_8
+        cmp ecx, 5
+        je eolite_LBB94_11
         cmp ecx, 7
-        jne eolite_LBB94_16
-        mov rdi, qword[panes]
-        xor esi, esi
-        jmp begin_edit
-eolite_LBB94_10:
-        mov eax, dword[new_font]
-eolite_LBB94_11:
-        test byte[pending], 1
-        push 21
-        pop rcx
-        push 35
-        pop rdx
-        cmove edx, ecx
-        add eax, 4
-        cmp eax, edx
-        cmovbe eax, edx
-eolite_LBB94_14:
-        mov dword[new_height], eax
-        ret
-eolite_LBB94_12:
-        mov eax, dword[new_height]
-        lea ecx, [rax + rdi]
-        add ecx, -18
-        cmp ecx, 46
-        ja eolite_LBB94_16
-        add eax, edi
-        jmp eolite_LBB94_14
-eolite_LBB94_15:
+        je eolite_LBB94_14
+        cmp ecx, 8
+        jne eolite_LBB94_6
         push rbp
         mov rbp, rsp
         push rbx
@@ -11799,10 +11754,54 @@ eolite_LBB94_15:
         cmovne rsi, rbx
         lea rdi, [eolite_L_str_234]
         call spawn_tool
+        mov ecx, dword[choice]
         add rsp, 72
         pop rbx
         pop rbp
-eolite_LBB94_16:
+        jmp eolite_LBB94_6
+eolite_LBB94_7:
+        push 1
+        pop rax
+        shl eax, cl
+        xor dword[pending], eax
+eolite_LBB94_6:
+        test ecx, -5
+        je eolite_LBB94_10
+eolite_LBB94_13:
+        ret
+eolite_LBB94_8:
+        mov eax, dword[new_font]
+        lea ecx, [rax + rdi]
+        add ecx, -9
+        cmp ecx, 13
+        ja eolite_LBB94_10
+        add eax, edi
+        mov dword[new_font], eax
+eolite_LBB94_10:
+        test byte[pending], 1
+        push 21
+        pop rax
+        push 35
+        pop rcx
+        cmove ecx, eax
+        mov eax, dword[new_font]
+        add eax, 4
+        cmp eax, ecx
+        cmovbe eax, ecx
+        mov dword[new_height], eax
+        ret
+eolite_LBB94_14:
+        mov rdi, qword[panes]
+        xor esi, esi
+        jmp begin_edit
+eolite_LBB94_11:
+        mov eax, dword[new_height]
+        lea ecx, [rax + rdi]
+        add ecx, -18
+        cmp ecx, 46
+        ja eolite_LBB94_13
+        add eax, edi
+        mov dword[new_height], eax
         ret
 begin_edit:
         push rbp

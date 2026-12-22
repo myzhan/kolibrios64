@@ -1693,7 +1693,7 @@ WebView 表格用例按实际像素位置核对自动列、固定像素列、百
 
 用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 3 webview cedit dl` 验证浏览器与编辑器、下载管理器的联动。WebView 用例确认 Ctrl+N 和 Ctrl+J 打开相应窗口，F2 直接打开本地文件，两次编辑同一个 HTTP 页面会留下两个与服务器响应正文逐字节一致的 FAT32 副本。F11 隐藏图片时保留替代文本，测试服务记录到的只有页面请求，再按 F11 会恢复图片。
 
-`check-webview-text.py` 直接编译 C-- 历史和标签页模块，验证新建、切换、关闭和缓冲区复用。`check-http-proxy.py` 编译同一份地址栏及 Cookie 处理源码，检查多响应、主机和端口隔离、Secure 过滤、Max-Age 删除及容量限制。测试分配器每次扩容都移动内存，也能模拟分配失败。用例覆盖 301 条访问记录、4095 字节地址、重复访问、后退后另开分支和释放。QEMU 的 `check-webview.py` 在独立标签页连续打开 9 个本地页面，验证历史翻页、从旧记录打开页面再返回，以及一路退回首页。
+`check-webview-text.py` 直接编译 C-- 历史和标签页模块，验证新建、切换、关闭和缓冲区复用。历史页夹具用七条 4095 字节的地址检查 HTML 转义、翻页链接、刚好写满和差一个字节时的边界。`check-http-proxy.py` 编译同一份地址栏及 Cookie 处理源码，检查多响应、主机和端口隔离、Secure 过滤、Max-Age 删除及容量限制。测试分配器每次扩容都移动内存，也能模拟分配失败。用例覆盖 301 条访问记录、4095 字节地址、重复访问、后退后另开分支和释放。QEMU 的 `check-webview.py` 在独立标签页连续打开 9 个本地页面，验证历史翻页、从旧记录打开页面再返回，以及一路退回首页。
 
 资源缓存测试覆盖宿主和 QEMU。`check-http-proxy.py` 用 fasm2 编译实际缓存代码，由 `webview-cache.c` 模拟扩容失败和内存搬移，检查 8 MiB 总预算、256 KiB 图片边界、样式表保留顺序、64 位过期时间及刷新后的空间回收。`webview-disk-cache.c` 用模拟文件系统检查索引更新失败回滚、同地址不同类型、过期、孤立文件清理和非法路径。`check-webview.py` 在 QEMU 内创建 33 MiB 的 tmp0，连续打开两个共享 14 张图片和一个样式表的页面，再通过 Ctrl+N 打开新进程。检查两个窗口的渲染像素和 HTTP 请求列表，第二个进程应只请求主文档。
 
@@ -2181,7 +2181,7 @@ python3 tests/stage2-desktop/check-network.py /tmp/kolibri-net --bin-dir build/f
 
 `cedit` 从 DocPack 向 CEdit 和 Quark 分块发送完整系统调用手册，检查 CEdit 的另存为提示、全文行数、Quark 的首尾内容和返回菜单后再次打开 INI 文档。还核对原版工具栏、字形、跳行、搜索替换、多标签编辑、剪贴板、撤销与重做和 FAT32 保存。
 
-`dl` 同时启动两个下载进程，让后启动的进程先完成，逐字节检查两个文件。另测隐藏模式、显式目标、截断响应、非法附件名和 ZIP 自动解压。`check-stream-media.py` 使用临时 RAM 盘和只读 USB 盘，验证跨设备复制文件与目录、移动拒绝及暂存文件改名提交。结束后自动删除测试镜像。
+`dl` 同时启动两个下载进程，让后启动的进程先完成，逐字节检查两个文件。首个响应先发送 32 字节后等待，测试逐像素检查进度条的已下载宽度、剩余空白和边框，也核对空闲、完成和失败状态。另测隐藏模式、显式目标、截断响应、非法附件名和 ZIP 自动解压。`check-stream-media.py` 使用临时 RAM 盘和只读 USB 盘，验证跨设备复制文件与目录、移动拒绝及暂存文件改名提交。结束后自动删除测试镜像。
 
 ```sh
 python3 tests/stage2-desktop/run-app-checks.py --jobs 2 dl httpget

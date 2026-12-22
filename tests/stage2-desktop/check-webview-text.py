@@ -530,8 +530,11 @@ def check(assembler):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         sys.path.insert(0,str(ROOT/'tools'))
-        from cmm64 import pattern_source
-        (folder/'history-translated.h').write_text(pattern_source('history.h'))
+        from cmm64 import translate
+        history = ROOT/'user/webview'
+        (folder/'history-translated.h').write_text(
+            translate((history/'history-storage.cmm').read_text())+'\n'
+            + translate((history/'history.cmm').read_text()))
         subprocess.run(['c++','-std=c++17','-I',folder,'-I',ROOT/'user/webview',
                         Path(__file__).with_name('webview-history.cpp'),'-o',folder/'history'],check=True)
         subprocess.run([folder/'history'],check=True)

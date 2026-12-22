@@ -56,10 +56,7 @@ int Downloading()
     return phase>=RESOLVE && phase<=RECEIVING;
 }
 
-void DrawWindow()
-{
-    if (!silent) dl_paint();
-}
+#include "view.cmm"
 
 void InitDownload()
 {

@@ -142,6 +142,13 @@ def check(art, disk):
         desktop.wait(value,lambda f:all(f[start+y*3072:start+y*3072+size] ==
                      expected[y*size:(y+1)*size] for y in range(16)))
 
+    def progress(color, width=494):
+        # Check both borders and every pixel in a center row of the bar.
+        start = 3*(244*1024+195)
+        border = bytes.fromhex('808080')
+        row = border + bytes.fromhex(color)*width + bytes.fromhex('ffffff')*(494-width) + border
+        desktop.wait('progress '+color, lambda f: f[start:start+len(row)] == row)
+
     def command(args):
         desktop.click(32,754)
         desktop.click(100,699)
@@ -168,6 +175,7 @@ def check(art, disk):
     desktop.click(500,674)
     desktop.move(810,500)
     label('Ready to download ^_^')
+    progress('ffffff',0)
     with ThreadingHTTPServer(('127.0.0.1',0),Peer) as peer:
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer,'w',zipfile.ZIP_DEFLATED) as archive:
@@ -184,12 +192,14 @@ def check(art, disk):
                 desktop.key(key)
             desktop.key('ret')
             assert peer.first_started.wait(10)
+            progress('297ffd',32*494//len(payload))
             # Both transfers stage the same absent name; the second wins.
             command('-i '+url+'/second')
             stored('@/TITLE.BIN',payload[::-1])
             peer.finish_first.set()
             stored('@/1_TITLE.BIN',payload)
             label('Download completed succesfully.')
+            progress('74da00')
             command('-i '+url+'/explicit|/fixed.bin')
             stored('/FIXED.BIN',b'explicit')
             command('-i '+url+'/short|/fixed.bin')
@@ -222,6 +232,7 @@ def check(art, disk):
             type_text(url+'/short')
             desktop.key('ret')
             label('Download interrupted, nothing saved.')
+            progress('f55353')
             desktop.key('esc')
             volume = model['Fat32'](disk.read_bytes(), long_names=True)
             assert not any(e.name.lower() == 'speed.zip' for e in volume.readdir('/Downloads'))

@@ -384,8 +384,202 @@ wvhist_LBB13_12:
         pop r15
         pop rbp
         ret
+history_render:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 40
+        mov r14, rsi
+        lea r12, [rbp - 72]
+        mov qword[r12], rcx
+        and dword[r12 + 8], 0
+        mov dword[rbp - 44], r8d
+        mov dword[r12 + 12], r8d
+        mov qword[rbp - 56], rdi
+        call history_rows
+        mov ebx, eax
+        lea rsi, [wvhist_L_str_1]
+        mov rdi, r12
+        call _ZN11HistoryPage6appendEPKc
+        mov ebx, ebx
+        mov r13d, 4294967295
+        xor r15d, r15d
+wvhist_LBB14_1:
+        cmp rbx, r15
+        je wvhist_LBB14_7
+        mov eax, dword[r14 + 4*r15]
+        lea rsi, [wvhist_L_str_2]
+        cmp rax, r13
+        je wvhist_LBB14_6
+        cmp eax, -2
+        jne wvhist_LBB14_5
+        lea rsi, [wvhist_L_str_3]
+        jmp wvhist_LBB14_6
+wvhist_LBB14_5:
+        imul rcx, rax, 4112
+        mov rdx, qword[rbp - 56]
+        cmp eax, dword[rdx + 8]
+        mov rdx, qword[rdx]
+        lea r13, [rdx + rcx + 16]
+        mov ecx, 0
+        cmovge r13, rcx
+        test eax, eax
+        cmovs r13, rcx
+        mov rdi, r12
+        lea rsi, [wvhist_L_str_4]
+        call _ZN11HistoryPage6appendEPKc
+        mov rdi, r12
+        mov rsi, r13
+        call _ZN11HistoryPage3urlEPKc
+        mov rdi, r12
+        lea rsi, [wvhist_L_str_5]
+        call _ZN11HistoryPage6appendEPKc
+        mov rdi, r12
+        mov rsi, r13
+        mov r13d, 4294967295
+        call _ZN11HistoryPage3urlEPKc
+        lea rsi, [wvhist_L_str_6]
+wvhist_LBB14_6:
+        mov rdi, r12
+        call _ZN11HistoryPage6appendEPKc
+        inc r15
+        jmp wvhist_LBB14_1
+wvhist_LBB14_7:
+        mov ecx, dword[rbp - 64]
+        xor eax, eax
+        cmp ecx, dword[rbp - 44]
+        cmovbe eax, ecx
+        add rsp, 40
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+        align 2, 0x90
+_ZN11HistoryPage6appendEPKc:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        mov rbx, rsi
+        mov r14, rdi
+wvhist_LBB15_1:
+        mov al, byte[rbx]
+        test al, al
+        je wvhist_LBB15_3
+        inc rbx
+        movsx esi, al
+        mov rdi, r14
+        call _ZN11HistoryPage3putEc
+        jmp wvhist_LBB15_1
+wvhist_LBB15_3:
+        pop rbx
+        pop r14
+        pop rbp
+        ret
+        align 2, 0x90
+_ZN11HistoryPage3urlEPKc:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov rbx, rsi
+        mov r14, rdi
+        lea r12, [wvhist_L_str_7]
+        lea r13, [wvhist_L_str_8]
+        lea r15, [wvhist_L_str_9]
+wvhist_LBB16_1:
+        movzx eax, byte[rbx]
+        cmp eax, 34
+        je wvhist_LBB16_10
+        cmp eax, 38
+        je wvhist_LBB16_7
+        cmp eax, 60
+        je wvhist_LBB16_8
+        cmp eax, 62
+        je wvhist_LBB16_9
+        test eax, eax
+        je wvhist_LBB16_13
+        movsx esi, al
+        mov rdi, r14
+        call _ZN11HistoryPage3putEc
+        jmp wvhist_LBB16_12
+wvhist_LBB16_7:
+        mov rdi, r14
+        mov rsi, r12
+        jmp wvhist_LBB16_11
+wvhist_LBB16_9:
+        mov rdi, r14
+        mov rsi, r15
+        jmp wvhist_LBB16_11
+wvhist_LBB16_8:
+        mov rdi, r14
+        mov rsi, r13
+        jmp wvhist_LBB16_11
+wvhist_LBB16_10:
+        mov rdi, r14
+        lea rsi, [wvhist_L_str_10]
+wvhist_LBB16_11:
+        call _ZN11HistoryPage6appendEPKc
+wvhist_LBB16_12:
+        inc rbx
+        jmp wvhist_LBB16_1
+wvhist_LBB16_13:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+        align 2, 0x90
+_ZN11HistoryPage3putEc:
+        mov eax, dword[rdi + 8]
+        cmp eax, dword[rdi + 12]
+        jae wvhist_LBB17_2
+        push rbp
+        mov rbp, rsp
+        mov rcx, qword[rdi]
+        mov byte[rcx + rax], sil
+        mov eax, dword[rdi + 8]
+        pop rbp
+wvhist_LBB17_2:
+        inc eax
+        mov dword[rdi + 8], eax
+        ret
 wvhist_L_str:
         db 87,101,98,86,105,101,119,58,104,105,115,116,111,114,121,0
+wvhist_L_str_1:
+        db 60,104,116,109,108,62,60,116,105,116,108,101,62,72,105,115,116,111,114,121,60,47,116,105,116,108,101,62,60,98,111,100,121,62,60,98,62,86,105,115,105,116,101,100,32,112,97,103,101,115,60,47,98,62,60,98,114,62,0
+wvhist_L_str_2:
+        db 60,97,32,104,114,101,102,61,34,35,111,108,100,101,114,34,62,79,108,100,101,114,32,118,105,115,105,116,115,60,47,97,62,60,98,114,62,0
+wvhist_L_str_3:
+        db 60,97,32,104,114,101,102,61,34,35,110,101,119,101,114,34,62,78,101,119,101,114,32,118,105,115,105,116,115,60,47,97,62,60,98,114,62,0
+wvhist_L_str_4:
+        db 60,97,32,104,114,101,102,61,34,0
+wvhist_L_str_5:
+        db 34,62,0
+wvhist_L_str_6:
+        db 60,47,97,62,60,98,114,62,0
+wvhist_L_str_7:
+        db 38,97,109,112,59,0
+wvhist_L_str_8:
+        db 38,108,116,59,0
+wvhist_L_str_9:
+        db 38,103,116,59,0
+wvhist_L_str_10:
+        db 38,113,117,111,116,59,0
 virtual at 0
 
 end virtual

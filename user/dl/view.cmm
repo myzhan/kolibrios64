@@ -1,0 +1,71 @@
+// Default DL uses the streaming client's byte counters, including WebView transfers.
+extern byte has_length;
+extern qword expected;
+extern char downloading[], speed_done[], progress_text[], proxy_label[];
+extern char open_button[], dir_button[], new_button[], cancel_button[], speed_button[], start_button[];
+extern char speed_hint[], speed_keys[], save_label[], check_text[], auto_label[];
+
+extern void dl_box(int x, int y, int width, dword color, int height);
+extern void dl_text(int x, int y, dword color, addr text);
+extern void dl_button(int x, const char *label);
+extern void dl_path(const char *path);
+extern void dl_present(void);
+extern qword dl_ticks(void);
+extern qword dl_scale(qword value, qword factor, qword divisor);
+extern void dl_format_progress(qword rate, const char *prefix);
+
+void DrawProgress()
+{
+    dword width=494, color=0x297ffd;
+    if (phase==COMPLETE) color=0x74da00;
+    else if (phase==FAILED) color=0xf55353;
+    else {
+        if (phase==IDLE || !has_length || !expected) return;
+        if (total_read<expected) width=(dword)dl_scale(total_read,494,expected);
+    }
+    if (width) dl_box(16,53,width,color,15);
+}
+
+void DrawStatus()
+{
+    addr status=message;
+    if (phase==RECEIVING || (speed_test && phase==COMPLETE)) {
+        qword now=phase==COMPLETE ? speed_ticks : dl_ticks();
+        qword elapsed=now-start_ticks;
+        if (!elapsed) elapsed=1;
+        qword rate=dl_scale(total_read,100,elapsed)>>10;
+        dl_format_progress(rate,phase==COMPLETE ? speed_done : downloading);
+        status=#progress_text;
+    }
+    dl_text(15,74,0,status);
+}
+
+void DrawWindow()
+{
+    if (silent) return;
+    dl_paint();
+    DrawProgress();
+    DrawStatus();
+    if (!speed_test && phase==COMPLETE) {
+        dl_button(15,open_button);
+        dl_button(189,dir_button);
+        dl_button(363,new_button);
+    } else if (Downloading()) dl_button(189,cancel_button);
+    else dl_button(189,speed_test ? speed_button : start_button);
+
+    if (proxy_address[0] && dl_scheme()==2) dl_text(423,1,0x894300,#proxy_label);
+    dl_box(15,137,496,0xffffff,1);
+    dl_box(15,138,496,0x909090,1);
+    if (speed_test) {
+        dl_text(15,147,0,#speed_hint);
+        dl_text(15,171,0,#speed_keys);
+    } else {
+        dl_text(15,147,0,#save_label);
+        dl_path(explicit_path[0] ? explicit_path : save_dir);
+        dl_box(15,173,14,0x808080,14);
+        dl_box(16,174,12,0xffffff,12);
+        if (autoclose) dl_text(18,171,0,#check_text);
+        dl_text(35,171,0,#auto_label);
+    }
+    dl_present();
+}

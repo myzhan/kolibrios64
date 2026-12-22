@@ -34,7 +34,7 @@ python3 -B tools/gen-cmm-apps.py --inventory build/cmm-apps-reference --programs
 
 带上 `--programs` 时还会读取 `programs/games` 中单独使用 C-- 编译的 Tup 规则，包括 `.c--` 后缀的 FindNumbers 和 Mine。目前 `cmm_apps` 有 45 个入口，游戏目录另有 Clicks、FindNumbers、Flood-it 和 Mine 四个。这 49 个入口均有本地构建目标。另有六个实验入口和独立的 DLCMM，合计 56 个本地目标。入口统计只表示有对应构建目标，部分程序仍调用原生 C 或汇编后端。
 
-Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共用的 `user/eolite/events.cmm`、`commands.cmm` 和原生文件管理后端编译为同一单元。单栏的路径导航、历史、菜单和鼠标事件在 `user/eolite/navigation.cmm`。两个版本用 Ctrl+F 启动 Search，把当前目录作为 `--root ` 之后的完整参数传入。普通参数仍作为查询词。改动共享事件或命令后用 `python3 -B tools/gen-cmm-apps.py --assemble eolite kfm2` 同步更新两份输出。
+Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共用的 `user/eolite/events.cmm`、`commands.cmm` 和原生文件管理后端编译为同一单元。单栏的路径导航、历史、菜单和鼠标事件在 `user/eolite/navigation.cmm`。F10 设置页由 `options.cmm` 处理按键、鼠标、字号和行高联动及默认路径校验，`options.h` 负责绘制。两个版本用 Ctrl+F 启动 Search，把当前目录作为 `--root ` 之后的完整参数传入。普通参数仍作为查询词。改动共享事件或命令后用 `python3 -B tools/gen-cmm-apps.py --assemble eolite kfm2` 同步更新两份输出。
 
 ### 独立实验程序
 
@@ -208,7 +208,7 @@ python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
 
 ## 运行 C-- 下载管理器
 
-默认 DL 的 `user/dl/storage.cmm` 负责自动命名、并发重名重试、提交、回滚和测速模式。
+默认 DL 的 `user/dl/storage.cmm` 负责自动命名、并发重名重试、提交、回滚和测速模式。`view.cmm` 根据传输状态选择按钮、提示文字和进度条颜色。下载总长度未知时保留空进度条。字节数和计时用 64 位整数，比例换算保留完整乘积。
 
 默认 `dl` 和 `/SYS/NETWORK/DL` 由 `user/dl/dl.cmm` 驱动，解析命令行并处理事件、下载进度和完成动作，沿用原生流式传输和写盘实现。修改后运行 `python3 -B tools/gen-cmm-apps.py --assemble dl`。以下操作针对独立的 DLCMM 版本。
 
@@ -512,7 +512,7 @@ python3 -B tools/cmm64.py tests/stage2-desktop/cmm/base64.h \
 
 桌面 WebView 的布局和 CSS 选择器通过 `wv_attr_span` 查询同一份 HTML 原文。返回值是原文中的地址和字节长度，页面释放后失效。布尔属性和空字符串的长度为 0，缺失的属性地址为 0。重复属性取第一项。修改 `tag-scan.cmm` 后运行 `python3 -B user/webview/generate-css.py` 更新 `css-selectors.inc`，再用 fasm2 汇编 WebView。
 
-WebView 直接复用 `tools/cmm64/patterns/history.h`。独立翻译 C-- 模块时，`pattern_source()` 从类外定义补全方法声明的参数类型。`user/webview/history.cpp` 提供带页面状态的集合，扩容后原地址可能失效，汇编侧只保存记录下标。修改后运行 `python3 -B user/webview/generate-css.py` 重新生成 `history.inc`。
+WebView 直接复用 `tools/cmm64/patterns/history.h`。独立翻译 C-- 模块时，`pattern_source()` 从类外定义补全方法声明的参数类型。`user/webview/history-storage.cmm` 提供带页面状态的集合，扩容后原地址可能失效，汇编侧只保存记录下标。`history.cmm` 按每页七条记录生成历史页，分别对链接属性和可见文字做 HTML 转义。点击时仍使用完整原始地址。修改后运行 `python3 -B user/webview/generate-css.py` 重新生成 `history.inc`。
 
 WebView 的 `user/webview/hit.cmm` 将原版 `engine/hit.h` 的 `frag_at` 适配到 20 字节排版记录。生成器将 `records`、`metrics`、`f` 标记为 64 位地址。每次排版时从当前字体取得普通和下沉字符的命中尺寸。返回值是最上层字符的下标，−1 表示继续查找控件和图片。链接和标签都使用这个下标，标签内的链接可独立打开。
 

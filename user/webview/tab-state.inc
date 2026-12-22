@@ -9,7 +9,7 @@ end macro
 
 DISCLOSURE_MAX = 64
 virtual at 0
-; _history and its collection in history.cpp. Active is one-based.
+; _history and its collection in history-storage.cmm. Active is one-based.
 tab_history rq 1
 tab_count rd 1
 tab_capacity rd 1

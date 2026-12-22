@@ -1,0 +1,47 @@
+// Native storage for the original C-- patterns/history.h. Entries include
+// the redirect destination, scroll offset, source flag and encoding override.
+// Each tab owns its block. Never keep an entry pointer across reserve().
+typedef unsigned dword;
+typedef unsigned char byte;
+typedef unsigned short word;
+struct Visit {
+    dword scroll;
+    byte encoding, source;
+    word pad;
+    dword page, reserved;
+    char url[4096];
+};
+extern "C" long history_resize(void *, unsigned long);
+static int cmm_compare(const char *a, const char *b) {
+    IF (!a || !b) RETURN a != b;
+    WHILE (*a && *a==*b) ++a, ++b;
+    RETURN (byte)*a-(byte)*b;
+}
+
+struct collection {
+    Visit *data;
+    int count, capacity;
+    char *get(int i) { RETURN i>=0 && i<count ? data[i].url : nullptr; }
+    bool reserve(int n) {
+        IF (n<=capacity) RETURN true;
+        int next=capacity ? capacity*2 : 2;
+        long base=history_resize(data, next*sizeof(Visit));
+        IF (base<=0) RETURN false;
+        data=(Visit *)base;
+        capacity=next;
+        RETURN true;
+    }
+    void truncate(int n) { count=n; }
+    void add(const char *url) {
+        Visit &v=data[count++];
+        v.scroll=v.page=0;
+        unsigned i=0;
+        WHILE (url[i] && i<sizeof(v.url)-1) { v.url[i]=url[i]; ++i; }
+        v.url[i]=0;
+    }
+    void drop() {
+        IF (data) history_resize(data,0);
+        data=nullptr;
+        count=capacity=0;
+    }
+};
