@@ -135,7 +135,6 @@ selection_encode:
         ret
 
 find_update:
-        mov     byte [find_feedback],0
         mov     dword [find_at],0
         ; Use the same BMP decoder as HTML without disturbing the parser.
         push    qword [html_cursor]
@@ -152,10 +151,9 @@ find_update:
         test    eax,eax
         jz      .end
         cmp     eax,128
-        jb      .fold
+        jb      .store
         call    read_scalar
-.fold:
-        call    find_lower
+.store:
         mov     [r8+r9*2],ax
         inc     r9d
         jmp     .char
@@ -166,83 +164,22 @@ find_update:
         call    find_rebuild
         jmp     find_scroll
 
-; The stock CP866 search folds English, Cyrillic and Yo.
-find_lower:
-        cmp     eax,160
-        jne     .letters
-        mov     eax,32
-        ret
-.letters:
-        lea     edx,[rax-'A']
-        cmp     edx,25
-        jbe     .lower
-        lea     edx,[rax-0x410]
-        cmp     edx,31
-        jbe     .lower
-        cmp     eax,0x401
-        jne     .done
-        mov     eax,0x451
-        ret
-.lower:
-        add     eax,32
-.done:
-        ret
+include 'find-run.inc'
 
 find_rebuild:
-        mov     dword [find_count],0
         mov     qword [find_current],0
         mov     qword [find_end],0
-        mov     ecx,[total_glyphs]
-        mov     rsi,[records]
-        mov     r8,rsi
-.clear:
-        test    ecx,ecx
-        jz      .scan
-        and     byte [rsi+17],0xfe
-        add     rsi,RECORD_SIZE
-        dec     ecx
-        jmp     .clear
-.scan:
-        mov     r9d,[find_size]
-        test    r9d,r9d
-        jz      .done
-        mov     r10d,[total_glyphs]
-        sub     r10d,r9d
-        js      .done
-        inc     r10d
-        lea     r11,[find_query]
-.try:
-        mov     rsi,r8
-        mov     edi,[r8+4]
-        xor     ecx,ecx
-.match:
-        cmp     edi,[rsi+4]
-        jne     .next
-        movzx   eax,word [rsi+2]
-        call    find_lower
-        cmp     ax,[r11+rcx*2]
-        jne     .next
-        inc     ecx
-        add     rsi,RECORD_SIZE
-        cmp     ecx,r9d
-        jb      .match
-        mov     eax,[find_count]
-        lea     rdx,[find_hits]
-        mov     [rdx+rax*8],r8
-        inc     dword [find_count]
-.mark:
-        sub     rsi,RECORD_SIZE
-        or      byte [rsi+17],1
-        loop    .mark
-        cmp     dword [find_count],FIND_LIMIT
-        jae     find_select
-.next:
-        add     r8,RECORD_SIZE
-        dec     r10d
-        jnz     .try
-        cmp     dword [find_count],0
-        jne     find_select
-.done:
+        mov     rdi,[records]
+        mov     esi,[total_glyphs]
+        lea     rdx,[find_query]
+        mov     ecx,[find_size]
+        lea     r8,[find_hits]
+        mov     r9d,FIND_LIMIT
+        call    find_run
+        mov     [find_count],eax
+        test    eax,eax
+        jnz     find_select
+        mov     dword [find_at],0
         ret
 
 find_select:
@@ -253,9 +190,10 @@ find_select:
         mov     [find_at],eax
 .current:
         lea     rdx,[find_hits]
-        mov     rax,[rdx+rax*8]
-        mov     [find_current],rax
-        imul    edx,[find_size],RECORD_SIZE
-        add     rax,rdx
-        mov     [find_end],rax
+        imul    ecx,[rdx+rax*8],RECORD_SIZE
+        imul    edx,[rdx+rax*8+4],RECORD_SIZE
+        add     rcx,[records]
+        add     rdx,[records]
+        mov     [find_current],rcx
+        mov     [find_end],rdx
         ret

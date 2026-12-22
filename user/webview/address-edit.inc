@@ -64,8 +64,8 @@ box_seek:
         cmp     byte [editing],2
         jne     address_seek
         mov     edx,[drag_x]
-        sub     edx,6
-        xor     ecx,ecx
+        sub     edx,FIND_TEXT_X
+        mov     ecx,[find_first]
         lea     rdi,[find_text]
         xor     r8d,r8d
         jmp     field_seek
@@ -119,7 +119,7 @@ box_target:
         cmp     byte [editing],2
         jne     .done
         lea     rdi,[find_text]
-        mov     r9d,63
+        mov     r9d,126
 .done:
         ret
 
@@ -223,7 +223,7 @@ paint_box_selection:
         mov     ecx,[first_col]
         cmp     byte [editing],2
         jne     .visible
-        xor     ecx,ecx
+        mov     ecx,[find_first]
 .visible:
         xor     r8d,r8d
         xor     r9d,r9d
@@ -239,9 +239,8 @@ paint_box_selection:
         mov     r11d,0xffffff
         cmp     byte [editing],2
         jne     .paint
-        lea     rdi,[frame + ((BOTTOM_Y+1)*CLIENT_W+6)*4]
+        lea     rdi,[frame + (FIND_TEXT_Y*CLIENT_W+FIND_TEXT_X)*4]
         mov     r10d,16
-        mov     r11d,0xeaeaea
 .paint:
         shl     esi,5
         add     rdi,rsi
@@ -267,7 +266,13 @@ paint_box_selection:
         jae     .done
         call    field_width
         add     eax,r9d
+        cmp     byte [editing],2
+        jne     .address_limit
+        cmp     eax,FIND_CELLS
+        jmp     .limit
+.address_limit:
         cmp     eax,66
+.limit:
         ja      .done
         mov     r9d,eax
         call    line_next

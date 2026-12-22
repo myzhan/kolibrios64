@@ -9,8 +9,9 @@ paint_forms:
         jz      .skip
         mov     r14d,[r12+fc_y]
         sub     r14d,[scroll_y]
-        mov     eax,VIEW_HEIGHT
+        mov     eax,[page_view_h]
         sub     eax,[r12+fc_height]
+        jb      .skip
         cmp     r14d,eax
         ja      .skip
         add     r14d,TOP_Y

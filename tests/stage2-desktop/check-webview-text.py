@@ -48,13 +48,12 @@ find_at rd 1
 find_current rq 1
 find_end rq 1
 find_hits rq FIND_LIMIT
-find_query rw 64
+find_query rw 128
 find_size rd 1
 html_cursor rq 1
 html_end rq 1
-find_text rb 64
+find_text rb 128
 find_len rd 1
-find_feedback db 1
 assert $-rbp <= 8192
 end virtual
 virtual at rbp+8192
@@ -499,6 +498,20 @@ int main(void) {
     g[1].c = 0xf100;
     assert(verify(state, g, n, "pick", out, 78 * 65536 + 64) == 1 && !strcmp(out, "ck me"));
     assert(verify(state, g, 0, "abc", out, 78 * 65536 + 64) == 0 && !*out);
+    struct glyph spans[]={{.c='A'},{.c=0xf000},{.c='a'},{.c='A'},{.c=0xf100},{.c='a'}};
+    assert(verify(state,spans,6,"aa",out,0)==2);
+    assert(spans[0].match && !spans[1].match && spans[2].match && spans[3].match);
+    assert(!spans[4].match && !spans[5].match);
+    spans[2].x=0xffff;
+    assert(verify(state,spans,6,"aa",out,0)==0 && !spans[0].match && !spans[2].match);
+    struct glyph yo[]={{.c=0x401},{.c=160},{.c=0x451}};
+    assert(verify(state,yo,3,"ё Ё",out,0)==1);
+    char long_query[127];
+    memset(long_query,'a',126);
+    long_query[126]=0;
+    for(int i=0;i<128;i++) g[i]=(struct glyph){.c='A'};
+    assert(verify(state,g,128,long_query,out,0)==3 && g[127].match);
+    assert(verify(state,g,128,"",out,0)==0 && !g[127].match);
     for (int i = 0; i < 50000; i++) {
         g[i].x = 8;
         g[i].y = i;

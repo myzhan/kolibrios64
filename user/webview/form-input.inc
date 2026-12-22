@@ -238,8 +238,12 @@ form_key:
         mov     eax,[r12+fc_y]
         mov     edx,eax
         sub     edx,[scroll_y]
-        cmp     edx,VIEW_HEIGHT-22
+        mov     ecx,[page_view_h]
+        sub     ecx,[r12+fc_height]
+        jb      .scroll
+        cmp     edx,ecx
         jbe     .visible
+.scroll:
         sub     eax,20
         call    set_scroll
 .visible:

@@ -1637,7 +1637,7 @@ CCITT 1D 夹具检查低位优先码流的像素，并验证破坏条带码字�
 
 ## WebView 排版与纯文本
 
-在支持 x86-64 程序的宿主上，可用以下命令独立检查 WebView 的文字定位、UTF-8 复制和查找。脚本用 fasm2 汇编浏览器实际使用的 `text-records.inc`，再用 C 构造排版记录，覆盖空页面、双倍字号、跨行、内部图标、俄文大小写、不可断空格、500 个匹配项和 5 万个字符。临时文件自动清理。
+在支持 x86-64 程序的宿主上，可用以下命令独立检查 WebView 的文字定位、UTF-8 复制和查找。脚本用 fasm2 汇编浏览器实际使用的 `text-records.inc`，再用 C 构造排版记录，覆盖空页面、双倍字号、跨行、内部图标、俄文大小写、不可断空格、重叠匹配、126 字节查询、500 个匹配项和 5 万个字符。临时文件自动清理。
 
 ```sh
 INCLUDE="$PWD/../fasm2/include" python3 tests/stage2-desktop/check-webview-text.py ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64
@@ -1645,7 +1645,7 @@ INCLUDE="$PWD/../fasm2/include" python3 tests/stage2-desktop/check-webview-text.
 
 桌面 CI 通过 `run-app-checks.py --jobs 1 webview` 运行完整浏览器用例，包含本地 HTTP 对端。先由转换服务写入 Cookie，再检查另一端口的页面、CSS 和图片仍可复用缓存，随后检查带本站 Cookie 的请求绕过缓存。`webview` 还检查地址栏拖选、反向选择、剪切、复制前缀、替换后缀和中文宽字符。粘贴多行文本失败后，原选区应继续高亮。Ctrl+F 查找栏会检查反向拖选、剪贴与命中数更新，以及剪切和恢复单个中文宽字符。
 
-集中回归时，`webview` 的 SELECT.HTM 用例从链接开始拖选，通过地址栏验证剪贴板文本，反向拖选后从右键菜单复制，再粘贴到查找栏。用例检查当前和其他匹配项的颜色、Shift+F3 回绕、鼠标切换匹配项、俄文粘贴和全选多行文字。
+集中回归时，`webview` 的 SELECT.HTM 用例从链接开始拖选，通过地址栏验证剪贴板文本，反向拖选后从右键菜单复制，再粘贴到查找栏。用例检查当前和其他匹配项的颜色、Shift+F3 和 Shift+Enter 回绕、鼠标切换匹配项、长查询滚动、俄文粘贴和全选多行文字。`CJK.HTM` 检查中文查询的选区和剪贴板操作，`FIELDS.HTM` 检查焦点移到表单后查询栏是否保留。
 
 `webview` 用例通过 Ctrl+E 打开 APP.INI，检查默认搜索和 Ctrl+Enter 强制搜索生成的地址。测试盘没有配置外部代理，搜索应提示 HTTPS 不可用。回环服务保持请求未完成时，检查地址栏下方的进度条，再按 F5 取消。SIZED.HTM 使用固定颜色的 GIF，按像素检查懒加载来源、候选图、单边缩放、CSS 宽高、最大宽度及后续文字位置。远端 GIF 用例还要求双后缀移除后保留查询参数。
 

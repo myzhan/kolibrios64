@@ -1,4 +1,4 @@
-"""Regenerate WebView CSS, HTML tag scanning and entity code."""
+"""Regenerate WebView CSS, HTML, hit testing and page search code."""
 import os
 import re
 from pathlib import Path
@@ -52,3 +52,11 @@ with tempfile.TemporaryDirectory() as tmp:
     checks = ''.join(f'assert {key} = {value}\n' for key,value in
                      re.findall(r'^#define (\w+) (\d+)$',forms,re.M))
     (here / 'hit.inc').write_text(checks+fasm_source(assembly,'wvh','0'))
+
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(tmp) / 'find-run.c'
+    body = translate((here / 'find-run.cmm').read_text(), addresses=('records','query','hits','f'))
+    source.write_text('typedef unsigned char byte; typedef unsigned short word; '
+                      'typedef unsigned dword; typedef unsigned long addr;\n'+body)
+    assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
+    (here / 'find-run.inc').write_text(fasm_source(assembly,'wvfind','0'))

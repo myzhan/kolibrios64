@@ -99,7 +99,7 @@ paint_images:
         mov     r12d,[r15+img_y]
         sub     r12d,[scroll_y]
         add     r12d,TOP_Y
-        cmp     r12d,BOTTOM_Y
+        cmp     r12d,[page_bottom]
         jge     .next
         mov     eax,r12d
         add     eax,[r15+img_view_h]
@@ -121,7 +121,7 @@ paint_images:
         cmp     r13d,r12d
         cmovl   r13d,r12d
 .row:
-        cmp     r13d,BOTTOM_Y
+        cmp     r13d,[page_bottom]
         jge     .next
         mov     eax,r13d
         sub     eax,r12d

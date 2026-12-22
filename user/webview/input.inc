@@ -72,7 +72,7 @@ browser_key:
         mov     rax,[select_begin]
         cmp     rax,[select_end]
         jne     selection_clear
-        cmp     dword [find_len],0
+        cmp     byte [find_visible],0
         jne     find_close
         mov     eax, [phase]
         sub     eax, RESOLVE
@@ -249,10 +249,12 @@ browser_key:
         sub     eax,r9d
         jmp     set_scroll
 .pgdn:
-        add     eax, VIEW_HEIGHT-38
+        add     eax,[page_view_h]
+        sub     eax,38
         jmp     set_scroll
 .pgup:
-        sub     eax, VIEW_HEIGHT-38
+        sub     eax,[page_view_h]
+        add     eax,38
         jmp     set_scroll
 .home:
         xor     eax, eax
@@ -361,10 +363,10 @@ click_page:
         jb      switch_tab
         jmp     close_tab_at
 .body:
-        cmp     esi, BOTTOM_Y
+        cmp     esi, [page_bottom]
         jb      .document
-        cmp     byte [editing],2
-        je      find_click
+        cmp     byte [find_visible],0
+        jne     find_click
         mov     byte [editing],0
         jmp     open_encoding_menu
 .document:
@@ -389,7 +391,7 @@ find_page_link:
         cmp     edi,RIGHT_X
         jae     .no_link
         sub     esi,TOP_Y
-        cmp     esi,VIEW_HEIGHT
+        cmp     esi,[page_view_h]
         jae     .no_link
         add     esi,[scroll_y]
         mov     rdx,[records]
@@ -425,7 +427,7 @@ find_page_link:
         add     esi,r8d
         lea     rdx,[form_slots]
         mov     ecx,[form_count]
-        mov     r9d,VIEW_HEIGHT
+        mov     r9d,[page_view_h]
         call    form_control_at
         mov     r12,rax
         test    rax,rax
@@ -521,8 +523,6 @@ address_focus:
         mov     byte [select_all], 1
         ret
 cancelled db 'Loading cancelled',0
-match_text db 'Match found',0
-no_match db 'Text not found',0
 
 browser_file_dialog:
         ; The key releases can arrive while the picker has focus.
@@ -586,20 +586,21 @@ address_paste_error db 'Paste needs a single line that fits the address bar.',0
 ; ESI = client Y, R8D = thumb height, R9D = travel, ECX = document range.
 scrollbar_geometry:
         mov     esi,TOP_Y
-        mov     r8d,VIEW_HEIGHT
+        mov     r8d,[page_view_h]
         xor     r9d,r9d
         mov     ecx,[page_height]
-        cmp     ecx,VIEW_HEIGHT
+        cmp     ecx,[page_view_h]
         jbe     .done
-        mov     eax,VIEW_HEIGHT*VIEW_HEIGHT
+        mov     eax,[page_view_h]
+        imul    eax,eax
         xor     edx,edx
         div     ecx
         mov     r8d,15
         cmp     eax,r8d
         cmova   r8d,eax
-        mov     r9d,VIEW_HEIGHT
+        mov     r9d,[page_view_h]
         sub     r9d,r8d
-        sub     ecx,VIEW_HEIGHT
+        sub     ecx,[page_view_h]
         mov     eax,[scroll_y]
         mul     r9d
         div     ecx

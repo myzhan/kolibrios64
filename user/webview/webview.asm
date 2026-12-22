@@ -39,6 +39,14 @@ LINK_MENU_W = 184
 LINK_MENU_ROW = 22
 LINK_MENU_ROWS = 4
 BOTTOM_Y = CLIENT_H-17
+FIND_TOP = CLIENT_H-27
+FIND_BOX_X = 82
+FIND_BOX_W = 240
+FIND_TEXT_X = FIND_BOX_X+5
+FIND_TEXT_Y = FIND_TOP+6
+FIND_CELLS = (FIND_BOX_W-10)/8
+FIND_PREV_X = FIND_BOX_X+FIND_BOX_W+8
+FIND_NEXT_X = FIND_PREV_X+23
 ENCODING_COUNT = 8
 ENCODING_X = CLIENT_W-116
 ENCODING_TOP = BOTTOM_Y-ENCODING_COUNT*20
@@ -269,14 +277,18 @@ title_mode db 1
 title_len rd 1
 title_columns db 1
 include 'table-state.inc'
-find_text rb 64
+page_view_h rd 1
+page_bottom rd 1
+find_first rd 1
+find_column rd 1
+find_text rb 128
 find_len rd 1
 find_cursor rd 1
 find_selected db 1
-find_feedback db 1
+find_visible db 1
 find_counter rb 16
 FIND_LIMIT = 500
-find_query rw 64
+find_query rw 128
 find_size rd 1
 find_count rd 1
 find_at rd 1
@@ -475,7 +487,7 @@ main_loop:
         jne     .drag
         cmp     ecx,TOP_Y
         jb      .drag
-        cmp     ecx,BOTTOM_Y
+        cmp     ecx,[page_bottom]
         jb      .wait
 .drag:
         call    selection_poll
@@ -521,7 +533,7 @@ main_loop:
         syscall
         shr     edx,16
         sub     edx,TOP_Y
-        cmp     edx,VIEW_HEIGHT
+        cmp     edx,[page_view_h]
         jae     .wait
         imul    eax,48
         add     eax,[scroll_y]

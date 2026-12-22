@@ -382,6 +382,8 @@ WebView 的 `user/webview/hit.cmm` 将原版 `engine/hit.h` 的 `frag_at` 适配
 
 `user/webview/form-hit.cmm` 适配原版 `engine/form.h` 的控件命中、手形指针判断和单选框分组。控件地址和表单归属地址为 64 位，坐标、计数和类型仍为 32 位。生成器从模块中的数字常量生成 fasm2 断言，确保字段偏移和 `form-state.inc` 一致。修改这两个命中模块后运行 `python3 -B user/webview/generate-css.py` 更新 `hit.inc`。
 
+`user/webview/find-run.cmm` 复用原版 `engine/hit.h` 的页内查找规则。输入是解码后的 BMP 字符和排版记录。生成器将 `records`、`query`、`hits` 和 `f` 转为 64 位地址，每个命中用两个 32 位下标记录起点和终点后一项。搜索忽略行内图标，遇到换行、分隔线或裁掉的文字时停止匹配。修改后运行 `python3 -B user/webview/generate-css.py` 更新 `find-run.inc`。
+
 WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。运行 `python3 -B user/webview/generate-css.py` 时，生成器调用 `translate(..., pointers=('_s',))`，把调色板放进只读区并生成临时头文件。64 位适配层把 CSS 字节区间复制到限长缓冲区，供原版 GetColor 转小写。透明通道、渐变和 rgb() 继续由 64 位代码处理。
 
 `user/webview/keywords.cmm` 复用 `browser/engine/style.h` 的 `css_name_idx` 和 `css_kw`。原版把地址和长度都声明为 dword。生成器把 `_name`、`_v` 转为字符指针，把 `_list`、`p`、`e` 转为 64 位地址，保留 `_n` 的整数宽度。颜色表、表单控件类型和提交方法共用这两个函数。调用表单适配函数前先把属性解码到独立的 16 字节缓冲区，避免将网页原文改成小写。

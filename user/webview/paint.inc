@@ -153,7 +153,7 @@ paint:
         add     esi,[r15+4]
         sub     esi, [scroll_y]
         add     esi, TOP_Y
-        cmp     esi, BOTTOM_Y
+        cmp     esi, [page_bottom]
         jge     .advance
         cmp     esi, TOP_Y-32
         jle     .advance
@@ -171,8 +171,8 @@ paint:
         call    fill_box
         canvas_box 0,BOTTOM_Y,CLIENT_W,1,0x888888
         mov     rcx, [message]
-        cmp     byte [editing], 2
-        jne     .link
+        cmp     byte [find_visible],0
+        je      .link
         call    paint_find_bar
         jmp     .popup
 .link:
@@ -200,8 +200,6 @@ paint:
         call    draw_text
 .encoding:
         cmp     byte [proxy_address],0
-        je      .charset
-        cmp     byte [editing],2
         je      .charset
         cmp     dword [hover_link],0
         jne     .charset
@@ -370,7 +368,7 @@ draw_record:
         lea     edx, [r12+r11]
         cmp     edx, TOP_Y
         jl      .next
-        cmp     edx, BOTTOM_Y
+        cmp     edx, [page_bottom]
         jge     .done
         imul    edx, CLIENT_W
         movzx   edi, word [r15]
@@ -481,7 +479,7 @@ draw_rule:
         add     esi,8
         cmp     esi,TOP_Y
         jl      .out
-        cmp     esi,BOTTOM_Y
+        cmp     esi,[page_bottom]
         jge     .out
         movzx   edi,word [r15]
         mov     edx,[r15+12]
@@ -497,7 +495,7 @@ draw_icon:
         jmp     icon_pixels
 draw_icon_clipped:
         mov     r10d, TOP_Y
-        mov     r11d, BOTTOM_Y
+        mov     r11d, [page_bottom]
 icon_pixels:
         cmp     byte [has_icons], 0
         je      .done

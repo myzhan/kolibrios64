@@ -406,7 +406,7 @@ update_tab_title:
 
 set_scroll:
         mov     ecx, [page_height]
-        sub     ecx, VIEW_HEIGHT
+        sub     ecx, [page_view_h]
         mov     edx, 0
         cmovs   ecx, edx
         cmp     eax, ecx

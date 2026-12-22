@@ -40,7 +40,7 @@ selection_poll:
         mov     eax,[scroll_y]
         cmp     esi,TOP_Y
         jb      .up
-        cmp     esi,BOTTOM_Y
+        cmp     esi,[page_bottom]
         jb      .position
         add     eax,8
         jmp     .scroll
@@ -141,7 +141,8 @@ selection_menu:
         cmp     edi,eax
         cmova   edi,eax
         mov     [selection_x],edi
-        mov     eax,BOTTOM_Y-24
+        mov     eax,[page_bottom]
+        sub     eax,24
         cmp     esi,eax
         cmova   esi,eax
         mov     [selection_y],esi

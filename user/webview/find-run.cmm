@@ -1,0 +1,60 @@
+// Adapted from WebView engine/hit.h. K64 stores BMP glyphs, so fold the
+// original Latin and Cyrillic ranges after decoding, including Yo and NBSP.
+word find_lower(word c)
+{
+    IF (c == 160) RETURN ' ';
+    IF (c >= 'A') && (c <= 'Z') RETURN c + 32;
+    IF (c >= 0x410) && (c <= 0x42f) RETURN c + 32;
+    IF (c == 0x401) RETURN 0x451;
+    RETURN c;
+}
+
+// Search the text runs directly. Each hit stores two record indices so
+// omitted icons between letters do not shorten the current highlight.
+// The low bit in the offset byte marks text only, never a rule or icon.
+int find_run(dword records, count, query, qlen, hits, limit)
+{
+    word q[128];
+    dword f, p, i, k, c, line, start, matches;
+    f = records;
+    FOR (i = 0; i < count; i++) {
+        DSBYTE[f + 17] &= 254;
+        f += 20;
+    }
+    IF (!qlen) || (qlen > 127) || (!limit) RETURN 0;
+    FOR (i = 0; i < qlen; i++) q[i] = find_lower(DSWORD[query + i * 2]);
+    matches = 0;
+    FOR (i = 0; i < count; i++) {
+        f = records + i * 20;
+        IF (DSWORD[f] == 0xffff) CONTINUE;
+        c = DSWORD[f + 2];
+        IF (c == 0xf100) || ((c >= 0xf000) && (c < 0xf04b)) CONTINUE;
+        IF (find_lower(c) != q[0]) CONTINUE;
+        line = DSDWORD[f + 4];
+        k = 1;
+        p = i + 1;
+        WHILE (k < qlen) && (p < count) {
+            f = records + p * 20;
+            IF (DSDWORD[f + 4] != line) BREAK;
+            IF (DSWORD[f] == 0xffff) BREAK;
+            c = DSWORD[f + 2];
+            IF (c == 0xf100) BREAK;
+            p++;
+            IF (c >= 0xf000) && (c < 0xf04b) CONTINUE;
+            IF (find_lower(c) != q[k]) BREAK;
+            k++;
+        }
+        IF (k != qlen) CONTINUE;
+        DSDWORD[hits + matches * 8] = i;
+        DSDWORD[hits + matches * 8 + 4] = p;
+        FOR (start = i; start < p; start++) {
+            f = records + start * 20;
+            c = DSWORD[f + 2];
+            IF (c >= 0xf000) && (c < 0xf04b) CONTINUE;
+            DSBYTE[f + 17] |= 1;
+        }
+        matches++;
+        IF (matches >= limit) BREAK;
+    }
+    RETURN matches;
+}

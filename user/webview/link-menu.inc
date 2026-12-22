@@ -18,7 +18,7 @@ auxiliary_click:
         jz      .link
         cmp     esi,TOP_Y
         jb      .link
-        cmp     esi,BOTTOM_Y
+        cmp     esi,[page_bottom]
         jae     .link
         mov     rax,[select_begin]
         cmp     rax,[select_end]
@@ -79,7 +79,8 @@ auxiliary_click:
         cmova   edi,eax
         mov     [link_menu_x],edi
         imul    edx,[link_menu_rows],LINK_MENU_ROW
-        mov     eax,BOTTOM_Y-2
+        mov     eax,[page_bottom]
+        sub     eax,2
         sub     eax,edx
         cmp     ecx,eax
         cmova   ecx,eax
