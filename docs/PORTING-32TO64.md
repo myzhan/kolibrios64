@@ -8260,6 +8260,16 @@ QEMU 通过 `check-cmm64.py`，包括属性页文件名、关闭返回、下载�
 
 ---
 
+## 980. C-- 弹出菜单和 Quark 右键操作
+
+转换器接受原版多行字符串及 `../lib/gui/menu.h`。运行库提供 `open_lmenu` 和 `get_menu_click`，支持四角定位、预选、分隔线、快捷键提示、键盘和滚轮导航。菜单使用客户区内的覆盖绘制，未移植独立的菜单进程或失焦关闭逻辑。
+
+Quark 复用原版右键菜单和主题文字，Ctrl+Tab 选择编码，Ctrl+E 的 Other 通过 `/SYS/@OPEN` 选择应用。重新打开菜单保留现有 T_Edit 入口，并恢复 Tinypad。正文右键可以复制、定位文件和复制路径。
+
+QEMU 通过 `check-cmm64.py`，其中验证编码与主题保存、取消选择、系统打开方式、右键复制后粘贴查找。宿主菜单测试还通过 AddressSanitizer 和 UndefinedBehaviorSanitizer 检查。重新汇编的 Quark 与受测程序逐字节一致。未更新发布镜像或运行全量回归。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

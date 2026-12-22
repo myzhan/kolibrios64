@@ -41,6 +41,10 @@ def check_translation(work):
     assert translate('WHILE (p == next()) BREAK;') == 'while (p == next()) break;'
     literal = 'char s[]="IF (a) #x @copy() 10b";'
     assert translate(literal) == literal
+    assert translate('char labels[]="Copy|Ctrl+C\r\n-\nOpen";') == r'char labels[]="Copy|Ctrl+C\n-\nOpen";'
+    subprocess.run([os.environ.get('CLANG','clang'),'-I',ROOT/'tools/cmm64',
+                    HERE/'cmm/menu-host.c','-o',work/'menu-host'],check=True)
+    subprocess.run([work/'menu-host'],check=True)
     for bad in ('#include "../lib/missing.h"', '$int 0x40'):
         try:
             translate(bad)
@@ -158,7 +162,7 @@ def check_guest(work, bin_dir, server):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     check_translation(work)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/PROGRAMS/EOLITE.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
+    manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN','/SYS/@OPEN','/PROGRAMS/FILES.BIN','/PROGRAMS/EOLITE.BIN','/SYS/DEVELOP/BOARD','/SYS/@RESHARE','/LIB/LIBINI.K64','/LIB/HTTP.K64','/LIB/BOXLIB.K64',
                                                '/LIB/PROC_LIB.K64','/SYS/File Managers/OPENDIAL','/LIB/SORT.K64')}
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk, serial = work/'desktop.img', work/'serial.log'
@@ -326,12 +330,40 @@ void main() {
         ui.wait('Eolite property sheet closed',lambda f:not properties(f))
         ui.key('esc')
         ui.wait('Quark returns from Eolite',page(113,'Alpha first'))
+        ui.key('ctrl-tab')
+        charset=text(697,465,'UTF-8',bg='ddd7cf')
+        ui.wait('Quark charset list',charset)
+        ui.key('down')  # wrap AUTO to UTF-8
+        ui.key('ret')
+        ui.wait('Quark charset selected',lambda f:not charset(f) and page(113,'Alpha first')(f))
+        ui.key('ctrl-e')
+        other=text(589,230,'Other',bg='ddd7cf')
+        ui.wait('Quark reopen menu',other)
+        ui.click(603,237)
+        def chooser(frame):
+            return any(text(x,y,'Open with','ade8f4','182532')(frame)
+                       for x,y in ((216,236),(344,356)))
+        ui.wait('Quark launches Open with',chooser)
+        ui.key('esc')
+        ui.wait('Open with dismissed',lambda f:not chooser(f))
+        ui.key('esc')  # close Files so the viewer receives the selection keys
+        ui.wait('Quark returns from chooser',page(113,'Alpha first'))
         ui.move(430,300)
         HW['runtime']['monitor'](work,'mouse_move 0 0 -1')
         ui.wait('Quark wheel down',page(113,'Lower row'))
         HW['runtime']['monitor'](work,'mouse_move 0 0 1')
         ui.wait('Quark wheel up',page(113,'Alpha first'))
-        for key in ('shift-right',)*5+('ctrl-c','ctrl-f','ctrl-v','ret'):
+        for key in ('shift-right',)*5:
+            ui.key(key)
+        ui.wait('Quark highlighted selection',page(113,'Alph','d8caa7'))
+        ui.move(430,300)
+        HW['runtime']['monitor'](work,'mouse_button 2')
+        HW['runtime']['monitor'](work,'mouse_button 0')
+        ui.wait('Quark context menu with separator',text(443,334,'Reveal in folder',bg='ddd7cf'))
+        for key in ('end','down','ret'):
+            ui.key(key)
+        ui.wait('Quark context copy',text(506,619,'Copied',bg='ddd7cf'))
+        for key in ('ctrl-f','ctrl-v','ret'):
             ui.key(key)
         ui.wait('Quark selection, clipboard and search',page(147,'Alpha','fec53a'))
         ui.key('ctrl-o')
@@ -345,12 +377,19 @@ void main() {
         ui.wait('Quark prior match',page(147,'Alpha','fec53a'))
         ui.key('esc')
         ui.click(435,91)
+        cosmos=text(421,134,'Cosmos',bg='ddd7cf')
+        ui.wait('Quark theme menu',cosmos)
+        ui.key('esc')
+        ui.wait('Quark cancel theme',lambda f:not cosmos(f) and page(131,'Beta')(f))
+        ui.click(435,91)
+        ui.wait('Quark theme menu reopened',cosmos)
+        ui.click(438,141)
         ui.wait('Quark Cosmos palette',text(155,131,'Beta','d8d8d2','282923'))
         ui.key('esc')
         def preferences(_):
             try:
                 data=fat['Fat32'](disk.read_bytes()).read('/SETTINGS/APP.INI')
-                return b'[Quark]' in data and b'ColorScheme=1' in data and b'[Keep]' in data
+                return b'[Quark]' in data and b'ColorScheme=1' in data and b'Encoding=0' in data and b'[Keep]' in data
             except fat['Fat32Error']:
                 return False
         ui.wait('Quark settings saved',preferences)

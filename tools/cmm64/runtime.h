@@ -213,6 +213,7 @@ static int cmm_ipc_send(qword pid,addr p,dword size) {
 }
 #define SendIpcMessage(pid,p,n) cmm_ipc_send((pid),(addr)(p),(n))
 #endif
+// CMM_MENU_BINDING
 static int WaitEventTimeout(long timeout) {
     static int started;
     if (!started) {
@@ -231,10 +232,17 @@ static int WaitEventTimeout(long timeout) {
     }
 #endif
     if (cmm_dirty) {
+#ifdef CMM_MENU
+        if (cmm_popup.count) cmm_menu_draw();
+#endif
         cmm_present();
         cmm_dirty=0;
     }
     int mask=16;
+#ifdef CMM_MENU
+    if (cmm_mask&EVM_MOUSE) mask|=4;
+    if (cmm_popup.count) mask|=1|2|4|8;
+#endif
 #ifdef CMM_IPC
     if ((cmm_mask&EVM_IPC) && cmm_ipc_area) mask|=65536;
 #endif
@@ -270,6 +278,13 @@ static int WaitEventTimeout(long timeout) {
     if (events&16) { cmm_last=1; return evButton; }
 #ifdef CMM_IPC
     if (events&65536) return evIPC;
+#endif
+#ifdef CMM_MENU
+    if (cmm_popup.count && (events&15)) {
+        cmm_menu_event(events);
+        return evReDraw;
+    }
+    if (events&4) events|=2;
 #endif
     if (events&2048) return evReDraw;
     if (events&2) {

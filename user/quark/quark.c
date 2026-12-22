@@ -1,5 +1,6 @@
 // Quark text viewer. Native adaptation of Leency's C-- Quark (GPLv2).
 #include "../lib/gui.h"
+#include "../lib/gui/menu.h"
 #include "../lib/fs.h"
 #include "../lib/collection.h"
 #include "../lib/obj/box_lib.h"
@@ -31,7 +32,9 @@ collection_int lines, found;
 int first, visible, cols, cw, ch, style, bar, match_index, dragging;
 dword caret, anchor;
 const char *status;
-bool details, menu;
+bool details;
+int menu_id;
+enum { RMB_MENU=20 };
 int clamp(int n,int low,int high) { return n<low ? low : n>high ? high : n; }
 byte fold(byte c) {
     if (c>='A' && c<='Z') return c+32;
@@ -199,7 +202,6 @@ void EventOpenDialog() {
 }
 void action(int id) {
     status="";
-    menu=false;
     if (id==1) { SaveIniSettings(); ExitProcess(); }
     if (id==OPEN) EventOpenDialog();
     if (id==FIND) prompt(FIND);
@@ -209,8 +211,15 @@ void action(int id) {
         else search_step(1);
     }
     if (id==NEXT || id==PREV) search_step(id==NEXT ? 1 : -1);
-    if (id==THEME) curcol_scheme^=1;
-    if (id==CHARSET) { user_encoding=(user_encoding+1)%7; EncodeToDos(); }
+    if (id==THEME) {
+        menu_id=THEME;
+        open_lmenu(258,30,MENU_TOP_LEFT,curcol_scheme+1,#color_scheme_names);
+    }
+    if (id==CHARSET) {
+        menu_id=CHARSET;
+        open_lmenu(Form.width-4,Form.height-6,MENU_BOT_RIGHT,user_encoding+1,
+                   "UTF-8\nKOI8-RU\nCP1251\nCP1252\nISO8859-5\nCP866\nAUTO");
+    }
     if (id==INFO) EventShowFileInfo();
     if (id==COPY) EventCopy();
     if (id==ZOOM_IN || id==ZOOM_OUT) {
@@ -219,17 +228,43 @@ void action(int id) {
     }
     if (id==REOPEN || id==PATH_COPY || id==FOLDER || id>=APP_FIRST) {
         if (!path[0]) { status="Open a file first"; return; }
-        if (id==REOPEN) menu=true;
+        if (id==REOPEN) {
+            menu_id=REOPEN;
+            open_lmenu(426,30,MENU_TOP_LEFT,NULL,
+                       "Tinypad\nCodeEdit\nWebView\nFB2Read\nHexView\nOther\nT_Edit");
+        }
         if (id==PATH_COPY) { Clipboard__CopyText(path); status="Path copied"; }
         if (id==FOLDER) RunProgram("/PROGRAMS/EOLITE.BIN",#path);
         if (id>=APP_FIRST) {
-            const char *app="/PROGRAMS/T_EDIT.BIN";
-            if (id==31) app="/PROGRAMS/CEDIT.BIN";
-            if (id==32) app="/PROGRAMS/WEBVIEW.BIN";
-            if (id==33) app="/PROGRAMS/FB2READ.BIN";
-            if (id==34) app="/PROGRAMS/HEED.BIN";
+            if (id==APP_FIRST+5) {
+                char open_param[4096];
+                open_param[0]='~';
+                if (!strcpy(#open_param+1,#path)) { status="Path too long"; return; }
+                if (RunProgram("/SYS/@OPEN",#open_param)<0) status="Cannot launch";
+                return;
+            }
+            const char *app="/PROGRAMS/TINYPAD.BIN";
+            if (id==APP_FIRST+6) app="/PROGRAMS/T_EDIT.BIN";
+            if (id==APP_FIRST+1) app="/PROGRAMS/CEDIT.BIN";
+            if (id==APP_FIRST+2) app="/PROGRAMS/WEBVIEW.BIN";
+            if (id==APP_FIRST+3) app="/PROGRAMS/FB2READ.BIN";
+            if (id==APP_FIRST+4) app="/PROGRAMS/HEED.BIN";
             if (RunProgram(app,#path)<0) status="Cannot launch";
         }
+    }
+}
+void EventMenuClick() {
+    int choice=get_menu_click();
+    if (!choice) return;
+    int id=menu_id;
+    menu_id=0;
+    if (id==CHARSET) { user_encoding=choice-1; EncodeToDos(); }
+    if (id==THEME) curcol_scheme=choice-1;
+    if (id==REOPEN) action(APP_FIRST+choice-1);
+    if (id==RMB_MENU) {
+        if (choice==1) action(COPY);
+        if (choice==2) action(FOLDER);
+        if (choice==3) action(PATH_COPY);
     }
 }
 void button(int x,int y,int w,int id,const char *label) {
@@ -245,7 +280,7 @@ void draw_window() {
     button(122,6,32,ZOOM_OUT,"-");
     button(158,6,32,ZOOM_IN,"+");
     button(194,6,60,FIND,"Find");
-    button(258,6,78,THEME,curcol_scheme?"Dairy":"Cosmos");
+    button(258,6,78,THEME,curcol_scheme?"Cosmos":"Dairy");
     button(340,6,82,CHARSET,charsets+10*user_encoding);
     button(426,6,78,REOPEN,"Reopen");
     button(508,6,54,COPY,"Copy");
@@ -298,20 +333,12 @@ void draw_window() {
     WriteText(218,bottom,0x90,sc.work_text,"Matches");
     WriteText(286,bottom,0x90,sc.work_text,itoa((int)found.count));
     WriteText(356,bottom,0x90,sc.work_text,status);
-    if (menu) {
-        button(424,35,110,30,"T_Edit");
-        button(424,59,110,31,"CEdit");
-        button(424,83,110,32,"WebView");
-        button(424,107,110,33,"FB2Read");
-        button(424,131,110,34,"HEED");
-        button(424,155,110,PATH_COPY,"Copy path");
-    }
 }
 void HandleKeyEvent() {
     @GetKey();
     int k=key_scancode, mods=(byte)(cmm_key>>40);
     if (k>=128 || !k) return;
-    if (k==1) { if (menu) menu=false; else action(bar ? CLOSE_BAR : 1); return; }
+    if (k==1) { action(bar ? CLOSE_BAR : 1); return; }
     if (k==61 && bar!=OPEN) { action(mods&3 ? PREV : NEXT); return; }
     if (bar && k==28) { action((mods&3) && bar==FIND ? PREV : GO); return; }
     if (mods&4) {
@@ -343,11 +370,16 @@ void HandleKeyEvent() {
 }
 void HandleMouseEvent() {
     mouse.get();
+    if ((mouse.buttons&0x200) && mouse.y>=page_top() && mouse.y<Form.height-STATUSBAR_H) {
+        dragging=0;
+        menu_id=RMB_MENU;
+        open_lmenu(mouse.x,mouse.y,MENU_TOP_LEFT,NULL,#rmb_menu);
+        return;
+    }
     if (mouse.vert) { first+=mouse.vert*7; return; }
     if (bar && (field.flags&ed_mouse_on)) { edit_box_mouse stdcall (#field); return; }
     if (!(mouse.buttons&1)) { dragging=0; return; }
     if (mouse.buttons&256) {
-        menu=false;
         if (mouse.y<page_top()) {
             if (bar) edit_box_mouse stdcall (#field);
             return;
@@ -388,7 +420,7 @@ void main(char *param) {
             case evKey: HandleKeyEvent(); break;
             case evButton: action(GetButtonID()); break;
             case evMouse: HandleMouseEvent(); break;
-            case evReDraw: sc.get(); break;
+            case evReDraw: sc.get(); EventMenuClick(); break;
             default: continue;
         }
         draw_window();

@@ -21,7 +21,7 @@ python3 -B tools/cmm64.py user/cmm_timers/timers.c --emit asm -o user/cmm_timers
 
 ## 使用 Quark 文本查看器
 
-在桌面“运行”输入 `quark`，用 Ctrl+O 打开系统文件选择器，或用 Ctrl+L 输入文件路径，也可直接运行 `quark /SETTINGS/APP.INI`。原版安装路径为 `/KOLIBRIOS/UTILS/QUARK`。打开本地文件后，Ctrl+I 或工具栏 Info 通过 Eolite 显示文件属性。无文件路径时切换状态栏的字节数和行号。Ctrl+F 查找，F3 和 Shift+F3 循环切换结果。按住 Shift 用方向键选择，或用鼠标拖选，然后按 Ctrl+C 复制。滚轮一次移动七行。Ctrl+上、Ctrl+下调整字号，Ctrl+Tab 切换编码，Ctrl+E 选择其他程序打开。Esc 先关闭打开的菜单或输入栏，再退出程序。
+在桌面“运行”输入 `quark`，用 Ctrl+O 打开系统文件选择器，或用 Ctrl+L 输入文件路径，也可直接运行 `quark /SETTINGS/APP.INI`。原版安装路径为 `/KOLIBRIOS/UTILS/QUARK`。打开本地文件后，Ctrl+I 或工具栏 Info 通过 Eolite 显示文件属性。无文件路径时切换状态栏的字节数和行号。Ctrl+F 查找，F3 和 Shift+F3 循环切换结果。按住 Shift 用方向键选择，或用鼠标拖选，然后按 Ctrl+C 复制。滚轮一次移动七行。Ctrl+上、Ctrl+下调整字号，Ctrl+Tab 打开编码列表，Ctrl+E 选择其他程序打开。选 Other 会进入系统的“打开方式”窗口。点击工具栏中的主题名称切换 Dairy 和 Cosmos。正文右键菜单提供复制选区、在文件夹中显示、复制路径。Esc 先关闭打开的菜单或输入栏，再退出程序。
 
 `user/quark/data.cmm` 沿用原版英文说明、Dairy 和 Cosmos 配色与 INI 配置函数，设置保存在 `/SETTINGS/APP.INI` 的 Quark 节。主循环、排版和查找已适配 64 位。文本缓冲区使用 64 位地址，行和匹配项使用相对字节偏移。修改源码后用以下命令生成常规构建用的代码。
 
@@ -57,6 +57,18 @@ python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
 
 - `io.dir.load(0, DIR_ONLYREAL)` 读取程序所在目录，跳过 `.` 和 `..`。用 `io.dir.count` 取条目数，`io.dir.position(i)` 返回指向 CP866 文件名的指针。再次成功加载或调用 `io.dir.drop()` 后，旧指针失效。
 - `win.onbutton` 接收按钮编号。见 `tests/stage2-desktop/cmm/controls.c`，通过 `checkbox.draw` 注册方框和文字区域，在回调中调用 `checkbox.click` 判断并切换状态。没有 CHECKBOX 共享图像时，沿用原版绿色填充。
+
+### 弹出菜单
+
+引入 `../lib/gui/menu.h`，用 `open_lmenu(x,y,position,selected,text)` 打开菜单。坐标相对于客户区，定位方式为 `MENU_TOP_LEFT`、`MENU_TOP_RIGHT`、`MENU_BOT_LEFT` 或 `MENU_BOT_RIGHT`。预选项从 1 开始，传 0 默认选中首项。
+
+```c
+open_lmenu(mouse.x,mouse.y,MENU_TOP_LEFT,NULL,"Copy|Ctrl+C\n-\nCopy file path");
+```
+
+每行一个选项，单独的 `-` 表示分隔线，不占用编号。`|` 右侧是快捷键提示，快捷键处理由应用负责。支持换行转义和源码中的多行字符串。按上下键、Home、End 或滚动鼠标切换选项，回车或左键确认，Esc 或点击客户区内菜单以外的位置取消。在 `evReDraw` 中调用 `get_menu_click()` 取走结果，然后重绘窗口。未选择时返回 0。
+
+运行库在当前窗口内覆盖绘制菜单，保留一份文字副本，最多 4095 字节、128 个可选项。超限时不打开。未实现独立菜单进程、跨窗口弹出和失焦自动关闭。原版依赖 `menu_process_id` 的代码需改用重绘事件取结果。
 
 ### PROC_LIB 文件选择器
 

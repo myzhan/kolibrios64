@@ -56,7 +56,11 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     def protect(m):
         if m[0].startswith('/'):
             return ' ' + '\n'*m[0].count('\n')
-        literals.append(m[0])
+        # C-- permits literal line breaks in menu tables and help strings.
+        value=m[0]
+        if value.startswith('"'):
+            value=value.replace('\r\n','\n').replace('\n','\\n')
+        literals.append(value)
         return f'__CMM_LITERAL_{len(literals)-1}__'
 
     if '__CMM_LITERAL_' in source:
@@ -82,7 +86,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             return ''
         if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
-                          '../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
+                          '../lib/gui/menu.h','../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
         return ''
 
@@ -236,6 +240,9 @@ def translation_unit(source, addresses, pointers):
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
     if re.search(r'\bmouse\s*\.\s*vert\b', masked):
         runtime = '#define CMM_VERTICAL_SCROLL 1\n'+runtime
+    if '../lib/gui/menu.h' in bindings or re.search(r'\bopen_lmenu\s*\(', masked):
+        runtime = '#define CMM_MENU 1\n'+runtime.replace(
+            '// CMM_MENU_BINDING', RUNTIME.with_name('menu.h').read_text())
     uses_ipc = '../lib/ipc.h' in bindings
     if uses_ipc:
         runtime = '#define CMM_IPC 1\n'+runtime
