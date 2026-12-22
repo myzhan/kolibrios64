@@ -108,3 +108,31 @@ static int cmm_dialog(opendialog *d,bool start) {
 }
 static int OpenDialog_init(addr d) { return cmm_dialog((opendialog *)d,false); }
 static int OpenDialog_start(addr d) { return cmm_dialog((opendialog *)d,true); }
+
+// ColorDialog keeps its ten recent colors in the caller's record. Resolve
+// these exports lazily so file-only callers work with older PROC_LIB builds.
+using color_dialog=NativeProc::color_dialog;
+static int ColorDialog_init(addr p) {
+    static decltype(&NativeProc::ColorDialog_init) init;
+    auto *d=(color_dialog *)p;
+    if (!d || cmm_proc.active) return NativeProc::UNAVAILABLE;
+    if (!cmm_load_proc(0) || (!init && !cmm_import(cmm_proc.handle,"ColorDialog_init",init)))
+        return d->status=NativeProc::UNAVAILABLE;
+    init(d);
+    return d->status;
+}
+static int ColorDialog_start(addr p) {
+    static decltype(&NativeProc::ColorDialog_start) start;
+    auto *d=(color_dialog *)p;
+    if (!d || cmm_proc.active) return NativeProc::UNAVAILABLE;
+    if (!cmm_load_proc(0) || (!start && !cmm_import(cmm_proc.handle,"ColorDialog_start",start)))
+        return d->status=NativeProc::UNAVAILABLE;
+    Callback redraw=d->draw_window;
+    cmm_proc.redraw=redraw;
+    if (redraw) d->draw_window=cmm_dialog_redraw;
+    cmm_proc.active=true;
+    int result=start(d);
+    cmm_proc.active=false;
+    d->draw_window=redraw;
+    return result;
+}

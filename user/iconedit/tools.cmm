@@ -105,13 +105,6 @@ void shape(int x,int y) {
     }
     end_x=x; end_y=y;
 }
-void pick_color(dword color,bool right) {
-    if (right) color2=color; else color1=color;
-    int i=0;
-    while (i<12 && last_used_colors[i]!=color) i++;
-    while (i>0) { last_used_colors[i]=last_used_colors[i-1]; i--; }
-    last_used_colors[0]=color;
-}
 void capture_screen() {
     qword pos=cmm_menu_geometry();
     int x=clamp((short)pos+mouse.x-w/2,screen.w-w);

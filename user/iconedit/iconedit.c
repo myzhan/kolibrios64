@@ -2,6 +2,7 @@
 // Native adaptation of cmm_apps/iconedit, using the shared C-- bindings.
 #include "../lib/gui.h"
 #include "../lib/mouse.h"
+#include "../lib/patterns/rgb.h"
 #include "../lib/strings.h"
 #include "../lib/fs.h"
 #include "../lib/cursor.h"
@@ -35,6 +36,7 @@ dword last_used_colors[LAST_USED_MAX] = {
 };
 
 #include "tools.cmm"
+#include "colors.cmm"
 
 dword CursorBar = FROM "cursors/bar.cur";
 dword CursorFill = FROM "cursors/fill.cur";
@@ -81,14 +83,14 @@ void read_icon(const char *name) {
     preferred_zoom=11;
     message="Loaded";
 }
-void save_icon(const char *name,bool png) {
+bool save_icon(const char *name,bool png,bool create_only) {
     addr rgb=img_convert_layer(picture,0,IMAGE_BPP24,0,0);
-    if (!rgb) { message="Not enough memory"; return; }
+    if (!rgb) { message="Not enough memory"; return false; }
     dword count;
     addr bytes=img_encode(rgb,png ? LIBIMG_FORMAT_PNG : LIBIMG_FORMAT_BMP,0,count);
     img_destroy(rgb);
-    if (!bytes) { message="Encoding failed"; return; }
-    bool ok=!cmm_call(11,6,(addr)name,0,0);
+    if (!bytes) { message="Encoding failed"; return false; }
+    bool ok=!cmm_call(11,6,(addr)name,create_only,0);
     if (ok) {
         for (unsigned i=0;i<count;i+=16384) {
             if (cmm_call(11,7,bytes+i,smaller(16384,count-i),0)) { ok=false; break; }
@@ -98,6 +100,27 @@ void save_icon(const char *name,bool png) {
     }
     cmm_release((void *)bytes);
     message=ok ? "Saved" : "Save failed";
+    return ok;
+}
+
+char save_path[4096];
+opendialog save_dialog={1,#pr_inf,#communication_area_name,0,0,#default_dir,
+    #open_dialog_path,#draw_window,0,#save_path,0,0,420,200,320,120};
+
+void save_named(bool choose) {
+    info[0]=0;
+    if (choose) {
+        strcpy(#save_path,#path);
+        int status=OpenDialog_start(#save_dialog);
+        if (status==NativeProc::UNAVAILABLE) message="Save dialog unavailable";
+        if (status!=NativeProc::SUCCESS) return;
+    }
+    const char *name=choose ? save_path : path;
+    int n=(int)strlen(name);
+    bool png=n>=4 && !strcmpi(name+n-4,".png");
+    bool bmp=n>=4 && !strcmpi(name+n-4,".bmp");
+    if (!png && !bmp) { message="Use .bmp or .png"; return; }
+    if (save_icon(name,png,false) && choose) strcpy(#path,#save_path);
 }
 void export_icon() {
     char name[64];
@@ -106,8 +129,7 @@ void export_icon() {
         strcat(#name,itoa(n));
         strcat(#name,".png");
         if (!file_exists(name)) {
-            save_icon(name,true);
-            strcpy(#info,#name);
+            if (save_icon(name,true,true)) strcpy(#info,#name);
             return;
         }
     }
@@ -120,15 +142,8 @@ void swatch(int x,dword color) {
     label[6]=0;
     DrawBar(x,42,42,22,color);
     DrawRectangle(x,42,42,22,sc.line);
-    WriteText(x+50,46,0x90,sc.work_text,#label);
-}
-dword gradient(int x) {
-    unsigned c=0;
-    for (int j=0;j<24;j+=8) {
-        unsigned k=(color1>>j)&255;
-        c|=(x<117 ? k*x/117 : k+(255-k)*(x-117)/116)<<j;
-    }
-    return c;
+    DrawRectangle(x+46,42,62,22,sc.line);
+    WriteText(x+53,46,0x90,sc.work_text,#label);
 }
 void icon_button(int id,int x,int y,int icon,bool active) {
     DrawBar(x,y,26,25,active ? sc.dark : sc.work);
@@ -177,9 +192,7 @@ void draw_window() {
                       (larger(start_y,end_y)-y+1)*zoom-1,0xff8000);
     }
     swatch(sidebar,color1); swatch(sidebar+117,color2);
-    for (int x=0;x<234;x++) DrawBar(sidebar+x,72,1,25,gradient(x));
-    for (int i=0;i<13;i++) DrawBar(sidebar+18*i,107,17,17,last_used_colors[i]);
-    for (int i=0;i<117;i++) DrawBar(sidebar+18*(i%13),135+18*(i/13),17,17,default_palette[i]);
+    draw_palette(sidebar);
     label_button(COUNT_COLORS,sidebar,306,88,"Count colors");
     label_button(REPLACE,sidebar+93,306,78,"Replace 1>2");
     label_button(RESIZE,sidebar+176,306,58,"Resize");
@@ -289,21 +302,16 @@ void keyboard() {
     if (k==44 || k==21) { command(k==44 ? UNDO : REDO); return; }
     if (k==12 || k==13) { command(k==12 ? MINUS : PLUS); return; }
     if (k==83 && ((cmm_key>>40)&3)) { command(CLEAR); return; }
-    if (k==60) {
-        info[0]=0;
-        int n=(int)strlen(path);
-        bool png=n>=4 && path[n-4]=='.' && (path[n-3]|32)=='p' && (path[n-2]|32)=='n' && (path[n-1]|32)=='g';
-        bool bmp=n>=4 && path[n-4]=='.' && (path[n-3]|32)=='b' && (path[n-2]|32)=='m' && (path[n-1]|32)=='p';
-        if (!png && !bmp) { message="Use F4 for BMP or PNG"; return; }
-        save_icon(path,png);
-        return;
-    }
+    if (k==60) { save_named(false); return; }
     if (k==61) { read_icon(path); return; }
     if (k==62) { editing=1; info[0]=0; length=input_text[0]=0; return; }
     if ((cmm_key>>40)&4) {
         if (k==49) command(NEW_ICON);
         if (k==24) command(OPEN_ICON);
-        if (k==31) command(SAVE_ICON);
+        if (k==31) {
+            if ((cmm_key>>40)&3) save_named(true);
+            else command(SAVE_ICON);
+        }
         if (k==38 || k==19) command(k==38 ? TURN_L : TURN_R);
         if (k==20) command(TEST);
         if (k==46 || k==45 || k==47) command(k==46 ? COPY : k==45 ? CUT : PASTE);
@@ -326,12 +334,8 @@ bool pointer() {
         info[0]=0;
         dragging=0;
         if (tool==CAPTURE) { capture_screen(); return true; }
-        if (x>=sidebar && x<sidebar+234) {
-            int i=(x-sidebar)/18;
-            if (y>=135 && y<297) pick_color(default_palette[i+(y-135)/18*13],mouse.pkm);
-            else if (y>=107 && y<125) pick_color(last_used_colors[i],mouse.pkm);
-            else if (y>=72 && y<97) pick_color(gradient(x-sidebar),mouse.pkm);
-            else if (y>=42 && y<64) { dword tmp=color1; color1=color2; color2=tmp; }
+        if (x>=sidebar && x<sidebar+STRIP_WIDTH) {
+            palette_click(x-sidebar,y,mouse.pkm);
             return true;
         }
         if (x<canvas_x || y<canvas_y || x>=canvas_x+zoom*w || y>=canvas_y+zoom*h) return false;
@@ -353,6 +357,9 @@ void main() {
     load_dll(boxlib,#box_lib_init,0);
     load_dll(Proc_lib,#OpenDialog_init,0);
     OpenDialog_init stdcall(#o_dialog);
+    picker.draw_window=draw_window;
+    ColorDialog_init stdcall(#picker);
+    pick_color(color1,false);
     sc.get();
     if (icons18.load("/sys/icons18.png")) icons18.replace_2colors(0xffffffff,sc.work,0xffcacbd6,sc.dark);
     cursors[0].Load(#CursorPencil,sizeof(CursorPencil));

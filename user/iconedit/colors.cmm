@@ -1,0 +1,80 @@
+// Adapted from IconEdit's GenerateCurrentColorGradient and DrawColorPallets.
+// Both endpoint pixels belong to the strip, including for black and white.
+#define COLOR_COLUMNS 13
+#define COLOR_CELL 18
+#define STRIP_WIDTH 234
+#define STRIP_END 233
+dword linear_gradient[STRIP_WIDTH];
+int gradient_marker;
+color_dialog picker;
+
+void GenerateCurrentColorGradient() {
+    _rgb channels;
+    channels.DwordToRgb(color1);
+    int avg=(channels.r+channels.g+channels.b)/3;
+    int pivot=color1 ? smaller(STRIP_END-1,(STRIP_WIDTH*(255-avg)/255)|1) : STRIP_END;
+    gradient_marker=pivot;
+    for (int i=0;i<pivot;i++)
+        linear_gradient[i]=MixColors(color1,0xffffff,255*i/pivot);
+    linear_gradient[pivot]=color1;
+    for (int i=pivot+1;i<=STRIP_END;i++)
+        linear_gradient[i]=MixColors(color1,0,255*(STRIP_END-i)/(STRIP_END-pivot));
+}
+
+void remember_color(dword color) {
+    if (last_used_colors[0]==color) return;
+    for (int i=LAST_USED_MAX-1;i>0;i--) last_used_colors[i]=last_used_colors[i-1];
+    last_used_colors[0]=color;
+}
+
+void pick_color(dword color,bool right) {
+    if (right) color2=color;
+    else {
+        color1=color;
+        GenerateCurrentColorGradient();
+    }
+    remember_color(color);
+}
+
+void edit_color(bool right) {
+    picker.color=right ? color2 : color1;
+    int result=ColorDialog_start(#picker);
+    if (result==NativeProc::SUCCESS) pick_color(picker.color,right);
+    if (result==NativeProc::UNAVAILABLE) message="Color dialog unavailable";
+}
+
+void draw_palette(int left) {
+    for (int i=0;i<STRIP_WIDTH;i++) DrawBar(left+i,72,1,25,linear_gradient[i]);
+    dword marker=sc.work_text;
+    DrawBar(left+gradient_marker-2,69,5,1,marker);
+    DrawBar(left+gradient_marker-1,70,3,1,marker);
+    PutPixel(left+gradient_marker,71,marker);
+    for (int i=0;i<LAST_USED_MAX;i++)
+        DrawBar(left+COLOR_CELL*i,107,COLOR_CELL,COLOR_CELL,last_used_colors[i]);
+    for (int i=0;i<117;i++)
+        DrawBar(left+COLOR_CELL*(i%COLOR_COLUMNS),135+COLOR_CELL*(i/COLOR_COLUMNS),
+                COLOR_CELL,COLOR_CELL,default_palette[116-i]);
+}
+
+void palette_click(int x,int y,bool right) {
+    int column=x/COLOR_CELL;
+    if (y>=135 && y<297) pick_color(default_palette[116-column-(y-135)/COLOR_CELL*COLOR_COLUMNS],right);
+    else if (y>=107 && y<125) pick_color(last_used_colors[column],right);
+    else if (y>=72 && y<97) {
+        // A second sample must refer to the same ramp as the first.
+        dword sample=linear_gradient[x];
+        if (right) pick_color(sample,true);
+        else {
+            remember_color(sample);
+            color1=sample;
+            gradient_marker=x;
+        }
+    }
+    else if (y>=42 && y<64) {
+        int local=x%117;
+        if (local<42) {
+            color1 >< color2;
+            GenerateCurrentColorGradient();
+        } else if (local>=46 && local<108) edit_color(x>=117);
+    }
+}

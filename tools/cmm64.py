@@ -178,7 +178,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     src = re.sub(r'\bload_dll\s*\(\s*libini\s*,\s*#lib_init\s*,', 'cmm_load_ini(', src)
     src = re.sub(r'\bini_enum_(keys|sections)\s+(?:stdcall\s*)?\(([^();]+),\s*#(\w+)\s*\)',
                  r'cmm_enum_\1<\3>(\2)', src)
-    src = re.sub(r'\bload_dll\s*\(\s*Proc_lib\s*,\s*#OpenDialog_init\s*,', 'cmm_load_proc(', src)
+    src = re.sub(r'\bload_dll\s*\(\s*Proc_lib\s*,\s*#(?:OpenDialog|ColorDialog)_init\s*,', 'cmm_load_proc(', src)
     src = re.sub(r'\bload_dll\s*\(\s*libConsole\s*,\s*#con_init\s*,', 'cmm_load_console(', src)
     # Original zero-argument main() programs use a writable global array.
     # Keep #param pointing at its first byte, not a pointer variable.

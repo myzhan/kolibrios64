@@ -73,9 +73,9 @@ def check(art, disk):
     # must not overwrite the preferred zoom or normal window geometry.
     ui.drag((795,635),(611,486))
     wait_pixels('minimum client and relocated palette',
-                [(657,527),(CLIENT_X+316+40,CLIENT_Y+211),(CLIENT_X+322+3,CLIENT_Y+340+28)],
+                [(657,527),(CLIENT_X+316+185,CLIENT_Y+211),(CLIENT_X+322+3,CLIENT_Y+340+28)],
                 [(120,134,144),(255,255,0),expected.getpixel((3,28))])
-    click(356,211)
+    click(501,211)
     click(42+8*2+3,73+8*4+3)
     wait_pixels('compact grid hit test',[(CLIENT_X+324,CLIENT_Y+344)],[(255,255,0)])
     ui.click(624,112)
@@ -119,7 +119,35 @@ def check(art, disk):
 
     yellow=(255,255,0)
     secondary=(191,202,210)
-    click(456+2*18+5,135+4*18+5)
+    def palette(label,points,colors):
+        wait_pixels(label,[(CLIENT_X+456+x,CLIENT_Y+y) for x,y in points],colors)
+    white,black=(255,255,255),(0,0,0)
+    palette('upstream palette order and contiguous cells',
+            [(0,135),(17,152),(18,135),(233,296)],
+            [white,white,(255,204,229),(51,0,0)])
+    click(456+10*18+5,135+4*18+5)
+    ramp=[(0,80),(39,80),(79,80),(156,80),(233,80)]
+    shades=[white,(255,255,130),yellow,(127,127,0),black]
+    palette('brightness pivot and gradient marker',ramp+[(79,71)],shades+[black])
+    click(456+39,80)
+    palette('sample changes the marker without rebuilding the ramp',
+            ramp+[(39,71),(5,50),(122,50),(5,110),(22,110)],
+            shades+[black,shades[1],secondary,shades[1],yellow])
+    click(456+22,110)
+    palette('recent color restores the primary swatch',[(5,50)],[yellow])
+    click(456+72,51)
+    wait_pixels('open system RGB dialog',[(215,204)],[(255,0,0)])
+    for key in ('tab','1','2','3','4','5','6','ret'):
+        ui.key(key)
+    custom=(18,52,86)
+    palette('RGB value accepted',[(5,50),(122,50),(5,110)],[custom,secondary,custom])
+    click(456+117+72,51)
+    wait_pixels('secondary picker shares recent colors',[(215,204),(608,224)],[(255,0,0),custom])
+    ui.click(608,224)
+    ui.key('esc')
+    palette('cancel leaves both colors unchanged',[(5,50),(122,50)],[custom,secondary])
+    click(456+22,110)
+    palette('recent yellow for pencil',[(5,50)],[yellow])
     ui.click(*grid(5,7))
     expected.putpixel((5,7),yellow)
     preview('palette color paints the enlarged grid and live icon',5,7,yellow)
@@ -211,6 +239,19 @@ def check(art, disk):
     expanded=Image.new('RGB',(12,8),secondary)
     expanded.paste(expected,(0,0))
     assert resized.size==expanded.size and resized.tobytes()==expanded.tobytes()
+    ui.key('ctrl-shift-s')
+    ui.wait('IconEdit Save As',lambda f:any(desktop['runtime']['caption_at'](f,'Save file',x,y)
+            for x,y in ((200,204),(328,324),(328,320))))
+    for key in ('ctrl-a','c','o','p','y','dot','b','m','p','ret'):
+        ui.key(key)
+    def copy_saved(_):
+        try:
+            volume=Fat32(disk.read_bytes())
+            with Image.open(BytesIO(volume.read('/COPY.BMP'))) as copy:
+                return copy.format=='BMP' and copy.convert('RGB').tobytes()==expanded.tobytes()
+        except (ValueError, OSError, KeyError, model['Fat32Error']):
+            return False
+    ui.wait('Save As preserves the resized image in BMP',copy_saved)
     print('PASS IconEdit palette, drawing, transforms, history, clipboard, crop, BMP, PNG and desktop tile')
 
 
