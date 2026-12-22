@@ -225,7 +225,7 @@ def build_image(size_mib=None, manifest=None, *,
                 include_roms=True, diagnostic_big=False, hidden_sectors=HIDDEN_SECTORS,
                 writable_paths=("/SETTINGS/SYSTEM.INI", "/SETTINGS/NETWORK.INI",
                                 "/SYS/SETTINGS/ASSOC.INI", "/SETTINGS/ASSOC.INI", "/SETTINGS/LANG.INI", "/SETTINGS/APP.INI",
-                                "/SETTINGS/KFAR.INI", "/SETTINGS/KEYMAP.KEY", "/SETTINGS/TASKBAR.INI", "/SYS/NOTES.TXT",
+                                "/SETTINGS/KFAR.INI", "/SETTINGS/KEYMAP.KEY", "/SETTINGS/TASKBAR.INI", "/SYS/SETTINGS/APPICONS.INI", "/SYS/NOTES.TXT",
                                 "/SETTINGS/ICON.INI", "/SETTINGS/APP_PLUS.INI", "/SYS/SETTINGS/DOCKY.INI",
                                 "/EXAMPLE.CMD")):
     # Full desktop fixtures need the same space as the packaged RAM disk.

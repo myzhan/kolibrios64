@@ -30,13 +30,26 @@ python3 -B tools/gen-cmm-apps.py --inventory build/cmm-apps-reference --programs
 
 前两条分别列出本地入口、重新生成指定应用。第三条并行处理全部目标。`--assemble` 会用项目 fasm2 组装各自的入口，成功后才替换该应用的生成文件。临时二进制随编译结束清理，不更新磁盘镜像。只生成汇编时可省略此选项。部分应用有独立的系统调用或资源绑定，需从应用自己的 `.asm` 入口组装。Dicty 的生成器还会引入共享词典、Marat 语音和窗口缩放代码。
 
-最后一条命令接受原版 `cmm_apps` 检出目录，读取各子目录 `Tupfile.lua` 中的程序入口，展开 `examples` 和 `misc` 的通配符。它只核对本地源文件、汇编入口和生成文件是否存在。未单独声明构建目标的实验目录、库及其他 KolibriOS 仓库不在分母内。若清理过 build 目录，也可传入另一个本地检出路径。常规构建不依赖该目录。
+最后一条命令接受原版 `cmm_apps` 检出目录，读取各子目录 `Tupfile.lua` 中的程序入口，展开 `examples` 和 `misc` 的通配符。它只核对本地源文件、汇编入口和生成文件是否存在。实验程序另行统计。库及其他 KolibriOS 仓库不在分母内。若清理过 build 目录，也可传入另一个本地检出路径。常规构建不依赖该目录。
 
-带上 `--programs` 时还会读取 `programs/games` 中单独使用 C-- 编译的 Tup 规则，包括 `.c--` 后缀的 FindNumbers 和 Mine。目前 `cmm_apps` 有 45 个入口，游戏目录另有 Clicks、FindNumbers、Flood-it 和 Mine 四个。本地还保留独立的 DLCMM，一共 50 个编译目标。
+带上 `--programs` 时还会读取 `programs/games` 中单独使用 C-- 编译的 Tup 规则，包括 `.c--` 后缀的 FindNumbers 和 Mine。目前 `cmm_apps` 有 45 个入口，游戏目录另有 Clicks、FindNumbers、Flood-it 和 Mine 四个。这 49 个入口均有本地构建目标。另有四个实验程序和独立的 DLCMM，合计 54 个本地目标。
 
 Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共用的 `user/eolite/events.cmm`、`commands.cmm` 和原生文件管理后端编译为同一单元。单栏的路径导航、历史、菜单和鼠标事件在 `user/eolite/navigation.cmm`。两个版本用 Ctrl+F 启动 Search，把当前目录作为 `--root ` 之后的完整参数传入。普通参数仍作为查询词。改动共享事件或命令后用 `python3 -B tools/gen-cmm-apps.py --assemble eolite kfm2` 同步更新两份输出。
 
+### 独立实验程序
+
+原版 `experimental` 中有六个已知的独立编译脚本入口。当前移植了其中四个。Liza 和使用原版 32 位系统调用注册机制的 KERNEL 示例尚未移植。可在桌面“运行”中使用以下命令，源代码随盘放在 `/KOLIBRIOS/DEVELOP/C--/EXPERIMENTAL`。
+
+- `brainfuck` 进入交互解释器，输入空行退出。也可在命令后加文件路径。使用居中的 30000 字节纸带，执行前匹配括号。Esc 可以中止正在运算的循环。
+- `lisp` 支持文件和交互输入，空行退出。试试 `setq x 7` 和 `+ x 5`。保留原版 TEST、SLEEP、PRINT、INPUT、SETQ、DEFVAR、加减及比较。原版 STDCALL 直接使用 int 0x40，本版本未接入该接口。文件上限 32 KiB，嵌套上限 64 层。
+- `armdemo` 在本地字节数组中演示 ARM 的相对地址加载和寄存器移位，输出 R1 和 R2。只支持部分无条件指令，不能装载 ARM 应用。
+- `allocdemo` 重复分配、扩容和释放，检查内容及空闲块复用。按 Esc 停止。
+
 ### 应用入口
+
+`taskbar /status` 从 `/SYS/SETTINGS/APPICONS.INI` 读取原版固定项和图标。超过五项时可翻页，F5 重载设置。`[taskbar]` 的 `attachement` 沿用原版拼写，0 到 3 分别对应下、左、上、右，只影响状态窗口的排列。常驻桌面任务栏继续使用 `TASKBAR.INI`。
+
+WebView 的 `tabs.cmm` 负责标签宽度、选中项和关闭时的缓冲区复用。`cookies.cmm` 只在直连时保存会话 Cookie，区分主机和端口。空值及有效的非正 Max-Age 删除相应记录，不处理持久化或正数到期时间。
 
 - `webview` 的事件、菜单、地址栏、搜索和查找在 `user/webview/webview.cmm` 中。排版、图像、网络和表单后端通过 `bindings.cmm` 和 `bindings.inc` 接入。
 - `syspanel` 处理系统面板、游戏中心和 APP+。`taskbar` 无参时重读配置，`taskbar /status` 查看任务栏状态和窗口，F5 重载配置，Esc 退出。桌面仍负责绘制系统栏。
@@ -183,6 +196,8 @@ python3 -B tools/cmm64.py user/quark/quark.c --emit asm -o user/quark/core.inc
 读取 `mouse.vert` 的程序在启用 `EVM_MOUSE` 后可通过 `evMouse` 和 `mouse.get()` 获取有符号滚动步数，向下为正。
 
 ## 运行 C-- 下载管理器
+
+默认 DL 的 `user/dl/storage.cmm` 负责自动命名、并发重名重试、提交、回滚和测速模式。
 
 默认 `dl` 和 `/SYS/NETWORK/DL` 由 `user/dl/dl.cmm` 驱动，解析命令行并处理事件、下载进度和完成动作，沿用原生流式传输和写盘实现。修改后运行 `python3 -B tools/gen-cmm-apps.py --assemble dl`。以下操作针对独立的 DLCMM 版本。
 

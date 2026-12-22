@@ -261,7 +261,9 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
-`python3 -B tests/stage2-desktop/check-cmm-tools.py --bin-dir build/fasm2` 先翻译 ACPI Install 的路由导出函数，检查 PCI 枚举、无路由、异常游标、写失败和 DEVICES.DAT 的记录布局。随后启动两个隔离的 QEMU 实例，依次验证任务栏状态、未选择目录时的更新提示、KolibriNext 主题落盘和 OSUPDATE 本地校验。最后一项选择卷根目录，读取临时 EFI 镜像并计算 SHA-256。测试不访问网络，也不修改发布镜像。
+`python3 -B tests/stage2-desktop/check-cmm-experiments.py --bin-dir build/fasm2` 在临时 FAT32 盘放入输入文件，再从“运行”打开四个程序。检查 ARM 示例的两个寄存器结果、内存分配示例复用四个块、Lisp 的文件及交互求值、异常括号和深度限制。BrainF*ck 用例检查循环跳转、两侧越界、Esc 中止和键盘输入。CI 中的任务名为 `cmm-experiments`。
+
+`python3 -B tests/stage2-desktop/check-cmm-tools.py --bin-dir build/fasm2` 先翻译 ACPI Install 的路由导出函数，检查 PCI 枚举、无路由、异常游标、写失败和 DEVICES.DAT 的记录布局。随后启动两个隔离的 QEMU 实例，依次验证任务栏固定项翻页、F5 重载、点击启动 OSUPDATE、未选择目录时的更新提示、KolibriNext 主题落盘和 OSUPDATE 本地校验。最后一项选择卷根目录，读取临时 EFI 镜像并计算 SHA-256。测试不访问网络，也不修改发布镜像。
 
 `python3 -B tests/stage2-desktop/check-osupdate-local.py` 在宿主机模拟文件系统，用 hashlib 校验更新程序传入的数据块，覆盖短读、损坏的 EFI 分区、校验文件格式和摘要不匹配。
 
@@ -1689,7 +1691,7 @@ WebView 表格用例按实际像素位置核对自动列、固定像素列、百
 
 用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 3 webview cedit dl` 验证浏览器与编辑器、下载管理器的联动。WebView 用例确认 Ctrl+N 和 Ctrl+J 打开相应窗口，F2 直接打开本地文件，两次编辑同一个 HTTP 页面会留下两个与服务器响应正文逐字节一致的 FAT32 副本。F11 隐藏图片时保留替代文本，测试服务记录到的只有页面请求，再按 F11 会恢复图片。
 
-`check-webview-text.py` 直接编译翻译后的 C-- 历史模块。测试分配器每次扩容都移动内存，也能模拟分配失败。用例覆盖 301 条访问记录、4095 字节地址、重复访问、后退后另开分支和释放。QEMU 的 `check-webview.py` 在独立标签页连续打开 9 个本地页面，验证历史翻页、从旧记录打开页面再返回，以及一路退回首页。
+`check-webview-text.py` 直接编译 C-- 历史和标签页模块，验证新建、切换、关闭和缓冲区复用。`check-http-proxy.py` 编译同一份地址栏及 Cookie 处理源码，检查多响应、主机和端口隔离、Secure 过滤、Max-Age 删除及容量限制。测试分配器每次扩容都移动内存，也能模拟分配失败。用例覆盖 301 条访问记录、4095 字节地址、重复访问、后退后另开分支和释放。QEMU 的 `check-webview.py` 在独立标签页连续打开 9 个本地页面，验证历史翻页、从旧记录打开页面再返回，以及一路退回首页。
 
 资源缓存测试覆盖宿主和 QEMU。`check-http-proxy.py` 用 fasm2 编译实际缓存代码，由 `webview-cache.c` 模拟扩容失败和内存搬移，检查 8 MiB 总预算、256 KiB 图片边界、样式表保留顺序、64 位过期时间及刷新后的空间回收。`webview-disk-cache.c` 用模拟文件系统检查索引更新失败回滚、同地址不同类型、过期、孤立文件清理和非法路径。`check-webview.py` 在 QEMU 内创建 33 MiB 的 tmp0，连续打开两个共享 14 张图片和一个样式表的页面，再通过 Ctrl+N 打开新进程。检查两个窗口的渲染像素和 HTTP 请求列表，第二个进程应只请求主文档。
 

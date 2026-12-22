@@ -36,6 +36,7 @@ def main():
     for path, source in [
         ('/SETTINGS/APP.INI', 'user/settings/app.ini'),
         ('/SETTINGS/ASSOC.INI', 'user/settings/assoc.ini'),
+        ('/SYS/SETTINGS/APPICONS.INI', 'user/taskbar/appicons.ini'),
         ('/SETTINGS/TASKBAR.INI', 'user/settings/taskbar.ini'),
         ('/SETTINGS/ICON.INI', 'user/settings/icon.ini'),
         ('/SETTINGS/APP_PLUS.INI', 'user/settings/app_plus.ini'),

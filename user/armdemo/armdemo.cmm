@@ -1,0 +1,105 @@
+// Pavel Iakovlev, experimental/ARM/emul.c v0.03.
+// Native x86-64 console demo. Guest registers and little-endian instructions
+// are 32 bits. Guest addresses always index the supplied byte array.
+#include "../lib/obj/console.h"
+
+dword reg[16];
+byte test_bytecode[]={0x04,0x10,0x5f,0xe5,0x7b,0,0,0};
+
+static dword RotateRight(dword value,dword bits)
+{
+    bits &= 31;
+    RETURN bits ? (value>>bits)|(value<<(32-bits)) : value;
+}
+
+static int SingleDataTransfer(dword command,byte *binary,dword size)
+{
+    dword rd=(command>>12)&15, rn=(command>>16)&15;
+    dword delta=command&4095;
+    dword width=(command & (1<<22)) ? 1 : 4;
+    int load=command & (1<<20);
+    int pre=command & (1<<24);
+    int writeback=!pre || (command & (1<<21));
+    IF ((command & (1<<25)) || rd==15 || (writeback && (rn==15 || rn==rd))) RETURN 0;
+    dword updated=reg[rn]+((command & (1<<23)) ? delta : 0-delta);
+    dword at=pre ? updated : reg[rn];
+    IF (size<width || at>size-width) RETURN 0;
+    IF (load) reg[rd]=0;
+    FOR (dword i=0; i<width; i++) {
+        IF (load) reg[rd]|=(dword)binary[at+i]<<(8*i);
+        ELSE binary[at+i]=(byte)(reg[rd]>>(8*i));
+    }
+    IF (writeback) reg[rn]=updated;
+    RETURN 1;
+}
+
+static int DataProcessing(dword command)
+{
+    dword rd=(command>>12)&15, rn=(command>>16)&15;
+    dword opcode=(command>>21)&15;
+    // This example accepts unconditional instructions without flag updates.
+    IF (rd==15 || (command & (1<<20))) RETURN 0;
+    dword operand;
+    IF (command & (1<<25)) operand=RotateRight(command&255,(command>>7)&30);
+    ELSE {
+        operand=reg[command&15];
+        dword shift=(command>>7)&31;
+        IF (command&16) {
+            IF (command&128) RETURN 0;
+            shift=reg[(command>>8)&15]&255;
+        } ELSE IF (!shift && (command&96)) {
+            IF ((command&96)==96) RETURN 0; // RRX needs carry state
+            shift=32;
+        }
+        SWITCH ((command>>5)&3) {
+            CASE 0: operand=shift<32 ? operand<<shift : 0; BREAK;
+            CASE 1: operand=shift<32 ? operand>>shift : 0; BREAK;
+            CASE 2: operand=(dword)((int)operand>>(shift<32 ? shift : 31)); BREAK;
+            CASE 3: operand=RotateRight(operand,shift); BREAK;
+        }
+    }
+    SWITCH (opcode) {
+        CASE 0: reg[rd]=reg[rn]&operand; BREAK;
+        CASE 1: reg[rd]=reg[rn]^operand; BREAK;
+        CASE 2: reg[rd]=reg[rn]-operand; BREAK;
+        CASE 3: reg[rd]=operand-reg[rn]; BREAK;
+        CASE 4: reg[rd]=reg[rn]+operand; BREAK;
+        CASE 12: reg[rd]=reg[rn]|operand; BREAK;
+        CASE 13: reg[rd]=operand; BREAK;
+        CASE 14: reg[rd]=reg[rn]&~operand; BREAK;
+        CASE 15: reg[rd]=~operand; BREAK;
+        default: RETURN 0;
+    }
+    RETURN 1;
+}
+
+int callOpcode(byte *binary,dword size,dword count)
+{
+    IF (count>size/4) RETURN 0;
+    FOR (dword pc=0; pc<count*4; pc+=4) {
+        dword command=0;
+        FOR (dword i=0; i<4; i++) command|=(dword)binary[pc+i]<<(8*i);
+        IF ((command>>28)!=14) RETURN 0;
+        reg[15]=pc+8;
+        SWITCH ((command>>26)&3) {
+            CASE 0: IF (!DataProcessing(command)) RETURN 0; BREAK;
+            CASE 1: IF (!SingleDataTransfer(command,binary,size)) RETURN 0; BREAK;
+            default: RETURN 0;
+        }
+    }
+    RETURN 1;
+}
+
+void main()
+{
+    load_dll(libConsole, #con_init, 0);
+    con_init stdcall (-1,-1,-1,-1,"ARM instruction demo");
+    // The original literal load addresses PC+8-4, the byte after the opcode.
+    IF (callOpcode(test_bytecode,sizeof(test_bytecode),1))
+        con_printf stdcall ("LDRB R1, [PC, #-4]   R1 = %u\r\n",reg[1]);
+    // The original source's MOV + register-shift example.
+    byte shift[]={1,0,0xa0,0xe3,2,0x50,0xa0,0xe3,0x10,0x25,0xa0,0xe1};
+    IF (callOpcode(shift,sizeof(shift),3))
+        con_printf stdcall ("MOV R2, R0, LSL R5   R2 = %u\r\n",reg[2]);
+    con_exit stdcall (0);
+}

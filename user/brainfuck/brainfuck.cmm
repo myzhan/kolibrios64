@@ -1,0 +1,98 @@
+// Pavel Iakovlev, experimental/BrainFuck/brainfuck.c, interpreter v1.05.
+// Keep the 30000 byte tape centered and relative jumps local to this run.
+#include "../lib/fs.h"
+#include "../lib/obj/console.h"
+
+#define memoryBrainfuck 30000
+char buffer[10000];
+byte memory[memoryBrainfuck];
+
+static const char *execute(const char *code,dword size,dword *jump)
+{
+    // During parsing an open bracket links to its parent. On closure both
+    // entries become offsets, including when the first bracket is at zero.
+    dword top=size;
+    FOR (dword i=0; i<size; i++) {
+        IF (code[i]=='[') { jump[i]=top; top=i; }
+        ELSE IF (code[i]==']') {
+            IF (top==size) RETURN "Unmatched ]";
+            dword open=top;
+            top=jump[open];
+            jump[open]=i;
+            jump[i]=open;
+        }
+    }
+    IF (top!=size) RETURN "Unmatched [";
+    FOR (dword i=0; i<memoryBrainfuck; i++) memory[i]=0;
+    dword pos=memoryBrainfuck/2, ticks=0;
+    byte pending[256];
+    dword read_at=0,write_at=0;
+    FOR (dword pc=0; pc<size; pc++) {
+        // Poll for close and Escape even in a loop without input or output.
+        IF (!(++ticks & 4095)) {
+            IF (con_kbhit()) {
+                int ch=con_getch2()&255;
+                IF (ch==27) RETURN "Stopped";
+                IF (write_at-read_at<256) pending[write_at++&255]=(byte)ch;
+            }
+            IF (con_get_flags()&CON_WINDOW_CLOSED) RETURN 0;
+        }
+        SWITCH (code[pc]) {
+            CASE '+': memory[pos]++; BREAK;
+            CASE '-': memory[pos]--; BREAK;
+            CASE '[': IF (!memory[pos]) pc=jump[pc]; BREAK;
+            CASE ']': IF (memory[pos]) pc=jump[pc]; BREAK;
+            CASE ',':
+                memory[pos]=read_at==write_at ? (byte)con_getch() : pending[read_at++&255];
+                IF (con_get_flags()&CON_WINDOW_CLOSED) RETURN 0;
+                BREAK;
+            CASE '.': con_write_string((const char *)&memory[pos],1); BREAK;
+            CASE '>':
+                IF (pos==memoryBrainfuck-1) RETURN "End of tape";
+                pos++;
+                BREAK;
+            CASE '<':
+                IF (!pos) RETURN "Start of tape";
+                pos--;
+                BREAK;
+        }
+    }
+    RETURN 0;
+}
+
+void evalBrainFuckCode(const char *code)
+{
+    dword size=cmm_length(code);
+    IF (!size) RETURN;
+    dword *jump=(dword *)cmm_try_allocate((qword)size*sizeof(dword));
+    IF (!jump) { con_write_asciiz("Not enough memory"); RETURN; }
+    const char *error=execute(code,size,jump);
+    cmm_release(jump);
+    IF (error) con_write_asciiz(error);
+}
+
+void main(char *args)
+{
+    load_dll(libConsole, #con_init, 0);
+    con_init stdcall (-1,-1,-1,-1,"BrainF*ck interpreter");
+    IF (*args) {
+        addr code=0;
+        dword size=0;
+        cmm_read_file(args,code,size);
+        IF (code) {
+            evalBrainFuckCode((const char *)code);
+            cmm_release((void *)code);
+        } ELSE con_write_asciiz("Cannot read input file");
+        con_exit stdcall (0);
+        RETURN;
+    }
+    con_write_asciiz("BrainF*ck interpreter v1.05");
+    loop() {
+        con_write_asciiz("\r\n\r\nEnter code: ");
+        IF (!con_gets(#buffer,sizeof(buffer)) || buffer[0]==10) BREAK;
+        con_write_asciiz("Output: ");
+        evalBrainFuckCode(buffer);
+        IF (con_get_flags()&CON_WINDOW_CLOSED) BREAK;
+    }
+    con_exit stdcall (1);
+}

@@ -1,0 +1,97 @@
+// experimental/allocation/mallocFreeRealloc.c - allocator demo.
+// Each power-of-two class has a LIFO stack. The second header word holds
+// the requested length while live and the next block address while free.
+#include "../lib/obj/console.h"
+static addr stacks[23];
+static dword allocated;
+
+static addr demo_malloc(qword bytes)
+{
+    qword size = 16;
+    dword order = 0;
+    IF (bytes > (16UL << 22) - 16) RETURN 0;
+    WHILE (size < bytes + 16) {
+        size <<= 1;
+        order++;
+    }
+
+    addr *block = (addr *)stacks[order];
+    IF (block) {
+        stacks[order] = block[1];
+    } ELSE {
+        long base = cmm_call(10,48,size,0,0); // PROCESS_BLOCK_ALLOC
+        IF (base <= 0) RETURN 0;
+        block = (addr *)base;
+        block[0] = order;
+        allocated++;
+    }
+    block[1] = bytes;
+    RETURN (addr)(block + 2);
+}
+
+static void demo_free(addr ptr)
+{
+    IF (!ptr) RETURN;
+    addr *block = (addr *)ptr - 2;
+    qword order = block[0];
+    block[1] = stacks[order];
+    stacks[order] = (addr)block;
+}
+
+static addr demo_realloc(addr oldMem, qword bytes)
+{
+    addr newMem = demo_malloc(bytes);
+    IF (!newMem || !oldMem) RETURN newMem;
+    qword count = ((addr *)oldMem)[-1];
+    IF (count > bytes) count = bytes;
+    FOR (qword i = 0; i < count; i++)
+        ((byte *)newMem)[i] = ((byte *)oldMem)[i];
+    demo_free(oldMem);
+    RETURN newMem;
+}
+
+static bool runRound()
+{
+    addr o1=demo_malloc(1000);
+    addr o2=demo_malloc(10000);
+    addr o3=demo_malloc(1000);
+    addr grown=0;
+    bool valid=false;
+    IF (o1 && o2 && o3) {
+        FOR (dword i=0; i<1000; i++) DSBYTE[o3+i]=(byte)i;
+        grown=demo_realloc(o3,2000);
+        IF (grown) {
+            valid=true;
+            FOR (dword i=0; i<1000; i++) {
+                IF (DSBYTE[grown+i]!=(byte)i) { valid=false; BREAK; }
+            }
+        }
+    }
+    demo_free(o2);
+    demo_free(o1);
+    demo_free(grown ? grown : o3);
+    RETURN valid;
+}
+
+void main()
+{
+    load_dll(libConsole, #con_init, 0);
+    con_init stdcall (-1,-1,-1,-1,"Allocation test");
+    con_write_asciiz("malloc / realloc / free   Esc to stop\r\n");
+    dword rounds=0;
+    loop() {
+        FOR (int i=0; i<100; i++) {
+            IF (!runRound() || allocated!=4) {
+                con_write_asciiz("Allocation or reuse failed");
+                con_exit stdcall (0);
+                RETURN;
+            }
+            rounds++;
+        }
+        con_printf("Blocks: %u   Rounds: %u\r",allocated,rounds);
+        IF (con_kbhit() && (con_getch2()&255)==27) BREAK;
+        IF (con_get_flags()&CON_WINDOW_CLOSED) BREAK;
+        cmm_call(15,0,10,0,0);
+    }
+    con_exit stdcall (1);
+}

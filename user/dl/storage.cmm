@@ -1,0 +1,77 @@
+// SaveFile from downloader/dl.c, split across streaming HTTP callbacks.
+extern char destination[4096], content_name[766], suggested_path[767], leaf_name[766];
+extern dword attempt;
+extern qword speed_ticks;
+extern long dl_mutate(dword op, const char *data, qword size_or_flags);
+extern long dl_stat(const char *path);
+extern int dl_copy_leaf(char *dst, const char *src, dword number, dword available);
+
+enum { DL_MKDIR=1, DL_BEGIN=6, DL_WRITE=7, DL_COMMIT=8, DL_ABORT=9, DL_COMMIT_AS=11 };
+enum { DL_MISSING=-3, DL_EXISTS=-4 };
+
+long ChooseFreeName()
+{
+    // FAT directory slot limit. Leave room for both the leaf and its NUL.
+    while (attempt<=65535) {
+        dword n=dl_copy(destination,save_dir);
+        if (!n) return DL_EXISTS;
+        if (destination[n-1]!='/') destination[n++]='/';
+        if (n>=sizeof(destination)-1) return DL_EXISTS;
+        if (!dl_copy_leaf(destination+n,leaf_name,attempt,
+                          (dword)sizeof(destination)-1-n)) return DL_EXISTS;
+        long result=dl_stat(destination);
+        if (result==DL_MISSING) return 0;
+        if (result) return result;
+        attempt++;
+    }
+    return DL_EXISTS;
+}
+
+long OutputBegin()
+{
+    if (speed_test) {
+        start_ticks=dl_refresh_deadline();
+        return 0;
+    }
+    attempt=0;
+    if (explicit_path[0]) {
+        dl_copy(destination,explicit_path);
+        return dl_mutate(DL_BEGIN,destination,0);
+    }
+    dl_mutate(DL_MKDIR,save_dir,0);
+    // Snapshot the validated Content-Disposition or URL leaf for retries.
+    const char *name=content_name[0] ? content_name : suggested_path+1;
+    if (!dl_copy_leaf(leaf_name,name,0,sizeof(leaf_name)-1)) return DL_EXISTS;
+    long result=ChooseFreeName();
+    if (result) return result;
+    return dl_mutate(DL_BEGIN,destination,1); // publish only if still absent
+}
+
+long OutputWrite(const char *data, qword size)
+{
+    if (speed_test) return 0;
+    return dl_mutate(DL_WRITE,data,size);
+}
+
+long OutputAbort()
+{
+    if (speed_test) return 0;
+    return dl_mutate(DL_ABORT,0,0);
+}
+
+long OutputCommit()
+{
+    if (speed_test) {
+        speed_ticks=dl_refresh_deadline();
+        return 0;
+    }
+    long result=dl_mutate(DL_COMMIT,destination,0);
+    // A concurrent publisher won the name. Reuse the staged chain.
+    while (result==DL_EXISTS && !explicit_path[0]) {
+        attempt++;
+        result=ChooseFreeName();
+        if (result) return result;
+        result=dl_mutate(DL_COMMIT_AS,destination,0);
+    }
+    return result;
+}

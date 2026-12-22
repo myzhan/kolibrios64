@@ -1,133 +1,55 @@
-; The speed test consumes the same validated body spans as file mode,
-; without reserving disk space or opening an archive on completion.
-http_output_write:
-        mov     edi,7
-        jmp     output_mutate
+; HTTP can enter at either stack alignment. Preserve the native caller's
+; stack and let SysV preserve the live response span in R12..R14.
+macro dl_output target
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        call    target
+        leave
+        ret
+end macro
+
+http_output_begin:
+        dl_output OutputBegin
+http_output_commit:
+        dl_output OutputCommit
 http_output_abort:
-        mov     edi,9
-output_mutate:
-        cmp     byte [speed_test],0
-        jne     output_discard
+        dl_output OutputAbort
+http_output_write:
+        mov     rdi,rsi
+        mov     rsi,rdx
+        dl_output OutputWrite
+
+dl_mutate:
         mov     eax,11
         syscall
         ret
-output_discard:
-        xor     eax,eax
+
+dl_stat:
+        lea     rsi,[stat_buf]
+        mov     eax,8
+        syscall
         ret
 
-http_output_begin:
-        cmp     byte [speed_test],0
-        je      .file
-        call    refresh_deadline
-        mov     [start_ticks],rdx
-        jmp     output_discard
-.file:
-        mov     dword [attempt], 0
-        cmp     byte [explicit_path], 0
-        je      .automatic
-        lea     rsi, [explicit_path]
-        lea     rdi, [destination]
-        mov     ecx, PROCESS_PATH_BYTES-1
-        call    copy_bounded_text
-        xor     edx, edx
-        jmp     .begin
-.automatic:
-        mov     edi, 1                  ; mkdir; an existing directory is fine
-        lea     rsi, [save_dir]
-        mov     eax, 11
-        syscall
-        lea     rsi, [content_name]
-        cmp     byte [rsi], 0
-        jne     .name
-        lea     rsi, [suggested_path+1]
-.name:
-        lea     rdi, [leaf_name]
-        mov     ecx, HTTP_LEAF_BYTES-1
-        call    copy_bounded_text
-        call    choose_free_name
-        test    eax, eax
-        jnz     .out
-        mov     edx, 1                  ; create-only at publication
-.begin:
-        lea     rsi, [destination]
-        mov     edi, 6
-        mov     eax, 11
-        syscall
-.out:
-        ret
+assert HTTP_LEAF_BYTES = 766
+dl_bind dl_copy_leaf, copy_output_leaf, native
 
-http_output_commit:
-        cmp     byte [speed_test],0
-        je      .file
-        call    refresh_deadline
-        mov     [speed_ticks],rdx
-        jmp     output_discard
-.file:
-        mov     edi, 8
-.commit:
-        lea     rsi, [destination]
-        mov     eax, 11
-        syscall
-        cmp     rax, -4
-        jne     .out
-        cmp     byte [explicit_path], 0
-        jne     .out
-        ; Another process published the same name after our initial probe.
-        ; Reuse the completed chain on the same volume, without rereading HTTP.
-        inc     dword [attempt]
-        call    choose_free_name
-        test    eax, eax
-        jnz     .out
-        mov     edi, 11                 ; commit-as
-        jmp     .commit
-.out:
-        ret
-
-choose_free_name:
-.next:
-        cmp     dword [attempt], 65535  ; FAT directory slot limit
-        ja      .full
-        lea     rsi, [save_dir]
-        lea     rdi, [destination]
-        mov     ecx, PROCESS_PATH_BYTES-1
-        call    copy_bounded_text
-        test    eax,eax
-        jz      .full
-        add     rdi, rax
-        cmp     byte [rdi-1], '/'
-        je      .prefix
-        mov     al, '/'
-        stosb
-.prefix:
-        lea     rcx,[destination+PROCESS_PATH_BYTES-1]
-        sub     rcx,rdi
-        jbe     .full
-        lea     rsi,[leaf_name]
-        mov     eax,[attempt]
+; EDX = number, ECX = available bytes excluding NUL. numbered_name
+; adjusts both pointers and the byte budget for the UTF-8 tail.
+copy_output_leaf:
+        mov     eax,edx
         test    eax,eax
         jz      .copy
         call    numbered_name
-        jc      .full
+        jc      .failed
 .copy:
         call    copy_bounded_text
-        cmp     byte [rsi+rax], 0
-        jne     .full
-        lea     rdi, [destination]
-        lea     rsi, [stat_buf]
-        mov     eax, 8
-        syscall
-        cmp     rax, -3
-        je      .free
-        test    rax, rax
-        jnz     .out
-        inc     dword [attempt]
-        jmp     .next
-.free:
-        xor     eax, eax
-.out:
+        cmp     byte [rsi+rax],0
+        sete    al
+        movzx   eax,al
         ret
-.full:
-        mov     rax, -4
+.failed:
+        xor     eax,eax
         ret
 
 include 'numbered-name.inc'

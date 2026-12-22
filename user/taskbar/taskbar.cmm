@@ -1,15 +1,18 @@
 #include "..\lib\kolibri.h"
 #include "..\lib\gui.h"
+#include "..\lib\fs.h"
+#include "..\lib\obj\libini.h"
 
 // Adapted from taskbar2/taskbar2.c. The desktop owns the bar, work area,
 // pinned launchers and tray. Only /status opens a normal inspector window.
-extern qword active_pid();
+extern "C" qword active_pid();
 enum { SYSTEM_PROCESSES=1, SYSTEM_WINDOW_VISIBLE=82, SYSTEM_TASKBAR=96,
        SYSTEM_WINDOW_CONTROL=99, TASKBAR_RELOAD_INI=2,
        WINDOW_GET_LAYER=0, WINDOW_MINIMIZE=2, WINDOW_ACTIVATE=4 };
 enum { ATTACHEMENT_BOTTOM, ATTACHEMENT_LEFT, ATTACHEMENT_TOP, ATTACHEMENT_RIGHT };
 enum { ENABLED=1, TOP=2, MENU=4, CLOCK=8, LANGUAGE=256, CPU=512 };
-enum { WIDTH=448, HEIGHT=376, ROW=26, FIRST=76, MAX_PROCESS_COUNT=11 };
+enum { WIDTH=448, HEIGHT=376, ROW=23, FIRST=60, MAX_PROCESS_COUNT=11,
+       MAX_ATTACHED=32, PAGE_SIZE=5, MAX_ICONS=256, BTN_NEXT=20, BTN_PIN=30 };
 enum { COLOR_BG=0x3b3b3b, COLOR_MENU_BG=0x323232, COLOR_OPENED=0x999999,
        COLOR_ACTIVE=0x0099ff, COLOR_TEXT=0xffffff };
 
@@ -20,6 +23,127 @@ Taskbar config;
 Process snapshot[MAX_PROCESS_COUNT];
 int proc_list[MAX_PROCESS_COUNT], count;
 qword current_process_id, self;
+
+// Keep the INI callbacks' transient strings out of the event loop.
+char attached[MAX_ATTACHED][256], icon_names[MAX_ICONS][32];
+int icon_ids[MAX_ICONS], icon_count, attached_count, first_pin, edge;
+const char *notice;
+
+int AddAttached(const char *path)
+{
+    if (!strcmpi(path,"/sys/media/pixie/pixie") && !file_exists(path))
+        path="/SYS/MEDIA/PIXIE";
+    dword n=cmm_length(path);
+    if (attached_count>=MAX_ATTACHED) return 0;
+    if (!n || n>=sizeof(attached[0]) || path[0]!='/' || path[n-1]=='/') return 1;
+    for (dword i=0; i<=n; i++) attached[attached_count][i]=path[i];
+    attached_count++;
+    return attached_count<MAX_ATTACHED;
+}
+
+int ReadAttached(char *value,char *key,char *section,char *file)
+{
+    return AddAttached(key);
+}
+
+int ReadIcon(char *value,char *key,char *section,char *file)
+{
+    dword n=cmm_length(key);
+    if (!n || n>=sizeof(icon_names[0]) || !*value) return 1;
+    int id=0;
+    while (*value) {
+        if (*value<'0' || *value>'9') return 1;
+        id=id*10+(*value++-'0');
+        if (id>65535) return 1;
+    }
+    for (dword i=0; i<=n; i++) icon_names[icon_count][i]=key[i];
+    icon_ids[icon_count++]=id;
+    return icon_count<MAX_ICONS;
+}
+
+void GetAttachedItems()
+{
+    attached_count=0;
+    icon_count=0;
+    first_pin=0;
+    edge=-1;
+    const char *path="/SYS/SETTINGS/APPICONS.INI";
+    if (!file_exists(path)) path="/SETTINGS/APPICONS.INI";
+    if (file_exists(path)) {
+        ini_enum_keys stdcall (path,"attached",#ReadAttached);
+        ini_enum_keys stdcall (path,"icons",#ReadIcon);
+    } else {
+        // Stock TaskBar2 shortcuts, with the native Pixie executable path.
+        AddAttached("/SYS/@MENU");
+        AddAttached("/SYS/File Managers/Eolite");
+        AddAttached("/SYS/TINYPAD");
+        AddAttached("/SYS/MEDIA/PIXIE");
+        AddAttached("/SYS/NETWORK/WEBVIEW");
+    }
+    if (file_exists("/SYS/APPICONS.INI")) path="/SYS/APPICONS.INI";
+    if (file_exists(path)) {
+        _ini settings={path,"taskbar"};
+        edge=settings.GetInt("attachement",-1);
+    }
+}
+
+int IconFor(const char *name)
+{
+    for (int i=0; i<icon_count; i++)
+        if (!strcmpi(name,icon_names[i])) return icon_ids[i];
+    if (!strcmpi(name,"@menu")) return 49;
+    if (!strcmpi(name,"eolite")) return 1;
+    if (!strcmpi(name,"tinypad")) return 9;
+    if (!strcmpi(name,"pixie")) return 65;
+    if (!strcmpi(name,"webview")) return 31;
+    if (!strcmpi(name,"calendar")) return 52;
+    if (!strcmpi(name,"calc")) return 4;
+    if (!strcmpi(name,"cpu")) return 60;
+    return 2;
+}
+
+void DrawAttached(int side)
+{
+    int vertical=side==ATTACHEMENT_LEFT || side==ATTACHEMENT_RIGHT;
+    for (int i=0; i<PAGE_SIZE && first_pin+i<attached_count; i++) {
+        int x=vertical ? (side==ATTACHEMENT_LEFT ? 12 : WIDTH-96) : 12+i*85;
+        int y=vertical ? FIRST+i*56 : (side==ATTACHEMENT_TOP ? FIRST : FIRST+(MAX_PROCESS_COUNT-1)*ROW);
+        const char *path=attached[first_pin+i];
+        const char *name=path+strrchr(path,'/');
+        char label[11];
+        int n=0;
+        while (n<10 && name[n]) { label[n]=name[n]; n++; }
+        label[n]=0;
+        DrawBar(x,y,83,52,COLOR_MENU_BG);
+        DefineButton(x,y,83,52,BTN_PIN+i+BT_HIDE+BT_NOFRAME,0);
+        if (!draw_icon_32(x+25,y+2,COLOR_MENU_BG,IconFor(name)))
+            draw_icon_32(x+25,y+2,COLOR_MENU_BG,2);
+        WriteText(x+41-4*n,y+35,0x90,COLOR_TEXT,label);
+    }
+    if (attached_count>PAGE_SIZE) {
+        DefineButton(368,345,68,24,BTN_NEXT+BT_HIDE+BT_NOFRAME,0);
+        WriteText(378,348,0x90,COLOR_TEXT,"More >");
+    }
+}
+
+// APPICONS.INI indexes ICONS32. ICONS18 has a different index space.
+void DrawProcessIcon(int x,int y,const char *name)
+{
+    int id=IconFor(name);
+    addr base=cmm_icon_region(0,(id+1)*4096);
+    if (!base) {
+        id=2;
+        base=cmm_icon_region(0,(id+1)*4096);
+    }
+    if (!base) return;
+    const dword *pixels=(const dword *)base+id*1024;
+    for (int row=0; row<16; row++) {
+        for (int col=0; col<16; col++) {
+            dword pixel=pixels[row*64+col*2];
+            if (pixel) PutPixel(x+col,y+row,pixel & 0xffffff);
+        }
+    }
+}
 
 void RestartTaskbar()
 {
@@ -36,10 +160,11 @@ void GetProcessList()
     for (int i=0; i<n && i<MAX_PROCESS_COUNT; i++) {
         Process *p=&snapshot[i];
         p->name[31]=0;
-        if (!p->pid || p->pid==self || p->mode==3 || p->name[0]=='@') continue;
+        if (!p->pid || p->pid==self || p->mode>=3) continue;
         int j=0;
         while (p->name[j]==' ') j++;
-        if (!p->name[j]) continue;
+        const char *name=p->name+j;
+        if (!*name || *name=='@' || !strcmpi(name,"IDLE") || !strcmpi(name,"OS")) continue;
         if (cmm_call(13,SYSTEM_WINDOW_CONTROL,WINDOW_GET_LAYER,p->pid,0)<0) continue;
         proc_list[count++]=i;
     }
@@ -71,19 +196,32 @@ void DrawProcessList()
     DrawBar(0,0,WIDTH,HEIGHT,COLOR_BG);
     DrawSettings();
     GetProcessList();
-    if (!count) WriteText(14,FIRST,0x90,COLOR_TEXT,"No other windows");
+    int side=edge;
+    if (side<0 || side>ATTACHEMENT_RIGHT)
+        side=config.flags & TOP ? ATTACHEMENT_TOP : ATTACHEMENT_BOTTOM;
+    if (attached_count) DrawAttached(side);
+    int left=attached_count && side==ATTACHEMENT_LEFT ? 100 : 12;
+    int right=attached_count && side==ATTACHEMENT_RIGHT ? WIDTH-100 : WIDTH-12;
+    int top=attached_count && side==ATTACHEMENT_TOP ? FIRST+55 : FIRST;
+    if (!count) WriteText(left+2,top,0x90,COLOR_TEXT,"No other windows");
     for (int i=0; i<count; i++) {
         Process *p=&snapshot[proc_list[i]];
-        int posy=FIRST+i*ROW;
+        int posy=top+i*ROW;
         int active=p->pid==current_process_id && p->mode!=2;
-        DrawBar(12,posy,WIDTH-24,ROW-2,COLOR_MENU_BG);
-        DefineButton(12,posy,WIDTH-24,ROW-2,100+i+BT_HIDE+BT_NOFRAME,0);
-        DrawBar(12,posy,3,ROW-2,active ? COLOR_ACTIVE : COLOR_OPENED);
-        WriteText(22,posy+4,0x90,COLOR_TEXT,p->name);
-        WriteText(306,posy+4,0x90,COLOR_TEXT,active ? "Active" :
+        DrawBar(left,posy,right-left,ROW-1,COLOR_MENU_BG);
+        DefineButton(left,posy,right-left,ROW-1,100+i+BT_HIDE+BT_NOFRAME,0);
+        int horizontal=side==ATTACHEMENT_TOP || side==ATTACHEMENT_BOTTOM;
+        DrawBar(side==ATTACHEMENT_RIGHT ? right-3 : left,
+                side==ATTACHEMENT_BOTTOM ? posy+ROW-4 : posy,
+                horizontal ? right-left : 3,horizontal ? 3 : ROW-1,
+                active ? COLOR_ACTIVE : COLOR_OPENED);
+        DrawProcessIcon(left+6,posy+3,p->name);
+        if (right-left<400) p->name[26]=0;
+        WriteText(left+30,posy+3,0x90,COLOR_TEXT,p->name);
+        WriteText(right-88,posy+3,0x90,COLOR_TEXT,active ? "Active" :
                   p->mode==2 ? "Minimized" : p->mode==1 ? "Maximized" : "Open");
     }
-    WriteText(14,348,0x90,COLOR_TEXT,"Click to focus/minimize   F5 reloads INI");
+    WriteText(14,348,0x90,COLOR_TEXT,notice ? notice : "Click to focus/minimize   F5 reloads INI");
 }
 
 void EventSetActiveProcess(int i)
@@ -95,13 +233,14 @@ void EventSetActiveProcess(int i)
     cmm_call(13,SYSTEM_WINDOW_CONTROL,action,p->pid,0);
 }
 
-void main(const char *args)
+void main(char *args)
 {
     const char *option="/status";
     while (*option && *args==*option) { args++; option++; }
     if (*args || *option) { RestartTaskbar(); return; }
 
     self=cmm_call(10,1,0,0,0);
+    GetAttachedItems();
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON);
     loop() {
         switch (@WaitEventTimeout(50)) {
@@ -111,12 +250,24 @@ void main(const char *args)
         case evKey:
             GetKeys();
             if (key_scancode==SCAN_CODE_ESC) return;
-            if (key_scancode==0x3f) cmm_call(13,SYSTEM_TASKBAR,TASKBAR_RELOAD_INI,0,0);
+            if (key_scancode==0x3f) {
+                notice=cmm_call(13,SYSTEM_TASKBAR,TASKBAR_RELOAD_INI,0,0)<0 ?
+                       "Taskbar INI reload failed" : 0;
+                GetAttachedItems();
+            }
             break;
         case evButton: {
             int btn=@GetButtonID();
             if (btn==CLOSE_BTN) return;
-            EventSetActiveProcess(btn-100);
+            notice=0;
+            if (btn==BTN_NEXT) {
+                first_pin+=PAGE_SIZE;
+                if (first_pin>=attached_count) first_pin=0;
+            } else if (btn>=BTN_PIN && btn<BTN_PIN+PAGE_SIZE) {
+                int i=first_pin+btn-BTN_PIN;
+                if (i<attached_count && RunProgram(attached[i],"")<=0)
+                    notice="Cannot launch shortcut";
+            } else EventSetActiveProcess(btn-100);
             break;
         }
         }

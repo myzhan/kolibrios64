@@ -841,7 +841,7 @@ wv_encode_search:
 wv_navigate_with_mode:
         mov [host_navigation],rdi
         ret
-; CMM_OMNIBOX
+; CMM_HANDLERS
 RIGHT_X=732
 VIEW_HEIGHT=454
 STYLE_BOLD=1
@@ -985,18 +985,23 @@ include 'user/webview/asset-cache.inc'
     subprocess.run([exe],check=True)
 
 
-def omnibox_code(folder):
+def handler_code(folder, name):
     # Use the application's translated handlers and the same native URL encoder.
     # The host harness keeps WebView's writable data relative to RBP.
     sys.path.insert(0, str(ROOT/'tools'))
     import cmm64
     app = ROOT/'user/webview'
-    source = cmm64.read_source(app/'bindings.cmm') + '\n' + cmm64.read_source(app/'omnibox.cmm')
-    path = folder/'omnibox.c'
+    source = cmm64.read_source(app/(name+'.cmm'))
+    if name == 'omnibox':
+        source = cmm64.read_source(app/'bindings.cmm') + '\n' + source
+    path = folder/(name+'.c')
     path.write_text('typedef unsigned char byte; typedef unsigned dword; '
                     'typedef unsigned long addr, qword;\n' + cmm64.translate(source))
     asm = cmm64.compile_c(path, os.getenv('CLANG','clang'), extra_flags=('-fomit-frame-pointer',))
-    code = cmm64.fasm_source(asm, 'omnibox', '0')
+    code = cmm64.fasm_source(asm, name, '0')
+    if name == 'cookies':
+        # All session state is passed explicitly via the SysV ABI.
+        return code
     # Relocate compiler temporaries to an unused SysV callee-saved register.
     # Keep RBP intact even when the compiler selects BPL for an 8-bit value.
     for reg in ('r15', 'r14', 'r13', 'r12'):
@@ -1010,7 +1015,8 @@ def check(assembler):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         src, blob = folder/'build.asm', folder/'build.bin'
-        src.write_text(WRAPPER.replace("; CMM_OMNIBOX", omnibox_code(folder)))
+        handlers = '\n'.join(handler_code(folder, name) for name in ('omnibox', 'cookies'))
+        src.write_text(WRAPPER.replace("; CMM_HANDLERS", handlers))
         subprocess.run([assembler, "-iInclude 'fasm2.inc'", src, blob], cwd=ROOT, check=True)
         mac = platform.system() == 'Darwin'
         symbol = '_build' if mac else 'build'
@@ -1094,6 +1100,11 @@ def check(assembler):
             return expected.replace(b'Connection:', b'Cookie: '+value+b'\r\nConnection:')
         assert session('a=one; Path=/', 'A=2', 'a=3=4', 'b=x', 'b=') == cookies(b'A=2; a=3=4')
         assert session('id=1', 'id2=2', 'id=') == cookies(b'id2=2')
+        for age in ('0', '000', '-1', '-99999999999999999999'):
+            assert session('sid=first', 'sid=gone; Path=/; MaX-AgE = '+age, 'a=b') == cookies(b'a=b')
+        for age in ('', '-', '+0', '0x', '12345678901234567890'):
+            assert session('sid=first', 'sid=next; Max-Age='+age) == cookies(b'sid=next')
+        assert session('sid=first', 'sid=; Secure', 'sid=gone; Max-Age=0; Secure') == cookies(b'sid=first')
         assert session('a=x',source='http://HOST.TEST:80/') == cookies(b'a=x')
         for source in ('http://host.test:81/', 'http://sub.host.test/', origin):
             assert session('id=x',source=source) == expected

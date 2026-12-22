@@ -1,0 +1,369 @@
+// Pavel Iakovlev (PaulCodeman), experimental/lisp, Lisp v2.0.
+#include "../lib/fs.h"
+#include "../lib/obj/console.h"
+
+enum { TString=1, TSymbol, TNumber, TList, Proc };
+enum { Test=1, SleepTicks, PrintArgs, ReadInput, SetVariable, Add, Subtract, Equal };
+struct Value {
+    int kind;
+    addr data;
+};
+struct Node {
+    Value value;
+    Node *next;
+};
+struct Binding {
+    const char *name;
+    Value value;
+    Binding *next;
+};
+static Binding *symbols[256];
+static const char *problem;
+static bool consoleReady;
+static char line[1002];
+
+static void consoleInit()
+{
+    IF (consoleReady) RETURN;
+    load_dll(libConsole, #con_init, 0);
+    con_init stdcall (-1,-1,-1,-1,"Lisp interpreter");
+    consoleReady=true;
+}
+
+// A stored value can refer to any earlier string or quoted list. Keep the
+// backing blocks alive across prompts, with a hard limit on session storage.
+enum { BlockSize=65536, MaxBlocks=64 };
+static byte *blocks[MaxBlocks];
+static dword blockCount,available;
+
+static void *reserveBytes(dword size)
+{
+    IF (size>BlockSize) { problem="Object too large"; RETURN 0; }
+    size=(size+7)&~7u;
+    IF (size>available) {
+        IF (blockCount==MaxBlocks) { problem="Session memory limit"; RETURN 0; }
+        byte *p=(byte *)cmm_try_allocate(BlockSize);
+        IF (!p) { problem="Not enough memory"; RETURN 0; }
+        blocks[blockCount++]=p;
+        available=BlockSize;
+    }
+    byte *out=blocks[blockCount-1]+BlockSize-available;
+    available-=size;
+    RETURN out;
+}
+
+static Value symbol(const char *s) { RETURN {TSymbol,(addr)s}; }
+static Value nilValue() { RETURN symbol("NIL"); }
+
+static Binding *lookup(const char *name,bool create)
+{
+    byte hash=0;
+    FOR (const char *p=name; *p; ++p) hash=(byte)(hash*33+(byte)*p);
+    FOR (Binding *b=symbols[hash]; b; b=b->next)
+        IF (streq(name,b->name)) RETURN b;
+    IF (!create) RETURN 0;
+    Binding *b=(Binding *)reserveBytes(sizeof(Binding));
+    IF (b) {
+        b->name=name;
+        b->next=symbols[hash];
+        symbols[hash]=b;
+    }
+    RETURN b;
+}
+
+static void initFunctionLisp()
+{
+    // Procedure values are interpreter IDs only. No native address dispatch.
+    static const char *names[]={"TEST","SLEEP","PRINT","INPUT","SETQ","DEFVAR","+","-","="};
+    static const byte ids[]={Test,SleepTicks,PrintArgs,ReadInput,SetVariable,SetVariable,Add,Subtract,Equal};
+    FOR (dword i=0; i<sizeof(ids); ++i) {
+        Binding *b=lookup(names[i],true);
+        IF (!b) RETURN;
+        b->value={Proc,ids[i]};
+    }
+}
+
+static const char *cursor;
+static char *token;
+
+static bool spaceChar(char c)
+{
+    RETURN c==' ' || c=='\t' || c=='\r' || c=='\n';
+}
+
+static char peekToken()
+{
+    WHILE (spaceChar(*cursor)) ++cursor;
+    RETURN *cursor;
+}
+
+static int hexDigit(char c)
+{
+    // Original hexdec2 counts numeric digits down from '9'.
+    IF (c>='0' && c<='9') RETURN '9'-c;
+    IF (c>='A' && c<='F') RETURN c-'A'+10;
+    IF (c>='a' && c<='f') RETURN c-'a'+10;
+    RETURN -1;
+}
+
+static Value readString()
+{
+    char *start=token;
+    ++cursor;
+    WHILE (*cursor && *cursor!='"') {
+        char c=*cursor++;
+        IF (c=='\\') {
+            IF (!*cursor) BREAK;
+            c=*cursor++;
+            SWITCH (c) {
+                CASE 'n': c=13; BREAK;
+                CASE 'r': c=10; BREAK;
+                CASE 't': c=9; BREAK;
+                CASE 'x': {
+                    int low=hexDigit(*cursor);
+                    IF (low<0 || hexDigit(cursor[1])<0) {
+                        problem="Invalid hex escape";
+                        RETURN nilValue();
+                    }
+                    c=(char)(low+16*hexDigit(cursor[1]));
+                    cursor+=2;
+                    BREAK;
+                }
+            }
+        }
+        *token++=c;
+    }
+    IF (!*cursor) { problem="Unterminated string"; RETURN nilValue(); }
+    ++cursor;
+    *token++=0;
+    RETURN {TString,(addr)start};
+}
+
+static Value atom()
+{
+    IF (*cursor=='"') RETURN readString();
+    char *start=token;
+    WHILE (*cursor && !spaceChar(*cursor) && *cursor!='(' && *cursor!=')') {
+        char c=*cursor++;
+        IF (c>='a' && c<='z') c-=32;
+        *token++=c;
+    }
+    *token++=0;
+    bool negative=*start=='-';
+    const char *p=start+negative;
+    IF (*p<'0' || *p>'9') RETURN symbol(start);
+    dword n=0;
+    WHILE (*p>='0' && *p<='9') n=n*10+(*p++-'0');
+    RETURN {TNumber,negative ? 0u-n : n};
+}
+
+// Only the implicit REPL list may end at EOF without a closing parenthesis.
+static Value tree(dword depth)
+{
+    IF (depth>64) { problem="Nesting too deep"; RETURN nilValue(); }
+    Node *head=0;
+    Node **tail=&head;
+    loop() {
+        char c=peekToken();
+        IF (!c) {
+            IF (depth) problem="Missing )";
+            BREAK;
+        }
+        IF (c==')') { IF (!depth) problem="Unexpected )"; ++cursor; BREAK; }
+        Node *n=(Node *)reserveBytes(sizeof(Node));
+        IF (!n) BREAK;
+        n->next=0;
+        *tail=n;
+        tail=&n->next;
+        IF (c=='(') {
+            ++cursor;
+            n->value=tree(depth+1);
+        } ELSE n->value=atom();
+        IF (problem) BREAK;
+    }
+    RETURN {TList,(addr)head};
+}
+
+static void display(Value v)
+{
+    SWITCH (v.kind) {
+        CASE TString:
+        CASE TSymbol: con_write_asciiz((const char *)v.data); BREAK;
+        CASE TNumber: con_printf("%d",(int)v.data); BREAK;
+        CASE Proc: con_write_asciiz("[PROC]"); BREAK;
+    }
+}
+
+static dword number(Value v)
+{
+    RETURN v.kind==TNumber ? (dword)v.data : 0;
+}
+
+static bool readLine(char *dst,dword capacity)
+{
+    IF (!con_gets((addr)dst,capacity)) { problem="Input closed"; RETURN false; }
+    dword n=cmm_length(dst);
+    // con_gets drops excess characters and omits LF when the buffer fills.
+    IF (!n || dst[n-1]!=10) { problem="Input too long"; RETURN false; }
+    RETURN true;
+}
+
+static Value applyProcedure(addr id,Node *args)
+{
+    SWITCH (id) {
+        CASE Test: RETURN {TString,(addr)"ZZZ"};
+        CASE ReadInput: {
+            consoleInit();
+            char *s=(char *)reserveBytes(102);
+            IF (s && readLine(s,102)) RETURN {TString,(addr)s};
+            BREAK;
+        }
+        CASE PrintArgs:
+            consoleInit();
+            FOR (Node *a=args; a; a=a->next) display(a->value);
+            con_write_asciiz("\r\n");
+            BREAK;
+        CASE SleepTicks: {
+            IF (!args || args->value.kind!=TNumber || (int)number(args->value)<0) {
+                problem="SLEEP requires a nonnegative number";
+                BREAK;
+            }
+            dword ticks=number(args->value);
+            WHILE (ticks) {
+                dword step=ticks>25 ? 25 : ticks;
+                IF (consoleReady) {
+                    con_kbhit();
+                    IF (con_get_flags()&CON_WINDOW_CLOSED) BREAK;
+                }
+                cmm_call(15,0,step,0,0);
+                ticks-=step;
+            }
+            BREAK;
+        }
+        CASE SetVariable:
+            WHILE (args) {
+                IF (!args->next || (args->value.kind!=TSymbol && args->value.kind!=TString)) {
+                    problem="Expected name and value pairs";
+                    BREAK;
+                }
+                Binding *b=lookup((const char *)args->value.data,true);
+                IF (!b) BREAK;
+                b->value=args->next->value;
+                args=args->next->next;
+            }
+            BREAK;
+        CASE Add:
+        CASE Subtract: {
+            dword sum=0;
+            FOR (Node *a=args; a; a=a->next) {
+                dword n=number(a->value);
+                sum+=id==Add ? n : 0u-n;
+            }
+            RETURN {TNumber,sum};
+        }
+        CASE Equal:
+            IF (!args) { problem="*** - EVAL: too few arguments given to =: (=)"; BREAK; }
+            FOR (Node *a=args->next; a; a=a->next)
+                IF (a->value.kind!=args->value.kind || a->value.data!=args->value.data)
+                    RETURN nilValue();
+            RETURN symbol("T");
+    }
+    RETURN nilValue();
+}
+
+static Value lisp(Value v)
+{
+    IF (v.kind==TSymbol) {
+        Binding *b=lookup((const char *)v.data,false);
+        RETURN b ? b->value : v;
+    }
+    IF (v.kind!=TList) RETURN v;
+    Node *head=(Node *)v.data;
+    IF (!head) RETURN nilValue();
+    IF (head->value.kind==TSymbol) {
+        IF (*(const char *)head->value.data=='\'') RETURN v;
+    } ELSE IF (head->value.kind!=TList) RETURN nilValue();
+    Value fn=lisp(head->value);
+    bool assigning=fn.kind==Proc && fn.data==SetVariable;
+    bool name=assigning;
+    FOR (Node *a=head->next; a && !problem; a=a->next) {
+        // Preserve the destination symbol even when it already has a value.
+        IF (!name || a->value.kind!=TSymbol) a->value=lisp(a->value);
+        IF (assigning) name=!name;
+    }
+    IF (problem || fn.kind!=Proc) RETURN nilValue();
+    RETURN applyProcedure(fn.data,head->next);
+}
+
+static void interpret(const char *source,dword length,bool interactive)
+{
+    cursor=source;
+    IF (!peekToken()) RETURN;
+    // Each atom needs at most one extra terminator per source byte.
+    token=(char *)reserveBytes(length*2);
+    IF (!token) RETURN;
+    Value form;
+    IF (*cursor==')') problem="Unexpected )";
+    ELSE IF (interactive) {
+        form=tree(0);
+        Node *first=(Node *)form.data;
+        IF (first && !first->next && first->value.kind==TList) form=first->value;
+    } ELSE IF (*cursor=='(') {
+        ++cursor;
+        form=tree(1);
+    } ELSE form=atom();
+    IF (problem) RETURN;
+    IF (peekToken()) { problem="Unexpected trailing input"; RETURN; }
+    Value result=lisp(form);
+    IF (!problem && interactive) display(result);
+}
+
+static void runFile(const char *path)
+{
+    CmmFileInfo info;
+    IF (GetFileInfo(path,&info) || (info.attributes&0x18)) {
+        problem="Cannot open input file";
+        RETURN;
+    }
+    IF (info.size>BlockSize/2) { problem="Input file too large"; RETURN; }
+    dword size=(dword)info.size;
+    char *source=(char *)cmm_try_allocate(size+1);
+    IF (!source) { problem="Not enough memory"; RETURN; }
+    source[size]=0;
+    IF (size && ReadFile(0,size,source,path)) problem="Cannot read input file";
+    ELSE IF (cmm_length(source)!=size) problem="Embedded NUL in source";
+    ELSE interpret(source,size,false);
+    cmm_release(source);
+}
+
+static void reportError()
+{
+    consoleInit();
+    con_write_asciiz(problem);
+    con_write_asciiz("\r\n");
+}
+
+void main(char *args)
+{
+    initFunctionLisp();
+    IF (!problem && *args) runFile(args);
+    ELSE IF (!problem) {
+        consoleInit();
+        con_write_asciiz("Lisp v2.0\r\n");
+        FOR (int i=0; i<100 && !(con_get_flags()&CON_WINDOW_CLOSED); ++i) {
+            con_write_asciiz("\r\n$ ");
+            IF (readLine(line,sizeof(line))) {
+                IF (line[0]==10) BREAK;
+                interpret(line,cmm_length(line),true);
+            }
+            IF (problem) {
+                IF (con_get_flags()&CON_WINDOW_CLOSED) BREAK;
+                reportError();
+                problem=0;
+            }
+        }
+    }
+    IF (problem && !(con_get_flags()&CON_WINDOW_CLOSED)) reportError();
+    WHILE (blockCount) cmm_release(blocks[--blockCount]);
+    IF (consoleReady) con_exit stdcall (*args ? 0 : 1);
+}

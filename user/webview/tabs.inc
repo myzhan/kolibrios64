@@ -30,20 +30,21 @@ initialize_tab_buffers:
         jnz     .more
         ret
 
-; Match GetTabWidth in the original tabs.h. At capacity the plus button
-; disappears and the full client width is available to the tabs.
+assert TAB_DEFAULT_WIDTH = 220 & TAB_HEIGHT = 20 & CLIENT_W = 748 & TAB_MAX = 5
+assert RESOLVE = 2 & RECEIVING = 4
+; Native callers may enter with either stack alignment.
+macro tab_call target
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        call    target
+        mov     rsp,rbp
+        pop     rbp
+end macro
+
 measure_tabs:
-        mov     ecx,[tab_total]
-        mov     eax,CLIENT_W
-        cmp     ecx,TAB_MAX
-        je      .divide
-        sub     eax,TAB_HEIGHT+2
-.divide:
-        xor     edx,edx
-        div     ecx
-        mov     ecx,TAB_DEFAULT_WIDTH
-        cmp     eax,ecx
-        cmova   eax,ecx
+        mov     edi,[tab_total]
+        tab_call GetTabWidth
         mov     [tab_width],eax
         ret
 
@@ -123,22 +124,17 @@ view_source:
         jmp     navigate_with_mode
 
 allocate_tab:
-        mov     eax, [tab_total]
-        cmp     eax, TAB_MAX
-        jae     .full
-        imul    eax,TAB_BYTES
-        add     rax,[tab_store]
+        lea     rdi,[tab_store]
+        mov     esi,TAB_BYTES
+        tab_call TabPrepare
+        test    rax,rax
+        jz      .full
         mov     rdi,rax
-        mov     ecx,tab_raw
-        xor     eax,eax
-        rep stosb
-        sub     rdi,tab_raw
         call    history_prepare
         test    eax,eax
         jz      .memory
         call    save_tab_document
-        mov     eax,[tab_total]
-        inc     dword [tab_total]
+        mov     edx,[tab_total]
         call    set_active_tab
         clc
         ret
@@ -153,32 +149,25 @@ allocate_tab:
         ret
 
 switch_tab:
-        ; A pending main response belongs to the current tab. Its request
-        ; may be a POST that cannot be replayed when the tab is restored.
-        cmp     byte [asset_mode],0
-        jne     .check
-        mov     ecx,[phase]
-        sub     ecx,RESOLVE
-        cmp     ecx,RECEIVING-RESOLVE
-        jbe     history_done
-.check:
-        cmp     eax, [tab_total]
-        jae     history_done
-        cmp     eax,[tab_index]
-        je      history_done
-        push    rax
+        mov     esi,eax
+        lea     rdi,[tab_store]
+        mov     edx,[phase]
+        movzx   ecx,byte [asset_mode]
+        push    rsi
+        tab_call EventTabClick
+        pop     rdx
+        test    eax,eax
+        jz      history_done
+        push    rdx
         call    save_tab_document
-        pop     rax
-.activate:
+        pop     rdx
         call    set_active_tab
         jmp     load_current
 
 set_active_tab:
-        mov     [tab_index], eax
-        imul    eax, TAB_BYTES
-        mov     rcx, [tab_store]
-        add     rax, rcx
-        mov     [active_tab], rax
+        lea     rdi,[tab_store]
+        mov     esi,TAB_BYTES
+        tab_call TabActivate
         ret
 
 close_tab:
@@ -186,34 +175,16 @@ close_tab:
 close_tab_at:
         cmp     eax,[tab_total]
         jae     history_done
-        cmp     dword [tab_total], 1
+        cmp     dword [tab_total],1
         je      history_done
-        mov     edx,eax
-        imul    eax,TAB_BYTES
-        mov     rdi,[tab_store]
-        add     rdi,rax
-        push    rdi
-        push    rdx
+        push    rax
+        imul    edi,eax,TAB_BYTES
+        add     rdi,[tab_store]
         call    history_release
         pop     rdx
-        pop     rdi
-        mov     r8,[rdi+tab_raw]
-        lea     rsi, [rdi+TAB_BYTES]
-        dec     dword [tab_total]
-        mov     ecx, [tab_total]
-        sub     ecx,edx
-        imul    ecx, TAB_BYTES
-        rep movsb
-        ; Recycle the removed slot's buffer, never the shifted tab's.
-        mov     [rdi+tab_raw],r8
-        mov     eax,[tab_index]
-        cmp     eax,edx
-        je      .active_closed
-        jbe     history_done
-        dec     eax
-        jmp     set_active_tab           ; retain the current page and transfer
-.active_closed:
-        cmp     eax,[tab_total]
-        jb      switch_tab.activate
-        dec     eax
-        jmp     switch_tab.activate
+        lea     rdi,[tab_store]
+        mov     esi,TAB_BYTES
+        tab_call EventTabClose
+        test    eax,eax
+        jnz     load_current
+        ret

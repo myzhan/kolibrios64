@@ -21,10 +21,12 @@ SOURCES = {
     **{name: name+'.c' for name in
        'appplus easyshot iconedit imgedit lmenu pipet quark'.split()},
     **{name: name+'.cmm' for name in
-       ('acpi_install appearance barscfg bbench clicks clipview dicty diff dl drvinst '
+       ('acpi_install appearance armdemo barscfg bbench brainfuck clicks clipview dicty diff dl drvinst '
         'eolite flood-it kfm2 mblocks mine mousecfg nextinst notes numbers osupdate '
         'pixie reshare search syspanel sysmon taskbar the_bus tmpdisk unimg webview').split()},
     'dlcmm': 'dlcmm.c',
+    'lisp': 'lisp.cmm',
+    'allocdemo': 'allocdemo.cmm',
 }
 
 
@@ -42,6 +44,18 @@ UPSTREAM = {
     'taskbar2/taskbar2.c': 'taskbar', 'misc/install.c': 'nextinst',
     'menu/menu.c': 'lmenu', 'misc/notify.c': 'cmm_notify',
     'template/t.c': 'cmm_template', 'misc/unimg.c': 'unimg', 'pixie2/pixie.c': 'pixie',
+}
+
+
+# Standalone experiments have compile.sh or compile*.bat instead of Tupfiles.
+# Report them separately so the distribution count stays comparable.
+EXPERIMENTS = {
+    'ARM/emul.c': 'armdemo',
+    'BrainFuck/brainfuck.c': 'brainfuck',
+    'allocation/mallocFreeRealloc.c': 'allocdemo',
+    'lisp/lisp.c': 'lisp',
+    'liza/liza.c': None,
+    'KERNEL/kernel.c': None,
 }
 
 
@@ -74,6 +88,19 @@ def inventory(root, programs):
         else:
             print(original, '-> pending')
     print(f'{len(mapped)} C-- targets for {len(entries)} upstream entry points')
+    experiments = root/'experimental'
+    if experiments.is_dir():
+        found = {src: dst for src,dst in EXPERIMENTS.items() if (experiments/src).is_file()}
+        ready = set()
+        for src,name in sorted(found.items()):
+            if name in SOURCES and all(p.is_file() for p in paths(name)):
+                ready.add(name)
+                target = paths(name)[0].relative_to(cmm64.ROOT)
+            else:
+                target = 'pending'
+            print('experimental/'+src, '->', target)
+        print(f'{len(ready)} C-- targets for {len(found)} known experimental entries')
+        mapped.update(ready)
     extra = SOURCES.keys()-mapped
     if extra:
         print('Additional local targets:', ', '.join(sorted(extra)))

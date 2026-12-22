@@ -74,15 +74,31 @@ def check_local_image(work, bin_dir):
 
 def check(work, bin_dir):
     disk = work/'tools.img'
-    disk.write_bytes((ROOT/'build/fs-v1/disk-desktop.img').read_bytes())
+    builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
+    manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
+    # Keep the five stock launchers. A sixth exercises paging and launch.
+    pins = '/SYS/SETTINGS/APPICONS.INI'
+    config = Path(manifest[pins]).read_text()
+    ini = work/'appicons.ini'
+    ini.write_text(config.replace('[taskbar]', '/PROGRAMS/OSUPDATE.BIN=?\n[taskbar]'))
+    manifest[pins] = str(ini)
+    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     with setup['machine'](work/'tools', bin_dir, disk) as ui:
         launch(ui, 'taskbar /status')
         label(ui, 'Enabled', 134, 124, 'ffffff', '3b3b3b')
-        ui.key('esc')
-        launch(ui, 'osupdate')
+        label(ui, 'eolite', 234, 439, 'ffffff', '323232')
+        ui.click(517, 470)
+        label(ui, 'OSUPDATE.B', 133, 439, 'ffffff', '323232')
+        ui.key('f5')
+        label(ui, 'eolite', 234, 439, 'ffffff', '323232')
+        ui.click(517, 470)
+        label(ui, 'OSUPDATE.B', 133, 439, 'ffffff', '323232')
+        ui.click(163, 420)
         label(ui, 'Online Updater', 225, 148, '137bb0')
         ui.click(581, 381)
         label(ui, 'Select a writable destination folder first.', 225, 319)
+        ui.key('esc')
+        label(ui, 'Enabled', 134, 124, 'ffffff', '3b3b3b')
         ui.key('esc')
         launch(ui, 'nextinst')
         label(ui, 'Install the KolibriNext desktop theme?', 241, 248)
@@ -95,7 +111,7 @@ def check(work, bin_dir):
         assert volume.read(directory+'/'+name.upper()+'.INI') == data, name
     assert b'Attachment=0' in volume.read('/SETTINGS/TASKBAR.INI')
     assert volume.read('/SETTINGS/DOCKY64.CFG').startswith(b'KDK')
-    print('PASS taskbar status, offline update guard and KolibriNext installation')
+    print('PASS taskbar shortcut paging, reload and launch, offline update guard and KolibriNext installation')
 
 
 if __name__ == '__main__':

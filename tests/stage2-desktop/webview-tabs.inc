@@ -11,13 +11,10 @@ PROCESS_PATH_BYTES = 32
 RAW_STORAGE = 64
 include 'user/webview/tab-state.inc'
 virtual at rbp
-tab_store rq 1
-tab_total rd 1
+browser_tabs
 phase rd 1
 asset_mode db 1
-tab_index rd 1
-tab_width rd 1
-active_tab rq 1
+
 raw rq 1
 raw_size rd 1
 document_ready db 1

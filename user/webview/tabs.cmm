@@ -1,0 +1,48 @@
+// browser/tabs.h. Native tab records end in a pointer to a private response
+// buffer. The small host fixture uses the same layout with shorter paths.
+typedef struct {
+    byte *store, *active;
+    dword index, count, width;
+} BrowserTabs;
+
+dword GetTabWidth(dword count) {
+    IF (count==5) RETURN 748/count;
+    IF (count*220+20<748) RETURN 220;
+    RETURN (748-20-2)/count;
+}
+
+byte *TabPrepare(BrowserTabs *tabs,dword stride) {
+    IF (tabs->count>=5) RETURN 0;
+    byte *slot=tabs->store+tabs->count*stride;
+    FOR (dword i=0; i<stride-sizeof(addr); i++) slot[i]=0;
+    RETURN slot;
+}
+
+void TabActivate(BrowserTabs *tabs,dword stride,dword index) {
+    IF (index==tabs->count) tabs->count++;
+    tabs->index=index;
+    tabs->active=tabs->store+index*stride;
+}
+
+int EventTabClick(BrowserTabs *tabs,dword index,dword transfer,dword asset) {
+    // Never replay an in-flight POST when switching back to this tab.
+    IF (!asset && transfer>=2 && transfer<=4) RETURN 0;
+    RETURN index<tabs->count && index!=tabs->index;
+}
+
+int EventTabClose(BrowserTabs *tabs,dword stride,dword index) {
+    // The caller released the removed record's history. Slide only the
+    // metadata, then return its response buffer to the unused slot.
+    dword offset=stride-sizeof(addr);
+    byte *slot=tabs->store+index*stride;
+    addr buffer=*(addr *)(slot+offset);
+    tabs->count--;
+    dword bytes=(tabs->count-index)*stride;
+    FOR (dword i=0; i<bytes; i++) slot[i]=slot[i+stride];
+    *(addr *)(slot+bytes+offset)=buffer;
+    int reload=tabs->index==index;
+    dword selected=tabs->index;
+    IF (selected>index || selected==tabs->count) selected--;
+    TabActivate(tabs,stride,selected);
+    RETURN reload;
+}

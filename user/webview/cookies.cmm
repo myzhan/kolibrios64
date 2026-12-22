@@ -1,0 +1,123 @@
+// browser/cookies.h session policy. The native HTTP parser supplies a
+// normalized host, explicit port and one NUL-terminated Set-Cookie value.
+// Records contain little-endian size and port words, host NUL and name=value.
+// Pass the jar and its length explicitly so all tabs use the same session.
+#define WV_JAR_SIZE 16384
+#define WV_HEADER_SIZE 4096
+
+static dword cookie_word(const byte *p) {
+    RETURN p[0] | (p[1]<<8);
+}
+
+static void cookie_copy(byte *dst,const byte *src,dword len) {
+    // Removal can slide later records toward the start of the same buffer.
+    WHILE (len) { *dst++=*src++; len--; }
+}
+
+static const byte *cookie_of_host(const byte *line,const byte *host,dword port) {
+    IF (cookie_word(line+2)!=port) RETURN 0;
+    line+=4;
+    WHILE (*host) {
+        IF (*line++!=*host++) RETURN 0;
+    }
+    RETURN *line ? 0 : line+1;
+}
+
+static int cookie_token(byte c) {
+    IF (c>='0' && c<='9') RETURN 1;
+    IF ((c|32)>='a' && (c|32)<='z') RETURN 1;
+    const char *punct="!#$%&'*+-.^_`|~";
+    WHILE (*punct) { IF (*punct++==c) RETURN 1; }
+    RETURN 0;
+}
+
+static int cookie_attribute(const byte *p,const byte *end,const char *key) {
+    WHILE (*key) {
+        IF (p==end || (*p++|32)!=*key++) RETURN 0;
+    }
+    RETURN p==end;
+}
+
+dword cookies_save(byte *jar,dword used,const byte *host,dword port,const byte *field) {
+    const byte *p=field;
+    WHILE (cookie_token(*p)) p++;
+    IF (p==field || *p!='=') RETURN used;
+    dword name=(dword)(++p-field);
+    WHILE (*p && *p!=';') {
+        IF (*p<32 || *p>=127) RETURN used;
+        p++;
+    }
+    dword size=(dword)(p-field);
+    WHILE (size>name && field[size-1]==' ') size--;
+    IF (size>WV_HEADER_SIZE-10) RETURN used;
+    int remove=size==name;
+    WHILE (*p) {
+        p++;
+        WHILE (*p==' ' || *p==9) p++;
+        const byte *key=p;
+        WHILE (*p && *p!=';' && *p!='=' && *p!=' ' && *p!=9) p++;
+        // The native client accepts cookies only on direct plain HTTP.
+        IF (cookie_attribute(key,p,"secure")) RETURN used;
+        int age=cookie_attribute(key,p,"max-age");
+        WHILE (*p==' ' || *p==9) p++;
+        IF (age && *p=='=') {
+            p++;
+            WHILE (*p==' ' || *p==9) p++;
+            int negative=*p=='-';
+            IF (negative) p++;
+            const byte *digits=p;
+            int positive=0;
+            WHILE (*p>='0' && *p<='9') { positive|=*p!='0'; p++; }
+            int valid=p!=digits;
+            WHILE (*p==' ' || *p==9) p++;
+            IF (valid && (!*p || *p==';') && (negative || !positive)) remove=1;
+        }
+        WHILE (*p && *p!=';') p++;
+    }
+    dword hostlen=0;
+    WHILE (host[hostlen]) hostlen++;
+    dword need=4+hostlen+1+size;
+    dword at=0,old=0;
+    WHILE (at<used) {
+        const byte *line=jar+at;
+        const byte *pair=cookie_of_host(line,host,port);
+        dword len=cookie_word(line);
+        IF (pair && line+len-pair>=name) {
+            dword i=0;
+            WHILE (i<name && pair[i]==field[i]) i++;
+            IF (i==name) { old=len; BREAK; }
+        }
+        at+=len;
+    }
+    // Check capacity before removing the previous value.
+    IF (!remove && used-old+need>WV_JAR_SIZE) RETURN used;
+    IF (old) {
+        used-=old;
+        cookie_copy(jar+at,jar+at+old,used-at);
+    }
+    IF (remove) RETURN used;
+    byte *out=jar+used;
+    out[0]=need; out[1]=need>>8;
+    out[2]=port; out[3]=port>>8;
+    cookie_copy(out+4,host,hostlen+1);
+    cookie_copy(out+5+hostlen,field,size);
+    RETURN used+need;
+}
+
+byte *cookies_request(const byte *jar,dword used,const byte *host,dword port,byte *out) {
+    byte *start=out;
+    const byte *end=jar+used;
+    WHILE (jar<end) {
+        const byte *pair=cookie_of_host(jar,host,port);
+        jar+=cookie_word(jar);
+        IF (!pair) CONTINUE;
+        dword size=(dword)(jar-pair);
+        dword sep=out==start ? 10 : 2;
+        IF (out-start+sep+size>WV_HEADER_SIZE) CONTINUE;
+        cookie_copy(out,(const byte *)(out==start ? "\r\nCookie: " : "; "),sep);
+        out+=sep;
+        cookie_copy(out,pair,size);
+        out+=size;
+    }
+    RETURN out;
+}

@@ -1,6 +1,8 @@
 // Native port of browser/WebView.c. Regenerate core.inc with
 // python3 tools/cmm64.py user/webview/webview.cmm --emit asm -o user/webview/core.inc
 #include "bindings.cmm"
+#include "cookies.cmm"
+#include "tabs.cmm"
 
 enum { WIDTH=748, TOP=65, TAB_LIMIT=5, RECORD_BYTES=20,
        DRAG_BAR=2, DRAG_FIELD=3, RESOLVING=2, RECEIVING_BODY=4, LOADED=5 };

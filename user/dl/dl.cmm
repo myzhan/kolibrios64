@@ -1,6 +1,7 @@
 // Adapted from Leency's programs/cmm/downloader/dl.c (2020-2025).
 // python3 tools/cmm64.py user/dl/dl.cmm --emit asm -o user/dl/core.inc
 #include "bindings.cmm"
+#include "storage.cmm"
 
 enum { BTN_EXIT=1, BTN_START, BTN_STOP, BTN_DIR, BTN_RUN, BTN_NEW, BTN_FOLDER };
 enum { IDLE=0, RESOLVE=2, RECEIVING=4, COMPLETE=5, FAILED=6 };

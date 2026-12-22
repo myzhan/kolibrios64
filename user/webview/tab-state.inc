@@ -1,3 +1,12 @@
+; BrowserTabs in tabs.cmm. Only the metadata block varies with path size.
+macro browser_tabs
+        tab_store rq 1
+        active_tab rq 1
+        tab_index rd 1
+        tab_total rd 1
+        tab_width rd 1
+end macro
+
 DISCLOSURE_MAX = 64
 virtual at 0
 ; _history and its collection in history.cpp. Active is one-based.

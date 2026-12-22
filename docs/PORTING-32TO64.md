@@ -8610,6 +8610,13 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 - 原生构建、C-- 主回归、WebView、DL、Eolite、KFM2、Search、APP+、系统面板、任务栏、安装工具和本批游戏的相关用例通过。FindNumbers 验证了英文和俄文两套资源。
 - 49 个上游入口的统计范围见 [CMM64.md](CMM64.md)。部分程序仍有原生 C 或汇编模块，例如 WebView 排版、DL 存储和内核任务栏。实验目录未纳入入口计数。本轮只回归涉及的模块，未覆盖真机或在线升级。
 
+## 1021. WebView、DL、TaskBar2 与独立 C-- 实验程序
+
+- WebView 会话 Cookie 和标签页管理移入 C--。主机、端口和请求头长度沿用原生 HTTP 约束。收到合法的非正 Max-Age 时删除对应 Cookie。关闭标签后只移动元数据，回收被关闭标签的响应缓冲区。
+- 默认 DL 用 `storage.cmm` 实现写入事务、重名选择、提交重试及测速。保留原生 HTTP 数据流、系统调用和 UTF-8 文件名处理。TaskBar2 状态窗口使用原版 APPICONS.INI，支持固定项翻页、启动及重载，未替换桌面常驻栏。
+- 新增 `brainfuck`、`lisp`、`armdemo`、`allocdemo`。四个程序都由本机 C-- 工具链和 fasm2 构建。原版实验脚本中 Liza 和 KERNEL 尚未移植。Lisp 未提供调用旧 int 0x40 的 STDCALL 接口。ARM 示例只演示部分指令。
+- 常规入口 49/49，独立实验入口 4/6，另有 DLCMM。54 个本地目标统一生成并组装通过。WebView、DL、TaskBar2 状态窗口及四个实验程序的相关 QEMU 用例通过。详细命令和边界见 [CMM64.md](CMM64.md) 和 [TESTING.md](TESTING.md)。未执行全系统回归和真机测试。
+
 ---
 
 ## 附：待核实事项

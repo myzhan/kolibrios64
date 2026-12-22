@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run WebView's native layout record selection and search without QEMU."""
 import argparse
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -535,7 +536,12 @@ def check(assembler):
                         Path(__file__).with_name('webview-history.cpp'),'-o',folder/'history'],check=True)
         subprocess.run([folder/'history'],check=True)
         src, blob = folder/'text.asm', folder/'text.bin'
-        src.write_text(WRAPPER)
+        import cmm64
+        tabs = folder/'tabs.c'
+        tabs.write_text('typedef unsigned char byte; typedef unsigned dword; typedef unsigned long addr;\n'
+                        + cmm64.translate(cmm64.read_source(ROOT/'user/webview/tabs.cmm')))
+        asm = cmm64.compile_c(tabs, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
+        src.write_text(WRAPPER+'\n'+cmm64.fasm_source(asm,'tabs','0'))
         subprocess.run([assembler, "-iInclude 'fasm2.inc'", src, blob], cwd=ROOT, check=True)
         mac = platform.system() == 'Darwin'
         symbol = '_verify' if mac else 'verify'

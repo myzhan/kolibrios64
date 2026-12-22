@@ -116,11 +116,7 @@ include 'sheet-state.inc'
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 http_client_storage
-tab_store rq 1
-active_tab rq 1
-tab_index rd 1
-tab_total rd 1
-tab_width rd 1
+browser_tabs
 webview_download_header
 transfer_writer rq 1
 transfer_arg rb 32
