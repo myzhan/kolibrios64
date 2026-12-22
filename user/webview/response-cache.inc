@@ -1,37 +1,30 @@
-; Process-local FIFO shared by tabs. Only reuse explicitly fresh direct GETs.
+; Process-local caches shared by tabs. Only reuse explicitly fresh direct GETs.
 ; Zero seconds means no policy yet, -1 vetoes the whole response.
+include 'asset-cache.inc'
+
 cache_clear:
+        ; Keep RAX for startup and R9 for the Set-Cookie field parser.
+        cmp     qword [asset_cache],0
+        je      .pages
+        push    rax
+        push    r9
+        lea     rdi,[asset_cache]
+        xor     esi,esi
+        call    asset_resize
+        pop     r9
+        pop     rax
+        mov     qword [asset_cache],0
+        mov     dword [asset_used],0
+        mov     dword [asset_capacity],0
+.pages:
         mov     rdi,[cache_base]
-        mov     ecx,CACHE_SLOTS
-        mov     edx,CACHE_STRIDE
-        call    .reset
         mov     ecx,PAGE_CACHE_SLOTS
-        mov     edx,PAGE_CACHE_STRIDE
-        call    .reset
-        mov     dword [cache_next],0
-        mov     dword [page_cache_next],0
-        ; A POST or Set-Cookie must veto the pending response as well.
-        mov     dword [cache_seconds],-1
-        ret
 .reset:
         mov     qword [rdi],0
-        add     rdi,rdx
+        add     rdi,PAGE_CACHE_STRIDE
         loop    .reset
-        ret
-
-; R8 base, R9D count, R10D stride, R11 address of FIFO cursor.
-cache_bank:
-        mov     r8,[cache_base]
-        mov     r9d,CACHE_SLOTS
-        mov     r10d,CACHE_STRIDE
-        lea     r11,[cache_next]
-        cmp     byte [asset_mode],0
-        jne     .out
-        add     r8,PAGE_CACHE_OFFSET
-        mov     r9d,PAGE_CACHE_SLOTS
-        mov     r10d,PAGE_CACHE_STRIDE
-        lea     r11,[page_cache_next]
-.out:
+        mov     dword [page_cache_next],0
+        mov     dword [cache_seconds],-1
         ret
 
 ; Called after parse_url. CF set when raw or wire already holds the body.
@@ -63,13 +56,31 @@ cache_lookup:
         call    cache_clock
         mov     [cache_start],rdx
         mov     dword [cache_seconds],0
-        call    cache_bank
+        movzx   ecx,byte [asset_mode]
+        mov     [cache_kind],ecx
+        test    ecx,ecx
+        jz      .page
+        mov     r8,rdx
+        mov     r9,[wire]
+        cmp     byte [cache_refresh],0
+        je      .asset
+        xor     r9d,r9d
+.asset:
+        lea     rdi,[asset_cache]
+        lea     rsi,[url]
+        mov     edx,[cache_key_size]
+        call    asset_lookup
+        test    eax,eax
+        jz      .miss
+        mov     [wire_size],eax
+        stc
+        ret
+.page:
+        mov     r8,[cache_base]
+        mov     r9d,PAGE_CACHE_SLOTS
 .next:
         cmp     [r8],rdx
         jbe     .skip
-        mov     al,[asset_mode]
-        cmp     al,[r8+12]
-        jne     .skip
         lea     rsi,[url]
         lea     rdi,[r8+16]
         mov     ecx,[cache_key_size]
@@ -86,24 +97,17 @@ cache_lookup:
 .hit:
         mov     ecx,[r8+8]
         lea     rsi,[r8+CACHE_BODY]
-        test    al,al
-        jnz     .asset
         mov     al,[r8+13]
         mov     [document_plain],al
         mov     al,[r8+14]
         mov     [http_encoding],al
         mov     [raw_size],ecx
         mov     rdi,[raw]
-        jmp     .copy
-.asset:
-        mov     [wire_size],ecx
-        mov     rdi,[wire]
-.copy:
         rep movsb
         stc
         ret
 .skip:
-        add     r8,r10
+        add     r8,PAGE_CACHE_STRIDE
         dec     r9d
         jnz     .next
 .miss:
@@ -118,35 +122,36 @@ cache_store:
         jne     .out
         cmp     dword [status_code],200
         jne     .out
-        call    cache_bank
-        mov     ecx,[wire_size]
-        mov     rsi,[wire]
+        imul    edx,[cache_seconds],EVENT_TICKS_PER_SECOND
+        add     rdx,[cache_start]
+        mov     [cache_deadline],rdx
         cmp     byte [asset_mode],0
-        jne     .size
+        je      .document
+        lea     rdi,[asset_cache]
+        lea     rsi,[cache_start]
+        lea     rdx,[url]
+        mov     rcx,[wire]
+        mov     r8d,[wire_size]
+        jmp     asset_store
+.document:
         mov     ecx,[raw_size]
         mov     rsi,[raw]
-.size:
-        mov     eax,r10d
-        sub     eax,CACHE_BODY
         test    ecx,ecx
         jz      .out
-        cmp     ecx,eax
+        cmp     ecx,RAW_MAX
         ja      .out
-        mov     eax,[r11]
+        mov     eax,[page_cache_next]
         lea     edx,[rax+1]
-        cmp     edx,r9d
+        cmp     edx,PAGE_CACHE_SLOTS
         jb      .advance
         xor     edx,edx
 .advance:
-        mov     [r11],edx
-        imul    eax,r10d
-        add     rax,r8
-        imul    edx,[cache_seconds],EVENT_TICKS_PER_SECOND
-        add     rdx,[cache_start]
+        mov     [page_cache_next],edx
+        imul    eax,PAGE_CACHE_STRIDE
+        add     rax,[cache_base]
+        mov     rdx,[cache_deadline]
         mov     [rax],rdx
         mov     [rax+8],ecx
-        mov     dl,[asset_mode]
-        mov     [rax+12],dl
         mov     dl,[document_plain]
         mov     [rax+13],dl
         mov     dl,[http_encoding]

@@ -125,6 +125,7 @@ popup db 1
 assert $-rbp <= 327680
 host_tree rb SHEET_TREE_BYTES
 host_cache rb CACHE_BYTES
+host_assets rb 1024*1024
 host_wire rb WIRE_BYTES
 host_raw rb RAW_MAX
 test_records rb RECORD_MAX*RECORD_SIZE
@@ -132,6 +133,7 @@ test_table_frames rb TABLE_STACK_BYTES
 test_table_boxes rb TABLE_BOX_BYTES
 anchor_count rd 1
 anchors rb 256*12
+page_bottom rd 1
 frame rd 16*14
 test_pixels rd 8*4
 assert $-rbp <= 7*1024*1024
@@ -143,6 +145,7 @@ end virtual
         push r14
         push r15
         mov rbp,rdi
+        mov dword [page_bottom],BOTTOM_Y
         mov rbx,r8
         lea rax,[test_toggles]
         mov [active_tab],rax
@@ -854,6 +857,15 @@ charset_parameter:
 cache_clock:
         mov rdx,[cache_ticks]
         ret
+asset_resize:
+        ; The wrapper only stores one tiny HTTP body. Address the buffer
+        ; relative to Assets because the compiled code owns RBP.
+        lea rax,[rdi+host_assets-asset_cache]
+        cmp esi,1024*1024
+        jbe .ok
+        mov rax,-1
+.ok:
+        ret
 include 'user/webview/response-cache.inc'
 include 'user/webview/sheet-loader.inc'
 include 'user/webview/css.inc'
@@ -924,6 +936,35 @@ int main(int argc, char **argv) {
 """
 
 
+def check_asset_cache(assembler,folder,arch,mac):
+    src,blob=folder/'cache.asm',folder/'cache.bin'
+    src.write_text("""use64
+org 0x100400000
+ASSET_SHEET=4
+WIRE_BYTES=1048576
+URL_MAX=4095
+        jmp asset_lookup
+        align 16
+        jmp asset_store
+asset_resize:
+        jmp qword [rdi+16]
+include 'user/webview/asset-cache.inc'
+""")
+    subprocess.run([assembler,"-iInclude 'fasm2.inc'",src,blob],cwd=ROOT,check=True)
+    prefix='_' if mac else ''
+    stub,exe=folder/'cache.S',folder/'cache'
+    stub.write_text(f""".text
+.globl {prefix}lookup
+.globl {prefix}store
+{prefix}lookup:
+.incbin "{blob}",0,16
+{prefix}store:
+.incbin "{blob}",16
+""")
+    subprocess.run(['cc',*arch,stub,Path(__file__).with_name('webview-cache.c'),'-o',exe],check=True)
+    subprocess.run([exe],check=True)
+
+
 def check(assembler):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -936,6 +977,7 @@ def check(assembler):
         stub.write_text(f'.text\n.globl {symbol}\n{symbol}:\n.incbin "{blob}"\n')
         driver.write_text(DRIVER)
         arch = ['-arch', 'x86_64'] if mac else []
+        check_asset_cache(assembler,folder,arch,mac)
         subprocess.run(['cc', *arch, stub, driver, '-o', exe], check=True)
         ini = '[Notes]\r\nWinX=10\r\n[WebView]\r\nproxy_address = '
         proxy = 'http://relay.test:8081/get?site='

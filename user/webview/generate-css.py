@@ -66,3 +66,11 @@ with tempfile.TemporaryDirectory() as tmp:
     (Path(tmp)/'history-translated.h').write_text(pattern_source('history.h'))
     assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
     (here / 'history.inc').write_text(fasm_source(assembly,'wvhist','0'))
+
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(shutil.copy(here / 'asset-cache.c',tmp))
+    trim = translate((here / 'cache-trim.cmm').read_text(), addresses=('records','p','end'))
+    (Path(tmp)/'cache-trim.h').write_text(trim)
+    assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-mno-sse','-mno-sse2'))
+    (here / 'asset-cache.inc').write_text('assert ASSET_SHEET = 4 & WIRE_BYTES = 1048576 & URL_MAX = 4095\n'
+                                        + fasm_source(assembly,'wvassets','0'))

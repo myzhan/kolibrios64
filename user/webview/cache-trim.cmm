@@ -1,0 +1,32 @@
+// WebView cache.h cache2_trim, adapted to a packed, ordered index.
+// A zero deadline marks a hole until the caller compacts the block.
+#define IMG_CACHE_LIMIT 8388608
+#define IMG_CACHE_BIG 262144
+#define CACHE_SHEET 4
+
+dword cache2_trim(dword records, used, need, kind, qword now)
+{
+    dword p, end, total, pass, c;
+    end = records + used;
+    total = used;
+    // Expired sheets should never force out a fresh picture.
+    FOR (p = records; p < end; p += DSDWORD[p + 8]) {
+        IF (DSQWORD[p] <= now) {
+            DSQWORD[p] = 0;
+            total -= DSDWORD[p + 8];
+        }
+    }
+    FOR (pass = 0; pass < 2; pass++) {
+        // An arriving picture is itself the last picture in FIFO order.
+        IF (pass) && (kind != CACHE_SHEET) BREAK;
+        FOR (p = records; p < end; p += DSDWORD[p + 8]) {
+            IF (total + need <= IMG_CACHE_LIMIT) RETURN total;
+            IF (!DSQWORD[p]) CONTINUE;
+            c = DSDWORD[p + 12];
+            IF (!pass) && (c == CACHE_SHEET) CONTINUE;
+            DSQWORD[p] = 0;
+            total -= DSDWORD[p + 8];
+        }
+    }
+    RETURN total;
+}

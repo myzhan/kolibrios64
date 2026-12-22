@@ -1489,6 +1489,16 @@ def check(art, wheel_only=False, converter_port=None):
                         b'<base href="/dest/"><title>Intermediate</title>')
             elif self.path == '/dest/landed?a=1&b=2':
                 body = b'<title>Landed</title><meta http-equiv="refresh" content="11;url=wrong">'
+            elif self.path in ('/crowded/a','/crowded/b'):
+                body = (b'<title>Crowded '+self.path[-1:].encode()+b'</title>'
+                        b'<link rel="stylesheet" href="theme.css"><body>'+
+                        b''.join(f'<img src="tile{i}.png">'.encode() for i in range(14)))
+            elif self.path == '/crowded/theme.css':
+                body = b'body {background:#e1f2dc}'
+            elif self.path.startswith('/crowded/tile'):
+                out = io.BytesIO()
+                Image.new('RGB',(20,20),(27,78,123)).save(out,format='PNG')
+                body = out.getvalue()
             elif self.path in ('/reuse/a','/reuse/b'):
                 body = (b'<title>Reuse '+self.path[-1:].encode()+b'</title>'
                         b'<link rel="stylesheet" href="theme.css"><body><img src="pixel.png">')
@@ -1541,7 +1551,7 @@ def check(art, wheel_only=False, converter_port=None):
             else:
                 body = b'<title>Next page</title><h1><font color=#ad3817>Success</font></h1>'
             self.send_response(200)
-            if self.path.startswith('/reuse/'):
+            if self.path.startswith(('/reuse/','/crowded/')):
                 self.send_header('Cache-Control','public, max-age=120')
             self.send_header('Content-Length',str(len(body)))
             self.end_headers()
@@ -1747,6 +1757,17 @@ def check(art, wheel_only=False, converter_port=None):
             desktop.key('alt-left')
             title('Next page')
             assert peer.seen[-1] == '/images/next?a=1&b=2' and peer.seen.count('/move') == 1,peer.seen[-4:]
+            crowded_start = len(peer.seen)
+            for page in ('a','b'):
+                address(f'http://10.0.2.2:{peer.server_port}/crowded/{page}')
+                title('Crowded '+page)
+                desktop.wait('14 shared pictures and stylesheet on '+page,lambda f:
+                    f.count(bytes.fromhex('1b4e7b')*20)>=280 and
+                    h['pixels'](f,[(X+510,TOP+110)])[0]==(225,242,220))
+            crowded=peer.seen[crowded_start:]
+            assert crowded[0]=='/crowded/a' and crowded[-1]=='/crowded/b',crowded
+            assert sorted(crowded[1:-1])==sorted(['/crowded/theme.css']+
+                   [f'/crowded/tile{i}.png' for i in range(14)]),crowded
             reuse_start = len(peer.seen)
             def reused(frame):
                 return (frame.count(bytes.fromhex('1b4e7b')*20)>65 and

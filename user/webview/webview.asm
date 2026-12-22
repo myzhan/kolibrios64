@@ -593,6 +593,8 @@ include 'history-page.inc'
 include 'history.inc'
 
 ; PROCESS_BLOCK_RESIZE preserves the old block if growth fails.
+asset_resize:
+        mov     rdi,[rdi]
 history_resize:
         mov     rdx,rsi
         mov     rsi,rdi

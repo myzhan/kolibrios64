@@ -272,7 +272,9 @@ if (data) {
 
 编译这段原版写法时加 `--address data`，转换器会保留 `size` 的 32 位类型。省略地址标注会触发编译错误。读取失败时两个输出都为零。当前仅读原始字节，未接入 KPACK 自动解压。
 
-`user/webview/cache-index.cmm` 取自原版 `browser/cache.h` 第 61 至 158 行及第 220 至 232 行。可将其与 `tests/stage2-desktop/cmm/files.c` 顺序拼接，使用 `--pointer _url --pointer _path --pointer u --pointer p --address data --pointer key_value --pointer key_name --pointer sec_name --pointer f_name` 编译。测试程序会写入临时磁盘的 `/CACHE`，并通过 LibINI 读取测试脚本准备的 `/INDEX.INI`。WebView 主程序仍使用已有缓存实现。
+`user/webview/cache-index.cmm` 取自原版 `browser/cache.h` 第 61 至 158 行及第 220 至 232 行。可将其与 `tests/stage2-desktop/cmm/files.c` 顺序拼接，使用 `--pointer _url --pointer _path --pointer u --pointer p --address data --pointer key_value --pointer key_name --pointer sec_name --pointer f_name` 编译。测试程序会写入临时磁盘的 `/CACHE`，并通过 LibINI 读取测试脚本准备的 `/INDEX.INI`。磁盘索引目前用于独立测试。
+
+WebView 主程序通过 `user/webview/cache-trim.cmm` 移植原版 `cache2_trim` 的淘汰顺序。`records`、`p` 和 `end` 使用 64 位地址，过期时间为 64 位时钟值。`asset-cache.c` 处理按需扩容、查询和记录搬移。修改后运行 `python3 -B user/webview/generate-css.py` 更新 `asset-cache.inc`。
 
 ## 进程通信
 
