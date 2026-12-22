@@ -80,6 +80,13 @@ def check(art, bin_dir):
             ui.wait(f'Eolite selected row {row}', lambda rgb:
                     rgb[start:start+800].count(bytes.fromhex('92b1d9')) > 190)
 
+        def wait_for_parent():
+            # The conflict answer starts more work. Sending navigation keys
+            # before the child closes delivers them to the worker instead.
+            start = 3*(386*1024+350)
+            ui.wait('Eolite file list visible after transfer',
+                    lambda rgb: rgb[start:start+60] == b'\xff'*60)
+
         def enter_paste(folder, message):
             ui.key('ctrl-l')
             label('Open path', 83, 232, 'ade8f4', '263b4c')
@@ -106,6 +113,7 @@ def check(art, bin_dir):
             if operation == 'Move':
                 label('/emove/B.TXT', 250, 306, 'e9edf2', '263b4c')
                 ui.click(303, 420)  # Replace
+                wait_for_parent()
             else:
                 # Initially only .. and KEEP.TXT exist. The browser should
                 # reload after its background worker exits and show a third row.
@@ -241,6 +249,7 @@ def check(art, bin_dir):
         ui.key('spc')
         label('[x] Remember choice', 250, 368, 'e9edf2', '263b4c')
         ui.key('r')
+        wait_for_parent()
         ui.key('end')
         selected(3)
         ui.key('alt-left')
@@ -270,6 +279,7 @@ def check(art, bin_dir):
         enter_paste('mcp', 'Copy 1 clipboard item here?')
         label('/mcp/SET/A/SAME.TXT', 250, 306, 'e9edf2', '263b4c')
         ui.key('r')
+        wait_for_parent()
         ui.key('alt-left')
         selected(1)
         ui.key('ctrl-x')
@@ -280,6 +290,7 @@ def check(art, bin_dir):
         ui.key('r')  # Disabled, including keyboard activation
         label('/mto/SET/C/LOCK.TXT', 250, 306, 'e9edf2', '263b4c')
         ui.key('s')
+        wait_for_parent()
         ui.key('alt-left')
         selected(1)
         ui.key('esc')

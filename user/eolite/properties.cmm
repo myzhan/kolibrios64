@@ -1,0 +1,56 @@
+// Adapted from Eolite include/properties.h (SetPropertiesFile/SetPropertiesDir).
+// The count and apply passes share KFM's bounded, resumable directory walk.
+// An untouched flag is preserved individually even when a selection is mixed.
+static void attributes_begin(Pane *p,dword marked) {
+    dword common=ATTR_EDITABLE,any=0;
+    FOR (dword i=0;i<p->count;i++) {
+        Item *entry=p->items+i;
+        IF (entry->parent || (marked ? !entry->marked : i!=p->selected)) CONTINUE;
+        common&=entry->attributes;
+        any|=entry->attributes;
+    }
+    attrs.value=attrs.initial=common;
+    attrs.mixed=(any^common)&ATTR_EDITABLE;
+    attrs.folders=(any&DIRECTORY)!=0;
+    attrs.mask=attrs.recursive=attrs.applying=0;
+}
+
+static void attributes_toggle(dword bit) {
+    IF (bit==ATTR_CHILDREN) {
+        IF (attrs.folders) attrs.recursive^=1;
+        RETURN;
+    }
+    // A mixed box cycles through set, clear and leave unchanged.
+    IF ((attrs.mixed&bit) && (attrs.mask&bit) && !(attrs.value&bit)) {
+        attrs.mask&=~bit;
+        RETURN;
+    }
+    attrs.value^=bit;
+    attrs.mask=(attrs.mask|bit)&(attrs.mixed|(attrs.value^attrs.initial));
+}
+
+static int attributes_write(const char *path,dword expected) {
+    // Reject known links even if reading their target fails. Probe again
+    // by path in case the entry changed since the directory was listed.
+    IF (expected&ATTR_SYMLINK) RETURN 0;
+    char link[2];
+    IF (OS(SYS_MUTATE,19,path,link,sizeof(link))>=0) RETURN 0;
+    dword record[4];
+    IF (OS(SYS_MUTATE,13,path,record,0)<0) RETURN 0;
+    IF ((record[0]&ATTR_SYMLINK) || ((record[0]^expected)&DIRECTORY)) RETURN 0;
+    dword bits=(record[0]&~attrs.mask)|(attrs.value&attrs.mask);
+    IF (bits==record[0]) RETURN 1;
+    record[0]=bits;
+    RETURN OS(SYS_MUTATE,12,path,record,1)==0;
+}
+
+static int attributes_child(Dirent *entry) {
+    // Some FAT directory records carry only the 11-byte alias. Match
+    // scan_info_entry's fallback if the UTF-8 child path cannot be formed.
+    IF (!child_path(dest_path,source_path,entry->name)) {
+        char alias[13];
+        alias_name(alias,entry->raw_name);
+        IF (!child_path(dest_path,source_path,alias)) RETURN 0;
+    }
+    RETURN attributes_write(dest_path,entry->attr);
+}

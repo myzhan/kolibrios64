@@ -7,5 +7,3 @@
 #include "palettes.h"
 #include "settings.h"
 #include "navigation.h"
-static int stat_path(const char *path);
-#include "worker.h"

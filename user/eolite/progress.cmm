@@ -1,0 +1,59 @@
+// Eolite include/progress_dialog.h. The outer bar counts completed rows,
+// the inner bar tracks bytes within a streamed file, including merge children.
+static dword progress_width(qword done,qword total) {
+    IF (!total) RETURN 0;
+    IF (done>=total) RETURN 512;
+    WHILE (total>(~0ul>>9)) {total>>=1;done>>=1;}
+    RETURN (done<<9)/total;
+}
+
+static void draw_operation(const char *child,dword merged,qword child_size) {
+    char line[64*4+1];
+    const char *action=!batch.applying?"Checking":child?"Merging folders":
+        batch.op==DELETE_ITEMS?"Deleting":batch.op==MOVE_ITEMS?"Moving":"Copying";
+    kfm_box(0,0,WIDTH,HEIGHT,PANEL);
+    char *p=ft_number(ft_append(ft_append(line,action)," "),batch.cursor+1);
+    p=ft_number(ft_append(p," / "),batch.count);
+    IF (skipped) ft_append(ft_number(ft_append(p,"    "),skipped)," skipped");
+    kfm_text(18,14,TITLE,line);
+
+    // The first pass has not yet validated the current record or its NUL.
+    const char *name=!batch.applying?"Checking clipboard file list...":
+        child?child:ft_entry(batch.at)->name;
+    path_show_format(line,sizeof line,name,64,0,name_cells);
+    kfm_text(18,40,TEXT,line);
+    IF (child) {
+        ft_append(ft_number(line,merged)," entries transferred");
+        kfm_text(18,61,MUTED,line);
+    } ELSE IF (batch.applying && *batch.target_name && compare_text(batch.target_name,name)) {
+        path_show_format(line,sizeof line,batch.target_name,60,0,name_cells);
+        kfm_text(18,61,MUTED,"To");
+        kfm_text(50,61,TEXT,line);
+    }
+
+    dword ink=batch.op==DELETE_ITEMS?0xF17A65:0x00FF00;
+    kfm_box(18,84,514,17,MUTED);
+    kfm_box(19,85,512,15,0xFFFFFF);
+    dword filled=progress_width(batch.cursor,batch.count);
+    IF (filled) kfm_box(19,85,filled,15,ink);
+    IF (batch.waiting) {
+        kfm_text(18,125,MUTED,"Waiting for another disk operation.");
+    } ELSE IF (batch.tree || batch.handle) {
+        decimal(line,batch.copied);
+        p=line+ft_length(line,24);
+        IF (batch.handle) {
+            qword size=child?child_size:ft_entry(batch.at)->size;
+            filled=progress_width(batch.copied,size);
+            kfm_box(19,109,512,8,BACK);
+            IF (filled) kfm_box(19,109,filled,8,ink);
+            p=ft_append(p," / ");
+            decimal(p,size);
+            p+=ft_length(p,24);
+        }
+        ft_append(p,batch.op==DELETE_ITEMS?" bytes checked":" bytes staged");
+        kfm_text(18,125,MUTED,line);
+    }
+    kfm_box(429,154,100,26,SELECTED);
+    kfm_text(450,159,TEXT,"Cancel");
+    present(WIDTH,HEIGHT);
+}

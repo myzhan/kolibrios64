@@ -36,6 +36,8 @@ python3 -B tools/gen-cmm-apps.py --inventory build/cmm-apps-reference --programs
 
 Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共享模块和原生文件管理后端编译为同一单元。`user/eolite/` 下的 `events.cmm`、`commands.cmm` 处理事件和命令，`selection.cmm` 处理 Ctrl 和 Shift 选择，`pane-input.cmm` 负责上级目录菜单与面板点击，`worker-launch.cmm` 启动和跟踪后台文件操作。两个版本的 `settings.cmm` 分别维护 APP.INI 和 KFM2.CFG。
 
+两个文件管理器都用 Eolite 子进程执行后台操作。单栏目录下的 `worker.cmm` 校验启动参数和剪贴板版本，`progress.cmm` 显示进度，`conflict.cmm` 处理同名选择，`merge.cmm` 遍历合并目录。`properties.cmm` 管理属性的三态选择和写入。文件列表格式校验、分块读写和目录扫描由共享的原生后端提供。
+
 单栏的路径导航、历史、菜单和鼠标事件在 `user/eolite/navigation.cmm`。F10 设置页的绘制、按键、鼠标、字号和行高联动及默认路径校验都在 `options.cmm`。`settings.cmm` 读取系统字体选项，保存 APP.INI 里的 Eolite 设置和窗口位置。两个版本用 Ctrl+F 启动 Search，把当前目录作为 `--root ` 之后的完整参数传入。普通参数仍作为查询词。改动共享事件或命令后用 `python3 -B tools/gen-cmm-apps.py --assemble eolite kfm2` 同步更新两份输出。
 
 两个版本各自的 `view.cmm` 负责主窗口绘制，共用 `user/eolite/panel.cmm` 里的路径缩写、文件图标和上级目录菜单。KFM2 浅色主题的 F1 至 F10 按钮沿用原版的蓝色编号和绿色操作区，深色主题使用系统按钮颜色。单栏的中键手势和空闲刷新在 `navigation.cmm`，文件属性在 `property-dialog.cmm`。在 Eolite 按 F1，再按 C 或点击复制按钮可复制完整路径。若有标记项，复制所在文件夹路径。

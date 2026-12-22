@@ -189,7 +189,11 @@ long folder_count(const char *path) {
 }
 long clock_ticks(void){return tick+=100;}
 long kfm_open(const char *path){launches++;return 1;}
-void kfm_text(int x,int y,unsigned c,const char *s){assert(x>=0 && y>=0 && x<WIDTH && y<HEIGHT);}
+static char conflict_path[FT_PATH];
+void kfm_text(int x,int y,unsigned c,const char *s){
+    assert(x>=0 && y>=0 && x<WIDTH && y<HEIGHT);
+    if(frame==worker_screen && x==18 && y==44) copy_text(conflict_path,sizeof conflict_path,s);
+}
 static char copied_path[PATH_LIMIT];
 static int reject_copy;
 long text_clip_push(const char *p,unsigned long n){
@@ -408,7 +412,33 @@ static void check_merges(void) {
     assert(conflict_cancelled && !info.depth && !merge_open && mutations==before && clip_bytes);
     merge_fixture=0;
 }
+static void check_progress(void) {
+    unsigned *old=frame;
+    int w=WIDTH,h=HEIGHT;
+    client_width=550;client_height=192;frame=worker_screen;
+    assert(!progress_width(5,0) && progress_width(8,4)==512);
+    assert(progress_width(1ul<<63,~0ul)==256);
+    batch.count=2;batch.cursor=1;batch.at=~0u;
+    batch.op=COPY_ITEMS;
+    draw_operation(0,0,0); // a first-pass offset must never be dereferenced
+    assert(frame[90*550+274]==0x00ff00 && frame[90*550+275]==0xffffff);
+    assert(frame[154*550+429]==SELECTED);
+    batch.op=DELETE_ITEMS;
+    draw_operation(0,0,0);
+    assert(frame[90*550+19]==0xf17a65);
+    batch.applying=1;batch.op=MOVE_ITEMS;batch.handle=1;batch.copied=1024;
+    draw_operation("/src/child",2,4096);
+    assert(frame[110*550+146]==0x00ff00 && frame[110*550+147]==BACK);
+    memset(&batch,0,sizeof batch);
+    strcpy(ft_target,"/dest/long-directory-name/another-directory-name/very-long-subdirectory/文件.txt");
+    answers=(const unsigned char *)"\x1f";
+    assert(conflict_dialog(0)==SKIP_CONFLICT && !*answers);
+    assert(strstr(conflict_path,"/dest/...") && strstr(conflict_path,"/文件.txt"));
+    answers=0;
+    frame=old;client_width=w;client_height=h;
+}
 static void check_background(void) {
+    check_progress();
     assert(!strcmp(current()->name,"alpha.txt"));
     key(0x2e,CTRL);
     worker("-d /sys/alpha.txt");
@@ -542,6 +572,10 @@ int main(void) {
     assert(attrs.mask==2 && attributes_write("/sys/alpha.txt",0) && saved_attr==35);
     assert(!attributes_write("/sys/alpha.txt",DIRECTORY));
     key(0x1f,0);
+    assert(!attributes_write("/sys/alpha.txt",ATTR_SYMLINK));
+    saved_attr|=ATTR_SYMLINK;
+    assert(!attributes_write("/sys/alpha.txt",0));
+    saved_attr&=~ATTR_SYMLINK;
     link_entry=1;assert(!attributes_write("/sys/alpha.txt",0));link_entry=0;
     fail_write=1;assert(!attributes_write("/sys/alpha.txt",0));fail_write=0;
     assert(saved_attr==35);

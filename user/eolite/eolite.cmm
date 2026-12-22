@@ -7,6 +7,8 @@ static void draw_popup(void);
 static void draw_options(void);
 #include "view.cmm"
 #include "settings.cmm"
+#include "worker.cmm"
+#include "properties.cmm"
 #include "property-dialog.cmm"
 #include "options.cmm"
 #include "navigation.cmm"

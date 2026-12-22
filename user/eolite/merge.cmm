@@ -1,0 +1,188 @@
+// Eolite lib/copyf.h CopyFolder. Descend only into existing folder pairs.
+// Unmatched subtrees remain native tree operations. Unlike a delete-tree
+// pass after a move, RMDIR cannot remove a skipped or newly arrived file.
+enum { REMOVE_EMPTY=15 };
+static struct {
+    dword target;
+    int retained;
+} merge_stack[PATH_LIMIT/2];
+static dword merged_items;
+
+// Resolve each existing component through directory enumeration so a FAT
+// short name and its long spelling cannot disguise overlapping folder roots.
+static const char *entry_name(const Dirent *e,char *alias) {
+    IF (*e->name) RETURN ft_length(e->name,sizeof e->name)<sizeof e->name?e->name:0;
+    alias_name(alias,e->raw_name);
+    RETURN alias;
+}
+static int directory_key(const char *path,long volume,char *out) {
+    static char partial[PATH_LIMIT];
+    char root[8];
+    dword len=volume_path(root,volume);
+    IF (volume<PHYSICAL_VOLUMES && path[0]=='/') len=1;
+    dword count=copy_text(partial,sizeof partial,path);
+    IF (count<=len || partial[len-1]!='/') RETURN 0;
+    dword used=0;
+    WHILE (len<count) {
+        dword end=len;
+        WHILE (end<count && partial[end]!='/') ++end;
+        partial[len]=0;
+        long fd=OS(SYS_OPEN,partial,0,0,0);
+        partial[len]=path[len];
+        IF (fd<0) RETURN 0;
+        partial[end]=0;
+        int found=0;
+        long bytes;
+        WHILE (!found && (bytes=OS(SYS_SYSTEM,105,fd,read_buffer,sizeof read_buffer))>0) {
+            IF (bytes>sizeof read_buffer || bytes%sizeof(Dirent)) BREAK;
+            FOR (dword i=0;i<bytes/sizeof(Dirent);i++) {
+                Dirent *e=read_buffer+i;
+                IF (!(e->attr&DIRECTORY)) CONTINUE;
+                char alias[13];
+                alias_name(alias,e->raw_name);
+                const char *name=entry_name(e,alias);
+                IF (!name || (compare_text(name,partial+len) && compare_text(alias,partial+len))) CONTINUE;
+                dword n=ft_name(name,PATH_LIMIT);
+                IF (!n || used+1+n>=PATH_LIMIT) BREAK;
+                out[used++]='/';
+                copy_text(out+used,PATH_LIMIT-used,name);
+                used+=n;
+                found=1;
+                BREAK;
+            }
+        }
+        OS(SYS_CLOSE,fd,0,0,0);
+        IF (!found) RETURN 0;
+        partial[end]=path[end];
+        len=end+1;
+    }
+    RETURN 1;
+}
+static int separate_folders(void) {
+    static char src[PATH_LIMIT],dst[PATH_LIMIT];
+    long a=OS(SYS_VOLUMES,VOLUMES_PATH,source_path,0,0);
+    long b=OS(SYS_VOLUMES,VOLUMES_PATH,dest_path,0,0);
+    IF (a<0 || b<0 || a>=VOLUME_LIMIT || b>=VOLUME_LIMIT) RETURN 0;
+    IF (a!=b) RETURN 1;
+    IF (!directory_key(source_path,a,src) || !directory_key(dest_path,b,dst)) RETURN 0;
+    dword i=0;
+    WHILE (src[i] && lower((byte)src[i])==lower((byte)dst[i])) i++;
+    RETURN !((!src[i] && (!dst[i] || dst[i]=='/')) || (!dst[i] && src[i]=='/'));
+}
+static const char *merge_poll(int delay,qword size) {
+    IF (stop_worker(delay)) {
+        conflict_cancelled=1;
+        RETURN "Cancelled.";
+    }
+    IF (ft_revision()!=ft_seen) RETURN "Clipboard changed. Paste again.";
+    IF (repaint_due()) draw_operation(source_path,merged_items,size);
+    RETURN 0;
+}
+static const char *merge_new_item(const TransferItem *item) {
+    int move=batch.op==MOVE_ITEMS;
+    IF ((item->attr&DIRECTORY) && (!move || cross_volume())) {
+        dword op=move?TREE_MOVE:TREE_BEGIN;
+        FOR (;;) {
+            long rc=batch.tree?kfm_mutate(TREE_STEP,0,0,batch.generation):
+                               kfm_mutate(op,source_path,dest_path,batch.generation);
+            IF (rc==-6 && !batch.tree) BREAK; // format uses the native walker
+            IF (!rc) {batch.tree=0;batch.copied=0;RETURN 0;}
+            IF (rc<0 && rc!=TREE_WAIT) RETURN "Could not transfer a subfolder.";
+            IF (rc>0) {batch.tree=1;batch.copied=rc-1;}
+            const char *error=merge_poll(rc==TREE_WAIT?5:0,0);
+            IF (error) RETURN error;
+        }
+    }
+    IF (!(item->attr&DIRECTORY) && item->size>sizeof read_buffer && (!move || cross_volume())) {
+        FOR (;;) {
+            const char *error=copy_block(item->size,item->modified,item->attr);
+            IF (error || !batch.handle) RETURN error;
+            error=merge_poll(0,item->size);
+            IF (error) RETURN error;
+        }
+    }
+    RETURN kfm_mutate(move?MOVE:COPY,source_path,dest_path,batch.generation)?
+        "Could not transfer a folder entry.":0;
+}
+static void push_merge(void) {
+    dword level=info.depth;
+    merge_stack[level].target=ft_length(dest_path,PATH_LIMIT);
+    merge_stack[level].retained=0;
+    push_info(ft_length(source_path,PATH_LIMIT));
+}
+static void retain_merge(void) {merge_stack[info.depth-1].retained=1;}
+static const char *merge_step(void) {
+    InfoFrame *parent=&info.frames[info.depth-1];
+    dword to=merge_stack[info.depth-1].target;
+    source_path[parent->length]=0;
+    dest_path[to]=0;
+    IF (!parent->handle) {
+        long fd=OS(SYS_OPEN,source_path,0,0,0);
+        IF (fd<0) RETURN "Cannot read source directory.";
+        parent->handle=fd+1;
+        parent->skip=parent->consumed;
+    }
+    Dirent *entry=read_buffer;
+    long n=OS(SYS_SYSTEM,105,parent->handle-1,entry,sizeof *entry);
+    IF (!n) {
+        IF (parent->skip) RETURN "Directory changed during merge.";
+        close_info_frame(parent);
+        --info.depth;
+        IF (batch.op==MOVE_ITEMS) {
+            IF (merge_stack[info.depth].retained) {
+                IF (info.depth) retain_merge();
+            } ELSE {
+                IF (kfm_mutate(REMOVE_EMPTY,source_path,0,batch.generation))
+                    RETURN "Files moved. Source directory is not empty or busy.";
+                IF (info.depth) info.frames[info.depth-1].consumed--;
+                merged_items++;
+            }
+        }
+        RETURN 0;
+    }
+    IF (n!=sizeof *entry) RETURN "Directory read failed.";
+    IF (parent->skip) {parent->skip--;RETURN 0;}
+    parent->consumed++;
+    char alias[13];
+    const char *name=entry_name(entry,alias);
+    IF (!name || !ft_name(name,PATH_LIMIT)) RETURN "Invalid directory entry.";
+    IF (!child_path(ft_source,source_path,name) || !child_path(ft_target,dest_path,name))
+        RETURN "Path too long for folder merge.";
+    qword stat[8];
+    TransferItem item={entry->size,entry->modified,entry->attr};
+    IF (ft_stat(ft_source,stat) || stat[1]!=item.attr || stat[0]!=item.size ||
+        (dword)stat[2]!=item.modified) RETURN "Source changed during merge.";
+    IF (batch.op==MOVE_ITEMS && (item.attr&1)) {retain_merge();RETURN 0;}
+    copy_text(source_path,PATH_LIMIT,ft_source);
+    copy_text(dest_path,PATH_LIMIT,ft_target);
+    long found=ft_stat(dest_path,stat);
+    const char *error;
+    IF (!found) {
+        error=worker_conflict(&item,stat);
+        IF (error) RETURN error;
+        IF (resolution==SKIP_CONFLICT) {retain_merge();RETURN 0;}
+        IF (resolution==MERGE_FOLDERS) {
+            IF (info.depth>=PATH_LIMIT/2) RETURN "Directory nesting limit reached.";
+            push_merge();
+            RETURN 0;
+        }
+        error=replace_file();
+    } ELSE IF (found==-3) error=merge_new_item(&item);
+    ELSE RETURN "Cannot check destination.";
+    IF (error) RETURN error;
+    IF (batch.op==MOVE_ITEMS) parent->consumed--;
+    merged_items++;
+    RETURN 0;
+}
+static const char *merge_folders(void) {
+    IF (!separate_folders()) RETURN "Cannot merge overlapping or unresolved directories.";
+    merged_items=0;
+    push_merge();
+    WHILE (info.depth) {
+        const char *error=merge_poll(0,0);
+        IF (!error) error=merge_step();
+        IF (error) {stop_info();RETURN error;}
+    }
+    IF (!merged_items) skipped++;
+    RETURN 0;
+}

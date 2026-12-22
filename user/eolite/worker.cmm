@@ -1,0 +1,146 @@
+// Eolite.c handle_param, EventPaste, EventPopinClickOkay and
+// include/copy_and_delete.h. Run transfers in another native Eolite process.
+// A delete selection is never a normal copy/cut list. The argument anchors
+// its first record and UI launches also bind the exact clipboard revision.
+static const char *delete_anchor;
+static int stop_worker(int delay) {
+    long events=OS(SYS_WAIT,1|2|16,delay,0,0);
+    int stop=events<0 || (events&16);
+    IF (events&1) stop|=(text_key_event()>>32)==1;
+    IF (events&2) {
+        qword sample=nav_pointer();
+        dword x=sample&65535,y=(sample>>16)&65535;
+        IF ((sample>>32)&256) stop|=x>=429 && x<529 && y>=154 && y<180;
+    }
+    RETURN stop;
+}
+#include "progress.cmm"
+#include "conflict.cmm"
+static const char *worker_list_target(dword *offset,dword next,const TransferItem *item) {
+    resolution=0;
+    IF (deleting) {
+        IF (*offset==transfer->first && compare_text(delete_anchor,ft_source))
+            RETURN "Delete selection changed.";
+        IF (item->attr&1) RETURN "Cannot delete a read-only item.";
+        *offset=next;
+        RETURN 0;
+    }
+    const char *src=ft_source,*dst=ft_target;
+    normalize_pair(&src,&dst);
+    IF (!compare_text(src,dst)) {
+        IF (worker_name) RETURN "The destination is the source.";
+        IF (transfer->op!=FT_COPY) RETURN "Cannot move an item onto itself.";
+        // A copy to the same folder has NEW_ prepended to the basename.
+        dword n=ft_length(ft_target,FT_PATH),name=ft_length(item->name,FT_PATH);
+        IF (n+4>=FT_PATH) RETURN "Target path too long.";
+        ft_append(ft_append(ft_target+n-name,"NEW_"),item->name);
+    }
+    IF (item->attr&DIRECTORY) {
+        dword i=0;
+        WHILE (src[i] && lower((byte)src[i])==lower((byte)dst[i])) i++;
+        IF (!src[i] && dst[i]=='/') RETURN "Cannot copy a folder into itself.";
+    }
+    RETURN 0;
+}
+
+// The regular KLF1 header and directory have already passed ft_snapshot.
+// Only a pinned single-item job can carry a target name after its record.
+// Trim the tail from the list before the shared two-pass walker checks it.
+static const char *unpack_worker_name(dword mode) {
+    const char *invalid="Invalid named transfer.";
+    IF (transfer->count!=1 || ft_used-transfer->first<=sizeof(TransferItem)) RETURN invalid;
+    const TransferItem *item=ft_entry(transfer->first);
+    dword start=transfer->first+sizeof(*item);
+    dword len=ft_name(item->name,ft_used-start);
+    IF (!len || len>=FT_PATH) RETURN invalid;
+    start+=ft_span(len);
+    IF (start>=ft_used) RETURN invalid;
+    const char *name=(const char *)transfer+start;
+    dword n=ft_name(name,ft_used-start);
+    IF (!n || n>=FT_PATH || n+1!=ft_used-start) RETURN invalid;
+    worker_name=name;
+    ft_used=start;
+    transfer->op=mode;
+    RETURN 0;
+}
+
+// Accept original -d PATH, -v0 DIRECTORY and -v1 DIRECTORY. Bare -v
+// followed by a directory infers copy/move from the native clipboard.
+static const char *prepare_worker(const char *arg) {
+    resolution=skipped=remembered=conflict_cancelled=0;
+    worker_name=0;private_op=0;
+    deleting=arg[1]=='d';
+    const char *p=arg+2;
+    int mode=deleting?FT_DELETE:0;
+    IF (!deleting && (*p=='0' || *p=='1')) mode=*p++=='0'?FT_COPY:FT_MOVE;
+    int pinned=*p=='@';
+    qword expected=0;
+    IF (pinned) {
+        ++p;
+        IF (*p<'0' || *p>'9') RETURN "Invalid clipboard revision.";
+        WHILE (*p>='0' && *p<='9') {
+            dword digit=*p++-'0';
+            IF (expected>(~0ul-digit)/10) RETURN "Invalid clipboard revision.";
+            expected=expected*10+digit;
+        }
+    }
+    IF (*p!=' ' || !*++p) RETURN "Expected an absolute path.";
+    dword n=ft_length(p,PATH_LIMIT);
+    IF (n==PATH_LIMIT || !ft_directory(p,n)) RETURN "Invalid operation path.";
+    IF (pinned && !deleting && mode)
+        private_op=mode==FT_MOVE?FT_MOVE_AS:FT_COPY_AS;
+    const char *error=ft_snapshot(media_generation);
+    IF (error) RETURN error;
+    IF (pinned && expected!=ft_seen) RETURN "Clipboard changed. Try again.";
+    IF (private_op && transfer->op==private_op) {
+        error=unpack_worker_name(mode);
+        IF (error) RETURN error;
+    }
+    IF (mode && mode!=transfer->op) RETURN "Clipboard operation does not match.";
+    IF (deleting) {
+        worker_path=transfer->directory;
+        delete_anchor=p;
+    } ELSE {
+        IF (stat_path(p)!=1) RETURN "Target folder not found.";
+        worker_path=p;
+        IF (!worker_name && transfer->op==FT_MOVE && !compare_text(transfer->directory,p)) {
+            ft_pop_at(ft_seen);
+            RETURN 0;
+        }
+    }
+    paste_pass(0);
+    IF (worker_name) copy_text(batch.target_name,sizeof batch.target_name,worker_name);
+    IF (deleting) batch.op=DELETE_ITEMS;
+    RETURN 0;
+}
+static int worker_command(const char *arg) {
+    IF (*arg!='-' || (arg[1]!='d' && arg[1]!='v')) RETURN 0;
+    IF (OS(SYS_SYSTEM,31,550|(192<<16),232|(238<<16),0)<0) RETURN 1;
+    OS(SYS_SYSTEM,72,1,0,0);
+    long canvas=OS(SYS_SYSTEM,57,550*192*4,0,0);
+    IF (canvas<=0) RETURN 1;
+    frame=(dword *)canvas;
+    client_width=550;client_height=192;
+    volume_mask=read_volumes(&media_generation);
+    const char *error=prepare_worker(arg);
+    int running=dialog==PROGRESS,dirty=1;
+    WHILE (dialog==PROGRESS) {
+        IF (dirty) draw_operation(0,0,0);
+        int stop=stop_worker(batch.waiting?5:0);
+        IF (stop) {close_stream(1);BREAK;}
+        dirty=advance_batch();
+        IF (dialog!=PROGRESS) error=batch.reason;
+    }
+    IF (((deleting && running) || worker_name) && ft_revision()==ft_seen) ft_pop_at(ft_seen);
+    worker_name=0;private_op=0;
+    IF (error && !conflict_cancelled) {
+        kfm_box(0,0,WIDTH,HEIGHT,PANEL);
+        kfm_text(16,32,TITLE,"Eolite    File operation stopped");
+        kfm_text(16,74,TEXT,error);
+        kfm_text(16,130,MUTED,"Press a key to close.");
+        present(WIDTH,HEIGHT);
+        long events=OS(SYS_WAIT,1|16,-1,0,0);
+        IF (events>0 && (events&1)) text_key_event();
+    }
+    RETURN 1;
+}
