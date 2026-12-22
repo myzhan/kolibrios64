@@ -99,3 +99,30 @@ static int cmm_draw_icon(int x,int y,unsigned kind,dword bg,dword index) {
 static int draw_icon_32(int x,int y,dword bg,dword index) { return cmm_draw_icon(x,y,0,bg,index); }
 static int draw_icon_16(int x,int y,dword index) { return cmm_draw_icon(x,y,1,0,index); }
 static int draw_icon_16w(int x,int y,dword index) { return cmm_draw_icon(x,y,2,0,index); }
+
+// Original call 36 returns tightly packed, top-down BGR pixels. Read a
+// single snapshot in bounded BGRX batches even across a display resize.
+static int CopyScreen(addr dest,unsigned x,unsigned y,unsigned w,unsigned h) {
+    if (!dest || !w || !h || w>65535 || h>65535 || x>65535-w || y>65535-h) return 0;
+    dword size=(dword)cmm_call(13,9,0,0,0);
+    if (x+w>(word)size || y+h>(size>>16) || cmm_call(13,12,0,0,0)) return 0;
+    dword pixels[1024];
+    byte *out=(byte *)dest;
+    int ok=1;
+    for (unsigned j=0;j<h && ok;j++) {
+        for (unsigned i=0;i<w;) {
+            unsigned count=w-i>1024 ? 1024 : w-i;
+            if (cmm_call(13,13,(addr)pixels,(x+i)|((y+j)<<16),count|65536)!=count*4) {
+                ok=0;
+                break;
+            }
+            for (unsigned k=0;k<count;k++) {
+                dword c=pixels[k];
+                *out++=c; *out++=c>>8; *out++=c>>16;
+            }
+            i+=count;
+        }
+    }
+    cmm_call(13,14,0,0,0);
+    return ok;
+}

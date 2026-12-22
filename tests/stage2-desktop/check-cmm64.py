@@ -275,6 +275,12 @@ void main() {
         path=work/(name+'.PNG')
         path.write_bytes(header+chunk(b'IDAT',data[:3])+chunk(b'IDAT',data[3:])+chunk(b'IEND',b''))
         manifest['/'+path.name]=path
+    # First red byte is a newline and must survive PNM header parsing.
+    source_rgb=bytes([10,2,3])+bytes(range(4,19))
+    source=work/'test.pnm'
+    source.write_bytes(b'P6\n# source\n3 2\n255\n'+source_rgb)
+    manifest['/TEST.PNM']=source
+    (work/'img-export.cmm').write_bytes((HERE/'cmm/img-export.cmm').read_bytes())
     image=work/'libimg.c'
     image.write_bytes((HERE/'cmm/libimg.c').read_bytes())
     (work/'img-scaled.cmm').write_bytes((ROOT/'user/webview/img-scaled.cmm').read_bytes())
@@ -729,6 +735,31 @@ void main() {
             return b''.join(pixel(f,x,194) for x in range(210,216))==bytes.fromhex(
                 '30312b 80007f 00ff00 008080 0000ff eeeeee')
         ui.wait('PNG palette, cropped draw, alpha blend and WebView scaling',image_pixels)
+        ui.key('s')
+        def exported(_):
+            try:
+                volume=fat['Fat32'](disk.read_bytes())
+                return volume if volume.read('/SCREEN.PNG') else None
+            except fat['Fat32Error']:
+                return None
+        volume=ui.wait('EasyShot crop on FAT32',exported)
+        from PIL import Image
+        from io import BytesIO
+        def exported_pixels(name,shape,mode):
+            payload=volume.read('/'+name)
+            with Image.open(BytesIO(payload)) as saved:
+                saved.verify()
+            with Image.open(BytesIO(payload)) as saved:
+                assert saved.size==shape and saved.mode==mode, name
+                return saved.tobytes()
+        assert exported_pixels('SCREEN.PNG',(6,1),'RGB')==bytes.fromhex(
+            '30312b 80007f 00ff00 008080 0000ff eeeeee')
+        assert exported_pixels('OUT.PNG',(3,2),'RGB')==source_rgb
+        assert exported_pixels('OUT.PNM',(3,2),'RGB')==source_rgb
+        assert exported_pixels('OUT.BMP',(2,3),'RGB')==b''.join(
+            source_rgb[i*3:i*3+3] for i in (5,2,4,1,3,0))
+        assert exported_pixels('ALPHA.PNG',(2,1),'RGBA')==bytes.fromhex('ff000080 0000ffff')
+        assert zlib.crc32(exported_pixels('LARGE.PNG',(18,1350),'RGBA'))==0x29f28b63
         ui.key('esc')
         ui.wait('libimg exit',lambda f:not image_pixels(f))
         launch('tag')

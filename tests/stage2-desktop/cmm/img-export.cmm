@@ -1,0 +1,42 @@
+// Exercise lib/obj/libimg.h's two-register result and ImageEdit transforms.
+bool export_image(addr image, dword format, addr path) {
+    addr encoded_data,roundtrip;
+    dword encoded_size;
+    img_encode stdcall(image, format, 0);
+    encoded_data = EAX;
+    encoded_size = ECX;
+    if (!encoded_data || !encoded_size || CreateFile(encoded_size,encoded_data,path)) return false;
+    if (img_decode(encoded_data,encoded_size-1,0)) return false;
+    roundtrip=img_decode(encoded_data,encoded_size,0);
+    free(encoded_data);
+    if (!roundtrip) return false;
+    img_destroy(roundtrip);
+    return true;
+}
+bool transform_image() {
+    libimg_image img;
+    dword n;
+    if (!img.load("/TEST.PNM") || img.w!=3 || img.h!=2) return false;
+    if (img_encode(img.image,999,0,n) || n) return false;
+    if (img_flip(img.image,0) || img_rotate(img.image,4)) return false;
+    img_flip stdcall(img.image, FLIP_HORIZONTAL);
+    img_rotate stdcall(img.image, ROTATE_90_CW);
+    img.w >< img.h;
+    if (!export_image(img.image,LIBIMG_FORMAT_BMP,(addr)"/OUT.BMP")) return false;
+    img_rotate stdcall(img.image, ROTATE_90_CCW);
+    img_flip stdcall(img.image, FLIP_HORIZONTAL);
+    img.set_vars();
+    if (!export_image(img.image,LIBIMG_FORMAT_PNM,(addr)"/OUT.PNM")) return false;
+    if (save_image(img.imgsrc,img.w,img.h,"/MISSING/FAIL.PNG")==0) return false;
+    if (save_image(img.imgsrc,img.w,img.h,"/OUT.PNG")) return false;
+    if (!img.load("/OUT.BMP") || img.w!=2 || img.h!=3) return false;
+    if (DSBYTE[img.imgsrc]!=18 || DSBYTE[img.imgsrc+17]!=10) return false;
+    img_destroy(img.image);
+    return true;
+}
+byte crop[18];
+void save_crop() {
+    if (CopyScreen(#crop,screen.w,0,1,1)) return;
+    if (!CopyScreen(#crop,210,194,6,1)) return;
+    save_image(#crop,6,1,"/SCREEN.PNG");
+}

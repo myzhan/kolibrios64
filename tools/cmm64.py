@@ -165,6 +165,10 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
         src = re.sub(r'\bdword\s+'+name+r'\b', 'char *'+name, src)
     src = re.sub(r'\bGetIni\s*\(\s*#(\w+)\s*,', r'cmm_get_ini(\1,', src)
     src = re.sub(r'\bload_dll\s*\(\s*libimg\s*,\s*#libimg_init\s*,', 'cmm_load_img(', src)
+    # The i386 encoder returns a pointer in EAX and a byte count in ECX.
+    # Bind both destinations in one call without exposing register state.
+    src = re.sub(r'\bimg_encode\s+stdcall\s*\(([^;]+?)\)\s*;\s*(\w+)\s*=\s*EAX\s*;\s*(\w+)\s*=\s*ECX\s*;',
+                 r'\2 = img_encode(\1, \3);', src)
     # A captured image pointer is an address, even when the i386 source
     # transfers the return value through EAX in a separate statement.
     src = re.sub(r'\b(img_(?:create|from_file|decode|convert|scale))\s+stdcall\s*(\([^;]+?\))\s*;\s*(\w+(?:\.\w+)*)\s*=\s*EAX\s*;',
@@ -296,7 +300,7 @@ def translation_unit(source, addresses, pointers):
     uses_background = re.search(r'\b(?:SetBackgroundImage|BG_\w+|DRAW_DESKTOP_BG_\w+)\b',masked)
     uses_img = '../lib/obj/libimg.h' in bindings
     if uses_img or '../lib/gui/reshare.h' in bindings or re.search(
-            r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
+            r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|CopyScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
         runtime += '\n'+RUNTIME.with_name('graphics.h').read_text()
     uses_console = '../lib/obj/console.h' in bindings
     if '../lib/list_box.h' in bindings:
@@ -364,6 +368,8 @@ def translation_unit(source, addresses, pointers):
         objects += '\n'+RUNTIME.with_name('fs.hpp').read_text()
     if uses_img:
         objects += '\n'+RUNTIME.with_name('libimg.hpp').read_text()
+        if re.search(r'\b(?:img_encode|save_image)\s*\(',masked):
+            objects += '\n'+RUNTIME.with_name('img-encode.hpp').read_text()
     if uses_ini:
         abi = (ROOT/'user/libini/libini.h').read_text()
         objects += '\nnamespace NativeIni {\n'+abi+'\n}\n'+RUNTIME.with_name('ini.hpp').read_text()

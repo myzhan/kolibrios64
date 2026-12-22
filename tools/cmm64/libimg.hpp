@@ -1,6 +1,9 @@
 // Source bindings for lib/obj/libimg.h. All image handles and data pointers
 // are native addresses. The i386 field offsets are not a wire format.
-enum { IMAGE_BPP24=2, IMAGE_BPP32=3, LIBIMG_FORMAT_PNG=5,
+enum { IMAGE_BPP24=2, IMAGE_BPP32=3, LIBIMG_FORMAT_BMP=1, LIBIMG_FORMAT_PNG=5, LIBIMG_FORMAT_PNM=11,
+       FLIP_VERTICAL=1, FLIP_HORIZONTAL=2,
+       ROTATE_90_CW=1, ROTATE_180=2, ROTATE_270_CW=3,
+       ROTATE_90_CCW=ROTATE_270_CW, ROTATE_270_CCW=ROTATE_90_CW,
        LIBIMG_SCALE_TILE=2, LIBIMG_SCALE_STRETCH=3,
        LIBIMG_INTER_NONE=0, LIBIMG_INTER_BILINEAR=1, LIBIMG_INTER_DEFAULT=1 };
 static void cmm_load_img(int) {} // statically linked
@@ -152,9 +155,72 @@ struct ImgBuffer {
     explicit ImgBuffer(qword n):p((byte *)cmm_try_allocate(n)) {}
     ~ImgBuffer() { cmm_release(p); }
 };
+// Windows BITMAPINFOHEADER family, BI_RGB. The high byte of a 32-bit
+// BI_RGB pixel is padding, not an alpha channel.
+static addr img_read_bmp(const byte *p,unsigned n) {
+    if (n<54) return 0;
+    unsigned offset=*(const cmm_packed_dword *)(p+10);
+    unsigned dib=*(const cmm_packed_dword *)(p+14);
+    unsigned w=*(const cmm_packed_dword *)(p+18);
+    int rows=(int)*(const cmm_packed_dword *)(p+22);
+    unsigned bits=*(const cmm_packed_word *)(p+28);
+    if (offset>n || offset<54 || dib<40 || dib>offset-14 ||
+        !w || w>65535 || !rows || rows< -65535 || rows>65535 ||
+        *(const cmm_packed_word *)(p+26)!=1 || (bits!=24 && bits!=32) ||
+        *(const cmm_packed_dword *)(p+30)) return 0;
+    unsigned h=rows<0 ? -rows : rows;
+    unsigned stride=(w*(bits/8)+3)&~3u;
+    if ((qword)stride*h>n-offset) return 0;
+    auto out=(libimg_image *)img_create(w,h,IMAGE_BPP24);
+    if (!out) return 0;
+    for (unsigned y=0;y<h;y++) {
+        const byte *row=p+offset+stride*(rows<0 ? y : h-y-1);
+        for (unsigned x=0;x<w;x++) {
+            const byte *v=row+x*(bits/8);
+            img_store(out,x,y,v[0]|(v[1]<<8)|(v[2]<<16));
+        }
+    }
+    return (addr)out;
+}
+static bool img_space(byte c) { return c==' ' || (c>=9 && c<=13); }
+static unsigned img_number(const byte *&p,const byte *end) {
+    while (p!=end) {
+        if (*p=='#') {
+            while (p!=end && *p!=10 && *p!=13) ++p;
+        } else if (img_space(*p)) ++p;
+        else break;
+    }
+    unsigned value=0;
+    while (p!=end && *p>='0' && *p<='9') {
+        value=value*10+*p++-'0';
+        if (value>65535) return 0;
+    }
+    if (p==end || !img_space(*p)) return 0;
+    ++p; // exactly one delimiter before binary data, which may start with whitespace
+    return value;
+}
+static addr img_read_pnm(const byte *p,unsigned n) {
+    const byte *end=p+n;
+    unsigned ch=p[1]=='5' ? 1 : 3;
+    p+=2;
+    if (p==end || !img_space(*p)) return 0;
+    unsigned w=img_number(p,end),h=img_number(p,end),maximum=img_number(p,end);
+    if (!w || !h || !maximum || maximum>255 || (qword)w*h*ch>(qword)(end-p)) return 0;
+    auto out=(libimg_image *)img_create(w,h,IMAGE_BPP24);
+    if (!out) return 0;
+    for (unsigned y=0;y<h;y++) for (unsigned x=0;x<w;x++,p+=ch) {
+        unsigned r=p[0],g=p[ch==1 ? 0 : 1],b=p[ch-1];
+        if (r>maximum || g>maximum || b>maximum) { img_destroy((addr)out); return 0; }
+        img_store(out,x,y,((r*255/maximum)<<16)|((g*255/maximum)<<8)|(b*255/maximum));
+    }
+    return (addr)out;
+}
 static addr img_decode(addr data,dword size,unsigned options) {
     const byte *p=(const byte *)data;
-    if (options || !p || size<45 || img_be(p)!=0x89504e47 || img_be(p+4)!=0x0d0a1a0a ||
+    if (options || !p || size<2) return 0;
+    if (p[0]=='B' && p[1]=='M') return img_read_bmp(p,size);
+    if (p[0]=='P' && (p[1]=='5' || p[1]=='6')) return img_read_pnm(p,size);
+    if (size<45 || img_be(p)!=0x89504e47 || img_be(p+4)!=0x0d0a1a0a ||
         img_be(p+8)!=13 || img_be(p+12)!=0x49484452 || p[26] || p[27] || p[28]) return 0;
     unsigned w=img_be(p+16),h=img_be(p+20),depth=p[24],kind=p[25];
     if (!w || !h || w>65535 || h>65535 || (qword)w*h>0xffffff) return 0;
@@ -270,4 +336,40 @@ void libimg_image::replace_2colors(dword a,dword b,dword c,dword d) {
 void libimg_image::replace_color(dword a,dword b) { replace_2colors(a,b,a,b); }
 void libimg_image::draw(int x,int y,int width,int height,int sx,int sy) {
     img_draw(image,x,y,width,height,sx,sy);
+}
+
+// Preserve the handle and pixel address. ImageEdit keeps a cached imgsrc
+// and exchanges its own width and height after quarter turns.
+static int img_flip(addr image,unsigned flags) {
+    auto p=(libimg_image *)image;
+    if (!p || !flags || flags>3 || !img_channels(p->type)) return 0;
+    for (unsigned y=0;y<p->h;y++) for (unsigned x=0;x<p->w;x++) {
+        unsigned u=flags&FLIP_HORIZONTAL ? p->w-1-x : x;
+        unsigned v=flags&FLIP_VERTICAL ? p->h-1-y : y;
+        if (v<y || (v==y && u<=x)) continue;
+        dword c=img_pixel(p,x,y);
+        img_store(p,x,y,img_pixel(p,u,v));
+        img_store(p,u,v,c);
+    }
+    return 1;
+}
+static int img_rotate(addr image,unsigned turn) {
+    if (turn==ROTATE_180) return img_flip(image,FLIP_HORIZONTAL|FLIP_VERTICAL);
+    auto p=(libimg_image *)image;
+    if (!p || (turn!=ROTATE_90_CW && turn!=ROTATE_270_CW)) return 0;
+    unsigned ch=img_channels(p->type);
+    if (!ch) return 0;
+    unsigned size=p->w*p->h*ch;
+    ImgBuffer tmp(size);
+    if (!tmp.p) return 0;
+    libimg_image dest=*p;
+    dest.w=p->h; dest.h=p->w; dest.imgsrc=(addr)tmp.p;
+    for (unsigned y=0;y<p->h;y++) for (unsigned x=0;x<p->w;x++) {
+        unsigned u=turn==ROTATE_90_CW ? p->h-1-y : y;
+        unsigned v=turn==ROTATE_90_CW ? x : p->w-1-x;
+        img_store(&dest,u,v,img_pixel(p,x,y));
+    }
+    memmov(p->imgsrc,dest.imgsrc,size);
+    p->w=dest.w; p->h=dest.h;
+    return 1;
 }

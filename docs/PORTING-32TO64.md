@@ -8332,6 +8332,14 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 988. C-- 图像保存、旋转和屏幕复制
+
+- 对应 ImageEdit 的三个导出选项，加入 PNG、24 位 BMP、二进制 P6 编码和 BMP、P5/P6 解码。前端将 img_encode 后的 EAX 和 ECX 赋值合并成带长度输出的原生调用。旋转和翻转保留图像句柄及像素地址。
+- 补齐 EasyShot 和 IconEdit 使用的 CopyScreen、save_image。前者分批读取同一份逻辑桌面快照，后者按 BGR 编码 PNG，写盘后释放输出。PNG 使用未压缩的 DEFLATE 块，输出会比压缩 PNG 大。此批调整 C-- 绑定，桌面应用入口保持原样。
+- 宿主检查和 29 个 C-- 程序编译通过。QEMU 图像专项运行后，从 FAT32 读回 6 份文件，用 Pillow 校验截图、RGB、RGBA、跨块 PNG、旋转 BMP 和 P6。尚未执行全系统回归。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

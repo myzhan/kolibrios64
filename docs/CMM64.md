@@ -44,9 +44,24 @@ icons.load("/SYS/ICONS32.PNG");
 icons.draw(10,10,32,32,0,0);
 ```
 
-- `img_from_file` 和 `img_decode` 返回 64 位句柄。支持非交错 PNG 的 1/2/4/8 位索引色和灰度，以及每通道 8 位的灰度加透明度、RGB 和 RGBA。解码为 BGRA。暂不支持 JPEG、GIF、交错 PNG、16 位通道和图像编码。
+- `img_from_file` 和 `img_decode` 返回 64 位句柄。支持非交错 PNG 的 1/2/4/8 位索引色和灰度，以及每通道 8 位的灰度加透明度、RGB 和 RGBA。PNG 解码为 BGRA。还可读取 24/32 位 BI_RGB BMP、单通道 P5 和三通道 P6（最大样本值 1 至 255），这些格式解码为 BGR。暂不支持 JPEG、GIF、交错 PNG 和 16 位通道。
 - `img_draw` 直接拷贝颜色，合成透明图层用 `img_blend`。`img_scale` 支持平铺、最近邻和双线性拉伸。`convert_into` 可在 BGR 和 BGRA 间转换。`load` 与 `convert_into` 成功后替换旧图，失败保留原图。
 - 句柄、像素地址和函数返回值用 `addr`。例如编译原版 `user/webview/img-scaled.cmm` 时传入 `--address img_scaled --address _img --address scaled`，前端会合并 `img_scale stdcall (...); scaled = EAX;`。缩放成功后该函数释放旧图，调用方需更新 `image` 并调用 `set_vars()`。所有权结束时调用 `img_destroy`。图像结构的指针字段已经加宽，移植时须把固定偏移访问改成字段访问。
+
+### 截图与图像保存
+
+`CopyScreen` 把逻辑桌面的矩形从同一份内核快照分批拷贝成紧排列 BGR，成功返回 1。调用者需提供至少宽 × 高 × 3 字节的可写空间。`save_image` 直接使用 BGR 缓冲区，写入 PNG，成功返回 0，失败返回静态错误字符串地址。
+
+```c
+byte crop[100*50*3];
+if (CopyScreen(#crop,20,30,100,50)) {
+    addr error=save_image(#crop,100,50,"/CROP.PNG");
+}
+```
+
+- `img_encode` 接收 24 位或 32 位图像。PNG 保留透明通道，使用未压缩的 DEFLATE 块。BMP 输出 24 位，PNM 输出二进制 P6。编码结果受进程堆容量限制。
+- 可沿用 `img_encode stdcall(image, format, 0); data=EAX; size=ECX;`，声明 `addr data;` 和 `dword size;`。失败时两个结果都为零。使用完调用 `free(data)`。可参考 `tests/stage2-desktop/cmm/img-export.cmm`。
+- `img_flip` 支持水平和垂直翻转，`img_rotate` 支持顺时针 90、180、270 度。图像句柄和像素地址都保持有效。旋转后调用对象的 `set_vars()` 更新缓存宽高。
 
 ## 控制台和菜单示例
 
