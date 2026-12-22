@@ -1,0 +1,173 @@
+// Tag tokenizer: parses one "<name attr=value ...>" at a time into name + attribute list.
+// Derived from TWB/parse_tag.h; unlike the old version it does not skip the contents
+// of <script>/<style>: the DOM builder decides what to do with raw text elements.
+
+struct _tag
+{
+	char name[32];
+	bool opened;
+	bool selfclosed;
+	collection attributes;
+	collection values;
+	bool parse();
+	dword get_next_param();
+} tag;
+
+// Native adapter for browser/engine/tag.h. Bound the scan by bufend,
+// use a full-width cursor and avoid relying on the last EAX value.
+bool _tag::parse(addr _bufpos, addr bufend)
+{
+    addr bufpos=DSQWORD[_bufpos];
+    name[0]=0;
+    opened=true;
+    selfclosed=false;
+    attributes.drop();
+    values.drop();
+    if (bufpos>=bufend) return false;
+    if (bufend-bufpos>=3 && !strncmp(bufpos,"!--",3)) {
+        bufpos+=3;
+        while (bufend-bufpos>=3 && strncmp(bufpos,"-->",3)) bufpos++;
+        DSQWORD[_bufpos]=bufend-bufpos>=3 ? bufpos+2 : bufend;
+        return false;
+    }
+    if (DSBYTE[bufpos]=='/') { opened=false; bufpos++; }
+    addr closepos=bufpos;
+    byte quote=0;
+    while (closepos<bufend) {
+        byte c=DSBYTE[closepos];
+        if (!c) break;
+        if (quote) {
+            if (c==quote) quote=0;
+        } else if (c=='>' || c=='<') break;
+        else if (c==34 || c==39) quote=c;
+        closepos++;
+    }
+    DSQWORD[_bufpos]=closepos;
+    if (closepos==bufend || DSBYTE[closepos]!='>') return false;
+    addr whitepos=strchrw(bufpos,closepos-bufpos);
+    addr end=whitepos ? whitepos : closepos;
+    if (end>bufpos && DSBYTE[end-1]=='/') { selfclosed=true; end--; }
+    if (end<=bufpos || end-bufpos>=sizeof(name)) return false;
+    if (!strncpy(#name,bufpos,end-bufpos)) return false;
+    strlwr(#name);
+    if (whitepos) {
+        qword len=closepos-whitepos;
+        if (len>0xffffffffu) return false;
+        addr params=malloc(len+1);
+        if (!params) return false;
+        memmov(params,whitepos,(dword)len);
+        addr paramsend=params+len;
+        DSBYTE[paramsend]=0;
+        if (len>1 && DSBYTE[paramsend-1]=='/') {
+            byte lastch=DSBYTE[paramsend-2];
+            if (__isWhite(lastch) || lastch==34 || lastch==39) selfclosed=true;
+        }
+        while (paramsend>params) paramsend=get_next_param(params,paramsend-1);
+        free(params);
+    }
+    return true;
+}
+
+dword _tag::get_next_param(dword ps, pe)
+{
+	// "ps" - param start
+	// "pe" - param end
+	// "q"  - quote char
+	char q = NULL;
+	char pch;
+	dword initial_pe = pe;
+	dword fixeq;
+	dword val;
+	dword attr;
+
+	IF (DSBYTE[pe] == '/') {
+		// same rule as above: only a standalone slash is the self-closing one
+		pch = DSBYTE[pe-1];
+		IF (__isWhite(pch)) || (pch == '"') || (pch == '\'') pe--;
+	}
+	WHILE (pe>ps) && (__isWhite(DSBYTE[pe])) pe--;
+	IF (pe <= ps) return NULL;
+
+	// a bare word without '=' (checked, disabled, nowrap): attribute with an empty value
+	val = pe;
+	WHILE (val > ps) && (!__isWhite(DSBYTE[val])) && (DSBYTE[val] != '=') && (DSBYTE[val] != '"') && (DSBYTE[val] != '\'') val--;
+	IF (DSBYTE[val] != '=') && (DSBYTE[val] != '"') && (DSBYTE[val] != '\'') {
+		IF (__isWhite(DSBYTE[val])) val++;
+		DSBYTE[pe+1] = 0;
+		strlwr(val);
+		attributes.add(val);
+		values.add("");
+		pe = val - 1;
+		IF (val > ps) DSBYTE[pe] = 0;   // the previous value ends before this word
+		IF (pe <= ps) return NULL;
+		return pe;
+	}
+
+	IF (DSBYTE[pe] == '"') || (DSBYTE[pe] == '\'')
+	{
+		//remove quote
+		q = DSBYTE[pe];
+		DSBYTE[pe] = '\0';
+		pe--;
+
+		// the opening quote is the nearest one to the left: the value cannot hold it.
+		// strrchr(ps, q) scanned from the start of the tag instead and on GitHub
+		// sometimes stopped short, giving placeholder="spellcheck="false" type="email"
+		fixeq = pe;
+		WHILE (fixeq > ps) && (DSBYTE[fixeq] != q) fixeq--;
+		IF (DSBYTE[fixeq] == q) {
+			val = fixeq + 1;
+		} ELSE {
+			val = fixeq;
+		}
+		pe = fixeq;
+		DSBYTE[pe] = '\0';
+
+		//find ATTR end
+		WHILE (pe > ps) && (DSBYTE[pe] != '=') pe--;
+		DSBYTE[pe] = '\0';
+	}
+	ELSE
+	{
+		//find VAL start and copy
+		WHILE (pe > ps) && (DSBYTE[pe] != '=') pe--;
+		val = pe+1;
+		DSBYTE[pe] = '\0';
+		//already have ATTR end
+	}
+
+	IF (pe > ps) pe--;
+
+	//Fix case: "src ="
+	WHILE (pe>ps) && (__isWhite(DSBYTE[pe])) {
+		DSBYTE[pe] = '\0';
+		pe--;
+	}
+
+	//find ATTR start and copy
+	WHILE (pe>ps) && (!__isWhite(DSBYTE[pe])) pe--;
+	attr = pe + 1;
+	DSBYTE[pe] = '\0';
+
+	// Fix case: src=./images/logo?sid=e8ece8b38b
+	// Exchange '=' and '\0' position.
+	// attr: src=./images/logo?sid   =>   src
+	// val:  e8ece8b38b              =>   ./images/logo?sid=e8ece8b38b
+	fixeq = strchr(attr,'=');
+	IF (!q) && (fixeq) {
+		DSBYTE[val-1] >< DSBYTE[fixeq];
+		val = fixeq+1;
+	}
+	strlwr(attr);
+	strrtrim(val);
+	//Fix case: " img.png"
+	WHILE(__isWhite(DSBYTE[val])) && (val<initial_pe) val++;
+
+	IF (DSBYTE[attr]) {
+		attributes.add(attr);
+		values.add(val);
+	}
+
+	IF (pe==ps) RETURN NULL;
+	RETURN pe;
+}

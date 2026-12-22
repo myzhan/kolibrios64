@@ -53,6 +53,8 @@ python3 -B tools/cmm64.py user/dl/dlcmm.c --emit asm -o user/dl/dlcmm.inc
 
 ## 窗口和控件
 
+`GetScreenWidth()` 和 `GetScreenHeight()` 返回屏幕最后一个有效坐标，求宽高时要加 1。`GetStartTime()` 读取系统启动后的时钟计数。引入 `../lib/random.h` 后可用 `random(n)` 和 `randomize()`。正整数 n 的取值范围是 0 到 n−1，传 0 返回 0。DLCMM 在首次显示前计算随机偏移，限制在屏幕可用范围内，重绘时不重新取随机数。
+
 在“运行”输入 `window`，能看到程序目录、按钮、两种字号的文字和放大的字符表。原版示例最后绘制字符表，部分字符会覆盖之前的内容。
 
 - `io.dir.load(0, DIR_ONLYREAL)` 读取程序所在目录，跳过 `.` 和 `..`。用 `io.dir.count` 取条目数，`io.dir.position(i)` 返回指向 CP866 文件名的指针。再次成功加载或调用 `io.dir.drop()` 后，旧指针失效。
@@ -196,7 +198,7 @@ python3 -B tools/cmm64.py user/cmm_collections/collections.c --emit asm -o user/
 
 ## 字符串和条件赋值
 
-`../lib/strings.h` 目前提供下列十四个接口。前端也会识别通过原版 GUI 等头文件间接使用这些函数的代码。字符串按字节读取，大小写转换限 ASCII。
+`../lib/strings.h` 目前提供下列接口。前端也会识别通过原版 GUI 等头文件间接使用这些函数的代码。字符串按字节读取，大小写转换限 ASCII。
 
 | 调用 | 结果 |
 | --- | --- |
@@ -207,6 +209,9 @@ python3 -B tools/cmm64.py user/cmm_collections/collections.c --emit asm -o user/
 | `strnlen(s,n)` | 最多读取 n 字节的长度 |
 | `strncmp(a,b,n)`、`strcmpi(a,b)` | 分别按长度上限比较、忽略大小写比较，相等返回 0 |
 | `strlwr(s)`、`replace_char(s,a,b,n)` | 原地转小写、在指定的 n 字节内替换字符 |
+| `__isWhite(c)`、`strchrw(s,n)` | 识别空格、制表符、回车、换行，后者返回前 n 字节内首个空白的地址或 0 |
+| `chrlnum(s,c,n)` | 统计前 n 字节中 c 的出现次数，遇到字符串结尾停止 |
+| `strltrim(s)`、`strrtrim(s)`、`strtrim(s)` | 分别原地去除左侧、右侧或两侧空白 |
 | `strcpy(dst,s)`、`strcat(dst,s)`、`chrcat(dst,c)` | 复制、追加字符串、追加单个字节 |
 | `strncpy(dst,s,n)` | 最多复制 n 字节，再写入结束零字节 |
 | `strncat(dst,s,n)` | 追加到总容量 n 以内，包含结束零字节，按可用空间截短 |
@@ -214,6 +219,10 @@ python3 -B tools/cmm64.py user/cmm_collections/collections.c --emit asm -o user/
 最后五个写入函数接受命名字符或字节数组。可用 `#数组`、`#数组+常数` 或 `#数组+变量` 指定起点，例如 Quark 用 `strcpy(#ss_param+3,#path)` 在 `-p ` 后面接上文件路径。转换器保留数组容量。偏移越界或放不下要求写入的内容时返回 false，保留原数据。成功返回 true。裸地址无法推断可写范围，编译时会报错。
 
 原版 WebView 用 `IF (! url_from_file = strstri(_data, "URL=")) RETURN false;` 查找快捷方式的地址。前端会先给简单变量赋值，再判断结果。保存地址的变量要用 `addr` 或 `--address`，保存 `strrchr` 结果的变量仍用整数。可参考 `tests/stage2-desktop/cmm/shortcut.cmm`。
+
+## 交换和内存访问
+
+`a >< b;` 交换相同宽度的两个可写值，支持变量、成员、数组元素和 DS/ES 访问。两个地址按从左到右的顺序各计算一次。Quark 用它整理反向选区，WebView 用 `DSBYTE[val-1] >< DSBYTE[fixeq];` 还原链接参数中的等号。DS/ES 可以嵌套，支持未对齐的 16、32、64 位读写。调用者负责检查字节地址和可用长度。
 
 ## 迁移指针
 
@@ -227,6 +236,8 @@ python3 -B tools/cmm64.py tests/stage2-desktop/cmm/base64.h \
 `--address` 将指定名字的 dword 声明转为 64 位字节地址，保留按字节加减的语义。`--pointer` 将指定名字的 dword 转为 `char *`。两种标注对本次翻译单元内的同名声明都生效。存在同名不同义的局部变量时，先拆分模块或在源码中显式标类型。生成程序时启用指针截断和 64 位转 32 位隐式缩窄诊断。
 
 ## 复用现有模块
+
+`user/webview/tag.cmm` 保留了原版 `browser/engine/tag.h` 的 `_tag::get_next_param`。用 `--address get_next_param` 同时转换方法声明和定义的返回类型，其他参数见 `check-cmm64.py` 的 `tag_flags`。外层 `parse` 用 64 位游标和结束地址扫描标签，跳过引号中的大于号。该模块目前由独立的 C-- 用例调用，桌面 WebView 仍使用原有解析流程。
 
 WebView 的 `user/webview/colors.cmm` 来自原版 `browser/engine/colors.h`。运行 `python3 -B user/webview/generate-css.py` 时，生成器调用 `translate(..., pointers=('_s',))`，把调色板放进只读区并生成临时头文件。64 位适配层把 CSS 字节区间复制到限长缓冲区，供原版 GetColor 转小写。透明通道、渐变和 rgb() 继续由 64 位代码处理。
 

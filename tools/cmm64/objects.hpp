@@ -100,6 +100,7 @@ struct collection_int : CmmVector<dword> {
     }
 };
 struct collection : CmmVector<char *> {
+    char *add(addr s) { return add((const char *)s); }
     char *add(const char *s) {
         char *copy=cmm_copy(s);
         CmmVector::add(copy);
@@ -317,9 +318,7 @@ template<class F> static bool cmm_import(long h,const char *name,F &target) {
 }
 
 static addr cmm_free(addr p) { cmm_release((void *)p); return 0; }
-#ifdef CMM_IPC
 #define malloc(size) ((addr)cmm_try_allocate(size))
-#endif
 #define free(p) cmm_free((addr)(p))
 #define streq(a,b) cmm_equal((const char *)(a),(const char *)(b))
 static addr memmov(addr dst,addr src,dword n) {

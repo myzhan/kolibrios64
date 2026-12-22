@@ -179,7 +179,8 @@ void search_step(int delta) {
 }
 void EventCopy() {
     if (anchor==caret) { status="No selection"; return; }
-    dword a=anchor<caret ? anchor : caret, b=anchor<caret ? caret : anchor;
+    dword a=anchor, b=caret;
+    if (a>b) a >< b;
     status=cmm_call(13,131,textbuf.p+a,b-a,1) ? "Copy failed" : "Copied";
 }
 void EventShowFileInfo() {
@@ -294,7 +295,8 @@ void draw_window() {
     }
     int limit=(int)lines.count-visible;
     first=clamp(first,0,limit>0 ? limit : 0);
-    dword lo=anchor<caret ? anchor : caret, hi=anchor<caret ? caret : anchor;
+    dword lo=anchor, hi=caret;
+    if (lo>hi) lo >< hi;
     dword m=0,end=found.count;
     while (m<end) {
         dword mid=(m+end)/2;

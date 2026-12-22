@@ -309,9 +309,9 @@ cmm_LBB0_24:
         mov esi, dword[rbp - 68]
         cmp esi, eax
         mov ecx, eax
-        cmovb ecx, esi
+        cmova ecx, esi
         mov qword[rbp - 136], rcx
-        cmova eax, esi
+        cmovb eax, esi
         mov qword[rbp - 112], rax
         lea rax, [rbp - 42]
         mov byte[rax + 1], 0
@@ -374,9 +374,9 @@ cmm_LBB0_41:
         inc rbx
         jmp cmm_LBB0_41
 cmm_LBB0_46:
-        cmp r15, qword[rbp - 136]
-        setae al
         cmp r15, qword[rbp - 112]
+        setae al
+        cmp r15, qword[rbp - 136]
         setb cl
         test al, cl
         jne cmm_LBB0_45
@@ -384,9 +384,9 @@ cmm_LBB0_46:
         mov r14d, dword[rbp - 64]
         jmp cmm_LBB0_52
 cmm_LBB0_44:
-        cmp r15, qword[rbp - 136]
-        setb al
         cmp r15, qword[rbp - 112]
+        setb al
+        cmp r15, qword[rbp - 136]
         setae cl
         or cl, al
         jne cmm_LBB0_48

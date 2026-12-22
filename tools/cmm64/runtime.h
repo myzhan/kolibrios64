@@ -1,4 +1,7 @@
 // Native x86-64 bindings for the C-- window and timer interfaces.
+#ifndef NULL
+#define NULL 0
+#endif
 typedef unsigned char byte;
 typedef unsigned short word;
 typedef unsigned int dword;
@@ -9,6 +12,20 @@ typedef struct { int left,top,width,height; dword background; const char *captio
 _Static_assert(sizeof(addr)==sizeof(void*) && sizeof(dword)==4,"K64 data model");
 extern long cmm_call(long,long,long,long,long);
 extern unsigned long cmm_ticks(void);
+static dword GetStartTime(void) { return (dword)cmm_ticks(); }
+// The original interface returns the last valid coordinate.
+static int GetScreenWidth(void) { return (word)cmm_call(13,9,0,0,0)-1; }
+static int GetScreenHeight(void) { return (word)(cmm_call(13,9,0,0,0)>>16)-1; }
+// Use byte copies for odd addresses. Taking both addresses before either
+// write preserves post-increment semantics even for an aliased operand.
+#define CMM_EXCHANGE(a,b) do { \
+    void *cmm_lhs=&(a), *cmm_rhs=&(b); \
+    _Static_assert(sizeof(a)==sizeof(b) && sizeof(a)<=8,"exchange width mismatch"); \
+    byte cmm_save[sizeof(a)]; \
+    __builtin_memcpy(cmm_save,cmm_lhs,sizeof(a)); \
+    __builtin_memmove(cmm_lhs,cmm_rhs,sizeof(a)); \
+    __builtin_memcpy(cmm_rhs,cmm_save,sizeof(a)); \
+} while (0)
 extern __attribute__((visibility("hidden"))) const byte cmm_font6[],cmm_font8[];
 extern addr cmm_checkbox_image(void);
 extern void cmm_present(void);
@@ -227,11 +244,11 @@ static int GetKeyScancode(void) {
     AL=key_scancode=(byte)(cmm_read_input(2)>>32);
     return AL;
 }
-#ifdef CMM_IPC
-// Each IPC payload can have an odd size, so subsequent fields may be unaligned.
+// DS and ES take byte offsets, including unaligned fields outside IPC.
 typedef word cmm_packed_word __attribute__((aligned(1),may_alias));
 typedef dword cmm_packed_dword __attribute__((aligned(1),may_alias));
 typedef qword cmm_packed_qword __attribute__((aligned(1),may_alias));
+#ifdef CMM_IPC
 // Original C-- lib/ipc.h records begin at 8 with u32 PID and byte count.
 enum { EVM_IPC=64, evIPC=7 };
 static addr cmm_ipc_area;

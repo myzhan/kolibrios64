@@ -56,3 +56,30 @@ static void cmm_replace_char(byte *s,byte from,byte to,int length) {
 #define strrchr(s,c) cmm_strrchr((const byte *)(s),(c))
 #define strstr(s,t) cmm_find((const byte *)(s),(const byte *)(t),0)
 #define strstri(s,t) cmm_find((const byte *)(s),(const byte *)(t),1)
+
+// Whitespace in lib/strings.h excludes vertical tab and form feed.
+static int __isWhite(int c) { return c==13 || c==32 || c==10 || c==9; }
+static addr cmm_strchrw(const byte *s,addr n) {
+    for (; n && *s; --n,++s) if (__isWhite(*s)) return (addr)s;
+    return 0;
+}
+static dword cmm_chrlnum(const byte *s,byte c,addr n) {
+    dword result=0;
+    for (; n && *s; --n,++s) result+=*s==c;
+    return result;
+}
+static void cmm_trim(byte *s,int left,int right) {
+    byte *out=s,*end=s;
+    if (left) while (__isWhite(*s)) ++s;
+    while (*s) {
+        byte c=*s++;
+        *out++=c;
+        if (!__isWhite(c)) end=out;
+    }
+    *(right ? end : out)=0;
+}
+#define strchrw(s,n) cmm_strchrw((const byte *)(s),(n))
+#define chrlnum(s,c,n) cmm_chrlnum((const byte *)(s),(c),(n))
+#define strltrim(s) cmm_trim((byte *)(s),1,0)
+#define strrtrim(s) cmm_trim((byte *)(s),0,1)
+#define strtrim(s) cmm_trim((byte *)(s),1,1)

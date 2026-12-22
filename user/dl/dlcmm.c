@@ -1,6 +1,7 @@
 // Native adaptation of Leency's C-- downloader. Keep upstream controls,
 // settings and key dispatch, stream responses into K64 staged writes.
 #include "../lib/gui.h"
+#include "../lib/random.h"
 #include "../lib/strings.h"
 #include "../lib/gui/checkbox.h"
 #include "../lib/obj/libini.h"
@@ -18,7 +19,7 @@ checkbox autoclose;
 char filepath[4096];
 const char *save_dir, *active_status;
 bool invisible, open_file, save_path_set, staged, complete, speed_test;
-int redirect_count, attempt;
+int redirect_count, attempt, win_x, win_y;
 qword start_time, last_draw;
 
 void DrawDlButton(int x,int id,const char *t) {
@@ -26,7 +27,7 @@ void DrawDlButton(int x,int id,const char *t) {
 }
 void DrawWindow() {
     if (invisible) return;
-    DefineAndDrawWindow(110,100,WIN_W,WIN_H,0x34,sc.work,"Download Manager",0);
+    DefineAndDrawWindow(win_x,win_y,WIN_W,WIN_H,0x34,sc.work,"Download Manager",0);
     pb.frame_color=ed.border_color=ed.focus_border_color=sc.work_graph;
     autoclose.disabled=complete;
     if (http.transfer) DrawDlButton((WIN_W-BUT_W)/2,BTN_STOP,"Cancel");
@@ -222,6 +223,14 @@ void main(char *param) {
         save_path_set=true;
     }
     if (!save_path_set && !speed_test && !dir_exists(save_dir)) CreateDir(save_dir);
+    if (!invisible) {
+        int max_x=GetScreenWidth()+1-WIN_W;
+        int max_y=GetScreenHeight()+1-WIN_H-24-32;
+        win_x=110+random(300);
+        win_y=100+random(300);
+        if (win_x>max_x) win_x=max_x>0 ? max_x : 0;
+        if (win_y>max_y) win_y=max_y>0 ? max_y : 0;
+    }
     if (uEdit[0]) StartDownloading();
     else if (invisible) DlExit();
     else edit_box_set_text stdcall (#ed,"http://");

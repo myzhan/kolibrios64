@@ -39,13 +39,14 @@ def check_translation(work):
     assert translate('IF (a) && (b) RETURN 10b;') == 'if ((a) && (b)) return 0b10;'
     assert translate('IF (p = next()) && (! q = find(p)) BREAK;') == 'if (((p = next())) && (! (q = find(p)))) break;'
     assert translate('WHILE (p == next()) BREAK;') == 'while (p == next()) break;'
-    literal = 'char s[]="IF (a) #x @copy() 10b";'
+    literal = 'char s[]="IF (a) #x @copy() 10b >< ESBYTE[x]";'
+    assert translate('IF (x) a.flags >< b.flags;')=='if (x) CMM_EXCHANGE(a.flags,b.flags);'
     assert translate(literal) == literal
     assert translate('char labels[]="Copy|Ctrl+C\r\n-\nOpen";') == r'char labels[]="Copy|Ctrl+C\n-\nOpen";'
     subprocess.run([os.environ.get('CLANG','clang'),'-I',ROOT/'tools/cmm64',
                     HERE/'cmm/menu-host.c','-o',work/'menu-host'],check=True)
     subprocess.run([work/'menu-host'],check=True)
-    for bad in ('#include "../lib/missing.h"', '$int 0x40'):
+    for bad in ('#include "../lib/missing.h"', '$int 0x40','DSBYTE[a[b]','DSBYTE[p] >< 5;'):
         try:
             translate(bad)
         except ValueError:
@@ -222,6 +223,11 @@ void main() {
     download.write_bytes((HERE/'cmm/download.c').read_bytes().replace(b':PORT/',b':'+str(server.server_address[1]).encode()+b'/'))
     http = work/'http.c'
     http.write_bytes((HERE/'cmm/http.c').read_bytes().replace(b':PORT/',b':'+str(server.server_address[1]).encode()+b'/'))
+    tag = work/'tag.c'
+    tag.write_bytes((HERE/'cmm/tag.c').read_bytes().replace(
+        b'// TAG_SOURCE',(ROOT/'user/webview/tag.cmm').read_bytes()))
+    tag_flags=tuple(arg for name in ('get_next_param','ps','pe','initial_pe','fixeq','val','attr')
+                    for arg in ('--address',name))
     cache = work/'cache.c'
     cache.write_bytes((ROOT/'user/webview/cache-index.cmm').read_bytes()+b'\n'+
                       (HERE/'cmm/files.c').read_bytes())
@@ -261,6 +267,7 @@ void main() {
                              ('dltest',download,()),
                              ('dlcmm',ROOT/'user/dl/dlcmm.c',()),
                              ('cache',cache,cache_flags),
+                             ('tag',tag,tag_flags),
                              ('webcfg',work/'web.c',()),
                              ('dlcfg',work/'dl.c',('--pointer','section','--pointer','path')),
                              ('controls', HERE/'cmm/controls.c', ()),
@@ -437,32 +444,48 @@ void main() {
             '/raw.bin?one','/raw.bin?two','/raw.bin','/raw.bin','/named'],server.requests
         server.requests.clear()
         launch('dlcmm')
-        ui.wait('C-- Download Manager',text(127,146,'http:','000000','ffffff'))
+        # DL chooses its initial position once. Locate the address field
+        # by a nonblank glyph row and verify the full label before clicking.
+        glyph=HW['runtime']['glyph_line']('http:',bytes(3),bytes.fromhex('ffffff'))
+        def download_manager(frame):
+            width=5*24
+            row=next(i for i in range(16) if 0 in glyph[i*width:(i+1)*width])
+            needle=glyph[row*width:(row+1)*width]
+            start=0
+            while (at:=frame.find(needle,start))>=0:
+                start=at+1
+                y,x=divmod(at//3,1024)
+                y-=row
+                if at%3 or not (127<=x<427 and 146<=y<446): continue
+                if text(x,y,'http:','000000','ffffff')(frame):
+                    return x-127,y-146
+            return False
+        dx,dy=ui.wait('C-- Download Manager',download_manager)
         ui.key('ctrl-a')
         for ch in 'http://10.0.2.2:'+str(server.server_address[1])+'/chunk.bin':
             ui.key(HTTP['KEYS'].get(ch,ch))
         ui.key('ret')
         def visible_saved(f):
             try:
-                i=3*(1024*181+615)
+                i=3*(1024*(181+dy)+615+dx)
                 return (f[i:i+3]==bytes.fromhex('74da00') and
                         fat['Fat32'](disk.read_bytes(),long_names=True).read('/Downloads/chunk.bin')==b''.join(HTTP['CHUNKS']))
             except fat['Fat32Error']:
                 return False
         ui.wait('interactive C-- download',visible_saved)
-        ui.click(521,235)  # New download
+        ui.click(521+dx,235+dy)  # New download
         for key in ('ctrl-a','ctrl-v','ret'):
             ui.key(key)
         assert server.cancel_started.wait(10),server.requests
         def receiving(f):
-            i=3*(1024*181+150)
+            i=3*(1024*(181+dy)+150+dx)
             return f[i:i+3]==bytes.fromhex('297ffd')
         ui.wait('C-- DL received partial data',receiving)
-        ui.wait('C-- DL live status',text(125,198,'Downloading... 0.0 MB received (',bg='ddd7cf'))
-        ui.click(372,235)  # Cancel
+        ui.wait('C-- DL live status',text(125+dx,198+dy,'Downloading... 0.0 MB received (',bg='ddd7cf'))
+        ui.click(372+dx,235+dy)  # Cancel
         ui.wait('C-- DL reset after cancellation',lambda f:not receiving(f))
         server.finish_cancel.set()
-        ui.click(624,112)
+        ui.click(624+dx,112+dy)
         v=fat['Fat32'](disk.read_bytes(),long_names=True)
         assert 'cancel.bin' not in {e.name.lower() for e in v.readdir('/Downloads')}
         assert [r[1] for r in server.requests]==['/chunk.bin','/cancel.bin']
@@ -582,6 +605,13 @@ void main() {
         ui.wait('shared checkbox image',lambda f:all(
             pixel(f,101+i%13,115+i//13)==sprite[3*i:3*i+3][::-1] for i in range(169)))
         ui.click(418,82)
+        launch('tag')
+        def parsed(_):
+            try:
+                return fat['Fat32'](disk.read_bytes()).read('/TAG.OK')==b'OK'
+            except fat['Fat32Error']:
+                return False
+        ui.wait('WebView tag parser, exchange and random bounds',parsed)
         launch('cache')
         def saved(_):
             try:

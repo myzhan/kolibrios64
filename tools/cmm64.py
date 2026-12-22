@@ -84,7 +84,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
             if header not in patterns:
                 patterns.append(header)
             return ''
-        if header not in ('../lib/window.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
+        if header not in ('../lib/window.h','../lib/random.h','../lib/timers.h','../lib/fs.h','../lib/gui.h',
                           '../lib/array.h','../lib/collection.h','../lib/io.h','../lib/obj/libini.h','../lib/dll.h',
                           '../lib/gui/menu.h','../lib/mouse.h','../lib/ipc.h','../lib/strings.h','../lib/obj/proc_lib.h','../lib/obj/http.h','../lib/obj/iconv.h','../lib/obj/box_lib.h','../lib/clipboard.h'):
             raise ValueError(f'no native C-- binding for {header}')
@@ -150,7 +150,7 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     for name in addresses:
         if not re.fullmatch(r'[A-Za-z_]\w*', name):
             raise ValueError('invalid address identifier: '+name)
-        src = re.sub(r'\bdword\s+'+name+r'\b', 'addr '+name, src)
+        src = re.sub(r'\bdword\s+((?:\w+::)?)'+name+r'\b', r'addr \g<1>'+name, src)
     for name in pointers:
         if not re.fullmatch(r'[A-Za-z_]\w*', name):
             raise ValueError('invalid pointer identifier: '+name)
@@ -189,12 +189,44 @@ def translate(source, addresses=(), pointers=(), *, bindings=None):
     src = re.sub(r'#(?!define\b|undef\b|if\b|ifdef\b|ifndef\b|endif\b|else\b)(\w+)', r'((addr)&\1)', src)
     src = re.sub(r'@(\w+)(?=\s*\()', r'\1', src)
     src = re.sub(r'\b(\w+)\s+stdcall\s*\(', r'\1(', src)
-    def access(m):
-        kind = m[1].lower()
-        if bindings and '../lib/ipc.h' in bindings and kind != 'byte':
-            kind = 'cmm_packed_'+kind
-        return '(*('+kind+' *)(addr)('+m[2]+'))'
-    src = re.sub(r'\b(?:DS|ES)(BYTE|WORD|DWORD|QWORD)\[([^\[\]]+)\]', access, src)
+    # Exchange is a statement, including after an unbraced IF. Keep each
+    # operand intact until the runtime takes its address exactly once.
+    if '><' in src:
+        # Hide complete index expressions while retaining source offsets.
+        masked=list(src)
+        depth=0
+        for i,ch in enumerate(src):
+            if ch==']': depth-=1
+            if depth: masked[i]=' '
+            if ch=='[': depth+=1
+        lvalue = r'\b[a-zA-Z_]\w*(?:\s*\.\s*\w+|\s*\[ *\])*'
+        exchanges=re.finditer('('+lvalue+r')\s*><\s*('+lvalue+r')\s*;', ''.join(masked))
+        for m in reversed(list(exchanges)):
+            lhs,rhs=(src[m.start(k):m.end(k)] for k in (1,2))
+            src=src[:m.start()]+f'CMM_EXCHANGE({lhs},{rhs});'+src[m.end():]
+        if '><' in src:
+            raise ValueError('unsupported exchange operands')
+    # Ordinary array indexes and DS/ES addresses can nest inside each other.
+    parts, stack, last = [], [], 0
+    for m in re.finditer(r'\b(?:DS|ES)(BYTE|WORD|DWORD|QWORD)\s*\[|\[|\]',src):
+        parts.append(src[last:m.start()])
+        if m[1]:
+            kind=m[1].lower()
+            if bindings is not None and kind!='byte':
+                kind='cmm_packed_'+kind
+            parts.append('(*('+kind+' *)(addr)(')
+            stack.append('))')
+        elif m[0]=='[':
+            parts.append('[')
+            stack.append(']')
+        else:
+            if not stack:
+                raise ValueError('unmatched closing bracket')
+            parts.append(stack.pop())
+        last=m.end()
+    if stack:
+        raise ValueError('unclosed array or memory access')
+    src=''.join(parts)+src[last:]
     body = re.sub(r'__CMM_LITERAL_(\d+)__', lambda m: literals[int(m[1])], src)
     return '\n'.join([*(pattern_source(Path(h).name) for h in patterns), body])
 
@@ -237,6 +269,8 @@ def translation_unit(source, addresses, pointers):
     bindings = set()
     body = translate(source, addresses, pointers, bindings=bindings)
     runtime = RUNTIME.read_text()
+    if '../lib/random.h' in bindings:
+        runtime += '\n'+RUNTIME.with_name('random.h').read_text()
     masked = LEX.sub(lambda m: ' '*len(m[0]), body)
     if re.search(r'\bmouse\s*\.\s*vert\b', masked):
         runtime = '#define CMM_VERTICAL_SCROLL 1\n'+runtime
@@ -259,8 +293,8 @@ def translation_unit(source, addresses, pointers):
     uses_ini = re.search(r'\b(?:_ini|cmm_load_ini|cmm_enum_keys|cmm_enum_sections)\b', masked)
     uses_fs = re.search(r'\b(?:cmm_get_ini|cmm_read_file|file_exists|dir_exists|real_dir_exists|get_file_size|GetFileInfo|ReadDir|ReadFile|CreateFile|WriteFile|CreateDir|DeleteFile|RunProgram)\s*\(', masked)
     uses_strings = '../lib/strings.h' in bindings or re.search(
-        r'\b(?:strlwr|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
-    if not uses_strings and not uses_ipc and not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
+        r'\b(?:strlwr|strtrim|strltrim|strrtrim|strchrw|chrlnum|__isWhite|strnlen|strncmp|strcmpi|strchr|strrchr|strstr|strstri|replace_char|strcpy|strcat|strncpy|strncat|chrcat)\s*\(', masked)
+    if not re.search(r'\b(?:malloc|free)\s*\(', masked) and not uses_strings and not uses_ipc and not uses_proc and not uses_iconv and not uses_clip and not uses_http and not uses_ini and not uses_fs and not re.search(r'::|\b(?:collection_int|collection|Array|Dictionary)\b|\.\s*\w+\s*\(', masked):
         return 'c', runtime+'\n'+body
     # Namespace-qualified definitions supply argument types omitted from
     # C-- class declarations. Keep forward calls (including #callbacks) valid.
