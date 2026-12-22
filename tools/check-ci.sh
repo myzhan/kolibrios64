@@ -52,7 +52,7 @@ wait_host_slot() {
 
 run_qemu_desktop() {
     run_check desktop python3 tests/stage2-desktop/check-packaged-desktop.py "$art/desktop" --bin-dir "$bin" --resize
-    run_check notify python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notify thashview marble
+    run_check notify python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notify thashview marble event-apps
     run_check colorref python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 colorref
     run_check asciivju python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 asciivju
     run_check graphics python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 iconedit imgf img-transform log-el unrtf man2html mgb copyr files-batch unimg animage kiv-png kiv-jpeg zsea reshare scrv newfract qjulia life life2 cslide transp latency 3dspiral

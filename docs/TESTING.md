@@ -542,20 +542,15 @@ python3 tests/stage2-desktop/check-mixer.py /tmp/k64-mixer --bin-dir build/fasm2
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 tinybasic` 在 QEMU 中运行带 CRLF 和无换行末尾的 BASIC 文件，核对 GOSUB、算术求值、FAT32 会话记录、退出和重启。用例也直接调用 Terminal 的 `--exec`，检查带引号的程序路径、外部 IL 清单输出和 Ctrl+D。`python3 tools/gen-tinybasic.py` 从工作区的 32 位源码重新生成解释器的汇编，原始文件可用 `--original` 指定。
 
-## QEMU Timer、Base Converter 与原生事件等待
-
-以普通构建启动 QEMU。另开终端运行检查器，完成后用 Ctrl-C 退出 QEMU。
+## QEMU Timer、Uptime 与 Base Converter
 
 ```sh
-python3 tools/run-qemu-debug.py --desktop --display none \
-    --art-dir build/test-qemu/event-apps
+python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 event-apps
 ```
 
-```sh
-python3 tests/stage2-desktop/check-event-apps.py build/test-qemu/event-apps
-```
+用例通过“运行”启动 `/sys/timer`，检查初始时间和三个按钮的颜色，用鼠标开始、暂停、继续和复位，读取屏幕数字核对暂停与复位后计时保持停止。再启动 `uptime` 核对开机时长递增，最后通过 `/sys/develop/h2d2b` 检查进制转换器的键鼠操作、移位、非法输入和边界溢出。
 
-用例通过原版菜单启动两款应用，检查 Timer 的计数推进、切回窗口和退出，以及进制转换器的键鼠操作、移位、非法输入和边界溢出。原生探针另检查系统调用 15 的参数校验、立即返回及有限超时。
+`python3 tests/stage2-desktop/check-ventoy-image.py --bin-dir build/fasm2` 从 EFI 分区取出桌面 FAT32 卷，逐项比较安装清单中 `build/user-*/` 下的 BIN 文件和盘内字节，检查只读属性、K64APP01、标志、头长度和入口边界。该检查需要同一轮构建的本地文件。原版路径和 `/PROGRAMS` 路径分别读取，同一构建产物只统计一次。
 
 ## QEMU 时钟、扫描码、剪贴板和截图
 

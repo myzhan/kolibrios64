@@ -1,12 +1,36 @@
 #!/usr/bin/env python3
 """Check the packaged UEFI disk against the inputs used by the desktop build."""
 import argparse
+import json
 from pathlib import Path
 import runpy
 import struct
 
 ROOT = Path(__file__).resolve().parents[2]
 Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
+
+
+def check_programs(desktop):
+    manifest = json.loads((ROOT / 'user/desktop-manifest.json').read_text())
+    installed = {}
+    for path, source in manifest.items():
+        if not (source.startswith('build/user-') and source.endswith('.bin')):
+            continue
+        entry = desktop.resolve(path)
+        assert not entry.is_dir and entry.attr & 1, path
+        data = desktop.read(path)
+        assert data == (ROOT / source).read_bytes(), path
+        # Mirror the native image checks in kernel/app/app.inc.
+        assert len(data) >= 24 and data[:8] == b'K64APP01', path
+        size, start, flags = struct.unpack_from('<IIQ', data, 8)
+        assert not flags & ~3 and size == (40 if flags & 2 else 24), path
+        assert size <= start < len(data), path
+        installed[path.upper()] = source
+    for path in ('/SYS/CPU', '/SYS/DEVELOP/MENU', '/SYS/MEDIA/PIANO',
+                 '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
+        assert path in installed, path
+    assert installed['/SYS/DEVELOP/MENU'] != installed['/PROGRAMS/MENU.BIN']
+    print(f'PASS {len(installed)} native paths, {len(set(installed.values()))} program payloads')
 
 
 def main():
@@ -28,7 +52,8 @@ def main():
         assert esp.read(path) == host.read_bytes(), path
     ramdisk = esp.read('/EFI/RAMDISK.IMG')
     assert ramdisk == (ROOT / 'build/fs-v1/disk-desktop.img').read_bytes()
-    desktop = Fat32(ramdisk)
+    desktop = Fat32(ramdisk, long_names=True)
+    check_programs(desktop)
     # EasyShot writes an uncompressed 1024x768 RGB PNG to the boot volume.
     # Keep enough room for the image, headers and settings after each port.
     free = sum(desktop.fat_entry(c) == 0 for c in range(2, desktop.clusters + 2))

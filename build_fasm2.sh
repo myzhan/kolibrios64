@@ -219,6 +219,7 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         assemble user/shell/shell.asm "$root/build/user-shell/shell.bin"
         mkdir -p "$root/build/user-timer" "$root/build/user-h2d2b"
         assemble user/timer/timer.asm "$root/build/user-timer/timer.bin"
+        assemble user/timer/uptime.asm "$root/build/user-timer/uptime.bin"
         assemble user/h2d2b/h2d2b.asm "$root/build/user-h2d2b/h2d2b.bin"
         python3 "$root/tools/gen-fasm.py" "$fasm2_dir" "$root/build/user-fasm/engine.inc"
         mkdir -p "$root/build/user-tinygl"

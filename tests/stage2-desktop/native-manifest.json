@@ -29,6 +29,8 @@
     "/PROGRAMS/RTDATA.BIN": "build/user-rtdata/rtdata.bin",
     "/PROGRAMS/TERM.BIN": "build/user-terminal/term.bin",
     "/PROGRAMS/SHELL.BIN": "build/user-shell/shell.bin",
+    "/PROGRAMS/UPTIME.BIN": "build/user-timer/uptime.bin",
+    "/SYS/TIMER": "build/user-timer/timer.bin",
     "/PROGRAMS/TIMER.BIN": "build/user-timer/timer.bin",
     "/PROGRAMS/H2D2B.BIN": "build/user-h2d2b/h2d2b.bin",
     "/PROGRAMS/ACLOCK.BIN": "build/user-aclock/aclock.bin",
