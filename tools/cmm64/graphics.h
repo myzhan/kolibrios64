@@ -1,5 +1,7 @@
 // Source-level Kolibri drawing calls. Draw into the same client canvas
 // as buttons and text so a later WaitEvent flush keeps the image.
+extern qword cmm_menu_geometry(void);
+extern int cmm_screen_png(addr path);
 extern qword cmm_workarea(void);
 extern addr cmm_icon_region(unsigned kind,qword minimum);
 static int GetClientTop(void) { return (word)(cmm_workarea()>>16); }

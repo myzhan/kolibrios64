@@ -60,7 +60,37 @@ inflate_source_byte:
         mov     eax,-1
         ret
 end if
+if used cmm_screen_png
+        include 'display-mode.inc'
+        include 'screenshot-buffer.inc'
+        SHOT_PNG = 1
+        include 'screenshot-stream.inc'
+        include 'screenshot-png.inc'
+; SysV RDI = path. Preserve the PNG writer's nonvolatile registers.
+cmm_screen_png:
+        push    rbx
+        push    r12
+        push    rdi
+        call    take_snapshot
+        test    eax,eax
+        jnz     .out
+        mov     rsi,[rsp]
+        call    write_snapshot
+        mov     ebx,eax
+        mov     edi,SYSTEM_SCREEN_DROP
+        call    system_call
+        mov     eax,ebx
+.out:
+        pop     rdi
+        pop     r12
+        pop     rbx
+        ret
+end if
 virtual at 0x100600000
+if used cmm_screen_png
+        snapshot_storage
+        align 16
+end if
 if used cmm_inflate
         cmm_png_pos rq 1
         cmm_png_end rq 1

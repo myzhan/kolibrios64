@@ -1,3 +1,3 @@
-; Native EasyShot port.
-SHOT_PNG = 1
-include '../common/screenshot.inc'
+; Native C-- port of misc/easyshot.c. Regenerate with tools/cmm64.py.
+include '../common/cmm64.inc'
+include 'core.inc'

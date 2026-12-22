@@ -63,6 +63,18 @@ if (CopyScreen(#crop,20,30,100,50)) {
 - 可沿用 `img_encode stdcall(image, format, 0); data=EAX; size=ECX;`，声明 `addr data;` 和 `dword size;`。失败时两个结果都为零。使用完调用 `free(data)`。可参考 `tests/stage2-desktop/cmm/img-export.cmm`。
 - `img_flip` 支持水平和垂直翻转，`img_rotate` 支持顺时针 90、180、270 度。图像句柄和像素地址都保持有效。旋转后调用对象的 `set_vars()` 更新缓存宽高。
 
+### EasyShot 桌面应用
+
+桌面菜单和 `/SYS/EASYSHOT` 使用 `user/easyshot/easyshot.c` 生成的原生程序。Enter 或 Screenshot 临时隐藏窗口并按设定延时截图。Record 或 F2 切换定时截图，录制期间窗口保持可见。右侧菜单按钮可展开目录输入框和文件夹选择器。上下方向键或加减按钮调整延时，范围为 0 到 10 秒。连续截图的最短间隔是 1 秒。Esc 退出。
+
+根目录从 `/EASY0001.PNG` 开始编号，其他目录从 `scr_1.png` 开始。程序跳过已有文件，目录不存在时停止录制。Ctrl+Print Screen 传入 `DIRECT`，静默保存一张截图后退出。
+
+```sh
+python3 -B tools/cmm64.py user/easyshot/easyshot.c --emit asm -o user/easyshot/core.inc
+```
+
+`cmm_screen_png(#path)` 在同一份快照上逐批读取像素并写入新文件，返回零表示成功。与 Screenshooter 共用 `user/common/screenshot-stream.inc` 中的快照和写盘逻辑。只有全部数据写完才提交，失败时取消写入。这个接口无需在进程堆里同时保存整幅画面和编码结果。
+
 ## 控制台和菜单示例
 
 在桌面“运行”输入 `console`，原版示例会显示蓝底白字的 Console test，按 Enter 或 Esc 关闭。运行 `math` 后输入表达式并回车，空行退出。沿用上游从右向左的整数求值顺序，例如 `8-3-2` 得到 7。也可用 `math /TEST.TXT` 读取文件首行。运算使用 32 位无符号整数，结果按有符号十进制显示。除零或递归次数超过 128 时显示 Invalid expression。

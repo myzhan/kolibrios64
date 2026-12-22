@@ -300,7 +300,7 @@ def translation_unit(source, addresses, pointers):
     uses_background = re.search(r'\b(?:SetBackgroundImage|BG_\w+|DRAW_DESKTOP_BG_\w+)\b',masked)
     uses_img = '../lib/obj/libimg.h' in bindings
     if uses_img or '../lib/gui/reshare.h' in bindings or re.search(
-            r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|CopyScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
+            r'\b(?:GetClientTop|GetClientHeight|GetSkinHeight|GetPixelColorFromScreen|cmm_screen_png|CopyScreen|PutPixel|DrawWideRectangle|DefineUnDragableWindow|PutImage|PutPaletteImage|draw_icon_\w+)\s*\(',masked):
         runtime += '\n'+RUNTIME.with_name('graphics.h').read_text()
     uses_console = '../lib/obj/console.h' in bindings
     if '../lib/list_box.h' in bindings:

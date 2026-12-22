@@ -8340,6 +8340,15 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 
 ---
 
+## 989. EasyShot 切换到原版 C-- 界面
+
+- 根据 misc/easyshot.c 移植 Screenshot、Record、Stop recording、延时和目录设置，直接替换 /PROGRAMS/EASYSHOT.BIN 和 /SYS/EASYSHOT 共用的入口。保留 F2 切换录制、上下键调节延时和 Ctrl+Print Screen 传 DIRECT 静默截图。连续截图按 100 Hz 时钟计算到期时间，鼠标活动不会重置倒计时。
+- 根目录沿用 K64 的 EASY0001.PNG 命名，其他目录用原版 scr_1.png 命名。单次截图隐藏本窗口，定时录制保持可见。目录编辑使用 BoxLib，目录选择使用 Proc_lib。原先共用的预览面板保留在 Screenshooter。
+- 两个程序共用 screenshot-buffer.inc 和 screenshot-stream.inc。C-- 通过 cmm_screen_png 调用现有 PNG 分批写入和只创建新文件的提交逻辑，避免全屏位图与编码副本同时占用堆。
+- QEMU 截图专项通过。使用临时 FAT32 盘验证手动与定时截图、目录选择器、缺失目录、连续编号、快捷键及 FAT 镜像一致性。核对 1024×768 的截图取样点，并比较 801×601 和 1367×793 的 PNG、BMP 解码像素。未跑全系统回归。
+
+---
+
 ## 附：待核实事项
 
 1. **32 位引导扇区源文件位置**：`kolibrios/kernel/trunk/build.sh` 引用

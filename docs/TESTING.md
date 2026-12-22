@@ -534,9 +534,9 @@ python3 tests/stage2-desktop/check-event-apps.py build/test-qemu/event-apps
 | `check-clocks-input.py` | `--rtc-base 2024-01-23T03:15:00` | 两款时钟的 RTC 显示和刷新，普通与 E0 扩展扫描码，最近 16 条历史。 |
 | `check-clipboard.py` | 默认 | 光标移动和选区，应用间复制、剪切和粘贴，历史文本/十六进制、打开 Tinypad、拒绝过期条目和删除。 |
 | `check-magnify.py` | 默认 | 放大结果与原像素一致，边缘取样和按键冻结。 |
-| `check-capture.py` | `--disk <桌面盘副本>` | 原生截图预览、BMP、PNG 与定时录制，从 FAT32 读取并解码真实文件，另检查 801×601 和 1367×793 的 BMP 行填充、PNG 尾行和像素。宿主需要 Pillow。 |
+| `check-capture.py` | `--disk <桌面盘副本>` | Screenshooter 预览和 BMP、EasyShot 手动及定时截图、选择目录、无效路径、连续编号和 Ctrl+Print Screen。用 Pillow 从 FAT32 读取并解码真实文件，另检查 801×601 和 1367×793 的 BMP 行填充、PNG 尾行和像素。 |
 
-前三个检查器接收 `art_dir` 参数，截图检查器额外接收该会话的磁盘路径。启动时使用 `--disk` 指定桌面盘副本，再另开终端检查。
+前三个检查器接收 `art_dir` 参数，截图检查器额外接收该会话的磁盘路径。请用尚未保存过截图的桌面盘副本，预留至少 26 MiB 可用空间供 10 张截图使用。启动时使用 `--disk` 指定桌面盘副本，再另开终端检查。
 
 ```sh
 art=build/test-qemu/capture

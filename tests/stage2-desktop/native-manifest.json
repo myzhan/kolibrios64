@@ -16,6 +16,8 @@
     "/PROGRAMS/EXEIMP.BIN": "build/native-test/exeimp.bin",
     "/PROGRAMS/EXEMISS.BIN": "build/native-test/exemiss.bin",
     "/PROGRAMS/EXEBAD.BIN": "build/native-test/exebad.bin",
+    "/LIB/BOXLIB.K64": "build/user-boxlib/boxlib.k64",
+    "/LIB/PROC_LIB.K64": "build/user-proc-lib/proc_lib.k64",
     "/LIB/TINYGL.K64": "build/user-tinygl/tinygl.k64",
     "/LIB/UNICODE.K64": "build/user-libunicode/unicode.k64",
     "/PROGRAMS/CALENDAR.BIN": "build/user-calendar/calendar.bin",

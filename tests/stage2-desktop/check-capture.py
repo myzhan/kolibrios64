@@ -61,11 +61,22 @@ def check(art, disk):
         return wait(name, lambda: probe(runtime['logical_capture'](art, f'capture-{name}.ppm')),
                     timeout=timeout)
 
+    font=(runtime['REPO']/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
+    def easy_status(image,value):
+        # Original C-- window at (screen.w-400, screen.h/3), 24px title.
+        pixels=crop(image,642,333,len(value)*8,16)
+        bg=pixels[:3]
+        return all((pixels[i*3:i*3+3]!=bg)==bool(on) for i,on in enumerate(
+            font[16*c+y]&(1<<x) for y in range(16) for c in value.encode() for x in range(8)))
+
     def open_app(row, title):
         click(32, 754)
         click(100, 570)
         click(300, row)
-        frame(title, lambda image: has_text(image, 216, 242, title, TITLE))
+        if title=='EasyShot':
+            frame(title, lambda image: easy_status(image,'Ready.'))
+        else:
+            frame(title, lambda image: has_text(image, 216, 242, title, TITLE))
 
     open_app(648, 'Screenshooter')
     key('down')
@@ -80,15 +91,42 @@ def check(art, disk):
 
     open_app(674, 'EasyShot')
     key('ret')
-    frame('png-saved', lambda image: has_text(image, 216, 260, '/EASY0001.PNG', MUTED), timeout=60)
+    frame('png-saved', lambda image: easy_status(image,'/EASY0001.PNG'), timeout=60)
     key('f2')
-    frame('record-enable', lambda image: has_text(image, 216, 260, 'Recording desktop frames', MUTED))
-    frame('record-save', lambda image: has_text(image, 216, 260, '/EASY0002.PNG', MUTED), timeout=60)
+    frame('record-enable', lambda image: easy_status(image,'Recording desktop frames'))
+    frame('record-save', lambda image: easy_status(image,'/EASY0002.PNG'), timeout=60)
     key('f2')
-    frame('record-disable', lambda image: has_text(image, 216, 260, 'Ready', MUTED))
+    frame('record-disable', lambda image: easy_status(image,'Ready.'))
+    click(858,311)
+    frame('settings', lambda image: crop(image,730,440,80,1)==bytes.fromhex('ffffff')*80)
+    click(930,446)
+    def picker(image):
+        rgb=runtime['parse_ppm'](image)[2]
+        return any(runtime['caption_at'](rgb,'Choose folder',x,y)
+                   for x,y in ((200,204),(328,324),(328,320)))
+    frame('folder-picker',picker)
+    key('f4')
+    frame('folder-chosen',lambda image:not picker(image) and easy_status(image,'Ready.'))
+    click(673,445)
+    key('end')
+    key('z')
+    key('ret')
+    frame('missing-path',lambda image:easy_status(image,'Saving directory not found'))
+    key('backspace')
+    for ch in 'programs':
+        key(ch)
+    click(830,391)  # reduce delay to zero
+    click(684,312)
+    frame('custom-path', lambda image: easy_status(image,'/programs/scr_1.png'),timeout=60)
+    key('ret')
+    frame('next-path', lambda image: easy_status(image,'/programs/scr_2.png'),timeout=60)
     key('esc')
 
     volume = native['Fat32'](disk.read_bytes())
+    for path in ('/PROGRAMS/SCR_1.PNG','/PROGRAMS/SCR_2.PNG'):
+        with Image.open(BytesIO(volume.read(path))) as image:
+            assert image.size==(1024,768)
+            image.verify()
     for file, kind in (('/SHOT0001.BMP', 'BMP'), ('/EASY0001.PNG', 'PNG'), ('/EASY0002.PNG', 'PNG')):
         blob = volume.read(file)
         with Image.open(BytesIO(blob)) as image:
@@ -99,7 +137,7 @@ def check(art, disk):
             rgb = image.convert('RGB')
             points = [(32, 24), (25, 23), (55, 20), (990, 690), (15, 420)]
             if file != '/EASY0002.PNG':
-                points.append((400, 300))  # the manual capture must hide its own window
+                points.append((680, 308) if kind=='PNG' else (400, 300))  # the manual capture must hide its own window
             for x, y in points:
                 if bytes(rgb.getpixel((x, y))) != crop(initial, x, y, 1, 1):
                     raise ValueError(f'{file} differs from the logical desktop at ({x}, {y})')
@@ -147,6 +185,14 @@ def check(art, disk):
                     raise ValueError(f'odd PNG and BMP differ in {rect}')
         native['check_mirrors'](native['Fat32'](disk.read_bytes()))
         print(f'PASS: {width}x{height} BMP padding, PNG final row and decoded pixels')
+
+
+    key('ctrl-print')
+    direct=wait('direct hotkey',lambda: saved('/EASY0005.PNG'),timeout=60)
+    with Image.open(BytesIO(direct)) as image:
+        assert image.size==(1367,793)
+        image.verify()
+    print('PASS: Ctrl+Print Screen direct PNG at current resolution')
 
 
 if __name__ == '__main__':
