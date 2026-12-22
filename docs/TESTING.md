@@ -1877,8 +1877,8 @@ python3 tools/run-qemu-debug.py --desktop --disk "$art/disk.img" --art-dir "$art
 
 ## 文件管理器与浮点转换
 
-- `python3 user/eolite/check.py` 测试设置解析和字体等逻辑。`python3 tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在临时 FAT32 盘上启动 Eolite，检查中键导航、双窗口增删后的空闲刷新与选中项保留、F1 单选、多选混合属性与递归修改，验证 F10 保存后重新启动能恢复设置，并核对 APP.INI 中其他应用的内容。还检查后台复制、移动、删除、父窗口刷新及同名文件的跳过、替换和记住选择。目录合并覆盖嵌套目录、只读目标、跳过文件保留和源目录清理。关机后直接核对 FAT32 文件内容。
-- `python3 tests/stage2-desktop/check-kfm2.py --bin-dir build/fasm2` 检查双栏文件管理器后台任务，关机后直接读取 FAT32 核对源文件、覆盖结果和目录合并。
+- `python3 user/eolite/check.py` 测试设置解析、字体及属性页复制路径的内容和失败反馈。`python3 tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在临时 FAT32 盘上启动 Eolite，检查中键导航、双窗口增删后的空闲刷新与选中项保留、F1 单选、多选混合属性与递归修改，验证 F10 保存后重新启动能恢复设置，并核对 APP.INI 中其他应用的内容。还检查后台复制、移动、删除、父窗口刷新及同名文件的跳过、替换和记住选择。目录合并覆盖嵌套目录、只读目标、跳过文件保留和源目录清理。关机后直接核对 FAT32 文件内容。
+- `python3 tests/stage2-desktop/check-kfm2.py --bin-dir build/fasm2` 检查双栏文件管理器后台任务，关机后直接读取 FAT32 核对源文件、覆盖结果和目录合并。和 `check-menu-launch.py` 共用 `kfm2_visible`，根据默认主题的活动路径栏和一排十个蓝绿功能键识别窗口。`python3 -B user/kfm2/check.py` 另测浅色与深色主题，以及不同窗口宽度下的按键边界。
 
 - `python3 user/kfm2/check.py` 用宿主模拟文件系统检查双栏、排序、图标、选项和第六卷。`python3 tests/stage2-desktop/check-menu-launch.py` 在 QEMU 检查左上角的 KFM2 图标、Tab 切换活动面板、KFar 图标和 MENU.DAT 级联启动。相邻的 Eolite 图标启动独立单栏程序，检查按下方向键后高亮行变化。Files 用例从 System → File Managers → Files 启动，路径坐标统一在 `check-runtime.py` 的 `FILES_CLICKS`。
 - `python3 tests/stage2-desktop/check-kfar.py` 验证查看器查找逻辑。`python3 tests/stage2-desktop/check-kfar-editor.py --bin-dir build/fasm2` 检查 F7、Shift+F7、文本和十六进制高亮、未命中提示、编辑保存、F8 编码切换和 Shift+F8 菜单。

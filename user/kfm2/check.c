@@ -10,9 +10,15 @@ static char tool[96],argument[4096];
 static Pane pair[2];
 static long tick;
 static unsigned long storage[FT_CAP/8],revision;
-static int fail_spawn,fail_push,child_busy,loaded;
+static int fail_spawn,fail_push,child_busy,loaded,dark;
 
 long native_call(long n,long a,long b,long c,long d) {
+    if (n==SYS_SYSTEM && a==120 && dark) {
+        const unsigned theme[10]={[3]=0x243648,[4]=0xffffff,[5]=0x14181c,[9]=0x445566};
+        assert(c==sizeof theme);
+        memcpy((void *)b,theme,sizeof theme);
+        return sizeof theme;
+    }
     if (n==SYS_PROCESS && a==26) {
         copy_text(tool,sizeof tool,(char *)b);
         copy_text(argument,sizeof argument,(char *)c);
@@ -146,6 +152,15 @@ int main(void) {
             apply_settings(flags);
             draw_kfm2();
             assert(function_x(COMMANDS)==WIDTH);
+            for (int j=0;j<COMMANDS;j++) {
+                int x=function_x(j)+1;
+                const unsigned *row=frame+(HEIGHT-17)*WIDTH+x;
+                assert(row[2]==0x6060ff && row[j==9?20:14]==0x00aa00);
+            }
+            dark=1;
+            draw_kfm2();
+            assert(frame[(HEIGHT-17)*WIDTH+3]==0x243648);
+            dark=0;
         }
         free(frame);
     }

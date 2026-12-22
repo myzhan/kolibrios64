@@ -173,6 +173,9 @@ def check(art, bin_dir):
         selected(2)
         ui.key('f1')
         label('/watch/C.TXT', 83, 255, 'e9edf2', '263b4c')
+        label('Copy path (C)',393,230,'e9edf2','365672')
+        ui.key('c')
+        label('Copied',275,230,'acbccd','263b4c')
         ui.key('esc')
         ui.key('esc')
 
@@ -194,6 +197,10 @@ def check(art, bin_dir):
         ui.key('f1')
         label('[-]', 387, 277, 'ade8f4', '263b4c')
         label('[-]', 387, 295, 'ade8f4', '263b4c')
+        label('Copy folder path (C)',393,230,'e9edf2','365672')
+        ui.click(407,236)
+        ui.move(810,650)
+        label('Copied',275,230,'acbccd','263b4c')
         ui.key('s')
         ui.key('ret')  # System on top-level entries only.
         ui.key('home')

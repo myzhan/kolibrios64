@@ -1,6 +1,13 @@
 // Eolite 5.34, single list. Process a worker request before opening a window.
 #define SINGLE_LIST 1
+static void box_button(int x,int y,int w,int h,int pressed);
+static void file_icon2(int x,int y,const Item *item);
+static void panel_path(int x,int y,int width,dword ink,const char *path);
+static void draw_popup(void);
+static void draw_options(void);
+#include "view.cmm"
 #include "settings.cmm"
+#include "property-dialog.cmm"
 #include "options.cmm"
 #include "navigation.cmm"
 static void run_manager(void);

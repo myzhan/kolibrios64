@@ -14,6 +14,19 @@ def pixels(rgb, xy):
     return tuple(tuple(rgb[i:i + 3]) for x, y in xy for i in [3 * (1024 * y + x)])
 
 
+def kfm2_visible(rgb):
+    # Default theme. The top interior row of each of the ten function
+    # buttons has a blue number field immediately before its green label.
+    if rgb.count(bytes.fromhex('01699c')) <= 3000:
+        return False
+    strip = bytes.fromhex('6060ff')*12 + bytes.fromhex('00aa00')*12
+    start = rgb.find(strip)
+    if start < 0:
+        return False
+    row = start//3072*3072
+    return rgb[row:row+3072].count(strip)==10
+
+
 def editor_title(rgb, name):
     glyphs = runtime['glyph_line'](name, bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
     row_bytes = len(name)*8*3

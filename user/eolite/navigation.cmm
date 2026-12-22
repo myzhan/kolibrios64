@@ -1,3 +1,60 @@
+// Eolite.c ProceedMouseGestures. The event loop polls while held.
+static int middle_down;
+static int middle_gesture(int xy,dword buttons) {
+    static int middle_x,middle_y;
+    IF (dialog!=BROWSE || xy<0 || (buttons&(1|2|256|512))) {
+        middle_down=0;
+        RETURN 0;
+    }
+    int x=xy&65535,y=(dword)xy>>16;
+    IF (buttons&1024) {
+        middle_x=x;
+        middle_y=y;
+        middle_down=(buttons&4)!=0;
+        scroll_pane=-1;
+        last_click=0;
+        RETURN 0;
+    }
+    IF (!middle_down) RETURN 0;
+    // Include the release position, but consume at most one gesture per press.
+    IF (!(buttons&4)) middle_down=0;
+    int dx=x-middle_x,dy=y-middle_y;
+    int horizontal=dx<0?-dx:dx;
+    int vertical=dy<0?-dy:dy;
+    IF (horizontal>vertical) {
+        IF (horizontal<=150) RETURN 0;
+        history_go(dx>0);
+    } ELSE {
+        IF (dy>=-100) RETURN 0;
+        go_parent(panes);
+    }
+    middle_down=0;
+    RETURN 1;
+}
+
+// EventRefreshDisksAndFolders. Wait 150 idle ticks after activity or a
+// worker refresh and leave marked files intact.
+static int idle_refresh(int busy) {
+    static qword last;
+    qword now=clock_ticks();
+    IF (busy || dialog!=BROWSE || scroll_pane>=0 || middle_down || worker_pid) {
+        last=now;
+        RETURN 0;
+    }
+    IF (now-last<150) RETURN 0;
+    last=now;
+    IF (panes->truncated || !panes->path[0] || panes->volume>=OPTICAL_FIRST ||
+        marked_count(panes)) RETURN 0;
+    long count=folder_count(panes->path);
+    IF (count<0) RETURN 0;
+    // The parent row is present only below the root.
+    qword rows=(qword)count+!root_path(panes);
+    IF (!panes->failed && rows==panes->count) RETURN 0;
+    refresh_pane(panes);
+    last_click=0;
+    RETURN 1;
+}
+
 static void open_argument(const char *arg) {
     build_devices();
     int properties=arg[0]=='-' && arg[1]=='p' && arg[2]==' ';

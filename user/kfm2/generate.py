@@ -104,12 +104,13 @@ def manager_source(app, backend):
     # Keep Pane and the transfer state in one translation unit with the
     # C-- event handlers so there is no duplicated structure ABI.
     shared = HERE.parent/'eolite'
-    source = cmm64.read_source(shared/'selection.cmm')
+    source = cmm64.read_source(shared/'file-actions.cmm')
+    source += '\n' + cmm64.read_source(shared/'selection.cmm')
     source += '\n' + cmm64.read_source(shared/'worker-launch.cmm')
     source += '\n' + cmm64.read_source(app/(app.name+'.cmm'))
-    for part in ('pane-input.cmm', 'commands.cmm', 'events.cmm'):
+    for part in ('panel.cmm', 'pane-input.cmm', 'commands.cmm', 'events.cmm'):
         source += '\n' + cmm64.read_source(shared/part)
-    return backend + '\ntypedef unsigned dword; typedef unsigned long qword;\n' + cmm64.translate(source)
+    return backend + '\ntypedef unsigned char byte; typedef unsigned dword; typedef unsigned long qword;\n' + cmm64.translate(source)
 
 
 def build_manager(app, backend, clang):

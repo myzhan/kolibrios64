@@ -1,0 +1,36 @@
+// External viewers and clipboard actions shared with KFM2.
+static void spawn_tool(const char *tool,const char *argument) {
+    IF (OS(SYS_PROCESS,26,tool,argument,0)<0) status="Could not start application.";
+}
+static int jpeg_selected(void) {
+    Item *it=current();
+    IF (!it || it->parent || it->directory) RETURN 0;
+    const char *ext=extension(it->name);
+    RETURN !compare_text(ext,"jpg") || !compare_text(ext,"jpeg") || !compare_text(ext,"jpe");
+}
+static void show_exif(void) {
+    IF (!jpeg_selected()) RETURN;
+    IF (!item_path(source_path,panes+active,current())) {status="Path too long."; RETURN;}
+    spawn_tool("/PROGRAMS/EXIF.BIN",source_path);
+}
+// The native chooser takes a leading tilde. Leave plain Enter on the
+// configured association, including the stock KIV image viewer.
+static void open_with(void) {
+    Item *it=current();
+    IF (!it || it->parent) RETURN;
+    IF (!item_path(source_path,panes+active,it)) {status="Path too long."; RETURN;}
+    IF (it->directory) {spawn_tool("/PROGRAMS/KFM2.BIN",source_path);RETURN;}
+    dword n=ft_length(source_path,PATH_LIMIT);
+    IF (n>PATH_LIMIT-2) {status="Path too long.";RETURN;}
+    FOR (dword i=n+1;i;i--) source_path[i]=source_path[i-1];
+    source_path[0]='~';
+    spawn_tool("/PROGRAMS/FILES.BIN",source_path);
+}
+static void selected_path(dword fn) {
+    Item *it=current();
+    IF (!it || it->parent || (it->directory && fn!=0)) RETURN;
+    IF (!item_path(source_path,panes+active,it)) {status="Path too long."; RETURN;}
+    IF (!fn) status=text_clip_push(source_path,ft_length(source_path,PATH_LIMIT))<0 ?
+                    "Cannot copy path." : "Path copied.";
+    ELSE spawn_tool(fn==3?"/PROGRAMS/HEED.BIN":"/PROGRAMS/CEDIT.BIN",source_path);
+}

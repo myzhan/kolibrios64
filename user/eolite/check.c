@@ -190,7 +190,15 @@ long folder_count(const char *path) {
 long clock_ticks(void){return tick+=100;}
 long kfm_open(const char *path){launches++;return 1;}
 void kfm_text(int x,int y,unsigned c,const char *s){assert(x>=0 && y>=0 && x<WIDTH && y<HEIGHT);}
-long text_clip_push(const char *p,unsigned long n){return n;}
+static char copied_path[PATH_LIMIT];
+static int reject_copy;
+long text_clip_push(const char *p,unsigned long n){
+    if(reject_copy) return -1;
+    assert(n<sizeof copied_path);
+    memcpy(copied_path,p,n);
+    copied_path[n]=0;
+    return n;
+}
 long text_clip_read(void *p,unsigned long n){return -1;}
 long kfm_mutate(unsigned a,const char *b,const char *c,unsigned long d) {
     assert(d==media_generation && b);
@@ -524,6 +532,12 @@ int main(void) {
     assert(panes->selected==2 && panes->count==4);
     key(0x3b,0);
     assert(dialog==FILE_INFO && !attrs.mask);
+    key(0x2e,0);
+    assert(!strcmp(copied_path,"/sys/alpha.txt") && !strcmp(property_copy_notice,"Copied"));
+    reject_copy=1;
+    click(dialog_x()+325,dialog_y()+15);
+    assert(!strcmp(property_copy_notice,"Copy failed") && !attrs.mask);
+    reject_copy=0;
     key(0x23,0);
     assert(attrs.mask==2 && attributes_write("/sys/alpha.txt",0) && saved_attr==35);
     assert(!attributes_write("/sys/alpha.txt",DIRECTORY));
@@ -535,6 +549,11 @@ int main(void) {
     assert(dialog==BROWSE);
     mouse_mods=CTRL;click(401,LIST_TOP+3*ROW_HEIGHT+2);mouse_mods=0;
     assert(marked_count(panes)==2 && current()->marked && !last_click);
+    key(0x3b,0);
+    assert(info.marked==2 && !property_copy_notice);
+    click(dialog_x()+325,dialog_y()+15);
+    assert(!strcmp(copied_path,panes->path));
+    key(1,0);
     eolite_context(391|((LIST_TOP+2*ROW_HEIGHT+2)<<16));
     assert(dialog==FILE_MENU && !paste_only && marked_count(panes)==2);
     for(int i=0;i<3;i++) key(0x150,0);

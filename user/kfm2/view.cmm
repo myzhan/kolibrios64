@@ -1,0 +1,125 @@
+// Eolite dual pane layout and function strip.
+static const char *const labels[]={
+    "Info","Rename","HEX View","Edit","Copy","Move","Folder","Delete","File","Settings"
+};
+static const char *const option_labels[]={
+    "Large icons", "Highlight even lines in list", "Bold file names"
+};
+static dword settings,pending;
+static const char config_path[]="/SETTINGS/KFM2.CFG";
+static int function_x(int id) {
+    // Eolite's DrawFuncButtonsInKfm distributes excess width across the strip.
+    int sum=0,total=0;
+    FOR (int j=0;j<COMMANDS;j++) {
+        int n=0;
+        WHILE (labels[j][n]) n++;
+        total+=6*n;
+        IF (j<id) sum+=6*n;
+    }
+    RETURN sum+id*(WIDTH-total)/COMMANDS;
+}
+static int field_x(int field) {
+    int right=PANE_WIDTH-TRACK;
+    RETURN field==0?0:field==1?right-162:field==2?right-118:field==3?right-66:right;
+}
+static void draw_directory(dword which) {
+    Pane *p=&panes[which];
+    int x=4+which*(WIDTH/2), right=field_x(4);
+    char value[32];
+    box_button(x,SELECTY-1,DDW,DEVH+2,0);
+    kfm_box(x+1,SELECTY,DDW-DEVH,DEVH,PAPER);
+    dword device=p->volume<PHYSICAL_VOLUMES?4:p->volume<IMAGE_FIRST?5:7;
+    bitmap(x+5,SELECTY+2,18,17,kfm2_devices()+device*18*17*3);
+    volume_path(value,p->volume);
+    small(x+25,SELECTY+6,9,INK,value);
+    small(x+DDW-13,SELECTY+6,1,INK,"v");
+    box_button(x+DDW+4,SELECTY-1,PANE_WIDTH-DDW-4,DEVH+2,0);
+    kfm_box(x+DDW+5,SELECTY,PANE_WIDTH-DDW-DEVH-5,DEVH,which==active?BLUE:PAPER);
+    panel_path(x+DDW+9,SELECTY+6,PANE_WIDTH-DDW-DEVH-12,which==active?PAPER:INK,p->path);
+    small(x+PANE_WIDTH-13,SELECTY+6,1,INK,"v");
+    FOR (dword j=0;j<4;j++) {
+        int f=field_x(j),w=field_x(j+1)-f;
+        int selected=(p->sort&3)==j;
+        box_button(x+f,34,w,20,selected);
+        small(x+f+4,40,4,INK,sorts[j]);
+        IF (selected) small(x+f+w-10,40,1,INK,(p->sort&4)?"v":"^");
+    }
+    kfm_box(x,LIST_TOP,right,LIST_HEIGHT,PAPER);
+    FOR (dword i=p->first;i<p->count && i<p->first+VISIBLE_ROWS;i++) {
+        const Item *it=p->items+i;
+        int y=LIST_TOP+(i-p->first)*ROW_HEIGHT, baseline=y+(ROW_HEIGHT-9)/2;
+        int selected=i==p->selected;
+        dword color=selected?(which==active?BLUE:0xe1e9ee):
+                       (settings&STRIPES) && (i&1) ? 0xf3f8fc : PAPER;
+        dword ink=(selected && which==active)?(it->marked?0xffed70:PAPER):it->marked?0xcc2700:INK;
+        kfm_box(x,y,right,ROW_HEIGHT,color);
+        file_icon2(x+2,y+1,it);
+        int left=large_icons?38:24, cells=(field_x(1)-left-2)/6;
+        small(x+left,baseline,cells,ink,it->name);
+        IF (settings&BOLD) small(x+left+1,baseline,cells,ink,it->name);
+        IF (it->parent) CONTINUE;
+        const char *ext=extension(it->name);
+        small(x+field_x(1)+2,baseline,6,ink,it->directory?"<DIR>":ext==it->name?"":ext);
+        IF (!it->directory) {
+            compact_size(value,it->bytes);
+            small(x+field_x(2)+2,baseline,8,ink,value);
+        }
+        IF (it->modified>>16) {
+            date_string(value,it->modified);
+            small(x+field_x(3)+2,baseline,10,ink,value);
+        }
+    }
+    FileScroll s=pane_track(p);
+    kfm_box(x+right,LIST_TOP,TRACK,LIST_HEIGHT,0xf4f4f4);
+    kfm_box(x+right+1,LIST_TOP+s.offset,TRACK-2,s.length,s.limit?EDGE:CHROME);
+    const char *info=p->failed?"Could not open directory.":p->truncated?"Directory truncated.":
+                     which==active ? status : 0;
+    IF (info) small(x+3,HEIGHT-39,(PANE_WIDTH-8)/6,0xa00000,info);
+    ELSE {
+        decimal(value,p->count);
+        small(x+3,HEIGHT-39,6,INK,value);
+        small(x+46,HEIGHT-39,5,INK,"items");
+        decimal(value,marked_count(p));
+        small(x+94,HEIGHT-39,6,INK,value);
+        small(x+138,HEIGHT-39,8,INK,"selected");
+    }
+}
+// Eolite include/gui.h DrawFuncButton. Keep hit testing and drawing
+// on the same edges, also when the client width is odd.
+static void DrawFuncButton(int id,const dword *theme) {
+    int x=function_x(id)+1,y=HEIGHT-19,w=function_x(id+1)-x-1;
+    int numw=id==9?18:12;
+    int cells=ft_length(labels[id],32);
+    IF (theme) {
+        kfm_box(x,y,w,17,theme[9]);
+        kfm_box(x+1,y+1,w-2,15,theme[3]);
+        small(x+(w-6*cells)/2,y+5,cells,theme[4],labels[id]);
+        RETURN;
+    }
+    char number[4];
+    decimal(number,id+1);
+    kfm_box(x,y,w,17,EDGE);
+    kfm_box(x+1,y+1,w-2,15,0x97d194);
+    kfm_box(x+2,y+2,w-3,14,0x00a100);
+    kfm_box(x+2,y+2,numw,14,0x6060ff);
+    kfm_box(x+2+numw,y+2,w-3-numw,13,0x00aa00);
+    int left=x+2+numw+(w-3-numw-6*cells)/2;
+    small(x+6,y+6,2,0x444444,number);
+    small(x+5,y+5,2,0xffffff,number);
+    small(left+1,y+6,cells,0x444444,labels[id]);
+    small(left,y+5,cells,0xffffff,labels[id]);
+}
+
+static void draw_kfm2(void) {
+    kfm_box(0,0,WIDTH,HEIGHT,0xddd7cf);
+    draw_directory(0);
+    draw_directory(1);
+    // Use the same work-area brightness threshold as the single panel.
+    dword theme[10];
+    int dark=0;
+    IF (OS(SYS_SYSTEM,120,theme,sizeof theme,0)==sizeof theme) {
+        dword work=theme[5],r=work>>16&255,g=work>>8&255,b=work&255;
+        dark=r*r+g*g+b*b<195*195;
+    }
+    FOR (int i=0;i<COMMANDS;i++) DrawFuncButton(i,dark?theme:0);
+}

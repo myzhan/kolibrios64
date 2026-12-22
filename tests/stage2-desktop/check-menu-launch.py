@@ -24,9 +24,7 @@ def check(art, bin_dir, disk):
         def menu(rgb):
             return rgb.count(bytes.fromhex('ddd7cf'))
 
-        def kfm2(rgb):
-            return (rgb.count(bytes.fromhex('01699c')) > 3000 and
-                    rgb.count(bytes.fromhex('f3efe9')) > 12000)
+        kfm2 = UI['kfm2_visible']
 
         def active_path(rgb, x):
             # KFM2 colors the current pane's path bar blue.

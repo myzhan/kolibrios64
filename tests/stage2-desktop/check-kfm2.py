@@ -43,8 +43,7 @@ def check(art, bin_dir):
         ui.wait('desktop', lambda _: serial.exists() and b'K64-FOUNDATION-OK' in serial.read_bytes())
         editor['run_command'](ui, 'kfm2 /kfrom')
 
-        def pane(rgb):
-            return rgb.count(bytes.fromhex('01699c')) > 3000 and rgb.count(bytes.fromhex('f3efe9')) > 12000
+        pane = UI['kfm2_visible']
 
         def start(key, question):
             ui.key('ctrl-a')

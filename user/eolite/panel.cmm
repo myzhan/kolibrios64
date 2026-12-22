@@ -1,0 +1,68 @@
+// Shared single and dual pane drawing from Eolite.
+static void box_button(int x,int y,int w,int h,int pressed) {
+#if SINGLE_LIST
+    kfm_box(x,y,w,h,colors.edge);
+    kfm_box(x+1,y+1,w-2,h-2,pressed ? colors.pressed : colors.button);
+#else
+    kfm_box(x,y,w,h,EDGE);
+    kfm_box(x+1,y+1,w-2,h-2,pressed ? 0xb5d9ed : 0xf3efe9);
+#endif
+}
+static void file_icon2(int x,int y,const Item *it) {
+    dword index=it->parent?2:it->directory?1:it->icon;
+    IF (index>=sizeof types/sizeof *types) index=0;
+    int side=large_icons?32:18;
+    const dword *src=large_icons ? kfm2_large_icons()+types[index].big*1024 :
+                                      kfm2_icons()+types[index].small*324;
+    FOR (int j=0;j<side;j++)
+        FOR (int i=0;i<side;i++) {
+            dword c=*src++;
+            IF (large_icons ? (c>>24)>=128 : (!(c>>24) && c!=0xffffff))
+                frame[(y+j)*WIDTH+x+i]=c&0xffffff;
+        }
+}
+
+// Keep a complete UTF-8 suffix in narrow path fields.
+static void panel_path(int x,int y,int width,dword ink,const char *path) {
+    char display[PATH_LIMIT];
+    path_show_format(display,sizeof display,path,width/6,width%6==0,name_cells);
+    small(x,y,width/6,ink,display);
+}
+#if SINGLE_LIST
+static int popup_x(void) { RETURN 246; }
+static int popup_width(void) { RETURN WIDTH-278; }
+#else
+static int popup_x(void) { RETURN 4+active*(WIDTH/2)+DDW+4; }
+static int popup_width(void) { RETURN PANE_WIDTH-DDW-4; }
+#endif
+static void draw_popup(void) {
+#if !SINGLE_LIST
+    IF (dialog==OPTIONS) {
+        kfm_box(dialog_x(),dialog_y(),DIALOG_W,DIALOG_H,PANEL);
+        dialog_text(16,12,TITLE,"Kolibri File Manager 2.34    Settings");
+        FOR (int i=0;i<3;i++) {
+            IF (choice==(dword)i) kfm_box(dialog_x()+16,dialog_y()+41+i*26,DIALOG_W-32,22,SELECTED);
+            dialog_text(22,44+i*26,MARKED,(pending&(1u<<i))?"[x]":"[ ]");
+            dialog_text(58,44+i*26,TEXT,option_labels[i]);
+        }
+        dialog_text(22,139,TITLE,"Space toggles");
+        kfm_box(dialog_x()+216,dialog_y()+134,148,26,SELECTED);
+        kfm_box(dialog_x()+382,dialog_y()+134,153,26,SELECTED);
+        dialog_text(228,139,TEXT,"Save  (Enter)");
+        dialog_text(394,139,TEXT,"Cancel  (Esc)");
+        RETURN;
+    }
+#endif
+    IF (dialog==ANCESTORS) {
+        static char ancestor[PATH_LIMIT];
+        int x=popup_x(),w=popup_width();
+        FOR (dword i=first_parent;i<parents && i<first_parent+8;i++) {
+            int y=31+DEVH*(i-first_parent);
+            box_button(x,y,w,DEVH,i==choice);
+            copy_text(ancestor,ends[i]+1,panes[active].path);
+            panel_path(x+6,y+6,w-12,INK,ancestor);
+        }
+        RETURN;
+    }
+    paint_dialog();
+}
