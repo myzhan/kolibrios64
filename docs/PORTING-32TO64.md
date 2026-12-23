@@ -9056,6 +9056,23 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 
 `sdkhello` 与 `cpphello` 分别移植自 contrib/sdk/samples 的 C 和 C++ 示例。桌面使用独立控制台，C++ 示例等待按键并切换标题。TERM 中用 `run -c /programs/cpphello.bin` 连接现有控制台，保留终端标题。示例私有头只提供所用的字符串输出和控制台接口。执行 `python3 -B user/sdkhello/generate.py` 更新生成代码。
 
+## 1093. Ogg 音频和 Vorbis 解码库
+
+移植原版 contrib/media/stb_vorbis，新增 `/LIB/STB_VORBIS.K64` 和 `/SYS/MEDIA/VORBIS`。Open 和文件管理器识别 .ogg 与 .oga。播放器按 Ogg 首包识别 Vorbis 或 FLAC，后者复用 DR_FLAC.K64。两种格式共用进度条、跳转、音量和循环控制。当前支持单逻辑流、已知时长且小于 2 GiB 的可定位文件。Opus 暂未支持。
+
+## 1094. UDCLI 和字体转换器
+
+- 原版 libudis86 1.7 的译码表、Intel 和 AT&T 格式化器生成原生 64 位代码。运行 `udcli -64 -s 24 -c 16 /programs/udcli.bin`，结果写入当前目录的 disasm.out。支持 16、32 和 64 位指令数据，输入文件须小于 768 KiB，输出缓冲区为 1 MiB。暂未接入标准输入。
+- FONTCONV 保留无参数时在程序目录批量转换两份字形表的行为，补上 contrib/other/font_conv/convert.c 的单文件模式。使用 `fontconv INPUT OUTPUT -0` 转换 5×9 字形，`-1` 转换变宽字形。参数错误、文件读写错误和格式错误分别返回 1、2、3。写入前检查全部 256 个字形。
+
+## 1095. Lua 5.2.0 和 Luac
+
+从原版 contrib/other/lua-5.2.0 生成解释器和字节码编译器，复用 TinyPy 堆和 KTCC 文件流。运行 `lua /kolibrios/develop/lua/calc.lua` 或 `lua /kolibrios/develop/lua/console.lua` 打开随盘示例。可用 `luac -o /out.luac /demo.lua` 编译脚本，再用 `lua /out.luac` 运行。字节码使用当前 64 位解释器的布局，跨架构迁移请带上 Lua 源码。保留 .lua 默认用编辑器打开的原版设置。
+
+## 1096. KPM 本地软件包清单
+
+构建时从 desktop-manifest.json 提取原生 BIN，按宿主文件路径去重。优先使用 /PROGRAMS 命令路径，只有原版安装路径的程序也会收录。索引写入 `/KOLIBRIOS/KPM/PACKAGES.XML`。在 TERM 里运行 `run -c /programs/kpm.bin --list-packages --filter lua` 可查询 Lua 相关条目。支持 `--list-installed` 和 `--verify`，可读取自定义 XML 里的长度与 CRC32 字段。默认索引检查程序存在性和原生格式，未提供下载、解压和安装功能。
+
 ---
 
 ## 附：待核实事项

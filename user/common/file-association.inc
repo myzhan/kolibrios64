@@ -61,6 +61,8 @@ file_handlers:
         db 'ch8',0,0
         dd assoc_tinybasic-file_handlers
         db 'bas',0,0
+        dd assoc_vorbis-file_handlers
+        db 'ogg',0,'oga',0,0
         dd assoc_flac-file_handlers
         db 'flac',0,0
         dd assoc_midamp-file_handlers
@@ -85,6 +87,7 @@ file_handlers:
         dd 0
 assoc_chip8 db '/PROGRAMS/CHIP8.BIN',0
 assoc_tinybasic db '/PROGRAMS/TINYBAS.BIN',0
+assoc_vorbis db '/PROGRAMS/VORBIS.BIN',0
 assoc_flac db '/PROGRAMS/FLAC.BIN',0
 assoc_midamp db '/PROGRAMS/MIDAMP.BIN',0
 assoc_graph db '/PROGRAMS/GRAPH.BIN',0

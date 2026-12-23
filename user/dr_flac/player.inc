@@ -20,7 +20,7 @@ player_main:
         call native_call
         mov qword[library], rax
         test rax, rax
-        jle flac_player_LBB0_5
+        jle flac_player_LBB0_9
         lea rcx, [flac_player_L_str_4]
         push 10
         pop r15
@@ -39,16 +39,16 @@ player_main:
         xor r8d, r8d
         call native_call
         test r14, r14
-        jle flac_player_LBB0_5
+        jle flac_player_LBB0_8
         cmp dword[r14], 65537
         setne cl
         test rax, rax
         setle dl
         or dl, cl
-        jne flac_player_LBB0_5
+        jne flac_player_LBB0_8
         call rax
         cmp eax, 1
-        jne flac_player_LBB0_5
+        jne flac_player_LBB0_8
         mov rdx, qword[library]
         lea rcx, [flac_player_L_str_6]
         push 10
@@ -82,36 +82,52 @@ player_main:
         call native_call
         mov qword[seek_frame], rax
         cmp qword[open_stream], 0
-        setle cl
+        setg cl
         cmp qword[close_stream], 0
-        setle dl
-        or dl, cl
+        setg dl
+        and dl, cl
         cmp qword[decode], 0
-        setle cl
-        or cl, dl
+        setg cl
+        and cl, dl
         test rax, rax
-        setle al
-        or al, cl
-        cmp al, 1
-        jne flac_player_LBB0_111
-flac_player_LBB0_5:
+        setg al
+        test cl, al
+        je flac_player_LBB0_8
+        test rbx, rbx
+        je flac_player_LBB0_115
+        cmp byte[rbx], 0
+        je flac_player_LBB0_115
+        mov rdi, rbx
+        call open_track
+        jmp flac_player_LBB0_116
+flac_player_LBB0_8:
+        mov rdx, qword[library]
+        push 10
+        pop rdi
+        push 25
+        pop rsi
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        and qword[library], 0
+flac_player_LBB0_9:
         mov byte[playing], 0
         lea rax, [flac_player_L_str]
         mov qword[status], rax
         mov byte[dirty], 1
         mov al, 1
         mov dword[rbp - 44], eax
-flac_player_LBB0_6:
+flac_player_LBB0_10:
         cmp qword[dialog_pid], 0
-        je flac_player_LBB0_9
+        je flac_player_LBB0_13
         call picked_file
         test rax, rax
-        je flac_player_LBB0_9
+        je flac_player_LBB0_13
         mov rdi, rax
         call open_track
-flac_player_LBB0_9:
+flac_player_LBB0_13:
         cmp byte[playing], 1
-        jne flac_player_LBB0_36
+        jne flac_player_LBB0_40
         push 13
         pop rdi
         push 62
@@ -121,9 +137,9 @@ flac_player_LBB0_9:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js flac_player_LBB0_31
+        js flac_player_LBB0_35
         cmp rax, 1
-        ja flac_player_LBB0_36
+        ja flac_player_LBB0_40
         mov qword[rbp - 72], rax
         xor eax, eax
         cmp dword[channels], 2
@@ -133,10 +149,10 @@ flac_player_LBB0_9:
         mov qword[rbp - 64], rax
         mov r15, qword[position]
         xor r13d, r13d
-flac_player_LBB0_13:
+flac_player_LBB0_17:
         cmp r13d, 1024
         lea r9, [samples]
-        je flac_player_LBB0_88
+        je flac_player_LBB0_92
         mov rsi, qword[total]
         mov rax, r15
         xor edx, edx
@@ -145,20 +161,20 @@ flac_player_LBB0_13:
         mov qword[rbp - 96], rdx
         lea rcx, [rsi - 1]
         cmp rcx, rax
-        jb flac_player_LBB0_87
+        jb flac_player_LBB0_91
         mov rbx, rax
         lea r14, [rax + 1]
         mov ecx, dword[valid]
-flac_player_LBB0_16:
+flac_player_LBB0_20:
         mov rax, qword[first]
         mov edx, ecx
         add rdx, rax
         cmp r14, rdx
-        jb flac_player_LBB0_27
+        jb flac_player_LBB0_31
         xor r12d, r12d
         test ecx, ecx
         setne dl
-        je flac_player_LBB0_21
+        je flac_player_LBB0_25
         mov esi, dword[channels]
         dec ecx
         add rax, rcx
@@ -166,44 +182,44 @@ flac_player_LBB0_16:
         imul ecx, esi
         lea rax, [rsi + rsi]
         xor edi, edi
-flac_player_LBB0_19:
+flac_player_LBB0_23:
         cmp rax, rdi
-        je flac_player_LBB0_22
+        je flac_player_LBB0_26
         mov r8d, ecx
         movzx r8d, word[r9 + 2*r8]
         mov word[rdi + r9], r8w
         add rdi, 2
         inc ecx
-        jmp flac_player_LBB0_19
-flac_player_LBB0_21:
+        jmp flac_player_LBB0_23
+flac_player_LBB0_25:
         xor esi, esi
-flac_player_LBB0_22:
+flac_player_LBB0_26:
         mov r12b, dl
-        mov rdi, qword[track]
         lea rdx, [r9 + 2*rsi]
+        mov rdi, qword[track]
         mov esi, 2048
         call qword[decode]
         mov ecx, r12d
         add ecx, eax
         mov dword[valid], ecx
         cmp dword[source+24], 0
-        jne flac_player_LBB0_34
+        jne flac_player_LBB0_38
         test eax, eax
         lea r9, [samples]
-        jne flac_player_LBB0_16
+        jne flac_player_LBB0_20
         mov rdx, qword[total]
         mov rax, qword[first]
         mov esi, ecx
         add rsi, rax
         test rdx, rdx
-        je flac_player_LBB0_26
+        je flac_player_LBB0_30
         cmp rsi, rdx
-        jne flac_player_LBB0_34
-flac_player_LBB0_26:
+        jne flac_player_LBB0_38
+flac_player_LBB0_30:
         mov qword[total], rsi
         cmp rbx, rsi
-        jae flac_player_LBB0_87
-flac_player_LBB0_27:
+        jae flac_player_LBB0_91
+flac_player_LBB0_31:
         mov qword[rbp - 88], r15
         sub ebx, eax
         mov rax, rbx
@@ -216,9 +232,9 @@ flac_player_LBB0_27:
         shl r15d, cl
         add r15, r15
         xor r13d, r13d
-flac_player_LBB0_28:
+flac_player_LBB0_32:
         cmp qword[rbp - 64], r13
-        je flac_player_LBB0_30
+        je flac_player_LBB0_34
         mov edi, ebx
         mov esi, r13d
         call channel
@@ -237,33 +253,33 @@ flac_player_LBB0_28:
         lea rdx, [output]
         mov word[rdx + rcx], ax
         inc r13
-        jmp flac_player_LBB0_28
-flac_player_LBB0_30:
+        jmp flac_player_LBB0_32
+flac_player_LBB0_34:
         mov r13, qword[rbp - 80]
         inc r13d
         mov eax, dword[hz]
         mov r15, qword[rbp - 88]
         add r15, rax
-        jmp flac_player_LBB0_13
-flac_player_LBB0_31:
+        jmp flac_player_LBB0_17
+flac_player_LBB0_35:
         cmp rax, -12
         lea rax, [flac_player_L_str_16]
         lea rcx, [flac_player_L_str_15]
         cmove rax, rcx
         mov byte[playing], 0
-flac_player_LBB0_32:
-        mov qword[status], rax
-flac_player_LBB0_33:
-        mov byte[dirty], 1
-        jmp flac_player_LBB0_37
-flac_player_LBB0_34:
-        lea rdi, [flac_player_L_str_17]
-flac_player_LBB0_35:
-        call unload
 flac_player_LBB0_36:
-        cmp byte[dirty], 0
-        je flac_player_LBB0_53
+        mov qword[status], rax
 flac_player_LBB0_37:
+        mov byte[dirty], 1
+        jmp flac_player_LBB0_41
+flac_player_LBB0_38:
+        lea rdi, [flac_player_L_str_17]
+flac_player_LBB0_39:
+        call unload
+flac_player_LBB0_40:
+        cmp byte[dirty], 0
+        je flac_player_LBB0_57
+flac_player_LBB0_41:
         xor edi, edi
         xor esi, esi
         mov edx, 464
@@ -274,19 +290,19 @@ flac_player_LBB0_37:
         lea rcx, [name]
         push 38
         pop r15
-flac_player_LBB0_38:
+flac_player_LBB0_42:
         movzx edx, byte[rax - 1]
         cmp edx, 47
-        je flac_player_LBB0_40
+        je flac_player_LBB0_44
         test edx, edx
-        jne flac_player_LBB0_41
-        jmp flac_player_LBB0_42
-flac_player_LBB0_40:
+        jne flac_player_LBB0_45
+        jmp flac_player_LBB0_46
+flac_player_LBB0_44:
         mov rcx, rax
-flac_player_LBB0_41:
+flac_player_LBB0_45:
         inc rax
-        jmp flac_player_LBB0_38
-flac_player_LBB0_42:
+        jmp flac_player_LBB0_42
+flac_player_LBB0_46:
         cmp byte[rcx], 0
         lea rax, [flac_player_L_str_22]
         cmove rcx, rax
@@ -303,7 +319,7 @@ flac_player_LBB0_42:
         mov edx, 15330802
         call draw_text
         cmp qword[track], 0
-        je flac_player_LBB0_44
+        je flac_player_LBB0_48
         mov edx, dword[hz]
         mov edi, 202
         mov esi, r15d
@@ -332,10 +348,10 @@ flac_player_LBB0_42:
         lea rcx, [flac_player_L_str_25]
         call draw_text
         mov r15, qword[track]
-        jmp flac_player_LBB0_45
-flac_player_LBB0_44:
+        jmp flac_player_LBB0_49
+flac_player_LBB0_48:
         xor r15d, r15d
-flac_player_LBB0_45:
+flac_player_LBB0_49:
         push 16
         pop rdi
         push 68
@@ -352,19 +368,19 @@ flac_player_LBB0_45:
         setne cl
         and cl, al
         cmp cl, 1
-        jne flac_player_LBB0_49
+        jne flac_player_LBB0_53
         mov rax, qword[position]
         xor edx, edx
         mov ecx, 48000
         div rcx
         mov edx, 432
         cmp rax, r14
-        jae flac_player_LBB0_48
+        jae flac_player_LBB0_52
         imul rax, rax, 432
         xor edx, edx
         div r14
         mov rdx, rax
-flac_player_LBB0_48:
+flac_player_LBB0_52:
         push 16
         pop rdi
         push 68
@@ -381,9 +397,9 @@ flac_player_LBB0_48:
         mov rsi, rax
         call stamp
         mov r15, qword[track]
-flac_player_LBB0_49:
+flac_player_LBB0_53:
         test r15, r15
-        je flac_player_LBB0_51
+        je flac_player_LBB0_55
         mov rax, qword[position]
         xor edx, edx
         mov ecx, 48000
@@ -392,10 +408,10 @@ flac_player_LBB0_49:
         xor edx, edx
         div rcx
         mov rsi, rax
-        jmp flac_player_LBB0_52
-flac_player_LBB0_51:
+        jmp flac_player_LBB0_56
+flac_player_LBB0_55:
         xor esi, esi
-flac_player_LBB0_52:
+flac_player_LBB0_56:
         push 16
         pop r14
         mov edi, r14d
@@ -462,7 +478,7 @@ flac_player_LBB0_52:
         mov esi, 180
         call present
         mov byte[dirty], 0
-flac_player_LBB0_53:
+flac_player_LBB0_57:
         mov r8, qword[dialog_pid]
         xor esi, esi
         test r8, r8
@@ -477,25 +493,25 @@ flac_player_LBB0_53:
         xor ecx, ecx
         call native_call
         test rax, rax
-        js flac_player_LBB0_108
-        je flac_player_LBB0_6
+        js flac_player_LBB0_112
+        je flac_player_LBB0_10
         mov r13, rax
         mov byte[dirty], 1
         test r13b, 1
-        je flac_player_LBB0_58
+        je flac_player_LBB0_62
         call key_event
         mov ecx, eax
         shr ecx, 8
         cmp ecx, 1
-        je flac_player_LBB0_108
+        je flac_player_LBB0_112
         cmp byte[rbp - 44], 0
-        je flac_player_LBB0_62
-flac_player_LBB0_58:
+        je flac_player_LBB0_66
+flac_player_LBB0_62:
         test r13b, 2
-        je flac_player_LBB0_105
+        je flac_player_LBB0_109
         call click_event
         cmp byte[rbp - 44], 0
-        jne flac_player_LBB0_105
+        jne flac_player_LBB0_109
         movzx edx, ax
         shr eax, 16
         lea ecx, [rax - 64]
@@ -510,7 +526,7 @@ flac_player_LBB0_58:
         setne r8b
         and r8b, dil
         cmp r8b, 1
-        jne flac_player_LBB0_71
+        jne flac_player_LBB0_75
         mov eax, esi
         imul rcx, rax
         mov rax, rcx
@@ -519,88 +535,88 @@ flac_player_LBB0_58:
         div rcx
         mov rdi, rax
         call seek
-        jmp flac_player_LBB0_105
-flac_player_LBB0_62:
+        jmp flac_player_LBB0_109
+flac_player_LBB0_66:
         mov rax, qword[position]
         xor edx, edx
         mov esi, 48000
         div rsi
         cmp cl, 19
-        je flac_player_LBB0_86
+        je flac_player_LBB0_90
         movzx ecx, cl
         cmp ecx, 31
-        je flac_player_LBB0_81
-        cmp ecx, 57
         je flac_player_LBB0_85
+        cmp ecx, 57
+        je flac_player_LBB0_89
         cmp ecx, 61
-        je flac_player_LBB0_84
+        je flac_player_LBB0_88
         cmp ecx, 72
-        je flac_player_LBB0_76
+        je flac_player_LBB0_80
         imul edx, dword[hz], 5
         cmp ecx, 75
-        je flac_player_LBB0_80
+        je flac_player_LBB0_84
         cmp ecx, 77
-        je flac_player_LBB0_77
+        je flac_player_LBB0_81
         cmp ecx, 80
-        je flac_player_LBB0_82
+        je flac_player_LBB0_86
         cmp ecx, 1
-        jne flac_player_LBB0_58
-        jmp flac_player_LBB0_108
-flac_player_LBB0_71:
+        jne flac_player_LBB0_62
+        jmp flac_player_LBB0_112
+flac_player_LBB0_75:
         add eax, -140
         cmp eax, -24
-        jb flac_player_LBB0_105
+        jb flac_player_LBB0_109
         cmp esi, 55
-        ja flac_player_LBB0_74
+        ja flac_player_LBB0_78
         call browse
-        jmp flac_player_LBB0_105
-flac_player_LBB0_74:
+        jmp flac_player_LBB0_109
+flac_player_LBB0_78:
         lea eax, [rdx - 80]
         cmp eax, 71
-        ja flac_player_LBB0_91
+        ja flac_player_LBB0_95
         call toggle
-        jmp flac_player_LBB0_105
-flac_player_LBB0_76:
+        jmp flac_player_LBB0_109
+flac_player_LBB0_80:
         push 1
         pop rdi
-        jmp flac_player_LBB0_83
-flac_player_LBB0_77:
+        jmp flac_player_LBB0_87
+flac_player_LBB0_81:
         cmp qword[total], 0
-        je flac_player_LBB0_58
+        je flac_player_LBB0_62
         add rax, rdx
         mov rdi, rax
-        jmp flac_player_LBB0_79
-flac_player_LBB0_80:
+        jmp flac_player_LBB0_83
+flac_player_LBB0_84:
         sub rax, rdx
         mov edi, 0
         cmovae rdi, rax
-flac_player_LBB0_79:
-        call seek
-        jmp flac_player_LBB0_58
-flac_player_LBB0_81:
-        call rewind_track
-        jmp flac_player_LBB0_58
-flac_player_LBB0_82:
-        xor edi, edi
 flac_player_LBB0_83:
-        call volume
-        jmp flac_player_LBB0_58
-flac_player_LBB0_84:
-        call browse
-        jmp flac_player_LBB0_58
+        call seek
+        jmp flac_player_LBB0_62
 flac_player_LBB0_85:
-        call toggle
-        jmp flac_player_LBB0_58
+        call rewind_track
+        jmp flac_player_LBB0_62
 flac_player_LBB0_86:
+        xor edi, edi
+flac_player_LBB0_87:
+        call volume
+        jmp flac_player_LBB0_62
+flac_player_LBB0_88:
+        call browse
+        jmp flac_player_LBB0_62
+flac_player_LBB0_89:
+        call toggle
+        jmp flac_player_LBB0_62
+flac_player_LBB0_90:
         xor eax, eax
         cmp dword[repeat_track], 0
         sete al
         mov dword[repeat_track], eax
-        jmp flac_player_LBB0_58
-flac_player_LBB0_87:
+        jmp flac_player_LBB0_62
+flac_player_LBB0_91:
         test r13d, r13d
-        je flac_player_LBB0_93
-flac_player_LBB0_88:
+        je flac_player_LBB0_97
+flac_player_LBB0_92:
         mov rcx, qword[rbp - 56]
         shl r13d, cl
         add r13d, r13d
@@ -613,58 +629,58 @@ flac_player_LBB0_88:
         mov r8, qword[rbp - 64]
         call native_call
         cmp rax, r13
-        jne flac_player_LBB0_90
+        jne flac_player_LBB0_94
         mov qword[position], r15
-        jmp flac_player_LBB0_33
-flac_player_LBB0_90:
+        jmp flac_player_LBB0_37
+flac_player_LBB0_94:
         mov byte[playing], 0
         lea rax, [flac_player_L_str_20]
-        jmp flac_player_LBB0_32
-flac_player_LBB0_91:
+        jmp flac_player_LBB0_36
+flac_player_LBB0_95:
         lea eax, [rdx - 160]
         cmp eax, 55
-        ja flac_player_LBB0_97
+        ja flac_player_LBB0_101
         call rewind_track
-        jmp flac_player_LBB0_105
-flac_player_LBB0_93:
+        jmp flac_player_LBB0_109
+flac_player_LBB0_97:
         test rsi, rsi
-        je flac_player_LBB0_101
+        je flac_player_LBB0_105
         cmp qword[rbp - 72], 0
-        jne flac_player_LBB0_36
+        jne flac_player_LBB0_40
         cmp dword[repeat_track], 0
-        je flac_player_LBB0_107
+        je flac_player_LBB0_111
         xor edi, edi
         call seek
-        jmp flac_player_LBB0_36
-flac_player_LBB0_97:
+        jmp flac_player_LBB0_40
+flac_player_LBB0_101:
         lea eax, [rdx - 224]
         cmp eax, 111
-        ja flac_player_LBB0_99
+        ja flac_player_LBB0_103
         xor eax, eax
         cmp dword[repeat_track], 0
         sete al
         mov dword[repeat_track], eax
-        jmp flac_player_LBB0_105
-flac_player_LBB0_99:
+        jmp flac_player_LBB0_109
+flac_player_LBB0_103:
         lea eax, [rdx - 344]
         cmp eax, 27
-        ja flac_player_LBB0_102
+        ja flac_player_LBB0_106
         xor edi, edi
-        jmp flac_player_LBB0_104
-flac_player_LBB0_101:
+        jmp flac_player_LBB0_108
+flac_player_LBB0_105:
         lea rdi, [flac_player_L_str_18]
-        jmp flac_player_LBB0_35
-flac_player_LBB0_102:
+        jmp flac_player_LBB0_39
+flac_player_LBB0_106:
         add edx, -420
         cmp edx, 27
-        ja flac_player_LBB0_105
+        ja flac_player_LBB0_109
         push 1
         pop rdi
-flac_player_LBB0_104:
+flac_player_LBB0_108:
         call volume
-flac_player_LBB0_105:
+flac_player_LBB0_109:
         test r13b, 8
-        je flac_player_LBB0_6
+        je flac_player_LBB0_10
         push 13
         pop rdi
         push 50
@@ -676,17 +692,17 @@ flac_player_LBB0_105:
         shr rax, 63
         mov edi, eax
         call volume
-        jmp flac_player_LBB0_6
-flac_player_LBB0_107:
+        jmp flac_player_LBB0_10
+flac_player_LBB0_111:
         mov byte[playing], 0
         lea rax, [flac_player_L_str_19]
-        jmp flac_player_LBB0_32
-flac_player_LBB0_108:
+        jmp flac_player_LBB0_36
+flac_player_LBB0_112:
         lea rdi, [flac_player_L_str_2]
         call unload
         mov rdx, qword[library]
         test rdx, rdx
-        jle flac_player_LBB0_110
+        jle flac_player_LBB0_114
         push 10
         pop rdi
         push 25
@@ -694,7 +710,7 @@ flac_player_LBB0_108:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-flac_player_LBB0_110:
+flac_player_LBB0_114:
         xor eax, eax
         add rsp, 56
         pop rbx
@@ -704,22 +720,14 @@ flac_player_LBB0_110:
         pop r15
         pop rbp
         ret
-flac_player_LBB0_111:
-        test rbx, rbx
-        je flac_player_LBB0_114
-        cmp byte[rbx], 0
-        je flac_player_LBB0_114
-        mov rdi, rbx
-        call open_track
-        jmp flac_player_LBB0_115
-flac_player_LBB0_114:
+flac_player_LBB0_115:
         mov byte[playing], 0
         lea rax, [flac_player_L_str_1]
         mov qword[status], rax
         mov byte[dirty], 1
-flac_player_LBB0_115:
+flac_player_LBB0_116:
         mov dword[rbp - 44], 0
-        jmp flac_player_LBB0_6
+        jmp flac_player_LBB0_10
 open_track:
         push rbp
         mov rbp, rsp
@@ -811,7 +819,7 @@ flac_player_LBB1_5:
         or cl, al
         cmp cl, 1
         jne flac_player_LBB1_15
-        lea rdi, [flac_player_L_str_13]
+        lea rdi, [flac_player_L_str_12]
         jmp flac_player_LBB1_7
 flac_player_LBB1_10:
         lea rdi, [flac_player_L_str_11]
@@ -824,12 +832,12 @@ flac_player_LBB1_7:
         pop rbp
         jmp unload
 flac_player_LBB1_12:
-        lea rdi, [flac_player_L_str_12]
+        lea rdi, [flac_player_L_str_14]
         jmp flac_player_LBB1_7
 flac_player_LBB1_15:
         mov al, 1
         mov byte[playing], al
-        lea rcx, [flac_player_L_str_14]
+        lea rcx, [flac_player_L_str_13]
         mov qword[status], rcx
         mov byte[dirty], al
         add rsp, 8
@@ -1272,7 +1280,7 @@ flac_player_LBB13_3:
 flac_player_LBB13_6:
         mov al, 1
         mov byte[playing], al
-        lea rcx, [flac_player_L_str_14]
+        lea rcx, [flac_player_L_str_13]
         mov qword[status], rcx
         mov byte[dirty], al
 flac_player_LBB13_7:
@@ -1316,11 +1324,11 @@ flac_player_L_str_10:
 flac_player_L_str_11:
         db 67,97,110,110,111,116,32,114,101,97,100,32,102,105,108,101,0
 flac_player_L_str_12:
-        db 73,110,118,97,108,105,100,32,70,76,65,67,0
-flac_player_L_str_13:
         db 85,110,115,117,112,112,111,114,116,101,100,32,102,111,114,109,97,116,0
-flac_player_L_str_14:
+flac_player_L_str_13:
         db 80,108,97,121,105,110,103,0
+flac_player_L_str_14:
+        db 73,110,118,97,108,105,100,32,70,76,65,67,0
 flac_player_L_str_15:
         db 80,67,77,32,98,117,115,121,0
 flac_player_L_str_16:
@@ -1411,12 +1419,12 @@ position:
         align 16
 name:
         rb 4096
-        align 8
-track:
-        rb 8
         align 4
 channels:
         rb 4
+        align 8
+track:
+        rb 8
         align 4
 bits:
         rb 4

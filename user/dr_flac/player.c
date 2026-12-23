@@ -22,16 +22,23 @@ static __typeof__(&drflac_read_pcm_frames_s16) decode;
 static __typeof__(&drflac_seek_to_pcm_frame) seek_frame;
 
 static int load_decoder(void) {
+#ifdef VORBIS_PLAYER
+    if (library>0) return 1;
+#endif
     library=PROC(23,"/LIB/DR_FLAC.K64",0);
     if (library<=0) return 0;
     const unsigned *version=(void*)PROC(29,library,"version");
     int (*init)(void)=(void*)PROC(29,library,"lib_init");
-    if ((long)version<=0 || *version!=0x10001 || (long)init<=0 || init()!=1) return 0;
+    if ((long)version<=0 || *version!=0x10001 || (long)init<=0 || init()!=1) goto failed;
     open_stream=(void*)PROC(29,library,"open");
     close_stream=(void*)PROC(29,library,"close");
     decode=(void*)PROC(29,library,"read_pcm_frames_s16");
     seek_frame=(void*)PROC(29,library,"seek_to_pcm_frame");
-    return (long)open_stream>0 && (long)close_stream>0 && (long)decode>0 && (long)seek_frame>0;
+    if ((long)open_stream>0 && (long)close_stream>0 && (long)decode>0 && (long)seek_frame>0) return 1;
+failed:
+    PROC(25,library,0);
+    library=0;
+    return 0;
 }
 
 enum { RATE=48000, INPUT=2048, OUTPUT=1024 };
@@ -65,6 +72,28 @@ static drflac_bool32 seek_file(void *context,int offset,drflac_seek_origin origi
     return 1;
 }
 
+static const char *open_flac(void) {
+    track=open_stream(read_file,seek_file,&source,0);
+    if (!track) return "Invalid FLAC";
+    channels=track->channels;
+    bits=track->bitsPerSample;
+    hz=track->sampleRate;
+    total=track->totalPCMFrameCount;
+    return 0;
+}
+
+#ifdef VORBIS_PLAYER
+#include "../stb_vorbis/stream.h"
+#define open_decoder open_ogg
+#define active (track || ogg)
+#else
+#define open_decoder open_flac
+#define active track
+#define PLAYER_PROMPT "Open a FLAC file"
+#define PLAYER_NAME "FLAC Player"
+#define TRUNCATED "Truncated FLAC"
+#endif
+
 static void playback(int running,const char *message) {
     playing=running;
     status=message;
@@ -72,6 +101,14 @@ static void playback(int running,const char *message) {
 }
 
 static void unload(const char *message) {
+#ifdef VORBIS_PLAYER
+    if (ogg) {
+        SYSTEM(81,0,0,0);
+        vorbis.close(ogg);
+        ogg=0;
+        SYSTEM(57,0,0,0);
+    }
+#endif
     if (track) { SYSTEM(81,0,0,0); close_stream(track); }
     if (source.file>=0) OS(6,source.file,0,0,0);
     track=0;
@@ -80,7 +117,7 @@ static void unload(const char *message) {
 }
 
 static void open_track(const char *path) {
-    unload("Open a FLAC file");
+    unload(PLAYER_PROMPT);
     position=first=total=valid=hz=0;
     unsigned quoted=path[0]=='"', n=0;
     path+=quoted;
@@ -93,12 +130,8 @@ static void open_track(const char *path) {
     if (source.size<=0 || !seek_file(&source,0,drflac_seek_origin_start)) {
         unload("Cannot read file"); return;
     }
-    track=open_stream(read_file,seek_file,&source,0);
-    if (!track) { unload("Invalid FLAC"); return; }
-    channels=track->channels;
-    bits=track->bitsPerSample;
-    hz=track->sampleRate;
-    total=track->totalPCMFrameCount;
+    const char *error=open_decoder();
+    if (error) { unload(error); return; }
     if (!channels || channels>8 || !hz || hz>655350) {
         unload("Unsupported format"); return;
     }
@@ -106,10 +139,15 @@ static void open_track(const char *path) {
 }
 
 static int seek(u64 target) {
-    if (!track) return 0;
+    if (!active) return 0;
     if (total && target>=total) target=total-1;
     SYSTEM(81,0,0,0);
-    if (!seek_frame(track,target)) { unload("Seek failed"); return 0; }
+    int ok=
+#ifdef VORBIS_PLAYER
+        ogg?vorbis.seek(ogg,target):
+#endif
+        seek_frame(track,target);
+    if (!ok) { unload("Seek failed"); return 0; }
     position=target*RATE;
     first=target;
     valid=0;
@@ -125,7 +163,12 @@ static int ensure_frame(u64 index) {
             first+=valid-1;
             for (unsigned c=0;c<channels;c++) samples[c]=samples[(valid-1)*channels+c];
         }
-        unsigned got=decode(track,INPUT,samples+keep*channels);
+        short *dst=samples+keep*channels;
+        unsigned got=
+#ifdef VORBIS_PLAYER
+            ogg?read_vorbis(dst):
+#endif
+            decode(track,INPUT,dst);
         valid=keep+got;
         if (source.error) return -1;
         if (!got) {
@@ -158,7 +201,7 @@ static void pump(void) {
     while (n<OUTPUT && (!total || next/RATE<total)) {
         u64 index=next/RATE;
         int ok=ensure_frame(index);
-        if (ok<0) { unload("Truncated FLAC"); return; }
+        if (ok<0) { unload(TRUNCATED); return; }
         if (!ok) break;
         unsigned i=index-first, j=i+1<valid?i+1:i;
         for (unsigned c=0;c<out_channels;c++) {
@@ -220,23 +263,29 @@ static void draw(void) {
     rect(0,0,WIDTH,HEIGHT,0x182532);
     const char *leaf=name;
     for (char *p=name;*p;p++) if (*p=='/') leaf=p+1;
-    draw_text(16,12,ACCENT,*leaf?leaf:"FLAC Player");
+    draw_text(16,12,ACCENT,*leaf?leaf:PLAYER_NAME);
     draw_text(16,38,WHITE,status);
-    if (track) {
+    if (active) {
         number(202,38,hz);
         draw_text(258,38,WHITE,"Hz");
-        number(290,38,bits);
-        draw_text(310,38,WHITE,"bit");
+#ifdef VORBIS_PLAYER
+        if (ogg) draw_text(290,38,WHITE,"Vorbis");
+        else
+#endif
+        {
+            number(290,38,bits);
+            draw_text(310,38,WHITE,"bit");
+        }
         number(349,38,channels);
         draw_text(360,38,WHITE,"channels");
     }
     rect(16,68,432,10,PANEL);
-    if (track && total) {
+    if (active && total) {
         unsigned w=position/RATE>=total?432:(position/RATE)*432/total;
         rect(16,68,w,10,0x51c2bd);
         stamp(376,total/hz);
     }
-    stamp(16,track?position/RATE/hz:0);
+    stamp(16,active?position/RATE/hz:0);
     button(16,56,"Open");
     button(80,72,playing?"Pause":"Play");
     button(160,56,"Stop");
@@ -254,7 +303,7 @@ static void browse(void) {
     if (!dialog_pid && open_file_dialog()<0) playback(0,"Files unavailable");
 }
 static void toggle(void) {
-    if (!track) { browse(); return; }
+    if (!active) { browse(); return; }
     if (playing) { playback(0,"Paused"); return; }
     if (total && position/RATE>=total && !seek(0)) return;
     playback(1,"Playing");
@@ -293,10 +342,14 @@ static int key(unsigned scan) {
 
 int player_main(const char *arg) {
     source.file=-1;
+#ifdef VORBIS_PLAYER
+    int loaded=1; // Resolve only the decoder selected by the BOS packet.
+#else
     int loaded=load_decoder();
+#endif
     if (!loaded) playback(0,"DR_FLAC.K64 unavailable");
     else if (arg && *arg) open_track(arg);
-    else playback(0,"Open a FLAC file");
+    else playback(0,PLAYER_PROMPT);
     for (;;) {
         if (dialog_pid) {
             const char *selected=picked_file();
@@ -319,6 +372,9 @@ int player_main(const char *arg) {
         if (event&8) volume(SYSTEM(50,0,0,0)<0);
     }
     unload("Stopped");
+#ifdef VORBIS_PLAYER
+    if (vorbis_lib>0) PROC(25,vorbis_lib,0);
+#endif
     if (library>0) PROC(25,library,0);
     return 0;
 }

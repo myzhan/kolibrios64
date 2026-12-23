@@ -117,6 +117,17 @@ def check(art, bin_dir):
                 return {'CHAR.MT', 'CHAR2.MT'} <= names
 
             ui.wait('both font outputs', read_outputs)
+            for index, (name, _, pixels) in enumerate(inputs):
+                target = '/out%d.mt' % index
+                AC97SND['run_command'](ui, f'fontconv /fonts/{name.lower()}.txt {target} -{index}')
+
+                def converted(frame):
+                    volume = FAT(disk.read_bytes(), long_names=True)
+                    if not any(e.name.upper() == target[1:].upper() for e in volume.readdir('/')):
+                        return False
+                    return volume.read(target.upper()) == pixels
+
+                ui.wait('single sheet ' + name, converted)
             AC97SND['run_command'](ui, 'term --exec /broken/fontconv.bin')
             ui.wait('malformed sheet rejected', TERMINAL_TEXT('[Program exited] Status 1'))
         finally:

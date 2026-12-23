@@ -10,8 +10,73 @@ ROOT = Path(__file__).resolve().parents[2]
 Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
 
 
+def check_links(desktop, manifest, importing_apps):
+    """Check the packaged library exports against static app and library imports."""
+    exports = {}
+    requests = []
+    ordinal = 1 << 31
+    for path, source in manifest.items():
+        lib = path.endswith('.K64')
+        if not lib and path not in importing_apps:
+            continue
+        data = desktop.read(path)
+        if lib:
+            assert data == (ROOT / source).read_bytes(), path
+            assert desktop.resolve(path).attr & 1, path
+            assert data[:8] in (b'K64LIB02', b'K64LIB03'), path
+            size, count, rw, memory, relocs, end = struct.unpack_from('<6I', data, 8)
+            assert size == len(data) and size <= memory <= 65536, path
+            assert rw % 4096 == 0 and end <= rw <= size and count <= 256, path
+            start = 32 if data[:8] == b'K64LIB02' else 40
+            deps, imports = (0, 0) if start == 32 else struct.unpack_from('<II', data, 32)
+        elif data[16] & 2:
+            deps, imports, end, reserved = struct.unpack_from('<4I', data, 24)
+            assert not reserved and end <= 4096, path
+            start, count, relocs = 40, 0, 0
+        else:
+            continue
+        dep_table = start + 8*count + 4*relocs
+        imp_table = dep_table + 4*deps
+        names = imp_table + 12*imports
+        assert names <= end <= len(data), path
+
+        def string(offset):
+            assert names <= offset < end, (path, offset)
+            stop = data.find(b'\0', offset, end)
+            assert stop > offset, (path, offset)
+            return data[offset:stop]
+
+        if lib:
+            symbols = set()
+            for i in range(count):
+                entry, name = struct.unpack_from('<II', data, start + 8*i)
+                if entry & ordinal:
+                    assert entry - ordinal < imports, path
+                else:
+                    assert end <= entry < memory, path
+                if name:
+                    key = string(name)
+                    assert len(key) < 64 and key not in symbols, (path, key)
+                    symbols.add(key)
+            exports[path.upper()] = (count, symbols)
+        libraries = [string(struct.unpack_from('<I', data, dep_table+4*i)[0])
+                     .decode('utf-8').upper() for i in range(deps)]
+        for i in range(imports):
+            patch, index, symbol = struct.unpack_from('<III', data, imp_table + 12*i)
+            assert index < deps and patch >= end and patch % 8 == 0, path
+            assert data[patch:patch+8] == bytes(8), (path, patch)
+            requests.append((path, libraries[index],
+                             symbol-ordinal if symbol & ordinal else string(symbol)))
+    for path, library, symbol in requests:
+        assert library in exports, (path, library)
+        count, symbols = exports[library]
+        assert (symbol < count if isinstance(symbol, int) else symbol in symbols), (path, library, symbol)
+    print(f'PASS {len(exports)} native library paths, {len(requests)} static imports across installed paths')
+
+
 def check_programs(desktop):
     manifest = json.loads((ROOT / 'user/desktop-manifest.json').read_text())
+    importing_apps = set()
     installed = {}
     for path, source in manifest.items():
         if not (source.startswith('build/user-') and source.endswith('.bin')):
@@ -25,7 +90,10 @@ def check_programs(desktop):
         size, start, flags = struct.unpack_from('<IIQ', data, 8)
         assert not flags & ~3 and size == (40 if flags & 2 else 24), path
         assert size <= start < len(data), path
+        if flags & 2:
+            importing_apps.add(path)
         installed[path.upper()] = source
+    check_links(desktop, manifest, importing_apps)
     for path in ('/SYS/CPU', '/SYS/DEVELOP/MENU', '/SYS/MEDIA/PIANO',
                  '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
         assert path in installed, path
@@ -44,6 +112,11 @@ def check_programs(desktop):
                            ('/SYS/BCC32/FILE_OPEN/FILE_OPEN', 'FILE_OPEN'),
                            ('/SYS/BCC32/OPEN_DLG/OPEN_DLG', 'OPEN_DLG'),
                            ('/SYS/BCC32/COLOR_DLG/COLOR_DLG', 'COLOR_DLG'),
+                           ('/SYS/KPM', 'KPM'),
+                           ('/SYS/MEDIA/VORBIS', 'VORBIS'),
+                           ('/KOLIBRIOS/DEVELOP/LUA/LUA', 'LUA'),
+                           ('/KOLIBRIOS/DEVELOP/LUA/LUAC', 'LUAC'),
+                           ('/KOLIBRIOS/DEVELOP/UDCLI', 'UDCLI'),
                            ('/SYS/MEDIA/FLAC', 'FLAC'),
                            ('/SYS/DEMOS/TESTBITMAP', 'TESTBITMAP'),
                            ('/KOLIBRIOS/DEVELOP/SDK/HELLO', 'SDKHELLO'),
@@ -78,6 +151,8 @@ def check_programs(desktop):
                              ('/KOLIBRIOS/UTILS/GRAPH', 'GRAPH'),
                              ('/KOLIBRIOS/GAMES/FREECELL', 'FREECELL')]:
         assert installed[classic] != installed[f'/PROGRAMS/{command}.BIN'], classic
+    catalog = runpy.run_path(str(ROOT/'user/kpm/generate.py'))['catalog']
+    assert desktop.read('/KOLIBRIOS/KPM/PACKAGES.XML') == catalog(manifest)
     print(f'PASS {len(installed)} native paths, {len(set(installed.values()))} program payloads')
 
 
@@ -122,6 +197,9 @@ def main():
     free = sum(desktop.fat_entry(c) == 0 for c in range(2, desktop.clusters + 2))
     assert free * desktop.cluster_bytes >= 2 * (1024*768*4 + 512), 'desktop lacks wallpaper replacement space'
     for path, source in [
+        ('/KOLIBRIOS/KPM/PACKAGES.XML', 'build/user-kpm/packages.xml'),
+        ('/KOLIBRIOS/DEVELOP/LUA/CALC.LUA', 'user/lua/calc.lua'),
+        ('/KOLIBRIOS/DEVELOP/LUA/CONSOLE.LUA', 'user/lua/console.lua'),
         ('/KOLIBRIOS/EMUL/DGEN/TEST ROM.GEN', 'user/dgen/test.gen'),
         ('/KOLIBRIOS/GAMES/DUNGEONS/WORLD.DAT', 'user/dungeons/world.dat'),
         ('/KOLIBRIOS/GAMES/FARA/FARA.GFX', 'user/fara/fara.gfx'),

@@ -235,6 +235,15 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         for client in kolibrios_lib bcc_hello binclock menuet_clock; do
             assemble "user/bcc_lib/$client.asm" "$root/build/user-bcc_lib/$client.bin"
         done
+        mkdir -p "$root/build/user-kpm"
+        assemble user/kpm/kpm.asm "$root/build/user-kpm/kpm.bin"
+        python3 -B "$root/user/kpm/generate.py" --catalog-only "$root/build/user-kpm/packages.xml"
+        mkdir -p "$root/build/user-stb_vorbis" "$root/build/user-lua" "$root/build/user-udcli"
+        assemble user/stb_vorbis/library.asm "$root/build/user-stb_vorbis/stb_vorbis.k64"
+        assemble user/stb_vorbis/vorbis.asm "$root/build/user-stb_vorbis/vorbis.bin"
+        assemble user/lua/lua.asm "$root/build/user-lua/lua.bin"
+        assemble user/lua/luac.asm "$root/build/user-lua/luac.bin"
+        assemble user/udcli/udcli.asm "$root/build/user-udcli/udcli.bin"
         mkdir -p "$root/build/user-dr_flac" "$root/build/user-sdkhello"
         assemble user/dr_flac/library.asm "$root/build/user-dr_flac/dr_flac.k64"
         assemble user/dr_flac/flac.asm "$root/build/user-dr_flac/flac.bin"

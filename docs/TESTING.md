@@ -336,6 +336,10 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 | `bcc-lib` | RTC 的 BCD 位、数字、秒数变化，两个时钟的标题，Enter 退出和终端 hello |
 | `testbitmap` | SDK 的 640×480 位图、XBM 位序、重叠复制、局部更新与边缘裁剪 |
 | `sdl-audio` | 宿主测试 108 种采样组合、混音、裁剪和透明度。QEMU 录音验证双声道频率、单声道重采样，另查波形、暂停、音量和损坏 WAV |
+| `lua` | 运行原版 Lua 脚本、交互控制台和计算器，检查模块、协程、异常、二进制文件读写和 Luac 字节码 |
+| `kpm` | 查询桌面索引和自定义 XML，检查筛选、缺失文件、非原生文件、长度和 CRC32 错误、拒绝安装 |
+| `vorbis` | 通过 Open 打开 Ogg，录制并校验 Vorbis 双声道和 Ogg FLAC，检查播放控制、截断文件与不支持的 Opus |
+| `udcli` | 检查三种指令宽度、Intel 与 AT&T 格式、十六进制输入、偏移与长度，读取 FAT32 的 disasm.out 核验结果 |
 | `flac` | Open 关联、动态库解码、跳转、循环、坏文件，以及立体声、Ogg FLAC 单声道和 5.1 混音录音 |
 | `sdkhello` | SDK 的 C 与 C++ 控制台输出、标题切换、按键和 TERM 附着 |
 | `sdltest` | 8 位窗口、全部 256 色、键鼠改变调色板、关闭和 32 位全屏动画 |
@@ -521,7 +525,7 @@ MOV 的 A-law 和 μ-law 用例覆盖两种音频描述版本，检查套用音�
 
 ## Services 与 Font Converter
 
-`python3 tests/stage2-desktop/check-services-fontconv.py --bin-dir build/fasm2` 从 QEMU 桌面启动两款工具，通过宿主 FAT32 解析器读取导出的驱动记录和两个字体文件，并逐字节核对字形结果。变宽字形表使用 LF 且末行无换行。格式错误的字形表通过 Terminal 检查退出码及输出目录。
+`python3 tests/stage2-desktop/check-services-fontconv.py --bin-dir build/fasm2` 从 QEMU 桌面启动两款工具，通过宿主 FAT32 解析器读取导出的驱动记录和批量、单文件两种模式下的字体文件，并逐字节核对字形结果。变宽字形表使用 LF 且末行无换行。格式错误的字形表通过 Terminal 检查退出码及输出目录。
 
 ## Rainbow
 
@@ -595,7 +599,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 event-apps
 
 用例通过“运行”启动 `/sys/timer`，检查初始时间和三个按钮的颜色，用鼠标开始、暂停、继续和复位，读取屏幕数字核对暂停与复位后计时保持停止。再启动 `uptime` 核对开机时长递增，最后通过 `/sys/develop/h2d2b` 检查进制转换器的键鼠操作、移位、非法输入和边界溢出。
 
-`python3 tests/stage2-desktop/check-ventoy-image.py --bin-dir build/fasm2` 从 EFI 分区取出桌面 FAT32 卷，逐项比较安装清单中 `build/user-*/` 下的 BIN 文件和盘内字节，检查只读属性、K64APP01、标志、头长度和入口边界。该检查需要同一轮构建的本地文件。原版路径和 `/PROGRAMS` 路径分别读取，同一构建产物只统计一次。
+`python3 tests/stage2-desktop/check-ventoy-image.py --bin-dir build/fasm2` 从 EFI 分区取出桌面 FAT32 卷，逐项比较安装清单中 `build/user-*/` 下的 BIN 文件和盘内字节，检查只读属性、K64APP01、标志、头长度和入口边界。还检查 K64LIB02/03 的导出表、静态导入的库路径、名称或序号、补丁槽和 KPM 索引。动态打开的库由对应应用用例覆盖。该检查需要同一轮构建的本地文件。原版路径和 `/PROGRAMS` 路径分别读取，同一构建产物只统计一次。
 
 ## QEMU 时钟、扫描码、剪贴板和截图
 
