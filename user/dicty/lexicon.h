@@ -58,3 +58,25 @@ static inline const unsigned char *definition(Lexicon *lex,const unsigned char *
     while(!*p) p++;
     return p+1;
 }
+
+
+// Fit a single clipboard line to the remaining CP866 edit-box cells. A
+// UTF-8 scalar consumes one cell after conversion. Four-byte characters
+// have no CP866 equivalent. Reject a broken prefix before editing.
+static inline int query_prefix(const unsigned char *s,int size,unsigned encoding,int room) {
+    int n=0;
+    if(encoding>3) return 0;
+    while(n<size && room>0 && s[n]>=32 && s[n]!=127) {
+        unsigned char c=s[n++];
+        if(!encoding && c>=128) {
+            if(c<0xc2 || c>=0xf0) return 0;
+            int extra=c<0xe0?1:2;
+            if(extra>size-n) return 0;
+            if(c==0xe0 && s[n]<0xa0) return 0;
+            if(c==0xed && s[n]>=0xa0) return 0;
+            while(extra--) if((s[n++]&0xc0)!=0x80) return 0;
+        }
+        room--;
+    }
+    return n;
+}

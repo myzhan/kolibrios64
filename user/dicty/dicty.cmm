@@ -1,7 +1,17 @@
 // Dicty 2.4. The native bindings supply CP866 indexing, Marat and canvas storage.
 #include "../lib/gui.h"
-#define DICTIONARY_LOADED "Dictionary loaded"
-#define WORD_NOT_FOUND "Word isn't found in the dictionary"
+// The original LANG_RUS build strings, in the same binary as English.
+// Captions use the native UTF-8 ABI. The edit box and body use CP866.
+static int ru;
+static void set_language(int russian) {
+    ru=russian;
+    const char *title=ru ? "\320\241\320\273\320\276\320\262\320\260\321\200\320\270\320\272 2.4" : "Dictionary v2.4";
+    int size=0;
+    while(title[size]) size++;
+    OS(13,35,title,size,0);
+}
+#define DICTIONARY_LOADED (ru ? "\221\253\256\242\240\340\354 \247\240\243\340\343\246\245\255" : "Dictionary loaded")
+#define WORD_NOT_FOUND (ru ? "\221\253\256\242\256 \255\245 \255\240\251\244\245\255\256 \242 \341\253\256\242\240\340\245" : "Word isn't found in the dictionary")
 #define TEXT_ENG_RUS "ENG\032RUS"
 #define TEXT_RUS_ENG "RUS\032ENG"
 #define TEXT_RU2EN "ENG     RUS"
@@ -21,9 +31,11 @@ byte speaker = FROM "speaker.raw";
 extern const byte *glyphs(void);
 extern qword dicty_key(void),dicty_pointer(void);
 extern void present(int,int);
+extern int dicty_clipboard(byte *text,int capacity,dword *encoding);
+extern int dicty_convert(byte *text,byte *scratch,int length,dword from,dword to,int capacity);
 typedef struct {
     Lexicon lex[2];
-    byte bank[BANK_CAP],clip[4096],spoken[RESULT];
+    byte bank[BANK_CAP],clip[3*RESULT],scratch[3*RESULT],spoken[RESULT];
 } Memory;
 static Memory *mem;
 
@@ -72,7 +84,7 @@ void OpenDictionary(dword dict_id)
         ready[active_dict]=size>0 && lex_index(dict,(int)size)>0;
     }
     if (ready[active_dict]) set_label(translate_result,DICTIONARY_LOADED);
-    else set_label(translate_result,"Dictionary unavailable");
+    else set_label(translate_result,(ru?"\221\253\256\242\240\340\354 \255\245\244\256\341\342\343\257\245\255":"Dictionary unavailable"));
     Translate();
 }
 
@@ -116,7 +128,7 @@ static void pronounce(void) {
     if(voice_size<=0) voice_size=(int)load_bounded(VOICE_PATH,mem->bank,BANK_CAP);
     for(int i=0,n=length_of(translate_result);i<=n;i++) mem->spoken[i]=translate_result[i];
     playing=voice_size>0 && voice_start(&voice,mem->bank,voice_size,mem->spoken);
-    problem=playing?0:"Speech data unavailable";
+    problem=playing?0:(ru?"\215\245\342 \244\240\255\255\353\345 \244\253\357 \256\247\242\343\347\250\242\240\255\250\357":"Speech data unavailable");
 }
 static void text_at(int x,int y,int n,const void *src,dword ink) {
     const byte *s=src,*font=glyphs();
@@ -209,7 +221,7 @@ static int to_oem(int u) {
     if(u>=1088 && u<=1103) return 224+u-1088;
     return 0;
 }
-static void paste_text(const byte *s,int n,int initial) {
+static void initial_query(const byte *s,int n) {
     int utf8=1;
     for(int i=0;i<n && s[i];i++) if(s[i]>=128) {
         if((s[i]!=208 && s[i]!=209) || i+1==n || (s[i+1]&192)!=128) {utf8=0;break;}
@@ -223,20 +235,31 @@ static void paste_text(const byte *s,int n,int initial) {
             c=(byte)to_oem(u);
             if(!c) continue;
         }
-        if(initial && c>=128) active_dict=RUS_ENG;
+        if(c>=128) active_dict=RUS_ENG;
         append_char(c);
     }
 }
-static void copy_text(const byte *s,int n) {
-    int j=0;
-    for(int i=0;i<n && j<4094;i++) {
-        byte c=s[i];
-        if(c<128) {mem->clip[j++]=c;continue;}
-        int u=c<176?1040+c-128:c>=224 && c<240?1088+c-224:c==240?1025:c==241?1105:0;
-        if(!u) continue;
-        mem->clip[j++]=192|(u>>6);mem->clip[j++]=128|(u&63);
-    }
-    if(j) OS(13,6,mem->clip,j,0);
+// BoxLib EditBox checks the slot type and codec before replacing a
+// selection. Convert all native text formats into Dicty's CP866 first.
+static void paste_query(void) {
+    dword encoding;
+    int n=dicty_clipboard(mem->clip,3*QUERY,&encoding);
+    if(n<=0) return;
+    int selected=caret>anchor?caret-anchor:anchor-caret;
+    n=query_prefix(mem->clip,n,encoding,QUERY-length_of(edit_text)+selected);
+    if(!n) return;
+    n=dicty_convert(mem->clip,mem->scratch,n,encoding,1,sizeof mem->clip);
+    if(!n) return;
+    remove_selection();
+    for(int i=0;i<n;i++) append_char(mem->clip[i]);
+    OpenDictionary(active_dict);
+}
+
+static int copy_text(const byte *s,int n) {
+    if(n<=0 || n>=RESULT) return 0;
+    for(int i=0;i<n;i++) mem->clip[i]=s[i];
+    int bytes=dicty_convert(mem->clip,mem->scratch,n,1,0,sizeof mem->clip);
+    return bytes>0 && OS(13,6,mem->clip,bytes,0)==0;
 }
 static void swap_language(void) {
     stop_voice();
@@ -262,6 +285,7 @@ static int handle_key(void) {
     dragging=0;
     if(scan==1) return 1;
     if(scan==15 || scan==60) {swap_language();return 0;}
+    if(scan==64) {set_language(!ru);OpenDictionary(active_dict);return 0;}
     if(scan==28 || scan==63) {pronounce();return 0;}
     if(scan==73 || scan==81) {scroll=clamp(scroll+(scan==73?-ROWS:ROWS),lines-ROWS);return 0;}
     int n=length_of(edit_text);
@@ -274,14 +298,11 @@ static int handle_key(void) {
         if(scan==30) {anchor=0;caret=n;}
         if(scan==46 || scan==45) {
             int a=anchor<caret?anchor:caret,b=anchor<caret?caret:anchor;
-            if(b>a) copy_text(edit_text+a,b-a);
-            else if(scan==46) copy_text(translate_result,length_of(translate_result));
-            if(scan==45 && b>a) {remove_selection();OpenDictionary(active_dict);}
+            if(b>a) {
+                if(copy_text(edit_text+a,b-a) && scan==45) {remove_selection();OpenDictionary(active_dict);}
+            } else if(scan==46) copy_text(translate_result,length_of(translate_result));
         }
-        if(scan==47) {
-            long len=OS(13,5,OS(13,4,0,0,0)-1,mem->clip,sizeof mem->clip);
-            if(len>0 && len<=(long)sizeof mem->clip) {paste_text(mem->clip,(int)len,0);OpenDictionary(active_dict);}
-        }
+        if(scan==47) paste_query();
         return 0;
     }
     if(scan==82 && !ch) {overwrite=!overwrite;return 0;}
@@ -333,7 +354,8 @@ void main(const byte *arg)
     long base=create_canvas(sizeof(Memory),500,326,(word)cmm_min_size,cmm_min_size>>16);
     if (base<0) return;
     mem=(Memory *)base;
-    if (arg && *arg) paste_text(arg,length_of(arg),1);
+    set_language((byte)OS(13,115,0,0,0)==3);
+    if (arg && *arg) initial_query(arg,length_of(arg));
     OpenDictionary(active_dict);
     int redraw=1;
     loop() {
@@ -365,7 +387,7 @@ void main(const byte *arg)
         if(playing) {
             int state=pump(&voice);
             if(state<=0) {
-                if(state<0) problem="Speech playback unavailable";
+                if(state<0) problem=(ru?"\216\247\242\343\347\250\242\240\255\250\245 \255\245\244\256\341\342\343\257\255\256":"Speech playback unavailable");
                 playing=0;redraw=1;
             }
         }

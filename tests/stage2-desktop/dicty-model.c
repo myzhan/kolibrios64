@@ -34,7 +34,24 @@ static void inspect(const char *file,int distinct) {
     }
     assert(entries==distinct);
 }
+static void clipboard_lines(void) {
+    const Byte cat[]={0xd0,0xba,0xd0,0xbe,0xd1,0x82,'\r','\n','x'};
+    const Byte overlong[]={0xe0,0x80,0x81};
+    const Byte surrogate[]={0xed,0xa0,0x80};
+    assert(query_prefix(cat,sizeof cat,0,QUERY)==6);
+    assert(query_prefix(cat,sizeof cat,0,2)==4);
+    assert(query_prefix(cat,sizeof cat,0,0)==0);
+    assert(query_prefix(cat,5,0,QUERY)==0);
+    assert(query_prefix(overlong,sizeof overlong,0,QUERY)==0);
+    assert(query_prefix(surrogate,sizeof surrogate,0,QUERY)==0);
+    // Do not reinterpret an explicitly declared legacy page as UTF-8.
+    for(unsigned codec=1;codec<=3;codec++)
+        assert(query_prefix(cat,sizeof cat,codec,2)==2);
+    assert(query_prefix(cat,sizeof cat,4,QUERY)==0);
+    assert(query_prefix((const Byte *)"hello\nworld",11,0,QUERY)==5);
+}
 int main(void) {
+    clipboard_lines();
     inspect("user/dicty/eng_rus.dict",58015);
     assert(!definition(&lex,(const Byte *)"HELLOZ"));
     inspect("user/dicty/rus_eng.dict",55846);

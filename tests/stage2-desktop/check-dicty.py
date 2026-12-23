@@ -44,6 +44,15 @@ def check(art):
                                   for j,row in enumerate(mask)))
 
     result('Dictionary loaded')
+    # Both builds' original labels are available without replacing Dicty.
+    d.key('f6')
+    result('Словарь загружен')
+    for ch in 'helloz':
+        d.key(ch)
+    result('Слово не найдено в словаре')
+    d.key('f6')
+    result("Word isn't found in the dictionary")
+    d.key('ctrl-a')
     for ch in 'hello':
         d.key(ch)
     result('Алло, привет')
@@ -102,6 +111,15 @@ def check(art):
     for ch in 'rjn':
         d.key(ch)
     result('Cat, he-cat, tomcat, tom-cat')
+    # The edit buffer uses CP866, while the published text is UTF-8.
+    d.key('ctrl-a')
+    d.key('ctrl-x')
+    result('Dictionary loaded')
+    d.key('ctrl-v')
+    result('Cat, he-cat, tomcat, tom-cat')
+    d.key('ctrl-a')
+    d.key('ctrl-v')
+    result('Cat, he-cat, tomcat, tom-cat')
     d.key('tab')
     for ch in 'from':
         d.key(ch)
@@ -123,7 +141,7 @@ def check(art):
         if time.monotonic() >= deadline:
             raise AssertionError(f'Speech capture stalled at {capture.stat().st_size} bytes, started at {before}')
         time.sleep(.1)
-    print('PASS Dicty drag selection, overwrite, Shift selection, minimum size, maximize, restore, APP+, lookup, Russian layout, scrolling and command-line argument')
+    print('PASS Dicty Russian UI, Cyrillic clipboard round trip, drag selection, overwrite, Shift selection, minimum size, maximize, restore, APP+, lookup, Russian layout, scrolling and command-line argument')
 
 
 def audio(path):

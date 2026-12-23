@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Diff's synchronized columns, character colors and stacked panes."""
+"""Check Diff alignment, file selection, synchronized scrolling and coloring."""
 import argparse
 from pathlib import Path
 import runpy
@@ -21,6 +21,21 @@ def check(work, bin_dir):
         path.write_bytes(b'p' * 32 + edit + b'\n' + b''.join(
             f'row{i}\n'.encode() for i in range(1, 9)))
         manifest['/' + path.name.upper()] = str(path)
+    # A nearer one-line anchor on the wrong side must not split a run.
+    # Use a path longer than the old 128-byte input buffer in the picker.
+    long_name = 'Long comparison ' + 'p' * 132 + '.txt'
+    prefix = b'prefix\n' * 18
+    fixtures = {}
+    for index, (name, data) in enumerate([
+            (long_name, b'B\nZ\nA\nB\nC\nD\n'),
+            ('C.TXT', b'A\r\nB\r\nC\r\nD\r\n'),
+            ('D.TXT', b'B\nZ\nA\nB\nC\nD\n'),
+            ('E.TXT', prefix + b'old\n' + b'after\n' * 12),
+            ('F.TXT', prefix + b'new\n' + b'after\n' * 12)]):
+        path = work / f'source-{index}'
+        path.write_bytes(data)
+        fixtures['/' + name] = str(path)
+    manifest = fixtures | manifest
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
@@ -42,6 +57,10 @@ def check(work, bin_dir):
     def load(key, name):
         for k in (key, 'slash', name, 'dot', 't', 'x', 't', 'ret'):
             ui.key(k)
+
+    def picker():
+        ui.wait('Files picker', lambda f: any(SETUP['RUNTIME']['caption_at'](f, 'Open file', x, y)
+                                               for x, y in ((200, 204), (328, 324), (328, 320))))
 
     with SETUP['machine'](work/'diff', bin_dir, disk) as ui:
         SETUP['AC97SND']['run_command'](ui, '/programs/diff.bin')
@@ -76,8 +95,52 @@ def check(work, bin_dir):
         ui.key('f5')
         load('f4', 'a')
         expect(20, 299, 'Files are identical.', 'acbccd')
+        # Correct a mistyped name in the middle, then switch fields.
+        for key in ('f3', 'slash', 'x', 'dot', 't', 'x', 't', 'home',
+                    'right', 'delete', 'c', 'tab'):
+            ui.key(key)
+        expect(112, 35, '/c.txt', background='263b4c')
+        expect(24, 267, 'Second file', 'ade8f4', '263b4c')
+        ui.key('slash')
+        ui.key('insert')
+        picker()
         ui.key('esc')
-    print('PASS Diff synchronized columns, intra-line highlights, stacked layout and line numbers')
+        expect(24, 289, '/', background='263b4c')
+        ui.key('insert')
+        picker()
+        root = SETUP['FAT'](disk.read_bytes(), long_names=True).root()
+        index = next(i for i, item in enumerate(root) if item.name == long_name)
+        for _ in range(index // 11):
+            ui.key('right')
+        for _ in range(index % 11):
+            ui.key('down')
+        ui.key('ret')
+        expect(366, 96, 'B', background='204c3e')
+        expect(366, 112, 'Z', background='204c3e')
+        expect(58, 128, 'A')
+        expect(366, 128, 'A')
+        # Reverse the pair and use the first field's mouse button.
+        ui.click(origin[0]+602, origin[1]+43)
+        picker()
+        ui.key('esc')
+        ui.move(100, 450)
+        expect(366, 112, 'Z', background='204c3e')
+        load('f3', 'd')
+        load('f4', 'c')
+        expect(58, 96, 'B', background='4a3037')
+        expect(58, 112, 'Z', background='4a3037')
+        expect(58, 128, 'A')
+        expect(366, 128, 'A')
+        load('f3', 'e')
+        load('f4', 'f')
+        expect(58, 96, 'old', background='2e344a')
+        expect(366, 96, 'new', background='2e344a')
+        ui.key('home')
+        expect(58, 96, 'prefix')
+        ui.key('f7')
+        expect(58, 96+11*16, 'old', background='2e344a')
+        ui.key('esc')
+    print('PASS Diff picker, Tab, repeated-line alignment, first change, synchronized columns, intra-line highlights, stacked layout and line numbers')
 
 
 if __name__ == '__main__':

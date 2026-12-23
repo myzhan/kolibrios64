@@ -10,6 +10,7 @@ include '../common/events.inc'
 include '../common/screen.inc'
 include '../common/system.inc'
 include '../common/keyboard-layout.inc'
+include '../common/clipboard.inc'
 virtual at 0x100600000
 FRAME_POINTER = 1
 align 16
@@ -32,7 +33,6 @@ entry:
         xor     r10d,r10d
         mov     eax,SYS_SYSTEM
         syscall
-        set_native_caption caption
         mov     rdi,r12
         call    cmm_entry
         xor     edi,edi
@@ -60,9 +60,52 @@ dicty_pointer:
         shl     rdx,32
         or      rax,rdx
         ret
+; Only text at the revision inspected by COUNT may replace a query.
+; SysV (destination, capacity, encoding out). Read just a prefix even for
+; clipboard entries larger than the edit box.
+dicty_clipboard:
+        push    rdi
+        push    rsi
+        push    rdx
+        mov     edi,SYSTEM_CLIP_COUNT
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jle     .empty
+        mov     r8,rdx
+        lea     rsi,[rax-1]
+        mov     rdx,[rsp+16]
+        mov     r10d,[rsp+8]
+        xor     r9d,r9d
+        call    clipboard_read_snapshot_slice
+        test    rax,rax
+        jle     .empty
+        cmp     edx,CLIPBOARD_TEXT
+        jne     .empty
+        mov     rcx,[rsp]
+        mov     [rcx],r9d
+        jmp     .done
+.empty:
+        xor     eax,eax
+.done:
+        add     rsp,24
+        ret
+
+; SysV (text, scratch, size, source encoding, target encoding, capacity).
+dicty_convert:
+        xchg    rdi,rsi
+        mov     eax,edx
+        mov     r10d,r9d
+        mov     r9d,ecx
+        call    clipboard_convert
+        jnc     .done
+        xor     eax,eax
+.done:
+        ret
+
+include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
 include '../common/native-calls.inc'
 include '../common/fileio.inc'
 include 'core.inc'
-caption db 'Dictionary v2.4'
-.end:
 font file '../charsets/fonts/cp866-8x16.raw'
