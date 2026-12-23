@@ -23,6 +23,13 @@ def check(work, bin_dir):
     def expect(x, y, label):
         ui.wait(label, lambda f: MATCH(f, x, y, label, bytes.fromhex('121212'), bytes.fromhex('f0f0f0')))
 
+    def preview(x, y, label, ink='121212'):
+        ui.wait('preview '+label, lambda f: MATCH(f, x, y, label, bytes.fromhex(ink), bytes.fromhex('ffffff')))
+
+    def selected(row, name):
+        ui.wait('selected '+name, lambda f: MATCH(f, 248, 158+22*row, name,
+                                                 bytes.fromhex('ffffff'), bytes.fromhex('326684')))
+
     with SETUP['machine'](work/'configure', bin_dir, disk) as ui:
         ui.click(990, 161)
         ui.click(990, 161)
@@ -31,6 +38,22 @@ def check(work, bin_dir):
         ui.click(546, 303)
         ui.move(900, 400)
         expect(524, 160, 'Components Preview')
+        preview(558, 201, '23', '333333')
+        ui.click(591, 209)
+        preview(558, 201, '24', '333333')
+        ui.click(613, 209)
+        preview(558, 201, '23', '333333')
+        ui.click(558, 262)
+        ui.move(900, 400)
+        for key in ('a','c','left','b','end'):
+            ui.key(key)
+        preview(549, 255, 'abc')
+        ui.click(558, 316)
+        ui.move(900, 400)
+        for key in ('x','y','backspace'):
+            ui.key(key)
+        preview(549, 308, 'x')
+        preview(549, 255, 'abc')
         ui.click(300, 188)
         expect(244, 520, 'Settings saved.')
         ui.key('f2')
@@ -42,6 +65,12 @@ def check(work, bin_dir):
         for row,name in ((6,'newfract'),(7,'cubetext')):
             ui.wait(name,lambda f: MATCH(f,248,158+22*row,name,
                                         bytes.fromhex('121212'),bytes.fromhex('ffffff')))
+        ui.key('pgup')
+        selected(0, '[Disable]')
+        ui.key('n')
+        selected(6, 'newfract')
+        ui.key('pgdn')
+        selected(7, 'cubetext')
         ui.click(300, 210)
         ui.click(524, 200)
         expect(718, 160, '01')
@@ -69,7 +98,7 @@ def check(work, bin_dir):
         ui.click(690, 244)
         expect(244, 520, 'Settings saved.')
     assert b'program=' in FAT(disk.read_bytes(), long_names=True).read('/SETTINGS/SYSTEM.INI').splitlines()
-    print('PASS Appearance skin, wallpaper, screensaver and preserved mouse settings')
+    print('PASS Appearance preview controls, list navigation, skin, wallpaper, screensaver and preserved mouse settings')
 
 
 if __name__ == '__main__':

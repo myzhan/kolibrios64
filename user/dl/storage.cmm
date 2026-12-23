@@ -13,6 +13,7 @@ long ChooseFreeName()
 {
     // FAT directory slot limit. Leave room for both the leaf and its NUL.
     while (attempt<=65535) {
+        if (InvisibleTimedOut()) return -1;
         dword n=dl_copy(destination,save_dir);
         if (!n) return DL_EXISTS;
         if (destination[n-1]!='/') destination[n++]='/';
@@ -29,6 +30,8 @@ long ChooseFreeName()
 
 long OutputBegin()
 {
+    // Start a fresh sample when the final response body begins.
+    ResetDownloadSpeed(dl_ticks());
     if (speed_test) {
         start_ticks=dl_refresh_deadline();
         return 0;
@@ -65,12 +68,15 @@ long OutputCommit()
         speed_ticks=dl_refresh_deadline();
         return 0;
     }
+    // The last read itself can cross the deadline. Fail before publishing.
+    if (InvisibleTimedOut()) return -1;
     long result=dl_mutate(DL_COMMIT,destination,0);
     // A concurrent publisher won the name. Reuse the staged chain.
     while (result==DL_EXISTS && !explicit_path[0]) {
         attempt++;
         result=ChooseFreeName();
         if (result) return result;
+        if (InvisibleTimedOut()) return -1;
         result=dl_mutate(DL_COMMIT_AS,destination,0);
     }
     return result;

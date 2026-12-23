@@ -2290,7 +2290,11 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | OBJCONV 转换格式及重定位记录 | `python3 tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2` |
 | TinyCC 在系统内编译、运行、传参及失败保护 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc` |
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
-| DGen 加载带空格的路径、手柄、GST 存取档和复位 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 dgen` |
+| 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |
+| Notes 行编辑和 DL 下载 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 notes dl` |
+| DL 总时限、提交前超时和测速 | `python3 tests/stage2-desktop/check-dl-timing.py` |
+| Appearance 控件预览、列表导航和设置保存 | `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2` |
+| DGen 带空格路径、双人控制、改键重载、GST 存取档和复位 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 dgen` |
 | UEFI 安装校验、冲突及写入回滚 | `python3 tests/stage2-desktop/check-install-uefi.py --bin-dir build/fasm2` |
 
 UEFI 安装测试加 `--qemu` 会在临时目录构建模拟 U 盘和硬盘，分别启动桌面并运行 CHIP-8，还会检查硬盘私有目录缺少 RAM 盘时拒绝混用默认目录的文件。仓库的 OVMF 在本地未枚举 USB 启动盘，USB 用例优先使用 QEMU 或系统 ovmf 包的固件。可以通过 `K64_USB_OVMF` 指定支持 USB 启动的完整 x86-64 固件文件。测试无需连接真实磁盘。

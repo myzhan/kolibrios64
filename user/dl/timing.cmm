@@ -1,0 +1,27 @@
+// Adapted from downloader/dl.c for the streaming client's 64-bit counters.
+// Unlike the HTTP idle timer, -i limits the entire operation, including
+// redirects and servers that keep sending just enough data to stay alive.
+#define INVISIBLE_TIMEOUT 2500
+int InvisibleTimedOut()
+{
+    return silent && dl_ticks()-start_ticks>INVISIBLE_TIMEOUT;
+}
+
+qword speed_time, netdata_received, speed;
+
+void ResetDownloadSpeed(qword now)
+{
+    speed_time=now;
+    netdata_received=0;
+    speed=0;
+}
+
+void CalculateDownloadSpeed(qword received, qword now)
+{
+    qword gone=now-speed_time;
+    if (gone>=200) {
+        speed=dl_scale(received-netdata_received,100,gone)>>10;
+        speed_time=now;
+        netdata_received=received;
+    }
+}

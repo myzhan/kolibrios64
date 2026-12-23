@@ -100,6 +100,7 @@ run_qemu_desktop() {
     run_check tinybas python3 tests/stage2-desktop/check-tinybas.py --bin-dir "$bin"
     run_check cmm64 python3 tests/stage2-desktop/check-cmm64.py --bin-dir "$bin"
     run_check osupdate-local python3 tests/stage2-desktop/check-osupdate-local.py
+    run_check notes python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" notes
     run_check cmm-tools python3 tests/stage2-desktop/check-cmm-tools.py --bin-dir "$bin"
     run_check liza python3 tests/stage2-desktop/check-liza.py --bin-dir "$bin"
     run_check cmm-experiments python3 tests/stage2-desktop/check-cmm-experiments.py --bin-dir "$bin"
@@ -126,7 +127,7 @@ run_qemu_desktop() {
     run_check qrtool python3 tests/stage2-desktop/check-qrtool.py --bin-dir "$bin"
     run_check rainbow python3 tests/stage2-desktop/check-rainbow.py --bin-dir "$bin"
     run_check objconv python3 tests/stage2-desktop/check-objconv.py --bin-dir "$bin"
-    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc cmm-compiler
+    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc cmm-compiler cmm-containers
     run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
     run_check socket-tools python3 tests/stage2-desktop/check-socket-tools.py --bin-dir "$bin"
     run_check launch python3 tests/stage2-desktop/check-launch.py --bin-dir "$bin"
@@ -312,6 +313,7 @@ run_qemu_desktop() {
     run_check scrshoot python3 tests/stage2-desktop/check-scrshoot.py --bin-dir "$bin"
     run_check ac97-capture python3 tests/stage2-desktop/check-ac97-capture.py --bin-dir "$bin"
     run_check hda-capture python3 tests/stage2-desktop/check-ac97-capture.py --bin-dir "$bin" --hda
+    run_check dl python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" dl
     run_check webview python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 webview
     run_check console-examples python3 tests/stage2-desktop/check-console-examples.py --bin-dir "$bin"
 }
@@ -622,6 +624,7 @@ case ${1:-} in
             "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/hid-pointer-host.c -o "$1/hid-pointer-model" &&
                 "$1/hid-pointer-model"
         ' _ "$art"
+        run_check dl-timing python3 tests/stage2-desktop/check-dl-timing.py
         run_check midamp-timebase bash -c '
             "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/midamp-timebase.c -o "$1/midamp-timebase" &&
                 "$1/midamp-timebase"

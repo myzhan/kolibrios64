@@ -15,7 +15,14 @@ def check(art,disk):
     def launch():
         d.click(237,94);d.click(237,94);d.key('tab');d.key('ret')
         d.wait('extra software panel',lambda f:h['pixels'](f,[(145,285)])==((240,240,240),))
-        d.key('end');d.key('left');d.key('left');d.key('ret');d.move(820,545)
+        # APP+ grows as new ports land. Find Notes in the packaged menu.
+        config=fat(disk.read_bytes()).read('/SETTINGS/APP_PLUS.INI')
+        labels=[line.split(b'=',1)[0] for line in config.splitlines()
+                if b'=' in line and not line.startswith((b';',b'#'))]
+        d.key('end')
+        for _ in range(labels[::-1].index(b'Notes')):
+            d.key('left')
+        d.key('ret');d.move(820,545)
     def checkbox(frame,x,y,on):
         img=(root/'user/notes/checkbox.bgr').read_bytes()
         return all(frame[3*((y+j)*1024+x):3*((y+j)*1024+x+12)]==
@@ -33,10 +40,25 @@ def check(art,disk):
     d.key('end');d.key('x')
     d.key('down');d.key('home');d.key('q');d.key('ctrl-spc')
     d.wait('keyboard checkbox',lambda f:checkbox(f,167,131,False))
+    # Exercise the original BoxLib editor on two blank rows.
+    for _ in range(4):d.key('down')
+    d.key('a');d.key('b');d.key('c')
+    d.key('shift-left');d.key('ctrl-x')
+    d.key('home');d.key('ctrl-v')  # cab
+    d.key('ctrl-a');d.key('ctrl-c')
+    d.key('down');d.key('ctrl-v')
+    d.key('home');d.key('insert');d.key('z');d.key('insert')  # zab
+    # Drag over the first word on row 1, then replace row 8 via clipboard.
+    d.drag((181,114),(211,114))
+    d.move(820,545)
+    d.wait('BoxLib selection',lambda f:h['pixels'](f,[(182,120),(206,120)])==((148,174,206),)*2)
+    d.key('ctrl-c')
+    d.click(190,268);d.key('ctrl-v')
     d.key('esc')
     saved=rows()
     assert saved[:2]==['- '+before[0][2:]+'x','- q'+before[1][2:]],saved[:2]
     assert len(saved)==13 and saved[2:len(before)]==before[2:]
+    assert saved[5:8]==['- cab','- zab','- '+before[0][2:7]],saved[5:8]
     # The panel is still open and retains its selected native entry.
     d.key('ret');d.wait('saved notebook reopened',lambda f:checkbox(f,167,109,False))
     d.move(255,113)
@@ -55,7 +77,7 @@ def check(art,disk):
     assert b'[Notes]' in ini and b'WinX=185' in ini and b'WinY=70' in ini,ini
     d.key('ret')
     d.wait('stored coordinates on relaunch',lambda f:checkbox(f,202,129,False))
-    print('PASS: Notes stored window position and stock APP+ entry and checkbox art, editing, Ctrl+Space, FAT32 persistence, reopen and delete')
+    print('PASS: Notes stored window position and stock APP+ entry and checkbox art, drag and Shift selection, cut/copy/paste, overwrite, Ctrl+Space, FAT32 persistence, reopen and delete')
 
 
 if __name__=='__main__':

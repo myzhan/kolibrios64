@@ -32,6 +32,14 @@ char data[4096], folder_path[PATH], opendir_path[PATH];
 char default_skin[PATH], default_wallp[PATH], previous_skin[PATH], previous_wallp[PATH];
 char ss_available[4097], previous_ss[PATH];
 int bytes, minutes, mode;
+// ui_elements_preview.h keeps its controls alive while tabs change.
+struct PreviewEdit {
+    char text[22];
+    int length, cursor;
+};
+PreviewEdit edit_cmm, edit_st;
+int edit_focus, spin_value;
+
 const char *notice;
 dword colors[10], scan[1024], thumbnail[240*180];
 byte record[1024];
@@ -115,6 +123,17 @@ void add_filesnames_into_the_list()
         list.add(#param);
     }
     OS(6,fd,0,0,0);
+    // The first row is the special default. The remaining paths share
+    // one directory prefix. Use a bounded stack even on pre-sorted disks.
+    for (dword gap=(list.count-1)/2; gap; gap/=2) {
+        for (dword j=gap+1; j<list.count; j++) {
+            dword i=j;
+            WHILE (i>gap) && (strcmpi(list.get(i-gap),list.get(i))>0) {
+                list.swap(i-gap,i);
+                i-=gap;
+            }
+        }
+    }
 }
 
 void RestoreSelection(addr previous)
@@ -138,7 +157,7 @@ void Open_Dir()
             previous+=4;
         }
     }
-    // Preserve the native volume order and keep an out-of-folder selection.
+    // Keep an out-of-folder selection after the sorted directory entries.
     IF (folder_path[0]) add_filesnames_into_the_list();
     RestoreSelection(previous);
     IF (ESBYTE[previous]=='/') && (!select_list.cur_y) &&
@@ -188,6 +207,7 @@ void EventTabScreensaverClick()
 
 void SelectTab(int id)
 {
+    edit_focus=0;
     tabs.active_tab=id;
     list.drop();
     select_list.cur_y=select_list.first=0;
@@ -278,7 +298,10 @@ void SelectList_DrawLine(int i)
     addr filename=(addr)list.get(i_abs);
     char filename_buf[31];
     filename+=strrchr(filename,'/');
+    IF (ESBYTE[filename]=='T') && (ESBYTE[filename+1]=='_') filename+=2;
     strncpy(#filename_buf,filename,30);
+    dword extension=strrchr(filename,'.');
+    IF (extension>1 && extension<=31) filename_buf[extension-1]=0;
     IF (!i_abs) {
         IF (tabs.active_tab==TAB_SCREENSAVERS) strcpy(#filename_buf,"[Disable]");
         ELSE strcpy(#filename_buf,"[Default]");
@@ -303,6 +326,74 @@ void button(int x,int y,int w,const char *label,int selected) {
     draw_button(frame+y*W+x,0,w,selected?BLUE:PANEL,28);
     draw_text(x+(w-(int)strlen(label)*8)/2,y+6,selected?WHITE:INK,label);
 }
+// Port of cmm_apps/appearance/ui_elements_preview.h and more_less_box.h.
+// Use the current skin for both the buttons and the window's work area.
+void PreviewButton(int x,int y,int width,int height,const char *text)
+{
+    draw_button(frame+y*W+x,0,width,colors[6],height);
+    draw_text(x+(width-(int)strlen(text)*8)/2,y+(height-16)/2,colors[7],text);
+}
+void PreviewField(int y,int id)
+{
+    PreviewEdit *edit=id==1 ? &edit_cmm : &edit_st;
+    dword border=edit_focus==id ? BLUE : colors[2];
+    DrawBar(312,y,180,23,border);
+    DrawBar(313,y+1,178,21,WHITE);
+    draw_text(317,y+3,INK,edit->text);
+    IF (edit_focus==id) DrawBar(317+8*edit->cursor,y+3,1,16,INK);
+}
+void DrawUiElementsPreview()
+{
+    DrawBar(292,80,240,202,colors[2]);
+    DrawBar(293,81,238,200,colors[5]);
+    DrawBar(312,94,36,22,colors[2]);
+    DrawBar(313,95,34,20,WHITE);
+    const char *number=itoa(spin_value);
+    draw_text(342-8*(int)strlen(number),97,0x333333,number);
+    PreviewButton(348,94,22,22,"+");
+    PreviewButton(370,94,22,22,"-");
+    draw_text(402,97,colors[8],"SpinBox");
+    draw_text(312,128,colors[8],"C-- Edit");
+    PreviewField(148,1);
+    draw_text(312,181,colors[8],"Standard Edit");
+    PreviewField(201,2);
+    PreviewButton(312,239,84,28,"Button1");
+    PreviewButton(408,239,84,28,"Button2");
+}
+void PreviewClick(int x,int y)
+{
+    IF (y>=94 && y<116) {
+        IF (x>=348 && x<370 && spin_value<999) spin_value++;
+        IF (x>=370 && x<392 && spin_value>0) spin_value--;
+    }
+    IF (x<312 || x>=492) return;
+    IF (y>=148 && y<171) edit_focus=1;
+    IF (y>=201 && y<224) edit_focus=2;
+    IF (edit_focus) {
+        PreviewEdit *edit=edit_focus==1 ? &edit_cmm : &edit_st;
+        edit->cursor=(x-313)/8;
+        IF (edit->cursor>edit->length) edit->cursor=edit->length;
+    }
+}
+void PreviewKey(dword scan,byte ch)
+{
+    PreviewEdit *edit=edit_focus==1 ? &edit_cmm : &edit_st;
+    int i;
+    IF (scan==28 || scan==1) { edit_focus=0; return; }
+    IF (scan==0x14b && edit->cursor) edit->cursor--;
+    IF (scan==0x14d && edit->cursor<edit->length) edit->cursor++;
+    IF (scan==0x147) edit->cursor=0;
+    IF (scan==0x14f) edit->cursor=edit->length;
+    IF (scan==14 && edit->cursor) { edit->cursor--; scan=0x153; }
+    IF (scan==0x153 && edit->cursor<edit->length) {
+        for (i=edit->cursor; i<edit->length; i++) edit->text[i]=edit->text[i+1];
+        edit->length--;
+    } ELSE IF (scan<128 && ch>=32 && ch!=127 && edit->length<(edit_focus==1?21:15)) {
+        for (i=edit->length+1; i>edit->cursor; i--) edit->text[i]=edit->text[i-1];
+        edit->text[edit->cursor++]=ch;
+        edit->length++;
+    }
+}
 void draw_window() {
     read_button_style();
     DrawBar(0,0,W,H,PAPER);
@@ -312,14 +403,8 @@ void draw_window() {
     IF (tabs.active_tab==TAB_SKINS) {
         OS(13,120,colors,sizeof colors,0);
         draw_text(292,56,INK,"Components Preview");
-        DrawBar(292,86,240,134,colors[0]);
-        DrawBar(294,88,236,26,colors[1]);
-        draw_text(302,93,colors[4],"Window");
-        DrawBar(294,114,236,104,colors[5]);
-        draw_text(304,130,colors[8],"Window text");
-        draw_button(frame+166*W+304,0,104,colors[6],28);
-        draw_text(332,172,colors[7],"Button");
-        button(292,244,240,"Skin Config",0);
+        DrawUiElementsPreview();
+        button(292,300,240,"Skin Config",0);
     } else IF (tabs.active_tab==TAB_WALLPAPERS) {
         for (int y=0;y<180;y++) for (int x=0;x<240;x++)
             frame[(50+y)*W+292+x]=thumbnail[y*240+x];
@@ -343,11 +428,28 @@ void choose(int index) {
     notice="";
     IF (tabs.active_tab!=TAB_SCREENSAVERS) EventApply();
 }
+// Match the next file by its first byte, as in Appearance's evKey handler.
+void FindNext(byte ch)
+{
+    IF (ch<33 || ch>126) return;
+    IF (ch>='A' && ch<='Z') ch+=32;
+    for (dword i=select_list.cur_y+1; i<list.count; i++) {
+        addr name=(addr)list.get(i);
+        name+=strrchr(name,'/');
+        byte first=ESBYTE[name];
+        IF (first>='A' && first<='Z') first+=32;
+        IF (first==ch) { choose(i); return; }
+    }
+}
 void click(dword x,dword y) {
+    edit_focus=0;
     IF (y>=8 && y<36 && x>=8 && x<554) {SelectTab(TAB_SKINS+(x-8)/182);return;}
     IF (x>=8 && x<268 && y>=51 && y<403) {choose(select_list.first+(y-51)/22);return;}
     IF (x<292 || x>=532) return;
-    IF (tabs.active_tab==TAB_SKINS && y>=244 && y<272) EventOpenFile();
+    IF (tabs.active_tab==TAB_SKINS) {
+        IF (y>=300 && y<328) EventOpenFile();
+        ELSE PreviewClick(x,y);
+    }
     IF (tabs.active_tab==TAB_WALLPAPERS) {
         IF (y>=264 && y<292) {
             dword id=(x-292)/81;
@@ -367,13 +469,19 @@ void click(dword x,dword y) {
 void main()
 {
     mode=2;
+    spin_value=23;
     SelectTab(TAB_SKINS);
     loop() {
         draw_window();
         long e=OS(15,1|2|8|16|2048,-1,0,0);
         IF (e<0 || (e&16)) return;
         IF (e&1) {
-            dword k=key_event()>>8;
+            dword key=key_event(), k=key>>8;
+            IF (k&128) continue;
+            IF (edit_focus && k!=15 && (k<59 || k>61)) {
+                PreviewKey(k,(byte)key);
+                continue;
+            }
             IF (k==1) return;
             IF (k>=59 && k<=61) SelectTab(TAB_SKINS+k-59);
             IF (k==15) SelectTab(tabs.active_tab==TAB_SCREENSAVERS?TAB_SKINS:tabs.active_tab+1);
@@ -381,13 +489,17 @@ void main()
             IF (k==0x150) choose(select_list.cur_y+1);
             IF (k==0x147) choose(0);
             IF (k==0x14f) choose((int)list.count-1);
-            IF (k==0x14b && minutes>1) minutes--;
-            IF (k==0x14d && minutes<90) minutes++;
-            IF (k==28) {
-                IF (tabs.active_tab==TAB_SCREENSAVERS) EventSetSs();
-                else EventApply();
+            IF (k==0x149) choose(select_list.first>ROWS ? select_list.first-ROWS : 0);
+            IF (k==0x151) {
+                int last=select_list.first+2*ROWS-1;
+                choose(last<(int)list.count ? last : (int)list.count-1);
             }
-            IF (k==57) EventOpenFile();
+            IF (tabs.active_tab==TAB_SCREENSAVERS) {
+                IF (k==0x14b && minutes>1) minutes--;
+                IF (k==0x14d && minutes<90) minutes++;
+            }
+            IF (k==28 || k==57) EventOpenFile();
+            ELSE IF (k<128) FindNext((byte)key);
         }
         IF (e&2) {
             dword p=click_event();

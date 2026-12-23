@@ -1,6 +1,7 @@
 // Adapted from Leency's programs/cmm/downloader/dl.c (2020-2025).
 // python3 tools/cmm64.py user/dl/dl.cmm --emit asm -o user/dl/core.inc
 #include "bindings.cmm"
+#include "timing.cmm"
 #include "storage.cmm"
 
 enum { BTN_EXIT=1, BTN_START, BTN_STOP, BTN_DIR, BTN_RUN, BTN_NEW, BTN_FOLDER };
@@ -43,6 +44,7 @@ int HandleParam(const char *param)
         url[n++]=*path_pointer++;
     }
     url[n]=0;
+    if (silent && !n) return 0;
     if (*path_pointer) {
         path_pointer++;
         n=dl_copy(explicit_path,path_pointer);
@@ -106,6 +108,7 @@ void StartDownloading()
     relay_kind=0;
     if (dl_parse_url()) {
         start_ticks=dl_refresh_deadline();
+        ResetDownloadSpeed(start_ticks);
         dl_begin();
     } else if (dl_scheme()==2 && !proxy_address[0]) {
         dl_fail(proxy_missing);
@@ -120,6 +123,7 @@ void MonitorProgress()
     else {
         // Yield to input after 32 reads even if TCP stays ready.
         for (int i=0; i<32; i++) {
+            if (InvisibleTimedOut()) DlExit(1);
             qword before=total_read;
             dl_advance();
             if (phase!=RECEIVING || total_read==before) break;
@@ -218,6 +222,7 @@ void main(char *param)
         DownloadResult();
     } else if (relay_reader) {
         start_ticks=dl_relay_begin();
+        ResetDownloadSpeed(start_ticks);
         DrawWindow();
     } else if (url[0]) {
         dl_sync_field();
@@ -231,7 +236,7 @@ void main(char *param)
             DrawWindow();
             continue;
         }
-        dword mask=KEY_EVENT | POINTER_EVENT;
+        dword mask=silent ? 0 : KEY_EVENT | POINTER_EVENT;
         long timeout=-1;
         if (dialog_pid || Downloading()) {
             timeout=2;

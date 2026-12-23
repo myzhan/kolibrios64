@@ -1,6 +1,8 @@
 // Notes v1.1, English layout
 #include "../lib/kolibri.h"
 #include "../lib/gui.h"
+#include "../lib/obj/box_lib.h"
+#include "../lib/keyboard.h"
 #include "../lib/list_box.h"
 #include "../lib/strings.h"
 
@@ -20,15 +22,9 @@
 byte edge = FROM "edge.bgr";
 proc_info Form;
 bool delete_active;
-struct NOTEBOX
-{
-    int pos, size;
-    addr text;
-} notebox;
 
 // K64 bounded reads distinguish a missing file from a truncated one.
 extern "C" int load_bounded(addr path, addr buffer, dword capacity);
-extern "C" dword notes_modifiers();
 
 bool Equals(addr p, int n, const char *key)
 {
@@ -45,6 +41,16 @@ bool ReplaceFile(addr path, buffer, dword size)
     return false;
 }
 
+#define MAX_LINE_CHARS 128
+#define COL_BG_ACTIVE 0xFFF0A9
+#define TEXT_X 31
+#define VISIBLE_CHARS 39
+// The active row owns one BoxLib editor, as in Notes v1.1. Keep its
+// left border just outside the checkbox and its right border inside the page.
+edit_box notebox = {VISIBLE_CHARS*6+4,TEXT_X-2,0,
+    COL_BG_ACTIVE,0x94AECE,COL_BG_ACTIVE,COL_BG_ACTIVE,0,
+    MAX_LINE_CHARS-1,NULL,0,ed_always_focus+ed_focus};
+
 #include "engine.cmm"
 #include "ini.cmm"
 
@@ -55,6 +61,10 @@ void EventActivateLine(int line_n)
     delete_active = false;
     notebox.text = (addr)notes.lines[line_n].data;
     notebox.size = strlen(notebox.text);
+    notebox.top = notes.y + notes.item_h*line_n + 5;
+    notebox.flags &= ~(ed_select|ed_mouse_on);
+    notebox.offset = notebox.shift = notebox.shift_old = 0;
+    notebox.cl_curs_x = notebox.cl_curs_y = 0;
     if (notebox.pos>notebox.size) notebox.pos=notebox.size;
 }
 
@@ -106,80 +116,95 @@ void draw_window()
 
 bool EventMouse()
 {
-    qword event=cmm_read_input(3);
-    int x=(word)event, y=(word)(event>>16);
-    dword buttons=(dword)(event>>32);
-    if (buttons&256) && (y<22) && (x>=WIN_W-23) && (x<WIN_W-7) return false;
+    int old_x=mouse.x;
+    mouse.get();
+    int x=mouse.x, y=mouse.y;
+    dword buttons=mouse.buttons;
+    if (notebox.flags&ed_mouse_on) && (!(buttons&768))
+    {
+        // A release has no queued position. Preserve the last held
+        // position even if the pointer has since moved outside the window.
+        if (!(buttons&1)) {
+            notebox.flags &= ~ed_mouse_on;
+            return true;
+        }
+        if (old_x==x) return true;
+        edit_box_mouse stdcall (#notebox);
+        EventListRedraw();
+        return true;
+    }
+    if (buttons&256) && (y>=0) && (y<22) && (x>=WIN_W-23) && (x<WIN_W-7) return false;
     if (!(buttons&768)) || (y<notes.y) || (y>=notes.y+notes.h) return true;
 
     int row=(y-notes.y)/notes.item_h;
     if (!notes.locked) && (delete_active) && (row==notes.cur_y) &&
        (x>=DELETE_X) && (buttons&256)
         EventDeleteCurrentNode();
+    else if (buttons&512)
+    {
+        EventActivateLine(row);
+        if (!notes.locked) delete_active=true;
+    }
+    else if (x>=17) && (x<17+CHBOX)
+    {
+        EventActivateLine(row);
+        EventCheckBoxClick(row);
+    }
     else
     {
-        int offset=notes.TextOffset(row);
-        EventActivateLine(row);
-        if (buttons&512) delete_active=true;
-        else if (!notes.locked) && (x>=17) && (x<17+CHBOX) EventCheckBoxClick(row);
-        else
+        if (row!=notes.cur_y || delete_active)
         {
-            notebox.pos=offset;
-            if (x>=TEXT_X) notebox.pos+=(x-TEXT_X)/6;
             EventActivateLine(row);
+            notebox.pos=0;
         }
+        // Make the entire ruled line clickable. A newly activated row was
+        // displayed from its first character, even if the old one scrolled.
+        mouse.y=notebox.top;
+        if (x<(int)notebox.left) mouse.x=notebox.left;
+        if (x>(int)(notebox.left+notebox.width)) mouse.x=notebox.left+notebox.width;
+        edit_box_mouse stdcall (#notebox);
     }
     draw_window();
     return true;
 }
 
-#define EXTENDED 0x100
-void EditLine(int scan, byte ch)
+void EditLine()
 {
-    int pos=notebox.pos, size=notebox.size;
-    addr text=notebox.text;
-    if (scan==EXTENDED+SCAN_CODE_HOME) notebox.pos=0;
-    else if (scan==EXTENDED+SCAN_CODE_END) notebox.pos=size;
-    else if (scan==EXTENDED+SCAN_CODE_LEFT) && (pos) notebox.pos--;
-    else if (scan==EXTENDED+SCAN_CODE_RIGHT) && (pos<size) notebox.pos++;
-    else if (!notes.locked)
-    {
-        if (scan==SCAN_CODE_SPACE) && (notes_modifiers()&12)
-        {
-            EventCheckBoxClick(notes.cur_y);
-            return;
-        }
-        if (scan==SCAN_CODE_BS) && (pos)
-        {
-            memmov(text+pos-1,text+pos,size-pos+1);
-            notebox.pos--;
-        }
-        else if (scan==EXTENDED+SCAN_CODE_DEL) && (pos<size)
-            memmov(text+pos,text+pos+1,size-pos);
-        else if (ch>=32) && (ch!=127) && (size<MAX_LINE_CHARS-1)
-        {
-            memmov(text+pos+1,text+pos,size-pos+1);
-            DSBYTE[text+pos]=ch;
-            notebox.pos++;
-        }
-        else return;
-        notebox.size=strlen(text);
-        notes.SaveTxt();
-    }
+    char before[MAX_LINE_CHARS];
+    strcpy(#before,notebox.text);
+    edit_box_key stdcall (#notebox);
+    if (strncmp(#before,notebox.text,MAX_LINE_CHARS)) notes.SaveTxt();
 }
 
 bool EventKey()
 {
-    qword event=cmm_read_input(2);
-    int scan=(int)(event>>32);
-    if (scan&128) return true;
+    @GetKeys();
+    if (key_scancode&128) return true;
     delete_active=false;
-    switch (scan)
+    // Num Lock digits use the same scan codes as the extended arrows.
+    if (key_scancode>=SCAN_CODE_HOME && key_scancode<=SCAN_CODE_DEL && key_ascii>=32 && key_ascii<127)
+    {
+        key_scancode=0;
+        key_editbox=key_ascii<<8;
+    }
+    bool ctrl=(key_modifier&(KEY_LCTRL|KEY_RCTRL))!=0;
+    if (key_scancode==SCAN_CODE_SPACE && ctrl)
+        EventCheckBoxClick(notes.cur_y);
+    else switch (key_scancode)
     {
         case SCAN_CODE_ESC: return false;
-        case EXTENDED+SCAN_CODE_DOWN: EventActivateLine(notes.cur_y+1); break;
-        case EXTENDED+SCAN_CODE_UP: EventActivateLine(notes.cur_y-1); break;
-        default: EditLine(scan,(byte)event);
+        case SCAN_CODE_DOWN: EventActivateLine(notes.cur_y+1); break;
+        case SCAN_CODE_UP: EventActivateLine(notes.cur_y-1); break;
+        case SCAN_CODE_HOME:
+        case SCAN_CODE_END:
+        case SCAN_CODE_LEFT:
+        case SCAN_CODE_RIGHT:
+            edit_box_key stdcall (#notebox);
+            break;
+        default:
+            if (!notes.locked) EditLine();
+            else if (ctrl && (key_scancode==SCAN_CODE_KEY_A || key_scancode==SCAN_CODE_KEY_C))
+                edit_box_key stdcall (#notebox);
     }
     draw_window();
     return true;
@@ -207,9 +232,13 @@ void main()
     draw_window();
     loop()
     {
-        long events=cmm_call(15,7,25,0,0);
+        // Press events alone miss motion and release during text selection.
+        dword mask=7;
+        if (notebox.flags&ed_mouse_on) mask|=CMM_POINTER_MOVE;
+        long events=cmm_call(15,mask,mask==7 ? 25 : 2,0,0);
+        if (!events && mask!=7) events=2;
         EventDragWindow();
-        if (events&6) && (!EventMouse()) break;
+        if (events&(6|CMM_POINTER_MOVE)) && (!EventMouse()) break;
         if (events&1) && (!EventKey()) break;
     }
     if (notes.save_failed) notes.SaveTxt();

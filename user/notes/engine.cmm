@@ -1,9 +1,5 @@
-#define MAX_LINE_CHARS 128
 #define CHBOX 12
-#define COL_BG_ACTIVE 0xFFF0A9
 #define COL_BG_INACTIVE 0xFFFFFF
-#define TEXT_X 30
-#define VISIBLE_CHARS 39
 
 byte checkbox = FROM "checkbox.bgr";
 
@@ -31,7 +27,6 @@ struct NOTES : llist
     void SaveTxt();
     void DrawList();
     void DrawLine(int line_n, int draw_h);
-    int TextOffset(int line_n);
 } notes;
 
 int NOTES::OpenTxt(addr file_path)
@@ -93,13 +88,6 @@ void NOTES::DrawList()
     for (i=0; i<visible; i++) DrawLine(i, item_h);
 }
 
-int NOTES::TextOffset(int line_n)
-{
-    if (line_n==cur_y) && (notebox.pos>=VISIBLE_CHARS)
-        return notebox.pos-VISIBLE_CHARS+1;
-    return 0;
-}
-
 void NOTES::DrawLine(int line_n, draw_h)
 {
     dword COL_BOTTOM_LINE=0xE8EFF4, COL_BG;
@@ -116,14 +104,21 @@ void NOTES::DrawLine(int line_n, draw_h)
 
     PutImage(RED_LINE_X-CHBOX/2+x,drawy,CHBOX,CHBOX,
              lines[line_n].state*CHBOX*CHBOX*3+#checkbox);
-    int offset = TextOffset(line_n);
-    addr cur_text = (addr)lines[line_n].data + offset;
-    int size = strlen(cur_text);
-    if (size>VISIBLE_CHARS) size=VISIBLE_CHARS;
-    memmov(#line_text,cur_text,size);
-    line_text[size]=NULL;
-    WriteText(TEXT_X,drawy+2,0x80,lines[line_n].state*0x777777,line_text);
+    int size;
+    if (line_n==cur_y && !delete_active)
+    {
+        notebox.text_color=lines[line_n].state*0x777777;
+        edit_box_draw stdcall (#notebox);
+        size=notebox.size-notebox.offset;
+        if (size>VISIBLE_CHARS) size=VISIBLE_CHARS;
+    }
+    else
+    {
+        addr cur_text = (addr)lines[line_n].data;
+        size=strnlen(cur_text,VISIBLE_CHARS);
+        memmov(#line_text,cur_text,size);
+        line_text[size]=NULL;
+        WriteText(TEXT_X,drawy+2,0x80,lines[line_n].state*0x777777,line_text);
+    }
     if (lines[line_n].state) DrawBar(TEXT_X,drawy+6,size*6,1,0x444444);
-    if (line_n==cur_y) && (!delete_active)
-        DrawBar(TEXT_X+6*(notebox.pos-offset),drawy,1,13,0x444444);
 }

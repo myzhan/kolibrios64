@@ -37,3 +37,5 @@ extern dword dl_copy(char *dst, const char *src);
 extern dword dl_position(int column);
 extern qword dl_read_key(void);
 extern void dl_edit(qword key);
+extern qword dl_ticks(void);
+extern qword dl_scale(qword value, qword factor, qword divisor);

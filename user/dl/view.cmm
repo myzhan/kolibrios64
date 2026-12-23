@@ -10,8 +10,6 @@ extern void dl_text(int x, int y, dword color, addr text);
 extern void dl_button(int x, const char *label);
 extern void dl_path(const char *path);
 extern void dl_present(void);
-extern qword dl_ticks(void);
-extern qword dl_scale(qword value, qword factor, qword divisor);
 extern void dl_format_progress(qword rate, const char *prefix);
 
 void DrawProgress()
@@ -30,11 +28,15 @@ void DrawStatus()
 {
     addr status=message;
     if (phase==RECEIVING || (speed_test && phase==COMPLETE)) {
-        qword now=phase==COMPLETE ? speed_ticks : dl_ticks();
-        qword elapsed=now-start_ticks;
-        if (!elapsed) elapsed=1;
-        qword rate=dl_scale(total_read,100,elapsed)>>10;
-        dl_format_progress(rate,phase==COMPLETE ? speed_done : downloading);
+        if (phase==COMPLETE) {
+            // The final -test summary covers the whole response body.
+            qword elapsed=speed_ticks-start_ticks;
+            if (!elapsed) elapsed=1;
+            dl_format_progress(dl_scale(total_read,100,elapsed)>>10,speed_done);
+        } else {
+            CalculateDownloadSpeed(total_read,dl_ticks());
+            dl_format_progress(speed,downloading);
+        }
         status=#progress_text;
     }
     dl_text(15,74,0,status);
