@@ -113,6 +113,10 @@ def check_programs(desktop):
                            ('/SYS/BCC32/OPEN_DLG/OPEN_DLG', 'OPEN_DLG'),
                            ('/SYS/BCC32/COLOR_DLG/COLOR_DLG', 'COLOR_DLG'),
                            ('/SYS/KPM', 'KPM'),
+                           ('/KOLIBRIOS/DEVELOP/BUF2D/BUF2D', 'BUF2D'),
+                           ('/KOLIBRIOS/DEVELOP/LIBRARIES/NNP/EXAMPLES/NNP_POINTS', 'NNP_POINTS'),
+                           ('/SYS/MEDIA/MINIMP3', 'MINIMP3'),
+                           ('/KOLIBRIOS/DEVELOP/EXAMPLES/FONT_EX', 'FONT_EX'),
                            ('/SYS/MEDIA/VORBIS', 'VORBIS'),
                            ('/KOLIBRIOS/DEVELOP/LUA/LUA', 'LUA'),
                            ('/KOLIBRIOS/DEVELOP/LUA/LUAC', 'LUAC'),
@@ -197,6 +201,7 @@ def main():
     free = sum(desktop.fat_entry(c) == 0 for c in range(2, desktop.clusters + 2))
     assert free * desktop.cluster_bytes >= 2 * (1024*768*4 + 512), 'desktop lacks wallpaper replacement space'
     for path, source in [
+        ('/SYS/FONTS/FONT01.KSF', 'build/user-fontslib/font01.ksf'),
         ('/KOLIBRIOS/KPM/PACKAGES.XML', 'build/user-kpm/packages.xml'),
         ('/KOLIBRIOS/DEVELOP/LUA/CALC.LUA', 'user/lua/calc.lua'),
         ('/KOLIBRIOS/DEVELOP/LUA/CONSOLE.LUA', 'user/lua/console.lua'),

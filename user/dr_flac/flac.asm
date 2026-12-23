@@ -47,7 +47,11 @@ picked_file:
         jz      .empty
         lea     rax,[dialog_path]
 .empty: ret
-if defined VORBIS_PLAYER
+if defined MINIMP3_PLAYER
+title db 'minimp3 Player'
+.end:
+dialog_filter db 'mp3',0
+else if defined VORBIS_PLAYER
 title db 'Ogg Player'
 .end:
 dialog_filter db 'ogg,oga',0
@@ -57,7 +61,9 @@ title db 'FLAC Player'
 dialog_filter db 'flac,oga,ogg',0
 end if
 include '../common/open-dialog.inc'
-if defined VORBIS_PLAYER
+if defined MINIMP3_PLAYER
+include '../minimp3/player.inc'
+else if defined VORBIS_PLAYER
 include '../stb_vorbis/player.inc'
 else
 include 'player.inc'

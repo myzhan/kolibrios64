@@ -557,10 +557,10 @@ edit_box_mouse:
         push rbx
         sub rsp, 24
         cmp qword[rdi + 40], 0
-        je boxlib_LBB5_24
+        je boxlib_LBB5_25
         mov r14, rdi
         test byte[rdi + 57], 8
-        jne boxlib_LBB5_24
+        jne boxlib_LBB5_25
         mov r12d, r8d
         mov ebx, ecx
         mov r13d, edx
@@ -573,7 +573,7 @@ edit_box_mouse:
         jne boxlib_LBB5_4
         mov eax, dword[r14 + 56]
         jmp boxlib_LBB5_10
-boxlib_LBB5_24:
+boxlib_LBB5_25:
         add rsp, 24
         pop rbx
         pop r12
@@ -601,17 +601,19 @@ boxlib_LBB5_8:
 boxlib_LBB5_9:
         mov dword[r14 + 56], eax
 boxlib_LBB5_10:
-        bt eax, 8
-        jae boxlib_LBB5_21
+        test word[rbp - 44], 257
+        je boxlib_LBB5_22
+        and eax, 256
+        je boxlib_LBB5_22
         mov ebx, dword[r14 + 68]
         test r13d, r13d
-        js boxlib_LBB5_19
+        js boxlib_LBB5_20
         mov qword[rbp - 56], r15
         push 2
         pop r15
-boxlib_LBB5_13:
+boxlib_LBB5_14:
         cmp ebx, dword[r14 + 60]
-        jae boxlib_LBB5_17
+        jae boxlib_LBB5_18
         mov rdi, r14
         mov esi, ebx
         lea rdx, [rbp - 48]
@@ -622,23 +624,23 @@ boxlib_LBB5_13:
         shr edx, 1
         add edx, r15d
         cmp r13d, edx
-        jb boxlib_LBB5_17
+        jb boxlib_LBB5_18
         add r15d, ecx
         cmp r15d, dword[r14]
-        ja boxlib_LBB5_16
+        ja boxlib_LBB5_17
         mov ebx, eax
-        jmp boxlib_LBB5_13
-boxlib_LBB5_19:
+        jmp boxlib_LBB5_14
+boxlib_LBB5_20:
         mov rdi, r14
         mov esi, ebx
         call previous
         mov ebx, eax
-        jmp boxlib_LBB5_20
-boxlib_LBB5_16:
-        mov ebx, eax
+        jmp boxlib_LBB5_21
 boxlib_LBB5_17:
+        mov ebx, eax
+boxlib_LBB5_18:
         mov r15, qword[rbp - 56]
-boxlib_LBB5_20:
+boxlib_LBB5_21:
         mov esi, dword[r14 + 60]
         cmp ebx, esi
         cmovb esi, ebx
@@ -647,11 +649,11 @@ boxlib_LBB5_20:
         mov rdi, r14
         mov edx, r12d
         call select_to
-boxlib_LBB5_21:
+boxlib_LBB5_22:
         test byte[rbp - 44], 1
-        jne boxlib_LBB5_23
+        jne boxlib_LBB5_24
         and byte[r14 + 57], -2
-boxlib_LBB5_23:
+boxlib_LBB5_24:
         mov rdi, r14
         mov rsi, r15
         add rsp, 24

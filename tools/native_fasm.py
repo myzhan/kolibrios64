@@ -110,3 +110,28 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
         raise ValueError('global constructors need a startup table')
     return ('; Generated native x86-64 assembly.\n' + '\n'.join(text) +
             f'\nvirtual at {bss_base}\n' + '\n'.join(bss) + '\nend virtual\n')
+
+
+def app_imports(modules, aliases=None):
+    """Emit the K64APP01 static import table and a callable stub per symbol."""
+    paths = ['module_path' if not i else f'module_path_{i}' for i in range(len(modules))]
+    entries = [(i, n) for i, (_, symbols) in enumerate(modules) for n in symbols.split()]
+    names = [n for _, n in entries]
+    if len(set(names)) != len(names):
+        raise ValueError("Duplicate import stub name")
+    lines = ["        db 'K64APP01'"]
+    if not names:
+        return '\n'.join(lines+['        dd 24,entry-APP_BASE', '        dq 0'])+'\n'
+    lines += ['        dd PROCESS_IMAGE_IMPORT_HEADER,entry-APP_BASE',
+              '        dq PROCESS_IMAGE_IMPORTS',
+              f'        dd {len(paths)},{len(names)},import_end-APP_BASE,0']
+    lines += [f'        dd {path}-APP_BASE' for path in paths]
+    lines += [f'        dd slot_{n}-APP_BASE,{i},name_{n}-APP_BASE' for i,n in entries]
+    lines += [f"{path} db '/LIB/{module}.K64',0" for path,(module,_) in zip(paths,modules)]
+    for n in names:
+        public = (aliases or {}).get(n,n)
+        lines.append(f"name_{n} db '{public}',0")
+    lines += ['import_end:', 'assert $-APP_BASE <= 4096', 'align 8']
+    lines += [f'slot_{n} dq 0' for n in names]
+    lines += [f'{n}: jmp qword [slot_{n}]' for n in names]
+    return '\n'.join(lines)+'\n'

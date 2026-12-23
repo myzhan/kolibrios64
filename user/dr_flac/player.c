@@ -1,5 +1,5 @@
-/* Streaming client of DR_FLAC.K64. Retain the decoder's callback model
- * so compressed tracks and metadata need not fit in user memory. */
+/* Shared streaming player for FLAC, Ogg and minimp3. Each frontend
+ * supplies its decoder, keeping file access and PCM output common. */
 #define DR_FLAC_NO_STDIO
 #define DR_FLAC_NO_SIMD
 #include "dr_flac.h"
@@ -82,13 +82,29 @@ static const char *open_flac(void) {
     return 0;
 }
 
-#ifdef VORBIS_PLAYER
+#ifdef MINIMP3_PLAYER
+#include "../minimp3/stream.h"
+#define open_decoder open_mp3
+#define active mp3_active
+#define decoder_seek seek_mp3
+#define decoder_read read_mp3
+#define decoder_init load_mp3
+#define LIB_ERROR "MINIMP3 unavailable"
+#elif defined(VORBIS_PLAYER)
 #include "../stb_vorbis/stream.h"
 #define open_decoder open_ogg
 #define active (track || ogg)
+#define decoder_seek(t) (ogg?vorbis.seek(ogg,t):seek_frame(track,t))
+#define decoder_read(p) (ogg?read_vorbis(p):decode(track,INPUT,p))
+#define decoder_init() 1  // Resolve only the decoder selected by the BOS packet.
+#define LIB_ERROR "DR_FLAC.K64 unavailable"
 #else
 #define open_decoder open_flac
 #define active track
+#define decoder_seek(t) seek_frame(track,t)
+#define decoder_read(p) decode(track,INPUT,p)
+#define decoder_init load_decoder
+#define LIB_ERROR "DR_FLAC.K64 unavailable"
 #define PLAYER_PROMPT "Open a FLAC file"
 #define PLAYER_NAME "FLAC Player"
 #define TRUNCATED "Truncated FLAC"
@@ -101,7 +117,9 @@ static void playback(int running,const char *message) {
 }
 
 static void unload(const char *message) {
-#ifdef VORBIS_PLAYER
+#ifdef MINIMP3_PLAYER
+    if (active) { SYSTEM(81,0,0,0); active=0; }
+#elif defined(VORBIS_PLAYER)
     if (ogg) {
         SYSTEM(81,0,0,0);
         vorbis.close(ogg);
@@ -142,11 +160,7 @@ static int seek(u64 target) {
     if (!active) return 0;
     if (total && target>=total) target=total-1;
     SYSTEM(81,0,0,0);
-    int ok=
-#ifdef VORBIS_PLAYER
-        ogg?vorbis.seek(ogg,target):
-#endif
-        seek_frame(track,target);
+    int ok=decoder_seek(target);
     if (!ok) { unload("Seek failed"); return 0; }
     position=target*RATE;
     first=target;
@@ -164,11 +178,7 @@ static int ensure_frame(u64 index) {
             for (unsigned c=0;c<channels;c++) samples[c]=samples[(valid-1)*channels+c];
         }
         short *dst=samples+keep*channels;
-        unsigned got=
-#ifdef VORBIS_PLAYER
-            ogg?read_vorbis(dst):
-#endif
-            decode(track,INPUT,dst);
+        unsigned got=decoder_read(dst);
         valid=keep+got;
         if (source.error) return -1;
         if (!got) {
@@ -268,6 +278,9 @@ static void draw(void) {
     if (active) {
         number(202,38,hz);
         draw_text(258,38,WHITE,"Hz");
+#ifdef MINIMP3_PLAYER
+        draw_text(290,38,WHITE,"MP3");
+#else
 #ifdef VORBIS_PLAYER
         if (ogg) draw_text(290,38,WHITE,"Vorbis");
         else
@@ -276,6 +289,7 @@ static void draw(void) {
             number(290,38,bits);
             draw_text(310,38,WHITE,"bit");
         }
+#endif
         number(349,38,channels);
         draw_text(360,38,WHITE,"channels");
     }
@@ -342,12 +356,8 @@ static int key(unsigned scan) {
 
 int player_main(const char *arg) {
     source.file=-1;
-#ifdef VORBIS_PLAYER
-    int loaded=1; // Resolve only the decoder selected by the BOS packet.
-#else
-    int loaded=load_decoder();
-#endif
-    if (!loaded) playback(0,"DR_FLAC.K64 unavailable");
+    int loaded=decoder_init();
+    if (!loaded) playback(0,LIB_ERROR);
     else if (arg && *arg) open_track(arg);
     else playback(0,PLAYER_PROMPT);
     for (;;) {

@@ -139,7 +139,10 @@ void edit_box_mouse(edit_box *e,const BoxCanvas *c,int x,int y,unsigned buttons)
             e->flags&=~ed_select;
         }
     }
-    if (e->flags&ed_mouse_on) {
+    // POLL_CLIENT can first report button-up after the pointer moved.
+    // Only the queued press or positions sampled with button 1 held
+    // belong to the selection gesture.
+    if ((e->flags&ed_mouse_on) && (buttons&0x101)) {
         unsigned pos=e->offset,px=2;
         if (dx<0) pos=previous(e,pos);
         else while (pos<e->size) {

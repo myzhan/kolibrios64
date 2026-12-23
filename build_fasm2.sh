@@ -235,6 +235,18 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         for client in kolibrios_lib bcc_hello binclock menuet_clock; do
             assemble "user/bcc_lib/$client.asm" "$root/build/user-bcc_lib/$client.bin"
         done
+        mkdir -p "$root/build/user-buf2d" "$root/build/user-nnp"
+        assemble user/buf2d/library.asm "$root/build/user-buf2d/buf2d.k64"
+        assemble user/buf2d/buf2d.asm "$root/build/user-buf2d/buf2d.bin"
+        assemble user/nnp/library.asm "$root/build/user-nnp/nnp.k64"
+        assemble user/nnp/nnp_points.asm "$root/build/user-nnp/nnp_points.bin"
+        mkdir -p "$root/build/user-fontslib" "$root/build/user-exif" "$root/build/user-minimp3"
+        assemble user/fontslib/font_.asm "$root/build/user-fontslib/font01.ksf"
+        assemble user/fontslib/library.asm "$root/build/user-fontslib/fonts_lib.k64"
+        assemble user/fontslib/font_ex.asm "$root/build/user-fontslib/font_ex.bin"
+        assemble user/exif/library.asm "$root/build/user-exif/exif.k64"
+        assemble user/minimp3/library.asm "$root/build/user-minimp3/minimp3.k64"
+        assemble user/minimp3/minimp3.asm "$root/build/user-minimp3/minimp3.bin"
         mkdir -p "$root/build/user-kpm"
         assemble user/kpm/kpm.asm "$root/build/user-kpm/kpm.bin"
         python3 -B "$root/user/kpm/generate.py" --catalog-only "$root/build/user-kpm/packages.xml"

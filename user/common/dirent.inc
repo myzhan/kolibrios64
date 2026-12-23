@@ -1,5 +1,5 @@
 ; SYS_SYSTEM (13), UTF-8 directory records. RSI = fd, RDX = output,
-; R10 = byte capacity. RAX returns whole records or a negative errno.
+; R10 = byte capacity. RAX returns bytes in whole records or a negative errno.
 SYSTEM_READDIR_UTF8 = 30
 UTF8_DIRENT_SIZE = 256
 SYSTEM_READDIR_UTF8_LONG = 105

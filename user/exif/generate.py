@@ -1,4 +1,4 @@
-"""Build the freestanding Exif viewer. --import-assets needs upstream KolibriOS and Pillow."""
+"""Build the native EXIF library and viewer. --import-assets needs upstream KolibriOS and Pillow."""
 import argparse
 import os
 from pathlib import Path
@@ -38,6 +38,14 @@ if __name__ == '__main__':
     if args.import_assets:
         import_assets(here.parents[2] / 'kolibrios/programs/develop/libraries/exif')
     with tempfile.TemporaryDirectory() as tmp:
-        source = Path(shutil.copy(here/'exif.c', tmp))
-        assembly = compile_c(source, os.getenv('CLANG','clang'), extra_flags=('-I',str(here.parent/'common')))
-        (here/'core.inc').write_text(fasm_source(assembly,'exif','exif_bss',read_only_tables=True))
+        for name in ('library', 'exif'):
+            source = Path(shutil.copy(here/(name+'.c'), tmp))
+            assembly = compile_c(source, os.getenv('CLANG','clang'),
+                                 extra_flags=('-I',str(here),'-I',str(here.parent/'common')))
+            if name=='library':
+                if '.bss' in assembly or re.search(r'\.quad\s+[.A-Za-z_]',assembly):
+                    raise ValueError('EXIF library must be position-independent and read-only')
+                code = fasm_source(assembly,'exiflib','0').split('virtual at 0')[0]
+                (here/'library.inc').write_text(code)
+            else:
+                (here/'core.inc').write_text(fasm_source(assembly,'exif','exif_bss',read_only_tables=True))

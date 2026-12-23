@@ -9073,6 +9073,23 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 
 构建时从 desktop-manifest.json 提取原生 BIN，按宿主文件路径去重。优先使用 /PROGRAMS 命令路径，只有原版安装路径的程序也会收录。索引写入 `/KOLIBRIOS/KPM/PACKAGES.XML`。在 TERM 里运行 `run -c /programs/kpm.bin --list-packages --filter lua` 可查询 Lua 相关条目。支持 `--list-installed` 和 `--verify`，可读取自定义 XML 里的长度与 CRC32 字段。默认索引检查程序存在性和原生格式，未提供下载、解压和安装功能。
 
+## 1097. EXIF 和 minimp3 动态库
+
+- EXIF 查看器改用 `/LIB/EXIF.K64`。保留原版五个函数名，增加缩略图接口。原生 exif_get_app1 额外接收 JPEG 长度，目录和缩略图引用调用方的原始字节。接口见 user/exif/exif.h。
+- 运行 `minimp3 /music/song.mp3` 或按 F3 选文件。播放器与 FLAC、Vorbis 共用窗口、音量和跳转控制，MP3 默认关联保持不变。解码库保留五个原版导出，播放时每 32 帧记录一次文件偏移。当前支持小于 2 GiB、最多 1,048,576 帧且采样率和声道数稳定的 Layer III 文件。
+
+## 1098. FontsLib 和原版字体示例
+
+`font_ex` 同时导入 BoxLib 和 FontsLib。编辑原版俄文样例可实时预览，F2 切换显示 256 个字形。字体库扫描 /SYS/FONTS 下的 KSF 文件，按文件头偏移读满 4096 字节，当前仅支持 8×16 字形。修复 BoxLib 在松开鼠标后移出编辑框时误选文字的问题。多库静态导入表由 tools/native_fasm.py 生成。
+
+## 1099. NNP 分类示例
+
+运行 `nnp_points` 使用原版 2→3→3→2 网络。空格或回车训练 50,000 次，N 重置参数，R 生成新样本，O 打开，S 保存。读取原版模型片段，新文件使用标准 JSON。模型文件保存网络参数，样本和训练计数只在当前会话有效。
+
+## 1100. Buf2D 绘图与体素
+
+`/LIB/BUF2D.K64` 按原版顺序提供 41 个导出。运行 `buf2d` 后用 0 到 8 切换九个示例。第 6、7 页使用原版 vaz2106.vox 和四种朝向。模型描述符包含数据指针与文件长度，绘制前检查节点数量、深度和方向表。原生缓冲区及体素 API 见 user/buf2d/buf2d.h 与 voxel.h。
+
 ---
 
 ## 附：待核实事项

@@ -1,0 +1,43 @@
+/* Native SysV AMD64 translation of buf_2d_header. Pixel rows are packed. */
+#pragma once
+typedef unsigned char Byte;
+typedef unsigned Color;
+typedef struct {
+    Byte *data;
+    short left,top;
+    int w,h;
+    Color color;
+    Byte bits;
+} Buf;
+_Static_assert(sizeof(Buf)==32,"BUF2D ABI");
+int lib_init(void);
+int buf2d_create(Buf *);
+int buf2d_create_f_img(Buf *,const void *);
+int buf2d_clear(Buf *,Color);
+int buf2d_draw(const Buf *);
+void buf2d_delete(Buf *);
+int buf2d_resize(Buf *,int,int,int);
+int buf2d_rotate(Buf *,int);
+void buf2d_line(Buf *,int,int,int,int,Color);
+void buf2d_line_sm(Buf *,int,int,int,int,Color);
+void buf2d_rect_by_size(Buf *,int,int,int,int,Color);
+void buf2d_filled_rect_by_size(Buf *,int,int,int,int,Color);
+void buf2d_circle(Buf *,int,int,int,Color);
+int buf2d_img_hdiv2(Buf *);
+int buf2d_img_wdiv2(Buf *);
+int buf2d_conv_24_to_8(Buf *,unsigned);
+int buf2d_conv_24_to_32(Buf *,const Buf *);
+void buf2d_bit_blt(Buf *,int,int,const Buf *);
+void buf2d_bit_blt_transp(Buf *,int,int,const Buf *);
+void buf2d_bit_blt_alpha(Buf *,int,int,const Buf *,Color);
+void buf2d_curve_bezier(Buf *,unsigned,unsigned,unsigned,Color);
+int buf2d_convert_text_matrix(Buf *);
+void buf2d_draw_text(Buf *,const Buf *,const char *,int,int,Color);
+int buf2d_crop_color(Buf *,Color,unsigned);
+int buf2d_offset_h(Buf *,int,int,int);
+int buf2d_flood_fill(Buf *,int,int,int,Color,Color);
+void buf2d_set_pixel(Buf *,int,int,Color);
+Color buf2d_get_pixel(const Buf *,int,int);
+void buf2d_flip_h(Buf *);
+void buf2d_flip_v(Buf *);
+int buf2d_filter_dither(Buf *,int);

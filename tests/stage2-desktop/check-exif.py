@@ -61,7 +61,7 @@ def photo(order):
 
 def host(work):
     subprocess.run([os.environ.get('CC','cc'), '-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
-                    '-I../common', 'check.c', '-o', work/'parser'], cwd=app, check=True)
+                    'library.c', 'check.c', '-o', work/'parser'], cwd=app, check=True)
     fixtures = []
     for i, order in enumerate(('<','>')):
         path = work/f'image{i}.jpg'
@@ -73,6 +73,14 @@ def host(work):
 def check(work, bin_dir):
     builder = runpy.run_path(str(root/'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, root/'user/desktop-manifest.json')
+    library = Path(manifest['/LIB/EXIF.K64']).read_bytes()
+    magic,size,count = struct.unpack_from('<8sII',library)
+    assert magic==b'K64LIB02' and size==len(library)
+    exports = [struct.unpack_from('<II',library,32+i*8) for i in range(count)]
+    assert all(32+8*count<=entry<size for entry,_ in exports)
+    names = [library[name:].split(b'\0',1)[0].decode() for _,name in exports]
+    assert names[:6]==['exif_get_app1','exif_get_app2','exif_get_tag','exif_get_tag_id',
+                       'exif_get_child','exif_get_thumbnail']
     original = photo('>')
     for name, value in [('A.JPG', original), ('B.JPEG', photo('<')), ('BAD.JPG', b'junk')]:
         path = work/name
@@ -169,7 +177,7 @@ def check(work, bin_dir):
     volume = helpers['FAT'](disk.read_bytes(),long_names=True)
     assert volume.read('/SAVED.JPG')==original and volume.read('/A.JPG')==original
     assert volume.read('/SETTINGS/ASSOC.INI') == settings
-    print('PASS EXIF, GPS, Nikon, thumbnail, filtered open, Save As, Eolite, Files chooser and KIV default')
+    print('PASS EXIF.K64 exports, viewer, GPS, Nikon, thumbnail, filtered open, Save As, Eolite, Files chooser and KIV default')
 
 
 if __name__ == '__main__':

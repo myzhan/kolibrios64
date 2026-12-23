@@ -338,6 +338,10 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 | `sdl-audio` | 宿主测试 108 种采样组合、混音、裁剪和透明度。QEMU 录音验证双声道频率、单声道重采样，另查波形、暂停、音量和损坏 WAV |
 | `lua` | 运行原版 Lua 脚本、交互控制台和计算器，检查模块、协程、异常、二进制文件读写和 Luac 字节码 |
 | `kpm` | 查询桌面索引和自定义 XML，检查筛选、缺失文件、非原生文件、长度和 CRC32 错误、拒绝安装 |
+| `minimp3` | 宿主比对两段 MP3 各 64 次跳转与顺序解码的 PCM，QEMU 录音检查左右声道、单声道和定位 |
+| `fontslib` | 排除错误文件头和截断 KSF，核对 CP866、编辑框输入及全部 256 个字形的像素 |
+| `nnp` | 独立计算 50,000 次更新后的权重、偏置和分类颜色，检查模型保存、重置与重载 |
+| `buf2d` | 检查二维绘图、图像、文本、编辑、抖动滤镜和两页体素示例，核对导出名称及体素图像 |
 | `vorbis` | 通过 Open 打开 Ogg，录制并校验 Vorbis 双声道和 Ogg FLAC，检查播放控制、截断文件与不支持的 Opus |
 | `udcli` | 检查三种指令宽度、Intel 与 AT&T 格式、十六进制输入、偏移与长度，读取 FAT32 的 disasm.out 核验结果 |
 | `flac` | Open 关联、动态库解码、跳转、循环、坏文件，以及立体声、Ogg FLAC 单声道和 5.1 混音录音 |
@@ -1919,7 +1923,7 @@ python3 tools/run-qemu-debug.py --desktop --disk "$art/disk.img" --art-dir "$art
 - `python3 tests/stage2-desktop/check-mv.py --bin-dir build/fasm2` 检查 MeView 的 BMP 位深、RLE8、坏文件、独立文件窗、信息窗拖动后的失焦、重新激活和关闭与超大壁纸。测试盘额外提供 BOOT 模式所需的 BMP。
 - `python3 tests/stage2-desktop/check-slovarik.py --bin-dir build/fasm2` 检查原版词典、检索、切换词典和 CP866 俄文词典文件名重新加载。
 - `python3 tests/stage2-desktop/check-planet-v.py --bin-dir build/fasm2` 用临时 SAS.Planet 缓存检查平移、缩放、跨层补图、大坐标、书签保存、窗口最大化和恢复。加 `--host-only` 可单独检查 3840×2160 布局、裁切与调整失败后的恢复。
-- `python3 tests/stage2-desktop/check-exif.py --bin-dir build/fasm2` 需要 Pillow 和 C 编译器。宿主测试检查 TIFF 字节序、偏移和截断，QEMU 检查 GPS、Nikon 厂商备注、缩略图、另存副本、重新打开和文件管理器关联。
+- `python3 tests/stage2-desktop/check-exif.py --bin-dir build/fasm2` 需要 Pillow 和 C 编译器。宿主测试检查 EXIF.K64 导出顺序、TIFF 字节序、偏移和截断，QEMU 检查 GPS、Nikon 厂商备注、缩略图、另存副本、重新打开和文件管理器关联。
 - `python3 tests/stage2-desktop/check-skinsel.py --bin-dir build/fasm2` 测试原版皮肤、KPCK、列表分隔符、失效路径和启动皮肤配置保留。
 - `python3 tests/stage2-desktop/check-tinypad-scroll.py --bin-dir build/fasm2` 同时验证汇编高亮、自定义颜色、选区、滚动裁剪与缩放。
 

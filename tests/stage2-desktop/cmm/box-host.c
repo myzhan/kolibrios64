@@ -54,6 +54,9 @@ static void edit_unicode(void) {
     edit_box_key(&e,&canvas,0x4e2d,0,0);
     assert(!strcmp(text,"A中Z"));
     edit_box_mouse(&e,&canvas,11,3,0x101);
+    edit_box_mouse(&e,&canvas,300,200,0);
+    assert(e.pos==1 && !(e.flags&(ed_select|ed_mouse_on)));
+    edit_box_mouse(&e,&canvas,11,3,0x101);
     edit_box_mouse(&e,&canvas,17,3,1);
     edit_box_mouse(&e,&canvas,17,3,0);
     assert(e.shift==1 && e.pos==4 && (e.flags&ed_select));

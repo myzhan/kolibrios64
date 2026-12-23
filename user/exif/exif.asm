@@ -94,6 +94,5 @@ include '../common/jpeg/decoder.inc'
 include 'core.inc'
 dialog_filter db 'jpg,jpeg',0
 font file '../../kernel/desktop/assets/classic-font.raw'
-tags file 'tags.raw'
 align 4
 toolbar file 'toolbar.raw'
