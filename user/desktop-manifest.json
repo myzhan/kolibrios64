@@ -252,6 +252,8 @@
     "/PROGRAMS/SORTDIR.BIN": "build/user-sortdir/sortdir.bin",
     "/SYS/SORTDIR": "build/user-sortdir/sortdir.bin",
     "/LIB/SORT.K64": "build/user-sortdir/sort.k64",
+    "/PROGRAMS/PITON.BIN": "build/user-piton/piton.bin",
+    "/SYS/PITON": "build/user-piton/piton.bin",
     "/PROGRAMS/ATTACK.BIN": "build/user-attack/attack.bin",
     "/SYS/ATTACK": "build/user-attack/attack.bin",
     "/PROGRAMS/UNICODE.BIN": "build/user-libunicode/unicode.bin",

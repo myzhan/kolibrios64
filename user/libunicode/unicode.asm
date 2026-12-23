@@ -1,70 +1,111 @@
-use64
+; Port of libunicode/examples/console.asm, KolibriOS.org Team.
+; SPDX-License-Identifier: GPL-2.0-or-later
 define tool_file 'UNICODE'
 include '../common/coff-entry.inc'
-virtual at tool_bss
-handle rq 1
-cp_ptr rq 1
-gr_ptr rq 1
-end virtual
+include '../common/decimal.inc'
+
 tool_main:
-        mov edi,PROCESS_LIBRARY_OPEN
-        lea rsi,[library_path]
-        call process_call
-        mov [handle],rax
-        test rax,rax
-        js .exit
-        mov edi,PROCESS_LIBRARY_RESOLVE_NAME
-        mov rsi,rax
-        lea rdx,[cp_name]
-        call process_call
-        mov [cp_ptr],rax
-        mov edi,PROCESS_LIBRARY_RESOLVE_NAME
-        mov rsi,[handle]
-        lea rdx,[gr_name]
-        call process_call
-        mov [gr_ptr],rax
-        lea rdi,[sample]
-        call .line
-        lea rdi,[unitxt]
-        call .line
-        lea rdi,[tech]
-        call .line
-        mov edi,PROCESS_LIBRARY_CLOSE
-        mov rsi,[handle]
-        call process_call
-.exit:  xor eax,eax
+        push    rbx
+        push    r12
+        push    r13
+        mov     edi,PROCESS_LIBRARY_OPEN
+        lea     rsi,[library_path]
+        call    process_call
+        test    rax,rax
+        js      .fail
+        mov     rbx,rax
+
+        mov     edi,PROCESS_LIBRARY_RESOLVE_NAME
+        mov     rsi,rbx
+        lea     rdx,[cp_name]
+        call    process_call
+        test    rax,rax
+        jle     .missing
+        mov     r12,rax
+        mov     edi,PROCESS_LIBRARY_RESOLVE_NAME
+        mov     rsi,rbx
+        lea     rdx,[gr_name]
+        call    process_call
+        test    rax,rax
+        jle     .missing
+        mov     r13,rax
+
+        lea     rdi,[greeting]
+        mov     esi,greeting_end-greeting
+        call    .write
+        lea     rdi,[sample]
+        call    .pair
+        lea     rdi,[unitxt]
+        call    .pair
+        lea     rdi,[tech]
+        call    .pair
+        xor     r12d,r12d
+        jmp     .close
+.missing:
+        mov     r12d,1
+.close:
+        mov     edi,PROCESS_LIBRARY_CLOSE
+        mov     rsi,rbx
+        call    process_call
+        mov     eax,r12d
+        jmp     .done
+.fail:
+        mov     eax,1
+.done:
+        pop     r13
+        pop     r12
+        pop     rbx
+        ret
+
+.pair:
+        push    rdi
+        call    r12
+        lea     rsi,[cp_label]
+        call    .line
+        mov     rdi,[rsp]
+        call    r13
+        lea     rsi,[gr_label]
+        call    .line
+        pop     rdi
         ret
 .line:
-        push rdi
-        mov rsi,rdi
-        call qword [cp_ptr]
-        mov r8,rax
-        pop rdi
-        push r8
-        call qword [gr_ptr]
-        pop r8
-        lea rdi,[msg]
-        mov esi,msg_end-msg
-        call console_out
-        mov rax,r8
-        lea rdi,[number]
-        call format_decimal
-        lea rdi,[cp_label]
-        mov esi,cp_label_end-cp_label
-        call console_out
-        lea rdi,[number]
-        mov esi,16
-        call console_out
+        sub     rsp,8
+        lea     rdi,[command]
+        mov     ecx,label_bytes
+        rep     movsb
+        call    format_decimal
+        mov     byte [rdi-1],10
+        mov     rsi,rdi
+        lea     rdi,[command]
+        sub     rsi,rdi
+        call    .write
+        add     rsp,8
         ret
+.write:
+        push    rdi
+        push    rsi
+        sub     rsp,8
+        call    console_out
+        add     rsp,8
+        pop     rsi
+        pop     rdi
+        test    rax,rax
+        jle     .end
+        add     rdi,rax
+        sub     rsi,rax
+        jnz     .write
+.end:
+        ret
+
 library_path db '/LIB/UNICODE.K64',0
 cp_name db 'utf8.count_codepoints',0
 gr_name db 'utf8.count_graphemes',0
-msg db 'UTF-8 sample',10
-msg_end:
-cp_label db ' codepoints ',0
-cp_label_end:
-number rb 32
-sample db 'A',0xd0,0x9f,0xf0,0x9f,0x91,0xa9,0xe2,0x80,0x8d,0xf0,0x9f,0x92,0xbb,'e',0xcc,0x81,0
-unitxt db 'A',0xd0,0x9f,0xf0,0x9f,0x91,0xa8,0xe2,0x80,0x8d,0xf0,0x9f,0x91,0xa9,'q',0
+greeting db 'Console loaded successfully!',10
+greeting_end:
+cp_label db 'Total Codepoints: '
+label_bytes = $ - cp_label
+gr_label db 'Total  Graphemes: '
+assert $ - gr_label = label_bytes
+sample db 'AП👩‍💻e',0xcc,0x81,0
+unitxt db 'AП👨‍👩‍👦qwerty',0
 tech db 'cafe',0xcc,0x81,0
-include '../common/decimal.inc'

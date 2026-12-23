@@ -301,6 +301,8 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         mkdir -p "$root/build/user-sortdir"
         assemble user/sortdir/library.asm "$root/build/user-sortdir/sort.k64"
         assemble user/sortdir/sortdir.asm "$root/build/user-sortdir/sortdir.bin"
+        mkdir -p "$root/build/user-piton"
+        assemble user/piton/piton.asm "$root/build/user-piton/piton.bin"
         mkdir -p "$root/build/user-attack"
         assemble user/attack/attack.asm "$root/build/user-attack/attack.bin"
         mkdir -p "$root/build/user-libunicode"
