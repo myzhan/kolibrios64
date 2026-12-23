@@ -421,7 +421,8 @@ def translation_unit(source, addresses, pointers):
         abi = (ROOT/'user/libhttp/http.h').read_text()
         objects += '\nnamespace NativeHttp {\n'+abi+'\n}\n'+RUNTIME.with_name('http.hpp').read_text()
     if uses_clip:
-        objects += '\n'+RUNTIME.with_name('clipboard.hpp').read_text()
+        objects += '\n'+RUNTIME.with_name('clipboard.hpp').read_text().replace(
+            '/* K64_CLIP_SLOTS */', RUNTIME.with_name('clipboard-slots.h').read_text())
     if uses_box:
         abi = (ROOT/'user/boxlib/box.h').read_text()
         objects += '\nnamespace NativeBox {\n'+abi+'\n}\n'+RUNTIME.with_name('box.hpp').read_text()

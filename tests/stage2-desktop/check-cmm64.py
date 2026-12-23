@@ -873,7 +873,12 @@ void main() {
         ui.wait('DLCMM shows the original URL',text(127+dx,146+dy,origin+'/fromweb','000000','ffffff'))
         ui.wait('DLCMM receives the attachment',text(125+dx,198+dy,'Download completed successfully.',bg='ddd7cf'))
         ui.click(624+dx,112+dy)
-        ui.key('esc')
+        # Escape can leave the browser over the desktop tile probe.
+        caption=HW['runtime']['caption_at']
+        ui.wait('attachment manager closed',lambda f:caption(f,'WebView',140,60))
+        ui.click(868,66)
+        ui.wait('browser closed',lambda f:not any(
+            caption(f,'WebView',140,60,active) for active in (True,False)))
         v=fat['Fat32'](disk.read_bytes(),long_names=True)
         assert v.read('/Downloads/fromweb.zip')==archive.getvalue()
         assert 'fromweb' not in {e.name.lower() for e in v.readdir('/Downloads')}

@@ -10,7 +10,7 @@
 #include "frontend.c"
 
 extern const unsigned char *startup_template(void);
-enum { STARTUP_BYTES=160, GENERATION_OFFSET=144, CALL_OFFSET=104, CALL6_OFFSET=118, RX_LIMIT=0x200000, RW_LIMIT=0x1ef000 };
+enum { STARTUP_BYTES=208, CLIP_READ_OFFSET=160, GENERATION_OFFSET=144, CALL_OFFSET=104, CALL6_OFFSET=118, RX_LIMIT=0x200000, RW_LIMIT=0x1ef000 };
 #define RX_BASE 0x100400000UL
 #define RW_BASE 0x100600000UL
 
@@ -37,6 +37,8 @@ static void emit_native(TCCState *s,const char *path,int cmm) {
                 ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_call6");
     add_elf_sym(symtab_section,RX_BASE+GENERATION_OFFSET,0,
                 ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_generation");
+    if (cmm) add_elf_sym(symtab_section,RX_BASE+CLIP_READ_OFFSET,0,
+                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"cmm_clip_read");
     relocate_common_syms();
     ElfW(Sym) *sym;
     for_each_elem(symtab_section,1,sym,ElfW(Sym))

@@ -61,7 +61,7 @@ static const char *cmm_include(const char *p) {
     while (!strncmp(s,"../",3)) s+=3;
     if (strncmp(s,"lib/",4)) return p;
     static const char *const supported[]={
-        "lib/gui.h","lib/fs.h","lib/kolibri.h","lib/mouse.h","lib/window.h",
+        "lib/gui.h","lib/fs.h","lib/patterns/rgb.h","lib/clipboard.h","lib/kolibri.h","lib/mouse.h","lib/window.h",
         "lib/keyboard.h","lib/obj/console.h","lib/timers.h",
         "lib/io.h","lib/strings.h","lib/list_box.h","lib/gui/menu.h","lib/array.h","lib/collection.h",NULL
     };
@@ -116,7 +116,7 @@ static void cmm_strip_comments(char *p) {
 }
 
 static const char *const cmm_objects[]={
-    "window","Array","Dictionary","collection","collection_int",NULL
+    "window","Array","Dictionary","collection","collection_int","_rgb",NULL
 };
 
 static const char *cmm_object_type(const char *p) {
@@ -281,6 +281,7 @@ static const char *cmm_token(CmmOutput *dst,const char *p,CmmObject **list,
         return q+5;
     }
     const char *type=cmm_object_type(p);
+    if (type && *cmm_space(cmm_name_end(q))=='[') type=NULL;
     if (cmm_letter(*q) && (type || (cmm_scalar(p) && *cmm_space(cmm_name_end(q))=='['))) {
         CmmObject *v=tcc_malloc(sizeof(*v));
         v->prev=*list; v->name=q; v->type=type;
@@ -320,7 +321,9 @@ static const char *cmm_token(CmmOutput *dst,const char *p,CmmObject **list,
 
 static char *cmm_translate(char *src) {
     const char *p=src;
-    CmmObject *objects=NULL;
+    // lib/patterns/rgb.h defines the global instance alongside its type.
+    CmmObject *objects=tcc_malloc(sizeof(*objects));
+    *objects=(CmmObject){NULL,"_rgb","rgb",3,0};
     unsigned scope=0;
     int depth=0, condition=0, invert=0;
     cmm_strip_comments(src);

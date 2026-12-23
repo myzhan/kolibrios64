@@ -2,6 +2,7 @@
 """Verify the Hex editor's actual FAT32 writes and Diff Tool visual alignment."""
 
 import argparse
+from fixture_manifest import fixture_manifest
 from pathlib import Path
 import runpy
 import tempfile
@@ -28,7 +29,7 @@ CHANGED = bytes.fromhex('2e344a')
 
 def prepare(disk):
     builder = runpy.run_path(str(REPO / 'tools/build-fat32-image.py'))
-    manifest = builder['load_manifest'](REPO / 'user/desktop-manifest.json')
+    manifest = fixture_manifest(builder, REPO / 'user/desktop-manifest.json')
     with tempfile.TemporaryDirectory() as obj:
         root = Path(obj)
         for name, data in (('LEFT.TXT', LEFT), ('RIGHT.TXT', RIGHT),

@@ -93,6 +93,7 @@
     "/KOLIBRIOS/DEVELOP/C--/EXAMPLES/PIGEX": "build/user-cmm_pigex/cmm_pigex.bin",
     "/KOLIBRIOS/DEVELOP/C--/EXAMPLES/PIGEX.C": "user/cmm_pigex/pigex.c",
     "/PROGRAMS/NOTIFY.BIN": "build/user-cmm_notify/cmm_notify.bin",
+    "/KOLIBRIOS/DEVELOP/C--/MISC/PIPET.C": "user/pipet/pipet.c",
     "/KOLIBRIOS/DEVELOP/C--/MISC/NOTIFY.C": "user/cmm_notify/notify.c",
     "/PROGRAMS/CMMT.BIN": "build/user-cmm_template/cmm_template.bin",
     "/KOLIBRIOS/DEVELOP/C--/TEMPLATE/T": "build/user-cmm_template/cmm_template.bin",

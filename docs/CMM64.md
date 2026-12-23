@@ -387,6 +387,8 @@ PathShow_draw stdcall (#FileShow);
 
 ### 剪贴板
 
+系统内的 `cmm` 和宿主生成器共用 `tools/cmm64/clipboard-slots.h`。可在系统内运行 `cmm -o /pick.bin /kolibrios/develop/c--/misc/pipet.c`，再运行 `/pick.bin`。单击冻结后用 C 复制十六进制色值，R 复制 RGB，P 重新取色，Esc 退出。
+
 `../lib/clipboard.h` 支持 `Clipboard__CopyText`、`Clipboard__GetSlotCount`、`Clipboard__GetSlotData`、`Clipboard__SetSlotData` 和 `Clipboard__DeleteLastSlot`。索引从零开始，最近一项的索引为数量减一。读取失败返回零，成功返回调用者负责 `free` 的堆地址。槽位前两个 dword 分别存放含头部的总字节数和类型，文本另有一个 dword 存放编码。原始数据与图像的负载从偏移 8 开始。尚未支持原版块文本类型和文件列表格式转换。
 
 `Clipboard__CopyText` 按 CP866 写入。BoxLib 默认将 UTF-8、CP1251 和 KOI8-R 转为 CP866。`ed_utf8` 编辑框复制和剪切时写入 UTF-8，粘贴时接受 UTF-8、CP866、CP1251 和 KOI8-R。文本过长、含控制字符或无法转换时保留原选区。数字框还会检查每个字节是否为数字。

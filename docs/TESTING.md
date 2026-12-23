@@ -1983,7 +1983,7 @@ python3 tests/stage2-desktop/check-widgets.py --bin-dir build/fasm2
 
 运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。随机读写使用另外预留 8 MiB 的测试盘。128 MiB 内存启动用例使用发行桌面盘。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用 128 MiB 内存、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
 
-运行 `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2`，从系统面板打开 Appearance，切换 AreaSq 和 Dawn，设置屏保时间，检查 FAT32 配置和壁纸缓存。再次启动后核对拉伸后的桌面像素和屏保时间，再禁用屏保。测试使用独立可写磁盘。
+运行 `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2`，从系统面板打开 Appearance，切换 AreaSq 和 Dawn，验证临时壁纸的取消删除、确认删除及默认项保护，拖动屏保滑块至两端，检查 FAT32 配置和壁纸缓存。再次启动后核对拉伸后的桌面像素和屏保时间，再禁用屏保。测试使用独立可写磁盘。
 
 `check-skincfg.py` 先启动 DeskCfg 和 Skin Config，选择 AreaSq，核对应用前后的标题栏与预览，输入 RGB 值，检查导出的 40 字节 DTP、另存的 SKN 和 INI 其他字段。切换 3D 和 Flat 时检查按钮上下两行的 RGB 值及后台 DeskCfg 重绘。随后从同一 FAT32 盘冷启动，从原版系统面板打开 Skin Config 核对按钮样式，并用 Checkbox 验证标题栏和工作区配色。最后用配置了截断 SKN 的 RAM 盘启动，检查默认皮肤回退和保存提示。
 
@@ -2296,9 +2296,11 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
 | 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |
 | 系统内 C-- 目录、控件、图像、背景、ABI 版本和 Notify 两种构建的逐像素对照 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-graphics` |
+| 系统内编译 Pipet，采样、冻结、复制两种色值并由第二个程序读写剪贴板 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-pipet` |
+| 预装 Pipet 边缘取色和剪贴板、Hex 保存、Diff 对齐、EntropyView 图表 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 pipet binary-tools` |
 | 系统内 C-- 菜单回传和 PigEx 解压启动 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-helpers` |
 | ClipView 缩放、保留当前条目、文本和十六进制预览，Dicty 输入框编辑 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 clipview dicty` |
-| Diff 分屏、行号、行内差异和横向滚动 | `python3 tests/stage2-desktop/check-diff.py --bin-dir build/fasm2` |
+| Diff 文件选择、重复行对齐、首处差异、分屏和横向滚动 | `python3 tests/stage2-desktop/check-diff.py --bin-dir build/fasm2` |
 | Notes 标题栏拖动、重启恢复位置、行编辑和 DL 下载 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 notes dl` |
 | DL 总时限、提交前超时和测速 | `python3 tests/stage2-desktop/check-dl-timing.py` |
 | Appearance 控件预览、列表导航和设置保存 | `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2` |
@@ -2378,7 +2380,7 @@ build/ci/dicty-model
 python3 tests/stage2-desktop/run-app-checks.py dicty
 ```
 
-宿主机逐个用小写词头查询两份词库，另测重复与残缺记录。对 Marat 的 314 个音节核对采样偏移、重采样后的长度和截断输入。QEMU 从 APP+ 进入 Dicty，核对英俄和俄英释义字形、未命中提示、长文本滚动和启动参数。测试用例还启动独立 Speech，并将 AC97 录音中的音节与原版采样逐段比对。
+宿主机逐个用小写词头查询两份词库，另测重复与残缺记录。对 Marat 的 314 个音节核对采样偏移、重采样后的长度和截断输入。QEMU 从 APP+ 进入 Dicty，核对 F6 界面切换、俄文剪贴板往返、英俄和俄英释义字形、未命中提示、长文本滚动和启动参数。测试用例还启动独立 Speech，并将 AC97 录音中的音节与原版采样逐段比对。
 
 ### fNav 与 Classic KFM
 

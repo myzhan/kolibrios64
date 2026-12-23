@@ -111,6 +111,50 @@ typedef struct { byte b,g,r; } _rgb;
 extern CmmResult k64_call6(long,long,long,long,long,long,long);
 #define cmm_call(n,a,b,c,d) (CMM_CALL(n,a,b,c,d).value)
 /* K64_SCREEN */
+static int GetScreenPick(dword *pixels,qword *token,unsigned side) {
+    if (!pixels || !token || !(side&1) || side>63) return 0;
+    CmmResult r=CMM_CALL(13,33,pixels,*token,side);
+    if (r.value!=(long)side*side*4) return 0;
+    *token=r.extra;
+    return 1;
+}
+static void PutPixel(int x,int y,dword color) {
+    if ((unsigned)x<(unsigned)cmm_w && (unsigned)y<(unsigned)cmm_h)
+        CMM_SYSTEM(156,x,y,color);
+}
+static _rgb rgb;
+static void _rgb_SetRgb(_rgb *c,dword r,dword g,dword b) {
+    c->r=r; c->g=g; c->b=b;
+}
+static void _rgb_DwordToRgb(_rgb *c,dword color) {
+    _rgb_SetRgb(c,color>>16,color>>8,color);
+}
+static dword _rgb_RgbToDword(const _rgb *c) {
+    return (c->r<<16)|(c->g<<8)|c->b;
+}
+static dword MixColors(dword base,dword over,dword a) {
+    dword result=0;
+    for (int i=0;i<=16;i+=8) {
+        dword channel=((base>>i)&255)*a/255+((over>>i)&255)*(255-a)/255;
+        result|=(channel&255)<<i;
+    }
+    return result;
+}
+enum { SLOT_DATA_TYPE_TEXT, SLOT_DATA_TYPE_TEXT_BLOCK, SLOT_DATA_TYPE_IMAGE, SLOT_DATA_TYPE_RAW };
+typedef struct { dword type,encoding; } CmmClipMeta;
+extern long cmm_clip_read(dword,void *,qword,qword,CmmClipMeta *);
+static long cmm_clip_count(qword *revision) {
+    CmmResult r=CMM_CALL(13,4,0,0,0);
+    *revision=r.extra;
+    return r.value;
+}
+#define cmm_length strlen
+#define cmm_try_allocate malloc
+#define cmm_release free
+/* K64_CLIP_SLOTS */
+#undef cmm_length
+#undef cmm_try_allocate
+#undef cmm_release
 static int PutPaletteImage(addr src,int w,int h,int x,int y,int bits,addr palette) {
     if (!src || w<1 || h<1 || w>65535 || h>65535) return 0;
     if (bits==1 || bits==2 || bits==4 || bits==8) {

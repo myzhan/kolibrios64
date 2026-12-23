@@ -1,5 +1,6 @@
 // Leency and Burer's misc/pipet.c with the native 7x7 sampling grid.
 #include "../lib/gui.h"
+#include "../lib/fs.h"
 #include "../lib/clipboard.h"
 #include "../lib/patterns/rgb.h"
 
@@ -14,9 +15,10 @@
 #define BUTTON_COPY_RGB 4
 #define BUTTON_CELL 10
 
-extern "C" const dword pipet_icon[];
+dword pipet_icon[18*18];
 dword picked_color,pixels[SIDE*SIDE],sample[SIDE*SIDE];
-char picked_color_string[7],picked_rgb_string[12];
+char picked_color_string[7];
+char picked_rgb_string[12];
 qword press_token,copy_until;
 int selected,copied;
 bool pick_active;
@@ -94,8 +96,7 @@ void action(int id) {
     if (id==BUTTON_CLOSE) ExitProcess();
     if (id==BUTTON_PICK) EventActivatePick();
     else if (id==BUTTON_COPY_HEX || id==BUTTON_COPY_RGB) {
-        if (cmm_call(13,131,id==BUTTON_COPY_HEX ? #picked_color_string : #picked_rgb_string,
-                     id==BUTTON_COPY_HEX ? 6 : 11,1)) return;
+        if (Clipboard__CopyText(id==BUTTON_COPY_HEX ? #picked_color_string : #picked_rgb_string)) return;
         copied=id;
         copy_until=cmm_ticks()+50;
     } else if (id>=BUTTON_CELL && id<BUTTON_CELL+SIDE*SIDE) {
@@ -106,6 +107,9 @@ void action(int id) {
     draw_window();
 }
 void main() {
+    // Both compiler paths use the same 18x18 BGRX menu sheet.
+    if (ReadFile(39*18*18*4,18*18*4,#pipet_icon,"/SYSTEM/ICONS18.RAW"))
+        for (int i=0;i<324;i++) pipet_icon[i]=0xff000000;
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON);
     SetWindowLayerBehaviour(-1,ZPOS_ALWAYS_TOP);
     EventActivatePick();

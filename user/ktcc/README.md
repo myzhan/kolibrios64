@@ -57,6 +57,11 @@ To compile the C-- notification example, run
 `/note.bin Hello`. The example captures the screen behind the notice,
 darkens it in six steps and dismisses on a click, keypress or timeout.
 
+Build the color picker with
+`cmm -o /pick.bin /kolibrios/develop/c--/misc/pipet.c` and run `/pick.bin`.
+Click to freeze the sample, select a cell, then press C for hex or R for RGB.
+Press P to resume sampling or Esc to exit.
+
 ## Rebuilding
 
 The normal fasm2 build uses the checked-in `core.inc`. To regenerate it,

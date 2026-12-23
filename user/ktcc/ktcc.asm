@@ -6,6 +6,7 @@ else
 end if
 include '../common/coff-entry.inc'
 include '../common/volumes.inc'
+include '../common/clipboard.inc'
 
 tool_main:
         mov r12,rdi
@@ -101,3 +102,19 @@ program:
         mov rax,r9
         ret
         db 160-($-program) dup 0
+.clip_read:
+        ; Return the type and encoding from the same snapshot as the bytes.
+        push r8
+        mov r8,rcx
+        mov r10,rdx
+        mov rdx,rsi
+        mov esi,edi
+        mov r9,-1
+        mov edi,SYSTEM_CLIP_SNAPSHOT
+        mov eax,13
+        syscall
+        pop rdi
+        mov [rdi],edx
+        mov [rdi+4],r9d
+        ret
+        db 208-($-program) dup 0

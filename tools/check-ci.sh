@@ -129,7 +129,7 @@ run_qemu_desktop() {
     run_check qrtool python3 tests/stage2-desktop/check-qrtool.py --bin-dir "$bin"
     run_check rainbow python3 tests/stage2-desktop/check-rainbow.py --bin-dir "$bin"
     run_check objconv python3 tests/stage2-desktop/check-objconv.py --bin-dir "$bin"
-    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc ktcc-streams cmm-compiler cmm-containers cmm-graphics cmm-helpers
+    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc ktcc-streams cmm-compiler cmm-containers cmm-graphics cmm-helpers cmm-pipet
     run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
     run_check socket-tools python3 tests/stage2-desktop/check-socket-tools.py --bin-dir "$bin"
     run_check launch python3 tests/stage2-desktop/check-launch.py --bin-dir "$bin"
@@ -202,6 +202,7 @@ run_qemu_desktop() {
     run_check system-panel python3 tests/stage2-desktop/check-syspanel.py "$art/system-panel" --bin-dir "$bin"
     run_check ipc python3 tests/stage2-desktop/check-ipc.py --bin-dir "$bin"
     run_check libipc python3 tests/stage2-desktop/check-libipc.py --bin-dir "$bin"
+    run_check desktop-tools python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 pipet binary-tools
     run_check classic-pipet python3 tests/stage2-desktop/check-classic-pipet.py --bin-dir "$bin"
     run_check tinfo python3 tests/stage2-desktop/check-tinfo.py --bin-dir "$bin"
     run_check window-control python3 tests/stage2-desktop/check-window-control.py --bin-dir "$bin"

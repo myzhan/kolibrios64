@@ -50,6 +50,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     bindings = (frontend/'bindings.h').read_text()
     bindings = bindings.replace('/* K64_BACKGROUND */',(root/'tools/cmm64/background.hpp').read_text())
     bindings = bindings.replace('/* K64_SCREEN */',(root/'tools/cmm64/screen.h').read_text())
+    bindings = bindings.replace('/* K64_CLIP_SLOTS */',(root/'tools/cmm64/clipboard-slots.h').read_text())
     bindings = bindings.replace('/* K64_MENU */',(root/'tools/cmm64/menu-launch.h').read_text())
     (d/'bindings.inc').write_text('static const char cmm_bindings[] = '+json.dumps(bindings)+';')
     # Use the matching x86-64 va_list layout from this exact compiler revision.
@@ -89,11 +90,14 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         shutil.copyfile(root/'tests/stage2-desktop/ktcc-streams.c',d/'streams.c')
         subprocess.run([d/'host','-Werror -Iinclude streams.c -o streams.bin'],cwd=d,check=True)
         verify('streams.bin')
-        for source in ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c',
+        examples = ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c',
                        'cmm_math/math.c','cmm_array/array.c','cmm_collections/collections.c',
                        'cmm_window/window.c','cmm_rgb/rgb.c','cmm_info/info.c',
-                       'cmm_menu/menu.c','cmm_pigex/pigex.c','cmm_notify/notify.c']:
-            shutil.copyfile(root/'user'/source,d/'example.c')
+                       'cmm_menu/menu.c','cmm_pigex/pigex.c','cmm_notify/notify.c','pipet/pipet.c']
+        sources = [root/'user'/name for name in examples]
+        sources.append(root/'tests/stage2-desktop/cmm-clipboard.c')
+        for source in sources:
+            shutil.copyfile(source,d/'example.c')
             subprocess.run([d/'host','--cmm','-Werror -Iinclude /OPATH=example.bin example.c'],cwd=d,check=True)
             verify('example.bin')
         (d/'example.c').write_text("""

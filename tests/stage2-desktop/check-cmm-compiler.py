@@ -10,12 +10,13 @@ here = Path(__file__).resolve().parent
 compiler = runpy.run_path(str(here/'check-ktcc.py'))
 
 
-def check(art, containers=False, graphics=False, helpers=False):
+def check(art, containers=False, graphics=False, helpers=False, pipet=False):
     ui, run, line, binary = compiler['compiler_session'](art)
     runtime = compiler['session']['runtime']
 
     def build(name, option='-o '):
-        run(f'cmm {option}/test.bin /kolibrios/develop/c--/{name}.c')
+        source = name if name.startswith('/') else f'/kolibrios/develop/c--/{name}.c'
+        run(f'cmm {option}/test.bin {source}')
         line('C--: /test.bin')
         line('[Program exited] Status 0')
         ui.key('esc')
@@ -24,22 +25,49 @@ def check(art, containers=False, graphics=False, helpers=False):
         run('/test.bin')
         return data
 
-    if helpers:
-        build('examples/menu')
+    if helpers or pipet:
         def text(x,y,value,ink='000000',bg='ded7ce'):
             expected=runtime['glyph_line'](value,bytes.fromhex(ink),bytes.fromhex(bg))
             w=len(value)*24
             start=3*(1024*y+x)
             return lambda frame: all(frame[start+i*3072:start+i*3072+w]==expected[i*w:i*w+w]
                                      for i in range(16))
-        check_menu(ui,text)
-        run('/init.bin')
+
         model=runpy.run_path(str(here.parent/"stage2-fs/fat32_model.py"))
         def saved(path):
             try:
                 return model['Fat32']((art/'disk.img').read_bytes()).read(path)==b'OK'
             except model['Fat32Error']:
                 return False
+        if pipet:
+            run('kruler')
+            yellow=bytes.fromhex('fef977')
+            white=bytes.fromhex('ffffff')
+            ui.wait('ruler',lambda f:pixel(f,16,80)==yellow and pixel(f,15,80)==bytes(3))
+            build('misc/pipet')
+            ui.move(16,80)
+            hex_label=text(134,172,'FEF977',bg='ffffff')
+            rgb_label=text(114,204,'254,249,119',bg='ffffff')
+            ui.wait('Pipet sample',lambda f:pixel(f,150,145)==yellow and
+                    pixel(f,246,179)==bytes(3) and hex_label(f) and rgb_label(f))
+            ui.click(16,80)
+            ui.move(402,180)
+            ui.wait('frozen sample',lambda f:pixel(f,109,137)==white and pixel(f,150,145)==yellow)
+            ui.click(132,212)
+            ui.click(246,179)
+            ui.move(402,180)
+            black=text(134,172,'000000',bg='ffffff')
+            ui.wait('black cell',lambda f:pixel(f,150,145)==bytes(3) and black(f))
+            ui.key('c')
+            ui.key('esc')
+            ui.wait('Pipet closed',lambda f:not black(f))
+            build('/clip.c')
+            ui.wait('clipboard slots',lambda f:saved('/CLIP.OK'), interval=.35)
+            print('PASS guest-built Pipet sampling, RGB conversion and clipboard slots')
+            return
+        build('examples/menu')
+        check_menu(ui,text)
+        run('/init.bin')
         ui.wait('temporary volume ready',lambda f:saved('/READY.OK'), interval=.35)
         build('examples/pigex')
         ui.wait('launcher extracted and ran native marker',lambda f:saved('/PIGEX.OK'), interval=.35)
@@ -181,4 +209,4 @@ if __name__ == '__main__':
         prepare(Path(sys.argv[1]))
     else:
         check(Path(sys.argv[1]), '--containers' in sys.argv[2:],
-              '--graphics' in sys.argv[2:], '--helpers' in sys.argv[2:])
+              '--graphics' in sys.argv[2:], '--helpers' in sys.argv[2:], '--pipet' in sys.argv[2:])
