@@ -17,7 +17,7 @@ from types import SimpleNamespace
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 launcher = runpy.run_path(str(ROOT / 'tools/run-qemu-debug.py'))
-CASES = ('event-apps', 'copy2', 'numcalc', 'personal', 'utilities', 'calendar-ru', 'classic', 'clipboard', 'passwordgen', 'passwordgen-no-rng', 'tinybasic', 'tinypad', 'associations', 'table', 'tmpdisk', 'virtdisk', 'indexed-demos', 'polygon-demos', 'newfract', 'qjulia', 'life', 'life2', 'cslide', 'transp', 'latency', '3dspiral', 'orbit-demos', 'buddhabrot', 'example', 'kiv-png', 'kiv-jpeg', 'zsea', 'reshare', 'kfm',
+CASES = ('event-apps', 'copy2', 'numcalc', 'personal', 'utilities', 'calendar-ru', 'classic', 'clipboard', 'passwordgen', 'passwordgen-no-rng', 'tinybasic', 'tinypad', 'associations', 'table', 'tmpdisk', 'virtdisk', 'indexed-demos', 'polygon-demos', 'newfract', 'qjulia', 'life', 'life2', 'life3', 'cslide', 'transp', 'latency', '3dspiral', 'orbit-demos', 'buddhabrot', 'example', 'kiv-png', 'kiv-jpeg', 'zsea', 'reshare', 'kfm',
          'playnote-hda', 'playnote-hda-ich9', 'playnote-es1370', 'virtdisk-iso', 'atapi-ide', 'atapi-mixed', 'atapi-tray', 'notify', 'scrv', 'fliplayer',
          'board', 'labyrinth', 'screensaver', 'zeroline', 'genfiles', 'madmouse', 'lod', 'fspeed', 'piano', 'midamp', 'fifteen', 'marble', 'marble-save', 'games', 'games-custom', 'flood', 'gears',
          'shell-poweroff', 'shell-reboot', 'unz',
@@ -84,7 +84,7 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
         elif script == 'appplus':
             flags = ('--choose',) if name == 'appplus-choose' else ()
             run_script('appplus', disk, '--prepare', *flags, manifest=manifest)
-        elif script == 'playnote' or name in ('copy2', 'virtdisk', 'table', 'associations', 'board', 'screensaver', 'zeroline', 'genfiles', 'madmouse', 'lod', 'fspeed', 'life2', 'transp', 'games-custom', 'sudoku', '2048', 'rtfread', 'fb2read', 'graph', 'cedit', 'snake', 'kpack', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'midamp', 'fasm', 'tinybasic'):
+        elif script == 'playnote' or name in ('copy2', 'virtdisk', 'table', 'associations', 'board', 'screensaver', 'zeroline', 'genfiles', 'madmouse', 'lod', 'fspeed', 'life2', 'life3', 'transp', 'games-custom', 'sudoku', '2048', 'rtfread', 'fb2read', 'graph', 'cedit', 'snake', 'kpack', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'midamp', 'fasm', 'tinybasic'):
             flag = '--prepare-custom' if name == 'games-custom' else '--prepare'
             run_script(script, disk, flag,manifest=manifest)
         else:
@@ -193,7 +193,7 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
                 elif name.startswith('atapi-'):
                     extra_args = {'atapi-mixed': ('--mixed',), 'atapi-tray': ('--tray',)}
                     run_script('atapi', art, disk, *extra_args.get(name, ()))
-                elif name in ('copy2', 'kfm', 'fnav', 'genfiles', 'madmouse', 'lod', 'fspeed', 'life2', 'nsider', 'thashview', 'notes', 'classic', 'tinypad', 'associations', 'table', 'virtdisk', 'sudoku', '2048', 'httpget', 'cedit', 'dl', 'snake', 'ftpc', 'kpack', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'midamp', 'fasm', 'tinybasic', 'fliplayer'):
+                elif name in ('copy2', 'kfm', 'fnav', 'genfiles', 'madmouse', 'lod', 'fspeed', 'life2', 'life3', 'nsider', 'thashview', 'notes', 'classic', 'tinypad', 'associations', 'table', 'virtdisk', 'sudoku', '2048', 'httpget', 'cedit', 'dl', 'snake', 'ftpc', 'kpack', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'midamp', 'fasm', 'tinybasic', 'fliplayer'):
                     run_script(script, art, disk)
                 elif name == 'appplus-volume':
                     run_script('appplus',art,'--volume')

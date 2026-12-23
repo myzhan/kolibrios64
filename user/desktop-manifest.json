@@ -439,6 +439,8 @@
     "/KOLIBRIOS/DEVELOP/EXAMPLES/CSLIDE": "build/user-cslide/cslide.bin",
     "/PROGRAMS/LIFE.BIN": "build/user-life/life.bin",
     "/DEMOS/LIFE": "build/user-life/life.bin",
+    "/PROGRAMS/LIFE3.BIN": "build/user-life3/life3.bin",
+    "/KOLIBRIOS/DEMOS/LIFE3": "build/user-life3/life3.bin",
     "/PROGRAMS/LIFE2.BIN": "build/user-life2/life2.bin",
     "/KOLIBRIOS/DEMOS/LIFE2": "build/user-life2/life2.bin",
     "/KOLIBRIOS/DEMOS/AK47.LIF": "user/life2/patterns/ak47.lif",

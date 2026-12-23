@@ -2031,6 +2031,8 @@ python3 tests/stage2-desktop/check-flatwav.py --bin-dir build/fasm2
 
 `qjulia` 用例通过原版路径启动，使用独立标量模型比对四元数曲面和地面的灰度采样，覆盖相机视角、两盏光源和软阴影。最后按 Esc 退出。
 
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 life2 life3` 可一起检查两个入口。Life3 宿主测试检查滑翔机平移、重复坐标、容量和错误回滚。QEMU 从原版路径载入两组 #P 坐标，逐像素验证振荡器、静物的年龄颜色、单步和连续演化、暂停、窗口最大化与恢复、平移及滚轮缩放。再通过 Files 过滤并打开 RLE 文件，确认滑翔机经过四代向右下平移一格。
+
 `life2` 用例从原版路径启动并加载带负坐标和 CRLF 换行的 Life 1.05 图样。随后绘制三格振荡器，验证两次单步演化，再通过扩展名过滤的 Files 对话框导入 LifeBin 图样。
 
 `life` 用独立 Conway 模型核对两组原始种子的同步演化，并检查随机初始场产生的蓝色像素。`cslide` 从原版路径启动，检查 RGB 通道端点、按住滑块拖动时的色块变化，以及打包颜色的十进制显示。
