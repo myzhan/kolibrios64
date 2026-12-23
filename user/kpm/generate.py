@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+import zlib
 from xml.etree import ElementTree as ET
 
 here=Path(__file__).resolve().parent
@@ -36,7 +37,11 @@ def catalog(manifest):
         name=filename[:-4] if path.startswith('/PROGRAMS/') else path[1:].replace('/','-')
         node=ET.SubElement(collection,'package',name=name.lower(),version='K64APP01',group=group)
         ET.SubElement(node,'description',title=location)
-        ET.SubElement(node,'release',file=filename,path=path)
+        payload=(here.parents[1]/image).read_bytes()
+        if not payload.startswith(b'K64APP01'):
+            raise ValueError(f'{image} is not a native K64 application')
+        ET.SubElement(node,'release',file=filename,path=path,
+                      size=str(len(payload)),crc32=f'{zlib.crc32(payload):08x}')
     ET.indent(collection)
     return ET.tostring(collection,encoding='utf-8',xml_declaration=True)+b'\n'
 

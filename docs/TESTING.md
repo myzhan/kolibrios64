@@ -337,7 +337,7 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 | `testbitmap` | SDK 的 640×480 位图、XBM 位序、重叠复制、局部更新与边缘裁剪 |
 | `sdl-audio` | 宿主测试 108 种采样组合、混音、裁剪和透明度。QEMU 录音验证双声道频率、单声道重采样，另查波形、暂停、音量和损坏 WAV |
 | `lua` | 运行原版 Lua 脚本、交互控制台和计算器，检查模块、协程、异常、二进制文件读写和 Luac 字节码 |
-| `kpm` | 查询桌面索引和自定义 XML，检查筛选、缺失文件、非原生文件、长度和 CRC32 错误、拒绝安装 |
+| `kpm` | 逐项复算默认索引长度与 CRC32，在临时盘改动 TTFVIEW 末字节验证损坏检测，查询自定义 XML，检查筛选、缺失文件、非原生文件、长度和 CRC32 错误、拒绝安装 |
 | `minimp3` | 宿主比对两段 MP3 各 64 次跳转与顺序解码的 PCM，QEMU 录音检查左右声道、单声道和定位 |
 | `fontslib` | 排除错误文件头和截断 KSF，核对 CP866、编辑框输入及全部 256 个字形的像素 |
 | `nnp` | 独立计算 50,000 次更新后的权重、偏置和分类颜色，检查模型保存、重置与重载 |
@@ -2967,3 +2967,7 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 - `python3 tests/stage2-desktop/check-sysxtree.py --bin-dir build/fasm2` 验证原版图标像素、扩展名排序和文件名绘制边界。一个进程复制文件，退出后另一个进程粘贴，用 F7 和磁盘按钮切换卷，最后在宿主读取两个 FAT32 目标文件核对内容。xtree-dialog-probe.asm 用标准管道接口验证扩展名过滤、选择目录和另存为，并检查新目标尚未创建。
 - `python3 tests/stage2-desktop/check-rasterworks.py --bin-dir build/fasm2` 检查 ktcc 示例的六种文字样式、拉丁及西里尔字符和字号。
 - `python3 tests/stage2-desktop/check-bgitest.py --bin-dir build/fasm2` 通过 BGITest 检查 LIBGFX 绘制的字体列表、帮助、旋转、样式、对齐、缩放和复位。
+
+### 新增原生库宿主检查
+
+`clang -Wall -Wextra -fsanitize=address,undefined user/libcrash/library.c user/libcrash/check.c -o /tmp/k64-libcrash-check && /tmp/k64-libcrash-check` 验证 CRC32、MD5 和 SHA-256 标准向量。libmpg123 使用其生成器和 fasm2 汇编检查 K64LIB03 头、依赖路径及 16 个导出。libGUI 当前只检查库头和导出表，功能测试会随控件实现补充。

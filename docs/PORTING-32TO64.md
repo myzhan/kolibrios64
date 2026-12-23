@@ -9071,7 +9071,7 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 
 ## 1096. KPM 本地软件包清单
 
-构建时从 desktop-manifest.json 提取原生 BIN，按宿主文件路径去重。优先使用 /PROGRAMS 命令路径，只有原版安装路径的程序也会收录。索引写入 `/KOLIBRIOS/KPM/PACKAGES.XML`。在 TERM 里运行 `run -c /programs/kpm.bin --list-packages --filter lua` 可查询 Lua 相关条目。支持 `--list-installed` 和 `--verify`，可读取自定义 XML 里的长度与 CRC32 字段。默认索引检查程序存在性和原生格式，未提供下载、解压和安装功能。
+构建时从 desktop-manifest.json 提取原生 BIN，按宿主文件路径去重。优先使用 /PROGRAMS 命令路径，只有原版安装路径的程序也会收录。索引写入 `/KOLIBRIOS/KPM/PACKAGES.XML`。在 TERM 里运行 `run -c /programs/kpm.bin --list-packages --filter lua` 可查询 Lua 相关条目。支持 `--list-installed` 和 `--verify`，可读取自定义 XML 里的长度与 CRC32 字段。默认索引在所有应用完成汇编后生成，校验程序原生格式、长度和 CRC32，未提供下载、解压和安装功能。
 
 ## 1097. EXIF 和 minimp3 动态库
 
@@ -9138,3 +9138,32 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 （10/10）与审查修复复验（6/6 大项，任务 142）通过之后（§11，
 已随提交 31d342c 入库）。后续
 每个里程碑收口时，由变更史官增补对应小节并更新提交锚点表。*
+
+## 1104. libcrash 原生摘要库
+
+新增 `/LIB/LIBCRASH.K64`，使用 K64LIB02 导出 CRC32、MD5 和 SHA-256 的流式及一次性接口。宿主向量测试覆盖 `123456789`、`abc` 以及分块更新。原版 SHA-1、SHA-2 其他变体、SHA-3、MAC、Poly1305 和 AES 等接口尚未纳入，调用方应检查导出是否存在。
+
+## 1105. libmpg123 流式兼容层
+
+新增 `/LIB/LIBMPG123.K64`，使用原生 MINIMP3.K64 解码 Layer III，提供 `mpg123_new`、feed、decode、read、format、错误查询和释放等常用流式 API。该版本用于原生应用移植，依赖 `/LIB/MINIMP3.K64`。完整 mpg123 的其他格式、配置选项和全部 32 位 ABI 尚未实现。
+
+## 1106. libGUI ABI 迁移起点
+
+新增 `/LIB/LIBGUI.K64` 和原版 43 个符号的加载入口，供应用迁移阶段解析库路径。窗口和控件行为仍在逐项接入 64 位桌面组件，当前版本不宣称完成 libGUI 的功能等价。
+
+## 64. libmpg123 音频库
+
+- **32 位做法**：`programs/develop/libraries/libmpg123` 通过 newlib DLL ABI
+  链接完整 mpg123 1.15 解码器，并包含 32 位 MMX、3DNow 和 SSE 汇编路径。
+- **64 位做法**：`user/libmpg123` 生成 K64LIB03 原生模块，复用已有
+  `/LIB/MINIMP3.K64` 的 x86-64 Layer III 解码核心，保留 mpg123 的 feed、
+  decode、read、getformat、句柄和错误查询入口。模块使用两个有界句柄及
+  16 位有符号 PCM 输出，并在 `desktop-manifest.json` 发布为
+  `/LIB/LIBMPG123.K64`。
+- **变更理由**：32 位源码依赖 32 位 newlib 的线程局部状态和 DLL 导入约定，
+  原有优化汇编不能直接用于 SysV x86-64。复用已验证的 K64 MP3 核心可以
+  提供相同的流式解码调用路径，同时保持原生模块的地址空间和依赖契约。
+  文件读取、seek、ID3、equalizer 和 decoder-selection 接口暂未移植。
+- **证据文件**：`user/libmpg123/library.c`、`library.asm`、`generate.py`、
+  `check.c`、`README.md`；宿主验证使用 `user/minimp3/mono.mp3` 和
+  `stereo.mp3`，两组 PCM 均与独立参考解码逐字节匹配。

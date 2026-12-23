@@ -32,9 +32,18 @@ def fixture(work):
     assert {source[p] for p in paths}==native and len(native)==len(paths)
     images={Path(files[p]) for p in paths}
     assert len(images)==len(paths)
-    for image in images:
-        with image.open('rb') as source:
-            assert source.read(8)==b'K64APP01',image
+    for package,path in zip(packages,paths):
+        payload=Path(files[path]).read_bytes()
+        release=package.find('release')
+        assert payload[:8]==b'K64APP01',path
+        assert release.get('size')==str(len(payload)),path
+        assert release.get('crc32')==f'{zlib.crc32(payload):08x}',path
+    # Alter only the test disk. Keep the executable header and size intact.
+    damaged=work/'altered.bin'
+    data=bytearray(Path(files['/PROGRAMS/TTFVIEW.BIN']).read_bytes())
+    data[-1]^=1
+    damaged.write_bytes(data)
+    manifest['/PROGRAMS/TTFVIEW.BIN']=damaged
     program=Path(manifest['/PROGRAMS/RUN.BIN']).read_bytes()
     crc=zlib.crc32(program)
     old=work/'legacy'
@@ -82,6 +91,9 @@ def check(ui):
         ui.wait('terminal closed',lambda f:not match(f,x,y,lines[0]))
     command('--list-packages --filter /programs/run.bin',
             ['available packages:',None,'run-K64APP01-system  /PROGRAMS/RUN.BIN','Packages 1'])
+    command('--verify --filter ttfview',
+            ['package verification:',None,'CRC32 ttfview-K64APP01-develop  /SYS/DEVELOP/TTFVIEW',
+             'Packages 1, failed 1'])
     command('--list-installed /t.xml',['installed packages:',None,'run-2-tools','Packages 1'])
     command('--verify /t.xml',['package verification:',None,'OK run-2-tools','MISSING absent-3-misc',
                               'NOT-K64 old-1-misc','CRC32 damaged-1-misc','SIZE short-1-misc',

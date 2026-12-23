@@ -450,6 +450,7 @@
     "/SYS/FONTS/FONT01.KSF": "build/user-fontslib/font01.ksf",
     "/PROGRAMS/FONT_EX.BIN": "build/user-fontslib/font_ex.bin",
     "/KOLIBRIOS/DEVELOP/EXAMPLES/FONT_EX": "build/user-fontslib/font_ex.bin",
+    "/LIB/LIBMPG123.K64": "build/user-libmpg123/libmpg123.k64",
     "/LIB/MINIMP3.K64": "build/user-minimp3/minimp3.k64",
     "/PROGRAMS/MINIMP3.BIN": "build/user-minimp3/minimp3.bin",
     "/SYS/MEDIA/MINIMP3": "build/user-minimp3/minimp3.bin",
@@ -1207,5 +1208,7 @@
     "/FONTS/CJK16.TXT": "user/charsets/fonts/CJK16.TXT",
     "/FONTS/CHARUNI.MT": "user/charsets/fonts/Unicode-8x16.raw",
     "/LIB/TINYGL.K64": "build/user-tinygl/tinygl.k64",
-    "/LIB/UNICODE.K64": "build/user-libunicode/unicode.k64"
+    "/LIB/UNICODE.K64": "build/user-libunicode/unicode.k64",
+    "/LIB/LIBCRASH.K64": "build/user-libcrash/libcrash.k64",
+    "/LIB/LIBGUI.K64": "build/user-libgui/libgui.k64"
 }
