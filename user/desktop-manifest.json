@@ -617,6 +617,7 @@
     "/FASM/LICENSE.TXT": "user/fasm/LICENSE.txt",
     "/PROGRAMS/ATAKA.BIN": "build/user-ataka/ataka.bin",
     "/PROGRAMS/FREECELL.BIN": "build/user-freecell/freecell.bin",
+    "/KOLIBRIOS/GAMES/FREECELL": "build/user-freecell/classic.bin",
     "/SYS/GAMES/FREECELL": "build/user-freecell/freecell.bin",
     "/PROGRAMS/MARBLE.BIN": "build/user-marble/marble.bin",
     "/PROGRAMS/NSIDER.BIN": "build/user-nsider/nsider.bin",
