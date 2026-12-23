@@ -115,6 +115,12 @@ def check_programs(desktop):
                            ('/SYS/KPM', 'KPM'),
                            ('/KOLIBRIOS/DEVELOP/BUF2D/BUF2D', 'BUF2D'),
                            ('/KOLIBRIOS/DEVELOP/LIBRARIES/NNP/EXAMPLES/NNP_POINTS', 'NNP_POINTS'),
+                           ('/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO1', 'PXDEMO1'),
+                           ('/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO2', 'PXDEMO2'),
+                           ('/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO3', 'PXDEMO3'),
+                           ('/KOLIBRIOS/DEVELOP/UFMOD/JMP2PAT', 'UFMOD'),
+                           ('/KOLIBRIOS/DEVELOP/UFMOD/MINI', 'UFMINI'),
+                           ('/SYS/DEVELOP/TTFVIEW', 'TTFVIEW'),
                            ('/SYS/MEDIA/MINIMP3', 'MINIMP3'),
                            ('/KOLIBRIOS/DEVELOP/EXAMPLES/FONT_EX', 'FONT_EX'),
                            ('/SYS/MEDIA/VORBIS', 'VORBIS'),
@@ -201,6 +207,10 @@ def main():
     free = sum(desktop.fat_entry(c) == 0 for c in range(2, desktop.clusters + 2))
     assert free * desktop.cluster_bytes >= 2 * (1024*768*4 + 512), 'desktop lacks wallpaper replacement space'
     for path, source in [
+        ('/FONTS/ISTOKWEB.TTF', 'user/truetype/IstokWeb.ttf'),
+        ('/FONTS/DROIDSANSMONO.TTF', 'user/truetype/DroidSansMono.ttf'),
+        ('/FONTS/ISTOK-OFL.TXT', 'user/truetype/Istok-OFL.txt'),
+        ('/FONTS/DROID-LICENSE.TXT', 'user/truetype/Droid-LICENSE.txt'),
         ('/SYS/FONTS/FONT01.KSF', 'build/user-fontslib/font01.ksf'),
         ('/KOLIBRIOS/KPM/PACKAGES.XML', 'build/user-kpm/packages.xml'),
         ('/KOLIBRIOS/DEVELOP/LUA/CALC.LUA', 'user/lua/calc.lua'),

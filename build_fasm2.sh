@@ -235,6 +235,16 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         for client in kolibrios_lib bcc_hello binclock menuet_clock; do
             assemble "user/bcc_lib/$client.asm" "$root/build/user-bcc_lib/$client.bin"
         done
+        mkdir -p "$root/build/user-pixlib" "$root/build/user-truetype" "$root/build/user-ufmod"
+        assemble user/pixlib/library.asm "$root/build/user-pixlib/pixlib.k64"
+        for n in 1 2 3; do
+            assemble "user/pixlib/demo$n.asm" "$root/build/user-pixlib/demo$n.bin"
+        done
+        assemble user/truetype/library.asm "$root/build/user-truetype/truetype.k64"
+        assemble user/truetype/ttfview.asm "$root/build/user-truetype/ttfview.bin"
+        assemble user/ufmod/library.asm "$root/build/user-ufmod/ufmod.k64"
+        assemble user/ufmod/ufmod.asm "$root/build/user-ufmod/ufmod.bin"
+        assemble user/ufmod/ufmini.asm "$root/build/user-ufmod/ufmini.bin"
         mkdir -p "$root/build/user-buf2d" "$root/build/user-nnp"
         assemble user/buf2d/library.asm "$root/build/user-buf2d/buf2d.k64"
         assemble user/buf2d/buf2d.asm "$root/build/user-buf2d/buf2d.bin"

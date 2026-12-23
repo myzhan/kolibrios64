@@ -9090,6 +9090,22 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 
 `/LIB/BUF2D.K64` 按原版顺序提供 41 个导出。运行 `buf2d` 后用 0 到 8 切换九个示例。第 6、7 页使用原版 vaz2106.vox 和四种朝向。模型描述符包含数据指针与文件长度，绘制前检查节点数量、深度和方向表。原生缓冲区及体素 API 见 user/buf2d/buf2d.h 与 voxel.h。
 
+## 1101. PixLib 和三个 SDK 示例
+
+`/LIB/PIXLIB.K64` 保留 17 个原版导出。支持 ARGB32 缓冲区、六种阴影线、单色画刷、裁剪、重叠复制、透明色和 Alpha 混合。绘制目标为当前窗口客户区，显存请求使用系统内存，尚未接入硬件加速。
+
+运行 `pxdemo1`、`pxdemo2`、`pxdemo3` 查看矩形、画刷和透明贴图。原版第三个示例引用的 donut.dds 未随源码提供。可传入 640×384 的未压缩 ARGB32 DDS，缺少有效文件时现场渲染三维圆环。第三个示例的窗口加宽 16 像素以显示完整标题。
+
+## 1102. TrueType 查看器
+
+原版 stb_truetype 1.02 生成 `/LIB/TRUETYPE.K64`，提供原有九个导出及 free_picture，init_font 增加输入长度参数。运行 `ttfview` 或打开 .ttf 文件。F1、F2 切换 Istok Web 与 Droid Sans Mono，F3 选择文件，方向键上下调整字号，回车重置预览文字。支持 glyf 轮廓和 TTC 中的首个字体，尚无 CFF、复杂文字整形和微调。旧光栅化器仅建议用于可信字体。
+
+## 1103. uFMOD 示例和原生 XM 接口
+
+运行 `ufmini` 播放原版 mini.xm，`ufmod` 播放 BLITZXMK.XM，也可以指定本地 XM 路径。数字 1、2、3 跳至原版预设位置，空格暂停或继续，Tab 展开信息。默认 .xm 关联仍为 Pixie。
+
+`/LIB/UFMOD.K64` 暴露 NORMAL 模式的 11 个函数及下划线别名。使用现有 libxm 处理 XM 1.04 与 XMStrip。插值、混音和效果处理与原 32 位引擎可能有差异。
+
 ---
 
 ## 附：待核实事项

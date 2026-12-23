@@ -341,6 +341,9 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 | `minimp3` | 宿主比对两段 MP3 各 64 次跳转与顺序解码的 PCM，QEMU 录音检查左右声道、单声道和定位 |
 | `fontslib` | 排除错误文件头和截断 KSF，核对 CP866、编辑框输入及全部 256 个字形的像素 |
 | `nnp` | 独立计算 50,000 次更新后的权重、偏置和分类颜色，检查模型保存、重置与重载 |
+| `pixlib` | 检查 17 项导出、资源池、重叠复制、极端坐标裁剪、画刷、旋转圆环和独立 DDS 透明色测试图 |
+| `truetype` | 通过 Open 启动字体预览，与宿主逐像素核对两种字体和西里尔字母，验证字号、输入与损坏文件恢复 |
+| `ufmod` | 宿主检查 XM 接口，QEMU 验证两个示例、预设跳转、暂停、电平、音量与录音 |
 | `buf2d` | 检查二维绘图、图像、文本、编辑、抖动滤镜和两页体素示例，核对导出名称及体素图像 |
 | `vorbis` | 通过 Open 打开 Ogg，录制并校验 Vorbis 双声道和 Ogg FLAC，检查播放控制、截断文件与不支持的 Opus |
 | `udcli` | 检查三种指令宽度、Intel 与 AT&T 格式、十六进制输入、偏移与长度，读取 FAT32 的 disasm.out 核验结果 |
