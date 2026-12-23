@@ -2274,7 +2274,9 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 
 `ataka` 从 Arcade 启动游戏并比对原版标题和盾牌像素，测试四方向切换、加血、扣血、暂停继续、重开和失败返回菜单。从 QEMU 录制的 WAV 检查格挡与漏接的音调。
 
-`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 soko freecell` 可并行复验。Soko 先用宿主 C 编译器检查三种规则、异常输入和全部 66 个关卡集，再用 QEMU 核对原版皮肤、翻页、推箱、重开、输入文件名和 Microban 第一关通关。镜像检查逐字节比对各个数据文件。
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 soko freecell solitare` 可并行复验。Soko 先用宿主 C 编译器检查三种规则、异常输入和全部 66 个关卡集，再用 QEMU 核对原版皮肤、翻页、推箱、重开、输入文件名和 Microban 第一关通关。镜像检查逐字节比对各个数据文件。
+
+`solitare` 在宿主检查 4096 个种子的发牌、整列拖放、归位计分、胜利动画和重玩。QEMU 从牌角识别点数和花色，验证七列开局、非法拖放回退、24 张底牌互异和翻完后回收。
 
 `freecell` 对 QEMU 画面中的牌面点数和花色逐一解码，验证开局 52 张牌各出现一次，再拖牌检查空闲单元与非法落点。宿主规则用例覆盖整叠移动、空位限制、基础牌堆和胜局判定。另从运行框打开 `/kolibrios/games/freecell`，验证空桌、New game 发牌、反色选中、单张转移、重发和 Exit。该分支的宿主测试检查 4096 个种子各连续发牌 4 次，另测临时槽、异色交替和归位。可集中运行本批游戏及目录用例。
 

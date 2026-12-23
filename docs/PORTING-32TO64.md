@@ -8718,6 +8718,12 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 - 默认合并六组标准关卡。PgUp、PgDn 翻页，数字 0 到 9 选关，方向键移动，Esc 重开，Home 返回选关，菜单中 Esc 退出。按空格输入相对或绝对路径后回车，也可直接运行 `soko lev/microban.lev`。单文件上限 128 KiB。用 `python3 tools/gen-board-game.py soko` 再生成汇编。
 - FAT32 桌面盘扩大到 42 MiB，保留至少 3 MiB 写入空间。Ventoy 镜像读回 708 条路径、381 份程序。243 个原版安装目标中 213 个同路径，30 个未匹配。
 
+## 1036. Solitare V1.6
+
+- `solitare` 和 `/KOLIBRIOS/GAMES/SOLITARE` 运行 Max 的七列纸牌。移植原版发牌、循环翻牌、整列拖放、自动揭牌、归位计分和胜利飞牌。沿用原版字形、花色位置和 12 张人像牌，图案由 [rawpixel.com / Freepik](https://www.freepik.com/) 设计，授权说明见 `user/solitare/License free.txt`。
+- 胜利后第 120 帧在客户区绘制重玩与退出对话框，原版另开线程显示对话框。飞牌速度沿用原版取值范围，使用洗牌随机序列。Esc 可直接退出。用 `python3 tools/gen-board-game.py solitare` 再生成汇编。
+- Ventoy 镜像读回 710 条路径、382 份程序。243 个原版安装目标中 214 个同路径，29 个未匹配。该统计只衡量打包路径覆盖。
+
 ---
 
 ## 附：待核实事项

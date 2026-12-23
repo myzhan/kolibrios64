@@ -9,7 +9,7 @@ from native_fasm import compile_c, fasm_source
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('game', choices=['lines','freecell','classic','soko'])
+parser.add_argument('game', choices=['lines','freecell','classic','soko','solitare'])
 parser.add_argument('--clang', default='clang')
 args = parser.parse_args()
 app = root / 'user' / ('freecell' if args.game == 'classic' else args.game)

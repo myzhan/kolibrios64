@@ -618,6 +618,8 @@
     "/FASM": "build/user-fasm/headers",
     "/FASM/LICENSE.TXT": "user/fasm/LICENSE.txt",
     "/PROGRAMS/ATAKA.BIN": "build/user-ataka/ataka.bin",
+    "/PROGRAMS/SOLITARE.BIN": "build/user-solitare/solitare.bin",
+    "/KOLIBRIOS/GAMES/SOLITARE": "build/user-solitare/solitare.bin",
     "/PROGRAMS/SOKO.BIN": "build/user-soko/soko.bin",
     "/KOLIBRIOS/GAMES/SOKO": "user/soko/data",
     "/KOLIBRIOS/GAMES/SOKO/SOKO": "build/user-soko/soko.bin",
