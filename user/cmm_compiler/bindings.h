@@ -50,10 +50,18 @@ static dword EAX;
 #define AL (*(byte *)&EAX)
 #define AH (((byte *)&EAX)[1])
 static struct {
-    dword frame,grab,work_dark,work_light,grab_text,work,work_button,
-          work_button_text,work_text,work_graph;
+    dword frame,grab,work_dark,work_light,grab_text,work;
+    union { dword work_button,button; };
+    union { dword work_button_text,button_text; };
+    dword work_text,work_graph;
 } sc;
-static void sc_get(void) { CMM_SYSTEM(120,&sc,sizeof(sc),0); }
+enum { skin_h=24 }; /* APP_WINDOW_TITLE_H */
+static struct { int w,h; } screen;
+static void sc_get(void) {
+    CMM_SYSTEM(120,&sc,sizeof(sc),0);
+    long size=CMM_SYSTEM(9,0,0,0);
+    screen.w=(word)size; screen.h=(word)(size>>16);
+}
 static void ExitProcess(void) { exit(0); }
 static int GetScreenWidth(void) { return (word)CMM_SYSTEM(9,0,0,0)-1; }
 static int GetScreenHeight(void) { return (word)(CMM_SYSTEM(9,0,0,0)>>16)-1; }
@@ -90,6 +98,90 @@ static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
     if (title) CMM_SYSTEM(35,title,strlen(title),0);
     DrawBar(0,0,w,h,bg);
 }
+/* The native BGR routine takes the image depth in the sixth syscall
+   argument. Palette and row padding are zero for packed _rgb arrays. */
+typedef struct { byte b,g,r; } _rgb;
+extern CmmResult k64_call6(long,long,long,long,long,long,long);
+#define cmm_call(n,a,b,c,d) (CMM_CALL(n,a,b,c,d).value)
+static void PutImage(int x,int y,int w,int h,addr src) {
+    if (!src || w<1 || h<1 || w>65535 || h>65535 || x>=cmm_w || y>=cmm_h) return;
+    if (x<=-w || y<=-h) return;
+    int skip=x<0?-x:0;
+    if (y<0) { src+=(addr)(-y)*w*3; h+=y; y=0; }
+    k64_call6(13,154,src+3*skip,cmm_pair(h,w-skip),cmm_pair(y,x+skip),
+              0,((qword)(3*skip)<<32)|24);
+}
+extern void *memmove(void *,const void *,qword);
+#define cmm_release free
+#define cmm_try_allocate malloc
+#define memmov(d,s,n) memmove((void *)(d),(const void *)(s),n)
+/* K64_BACKGROUND */
+#undef memmov
+#undef cmm_release
+#undef cmm_try_allocate
+
+static int GetClientHeight(void) { return (word)CMM_CALL(13,161,0,0,0).extra; }
+static void DefineUnDragableWindow(int x,int y,int w,int h) {
+    if (w<127 || w>=65535 || h<0 || h>=65535 || y<skin_h) ExitProcess();
+    w++; h++;
+    DefineAndDrawWindow(x,y-skin_h,w,h,1,0,"",0);
+    byte *mask=malloc((qword)w*(h+skin_h));
+    if (!mask) ExitProcess();
+    memset(mask,0,w*skin_h);
+    memset(mask+w*skin_h,1,(qword)w*h);
+    if (CMM_SYSTEM(100,mask,0,0)) ExitProcess();
+    free(mask);
+}
+static void DrawWideRectangle(int x,int y,int w,int h,int t,dword color) {
+    if(t<=0 || w<=0 || h<=0) return;
+    if(t>=w || t>=h) { DrawBar(x,y,w,h,color); return; }
+    DrawBar(x,y,w,t,color);
+    DrawBar(x,y+h-t,w,t,color);
+    DrawBar(x,y,t,h,color);
+    DrawBar(x+w-t,y,t,h,color);
+}
+
+enum { BT_HIDE=0x40000000, BT_NOFRAME=0x20000000, BT_DEL=0x80000000u, CLOSE_BTN=1 };
+typedef struct { int x,y,w,h; dword id; } CmmButton;
+static CmmButton cmm_buttons[256];
+static int cmm_button_count;
+static void DeleteButton(dword id) {
+    int n=0;
+    for (int i=0;i<cmm_button_count;i++) {
+        if ((cmm_buttons[i].id&0xffffff)!=(id&0xffffff))
+            cmm_buttons[n++]=cmm_buttons[i];
+    }
+    cmm_button_count=n;
+}
+static void DefineButton(int x,int y,int w,int h,dword id,dword color) {
+    if(id&BT_DEL) { DeleteButton(id); return; }
+    if(w<=0 || h<=0) return;
+    int i=0;
+    while(i<cmm_button_count && cmm_buttons[i].id!=id) i++;
+    if(i==256) return;
+    if(i==cmm_button_count) cmm_button_count++;
+    CmmButton *b=&cmm_buttons[i];
+    b->x=x; b->y=y; b->w=w; b->h=h; b->id=id;
+    if(id&BT_HIDE) return;
+    DrawBar(x,y,w,h,color);
+    if(!(id&BT_NOFRAME)) {
+        DrawBar(x,y,w,1,0xffffff);
+        DrawBar(x,y,1,h,0xffffff);
+        DrawBar(x,y+h-1,w,1,0x808080);
+        DrawBar(x+w-1,y,1,h,0x808080);
+    }
+}
+static void DrawCaptButton(int x,int y,int w,int h,dword id,dword bg,dword ink,const char *label) {
+    DefineButton(x,y,w,h,id,bg);
+    if(!label) return;
+    x+=(w-(int)strlen(label)*8)/2+1;
+    y+=h/2-6;
+    dword shadow=0;
+    for(int bit=0;bit<24;bit+=8) shadow|=(((bg>>bit)&255)*230/255)<<bit;
+    WriteText(x+1,y+1,0x90,shadow,label);
+    WriteText(x,y,0x90,ink,label);
+}
+
 static int cmm_info(proc_info *out,int slot) {
     if (slot!=SelfInfo || !out) return -1;
     CmmResult geometry=CMM_CALL(13,40,0,0,0);
@@ -147,12 +239,34 @@ static dword SetEventMask(dword mask) {
     cmm_mask=mask;
     return old;
 }
-static word cmm_last_button;
+static dword cmm_last_button;
 static int cmm_close_pending;
-static word GetButtonID(void) {
+static dword GetButtonID(void) {
     cmm_close_pending=0;
     return cmm_last_button;
 }
+enum { MENU_TOP_LEFT, MENU_TOP_RIGHT, MENU_BOT_LEFT, MENU_BOT_RIGHT };
+static long menu_process_id;
+static struct { int result; } cmm_popup;
+static int get_menu_click(void) {
+    int result=cmm_popup.result;
+    cmm_popup.result=0;
+    return result;
+}
+static qword cmm_menu_geometry(void) {
+    CmmResult g=CMM_CALL(13,40,0,0,0);
+    return g.value<0 ? 0 : (dword)g.value|((qword)g.extra<<32);
+}
+#define frame_w cmm_w
+#define frame_h cmm_h
+/* A missing helper cancels the selection. */
+#define cmm_open_lmenu(x,y,pos,sel,text) ((void)0)
+/* K64_MENU */
+#undef frame_w
+#undef frame_h
+#undef cmm_open_lmenu
+#define open_lmenu(x,y,pos,sel,text) cmm_launch_lmenu(x,y,pos,sel,(const char *)(text))
+
 static int WaitEventTimeout(long timeout) {
     static int started;
     long mask=16;
@@ -165,13 +279,21 @@ static int WaitEventTimeout(long timeout) {
         if (cmm_mask&EVM_REDRAW) return evReDraw;
     }
     if (cmm_mask&EVM_KEY) mask|=1;
+    if ((cmm_mask&EVM_BUTTON) && cmm_button_count) mask|=2;
     if (cmm_mask&EVM_MOUSE) {
         mask|=2|4|8|512|(1<<26);
         /* A release without motion does not queue a fresh press. */
         if (mouse.held && (timeout<0 || timeout>1)) timeout=1;
     }
     if (cmm_mask&EVM_REDRAW) mask|=2048;
-    long events=CMM_CALL(15,mask,timeout,0,0).value;
+    if(menu_process_id) mask|=256;
+    long events=CMM_CALL(15,mask,timeout,0,menu_process_id).value;
+    if(menu_process_id && (events==-3 || (events>=0 && (events&256)))) {
+        CmmResult child=CMM_CALL(10,5,menu_process_id,0,0);
+        cmm_popup.result=(!child.value && (qword)child.extra<=128) ? child.extra : 0;
+        menu_process_id=0;
+        if(events<0 || !(events&16)) return evReDraw;
+    }
     if (events<0) exit(1);
     if (events&16) {
         if (!(cmm_mask&EVM_BUTTON)) ExitProcess();
@@ -186,6 +308,16 @@ static int WaitEventTimeout(long timeout) {
         mouse_get();
         if (events&8) mouse.vert=CMM_SYSTEM(50,0,0,0);
         if (events&512) mouse.hor=CMM_SYSTEM(102,0,0,0);
+        if ((cmm_mask&EVM_BUTTON) && (mouse.buttons&256)) {
+            for(int i=cmm_button_count-1;i>=0;i--) {
+                CmmButton *b=&cmm_buttons[i];
+                if(mouse.x>=b->x && mouse.y>=b->y && mouse.x-b->x<b->w && mouse.y-b->y<b->h) {
+                    cmm_last_button=b->id&0xffffff;
+                    return evButton;
+                }
+            }
+        }
+        if (!(cmm_mask&EVM_MOUSE)) return 0;
         cmm_mouse_pending=1;
         return evMouse;
     }
@@ -453,6 +585,55 @@ static void cmm_args(int argc,char **argv) {
         while (*p && n<sizeof(param)-1) param[n++]=*p++;
     }
     param[n]=0;
+    sc_get();
+}
+
+/* io.dir keeps the original header and 304-byte CP866 records. */
+enum { DIR_ALL, DIR_NOROOT, DIR_ONLYREAL };
+static byte *cmm_dir_buffer;
+static int cmm_dir_count;
+static const char *cmm_dir_position(unsigned i) {
+    return i<(unsigned)cmm_dir_count ? (char *)cmm_dir_buffer+72+304*i : NULL;
+}
+static addr cmm_dir_load(const char *name,int flags) {
+    char path[4096];
+    if(!name || (*name!='/' && !(name[0]=='.' && name[1]=='/'))) {
+        long n=CMM_CALL(10,31,path,sizeof(path),0).value;
+        if(n<1 || n>=sizeof(path)) return 0;
+        while(n && path[n-1]!='/') n--;
+        if(!n) return 0;
+        if(name) {
+            if(!*name || strlen(name)>=sizeof(path)-n) return 0;
+            memcpy(path+n,name,strlen(name)+1);
+        } else path[n>1?n-1:n]=0;
+        name=path;
+    }
+    dword header[8];
+    const qword format=1UL<<32;
+    if(CMM_CALL(11,41,name,header,format).value<0) return 0;
+    unsigned total=header[2];
+    if(total>(32*1024*1024-32)/304) return 0;
+    byte *data=malloc(32+304*total);
+    if(!data) return 0;
+    dword *info=(dword *)data;
+    if(CMM_CALL(11,41,name,data,format|total).value<0 || info[1]>total || info[2]!=info[1]) {
+        free(data);
+        return 0;
+    }
+    unsigned out=0;
+    for(unsigned i=0;i<info[1];i++) {
+        byte *entry=data+32+i*304;
+        const char *leaf=(char *)entry+40;
+        if(flags!=DIR_ALL && !strcmp(leaf,".")) continue;
+        if(flags==DIR_ONLYREAL && !strcmp(leaf,"..")) continue;
+        if(i!=out) memcpy(data+32+out*304,entry,304);
+        out++;
+    }
+    info[1]=info[2]=out;
+    free(cmm_dir_buffer);
+    cmm_dir_buffer=data;
+    cmm_dir_count=out;
+    return (addr)data;
 }
 
 static addr io_read_path(const char *name) {
@@ -471,6 +652,36 @@ static long io_run(const char *name,const char *args) {
     if (!name || !*name) return -1;
     return CMM_CALL(10,26,name,args,0).value;
 }
+/* lib/fs.h passes byte addresses and uses R9 for the file offset. */
+#define CreateDir(path) cmm_call(11,1,path,0,0)
+#define DeleteFile(path) cmm_call(11,2,path,0,0)
+#define CreateFile(n,p,path) cmm_call(11,36,path,p,n)
+#define ReadFile(off,n,p,path) (k64_call6(11,31,(long)(path),(long)(p),n,0,off).value)
+#define WriteFile(off,n,p,path) (k64_call6(11,18,(long)(path),(long)(p),n,0,off).value)
+#define ReadDir(n,p,path) cmm_call(11,41,path,p,n)
+#define GetFileInfo(path,p) cmm_call(11,34,path,p,40)
+#define RunProgram(path,args) io_run((const char *)(path),(const char *)(args))
+#define notify(args) RunProgram("/SYS/@NOTIFY",args)
+static long WaitProcess(long pid) {
+    CmmResult r=CMM_CALL(10,11,pid,0,0);
+    return r.value?r.value:r.extra;
+}
+static bool file_exists(const char *path) {
+    dword info[10];
+    return GetFileInfo(path,info)==0;
+}
+static bool dir_exists(const char *path) {
+    dword header[8];
+    return ReadDir(0,header,path)==0;
+}
+static int cmm_strncmp(const byte *a,const byte *b,qword n) {
+    for(qword i=0;i<n;i++) {
+        if(a[i]!=b[i]) return (int)a[i]-b[i];
+        if(!a[i]) break;
+    }
+    return 0;
+}
+#define strncmp(a,b,n) cmm_strncmp((const byte *)(a),(const byte *)(b),n)
 static void debugln(const char *text) {
     if (!text) text="0";
     while (*text) {
@@ -819,5 +1030,17 @@ static addr cmm_gets(char *buf,dword size) {
 #define con_gets(dst,n) cmm_gets((char *)(dst),(n))
 /* C-- permits both numeric addresses and pointers at these call sites. */
 #define WriteText(x,y,style,ink,text) WriteText(x,y,style,ink,(const char *)(text))
+static addr cmm_append(char *dst,const char *src,int append) {
+    if(!dst || !src) return 0;
+    memmove(dst+(append?strlen(dst):0),src,strlen(src)+1);
+    return (addr)dst;
+}
+static addr cmm_append_char(char *dst,char ch) {
+    char text[2]={ch,0};
+    return cmm_append(dst,text,1);
+}
+#define strcpy(d,s) cmm_append((char *)(d),(const char *)(s),0)
+#define strcat(d,s) cmm_append((char *)(d),(const char *)(s),1)
+#define chrcat(d,s) cmm_append_char((char *)(d),s)
 #define free(p) free((void *)(p))
 #endif

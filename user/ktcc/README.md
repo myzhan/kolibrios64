@@ -21,6 +21,21 @@ the RX and RW addresses and invokes TinyCC's ELF relocator. `ktcc.asm`
 contains the console entry point and the program startup template.
 `runtime.c` is compiled in the guest alongside the input sources.
 
+## C-- examples
+
+The CMM driver translates a subset of SPHINX C-- into C before invoking
+the same compiler and linker. To draw a color ramp in the guest, run
+
+```text
+cmm -o /rgb.bin /kolibrios/develop/c--/examples/rgb.c
+/rgb.bin
+```
+
+Use Draw 1 and Draw 2 to switch ramps. Background applies the current
+ramp to the desktop. The native C header exposes `k64_call6` for services
+that require R8 and R9, including packed BGR images. Existing four-argument
+calls still use `k64_call`.
+
 ## Rebuilding
 
 The normal fasm2 build uses the checked-in `core.inc`. To regenerate it,
@@ -35,7 +50,7 @@ python3 -B tools/gen-ktcc.py --check
 The check compares the Clang output with `core.inc` and runs host probes.
 Use the same Clang release for byte-for-byte comparison. The initial port
 used Apple Clang 21.0.0 (clang-2100.1.1.101). After rebuilding the desktop
-image, run `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc`
+image, run `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc cmm-compiler cmm-containers cmm-graphics cmm-helpers`
 for the guest test.
 
 ## Sources

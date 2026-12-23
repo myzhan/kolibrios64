@@ -100,7 +100,8 @@ run_qemu_desktop() {
     run_check tinybas python3 tests/stage2-desktop/check-tinybas.py --bin-dir "$bin"
     run_check cmm64 python3 tests/stage2-desktop/check-cmm64.py --bin-dir "$bin"
     run_check osupdate-local python3 tests/stage2-desktop/check-osupdate-local.py
-    run_check notes python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" notes
+    run_check diff python3 tests/stage2-desktop/check-diff.py --bin-dir "$bin"
+    run_check notes-clipview python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notes clipview
     run_check cmm-tools python3 tests/stage2-desktop/check-cmm-tools.py --bin-dir "$bin"
     run_check liza python3 tests/stage2-desktop/check-liza.py --bin-dir "$bin"
     run_check cmm-experiments python3 tests/stage2-desktop/check-cmm-experiments.py --bin-dir "$bin"
@@ -127,7 +128,7 @@ run_qemu_desktop() {
     run_check qrtool python3 tests/stage2-desktop/check-qrtool.py --bin-dir "$bin"
     run_check rainbow python3 tests/stage2-desktop/check-rainbow.py --bin-dir "$bin"
     run_check objconv python3 tests/stage2-desktop/check-objconv.py --bin-dir "$bin"
-    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc cmm-compiler cmm-containers
+    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc cmm-compiler cmm-containers cmm-graphics cmm-helpers
     run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
     run_check socket-tools python3 tests/stage2-desktop/check-socket-tools.py --bin-dir "$bin"
     run_check launch python3 tests/stage2-desktop/check-launch.py --bin-dir "$bin"

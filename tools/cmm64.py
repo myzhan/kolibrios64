@@ -349,7 +349,8 @@ def translation_unit(source, addresses, pointers):
         runtime = '#define CMM_MOUSE_MOVE 1\n'+runtime
     if '../lib/gui/menu.h' in bindings or re.search(r'\bopen_lmenu\s*\(', masked):
         runtime = '#define CMM_MENU 1\n'+runtime.replace(
-            '// CMM_MENU_BINDING', RUNTIME.with_name('menu.h').read_text())
+            '// CMM_MENU_BINDING', RUNTIME.with_name('menu.h').read_text().replace(
+                '// CMM_MENU_LAUNCH', RUNTIME.with_name('menu-launch.h').read_text()))
     uses_ipc = '../lib/ipc.h' in bindings
     if uses_ipc:
         runtime = '#define CMM_IPC 1\n'+runtime

@@ -10,7 +10,7 @@ import runpy
 import subprocess
 import sys
 
-from cmm_array_pixels import check_array_pixels
+from cmm_pixels import check_menu, check_array_pixels, check_window, check_rgb_info
 import socketserver
 import struct
 import threading
@@ -561,28 +561,7 @@ void main() {
         ui.key('ret')
         ui.wait('empty line exits math',lambda f:not math_title(f))
         launch('menutest')
-        def menu_ready(f):
-            i=3*(1024*150+237)
-            return f[i:i+3]==bytes.fromhex('cccccc')
-        ui.wait('C-- menu example',menu_ready)
-        onion=text(248,170,'Onion',bg='ddd7cf')
-        tomato=text(248,218,'Tomato',bg='ddd7cf')
-        ui.click(320,149)
-        ui.wait('vegetables default third item',lambda f:onion(f) and not tomato(f))
-        ui.key('home')
-        ui.key('ret')
-        ui.wait('menu example selection',lambda f:not onion(f) and not tomato(f))
-        ui.click(320,149)
-        ui.wait('menu example remembers first item',lambda f:tomato(f) and not onion(f))
-        ui.key('esc')
-        ui.wait('menu example popup closed',lambda f:not tomato(f))
-        ui.click(380,149)
-        dog=text(392,194,'Dog',bg='ddd7cf')
-        ui.wait('independent right-aligned menu',dog)
-        ui.key('esc')
-        ui.wait('animal popup closed',lambda f:not dog(f))
-        ui.click(553,112)
-        ui.wait('menu example closed',lambda f:not menu_ready(f))
+        check_menu(ui,text)
         launch('ipcmm')
         def ipc_done(_):
             try:
@@ -1008,21 +987,7 @@ void main() {
         def pixel(f,x,y):
             off = 3*(1024*y+x)
             return f[off:off+3]
-        def window_origin(f):
-            for y in range(24,70):
-                if (pixel(f,310,y+120)==bytes.fromhex('66af86') and
-                    pixel(f,310,y+109)==bytes.fromhex('ffffff') and
-                    pixel(f,310,y+110)==bytes.fromhex('66af86')):
-                    return y
-        top = ui.wait('window drawing callback',window_origin)
-        font6 = (ROOT/'kernel/desktop/assets/classic-font.raw').read_bytes()
-        def small(frame):
-            # Ignore the overlapping scaled ASCII grid. Match set pixels.
-            return all(pixel(frame,300+i*6+x,top+50+y)==bytes(3)
-                       for i,c in enumerate(b'Textline small') for y in range(9)
-                       for x in range(5) if font6[c*9+y]&(1<<x))
-        ui.wait('classic small font',small)
-        ui.click(538,top-12)
+        check_window(ui)
         font8 = (ROOT/'user/charsets/fonts/Unicode-8x16.raw').read_bytes()
         launch('controls')
         ui.wait('C-- UTF-8 folder, file ranges, empty and malformed KPCK',
@@ -1073,31 +1038,7 @@ void main() {
             ui.wait(f'C-- shared icons {size} work={work_colors}',lambda f:all(
                 pixel(f,x+n%size,214+n//size)==rgb for n,rgb in enumerate(expected)))
         ui.key('esc')
-        launch('rgb')
-        ui.wait('RGB sample opens',lambda f:pixel(f,310,261)==bytes(3) and
-                pixel(f,565,290)==bytes.fromhex('e0dfe3'))
-        ui.click(620,286)
-        ui.wait('RGB blue ramp',lambda f:pixel(f,340,451)==bytes((0,0,200)))
-        ui.click(620,326)
-        ui.wait('RGB red and green ramp',lambda f:pixel(f,340,451)==bytes((40,200,0)))
-        ui.click(620,366)
-        ui.wait('RGB stretched desktop',lambda f:pixel(f,800,420)==bytes((200,140,0)) and
-                pixel(f,912,630)==bytes((228,210,0)))
-        ui.key('esc')
-        launch('info')
-        def info(f):
-            if pixel(f,859,645)!=bytes.fromhex('5555ff') or pixel(f,880,630)!=bytes((220,210,0)):
-                return False
-            for y,text_line in ((665,b'K64APP01'),(690,b'v1.0')):
-                for i,c in enumerate(text_line):
-                    for row in range(9):
-                        for bit in range(6):
-                            color='ffff55' if font6[9*c+row]&(1<<bit) else '414155'
-                            if pixel(f,874+i*12+bit*2,y+2*row)!=bytes.fromhex(color): return False
-            return True
-        ui.wait('borderless info, live ABI and version',info)
-        ui.key('esc')
-        ui.wait('info closes with Esc',lambda f:not info(f))
+        check_rgb_info(ui, launch)
         launch('libimg')
         def image_pixels(f):
             return b''.join(pixel(f,x,194) for x in range(210,216))==bytes.fromhex(

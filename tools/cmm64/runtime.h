@@ -148,6 +148,35 @@ static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
     cmm_count=0;
     DrawBar(0,0,w,h,bg);
 }
+// gui/font.inc draws triangles along diagonal strokes at integer zoom.
+// Match kernel/app/glyph-edges.inc while drawing into the local canvas.
+static int cmm_bit(const byte *glyph,int h,int r,int col) {
+    return (unsigned)r<(unsigned)h && (unsigned)col<8 && (glyph[r]&(1u<<col));
+}
+static void cmm_diagonal(const byte *glyph,int h,int r,int c,int x,int y,int scale,dword ink) {
+    for (int side=-1;side<=1;side+=2) {
+        int near_col=c+side, far_col=c-side;
+        if (!cmm_bit(glyph,h,r,near_col)) continue;
+        for (int dy=-1;dy<=1;dy+=2) {
+            int adj=r+dy,back=r-dy,end=r-2*dy;
+            if (!cmm_bit(glyph,h,adj,c)) continue;
+            int joint=cmm_bit(glyph,h,adj,near_col);
+            int stroke=cmm_bit(glyph,h,back,near_col);
+            if (joint && (stroke || cmm_bit(glyph,h,adj,far_col))) continue;
+            int tall=stroke && !joint && !cmm_bit(glyph,h,back,c) &&
+                     !cmm_bit(glyph,h,end,near_col) && !cmm_bit(glyph,h,end,far_col);
+            for (int step=0;step<scale-1;step++) {
+                int width=scale-1-step;
+                for (int k=0;k<=tall;k++) {
+                    int distance=step*(1+tall)+k;
+                    int row=dy<0 ? distance : scale-1-distance;
+                    if ((unsigned)(r*scale+row)<(unsigned)(h*scale))
+                        DrawBar(x+(side<0?0:scale-width),y+row,width,1,ink);
+                }
+            }
+        }
+    }
+}
 static void cmm_write(int x,int y,int style,dword ink,const char *text,int fill,dword bg) {
     if (!text || y>=frame_h || x>=(int)frame_w) return;
     int scale=(style&15)+1, big=style&16;
@@ -159,6 +188,7 @@ static void cmm_write(int x,int y,int style,dword ink,const char *text,int fill,
         for (int r=0;r<ch;r++) {
             for (int c=0;c<cw;c++) if (glyph[r]&(1u<<c))
                 DrawBar(x+c*scale,y+r*scale,scale,scale,ink);
+            else if (scale>1) cmm_diagonal(glyph,ch,r,c,x+c*scale,y+r*scale,scale,ink);
         }
         x+=cw*scale;
     }

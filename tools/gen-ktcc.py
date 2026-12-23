@@ -27,6 +27,13 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             s = f.read_text(encoding='latin1')
             s = re.sub(r'^\s*#\s*include\s*<[^>]+>', '', s, flags=re.M)
             s = s.replace('sscanf(TCC_VERSION, "%d.%d.%d", &a, &b, &c);','a = 0; b = 9; c = 26;')
+            if f.name=='tccgen.c':
+                # force_charshort_cast shifts in the source register width.
+                # A 32-bit shift pair leaves bits 16..31 of a long intact.
+                old='bits = 32 - bits;'
+                pos=s.index(old,s.index('static void force_charshort_cast(int t)\n{'))
+                s=s[:pos]+('bits = ((vtop->type.t & VT_BTYPE) == VT_LLONG ? 64 : 32) - bits;'
+                           + s[pos+len(old):])
             (d/f.name).write_text(s)
     (d/'config.h').write_text('''#define TCC_VERSION "0.9.26"
 #define CONFIG_TCC_STATIC
@@ -41,6 +48,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     frontend = root/'user/cmm_compiler'
     shutil.copyfile(frontend/'frontend.c',d/'frontend.c')
     bindings = (frontend/'bindings.h').read_text()
+    bindings = bindings.replace('/* K64_BACKGROUND */',(root/'tools/cmm64/background.hpp').read_text())
+    bindings = bindings.replace('/* K64_MENU */',(root/'tools/cmm64/menu-launch.h').read_text())
     (d/'bindings.inc').write_text('static const char cmm_bindings[] = '+json.dumps(bindings)+';')
     # Use the matching x86-64 va_list layout from this exact compiler revision.
     lib = (src/'lib/libtcc1.c').read_text(encoding='latin1')
@@ -65,7 +74,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 
         verify('hello.bin')
         for source in ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c',
-                       'cmm_math/math.c','cmm_array/array.c','cmm_collections/collections.c']:
+                       'cmm_math/math.c','cmm_array/array.c','cmm_collections/collections.c',
+                       'cmm_window/window.c','cmm_rgb/rgb.c','cmm_info/info.c',
+                       'cmm_menu/menu.c','cmm_pigex/pigex.c']:
             shutil.copyfile(root/'user'/source,d/'example.c')
             subprocess.run([d/'host','--cmm','-Werror -Iinclude /OPATH=example.bin example.c'],cwd=d,check=True)
             verify('example.bin')

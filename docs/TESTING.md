@@ -2291,6 +2291,10 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | TinyCC 在系统内编译、运行、传参及失败保护 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc` |
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
 | 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |
+| 系统内 C-- 目录、控件、图像、桌面背景和 ABI 版本 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-graphics` |
+| 系统内 C-- 菜单回传和 PigEx 解压启动 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-helpers` |
+| ClipView 打开文本及十六进制记录、Dicty 输入框编辑 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 clipview dicty` |
+| Diff 分屏、行号、行内差异和横向滚动 | `python3 tests/stage2-desktop/check-diff.py --bin-dir build/fasm2` |
 | Notes 行编辑和 DL 下载 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 notes dl` |
 | DL 总时限、提交前超时和测速 | `python3 tests/stage2-desktop/check-dl-timing.py` |
 | Appearance 控件预览、列表导航和设置保存 | `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2` |

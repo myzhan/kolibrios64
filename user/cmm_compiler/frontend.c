@@ -63,7 +63,7 @@ static const char *cmm_include(const char *p) {
     static const char *const supported[]={
         "lib/gui.h","lib/fs.h","lib/kolibri.h","lib/mouse.h","lib/window.h",
         "lib/keyboard.h","lib/obj/console.h","lib/timers.h",
-        "lib/io.h","lib/array.h","lib/collection.h",NULL
+        "lib/io.h","lib/strings.h","lib/list_box.h","lib/gui/menu.h","lib/array.h","lib/collection.h",NULL
     };
     for (int i=0;supported[i];i++) {
         if (strlen(supported[i])==(size_t)(end-s) && !memcmp(s,supported[i],end-s))
@@ -126,7 +126,7 @@ static const char *cmm_object_type(const char *p) {
 }
 
 static int cmm_scalar(const char *p) {
-    static const char *const types[]={"void","bool","byte","word","dword","qword","int","char","addr",NULL};
+    static const char *const types[]={"void","bool","byte","word","dword","qword","int","char","addr","_rgb",NULL};
     for(int i=0;types[i];i++) if(cmm_word(p,types[i])) return 1;
     return 0;
 }
@@ -150,6 +150,26 @@ static const char *cmm_body(const char *p) {
     return *q=='{' ? q : NULL;
 }
 
+// SPHINX allows a parameter to inherit the previous scalar type.
+// Normalize in both the prototype and the definition, never at call sites.
+static void cmm_signature(CmmOutput *out,const char *type,const char *open,const char *end) {
+    const char *first=cmm_skip(open+1),*start=type,*prev=NULL;
+    while(first<end) {
+        const char *comma=first;
+        while(comma<end && *comma!=',') comma++;
+        if(cmm_scalar(first)) prev=first;
+        else if(prev && cmm_letter(*first) && cmm_skip(cmm_name_end(first))==comma) {
+            cmm_copy(out,start,first-start);
+            cmm_copy(out,prev,cmm_name_end(prev)-prev);
+            cmm_put(out," ");
+            start=first;
+        } else prev=NULL;
+        if(comma==end) break;
+        first=cmm_skip(comma+1);
+    }
+    cmm_copy(out,start,end+1-start);
+}
+
 static void cmm_declarations(CmmOutput *out,char *src) {
     int depth=0;
     const char *p=src;
@@ -160,6 +180,16 @@ static void cmm_declarations(CmmOutput *out,char *src) {
         if(!cmm_letter(*p)) { p++; continue; }
         const char *type=p;
         p=cmm_name_end(p);
+        if(!depth && cmm_word(type,"struct")) {
+            const char *tag=cmm_skip(p), *end=cmm_name_end(tag);
+            if(cmm_letter(*tag) && *cmm_skip(end)=='{') {
+                cmm_put(out,"typedef struct ");
+                cmm_copy(out,tag,end-tag);
+                cmm_put(out," ");
+                cmm_copy(out,tag,end-tag);
+                cmm_put(out,";\n");
+            }
+        }
         if(depth || !cmm_scalar(type)) continue;
         const char *name=cmm_skip(p);
         if(!cmm_letter(*name)) continue;
@@ -172,7 +202,7 @@ static void cmm_declarations(CmmOutput *out,char *src) {
         if(!body) continue;
         // Callbacks often precede the definition of the referenced function.
         if(!cmm_word(name,"main")) {
-            cmm_copy(out,type,end+1-type);
+            cmm_signature(out,type,open,end);
             cmm_put(out,";\n");
         }
         if(body!=cmm_skip(end+1)) {
@@ -234,6 +264,21 @@ static const char *cmm_token(CmmOutput *dst,const char *p,CmmObject **list,
     if (cmm_word(p,"loop") && *q=='(' && *cmm_space(q+1)==')') {
         cmm_put(dst,"for(;;)");
         return cmm_space(q+1)+1;
+    }
+    if(!scope && !*parens && cmm_scalar(p) && cmm_letter(*q) && !cmm_word(q,"main")) {
+        const char *open=cmm_skip(cmm_name_end(q));
+        if(*open=='(') {
+            const char *close=cmm_skip(open+1);
+            while(cmm_ident(*close) || *close==',' || *close=='*') close=cmm_skip(close+1);
+            if(*close==')' && *cmm_skip(close+1)=='{') {
+                cmm_signature(dst,p,open,close);
+                return close+1;
+            }
+        }
+    }
+    if(cmm_word(p,"io") && !strncmp(q,".dir.",5)) {
+        cmm_put(dst,"cmm_dir_");
+        return q+5;
     }
     const char *type=cmm_object_type(p);
     if (cmm_letter(*q) && (type || (cmm_scalar(p) && *cmm_space(cmm_name_end(q))=='['))) {

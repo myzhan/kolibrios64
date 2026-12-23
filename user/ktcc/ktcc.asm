@@ -73,13 +73,23 @@ program:
         xor eax,eax
         syscall
         ud2
-        db 112-($-program) dup 0
+        db 104-($-program) dup 0
 .invoke:
+        mov r10,r8
+        xor r8d,r8d
+        xor r9d,r9d
+        jmp short .dispatch
+        db 118-($-program) dup 0
+.invoke6:
+        ; SysV argument 7 lives above the return address.
+        mov r10,r8
+        mov r8,r9
+        mov r9,[rsp+8]
+.dispatch:
         mov rax,rdi
         mov rdi,rsi
         mov rsi,rdx
         mov rdx,rcx
-        mov r10,r8
         syscall
         ret
         db 144-($-program) dup 0

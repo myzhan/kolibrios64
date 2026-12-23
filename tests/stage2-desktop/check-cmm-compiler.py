@@ -4,13 +4,13 @@ from pathlib import Path
 import runpy
 import sys
 
-from cmm_array_pixels import check_array_pixels
+from cmm_pixels import check_menu, check_array_pixels, check_window, check_rgb_info
 
 here = Path(__file__).resolve().parent
 compiler = runpy.run_path(str(here/'check-ktcc.py'))
 
 
-def check(art, containers=False):
+def check(art, containers=False, graphics=False, helpers=False):
     ui, run, line, binary = compiler['compiler_session'](art)
     runtime = compiler['session']['runtime']
 
@@ -24,6 +24,29 @@ def check(art, containers=False):
         run('/test.bin')
         return data
 
+    if helpers:
+        build('examples/menu')
+        def text(x,y,value,ink='000000',bg='ded7ce'):
+            expected=runtime['glyph_line'](value,bytes.fromhex(ink),bytes.fromhex(bg))
+            w=len(value)*24
+            start=3*(1024*y+x)
+            return lambda frame: all(frame[start+i*3072:start+i*3072+w]==expected[i*w:i*w+w]
+                                     for i in range(16))
+        check_menu(ui,text)
+        run('/init.bin')
+        model=runpy.run_path(str(here.parent/"stage2-fs/fat32_model.py"))
+        def saved(path):
+            try:
+                return model['Fat32']((art/'disk.img').read_bytes()).read(path)==b'OK'
+            except model['Fat32Error']:
+                return False
+        ui.wait('temporary volume ready',lambda f:saved('/READY.OK'), interval=.35)
+        build('examples/pigex')
+        ui.wait('launcher extracted and ran native marker',lambda f:saved('/PIGEX.OK'), interval=.35)
+        print('PASS C-- menu selection, child reaping, archive extraction and native program launch')
+        return
+    if graphics:
+        return check_graphics(ui, build)
     if containers:
         return check_containers(art, ui, runtime, build)
 
@@ -102,5 +125,35 @@ def check_containers(art, ui, runtime, build):
     print('PASS guest C-- math interpreter, integer and string collections, 10000 array and dictionary keys')
 
 
+def check_graphics(ui, build):
+    build('examples/window')
+    check_window(ui)
+    check_rgb_info(ui, lambda name: build('examples/'+name))
+    print('PASS guest C-- directory, window drawing, buttons, BGR ramps, wallpaper and ABI version')
+
+
+def prepare(disk):
+    from fixture_manifest import fixture_manifest
+    import zipfile
+    root=here.parents[1]
+    builder=runpy.run_path(str(root/'tools/build-fat32-image.py'))
+    files=fixture_manifest(builder,root/'user/desktop-manifest.json')
+    compile_app=runpy.run_path(str(here/'check-cmm64.py'))['compile_app']
+    for name,code in [('init','if (cmm_call(13,73,2,0,33)) return; CreateFile(2,"OK","/READY.OK");'),
+                      ('marker','CreateFile(2,"OK","/PIGEX.OK");')]:
+        source=disk.with_name(name+'.c')
+        source.write_text('#include "../lib/fs.h"\nvoid main() {'+code+'}\n')
+        compile_app(source,source.with_suffix('.bin'))
+    with zipfile.ZipFile(disk.with_name('pig.zip'),'w',zipfile.ZIP_DEFLATED) as z:
+        z.write(disk.with_name('marker.bin'),'pig')
+    files['/INIT.BIN']=disk.with_name('init.bin')
+    files['/KOLIBRIOS/GAMES/PIG/PIG.ZIP']=disk.with_name('pig.zip')
+    disk.write_bytes(builder['build_image'](manifest=files)[0])
+
+
 if __name__ == '__main__':
-    check(Path(sys.argv[1]), '--containers' in sys.argv[2:])
+    if '--prepare' in sys.argv[2:]:
+        prepare(Path(sys.argv[1]))
+    else:
+        check(Path(sys.argv[1]), '--containers' in sys.argv[2:],
+              '--graphics' in sys.argv[2:], '--helpers' in sys.argv[2:])
