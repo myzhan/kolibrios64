@@ -9178,3 +9178,14 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 - **证据文件**：`user/eliza/generate.py`、`eliza.c`、`eliza.asm`、`check.py`、
   `README.md`。宿主测试覆盖问候、关键词回复、代词替换、分页轮换、输入编辑
   和退出，fasm2 汇编产物为 10.8 KiB。
+
+## 1109. ATTACK 小型游戏
+
+- **32 位做法**：`programs/games/attack/attack.asm` 通过旧窗口、位图和系统调用 ABI 绘制子弹与护盾。
+- **64 位做法**：`user/attack/attack.asm` 保留攻击、护盾数量、命中和退出状态机，使用 K64 CMD 控制台 ABI 输入 `A/S/Q`。构建产物安装到 `/PROGRAMS/ATTACK.BIN` 与 `/SYS/ATTACK`。
+- **证据文件**：`user/attack/check.py` 检查状态分支和按键提示，fasm2 汇编产物为 569 字节。
+
+
+## 1110. Unicode 控制台示例
+
+新增 `/PROGRAMS/UNICODE.BIN` 和 `/SYS/UNICODE`，原生示例动态打开 `/LIB/UNICODE.K64`，对三组 UTF-8 文本调用 code-point 和 grapheme 计数接口。它保留原版示例的控制台输出和错误关闭路径，使用 K64APP01 与动态库名称解析。

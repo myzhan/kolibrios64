@@ -252,6 +252,10 @@
     "/PROGRAMS/SORTDIR.BIN": "build/user-sortdir/sortdir.bin",
     "/SYS/SORTDIR": "build/user-sortdir/sortdir.bin",
     "/LIB/SORT.K64": "build/user-sortdir/sort.k64",
+    "/PROGRAMS/ATTACK.BIN": "build/user-attack/attack.bin",
+    "/SYS/ATTACK": "build/user-attack/attack.bin",
+    "/PROGRAMS/UNICODE.BIN": "build/user-libunicode/unicode.bin",
+    "/SYS/UNICODE": "build/user-libunicode/unicode.bin",
     "/PROGRAMS/ELIZA.BIN": "build/user-eliza/eliza.bin",
     "/SYS/ELIZA": "build/user-eliza/eliza.bin",
     "/PROGRAMS/UTILS.BIN": "build/user-utils/utils.bin",
@@ -1212,5 +1216,6 @@
     "/LIB/TINYGL.K64": "build/user-tinygl/tinygl.k64",
     "/LIB/UNICODE.K64": "build/user-libunicode/unicode.k64",
     "/LIB/LIBCRASH.K64": "build/user-libcrash/libcrash.k64",
-    "/LIB/LIBGUI.K64": "build/user-libgui/libgui.k64"
+    "/LIB/LIBGUI.K64": "build/user-libgui/libgui.k64",
+    "/PROGRAMS/LIBGUI_DEMO.BIN": "build/user-libgui/demo.bin"
 }

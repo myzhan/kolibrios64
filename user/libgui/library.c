@@ -130,14 +130,14 @@ void DestroyControl(Control *c) {
     release(c);
 }
 void QuitLibGUI(Control *w) { if(w) w->quit=1; }
-static Hook *add(Control *c,int type,void *data) {
+static Hook *hook_add(Control *c,int type,void *data) {
     if(!c) return 0;
     Hook *h=alloc(sizeof(Hook));
     if(h) { h->type=type; h->data=data; h->next=c->hooks; c->hooks=h; }
     return h;
 }
 Hook *SetCallbackFunction(Control *c,int type,Callback fn,void *data) {
-    Hook *h=fn?add(c,type,data):0;
+    Hook *h=fn?hook_add(c,type,data):0;
     if(h) h->callback=fn;
     return h;
 }
@@ -146,18 +146,18 @@ void UnblockCallbackFunction(Control *c,Hook *h) { if(c && h) h->blocked=0; }
 void SetIDL_Function(Control *c,Idle fn,void *data) { if(c) { c->idle=fn; c->data=data; } }
 void DestroyIDL_Function(Control *c) { SetIDL_Function(c,0,0); }
 Hook *SetTimerCallbackForFunction(Control *c,int period,Idle fn,void *data) {
-    Hook *h=fn && period>0?add(c,9,data):0;
+    Hook *h=fn && period>0?hook_add(c,9,data):0;
     if(h) { h->timer=fn; h->period=period; h->due=ticks()+period; }
     return h;
 }
 void DestroyTimerCallbackForFunction(Hook *h) { if(h) h->timer=0; }
 Hook *SetCallbackFunctionForEvent(Control *c,int type,Event fn,void *data) {
-    Hook *h=fn?add(c,type,data):0;
+    Hook *h=fn?hook_add(c,type,data):0;
     if(h) h->event=fn;
     return h;
 }
 void DestroyCallbackFunctionForEvent(Hook *h) { if(h) h->event=0; }
-static void emit(Control *c,int type) {
+static void gui_emit(Control *c,int type) {
     if(c) for(Hook *h=c->hooks;h;h=h->next)
         if(h->callback && !h->blocked && h->type==type) { h->callback(c,h->data); return; }
 }
@@ -243,20 +243,20 @@ static void mouse(Control *w,Message *m) {
     Control *c=hit(w,m->x,m->y,&pos);
     if(c!=w->hover) {
         Control *old=w->hover; w->hover=c; w->dirty=1;
-        emit(old,LEAVE); emit(w->hover,ENTER);
+        gui_emit(old,LEAVE); gui_emit(w->hover,ENTER);
     }
     c=w->hover;
     if((m->buttons&256) && c) {
         SetFocuse(c);
-        if(c->kind==BUTTON) { w->pressed=c; emit(c,PRESSED); }
+        if(c->kind==BUTTON) { w->pressed=c; gui_emit(c,PRESSED); }
         else {
             c->value=unit((float)pos/(c->kind==VERT?c->r.h:c->r.w));
-            emit(c,CHANGED);
+            gui_emit(c,CHANGED);
         }
     }
     if(w->pressed && !(m->buttons&1)) {
         Control *pressed=w->pressed; w->pressed=0; w->dirty=1;
-        if(pressed==w->hover) emit(pressed,RELEASED);
+        if(pressed==w->hover) gui_emit(pressed,RELEASED);
     }
 }
 static int pulse(Control *c,long now) {
@@ -298,14 +298,14 @@ void LibGUImain(Control *w) {
         if(ev&1) {
             m.type=2; m.key=OS(13,204,0,0,0);
             if(m.key==27) ev|=16;
-            else if(m.key==13 || m.key==32) { emit(w->focus,PRESSED); emit(w->focus,RELEASED); }
+            else if(m.key==13 || m.key==32) { gui_emit(w->focus,PRESSED); gui_emit(w->focus,RELEASED); }
         }
         if((ev&(2|4|(1<<26))) || w->pressed) {
             unsigned long p=pointer_event();
             m.type=6; m.x=(short)p; m.y=(short)(p>>16); m.buttons=p>>32;
             mouse(w,&m);
         }
-        if(ev&16) { emit(w,DELETE_EVENT); break; }
+        if(ev&16) { gui_emit(w,DELETE_EVENT); break; }
         if(m.type) for(Hook *h=w->hooks;h;h=h->next)
             if(h->event && h->type==m.type) h->event(&m,h->data);
     }

@@ -654,7 +654,7 @@ SetCallbackFunction:
         push rax
         mov rbx, rdx
         mov rdx, rcx
-        call add
+        call hook_add
         test rax, rax
         je gui_LBB34_4
         mov qword[rax + 32], rbx
@@ -669,7 +669,7 @@ gui_LBB34_6:
         pop rbx
         pop rbp
         ret
-add:
+hook_add:
         test rdi, rdi
         je gui_LBB35_1
         push rbp
@@ -768,7 +768,7 @@ SetTimerCallbackForFunction:
         push 9
         pop rsi
         mov rdx, rcx
-        call add
+        call hook_add
         test rax, rax
         je gui_LBB40_1
         mov r14, rax
@@ -807,7 +807,7 @@ SetCallbackFunctionForEvent:
         push rax
         mov rbx, rdx
         mov rdx, rcx
-        call add
+        call hook_add
         test rax, rax
         je gui_LBB42_4
         mov qword[rax + 48], rbx
@@ -1559,11 +1559,11 @@ gui_LBB51_30:
         mov rdi, qword[rbx + 24]
         push 31
         pop rsi
-        call emit
+        call gui_emit
         mov rdi, qword[rbx + 24]
         push 32
         pop rsi
-        call emit
+        call gui_emit
 gui_LBB51_31:
         test r15d, 67108870
         jne gui_LBB51_33
@@ -1591,11 +1591,11 @@ gui_LBB51_33:
         mov rdi, r12
         push 30
         pop rsi
-        call emit
+        call gui_emit
         mov rdi, qword[rbx + 32]
         push 29
         pop rsi
-        call emit
+        call gui_emit
         mov r12, qword[rbx + 32]
 gui_LBB51_35:
         test r12, r12
@@ -1627,7 +1627,7 @@ gui_LBB51_38:
 gui_LBB51_39:
         pop rsi
         mov rdi, r12
-        call emit
+        call gui_emit
 gui_LBB51_41:
         mov rdi, qword[rbx + 40]
         test rdi, rdi
@@ -1640,7 +1640,7 @@ gui_LBB51_41:
         jne gui_LBB51_45
         push 32
         pop rsi
-        call emit
+        call gui_emit
 gui_LBB51_45:
         test r15b, 16
         jne gui_LBB51_52
@@ -1665,7 +1665,7 @@ gui_LBB51_52:
         push 36
         pop rsi
         mov rdi, rbx
-        call emit
+        call gui_emit
 gui_LBB51_53:
         and qword[rbx + 160], 0
         mov rdi, qword[rbp - 80]
@@ -1726,7 +1726,7 @@ gui_LBB52_6:
         pop r15
         pop rbp
         ret
-emit:
+gui_emit:
         push rbp
         mov rbp, rsp
         test rdi, rdi
