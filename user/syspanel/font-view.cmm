@@ -1,5 +1,8 @@
-// Native port of misc/font_viewer.h and lib/kfont.h. In viewer mode
-// the unused icon bank holds the selected KF file instead of a catalog.
+// KF data is a private mapping owned by this viewer process. The kernel
+// expands KPCK before returning the file size and the mapped address.
+typedef struct { long base; qword size; } FontFile;
+extern FontFile panel_load_font(const char *);
+static const byte *font_data;
 enum { WINW=528, WINH=315, BARH=28, WHITE=0xffffff };
 static int active_tab, colored=1, smooth=1, bold;
 static dword font_bytes, glyph_width, glyph_height, glyph_stride;
@@ -10,9 +13,9 @@ static int change_size(int pt)
     // A 39-entry offset directory precedes the size records. Each record
     // contains its length, 256 equal bitmap slots and two dimension bytes.
     if (font_bytes<162 || pt<10 || pt>21) return 0;
-    dword offset=DSDWORD[#icons+4*(pt-8)];
+    dword offset=DSDWORD[(addr)font_data+4*(pt-8)];
     if (offset>font_bytes-162) return 0;
-    const byte *block=icons+156+offset;
+    const byte *block=font_data+156+offset;
     dword size=DSDWORD[(addr)block];
     if (size<6 || size>font_bytes-156-offset || (size-6)%256) return 0;
     glyph_width=block[size-2];

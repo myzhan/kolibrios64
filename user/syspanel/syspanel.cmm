@@ -341,8 +341,11 @@ void main(char *param)
         int n=0;
         while (param[n]) n++;
         if (n>=3 && same(param+n-3,".kf")) {
-            long size=load_bounded(param,icons,games_view.bytes);
-            if (size>0) font_bytes=(dword)size;
+            FontFile font=panel_load_font(param);
+            if (font.base>0 && font.size<=0xffffffffu) {
+                font_data=(const byte *)font.base;
+                font_bytes=(dword)font.size;
+            }
             main_kfont(param);
             return;
         }

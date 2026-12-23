@@ -1,10 +1,11 @@
 ; Native System Panel using the stock software_widget configuration.
 use64
 APP_BASE = 0x100400000
+include '../common/process.inc'
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 WINDOW_CLIENT_WIDTH = 750
 WINDOW_CLIENT_HEIGHT = 320
@@ -46,6 +47,13 @@ cmm_call:
         mov     rdx,rcx
         mov     r10,r8
         xor     r9d,r9d
+        syscall
+        ret
+
+panel_load_font:
+        mov     rsi,rdi
+        mov     edi,PROCESS_LOAD_FILE
+        mov     eax,SYS_PROCESS
         syscall
         ret
 

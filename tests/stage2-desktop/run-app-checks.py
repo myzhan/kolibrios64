@@ -22,7 +22,7 @@ CASES = ('event-apps', 'copy2', 'numcalc', 'personal', 'utilities', 'calendar-ru
          'playnote-hda', 'playnote-hda-ich9', 'playnote-es1370', 'virtdisk-iso', 'atapi-ide', 'atapi-mixed', 'atapi-tray', 'notify', 'scrv', 'fliplayer',
          'board', 'labyrinth', 'screensaver', 'zeroline', 'genfiles', 'madmouse', 'lod', 'fspeed', 'piano', 'midamp', 'fifteen', 'marble', 'heliothryx', 'arkanoid', 'invaders', 'lasertank', 'bomber', 'tanks', 'rforces', 'fara', 'arcanii', 'almaz', 'megamaze', 'phenix', 'dungeons', 'dgen', 'ktcc', 'ktcc-streams', 'cmm-compiler', 'cmm-containers', 'cmm-graphics', 'cmm-helpers', 'clipview', 'marble-save', 'games', 'games-custom', 'flood', 'gears',
          'shell-poweroff', 'shell-reboot', 'unz',
-         'view3ds', 'view3ds-asc', 'view3ds-stl', 'view3ds-multi', 'view3ds-bad', 'view3ds-files', 'mine', 'pong', 'gomoku', 'clicks', 'sudoku', 'poweroff', 'reboot', 'rdsave', 'rdsave-no-image', 'lights', 'numbers', 'numbers-ru', 'foxhunt', 'mblocks', 'the_bus', '2048', 'rtfread', 'rsquare', 'pipes', 'msquare', 'fb2read', 'graph', 'httpget', 'cedit', 'dl', 'webview', 'snake', 'tetris', 'flpybird', 'sw', 'mousecfg', 'mousecfg-serial', 'dino', 'usb-wheel', 'telnet', 'vncc', 'ircc', 'ftpc', 'reversi', 'xonix', 'kosilka', 'kosilka-pack', 'kpack', 'c4', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'fasm', 'appplus', 'appplus-choose', 'appplus-volume', 'donkey', 'notes', 'playnote', 'playnote-sb16', 'playnote-sb16-alt', 'beat', 'lines', 'ataka', 'freecell', 'soko', 'solitare', 'codemaster', '21days', 'checkers', 'fridge', 'klavisha', 'thashview', '3dsheart', 'textures1', 'md2view', 'blocks', 'voxel', 'paint', 'pic4', 'log-el', 'vox-tgl', 'vox-mover', 'vox-creator', 'cnc-editor', 'fnav', 'dicty', 'guide', 'info3ds', 'info3ds-user', 'tinygl', 'glu', 'cubeline', 'nsider', 'colorref', 'asciivju')
+         'view3ds', 'view3ds-asc', 'view3ds-stl', 'view3ds-multi', 'view3ds-bad', 'view3ds-files', 'mine', 'pong', 'gomoku', 'clicks', 'sudoku', 'poweroff', 'reboot', 'rdsave', 'rdsave-no-image', 'lights', 'numbers', 'numbers-ru', 'foxhunt', 'mblocks', 'the_bus', '2048', 'rtfread', 'rsquare', 'pipes', 'msquare', 'fb2read', 'fb2-config', 'graph', 'httpget', 'cedit', 'dl', 'webview', 'snake', 'tetris', 'flpybird', 'sw', 'mousecfg', 'mousecfg-serial', 'dino', 'usb-wheel', 'telnet', 'vncc', 'ircc', 'ftpc', 'reversi', 'xonix', 'kosilka', 'kosilka-pack', 'kpack', 'c4', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'fasm', 'appplus', 'appplus-choose', 'appplus-volume', 'donkey', 'notes', 'playnote', 'playnote-sb16', 'playnote-sb16-alt', 'beat', 'lines', 'ataka', 'freecell', 'soko', 'solitare', 'codemaster', '21days', 'checkers', 'fridge', 'klavisha', 'thashview', '3dsheart', 'textures1', 'md2view', 'blocks', 'voxel', 'paint', 'pic4', 'log-el', 'vox-tgl', 'vox-mover', 'vox-creator', 'cnc-editor', 'fnav', 'dicty', 'guide', 'info3ds', 'info3ds-user', 'tinygl', 'glu', 'cubeline', 'nsider', 'colorref', 'asciivju')
 
 
 def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
@@ -102,6 +102,8 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
             run_script('atapi', art, disk, '--prepare', manifest=manifest)
         elif name.startswith('view3ds-'):
             run_script('view3ds', disk, model, '--prepare',manifest=manifest)
+        elif name == 'fb2-config':
+            run_script('fb2read', disk, '--prepare', '--configured', manifest=manifest)
         elif script == 'appplus':
             flags = ('--choose',) if name == 'appplus-choose' else ()
             run_script('appplus', disk, '--prepare', *flags, manifest=manifest)
@@ -227,6 +229,8 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
                     run_script(script, art, '--choose')
                 elif name == 'marble-save':
                     run_script('marble', art, disk, '--save')
+                elif name == 'fb2-config':
+                    run_script('fb2read', art, '--configured')
                 elif name == 'games-custom':
                     run_script(script, art, '--custom')
                 else:

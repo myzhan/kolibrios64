@@ -180,7 +180,7 @@ set_ink:
         cmovnz  edx, [url_ink]
         test    eax, VISITED
         jz      .color_set
-        mov     edx, 0x800080
+        mov     edx, [day_colors+16]
         cmp     dword [night], 0
         mov     ecx, 0xc000c0
         cmovne  edx, ecx

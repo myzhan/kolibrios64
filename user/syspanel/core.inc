@@ -1059,13 +1059,18 @@ cmm_LBB15_2:
         call same
         test eax, eax
         je cmm_LBB15_29
-        movsxd rdx, dword[games_view+44]
-        lea rsi, [icons]
         mov rdi, rbx
-        call load_bounded
+        call panel_load_font
         test rax, rax
-        jle cmm_LBB15_7
-        mov dword[font_bytes], eax
+        setg cl
+        mov rsi, rdx
+        shr rsi, 32
+        sete sil
+        and sil, cl
+        cmp sil, 1
+        jne cmm_LBB15_7
+        mov qword[font_data], rax
+        mov dword[font_bytes], edx
 cmm_LBB15_7:
         lea rsi, [cmm_L__const_main_kfont_title]
         lea rdi, [rbp - 176]
@@ -1631,20 +1636,20 @@ change_size:
         jne cmm_LBB18_10
         push rbp
         mov rbp, rsp
-        mov edx, edi
-        lea rdi, [icons]
-        mov r8d, dword[rdi + 4*rdx - 32]
+        mov rsi, qword[font_data]
+        lea edx, [4*rdi - 32]
+        mov r8d, dword[rsi + rdx]
         lea edx, [rcx - 162]
         cmp r8d, edx
         ja cmm_LBB18_9
-        mov esi, dword[r8 + rdi + 156]
-        cmp esi, 6
+        mov edi, dword[rsi + r8 + 156]
+        cmp edi, 6
         jb cmm_LBB18_9
         sub ecx, r8d
         add ecx, -156
-        cmp esi, ecx
+        cmp edi, ecx
         ja cmm_LBB18_9
-        lea edx, [rsi - 6]
+        lea edx, [rdi - 6]
         test dl, dl
         je cmm_LBB18_5
 cmm_LBB18_9:
@@ -1652,25 +1657,25 @@ cmm_LBB18_9:
 cmm_LBB18_10:
         ret
 cmm_LBB18_5:
-        lea rcx, [r8 + rdi]
+        lea rcx, [rsi + r8]
         add rcx, 156
-        lea edi, [rsi - 2]
-        movzx edi, byte[rcx + rdi]
-        dec esi
+        lea esi, [rdi - 2]
+        movzx esi, byte[rcx + rsi]
+        dec edi
         mov r9d, edx
         shr r9d, 8
-        mov dword[glyph_width], edi
-        mov r8b, byte[rcx + rsi]
-        movzx esi, r8b
-        mov dword[glyph_height], esi
+        mov dword[glyph_width], esi
+        mov r8b, byte[rcx + rdi]
+        movzx edi, r8b
+        mov dword[glyph_height], edi
         mov dword[glyph_stride], r9d
-        test edi, edi
+        test esi, esi
         je cmm_LBB18_9
         test r8b, r8b
         je cmm_LBB18_9
         shr edx, 5
-        imul esi, edi
-        cmp edx, esi
+        imul edi, esi
+        cmp edx, edi
         jb cmm_LBB18_9
         add rcx, 4
         mov qword[glyphs], rcx
@@ -1981,6 +1986,9 @@ thumb_height:
         rb 4
         align 8
 status:
+        rb 8
+        align 8
+font_data:
         rb 8
         align 4
 font_bytes:

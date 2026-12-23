@@ -15,7 +15,7 @@ ROOT=h['ROOT']
 LONG_BOOK='Cyrillic '+('я'*120)+'.fb2'
 
 
-def prepare(disk):
+def prepare(disk,configured):
     builder=runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
     manifest=fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     with tempfile.TemporaryDirectory() as tmp:
@@ -23,6 +23,18 @@ def prepare(disk):
             f=Path(tmp)/name
             f.write_bytes(data)
             manifest['/'+name]=f
+        if configured:
+            from kf_fixture import packed_kf
+            add('CUSTOM.KF',packed_kf(omit=18))
+            # A fallback to the default font must not pass this case.
+            invalid=Path(tmp)/'invalid'
+            invalid.write_bytes(b'bad font')
+            manifest['/SYS/FONTS/TAHOMA.KF']=invalid
+            ini=Path(tmp)/'configured.ini'
+            ini.write_bytes(b'[Paths]\r\nfont=/CUSTOM.KF\r\n[Colors]\r\n'
+                            b'back=232, 208, 180\r\ntext=33,12,5\r\nitalic=71,72,73\r\n'
+                            b'link=28,128,155\r\nvisited=73,19,126\r\n')
+            manifest['/SYS/SETTINGS/FB2READ.INI']=ini
         add('BOOK.FB2',('''<?xml version="1.0" encoding="UTF-8"?>
 <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
 <description><title-info><book-title>Metadata only</book-title></title-info></description>
@@ -57,7 +69,7 @@ def glyph(code,size):
     return width,height,solid,smooth
 
 
-def check(art):
+def check(art,configured):
     d=h['Desktop'](art)
     fat=runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']
     names=[e.name for e in fat((art/'disk.img').read_bytes(),long_names=True).root()]
@@ -73,8 +85,12 @@ def check(art):
     d.click(102,160)
     d.click(102,160)
     choose('BOOK.FB2')
-    day=(240,240,199)
-    def match(f,x,y,code,size,ink=(0,0,0),bg=day):
+    day=(232,208,180) if configured else (240,240,199)
+    text=(33,12,5) if configured else (0,0,0)
+    italic=(71,72,73) if configured else (80,80,80)
+    link=(28,128,155) if configured else (0,0,255)
+    visited=(73,19,126) if configured else (128,0,128)
+    def match(f,x,y,code,size,ink=text,bg=day):
         w,ht,solid,smooth=glyph(code,size)
         mix=tuple((b*7+c*2)//9 for b,c in zip(bg,ink))
         region=Image.frombytes('RGB',(1024,768),f).crop((x,y,x+w,y+ht))
@@ -84,13 +100,15 @@ def check(art):
     line_h=glyph(65,16)[1]+8
     first=lambda f:match(f,x,y,65,16)
     d.wait('stock Tahoma AA glyph and CP1251 mapping',lambda f:first(f) and
-           match(f,x,y+line_h,192,16,(80,80,80)) and match(f,x,y+2*line_h,192,16))
+           match(f,x,y+line_h,192,16,italic) and match(f,x,y+2*line_h,192,16))
+    d.wait('unvisited link colour',lambda f:link in h['pixels'](
+        f,[(x+px,y+line_h*3+py) for px,py in glyph(ord('N'),16)[2]]))
     d.click(x+3,y+line_h*3+4)
     d.move(925,480)
     d.wait('internal note follows the forward id',lambda f:not first(f))
     d.key('left')
     d.wait('back restores visited link colour',lambda f:first(f) and
-           (128,0,128) in h['pixels'](f,[(x+px,y+line_h*3+py) for px,py in glyph(ord('N'),16)[2]]))
+           visited in h['pixels'](f,[(x+px,y+line_h*3+py) for px,py in glyph(ord('N'),16)[2]]))
     d.click(192+86,56+18)
     d.key('down')
     d.key('ret')
@@ -117,10 +135,11 @@ def check(art):
     d.wait('night glyph and anti-alias colours',lambda f:match(f,x,y,65,16,(175,175,175),(0,0,0)))
     d.key('n')
     d.key('equal')
-    d.wait('larger original KF size',lambda f:match(f,x,y,65,18))
+    d.wait('zoom skips unavailable sizes',lambda f:match(f,x,y,65,20 if configured else 18))
     d.key('minus')
+    d.wait('restore original KF size',first)
     d.key('i')
-    d.wait('metadata rendered separately',lambda f: all(c==(0,0,0) for c in h['pixels'](f,
+    d.wait('metadata rendered separately',lambda f: all(c==text for c in h['pixels'](f,
            [(211+px,109+py) for px,py in glyph(ord('M'),16)[2]])))
     d.key('esc')
     d.key('o')
@@ -129,7 +148,7 @@ def check(art):
     d.key('o')
     choose('BAD.FB2')
     label='Invalid book or reader limit exceeded'
-    pixels=h['runtime']['glyph_line'](label,b'\0'*3,bytes(day))
+    pixels=h['runtime']['glyph_line'](label,bytes(text),bytes(day))
     width=len(label)*24
     begin=(109*1024+211)*3
     d.wait('reject crossed XML tags',lambda f:all(f[begin+3072*r:begin+3072*r+width]==pixels[r*width:(r+1)*width] for r in range(16)))
@@ -140,5 +159,6 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('path',type=Path)
     p.add_argument('--prepare',action='store_true')
+    p.add_argument('--configured',action='store_true')
     a=p.parse_args()
-    (prepare if a.prepare else check)(a.path)
+    (prepare if a.prepare else check)(a.path,a.configured)

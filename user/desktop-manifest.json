@@ -621,6 +621,7 @@
     "/SYS/GAMES/FLOOD-IT": "build/user-flood-it/flood-it.bin",
     "/PROGRAMS/RTFREAD.BIN": "build/user-rtfread/rtfread.bin",
     "/SYS/RTFREAD": "build/user-rtfread/rtfread.bin",
+    "/SYS/SETTINGS/FB2READ.INI": "user/fb2read/fb2read.ini",
     "/SYS/FONTS/TAHOMA.KF": "user/fb2read/tahoma.kf",
     "/PROGRAMS/TTE.BIN": "build/user-tte/tte.bin",
     "/SYS/TTE": "build/user-tte/tte.bin",

@@ -16,7 +16,6 @@ include '../common/screen.inc'
 include '../common/fileio.inc'
 RAW_MAX = 640*1024
 TEXT_MAX = 384*1024
-FONT_MAX = 256*1024
 LINE_MAX = 65536
 LEFT_X = 19
 RIGHT_X = 597
@@ -44,6 +43,7 @@ raw_end rq 1
 text_ptr rq 1
 style_ptr rq 1
 lines_ptr rq 1
+day_colors rd 5
 font_ptr rq 1
 font_bytes rd 1
 font_size rd 1
@@ -132,7 +132,7 @@ start:
         jnz     quit
         mov     eax, SYS_SYSTEM
         mov     edi, SYSTEM_WORKSPACE
-        mov     esi, RAW_MAX+TEXT_MAX*2+LINE_MAX*4+FONT_MAX
+        mov     esi, RAW_MAX+TEXT_MAX*2+LINE_MAX*4
         syscall
         test    rax, rax
         js      quit
@@ -143,17 +143,7 @@ start:
         mov     [style_ptr], rax
         add     rax, TEXT_MAX
         mov     [lines_ptr], rax
-        add     rax, LINE_MAX*4
-        mov     [font_ptr], rax
-        mov     rsi, rax
-        lea     rdi, [font_path]
-        mov     edx, FONT_MAX
-        call    load_bounded
-        cmp     rax, 156
-        jl      .font_error
-        mov     [font_bytes], eax
-        mov     dword [font_size], 16
-        call    prepare_font
+        call    load_reader_settings
         test    eax, eax
         jz      .font_error
         cmp     byte [filename], 0
@@ -422,18 +412,37 @@ start:
         xor     dword [night], 1
         jmp     .draw
 .larger:
-        cmp     dword [font_size], 20
-        jae     .wait
-        add     dword [font_size], 2
+        mov     ecx,2
         jmp     .resize
 .smaller:
-        cmp     dword [font_size], 10
-        jbe     .wait
-        sub     dword [font_size], 2
+        mov     ecx,-2
 .resize:
+        ; A KF file can omit individual sizes. prepare_font validates the
+        ; complete record before changing glyph state, so skip absent sizes.
+        cmp     dword [font_height],0
+        je      .wait
+        mov     eax,[font_size]
+        push    rax
+        push    rcx
+.try_size:
+        mov     eax,[font_size]
+        add     eax,[rsp]
+        cmp     eax,10
+        jb      .keep_size
+        cmp     eax,20
+        ja      .keep_size
+        mov     [font_size],eax
         call    prepare_font
-        test    eax, eax
-        jz      .font_error
+        test    eax,eax
+        jz      .try_size
+        add     rsp,16
+        jmp     .reflow_size
+.keep_size:
+        add     rsp,8
+        pop     rax
+        mov     [font_size],eax
+        jmp     .wait
+.reflow_size:
         call    reflow
         test    eax, eax
         jz      .invalid
@@ -520,6 +529,8 @@ include '../common/open-dialog.inc'
 include 'parse.inc'
 include 'text-flow.inc'
 include 'links.inc'
+include '../common/ini.inc'
+include 'settings.inc'
 include 'font.inc'
 include 'draw.inc'
 actions dq start.back,start.forward,start.toc,start.search,start.description,start.settings

@@ -5,7 +5,9 @@ import argparse
 from pathlib import Path
 import re
 import runpy
-import shutil
+import tempfile
+from kf_fixture import packed_kf
+from fixture_manifest import snapshot_manifest
 import struct
 import subprocess
 import time
@@ -164,6 +166,14 @@ def check_desktop(art):
     frame('font-phrase-again', lambda image: runtime['crop'](image, x, y, 8, 12)
           == glyph(10, 0xd0, 8, bytes(3), True))
     keys('esc')
+    preview('/packed.kf', '/sys/@open')
+    click(311, 138)
+    frame('packed-font-phrase', lambda image: runtime['crop'](image, x, y, 8, 12)
+          == glyph(10, 0xd0, 8, purple))
+    keys('esc')
+    preview('/bad.kf')
+    text('invalid-kpck', 225, 174, 'Font is not loaded.', bytes.fromhex('ff00ff'), b'\xff'*3)
+    keys('esc')
     preview('/missing.kf')
     text('font-missing', 225, 174, 'Font is not loaded.', bytes.fromhex('ff00ff'), b'\xff'*3)
     keys('esc')
@@ -189,7 +199,17 @@ def check(art, bin_dir):
     art.mkdir(parents=True, exist_ok=True)
     (art / 'serial.log').unlink(missing_ok=True)
     disk = art / 'disk.img'
-    shutil.copy2(REPO / 'build/fs-v1/disk-desktop.img', disk)
+    builder=runpy.run_path(str(REPO/'tools/build-fat32-image.py'))
+    with tempfile.TemporaryDirectory() as tmp:
+        fixtures=snapshot_manifest(REPO/'build/fs-v1/disk-desktop.img',Path(tmp)/'files',REPO)
+        files=builder['load_manifest'](fixtures)
+        custom=Path(tmp)/'packed.kf'
+        custom.write_bytes(packed_kf())
+        files['/PACKED.KF']=custom
+        bad=Path(tmp)/'bad.kf'
+        bad.write_bytes(b'KPCK'+bytes(12))
+        files['/BAD.KF']=bad
+        disk.write_bytes(builder['build_image'](manifest=files)[0])
     check_catalog(disk)
     esp = launcher['make_esp'](str(art), str(bin_dir))
     args = SimpleNamespace(qemu='qemu-system-x86_64', mem=128,

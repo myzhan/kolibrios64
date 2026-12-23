@@ -1,9 +1,9 @@
 paint:
         mov     dword [hit_count], 0
-        mov     eax, 0xf0f0c7
-        mov     ecx, 0
-        mov     edx, 0x505050
-        mov     ebx, 0x0000ff
+        mov     eax, [day_colors+0]
+        mov     ecx, [day_colors+4]
+        mov     edx, [day_colors+8]
+        mov     ebx, [day_colors+12]
         cmp     dword [night], 0
         je      .theme
         xor     eax, eax
