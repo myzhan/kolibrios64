@@ -5,6 +5,7 @@ DEMO_X=430
 DEMO_Y=150
 include '../common/rgb-demo.inc'
 include '../common/pointer-config.inc'
+include '../common/thread-info.inc'
 CMM_DATA = RGB_DATA_END
 
 main:
@@ -55,6 +56,47 @@ poll_client:
         pop     r8
         mov     [r8],edx
         ret
+pointer_owner:
+        mov     esi,edi
+        mov     rdx,-1
+        mov     edi,SYSTEM_POINTER_CONFIG
+        mov     eax,SYS_SYSTEM
+        syscall
+        ret
+
+; MouseMul and Mad Mouse withdraw the window after claiming the service.
+; A minimized application with a matching name is not a resident helper.
+hidden_helper:
+        sub     rsp,THREAD_INFO_SIZE
+        mov     r10,rsp
+        mov     rdx,-1
+        mov     rsi,rdi
+        mov     edi,SYSTEM_THREAD_INFO
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jnz     .no
+        cmp     dword [rsp+THREAD_INFO_WINDOW],THREAD_WINDOW_NONE
+        jne     .no
+        ; Both stock services park their only thread in WaitEvent(0,-1).
+        cmp     dword [rsp+THREAD_INFO_STATE],THREAD_STATE_EVENT
+        jne     .no
+        cmp     dword [rsp+THREAD_INFO_EVENTS],0
+        sete    al
+        jmp     .out
+.no:
+        xor     eax,eax
+.out:
+        add     rsp,THREAD_INFO_SIZE
+        ret
+
+request_close:
+        mov     rsi,rdi
+        mov     edi,SYSTEM_TERMINATE
+        mov     eax,SYS_SYSTEM
+        syscall
+        ret
+
 pointer_setting:
         mov     rdx,rsi
         mov     esi,edi

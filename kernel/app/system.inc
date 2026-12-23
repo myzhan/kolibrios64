@@ -241,6 +241,24 @@ app_h_system:
         cmp     rcx,POINTER_SETTING_COUNT
         jae     .invalid
         mov     rdx,[r12+CPU_FRAME_RDX]
+        cmp     rdx,-1
+        jne     .pointer_value
+        ; Return a PID, never the task address used internally for ownership.
+        cmp     ecx,POINTER_NUMPAD
+        je      .pad_owner
+        cmp     ecx,POINTER_WRAP
+        jne     .pointer_value
+        mov     rax,[input_mad_mouse_owner]
+        jmp     .owner_pid
+.pad_owner:
+        mov     rax,[input_numpad_owner]
+.owner_pid:
+        test    rax,rax
+        jz      .return_owner
+        mov     rax,[rax+task_pid]
+.return_owner:
+        mov     [r12+CPU_FRAME_RDX],rax
+.pointer_value:
         call    input_pointer_config
         jmp     .signed
 .not_pointer_config:

@@ -42,6 +42,8 @@ static const char *const labels[] = {
     "Legacy PS/2 dual-wheel encoding (F3)"
 };
 
+#include "resident.cmm"
+
 byte panels_img_data = FROM "mouse.raw";
 static struct IMG_PAL {
     dword back, shad1, contour, left, right, middle, mwhite;
@@ -76,7 +78,7 @@ void DrawControls() {
         int id = check_order[i];
         DrawBar(18,y,14,14,0x7e7e7e);
         DrawBar(19,y+1,12,12,white);
-        IF (values[id]==1) DrawBar(21,y+3,8,8,0x586786);
+        IF (values[id]==1 || resident[id]) DrawBar(21,y+3,8,8,0x586786);
         draw_text(40,y,0,labels[id]);
     }
 }
@@ -88,12 +90,14 @@ void ReDraw() {
     draw_text(FRAME_X+110,FRAME_Y+45,0x2c343c,"check your mouse buttons");
     DrawMouseImage(held&MOUSE_LEFT,held&MOUSE_RIGHT,held&MOUSE_MIDDLE,wheel_until!=0);
     DrawControls();
+    DrawHelpers();
     IF (message) draw_text(128,104,0x2c343c,message);
     present_canvas();
 }
 
 void LoadCfg() {
     for (int i=0; i<SETTINGS; i++) values[i]=pointer_setting(i,-1);
+    RefreshHelpers();
 }
 
 // Reload on every change so edits from other settings panels survive.
@@ -120,6 +124,28 @@ void ApplyCfg(int id,value) {
 }
 
 void Toggle(int id) {
+    if (id==EMULATION || id==MADMOUSE) {
+        qword pid=resident[id];
+        int saved=values[id];
+        if (RefreshHelpers()<0) {
+            message="Could not check mouse helpers";
+            ReDraw();
+            return;
+        }
+        // Never transfer an old click to a replacement instance.
+        if (pid!=resident[id] || saved!=values[id]) { ReDraw(); return; }
+        if (pid) {
+            if (!hidden_helper(pid) || request_close(pid)<0) {
+                message="Could not stop mouse helper";
+                ReDraw();
+                return;
+            }
+            resident[id]=0;
+            message=NULL;
+            // Stopping a temporary service alone must not edit SYSTEM.INI.
+            if (!values[id]) { ReDraw(); return; }
+        }
+    }
     // A second click during detection cancels the pending probe.
     ApplyCfg(id,values[id]!=1 && values[id]!=PROBING);
 }
@@ -160,10 +186,11 @@ int Hovered(dword pos) {
 void main() {
     LoadCfg();
     ReDraw();
+    qword next_refresh=0;
     loop() {
         qword now;
         int timed=held || wheel_until || values[COMMOUSE]==PROBING;
-        dword events=wait_input(timed ? 4 : -1,#now);
+        dword events=wait_input(timed ? 4 : 50,#now);
         IF (events & WHEEL_EVENTS) {
             IF (Hovered(read_scroll(events))) {
                 wheel_until=now+10;
@@ -189,6 +216,11 @@ void main() {
                 ReDraw();
             } ELSE IF (!inside && (buttons & PRESS)) ClickControl((word)pos,pos>>16);
             ELSE CheckComMouse();
+        }
+        // A tray hotkey can start a resident without activating a window.
+        if (now>=next_refresh) {
+            next_refresh=now+50;
+            if (RefreshHelpers()>0) ReDraw();
         }
     }
 }

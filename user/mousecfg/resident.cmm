@@ -1,0 +1,30 @@
+// MouseCfg 1.71 calls CheckProcessExists and KillProcessByName(SINGLE).
+// Native MouseMul and Mad Mouse run without a window. Their temporary
+// claims override the persistent NumPad and edge-wrap settings.
+typedef struct { long setting; qword pid; } PointerState;
+extern PointerState pointer_owner(int id);
+static qword resident[SETTINGS];
+extern int hidden_helper(qword pid);
+extern int request_close(qword pid);
+
+static int RefreshHelpers() {
+    int changed=0;
+    for (int id=EMULATION; id<=MADMOUSE; id++) {
+        PointerState state=pointer_owner(id);
+        if (state.setting<0 || state.pid==(qword)-1) return -1;
+        if (resident[id]!=state.pid || values[id]!=state.setting) {
+            resident[id]=state.pid;
+            values[id]=(int)state.setting;
+            changed=1;
+        }
+    }
+    return changed;
+}
+
+static void DrawHelpers() {
+    const char *state=NULL;
+    if (resident[EMULATION])
+        state=resident[MADMOUSE] ? "MouseMul and Mad Mouse active" : "MouseMul active";
+    else if (resident[MADMOUSE]) state="Mad Mouse active";
+    if (state) draw_text(128,84,0x2c343c,state);
+}

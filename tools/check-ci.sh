@@ -269,6 +269,7 @@ run_qemu_desktop() {
     run_check taskbar python3 tests/stage2-desktop/check-taskbar.py --bin-dir "$bin"
     run_check taskbar-paths python3 tests/stage2-desktop/check-taskbar-paths.py --bin-dir "$bin"
     run_check taskbar-tray python3 tests/stage2-desktop/check-taskbar-tray.py --bin-dir "$bin"
+    run_check mousecfg python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 mousecfg mousecfg-serial
     run_check keyboard-map python3 tests/stage2-desktop/check-keyboard-map.py --bin-dir "$bin"
     run_check keyboard-map-usb python3 tests/stage2-desktop/check-keyboard-map.py --usb --bin-dir "$bin"
     run_check input-tools python3 tests/stage2-desktop/check-input-tools.py --bin-dir "$bin"

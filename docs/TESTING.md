@@ -2070,7 +2070,7 @@ View3DS 用例覆盖原版房屋、多对象与截断的 3DS、ASC、二进制 S
 
 `fb2read` 从桌面打开书籍，使用原版 Tahoma 文件计算期望笔画与平滑色，再核对目录、注释超链接、返回、搜索、文件选择和损坏 XML。
 
-`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 fb2read fb2-config` 同时验证默认和自定义阅读器配置。后者替换默认字体为无效数据，改从 INI 指定的 KPCK 文件加载字体。测试核对五种日间颜色，移除 18 号字形后检查 16 和 20 号之间双向缩放。
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 fb2read fb2-config` 同时验证默认和自定义阅读器配置。后者替换默认字体为无效数据，改从 INI 指定的 KPCK 文件加载字体。测试核对五种日间颜色，移除 18 号字形后检查 16 和 20 号之间双向缩放。用标题栏关闭和 Esc 分别退出，重启后核对章节画面、已访问链接、前进后退、字号和夜间主题。再从 FAT32 中核对换书后的历史记录和配置路径。
 
 `graph` 覆盖菜单启动、Files 双击、文件名插删、Tinypad 编辑以及函数和折线坐标。QEMU 像素与 Python 独立计算的曲线逐列抽样比较。
 
@@ -2220,7 +2220,7 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 3 snake tetris flpybird
 
 `usb-wheel` 还检查 WebView 滑块拖到页首和页尾、松开后的滚轮滚动。
 
-`mousecfg` 驱动 PS/2 鼠标，通过面板像素和磁盘上的 INI 检查按键、滚轮、速度、小键盘和重启恢复。`mousecfg-serial` 给第二个 UART 接入 QEMU Microsoft Mouse，检查三键和相对移动。`usb-wheel` 关闭 i8042，从 xHCI 键鼠打开 Welcome，检查滚轮向下滚出标题，再向上返回标题。
+`mousecfg` 先启动 MouseMul 和 Mad Mouse，检查驻留状态、F1 和点击关闭以及原有 INI 内容。随后驱动 PS/2 鼠标，通过面板像素和磁盘上的 INI 检查按键、滚轮、速度、小键盘和重启恢复。`mousecfg-serial` 给第二个 UART 接入 QEMU Microsoft Mouse，检查三键和相对移动。`usb-wheel` 关闭 i8042，从 xHCI 键鼠打开 Welcome，检查滚轮向下滚出标题，再向上返回标题。
 
 `dino` 从桌面启动，按原版图集识别跳跃和下蹲姿态，等待碰撞后重开并检查最高分。`telnet` 在宿主回环地址起临时服务，从 Network 菜单连接，核对分段协商、实际回复字节、屏幕颜色和正常断开。
 
@@ -2297,9 +2297,9 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |
 | 系统内 C-- 目录、控件、图像、背景、ABI 版本和 Notify 两种构建的逐像素对照 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-graphics` |
 | 系统内 C-- 菜单回传和 PigEx 解压启动 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-helpers` |
-| ClipView 打开文本及十六进制记录、Dicty 输入框编辑 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 clipview dicty` |
+| ClipView 缩放、保留当前条目、文本和十六进制预览，Dicty 输入框编辑 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 clipview dicty` |
 | Diff 分屏、行号、行内差异和横向滚动 | `python3 tests/stage2-desktop/check-diff.py --bin-dir build/fasm2` |
-| Notes 行编辑和 DL 下载 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 notes dl` |
+| Notes 标题栏拖动、重启恢复位置、行编辑和 DL 下载 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 notes dl` |
 | DL 总时限、提交前超时和测速 | `python3 tests/stage2-desktop/check-dl-timing.py` |
 | Appearance 控件预览、列表导航和设置保存 | `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2` |
 | DGen 带空格路径、双人控制、改键重载、GST 存取档和复位 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 dgen` |

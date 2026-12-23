@@ -71,6 +71,28 @@ def check(art,disk,serial):
         wait_value('double_click_delay',72)
         print('PASS: UART identification, signed movement and all three serial mouse buttons')
         return
+    # Standalone helpers claim the live pointer services without writing
+    # SYSTEM.INI. Test both launcher names while MouseCfg stays open.
+    run = runpy.run_path(str(Path(__file__).with_name('check-ac97snd.py')))['run_command']
+    before_helpers = dict(cfg()['mouse'])
+    def helpers(pad, edge):
+        points = [(X+24,Y+263),(X+24,Y+317)]
+        colors = tuple((88,103,134) if active else (255,255,255) for active in (pad,edge))
+        d.wait(f'MouseMul {pad}, Mad Mouse {edge}',lambda f:h['pixels'](f,points)==colors)
+    run(d,'mousemul')
+    helpers(True,False)
+    run(d,'/sys/madmouse')
+    helpers(True,True)
+    d.move(620,255)
+    d.key('f1')
+    helpers(False,True)
+    d.click(X+80,Y+317)
+    d.move(620,255)
+    helpers(False,False)
+    # Another refresh would re-check either box if its process survived.
+    time.sleep(.65)
+    helpers(False,False)
+    assert dict(cfg()['mouse'])==before_helpers
     cmd('mouse_move 0 0 1')
     d.wait('wheel feedback',lambda f:h['pixels'](f,[mouse_field(2)])==((255,255,0),),interval=.015)
     d.wait('wheel feedback expires',lambda f:h['pixels'](f,[mouse_field(2)])==((45,53,61),))
@@ -109,7 +131,7 @@ def check(art,disk,serial):
     d.wait('persisted NumPad, wrap and legacy-wheel checkboxes',
            lambda f:h['pixels'](f,[(X+24,Y+263),(X+24,Y+317),(X+24,Y+344)])
            ==((88,103,134),)*3)
-    print('PASS: three button colours, live motion divider, double-click delay, keypad click, INI preservation and reboot')
+    print('PASS MouseMul and Mad Mouse state, temporary stop, three button colours, live motion divider, double-click delay, keypad click, INI preservation and reboot')
 
 
 if __name__=='__main__':
