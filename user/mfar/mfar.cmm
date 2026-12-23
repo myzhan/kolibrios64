@@ -1,0 +1,430 @@
+// Menuet FAR pre-alpha 8.1 by Mike Semenyako (mike.dld), 2003-2004.
+// Original mfar.inc palette, panel geometry, extension tables and mf-lang.inc
+// English keys. The old /HD/1 pane starts at the native volume root.
+#include "../lib/gui.h"
+#include "../lib/io.h"
+#include "../lib/fs.h"
+#include "../lib/keyboard.h"
+
+enum { ROWS=18, VISIBLE=ROWS*3, LIMIT=8192, PATH_LEN=4096 };
+struct Palette {
+    dword background,normal,system,selection,folder,executable,bitmap,source,path,pathbg,keys,keysbg;
+};
+static Palette fc={0x000080,0x00ffff,0x008080,0x009090,0xffffff,0x00ff00,
+                   0xff00ff,0xff0000,0xc0c0c0,0,0,0x008080};
+typedef CmmDisk::Dirent Entry;
+struct Panel {
+    char path[PATH_LEN];
+    Entry *data, **order;
+    int capacity,count,pos,top,sort_ext;
+};
+static Panel side[2],scratch;
+static int active,dialog;
+static char src[PATH_LEN],dest[PATH_LEN];
+static const char *message;
+static const char *const keys[]={"Help","UserMn","View","Edit","Copy","RenMov","MkFold","Delete","ConfMn","Quit"};
+static Entry records[8];
+
+static int fold(int ch) { return ch>='a' && ch<='z' ? ch-32 : ch; }
+static int compare(const char *a,const char *b) {
+    while (*a && fold((byte)*a)==fold((byte)*b)) { ++a; ++b; }
+    return fold((byte)*a)-fold((byte)*b);
+}
+static const char *ext(const char *s) {
+    const char *suffix="";
+    while (*s) if (*s++=='.') suffix=s;
+    return suffix;
+}
+static int earlier(const Entry *a,const Entry *b,int mode) {
+    if ((a->attr^b->attr)&16) return a->attr&16;
+    int c=mode ? compare(ext(a->name),ext(b->name)) : 0;
+    return (c ? c : compare(a->name,b->name))<0;
+}
+static void sort_panel(Panel *p,int mode) {
+    Entry *mark=p->count ? p->order[p->pos] : nullptr;
+    p->sort_ext=mode;
+    int first=p->path[1] ? 1 : 0;
+    for (int gap=p->count/2;gap;gap/=2) {
+        for (int i=first+gap;i<p->count;i++) {
+            Entry *e=p->order[i];
+            int j=i;
+            while (j>=first+gap && earlier(e,p->order[j-gap],mode)) {
+                p->order[j]=p->order[j-gap];
+                j-=gap;
+            }
+            p->order[j]=e;
+        }
+    }
+    for (int i=0;i<p->count;i++) if (p->order[i]==mark) p->pos=i;
+}
+static void clamp(Panel *p) {
+    if (p->pos>=p->count) p->pos=p->count-1;
+    if (p->pos<0) p->pos=0;
+    if (p->top>p->count-VISIBLE) p->top=p->count>VISIBLE ? p->count-VISIBLE : 0;
+    if (p->pos<p->top) p->top=p->pos;
+    if (p->pos>=p->top+VISIBLE) p->top=p->pos+1-VISIBLE;
+}
+static bool append_entry(Panel *p,const Entry *e) {
+    if (p->count==p->capacity) {
+        if (p->capacity==LIMIT) return false;
+        int n=p->capacity ? p->capacity*2 : 32;
+        Entry *data=(Entry *)cmm_try_allocate(n*(sizeof(Entry)+sizeof(Entry *)));
+        if (!data) return false;
+        for (int i=0;i<p->count;i++) data[i]=p->data[i];
+        cmm_release(p->data);
+        p->data=data;
+        p->capacity=n;
+        p->order=(Entry **)(data+n);
+    }
+    p->data[p->count++]=*e;
+    return true;
+}
+static void copy_text(char *out,const char *s) {
+    while ((*out++=*s++)) {}
+}
+static bool join(char *out,const char *dir,const char *leaf) {
+    int n=cmm_length(dir);
+    if (n+(n>1)+cmm_length(leaf)>=PATH_LEN) return false;
+    copy_text(out,dir);
+    if (n>1) out[n++]='/';
+    copy_text(out+n,leaf);
+    return true;
+}
+// Build the next listing separately so an inaccessible folder or media
+// failure leaves selection and both paths unchanged.
+static bool load_panel(Panel *p,const char *dir,const char *choose) {
+    if (*dir!='/' || cmm_length(dir)>=PATH_LEN) return false;
+    long fd=cmm_call(4,(addr)dir,0,0,0);
+    if (fd<0) return false;
+    Panel *q=&scratch;
+    copy_text(q->path,dir);
+    q->count=q->pos=q->top=0;
+    bool ok=true;
+    if (dir[1]) {
+        static Entry parent;
+        parent.attr=16;
+        copy_text(parent.name,"..");
+        ok=append_entry(q,&parent);
+    }
+    while (ok) {
+        long n=cmm_call(13,105,fd,#records,sizeof(records));
+        if (!n) break;
+        if (n<0 || n>(long)sizeof(records) || n%sizeof(Entry)) { ok=false; break; }
+        for (unsigned i=0;i<n/sizeof(Entry);i++) {
+            Entry *e=records+i;
+            if (e->attr&8) continue;
+            if (!*e->name) CmmDisk::alias_name(e->name,e->raw_name);
+            if (!CmmIO::valid_leaf(e->name)) continue;
+            if (!append_entry(q,e)) { ok=false; break; }
+        }
+    }
+    cmm_call(6,fd,0,0,0);
+    if (!ok) return false;
+    for (int i=0;i<q->count;i++) q->order[i]=q->data+i;
+    sort_panel(q,p->sort_ext);
+    if (dir==p->path) { q->pos=p->pos; q->top=p->top; }
+    if (choose) for (int i=0;i<q->count;i++) {
+        if (!compare(q->order[i]->name,choose)) { q->pos=i; break; }
+    }
+    clamp(q);
+    Entry *old=p->data;
+    int cap=p->capacity;
+    *p=*q;
+    q->data=old;
+    q->capacity=cap;
+    q->order=old ? (Entry **)(old+cap) : nullptr;
+    return true;
+}
+static Entry *current(Panel *p) { return p->count ? p->order[p->pos] : nullptr; }
+static void refresh(Panel *p) {
+    Entry *e=current(p);
+    if (!load_panel(p,p->path,e ? e->name : nullptr)) message="Cannot read directory";
+}
+enum { DOCUMENT, APPLICATION, IMAGE, SOURCE };
+static int kind(const Entry *e) {
+    const char *s=ext(e->name);
+    if (!*s || !compare(s,"EXE") || !compare(s,"COM") || !compare(s,"BAT") ||
+        !compare(s,"CMD") || !compare(s,"BIN")) return APPLICATION;
+    if (!compare(s,"BMP") || !compare(s,"GIF") || !compare(s,"JPG") ||
+        !compare(s,"PNG") || !compare(s,"WMF")) return IMAGE;
+    if (!compare(s,"ASM") || !compare(s,"INC")) return SOURCE;
+    return DOCUMENT;
+}
+static dword ink(const Entry *e) {
+    if (e->attr&6) return fc.system;
+    if (e->attr&16) return fc.folder;
+    int k=kind(e);
+    if (k==APPLICATION) return fc.executable;
+    if (k==IMAGE) return fc.bitmap;
+    if (k==SOURCE) return fc.source;
+    return fc.normal;
+}
+static void label(int x,int y,dword color,const char *s,int cells=80,bool tail=false) {
+    char part[321];
+    int n=0;
+    if (tail) {
+        int total=0;
+        for (const char *t=s;*t;) {
+            unsigned code;
+            t+=utf8_cell(t,4,&code);
+            total+=utf8_cell_width(code);
+        }
+        while (total>cells) {
+            unsigned code;
+            s+=utf8_cell(s,4,&code);
+            total-=utf8_cell_width(code);
+        }
+    }
+    while (*s && cells>0) {
+        unsigned code;
+        int bytes=utf8_cell(s,4,&code);
+        cells-=utf8_cell_width(code);
+        if (cells<0) break;
+        while (bytes--) part[n++]=*s++;
+    }
+    part[n]=0;
+    WriteTextUTF8(x,y,0x80,color,part);
+}
+static void digits(char *end,qword n,int places) {
+    while (places--) { *--end='0'+n%10; n/=10; }
+}
+static void draw_panel(int index) {
+    Panel *p=side+index;
+    int x=8+240*index;
+    DrawRectangle(x,6,234,198,fc.normal);
+    DrawBar(x,186,234,1,fc.normal);
+    for (int col=0;col<3;col++) {
+        if (col) DrawBar(x+78*col,12,1,175,fc.normal);
+        label(x+28+78*col,12,0xffff00,"Name");
+    }
+    label(x+4,12,0xffff00,p->sort_ext ? "x" : "n");
+    for (int i=0;i<VISIBLE && i+p->top<p->count;i++) {
+        int left=x+4+78*(i/ROWS), y=21+9*(i%ROWS);
+        Entry *e=p->order[p->top+i];
+        dword color=ink(e);
+        if (active==index && p->pos==p->top+i) {
+            DrawBar(left-2,y,75,9,fc.selection);
+            if (color==fc.selection) color=fc.folder;
+        }
+        label(left,y,color,e->name,12);
+    }
+    Entry *e=current(p);
+    if (!e) return;
+    label(x+4,192,fc.normal,e->name,15);
+    char number[21];
+    if (e->attr&16) label(x+130,192,fc.normal,"DIR");
+    else {
+        digits(number+20,e->size,20);
+        number[20]=0;
+        int i=0;
+        while (i<19 && number[i]=='0') ++i;
+        if (i>=10) label(x+154-6*(20-i),192,fc.normal,number+i);
+        else label(x+94,192,fc.normal,">999999999");
+    }
+    dword date=e->modified>>16;
+    if (date) {
+        char stamp[11]="00.00.0000";
+        digits(stamp+2,date&31,2);
+        digits(stamp+5,(date>>5)&15,2);
+        digits(stamp+10,1980+(date>>9),4);
+        label(x+172,192,fc.normal,stamp);
+    }
+}
+static void draw() {
+    DefineAndDrawWindow(90,45,490,230,WINDOW_NORMAL,fc.background,"MFAR : PRE-ALPHA-8.1",0);
+    draw_panel(0);
+    draw_panel(1);
+    DrawBar(5,209,481,20,fc.pathbg);
+    label(6,210,fc.path,message ? message : side[active].path,79,true);
+    for (int i=0;i<10;i++) {
+        int x=6+48*i;
+        char n[2]={(char)('0'+(i+1)%10),0};
+        label(x,219,fc.path,n);
+        DrawBar(x+6,219,38,10,fc.keysbg);
+        label(x+6,219,fc.keys,keys[i]);
+    }
+    if (!dialog) return;
+    DrawBar(48,72,394,85,0xc0c0c0);
+    DrawRectangle(51,75,387,78,0);
+    label(61,80,0,keys[dialog-1]);
+    if (dialog==1) {
+        label(61,94,0,"Tab switches panel. Enter opens. Backspace goes up.");
+        label(61,106,0,"Ctrl+F3 name / Ctrl+F4 extension. F2 refresh.");
+        label(61,118,0,"F5 / F6 edit destination path. F7 creates directory.");
+        label(61,135,0,"F8 deletes file or empty directory. Esc closes help.");
+    } else {
+        label(61,95,0,dialog==7 ? "New directory:" : src,60,true);
+        DrawBar(60,109,368,13,0x008080);
+        label(62,111,0xffffff,dest,60,true);
+        label(61,135,0,dialog==8 ? "Enter: delete     Esc: cancel" : "Enter: confirm    Esc: cancel    Ctrl+A: replace path");
+    }
+}
+static void up_dir(Panel *p) {
+    if (!p->path[1]) return;
+    copy_text(src,p->path);
+    int i=cmm_length(src)-1;
+    while (i && src[i]!='/') --i;
+    src[i ? i : 1]=0;
+    if (!load_panel(p,src,p->path+i+1)) message="Cannot open parent";
+}
+static void commit() {
+    Panel *p=side+active;
+    long result=-1;
+    if (dialog==7) result=CreateDir(dest);
+    else {
+        Entry *e=current(p);
+        CmmFileInfo info;
+        if (!e || GetFileInfo(src,&info) || ((info.attributes^e->attr)&16)) {
+            message="Source changed. Refresh and try again.";
+            dialog=0;
+            return;
+        }
+        if (dialog!=5 && (info.attributes&1)) {
+            message="Read-only source";
+            dialog=0;
+            return;
+        }
+        if (dialog==8) result=cmm_call(11,e->attr&16 ? 15 : 2,#src,0,0);
+        else if (file_exists(dest)) result=-4;
+        else if (e->attr&16) {
+            if (dialog==5) result=CmmIO::tree(26,src,dest);
+            else {
+                result=cmm_call(11,3,#src,#dest,0);
+                if (result<0 && cmm_call(12,0x32504d56,#src,0,0)!=cmm_call(12,0x32504d56,#dest,0,0))
+                    result=CmmIO::tree(29,src,dest);
+            }
+        } else result=cmm_call(11,dialog==5 ? 4 : 3,#src,#dest,0);
+    }
+    dialog=0;
+    message=result==0 ? "Done" : result==-4 ? "Already exists" :
+            result==-14 ? "Copied, source cleanup incomplete" : "Operation failed";
+    refresh(p);
+    refresh(side+(1-active));
+}
+static void action(int id) {
+    Panel *p=side+active;
+    Entry *e=current(p);
+    if (id==10) ExitProcess();
+    if (id==1) { dialog=1; return; }
+    if (id==2) { refresh(p); return; }
+    if (id==9) { sort_panel(p,!p->sort_ext); clamp(p); return; }
+    if (id==7) {
+        if (!join(dest,p->path,"")) { message="Path too long"; return; }
+        dialog=7;
+        return;
+    }
+    if (!e) return;
+    if (!compare(e->name,"..")) { if (!id) up_dir(p); return; }
+    if (!join(src,p->path,e->name)) { message="Path too long"; return; }
+    if (!id && (e->attr&16)) {
+        if (!load_panel(p,src,nullptr)) message="Cannot open directory";
+        return;
+    }
+    if (id==5 || id==6) {
+        if (!join(dest,side[1-active].path,e->name)) { message="Path too long"; return; }
+        dialog=id;
+        return;
+    }
+    if (id==8) { copy_text(dest,src); dialog=8; return; }
+    if (e->attr&16) return;
+    int pid;
+    if (!id && kind(e)==APPLICATION) pid=RunProgram(src,"");
+    else if (id!=4 && kind(e)==IMAGE) pid=RunProgram("/PROGRAMS/IMGVIEW.BIN",src);
+    else pid=RunProgram("/PROGRAMS/TINYPAD.BIN",src);
+    if (pid<0) message="Cannot open file";
+}
+static void key() {
+    GetKey();
+    int scan=key_scancode;
+    if (scan&128) return;
+    bool ctrl=(cmm_key>>40)&4;
+    if (dialog) {
+        if (scan==1 || dialog==1) { dialog=0; return; }
+        if (scan==28) { commit(); return; }
+        if (dialog==8) return;
+        int n=cmm_length(dest);
+        if (ctrl && scan==30) dest[0]=0;
+        else if (scan==14 && n) {
+            while (--n && ((byte)dest[n]&0xc0)==0x80) {}
+            dest[n]=0;
+        } else if (!ctrl && key_ascii>=32 && key_ascii<127 && n<PATH_LEN-1) {
+            dest[n++]=key_ascii;
+            dest[n]=0;
+        }
+        return;
+    }
+    message=nullptr;
+    Panel *p=side+active;
+    if (scan==15) { active^=1; refresh(side+active); }
+    else if (scan==14) up_dir(p);
+    else if (scan==28) action(0);
+    else if (scan==72) --p->pos;
+    else if (scan==80) ++p->pos;
+    else if (scan==75) p->pos-=ROWS;
+    else if (scan==77) p->pos+=ROWS;
+    else if (scan==73) p->pos-=VISIBLE;
+    else if (scan==81) p->pos+=VISIBLE;
+    else if (scan==71) p->pos=0;
+    else if (scan==79) p->pos=p->count-1;
+    else if (ctrl && (scan==61 || scan==62)) sort_panel(p,scan==62);
+    else if (scan>=59 && scan<=68) action(scan-58);
+    else if (scan==83) action(8);
+    clamp(p);
+}
+static void pointer() {
+    mouse.get();
+    if (!(mouse.buttons&0x100)) return;
+    int x=mouse.x,y=mouse.y;
+    if (dialog) {
+        if (dialog==1) dialog=0;
+        else if (y>=131 && y<149 && x>=58 && x<430) {
+            if (x<155) commit();
+            else dialog=0;
+        }
+        return;
+    }
+    message=nullptr;
+    if (x<6 || x>=486) return;
+    if (y>=219 && y<229) { action(1+(x-6)/48); return; }
+    active=x>=246;
+    Panel *p=side+active;
+    int col=(x-8-240*active)/78;
+    if (col>2 || y<21 || y>=183) return;
+    int i=p->top+col*ROWS+(y-21)/9;
+    if (i>=p->count) return;
+    static qword last_time;
+    static int last_index=-1;
+    qword t=cmm_ticks();
+    bool twice=last_index==i*2+active && t-last_time<40 && p->pos==i;
+    p->pos=i;
+    last_time=t;
+    last_index=twice ? -1 : i*2+active;
+    if (twice) action(0);
+}
+void main(char *args) {
+    Palette colors;
+    if (!ReadFile(0,sizeof(colors),&colors,"/SYS/MFAR.DAT") ||
+        !ReadFile(0,sizeof(colors),&colors,"/MFAR.DAT")) fc=colors;
+    side[0].sort_ext=side[1].sort_ext=1;
+    if (!load_panel(side,args && *args=='/' ? args : "/SYS",nullptr) &&
+        !load_panel(side,"/",nullptr)) return;
+    if (!load_panel(side+1,"/",nullptr)) return;
+    cmm_call(13,72,1,0,0);
+    loop() {
+        draw();
+        cmm_present();
+        long events=cmm_call(15,1|2|8|16|2048,100,0,0);
+        if (events<0 || (events&16)) return;
+        if (events&1) key();
+        if (events&2) pointer();
+        if (events&8) {
+            long wheel=cmm_call(13,50,0,0,0);
+            if (wheel && !dialog) {
+                side[active].pos+=wheel>0 ? -3 : 3;
+                clamp(side+active);
+                message=nullptr;
+            }
+        }
+        if (!events && !dialog) refresh(side+active);
+    }
+}

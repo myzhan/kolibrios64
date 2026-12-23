@@ -130,6 +130,24 @@ app_hotkey_key:
         sub     ecx,PROCESS_HOTKEY_QUEUE
 .store:
         mov     [rsi+task_hotkey_fifo+rcx*4],eax
+        ; Grant only the registered Ctrl+Alt+V subscriber a short-lived
+        ; paste into the window that owned focus at the physical make.
+        cmp     ax,47
+        jne     .next
+        test    eax,3 shl 16
+        jnz     .next
+        test    eax,12 shl 16
+        jz      .next
+        test    eax,48 shl 16
+        jz      .next
+        mov     rbx,[app_window_front]
+        test    rbx,rbx
+        jz      .next
+        mov     [app_paste_target],rbx
+        mov     rbx,[rsi+task_pid]
+        mov     [app_paste_owner],rbx
+        mov     rbx,[irq_tick_count]
+        mov     [app_paste_tick],rbx
 .next:
         add     rsi,APP_TASK_SIZE
         dec     edi

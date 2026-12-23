@@ -218,6 +218,12 @@ app_event_status:
         mov     r8, [input_kbd_head]
         cmp     r8, [input_kbd_used]
         jb      .key_ready
+        cmp     dword [app_paste_left],0
+        je      .focus_lost
+        cmp     rbp,[app_paste_target]
+        jne     .focus_lost
+        test    dword [input_kbd_mods],INPUT_MOD_CTRL or INPUT_MOD_ALT
+        jz      .key_ready
 .focus_lost:
         cmp     byte [rbp + task_focus_lost], 0
         je      .masked

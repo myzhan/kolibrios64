@@ -154,6 +154,12 @@ app_fullscreen_visible: db 0
 app_fullscreen_hidden: db 0
 app_input_panel:      dq 0
 app_clip_revision:    dq 0
+app_paste_owner:      dq 0
+app_paste_target:     dq 0
+app_paste_tick:       dq 0
+app_paste_page:       dq 0
+app_paste_index:      dd 0
+app_paste_left:       dd 0
 app_clip_count:       dd 0
 app_thread_id:        dd 0
 app_task_host_rsp:    dq 0

@@ -497,6 +497,8 @@ app_h_system:
         je      .tmpdisk
         cmp     rax, SYSTEM_VIRTDISK
         je      .virtdisk
+        cmp     rax,SYSTEM_CLIP_PASTE_HOTKEY
+        je      .clipboard
         cmp     rax,SYSTEM_CLIP_PUSH_BLOCK
         je      .clipboard
         cmp     rax,SYSTEM_CLIP_TYPED_SNAPSHOT

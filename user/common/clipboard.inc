@@ -10,6 +10,9 @@ SYSTEM_CLIP_SNAPSHOT = 130     ; READ at revision R8, R9=-1 for full or byte off
 SYSTEM_CLIP_PUSH_TEXT = 131    ; RSI bytes, RDX length, R10 encoding
 SYSTEM_CLIP_PUSH_BLOCK = 206   ; same arguments as PUSH_TEXT, preserve rectangular text
 SYSTEM_CLIP_TYPED_SNAPSHOT = 207 ; like SNAPSHOT, distinguish CLIPBOARD_TEXT_BLOCK from text
+; One printable CP866 paste per physical Ctrl+Alt+V, for the subscribed
+; process only. RSI = source, RDX = bytes. Also pushes the history item.
+SYSTEM_CLIP_PASTE_HOTKEY = 208
 CLIP_UTF8 = 0                  ; default for SYSTEM_CLIP_PUSH
 CLIP_CP866 = 1
 CLIP_CP1251 = 2

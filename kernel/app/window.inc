@@ -1076,6 +1076,8 @@ app_window_request_close:
 ; Called on focus change and when the Start menu intercepts input.
 ; Preserves RCX (the next focus, if any).
 app_window_suspend_input:
+        mov     qword [app_paste_owner],0
+        mov     dword [app_paste_left],0
         call    desktop_icon_cancel
         ; Original gui/window.inc reset_vars on activation/deactivation.
         mov     dword [input_mouse_scroll_v],0

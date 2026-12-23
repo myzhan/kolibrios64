@@ -325,12 +325,15 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 
 `python3 tests/stage2-desktop/check-webview-background.py --bin-dir build/fasm2` 在双核 QEMU 验证页面、块和表格单元格的背景像素。用四种颜色构成的 2×2 PNG 检查缩放、负偏移、边框、滚动和平铺。用宿主临时 HTTP 服务重定向样式表，检查相对路径和两个元素共用同一张图片时的实际请求次数。
 
-## 开发工具、格式化与三维演示
+## 文件管理、剪贴板、开发工具和演示
 
 在仓库根目录执行 `python3 -B tests/stage2-desktop/check-名称.py --bin-dir build/fasm2`，将名称换成下表的脚本名中间部分。各组使用独立临时盘。
 
 | 名称 | 核对内容 |
 | --- | --- |
+| `mfar` | 双栏排序、跨列移动、复制、同名冲突、移动、建目录、取消与确认删除、启动 Calc+ |
+| `clip` | @CLIP 的 100000 字节分片读写、短缓冲、删除、跨窗口交换、热键粘贴和服务重启 |
+| `archer` | ZIP 与 SFX 成员、TAR、GZIP、TGZ、裸流偏移、坏 CRC 保留旧文件及 PNG 像素 |
 | `tinypy` | 解释器、文件、异常、上游数学、随机数和正则测试，另查状态恢复和空匹配 |
 | `rb` | 独立启动、桌面右键入口、菜单导航和屏幕边缘定位 |
 | `sb` | WAV 文件选择、播放、循环、定位、无效文件和录音采样 |

@@ -362,6 +362,8 @@ if defined K64_RUNTIME
         cmp     qword [desktop_menu_flag], 0
         jne     .empty
         mov     rax, [input_kbd_head]
+        cmp     rax,[input_kbd_used]
+        jae     .paste
 else
         mov     rax, [app_kbd_consumed]
 end if
@@ -410,6 +412,40 @@ end if
         mov     rax, rdx
         jmp     .out
 if defined K64_RUNTIME
+.paste:
+        ; Process real key releases before inserting text. No control
+        ; characters, shortcuts, Enter or physical key state changes.
+        cmp     dword [app_paste_left],0
+        je      .empty
+        cmp     rbx,[app_paste_target]
+        jne     .empty
+        test    dword [input_kbd_mods],INPUT_MOD_CTRL or INPUT_MOD_ALT
+        jnz     .empty
+        mov     rcx,[app_paste_page]
+        mov     eax,[app_paste_index]
+        movzx   edx,byte [rcx+rax+8]
+        inc     eax
+        cmp     eax,CLIP_PAGE_BYTES
+        jb      .advance_paste
+        mov     rcx,[rcx]
+        mov     [app_paste_page],rcx
+        xor     eax,eax
+.advance_paste:
+        mov     [app_paste_index],eax
+        dec     dword [app_paste_left]
+        mov     r8d,0x7f
+        cmp     edx,32
+        jb      .paste_space
+        cmp     edx,127
+        je      .paste_space
+        jb      .deliver
+        test    r13d,r13d
+        jz      .deliver
+        call    input_text_codepoint.oem
+        jmp     .deliver
+.paste_space:
+        mov     edx,32
+        jmp     .deliver
 .release_key:
         btr     [rbx + task_keys + r9*8], r8
         shl     r9d, 6

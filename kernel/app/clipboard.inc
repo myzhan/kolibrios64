@@ -13,6 +13,8 @@ app_h_clipboard:
         app_enter
         mov     r12, rcx
         mov     eax, [r12 + CPU_FRAME_RDI]
+        cmp     eax, SYSTEM_CLIP_PASTE_HOTKEY
+        je      .paste
         cmp     eax, SYSTEM_CLIP_COUNT
         je      .count
         cmp     eax, SYSTEM_CLIP_TYPED_SNAPSHOT
@@ -78,6 +80,42 @@ app_h_clipboard:
         test    rax, rax
         js      .out
         mov     [r12 + CPU_FRAME_RDX], rdx
+        jmp     .out
+.paste:
+        mov     rax,APP_EINVAL
+        mov     rbx,[app_task_running]
+        mov     rbx,[rbx+task_pid]
+        cmp     rbx,[app_paste_owner]
+        jne     .out
+        mov     qword [app_paste_owner],0
+        mov     rbx,[irq_tick_count]
+        sub     rbx,[app_paste_tick]
+        cmp     rbx,100
+        ja      .out
+        mov     rbx,[app_window_front]
+        test    rbx,rbx
+        jz      .out
+        cmp     rbx,[app_paste_target]
+        jne     .out
+        cmp     qword [desktop_menu_flag],0
+        jne     .out
+        cmp     qword [app_task_menu_tid],0
+        jne     .out
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        mov     r8d,CLIPBOARD_TEXT
+        mov     r9d,CLIP_CP866
+        call    app_clipboard_push_encoded
+        test    rax,rax
+        js      .out
+        mov     ecx,[app_clip_count]
+        dec     ecx
+        imul    ecx,CLIP_SLOT_SIZE
+        mov     rdx,[app_clip_slots+rcx+clip_page]
+        mov     [app_paste_page],rdx
+        mov     edx,[app_clip_slots+rcx+clip_size]
+        mov     [app_paste_left],edx
+        mov     dword [app_paste_index],0
         jmp     .out
 .push_block:
         mov     r8d, CLIPBOARD_TEXT_BLOCK
@@ -268,6 +306,8 @@ app_clipboard_pop:
         jz      .missing
         dec     ebx
         imul    eax, ebx, CLIP_SLOT_SIZE
+        ; A paste borrows the resident chain, never a user pointer.
+        mov     dword [app_paste_left],0
         mov     rcx, [app_clip_slots + rax + clip_page]
         call    app_clip_free_chain
         test    eax, eax
