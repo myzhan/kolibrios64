@@ -45,7 +45,9 @@ BOOT_SIG = 0x29                 # extended BPB present
 DRIVE_NUMBER = 0x80
 
 DEFAULT_SIZE_MIB = 34
-DESKTOP_SIZE_MIB = 42
+DESKTOP_SIZE_MIB = 42  # minimum for automatic desktop images
+DESKTOP_RESERVE_BYTES = 3 * 1024 * 1024  # uncompressed EasyShot capture
+BOOT_LIMIT_MIB = 64
 
 
 class BuildError(Exception):
@@ -230,8 +232,9 @@ def build_image(size_mib=None, manifest=None, *,
                                 "/EXAMPLE.CMD")):
     # Full desktop fixtures need the same space as the packaged RAM disk.
     # Keep the frozen geometry of minimal images and all explicit sizes.
+    desktop = size_mib is None and manifest and any(
+        path.upper() == "/PROGRAMS/SYSPANEL.BIN" for path in manifest)
     if size_mib is None:
-        desktop = manifest and any(path.upper() == "/PROGRAMS/SYSPANEL.BIN" for path in manifest)
         size_mib = DESKTOP_SIZE_MIB if desktop else DEFAULT_SIZE_MIB
     writable = {path.upper() for path in writable_paths}
     geo = pick_geometry(size_mib)
@@ -262,6 +265,26 @@ def build_image(size_mib=None, manifest=None, *,
             else:
                 tree.add_file(parts, host.read_bytes(), 0 if image_path.upper() in writable else ATTR_READ_ONLY)
 
+    root_slots = prepare_directory(tree.root)
+    if desktop:
+        # Count clusters after long-name allocation. Each directory also
+        # needs a volume label (root) or dot and dot-dot entries (children).
+        def required(node, slots, unit):
+            count = (slots * 32 + unit - 1) // unit
+            for child in node.values():
+                if "dir" in child:
+                    count += required(child["dir"], child["slots"] + 2, unit)
+                else:
+                    count += (len(child["data"]) + unit - 1) // unit
+            return count
+
+        while (geo["clusters"] - required(tree.root, root_slots + 1, cb)) * cb < DESKTOP_RESERVE_BYTES:
+            if size_mib >= BOOT_LIMIT_MIB:
+                raise BuildError("desktop and screenshot reserve exceed the loader RAM disk limit")
+            size_mib += 1
+            geo = pick_geometry(size_mib)
+            cb = geo["cluster_bytes"]
+
     img = bytearray(geo["total_sectors"] * BPS)
     fat = bytearray(geo["spf"] * BPS)
     struct.pack_into("<II", fat, 0, 0x0FFFFFF8, FAT32_EOC)   # media + EOC reserved entries
@@ -280,8 +303,6 @@ def build_image(size_mib=None, manifest=None, *,
 
     def cluster_off(c):
         return geo["data_start"] + (c - 2) * cb
-
-    root_slots = prepare_directory(tree.root)
 
     def write_child(child):
         name11 = child["alias"]
@@ -392,7 +413,7 @@ def main(argv=None):
     ap.add_argument("--out", default=str(DEFAULT_OUT),
                     help="output image path (default build/fs-v1/disk.img)")
     ap.add_argument("--size-mib", type=int,
-                    help=f"image size in MiB (default {DEFAULT_SIZE_MIB}, desktop {DESKTOP_SIZE_MIB})")
+                    help=f"image size in MiB (default {DEFAULT_SIZE_MIB}, desktop at least {DESKTOP_SIZE_MIB})")
     ap.add_argument("--manifest", default=None,
                     help="JSON object mapping image paths to host files")
     ap.add_argument("--diagnostic-big", action="store_true",

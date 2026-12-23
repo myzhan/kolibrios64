@@ -52,6 +52,7 @@ wait_host_slot() {
 
 run_qemu_desktop() {
     run_check desktop python3 tests/stage2-desktop/check-packaged-desktop.py "$art/desktop" --bin-dir "$bin" --resize
+    run_check arkanoid-invaders python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 arkanoid invaders
     run_check notify python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notify thashview marble heliothryx event-apps
     run_check colorref python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 colorref
     run_check asciivju python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 asciivju
@@ -640,6 +641,7 @@ case ${1:-} in
             run_check "$(basename "$check" .py)" python3 "$check"
         done
         run_check boot-contract python3 tools/check-boot-contract.py --artifact "$bin/BOOTX64.EFI"
+        run_check desktop-size python3 tests/stage2-fs/check-desktop-size.py
         run_check image python3 tests/stage2-desktop/check-ventoy-image.py --bin-dir "$bin"
         ;;
     qemu)
