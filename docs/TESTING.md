@@ -2970,7 +2970,11 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 
 ### 新增原生库宿主检查
 
-`clang -Wall -Wextra -fsanitize=address,undefined user/libcrash/library.c user/libcrash/check.c -o /tmp/k64-libcrash-check && /tmp/k64-libcrash-check` 验证 CRC32、MD5 和 SHA-256 标准向量。libmpg123 使用其生成器和 fasm2 汇编检查 K64LIB03 头、依赖路径及 16 个导出。libGUI 当前只检查库头和导出表，功能测试会随控件实现补充。
+`clang -Wall -Wextra -fsanitize=address,undefined user/libcrash/library.c user/libcrash/check.c -o /tmp/k64-libcrash-check && /tmp/k64-libcrash-check` 验证 CRC32、MD5、SHA-224 和 SHA-256 标准向量与分块输入。
+
+`clang -Wall -Wextra -Werror -fsanitize=address,undefined user/libmpg123/library.c user/libmpg123/check.c -o /tmp/k64-mpg-check && /tmp/k64-mpg-check` 对照单声道和双声道 PCM，覆盖分块输入、短读、文件测长、跳转及 EOF。
+
+`python3 -B user/piton/check.py` 检查标题像素、转向、增长、暂停、重开和碰撞。
 
 `python3 tests/stage2-desktop/check-unicode.py --bin-dir build/fasm2` 在 QEMU 中检查 UNICODE.K64 三组原版 UTF-8 样本的 codepoint 和 grapheme 输出。`clang -Wall -Wextra -Werror -fsanitize=address,undefined tests/stage2-libgui/host-controls.c -o /tmp/libgui-host && /tmp/libgui-host` 检查 libGUI 控件树、几何、回调和边界。
 

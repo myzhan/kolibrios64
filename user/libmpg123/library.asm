@@ -22,6 +22,10 @@ exports:
         dd mpg123_errcode-base,name_errcode-base
         dd mpg123_safe_buffer-base,name_safe_buffer-base
         dd mpg123_outblock-base,name_outblock-base
+        dd mpg123_open-base,name_open-base
+        dd mpg123_tell-base,name_tell-base
+        dd mpg123_seek-base,name_seek-base
+        dd mpg123_length-base,name_length-base
 exports_end:
         dd dependency-base
         dd init_slot-base,0,init_symbol-base
@@ -45,6 +49,10 @@ name_plain_strerror db 'mpg123_plain_strerror',0
 name_errcode db 'mpg123_errcode',0
 name_safe_buffer db 'mpg123_safe_buffer',0
 name_outblock db 'mpg123_outblock',0
+name_open db 'mpg123_open',0
+name_tell db 'mpg123_tell',0
+name_seek db 'mpg123_seek',0
+name_length db 'mpg123_length',0
 metadata_end:
         align 8
 init_slot dq 0
@@ -65,6 +73,7 @@ memset:
         rep stosb
         mov rax,r8
         ret
+include '../inputbox/native.inc'
 include 'library.inc'
 times ((-($-base)) and 4095) db 0
 image_end:

@@ -70,6 +70,31 @@ static void check(const char *path, mpg123_handle *h)
     assert(!mpg123_decode_frame(h,&number,&audio,&bytes));
     assert(number==0 && bytes && bytes<=total && !memcmp(audio,expected,bytes));
     assert(!mpg123_close(h) && mpg123_feed(h,NULL,0)==MPG123_ERR);
+    assert(mpg123_open(h,"user/minimp3/not-present.mp3")==MPG123_ERR);
+    assert(mpg123_errcode(h)==MPG123_BAD_FILE);
+    assert(!mpg123_open(h,path));
+    size_t stride=channels*2, done;
+    off_t samples=total/stride;
+    assert(mpg123_read(h,actual,17,&done)==MPG123_NEW_FORMAT && !done);
+    assert(!mpg123_read(h,actual,17,&done) && done==17);
+    assert(mpg123_tell(h)==(off_t)(17/stride));
+    assert(mpg123_length(h)==samples);
+    assert(!mpg123_read(h,actual+17,101,&done) && done==101);
+    assert(!memcmp(expected,actual,118));
+    assert(mpg123_seek(h,-99,SEEK_END)==samples-99);
+    assert(mpg123_read(h,actual,512,&done)==MPG123_DONE);
+    assert(done==99*stride && !memcmp(actual,expected+total-done,done));
+    assert(mpg123_seek(h,73,SEEK_SET)==73);
+    assert(mpg123_seek(h,33,SEEK_CUR)==106);
+    assert(!mpg123_read(h,actual,8192,&done) && done==8192);
+    assert(!memcmp(actual,expected+106*stride,done));
+    assert(mpg123_seek(h,-1,SEEK_SET)==MPG123_ERR);
+    assert(mpg123_seek(h,0,SEEK_SET)==0);
+    long hz;
+    assert(!mpg123_getformat(h,&hz,NULL,NULL) && hz==rate);
+    assert(mpg123_read(h,actual,sizeof actual,&done)==MPG123_DONE);
+    assert(done==total && !memcmp(actual,expected,total));
+    assert(!mpg123_close(h));
     printf("%s %d Hz, %d channels, %zu PCM bytes matched\n",path,rate,channels,total);
 }
 

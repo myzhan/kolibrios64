@@ -9106,6 +9106,63 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 
 `/LIB/UFMOD.K64` 暴露 NORMAL 模式的 11 个函数及下划线别名。使用现有 libxm 处理 XM 1.04 与 XMStrip。插值、混音和效果处理与原 32 位引擎可能有差异。
 
+## 1104. libcrash 原生摘要库
+
+新增 `/LIB/LIBCRASH.K64`，使用 K64LIB02 导出 CRC32、MD5、SHA-224 和 SHA-256 的流式及一次性接口。宿主向量测试覆盖 `123456789`、`abc` 以及分块更新。原版 SHA-1、SHA-2 其他变体、SHA-3、MAC、Poly1305 和 AES 等接口尚未纳入，调用方应检查导出是否存在。
+
+## 1105. KPM 默认清单校验
+
+构建末尾读取已汇编的程序，按文件生成长度和 CRC32。即使文件头及长度正确，KPM 也能报告内容损坏。CRC32 不能验证发布者身份。
+
+## 1106. libGUI 窗口和控件
+
+运行 `libgui_demo`，点击 Start 触发进度条回调。原生库导出 42 个符号，支持控件树、文本、按钮、进度条、滚动条和定时器。QEMU 已验证点击和进度变化，完整滚动容器及所有原版交互尚未核对。
+
+## 1107. libmpg123 音频库
+
+- **32 位做法**：`programs/develop/libraries/libmpg123` 通过 newlib DLL ABI
+  链接完整 mpg123 1.15 解码器，并包含 32 位 MMX、3DNow 和 SSE 汇编路径。
+- **64 位做法**：`user/libmpg123` 生成 K64LIB03 原生模块，复用已有
+  `/LIB/MINIMP3.K64` 的 x86-64 Layer III 解码核心，保留 mpg123 的 feed、
+  decode、read、getformat、句柄和错误查询入口。模块使用两个有界句柄及
+  16 位有符号 PCM 输出，并在 `desktop-manifest.json` 发布为
+  `/LIB/LIBMPG123.K64`。
+- **变更理由**：32 位源码依赖 32 位 newlib 的线程局部状态和 DLL 导入约定，
+  原有优化汇编不能直接用于 SysV x86-64。复用已验证的 K64 MP3 核心可以
+  提供相同的流式解码调用路径，同时保持原生模块的地址空间和依赖契约。
+  ID3、equalizer 和 decoder-selection 接口暂未移植。
+- **证据文件**：`user/libmpg123/library.c`、`library.asm`、`generate.py`、
+  `check.c`、`README.md`；宿主验证使用 `user/minimp3/mono.mp3` 和
+  `stereo.mp3`，两组 PCM 均与独立参考解码逐字节匹配。
+
+文件模式增加 mpg123_open、tell、seek 和 length。位置按每声道采样数计算，首次测长和向后跳转需要顺序解码。计数包含编码延迟和尾部填充。
+
+## 1108. ELIZA 对话程序
+
+- **32 位做法**：`programs/games/eliza/eliza.asm` 使用 32 位控制台库、颜色和
+  光标例程，按关键词表选择 29 组回复，并通过十页回复轮换避免重复。
+- **64 位做法**：`user/eliza` 的生成脚本从原始源自动提取关键词、回复文本和
+  轮换表。`eliza.c` 通过 K64 控制台 ABI 实现首匹配、代词反射、退格编辑、
+  多轮输入和 `bye` 退出，`eliza.asm` 提供 K64APP01 入口。
+- **证据文件**：`user/eliza/generate.py`、`eliza.c`、`eliza.asm`、`check.py`、
+  `README.md`。宿主测试覆盖问候、关键词回复、代词替换、分页轮换、输入编辑
+  和退出，fasm2 汇编产物为 10.8 KiB。
+
+## 1109. ATTACK 小型游戏
+
+- **32 位做法**：`programs/games/attack/attack.asm` 通过旧窗口、位图和系统调用 ABI 绘制子弹与护盾。
+- **64 位做法**：`user/attack/attack.asm` 保留攻击、护盾数量、命中和退出状态机，使用 K64 CMD 控制台 ABI 输入 `A/S/Q`。构建产物安装到 `/PROGRAMS/ATTACK.BIN` 与 `/SYS/ATTACK`。
+- **证据文件**：`user/attack/check.py` 检查状态分支和按键提示，fasm2 汇编产物为 569 字节。
+
+
+## 1110. Unicode 控制台示例
+
+新增 `/PROGRAMS/UNICODE.BIN` 和 `/SYS/UNICODE`，原生示例动态打开 `/LIB/UNICODE.K64`，对三组 UTF-8 文本调用 code-point 和 grapheme 计数接口。它保留原版示例的控制台输出和错误关闭路径，使用 K64APP01 与动态库名称解析。
+
+## 1111. PITON 图形版
+
+`piton` 使用原版 C 逻辑与 AZ3/AZ4 字模。空格开始、暂停或继续，方向键转向，Esc 返回标题。修正增长时的尾部保留和生成食物时的占用检查，空位很少时遍历棋盘，满盘结束。
+
 ---
 
 ## 附：待核实事项
@@ -9138,54 +9195,3 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 （10/10）与审查修复复验（6/6 大项，任务 142）通过之后（§11，
 已随提交 31d342c 入库）。后续
 每个里程碑收口时，由变更史官增补对应小节并更新提交锚点表。*
-
-## 1104. libcrash 原生摘要库
-
-新增 `/LIB/LIBCRASH.K64`，使用 K64LIB02 导出 CRC32、MD5 和 SHA-256 的流式及一次性接口。宿主向量测试覆盖 `123456789`、`abc` 以及分块更新。原版 SHA-1、SHA-2 其他变体、SHA-3、MAC、Poly1305 和 AES 等接口尚未纳入，调用方应检查导出是否存在。
-
-## 1105. libmpg123 流式兼容层
-
-新增 `/LIB/LIBMPG123.K64`，使用原生 MINIMP3.K64 解码 Layer III，提供 `mpg123_new`、feed、decode、read、format、错误查询和释放等常用流式 API。该版本用于原生应用移植，依赖 `/LIB/MINIMP3.K64`。完整 mpg123 的其他格式、配置选项和全部 32 位 ABI 尚未实现。
-
-## 1106. libGUI ABI 迁移起点
-
-新增 `/LIB/LIBGUI.K64` 和原版 43 个符号的加载入口，供应用迁移阶段解析库路径。窗口和控件行为仍在逐项接入 64 位桌面组件，当前版本不宣称完成 libGUI 的功能等价。
-
-## 1107. libmpg123 音频库
-
-- **32 位做法**：`programs/develop/libraries/libmpg123` 通过 newlib DLL ABI
-  链接完整 mpg123 1.15 解码器，并包含 32 位 MMX、3DNow 和 SSE 汇编路径。
-- **64 位做法**：`user/libmpg123` 生成 K64LIB03 原生模块，复用已有
-  `/LIB/MINIMP3.K64` 的 x86-64 Layer III 解码核心，保留 mpg123 的 feed、
-  decode、read、getformat、句柄和错误查询入口。模块使用两个有界句柄及
-  16 位有符号 PCM 输出，并在 `desktop-manifest.json` 发布为
-  `/LIB/LIBMPG123.K64`。
-- **变更理由**：32 位源码依赖 32 位 newlib 的线程局部状态和 DLL 导入约定，
-  原有优化汇编不能直接用于 SysV x86-64。复用已验证的 K64 MP3 核心可以
-  提供相同的流式解码调用路径，同时保持原生模块的地址空间和依赖契约。
-  文件读取、seek、ID3、equalizer 和 decoder-selection 接口暂未移植。
-- **证据文件**：`user/libmpg123/library.c`、`library.asm`、`generate.py`、
-  `check.c`、`README.md`；宿主验证使用 `user/minimp3/mono.mp3` 和
-  `stereo.mp3`，两组 PCM 均与独立参考解码逐字节匹配。
-
-## 1108. ELIZA 对话程序
-
-- **32 位做法**：`programs/games/eliza/eliza.asm` 使用 32 位控制台库、颜色和
-  光标例程，按关键词表选择 29 组回复，并通过十页回复轮换避免重复。
-- **64 位做法**：`user/eliza` 的生成脚本从原始源自动提取关键词、回复文本和
-  轮换表。`eliza.c` 通过 K64 控制台 ABI 实现首匹配、代词反射、退格编辑、
-  多轮输入和 `bye` 退出，`eliza.asm` 提供 K64APP01 入口。
-- **证据文件**：`user/eliza/generate.py`、`eliza.c`、`eliza.asm`、`check.py`、
-  `README.md`。宿主测试覆盖问候、关键词回复、代词替换、分页轮换、输入编辑
-  和退出，fasm2 汇编产物为 10.8 KiB。
-
-## 1109. ATTACK 小型游戏
-
-- **32 位做法**：`programs/games/attack/attack.asm` 通过旧窗口、位图和系统调用 ABI 绘制子弹与护盾。
-- **64 位做法**：`user/attack/attack.asm` 保留攻击、护盾数量、命中和退出状态机，使用 K64 CMD 控制台 ABI 输入 `A/S/Q`。构建产物安装到 `/PROGRAMS/ATTACK.BIN` 与 `/SYS/ATTACK`。
-- **证据文件**：`user/attack/check.py` 检查状态分支和按键提示，fasm2 汇编产物为 569 字节。
-
-
-## 1110. Unicode 控制台示例
-
-新增 `/PROGRAMS/UNICODE.BIN` 和 `/SYS/UNICODE`，原生示例动态打开 `/LIB/UNICODE.K64`，对三组 UTF-8 文本调用 code-point 和 grapheme 计数接口。它保留原版示例的控制台输出和错误关闭路径，使用 K64APP01 与动态库名称解析。

@@ -373,6 +373,8 @@ run_qemu_storage() {
     run_check sdkhello python3 tests/stage2-desktop/check-sdkhello.py --bin-dir "$bin"
     run_check testbitmap python3 tests/stage2-desktop/check-testbitmap.py --bin-dir "$bin"
     run_check sdl-audio python3 tests/stage2-desktop/check-sdl-audio.py --bin-dir "$bin"
+    run_check libgui python3 tests/stage2-desktop/check-libgui.py --bin-dir "$bin"
+    run_check unicode python3 tests/stage2-desktop/check-unicode.py --bin-dir "$bin"
     run_check kpm python3 tests/stage2-desktop/check-kpm.py --bin-dir "$bin"
     run_check lua python3 tests/stage2-desktop/check-lua.py --bin-dir "$bin"
     run_check udcli python3 tests/stage2-desktop/check-udcli.py --bin-dir "$bin"
