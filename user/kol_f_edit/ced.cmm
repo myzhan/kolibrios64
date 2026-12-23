@@ -1,0 +1,235 @@
+// programs/develop/kol_f_edit/{kol_f_edit.asm,obj_codes.inc,ob_o.asm}.
+// CED = packed objects followed by a zero dword. Leave nonvisual records
+// (including code and imports) opaque, even when editing a mixed project.
+enum { WINDOW, BUTTON, EDIT, CHECK, RADIO, TEXT, RECT, KINDS };
+enum { RECORD=214, MAX_OBJ=256, CAPACITY=MAX_OBJ*RECORD+4, TYPE_REF=206, FLAGS=210 };
+static const dword tags[]={0x77000000,0x62000000,0x65000000,0x426b6843,0x6f000000,0x74786554,0x74636552};
+static const char *const names[]={"Window","Button","Edit box","Check box","Radio","Text","Rectangle"};
+// Offset of each field in the 200-byte txt area, ending with its size.
+static const byte offsets[][12]={
+    {0,98,100,110,120,130,150,170,200},
+    {0,20,40,60,80,100,120,200},
+    {0,30,40,50,60,80,100,120,140,160,170,200},
+    {0,40,50,60,70,80,90,110,130,150,200},
+    {0,40,50,60,80,100,120,180,190,200},
+    {0,40,50,60,80,200},
+    {0,20,40,60,80,200}
+};
+static const char *const labels[][11]={
+    {"Title","Style","Left","Top","Width","Height","Fill","Header"},
+    {"ID","Left","Top","Width","Height","Fill","On click"},
+    {"Name","Width","Left","Top","Fill","Select","Border","Inactive","Ink","Limit","Text"},
+    {"Name","Left","Top","Width","Height","Gap","Fill","Border","Ink","Caption"},
+    {"Name","Left","Top","Fill","Border","Ink","Caption","Gap","Size"},
+    {"Text","Left","Top","Ink","Fill"},
+    {"Fill","Left","Top","Width","Height"}
+};
+static const char *const defaults[][11]={
+    {"Form1","3","20","20","460","300","0xf4f5f6","0x50769a"},
+    {"3","0","0","84","26","0x86b3da","on_click"},
+    {"edit","128","0","0","0xffffff","0x80b0ff","0x50769a","0x888888","0","80","Edit"},
+    {"check","0","0","16","16","6","0xffffff","0x455d74","0","Check"},
+    {"radio","0","0","0xffffff","0x455d74","0","Option","6","16"},
+    {"'Label',0","0","0","0x202020","0xffffff"},
+    {"0xb8cede","0","0","96","48"}
+};
+static int fields(int kind) {
+    int i=1;
+    while (offsets[kind][i]!=200) ++i;
+    return i;
+}
+
+static byte project[CAPACITY], incoming[CAPACITY], backup[CAPACITY], clip[RECORD];
+static int count, selected, saved_count, saved_selection, history, dirty, own_path;
+static char path[160]="/FORM.CED";
+static const char *status;
+static int visual[MAX_OBJ], total, form, page;
+static dword read32(const byte *p) {
+    return p[0]|((dword)p[1]<<8)|((dword)p[2]<<16)|((dword)p[3]<<24);
+}
+static void write32(byte *p,dword value) {
+    for (int i=0;i<4;i++) p[i]=(byte)(value>>(8*i));
+}
+static void copy_bytes(byte *to,const byte *from,int n) {
+    for (int i=0;i<n;i++) to[i]=from[i];
+}
+static void copy_text(char *to,const char *from,int cap) {
+    int i=0;
+    while (i+1<cap && from[i]) { to[i]=from[i]; ++i; }
+    to[i]=0;
+}
+static int identify(const byte *p) {
+    dword id=read32(p);
+    for (int k=0;k<KINDS;k++) if (tags[k]==id) return k;
+    return -1;
+}
+static byte *object(int i) { return project+i*RECORD; }
+static int kind_of(int i) { return identify(object(i)); }
+static char *field(int i,int f) { return (char *)object(i)+4+offsets[kind_of(i)][f]; }
+static int room(int k,int f) { return offsets[k][f+1]-offsets[k][f]; }
+static void set_field(int i,int f,const char *value) {
+    copy_text(field(i,f),value,room(kind_of(i),f));
+}
+// ob_o.asm C_VAR has a 40-byte name and a 40-byte initializer. Resolve
+// simple quoted strings for the preview only. Never replace the original
+// reference, run an expression, or scan into the comment field.
+static const char *window_title() {
+    static char title[40];
+    const char *name=field(form,0);
+    if (!*name) return name;
+    for (int i=0;i<count;i++) {
+        const byte *p=object(i);
+        if (read32(p)!=0x2d000000) continue;
+        const char *key=(const char *)p+4;
+        int j=0;
+        while (j<40 && key[j] && key[j]==name[j]) ++j;
+        if (j==40 || key[j] || name[j]) continue;
+        const char *s=key+40;
+        if (*s!=39 && *s!=34) continue;
+        int n=1;
+        while (n<40 && s[n] && s[n]!=*s) ++n;
+        if (n==40 || s[n]!=*s) continue;
+        copy_text(title,s+1,n);
+        return title;
+    }
+    return name;
+}
+static int number(const char *p,int fallback) {
+    int radix=10, value=0;
+    if (p[0]=='0' && (p[1]=='x'||p[1]=='X')) { radix=16; p+=2; }
+    if (!*p) return fallback;
+    while (*p) {
+        int c=*p++;
+        int digit=c>='0' && c<='9' ? c-'0' :
+                  (c|32)>='a' && (c|32)<='f' ? (c|32)-'a'+10 : -1;
+        if (digit<0 || digit>=radix || value>(0xffffff-digit)/radix) return fallback;
+        value=value*radix+digit;
+    }
+    return value;
+}
+static int prop(int i,int f,int fallback) { return number(field(i,f),fallback); }
+static int left_field(int k) { return k==EDIT || k==WINDOW ? 2 : 1; }
+static int width_field(int k) { return k==WINDOW ? 4 : k==EDIT ? 1 : k==RADIO ? 8 : 3; }
+
+static void index_objects() {
+    total=0;
+    form=-1;
+    for (int i=0;i<count;i++) {
+        int k=kind_of(i);
+        if (k<0) continue;
+        if (k==WINDOW && form<0) form=i;
+        visual[total++]=i;
+    }
+    if (page>=total || page<0) page=0;
+}
+static void choose(int i) {
+    selected=i;
+    for (int n=0;n<total;n++) if (visual[n]==i) {
+        if (n<page) page=n;
+        if (n>=page+11) page=n-10;
+    }
+}
+static void checkpoint() {
+    copy_bytes(backup,project,count*RECORD+4);
+    saved_count=count;
+    saved_selection=selected;
+    history=1;
+    dirty=1;
+    status="Modified";
+}
+static void restore(int action) {
+    if (history!=action) return;
+    int n=(count>saved_count ? count : saved_count)*RECORD+4;
+    for (int i=0;i<n;i++) {
+        byte b=backup[i]; backup[i]=project[i]; project[i]=b;
+    }
+    int old=count;
+    count=saved_count;
+    saved_count=old;
+    old=selected;
+    index_objects();
+    choose(saved_selection);
+    saved_selection=old;
+    history=3-action;
+    dirty=1;
+    status=action==1 ? "Undo" : "Redo";
+}
+static void init_record(int i,int k) {
+    byte *p=object(i);
+    for (int j=0;j<RECORD+4;j++) p[j]=0;
+    write32(p,tags[k]);
+    for (int j=0;j<fields(k);j++) set_field(i,j,defaults[k][j]);
+    if (k==WINDOW) p[FLAGS]=3;
+    if (k==TEXT) p[FLAGS]=1;
+}
+static void new_form() {
+    count=1;
+    init_record(0,WINDOW);
+    index_objects();
+    choose(0);
+    copy_text(path,"/FORM.CED",sizeof(path));
+    own_path=0;
+    status="New project";
+    history=dirty=0;
+}
+static bool valid_project(int size) {
+    if (size<RECORD+4 || (size-4)%RECORD || read32(incoming+size-4)) return false;
+    bool found=false;
+    for (int at=0;at<size-4;at+=RECORD) {
+        byte *p=incoming+at;
+        if (!read32(p)) return false;
+        int k=identify(p);
+        if (k<0) continue;
+        if (k==WINDOW) found=true;
+        // Bound every C string before previewing a project from disk.
+        for (int f=0;f<fields(k);f++) {
+            int j=offsets[k][f], end=offsets[k][f+1];
+            while (j<end && p[4+j]) ++j;
+            if (j==end) return false;
+        }
+    }
+    return found;
+}
+static void open_form(const char *name) {
+    CmmFileInfo info;
+    if (cmm_length(name)>=sizeof(path) || GetFileInfo(name,&info) || (info.attributes&0x18) ||
+        info.size>CAPACITY || ReadFile(0,(dword)info.size,incoming,name) || !valid_project((int)info.size)) {
+        status="Cannot open CED project";
+        return;
+    }
+    copy_bytes(project,incoming,(int)info.size);
+    copy_text(path,name,sizeof(path));
+    count=((int)info.size-4)/RECORD;
+    index_objects();
+    choose(form);
+    own_path=1;
+    status="Project opened";
+    history=dirty=0;
+}
+static void save_form() {
+    if (CreateFile(count*RECORD+4,project,path)) { status="Save failed"; return; }
+    dirty=0;
+    own_path=1;
+    status="Project saved";
+}
+static void remove_object() {
+    if (kind_of(selected)==WINDOW) return;
+    if (selected+1<count && object(selected+1)[204]>object(selected)[204]) {
+        status="Cannot remove a parent node";
+        return;
+    }
+    checkpoint();
+    --count;
+    copy_bytes(object(selected),object(selected+1),(count-selected)*RECORD+4);
+    // get_obj_npp counts the first record as 2, with 0 for no reference.
+    for (int i=0;i<count;i++) {
+        byte *p=object(i)+TYPE_REF;
+        dword n=read32(p);
+        // Out-of-range metadata is not a node reference in this project.
+        if (n>(dword)count+2) continue;
+        if (n==(dword)selected+2) write32(p,0);
+        else if (n>(dword)selected+2) write32(p,n-1);
+    }
+    index_objects();
+    choose(form);
+}

@@ -301,9 +301,21 @@ C-- 图像测试还读取 Pillow 生成的 LZW TIFF，检查旋转后的尺寸�
 
 图像解码用例复用 zSea 测试素材，逐字节对比基线、渐进、CMYK 和灰度 JPEG 的输出，检查截断文件加载失败后原图是否仍可用。GIF 用例核对局部调色板、透明色、恢复前一状态和清除局部矩形，并从中间帧执行整组转换、缩放、旋转与释放。编辑器用例通过 Page Up、Page Down 和空格验证逐帧查看和播放回绕。
 
-## TextEdit
+## TextEdit 和开发工具
 
-`python3 tests/stage2-desktop/check-t-edit.py --bin-dir build/fasm2` 用独立 FAT32 卷验证 ASM、HTML、C++ 与自定义 CFG 映射，核对关键字插入、工具栏撤销重做、纯文本与语法切换和 CRLF 保存。最后启动共用编辑代码的 CEdit 核对配色。
+下面的脚本各自构造临时 FAT32 盘并启动 QEMU，互相独立。需要已完成的桌面构建。
+
+```sh
+python3 -B tests/stage2-desktop/check-t-edit.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-te-syntax.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-kol-f-edit.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
+```
+
+- TextEdit 逐像素核对 ASM、HTML、C++、自定义 CFG、压缩常量表和俄文词典。检查 F1 插入、F5 重载、撤销重做、CRLF 保存及共用代码的 CEdit 配色。
+- TE_Syntax 先在宿主机把九份 SYN 转成汇编并用 fasm2 还原，逐字节比较。加 `--host-only` 可只运行这部分。虚拟机内测试损坏文件、KPCK 解包、编辑、保存、F9 调用 FASM，以及 F6 写入关联后 TextEdit 的高亮。
+- Kol F Edit 验证控件布局与属性、撤销重做、项目往返和损坏文件处理，再由系统内 C-- 编译器编译导出的窗体，启动程序核对标签位置。
+- meForth 执行原版启动脚本和局部变量库，检查 64 位运算、递归、循环、嵌套文件和交互错误恢复。图形示例还检查窗口、按键、控制台切换和扬声器录音频率。
 
 ## TinyTextEditor
 

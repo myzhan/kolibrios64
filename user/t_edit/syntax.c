@@ -22,7 +22,7 @@ static int ident(Byte c) {
 
 // Bucket entries by first byte. Preserve matching of unsorted custom files.
 int te_index(const Syntax *s, unsigned size, U32 *links) {
-    if (size<32 || size>65536 || !s->colors || s->colors>256 ||
+    if (size<32 || size>410000 || !s->colors || s->colors>256 ||
         32+s->colors*4>size || s->count>(size-32-s->colors*4)/48) return 0;
     const Keyword *keys=(const Keyword *)(s->palette+s->colors);
     for (unsigned i=0;i<256;i++) links[i]=0;
@@ -76,7 +76,9 @@ void te_color(const Syntax *s, const U32 *links, const Byte *text, unsigned len,
 
 // The keyword browser offers an ASCII prefix search. Copy bounded records,
 // since the 40-byte name in a SYN record need not have a trailing NUL.
-unsigned te_filter(const Syntax *s, const Byte *prefix, unsigned selected, Byte rows[8][41]) {
+unsigned te_filter(const Syntax *s, const Byte *prefix, unsigned selected, Byte rows[8][41],
+                   unsigned size, Byte *help) {
+    help[0]=0;
     const Keyword *keys=(const Keyword *)(s->palette+s->colors);
     unsigned count=0, first=selected & ~7u;
     for (unsigned i=0;i<s->count;i++) {
@@ -95,6 +97,21 @@ unsigned te_filter(const Syntax *s, const Byte *prefix, unsigned selected, Byte 
         if (row>=8) continue;
         for (unsigned p=0;p<n;p++) rows[row][p]=name[p];
         rows[row][n]=0;
+        // Help offsets are relative to the byte after the last record.
+        // te_index validated the record span, but not the optional strings.
+        if (count-1==selected && keys[i].help) {
+            const Byte *base=(const Byte *)(keys+s->count);
+            unsigned bytes=size-(unsigned)(base-(const Byte *)s);
+            unsigned out=0;
+            for (unsigned pos=keys[i].help; pos<bytes && out<4*46 && base[pos]; ++pos) {
+                Byte ch=base[pos];
+                if (ch=='\r') continue;
+                if (ch=='\n') {
+                    do help[out++]=' '; while (out%46);
+                } else help[out++]=ch<32 ? ' ' : ch;
+            }
+            if (out<4*46) help[out]=0;
+        }
     }
     return count;
 }

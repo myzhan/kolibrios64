@@ -231,7 +231,7 @@ def build_image(size_mib=None, manifest=None, *, data_reserve_bytes=None,
                                 "/SYS/SETTINGS/ASSOC.INI", "/SETTINGS/ASSOC.INI", "/SETTINGS/LANG.INI", "/SETTINGS/APP.INI",
                                 "/SETTINGS/KFAR.INI", "/SETTINGS/KEYMAP.KEY", "/SETTINGS/TASKBAR.INI", "/SYS/SETTINGS/APPICONS.INI", "/SYS/NOTES.TXT",
                                 "/SETTINGS/ICON.INI", "/SETTINGS/APP_PLUS.INI", "/SYS/SETTINGS/DOCKY.INI",
-                                "/EXAMPLE.CMD")):
+                                "/KOLIBRIOS/UTILS/TEDIT/T_EDIT.INI", "/EXAMPLE.CMD")):
     # Data disks for tests can contain entire other disks and never enter
     # the EFI loader. Size them from the actual directory tree as well.
     if data_reserve_bytes is not None and (size_mib is not None or data_reserve_bytes < 0):

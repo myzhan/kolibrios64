@@ -1,0 +1,413 @@
+// Native constructor for Kol F Edit projects. See ced.cmm for the file layout.
+#include "../lib/gui.h"
+#include "../lib/fs.h"
+#include "../lib/keyboard.h"
+#include "ced.cmm"
+extern "C" const byte icons[];
+
+enum { X=128,Y=90,MAX_W=460,MAX_H=340, PROP=606, INK=0x202020,
+       BG=0xe9edf1, BLUE=0x245e91, WHITE=0xffffff, LIGHT=0xd5e6f8 };
+enum { IDLE, PROPERTY, FILE_NAME, OPEN, SAVE_AS };
+enum { NEW=2, LOAD, SAVE, AS, UNDO, REDO, REMOVE, COPY, PASTE, EXIT, CODE, EXPORT, EDITOR };
+static int tool,editing,property,replace_all,pending;
+static char edit[160];
+static int drag,anchor_x,anchor_y,start_x,start_y,start_w,start_h,changed;
+static int limit(int n,int lo,int hi) { return n<lo ? lo : n>hi ? hi : n; }
+static int canvas_w() { return limit(prop(form,4,MAX_W),64,MAX_W); }
+static int canvas_h() { return limit(prop(form,5,300),48,MAX_H); }
+
+static void text(int x,int y,const char *s,dword ink=INK) {
+    WriteText(x,y,0x90,ink,s);
+}
+static void clipped(int x,int y,const char *s,int columns,dword ink=INK) {
+    char buf[100];
+    copy_text(buf,s,limit(columns,0,99)+1);
+    text(x,y,buf,ink);
+}
+// Original 16 x 560 bottom-up BGR strip from programs/develop/kol_f_edit.
+static void icon(int index,int x,int y) {
+    for (int j=0;j<16;j++) for (int i=0;i<16;i++) {
+        const byte *p=icons+54+((559-index*16-j)*16+i)*3;
+        dword c=p[0]|(p[1]<<8)|(p[2]<<16);
+        if (c!=0xff00ff) frame[(y+j)*frame_w+x+i]=c;
+    }
+}
+static void button(int x,int y,int w,int id,int image,const char *label,bool active=false) {
+    dword bg=active ? BLUE : 0xd3dce6;
+    DefineButton(x,y,w,24,id,bg);
+    icon(image,x+4,y+4);
+    text(x+24,y+4,label,active ? WHITE : INK);
+}
+static void bounds(int i,int &x,int &y,int &w,int &h) {
+    int k=kind_of(i), f=left_field(k);
+    w=k==TEXT ? (int)cmm_length(field(i,0))*8 : prop(i,width_field(k),24);
+    h=k==TEXT ? 16 : k==RADIO ? w : k==EDIT ? 22 : prop(i,4,24);
+    w=limit(w,8,canvas_w());
+    h=limit(h,8,canvas_h());
+    x=limit(prop(i,f,0),0,canvas_w()-w);
+    y=limit(prop(i,f+1,0),0,canvas_h()-h);
+}
+static void position(int i,int x,int y) {
+    if (kind_of(i)==WINDOW) {
+        set_field(i,2,itoa(limit(x,0,65535)));
+        set_field(i,3,itoa(limit(y,0,65535)));
+        return;
+    }
+    int a,b,w,h;
+    bounds(i,a,b,w,h);
+    int f=left_field(kind_of(i));
+    set_field(i,f,itoa(limit(x,0,canvas_w()-w)));
+    set_field(i,f+1,itoa(limit(y,0,canvas_h()-h)));
+}
+static void resize_object(int w,int h) {
+    int k=kind_of(selected);
+    if (k==TEXT) return;
+    int x=0,y=0,a,b;
+    if (k!=WINDOW) bounds(selected,x,y,a,b);
+    int mw=k==WINDOW ? MAX_W : canvas_w()-x;
+    int mh=k==WINDOW ? MAX_H : canvas_h()-y;
+    if (k==RADIO && mh<mw) mw=mh;
+    set_field(selected,width_field(k),itoa(limit(w,k==WINDOW ? 64 : 8,mw)));
+    if (k!=EDIT && k!=RADIO) set_field(selected,k==WINDOW ? 5 : 4,itoa(limit(h,k==WINDOW ? 48 : 8,mh)));
+}
+static void add_object(int k,int x,int y,bool paste) {
+    if (count==MAX_OBJ) { status="Project full"; return; }
+    checkpoint();
+    int i=count++;
+    init_record(i,k);
+    if (paste) {
+        copy_bytes(object(i),clip,RECORD);
+        object(i)[204]=object(i)[205]=0;
+        write32(object(i)+TYPE_REF,0);
+    }
+    if (k==BUTTON) {
+        int id=3;
+        for (int j=0;j<i;j++) if (kind_of(j)==BUTTON && prop(j,0,0)>=id) id=prop(j,0,0)+1;
+        set_field(i,0,itoa(id));
+    }
+    index_objects();
+    choose(i);
+    position(i,x,y);
+    tool=0;
+}
+static void draw_object(int i) {
+    int k=kind_of(i),x,y,w,h;
+    bounds(i,x,y,w,h);
+    int available=canvas_w()-x;
+    x+=X; y+=Y;
+    if (k==BUTTON) {
+        if (object(i)[FLAGS]&1) {
+            // ced_constr.inc keeps transparent click targets visible in design mode.
+            dword color=prop(i,5,0x86b3da);
+            DrawRectangle3D(x,y,w-1,h-1,color,color);
+        } else {
+            DrawBar(x,y,w,h,prop(i,5,0x86b3da));
+            DrawRectangle3D(x,y,w-1,h-1,WHITE,0x455d74);
+        }
+    } else if (k==RECT) DrawBar(x,y,w,h,prop(i,0,0xb8cede));
+    else if (k==EDIT) {
+        DrawBar(x,y,w,h,prop(i,4,WHITE));
+        DrawRectangle3D(x,y,w-1,h-1,prop(i,6,BLUE),prop(i,6,BLUE));
+        clipped(x+4,y+3,field(i,10),(w-8)/8,prop(i,8,INK));
+    } else if (k==TEXT) {
+        const char *s=field(i,0);
+        char label[40];
+        if (*s==39 || *s==34) {
+            int n=0;
+            while (s[n+1] && s[n+1]!=*s) { label[n]=s[n+1]; ++n; }
+            label[n]=0;
+            s=label;
+        }
+        if (object(i)[FLAGS]&2) DrawBar(x,y,w,h,prop(i,4,WHITE));
+        clipped(x,y,s,available/8,prop(i,3,INK));
+    } else {
+        bool radio=k==RADIO;
+        int f=radio ? 3 : 6;
+        dword border=prop(i,f+1,BLUE);
+        DrawBar(x,y,w,h,prop(i,f,WHITE));
+        DrawRectangle3D(x,y,w-1,h-1,border,border);
+        if (radio) {
+            dword corner=prop(form,6,BG);
+            int r=(w<h ? w : h)/2;
+            for (int a=-r;a<r;a++) for (int b=-r;b<r;b++) {
+                int d=a*a+b*b;
+                if (d>r*r) DrawBar(x+r+a,y+r+b,1,1,corner);
+                else if (d>(r-1)*(r-1)) DrawBar(x+r+a,y+r+b,1,1,border);
+            }
+        } else if (object(i)[FLAGS]&1) DrawBar(x+3,y+3,w-6,h-6,border);
+        int gap=limit(prop(i,radio ? 7 : 5,6),0,available);
+        clipped(x+w+gap,y,field(i,f+3),(available-w-gap)/8,prop(i,f+2,INK));
+    }
+}
+static void preview() {
+    int w=canvas_w(),h=canvas_h();
+    DrawBar(120,56,476,388,0xb3c1ce);
+    DrawBar(X,Y-24,w,24,prop(form,7,0x50769a));
+    clipped(X+6,Y-20,window_title(),(w-10)/8,WHITE);
+    DrawBar(X,Y,w,h,prop(form,6,0xf4f5f6));
+    for (int n=0;n<total;n++) if (kind_of(visual[n])!=WINDOW) draw_object(visual[n]);
+    int x=0,y=0;
+    if (kind_of(selected)!=WINDOW) bounds(selected,x,y,w,h);
+    DrawRectangle3D(X+x-2,Y+y-2,w+3,h+3,BLUE,BLUE);
+    if (kind_of(selected)!=TEXT) DrawBar(X+x+w-3,Y+y+h-3,7,7,BLUE);
+}
+static void show_edit(int x,int y,int cols,const char *s,bool active) {
+    int n=(int)cmm_length(s);
+    if (active && n>=cols) s+=n-cols+1;
+    if (active && replace_all) DrawBar(x,y,cols*8,16,LIGHT);
+    clipped(x,y,s,cols);
+    if (active) DrawBar(x+(int)cmm_length(s)*8,y,1,16,BLUE);
+}
+#include "generator.cmm"
+
+static void draw() {
+    DefineAndDrawWindow(100,88,800,524,WINDOW_NORMAL,BG,"kol_f_edit - Form designer",0);
+    if (code_view) { draw_source(); return; }
+    button(8,6,68,NEW,12,"New");
+    button(80,6,72,LOAD,22,"Open");
+    button(156,6,72,SAVE,17,"Save");
+    button(232,6,86,AS,17,"Save as");
+    button(322,6,72,UNDO,33,"Undo");
+    button(398,6,72,REDO,34,"Redo");
+    button(474,6,72,COPY,30,"Copy");
+    button(550,6,76,PASTE,31,"Paste");
+    button(630,6,84,REMOVE,7,"Delete");
+    button(718,6,74,CODE,11,"Code");
+    text(10,34,"Project",BLUE);
+    DrawBar(80,33,710,18,WHITE);
+    show_edit(84,34,87,editing>=FILE_NAME ? edit : path,editing>=FILE_NAME);
+    text(10,59,"Controls",BLUE);
+    const int images[]={12,29,10,8,9,4,25};
+    for (int k=1;k<KINDS;k++) button(8,54+k*26,106,20+k,images[k],names[k],tool==k);
+    text(10,244,"Objects",BLUE);
+    DrawBar(8,264,106,198,WHITE);
+    for (int j=0;j<11 && j+page<total;j++) {
+        int i=visual[j+page],y=264+j*18;
+        if (i==selected) DrawBar(8,y,106,18,LIGHT);
+        text(10,y+1,itoa(j+page+1),BLUE);
+        WriteText(36,y+4,0x80,INK,names[kind_of(i)]);
+    }
+    preview();
+    int k=kind_of(selected);
+    text(PROP,60,"Properties",BLUE);
+    text(PROP+92,60,names[k]);
+    for (int f=0;f<fields(k);f++) {
+        int y=88+f*29;
+        text(PROP,y+2,labels[k][f]);
+        DrawBar(PROP+68,y,116,20,WHITE);
+        bool active=editing==PROPERTY && property==f;
+        show_edit(PROP+70,y+2,14,active ? edit : field(selected,f),active);
+    }
+    const char *toggle=k==CHECK ? "Checked" : k==BUTTON ? "Invisible" : k==EDIT ? "Focus" : k==TEXT ? "Fill text" : 0;
+    if (toggle) {
+        text(PROP,414,toggle);
+        text(PROP+120,414,(object(selected)[FLAGS]&(k==TEXT ? 2 : 1)) ? "[x]" : "[ ]",BLUE);
+    }
+    text(126,450,"Drag to move or resize. Arrows move, Shift + arrows resize.",BLUE);
+    text(10,476,editing==OPEN ? "Open path" : editing==SAVE_AS ? "Save as" : status,BLUE);
+    if (editing) text(300,476,"Enter applies    Esc cancels    Ctrl+A selects all");
+    else if (tool) text(300,476,"Click the form to place the selected control.");
+    else text(300,476,"Ctrl+Z Undo    Ctrl+Y Redo    Tab Next    Del Remove");
+    text(10,498,"F2 Save    F3 Open    F4 Path    F5 Code    Ctrl+N New    Ctrl+C Copy    Ctrl+V Paste    Esc Exit");
+}
+
+static void begin_edit(int mode,int f) {
+    editing=mode;
+    property=f;
+    tool=drag=pending=0;
+    copy_text(edit,mode==PROPERTY ? field(selected,f) : path,sizeof(edit));
+    replace_all=1;
+    status=mode==PROPERTY ? labels[kind_of(selected)][f] : "Project path";
+}
+static void apply_edit() {
+    if (editing==PROPERTY) {
+        checkpoint();
+        set_field(selected,property,edit);
+    } else if (*edit) {
+        if (editing==OPEN) open_form(edit);
+        else {
+            copy_text(path,edit,sizeof(path));
+            own_path=0;
+            status="Path changed";
+            if (editing==SAVE_AS) {
+                if (file_exists(path)) { pending=SAVE; status="F2 again to overwrite"; }
+                else save_form();
+            }
+        }
+    }
+    editing=0;
+}
+static void command(int id) {
+    if (editing) { apply_edit(); return; }
+    tool=drag=0;
+    if (id==CODE || id==EXPORT || id==EDITOR) {
+        if (id==CODE) {
+            pending=0;
+            if (code_view) { code_view=0; status="Form designer"; }
+            else code_view=generate_source();
+        } else if (code_view || (code_view=generate_source())) {
+            if (id==EXPORT) export_code();
+            else edit_code();
+        }
+        return;
+    }
+    if (dirty && (id==NEW || id==LOAD || id==EXIT) && pending!=id) {
+        pending=id;
+        status="Repeat to discard unsaved changes";
+        return;
+    }
+    if (id==SAVE && !own_path && pending!=SAVE && file_exists(path)) {
+        pending=SAVE;
+        status="F2 again to overwrite";
+        return;
+    }
+    pending=0;
+    if (id==NEW) new_form();
+    else if (id==LOAD) begin_edit(OPEN,0);
+    else if (id==SAVE) save_form();
+    else if (id==AS) begin_edit(SAVE_AS,0);
+    else if (id==EXIT) ExitProcess();
+    else if (id==UNDO || id==REDO) restore(id==UNDO ? 1 : 2);
+    else if (id==REMOVE) remove_object();
+    else if (id==COPY && kind_of(selected)!=WINDOW) {
+        copy_bytes(clip,object(selected),RECORD);
+        status="Control copied";
+    } else if (id==PASTE && identify(clip)>0) {
+        int k=identify(clip),f=left_field(k);
+        add_object(k,number((char *)clip+4+offsets[k][f],0)+12,
+                   number((char *)clip+4+offsets[k][f+1],0)+12,true);
+    } else if (id>20 && id<20+KINDS) {
+        tool=id-20;
+        status=names[tool];
+    }
+}
+static void on_key() {
+    GetKey();
+    int scan=key_scancode;
+    if (scan&128) return;
+    bool ctrl=(cmm_key>>40)&4;
+    if (editing) {
+        int n=(int)cmm_length(edit);
+        int cap=editing==PROPERTY ? room(kind_of(selected),property) : (int)sizeof(edit);
+        if (scan==1) { editing=0; status="Cancelled"; }
+        else if (scan==28) apply_edit();
+        else if (ctrl && scan==30) replace_all=1;
+        else if (scan==14 || scan==83) {
+            if (replace_all) edit[0]=0;
+            else if (n) edit[n-1]=0;
+            replace_all=0;
+        } else if (key_ascii>=32 && key_ascii<127 && !ctrl) {
+            if (replace_all) n=0;
+            replace_all=0;
+            if (n+1<cap) { edit[n]=(char)key_ascii; edit[n+1]=0; }
+        }
+        return;
+    }
+    if (scan==63 || (code_view && scan==1)) { command(CODE); return; }
+    if (scan==64) { command(EXPORT); return; }
+    if (scan==65) { command(EDITOR); return; }
+    if (code_view) {
+        if (scan==71) source_top=source_left=0;
+        else if (scan==79) scroll_code(source_lines,0);
+        else if (scan==73 || scan==81) scroll_code(scan==73 ? -SOURCE_ROWS : SOURCE_ROWS,0);
+        else scroll_code((scan==80)-(scan==72),8*((scan==77)-(scan==75)));
+        return;
+    }
+    if (scan==1 && tool) { tool=0; status="Cancelled"; }
+    else if (scan==1) command(EXIT);
+    else if (scan==60 || (ctrl && scan==31)) command(SAVE);
+    else if (scan==61 || (ctrl && scan==24)) command(LOAD);
+    else if (scan==62) begin_edit(FILE_NAME,0);
+    else if (ctrl && scan==49) command(NEW);
+    else if (ctrl && scan==44) command(UNDO);
+    else if (ctrl && scan==21) command(REDO);
+    else if (ctrl && scan==46) command(COPY);
+    else if (ctrl && scan==47) command(PASTE);
+    else if (scan==83) command(REMOVE);
+    else if (scan==15) {
+        for (int j=0;j<total;j++) if (visual[j]==selected) { choose(visual[(j+1)%total]); break; }
+    } else if (scan==28) begin_edit(PROPERTY,0);
+    else {
+        int dx=(scan==77)-(scan==75),dy=(scan==80)-(scan==72);
+        if (!dx && !dy) return;
+        int x=0,y=0,w=canvas_w(),h=canvas_h();
+        if (kind_of(selected)!=WINDOW) bounds(selected,x,y,w,h);
+        checkpoint();
+        if ((cmm_key>>40)&3) resize_object(w+dx,h+dy);
+        else position(selected,kind_of(selected)==WINDOW ? prop(selected,2,0)+dx : x+dx,
+                              kind_of(selected)==WINDOW ? prop(selected,3,0)+dy : y+dy);
+    }
+}
+static void on_mouse() {
+    mouse.get();
+    if (code_view) { scroll_code(mouse.vert*3,0); return; }
+    int x=mouse.x,y=mouse.y;
+    if (mouse.vert && x>=8 && x<114 && y>=264 && y<462) {
+        page=limit(page+mouse.vert*3,0,total>11 ? total-11 : 0);
+        return;
+    }
+    if (!(mouse.buttons&0x101)) { drag=0; return; }
+    if (!(mouse.buttons&0x100)) {
+        if (!drag) return;
+        int dx=x-anchor_x,dy=y-anchor_y;
+        if (!changed && !dx && !dy) return;
+        if (!changed) checkpoint();
+        changed=1;
+        if (drag==1) position(selected,start_x+dx,start_y+dy);
+        else resize_object(start_w+dx,start_h+dy);
+        return;
+    }
+    drag=pending=0;
+    if (editing) { apply_edit(); return; }
+    if (x>=80 && x<790 && y>=33 && y<52) { begin_edit(FILE_NAME,0); return; }
+    if (x>=8 && x<114 && y>=264 && y<462) {
+        int n=page+(y-264)/18;
+        if (n<total) choose(visual[n]);
+        tool=0;
+        return;
+    }
+    int k=kind_of(selected);
+    if (x>=PROP && x<790) {
+        if (y>=88 && y<88+29*fields(k)) begin_edit(PROPERTY,(y-88)/29);
+        else if (y>=414 && y<432 && (k==CHECK || k==BUTTON || k==TEXT || k==EDIT)) {
+            checkpoint();
+            object(selected)[FLAGS]^=k==TEXT ? 2 : 1;
+        }
+        return;
+    }
+    anchor_x=x; anchor_y=y;
+    x-=X; y-=Y;
+    start_x=start_y=changed=0;
+    start_w=canvas_w(); start_h=canvas_h();
+    if (k!=WINDOW) bounds(selected,start_x,start_y,start_w,start_h);
+    int dx=x-start_x-start_w,dy=y-start_y-start_h;
+    if (!tool && k!=TEXT && dx>=-3 && dx<=3 && dy>=-3 && dy<=3) { drag=2; return; }
+    if (x<0 || y<0 || x>=canvas_w() || y>=canvas_h()) return;
+    if (tool) { add_object(tool,x,y,false); return; }
+    for (int j=total-1;j>=0;j--) {
+        int i=visual[j];
+        if (kind_of(i)==WINDOW) continue;
+        bounds(i,start_x,start_y,start_w,start_h);
+        if (x>=start_x && x<start_x+start_w && y>=start_y && y<start_y+start_h) {
+            choose(i);
+            drag=1;
+            return;
+        }
+    }
+    choose(form);
+}
+void main(char *args) {
+    new_form();
+    if (args && *args) open_form(args);
+    SetEventMask(EVM_REDRAW+EVM_BUTTON+EVM_KEY+EVM_MOUSE);
+    loop() {
+        draw();
+        int event=WaitEvent();
+        if (event==evKey) on_key();
+        else if (event==evMouse) on_mouse();
+        else if (event==evButton) {
+            int id=GetButtonID();
+            command(id==1 ? EXIT : id);
+        }
+    }
+}

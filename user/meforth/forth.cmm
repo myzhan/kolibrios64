@@ -1,0 +1,647 @@
+// Kolibri meForth, after SPForth/meforth.ASM, amain.asm and src/MEFORTH.F.
+// Cells hold 64-bit values. Addresses are offsets in the Forth data space.
+// Colon definitions compile to a separate instruction stream. Neither a
+// number nor an execution token is ever used as a machine code pointer.
+typedef unsigned long Cell;
+static_assert(sizeof(Cell)==8,"meForth needs 64-bit cells");
+enum { Stack=1024, Calls=256, MaxLoops=128, MaxWords=768, MaxCode=16384,
+       Memory=131072, Radix=8, Pad=16, WordBuf=1040, DataStart=1304,
+       FileLimit=65536, Sources=6, MaxName=47 };
+enum Operation {
+    Dup,Drop,Swap,Over,Rot,MinusRot,Tuck,Nip,TwoDup,TwoSwap,TwoDrop,TwoOver,
+    QuestionDup,Pick,Roll,Depth,Clear,ToR,FromR,ReadR,
+    Add,Sub,Mul,Divide,Modulo,DivMod,Negate,Absolute,OnePlus,OneMinus,
+    Twice,Half,Minimum,Maximum,And,Or,Xor,Invert,LeftShift,RightShift,
+    Equal,Unequal,Less,Greater,LessEq,GreaterEq,ULess,UGreater,Within,
+    Zero,Nonzero,Negative,Positive,Nonpositive,Nonnegative,
+    Dot,UDot,HDot,DotStack,Emit,Cr,Space,Spaces,Type,Page,Key,Words,Bye,
+    Canvas,PaintLabel,PaintButton,WaitMessage,ReadKey,ReadButton,PlayNote,ConsoleWindow,
+    Base,Decimal,Hex,Binary,TrueFlag,FalseFlag,Blank,CellSize,Cells,CellPlus,
+    Here,Allot,Comma,CComma,Align,Aligned,Fetch,Store,CStore,CFetch,PlusStore,
+    TwoFetch,TwoStore,Move,Fill,Erase,Count,Word,PadAddr,Chars,CharPlus,
+    Constant,Variable,Create,Value,To,Tick,BracketTick,Execute,Char,BracketChar,
+    Str,Counted,Print,Include,Included,Evaluate,Recurse,Definition,Noname,Finish,
+    Condition,Otherwise,Then,Begin,Again,Until,While,Repeat,Do,QDo,Loop,PlusLoop,
+    Leave,Index,OuterIndex,Unloop,Exit,Does,Immediate,Literal,CompileOff,CompileOn,
+    // Private instructions.
+    Number,Colon,Body,Assignment,Jump,JumpZero,EnterLoop,EnterQ,Step,StepBy,BreakLoop,Dispatch
+};
+struct Builtin { char name[16]; int op,need; };
+static const Builtin builtins[]={
+    {"DUP",Dup,1},{"DROP",Drop,1},{"SWAP",Swap,2},{"OVER",Over,2},
+    {"ROT",Rot,3},{"-ROT",MinusRot,3},{"TUCK",Tuck,2},{"NIP",Nip,2},
+    {"2DUP",TwoDup,2},{"2SWAP",TwoSwap,4},{"2DROP",TwoDrop,2},{"2OVER",TwoOver,4},
+    {"?DUP",QuestionDup,1},{"PICK",Pick,1},{"ROLL",Roll,1},{"DEPTH",Depth,0},
+    {"CLEAR",Clear,0},{">R",ToR,1},{"R>",FromR,0},{"R@",ReadR,0},
+    {"+",Add,2},{"-",Sub,2},{"*",Mul,2},{"/",Divide,2},{"MOD",Modulo,2},
+    {"/MOD",DivMod,2},{"NEGATE",Negate,1},{"ABS",Absolute,1},{"1+",OnePlus,1},
+    {"1-",OneMinus,1},{"2*",Twice,1},{"2/",Half,1},{"MIN",Minimum,2},{"MAX",Maximum,2},
+    {"AND",And,2},{"OR",Or,2},{"XOR",Xor,2},{"INVERT",Invert,1},{"NOT",Invert,1},
+    {"LSHIFT",LeftShift,2},{"RSHIFT",RightShift,2},{"<<",LeftShift,2},{">>",RightShift,2},
+    {"=",Equal,2},{"<>",Unequal,2},{"<",Less,2},{">",Greater,2},{"<=",LessEq,2},
+    {">=",GreaterEq,2},{"U<",ULess,2},{"U>",UGreater,2},{"WITHIN",Within,3},
+    {"0=",Zero,1},{"0<>",Nonzero,1},{"0<",Negative,1},{"0>",Positive,1},
+    {"0<=",Nonpositive,1},{"0>=",Nonnegative,1},
+    {".",Dot,1},{"U.",UDot,1},{"H.",HDot,1},{".S",DotStack,0},{"EMIT",Emit,1},
+    {"CR",Cr,0},{"SPACE",Space,0},{"SPACES",Spaces,1},{"TYPE",Type,2},
+    {"PAGE",Page,0},{"KEY",Key,0},{"WORDS",Words,0},{"BYE",Bye,0},
+    {"K-WND",Canvas,3},{"K-PRINT",PaintLabel,5},{"K-BUTTON",PaintButton,6},
+    {"K-EVENT",WaitMessage,0},{"K-KEY",ReadKey,0},{"K-BTN",ReadButton,0},
+    {"K-NOTE",PlayNote,2},{"WINDOW",ConsoleWindow,0},
+    {"BASE",Base,0},{"DECIMAL",Decimal,0},{"HEX",Hex,0},{"BINARY",Binary,0},
+    {"TRUE",TrueFlag,0},{"FALSE",FalseFlag,0},{"BL",Blank,0},{"CELL",CellSize,0},
+    {"CELLS",Cells,1},{"CELL+",CellPlus,1},{"CHARS",Chars,1},{"CHAR+",CharPlus,1},
+    {"HERE",Here,0},{"ALLOT",Allot,1},{",",Comma,1},{"C,",CComma,1},
+    {"ALIGN",Align,0},{"ALIGNED",Aligned,1},{"@",Fetch,1},{"!",Store,2},
+    {"C!",CStore,2},{"C@",CFetch,1},{"+!",PlusStore,2},{"2@",TwoFetch,1},
+    {"2!",TwoStore,3},{"MOVE",Move,3},{"CMOVE",Move,3},{"FILL",Fill,3},
+    {"ERASE",Erase,2},{"COUNT",Count,1},{"WORD",Word,1},{"PAD",PadAddr,0},
+    {"CONSTANT",Constant,1},{"VARIABLE",Variable,0},{"CREATE",Create,0},
+    {"VALUE",Value,1},{"TO",To,0},{"'",Tick,0},{"[']",BracketTick,0},
+    {"EXECUTE",Execute,1},{"CHAR",Char,0},{"[CHAR]",BracketChar,0},
+    {"S\"",Str,0},{"C\"",Counted,0},{"$\"",Counted,0},{".\"",Print,0},
+    {"INCLUDE",Include,0},{"INCLUDED",Included,2},{"EVALUATE",Evaluate,2},
+    {"RECURSE",Recurse,0},{":",Definition,0},{":NONAME",Noname,0},{";",Finish,0},
+    {"IF",Condition,0},{"ELSE",Otherwise,0},{"THEN",Then,0},{"BEGIN",Begin,0},
+    {"AGAIN",Again,0},{"UNTIL",Until,0},{"WHILE",While,0},{"REPEAT",Repeat,0},
+    {"DO",Do,0},{"?DO",QDo,0},{"LOOP",Loop,0},{"+LOOP",PlusLoop,0},
+    {"LEAVE",Leave,0},{"I",Index,0},{"J",OuterIndex,0},{"UNLOOP",Unloop,0},
+    {"EXIT",Exit,0},{"DOES>",Does,0},{"IMMEDIATE",Immediate,0},
+    {"LITERAL",Literal,0},{"[",CompileOff,0},{"]",CompileOn,0}
+};
+struct Entry { char name[MaxName+1]; int op,need,tail; bool immediate; Cell arg; };
+struct Instruction { int op; Cell arg; };
+struct LoopState { Cell index,limit; int after; };
+struct ReturnPoint { int pc,loops; };
+struct Mark { int kind,at,leave; };
+static Entry dictionary[MaxWords];
+static Instruction code[MaxCode];
+static Cell data[Stack],returns[Stack];
+static LoopState loops[MaxLoops];
+static ReturnPoint calls[Calls];
+static Mark marks[MaxLoops];
+static byte memory[Memory];
+static int sp,rp,lp,cp,mp,here,words,used,building,savedHere,savedUsed;
+static int inputDepth,comments,budget,outputLeft,workingDir;
+static bool bracket,quit;
+static const char *problem,*input;
+static char token[MaxName+1];
+static char sourceFiles[Sources][FileLimit+1],pathname[4096];
+
+static void fail(const char *message) { if (!problem) problem=message; }
+static void say(const char *s,int n) {
+    if (n>outputLeft) {fail("output limit");return;}
+    outputLeft-=n;
+    writeText(s,n);
+}
+static void putsF(const char *s) {int n=0;while (s[n]) n++;say(s,n);}
+static void push(Cell n) {
+    if (sp==Stack) fail("stack overflow");
+    else data[sp++]=n;
+}
+static Cell pop() {
+    if (!sp) {fail("stack underflow");return 0;}
+    return data[--sp];
+}
+static bool valid(Cell a,Cell n) {
+    if (a<Radix || a>Memory || n>Memory-a) {fail("invalid address");return false;}
+    return true;
+}
+static Cell fetch(Cell a) {
+    Cell n=0;
+    if (valid(a,8)) for (int i=7;i>=0;i--) n=(n<<8)|memory[a+i];
+    return n;
+}
+static void store(Cell a,Cell n) {
+    if (valid(a,8)) for (int i=0;i<8;i++) {memory[a+i]=(byte)n;n>>=8;}
+}
+static int allot(Cell n) {
+    int a=here;
+    if (n>(Cell)(Memory-here)) {fail("data space full");return 0;}
+    here+=(int)n;
+    return a;
+}
+static int radix() {
+    Cell b=fetch(Radix);
+    if (b<2 || b>36) {store(Radix,10);fail("invalid base");return 10;}
+    return (int)b;
+}
+static char upper(char c) {return c>='a' && c<='z' ? c-32 : c;}
+static void show(Cell n,int b,bool sign) {
+    char buf[66];int i=66;
+    bool negative=sign && (long)n<0;
+    if (negative) n=0-n;
+    do {buf[--i]="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[n%b];n/=b;} while(n);
+    if (negative) buf[--i]='-';
+    say(buf+i,66-i);
+    putsF(" ");
+}
+static bool parseNumber(Cell *result) {
+    const char *s=token;
+    int b=radix();
+    bool neg=*s=='-';
+    if (neg) ++s;
+    if (*s=='$') {b=16;s++;}
+    else if (*s=='%') {b=2;s++;}
+    else if (*s=='#') {b=10;s++;}
+    else if (*s=='0' && upper(s[1])=='X') {b=16;s+=2;}
+    if (!*s) return false;
+    Cell n=0;
+    while (*s) {
+        int c=upper(*s++);
+        int d=c>='0' && c<='9' ? c-'0' : c>='A' && c<='Z' ? c-'A'+10 : 99;
+        if (d>=b) return false;
+        n=n*b+d;
+    }
+    *result=neg ? 0-n : n;
+    return true;
+}
+static bool nextToken() {
+    while (*input) {
+        if (comments) {if (*input++==')') comments=0;continue;}
+        if ((byte)*input<=32) {input++;continue;}
+        if (*input=='\\') {while (*input && *input!='\n') input++;continue;}
+        if (*input=='(' && (byte)input[1]<=32) {comments=1;input++;continue;}
+        int i=0;
+        while ((byte)*input>32) {
+            if (i==MaxName) {fail("name too long");return false;}
+            token[i++]=*input++;
+        }
+        token[i]=0;
+        return true;
+    }
+    return false;
+}
+static int lookup() {
+    for (int i=words;i;i--) {
+        if (i==building) continue;
+        int k=0;
+        while (token[k] && upper(token[k])==dictionary[i].name[k]) k++;
+        if (token[k]==dictionary[i].name[k]) return i;
+    }
+    return 0;
+}
+static int add(const char *name,int op,int need,Cell arg) {
+    if (words+1==MaxWords) {fail("dictionary full");return 0;}
+    Entry *e=dictionary+(++words);
+    int i=0;
+    while (name[i]) {e->name[i]=upper(name[i]);i++;}
+    e->name[i]=0;
+    e->op=op;e->need=need;e->arg=arg;e->tail=0;e->immediate=false;
+    return words;
+}
+static void emitOp(int op,Cell arg) {
+    if (used==MaxCode) {fail("code space full");return;}
+    code[used++]={op,arg};
+}
+static void literal(Cell n) {
+    if (building && !bracket) emitOp(Number,n);else push(n);
+}
+static void evaluate(const char *s);
+static void includeSource(const char *path,bool optional);
+
+static void requireName() {
+    if (!nextToken()) fail("expected a name");
+}
+static void newWord(int op) {
+    requireName();
+    if (problem) return;
+    if (op==Create || op==Variable) {
+        here=(here+7)&~7;
+        int a=here;
+        if (op==Variable) {allot(8);if (problem) return;store(a,0);}
+        add(token,Body,0,a);
+    } else add(token,op==Value ? Value : Number,0,pop());
+}
+static void interpretText(Cell a,Cell n,int op) {
+    if (!valid(a,n)) return;
+    if (op==Included) {
+        if (!n || n>=sizeof pathname) {fail("bad path");return;}
+        for (int i=0;i<(int)n;i++) pathname[i]=(char)memory[a+i];
+        pathname[n]=0;
+        includeSource(pathname,false);
+    } else {
+        if (n>FileLimit || inputDepth==Sources) {fail("source limit");return;}
+        char *line=sourceFiles[inputDepth++];
+        for (int i=0;i<(int)n;i++) line[i]=(char)memory[a+i];
+        line[n]=0;
+        evaluate(line);
+        inputDepth--;
+    }
+}
+static void arithmetic(int op) {
+    Cell b=pop(),a=pop();
+    long x=(long)a,y=(long)b;
+    switch(op) {
+        case Add: push(a+b);break;
+        case Sub: push(a-b);break;
+        case Mul: push(a*b);break;
+        case Divide: case Modulo: case DivMod:
+            if (!b) {fail("division by zero");break;}
+            if (a==(1UL<<63) && y==-1) {fail("division overflow");break;}
+            if (op!=Divide) push(x%y);
+            if (op!=Modulo) push(x/y);
+            break;
+        case Minimum: push(x<y?a:b);break;
+        case Maximum: push(x>y?a:b);break;
+        case And: push(a&b);break;
+        case Or: push(a|b);break;
+        case Xor: push(a^b);break;
+        case LeftShift: push(b<64?a<<b:0);break;
+        case RightShift: push(b<64?a>>b:0);break;
+        case Equal: push(-(x==y));break;
+        case Unequal: push(-(x!=y));break;
+        case Less: push(-(x<y));break;
+        case Greater: push(-(x>y));break;
+        case LessEq: push(-(x<=y));break;
+        case GreaterEq: push(-(x>=y));break;
+        case ULess: push(-(a<b));break;
+        case UGreater: push(-(a>b));break;
+    }
+}
+#include "window.cmm"
+static void primitive(int op) {
+    if (op>=Canvas && op<=ConsoleWindow) {graphic(op);return;}
+    Cell a,b,n;
+    switch(op) {
+        case Dup: push(data[sp-1]);break;
+        case Drop: sp--;break;
+        case Swap: a=pop();b=pop();push(a);push(b);break;
+        case Over: push(data[sp-2]);break;
+        case Rot: a=pop();b=pop();n=pop();push(b);push(a);push(n);break;
+        case MinusRot: a=pop();b=pop();n=pop();push(a);push(n);push(b);break;
+        case Tuck: a=pop();b=pop();push(a);push(b);push(a);break;
+        case Nip: a=pop();sp--;push(a);break;
+        case TwoDup: case TwoOver: {
+            int i=sp-(op==TwoDup?2:4);push(data[i]);push(data[i+1]);break;
+        }
+        case TwoSwap:
+            for (int i=sp-4;i<sp-2;i++) {a=data[i];data[i]=data[i+2];data[i+2]=a;}
+            break;
+        case TwoDrop: sp-=2;break;
+        case QuestionDup: if (data[sp-1]) push(data[sp-1]);break;
+        case Pick: case Roll: {
+            n=pop();
+            if (n>=(Cell)sp) {fail("stack underflow");break;}
+            int i=sp-1-(int)n;a=data[i];
+            if (op==Roll) {--sp;for (;i<sp;i++) data[i]=data[i+1];}
+            push(a);break;
+        }
+        case Depth: push(sp);break;
+        case Clear: sp=0;break;
+        case ToR: if (rp==Stack) fail("return stack overflow");else returns[rp++]=pop();break;
+        case FromR: case ReadR:
+            if (!rp) fail("return stack underflow");
+            else {push(returns[rp-1]);if (op==FromR) rp--;}
+            break;
+        case Negate: push(0-pop());break;
+        case Absolute: a=pop();push((long)a<0?0-a:a);break;
+        case OnePlus: case CharPlus: push(pop()+1);break;
+        case OneMinus: push(pop()-1);break;
+        case Twice: push(pop()*2);break;
+        case Half: push((long)pop()>>1);break;
+        case Invert: push(~pop());break;
+        case Within: b=pop();a=pop();push(-(pop()-a<b-a));break;
+        case Zero: push(-(pop()==0));break;
+        case Nonzero: push(-(pop()!=0));break;
+        case Negative: push(-((long)pop()<0));break;
+        case Positive: push(-((long)pop()>0));break;
+        case Nonpositive: push(-((long)pop()<=0));break;
+        case Nonnegative: push(-((long)pop()>=0));break;
+        case Dot: case UDot: case HDot: show(pop(),op==HDot?16:radix(),op==Dot);break;
+        case DotStack: for (int i=0;i<sp && !problem;i++) show(data[i],radix(),true);break;
+        case Emit: {char c=(char)pop();say(&c,1);break;}
+        case Cr: putsF("\r\n");break;
+        case Space: putsF(" ");break;
+        case Spaces: n=pop();while ((long)n>0 && !problem) {putsF(" ");--n;}break;
+        case Type: n=pop();a=pop();if (valid(a,n)) say((const char *)memory+a,(int)n);break;
+        case Key: consoleWindow();push(readKey());break;
+        case Page: clearScreen();break;
+        case Words: for (int i=words;i>0 && !problem;i--) {putsF(dictionary[i].name);putsF(" ");}break;
+        case Bye: quit=true;break;
+        case Base: push(Radix);break;
+        case Decimal: store(Radix,10);break;
+        case Hex: store(Radix,16);break;
+        case Binary: store(Radix,2);break;
+        case TrueFlag: push(-1);break;
+        case FalseFlag: push(0);break;
+        case Blank: push(32);break;
+        case CellSize: push(8);break;
+        case Cells: push(pop()*8);break;
+        case CellPlus: push(pop()+8);break;
+        case Chars: break;
+        case Here: push(here);break;
+        case Allot: allot(pop());break;
+        case Comma: a=pop();b=allot(8);if (b) store(b,a);break;
+        case CComma: a=pop();b=allot(1);if (b) memory[b]=(byte)a;break;
+        case Align: here=(here+7)&~7;break;
+        case Aligned: push((pop()+7)&~7UL);break;
+        case Fetch: push(fetch(pop()));break;
+        case Store: a=pop();store(a,pop());break;
+        case PlusStore: a=pop();store(a,fetch(a)+pop());break;
+        case CStore: a=pop();b=pop();if (valid(a,1)) memory[a]=(byte)b;break;
+        case CFetch: a=pop();if (valid(a,1)) push(memory[a]);break;
+        case TwoFetch: a=pop();if (valid(a,16)) {push(fetch(a+8));push(fetch(a));}break;
+        case TwoStore: a=pop();if (valid(a,16)) {store(a,pop());store(a+8,pop());}break;
+        case Move:
+            n=pop();b=pop();a=pop();
+            if (valid(a,n) && valid(b,n)) for (int i=0;i<(int)n;i++) {
+                int k=b>a ? (int)n-1-i : i;memory[b+k]=memory[a+k];
+            }
+            break;
+        case Fill: case Erase:
+            b=op==Fill?pop():0;n=pop();a=pop();
+            if (valid(a,n)) for (int i=0;i<(int)n;i++) memory[a+i]=(byte)b;
+            break;
+        case Count: a=pop();if (valid(a,1)) {push(a+1);push(memory[a]);}break;
+        case PadAddr: push(Pad);break;
+        case Word: {
+            char sep=(char)pop();int i=0;
+            while (*input && *input==sep) ++input;
+            while (*input && *input!=sep && *input!='\n' && *input!='\r') {
+                if (i==255) {fail("word too long");return;}
+                memory[WordBuf+(++i)]=*input++;
+            }
+            memory[WordBuf]=(byte)i;push(WordBuf);break;
+        }
+        case Create: case Variable: case Constant: case Value: newWord(op);break;
+        case Char: requireName();if (!problem) push((byte)token[0]);break;
+        case Tick:
+            requireName();a=lookup();
+            if (!a) fail("unknown word");else push(a);break;
+        case Include: {
+            while (*input && (byte)*input<=32) input++;
+            int i=0;
+            while ((byte)*input>32) {
+                if (i==4095) {fail("path too long");return;}
+                pathname[i++]=*input++;
+            }
+            pathname[i]=0;
+            if (i) includeSource(pathname,false);else fail("expected file");
+            break;
+        }
+        case Included: case Evaluate: n=pop();a=pop();interpretText(a,n,op);break;
+        case Index: case OuterIndex:
+            if (lp<(op==Index?1:2)) fail("no active loop");
+            else push(loops[lp-(op==Index?1:2)].index);
+            break;
+        case Unloop: if (!lp) fail("no active loop");else lp--;break;
+        default: arithmetic(op);
+    }
+}
+
+// The Forth return stack is separate from interpreter continuations and
+// DO indices. Nested INCLUDED/EVALUATE cannot return into their caller.
+static void run(int id) {
+    int pc=-1,base=cp,oldLoops=lp,created=0;
+    while (!problem && !quit) {
+        if (--budget<0) {fail("execution limit");break;}
+        Instruction inst;
+        if (id) {inst={Dispatch,(Cell)id};id=0;}
+        else if (pc<0) break;
+        else if (pc>=used) {fail("bad definition");break;}
+        else inst=code[pc++];
+        int op=inst.op;
+        Cell a=inst.arg;
+        if (op==Dispatch) {
+            if (!a || a>(Cell)words || a==(Cell)building) {fail("invalid token");break;}
+            Entry *e=dictionary+a;
+            if (sp<e->need) {fail("stack underflow");break;}
+            op=e->op;
+            if (op==Body) {
+                push(e->arg);
+                if (!e->tail) continue;
+            }
+            if (op==Colon || op==Body) {
+                if (cp==Calls) {fail("call stack overflow");break;}
+                calls[cp++]={pc,lp};
+                pc=op==Body?e->tail:(int)e->arg;
+            } else if (op==Number || (op==Value && !e->need)) push(e->arg);
+            else if (op==Execute) {
+                Cell xt=pop();
+                if (!xt || xt>(Cell)words) fail("invalid token");else id=(int)xt;
+            } else if ((op>=BracketChar && op<=Print) || (op>=Recurse && op<=Leave) || op>=Exit || op==To || op==BracketTick)
+                fail("compile-only word");
+            else {
+                primitive(op);
+                if (op==Create) created=words;
+            }
+        } else if (op==Number) push(a);
+        else if (op==Assignment) {
+            if (!sp) fail("stack underflow");
+            else dictionary[a].arg=pop();
+        }
+        else if (op==Jump) pc=(int)a;
+        else if (op==JumpZero) {if (!pop()) pc=(int)a;}
+        else if (op==Exit || op==Does) {
+            if (op==Does) {
+                if (!created || dictionary[created].op!=Body) {fail("DOES> needs CREATE");break;}
+                dictionary[created].tail=pc;
+            }
+            if (cp==base) break;
+            ReturnPoint f=calls[--cp];
+            pc=f.pc;lp=f.loops;
+        } else if (op==EnterLoop || op==EnterQ) {
+            Cell start=pop(),limit=pop();
+            if (op==EnterQ && start==limit) pc=(int)a;
+            else if (lp==MaxLoops) fail("loop stack overflow");
+            else loops[lp++]={start,limit,(int)a};
+        } else if (op==Step || op==StepBy || op==BreakLoop) {
+            if (lp<=oldLoops) {fail("no active loop");break;}
+            LoopState *f=loops+lp-1;
+            if (op==BreakLoop) {pc=f->after;lp--;continue;}
+            Cell inc=op==Step ? 1 : pop();
+            Cell before=f->index-f->limit;
+            f->index+=inc;
+            // A negative +LOOP includes the limit, a positive one stops there.
+            bool crossed=(long)inc<0 ? before<0-inc : (Cell)(-before-1)<inc;
+            if (crossed) lp--;else pc=(int)a;
+        }
+    }
+    cp=base;lp=oldLoops;
+}
+
+static void mark(int kind,int at) {
+    if (mp==MaxLoops) {fail("control stack overflow");return;}
+    marks[mp++]={kind,at,-1};
+}
+static void resolveLeaves(int pos) {
+    while (pos>=0) {
+        int prior=(int)code[pos].arg;
+        code[pos].arg=used;
+        pos=prior;
+    }
+}
+static void control(int op) {
+    if (!building || bracket) {fail("compile-only word");return;}
+    int kind=mp ? marks[mp-1].kind : -1;
+    if (op==Finish && !mp) {
+        emitOp(Exit,0);
+        if (problem) return;
+        if (!dictionary[building].name[0]) push(building);
+        building=0;
+    } else if (op==Recurse) emitOp(Dispatch,building);
+    else if (op==Literal) emitOp(Number,pop());
+    else if (op==Exit || op==Does) emitOp(op,0);
+    else if (op==Condition) {mark(op,used);emitOp(JumpZero,0);}
+    else if (op==Otherwise && kind==Condition) {
+        code[marks[--mp].at].arg=used+1;
+        mark(op,used);emitOp(Jump,0);
+    } else if (op==Then && (kind==Condition || kind==Otherwise)) code[marks[--mp].at].arg=used;
+    else if (op==Begin) mark(op,used);
+    else if ((op==Until || op==Again) && kind==Begin) {
+        Mark m=marks[--mp];
+        emitOp(op==Until?JumpZero:Jump,m.at);
+        resolveLeaves(m.leave);
+    } else if (op==While && kind==Begin) {mark(op,used);emitOp(JumpZero,0);}
+    else if (op==Repeat && kind==While) {
+        int skip=marks[--mp].at;
+        Mark m=marks[--mp];
+        emitOp(Jump,m.at);code[skip].arg=used;
+        resolveLeaves(m.leave);
+    } else if (op==Do || op==QDo) {mark(Do,used);emitOp(op==Do?EnterLoop:EnterQ,0);}
+    else if ((op==Loop || op==PlusLoop) && kind==Do) {
+        int at=marks[--mp].at;
+        emitOp(op==Loop?Step:StepBy,at+1);
+        code[at].arg=used;
+    } else if (op==Leave) {
+        for (int j=mp-1;j>=0;j--) {
+            if (marks[j].kind==Do) {emitOp(BreakLoop,0);return;}
+            // meForth's autoload.f also uses LEAVE inside BEGIN WHILE.
+            if (marks[j].kind==Begin) {
+                int previous=marks[j].leave;
+                marks[j].leave=used;
+                emitOp(Jump,previous);
+                return;
+            }
+        }
+        fail("LEAVE without loop");
+    } else fail("unbalanced control flow");
+}
+
+static void quoted(int op) {
+    if (*input==' ' || *input=='\t') input++;
+    const char *begin=input;
+    while (*input && *input!='"') input++;
+    if (!*input) {fail("missing quote");return;}
+    int n=(int)(input-begin);input++;
+    if (op==Print && (!building || bracket)) {say(begin,n);return;}
+    if (op==Counted && n>255) {fail("string too long");return;}
+    int a=allot(op==Counted?256:n+1);
+    if (problem) return;
+    literal(a);
+    if (op==Counted) memory[a++]=(byte)n;
+    for (int i=0;i<n;i++) memory[a+i]=begin[i];
+    if (op!=Counted) {
+        memory[a+n]=0;
+        literal(n);
+        if (op==Print) {
+            int i=1;while (dictionary[i].op!=Type) i++;
+            emitOp(Dispatch,i);
+        }
+    }
+}
+
+static void evaluate(const char *s) {
+    const char *outer=input;
+    input=s;
+    while (!quit && !problem && nextToken()) {
+        if (--budget<0) {fail("execution limit");break;}
+        int id=lookup();
+        if (!id) {
+            Cell n;
+            if (parseNumber(&n)) literal(n);
+            else fail("unknown word");
+            continue;
+        }
+        Entry *e=dictionary+id;
+        int op=e->op;
+        if (op==Definition || op==Noname) {
+            if (building) {fail("nested definition");break;}
+            if (op==Definition) requireName();
+            if (problem) break;
+            savedHere=here;savedUsed=used;
+            building=add(op==Definition ? token : "",Colon,0,used);
+        } else if (op==Immediate) {
+            if (building || words<=(int)(sizeof builtins/sizeof *builtins)) fail("no definition");
+            else dictionary[words].immediate=true;
+        } else if (op==CompileOff || op==CompileOn) {
+            if (!building) fail("no definition");else bracket=op==CompileOff;
+        } else if (op==BracketTick || op==BracketChar || op==To) {
+            requireName();
+            if (problem) break;
+            int target=lookup();
+            if (op==BracketChar) literal((byte)token[0]);
+            else if (!target) fail("unknown word");
+            else if (op==BracketTick) literal(target);
+            else if (dictionary[target].op!=Value || dictionary[target].need) fail("not a value");
+            else if (building && !bracket) emitOp(Assignment,target);
+            else if (sp) dictionary[target].arg=pop();
+            else fail("stack underflow");
+        } else if (op==Str || op==Counted || op==Print) quoted(op);
+        else if (op==Recurse || op==Finish || (op>=Condition && op<=Leave) ||
+                 op==Exit || op==Does || op==Literal) control(op);
+        else if (building && !bracket && !e->immediate) emitOp(Dispatch,id);
+        else run(id);
+    }
+    input=outer;
+}
+
+static void includeSource(const char *path,bool optional) {
+    if (inputDepth==Sources) {fail("source nesting limit");return;}
+    if (workingDir && path[0] && path[0]!='/' && path[1]!=':') {
+        int prefix=memory[workingDir],n=0;
+        while (path[n]) n++;
+        if (n+prefix>4095) {fail("path too long");return;}
+        // INCLUDE may already be using pathname, so move the suffix first.
+        for (int i=n;i>=0;i--) pathname[prefix+i]=path[i];
+        for (int i=0;i<prefix;i++) pathname[i]=memory[workingDir+1+i];
+        path=pathname;
+    }
+    char *buffer=sourceFiles[inputDepth];
+    long n=readSource(path,buffer,FileLimit);
+    if (optional && n==-3) return;
+    if (n<0 || n>FileLimit) {fail("cannot read source (64 KiB max)");return;}
+    for (long i=0;i<n;i++) if (!buffer[i]) {fail("binary source");return;}
+    buffer[n]=0;
+    int prior=building;
+    inputDepth++;
+    evaluate(buffer);
+    inputDepth--;
+    if (!prior && (building || comments)) fail("unfinished source");
+}
+
+static void resetBudget() {budget=1000000;outputLeft=65536;}
+static void recover() {
+    if (building) {words=building-1;used=savedUsed;here=savedHere;}
+    sp=rp=cp=lp=mp=building=comments=0;
+    bracket=false;problem=0;
+}
+static void initForth() {
+    here=DataStart;store(Radix,10);
+    for (const Builtin &b:builtins) add(b.name,b.op,b.need,0);
+    resetBudget();
+}
+
+static int named(const char *name) {
+    int i=0;
+    while (name[i]) {token[i]=name[i];i++;}
+    token[i]=0;
+    return lookup();
+}
+static void startup() {
+    includeSource("/SYS/AUTOLOAD.F",true);
+    if (problem || quit) return;
+    int wd=named("wd");
+    if (!wd || dictionary[wd].op!=Body || !named("makepath")
+        || !named("strcat") || !named("setwd") || !named("add/") || !named("cd")) return;
+    Cell at=dictionary[wd].arg;
+    if (at+256>(Cell)here) return;
+    workingDir=(int)at;
+    // Stock autoload.f's relative case uses DUP strcat (leaf + leaf).
+    // Bind a corrected word and recompile its caller, with a size check
+    // before the one-byte length or the trailing slash can overflow.
+    evaluate(": makepath DUP 1+ C@ [CHAR] / = IF SWAP DROP ELSE strcat THEN add/ ; "
+             ": cd BL WORD DUP C@ OVER 1+ C@ [CHAR] / <> IF wd C@ + THEN "
+             "254 > IF DROP .\" path too long\" EXIT THEN wd SWAP makepath setwd ;");
+}

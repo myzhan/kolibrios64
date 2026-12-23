@@ -110,12 +110,18 @@ align 8
 te_ink rq 1
 te_loaded rd 1
 te_bytes rd 1
-te_links rd 256+1366
-te_table rb 65536
+TE_SYN_MAX = 410000
+te_links rd 256+TE_SYN_MAX/48
+te_buffer rq 1
+te_table rb 32+256*4             ; paint header and palette
+te_custom rb 10*288              ; one path per T_EDIT.INI association
+te_override rb 288
 te_config rb 4096
 te_choice rd 1
 te_matches rd 1
 te_rows rb 8*41
+te_size rd 1
+te_help rb 4*46
 te_dirty rb 1
 end if
 assert $ <= 0x1007ef000
@@ -141,15 +147,7 @@ start:
 if defined TEXTEDIT
         add     rdx,DOC_CAP
         mov     [te_ink],rdx
-        mov     dword [te_loaded],-1
-        lea     rdi,[te_ini_path]
-        lea     rsi,[te_config]
-        mov     edx,4096
-        call    load_bounded
-        test    rax,rax
-        js      .no_config
-        mov     [te_bytes],eax
-.no_config:
+        call    te_read_config
 end if
         set_native_caption caption
         mov     edi, SYSTEM_WINDOW_PLACE

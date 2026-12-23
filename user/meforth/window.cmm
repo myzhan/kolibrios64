@@ -1,0 +1,59 @@
+// Keep the scrollback in con_state while the same native client temporarily
+// presents a graphics canvas. Always restore its geometry before con_paint.
+static bool graphics;
+static int lastKey;
+static void consoleWindow() {
+    if (!graphics) return;
+    DefineAndDrawWindow(200,50,con_state.width*8,con_state.height*16,
+                        WINDOW_NORMAL,0,"Kolibri meForth x64",0);
+    graphics=false;
+    con_state.dirty=true;
+    cmm_dirty=0;
+}
+
+static void graphic(int op) {
+    if (op==PlayNote) {
+        Cell duration=pop(),note=pop();
+        if (!duration || duration>255 || note>0x8c || !(note&15) || (note&15)>12)
+            fail("invalid note");
+        else cmm_call(13,42,note,duration,0);
+        return;
+    }
+    if (op==ConsoleWindow) {consoleWindow();return;}
+    if (op==Canvas) {
+        Cell h=pop(),w=pop(),bg=pop();
+        if (con_state.attached) {fail("desktop console required");return;}
+        if (w<128 || w>640 || h<32 || h>384) {fail("invalid window size");return;}
+        DefineAndDrawWindow(200,50,(int)w,(int)h,WINDOW_NORMAL,bg&0xffffff,"meForth",0);
+        graphics=true;
+        return;
+    }
+    if (!graphics) {fail("no graphics window");return;}
+    if (op==WaitMessage) {
+        for (;;) {
+            int event=WaitEvent();
+            if (event==evKey) {
+                lastKey=GetKeys();
+                if (!lastKey || key_scancode>=128) continue;
+            }
+            if (event>=evReDraw && event<=evButton) {push(event);return;}
+        }
+    }
+    if (op==ReadButton) {push(GetButtonID());return;}
+    if (op==ReadKey) {push(lastKey);return;}
+    if (op==PaintLabel) {
+        Cell y=pop(),x=pop(),n=pop(),a=pop(),color=pop();
+        if (!valid(a,n)) return;
+        if (x>=frame_w || y>=(Cell)frame_h) return;
+        char text[108];
+        if (n>=sizeof text) n=sizeof text-1;
+        for (int i=0;i<(int)n;i++) text[i]=memory[a+i];
+        text[n]=0;
+        WriteText((int)x,(int)y,(color>>24)&16,color&0xffffff,text);
+    } else if (op==PaintButton) {
+        Cell h=pop(),w=pop(),y=pop(),x=pop(),id=pop(),color=pop();
+        if (!id || id>65535 || x>=frame_w || y>=(Cell)frame_h ||
+            !w || w>frame_w-x || !h || h>(Cell)frame_h-y) {fail("invalid button");return;}
+        DefineButton((int)x,(int)y,(int)w,(int)h,(dword)id,color&0xffffff);
+    }
+}

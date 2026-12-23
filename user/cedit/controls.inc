@@ -266,6 +266,10 @@ open_menu:
         ret
 handle_click:
         mov     rbp, [active]
+if defined TEXTEDIT
+        cmp     dword [mode],TE_KEYWORDS
+        je      te_click
+end if
         cmp     dword [mode], 0
         jne     .out
         cmp     esi, 23

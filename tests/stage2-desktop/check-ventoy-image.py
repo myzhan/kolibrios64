@@ -30,6 +30,12 @@ def check_programs(desktop):
                  '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
         assert path in installed, path
     assert installed['/SYS/DEVELOP/FASM'] == installed['/PROGRAMS/FASM.BIN']
+    assert not desktop.resolve('/KOLIBRIOS/UTILS/TEDIT/T_EDIT.INI').attr & 1
+    for alias, command in [('/SYS/TE_SYNTAX', 'TE_SYNTAX'),
+                           ('/KOLIBRIOS/UTILS/TEDIT/TE_SYNTAX', 'TE_SYNTAX'),
+                           ('/KOLIBRIOS/DEVELOP/MEFORTH/MEFORTH', 'MEFORTH'),
+                           ('/KOLIBRIOS/DEVELOP/KOL_F_EDIT/KOL_F_EDIT', 'KOL_F_EDIT')]:
+        assert installed[alias] == installed[f'/PROGRAMS/{command}.BIN'], alias
     for classic, command in [('/SYS/DEVELOP/MENU', 'MENU'), ('/SYS/TINFO', 'TINFO'),
                              ('/SYS/DEVELOP/PIPET', 'PIPET'),
                              ('/KOLIBRIOS/3D/GEARS', 'GEARS'),
@@ -60,6 +66,14 @@ def main():
     assert ramdisk == (ROOT / 'build/fs-v1/disk-desktop.img').read_bytes()
     desktop = Fat32(ramdisk, long_names=True)
     check_programs(desktop)
+    for directory, pattern, target in [
+        ('meforth', '*.f', '/SYS/'),
+        ('kol_f_edit', '*.ced', '/KOLIBRIOS/DEVELOP/KOL_F_EDIT/'),
+        ('t_edit/info', '*.syn', '/KOLIBRIOS/UTILS/TEDIT/INFO/'),
+    ]:
+        for source in (ROOT/'user'/directory).glob(pattern):
+            path = target + source.name.upper()
+            assert desktop.read(path) == source.read_bytes(), path
     for game in ('binary', 'hang', 'puzzle'):
         path = '/KOLIBRIOS/GAMES/CODEMASTER/' + game.upper() + '.Z'
         assert desktop.read(path) == (ROOT/'user/codemaster'/(game+'.z')).read_bytes(), path

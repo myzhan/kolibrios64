@@ -1,0 +1,205 @@
+// Equivalent of ced_code_g.inc for the native C-- bindings. Never insert
+// assembler, references or arbitrary field contents as executable source.
+enum { SOURCE_CAP=320*1024, SOURCE_ROWS=24 };
+static char *source;
+static int used,source_lines,source_top,source_left,code_view,overflow;
+static char source_path[160];
+
+static void emit_char(char c) {
+    if (used>=SOURCE_CAP-1) { overflow=1; return; }
+    source[used++]=c;
+    if (c==10) ++source_lines;
+}
+static void emit(const char *s) { while (*s) emit_char(*s++); }
+static void value(int n) { emit(itoa(n)); }
+static void arg(int n) { value(n); emit(","); }
+static void geometry(int x,int y,int w,int h) { arg(x); arg(y); arg(w); arg(h); }
+static void literal(const char *s,bool quoted=false) {
+    int quote=quoted && (*s==39 || *s==34) ? *s++ : 0;
+    emit_char(34);
+    while (*s && *s!=quote) {
+        byte c=(byte)*s++;
+        if (c==34 || c==92) emit_char(92);
+        if (c<32 || c>126 || c=='?') {
+            emit_char(92);
+            emit_char('0'+(c>>6));
+            emit_char('0'+((c>>3)&7));
+            emit_char('0'+(c&7));
+        } else emit_char((char)c);
+    }
+    emit_char(34);
+}
+static void handler(int i) {
+    emit("button_"); value(prop(i,0,0)); emit("_");
+    const char *s=field(i,6);
+    if (!*s) emit("click");
+    while (*s) {
+        char c=*s++;
+        emit_char((c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9') ? c : '_');
+    }
+}
+static int edit_limit(int i) { return limit(prop(i,9,80),1,4096); }
+static void generate_object(int i) {
+    int k=kind_of(i), x,y,w,h;
+    if (k==WINDOW) return;
+    bounds(i,x,y,w,h);
+    int flags=object(i)[FLAGS];
+    if (k==BUTTON) {
+        emit("    DefineButton("); geometry(x,y,w,h); value(prop(i,0,0));
+        if (flags&1) emit("|BT_HIDE");
+        if (flags&2) emit("|BT_NOFRAME");
+        emit(","); value(prop(i,5,0x86b3da)); emit(");\n");
+    } else if (k==RECT) {
+        emit("    DrawBar("); geometry(x,y,w,h); value(prop(i,0,0xb8cede)); emit(");\n");
+    } else if (k==TEXT) {
+        emit((flags&2) ? "    WriteTextWithBg(" : "    WriteText(");
+        arg(x); arg(y); emit("0x90,"); arg(prop(i,3,INK)); literal(field(i,0),true);
+        if (flags&2) { emit(","); value(prop(i,4,WHITE)); }
+        emit(");\n");
+    } else {
+        // Keep generated IDs disjoint from all public button IDs.
+        int id=65536+i;
+        emit("    DefineHiddenButton("); geometry(x,y,w,h); value(id); emit(");\n");
+        if (k==EDIT) {
+            emit("    DrawBar("); geometry(x,y,w,h); value(prop(i,4,WHITE)); emit(");\n");
+            emit("    DrawWideRectangle("); geometry(x,y,w,h); emit("1,focus=="); value(id);
+            emit(" ? "); value(prop(i,6,BLUE)); emit(" : "); value(prop(i,7,0x888888)); emit(");\n");
+            emit("    show_input("); arg(x+4); arg(y+3); arg(prop(i,8,INK)); emit("input_"); value(i);
+            emit(","); value((w-8)/8); emit(");\n");
+        } else {
+            int f=k==CHECK ? 6 : 3;
+            int offset=w+limit(prop(i,k==CHECK ? 5 : 7,6),0,canvas_w());
+            emit("    DrawBar("); geometry(x,y,w,h); value(prop(i,f,WHITE)); emit(");\n");
+            emit("    DrawWideRectangle("); geometry(x,y,w,h); emit("1,"); value(prop(i,f+1,BLUE)); emit(");\n");
+            emit("    if (");
+            if (k==CHECK) { emit("checked_"); value(i); }
+            else { emit("choice=="); value(id); }
+            emit(") DrawBar("); geometry(x+3,y+3,w-6,h-6); value(prop(i,f+1,BLUE)); emit(");\n");
+            emit("    WriteText("); arg(x+offset); arg(y); emit("0x90,"); arg(prop(i,f+2,INK));
+            literal(field(i,f+3)); emit(");\n");
+        }
+    }
+}
+
+static bool generate_source() {
+    if (!source) source=(char *)cmm_try_allocate(SOURCE_CAP);
+    if (!source) { status="Out of memory"; return false; }
+    used=overflow=source_lines=source_top=source_left=0;
+    int focus=0, edits=0, radios=0;
+    emit("// Kol F Edit - native C-- form\n#include \"../lib/gui.h\"\n#include \"../lib/keyboard.h\"\n\n");
+    for (int j=0;j<total;j++) {
+        int i=visual[j],k=kind_of(i);
+        if (k==BUTTON) {
+            int id=prop(i,0,0);
+            if (id<2 || id>65535) { status="Button ID must be 2 to 65535"; return false; }
+            for (int n=0;n<j;n++) if (kind_of(visual[n])==BUTTON && prop(visual[n],0,0)==id) {
+                status="Duplicate button ID"; return false;
+            }
+            emit("void "); handler(i); emit("()\n{\n    // Add button action here.\n}\n\n");
+        } else if (k==CHECK) {
+            emit("int checked_"); value(i); emit("="); value(object(i)[FLAGS]&1); emit(";\n");
+        } else if (k==RADIO) ++radios;
+        else if (k==EDIT) {
+            ++edits;
+            if (object(i)[FLAGS]&1) focus=65536+i;
+            emit("char input_"); value(i); emit("["); value(edit_limit(i)+1); emit("]=");
+            char initial[31];
+            copy_text(initial,field(i,10),limit(edit_limit(i)+1,1,31));
+            literal(initial); emit(";\n");
+        }
+    }
+    if (radios) emit("int choice;\n");
+    if (edits) {
+        emit("int focus="); value(focus);
+        emit(";\n\nvoid show_input(int x,int y,int ink,char *s,int cols)\n{\n"
+             "    int n=0;\n    while (s[n]) n++;\n"
+             "    if (n>cols) s+=n-cols;\n    WriteText(x,y,0x90,ink,s);\n}\n"
+             "\nvoid type_key(char *s,int cap,int digits)\n{\n"
+             "    int n=0;\n    while (s[n]) n++;\n"
+             "    if (key_scancode==14 && n) s[n-1]=0;\n"
+             "    if (digits && (key_ascii<48 || key_ascii>57)) return;\n"
+             "    if (key_ascii>=32 && key_ascii<127 && n<cap) {\n"
+             "        s[n]=key_ascii;\n        s[n+1]=0;\n    }\n}\n");
+    }
+    emit("\nvoid draw_window()\n{\n    DefineAndDrawWindow(");
+    geometry(limit(prop(form,2,20),0,32767),limit(prop(form,3,20),0,32767),canvas_w(),canvas_h());
+    emit("WINDOW_NORMAL,"); arg(prop(form,6,0xf4f5f6)); literal(window_title()); emit(",0);\n");
+    for (int j=0;j<total;j++) generate_object(visual[j]);
+    emit("}\n\nvoid main()\n{\n    SetEventMask(EVM_REDRAW+EVM_BUTTON+EVM_KEY);\n"
+         "    loop() {\n        draw_window();\n        int event=WaitEvent();\n"
+         "        if (event==evButton) {\n            int id=GetButtonID();\n"
+         "            if (id==1) return;\n");
+    if (edits) emit("            focus=id;\n");
+    for (int j=0;j<total;j++) {
+        int i=visual[j],k=kind_of(i);
+        if (k!=CHECK && k!=BUTTON && k!=RADIO) continue;
+        emit("            if (id=="); value(k==BUTTON ? prop(i,0,0) : 65536+i); emit(") ");
+        if (k==BUTTON) { handler(i); emit("();\n"); }
+        if (k==CHECK) { emit("checked_"); value(i); emit("^=1;\n"); }
+        if (k==RADIO) emit("choice=id;\n");
+    }
+    emit("        }\n        if (event==evKey) {\n            GetKey();\n"
+         "            if (key_scancode==1) return;\n            if (key_scancode&128) continue;\n");
+    for (int j=0;j<total;j++) {
+        int i=visual[j];
+        if (kind_of(i)!=EDIT) continue;
+        emit("            if (focus=="); value(65536+i); emit(") type_key(input_"); value(i);
+        emit(","); arg(edit_limit(i)); value(object(i)[FLAGS]&2); emit(");\n");
+    }
+    emit("        }\n    }\n}\n");
+    if (overflow) { status="Source exceeds 320 KiB"; return false; }
+    source[used]=0;
+    int len=(int)cmm_length(path),end=len;
+    while (end>0 && path[end-1]!='/' && path[end-1]!='.') --end;
+    if (end && path[end-1]=='.' && !(end+1==len && (path[end]|32)=='c')) len=end-1;
+    if (len>156) { status="Project path too long"; return false; }
+    copy_text(source_path,path,len+1);
+    copy_text(source_path+len,".C",3);
+    status="C-- source ready";
+    return true;
+}
+
+static void scroll_code(int dy,int dx) {
+    int last=source_lines-SOURCE_ROWS;
+    source_top=limit(source_top+dy,0,last>0 ? last : 0);
+    source_left=limit(source_left+dx,0,512);
+}
+static void draw_source() {
+    button(8,6,108,CODE,12,"F5 Form");
+    button(120,6,114,EXPORT,17,"F6 Export");
+    button(238,6,108,EDITOR,11,"F7 Edit");
+    clipped(362,10,source_path,53,BLUE);
+    DrawBar(8,38,784,SOURCE_ROWS*18,WHITE);
+    DrawBar(8,38,48,SOURCE_ROWS*18,LIGHT);
+    int row=0;
+    const char *p=source;
+    while (*p && row<source_top+SOURCE_ROWS) {
+        const char *start=p;
+        while (*p && *p!=10) ++p;
+        if (row>=source_top) {
+            int y=39+(row-source_top)*18;
+            text(12,y,itoa(row+1),BLUE);
+            int n=(int)(p-start)-source_left;
+            if (n>0) clipped(64,y,start+source_left,limit(n,0,90));
+        }
+        if (*p) ++p;
+        ++row;
+    }
+    text(10,476,status,BLUE);
+    text(10,498,"Arrows scroll    PgUp / PgDn page    F6 writes C-- source    F7 opens the file in an editor");
+}
+static void export_code() {
+    if (pending!=EXPORT && file_exists(source_path)) {
+        pending=EXPORT;
+        status="Press F6 again to replace the existing source file.";
+        return;
+    }
+    pending=0;
+    status=CreateFile(used,source,source_path) ? "Source export failed" : "Source exported";
+}
+static void edit_code() {
+    pending=0;
+    if (!file_exists(source_path)) { status="Export with F6 first."; return; }
+    const char *app=get_file_size(source_path)>65536 ? "/SYS/DEVELOP/CEDIT" : "/SYS/TINYPAD";
+    status=RunProgram(app,source_path)<0 ? "Cannot open editor" : "Opened saved source in editor";
+}

@@ -13,7 +13,7 @@ from PIL import Image
 here = Path(__file__).resolve().parent
 root = here.parents[2]
 original = root / 'kolibrios/programs/other/t_edit'
-fasm = root / 'fasm2'
+fasm = Path(os.environ.get('FASM2_DIR', root / 'fasm2')).resolve()
 host = os.environ.get('FASMG', fasm / 'build/fasm2-bootstrap/fasmg-macos-x64')
 
 
@@ -42,7 +42,8 @@ def convert(name, target):
         (here / 'info' / (target + '.syn')).write_bytes(data)
 
 
-for name in ('asm', 'default', 'cpp_kol_cla', 'cpp_kol_dar', 'cpp_kol_def', 'html', 'ini_files'):
+for name in ('asm', 'default', 'cpp_kol_cla', 'cpp_kol_dar', 'cpp_kol_def', 'html', 'ini_files',
+             'voc_eng_rus', 'win_const'):
     convert(name, name.replace('_kol', '').replace('_files', ''))
 (here / 't_edit.ini').write_bytes((original / 't_edit.ini').read_bytes().replace(b'\r\n', b'\n'))
 image = Image.open(original / 'te_icon.png').convert('RGB')

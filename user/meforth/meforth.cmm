@@ -1,0 +1,39 @@
+// The same native console works in an attached TERM session and on the desktop.
+#include "../lib/obj/console.h"
+extern "C" long load_bounded(const char *,char *,long);
+static long readSource(const char *path,char *s,long n) {return load_bounded(path,s,n);}
+static void writeText(const char *s,int n) {con_write_string(s,(dword)n);}
+static int readKey() {return con_getch();}
+static void clearScreen() {con_cls();}
+#include "forth.cmm"
+
+static void report() {
+    consoleWindow();
+    if (problem) {
+        con_write_asciiz("Error: ");
+        con_write_asciiz(problem);
+        con_write_asciiz("  ");
+        con_write_asciiz(token);
+        recover();
+    } else if (!building && !comments) con_write_asciiz(" ok");
+    con_write_asciiz("\r\n");
+}
+void main(char *args) {
+    static char line[1024];
+    load_dll(libConsole, #con_init, 0);
+    con_init stdcall (80,24,80,512,"Kolibri meForth x64");
+    initForth();
+    putsF("Kolibri meForth x64   64-bit cells   WORDS lists words   BYE exits\r\n");
+    startup();
+    consoleWindow();
+    if (problem) report();
+    if (*args && !quit) {resetBudget();includeSource(args,false);if (!quit) report();}
+    while (!quit && !(con_get_flags()&CON_WINDOW_CLOSED)) {
+        con_write_asciiz(building || comments ? "... " : "> ");
+        if (!con_gets(#line,sizeof line)) break;
+        resetBudget();
+        evaluate(line);
+        if (!quit) report();
+    }
+    con_exit stdcall (1);
+}

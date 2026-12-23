@@ -64,6 +64,8 @@ edit_key:
 if defined TEXTEDIT
         cmp     dl,0x3b
         je      te_keywords
+        cmp     dl,0x3f
+        je      te_reload
 end if
         test    byte [mods], 12
         jnz     control_key

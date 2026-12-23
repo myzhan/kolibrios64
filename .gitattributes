@@ -1,0 +1,4 @@
+# Keep the original CP866 Forth sources and packed designer records byte-exact.
+user/meforth/autoload.f binary
+user/meforth/locals.f binary
+user/kol_f_edit/*.ced binary

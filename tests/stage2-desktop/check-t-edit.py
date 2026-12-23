@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import runpy
 import tempfile
+import struct
 
 from fixture_manifest import fixture_manifest
 
@@ -23,12 +24,12 @@ def launch(ui, name):
     ui.key('ret')
 
 
-def glyphs(ui, col, value, ink, paper='000000'):
-    x, y = 199 + 8*col, 171
+def glyphs(ui, col, value, ink, paper='000000', *, origin=(199, 171), font=FONT):
+    x, y = origin[0] + 8*col, origin[1]
     colors = (tuple(bytes.fromhex(paper)), tuple(bytes.fromhex(ink)))
     def check(frame):
         return all(demo['pixels'](frame, [(x+i*8+c, y+r)])[0] ==
-                   colors[(FONT[ord(ch)*16+r] >> c) & 1]
+                   colors[(font[ord(ch)*16+r] >> c) & 1]
                    for i,ch in enumerate(value) for r in range(16) for c in range(8))
     ui.wait(value + ' in ' + ink, check)
 
@@ -37,14 +38,25 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     disk, serial = work / 'desktop.img', work / 'serial.log'
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    manifest = {p:v for p,v in files.items() if p.startswith('/KOLIBRIOS/UTILS/TEDIT/')
+    manifest = {p:v for p,v in files.items() if p.startswith('/KOLIBRIOS/UTILS/TEDIT/INFO/') or p.endswith('/T_EDIT.INI')
                 or p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/T_EDIT.BIN', '/PROGRAMS/CEDIT.BIN')}
     config = '/KOLIBRIOS/UTILS/TEDIT/T_EDIT.INI'
     custom = work / 'custom.ini'
-    custom.write_bytes(Path(manifest[config]).read_bytes() + b'\nsyntax_8=ini.syn\next_8=cfg\n')
+    custom.write_bytes(Path(manifest[config]).read_bytes().split(b'syntax_7=')[0] +
+                       b'syntax_7=voc_eng_rus.syn\next_7=voc\nsyntax_8=my_cfg.syn\next_8=cfg\n'
+                       b'syntax_9=WIN_CONST.SYN\next_9=win\n')
+    info = '/KOLIBRIOS/UTILS/TEDIT/INFO/'
+    manifest[info+'MY_CFG.SYN'] = manifest[info+'INI.SYN']
+    # Changing a palette entry distinguishes the packed override from the shipped table.
+    win = bytearray(Path(manifest[info+'WIN_CONST.SYN']).read_bytes())
+    struct.pack_into('<I', win, 36, 0x55cc77)
+    override = work / 'WIN_CONST.SYN'
+    override.write_bytes(runpy.run_path(str(HERE/'check-kpck-exec.py'))['pack'](bytes(win)))
+    manifest['/SETTINGS/TEDIT/WIN_CONST.SYN'] = override
     manifest[config] = custom
     for name, text in [('A.ASM', ' mov eax,1 ; example'), ('B.CFG', ' [Options]'),
-                       ('C.HTML', ' <body> <custom>'), ('D.CPP', ' int n; // test')]:
+                       ('C.HTML', ' <body> <custom>'), ('D.CPP', ' int n; // test'),
+                       ('E.WIN', ' ACS_AUTOPLAY'), ('F.VOC', ' ABC')]:
         path = work / name
         path.write_bytes((text+'\r\n').encode())
         manifest['/'+name] = path
@@ -72,6 +84,10 @@ def check(work, bin_dir):
         glyphs(ui, 1, 'mov', 'ffff00', '1c1c1c')
         ui.key('end')
         ui.key('x')
+        ui.key('f5')
+        glyphs(ui, 20, 'x', '808080')
+        ui.click(585, 126)
+        ui.click(560, 126)
         ui.click(505, 126)
         glyphs(ui, 19, 'e', '808080', '1c1c1c')
         ui.click(530, 126)
@@ -87,9 +103,24 @@ def check(work, bin_dir):
         ui.key('esc')
         for name, word, color, bg in [('b.cfg', '[Options]', '00ff00', '1c1c1c'),
                                       ('c.html', '<body>', 'c0c0c0', 'ffffff'),
-                                      ('d.cpp', 'int', '00ffff', '000000')]:
+                                      ('d.cpp', 'int', '00ffff', '000000'),
+                                      ('e.win', 'ACS_AUTOPLAY', '55cc77', '000000'),
+                                      ('f.voc', 'ABC', '0080ff', 'ffffff')]:
             launch(ui, 't_edit /'+name)
             glyphs(ui, 1, word, color, bg)
+            if name == 'f.voc':
+                ui.key('f1')
+                ui.key('pgdn')
+                ui.key('pgup')
+                for ch in 'abc':
+                    ui.key(ch)
+                raw = (ROOT / 'user/charsets/fonts/cp866-8x16.raw').read_bytes()
+                font = bytes(int(f'{b:08b}'[::-1], 2) for b in raw)
+                glyphs(ui, 0, 'алфавит'.encode('cp866').decode('latin1'), '203050',
+                       'eaeaea', origin=(288, 428), font=font)
+                ui.click(315, 270)
+                glyphs(ui, 0, 'ABC', '0080ff', 'ffffff')
+                ui.key('ctrl-z')
             if name == 'c.html':
                 glyphs(ui, 8, '<custom>', '0000ff', 'ffffff')
             ui.key('esc')
