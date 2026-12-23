@@ -10,7 +10,22 @@
 
 本版复用 KolibriOS 的 `programs/develop/tinypy/tinypy/tinypy.c` 和 `bc.c`。四份原始字节码分别实现 tokenize、parse、encode 和 py2bc。移植修改包括 64 位数值及列表边界处理、异常恢复、文件读写、内存分配和数学函数。解释器与数学测试的授权见 [LICENSE.txt](LICENSE.txt)。内嵌的 TinyPy 脚本实现了 bitwise 的无符号 32 位运算接口。
 
-支持 `sys`、`math`、`bitwise` 和 `file` 的打开、读写及关闭操作。单次加载文件最多 1 MiB。暂未移植 random、re、ksys、pygame 和 socket。TinyPy 只实现部分 Python 语法，适合运行受信任的 TinyPy 源码。
+已包含 `sys`、`math`、`bitwise`、`file`、`random` 和 `re`。文件支持打开、读写和关闭，单次加载最多 1 MiB。暂未移植 ksys、pygame 和 socket。
+
+`random` 沿用上游 MT19937、分布函数和 625 项状态向量，支持 seed、setstate、jumpahead 和 shuffle。`re` 默认采用 Emacs 语法，也可在编译时选择其他语法。模式长度上限为 4096 字节，每次匹配或批量检索最多执行 1000 万条正则指令。
+
+```python
+import random
+import re
+
+random.seed(5489)
+print(random.random())
+rx = re.compile("([a-z]+)([0-9]+)", re.AWK_SYNTAX)
+m = rx.search("test42")
+print(m.group(1), m.group(2))
+```
+
+TinyPy 只实现部分 Python 语法，适合运行受信任的 TinyPy 源码。
 
 仓库已包含汇编产物 `core.inc`。修改移植层或更新上游后，在仓库根目录重新生成并按常规流程汇编 `tinypy.asm`。
 
@@ -19,4 +34,4 @@ python3 -B user/tinypy/generate.py --source ../kolibrios
 python3 -B tests/stage2-desktop/check-tinypy.py --bin-dir build/fasm2
 ```
 
-测试使用私有 FAT32 磁盘，其中 `test_math.py` 来自上游 `std_modules/math/tests.py`。
+测试使用私有 FAT32 磁盘，其中 `test_math.py` 来自上游 `std_modules/math/tests.py`，`tests/rng.py` 来自 `std_modules/random/tests.py`，`tests/regex.py` 和 `tests/testsuite.py` 来自 `std_modules/re/`。

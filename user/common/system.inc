@@ -127,6 +127,9 @@ PCM_MIXER_GET = 6
 PCM_MIXER_UP = 7                ; RDX = 0 left, 1 right
 PCM_MIXER_DOWN = 8
 PCM_MIXER_MAX = 31
+; Analog CD input on SB16 and supported AC97 codecs. Independent of PCM.
+PCM_CD_GET = 9                    ; RAX = actual level, negative if absent
+PCM_CD_SET = 10                   ; RDX 0..31, set both channels, return as GET
 SYSTEM_PCM_STOP = 81            ; discard this process's queued PCM, EBUSY for another owner
 
 SYSTEM_MPU401 = 109            ; RSI operation. Exclusive process ownership.

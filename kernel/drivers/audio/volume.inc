@@ -157,7 +157,7 @@ pcm_mixer_control:
         mov     ebp,65536
         mov     eax,PCM_MIXER_MAX
         sub     eax,ebx
-        cmp     byte [ac97_master_linear],0
+        cmp     byte [ac97_qemu_ich],0
         je      .analog
         ; Pick the lowest linear setting that can deliver this gain.
         ; Software trims only the remainder, preserving quiet levels
@@ -205,7 +205,11 @@ pcm_mixer_gain:
         dd 19565, 23253, 27636, 32846, 39037, 46396, 55142, 65536
 assert $ - pcm_mixer_gain = 4*(PCM_MIXER_MAX+1)
 
+include 'cd-volume.inc'
+
 pcm_volume_control:
+        cmp     rcx,PCM_CD_GET
+        jae     pcm_cd_control
         cmp     rcx,PCM_MIXER_GET
         jae     pcm_mixer_control
         cmp     rcx, PCM_VOLUME_GET

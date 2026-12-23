@@ -4,6 +4,9 @@ DESKTOP_USER_ROWS = 30
 DESKTOP_NAME_CAP = 64
 DESKTOP_PROGRAM_CAP = FS_PATH_MAX
 desktop_menu_section db 'rbmenu',0
+desktop_rb_section db 'desktop',0
+desktop_rb_key db 'right_click',0
+desktop_rb_path db '/PROGRAMS/RB.BIN',0
 desktop_menu_aliases:
         dq .cpu,app_cpu_path
         dq .skin,desktop_commands.skincfg
@@ -26,7 +29,44 @@ app_desktop_menu_config:
         call    desktop_icon_read_ini
         test    rax,rax
         jz      .out
-        mov     r13,rax
+        ; Opt in to the standalone RB menu for background clicks only.
+        ; Leave the built-in menu available if RB is missing or cannot start.
+        mov     r15,rax
+        lea     rdi,[desktop_icon_text]
+        mov     rcx,rax
+        sub     rcx,rdi
+        lea     rsi,[desktop_rb_section]
+        lea     rdx,[desktop_rb_key]
+        call    ini_value
+        jc      .builtin
+        cmp     ecx,2
+        jne     .builtin
+        mov     ax,[rsi]
+        or      ax,0x2020
+        cmp     ax,'rb'
+        jne     .builtin
+        lea     rdi,[app_popup_argument]
+        mov     al,'@'
+        stosb
+        mov     eax,r12d
+        call    .coordinate
+        mov     al,','
+        stosb
+        mov     eax,r13d
+        call    .coordinate
+        mov     byte [rdi],0
+        lea     rcx,[desktop_rb_path]
+        lea     rdx,[app_popup_argument]
+        xor     r8d,r8d
+        xor     r9d,r9d
+        xor     r10d,r10d
+        call    app_task_start_path
+        test    eax,eax
+        js      .builtin
+        mov     ebp,-1
+        jmp     .out
+.builtin:
+        mov     r13,r15
         lea     rdi,[desktop_icon_text]
         lea     rsi,[desktop_menu_section]
         lea     rbx,[desktop_custom_rows]
@@ -97,4 +137,23 @@ app_desktop_menu_config:
 .out:
         mov     eax,ebp
         app_leave
+        ret
+
+; Append an unsigned pixel coordinate to the @X,Y argument.
+.coordinate:
+        mov     ecx,10
+        xor     r8d,r8d
+.digit:
+        xor     edx,edx
+        div     ecx
+        push    rdx
+        inc     r8d
+        test    eax,eax
+        jnz     .digit
+.emit:
+        pop     rax
+        add     al,'0'
+        stosb
+        dec     r8d
+        jnz     .emit
         ret

@@ -8984,6 +8984,22 @@ DL 支持 F2 另存为、F3 选择文件夹和传输中切换自动关闭。完�
 - `keyzxtst` 和 `e80` 共用原版 PC 到 ZX 的按键表。小键盘在首次按下时记录 Num Lock，释放某个组合键时保留其他按键仍占用的触点。
 - `python3 -B tools/compare-program-paths.py --fasm-targets` 另查源码目录的简单单行 FASM 规则，发现发行清单未列的程序。名称匹配仍需核对源文件和功能。补充 BUDDHABROT、ENTROPYVIEW、DRV_VIEW 和 COLOR_DIALOG 四个原版命令名。
 
+## 1080. RB 和桌面图标属性
+
+原版右键菜单用 C-- 移植到 `/SYS/RB`。可用 `rb @400,280` 单独打开，或在 `/SETTINGS/ICON.INI` 的 `[desktop]` 下设置 `right_click=rb`，让桌面空白处右键启动 RB。默认保留原有菜单，RB 启动失败时也会回退。图标本身的菜单不受影响。
+
+修复 ICON 读取 KIC2 宽记录时覆盖启动参数页的问题。快照和画布分时使用同一块内存。应用汇编时检查静态虚拟区末端，防止侵入从 `0x1007ef000` 开始的参数页和线程栈。TinyGL 的动态缓冲区也遵守这个上限。
+
+## 1081. SB 播放器和经典 MIXER
+
+`/SYS/MEDIA/SB` 播放 8–96 kHz、8/16 位单声道和立体声 PCM WAV。F3 选择文件，空格控制播放，R 循环，PgUp 和 PgDn 切换最近文件。支持波形、定位和 COM2 红外遥控输入。
+
+`/SYS/MEDIA/MIXER` 提供五组预设。MAIN 控制主音量，WAVE 联动左右声道，CD 通过系统调用 80 的子功能 9 和 10 读写 0–31 级模拟输入。SB16 和可写的 AC97 编解码器支持 CD。[QEMU AC97 模型](https://github.com/qemu/qemu/blob/master/hw/audio/ac97.c#L580-L595) 把该寄存器设为只读，因此该设备和 HDA 上的 CD 控件禁用。MPU4、AUX1、AUX2 沿用原版未实现状态。可写 AC97 路径已用寄存器模型验证，尚待真机验证。
+
+## 1082. TinyPy 随机数和正则表达式
+
+加入 `random` 和 `re`，支持保存和恢复 MT19937 状态、分组捕获和保留匹配结果。正则模式上限为 4096 字节，单次匹配或列表搜索最多执行一千万条解释指令。QEMU 测试覆盖上游数学、随机数和正则用例，以及内嵌零字节和空匹配。ksys、pygame 和 socket 仍待移植。
+
 ---
 
 ## 附：待核实事项

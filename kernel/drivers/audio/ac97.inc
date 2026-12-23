@@ -90,7 +90,7 @@ ac97_init:
         xor     ebx,ebx
         ; QEMU's ICH model exposes a linear 63-step master instead of
         ; 1.5 dB steps. Keep real Intel, SiS and nForce codecs on AC'97.
-        mov     byte [ac97_master_linear],0
+        mov     byte [ac97_qemu_ich],0
         mov     ecx,ebp
         call    pci_cfg_read
         cmp     eax,0x24158086
@@ -98,7 +98,7 @@ ac97_init:
         lea     ecx,[rbp+0x2c]
         call    pci_cfg_read
         cmp     eax,0x11001af4
-        sete    [ac97_master_linear]
+        sete    [ac97_qemu_ich]
 .alloc:
         call    pmm_alloc_page
         test    eax,eax

@@ -29,7 +29,7 @@ ac97_bus dq 0
 align 8
 ac97_pages rq 33                 ; BDL followed by one physical page per slot
 ac97_sis db 0
-ac97_master_linear db 0
+ac97_qemu_ich db 0
 align 4
 ac97_mixer_trim dd 65536
 

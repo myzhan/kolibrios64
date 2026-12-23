@@ -32,6 +32,9 @@ def check_programs(desktop):
     assert installed['/SYS/DEVELOP/FASM'] == installed['/PROGRAMS/FASM.BIN']
     assert not desktop.resolve('/KOLIBRIOS/UTILS/TEDIT/T_EDIT.INI').attr & 1
     for alias, command in [('/SYS/FORMAT', 'FORMAT'),
+                           ('/SYS/MEDIA/SB', 'SB'),
+                           ('/SYS/MEDIA/MIXER', 'MIXER'),
+                           ('/SYS/RB', 'RB'),
                            ('/SYS/NETWORK/NSINSTALL', 'NSINSTALL'),
                            ('/SYS/3D/FREE3D', 'FREE3D'),
                            ('/KOLIBRIOS/EMUL/E80/UTILS/KEYZXTST', 'KEYZXTST'),

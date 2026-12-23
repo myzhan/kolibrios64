@@ -10,6 +10,7 @@ import tempfile
 app = Path(__file__).resolve().parent
 root = app.parents[1]
 sys.path.insert(0, str(root/'tools'))
+from extensions import random_module, regex_module
 from native_fasm import compile_c, fasm_source
 
 
@@ -78,6 +79,11 @@ def build(src, clang):
                 data.append('        db '+','.join(map(str,code[i:i+32])))
         assert len(declarations)==4
         (d/'bc.c').write_text('\n'.join(declarations))
+        platform = (app.parent/'ktcc/platform.c').read_text()
+        start = platform.index('/* Bucket small allocations')
+        end = platform.index('void *realloc(', start)
+        platform = platform[:start]+'#include "heap.c"\n'+platform[end:]
+        (d/'platform.c').write_text(platform.replace('tcc: internal compiler error','TinyPy: internal error'))
         (d/'main.c').write_text((app/'main.c').read_text())
         (d/'bootstrap.h').write_text('static const char bootstrap[] = '+json.dumps((app/'bootstrap.py').read_text())+';')
         modules = []
@@ -90,6 +96,8 @@ def build(src, clang):
         modules = modules.replace('num = log10(x);', 'num = r = log10(x);')
         modules = modules.replace('den = log10(y);', 'den = r = log10(y); if (!den) goto excep;')
         modules = modules.replace('"%s(x): x=%f ', '"%s(x): ').replace('"%s(x, y): x=%f,y=%f ', '"%s(x, y): ')
+        modules += '\n'+random_module(src.parent/'std_modules/random')
+        modules += '\n'+regex_module(src.parent/'std_modules/re')
         (d/'modules.h').write_text(modules)
         asm = compile_c(d/'main.c',clang,extra_flags=(
             '-I'+str(app),'-I'+str(app.parent/'ktcc'),'-std=gnu11',

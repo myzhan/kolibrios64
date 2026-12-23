@@ -77,6 +77,11 @@ int tinypy_main(const char *args) {
     if (slash) memcpy(directory,argv[1],slash-argv[1]+1);
     tp_vm *tp=tp_init(argc,argv);
     math_init(tp);
+    random_init(tp);
+    time_t now;
+    init_genrand(&_gRandom,(uint32_t)time(&now));
+    _gRandom.has_seed=1;
+    re_init(tp);
     tp_obj globals=tp_dict(tp);
     tp_set(tp,tp->modules,tp_string("k64"),globals);
     tp_set(tp,globals,tp_string("script_dir"),tp_string(directory));

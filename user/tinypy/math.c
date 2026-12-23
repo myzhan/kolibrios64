@@ -36,3 +36,4 @@ static double frexp(double x,int *power) {
     while (fabs(x)>=1) {x*=.5;++*power;}
     return x;
 }
+static double log(double x) {return log10(x)*2.302585092994045684;}

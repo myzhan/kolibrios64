@@ -368,6 +368,11 @@ run_qemu_storage() {
     run_check kpck-exec python3 tests/stage2-desktop/check-kpck-exec.py --bin-dir "$bin"
     run_check long-paths python3 tests/stage2-desktop/check-long-paths.py --bin-dir "$bin"
     run_check volume python3 tests/stage2-desktop/check-volume.py "$art/volume" --bin-dir "$bin"
+    run_check rb python3 tests/stage2-desktop/check-rb.py --bin-dir "$bin"
+    run_check sb python3 tests/stage2-desktop/check-sb.py --bin-dir "$bin"
+    for audio_device in ac97 hda sb16; do
+        run_check "sb-mixer-$audio_device" python3 tests/stage2-desktop/check-sb-mixer.py --bin-dir "$bin" --device "$audio_device"
+    done
     run_check mixer python3 tests/stage2-desktop/check-mixer.py "$art/mixer" --bin-dir "$bin"
     run_check ntfs-copy python3 tests/stage2-desktop/check-ntfs.py --copy-only --bin-dir "$bin"
     run_check ntfs-rename python3 tests/stage2-desktop/check-ntfs.py --rename-only --bin-dir "$bin"

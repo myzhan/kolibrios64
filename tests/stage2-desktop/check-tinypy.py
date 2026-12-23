@@ -67,6 +67,8 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     manifest['/PY/MATHPROOF.PY'] = ROOT/'user/tinypy/test_math.py'
+    for name in ('regex', 'testsuite', 'rng', 'extra'):
+        manifest[f'/PY/{name.upper()}.PY'] = ROOT/f'user/tinypy/tests/{name}.py'
     for name, source in [('/PY/TEST.PY', SCRIPT), ('/PY/CALC.PY', MODULE),
                          ('/BAD.PY', b'print("before")\nraise "guest error"\n')]:
         path = work/Path(name).name
@@ -77,6 +79,11 @@ def check(work, bin_dir):
     art = work/'vm'
     with SETUP['machine'](art, bin_dir, disk):
         ui, run, line, _ = SESSION['compiler_session'](art,disk)
+        run('/programs/tinypy.bin /py/extra.py')
+        for text in ['random boundaries OK', 'regex boundaries OK', 'random suite OK',
+                     '#OK: re tests passed', 'retained match OK', '[Program exited] Status 0']:
+            line(text)
+        ui.key('esc')
         run('/programs/tinypy.bin /py/test.py guest')
         line('tinypy 1.2')
         for text in ['argv guest', 'bits 11 3 4294967295', 'factorial 3628800', 'list 2 7', 'float 6.250000',
@@ -91,7 +98,7 @@ def check(work, bin_dir):
         line('guest error')
         line('[Program exited] Status 1')
         ui.key('esc')
-    print('PASS TinyPy native compiler, imports, math, bitwise, classes, recursion, files, exceptions and argv')
+    print('PASS TinyPy native compiler, imports, math, bitwise, random, re, classes, recursion, files, exceptions and argv')
 
 
 if __name__ == '__main__':

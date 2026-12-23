@@ -11,6 +11,23 @@ include '../../kernel/drivers/audio/sis-ac97.inc'
 include '../../kernel/drivers/audio/ac97-link.inc'
 include '../../kernel/drivers/audio/ac97-codec.inc'
 
+include '../../user/common/system.inc'
+PCM_AC97 = 1
+PCM_SB16 = 2
+PCM_FM801 = 6
+PCM_VIA_AC97 = 7
+PCM_EMU10K1X = 8
+include '../../kernel/drivers/audio/cd-volume.inc'
+pcm_prepare:
+        xor     eax,eax
+        ret
+sb16_mixer_read:
+fm801_codec_read:
+fm801_codec_write:
+via_codec_read:
+via_codec_write:
+emu_codec_read:
+emu_codec_write:
 pci_cfg_read:
 vmm_map_mmio:
 failed:
@@ -197,6 +214,42 @@ start:
         jne     failed
         cmp     word [mix+0x18],0x0808
         jne     failed
+        ; Exercise a writable AC97 CD input. Preserve reserved bits and
+        ; keep master and digital PCM independent of input attenuation.
+        mov     word [mix+0x12],0xa028
+        mov     ecx,PCM_CD_GET
+        call    pcm_cd_control
+        test    rax,rax
+        jnz     failed
+        mov     ecx,PCM_CD_SET
+        mov     edx,24
+        call    pcm_cd_control
+        cmp     rax,24
+        jne     failed
+        cmp     word [mix+0x12],0x2727
+        jne     failed
+        mov     ecx,PCM_CD_SET
+        mov     edx,32
+        call    pcm_cd_control
+        cmp     rax,APP_EINVAL
+        jne     failed
+        mov     ecx,PCM_CD_GET
+        call    pcm_cd_control
+        cmp     rax,24
+        jne     failed
+        mov     ecx,PCM_CD_SET
+        xor     edx,edx
+        call    pcm_cd_control
+        test    rax,rax
+        jnz     failed
+        cmp     word [mix+0x12],0xbf3f
+        jne     failed
+        cmp     qword [pcm_volume_sequence],2
+        jne     failed
+        cmp     word [mix+2],0x9f1f
+        jne     failed
+        cmp     word [mix+0x18],0x0808
+        jne     failed
         mov     eax,33
         jmp     finish
 .init:
@@ -305,6 +358,11 @@ outputs:
         dd FS_EIO
 outputs_end:
 section '.data' data readable writeable
+pcm_volume_sequence dq 0
+pcm_backend db PCM_AC97
+ac97_qemu_ich db 0
+sb16_base dw 0
+align 8
 ac97_bus dq 0
 ac97_mix dq 0
 ac97_sis db 0

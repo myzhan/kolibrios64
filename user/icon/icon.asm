@@ -22,12 +22,18 @@ EDIT_PARAM = 3
 EDIT_X = 4
 EDIT_Y = 5
 
-virtual at RGB_DATA_END
+; The background handler consumes its temporary snapshot before every
+; full repaint. Share the canvas storage so three KIC2 copies never
+; overwrite the launch argument page or the inline thread stacks.
+virtual at frame
+snapshot rb ICONS_BYTES
+if $ < RGB_DATA_END
+        rb RGB_DATA_END-$
+end if
 button_style rd 1
 initial_argument rq 1
 revision rq 1
 baseline rb ICONS_BYTES
-snapshot rb ICONS_BYTES
 icons rd ICONS_BYTES/4
 items = icons + ICONS_ITEMS
 icon_total = icons + ICONS_COUNT
@@ -50,7 +56,7 @@ field_column rd 1
 temp rb 64
 x_text rb 16
 y_text rb 16
-assert $ <= 0x100800000-0x4000
+assert $ <= 0x1007ef000
 end virtual
 
 main:

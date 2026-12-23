@@ -37,7 +37,7 @@ ui_loop:
         mov     esi,TGL_WIDTH
         mov     edx,TGL_HEIGHT-TGL_TOP
         lea     rcx,[demo_end]
-        mov     r8d,0x1007fc000-demo_end
+        mov     r8d,0x1007ef000-demo_end
         call    tgl_open
         call    init
         mov     edi,TGL_WIDTH
@@ -110,4 +110,4 @@ tkSwapBuffers:
 include '../common/native-calls.inc'
 font = APP_BASE
 assert demo_end mod 16 = 0
-assert demo_end+TGL_WIDTH*(TGL_HEIGHT-TGL_TOP)*2+65536 <= 0x1007fc000
+assert demo_end+TGL_WIDTH*(TGL_HEIGHT-TGL_TOP)*2+65536 <= 0x1007ef000

@@ -95,6 +95,8 @@ app_desktop_menu_open:
         test    rax,rax
         jnz     .icon
         call    app_desktop_menu_config
+        test    eax,eax
+        js      .out                   ; external RB accepted this click
         lea     rbx,[desktop_custom_rows]
         test    eax,eax
         jnz     .bind

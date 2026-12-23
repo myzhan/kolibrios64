@@ -1,0 +1,158 @@
+// Desktop context menu 1.1 by Ivan Poddubny, updated by Marat Zakiyanov.
+// The K64 compositor owns the desktop hit test. Each invocation handles
+// one popup, so there is no polling daemon competing with the icon menu.
+#include "../lib/gui.h"
+#include "../lib/fs.h"
+#include "../lib/obj/libini.h"
+
+extern "C" qword rb_pointer();
+enum { ROWS=6, STEP=15, HEAD=20, HEIGHT=HEAD+ROWS*STEP+1 };
+enum { ENGLISH, RUSSIAN, ESTONIAN };
+static const char *const actions[]={
+    "/PROGRAMS/PIC4.BIN","/PROGRAMS/DESKCFG.BIN","/SYS/ICON",
+    "/SYS/SETUP","/SYS/DEVELOP/BOARD","/SYS/CPU"
+};
+static const char *const labels[][ROWS]={
+    {"Background","Desktop","Icon manager","Device setup","Debug board","Processes"},
+    {"Генератор обоев","Настройка окон","Управление иконками","Настройка устройств","Панель отладки","Процессы"},
+    {"Taust","Töölaud","Ikooni hald.","Seadme hald.","Silumis aken","Protsessid"}
+};
+static int lang, width, offset, selected=-1;
+
+static int coordinate(const char **pos) {
+    const char *p=*pos;
+    if (*p<'0' || *p>'9') return -1;
+    int n=0;
+    while (*p>='0' && *p<='9') {
+        n=n*10+*p++-'0';
+        if (n>65535) return -1;
+    }
+    *pos=p;
+    return n;
+}
+
+static int language(const char *s) {
+    if (!*s) {
+        _ini settings={"/SETTINGS/LANG.INI","start"};
+        int n=settings.GetInt("startlng",1);
+        return n==4 ? RUSSIAN : n==6 ? ESTONIAN : ENGLISH;
+    }
+    if (s[0] && s[1] && !s[2]) {
+        if (s[0]=='r' && s[1]=='u') return RUSSIAN;
+        if (s[0]=='e' && s[1]=='t') return ESTONIAN;
+        if (s[0]=='e' && s[1]=='n') return ENGLISH;
+    }
+    return -1;
+}
+
+// Mirror the original left/up flip near edges, also reserving the top
+// or bottom taskbar. The native nonclient area is shaped away like LMenu.
+static int anchor(int pos,int extent,int lo,int hi) {
+    if (pos+extent>hi) pos-=extent;
+    if (pos<lo) pos=lo;
+    if (pos+extent>hi) pos=hi-extent;
+    return pos;
+}
+static bool place(int x,int y) {
+    int sw=(word)cmm_call(13,9,0,0,0);
+    int top=GetClientTop(), bottom=GetClientHeight()+1, caption=GetSkinHeight();
+    if (top<caption) top=caption;
+    width=lang==RUSSIAN ? 133 : 105;
+    int client=width<128 ? 128 : width;
+    if (sw<client || bottom-top<HEIGHT || caption<0 || caption>100) return false;
+    x=anchor(x,width,0,sw);
+    y=anchor(y,HEIGHT,top,bottom);
+    int left=x+client>sw ? sw-client : x;
+    offset=x-left;
+    frame_w=client;
+    frame_h=HEIGHT;
+    if (cmm_call(13,31,client|(HEIGHT<<16),left|((y-caption)<<16),1)) return false;
+    byte *mask=(byte *)frame;
+    for (int row=0;row<HEIGHT+caption;row++)
+        for (int col=0;col<client;col++)
+            *mask++=row>=caption && col>=offset && col<offset+width;
+    return !cmm_call(13,100,(addr)frame,0,0);
+}
+
+static void draw_window() {
+    sc.get();
+    DrawBar(offset,0,width,HEIGHT,sc.frame);
+    DrawBar(offset+1,1,width-2,HEAD-1,sc.grab);
+    // The title has the two horizontally offset passes of rb.asm.
+    dword shade=0;
+    for (int bit=0;bit<24;bit+=8) {
+        dword component=(sc.grab_text>>bit)&255;
+        if (component>51) shade|=(component-51)<<bit;
+    }
+    int x=offset+(width-72)/2;
+    WriteText(x,2,0x90,shade,"KolibriOS");
+    WriteText(x+1,2,0x90,sc.grab_text,"KolibriOS");
+    for (int i=0;i<ROWS;i++) {
+        int y=HEAD+STEP*i;
+        DrawBar(offset+1,y,width-2,STEP,i==selected ? sc.work_button : sc.work);
+        dword ink=i==selected ? sc.work_button_text : sc.work_text;
+        if (lang==RUSSIAN) WriteTextUTF8(offset+7,y+3,0x80,ink,labels[lang][i]);
+        else WriteTextUTF8(offset+5,y,0x90,ink,labels[lang][i]);
+    }
+    cmm_present();
+}
+static int hit(int x,int y) {
+    if (x<=offset || x>=offset+width-1 || y<HEAD || y>=HEIGHT-1) return -1;
+    return (y-HEAD)/STEP;
+}
+static void launch(int index) {
+    if (index>=0 && index<ROWS && RunProgram(actions[index],"")<0)
+        cmm_notice(2,"KolibriOS",actions[index]);
+}
+void main(char *args) {
+    qword pointer=rb_pointer();
+    int x=(word)pointer,y=(word)(pointer>>16);
+    const char *p=args ? args : "";
+    if (*p=='@') {
+        ++p;
+        x=coordinate(&p);
+        if (x<0 || *p++!=',') return;
+        y=coordinate(&p);
+        if (y<0 || (*p && *p!=' ')) return;
+        while (*p==' ') ++p;
+    }
+    lang=language(p);
+    if (lang<0 || !place(x,y)) return;
+    cmm_call(13,72,1,0,0);
+    draw_window();
+    qword token=(qword)-1;
+    dword sample;
+    GetScreenPick(&sample,&token,1);
+    int prev=-1;
+    loop() {
+        // A click on the wallpaper, including through the title mask, may
+        // leave focus unchanged. Sample its global press token as MENU does.
+        long events=cmm_call(15,1|2|4|8|16|2048|CMM_FOCUS_LOST|CMM_POINTER_MOVE,3,0,0);
+        if (events<0 || (events&(16|CMM_FOCUS_LOST))) return;
+        int old=selected;
+        if (events&1) {
+            GetKey();
+            if (key_scancode==1) return;
+            if (key_scancode==72) selected=selected<=0 ? ROWS-1 : selected-1;
+            if (key_scancode==80) selected=(selected+1)%ROWS;
+            if (key_scancode==28 && selected>=0) { launch(selected); return; }
+        }
+        if (events&(2|4|CMM_POINTER_MOVE)) {
+            mouse.get();
+            if (mouse.buttons&0x100) {
+                launch(hit(mouse.x,mouse.y));
+                return;
+            }
+            int point=(word)mouse.x|((dword)(word)mouse.y<<16);
+            if (point!=prev) selected=hit(mouse.x,mouse.y);
+            prev=point;
+        }
+        if (events&8) cmm_call(13,50,0,0,0);
+        qword before=token;
+        if (GetScreenPick(&sample,&token,1) && token!=before && before!=(qword)-1) return;
+        qword now=rb_pointer();
+        if (((now>>32)&~(pointer>>32)&6) && !(events&4)) return;
+        pointer=now;
+        if (selected!=old || (events&2048)) draw_window();
+    }
+}
