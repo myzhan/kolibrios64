@@ -141,6 +141,16 @@ static void begin_menu(int type,int x,int y,int blank) {
     menu_top=y+20*(int)menu_rows>HEIGHT?HEIGHT-20*(int)menu_rows:y;
     dialog=type;
 }
+// Eolite.c EventOpen(1) uses its own single-list executable for a
+// directory. File associations continue to use the shared Open With dialog.
+static void eolite_open_with(void) {
+    Item *entry=current();
+    IF (!entry || entry->parent) RETURN;
+    IF (!entry->directory) {open_with();RETURN;}
+    IF (!item_path(source_path,panes,entry)) {status="Path too long.";RETURN;}
+    spawn_tool("/PROGRAMS/EOLITE.BIN",source_path);
+}
+
 static void menu_command(void) {
     unsigned mode=dialog;
     dialog=BROWSE;
@@ -150,6 +160,7 @@ static void menu_command(void) {
         else if (menu_row==3) function_key(10);
         else dialog=ABOUT;
     } else if (paste_only) begin_paste();
+    else if (menu_row==1) eolite_open_with();
     else if (menu_row==EXIF_ROW) {
         show_exif();
     } else {
@@ -183,6 +194,7 @@ static int eolite_key(unsigned raw,unsigned ch,unsigned mods) {
     if (raw==0x0f) return 0; // Tab toggles panels only in KFM2.
     if ((mods&CTRL) && raw>=2 && raw<=11) open_device(raw-2);
     else if ((mods&CTRL) && raw==0x26) begin_path();
+    else if ((mods&CTRL) && !(mods&SHIFT) && (raw&127)==0x1c) eolite_open_with();
     else if ((mods&ALT) && (raw==0x14b || raw==0x14d)) history_go(raw==0x14d);
     else if ((mods&ALT) && (raw==0x3b || raw==0x3c)) choose_disk(0);
     else if (raw==0x15d) begin_menu(FILE_MENU,SIDEBAR+14,LIST_TOP+(panes->selected-panes->first)*ROW_HEIGHT,0);

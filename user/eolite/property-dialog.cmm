@@ -1,9 +1,14 @@
 // Copy the full path even when paint_info clips the displayed text.
 static const char *property_copy_notice;
 
-static void copy_property_path(void) {
-    dword length=ft_length(info_path,PATH_LIMIT);
-    if (!length || length==PATH_LIMIT || text_clip_push(info_path,length)<0)
+static void copy_property_path(int name_only) {
+    const char *source=info_path;
+    if (name_only) {
+        if (info.marked) return;
+        for (int i=0;info_path[i];i++) if (info_path[i]=='/') source=info_path+i+1;
+    }
+    dword length=ft_length(source,PATH_LIMIT);
+    if (!length || length==PATH_LIMIT || text_clip_push(source,length)<0)
         property_copy_notice="Copy failed";
     else property_copy_notice="Copied";
 }
@@ -31,7 +36,7 @@ static void property_key(dword raw) {
         return;
     }
     if (attrs.applying) return;
-    if (raw==0x2e) {copy_property_path();return;}
+    if (raw==0x2e || raw==0x31) {copy_property_path(raw==0x31);return;}
     if (raw==0x13) attributes_toggle(ATTR_READ);
     if (raw==0x23) attributes_toggle(ATTR_HIDDEN);
     if (raw==0x1f) attributes_toggle(ATTR_SYSTEM);
@@ -48,7 +53,8 @@ static void property_key(dword raw) {
 static void property_click(int x,y) {
     x-=dialog_x(); y-=dialog_y();
     if (!attrs.applying && x>=320 && x<528) {
-        if (y>=10 && y<34) copy_property_path();
+        if (y>=10 && y<34) copy_property_path(0);
+        if (y>=174 && y<198) copy_property_path(1);
         if (y>=60) {
             dword row=(y-60)/18;
             if (row<3+attrs.folders) attributes_toggle(1u<<row);
@@ -60,8 +66,55 @@ static void property_click(int x,y) {
     }
 }
 
+static char *property_pair(char *p,dword n) {
+    *p++='0'+n/10;
+    *p++='0'+n%10;
+    *p=0;
+    return p;
+}
+
+// SYS_MUTATE 13 packs dates and times as FAT words. Access is date-only.
+// The creation fraction counts hundredths within a two-second interval.
+static void property_timestamp(char *out,dword date,dword time,dword fraction,int date_only) {
+    static const byte days[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    dword year=1980+(date>>9),month=(date>>5)&15,day=date&31;
+    dword leap=!(year%4) && (year%100 || !(year%400));
+    dword hour=time>>11,minute=(time>>5)&63,second=(time&31)*2;
+    if (!month || month>12 || !day || day>days[month-1]+(month==2 && leap) ||
+        (!date_only && (hour>23 || minute>59 || second>59 || fraction>=200))) {
+        ft_append(out,"N/A");
+        return;
+    }
+    char *p=ft_number(out,year);
+    *p++='-'; p=property_pair(p,month);
+    *p++='-'; p=property_pair(p,day);
+    if (date_only) return;
+    *p++=' '; p=property_pair(p,hour);
+    *p++=':'; p=property_pair(p,minute);
+    *p++=':'; p=property_pair(p,second+fraction/100);
+    if (fraction%100) { *p++='.'; property_pair(p,fraction%100); }
+}
+
+static void paint_property_dates(void) {
+    static const char *const labels[]={"Created","Accessed","Modified"};
+    char stamp[24];
+    kfm_box(dialog_x(),dialog_y()+DIALOG_H,DIALOG_W,64,PANEL);
+    for (int i=0;i<3;i++) {
+        dword field=property_record[i+1];
+        property_timestamp(stamp,i==1 ? field&65535 : field>>16,field&65535,
+                           i==0 ? (property_record[2]>>16)&255 : 0,i==1);
+        dialog_text(16,176+i*18,MUTED,labels[i]);
+        dialog_text(116,176+i*18,TEXT,stamp);
+    }
+    if (!attrs.applying) {
+        kfm_box(dialog_x()+320,dialog_y()+174,208,24,SELECTED);
+        dialog_text(326,178,TEXT,"Copy name (N)");
+    }
+}
+
 static void paint_properties(void) {
     static const char *const labels[]={"Read only  (R)","Hidden     (H)","System     (S)","Include contents (I)"};
+    if (!info.marked) paint_property_dates();
     if (!attrs.applying) {
         kfm_box(dialog_x()+320,dialog_y()+10,208,24,SELECTED);
         dialog_text(326,14,TEXT,info.marked?"Copy folder path (C)":"Copy path (C)");

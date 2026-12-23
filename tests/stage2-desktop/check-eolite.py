@@ -4,6 +4,7 @@ import argparse
 import configparser
 from pathlib import Path
 import runpy
+import struct
 import tempfile
 import time
 
@@ -59,6 +60,17 @@ def check(art, bin_dir):
     protected = {'/PROPS/A.TXT', '/MTO/SET/C/LOCK.TXT', '/MFROM/SET/E/RO.TXT'}
     writable = ['/SETTINGS/APP.INI', *(p for p in contents if p not in protected)]
     disk.write_bytes(builder['build_image'](manifest=manifest, writable_paths=writable)[0])
+    before = editor['Fat32'](disk.read_bytes(), long_names=True)
+    # Give B.TXT distinct FAT timestamps. The odd creation second is
+    # encoded in the hundredths byte, and access has no time-of-day.
+    start = before.cluster_off(before.resolve('/PROPS').cluster)
+    entry = next(i for i in range(start, start+before.cluster_bytes, 32)
+                 if before.data[i:i+11] == b'B       TXT')
+    with disk.open('r+b') as out:
+        out.seek(entry+13)
+        out.write(struct.pack('<BHHH', 137, (9<<11)|(8<<5)|3, (44<<9)|(2<<5)|29, (45<<9)|(3<<5)|1))
+        out.seek(entry+22)
+        out.write(struct.pack('<HH', (20<<11)|(31<<5)|29, (46<<9)|(6<<5)|24))
     before = editor['Fat32'](disk.read_bytes(), long_names=True)
     serial = art / 'serial.log'
     with HW['machine'](art, bin_dir, memory=256, serial=f'file:{serial}',
@@ -147,6 +159,15 @@ def check(art, bin_dir):
         selected(0)
         ui.key('down')
         selected(1)
+        ui.key('ctrl-ret')
+        selected(0)
+        ui.key('down')
+        selected(1)
+        ui.key('f1')
+        label('/watch/SET/ONE.TXT', 83, 255, 'e9edf2', '263b4c')
+        ui.key('esc')
+        ui.key('esc')
+        selected(1)
         ui.key('ret')
         selected(0)
         middle_drag((540, 260), (290, 250))
@@ -193,6 +214,12 @@ def check(art, bin_dir):
         selected(3)
         ui.key('f1')
         label('Read only  (R)', 419, 277, 'e9edf2', '263b4c')
+        label('2024-02-29 09:08:07.37', 183, 392, 'e9edf2', '263b4c')
+        label('2025-03-01', 183, 410, 'e9edf2', '263b4c')
+        label('2026-06-24 20:31:58', 183, 428, 'e9edf2', '263b4c')
+        ui.click(410, 399)
+        ui.move(810, 650)
+        label('Copied', 275, 230, 'acbccd', '263b4c')
         ui.key('r')
         label('[x]', 387, 277, 'ffd68c', '263b4c')
         ui.key('esc')
@@ -350,7 +377,7 @@ def check(art, bin_dir):
     for key, expected in dict(BigIcons=1, FontSize=14, LineHeight=35, ShowDeviceName=1,
                               DefaultPath='/sys', WinX=64, WinY=30, Unknown='yes').items():
         assert values[key] == str(expected), (key, dict(values))
-    print('PASS Eolite middle-button navigation, idle directory refresh, attributes, mixed selection, recursive apply, Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
+    print('PASS Eolite Ctrl+Enter folder launch, property dates and name copy, middle-button navigation, idle directory refresh, attributes, mixed selection, recursive apply, Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
 
 
 if __name__ == '__main__':

@@ -82,15 +82,58 @@ def check(art):
     frame('parent', lambda image: has_text(image, 332, 352, '/DOCS/DEEP'))
     keys('esc')
     frame('back', lambda image: has_text(image, 216, 238, 'Search'))
-    keys('delete', *'spaces', 'ret')
+    # Tab cycles through query, folder and results. Enter on a result
+    # uses @OPEN and the default TXT association, not Files preview.
+    keys('tab', 'tab')
+    frame('list-focus', lambda image: has_text(image, 361, 518, 'Enter opens.', MUTED))
+    keys('home', 'pgdn', 'ret')
+    frame('associated-text', lambda image: has_text(
+        image, 158, 150, 'NEEDLE.TXT', bytes(3), b'\xff'*3))
+    keys('esc')
+    frame('list-return', lambda image: has_text(image, 361, 518, 'Enter opens.', MUTED))
+    ui.move(251, 351)
+    monitor(art, 'mouse_button 2')
+    time.sleep(.15)
+    monitor(art, 'mouse_button 0')
+    ui.move(920, 550)
+    frame('right-button-preview', lambda image: has_text(image, 332, 352, '/DOCS/DEEP/NEEDLE.TXT')
+          and has_text(image, 732, 380, 'deep content', TEXT))
+    keys('backspace', 'esc')
+    frame('list-return-again', lambda image: has_text(image, 361, 518, 'Enter opens.', MUTED))
+    keys('tab', 'delete', *'spaces', 'ret')
     frame('long-path', lambda image: has_text(image, 216, 518, '1')
           and has_text(image, 222, 327, '/DOCS/Long Folder/File With Spaces.txt', TEXT, SELECTED)
           and has_text(image, 361, 518, 'F9 opens the result in Files.', MUTED))
-    keys('tab', 'delete', 'slash', *'missing', 'ret')
+    def picker():
+        ui.wait('Choose folder', lambda rgb: any(runtime['caption_at'](rgb, 'Choose folder', x, y)
+                for x, y in ((200, 204), (328, 324), (328, 320))))
+
+    def complete(image, count):
+        return (has_text(image, 216, 518, str(count))
+                and has_text(image, 361, 518, 'F9 opens the result in Files.', MUTED))
+
+    # The only spaces match is in a sibling of DEEP. Cancel must keep
+    # DEEP. Picking its parent must include the long file name again.
+    keys('tab', 'delete', 'slash', *'docs', 'slash', *'deep', 'ret')
+    frame('deep-only', lambda image: complete(image, 0))
+    keys('f3')
+    picker()
+    keys('esc')
+    frame('cancelled-picker', lambda image: complete(image, 0))
+    keys('ret')
+    frame('unchanged-scope', lambda image: complete(image, 0))
+    click(740, 299)
+    ui.move(920, 550)
+    picker()
+    keys('backspace', 'f4')
+    frame('picked-parent', lambda image: complete(image, 0))
+    keys('ret')
+    frame('expanded-scope', lambda image: complete(image, 1))
+    keys('delete', 'slash', *'missing', 'ret')
     frame('invalid-path', lambda image: has_text(
         image, 361, 518, 'Cannot open the starting directory.', MUTED))
     keys('esc')
-    print('PASS: recursive case-insensitive results, Files entry-point preview, parent directory and invalid root')
+    print('PASS Search recursion, Files preview, associated editor, folder picker, cancellation and invalid root')
 
 
 if __name__ == '__main__':

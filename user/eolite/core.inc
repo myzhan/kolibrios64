@@ -247,7 +247,7 @@ eolite_LBB2_3:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js eolite_LBB2_339
+        js eolite_LBB2_343
         push 13
         pop r14
         push 72
@@ -266,7 +266,7 @@ eolite_LBB2_3:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jle eolite_LBB2_339
+        jle eolite_LBB2_343
         mov qword[frame], rax
         mov dword[client_width], 550
         mov dword[client_height], 192
@@ -303,12 +303,12 @@ eolite_LBB2_8:
         mov r12b, byte[r14]
 eolite_LBB2_9:
         cmp r12b, 64
-        jne eolite_LBB2_287
+        jne eolite_LBB2_291
         mov al, byte[r14 + 1]
         add al, -58
         lea rbx, [eolite_L_str_15]
         cmp al, -10
-        jb eolite_LBB2_324
+        jb eolite_LBB2_328
         push 10
         pop rcx
         inc r14
@@ -317,7 +317,7 @@ eolite_LBB2_12:
         mov al, byte[r14]
         lea edx, [rax - 48]
         cmp dl, 9
-        ja eolite_LBB2_288
+        ja eolite_LBB2_292
         inc r14
         movzx eax, dl
         imul rsi, r13, 10
@@ -328,7 +328,7 @@ eolite_LBB2_12:
         cmp r13, rax
         mov r13, rsi
         jbe eolite_LBB2_12
-        jmp eolite_LBB2_324
+        jmp eolite_LBB2_328
 eolite_LBB2_14:
         push 1
         pop r14
@@ -510,7 +510,7 @@ eolite_LBB2_26:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js eolite_LBB2_339
+        js eolite_LBB2_343
         mov r14, rax
         mov rax, qword[client_prefix]
         add rax, r14
@@ -527,7 +527,7 @@ eolite_LBB2_26:
         xor ecx, ecx
         call native_call
         test r14, r14
-        je eolite_LBB2_339
+        je eolite_LBB2_343
         mov qword[panes], r14
         mov byte[scroll_pane], 1
         mov edi, dword[settings]
@@ -581,7 +581,7 @@ eolite_LBB2_35:
         mov r15, rax
         mov rax, -9223372036854775792
         test r15, rax
-        jne eolite_LBB2_339
+        jne eolite_LBB2_343
         call update_media
         mov ebx, eax
         mov rdx, qword[worker_pid]
@@ -909,8 +909,8 @@ eolite_LBB2_104:
         cmp dword[info], 0
         jne eolite_LBB2_108
         cmp dword[totals+24], 0
-        lea rdi, [eolite_L_str_303]
-        lea rax, [eolite_L_str_304]
+        lea rdi, [eolite_L_str_308]
+        lea rax, [eolite_L_str_309]
         cmove rdi, rax
         call finish_properties
 eolite_LBB2_108:
@@ -951,14 +951,14 @@ eolite_LBB2_109:
         js eolite_LBB2_30
         mov rdi, qword[panes]
         cmp dword[rdi + 4120], 0
-        jne eolite_LBB2_286
+        jne eolite_LBB2_290
         mov ecx, dword[rdi + 4116]
         cmp byte[rdi + rcx], 1
         mov ecx, dword[rdi + 4096]
         sbb rax, -1
         cmp rax, rcx
         je eolite_LBB2_30
-        jmp eolite_LBB2_286
+        jmp eolite_LBB2_290
 eolite_LBB2_123:
         mov qword[idle_refresh.last], rax
         test r13d, r13d
@@ -1186,14 +1186,15 @@ eolite_LBB2_155:
         mov r14d, eax
         add r14d, ecx
         cmp byte[attrs.6], 0
-        jne eolite_LBB2_219
+        jne eolite_LBB2_230
         lea eax, [rbx + r13]
         add eax, -528
         cmp eax, -208
-        jb eolite_LBB2_219
+        jb eolite_LBB2_230
         lea eax, [r14 - 10]
         cmp eax, 23
         ja eolite_LBB2_216
+        xor edi, edi
         call copy_property_path
         jmp eolite_LBB2_203
 eolite_LBB2_165:
@@ -1208,7 +1209,7 @@ eolite_LBB2_166:
         pop rcx
         mov dword[rbp - 48], ecx
         test eax, eax
-        jne eolite_LBB2_339
+        jne eolite_LBB2_343
         jmp eolite_LBB2_85
 eolite_LBB2_167:
         mov esi, edx
@@ -1294,14 +1295,14 @@ eolite_LBB2_179:
         cmp edx, 21
         push 1
         pop rbx
-        ja eolite_LBB2_233
+        ja eolite_LBB2_226
         lea edi, [rsi - 20]
         shr edi, 3
         cmp esi, 21
         mov eax, 0
         cmovb edi, eax
         call place_caret
-        jmp eolite_LBB2_284
+        jmp eolite_LBB2_288
 eolite_LBB2_183:
         add esi, -544
         mov eax, esi
@@ -1389,9 +1390,9 @@ eolite_LBB2_193:
         jmp eolite_LBB2_85
 eolite_LBB2_194:
         test eax, eax
-        je eolite_LBB2_228
+        je eolite_LBB2_223
         cmp eax, 101
-        jne eolite_LBB2_230
+        jne eolite_LBB2_225
         push -1
         pop rax
         cmp r14d, 2031616
@@ -1433,12 +1434,12 @@ eolite_LBB2_204:
         cmp r13d, 38
         setne dl
         or dl, cl
-        jne eolite_LBB2_222
+        jne eolite_LBB2_218
         call begin_path
         jmp eolite_LBB2_84
 eolite_LBB2_206:
         cmp dword[choice], 6
-        jne eolite_LBB2_225
+        jne eolite_LBB2_220
 eolite_LBB2_207:
         test bl, 4
         je eolite_LBB2_209
@@ -1473,61 +1474,29 @@ eolite_LBB2_212:
         cmp edx, 25
         ja eolite_LBB2_89
         cmp esi, 382
-        jb eolite_LBB2_242
+        jb eolite_LBB2_243
         and dword[dialog], 0
         jmp eolite_LBB2_215
 eolite_LBB2_216:
-        push 1
-        pop rax
-        mov dword[rbp - 48], eax
-        cmp r14d, 60
-        jl eolite_LBB2_89
-        lea eax, [r14 - 60]
-        xor edx, edx
-        mov cx, 18
-        div cx
-        movzx ecx, ax
-        mov eax, dword[attrs.5]
-        add eax, 3
-        cmp eax, ecx
-        jbe eolite_LBB2_219
+        lea eax, [r14 - 174]
+        cmp eax, 23
+        ja eolite_LBB2_227
         push 1
         pop rdi
-        shl edi, cl
-        call attributes_toggle
-eolite_LBB2_219:
-        add r14d, -136
-        push 1
-        pop rax
-        mov dword[rbp - 48], eax
-        cmp r14d, 23
-        ja eolite_LBB2_89
-        add ebx, r13d
-        lea eax, [rbx - 308]
-        cmp eax, 111
-        ja eolite_LBB2_231
-        push 28
-        pop rdi
-        call property_key
-        jmp eolite_LBB2_203
-eolite_LBB2_222:
-        test bl, 8
-        jne eolite_LBB2_239
-eolite_LBB2_223:
-        cmp r13d, 349
-        jne eolite_LBB2_166
-        mov rax, qword[panes]
-        mov edx, dword[rax + 4100]
-        sub edx, dword[rax + 4104]
-        imul edx, dword[row_height]
-        add edx, 57
-        push 112
-        pop rdi
-        mov esi, 206
-        xor ecx, ecx
-        call begin_menu
+        call copy_property_path
+        jmp eolite_LBB2_228
+eolite_LBB2_218:
+        mov ecx, ebx
+        and ecx, 7
+        xor ecx, 4
+        mov edx, eax
+        and edx, 127
+        xor edx, 28
+        or edx, ecx
+        jne eolite_LBB2_240
+        call eolite_open_with
         jmp eolite_LBB2_84
-eolite_LBB2_225:
+eolite_LBB2_220:
         lea ecx, [rax - 57]
         push 1
         pop rdx
@@ -1546,14 +1515,14 @@ eolite_LBB2_225:
         lea edi, [2*rcx - 1]
         call change_option
         jmp eolite_LBB2_84
-eolite_LBB2_228:
+eolite_LBB2_223:
         cmp r13d, 192
         setae al
         cmp r14d, 3735552
         setae dl
         and dl, al
         cmp dl, 1
-        jne eolite_LBB2_234
+        jne eolite_LBB2_235
         lea eax, [rdi - 75]
         cdq
         idiv dword[row_height]
@@ -1561,12 +1530,54 @@ eolite_LBB2_228:
         lea eax, [rdi + rdx]
         add eax, -18
         cmp ecx, eax
-        jge eolite_LBB2_234
-eolite_LBB2_230:
+        jge eolite_LBB2_235
+eolite_LBB2_225:
         mov edi, r14d
         call on_click
         jmp eolite_LBB2_203
-eolite_LBB2_231:
+eolite_LBB2_226:
+        xor eax, eax
+        cmp esi, 430
+        setae al
+        lea edi, [2*rax - 1]
+        call change_option
+        jmp eolite_LBB2_288
+eolite_LBB2_227:
+        push 1
+        pop rax
+        mov dword[rbp - 48], eax
+        cmp r14d, 60
+        jl eolite_LBB2_89
+eolite_LBB2_228:
+        lea eax, [r14 - 60]
+        xor edx, edx
+        mov cx, 18
+        div cx
+        movzx ecx, ax
+        mov eax, dword[attrs.5]
+        add eax, 3
+        cmp eax, ecx
+        jbe eolite_LBB2_230
+        push 1
+        pop rdi
+        shl edi, cl
+        call attributes_toggle
+eolite_LBB2_230:
+        add r14d, -136
+        push 1
+        pop rax
+        mov dword[rbp - 48], eax
+        cmp r14d, 23
+        ja eolite_LBB2_89
+        add ebx, r13d
+        lea eax, [rbx - 308]
+        cmp eax, 111
+        ja eolite_LBB2_233
+        push 28
+        pop rdi
+        call property_key
+        jmp eolite_LBB2_203
+eolite_LBB2_233:
         add ebx, -426
         push 1
         pop rax
@@ -1577,28 +1588,21 @@ eolite_LBB2_231:
         pop rbx
         mov edi, ebx
         call property_key
-        jmp eolite_LBB2_284
-eolite_LBB2_233:
-        xor eax, eax
-        cmp esi, 430
-        setae al
-        lea edi, [2*rax - 1]
-        call change_option
-eolite_LBB2_284:
+eolite_LBB2_288:
         mov dword[rbp - 48], ebx
         jmp eolite_LBB2_89
-eolite_LBB2_234:
+eolite_LBB2_235:
         and qword[last_click], 0
         and qword[status], 0
         lea eax, [r14 - 327680]
         cmp eax, 1900543
-        ja eolite_LBB2_244
+        ja eolite_LBB2_245
         lea eax, [r13 - 31]
         lea rcx, [toolbar_x]
         xor edi, edi
-eolite_LBB2_236:
+eolite_LBB2_237:
         cmp rdi, 6
-        je eolite_LBB2_253
+        je eolite_LBB2_255
         mov edx, dword[rcx]
         cmp r13d, edx
         setge r8b
@@ -1606,29 +1610,34 @@ eolite_LBB2_236:
         setg dl
         and dl, r8b
         cmp dl, 1
-        je eolite_LBB2_267
+        je eolite_LBB2_269
         inc rdi
         add rcx, 4
-        jmp eolite_LBB2_236
-eolite_LBB2_239:
-        cmp ax, 333
-        je eolite_LBB2_241
-        movzx eax, ax
-        cmp eax, 331
-        jne eolite_LBB2_251
+        jmp eolite_LBB2_237
+eolite_LBB2_240:
+        test bl, 8
+        jne eolite_LBB2_252
 eolite_LBB2_241:
-        xor edi, edi
-        cmp r13d, 333
-        sete dil
-        call history_go
+        cmp r13d, 349
+        jne eolite_LBB2_166
+        mov rax, qword[panes]
+        mov edx, dword[rax + 4100]
+        sub edx, dword[rax + 4104]
+        imul edx, dword[row_height]
+        add edx, 57
+        push 112
+        pop rdi
+        mov esi, 206
+        xor ecx, ecx
+        call begin_menu
         jmp eolite_LBB2_84
-eolite_LBB2_242:
+eolite_LBB2_243:
         mov dword[rbp - 48], eax
         cmp esi, 216
         jb eolite_LBB2_89
         call save_options
         jmp eolite_LBB2_203
-eolite_LBB2_244:
+eolite_LBB2_245:
         cmp r13d, 192
         setae al
         lea edx, [r14 - 2621440]
@@ -1636,38 +1645,43 @@ eolite_LBB2_244:
         setb dl
         and dl, al
         cmp dl, 1
-        jne eolite_LBB2_263
+        jne eolite_LBB2_265
         xor r14d, r14d
         mov r12, qword[panes]
-eolite_LBB2_246:
+eolite_LBB2_247:
         cmp r14d, 3
         je eolite_LBB2_203
         mov edi, r14d
         call field_edge
         lea ebx, [r14 + 1]
         cmp r13d, eax
-        jl eolite_LBB2_250
+        jl eolite_LBB2_251
         mov edi, ebx
         call field_edge
         cmp r13d, eax
-        jge eolite_LBB2_250
+        jge eolite_LBB2_251
         mov rdi, r12
         mov esi, r14d
         call sort_column
-eolite_LBB2_250:
-        mov r14d, ebx
-        jmp eolite_LBB2_246
 eolite_LBB2_251:
-        lea eax, [r13 - 59]
-        cmp eax, 1
-        ja eolite_LBB2_223
+        mov r14d, ebx
+        jmp eolite_LBB2_247
+eolite_LBB2_252:
+        cmp ax, 333
+        je eolite_LBB2_254
+        movzx eax, ax
+        cmp eax, 331
+        jne eolite_LBB2_271
+eolite_LBB2_254:
         xor edi, edi
-        call choose_disk
+        cmp r13d, 333
+        sete dil
+        call history_go
         jmp eolite_LBB2_84
-eolite_LBB2_253:
+eolite_LBB2_255:
         lea eax, [rsi - 26]
         cmp r13d, eax
-        jge eolite_LBB2_269
+        jge eolite_LBB2_273
         lea eax, [rsi - 50]
         cmp r13d, eax
         setge cl
@@ -1676,7 +1690,7 @@ eolite_LBB2_253:
         setl dl
         and dl, cl
         cmp dl, 1
-        jne eolite_LBB2_274
+        jne eolite_LBB2_278
         mov rbx, qword[panes]
         mov eax, dword[active]
         imul r14, rax, 790576
@@ -1691,32 +1705,32 @@ eolite_LBB2_253:
         push 1
         pop r9
         lea r10, [ends]
-eolite_LBB2_256:
+eolite_LBB2_258:
         cmp eax, edx
-        jbe eolite_LBB2_276
+        jbe eolite_LBB2_280
         cmp rsi, 2048
-        ja eolite_LBB2_276
+        ja eolite_LBB2_280
         mov r8d, eax
         inc eax
-eolite_LBB2_259:
+eolite_LBB2_261:
         mov rdi, r8
         cmp r8, rdx
-        jbe eolite_LBB2_261
+        jbe eolite_LBB2_263
         lea r8, [rdi - 1]
         dec eax
         cmp byte[rcx + rdi], 47
-        jne eolite_LBB2_259
-        jmp eolite_LBB2_262
-eolite_LBB2_261:
+        jne eolite_LBB2_261
+        jmp eolite_LBB2_264
+eolite_LBB2_263:
         mov eax, edx
-eolite_LBB2_262:
+eolite_LBB2_264:
         cmp rdx, rdi
         sbb eax, 0
         mov dword[r10 + 4*rsi], eax
         inc rsi
         mov dword[parents], esi
-        jmp eolite_LBB2_256
-eolite_LBB2_263:
+        jmp eolite_LBB2_258
+eolite_LBB2_265:
         add r13d, -17
         push 1
         pop rax
@@ -1724,11 +1738,11 @@ eolite_LBB2_263:
         cmp r13d, 159
         ja eolite_LBB2_89
         cmp r14d, 4980736
-        jb eolite_LBB2_272
+        jb eolite_LBB2_276
         imul eax, dword[device_rows], 18
         add eax, 76
         cmp ecx, eax
-        jge eolite_LBB2_272
+        jge eolite_LBB2_276
         add ecx, -76
         mov eax, ecx
         xor edx, edx
@@ -1739,12 +1753,19 @@ eolite_LBB2_263:
         mov edi, eax
         call open_device
         jmp eolite_LBB2_203
-eolite_LBB2_267:
+eolite_LBB2_269:
         cmp rdi, 1
-        ja eolite_LBB2_270
+        ja eolite_LBB2_274
         call history_go
         jmp eolite_LBB2_203
-eolite_LBB2_269:
+eolite_LBB2_271:
+        lea eax, [r13 - 59]
+        cmp eax, 1
+        ja eolite_LBB2_241
+        xor edi, edi
+        call choose_disk
+        jmp eolite_LBB2_84
+eolite_LBB2_273:
         add esi, -196
         push 111
         pop rdi
@@ -1752,15 +1773,15 @@ eolite_LBB2_269:
         pop rdx
         xor ecx, ecx
         jmp eolite_LBB2_149
-eolite_LBB2_270:
+eolite_LBB2_274:
         cmp rdi, 2
         push 1
         pop rbx
-        jne eolite_LBB2_278
+        jne eolite_LBB2_282
         mov rdi, qword[panes]
         call go_parent
-        jmp eolite_LBB2_284
-eolite_LBB2_272:
+        jmp eolite_LBB2_288
+eolite_LBB2_276:
         mov edx, dword[actions_y]
         mov eax, ecx
         sub eax, edx
@@ -1772,7 +1793,7 @@ eolite_LBB2_272:
         cmp cl, 1
         push 1
         pop rbx
-        jne eolite_LBB2_280
+        jne eolite_LBB2_284
         xor edx, edx
         push 18
         pop rcx
@@ -1780,8 +1801,8 @@ eolite_LBB2_272:
         lea rcx, [actions]
         mov edi, dword[rcx + 4*rax]
         call function_key
-        jmp eolite_LBB2_284
-eolite_LBB2_274:
+        jmp eolite_LBB2_288
+eolite_LBB2_278:
         cmp r13d, 246
         setb cl
         cmp r13d, eax
@@ -1793,7 +1814,7 @@ eolite_LBB2_274:
         jne eolite_LBB2_89
         call begin_path
         jmp eolite_LBB2_203
-eolite_LBB2_276:
+eolite_LBB2_280:
         mov dword[rbp - 48], r9d
         test rsi, rsi
         je eolite_LBB2_89
@@ -1801,10 +1822,10 @@ eolite_LBB2_276:
         and dword[first_parent], 0
         mov dword[dialog], 101
         jmp eolite_LBB2_203
-eolite_LBB2_278:
+eolite_LBB2_282:
         lea eax, [rdi - 3]
         cmp eax, 1
-        ja eolite_LBB2_283
+        ja eolite_LBB2_287
         xor esi, esi
         cmp rdi, 3
         mov rdi, qword[panes]
@@ -1812,8 +1833,8 @@ eolite_LBB2_278:
         add esi, 3
         call copy_file_list
         mov qword[status], rax
-        jmp eolite_LBB2_284
-eolite_LBB2_280:
+        jmp eolite_LBB2_288
+eolite_LBB2_284:
         lea eax, [r14 - 3670016]
         mov dword[rbp - 48], ebx
         cmp eax, 1179647
@@ -1821,33 +1842,33 @@ eolite_LBB2_280:
         mov ecx, dword[device_count]
         mov eax, dword[device_rows]
         cmp ecx, eax
-        jbe eolite_LBB2_285
+        jbe eolite_LBB2_289
         add eax, dword[device_first]
         cmp eax, ecx
         mov ecx, 0
         cmovae eax, ecx
         mov dword[device_first], eax
         jmp eolite_LBB2_203
-eolite_LBB2_283:
+eolite_LBB2_287:
         call begin_paste
-        jmp eolite_LBB2_284
-eolite_LBB2_285:
+        jmp eolite_LBB2_288
+eolite_LBB2_289:
         xor edi, edi
         call choose_disk
         jmp eolite_LBB2_203
-eolite_LBB2_286:
+eolite_LBB2_290:
         call refresh_pane
         and qword[last_click], 0
         jmp eolite_LBB2_29
-eolite_LBB2_287:
+eolite_LBB2_291:
         xor r13d, r13d
         mov eax, r12d
-eolite_LBB2_288:
+eolite_LBB2_292:
         lea rbx, [eolite_L_str_16]
         cmp al, 32
-        jne eolite_LBB2_324
+        jne eolite_LBB2_328
         cmp byte[r14 + 1], 0
-        je eolite_LBB2_324
+        je eolite_LBB2_328
         mov dword[rbp - 48], edi
         inc r14
         mov rdi, r14
@@ -1855,53 +1876,53 @@ eolite_LBB2_288:
         call ft_length
         lea rbx, [eolite_L_str_17]
         cmp eax, 4096
-        je eolite_LBB2_324
+        je eolite_LBB2_328
         mov rdi, r14
         mov esi, eax
         call ft_directory
         test eax, eax
         mov eax, dword[rbp - 48]
-        je eolite_LBB2_324
+        je eolite_LBB2_328
         cmp r12b, 64
-        jne eolite_LBB2_296
+        jne eolite_LBB2_300
         cmp r15b, 100
-        je eolite_LBB2_296
+        je eolite_LBB2_300
         test eax, eax
-        je eolite_LBB2_296
+        je eolite_LBB2_300
         cmp eax, 3
         mov eax, 5066582
         mov ecx, 4411481
         cmove ecx, eax
         mov dword[private_op], ecx
-eolite_LBB2_296:
+eolite_LBB2_300:
         mov rdi, qword[media_generation]
         call ft_snapshot
         mov ecx, dword[rbp - 48]
         mov rbx, rax
         test rax, rax
-        jne eolite_LBB2_324
+        jne eolite_LBB2_328
         cmp r12b, 64
-        jne eolite_LBB2_300
+        jne eolite_LBB2_304
         cmp r13, qword[ft_seen]
-        je eolite_LBB2_300
+        je eolite_LBB2_304
         lea rbx, [eolite_L_str_18]
-        jmp eolite_LBB2_324
-eolite_LBB2_300:
+        jmp eolite_LBB2_328
+eolite_LBB2_304:
         mov eax, dword[private_op]
         test eax, eax
-        je eolite_LBB2_308
+        je eolite_LBB2_312
         mov r13, qword[transfer]
         cmp dword[r13 + 4], eax
-        jne eolite_LBB2_308
+        jne eolite_LBB2_312
         lea rbx, [eolite_L_str_30]
         cmp dword[r13 + 16], 1
-        jne eolite_LBB2_324
+        jne eolite_LBB2_328
         mov r15d, dword[ft_used]
         mov r12d, dword[r13 + 20]
         mov eax, r15d
         sub eax, r12d
         cmp eax, 17
-        jb eolite_LBB2_324
+        jb eolite_LBB2_328
         lea rdi, [r12 + r13]
         add rdi, 16
         mov esi, r15d
@@ -1910,12 +1931,12 @@ eolite_LBB2_300:
         call ft_name
         lea ecx, [rax - 4096]
         cmp ecx, -4095
-        jb eolite_LBB2_324
+        jb eolite_LBB2_328
         and eax, 4088
         add r12d, eax
         add r12d, 24
         sub r15d, r12d
-        jbe eolite_LBB2_324
+        jbe eolite_LBB2_328
         mov edi, r12d
         add rdi, r13
         mov qword[rbp - 56], rdi
@@ -1930,118 +1951,118 @@ eolite_LBB2_300:
         and al, cl
         cmp al, 1
         mov ecx, dword[rbp - 48]
-        jne eolite_LBB2_324
+        jne eolite_LBB2_328
         mov rax, qword[rbp - 56]
         mov qword[worker_name], rax
         mov dword[ft_used], r12d
         mov dword[r13 + 4], ecx
-eolite_LBB2_308:
+eolite_LBB2_312:
         test ecx, ecx
-        je eolite_LBB2_310
+        je eolite_LBB2_314
         mov rax, qword[transfer]
         cmp ecx, dword[rax + 4]
-        jne eolite_LBB2_317
-eolite_LBB2_310:
+        jne eolite_LBB2_321
+eolite_LBB2_314:
         cmp dword[deleting], 0
-        je eolite_LBB2_318
+        je eolite_LBB2_322
         mov rax, qword[transfer]
         add rax, 24
         mov qword[worker_path], rax
         mov qword[delete_anchor], r14
-eolite_LBB2_312:
+eolite_LBB2_316:
         xor edi, edi
         call paste_pass
         mov rdx, qword[worker_name]
         test rdx, rdx
-        je eolite_LBB2_314
+        je eolite_LBB2_318
         lea rdi, [batch+32]
         mov esi, 4096
         call copy_text
-eolite_LBB2_314:
-        cmp dword[deleting], 0
-        je eolite_LBB2_316
-        mov dword[batch], 7
-eolite_LBB2_316:
-        xor ebx, ebx
-        jmp eolite_LBB2_324
-eolite_LBB2_317:
-        lea rbx, [eolite_L_str_19]
-        jmp eolite_LBB2_324
 eolite_LBB2_318:
+        cmp dword[deleting], 0
+        je eolite_LBB2_320
+        mov dword[batch], 7
+eolite_LBB2_320:
+        xor ebx, ebx
+        jmp eolite_LBB2_328
+eolite_LBB2_321:
+        lea rbx, [eolite_L_str_19]
+        jmp eolite_LBB2_328
+eolite_LBB2_322:
         mov rdi, r14
         call stat_path
         cmp eax, 1
-        jne eolite_LBB2_323
+        jne eolite_LBB2_327
         mov qword[worker_path], r14
         cmp qword[worker_name], 0
-        jne eolite_LBB2_312
+        jne eolite_LBB2_316
         mov rdi, qword[transfer]
         cmp dword[rdi + 4], 3
-        jne eolite_LBB2_312
+        jne eolite_LBB2_316
         add rdi, 24
         mov rsi, r14
         call compare_text
         test eax, eax
-        jne eolite_LBB2_312
+        jne eolite_LBB2_316
         mov rdi, qword[ft_seen]
         call ft_pop_at
-        jmp eolite_LBB2_316
-eolite_LBB2_323:
+        jmp eolite_LBB2_320
+eolite_LBB2_327:
         lea rbx, [eolite_L_str_20]
-eolite_LBB2_324:
+eolite_LBB2_328:
         push 1
         pop rax
         mov r14d, dword[dialog]
         mov ecx, r14d
-eolite_LBB2_325:
+eolite_LBB2_329:
         cmp ecx, 14
-        jne eolite_LBB2_332
+        jne eolite_LBB2_336
         test eax, eax
-        je eolite_LBB2_328
+        je eolite_LBB2_332
         xor edi, edi
         xor esi, esi
         xor edx, edx
         call draw_operation
-eolite_LBB2_328:
+eolite_LBB2_332:
         xor eax, eax
         cmp dword[batch+4160], 0
         setne al
         lea edi, [rax + 4*rax]
         call stop_worker
         test eax, eax
-        jne eolite_LBB2_331
+        jne eolite_LBB2_335
         call advance_batch
         mov ecx, dword[dialog]
         cmp ecx, 14
-        je eolite_LBB2_325
+        je eolite_LBB2_329
         mov rbx, qword[batch+24]
-        jmp eolite_LBB2_325
-eolite_LBB2_331:
+        jmp eolite_LBB2_329
+eolite_LBB2_335:
         push 1
         pop rdi
         call close_stream
-eolite_LBB2_332:
+eolite_LBB2_336:
         cmp r14d, 14
         sete al
         cmp dword[deleting], 0
         setne cl
         test cl, al
-        jne eolite_LBB2_334
+        jne eolite_LBB2_338
         cmp qword[worker_name], 0
-        je eolite_LBB2_336
-eolite_LBB2_334:
+        je eolite_LBB2_340
+eolite_LBB2_338:
         call ft_revision
         cmp rax, qword[ft_seen]
-        jne eolite_LBB2_336
+        jne eolite_LBB2_340
         mov rdi, rax
         call ft_pop_at
-eolite_LBB2_336:
+eolite_LBB2_340:
         and qword[worker_name], 0
         and dword[private_op], 0
         test rbx, rbx
-        je eolite_LBB2_339
+        je eolite_LBB2_343
         test byte[conflict_cancelled], 1
-        jne eolite_LBB2_339
+        jne eolite_LBB2_343
         mov edx, dword[client_width]
         mov ecx, dword[client_height]
         xor edi, edi
@@ -2084,8 +2105,8 @@ eolite_LBB2_336:
         test al, 1
         sete al
         or al, cl
-        je eolite_LBB2_340
-eolite_LBB2_339:
+        je eolite_LBB2_344
+eolite_LBB2_343:
         add rsp, 88
         pop rbx
         pop r12
@@ -2094,7 +2115,7 @@ eolite_LBB2_339:
         pop r15
         pop rbp
         ret
-eolite_LBB2_340:
+eolite_LBB2_344:
         add rsp, 88
         pop rbx
         pop r12
@@ -6932,60 +6953,119 @@ show_file_info:
         mov rbp, rsp
         push r15
         push r14
+        push r13
+        push r12
         push rbx
-        push rax
-        mov r14, qword[panes]
+        sub rsp, 24
+        mov r12, qword[panes]
         mov eax, dword[active]
-        imul r15, rax, 790576
-        lea rbx, [r14 + r15]
+        imul r13, rax, 790576
+        lea rbx, [r12 + r13]
         mov rdi, rbx
         call marked_count
+        mov r14d, eax
         mov dword[info+4], eax
-        lea rdi, [r14 + r15]
-        add rdi, 4157
-        mov ecx, dword[rdi - 61]
+        xor eax, eax
+        lea r15, [property_record]
+eolite_LBB59_1:
+        cmp rax, 16
+        je eolite_LBB59_2
+        and dword[rax + r15], 0
+        add rax, 4
+        jmp eolite_LBB59_1
+eolite_LBB59_2:
+        test r14d, r14d
+        jne eolite_LBB59_13
+        mov eax, dword[rbx + 4100]
+        cmp eax, dword[rbx + 4096]
+        jae eolite_LBB59_13
+        imul rax, rax, 24
+        test byte[rbx + rax + 4156], 2
+        jne eolite_LBB59_13
+        add rax, rbx
+        add rax, 4144
+        test byte[rax + 13], 64
+        jne eolite_LBB59_13
+        mov rdi, rbx
+        mov qword[rbp - 48], rax
+        mov rsi, qword[rbp - 48]
+        call item_path
+        test eax, eax
+        je eolite_LBB59_13
+        xorps xmm0, xmm0
+        lea rcx, [rbp - 64]
+        movaps dqword[rcx], xmm0
+        lea rdx, [source_path]
+        push 11
+        pop rdi
+        push 13
+        pop rsi
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js eolite_LBB59_13
+        mov eax, dword[rbp - 64]
+        test al, 64
+        jne eolite_LBB59_13
+        mov rcx, qword[rbp - 48]
+        movzx ecx, byte[rcx + 13]
+        xor eax, ecx
+        test al, 16
+        jne eolite_LBB59_13
+        xor eax, eax
+eolite_LBB59_11:
+        cmp rax, 16
+        je eolite_LBB59_13
+        mov ecx, dword[rbp + rax - 64]
+        mov dword[rax + r15], ecx
+        add rax, 4
+        jmp eolite_LBB59_11
+eolite_LBB59_13:
+        mov eax, dword[rbx + 4096]
+        lea rsi, [r12 + r13]
+        add rsi, 4157
         push 7
         pop rdx
-        xor r8d, r8d
-        xor esi, esi
-eolite_LBB59_1:
-        cmp rcx, r8
-        je eolite_LBB59_8
-        mov r9b, byte[rdi - 1]
-        test r9b, 2
-        jne eolite_LBB59_7
-        test eax, eax
-        je eolite_LBB59_5
-        test r9b, 4
-        je eolite_LBB59_7
-eolite_LBB59_6:
-        movzx r9d, byte[rdi]
-        and edx, r9d
-        or esi, r9d
-eolite_LBB59_7:
-        inc r8
-        add rdi, 24
-        jmp eolite_LBB59_1
-eolite_LBB59_5:
-        mov r9d, dword[rbx + 4100]
-        cmp r8, r9
-        je eolite_LBB59_6
-        jmp eolite_LBB59_7
-eolite_LBB59_8:
-        mov edi, edx
-        xor edi, esi
-        and dword[attrs.4], 0
-        and edi, 7
-        and dword[attrs.3], 0
-        shr esi, 4
-        and esi, 1
+        xor edi, edi
+        xor ecx, ecx
+eolite_LBB59_14:
+        cmp rax, rdi
+        je eolite_LBB59_21
+        mov r8b, byte[rsi - 1]
+        test r8b, 2
+        jne eolite_LBB59_20
+        test r14d, r14d
+        je eolite_LBB59_18
+        test r8b, 4
+        je eolite_LBB59_20
+eolite_LBB59_19:
+        movzx r8d, byte[rsi]
+        and edx, r8d
+        or ecx, r8d
+eolite_LBB59_20:
+        inc rdi
+        add rsi, 24
+        jmp eolite_LBB59_14
+eolite_LBB59_18:
+        mov r8d, dword[rbx + 4100]
+        cmp rdi, r8
+        je eolite_LBB59_19
+        jmp eolite_LBB59_20
+eolite_LBB59_21:
         mov dword[attrs.1], edx
         mov dword[attrs.0], edx
-        mov dword[attrs.2], edi
-        mov dword[attrs.5], esi
+        xor edx, ecx
+        and edx, 7
+        mov dword[attrs.2], edx
+        shr ecx, 4
+        and ecx, 1
+        and dword[attrs.4], 0
+        mov dword[attrs.5], ecx
+        and dword[attrs.3], 0
         mov byte[attrs.6], 0
-        test eax, eax
-        je eolite_LBB59_9
+        xor r14d, r14d
+        cmp dword[info+4], r14d
+        je eolite_LBB59_22
         xorps xmm0, xmm0
         movaps dqword[totals+16], xmm0
         movaps dqword[totals], xmm0
@@ -6993,26 +7073,29 @@ eolite_LBB59_8:
         mov esi, 4096
         mov rdx, rbx
         call copy_text
-        xor eax, eax
-eolite_LBB59_13:
-        mov dword[info+8], eax
+eolite_LBB59_26:
+        mov dword[info+8], r14d
         call clock_ticks
         mov qword[info+16], rax
         mov dword[info], 1
         mov dword[dialog], 8
-        add rsp, 8
+        call advance_info
+eolite_LBB59_27:
+        add rsp, 24
         pop rbx
+        pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
-        jmp advance_info
-eolite_LBB59_9:
-        test rcx, rcx
-        je eolite_LBB59_14
+        ret
+eolite_LBB59_22:
+        test rax, rax
+        je eolite_LBB59_27
         mov eax, dword[rbx + 4100]
         imul rax, rax, 24
         test byte[rbx + rax + 4156], 2
-        jne eolite_LBB59_14
+        jne eolite_LBB59_27
         xorps xmm0, xmm0
         movaps dqword[totals+16], xmm0
         movaps dqword[totals], xmm0
@@ -7020,15 +7103,8 @@ eolite_LBB59_9:
         mov esi, 4096
         mov rdx, rbx
         call copy_text
-        mov eax, dword[rbx + 4100]
-        jmp eolite_LBB59_13
-eolite_LBB59_14:
-        add rsp, 8
-        pop rbx
-        pop r14
-        pop r15
-        pop rbp
-        ret
+        mov r14d, dword[rbx + 4100]
+        jmp eolite_LBB59_26
 marked_count:
         push rbp
         mov rbp, rsp
@@ -7378,7 +7454,7 @@ paint:
         push r13
         push r12
         push rbx
-        sub rsp, 520
+        sub rsp, 536
         mov eax, 14538703
         mov dword[colors.0], eax
         mov dword[colors.3], 10329501
@@ -7398,14 +7474,14 @@ paint:
         pop rdi
         push 120
         pop rsi
-        lea rdx, [rbp - 560]
+        lea rdx, [rbp - 576]
         push 40
         pop rcx
         xor r8d, r8d
         call native_call
         cmp rax, 40
         jne eolite_LBB63_3
-        mov ebx, dword[rbp - 540]
+        mov ebx, dword[rbp - 556]
         mov r14d, ebx
         shr r14d, 16
         mov r15d, 255
@@ -7430,8 +7506,8 @@ paint:
         ja eolite_LBB63_3
         mov byte[colors.13], 1
         mov dword[colors.1], ebx
-        mov eax, dword[rbp - 528]
-        mov r14d, dword[rbp - 524]
+        mov eax, dword[rbp - 544]
+        mov r14d, dword[rbp - 540]
         mov dword[colors.2], eax
         mov dword[colors.3], r14d
         mov dword[colors.10], r14d
@@ -7441,8 +7517,8 @@ paint:
         mov esi, ebx
         call mix
         mov dword[colors.6], eax
-        mov edi, dword[rbp - 548]
-        mov eax, dword[rbp - 536]
+        mov edi, dword[rbp - 564]
+        mov eax, dword[rbp - 552]
         cmp eax, ebx
         cmove eax, r14d
         mov dword[colors.7], eax
@@ -7452,7 +7528,7 @@ paint:
         mov esi, ebx
         call mix
         mov dword[colors.5], eax
-        mov eax, dword[rbp - 532]
+        mov eax, dword[rbp - 548]
         mov dword[colors.8], eax
         push 15
         pop rdx
@@ -7725,7 +7801,7 @@ eolite_LBB63_36:
         push 2
         pop rdx
         mov edi, 161
-        mov dword[rbp - 124], esi
+        mov dword[rbp - 116], esi
         call small
         imul eax, ebx, 18
         mov qword[rbp - 96], rax
@@ -7746,9 +7822,9 @@ eolite_LBB63_37:
         cmp r12d, dword[rbp - 60]
         je eolite_LBB63_63
         imul eax, r12d, 18
-        mov qword[rbp - 80], rax
+        mov qword[rbp - 72], rax
         add eax, 76
-        mov dword[rbp - 104], eax
+        mov dword[rbp - 88], eax
         mov eax, dword[device_first]
         add eax, r12d
         imul r15, rax, 24
@@ -7821,12 +7897,12 @@ eolite_LBB63_51:
         cmp al, 107
         sete r12b
 eolite_LBB63_52:
-        mov dword[rbp - 72], ecx
+        mov dword[rbp - 80], ecx
         call kfm2_devices
         or r15d, r12d
         imul ecx, r15d, 918
         add rcx, rax
-        mov edi, dword[rbp - 104]
+        mov edi, dword[rbp - 88]
         push 18
         pop rsi
         push 17
@@ -7852,7 +7928,7 @@ eolite_LBB63_58:
         lea rax, [eolite_L_str_139]
         cmove rsi, rax
 eolite_LBB63_59:
-        lea r15, [rbp - 560]
+        lea r15, [rbp - 576]
         mov rdi, r15
         call ft_append
         mov rdi, rax
@@ -7860,7 +7936,7 @@ eolite_LBB63_59:
         call ft_append
         mov rbx, r15
 eolite_LBB63_60:
-        mov r15, qword[rbp - 80]
+        mov r15, qword[rbp - 72]
         add r15d, 81
         mov ecx, dword[colors.2]
         push 46
@@ -7870,7 +7946,7 @@ eolite_LBB63_60:
         pop rdx
         mov r8, rbx
         call small
-        cmp byte[rbp - 72], 0
+        cmp byte[rbp - 80], 0
         mov r12, qword[rbp - 56]
         jne eolite_LBB63_62
         mov ecx, dword[colors.2]
@@ -7960,7 +8036,7 @@ eolite_LBB63_67:
         mov edx, 180
         call mix
 eolite_LBB63_70:
-        mov dword[rbp + r14 - 560], eax
+        mov dword[rbp + r14 - 576], eax
         add r14, 4
         jmp eolite_LBB63_67
 eolite_LBB63_71:
@@ -7981,7 +8057,7 @@ eolite_LBB63_71:
         mov edx, 268
         cmp eax, edx
         cmovge eax, edx
-        mov qword[rbp - 152], r8
+        mov qword[rbp - 136], r8
         mov rdx, r8
         shl rdx, 2
         imul rdi, rdx
@@ -7997,7 +8073,7 @@ eolite_LBB63_74:
         cmp rdi, 190
         je eolite_LBB63_76
         movzx r8d, byte[r13 + rdi]
-        mov r8d, dword[rbp + 4*r8 - 560]
+        mov r8d, dword[rbp + 4*r8 - 576]
         mov dword[rsi + 4*rdi], r8d
         inc rdi
         jmp eolite_LBB63_74
@@ -8074,9 +8150,9 @@ eolite_LBB63_81:
 eolite_LBB63_82:
         mov edx, -194
         add edx, dword[client_width]
-        mov rbx, qword[rbp - 152]
+        mov rbx, qword[rbp - 136]
         lea eax, [rbx - 16]
-        mov dword[rbp - 140], eax
+        mov dword[rbp - 124], eax
         mov r15d, dword[client_height]
         lea ecx, [r15 - 75]
         mov r8d, dword[colors.1]
@@ -8084,33 +8160,32 @@ eolite_LBB63_82:
         pop rsi
         mov edi, 192
         call kfm_box
-        mov rsi, r15
+        mov rcx, r15
         mov r15, qword[panes]
-        mov ecx, dword[r15 + 4104]
+        mov esi, dword[r15 + 4104]
         lea eax, [rbx - 208]
-        mov dword[rbp - 144], eax
+        mov dword[rbp - 128], eax
 eolite_LBB63_83:
         mov eax, dword[r15 + 4096]
         mov r12d, dword[row_height]
-        cmp rcx, rax
+        cmp rsi, rax
         jae eolite_LBB63_153
         mov edi, dword[r15 + 4104]
-        lea r13d, [rsi - 75]
+        lea r13d, [rcx - 75]
         mov eax, r13d
         cdq
         idiv r12d
         add eax, edi
-        cmp rcx, rax
+        cmp rsi, rax
         jae eolite_LBB63_154
         lea eax, [r12 - 9]
         cdq
         idiv r14d
-        mov esi, dword[r15 + 4100]
-        mov rdx, rcx
+        mov r9d, dword[r15 + 4100]
         lea rcx, [colors.7]
-        cmp rdx, rsi
+        cmp rsi, r9
         je eolite_LBB63_89
-        test dl, 1
+        test sil, 1
         je eolite_LBB63_88
         test byte[settings], 2
         lea rcx, [colors.9]
@@ -8118,46 +8193,46 @@ eolite_LBB63_83:
 eolite_LBB63_88:
         lea rcx, [colors.1]
 eolite_LBB63_89:
-        mov qword[rbp - 136], rdx
-        imul rdx, rdx, 24
+        imul rdx, rsi, 24
         add rdx, r15
         add rdx, 4144
         mov r8d, dword[rcx]
-        mov qword[rbp - 112], rdx
+        mov qword[rbp - 104], rdx
         mov cl, byte[rdx + 12]
         test cl, 4
-        mov qword[rbp - 80], rax
+        mov qword[rbp - 72], rax
         jne eolite_LBB63_93
         test cl, 2
         jne eolite_LBB63_92
-        mov rcx, qword[rbp - 112]
+        mov rcx, qword[rbp - 104]
         mov cl, byte[rcx + 13]
-        mov r14d, 10921655
+        mov r15d, 10921655
         and cl, 2
         jne eolite_LBB63_94
 eolite_LBB63_92:
-        cmp qword[rbp - 136], rsi
+        cmp rsi, r9
         lea rax, [colors.2]
         lea rcx, [colors.8]
         cmove rax, rcx
-        mov r14d, dword[rax]
+        mov r15d, dword[rax]
         jmp eolite_LBB63_94
 eolite_LBB63_93:
         cmp byte[colors.13], 0
-        mov r14d, 11534336
+        mov r15d, 11534336
         mov eax, 16748688
-        cmovne r14d, eax
+        cmovne r15d, eax
 eolite_LBB63_94:
-        mov r15, qword[rbp - 136]
+        mov qword[rbp - 144], rsi
+        mov r14, rsi
         mov dword[rbp - 56], edi
-        sub r15d, edi
-        imul r15d, r12d
-        lea esi, [r15 + 57]
+        sub r14d, edi
+        imul r14d, r12d
+        lea esi, [r14 + 57]
         mov edi, 192
         mov dword[rbp - 48], esi
-        mov edx, dword[rbp - 144]
+        mov edx, dword[rbp - 128]
         mov ecx, r12d
-        mov dword[rbp - 72], r8d
+        mov dword[rbp - 80], r8d
         call kfm_box
         mov ecx, dword[large_icons]
         lea edx, [r12 - 32]
@@ -8168,8 +8243,8 @@ eolite_LBB63_94:
         push 2
         pop rsi
         idiv esi
-        mov qword[rbp - 104], rax
-        mov rax, qword[rbp - 112]
+        mov qword[rbp - 88], rax
+        mov rax, qword[rbp - 104]
         mov al, byte[rax + 12]
         push 2
         pop rbx
@@ -8179,7 +8254,7 @@ eolite_LBB63_94:
         pop rbx
         test al, 1
         jne eolite_LBB63_97
-        mov rax, qword[rbp - 112]
+        mov rax, qword[rbp - 104]
         mov al, byte[rax + 14]
         cmp al, -65
         movzx eax, al
@@ -8208,20 +8283,20 @@ eolite_LBB63_99:
         imul rdx, rcx, 1296
 eolite_LBB63_100:
         add rdx, rax
-        mov rax, qword[rbp - 80]
-        add eax, r15d
+        mov rax, qword[rbp - 72]
+        add eax, r14d
         add eax, 57
-        mov dword[rbp - 128], eax
+        mov dword[rbp - 120], eax
         mov ecx, dword[large_icons]
-        mov r15d, dword[client_width]
+        mov r14d, dword[client_width]
         mov eax, r13d
-        mov rsi, qword[rbp - 136]
+        mov rsi, qword[rbp - 144]
         sub esi, dword[rbp - 56]
         imul r12d, esi
-        mov rsi, qword[rbp - 104]
+        mov rsi, qword[rbp - 88]
         add esi, r12d
         add esi, 57
-        imul esi, r15d
+        imul esi, r14d
         add esi, 194
         xor edi, edi
 eolite_LBB63_101:
@@ -8252,19 +8327,19 @@ eolite_LBB63_108:
         jmp eolite_LBB63_107
 eolite_LBB63_109:
         inc edi
-        add esi, r15d
+        add esi, r14d
         jmp eolite_LBB63_101
 eolite_LBB63_110:
         test ecx, ecx
         mov r12d, 230
         mov eax, 216
         cmove r12d, eax
-        add r15d, -159
-        mov rax, qword[rbp - 112]
+        add r14d, -159
+        mov rax, qword[rbp - 104]
         mov r8, qword[rax + 16]
         mov eax, dword[settings]
         and eax, 4
-        mov dword[rbp - 104], eax
+        mov dword[rbp - 88], eax
         mov edi, eax
         shr edi, 2
         mov r13d, dword[row_height]
@@ -8275,16 +8350,16 @@ eolite_LBB63_110:
         idiv esi
         mov edx, dword[rbp - 48]
         add eax, edx
-        mov dword[rbp - 120], eax
+        mov dword[rbp - 112], eax
         mov eax, dword[glyph_height]
         test eax, eax
         je eolite_LBB63_141
         mov qword[rbp - 96], rdi
-        mov edi, r14d
-        mov esi, dword[rbp - 72]
+        mov edi, r15d
+        mov esi, dword[rbp - 80]
         push 57
         pop rdx
-        mov qword[rbp - 80], r8
+        mov qword[rbp - 72], r8
         mov dword[rbp - 56], eax
         call mix
         mov rsi, qword[rbp - 96]
@@ -8301,31 +8376,31 @@ eolite_LBB63_110:
         mov qword[rbp - 56], rax
         movsxd rax, ecx
         mov qword[rbp - 48], rax
-        mov r13, qword[rbp - 80]
+        mov r13, qword[rbp - 72]
 eolite_LBB63_112:
         movzx eax, byte[r13]
         test eax, eax
         je eolite_LBB63_143
-        cmp r12d, r15d
+        cmp r12d, r14d
         jge eolite_LBB63_143
         lea rcx, [r13 + 1]
         test al, al
         js eolite_LBB63_128
-        mov qword[rbp - 72], rcx
+        mov qword[rbp - 80], rcx
 eolite_LBB63_116:
         mov eax, eax
         lea rcx, [advances]
         movzx edx, byte[rax + rcx]
         lea ecx, [r12 + rsi]
         add ecx, edx
-        cmp ecx, r15d
+        cmp ecx, r14d
         jg eolite_LBB63_143
         mov dword[rbp - 60], edx
         mov ecx, dword[glyph_height]
         movsxd rdx, dword[row_height]
         add rdx, qword[rbp - 48]
         mov esi, dword[client_width]
-        mov dword[rbp - 80], esi
+        mov dword[rbp - 72], esi
         test ecx, ecx
         mov esi, 0
         cmovle ecx, esi
@@ -8349,7 +8424,7 @@ eolite_LBB63_118:
         mov rsi, qword[rsi + 8*rdi]
         lea r9, [r11 + r11]
         lea r10, [rsi + rsi]
-        cmp dword[rbp - 104], 0
+        cmp dword[rbp - 88], 0
         mov r13d, 0
         cmove r9, r13
         cmove r10, r13
@@ -8357,17 +8432,17 @@ eolite_LBB63_118:
         or r10, rsi
         or r10, r9
         mov r11, qword[frame]
-        imul r8d, dword[rbp - 80]
+        imul r8d, dword[rbp - 72]
         add r8d, r12d
 eolite_LBB63_122:
         test r10, r10
         je eolite_LBB63_126
         bsf rsi, r10
         lea r13d, [r12 + rsi]
-        cmp r13d, r15d
+        cmp r13d, r14d
         jge eolite_LBB63_125
         bt r9, rsi
-        mov r13d, r14d
+        mov r13d, r15d
         cmovae r13d, ebx
         add esi, r8d
         movsxd rsi, esi
@@ -8406,7 +8481,7 @@ eolite_LBB63_128:
         add eax, -1040
         cmp eax, 63
         ja eolite_LBB63_137
-        mov qword[rbp - 72], rdi
+        mov qword[rbp - 80], rdi
         add edx, -848
         mov eax, edx
         mov rsi, qword[rbp - 96]
@@ -8417,7 +8492,7 @@ eolite_LBB63_131:
         mov rdx, rdi
         jl eolite_LBB63_131
 eolite_LBB63_132:
-        mov qword[rbp - 72], rdi
+        mov qword[rbp - 80], rdi
         mov rdi, r13
         call name_cells
         mov edx, eax
@@ -8425,21 +8500,21 @@ eolite_LBB63_132:
         mov rax, qword[rbp - 96]
         add eax, r12d
         add eax, ecx
-        cmp eax, r15d
-        mov esi, dword[rbp - 120]
+        cmp eax, r14d
+        mov esi, dword[rbp - 112]
         jg eolite_LBB63_143
         mov dword[rbp - 60], ecx
         mov edi, r12d
-        mov dword[rbp - 80], edx
-        mov ecx, r14d
+        mov dword[rbp - 72], edx
+        mov ecx, r15d
         mov r8, r13
         call small
-        cmp dword[rbp - 104], 0
+        cmp dword[rbp - 88], 0
         je eolite_LBB63_135
         lea edi, [r12 + 1]
-        mov esi, dword[rbp - 120]
-        mov edx, dword[rbp - 80]
-        mov ecx, r14d
+        mov esi, dword[rbp - 112]
+        mov edx, dword[rbp - 72]
+        mov ecx, r15d
         mov r8, r13
         call small
 eolite_LBB63_135:
@@ -8448,7 +8523,7 @@ eolite_LBB63_135:
         or eax, esi
 eolite_LBB63_136:
         add eax, r12d
-        mov r13, qword[rbp - 72]
+        mov r13, qword[rbp - 80]
         mov r12d, eax
         jmp eolite_LBB63_112
 eolite_LBB63_137:
@@ -8457,44 +8532,44 @@ eolite_LBB63_137:
         je eolite_LBB63_140
         cmp edx, 1105
         jne eolite_LBB63_132
-        mov qword[rbp - 72], rdi
+        mov qword[rbp - 80], rdi
         mov eax, 184
         jmp eolite_LBB63_116
 eolite_LBB63_140:
-        mov qword[rbp - 72], rdi
+        mov qword[rbp - 80], rdi
         mov eax, 168
         jmp eolite_LBB63_116
 eolite_LBB63_141:
-        lea eax, [r15 - 230]
-        add r15d, -216
+        lea eax, [r14 - 230]
+        add r14d, -216
         test ecx, ecx
-        cmovne r15d, eax
-        sub r15d, edi
-        mov eax, r15d
+        cmovne r14d, eax
+        sub r14d, edi
+        mov eax, r14d
         cdq
         push 6
         pop rcx
         idiv ecx
         mov ebx, eax
         mov edi, r12d
-        mov esi, dword[rbp - 120]
+        mov esi, dword[rbp - 112]
         mov edx, eax
-        mov ecx, r14d
-        mov r15, r8
+        mov ecx, r15d
+        mov r14, r8
         call small
-        mov esi, dword[rbp - 120]
-        cmp dword[rbp - 104], 0
+        mov esi, dword[rbp - 112]
+        cmp dword[rbp - 88], 0
         je eolite_LBB63_143
         or r12d, 1
         mov edi, r12d
         mov edx, ebx
-        mov ecx, r14d
-        mov r8, r15
+        mov ecx, r15d
+        mov r8, r14
         call small
 eolite_LBB63_143:
-        mov r12, qword[rbp - 112]
-        mov r15b, byte[r12 + 12]
-        test r15b, 2
+        mov r12, qword[rbp - 104]
+        mov r14b, byte[r12 + 12]
+        test r14b, 2
         jne eolite_LBB63_152
         mov rbx, qword[r12 + 16]
         mov rdi, rbx
@@ -8505,13 +8580,13 @@ eolite_LBB63_143:
         cmp rax, rbx
         lea rcx, [eolite_L_str_128]
         cmove rax, rcx
-        test r15b, 1
+        test r14b, 1
         lea rcx, [eolite_L_str_127]
         cmovne rax, rcx
-        mov esi, dword[rbp - 128]
+        mov esi, dword[rbp - 120]
         push 10
         pop rdx
-        mov ecx, r14d
+        mov ecx, r15d
         mov r8, rax
         call small
         test byte[r12 + 12], 1
@@ -8527,41 +8602,41 @@ eolite_LBB63_146:
         inc rbx
         jmp eolite_LBB63_146
 eolite_LBB63_149:
-        lea rdi, [rbp - 560]
+        lea rdi, [rbp - 576]
         call decimal
         xor eax, eax
 eolite_LBB63_150:
         mov ecx, eax
         inc eax
-        cmp byte[rbp + rcx - 560], 0
+        cmp byte[rbp + rcx - 576], 0
         jne eolite_LBB63_150
         lea rdx, [eolite_L_str_152]
         mov dl, byte[rbx + rdx]
-        mov byte[rbp + rcx - 560], dl
+        mov byte[rbp + rcx - 576], dl
         mov eax, eax
-        mov byte[rbp + rax - 560], 0
+        mov byte[rbp + rax - 576], 0
         mov edi, dword[client_width]
         add edi, -80
-        mov esi, dword[rbp - 128]
+        mov esi, dword[rbp - 120]
         push 10
         pop rdx
-        mov ecx, r14d
-        lea r8, [rbp - 560]
+        mov ecx, r15d
+        lea r8, [rbp - 576]
         call small
 eolite_LBB63_152:
-        mov rcx, qword[rbp - 136]
-        inc rcx
+        mov rsi, qword[rbp - 144]
+        inc rsi
         mov r15, qword[panes]
-        mov esi, dword[client_height]
+        mov ecx, dword[client_height]
         push 2
         pop r14
         jmp eolite_LBB63_83
 eolite_LBB63_153:
-        mov qword[rbp - 48], rsi
-        lea r13d, [rsi - 75]
+        mov qword[rbp - 48], rcx
+        lea r13d, [rcx - 75]
         jmp eolite_LBB63_155
 eolite_LBB63_154:
-        mov qword[rbp - 48], rsi
+        mov qword[rbp - 48], rcx
 eolite_LBB63_155:
         mov eax, r13d
         cdq
@@ -8596,11 +8671,11 @@ eolite_LBB63_158:
         pop rsi
         push 14
         pop rbx
-        mov edi, dword[rbp - 140]
+        mov edi, dword[rbp - 124]
         mov edx, ebx
         mov ecx, r13d
         call kfm_box
-        mov rax, qword[rbp - 152]
+        mov rax, qword[rbp - 136]
         lea edi, [rax - 15]
         mov rsi, r14
         shr rsi, 32
@@ -8697,15 +8772,15 @@ eolite_LBB63_173:
         mov dword[rbp - 48], edi
         mov edx, 11397364
         call kfm_text
-        mov qword[rbp - 120], rbx
+        mov qword[rbp - 112], rbx
         lea r12d, [rbx + 32]
         lea eax, [r14 + 22]
-        mov dword[rbp - 72], eax
+        mov dword[rbp - 80], eax
         lea eax, [r14 + 390]
         mov dword[rbp - 96], eax
         lea eax, [r14 + 420]
         mov dword[rbp - 60], eax
-        mov qword[rbp - 112], r14
+        mov qword[rbp - 104], r14
         lea eax, [r14 + 20]
         mov qword[rbp - 56], rax
         lea r13, [options.rel]
@@ -8726,10 +8801,10 @@ eolite_LBB63_175:
 eolite_LBB63_178:
         cmp r15, 6
         jne eolite_LBB63_184
-        mov qword[rbp - 80], r13
+        mov qword[rbp - 72], r13
         call caret_column
-        mov qword[rbp - 104], rax
-        lea rdi, [rbp - 84]
+        mov qword[rbp - 88], rax
+        lea rdi, [rbp - 176]
         call selection_columns
         mov r13d, eax
         mov edi, dword[rbp - 48]
@@ -8746,7 +8821,7 @@ eolite_LBB63_178:
         and cl, al
         cmp cl, 1
         jne eolite_LBB63_181
-        mov eax, dword[rbp - 84]
+        mov eax, dword[rbp - 176]
         mov rcx, qword[rbp - 56]
         lea edi, [rcx + 8*rax]
         lea edx, [8*r13]
@@ -8759,7 +8834,7 @@ eolite_LBB63_181:
         mov esi, dword[view_start]
         lea rax, [prompt]
         add rsi, rax
-        lea rbx, [rbp - 560]
+        lea rbx, [rbp - 576]
         mov rdi, rbx
         push 62
         pop rdx
@@ -8775,7 +8850,7 @@ eolite_LBB63_181:
         or eax, r13d
         jne eolite_LBB63_183
         mov rax, qword[rbp - 56]
-        mov rcx, qword[rbp - 104]
+        mov rcx, qword[rbp - 88]
         lea edi, [rax + 8*rcx]
         mov esi, r14d
         push 1
@@ -8785,14 +8860,14 @@ eolite_LBB63_181:
         mov r8d, 11397364
         call kfm_box
 eolite_LBB63_183:
-        mov r13, qword[rbp - 80]
+        mov r13, qword[rbp - 72]
         jmp eolite_LBB63_189
 eolite_LBB63_184:
         movsxd rcx, dword[r13]
         lea rax, [options.rel]
         add rcx, rax
         lea ebx, [r12 + 3]
-        mov edi, dword[rbp - 72]
+        mov edi, dword[rbp - 80]
         mov esi, ebx
         mov edx, 15330802
         call kfm_text
@@ -8815,7 +8890,7 @@ eolite_LBB63_186:
         lea rcx, [new_font]
         cmove rax, rcx
         mov esi, dword[rax]
-        lea r14, [rbp - 560]
+        lea r14, [rbp - 576]
         mov rdi, r14
         call ft_number
         mov edi, dword[rbp - 96]
@@ -8884,9 +8959,9 @@ eolite_LBB63_192:
         add ebx, 20
         jmp eolite_LBB63_192
 eolite_LBB63_194:
-        mov r12, qword[rbp - 112]
+        mov r12, qword[rbp - 104]
         lea edi, [r12 + 216]
-        mov r15, qword[rbp - 120]
+        mov r15, qword[rbp - 112]
         lea ebx, [r15 + 236]
         push 26
         pop r14
@@ -8998,7 +9073,7 @@ eolite_LBB63_208:
         add rcx, 24
         jmp eolite_LBB63_204
 eolite_LBB63_209:
-        lea r15, [rbp - 560]
+        lea r15, [rbp - 576]
         mov rdi, r15
         call ft_number
         lea rsi, [eolite_L_str_131]
@@ -9023,7 +9098,7 @@ eolite_LBB63_209:
         call marked_count
         test eax, eax
         je eolite_LBB63_167
-        lea r14, [rbp - 560]
+        lea r14, [rbp - 576]
         mov rdi, r14
         mov esi, eax
         call ft_number
@@ -9099,7 +9174,7 @@ eolite_LBB63_212:
 eolite_LBB63_215:
         call caret_column
         mov qword[rbp - 48], rax
-        lea rdi, [rbp - 84]
+        lea rdi, [rbp - 176]
         call selection_columns
         mov r12d, eax
         lea rcx, [eolite_L_str_155]
@@ -9130,7 +9205,7 @@ eolite_LBB63_215:
         call kfm_box
         test r12d, r12d
         je eolite_LBB63_232
-        mov eax, dword[rbp - 84]
+        mov eax, dword[rbp - 176]
         lea edi, [r13 + 8*rax + 20]
         shl r12d, 3
         push 22
@@ -9142,7 +9217,7 @@ eolite_LBB63_215:
         mov eax, dword[view_start]
         lea rsi, [prompt]
         add rsi, rax
-        lea rbx, [rbp - 560]
+        lea rbx, [rbp - 576]
         push 62
         pop rdx
         mov rdi, rbx
@@ -9185,9 +9260,9 @@ eolite_LBB63_217:
         cmp r15d, 8
         je eolite_LBB63_268
         cmp r15d, 9
-        je eolite_LBB63_282
+        je eolite_LBB63_286
         cmp r15d, 1
-        jne eolite_LBB63_285
+        jne eolite_LBB63_287
         xor r15d, r15d
         lea r12, [help.rel]
         push 16
@@ -9210,7 +9285,7 @@ eolite_LBB63_227:
         mov eax, dword[view_start]
         lea rsi, [prompt]
         add rsi, rax
-        lea rdi, [rbp - 560]
+        lea rdi, [rbp - 576]
         push 62
         pop rdx
         call clipped
@@ -9222,13 +9297,13 @@ eolite_LBB63_227:
         je eolite_LBB63_238
         cmp r15d, 13
         jne eolite_LBB63_239
-        lea rcx, [eolite_L_str_228]
+        lea rcx, [eolite_L_str_233]
         jmp eolite_LBB63_240
 eolite_LBB63_232:
         mov eax, dword[view_start]
         lea rsi, [prompt]
         add rsi, rax
-        lea rbx, [rbp - 560]
+        lea rbx, [rbp - 576]
         push 62
         pop rdx
         mov rdi, rbx
@@ -9277,15 +9352,15 @@ eolite_LBB63_236:
         lea rcx, [eolite_L_str_200]
         jmp eolite_LBB63_240
 eolite_LBB63_237:
-        lea rcx, [eolite_L_str_229]
+        lea rcx, [eolite_L_str_234]
         jmp eolite_LBB63_240
 eolite_LBB63_238:
         lea rcx, [eolite_L_str_201]
         jmp eolite_LBB63_240
 eolite_LBB63_239:
         cmp r15d, 4
-        lea rax, [eolite_L_str_230]
-        lea rcx, [eolite_L_str_231]
+        lea rax, [eolite_L_str_235]
+        lea rcx, [eolite_L_str_236]
         cmove rcx, rax
 eolite_LBB63_240:
         add r15d, -11
@@ -9318,11 +9393,11 @@ eolite_LBB63_240:
         mov edx, 508
         mov r8d, 1582386
         call kfm_box
-        lea rdi, [rbp - 84]
+        lea rdi, [rbp - 176]
         call selection_columns
         test eax, eax
         je eolite_LBB63_242
-        mov ecx, dword[rbp - 84]
+        mov ecx, dword[rbp - 176]
         lea edi, [r14 + 8*rcx]
         add edi, 20
         shl eax, 3
@@ -9337,7 +9412,7 @@ eolite_LBB63_242:
         pop rdi
         push 47
         pop rsi
-        lea rcx, [rbp - 560]
+        lea rcx, [rbp - 576]
         mov edx, 15330802
         call dialog_text
         mov eax, dword[anchor]
@@ -9373,7 +9448,7 @@ eolite_LBB63_244:
         xor ecx, dword[active]
         imul rsi, rcx, 790576
         add rsi, qword[panes]
-        lea rbx, [rbp - 560]
+        lea rbx, [rbp - 576]
         push 62
         pop rdx
         mov rdi, rbx
@@ -9391,7 +9466,7 @@ eolite_LBB63_246:
         mov ecx, 11320525
         mov edx, 16766604
         cmove edx, ecx
-        lea rcx, [eolite_L_str_232]
+        lea rcx, [eolite_L_str_237]
         cmovne rcx, rax
         push 16
         pop rdi
@@ -9425,7 +9500,7 @@ eolite_LBB63_246:
         mov ecx, r15d
         mov r8d, 1582386
         call kfm_box
-        lea rcx, [eolite_L_str_233]
+        lea rcx, [eolite_L_str_238]
         mov edi, 370
         mov esi, 138
         mov edx, 15330802
@@ -9441,7 +9516,7 @@ eolite_LBB63_249:
         mov edi, dword[client_width]
         mov esi, dword[client_height]
         call present
-        add rsp, 520
+        add rsp, 536
         pop rbx
         pop r12
         pop r13
@@ -9454,9 +9529,9 @@ eolite_LBB63_250:
         je eolite_LBB63_288
         mov eax, dword[batch]
         cmp eax, 5
-        jne eolite_LBB63_289
+        jne eolite_LBB63_309
         lea rsi, [eolite_L_str_35]
-        jmp eolite_LBB63_290
+        jmp eolite_LBB63_310
 eolite_LBB63_253:
         cmp dword[dialog_pane], 0
         lea rax, [eolite_L_str_197]
@@ -9469,7 +9544,7 @@ eolite_LBB63_253:
         mov edx, 11397364
         call dialog_text
         xor r14d, r14d
-        lea r15, [rbp - 560]
+        lea r15, [rbp - 576]
         push 28
         pop r13
         xor eax, eax
@@ -9500,10 +9575,10 @@ eolite_LBB63_261:
         pop rsi
         lea rdx, [eolite_L_str_198]
         call copy_text
-        movzx eax, byte[rbp - 546]
+        movzx eax, byte[rbp - 562]
         add eax, r14d
         add al, -48
-        mov byte[rbp - 546], al
+        mov byte[rbp - 562], al
 eolite_LBB63_262:
         mov eax, dword[volume_choice]
         cmp r14, rax
@@ -9550,7 +9625,7 @@ eolite_LBB63_266:
         jmp eolite_LBB63_235
 eolite_LBB63_268:
         lea rsi, [info_path]
-        lea rbx, [rbp - 560]
+        lea rbx, [rbp - 576]
         push 66
         pop rdx
         mov rdi, rbx
@@ -9603,6 +9678,8 @@ eolite_LBB63_268:
         push 111
         pop r15
         mov edi, r14d
+        push 2
+        pop r14
         mov esi, r15d
         mov edx, 11320525
         call dialog_text
@@ -9614,97 +9691,202 @@ eolite_LBB63_268:
         mov edx, 15330802
         mov rcx, rbx
         call dialog_text
-        cmp byte[attrs.6], 0
-        jne eolite_LBB63_271
+        cmp dword[info+4], 0
+        jne eolite_LBB63_291
         mov eax, -544
         add eax, dword[client_width]
         cdq
-        push 2
-        pop rcx
-        idiv ecx
-        lea edi, [rax + 320]
+        idiv r14d
+        mov edi, eax
         mov eax, -192
         add eax, dword[client_height]
         cdq
-        idiv ecx
-        lea esi, [rax + 10]
-        push 24
+        idiv r14d
+        lea esi, [rax + 176]
+        push 64
         pop rcx
-        mov edx, 208
-        mov r8d, 3561074
+        mov edx, 544
+        mov r8d, 2505548
         call kfm_box
-        cmp dword[info+4], 0
-        lea rax, [eolite_L_str_220]
-        lea rcx, [eolite_L_str_219]
-        cmove rcx, rax
-        push 14
-        pop rsi
-        mov edi, 326
-        mov edx, 15330802
-        call dialog_text
-        mov rcx, qword[property_copy_notice]
-        test rcx, rcx
-        je eolite_LBB63_271
-        push 14
-        pop rsi
-        mov edi, 208
+        mov r15d, 176
+        lea r13, [rbp - 176]
+        xor r12d, r12d
+eolite_LBB63_270:
+        cmp r12, 12
+        je eolite_LBB63_289
+        mov dword[rbp - 48], r15d
+        lea rax, [property_record]
+        mov ebx, dword[r12 + rax + 4]
+        mov r14d, ebx
+        shr r14d, 16
+        cmp r12, 4
+        movzx r9d, bx
+        cmove r14d, r9d
+        xor eax, eax
+        test r12, r12
+        movzx r8d, byte[property_record+10]
+        cmovne r8d, eax
+        mov esi, r14d
+        shr esi, 9
+        add esi, 1980
+        test r14w, 1536
+        jne eolite_LBB63_274
+        mov eax, esi
+        xor edx, edx
+        mov cx, 100
+        div cx
+        mov al, 1
+        test dx, dx
+        jne eolite_LBB63_274
+        mov eax, esi
+        xor edx, edx
+        mov cx, 400
+        div cx
+        test dx, dx
+        sete al
+eolite_LBB63_274:
+        mov r15d, r14d
+        shr r15d, 5
+        and r15d, 15
+        and r14d, 31
+        lea ecx, [r15 - 1]
+        cmp ecx, 12
+        setae dl
+        test r14d, r14d
+        sete dil
+        or dil, dl
+        jne eolite_LBB63_276
+        mov ecx, ecx
+        lea rdx, [property_timestamp.days]
+        movzx ecx, byte[rcx + rdx]
+        cmp r15d, 2
+        sete dl
+        and dl, al
+        movzx eax, dl
+        add eax, ecx
+        cmp r14d, eax
+        jbe eolite_LBB63_278
+eolite_LBB63_276:
+        mov rdi, r13
+        lea rsi, [eolite_L_str_232]
+        call ft_append
+        push 2
+        pop r14
+        mov r15d, dword[rbp - 48]
+eolite_LBB63_277:
+        lea rax, [paint_property_dates.labels.rel]
+        movsxd rcx, dword[r12 + rax]
+        add rcx, rax
+        push 16
+        pop rdi
+        mov esi, r15d
         mov edx, 11320525
         call dialog_text
-eolite_LBB63_271:
-        lea r13, [paint_properties.labels.rel]
-        xor ebx, ebx
-        lea r12, [eolite_L_str_221]
-        mov r14, r13
-eolite_LBB63_272:
-        mov eax, dword[attrs.5]
-        add eax, 3
-        cmp rbx, rax
-        jae eolite_LBB63_283
-        push 1
-        pop rax
-        mov ecx, ebx
-        shl eax, cl
-        mov esi, dword[attrs.3]
-        mov ecx, esi
-        not ecx
-        and ecx, dword[attrs.2]
-        bt ecx, ebx
-        mov rcx, r12
-        jb eolite_LBB63_279
-        cmp rbx, 3
-        jne eolite_LBB63_276
-        mov edx, dword[attrs.4]
-        jmp eolite_LBB63_277
-eolite_LBB63_276:
-        mov edx, dword[attrs.0]
-        and edx, eax
-eolite_LBB63_277:
-        lea rcx, [eolite_L_str_159]
-        test edx, edx
-        je eolite_LBB63_279
-        lea rcx, [eolite_L_str_158]
-eolite_LBB63_279:
-        mov edx, 11397364
-        test esi, eax
-        je eolite_LBB63_281
-        mov edx, 16766604
-eolite_LBB63_281:
-        mov edi, 320
-        mov r15d, dword[rbp - 124]
-        mov esi, r15d
-        call dialog_text
-        movsxd rcx, dword[r14]
-        add rcx, r13
-        mov edi, 352
+        push 116
+        pop rdi
         mov esi, r15d
         mov edx, 15330802
+        mov rcx, r13
         call dialog_text
-        inc rbx
-        add r14, 4
+        add r12, 4
         add r15d, 18
-        mov dword[rbp - 124], r15d
-        jmp eolite_LBB63_272
-eolite_LBB63_282:
+        jmp eolite_LBB63_270
+eolite_LBB63_278:
+        shr ebx, 5
+        and ebx, 63
+        lea eax, [r9 + r9]
+        and eax, 62
+        cmp r12, 4
+        je eolite_LBB63_283
+        cmp r9d, 49151
+        ja eolite_LBB63_276
+        cmp ebx, 59
+        ja eolite_LBB63_276
+        cmp eax, 59
+        ja eolite_LBB63_276
+        cmp r8d, 200
+        jae eolite_LBB63_276
+eolite_LBB63_283:
+        mov dword[rbp - 88], eax
+        mov qword[rbp - 72], r9
+        mov dword[rbp - 56], r8d
+        mov rdi, r13
+        call ft_number
+        mov rcx, rax
+        lea eax, [r15 - 10]
+        cmp r15d, 10
+        setae sil
+        movzx edi, al
+        cmovb edi, r15d
+        movzx eax, r14b
+        mov dl, 10
+        div dl
+        or sil, 48
+        or dil, 48
+        movzx edx, ah
+        or al, 48
+        or dl, 48
+        mov r8b, 45
+        mov byte[rcx], r8b
+        mov byte[rcx + 1], sil
+        mov byte[rcx + 2], dil
+        mov byte[rcx + 3], r8b
+        mov byte[rcx + 4], al
+        mov byte[rcx + 5], dl
+        mov byte[rcx + 6], 0
+        cmp r12, 4
+        push 2
+        pop r14
+        mov r15d, dword[rbp - 48]
+        je eolite_LBB63_277
+        mov rax, qword[rbp - 72]
+        shr eax, 11
+        mov byte[rcx + 6], 32
+        movzx eax, al
+        mov sil, 10
+        div sil
+        movzx edx, ah
+        or al, 48
+        mov byte[rcx + 7], al
+        or dl, 48
+        mov byte[rcx + 8], dl
+        mov dil, 58
+        mov byte[rcx + 9], dil
+        movzx eax, bl
+        div sil
+        movzx edx, ah
+        or al, 48
+        mov byte[rcx + 10], al
+        or dl, 48
+        mov byte[rcx + 11], dl
+        mov byte[rcx + 12], dil
+        movzx eax, byte[rbp - 56]
+        mov dl, 100
+        div dl
+        movzx edx, ah
+        add al, byte[rbp - 88]
+        movzx eax, al
+        div sil
+        movzx esi, ah
+        or al, 48
+        mov byte[rcx + 13], al
+        or sil, 48
+        mov byte[rcx + 14], sil
+        mov byte[rcx + 15], 0
+        test dl, dl
+        je eolite_LBB63_277
+        mov byte[rcx + 15], 46
+        movzx eax, dl
+        mov dl, 10
+        div dl
+        movzx edx, ah
+        or al, 48
+        mov byte[rcx + 16], al
+        or dl, 48
+        mov byte[rcx + 17], dl
+        mov byte[rcx + 18], 0
+        jmp eolite_LBB63_277
+eolite_LBB63_286:
         lea rcx, [ft_message]
         push 16
         pop rbx
@@ -9715,7 +9897,7 @@ eolite_LBB63_282:
         call dialog_text
         mov rsi, qword[transfer]
         add rsi, 24
-        lea r14, [rbp - 560]
+        lea r14, [rbp - 576]
         push 65
         pop r15
         mov rdi, r14
@@ -9761,19 +9943,7 @@ eolite_LBB63_282:
         mov edi, ebx
         mov esi, 144
         jmp eolite_LBB63_235
-eolite_LBB63_283:
-        cmp byte[attrs.6], 0
-        je eolite_LBB63_286
-        lea rcx, [eolite_L_str_222]
-        push 16
-        pop rdi
-        mov esi, 140
-        mov edx, 11320525
-        call dialog_text
-        push 2
-        pop rbx
-        jmp eolite_LBB63_301
-eolite_LBB63_285:
+eolite_LBB63_287:
         cmp r15d, 6
         lea rax, [eolite_L_str_201]
         lea rdx, [eolite_L_str_202]
@@ -9791,27 +9961,151 @@ eolite_LBB63_285:
         lea rcx, [eolite_L_str_195]
         push 68
         jmp eolite_LBB63_201
-eolite_LBB63_286:
+eolite_LBB63_288:
+        lea rsi, [eolite_L_str_31]
+        jmp eolite_LBB63_310
+eolite_LBB63_289:
+        cmp byte[attrs.6], 0
+        jne eolite_LBB63_291
+        mov eax, -544
+        add eax, dword[client_width]
+        cdq
+        idiv r14d
+        lea edi, [rax + 320]
+        mov eax, -192
+        add eax, dword[client_height]
+        cdq
+        idiv r14d
+        lea esi, [rax + 174]
+        push 24
+        pop rcx
+        mov edx, 208
+        mov r8d, 3561074
+        call kfm_box
+        lea rcx, [eolite_L_str_231]
+        mov edi, 326
+        mov esi, 178
+        mov edx, 15330802
+        call dialog_text
+eolite_LBB63_291:
+        cmp byte[attrs.6], 0
+        jne eolite_LBB63_294
+        mov eax, -544
+        add eax, dword[client_width]
+        cdq
+        idiv r14d
+        lea edi, [rax + 320]
+        mov eax, -192
+        add eax, dword[client_height]
+        cdq
+        idiv r14d
+        lea esi, [rax + 10]
+        push 24
+        pop rcx
+        mov edx, 208
+        mov r8d, 3561074
+        call kfm_box
+        cmp dword[info+4], 0
+        lea rax, [eolite_L_str_220]
+        lea rcx, [eolite_L_str_219]
+        cmove rcx, rax
+        push 14
+        pop rsi
+        mov edi, 326
+        mov edx, 15330802
+        call dialog_text
+        mov rcx, qword[property_copy_notice]
+        test rcx, rcx
+        je eolite_LBB63_294
+        push 14
+        pop rsi
+        mov edi, 208
+        mov edx, 11320525
+        call dialog_text
+eolite_LBB63_294:
+        lea r13, [paint_properties.labels.rel]
+        xor ebx, ebx
+        lea r12, [eolite_L_str_221]
+        mov r14, r13
+eolite_LBB63_295:
+        mov eax, dword[attrs.5]
+        add eax, 3
+        cmp rbx, rax
+        jae eolite_LBB63_305
+        push 1
+        pop rax
+        mov ecx, ebx
+        shl eax, cl
+        mov esi, dword[attrs.3]
+        mov ecx, esi
+        not ecx
+        and ecx, dword[attrs.2]
+        bt ecx, ebx
+        mov rcx, r12
+        jb eolite_LBB63_302
+        cmp rbx, 3
+        jne eolite_LBB63_299
+        mov edx, dword[attrs.4]
+        jmp eolite_LBB63_300
+eolite_LBB63_299:
+        mov edx, dword[attrs.0]
+        and edx, eax
+eolite_LBB63_300:
+        lea rcx, [eolite_L_str_159]
+        test edx, edx
+        je eolite_LBB63_302
+        lea rcx, [eolite_L_str_158]
+eolite_LBB63_302:
+        mov edx, 11397364
+        test esi, eax
+        je eolite_LBB63_304
+        mov edx, 16766604
+eolite_LBB63_304:
+        mov edi, 320
+        mov r15d, dword[rbp - 116]
+        mov esi, r15d
+        call dialog_text
+        movsxd rcx, dword[r14]
+        add rcx, r13
+        mov edi, 352
+        mov esi, r15d
+        mov edx, 15330802
+        call dialog_text
+        inc rbx
+        add r14, 4
+        add r15d, 18
+        mov dword[rbp - 116], r15d
+        jmp eolite_LBB63_295
+eolite_LBB63_305:
+        cmp byte[attrs.6], 0
+        je eolite_LBB63_307
+        lea rcx, [eolite_L_str_222]
+        push 16
+        pop rdi
+        mov esi, 140
+        mov edx, 11320525
+        call dialog_text
+        push 2
+        pop rbx
+        jmp eolite_LBB63_321
+eolite_LBB63_307:
         cmp dword[info], 0
         push 2
         pop rbx
-        je eolite_LBB63_297
+        je eolite_LBB63_317
         lea rcx, [eolite_L_str_223]
         push 16
         pop rdi
         mov esi, 140
         mov edx, 11320525
-        jmp eolite_LBB63_299
-eolite_LBB63_288:
-        lea rsi, [eolite_L_str_31]
-        jmp eolite_LBB63_290
-eolite_LBB63_289:
+        jmp eolite_LBB63_319
+eolite_LBB63_309:
         cmp eax, 6
         lea rax, [eolite_L_str_34]
         lea rsi, [eolite_L_str_33]
         cmove rsi, rax
-eolite_LBB63_290:
-        lea rbx, [rbp - 560]
+eolite_LBB63_310:
+        lea rbx, [rbp - 576]
         mov rdi, rbx
         call ft_append
         lea rsi, [eolite_L_str_36]
@@ -9847,13 +10141,13 @@ eolite_LBB63_290:
         mov rcx, rbx
         call dialog_text
         cmp byte[batch+32], 0
-        je eolite_LBB63_293
+        je eolite_LBB63_313
         call progress_name
         lea rdi, [batch+32]
         mov rsi, rax
         call compare_text
         test eax, eax
-        je eolite_LBB63_293
+        je eolite_LBB63_313
         lea rsi, [batch+32]
         push 62
         pop rdx
@@ -9873,7 +10167,7 @@ eolite_LBB63_290:
         mov edx, 15330802
         mov rcx, rbx
         call dialog_text
-eolite_LBB63_293:
+eolite_LBB63_313:
         mov eax, -544
         add eax, dword[client_width]
         cdq
@@ -9913,17 +10207,17 @@ eolite_LBB63_293:
         mov ecx, r12d
         call kfm_box
         cmp dword[batch+4160], 0
-        je eolite_LBB63_295
+        je eolite_LBB63_315
         lea rcx, [eolite_L_str_188]
         push 16
         pop rdi
         push 126
         jmp eolite_LBB63_234
-eolite_LBB63_295:
+eolite_LBB63_315:
         cmp dword[batch+4156], 0
-        je eolite_LBB63_302
+        je eolite_LBB63_322
         mov rsi, qword[batch+4144]
-        lea rbx, [rbp - 560]
+        lea rbx, [rbp - 576]
         mov rdi, rbx
         call decimal
         push 24
@@ -9932,23 +10226,23 @@ eolite_LBB63_295:
         call ft_length
         mov eax, eax
         lea rdi, [rax + rbp]
-        add rdi, -560
+        add rdi, -576
         cmp dword[batch], 7
         lea rax, [eolite_L_str_189]
         lea rsi, [eolite_L_str_190]
         cmove rsi, rax
-        jmp eolite_LBB63_308
-eolite_LBB63_297:
+        jmp eolite_LBB63_328
+eolite_LBB63_317:
         cmp dword[totals+24], 0
-        je eolite_LBB63_300
+        je eolite_LBB63_320
         lea rcx, [eolite_L_str_224]
         push 16
         pop rdi
         mov esi, 140
         mov edx, 16766604
-eolite_LBB63_299:
+eolite_LBB63_319:
         call dialog_text
-eolite_LBB63_300:
+eolite_LBB63_320:
         mov eax, -544
         add eax, dword[client_width]
         cdq
@@ -9973,7 +10267,7 @@ eolite_LBB63_300:
         mov esi, 140
         mov edx, 15330802
         call dialog_text
-eolite_LBB63_301:
+eolite_LBB63_321:
         mov eax, -544
         add eax, dword[client_width]
         cdq
@@ -9997,21 +10291,21 @@ eolite_LBB63_301:
         mov edi, 430
         mov esi, 140
         jmp eolite_LBB63_247
-eolite_LBB63_302:
+eolite_LBB63_322:
         cmp qword[batch+4168], 0
-        je eolite_LBB63_305
+        je eolite_LBB63_325
         cmp dword[batch+4128], 0
-        je eolite_LBB63_306
+        je eolite_LBB63_326
         mov eax, dword[batch+4136]
         add rax, qword[transfer]
-        jmp eolite_LBB63_307
-eolite_LBB63_305:
+        jmp eolite_LBB63_327
+eolite_LBB63_325:
         lea rcx, [eolite_L_str_193]
         push 16
         pop rdi
         push 122
         jmp eolite_LBB63_234
-eolite_LBB63_306:
+eolite_LBB63_326:
         mov eax, dword[active]
         mov rcx, qword[batch+16]
         mov edx, dword[batch+8]
@@ -10021,7 +10315,7 @@ eolite_LBB63_306:
         add rax, qword[panes]
         add rax, rcx
         add rax, 4144
-eolite_LBB63_307:
+eolite_LBB63_327:
         mov r15, qword[rax]
         add r14d, 105
         push 10
@@ -10046,7 +10340,7 @@ eolite_LBB63_307:
         mov ecx, r12d
         call kfm_box
         mov esi, dword[batch+4144]
-        lea rbx, [rbp - 560]
+        lea rbx, [rbp - 576]
         mov rdi, rbx
         call ft_number
         lea rsi, [eolite_L_str_37]
@@ -10060,7 +10354,7 @@ eolite_LBB63_307:
         lea rsi, [eolite_L_str_192]
         cmove rsi, rcx
         mov rdi, rax
-eolite_LBB63_308:
+eolite_LBB63_328:
         call ft_append
         push 16
         pop rdi
@@ -10096,7 +10390,7 @@ eolite_LBB64_2:
         push 1
         pop rdi
         call close_stream
-        lea rax, [eolite_L_str_234]
+        lea rax, [eolite_L_str_239]
         mov qword[status], rax
         mov eax, dword[dialog]
 eolite_LBB64_4:
@@ -11021,11 +11315,11 @@ property_key:
         mov al, byte[attrs.6]
         cmp edi, 1
         jne eolite_LBB83_2
-        lea rcx, [eolite_L_str_235]
+        lea rcx, [eolite_L_str_240]
         xor edi, edi
         test al, 1
         cmovne rdi, rcx
-eolite_LBB83_22:
+eolite_LBB83_23:
         pop rbp
         jmp finish_properties
 eolite_LBB83_2:
@@ -11036,57 +11330,64 @@ eolite_LBB83_3:
         ret
 eolite_LBB83_4:
         cmp di, 19
-        je eolite_LBB83_19
+        je eolite_LBB83_20
         cmp edi, 23
-        je eolite_LBB83_10
+        je eolite_LBB83_18
         cmp edi, 31
-        je eolite_LBB83_13
+        je eolite_LBB83_11
         cmp edi, 35
         je eolite_LBB83_12
+        cmp edi, 49
+        je eolite_LBB83_10
         cmp edi, 46
-        jne eolite_LBB83_14
+        jne eolite_LBB83_13
+eolite_LBB83_10:
+        xor eax, eax
+        cmp edi, 49
+        sete al
+        mov edi, eax
         pop rbp
         jmp copy_property_path
-eolite_LBB83_10:
-        cmp dword[attrs.5], 0
-        je eolite_LBB83_3
-        xor byte[attrs.4], 1
-        jmp eolite_LBB83_3
+eolite_LBB83_11:
+        push 4
+        jmp eolite_LBB83_21
 eolite_LBB83_12:
         push 2
-        jmp eolite_LBB83_20
+        jmp eolite_LBB83_21
 eolite_LBB83_13:
-        push 4
-        jmp eolite_LBB83_20
-eolite_LBB83_14:
         and edi, 127
         cmp edi, 28
         jne eolite_LBB83_3
         call stop_info
         cmp dword[attrs.3], 0
-        je eolite_LBB83_21
+        je eolite_LBB83_22
         mov byte[attrs.6], 1
         xor eax, eax
         cmp dword[info+4], 0
-        jne eolite_LBB83_18
+        jne eolite_LBB83_17
         mov rax, qword[panes]
         mov eax, dword[rax + 4100]
-eolite_LBB83_18:
+eolite_LBB83_17:
         mov dword[info+8], eax
         mov dword[info], 1
         xorps xmm0, xmm0
         movaps dqword[totals], xmm0
         movaps dqword[totals+16], xmm0
         jmp eolite_LBB83_3
-eolite_LBB83_19:
-        push 1
+eolite_LBB83_18:
+        cmp dword[attrs.5], 0
+        je eolite_LBB83_3
+        xor byte[attrs.4], 1
+        jmp eolite_LBB83_3
 eolite_LBB83_20:
+        push 1
+eolite_LBB83_21:
         pop rdi
         pop rbp
         jmp attributes_toggle
-eolite_LBB83_21:
+eolite_LBB83_22:
         xor edi, edi
-        jmp eolite_LBB83_22
+        jmp eolite_LBB83_23
 name_shortcut:
         push rbp
         mov rbp, rsp
@@ -11170,10 +11471,10 @@ eolite_LBB84_8:
         call replace_text
         jmp eolite_LBB84_10
 eolite_LBB84_16:
-        lea rax, [eolite_L_str_245]
+        lea rax, [eolite_L_str_250]
         jmp eolite_LBB84_13
 eolite_LBB84_12:
-        lea rax, [eolite_L_str_244]
+        lea rax, [eolite_L_str_249]
 eolite_LBB84_13:
         mov qword[edit_error], rax
         jmp eolite_LBB84_11
@@ -11356,7 +11657,10 @@ menu_command:
         mov edi, dword[rcx + 4*rax]
         push 4
         pop rdx
-        jmp eolite_LBB87_3
+eolite_LBB87_3:
+        xor esi, esi
+        pop rbp
+        jmp key_kfm2
 eolite_LBB87_6:
         cmp dword[paste_only], 0
         je eolite_LBB87_7
@@ -11372,25 +11676,27 @@ eolite_LBB87_4:
 eolite_LBB87_7:
         mov eax, dword[menu_row]
         cmp rax, 9
-        jne eolite_LBB87_8
+        je eolite_LBB87_10
+        cmp eax, 1
+        jne eolite_LBB87_11
         pop rbp
-        jmp show_exif
+        jmp eolite_open_with
 eolite_LBB87_5:
         mov dword[dialog], 113
         pop rbp
         ret
-eolite_LBB87_8:
-        lea rcx, [menu_command.keys.249]
+eolite_LBB87_10:
+        pop rbp
+        jmp show_exif
+eolite_LBB87_11:
+        lea rcx, [menu_command.keys.254]
         mov edi, dword[rcx + 4*rax]
         dec eax
         xor edx, edx
         cmp eax, 5
         setb dl
         shl edx, 2
-eolite_LBB87_3:
-        xor esi, esi
-        pop rbp
-        jmp key_kfm2
+        jmp eolite_LBB87_3
 key_kfm2:
         push rbp
         mov rbp, rsp
@@ -11453,11 +11759,11 @@ eolite_LBB88_16:
         mov rsi, r14
         call item_path
         test eax, eax
-        je eolite_LBB88_60
+        je eolite_LBB88_53
         mov rdi, r15
         call kfm_open
         test rax, rax
-        js eolite_LBB88_60
+        js eolite_LBB88_53
 eolite_LBB88_20:
         inc r12
         add r14, 24
@@ -11532,9 +11838,9 @@ eolite_LBB88_33:
         mov rax, qword[volume_mask]
 eolite_LBB88_35:
         add edi, -1
-        jae eolite_LBB88_58
+        jae eolite_LBB88_51
         test rax, rax
-        je eolite_LBB88_58
+        je eolite_LBB88_51
         lea rcx, [rax - 1]
         and rax, rcx
         jmp eolite_LBB88_35
@@ -11586,7 +11892,7 @@ eolite_LBB88_46:
 eolite_LBB88_47:
         lea eax, [rdi - 59]
         cmp eax, 9
-        ja eolite_LBB88_62
+        ja eolite_LBB88_55
         add edi, -58
         call function_key
         jmp eolite_LBB88_46
@@ -11594,37 +11900,10 @@ eolite_LBB88_49:
         mov eax, edi
         and eax, 127
         cmp eax, 28
-        jne eolite_LBB88_64
-        call current
-        test rax, rax
-        je eolite_LBB88_46
-        mov r14, rax
-        test byte[rax + 12], 2
-        jne eolite_LBB88_46
-        mov rdi, rbx
-        mov rsi, r14
-        call item_path
-        test eax, eax
-        je eolite_LBB88_83
-        test byte[r14 + 12], 1
-        jne eolite_LBB88_81
-        lea rbx, [source_path]
-        mov rdi, rbx
-        mov esi, 4096
-        call ft_length
-        cmp eax, 4095
-        jae eolite_LBB88_83
-        inc eax
-eolite_LBB88_56:
-        test rax, rax
-        je eolite_LBB88_88
-        lea rcx, [rax - 1]
-        mov edx, ecx
-        mov dl, byte[rdx + rbx]
-        mov byte[rax + rbx], dl
-        mov rax, rcx
-        jmp eolite_LBB88_56
-eolite_LBB88_58:
+        jne eolite_LBB88_57
+        call open_with
+        jmp eolite_LBB88_46
+eolite_LBB88_51:
         bsf rax, rax
         push 54
         pop rsi
@@ -11634,27 +11913,27 @@ eolite_LBB88_58:
         mov rdi, rbx
         call set_volume
         jmp eolite_LBB88_46
-eolite_LBB88_60:
-        lea rax, [eolite_L_str_258]
-eolite_LBB88_61:
+eolite_LBB88_53:
+        lea rax, [eolite_L_str_263]
+eolite_LBB88_54:
         mov qword[status], rax
         jmp eolite_LBB88_46
-eolite_LBB88_62:
+eolite_LBB88_55:
         cmp edi, 57
-        jne eolite_LBB88_66
+        jne eolite_LBB88_59
         mov esi, dword[rbx + 4100]
         mov rdi, rbx
         call toggle_item
         jmp eolite_LBB88_46
-eolite_LBB88_64:
+eolite_LBB88_57:
         lea eax, [rdi - 59]
         cmp eax, 3
-        ja eolite_LBB88_72
+        ja eolite_LBB88_65
         mov rdi, rbx
         mov esi, eax
         call sort_column
         jmp eolite_LBB88_46
-eolite_LBB88_66:
+eolite_LBB88_59:
         lea eax, [rsi - 33]
         cmp eax, 93
         ja eolite_LBB88_32
@@ -11667,7 +11946,7 @@ eolite_LBB88_66:
         cmovae edi, esi
         push 1
         pop rsi
-eolite_LBB88_69:
+eolite_LBB88_62:
         cmp esi, ecx
         ja eolite_LBB88_46
         mov r8d, dword[rbx + 4100]
@@ -11683,57 +11962,52 @@ eolite_LBB88_69:
         cmovae r10d, eax
         inc esi
         cmp r10d, edi
-        jne eolite_LBB88_69
+        jne eolite_LBB88_62
         sub edx, r8d
         mov rdi, rbx
         mov esi, edx
         call move_selection
         jmp eolite_LBB88_46
-eolite_LBB88_72:
+eolite_LBB88_65:
         cmp edi, 20
-        je eolite_LBB88_80
+        je eolite_LBB88_73
         cmp edi, 22
-        je eolite_LBB88_87
+        je eolite_LBB88_79
         cmp edi, 49
-        je eolite_LBB88_86
+        je eolite_LBB88_78
         cmp edi, 31
-        je eolite_LBB88_80
+        je eolite_LBB88_73
         cmp edi, 33
-        je eolite_LBB88_84
+        je eolite_LBB88_76
         cmp edi, 34
-        je eolite_LBB88_82
+        je eolite_LBB88_74
         cmp edi, 25
         jne eolite_LBB88_32
         xor edi, edi
         call selected_path
         jmp eolite_LBB88_46
-eolite_LBB88_80:
+eolite_LBB88_73:
         xor eax, eax
         cmp edi, 20
         sete al
         mov edi, eax
         call set_wallpaper
         jmp eolite_LBB88_46
-eolite_LBB88_81:
-        lea rdi, [eolite_L_str_298]
-        lea rsi, [source_path]
-        jmp eolite_LBB88_97
-eolite_LBB88_82:
+eolite_LBB88_74:
         mov rdi, rbx
         mov esi, 4096
         call ft_length
         cmp eax, 4090
-        jbe eolite_LBB88_89
-eolite_LBB88_83:
-        lea rax, [eolite_L_str_250]
-        jmp eolite_LBB88_61
-eolite_LBB88_84:
+        jbe eolite_LBB88_80
+        lea rax, [eolite_L_str_255]
+        jmp eolite_LBB88_54
+eolite_LBB88_76:
         mov rdi, rbx
         mov esi, 4096
         call ft_length
         dec eax
         cmp eax, 4088
-        jae eolite_LBB88_94
+        jae eolite_LBB88_85
         lea r14, [source_path]
         lea rdx, [key_kfm2.prefix]
         mov rdi, r14
@@ -11743,43 +12017,38 @@ eolite_LBB88_84:
         mov esi, 4089
         mov rdx, rbx
         call copy_text
-        lea rdi, [eolite_L_str_260]
-        jmp eolite_LBB88_96
-eolite_LBB88_86:
-        lea rdi, [eolite_L_str_261]
+        lea rdi, [eolite_L_str_265]
+        jmp eolite_LBB88_87
+eolite_LBB88_78:
+        lea rdi, [eolite_L_str_266]
         mov rsi, rbx
-        jmp eolite_LBB88_97
-eolite_LBB88_87:
+        jmp eolite_LBB88_88
+eolite_LBB88_79:
         mov rdi, rbx
         xor esi, esi
         call mark_items
         jmp eolite_LBB88_46
-eolite_LBB88_88:
-        mov byte[source_path], 126
-        lea rsi, [source_path]
-        lea rdi, [eolite_L_str_299]
-        jmp eolite_LBB88_97
-eolite_LBB88_89:
+eolite_LBB88_80:
         mov r15d, eax
         xor eax, eax
-eolite_LBB88_90:
+eolite_LBB88_81:
         cmp r15, rax
-        je eolite_LBB88_95
+        je eolite_LBB88_86
         mov cl, byte[rbx + rax]
         cmp cl, 32
-        jb eolite_LBB88_93
+        jb eolite_LBB88_84
         inc rax
         cmp cl, 34
-        jne eolite_LBB88_90
-eolite_LBB88_93:
-        lea rax, [eolite_L_str_262]
-        jmp eolite_LBB88_61
-eolite_LBB88_94:
-        lea rax, [eolite_L_str_259]
-        jmp eolite_LBB88_61
-eolite_LBB88_95:
+        jne eolite_LBB88_81
+eolite_LBB88_84:
+        lea rax, [eolite_L_str_267]
+        jmp eolite_LBB88_54
+eolite_LBB88_85:
+        lea rax, [eolite_L_str_264]
+        jmp eolite_LBB88_54
+eolite_LBB88_86:
         lea r14, [source_path]
-        lea rdx, [eolite_L_str_263]
+        lea rdx, [eolite_L_str_268]
         mov rdi, r14
         mov esi, 4096
         call copy_text
@@ -11788,10 +12057,10 @@ eolite_LBB88_95:
         mov rdx, rbx
         call copy_text
         mov word[r15 + r14 + 4], 34
-        lea rdi, [eolite_L_str_264]
-eolite_LBB88_96:
+        lea rdi, [eolite_L_str_269]
+eolite_LBB88_87:
         mov rsi, r14
-eolite_LBB88_97:
+eolite_LBB88_88:
         call spawn_tool
         jmp eolite_LBB88_46
 open_device:
@@ -11840,6 +12109,35 @@ begin_path:
         mov dword[dialog], 110
         pop rbp
         ret
+eolite_open_with:
+        push rbp
+        mov rbp, rsp
+        call current
+        test rax, rax
+        je eolite_LBB91_5
+        mov cl, byte[rax + 12]
+        test cl, 2
+        jne eolite_LBB91_5
+        test cl, 1
+        jne eolite_LBB91_3
+        pop rbp
+        jmp open_with
+eolite_LBB91_3:
+        mov rdi, qword[panes]
+        mov rsi, rax
+        call item_path
+        test eax, eax
+        je eolite_LBB91_4
+        lea rdi, [eolite_L_str_266]
+        lea rsi, [source_path]
+        pop rbp
+        jmp spawn_tool
+eolite_LBB91_4:
+        lea rax, [eolite_L_str_255]
+        mov qword[status], rax
+eolite_LBB91_5:
+        pop rbp
+        ret
 history_go:
         push rbp
         mov rbp, rsp
@@ -11851,20 +12149,20 @@ history_go:
         push rax
         mov eax, dword[visit_count]
         test eax, eax
-        je eolite_LBB91_13
+        je eolite_LBB92_13
         mov r14d, dword[slot]
         test edi, edi
-        je eolite_LBB91_4
+        je eolite_LBB92_4
         lea ecx, [r14 + 1]
         cmp ecx, eax
-        jae eolite_LBB91_13
+        jae eolite_LBB92_13
         push 1
-        jmp eolite_LBB91_6
-eolite_LBB91_4:
+        jmp eolite_LBB92_6
+eolite_LBB92_4:
         test r14d, r14d
-        je eolite_LBB91_13
+        je eolite_LBB92_13
         push -1
-eolite_LBB91_6:
+eolite_LBB92_6:
         pop rax
         add r14d, eax
         mov eax, dword[visit_base]
@@ -11879,7 +12177,7 @@ eolite_LBB91_6:
         mov rdi, rbx
         call stat_path
         cmp eax, 1
-        jne eolite_LBB91_12
+        jne eolite_LBB92_12
         mov dword[slot], r14d
         mov rdi, rbx
         call eolite_open
@@ -11890,21 +12188,21 @@ eolite_LBB91_6:
         mov r12d, dword[r15 + 4096]
         lea r14, [r15 + 4160]
         xor r13d, r13d
-eolite_LBB91_9:
+eolite_LBB92_9:
         cmp r12, r13
-        je eolite_LBB91_14
+        je eolite_LBB92_14
         mov rsi, qword[r14]
         mov rdi, rbx
         call compare_text
         test eax, eax
-        je eolite_LBB91_15
+        je eolite_LBB92_15
         inc r13
         add r14, 24
-        jmp eolite_LBB91_9
-eolite_LBB91_12:
-        lea rax, [eolite_L_str_302]
+        jmp eolite_LBB92_9
+eolite_LBB92_12:
+        lea rax, [eolite_L_str_307]
         mov qword[status], rax
-eolite_LBB91_13:
+eolite_LBB92_13:
         add rsp, 8
         pop rbx
         pop r12
@@ -11913,12 +12211,12 @@ eolite_LBB91_13:
         pop r15
         pop rbp
         ret
-eolite_LBB91_14:
+eolite_LBB92_14:
         mov esi, dword[rbp - 44]
-        jmp eolite_LBB91_16
-eolite_LBB91_15:
+        jmp eolite_LBB92_16
+eolite_LBB92_15:
         mov esi, r13d
-eolite_LBB91_16:
+eolite_LBB92_16:
         mov rdi, r15
         add rsp, 8
         pop rbx
@@ -11958,32 +12256,32 @@ begin_menu:
         mov r15d, esi
         mov ebx, edi
         cmp edi, 112
-        jne eolite_LBB93_1
+        jne eolite_LBB94_1
         mov r12b, 1
         test ecx, ecx
-        jne eolite_LBB93_5
+        jne eolite_LBB94_5
         call current
         test rax, rax
-        je eolite_LBB93_5
+        je eolite_LBB94_5
         mov r12b, byte[rax + 12]
         and r12b, 2
         shr r12b, 1
-        jmp eolite_LBB93_5
-eolite_LBB93_1:
+        jmp eolite_LBB94_5
+eolite_LBB94_1:
         xor r12d, r12d
-eolite_LBB93_5:
+eolite_LBB94_5:
         movzx eax, r12b
         mov dword[paste_only], eax
         xor eax, eax
         cmp ebx, 111
         sete al
         lea eax, [4*rax + 1]
-        je eolite_LBB93_8
+        je eolite_LBB94_8
         test r12b, r12b
-        jne eolite_LBB93_8
+        jne eolite_LBB94_8
         call jpeg_selected
         add eax, 9
-eolite_LBB93_8:
+eolite_LBB94_8:
         and dword[menu_row], 0
         lea ecx, [r15 + 196]
         mov edx, dword[client_width]
@@ -12017,10 +12315,10 @@ finish_properties:
         call stop_info
         and dword[dialog], 0
         cmp byte[attrs.6], 1
-        jne eolite_LBB94_2
+        jne eolite_LBB95_2
         mov rdi, qword[panes]
         call refresh_pane
-eolite_LBB94_2:
+eolite_LBB95_2:
         mov byte[attrs.6], 0
         and qword[last_click], 0
         mov qword[status], rbx
@@ -12031,38 +12329,64 @@ eolite_LBB94_2:
 copy_property_path:
         push rbp
         mov rbp, rsp
-        lea rdi, [info_path]
+        push rbx
+        push rax
+        test edi, edi
+        je eolite_LBB96_1
+        cmp dword[info+4], 0
+        jne eolite_LBB96_12
+        lea rbx, [info_path]
+        lea rax, [info_path+1]
+eolite_LBB96_6:
+        movzx ecx, byte[rax - 1]
+        cmp ecx, 47
+        je eolite_LBB96_8
+        test ecx, ecx
+        je eolite_LBB96_2
+        jmp eolite_LBB96_9
+eolite_LBB96_8:
+        mov rbx, rax
+eolite_LBB96_9:
+        inc rax
+        jmp eolite_LBB96_6
+eolite_LBB96_1:
+        lea rbx, [info_path]
+eolite_LBB96_2:
+        mov rdi, rbx
         mov esi, 4096
         call ft_length
         test eax, -4097
-        je eolite_LBB95_1
+        je eolite_LBB96_3
         mov esi, eax
-        lea rdi, [info_path]
+        mov rdi, rbx
         call text_clip_push
         test rax, rax
-        lea rcx, [eolite_L_str_236]
-        lea rax, [eolite_L_str_237]
+        lea rcx, [eolite_L_str_241]
+        lea rax, [eolite_L_str_242]
         cmovs rax, rcx
-        jmp eolite_LBB95_3
-eolite_LBB95_1:
-        lea rax, [eolite_L_str_236]
-eolite_LBB95_3:
+        jmp eolite_LBB96_11
+eolite_LBB96_3:
+        lea rax, [eolite_L_str_241]
+eolite_LBB96_11:
         mov qword[property_copy_notice], rax
+eolite_LBB96_12:
+        add rsp, 8
+        pop rbx
         pop rbp
         ret
 attributes_toggle:
         push rbp
         mov rbp, rsp
         cmp edi, 8
-        jne eolite_LBB96_3
+        jne eolite_LBB97_3
         cmp dword[attrs.5], 0
-        je eolite_LBB96_8
+        je eolite_LBB97_8
         xor byte[attrs.4], 1
-        jmp eolite_LBB96_8
-eolite_LBB96_3:
+        jmp eolite_LBB97_8
+eolite_LBB97_3:
         mov eax, dword[attrs.2]
         test eax, edi
-        je eolite_LBB96_4
+        je eolite_LBB97_4
         mov ecx, dword[attrs.3]
         test ecx, edi
         setne sil
@@ -12071,15 +12395,15 @@ eolite_LBB96_3:
         sete r8b
         and r8b, sil
         cmp r8b, 1
-        jne eolite_LBB96_5
+        jne eolite_LBB97_5
         not edi
         and ecx, edi
         mov dword[attrs.3], ecx
-        jmp eolite_LBB96_8
-eolite_LBB96_4:
+        jmp eolite_LBB97_8
+eolite_LBB97_4:
         mov edx, dword[attrs.0]
         mov ecx, dword[attrs.3]
-eolite_LBB96_5:
+eolite_LBB97_5:
         xor edx, edi
         mov dword[attrs.0], edx
         xor edx, dword[attrs.1]
@@ -12087,7 +12411,7 @@ eolite_LBB96_5:
         or edx, eax
         and edx, ecx
         mov dword[attrs.3], edx
-eolite_LBB96_8:
+eolite_LBB97_8:
         pop rbp
         ret
 save_options:
@@ -12097,12 +12421,12 @@ save_options:
         lea rsi, [prompt]
         call compare_text
         test eax, eax
-        je eolite_LBB97_3
+        je eolite_LBB98_3
         lea rdi, [prompt]
         call stat_path
         cmp eax, 1
-        jne eolite_LBB97_2
-eolite_LBB97_3:
+        jne eolite_LBB98_2
+eolite_LBB98_3:
         lea rdi, [default_path]
         lea rdx, [prompt]
         mov esi, 4096
@@ -12118,66 +12442,66 @@ eolite_LBB97_3:
         call persist
         xor ecx, ecx
         test eax, eax
-        lea rax, [eolite_L_str_239]
+        lea rax, [eolite_L_str_244]
         cmove rcx, rax
         mov qword[status], rcx
         and dword[dialog], 0
-        jmp eolite_LBB97_4
-eolite_LBB97_2:
-        lea rax, [eolite_L_str_238]
+        jmp eolite_LBB98_4
+eolite_LBB98_2:
+        lea rax, [eolite_L_str_243]
         mov qword[edit_error], rax
         mov dword[choice], 6
-eolite_LBB97_4:
+eolite_LBB98_4:
         pop rbp
         ret
 change_option:
         mov ecx, dword[choice]
         cmp ecx, 4
-        jb eolite_LBB98_7
-        je eolite_LBB98_8
+        jb eolite_LBB99_7
+        je eolite_LBB99_8
         cmp ecx, 5
-        je eolite_LBB98_11
+        je eolite_LBB99_11
         cmp ecx, 7
-        je eolite_LBB98_14
+        je eolite_LBB99_14
         cmp ecx, 8
-        jne eolite_LBB98_6
+        jne eolite_LBB99_6
         push rbp
         mov rbp, rsp
         push rbx
         sub rsp, 72
-        lea rbx, [eolite_L_str_240]
+        lea rbx, [eolite_L_str_245]
         lea rsi, [rbp - 80]
         mov rdi, rbx
         call ft_stat
         cmp rax, -3
-        lea rsi, [eolite_L_str_241]
+        lea rsi, [eolite_L_str_246]
         cmovne rsi, rbx
-        lea rdi, [eolite_L_str_242]
+        lea rdi, [eolite_L_str_247]
         call spawn_tool
         mov ecx, dword[choice]
         add rsp, 72
         pop rbx
         pop rbp
-        jmp eolite_LBB98_6
-eolite_LBB98_7:
+        jmp eolite_LBB99_6
+eolite_LBB99_7:
         push 1
         pop rax
         shl eax, cl
         xor dword[pending], eax
-eolite_LBB98_6:
+eolite_LBB99_6:
         test ecx, -5
-        je eolite_LBB98_10
-eolite_LBB98_13:
+        je eolite_LBB99_10
+eolite_LBB99_13:
         ret
-eolite_LBB98_8:
+eolite_LBB99_8:
         mov eax, dword[new_font]
         lea ecx, [rax + rdi]
         add ecx, -9
         cmp ecx, 13
-        ja eolite_LBB98_10
+        ja eolite_LBB99_10
         add eax, edi
         mov dword[new_font], eax
-eolite_LBB98_10:
+eolite_LBB99_10:
         test byte[pending], 1
         push 21
         pop rax
@@ -12190,16 +12514,16 @@ eolite_LBB98_10:
         cmovbe eax, ecx
         mov dword[new_height], eax
         ret
-eolite_LBB98_14:
+eolite_LBB99_14:
         mov rdi, qword[panes]
         xor esi, esi
         jmp begin_edit
-eolite_LBB98_11:
+eolite_LBB99_11:
         mov eax, dword[new_height]
         lea ecx, [rax + rdi]
         add ecx, -18
         cmp ecx, 46
-        ja eolite_LBB98_13
+        ja eolite_LBB99_13
         add eax, edi
         mov dword[new_height], eax
         ret
@@ -12216,14 +12540,14 @@ begin_edit:
         cmp eax, 4096
         cmove eax, ecx
         lea rdx, [prompt]
-eolite_LBB99_1:
+eolite_LBB100_1:
         cmp rax, rcx
-        je eolite_LBB99_2
+        je eolite_LBB100_2
         mov sil, byte[r14 + rcx]
         mov byte[rcx + rdx], sil
         inc rcx
-        jmp eolite_LBB99_1
-eolite_LBB99_2:
+        jmp eolite_LBB100_1
+eolite_LBB100_2:
         mov byte[rax + rdx], 0
         and dword[view_start], 0
         mov dword[caret], eax
@@ -12246,10 +12570,10 @@ spawn_tool:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jns eolite_LBB100_2
-        lea rax, [eolite_L_str_243]
+        jns eolite_LBB101_2
+        lea rax, [eolite_L_str_248]
         mov qword[status], rax
-eolite_LBB100_2:
+eolite_LBB101_2:
         pop rbp
         ret
 replace_text:
@@ -12282,7 +12606,7 @@ replace_text:
         mov r10d, 4096
         sub r10, r9
         cmp r10, rsi
-        jbe eolite_LBB101_1
+        jbe eolite_LBB102_1
         test r12d, r12d
         setne r11b
         mov r9d, dword[single_component]
@@ -12291,85 +12615,85 @@ replace_text:
         and r10b, r11b
         xor r11d, r11d
         mov r12, 35184372090881
-eolite_LBB101_3:
+eolite_LBB102_3:
         cmp rsi, r11
-        je eolite_LBB101_12
+        je eolite_LBB102_12
         movzx r13d, byte[rbx + r11]
         cmp r13d, 32
-        jb eolite_LBB101_9
+        jb eolite_LBB102_9
         cmp r13b, 127
-        je eolite_LBB101_9
+        je eolite_LBB102_9
         test r10b, r10b
-        je eolite_LBB101_11
+        je eolite_LBB102_11
         add r13d, -47
         cmp r13d, 45
-        ja eolite_LBB101_11
+        ja eolite_LBB102_11
         bt r12, r13
-        jb eolite_LBB101_9
-eolite_LBB101_11:
+        jb eolite_LBB102_9
+eolite_LBB102_11:
         inc r11
-        jmp eolite_LBB101_3
-eolite_LBB101_1:
-        lea rax, [eolite_L_str_246]
-        jmp eolite_LBB101_10
-eolite_LBB101_9:
+        jmp eolite_LBB102_3
+eolite_LBB102_1:
+        lea rax, [eolite_L_str_251]
+        jmp eolite_LBB102_10
+eolite_LBB102_9:
         test r9d, r9d
-        lea rcx, [eolite_L_str_248]
-        lea rax, [eolite_L_str_247]
+        lea rcx, [eolite_L_str_253]
+        lea rax, [eolite_L_str_252]
         cmove rax, rcx
-        jmp eolite_LBB101_10
-eolite_LBB101_12:
+        jmp eolite_LBB102_10
+eolite_LBB102_12:
         lea r9d, [rdx + r15]
         cmp r9d, r8d
-        jbe eolite_LBB101_16
+        jbe eolite_LBB102_16
         lea r10d, [rax + 1]
         mov r11d, r8d
         add r15d, eax
         add r15d, edx
         sub r15d, r8d
-eolite_LBB101_14:
+eolite_LBB102_14:
         cmp r10, r11
-        jbe eolite_LBB101_17
+        jbe eolite_LBB102_17
         mov al, byte[r10 + r14 - 1]
         dec r10
         mov r8d, r15d
         mov byte[r8 + r14], al
         dec r15d
-        jmp eolite_LBB101_14
-eolite_LBB101_16:
-        jae eolite_LBB101_17
+        jmp eolite_LBB102_14
+eolite_LBB102_16:
+        jae eolite_LBB102_17
         mov r10d, r9d
-eolite_LBB101_23:
+eolite_LBB102_23:
         cmp r8d, eax
-        ja eolite_LBB101_17
+        ja eolite_LBB102_17
         mov r11d, r8d
         mov r11b, byte[r11 + r14]
         mov r15d, r10d
         mov byte[r15 + r14], r11b
         inc r8d
         inc r10d
-        jmp eolite_LBB101_23
-eolite_LBB101_17:
+        jmp eolite_LBB102_23
+eolite_LBB102_17:
         cmp rdi, rcx
         cmovb rcx, rdi
         xor eax, eax
-eolite_LBB101_18:
+eolite_LBB102_18:
         cmp rsi, rax
-        je eolite_LBB101_19
+        je eolite_LBB102_19
         mov dil, byte[rbx + rax]
         lea r8d, [rcx + rax]
         mov byte[r8 + r14], dil
         inc rax
-        jmp eolite_LBB101_18
-eolite_LBB101_19:
+        jmp eolite_LBB102_18
+eolite_LBB102_19:
         cmp dword[view_start], edx
-        jbe eolite_LBB101_21
+        jbe eolite_LBB102_21
         mov dword[view_start], edx
-eolite_LBB101_21:
+eolite_LBB102_21:
         mov dword[anchor], r9d
         mov dword[caret], r9d
         xor eax, eax
-eolite_LBB101_10:
+eolite_LBB102_10:
         mov qword[edit_error], rax
         add rsp, 8
         pop rbx
@@ -12383,23 +12707,23 @@ prev_char:
         push rbp
         mov rbp, rsp
         test edi, edi
-        je eolite_LBB102_1
+        je eolite_LBB103_1
         mov eax, edi
         mov ecx, edi
         dec rcx
         lea rdx, [prompt]
-eolite_LBB102_3:
+eolite_LBB103_3:
         test ecx, ecx
-        je eolite_LBB102_1
+        je eolite_LBB103_1
         mov esi, ecx
         dec rcx
         dec eax
         cmp byte[rsi + rdx], -64
-        jl eolite_LBB102_3
-        jmp eolite_LBB102_5
-eolite_LBB102_1:
+        jl eolite_LBB103_3
+        jmp eolite_LBB103_5
+eolite_LBB103_1:
         xor eax, eax
-eolite_LBB102_5:
+eolite_LBB103_5:
         pop rbp
         ret
 function_key:
@@ -12408,54 +12732,54 @@ function_key:
         and qword[status], 0
         lea eax, [rdi - 3]
         cmp eax, 2
-        jb eolite_LBB103_9
+        jb eolite_LBB104_9
         cmp edi, 10
-        je eolite_LBB103_18
+        je eolite_LBB104_18
         cmp edi, 2
-        je eolite_LBB103_10
+        je eolite_LBB104_10
         cmp edi, 5
-        je eolite_LBB103_14
+        je eolite_LBB104_14
         cmp edi, 7
-        je eolite_LBB103_16
+        je eolite_LBB104_16
         cmp edi, 8
-        je eolite_LBB103_15
+        je eolite_LBB104_15
         cmp edi, 9
-        je eolite_LBB103_13
+        je eolite_LBB104_13
         cmp edi, 1
-        jne eolite_LBB103_19
+        jne eolite_LBB104_19
         pop rbp
         jmp show_file_info
-eolite_LBB103_9:
+eolite_LBB104_9:
         pop rbp
         jmp selected_path
-eolite_LBB103_10:
+eolite_LBB104_10:
         call current
         test rax, rax
-        je eolite_LBB103_19
+        je eolite_LBB104_19
         test byte[rax + 12], 2
-        jne eolite_LBB103_19
+        jne eolite_LBB104_19
         mov rsi, qword[rax + 16]
         push 10
         pop rdi
         pop rbp
         jmp begin_name
-eolite_LBB103_13:
+eolite_LBB104_13:
         push 4
-        jmp eolite_LBB103_17
-eolite_LBB103_14:
+        jmp eolite_LBB104_17
+eolite_LBB104_14:
         mov rdi, qword[panes]
         pop rbp
         jmp refresh_pane
-eolite_LBB103_15:
+eolite_LBB104_15:
         push 7
-        jmp eolite_LBB103_17
-eolite_LBB103_16:
+        jmp eolite_LBB104_17
+eolite_LBB104_16:
         push 3
-eolite_LBB103_17:
+eolite_LBB104_17:
         pop rdi
         pop rbp
         jmp begin_action
-eolite_LBB103_18:
+eolite_LBB104_18:
         and dword[choice], 0
         mov eax, dword[settings]
         mov dword[pending], eax
@@ -12467,7 +12791,7 @@ eolite_LBB103_18:
         xor esi, esi
         call begin_edit
         mov dword[dialog], 100
-eolite_LBB103_19:
+eolite_LBB104_19:
         pop rbp
         ret
 begin_paste:
@@ -12477,10 +12801,10 @@ begin_paste:
         call ft_snapshot
         mov qword[status], rax
         test rax, rax
-        je eolite_LBB104_2
+        je eolite_LBB105_2
         pop rbp
         ret
-eolite_LBB104_2:
+eolite_LBB105_2:
         push 1
         pop rdi
         pop rbp
@@ -12492,7 +12816,7 @@ show_exif:
         push rax
         call jpeg_selected
         test eax, eax
-        je eolite_LBB105_3
+        je eolite_LBB106_3
         mov eax, dword[active]
         imul rbx, rax, 790576
         add rbx, qword[panes]
@@ -12501,17 +12825,17 @@ show_exif:
         mov rsi, rax
         call item_path
         test eax, eax
-        je eolite_LBB105_2
-        lea rdi, [eolite_L_str_254]
+        je eolite_LBB106_2
+        lea rdi, [eolite_L_str_259]
         lea rsi, [source_path]
         add rsp, 8
         pop rbx
         pop rbp
         jmp spawn_tool
-eolite_LBB105_2:
-        lea rax, [eolite_L_str_250]
+eolite_LBB106_2:
+        lea rax, [eolite_L_str_255]
         mov qword[status], rax
-eolite_LBB105_3:
+eolite_LBB106_3:
         add rsp, 8
         pop rbx
         pop rbp
@@ -12540,37 +12864,37 @@ selected_path:
         mov ebx, edi
         call current
         test rax, rax
-        je eolite_LBB107_7
+        je eolite_LBB108_7
         mov cl, byte[rax + 12]
         test cl, 2
-        jne eolite_LBB107_7
+        jne eolite_LBB108_7
         test ebx, ebx
         setne dl
         test dl, cl
-        jne eolite_LBB107_7
+        jne eolite_LBB108_7
         mov ecx, dword[active]
         imul rdi, rcx, 790576
         add rdi, qword[panes]
         mov rsi, rax
         call item_path
         test eax, eax
-        je eolite_LBB107_4
+        je eolite_LBB108_4
         test ebx, ebx
-        je eolite_LBB107_6
+        je eolite_LBB108_6
         cmp ebx, 3
-        lea rax, [eolite_L_str_253]
-        lea rdi, [eolite_L_str_242]
+        lea rax, [eolite_L_str_258]
+        lea rdi, [eolite_L_str_247]
         cmove rdi, rax
         lea rsi, [source_path]
         add rsp, 8
         pop rbx
         pop rbp
         jmp spawn_tool
-eolite_LBB107_4:
-        lea rax, [eolite_L_str_250]
+eolite_LBB108_4:
+        lea rax, [eolite_L_str_255]
         mov qword[status], rax
-        jmp eolite_LBB107_7
-eolite_LBB107_6:
+        jmp eolite_LBB108_7
+eolite_LBB108_6:
         lea rbx, [source_path]
         mov rdi, rbx
         mov esi, 4096
@@ -12579,11 +12903,11 @@ eolite_LBB107_6:
         mov rdi, rbx
         call text_clip_push
         test rax, rax
-        lea rax, [eolite_L_str_251]
-        lea rcx, [eolite_L_str_252]
+        lea rax, [eolite_L_str_256]
+        lea rcx, [eolite_L_str_257]
         cmovs rcx, rax
         mov qword[status], rcx
-eolite_LBB107_7:
+eolite_LBB108_7:
         add rsp, 8
         pop rbx
         pop rbp
@@ -12595,15 +12919,15 @@ begin_action:
         push rbx
         mov ebx, edi
         cmp edi, 4
-        ja eolite_LBB108_3
+        ja eolite_LBB109_3
         lea rsi, [eolite_L_str_128]
         mov edi, ebx
-eolite_LBB108_2:
+eolite_LBB109_2:
         pop rbx
         pop r14
         pop rbp
         jmp begin_name
-eolite_LBB108_3:
+eolite_LBB109_3:
         call current
         mov r14, rax
         mov eax, dword[active]
@@ -12611,30 +12935,30 @@ eolite_LBB108_3:
         add rdi, qword[panes]
         call marked_count
         test eax, eax
-        je eolite_LBB108_5
+        je eolite_LBB109_5
         mov dword[dialog], ebx
-eolite_LBB108_10:
+eolite_LBB109_10:
         pop rbx
         pop r14
         pop rbp
         ret
-eolite_LBB108_5:
+eolite_LBB109_5:
         test r14, r14
-        je eolite_LBB108_10
+        je eolite_LBB109_10
         test byte[r14 + 12], 2
-        jne eolite_LBB108_10
+        jne eolite_LBB109_10
         lea eax, [rbx - 5]
         cmp eax, 1
-        ja eolite_LBB108_9
+        ja eolite_LBB109_9
         xor edi, edi
         cmp ebx, 5
         setne dil
         add edi, 11
         mov rsi, qword[r14 + 16]
-        jmp eolite_LBB108_2
-eolite_LBB108_9:
+        jmp eolite_LBB109_2
+eolite_LBB109_9:
         mov dword[dialog], 7
-        jmp eolite_LBB108_10
+        jmp eolite_LBB109_10
 jpeg_selected:
         push rbp
         mov rbp, rsp
@@ -12643,38 +12967,38 @@ jpeg_selected:
         call current
         xor ebx, ebx
         test rax, rax
-        je eolite_LBB109_5
+        je eolite_LBB110_5
         test byte[rax + 12], 3
-        je eolite_LBB109_2
-eolite_LBB109_5:
+        je eolite_LBB110_2
+eolite_LBB110_5:
         mov eax, ebx
         pop rbx
         pop r14
         pop rbp
         ret
-eolite_LBB109_2:
+eolite_LBB110_2:
         mov rdi, qword[rax + 16]
         call extension
         mov r14, rax
-        lea rsi, [eolite_L_str_255]
+        lea rsi, [eolite_L_str_260]
         mov rdi, rax
         call compare_text
         push 1
         pop rbx
         test eax, eax
-        je eolite_LBB109_5
-        lea rsi, [eolite_L_str_256]
+        je eolite_LBB110_5
+        lea rsi, [eolite_L_str_261]
         mov rdi, r14
         call compare_text
         test eax, eax
-        je eolite_LBB109_5
-        lea rsi, [eolite_L_str_257]
+        je eolite_LBB110_5
+        lea rsi, [eolite_L_str_262]
         mov rdi, r14
         call compare_text
         xor ebx, ebx
         test eax, eax
         sete bl
-        jmp eolite_LBB109_5
+        jmp eolite_LBB110_5
 choose_parent:
         push rbp
         mov rbp, rsp
@@ -12707,12 +13031,12 @@ on_key:
         mov edx, ebx
         and edx, -5
         cmp edx, 74
-        je eolite_LBB111_4
+        je eolite_LBB112_4
         lea edx, [rbx - 71]
         cmp edx, 12
-        ja eolite_LBB111_4
+        ja eolite_LBB112_4
         test cl, cl
-        je eolite_LBB111_4
+        je eolite_LBB112_4
         mov ecx, ebx
         or ecx, 256
         cmp eax, 2
@@ -12720,126 +13044,126 @@ on_key:
         lea edx, [r15 - 48]
         cmp edx, 10
         cmovae ebx, ecx
-eolite_LBB111_4:
+eolite_LBB112_4:
         test eax, eax
-        je eolite_LBB111_17
+        je eolite_LBB112_17
         cmp eax, 13
-        ja eolite_LBB111_10
+        ja eolite_LBB112_10
         mov ecx, 15384
         bt ecx, eax
-        jae eolite_LBB111_10
+        jae eolite_LBB112_10
         test r14b, 4
-        je eolite_LBB111_10
+        je eolite_LBB112_10
         mov edi, ebx
         call name_shortcut
         test eax, eax
-        jne eolite_LBB111_15
+        jne eolite_LBB112_15
         mov eax, dword[dialog]
-eolite_LBB111_10:
+eolite_LBB112_10:
         cmp eax, 13
-        ja eolite_LBB111_14
+        ja eolite_LBB112_14
         mov ecx, 15384
         bt ecx, eax
-        jae eolite_LBB111_14
+        jae eolite_LBB112_14
         test r14b, 3
-        je eolite_LBB111_14
+        je eolite_LBB112_14
         push 1
         pop rsi
         mov edi, ebx
         call move_editor
         test eax, eax
-        jne eolite_LBB111_15
-eolite_LBB111_14:
+        jne eolite_LBB112_15
+eolite_LBB112_14:
         mov edi, ebx
         mov esi, r15d
         call dialog_key
-        jmp eolite_LBB111_15
-eolite_LBB111_17:
+        jmp eolite_LBB112_15
+eolite_LBB112_17:
         mov eax, dword[active]
         imul r15, rax, 790576
         add r15, qword[panes]
         and qword[status], 0
         test r14b, 3
-        je eolite_LBB111_23
+        je eolite_LBB112_23
         cmp ebx, 63
-        jne eolite_LBB111_23
+        jne eolite_LBB112_23
         call current
         test rax, rax
-        je eolite_LBB111_15
+        je eolite_LBB112_15
         test byte[rax + 12], 2
-        jne eolite_LBB111_15
+        jne eolite_LBB112_15
         mov rsi, qword[rax + 16]
         push 13
-        jmp eolite_LBB111_22
-eolite_LBB111_23:
+        jmp eolite_LBB112_22
+eolite_LBB112_23:
         test r14b, 3
-        je eolite_LBB111_28
+        je eolite_LBB112_28
         cmp ebx, 64
-        jne eolite_LBB111_28
+        jne eolite_LBB112_28
         call current
         test rax, rax
-        je eolite_LBB111_15
+        je eolite_LBB112_15
         test byte[rax + 12], 2
-        jne eolite_LBB111_15
+        jne eolite_LBB112_15
         mov rsi, qword[rax + 16]
         push 10
-eolite_LBB111_22:
+eolite_LBB112_22:
         pop rdi
         call begin_name
-        jmp eolite_LBB111_15
-eolite_LBB111_28:
+        jmp eolite_LBB112_15
+eolite_LBB112_28:
         lea ecx, [rbx - 59]
         test r14b, 8
-        je eolite_LBB111_31
+        je eolite_LBB112_31
         cmp ecx, 1
-        ja eolite_LBB111_31
+        ja eolite_LBB112_31
         xor edi, edi
         cmp ebx, 60
         sete dil
         call choose_disk
-        jmp eolite_LBB111_15
-eolite_LBB111_31:
+        jmp eolite_LBB112_15
+eolite_LBB112_31:
         test r14b, 8
-        je eolite_LBB111_34
+        je eolite_LBB112_34
         cmp ebx, 28
-        jne eolite_LBB111_34
+        jne eolite_LBB112_34
         call show_file_info
-        jmp eolite_LBB111_15
-eolite_LBB111_34:
+        jmp eolite_LBB112_15
+eolite_LBB112_34:
         test r14b, 7
-        je eolite_LBB111_37
+        je eolite_LBB112_37
         cmp ebx, 17
-        jne eolite_LBB111_37
+        jne eolite_LBB112_37
         shr r14d, 2
         and r14d, 1
         mov edi, r14d
         call set_wallpaper
-        jmp eolite_LBB111_15
-eolite_LBB111_37:
+        jmp eolite_LBB112_15
+eolite_LBB112_37:
         test r14b, 4
-        je eolite_LBB111_40
+        je eolite_LBB112_40
         lea esi, [rbx - 61]
         cmp esi, 3
-        ja eolite_LBB111_40
+        ja eolite_LBB112_40
         mov rdi, r15
         call sort_pane
-        jmp eolite_LBB111_15
-eolite_LBB111_40:
+        jmp eolite_LBB112_15
+eolite_LBB112_40:
         test r14b, 15
-        je eolite_LBB111_42
+        je eolite_LBB112_42
         cmp ecx, 10
         setb cl
         lea edx, [rbx - 87]
         cmp edx, 2
         setb dl
         or dl, cl
-        jne eolite_LBB111_15
-eolite_LBB111_42:
+        jne eolite_LBB112_15
+eolite_LBB112_42:
         test r14b, 4
-        je eolite_LBB111_45
+        je eolite_LBB112_45
         lea ecx, [rbx - 45]
         cmp ecx, 1
-        ja eolite_LBB111_45
+        ja eolite_LBB112_45
         xor esi, esi
         cmp ebx, 45
         setne sil
@@ -12847,190 +13171,248 @@ eolite_LBB111_42:
         mov rdi, r15
         call copy_file_list
         mov qword[status], rax
-        jmp eolite_LBB111_15
-eolite_LBB111_45:
+        jmp eolite_LBB112_15
+eolite_LBB112_45:
         test r14b, 4
-        je eolite_LBB111_48
+        je eolite_LBB112_48
         cmp ebx, 47
-        jne eolite_LBB111_48
+        jne eolite_LBB112_48
         call begin_paste
-        jmp eolite_LBB111_15
-eolite_LBB111_48:
+        jmp eolite_LBB112_15
+eolite_LBB112_48:
         test r14b, 4
-        je eolite_LBB111_51
+        je eolite_LBB112_51
         cmp ebx, 19
-        jne eolite_LBB111_51
+        jne eolite_LBB112_51
         mov rdi, r15
         call refresh_pane
-        jmp eolite_LBB111_15
-eolite_LBB111_51:
+        jmp eolite_LBB112_15
+eolite_LBB112_51:
         test r14b, 4
-        je eolite_LBB111_59
+        je eolite_LBB112_59
         cmp ebx, 78
-        je eolite_LBB111_55
+        je eolite_LBB112_55
         cmp ebx, 74
-        je eolite_LBB111_69
+        je eolite_LBB112_69
         cmp ebx, 30
-        jne eolite_LBB111_70
-eolite_LBB111_55:
+        jne eolite_LBB112_70
+eolite_LBB112_55:
         push 1
-eolite_LBB111_56:
+eolite_LBB112_56:
         pop rsi
         mov rdi, r15
-        jmp eolite_LBB111_58
-eolite_LBB111_59:
+        jmp eolite_LBB112_58
+eolite_LBB112_59:
         mov ecx, ebx
         and ecx, -257
-eolite_LBB111_60:
+eolite_LBB112_60:
         cmp ebx, 14
-        je eolite_LBB111_86
+        je eolite_LBB112_86
         cmp ebx, 15
-        je eolite_LBB111_74
+        je eolite_LBB112_74
         cmp ebx, 327
-        je eolite_LBB111_85
+        je eolite_LBB112_85
         cmp ebx, 337
-        je eolite_LBB111_83
+        je eolite_LBB112_83
         cmp ebx, 329
-        je eolite_LBB111_72
+        je eolite_LBB112_72
         cmp ebx, 335
-        je eolite_LBB111_73
+        je eolite_LBB112_73
         cmp ebx, 336
-        je eolite_LBB111_79
+        je eolite_LBB112_79
         cmp ebx, 328
-        jne eolite_LBB111_75
+        jne eolite_LBB112_75
         push -1
-        jmp eolite_LBB111_80
-eolite_LBB111_69:
+        jmp eolite_LBB112_80
+eolite_LBB112_69:
         mov rdi, r15
         xor esi, esi
-eolite_LBB111_58:
+eolite_LBB112_58:
         call mark_items
-        jmp eolite_LBB111_15
-eolite_LBB111_70:
+        jmp eolite_LBB112_15
+eolite_LBB112_70:
         mov ecx, ebx
         and ecx, -257
         cmp ecx, 55
-        jne eolite_LBB111_60
+        jne eolite_LBB112_60
         push 2
-        jmp eolite_LBB111_56
-eolite_LBB111_72:
+        jmp eolite_LBB112_56
+eolite_LBB112_72:
         mov eax, dword[client_height]
         add eax, -75
         cdq
         idiv dword[row_height]
         neg eax
-        jmp eolite_LBB111_84
-eolite_LBB111_73:
+        jmp eolite_LBB112_84
+eolite_LBB112_73:
         mov rdi, r15
         mov esi, 32768
-        jmp eolite_LBB111_82
-eolite_LBB111_74:
+        jmp eolite_LBB112_82
+eolite_LBB112_74:
         xor eax, 1
         mov dword[active], eax
-        jmp eolite_LBB111_15
-eolite_LBB111_75:
+        jmp eolite_LBB112_15
+eolite_LBB112_75:
         cmp ecx, 82
-        jne eolite_LBB111_87
+        jne eolite_LBB112_87
         call current
         test rax, rax
-        je eolite_LBB111_79
+        je eolite_LBB112_79
         mov cl, byte[rax + 12]
         test cl, 2
-        jne eolite_LBB111_79
+        jne eolite_LBB112_79
         xor cl, 4
         mov byte[rax + 12], cl
-eolite_LBB111_79:
+eolite_LBB112_79:
         push 1
-eolite_LBB111_80:
+eolite_LBB112_80:
         pop rsi
         mov rdi, r15
-        jmp eolite_LBB111_82
-eolite_LBB111_83:
+        jmp eolite_LBB112_82
+eolite_LBB112_83:
         mov eax, dword[client_height]
         add eax, -75
         cdq
         idiv dword[row_height]
-eolite_LBB111_84:
+eolite_LBB112_84:
         mov rdi, r15
         mov esi, eax
-        jmp eolite_LBB111_82
-eolite_LBB111_85:
+        jmp eolite_LBB112_82
+eolite_LBB112_85:
         mov rdi, r15
         mov esi, -32768
-eolite_LBB111_82:
+eolite_LBB112_82:
         call move_selection
-eolite_LBB111_15:
+eolite_LBB112_15:
         xor eax, eax
-eolite_LBB111_16:
+eolite_LBB112_16:
         add rsp, 8
         pop rbx
         pop r14
         pop r15
         pop rbp
         ret
-eolite_LBB111_86:
+eolite_LBB112_86:
         mov rdi, r15
         call go_parent
-        jmp eolite_LBB111_15
-eolite_LBB111_87:
+        jmp eolite_LBB112_15
+eolite_LBB112_87:
         cmp ebx, 28
-        je eolite_LBB111_91
+        je eolite_LBB112_91
         cmp ebx, 59
-        je eolite_LBB111_93
+        je eolite_LBB112_93
         cmp ebx, 62
-        je eolite_LBB111_94
+        je eolite_LBB112_94
         cmp ebx, 61
-        jne eolite_LBB111_95
-eolite_LBB111_91:
+        jne eolite_LBB112_95
+eolite_LBB112_91:
         xor edi, edi
-        jmp eolite_LBB111_92
-eolite_LBB111_93:
+        jmp eolite_LBB112_92
+eolite_LBB112_93:
         mov dword[dialog], 1
-        jmp eolite_LBB111_15
-eolite_LBB111_94:
+        jmp eolite_LBB112_15
+eolite_LBB112_94:
         push 1
         pop rdi
-eolite_LBB111_92:
+eolite_LBB112_92:
         call open_item
-        jmp eolite_LBB111_15
-eolite_LBB111_95:
+        jmp eolite_LBB112_15
+eolite_LBB112_95:
         cmp ebx, 63
-        jne eolite_LBB111_97
+        jne eolite_LBB112_97
         push 5
-        jmp eolite_LBB111_107
-eolite_LBB111_97:
+        jmp eolite_LBB112_107
+eolite_LBB112_97:
         cmp ebx, 64
-        jne eolite_LBB111_99
+        jne eolite_LBB112_99
         push 6
-        jmp eolite_LBB111_107
-eolite_LBB111_99:
+        jmp eolite_LBB112_107
+eolite_LBB112_99:
         push 1
         pop rax
         cmp ebx, 1
-        je eolite_LBB111_16
+        je eolite_LBB112_16
         cmp ebx, 339
-        je eolite_LBB111_106
+        je eolite_LBB112_106
         cmp ebx, 66
-        je eolite_LBB111_106
+        je eolite_LBB112_106
         cmp ebx, 67
-        je eolite_LBB111_109
+        je eolite_LBB112_109
         cmp ebx, 88
-        je eolite_LBB111_16
+        je eolite_LBB112_16
         cmp ebx, 65
-        jne eolite_LBB111_15
+        jne eolite_LBB112_15
         push 3
-        jmp eolite_LBB111_107
-eolite_LBB111_106:
+        jmp eolite_LBB112_107
+eolite_LBB112_106:
         push 7
-eolite_LBB111_107:
+eolite_LBB112_107:
         pop rdi
         call begin_action
-        jmp eolite_LBB111_15
-eolite_LBB111_109:
+        jmp eolite_LBB112_15
+eolite_LBB112_109:
         test r14b, 15
-        jne eolite_LBB111_15
+        jne eolite_LBB112_15
         push 4
-        jmp eolite_LBB111_107
+        jmp eolite_LBB112_107
+open_with:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        call current
+        test rax, rax
+        je eolite_LBB113_4
+        mov rbx, rax
+        test byte[rax + 12], 2
+        jne eolite_LBB113_4
+        mov eax, dword[active]
+        imul rdi, rax, 790576
+        add rdi, qword[panes]
+        mov rsi, rbx
+        call item_path
+        test eax, eax
+        je eolite_LBB113_3
+        test byte[rbx + 12], 1
+        jne eolite_LBB113_6
+        lea rbx, [source_path]
+        mov rdi, rbx
+        mov esi, 4096
+        call ft_length
+        cmp eax, 4095
+        jb eolite_LBB113_9
+eolite_LBB113_3:
+        lea rax, [eolite_L_str_255]
+        mov qword[status], rax
+eolite_LBB113_4:
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
+eolite_LBB113_6:
+        lea rdi, [eolite_L_str_303]
+        lea rsi, [source_path]
+        jmp eolite_LBB113_7
+eolite_LBB113_9:
+        inc eax
+eolite_LBB113_10:
+        test rax, rax
+        je eolite_LBB113_11
+        lea rcx, [rax - 1]
+        mov edx, ecx
+        mov dl, byte[rdx + rbx]
+        mov byte[rax + rbx], dl
+        mov rax, rcx
+        jmp eolite_LBB113_10
+eolite_LBB113_11:
+        mov byte[source_path], 126
+        lea rsi, [source_path]
+        lea rdi, [eolite_L_str_304]
+eolite_LBB113_7:
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp spawn_tool
 sort_column:
         push rbp
         mov rbp, rsp
@@ -13048,12 +13430,12 @@ mark_items:
         mov eax, dword[rdi + 4096]
         add rdi, 4156
         xor ecx, ecx
-eolite_LBB113_1:
+eolite_LBB115_1:
         cmp rcx, rax
-        jae eolite_LBB113_5
+        jae eolite_LBB115_5
         mov dl, byte[rdi]
         test dl, 2
-        jne eolite_LBB113_4
+        jne eolite_LBB115_4
         xor r8d, r8d
         test dl, 4
         sete r8b
@@ -13063,11 +13445,11 @@ eolite_LBB113_1:
         and dl, -7
         or dl, r8b
         mov byte[rdi], dl
-eolite_LBB113_4:
+eolite_LBB115_4:
         inc rcx
         add rdi, 24
-        jmp eolite_LBB113_1
-eolite_LBB113_5:
+        jmp eolite_LBB115_1
+eolite_LBB115_5:
         pop rbp
         ret
 set_wallpaper:
@@ -13078,16 +13460,16 @@ set_wallpaper:
         mov ebx, edi
         call current
         test rax, rax
-        je eolite_LBB114_7
+        je eolite_LBB116_7
         test byte[rax + 12], 1
-        jne eolite_LBB114_7
+        jne eolite_LBB116_7
         mov ecx, dword[active]
         imul rdi, rcx, 790576
         add rdi, qword[panes]
         mov rsi, rax
         call item_path
         test eax, eax
-        je eolite_LBB114_3
+        je eolite_LBB116_3
         mov byte[set_wallpaper.argument], 92
         xor eax, eax
         cmp ebx, 1
@@ -13100,10 +13482,10 @@ set_wallpaper:
         mov rdx, rbx
         call copy_text
         mov eax, eax
-        lea r14, [eolite_L_str_301]
+        lea r14, [eolite_L_str_306]
         cmp byte[rax + rbx], 0
-        jne eolite_LBB114_6
-        lea rdx, [eolite_L_str_300]
+        jne eolite_LBB116_6
+        lea rdx, [eolite_L_str_305]
         lea rcx, [set_wallpaper.argument]
         push 10
         pop rdi
@@ -13112,13 +13494,13 @@ set_wallpaper:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js eolite_LBB114_6
-        jmp eolite_LBB114_7
-eolite_LBB114_3:
-        lea r14, [eolite_L_str_295]
-eolite_LBB114_6:
+        js eolite_LBB116_6
+        jmp eolite_LBB116_7
+eolite_LBB116_3:
+        lea r14, [eolite_L_str_300]
+eolite_LBB116_6:
         mov qword[status], r14
-eolite_LBB114_7:
+eolite_LBB116_7:
         pop rbx
         pop r14
         pop rbp
@@ -13127,15 +13509,15 @@ toggle_item:
         push rbp
         mov rbp, rsp
         cmp esi, dword[rdi + 4096]
-        jae eolite_LBB115_3
+        jae eolite_LBB117_3
         mov eax, esi
         imul rax, rax, 24
         mov cl, byte[rdi + rax + 4156]
         test cl, 2
-        jne eolite_LBB115_3
+        jne eolite_LBB117_3
         xor cl, 4
         mov byte[rdi + rax + 4156], cl
-eolite_LBB115_3:
+eolite_LBB117_3:
         pop rbp
         ret
 dialog_key:
@@ -13150,9 +13532,9 @@ dialog_key:
         mov ebx, edi
         mov r15d, dword[dialog]
         cmp r15d, 14
-        jne eolite_LBB116_3
+        jne eolite_LBB118_3
         cmp ebx, 1
-        jne eolite_LBB116_8
+        jne eolite_LBB118_8
         lea rdi, [eolite_L_str_69]
         add rsp, 72
         pop rbx
@@ -13162,28 +13544,28 @@ dialog_key:
         pop r15
         pop rbp
         jmp end_batch
-eolite_LBB116_3:
+eolite_LBB118_3:
         cmp ebx, 1
         sete al
         cmp r15d, 1
         sete cl
         or cl, al
-        je eolite_LBB116_5
+        je eolite_LBB118_5
         cmp r15d, 8
-        je eolite_LBB116_6
-        jmp eolite_LBB116_7
-eolite_LBB116_5:
+        je eolite_LBB118_6
+        jmp eolite_LBB118_7
+eolite_LBB118_5:
         mov eax, r15d
         xor eax, 8
         mov ecx, ebx
         xor ecx, 28
         or ecx, eax
-        jne eolite_LBB116_9
-eolite_LBB116_6:
+        jne eolite_LBB118_9
+eolite_LBB118_6:
         call stop_info
-eolite_LBB116_7:
+eolite_LBB118_7:
         and dword[dialog], 0
-eolite_LBB116_8:
+eolite_LBB118_8:
         add rsp, 72
         pop rbx
         pop r12
@@ -13192,68 +13574,68 @@ eolite_LBB116_8:
         pop r15
         pop rbp
         ret
-eolite_LBB116_9:
+eolite_LBB118_9:
         cmp r15d, 8
-        je eolite_LBB116_8
+        je eolite_LBB118_8
         cmp r15d, 13
-        ja eolite_LBB116_37
+        ja eolite_LBB118_37
         mov r14d, esi
         mov eax, 15384
         bt eax, r15d
-        jae eolite_LBB116_28
+        jae eolite_LBB118_28
         cmp ebx, 28
-        jne eolite_LBB116_27
-eolite_LBB116_13:
+        jne eolite_LBB118_27
+eolite_LBB118_13:
         cmp r15d, 13
-        ja eolite_LBB116_16
+        ja eolite_LBB118_16
         mov eax, 15384
         bt eax, r15d
-        jae eolite_LBB116_16
+        jae eolite_LBB118_16
         lea rdi, [prompt]
         mov esi, 4096
         call ft_name
         test eax, eax
-        je eolite_LBB116_35
-eolite_LBB116_16:
+        je eolite_LBB118_35
+eolite_LBB118_16:
         and dword[dialog], 0
         cmp r15d, 9
-        je eolite_LBB116_38
+        je eolite_LBB118_38
         cmp r15d, 10
-        jne eolite_LBB116_39
+        jne eolite_LBB118_39
         mov eax, dword[active]
         imul rbx, rax, 790576
         add rbx, qword[panes]
         call current
         test rax, rax
-        je eolite_LBB116_36
+        je eolite_LBB118_36
         mov r14, rax
         test byte[rax + 12], 2
-        jne eolite_LBB116_36
+        jne eolite_LBB118_36
         mov rdi, rbx
         mov rsi, r14
         call item_path
         test eax, eax
-        je eolite_LBB116_36
+        je eolite_LBB118_36
         lea rdi, [dest_path]
         lea rdx, [prompt]
         mov rsi, rbx
         call child_path
         test eax, eax
-        je eolite_LBB116_36
+        je eolite_LBB118_36
         mov rdi, qword[r14 + 16]
         lea rsi, [prompt]
         call compare_text
         test eax, eax
-        je eolite_LBB116_8
+        je eolite_LBB118_8
         mov rdi, r14
         call source_matches
         test eax, eax
-        je eolite_LBB116_77
+        je eolite_LBB118_77
         lea rdi, [dest_path]
         lea rsi, [rbp - 112]
         call ft_stat
         cmp rax, -3
-        jne eolite_LBB116_78
+        jne eolite_LBB118_78
         mov rcx, qword[media_generation]
         lea rsi, [source_path]
         lea rdx, [dest_path]
@@ -13261,12 +13643,12 @@ eolite_LBB116_16:
         pop rdi
         call kfm_mutate
         test rax, rax
-        je eolite_LBB116_81
+        je eolite_LBB118_81
         cmp rax, -4
-        lea rax, [eolite_L_str_266]
-        lea r12, [eolite_L_str_275]
-        jmp eolite_LBB116_79
-eolite_LBB116_27:
+        lea rax, [eolite_L_str_271]
+        lea r12, [eolite_L_str_280]
+        jmp eolite_LBB118_79
+eolite_LBB118_27:
         mov edi, ebx
         mov esi, r14d
         add rsp, 72
@@ -13277,14 +13659,14 @@ eolite_LBB116_27:
         pop r15
         pop rbp
         jmp edit_name
-eolite_LBB116_28:
+eolite_LBB118_28:
         cmp r15d, 2
-        jne eolite_LBB116_37
+        jne eolite_LBB118_37
         cmp ebx, 328
-        je eolite_LBB116_31
+        je eolite_LBB118_31
         cmp ebx, 336
-        jne eolite_LBB116_44
-eolite_LBB116_31:
+        jne eolite_LBB118_44
+eolite_LBB118_31:
         xor eax, eax
         cmp ebx, 336
         sete al
@@ -13296,37 +13678,37 @@ eolite_LBB116_31:
         push 53
         pop rsi
         xor edi, edi
-eolite_LBB116_32:
+eolite_LBB118_32:
         dec edx
-        je eolite_LBB116_34
+        je eolite_LBB118_34
         add ecx, eax
         cmovs ecx, esi
         cmp ecx, 54
         cmovge ecx, edi
         mov dword[volume_choice], ecx
         bt r15, rcx
-        jae eolite_LBB116_32
-eolite_LBB116_34:
+        jae eolite_LBB118_32
+eolite_LBB118_34:
         call reveal_disk
-        jmp eolite_LBB116_45
-eolite_LBB116_35:
+        jmp eolite_LBB118_45
+eolite_LBB118_35:
         and dword[dialog], 0
-eolite_LBB116_36:
-        lea rax, [eolite_L_str_265]
+eolite_LBB118_36:
+        lea rax, [eolite_L_str_270]
         mov qword[status], rax
-        jmp eolite_LBB116_8
-eolite_LBB116_37:
+        jmp eolite_LBB118_8
+eolite_LBB118_37:
         cmp ebx, 28
-        jne eolite_LBB116_8
-        jmp eolite_LBB116_13
-eolite_LBB116_38:
+        jne eolite_LBB118_8
+        jmp eolite_LBB118_13
+eolite_LBB118_38:
         push 9
         pop rdi
-        jmp eolite_LBB116_43
-eolite_LBB116_39:
+        jmp eolite_LBB118_43
+eolite_LBB118_39:
         lea eax, [r15 - 3]
         cmp eax, 1
-        ja eolite_LBB116_42
+        ja eolite_LBB118_42
         mov eax, dword[active]
         imul rbx, rax, 790576
         add rbx, qword[panes]
@@ -13335,7 +13717,7 @@ eolite_LBB116_39:
         mov rsi, rbx
         call child_path
         test eax, eax
-        je eolite_LBB116_72
+        je eolite_LBB118_72
         xor eax, eax
         cmp r15d, 4
         sete al
@@ -13344,10 +13726,10 @@ eolite_LBB116_39:
         lea rsi, [dest_path]
         xor edx, edx
         call kfm_mutate
-        jmp eolite_LBB116_73
-eolite_LBB116_42:
+        jmp eolite_LBB118_73
+eolite_LBB118_42:
         mov edi, r15d
-eolite_LBB116_43:
+eolite_LBB118_43:
         add rsp, 72
         pop rbx
         pop r12
@@ -13356,48 +13738,48 @@ eolite_LBB116_43:
         pop r15
         pop rbp
         jmp launch_worker
-eolite_LBB116_44:
+eolite_LBB118_44:
         mov r15, qword[disk_choices]
-eolite_LBB116_45:
+eolite_LBB118_45:
         test r15, r15
-        je eolite_LBB116_53
+        je eolite_LBB118_53
         lea eax, [rbx - 327]
         ror eax, 1
         cmp eax, 5
-        ja eolite_LBB116_53
+        ja eolite_LBB118_53
         push 51
         pop rcx
         bt ecx, eax
-        jae eolite_LBB116_53
+        jae eolite_LBB118_53
         cmp ebx, 329
-        je eolite_LBB116_50
+        je eolite_LBB118_50
         cmp ebx, 327
-        jne eolite_LBB116_51
-eolite_LBB116_50:
+        jne eolite_LBB118_51
+eolite_LBB118_50:
         bsf rax, r15
-        jmp eolite_LBB116_52
-eolite_LBB116_51:
+        jmp eolite_LBB118_52
+eolite_LBB118_51:
         bsr rax, r15
-eolite_LBB116_52:
+eolite_LBB118_52:
         mov dword[volume_choice], eax
         call reveal_disk
-eolite_LBB116_53:
+eolite_LBB118_53:
         add r14d, -48
         cmp r14d, 5
-        ja eolite_LBB116_56
+        ja eolite_LBB118_56
         mov rax, qword[volume_mask]
         bt rax, r14
-        jae eolite_LBB116_56
+        jae eolite_LBB118_56
         mov dword[volume_choice], r14d
         call reveal_disk
-eolite_LBB116_56:
+eolite_LBB118_56:
         cmp ebx, 28
-        jne eolite_LBB116_66
+        jne eolite_LBB118_66
         mov r14d, dword[volume_choice]
         bt r15, r14
-        jae eolite_LBB116_8
+        jae eolite_LBB118_8
         cmp r14d, 48
-        jb eolite_LBB116_64
+        jb eolite_LBB118_64
         push 2
         pop r12
         mov edi, r14d
@@ -13405,21 +13787,21 @@ eolite_LBB116_56:
         mov r15d, eax
         call refresh_disk_choices
         xor r14d, r14d
-        lea r13, [eolite_L_str_271]
-eolite_LBB116_60:
+        lea r13, [eolite_L_str_276]
+eolite_LBB118_60:
         cmp r14, 6
-        je eolite_LBB116_65
+        je eolite_LBB118_65
         mov rax, qword[volume_mask]
         bt rax, r14
-        jae eolite_LBB116_63
+        jae eolite_LBB118_63
         mov edi, r14d
         call optical_drive
         cmp eax, r15d
-        je eolite_LBB116_64
-eolite_LBB116_63:
+        je eolite_LBB118_64
+eolite_LBB118_63:
         inc r14
-        jmp eolite_LBB116_60
-eolite_LBB116_64:
+        jmp eolite_LBB118_60
+eolite_LBB118_64:
         mov eax, dword[dialog_pane]
         imul rdi, rax, 790576
         add rdi, qword[panes]
@@ -13429,19 +13811,19 @@ eolite_LBB116_64:
         mov dword[active], eax
         xor r13d, r13d
         xor r12d, r12d
-eolite_LBB116_65:
+eolite_LBB118_65:
         mov qword[status], r13
         mov dword[dialog], r12d
-eolite_LBB116_66:
+eolite_LBB118_66:
         cmp ebx, 339
-        je eolite_LBB116_69
+        je eolite_LBB118_69
         cmp ebx, 338
-        jne eolite_LBB116_8
+        jne eolite_LBB118_8
         push 2
-        jmp eolite_LBB116_70
-eolite_LBB116_69:
+        jmp eolite_LBB118_70
+eolite_LBB118_69:
         push 1
-eolite_LBB116_70:
+eolite_LBB118_70:
         pop rdi
         add rsp, 72
         pop rbx
@@ -13451,30 +13833,30 @@ eolite_LBB116_70:
         pop r15
         pop rbp
         jmp change_tray
-eolite_LBB116_72:
+eolite_LBB118_72:
         push -1
         pop rax
-eolite_LBB116_73:
+eolite_LBB118_73:
         cmp r15d, 4
-        jne eolite_LBB116_75
+        jne eolite_LBB118_75
         test rax, rax
-        lea rcx, [eolite_L_str_268]
-        lea rdx, [eolite_L_str_267]
+        lea rcx, [eolite_L_str_273]
+        lea rdx, [eolite_L_str_272]
         cmove rdx, rcx
         cmp rax, -4
-        lea rcx, [eolite_L_str_266]
+        lea rcx, [eolite_L_str_271]
         cmovne rcx, rdx
         mov qword[status], rcx
         test rax, rax
-        jne eolite_LBB116_8
-        jmp eolite_LBB116_76
-eolite_LBB116_75:
+        jne eolite_LBB118_8
+        jmp eolite_LBB118_76
+eolite_LBB118_75:
         test rax, rax
-        lea rax, [eolite_L_str_270]
-        lea rcx, [eolite_L_str_269]
+        lea rax, [eolite_L_str_275]
+        lea rcx, [eolite_L_str_274]
         cmove rcx, rax
         mov qword[status], rcx
-eolite_LBB116_76:
+eolite_LBB118_76:
         mov rdi, rbx
         add rsp, 72
         pop rbx
@@ -13484,19 +13866,19 @@ eolite_LBB116_76:
         pop r15
         pop rbp
         jmp load_pane
-eolite_LBB116_77:
+eolite_LBB118_77:
         lea r12, [eolite_L_str_79]
-        jmp eolite_LBB116_80
-eolite_LBB116_78:
+        jmp eolite_LBB118_80
+eolite_LBB118_78:
         test rax, rax
-        lea rax, [eolite_L_str_266]
+        lea rax, [eolite_L_str_271]
         lea r12, [eolite_L_str_58]
-eolite_LBB116_79:
+eolite_LBB118_79:
         cmove r12, rax
-eolite_LBB116_80:
+eolite_LBB118_80:
         mov qword[status], r12
-        jmp eolite_LBB116_8
-eolite_LBB116_81:
+        jmp eolite_LBB118_8
+eolite_LBB118_81:
         mov rdi, rbx
         call load_pane
         mov eax, dword[active]
@@ -13507,30 +13889,30 @@ eolite_LBB116_81:
         mov rsi, r14
         call compare_text
         test eax, eax
-        jne eolite_LBB116_83
+        jne eolite_LBB118_83
         mov rdi, r14
         call load_pane
-eolite_LBB116_83:
+eolite_LBB118_83:
         mov r13d, dword[rbx + 4096]
         lea r15, [rbx + 4160]
         xor r14d, r14d
-        lea r12, [eolite_L_str_276]
-eolite_LBB116_84:
+        lea r12, [eolite_L_str_281]
+eolite_LBB118_84:
         cmp r13, r14
-        je eolite_LBB116_80
+        je eolite_LBB118_80
         mov rdi, qword[r15]
         lea rsi, [prompt]
         call compare_text
         test eax, eax
-        je eolite_LBB116_87
+        je eolite_LBB118_87
         inc r14
         add r15, 24
-        jmp eolite_LBB116_84
-eolite_LBB116_87:
+        jmp eolite_LBB118_84
+eolite_LBB118_87:
         mov rdi, rbx
         mov esi, r14d
         call move_selection
-        jmp eolite_LBB116_80
+        jmp eolite_LBB118_80
 sort_pane:
         push rbp
         mov rbp, rsp
@@ -13538,7 +13920,7 @@ sort_pane:
         push rbx
         mov dword[rdi + 4108], esi
         cmp dword[rdi + 4096], 0
-        je eolite_LBB117_5
+        je eolite_LBB119_5
         mov rbx, rdi
         mov eax, dword[rdi + 4100]
         imul rax, rax, 24
@@ -13547,20 +13929,20 @@ sort_pane:
         mov eax, dword[rbx + 4096]
         lea rdx, [rbx + 4160]
         xor ecx, ecx
-eolite_LBB117_2:
+eolite_LBB119_2:
         cmp rax, rcx
-        je eolite_LBB117_5
+        je eolite_LBB119_5
         cmp qword[rdx], r14
-        je eolite_LBB117_6
+        je eolite_LBB119_6
         inc rcx
         add rdx, 24
-        jmp eolite_LBB117_2
-eolite_LBB117_5:
+        jmp eolite_LBB119_2
+eolite_LBB119_5:
         pop rbx
         pop r14
         pop rbp
         ret
-eolite_LBB117_6:
+eolite_LBB119_6:
         mov dword[rbx + 4100], ecx
         mov rdi, rbx
         xor esi, esi
@@ -13573,34 +13955,34 @@ copy_file_list:
         mov rbp, rsp
         call collect_file_list
         test rax, rax
-        je eolite_LBB118_1
-eolite_LBB118_6:
+        je eolite_LBB120_1
+eolite_LBB120_6:
         pop rbp
         ret
-eolite_LBB118_1:
+eolite_LBB120_1:
         mov rdi, qword[transfer]
         cmp dword[rdi + 16], 0
-        je eolite_LBB118_2
+        je eolite_LBB120_2
         mov esi, dword[ft_used]
         call ft_push
         test rax, rax
-        je eolite_LBB118_5
-        lea rax, [eolite_L_str_292]
-        jmp eolite_LBB118_6
-eolite_LBB118_2:
-        lea rax, [eolite_L_str_291]
-        jmp eolite_LBB118_6
-eolite_LBB118_5:
+        je eolite_LBB120_5
+        lea rax, [eolite_L_str_297]
+        jmp eolite_LBB120_6
+eolite_LBB120_2:
+        lea rax, [eolite_L_str_296]
+        jmp eolite_LBB120_6
+eolite_LBB120_5:
         mov rax, qword[transfer]
         cmp dword[rax + 4], 3
-        lea rcx, [eolite_L_str_293]
-        lea rax, [eolite_L_str_294]
+        lea rcx, [eolite_L_str_298]
+        lea rax, [eolite_L_str_299]
         cmove rax, rcx
-        jmp eolite_LBB118_6
+        jmp eolite_LBB120_6
 go_parent:
         mov eax, dword[rdi + 4116]
         cmp byte[rdi + rax], 0
-        je eolite_LBB119_8
+        je eolite_LBB121_8
         push rbp
         mov rbp, rsp
         push r15
@@ -13609,27 +13991,27 @@ go_parent:
         push rax
         mov rbx, rdi
         xor r15d, r15d
-eolite_LBB119_2:
+eolite_LBB121_2:
         mov ecx, r15d
         inc r15d
         cmp byte[rbx + rcx], 0
-        jne eolite_LBB119_2
+        jne eolite_LBB121_2
         lea edx, [r15 - 1]
         cmp eax, edx
         cmovb edx, eax
-eolite_LBB119_4:
+eolite_LBB121_4:
         cmp rcx, rax
-        jbe eolite_LBB119_5
+        jbe eolite_LBB121_5
         dec r15d
         cmp byte[rbx + rcx - 1], 47
         lea rcx, [rcx - 1]
-        jne eolite_LBB119_4
-        jmp eolite_LBB119_7
-eolite_LBB119_8:
+        jne eolite_LBB121_4
+        jmp eolite_LBB121_7
+eolite_LBB121_8:
         ret
-eolite_LBB119_5:
+eolite_LBB121_5:
         mov r15d, edx
-eolite_LBB119_7:
+eolite_LBB121_7:
         mov edx, r15d
         add rdx, rbx
         lea r14, [source_path]
@@ -13658,7 +14040,7 @@ open_item:
         mov ebx, edi
         call current
         test rax, rax
-        je eolite_LBB120_11
+        je eolite_LBB122_11
         mov r14, rax
         test ebx, ebx
         sete cl
@@ -13667,27 +14049,27 @@ open_item:
         sete dl
         or dl, cl
         cmp dl, 1
-        jne eolite_LBB120_11
+        jne eolite_LBB122_11
         mov ecx, dword[active]
         imul r15, rcx, 790576
         add r15, qword[panes]
         test al, 2
-        jne eolite_LBB120_12
+        jne eolite_LBB122_12
         mov rdi, r15
         mov rsi, r14
         call item_path
         test eax, eax
-        je eolite_LBB120_4
+        je eolite_LBB122_4
         test byte[r14 + 12], 1
-        jne eolite_LBB120_13
+        jne eolite_LBB122_13
         test ebx, ebx
-        jne eolite_LBB120_8
+        jne eolite_LBB122_8
         lea rdi, [source_path]
         call kfm_open
         test rax, rax
-        jns eolite_LBB120_11
-eolite_LBB120_8:
-        lea rdx, [eolite_L_str_296]
+        jns eolite_LBB122_11
+eolite_LBB122_8:
+        lea rdx, [eolite_L_str_301]
         lea rcx, [source_path]
         push 10
         pop rdi
@@ -13696,10 +14078,10 @@ eolite_LBB120_8:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jns eolite_LBB120_11
-        lea rax, [eolite_L_str_297]
-        jmp eolite_LBB120_10
-eolite_LBB120_12:
+        jns eolite_LBB122_11
+        lea rax, [eolite_L_str_302]
+        jmp eolite_LBB122_10
+eolite_LBB122_12:
         mov rdi, r15
         add rsp, 8
         pop rbx
@@ -13707,18 +14089,18 @@ eolite_LBB120_12:
         pop r15
         pop rbp
         jmp go_parent
-eolite_LBB120_4:
-        lea rax, [eolite_L_str_295]
-eolite_LBB120_10:
+eolite_LBB122_4:
+        lea rax, [eolite_L_str_300]
+eolite_LBB122_10:
         mov qword[status], rax
-eolite_LBB120_11:
+eolite_LBB122_11:
         add rsp, 8
         pop rbx
         pop r14
         pop r15
         pop rbp
         ret
-eolite_LBB120_13:
+eolite_LBB122_13:
         lea rdx, [source_path]
         mov rdi, r15
         mov esi, 4096
@@ -13737,24 +14119,24 @@ reveal_disk:
         mov rdx, qword[disk_choices]
         xor esi, esi
         xor eax, eax
-eolite_LBB121_1:
+eolite_LBB123_1:
         cmp rcx, rsi
-        je eolite_LBB121_2
+        je eolite_LBB123_2
         bt rdx, rsi
         adc eax, 0
         inc rsi
-        jmp eolite_LBB121_1
-eolite_LBB121_2:
+        jmp eolite_LBB123_1
+eolite_LBB123_2:
         mov ecx, dword[volume_scroll]
         cmp eax, ecx
-        jb eolite_LBB121_5
+        jb eolite_LBB123_5
         add ecx, 5
         cmp eax, ecx
-        jb eolite_LBB121_6
+        jb eolite_LBB123_6
         add eax, -4
-eolite_LBB121_5:
+eolite_LBB123_5:
         mov dword[volume_scroll], eax
-eolite_LBB121_6:
+eolite_LBB123_6:
         pop rbp
         ret
 change_tray:
@@ -13766,7 +14148,7 @@ change_tray:
         mov edi, dword[volume_choice]
         call optical_drive
         test eax, eax
-        js eolite_LBB122_5
+        js eolite_LBB124_5
         mov edx, ebx
         mov ecx, eax
         push 13
@@ -13776,30 +14158,30 @@ change_tray:
         xor r8d, r8d
         call native_call
         test rax, rax
-        je eolite_LBB122_3
-        lea rax, [eolite_L_str_274]
-        jmp eolite_LBB122_4
-eolite_LBB122_3:
+        je eolite_LBB124_3
+        lea rax, [eolite_L_str_279]
+        jmp eolite_LBB124_4
+eolite_LBB124_3:
         call refresh_disk_choices
         mov dword[dialog], 2
         cmp ebx, 2
-        lea rcx, [eolite_L_str_272]
-        lea rax, [eolite_L_str_273]
+        lea rcx, [eolite_L_str_277]
+        lea rax, [eolite_L_str_278]
         cmove rax, rcx
-eolite_LBB122_4:
+eolite_LBB124_4:
         mov qword[status], rax
-eolite_LBB122_5:
+eolite_LBB124_5:
         add rsp, 8
         pop rbx
         pop rbp
         ret
 launch_worker:
         cmp qword[worker_pid], 0
-        je eolite_LBB123_3
-        lea rax, [eolite_L_str_277]
+        je eolite_LBB125_3
+        lea rax, [eolite_L_str_282]
         mov qword[status], rax
         ret
-eolite_LBB123_3:
+eolite_LBB125_3:
         push rbp
         mov rbp, rsp
         push r15
@@ -13814,15 +14196,15 @@ eolite_LBB123_3:
         imul rbx, r12, 790576
         add rbx, r15
         cmp edi, 9
-        jne eolite_LBB123_5
+        jne eolite_LBB125_5
         mov r13, qword[ft_seen]
         push 9
         pop r12
         mov r15, rbx
-eolite_LBB123_26:
+eolite_LBB125_26:
         call ft_revision
         cmp r13, rax
-        jne eolite_LBB123_27
+        jne eolite_LBB125_27
         mov dword[rbp - 44], r12d
         mov rsi, r13
         lea r13, [rbp - 80]
@@ -13832,13 +14214,13 @@ eolite_LBB123_26:
         mov rax, qword[transfer]
         mov eax, dword[rax + 4]
         cmp eax, 5066582
-        lea rcx, [eolite_L_str_283]
-        lea rdx, [eolite_L_str_284]
+        lea rcx, [eolite_L_str_288]
+        lea rdx, [eolite_L_str_289]
         cmove rdx, rcx
         cmp eax, 3
         cmove rdx, rcx
         cmp r14d, 7
-        lea rsi, [eolite_L_str_282]
+        lea rsi, [eolite_L_str_287]
         cmovne rsi, rdx
         lea rdi, [dest_path]
         call ft_append
@@ -13858,41 +14240,41 @@ eolite_LBB123_26:
         mov eax, eax
         add rax, r13
         cmp rax, 4095
-        jle eolite_LBB123_30
-        lea rax, [eolite_L_str_285]
+        jle eolite_LBB125_30
+        lea rax, [eolite_L_str_290]
         mov edx, dword[rbp - 44]
-        jmp eolite_LBB123_32
-eolite_LBB123_5:
+        jmp eolite_LBB125_32
+eolite_LBB125_5:
         lea eax, [r14 - 11]
         mov cl, 1
         mov edx, r14d
         cmp eax, 1
-        ja eolite_LBB123_12
+        ja eolite_LBB125_12
         call current
         test rax, rax
-        je eolite_LBB123_36
+        je eolite_LBB125_36
         test byte[rax + 12], 2
-        jne eolite_LBB123_36
+        jne eolite_LBB125_36
         mov rax, qword[rax + 16]
         xor ecx, ecx
         lea rdx, [prompt]
-eolite_LBB123_9:
+eolite_LBB125_9:
         mov edi, ecx
         mov sil, byte[rdi + rdx]
         mov dil, byte[rax + rdi]
         test sil, sil
-        je eolite_LBB123_11
+        je eolite_LBB125_11
         inc ecx
         cmp sil, dil
-        je eolite_LBB123_9
-eolite_LBB123_11:
+        je eolite_LBB125_9
+eolite_LBB125_11:
         cmp sil, dil
         sete cl
         xor edx, edx
         cmp r14d, 11
         setne dl
         add edx, 5
-eolite_LBB123_12:
+eolite_LBB125_12:
         mov byte[rbp - 56], cl
         xor eax, eax
         cmp edx, 6
@@ -13911,17 +14293,17 @@ eolite_LBB123_12:
         call collect_file_list
         mov qword[status], rax
         test rax, rax
-        jne eolite_LBB123_38
+        jne eolite_LBB125_38
         mov dword[rbp - 44], r12d
         mov rax, qword[transfer]
         mov r12d, dword[rax + 16]
         test r12d, r12d
-        je eolite_LBB123_14
+        je eolite_LBB125_14
         cmp byte[rbp - 56], 0
-        je eolite_LBB123_16
-eolite_LBB123_21:
+        je eolite_LBB125_16
+eolite_LBB125_21:
         cmp r14d, 7
-        jne eolite_LBB123_24
+        jne eolite_LBB125_24
         mov r12, qword[transfer]
         mov eax, dword[r12 + 20]
         lea r13, [r12 + rax]
@@ -13937,28 +14319,28 @@ eolite_LBB123_21:
         mov ecx, eax
         call ft_join
         test eax, eax
-        je eolite_LBB123_23
-eolite_LBB123_24:
+        je eolite_LBB125_23
+eolite_LBB125_24:
         call ft_revision
         mov r13, rax
         mov rdi, qword[transfer]
         mov esi, dword[ft_used]
         call ft_push
         test rax, rax
-        je eolite_LBB123_25
-        lea rax, [eolite_L_str_281]
-        jmp eolite_LBB123_37
-eolite_LBB123_27:
+        je eolite_LBB125_25
+        lea rax, [eolite_L_str_286]
+        jmp eolite_LBB125_37
+eolite_LBB125_27:
         lea rax, [eolite_L_str_18]
-        jmp eolite_LBB123_37
-eolite_LBB123_36:
-        lea rax, [eolite_L_str_278]
-        jmp eolite_LBB123_37
-eolite_LBB123_30:
+        jmp eolite_LBB125_37
+eolite_LBB125_36:
+        lea rax, [eolite_L_str_283]
+        jmp eolite_LBB125_37
+eolite_LBB125_30:
         mov rdi, r12
         mov rsi, r15
         call ft_append
-        lea rdx, [eolite_L_str_261]
+        lea rdx, [eolite_L_str_266]
         lea rcx, [dest_path]
         push 10
         pop rdi
@@ -13968,33 +14350,33 @@ eolite_LBB123_30:
         call native_call
         test rax, rax
         mov edx, dword[rbp - 44]
-        jle eolite_LBB123_31
+        jle eolite_LBB125_31
         cmp r14d, 7
         setne cl
         mov qword[worker_pid], rax
-        lea rax, [eolite_L_str_287]
+        lea rax, [eolite_L_str_292]
         mov qword[status], rax
         cmp edx, 6
         setne al
         test cl, al
-        jne eolite_LBB123_38
+        jne eolite_LBB125_38
         mov rdi, rbx
         xor esi, esi
         call mark_items
-        jmp eolite_LBB123_38
-eolite_LBB123_31:
-        lea rax, [eolite_L_str_286]
-eolite_LBB123_32:
+        jmp eolite_LBB125_38
+eolite_LBB125_31:
+        lea rax, [eolite_L_str_291]
+eolite_LBB125_32:
         mov qword[status], rax
         cmp edx, 9
         mov rdi, qword[rbp - 56]
-        je eolite_LBB123_38
+        je eolite_LBB125_38
         call ft_pop_at
-        jmp eolite_LBB123_38
-eolite_LBB123_14:
-        lea rax, [eolite_L_str_279]
-        jmp eolite_LBB123_37
-eolite_LBB123_16:
+        jmp eolite_LBB125_38
+eolite_LBB125_14:
+        lea rax, [eolite_L_str_284]
+        jmp eolite_LBB125_37
+eolite_LBB125_16:
         mov qword[rbp - 56], rax
         lea rdi, [prompt]
         mov esi, 4096
@@ -14004,7 +14386,7 @@ eolite_LBB123_16:
         cmp r12d, 1
         setne cl
         or cl, dl
-        jne eolite_LBB123_19
+        jne eolite_LBB125_19
         lea rdi, [ft_target]
         lea rdx, [prompt]
         mov rsi, r13
@@ -14012,13 +14394,13 @@ eolite_LBB123_16:
         mov r12, rax
         call ft_join
         test eax, eax
-        je eolite_LBB123_19
+        je eolite_LBB125_19
         mov rdx, r12
         mov edi, dword[ft_used]
         mov eax, 1048576
         sub eax, edi
         cmp edx, eax
-        jae eolite_LBB123_19
+        jae eolite_LBB125_19
         cmp dword[rbp - 44], 6
         mov eax, 4411481
         mov ecx, 5066582
@@ -14033,19 +14415,19 @@ eolite_LBB123_16:
         mov r12, rdx
         call memcpy
         add dword[ft_used], r12d
-        jmp eolite_LBB123_21
-eolite_LBB123_19:
-        lea rax, [eolite_L_str_280]
-        jmp eolite_LBB123_37
-eolite_LBB123_25:
+        jmp eolite_LBB125_21
+eolite_LBB125_19:
+        lea rax, [eolite_L_str_285]
+        jmp eolite_LBB125_37
+eolite_LBB125_25:
         inc r13
         mov r12d, dword[rbp - 44]
-        jmp eolite_LBB123_26
-eolite_LBB123_23:
+        jmp eolite_LBB125_26
+eolite_LBB125_23:
         lea rax, [eolite_L_str_78]
-eolite_LBB123_37:
+eolite_LBB125_37:
         mov qword[status], rax
-eolite_LBB123_38:
+eolite_LBB125_38:
         add rsp, 40
         pop rbx
         pop r12
@@ -14095,19 +14477,19 @@ collect_file_list:
         call ft_length
         mov esi, eax
         lea ecx, [rsi - 4096]
-        lea rax, [eolite_L_str_288]
+        lea rax, [eolite_L_str_293]
         cmp ecx, -4095
-        jb eolite_LBB125_13
+        jb eolite_LBB127_13
         mov r13, rax
         mov rdi, r12
         mov r14, rsi
         call ft_directory
         test eax, eax
-        je eolite_LBB125_2
+        je eolite_LBB127_2
         call ft_allocate
         test eax, eax
         mov rax, r13
-        je eolite_LBB125_13
+        je eolite_LBB127_13
         mov rdx, qword[transfer]
         mov dword[rdx], 826690635
         mov qword[rdx + 8], rbx
@@ -14123,20 +14505,20 @@ collect_file_list:
         mov qword[rbp - 64], rdx
         lea rdi, [rdx + 24]
         xor edx, edx
-eolite_LBB125_5:
+eolite_LBB127_5:
         cmp rcx, rdx
-        je eolite_LBB125_10
+        je eolite_LBB127_10
         cmp rdx, rax
-        jae eolite_LBB125_7
+        jae eolite_LBB127_7
         mov sil, byte[r12 + rdx]
-        jmp eolite_LBB125_9
-eolite_LBB125_7:
+        jmp eolite_LBB127_9
+eolite_LBB127_7:
         xor esi, esi
-eolite_LBB125_9:
+eolite_LBB127_9:
         mov byte[rdi + rdx], sil
         inc rdx
-        jmp eolite_LBB125_5
-eolite_LBB125_10:
+        jmp eolite_LBB127_5
+eolite_LBB127_10:
         mov qword[rbp - 88], rdi
         mov rdi, r12
         call marked_count
@@ -14145,24 +14527,24 @@ eolite_LBB125_10:
         mov qword[rbp - 80], r12
         mov dword[rbp - 44], eax
         mov qword[rbp - 72], rsi
-eolite_LBB125_11:
+eolite_LBB127_11:
         mov ecx, dword[r12 + 4096]
         cmp r14, rcx
-        jae eolite_LBB125_12
+        jae eolite_LBB127_12
         imul rdx, r14, 24
         mov cl, byte[rsi + rdx + 12]
         test cl, 2
-        jne eolite_LBB125_30
+        jne eolite_LBB127_30
         test eax, eax
-        je eolite_LBB125_17
+        je eolite_LBB127_17
         test cl, 4
-        jne eolite_LBB125_18
-        jmp eolite_LBB125_30
-eolite_LBB125_17:
+        jne eolite_LBB127_18
+        jmp eolite_LBB127_30
+eolite_LBB127_17:
         mov ecx, dword[r12 + 4100]
         cmp r14, rcx
-        jne eolite_LBB125_30
-eolite_LBB125_18:
+        jne eolite_LBB127_30
+eolite_LBB127_18:
         add rdx, rsi
         mov r15, qword[rdx + 16]
         mov r12, qword[rdx]
@@ -14174,7 +14556,7 @@ eolite_LBB125_18:
         mov esi, 4096
         call ft_name
         test eax, eax
-        je eolite_LBB125_19
+        je eolite_LBB127_19
         mov r13d, eax
         lea rdi, [ft_source]
         mov rsi, qword[rbp - 88]
@@ -14182,14 +14564,14 @@ eolite_LBB125_18:
         mov ecx, eax
         call ft_join
         test eax, eax
-        je eolite_LBB125_19
+        je eolite_LBB127_19
         mov eax, r13d
         and eax, -8
         lea ecx, [rax + 24]
         mov edx, 1048576
         sub edx, ebx
         cmp ecx, edx
-        ja eolite_LBB125_22
+        ja eolite_LBB127_22
         add eax, 8
         mov esi, ebx
         mov rdi, qword[rbp - 64]
@@ -14202,41 +14584,41 @@ eolite_LBB125_18:
         mov esi, r13d
         xor edi, edi
         mov r12, qword[rbp - 80]
-eolite_LBB125_24:
+eolite_LBB127_24:
         cmp rax, rdi
-        je eolite_LBB125_29
+        je eolite_LBB127_29
         cmp rdi, rsi
-        jae eolite_LBB125_26
+        jae eolite_LBB127_26
         mov r8b, byte[r15 + rdi]
-        jmp eolite_LBB125_28
-eolite_LBB125_26:
+        jmp eolite_LBB127_28
+eolite_LBB127_26:
         xor r8d, r8d
-eolite_LBB125_28:
+eolite_LBB127_28:
         mov byte[rdx + rdi + 16], r8b
         inc rdi
-        jmp eolite_LBB125_24
-eolite_LBB125_29:
+        jmp eolite_LBB127_24
+eolite_LBB127_29:
         add ebx, ecx
         mov dword[ft_used], ebx
         mov rax, qword[rbp - 64]
         inc dword[rax + 16]
         mov eax, dword[rbp - 44]
         mov rsi, qword[rbp - 72]
-eolite_LBB125_30:
+eolite_LBB127_30:
         inc r14
-        jmp eolite_LBB125_11
-eolite_LBB125_2:
+        jmp eolite_LBB127_11
+eolite_LBB127_2:
         mov rax, r13
-        jmp eolite_LBB125_13
-eolite_LBB125_12:
+        jmp eolite_LBB127_13
+eolite_LBB127_12:
         xor eax, eax
-        jmp eolite_LBB125_13
-eolite_LBB125_19:
-        lea rax, [eolite_L_str_289]
-        jmp eolite_LBB125_13
-eolite_LBB125_22:
-        lea rax, [eolite_L_str_290]
-eolite_LBB125_13:
+        jmp eolite_LBB127_13
+eolite_LBB127_19:
+        lea rax, [eolite_L_str_294]
+        jmp eolite_LBB127_13
+eolite_LBB127_22:
+        lea rax, [eolite_L_str_295]
+eolite_LBB127_13:
         add rsp, 56
         pop rbx
         pop r12
@@ -14258,17 +14640,17 @@ toggle_range:
         cmova r15d, esi
         mov r14, rdi
         cmovb ebx, esi
-eolite_LBB126_1:
+eolite_LBB128_1:
         cmp r15d, ebx
-        je eolite_LBB126_4
+        je eolite_LBB128_4
         cmp ebx, dword[r14 + 4096]
-        jae eolite_LBB126_4
+        jae eolite_LBB128_4
         mov rdi, r14
         mov esi, ebx
         call toggle_item
         inc ebx
-        jmp eolite_LBB126_1
-eolite_LBB126_4:
+        jmp eolite_LBB128_1
+eolite_LBB128_4:
         add rsp, 8
         pop rbx
         pop r14
@@ -14285,22 +14667,22 @@ place_caret:
         mov ebx, edi
         mov r14d, dword[view_start]
         lea r15, [prompt]
-eolite_LBB127_1:
+eolite_LBB129_1:
         mov dword[caret], r14d
         test ebx, ebx
-        je eolite_LBB127_5
+        je eolite_LBB129_5
         mov edi, r14d
         cmp byte[rdi + r15], 0
-        je eolite_LBB127_5
+        je eolite_LBB129_5
         add rdi, r15
         call name_cells
         sub ebx, eax
-        jb eolite_LBB127_5
+        jb eolite_LBB129_5
         mov edi, r14d
         call next_char
         mov r14d, eax
-        jmp eolite_LBB127_1
-eolite_LBB127_5:
+        jmp eolite_LBB129_1
+eolite_LBB129_5:
         mov dword[anchor], r14d
         add rsp, 8
         pop rbx
@@ -14327,13 +14709,13 @@ on_click:
         cmp ebx, ecx
         setge dl
         or dl, al
-        jne eolite_LBB128_35
+        jne eolite_LBB130_35
         mov eax, dword[dialog]
         cmp eax, 13
-        ja eolite_LBB128_35
+        ja eolite_LBB130_35
         mov edx, 15384
         bt edx, eax
-        jae eolite_LBB128_10
+        jae eolite_LBB130_10
         add r15d, -544
         push -2
         pop rdi
@@ -14348,11 +14730,11 @@ on_click:
         lea edi, [rsi + r13]
         add edi, -16
         cmp edi, 507
-        ja eolite_LBB128_6
+        ja eolite_LBB130_6
         lea ecx, [rax + rbx]
         add ecx, -44
         cmp ecx, 21
-        ja eolite_LBB128_6
+        ja eolite_LBB130_6
         shr edi, 3
         add rsp, 8
         pop rbx
@@ -14362,25 +14744,25 @@ on_click:
         pop r15
         pop rbp
         jmp place_caret
-eolite_LBB128_6:
+eolite_LBB130_6:
         add eax, ebx
         add eax, -134
         cmp eax, 23
-        ja eolite_LBB128_35
+        ja eolite_LBB130_35
         add esi, r13d
         lea eax, [rsi - 336]
         cmp eax, 97
-        jbe eolite_LBB128_27
+        jbe eolite_LBB130_27
         add esi, -436
         cmp esi, 89
-        ja eolite_LBB128_35
+        ja eolite_LBB130_35
         push 1
-        jmp eolite_LBB128_28
-eolite_LBB128_10:
+        jmp eolite_LBB130_28
+eolite_LBB130_10:
         test eax, eax
-        je eolite_LBB128_18
+        je eolite_LBB130_18
         cmp eax, 2
-        jne eolite_LBB128_35
+        jne eolite_LBB130_35
         add r15d, -544
         push -2
         pop rsi
@@ -14394,11 +14776,11 @@ eolite_LBB128_10:
         cdq
         idiv esi
         cmp edi, 147
-        ja eolite_LBB128_35
+        ja eolite_LBB130_35
         add eax, ebx
         add eax, -41
         cmp eax, 119
-        ja eolite_LBB128_35
+        ja eolite_LBB130_35
         movzx eax, al
         mov cl, 24
         div cl
@@ -14406,18 +14788,18 @@ eolite_LBB128_10:
         add ecx, dword[volume_scroll]
         mov rax, qword[disk_choices]
         neg ecx
-eolite_LBB128_15:
+eolite_LBB130_15:
         test ecx, ecx
-        je eolite_LBB128_25
+        je eolite_LBB130_25
         test rax, rax
-        je eolite_LBB128_25
+        je eolite_LBB130_25
         lea rdx, [rax - 1]
         and rax, rdx
         inc ecx
-        jmp eolite_LBB128_15
-eolite_LBB128_18:
+        jmp eolite_LBB130_15
+eolite_LBB130_18:
         cmp edi, 3735551
-        jbe eolite_LBB128_34
+        jbe eolite_LBB130_34
         lea eax, [rcx - 75]
         mov r14d, dword[row_height]
         cdq
@@ -14425,7 +14807,7 @@ eolite_LBB128_18:
         sub ecx, edx
         add ecx, -18
         cmp ebx, ecx
-        jge eolite_LBB128_34
+        jge eolite_LBB130_34
         mov r12d, eax
         and dword[active], 0
         mov rdi, qword[panes]
@@ -14438,10 +14820,10 @@ eolite_LBB128_18:
         setl sil
         and sil, cl
         cmp sil, 1
-        jne eolite_LBB128_35
+        jne eolite_LBB130_35
         add r15d, -16
         cmp r13d, r15d
-        jae eolite_LBB128_30
+        jae eolite_LBB130_30
         add ebx, -57
         mov eax, ebx
         cdq
@@ -14450,25 +14832,25 @@ eolite_LBB128_18:
         mov rax, qword[rbp - 48]
         add ebx, dword[rax + 4104]
         cmp ebx, dword[rax + 4096]
-        jae eolite_LBB128_35
+        jae eolite_LBB130_35
         call kfm_modifiers
         mov r14, qword[rbp - 48]
         mov r15d, dword[r14 + 4100]
         test al, 3
-        je eolite_LBB128_36
+        je eolite_LBB130_36
         mov rdi, r14
         mov esi, r15d
         mov edx, ebx
         call toggle_range
-        jmp eolite_LBB128_45
-eolite_LBB128_25:
+        jmp eolite_LBB130_45
+eolite_LBB130_25:
         test rax, rax
-        je eolite_LBB128_35
+        je eolite_LBB130_35
         bsf rax, rax
         mov dword[volume_choice], eax
-eolite_LBB128_27:
+eolite_LBB130_27:
         push 28
-eolite_LBB128_28:
+eolite_LBB130_28:
         pop rdi
         xor esi, esi
         add rsp, 8
@@ -14479,9 +14861,9 @@ eolite_LBB128_28:
         pop r15
         pop rbp
         jmp dialog_key
-eolite_LBB128_30:
+eolite_LBB130_30:
         test edx, edx
-        je eolite_LBB128_35
+        je eolite_LBB130_35
         shr rdx, 32
         sub ebx, edx
         add ebx, -57
@@ -14489,11 +14871,11 @@ eolite_LBB128_30:
         cmp ebx, eax
         setl al
         test cl, al
-        je eolite_LBB128_33
+        je eolite_LBB130_33
         mov byte[scroll_pane], 0
         mov dword[scroll_grab], ebx
-        jmp eolite_LBB128_34
-eolite_LBB128_33:
+        jmp eolite_LBB130_34
+eolite_LBB130_33:
         mov esi, r12d
         neg esi
         test ebx, ebx
@@ -14501,9 +14883,9 @@ eolite_LBB128_33:
         mov rdi, qword[rbp - 48]
         add esi, dword[rdi + 4104]
         call scroll_to
-eolite_LBB128_34:
+eolite_LBB130_34:
         and qword[last_click], 0
-eolite_LBB128_35:
+eolite_LBB130_35:
         add rsp, 8
         pop rbx
         pop r12
@@ -14512,9 +14894,9 @@ eolite_LBB128_35:
         pop r15
         pop rbp
         ret
-eolite_LBB128_36:
+eolite_LBB130_36:
         test al, 4
-        jne eolite_LBB128_41
+        jne eolite_LBB130_41
         mov dword[r14 + 4100], ebx
         call clock_ticks
         mov rcx, qword[last_click]
@@ -14527,11 +14909,11 @@ eolite_LBB128_36:
         and sil, dl
         mov ecx, dword[active]
         cmp sil, 1
-        jne eolite_LBB128_46
+        jne eolite_LBB130_46
         cmp dword[clicked_pane], ecx
-        jne eolite_LBB128_46
+        jne eolite_LBB130_46
         cmp dword[clicked_row], ebx
-        jne eolite_LBB128_46
+        jne eolite_LBB130_46
         and qword[last_click], 0
         xor edi, edi
         add rsp, 8
@@ -14542,30 +14924,30 @@ eolite_LBB128_36:
         pop r15
         pop rbp
         jmp open_item
-eolite_LBB128_41:
+eolite_LBB130_41:
         cmp ebx, r15d
-        je eolite_LBB128_44
+        je eolite_LBB130_44
         mov rdi, r14
         call marked_count
         test eax, eax
-        jne eolite_LBB128_44
+        jne eolite_LBB130_44
         mov rdi, r14
         mov esi, r15d
         call toggle_item
-eolite_LBB128_44:
+eolite_LBB130_44:
         mov rdi, r14
         mov esi, ebx
         call toggle_item
-eolite_LBB128_45:
+eolite_LBB130_45:
         mov dword[r14 + 4100], ebx
         and qword[last_click], 0
         and qword[status], 0
-        jmp eolite_LBB128_35
-eolite_LBB128_46:
+        jmp eolite_LBB130_35
+eolite_LBB130_46:
         mov dword[clicked_pane], ecx
         mov dword[clicked_row], ebx
         mov qword[last_click], rax
-        jmp eolite_LBB128_35
+        jmp eolite_LBB130_35
         align 16
 config_path:
         db 47,83,69,84,84,73,78,71,83,47,65,80,80,46,73,78,73,0
@@ -15840,47 +16222,64 @@ eolite_L_str_226:
         db 79,75,32,40,69,110,116,101,114,41,0
 eolite_L_str_227:
         db 83,116,111,112,32,40,69,115,99,41,0
+        align 4
+paint_property_dates.labels.rel:
+        dd eolite_L_str_228-paint_property_dates.labels.rel
+        dd eolite_L_str_229-paint_property_dates.labels.rel
+        dd eolite_L_str_230-paint_property_dates.labels.rel
 eolite_L_str_228:
-        db 67,111,112,121,32,117,110,100,101,114,32,97,32,110,101,119,32,110,97,109,101,32,105,110,32,116,104,105,115,32,102,111,108,100,101,114,0
+        db 67,114,101,97,116,101,100,0
 eolite_L_str_229:
-        db 82,101,110,97,109,101,32,115,101,108,101,99,116,101,100,32,105,116,101,109,0
+        db 65,99,99,101,115,115,101,100,0
 eolite_L_str_230:
-        db 67,114,101,97,116,101,32,102,105,108,101,32,105,110,32,116,104,101,32,97,99,116,105,118,101,32,112,97,110,101,0
+        db 77,111,100,105,102,105,101,100,0
 eolite_L_str_231:
-        db 67,114,101,97,116,101,32,102,111,108,100,101,114,32,105,110,32,116,104,101,32,97,99,116,105,118,101,32,112,97,110,101,0
+        db 67,111,112,121,32,110,97,109,101,32,40,78,41,0
+property_timestamp.days:
+        db 31,28,31,30,31,30,31,31,30,31,30,31
 eolite_L_str_232:
-        db 67,116,114,108,43,67,47,88,32,99,111,112,105,101,115,32,111,114,32,99,117,116,115,32,116,104,101,32,110,97,109,101,46,32,67,116,114,108,43,86,32,112,97,115,116,101,115,32,116,101,120,116,46,0
+        db 78,47,65,0
 eolite_L_str_233:
-        db 79,75,0
+        db 67,111,112,121,32,117,110,100,101,114,32,97,32,110,101,119,32,110,97,109,101,32,105,110,32,116,104,105,115,32,102,111,108,100,101,114,0
 eolite_L_str_234:
-        db 77,101,100,105,97,32,99,104,97,110,103,101,100,46,32,79,112,101,114,97,116,105,111,110,32,115,116,111,112,112,101,100,46,0
+        db 82,101,110,97,109,101,32,115,101,108,101,99,116,101,100,32,105,116,101,109,0
 eolite_L_str_235:
-        db 83,116,111,112,112,101,100,46,32,67,111,109,112,108,101,116,101,100,32,99,104,97,110,103,101,115,32,107,101,112,116,46,0
+        db 67,114,101,97,116,101,32,102,105,108,101,32,105,110,32,116,104,101,32,97,99,116,105,118,101,32,112,97,110,101,0
 eolite_L_str_236:
-        db 67,111,112,121,32,102,97,105,108,101,100,0
+        db 67,114,101,97,116,101,32,102,111,108,100,101,114,32,105,110,32,116,104,101,32,97,99,116,105,118,101,32,112,97,110,101,0
 eolite_L_str_237:
-        db 67,111,112,105,101,100,0
+        db 67,116,114,108,43,67,47,88,32,99,111,112,105,101,115,32,111,114,32,99,117,116,115,32,116,104,101,32,110,97,109,101,46,32,67,116,114,108,43,86,32,112,97,115,116,101,115,32,116,101,120,116,46,0
 eolite_L_str_238:
-        db 67,104,111,111,115,101,32,97,110,32,101,120,105,115,116,105,110,103,32,102,111,108,100,101,114,46,0
+        db 79,75,0
 eolite_L_str_239:
-        db 83,101,116,116,105,110,103,115,32,97,112,112,108,105,101,100,32,102,111,114,32,116,104,105,115,32,115,101,115,115,105,111,110,32,111,110,108,121,46,0
+        db 77,101,100,105,97,32,99,104,97,110,103,101,100,46,32,79,112,101,114,97,116,105,111,110,32,115,116,111,112,112,101,100,46,0
 eolite_L_str_240:
-        db 47,83,89,83,47,83,69,84,84,73,78,71,83,47,65,83,83,79,67,46,73,78,73,0
+        db 83,116,111,112,112,101,100,46,32,67,111,109,112,108,101,116,101,100,32,99,104,97,110,103,101,115,32,107,101,112,116,46,0
 eolite_L_str_241:
-        db 47,83,69,84,84,73,78,71,83,47,65,83,83,79,67,46,73,78,73,0
+        db 67,111,112,121,32,102,97,105,108,101,100,0
 eolite_L_str_242:
-        db 47,80,82,79,71,82,65,77,83,47,67,69,68,73,84,46,66,73,78,0
+        db 67,111,112,105,101,100,0
 eolite_L_str_243:
-        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,97,112,112,108,105,99,97,116,105,111,110,46,0
+        db 67,104,111,111,115,101,32,97,110,32,101,120,105,115,116,105,110,103,32,102,111,108,100,101,114,46,0
 eolite_L_str_244:
-        db 67,111,117,108,100,32,110,111,116,32,99,111,112,121,32,116,104,101,32,116,101,120,116,46,0
+        db 83,101,116,116,105,110,103,115,32,97,112,112,108,105,101,100,32,102,111,114,32,116,104,105,115,32,115,101,115,115,105,111,110,32,111,110,108,121,46,0
 eolite_L_str_245:
-        db 67,97,110,110,111,116,32,112,97,115,116,101,32,116,104,105,115,32,99,108,105,112,98,111,97,114,100,32,105,116,101,109,32,97,115,32,116,101,120,116,46,0
+        db 47,83,89,83,47,83,69,84,84,73,78,71,83,47,65,83,83,79,67,46,73,78,73,0
 eolite_L_str_246:
-        db 84,101,120,116,32,116,111,111,32,108,111,110,103,46,0
+        db 47,83,69,84,84,73,78,71,83,47,65,83,83,79,67,46,73,78,73,0
 eolite_L_str_247:
-        db 69,110,116,101,114,32,97,32,115,105,110,103,108,101,32,110,97,109,101,32,119,105,116,104,111,117,116,32,115,101,112,97,114,97,116,111,114,115,46,0
+        db 47,80,82,79,71,82,65,77,83,47,67,69,68,73,84,46,66,73,78,0
 eolite_L_str_248:
+        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,97,112,112,108,105,99,97,116,105,111,110,46,0
+eolite_L_str_249:
+        db 67,111,117,108,100,32,110,111,116,32,99,111,112,121,32,116,104,101,32,116,101,120,116,46,0
+eolite_L_str_250:
+        db 67,97,110,110,111,116,32,112,97,115,116,101,32,116,104,105,115,32,99,108,105,112,98,111,97,114,100,32,105,116,101,109,32,97,115,32,116,101,120,116,46,0
+eolite_L_str_251:
+        db 84,101,120,116,32,116,111,111,32,108,111,110,103,46,0
+eolite_L_str_252:
+        db 69,110,116,101,114,32,97,32,115,105,110,103,108,101,32,110,97,109,101,32,119,105,116,104,111,117,116,32,115,101,112,97,114,97,116,111,114,115,46,0
+eolite_L_str_253:
         db 79,110,108,121,32,115,105,110,103,108,101,45,108,105,110,101,32,116,101,120,116,32,105,115,32,97,108,108,111,119,101,100,46,0
         align 4
 menu_command.keys:
@@ -15888,7 +16287,7 @@ menu_command.keys:
         dd 34
         dd 33
         align 16
-menu_command.keys.249:
+menu_command.keys.254:
         dd 28
         dd 28
         dd 25
@@ -15898,113 +16297,113 @@ menu_command.keys.249:
         dd 60
         dd 339
         dd 59
-eolite_L_str_250:
-        db 80,97,116,104,32,116,111,111,32,108,111,110,103,46,0
-eolite_L_str_251:
-        db 67,97,110,110,111,116,32,99,111,112,121,32,112,97,116,104,46,0
-eolite_L_str_252:
-        db 80,97,116,104,32,99,111,112,105,101,100,46,0
-eolite_L_str_253:
-        db 47,80,82,79,71,82,65,77,83,47,72,69,69,68,46,66,73,78,0
-eolite_L_str_254:
-        db 47,80,82,79,71,82,65,77,83,47,69,88,73,70,46,66,73,78,0
 eolite_L_str_255:
-        db 106,112,103,0
+        db 80,97,116,104,32,116,111,111,32,108,111,110,103,46,0
 eolite_L_str_256:
-        db 106,112,101,103,0
+        db 67,97,110,110,111,116,32,99,111,112,121,32,112,97,116,104,46,0
 eolite_L_str_257:
-        db 106,112,101,0
+        db 80,97,116,104,32,99,111,112,105,101,100,46,0
 eolite_L_str_258:
+        db 47,80,82,79,71,82,65,77,83,47,72,69,69,68,46,66,73,78,0
+eolite_L_str_259:
+        db 47,80,82,79,71,82,65,77,83,47,69,88,73,70,46,66,73,78,0
+eolite_L_str_260:
+        db 106,112,103,0
+eolite_L_str_261:
+        db 106,112,101,103,0
+eolite_L_str_262:
+        db 106,112,101,0
+eolite_L_str_263:
         db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
 key_kfm2.prefix:
         db 45,45,114,111,111,116,32,0
-eolite_L_str_259:
-        db 73,110,118,97,108,105,100,32,115,101,97,114,99,104,32,112,97,116,104,46,0
-eolite_L_str_260:
-        db 47,80,82,79,71,82,65,77,83,47,83,69,65,82,67,72,46,66,73,78,0
-eolite_L_str_261:
-        db 47,80,82,79,71,82,65,77,83,47,69,79,76,73,84,69,46,66,73,78,0
-eolite_L_str_262:
-        db 80,97,116,104,32,99,97,110,110,111,116,32,98,101,32,112,97,115,115,101,100,32,116,111,32,116,104,101,32,115,104,101,108,108,46,0
-eolite_L_str_263:
-        db 99,100,32,34,0
 eolite_L_str_264:
-        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
+        db 73,110,118,97,108,105,100,32,115,101,97,114,99,104,32,112,97,116,104,46,0
 eolite_L_str_265:
-        db 73,110,118,97,108,105,100,32,110,97,109,101,46,0
+        db 47,80,82,79,71,82,65,77,83,47,83,69,65,82,67,72,46,66,73,78,0
 eolite_L_str_266:
-        db 70,105,108,101,32,97,108,114,101,97,100,121,32,101,120,105,115,116,115,46,0
+        db 47,80,82,79,71,82,65,77,83,47,69,79,76,73,84,69,46,66,73,78,0
 eolite_L_str_267:
-        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,105,108,101,46,0
+        db 80,97,116,104,32,99,97,110,110,111,116,32,98,101,32,112,97,115,115,101,100,32,116,111,32,116,104,101,32,115,104,101,108,108,46,0
 eolite_L_str_268:
-        db 70,105,108,101,32,99,114,101,97,116,101,100,46,0
+        db 99,100,32,34,0
 eolite_L_str_269:
-        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,111,108,100,101,114,46,0
+        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
 eolite_L_str_270:
-        db 70,111,108,100,101,114,32,99,114,101,97,116,101,100,46,0
+        db 73,110,118,97,108,105,100,32,110,97,109,101,46,0
 eolite_L_str_271:
-        db 78,111,32,114,101,97,100,97,98,108,101,32,100,105,115,99,32,105,110,32,116,104,105,115,32,100,114,105,118,101,46,0
+        db 70,105,108,101,32,97,108,114,101,97,100,121,32,101,120,105,115,116,115,46,0
 eolite_L_str_272:
-        db 84,114,97,121,32,99,108,111,115,101,100,46,0
+        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,105,108,101,46,0
 eolite_L_str_273:
-        db 68,105,115,99,32,101,106,101,99,116,101,100,46,0
+        db 70,105,108,101,32,99,114,101,97,116,101,100,46,0
 eolite_L_str_274:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,114,97,116,101,32,116,104,101,32,111,112,116,105,99,97,108,32,116,114,97,121,46,0
+        db 67,111,117,108,100,32,110,111,116,32,99,114,101,97,116,101,32,116,104,101,32,102,111,108,100,101,114,46,0
 eolite_L_str_275:
-        db 67,111,117,108,100,32,110,111,116,32,114,101,110,97,109,101,32,116,104,101,32,105,116,101,109,46,0
+        db 70,111,108,100,101,114,32,99,114,101,97,116,101,100,46,0
 eolite_L_str_276:
-        db 82,101,110,97,109,101,100,46,0
+        db 78,111,32,114,101,97,100,97,98,108,101,32,100,105,115,99,32,105,110,32,116,104,105,115,32,100,114,105,118,101,46,0
 eolite_L_str_277:
-        db 65,110,111,116,104,101,114,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,105,115,32,114,117,110,110,105,110,103,46,0
+        db 84,114,97,121,32,99,108,111,115,101,100,46,0
 eolite_L_str_278:
-        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,0
+        db 68,105,115,99,32,101,106,101,99,116,101,100,46,0
 eolite_L_str_279:
-        db 83,101,108,101,99,116,32,97,32,102,105,108,101,32,111,114,32,102,111,108,100,101,114,46,0
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,114,97,116,101,32,116,104,101,32,111,112,116,105,99,97,108,32,116,114,97,121,46,0
 eolite_L_str_280:
-        db 73,110,118,97,108,105,100,32,111,114,32,111,118,101,114,108,111,110,103,32,100,101,115,116,105,110,97,116,105,111,110,32,110,97,109,101,46,0
+        db 67,111,117,108,100,32,110,111,116,32,114,101,110,97,109,101,32,116,104,101,32,105,116,101,109,46,0
 eolite_L_str_281:
-        db 67,97,110,110,111,116,32,112,117,98,108,105,115,104,32,115,101,108,101,99,116,105,111,110,46,0
+        db 82,101,110,97,109,101,100,46,0
 eolite_L_str_282:
-        db 45,100,64,0
+        db 65,110,111,116,104,101,114,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,105,115,32,114,117,110,110,105,110,103,46,0
 eolite_L_str_283:
-        db 45,118,49,64,0
+        db 83,111,117,114,99,101,32,99,104,97,110,103,101,100,46,0
 eolite_L_str_284:
-        db 45,118,48,64,0
+        db 83,101,108,101,99,116,32,97,32,102,105,108,101,32,111,114,32,102,111,108,100,101,114,46,0
 eolite_L_str_285:
-        db 80,97,116,104,32,116,111,111,32,108,111,110,103,32,102,111,114,32,98,97,99,107,103,114,111,117,110,100,32,111,112,101,114,97,116,105,111,110,46,0
+        db 73,110,118,97,108,105,100,32,111,114,32,111,118,101,114,108,111,110,103,32,100,101,115,116,105,110,97,116,105,111,110,32,110,97,109,101,46,0
 eolite_L_str_286:
-        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,46,0
+        db 67,97,110,110,111,116,32,112,117,98,108,105,115,104,32,115,101,108,101,99,116,105,111,110,46,0
 eolite_L_str_287:
-        db 66,97,99,107,103,114,111,117,110,100,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,115,116,97,114,116,101,100,46,0
+        db 45,100,64,0
 eolite_L_str_288:
-        db 67,97,110,110,111,116,32,97,108,108,111,99,97,116,101,32,99,108,105,112,98,111,97,114,100,32,108,105,115,116,46,0
+        db 45,118,49,64,0
 eolite_L_str_289:
-        db 73,110,118,97,108,105,100,32,115,111,117,114,99,101,32,112,97,116,104,46,0
+        db 45,118,48,64,0
 eolite_L_str_290:
-        db 70,105,108,101,32,108,105,115,116,32,116,111,111,32,108,97,114,103,101,46,32,83,101,108,101,99,116,32,102,101,119,101,114,32,101,110,116,114,105,101,115,46,0
+        db 80,97,116,104,32,116,111,111,32,108,111,110,103,32,102,111,114,32,98,97,99,107,103,114,111,117,110,100,32,111,112,101,114,97,116,105,111,110,46,0
 eolite_L_str_291:
-        db 83,101,108,101,99,116,32,102,105,108,101,115,32,111,114,32,102,111,108,100,101,114,115,32,102,105,114,115,116,46,0
+        db 67,111,117,108,100,32,110,111,116,32,115,116,97,114,116,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,46,0
 eolite_L_str_292:
-        db 67,97,110,110,111,116,32,112,117,116,32,102,105,108,101,32,108,105,115,116,32,111,110,32,99,108,105,112,98,111,97,114,100,46,0
+        db 66,97,99,107,103,114,111,117,110,100,32,102,105,108,101,32,111,112,101,114,97,116,105,111,110,32,115,116,97,114,116,101,100,46,0
 eolite_L_str_293:
-        db 67,117,116,32,115,101,108,101,99,116,101,100,32,105,116,101,109,115,46,32,67,116,114,108,43,86,32,116,111,32,109,111,118,101,46,0
+        db 67,97,110,110,111,116,32,97,108,108,111,99,97,116,101,32,99,108,105,112,98,111,97,114,100,32,108,105,115,116,46,0
 eolite_L_str_294:
-        db 67,111,112,105,101,100,32,102,105,108,101,32,108,105,115,116,46,32,67,116,114,108,43,86,32,116,111,32,112,97,115,116,101,46,0
+        db 73,110,118,97,108,105,100,32,115,111,117,114,99,101,32,112,97,116,104,46,0
 eolite_L_str_295:
-        db 70,105,108,101,32,112,97,116,104,32,105,115,32,116,111,111,32,108,111,110,103,46,0
+        db 70,105,108,101,32,108,105,115,116,32,116,111,111,32,108,97,114,103,101,46,32,83,101,108,101,99,116,32,102,101,119,101,114,32,101,110,116,114,105,101,115,46,0
 eolite_L_str_296:
-        db 47,80,82,79,71,82,65,77,83,47,84,73,78,89,80,65,68,46,66,73,78,0
+        db 83,101,108,101,99,116,32,102,105,108,101,115,32,111,114,32,102,111,108,100,101,114,115,32,102,105,114,115,116,46,0
 eolite_L_str_297:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
+        db 67,97,110,110,111,116,32,112,117,116,32,102,105,108,101,32,108,105,115,116,32,111,110,32,99,108,105,112,98,111,97,114,100,46,0
 eolite_L_str_298:
-        db 47,80,82,79,71,82,65,77,83,47,75,70,77,50,46,66,73,78,0
+        db 67,117,116,32,115,101,108,101,99,116,101,100,32,105,116,101,109,115,46,32,67,116,114,108,43,86,32,116,111,32,109,111,118,101,46,0
 eolite_L_str_299:
-        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
+        db 67,111,112,105,101,100,32,102,105,108,101,32,108,105,115,116,46,32,67,116,114,108,43,86,32,116,111,32,112,97,115,116,101,46,0
 eolite_L_str_300:
-        db 47,80,82,79,71,82,65,77,83,47,75,73,86,46,66,73,78,0
+        db 70,105,108,101,32,112,97,116,104,32,105,115,32,116,111,111,32,108,111,110,103,46,0
 eolite_L_str_301:
-        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,105,109,97,103,101,32,102,111,114,32,119,97,108,108,112,97,112,101,114,46,0
+        db 47,80,82,79,71,82,65,77,83,47,84,73,78,89,80,65,68,46,66,73,78,0
 eolite_L_str_302:
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,115,101,108,101,99,116,101,100,32,102,105,108,101,46,0
+eolite_L_str_303:
+        db 47,80,82,79,71,82,65,77,83,47,75,70,77,50,46,66,73,78,0
+eolite_L_str_304:
+        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
+eolite_L_str_305:
+        db 47,80,82,79,71,82,65,77,83,47,75,73,86,46,66,73,78,0
+eolite_L_str_306:
+        db 67,111,117,108,100,32,110,111,116,32,111,112,101,110,32,116,104,101,32,105,109,97,103,101,32,102,111,114,32,119,97,108,108,112,97,112,101,114,46,0
+eolite_L_str_307:
         db 70,111,108,100,101,114,32,110,111,32,108,111,110,103,101,114,32,97,118,97,105,108,97,98,108,101,46,0
         align 16
 toolbar_x:
@@ -16019,9 +16418,9 @@ actions:
         dd 9
         dd 7
         dd 10
-eolite_L_str_303:
+eolite_L_str_308:
         db 83,111,109,101,32,97,116,116,114,105,98,117,116,101,115,32,99,111,117,108,100,32,110,111,116,32,98,101,32,99,104,97,110,103,101,100,46,0
-eolite_L_str_304:
+eolite_L_str_309:
         db 65,116,116,114,105,98,117,116,101,115,32,117,112,100,97,116,101,100,46,0
 virtual at kfm_bss
         align 8
@@ -16237,6 +16636,9 @@ attrs.5:
         align 4
 attrs.6:
         rb 1
+        align 16
+property_record:
+        rb 16
         align 4
 middle_down:
         rb 4

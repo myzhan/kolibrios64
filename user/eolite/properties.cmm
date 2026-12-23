@@ -1,7 +1,23 @@
 // Adapted from Eolite include/properties.h (SetPropertiesFile/SetPropertiesDir).
 // The count and apply passes share KFM's bounded, resumable directory walk.
 // An untouched flag is preserved individually even when a selection is mixed.
+// Eolite properties.h reads the selected item's three timestamps once,
+// before a directory scan. Never substitute a link target or a child.
+static dword property_record[4];
+static void read_property_dates(Pane *p,dword marked) {
+    FOR (int i=0;i<4;i++) property_record[i]=0;
+    IF (marked || p->selected>=p->count) RETURN;
+    Item *entry=p->items+p->selected;
+    IF (entry->parent || (entry->attributes&ATTR_SYMLINK)) RETURN;
+    IF (!item_path(source_path,p,entry)) RETURN;
+    dword record[4]={0};
+    IF (OS(SYS_MUTATE,13,source_path,record,0)<0) RETURN;
+    IF ((record[0]&ATTR_SYMLINK) || ((record[0]^entry->attributes)&DIRECTORY)) RETURN;
+    FOR (int i=0;i<4;i++) property_record[i]=record[i];
+}
+
 static void attributes_begin(Pane *p,dword marked) {
+    read_property_dates(p,marked);
     dword common=ATTR_EDITABLE,any=0;
     FOR (dword i=0;i<p->count;i++) {
         Item *entry=p->items+i;

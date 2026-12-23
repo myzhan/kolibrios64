@@ -61,7 +61,13 @@ long native_call(long n,long a,long b,long c,long d) {
     if (n==SYS_MUTATE && a==19) return link_entry?1:-3;
     if (n==SYS_MUTATE && (a==12 || a==13)) {
         unsigned *record=(unsigned *)c;
-        if (a==13) {record[0]=saved_attr;return 0;}
+        if (a==13) {
+            record[0]=saved_attr;
+            record[1]=((44u<<9|2<<5|29)<<16)|(23<<11|59<<5|29);
+            record[2]=(199u<<16)|(45u<<9|3<<5|1);
+            record[3]=0;
+            return 0;
+        }
         assert(d==1);
         if (fail_write) return -1;
         saved_attr=record[0];
@@ -508,6 +514,9 @@ int main(void) {
     assert(visit_count==1 && current()->parent);
     key(0x0f,0);
     key(0x150,0);
+    key(0x1c,CTRL);
+    assert(!strcmp(tool,"/PROGRAMS/EOLITE.BIN") && !strcmp(argument,"/sys/subfolder"));
+    assert(!strcmp(panes->path,"/sys") && visit_count==1);
     key(0x1c,0);
     assert(!strcmp(panes->path,"/sys/subfolder"));
     click(16,12);
@@ -562,6 +571,16 @@ int main(void) {
     assert(panes->selected==2 && panes->count==4);
     key(0x3b,0);
     assert(dialog==FILE_INFO && !attrs.mask);
+    property_timestamp(shown,property_record[1]>>16,property_record[1]&65535,property_record[2]>>16,0);
+    assert(!strcmp(shown,"2024-02-29 23:59:59.99"));
+    property_timestamp(shown,property_record[2]&65535,0,0,1);
+    assert(!strcmp(shown,"2025-03-01"));
+    property_timestamp(shown,120u<<9|2<<5|29,0,0,0);
+    assert(!strcmp(shown,"N/A")); // 2100 is not a leap year.
+    property_timestamp(shown,0,0,0,1);
+    assert(!strcmp(shown,"N/A"));
+    key(0x31,0);
+    assert(!strcmp(copied_path,"alpha.txt"));
     key(0x2e,0);
     assert(!strcmp(copied_path,"/sys/alpha.txt") && !strcmp(property_copy_notice,"Copied"));
     reject_copy=1;
@@ -584,7 +603,9 @@ int main(void) {
     mouse_mods=CTRL;click(401,LIST_TOP+3*ROW_HEIGHT+2);mouse_mods=0;
     assert(marked_count(panes)==2 && current()->marked && !last_click);
     key(0x3b,0);
-    assert(info.marked==2 && !property_copy_notice);
+    assert(info.marked==2 && !property_copy_notice && !property_record[1]);
+    key(0x31,0);
+    assert(!property_copy_notice);
     click(dialog_x()+325,dialog_y()+15);
     assert(!strcmp(copied_path,panes->path));
     key(1,0);
