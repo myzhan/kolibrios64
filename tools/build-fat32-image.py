@@ -45,7 +45,7 @@ BOOT_SIG = 0x29                 # extended BPB present
 DRIVE_NUMBER = 0x80
 
 DEFAULT_SIZE_MIB = 34
-DESKTOP_SIZE_MIB = 40
+DESKTOP_SIZE_MIB = 42
 
 
 class BuildError(Exception):

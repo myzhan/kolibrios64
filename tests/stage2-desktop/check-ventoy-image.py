@@ -60,8 +60,12 @@ def main():
     assert ramdisk == (ROOT / 'build/fs-v1/disk-desktop.img').read_bytes()
     desktop = Fat32(ramdisk, long_names=True)
     check_programs(desktop)
+    soko = ROOT/'user/soko/data'
+    for source in soko.rglob('*'):
+        if source.is_file():
+            path = '/KOLIBRIOS/GAMES/SOKO/' + source.relative_to(soko).as_posix().upper()
+            assert desktop.read(path) == source.read_bytes(), path
     # EasyShot writes an uncompressed 1024x768 RGB PNG to the boot volume.
-    # Keep enough room for the image, headers and settings after each port.
     free = sum(desktop.fat_entry(c) == 0 for c in range(2, desktop.clusters + 2))
     assert free * desktop.cluster_bytes >= 3 * 1024 * 1024, 'desktop lacks screenshot space'
     for path, source in [

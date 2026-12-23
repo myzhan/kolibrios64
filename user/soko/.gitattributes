@@ -1,0 +1,2 @@
+# Preserve the upstream CP866 manual, RLE records and raw BGR strip.
+data/** binary

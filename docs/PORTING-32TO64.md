@@ -8712,6 +8712,12 @@ C-- 前端支持 `><`、嵌套 DS/ES 访问和按方法名标注地址返回值�
 - 采用双缓冲稀疏哈希表，活细胞、相邻位置和暂存的死细胞合计最多 89999 个。图样文件上限 16 MiB。导入或演化超限时保留上一次有效状态。运行 `python3 tools/gen-life3.py` 从 C 源码和原版 PNG 再生成汇编及工具栏。
 - 镜像读回 706 条路径、380 份原生程序。第 945 节的 243 个原版目标中有 212 个同路径，31 个未匹配。
 
+## 1035. Sokoban
+
+- `soko` 和 `/KOLIBRIOS/GAMES/SOKO/SOKO` 启动原生 64 位移植版。对照 `programs/games/soko/SOKO.ASM` 实现 Sokoban、Sokolor、Sokonex 三种规则，保留原版皮肤、说明和 66 个 LEV 文件。3809 条记录中 3807 条有棋盘，另外两条仅含标题。
+- 默认合并六组标准关卡。PgUp、PgDn 翻页，数字 0 到 9 选关，方向键移动，Esc 重开，Home 返回选关，菜单中 Esc 退出。按空格输入相对或绝对路径后回车，也可直接运行 `soko lev/microban.lev`。单文件上限 128 KiB。用 `python3 tools/gen-board-game.py soko` 再生成汇编。
+- FAT32 桌面盘扩大到 42 MiB，保留至少 3 MiB 写入空间。Ventoy 镜像读回 708 条路径、381 份程序。243 个原版安装目标中 213 个同路径，30 个未匹配。
+
 ---
 
 ## 附：待核实事项
