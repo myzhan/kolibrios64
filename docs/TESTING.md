@@ -331,6 +331,10 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 
 | 名称 | 核对内容 |
 | --- | --- |
+| `bcc-examples` | 窗口标题、空白模板、编辑框、复选框、整张 PNG 的 RGB 摘要、字体风格、TinyGL 旋转和复位 |
+| `bcc-dialogs` | 两份原版文本图、TXT 筛选、长文件名、保存路径、文件夹选择、分别修改三个颜色和取消 |
+| `bcc-lib` | RTC 的 BCD 位、数字、秒数变化，两个时钟的标题，Enter 退出和终端 hello |
+| `sdltest` | 8 位窗口、全部 256 色、键鼠改变调色板、关闭和 32 位全屏动画 |
 | `mfar` | 双栏排序、跨列移动、复制、同名冲突、移动、建目录、取消与确认删除、启动 Calc+ |
 | `clip` | @CLIP 的 100000 字节分片读写、短缓冲、删除、跨窗口交换、热键粘贴和服务重启 |
 | `archer` | ZIP 与 SFX 成员、TAR、GZIP、TGZ、裸流偏移、坏 CRC 保留旧文件及 PNG 像素 |

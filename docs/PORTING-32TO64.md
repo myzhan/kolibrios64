@@ -9016,6 +9016,28 @@ Ctrl+Alt+V 读取格式 1 的 CP866 文本。系统服务 208 仅允许快捷键
 
 输入和解压数据分别限制为 16 MiB。成功后替换 `/OUT.TXT` 并调用 TinyPad，ZIP 和 GZIP 在写入前核对长度及 CRC。PNG 在内置窗口显示，按 2 的幂采样到 768×576 以内。归档和 PNG 解码分时复用可写内存。加密 ZIP、ZIP64 和拼接 GZIP 尚未支持。
 
+## 1086. BCC32 示例的原生 C++ 回调
+
+`user/bcc_examples` 保留原版 `KolibriOnStart`、`KolibriOnPaint` 和输入回调。Clang 以 freestanding C++17 和 SysV AMD64 调用约定生成汇编，`tools/native_fasm.py` 转成 fasm2 源码。入口复制可写初值，执行构造函数，再进入事件循环。窗口、模板和字体示例在 Run 使用独立命令，保留系统现有的同名程序。
+
+| Run 命令 | 原版示例和依赖 |
+| --- | --- |
+| `bcc_win`、`bcc_tpl` | 四色按钮改变标题，空白窗口模板 |
+| `boxlib_1` | BoxLib 三个编辑框和两个复选框。补齐 init_checkbox2、check_box_draw2、check_box_mouse2 |
+| `file_open`、`libimg_1` | 原始 CRLF 文本图、通过 CNV_PNG 解码原版 24 位 RGB 图片 |
+| `open_dlg`、`color_dlg` | 通过 PROC_LIB 打开文件、获取保存路径、选择目录或颜色 |
+| `bcc_font`、`tinygl_1` | RasterWorks 俄文字体样式、TinyGL 左右键旋转 |
+
+重新生成时执行 `python3 -B user/bcc_examples/generate.py`。初始绘制和事件分发共用 runtime.h 和 dispatch.h，控件通过原生库导入表绑定。这里覆盖上述示例需要的接口。
+
+## 1087. C 示例和二进制时钟
+
+`kolibrios_lib` 按当前桌面尺寸居中显示窗口，Enter 退出。`bcc_hello` 通过 TERM 输出 hello。`binclock` 与 `menuet_clock` 分别移植自 newlib 和 MenuetLibC 示例，共用 BCD 时钟绘制，保留各自的等待方式和标题。原版窗口宽 116 像素，当前窗口管理器最小宽度为 128 像素，系统标题会截短。生成命令为 `python3 -B user/bcc_lib/generate.py`。两套完整 C 运行库仍有差距。
+
+## 1088. SDL 1.2 视频和输入
+
+`user/lib/sdl` 提供 8 位调色板和 32 位软件表面、键盘、鼠标、计时和全屏显示。Run 运行 `sdltest` 打开原版 320×200 黑色窗口，按键退出。`sdltest old` 显示原版全屏 RGB 动画。`sdltest palette` 可用空格轮换调色板，鼠标修改单个色块。生成命令为 `python3 -B user/sdltest/generate.py`。局部更新目前提交整帧，硬件表面使用软件绘制，尚缺 SDL 音频等接口。
+
 ---
 
 ## 附：待核实事项

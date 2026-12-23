@@ -5,3 +5,6 @@ user/kol_f_edit/*.ced binary
 # Preserve the upstream SCC inputs including CRLF and assembly spacing.
 user/scc/NOTICE.H -text -whitespace
 user/scc/example/EXAMPLE.C -text -whitespace
+
+# BCC FILE_OPEN reads original CRLF pictures byte for byte.
+user/bcc_examples/[12].txt -text -whitespace

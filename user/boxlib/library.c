@@ -394,3 +394,35 @@ void PathShow_draw(PathShow_data *p,const BoxCanvas *c) {
         c->glyph(p->start_x+i*cell,p->start_y,big<<4,p->font_color&0xffffff,glyph);
     }
 }
+
+// Original check_box v2 includes the text margin and label in the hit area.
+void init_checkbox2(check_box *b) {
+    unsigned width=b->text_margin;
+    if (b->text) for (const char *s=b->text;*s;s++) width+=6;
+    b->size_of_str=width;
+    b->text_color|=0x80000000;
+}
+
+void check_box_draw2(check_box *b,const BoxCanvas *c) {
+    int w=b->rect[0],x=b->rect[1],h=b->rect[2],y=b->rect[3];
+    c->fill(x,y,w,h,b->border_color);
+    if (w>2 && h>2) c->fill(x+1,y+1,w-2,h-2,b->color);
+    if ((b->flags&ch_flag_en) && w>4 && h>4)
+        c->fill(x+2,y+2,w-4,h-4,b->border_color);
+    if (!b->text) return;
+    if (b->flags&ch_flag_bottom) y+=h-8;
+    else if (b->flags&ch_flag_middle) y+=(h-8)/2;
+    x+=w+b->text_margin;
+    for (const char *s=b->text;*s;s++,x+=6) {
+        char ch[2]={*s,0};
+        c->glyph(x,y,0,b->text_color&0xffffff,ch);
+    }
+}
+
+void check_box_mouse2(check_box *b,const BoxCanvas *c,int x,int y,unsigned buttons) {
+    if (!(buttons&0x300) || x<b->rect[1] || y<b->rect[3] ||
+        (unsigned)(x-b->rect[1])>b->rect[0]+b->size_of_str ||
+        y-b->rect[3]>b->rect[2]) return;
+    b->flags^=ch_flag_en;
+    check_box_draw2(b,c);
+}

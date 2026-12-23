@@ -77,6 +77,19 @@ static void edit_unicode(void) {
 int main(void) {
     edit_unicode();
     const BoxCanvas canvas={fill,glyph};
+    check_box box={{15,10,12,20},8,0xffffff,0x80,0,"Test",ch_flag_middle,0};
+    init_checkbox2(&box);
+    assert(box.size_of_str==32 && box.text_color==0x80000000);
+    check_box_mouse2(&box,&canvas,58,25,0x100);
+    check_box_mouse2(&box,&canvas,10,33,0x100);
+    check_box_mouse2(&box,&canvas,10,25,1);
+    assert(box.flags==ch_flag_middle && !count);
+    check_box_mouse2(&box,&canvas,57,25,0x100);
+    assert(box.flags==(ch_flag_middle|ch_flag_en) && !strcmp(visible,"Test"));
+    count=0;
+    check_box_mouse2(&box,&canvas,10,20,0x200);
+    assert(box.flags==ch_flag_middle && !strcmp(visible,"Test"));
+    count=0;
     char name[]="/sys/apps/large/example.txt",work[16];
     work[15]='!';
     PathShow_data path={0,20,10,8,112,1,1,0,0xabcdef,

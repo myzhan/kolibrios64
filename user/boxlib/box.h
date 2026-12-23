@@ -49,3 +49,15 @@ typedef struct {
 } PathShow_data;
 void PathShow_prepare(PathShow_data *);
 void PathShow_draw(PathShow_data *,const BoxCanvas *);
+
+// box_lib/checkbox.asm v2. The text pointer is native-width.
+enum { ch_flag_en=2, ch_flag_top=0, ch_flag_middle=4, ch_flag_bottom=8 };
+typedef struct {
+    unsigned short rect[4]; // width, left, height, top
+    unsigned text_margin,color,border_color,text_color;
+    const char *text;
+    unsigned flags,size_of_str;
+} check_box;
+void init_checkbox2(check_box *);
+void check_box_draw2(check_box *,const BoxCanvas *);
+void check_box_mouse2(check_box *,const BoxCanvas *,int,int,unsigned);

@@ -4,7 +4,7 @@ include '../common/library.inc'
 base = 0x100400000
 org base
         dq LIBRARY_V2_MAGIC
-        dd image_end-base,13,image_end-base,image_end-base,0,code_start-base
+        dd image_end-base,16,image_end-base,image_end-base,0,code_start-base
         dd edit_box_draw-base,draw_name-base
         dd edit_box_set_text-base,set_name-base
         dd edit_box_key-base,key_name-base
@@ -18,6 +18,12 @@ org base
         dd scrollbar_h_mouse-base,scrollbar_h_mouse_name-base
         dd PathShow_prepare-base,path_prepare_name-base
         dd PathShow_draw-base,path_draw_name-base
+        dd init_checkbox2-base,init_checkbox2_name-base
+        dd check_box_draw2-base,check_box_draw2_name-base
+        dd check_box_mouse2-base,check_box_mouse2_name-base
+init_checkbox2_name db 'init_checkbox2',0
+check_box_draw2_name db 'check_box_draw2',0
+check_box_mouse2_name db 'check_box_mouse2',0
 path_prepare_name db 'PathShow_prepare',0
 path_draw_name db 'PathShow_draw',0
 scrollbar_v_draw_name db 'scrollbar_v_draw',0
