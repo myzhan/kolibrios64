@@ -14,7 +14,7 @@ enum {
 __attribute__((visibility("hidden"))) extern const uint8_t e80_rom[ROM_BYTES];
 __attribute__((visibility("hidden"))) extern uint32_t frame[WIDTH * HEIGHT];
 extern long native_call(long, long, long, long, long);
-extern unsigned key_event(void);
+extern unsigned e80_key_event(void);
 extern void present(unsigned, unsigned);
 extern uint64_t clock_ticks(void);
 extern int open_file_dialog(void);
@@ -119,36 +119,23 @@ static int snapshot_save(void) {
     return OS(SYS_MUTATE, 0, backup, snapshot, SNA_BYTES) == 0;
 }
 
+// The diagnostic and emulator use the same active-low switch matrix.
+// Z80InPort supplies the ULA-specific tape input bit independently.
+extern uint64_t zx_matrix_latched(const uint8_t *pressed);
+
 static void refresh_keys(void) {
-    /* The five switch positions in each of the eight ULA keyboard rows. */
-    static const uint16_t scans[8][5] = {
-        {0x2a,0x2c,0x2d,0x2e,0x2f}, {0x1e,0x1f,0x20,0x21,0x22},
-        {0x10,0x11,0x12,0x13,0x14}, {0x02,0x03,0x04,0x05,0x06},
-        {0x0b,0x0a,0x09,0x08,0x07}, {0x19,0x18,0x17,0x16,0x15},
-        {0x1c,0x26,0x25,0x24,0x23}, {0x39,0x1d,0x32,0x31,0x30}
-    };
-    for (unsigned row = 0; row < 8; ++row) {
-        keyboard_rows[row] = 0xff;
-        for (unsigned col = 0; col < 5; ++col)
-            if (pressed[scans[row][col]]) keyboard_rows[row] &= ~(1u << col);
-    }
-    if (pressed[0x36] || pressed[0x38] || pressed[0x138] || pressed[0x0e] ||
-        pressed[0x14b] || pressed[0x150] || pressed[0x148] || pressed[0x14d])
-        keyboard_rows[0] &= ~1u;
-    if (pressed[0x11d] || pressed[0x38] || pressed[0x138]) keyboard_rows[7] &= ~2u;
-    if (pressed[0x11c]) keyboard_rows[6] &= ~1u;
-    if (pressed[0x0e]) keyboard_rows[4] &= ~1u;
-    if (pressed[0x14b]) keyboard_rows[3] &= ~16u;
-    if (pressed[0x150]) keyboard_rows[4] &= ~16u;
-    if (pressed[0x148]) keyboard_rows[4] &= ~8u;
-    if (pressed[0x14d]) keyboard_rows[4] &= ~4u;
+    uint64_t rows = zx_matrix_latched(pressed);
+    for (unsigned row = 0; row < 8; ++row)
+        keyboard_rows[row] = (byte)(rows >> (8 * row));
 }
 
 static int handle_key(unsigned key) {
     unsigned raw = key >> 8;
     unsigned scan = raw & 0x17f;
     int down = !(raw & 128), first = down && !pressed[scan];
-    pressed[scan] = down;
+    // Low byte holds the Num Lock state captured with the key event.
+    if (first) pressed[scan] = 1 | (key & 0x20);
+    else if (!down) pressed[scan] = 0;
     if (prompt && down) {
         if (scan == 1) {
             prompt = 0;
@@ -235,7 +222,7 @@ int e80_main(const char *path) {
         const char *selection = e80_picker();
         if (selection)
             status = snapshot_load(selection) ? "48K SNA snapshot loaded" : "Unable to load 48K SNA snapshot";
-        for (unsigned key; (key = key_event()) != 0;)
+        for (unsigned key; (key = e80_key_event()) != 0;)
             if (!handle_key(key)) return 0;
         uint64_t now = clock_ticks();
         unsigned frames = 0;

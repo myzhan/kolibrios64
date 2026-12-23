@@ -2,3 +2,6 @@
 user/meforth/autoload.f binary
 user/meforth/locals.f binary
 user/kol_f_edit/*.ced binary
+# Preserve the upstream SCC inputs including CRLF and assembly spacing.
+user/scc/NOTICE.H -text -whitespace
+user/scc/example/EXAMPLE.C -text -whitespace

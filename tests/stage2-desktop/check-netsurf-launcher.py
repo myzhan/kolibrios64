@@ -79,7 +79,7 @@ message db '{STARTED}'
     def image(extra):
         disk.write_bytes(builder['build_image'](manifest=base | extra)[0])
 
-    def boot(name, expected):
+    def boot(name, expected, command=None):
         folder = work / name
         serial = folder / 'serial.log'
         with HW['machine'](folder, bin_dir, serial=f'file:{serial}',
@@ -87,8 +87,11 @@ message db '{STARTED}'
                            drives=(f'if=none,id=desktop,format=raw,file={disk}',)):
             ui = Desktop(folder)
             ui.wait('boot', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
-            ui.click(238, 160)
-            ui.click(238, 160)
+            if command:
+                run_command(ui, command)
+            else:
+                ui.click(238, 160)
+                ui.click(238, 160)
             ui.wait(name, lambda frame: notice(frame, expected))
         print('PASS NetSurf launcher', name)
 
@@ -117,6 +120,16 @@ message db '{STARTED}'
     page.write_text('<title>Launch probe</title><p>Open in NetSurf</p>')
     web = runpy.run_path(str(HERE / 'check-webview.py'))
     run_command = runpy.run_path(str(HERE / 'check-ac97snd.py'))['run_command']
+    installer = {p: files[p] for p in ('/PROGRAMS/NSINSTALL.BIN','/PROGRAMS/RUN.BIN')}
+    success = 'NetSurf installed. Run netsurf to start.'
+    image(installer | {'/custom package.zip':package})
+    boot('manual',success,'nsinstall /custom package.zip')
+    before = Fat32(disk.read_bytes(), long_names=True).read('/NETSURF/NETSURF')
+    assert before == probe.read_bytes()
+    boot('existing','NetSurf directory already exists','nsinstall /custom package.zip')
+    assert Fat32(disk.read_bytes(), long_names=True).read('/NETSURF/NETSURF') == before
+    image(installer | {'/DOWNLOADS/NETSURF.ZIP':package})
+    boot('downloads',success,'nsinstall')
     image({**{p:files[p] for p in ('/PROGRAMS/WEBVIEW.BIN','/LIB/UNICODE.K64','/PROGRAMS/RUN.BIN')},
            '/NETSURF/NETSURF':probe, '/PAGE.HTM':page})
     folder = work / 'from-webview'

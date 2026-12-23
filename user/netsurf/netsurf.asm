@@ -14,10 +14,88 @@ include '../common/file-write.inc'
 virtual at 0x100600000
 record rb 64
 signature rq 1
+if defined NSINSTALL
+package_path rb PROCESS_PATH_BYTES
+arguments rb PROCESS_ARGUMENT_BYTES
+end if
 end virtual
 
 start:
         cld
+if defined NSINSTALL
+        mov     r15,rdi
+        lea     rdi,[install_dir]
+        call    stat_path
+        test    eax,eax
+        jz      .exists
+        cmp     eax,-3
+        jne     .failed
+        test    r15,r15
+        jz      .auto
+        cmp     byte [r15],0
+        je      .auto
+        mov     rsi,r15
+        xor     ebx,ebx
+        cmp     byte [rsi],'"'
+        jne     .path
+        inc     rsi
+        inc     ebx
+.path:
+        cmp     byte [rsi],'/'
+        jne     .missing
+        lea     rdi,[package_path]
+        mov     ecx,PROCESS_ARGUMENT_BYTES-prefix_len-2
+.copy:
+        lodsb
+        test    al,al
+        jz      .end_path
+        cmp     al,'"'
+        je      .quote
+        cmp     al,32
+        jb      .missing
+        stosb
+        loop    .copy
+        jmp     .missing
+.quote:
+        cmp     byte [rsi],0
+        jne     .missing
+        dec     ebx
+.end_path:
+        test    ebx,ebx
+        jnz     .missing
+        mov     byte [rdi],0
+        lea     r13,[package_path]
+        mov     rdi,r13
+        call    stat_path
+        test    eax,eax
+        jnz     .missing
+        jmp     .args
+.auto:
+        lea     r14,[packages]
+.try:
+        mov     r13,[r14]
+        add     r14,8
+        test    r13,r13
+        jz      .missing
+        mov     rdi,r13
+        call    stat_path
+        test    eax,eax
+        jnz     .try
+.args:
+        lea     rdi,[arguments]
+        lea     rsi,[prefix]
+        mov     ecx,prefix_len
+        rep movsb
+        mov     rsi,r13
+.append:
+        lodsb
+        test    al,al
+        jz      .close
+        stosb
+        jmp     .append
+.close:
+        mov     word [rdi],'"'
+else
         mov     r15,rdi
         lea     r14,[locations]
 .next:
@@ -44,6 +122,7 @@ start:
         call    stat_path
         test    eax,eax
         jnz     .missing
+end if
         ; Never merge partial contents with a previous extraction.
         lea     rdi,[staging]
         call    stat_path
@@ -56,7 +135,11 @@ start:
         test    rax,rax
         jnz     .failed
         lea     rsi,[unzip]
+if defined NSINSTALL
+        lea     rdx,[arguments]
+else
         lea     rdx,[unpack]
+end if
         call    start_checked
         test    rax,rax
         js      .cleanup
@@ -101,8 +184,23 @@ start:
         syscall
         test    rax,rax
         jnz     .cleanup
+if defined NSINSTALL
+        lea     rsi,[finished]
+        mov     edx,finished_len
+        mov     edi,SYSTEM_NOTIFY
+        xor     r10d,r10d
+        mov     eax,SYS_SYSTEM
+        syscall
+        xor     edi,edi
+        jmp     exit
+.exists:
+        lea     rsi,[exists]
+        mov     edx,exists_len
+        jmp     notify
+else
         lea     r13,[installed]
         jmp     .run
+end if
 .missing:
         lea     rsi,[missing]
         mov     edx,missing_len
@@ -188,6 +286,17 @@ distribution db '/KOLIBRIOS/NETSURF/NETSURF',0
 downloads db '/DOWNLOADS/NETSURF/NETSURF',0
 tmp_downloads db '/TMP0/1/DOWNLOADS/NETSURF/NETSURF',0
 archive db '/NETSURF.ZIP',0
+if defined NSINSTALL
+packages dq archive,down_zip,tmp_zip,0
+down_zip db '/DOWNLOADS/NETSURF.ZIP',0
+tmp_zip db '/TMP0/1/DOWNLOADS/NETSURF.ZIP',0
+prefix db '-h -o /NETSURF.NEW "'
+prefix_len = $-prefix
+finished db 'NetSurf installed. Run netsurf to start.'
+finished_len = $-finished
+exists db 'NetSurf directory already exists'
+exists_len = $-exists
+end if
 staging db '/NETSURF.NEW',0
 staged_image db '/NETSURF.NEW/NETSURF',0
 install_dir db '/NETSURF',0

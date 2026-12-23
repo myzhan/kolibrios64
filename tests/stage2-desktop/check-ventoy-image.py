@@ -31,11 +31,21 @@ def check_programs(desktop):
         assert path in installed, path
     assert installed['/SYS/DEVELOP/FASM'] == installed['/PROGRAMS/FASM.BIN']
     assert not desktop.resolve('/KOLIBRIOS/UTILS/TEDIT/T_EDIT.INI').attr & 1
-    for alias, command in [('/SYS/TE_SYNTAX', 'TE_SYNTAX'),
+    for alias, command in [('/SYS/FORMAT', 'FORMAT'),
+                           ('/SYS/NETWORK/NSINSTALL', 'NSINSTALL'),
+                           ('/SYS/3D/FREE3D', 'FREE3D'),
+                           ('/KOLIBRIOS/EMUL/E80/UTILS/KEYZXTST', 'KEYZXTST'),
+                           ('/KOLIBRIOS/DEVELOP/TINYPY/TINYPY', 'TINYPY'),
+                           ('/KOLIBRIOS/DEVELOP/SCC/SCC', 'SCC'),
+                           ('/KOLIBRIOS/DEMOS/3DETX60B', '3DETX60B'),
+                           ('/SYS/TE_SYNTAX', 'TE_SYNTAX'),
                            ('/KOLIBRIOS/UTILS/TEDIT/TE_SYNTAX', 'TE_SYNTAX'),
                            ('/KOLIBRIOS/DEVELOP/MEFORTH/MEFORTH', 'MEFORTH'),
                            ('/KOLIBRIOS/DEVELOP/KOL_F_EDIT/KOL_F_EDIT', 'KOL_F_EDIT')]:
         assert installed[alias] == installed[f'/PROGRAMS/{command}.BIN'], alias
+    for upstream, command in [('BUDDHABROT', 'BUDHBROT'), ('ENTROPYVIEW', 'ENTROPYV'),
+                              ('DRV_VIEW', 'SERVICES'), ('COLOR_DIALOG', 'COLRDIAL')]:
+        assert installed[f'/PROGRAMS/{upstream}.BIN'] == installed[f'/PROGRAMS/{command}.BIN']
     for classic, command in [('/SYS/DEVELOP/MENU', 'MENU'), ('/SYS/TINFO', 'TINFO'),
                              ('/SYS/DEVELOP/PIPET', 'PIPET'),
                              ('/KOLIBRIOS/3D/GEARS', 'GEARS'),

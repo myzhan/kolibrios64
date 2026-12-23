@@ -22,8 +22,8 @@ SOURCES = {
        'appplus easyshot iconedit imgedit lmenu pipet quark'.split()},
     **{name: name+'.cmm' for name in
        ('acpi_install appearance armdemo barscfg bbench brainfuck clicks clipview dicty diff dl drvinst '
-        'eolite flood-it kfm2 kol_f_edit mblocks meforth mine mousecfg nextinst notes numbers osupdate '
-        'pixie reshare search syspanel sysmon taskbar the_bus tmpdisk unimg webview').split()},
+        'eolite flood-it format kfm2 kol_f_edit mblocks meforth mine mousecfg nextinst notes numbers osupdate '
+        'pixie reshare scc search syspanel sysmon taskbar the_bus tmpdisk unimg webview').split()},
     'dlcmm': 'dlcmm.c',
     'lisp': 'lisp.cmm', 'liza': 'liza.cmm', 'kernprobe': 'kernprobe.cmm',
     'allocdemo': 'allocdemo.cmm',

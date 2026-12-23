@@ -8967,6 +8967,23 @@ DL 支持 F2 另存为、F3 选择文件夹和传输中切换自动关闭。完�
 - `kol_f_edit` 复用原版图标、214 字节 CED 记录及三个示例项目。支持窗口、按钮、编辑框、复选框、单选框、文本和矩形，单个项目最多 256 条记录。F5 预览、F6 导出 C--、F7 编辑。原版生成器依赖 32 位指令，64 位版生成可由系统内 CMM 编译的界面和按钮回调框架。旧项目的汇编逻辑需手工移植。系统文件关联可直接打开 CED 和 SYN。
 - `meforth` 提供 64 位整数单元、交互解释器、冒号定义、递归和文件嵌套。镜像保留原版 `/SYS/AUTOLOAD.F` 和 `/SYS/LOCALS.F`，启动后修正相对路径重复拼接。从桌面运行，输入 `INCLUDE /SYS/EXAMPLE.F` 和 `new_me` 可体验图形、键盘事件与扬声器。附加到 TERM 时仅支持文本。暂未支持浮点和内嵌汇编词。示例与容量限制见 `user/meforth/README.md`。
 
+## 1077. TinyPy 与 Small C
+
+- `tinypy /kolibrios/develop/tinypy/hello.py` 使用原版 VM 和四个编译器字节码模块。可导入本地源码，支持 sys、math、bitwise 和 file。单次加载上限 1 MiB，random、re、ksys、pygame 与 socket 尚未移植。重建方法见 `user/tinypy/README.md`。
+- `scc` 无参数时启动图形工作区，F5 编译，F6 运行。也可以在终端执行 `scc -o /demo.bin /kolibrios/develop/scc/example/example.c`。支持 K&R 函数定义及原示例的启动、结束标记。前端适配后交给系统内的 TinyCC 生成 K64APP01，其他内嵌汇编会报错。
+
+## 1078. FAT32 格式化和 NetSurf 安装
+
+- 原版 `programs/system/format/format.asm` 的 `butFormat` 直接返回。64 位 `format` 可创建新的临时卷，或指定新文件名，例如 `format /disk.img`。镜像可选卷标、簇大小、MBR 分区表。MBR 分区按 1 MiB 对齐，不含引导程序。容量不足以容纳 65525 个数据簇时拒绝创建。写入经过两次确认，Esc 取消时丢弃暂存数据。只支持 FAT32，不改写已有文件或物理磁盘。
+- `nsinstall /custom package.zip` 安装本地原生包。无参数时按顺序检查根目录、`/DOWNLOADS` 和 `/TMP0/1/DOWNLOADS` 中的 NETSURF.ZIP。先解包到临时目录，校验可执行文件后再重命名发布，已有目录保持不变。安装完成后手工运行 `netsurf`。镜像不附带 NetSurf 浏览器引擎，未采用原版 32 位下载包。
+
+## 1079. 三维演示和 ZX 键盘
+
+- `3detx60b` 加载原版地图、纹理和八类模型，方向键移动，W/R 改变高度，A 自动旋转，空格暂停。地图边缘循环，树木分布使用固定种子。
+- `free3d` 对应原版 0.6，支持 WASD、方向键、鼠标转向和加速，空格释放指针。保留 `free3d04`，两个版本共享投影代码。0.6 最后一张纹理的边界采样改为环绕。
+- `keyzxtst` 和 `e80` 共用原版 PC 到 ZX 的按键表。小键盘在首次按下时记录 Num Lock，释放某个组合键时保留其他按键仍占用的触点。
+- `python3 -B tools/compare-program-paths.py --fasm-targets` 另查源码目录的简单单行 FASM 规则，发现发行清单未列的程序。名称匹配仍需核对源文件和功能。补充 BUDDHABROT、ENTROPYVIEW、DRV_VIEW 和 COLOR_DIALOG 四个原版命令名。
+
 ---
 
 ## 附：待核实事项

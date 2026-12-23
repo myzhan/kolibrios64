@@ -23,6 +23,9 @@ released rb 1
 end virtual
 
 main:
+if defined FREE3D06
+        set_native_caption version_title
+end if
         fninit
         fldz
         lea     rdi, [sines]
@@ -62,6 +65,25 @@ main:
         call    pointer_skin
         jmp     .wait
 .direction:
+if defined FREE3D06
+        cmp     edx, 0x11              ; W/S walk along the current heading
+        je      .forward
+        cmp     edx, 0x1f
+        je      .back
+        mov     ebp, 1
+        cmp     edx, 0x1e              ; A/D strafe using (cos, -sin)
+        je      .strafe
+        neg     ebp
+        cmp     edx, 0x20
+        jne     .arrows
+.strafe:
+        mov     eax, [heading]
+        call    direction
+        xchg    eax, edx
+        neg     edx
+        jmp     .move
+.arrows:
+end if
         cmp     edx, 0x48
         je      .forward
         cmp     edx, 0x50
@@ -124,6 +146,7 @@ main:
 .walk:
         mov     eax, [heading]
         call    direction
+.move:
         imul    eax, ebp
         imul    edx, ebp
         add     eax, [player_x]
@@ -191,7 +214,9 @@ include 'cast.inc'
 include 'maze.inc'
 sine_scale dd 6553.5
 angle_step dd 0.0017453292519943295769236907684886
+if ~ defined FREE3D06
 align 4
 palette:
         file 'textures.idx'
 textures = palette + 1024
+end if

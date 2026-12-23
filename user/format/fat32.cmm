@@ -1,0 +1,119 @@
+// FAT32 image creation. Emit a complete zeroed volume through the kernel's
+// create-only stream. An incomplete FAT or image must never become visible.
+enum { SECTOR=512, RESERVED=32, CHUNK=128, MIB=2048 };
+struct Layout {
+    int start,sectors,spc,fat,clusters;
+};
+static Layout disk;
+static byte block[CHUNK*SECTOR];
+
+static bool geometry(int mb,int unit,bool partition) {
+    if (mb<33 || mb>4095 || unit<0 || unit>7) return false;
+    disk.start=partition ? MIB : 0;
+    disk.sectors=mb*MIB-disk.start;
+    disk.spc=1<<unit;
+    // FAT sectors F must satisfy 128*F >= 2 + floor((N-2*F)/spc).
+    int n=disk.sectors-RESERVED, div=128*disk.spc+2;
+    disk.fat=(n+2*disk.spc+div-1)/div;
+    disk.clusters=(n-2*disk.fat)/disk.spc;
+    return disk.clusters>=65525;
+}
+static void put(byte *p,int off,dword value,int bytes=4) {
+    for (int i=0;i<bytes;i++) { p[off+i]=(byte)value; value>>=8; }
+}
+static void literal(byte *p,int off,const char *s) {
+    while (*s) p[off++]=(byte)*s++;
+}
+static void label_field(byte *p,int off,const char *s) {
+    for (int i=0;i<11;i++) p[off+i]=*s ? *s++ : ' ';
+}
+static void sector(byte *p,int lba,const char *label) {
+    if (disk.start && lba==0) {
+        // LBA FAT32 partition, 1 MiB aligned. No legacy boot code.
+        put(p,447,0x002120,3);
+        p[450]=12;
+        put(p,451,0xfffffe,3);
+        put(p,454,disk.start);
+        put(p,458,disk.sectors);
+        put(p,510,0xaa55,2);
+        return;
+    }
+    int s=lba-disk.start;
+    if (s==0 || s==6) {
+        put(p,0,0x9058eb,3);
+        literal(p,3,"KOLIBRI ");
+        put(p,11,SECTOR,2);
+        p[13]=disk.spc;
+        put(p,14,RESERVED,2);
+        p[16]=2;
+        p[21]=0xf8;
+        put(p,24,63,2);
+        put(p,26,255,2);
+        put(p,28,disk.start);
+        put(p,32,disk.sectors);
+        put(p,36,disk.fat);
+        put(p,44,2);
+        put(p,48,1,2);
+        put(p,50,6,2);
+        p[64]=0x80;
+        p[66]=0x29;
+        put(p,67,0x4b360000+disk.sectors);
+        label_field(p,71,*label ? label : "NO NAME");
+        literal(p,82,"FAT32   ");
+        put(p,90,0xfeeb,2);
+        put(p,510,0xaa55,2);
+    } else if (s==1 || s==7) {
+        put(p,0,0x41615252);
+        put(p,484,0x61417272);
+        put(p,488,disk.clusters-1);
+        put(p,492,3);
+        put(p,510,0xaa55,2);
+    } else if (s==RESERVED || s==RESERVED+disk.fat) {
+        put(p,0,0x0ffffff8);
+        put(p,4,0x0fffffff);
+        put(p,8,0x0fffffff);
+    } else if (s==RESERVED+2*disk.fat && *label) {
+        label_field(p,0,label);
+        p[11]=8;
+    }
+}
+// Keep the event loop responsive without publishing a partially formatted disk.
+static bool cancelled(int pos,int end) {
+    if (pos%MIB==0) {
+        DrawBar(12,270,376,72,BG);
+        WriteText(16,276,0x90,BLUE,"Writing FAT32 image");
+        WriteText(190,276,0x90,BLUE,itoa(pos/MIB));
+        WriteText(230,276,0x90,BLUE,"MiB");
+        DrawBar(16,300,366,5,0xd3dce6);
+        if (pos) DrawBar(16,300,(int)((long)pos*366/end),5,BLUE);
+        WriteText(16,312,0x90,BLUE,"Esc to cancel");
+        DefineButton(202,308,180,24,EXIT_ID,0xd3dce6);
+        WriteText(210,312,0x90,INK,"Cancel");
+    }
+    int event=WaitEventTimeout(0);
+    if (event==evKey) { GetKey(); return key_scancode==1; }
+    if (event==evButton) {
+        int id=GetButtonID();
+        return id==1 || id==EXIT_ID;
+    }
+    return false;
+}
+static int create_image(const char *path,const char *label) {
+    int rc=(int)cmm_call(11,6,(addr)path,1,0);
+    if (rc) return rc;
+    int end=disk.sectors+disk.start;
+    int root=disk.start+RESERVED+2*disk.fat;
+    for (int pos=0;pos<end;pos+=CHUNK) {
+        if (cancelled(pos,end)) {rc=-1000;break;}
+        // All image sizes are whole MiB. Reuse the zero block after the root.
+        if (pos<=root+CHUNK) {
+            for (int i=0;i<CHUNK*SECTOR;i++) block[i]=0;
+            for (int i=0;i<CHUNK;i++) sector(block+i*SECTOR,pos+i,label);
+        }
+        rc=(int)cmm_call(11,7,(addr)block,CHUNK*SECTOR,0);
+        if (rc) break;
+    }
+    if (!rc) rc=(int)cmm_call(11,8,0,0,0);
+    if (rc) cmm_call(11,9,0,0,0);
+    return rc;
+}

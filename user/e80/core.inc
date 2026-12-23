@@ -9481,8 +9481,8 @@ e80_main:
         mov rbx, rdi
         call reset_machine
         call Z80FlagTables
-        lea r15, [help]
-        mov qword[status], r15
+        lea r14, [help]
+        mov qword[status], r14
         test rbx, rbx
         je e80_LBB9_3
         cmp byte[rbx], 0
@@ -9497,12 +9497,13 @@ e80_main:
 e80_LBB9_3:
         call clock_ticks
         mov qword[rbp - 48], rax
-        lea rbx, [palette]
-        lea r14, [last_screen]
+        lea r12, [palette]
+        lea rbx, [last_screen]
+        lea r15, [pressed]
 e80_LBB9_4:
         call e80_picker
         test rax, rax
-        je e80_LBB9_46
+        je e80_LBB9_45
         mov rdi, rax
         call snapshot_load
         test eax, eax
@@ -9510,70 +9511,56 @@ e80_LBB9_4:
         lea rcx, [e80_L_str_1]
         cmove rax, rcx
         mov qword[status], rax
-        jmp e80_LBB9_46
+        jmp e80_LBB9_45
 e80_LBB9_6:
         mov ecx, eax
         shr ecx, 8
         and ecx, 383
         test ax, ax
-        js e80_LBB9_8
-        lea r8, [pressed]
-        cmp byte[rcx + r8], 0
-        sete sil
-        jmp e80_LBB9_9
-e80_LBB9_8:
-        xor esi, esi
-        lea r8, [pressed]
-e80_LBB9_9:
-        mov edx, eax
-        and edx, 32768
-        mov edi, edx
-        shr edi, 15
-        test edx, edx
-        sete byte[rcx + r8]
+        js e80_LBB9_9
+        cmp byte[rcx + r15], 0
+        je e80_LBB9_11
         mov edx, dword[prompt]
         test edx, edx
-        sete r8b
-        or r8b, dil
-        jne e80_LBB9_12
-        cmp ecx, 1
-        jne e80_LBB9_19
-        and dword[prompt], 0
-        mov qword[status], r15
-        jmp e80_LBB9_46
+        je e80_LBB9_10
+        jmp e80_LBB9_12
+e80_LBB9_9:
+        mov byte[rcx + r15], 0
+        cmp dword[prompt], 0
+        jne e80_LBB9_45
+e80_LBB9_10:
+        call refresh_keys
+        jmp e80_LBB9_45
+e80_LBB9_11:
+        mov edx, eax
+        and dl, 32
+        inc dl
+        mov byte[rcx + r15], dl
+        mov edx, dword[prompt]
+        test edx, edx
+        je e80_LBB9_23
 e80_LBB9_12:
-        test sil, sil
-        je e80_LBB9_28
-        cmp ecx, 59
-        je e80_LBB9_32
-        lea rax, [e80_L_str_10]
-        cmp ecx, 60
-        je e80_LBB9_34
-        cmp ecx, 61
-        je e80_LBB9_30
-        cmp ecx, 62
-        je e80_LBB9_33
-        cmp ecx, 88
-        je e80_LBB9_31
         cmp ecx, 1
-        jne e80_LBB9_29
-        jmp e80_LBB9_78
-e80_LBB9_19:
+        jne e80_LBB9_14
+        and dword[prompt], 0
+        mov qword[status], r14
+        jmp e80_LBB9_45
+e80_LBB9_14:
         and eax, 32512
         cmp eax, 7168
-        jne e80_LBB9_46
-        cmp edx, 88
-        je e80_LBB9_38
-        cmp edx, 61
-        je e80_LBB9_35
-        cmp edx, 62
-        je e80_LBB9_37
-        cmp edx, 60
         jne e80_LBB9_45
+        cmp edx, 88
+        je e80_LBB9_32
+        cmp edx, 61
+        je e80_LBB9_29
+        cmp edx, 62
+        je e80_LBB9_31
+        cmp edx, 60
+        jne e80_LBB9_44
         movzx eax, word[cpu+34]
         lea ecx, [rax - 1]
         cmp cx, 16385
-        jb e80_LBB9_43
+        jb e80_LBB9_42
         add eax, -2
         mov cl, byte[cpu+48]
         mov byte[snapshot], cl
@@ -9598,50 +9585,37 @@ e80_LBB9_19:
         xor edi, edi
         lea rsi, [memory]
         lea rcx, [snapshot]
-e80_LBB9_26:
+e80_LBB9_21:
         cmp rdi, 9
-        je e80_LBB9_39
+        je e80_LBB9_38
         mov rdx, qword[rbp + 8*rdi - 128]
         movzx edx, word[rdx]
         mov word[rcx + 2*rdi + 1], dx
         inc rdi
-        jmp e80_LBB9_26
-e80_LBB9_28:
-        test edx, edx
-        jne e80_LBB9_46
+        jmp e80_LBB9_21
+e80_LBB9_23:
+        cmp ecx, 59
+        je e80_LBB9_35
+        lea rax, [e80_L_str_10]
+        cmp ecx, 60
+        je e80_LBB9_37
+        cmp ecx, 61
+        je e80_LBB9_33
+        cmp ecx, 62
+        je e80_LBB9_36
+        cmp ecx, 88
+        je e80_LBB9_34
+        cmp ecx, 1
+        jne e80_LBB9_10
+        jmp e80_LBB9_77
 e80_LBB9_29:
-        call refresh_keys
-        jmp e80_LBB9_46
-e80_LBB9_30:
-        lea rax, [e80_L_str_11]
-        jmp e80_LBB9_34
-e80_LBB9_31:
-        lea rax, [e80_L_str_13]
-        jmp e80_LBB9_34
-e80_LBB9_32:
-        call open_file_dialog
-        test eax, eax
-        lea rax, [e80_L_str_9]
-        lea rcx, [e80_L_str_8]
-        cmove rax, rcx
-        mov qword[status], rax
-        call reset_keys
-        jmp e80_LBB9_46
-e80_LBB9_33:
-        lea rax, [e80_L_str_12]
-e80_LBB9_34:
-        mov qword[status], rax
-        mov dword[prompt], ecx
-        call reset_keys
-        jmp e80_LBB9_46
-e80_LBB9_35:
         lea rdi, [backup]
         call snapshot_load
         test eax, eax
         lea rcx, [e80_L_str_4]
         lea rax, [e80_L_str_5]
-        jmp e80_LBB9_36
-e80_LBB9_37:
+        jmp e80_LBB9_30
+e80_LBB9_31:
         mov r8d, 6912
         push 11
         pop rdi
@@ -9652,14 +9626,36 @@ e80_LBB9_37:
         test rax, rax
         lea rcx, [e80_L_str_7]
         lea rax, [e80_L_str_6]
-e80_LBB9_36:
+e80_LBB9_30:
         cmove rcx, rax
-        jmp e80_LBB9_44
-e80_LBB9_38:
+        jmp e80_LBB9_43
+e80_LBB9_32:
         call reset_machine
-        mov rcx, r15
-        jmp e80_LBB9_44
-e80_LBB9_39:
+        mov rcx, r14
+        jmp e80_LBB9_43
+e80_LBB9_33:
+        lea rax, [e80_L_str_11]
+        jmp e80_LBB9_37
+e80_LBB9_34:
+        lea rax, [e80_L_str_13]
+        jmp e80_LBB9_37
+e80_LBB9_35:
+        call open_file_dialog
+        test eax, eax
+        lea rax, [e80_L_str_9]
+        lea rcx, [e80_L_str_8]
+        cmove rax, rcx
+        mov qword[status], rax
+        call reset_keys
+        jmp e80_LBB9_45
+e80_LBB9_36:
+        lea rax, [e80_L_str_12]
+e80_LBB9_37:
+        mov qword[status], rax
+        mov dword[prompt], ecx
+        call reset_keys
+        jmp e80_LBB9_45
+e80_LBB9_38:
         mov dl, byte[cpu+47]
         shl dl, 2
         mov byte[snapshot+19], dl
@@ -9675,14 +9671,14 @@ e80_LBB9_39:
         mov dl, byte[cpu+70]
         mov byte[snapshot+26], dl
         xor edi, edi
-e80_LBB9_40:
+e80_LBB9_39:
         cmp rdi, 49152
-        je e80_LBB9_42
+        je e80_LBB9_41
         mov dl, byte[rdi + rsi + 16384]
         mov byte[rdi + rcx + 27], dl
         inc rdi
-        jmp e80_LBB9_40
-e80_LBB9_42:
+        jmp e80_LBB9_39
+e80_LBB9_41:
         movzx eax, ax
         movzx edx, word[cpu+32]
         mov word[rax + rcx - 16357], dx
@@ -9694,50 +9690,50 @@ e80_LBB9_42:
         call native_call
         lea rcx, [e80_L_str_2]
         test rax, rax
-        je e80_LBB9_44
-e80_LBB9_43:
+        je e80_LBB9_43
+e80_LBB9_42:
         lea rcx, [e80_L_str_3]
-e80_LBB9_44:
+e80_LBB9_43:
         mov qword[status], rcx
-e80_LBB9_45:
+e80_LBB9_44:
         and dword[prompt], 0
         call reset_keys
-e80_LBB9_46:
-        call key_event
+e80_LBB9_45:
+        call e80_key_event
         test eax, eax
         jne e80_LBB9_6
         call clock_ticks
-        mov r15d, dword[frame_phase]
-        xor r13d, r13d
+        mov r13d, dword[frame_phase]
+        xor r15d, r15d
         mov ecx, dword[prompt]
-        mov r12, qword[rbp - 48]
+        mov r14, qword[rbp - 48]
         mov qword[rbp - 56], rax
-e80_LBB9_48:
+e80_LBB9_47:
         lea r9, [memory]
-e80_LBB9_49:
-        cmp rax, r12
-        jb e80_LBB9_53
-        cmp r13d, 3
-        ja e80_LBB9_53
-        add r12, 2
-        inc r13d
+e80_LBB9_48:
+        cmp rax, r14
+        jb e80_LBB9_52
+        cmp r15d, 3
+        ja e80_LBB9_52
+        add r14, 2
+        inc r15d
         test ecx, ecx
-        jne e80_LBB9_49
+        jne e80_LBB9_48
         lea rdi, [cpu]
         mov dword[rbp - 48], ecx
         call Z80Frame
         mov ecx, dword[rbp - 48]
         mov rax, qword[rbp - 56]
-        inc r15d
-        mov dword[frame_phase], r15d
-        jmp e80_LBB9_48
-e80_LBB9_53:
-        shr r15d, 4
-        and r15d, 1
+        inc r13d
+        mov dword[frame_phase], r13d
+        jmp e80_LBB9_47
+e80_LBB9_52:
+        shr r13d, 4
+        and r13d, 1
         movzx eax, byte[cpu+70]
         and eax, 7
         mov ecx, dword[rendered_phase]
-        xor ecx, r15d
+        xor ecx, r13d
         mov edx, dword[last_border]
         xor edx, eax
         or edx, ecx
@@ -9748,60 +9744,60 @@ e80_LBB9_53:
         or sil, dl
         movzx edx, sil
         xor esi, esi
-e80_LBB9_54:
+e80_LBB9_53:
         cmp rsi, 6912
-        je e80_LBB9_56
+        je e80_LBB9_55
         mov dil, byte[rsi + r9 + 16384]
         xor r8d, r8d
-        cmp dil, byte[rsi + r14]
+        cmp dil, byte[rsi + rbx]
         setne r8b
         or edx, r8d
-        mov byte[rsi + r14], dil
+        mov byte[rsi + rbx], dil
         inc rsi
-        jmp e80_LBB9_54
-e80_LBB9_56:
+        jmp e80_LBB9_53
+e80_LBB9_55:
         mov rdi, qword[rbp - 56]
         lea rsi, [rdi + 2]
-        cmp rdi, r12
-        cmovb rsi, r12
+        cmp rdi, r14
+        cmovb rsi, r14
         mov qword[rbp - 48], rsi
         test edx, edx
-        je e80_LBB9_76
-        mov dword[rendered_phase], r15d
+        je e80_LBB9_75
+        mov dword[rendered_phase], r13d
         mov dword[last_border], eax
         mov qword[rendered_status], rcx
         xor edx, edx
-e80_LBB9_58:
+e80_LBB9_57:
         cmp rdx, 917632
-        je e80_LBB9_60
+        je e80_LBB9_59
         lea rsi, [frame]
         mov dword[rdx + rsi], 11579568
         add rdx, 4
-        jmp e80_LBB9_58
-e80_LBB9_60:
-        mov eax, dword[rbx + 4*rax]
+        jmp e80_LBB9_57
+e80_LBB9_59:
+        mov eax, dword[r12 + 4*rax]
         lea rdx, [frame+12888]
         push 6
         pop rsi
-e80_LBB9_61:
+e80_LBB9_60:
         cmp rsi, 402
-        je e80_LBB9_66
-        xor edi, edi
-e80_LBB9_63:
-        cmp rdi, 524
         je e80_LBB9_65
+        xor edi, edi
+e80_LBB9_62:
+        cmp rdi, 524
+        je e80_LBB9_64
         mov dword[rdx + 4*rdi], eax
         inc rdi
-        jmp e80_LBB9_63
-e80_LBB9_65:
+        jmp e80_LBB9_62
+e80_LBB9_64:
         inc rsi
         add rdx, 2144
-        jmp e80_LBB9_61
-e80_LBB9_66:
+        jmp e80_LBB9_60
+e80_LBB9_65:
         xor eax, eax
-e80_LBB9_67:
+e80_LBB9_66:
         cmp rax, 192
-        je e80_LBB9_75
+        je e80_LBB9_74
         mov edx, eax
         shl edx, 5
         mov r8d, 6144
@@ -9821,36 +9817,36 @@ e80_LBB9_67:
         add rdi, 25776
         or edx, r8d
         xor r8d, r8d
-e80_LBB9_69:
+e80_LBB9_68:
         cmp r8, 32
-        je e80_LBB9_74
+        je e80_LBB9_73
         mov r9, r8
         or r9, rsi
-        movzx r9d, byte[r14 + r9]
+        movzx r9d, byte[rbx + r9]
         mov r10, r8
         or r10, rdx
-        movzx r10d, byte[r14 + r10]
+        movzx r10d, byte[rbx + r10]
         mov r11d, r10d
         shr r11d, 3
         and r11d, 8
-        mov r12d, r10d
-        shr r12d, 7
-        and r12d, r15d
-        mov r13d, r10d
-        shr r13d, 1
-        and r13d, 60
-        mov r13d, dword[r13 + rbx]
-        mov dword[rbp + 4*r12 - 128], r13d
+        mov r14d, r10d
+        shr r14d, 7
+        and r14d, r13d
+        mov r15d, r10d
+        shr r15d, 1
+        and r15d, 60
+        mov r15d, dword[r15 + r12]
+        mov dword[rbp + 4*r14 - 128], r15d
         and r10d, 7
         or r10d, r11d
-        mov r10d, dword[rbx + 4*r10]
-        xor r12d, 1
-        mov dword[rbp + 4*r12 - 128], r10d
+        mov r10d, dword[r12 + 4*r10]
+        xor r14d, 1
+        mov dword[rbp + 4*r14 - 128], r10d
         push 7
         pop r10
-e80_LBB9_71:
+e80_LBB9_70:
         cmp r10d, -1
-        je e80_LBB9_73
+        je e80_LBB9_72
         xor r11d, r11d
         bt r9d, r10d
         setb r11b
@@ -9861,14 +9857,14 @@ e80_LBB9_71:
         mov dword[rdi], r11d
         add rdi, 8
         dec r10d
-        jmp e80_LBB9_71
-e80_LBB9_73:
+        jmp e80_LBB9_70
+e80_LBB9_72:
         inc r8
-        jmp e80_LBB9_69
-e80_LBB9_74:
+        jmp e80_LBB9_68
+e80_LBB9_73:
         inc rax
-        jmp e80_LBB9_67
-e80_LBB9_75:
+        jmp e80_LBB9_66
+e80_LBB9_74:
         push 12
         pop rdi
         mov esi, 410
@@ -9877,7 +9873,7 @@ e80_LBB9_75:
         mov edi, 536
         mov esi, 428
         call present
-e80_LBB9_76:
+e80_LBB9_75:
         mov rdx, qword[rbp - 48]
         sub rdx, qword[rbp - 56]
         push 15
@@ -9888,14 +9884,15 @@ e80_LBB9_76:
         xor r8d, r8d
         call native_call
         test rax, rax
-        lea r15, [help]
+        lea r14, [help]
+        lea r15, [pressed]
         jns e80_LBB9_4
         push 1
         pop rax
-        jmp e80_LBB9_79
-e80_LBB9_78:
+        jmp e80_LBB9_78
+e80_LBB9_77:
         xor eax, eax
-e80_LBB9_79:
+e80_LBB9_78:
         add rsp, 88
         pop rbx
         pop r12
@@ -10084,85 +10081,20 @@ e80_LBB12_6:
 refresh_keys:
         push rbp
         mov rbp, rsp
-        lea rax, [refresh_keys.scans]
-        xor edx, edx
-        lea rsi, [keyboard_rows]
         lea rdi, [pressed]
-        push 1
-        pop r8
-e80_LBB13_1:
-        cmp rdx, 8
-        je e80_LBB13_2
-        mov byte[rdx + rsi], -1
-        mov r9b, -1
+        call zx_matrix_latched
+        lea rdx, [keyboard_rows]
         xor ecx, ecx
-e80_LBB13_20:
-        cmp rcx, 5
-        je e80_LBB13_21
-        movzx r10d, word[rax + 2*rcx]
-        cmp byte[r10 + rdi], 0
-        je e80_LBB13_24
-        mov r10d, r8d
-        shl r10d, cl
-        not r10b
-        and r9b, r10b
-        mov byte[rdx + rsi], r9b
-e80_LBB13_24:
-        inc rcx
-        jmp e80_LBB13_20
-e80_LBB13_21:
+e80_LBB13_1:
+        cmp rcx, 64
+        je e80_LBB13_2
+        mov rsi, rax
+        shr rsi, cl
+        mov byte[rdx], sil
+        add rcx, 8
         inc rdx
-        add rax, 10
         jmp e80_LBB13_1
 e80_LBB13_2:
-        mov r8b, byte[pressed+56]
-        mov al, byte[pressed+54]
-        or al, r8b
-        mov r9b, byte[pressed+312]
-        mov dil, byte[pressed+14]
-        mov r10d, r9d
-        or r10b, dil
-        mov sil, byte[pressed+331]
-        or r10b, sil
-        mov dl, byte[pressed+336]
-        or r10b, dl
-        mov cl, byte[pressed+328]
-        or r10b, cl
-        or r10b, al
-        mov al, byte[pressed+333]
-        or r10b, al
-        je e80_LBB13_4
-        and byte[keyboard_rows], -2
-e80_LBB13_4:
-        or r8b, byte[pressed+285]
-        or r8b, r9b
-        je e80_LBB13_6
-        and byte[keyboard_rows+7], -3
-e80_LBB13_6:
-        cmp byte[pressed+284], 0
-        je e80_LBB13_8
-        and byte[keyboard_rows+6], -2
-e80_LBB13_8:
-        test dil, dil
-        je e80_LBB13_10
-        and byte[keyboard_rows+4], -2
-e80_LBB13_10:
-        test sil, sil
-        je e80_LBB13_12
-        and byte[keyboard_rows+3], -17
-e80_LBB13_12:
-        test dl, dl
-        je e80_LBB13_14
-        and byte[keyboard_rows+4], -17
-e80_LBB13_14:
-        test cl, cl
-        je e80_LBB13_16
-        and byte[keyboard_rows+4], -9
-e80_LBB13_16:
-        test al, al
-        je e80_LBB13_18
-        and byte[keyboard_rows+4], -5
-e80_LBB13_18:
         pop rbp
         ret
 halfcarry_add_table:
@@ -10208,48 +10140,6 @@ e80_L_str_12:
         db 83,97,118,101,32,47,83,67,82,69,69,78,46,83,67,82,63,32,69,110,116,101,114,32,47,32,69,115,99,0
 e80_L_str_13:
         db 82,101,115,101,116,32,116,104,101,32,83,112,101,99,116,114,117,109,63,32,69,110,116,101,114,32,47,32,69,115,99,0
-        align 16
-refresh_keys.scans:
-        dw 42
-        dw 44
-        dw 45
-        dw 46
-        dw 47
-        dw 30
-        dw 31
-        dw 32
-        dw 33
-        dw 34
-        dw 16
-        dw 17
-        dw 18
-        dw 19
-        dw 20
-        dw 2
-        dw 3
-        dw 4
-        dw 5
-        dw 6
-        dw 11
-        dw 10
-        dw 9
-        dw 8
-        dw 7
-        dw 25
-        dw 24
-        dw 23
-        dw 22
-        dw 21
-        dw 28
-        dw 38
-        dw 37
-        dw 36
-        dw 35
-        dw 57
-        dw 29
-        dw 50
-        dw 49
-        dw 48
         align 16
 palette:
         dd 0

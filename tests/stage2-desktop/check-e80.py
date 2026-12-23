@@ -24,8 +24,10 @@ def prepare(work):
     struct.pack_into('<HBB', header, 23, 0xfffc, 1, 6)
     ram = bytearray(49152)
     struct.pack_into('<H', ram, 0xfffc - 0x4000, 0x8000)
-    # Set eight pixels. Read Spectrum row A–G and select red or blue ink.
-    program = bytes.fromhex('f3 3eff 320040 01fefd ed78 cb47 3e42 2002 3e41 320058 18f1')
+    # Red at rest, blue for A in row FD, green only when both Symbol
+    # Shift and N in row 7F are held (the ZX mapping of a PC comma).
+    program = bytes.fromhex('f3 3eff 320040 01fefd ed78 cb47 3e41 280c '
+                            '067f ed78 e60a 3e42 2002 3e44 320058 18e4')
     ram[0x4000:0x4000 + len(program)] = program
     snap = work / 'keys.sna'
     snap.write_bytes(header + ram)
@@ -82,6 +84,9 @@ def check(art):
     runtime['monitor'](art, 'sendkey a 1200')
     color('keyboard press reaches ULA', (0, 0, 255))
     color('keyboard release reaches ULA', (255, 0, 0))
+    runtime['monitor'](art, 'sendkey comma 1200')
+    color('comma presses Symbol Shift and N', (0, 255, 0))
+    color('synthetic chord released', (255, 0, 0))
     pick(1)
     text('Unable to load 48K SNA snapshot')
     color('invalid SNA leaves running machine intact', (255, 0, 0))

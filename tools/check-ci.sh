@@ -110,6 +110,12 @@ run_qemu_desktop() {
     run_check cmm-experiments python3 tests/stage2-desktop/check-cmm-experiments.py --bin-dir "$bin"
     run_check cmm-games python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 the_bus numbers numbers-ru mblocks clicks mine flood
     run_check appplus-paths python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 appplus-choose appplus-volume
+    run_check format python3 tests/stage2-desktop/check-format.py --bin-dir "$bin"
+    run_check tinypy python3 tests/stage2-desktop/check-tinypy.py --bin-dir "$bin"
+    run_check scc python3 tests/stage2-desktop/check-scc.py --bin-dir "$bin"
+    run_check free3d python3 tests/stage2-desktop/check-free3d.py --bin-dir "$bin"
+    run_check keyzxtst python3 tests/stage2-desktop/check-keyzxtst.py --bin-dir "$bin"
+    run_check 3detx60b python3 tests/stage2-desktop/check-3detx60b.py --bin-dir "$bin"
     run_check te-syntax python3 tests/stage2-desktop/check-te-syntax.py --bin-dir "$bin"
     run_check kol-f-edit python3 tests/stage2-desktop/check-kol-f-edit.py --bin-dir "$bin"
     run_check meforth python3 tests/stage2-desktop/check-meforth.py --bin-dir "$bin"

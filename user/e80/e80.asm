@@ -49,6 +49,20 @@ e80_picker:
 .out:
         ret
 
+include '../common/keyboard-layout.inc'
+e80_key_event:
+        mov     edi,SYSTEM_READ_KEY_EVENT
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     eax,edx
+        shl     eax,8
+        jz      .done
+        and     r9d,INPUT_ACTIVITY_NUM
+        or      eax,r9d
+.done:
+        ret
+include '../keyzxtst/key_read.inc'
+
 e80_text:
         jmp     draw_text
 

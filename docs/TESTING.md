@@ -325,7 +325,22 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 
 `python3 tests/stage2-desktop/check-webview-background.py --bin-dir build/fasm2` 在双核 QEMU 验证页面、块和表格单元格的背景像素。用四种颜色构成的 2×2 PNG 检查缩放、负偏移、边框、滚动和平铺。用宿主临时 HTTP 服务重定向样式表，检查相对路径和两个元素共用同一张图片时的实际请求次数。
 
+## 开发工具、格式化与三维演示
+
+在仓库根目录执行 `python3 -B tests/stage2-desktop/check-名称.py --bin-dir build/fasm2`，将名称换成下表的脚本名中间部分。各组使用独立临时盘。
+
+| 名称 | 核对内容 |
+| --- | --- |
+| `tinypy` | 解释器、模块导入、文件和异常，以及上游 91 项数学检查 |
+| `scc` | 命令行、K&R、失败保留旧产物、图形工作区编译运行原版示例 |
+| `format` | 临时卷、裸镜像、MBR、两份 FAT、卷标、写入中取消和空间不足 |
+| `3detx60b` | 宿主渲染参考帧和虚拟机画面、移动、纹理及暂停 |
+| `free3d` | 原版 0.6 纹理采样和键鼠控制 |
+| `keyzxtst` | 键盘矩阵、多键、共享触点和 Num Lock。加 `--usb` 检查关闭 i8042 的 USB 配置 |
+
 ## NetSurf 安装启动器
+
+独立安装器的用例也会检查带空格的包路径、默认下载目录和已有目录保护。测试包中的程序只报告启动参数，浏览器页面渲染不在该组覆盖范围内。
 
 `python3 tests/stage2-desktop/check-netsurf-launcher.py --bin-dir build/fasm2` 从桌面双击图标，验证缺包、拒绝 32 位和损坏的程序、清理临时目录、安装原生包和重启后加载。还会从 WebView 菜单打开当前页面，由包内测试程序在通知中回显收到的地址。此用例不验证浏览器渲染或联网。
 

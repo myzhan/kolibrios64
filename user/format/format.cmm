@@ -1,0 +1,151 @@
+// Formatting Disk Utility, after programs/system/format/format.asm (see NOTICE).
+#include "../lib/gui.h"
+#include "../lib/fs.h"
+#include "../lib/keyboard.h"
+
+enum { PATH_ID=2, SIZE_ID, LABEL_ID, UNIT_ID, MBR_ID, TEMP_ID, FORMAT_ID, EXIT_ID };
+enum { BG=0xe9edf1, INK=0x202020, BLUE=0x245e91, WHITE=0xffffff };
+#include "fat32.cmm"
+static char image[128]="/VOLUME.IMG", size_text[5]="64", volume[12]="KOLIBRIOS";
+static int field=SIZE_ID,unit,slot;
+static bool partition,temporary=true,confirm,replace_all=true;
+static const char *message="Select a free slot or a new image.";
+static const char *units[]={"512 bytes","1024 bytes","2048 bytes","4096 bytes","8192 bytes","16 KiB","32 KiB","64 KiB"};
+static char target[]="/tmp0/";
+static int size_mb() {
+    int mb=0;
+    for (int i=0;size_text[i];i++) mb=10*mb+size_text[i]-'0';
+    return mb;
+}
+static void next_slot() {
+    int used=(int)cmm_call(13,73,0,0,0);
+    for (int i=0;i<10;i++) {
+        slot=(slot+1)%10;
+        if (!(used&(1<<slot))) break;
+    }
+    target[4]='0'+slot;
+}
+static void text(int x,int y,const char *s,dword ink=INK) { WriteText(x,y,0x90,ink,s); }
+static void button(int id,int x,int y,int w,const char *caption,bool active=false) {
+    DefineButton(x,y,w,24,id,active ? BLUE : 0xd3dce6);
+    text(x+8,y+4,caption,active ? WHITE : INK);
+}
+static void box(int id,int x,int y,int width,const char *s) {
+    int n=(int)cmm_length(s);
+    int start=n>(width-12)/8 ? n-(width-12)/8 : 0;
+    DefineButton(x,y,width,24,id,field==id && replace_all ? 0xc8e4ff : WHITE);
+    text(x+4,y+4,s+start);
+    if (field==id) DrawBar(x+5+8*(n-start),y+4,1,16,BLUE);
+}
+static void draw() {
+    DefineAndDrawWindow(100,88,400,366,WINDOW_NORMAL,BG,"Formatting Disk Utility",0);
+    text(16,14,"Storage device");
+    button(TEMP_ID,16,38,174,"Temporary volume",temporary);
+    button(PATH_ID,202,38,180,"Disk image",!temporary);
+    if (temporary) button(10,16,72,366,target);
+    else box(11,16,72,366,image);
+    text(16,112,"Size in MiB");
+    box(SIZE_ID,228,108,154,size_text);
+    text(16,146,"File system");
+    text(232,146,"FAT32",BLUE);
+    text(16,178,"Allocation unit size");
+    text(16,210,"Volume label");
+    if (temporary) {
+        text(232,178,units[0]);
+        text(232,210,"Automatic");
+        text(16,246,"Temporary storage only. 33-1024 MiB.");
+    } else {
+        button(UNIT_ID,228,174,154,units[unit]);
+        box(LABEL_ID,228,206,154,volume);
+        button(MBR_ID,16,238,366,partition ? "[x] MBR partition table" : "[ ] MBR partition table");
+    }
+    text(16,276,message,BLUE);
+    button(FORMAT_ID,16,308,174,confirm ? "Confirm" : "Format",true);
+    button(EXIT_ID,202,308,180,confirm ? "Cancel" : "Close");
+}
+static void submit() {
+    int mb=size_mb();
+    if (!temporary && (image[0]!='/' || !image[1])) {message="Enter an absolute file path.";return;}
+    if (temporary && (mb<33 || mb>1024)) {message="Choose 33 to 1024 MiB.";return;}
+    if (!temporary && !geometry(mb,unit,partition)) {message="Check size and FAT32 allocation unit.";return;}
+    if (!temporary && file_exists(image)) {confirm=false;message="File already exists.";return;}
+    if (!confirm) {
+        confirm=true;
+        message=temporary ? "Create a new temporary volume?" : "Create a new zero-filled disk image?";
+        return;
+    }
+    confirm=false;
+    if (temporary) {
+        int rc=(int)cmm_call(13,73,2,slot,mb);
+        message=rc ? "Cannot create volume. Check slot and RAM." : "Temporary volume created.";
+    } else {
+        int rc=create_image(image,volume);
+        message=!rc ? "FAT32 image created." : rc==-1000 ? "Cancelled." : rc==-4 ? "File already exists." : "Image not created. Check path and space.";
+    }
+}
+static void action(int id) {
+    if (id==1 || id==EXIT_ID) {
+        if (!confirm) ExitProcess();
+        confirm=false;
+        message="Cancelled.";
+        return;
+    }
+    if (id==FORMAT_ID) {submit();return;}
+    confirm=false;
+    message="Existing files and volumes are protected.";
+    if (id==TEMP_ID || id==PATH_ID) {
+        temporary=id==TEMP_ID;
+        field=temporary ? SIZE_ID : 11;
+    } else if (id==10) next_slot();
+    else if (id==UNIT_ID) unit=(unit+1)%8;
+    else if (id==MBR_ID) partition=!partition;
+    else if (id==SIZE_ID || id==11 || id==LABEL_ID) field=id;
+    replace_all=true;
+}
+static void keyboard() {
+    GetKey();
+    int scan=key_scancode;
+    if (scan&128) return;
+    if (scan==1) {action(EXIT_ID);return;}
+    if (scan==28) {submit();return;}
+    if (confirm) return;
+    if (scan==15) {
+        action(temporary ? SIZE_ID : field==11 ? SIZE_ID : field==SIZE_ID ? LABEL_ID : 11);
+        return;
+    }
+    if ((cmm_key>>40)&4) {if (scan==30) replace_all=true;return;}
+    char *buf=field==SIZE_ID ? size_text : field==LABEL_ID ? volume : image;
+    int cap=field==SIZE_ID ? 4 : field==LABEL_ID ? 11 : 127;
+    int n=replace_all ? 0 : (int)cmm_length(buf);
+    int c=key_ascii;
+    if (scan==14 || scan==83) {if (n) n--;}
+    else {
+        if (c<32 || c>=127 || n>=cap) return;
+        if (field==SIZE_ID && (c<'0'||c>'9')) return;
+        if (field==LABEL_ID) {
+            if (c>='a' && c<='z') c-=32;
+            if (!((c>='A' && c<='Z') || (c>='0' && c<='9') || c=='_' || c=='-' || (n && c==' '))) return;
+        }
+        buf[n++]=(char)c;
+    }
+    buf[n]=0;
+    replace_all=false;
+}
+void main(char *args) {
+    slot=9;
+    next_slot();
+    if (args && *args) {
+        int i=0;
+        while (args[i] && i<127) {image[i]=args[i]; i++;}
+        image[i]=0;
+        if (args[i]) image[0]=0;
+        temporary=false;
+    }
+    SetEventMask(EVM_REDRAW+EVM_BUTTON+EVM_KEY);
+    loop() {
+        draw();
+        int event=WaitEvent();
+        if (event==evKey) keyboard();
+        else if (event==evButton) action(GetButtonID());
+    }
+}

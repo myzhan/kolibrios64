@@ -1,5 +1,22 @@
 ; Cast one fixed-point ray per screen column. R12 points to its first pixel,
 ; R13D is the column, R14 and R15 point into the original indexed textures.
+if defined FREE3D06
+        TEX_BITS = 7
+else
+        TEX_BITS = 6
+end if
+TEX_SIDE = 1 shl TEX_BITS
+
+; Free3D 0.6 rounds projections to nearest, with ties rounded down.
+macro project divisor
+        div     divisor
+        if defined FREE3D06
+                add     edx, edx
+                cmp     divisor, edx
+                adc     eax, 0
+        end if
+end macro
+
 draw_maze:
         lea     r12, [frame]
         xor     r13d, r13d
@@ -18,10 +35,15 @@ draw_maze:
         mov     edx, [player_y]
         mov     [ray_x], eax
         mov     [ray_y], edx
+if ~ defined FREE3D06
         mov     dword [stride_steps], 1
+end if
         mov     dword [last_floor], CLIENT_H
         xor     ebp, ebp
 .march:
+if defined FREE3D06
+        inc     ebp                    ; v0.6 disables stride doubling to avoid shimmer
+else
         add     ebp, [stride_steps]
         cmp     ebp, 32
         je      .double
@@ -34,9 +56,10 @@ draw_maze:
         shl     dword [step_x], 1
         shl     dword [step_y], 1
 .floor:
+end if
         mov     eax, 32000
         xor     edx, edx
-        div     ebp
+        project ebp
         mov     [wall_height], eax
         lea     ebx, [eax + 240]
         cmp     ebx, CLIENT_H
@@ -44,8 +67,9 @@ draw_maze:
         cmp     ebx, [last_floor]
         jae     .advance
         call    tex_coords
-        shl     edx, 6
-        lea     ecx, [rdx + rax + 4096] ; original second texture is the floor
+        shl     edx, TEX_BITS
+        ; The original keeps six-bit fractions and doubles X on 128px tiles.
+        lea     ecx, [rdx + rax*(TEX_SIDE/64) + TEX_SIDE*TEX_SIDE]
         movzx   ecx, byte [r14 + rcx]
         mov     edx, [r15 + rcx*4]
         mov     eax, 81
@@ -77,7 +101,7 @@ draw_maze:
         test    ecx, ecx
         jz      .march
         dec     ecx
-        shl     ecx, 12
+        shl     ecx, 2*TEX_BITS
         mov     [wall_index], ecx
 
         ; The original averages the previous five columns on the near floor.
@@ -115,7 +139,12 @@ draw_maze:
 
         call    tex_coords
         add     eax, edx
+if defined FREE3D06
+        ; The wall lookup also doubles X, carrying into the next row.
+        add     eax, eax
+else
         and     eax, 63
+end if
         add     eax, [wall_index]
         mov     r8d, eax               ; texture column and bank
         mov     r9d, [wall_height]
@@ -127,20 +156,23 @@ draw_maze:
         xor     eax, eax
         test    ecx, ecx
         cmovs   ecx, eax
-        mov     r10d, 64
+        mov     r10d, TEX_SIDE
         cmp     ebx, CLIENT_H
         jb      .wall
         lea     eax, [ebx - CLIENT_H + 1]
-        shl     eax, 6
+        shl     eax, TEX_BITS
         add     r10d, eax
         mov     ebx, CLIENT_H - 1
 .wall:
         mov     eax, r10d
         xor     edx, edx
-        div     r9d
-        and     eax, 63
-        shl     eax, 6
+        project r9d
+        and     eax, TEX_SIDE-1
+        shl     eax, TEX_BITS
         add     eax, r8d
+if defined FREE3D06
+        and     eax, 8*TEX_SIDE*TEX_SIDE-1  ; wrap carry at the end of the atlas
+end if
         movzx   edx, byte [r14 + rax]
         mov     edx, [r15 + rdx*4]
         mov     eax, 51
@@ -149,7 +181,7 @@ draw_maze:
         call    darken
         imul    edi, ebx, STRIDE
         mov     [r12 + rdi], edx
-        add     r10d, 64
+        add     r10d, TEX_SIDE
         dec     ebx
         cmp     ebx, ecx
         jge     .wall

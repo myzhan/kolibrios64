@@ -1,0 +1,101 @@
+// Workbench layout from programs/develop/scc/SCC.ASM.
+#include "../lib/gui.h"
+#include "../lib/fs.h"
+#include "../lib/keyboard.h"
+#include "compiler.cmm"
+
+static char directory[PATH_SIZE]="/KOLIBRIOS/DEVELOP/SCC/EXAMPLE/";
+static char filename[PATH_SIZE]="EXAMPLE";
+static int focus=0,replace=1;
+static void reset() {
+    input[0]=output[0]=command[0]=0;
+    row=col=compiled=0;
+    for (int i=0;i<12;i++) log_lines[i][0]=0;
+}
+static void draw_field(int index,const char *s) {
+    int y=14+index*30,n=(int)cmm_length(s);
+    DrawBar(78,y,388,24,0);
+    DrawBar(78,y+23,388,1,index==focus ? 0x00ffff : 0x999999);
+    if (n>47) s+=n-47;
+    WriteText(84,y+4,0x90,0x00ffff,s);
+}
+static void draw() {
+    DefineAndDrawWindow(192,170,600,316,WINDOW_NORMAL,0x20242b,"Small C compiler for KolibriOS64",0);
+    DrawCaptButton(10,14,66,23,3,0x6688dd,0xffffff,"Path ->");
+    DrawCaptButton(10,44,66,23,4,0x6688dd,0xffffff,"File ->");
+    DrawCaptButton(476,14,114,24,2,0x6688dd,0xffffff,"F5 Compile");
+    DrawCaptButton(476,44,114,24,5,compiled ? 0x6688dd : 0x454b57,0xffffff,"F6 Run");
+    draw_field(0,directory);
+    draw_field(1,filename);
+    DrawBar(10,80,580,204,0x303030);
+    for (int i=0;i<=row;i++) WriteText(16,86+i*16,0x90,0xffffff,log_lines[i]);
+    WriteText(10,292,0x90,0xa4c7ea,"Tab selects a field   Enter compiles   Ctrl+A replaces   Esc closes");
+}
+static void build() {
+    reset();
+    monitor=1;
+    int len=(int)cmm_length(directory);
+    if (!*filename || !append(input,directory,PATH_SIZE) ||
+        (len && input[len-1]!='/' && !append(input,"/",PATH_SIZE)) ||
+        !append(input,filename,PATH_SIZE)) {
+        error_msg("invalid input path");
+        return;
+    }
+    compile();
+}
+static void workbench() {
+    report("Small C for KolibriOS64\r\n");
+    report("Copyright 1982-1998 J. E. Hendrix, H T Walheim\r\n");
+    report("KolibriOS port 2008 - jacekm.pl@gmail.com\r\n\r\n");
+    report("Press F5 to build the original example.");
+    SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
+    loop() {
+        draw();
+        int event=WaitEvent(),id=0;
+        if (event==evButton) id=GetButtonID();
+        if (event==evMouse) {
+            mouse.get();
+            if ((mouse.buttons&0x100) && mouse.x>=78 && mouse.x<466 && mouse.y>=14 && mouse.y<68)
+                id=mouse.y<42 ? 3 : 4;
+        }
+        if (event==evKey) {
+            GetKey();
+            int scan=key_scancode;
+            if (scan&128) continue;
+            if (scan==1) return;
+            if (scan==63 || scan==28) id=2;
+            else if (scan==64) id=5;
+            else if (scan==15) id=focus ? 3 : 4;
+            else if (scan==30 && ((cmm_key>>40)&4)) replace=1;
+            else if (scan==14 || (key_ascii>=32 && key_ascii<127 && key_ascii!=34)) {
+                char *s=focus ? filename : directory;
+                int n=replace ? 0 : (int)cmm_length(s);
+                if (scan==14) { if (n) --n; }
+                else if (n<PATH_SIZE-1) s[n++]=key_ascii;
+                s[n]=0;
+                replace=compiled=0;
+            }
+        }
+        if (id==1) return;
+        if (id==2) build();
+        if (id==3 || id==4) { focus=id-3; replace=1; }
+        if (id==5 && compiled && RunProgram(output,"")<0) error_msg("cannot launch output");
+    }
+}
+void main(char *args) {
+    attached=cmm_call(14,2,0,0,0)==1;
+    if (!attached) {
+        if (!args || !*args) { workbench(); return; }
+        const char *prefix="--exec /PROGRAMS/SCC.BIN ";
+        if (cmm_length(args)+cmm_length(prefix)>=sizeof(command)) return;
+        *put(put(command,prefix),args)=0;
+        RunProgram("/PROGRAMS/TERM.BIN",command);
+        return;
+    }
+    if (!args || !*args || same(args,"-h") || same(args,"--help")) {
+        report("Small C for KolibriOS64\r\nscc [-m] [-dNAME[=value]] [-I dir] [-o output.bin] source[.c]\r\n");
+        return;
+    }
+    int status=ask(args) ? compile() : error_msg("usage: scc [-o output.bin] source.c");
+    cmm_call(0,status,0,0,0);
+}
