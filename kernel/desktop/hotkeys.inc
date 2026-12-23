@@ -57,6 +57,7 @@ desktop_hotkey_input:
         mov     eax,[desktop_hotkey_mods]
         bts     [desktop_hotkey_mods], edx
         jc      .pass
+        mov     byte [desktop_layout_pending],0
         call    app_hotkey_modifier
         jc      .consume
         mov     ecx,[desktop_hotkey_mods]
@@ -73,11 +74,20 @@ desktop_hotkey_input:
         test    eax,12
         jnz     .pass
 .cycle_layout:
-        call    desktop_keyboard_cycle
+        ; A bare chord changes layout on release. Ctrl+Shift+S and other
+        ; application shortcuts must keep the current keymap.
+        mov     byte [desktop_layout_pending],1
         jmp     .pass
 .release_modifier:
         btr     [desktop_hotkey_mods], edx
         jnc     .pass
+        cmp     byte [desktop_layout_pending],0
+        je      .notify_release
+        mov     byte [desktop_layout_pending],0
+        push    rdx
+        call    desktop_keyboard_cycle
+        pop     rdx
+.notify_release:
         call    app_hotkey_modifier
         pushfq
         cmp     edx,4
@@ -97,6 +107,7 @@ desktop_hotkey_input:
         movzx   edx, byte [rcx + rax]
         test    r10b, INPUT_SCANCODE_BREAK
         jnz     .release
+        mov     byte [desktop_layout_pending],0
         cmp     edx, 3                 ; a held built-in volume chord may repeat
         je      .repeat_volume
         test    edx, edx

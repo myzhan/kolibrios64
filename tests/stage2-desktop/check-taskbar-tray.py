@@ -69,6 +69,8 @@ def check_original_settings(work, bin_dir):
             HW['wait_frame'](guest, 'original-layout-' + value, lambda f: classic_label(f, value))
 
         layout('It')
+        ui.key('ctrl-shift-s')
+        layout('It')
         ui.key('shift-shift_r')
         layout('De')
         ui.key('ctrl-shift')

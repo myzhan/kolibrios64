@@ -134,6 +134,7 @@ desktop_hotkey_captured dd 0
 desktop_hotkey_mods dd 0
 desktop_super_down dd 0
 desktop_super_used db 0
+desktop_layout_pending db 0
 desktop_switch_release_pending db 0
 align 8
 desktop_switch_release_at dd 0
