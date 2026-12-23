@@ -318,6 +318,10 @@ mm_probe_manifest:
         dq      MM_BOOTINFO_FLAG_INITRAMFS
         dq      MM_BOOTINFO_FLAG_EFI_RESET
         dq      MM_BOOTINFO_FLAG_ABIT_BOARD
+        dq      MM_BOOTINFO_FLAG_RAMDISK_SPLIT
+        dq      MM_BOOTINFO.initramfs_tail_addr
+        dq      MM_RAMDISK_SPLIT_BYTES
+        dq      MM_RAMDISK_CHUNK_BYTES
         dq      MM_BOOTINFO_FLAG_KNOWN
         dq      MM_GOP_PIXEL_FORMAT_MAX
 
@@ -697,7 +701,7 @@ fx_fbfmt2_boot:
 ; fixture 23: an unknown flag bit must be refused
 align 8
 fx_fbunk_boot:
-        fx_bootinfo_f fx_stride40_map, fx_stride40_end - fx_stride40_map, 40, 4, 0x41, 0, 0, 0, 0, 0, 0
+        fx_bootinfo_f fx_stride40_map, fx_stride40_end - fx_stride40_map, 40, 4, 0x81, 0, 0, 0, 0, 0, 0
 
 ; fixture 24: GOP fields without the framebuffer flag must be refused
 align 8

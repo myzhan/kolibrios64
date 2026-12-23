@@ -127,7 +127,6 @@ app_colors:
         db SC_MAX_SIZE - SC_BASE_SIZE dup 0
         align 8
 app_screen_readback:  rd SCREEN_READ_MAX_PIXELS
-app_screen_capture:   rd APP_SCREEN_W * APP_SCREEN_H
 app_screen_owner:     dq 0
 app_capture_width:    dd 0
 app_capture_height:   dd 0
@@ -145,7 +144,6 @@ app_cursor_composite:   rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
         align 8
 app_cursor_serial:      dq 0
 app_cursor_staging:     rd WINDOW_CURSOR_MAX * WINDOW_CURSOR_MAX
-app_fullscreen_pixels: rd APP_SCREEN_W * APP_SCREEN_H
 app_fullscreen_owner: dq 0
 app_fullscreen_buffer: dq 0
 app_fullscreen_width: dd 0

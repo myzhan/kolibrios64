@@ -46,7 +46,9 @@ DRIVE_NUMBER = 0x80
 
 DEFAULT_SIZE_MIB = 34
 DESKTOP_SIZE_MIB = 42  # minimum for automatic desktop images
-DESKTOP_RESERVE_BYTES = 3 * 1024 * 1024  # uncompressed EasyShot capture
+# Replacing a full-screen wallpaper keeps the previous cache until commit.
+# Include both KBG headers, cluster rounding and space for settings.
+DESKTOP_RESERVE_BYTES = 2 * (1024 * 768 * 4 + 512) + 64 * 1024
 BOOT_LIMIT_MIB = 64
 
 
@@ -223,14 +225,17 @@ def prepare_directory(node):
     return slots
 
 
-def build_image(size_mib=None, manifest=None, *,
+def build_image(size_mib=None, manifest=None, *, data_reserve_bytes=None,
                 include_roms=True, diagnostic_big=False, hidden_sectors=HIDDEN_SECTORS,
                 writable_paths=("/SETTINGS/SYSTEM.INI", "/SETTINGS/NETWORK.INI",
                                 "/SYS/SETTINGS/ASSOC.INI", "/SETTINGS/ASSOC.INI", "/SETTINGS/LANG.INI", "/SETTINGS/APP.INI",
                                 "/SETTINGS/KFAR.INI", "/SETTINGS/KEYMAP.KEY", "/SETTINGS/TASKBAR.INI", "/SYS/SETTINGS/APPICONS.INI", "/SYS/NOTES.TXT",
                                 "/SETTINGS/ICON.INI", "/SETTINGS/APP_PLUS.INI", "/SYS/SETTINGS/DOCKY.INI",
                                 "/EXAMPLE.CMD")):
-    # Full desktop fixtures need the same space as the packaged RAM disk.
+    # Data disks for tests can contain entire other disks and never enter
+    # the EFI loader. Size them from the actual directory tree as well.
+    if data_reserve_bytes is not None and (size_mib is not None or data_reserve_bytes < 0):
+        raise BuildError("automatic data disk reserve requires a nonnegative value and no fixed size")
     # Keep the frozen geometry of minimal images and all explicit sizes.
     desktop = size_mib is None and manifest and any(
         path.upper() == "/PROGRAMS/SYSPANEL.BIN" for path in manifest)
@@ -266,7 +271,7 @@ def build_image(size_mib=None, manifest=None, *,
                 tree.add_file(parts, host.read_bytes(), 0 if image_path.upper() in writable else ATTR_READ_ONLY)
 
     root_slots = prepare_directory(tree.root)
-    if desktop:
+    if desktop or data_reserve_bytes is not None:
         # Count clusters after long-name allocation. Each directory also
         # needs a volume label (root) or dot and dot-dot entries (children).
         def required(node, slots, unit):
@@ -278,8 +283,9 @@ def build_image(size_mib=None, manifest=None, *,
                     count += (len(child["data"]) + unit - 1) // unit
             return count
 
-        while (geo["clusters"] - required(tree.root, root_slots + 1, cb)) * cb < DESKTOP_RESERVE_BYTES:
-            if size_mib >= BOOT_LIMIT_MIB:
+        reserve = DESKTOP_RESERVE_BYTES if data_reserve_bytes is None else data_reserve_bytes
+        while (geo["clusters"] - required(tree.root, root_slots + 1, cb)) * cb < reserve:
+            if data_reserve_bytes is None and size_mib >= BOOT_LIMIT_MIB:
                 raise BuildError("desktop and screenshot reserve exceed the loader RAM disk limit")
             size_mib += 1
             geo = pick_geometry(size_mib)

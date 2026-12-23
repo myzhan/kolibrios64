@@ -363,7 +363,7 @@ endp
 ; out
 ; lf_read_size = number of bytes actually read
 ; a short read is a fatal error, the caller never sees one
-proc load_file uses r12
+proc load_file uses r12 r13 r14
         mov     [lf_root], rcx
         mov     [lf_name], rdx
         mov     [lf_buffer], r8
@@ -377,6 +377,20 @@ proc load_file uses r12
         jz      .opened
         fstcall boot_fail_status, msg_error_open_file, rax
 .opened:
+if ~ defined K64_SMOKE_TEST
+        ; Only a split RAM disk continues into further buffers.
+        xor     r14d, r14d
+        lea     r13, [ramdisk_tail]
+        cmp     qword [r13], 0
+        je      .read_extent
+        mov     rax, [lf_name]
+        lea     rdx, [ramdisk_path]
+        cmp     rax, rdx
+        jne     .read_extent
+        mov     r14, [ramdisk_size]
+        sub     r14, K64_RAMDISK_SPLIT_BYTES
+end if
+.read_extent:
         mov     rax, [lf_expected]
         mov     [lf_read_size], rax
         mov     r10, [file_handle]
@@ -384,6 +398,27 @@ proc load_file uses r12
         mov     r8, [lf_buffer]
         fstcall qword [r10 + EFI_FILE_PROTOCOL.Read], r10, rdx, r8
         mov     r12, rax
+if ~ defined K64_SMOKE_TEST
+        ; Keep the file open and validate each read, including the
+        ; exact (possibly shorter) byte count in the last extent.
+        test    r12, r12
+        jnz     .close
+        test    r14, r14
+        jz      .close
+        mov     rax, [lf_read_size]
+        cmp     rax, [lf_expected]
+        jne     .close
+        mov     rax, [r13]
+        mov     [lf_buffer], rax
+        add     r13, 8
+        mov     eax, K64_RAMDISK_CHUNK_BYTES
+        cmp     r14, rax
+        cmovb   rax, r14
+        mov     [lf_expected], rax
+        sub     r14, rax
+        jmp     .read_extent
+.close:
+end if
         fstcall close_file
         test    r12, r12
         jz      .read_ok
@@ -1625,6 +1660,14 @@ if ~ defined K64_SMOKE_TEST
         mov     rax, [ramdisk_base]
         mov     qword [bootinfo + K64BOOTINFO.initramfs_addr], rax
         or      qword [bootinfo + K64BOOTINFO.flags], K64BOOTINFO_FLAG_INITRAMFS
+        mov     rax, [ramdisk_tail]
+        test    rax, rax
+        jz      .no_ramdisk
+        repeat 7
+                mov     rax, qword [ramdisk_tail + (%-1)*8]
+                mov     qword [bootinfo + K64BOOTINFO.reserved + (%-1)*8], rax
+        end repeat
+        or      qword [bootinfo + K64BOOTINFO.flags], K64BOOTINFO_FLAG_RAMDISK_SPLIT
 .no_ramdisk:
 end if
         fstcall efi_puts, msg_bootinfo
@@ -1655,7 +1698,7 @@ endp
 
 if ~ defined K64_SMOKE_TEST
 ; Allocate LoaderData below the low identity map and before the map snapshot.
-proc load_boot_ramdisk uses r12
+proc load_boot_ramdisk uses r12 r13 r14
         mov     qword [ramdisk_size], 0
         fstcall get_file_size, [volume_root], ramdisk_path, 1
         cmp     rax, -1
@@ -1678,6 +1721,38 @@ proc load_boot_ramdisk uses r12
             EFI_LOADER_DATA, r12, ramdisk_base
         test    rax, rax
         jz      .read
+        ; Some firmware maps leave enough free pages but no single extent
+        ; large enough for both the kernel and the full desktop volume.
+        cmp     qword [ramdisk_size], K64_RAMDISK_SPLIT_BYTES
+        jbe     .allocation_error
+        mov     rax, IDENTITY_MAP_LIMIT - 1
+        mov     [ramdisk_base], rax
+        mov     r10, [efi_table]
+        mov     r10, [r10 + EFI_SYSTEM_TABLE.BootServices]
+        fstcall qword [r10 + EFI_BOOT_SERVICES.AllocatePages], EFI_ALLOCATE_MAX_ADDRESS, \
+            EFI_LOADER_DATA, K64_RAMDISK_SPLIT_BYTES / PAGE_SIZE, ramdisk_base
+        test    rax, rax
+        jnz     .allocation_error
+        sub     r12, K64_RAMDISK_SPLIT_BYTES / PAGE_SIZE
+        lea     r13, [ramdisk_tail]
+.chunk:
+        mov     rax, IDENTITY_MAP_LIMIT - 1
+        mov     [r13], rax
+        mov     r14d, K64_RAMDISK_CHUNK_BYTES / PAGE_SIZE
+        cmp     r12, r14
+        cmovb   r14, r12
+        mov     r10, [efi_table]
+        mov     r10, [r10 + EFI_SYSTEM_TABLE.BootServices]
+        fstcall qword [r10 + EFI_BOOT_SERVICES.AllocatePages], EFI_ALLOCATE_MAX_ADDRESS, \
+            EFI_LOADER_DATA, r14, r13
+        test    rax, rax
+        jnz     .allocation_error
+        add     r13, 8
+        sub     r12, r14
+        jnz     .chunk
+        fstcall load_file, [volume_root], ramdisk_path, [ramdisk_base], K64_RAMDISK_SPLIT_BYTES
+        jmp     .done
+.allocation_error:
         fstcall boot_fail_status, msg_error_allocate_pages, rax
 .read:
         fstcall load_file, [volume_root], ramdisk_path, [ramdisk_base], [ramdisk_size]
@@ -1846,6 +1921,7 @@ lf_read_size            dq ?
 kernel_header_buf        KERNEL64_HEADER
 if ~ defined K64_SMOKE_TEST
 ramdisk_base             dq ?
+ramdisk_tail             dq 7 dup 0
 ramdisk_size             dq ?
 end if
 kernel_file_size         dq ?

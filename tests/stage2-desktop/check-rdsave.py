@@ -39,12 +39,17 @@ def check(art, target, source):
     for key in ('1', 'shift-semicolon', 'slash', 'r', 'd', 'dot', 'i', 'm', 'g'):
         d.key(key)
     d.click(200+154,224+77)
+    # The cursor tail covers two pixels of the status line after clicking Save.
+    d.move(680, 490)
     d.wait('completed live RAM disk export', lambda f: message(f, 'RAM-drive saved successfully'),
            timeout=420, interval=1)
     fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']
     payload = fat(target.read_bytes()).read('/RD.IMG')
-    if payload != source.read_bytes():
-        raise ValueError('exported image differs from the complete EFI source image')
+    expected = source.read_bytes()
+    if payload != expected:
+        offset = next((i for i,(a,b) in enumerate(zip(payload, expected)) if a != b),
+                      min(len(payload), len(expected)))
+        raise ValueError(f'RAM image mismatch at {offset:#x}, sizes {len(payload)} / {len(expected)}')
     print(f'PASS: distinct FAT32 media, self-save rejection and {len(payload)} exact bytes')
 
 

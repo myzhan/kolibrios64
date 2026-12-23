@@ -125,9 +125,7 @@ def check(work, bin_dir):
         manifest['/' + name] = path
     disk = work / 'desktop.img'
     # Preserve the desktop volume's free space as the movie corpus grows.
-    extra = sum(len(movie) for _, movie in movies)
-    size = BUILDER['DESKTOP_SIZE_MIB'] + (extra + 1048575) // 1048576
-    disk.write_bytes(BUILDER['build_image'](size, manifest=manifest)[0])
+    disk.write_bytes(BUILDER['build_image'](manifest=manifest, data_reserve_bytes=3<<20)[0])
     audio = work / 'playback.wav'
     pixel = VOLUME['desktop']['pixels']
     with VOLUME['machine'](work / 'guest', bin_dir, disk, audio) as ui:

@@ -110,7 +110,8 @@ BOOTINFO_FLAG_RSDP = 0x04
 BOOTINFO_FLAG_INITRAMFS = 0x08
 BOOTINFO_FLAG_EFI_RESET = 0x10
 BOOTINFO_FLAG_ABIT_BOARD = 0x20
-BOOTINFO_FLAG_KNOWN = 0x3F
+BOOTINFO_FLAG_RAMDISK_SPLIT = 0x40
+BOOTINFO_FLAG_KNOWN = 0x7F
 GOP_PIXEL_RGBX8888 = 0
 GOP_PIXEL_BGRX8888 = 1
 GOP_PIXEL_BITMASK = 2
@@ -298,7 +299,11 @@ EXPECT_CONSTANTS = {
     'MM_BOOTINFO_FLAG_INITRAMFS': 0x08,
     'MM_BOOTINFO_FLAG_EFI_RESET': 0x10,
     'MM_BOOTINFO_FLAG_ABIT_BOARD': 0x20,
-    'MM_BOOTINFO_FLAG_KNOWN': 0x3F,
+    'MM_BOOTINFO_FLAG_RAMDISK_SPLIT': BOOTINFO_FLAG_RAMDISK_SPLIT,
+    'MM_BOOTINFO.initramfs_tail_addr': 152,
+    'MM_RAMDISK_SPLIT_BYTES': 36 * 1024 * 1024,
+    'MM_RAMDISK_CHUNK_BYTES': 4 * 1024 * 1024,
+    'MM_BOOTINFO_FLAG_KNOWN': BOOTINFO_FLAG_KNOWN,
     'MM_GOP_PIXEL_FORMAT_MAX': 2,
     'MM_USER_VA_BASE': 0x100400000,
     'MM_USER_VA_LIMIT': 0x100800000,
@@ -382,7 +387,8 @@ kern_pml4 kern_pt
 vmm_map_mmio MM_MMIO_LAPIC_VA MM_MMIO_FLAGS MM_CORE_TEST_SLOT
 mmio_count mmio_table
 MM_BOOTINFO_FLAG_MAP MM_BOOTINFO_FLAG_FRAMEBUFFER MM_BOOTINFO_FLAG_RSDP
-MM_BOOTINFO_FLAG_INITRAMFS MM_BOOTINFO_FLAG_EFI_RESET MM_BOOTINFO_FLAG_ABIT_BOARD MM_BOOTINFO_FLAG_KNOWN MM_GOP_PIXEL_FORMAT_MAX
+MM_BOOTINFO_FLAG_INITRAMFS MM_BOOTINFO_FLAG_EFI_RESET MM_BOOTINFO_FLAG_ABIT_BOARD MM_BOOTINFO_FLAG_RAMDISK_SPLIT
+MM_BOOTINFO.initramfs_tail_addr MM_RAMDISK_SPLIT_BYTES MM_RAMDISK_CHUNK_BYTES MM_BOOTINFO_FLAG_KNOWN MM_GOP_PIXEL_FORMAT_MAX
 vmm_map_user_page MM_USER_VA_BASE MM_USER_VA_LIMIT MM_USER_VA_SIZE
 MM_USER_CODE_BASE MM_USER_CODE_SIZE MM_USER_DATA_BASE MM_USER_DATA_SIZE
 MM_USER_STACK_SIZE MM_USER_PML4_SLOT MM_USER_PDPT_INDEX MM_USER_TABLE_BUDGET
@@ -824,7 +830,7 @@ def mm_params_validate(mem, ip):
     return OK
 
 
-def mm_bootmap_build(chk, mem, state, ip):
+def mm_bootmap_build(chk, mem, state, ip, runtime_disk=False):
     status = mm_params_validate(mem, ip)
     if status != OK:
         return status
@@ -848,9 +854,23 @@ def mm_bootmap_build(chk, mem, state, ip):
         return EINVAL
     if not flags & BOOTINFO_FLAG_MAP:
         return EINVAL
-    # features without an implementation must stay explicit zeros
-    if (mem.q(b + 120) or mem.q(b + 128) or mem.q(b + 136)
-            or flags & BOOTINFO_FLAG_EFI_RESET or mem.q(b + 144)):
+    if mem.q(b + 120) or flags & BOOTINFO_FLAG_EFI_RESET or mem.q(b + 144):
+        return EINVAL
+    # The hosted probe runs without a disk. The runtime fixture additionally
+    # models its scatter list, in the existing seven reserved qwords.
+    extents = []
+    split = bool(flags & BOOTINFO_FLAG_RAMDISK_SPLIT)
+    if runtime_disk and flags & BOOTINFO_FLAG_INITRAMFS:
+        total = mem.q(b + 136)
+        if total == 0 or total > 64 << 20 or total % 512:
+            return EINVAL
+        head = (36 << 20) if split else total
+        if split and total <= head:
+            return EINVAL
+        extents.append((mem.q(b + 128), head))
+        for i, start in enumerate(range(head, total, 4 << 20)):
+            extents.append((mem.q(b + 152 + 8*i), min(4 << 20, total - start)))
+    elif split or mem.q(b + 128) or mem.q(b + 136):
         return EINVAL
     if not flags & BOOTINFO_FLAG_FRAMEBUFFER:
         features = 0
@@ -873,7 +893,7 @@ def mm_bootmap_build(chk, mem, state, ip):
         # size >= pixels_per_line * height * 4, the 32bpp budget
         if fb_size < pitch * height * 4:
             return EINVAL
-    for i in range(7):
+    for i in range(max(0, len(extents) - 1), 7):
         if mem.q(b + 152 + i * 8):
             return EINVAL
 
@@ -942,6 +962,19 @@ def mm_bootmap_build(chk, mem, state, ip):
         if ranges[i - 1][1] > ranges[i][0]:
             return EINVAL
 
+    occupied = [(kstart, kend), (b, b + BOOTINFO_SIZE), (map_addr, map_addr + map_size)]
+    for start, size in extents:
+        end = start + size
+        if start < 0x100000 or start % PAGE_SIZE or end > PHYS_LIMIT:
+            return EINVAL
+        if any(start < hi and end > lo for lo, hi in occupied):
+            return EINVAL
+        if not any(mem.d(d) == 2 and mem.q(d+8) <= start and
+                   end <= mem.q(d+8) + mem.q(d+24)*PAGE_SIZE
+                   for d in range(map_addr, map_addr + map_size, stride)):
+            return EINVAL
+        occupied.append((start, end))
+
     # only conventional WB memory without a reserved attribute is ours
     for index in range(count):
         desc = map_addr + index * stride
@@ -962,6 +995,8 @@ def mm_bootmap_build(chk, mem, state, ip):
     mm_pin_range(state, state.boot['kernel'][0], state.boot['kernel'][1])
     mm_pin_range(state, boot_phys & ~(PAGE_SIZE - 1), boot_phys + BOOTINFO_SIZE)
     mm_pin_range(state, map_addr & ~(PAGE_SIZE - 1), map_addr + map_size)
+    for start, size in extents:
+        mm_pin_range(state, start, start + size)
     return mm_pin_tables(chk, mem, state, state.params['cr3'])
 
 
@@ -972,11 +1007,61 @@ def run_fixture(chk, mem, params_addr, label):
     return status, state, (free[0] if free else -1)
 
 
+def check_ramdisk(chk, image, man):
+    chk.start('Runtime RAM disk extent model')
+    mem = Mem(image)
+    params = man['ip_stride40']
+    boot = mem.q(params + 16)
+    mmap = mem.q(boot + 24)
+    mib = 1 << 20
+    # EfiLoaderData at [16,96) MiB. A disjoint descriptor ends at 4 GiB.
+    mem.setq(boot + 32, 80)
+    mem.setq(boot + 48, 2)
+    for address, start, length in ((mmap, 16*mib, 80*mib), (mmap+40, PHYS_LIMIT-4096, 4096)):
+        mem.write_bytes(address, struct.pack('<IIQQQQ', 2, 0, start, start, length//4096, 8))
+    head = 40*mib
+    tails = [n*mib for n in (76, 16, 32, 20, 28, 24, 80)]
+    def disk(length, chunks, expected, label, split=True):
+        flags = BOOTINFO_FLAG_MAP | BOOTINFO_FLAG_INITRAMFS
+        mem.setq(boot + 16, flags | (BOOTINFO_FLAG_RAMDISK_SPLIT if split else 0))
+        mem.setq(boot + 128, head)
+        mem.setq(boot + 136, length)
+        for i in range(7):
+            mem.setq(boot + 152 + 8*i, chunks[i] if i < len(chunks) else 0)
+        state = State()
+        status = mm_bootmap_build(chk, mem, state, params, runtime_disk=True)
+        chk.eq(status, expected, label)
+        return state
+
+    state = disk(64*mib, tails, OK, 'all seven tail slots in nonphysical order')
+    chk.eq(len([p for p in state.pinned if p >= 16*mib//PAGE_SIZE]), 64*mib//PAGE_SIZE,
+           'all head and tail pages explicitly pinned')
+    state = disk(40*mib+512, [tails[0], PHYS_LIMIT-4096], OK, 'one-sector final extent')
+    chk.ok(PFN_COUNT-1 in state.pinned, 'pin the last physical page for a short tail')
+    chk.ok(80*mib//PAGE_SIZE not in state.pinned, 'leave pages past the first tail alone')
+    disk(40*mib, tails[:1], OK, 'one full chunk needs no extra slot')
+    disk(36*mib, [], EINVAL, 'split image needs a tail')
+    disk(64*mib+512, tails, EINVAL, 'excess capacity')
+    disk(40*mib+1, tails[:2], EINVAL, 'short sector')
+    disk(40*mib, tails[:2], EINVAL, 'unused reserved address')
+    disk(40*mib, tails[:1], EINVAL, 'tail requires split flag', split=False)
+    disk(48*mib, [], OK, 'contiguous image remains valid', split=False)
+    disk(64*mib, tails[:-1], EINVAL, 'missing last address')
+    disk(44*mib, [tails[0], tails[0]+4096], EINVAL, 'tail to tail overlap')
+    disk(40*mib, [head-4096], EINVAL, 'tail to head overlap')
+    disk(40*mib, [tails[0]+1], EINVAL, 'unaligned tail')
+    disk(40*mib, [94*mib], EINVAL, 'tail crosses LoaderData end')
+    disk(40*mib, [PHYS_LIMIT-4096], EINVAL, 'tail crosses physical limit')
+    mem.setq(mmap+40, 7)
+    disk(36*mib+512, [PHYS_LIMIT-4096], EINVAL, 'conventional memory is not LoaderData')
+
+
 def check_fixtures(chk, mem, man):
     chk.start('BootInfo fixtures')
     chk.eq(BOOTINFO_FLAG_KNOWN,
            BOOTINFO_FLAG_MAP | BOOTINFO_FLAG_FRAMEBUFFER
-           | BOOTINFO_FLAG_RSDP | BOOTINFO_FLAG_INITRAMFS | BOOTINFO_FLAG_EFI_RESET | BOOTINFO_FLAG_ABIT_BOARD,
+           | BOOTINFO_FLAG_RSDP | BOOTINFO_FLAG_INITRAMFS | BOOTINFO_FLAG_EFI_RESET
+           | BOOTINFO_FLAG_ABIT_BOARD | BOOTINFO_FLAG_RAMDISK_SPLIT,
            'the known flag mask covers exactly the declared features')
     chk.ok(GOP_PIXEL_FORMAT_MAX < GOP_PIXEL_BLT_ONLY,
            'the GOP format ceiling refuses BltOnly')
@@ -1011,6 +1096,21 @@ def check_fixtures(chk, mem, man):
                    '%s probe PFN %#x eligible' % (tag, pfn))
             chk.eq(1 if state.is_pinned(pfn) else 0, want_p,
                    '%s probe PFN %#x pinned' % (tag, pfn))
+
+    # The standalone MM probe has no RAM disk consumer. Even a recognized
+    # split flag must not activate the reserved address in that configuration.
+    params = man['ip_stride40']
+    boot = mem.q(params + 16)
+    flags = mem.q(boot + 16)
+    for extra, tail in ((BOOTINFO_FLAG_RAMDISK_SPLIT, 0),
+                        (BOOTINFO_FLAG_INITRAMFS | BOOTINFO_FLAG_RAMDISK_SPLIT, 0),
+                        (0, 0x200000)):
+        mem.setq(boot + 16, flags | extra)
+        mem.setq(boot + 152, tail)
+        status, _, _ = run_fixture(chk, mem, params, 'no-runtime')
+        chk.eq(status, EINVAL, 'non-runtime split flag %#x, tail %#x' % (extra, tail))
+    mem.setq(boot + 16, flags)
+    mem.setq(boot + 152, 0)
 
     # the fixtures that share the low arena must all agree on its pin set
     state = State()
@@ -3002,6 +3102,8 @@ def check_bodies(chk, man, img, org, label):
              'mov rdx, KNOWN / not / test / jnz refuses unknown flag bits'),
             (b'\x48\xA9\x01\x00\x00\x00',
              'test rax, MEMORY_MAP makes the memory map mandatory'),
+            (b'\x48\xA9\x40\x00\x00\x00\x0F\x85',
+             'test rax, RAMDISK_SPLIT / jnz rejects split storage outside runtime'),
             (b'\x48\xA9\x02\x00\x00\x00\x75',
              'test rax, FRAMEBUFFER gates the GOP block'),
             (b'\x45\x39\xC2\x0F\x82',
@@ -3372,6 +3474,7 @@ def main(argv):
     mem = Mem(images[0])
     check_pmm(chk, mem, man)
     check_fixtures(chk, mem, man)
+    check_ramdisk(chk, images[0], man)
     check_query(chk, mem, man)
     check_map(chk, mem, man)
     check_map_us(chk, mem, man)

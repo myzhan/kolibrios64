@@ -57,6 +57,7 @@ include '../drivers/block/ahci-state.inc'
 include '../drivers/block/sdhci-state.inc'
 blk_write_backend:      dq 0
 blk_ramdisk_base:       dq 0
+blk_ramdisk_tail:       dq 7 dup 0    ; unused BootInfo chunk addresses stay zero
 blk_ramdisk_bytes:      dq 0
 blk_ramdisk_generation: dq 0
 BLK_MEDIUM_READY = 0

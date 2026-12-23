@@ -67,6 +67,9 @@ BLK_BOOTINFO_KERNEL_PHYS_START = 56
 BLK_BOOTINFO_KERNEL_PHYS_END   = 64
 BLK_BOOTINFO_INITRAMFS_ADDR    = 128    ; reserved for the ramdisk fallback
 BLK_BOOTINFO_INITRAMFS_SIZE    = 136
+BLK_BOOTINFO_INITRAMFS_TAIL_ADDR = 152
+BLK_RAMDISK_SPLIT_BYTES = 36 * 1024 * 1024
+BLK_RAMDISK_CHUNK_BYTES = 4 * 1024 * 1024
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; PCI configuration space access, the frozen CF8/CFC mechanism

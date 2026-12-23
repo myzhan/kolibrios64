@@ -204,9 +204,8 @@ def check(art, bin_dir):
     writable = ['/'+name for name in fixtures]+['/defs.obj']
     # many.obj is linked twice into big.obj, then copied by a second link
     # into again.obj. Reserve both outputs in addition to the input.
-    extra = 5 * len(fixtures['many.obj'])
-    size = builder['DESKTOP_SIZE_MIB'] + (extra + 1048575) // 1048576
-    image = builder['build_image'](size, manifest=files, writable_paths=writable)[0]
+    reserve = 4 * len(fixtures['many.obj']) + (3 << 20)
+    image = builder['build_image'](manifest=files, writable_paths=writable, data_reserve_bytes=reserve)[0]
     initial = FAT(image,long_names=True)
     for path in writable:
         assert not (initial.resolve(path).attr & 1), path

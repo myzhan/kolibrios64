@@ -49,7 +49,7 @@ def prepare(disk):
         tall.write_bytes(b'P6\n4 8\n255\n' + b''.join(WALL_ROW[i:i+3]*4 for i in range(0, 24, 3)))
         manifest['/WALL/TALL.PPM'] = tall
         # Allow space for replacement of a full BGRA wallpaper cache.
-        data = bytearray(builder['build_image'](size_mib=42, manifest=manifest)[0])
+        data = bytearray(builder['build_image'](manifest=manifest)[0])
         fat = Fat32(data)
         directory = fat.resolve('/ZSEA')
         dates = {f'{name.upper():8}{ext.upper()}'.encode(): day

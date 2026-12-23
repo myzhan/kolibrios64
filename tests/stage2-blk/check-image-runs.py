@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the real raw image driver against a recording host block backend."""
+"""Exercise the raw image and boot RAM disk drivers on host memory."""
 import argparse
 import ctypes
 import mmap
@@ -18,6 +18,24 @@ FORK = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
 PROBE = """
 org 0x100400000
 dd invoke-$$, fixture-$$, image_disks-$$, image_ro, IMAGE_MEDIUM_FIRST
+dd ram_init-$$, ram_io-$$, ram_span-$$, blk_ramdisk_generation-$$, BLK_RAMDISK_SPLIT_BYTES
+ram_init:
+        mov rcx,rdi
+        jmp blk_ramdisk_init
+ram_io:
+        mov r8,rsi
+        test ecx,ecx
+        mov rcx,rdi
+        jnz blk_ramdisk_write
+        jmp blk_ramdisk_read
+ram_span:
+        mov rcx,rdi
+        mov r8,rsi
+        sub rsp,40
+        call blk_ramdisk_span
+        add rsp,40
+        mov [rdx],r10
+        ret
 invoke:
         ; SysV (lba, count, buffer, writing) -> kernel (lba, buffer, count).
         mov r8,rsi
@@ -73,6 +91,13 @@ fail_at dd 0
 fs_volume_failed db 8 dup 0
 align 8
 log dq 16*4 dup 0
+blk_ready dq 0
+blk_backend dq 0
+blk_write_backend dq 0
+blk_ramdisk_base dq 0
+blk_ramdisk_tail dq 7 dup 0
+blk_ramdisk_bytes dq 0
+blk_ramdisk_generation dq 0
 """
 
 
@@ -81,7 +106,77 @@ def source():
     constants = data[data.index('BLK_MAX_MEDIA ='):data.index('end if', data.index('BLK_MAX_MEDIA ='))]
     records = data[data.index('virtual at 0\n        image_map'):data.index('end if', data.index('image_disks:'))]
     return '\n'.join(((ROOT / 'kernel/blk/api.inc').read_text(), 'FS_PATH_MAX = 4096', constants, PROBE,
-                      (ROOT / 'kernel/drivers/block/image.inc').read_text(), DATA, records))
+                      (ROOT / 'kernel/drivers/block/image.inc').read_text(),
+                      (ROOT / 'kernel/drivers/block/ramdisk.inc').read_text(), DATA, records))
+
+
+def ramdisk_probe(mem, base):
+    init, io, span, generation, split = struct.unpack_from('<5I', mem, 20)
+    u64, ptr = ctypes.c_uint64, ctypes.c_void_p
+    initialize = ctypes.CFUNCTYPE(ctypes.c_int, ptr)(base + init)
+    transfer = ctypes.CFUNCTYPE(ctypes.c_int, u64, u64, ptr, ctypes.c_int)(base + io)
+    resolve = ctypes.CFUNCTYPE(ptr, u64, u64, ptr)(base + span)
+    # Only touch the final two sectors of the head and first two of the
+    # tail. Put guard bytes in the gap to catch an unsplit write.
+    storage = ctypes.create_string_buffer(4096)
+    head_end = ctypes.addressof(storage) + 1024
+    boot = (u64 * 26)()
+    boot[128//8] = head_end - split
+    boot[136//8] = split + 1024
+    buf = ctypes.create_string_buffer(2048)
+    lba = split // 512
+    for gap in (2048, 0):
+        boot[152//8] = head_end + gap if gap else 0
+        assert initialize(boot) == 0
+        storage.raw = b'!' * 4096
+        buf.raw = b'A'*512 + b'B'*512 + b'C'*512 + b'D'*512
+        before = struct.unpack_from('<Q', mem, generation)[0]
+        assert transfer(lba-2, 4, buf, 1) == 0
+        assert storage.raw[:1024+gap+1024] == buf.raw[:1024] + b'!'*gap + buf.raw[1024:]
+        expected = buf.raw
+        for first, count in ((-2, 2), (-1, 2), (0, 2), (1, 1)):
+            assert transfer(lba+first, count, buf, 0) == 0
+            pos = (2+first)*512
+            assert buf.raw[:count*512] == expected[pos:pos+count*512]
+        assert transfer(lba+1, 2, buf, 1) == -10
+        assert transfer(lba, 0, buf, 1) == -1
+        assert struct.unpack_from('<Q', mem, generation)[0] == before+1
+        # RDSAVE may request a byte range straddling the allocation cut.
+        n = u64()
+        assert resolve(split-3, 17, ctypes.byref(n)) == head_end-3
+        assert n.value == (3 if gap else 17)
+        assert resolve(split+1, 13, ctypes.byref(n)) == head_end+gap+1 and n.value == 13
+    # Seven physically reversed allocations with guard bytes. Stream from
+    # the end of the head to the second tail, then touch all six tail cuts.
+    chunk = 4 << 20
+    backing = ctypes.create_string_buffer(7 * (chunk + 1024))
+    tails = [ctypes.addressof(backing) + i*(chunk+1024) for i in reversed(range(7))]
+    boot[136//8] = split + 7*chunk
+    boot[152//8:] = tails
+    assert initialize(boot) == 0
+    boot[152//8:] = [0]*7  # The driver must own its copy of the table.
+    stream = ctypes.create_string_buffer(chunk+1024)
+    stream.raw = b'H'*512 + b'X'*chunk + b'Y'*512
+    before = struct.unpack_from('<Q', mem, generation)[0]
+    assert transfer(lba-1, len(stream)//512, stream, 1) == 0
+    assert struct.unpack_from('<Q', mem, generation)[0] == before+1
+    assert ctypes.string_at(head_end-512, 512) == b'H'*512
+    assert ctypes.string_at(tails[0], chunk) == b'X'*chunk
+    assert ctypes.string_at(tails[1], 512) == b'Y'*512
+    for i in range(1,7):
+        cut = split + i*chunk
+        buf.raw = bytes([i])*512 + bytes([i+1])*512 + bytes(1024)
+        assert transfer(cut//512-1, 2, buf, 1) == 0
+        assert ctypes.string_at(tails[i-1]+chunk-512, 512) == buf.raw[:512]
+        assert ctypes.string_at(tails[i], 512) == buf.raw[512:1024]
+        assert ctypes.string_at(tails[i-1]+chunk, 1024) == bytes(1024)
+        assert resolve(cut-5, 20, ctypes.byref(n)) == tails[i-1]+chunk-5 and n.value == 5
+        assert resolve(cut, 15, ctypes.byref(n)) == tails[i] and n.value == 15
+        expected = buf.raw
+        buf.raw = bytes(2048)
+        assert transfer(cut//512-1, 2, buf, 0) == 0
+        assert buf.raw == expected
+    print('PASS RAM disk contiguous and seven-chunk reads, writes, generation and export spans')
 
 
 def probe(path):
@@ -159,6 +254,7 @@ def probe(path):
     assert mem[state+22] == 1
     run(start, 1, [], True, status=-9)
     run(start, 1, [(high,1)])
+    ramdisk_probe(mem, base)
     mem.close()
     print('PASS image extents across map pages, fragmented I/O, bounds, write protection and errors')
 

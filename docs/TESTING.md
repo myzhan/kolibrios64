@@ -33,7 +33,7 @@ UEFI 引导器加载 64 位内核，传递固件内存图和显示信息。内�
 K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 ```
 
-构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘从 42 MiB 起按簇占用自动扩容，上限 64 MiB。`python3 tests/stage2-fs/check-desktop-size.py` 检查默认容量、显式容量、自动扩容和引导上限。打包检查要求至少保留 3 MiB 空闲空间，供全屏 PNG 和设置写入。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
+构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘从 42 MiB 起按簇占用自动扩容，上限 64 MiB。`python3 tests/stage2-fs/check-desktop-size.py` 检查默认容量、显式容量、自动扩容和引导上限。自动扩容时保留 6 MiB 加 65 KiB，供两份壁纸和设置写入。打包检查验证至少能容纳两份带头部的壁纸。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
 
 ## GitHub Actions
 
@@ -2275,6 +2275,12 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 `ataka` 从 Arcade 启动游戏并比对原版标题和盾牌像素，测试四方向切换、加血、扣血、暂停继续、重开和失败返回菜单。从 QEMU 录制的 WAV 检查格挡与漏接的音调。
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 soko freecell solitare codemaster` 可并行复验。Soko 先用宿主 C 编译器检查三种规则、异常输入和全部 66 个关卡集，再用 QEMU 核对原版皮肤、翻页、推箱、重开、输入文件名和 Microban 第一关通关。镜像检查逐字节比对各个数据文件。
+
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 lasertank bomber` 检查 Laser Tank 的菜单、翻页、射击搭桥、暂停和通关，以及 Bomber 的选关、音量、翻滚和投弹。音频用例用原始飞机声重采样后的双声道波形与 AC97 录音比对。具备同级原版源码目录时，`python3 tools/gen-lasertank.py --check` 可重新生成汇编，并在宿主以未定义行为检测器检查 48 关的四个起始方向、射击和移动。
+
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 tanks rforces fara arcanii` 检查 Tanks 弹道和碰撞、Rocket Forces 鼠标射击、Fara 排行榜持久化以及 Arcanii 操作。每个实例使用独立磁盘。
+
+`python3 tests/stage2-blk/check-image-runs.py` 覆盖 RAM 盘连续和分段访问、跨段写入及导出。配合 `python3 tests/stage2-mm/check.py` 检查 BootInfo 中分段地址的范围、类型、对齐和重叠。
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 arkanoid invaders` 在 QEMU 中检查 Arkanoid 的挡板边界、砖块变化、四次发球、姓名编辑、重开及 FAT32 成绩重载。Invaders 以原版 GIF 像素校验菜单、敌阵、移动、发射和暂停，宿主用例另查八组阵型、计分、关卡切换及榜单编码。
 

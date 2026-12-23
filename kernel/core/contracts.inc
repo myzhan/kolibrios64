@@ -413,10 +413,22 @@ end if
 if K64BOOTINFO_FLAG_ABIT_BOARD <> MM_BOOTINFO_FLAG_ABIT_BOARD
         err 'BootInfo Abit board flag disagrees with the MM copy'
 end if
+if K64BOOTINFO_FLAG_RAMDISK_SPLIT <> MM_BOOTINFO_FLAG_RAMDISK_SPLIT | K64BOOTINFO.reserved <> MM_BOOTINFO.initramfs_tail_addr
+        err 'BootInfo RAM disk split extension disagrees with MM'
+end if
+if K64_RAMDISK_CHUNK_BYTES <> MM_RAMDISK_CHUNK_BYTES | BLK_RAMDISK_CHUNK_BYTES <> MM_RAMDISK_CHUNK_BYTES
+        err 'RAM disk chunk sizes must agree across EFI, MM and BLK'
+end if
+if K64_RAMDISK_SPLIT_BYTES + MM_BOOTINFO_RESERVED_QWORDS*K64_RAMDISK_CHUNK_BYTES <> K64_BOOT_RAMDISK_MAX
+        err 'RAM disk tail table must cover the full loader limit'
+end if
+if K64_RAMDISK_SPLIT_BYTES <> MM_RAMDISK_SPLIT_BYTES | BLK_RAMDISK_SPLIT_BYTES <> MM_RAMDISK_SPLIT_BYTES | BLK_BOOTINFO_INITRAMFS_TAIL_ADDR <> MM_BOOTINFO.initramfs_tail_addr
+        err 'RAM disk extent layout disagrees across EFI, MM and BLK'
+end if
 if K64BOOTINFO_FLAG_KNOWN <> MM_BOOTINFO_FLAG_KNOWN
         err 'BootInfo known flag mask disagrees with the MM copy'
 end if
-if K64BOOTINFO_FLAG_KNOWN <> (K64BOOTINFO_FLAG_MEMORY_MAP or K64BOOTINFO_FLAG_FRAMEBUFFER or K64BOOTINFO_FLAG_RSDP or K64BOOTINFO_FLAG_INITRAMFS or K64BOOTINFO_FLAG_EFI_RESET or K64BOOTINFO_FLAG_ABIT_BOARD)
+if K64BOOTINFO_FLAG_KNOWN <> (K64BOOTINFO_FLAG_MEMORY_MAP or K64BOOTINFO_FLAG_FRAMEBUFFER or K64BOOTINFO_FLAG_RSDP or K64BOOTINFO_FLAG_INITRAMFS or K64BOOTINFO_FLAG_EFI_RESET or K64BOOTINFO_FLAG_ABIT_BOARD or K64BOOTINFO_FLAG_RAMDISK_SPLIT)
         err 'the known flag mask must cover exactly the declared features'
 end if
 if K64BOOTINFO.gop_width <> MM_BOOTINFO.gop_width | K64BOOTINFO.gop_height <> MM_BOOTINFO.gop_height

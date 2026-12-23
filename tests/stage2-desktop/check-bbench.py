@@ -48,7 +48,7 @@ def check(work, bin_dir):
     disk = work/'desktop.img'
     # The random workloads each preallocate four 2 MiB chunks. Keep
     # the complete desktop payload and reserve that space for the test.
-    disk.write_bytes(builder['build_image'](builder['DESKTOP_SIZE_MIB'] + 8, manifest)[0])
+    disk.write_bytes(builder['build_image'](manifest=manifest, data_reserve_bytes=9<<20)[0])
 
     def label(x, y, text):
         ui.wait(text, lambda f: WEB['ui'](f, x, y, text, '121212', 'f0f0f0'))

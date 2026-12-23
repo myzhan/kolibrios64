@@ -555,17 +555,15 @@ if defined K64_RUNTIME
         test    rax, MM_BOOTINFO_FLAG_INITRAMFS
         jnz     .initramfs
 end if
+        ; A split requires a runtime RAM disk. Other builds have no consumer.
+        test    rax, MM_BOOTINFO_FLAG_RAMDISK_SPLIT
+        jnz     .invalid
         or      rdx, qword [rdi + MM_BOOTINFO.initramfs_addr]
         or      rdx, qword [rdi + MM_BOOTINFO.initramfs_size]
         jnz     .invalid
 if defined K64_RUNTIME
         jmp     .initramfs_done
 .initramfs:
-        mov     r8, [rdi + MM_BOOTINFO.initramfs_addr]
-        cmp     r8, 0x100000
-        jb      .invalid
-        test    r8d, MM_PAGE_SIZE - 1
-        jnz     .invalid
         mov     r9, [rdi + MM_BOOTINFO.initramfs_size]
         test    r9, r9
         jz      .invalid
@@ -573,11 +571,10 @@ if defined K64_RUNTIME
         ja      .invalid
         test    r9d, 511
         jnz     .invalid
-        add     r9, r8
-        jc      .invalid
-        mov     rdx, MM_PHYS_LIMIT
-        cmp     r9, rdx
-        ja      .invalid
+        test    rax, MM_BOOTINFO_FLAG_RAMDISK_SPLIT
+        jz      .initramfs_done
+        cmp     r9, MM_RAMDISK_SPLIT_BYTES
+        jbe     .invalid
 .initramfs_done:
 end if
 
@@ -641,8 +638,21 @@ end if
         jb      .invalid
 .gop_done:
 
-        ; and the reserved area must be zero in version 1
+        ; Only the first ceil(tail_bytes / chunk_bytes) slots are in use.
         xor     ecx, ecx
+if defined K64_RUNTIME
+        test    qword [rdi + MM_BOOTINFO.flags], MM_BOOTINFO_FLAG_RAMDISK_SPLIT
+        jz      .reserved_loop
+        mov     eax, [rdi + MM_BOOTINFO.initramfs_size]
+        sub     eax, MM_RAMDISK_SPLIT_BYTES
+        add     eax, MM_RAMDISK_CHUNK_BYTES - 1
+        xor     edx, edx
+        mov     ecx, MM_RAMDISK_CHUNK_BYTES
+        div     ecx
+        cmp     eax, MM_BOOTINFO_RESERVED_QWORDS
+        ja      .invalid
+        mov     ecx, eax
+end if
 .reserved_loop:
         cmp     ecx, MM_BOOTINFO_RESERVED_QWORDS
         jae     .reserved_done
@@ -754,11 +764,47 @@ end if
         jnz     .done
 
 if defined K64_RUNTIME
-        mov     r8, [rdi + MM_BOOTINFO.initramfs_addr]
-        test    r8, r8
+        test    qword [rdi + MM_BOOTINFO.flags], MM_BOOTINFO_FLAG_INITRAMFS
         jz      .mark_memory
+        mov     r8, [rdi + MM_BOOTINFO.initramfs_addr]
         mov     r9, [rdi + MM_BOOTINFO.initramfs_size]
+        xor     r13d, r13d              ; extent 0 is the head, 1..7 are tail chunks
+        xor     esi, esi                ; bytes still to validate in the tail
+        test    qword [rdi + MM_BOOTINFO.flags], MM_BOOTINFO_FLAG_RAMDISK_SPLIT
+        jz      .check_extent
+        mov     esi, r9d
+        sub     esi, MM_RAMDISK_SPLIT_BYTES
+        mov     r9d, MM_RAMDISK_SPLIT_BYTES
+.check_extent:
+        cmp     r8, 0x100000
+        jb      .invalid
+        test    r8d, MM_PAGE_SIZE - 1
+        jnz     .invalid
         add     r9, r8
+        jc      .invalid
+        mov     rdx, MM_PHYS_LIMIT
+        cmp     r9, rdx
+        ja      .invalid
+        ; Compare [r8,r9) with the head and every preceding chunk, in
+        ; any physical order. Only the last chunk can be short.
+        test    r13d, r13d
+        jz      .check_kernel_overlap
+        xor     ecx, ecx
+        mov     r10, [rdi + MM_BOOTINFO.initramfs_addr]
+        lea     r11, [r10 + MM_RAMDISK_SPLIT_BYTES]
+.check_prior:
+        cmp     r8, r11
+        jae     .prior_ok
+        cmp     r9, r10
+        ja      .invalid
+.prior_ok:
+        inc     ecx
+        cmp     ecx, r13d
+        jae     .check_kernel_overlap
+        mov     r10, [rdi + MM_BOOTINFO.initramfs_tail_addr + rcx*8 - 8]
+        lea     r11, [r10 + MM_RAMDISK_CHUNK_BYTES]
+        jmp     .check_prior
+.check_kernel_overlap:
         cmp     r8, [mm_boot_state + MM_BOOT_STATE.kernel_end]
         jae     .check_map_overlap
         cmp     r9, [mm_boot_state + MM_BOOT_STATE.kernel_start]
@@ -774,11 +820,11 @@ if defined K64_RUNTIME
 .check_bootinfo_overlap:
         lea     r10, [rdi + MM_BOOTINFO_SIZE]
         cmp     r8, r10
-        jae     .pin_ramdisk
+        jae     .check_loader_data
         cmp     r9, rdi
         ja      .invalid
-.pin_ramdisk:
-        ; The loader allocates contiguous EfiLoaderData pages.
+.check_loader_data:
+        ; Each extent must fit entirely within one EfiLoaderData descriptor.
         mov     r10, [rdi + MM_BOOTINFO.memmap_addr]
         mov     ecx, [rdi + MM_BOOTINFO.memmap_desc_count]
         mov     edx, [rdi + MM_BOOTINFO.memmap_desc_size]
@@ -792,12 +838,22 @@ if defined K64_RUNTIME
         shl     rax, MM_PAGE_SHIFT
         add     rax, r11
         cmp     r9, rax
-        jbe     .mark_memory
+        jbe     .extent_valid
 .next_desc:
         add     r10, rdx
         dec     ecx
         jnz     .descriptor
         jmp     .invalid
+.extent_valid:
+        test    esi, esi
+        jz      .mark_memory
+        mov     r8, [rdi + MM_BOOTINFO.initramfs_tail_addr + r13*8]
+        inc     r13d
+        mov     r9d, MM_RAMDISK_CHUNK_BYTES
+        cmp     esi, r9d
+        cmovb   r9d, esi
+        sub     esi, r9d
+        jmp     .check_extent
 .mark_memory:
 end if
         ; eligible WB memory becomes the allocatable set
@@ -830,6 +886,23 @@ end if
 if defined K64_RUNTIME
         mov     rcx, [rdi + MM_BOOTINFO.initramfs_addr]
         mov     rdx, [rdi + MM_BOOTINFO.initramfs_size]
+        test    qword [rdi + MM_BOOTINFO.flags], MM_BOOTINFO_FLAG_RAMDISK_SPLIT
+        jz      .pin_last_extent
+        mov     esi, edx
+        sub     esi, MM_RAMDISK_SPLIT_BYTES
+        xor     r13d, r13d
+        lea     rdx, [rcx + MM_RAMDISK_SPLIT_BYTES]
+.pin_next_extent:
+        call    mm_pin_range
+        mov     rcx, [rdi + MM_BOOTINFO.initramfs_tail_addr + r13*8]
+        inc     r13d
+        mov     edx, esi
+        cmp     esi, MM_RAMDISK_CHUNK_BYTES
+        jbe     .pin_last_extent
+        sub     esi, MM_RAMDISK_CHUNK_BYTES
+        lea     rdx, [rcx + MM_RAMDISK_CHUNK_BYTES]
+        jmp     .pin_next_extent
+.pin_last_extent:
         add     rdx, rcx
         call    mm_pin_range
 end if

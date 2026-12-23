@@ -68,10 +68,14 @@ def main():
         if source.is_file():
             path = '/KOLIBRIOS/GAMES/SOKO/' + source.relative_to(soko).as_posix().upper()
             assert desktop.read(path) == source.read_bytes(), path
-    # EasyShot writes an uncompressed 1024x768 RGB PNG to the boot volume.
+    # Atomic wallpaper replacement holds two full-size BGRX frames and headers.
     free = sum(desktop.fat_entry(c) == 0 for c in range(2, desktop.clusters + 2))
-    assert free * desktop.cluster_bytes >= 3 * 1024 * 1024, 'desktop lacks screenshot space'
+    assert free * desktop.cluster_bytes >= 2 * (1024*768*4 + 512), 'desktop lacks wallpaper replacement space'
     for path, source in [
+        ('/KOLIBRIOS/GAMES/FARA/FARA.GFX', 'user/fara/fara.gfx'),
+        ('/KOLIBRIOS/GAMES/LASERTANK/DATA.LVL', 'user/lasertank/data.lvl'),
+        ('/KOLIBRIOS/GAMES/LASERTANK/DATA01.PAK', 'user/lasertank/data01.pak'),
+        ('/KOLIBRIOS/GAMES/LASERTANK/DATA02.PAK', 'user/lasertank/data02.pak'),
         ('/KOLIBRIOS/GAMES/FRIDGE/H.PNG', 'user/fridge/h.png'),
         ('/KOLIBRIOS/GAMES/FRIDGE/V.PNG', 'user/fridge/v.png'),
         ('/KOLIBRIOS/GAMES/KLAVISHA/BASEKURS.KLA', 'user/klavisha/basekurs.kla'),

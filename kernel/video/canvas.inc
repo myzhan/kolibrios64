@@ -57,14 +57,8 @@ video_resize_capture:
         video_enter
         imul    edx,ecx
         shl     edx,2
-        lea     r12,[app_screen_capture]
-        cmp     edx,VIDEO_ST_WIDTH*VIDEO_ST_HEIGHT*VIDEO_BPP
-        jbe     .stock
+        ; Even a 1024x768 snapshot is 3 MiB. Map only while captured.
         mov     r12,VIDEO_CAPTURE_VA
-        jmp     .resize
-.stock:
-        xor     edx,edx
-.resize:
         mov     rcx,VIDEO_CAPTURE_VA
         lea     r8,[video_capture_mapped]
         call    mm_resize_mapping

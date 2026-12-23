@@ -10,6 +10,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import struct
 import tempfile
 import time
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ ROOT = HERE.parents[1]
 launcher = runpy.run_path(str(ROOT / 'tools/run-qemu-debug.py'))
 CASES = ('event-apps', 'copy2', 'numcalc', 'personal', 'utilities', 'calendar-ru', 'classic', 'clipboard', 'passwordgen', 'passwordgen-no-rng', 'tinybasic', 'tinypad', 'associations', 'table', 'tmpdisk', 'virtdisk', 'indexed-demos', 'polygon-demos', 'newfract', 'qjulia', 'life', 'life2', 'life3', 'cslide', 'transp', 'latency', '3dspiral', 'orbit-demos', 'buddhabrot', 'example', 'kiv-png', 'kiv-jpeg', 'zsea', 'reshare', 'kfm',
          'playnote-hda', 'playnote-hda-ich9', 'playnote-es1370', 'virtdisk-iso', 'atapi-ide', 'atapi-mixed', 'atapi-tray', 'notify', 'scrv', 'fliplayer',
-         'board', 'labyrinth', 'screensaver', 'zeroline', 'genfiles', 'madmouse', 'lod', 'fspeed', 'piano', 'midamp', 'fifteen', 'marble', 'heliothryx', 'arkanoid', 'invaders', 'marble-save', 'games', 'games-custom', 'flood', 'gears',
+         'board', 'labyrinth', 'screensaver', 'zeroline', 'genfiles', 'madmouse', 'lod', 'fspeed', 'piano', 'midamp', 'fifteen', 'marble', 'heliothryx', 'arkanoid', 'invaders', 'lasertank', 'bomber', 'tanks', 'rforces', 'fara', 'arcanii', 'marble-save', 'games', 'games-custom', 'flood', 'gears',
          'shell-poweroff', 'shell-reboot', 'unz',
          'view3ds', 'view3ds-asc', 'view3ds-stl', 'view3ds-multi', 'view3ds-bad', 'view3ds-files', 'mine', 'pong', 'gomoku', 'clicks', 'sudoku', 'poweroff', 'reboot', 'rdsave', 'rdsave-no-image', 'lights', 'numbers', 'numbers-ru', 'foxhunt', 'mblocks', 'the_bus', '2048', 'rtfread', 'rsquare', 'pipes', 'msquare', 'fb2read', 'graph', 'httpget', 'cedit', 'dl', 'webview', 'snake', 'tetris', 'flpybird', 'sw', 'mousecfg', 'mousecfg-serial', 'dino', 'usb-wheel', 'telnet', 'vncc', 'ircc', 'ftpc', 'reversi', 'xonix', 'kosilka', 'kosilka-pack', 'kpack', 'c4', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'fasm', 'appplus', 'appplus-choose', 'appplus-volume', 'donkey', 'notes', 'playnote', 'playnote-sb16', 'playnote-sb16-alt', 'beat', 'lines', 'ataka', 'freecell', 'soko', 'solitare', 'codemaster', '21days', 'checkers', 'fridge', 'klavisha', 'thashview', '3dsheart', 'textures1', 'md2view', 'blocks', 'voxel', 'paint', 'pic4', 'log-el', 'vox-tgl', 'vox-mover', 'vox-creator', 'cnc-editor', 'fnav', 'dicty', 'guide', 'info3ds', 'info3ds-user', 'tinygl', 'glu', 'cubeline', 'nsider', 'colorref', 'asciivju')
 
@@ -48,7 +49,20 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
             files = {}
             if name == 'appplus-volume':
                 files['/KOLIBRIOS/media/zsea/zsea'] = builder['load_manifest'](manifest)['/PROGRAMS/EXAMPLE.BIN']
-            disk.write_bytes(builder['build_image'](38, files, include_roms=False)[0])
+            else:
+                # First boot creates a Docky record on the live volume. Seed a
+                # valid one so every sector can be compared with the source.
+                dock = art/'dock.cfg'
+                dock.write_bytes(struct.pack('<4sIII40x128s128s', b'KDK1', 0, 0, 1,
+                                              b'/PROGRAMS/RUN.BIN', b'').ljust(4752, b'\0'))
+                source = builder['load_manifest'](manifest)
+                source['/SETTINGS/DOCKY64.CFG'] = dock
+                base_disk = art/'source.img'
+                base_disk.write_bytes(builder['build_image'](manifest=source)[0])
+            # RDsave exports the complete current boot disk, including free sectors.
+            reserve = base_disk.stat().st_size + (1<<20) if name == 'rdsave' else 0
+            disk.write_bytes(builder['build_image'](manifest=files, include_roms=False,
+                                                     data_reserve_bytes=reserve)[0])
             esp = Path(shutil.copytree(source_esp,art/'esp'))
             if name == 'appplus-volume':
                 run_script('appplus', esp/'EFI/RAMDISK.IMG', '--prepare', manifest=manifest)
@@ -118,7 +132,7 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
                          '-device', 'ide-cd,drive=emptytray,bus=opticalsata.0',
                          '-drive', f'if=none,id=opticaldisc,file={art / "sata.iso"},format=raw,media=cdrom,readonly=on',
                          '-device', 'ide-cd,drive=opticaldisc,bus=opticalsata.1'))
-        test_audio = name != 'playnote-hda' and (script == 'playnote' or name in ('beat','dicty','marble','heliothryx'))
+        test_audio = name != 'playnote-hda' and (script == 'playnote' or name in ('beat','dicty','marble','heliothryx','bomber'))
         if test_audio:
             argv.extend(('-audiodev', 'wav,id=pcm,path='+str(art/'notes.wav')+',out.frequency=48000'))
         if name == 'playnote-hda-ich9':
@@ -193,7 +207,7 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
                 elif name.startswith('atapi-'):
                     extra_args = {'atapi-mixed': ('--mixed',), 'atapi-tray': ('--tray',)}
                     run_script('atapi', art, disk, *extra_args.get(name, ()))
-                elif name in ('copy2', 'kfm', 'fnav', 'genfiles', 'madmouse', 'lod', 'fspeed', 'life2', 'life3', 'nsider', 'thashview', 'notes', 'classic', 'tinypad', 'associations', 'table', 'virtdisk', 'sudoku', '2048', 'httpget', 'cedit', 'dl', 'snake', 'ftpc', 'kpack', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'midamp', 'fasm', 'tinybasic', 'fliplayer', 'arkanoid'):
+                elif name in ('copy2', 'kfm', 'fnav', 'genfiles', 'madmouse', 'lod', 'fspeed', 'life2', 'life3', 'nsider', 'thashview', 'notes', 'classic', 'tinypad', 'associations', 'table', 'virtdisk', 'sudoku', '2048', 'httpget', 'cedit', 'dl', 'snake', 'ftpc', 'kpack', 'animage', 'iconedit', 'imgf', 'img-transform', 'unrtf', 'man2html', 'mgb', 'copyr', 'files-batch', 'unimg', 'midamp', 'fasm', 'tinybasic', 'fliplayer', 'arkanoid', 'fara'):
                     run_script(script, art, disk)
                 elif name == 'appplus-volume':
                     run_script('appplus',art,'--volume')
@@ -213,7 +227,7 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
                     except subprocess.TimeoutExpired:
                         proc.kill()
                         proc.wait()
-        if script == 'playnote' or name in ('piano','midamp','donkey','ataka','beat','dicty','marble','heliothryx'):
+        if script == 'playnote' or name in ('piano','midamp','donkey','ataka','beat','dicty','marble','heliothryx','bomber'):
             audio_flags = ('--resampled',) if name.startswith('playnote-sb16') or name == 'playnote-es1370' else ()
             try:
                 run_script(script, '--audio', art/'notes.wav', *audio_flags)

@@ -3,6 +3,14 @@
 blk_ramdisk_init:
         mov     rax, [rcx + BLK_BOOTINFO_INITRAMFS_ADDR]
         mov     [blk_ramdisk_base], rax
+        lea     r10, [blk_ramdisk_tail]
+        xor     edx, edx
+.chunks:
+        mov     rax, [rcx + BLK_BOOTINFO_INITRAMFS_TAIL_ADDR + rdx*8]
+        mov     [r10 + rdx*8], rax
+        inc     edx
+        cmp     edx, 7
+        jb      .chunks
         mov     rax, [rcx + BLK_BOOTINFO_INITRAMFS_SIZE]
         mov     [blk_ramdisk_bytes], rax
         shr     rax, 9
@@ -13,6 +21,43 @@ blk_ramdisk_init:
         mov     [blk_write_backend], rax
         mov     qword [blk_ready], 1
         xor     eax, eax
+        ret
+
+; RCX = byte offset, R8 = remaining bytes in an already checked range.
+; Return RAX = physical address, R10 = contiguous byte count, clobber R11.
+; The sector backend and byte-granularity RDSAVE export share this translation.
+blk_ramdisk_span:
+        mov     r10, r8
+        mov     rax, [blk_ramdisk_tail]
+        test    rax, rax
+        jz      .head
+        cmp     rcx, BLK_RAMDISK_SPLIT_BYTES
+        jb      .head_limit
+        ; The MM validator has checked each required 4 MiB chunk address.
+if BLK_RAMDISK_CHUNK_BYTES <> (1 shl 22)
+        err 'RAM disk tail chunk shift must match BootInfo'
+end if
+        mov     eax, ecx
+        sub     eax, BLK_RAMDISK_SPLIT_BYTES
+        mov     r10d, eax
+        shr     eax, 22
+        and     r10d, BLK_RAMDISK_CHUNK_BYTES - 1
+        lea     r11, [blk_ramdisk_tail]
+        mov     rax, [r11 + rax*8]
+        add     rax, r10
+        neg     r10d
+        add     r10d, BLK_RAMDISK_CHUNK_BYTES
+        cmp     r10, r8
+        cmova   r10, r8
+        ret
+.head_limit:
+        mov     r10d, BLK_RAMDISK_SPLIT_BYTES
+        sub     r10, rcx
+        cmp     r10, r8
+        cmova   r10, r8
+.head:
+        mov     rax, [blk_ramdisk_base]
+        add     rax, rcx
         ret
 
 blk_ramdisk_read:
@@ -35,19 +80,30 @@ blk_ramdisk_transfer:
         ja      .range
         push    rsi
         push    rdi
+        sub     rsp, 40
         shl     rcx, 9
-        add     rcx, [blk_ramdisk_base]
-        mov     rsi, rcx
+        shl     r8, 9
+        test    r9d, r9d
+        jz      .span
+        inc     qword [blk_ramdisk_generation]
+.span:
+        call    blk_ramdisk_span
+        lea     r11, [rcx + r10]
+        mov     rsi, rax
         mov     rdi, rdx
         test    r9d, r9d
         jz      .copy
-        inc     qword [blk_ramdisk_generation]
         xchg    rsi, rdi
 .copy:
-        mov     rcx, r8
-        shl     rcx, 6
+        mov     rcx, r10
+        shr     rcx, 3
         cld
         rep     movsq
+        add     rdx, r10
+        mov     rcx, r11
+        sub     r8, r10
+        jnz     .span
+        add     rsp, 40
         pop     rdi
         pop     rsi
         xor     eax, eax

@@ -20,15 +20,15 @@ def check():
         manifest = {'/PROGRAMS/SYSPANEL.BIN': source}
         assert len(build(manifest=manifest)[0]) == 42*MIB
 
-        # 40 MiB of data fit on 42 MiB, but leave too little for EasyShot.
+        # 40 MiB of data fit on 42 MiB, but leave too little for atomic wallpaper replacement.
         source.write_bytes(bytes(MIB))
         manifest.update({f'/LONG NAME DIRECTORY/long-file-{i}.data': source for i in range(39)})
         assert len(build(42, manifest)[0]) == 42*MIB
         image, _ = build(manifest=manifest)
         disk = Fat32(image, long_names=True)
-        assert len(image) == 44*MIB
+        assert len(image) == 47*MIB
         free = sum(disk.fat_entry(c) == 0 for c in range(2, disk.clusters+2))
-        assert free * disk.cluster_bytes >= 3*MIB
+        assert free * disk.cluster_bytes >= 6*MIB+1024
         del image, disk
 
         manifest.update({f'/B{i}': source for i in range(24)})
@@ -38,7 +38,19 @@ def check():
             assert 'loader' in str(exc)
         else:
             raise AssertionError('oversized RAM disk was accepted')
-    print('PASS minimal, desktop floor, explicit size, automatic growth and boot limit')
+        # These data disks are attached through storage drivers, not EFI.
+        image, _ = build(manifest=manifest, data_reserve_bytes=9*MIB)
+        disk = Fat32(image, long_names=True)
+        free = sum(disk.fat_entry(c) == 0 for c in range(2, disk.clusters+2))
+        assert free * disk.cluster_bytes >= 9*MIB
+        assert len(image) > 64*MIB
+        for args in ({'data_reserve_bytes': -1}, {'data_reserve_bytes': 0, 'size_mib': 34}):
+            try:
+                build(**args)
+            except builder['BuildError']:
+                continue
+            raise AssertionError('invalid disk reserve accepted')
+    print('PASS minimal, desktop floor, explicit size, automatic growth, boot limit and data disk reserve')
 
 
 if __name__ == '__main__':

@@ -51,7 +51,10 @@ K64BOOTINFO_FLAG_RSDP        = 0x04 ; ACPI configuration table pointer is presen
 K64BOOTINFO_FLAG_INITRAMFS   = 0x08 ; FAT32 disk image copied by firmware
 K64BOOTINFO_FLAG_EFI_RESET   = 0x10 ; physical-mode UEFI ResetSystem entry
 K64BOOTINFO_FLAG_ABIT_BOARD  = 0x20 ; SMBIOS confirmed an Abit baseboard
-K64BOOTINFO_FLAG_KNOWN       = 0x3F
+K64BOOTINFO_FLAG_RAMDISK_SPLIT = 0x40 ; reserved qwords hold tail extent addresses
+K64BOOTINFO_FLAG_KNOWN       = 0x7F
+K64_RAMDISK_SPLIT_BYTES      = 36 * 1024 * 1024
+K64_RAMDISK_CHUNK_BYTES = 4 * 1024 * 1024
 K64_BOOT_RAMDISK_MAX         = 0x4000000
 
 ; Size of the UEFI EFI_MEMORY_DESCRIPTOR that memmap_addr points to:
@@ -93,7 +96,7 @@ struct K64BOOTINFO
         initramfs_size       dq ? ; optional size in bytes
 
         efi_reset_system     dq ? ; optional runtime entry, never a boot service
-        reserved             rq 7 ; must stay zero in version 1
+        reserved             rq 7 ; up to seven 4 MiB tail extents with RAMDISK_SPLIT, unused slots zero
 ends
 
 ; the layout above must stay 8-byte aligned and stable within the version

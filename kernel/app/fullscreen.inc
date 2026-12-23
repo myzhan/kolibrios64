@@ -52,18 +52,14 @@ app_h_fullscreen:
         jb      .notready
         cmp     [video_fb_state+VIDEO_FB_STATE.height],r14d
         jb      .notready
-        lea     rbx,[app_fullscreen_pixels]
         imul    edx,r13d,4
         imul    edx,r14d
-        cmp     edx,APP_SCREEN_W*APP_SCREEN_H*4
-        jbe     .publish
         mov     rbx,APP_FULLSCREEN_VA
         mov     rcx,rbx
         lea     r8,[app_fullscreen_mapped]
         call    mm_resize_mapping
         test    eax,eax
         jnz     .out
-.publish:
         mov     [app_fullscreen_buffer],rbx
         mov     [app_fullscreen_width],r13d
         mov     [app_fullscreen_height],r14d

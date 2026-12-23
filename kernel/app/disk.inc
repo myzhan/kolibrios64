@@ -242,13 +242,23 @@ app_h_ramdisk_read:
         call    fsys_check_range
         test    eax, eax
         jnz     .signed
+        mov     rbx, r15
+.span:
+        mov     rcx, r14
+        mov     r8, rbx
+        call    blk_ramdisk_span
         mov     rcx, r13
-        mov     rdx, [blk_ramdisk_base]
-        add     rdx, r14
-        mov     r8, r15
+        mov     rdx, rax
+        mov     r8, r10
+        add     r13, r10
+        add     r14, r10
+        sub     rbx, r10
         call    fsys_copy_to_user
         test    eax, eax
-        cmovz   eax, r15d
+        jnz     .signed
+        test    rbx, rbx
+        jnz     .span
+        mov     eax, r15d
 .signed:
         cdqe
         jmp     .out
