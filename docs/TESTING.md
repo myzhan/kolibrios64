@@ -2274,7 +2274,9 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 
 `ataka` 从 Arcade 启动游戏并比对原版标题和盾牌像素，测试四方向切换、加血、扣血、暂停继续、重开和失败返回菜单。从 QEMU 录制的 WAV 检查格挡与漏接的音调。
 
-`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 soko freecell solitare` 可并行复验。Soko 先用宿主 C 编译器检查三种规则、异常输入和全部 66 个关卡集，再用 QEMU 核对原版皮肤、翻页、推箱、重开、输入文件名和 Microban 第一关通关。镜像检查逐字节比对各个数据文件。
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 soko freecell solitare codemaster` 可并行复验。Soko 先用宿主 C 编译器检查三种规则、异常输入和全部 66 个关卡集，再用 QEMU 核对原版皮肤、翻页、推箱、重开、输入文件名和 Microban 第一关通关。镜像检查逐字节比对各个数据文件。
+
+`codemaster` 先在宿主验证消行计分、114 个词条的猜字和胜负、拼图旋转及通关。随后在同一 QEMU 桌面依次运行三个应用，检查按住鼠标变位、暂停恢复、键鼠分别选字及单格四次旋转的像素。测试从镜像所用的压缩文件提取原版位图，不依赖相邻源码树。
 
 `solitare` 在宿主检查 4096 个种子的发牌、整列拖放、归位计分、胜利动画和重玩。QEMU 从牌角识别点数和花色，验证七列开局、非法拖放回退、24 张底牌互异和翻完后回收。
 

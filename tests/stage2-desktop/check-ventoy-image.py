@@ -60,6 +60,9 @@ def main():
     assert ramdisk == (ROOT / 'build/fs-v1/disk-desktop.img').read_bytes()
     desktop = Fat32(ramdisk, long_names=True)
     check_programs(desktop)
+    for game in ('binary', 'hang', 'puzzle'):
+        path = '/KOLIBRIOS/GAMES/CODEMASTER/' + game.upper() + '.Z'
+        assert desktop.read(path) == (ROOT/'user/codemaster'/(game+'.z')).read_bytes(), path
     soko = ROOT/'user/soko/data'
     for source in soko.rglob('*'):
         if source.is_file():

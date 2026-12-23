@@ -324,6 +324,10 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
                 assemble "user/$app/$app.asm" "$root/build/user-$app/$app.bin"
         done
         assemble user/tinfo/classic.asm "$root/build/user-tinfo/classic.bin"
+        mkdir -p "$root/build/user-codemaster"
+        for game in binary hang puzzle; do
+                assemble "user/codemaster/$game.asm" "$root/build/user-codemaster/$game.bin"
+        done
         assemble user/freecell/classic.asm "$root/build/user-freecell/classic.bin"
         assemble user/graph/tcc.asm "$root/build/user-graph/tcc.bin"
         assemble user/gears/gcc.asm "$root/build/user-gears/gcc.bin"
