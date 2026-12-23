@@ -11,6 +11,7 @@ extern "C" long load_bounded(const char *,void *,unsigned long);
 struct stream { const char *path; };
 FILE *debug_log;
 intptr_t dgen_volume=100;
+static int output_level=100;
 static constexpr unsigned max_rom=8*1024*1024, heap_bytes=max_rom+5*1024*1024;
 struct Block { Block *next; unsigned n,busy; };
 static Block *heap;
@@ -102,26 +103,21 @@ static void report(const char *text) {
     caption(text);
     native_call(15,1|16,300,0,0);
 }
-static void pad(md *m,int scan,bool down) {
-    const int keys[]={72,80,75,77,30,31,32,16,17,18,14,28};
-    const int masks[]={MD_UP_MASK,MD_DOWN_MASK,MD_LEFT_MASK,MD_RIGHT_MASK,
-                       MD_A_MASK,MD_B_MASK,MD_C_MASK,MD_X_MASK,MD_Y_MASK,MD_Z_MASK,
-                       MD_MODE_MASK,MD_START_MASK};
-    for(int i=0;i<12;i++) if(scan==keys[i]) {
-        if(down) m->pad[0]&=~masks[i];
-        else m->pad[0]|=masks[i];
-    }
-}
+#include "controls.h"
+
 static void loop(md *m,bool pal,char *slot) {
     const int hz=pal?50:60, height=pal?240:224;
     bmap screen={(uint8_t *)calloc(336*256,4),336,height+16,336*4,32};
-    auto pixels=(unsigned *)malloc(640*height*2*4);
+    auto pixels=(unsigned *)calloc(640*height*2,4);
     int16_t audio[1920];
     sndinfo sound={audio,unsigned(48000/hz)};
     if(!screen.data || !pixels) return;
     if(native_call(13,31,640|(height*2<<16),192|(120<<16),0)<0) return;
     char *digit=slot+strlen(slot)-1;
     stream gst={slot};
+    Settings settings;
+    settings.load();
+    output_level=settings.config.volume;
     bool paused=false;
     unsigned start=clock_ticks(),step=0;
     while(true) {
@@ -129,10 +125,21 @@ static void loop(md *m,bool pal,char *slot) {
         int delay=int(start+step/hz-now);
         long events=native_call(15,1|16|(1<<25),paused?-1:(delay>0?delay:0),0,0);
         if(events<0 || (events&16)) break;
-        if(events&(1<<25)) m->pad[0]=MD_PAD_UNTOUCHED;
+        if(events&(1<<25)) m->pad[0]=m->pad[1]=MD_PAD_UNTOUCHED;
         if(events&1) {
-            int scan=(key_event()>>8)&255;
-            pad(m,scan&127,!(scan&128));
+            int scan=(key_event()>>8)&511;
+            settings.config.event(m,scan&0x17f,!(scan&128));
+            if(scan==62) {
+                m->pad[0]=m->pad[1]=MD_PAD_UNTOUCHED;
+                native_call(13,81,0,0,0);
+                auto menu=(unsigned *)malloc(640*height*2*4);
+                if(!menu) continue;
+                bool resume=configure(settings,menu,2*height);
+                free(menu);
+                if(!resume) break;
+                if(paused) native_call(1,(long)pixels,192,224,640,2*height);
+                start=clock_ticks(); step=0;
+            }
             if(scan==1) break;
             if(scan==15) { m->reset(); paused=false; caption("DGen 1.33"); }
             if(scan==44) {
@@ -147,8 +154,8 @@ static void loop(md *m,bool pal,char *slot) {
             if(scan==59) m->fix_rom_checksum();
             if(scan==60) caption(m->export_gst(&gst)?"DGen - Save failed":"DGen - Saved");
             if(scan==61) caption(m->import_gst(&gst)?"DGen - Load failed":"DGen - Loaded");
-            if(scan==12 && dgen_volume>0) dgen_volume-=5;
-            if(scan==13 && dgen_volume<100) dgen_volume+=5;
+            if(scan==12) output_level=output_level>=5?output_level-5:0;
+            if(scan==13) output_level=output_level<=95?output_level+5:100;
         }
         if(paused) continue;
         now=clock_ticks();
@@ -157,6 +164,9 @@ static void loop(md *m,bool pal,char *slot) {
         if(late>10 || step>=600000) {start=now;step=0;}
         m->one_frame(&screen,nullptr,&sound);
         step+=100;
+        // Apply the volume to the complete PSG, DAC and FM mix.
+        if(output_level!=100)
+            for(unsigned i=0;i<sound.len*2;i++) audio[i]=audio[i]*output_level/100;
         if(native_call(13,62,0,0,0)<4) native_call(13,61,(long)audio,sound.len*4,2);
         // DGen's rasterizer keeps eight scanlines and 16 bytes of padding.
         for(int y=0;y<height;y++) {

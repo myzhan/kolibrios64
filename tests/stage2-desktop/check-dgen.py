@@ -23,10 +23,13 @@ def check(art, disk):
     background = ui.wait('desktop',lambda frame: region(frame,0,0,200,120))
     blue,orange = bytes.fromhex('002080'),bytes.fromhex('e06020')
 
-    def screen(color):
+    cyan,gold = bytes.fromhex('40c0e0'),bytes.fromhex('e06000')
+
+    def screen(color,title=cyan):
         # Test card writes patterns to VRAM and draws through plane A only
         # after the sound CPU confirms its PSG setup via Z80 address 0100.
         return lambda f: (region(f,0,32,80,16)==color*1280 and
+                          region(f,220,128,200,16).count(title)>100 and
                           region(f,0,160,640,160).count(bytes.fromhex('e0e0e0'))>=2500)
 
     def close():
@@ -56,11 +59,30 @@ def check(art, disk):
     ui.wait('GST restore replays palette state',screen(orange))
     ui.key('tab')
     ui.wait('hardware reset and sound CPU restart',screen(blue))
+    ui.key('kp_6')
+    ui.wait('keypad changes only the second controller color',screen(blue,gold))
+    ui.key('right')
+    ui.wait('both controller colors active',screen(orange,gold))
+    ui.key('kp_4')
+    ui.wait('second controller left leaves player one unchanged',screen(orange))
+    ui.key('f4')
+    ui.wait('player one selected',lambda f: region(f,196,51,180,2)==bytes.fromhex('69e2ce')*360)
+    for key in ('right','down','down','down','ret'):
+        ui.key(key)
+    ui.wait('capture player two right',lambda f: region(f,408,123,180,2)==bytes.fromhex('f8c674')*360)
+    for key in ('l','minus','f4'):
+        ui.key(key)
+    ui.wait('resume with new mapping',screen(orange))
+    config=model['Fat32'](disk.read_bytes(),long_names=True).read('/SETTINGS/DGENRC')
+    assert b'key_pad1_right = right\n' in config
+    assert b'key_pad2_right = l\n' in config and b'int_volume = 95\n' in config
     close()
     run_command(ui,'dgen')
     ui.wait('direct launch',screen(blue))
+    ui.key('l')
+    ui.wait('second controller mapping persists after exit',screen(blue,gold))
     close()
-    print('PASS DGen cartridge handoff, 68000, Z80, VDP, controls, GST and reset')
+    print('PASS DGen cartridge handoff, 68000, Z80, VDP, GST, reset, independent pads and saved controls')
 
 
 if __name__=='__main__':

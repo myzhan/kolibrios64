@@ -41,6 +41,10 @@ slot 0x180,mem_copy
 slot 0x190,mem_set
 slot 0x1a0,mem_compare
 slot 0x1b0,str_length
+slot 0x1c0,get_font
+get_font:
+        lea rax,[font]
+        ret
 kcall:
         mov rax,rdi
         mov rdi,rsi
@@ -122,6 +126,7 @@ str_length:
         lea rax,[rcx-1]
         ret
 include '../common/fileio.inc'
+font file '../charsets/fonts/cp866-6x9.raw'
 assert $ <= APP_BASE+0x1000
 rb APP_BASE+0x1000-$
 core:

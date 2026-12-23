@@ -4,6 +4,8 @@ import argparse
 import concurrent.futures
 from pathlib import Path
 import struct
+import re
+import json
 import shutil
 import subprocess
 import tempfile
@@ -13,6 +15,42 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT/'user/dgen'
 SOURCES = ['md.cpp','mdfr.cpp','mem.cpp','myfm.cpp','ras.cpp','vdp.cpp',
            'save.cpp','graph.cpp','sn76496.c','fm.c','cz80/cz80.c','musa/m68kcpu.c','musa/m68kops.c']
+
+
+def bindings(source):
+    """Translate SDL's key identifiers into set-1 codes, preserving the E0 bit."""
+    codes={
+        'ESCAPE':1,'BACKSPACE':14,'TAB':15,'RETURN':28,'LCTRL':29,'LSHIFT':42,
+        'RSHIFT':54,'KP_MULTIPLY':55,'LALT':56,'SPACE':57,'CAPSLOCK':58,
+        'NUMLOCK':69,'SCROLLOCK':70,'KP_MINUS':74,'KP_PLUS':78,'KP_PERIOD':83,
+        'KP_ENTER':284,'RCTRL':285,'KP_DIVIDE':309,'RALT':312,'HOME':327,'UP':328,
+        'PAGEUP':329,'LEFT':331,'RIGHT':333,'END':335,'DOWN':336,'PAGEDOWN':337,
+        'INSERT':338,'DELETE':339,'LMETA':347,'RMETA':348}
+    for n,code in enumerate((82,79,80,81,75,76,77,71,72,73)):
+        codes['KP'+str(n)]=code
+    for n,code in enumerate((*range(59,69),87,88),1):
+        codes['F'+str(n)]=code
+    symbols=[]
+    rc=(source/'rc.cpp').read_text()
+    for name,key in re.findall(r'\{ "([A-Z_0-9]+)", PDK_([A-Z_0-9]+) \}',rc):
+        if key in codes:
+            symbols.append((name.lower(),codes[key]))
+    chars={}
+    for start,line in [(2,'1234567890-='),(16,'qwertyuiop[]'),(30,"asdfghjkl;'\x60"),
+                       (43,'\\zxcvbnm,./')]:
+        chars.update((c,i) for i,c in enumerate(line,start))
+    symbols.extend(chars.items())
+    lines=['static const KeyName names[] = {']
+    for name,code in symbols:
+        lines.append('    {%s, %d},'%(json.dumps(name),code))
+    lines.append('};')
+    lines.append('static const Binding defaults[] = {')
+    for key,value in re.findall(r'^RCCTL\((pad[12]_\w+), ([^,]+),', (source/'rc-vars.h').read_text(),re.M):
+        code=codes[value[4:]] if value.startswith('PDK_') else chars[value[1]]
+        lines.append(f'    {{"key_{key}", {code}}},')
+    lines.append('};')
+    lines.append('static_assert(sizeof defaults / sizeof *defaults == 24);')
+    return '\n'.join(lines)+'\n'
 
 
 def prepare(directory, source):
@@ -40,7 +78,8 @@ extern intptr_t dgen_volume;
     loader = (source/'romload.c').read_text()
     smd = loader[loader.index('if (memcmp(&rom[0x100]'):loader.index('load_finish(&context);\n\tfclose(file);')]
     (directory/'smd.inc').write_text(smd.replace('unload(rom);','free(rom);').replace('goto retry;', 'return NULL;'))
-    for name in ('runtime.h','platform.cpp'):
+    (directory/'bindings.h').write_text(bindings(source))
+    for name in ('runtime.h','platform.cpp','controls.h'):
         shutil.copyfile(APP/name,directory/name)
 
 
@@ -109,8 +148,8 @@ def cartridge():
     def vram(addr):
         control(0x4000|(addr&0x3fff))
         control(addr>>14)
-    def palette(color):
-        control(0xc000)
+    def palette(color,index=0):
+        control(0xc000+2*index)
         control(0)
         data(color)
 
@@ -139,7 +178,8 @@ def cartridge():
     font=(ROOT/'user/charsets/fonts/cp866-6x9.raw').read_bytes()
     tile=0
     for row,text in [(8,'DGEN  1.33'),(11,'68000   Z80   VDP   PSG'),
-                     (15,'LEFT / RIGHT    CHANGE COLOR'),(18,'TAB    RESET       ESC    EXIT')]:
+                     (15,'P1  ARROWS    P2  KEYPAD'),(18,'TAB RESET   ESC EXIT'),
+                     (21,'F4  CONTROLS')]:
         vram((tile+1)*32)
         for c in text:
             for bits in font[ord(c)*9:ord(c)*9+8]:
@@ -152,6 +192,7 @@ def cartridge():
             data(tile)
     control(0x8144)
     write(0xa10009,0x40,True)
+    write(0xa1000b,0x40,True)
     loop=len(code)
     # GST resets controller state. Assert TH on every poll.
     write(0xa10003,0x40,True)
@@ -160,6 +201,13 @@ def cartridge():
     for bit,color in ((2,0x0820),(3,0x026e)):
         emit(0x0800,bit,0x6618) # BTST and BNE to skip palette writes
         palette(color)
+    # Independently change the title color from the second controller.
+    write(0xa10005,0x40,True)
+    emit(0x1039,0x00a1,5)
+    emit(0x0800,6,0x67ec)
+    for bit,color in ((2,0x0ec4),(3,0x006e)):
+        emit(0x0800,bit,0x6618)
+        palette(color,2)
     emit(0x6000, (loop-len(code)-2)&65535)
     assert len(code)+0x200<=len(rom)
     rom[0x200:0x200+len(code)]=code

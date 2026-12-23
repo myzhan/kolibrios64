@@ -29,3 +29,4 @@ memcpy = 0x100400180;
 memset = 0x100400190;
 memcmp = 0x1004001a0;
 strlen = 0x1004001b0;
+glyphs = 0x1004001c0;
