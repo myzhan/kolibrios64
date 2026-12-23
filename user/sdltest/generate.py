@@ -16,7 +16,7 @@ def generate():
         source = Path(tmp)/'native.c'
         source.write_text('#include "SDL.c"\n#include "demo.c"\n')
         assembly = compile_c(source, os.environ.get('CLANG', 'clang'),
-                             extra_flags=('-I', str(HERE), '-I', str(LIB)))
+                             extra_flags=('-DK64_SDL_AUDIO', '-I', str(HERE), '-I', str(LIB)))
         native = fasm_source(assembly, 'sdl', '0x100600000')
         return native.replace('end virtual', 'assert $ <= 0x1007ef000\nend virtual')
 

@@ -1,0 +1,26 @@
+// Reuse the native libConsole implementation for both attachment modes.
+#include "../lib/obj/console.h"
+extern "C" int sdk_main(void);
+
+extern "C" void sdk_load() {
+    if (!con_state.cells && !con_state.attached) {
+        cmm_call(13,72,1,0,0);
+        con_init(-1,-1,-1,-1,"Hello");
+    }
+}
+extern "C" int sdk_write(const char *s) {
+    sdk_load();
+    dword size=cmm_length(s);
+    con_write_string(s,size);
+    return (con_get_flags()&CON_WINDOW_CLOSED) ? -1 : (int)size;
+}
+extern "C" int sdk_key() { return con_getch(); }
+extern "C" void sdk_title(const char *s) { con_set_title(s); }
+
+void main() {
+    int result=sdk_main();
+    // Keep the desktop console visible just like con_exit(0). Attached
+    // callers return immediately to the shell with their real status.
+    if (!con_state.attached) con_exit(0);
+    cmm_call(0,result,0,0,0);
+}

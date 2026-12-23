@@ -1,0 +1,14 @@
+#pragma once
+// The sample only inserts null-terminated strings. Their console stream
+// shares the same native output path as the C executable.
+extern "C" int sdk_write(const char *);
+namespace std {
+    class ostream {
+    public:
+        ostream &operator<<(const char *text) {
+            sdk_write(text);
+            return *this;
+        }
+    };
+    static ostream cout;
+}

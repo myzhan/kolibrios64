@@ -13,4 +13,5 @@ start:
         xor eax,eax
         syscall
 include '../lib/sdl/k64.inc'
+include '../lib/sdl/audio-entry.inc'
 include 'core.inc'

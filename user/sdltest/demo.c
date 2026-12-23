@@ -42,13 +42,18 @@ static int test_palette(void) {
     }
     return 0;
 }
+#include "sound.c"
+
 static int equal(const char *s,const char *v) {
     while (*s && *s==*v) { ++s; ++v; }
     return *s==*v;
 }
 int demo_main(char *args) {
     SDL_WM_SetCaption("SDLTest",0);
-    int result=equal(args,"old") ? test_gradient(0,0) :
+    int wave=args[0]=='w' && args[1]=='a' && args[2]=='v' && args[3]==' ';
+    int result=wave ? sound_demo(args+4) :
+               equal(args,"audio") ? sound_demo("") :
+               equal(args,"old") ? test_gradient(0,0) :
                equal(args,"palette") ? test_palette() : test_window();
     SDL_Quit();
     return result;

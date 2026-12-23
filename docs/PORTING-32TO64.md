@@ -9036,7 +9036,25 @@ Ctrl+Alt+V 读取格式 1 的 CP866 文本。系统服务 208 仅允许快捷键
 
 ## 1088. SDL 1.2 视频和输入
 
-`user/lib/sdl` 提供 8 位调色板和 32 位软件表面、键盘、鼠标、计时和全屏显示。Run 运行 `sdltest` 打开原版 320×200 黑色窗口，按键退出。`sdltest old` 显示原版全屏 RGB 动画。`sdltest palette` 可用空格轮换调色板，鼠标修改单个色块。生成命令为 `python3 -B user/sdltest/generate.py`。局部更新目前提交整帧，硬件表面使用软件绘制，尚缺 SDL 音频等接口。
+`user/lib/sdl` 提供 8 位调色板和 32 位软件表面、键盘、鼠标、计时和全屏显示。Run 运行 `sdltest` 打开原版 320×200 黑色窗口，按键退出。`sdltest old` 显示原版全屏 RGB 动画。`sdltest palette` 可用空格轮换调色板，鼠标修改单个色块。生成命令为 `python3 -B user/sdltest/generate.py`。局部更新目前提交整帧，硬件表面使用软件绘制，后续音频支持见第 1090 节。
+
+## 1089. SDL 软件表面和 SDK 位图示例
+
+Run 输入 `testbitmap` 可打开原版 SDK 的 XBM 位图示例。两份 SDK 示例共用位图和绘制逻辑。软件表面增加 1、8、15、16、24、32 位像素读写、调色板、矩形裁剪、颜色键、透明度混合和重叠区域复制。窗口更新按脏矩形修改缓存后提交，全屏仍刷新整帧。生成命令为 `python3 -B user/testbitmap/generate.py`。
+
+## 1090. SDL 回调音频
+
+在包含 SDL.c 时定义 `K64_SDL_AUDIO`，汇编入口包含 `user/lib/sdl/k64.inc` 和 `audio-entry.inc`。SDL_OpenAudio 创建带独立栈的工作线程，默认暂停。SDL_PauseAudio 恢复后通过回调填充数据，按 48 kHz 输出。SDL_LockAudio 和 SDL_UnlockAudio 保护回调共享状态，SDL_CloseAudio 等待线程退出后释放内存。支持 8–48 kHz、单声道或双声道、有符号和无符号 8 位、大小端 16 位采样。
+
+Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/test.wav` 循环播放未压缩 PCM WAV。空格暂停或继续，上下键调节应用音量，Esc 退出。SDL_LoadWAV 读取整段 PCM 数据，支持 8 位无符号和 16 位有符号 PCM。未实现完整 SDL_mixer。
+
+## 1091. FLAC 播放器及文件关联
+
+复用原版 dr_flac 0.12.13 头文件，生成原生 `/LIB/DR_FLAC.K64`。打开 .flac 文件或在 Run 执行 `flac /music/song.flac`，可流式播放普通 FLAC 和 Ogg FLAC。F3 选文件，空格暂停或继续，左右键跳转 5 秒，R 循环。仅把 .flac 后缀关联到该播放器，避免把其他 Ogg 编码都交给 FLAC 解码器。[库接口和构建说明](../user/dr_flac/README.md)
+
+## 1092. SDK 控制台示例
+
+`sdkhello` 与 `cpphello` 分别移植自 contrib/sdk/samples 的 C 和 C++ 示例。桌面使用独立控制台，C++ 示例等待按键并切换标题。TERM 中用 `run -c /programs/cpphello.bin` 连接现有控制台，保留终端标题。示例私有头只提供所用的字符串输出和控制台接口。执行 `python3 -B user/sdkhello/generate.py` 更新生成代码。
 
 ---
 

@@ -334,6 +334,10 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 | `bcc-examples` | 窗口标题、空白模板、编辑框、复选框、整张 PNG 的 RGB 摘要、字体风格、TinyGL 旋转和复位 |
 | `bcc-dialogs` | 两份原版文本图、TXT 筛选、长文件名、保存路径、文件夹选择、分别修改三个颜色和取消 |
 | `bcc-lib` | RTC 的 BCD 位、数字、秒数变化，两个时钟的标题，Enter 退出和终端 hello |
+| `testbitmap` | SDK 的 640×480 位图、XBM 位序、重叠复制、局部更新与边缘裁剪 |
+| `sdl-audio` | 宿主测试 108 种采样组合、混音、裁剪和透明度。QEMU 录音验证双声道频率、单声道重采样，另查波形、暂停、音量和损坏 WAV |
+| `flac` | Open 关联、动态库解码、跳转、循环、坏文件，以及立体声、Ogg FLAC 单声道和 5.1 混音录音 |
+| `sdkhello` | SDK 的 C 与 C++ 控制台输出、标题切换、按键和 TERM 附着 |
 | `sdltest` | 8 位窗口、全部 256 色、键鼠改变调色板、关闭和 32 位全屏动画 |
 | `mfar` | 双栏排序、跨列移动、复制、同名冲突、移动、建目录、取消与确认删除、启动 Calc+ |
 | `clip` | @CLIP 的 100000 字节分片读写、短缓冲、删除、跨窗口交换、热键粘贴和服务重启 |

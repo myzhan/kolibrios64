@@ -8,3 +8,6 @@ user/scc/example/EXAMPLE.C -text -whitespace
 
 # BCC FILE_OPEN reads original CRLF pictures byte for byte.
 user/bcc_examples/[12].txt -text -whitespace
+
+# Preserve the bundled upstream FLAC decoder header byte for byte.
+user/dr_flac/dr_flac.h -text -whitespace
