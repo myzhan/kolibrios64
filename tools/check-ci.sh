@@ -403,6 +403,7 @@ run_qemu_storage() {
 }
 
 run_qemu_platform() {
+    run_check install-efi python3 tests/stage2-desktop/check-install-uefi.py --bin-dir "$bin" --qemu
     run_check serial python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin"
     run_check serial-usb python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --usb
     run_check serial-acm python3 tests/stage2-desktop/check-serial.py --acm-fixture

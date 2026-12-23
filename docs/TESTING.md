@@ -2289,6 +2289,12 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | KTerm 连接串口，对端从 TCP 读取真实字节 | `python3 tests/stage2-desktop/check-serial.py --bin-dir build/fasm2 --kterm`，加 `--usb` 测 FTDI |
 | OBJCONV 转换格式及重定位记录 | `python3 tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2` |
 | TinyCC 在系统内编译、运行、传参及失败保护 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc` |
+| 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
+| DGen 加载带空格的路径、手柄、GST 存取档和复位 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 dgen` |
+| UEFI 安装校验、冲突及写入回滚 | `python3 tests/stage2-desktop/check-install-uefi.py --bin-dir build/fasm2` |
+
+UEFI 安装测试加 `--qemu` 会在临时目录构建模拟 U 盘和硬盘，分别启动桌面并运行 CHIP-8，还会检查硬盘私有目录缺少 RAM 盘时拒绝混用默认目录的文件。仓库的 OVMF 在本地未枚举 USB 启动盘，USB 用例优先使用 QEMU 或系统 ovmf 包的固件。可以通过 `K64_USB_OVMF` 指定支持 USB 启动的完整 x86-64 固件文件。测试无需连接真实磁盘。
+
 
 `tools/gen-ktcc.py --check` 在宿主机运行编译器探针，检查多文件链接、无法解析的符号、超大数据段及禁止覆盖输入。它还会用本地 Clang 重新生成汇编并比对，编译器版本会影响生成结果。
 

@@ -22,6 +22,8 @@ UEFI** mode with Secure Boot off and select **KolibriOS64.img**.
 In both QEMU and Ventoy, the desktop runs from RAM and changes on the system
 volume last until reboot.
 
+[Install directly on a mounted FAT32 EFI partition](docs/UEFI-INSTALL.md)
+
 ## Desktop features
 
 - The desktop follows the original English layout with the Home wallpaper, shortcut grid, bottom taskbar and grouped Menu.

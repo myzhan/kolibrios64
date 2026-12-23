@@ -50,6 +50,7 @@ struct EFI_LOADED_IMAGE_PROTOCOL
   Reserved              DN ?
   LoadOptionsSize       dd ?
                         dd ?
+  LoadOptions           DN ?
   ImageBase             DN ?
   ImageSize             dq ?
   ImageCodeType         dd ?

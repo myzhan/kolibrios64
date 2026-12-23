@@ -13,6 +13,10 @@
 format pe64 efi
 entry main
 
+assert EFI_LOADED_IMAGE_PROTOCOL.FilePath = 32
+assert EFI_LOADED_IMAGE_PROTOCOL.LoadOptions = 56
+assert EFI_LOADED_IMAGE_PROTOCOL.ImageBase = 64
+assert EFI_LOADED_IMAGE_PROTOCOL.ImageSize = 72
 section '.text' code executable readable
 
 ; fasm2 native macro headers: struct.inc, proc64.inc, TCHAR, DN and the
@@ -384,7 +388,7 @@ if ~ defined K64_SMOKE_TEST
         cmp     qword [r13], 0
         je      .read_extent
         mov     rax, [lf_name]
-        lea     rdx, [ramdisk_path]
+        mov     rdx, [selected_ramdisk_path]
         cmp     rax, rdx
         jne     .read_extent
         mov     r14, [ramdisk_size]
@@ -1351,6 +1355,40 @@ proc main _efi_handle, _efi_table
 .image_not_mapped:
         fstcall boot_fail, msg_error_image_not_mapped
 .image_ok:
+        ; Match the installed boot entry on the loader's own volume.
+        ; Keep the removable-media layout for all other paths, including
+        ; firmware without a FilePath. Never mix the two payload roots.
+        mov     r10, [lip_interface]
+        mov     r10, [r10 + EFI_LOADED_IMAGE_PROTOCOL.FilePath]
+        test    r10, r10
+        jz      .path_ready
+        cmp     word [r10], 0x0404       ; MEDIA_DEVICE_PATH / FILEPATH
+        jne     .path_ready
+        cmp     word [r10+2], 4 + installed_loader_end - installed_loader
+        jne     .path_ready
+        lea     r11, [installed_loader]
+        mov     ecx, (installed_loader_end - installed_loader) / 2
+.compare_install:
+        movzx   eax, word [r10 + 4]
+        sub     eax, 'a'
+        cmp     eax, 'z'-'a'
+        ja      .literal
+        sub     eax, 32
+.literal:
+        add     eax, 'a'
+        cmp     ax, [r11]
+        jne     .path_ready
+        add     r10, 2
+        add     r11, 2
+        dec     ecx
+        jnz     .compare_install
+        lea     rax, [installed_kernel]
+        mov     [selected_kernel_path], rax
+if ~ defined K64_SMOKE_TEST
+        lea     rax, [installed_ramdisk]
+        mov     [selected_ramdisk_path], rax
+end if
+.path_ready:
 
 ;;;;;;;;;;;;;;;;; open the volume the loader was started from
         mov     r11, [lip_interface]
@@ -1372,7 +1410,7 @@ proc main _efi_handle, _efi_table
 ;;;;;;;;;;;;;;;;; validate the kernel file size
         fstcall efi_puts, msg_reading_kernel_size
         mov     rcx, [volume_root]
-        mov     rdx, kernel_file_path
+        mov     rdx, [selected_kernel_path]
         fstcall get_file_size, rcx, rdx, 0
         mov     [kernel_file_size], rax
         test    rax, rax
@@ -1398,7 +1436,7 @@ proc main _efi_handle, _efi_table
 
 ;;;;;;;;;;;;;;;;; read and validate the kernel header
         mov     rcx, [volume_root]
-        mov     rdx, kernel_file_path
+        mov     rdx, [selected_kernel_path]
         lea     r8, [kernel_header_buf]
         mov     r9, sizeof.KERNEL64_HEADER
         fstcall load_file, rcx, rdx, r8, r9
@@ -1498,7 +1536,7 @@ proc main _efi_handle, _efi_table
         mov     [kernel_stack_phys_start], rax
 
         mov     rcx, [volume_root]
-        mov     rdx, kernel_file_path
+        mov     rdx, [selected_kernel_path]
         mov     r8, [kernel_phys_base]
         mov     r9, [kernel_file_size]
         fstcall load_file, rcx, rdx, r8, r9
@@ -1700,7 +1738,14 @@ if ~ defined K64_SMOKE_TEST
 ; Allocate LoaderData below the low identity map and before the map snapshot.
 proc load_boot_ramdisk uses r12 r13 r14
         mov     qword [ramdisk_size], 0
-        fstcall get_file_size, [volume_root], ramdisk_path, 1
+        ; A private installation is a matched set. An absent RAM disk
+        ; must not silently switch it to an unrelated hardware volume.
+        ; The fallback layout also serves disk-only diagnostic boots.
+        xor     r8d, r8d
+        lea     rax, [ramdisk_path]
+        cmp     rax, [selected_ramdisk_path]
+        sete    r8b
+        fstcall get_file_size, [volume_root], [selected_ramdisk_path], r8
         cmp     rax, -1
         je      .done
         test    rax, rax
@@ -1750,12 +1795,12 @@ proc load_boot_ramdisk uses r12 r13 r14
         add     r13, 8
         sub     r12, r14
         jnz     .chunk
-        fstcall load_file, [volume_root], ramdisk_path, [ramdisk_base], K64_RAMDISK_SPLIT_BYTES
+        fstcall load_file, [volume_root], [selected_ramdisk_path], [ramdisk_base], K64_RAMDISK_SPLIT_BYTES
         jmp     .done
 .allocation_error:
         fstcall boot_fail_status, msg_error_allocate_pages, rax
 .read:
-        fstcall load_file, [volume_root], ramdisk_path, [ramdisk_base], [ramdisk_size]
+        fstcall load_file, [volume_root], [selected_ramdisk_path], [ramdisk_base], [ramdisk_size]
 .done:
         ret
 .invalid:
@@ -1768,6 +1813,10 @@ section '.data' data readable writeable
 efi_handle  dq 0
 efi_table   dq 0
 
+selected_kernel_path dq kernel_file_path
+if ~ defined K64_SMOKE_TEST
+selected_ramdisk_path dq ramdisk_path
+end if
 lip_interface   dq 0
 sfsp_interface  dq 0
 
@@ -1798,6 +1847,12 @@ msg_ramdisk_invalid du 'RAMDISK.IMG must be sector-aligned and at most 64 MiB', 
 end if
 
 kernel_file_path du '\EFI\KERNEL64.BIN', 0
+installed_loader du '\EFI\KOLIBRIOS64\BOOTX64.EFI', 0
+installed_loader_end:
+installed_kernel du '\EFI\KolibriOS64\KERNEL64.BIN', 0
+if ~ defined K64_SMOKE_TEST
+installed_ramdisk du '\EFI\KolibriOS64\RAMDISK.IMG', 0
+end if
 
 msg_hello_k64_loader du "Kolibri64 EFI bootloader", 13, 10, 0
 msg_firmware_vendor du "UEFI vendor: ", 0

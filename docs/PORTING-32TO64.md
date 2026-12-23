@@ -8802,6 +8802,20 @@ KTerm 按原仓库的 [kterm 子模块](https://git.kolibrios.org/b00bl1k/kterm/
 
 OBJCONV 从原版 27 个 C++ 文件生成，修正 COFF 转 ELF64 时遗漏 RELA 加数的问题。QEMU 覆盖 COFF64 和 ELF64 往返、Mach-O、NASM、静态库、符号和失败保护。TinyCC 0.9.26 复用原 C 前端和 x86-64 后端，新增 K64APP01 链接及启动代码。系统内可编译多个 C 源文件，支持部分标准库和系统调用。外部库链接、完整 libc 及所有原命令行选项还未覆盖。
 
+## 1048. 系统内 C-- 编译和 DGen
+
+`CMM` 与 `TCC` 共享 x86-64 代码生成、链接和启动代码。新前端转换 C-- 的类型、调用约定标记、取址、内存访问、循环和部分对象方法，内嵌窗口、事件、控制台和定时器绑定。支持 `-o` 和 `/OPATH=`。QEMU 已在客体内编译并运行未经修改的 console.c、模板 t.c 和 timers.c。前端目前接受单个源文件，尚不能编译全部 SPHINX C-- 方言及类库。宿主机的 `tools/cmm64.py` 仍用于原有 C-- 应用构建。
+
+DGen 1.33 接入原版 Musashi、CZ80、VDP、YM2612 和 SN76496 组件，支持最大 8 MiB 的未压缩 BIN、GEN、SMD 卡带、单人按键、GST 存档和 SRAM。原版 DGEN_OPEN 使用 wrap_open，64 位同样通过该程序给带空格的参数加引号。QEMU 使用自编测试卡带验证两颗模拟 CPU、图形、手柄、复位和存取档。第二手柄、压缩包和 SDL 设置界面尚未覆盖。组件授权说明见 `user/dgen/COPYING.txt`。
+
+`tools/compare-program-paths.py --unmatched` 统计 241/243 个原路径。余下两项 MTLDR、MTLD_F32 是面向 BIOS 和 32 位内核的引导文件，保留为未匹配项。该清单不涵盖通配安装项、库、驱动或全部带后缀程序，也不评估每个程序的功能完整度。
+
+## 1049. 独立 UEFI 安装
+
+从单一 Ventoy 镜像提取校验过的引导文件，支持 U 盘默认路径和硬盘独立目录。用 [EDK II 的 LoadedImage.h](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/LoadedImage.h) 核对后补齐 LoadOptions 字段，汇编时检查 FilePath、LoadOptions、ImageBase 和 ImageSize 偏移。硬盘入口按加载路径选择同卷私有目录，缺少桌面盘时中止，防止与其他安装混用。
+
+QEMU 验证 xHCI U 盘直接启动、硬盘链载、两种模式启动 CHIP-8 及私有目录缺盘拒绝启动。工具不改固件启动项，未在真机验证。操作见 [UEFI 安装](UEFI-INSTALL.md)。
+
 ---
 
 ## 附：待核实事项

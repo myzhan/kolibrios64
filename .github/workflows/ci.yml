@@ -51,7 +51,7 @@ jobs:
         if: startsWith(matrix.suite, 'qemu-')
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y qemu-system-x86 python3-pil
+          sudo apt-get install --no-install-recommends -y qemu-system-x86 python3-pil ovmf
       - name: Build the release image
         env:
           K64_NATIVE_TEST: ${{ startsWith(matrix.suite, 'qemu-') && '1' || '0' }}
