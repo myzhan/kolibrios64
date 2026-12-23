@@ -2276,6 +2276,8 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 soko freecell solitare codemaster` 可并行复验。Soko 先用宿主 C 编译器检查三种规则、异常输入和全部 66 个关卡集，再用 QEMU 核对原版皮肤、翻页、推箱、重开、输入文件名和 Microban 第一关通关。镜像检查逐字节比对各个数据文件。
 
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 21days` 先用宿主 C++17 编译器验证字符串、切片、扩容和数字格式化。QEMU 按 CP866 字形检查菜单、七页引言、教程、调速上下限、成就和退出确认。通过状态栏数字验证时间回溯的余额限制、处理消息后的收入和未读计数。
+
 `codemaster` 先在宿主验证消行计分、114 个词条的猜字和胜负、拼图旋转及通关。随后在同一 QEMU 桌面依次运行三个应用，检查按住鼠标变位、暂停恢复、键鼠分别选字及单格四次旋转的像素。测试从镜像所用的压缩文件提取原版位图，不依赖相邻源码树。
 
 `solitare` 在宿主检查 4096 个种子的发牌、整列拖放、归位计分、胜利动画和重玩。QEMU 从牌角识别点数和花色，验证七列开局、非法拖放回退、24 张底牌互异和翻完后回收。

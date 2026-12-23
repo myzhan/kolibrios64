@@ -59,6 +59,8 @@ extern "C" int atexit(void (*hook)()) {
     if(hook_count==16) return -1;
     exit_hooks[hook_count++]=hook; return 0;
 }
+
+#ifndef GAME_MEMORY_ONLY
 static Dword seed;
 void rtlSrand(Dword v) { seed=v?v:1; }
 Dword rtlRand() {
@@ -206,3 +208,4 @@ void kos_Pause(Dword ticks) { flush(); native_call(15,0,ticks,0,0); }
     while(hook_count) exit_hooks[--hook_count]();
     native_call(0,0,0,0,0); __builtin_unreachable();
 }
+#endif

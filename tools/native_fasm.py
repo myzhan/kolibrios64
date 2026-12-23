@@ -86,6 +86,13 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
                 op,arg='lea',f'{ref[1]}, [{ref[2]}]'
             arg = arg.replace('@PLT', '').replace('rip + ', '').replace(' ptr ', '')
             arg = re.sub(r'\bxmmword\b', 'dqword', arg)
+            # LLVM spells the x87 stack st, st(1), ... while fasm2 uses st0, st1.
+            if op.startswith('f'):
+                arg = re.sub(r'\bst\(([0-7])\)', r'st\1', arg)
+                arg = re.sub(r'\bst(?=,|$)', 'st0', arg)
+                if op in ('fucomi','fucompi','fcomi','fcompi'):
+                    op = op.replace('pi', 'ip')
+                    arg = re.sub(r'^st0,\s*', '', arg)
             if op in ('shl', 'shr', 'sar', 'rol', 'ror') and ',' not in arg:
                 arg += ', 1'
             line = ('rep ' + arg.split()[0]) if op == 'rep' and re.match(r'(movs|stos)[bwdq] ', arg) else (
