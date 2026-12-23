@@ -1,0 +1,164 @@
+// Eolite EventRefreshDisksAndFolders. Use the same UTF-8 records as load_pane.
+// A directory can change without gaining or losing entries. Compare each
+// record against the sorted list, without allocating names or redrawing it.
+typedef struct {
+    long handle;  // fd + 1
+    dword rows;
+    byte seen[ITEM_LIMIT/8];
+} IdleScan;
+static IdleScan scans[1+DUAL_PANELS];
+
+static int exact_name(const char *a,const char *b) {
+    WHILE (*a && *a==*b) {a++;b++;}
+    RETURN *a==*b;
+}
+
+static Item *idle_find(Pane *p,const Item *key) {
+    dword lo=0,hi=p->count;
+    WHILE (lo<hi) {
+        dword mid=(lo+hi)/2;
+        IF (precedes(p->items+mid,key,p->sort)) lo=mid+1;
+        ELSE hi=mid;
+    }
+    // Sorting folds ASCII case. A case-sensitive volume may have both names.
+    WHILE (lo<p->count && !precedes(key,p->items+lo,p->sort)) {
+        IF (exact_name(key->name,p->items[lo].name)) RETURN p->items+lo;
+        lo++;
+    }
+    RETURN 0;
+}
+
+static int idle_match(Pane *p,IdleScan *s,const Dirent *entry) {
+    char alias[13];
+    Item key;
+    key.name=entry->name;
+    IF (!*key.name) {
+        alias_name(alias,entry->raw_name);
+        key.name=alias;
+    } ELSE IF (ft_length(key.name,sizeof entry->name)==sizeof entry->name) RETURN 0;
+    key.parent=0;
+    key.directory=(entry->attr&DIRECTORY)!=0;
+    key.bytes=entry->size;
+    key.modified=entry->modified;
+    Item *it=idle_find(p,&key);
+    IF (!it || it->bytes!=key.bytes || it->modified!=key.modified ||
+        it->attributes!=(byte)entry->attr) RETURN 0;
+    dword i=it-p->items;
+    byte mask=1<<(i&7);
+    IF (s->seen[i/8]&mask) RETURN 0;
+    s->seen[i/8]|=mask;
+    s->rows++;
+    RETURN 1;
+}
+
+static int idle_reload(Pane *p) {
+    // Keep the displayed names alive until the entire replacement is ready.
+    // This also preserves the list if the medium vanishes during a read.
+#if SINGLE_LIST
+    // The shared KFM canvas reserves a second table even in single-list mode.
+    Pane *next=panes+1;
+#else
+    static Pane scratch;
+    Pane *next=&scratch;
+#endif
+    copy_text(next->path,sizeof next->path,p->path);
+    next->root_length=p->root_length;
+    next->volume=p->volume;
+    next->sort=p->sort;
+    load_pane(next);
+    next->path[0]=0;
+    IF (next->failed || next->truncated) {
+        release_names(next);
+        next->count=0;
+        trim_names();
+        RETURN 0;
+    }
+    dword selected=p->selected;
+    IF (p->count) {
+        Item *old=p->items+selected;
+        FOR (dword i=0;i<next->count;i++)
+            IF (exact_name(old->name,next->items[i].name)) {selected=i;BREAK;}
+    }
+    IF (marked_count(p)) {
+        // Match marks by exact name and file kind even if size/date order
+        // changed. Never transfer a mark to a replacement at the same index.
+        p->sort=BY_NAME;
+        arrange(p);
+        FOR (dword i=0;i<next->count;i++) {
+            Item *old=idle_find(p,next->items+i);
+            IF (old && old->marked) next->items[i].marked=1;
+        }
+    }
+    release_names(p);
+    FOR (dword i=0;i<name_blocks;i++)
+        IF (name_owner[i]==&next->names) name_owner[i]=&p->names;
+    p->names=next->names;
+    next->names.available=0;
+    p->count=next->count;
+    p->sort=next->sort;
+    p->failed=p->truncated=0;
+    FOR (dword i=0;i<p->count;i++) p->items[i]=next->items[i];
+    next->count=0;
+    p->selected=p->count?selected:0;
+    dword limit=pane_track(p).limit;
+    IF (p->first>limit) p->first=limit;
+    move_selection(p,0);
+    trim_names();
+    last_click=0;
+    RETURN 1;
+}
+
+static void idle_close(IdleScan *s) {
+    IF (s->handle) OS(SYS_CLOSE,s->handle-1,0,0,0);
+    s->handle=0;
+}
+
+static int idle_pending(void) {
+    FOR (dword i=0;i<1+DUAL_PANELS;i++) IF (scans[i].handle) RETURN 1;
+    RETURN 0;
+}
+
+static int idle_step(Pane *p,IdleScan *s) {
+    IF (!s->handle) {
+        IF (p->truncated || !p->path[0] || p->volume>=OPTICAL_FIRST) RETURN 0;
+        long fd=OS(SYS_OPEN,p->path,0,0,0);
+        IF (fd<0) RETURN 0;
+        s->handle=fd+1;
+        s->rows=!root_path(p);
+        FOR (dword i=0;i<(p->count+7)/8;i++) s->seen[i]=0;
+    }
+    FOR (int batch_no=0;batch_no<8;batch_no++) {
+        long n=OS(SYS_SYSTEM,105,s->handle-1,read_buffer,sizeof read_buffer);
+        IF (n<=0 || n>sizeof read_buffer || n%sizeof(Dirent)) {
+            idle_close(s);
+            RETURN n==0 && (p->failed || s->rows!=p->count) && idle_reload(p);
+        }
+        FOR (dword i=0;i<n/sizeof(Dirent);i++) {
+            IF (!idle_match(p,s,read_buffer+i)) {
+                idle_close(s);
+                RETURN idle_reload(p);
+            }
+        }
+    }
+    RETURN 0;
+}
+
+static int idle_refresh(int busy) {
+    static qword last;
+    qword now=clock_ticks();
+#if SINGLE_LIST
+    busy|=middle_down;
+#endif
+    IF (busy || dialog!=BROWSE || scroll_pane>=0 || worker_pid) {
+        FOR (dword i=0;i<1+DUAL_PANELS;i++) idle_close(scans+i);
+        last=now;
+        RETURN 0;
+    }
+    int continuing=idle_pending();
+    IF (!continuing && now-last<150) RETURN 0;
+    int dirty=0;
+    FOR (dword i=0;i<1+DUAL_PANELS;i++)
+        IF (!continuing || scans[i].handle) dirty|=idle_step(panes+i,scans+i);
+    last=now;
+    RETURN dirty;
+}

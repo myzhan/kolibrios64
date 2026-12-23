@@ -108,7 +108,7 @@ def manager_source(app, backend):
     source += '\n' + cmm64.read_source(shared/'selection.cmm')
     source += '\n' + cmm64.read_source(shared/'worker-launch.cmm')
     source += '\n' + cmm64.read_source(app/(app.name+'.cmm'))
-    for part in ('panel.cmm', 'pane-input.cmm', 'commands.cmm', 'events.cmm'):
+    for part in ('panel.cmm', 'pane-input.cmm', 'commands.cmm', 'idle.cmm', 'events.cmm'):
         source += '\n' + cmm64.read_source(shared/part)
     return backend + '\ntypedef unsigned char byte; typedef unsigned dword; typedef unsigned long qword;\n' + cmm64.translate(source)
 

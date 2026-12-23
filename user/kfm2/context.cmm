@@ -95,29 +95,3 @@ static int dual_click(int xy) {
     } ELSE dialog=BROWSE;
     RETURN 0;
 }
-
-// Eolite.c EventRefreshDisksAndFolders. Skip a pane with marked entries,
-// since reloading it would throw away the user's selection.
-extern long folder_count(const char *path);
-static int refresh_idle(int busy) {
-    static qword last;
-    qword now=clock_ticks();
-    IF (busy || dialog!=BROWSE || scroll_pane>=0 || worker_pid) {
-        last=now;
-        RETURN 0;
-    }
-    IF (now-last<150) RETURN 0;
-    last=now;
-    int changed=0;
-    FOR (int i=0;i<2;i++) {
-        Pane *p=panes+i;
-        IF (!p->path[0] || p->truncated || p->volume>=OPTICAL_FIRST || marked_count(p)) CONTINUE;
-        long n=folder_count(p->path);
-        IF (n>=0 && (p->failed || n+!root_path(p)!=p->count)) {
-            refresh_pane(p);
-            last_click=0;
-            changed=1;
-        }
-    }
-    RETURN changed;
-}

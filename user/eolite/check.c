@@ -16,6 +16,12 @@ static long tick;
 static unsigned char assets[246*34+14*13*3*3+190*268];
 static unsigned long heap[8*1024*1024/8],clipboard[FT_CAP/8];
 static unsigned listed,opens,launches,clip_op;
+static int idle_rows=3, fail_listing;
+static Dirent entries[]={
+    {.name="subfolder",.attr=16},
+    {.name="alpha.txt",.size=124},
+    {.name="beta.bin",.size=10},
+};
 static unsigned long slot_data[FT_CAP/8],revision;
 static unsigned clip_bytes,mutations,operation,worker_screen[550*192];
 static int cancel_worker,changed_source,fail_spawn,changed_target,change_during_prompt;
@@ -105,14 +111,10 @@ long native_call(long n,long a,long b,long c,long d) {
     if (n==SYS_OPEN) {listed=0;opens++;return 3;}
     if (n==SYS_SYSTEM && a==105) {
         if (listed++) return 0;
-        Dirent entries[]={
-            {.name="subfolder",.attr=16},
-            {.name="alpha.txt",.size=124},
-            {.name="beta.bin",.size=10},
-        };
+        if (fail_listing) return -3;
         assert(b==3 && d>=sizeof entries);
-        memcpy((void *)c,entries,sizeof entries);
-        return sizeof entries;
+        memcpy((void *)c,entries,idle_rows*sizeof(Dirent));
+        return idle_rows*sizeof(Dirent);
     }
     if (n==SYS_WAIT && a==19 && b==-1) {
         assert(answers && *answers);
@@ -186,13 +188,6 @@ const unsigned *kfm2_large_icons(void){return big;}
 const unsigned char *glyphs(void){return font_data;}
 const unsigned char *text_cjk_glyph(unsigned n){return 0;}
 const unsigned char *compact_unicode_glyph(unsigned n){return 0;}
-static long idle_count=3;
-static unsigned count_calls;
-long folder_count(const char *path) {
-    assert(!strcmp(path,panes->path));
-    count_calls++;
-    return idle_count;
-}
 long clock_ticks(void){return tick+=100;}
 long kfm_open(const char *path){launches++;return 1;}
 static char conflict_path[FT_PATH];
@@ -541,14 +536,36 @@ int main(void) {
     assert(!strcmp(panes->path,"/sys"));
     assert(!middle_gesture(320|(260<<16),1028));
     assert(!middle_gesture(-1,4) && !middle_down);
-    assert(!idle_refresh(1) && !idle_refresh(0) && !count_calls);
-    assert(!idle_refresh(0) && count_calls==1);
-    idle_count=-1;tick+=150;assert(!idle_refresh(0));
-    idle_count=2;current()->marked=1;tick+=150;
-    assert(!idle_refresh(0) && count_calls==2);
-    current()->marked=0;tick+=150;
-    assert(idle_refresh(0) && count_calls==3 && !strcmp(current()->name,"subfolder"));
-    idle_count=3;key(0x1c,0);
+    unsigned probes=opens;
+    assert(!idle_refresh(1) && !idle_refresh(0) && opens==probes);
+    assert(!idle_refresh(0) && opens==probes+1 && !idle_pending());
+    fail_listing=1;tick+=150;assert(!idle_refresh(0) && panes->count==4);
+    fail_listing=0;
+    // Same count, same file size, new case and new file. Keep the marked
+    // selection on the other entry, even when a size change reorders it.
+    panes->selected=2;
+    sort_pane(panes,BY_SIZE);
+    assert(!strcmp(current()->name,"alpha.txt") && panes->selected==3);
+    current()->marked=1;
+    strcpy(entries[2].name,"BETA.bin");
+    tick+=150;assert(idle_refresh(0) && !strcmp(panes->items[2].name,"BETA.bin"));
+    strcpy(entries[2].name,"replacement.dat");
+    tick+=150;assert(idle_refresh(0) && !strcmp(panes->items[2].name,"replacement.dat"));
+    entries[1].size=4;
+    tick+=150;assert(idle_refresh(0) && panes->selected==2 && current()->marked);
+    assert(!strcmp(current()->name,"alpha.txt") && current()->bytes==4);
+    entries[1].modified=77;
+    tick+=150;assert(idle_refresh(0) && current()->modified==77);
+    entries[1].attr=1;
+    tick+=150;assert(idle_refresh(0) && current()->attributes==1);
+    tick+=150;assert(!idle_refresh(0) && current()->marked);
+    entries[1]=(Dirent){.name="alpha.txt",.size=124};
+    entries[2]=(Dirent){.name="beta.bin",.size=10};
+    panes->selected=1;
+    sort_pane(panes,BY_NAME);
+    idle_rows=2;
+    tick+=150;assert(idle_refresh(0) && panes->count==3 && !strcmp(current()->name,"subfolder"));
+    idle_rows=3;key(0x1c,0);
     assert(!strcmp(panes->path,"/sys/subfolder"));
     click(255,17);
     assert(dialog==ADDRESS);

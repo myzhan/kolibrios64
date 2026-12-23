@@ -32,29 +32,6 @@ static int middle_gesture(int xy,dword buttons) {
     RETURN 1;
 }
 
-// EventRefreshDisksAndFolders. Wait 150 idle ticks after activity or a
-// worker refresh and leave marked files intact.
-static int idle_refresh(int busy) {
-    static qword last;
-    qword now=clock_ticks();
-    IF (busy || dialog!=BROWSE || scroll_pane>=0 || middle_down || worker_pid) {
-        last=now;
-        RETURN 0;
-    }
-    IF (now-last<150) RETURN 0;
-    last=now;
-    IF (panes->truncated || !panes->path[0] || panes->volume>=OPTICAL_FIRST ||
-        marked_count(panes)) RETURN 0;
-    long count=folder_count(panes->path);
-    IF (count<0) RETURN 0;
-    // The parent row is present only below the root.
-    qword rows=(qword)count+!root_path(panes);
-    IF (!panes->failed && rows==panes->count) RETURN 0;
-    refresh_pane(panes);
-    last_click=0;
-    RETURN 1;
-}
-
 static void open_argument(const char *arg) {
     build_devices();
     int properties=arg[0]=='-' && arg[1]=='p' && arg[2]==' ';

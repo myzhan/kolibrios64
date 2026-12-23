@@ -11,7 +11,7 @@ static void run_manager(void) {
         mask |= 16 | 2048;
 #endif
         if (!retry_resize) mask |= RESIZE_EVENT;
-        int delay = info.running ? 0 : running ? (batch.waiting ? 5 : 0) : (tracking ? 1 : 20);
+        int delay = info.running ? 0 : running ? (batch.waiting ? 5 : 0) : (tracking || idle_pending() ? 1 : 20);
         long events = OS(SYS_WAIT, mask, delay, 0, 0);
         if (events < 0 || (events & 16)) return;
         int dirty = update_media() | check_worker() | (events & 2048);
@@ -89,11 +89,10 @@ static void run_manager(void) {
         if (running && dialog == PROGRESS) dirty |= advance_batch();
 #if SINGLE_LIST
         if (info.running) dirty |= properties_step();
-        if (idle_refresh(events || dirty)) dirty=1;
 #else
         if (info.running) dirty |= advance_info();
-        if (refresh_idle(events || dirty)) dirty = 1;
 #endif
+        if (idle_refresh(events || dirty)) dirty = 1;
         if (dirty) paint();
     }
 }

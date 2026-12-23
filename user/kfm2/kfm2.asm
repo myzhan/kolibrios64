@@ -15,7 +15,6 @@ include '../common/screen.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/volumes.inc'
-include '../common/dirent.inc'
 include '../common/file-write.inc'
 include '../common/file-association-state.inc'
 
@@ -47,19 +46,6 @@ start:
         mov     eax,SYS_EXIT
         syscall
         ud2
-
-; Count children without retaining a directory handle between samples.
-folder_count:
-        mov     rsi,rdi
-        mov     edi,MUTATE_READ_DIR_AT
-        mov     rdx,rsp
-        xor     r9d,r9d
-        xor     r10d,r10d
-        mov     eax,11
-        syscall
-        test    rax,rax
-        cmovns  rax,r9
-        ret
 
 kfm_text:
         jmp     draw_text

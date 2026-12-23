@@ -189,10 +189,27 @@ def check(art, bin_dir):
         selected(0)
         ui.key('esc')
         selected(3)
+        # A same-count rename in another window shifts SET from row 2 to 1.
+        ui.key('up')
+        selected(2)
         ui.key('ctrl-n')
         selected(0)
         ui.key('down')
         selected(1)
+        ui.key('f2')
+        for char in 'zzz':
+            ui.key(char)
+        ui.key('ret')
+        selected(2)
+        ui.key('esc')
+        selected(1)
+        ui.key('end')
+        selected(3)
+        ui.key('ctrl-n')
+        selected(0)
+        ui.key('down')
+        ui.key('down')
+        selected(2)
         ui.key('f8')
         label('Delete the selected entries?', 83, 236, 'ade8f4', '263b4c')
         ui.key('ret')
@@ -377,7 +394,7 @@ def check(art, bin_dir):
     for key, expected in dict(BigIcons=1, FontSize=14, LineHeight=35, ShowDeviceName=1,
                               DefaultPath='/sys', WinX=64, WinY=30, Unknown='yes').items():
         assert values[key] == str(expected), (key, dict(values))
-    print('PASS Eolite Ctrl+Enter folder launch, property dates and name copy, middle-button navigation, idle directory refresh, attributes, mixed selection, recursive apply, Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
+    print('PASS Eolite Ctrl+Enter folder launch, property dates and name copy, middle-button navigation, idle directory refresh with same-count rename, attributes, mixed selection, recursive apply, Ctrl-click, Shift range, blank-area paste, background copy, move, delete, skip/replace, nested directory merges, F10 settings, APP.INI section preservation and relaunch')
 
 
 if __name__ == '__main__':

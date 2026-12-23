@@ -9,6 +9,8 @@ static unsigned char devices[16*18*17*3],font_data[256*9];
 static char tool[96],argument[4096];
 static Pane pair[2];
 static long tick;
+static unsigned probes,scan_closes;
+static int streaming;
 static unsigned long storage[FT_CAP/8],revision;
 static int fail_spawn,fail_push,child_busy,loaded,dark;
 
@@ -30,7 +32,22 @@ long native_call(long n,long a,long b,long c,long d) {
         memcpy(saved,(void *)c,d);
         return 0;
     }
-    if (n==SYS_OPEN) {++loaded;return -3;}
+    if (n==SYS_OPEN) {
+        probes |= a==(long)panes[0].path ? 1 : 2;
+        if (streaming && a==(long)panes[1].path) return 7;
+        ++loaded;return -3;
+    }
+    if (n==SYS_SYSTEM && a==105 && streaming) {
+        assert(b==7);
+        Dirent *e=(Dirent *)c;
+        for (int i=0;i<READ_BATCH;i++) {
+            *e=(Dirent){.size=streaming};
+            snprintf(e->name,sizeof e->name,"file%03d",streaming++);
+            e++;
+        }
+        return sizeof read_buffer;
+    }
+    if (n==SYS_CLOSE && streaming) {assert(a==7);scan_closes++;}
     return 0;
 }
 long load_bounded(const char *name,void *dest,long capacity) {
@@ -45,11 +62,6 @@ const unsigned char *glyphs(void){return font_data;}
 const unsigned char *text_cjk_glyph(unsigned n){return 0;}
 const unsigned char *compact_unicode_glyph(unsigned n){return 0;}
 long clock_ticks(void){return tick+=100;}
-static unsigned probes;
-long folder_count(const char *path) {
-    probes |= path==panes[0].path ? 1 : 2;
-    return 32;
-}
 static unsigned launches;
 long kfm_open(const char *path){launches++;return 0;}
 void kfm_text(int x,int y,unsigned c,const char *s){assert(x>=0 && y>=0 && x<WIDTH && y<HEIGHT);}
@@ -182,14 +194,14 @@ int main(void) {
     dual_key(0x150,0,0);
     dual_key(0x1c,0,0);
     assert(!strcmp(argument,"~0:/A/B/C/alpha.txt") && dialog==BROWSE);
-    assert(!refresh_idle(1) && !refresh_idle(0) && !probes);
-    assert(!refresh_idle(0) && probes==2);
+    assert(!idle_refresh(1) && !idle_refresh(0) && !probes);
+    assert(!idle_refresh(0) && probes==3);
     context_press(((LIST_TOP+4)<<16)|10);
     assert(!active && command_count==1 && first_command==PASTE_ROW);
     dual_click(0);
     assert(dialog==BROWSE && !marked_count(panes));
     panes[1].selected=0;
-    assert(!refresh_idle(0) && !refresh_idle(0) && probes==3);
+    assert(!idle_refresh(0) && !idle_refresh(0) && probes==3);
     click_kfm2((LIST_TOP<<16)+5);
     assert(dialog==BROWSE && !panes[0].selected);
     click_kfm2(((LIST_TOP+2*ROW_HEIGHT)<<16)+5);
@@ -249,6 +261,19 @@ int main(void) {
     key_kfm2(4,0,CTRL);
     assert(panes[1].volume==2 && !strcmp(panes[1].path,"2:/"));
     check_dual_worker();
+    // A long scan shares the UI loop. A key cancels it without losing
+    // the active selection or retaining a handle across navigation.
+    static char names[160][16];
+    Pane *many=panes+1;
+    many->failed=0;many->sort=BY_NAME;many->count=160;many->selected=41;
+    for (int i=0;i<160;i++) {
+        snprintf(names[i],sizeof names[i],"file%03d",i+1);
+        many->items[i]=(Item){.name=names[i],.bytes=i+1};
+    }
+    streaming=1;dialog=BROWSE;worker_pid=0;scroll_pane=-1;
+    tick+=150;
+    assert(!idle_refresh(0) && idle_pending() && !scan_closes);
+    assert(!idle_refresh(1) && !idle_pending() && scan_closes==1 && many->selected==41);
     puts("PASS KFM2 dual-panel selection, background transfers, clipboard revision, custom name and worker errors");
     free(frame);
     return 0;
