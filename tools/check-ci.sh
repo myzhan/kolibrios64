@@ -56,6 +56,7 @@ run_qemu_desktop() {
     run_check colorref python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 colorref
     run_check asciivju python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 asciivju
     run_check graphics python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 iconedit imgf img-transform log-el unrtf man2html mgb copyr files-batch unimg animage kiv-png kiv-jpeg zsea reshare scrv newfract qjulia life life2 life3 cslide transp latency 3dspiral
+    run_check fridge-klavisha python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 fridge klavisha
     run_check freecell-soko python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 freecell soko solitare codemaster 21days checkers
     run_check gears-graph python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 gears graph
     run_check flatwav python3 tests/stage2-desktop/check-flatwav.py --bin-dir "$bin"

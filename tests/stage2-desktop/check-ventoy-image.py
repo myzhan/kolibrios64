@@ -72,6 +72,14 @@ def main():
     free = sum(desktop.fat_entry(c) == 0 for c in range(2, desktop.clusters + 2))
     assert free * desktop.cluster_bytes >= 3 * 1024 * 1024, 'desktop lacks screenshot space'
     for path, source in [
+        ('/KOLIBRIOS/GAMES/FRIDGE/H.PNG', 'user/fridge/h.png'),
+        ('/KOLIBRIOS/GAMES/FRIDGE/V.PNG', 'user/fridge/v.png'),
+        ('/KOLIBRIOS/GAMES/KLAVISHA/BASEKURS.KLA', 'user/klavisha/basekurs.kla'),
+        ('/KOLIBRIOS/GAMES/KLAVISHA/SAMPLE.KLA', 'user/klavisha/sample.kla'),
+    ]:
+        assert desktop.read(path) == (ROOT / source).read_bytes(), path
+        assert desktop.resolve(path).attr & 1, path
+    for path, source in [
         ('/SETTINGS/APP.INI', 'user/settings/app.ini'),
         ('/SETTINGS/ASSOC.INI', 'user/settings/assoc.ini'),
         ('/SYS/SETTINGS/APPICONS.INI', 'user/taskbar/appicons.ini'),
