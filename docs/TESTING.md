@@ -269,7 +269,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 `python3 -B tests/stage2-desktop/check-osupdate-local.py` 在宿主机模拟文件系统，用 hashlib 校验更新程序传入的数据块，覆盖短读、损坏的 EFI 分区、校验文件格式和摘要不匹配。
 
-`python3 -B tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在两个目录放置同名文件，检查 Ctrl+F 只返回当前目录树下的结果。单栏、双栏的快捷键和文件操作还可分别用 `python3 -B user/eolite/check.py` 和 `python3 -B user/kfm2/check.py` 在宿主机检查。
+`python3 -B tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在两个目录放置同名文件，检查 Ctrl+F 只返回当前目录树下的结果。还检查 F1 属性时间、复制名称和 Ctrl+Enter 打开新窗口。单栏、双栏的快捷键和文件操作还可分别用 `python3 -B user/eolite/check.py` 和 `python3 -B user/kfm2/check.py` 在宿主机检查。
 
 `python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 the_bus numbers numbers-ru mblocks clicks mine flood` 使用已构建的测试桌面。The Bus 从游戏中心启动，检查菜单首尾循环、暂停、继续及 Esc 返回菜单。FindNumbers 检查英文与俄文标签、完整排列、错误点击、顺序消除和重新开局。
 
@@ -586,7 +586,7 @@ python3 tools/run-qemu-debug.py --desktop --display none \
 
 `python3 tests/stage2-desktop/check-zeroconf.py --bin-dir build/fasm2` 使用 e1000e 和隔离 DHCP 对端。检查首次租约、忽略自身 ARP、冲突通知、断线重连、配置重载和停止。另用 `check-dhcp-boot.py` 覆盖冷启动、固定 DNS 和 Auto 回退。
 
-`python3 -B tests/stage2-desktop/check-search.py --bin-dir build/fasm2` 自动创建测试盘并启动 QEMU。也可用 `check-search.py --prepare disk.img` 生成嵌套路径夹具。使用该镜像启动普通桌面，然后将会话目录传给检查器，验证查找、打开结果与 Files 预览。
+`python3 -B tests/stage2-desktop/check-search.py --bin-dir build/fasm2` 自动创建测试盘并启动 QEMU。也可用 `check-search.py --prepare disk.img` 生成嵌套路径夹具。使用该镜像启动普通桌面，然后将会话目录传给检查器，验证 F3 选目录和取消、Tab 切换焦点、Enter 按文件关联打开与右键 Files 预览。
 
 网络检查器启动并关闭独立 QEMU。它在本机建立隔离 Ethernet 测试链路。
 
@@ -1018,7 +1018,7 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 `python3 tests/stage2-desktop/check-taskbar-tray.py --bin-dir build/fasm2` 在双核 QEMU 中从 Panels 设置启动布局和 CPU 仪表，检查托盘点击、键盘切换、CEdit 保存的 CP866 字节及重启恢复。用例还启动两个原生工作线程，检查仪表在空闲、忙碌和恢复空闲时的变化，并点击仪表打开 Ghost Monitor。另用自定义 TASKBAR.INI 验证仪表启动 System Monitor、时钟启动 Ghost Monitor，以及非法尺寸和开关值回退。
 
-同一用例也从修改过的 `LANG.INI` 和 `KEYMAP.KEY` 启动，检查三布局轮换、双 Shift、禁用和重分配 Alt 数字键、自定义字符写入 FAT32，以及原生任务栏配置的启动布局优先级。
+同一用例也从修改过的 `LANG.INI` 和 `KEYMAP.KEY` 启动，检查三布局轮换、双 Shift、Ctrl+Shift+S 保留当前布局、禁用和重分配 Alt 数字键、自定义字符写入 FAT32，以及原生任务栏配置的启动布局优先级。
 
 ## 原生键盘映射
 
@@ -1606,7 +1606,7 @@ python3 tests/stage2-desktop/check-usb-storage.py build/test-usb/removable \
 
 ## IconEdit
 
-`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 iconedit` 从 Graphics 菜单启动应用，调整窗口到紧凑布局、最大化再还原，核对画笔落点和撤销历史。按原版 CUR 文件的调色板、掩码及热点检查七个工具光标。检查倒序调色板的首尾色块和边界、渐变亮度位置与连续取样、最近用色、系统取色器输入和取消、两色共享取色历史。Ctrl+Shift+S 另存为 BMP 后，独立读取文件并比对调整尺寸后的图像。测试覆盖 BMP 加载及错误回退、左右键绘制、翻转、旋转、平移、撤销重做、矩形和区域填充、剪贴板复制粘贴、裁剪、调整画布、清空、重读和背景平铺。宿主用 Pillow 解码指定路径的 BMP、PNG 和自动编号 PNG，逐像素比对。
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 iconedit` 从 Graphics 菜单启动应用，调整窗口到紧凑布局、最大化再还原，核对画笔落点和撤销历史。按原版 CUR 文件的调色板、掩码及热点检查七个工具光标。检查倒序调色板的首尾色块和边界、渐变亮度位置与连续取样、最近用色、系统取色器输入和取消、两色共享取色历史。用 Q 取样时检查 Esc 取消后保留重做记录，确认后只增加一次撤销。Ctrl+T 检查第二色在四种背景上的透明预览。Ctrl+Shift+S 另存为 BMP 后，独立读取文件并比对调整尺寸后的图像。测试覆盖 BMP 加载及错误回退、左右键绘制、翻转、旋转、平移、撤销重做、矩形和区域填充、剪贴板复制粘贴、裁剪、调整画布、清空、重读和背景平铺。宿主用 Pillow 解码指定路径的 BMP、PNG 和自动编号 PNG，逐像素比对。
 
 选区用例通过渐变 BMP 检查反向拖框的高亮，再逐像素核对未着色的实时预览。覆盖普通拖动和 Shift 拖动、移动到原点、整次拖动撤销、局部循环平移、翻转、旋转、删除、贴边矩形旋转、全选和粘贴后拖动。
 
@@ -2289,7 +2289,7 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | KTerm 连接串口，对端从 TCP 读取真实字节 | `python3 tests/stage2-desktop/check-serial.py --bin-dir build/fasm2 --kterm`，加 `--usb` 测 FTDI |
 | OBJCONV 转换格式及重定位记录 | `python3 tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2` |
 | TinyCC 在系统内编译、运行、传参及失败保护 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc` |
-| TinyCC 文件流、跨 64 KiB 读写及 FAT32 内容核对 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc-streams` |
+| TinyCC 字符串、64 位数值边界、跨 64 KiB 读写及 FAT32 内容核对 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc-streams` |
 | BarsCfg 方位图、Docky 开关和位置恢复 | `python3 tests/stage2-desktop/check-barscfg.py --bin-dir build/fasm2` |
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
 | 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |

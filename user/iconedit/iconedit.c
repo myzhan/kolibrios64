@@ -160,6 +160,25 @@ void label_button(int id,int x,int y,int width,const char *label) {
     WriteText(x+5,y+6,0x80,sc.work_text,label);
     DefineHiddenButton(x,y,width,22,id);
 }
+// ShowWindow_TestIcon from the C-- editor. The secondary swatch is the
+// transparency key. Reduce only oversized images to fit each 128px tile.
+void draw_test_icon() {
+    int size=128;
+    int left=34+area_w/2-size, top=32+area_h/2-size;
+    int step=larger(1,(larger(w,h)+size-1)/size);
+    dword background[]={0x000000,0xffffff,GetPixelColorFromScreen(0,0),sc.work};
+    for (int i=0;i<4;i++) {
+        int x=left+(i%2)*size, y=top+(i/2)*size;
+        DrawBar(x,y,size,size,background[i]);
+        x+=(size-(w+step-1)/step)/2;
+        y+=(size-(h+step-1)/step)/2;
+        for (int j=0;j<h;j+=step) for (int k=0;k<w;k+=step) {
+            dword pixel=pixels[j*w+k];
+            if (pixel!=color2) PutPixel(x+k/step,y+j/step,pixel);
+        }
+    }
+}
+
 void draw_window() {
     DefineAndDrawWindow(100,100,700,516,WINDOW_NORMAL,sc.work,"Icon Editor 0.70 Beta",0);
     GetProcessInfo(#Form,SelfInfo);
@@ -187,11 +206,12 @@ void draw_window() {
     canvas_x=34+(area_w-w*zoom)/2;
     canvas_y=32+(area_h-h*zoom)/2;
     DrawRectangle(canvas_x-1,canvas_y-1,w*zoom+1,h*zoom+1,0x808080);
+    dword *displayed=tool==CAPTURE && capture_valid ? data_of(screen_copy) : pixels;
     int side=zoom-(zoom>=5);
     int x1=smaller(start_x,end_x),x2=larger(start_x,end_x);
     int y1=smaller(start_y,end_y),y2=larger(start_y,end_y);
     for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
-        dword c=pixels[y*w+x];
+        dword c=displayed[y*w+x];
         if (selected && x>=x1 && x<=x2 && y>=y1 && y<=y2) c=MixColors(c,0xaae5ef,64);
         DrawBar(canvas_x+x*zoom,canvas_y+y*zoom,side,side,c);
     }
@@ -203,7 +223,7 @@ void draw_window() {
     int preview_h=Form.height-374;
     int scale=larger(1,larger((w+219)/220,(h+preview_h-1)/preview_h));
     for (int y=0;y<h;y+=scale) for (int x=0;x<w;x+=scale)
-        PutPixel(sidebar+6+x/scale,340+y/scale,pixels[y*w+x]);
+        PutPixel(sidebar+6+x/scale,340+y/scale,displayed[y*w+x]);
     label_button(MINUS,35,Form.height-29,22,"-");
     label_button(PLUS,62,Form.height-29,22,"+");
     char label[64];
@@ -219,15 +239,7 @@ void draw_window() {
         int n=(int)strlen(info),room=(Form.width-400)/6;
         WriteText(380,Form.height-23,0x80,sc.work_text,info+(n>room ? n-room : 0));
     } else DrawPathUTF8(380,Form.height-23,Form.width-400,0,sc.work_text,path);
-    if (testing) {
-        int pane=(area_w-20)/2;
-        int step=larger(1,larger((w+pane-1)/pane,(h+area_h-21)/(area_h-20)));
-        int x0=44+(pane-w/step)/2,y0=32+(area_h-h/step)/2;
-        DrawBar(44,42,pane,area_h-20,0xffffff);
-        DrawBar(44+pane,42,pane,area_h-20,0x202020);
-        for (int k=0;k<2;k++) for (int j=0;j<h;j+=step) for (int i=0;i<w;i+=step)
-            if (pixels[j*w+i]!=0xbfcad2) PutPixel(x0+pane*k+i/step,y0+j/step,pixels[j*w+i]);
-    }
+    if (testing) draw_test_icon();
 }
 void command(int id) {
     message=NULL;
@@ -239,6 +251,8 @@ void command(int id) {
     }
     if (testing) { testing=0; return; }
     if (editing) return;
+    if (tool==CAPTURE) finish_capture(false);
+    if (id==TOOL+CAPTURE) { start_capture(); return; }
     if (id>=TOOL && id<TOOL+8) { tool=id-TOOL; finish_selection(); return; }
     if (id==NEW_ICON) { new_canvas(32,32,false); preferred_zoom=11; }
     if (id==OPEN_ICON) {
@@ -305,7 +319,11 @@ void keyboard() {
         else edit_box_key_c stdcall (#entry,key_editbox);
         return;
     }
-    if (testing) { testing=0; return; }
+    if (testing) { if (k==1) testing=0; return; }
+    if (tool==CAPTURE) {
+        if (k==1 || (k==28 && capture_valid)) finish_capture(k==28);
+        return;
+    }
     if (k==1) {
         if (selected) finish_selection();
         else if (tool!=PENCIL) { tool=PENCIL; dragging=0; }
@@ -355,7 +373,6 @@ void keyboard() {
         move_selection(0,0);
         dragging=0;
     }
-    if (k==28 && tool==CAPTURE) capture_screen();
     for (int i=0;i<8;i++) if (k==tool_keys[i]) command(TOOL+i);
 }
 bool pointer() {
@@ -363,13 +380,17 @@ bool pointer() {
     if (mouse.move) select_cursor();
     if (editing) { edit_box_mouse stdcall (#entry); return false; }
     if (testing) { if (mouse.down) testing=0; return !testing; }
+    if (tool==CAPTURE) {
+        if (mouse.move) sample_screen();
+        if (mouse.down && capture_valid) finish_capture(true);
+        return mouse.move || mouse.down;
+    }
     if (!dragging && mouse.vert) { command(mouse.vert==1 ? MINUS : PLUS); return true; }
     int x=mouse.x,y=mouse.y;
     if (mouse.down && !mouse.mkm) {
         message=NULL;
         info[0]=0;
         dragging=0;
-        if (tool==CAPTURE) { capture_screen(); return true; }
         if (x>=sidebar && x<sidebar+STRIP_WIDTH) {
             palette_click(x-sidebar,y,mouse.pkm);
             return true;

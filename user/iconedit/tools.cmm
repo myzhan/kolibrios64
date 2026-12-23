@@ -119,15 +119,46 @@ void shape(int x,int y) {
     }
     end_x=x; end_y=y;
 }
-void capture_screen() {
+// tools/screen_copy.h. Keep the sampled image separate until confirmation,
+// so a canceled capture never discards the redo chain or changes the file.
+addr screen_copy;
+byte *capture_rgb;
+int previous_tool;
+bool capture_valid;
+
+void finish_capture(bool apply) {
+    if (apply && capture_valid) replace_image(screen_copy);
+    else img_destroy(screen_copy);
+    cmm_release(capture_rgb);
+    screen_copy=0;
+    capture_rgb=NULL;
+    tool=previous_tool;
+    message=NULL;
+}
+bool sample_screen() {
     qword pos=cmm_menu_geometry();
     int x=clamp((short)pos+mouse.x-w/2,screen.w-w);
     int y=clamp((short)(pos>>16)+mouse.y-h/2,screen.h-h);
-    ImgBuffer rgb(w*h*3);
-    if (!rgb.p || !CopyScreen((addr)rgb.p,x,y,w,h)) { message="Capture failed"; return; }
-    if (!snapshot()) return;
-    for (int i=0;i<w*h;i++) pixels[i]=img_bgr(rgb.p+3*i);
-    tool=PENCIL;
+    capture_valid=pos && CopyScreen((addr)capture_rgb,x,y,w,h);
+    if (!capture_valid) { message="Capture failed"; return false; }
+    dword *sample=data_of(screen_copy);
+    for (int i=0;i<w*h;i++) sample[i]=img_bgr(capture_rgb+3*i);
+    message="Enter grab / Esc cancel";
+    return true;
+}
+void start_capture() {
+    screen_copy=img_create(w,h,IMAGE_BPP32);
+    if (screen_copy) capture_rgb=(byte *)cmm_try_allocate(w*h*3);
+    if (!capture_rgb) {
+        if (screen_copy) img_destroy(screen_copy);
+        screen_copy=0;
+        message="Not enough memory";
+        return;
+    }
+    finish_selection();
+    previous_tool=tool;
+    tool=CAPTURE;
+    sample_screen();
 }
 enum {CROP=30,COPY,CUT,PASTE};
 void region(int action) {

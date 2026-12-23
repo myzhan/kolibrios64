@@ -154,6 +154,54 @@ def check(art, disk):
     right(6,8)
     expected.putpixel((6,8),secondary)
     preview('right button paints the secondary color',6,8,secondary)
+    # ShowWindow_TestIcon uses the selected secondary color as a key.
+    # Swap it with yellow to distinguish it from the default gray.
+    click(476, 52)
+    palette('swap preview transparency key', [(5,50),(122,50)], [secondary,yellow])
+    ui.key('ctrl-t')
+    def four_backgrounds(frame):
+        wallpaper, work = desktop['pixels'](frame, [(0,0),(CLIENT_X+32,CLIENT_Y+40)])
+        for i, bg in enumerate((black,white,wallpaper,work)):
+            x = CLIENT_X+160+(i%2)*128
+            y = CLIENT_Y+176+(i//2)*128
+            if desktop['pixels'](frame, [(x-4,y-4),(x+5,y+7),(x+6,y+8)]) != (bg,bg,secondary):
+                return False
+        return True
+    ui.wait('four backgrounds use the current transparency key', four_backgrounds)
+    ui.key('esc')
+    click(476, 52)
+    palette('restore swatches after Test', [(5,50),(122,50)], [yellow,secondary])
+    preview('test leaves original pixels intact',5,7,yellow)
+
+    # Sample the two solid swatches, inspecting the live preview without
+    # moving the pointer away from the source until the tool has exited.
+    def sample(x, color):
+        ui.move(CLIENT_X+x, CLIENT_Y+54)
+        point = (CLIENT_X+462+10, CLIENT_Y+340+12)
+        ui.wait('live screen sample '+str(color),
+                lambda f: desktop['pixels'](f,[point]) == (color,))
+
+    ui.key('ctrl-z')
+    preview('prepare a redo entry',6,8,source().getpixel((6,8)))
+    ui.key('q')
+    sample(476,yellow)
+    sample(593,secondary)
+    ui.key('esc')
+    preview('cancel capture restores the canvas',10,12,expected.getpixel((10,12)))
+    ui.key('ctrl-y')
+    preview('canceled capture kept redo',6,8,secondary)
+    ui.key('q')
+    sample(476,yellow)
+    ui.key('ret')
+    preview('Enter commits capture',10,12,yellow)
+    ui.key('ctrl-z')
+    preview('one undo removes the complete capture',10,12,expected.getpixel((10,12)))
+    ui.key('q')
+    sample(593,secondary)
+    click(593,54)
+    preview('click commits capture',10,12,secondary)
+    ui.key('ctrl-z')
+    preview('undo click capture',10,12,expected.getpixel((10,12)))
     click(286,11)
     expected=expected.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
     preview('vertical flip',5,24,yellow)
@@ -324,7 +372,7 @@ def check(art, disk):
         except (ValueError, OSError, KeyError, model['Fat32Error']):
             return False
     ui.wait('Save As preserves the resized image in BMP',copy_saved)
-    print('PASS IconEdit palette, drawing, transforms, history, clipboard, crop, BMP, PNG and desktop tile')
+    print('PASS IconEdit live capture, four backgrounds, palette, drawing, transforms, history, clipboard, crop, BMP, PNG and desktop tile')
 
 
 if __name__ == '__main__':
