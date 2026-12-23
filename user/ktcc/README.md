@@ -21,6 +21,14 @@ the RX and RW addresses and invokes TinyCC's ELF relocator. `ktcc.asm`
 contains the console entry point and the program startup template.
 `runtime.c` is compiled in the guest alongside the input sources.
 
+## Strings and numbers
+
+`<string.h>` provides byte comparisons, bounded copies, substring searches
+and tokenization. `<ctype.h>` classifies ASCII bytes. Use `strtol` or
+`strtoul` from `<stdlib.h>` to parse 64-bit numbers. Set `errno` to zero
+before parsing and check for `ERANGE` on overflow. Only integer conversions
+currently set `errno`.
+
 ## Standard I/O
 
 Use `<stdio.h>` for console I/O and unbuffered files. The runtime supports
@@ -67,6 +75,9 @@ for the guest test.
 including TinyCC by Fabrice Bellard (copyright 2001–2004) and its x86-64
 backend by Shinichiro Hamaji (copyright 2008), under the GNU Lesser General
 Public License, version 2 or later. See [COPYING](COPYING).
+
+The generator also uses the character table, case conversion, absolute
+value and random number functions from `programs/develop/ktcc/libc.obj/source`.
 
 The target varargs helpers come from the same tree's `lib/libtcc1.c`.
 That file carries the following notice. See also [the GPL](../../LICENSE).

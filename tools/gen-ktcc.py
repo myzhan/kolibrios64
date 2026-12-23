@@ -57,6 +57,17 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     varargs = lib[first:lib.index('#endif /* __x86_64__ */',first)]
     runtime = (app/'runtime.c').read_text().replace('/* TCC_VARARGS */',varargs)
     runtime = runtime.replace('/* K64_STREAMS */',(app/'streams.c').read_text())
+    # Reuse portable routines from the original libc.obj. The guest runtime
+    # is compiled as one freestanding unit, without the 32-bit DLL headers.
+    def libc_source(name):
+        code = (src.parent/'libc.obj/source'/name).read_text()
+        return re.sub(r'^#include .*$', '', code, flags=re.M) + '\n'
+
+    runtime += '\ntypedef unsigned long uint64_t;\n' + libc_source('ctype/is.c')
+    runtime += (app/'libc.c').read_text()
+    for unit in ('ctype/tolower.c','ctype/toupper.c','stdlib/abs.c','stdlib/labs.c',
+                 'stdlib/llabs.c','stdlib/rand.c'):
+        runtime += libc_source(unit)
     (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';')
     if args.check:
         subprocess.run([args.clang, '-DK64_HOST', '-std=gnu11', '-Wno-pointer-sign',

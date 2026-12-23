@@ -1,11 +1,40 @@
 /* Executed in a fresh test VM. The host also verifies the resulting FAT32 bytes. */
 #include <stdio.h>
+#include <stdlib.h>
+#include <ctype.h>
+#include <errno.h>
 #include <stdint.h>
 #include <string.h>
 #define CHECK(cond) do { if (!(cond)) { printf("stream check %d failed\r\n",__LINE__); return 1; } } while(0)
 static unsigned char data[65539];
 int main(void) {
-    char buf[64];
+    char buf[64],*end;
+    CHECK(isalpha('K') && !isdigit(255) && !isspace(EOF) && isspace('\t'));
+    CHECK(toupper('z')=='Z' && tolower('A')=='a' && tolower(EOF)==EOF);
+    CHECK(!calloc(SIZE_MAX,2));
+    char *zero=calloc(64,1);
+    CHECK(zero && !memcmp(zero,zero+1,63) && !zero[0]);
+    free(zero);
+    CHECK(!strcmp(strncat(strcpy(buf,"/SYS"),"/test1",5),"/SYS/test"));
+    CHECK(strrchr(buf,'/')==buf+4 && strchr(buf,0)==buf+9);
+    CHECK(strstr(buf,"test")==buf+5 && !strstr(buf,"tests"));
+    CHECK(!strncmp(buf,"/SYS",4) && memchr(buf,'t',6)==buf+5);
+    CHECK(memcmp("\xff","A",1)>0 && !memcmp(strncpy(buf,"a",4),"a\0\0",4));
+    char *tokens=strdup(",17,,0xff;");
+    CHECK(tokens && atoi(strtok(tokens,","))==17);
+    CHECK(strtol(strtok(0,",;"),&end,0)==255 && !*end && !strtok(0,",;"));
+    free(tokens);
+    errno=0;
+    CHECK(strtol(" -9223372036854775808!",&end,10)==-INT64_MAX-1 && *end=='!' && !errno);
+    CHECK(strtoull("18446744073709551615",&end,10)==UINT64_MAX && !*end && !errno);
+    CHECK(strtol("92233720368547758080z",&end,10)==INT64_MAX && *end=='z' && errno==ERANGE);
+    CHECK(strtoul("18446744073709551616",0,10)==UINT64_MAX && errno==ERANGE);
+    CHECK(!strtol("  +x",&end,10) && *end==' ');
+    CHECK(strtol("077",0,0)==63 && strtol("-Z",0,36)==-35);
+    CHECK(!strtol("10",0,1) && errno==EINVAL);
+    srand(1);
+    CHECK(rand()==0 && rand()==740882966);
+
     CHECK(!fopen("/KSTREAM.TMP","rb") && !fopen("/KSTREAM.TMP","q"));
     FILE *f=fopen("/KSTREAM.TMP","w+bx");
     CHECK(f && !fopen("/KSTREAM.TMP","wx"));

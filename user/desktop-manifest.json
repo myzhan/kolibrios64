@@ -115,6 +115,8 @@
     "/KOLIBRIOS/DEVELOP/TCC/COPYING": "user/ktcc/COPYING",
     "/KOLIBRIOS/DEVELOP/TCC/README.MD": "user/ktcc/README.md",
     "/KOLIBRIOS/DEVELOP/TCC/HELLO.C": "user/ktcc/hello.c",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/CTYPE.H": "user/ktcc/include/ctype.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/ERRNO.H": "user/ktcc/include/errno.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/KOLIBRI.H": "user/ktcc/include/kolibri.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STDDEF.H": "user/ktcc/include/stddef.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STDINT.H": "user/ktcc/include/stdint.h",
