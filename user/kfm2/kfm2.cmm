@@ -6,6 +6,7 @@ static void file_icon2(int x,int y,const Item *item);
 static void panel_path(int x,int y,int width,dword ink,const char *path);
 #include "view.cmm"
 #include "settings.cmm"
+#include "context.cmm"
 static void run_manager(void);
 
 void main(const char *arg) {

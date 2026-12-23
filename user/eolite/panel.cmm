@@ -37,6 +37,7 @@ static int popup_width(void) { RETURN PANE_WIDTH-DDW-4; }
 #endif
 static void draw_popup(void) {
 #if !SINGLE_LIST
+    IF (dialog==FILE_MENU) {draw_context();RETURN;}
     IF (dialog==OPTIONS) {
         kfm_box(dialog_x(),dialog_y(),DIALOG_W,DIALOG_H,PANEL);
         dialog_text(16,12,TITLE,"Kolibri File Manager 2.34    Settings");

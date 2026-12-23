@@ -1,0 +1,123 @@
+// Eolite include/menu.h and EventShowListMenu, adapted to two lists.
+// A menu belongs to the pane under the pointer, not the previously active pane.
+enum { FILE_MENU=102, MENU_WIDTH=216, MENU_HEIGHT=22, PASTE_ROW=5 };
+static const struct {
+    const char *name;
+    dword scan,mods;
+} menu_items[]={
+    {"Open              Enter",0x1c,0},
+    {"Open with...   Ctrl+Ent",0x1c,CTRL},
+    {"Copy path        Ctrl+P",0x19,CTRL},
+    {"Copy             Ctrl+C",0x2e,CTRL},
+    {"Cut              Ctrl+X",0x2d,CTRL},
+    {"Paste            Ctrl+V",0x2f,CTRL},
+    {"Rename               F2",0x3c,0},
+    {"Delete              Del",0x153,0},
+    {"Properties           F1",0x3b,0},
+    {"EXIF metadata     Alt+I",0x17,ALT}
+};
+static int menu_x,menu_y;
+static dword first_command,command_count,command_row;
+
+static void show_context(int x,int y,int blank) {
+    int paste_only=blank || !current() || current()->parent;
+    first_command=paste_only?PASTE_ROW:0;
+    command_count=paste_only?1:sizeof menu_items/sizeof *menu_items-1+jpeg_selected();
+    command_row=0;
+    menu_x=x;
+    menu_y=y;
+    status=0;
+    last_click=0;
+    scroll_pane=-1;
+    dialog=FILE_MENU;
+}
+static void context_press(int xy) {
+    int x=xy&65535,y=(dword)xy>>16;
+    IF (dialog==FILE_MENU) dialog=BROWSE;
+    IF (dialog!=BROWSE || x>=WIDTH || y<LIST_TOP || y>=LIST_TOP+LIST_HEIGHT) RETURN;
+    dword which=x>=WIDTH/2;
+    int local=x-which*(WIDTH/2)-4;
+    IF (local<0 || local>=field_x(4)) RETURN;
+    active=which;
+    Pane *p=panes+which;
+    dword row=p->first+(y-LIST_TOP)/ROW_HEIGHT;
+    IF (row<p->count) {
+        p->selected=row;
+        // A command on an unmarked row must never affect an earlier group.
+        IF (!current()->marked) mark_items(p,0);
+    }
+    show_context(x,y,row>=p->count);
+}
+static void draw_context(void) {
+    int height=MENU_HEIGHT*command_count;
+    IF (menu_x+MENU_WIDTH>WIDTH) menu_x=WIDTH-MENU_WIDTH;
+    IF (menu_y+height>HEIGHT) menu_y=HEIGHT-height;
+    FOR (dword row=0;row<command_count;row++) {
+        int top=menu_y+row*MENU_HEIGHT;
+        kfm_box(menu_x,top,MENU_WIDTH,MENU_HEIGHT,row==command_row?SELECTED:PANEL);
+        const char *label=menu_items[first_command+row].name;
+        IF (first_command+row==1 && current() && current()->directory)
+            label="New window     Ctrl+Ent";
+        kfm_text(menu_x+12,top+3,TEXT,label);
+    }
+}
+static void run_command(void) {
+    dword index=first_command+command_row;
+    dialog=BROWSE;
+    key_kfm2(menu_items[index].scan,0,menu_items[index].mods);
+}
+static int dual_key(dword raw,dword ch,dword mods) {
+    IF (dialog==FILE_MENU) {
+        SWITCH (raw&127) {
+            CASE 1: dialog=BROWSE; BREAK;
+            CASE 0x1c: run_command(); BREAK;
+            CASE 0x48: command_row=(command_row+command_count-1)%command_count; BREAK;
+            CASE 0x50: command_row=(command_row+1)%command_count; BREAK;
+            CASE 0x47: command_row=0; BREAK;
+            CASE 0x4f: command_row=command_count-1; BREAK;
+        }
+        RETURN 0;
+    }
+    IF (dialog==BROWSE && (raw==0x15d || (raw==0x44 && (mods&SHIFT)))) {
+        Pane *p=panes+active;
+        move_selection(p,0);
+        show_context(20+active*(WIDTH/2),LIST_TOP+(p->selected-p->first)*ROW_HEIGHT+5,0);
+        RETURN 0;
+    }
+    RETURN key_kfm2(raw,ch,mods);
+}
+static int dual_click(int xy) {
+    IF (dialog!=FILE_MENU) RETURN click_kfm2(xy);
+    int x=(xy&65535)-menu_x,y=(int)((dword)xy>>16)-menu_y;
+    IF (x>=0 && x<MENU_WIDTH && y>=0 && y/MENU_HEIGHT<command_count) {
+        command_row=y/MENU_HEIGHT;
+        run_command();
+    } ELSE dialog=BROWSE;
+    RETURN 0;
+}
+
+// Eolite.c EventRefreshDisksAndFolders. Skip a pane with marked entries,
+// since reloading it would throw away the user's selection.
+extern long folder_count(const char *path);
+static int refresh_idle(int busy) {
+    static qword last;
+    qword now=clock_ticks();
+    IF (busy || dialog!=BROWSE || scroll_pane>=0 || worker_pid) {
+        last=now;
+        RETURN 0;
+    }
+    IF (now-last<150) RETURN 0;
+    last=now;
+    int changed=0;
+    FOR (int i=0;i<2;i++) {
+        Pane *p=panes+i;
+        IF (!p->path[0] || p->truncated || p->volume>=OPTICAL_FIRST || marked_count(p)) CONTINUE;
+        long n=folder_count(p->path);
+        IF (n>=0 && (p->failed || n+!root_path(p)!=p->count)) {
+            refresh_pane(p);
+            last_click=0;
+            changed=1;
+        }
+    }
+    RETURN changed;
+}

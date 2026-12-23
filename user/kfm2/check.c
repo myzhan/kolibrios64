@@ -1,8 +1,8 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
 #include "backend.h"
+#include <string.h>
 
 static unsigned icons[75*18*18],big[131*32*32],saved[2];
 static unsigned char devices[16*18*17*3],font_data[256*9];
@@ -45,6 +45,11 @@ const unsigned char *glyphs(void){return font_data;}
 const unsigned char *text_cjk_glyph(unsigned n){return 0;}
 const unsigned char *compact_unicode_glyph(unsigned n){return 0;}
 long clock_ticks(void){return tick+=100;}
+static unsigned probes;
+long folder_count(const char *path) {
+    probes |= path==panes[0].path ? 1 : 2;
+    return 32;
+}
 static unsigned launches;
 long kfm_open(const char *path){launches++;return 0;}
 void kfm_text(int x,int y,unsigned c,const char *s){assert(x>=0 && y>=0 && x<WIDTH && y<HEIGHT);}
@@ -166,6 +171,25 @@ int main(void) {
     }
     frame=calloc(WIDTH*HEIGHT,sizeof *frame);
     load_settings(); assert(settings==STRIPES && ROW_HEIGHT==20);
+    panes[0].items[1].marked=panes[1].items[1].marked=1;
+    context_press(((LIST_TOP+2*ROW_HEIGHT+3)<<16)|(WIDTH/2+12));
+    assert(active==1 && panes[1].selected==2 && dialog==FILE_MENU && command_count==9);
+    assert(marked_count(panes)==1 && !marked_count(panes+1));
+    draw_popup();
+    dual_key(0x14f,0,0);assert(command_row==8);
+    dual_key(1,0,0);
+    dual_key(0x44,0,SHIFT);
+    dual_key(0x150,0,0);
+    dual_key(0x1c,0,0);
+    assert(!strcmp(argument,"~0:/A/B/C/alpha.txt") && dialog==BROWSE);
+    assert(!refresh_idle(1) && !refresh_idle(0) && !probes);
+    assert(!refresh_idle(0) && probes==2);
+    context_press(((LIST_TOP+4)<<16)|10);
+    assert(!active && command_count==1 && first_command==PASTE_ROW);
+    dual_click(0);
+    assert(dialog==BROWSE && !marked_count(panes));
+    panes[1].selected=0;
+    assert(!refresh_idle(0) && !refresh_idle(0) && probes==3);
     click_kfm2((LIST_TOP<<16)+5);
     assert(dialog==BROWSE && !panes[0].selected);
     click_kfm2(((LIST_TOP+2*ROW_HEIGHT)<<16)+5);

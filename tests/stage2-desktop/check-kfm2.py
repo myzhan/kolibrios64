@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the dual-panel Eolite F5/F6 worker with a real FAT32 destination."""
+"""Exercise dual-panel Eolite context menus and F5/F6 transfers with a real FAT32 destination."""
 import argparse
 from pathlib import Path
 import runpy
@@ -59,7 +59,35 @@ def check(art, bin_dir):
             # The modal worker's client covers the center of both panels.
             return pane(rgb) and rgb.count(PANEL) < 1500
 
+        def right_click(x, y, label):
+            ui.move(x, y)
+            monitor = UI['runtime']['monitor']
+            monitor(art, 'mouse_button 2')
+            try:
+                ui.wait('menu highlight', lambda rgb:
+                        UI['pixels'](rgb, [(x + 205, y + 4)])[0] == (54, 86, 114))
+            finally:
+                monitor(art, 'mouse_button 0')
+            ui.move(x + 180, y + 4)
+            ui.wait(label + ' menu', lambda rgb:
+                    matches(rgb, x + 12, y + 3, label, TEXT, bytes.fromhex('365672')))
+
         ui.wait('KFM2 panels', pane)
+        # Copy KSINGLE.TXT in the left pane, then target the inactive pane.
+        right_click(320, 262, 'Open')
+        ui.click(335, 339)
+        ui.wait('closed Copy menu', completed)
+        right_click(620, 222, 'Open')
+        ui.click(640, 343)
+        ui.move(960, 650)
+        ui.wait('Paste into right pane', lambda rgb:
+                matches(rgb, 240, 300, 'Copy 1 clipboard item here?', TITLE, PANEL)
+                and matches(rgb, 240, 345, 'KSINGLE.TXT', TEXT, PANEL))
+        ui.key('esc')
+        ui.wait('dismissed Paste', completed)
+        right_click(320, 320, 'Paste')
+        ui.key('esc')
+        ui.wait('closed blank area menu', completed)
         start('f5', 'Copy to the other pane?')
         conflict('KTREE/A.TXT', 'r')
         conflict('KSINGLE.TXT', 's')
@@ -100,7 +128,7 @@ def check(art, bin_dir):
     assert fs.read('/KFROM/KTREE/A.TXT') == files['/KFROM/KTREE/A.TXT']
     for folder, removed in (('/KFROM/KTREE', 'B.TXT'), ('/KFROM', 'KSINGLE.TXT')):
         assert removed not in {entry.name.upper() for entry in fs.readdir(folder)}
-    print('PASS KFM2 F5 and F6 selection, merge, skip, replace, named copy/move and cancel')
+    print('PASS KFM2 cross-pane context menus, F5 and F6 selection, merge, skip, replace, named copy/move and cancel')
 
 
 if __name__ == '__main__':
