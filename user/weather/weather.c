@@ -14,8 +14,12 @@ struct open_weather_data {
 } myw;
 
 enum { IDLE_STAGE, CITY, REPORT, ICON };
-enum { W = 304, H = 248 };
-unsigned frame[H][W], colors[10], pixels[128*128];
+// The city and description allow 99 bytes each. Reserve another 12
+// cells for the UTC suffix, including fractional-hour offsets.
+enum { W = 304, MAX_W = 32 + (99 + 12)*8, H = 248 };
+unsigned frame[H*MAX_W], colors[10], pixels[128*128];
+int frame_w, refresh_left;
+extern int resize_weather(int width);
 char weather_url[4096], wire[65536 + 16];
 unsigned wire_size, interval_ticks;
 static char city[100], token[128], lang[3], selected[100], unit;
@@ -280,7 +284,7 @@ static void draw_icon(void) {
         for (int x=0; x<64; x++) {
             int u = x*(icon_width-1)*256/63;
             int i = u>>8, j = i+1 < icon_width ? i+1 : i;
-            frame[y+37][x+10] = blend(blend(a[i], a[j], u&255),
+            frame[(y+37)*frame_w+x+10] = blend(blend(a[i], a[j], u&255),
                                       blend(b[i], b[j], u&255), v&255);
         }
     }
@@ -297,10 +301,16 @@ static void bold(int x, int y, const char *text) {
     draw_text(x+1,y,colors[8],text);
 }
 
+// text.inc emits one 8px cell per UTF-8 code point.
+static int text_width(const char *s) {
+    int width = 0;
+    for (; *s; s++) if ((*s & 192) != 128) width += 8;
+    return width;
+}
+
 void paint_weather(void) {
     char buf[144];
-    for (int y=0; y<H; y++)
-        for (int x=0; x<W; x++) frame[y][x] = colors[5];
+    int title_width = text_width(city);
     if (*myw.city) {
         int offset = myw.timezone/60;
         char *p = append(append(buf, myw.city), offset < 0 ? " (UTC-" : " (UTC+");
@@ -308,10 +318,21 @@ void paint_weather(void) {
         p = number(p, offset/60);
         if (offset%60) p = number(append(p, offset%60 < 10 ? ":0" : ":"), offset%60);
         append(p, ")");
+        title_width = text_width(buf);
+        int desc_width = text_width(myw.weath_desc);
+        if (desc_width > title_width) title_width = desc_width;
+    }
+    int width = title_width + 32;
+    if (width < W) width = W;
+    if (width > MAX_W) width = MAX_W;
+    if (!frame_w) frame_w = W;
+    if (width != frame_w && resize_weather(width)) frame_w = width;
+    for (int i=0; i<H*frame_w; i++) frame[i] = colors[5];
+    if (*myw.city) {
         bold(16,4,buf);
         bold(16,22,myw.weath_desc);
         if (icon_width) draw_icon();
-        p = append(number(buf, myw.temp),"°");
+        char *p = append(number(buf, myw.temp),"°");
         *p++ = myw.unit;
         *p = 0;
         bold(102,58,buf);
@@ -326,12 +347,11 @@ void paint_weather(void) {
         }
     } else if (*city) bold(16,8,city);
 
+    refresh_left = (frame_w-120)/2;
     for (int y=192; y<222; y++)
-        for (int x=92; x<212; x++) frame[y][x] = colors[6];
+        for (int x=refresh_left; x<refresh_left+120; x++) frame[y*frame_w+x] = colors[6];
     const char *label = labels[locale][5];
-    int width = 0;
-    for (const char *s=label; *s; s++) if ((*s & 192) != 128) width += 8;
-    draw_text((W-width)/2,199,colors[7],label);
+    draw_text((frame_w-text_width(label))/2,199,colors[7],label);
     draw_text(12,227,colors[8],notice ? notice :
               myw.meteo ? "Open-Meteo / OpenWeather icons" : "OpenWeather");
 }

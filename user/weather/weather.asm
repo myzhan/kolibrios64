@@ -8,6 +8,7 @@ org APP_BASE
 WINDOW_CLIENT_WIDTH = 304
 WINDOW_CLIENT_HEIGHT = 248
 TEXT_UNICODE_UTF8 = 1
+TEXT_DYNAMIC_STRIDE = 1
 include '../common/process.inc'
 include '../common/window.inc'
 include '../common/events.inc'
@@ -92,8 +93,7 @@ start:
         test    eax,EVENT_POINTER
         jnz     .click
         test    eax,EVENT_REDRAW
-        jz      .advance
-        call    present_canvas
+        jnz     .draw
 .advance:
         cmp     dword [phase],IDLE
         je      .wait
@@ -116,7 +116,7 @@ start:
         test    edx,POLL_PRESS
         jz      .advance
         movzx   ecx,ax
-        sub     ecx,92
+        sub     ecx,[refresh_left]
         cmp     ecx,120
         jae     .advance
         shr     eax,16
@@ -137,6 +137,63 @@ start:
         xor     edi,edi
         mov     eax,SYS_EXIT
         syscall
+; Keep a user-moved window in place unless widening would move the
+; right edge off screen. WINDOW_CHANGE preserves layer and focus. Defer
+; resizing a minimized or maximized window until the next redraw.
+resize_weather:
+        push    rbx
+        push    r12
+        mov     ebx,edi
+        mov     edi,SYSTEM_WINDOW_GEOMETRY
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      .reject
+        mov     ecx,[frame_w]
+        or      ecx,CLIENT_H shl 16
+        cmp     edx,ecx
+        jne     .reject
+        movzx   r12d,ax
+        mov     edi,SYSTEM_SCREEN_INFO
+        mov     eax,SYS_SYSTEM
+        syscall
+        movzx   eax,ax
+        sub     eax,ebx
+        jnc     .clamp
+        xor     eax,eax
+.clamp:
+        cmp     r12d,eax
+        cmova   r12d,eax
+        mov     r10,0xffff0000ffff0000
+        shl     rbx,32
+        or      r10,rbx
+        or      r10,r12
+        mov     edi,SYSTEM_WINDOW_CONTROL
+        mov     esi,WINDOW_CHANGE
+        xor     edx,edx
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        setz    al
+        movzx   eax,al
+        jmp     .done
+.reject:
+        xor     eax,eax
+.done:
+        pop     r12
+        pop     rbx
+        ret
+
+present_canvas:
+        lea     rdi,[frame]
+        mov     esi,CLIENT_X
+        mov     edx,CLIENT_Y
+        mov     r10d,[frame_w]
+        mov     r8d,CLIENT_H
+        mov     eax,SYS_BLIT
+        syscall
+        ret
+
 ticks:
         xor     edi,edi
         xor     esi,esi
@@ -254,6 +311,7 @@ include '../common/dns-query.inc'
 include '../common/parse-ipv4.inc'
 include '../common/fileio.inc'
 include '../common/ini.inc'
-include '../common/canvas.inc'
+include '../common/decimal.inc'
+include '../common/text.inc'
 include '../common/utf8.inc'
 file 'json-LICENSE'

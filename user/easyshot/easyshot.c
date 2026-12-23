@@ -19,7 +19,35 @@ bool recording=false, show_settings=false;
 int delay=1, next_number=1;
 qword deadline;
 char save_path[4096]="/", save_file_name[4096], selected[4096];
-const char *status="Ready.";
+// Original LANG_RUS captions, with UTF-8 status text and file paths.
+bool ru;
+enum { READY, RECORDING, NO_DIR, EXHAUSTED, WRITE_ERROR, HIDE_ERROR, TOO_LONG, SAVED };
+int status=READY;
+const char *StatusText() {
+    if (status==SAVED) return save_file_name;
+    if (status==RECORDING) return ru ? "Запись кадров экрана" : "Recording desktop frames";
+    if (status==NO_DIR) return ru ? "Папка для сохранения не существует!" : "Saving directory not found";
+    if (status==EXHAUSTED) return ru ? "Нет свободного номера" : "No free screenshot number";
+    if (status==WRITE_ERROR) return ru ? "Ошибка сохранения скриншота" : "Could not save the screenshot";
+    if (status==HIDE_ERROR) return ru ? "Не удалось скрыть окно" : "Could not hide window";
+    if (status==TOO_LONG) return ru ? "Слишком длинный путь" : "Save path too long";
+    return ru ? "Готов." : "Ready.";
+}
+
+void ActionButton(int x,int width,int id,dword bg,const char *label) {
+    DefineButton(x,PD,width,28,id,bg);
+    int cells=0;
+    for (const char *s=label; *s;) {
+        unsigned code;
+        s+=utf8_cell(s,4,&code);
+        cells+=utf8_cell_width(code);
+    }
+    x+=(width-cells*8)/2+1;
+    dword shadow=0;
+    for (int bit=0;bit<24;bit+=8) shadow|=(((bg>>bit)&255)*230/255)<<bit;
+    WriteTextUTF8(x+1,PD+9,0x90,shadow,label);
+    WriteTextUTF8(x,PD+8,0x90,0xffffff,label);
+}
 edit_box edit_save={260,PD,SETTINGS_Y+50,0xffffff,0x94AECE,0x808080,0x808080,
     0x10000000,sizeof(save_path)-18,#save_path,0,ed_utf8,1,1};
 opendialog open_folder_dialog={2,#Form,#communication_area_name,0,0,#save_path,
@@ -39,20 +67,20 @@ void DrawWindow() {
         0x34,sc.work,"EasyShot",0);
     GetProcessInfo(#Form,SelfInfo);
     if (!recording) {
-        DrawCaptButton(PD,PD,101,28,BTN_SCREENSHOT,0x0090B8,0xffffff,"Screenshot");
-        DrawCaptButton(PD+105,PD,75,28,BTN_RECORD,0x0090B8,0xffffff,"Record");
+        ActionButton(PD,101,BTN_SCREENSHOT,0x0090B8,ru ? "Скриншот" : "Screenshot");
+        ActionButton(PD+105,75,BTN_RECORD,0x0090B8,ru ? "Запись" : "Record");
     } else {
-        DrawCaptButton(PD,PD,180,28,BTN_RECORD,0xC75C54,0xffffff,"Stop recording");
+        ActionButton(PD,180,BTN_RECORD,0xC75C54,ru ? "Остановить запись" : "Stop recording");
     }
     DefineButton(PD+200,PD,35,28,BTN_SETTINGS,sc.button);
     for (int i=0;i<=2;i++) DrawBar(PD+210,i*5+PD+9,15,2,sc.button_text);
-    DrawPathUTF8(PD,35+PD,(int)frame_w-2*PD,1,sc.work_text,status,1,sc.light);
+    DrawPathUTF8(PD,35+PD,(int)frame_w-2*PD,1,sc.work_text,StatusText(),1,sc.light);
     if (show_settings) {
-        WriteText(PD,SETTINGS_Y,0x90,sc.work_text,"Delay in seconds");
+        WriteTextUTF8(PD,SETTINGS_Y,0x90,sc.work_text,ru ? "Задержка в секундах" : "Delay in seconds");
         DrawCaptButton(192,SETTINGS_Y-6,28,24,BTN_LESS,sc.button,sc.button_text,"-");
         WriteText(232,SETTINGS_Y,0x90,sc.work_text,itoa(delay));
         DrawCaptButton(258,SETTINGS_Y-6,28,24,BTN_MORE,sc.button,sc.button_text,"+");
-        WriteText(PD,SETTINGS_Y+30,0x90,sc.work_text,"Save path");
+        WriteTextUTF8(PD,SETTINGS_Y+30,0x90,sc.work_text,ru ? "Путь сохранения скриншота" : "Save path");
         edit_box_draw stdcall (#edit_save);
         DrawCaptButton(286,SETTINGS_Y+50,38,22,BTN_CHOOSE_SAVING_PATH,sc.button,sc.button_text,"...");
     }
@@ -61,7 +89,7 @@ void DrawWindow() {
 bool GetSavingPath() {
     int n=(int)strlen(#save_path);
     if (!n || n>(int)sizeof(save_file_name)-18 || !dir_exists(#save_path)) {
-        status="Saving directory not found";
+        status=NO_DIR;
         return false;
     }
     strcpy(#save_file_name,#save_path);
@@ -82,24 +110,24 @@ bool GetSavingPath() {
             return true;
         }
     }
-    status="No free screenshot number";
+    status=EXHAUSTED;
     return false;
 }
 
 bool MakeScreenshot() {
     if (!GetSavingPath()) return false;
     if (cmm_screen_png(#save_file_name)) {
-        status="Could not save the screenshot";
+        status=WRITE_ERROR;
         return false;
     }
     next_number++;
-    status=save_file_name;
+    status=SAVED;
     return true;
 }
 
 void EventScreenshotClick() {
     if (recording) return;
-    if (cmm_call(13,15,1,0,0)) { status="Could not hide window"; return; }
+    if (cmm_call(13,15,1,0,0)) { status=HIDE_ERROR; return; }
     cmm_call(15,0,delay*100+1,0,0);
     MakeScreenshot();
     cmm_call(13,15,0,0,0);
@@ -109,7 +137,7 @@ void NextFrame() {
 }
 void EventRecordingClick() {
     recording=!recording;
-    status=recording ? "Recording desktop frames" : "Ready.";
+    status=recording ? RECORDING : READY;
     if (recording) NextFrame();
 }
 void EventChooseSavePathClick() {
@@ -117,7 +145,7 @@ void EventChooseSavePathClick() {
     OpenDialog_init stdcall (#open_folder_dialog);
     OpenDialog_start stdcall (#open_folder_dialog);
     if (open_folder_dialog.status) {
-        if (strlen(#selected)>edit_save.max) { status="Save path too long"; return; }
+        if (strlen(#selected)>edit_save.max) { status=TOO_LONG; return; }
         next_number=1;
         edit_box_set_text stdcall (#edit_save,#selected);
     }
@@ -133,6 +161,7 @@ void main() {
         cmm_call(0,MakeScreenshot() ? 0 : 1,0,0,0);
         return;
     }
+    ru=(byte)cmm_call(13,115,0,0,0)==3;
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
     loop() {
         long timeout=-1;
@@ -154,6 +183,7 @@ void main() {
             GetKey();
             if (key_scancode==SCAN_CODE_ESC) ExitProcess();
             if (key_scancode==SCAN_CODE_ENTER) EventScreenshotClick();
+            else if (key_scancode==64) ru=!ru;
             else if (key_scancode==60) EventRecordingClick();
             else if (key_scancode==72 || key_scancode==80) ChangeDelay(key_scancode==72 ? 1 : -1);
             else if (show_settings) {

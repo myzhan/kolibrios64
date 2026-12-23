@@ -472,7 +472,7 @@ MOV 的 A-law 和 μ-law 用例覆盖两种音频描述版本，检查套用音�
 
 - `python3 tests/stage2-desktop/check-cmd.py --bin-dir build/fasm2` 检查启动脚本、参数原样传递、HELLO 键盘输入、改名后的客户端、暂停取消和脚本结束。退出后检查 FAT32 中实际复制和改名的文件。
 - `python3 tests/stage2-desktop/check-rdinfo.py --bin-dir build/fasm2` 在 RAM 盘和 8 GiB 稀疏 IDE 盘核对空间、分配单元和簇数，也覆盖缺失分区。
-- `python3 tests/stage2-desktop/check-weather.py --bin-dir build/fasm2` 使用本机模拟服务核对城市、天气、PNG 图标和两种手动刷新入口。不传 `--bin-dir` 时只检查配置和响应解析。
+- `python3 tests/stage2-desktop/check-weather.py --bin-dir build/fasm2` 使用本机模拟服务核对长俄文城市名、半小时时差、窗口宽度变化、PNG 图标和两种手动刷新入口。不传 `--bin-dir` 时只检查配置和响应解析。
 
 ## Services 与 Font Converter
 
@@ -586,7 +586,7 @@ python3 tools/run-qemu-debug.py --desktop --display none \
 
 `python3 tests/stage2-desktop/check-zeroconf.py --bin-dir build/fasm2` 使用 e1000e 和隔离 DHCP 对端。检查首次租约、忽略自身 ARP、冲突通知、断线重连、配置重载和停止。另用 `check-dhcp-boot.py` 覆盖冷启动、固定 DNS 和 Auto 回退。
 
-`python3 -B tests/stage2-desktop/check-search.py --bin-dir build/fasm2` 自动创建测试盘并启动 QEMU。也可用 `check-search.py --prepare disk.img` 生成嵌套路径夹具。使用该镜像启动普通桌面，然后将会话目录传给检查器，验证 F3 选目录和取消、Tab 切换焦点、Enter 按文件关联打开与右键 Files 预览。
+`python3 -B tests/stage2-desktop/check-search.py --bin-dir build/fasm2` 自动创建测试盘并启动 QEMU。也可用 `check-search.py --prepare disk.img` 生成嵌套路径夹具。使用该镜像启动普通桌面，然后将会话目录传给检查器，验证 F3 选目录和取消、Tab 切换焦点、Enter 按文件关联打开与右键 Files 预览。再用 27 条结果检查滚动条拖动、窗口缩放和按可见行数翻页。
 
 网络检查器启动并关闭独立 QEMU。它在本机建立隔离 Ethernet 测试链路。
 
@@ -2292,7 +2292,8 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | OBJCONV 转换格式及重定位记录 | `python3 tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2` |
 | TinyCC 在系统内编译、运行、传参及失败保护 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc` |
 | TinyCC 字符串、64 位数值边界、跨 64 KiB 读写及 FAT32 内容核对 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc-streams` |
-| BarsCfg 方位图、Docky 开关和位置恢复 | `python3 tests/stage2-desktop/check-barscfg.py --bin-dir build/fasm2` |
+| EasyShot 英俄切换、目录输入、定时截图和 PNG 校验 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 easyshot` |
+| BarsCfg 双面板设置、独立开关、快捷方式草稿及位置恢复 | `python3 tests/stage2-desktop/check-barscfg.py --bin-dir build/fasm2` |
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
 | 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |
 | 系统内 C-- 目录、控件、图像、背景、ABI 版本和 Notify 两种构建的逐像素对照 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-graphics` |

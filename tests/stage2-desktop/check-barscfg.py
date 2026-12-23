@@ -27,8 +27,8 @@ def check(work, bin_dir):
     def expect(x, y, text, fg='121212', bg='f0f0f0'):
         ui.wait(text, lambda f: MATCH(f, 150+x, 135+y, text, bytes.fromhex(fg), bytes.fromhex(bg)))
 
-    def picture(index):
-        x, y = (796, 214) if index >= 2 else (468, 463)
+    def picture(index, combined=False):
+        x, y = (792, 337) if combined else (796, 214) if index >= 2 else (468, 463)
         tile = pixels[index*999:(index+1)*999]
         expected = b''.join(PALETTE[i] for i in tile)
         ui.wait(f'panel image {index}', lambda f: all(
@@ -66,24 +66,47 @@ def check(work, bin_dir):
         picture(4)
         ui.key('f6')
         picture(1)
+        picture(4, combined=True)
+        expect(518, 231, 'Bottom')
+        expect(518, 256, '[x] Full size', bg='e2e4e8')
+        click(525, 211)  # Stop Docky only.
+        expect(518, 231, 'Bottom', '777e86')
+        click(525, 305)
+        expect(518, 296, '[ ] Always show', '777e86', 'e2e4e8')
         click(328, 338)
         picture(0)
         click(30, 32)
         expect(53, 61, 'Attach at top', '777e86', 'e2e4e8')
+        # The original page has both groups. Restart Docky and change
+        # its position and flags even with the taskbar switched off.
+        click(525, 211)
+        expect(518, 231, 'Bottom')
+        click(655, 215)
+        picture(5, combined=True)
+        expect(518, 231, 'Right')
+        click(525, 305)
+        expect(518, 296, '[x] Always show', bg='e2e4e8')
+        expect(17, 408, 'Docky updated.', '326684')
         click(328, 338)
         click(30, 32)
         expect(53, 61, 'Attach at top', bg='daeefa')
         picture(0)
         click(292, 223)
         expect(244, 216, '29')
+        ui.key('f1')
+        picture(2, combined=True)
+        click(548, 381)
+        picture(2)
+        expect(275, 117, 'Shortcut', bg='ffffff')
+        expect(171, 53, '[x] Always show', bg='e2e4e8')
         ui.key('esc')
     volume = SETUP['FAT'](disk.read_bytes(), long_names=True)
     dock = volume.read('/SETTINGS/DOCKY64.CFG')
     magic, edge, flags, count = struct.unpack_from('<4sIII', dock)
-    assert magic in (b'KDK1', b'KDK2') and (edge, flags, count) == (3, 1, 9)
+    assert magic in (b'KDK1', b'KDK2') and (edge, flags, count) == (1, 3, 9)
     taskbar = volume.read('/SETTINGS/TASKBAR64.CFG')
     assert struct.unpack_from('<4sII', taskbar) == (b'KTB1', 991, 29)
-    print('PASS BarsCfg six original previews, live panel changes, disabled controls and unsaved pin isolation')
+    print('PASS BarsCfg six original previews, combined panel controls, independent switching and unsaved pin isolation')
 
 
 if __name__ == '__main__':

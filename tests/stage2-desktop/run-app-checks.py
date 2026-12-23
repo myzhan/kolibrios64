@@ -18,7 +18,7 @@ from types import SimpleNamespace
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 launcher = runpy.run_path(str(ROOT / 'tools/run-qemu-debug.py'))
-CASES = ('pipet', 'binary-tools', 'event-apps', 'copy2', 'numcalc', 'personal', 'utilities', 'calendar-ru', 'classic', 'clipboard', 'passwordgen', 'passwordgen-no-rng', 'tinybasic', 'tinypad', 'associations', 'table', 'tmpdisk', 'virtdisk', 'indexed-demos', 'polygon-demos', 'newfract', 'qjulia', 'life', 'life2', 'life3', 'cslide', 'transp', 'latency', '3dspiral', 'orbit-demos', 'buddhabrot', 'example', 'kiv-png', 'kiv-jpeg', 'zsea', 'reshare', 'kfm',
+CASES = ('easyshot', 'pipet', 'binary-tools', 'event-apps', 'copy2', 'numcalc', 'personal', 'utilities', 'calendar-ru', 'classic', 'clipboard', 'passwordgen', 'passwordgen-no-rng', 'tinybasic', 'tinypad', 'associations', 'table', 'tmpdisk', 'virtdisk', 'indexed-demos', 'polygon-demos', 'newfract', 'qjulia', 'life', 'life2', 'life3', 'cslide', 'transp', 'latency', '3dspiral', 'orbit-demos', 'buddhabrot', 'example', 'kiv-png', 'kiv-jpeg', 'zsea', 'reshare', 'kfm',
          'playnote-hda', 'playnote-hda-ich9', 'playnote-es1370', 'virtdisk-iso', 'atapi-ide', 'atapi-mixed', 'atapi-tray', 'notify', 'scrv', 'fliplayer',
          'board', 'labyrinth', 'screensaver', 'zeroline', 'genfiles', 'madmouse', 'lod', 'fspeed', 'piano', 'midamp', 'fifteen', 'marble', 'heliothryx', 'arkanoid', 'invaders', 'lasertank', 'bomber', 'tanks', 'rforces', 'fara', 'arcanii', 'almaz', 'megamaze', 'phenix', 'dungeons', 'dgen', 'ktcc', 'ktcc-streams', 'cmm-compiler', 'cmm-containers', 'cmm-graphics', 'cmm-pipet', 'cmm-helpers', 'clipview', 'marble-save', 'games', 'games-custom', 'flood', 'gears',
          'shell-poweroff', 'shell-reboot', 'unz',

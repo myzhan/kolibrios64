@@ -166,7 +166,7 @@ if (CopyScreen(#crop,20,30,100,50)) {
 
 ### EasyShot 桌面应用
 
-桌面菜单和 `/SYS/EASYSHOT` 使用 `user/easyshot/easyshot.c` 生成的原生程序。Enter 或 Screenshot 临时隐藏窗口并按设定延时截图。Record 或 F2 切换定时截图，录制期间窗口保持可见。右侧菜单按钮可展开目录输入框和文件夹选择器。上下方向键或加减按钮调整延时，范围为 0 到 10 秒。连续截图的最短间隔是 1 秒。Esc 退出。
+桌面菜单和 `/SYS/EASYSHOT` 使用 `user/easyshot/easyshot.c` 生成的原生程序。F6 在英俄界面间切换，保留录制状态和路径。Enter 或 Screenshot 临时隐藏窗口并按设定延时截图。Record 或 F2 切换定时截图，录制期间窗口保持可见。右侧菜单按钮可展开目录输入框和文件夹选择器。上下方向键或加减按钮调整延时，范围为 0 到 10 秒。连续截图的最短间隔是 1 秒。Esc 退出。
 
 根目录从 `/EASY0001.PNG` 开始编号，其他目录从 `scr_1.png` 开始。程序跳过已有文件，目录不存在时停止录制。Ctrl+Print Screen 传入 `DIRECT`，静默保存一张截图后退出。
 

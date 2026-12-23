@@ -244,6 +244,30 @@ void field(dword y, dword index, const char *value)
     button(269, y, 414, index == edit_field ? BLUE : WHITE, view, BTN_FIELD+index);
 }
 
+// The original DrawWindowContent exposes both panels together. Reuse the
+// same Docky controls and live state on the shortcut editor's page.
+void DrawDockControls(byte combined)
+{
+    dword on=dkLocation ? BLUE : GREY;
+    const char *toggle=dkLocation ? "[x] Docky" : "[ ] Docky";
+    const char *size=dkFsize.checked ? "[x] Full size" : "[ ] Full size";
+    const char *show=dkAshow.checked ? "[x] Always show" : "[ ] Always show";
+    if (combined) {
+        DrawRectangle3D(506,198,179,122,0x9da5ad,WHITE);
+        button(512,205,119,on,toggle,BTN_DOCK_ON);
+        DrawPanelsImage(642,202,preferred_edge+1,BTN_DOCKY_ATTACHEMENT,dkLocation);
+        draw_text(518,231,dkLocation ? INK : DISABLED,edges[preferred_edge]);
+        button(512,253,167,GREY,size,dkFsize.id);
+        button(512,293,167,GREY,show,dkAshow.id);
+    } else {
+        button(17,50,137,GREY,size,dkFsize.id);
+        button(165,50,161,GREY,show,dkAshow.id);
+        button(590,50,93,on,toggle,BTN_DOCK_ON);
+        DrawPanelsImage(646,79,preferred_edge+1,BTN_DOCKY_ATTACHEMENT,dkLocation);
+        draw_text(370,85,dkLocation ? INK : DISABLED,"Click on image to change position");
+    }
+}
+
 void draw_dock_page()
 {
     const Pin &pin = dock_config.pins[selected];
@@ -256,12 +280,8 @@ void draw_dock_page()
     draw_text(17, 18, INK, "Dock position");
     for (dword i = 0; i < 5; ++i)
         button(151 + 105*i, 14, 98, i == dkLocation ? BLUE : GREY, edges[i], BTN_EDGE+i);
-    button(17, 50, 137, GREY, dkFsize.checked ? "[x] Full size" : "[ ] Full size", dkFsize.id);
-    button(165, 50, 161, GREY, dkAshow.checked ? "[x] Always show" : "[ ] Always show", dkAshow.id);
+    DrawDockControls(0);
     button(340, 50, 243, GREY, pin.separator == 1 ? "[x] Separator after (F4)" : "[ ] Separator after (F4)", BTN_SEPARATOR);
-    button(590,50,93,dkLocation ? BLUE : GREY,dkLocation ? "[x] Docky" : "[ ] Docky",BTN_DOCK_ON);
-    DrawPanelsImage(646,79,preferred_edge+1,BTN_DOCKY_ATTACHEMENT,dkLocation);
-    draw_text(370,85,dkLocation ? INK : DISABLED,"Click on image to change position");
     draw_text(17, 90, INK, "Shortcuts");
     DrawBar(17, 114, 225, 22*LIST_ROWS, WHITE);
     for (dword row = 0; row < LIST_ROWS && list_top+row < dock_config.count; ++row) {
@@ -304,7 +324,8 @@ void DrawTaskbar()
     tbButtonOffset.draw(17,293);
     draw_text(318, 216, INK, "Startup keyboard layout");
     button(318, 253, 175, GREY, keyboard_layouts[taskbar_config.keyboard], BTN_LAYOUT);
-    button(318, 293, 235, GREY, "Reload TASKBAR.INI (F5)", BTN_RELOAD);
+    button(318, 293, 175, GREY, "Reload INI (F5)", BTN_RELOAD);
+    DrawDockControls(1);
     DrawPanelsImage(318,328,!tbAttachment,BTN_TB_IMAGE,taskbar_on.checked);
     draw_text(366,334,taskbar_on.checked ? INK : DISABLED,"Click on image to change position");
     draw_text(17, 370, INK, "Ctrl+Esc opens the menu.");
@@ -317,11 +338,14 @@ void DrawWindowContent()
     if (panel_type==TASKBAR) DrawTaskbar();
     else draw_dock_page();
     button(269, 370, 104, BLUE, "Apply", BTN_APPLY);
-    button(400, 370, 109, panel_type==TASKBAR ? BLUE : GREY, "Taskbar", BTN_TASKBAR);
-    button(525, 370, 109, panel_type==TASKBAR ? GREY : BLUE, "Docky", BTN_DOCKY);
-    const char *hint = panel_type==TASKBAR ? "F2 Apply   F5 Reload INI   F6 Docky" : "F2 Apply   F3 Browse   F5 Add   F6 Taskbar   F8 Remove";
+    button(400, 370, 109, panel_type==TASKBAR ? BLUE : GREY, "Panels", BTN_TASKBAR);
+    button(525, 370, 109, panel_type==TASKBAR ? GREY : BLUE, "Shortcuts", BTN_DOCKY);
+    const char *hint = panel_type==TASKBAR ?
+        "F1 Dock position   F2 Save taskbar   F5 Reload TASKBAR.INI   F6 Shortcuts" :
+        "F1 Dock position   F2 Apply   F3 Browse   F5 Add   F6 Panels   F8 Remove";
     draw_text(17, 408, status < 0 ? RED : status > 0 ? ACCENT : INK,
-              status == 3 ? (panel_type==TASKBAR ? "Taskbar updated." : "Docky updated. F2 saves shortcut edits.") :
+              status == 4 ? "Taskbar updated." :
+              status == 3 ? (panel_type==TASKBAR ? "Docky updated." : "Docky updated. F2 saves shortcut edits.") :
               status == -2 ? "Could not reload TASKBAR.INI." :
               status == 2 ? "INI reloaded. F2 saves the panel settings." :
               status < 0 ? "Could not save panel settings." : status > 0 ? "Settings applied." : hint);
@@ -379,7 +403,7 @@ void EventTaskbarProcessButton(dword id)
     SaveSettingsAndRestartProcess(TASKBAR);
     if (status<0) {
         if (OS(SYS_SYSTEM,SYSTEM_TASKBAR,0,#taskbar_config,0)==0) LoadTaskbar();
-    } else status=3;
+    } else status=4;
 }
 
 void EventDockyProcessButton(dword id)
@@ -427,6 +451,8 @@ void EventButton(dword xy)
     IF (id==BTN_TASKBAR) panel_type=TASKBAR;
     ELSE IF (id==BTN_DOCKY) panel_type=DOCKY;
     ELSE IF (id==BTN_APPLY) SaveSettingsAndRestartProcess(panel_type);
+    ELSE IF (id==BTN_DOCK_ON || id==BTN_DOCKY_ATTACHEMENT || id==dkFsize.id || id==dkAshow.id)
+        EventDockyProcessButton(id);
     ELSE IF (panel_type==TASKBAR) EventTaskbarProcessButton(id);
     ELSE {
         // The original K64 position strip includes the gaps between buttons.
@@ -443,6 +469,10 @@ byte EventKey(dword value)
     status = 0;
     if (scan == 1) return 0;
     if (scan == 0x40) { panel_type ^= 1; return 1; }
+    if (scan == 0x3b) {
+        EventDockyProcessButton(dkLocation ? BTN_DOCKY_ATTACHEMENT : BTN_DOCK_ON);
+        return 1;
+    }
     if (scan == 0x3c || scan == 0x1c) { SaveSettingsAndRestartProcess(panel_type); return 1; }
     IF (panel_type==TASKBAR) {
         if (scan == 0x3f) EventTaskbarProcessButton(BTN_RELOAD);
@@ -452,7 +482,6 @@ byte EventKey(dword value)
     case 15: edit_field = (edit_field+1)%5; return 1;
     case 0x148: if (selected) select_pin(selected-1); return 1;
     case 0x150: select_pin(selected+1); return 1;
-    case 0x3b: EventDockyProcessButton(dkLocation ? BTN_DOCKY_ATTACHEMENT : BTN_DOCK_ON); return 1;
     case 0x3d: EventDockyProcessButton(BTN_BROWSE); return 1;
     case 0x3e: EventDockyProcessButton(BTN_SEPARATOR); return 1;
     case 0x3f: EventDockyProcessButton(BTN_ADD); return 1;

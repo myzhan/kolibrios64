@@ -34,6 +34,10 @@ def prepare(disk):
             file = local / path.split('/')[-1]
             file.write_bytes(data)
             manifest[path] = str(file)
+        for i in range(27):
+            file = local / f'ROW{i:02d}.TXT'
+            file.write_bytes(b'row')
+            manifest['/SCROLL/' + file.name] = str(file)
         image, _ = builder['build_image'](manifest=manifest)
     disk.write_bytes(image)
 
@@ -132,8 +136,40 @@ def check(art):
     keys('delete', 'slash', *'missing', 'ret')
     frame('invalid-path', lambda image: has_text(
         image, 361, 518, 'Cannot open the starting directory.', MUTED))
+    # 27 rows exceed both the default and enlarged list heights.
+    keys('delete', 'slash', *'scroll', 'tab', 'delete', *'row', 'ret')
+
+    def result(image, visible_index, file_index, selected=False):
+        return has_text(image, 222, 327 + 18 * visible_index,
+                        f'/scroll/ROW{file_index:02d}.TXT', TEXT, SELECTED if selected else BACK)
+
+    frame('scroller', lambda image: complete(image, 27) and result(image, 0, 0, True)
+          and result(image, 9, 9))
+    click(799, 498)  # BoxLib down arrow
+    frame('arrow', lambda image: result(image, 0, 1, True) and result(image, 9, 10))
+    ui.drag((799, 354), (799, 494))
+    ui.move(920, 550)
+    frame('last-page', lambda image: result(image, 0, 17, True) and result(image, 9, 26))
+    keys('end')
+    frame('last-row', lambda image: result(image, 9, 26, True))
+    ui.drag((827, 539), (907, 611))  # 720 x 392, 14 results
+    ui.move(970, 650)
+    frame('expanded', lambda image: result(image, 0, 13) and result(image, 13, 26, True)
+          and has_text(image, 216, 590, '27') and has_text(image, 786, 265, 'Search', TEXT, SELECTED))
+    keys('pgup')
+    frame('expanded-page-up', lambda image: result(image, 0, 12, True))
+    ui.drag((907, 611), (657, 485))  # 470 x 266, 7 results
+    ui.move(970, 650)
+    frame('compact', lambda image: result(image, 0, 12, True) and result(image, 6, 18)
+          and has_text(image, 216, 464, '27'))
+    keys('pgdn')
+    frame('compact-page-down', lambda image: result(image, 6, 19, True))
+    click(554, 274)  # Search button moved with the narrower client
+    ui.move(970, 650)
+    frame('compact-restart', lambda image: result(image, 0, 0, True)
+          and has_text(image, 252, 464, 'F9 opens the result in Files.', MUTED))
     keys('esc')
-    print('PASS Search recursion, Files preview, associated editor, folder picker, cancellation and invalid root')
+    print('PASS Search scrollbar, resize, adaptive page keys, recursion, Files preview, associated editor, folder picker, cancellation and invalid root')
 
 
 if __name__ == '__main__':

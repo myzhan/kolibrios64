@@ -11,7 +11,9 @@
 #define FOLDER_LIMIT 4096
 #define RESULT_LIMIT 512
 #define DIR_ATTR 0x10
-#define ROWS 10
+#define LIST_RIGHT ((int)frame_w-24)
+#define BUTTON_X (LIST_RIGHT-116)
+#define STATUS_Y (frame_h-26)
 #define ROW_Y 102
 #define ROW_H 18
 #define PANEL 0x263B4C
@@ -28,6 +30,9 @@ edit_box folder={372,119,66,PANEL,0x588db2,SELECTED,PANEL,0x10e9edf2,
                  sizeof(root)-1,#root,0,ed_always_focus+ed_utf8};
 enum { NAME_FIELD, PATH_FIELD, RESULT_LIST };
 int active_field, selection, page, has_run;
+int visible=10;
+// eolite/search.c uses lib/patterns/select_list.h with an 18px BoxLib bar.
+scroll_bar scroll1={18,0,0,0,18,0,0,0,0,PANEL,SELECTED,MUTED};
 const char *open_error;
 char chosen_path[PATH_SIZE], chosen_dir[PATH_SIZE];
 opendialog open_folder_dialog={2,0,0,0,#chosen_dir,0,#open_dialog_path,
@@ -129,6 +134,7 @@ int begin_search()
     if (snapshot(running)) return 0;
     has_run = 1;
     incomplete = root_error = selection = page = 0;
+    scroll1.delta2=0;
     open_error = NULL;
     publish(cancelled, 0);
     publish(match_count, 0);
@@ -153,7 +159,7 @@ int select_row(int index)
     if (index >= snapshot(match_count)) return 0;
     selection = index;
     if (selection < page) page = selection;
-    if (selection >= page + ROWS) page = selection - ROWS + 1;
+    if (selection >= page + visible) page = selection - visible + 1;
     return 1;
 }
 
@@ -208,10 +214,10 @@ void keypress() {
         case 0x43: EventShowFileInFolder(); return;
         case 0x48: select_row(selection-1); return;
         case 0x50: select_row(selection+1); return;
-        case 0x49: select_row(selection-ROWS); return;
+        case 0x49: select_row(selection-visible); return;
         case 0x51: {
             int last=snapshot(match_count)-1;
-            select_row(selection+ROWS>last ? last : selection+ROWS);
+            select_row(selection+visible>last ? last : selection+visible);
             return;
         }
         case 0x0f:
@@ -231,26 +237,71 @@ void keypress() {
         edit_box_set_text stdcall (ed,"");
     } else edit_box_key stdcall (ed);
 }
+void SelectList_Init(int count) {
+    int rows=(frame_h-ROW_Y-38)/ROW_H;
+    if (rows<1) rows=1;
+    if (rows!=visible || scroll1.start_x!=LIST_RIGHT-scroll1.size_x)
+        scroll1.delta2=0;
+    visible=rows;
+    if (selection<page) page=selection;
+    if (selection>=page+visible) page=selection-visible+1;
+    if (page+visible>count) page=count-visible;
+    if (page<0) page=0;
+    scroll1.start_x=LIST_RIGHT-scroll1.size_x;
+    scroll1.start_y=ROW_Y-1;
+    scroll1.size_y=visible*ROW_H+2;
+    scroll1.max_area=count;
+    scroll1.cur_area=visible;
+    scroll1.position=page;
+}
+
+void SelectList_DrawScroller() {
+    if (scroll1.max_area<=scroll1.cur_area) {
+        scroll1.delta2=0;
+        return;
+    }
+    scroll1.all_redraw=1;
+    scrollbar_v_draw stdcall (#scroll1);
+}
+
+int SelectList_ProcessMouse() {
+    if (scroll1.max_area<=scroll1.cur_area) return 0;
+    int over=mouse.x>=scroll1.start_x && mouse.x<LIST_RIGHT &&
+             mouse.y>=scroll1.start_y && mouse.y<scroll1.start_y+scroll1.size_y;
+    // Process held motion and release outside the track as well. A thumb
+    // drag must not turn into an Open action over the text of a result.
+    if (!over && !scroll1.delta2) return 0;
+    if (mouse.down && mouse.lkm && over) focus_field(RESULT_LIST);
+    scrollbar_v_mouse stdcall (#scroll1);
+    if (page!=(int)scroll1.position) {
+        page=scroll1.position;
+        if (selection<page) selection=page;
+        if (selection>=page+visible) selection=page+visible-1;
+    }
+    return 1;
+}
+
 void pointer() {
     mouse.get();
-    if (mouse.x>=24 && mouse.x<616 && mouse.y>=ROW_Y && mouse.y<ROW_Y+ROWS*ROW_H) {
-        if (mouse.vert) {
-            int next=selection+mouse.vert*3, last=snapshot(match_count)-1;
-            select_row(next>last ? last : next);
-            return;
-        }
-        if (mouse.down && (mouse.lkm || mouse.pkm)) {
-            int row=page+(mouse.y-ROW_Y)/ROW_H;
-            bool again=active_field==RESULT_LIST && row==selection;
-            if (!select_row(row)) return;
-            focus_field(RESULT_LIST);
-            if (mouse.pkm) EventShowFileInFolder();
-            else if (again) EventRunFile();
-            return;
-        }
+    bool in_list=mouse.x>=24 && mouse.x<LIST_RIGHT &&
+                 mouse.y>=ROW_Y && mouse.y<ROW_Y+visible*ROW_H;
+    if (in_list && mouse.vert) {
+        int next=selection+mouse.vert*3, last=snapshot(match_count)-1;
+        select_row(next>last ? last : next);
+        return;
+    }
+    if (SelectList_ProcessMouse()) return;
+    if (in_list && mouse.down && (mouse.lkm || mouse.pkm)) {
+        int row=page+(mouse.y-ROW_Y)/ROW_H;
+        bool again=active_field==RESULT_LIST && row==selection;
+        if (!select_row(row)) return;
+        focus_field(RESULT_LIST);
+        if (mouse.pkm) EventShowFileInFolder();
+        else if (again) EventRunFile();
+        return;
     }
     if (mouse.buttons&0x100) {
-        if (mouse.x>=500 && mouse.x<616) {
+        if (mouse.x>=BUTTON_X && mouse.x<LIST_RIGHT) {
             if (mouse.y>=38 && mouse.y<60) { focus_field(NAME_FIELD); begin_search(); return; }
             if (mouse.y>=65 && mouse.y<87) { EventChooseSearchInPath(); return; }
         }
@@ -275,6 +326,8 @@ const char *status_text(int busy)
 void paint(int busy) {
     int count=snapshot(match_count);
     DefineAndDrawWindow(192,200,640,320,WINDOW_NORMAL,0x182532,"Search",0);
+    SelectList_Init(count);
+    query.width=folder.width=BUTTON_X-128;
     WriteText(24,14,0x90,TITLE,"Search");
     WriteText(24,42,0x90,MUTED,"File name");
     WriteText(24,69,0x90,MUTED,"Search in");
@@ -282,26 +335,39 @@ void paint(int busy) {
     folder.bg_color=active_field==PATH_FIELD ? SELECTED : PANEL;
     edit_box_draw stdcall (#query);
     edit_box_draw stdcall (#folder);
-    DrawBar(500,38,116,22,SELECTED);
-    WriteText(514,41,0x90,TEXT,"Search");
-    DrawBar(500,65,116,22,busy ? PANEL : SELECTED);
-    WriteText(514,68,0x90,busy ? MUTED : TEXT,"Browse F3");
-    for (int i=page;i<count && i<page+ROWS;i++) {
+    DrawBar(BUTTON_X,38,116,22,SELECTED);
+    WriteText(BUTTON_X+14,41,0x90,TEXT,"Search");
+    DrawBar(BUTTON_X,65,116,22,busy ? PANEL : SELECTED);
+    WriteText(BUTTON_X+14,68,0x90,busy ? MUTED : TEXT,"Browse F3");
+    int right=count>visible ? scroll1.start_x : LIST_RIGHT;
+    for (int i=page;i<count && i<page+visible;i++) {
         int y=ROW_Y+(i-page)*ROW_H;
-        if (i==selection) DrawBar(24,y,592,ROW_H-1,SELECTED);
-        DrawPathUTF8(30,y+1,568,1,TEXT,results[i].path);
-        if (results[i].directory) WriteText(602,y+1,0x90,MUTED,"/");
+        if (i==selection) DrawBar(24,y,right-24,ROW_H-1,SELECTED);
+        DrawPathUTF8(30,y+1,right-48,1,TEXT,results[i].path);
+        if (results[i].directory) WriteText(right-14,y+1,0x90,MUTED,"/");
     }
+    SelectList_DrawScroller();
     if (has_run || open_error) {
-        WriteText(24,294,0x90,TITLE,itoa(count));
-        WriteText(60,294,0x90,MUTED,"result(s)");
-        WriteText(169,294,0x90,MUTED,status_text(busy));
-    } else WriteText(24,294,0x90,MUTED,"Enter searches. Tab switches fields.");
+        WriteText(24,STATUS_Y,0x90,TITLE,itoa(count));
+        if (frame_w>=528) {
+            WriteText(60,STATUS_Y,0x90,MUTED,"result(s)");
+            WriteText(169,STATUS_Y,0x90,MUTED,status_text(busy));
+        } else {
+            const char *message=status_text(busy);
+            if (!busy && !open_error && !root_error && !snapshot(cancelled)) {
+                if (incomplete) message="Some entries omitted.";
+                else if (active_field==RESULT_LIST) message="Enter opens. F9 shows in Files.";
+            }
+            WriteText(60,STATUS_Y,0x90,MUTED,message);
+        }
+    } else WriteText(24,STATUS_Y,0x90,MUTED,"Enter searches. Tab switches fields.");
 }
 
 void draw_window_search() { paint(0); }
 
 void main() {
+    // Upstream limits the outer frame to 370x250, including its title.
+    EnableWindowResize(370,226);
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_MOUSE+EVM_BUTTON);
     // Preserve plain query arguments. File managers pass a complete path
     // after --root, so spaces in a directory name require no shell quoting.
