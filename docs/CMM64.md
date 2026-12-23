@@ -58,7 +58,7 @@ Eolite 和 KFM2 通过各自的 `generate.py` 把 C-- 入口、共享模块和�
 
 运行 `liza` 打开登录页。默认连接邮箱域名前加 `pop.` 的主机，端口 110，用户名取 @ 前面的部分。点 Settings，按空格关闭自动配置，填入主机和端口后按 Enter 应用。**目前只支持明文 POP3，请仅在可信测试网络使用测试账号。** 密码不会写入配置文件。995 端口和 pop.gmail.com 会在发送凭据前拒绝连接。
 
-连接后自动读取第一封邮件。上下方向键切换邮件，PgUp 和 PgDn 翻页，F5 刷新。F2 将原文保存为根目录下首个空闲的 `MAILnnnn.EML` 并用 TinyPad 打开。Esc 返回登录页，再按一次退出。每个邮箱最多 2048 封，单封小于 2 MiB。正文预览最多 65535 字节，支持 UTF-8 纯文本、Base64 和 quoted-printable。多段邮件选取非附件的纯文本部分，暂不渲染 HTML、提取附件或转换旧字符集。
+连接后自动读取第一封邮件。拖动分隔条可将列表高度调为 4 到 12 行。邮件列表和正文有各自的滚动条，滚轮作用于指针所在区域。上下方向键切换邮件，PgUp 和 PgDn 翻页，F5 刷新。F2 将原文保存为根目录下首个空闲的 `MAILnnnn.EML` 并用 TinyPad 打开。Esc 返回登录页，再按一次退出。每个邮箱最多 2048 封，单封小于 2 MiB。正文预览最多 65535 字节，支持 UTF-8 纯文本、Base64 和 quoted-printable。多段邮件选取非附件的纯文本部分，暂不渲染 HTML、提取附件或转换旧字符集。
 
 ### 应用入口
 
@@ -119,6 +119,7 @@ icons.draw(10,10,32,32,0,0);
 - 多帧 GIF 和带闪烁的 Z80 屏幕图用空格播放或暂停，Page Up 和 Page Down 切换帧。编辑操作会暂停播放并应用到所有帧，导出仅保存选中的一帧。播放时循环到手动暂停，零延时按 0.1 秒处理。长动画会受进程堆容量限制。
 - Color depth 提供 24、32、mono 和 8gray。按原版取三个通道的整数平均值，灰度大于等于 127 时单色像素为白色。
 - 在 Flip/Rotate 中按 Ctrl+H 或 Ctrl+V 翻转，Ctrl+L 或 Ctrl+R 旋转。
+- Ctrl+K 或 Crop 进入裁剪，拖选源图区域，滚动后可用右键调整另一角。Enter 或 Apply 裁剪全部帧，Esc 或 Cancel 取消。应用后无法撤销。
 - Scale 中用 Tab 切换宽高。Keep ratio 默认开启，按 Enter 或 Apply 应用。
 - Ctrl+S 打开导出面板，选择 PNG、PNM 或 BMP 后点 Export。保存对话框默认给文件名加上 `_IEP`，写入完成后提交。Esc 退出编辑器。
 
@@ -389,7 +390,7 @@ PathShow_draw stdcall (#FileShow);
 
 系统内的 `cmm` 和宿主生成器共用 `tools/cmm64/clipboard-slots.h`。可在系统内运行 `cmm -o /pick.bin /kolibrios/develop/c--/misc/pipet.c`，再运行 `/pick.bin`。单击冻结后用 C 复制十六进制色值，R 复制 RGB，P 重新取色，Esc 退出。
 
-`../lib/clipboard.h` 支持 `Clipboard__CopyText`、`Clipboard__GetSlotCount`、`Clipboard__GetSlotData`、`Clipboard__SetSlotData` 和 `Clipboard__DeleteLastSlot`。索引从零开始，最近一项的索引为数量减一。读取失败返回零，成功返回调用者负责 `free` 的堆地址。槽位前两个 dword 分别存放含头部的总字节数和类型，文本另有一个 dword 存放编码。原始数据与图像的负载从偏移 8 开始。尚未支持原版块文本类型和文件列表格式转换。
+`../lib/clipboard.h` 支持 `Clipboard__CopyText`、`Clipboard__GetSlotCount`、`Clipboard__GetSlotData`、`Clipboard__SetSlotData` 和 `Clipboard__DeleteLastSlot`。索引从零开始，最近一项的索引为数量减一。读取失败返回零，成功返回调用者负责 `free` 的堆地址。槽位前两个 dword 分别存放含头部的总字节数和类型，文本另有一个 dword 存放编码。原始数据与图像的负载从偏移 8 开始。块文本使用类型 1，和普通文本一样从偏移 12 开始，保留原有换行及编码。文件列表格式转换仍未实现。
 
 `Clipboard__CopyText` 按 CP866 写入。BoxLib 默认将 UTF-8、CP1251 和 KOI8-R 转为 CP866。`ed_utf8` 编辑框复制和剪切时写入 UTF-8，粘贴时接受 UTF-8、CP866、CP1251 和 KOI8-R。文本过长、含控制字符或无法转换时保留原选区。数字框还会检查每个字节是否为数字。
 

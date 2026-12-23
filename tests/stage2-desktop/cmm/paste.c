@@ -23,7 +23,16 @@ void main() {
     if (Clipboard__DeleteLastSlot()) return;
     EventFormPaste();
     if (!streq(#fv_text,"zbxzbx") || paints!=2) return;
+    // The original WebView accepts rectangular text as well as plain text.
     Clipboard__CopyText("a\r\nb\tc");
+    addr block=Clipboard__GetSlotData(Clipboard__GetSlotCount()-1);
+    if (!block || DSDWORD[block]!=18 || DSDWORD[block+4]!=SLOT_DATA_TYPE_TEXT) return;
+    DSDWORD[block+4]=SLOT_DATA_TYPE_TEXT_BLOCK;
+    if (Clipboard__SetSlotData(18,block)) return;
+    free(block);
+    block=Clipboard__GetSlotData(Clipboard__GetSlotCount()-1);
+    if (!block || DSDWORD[block+4]!=SLOT_DATA_TYPE_TEXT_BLOCK || DSDWORD[block+8]!=1) return;
+    free(block);
     EventFormPaste();
     if (!streq(#fv_text,"zbxzbxa b c")) return;
     dword raw[3];

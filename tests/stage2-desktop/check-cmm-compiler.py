@@ -63,7 +63,20 @@ def check(art, containers=False, graphics=False, helpers=False, pipet=False):
             ui.wait('Pipet closed',lambda f:not black(f))
             build('/clip.c')
             ui.wait('clipboard slots',lambda f:saved('/CLIP.OK'), interval=.35)
-            print('PASS guest-built Pipet sampling, RGB conversion and clipboard slots')
+            run('clipview')
+            viewer=runpy.run_path(str(here/'check-clipview.py'))
+            # The ruler can occupy the first window slot. Locate ClipView
+            # by its heading and check the third slot relative to it.
+            def block(frame):
+                for x,y in ((216,238),(344,358),(344,354)):
+                    if viewer['text'](frame,x,y,'Clipboard Viewer',viewer['TITLE']):
+                        return (viewer['text'](frame,x+128,y+80,'Block') and
+                                viewer['text'](frame,x+208,y+80,'00..00') and
+                                viewer['text'](frame,x+488,y+80,'TEXT',viewer['TITLE']) and
+                                viewer['text'](frame,x+544,y+80,'HEX',viewer['TITLE']))
+                return False
+            ui.wait('ClipView rectangular text',block)
+            print('PASS guest-built Pipet, RGB conversion, clipboard slots and ClipView text block')
             return
         build('examples/menu')
         check_menu(ui,text)

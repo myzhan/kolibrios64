@@ -265,7 +265,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 在同一命令末尾加 `--guest` 可验证系统内编译。测试从镜像的 `/KOLIBRIOS/DEVELOP/C--/EXPERIMENTAL` 依次读取这五个程序的源文件，运行系统内的 CMM 编译器并检查退出状态和输出文件头，再对新生成的 `/test.bin` 执行相同检查。CI 任务为 `cmm-experiments-guest`。
 
-`python3 -B tests/stage2-desktop/check-liza.py --bin-dir build/fasm2` 通过 OPEN 关联打开本地 EML，然后在 QEMU 里配置测试账号并收信。宿主机只在回环地址的随机端口启动模拟 POP3 服务，来宾使用 10.0.2.2 连接。用例检查分段响应、点转义、刷新、头部解码、多段正文、翻页和保存后的文件内容。无需外部邮箱。CI 任务名为 `liza`。
+`python3 -B tests/stage2-desktop/check-liza.py --bin-dir build/fasm2` 通过 OPEN 关联打开本地 EML，然后在 QEMU 里配置测试账号并收信。宿主机只在回环地址的随机端口启动模拟 POP3 服务，来宾使用 10.0.2.2 连接。用例检查分段响应、点转义、刷新、头部解码、多段正文、分隔条拖动、各窗格独立滚动、翻页和保存后的文件内容，并核对滚动列表期间不会重复下载邮件。无需外部邮箱。CI 任务名为 `liza`。
 
 `python3 -B tests/stage2-desktop/check-cmm-tools.py --bin-dir build/fasm2` 先翻译 ACPI Install 的路由导出函数，检查 PCI 枚举、无路由、异常游标、写失败和 DEVICES.DAT 的记录布局。随后启动两个隔离的 QEMU 实例，依次验证任务栏固定项翻页、F5 重载、点击启动 OSUPDATE、未选择目录时的更新提示、KolibriNext 主题落盘和 OSUPDATE 本地校验。最后一项选择卷根目录，读取临时 EFI 镜像并计算 SHA-256。测试不访问网络，也不修改发布镜像。
 
@@ -294,6 +294,8 @@ BoxLib 宿主用例覆盖横纵滚动条的移动范围、两端箭头、抓取�
 图像解码用例复用 KIV 的独立 PNG 编码器，在宿主逐像素比对 Adam7 七遍扫描结果。来宾检查 16 位透明色低字节、ICO 内嵌交错 PNG、CUR 掩码、索引色 BMP、跨行 TGA 压缩包和多字节宽度的 WBMP。截断扫描数据、缺失掩码或压缩包越界时，检查载入失败并保留原图。
 
 C-- 图像测试还读取 Pillow 生成的 LZW TIFF，检查旋转后的尺寸和透明像素。复用 KIV 的 XCF 样本核对图层、蒙版和透明背景，并检查 X10 XBM 的短整型行填充。Z80 用例分别加载裸屏幕和带 17 字节头的闪烁屏幕，核对交错行、亮色和第二帧前景背景互换。加载损坏的 XCF、TIFF 和 XBM 后，原有第二帧仍应有效。
+
+运行 `python3 tests/stage2-desktop/check-imgedit.py --bin-dir build/fasm2` 检查 ImgEdit 拖选、滚动后调整远角、取消、透明度和 GIF 多帧单像素裁剪。宿主解码导出的 PNG 并逐像素对照原图。
 
 图像保存用例在来宾系统里翻转、旋转并写出 PNG、BMP、PNM，再用宿主 Pillow 独立读取 FAT32 中的文件，核对颜色、行序、透明度和跨 DEFLATE 块的大图。窗口绘制完成后按 S，通过 CopyScreen 截取已知像素并写盘，与桌面取色结果比对。ImageEditor Pro 用例加载 9×2 的 P6，取消打开对话框，检查灰度阈值、非字节对齐的单色图旋转和翻转，等比缩放至 18×4 后用保存对话框导出 PNG，检查磁盘文件尺寸和角点。
 
@@ -820,7 +822,7 @@ cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined tests/stage2-desk
 
 ## UnImg
 
-运行 `python3 tests/stage2-desktop/run-app-checks.py --jobs 2 unimg unrtf`，覆盖 Terminal 的成功自动退出、失败保留窗口和普通退出状态显示。UnImg 用例生成含两个 FAT、跨簇长文件名和碎片文件的软盘镜像。分别检查指定目录与默认临时卷的文件内容，默认卷结果由 Shell 复制回测试盘。损坏的几何、循环簇链、共享簇、长文件名校验错误和越界路径均应在创建输出目录前被拒绝。
+运行 `python3 tests/stage2-desktop/run-app-checks.py --jobs 2 unimg unrtf`，覆盖 Terminal 的成功自动退出、失败保留窗口和普通退出状态显示。UnImg 用例生成含两个 FAT、跨簇长文件名和碎片文件的软盘镜像。另测 DOS 改名后的短名回退、长名填充及损坏记录。分别检查指定目录与默认临时卷的文件内容，默认卷结果由 Shell 复制回测试盘。损坏的几何、循环簇链、共享簇、长文件名校验错误和越界路径均应在创建输出目录前被拒绝。
 
 ## CopyR
 
@@ -2299,7 +2301,7 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
 | 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |
 | 系统内 C-- 目录、控件、图像、背景、ABI 版本和 Notify 两种构建的逐像素对照 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-graphics` |
-| 系统内编译 Pipet，采样、冻结、复制两种色值并由第二个程序读写剪贴板 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-pipet` |
+| 系统内编译 Pipet，采样、冻结、复制两种色值，由第二个程序读写剪贴板，并在 ClipView 检查块文本 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-pipet` |
 | 预装 Pipet 边缘取色和剪贴板、Hex 保存、Diff 对齐、EntropyView 图表 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 pipet binary-tools` |
 | 系统内 C-- 菜单回传和 PigEx 解压启动 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-helpers` |
 | ClipView 缩放、保留当前条目、文本和十六进制预览，Dicty 输入框编辑 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 clipview dicty` |

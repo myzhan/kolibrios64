@@ -110,7 +110,7 @@ program:
         mov rdx,rsi
         mov esi,edi
         mov r9,-1
-        mov edi,SYSTEM_CLIP_SNAPSHOT
+        mov edi,SYSTEM_CLIP_TYPED_SNAPSHOT
         mov eax,13
         syscall
         pop rdi

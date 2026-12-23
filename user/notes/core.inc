@@ -2589,28 +2589,28 @@ cmm_LBB49_3:
         test rdx, rdx
         sete sil
         or sil, cl
-        jne cmm_LBB49_35
+        jne cmm_LBB49_36
         mov ecx, dword[notebox+56]
         mov esi, ecx
         and esi, 2050
         cmp esi, 2
-        jne cmm_LBB49_35
+        jne cmm_LBB49_36
         lea esi, [rbx - 45]
         cmp esi, 1
         ja cmm_LBB49_14
         test cl, 4
-        je cmm_LBB49_34
+        je cmm_LBB49_35
         mov eax, dword[notebox+64]
         movzx ecx, word[notebox+76]
         cmp eax, ecx
-        je cmm_LBB49_34
+        je cmm_LBB49_35
         mov esi, dword[notebox+60]
         cmp esi, ecx
-        jb cmm_LBB49_34
+        jb cmm_LBB49_35
         cmp eax, esi
-        ja cmm_LBB49_34
+        ja cmm_LBB49_35
         cmp esi, dword[notebox+32]
-        ja cmm_LBB49_34
+        ja cmm_LBB49_35
         mov esi, eax
         sub esi, ecx
         mov edi, ecx
@@ -2625,9 +2625,9 @@ cmm_LBB49_3:
         mov esi, 131
         call cmm_call
         cmp ebx, 45
-        jne cmm_LBB49_34
+        jne cmm_LBB49_35
         test rax, rax
-        jne cmm_LBB49_34
+        jne cmm_LBB49_35
         mov rax, qword[_ZL7cmm_box+24]
         lea rdi, [notebox]
         lea rsi, [_ZZL10cmm_canvasvE6canvas]
@@ -2643,14 +2643,14 @@ cmm_LBB49_3:
         jmp rax
 cmm_LBB49_14:
         cmp ebx, 47
-        jne cmm_LBB49_35
+        jne cmm_LBB49_36
         lea rdi, [rbp - 56]
         call cmm_clip_count
         test rax, rax
-        jle cmm_LBB49_34
+        jle cmm_LBB49_35
         mov r12, rax
         sub r12d, 1
-        jb cmm_LBB49_34
+        jb cmm_LBB49_35
         mov rcx, qword[rbp - 56]
         lea r8, [rbp - 48]
         mov edi, r12d
@@ -2660,15 +2660,16 @@ cmm_LBB49_14:
         mov r15, rax
         add rax, -8388609
         cmp rax, -8388608
-        jb cmm_LBB49_34
+        jb cmm_LBB49_35
         cmp r15, 196605
-        ja cmm_LBB49_34
-        cmp dword[rbp - 48], 0
-        jne cmm_LBB49_34
+        ja cmm_LBB49_35
+        mov eax, dword[rbp - 48]
+        and eax, -5
+        jne cmm_LBB49_35
         lea rdi, [r15 + 13]
         call _ZL16cmm_try_allocatem
         test rax, rax
-        je cmm_LBB49_34
+        je cmm_LBB49_35
         mov rbx, rax
         mov r14, rax
         add r14, 12
@@ -2679,31 +2680,18 @@ cmm_LBB49_14:
         mov rdx, r15
         call cmm_clip_read
         cmp rax, r15
-        jne cmm_LBB49_33
+        jne cmm_LBB49_34
         lea eax, [r15 + 12]
         mov dword[rbx], eax
-        mov eax, dword[rbp - 48]
-        xor ecx, ecx
-        cmp eax, 1
-        sete cl
-        xor ecx, 3
-        test eax, eax
-        cmove ecx, eax
-        mov dword[rbx + 4], ecx
-        jne cmm_LBB49_24
-        mov eax, dword[rbp - 44]
-        mov dword[rbx + 8], eax
-cmm_LBB49_24:
-        mov byte[rbx + r15 + 12], 0
-        mov ecx, dword[rbx]
-        mov eax, ecx
-        add eax, -12
+        mov ecx, dword[rbp - 48]
+        test ecx, ecx
         je cmm_LBB49_25
-        add ecx, -13
-        cmp byte[r14 + rcx], 0
-        cmove eax, ecx
+        cmp ecx, 4
+        jne cmm_LBB49_26
+        push 1
+        pop rax
         jmp cmm_LBB49_27
-cmm_LBB49_35:
+cmm_LBB49_36:
         movzx r8d, al
         mov rax, qword[_ZL7cmm_box+32]
         lea rdi, [notebox]
@@ -2720,44 +2708,59 @@ cmm_LBB49_35:
         jmp rax
 cmm_LBB49_25:
         xor eax, eax
+        jmp cmm_LBB49_27
+cmm_LBB49_26:
+        xor eax, eax
+        cmp ecx, 1
+        sete al
+        xor eax, 3
 cmm_LBB49_27:
+        mov dword[rbx + 4], eax
+        mov r12d, dword[rbp - 44]
+        mov dword[rbx + 8], r12d
+        mov byte[rbx + r15 + 12], 0
+        mov eax, dword[rbx]
         mov r15d, eax
-        test eax, eax
-        je cmm_LBB49_31
-        mov r13d, dword[rbx + 8]
-        cmp r13d, 1
-        je cmm_LBB49_31
+        add r15d, -12
+        je cmm_LBB49_34
+        add eax, -13
+        cmp byte[r14 + rax], 0
+        cmove r15d, eax
+        cmp r12d, 1
+        je cmm_LBB49_32
+        test r15d, r15d
+        je cmm_LBB49_32
         mov rdi, r15
         call _ZL16cmm_try_allocatem
         test rax, rax
-        je cmm_LBB49_33
-        mov r12, rax
+        je cmm_LBB49_34
+        mov r13, rax
         mov rdi, r14
         mov rsi, rax
         mov edx, r15d
-        mov ecx, r13d
+        mov ecx, r12d
         call cmm_clip_convert
         mov r15, rax
-        mov eax, dword[r12 - 16]
+        mov eax, dword[r13 - 16]
         lea rcx, [_ZL8cmm_bins]
         mov rdx, qword[rcx + 8*rax]
-        mov qword[r12], rdx
-        mov qword[rcx + 8*rax], r12
-cmm_LBB49_31:
+        mov qword[r13], rdx
+        mov qword[rcx + 8*rax], r13
+cmm_LBB49_32:
         test r15, r15
-        jle cmm_LBB49_33
+        jle cmm_LBB49_34
         lea rdi, [notebox]
         lea rsi, [_ZZL10cmm_canvasvE6canvas]
         mov rdx, r14
         mov ecx, r15d
         call qword[_ZL7cmm_box+24]
-cmm_LBB49_33:
+cmm_LBB49_34:
         mov eax, dword[rbx - 16]
         lea rcx, [_ZL8cmm_bins]
         mov rdx, qword[rcx + 8*rax]
         mov qword[rbx], rdx
         mov qword[rcx + 8*rax], rbx
-cmm_LBB49_34:
+cmm_LBB49_35:
         add rsp, 24
         pop rbx
         pop r12

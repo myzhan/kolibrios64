@@ -20,5 +20,25 @@ void main() {
     free((void *)p);
     if (Clipboard__GetSlotCount()!=n+1 || Clipboard__DeleteLastSlot() ||
         Clipboard__GetSlotCount()!=n) return;
+    // Preserve a rectangular CP1251 selection across a complete slot round trip.
+    p=Clipboard__GetSlotData(n-1);
+    if (!p) return;
+    DSDWORD[p+4]=SLOT_DATA_TYPE_TEXT_BLOCK;
+    DSDWORD[p+8]=4;
+    if (!Clipboard__SetSlotData(18,p) || Clipboard__GetSlotCount()!=n) return;
+    DSDWORD[p+8]=2;
+    DSBYTE[p+14]=13;
+    DSBYTE[p+15]=10;
+    if (Clipboard__SetSlotData(18,p)) return;
+    free((void *)p);
+    p=Clipboard__GetSlotData(n);
+    if (!p || DSDWORD[p]!=18 || DSDWORD[p+4]!=SLOT_DATA_TYPE_TEXT_BLOCK ||
+        DSDWORD[p+8]!=2 || strncmp(p+12,"00\r\n00",6)) return;
+    // The old snapshot ABI must still present the selection as ordinary text.
+    CmmResult count=CMM_CALL(13,4,0,0,0);
+    CmmResult legacy=k64_call6(13,130,n,0,0,count.extra,-1);
+    if (legacy.value!=6 || legacy.extra!=0) return;
+    free((void *)p);
+    // Leave the block selected for the independent ClipView reader.
     CreateFile(2,"OK","/CLIP.OK");
 }

@@ -15,12 +15,16 @@ app_h_clipboard:
         mov     eax, [r12 + CPU_FRAME_RDI]
         cmp     eax, SYSTEM_CLIP_COUNT
         je      .count
+        cmp     eax, SYSTEM_CLIP_TYPED_SNAPSHOT
+        je      .snapshot
         cmp     eax, SYSTEM_CLIP_SNAPSHOT
         je      .snapshot
         cmp     eax, SYSTEM_CLIP_SLICE
         je      .slice
         cmp     eax, SYSTEM_CLIP_READ
         je      .read
+        cmp     eax, SYSTEM_CLIP_PUSH_BLOCK
+        je      .push_block
         cmp     eax, SYSTEM_CLIP_PUSH_TEXT
         je      .push_text
         cmp     eax, SYSTEM_CLIP_PUSH
@@ -59,22 +63,34 @@ app_h_clipboard:
         call    app_clipboard_get
         test    rax, rax
         js      .out
+        cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_CLIP_TYPED_SNAPSHOT
+        je      .encoding
+        ; Older clients accept ordinary text only. Keep their paste behavior.
+        cmp     edx, CLIPBOARD_TEXT_BLOCK
+        jne     @f
+        mov     edx, CLIPBOARD_TEXT
+@@:
         cmp     qword [r12 + CPU_FRAME_RDI], SYSTEM_CLIP_SNAPSHOT
         jne     .with_metadata
+.encoding:
         mov     [r12 + CPU_FRAME_R9], r9
 .with_metadata:
         test    rax, rax
         js      .out
         mov     [r12 + CPU_FRAME_RDX], rdx
         jmp     .out
+.push_block:
+        mov     r8d, CLIPBOARD_TEXT_BLOCK
+        jmp     .encoded
 .push_text:
+        mov     r8d, CLIPBOARD_TEXT
+.encoded:
         mov     r9, [r12 + CPU_FRAME_R10]
         mov     rax, APP_EINVAL
         cmp     r9, CLIP_ENCODING_MAX
         ja      .out
         mov     rcx, [r12 + CPU_FRAME_RSI]
         mov     rdx, [r12 + CPU_FRAME_RDX]
-        mov     r8d, CLIPBOARD_TEXT
         call    app_clipboard_push_encoded
         jmp     .out
 .push:
@@ -103,7 +119,7 @@ app_clipboard_push_encoded:
         jz      .invalid
         cmp     rdx,rax
         ja      .invalid
-        cmp     r8,CLIPBOARD_FILES
+        cmp     r8,CLIPBOARD_TEXT_BLOCK
         ja      .invalid
         cmp     dword [app_clip_count],CLIPBOARD_MAX_ITEMS
         jae     .full

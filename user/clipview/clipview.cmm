@@ -19,7 +19,8 @@
 #define INK 0xe9edf2
 
 enum { BT_DELETE_LAST = 10, BT_DELETE_ALL, BT_LIST_LEFT, BT_LIST_RIGHT };
-enum { SLOT_DATA_TYPE_TEXT, SLOT_IMAGE, SLOT_RAW, SLOT_FILES };
+enum { SLOT_DATA_TYPE_TEXT, SLOT_IMAGE, SLOT_RAW, SLOT_FILES, SLOT_BLOCK };
+#define IS_TEXT(t) ((t)==SLOT_DATA_TYPE_TEXT || (t)==SLOT_BLOCK)
 enum { LIST_VIEW, TEXT_VIEW, HEX_VIEW, IMAGE_VIEW };
 enum { KEY_EVENT=1, POINTER_EVENT=2, WHEEL_EVENT=8, REDRAW_EVENT=2048, CLIP_EVENT=16384 };
 enum { PGUP=0x149, PGDN=0x151, F4=0x3e, F5=0x3f };
@@ -52,7 +53,7 @@ extern void draw_text(int, int, dword, const char *);
 extern char *append_number(char *, qword);
 extern int to_utf8(char *text, byte *buffer, int length, dword codec, int capacity);
 
-const char *data_type[] = {"Text", "Image", "Raw", "Files"};
+const char *data_type[] = {"Text", "Image", "Raw", "Files", "Block"};
 const char *encodings[] = {"UTF-8", "CP866", "CP1251", "KOI8-R"};
 const char *buttons[] = {"Delete last", "Delete all", "Previous page", "Next page"};
 const char heading[] = "Clipboard Viewer";
@@ -84,7 +85,7 @@ void TextBytes(int pos, int count)
 {
     int end = pos + count;
     int n = 0;
-    dword codec = cdata.type == SLOT_DATA_TYPE_TEXT ? cdata.encoding : 255;
+    dword codec = IS_TEXT(cdata.type) ? cdata.encoding : 255;
     IF (!codec) {
         while (pos < end && (slot_data[pos]&0xc0)==0x80) pos++;
         int limit = end + 3;
@@ -141,7 +142,7 @@ int SelectList_DrawLine(int i)
         return 0;
     draw_text(24, yyy, INK, itoa(slot_id));
     draw_text(88, yyy, INK, itoa(cdata.size));
-    const char *label = cdata.type <= SLOT_FILES ? data_type[cdata.type] : "Unknown";
+    const char *label = cdata.type <= SLOT_BLOCK ? data_type[cdata.type] : "Unknown";
     if (cdata.type == SLOT_DATA_TYPE_TEXT && cdata.encoding <= 3)
         label = encodings[cdata.encoding];
     draw_text(152, yyy, INK, label);
@@ -150,7 +151,7 @@ int SelectList_DrawLine(int i)
     draw_text(232, yyy, INK, line_text);
     // Clip the preview before drawing the two stock per-slot actions.
     DrawBar(TEXT_X-8,yyy,VIEW_W-TEXT_X+8,LINE_H,0x182532);
-    if (cdata.type == SLOT_DATA_TYPE_TEXT)
+    if (IS_TEXT(cdata.type))
         draw_text(TEXT_X,yyy,TITLE,"TEXT");
     draw_text(HEX_X,yyy,TITLE,"HEX");
     return 1;
@@ -258,7 +259,7 @@ void DrawWindowContent()
                 else HexBytes(pos,n);
                 draw_text(24,67+i*18,INK,line_text);
             }
-            if (cdata.type == SLOT_DATA_TYPE_TEXT) {
+            if (IS_TEXT(cdata.type)) {
                 if (cdata.size > cedit_limit)
                     draw_text(24,FOOTER,MUTED,"Preview only. Text exceeds the 320 KiB editor limit.");
                 else {
@@ -345,7 +346,7 @@ void Preview(int slot_id)
 
 void OpenEditor(int key)
 {
-    if (cdata.type != SLOT_DATA_TYPE_TEXT || cdata.size > cedit_limit) return;
+    if (!IS_TEXT(cdata.type) || cdata.size > cedit_limit) return;
     const char *path = key == F5 || cdata.size > tiny_limit ?
                        "/PROGRAMS/CEDIT.BIN" : "/PROGRAMS/TINYPAD.BIN";
     const char *prefix = "--clipboard ";
@@ -364,7 +365,7 @@ void OpenEditor(int key)
 
 void EventOpenAsText(int slot_id)
 {
-    if (cdata.type != SLOT_DATA_TYPE_TEXT) return;
+    if (!IS_TEXT(cdata.type)) return;
     if (cdata.size > cedit_limit) {
         Preview(slot_id);
         return;
@@ -402,7 +403,7 @@ int SaveSlotContents(addr data, int size, char *path, qword generation)
 
 void EventOpenAsHex(int slot_id)
 {
-    int header=cdata.type==SLOT_DATA_TYPE_TEXT ? 12 : 8;
+    int header=IS_TEXT(cdata.type) ? 12 : 8;
     int size=cdata.size+header;
     if (size>HEED_LIMIT) {
         // The native hex preview can page through larger items than Heed.
@@ -421,7 +422,7 @@ void EventOpenAsHex(int slot_id)
     char path[64];
     if (clip_read(slot_id,(byte *)(data+header),cdata.size,revision,-1,&cdata)==cdata.size) {
         ESDWORD[data]=size;
-        ESDWORD[data+4]=header==12 ? 0 : cdata.type==SLOT_IMAGE ? 2 : 3;
+        ESDWORD[data+4]=header==12 ? (cdata.type==SLOT_BLOCK ? 1 : 0) : cdata.type==SLOT_IMAGE ? 2 : 3;
         if (header==12) ESDWORD[data+8]=cdata.encoding;
         if (!(temporary_disk(0)&1)) temporary_disk(2);
         qword generation=media_generation();

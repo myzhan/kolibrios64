@@ -10,8 +10,10 @@ static addr cmm_clip_slot(dword index,bool latest) {
     if (index>=(dword)count) return 0;
     CmmClipMeta meta;
     long n=cmm_clip_read(index,0,0,revision,&meta);
-    if (n<=0 || n>8*1024*1024 || (latest && (meta.type || n>3*65535))) return 0;
-    dword offset=meta.type ? 8 : 12;
+    if (n<=0 || n>8*1024*1024) return 0;
+    bool text=meta.type==0 || meta.type==4;
+    if (latest && (!text || n>3*65535)) return 0;
+    dword offset=text ? 12 : 8;
     byte *p=(byte *)cmm_try_allocate(offset+n+1);
     if (!p) return 0;
     if (cmm_clip_read(index,p+offset,n,revision,&meta)!=n) {
@@ -20,9 +22,10 @@ static addr cmm_clip_slot(dword index,bool latest) {
     }
     dword *header=(dword *)p;
     header[0]=(dword)n+offset;
-    header[1]=!meta.type ? SLOT_DATA_TYPE_TEXT :
+    header[1]=meta.type==4 ? SLOT_DATA_TYPE_TEXT_BLOCK :
+              !meta.type ? SLOT_DATA_TYPE_TEXT :
               meta.type==1 ? SLOT_DATA_TYPE_IMAGE : SLOT_DATA_TYPE_RAW;
-    if (!meta.type) header[2]=meta.encoding;
+    if (text) header[2]=meta.encoding;
     p[offset+n]=0;
     return (addr)p;
 }
@@ -32,9 +35,9 @@ static int Clipboard__SetSlotData(dword bytes,addr data) {
     if (!data || bytes<8) return 1;
     const dword *header=(const dword *)data;
     if (bytes!=header[0]) return 1;
-    if (header[1]==SLOT_DATA_TYPE_TEXT) {
+    if (header[1]==SLOT_DATA_TYPE_TEXT || header[1]==SLOT_DATA_TYPE_TEXT_BLOCK) {
         if (bytes<=12 || header[2]>3) return 1;
-        return cmm_call(13,131,data+12,bytes-12,header[2])!=0;
+        return cmm_call(13,header[1]==SLOT_DATA_TYPE_TEXT ? 131 : 206,data+12,bytes-12,header[2])!=0;
     }
     if (header[1]!=SLOT_DATA_TYPE_RAW && header[1]!=SLOT_DATA_TYPE_IMAGE) return 1;
     return cmm_call(13,6,data+8,bytes-8,header[1]==SLOT_DATA_TYPE_IMAGE ? 1:2)!=0;

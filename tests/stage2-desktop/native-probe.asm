@@ -2832,6 +2832,65 @@ check_clipboard_text:
         call    system
         cmp     rax, 2
         jne     failure
+        ; Typed clients retain rectangular text. Legacy readers still paste
+        ; the same bytes as plain text, including line separators.
+        mov     r13, rdx
+        mov     dword [result], 0xe10a0de0
+        mov     edi, SYSTEM_CLIP_PUSH_BLOCK
+        lea     rsi, [result]
+        mov     edx, 4
+        mov     r10d, CLIP_CP1251
+        call    system
+        test    rax, rax
+        jnz     failure
+        mov     dword [result], 0x12345678
+        mov     r8, r13
+        mov     r9d, 1
+        mov     edi, SYSTEM_CLIP_TYPED_SNAPSHOT
+        mov     esi, 2
+        lea     rdx, [result]
+        mov     r10d, 2
+        call    system
+        cmp     rax, -12
+        jne     failure
+        cmp     dword [result], 0x12345678
+        jne     failure
+        mov     edi, SYSTEM_CLIP_COUNT
+        call    system
+        cmp     rax, 3
+        jne     failure
+        mov     r13, rdx
+        mov     r8, rdx
+        mov     r9d, 1
+        mov     edi, SYSTEM_CLIP_TYPED_SNAPSHOT
+        mov     esi, 2
+        lea     rdx, [result]
+        mov     r10d, 2
+        call    system
+        cmp     rax, 2
+        jne     failure
+        cmp     edx, CLIPBOARD_TEXT_BLOCK
+        jne     failure
+        cmp     r9d, CLIP_CP1251
+        jne     failure
+        cmp     dword [result], 0x12340a0d
+        jne     failure
+        mov     edi, SYSTEM_CLIP_READ
+        mov     esi, 2
+        lea     rdx, [result]
+        mov     r10d, 4
+        call    system
+        cmp     rax, 4
+        jne     failure
+        cmp     edx, CLIPBOARD_TEXT
+        jne     failure
+        cmp     dword [result], 0xe10a0de0
+        jne     failure
+        mov     edi, SYSTEM_CLIP_POP_AT
+        mov     rsi, r13
+        call    system
+        test    rax, rax
+        jnz     failure
         ret
 .convert:
         lea     rsi, [result]

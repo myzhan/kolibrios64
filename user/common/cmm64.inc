@@ -371,12 +371,14 @@ cmm_clip_read:
         mov     r10,rdx
         mov     rdx,rsi
         mov     rsi,rdi
-        call    clipboard_read_snapshot
+        mov     r9,-1
+        mov     edi,SYSTEM_CLIP_TYPED_SNAPSHOT
+        mov     eax,SYS_SYSTEM
+        syscall
         pop     rdi
         mov     [rdi],edx
         mov     [rdi+4],r9d
         ret
-include 'clipboard-snapshot.inc'
 
 ; Convert a legacy clipboard payload in place using a separate scratch area.
 cmm_clip_convert:

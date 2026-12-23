@@ -66,7 +66,9 @@ clip_read:
         mov     r10d,edx
         mov     rdx,rsi
         mov     esi,edi
-        call    clipboard_read_snapshot_slice
+        mov     edi,SYSTEM_CLIP_TYPED_SNAPSHOT
+        mov     eax,SYS_SYSTEM
+        syscall
         pop     rdi
         mov     [rdi],edx
         mov     [rdi+4],r9d
@@ -154,7 +156,6 @@ to_utf8:
         ret
 
 include '../common/clipboard-text.inc'
-include '../common/clipboard-snapshot.inc'
 include '../common/decimal.inc'
 include '../common/native-calls.inc'
 include '../common/text.inc'
