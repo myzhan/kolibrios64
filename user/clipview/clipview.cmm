@@ -5,6 +5,10 @@
 #define LINE_H 20
 #define DETAIL_ROWS 12
 #define BUTTON_Y 269
+#define TEXT_X 512
+#define HEX_X 568
+#define HEED_LIMIT (512*1024)
+#define TEMP_PREFIX "/tmp0/1/CV"
 #define FOOTER 295
 #define TITLE 0xade8f4
 #define MUTED 0xacbccd
@@ -31,6 +35,11 @@ extern int clip_read(int, byte *, int, qword, qword, struct clipboard_data *);
 extern void clip_pop(qword);
 extern void clip_clear();
 extern long resize_heap(int);
+extern long temporary_disk(int);
+extern qword media_generation();
+extern long mutate(int, const char *, addr, int, qword);
+enum { MKDIR=1, UNLINK=2, CREATE_ONLY=5, EXISTS=-4 };
+extern qword current_pid();
 extern long spawn_editor(const char *, const char *);
 extern int wait_input();
 extern int read_scan();
@@ -49,6 +58,8 @@ const char heading[] = "Clipboard Viewer";
 const char image_hint[] = "Tab: Image / Hex   Esc: Back";
 qword revision;
 int selection, mode, offset, editor_failed;
+qword file_number;
+const char *message;
 byte slot_data[DETAIL_ROWS*64 + 3];
 char line_text[64*3 + 1];
 byte scratch[64*3];
@@ -131,6 +142,11 @@ int SelectList_DrawLine(int i)
     if (cdata.type != SLOT_FILES || !FileSummary())
         TextBytes(0, cdata.size < 45 ? cdata.size : 45);
     draw_text(232, yyy, INK, line_text);
+    // Clip the preview before drawing the two stock per-slot actions.
+    fill_box(TEXT_X-8,yyy,640-TEXT_X+8,0x182532,LINE_H);
+    if (cdata.type == SLOT_DATA_TYPE_TEXT)
+        draw_text(TEXT_X,yyy,TITLE,"TEXT");
+    draw_text(HEX_X,yyy,TITLE,"HEX");
     return 1;
 }
 
@@ -140,7 +156,15 @@ void ClipViewSelectListDraw()
     if (list.count > list.visible) list_last = list.visible; else list_last = list.count;
     for (i=0; i<list_last; i++)
         if (!SelectList_DrawLine(i)) break;
+    if (!list.count) draw_text(260,144,MUTED,"No data to show");
+    if (list.count > list.visible) {
+        draw_text(492,14,MUTED,"Page");
+        draw_text(532,14,TITLE,itoa(list.first/list.visible+1));
+        draw_text(564,14,MUTED,"/");
+        draw_text(580,14,TITLE,itoa((list.count+list.visible-1)/list.visible));
+    }
     for (i=0; i<4; i++) {
+        if (i>=2 && list.count<=list.visible) break;
         int x = 24 + i*144;
         fill_box(x, BUTTON_Y, 136, 0x365672, 28);
         draw_text(x+8, BUTTON_Y+6, INK, buttons[i]);
@@ -203,6 +227,7 @@ void DrawWindowContent()
         offset = 0;
         draw_text(24,34,MUTED,T_COLUMNS_TITLE);
         ClipViewSelectListDraw();
+        if (message) draw_text(24,300,TITLE,message);
     } else {
         draw_text(24,37,MUTED,cdata.type == SLOT_IMAGE ? image_hint :
                   "Tab: Text / Hex   Page Up / Down: Scroll   Esc: Back");
@@ -238,6 +263,7 @@ void Refresh()
     qword current;
     int count = clip_count(&current);
     if (current == revision) return;
+    message = NULL;
     revision = current;
     list.count = count;
     while (list.first && list.first >= list.count) list.first -= list.visible;
@@ -262,6 +288,7 @@ void EventDeleteAllSlots()
 
 void ListButton(int id)
 {
+    message = NULL;
     switch (id) {
         case BT_DELETE_LAST: EventDeleteLastSlot(); return;
         case BT_DELETE_ALL: EventDeleteAllSlots(); return;
@@ -277,7 +304,7 @@ void ListButton(int id)
     DrawWindowContent();
 }
 
-void EventOpenAsText(int slot_id)
+void Preview(int slot_id)
 {
     if (slot_id >= list.count) return;
     if (!ReadMetadata(slot_id)) {
@@ -304,16 +331,100 @@ void OpenEditor(int key)
     append_number(p, revision);
     if (spawn_editor(path, args) < 0) {
         editor_failed = 1;
+        message = "Could not start editor.";
         DrawWindowContent();
     }
+}
+
+void EventOpenAsText(int slot_id)
+{
+    if (cdata.type != SLOT_DATA_TYPE_TEXT) return;
+    if (cdata.size > cedit_limit) {
+        Preview(slot_id);
+        return;
+    }
+    selection = slot_id;
+    OpenEditor(F5);
+}
+
+// Heed opens a complete C-- slot (including its original size/type header).
+// Use only a RAM disk, and never replace another editor's working copy.
+int SaveSlotContents(addr data, int size, char *path, qword generation)
+{
+    // /tmp0 is the mounted volume. The original /1 suffix is an ordinary
+    // directory, which is absent on a freshly formatted native RAM disk.
+    long status=mutate(MKDIR,"/tmp0/1",0,0,generation);
+    if (status && status!=EXISTS) return 0;
+    for (int attempt=0; attempt<32; attempt++) {
+        const char *src=TEMP_PREFIX;
+        char *p=path;
+        while (*src) *p++=*src++;
+        p=append_number(p,current_pid());
+        *p++='-';
+        p=append_number(p,++file_number);
+        src=".TMP";
+        while (*src) *p++=*src++;
+        *p=0;
+        // The entire slot is already in memory. The kernel releases any
+        // uncommitted FAT chain on failure, including a full RAM disk.
+        status=mutate(CREATE_ONLY,path,data,size,generation);
+        if (!status) return 1;
+        if (status!=EXISTS) return 0;
+    }
+    return 0;
+}
+
+void EventOpenAsHex(int slot_id)
+{
+    int header=cdata.type==SLOT_DATA_TYPE_TEXT ? 12 : 8;
+    int size=cdata.size+header;
+    if (size>HEED_LIMIT) {
+        // The native hex preview can page through larger items than Heed.
+        selection=slot_id;
+        mode=HEX_VIEW;
+        offset=editor_failed=0;
+        DrawWindowContent();
+        return;
+    }
+    long data=resize_heap(size);
+    if (data<=0) {
+        message="Not enough memory for HEX.";
+        DrawWindowContent();
+        return;
+    }
+    char path[64];
+    if (clip_read(slot_id,(byte *)(data+header),cdata.size,revision,-1,&cdata)==cdata.size) {
+        ESDWORD[data]=size;
+        ESDWORD[data+4]=header==12 ? 0 : cdata.type==SLOT_IMAGE ? 2 : 3;
+        if (header==12) ESDWORD[data+8]=cdata.encoding;
+        if (!(temporary_disk(0)&1)) temporary_disk(2);
+        qword generation=media_generation();
+        if (!(temporary_disk(0)&1)) message="Could not create temporary disk.";
+        else if (!SaveSlotContents(data,size,path,generation)) message="Could not write temporary HEX file.";
+        else if (spawn_editor("/PROGRAMS/HEED.BIN",path)<0) {
+            // Only a successful CREATE_ONLY grants ownership of this path.
+            mutate(UNLINK,path,0,0,generation);
+            message="Could not start Heed.";
+        }
+    } else message="Clipboard item changed.";
+    resize_heap(0);
+    if (message) DrawWindowContent();
 }
 
 void Click(int x, int y)
 {
     if (mode) {
-        if (y >= FOOTER && x >= 440 && x < 616) OpenEditor(F4);
+        if (y >= FOOTER && x >= 440 && x < 616)
+            OpenEditor(x>=544 && cdata.size<=tiny_limit ? F5 : F4);
     } else if (y >= LIST_Y && y < LIST_Y + LINE_H*list.visible) {
-        if (x >= 24 && x < 616) EventOpenAsText(list.first+(y-LIST_Y)/LINE_H);
+        if (x<24 || x>=616) return;
+        int slot_id=list.first+(y-LIST_Y)/LINE_H;
+        if (slot_id>=list.count) return;
+        message=NULL;
+        if (x<TEXT_X-8) Preview(slot_id);
+        else if (!ReadMetadata(slot_id)) Refresh();
+        else if (x>=HEX_X-8) EventOpenAsHex(slot_id);
+        else EventOpenAsText(slot_id);
     } else if (y >= BUTTON_Y && y < BUTTON_Y+28) {
         x -= 24;
         if (x >= 0 && x < 4*144 && x%144 < 136) ListButton(BT_DELETE_LAST+x/144);

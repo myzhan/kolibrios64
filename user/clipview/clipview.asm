@@ -13,6 +13,9 @@ include '../common/system.inc'
 include '../common/clipboard.inc'
 include '../common/editor-limits.inc'
 include '../common/console.inc'
+include '../common/process.inc'
+include '../common/tmpdisk.inc'
+include '../common/volumes.inc'
 include '../common/screen.inc'
 
 virtual at 0x100600000
@@ -78,10 +81,36 @@ system_call:
         syscall
         ret
 
+; Reuse temporary volume zero, or create a sparse FAT32 volume on demand.
+temporary_disk:
+        mov     esi,edi
+        xor     edx,edx
+        mov     r10d,64
+        mov     edi,SYSTEM_TMPDISK
+        jmp     system_call
+media_generation:
+        mov     eax,SYS_VOLUMES
+        mov     edi,VOLUMES_SNAPSHOT
+        syscall
+        mov     rax,r9
+        ret
+; SysV (operation, path, data, size, generation). Keep all file operations
+; on the original medium, including cleanup when the editor cannot start.
+mutate:
+        mov     r10d,ecx
+        bts     rdi,MUTATE_CHECK_MEDIA_BIT
+        mov     eax,11                  ; SYS_MUTATE
+        syscall
+        ret
+current_pid:
+        mov     edi,PROCESS_SELF
+        mov     eax,SYS_PROCESS
+        syscall
+        ret
 spawn_editor:
         mov     rdx,rsi
         mov     rsi,rdi
-        mov     edi,PROC_SPAWN
+        mov     edi,PROCESS_SPAWN_CHECKED
         mov     eax,SYS_PROCESS
         syscall
         ret

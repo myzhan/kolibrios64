@@ -9,6 +9,7 @@ include '../common/window.inc'
 include '../common/events.inc'
 include '../common/screen.inc'
 include '../common/system.inc'
+include '../common/keyboard-layout.inc'
 virtual at 0x100600000
 FRAME_POINTER = 1
 align 16
@@ -37,11 +38,27 @@ entry:
         xor     edi,edi
         mov     eax,SYS_EXIT
         syscall
-key_modifiers:
-        mov     edi,SYSTEM_INPUT_ACTIVITY
+; Return text and the modifier snapshot of the same queued event.
+dicty_key:
+        mov     edi,SYSTEM_READ_KEY_EVENT
         mov     eax,SYS_SYSTEM
         syscall
-        mov     eax,edx
+        movzx   r9d,r9b
+        shl     r9,48
+        movzx   edx,dx
+        shl     rdx,32
+        or      rdx,r9
+        mov     eax,eax
+        or      rax,rdx
+        ret
+; Low dword = client coordinates (-1 outside), high dword = button state.
+dicty_pointer:
+        mov     edi,POLL_CLIENT
+        mov     eax,SYS_POLL
+        syscall
+        mov     eax,eax
+        shl     rdx,32
+        or      rax,rdx
         ret
 include '../common/native-calls.inc'
 include '../common/fileio.inc'

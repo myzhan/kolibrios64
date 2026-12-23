@@ -54,6 +54,32 @@ def check(art):
     result("Word isn't found in the dictionary")
     d.key('backspace')
     result('Алло, привет')
+    # Drag backwards across "lo". Moving away after release must preserve
+    # the two-character selection. Typing "d" should look up "held".
+    d.drag((271,166),(255,166))
+    d.move(935,680)
+    d.key('d')
+    result('Удерживаемый')
+    d.key('left')
+    d.key('insert')
+    d.key('p')
+    result('Вспомоществование, выручка')
+    d.key('insert')
+    d.key('shift-left')
+    d.key('l')
+    d.key('o')
+    result('Алло, привет')
+    # Forward drag from the beginning and replace the whole word.
+    d.drag((231,166),(271,166))
+    d.move(935,680)
+    for ch in 'world':
+        d.key(ch)
+    result('Вселенная, вселенной')
+    d.key('ctrl-a')
+    for ch in 'hello':
+        d.key(ch)
+    result('Алло, привет')
+
     def grip(width,height):
         d.move(935,680)
         point=(215+width-3,144+height-3)
@@ -97,7 +123,7 @@ def check(art):
         if time.monotonic() >= deadline:
             raise AssertionError(f'Speech capture stalled at {capture.stat().st_size} bytes, started at {before}')
         time.sleep(.1)
-    print('PASS Dicty drag, minimum size, maximize, restore, APP+, lookup, Russian layout, scrolling and command-line argument')
+    print('PASS Dicty drag selection, overwrite, Shift selection, minimum size, maximize, restore, APP+, lookup, Russian layout, scrolling and command-line argument')
 
 
 def audio(path):
