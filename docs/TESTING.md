@@ -627,7 +627,7 @@ INCLUDE=../fasm2/include python3 tests/stage2-desktop/check-acpinfo.py \
 
 ## QEMU 系统面板
 
-检查器核对 29 项配置的路径均存在于编译后的面板程序，且对应 FAT32 文件都有原生程序头。随后验证原版桌面快捷方式、开始菜单，以及面板中的 Ghost Monitor、AMDtemp、Network Speed、PCI Devices 和 CPU Info。无网卡虚拟机核对默认测速地址和模式。测试还会核对原版图标、滚动行为和 CPUID 页面中的厂商、特性、缓存数据。
+检查器核对 29 项配置的路径均存在于编译后的面板程序，且对应 FAT32 文件都有原生程序头。随后验证原版桌面快捷方式、开始菜单，以及面板中的 Ghost Monitor、AMDtemp、Network Speed、PCI Devices 和 CPU Info。无网卡虚拟机核对默认测速地址和模式。测试还会核对原版图标、滚动行为和 CPUID 页面中的厂商、特性、缓存数据。通过 `/SYS/@OPEN` 打开 Tahoma.kf，独立解码字形核对样句、粗体、平滑、色彩和字符表，另测缺失字体。
 
 ```sh
 OUTDIR=build/test-panel/bin ./build_fasm2.sh
@@ -1782,7 +1782,7 @@ CI 中的 `files-edit-model` 直接调用 Files 的输入、点击和绘制函�
 
 ## Pixie Audio
 
-`python3 tests/stage2-desktop/check-pixie.py --bin-dir build/fasm2` 验证 Multimedia 菜单、WAV 关联、目录列表、指定曲目优先和自动换曲。第二首播放的 WAV 文件名超过 256 个 UTF-8 字节，覆盖目录枚举和隐藏播放器的参数传递。宿主从 QEMU 录音核对音调顺序，从 FAT32 镜像核对列表移除、取消删除与确认删除的结果。测试从旧版 `PIXIE.INI` 启动，逐像素核对原版播放条和紧凑皮肤，拖动两个模式的窗口并在重启播放器后检查各自的位置及目录。
+`python3 tests/stage2-desktop/check-pixie.py --bin-dir build/fasm2` 验证独立帮助窗口、迷你窗口拖动、滚动条和翻页键、Multimedia 菜单、WAV 关联、目录列表、指定曲目优先和自动换曲。第二首播放的 WAV 文件名超过 256 个 UTF-8 字节，覆盖目录枚举和隐藏播放器的参数传递。宿主从 QEMU 录音核对音调顺序，从 FAT32 镜像核对列表移除、取消删除与确认删除的结果。测试从旧版 `PIXIE.INI` 启动，逐像素核对原版播放条和紧凑皮肤，拖动两个模式的窗口并在重启播放器后检查各自的位置及目录。
 
 ## C-Media CMI8x38
 
@@ -1881,7 +1881,7 @@ python3 tools/run-qemu-debug.py --desktop --disk "$art/disk.img" --art-dir "$art
 ## 文件管理器与浮点转换
 
 - `python3 user/eolite/check.py` 检查进度条像素、未校验记录的绘制、合并子文件的字节计数、中文长路径冲突和符号链接属性保护，也测试设置解析、字体及属性页复制路径的内容和失败反馈。`python3 tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在临时 FAT32 盘上启动 Eolite，检查中键导航、双窗口增删后的空闲刷新与选中项保留、F1 单选、多选混合属性与递归修改，验证 F10 保存后重新启动能恢复设置，并核对 APP.INI 中其他应用的内容。还检查后台复制、移动、删除、父窗口刷新及同名文件的跳过、替换和记住选择。目录合并覆盖嵌套目录、只读目标、跳过文件保留和源目录清理。关机后直接核对 FAT32 文件内容。
-- `python3 tests/stage2-desktop/check-kfm2.py --bin-dir build/fasm2` 检查双栏文件管理器后台任务，关机后直接读取 FAT32 核对源文件、覆盖结果和目录合并。和 `check-menu-launch.py` 共用 `kfm2_visible`，根据默认主题的活动路径栏和一排十个蓝绿功能键识别窗口。`python3 -B user/kfm2/check.py` 另测浅色与深色主题，以及不同窗口宽度下的按键边界。
+- `python3 tests/stage2-desktop/check-kfm2.py --bin-dir build/fasm2` 检查双栏文件管理器的右键菜单、跨栏复制粘贴和后台任务，关机后直接读取 FAT32 核对源文件、覆盖结果和目录合并。和 `check-menu-launch.py` 共用 `kfm2_visible`，根据默认主题的活动路径栏和一排十个蓝绿功能键识别窗口。`python3 -B user/kfm2/check.py` 另测浅色与深色主题，以及不同窗口宽度下的按键边界。
 
 - `python3 user/kfm2/check.py` 用宿主模拟文件系统检查双栏、排序、图标、选项和第六卷。`python3 tests/stage2-desktop/check-menu-launch.py` 在 QEMU 检查左上角的 KFM2 图标、Tab 切换活动面板、KFar 图标和 MENU.DAT 级联启动。相邻的 Eolite 图标启动独立单栏程序，检查按下方向键后高亮行变化。Files 用例从 System → File Managers → Files 启动，路径坐标统一在 `check-runtime.py` 的 `FILES_CLICKS`。
 - `python3 tests/stage2-desktop/check-kfar.py` 验证查看器查找逻辑。`python3 tests/stage2-desktop/check-kfar-editor.py --bin-dir build/fasm2` 检查 F7、Shift+F7、文本和十六进制高亮、未命中提示、编辑保存、F8 编码切换和 Shift+F8 菜单。
@@ -2293,7 +2293,7 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | BarsCfg 方位图、Docky 开关和位置恢复 | `python3 tests/stage2-desktop/check-barscfg.py --bin-dir build/fasm2` |
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
 | 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |
-| 系统内 C-- 目录、控件、图像、桌面背景和 ABI 版本 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-graphics` |
+| 系统内 C-- 目录、控件、图像、背景、ABI 版本和 Notify 两种构建的逐像素对照 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-graphics` |
 | 系统内 C-- 菜单回传和 PigEx 解压启动 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-helpers` |
 | ClipView 打开文本及十六进制记录、Dicty 输入框编辑 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 clipview dicty` |
 | Diff 分屏、行号、行内差异和横向滚动 | `python3 tests/stage2-desktop/check-diff.py --bin-dir build/fasm2` |

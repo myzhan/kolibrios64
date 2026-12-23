@@ -503,7 +503,7 @@ cmm_LBB5_22:
         mov eax, dword[WIN_SIZE_X]
 cmm_LBB5_23:
         cmp eax, 128
-        jl cmm_LBB5_99
+        jl cmm_LBB5_100
         call _ZL14GetScreenWidthv
         sub eax, dword[WIN_SIZE_X]
         inc eax
@@ -565,7 +565,7 @@ cmm_LBB5_30:
 cmm_LBB5_31:
         lea eax, [r15 + 27]
         cmp eax, dword[rbp - 48]
-        jg cmm_LBB5_99
+        jg cmm_LBB5_100
         movsxd rsi, dword[WIN_SIZE_X]
         mov eax, esi
         sub eax, r13d
@@ -630,15 +630,15 @@ cmm_LBB5_56:
 cmm_LBB5_40:
         mov qword[shadow_buf_24], rbx
         cmp r15d, 65507
-        ja cmm_LBB5_99
+        ja cmm_LBB5_100
         lea eax, [rsi - 65536]
         cmp eax, -65535
-        jb cmm_LBB5_99
+        jb cmm_LBB5_100
         mov r14d, dword[WIN_X]
         mov eax, 65535
         sub eax, esi
         cmp r14d, eax
-        ja cmm_LBB5_99
+        ja cmm_LBB5_100
         push 13
         pop rdi
         mov qword[rbp - 48], rsi
@@ -652,11 +652,11 @@ cmm_LBB5_40:
         add ecx, r14d
         movzx edx, ax
         cmp ecx, edx
-        ja cmm_LBB5_99
+        ja cmm_LBB5_100
         lea ecx, [r15 + 28]
         shr eax, 16
         cmp ecx, eax
-        ja cmm_LBB5_99
+        ja cmm_LBB5_100
         xor r12d, r12d
         push 13
         pop rdi
@@ -668,7 +668,7 @@ cmm_LBB5_40:
         call cmm_call
         mov rsi, qword[rbp - 48]
         test rax, rax
-        jne cmm_LBB5_99
+        jne cmm_LBB5_100
         mov qword[rbp - 64], r14
         push 1
         pop r14
@@ -735,7 +735,7 @@ cmm_LBB5_57:
         mov qword[_ZZL16cmm_try_allocatemE6mapped], rax
 cmm_LBB5_58:
         and qword[shadow_buf_24], 0
-cmm_LBB5_99:
+cmm_LBB5_100:
         add rsp, 4120
         pop rbx
         pop r12
@@ -754,7 +754,7 @@ cmm_LBB5_66:
         xor r8d, r8d
         call cmm_call
         test r14d, r14d
-        je cmm_LBB5_99
+        je cmm_LBB5_100
         mov rax, qword[shadow_buf_24]
         imul ecx, dword[WIN_SIZE_X], 81
         movsxd rcx, ecx
@@ -798,7 +798,7 @@ cmm_LBB5_73:
         sub rcx, r15
         movsxd rdx, dword[delay]
         cmp rcx, rdx
-        jae cmm_LBB5_97
+        jae cmm_LBB5_98
         mov rcx, rbx
         sub rcx, rax
         mov r14d, 0
@@ -821,27 +821,31 @@ cmm_LBB5_78:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB5_101
+        js cmm_LBB5_102
         mov r14, rax
         test r14b, 16
-        jne cmm_LBB5_97
+        jne cmm_LBB5_98
+        mov r13b, 1
         bt r14d, 11
-        jb cmm_LBB5_81
+        jb cmm_LBB5_91
         test r14b, 2
-        je cmm_LBB5_89
+        je cmm_LBB5_88
         push 3
         pop rdi
         call cmm_read_input
         bt rax, 40
-        jb cmm_LBB5_84
-cmm_LBB5_89:
-        mov r13b, 1
+        jb cmm_LBB5_83
+cmm_LBB5_88:
         test r14b, 1
-        jne cmm_LBB5_97
-        jmp cmm_LBB5_90
+        je cmm_LBB5_90
+        call cmm_box_event
+        bt rax, 39
+        jae cmm_LBB5_98
+cmm_LBB5_90:
+        xor r13d, r13d
+        jmp cmm_LBB5_91
 cmm_LBB5_75:
         mov byte[_ZZL16WaitEventTimeoutlE7started], 1
-        xor r13d, r13d
         push 13
         pop rdi
         push 72
@@ -851,54 +855,52 @@ cmm_LBB5_75:
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
-        jmp cmm_LBB5_90
-cmm_LBB5_81:
-        xor r13d, r13d
-cmm_LBB5_90:
+        mov r13b, 1
+cmm_LBB5_91:
         call cmm_ticks
         cmp dword[rbp - 48], 5
-        jg cmm_LBB5_95
+        jg cmm_LBB5_96
         mov r14, rax
         cmp rax, rbx
-        jae cmm_LBB5_92
-cmm_LBB5_95:
+        jae cmm_LBB5_93
+cmm_LBB5_96:
         test r13b, r13b
-        jne cmm_LBB5_73
-        jmp cmm_LBB5_96
-cmm_LBB5_84:
+        je cmm_LBB5_73
+        jmp cmm_LBB5_97
+cmm_LBB5_83:
         movsx ecx, ax
         sar eax, 16
         mov edx, dword[_ZL9cmm_count]
         imul rdx, rdx, 20
-cmm_LBB5_85:
+cmm_LBB5_84:
         test rdx, rdx
-        je cmm_LBB5_89
+        je cmm_LBB5_88
         mov esi, ecx
         sub esi, dword[rdx + r12 - 20]
         cmp esi, dword[rdx + r12 - 12]
-        jae cmm_LBB5_88
+        jae cmm_LBB5_87
         mov esi, eax
         sub esi, dword[rdx + r12 - 16]
         cmp esi, dword[rdx + r12 - 8]
-        jb cmm_LBB5_97
-cmm_LBB5_88:
+        jb cmm_LBB5_98
+cmm_LBB5_87:
         add rdx, -20
-        jmp cmm_LBB5_85
-cmm_LBB5_92:
+        jmp cmm_LBB5_84
+cmm_LBB5_93:
         mov rdi, qword[shadow_buf_24]
         mov esi, dword[WIN_SIZE_X]
         push 28
         pop rdx
         call _ZL11ShadowImagemiii
         test byte[rbp - 48], 1
-        je cmm_LBB5_94
+        je cmm_LBB5_95
         lea rdi, [corners]
         push 2
         pop rsi
         push 1
         pop rdx
         call _ZL11ShadowImagemiii
-cmm_LBB5_94:
+cmm_LBB5_95:
         add r14, 5
         movsxd rbx, dword[delay]
         add rbx, r15
@@ -907,20 +909,20 @@ cmm_LBB5_94:
         lea eax, [rax + 1]
         cmovne rbx, r14
         mov qword[rbp - 48], rax
-cmm_LBB5_96:
+cmm_LBB5_97:
         call _Z14DrawBackgroundv
         jmp cmm_LBB5_73
-cmm_LBB5_97:
+cmm_LBB5_98:
         mov rax, qword[shadow_buf_24]
         test rax, rax
-        je cmm_LBB5_99
+        je cmm_LBB5_100
         mov ecx, dword[rax - 16]
         lea rdx, [_ZL8cmm_bins]
         mov rsi, qword[rdx + 8*rcx]
         mov qword[rax], rsi
         mov qword[rdx + 8*rcx], rax
-        jmp cmm_LBB5_99
-cmm_LBB5_101:
+        jmp cmm_LBB5_100
+cmm_LBB5_102:
         call _ZL11ExitProcessv
 _ZL14GetScreenWidthv:
         push rbp

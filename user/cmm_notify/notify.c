@@ -59,7 +59,12 @@ void main() {
         qword now=cmm_ticks();
         if (now-start>=(qword)delay) break;
         int event=WaitEventTimeout(next>now ? (long)(next-now) : 0);
-        if (event==evButton || event==evKey) break;
+        if (event==evButton) break;
+        // The release of Enter from Run may arrive after the first frame.
+        if (event==evKey) {
+            GetKeys();
+            if (!(key_scancode&128)) break;
+        }
         now=cmm_ticks();
         if (step<6 && now>=next) {
             ShadowImage(shadow_buf_24,WIN_SIZE_X,WIN_SIZE_Y,1);

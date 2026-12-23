@@ -87,29 +87,65 @@ static void WriteTextWithBg(int x,int y,int style,dword ink,const char *text,dwo
     DrawBar(x,y,(style&16?8:6)*scale*strlen(text),(style&16?16:9)*scale,bg);
     WriteText(x,y,style,ink,text);
 }
+enum { ZPOS_DESKTOP=-2, ZPOS_ALWAYS_BACK=-1, ZPOS_NORMAL=0, ZPOS_ALWAYS_TOP=1 };
+static int cmm_layer;
+static int SetWindowLayerBehaviour(int pid,int layer) {
+    if (layer<ZPOS_DESKTOP || layer>ZPOS_ALWAYS_TOP || pid<-1) return 0;
+    int self=pid==-1 || !pid;
+    if ((!self || cmm_w) && CMM_SYSTEM(99,1,self ? 0 : pid,layer)) return 0;
+    if (self) cmm_layer=layer;
+    return 1;
+}
 static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
                                 const char *title,int flags) {
     /* Preserve the user's dragged position on ordinary redraws. */
     if (w!=cmm_w || h!=cmm_h || x!=cmm_x || y!=cmm_y) {
         if (w<1 || h<1 || w>65535 || h>65535 ||
-            CMM_SYSTEM(31,cmm_pair(w,h),cmm_pair(x,y),0)<0) exit(1);
+            CMM_SYSTEM(31,cmm_pair(w,h),cmm_pair(x,y),cmm_layer)<0) exit(1);
         cmm_x=x; cmm_y=y; cmm_w=w; cmm_h=h;
     }
     if (title) CMM_SYSTEM(35,title,strlen(title),0);
     DrawBar(0,0,w,h,bg);
 }
-/* The native BGR routine takes the image depth in the sixth syscall
-   argument. Palette and row padding are zero for packed _rgb arrays. */
 typedef struct { byte b,g,r; } _rgb;
 extern CmmResult k64_call6(long,long,long,long,long,long,long);
 #define cmm_call(n,a,b,c,d) (CMM_CALL(n,a,b,c,d).value)
+/* K64_SCREEN */
+static int PutPaletteImage(addr src,int w,int h,int x,int y,int bits,addr palette) {
+    if (!src || w<1 || h<1 || w>65535 || h>65535) return 0;
+    if (bits==1 || bits==2 || bits==4 || bits==8) {
+        if (!palette) return 0;
+    } else if (bits!=9 && bits!=15 && bits!=16 && bits!=24 && bits!=32) return 0;
+    if (x>=cmm_w || y>=cmm_h || x<=-w || y<=-h) return 1;
+    int storage=bits==9 ? 8 : bits==15 ? 16 : bits;
+    int stride=(w*storage+7)/8;
+    if (y<0) { src+=(addr)(-y)*stride; h+=y; y=0; }
+    if (h>cmm_h-y) h=cmm_h-y;
+    int skip=x<0 ? -x : 0;
+    if ((skip*storage)&7) {
+        /* The image syscall starts at a byte boundary. Unpack only the
+           visible indices when the left edge clips part of a byte. */
+        int width=w-skip<cmm_w ? w-skip : cmm_w;
+        byte *line=malloc(width);
+        if (!line) return 0;
+        int ok=1;
+        for (int j=0;j<h && ok;j++) {
+            const byte *row=(const byte *)(src+(addr)j*stride);
+            for (int i=0;i<width;i++) {
+                int bit=(skip+i)*storage;
+                line[i]=(row[bit>>3]>>(8-storage-(bit&7)))&((1<<storage)-1);
+            }
+            ok=k64_call6(13,154,(long)line,cmm_pair(1,width),cmm_pair(y+j,0),palette,8).value>=0;
+        }
+        free(line);
+        return ok;
+    }
+    int offset=skip*storage/8;
+    return k64_call6(13,154,src+offset,cmm_pair(h,w-skip),cmm_pair(y,x+skip),
+                     palette,((qword)offset<<32)|bits).value>=0;
+}
 static void PutImage(int x,int y,int w,int h,addr src) {
-    if (!src || w<1 || h<1 || w>65535 || h>65535 || x>=cmm_w || y>=cmm_h) return;
-    if (x<=-w || y<=-h) return;
-    int skip=x<0?-x:0;
-    if (y<0) { src+=(addr)(-y)*w*3; h+=y; y=0; }
-    k64_call6(13,154,src+3*skip,cmm_pair(h,w-skip),cmm_pair(y,x+skip),
-              0,((qword)(3*skip)<<32)|24);
+    PutPaletteImage(src,w,h,x,y,24,0);
 }
 extern void *memmove(void *,const void *,qword);
 #define cmm_release free
@@ -120,6 +156,8 @@ extern void *memmove(void *,const void *,qword);
 #undef cmm_release
 #undef cmm_try_allocate
 
+static int GetClientTop(void) { return (word)(CMM_CALL(13,161,0,0,0).extra>>16); }
+static int GetSkinHeight(void) { return skin_h; }
 static int GetClientHeight(void) { return (word)CMM_CALL(13,161,0,0,0).extra; }
 static void DefineUnDragableWindow(int x,int y,int w,int h) {
     if (w<127 || w>=65535 || h<0 || h>=65535 || y<skin_h) ExitProcess();
@@ -170,6 +208,9 @@ static void DefineButton(int x,int y,int w,int h,dword id,dword color) {
         DrawBar(x,y+h-1,w,1,0x808080);
         DrawBar(x+w-1,y,1,h,0x808080);
     }
+}
+static void DefineHiddenButton(int x,int y,int w,int h,dword id) {
+    DefineButton(x,y,w,h,id|BT_HIDE,0);
 }
 static void DrawCaptButton(int x,int y,int w,int h,dword id,dword bg,dword ink,const char *label) {
     DefineButton(x,y,w,h,id,bg);
@@ -1042,5 +1083,7 @@ static addr cmm_append_char(char *dst,char ch) {
 #define strcpy(d,s) cmm_append((char *)(d),(const char *)(s),0)
 #define strcat(d,s) cmm_append((char *)(d),(const char *)(s),1)
 #define chrcat(d,s) cmm_append_char((char *)(d),s)
+#define strlen(s) strlen((const char *)(s))
+#define malloc(n) ((addr)malloc(n))
 #define free(p) free((void *)(p))
 #endif

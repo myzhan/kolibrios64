@@ -4,7 +4,7 @@ from pathlib import Path
 import runpy
 import sys
 
-from cmm_pixels import check_menu, check_array_pixels, check_window, check_rgb_info
+from cmm_pixels import FONT, pixel, check_menu, check_array_pixels, check_window, check_rgb_info
 
 here = Path(__file__).resolve().parent
 compiler = runpy.run_path(str(here/'check-ktcc.py'))
@@ -46,7 +46,7 @@ def check(art, containers=False, graphics=False, helpers=False):
         print('PASS C-- menu selection, child reaping, archive extraction and native program launch')
         return
     if graphics:
-        return check_graphics(ui, build)
+        return check_graphics(ui, build, run)
     if containers:
         return check_containers(art, ui, runtime, build)
 
@@ -125,11 +125,36 @@ def check_containers(art, ui, runtime, build):
     print('PASS guest C-- math interpreter, integer and string collections, 10000 array and dictionary keys')
 
 
-def check_graphics(ui, build):
+def check_graphics(ui, build, run):
     build('examples/window')
     check_window(ui)
     check_rgb_info(ui, lambda name: build('examples/'+name))
-    print('PASS guest C-- directory, window drawing, buttons, BGR ramps, wallpaper and ABI version')
+    # Notify captures the existing wallpaper and darkens the BGR triples
+    # six times. Its caption is masked out and should not obscure the desk.
+    sample = (804, 29)
+    original = ui.wait('wallpaper under notice', lambda f: pixel(f, *sample))
+    dark = original
+    for _ in range(6):
+        dark = bytes(c*9//10 for c in dark)
+    assert dark != original
+    build('misc/notify')
+    message = b'This program shows notices. Open it with params.'
+    left = 1024-(len(message)*6+15)
+    def notice(f):
+        if pixel(f, *sample)!=dark or pixel(f, 1023, 51)!=bytes.fromhex('333333'):
+            return False
+        return all((pixel(f, left+8+6*i+x, 34+y)==b'\xff'*3) ==
+                   bool(FONT[c*9+y] & (1<<x))
+                   for i,c in enumerate(message) for y in range(9) for x in range(6))
+    ui.wait('captured background, six shadow steps and 6x9 notification text', notice)
+    ui.click(804, 37)
+    ui.move(930,710)
+    ui.wait('desktop restored on dismissal',lambda f:pixel(f,*sample)==original)
+    run('/programs/notify.bin')
+    ui.wait('prebuilt Notify matches the guest build', notice)
+    ui.key('esc')
+    ui.wait('desktop restored after keypress',lambda f:pixel(f,*sample)==original)
+    print('PASS guest C-- window drawing, BGR ramps, wallpaper, ABI version and Notify screen capture')
 
 
 def prepare(disk):

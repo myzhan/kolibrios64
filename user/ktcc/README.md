@@ -52,6 +52,11 @@ ramp to the desktop. The native C header exposes `k64_call6` for services
 that require R8 and R9, including packed BGR images. Existing four-argument
 calls still use `k64_call`.
 
+To compile the C-- notification example, run
+`cmm -o /note.bin /kolibrios/develop/c--/misc/notify.c` followed by
+`/note.bin Hello`. The example captures the screen behind the notice,
+darkens it in six steps and dismisses on a click, keypress or timeout.
+
 ## Rebuilding
 
 The normal fasm2 build uses the checked-in `core.inc`. To regenerate it,
