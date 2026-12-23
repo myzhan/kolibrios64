@@ -31,6 +31,8 @@ struct BoardSensors {
     int32_t fans_extra[2], voltage_extra, extension_reserved;
     int32_t voltage_last, full_reserved;
 };
+_Static_assert(__builtin_offsetof(struct BoardSensors, fans_extra) == 72, "board fan extension ABI");
+_Static_assert(__builtin_offsetof(struct BoardSensors, voltage_last) == 88, "board voltage extension ABI");
 _Static_assert(sizeof(struct BoardSensors) == 96, "board sensor ABI");
 static struct BoardSensors board;
 static int board_available;

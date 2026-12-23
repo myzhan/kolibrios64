@@ -2,7 +2,8 @@
 ; Super I/O configuration is restored after discovery. The sampler uses
 ; firmware-enabled channels and does not write environmental registers.
 
-; RCX = output record. Only called from serialized system service context.
+; RCX = extended output record. The system service copies the requested
+; prefix to older clients after sampling into its full-size buffer.
 it87_snapshot:
         app_enter
         mov     r12,rcx
@@ -23,7 +24,7 @@ it87_snapshot:
         movzx   eax,byte [it87_revision]
         mov     [r12+BOARD_SENSOR_REVISION],eax
         lea     rdi,[r12+BOARD_SENSOR_TEMP]
-        mov     ecx,15
+        mov     ecx,(BOARD_SENSOR_FAN_EXT+8-BOARD_SENSOR_TEMP)/4
         mov     eax,BOARD_SENSOR_MISSING
         cld
         rep stosd
@@ -71,6 +72,7 @@ it87_snapshot:
         mov     al,0x13                 ; fan tachometer enable mask
         call    it87_environment_read
         shr     eax,4
+        and     eax,7                   ; only FAN1..3 are controlled by 13h
         mov     r13d,eax
         mov     al,0x0b
         call    it87_environment_read
@@ -81,11 +83,20 @@ it87_snapshot:
         mov     al,0x0c
         call    it87_environment_read
         mov     r15d,eax
+        ; IT8712F rev 8+ and IT8716F provide two further 16-bit counters.
+        ; IT8705F rev 3+ also has register 0Ch but only three fan inputs.
+        cmp     word [it87_id],0x8705
+        je      .fans
+        and     eax,0x30                ; 0Ch bits 4 and 5 enable FAN4/FAN5
+        shr     eax,1
+        or      r13d,eax
 .fans:
         xor     ebx,ebx
 .fan:
         bt      r13d,ebx
         jnc     .next_fan
+        cmp     ebx,3
+        jae     .extra_fan
         lea     eax,[rbx+0x0d]
         call    it87_environment_read
         mov     esi,eax
@@ -107,8 +118,16 @@ it87_snapshot:
 .fan_divide:
         and     ecx,7
         jmp     .rpm
+.extra_fan:
+        ; Read low before high, as for the original three counters.
+        lea     eax,[rbx*2+0x80-3*2]    ; FAN4 80h/81h, FAN5 82h/83h
+        call    it87_environment_read
+        mov     esi,eax
+        lea     eax,[rbx*2+0x81-3*2]
+        jmp     .high
 .fan16:
         lea     eax,[rbx+0x18]
+.high:
         call    it87_environment_read
         shl     eax,8
         or      esi,eax
@@ -126,10 +145,15 @@ it87_snapshot:
 .stopped:
         xor     eax,eax
 .store_fan:
+        cmp     ebx,3
+        jb      .primary
+        mov     [r12+BOARD_SENSOR_FAN_EXT+rbx*4-3*4],eax
+        jmp     .next_fan
+.primary:
         mov     [r12+BOARD_SENSOR_FAN+rbx*4],eax
 .next_fan:
         inc     ebx
-        cmp     ebx,3
+        cmp     ebx,5
         jb      .fan
         xor     eax,eax
         jmp     .done
