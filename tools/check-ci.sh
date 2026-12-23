@@ -53,7 +53,7 @@ wait_host_slot() {
 run_qemu_desktop() {
     run_check desktop python3 tests/stage2-desktop/check-packaged-desktop.py "$art/desktop" --bin-dir "$bin" --resize
     run_check tanks-rforces-fara python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 tanks rforces fara arcanii
-    run_check almaz-megamaze-phenix python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 almaz megamaze phenix
+    run_check almaz-megamaze-phenix python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 almaz megamaze phenix dungeons
     run_check lasertank-bomber python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 lasertank bomber
     run_check arkanoid-invaders python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 arkanoid invaders
     run_check notify python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notify thashview marble heliothryx event-apps
@@ -125,6 +125,8 @@ run_qemu_desktop() {
     run_check heart python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 3dsheart textures1 tinygl glu md2view blocks voxel paint pic4 vox-tgl vox-mover vox-creator cnc-editor info3ds info3ds-user labyrinth
     run_check qrtool python3 tests/stage2-desktop/check-qrtool.py --bin-dir "$bin"
     run_check rainbow python3 tests/stage2-desktop/check-rainbow.py --bin-dir "$bin"
+    run_check objconv python3 tests/stage2-desktop/check-objconv.py --bin-dir "$bin"
+    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" ktcc
     run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
     run_check socket-tools python3 tests/stage2-desktop/check-socket-tools.py --bin-dir "$bin"
     run_check launch python3 tests/stage2-desktop/check-launch.py --bin-dir "$bin"
@@ -409,6 +411,8 @@ run_qemu_platform() {
     run_check ft232cc python3 tests/stage2-desktop/check-ft232cc.py --bin-dir "$bin"
     run_check serial-rx-event python3 tests/stage2-desktop/check-serial-event.py --bin-dir "$bin"
     run_check serial-usb-rx-event python3 tests/stage2-desktop/check-serial-event.py --bin-dir "$bin" --usb
+    run_check serial-kterm python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --kterm
+    run_check serial-kterm-usb python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --kterm --usb
     run_check serial-rtdata python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --rtdata
     run_check serial-terminal python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --terminal
     run_check serial-usb-secondary python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --usb --terminal --secondary

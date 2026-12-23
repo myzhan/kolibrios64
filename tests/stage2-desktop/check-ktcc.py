@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Compile and run a native program entirely inside the guest."""
+from argparse import ArgumentParser
+from pathlib import Path
+import runpy
+import struct
+
+HERE = Path(__file__).resolve().parent
+session = runpy.run_path(str(HERE/'demo-session.py'))
+Fat32 = runpy.run_path(str(session['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
+
+
+def check(art):
+    ui = session['Desktop'](art)
+    keys = {' ': 'spc', '/': 'slash', '.': 'dot', '-': 'minus', '=': 'equal'}
+
+    def run(command):
+        ui.click(32, 754)
+        ui.click(100, 699)
+        for c in command:
+            ui.key('shift-'+c.lower() if c.isupper() else keys.get(c, c))
+        ui.key('ret')
+        ui.move(930, 710)
+
+    def line(text):
+        glyphs = session['runtime']['glyph_line'](
+            text, bytes.fromhex('e9edf2'), bytes.fromhex('10171f'))
+        w = len(text)*24
+
+        def visible(rgb):
+            for x, y in ((204, 234), (332, 354), (332, 350)):
+                for row in range(17):
+                    at = ((y+row*16)*1024+x)*3
+                    if all(rgb[at+3072*r:at+3072*r+w] == glyphs[r*w:r*w+w]
+                           for r in range(16)):
+                        return True
+            return False
+
+        ui.wait(text, visible, timeout=35)
+
+    def binary():
+        return Fat32((art/'disk.img').read_bytes(), long_names=True).read('/TEST.BIN')
+
+    run('tcc -DLIMIT=20 -o /test.bin /kolibrios/develop/tcc/hello.c')
+    line('TCC: /test.bin')
+    line('[Program exited] Status 0')
+    ui.key('esc')
+    image = binary()
+    magic, hdr, start, flags, entry, data, copied = struct.unpack_from('<8sIIQQII', image)
+    assert (magic, hdr, start, flags) == (b'K64APP01', 24, 40, 1)
+    assert 0x100400000+144 <= entry < 0x100400000+data
+    assert data+copied == len(image) and copied > 0
+    run('term --exec /test.bin guest')
+    line('Hello from KolibriOS64')
+    line('sum = 210')
+    line('guest')
+    line('[Program exited] Status 0')
+    ui.key('esc')
+    run('tcc -o /test.bin /missing.c')
+    line('tcc: error: cannot open')
+    line('[Program exited] Status 1')
+    assert binary() == image
+    ui.key('esc')
+    print('PASS TinyCC C preprocessing, native image, launch, argv, heap and failed output preservation')
+
+
+if __name__ == '__main__':
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('art', type=Path)
+    check(parser.parse_args().art)

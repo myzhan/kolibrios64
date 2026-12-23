@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Translate the KolibriOS TinyCC 0.9.26 C sources to native fasm2."""
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import tempfile
+from native_fasm import compile_c, fasm_source
+
+root = Path(__file__).resolve().parents[1]
+app = root / 'user/ktcc'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--source', type=Path, default=root.parent/'kolibrios')
+parser.add_argument('--clang', default='clang')
+parser.add_argument('--check', action='store_true')
+args = parser.parse_args()
+src = args.source/'programs/develop/ktcc/source'
+with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
+    d = Path(tmp)
+    for f in src.iterdir():
+        if f.suffix in ('.c','.h','.def'):
+            # The freestanding layer supplies only the C interfaces used by
+            # the compiler. Keep all local TCC headers and target definitions.
+            s = f.read_text(encoding='latin1')
+            s = re.sub(r'^\s*#\s*include\s*<[^>]+>', '', s, flags=re.M)
+            s = s.replace('sscanf(TCC_VERSION, "%d.%d.%d", &a, &b, &c);','a = 0; b = 9; c = 26;')
+            (d/f.name).write_text(s)
+    (d/'config.h').write_text('''#define TCC_VERSION "0.9.26"
+#define CONFIG_TCC_STATIC
+#define TCC_TARGET_X86_64
+#define TCC_UCLIBC
+#define ONE_SOURCE
+#define LIBTCCAPI static
+#define PUB_FUNC static
+''')
+    for f in ('platform.h','platform.c','main.c','host.h'):
+        shutil.copyfile(app/f,d/f)
+    # Use the matching x86-64 va_list layout from this exact compiler revision.
+    lib = (src/'lib/libtcc1.c').read_text(encoding='latin1')
+    first = lib.index('enum __va_arg_type {')
+    varargs = lib[first:lib.index('#endif /* __x86_64__ */',first)]
+    runtime = (app/'runtime.c').read_text().replace('/* TCC_VARARGS */',varargs)
+    (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';')
+    if args.check:
+        subprocess.run([args.clang, '-DK64_HOST', '-std=gnu11', '-Wno-pointer-sign',
+                        '-fno-strict-aliasing', '-fwrapv', '-O1', 'main.c', '-o', 'host', '-lm'],
+                       cwd=d, check=True)
+        shutil.copytree(app/'include', d/'include')
+        shutil.copyfile(app/'hello.c', d/'hello.c')
+        subprocess.run([d/'host','-Iinclude -DLIMIT=20 hello.c -o hello.bin'],cwd=d, check=True)
+        def verify(name):
+            blob = (d/name).read_bytes()
+            magic, header, start, flags, entry, data, count = struct.unpack_from('<8sIIQQII',blob)
+            assert (magic,header,start,flags)==(b'K64APP01',24,40,1)
+            assert 0x100400090<=entry<0x100400000+data
+            assert data+count==len(blob)
+            return blob
+
+        verify('hello.bin')
+        (d/'library.c').write_text('long answer=42; long calc(long a){return answer+a;}')
+        (d/'main source.c').write_text('extern long calc(long); int main(void){return calc(1)!=43;}')
+        subprocess.run([d/'host','"main source.c" library.c -o app.bin'],cwd=d,check=True)
+        app_image = verify('app.bin')
+        for source in ('int main( {', 'int missing(void); int main(void){return missing();}',
+                       'char bad[0x1ef001]; int main(void){return bad[0];}'):
+            (d/'bad.c').write_text(source)
+            result = subprocess.run([d/'host','bad.c -o app.bin'],cwd=d,capture_output=True)
+            assert result.returncode == 1 and b'error:' in result.stderr, result
+            assert (d/'app.bin').read_bytes()==app_image
+        result = subprocess.run([d/'host','hello.c -o ./HELLO.C'],cwd=d,capture_output=True)
+        assert result.returncode == 1 and b'would replace' in result.stderr, result
+    asm = compile_c(d/'main.c',args.clang,extra_flags=('-std=gnu11','-Dfile=kt_file','-Dload=kt_load','-Dstore=kt_store','-Dinc=kt_inc','-Dch=kt_ch','-fno-strict-aliasing','-fwrapv','-Wno-pointer-sign','-Wno-incompatible-pointer-types','-Wno-unused-function','-Wno-int-conversion','-Wno-format','-ferror-limit=0'))
+    out = fasm_source(asm,'ktcc','tool_bss',initialized_data=True)
+    if args.check:
+        if (app/'core.inc').read_text()!=out:
+            raise SystemExit('core.inc differs from generated output. Check the Clang version.')
+        print('PASS TinyCC native generator, header layout, multi-unit link and error handling')
+    else:
+        (app/'core.inc').write_text(out)

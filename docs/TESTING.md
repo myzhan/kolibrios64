@@ -2282,6 +2282,16 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 almaz megamaze phenix` 验证 Almaz 采集和射击、MegaMaze 各玩法的初始画面和操作、Phoenix 帮助、暂停、弹药及胜利界面。三款程序可在含原版源码的工作区运行各自的 `tools/gen-应用名.py --check`，确认提交的资源与转换结果一致。
 
+| 验证内容 | 命令 |
+| --- | --- |
+| Dungeons 画面、交互与方向键 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 dungeons` |
+| Dungeons 宿主通关探针，需原版源码、Clang 和 Pillow | `python3 tools/gen-dungeons.py --check --probe` |
+| KTerm 连接串口，对端从 TCP 读取真实字节 | `python3 tests/stage2-desktop/check-serial.py --bin-dir build/fasm2 --kterm`，加 `--usb` 测 FTDI |
+| OBJCONV 转换格式及重定位记录 | `python3 tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2` |
+| TinyCC 在系统内编译、运行、传参及失败保护 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc` |
+
+`tools/gen-ktcc.py --check` 在宿主机运行编译器探针，检查多文件链接、无法解析的符号、超大数据段及禁止覆盖输入。它还会用本地 Clang 重新生成汇编并比对，编译器版本会影响生成结果。
+
 `rdsave` 用例在 128 MiB 内存下启动。源盘预置 Docky 配置，避免第一次进入桌面自动写入配置。测试先尝试保存到源盘，再导出到另一块 FAT32 盘，逐字节比较整个镜像，包括空闲扇区。
 
 `python3 tests/stage2-blk/check-image-runs.py` 覆盖 RAM 盘连续和分段访问、跨段写入及导出。配合 `python3 tests/stage2-mm/check.py` 检查 BootInfo 中分段地址的范围、类型、对齐和重叠。

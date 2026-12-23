@@ -1,0 +1,81 @@
+# TinyCC 0.9.26 for KolibriOS64
+
+Build and run the supplied example in the guest terminal.
+
+```text
+tcc -DLIMIT=20 -o /test.bin /kolibrios/develop/tcc/hello.c
+/test.bin guest
+```
+
+The compiler accepts C source files, include paths (`-I`), macro definitions
+(`-D` and `-U`) and an output name (`-o`). It statically links the sources
+into a native x86-64 K64APP01 executable. The target uses 64-bit pointers
+and longs. Its header set and C runtime cover a subset of the C library.
+See `include/` for the available calls. The runtime formats integers,
+characters, pointers and strings. Floating-point formatting, external
+libraries and the original 32-bit KX format are unsupported.
+
+The compiler runs entirely inside the guest. `platform.c` hosts the original
+compiler using native file, memory and console services. `main.c` assigns
+the RX and RW addresses and invokes TinyCC's ELF relocator. `ktcc.asm`
+contains the console entry point and the program startup template.
+`runtime.c` is compiled in the guest alongside the input sources.
+
+## Rebuilding
+
+The normal fasm2 build uses the checked-in `core.inc`. To regenerate it,
+place the original KolibriOS tree next to this repository and run the
+following commands from the repository root.
+
+```sh
+python3 -B tools/gen-ktcc.py
+python3 -B tools/gen-ktcc.py --check
+```
+
+The check compares the Clang output with `core.inc` and runs host probes.
+Use the same Clang release for byte-for-byte comparison. The initial port
+used Apple Clang 21.0.0 (clang-2100.1.1.101). After rebuilding the desktop
+image, run `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc`
+for the guest test.
+
+## Sources
+
+`core.inc` is generated from KolibriOS `programs/develop/ktcc/source`,
+including TinyCC by Fabrice Bellard (copyright 2001–2004) and its x86-64
+backend by Shinichiro Hamaji (copyright 2008), under the GNU Lesser General
+Public License, version 2 or later. See [COPYING](COPYING).
+
+The target varargs helpers come from the same tree's `lib/libtcc1.c`.
+That file carries the following notice. See also [the GPL](../../LICENSE).
+
+```
+/* TCC runtime library.
+   Parts of this code are (c) 2002 Fabrice Bellard
+
+   Copyright (C) 1987, 1988, 1992, 1994, 1995 Free Software Foundation, Inc.
+
+This file is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation; either version 2, or (at your option) any
+later version.
+
+In addition to the permissions in the GNU General Public License, the
+Free Software Foundation gives you unlimited permission to link the
+compiled version of this file into combinations with other programs,
+and to distribute those combinations without any restriction coming
+from the use of this file.  (The General Public License restrictions
+do apply in other respects; for example, they cover modification of
+the file, and distribution when not linked into a combine
+executable.)
+
+This file is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; see the file COPYING.  If not, write to
+the Free Software Foundation, 59 Temple Place - Suite 330,
+Boston, MA 02111-1307, USA.
+*/
+```

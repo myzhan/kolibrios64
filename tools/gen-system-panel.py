@@ -76,6 +76,7 @@ NATIVE = {
     'skincfg': 'SKINCFG',
     '/kg/arcanii': 'ARCANII',
     '/kg/almaz': 'ALMAZ',
+    '/kg/dungeons/dungeons': 'DUNGEONS',
     'games/tanks': 'TANKS',
     '/kg/fara/fara': 'FARA',
     'games/rforces': 'RFORCES',

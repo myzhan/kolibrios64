@@ -103,6 +103,71 @@ def check_rtdata(ui, peer):
     print('PASS IRMan handshake, decimal input, scroll and CDP launch')
 
 
+def check_kterm(ui, peer, usb):
+    def label(text, x, y, bg='f3f3f3'):
+        literal = runtime['glyph_line'](text, bytes.fromhex('111111'), bytes.fromhex(bg))
+        start = ((184+y)*1024 + 200+x)*3
+        pitch = len(text)*24
+        return lambda rgb: all(rgb[start+i*3072:start+i*3072+pitch] ==
+                               literal[i*pitch:(i+1)*pitch] for i in range(16))
+
+    def click(x, y):
+        ui.click(200+x, 184+y)
+        ui.move(840, 560)
+
+    def send(text, ending, button=False):
+        for ch in text:
+            ui.key(ch)
+        if button:
+            click(362, 180)
+        else:
+            ui.key('ret')
+        expected = text.encode()+ending
+        received = peer.recv(len(expected), socket.MSG_WAITALL)
+        assert received == expected, (received, expected)
+
+    ui.key('meta_l-r')
+    for ch in 'kterm':
+        ui.key(ch)
+    ui.key('ret')
+    peer.settimeout(6)
+    off = label('Not connected', 5, 201)
+    ui.wait('kterm startup', off)
+    click(14, 14)
+    ui.wait('port settings', label('Port settings', 22, 10))
+    click(189, 44)
+    driver = 'usbftdi' if usb else 'uart16550'
+    ui.wait('reserved COM1 and serial peer', label(driver, 134, 74, 'ffffff' if usb else 'e1e1e1'))
+    click(146, 81)
+    click(266, 200)
+    click(46, 18)
+    port = 5 if usb else 2
+    ui.wait('opened', label(f'Port{port} 9600 8n1', 5, 201))
+    send('hello', b'\n')
+    ui.wait('outgoing message', label('> hello.', 79, 35, 'ffffff'))
+    peer.sendall(b'OK\x00\r\n')
+    ui.wait('incoming message', label('< OK...', 79, 51, 'ffffff'))
+    for y, suffix in [(100, b'\r\n'), (42, b'')]:
+        click(14, 14)
+        click(224, y)
+        click(266, 200)
+        send('test', suffix, button=True)
+    click(72, 15)
+    ui.wait('cleared', label(' '*45, 7, 35, 'ffffff'))
+    click(46, 18)
+    ui.wait('closed', off)
+    click(14, 14)
+    click(118, 105)
+    ui.key('9')
+    ui.key('ret')
+    ui.wait('reject invalid word length', label('Invalid port configuration', 5, 201))
+    click(46, 18)
+    ui.wait('reopened with old settings', label(f'Port{port} 9600 8n1', 5, 201))
+    send('end', b'')
+    ui.key('esc')
+    print(f'PASS kterm COM{port} popup, TX/RX, control bytes, all suffixes, clear and reopen')
+
+
 def check_terminal(ui, peer, usb=False, secondary=False):
     font = (root / 'user/charsets/fonts/cp866-8x16.raw').read_bytes()
 
@@ -277,9 +342,10 @@ def check_terminal(ui, peer, usb=False, secondary=False):
     print(f'PASS Terminal {port} setup, modem signals, DTR/RTS, baud validation, ANSI/CP866, local echo, raw keys, reopen and Shell return')
 
 
-def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None, rtdata=False):
+def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None, rtdata=False, kterm=False):
     disk = art / 'disk.img'
-    shutil.copyfile(source or root / 'build/native-test/disk.img', disk)
+    default = 'build/fs-v1/disk-desktop.img' if kterm else 'build/native-test/disk.img'
+    shutil.copyfile(source or root / default, disk)
     esp = launcher['make_esp'](str(art), str(bin_dir))
     opts = SimpleNamespace(qemu='qemu-system-x86_64', mem=128, cpu='qemu64,+popcnt',
                            disk=str(disk), desktop=True, display='none', hold_power=True)
@@ -299,7 +365,7 @@ def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None,
                          '-trace', 'enable=usb_serial_set_xonxoff'))
             # Exercise cold enumeration for Terminal. The dedicated USB
             # probe below still hot-adds, removes and replaces the FT232.
-            if terminal:
+            if terminal or kterm:
                 args.extend(('-device', 'usb-serial,id=ftdi,chardev=serialpeer,'
                              'always-plugged=on,bus=xhci.0'))
         else:
@@ -366,10 +432,12 @@ def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None,
                     raise ValueError(f'Ring 3 serial probe did not report {expected!r}')
 
                 if usb:
-                    if terminal:
+                    if terminal or kterm:
                         wait_ftdi(int(secondary))
                     else:
                         attach_ftdi('ftdi')
+                if kterm:
+                    return check_kterm(ui, peer, usb)
                 if rtdata:
                     return check_rtdata(ui, peer)
                 if terminal:
@@ -443,6 +511,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path)
     parser.add_argument('--disk', type=Path, help='copy this FAT32 test image into the isolated VM')
+    parser.add_argument('--kterm', action='store_true', help='exercise kterm on COM2 or COM5')
     parser.add_argument('--rtdata', action='store_true', help='exercise the RTDATA COM2 example')
     parser.add_argument('--terminal', action='store_true', help='exercise the desktop Terminal')
     parser.add_argument('--usb', action='store_true', help='use FT232 on COM5 (cold boot for Terminal, hot-plug for the probe)')
@@ -455,6 +524,8 @@ if __name__ == '__main__':
     if args.secondary and not (args.terminal and args.usb):
         parser.error('--secondary requires --terminal and --usb')
     fixture = args.uart_fixture or args.acm_fixture or args.ftdi_fixture
+    if args.kterm and (args.terminal or args.rtdata or fixture):
+        parser.error('--kterm requires a dedicated desktop session')
     if args.rtdata and (args.terminal or args.usb or fixture):
         parser.error('--rtdata uses a dedicated COM2 session')
     if fixture and (args.terminal or args.usb):
@@ -472,4 +543,4 @@ if __name__ == '__main__':
             check_serial_fixture(Path(work), 'ftdi-fixture.asm',
                               'FTDI model selection, AM/BM recovery, bulk, modem and flow control, synchronous GPIO, MPSSE and mode cancellation')
         else:
-            check(Path(work), args.bin_dir.resolve(), args.terminal, args.usb, args.secondary, args.disk, args.rtdata)
+            check(Path(work), args.bin_dir.resolve(), args.terminal, args.usb, args.secondary, args.disk, args.rtdata, args.kterm)
