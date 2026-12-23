@@ -31,7 +31,7 @@ def prepare(disk,configured):
             invalid.write_bytes(b'bad font')
             manifest['/SYS/FONTS/TAHOMA.KF']=invalid
             ini=Path(tmp)/'configured.ini'
-            ini.write_bytes(b'[Paths]\r\nfont=/CUSTOM.KF\r\n[Colors]\r\n'
+            ini.write_bytes(b'[Paths]\r\nfont=/CUSTOM.KF\r\nhistory=/SYS/SETTINGS/READER.DAT\r\n[Colors]\r\n'
                             b'back=232, 208, 180\r\ntext=33,12,5\r\nitalic=71,72,73\r\n'
                             b'link=28,128,155\r\nvisited=73,19,126\r\n')
             manifest['/SYS/SETTINGS/FB2READ.INI']=ini
@@ -82,9 +82,17 @@ def check(art,configured):
             d.key('down')
         d.key('ret')
         d.move(925,480)
-    d.click(102,160)
-    d.click(102,160)
-    choose('BOOK.FB2')
+    def launch():
+        d.click(102,160)
+        d.click(102,160)
+        choose('BOOK.FB2')
+    launch()
+    history='/SYS/SETTINGS/'+('READER.DAT' if configured else 'FB2_HIST.DAT')
+    def records():
+        fs=fat((art/'disk.img').read_bytes(),long_names=True)
+        raw=fs.read(history)
+        assert len(raw)%608==0
+        return [struct.unpack_from('<4s6I2H',raw,i) for i in range(0,len(raw),608)]
     day=(232,208,180) if configured else (240,240,199)
     text=(33,12,5) if configured else (0,0,0)
     italic=(71,72,73) if configured else (80,80,80)
@@ -106,9 +114,31 @@ def check(art,configured):
     d.click(x+3,y+line_h*3+4)
     d.move(925,480)
     d.wait('internal note follows the forward id',lambda f:not first(f))
+    def document(f):
+        return Image.frombytes('RGB',(1024,768),f).crop((211,109,799,661)).tobytes()
+    chapter=d.wait('capture chapter',lambda f:document(f))
+    # Both title-bar close and Escape must persist a valid reading state.
+    d.click(820,44)
+    d.move(925,480)
+    d.wait('reader closed',lambda f:document(f)!=chapter)
+    saved,=records()
+    book=fat((art/'disk.img').read_bytes()).read('/BOOK.FB2')
+    assert saved[:3]==(b'FBH1',len(book),sum(book)) and saved[4]>0 and saved[7:]==(1,0),saved
+    launch()
+    d.wait('reopen at the note',lambda f:document(f)==chapter)
     d.key('left')
     d.wait('back restores visited link colour',lambda f:first(f) and
            visited in h['pixels'](f,[(x+px,y+line_h*3+py) for px,py in glyph(ord('N'),16)[2]]))
+    d.key('esc')
+    d.wait('Esc closes reader',lambda f:not first(f))
+    saved,=records()
+    assert saved[4]==0 and saved[7:]==(0,1),saved
+    launch()
+    d.wait('reopen at beginning',first)
+    d.key('right')
+    d.wait('restored forward stack',lambda f:document(f)==chapter)
+    d.key('left')
+    d.wait('back after reopening',first)
     d.click(192+86,56+18)
     d.key('down')
     d.key('ret')
@@ -133,9 +163,17 @@ def check(art,configured):
     d.key('home')
     d.key('n')
     d.wait('night glyph and anti-alias colours',lambda f:match(f,x,y,65,16,(175,175,175),(0,0,0)))
-    d.key('n')
+    larger=20 if configured else 18
     d.key('equal')
-    d.wait('zoom skips unavailable sizes',lambda f:match(f,x,y,65,20 if configured else 18))
+    def night_zoom(f):
+        return match(f,x,y,65,larger,(175,175,175),(0,0,0))
+    d.wait('zoom skips unavailable sizes',night_zoom)
+    d.key('esc')
+    d.wait('reader exits in night mode',lambda f:not night_zoom(f))
+    launch()
+    d.wait('restored zoom and night theme',night_zoom)
+    d.key('n')
+    d.wait('daytime zoom',lambda f:match(f,x,y,65,larger))
     d.key('minus')
     d.wait('restore original KF size',first)
     d.key('i')
@@ -152,7 +190,9 @@ def check(art,configured):
     width=len(label)*24
     begin=(109*1024+211)*3
     d.wait('reject crossed XML tags',lambda f:all(f[begin+3072*r:begin+3072*r+width]==pixels[r*width:(r+1)*width] for r in range(16)))
-    print('PASS: FB2 KF font, XML, metadata, Unicode/CP1251, chooser, contents, history, search, zoom, themes and malformed tags')
+    rows=records()
+    assert len(rows)==2 and rows[0][:3]==saved[:3] and rows[1][1]!=len(book),rows
+    print('PASS: FB2 persistent reading position, visited links, both stacks, KF font, XML, metadata, Unicode/CP1251, chooser, contents, history, search, zoom, themes and malformed tags')
 
 
 if __name__=='__main__':

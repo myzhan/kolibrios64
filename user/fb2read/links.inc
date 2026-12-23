@@ -210,6 +210,13 @@ follow_link:
         dec     edx
         jmp     .anchor
 .found:
+        call    mark_visited
+        mov     eax, [r13+12]
+        jmp     jump_offset
+.done:
+        ret
+
+mark_visited:
         mov     eax, [r12+12]
         mov     ecx, [r12+16]
         sub     ecx, eax
@@ -220,7 +227,5 @@ follow_link:
         or      byte [rdi], VISITED
         inc     rdi
         loop    .mark
-        mov     eax, [r13+12]
-        jmp     jump_offset
 .done:
         ret

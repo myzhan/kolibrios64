@@ -36,6 +36,8 @@ PAGE_TOC = 1
 PAGE_DESCR = 2
 PAGE_SETTINGS = 3
 PAGE_SEARCH = 4
+HISTORY_RECORD = 32+2*64*4+MAX_LINKS/8
+HISTORY_CAPACITY = HISTORY_RECORD*96
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 raw_ptr rq 1
@@ -106,6 +108,12 @@ back_stack rd 64
 back_count rd 1
 forward_stack rd 64
 forward_count rd 1
+book_key rq 1
+resume_offset rd 1
+history_write_op rd 1
+history_bytes rd 1
+history_path rb PROCESS_PATH_BYTES
+history_data rb HISTORY_CAPACITY
 msg rq 1
 title_buf rb 64
 len_buf rb 8
@@ -146,6 +154,10 @@ start:
         call    load_reader_settings
         test    eax, eax
         jz      .font_error
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_WINDOW_CLOSE_EVENTS
+        mov     esi,1
+        syscall
         cmp     byte [filename], 0
         jne     .load
         call    open_file_dialog
@@ -158,6 +170,7 @@ start:
         je      .font_error
         mov     dword [page], PAGE_BOOK
         mov     dword [first_line], 0
+        mov     dword [resume_offset],0
         mov     dword [query_active], 0
         mov     dword [back_count], 0
         mov     dword [forward_count], 0
@@ -167,14 +180,30 @@ start:
         call    load_bounded
         test    rax, rax
         js      .io
-        add     rax, [raw_ptr]
-        mov     [raw_end], rax
+        mov     dword [book_key],eax
+        mov     rsi,[raw_ptr]
+        add     rax,rsi
+        mov     [raw_end],rax
+        xor     edx,edx
+.sum:
+        cmp     rsi,rax
+        jae     .parsed
+        movzx   ecx,byte [rsi]
+        add     edx,ecx
+        inc     rsi
+        jmp     .sum
+.parsed:
+        mov     dword [book_key+4],edx
         call    parse_book
         test    eax, eax
         jz      .invalid
+        call    history_restore
         call    reflow
         test    eax, eax
         jz      .invalid
+        mov     eax,[resume_offset]
+        call    line_for_offset
+        mov     [first_line],eax
         mov     qword [msg], 0
         lea     rdi, [title_buf]
         lea     rsi, [caption]
@@ -211,13 +240,14 @@ start:
         call    poll_file_dialog
         test    eax, eax
         jz      .event
+        call    history_save
         lea     rsi, [dialog_path]
         lea     rdi, [filename]
         mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         jmp     .load
 .event:
-        mov     edi, EVENT_MASK
+        mov     edi, EVENT_MASK or EVENT_WINDOW_CLOSE
         mov     rsi, EVENT_FOREVER
         cmp     qword [dialog_pid], 0
         mov     ecx, 5
@@ -226,6 +256,8 @@ start:
         syscall
         test    eax, eax
         jz      .wait
+        test    eax, EVENT_WINDOW_CLOSE
+        jnz     quit
         test    eax, EVENT_KEY
         jnz     .key
         mov     edi, POLL_CLIENT
@@ -521,6 +553,7 @@ start:
         mov     dword [query_active], 0
         jmp     .book
 quit:
+        call    history_save
         xor     eax, eax
         syscall
 
@@ -531,6 +564,7 @@ include 'text-flow.inc'
 include 'links.inc'
 include '../common/ini.inc'
 include 'settings.inc'
+include 'history.inc'
 include 'font.inc'
 include 'draw.inc'
 actions dq start.back,start.forward,start.toc,start.search,start.description,start.settings
