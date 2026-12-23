@@ -27,7 +27,8 @@ static long host_call(long n,long op,long ptr,long len,long unused) {
     return fclose(stream);
 }
 #define call(n,a,b,c,d) host_call(n,a,(long)(b),c,d)
-int compiler_main(const char *cmd);
+int compiler_main(const char *cmd,int cmm);
 int main(int argc,char **argv) {
-    return argc==2?compiler_main(argv[1]):1;
+    if (argc==3 && !strcmp(argv[1],"--cmm")) return compiler_main(argv[2],1);
+    return argc==2?compiler_main(argv[1],0):1;
 }

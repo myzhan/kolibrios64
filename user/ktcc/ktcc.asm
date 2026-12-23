@@ -1,5 +1,9 @@
 ; Native TinyCC 0.9.26, hosted by the KolibriOS64 console.
-define tool_file 'TCC'
+if ~ defined CMM_FRONTEND
+        define tool_file 'TCC'
+else
+        define tool_file 'CMM'
+end if
 include '../common/coff-entry.inc'
 
 tool_main:
@@ -9,6 +13,11 @@ tool_main:
         mov ecx,ktcc_initial_end-ktcc_initial
         rep movsb
         mov rdi,r12
+if defined CMM_FRONTEND
+        mov esi,1
+else
+        xor esi,esi
+end if
         jmp compiler_main
 
 native_call:

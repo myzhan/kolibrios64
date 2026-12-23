@@ -7,6 +7,7 @@
 #endif
 #include "libtcc.c"
 #include "runtime.inc"
+#include "frontend.c"
 
 extern const unsigned char *startup_template(void);
 enum { STARTUP_BYTES=144, CALL_OFFSET=112, RX_LIMIT=0x200000, RW_LIMIT=0x1ef000 };
@@ -29,7 +30,7 @@ fail:
 /* K64APP01 has an RX file image and an initially zeroed RW region.
  * Relocate initialized data at its final RW address before serializing it.
  * Uninitialized sections consume virtual space but no image bytes. */
-static void emit_native(TCCState *s,const char *path) {
+static void emit_native(TCCState *s,const char *path,int cmm) {
     add_elf_sym(symtab_section,RX_BASE+CALL_OFFSET,0,
                 ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_call");
     relocate_common_syms();
@@ -78,7 +79,7 @@ static void emit_native(TCCState *s,const char *path) {
     }
     if(s->nb_errors) exit(1);
     if (publish(path,image,rx+copy)) tcc_error("cannot save '%s'",path);
-    printf("TCC: %s (%u bytes)\r\n",path,(unsigned)(rx+copy));
+    printf("%s: %s (%u bytes)\r\n",cmm?"C--":"TCC",path,(unsigned)(rx+copy));
 }
 
 static char *argument(char **cursor) {
@@ -129,7 +130,7 @@ static const char *canonical(const char *src,char *dst) {
     return dst;
 }
 
-int compiler_main(const char *cmd) {
+int compiler_main(const char *cmd,int cmm) {
     TCCState *s=tcc_new();
     s->output_type=TCC_OUTPUT_OBJ;
     s->nostdlib=1;
@@ -143,7 +144,10 @@ int compiler_main(const char *cmd) {
     char *files[64];
     unsigned count=0;
     while((p=argument(&args))) {
-        if (*p!='-') {
+        if (cmm && (!strncmp(p,"/OPATH=",7) || !strncmp(p,"-OPATH=",7))) {
+            dest=p+7;
+            if (!*dest) tcc_error("missing /OPATH destination");
+        } else if (*p!='-') {
             if(count>=64) tcc_error("too many source files");
             files[count++]=p;
         } else if(p[1]&&strchr("oIDU",p[1])) {
@@ -165,6 +169,11 @@ int compiler_main(const char *cmd) {
         else tcc_error("unsupported option '%s'",p);
     }
     if(!count) {
+        if(cmm) {
+            printf("C-- for KolibriOS64 x86-64\r\ncmm [-I dir] [-D name=value] [-o output] source.c\r\n"
+                   "cmm -o /demo.bin /kolibrios/develop/c--/template/t.c\r\n");
+            return 0;
+        }
         printf("TinyCC " TCC_VERSION " for KolibriOS64 x86-64\r\n"
                "tcc [-I dir] [-D name=value] [-U name] [-o output] file.c ...\r\n"
                "tcc -o /hello.bin /kolibrios/develop/tcc/hello.c\r\n");
@@ -177,16 +186,21 @@ int compiler_main(const char *cmd) {
         if(dot&&(!slash||slash<dot)) *dot=0;
         strcat(dest,".bin");
     }
-    char dest_path[4100],input_path[4100];
+    if(cmm && count!=1) tcc_error("expected one C-- source file");
+    static char dest_path[4100],input_path[4100];
     canonical(dest,dest_path);
     tcc_add_sysinclude_path(s,"/KOLIBRIOS/DEVELOP/TCC/INCLUDE");
     for(unsigned i=0;i<count;i++) {
         if(!strcmp(dest_path,canonical(files[i],input_path))) tcc_error("output would replace the input");
+        if(cmm) {
+            if(cmm_compile(s,files[i])) return 1;
+            continue;
+        }
         if(tcc_open(s,files[i])<0) tcc_error("cannot open '%s'",files[i]);
         if(tcc_compile(s)) return 1;
         tcc_close();
     }
     if(tcc_compile_string(s,runtime_source)) return 1;
-    emit_native(s,dest);
+    emit_native(s,dest,cmm);
     return 0;
 }

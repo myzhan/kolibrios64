@@ -1,0 +1,436 @@
+/* Native C-- bindings, compiled on K64 by TinyCC with each translated unit. */
+#ifndef CMM_K64_BINDINGS
+#define CMM_K64_BINDINGS
+#ifndef NULL
+#define NULL ((void *)0)
+#endif
+extern void exit(int);
+extern void *malloc(unsigned long);
+extern void free(void *);
+extern unsigned long strlen(const char *);
+extern int k64_write(const char *,unsigned long);
+
+typedef unsigned char byte, bool;
+typedef unsigned short word;
+typedef unsigned int dword;
+typedef unsigned long qword, addr;
+enum { false=0, true=1 };
+typedef struct {
+    int left,top,width,height;
+    dword background;
+    const char *caption;
+    void (*ondraw)(void);
+} window;
+typedef struct { dword pid; int left,top,width,height; } proc_info;
+
+/* The assembly gateway returns both RAX and RDX unchanged. The second
+   register carries the scan code, button state or full uptime counter.
+   A two-integer SysV result preserves the pair from a single snapshot. */
+typedef struct { long value, extra; } CmmResult;
+extern CmmResult k64_call(long,long,long,long,long);
+#define CMM_CALL(n,a,b,c,d) k64_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
+#define CMM_SYSTEM(op,b,c,d) (CMM_CALL(13,op,b,c,d).value)
+
+enum {
+    EVM_REDRAW=1, EVM_KEY=2, EVM_BUTTON=4, EVM_MOUSE=32,
+    evReDraw=1, evKey=2, evButton=3, evMouse=6, SelfInfo=-1,
+    WINDOW_NORMAL=0x34, SCAN_CODE_ESC=1, SCAN_CODE_ENTER=28,
+    SCAN_CODE_LEFT=75, SCAN_CODE_RIGHT=77, SCAN_CODE_UP=72, SCAN_CODE_DOWN=80,
+    MOUSE_LEFT=1, MOUSE_RIGHT=2, MOUSE_MIDDLE=4
+};
+static dword EAX;
+#define AL (*(byte *)&EAX)
+#define AH (((byte *)&EAX)[1])
+static struct {
+    dword frame,grab,work_dark,work_light,grab_text,work,work_button,
+          work_button_text,work_text,work_graph;
+} sc;
+static void sc_get(void) { CMM_SYSTEM(120,&sc,sizeof(sc),0); }
+static void ExitProcess(void) { exit(0); }
+static int GetScreenWidth(void) { return (word)CMM_SYSTEM(9,0,0,0)-1; }
+static int GetScreenHeight(void) { return (word)(CMM_SYSTEM(9,0,0,0)>>16)-1; }
+static dword cmm_pair(int lo,int hi) { return (word)lo | ((dword)(word)hi<<16); }
+static int cmm_x,cmm_y,cmm_w,cmm_h;
+
+static void DrawBar(int x,int y,int w,int h,dword color) {
+    if (x>=cmm_w || y>=cmm_h || w<=0 || h<=0) return;
+    if (x<0) { w+=x; x=0; }
+    if (y<0) { h+=y; y=0; }
+    if (w>cmm_w-x) w=cmm_w-x;
+    if (h>cmm_h-y) h=cmm_h-y;
+    if (w>0 && h>0) CMM_SYSTEM(157,cmm_pair(w,x),cmm_pair(h,y),color);
+}
+static void WriteText(int x,int y,int style,dword ink,const char *text) {
+    /* NUL-terminated CP866, font 6x9 or 8x16, scale in bits 24..26. */
+    dword flags=0x80000000u|((style&7)<<24)|((style&16)<<24);
+    if (text && *text) CMM_SYSTEM(159,cmm_pair(y,x),flags|(ink&0xffffff),text);
+}
+static void WriteTextWithBg(int x,int y,int style,dword ink,const char *text,dword bg) {
+    int scale=(style&7)+1;
+    if (!text) return;
+    DrawBar(x,y,(style&16?8:6)*scale*strlen(text),(style&16?16:9)*scale,bg);
+    WriteText(x,y,style,ink,text);
+}
+static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
+                                const char *title,int flags) {
+    /* Preserve the user's dragged position on ordinary redraws. */
+    if (w!=cmm_w || h!=cmm_h || x!=cmm_x || y!=cmm_y) {
+        if (w<1 || h<1 || w>65535 || h>65535 ||
+            CMM_SYSTEM(31,cmm_pair(w,h),cmm_pair(x,y),0)<0) exit(1);
+        cmm_x=x; cmm_y=y; cmm_w=w; cmm_h=h;
+    }
+    if (title) CMM_SYSTEM(35,title,strlen(title),0);
+    DrawBar(0,0,w,h,bg);
+}
+static int cmm_info(proc_info *out,int slot) {
+    if (slot!=SelfInfo || !out) return -1;
+    CmmResult geometry=CMM_CALL(13,40,0,0,0);
+    if (geometry.value<0) return -1;
+    out->pid=CMM_CALL(10,1,0,0,0).value;
+    out->left=(short)geometry.value;
+    out->top=(short)(geometry.value>>16)-24;
+    out->width=(word)geometry.extra;
+    out->height=(word)(geometry.extra>>16);
+    return 0;
+}
+#define GetProcessInfo(out,slot) cmm_info((proc_info *)(out),(slot))
+
+static struct {
+    int x,y;
+    dword buttons;
+    int key,lkm,pkm,mkm,down,up,move,drag,click,held,hor,vert;
+} mouse;
+static int cmm_mouse_pending;
+static void mouse_get(void) {
+    if (cmm_mouse_pending) { cmm_mouse_pending=0; return; }
+    CmmResult sample=CMM_CALL(3,0x434c4e54,0,0,0);
+    int x=(short)sample.value, y=(short)(sample.value>>16);
+    int pressed=(sample.extra>>8)&7, held=(sample.extra&7)|pressed;
+    mouse.move=x!=mouse.x || y!=mouse.y;
+    mouse.down=pressed!=0;
+    mouse.up=mouse.held && !held;
+    mouse.key=mouse.up ? mouse.held : held;
+    mouse.lkm=mouse.key&1;
+    mouse.pkm=(mouse.key&2)!=0;
+    mouse.mkm=(mouse.key&4)!=0;
+    if (mouse.down) mouse.drag=0;
+    else if (mouse.held && mouse.move) mouse.drag=1;
+    mouse.click=mouse.up && !mouse.drag;
+    if (mouse.up) mouse.drag=0;
+    mouse.buttons=sample.extra;
+    mouse.x=x; mouse.y=y; mouse.held=held;
+    mouse.hor=mouse.vert=0;
+}
+static byte key_ascii;
+static dword key_scancode,key_editbox;
+static dword GetKey(void) {
+    CmmResult key=CMM_CALL(2,0,0,0,0);
+    key_ascii=(byte)key.value;
+    key_scancode=(byte)key.extra;
+    key_editbox=(key_scancode<<16)|((dword)key_ascii<<8);
+    return EAX=key_editbox;
+}
+static int GetKeys(void) { GetKey(); return key_ascii; }
+static int GetKeyScancode(void) { GetKey(); return EAX=key_scancode; }
+
+static dword cmm_mask=EVM_REDRAW|EVM_KEY|EVM_BUTTON;
+static dword SetEventMask(dword mask) {
+    dword old=cmm_mask;
+    cmm_mask=mask;
+    return old;
+}
+static word cmm_last_button;
+static int cmm_close_pending;
+static word GetButtonID(void) {
+    cmm_close_pending=0;
+    return cmm_last_button;
+}
+static int WaitEventTimeout(long timeout) {
+    static int started;
+    long mask=16;
+    /* The original template listens for buttons but has no evButton case.
+       Let handlers claim ID 1 before applying the default close behavior. */
+    if (cmm_close_pending) ExitProcess();
+    if (!started) {
+        started=1;
+        CMM_SYSTEM(72,1,0,0);
+        if (cmm_mask&EVM_REDRAW) return evReDraw;
+    }
+    if (cmm_mask&EVM_KEY) mask|=1;
+    if (cmm_mask&EVM_MOUSE) {
+        mask|=2|4|8|512|(1<<26);
+        /* A release without motion does not queue a fresh press. */
+        if (mouse.held && (timeout<0 || timeout>1)) timeout=1;
+    }
+    if (cmm_mask&EVM_REDRAW) mask|=2048;
+    long events=CMM_CALL(15,mask,timeout,0,0).value;
+    if (events<0) exit(1);
+    if (events&16) {
+        if (!(cmm_mask&EVM_BUTTON)) ExitProcess();
+        cmm_last_button=1;
+        cmm_close_pending=1;
+        return evButton;
+    }
+    if (events&2048) return evReDraw;
+    if (events&1) return evKey;
+    if ((events&(2|4|8|512|(1<<26))) || (mouse.held && (cmm_mask&EVM_MOUSE))) {
+        cmm_mouse_pending=0;
+        mouse_get();
+        if (events&8) mouse.vert=CMM_SYSTEM(50,0,0,0);
+        if (events&512) mouse.hor=CMM_SYSTEM(102,0,0,0);
+        cmm_mouse_pending=1;
+        return evMouse;
+    }
+    return 0;
+}
+static int WaitEvent(void) { return WaitEventTimeout(-1); }
+
+static const char *itoa(int value) {
+    static char text[12];
+    char *p=text+11;
+    unsigned n=value<0 ? 0u-(unsigned)value : (unsigned)value;
+    do { *--p='0'+n%10; n/=10; } while (n);
+    if (value<0) *--p='-';
+    return p;
+}
+static qword cmm_ticks(void) { return CMM_CALL(13,164,0,0,0).extra; }
+static dword GetStartTime(void) { return (dword)cmm_ticks(); }
+typedef void (*CmmCallback)(void);
+typedef struct { CmmCallback fn; qword due; dword period; } CmmTimer;
+static CmmTimer cmm_timers[1000];
+static dword cmm_set_timer(CmmCallback fn,dword ticks,int repeat) {
+    unsigned i;
+    if (!fn) return 0;
+    if (!ticks) ticks=1;
+    for (i=0;i<1000;++i) {
+        CmmTimer *timer=cmm_timers+i;
+        if (timer->fn) continue;
+        timer->fn=fn;
+        timer->due=cmm_ticks()+ticks;
+        timer->period=repeat ? ticks : 0;
+        return i+1;
+    }
+    return 0;
+}
+#define setInterval(fn,ticks) cmm_set_timer((CmmCallback)(fn),(ticks),1)
+#define setTimeout(fn,ticks) cmm_set_timer((CmmCallback)(fn),(ticks),0)
+static dword clearInterval(dword id) {
+    if (!id || id>1000 || !cmm_timers[id-1].fn) return 0;
+    cmm_timers[id-1].fn=0;
+    return id;
+}
+#define clearTimeout clearInterval
+static void Timer_revise(void) {
+    qword now=cmm_ticks();
+    unsigned i;
+    for (i=0;i<1000;++i) {
+        CmmTimer *timer=cmm_timers+i;
+        if (timer->fn && timer->due<=now) {
+            CmmCallback fn=timer->fn;
+            if (timer->period) timer->due=now+timer->period;
+            else timer->fn=0;
+            fn();
+        }
+    }
+}
+
+/* The console is linked into the executable. A terminal child writes to its
+   channel; a desktop process owns a scrollable VGA text buffer. */
+enum {
+    libConsole=1, CON_COLOR_BLUE=1, CON_COLOR_GREEN=2, CON_COLOR_RED=4,
+    CON_COLOR_BRIGHT=8, CON_BGR_BLUE=16, CON_BGR_GREEN=32, CON_BGR_RED=64,
+    CON_BGR_BRIGHT=128, CON_IGNORE_SPECIALS=256, CON_WINDOW_CLOSED=512
+};
+static const dword cmm_palette[16]={
+    0,0x80,0x8000,0x8080,0x800000,0x800080,0x808000,0xc0c0c0,
+    0x808080,0xff,0xff00,0xffff,0xff0000,0xff00ff,0xffff00,0xffffff
+};
+static struct {
+    word *cells;
+    int attached,width,height,cols,rows,x,y,left,top,head;
+    dword flags;
+} cmm_con;
+static int cmm_load_console(int library) {
+    if (library!=libConsole) return -1;
+    cmm_con.attached=CMM_CALL(14,2,0,0,0).value==1;
+    return 0;
+}
+#define load_dll(lib,first,last) cmm_load_console(lib)
+static void cmm_send(const char *s,dword n) {
+    if (k64_write(s,n)<0) cmm_con.flags|=CON_WINDOW_CLOSED;
+}
+static dword con_get_flags(void) { return cmm_con.flags; }
+static dword con_set_flags(dword flags) {
+    dword old=cmm_con.flags;
+    cmm_con.flags=(flags&~CON_WINDOW_CLOSED)|(old&CON_WINDOW_CLOSED);
+    if (cmm_con.attached) {
+        char seq[]="\033[38;2;000;000;000;48;2;000;000;000m";
+        int i,j;
+        for (i=0;i<2;++i) {
+            dword color=cmm_palette[(flags>>(4*i))&15];
+            for (j=0;j<3;++j) {
+                unsigned v=(color>>(16-8*j))&255;
+                char *out=seq+7+17*i+4*j;
+                out[0]='0'+v/100; out[1]='0'+v/10%10; out[2]='0'+v%10;
+            }
+        }
+        cmm_send(seq,sizeof(seq)-1);
+    }
+    return old;
+}
+static word *cmm_row(int y) {
+    return cmm_con.cells+((y+cmm_con.head)%cmm_con.rows)*cmm_con.cols;
+}
+static void cmm_row_clear(int y) {
+    word *row=cmm_row(y);
+    int x;
+    for (x=0;x<cmm_con.cols;++x) row[x]=(cmm_con.flags<<8)|32;
+}
+static void con_cls(void) {
+    int y;
+    cmm_con.x=cmm_con.y=cmm_con.top=cmm_con.left=cmm_con.head=0;
+    if (cmm_con.attached) cmm_send("\f",1);
+    else if (cmm_con.cells) for (y=0;y<cmm_con.rows;++y) cmm_row_clear(y);
+}
+static void con_init(int width,int height,int cols,int rows,const char *title) {
+    free(cmm_con.cells);
+    cmm_con.cells=0;
+    cmm_con.flags=7;
+    cmm_load_console(libConsole);
+    if (cmm_con.attached) return;
+    cmm_con.width=width<1 ? 80 : width>100 ? 100 : width;
+    cmm_con.height=height<1 ? 25 : height>37 ? 37 : height;
+    cmm_con.cols=cols<1 ? 80 : cols>512 ? 512 : cols;
+    cmm_con.rows=rows<1 ? 300 : rows>4096 ? 4096 : rows;
+    if (cmm_con.cols<cmm_con.width) cmm_con.cols=cmm_con.width;
+    if (cmm_con.rows<cmm_con.height) cmm_con.rows=cmm_con.height;
+    cmm_con.cells=malloc(cmm_con.cols*cmm_con.rows*sizeof(word));
+    if (!cmm_con.cells) exit(1);
+    DefineAndDrawWindow(200,50,cmm_con.width*8,cmm_con.height*16,
+                        WINDOW_NORMAL,0,title?title:"Console",0);
+    con_cls();
+}
+static void cmm_con_paint(void) {
+    int x,y;
+    if (!cmm_con.cells) return;
+    /* Paint each run with equal attributes using the kernel's CP866 font. */
+    for (y=0;y<cmm_con.height;++y) {
+        word *row=cmm_row(y+cmm_con.top)+cmm_con.left;
+        x=0;
+        while (x<cmm_con.width) {
+            char text[101];
+            int start=x,attr=row[x]>>8,blank=1;
+            do {
+                char ch=(char)row[x];
+                text[x-start]=ch?ch:' ';
+                if (ch && ch!=' ') blank=0;
+                ++x;
+            } while (x<cmm_con.width && (row[x]>>8)==attr);
+            text[x-start]=0;
+            DrawBar(start*8,y*16,(x-start)*8,16,cmm_palette[attr>>4]);
+            if (!blank) WriteText(start*8,y*16,0x90,cmm_palette[attr&15],text);
+        }
+    }
+}
+static void cmm_follow(void) {
+    if (cmm_con.y>=cmm_con.rows) {
+        cmm_con.head=(cmm_con.head+1)%cmm_con.rows;
+        cmm_con.y=cmm_con.rows-1;
+        cmm_row_clear(cmm_con.y);
+    }
+    if (cmm_con.y>=cmm_con.top+cmm_con.height) cmm_con.top=cmm_con.y-cmm_con.height+1;
+    if (cmm_con.x>=cmm_con.left+cmm_con.width) cmm_con.left=cmm_con.x-cmm_con.width+1;
+    if (cmm_con.x<cmm_con.left) cmm_con.left=cmm_con.x;
+    if (cmm_con.y<cmm_con.top) cmm_con.top=cmm_con.y;
+}
+static void cmm_con_put(byte ch) {
+    cmm_row(cmm_con.y)[cmm_con.x]=(cmm_con.flags<<8)|ch;
+    if (++cmm_con.x==cmm_con.cols) { cmm_con.x=0; ++cmm_con.y; }
+    cmm_follow();
+}
+static const word cmm_cp866[128]={
+    0x0410,0x0411,0x0412,0x0413,0x0414,0x0415,0x0416,0x0417,
+    0x0418,0x0419,0x041a,0x041b,0x041c,0x041d,0x041e,0x041f,
+    0x0420,0x0421,0x0422,0x0423,0x0424,0x0425,0x0426,0x0427,
+    0x0428,0x0429,0x042a,0x042b,0x042c,0x042d,0x042e,0x042f,
+    0x0430,0x0431,0x0432,0x0433,0x0434,0x0435,0x0436,0x0437,
+    0x0438,0x0439,0x043a,0x043b,0x043c,0x043d,0x043e,0x043f,
+    0x2591,0x2592,0x2593,0x2502,0x2524,0x2561,0x2562,0x2556,
+    0x2555,0x2563,0x2551,0x2557,0x255d,0x255c,0x255b,0x2510,
+    0x2514,0x2534,0x252c,0x251c,0x2500,0x253c,0x255e,0x255f,
+    0x255a,0x2554,0x2569,0x2566,0x2560,0x2550,0x256c,0x2567,
+    0x2568,0x2564,0x2565,0x2559,0x2558,0x2552,0x2553,0x256b,
+    0x256a,0x2518,0x250c,0x2588,0x2584,0x258c,0x2590,0x2580,
+    0x0440,0x0441,0x0442,0x0443,0x0444,0x0445,0x0446,0x0447,
+    0x0448,0x0449,0x044a,0x044b,0x044c,0x044d,0x044e,0x044f,
+    0x0401,0x0451,0x0404,0x0454,0x0407,0x0457,0x040e,0x045e,
+    0x00b0,0x2219,0x00b7,0x221a,0x2116,0x00a4,0x25a0,0x00a0,
+};
+static void con_write_string(const char *text,dword n) {
+    dword i;
+    if (!text) return;
+    if (cmm_con.attached) {
+        char output[256];
+        unsigned used=0;
+        for (i=0;i<n;++i) {
+            byte ch=text[i];
+            if (ch<128) output[used++]=ch;
+            else {
+                unsigned cp=cmm_cp866[ch-128];
+                if (cp>=2048) output[used++]=224|(cp>>12);
+                output[used++]=(cp>=2048?128:192)|((cp>>6)&63);
+                output[used++]=128|(cp&63);
+            }
+            if (used>sizeof(output)-3) { cmm_send(output,used); used=0; }
+        }
+        if (used) cmm_send(output,used);
+        return;
+    }
+    if (!cmm_con.cells) return;
+    for (i=0;i<n;++i) {
+        byte ch=text[i];
+        if (!(cmm_con.flags&CON_IGNORE_SPECIALS)) {
+            if (ch==13 || ch==10) {
+                cmm_con.x=0;
+                if (ch==10) ++cmm_con.y;
+                cmm_follow();
+                continue;
+            }
+            if (ch==8) {
+                if (cmm_con.x) --cmm_con.x;
+                else if (cmm_con.y) { --cmm_con.y; cmm_con.x=cmm_con.cols-1; }
+                cmm_row(cmm_con.y)[cmm_con.x]=(cmm_con.flags<<8)|32;
+                cmm_follow();
+                continue;
+            }
+            if (ch==9) {
+                int count=8-(cmm_con.x&7);
+                while (count--) cmm_con_put(' ');
+                continue;
+            }
+        }
+        cmm_con_put(ch);
+    }
+    cmm_con_paint();
+}
+static void con_write_asciiz(const char *text) {
+    if (text) con_write_string(text,strlen(text));
+}
+static void con_exit(int close_now) {
+    if (cmm_con.attached) { cmm_send("\033[0m",4); return; }
+    if (!close_now && cmm_con.cells) {
+        SetEventMask(EVM_REDRAW|EVM_KEY|EVM_BUTTON);
+        for (;;) {
+            int event=WaitEvent();
+            if (event==evButton && GetButtonID()==1) break;
+            if (event==evReDraw) cmm_con_paint();
+            if (event==evKey) {
+                int code=GetKeyScancode();
+                if (code==SCAN_CODE_ESC || code==SCAN_CODE_ENTER) break;
+            }
+        }
+    }
+    free(cmm_con.cells);
+    cmm_con.cells=0;
+}
+#endif

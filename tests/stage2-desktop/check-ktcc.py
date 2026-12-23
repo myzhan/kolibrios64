@@ -10,7 +10,7 @@ session = runpy.run_path(str(HERE/'demo-session.py'))
 Fat32 = runpy.run_path(str(session['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
 
 
-def check(art):
+def compiler_session(art):
     ui = session['Desktop'](art)
     keys = {' ': 'spc', '/': 'slash', '.': 'dot', '-': 'minus', '=': 'equal'}
 
@@ -41,6 +41,11 @@ def check(art):
     def binary():
         return Fat32((art/'disk.img').read_bytes(), long_names=True).read('/TEST.BIN')
 
+    return ui, run, line, binary
+
+
+def check(art):
+    ui, run, line, binary = compiler_session(art)
     run('tcc -DLIMIT=20 -o /test.bin /kolibrios/develop/tcc/hello.c')
     line('TCC: /test.bin')
     line('[Program exited] Status 0')

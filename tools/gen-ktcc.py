@@ -38,6 +38,10 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 ''')
     for f in ('platform.h','platform.c','main.c','host.h'):
         shutil.copyfile(app/f,d/f)
+    frontend = root/'user/cmm_compiler'
+    shutil.copyfile(frontend/'frontend.c',d/'frontend.c')
+    bindings = (frontend/'bindings.h').read_text()
+    (d/'bindings.inc').write_text('static const char cmm_bindings[] = '+json.dumps(bindings)+';')
     # Use the matching x86-64 va_list layout from this exact compiler revision.
     lib = (src/'lib/libtcc1.c').read_text(encoding='latin1')
     first = lib.index('enum __va_arg_type {')
@@ -60,6 +64,27 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             return blob
 
         verify('hello.bin')
+        for source in ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c']:
+            shutil.copyfile(root/'user'/source,d/'example.c')
+            subprocess.run([d/'host','--cmm','-Iinclude /OPATH=example.bin example.c'],cwd=d,check=True)
+            verify('example.bin')
+        (d/'example.c').write_text("""
+            // The lexer must leave @, #, loop and comments inside strings intact.
+            char sample[] = "@F() #x loop() /*not a comment*/";
+            :dword readword(addr p){ RETURN DSWORD[p+1]; }
+            void main(){ byte block[8]; addr p=(addr)#block;
+                DSWORD[p+1]=0x1234; IF(readword(p)!=0x1234) @ExitProcess(); }
+        """)
+        subprocess.run([d/'host','--cmm','-Iinclude example.c -o example.bin'],cwd=d,check=True)
+        previous = verify('example.bin')
+        assert b'@F() #x loop() /*not a comment*/' in previous
+        for invalid in ('#include "../lib/unsupported.h"', 'void main(){ /* unclosed',
+                        'void main(){char *s="unterminated;}', 'void main(){DSBYTE[1=3;}'):
+            (d/'example.c').write_text(invalid)
+            result = subprocess.run([d/'host','--cmm','-Iinclude example.c -o example.bin'],
+                                    cwd=d,capture_output=True)
+            assert result.returncode == 1 and b'error:' in result.stderr, result
+            assert (d/'example.bin').read_bytes() == previous
         (d/'library.c').write_text('long answer=42; long calc(long a){return answer+a;}')
         (d/'main source.c').write_text('extern long calc(long); int main(void){return calc(1)!=43;}')
         subprocess.run([d/'host','"main source.c" library.c -o app.bin'],cwd=d,check=True)

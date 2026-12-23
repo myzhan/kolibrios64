@@ -72,6 +72,7 @@ def main():
     free = sum(desktop.fat_entry(c) == 0 for c in range(2, desktop.clusters + 2))
     assert free * desktop.cluster_bytes >= 2 * (1024*768*4 + 512), 'desktop lacks wallpaper replacement space'
     for path, source in [
+        ('/KOLIBRIOS/EMUL/DGEN/TEST ROM.GEN', 'user/dgen/test.gen'),
         ('/KOLIBRIOS/GAMES/DUNGEONS/WORLD.DAT', 'user/dungeons/world.dat'),
         ('/KOLIBRIOS/GAMES/FARA/FARA.GFX', 'user/fara/fara.gfx'),
         ('/KOLIBRIOS/GAMES/LASERTANK/DATA.LVL', 'user/lasertank/data.lvl'),
