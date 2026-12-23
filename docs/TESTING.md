@@ -2786,6 +2786,7 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 * `check-bbench.py` 的时钟探针一并验证 18.13 的版本记录和 ABI 签名。
 * `check-libini.py` 在虚拟机中执行 INI 命令，核对跨读取块的换行、枚举顺序、快捷键、数字、颜色、保存和写入失败时的原始内容。
 * `run-app-checks.py --jobs 2 fasm kpack` 从桌面启动原生工具，FASM 的 include 路径超过 256 字节。用例同时检查 TinyPad 的另存、编译、运行和失败后保留旧输出。
+* 单跑 FASM 使用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 fasm`。通过界面复选框和原版 `-d` 参数生成符号，从 FAT32 盘读回机器码与 CRLF 符号行，检查全局标签、局部标签、虚拟数据地址及常量过滤。KolDbg 执行 `? start` 应返回 `0000000100400018h`。失败重编译应保留旧的 BIN 和 DBG。
 * `check-e80.py` 在含有 CHIP-8 文件的目录中按 SNA 扩展名过滤，打开超过 256 个 UTF-8 字节的快照路径。`check-hot-angles.py` 和 `check-dock.py` 选取超长程序路径，回读第二版配置，再重启验证程序路径和文档参数。
 
 上述脚本位于 `tests/stage2-desktop/`，运行时加 `--bin-dir build/fasm2`。

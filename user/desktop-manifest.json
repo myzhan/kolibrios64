@@ -786,6 +786,7 @@
     "/PROGRAMS/APPPLUS.BIN": "build/user-appplus/appplus.bin",
     "/SYS/APP_PLUS": "build/user-appplus/appplus.bin",
     "/SETTINGS/APP_PLUS.INI": "user/settings/app_plus.ini",
+    "/SYS/DEVELOP/FASM": "build/user-fasm/fasm.bin",
     "/PROGRAMS/FASM.BIN": "build/user-fasm/fasm.bin",
     "/PROGRAMS/IMGEDIT.BIN": "build/user-imgedit/imgedit.bin",
     "/SYS/MEDIA/IMGEDIT": "build/user-imgedit/imgedit.bin",

@@ -29,6 +29,7 @@ def check_programs(desktop):
     for path in ('/SYS/CPU', '/SYS/DEVELOP/MENU', '/SYS/MEDIA/PIANO',
                  '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
         assert path in installed, path
+    assert installed['/SYS/DEVELOP/FASM'] == installed['/PROGRAMS/FASM.BIN']
     for classic, command in [('/SYS/DEVELOP/MENU', 'MENU'), ('/SYS/TINFO', 'TINFO'),
                              ('/SYS/DEVELOP/PIPET', 'PIPET'),
                              ('/KOLIBRIOS/3D/GEARS', 'GEARS'),

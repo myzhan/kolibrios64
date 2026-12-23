@@ -98,6 +98,17 @@ def generate(src,target):
         # Scope trampoline names to the source module. The engine uses global
         # procedure labels, so FASM's local '.' labels cannot span the branch.
         body=adapt((src/(name+'.inc')).read_text()).replace('k64_',f'fasmg_{name}_')
+        if name == 'directives':
+            # Record addresses at definition time. Numeric constants share
+            # the same internal type, but never pass these label sites.
+            for site in ('assign_shiftable_value:', 'label_at_specified_address:'):
+                if body.count(site)!=1:
+                    raise ValueError('missing or ambiguous label hook: '+site)
+            body=body.replace('assign_shiftable_value:', 'assign_shiftable_value:\n        call collect_label')
+            start=body.index('label_at_specified_address:')
+            end=body.index('label_at_current_address:',start)
+            site=body.index('prepare_label_value',start,end)+len('prepare_label_value')
+            body=body[:site]+'\n        call collect_label'+body[site:]
         text+=['; '+name+'.inc',body]
     for name in ('tables','messages'):
         text.append((src/(name+'.inc')).read_text())
@@ -126,5 +137,10 @@ if __name__=='__main__':
         with tempfile.TemporaryDirectory() as tmp:
             front=Path(tmp)/'frontend.c'
             front.write_bytes((app/'frontend.c').read_bytes())
-            (app/'ui.inc').write_text(fasm_source(compile_c(front,args.clang),'fasm_ui','ui_bss',read_only_tables=True))
+            ui=fasm_source(compile_c(front,args.clang),'fasm_ui','ui_bss',read_only_tables=True)
+            # The label exporter uses a separate buffer above the UI storage.
+            body,marker,tail=ui.rpartition('end virtual')
+            if not marker or tail.strip():
+                raise ValueError('missing FASM UI storage boundary')
+            (app/'ui.inc').write_text(body+'assert $ <= 0x1006B8000\n'+marker+tail)
     generate(args.source/'source',args.output)

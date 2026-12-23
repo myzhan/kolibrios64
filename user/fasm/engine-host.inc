@@ -16,6 +16,7 @@ run:
         mov [in_name],edi
         mov [out_name],esi
         mov [timestamp],rdx
+        mov [debug_path],ecx
         mov r15,engine_bias
         mov edi,engine_data_offset
         add rdi,r15
@@ -40,6 +41,7 @@ run:
         mov al,TRACE_ERROR_STACK or TRACE_DISPLAY
         call assembly_init
 .pass:
+        mov dword [debug_size],0
         mov esi,startup_commands
         mov edx,[in_name]
         call assembly_pass
@@ -56,6 +58,13 @@ run:
         mov edi,[out_name]
         call write_output_file
         jc .output_error
+        cmp dword [debug_path],0
+        je .success
+        call save_labels
+        jnc .success
+        mov rax,-2
+        jmp finish
+.success:
         mov eax,[current_pass]
         jmp finish
 .errors:
@@ -318,6 +327,8 @@ too_many db 'Maximum assembly passes exceeded.',0
 write_failed db 'Cannot write output.',0
 bad_engine db 'Assembler internal error.',0
 virtual at 0x738000
+debug_path rd 1
+debug_size rd 1
 fds rq 1
 host_stack rq 1
 in_name rd 1
@@ -331,5 +342,6 @@ path_buffer rb PROCESS_PATH_BYTES
 assert $ <= engine_data_offset
 end virtual
 include '../../build/user-fasm/engine.inc'
+include 'labels.inc'
 end namespace
 org $+engine_bias

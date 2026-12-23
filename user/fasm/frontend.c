@@ -2,7 +2,7 @@
  * The source, result and directory are distinct editable values. */
 typedef unsigned char Byte;
 extern long native_call(long,long,long,long,long);
-extern long compile_source(const char *,const char *,unsigned long);
+extern long compile_source(const char *,const char *,unsigned long,const char *);
 extern const char *engine_version(void),*log_text(void),*pick_result(void);
 extern void open_file_dialog(void),present(int,int);
 extern int click_event(void),key_event(void);
@@ -12,8 +12,8 @@ extern void *memcpy(void *,const void *,unsigned long);
 #define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
 enum { PATH=4096,W=450,H=326 };
 static unsigned *const frame=(unsigned *)0x100600000UL;
-static char fields[3][PATH],source[PATH],output[PATH],summary[96];
-static int editing,scroll,ran;
+static char fields[3][PATH],source[PATH],output[PATH],debug_path[PATH],summary[96];
+static int editing,scroll,ran,emit_symbols;
 static long child;
 static unsigned length(const char *s) { unsigned n=0;while(s[n]) ++n;return n; }
 static void copy(char *out,const char *s,unsigned cap) {
@@ -80,7 +80,8 @@ static void draw(void) {
     }
     button(369,3,80,"COMPILE",1);button(369,28,80,"  RUN",1);button(369,53,80," DEBUG",1);
     box(5,78,15,15,0xaaaaaa);box(6,79,13,13,0xffffff);
-    text(25,81,"Generate debug information",29,0x777777);
+    if(emit_symbols) box(9,82,7,7,0);
+    text(25,81,"Generate debug information",29,0x202020);
     box(4,99,442,222,0x888888);box(5,100,440,220,0xffffff);
     text(8,104,engine_version(),62,0);
     text(8,119,summary,sizeof(summary),0);
@@ -114,14 +115,45 @@ static int same_path(const char *a,const char *b) {
     }
     return *a==*b;
 }
+static int symbol_path(void) {
+    unsigned n=length(output),dot=n;
+    while(dot && output[dot-1]!='/' && output[dot-1]!='.') --dot;
+    if(dot && output[dot-1]=='.') n=dot-1;
+    if(n+5>PATH) { status("Debug path too long");return 0; }
+    memcpy(debug_path,output,n);
+    memcpy(debug_path+n,".dbg",5);
+    if(same_path(debug_path,source) || same_path(debug_path,output)) {
+        status("Choose a debug path different from the source and output");
+        return 0;
+    }
+    return 1;
+}
+static char *decimal(char *p,unsigned long value) {
+    char tmp[20]; unsigned n=0;
+    do { tmp[n++]='0'+value%10; value/=10; } while(value);
+    while(n) *p++=tmp[--n];
+    return p;
+}
 static int compile(void) {
+    ran=0;scroll=0;
     if(!join(source,fields[0]) || !join(output,fields[1])) { status("Enter input and output paths");return 0; }
     if(same_path(source,output)) { status("Choose an output different from the source");return 0; }
-    ran=0;scroll=0;status("Assembling...");draw();
-    long passes=compile_source(source,output,timestamp());
+    if(emit_symbols && !symbol_path()) return 0;
+    status("Assembling...");draw();
+    long passes=compile_source(source,output,timestamp(),emit_symbols?debug_path:0);
     ran=1;
+    if(passes==-2) { status("Output written, cannot write debug information");return 0; }
     if(passes<0) { status("Assembly failed"); return 0; }
     status("Assembly successful");
+    unsigned long info[8];
+    if(OS(8,output,info,0,0)==0) {
+        char *p=summary+length(summary);
+        *p++=' ';
+        p=decimal(p,passes);
+        memcpy(p," passes, ",9);
+        p=decimal(p+9,info[0]);
+        memcpy(p," bytes.",8);
+    }
     return 1;
 }
 static void execute(int debug) {
@@ -165,14 +197,42 @@ static int consume_option(const char **arg,const char *prefix) {
     *arg=s;
     return 1;
 }
+/* FASM 1.73 takes comma-separated fields. Spaces inside each field are
+ * literal, including those in a directory or an output filename. */
+static int classic_fields(const char *arg,int *run,int *debug) {
+    for(int i=0;i<3;++i) {
+        const char *start=arg;
+        while(*arg && *arg!=',') ++arg;
+        unsigned n=arg-start;
+        if(n>=PATH) { status("Assembly path too long");return 0; }
+        if(!n && i==2) copy(fields[i],"/",PATH);
+        else { memcpy(fields[i],start,n);fields[i][n]=0; }
+        if(!*arg) {
+            if(!i) { status("Expected input,output,path");return 0; }
+            return 1;
+        }
+        ++arg;
+    }
+    if(!*arg) return 1;
+    if(same_path(arg,"run")) *run=1;
+    else if(same_path(arg,"dbg")) *debug=1;
+    else { status("Expected run or dbg after the directory");return 0; }
+    return 1;
+}
 void fasm_ui(const char *arg) {
     copy(fields[2],"/",PATH);
     if(arg && *arg) {
-        // Treat the entire suffix as the path, including embedded spaces.
+        while(*arg==' ') ++arg;
+        emit_symbols=consume_option(&arg,"-d ");
+        if(emit_symbols) while(*arg==' ') ++arg;
         int run=consume_option(&arg,"--run ");
         int debug=!run && consume_option(&arg,"--debug ");
-        if(!run && !debug) consume_option(&arg,"--build ");
-        if(path_fields(arg) && compile() && (run || debug)) execute(debug);
+        int single=run || debug || consume_option(&arg,"--build ");
+        const char *p=arg;
+        while(*p && *p!=',') ++p;
+        /* Explicit native options always consume one whole path. */
+        int ready=single || !*p ? path_fields(arg) : classic_fields(arg,&run,&debug);
+        if(ready && compile() && (run || debug)) execute(debug);
     } else path_fields("/EXAMPLE.ASM");
     draw();
     for(;;) {
@@ -186,7 +246,8 @@ void fasm_ui(const char *arg) {
             int pos=click_event();
             if(pos<0) continue;
             int x=pos&65535,y=pos>>16;
-            if(y>=3 && y<74) {
+            if(y>=78 && y<93 && x>=5 && x<181) emit_symbols=!emit_symbols;
+            else if(y>=3 && y<74) {
                 int row=(y-3)/25;
                 if(x>=72 && x<362) editing=row;
                 else if(x>=369) {

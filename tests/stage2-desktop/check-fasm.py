@@ -21,6 +21,16 @@ db 0CCh
 done: ret
 """
 expected=bytes.fromhex('55 48 b8 88 77 66 55 44 33 22 11 66 0f 3a 44 c1 01 eb 01 cc c3')
+trace_source="""use64
+org 100400000h
+constant64 = 90h
+begin64:
+    db constant64
+.step:
+    cld
+finish64:
+    ret
+"""
 
 
 def prepare(disk):
@@ -33,6 +43,9 @@ def prepare(disk):
         nested=Path(tmp)/'native.inc'
         nested.write_text('use64\n')
         manifest[long_header]=str(nested)
+        trace=Path(tmp)/'trace.asm'
+        trace.write_text(trace_source)
+        manifest['/SRC/TRACE.ASM']=str(trace)
         disk.write_bytes(b['build_image'](manifest=manifest)[0])
 
 
@@ -53,12 +66,26 @@ def check(art,disk):
     debug=runpy.run_path(str(Path(__file__).with_name('check-koldbg.py')))
     def keys(*names):
         for name in names: d.key(name)
+    def classic_command(args):
+        d.click(32,754)
+        d.click(100,699)
+        d.wait('Run',lambda f:any(debug['matches'](f,x,y,'Open a program',
+                bytes.fromhex('ade8f4'),bytes.fromhex('182532'))
+                for x,y in ((214,252),(342,372))))
+        mapping={'/':'slash','.':'dot',',':'comma',' ':'spc','-':'minus'}
+        for c in '/sys/develop/fasm '+args:
+            d.key(mapping.get(c,c))
+        d.key('ret')
     def debugger(path):
         def stopped(frame,offset,ink):
             return (debug['status'](frame,'Suspended') and
                     debug['matches'](frame,424,86,path,debug['SILVER'],debug['BACK']) and
                     debug['matches'](frame,128,111,f'{0x100400000+offset:016X}',ink,debug['BACK']))
         d.wait('KolDbg suspended at '+path,lambda f:stopped(f,24,debug['SILVER']),timeout=60)
+        if path=='/EXAMPLE.BIN':
+            keys('shift-slash','spc',*'start','ret')
+            d.wait('KolDbg resolves start from compiler-generated DBG',lambda f:
+                   debug['log'](f,'= 0000000100400018h'))
         d.key('f7')  # the sample starts with CLD
         d.wait('step first instruction',lambda f:stopped(f,25,debug['YELLOW']))
         keys(*'terminate','ret')
@@ -67,7 +94,13 @@ def check(art,disk):
         msg('Debugger started')
     d.click(921,93);d.click(921,93);d.move(708,550)
     msg('flat assembler  version g.',104)
+    d.click(162,259)
+    d.move(708,550)
+    d.wait('Generate debug information selected',lambda f:h['pixels'](f,[(162,259)])==((0,0,0),))
     d.click(555,187);msg('Assembly successful')
+    example_map=read('EXAMPLE.DBG')
+    assert b'0x100400018 start\r\n' in example_map,example_map[:512]
+    assert b'0x100600000 pixels\r\n' in example_map,example_map[:512]
     native=read('EXAMPLE.BIN')
     assert native==read('PROGRAMS/EXAMPLE.BIN') and native.startswith(b'K64APP01')
     d.click(555,212);d.move(708,550)
@@ -79,12 +112,33 @@ def check(art,disk):
     debugger('/EXAMPLE.BIN')
     field(0,'custom.asm');field(1,'result.bin');d.key('f5');msg('Assembly successful')
     assert read('RESULT.BIN')==expected
+    custom_map=read('RESULT.DBG')
+    assert b'0x14 done\r\n' in custom_map,custom_map[:512]
     d.key('f7')
     msg('Run and Debug require a native K64APP01 executable')
     field(0,'bad.asm');d.key('f5');msg('Assembly failed')
     assert read('RESULT.BIN')==expected
+    assert read('RESULT.DBG')==custom_map
     field(0,'example.asm');d.key('f5');msg('Assembly successful')
     assert read('RESULT.BIN')==native
+    d.key('esc')
+    classic_command('-d trace.asm,probe.bin,/src/')
+    msg('Assembly successful')
+    assert read('SRC/PROBE.BIN')==bytes.fromhex('90 fc c3')
+    symbols=read('SRC/PROBE.DBG')
+    # Only labels belong here, including qualified local labels. Check the
+    # 64-bit addresses and CRLF framing independently of traversal order.
+    assert sorted(symbols.split(b'\r\n'))==[
+        b'', b'0x100400000 begin64', b'0x100400001 begin64.step', b'0x100400002 finish64'
+    ], symbols[:512]
+    assert symbols.endswith(b'\r\n')
+    d.key('esc')
+    classic_command('example.asm,launch.bin,/,run')
+    d.wait('classic FASM ,run launches output',lambda f:text(f,sample,120,135,0x224466),timeout=60)
+    assert read('LAUNCH.BIN')==native
+    d.key('esc')
+    msg('Program started')
+    print('PASS: FASM comma arguments, directory, 64-bit DBG labels and ,run')
     # Start with an unnamed copy to exercise the deferred Save As path.
     d.key('esc')
     d.click(34,92);d.click(34,92)
