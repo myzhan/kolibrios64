@@ -16,6 +16,7 @@ long_name = 'Long example file.txt'
 def fixture(bad=''):
     # Two reserved sectors, two FATs and a non-sector-aligned root table.
     raw = bytearray(64*512)
+    raw[3:11] = b'KOLIBRI '
     struct.pack_into('<HBHBHHBH', raw, 11, 512, 1, 2, 2, 17, 64, 0xf0, 1)
     raw[510:512] = b'\x55\xaa'
     for sector in (2, 3):
@@ -54,6 +55,23 @@ def fixture(bad=''):
         part = payload[512*i:512*i+512]
         off = (4+c)*512
         raw[off:off+len(part)] = part
+    if bad in ('legacy','alias','padding'):
+        # DOS-only tools rename just the 8.3 entry. Neither VFAT slot
+        # was modified, so their mutual consistency remains intact.
+        raw[11*512+32:11*512+43] = b'RENAMED BIN'
+        # Some writers use FFFF immediately after the last character.
+        legacy = 'Old file.txt'.encode('utf-16le').ljust(26,b'\xff')
+        short = b'OLDFIL~1TXT'
+        value = 0
+        for b in short:
+            value = (((value&1)<<7)+(value>>1)+b)&255
+        struct.pack_into('<B10sBBB12sH4s',raw,2176,0x41,legacy[:10],15,0,value,legacy[10:22],0,legacy[22:])
+        entry(2208,short,32)
+        if bad=='alias':
+            raw[11*512+32] = ord('/')
+        if bad=='padding':
+            # FFFF embedded in a name must not silently truncate it.
+            struct.pack_into('<H',raw,2176+3,0xffff)
     if bad=='geometry':
         struct.pack_into('<H',raw,19,65535)
     if bad=='checksum':
@@ -71,11 +89,14 @@ run -c /programs/unimg.bin /shared.img /shared
 run -c /programs/unimg.bin /escape.img /unsafe
 run -c /programs/unimg.bin /broken.img /broken
 run -c /programs/unimg.bin /sum.img /checksum
+run -c /programs/unimg.bin /alias.img /alias
+run -c /programs/unimg.bin /pad.img /padding
 run -c /programs/unimg.bin "/long name.img" "/output dir/sub"
 """
     with tempfile.TemporaryDirectory() as tmp:
         for name, raw in [('SETTINGS/.shell',script),('Long Name.img',fixture()),
-                          ('OK.IMG',fixture()),('BAD.IMG',fixture('loop')),
+                          ('OK.IMG',fixture()),('BAD.IMG',fixture('loop')),('OLD.IMG',fixture('legacy')),
+                          ('ALIAS.IMG',fixture('alias')),('PAD.IMG',fixture('padding')),
                           ('BROKEN.IMG',fixture('geometry')),('SUM.IMG',fixture('checksum')),
                           ('SHARED.IMG',fixture('shared')),('ESCAPE.IMG',fixture('escape'))]:
             file = Path(tmp)/Path(name).name
@@ -93,7 +114,7 @@ match = helpers['mp3info']['matches']
 
 def report(s):
     return lambda f: any(match(f,x,y+16*i,s,bytes.fromhex('e9edf2'),bytes.fromhex('10171f'))
-                         for x,y in ((204,234),(332,354)) for i in range(17))
+                         for x,y in ((204,234),(332,354),(332,350)) for i in range(17))
 
 
 def check(fs, prefix):
@@ -103,8 +124,18 @@ def check(fs, prefix):
     assert fs.read(prefix+'/ТЕСТ.TXT') == b''
 
 
+helpers['run_command'](ui,'unimg /old.img /old')
+ui.wait('legacy alias fallback', report('Used short names: 1'))
+ui.wait('destination', report('Unpacked to /old'))
+legacy = fat(disk.read_bytes(),long_names=True)
+assert legacy.read('/OLD/DIR/RENAMED.BIN') == payload
+assert legacy.read('/OLD/Old file.txt') == b''
+assert long_name not in {e.name for e in legacy.readdir('/OLD/DIR')}
+ui.wait('legacy exit', report('[Program exited] Status 0'))
+ui.key('esc')
 helpers['run_command'](ui,'unimg /bad.img /failed -e')
 ui.wait('bad chain', report('Error in Fat12: Invalid or shared cluster'))
+ui.wait('cluster size', report('Bytes per cluster: 512'))
 ui.wait('failed -e retains terminal', report('[Program exited] Status 1'))
 ui.key('esc')
 points = [(x,400) for x in range(360,750,17)]
@@ -121,5 +152,5 @@ ui.wait('batch complete', report('0:/> '), timeout=55)
 fs = fat(disk.read_bytes(),long_names=True)
 assert fs.read('/PROOF.DAT') == payload
 check(fs,'/output dir/sub')
-assert not {'UNSAFE','SHARED','FAILED','BROKEN','CHECKSUM'} & {e.name.upper() for e in fs.root()}
-print('PASS UnImg fragmented files, LFN across directories, invalid chains, traversal and -e')
+assert not {'UNSAFE','SHARED','FAILED','BROKEN','CHECKSUM','ALIAS','PADDING'} & {e.name.upper() for e in fs.root()}
+print('PASS UnImg fragmented files, LFN across clusters, DOS rename, FFFF padding, invalid chains, traversal and -e')

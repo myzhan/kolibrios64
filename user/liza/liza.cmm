@@ -15,7 +15,8 @@ struct Letter {
     char sender[256],recipient[256],date[128],subject[256],body[65536];
 };
 Letter letter;
-enum { MAX_MAIL=2048, MAX_BYTES=2097152, VISIBLE=8, BODY_ROWS=10 };
+enum { MAX_MAIL=2048, MAX_BYTES=2097152 };
+int visible=8;
 struct Entry { dword size; char title[96]; };
 Entry entries[MAX_MAIL];
 int mailbox, selected, first, count, loaded=-1, scroll, local_file;

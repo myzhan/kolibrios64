@@ -142,7 +142,7 @@ static void Retrieve(int index)
     IF (busy || index<0 || index>=count || local_file) RETURN;
     selected=index;
     IF (selected<first) first=selected;
-    IF (selected>=first+VISIBLE) first=selected-VISIBLE+1;
+    IF (selected>=first+visible) first=selected-visible+1;
     loaded=-1;
     scroll=raw_size=line_start=0;
     IF (entries[index].size>=MAX_BYTES) {status_text="Letter too large (2 MiB limit)."; RETURN;}

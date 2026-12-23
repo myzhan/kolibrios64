@@ -31,9 +31,14 @@ class Peer(socketserver.StreamRequestHandler):
     def handle(self):
         self.request.settimeout(60)
         self.wfile.write(b'+OK ready\r\n')
-        replies = {b'USER reader': b'+OK', b'PASS fixture': b'+OK', b'STAT': b'+OK 2 500',
-                   b'LIST': b'+OK\r\n1 120\r\n2 380\r\n.', b'QUIT': b'+OK'}
-        for number, mail in enumerate((FIRST, SECOND), 1):
+        letters = [FIRST, SECOND] + [
+            f'Subject: Extra {n}\r\n\r\nMessage {n}\r\n'.encode() for n in range(3,7)]
+        sizes = [len(mail) for mail in letters]
+        listing = b''.join(f'{i} {size}\r\n'.encode() for i,size in enumerate(sizes,1))
+        replies = {b'USER reader': b'+OK', b'PASS fixture': b'+OK',
+                   b'STAT': f'+OK {len(letters)} {sum(sizes)}'.encode(),
+                   b'LIST': b'+OK\r\n'+listing+b'.', b'QUIT': b'+OK'}
+        for number, mail in enumerate(letters, 1):
             replies[f'RETR {number}'.encode()] = b'+OK\r\n'+mail.replace(b'\n.', b'\n..')+b'.'
         while line := self.rfile.readline(512):
             command = line.rstrip(b'\r\n')
@@ -106,6 +111,29 @@ def check(work, bin_dir, peer):
         label('Second',276,398,bg='f4f5f6')
         ui.key('pgdn')
         label('Last page')
+        # Shrink the list to four rows. The enlarged preview can show
+        # fourteen lines, so the previous last-page offset clamps to six.
+        ui.drag((510,347),(510,275))
+        ui.move(900,650)
+        label('Second',276,326,bg='f4f5f6')
+        label('Last page',y=414)
+        ui.key('pgup')
+        label('New letter',y=350)
+        ui.drag((803,375),(803,550))
+        ui.move(900,650)
+        label('Last page',y=414)
+        # Inspect the end of the inbox without downloading or selecting.
+        ui.drag((803,225),(803,267))
+        ui.move(900,650)
+        label('(no subject)',273,202,'000000')
+        label('Second',276,326,bg='f4f5f6')
+        label('Last page',y=414)
+        assert peer.commands.count(b'RETR') == 3, peer.commands
+        # Restore the divider. All six messages fit again.
+        ui.drag((510,275),(510,347))
+        ui.move(900,650)
+        label('Second',273,220,'000000','eeeeee')
+        label('Second',276,398,bg='f4f5f6')
         ui.key('f2')
 
         def saved(_):
@@ -115,7 +143,7 @@ def check(work, bin_dir, peer):
             except fat['Fat32Error']:
                 return False
         ui.wait('save without overwrite',saved)
-        print('PASS POP3 login, refresh, dot unstuffing, multipart, paging and exact EML save')
+        print('PASS POP3 login, refresh, dot unstuffing, multipart, split panes, independent scrolling and exact EML save')
 
 
 if __name__ == '__main__':

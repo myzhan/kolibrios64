@@ -25,10 +25,14 @@ od_filter filter2={80,"BMP\0PNG\0PNM\0PPM\0PGM\0GIF\0JPG\0JPEG\0JPE\0ICO\0CUR\0T
 #define COL_BUTTON 0x181818
 #define COL_BUTTON_TEXT 0x18a2cc
 
-enum { OPEN_IMAGE=10,TOOL_EXPORT,TOOL_COLOR_DEPTH,TOOL_FLIP_ROTATE,TOOL_SCALE,
+enum { OPEN_IMAGE=10,TOOL_EXPORT,TOOL_COLOR_DEPTH,TOOL_FLIP_ROTATE,TOOL_SCALE,TOOL_CROP,CANCEL_CROP,
        FLIP_H,FLIP_V,TURN_L,TURN_R,APPLY,SAVE_PNG,SAVE_PNM,SAVE_BMP,EXPORT_FILE,PREVIOUS_FRAME,PLAY_PAUSE,NEXT_FRAME,DEPTH=40 };
 libimg_image icons18,icons18a,main_image;
 int active_tool,saving_type;
+// data.h's TOOL_CROP. Store the inclusive endpoints in image coordinates,
+// so scrolling and resizing never move the selected source pixels.
+int crop_start_x,crop_start_y,crop_x,crop_y,crop_w,crop_h;
+bool crop_drag;
 int frame_index,frame_count;
 bool playing;
 qword frame_deadline;
@@ -102,6 +106,21 @@ void draw_active_panel() {
         draw_tool_btn(SAVE_BMP,340,7,-1,"BMP",saving_type==SAVE_BMP);
         if (saving_type) draw_tool_btn(EXPORT_FILE,405,7,53,"Export",false);
         break;
+    case TOOL_CROP:
+        panel_text(175,"Crop");
+        if (crop_w) {
+            strcpy(#info,itoa(crop_x));
+            strcat(#info,",");
+            strcat(#info,itoa(crop_y));
+            strcat(#info,"  ");
+            strcat(#info,itoa(crop_w));
+            strcat(#info,"x");
+            strcat(#info,itoa(crop_h));
+            panel_text(226,info);
+            draw_tool_btn(APPLY,545,7,-1,"Apply",false);
+        } else panel_text(226,"Drag to select pixels");
+        draw_tool_btn(CANCEL_CROP,451,7,-1,"Cancel",false);
+        break;
     case TOOL_COLOR_DEPTH:
         panel_text(175,"Color depth");
         draw_tool_btn(DEPTH+IMAGE_BPP24,276,7,-1,"24",main_image.type==IMAGE_BPP24);
@@ -130,6 +149,10 @@ void draw_active_panel() {
     }
 }
 void draw_status_bar() {
+    if (active_tool==TOOL_CROP && !message) {
+        WriteText(166,win_h-18,0x90,COL_WORK_TEXT,"Enter applies. Right-click moves the far corner.");
+        return;
+    }
     if (message) {
         WriteText(166,win_h-18,0x90,COL_BUTTON_TEXT,message);
         return;
@@ -145,6 +168,19 @@ void draw_status_bar() {
     DrawPathUTF8(326,win_h-18,win_w-334,1,COL_BUTTON_TEXT,current_path);
 }
 
+void draw_crop() {
+    if (active_tool!=TOOL_CROP || !crop_w) return;
+    int x=crop_x-scroll_x,y=crop_y-scroll_y;
+    int last_x=x+crop_w-1,last_y=y+crop_h-1;
+    if (x>=canvas_w || y>=canvas_h || last_x<0 || last_y<0) return;
+    int left=bound(x,canvas_w-1),top=bound(y,canvas_h-1);
+    int w=bound(last_x,canvas_w-1)-left+1,h=bound(last_y,canvas_h-1)-top+1;
+    if (x>=0) DrawBar(163+x,CANVASY+top,1,h,COL_BUTTON_TEXT);
+    if (last_x<canvas_w) DrawBar(163+last_x,CANVASY+top,1,h,COL_BUTTON_TEXT);
+    if (y>=0) DrawBar(163+left,CANVASY+y,w,1,COL_BUTTON_TEXT);
+    if (last_y<canvas_h) DrawBar(163+left,CANVASY+last_y,w,1,COL_BUTTON_TEXT);
+}
+
 void draw_canvas() {
     canvas_w=win_w-CANVASX-2;
     canvas_h=win_h-CANVASY-STATUSBAR_H-1;
@@ -157,6 +193,7 @@ void draw_canvas() {
     DrawBar(163,CANVASY,canvas_w,canvas_h,COL_DARK);
     if (!main_image.image) return;
     img_draw stdcall(main_image.image,163,CANVASY,canvas_w,canvas_h,scroll_x,scroll_y);
+    draw_crop();
     if ((int)main_image.w>canvas_w) {
         scroll_h.max_area=main_image.w;
         scroll_h.cur_area=scroll_h.size_x=canvas_w;
@@ -191,16 +228,17 @@ void draw_window() {
         draw_tool_btn(TOOL_COLOR_DEPTH,PAD,136,52,"Color depth ",active_tool==TOOL_COLOR_DEPTH);
         draw_tool_btn(TOOL_FLIP_ROTATE,PAD,170,36,"Flip/Rotate ",active_tool==TOOL_FLIP_ROTATE);
         draw_tool_btn(TOOL_SCALE,PAD,204,6,"Scale       ",active_tool==TOOL_SCALE);
+        draw_tool_btn(TOOL_CROP,PAD,238,46,"Crop  Ctrl+K",active_tool==TOOL_CROP);
     }
     if (frame_count>1) {
         char label[40];
         strcpy(#label,itoa(frame_index));
         strcat(#label," / ");
         strcat(#label,itoa(frame_count));
-        WriteText(18,246,0x90,COL_WORK_TEXT,label);
-        draw_tool_btn(PREVIOUS_FRAME,13,270,-1,"<",false);
-        draw_tool_btn(PLAY_PAUSE,44,270,-1,playing ? "Pause" : "Play ",playing);
-        draw_tool_btn(NEXT_FRAME,108,270,-1,">",false);
+        WriteText(18,268,0x90,COL_WORK_TEXT,label);
+        draw_tool_btn(PREVIOUS_FRAME,13,287,-1,"<",false);
+        draw_tool_btn(PLAY_PAUSE,44,287,-1,playing ? "Pause" : "Play ",playing);
+        draw_tool_btn(NEXT_FRAME,108,287,-1,">",false);
     }
     draw_active_panel();
     draw_canvas();
@@ -298,21 +336,28 @@ void adjust_ratio() {
     edit_box_set_text stdcall(width ? #edit_h : #edit_w,other>65535 ? "" : itoa(other ? other : 1));
 }
 void event_scale() {
-    int w=dimension(text_w),h=dimension(text_h);
+    bool crop=active_tool==TOOL_CROP;
+    if (crop && !crop_w) return;
+    int w=crop ? crop_w : dimension(text_w),h=crop ? crop_h : dimension(text_h);
     if (!w || !h) { message="Invalid dimensions"; return; }
     addr scaled;
-    img_scale stdcall(main_image.image,0,0,main_image.w,main_image.h,0,
-        LIBIMG_SCALE_STRETCH,LIBIMG_INTER_DEFAULT,w,h);
+    // libimg maps the rectangle over every frame. A 1:1 pixel copy
+    // must not interpolate, even when an edge is only one pixel wide.
+    img_scale stdcall(main_image.image,crop ? crop_x : 0,crop ? crop_y : 0,
+        crop ? crop_w : main_image.w,crop ? crop_h : main_image.h,0,
+        LIBIMG_SCALE_STRETCH,crop ? LIBIMG_INTER_NONE : LIBIMG_INTER_DEFAULT,w,h);
     scaled=EAX;
-    if (!scaled) { message="Unable to scale image"; return; }
+    if (!scaled) { message=crop ? "Unable to crop image" : "Unable to scale image"; return; }
     img_destroy stdcall(main_image.image);
     main_image.image=scaled;
     index_animation();
     main_image.set_vars();
     scroll_x=scroll_y=0;
+    if (crop) active_tool=0;
 }
 void command(int id) {
     message=NULL;
+    crop_drag=false;
     if (id==1) ExitProcess();
     if (frame_count>1 && id==PLAY_PAUSE) {
         playing=!playing;
@@ -326,7 +371,9 @@ void command(int id) {
     }
     if (id==OPEN_IMAGE) { event_open(); return; }
     if (!main_image.image) return;
-    if (id>=TOOL_EXPORT && id<=TOOL_SCALE) {
+    if (id==CANCEL_CROP) { active_tool=0;return; }
+    if (id>=TOOL_EXPORT && id<=TOOL_CROP) {
+        crop_w=crop_h=0;
         active_tool=id;
         if (id==TOOL_SCALE) set_text_scale_edits();
     } else if (id==FLIP_H || id==FLIP_V) {
@@ -351,13 +398,16 @@ void command(int id) {
 void keyboard() {
     GetKeys();
     int k=key_scancode;
+    if (k==SCAN_CODE_ESC && active_tool==TOOL_CROP) {command(CANCEL_CROP);return;}
     if (k==SCAN_CODE_ESC) ExitProcess();
+    if (active_tool==TOOL_CROP && k==SCAN_CODE_ENTER) {command(APPLY);return;}
     if (frame_count>1) {
         if (k==57) { command(PLAY_PAUSE); return; }
         if (k==73 || k==81) { command(k==73 ? PREVIOUS_FRAME : NEXT_FRAME); return; }
     }
     if (key_modifier&(KEY_LCTRL|KEY_RCTRL)) {
         if (k==24) { command(OPEN_IMAGE); return; }
+        if (k==37) { command(TOOL_CROP); return; }
         if (k==31) { command(TOOL_EXPORT); return; }
         if (active_tool==TOOL_FLIP_ROTATE) {
             if (k==35) command(FLIP_H);
@@ -384,8 +434,39 @@ void keyboard() {
     if (k==75) scroll_x-=25;
     if (k==77) scroll_x+=25;
 }
+bool crop_pointer() {
+    int x=mouse.x-163,y=mouse.y-CANVASY;
+    if (mouse.down) {
+        crop_drag=false;
+        if (x<0 || x>=canvas_w || y<0 || y>=canvas_h) return false;
+        if (x+scroll_x>=(int)main_image.w || y+scroll_y>=(int)main_image.h) return false;
+        // Right-click sets the far corner after panning a large image.
+        if (mouse.lkm) {
+            crop_drag=true;
+            crop_start_x=x+scroll_x;
+            crop_start_y=y+scroll_y;
+        } else if (!mouse.pkm || !crop_w) return false;
+        playing=false;
+        message=NULL;
+    } else {
+        // Only motion needs an active drag. A right press updates the
+        // opposite corner once without arming a new drag.
+        if (!crop_drag) return false;
+        if (!(mouse.buttons&1)) {crop_drag=false;return true;}
+    }
+    x=bound(scroll_x+bound(x,canvas_w-1),(int)main_image.w-1);
+    y=bound(scroll_y+bound(y,canvas_h-1),(int)main_image.h-1);
+    crop_x=x<crop_start_x ? x : crop_start_x;
+    crop_y=y<crop_start_y ? y : crop_start_y;
+    crop_w=x+crop_start_x-2*crop_x+1;
+    crop_h=y+crop_start_y-2*crop_y+1;
+    draw_window();
+    return true;
+}
+
 void pointer() {
     mouse.get();
+    if (active_tool==TOOL_CROP && crop_pointer()) return;
     if (active_tool==TOOL_SCALE) {
         edit_box_mouse stdcall(#edit_w);
         edit_box_mouse stdcall(#edit_h);

@@ -104,6 +104,7 @@ run_qemu_desktop() {
     run_check diff python3 tests/stage2-desktop/check-diff.py --bin-dir "$bin"
     run_check notes-clipview python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notes clipview
     run_check cmm-tools python3 tests/stage2-desktop/check-cmm-tools.py --bin-dir "$bin"
+    run_check imgedit python3 tests/stage2-desktop/check-imgedit.py --bin-dir "$bin"
     run_check liza python3 tests/stage2-desktop/check-liza.py --bin-dir "$bin"
     run_check cmm-experiments-guest python3 tests/stage2-desktop/check-cmm-experiments.py --bin-dir "$bin" --guest
     run_check cmm-experiments python3 tests/stage2-desktop/check-cmm-experiments.py --bin-dir "$bin"

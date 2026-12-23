@@ -11,7 +11,7 @@
 #define field(s,v) print_field((addr)(s),v)
 
 addr img_ptr, input, destination, error;
-dword img_sz, clusters, total;
+dword img_sz, clusters, total, short_fallbacks;
 int bps, spc, rsc, nfat, mre, spf, bpc;
 int fat_off, root_off, data_off;
 byte seen[4086];
@@ -148,13 +148,28 @@ int fat12__open()
 
 void GetImageInfo()
 {
+    // The BPB OEM field is exactly eight bytes, not a console string.
+    char internal[9];
+    int n=8;
+    for (int i=0; i<8; i++) {
+        byte b=fat_u8(3+i);
+        internal[i]=b>=32 && b<127 ? b : b ? '?' : ' ';
+    }
+    while (n && internal[n-1]==' ') n--;
+    internal[n]=0;
+    print_text("Internal name: ");
+    if (n) print_text(#internal);
+    else print_text("-");
+    print_text("\n");
     field("Bytes per sector: ",bps);
     field("Sectors per cluster: ",spc);
+    field("Bytes per cluster: ",bps*spc);
     field("Reserved sector count: ",rsc);
     field("Number of FATs: ",nfat);
     field("Max root entries: ",mre);
     field("Total sectors: ",total);
     field("Sectors per FAT: ",spf);
+    if (!data_off) return;
     field("First FAT: ",fat_off);
     field("Root directory: ",root_off);
     field("Data region: ",data_off);
@@ -283,7 +298,9 @@ void get_lfn_chars(int off, addr out)
     }
 }
 
-int long_name(int off, addr lfn_buf, int count, checksum)
+// A DOS rename updates only the 8.3 record. The preceding VFAT slots
+// still agree with each other, but now refer to the old file name.
+int lfn_matches(int off, checksum)
 {
     int sum = 0;
     int hi, i;
@@ -295,10 +312,22 @@ int long_name(int off, addr lfn_buf, int count, checksum)
         sum = sum + fat_u8(off+i);
         sum = sum & 0xFF;
     }
-    if (sum!=checksum) return fail("Invalid name checksum");
-    for (i=0; i<count; i++) {
+    return sum==checksum;
+}
+
+int long_name(addr lfn_buf, int count)
+{
+    for (int i=0; i<count; i++) {
         dword u = DSWORD[lfn_buf+i*2];
+        // Some legacy writers pad with FFFF without inserting a NUL.
         if (!u) break;
+        if (u==0xFFFF) {
+            for (int j=i+1; j<count; j++) {
+                word pad=DSWORD[lfn_buf+j*2];
+                if (pad && pad!=0xFFFF) return fail("Invalid long name padding");
+            }
+            break;
+        }
         if (u>=0xD800) && (u<=0xDBFF) {
             if (++i>=count) return fail("Invalid UTF-16");
             dword low = DSWORD[lfn_buf+i*2];
@@ -350,9 +379,12 @@ int handle_entry(int off, addr lfn_buf, int count, checksum, depth)
         cur_path[cur_path_len] = 0;
     }
     int start = cur_path_len;
-    if (count) {
-        if (!long_name(off,lfn_buf,count,checksum)) return 0;
-    } else if (!entry_short_name(off)) return 0;
+    if (count && lfn_matches(off,checksum) && DSWORD[lfn_buf] && DSWORD[lfn_buf]!=0xFFFF) {
+        if (!long_name(lfn_buf,count)) return 0;
+    } else {
+        if (!entry_short_name(off)) return 0;
+        if (count && writing) short_fallbacks++;
+    }
     if (cur_path_len==start || cur_path[cur_path_len-1]=='.' || cur_path[cur_path_len-1]==' ')
         return fail("Invalid path component");
 
@@ -431,6 +463,7 @@ int handle_folder(int cluster, depth)
 
 void main()
 {
+    int valid;
     exit_status = 1;
     if (parse(#param)<0) {
         print_text("Usage: unimg image [output/folder] [-e]\n-e: Exit on success\n");
@@ -439,14 +472,19 @@ void main()
     print_text("File: ");
     print_text(input);
     print_text("\n");
-    if (!load_image()) || (!fat12__open()) goto bad;
+    if (!load_image()) goto bad;
+    valid=fat12__open();
     GetImageInfo();
+    if (!valid) goto bad;
 
     // Validate all reachable entries before creating any output.
     for (writing=0; writing<=1; writing++) {
         for (int i=0; i<4086; i++) seen[i] = 0;
         if (!output_root()) || (!handle_folder(0,0)) goto bad;
     }
+    if (short_fallbacks) field("Used short names: ",short_fallbacks);
+    print_text("Unpacked to ");
+    print_text(#cur_path);
     print_text("\nDONE!\n");
     exit_status = 0;
     return;
