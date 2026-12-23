@@ -52,7 +52,7 @@ static void *reserveBytes(dword size)
     RETURN out;
 }
 
-static Value symbol(const char *s) { RETURN {TSymbol,(addr)s}; }
+static Value symbol(const char *s) { RETURN (Value){TSymbol,(addr)s}; }
 static Value nilValue() { RETURN symbol("NIL"); }
 
 static Binding *lookup(const char *name,bool create)
@@ -79,7 +79,7 @@ static void initFunctionLisp()
     FOR (dword i=0; i<sizeof(ids); ++i) {
         Binding *b=lookup(names[i],true);
         IF (!b) RETURN;
-        b->value={Proc,ids[i]};
+        b->value=(Value){Proc,ids[i]};
     }
 }
 
@@ -136,7 +136,7 @@ static Value readString()
     IF (!*cursor) { problem="Unterminated string"; RETURN nilValue(); }
     ++cursor;
     *token++=0;
-    RETURN {TString,(addr)start};
+    RETURN (Value){TString,(addr)start};
 }
 
 static Value atom()
@@ -154,7 +154,7 @@ static Value atom()
     IF (*p<'0' || *p>'9') RETURN symbol(start);
     dword n=0;
     WHILE (*p>='0' && *p<='9') n=n*10+(*p++-'0');
-    RETURN {TNumber,negative ? 0u-n : n};
+    RETURN (Value){TNumber,negative ? 0u-n : n};
 }
 
 // Only the implicit REPL list may end at EOF without a closing parenthesis.
@@ -181,7 +181,7 @@ static Value tree(dword depth)
         } ELSE n->value=atom();
         IF (problem) BREAK;
     }
-    RETURN {TList,(addr)head};
+    RETURN (Value){TList,(addr)head};
 }
 
 static void display(Value v)
@@ -211,11 +211,11 @@ static bool readLine(char *dst,dword capacity)
 static Value applyProcedure(addr id,Node *args)
 {
     SWITCH (id) {
-        CASE Test: RETURN {TString,(addr)"ZZZ"};
+        CASE Test: RETURN (Value){TString,(addr)"ZZZ"};
         CASE ReadInput: {
             consoleInit();
             char *s=(char *)reserveBytes(102);
-            IF (s && readLine(s,102)) RETURN {TString,(addr)s};
+            IF (s && readLine(s,102)) RETURN (Value){TString,(addr)s};
             BREAK;
         }
         CASE PrintArgs:
@@ -259,7 +259,7 @@ static Value applyProcedure(addr id,Node *args)
                 dword n=number(a->value);
                 sum+=id==Add ? n : 0u-n;
             }
-            RETURN {TNumber,sum};
+            RETURN (Value){TNumber,sum};
         }
         CASE Equal:
             IF (!args) { problem="*** - EVAL: too few arguments given to =: (=)"; BREAK; }

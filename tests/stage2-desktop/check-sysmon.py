@@ -73,6 +73,71 @@ def check(work, bin_dir):
              text(f, 484, 414, 'Disk 1: 0 MB free of 0 MB') and
              text(f, 484, 463, 'Disk 2: 127 MB free of 128 MB'))
         wait('stock-filter-setting', lambda f: text(f, 184, 546, '[x] System', 'e2e4e8'))
+        # At the minimum height all K64 task slots fit on one page.
+        # Capture the actual PID, since the guest chooses it at boot.
+        first = []
+
+        def first_process(frame):
+            if not (text(frame,180,509,'PID ','e2e4e8')
+                    and text(frame,338,509,'Threads ','e2e4e8')
+                    and HW['crop'](frame,179,170,1,1)==bytes.fromhex('67cceb')):
+                return False
+            first.append(HW['crop'](frame,180,509,152,16))
+            return True
+
+        def same_pid(frame):
+            return HW['crop'](frame,180,509,152,16)==first[0]
+
+        wait('first-pid', first_process)
+        ui.key('pgdn')
+        wait('page-last', lambda f: not same_pid(f) and text(f,180,509,'PID ','e2e4e8'))
+        ui.key('pgup')
+        wait('page-first', same_pid)
+
+        def order(x, arrow):
+            return lambda f: text(f,x,136,arrow) and same_pid(f)
+
+        digits = {HW['glyph_line'](ch, bytes.fromhex('121212'), bytes.fromhex(bg)): ch
+                  for bg in ('67cceb', 'ffffff', 'f0f0f0') for ch in '0123456789 '}
+
+        def ram_order(frame, descending):
+            if not order(366,'v' if descending else '^')(frame):
+                return False
+            values = []
+            for i in range(11):
+                strip = HW['crop'](frame,310,172+25*i,72,16)
+                value = ''.join(digits.get(b''.join(strip[j:j+24] for j in
+                                range(x,len(strip),216)), '?') for x in range(0,216,24))
+                if not value.strip():
+                    break
+                if '?' in value:
+                    return False
+                amount = int(value.replace(' ', ''))
+                if value != f'{amount:9,}'.replace(',', ' '):
+                    return False
+                values.append(amount)
+            return len(values)>=2 and values==sorted(values, reverse=descending)
+
+        ui.click(332,144)
+        ui.move(990,675)
+        wait('ram-descending', lambda f: ram_order(f,True))
+        ui.key('f2')
+        wait('ram-ascending', lambda f: ram_order(f,False))
+        ui.key('f3')
+        wait('cpu-descending', order(432,'v'))
+        ui.key('f1')
+        wait('name-ascending', order(244,'^'))
+        ui.key('f4')
+        wait('slot-order', lambda f: order(244,' ')(f) and
+             HW['crop'](f,179,170,1,1)==bytes.fromhex('67cceb'))
+        # The panel that launched SysMon is alive. Cancel without ever
+        # confirming a termination or interrupting the rest of the test.
+        ui.key('delete')
+        wait('confirm-pid', lambda f: text(f,199,451,'Terminate PID ','e2e4e8')
+             and text(f,336,472,'Cancel (Esc)','ffffff'))
+        ui.click(366,478)
+        ui.move(990,675)
+        wait('cancelled-termination', same_pid)
         ui.key('tab')
         ui.drag((857, 579), (945, 639))
         ui.move(990, 675)
@@ -133,7 +198,7 @@ def check(work, bin_dir):
             return False
 
         wait('syscall-probe', passed)
-    print('PASS: System Monitor, resize and APP.INI, scheduler cycles, FAT32 allocation and reclamation, EXT and exFAT volume meters')
+    print('PASS: System Monitor, page keys, column sorting, PID retention, cancel termination, resize and APP.INI, scheduler cycles, FAT32 allocation and reclamation, EXT and exFAT volume meters')
 
 
 if __name__ == '__main__':

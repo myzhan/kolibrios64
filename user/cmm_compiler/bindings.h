@@ -152,9 +152,7 @@ static long cmm_clip_count(qword *revision) {
 #define cmm_try_allocate malloc
 #define cmm_release free
 /* K64_CLIP_SLOTS */
-#undef cmm_length
-#undef cmm_try_allocate
-#undef cmm_release
+#define streq(a,b) (strcmp((const char *)(a),(const char *)(b))==0)
 static int PutPaletteImage(addr src,int w,int h,int x,int y,int bits,addr palette) {
     if (!src || w<1 || h<1 || w>65535 || h>65535) return 0;
     if (bits==1 || bits==2 || bits==4 || bits==8) {
@@ -192,13 +190,9 @@ static void PutImage(int x,int y,int w,int h,addr src) {
     PutPaletteImage(src,w,h,x,y,24,0);
 }
 extern void *memmove(void *,const void *,qword);
-#define cmm_release free
-#define cmm_try_allocate malloc
 #define memmov(d,s,n) memmove((void *)(d),(const void *)(s),n)
 /* K64_BACKGROUND */
 #undef memmov
-#undef cmm_release
-#undef cmm_try_allocate
 
 static int GetClientTop(void) { return (word)(CMM_CALL(13,161,0,0,0).extra>>16); }
 static int GetSkinHeight(void) { return skin_h; }
@@ -474,6 +468,8 @@ static struct {
     word *cells;
     int attached,width,height,cols,rows,x,y,left,top,head;
     dword flags;
+    int pending;
+    unsigned remaining,scalar,lead;
 } cmm_con;
 static int cmm_load_console(int library) {
     if (library!=libConsole) return -1;
@@ -521,6 +517,8 @@ static void con_init(int width,int height,int cols,int rows,const char *title) {
     free(cmm_con.cells);
     cmm_con.cells=0;
     cmm_con.flags=7;
+    cmm_con.pending=-1;
+    cmm_con.remaining=0;
     cmm_load_console(libConsole);
     if (cmm_con.attached) return;
     cmm_con.width=width<1 ? 80 : width>100 ? 100 : width;
@@ -643,7 +641,7 @@ static void con_write_asciiz(const char *text) {
 }
 static void con_exit(int close_now) {
     if (cmm_con.attached) { cmm_send("\033[0m",4); return; }
-    if (!close_now && cmm_con.cells) {
+    if (!close_now && cmm_con.cells && !(cmm_con.flags&CON_WINDOW_CLOSED)) {
         SetEventMask(EVM_REDRAW|EVM_KEY|EVM_BUTTON);
         for (;;) {
             int event=WaitEvent();
@@ -751,6 +749,23 @@ static long WaitProcess(long pid) {
     CmmResult r=CMM_CALL(10,11,pid,0,0);
     return r.value?r.value:r.extra;
 }
+typedef struct {
+    dword attributes,encoding;
+    qword created,accessed,modified,size;
+} CmmFileInfo;
+static void cmm_file_load(const char *path,addr *out,dword *size) {
+    CmmFileInfo info;
+    *out=0;
+    *size=0;
+    if (GetFileInfo(path,&info) || (info.attributes&0x18) || info.size>=0xffffffffUL) return;
+    byte *data=malloc(info.size+1);
+    if (!data) return;
+    if (info.size && ReadFile(0,info.size,data,path)) { free(data); return; }
+    data[info.size]=0;
+    *size=info.size;
+    *out=(addr)data;
+}
+#define cmm_read_file(path,out,size) cmm_file_load((const char *)(path),&(out),&(size))
 static bool file_exists(const char *path) {
     dword info[10];
     return GetFileInfo(path,info)==0;
@@ -1044,35 +1059,37 @@ static void con_printf(const char *fmt,...) {
     }
 }
 
-static int con_getch2(void) {
+static int con_read(bool block) {
+    if (cmm_con.pending>=0) return cmm_con.pending;
+    if (cmm_con.flags&CON_WINDOW_CLOSED) return -1;
     if (cmm_con.attached) {
-        byte ch;
-        unsigned remaining=0,scalar=0,lead=0;
+        // TERM delivers UTF-8. Keep an incomplete scalar over nonblocking polls.
         for (;;) {
-            if (CMM_CALL(14,0,&ch,1,0).value!=1) {
-                cmm_con.flags|=CON_WINDOW_CLOSED;
-                return 0;
+            byte ch;
+            long n=cmm_call(14,0,(addr)&ch,1,!block);
+            if (n==-12) return -1;
+            if (n!=1) { cmm_con.flags|=CON_WINDOW_CLOSED; return -1; }
+            if (cmm_con.remaining && (ch&192)==128) {
+                cmm_con.scalar=(cmm_con.scalar<<6)|(ch&63);
+                if (--cmm_con.remaining) continue;
+                if ((cmm_con.lead==3 && cmm_con.scalar<2048) || cmm_con.lead==4) return cmm_con.pending='?';
+                for (int i=0;i<128;i++) if (cmm_cp866[i]==cmm_con.scalar) return cmm_con.pending=128+i;
+                return cmm_con.pending='?';
             }
-            if (remaining && (ch&192)==128) {
-                scalar=(scalar<<6)|(ch&63);
-                if (--remaining) continue;
-                if (lead==4 || (lead==3 && scalar<2048)) return '?';
-                int i;
-                for (i=0;i<128;++i) if (cmm_cp866[i]==scalar) return 128+i;
-                return '?';
-            }
-            if (ch<128) return ch==10 ? 13 : ch;
-            if (ch<194 || ch>244) return '?';
-            lead=ch<224 ? 2 : ch<240 ? 3 : 4;
-            remaining=lead-1;
-            scalar=ch&(63>>remaining);
+            cmm_con.remaining=0;
+            if (ch<128) return cmm_con.pending=ch==10 ? 13 : ch;
+            if (ch<194 || ch>244) return cmm_con.pending='?';
+            cmm_con.lead=ch<224 ? 2 : ch<240 ? 3 : 4;
+            cmm_con.remaining=cmm_con.lead-1;
+            cmm_con.scalar=ch&(63>>cmm_con.remaining);
         }
     }
     for (;;) {
-        int event=WaitEvent();
+        int event=WaitEventTimeout(block ? -1 : 0);
+        if (!event && !block) return -1;
         if (event==evButton && GetButtonID()==1) {
             cmm_con.flags|=CON_WINDOW_CLOSED;
-            return 0;
+            return -1;
         }
         if (event==evReDraw) cmm_con_paint();
         if (event==evKey) {
@@ -1081,9 +1098,20 @@ static int con_getch2(void) {
             if (scan==1) ch=27;
             if (scan==28) ch=13;
             if (scan==14) ch=8;
-            return (scan<<8)|ch;
+            return cmm_con.pending=(scan<<8)|ch;
         }
     }
+}
+static int con_kbhit() { return con_read(false)>=0; }
+static int con_getch2() {
+    int key=con_read(true);
+    cmm_con.pending=-1;
+    return key<0 ? 0 : key;
+}
+static int con_getch() {
+    int key=con_getch2();
+    if (key && !(key&255)) cmm_con.pending=key>>8;
+    return key&255;
 }
 static addr cmm_gets(char *buf,dword size) {
     if (!buf || size<2) return 0;

@@ -3,7 +3,7 @@
 #include "../lib/obj/libini.h"
 
 #define T_APP_TITLE "System Monitor 1.42"
-#define T_PROC_HEADER "Process        RAM KB   CPU %"
+#define T_PROC_HEADER "Process"
 #define T_PROC_KILL "Terminate"
 #define T_PROC_INFO "Info"
 #define LINEW 8
@@ -53,6 +53,9 @@ char text[64];
 struct { int x,y,w,item_h,text_y; dword count,cur_y; } select_list = {16,44,288,25,4,0,0};
 struct { int checked; } show_system;
 dword proc_list[MAX_PROCESS_COUNT];
+enum { SLOT_ORDER, BY_NAME, BY_RAM, BY_CPU };
+dword sort_column;
+int descending;
 byte usage[MAX_PROCESS_COUNT], cpu_stack[HISTORY];
 dword count, old_count, pos, graph_load, disk_scroll;
 int show_sensors, pending_disk, ready;
@@ -176,6 +179,36 @@ void select_row(dword row)
     current_process_id = rows[proc_list[row]].pid;
 }
 
+// The snapshot order changes when a slot is reused. Sort the view only,
+// leaving snapshot indices and the scheduler's per-PID deltas intact.
+int comes_before(dword a, dword b)
+{
+    int cmp=0;
+    if (sort_column==BY_NAME) {
+        const byte *left=(const byte *)rows[a].name, *right=(const byte *)rows[b].name;
+        for (int i=0; i<32; i++) {
+            int x=left[i], y=right[i];
+            if (x>='A' && x<='Z') x+=32;
+            if (y>='A' && y<='Z') y+=32;
+            if (x!=y || !x) {cmp=x-y;break;}
+        }
+    } else if (sort_column==BY_RAM)
+        cmp=(rows[a].kib>rows[b].kib)-(rows[a].kib<rows[b].kib);
+    else cmp=(int)usage[a]-usage[b];
+    if (!cmp) return rows[a].pid<rows[b].pid;
+    return descending ? cmp>0 : cmp<0;
+}
+
+void SortProcesses(dword column)
+{
+    if (column!=sort_column) {
+        sort_column=column;
+        descending=column!=BY_NAME;
+    } else if (descending==(column!=BY_NAME)) descending=!descending;
+    else sort_column=SLOT_ORDER;
+    notice=NULL;
+}
+
 void Processes__GetProcessList()
 {
     dword i, keep = MAX_PROCESS_COUNT;
@@ -187,10 +220,15 @@ void Processes__GetProcessList()
             IF (same(Process.name, "IDLE")) continue;
             IF (same(Process.name, "OS")) continue;
         }
-        IF (Process.pid == current_process_id) keep = select_list.count;
-        proc_list[select_list.count] = i;
-        select_list.count++;
+        dword at=select_list.count++;
+        while (sort_column && at && comes_before(i,proc_list[at-1])) {
+            proc_list[at]=proc_list[at-1];
+            at--;
+        }
+        proc_list[at]=i;
     }
+    for (i=0; i<select_list.count; i++)
+        if (rows[proc_list[i]].pid==current_process_id) {keep=i;break;}
     // PID survives a scheduler slot change. Clamp the cursor on removal.
     IF (!select_list.count) current_process_id = 0;
     ELSE IF (keep < select_list.count) select_row(keep);
@@ -290,6 +328,7 @@ void MonitorCpu()
     if (bars>HISTORY) bars=HISTORY;
     for (i=0; i<bars*LINEW; i+=LINEW) {
         h = cpu_stack[(pos + HISTORY - bars + i/LINEW) % HISTORY];
+        if (h<2) h=2;
         DrawBar(i+RIGHT_X, 150-h, LINEW-1, h, 0xDFA13B);
     }
 }
@@ -324,6 +363,23 @@ void MonitorTmp()
     }
 }
 
+// SysMon 1.42 groups RAM in thousands. Fill right to left so the units
+// line up across rows, without overwriting the name or CPU columns.
+void DrawMemory(qword value, int y)
+{
+    char formatted[10];
+    int i=9, digits=0;
+    formatted[i]=0;
+    do {
+        if (digits && digits%3==0) formatted[--i]=' ';
+        formatted[--i]='0'+value%10;
+        digits++;
+        value/=10;
+    } while (value && i>0);
+    if (value) draw_text(148,y,INK,">9999999");
+    else draw_text(148+8*i,y,INK,formatted+i);
+}
+
 void SelectList_DrawLine(dword i)
 {
     int posy, j;
@@ -340,10 +396,9 @@ void SelectList_DrawLine(dword i)
     for (j=0; j<15 && Process.name[j]; j++) name[j] = Process.name[j];
     name[j] = 0;
     draw_text(20, posy+select_list.text_y, INK, name);
-    number(text, Process.kib);
-    draw_text(145, posy+select_list.text_y, INK, text);
-    append(number(text, usage[proc_list[i]]), "%");
-    draw_text(222, posy+select_list.text_y, INK, text);
+    DrawMemory(Process.kib,posy+select_list.text_y);
+    char *end=append(number(text, usage[proc_list[i]]), "%");
+    draw_text(268-(int)(end-text)*8, posy+select_list.text_y, INK, text);
 }
 
 void SelectList_LineChanged()
@@ -360,6 +415,10 @@ void DrawWindow()
     right_w=((int)frame_w-RIGHT_X-30)&~1;
     DrawBar(0, 0, frame_w, frame_h, PAPER);
     draw_text(18, 12, INK, T_PROC_HEADER);
+    draw_text(148, 12, INK, "RAM KB");
+    draw_text(228, 12, INK, "CPU %");
+    if (sort_column) draw_text(sort_column==BY_NAME ? 82 : sort_column==BY_RAM ? 204 : 270,
+                               12, INK, descending ? "v" : "^");
     DrawBar(284, 8, 24, 24, GREY);
     draw_text(292, 12, INK, show_sensors ? "<" : ">");
     SelectList_LineChanged();
@@ -379,8 +438,21 @@ void DrawWindow()
         DrawBar(25, bottom-100, 274, 60, GREY);
         append(number(append(text, "Terminate PID "), confirm_pid), "?");
         draw_text(37, bottom-89, INK, text);
-        draw_text(37, bottom-67, RED, "Enter to confirm / Esc");
-    } else if (notice) draw_text(18, bottom-33, INK, notice);
+        DrawBar(35,bottom-72,126,24,RED);
+        draw_text(41,bottom-68,WHITE,"End (Enter)");
+        DrawBar(166,bottom-72,122,24,WHITE);
+        draw_text(174,bottom-68,INK,"Cancel (Esc)");
+    } else {
+        DrawBar(16,bottom-33,288,20,GREY);
+        if (notice) draw_text(18,bottom-31,INK,notice);
+        else if (select_list.count) {
+            struct Process *selected=rows+proc_list[select_list.cur_y];
+            number(append(text,"PID "),selected->pid);
+            draw_text(18,bottom-31,INK,text);
+            number(append(text,"Threads "),selected->threads);
+            draw_text(176,bottom-31,INK,text);
+        }
+    }
     if (show_sensors) cmm_draw_grip();
     present(frame_w,frame_h);
 }
@@ -410,6 +482,7 @@ int ProcessKey(dword scan)
         }
         return 1;
     }
+    notice=NULL;
     switch (scan) {
     case SCAN_CODE_ESC: return 0;
     case SCAN_CODE_SPACE:
@@ -423,8 +496,12 @@ int ProcessKey(dword scan)
     case 0x100 | SCAN_CODE_DEL: EventKillCurrentProcess(); break;
     case 0x148: if (select_list.cur_y) select_row(select_list.cur_y - 1); break;
     case 0x150: select_row(select_list.cur_y + 1); break;
-    case 0x147: select_row(0); break;
-    case 0x14f: if (select_list.count) select_row(select_list.count - 1); break;
+    // lib/list_box.h KeyPgUp/KeyPgDown use Home/End for one page.
+    // All 11 K64 slots fit even in the minimum-height client.
+    case 0x149: case 0x147: select_row(0); break;
+    case 0x151: case 0x14f: if (select_list.count) select_row(select_list.count - 1); break;
+    case 0x3b: case 0x3c: case 0x3d: SortProcesses(scan-0x3a); break;
+    case 0x3e: sort_column=SLOT_ORDER; break;
     }
     return 1;
 }
@@ -434,13 +511,23 @@ void SelectList_ProcessMouse()
     dword xy;
     dword pressed = monitor_pointer(&xy);
     dword x = xy & 65535, y = xy >> 16;
-    if (confirm_pid || x >= frame_w) return;
+    if (x >= frame_w || y>=frame_h) return;
+    if (confirm_pid) {
+        if ((pressed&LEFT_PRESS) && y>=frame_h-116 && y<frame_h-92) {
+            if (x>=35 && x<161) ProcessKey(SCAN_CODE_ENTER);
+            else if (x>=166 && x<288) ProcessKey(SCAN_CODE_ESC);
+        }
+        return;
+    }
+    notice=NULL;
     if ((pressed & AUX_PRESS) && x >= 16 && x < 304 && y >= 44 && y < frame_h-57) {
         dword row = (y - 44) / 25;
         if (row < select_list.count) { select_row(row); EventShowTinfo(); }
     }
     if (!(pressed & LEFT_PRESS)) return;
     if (x >= 284 && x < 308 && y >= 8 && y < 32) ProcessKey(SCAN_CODE_SPACE);
+    else if (x>=16 && x<282 && y>=8 && y<32)
+        SortProcesses(x<144 ? BY_NAME : x<222 ? BY_RAM : BY_CPU);
     else if (x >= 16 && x < 304 && y >= 44 && y < frame_h-57) select_row((y - 44) / 25);
     else if (y >= frame_h-44 && y < frame_h-16) {
         if (x >= 15 && x < 120) ProcessKey(SCAN_CODE_TAB);
@@ -454,6 +541,7 @@ void ProcessWheel()
     dword point = 0;
     long steps = monitor_wheel(&point);
     if (!steps || confirm_pid) return;
+    notice=NULL;
     if (show_sensors && (point & 65535) >= RIGHT_X) {
         dword limit = DiskScrollLimit();
         long value = (long)disk_scroll - steps;

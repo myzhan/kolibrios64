@@ -170,7 +170,8 @@ static void cmm_signature(CmmOutput *out,const char *type,const char *open,const
     cmm_copy(out,start,end+1-start);
 }
 
-static void cmm_declarations(CmmOutput *out,char *src) {
+static int cmm_declarations(CmmOutput *out,char *src) {
+    int pass_param=0;
     int depth=0;
     const char *p=src;
     while(*(p=cmm_skip(p))) {
@@ -180,6 +181,12 @@ static void cmm_declarations(CmmOutput *out,char *src) {
         if(!cmm_letter(*p)) { p++; continue; }
         const char *type=p;
         p=cmm_name_end(p);
+        int local=!depth && cmm_word(type,"static");
+        if(local) {
+            type=cmm_skip(p);
+            if(!cmm_scalar(type)) continue;
+            p=cmm_name_end(type);
+        }
         if(!depth && cmm_word(type,"struct")) {
             const char *tag=cmm_skip(p), *end=cmm_name_end(tag);
             if(cmm_letter(*tag) && *cmm_skip(end)=='{') {
@@ -202,8 +209,13 @@ static void cmm_declarations(CmmOutput *out,char *src) {
         if(!body) continue;
         // Callbacks often precede the definition of the referenced function.
         if(!cmm_word(name,"main")) {
+            if(local) cmm_put(out,"static ");
             cmm_signature(out,type,open,end);
             cmm_put(out,";\n");
+        } else {
+            // SPHINX programs can receive the entire command tail as char *.
+            const char *arg=cmm_skip(open+1);
+            pass_param=arg!=end && !cmm_word(arg,"void");
         }
         if(body!=cmm_skip(end+1)) {
             char *first=src+(end+1-src);
@@ -212,6 +224,7 @@ static void cmm_declarations(CmmOutput *out,char *src) {
         }
         p=end+1;
     }
+    return pass_param;
 }
 
 typedef struct CmmObject {
@@ -330,7 +343,7 @@ static char *cmm_translate(char *src) {
     CmmOutput dst={0};
     cmm_put(&dst,cmm_bindings);
     cmm_put(&dst,"\n");
-    cmm_declarations(&dst,src);
+    int pass_param=cmm_declarations(&dst,src);
     cmm_put(&dst,"\n#line 1\n");
     int bol=1, brackets=0;
     char memory[128];
@@ -423,7 +436,9 @@ static char *cmm_translate(char *src) {
         bol=0;
     }
     cmm_pop_objects(&objects,0);
-    cmm_put(&dst,"\nint main(int argc,char **argv){cmm_args(argc,argv);cmm_entry();return 0;}\n");
+    cmm_put(&dst,"\nint main(int argc,char **argv){cmm_args(argc,argv);cmm_entry(");
+    if(pass_param) cmm_put(&dst,"param");
+    cmm_put(&dst,");return 0;}\n");
     return dst.text;
 }
 

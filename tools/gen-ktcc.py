@@ -93,7 +93,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         examples = ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c',
                        'cmm_math/math.c','cmm_array/array.c','cmm_collections/collections.c',
                        'cmm_window/window.c','cmm_rgb/rgb.c','cmm_info/info.c',
-                       'cmm_menu/menu.c','cmm_pigex/pigex.c','cmm_notify/notify.c','pipet/pipet.c']
+                       'cmm_menu/menu.c','cmm_pigex/pigex.c','cmm_notify/notify.c','pipet/pipet.c',
+                       'armdemo/armdemo.cmm','allocdemo/allocdemo.cmm','brainfuck/brainfuck.cmm',
+                       'lisp/lisp.cmm','kernprobe/kernprobe.cmm']
         sources = [root/'user'/name for name in examples]
         sources.append(root/'tests/stage2-desktop/cmm-clipboard.c')
         for source in sources:

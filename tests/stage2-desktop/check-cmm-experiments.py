@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the stand-alone C-- examples from the installed PROGRAMS directory."""
+"""Exercise prebuilt programs or compile the same C-- sources in the guest."""
 import argparse
 from pathlib import Path
 import runpy
@@ -13,7 +13,7 @@ setup = tools['setup']
 ROOT = tools['ROOT']
 
 
-def check(work, bin_dir):
+def check(work, bin_dir, guest=False):
     builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     # Skip nested zero loops, run a multiplication loop, and exercise wrapping.
@@ -30,11 +30,33 @@ def check(work, bin_dir):
     for name, data in programs.items():
         (work/name).write_bytes(data)
         manifest['/'+name] = work/name
-    disk = work/'examples.img'
+    disk = work/'disk.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     with setup['machine'](work/'vm', bin_dir, disk) as ui:
+        current = None
+        if guest:
+            compiler = runpy.run_path(str(HERE/'check-ktcc.py'))
+            ui, run, message, binary = compiler['compiler_session'](work/'vm', disk)
+
+        def build(name):
+            nonlocal current
+            if current == name:
+                return
+            run(f'cmm -o /test.bin /kolibrios/develop/c--/experimental/{name}.cmm')
+            message('C--: /test.bin')
+            message('[Program exited] Status 0')
+            ui.key('esc')
+            assert binary().startswith(b'K64APP01')
+            current = name
+            print('Compiled', name, flush=True)
+
         def start(command):
-            tools['launch'](ui, command)
+            if guest:
+                name, space, tail = command.partition(' ')
+                build(name)
+                run('/test.bin'+space+tail)
+            else:
+                tools['launch'](ui, command)
 
         def line(row, value):
             tools['label'](ui, value, 200, 74+16*row, 'c0c0c0', '000000')
@@ -82,13 +104,15 @@ def check(work, bin_dir):
         keys('shift-equal', 'spc', 'x', 'spc', '5', 'ret')
         line(5, '12')
         ui.key('ret')
+        if guest:
+            build('kernprobe')
         # Shell waits for the child and reports its exit status.
         contains = runpy.run_path(str(HERE/'check-console-foreground.py'))['contains']
         ui.click(854, 160)
         ui.click(854, 160)
         ui.wait('Shell prompt', contains('0:/> '))
         keymap = {' ': 'spc', '/': 'slash', '.': 'dot'}
-        for ch in 'run /programs/kernprobe.bin':
+        for ch in ('run /test.bin' if guest else 'run /programs/kernprobe.bin'):
             ui.key(keymap.get(ch, ch))
         ui.key('ret')
         ui.wait('kernprobe exit status', contains('Exit status: 0'))
@@ -100,6 +124,7 @@ def check(work, bin_dir):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, required=True)
+    parser.add_argument('--guest', action='store_true', help='compile each installed source with CMM')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        check(Path(tmp), args.bin_dir.resolve())
+        check(Path(tmp), args.bin_dir.resolve(), args.guest)

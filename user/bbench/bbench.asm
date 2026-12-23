@@ -106,8 +106,4 @@ memset:
 include '../common/native-calls.inc'
 include '../common/text.inc'
 font = video_font
-; Clang spells out the implicit ST(0) operand of FUCOMI.
-macro fucomi dest*,src*
-        fucomi src
-end macro
 include 'core.inc'

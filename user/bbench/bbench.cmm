@@ -24,7 +24,7 @@ qword media, hz;
 extern qword rate_per_second(qword count, elapsed_ns, unit_size);
 static const char *const sections[]={"CPU","Graphics","Disk"};
 static const int left[]={16,170,328};
-static char footer[64],root[10],scratch[40],test_file[52],paths[20][52],html[8192],report[64];
+static char footer[64],root[10],scratch[40],test_file[52],paths[20][52],html[16384],report[64];
 static const char *status;
 
 static char *append(char *dst,const char *s) {
@@ -48,15 +48,20 @@ static void poll_stop(void) {
     if ((e&1) && (key_event()>>8)==1) stop=1;
 }
 
-const char *t_name[N], *t_unit[N];
+const char *t_name[N], *t_unit[N], *t_ref_name[N];
+byte calibration;
 addr t_fn[N];
 dword t_ref[N], t_sect[N];
 qword t_raw[N], t_score[N];
 byte t_enabled[N], t_done[N];
 int t_count;
 
-void RegisterTest(dword sect, const char *name, const char *unit, dword ref, addr fn)
+// Keep the calibration symbol tied to the value passed by each module.
+// "# ref" is preprocessor stringification. C-- uses "#name" for an address.
+#define RegisterTest(sect,name,unit,ref,fn) RegisterMetric(sect,name,unit,ref,fn,# ref)
+void RegisterMetric(dword sect, const char *name, const char *unit, dword ref, addr fn, const char *symbol)
 {
+    t_ref_name[t_count] = symbol;
 	t_sect [t_count] = sect;
 	t_name [t_count] = name;
 	t_unit [t_count] = unit;
@@ -203,9 +208,51 @@ static char *timestamp(char *p,dword date,dword time) {
     p=decimal_digits(p,(time>>8)&255,2);
     return decimal_digits(p,time&255,2);
 }
+// A CPU database entry is only meaningful for a complete CPU section.
+byte CompleteCPU()
+{
+    IF (!SectionRan(SECT_CPU)) return 0;
+    FOR (int i=0; i<t_count; i++)
+        IF (t_sect[i]==SECT_CPU && t_done[i]!=1) return 0;
+    return 1;
+}
+
+// Original BB_CALIB output, with the actual REF_ names so the definitions
+// can be pasted into each C-- module without transcribing the rates.
+static char *ExportCalib(char *p)
+{
+    p=append(p,"<h3>Calibration</h3>\n");
+    p=append(p,"Measured rates x100 for a reference score of 1000.\n");
+    p=append(p,"After changing REF_ values, bump BB_REVISION and rerun the CPU tests.\n\n");
+    FOR (int i=0; i<t_count; i++) {
+        IF (t_done[i]!=1) continue;
+        p=field(append(p,"#define "),t_ref_name[i],14);
+        p=num(p,t_raw[i]);
+        p=append(append(append(p," // "),t_name[i]),"\n");
+    }
+    IF (CompleteCPU()) {
+        p=num(append(p,"\ncpudb_add(\"CPU name here\", "),hz/1000000);
+        p=num(append(p,", "),geometric(SECT_CPU));
+        p=num(append(p,", "),BB_REVISION);
+        p=append(p,");\n");
+    }
+    return p;
+}
+
+// WebView draws font bg directly. External browsers need the CSS rules.
+static const char html_head[] =
+    "<html><head><title>BirdBench</title><style>"
+    "font[bg]{display:inline-block}"
+    "font[bg='#2c7be5']{background:#2c7be5}"
+    "font[bg='#4a90e2']{background:#4a90e2}"
+    "font[bg='#cdd2da']{background:#cdd2da}"
+    "font[bg='#e4e7ec']{background:#e4e7ec}"
+    "</style></head><body><h1>BirdBench x86-64</h1>";
+
 void ExportHTML() {
-    char *p=append(html,"<html><head><title>BirdBench</title></head><body><h1>BirdBench x86-64</h1>");
-    p=append(append(p,footer),"<br>Single thread. Reference score = 1000.<pre>");
+    char *p=append(append(html,html_head),footer);
+    p=num(append(p,"<br>BB Revision "),BB_REVISION);
+    p=append(p,". Single thread. Reference score = 1000.<pre>");
     for (int s=0;s<3;s++) if (SectionSelected(s)) {
         p=append(append(p,"<h2>"),sections[s]);
         if (s==2) p=append(append(p," "),root);
@@ -219,7 +266,8 @@ void ExportHTML() {
             p=chart_row(p,t_name[i],t_score[i],info,3000,i&1);
         }
     }
-    if (SectionAllOn(SECT_CPU) && geometric(0)) p=ExportCompare(p);
+    if (CompleteCPU()) p=ExportCompare(p);
+    if (calibration) p=ExportCalib(p);
     p=append(p,"</pre><p>Screen Read uses the compositor. Surface Write measures client memory.</p></body></html>");
     dword date=(dword)OS(13,0,0,0,0),time=(dword)OS(13,3,0,0,0);
     for (int dest=0;dest<3;dest++) {
@@ -339,6 +387,7 @@ void draw_window() {
     draw_text(332,195,INK,root);
     draw_text(424,195,INK,"v");
     FlatButton(16,"All",0);FlatButton(95,"None",0);FlatButton(369,"Run",1);
+    check_box(190,224,calibration,0,"Calibration");
     box(0,257,W,2,0xc4c4c4);
     draw_text(16,263,INK,status);
     if (menu) {
@@ -366,6 +415,7 @@ static void choose(int x,int y) {
     if (y>=220 && y<244) {
         if (x>=16 && x<86) SetAll(1);
         if (x>=95 && x<165) SetAll(0);
+        if (x>=190 && x<298) calibration^=1;
         if (x>=369 && x<439) RunSelected();
         return;
     }
@@ -407,6 +457,7 @@ void main()
         if (e&1) {
             dword k=key_event()>>8;
             if (k==1) {if (menu) menu=0;else break;}
+            if (k==0x2e && !menu) calibration^=1;
             if (k==28 && !menu) RunSelected();
         }
         if (e&2) {

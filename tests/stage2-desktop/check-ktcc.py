@@ -10,7 +10,9 @@ session = runpy.run_path(str(HERE/'demo-session.py'))
 Fat32 = runpy.run_path(str(session['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
 
 
-def compiler_session(art):
+def compiler_session(art, disk=None):
+    if disk is None:
+        disk = art/'disk.img'
     ui = session['Desktop'](art)
     keys = {' ': 'spc', '/': 'slash', '.': 'dot', '-': 'minus', '=': 'equal'}
 
@@ -39,7 +41,7 @@ def compiler_session(art):
         ui.wait(text, visible, timeout=35)
 
     def binary():
-        return Fat32((art/'disk.img').read_bytes(), long_names=True).read('/TEST.BIN')
+        return Fat32(disk.read_bytes(), long_names=True).read('/TEST.BIN')
 
     return ui, run, line, binary
 

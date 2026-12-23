@@ -64,6 +64,16 @@ def check(work, bin_dir):
         label(320, 295, 'CPU')
         label(474, 325, 'Fill Rate')
         label(632, 413, 'File System')
+        label(494, 467, 'Calibration')
+        mark = 3*(1024*474+476)
+        def calibration(enabled):
+            color = bytes.fromhex('235d9a' if enabled else 'ffffff')
+            ui.wait('calibration '+str(enabled), lambda f: f[mark:mark+3] == color)
+        calibration(False)
+        ui.key('c')
+        calibration(True)
+        ui.key('c')
+        calibration(False)
         ui.click(400, 475)
         ui.click(304, 331)
         ui.key('ret')
@@ -71,6 +81,9 @@ def check(work, bin_dir):
         ui.key('esc')
         label(320, 295, 'CPU')
         ui.click(326, 476)
+        ui.click(496, 475)
+        ui.move(900, 400)
+        calibration(True)
         ui.click(684, 476)
         ui.move(900, 400)
         ui.wait('BirdBench report', lambda f: WEB['tab_label'](f, 0, 'BirdBench', count=1), timeout=150, interval=.5)
@@ -78,13 +91,32 @@ def check(work, bin_dir):
     files = [e.name for e in vol.readdir() if e.name.lower().startswith('bb')]
     assert len(files)==1 and files[0].lower().endswith('.htm'), files
     report = vol.read('/'+files[0])
-    measures, comparison = report.split(b'<h3>CPU compare</h3>')
+    results, calibration_block = report.split(b'<h3>Calibration</h3>')
+    measures, comparison = results.split(b'<h3>CPU compare</h3>')
     assert b'Unavailable' not in measures and comparison.count(b'<font bg=')==14, report
     rows = re.findall(rb'([0-9]+) +([0-9]+[.][0-9]{2}) [A-Za-z]+/s +<font bg=', measures)
     assert len(rows)==17 and all(float(raw)>0 for _, raw in rows), report
     for name in (b'Memory Latency', b'Surface Write', b'File System', b'Rand Read'):
         assert name in measures, name
-    print('PASS BirdBench selection, cancellation, 17 measurements, WebView and disk cleanup')
+    # Match the pasted constants to both the displayed rates and the
+    # score formula, without rounding through binary floating point.
+    references = {}
+    for module in ('cpu', 'gpu', 'disk'):
+        source = (ROOT/f'user/bbench/tests_{module}.cmm').read_bytes()
+        references.update(re.findall(rb'#define (REF_\w+)\s+(\d+)', source))
+    exported = re.findall(rb'^#define (REF_\w+) +(\d+) // ([^\n]+)$', calibration_block, re.M)
+    assert len(exported) == len(references) == 17 and {k for k,_,_ in exported} == set(references), report
+    for (symbol, value, name), (score, raw) in zip(exported, rows):
+        assert int(value) == int(raw.replace(b'.', b'')), (symbol, value, raw)
+        assert int(score) == int(value)*1000//int(references[symbol]), (symbol, score)
+        assert name.ljust(20)+score in measures, name
+    mhz = re.search(rb'TSC (\d+) MHz', measures).group(1)
+    cpu = re.search(rb'<h2>CPU - (\d+)</h2>', measures).group(1)
+    revision = re.search(rb'BB Revision (\d+)', measures).group(1)
+    assert b'cpudb_add("CPU name here", %s, %s, %s);' % (mhz, cpu, revision) in calibration_block
+    for color in set(re.findall(rb'<font bg=(#[0-9a-f]+)>', results)):
+        assert b"font[bg='%s']{background:%s}" % (color,color) in measures
+    print('PASS BirdBench selection, cancellation, 17 measurements, calibration, HTML charts, WebView and disk cleanup')
 
     # A RAM disk plus 2048x1536 scanout previously left the panel unable
     # to spawn even a second process. Exercise allocation and handoff to a

@@ -62,6 +62,14 @@ Build the color picker with
 Click to freeze the sample, select a cell, then press C for hex or R for RGB.
 Press P to resume sampling or Esc to exit.
 
+The installed `experimental` directory also contains `armdemo.cmm`,
+`allocdemo.cmm`, `brainfuck.cmm`, `lisp.cmm` and `kernprobe.cmm`.
+For an interactive Lisp session run
+`cmm -o /lisp.bin /kolibrios/develop/c--/experimental/lisp.cmm`,
+then `/lisp.bin`. Enter `+ 7 5` to print 12. An empty line ends the session.
+Pass a file path to run a script instead. The C-- entry point
+`void main(char *args)` receives the command tail.
+
 ## Rebuilding
 
 The normal fasm2 build uses the checked-in `core.inc`. To regenerate it,
