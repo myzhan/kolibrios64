@@ -81,9 +81,10 @@ panel_present:
         cmp     edi,CLIENT_W
         je      present_canvas
         mov     r10d,edi
+        mov     r8d,esi
+        mov     r9d,esi
         lea     rsi, [frame]
         mov     rdi, rsi
-        mov     r9d, CLIENT_H
 .pack:
         mov     ecx,r10d
         rep movsd
@@ -95,7 +96,6 @@ panel_present:
         lea     rdi, [frame]
         mov     esi, CLIENT_X
         mov     edx, CLIENT_Y
-        mov     r8d, CLIENT_H
         mov     eax, SYS_BLIT
         syscall
         ret

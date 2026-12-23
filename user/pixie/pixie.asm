@@ -47,6 +47,35 @@ start:
         syscall
         ud2
 
+; Pack the work area's inclusive X and Y ranges into two dwords.
+work_area:
+        mov     edi,SYSTEM_SCREEN_WORKAREA
+        mov     eax,SYS_SYSTEM
+        syscall
+        jmp     pack_xy
+
+; SYS_POLL consumes the queued event. Sample live cursor coordinates
+; separately while the pointer is held, even outside this client.
+pointer_event:
+        mov     edi,POLL_CLIENT
+        mov     eax,SYS_POLL
+        syscall
+        jmp     pack_xy
+drag_pointer:
+        mov     edi,SYSTEM_POINTER_CLIENT
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      .unavailable
+        mov     eax,r9d
+pack_xy:
+        shl     rdx,32
+        or      rax,rdx
+        ret
+drag_pointer.unavailable:
+        xor     eax,eax
+        ret
+
 ReadFolderEntry:
         mov     rsi,rdi
         mov     edi,SYSTEM_READDIR_UTF8_LONG

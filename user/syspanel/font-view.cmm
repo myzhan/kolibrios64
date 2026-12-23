@@ -1,0 +1,166 @@
+// Native port of misc/font_viewer.h and lib/kfont.h. In viewer mode
+// the unused icon bank holds the selected KF file instead of a catalog.
+enum { WINW=528, WINH=315, BARH=28, WHITE=0xffffff };
+static int active_tab, colored=1, smooth=1, bold;
+static dword font_bytes, glyph_width, glyph_height, glyph_stride;
+static const byte *glyphs;
+
+static int change_size(int pt)
+{
+    // A 39-entry offset directory precedes the size records. Each record
+    // contains its length, 256 equal bitmap slots and two dimension bytes.
+    if (font_bytes<162 || pt<10 || pt>21) return 0;
+    dword offset=DSDWORD[#icons+4*(pt-8)];
+    if (offset>font_bytes-162) return 0;
+    const byte *block=icons+156+offset;
+    dword size=DSDWORD[(addr)block];
+    if (size<6 || size>font_bytes-156-offset || (size-6)%256) return 0;
+    glyph_width=block[size-2];
+    glyph_height=block[size-1];
+    glyph_stride=(size-6)/256;
+    if (!glyph_width || !glyph_height || glyph_stride*8<glyph_width*glyph_height) return 0;
+    glyphs=block+4;
+    return 1;
+}
+
+static byte Cp866ToAnsi(byte c)
+{
+    if (c>=128 && c<=175) return c+64;
+    if (c>=224 && c<=239) return c+16;
+    if (c==240) return 168;
+    if (c==241) return 184;
+    if (c==242) return 'E';
+    if (c==243) return 186;
+    if (c==244) return 'I';
+    if (c==245) return 191;
+    return c;
+}
+
+static int symbol(int x, int y, byte c, dword ink)
+{
+    if (c==32) return glyph_width/4+1;
+    if (c==9) return glyph_width;
+    const byte *bits=glyphs+glyph_stride*Cp866ToAnsi(c);
+    int right=0;
+    for (dword j=0; j<glyph_height && y+j<WINH; j++) {
+        for (dword i=0; i<glyph_width && x+i<WINW; i++) {
+            dword bit=j*glyph_width+i;
+            if (!(bits[bit/8] & (1<<(bit%8)))) continue;
+            if ((int)i>right) right=i;
+            dword pos=(y+j)*CANVAS_W+x+i;
+            frame[pos]=ink;
+            if (bold && x+i+1<WINW) frame[pos+1]=ink;
+        }
+    }
+    return right ? right : 1;
+}
+
+static dword mix_white(dword ink)
+{
+    dword out=0;
+    for (int shift=0; shift<24; shift+=8)
+        out|=(200+((ink>>shift)&255)*55/255)<<shift;
+    return out;
+}
+
+static void ApplySmooth()
+{
+    // Blend the other two pixels of a 2x2 diagonal, as in KFONT.
+    for (int y=BARH; y<WINH-1; y++) {
+        for (int x=0; x<WINW-1; x++) {
+            dword *p=frame+y*CANVAS_W+x;
+            if (p[0]!=WHITE && p[1]==WHITE && p[CANVAS_W]==WHITE && p[CANVAS_W+1]!=WHITE)
+                p[1]=p[CANVAS_W]=mix_white(p[0]);
+            else if (p[0]==WHITE && p[1]!=WHITE && p[CANVAS_W]!=WHITE && p[CANVAS_W+1]==WHITE)
+                p[0]=p[CANVAS_W+1]=mix_white(p[1]);
+        }
+    }
+}
+
+static int DrawPreviewPhrase()
+{
+    static const dword pal[]={0x4E4153,0x57417C,0x89633B,0x819156,0x00CCCC,0x2AD266,
+                              0xE000CC,0x0498F9,0xC3A9F5,0xFFC200,0xFF5836,0xA086BA};
+    // "Размер шрифта/font size is NN пикселей/px." in CP866.
+    char line[]="\220\240\247\254\245\340 \350\340\250\344\342\240/font size is 00 "
+                "\257\250\252\341\245\253\245\251/px.";
+    int y=BARH+12;
+    for (int pt=10; pt<=21 && y<WINH; pt++) {
+        if (!change_size(pt)) continue;
+        line[27]='0'+pt/10;
+        line[28]='0'+pt%10;
+        int x=14;
+        for (int i=0; line[i] && x<WINW; i++) {
+            x+=symbol(x,y,(byte)line[i],colored ? pal[pt-10] : 0);
+            if (bold) x+=(pt+16)/17;
+        }
+        y+=glyph_height+3;
+    }
+    return y>BARH+12;
+}
+
+static int DrawPreviewChars()
+{
+    if (!change_size(16)) return 0;
+    int x=20, y=BARH;
+    for (int i=0; i<256 && y<WINH; i++) {
+        symbol(x,y,(byte)i,0);
+        x+=glyph_height+2;
+        if (x>=WINW-30) { x=20; y+=glyph_height+2; }
+    }
+    return 1;
+}
+
+static void draw_checkbox(int x, int checked)
+{
+    panel_box(x,7,14,14,RULE);
+    panel_box(x+1,8,12,12,WHITE);
+    if (checked) panel_box(x+3,10,8,8,INK);
+}
+
+static void draw_preview()
+{
+    panel_box(0,0,WINW,BARH-1,WORK);
+    panel_box(0,BARH-1,WINW,1,RULE);
+    panel_box(0,BARH,WINW,WINH-BARH,WHITE);
+    draw_checkbox(9,bold);
+    draw_checkbox(81,smooth);
+    draw_checkbox(169,colored);
+    draw_text(30,6,INK,"Bold     Smooth     Colored            Phrase   Chars");
+    panel_box(active_tab*70+335,BARH-4,60,4,0xE44C9C);
+    if (!(active_tab ? DrawPreviewChars() : DrawPreviewPhrase()))
+        draw_text(10,50,0xff00ff,"Font is not loaded.");
+    else if (smooth) ApplySmooth();
+    panel_present(WINW,WINH);
+}
+
+static void main_kfont(const char *path)
+{
+    char title[128]="Font preview: ";
+    int n=14;
+    while (*path && n<127) title[n++]=*path++;
+    title[n]=0;
+    cmm_call(13,35,#title,n,0);
+    cmm_call(13,31,WINW | (WINH<<16),215 | (100<<16),0);
+    draw_preview();
+    loop() {
+        long events=cmm_call(15,2051,-1,0,0);
+        if (events<0) return;
+        if (events&1) {
+            int scan=@read_scan();
+            if (scan==1) return;
+            if (scan==15) active_tab^=1;
+            else if (!(events&2048)) continue;
+        } else if (events&2) {
+            dword pos=@read_click();
+            int x=(word)pos, y=pos>>16;
+            if (y>=BARH) continue;
+            if (x<70) bold^=1;
+            else if (x>=80 && x<150) smooth^=1;
+            else if (x>=168 && x<238) colored^=1;
+            else if (x>=330 && x<470) active_tab=x>=400;
+            else continue;
+        }
+        draw_preview();
+    }
+}

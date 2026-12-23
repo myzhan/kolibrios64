@@ -1,0 +1,52 @@
+// Pixie 2.95 uses a separate About window. A native child owns its own
+// title bar and event queue so the playlist keeps advancing underneath.
+void EventShowAbout() {
+    IF (about_pid>0 && child_status(about_pid)==BUSY) return;
+    about_pid=OS(SYS_PROCESS,SPAWN_CHECKED,"/PROGRAMS/PIXIE.BIN","--about",0);
+    IF (about_pid<0) { about_pid=0; status="Could not open help"; }
+}
+
+void DrawAboutWindow() {
+    static const char *const lines[] = {
+        "A tiny music folder player.",
+        "Supports MP3, WAV and XM.",
+        "",
+        "O / F3       Open file",
+        "F4           Open folder",
+        "Space / P    Play or stop",
+        "Enter        Play selected track",
+        "Ctrl+Arrows  Previous / next track",
+        "Left / Right Adjust volume",
+        "Delete       Remove from list",
+        "Shift+Delete Delete file",
+        "I            File information",
+        "R            Repeat track",
+        "S            Shuffle",
+        "M            Mute",
+        "F2           Switch player size",
+        "",
+        "kolibri-n.org & aspero.pro"
+    };
+    enum { ABOUT_H=410, BG=0x242424, LIGHT=0xf5efb3 };
+    OS(SYS_SYSTEM,WINDOW_PLACE,WIDTH | ABOUT_H<<16,150 | 200<<16,0);
+    OS(SYS_SYSTEM,WINDOW_TITLE,"About Pixie",11,0);
+    OS(SYS_SYSTEM,CLOSE_EVENTS,1,0,0);
+    box(0,0,WIDTH,ABOUT_H,BORDER);
+    box(1,1,WIDTH-2,ABOUT_H-2,BG);
+    draw_text(65,14,LIGHT,"Pixie Player v2.95 Final");
+    FOR (dword i=0;i<sizeof(lines)/sizeof(lines[0]);i++)
+        draw_text(12,40+i*18,TEXT,lines[i]);
+    box(232,376,80,24,ROW_SELECTED);
+    draw_text(256,380,LIGHT,"Cool");
+    present(WIDTH,ABOUT_H);
+    loop() {
+        long events=OS(SYS_WAIT,KEY_EVENT|CLICK_EVENT|CLOSE_EVENT,-1,0,0);
+        IF (events<0 || (events&CLOSE_EVENT)) return;
+        IF ((events&KEY_EVENT) && (key_event()>>8)==1) return;
+        IF (events&CLICK_EVENT) {
+            dword point=click_event();
+            int x=(word)point,y=point>>16;
+            IF (x>=232 && x<312 && y>=376 && y<400) return;
+        }
+    }
+}

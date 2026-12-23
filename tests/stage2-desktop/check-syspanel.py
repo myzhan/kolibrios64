@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import struct
 import subprocess
 import time
 from types import SimpleNamespace
@@ -111,7 +112,62 @@ def check_desktop(art):
     click(32, 754)
     click(100, 623)
     text('start-menu', 424, 229, 'KolibriOS System Panel', background=TOP)
-    print('PASS: stock shortcut and menu, section icons, paging, Ghost Monitor, AMDtemp, Network Speed and PCI/CPUID tools')
+    keys('esc')
+
+    def preview(path, opener='syspanel'):
+        click(32, 754)
+        click(100, 699)
+        prompt = runtime['glyph_line']('Open a program', bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+        frame('run-prompt', lambda image: any(runtime['crop'](image, x, y, 112, 16) == prompt
+                                            for x, y in ((214, 252), (342, 372))))
+        mapping = {'/': 'slash', ' ': 'spc', '.': 'dot', '@': 'shift-2'}
+        keys(*(mapping.get(ch, ch) for ch in opener + ' ' + path), 'ret')
+        text('font-toolbar', 245, 130, 'Bold', background=TOP)
+
+    preview('/sys/fonts/tahoma.kf', '/sys/@open')
+    # Decode a real Tahoma glyph independently. The first Russian letter
+    # in the phrase is CP866 0x90, stored in KF's CP1251 slot 0xd0.
+    font = (REPO / 'user/fb2read/tahoma.kf').read_bytes()
+
+    def glyph(pt, code, crop_w, color, bold=False):
+        block = 156 + struct.unpack_from('<I', font, 4*(pt-8))[0]
+        size = struct.unpack_from('<I', font, block)[0]
+        w, h = font[block+size-2:block+size]
+        stride = (size-6)//256
+        start = block + 4 + code*stride
+        raw = int.from_bytes(font[start:start+stride], 'little')
+        rows = [(raw >> (j*w)) & ((1 << w)-1) for j in range(h)]
+        if bold:
+            rows = [row | (row << 1) for row in rows]
+        return b''.join(color if row & (1 << i) else b'\xff'*3
+                        for row in rows for i in range(crop_w))
+
+    x, y = 215+14, 124+28+12
+    purple = bytes.fromhex('4e4153')
+    blended = bytes(200 + c*55//255 for c in purple)
+    frame('font-smoothed', lambda image: runtime['crop'](image, x+6, y+3, 1, 1) == blended)
+    click(311, 138)
+    frame('font-phrase', lambda image: runtime['crop'](image, x, y, 8, 12)
+          == glyph(10, 0xd0, 8, purple))
+    click(399, 138)
+    frame('font-black', lambda image: runtime['crop'](image, x, y, 8, 12)
+          == glyph(10, 0xd0, 8, bytes(3)))
+    click(231, 138)
+    frame('font-bold', lambda image: runtime['crop'](image, x, y, 8, 12)
+          == glyph(10, 0xd0, 8, bytes(3), True))
+    keys('tab')
+    # Size 16 has 19 pixel rows, so there are 23 cells of width 21.
+    ax, ay = 215+20+21*(65%23), 124+28+21*(65//23)
+    frame('font-chars', lambda image: runtime['crop'](image, ax, ay, 20, 19)
+          == glyph(16, 65, 20, bytes(3), True))
+    click(562, 138)
+    frame('font-phrase-again', lambda image: runtime['crop'](image, x, y, 8, 12)
+          == glyph(10, 0xd0, 8, bytes(3), True))
+    keys('esc')
+    preview('/missing.kf')
+    text('font-missing', 225, 174, 'Font is not loaded.', bytes.fromhex('ff00ff'), b'\xff'*3)
+    keys('esc')
+    print('PASS System Panel launchers, native tools, KF glyphs, styles, tabs and missing font')
 
 
 def check_catalog(disk):

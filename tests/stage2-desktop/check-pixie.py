@@ -44,6 +44,10 @@ def prepare(work):
     notes = work / 'Skip.txt'
     notes.write_text('This file should not appear in the music list.\n')
     files['/Music/Skip.txt'] = notes
+    # Use the folder mode without starting a decoder. These short files
+    # exercise playlist navigation independently of WAV playback timing.
+    for i in range(40):
+        files[f'/Scroll/Track{i:02}.wav'] = notes
     config = work / 'pixie.ini'
     config.write_text('[Pixie]\nlast_folder=\ncompact=0\n')
     files['/SETTINGS/PIXIE.INI'] = config
@@ -110,12 +114,41 @@ def check(bin_dir):
                 runtime['monitor'](ui.art, 'mouse_button 1')
                 time.sleep(.2)
                 ui.move(destination_x, destination_y)
+                time.sleep(.15)
                 runtime['monitor'](ui.art, 'mouse_button 0')
                 ui.move(520, 440)
 
             ui.menu(4, 0)
             check_text(108, 137, 'Open an MP3, WAV or XM file', 'adaead', '242424')
             check_skin('original transport bitmap', 107, 160, (7, 46, 127, 67))
+            ui.key('f1')
+            check_text(215, 238, 'Pixie Player v2.95 Final', 'f5efb3', '242424')
+            def about_closed():
+                ui.wait('dismiss Pixie help', lambda frame: not rgb_match(
+                    frame, 215, 238, 'Pixie Player v2.95 Final',
+                    bytes.fromhex('f5efb3'), bytes.fromhex('242424')))
+            ui.key('esc')
+            about_closed()
+            ui.move(156, 147)
+            runtime['monitor'](ui.art, 'mouse_button 2')
+            time.sleep(.15)
+            runtime['monitor'](ui.art, 'mouse_button 0')
+            check_text(162, 444, 'Shift+Delete Delete file', 'adaead', '242424')
+            ui.click(418, 610)
+            about_closed()
+            ui.move(520, 440)
+            ui.key('esc')
+            ac97snd['run_command'](ui, 'pixie /scroll')
+            check_text(120, 189, 'Track00', 'adaead', '434343', rows=15)
+            ui.key('pgdn')
+            check_text(120, 504, 'Track22', 'adaead', '434343', rows=15)
+            ui.key('pgup')
+            check_text(120, 189, 'Track00', 'adaead', '434343', rows=15)
+            drag(417, 209, 417, 487)
+            check_text(120, 189, 'Track18', 'adaead', '313031', rows=15)
+            check_text(120, 504, 'Track39', 'adaead', '313031', rows=15)
+            drag(417, 369, 417, 189)
+            check_text(120, 189, 'Track00', 'adaead', '434343', rows=15)
             ui.key('esc')
             ac97snd['run_command'](ui, 'pixie /music/beta.wav')
             check_text(108, 137, 'Beta', '17a2cc', '242424')
@@ -135,7 +168,9 @@ def check(bin_dir):
             ui.click(410, 162)
             ui.move(520, 440)
             check_skin('compact bitmap at default position', 896, 709, (321, 0, 447, 31))
-            drag(915, 695, 825, 625)
+            drag(902, 720, 842, 670)
+            check_skin('compact grip drag', 836, 659, (321, 0, 447, 31))
+            drag(855, 645, 825, 625)
             check_skin('compact bitmap after drag', 806, 639, (321, 0, 447, 31))
             ui.key('esc')
             ac97snd['run_command'](ui, 'pixie')
@@ -165,7 +200,7 @@ def check(bin_dir):
         else:
             raise AssertionError('confirmed deletion did not remove Gamma.wav')
         playback_order(recording)
-    print('PASS: Pixie bitmaps, independent saved window positions, WAV association, folder playback and confirmed deletion')
+    print('PASS Pixie help, list scrolling, skin dragging, independent saved window positions, WAV association, folder playback and confirmed deletion')
 
 
 if __name__ == '__main__':

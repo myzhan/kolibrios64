@@ -7,6 +7,7 @@ extern long window_origin(dword size);
 extern int pixie_setting(const char *ini, dword size, const char *key, char *out, dword capacity);
 extern long key_event();
 extern dword click_event();
+extern qword pointer_event(), drag_pointer(), work_area();
 extern void present(int, int);
 extern void draw_text(int, int, dword, const char *);
 extern void open_file_dialog();

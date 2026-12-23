@@ -45,7 +45,7 @@ extern void panel_box(int, int, int, int, dword);
 extern void draw_text(int, int, dword, const char *);
 extern void panel_label(int, int, dword, const char *, int);
 extern void draw_tile(int, int, const byte *);
-extern void panel_present(int);
+extern void panel_present(int, int);
 
 static Item rows[MAX_ITEMS];
 static Section groups[MAX_GROUPS];
@@ -258,7 +258,7 @@ void DrawList()
     panel_box(bar_x, VIEW_TOP, 12, VIEW_HEIGHT, WORK);
     panel_box(bar_x+2, thumb_y, 8, thumb_height, RULE);
     if (status) draw_text(10, VIEW_BOTTOM+2, INK, status);
-    panel_present(window_width);
+    panel_present(window_width,CANVAS_H);
 }
 
 void EventIconClick(int appid)
@@ -333,8 +333,20 @@ int EventButton(dword pos)
     return 0;
 }
 
+#include "font-view.cmm"
+
 void main(char *param)
 {
+    if (param) {
+        int n=0;
+        while (param[n]) n++;
+        if (n>=3 && same(param+n-3,".kf")) {
+            long size=load_bounded(param,icons,games_view.bytes);
+            if (size>0) font_bytes=(dword)size;
+            main_kfont(param);
+            return;
+        }
+    }
     extra_mode = param && same(param, "/settings/app_plus.ini");
     int games = extra_mode || (param && same(param, "/settings/games.ini"));
     const Catalog *view = games ? &games_view : &system_view;

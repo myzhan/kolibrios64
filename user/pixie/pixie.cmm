@@ -3,13 +3,13 @@
 #include "native.cmm"
 
 enum { WIDTH = 322, HEADER = 75, ROW = 15, ROWS = 22, FOOTER = 20, CAPACITY = 2000 };
-enum { COMPACT_WIDTH = 128, COMPACT_HEIGHT = 31, WIN_TITLE = 24, DESKTOP_W = 1024, WORK_Y = 740 };
+enum { COMPACT_WIDTH = 128, COMPACT_HEIGHT = 31, WIN_TITLE = 24 };
 enum { PATH = 4096, NAME_BYTES = 984 };
 enum { SYS_OPEN = 4, SYS_READ, SYS_CLOSE, SYS_SEEK, SYS_STAT,
        SYS_PROCESS = 10, SYS_MUTATE, SYS_SYSTEM = 13, SYS_WAIT = 15 };
 enum { SPAWN_CHECKED = 26, TERMINATE = 2, MINIMIZE = 15, HEAP_RESIZE = 57, WINDOW_PLACE = 31,
        WINDOW_TITLE = 35, WHEEL = 50, CLOSE_EVENTS = 72, PCM_VOLUME = 80 };
-enum { KEY_EVENT = 1, CLICK_EVENT = 2, WHEEL_EVENT = 8, CLOSE_EVENT = 16,
+enum { KEY_EVENT = 1, CLICK_EVENT = 2, AUX_EVENT = 4, WHEEL_EVENT = 8, CLOSE_EVENT = 16,
        VOLUME_EVENT = 32, CHILD_EVENT = 256 };
 enum { BUSY = -12, NO_TRACK = -1, SHIFT = 3, CTRL = 4, DIR = 16 };
 enum { LIST = 0x313031, BORDER = 0x121212, TEXT = 0xadaead, BRIGHT = 0xeeeeee,
@@ -26,7 +26,10 @@ struct {
     dword count, cur_y, first;
 } list;
 enum { WINDOW_MODE_NORMAL, WINDOW_MODE_SMALL };
-int current_playing_file_n, queued, window_mode, repeat_track, shuffle, stop_requested, deleting, help, close_requested;
+int current_playing_file_n, queued, window_mode, repeat_track, shuffle, stop_requested, deleting, close_requested;
+enum { DRAG_NONE, DRAG_PLAYER, DRAG_LIST };
+int dragging, grab_x, grab_y;
+long about_pid;
 long player_run_id, last_click, folder_generation;
 dword placed_size;
 dword window_x[2], window_y[2];
@@ -109,16 +112,25 @@ void remember_position() {
     window_y[window_mode] = (dword)(point >> 16) - WIN_TITLE;
 }
 
+int bounded(int value, lo, hi) {
+    IF (value < lo || hi < lo) return lo;
+    return value > hi ? hi : value;
+}
+
 void place() {
     dword w = window_mode ? COMPACT_WIDTH : WIDTH, h = height();
     dword x = window_x[window_mode], y = window_y[window_mode];
-    IF (x > DESKTOP_W - w) x = DESKTOP_W - w;
-    IF (y > WORK_Y - WIN_TITLE - h) y = WORK_Y - WIN_TITLE - h;
+    qword area = work_area();
+    x = bounded(x, (word)(area>>16), (int)(word)area-(int)w+1);
+    y = bounded(y, (word)(area>>48), (int)(word)(area>>32)-WIN_TITLE-(int)h+1);
+    window_x[window_mode]=x;
+    window_y[window_mode]=y;
     dword size = w | h << 16;
     IF (OS(SYS_SYSTEM, WINDOW_PLACE, size, x | y << 16, 0) == 0) placed_size = size;
 }
 
 void EventChangeWindowMode() {
+    dragging = DRAG_NONE;
     remember_position();
     IF (window_mode == WINDOW_MODE_NORMAL) window_mode = WINDOW_MODE_SMALL;
     else window_mode = WINDOW_MODE_NORMAL;
@@ -317,15 +329,53 @@ void draw_label(dword x, dword y, dword color, const char *text,
     draw_text(x, y, color, label);
 }
 
+int thumb_size() {
+    int size = (ROW*ROWS-4)*ROWS/list.count;
+    return size<12 ? 12 : size;
+}
+
+int thumb_top() {
+    return HEADER+2+list.first*(ROW*ROWS-4-thumb_size())/(list.count-ROWS);
+}
+
+int scroll_to(int y) {
+    int travel = ROW*ROWS-4-thumb_size();
+    int offset = bounded(y-grab_y-HEADER-2,0,travel);
+    dword row = (offset*(list.count-ROWS)+travel/2)/travel;
+    IF (list.first==row) return 0;
+    list.first=row;
+    return 1;
+}
+
+// The original 14-pixel grip works in addition to the native title bar.
+// Do not block the decoder's completion notifications while dragging.
+int EventDragWindow() {
+    qword pointer=drag_pointer();
+    IF (!(pointer>>32 & 1)) { dragging=DRAG_NONE; return 0; }
+    int x=(word)(pointer>>16), y=(word)pointer;
+    IF (dragging==DRAG_PLAYER) {
+        x-=grab_x;
+        y-=grab_y+WIN_TITLE;
+        IF (x<0) x=0;
+        IF (y<0) y=0;
+        IF (x!=(int)window_x[1] || y!=(int)window_y[1]) {
+            window_x[1]=x;
+            window_y[1]=y;
+            place();
+        }
+        return 0;
+    }
+    long origin = window_origin(placed_size);
+    IF (origin<0 || list.count<=ROWS) { dragging=DRAG_NONE; return 0; }
+    return scroll_to(y-(int)(origin>>16));
+}
+
 void DrawScroller()
 {
     IF (list.count <= ROWS) return;
     dword list_width = WIDTH - 9;
-    dword space = ROW * ROWS - 4;
-    dword thumb = space * ROWS / list.count;
-    IF (thumb < 12) thumb = 12;
     box(list_width, HEADER, 9, ROW * ROWS, BORDER);
-    box(list_width + 2, HEADER + 2 + list.first * (space - thumb) / (list.count - ROWS), 5, thumb, SCROLLER);
+    box(list_width + 2, thumb_top(), 5, thumb_size(), SCROLLER);
 }
 
 void DrawPlayList()
@@ -389,18 +439,18 @@ void draw_window()
         level[8] += (int)volume % 10;
     }
     const char *footer = deleting ? "Delete file? Enter / Esc" :
-                         help ? "O Open / P Play / R Repeat / S Shuffle" :
                          volume >= (1L << 32) ? "Muted" : level;
     draw_text(8, y + 2, TEXT, footer);
     present(WIDTH, size);
 }
 
 void EventFileDialogOpen() { open_file_dialog(); }
-void EventShowAbout() { help ^= 1; }
+#include "about.cmm"
 
 void EventExitApp()
 {
     EventStopPlaying();
+    IF (about_pid>0) OS(SYS_SYSTEM, TERMINATE, about_pid, 0, 0);
     long picker = picker_process();
     IF (picker) OS(SYS_SYSTEM, TERMINATE, picker, 0, 0);
     SaveIniConfig();
@@ -435,6 +485,8 @@ int key(dword scancode) {
         break;
     case 0x148: IF (list.cur_y) select_row(list.cur_y - 1); break;
     case 0x150: select_row(list.cur_y + 1); break;
+    case 0x149: select_row(list.cur_y>=ROWS ? list.cur_y-ROWS : 0); break;
+    case 0x151: IF (list.count) select_row(list.cur_y+ROWS<list.count ? list.cur_y+ROWS : list.count-1); break;
     case 0x147: select_row(0); break;
     case 0x14f: IF (list.count) select_row(list.count - 1); break;
     case 0x153:
@@ -453,7 +505,12 @@ void click(dword point) {
     dword x = point & 65535, y = point >> 16;
     IF (y >= height() || x >= (window_mode ? COMPACT_WIDTH : WIDTH)) return;
     IF (window_mode) {
-        IF (x >= 106 && x < 126) {
+        IF (x<14) {
+            remember_position();
+            grab_x=x;
+            grab_y=y;
+            dragging=DRAG_PLAYER;
+        } else IF (x >= 106 && x < 126) {
             IF (y < 15) close_requested = 1;
             else EventChangeWindowMode();
         } else IF (y >= 6 && y < 25) {
@@ -477,7 +534,12 @@ void click(dword point) {
         else IF (x >= 288 && x < 310) OS(SYS_PROCESS, SPAWN_CHECKED, "/PROGRAMS/VOLUME.BIN", 0, 0);
     } else IF (y >= HEADER && y < height() - FOOTER) {
         IF (list.count > ROWS && x >= WIDTH - 9) {
-            list.first = (y - HEADER) * (list.count - ROWS) / (ROW * ROWS - 1);
+            int thumb=thumb_size();
+            grab_y=(int)y-thumb_top();
+            IF (grab_y<0 || grab_y>=thumb) grab_y=thumb/2;
+            scroll_to(y);
+            dragging=DRAG_LIST;
+            last_click=0;
             return;
         }
         dword item = list.first + (y - HEADER) / ROW;
@@ -494,6 +556,10 @@ void click(dword point) {
 }
 
 void main(char *argument) {
+    IF (argument && !compare((addr)argument,(addr)"--about")) {
+        DrawAboutWindow();
+        return;
+    }
     char path[PATH];
     path[0] = 0;
     current_playing_file_n = queued = NO_TRACK;
@@ -514,16 +580,23 @@ void main(char *argument) {
     draw_window();
     loop() {
         const char *chosen = picked_file();
-        IF (chosen) EventOpenFolder(chosen);
+        IF (chosen) { dragging=DRAG_NONE; EventOpenFolder(chosen); }
+        IF (about_pid>0 && child_status(about_pid)!=BUSY) about_pid=0;
         IF (EventCheckSongFinished() || chosen) draw_window();
         long picker = picker_process();
-        dword mask = KEY_EVENT | CLICK_EVENT | WHEEL_EVENT | CLOSE_EVENT | VOLUME_EVENT;
+        dword mask = KEY_EVENT | CLICK_EVENT | AUX_EVENT | WHEEL_EVENT | CLOSE_EVENT | VOLUME_EVENT;
         long watched = player_run_id ? player_run_id : picker;
+        IF (!watched) watched=about_pid;
         IF (watched) mask |= CHILD_EVENT;
-        long events = OS(SYS_WAIT, mask, player_run_id && picker ? 10 : -1, 0, watched);
+        long events = OS(SYS_WAIT, mask, dragging ? 1 : player_run_id && picker ? 10 : -1, 0, watched);
         IF (events < 0 || (events & CLOSE_EVENT)) break;
         IF ((events & KEY_EVENT) && !key((dword)(key_event() >> 8))) break;
-        IF (events & CLICK_EVENT) click(click_event());
+        IF (dragging && EventDragWindow()) draw_window();
+        IF (events & (CLICK_EVENT | AUX_EVENT)) {
+            qword point=pointer_event();
+            IF (point>>32 & 0x100) click((dword)point);
+            else IF (!deleting && (point>>32 & 0x200)) EventShowAbout();
+        }
         IF (close_requested) break;
         IF (events & WHEEL_EVENT) {
             long steps = OS(SYS_SYSTEM, WHEEL, 0, 0, 0);
