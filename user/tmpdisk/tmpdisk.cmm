@@ -3,7 +3,9 @@
 #include "../lib/kolibri.h"
 
 extern dword wait_input(void);
-extern dword key_event(void);
+extern dword tmp_key(void);
+extern dword mouse_shift(void);
+extern qword free_bytes(void);
 extern dword click_event(void);
 extern long disk_call(dword op, dword id, dword size);
 extern long spawn_checked(const char *program, const char *args);
@@ -15,13 +17,14 @@ extern void draw_text(int x, int y, dword ink, const char *text);
 extern void present_canvas(void);
 
 enum { TMP_LIST, TMP_INFO, TMP_CREATE, TMP_REMOVE };
-enum { LIST, EDIT_SIZE, CONFIRM_REMOVE };
+enum { LIST, EDIT_SIZE, EDIT_AUTO, CONFIRM_REMOVE };
+enum { ADD_X=232, SIZE_X=320, OK_X=374, CANCEL_X=500, ACTION_W=116 };
 enum { ROWS_Y=38, ROW_HEIGHT=19, SLOTS=10, BTN_W=170, BTN_Y=244, BTN_H=24 };
 enum { TITLE=0xade8f4, TEXT=0xe9edf2, MUTED=0xacbccd,
        PANEL=0x263b4c, SELECTION_ACTIVE=0x365672 };
 
 char tmp_path[8] = "/tmp#/";
-int selected, mode, new_disk_size, digits;
+int selected, mode, new_disk_size, digits, next_size;
 const char *message;
 
 dword GetDisks()
@@ -53,23 +56,52 @@ void DrawTmpDisks()
     }
 }
 
+// t_gui.c measures one fifth of the free RAM in sectors. K64's sparse
+// FAT32 volumes accept logical sizes of 33 through 1024 MiB.
+int SuggestedSize()
+{
+    qword size = free_bytes()/(5*1024*1024);
+    if (size<33) return 33;
+    return size>1024 ? 1024 : (int)size;
+}
+
 void DrawWindowContent()
 {
     read_button_style();
     clear_canvas();
     draw_text(24,12,TITLE,"Temporary FAT32 volumes");
-    draw_text(437,12,MUTED,"F7 Disk images");
+    draw_text(440,12,MUTED,"Free RAM");
+    draw_text(513,12,TEXT,itoa((int)(free_bytes()>>20)));
+    draw_text(592,12,MUTED,"MiB");
     DrawTmpDisks();
-    if (mode==EDIT_SIZE)
+    if (mode!=LIST)
     {
-        draw_text(30,246,TEXT,"Size in MiB (33-1024)");
-        draw_text(275,246,TEXT,itoa(new_disk_size));
-        draw_text(30,269,MUTED,"Enter Create   Esc Cancel");
+        panel_button(OK_X,BTN_Y,ACTION_W,BTN_H,PANEL);
+        panel_button(CANCEL_X,BTN_Y,ACTION_W,BTN_H,PANEL);
+        draw_text(CANCEL_X+12,248,TEXT,"Esc Cancel");
+        if (mode==CONFIRM_REMOVE)
+        {
+            draw_text(30,248,TEXT,"Remove volume and all its files?");
+            draw_text(OK_X+10,248,TEXT,"Enter Remove");
+        }
+        else
+        {
+            draw_text(30,248,TEXT,"Size in MiB (33-1024)");
+            draw_text(226,248,TEXT,itoa(new_disk_size));
+            draw_text(OK_X+10,248,TEXT,"Enter Create");
+            if (mode==EDIT_AUTO) draw_text(30,272,MUTED,"First available slot. Tab keeps size for Insert.");
+        }
     }
-    else if (mode==CONFIRM_REMOVE)
-        draw_text(30,246,TEXT,"Remove temporary volume and its files?  Enter Yes  Esc No");
     else
     {
+        panel_button(ADD_X,8,80,24,PANEL);
+        draw_text(ADD_X+10,12,TEXT,"Ins Add");
+        panel_button(SIZE_X,8,110,24,PANEL);
+        draw_text(SIZE_X+6,12,TEXT,"Tab");
+        // Insert commits the displayed value, even if free RAM changes.
+        if (!next_size) next_size = SuggestedSize();
+        draw_text(SIZE_X+39,12,TEXT,itoa(next_size));
+        draw_text(SIZE_X+78,12,TEXT,"MiB");
         panel_button(24,BTN_Y,BTN_W,BTN_H,PANEL);
         panel_button(210,BTN_Y,BTN_W,BTN_H,PANEL);
         panel_button(396,BTN_Y,BTN_W,BTN_H,PANEL);
@@ -78,33 +110,56 @@ void DrawWindowContent()
         draw_text(406,248,TEXT,"Del Remove");
     }
     if (message) draw_text(30,293,TITLE,message);
+    else if (mode==LIST) draw_text(30,293,MUTED,"Insert adds first free slot   F5 Refresh   F7 Disk images");
     present_canvas();
 }
 
 const char failure[] = "Could not complete the operation.";
 
-void GetNewSizeDisk()
+void GetNewSizeDisk(int target)
 {
-    new_disk_size = 64;
+    mode = target;
+    message = NULL;
+    new_disk_size = target==EDIT_SIZE ? 64 : next_size;
     digits = -1; // First digit or Backspace replaces the entire default.
-    mode = EDIT_SIZE;
+}
+
+int ValidSize()
+{
+    if (new_disk_size>=33 && new_disk_size<=1024) return 1;
+    message = "Enter a size between 33 and 1024 MiB.";
+    return 0;
 }
 
 void AddDisk()
 {
-    if (new_disk_size<33) || (new_disk_size>1024)
+    if (!ValidSize()) return;
+    if (mode==EDIT_AUTO)
     {
-        message = "Enter a size between 33 and 1024 MiB.";
-        return;
+        // Re-query on commit. Other instances can add or remove a disk
+        // while the size field has focus, leaving holes in the ID list.
+        dword disks = GetDisks();
+        int id=0;
+        while (id<SLOTS && (disks & (1<<id))) id++;
+        if (id==SLOTS)
+        {
+            mode = LIST;
+            message = "All ten temporary disk slots are in use.";
+            return;
+        }
+        selected = id;
     }
     mode = LIST;
-    message = disk_call(TMP_CREATE,selected,new_disk_size) ? failure : "Volume created.";
+    long err = disk_call(TMP_CREATE,selected,new_disk_size);
+    if (!err) next_size = 0;
+    message = err ? failure : "Volume created.";
 }
 
 void DelDisk()
 {
     long err = disk_call(TMP_REMOVE,selected,0);
     mode = LIST;
+    if (!err) next_size = 0;
     if (err==-12) message = "Close files and finish writes on this volume first.";
     else message = err ? failure : "Volume removed.";
 }
@@ -117,10 +172,18 @@ void OpenTmpDisk()
 
 int EditSize(int scan, int ascii)
 {
-    if (scan==SCAN_CODE_ENTER) AddDisk();
+    if (scan==SCAN_CODE_TAB && mode==EDIT_AUTO)
+    {
+        if (!ValidSize()) return 1;
+        next_size = new_disk_size;
+        mode = LIST;
+        message = NULL;
+    }
+    else if (scan==SCAN_CODE_ENTER || scan==256+SCAN_CODE_INS) AddDisk();
     else if (scan==SCAN_CODE_BS)
     {
         if (!digits) return 0;
+        message = NULL;
         if (digits<0) digits = new_disk_size = 0;
         else
         {
@@ -132,6 +195,7 @@ int EditSize(int scan, int ascii)
     {
         if (ascii<'0' || ascii>'9' || digits==4) return 0;
         if (digits<0) digits = new_disk_size = 0;
+        message = NULL;
         new_disk_size = new_disk_size*10 + (ascii-'0');
         digits++;
     }
@@ -139,17 +203,24 @@ int EditSize(int scan, int ascii)
 }
 
 // Mouse buttons and keyboard shortcuts use the same live slot checks.
-int DiskAction(int scan)
+int DiskAction(int scan, int shift)
 {
     int exists = (GetDisks() & (1<<selected)) != 0;
     message = NULL;
-    if (scan==SCAN_CODE_F2)
+    if (scan==SCAN_CODE_TAB || scan==256+SCAN_CODE_INS)
+    {
+        GetNewSizeDisk(EDIT_AUTO);
+        if (scan!=SCAN_CODE_TAB) AddDisk();
+    }
+    else if (scan==SCAN_CODE_F2)
     {
         if (exists) message = "This disk slot is already in use.";
-        else GetNewSizeDisk();
+        else GetNewSizeDisk(EDIT_SIZE);
     }
     else if (!exists) message = "This disk slot is empty.";
     else if (scan==SCAN_CODE_ENTER) OpenTmpDisk();
+    else if (selected==0 && !shift)
+        message = "System disk /tmp0/ protected. Hold Shift to remove.";
     else mode = CONFIRM_REMOVE;
     return 1;
 }
@@ -158,23 +229,45 @@ int MousePress(dword pos)
 {
     int x = pos & 65535;
     int y = pos >> 16;
-    if (mode!=LIST) return 0;
+    if (mode!=LIST)
+    {
+        if (y<BTN_Y || y>=BTN_Y+BTN_H) return 0;
+        if (x>=OK_X && x<OK_X+ACTION_W)
+        {
+            if (mode==CONFIRM_REMOVE) DelDisk();
+            else AddDisk();
+        }
+        else if (x>=CANCEL_X && x<CANCEL_X+ACTION_W)
+        {
+            mode = LIST;
+            message = NULL;
+        }
+        else return 0;
+        return 1;
+    }
+    if (y>=8 && y<32)
+    {
+        if (x>=ADD_X && x<ADD_X+80) return DiskAction(256+SCAN_CODE_INS,0);
+        if (x>=SIZE_X && x<SIZE_X+110) return DiskAction(SCAN_CODE_TAB,0);
+    }
     if (y>=ROWS_Y && y<ROWS_Y+SLOTS*ROW_HEIGHT && x>=24 && x<616)
     {
-        selected = (y-ROWS_Y)/ROW_HEIGHT;
+        int row = (y-ROWS_Y)/ROW_HEIGHT;
         message = NULL;
+        if (selected==row && (GetDisks() & (1<<row))) OpenTmpDisk();
+        selected = row;
         return 1;
     }
     if (y<BTN_Y || y>=BTN_Y+BTN_H) return 0;
-    if (x>=24 && x<24+BTN_W) return DiskAction(SCAN_CODE_F2);
-    if (x>=210 && x<210+BTN_W) return DiskAction(SCAN_CODE_ENTER);
-    if (x>=396 && x<396+BTN_W) return DiskAction(256+SCAN_CODE_DEL);
+    if (x>=24 && x<24+BTN_W) return DiskAction(SCAN_CODE_F2,0);
+    if (x>=210 && x<210+BTN_W) return DiskAction(SCAN_CODE_ENTER,0);
+    if (x>=396 && x<396+BTN_W) return DiskAction(256+SCAN_CODE_DEL,mouse_shift());
     return 0;
 }
 
 int KeyPress(dword key)
 {
-    int key_scancode = key >> 8;
+    int key_scancode = (key >> 8) & 511;
     if (key_scancode & 128) return 0;
     if (key_scancode==SCAN_CODE_ESC)
     {
@@ -183,7 +276,7 @@ int KeyPress(dword key)
         message = NULL;
         return 1;
     }
-    if (mode==EDIT_SIZE) return EditSize(key_scancode,key & 255);
+    if (mode==EDIT_SIZE || mode==EDIT_AUTO) return EditSize(key_scancode,key & 255);
     if (mode==CONFIRM_REMOVE)
     {
         if (key_scancode!=SCAN_CODE_ENTER) return 0;
@@ -200,11 +293,15 @@ int KeyPress(dword key)
             if (selected+1>=SLOTS) return 0;
             selected++;
             break;
+        case SCAN_CODE_TAB:
+        case 256+SCAN_CODE_INS:
         case SCAN_CODE_F2:
         case 256+SCAN_CODE_DEL:
         case SCAN_CODE_ENTER:
-            return DiskAction(key_scancode);
+            return DiskAction(key_scancode,key >> 24);
         case SCAN_CODE_F5:
+            next_size = 0;
+            message = NULL;
             return 1;
         case SCAN_CODE_F7:
             message = spawn_checked("/PROGRAMS/VIRTDISK.BIN",NULL)<0 ? failure : NULL;
@@ -225,7 +322,7 @@ void Main_Window()
         if (redraw) DrawWindowContent();
         events = wait_input();
         if (events & 2048) redraw = 1;
-        else if (events & 1) redraw = KeyPress(key_event());
+        else if (events & 1) redraw = KeyPress(tmp_key());
         else if (events & 2) redraw = MousePress(click_event());
         else redraw = 0;
         if (redraw<0) return;
@@ -234,7 +331,6 @@ void Main_Window()
 
 // t_console.c accepts aNsM (size in MiB), aN (one fifth of free
 // memory) and dN. Parse the entire command before changing a disk.
-extern qword free_bytes(void);
 extern long native_call(long,long,long,long,long);
 int Console_Work(const char *args)
 {

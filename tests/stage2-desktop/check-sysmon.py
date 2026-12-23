@@ -2,6 +2,7 @@
 """Check System Monitor, scheduler totals and mounted volume space in QEMU."""
 
 import argparse
+from configparser import ConfigParser
 import os
 from pathlib import Path
 import runpy
@@ -25,15 +26,22 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     manifest = builder['load_manifest'](os.environ.get('K64_TEST_DESKTOP_MANIFEST', ROOT / 'user/desktop-manifest.json'))
     manifest['/PROGRAMS/SYSPROBE.BIN'] = probe
+    # Supply stock keys plus unrelated bytes that the INI writer must retain.
+    settings = work / 'app.ini'
+    settings.write_bytes(b'[Other]\r\n; keep this line\r\nKey=test\r\n[Sysmon]\r\nshow_system=1\r\n')
+    manifest['/SETTINGS/APP.INI'] = settings
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     ext = work / 'ext4.img'
     ext.write_bytes(runpy.run_path(str(HERE / 'check-ext.py'))['make_ext'](True)[0])
     exfat = work / 'exfat.img'
     runpy.run_path(str(HERE / 'check-exfat.py'))['bitmap_disk'](exfat, cycle=False)
-    drives = (f'if=none,id=ext4,format=raw,file={ext}',
+    # Inspect the same writable volume used by the guest. A RAM disk
+    # would leave the source APP.INI unchanged after saving settings.
+    drives = (f'if=none,id=bootfs,format=raw,file={disk}',
+              f'if=none,id=ext4,format=raw,file={ext}',
               f'if=none,id=exfat,format=raw,file={exfat}')
-    devices = ('virtio-blk-pci,drive=ext4', 'virtio-blk-pci,drive=exfat')
+    devices = ('virtio-blk-pci-transitional,drive=bootfs', 'virtio-blk-pci,drive=ext4', 'virtio-blk-pci,drive=exfat')
     guest = work / 'guest'
     serial = guest / 'serial.log'
 
@@ -44,7 +52,7 @@ def check(work, bin_dir):
     def wait(label, predicate):
         HW['wait_frame'](guest, label, predicate)
 
-    with HW['machine'](guest, bin_dir, disk, cpus=2, serial=f'file:{serial}', drives=drives, devices=devices):
+    with HW['machine'](guest, bin_dir, cpus=2, serial=f'file:{serial}', drives=drives, devices=devices):
         wait('boot', lambda _: serial.is_file() and 'K64-SMP-APP-OK' in serial.read_text())
         ui = DESKTOP(guest)
         ui.click(990, 161)
@@ -54,15 +62,31 @@ def check(work, bin_dir):
         wait('monitoring', lambda f: text(f, 172, 306, 'Monitoring'))
         ui.click(319, 346)
         wait('sysmon', lambda f: text(f, 180, 136, 'Process'))
-        wait('disk-capacity', lambda f: any(text(f, 484, 355, f'System disk: {n} MB free of 33 MB')
-                                             for n in range(34)))
+        # Account for both FAT copies and any new files created during boot.
+        fat = runpy.run_path(str(HERE.parent / 'stage2-fs/fat32_model.py'))['Fat32']
+        volume = fat(disk.read_bytes())
+        free = sum(volume.fat_entry(c)==0 for c in range(2,volume.clusters+2))
+        total_mb = volume.clusters*volume.cluster_bytes >> 20
+        free_mb = free*volume.cluster_bytes >> 20
+        wait('disk-capacity', lambda f: text(f,484,355,f'System disk: {free_mb} MB free of {total_mb} MB'))
         wait('secondary-volumes', lambda f:
              text(f, 484, 414, 'Disk 1: 0 MB free of 0 MB') and
              text(f, 484, 463, 'Disk 2: 127 MB free of 128 MB'))
+        wait('stock-filter-setting', lambda f: text(f, 184, 546, '[x] System', 'e2e4e8'))
+        ui.key('tab')
+        ui.drag((857, 579), (945, 639))
+        ui.move(990, 675)
+
+        def resized(frame):
+            return (HW['crop'](frame, 947, 641, 1, 1) == bytes.fromhex('788690')
+                    and text(frame, 184, 606, '[ ] System', 'e2e4e8')
+                    and text(frame, 484, 355, 'System disk: '))
+
+        wait('resized-monitor', resized)
         ui.key('spc')
         wait('compact', lambda f: text(f, 180, 136, 'Process') and not text(f, 484, 355, 'System disk: '))
         ui.key('spc')
-        wait('expanded', lambda f: text(f, 484, 355, 'System disk: '))
+        wait('expanded', resized)
         ui.move(245, 180)
         HW['monitor'](guest, 'mouse_button 2')
         time.sleep(.15)
@@ -71,7 +95,21 @@ def check(work, bin_dir):
         wait('thread-info', lambda f: any(HW['crop'](f, x+16, y+16, 88, 16) == title
                                           for x, y in ((192, 224), (320, 344), (256, 284), (384, 404))))
         ui.key('esc')
-        wait('return-to-monitor', lambda f: text(f, 484, 355, 'System disk: '))
+        wait('return-to-monitor', resized)
+        ui.key('spc')
+        ui.key('esc')
+        wait('panel-after-save', lambda f: text(f, 172, 306, 'Monitoring'))
+        raw = fat(disk.read_bytes()).read('/SETTINGS/APP.INI')
+        assert raw.startswith(b'[Other]\r\n; keep this line\r\nKey=test\r\n'), raw
+        ini = ConfigParser()
+        ini.read_string(raw.decode('ascii'))
+        assert [ini.getint('Sysmon', key) for key in
+                ('x','y','w','h','show_sensors','show_system')] == [162,100,788,544,0,0], raw
+        ui.click(319, 346)
+        wait('compact-restored', lambda f: text(f, 184, 606, '[ ] System', 'e2e4e8')
+             and not text(f, 484, 355, 'System disk: '))
+        ui.key('spc')
+        wait('expanded-restored', resized)
         ui.key('esc')
         ui.key('esc')
 
@@ -95,7 +133,7 @@ def check(work, bin_dir):
             return False
 
         wait('syscall-probe', passed)
-    print('PASS: System Monitor, scheduler cycles, FAT32 allocation and reclamation, EXT and exFAT volume meters')
+    print('PASS: System Monitor, resize and APP.INI, scheduler cycles, FAT32 allocation and reclamation, EXT and exFAT volume meters')
 
 
 if __name__ == '__main__':

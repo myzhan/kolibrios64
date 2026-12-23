@@ -25,7 +25,8 @@ struct Taskbar { dword magic, flags, height, soften, offset, keyboard; };
 _Static_assert(sizeof(struct Dock) == 131728, "Docky settings ABI");
 _Static_assert(sizeof(struct Taskbar) == 24, "Taskbar settings ABI");
 
-Dock dock_config;
+Dock dock_config, live_dock;
+dword preferred_edge;
 Taskbar taskbar_config;
 dword selected, list_top, edit_field, browse_pin;
 int status;
@@ -36,11 +37,30 @@ byte panel_type = DOCKY;
 enum { BTN_TB_ATTACHEMENT=100, BTN_DOCKY_ATTACHEMENT=200,
        BTN_EDGE=210, BTN_PIN=220, BTN_FIELD=240,
        BTN_BROWSE=250, BTN_ADD, BTN_REMOVE, BTN_APPLY, BTN_TASKBAR, BTN_DOCKY,
-       BTN_LAYOUT, BTN_RELOAD, BTN_SEPARATOR };
+       BTN_LAYOUT, BTN_RELOAD, BTN_SEPARATOR, BTN_DOCK_ON, BTN_TB_IMAGE };
 
 #define OS(n,a,b,c,d) cmm_call((n), (long)(a), (long)(b), (long)(c), (long)(d))
 #define dkLocation dock_config.edge
 #define tbAttachment tbAttach.checked
+
+// The six 37x27 indexed images and palette come from barscfg/barscfg.c.
+#define PIMG_W 37
+#define PIMG_H 27
+byte panels_img_data = FROM "bars_8b.raw";
+dword panels_img_pal[] = {
+    0x00405D74,0x0084FC84,0x00FAFAFA,0x0000B400,
+    0x00E4E4E4,0x008C9B9C,0x000212FD,0x00D8DEDF,
+    0x00585C5D,0x0085B7E0,0x009EC6E7,0x0094C0E5,
+    0x00CB8800,0x00CE3D9E,0x00D20404,0x00485966
+};
+
+void DrawPanelsImage(dword x,y,n,id,enabled)
+{
+    if (enabled) DefineButton(x,y,PIMG_W,PIMG_H,id+BT_HIDE,0);
+    PutPaletteImage(n * PIMG_W * PIMG_H + #panels_img_data,PIMG_W,PIMG_H,x,y,8,#panels_img_pal);
+}
+
+enum { DISABLED = 0x777e86 };
 
 // Bind the original checkbox and more_less_box operations to the flat K64 UI.
 struct checkbox {
@@ -49,20 +69,6 @@ struct checkbox {
     void draw(dword x, dword y);
     byte click(dword button_id);
 };
-
-void checkbox::draw(dword x, y)
-{
-    DefineButton(x,y,278,22,id+BT_NOFRAME,checked ? BLUE : GREY);
-    draw_text(x+6,y+3,INK,checked ? "[x]" : "[ ]");
-    draw_text(x+36,y+3,INK,label);
-}
-
-byte checkbox::click(dword button_id)
-{
-    IF (button_id != id) return 0;
-    checked ^= 1;
-    return 1;
-}
 
 checkbox taskbar_on = {"Show taskbar",101};
 checkbox tbAttach = {"Attach at top",BTN_TB_ATTACHEMENT};
@@ -76,6 +82,28 @@ checkbox tbChangeLang = {"Language switcher",108};
 checkbox tbCpuUsage = {"CPU usage",109};
 checkbox dkFsize = {"Full size",201};
 checkbox dkAshow = {"Always show",202};
+
+byte disabled(dword id)
+{
+    if (id==dkFsize.id || id==dkAshow.id || id==BTN_DOCKY_ATTACHEMENT) return !dkLocation;
+    if (id==BTN_TB_IMAGE || (id>=BTN_TB_ATTACHEMENT && id<=115 && id!=taskbar_on.id)) return !taskbar_on.checked;
+    return 0;
+}
+
+void checkbox::draw(dword x, y)
+{
+    dword ink=disabled(id) ? DISABLED : INK;
+    DefineButton(x,y,278,22,id+BT_NOFRAME,checked && !disabled(id) ? BLUE : GREY);
+    draw_text(x+6,y+3,ink,checked ? "[x]" : "[ ]");
+    draw_text(x+36,y+3,ink,label);
+}
+
+byte checkbox::click(dword button_id)
+{
+    IF (button_id != id) return 0;
+    checked ^= 1;
+    return 1;
+}
 
 struct more_less_box {
     dword value, minimum, maximum;
@@ -95,9 +123,9 @@ void more_less_box::draw(dword x, y)
     digits[0]='0'+value/10;
     digits[1]='0'+value%10;
     digits[2]=0;
-    draw_text(x,y+3,INK,label);
+    draw_text(x,y+3,disabled(id) ? DISABLED : INK,label);
     button(204,y,25,GREY,"-",id);
-    draw_text(244,y+3,INK,value<10 ? digits+1 : digits);
+    draw_text(244,y+3,disabled(id) ? DISABLED : INK,value<10 ? digits+1 : digits);
     button(280,y,25,GREY,"+",id+1);
 }
 
@@ -136,6 +164,8 @@ byte LoadCfg()
     IF (OS(SYS_SYSTEM,SYSTEM_DOCK,DOCK_READ_WIDE,#dock_config,0)<0) return 0;
     IF (OS(SYS_SYSTEM,SYSTEM_TASKBAR,0,#taskbar_config,0)<0) return 0;
     LoadTaskbar();
+    preferred_edge=dkLocation ? dkLocation : (dock_config.flags>>8)&7;
+    if (!preferred_edge) preferred_edge=2;
     dkFsize.checked = dock_config.flags & FULL;
     dkAshow.checked = (dock_config.flags & ALWAYS) != 0;
     return 1;
@@ -163,6 +193,23 @@ void SaveSettingsAndRestartProcess(byte panel)
     status = result ? -1 : 1;
 }
 
+// Live position changes must not publish the shortcut editor's draft.
+// Only Apply / F2 writes the local pin list.
+void ApplyDockPosition(dword edge,full,always)
+{
+    status=-1;
+    if (OS(SYS_SYSTEM,SYSTEM_DOCK,DOCK_READ_WIDE,#live_dock,0)<0) return;
+    live_dock.edge=edge;
+    live_dock.flags=(live_dock.flags & ~(FULL|ALWAYS)) | full*FULL | always*ALWAYS;
+    if (OS(SYS_SYSTEM,SYSTEM_DOCK,DOCK_WRITE_WIDE,#live_dock,0)!=0) return;
+    dkLocation=edge;
+    if (edge) preferred_edge=edge;
+    dock_config.flags=full*FULL | always*ALWAYS | (edge ? 0 : preferred_edge<<8);
+    dkFsize.checked=full;
+    dkAshow.checked=always;
+    status=3;
+}
+
 void reload_taskbar()
 {
     IF (OS(SYS_SYSTEM,SYSTEM_TASKBAR,2,0,0)<0)
@@ -176,7 +223,7 @@ void reload_taskbar()
 void button(dword x, dword y, dword w, dword color, const char *label, dword id)
 {
     DefineButton(x,y,w,22,id+BT_NOFRAME,color);
-    draw_text(x+6,y+3,INK,label);
+    draw_text(x+6,y+3,disabled(id) ? DISABLED : INK,label);
 }
 
 dword length(const char *text)
@@ -212,6 +259,9 @@ void draw_dock_page()
     button(17, 50, 137, GREY, dkFsize.checked ? "[x] Full size" : "[ ] Full size", dkFsize.id);
     button(165, 50, 161, GREY, dkAshow.checked ? "[x] Always show" : "[ ] Always show", dkAshow.id);
     button(340, 50, 243, GREY, pin.separator == 1 ? "[x] Separator after (F4)" : "[ ] Separator after (F4)", BTN_SEPARATOR);
+    button(590,50,93,dkLocation ? BLUE : GREY,dkLocation ? "[x] Docky" : "[ ] Docky",BTN_DOCK_ON);
+    DrawPanelsImage(646,79,preferred_edge+1,BTN_DOCKY_ATTACHEMENT,dkLocation);
+    draw_text(370,85,dkLocation ? INK : DISABLED,"Click on image to change position");
     draw_text(17, 90, INK, "Shortcuts");
     DrawBar(17, 114, 225, 22*LIST_ROWS, WHITE);
     for (dword row = 0; row < LIST_ROWS && list_top+row < dock_config.count; ++row) {
@@ -255,6 +305,8 @@ void DrawTaskbar()
     draw_text(318, 216, INK, "Startup keyboard layout");
     button(318, 253, 175, GREY, keyboard_layouts[taskbar_config.keyboard], BTN_LAYOUT);
     button(318, 293, 235, GREY, "Reload TASKBAR.INI (F5)", BTN_RELOAD);
+    DrawPanelsImage(318,328,!tbAttachment,BTN_TB_IMAGE,taskbar_on.checked);
+    draw_text(366,334,taskbar_on.checked ? INK : DISABLED,"Click on image to change position");
     draw_text(17, 370, INK, "Ctrl+Esc opens the menu.");
 }
 
@@ -269,6 +321,7 @@ void DrawWindowContent()
     button(525, 370, 109, panel_type==TASKBAR ? GREY : BLUE, "Docky", BTN_DOCKY);
     const char *hint = panel_type==TASKBAR ? "F2 Apply   F5 Reload INI   F6 Docky" : "F2 Apply   F3 Browse   F5 Add   F6 Taskbar   F8 Remove";
     draw_text(17, 408, status < 0 ? RED : status > 0 ? ACCENT : INK,
+              status == 3 ? (panel_type==TASKBAR ? "Taskbar updated." : "Docky updated. F2 saves shortcut edits.") :
               status == -2 ? "Could not reload TASKBAR.INI." :
               status == 2 ? "INI reloaded. F2 saves the panel settings." :
               status < 0 ? "Could not save panel settings." : status > 0 ? "Settings applied." : hint);
@@ -311,34 +364,35 @@ void remove_pin()
 
 void EventTaskbarProcessButton(dword id)
 {
-    IF (BTN_TB_ATTACHEMENT == id) {
-        tbAttachment ^= 1;
-        return;
-    }
-    IF (tbSoftenUp.click(id)) || (tbSoftenDown.click(id))
-    || (tbMinLeftButton.click(id)) || (tbMinRightButton.click(id))
-    || (taskbar_on.click(id)) return;
-
-    IF (tbClock.click(id)) || (tbCpuUsage.click(id))
-    || (tbChangeLang.click(id)) || (tbMenuButton.click(id))
-    || (tbPanelHeight.click(id)) || (tbSoftenHeight.click(id))
-    || (tbButtonOffset.click(id)) return;
-
-    IF (id==BTN_LAYOUT)
+    if (disabled(id)) return;
+    if (id==BTN_TB_IMAGE || id==BTN_TB_ATTACHEMENT) tbAttachment ^= 1;
+    else if (id==BTN_RELOAD) { reload_taskbar(); return; }
+    else if (id==BTN_LAYOUT)
         taskbar_config.keyboard = (taskbar_config.keyboard+1) %
             (sizeof(keyboard_layouts)/sizeof(keyboard_layouts[0]));
-    IF (id==BTN_RELOAD) reload_taskbar();
+    else if (!(tbSoftenUp.click(id) || tbSoftenDown.click(id) ||
+               tbMinLeftButton.click(id) || tbMinRightButton.click(id) ||
+               taskbar_on.click(id) || tbClock.click(id) || tbCpuUsage.click(id) ||
+               tbChangeLang.click(id) || tbMenuButton.click(id) ||
+               tbPanelHeight.click(id) || tbSoftenHeight.click(id) ||
+               tbButtonOffset.click(id))) return;
+    SaveSettingsAndRestartProcess(TASKBAR);
+    if (status<0) {
+        if (OS(SYS_SYSTEM,SYSTEM_TASKBAR,0,#taskbar_config,0)==0) LoadTaskbar();
+    } else status=3;
 }
 
 void EventDockyProcessButton(dword id)
 {
-    IF (BTN_DOCKY_ATTACHEMENT == id) {
-        dkLocation++;
-        IF (dkLocation>4) dkLocation=0;
-        return;
-    }
-    IF (dkFsize.click(id)) || (dkAshow.click(id)) return;
-    IF (id>=BTN_EDGE) && (id<BTN_EDGE+5) dkLocation=id-BTN_EDGE;
+    if (disabled(id)) return;
+    if (id==BTN_DOCKY_ATTACHEMENT)
+        ApplyDockPosition(dkLocation%4+1,dkFsize.checked,dkAshow.checked);
+    else if (id==BTN_DOCK_ON)
+        ApplyDockPosition(dkLocation ? 0 : preferred_edge,dkFsize.checked,dkAshow.checked);
+    else if (id==dkFsize.id || id==dkAshow.id)
+        ApplyDockPosition(dkLocation,dkFsize.checked^(id==dkFsize.id),dkAshow.checked^(id==dkAshow.id));
+    else if (id>=BTN_EDGE && id<BTN_EDGE+5)
+        ApplyDockPosition(id-BTN_EDGE,dkFsize.checked,dkAshow.checked);
     ELSE IF (id>=BTN_PIN) && (id<BTN_PIN+MAX_PINS) {
         select_pin(id-BTN_PIN);
         edit_field=0;
@@ -398,7 +452,7 @@ byte EventKey(dword value)
     case 15: edit_field = (edit_field+1)%5; return 1;
     case 0x148: if (selected) select_pin(selected-1); return 1;
     case 0x150: select_pin(selected+1); return 1;
-    case 0x3b: EventDockyProcessButton(BTN_DOCKY_ATTACHEMENT); return 1;
+    case 0x3b: EventDockyProcessButton(dkLocation ? BTN_DOCKY_ATTACHEMENT : BTN_DOCK_ON); return 1;
     case 0x3d: EventDockyProcessButton(BTN_BROWSE); return 1;
     case 0x3e: EventDockyProcessButton(BTN_SEPARATOR); return 1;
     case 0x3f: EventDockyProcessButton(BTN_ADD); return 1;

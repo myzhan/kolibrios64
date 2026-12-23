@@ -10,6 +10,7 @@ include '../common/events.inc'
 include '../common/screen.inc'
 include '../common/process.inc'
 include '../common/tmpdisk.inc'
+include '../common/keyboard-layout.inc'
 
 SYS_SYSTEM = 13
 SYS_PROCESS = 10
@@ -47,6 +48,27 @@ wait_input:
         mov     edi,EVENT_MASK or EVENT_REDRAW
         mov     rsi,EVENT_FOREVER
         syscall
+        ret
+
+; The Shift state for Delete must come from the same queue entry, even
+; when a slow redraw lets the physical release arrive before we read it.
+tmp_key:
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_READ_KEY_EVENT
+        syscall
+        movzx   eax,al
+        shl     edx,8
+        and     r9d,3
+        shl     r9d,24
+        or      eax,edx
+        or      eax,r9d
+        ret
+mouse_shift:
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_INPUT_ACTIVITY
+        syscall
+        mov     eax,edx
+        and     eax,3
         ret
 
 free_bytes:

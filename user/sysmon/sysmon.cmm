@@ -1,5 +1,6 @@
 // System Monitor 1.42, Leency. Port of sysmon/sysmon.c to K64 C--.
 #include "../lib/gui.h"
+#include "../lib/obj/libini.h"
 
 #define T_APP_TITLE "System Monitor 1.42"
 #define T_PROC_HEADER "Process        RAM KB   CPU %"
@@ -7,6 +8,8 @@
 #define T_PROC_INFO "Info"
 #define LINEW 8
 
+extern "C" {
+extern qword monitor_workarea();
 extern long monitor_snapshot(addr, qword, addr);
 extern long monitor_volume(dword slot, qword *free);
 extern long monitor_memory(qword *free);
@@ -16,10 +19,11 @@ extern dword monitor_pointer(dword *point);
 extern long key_event();
 extern void draw_text(int, int, dword, const char *);
 extern void present(int, int);
+}
 
-enum { WIDE = 700, NARROW = 320, HEIGHT = 460, RIGHT_X = 322, MAX_PROCESS_COUNT = 11,
+enum { WIDE = 700, NARROW = 320, HEIGHT = 460, MIN_W = 684, MIN_H = 396, CAPTION = 24, RIGHT_X = 322, MAX_PROCESS_COUNT = 11,
        PHYSICAL_DISKS = 6, DISKS = PHYSICAL_DISKS + 10,
-       right_w = 348, HISTORY = 43, REFRESH = 50, RETRY = 12 };
+       HISTORY = 2048, REFRESH = 50, RETRY = 12 };
 enum { SYS_OPEN = 4, SYS_READ, SYS_CLOSE, SYS_PROCESS = 10, SYS_MUTATE, SYS_SYSTEM = 13, SYS_WAIT = 15 };
 enum { SPAWN = 26, TERMINATE = 2, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, TMPDISK = 73 };
 enum { KEY = 1, CLICK = 2, AUX_CLICK = 4, WHEEL = 8, CLOSE = 16, BUSY = -12 };
@@ -52,6 +56,8 @@ dword proc_list[MAX_PROCESS_COUNT];
 byte usage[MAX_PROCESS_COUNT], cpu_stack[HISTORY];
 dword count, old_count, pos, graph_load, disk_scroll;
 int show_sensors, pending_disk, ready;
+int right_w, expanded_width, normal_height;
+_ini ini = { "/SETTINGS/APP.INI", "Sysmon" };
 qword current_process_id, confirm_pid, self;
 qword refresh_at, cpu_at;
 static const char *notice;
@@ -74,33 +80,67 @@ char *number(char *out, qword value)
     return out;
 }
 
+int bounded(int n, int low, int high)
+{
+    if (n<low || high<low) return low;
+    return n>high ? high : n;
+}
+
 void remember_position()
 {
     if (!ready) return;
-    long point = monitor_origin((show_sensors ? WIDE : NARROW) | HEIGHT << 16);
-    if (point >= 0 && (point >> 16) >= 24) {
-        config.x = point & 65535;
-        config.y = (dword)(point >> 16) - 24;
-    }
+    long point = monitor_origin(frame_w | frame_h << 16);
+    if (point<0 || (point>>16)<CAPTION) return;
+    qword area = monitor_workarea();
+    int x=(word)point, y=(word)(point>>16)-CAPTION;
+    // A maximized canvas fills the work area. Keep the normal rectangle
+    // for the next launch even when closed from a maximized window.
+    if (x==(word)(area>>16) && y==(word)(area>>48) &&
+        x+(int)frame_w==(word)area+1 && y+frame_h+CAPTION==(word)(area>>32)+1) return;
+    config.x=x;
+    config.y=y;
+    if (show_sensors) expanded_width=frame_w;
+    normal_height=frame_h;
 }
 
-void place()
+int place()
 {
-    dword client = show_sensors ? WIDE : NARROW;
-    dword x = config.x > 1024 - client ? 1024 - client : config.x;
-    dword y = config.y > 740 - HEIGHT - 24 ? 740 - HEIGHT - 24 : config.y;
-    ready = !OS(SYS_SYSTEM, PLACE, client | HEIGHT << 16, x | y << 16, 0);
+    qword area=monitor_workarea();
+    int left=(word)(area>>16), top=(word)(area>>48);
+    int right=(word)area+1, bottom=(word)(area>>32)+1;
+    int w=show_sensors ? bounded(expanded_width,MIN_W,right-left) : NARROW;
+    int h=bounded(normal_height,MIN_H,bottom-top-CAPTION);
+    int x=bounded(config.x,left,right-w);
+    int y=bounded(config.y,top,bottom-h-CAPTION);
+    long before=(long)frame_w*frame_h, after=(long)w*h;
+    if (after>before && !cmm_reserve_canvas(after)) return 0;
+    if (OS(SYS_SYSTEM,PLACE,w | h<<16,x | y<<16,0)<0) {
+        if (after>before) cmm_reserve_canvas(before);
+        return 0;
+    }
+    frame_w=w;
+    frame_h=h;
+    if (after<before) cmm_reserve_canvas(after);
+    // Explicit placement resets the resize policy. The compact process
+    // pane retains its fixed width until the sensor pane is shown again.
+    if (show_sensors) OS(SYS_SYSTEM,99,7,0,cmm_min_size);
+    ready=1;
+    return 1;
 }
 
 void EventExit()
 {
     remember_position();
-    config.flags = show_sensors | (show_system.checked << 1);
-    OS(SYS_MUTATE, 0, config_file, #config, sizeof(config));
+    ini.SetInt("x",config.x);
+    ini.SetInt("y",config.y);
+    ini.SetInt("w",expanded_width);
+    ini.SetInt("h",normal_height+CAPTION);
+    ini.SetInt("show_sensors",show_sensors);
+    ini.SetInt("show_system",show_system.checked);
     ExitProcess();
 }
 
-// Preserve the native SYSMON.DAT record across upgrades.
+// Use the previous native SYSMON.DAT as a fallback until the first INI save.
 void ReadIni()
 {
     long fd = OS(SYS_OPEN, config_file, 0, 0, 0);
@@ -111,12 +151,16 @@ void ReadIni()
     }
     IF (size != sizeof(config)) || (config.magic != CONFIG_MAGIC) || (config.flags > 3) {
         config.magic = CONFIG_MAGIC;
-        config.x = 1024/2 - 350;
+        config.x = bounded((GetScreenWidth()+1-WIDE)/2,0,65535);
         config.y = 100;
         config.flags = 1;
     }
-    show_sensors = config.flags & 1;
-    show_system.checked = config.flags >> 1;
+    config.x=ini.GetInt("x",config.x);
+    config.y=ini.GetInt("y",config.y);
+    expanded_width=bounded(ini.GetInt("w",WIDE),MIN_W,65535);
+    normal_height=bounded(ini.GetInt("h",HEIGHT+CAPTION),MIN_H+CAPTION,65535)-CAPTION;
+    show_sensors=ini.GetInt("show_sensors",config.flags&1)!=0;
+    show_system.checked=ini.GetInt("show_system",config.flags>>1)!=0;
 }
 
 int same(const char *a, const char *b)
@@ -193,6 +237,14 @@ void SampleCpu()
     clock_before = snapshot;
 }
 
+dword DiskScrollLimit()
+{
+    dword listed=0;
+    for (dword i=1; i<DISKS; i++) if (disks[i].total) ++listed;
+    dword visible=1+(frame_h-290-34)/49;
+    return listed>visible ? listed-visible : 0;
+}
+
 void SampleDisks()
 {
     pending_disk = 0;
@@ -234,8 +286,10 @@ void MonitorCpu()
     number(append(p, "%   Logical CPUs "), clock_before.cpus);
     draw_text(RIGHT_X, 28, INK, text);
     DrawBar(RIGHT_X, 50, right_w, 100, GREY);
-    for (i=0; i<HISTORY*LINEW; i+=LINEW) {
-        h = cpu_stack[(pos + i/LINEW) % HISTORY];
+    int bars=right_w/LINEW;
+    if (bars>HISTORY) bars=HISTORY;
+    for (i=0; i<bars*LINEW; i+=LINEW) {
+        h = cpu_stack[(pos + HISTORY - bars + i/LINEW) % HISTORY];
         DrawBar(i+RIGHT_X, 150-h, LINEW-1, h, 0xDFA13B);
     }
 }
@@ -255,6 +309,8 @@ void MonitorTmp()
     char text_status[10];
     int i, yy=290;
     dword skipped=0;
+    dword limit=DiskScrollLimit();
+    if (disk_scroll>limit) disk_scroll=limit;
     for (i=1; i<DISKS; i++) {
         IF (!disks[i].total) continue;
         IF (skipped++ < disk_scroll) continue;
@@ -264,7 +320,7 @@ void MonitorTmp()
         append(p, ": ");
         meter(text_status, &disks[i], yy);
         yy += 49;
-        IF (yy + 34 > HEIGHT) break;
+        IF (yy + 34 > frame_h) break;
     }
 }
 
@@ -293,25 +349,26 @@ void SelectList_DrawLine(dword i)
 void SelectList_LineChanged()
 {
     Processes__GetProcessList();
-    DrawBar(15, 42, 290, 361, LINE);
-    DrawBar(16, 43, 288, 359, WHITE);
+    DrawBar(15, 42, 290, frame_h-99, LINE);
+    DrawBar(16, 43, 288, frame_h-101, WHITE);
     for (dword i=0; i<select_list.count; i++) SelectList_DrawLine(i);
 }
 
 void DrawWindow()
 {
-    int client = show_sensors ? WIDE : NARROW;
-    DrawBar(0, 0, client, HEIGHT, PAPER);
+    int bottom=frame_h-44;
+    right_w=((int)frame_w-RIGHT_X-30)&~1;
+    DrawBar(0, 0, frame_w, frame_h, PAPER);
     draw_text(18, 12, INK, T_PROC_HEADER);
     DrawBar(284, 8, 24, 24, GREY);
     draw_text(292, 12, INK, show_sensors ? "<" : ">");
     SelectList_LineChanged();
-    DrawBar(15, 416, 105, 28, GREY);
-    draw_text(22, 422, INK, show_system.checked ? "[x] System" : "[ ] System");
-    DrawBar(132, 416, 54, 28, GREY);
-    draw_text(142, 422, INK, T_PROC_INFO);
-    DrawBar(194, 416, 110, 28, RED);
-    draw_text(211, 422, WHITE, T_PROC_KILL);
+    DrawBar(15, bottom, 105, 28, GREY);
+    draw_text(22, bottom+6, INK, show_system.checked ? "[x] System" : "[ ] System");
+    DrawBar(132, bottom, 54, 28, GREY);
+    draw_text(142, bottom+6, INK, T_PROC_INFO);
+    DrawBar(194, bottom, 110, 28, RED);
+    draw_text(211, bottom+6, WHITE, T_PROC_KILL);
     IF (show_sensors) {
         MonitorCpu();
         MonitorRam();
@@ -319,16 +376,13 @@ void DrawWindow()
         MonitorTmp();
     }
     if (confirm_pid) {
-        DrawBar(25, 316, 274, 60, GREY);
+        DrawBar(25, bottom-100, 274, 60, GREY);
         append(number(append(text, "Terminate PID "), confirm_pid), "?");
-        draw_text(37, 327, INK, text);
-        draw_text(37, 349, RED, "Enter to confirm / Esc");
-    } else if (notice) draw_text(18, 383, INK, notice);
-    /* Pack compact rows after drawing on the shared 700-pixel font stride. */
-    if (!show_sensors)
-        for (dword y = 1; y < HEIGHT; ++y)
-            for (dword x = 0; x < NARROW; ++x) frame[y*NARROW+x] = frame[y*WIDE+x];
-    present(client, HEIGHT);
+        draw_text(37, bottom-89, INK, text);
+        draw_text(37, bottom-67, RED, "Enter to confirm / Esc");
+    } else if (notice) draw_text(18, bottom-33, INK, notice);
+    if (show_sensors) cmm_draw_grip();
+    present(frame_w,frame_h);
 }
 
 void EventKillCurrentProcess()
@@ -358,7 +412,12 @@ int ProcessKey(dword scan)
     }
     switch (scan) {
     case SCAN_CODE_ESC: return 0;
-    case SCAN_CODE_SPACE: remember_position(); show_sensors ^= 1; place(); SampleDisks(); break;
+    case SCAN_CODE_SPACE:
+        remember_position();
+        show_sensors ^= 1;
+        if (!place()) show_sensors ^= 1;
+        SampleDisks();
+        break;
     case SCAN_CODE_TAB: show_system.checked ^= 1; Processes__GetProcessList(); break;
     case SCAN_CODE_ENTER: EventShowTinfo(); break;
     case 0x100 | SCAN_CODE_DEL: EventKillCurrentProcess(); break;
@@ -375,15 +434,15 @@ void SelectList_ProcessMouse()
     dword xy;
     dword pressed = monitor_pointer(&xy);
     dword x = xy & 65535, y = xy >> 16;
-    if (confirm_pid || x >= (show_sensors ? WIDE : NARROW)) return;
-    if ((pressed & AUX_PRESS) && x >= 16 && x < 304 && y >= 44 && y < 403) {
+    if (confirm_pid || x >= frame_w) return;
+    if ((pressed & AUX_PRESS) && x >= 16 && x < 304 && y >= 44 && y < frame_h-57) {
         dword row = (y - 44) / 25;
         if (row < select_list.count) { select_row(row); EventShowTinfo(); }
     }
     if (!(pressed & LEFT_PRESS)) return;
     if (x >= 284 && x < 308 && y >= 8 && y < 32) ProcessKey(SCAN_CODE_SPACE);
-    else if (x >= 16 && x < 304 && y >= 44 && y < 403) select_row((y - 44) / 25);
-    else if (y >= 416 && y < 444) {
+    else if (x >= 16 && x < 304 && y >= 44 && y < frame_h-57) select_row((y - 44) / 25);
+    else if (y >= frame_h-44 && y < frame_h-16) {
         if (x >= 15 && x < 120) ProcessKey(SCAN_CODE_TAB);
         else if (x >= 132 && x < 186) EventShowTinfo();
         else if (x >= 194 && x < 304) EventKillCurrentProcess();
@@ -396,9 +455,7 @@ void ProcessWheel()
     long steps = monitor_wheel(&point);
     if (!steps || confirm_pid) return;
     if (show_sensors && (point & 65535) >= RIGHT_X) {
-        dword listed = 0;
-        for (dword i = 1; i < DISKS; ++i) if (disks[i].total) ++listed;
-        dword limit = listed > 3 ? listed - 3 : 0;
+        dword limit = DiskScrollLimit();
         long value = (long)disk_scroll - steps;
         disk_scroll = value < 0 ? 0 : value > limit ? limit : (dword)value;
     } else if (select_list.count) {
@@ -413,7 +470,8 @@ void main()
     ReadIni();
     OS(SYS_SYSTEM, TITLE, T_APP_TITLE, sizeof(T_APP_TITLE)-1, 0);
     OS(SYS_SYSTEM, CLOSE_EVENTS, 1, 0, 0);
-    place();
+    EnableWindowResize(MIN_W,MIN_H);
+    if (!place()) ExitProcess();
     loop() {
         qword now = cmm_ticks();
         if (now >= cpu_at) { SampleCpu(); cpu_at = now + REFRESH; }
@@ -421,8 +479,11 @@ void main()
         DrawWindow();
         qword next = refresh_at < cpu_at ? refresh_at : cpu_at;
         long delay = (long)(next - cmm_ticks());
-        long events = OS(SYS_WAIT, KEY | CLICK | AUX_CLICK | WHEEL | CLOSE, delay > 0 ? delay : 0, 0, 0);
+        dword mask=KEY | CLICK | AUX_CLICK | WHEEL | CLOSE;
+        if (show_sensors && cmm_ticks()>=cmm_retry_at) mask|=CMM_RESIZE_EVENT;
+        long events = OS(SYS_WAIT, mask, delay > 0 ? delay : 0, 0, 0);
         if (events < 0 || (events & CLOSE)) break;
+        if ((events & CMM_RESIZE_EVENT) && cmm_resize_canvas()) remember_position();
         if ((events & KEY) && !ProcessKey((dword)key_event() >> 8)) break;
         if (events & (CLICK | AUX_CLICK)) SelectList_ProcessMouse();
         if (events & WHEEL) ProcessWheel();

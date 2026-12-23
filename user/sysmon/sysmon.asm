@@ -5,8 +5,9 @@ org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
         dq 0
-WINDOW_CLIENT_WIDTH = 700
-WINDOW_CLIENT_HEIGHT = 460
+TEXT_DYNAMIC_STRIDE = 1
+TEXT_FRAME_POINTER = 1
+FRAME_POINTER = 1
 include '../common/window.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
@@ -15,12 +16,13 @@ include '../common/disk.inc'
 include '../common/decimal.inc'
 
 virtual at 0x100600000
-frame rd CLIENT_W * CLIENT_H
+frame rq 1
+frame_w rd 1
+frame_h rd 1
 align 16
 CMM_DATA = $
 end virtual
-frame_w dd CLIENT_W
-frame_h dd CLIENT_H
+
 
 start:
         cld
@@ -96,7 +98,16 @@ monitor_pointer:
         shr     eax,8
         ret
 
-; Ignore snapped/maximized geometry when storing the normal position.
+; Inclusive work area boundaries, packed left:right and top:bottom.
+monitor_workarea:
+        mov     eax,SYS_SYSTEM
+        mov     edi,SYSTEM_SCREEN_WORKAREA
+        syscall
+        shl     rdx,32
+        or      rax,rdx
+        ret
+
+; Ignore a scaled surface when storing the normal position.
 monitor_origin:
         mov     r10,rdi
         mov     edi,SYSTEM_WINDOW_GEOMETRY

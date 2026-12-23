@@ -118,9 +118,33 @@ cmm_LBB3_8:
         pop r15
         pop rbp
         ret
+SuggestedSize:
+        push rbp
+        mov rbp, rsp
+        call free_bytes
+        cmp rax, 173015040
+        jae cmm_LBB4_2
+        push 33
+        pop rax
+        jmp cmm_LBB4_3
+cmm_LBB4_2:
+        mov rcx, rax
+        mov esi, 5242880
+        xor edx, edx
+        div rsi
+        mov rdx, rax
+        shr rcx, 20
+        cmp rcx, 5125
+        mov eax, 1024
+        cmovb eax, edx
+cmm_LBB4_3:
+        pop rbp
+        ret
 DrawWindowContent:
         push rbp
         mov rbp, rsp
+        push r15
+        push r14
         push rbx
         push rax
         call read_button_style
@@ -134,42 +158,110 @@ DrawWindowContent:
         mov edx, 11397364
         call draw_text
         lea rcx, [cmm_L_str_3]
-        mov edi, 437
+        mov edi, 440
+        mov esi, ebx
+        mov edx, 11320525
+        call draw_text
+        call free_bytes
+        shr rax, 20
+        mov edi, eax
+        call itoa
+        mov edi, 513
+        mov esi, ebx
+        mov edx, 15330802
+        mov rcx, rax
+        call draw_text
+        lea rcx, [cmm_L_str]
+        mov edi, 592
         mov esi, ebx
         mov edx, 11320525
         call draw_text
         call DrawTmpDisks
-        mov eax, dword[mode]
-        cmp eax, 2
-        je cmm_LBB4_3
-        cmp eax, 1
-        jne cmm_LBB4_4
-        lea rcx, [cmm_L_str_4]
-        push 30
+        cmp dword[mode], 0
+        je cmm_LBB5_5
+        push 116
         pop rbx
-        mov edi, ebx
-        mov esi, 246
+        push 24
+        pop r14
+        mov edi, 374
+        mov esi, 244
+        mov edx, ebx
+        mov ecx, r14d
+        mov r8d, 2505548
+        call panel_button
+        mov edi, 500
+        mov esi, 244
+        mov edx, ebx
+        mov ecx, r14d
+        mov r8d, 2505548
+        call panel_button
+        lea rcx, [cmm_L_str_4]
+        mov edi, 512
+        mov esi, 248
         mov edx, 15330802
         call draw_text
-        mov edi, dword[new_disk_size]
+        cmp dword[mode], 3
+        jne cmm_LBB5_3
+        lea rcx, [cmm_L_str_5]
+        push 30
+        pop rdi
+        mov esi, 248
+        mov edx, 15330802
+        call draw_text
+        lea rcx, [cmm_L_str_6]
+        mov edi, 384
+        jmp cmm_LBB5_8
+cmm_LBB5_5:
+        push 8
+        pop rbx
+        push 80
+        pop rdx
+        push 24
+        pop r14
+        mov edi, 232
+        mov esi, ebx
+        mov ecx, r14d
+        mov r8d, 2505548
+        call panel_button
+        lea rcx, [cmm_L_str_10]
+        push 12
+        pop r15
+        mov edi, 242
+        mov esi, r15d
+        mov edx, 15330802
+        call draw_text
+        push 110
+        pop rdx
+        mov edi, 320
+        mov esi, ebx
+        mov ecx, r14d
+        mov r8d, 2505548
+        call panel_button
+        lea rcx, [cmm_L_str_11]
+        mov edi, 326
+        mov esi, r15d
+        mov edx, 15330802
+        call draw_text
+        mov edi, dword[next_size]
+        test edi, edi
+        jne cmm_LBB5_7
+        call SuggestedSize
+        mov edi, eax
+        mov dword[next_size], eax
+cmm_LBB5_7:
         call itoa
-        mov edi, 275
-        mov esi, 246
+        push 12
+        pop rbx
+        mov edi, 359
+        mov esi, ebx
         mov edx, 15330802
         mov rcx, rax
         call draw_text
-        lea rcx, [cmm_L_str_5]
-        mov edi, ebx
-        mov esi, 269
-        mov edx, 11320525
-        jmp cmm_LBB4_6
-cmm_LBB4_3:
-        lea rcx, [cmm_L_str_6]
-        push 30
-        pop rdi
-        mov esi, 246
-        jmp cmm_LBB4_5
-cmm_LBB4_4:
+        lea rcx, [cmm_L_str]
+        mov edi, 398
+        mov esi, ebx
+        mov edx, 15330802
+        call draw_text
         push 24
         pop rbx
         mov edi, ebx
@@ -190,67 +282,165 @@ cmm_LBB4_4:
         mov ecx, ebx
         mov r8d, 2505548
         call panel_button
-        lea rcx, [cmm_L_str_7]
+        lea rcx, [cmm_L_str_12]
         push 34
         pop rdi
         mov esi, 248
         mov edx, 15330802
         call draw_text
-        lea rcx, [cmm_L_str_8]
+        lea rcx, [cmm_L_str_13]
         mov edi, 220
         mov esi, 248
         mov edx, 15330802
         call draw_text
-        lea rcx, [cmm_L_str_9]
+        lea rcx, [cmm_L_str_14]
         mov edi, 406
+cmm_LBB5_8:
         mov esi, 248
-cmm_LBB4_5:
         mov edx, 15330802
-cmm_LBB4_6:
+cmm_LBB5_9:
         call draw_text
+cmm_LBB5_10:
         mov rcx, qword[message]
         test rcx, rcx
-        je cmm_LBB4_8
+        je cmm_LBB5_12
         push 30
         pop rdi
         mov esi, 293
         mov edx, 11397364
+cmm_LBB5_14:
         call draw_text
-cmm_LBB4_8:
+        jmp cmm_LBB5_15
+cmm_LBB5_12:
+        cmp dword[mode], 0
+        je cmm_LBB5_13
+cmm_LBB5_15:
         add rsp, 8
         pop rbx
+        pop r14
+        pop r15
         pop rbp
         jmp present_canvas
+cmm_LBB5_3:
+        lea rcx, [cmm_L_str_7]
+        push 30
+        pop rdi
+        mov esi, 248
+        mov edx, 15330802
+        call draw_text
+        mov edi, dword[new_disk_size]
+        call itoa
+        mov edi, 226
+        mov esi, 248
+        mov edx, 15330802
+        mov rcx, rax
+        call draw_text
+        lea rcx, [cmm_L_str_8]
+        mov edi, 384
+        mov esi, 248
+        mov edx, 15330802
+        call draw_text
+        cmp dword[mode], 2
+        jne cmm_LBB5_10
+        lea rcx, [cmm_L_str_9]
+        push 30
+        pop rdi
+        mov esi, 272
+        mov edx, 11320525
+        jmp cmm_LBB5_9
+cmm_LBB5_13:
+        lea rcx, [cmm_L_str_15]
+        push 30
+        pop rdi
+        mov esi, 293
+        mov edx, 11320525
+        jmp cmm_LBB5_14
 GetNewSizeDisk:
         push rbp
         mov rbp, rsp
-        mov dword[new_disk_size], 64
+        mov dword[mode], edi
+        and qword[message], 0
+        cmp edi, 1
+        je cmm_LBB6_1
+        mov eax, dword[next_size]
+        jmp cmm_LBB6_3
+cmm_LBB6_1:
+        push 64
+        pop rax
+cmm_LBB6_3:
+        mov dword[new_disk_size], eax
         or dword[digits], -1
-        mov dword[mode], 1
+        pop rbp
+        ret
+ValidSize:
+        push rbp
+        mov rbp, rsp
+        mov eax, dword[new_disk_size]
+        add eax, -33
+        cmp eax, 992
+        jae cmm_LBB7_2
+        push 1
+        pop rax
+        jmp cmm_LBB7_3
+cmm_LBB7_2:
+        lea rax, [cmm_L_str_16]
+        mov qword[message], rax
+        xor eax, eax
+cmm_LBB7_3:
         pop rbp
         ret
 AddDisk:
-        mov edx, dword[new_disk_size]
-        lea eax, [rdx - 1025]
-        cmp eax, -992
-        jae cmm_LBB6_2
-        lea rax, [cmm_L_str_10]
-        jmp cmm_LBB6_3
-cmm_LBB6_2:
+        mov eax, dword[new_disk_size]
+        add eax, -33
+        cmp eax, 991
+        ja cmm_LBB8_1
         push rbp
         mov rbp, rsp
+        push rbx
+        push rax
+        cmp dword[mode], 2
+        jne cmm_LBB8_4
+        xor ebx, ebx
+        call GetDisks
+        lea rcx, [cmm_L_str_17]
+        lea rdx, [mode]
+cmm_LBB8_6:
+        cmp ebx, 10
+        je cmm_LBB8_13
+        bt eax, ebx
+        jae cmm_LBB8_9
+        inc ebx
+        jmp cmm_LBB8_6
+cmm_LBB8_1:
+        lea rcx, [cmm_L_str_16]
+        jmp cmm_LBB8_2
+cmm_LBB8_4:
+        mov ebx, dword[selected]
+        jmp cmm_LBB8_10
+cmm_LBB8_9:
+        mov dword[selected], ebx
+cmm_LBB8_10:
         and dword[mode], 0
-        mov esi, dword[selected]
+        mov edx, dword[new_disk_size]
         push 2
         pop rdi
+        mov esi, ebx
         call disk_call
         test rax, rax
-        lea rcx, [cmm_L_str_11]
-        lea rax, [failure]
-        cmove rax, rcx
+        je cmm_LBB8_12
+        lea rcx, [failure]
+        jmp cmm_LBB8_14
+cmm_LBB8_12:
+        lea rcx, [cmm_L_str_18]
+        lea rdx, [next_size]
+cmm_LBB8_13:
+        and dword[rdx], 0
+cmm_LBB8_14:
+        add rsp, 8
+        pop rbx
         pop rbp
-cmm_LBB6_3:
-        mov qword[message], rax
+cmm_LBB8_2:
+        mov qword[message], rcx
         ret
 DelDisk:
         push rbp
@@ -262,12 +452,16 @@ DelDisk:
         call disk_call
         and dword[mode], 0
         test rax, rax
-        lea rcx, [cmm_L_str_13]
-        lea rdx, [failure]
-        cmove rdx, rcx
+        je cmm_LBB9_2
+        lea rcx, [failure]
+        jmp cmm_LBB9_3
+cmm_LBB9_2:
+        and dword[next_size], 0
+        lea rcx, [cmm_L_str_20]
+cmm_LBB9_3:
         cmp rax, -12
-        lea rax, [cmm_L_str_12]
-        cmovne rax, rdx
+        lea rax, [cmm_L_str_19]
+        cmovne rax, rcx
         mov qword[message], rax
         pop rbp
         ret
@@ -278,20 +472,36 @@ OpenTmpDisk:
         add al, 48
         mov byte[tmp_path+4], al
         lea rsi, [tmp_path]
-        lea rdi, [cmm_L_str_14]
+        lea rdi, [cmm_L_str_21]
         call spawn_checked
         test rax, rax
-        jns cmm_LBB8_2
+        jns cmm_LBB10_2
         lea rax, [failure]
         mov qword[message], rax
-cmm_LBB8_2:
+cmm_LBB10_2:
         pop rbp
         ret
 EditSize:
+        cmp edi, 15
+        jne cmm_LBB11_5
+        cmp dword[mode], 2
+        jne cmm_LBB11_5
+        mov eax, dword[new_disk_size]
+        lea ecx, [rax - 33]
+        cmp ecx, 992
+        jae cmm_LBB11_3
+        mov dword[next_size], eax
+        and dword[mode], 0
+        and qword[message], 0
+        jmp cmm_LBB11_16
+cmm_LBB11_5:
         cmp edi, 14
-        je cmm_LBB9_3
+        je cmm_LBB11_9
+        cmp edi, 338
+        je cmm_LBB11_8
         cmp edi, 28
-        jne cmm_LBB9_8
+        jne cmm_LBB11_14
+cmm_LBB11_8:
         push rbp
         mov rbp, rsp
         call AddDisk
@@ -299,11 +509,20 @@ EditSize:
         pop rax
         pop rbp
         ret
-cmm_LBB9_3:
+cmm_LBB11_3:
+        lea rax, [cmm_L_str_16]
+        mov qword[message], rax
+cmm_LBB11_16:
+        push 1
+        pop rax
+        ret
+cmm_LBB11_9:
         mov ecx, dword[digits]
         test ecx, ecx
-        je cmm_LBB9_4
-        js cmm_LBB9_6
+        je cmm_LBB11_10
+        and qword[message], 0
+        test ecx, ecx
+        js cmm_LBB11_12
         mov eax, dword[new_disk_size]
         push 10
         pop rsi
@@ -312,8 +531,8 @@ cmm_LBB9_3:
         mov dword[new_disk_size], eax
         dec ecx
         mov dword[digits], ecx
-        jmp cmm_LBB9_10
-cmm_LBB9_8:
+        jmp cmm_LBB11_16
+cmm_LBB11_14:
         lea eax, [rsi - 58]
         cmp eax, -10
         setb cl
@@ -321,90 +540,146 @@ cmm_LBB9_8:
         cmp eax, 4
         sete dl
         or dl, cl
-        je cmm_LBB9_9
-cmm_LBB9_4:
+        je cmm_LBB11_15
+cmm_LBB11_10:
         xor eax, eax
         ret
-cmm_LBB9_9:
+cmm_LBB11_15:
         imul ecx, dword[new_disk_size], 10
         xor edx, edx
         test eax, eax
         cmovle eax, edx
         cmovs ecx, edx
         inc eax
+        and qword[message], 0
         add ecx, esi
         add ecx, -48
         mov dword[new_disk_size], ecx
         mov dword[digits], eax
-        jmp cmm_LBB9_10
-cmm_LBB9_6:
+        jmp cmm_LBB11_16
+cmm_LBB11_12:
         and dword[new_disk_size], 0
         and dword[digits], 0
-cmm_LBB9_10:
-        push 1
-        pop rax
-        ret
+        jmp cmm_LBB11_16
 DiskAction:
         push rbp
         mov rbp, rsp
+        push r14
         push rbx
-        push rax
+        mov r14d, esi
         mov ebx, edi
         call GetDisks
-        mov cl, byte[selected]
+        mov ecx, dword[selected]
         push 1
         pop rdx
         shl edx, cl
-        and edx, eax
         and qword[message], 0
+        cmp ebx, 338
+        je cmm_LBB12_3
+        and edx, eax
         cmp ebx, 60
-        jne cmm_LBB10_4
+        je cmm_LBB12_5
+        cmp ebx, 15
+        jne cmm_LBB12_7
+cmm_LBB12_3:
+        and qword[message], 0
+        mov dword[mode], 2
+        mov eax, dword[next_size]
+        mov dword[new_disk_size], eax
+        or dword[digits], -1
+        cmp ebx, 15
+        je cmm_LBB12_16
+        call AddDisk
+        jmp cmm_LBB12_16
+cmm_LBB12_5:
         test edx, edx
-        je cmm_LBB10_7
-        lea rax, [cmm_L_str_15]
-        jmp cmm_LBB10_3
-cmm_LBB10_4:
+        je cmm_LBB12_10
+        lea rax, [cmm_L_str_22]
+        jmp cmm_LBB12_15
+cmm_LBB12_7:
         test edx, edx
-        je cmm_LBB10_8
+        je cmm_LBB12_11
         cmp ebx, 28
-        jne cmm_LBB10_9
+        jne cmm_LBB12_12
         call OpenTmpDisk
-        jmp cmm_LBB10_10
-cmm_LBB10_7:
+        jmp cmm_LBB12_16
+cmm_LBB12_10:
+        mov dword[mode], 1
+        and qword[message], 0
         mov dword[new_disk_size], 64
         or dword[digits], -1
-        mov dword[mode], 1
-        jmp cmm_LBB10_10
-cmm_LBB10_8:
-        lea rax, [cmm_L_str_16]
-cmm_LBB10_3:
+        jmp cmm_LBB12_16
+cmm_LBB12_11:
+        lea rax, [cmm_L_str_23]
+        jmp cmm_LBB12_15
+cmm_LBB12_12:
+        or ecx, r14d
+        je cmm_LBB12_14
+        mov dword[mode], 3
+        jmp cmm_LBB12_16
+cmm_LBB12_14:
+        lea rax, [cmm_L_str_24]
+cmm_LBB12_15:
         mov qword[message], rax
-        jmp cmm_LBB10_10
-cmm_LBB10_9:
-        mov dword[mode], 2
-cmm_LBB10_10:
+cmm_LBB12_16:
         push 1
         pop rax
-        add rsp, 8
         pop rbx
+        pop r14
         pop rbp
         ret
 MousePress:
         push rbp
         mov rbp, rsp
-        xor eax, eax
-        cmp dword[mode], 0
-        jne cmm_LBB11_13
+        push rbx
+        push rax
         movzx ecx, di
-        lea edx, [rdi - 2490368]
-        cmp edx, 12451840
-        setb sil
+        mov edx, dword[mode]
+        test edx, edx
+        je cmm_LBB13_5
+        add edi, -17563648
+        xor eax, eax
+        cmp edi, -1572864
+        jb cmm_LBB13_27
+        lea esi, [rcx - 374]
+        cmp esi, 115
+        ja cmm_LBB13_8
+        cmp edx, 3
+        jne cmm_LBB13_20
+        call DelDisk
+        jmp cmm_LBB13_26
+cmm_LBB13_5:
+        lea eax, [rdi - 524288]
+        cmp eax, 1572863
+        ja cmm_LBB13_12
+        lea eax, [rcx - 232]
+        cmp eax, 79
+        ja cmm_LBB13_10
+        mov edi, 338
+        jmp cmm_LBB13_24
+cmm_LBB13_8:
+        add ecx, -500
+        cmp ecx, 115
+        ja cmm_LBB13_27
+        and dword[mode], 0
+        and qword[message], 0
+        jmp cmm_LBB13_26
+cmm_LBB13_10:
+        lea eax, [rcx - 320]
+        cmp eax, 109
+        ja cmm_LBB13_12
+        push 15
+        jmp cmm_LBB13_23
+cmm_LBB13_12:
+        lea eax, [rdi - 2490368]
+        cmp eax, 12451840
+        setb al
         lea edx, [rcx - 24]
         cmp edx, 592
-        setb r8b
-        and r8b, sil
-        cmp r8b, 1
-        jne cmm_LBB11_3
+        setb sil
+        and sil, al
+        cmp sil, 1
+        jne cmm_LBB13_17
         shr edi, 16
         add edi, -38
         push 19
@@ -412,128 +687,145 @@ MousePress:
         mov eax, edi
         xor edx, edx
         div ecx
-        mov dword[selected], eax
+        mov ebx, eax
         and qword[message], 0
-        jmp cmm_LBB11_12
-cmm_LBB11_3:
+        cmp dword[selected], eax
+        jne cmm_LBB13_16
+        call GetDisks
+        bt eax, ebx
+        jae cmm_LBB13_16
+        call OpenTmpDisk
+cmm_LBB13_16:
+        mov dword[selected], ebx
+        jmp cmm_LBB13_26
+cmm_LBB13_17:
         add edi, -17563648
+        xor eax, eax
         cmp edi, -1572864
-        jb cmm_LBB11_13
+        jb cmm_LBB13_27
         cmp edx, 169
-        ja cmm_LBB11_7
+        ja cmm_LBB13_21
         push 60
-        jmp cmm_LBB11_6
-cmm_LBB11_7:
+        jmp cmm_LBB13_23
+cmm_LBB13_20:
+        call AddDisk
+        jmp cmm_LBB13_26
+cmm_LBB13_21:
         lea edx, [rcx - 210]
         cmp edx, 169
-        ja cmm_LBB11_9
+        ja cmm_LBB13_28
         push 28
-cmm_LBB11_6:
+cmm_LBB13_23:
         pop rdi
-cmm_LBB11_11:
+cmm_LBB13_24:
+        xor esi, esi
+cmm_LBB13_25:
         call DiskAction
-cmm_LBB11_12:
+cmm_LBB13_26:
         push 1
         pop rax
-cmm_LBB11_13:
+cmm_LBB13_27:
+        add rsp, 8
+        pop rbx
         pop rbp
         ret
-cmm_LBB11_9:
+cmm_LBB13_28:
         add ecx, -396
         cmp ecx, 169
-        ja cmm_LBB11_13
+        ja cmm_LBB13_27
+        call mouse_shift
         mov edi, 339
-        jmp cmm_LBB11_11
+        mov esi, eax
+        jmp cmm_LBB13_25
 KeyPress:
         push rbp
         mov rbp, rsp
-        push rbx
-        push rax
-        mov ecx, edi
+        mov esi, edi
         xor eax, eax
-        test cx, cx
-        js cmm_LBB12_27
-        mov edi, ecx
+        test si, si
+        js cmm_LBB14_13
+        mov edi, esi
         shr edi, 8
-        mov edx, dword[mode]
+        and edi, 511
+        mov ecx, dword[mode]
         cmp edi, 1
-        jne cmm_LBB12_5
-        test edx, edx
-        je cmm_LBB12_8
+        jne cmm_LBB14_6
+        test ecx, ecx
+        je cmm_LBB14_11
         and dword[mode], 0
+cmm_LBB14_4:
         and qword[message], 0
-        jmp cmm_LBB12_4
-cmm_LBB12_5:
-        cmp edx, 2
-        je cmm_LBB12_10
+cmm_LBB14_5:
+        push 1
+        jmp cmm_LBB14_12
+cmm_LBB14_6:
+        lea edx, [rcx - 1]
         cmp edx, 1
-        jne cmm_LBB12_12
-        movzx esi, cl
-        add rsp, 8
-        pop rbx
+        ja cmm_LBB14_8
+        movzx esi, sil
         pop rbp
         jmp EditSize
-cmm_LBB12_8:
-        push -1
-        jmp cmm_LBB12_9
-cmm_LBB12_10:
+cmm_LBB14_8:
+        cmp ecx, 3
+        jne cmm_LBB14_14
         cmp edi, 28
-        jne cmm_LBB12_27
+        jne cmm_LBB14_13
         call DelDisk
-cmm_LBB12_4:
-        push 1
-cmm_LBB12_9:
+        jmp cmm_LBB14_5
+cmm_LBB14_11:
+        push -1
+cmm_LBB14_12:
         pop rax
-cmm_LBB12_27:
-        add rsp, 8
-        pop rbx
+cmm_LBB14_13:
         pop rbp
         ret
-cmm_LBB12_12:
-        push 1
-        pop rbx
+cmm_LBB14_14:
+        lea ecx, [rdi - 338]
+        cmp ecx, 2
+        jb cmm_LBB14_24
+        cmp edi, 15
+        je cmm_LBB14_24
         cmp edi, 28
-        je cmm_LBB12_21
+        je cmm_LBB14_24
         cmp edi, 60
-        je cmm_LBB12_21
+        je cmm_LBB14_24
         cmp edi, 63
-        je cmm_LBB12_26
+        je cmm_LBB14_29
         cmp edi, 65
-        je cmm_LBB12_22
-        cmp edi, 339
-        je cmm_LBB12_21
+        je cmm_LBB14_28
         cmp edi, 336
-        je cmm_LBB12_23
+        je cmm_LBB14_25
         cmp edi, 328
-        jne cmm_LBB12_27
+        jne cmm_LBB14_13
         mov ecx, dword[selected]
         test ecx, ecx
-        je cmm_LBB12_27
+        je cmm_LBB14_13
         dec ecx
-        jmp cmm_LBB12_25
-cmm_LBB12_21:
+        jmp cmm_LBB14_27
+cmm_LBB14_24:
+        shr esi, 24
         call DiskAction
-        jmp cmm_LBB12_26
-cmm_LBB12_22:
-        lea rdi, [cmm_L_str_17]
+        jmp cmm_LBB14_5
+cmm_LBB14_25:
+        mov ecx, dword[selected]
+        cmp ecx, 8
+        jg cmm_LBB14_13
+        inc ecx
+cmm_LBB14_27:
+        mov dword[selected], ecx
+        jmp cmm_LBB14_4
+cmm_LBB14_28:
+        lea rdi, [cmm_L_str_25]
         xor esi, esi
         call spawn_checked
         sar rax, 63
         lea rcx, [failure]
         and rcx, rax
         mov qword[message], rcx
-        jmp cmm_LBB12_26
-cmm_LBB12_23:
-        mov ecx, dword[selected]
-        cmp ecx, 8
-        jg cmm_LBB12_27
-        inc ecx
-cmm_LBB12_25:
-        mov dword[selected], ecx
-        and qword[message], 0
-cmm_LBB12_26:
-        mov eax, ebx
-        jmp cmm_LBB12_27
+        jmp cmm_LBB14_5
+cmm_LBB14_29:
+        and dword[next_size], 0
+        jmp cmm_LBB14_4
 Main_Window:
         push rbp
         mov rbp, rsp
@@ -542,32 +834,32 @@ Main_Window:
         push 1
         pop rbx
         mov eax, ebx
-cmm_LBB13_1:
+cmm_LBB15_1:
         test eax, eax
-        je cmm_LBB13_3
+        je cmm_LBB15_3
         call DrawWindowContent
-cmm_LBB13_3:
+cmm_LBB15_3:
         call wait_input
         mov ecx, eax
         bt eax, 11
         mov eax, ebx
-        jb cmm_LBB13_8
+        jb cmm_LBB15_8
         test cl, 1
-        jne cmm_LBB13_5
+        jne cmm_LBB15_5
         xor eax, eax
         test cl, 2
-        je cmm_LBB13_8
+        je cmm_LBB15_8
         call click_event
         mov edi, eax
         call MousePress
-        jmp cmm_LBB13_8
-cmm_LBB13_5:
-        call key_event
+        jmp cmm_LBB15_8
+cmm_LBB15_5:
+        call tmp_key
         mov edi, eax
         call KeyPress
-cmm_LBB13_8:
+cmm_LBB15_8:
         test eax, eax
-        jns cmm_LBB13_1
+        jns cmm_LBB15_1
         add rsp, 8
         pop rbx
         pop rbp
@@ -582,49 +874,49 @@ Console_Work:
         push 2
         pop rbx
         cmp al, -10
-        jb cmm_LBB14_18
+        jb cmm_LBB16_18
         add r14d, -48
         movzx eax, byte[rdi]
         or eax, 32
         cmp eax, 97
-        je cmm_LBB14_5
+        je cmm_LBB16_5
         cmp eax, 100
-        jne cmm_LBB14_18
+        jne cmm_LBB16_18
         cmp byte[rdi + 2], 0
-        jne cmm_LBB14_18
+        jne cmm_LBB16_18
         push 3
         pop rdi
         mov esi, r14d
         xor edx, edx
-        jmp cmm_LBB14_10
-cmm_LBB14_5:
+        jmp cmm_LBB16_10
+cmm_LBB16_5:
         mov al, byte[rdi + 2]
         test al, al
-        je cmm_LBB14_6
+        je cmm_LBB16_6
         and al, -33
         cmp al, 83
-        jne cmm_LBB14_18
+        jne cmm_LBB16_18
         mov al, byte[rdi + 3]
         test al, al
-        je cmm_LBB14_18
+        je cmm_LBB16_18
         add rdi, 4
         xor edx, edx
-cmm_LBB14_15:
+cmm_LBB16_15:
         test al, al
-        je cmm_LBB14_8
+        je cmm_LBB16_8
         lea ecx, [rax - 58]
         cmp cl, -10
-        jb cmm_LBB14_18
+        jb cmm_LBB16_18
         movzx eax, al
         imul edx, edx, 10
         add edx, eax
         cmp edx, 1072
-        jg cmm_LBB14_18
+        jg cmm_LBB16_18
         add edx, -48
         mov al, byte[rdi]
         inc rdi
-        jmp cmm_LBB14_15
-cmm_LBB14_6:
+        jmp cmm_LBB16_15
+cmm_LBB16_6:
         call free_bytes
         mov rcx, rax
         mov esi, 5242880
@@ -633,21 +925,21 @@ cmm_LBB14_6:
         shr rcx, 20
         mov edx, 1024
         cmp rcx, 5124
-        ja cmm_LBB14_9
+        ja cmm_LBB16_9
         mov edx, eax
-cmm_LBB14_8:
+cmm_LBB16_8:
         cmp edx, 33
-        jl cmm_LBB14_18
-cmm_LBB14_9:
+        jl cmm_LBB16_18
+cmm_LBB16_9:
         push 2
         pop rdi
         mov esi, r14d
-cmm_LBB14_10:
+cmm_LBB16_10:
         call disk_call
         xor ebx, ebx
         test rax, rax
         setne bl
-cmm_LBB14_18:
+cmm_LBB16_18:
         mov eax, ebx
         pop rbx
         pop r14
@@ -665,18 +957,18 @@ cmm_entry:
         call Console_Work
         mov ebx, eax
         test eax, eax
-        lea rax, [cmm_L_str_20]
-        lea rcx, [cmm_L_str_19]
+        lea rax, [cmm_L_str_28]
+        lea rcx, [cmm_L_str_27]
         cmove rcx, rax
         cmp ebx, 2
-        lea rdx, [cmm_L_str_18]
+        lea rdx, [cmm_L_str_26]
         cmovne rdx, rcx
         xor eax, eax
-cmm_LBB15_3:
+cmm_LBB17_3:
         mov ecx, eax
         inc eax
         cmp byte[rdx + rcx], 0
-        jne cmm_LBB15_3
+        jne cmm_LBB17_3
         push 14
         pop rdi
         push 1
@@ -699,43 +991,59 @@ cmm_L_str_1:
 cmm_L_str_2:
         db 84,101,109,112,111,114,97,114,121,32,70,65,84,51,50,32,118,111,108,117,109,101,115,0
 cmm_L_str_3:
-        db 70,55,32,68,105,115,107,32,105,109,97,103,101,115,0
+        db 70,114,101,101,32,82,65,77,0
 cmm_L_str_4:
-        db 83,105,122,101,32,105,110,32,77,105,66,32,40,51,51,45,49,48,50,52,41,0
+        db 69,115,99,32,67,97,110,99,101,108,0
 cmm_L_str_5:
-        db 69,110,116,101,114,32,67,114,101,97,116,101,32,32,32,69,115,99,32,67,97,110,99,101,108,0
+        db 82,101,109,111,118,101,32,118,111,108,117,109,101,32,97,110,100,32,97,108,108,32,105,116,115,32,102,105,108,101,115,63,0
 cmm_L_str_6:
-        db 82,101,109,111,118,101,32,116,101,109,112,111,114,97,114,121,32,118,111,108,117,109,101,32,97,110,100,32,105,116,115,32,102,105,108,101,115,63,32,32,69,110,116,101,114,32,89,101,115,32,32,69,115,99,32,78,111,0
+        db 69,110,116,101,114,32,82,101,109,111,118,101,0
 cmm_L_str_7:
-        db 70,50,32,67,114,101,97,116,101,0
+        db 83,105,122,101,32,105,110,32,77,105,66,32,40,51,51,45,49,48,50,52,41,0
 cmm_L_str_8:
-        db 69,110,116,101,114,32,79,112,101,110,0
+        db 69,110,116,101,114,32,67,114,101,97,116,101,0
 cmm_L_str_9:
+        db 70,105,114,115,116,32,97,118,97,105,108,97,98,108,101,32,115,108,111,116,46,32,84,97,98,32,107,101,101,112,115,32,115,105,122,101,32,102,111,114,32,73,110,115,101,114,116,46,0
+cmm_L_str_10:
+        db 73,110,115,32,65,100,100,0
+cmm_L_str_11:
+        db 84,97,98,0
+cmm_L_str_12:
+        db 70,50,32,67,114,101,97,116,101,0
+cmm_L_str_13:
+        db 69,110,116,101,114,32,79,112,101,110,0
+cmm_L_str_14:
         db 68,101,108,32,82,101,109,111,118,101,0
+cmm_L_str_15:
+        db 73,110,115,101,114,116,32,97,100,100,115,32,102,105,114,115,116,32,102,114,101,101,32,115,108,111,116,32,32,32,70,53,32,82,101,102,114,101,115,104,32,32,32,70,55,32,68,105,115,107,32,105,109,97,103,101,115,0
         align 16
 failure:
         db 67,111,117,108,100,32,110,111,116,32,99,111,109,112,108,101,116,101,32,116,104,101,32,111,112,101,114,97,116,105,111,110,46,0
-cmm_L_str_10:
-        db 69,110,116,101,114,32,97,32,115,105,122,101,32,98,101,116,119,101,101,110,32,51,51,32,97,110,100,32,49,48,50,52,32,77,105,66,46,0
-cmm_L_str_11:
-        db 86,111,108,117,109,101,32,99,114,101,97,116,101,100,46,0
-cmm_L_str_12:
-        db 67,108,111,115,101,32,102,105,108,101,115,32,97,110,100,32,102,105,110,105,115,104,32,119,114,105,116,101,115,32,111,110,32,116,104,105,115,32,118,111,108,117,109,101,32,102,105,114,115,116,46,0
-cmm_L_str_13:
-        db 86,111,108,117,109,101,32,114,101,109,111,118,101,100,46,0
-cmm_L_str_14:
-        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
-cmm_L_str_15:
-        db 84,104,105,115,32,100,105,115,107,32,115,108,111,116,32,105,115,32,97,108,114,101,97,100,121,32,105,110,32,117,115,101,46,0
 cmm_L_str_16:
-        db 84,104,105,115,32,100,105,115,107,32,115,108,111,116,32,105,115,32,101,109,112,116,121,46,0
+        db 69,110,116,101,114,32,97,32,115,105,122,101,32,98,101,116,119,101,101,110,32,51,51,32,97,110,100,32,49,48,50,52,32,77,105,66,46,0
 cmm_L_str_17:
-        db 47,80,82,79,71,82,65,77,83,47,86,73,82,84,68,73,83,75,46,66,73,78,0
+        db 65,108,108,32,116,101,110,32,116,101,109,112,111,114,97,114,121,32,100,105,115,107,32,115,108,111,116,115,32,97,114,101,32,105,110,32,117,115,101,46,0
 cmm_L_str_18:
-        db 85,115,97,103,101,58,32,116,109,112,100,105,115,107,32,97,78,91,115,77,105,66,93,32,124,32,100,78,10,0
+        db 86,111,108,117,109,101,32,99,114,101,97,116,101,100,46,0
 cmm_L_str_19:
-        db 84,109,112,68,105,115,107,32,111,112,101,114,97,116,105,111,110,32,102,97,105,108,101,100,10,0
+        db 67,108,111,115,101,32,102,105,108,101,115,32,97,110,100,32,102,105,110,105,115,104,32,119,114,105,116,101,115,32,111,110,32,116,104,105,115,32,118,111,108,117,109,101,32,102,105,114,115,116,46,0
 cmm_L_str_20:
+        db 86,111,108,117,109,101,32,114,101,109,111,118,101,100,46,0
+cmm_L_str_21:
+        db 47,80,82,79,71,82,65,77,83,47,70,73,76,69,83,46,66,73,78,0
+cmm_L_str_22:
+        db 84,104,105,115,32,100,105,115,107,32,115,108,111,116,32,105,115,32,97,108,114,101,97,100,121,32,105,110,32,117,115,101,46,0
+cmm_L_str_23:
+        db 84,104,105,115,32,100,105,115,107,32,115,108,111,116,32,105,115,32,101,109,112,116,121,46,0
+cmm_L_str_24:
+        db 83,121,115,116,101,109,32,100,105,115,107,32,47,116,109,112,48,47,32,112,114,111,116,101,99,116,101,100,46,32,72,111,108,100,32,83,104,105,102,116,32,116,111,32,114,101,109,111,118,101,46,0
+cmm_L_str_25:
+        db 47,80,82,79,71,82,65,77,83,47,86,73,82,84,68,73,83,75,46,66,73,78,0
+cmm_L_str_26:
+        db 85,115,97,103,101,58,32,116,109,112,100,105,115,107,32,97,78,91,115,77,105,66,93,32,124,32,100,78,10,0
+cmm_L_str_27:
+        db 84,109,112,68,105,115,107,32,111,112,101,114,97,116,105,111,110,32,102,97,105,108,101,100,10,0
+cmm_L_str_28:
         db 84,109,112,68,105,115,107,32,111,112,101,114,97,116,105,111,110,32,99,111,109,112,108,101,116,101,100,32,115,117,99,99,101,115,115,102,117,108,108,121,10,0
 align 16
 cmm_initial:
@@ -754,6 +1062,9 @@ mode:
         dd 0
         align 4
 new_disk_size:
+        dd 0
+        align 4
+next_size:
         dd 0
         align 8
 message:
