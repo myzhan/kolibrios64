@@ -78,6 +78,11 @@ free_bytes:
         mov     rax,rdx
         ret
 
+; The disk tile is also available before the resident icon publisher runs.
+frame_w dd CLIENT_W
+frame_h dd CLIENT_H
+disk_icon file '../../kernel/desktop/assets/classic-menu.bgrx':51*18*18*4,18*18*4
+
 disk_call:
         mov     r10d,edx
         mov     edx,esi

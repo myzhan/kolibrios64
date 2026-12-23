@@ -2,6 +2,7 @@
 // K64 exposes the driver directly, with sizes in MiB and stable slot IDs.
 #include "../lib/kolibri.h"
 
+extern const dword disk_icon[] __attribute__((visibility("hidden")));
 extern dword wait_input(void);
 extern dword tmp_key(void);
 extern dword mouse_shift(void);
@@ -20,12 +21,18 @@ enum { TMP_LIST, TMP_INFO, TMP_CREATE, TMP_REMOVE };
 enum { LIST, EDIT_SIZE, EDIT_AUTO, CONFIRM_REMOVE };
 enum { ADD_X=232, SIZE_X=320, OK_X=374, CANCEL_X=500, ACTION_W=116 };
 enum { ROWS_Y=38, ROW_HEIGHT=19, SLOTS=10, BTN_W=170, BTN_Y=244, BTN_H=24 };
+enum { TILE_W=142, TILE_H=54, GRID_ROWS=3, VIEW_X=572, VIEW_W=64 };
 enum { TITLE=0xade8f4, TEXT=0xe9edf2, MUTED=0xacbccd,
        PANEL=0x263b4c, SELECTION_ACTIVE=0x365672 };
 
 char tmp_path[8] = "/tmp#/";
 int selected, mode, new_disk_size, digits, next_size;
 const char *message;
+int grid=1;
+int disk_list[SLOTS], disk_num;
+
+int TileX(int i) { return 24+i/GRID_ROWS*150; }
+int TileY(int i) { return 43+i%GRID_ROWS*63; }
 
 dword GetDisks()
 {
@@ -37,9 +44,45 @@ const char *GetDiskSizeInMb(int disk_n)
     return itoa((int)disk_call(TMP_INFO, disk_n, 0));
 }
 
+// As in t_gui.c, only mounted disks occupy a grid cell. Keep selected
+// as the physical ID for Files and destructive operations in both views.
+void DrawGrid(dword disks)
+{
+    disk_num = 0;
+    for (int id=0; id<SLOTS; id++)
+        if (disks & (1<<id)) disk_list[disk_num++] = id;
+    if (!disk_num)
+    {
+        draw_text(36,55,TEXT,"No disks added yet.");
+        draw_text(36,75,0xff8888,"Press Insert to add /tmp0/.");
+        return;
+    }
+    if (mode==LIST && !(disks & (1<<selected)))
+    {
+        int n=0;
+        while (n+1<disk_num && disk_list[n]<selected) n++;
+        selected = disk_list[n];
+    }
+    for (int i=0; i<disk_num; i++)
+    {
+        int id = disk_list[i];
+        int x = TileX(i), y = TileY(i);
+        panel_box(x,y,TILE_W,TILE_H,0xffffff);
+        tmp_path[4] = '0'+id;
+        draw_text(x+38,y+7,0x222222,tmp_path);
+        draw_text(x+38,y+28,0x555555,GetDiskSizeInMb(id));
+        draw_text(x+78,y+28,0x555555,"MiB");
+        PutPaletteImage((addr)disk_icon,18,18,x+10,y+10,32,0);
+        if (selected==id)
+            DrawWideRectangle(x,y,TILE_W,TILE_H,2,
+                mode==EDIT_AUTO ? 0x757489 : 0x0080ff);
+    }
+}
+
 void DrawTmpDisks()
 {
     dword disks = GetDisks();
+    if (grid) { DrawGrid(disks); return; }
     int i, y;
     for (i=0; i<SLOTS; i++)
     {
@@ -105,7 +148,9 @@ void DrawWindowContent()
         panel_button(24,BTN_Y,BTN_W,BTN_H,PANEL);
         panel_button(210,BTN_Y,BTN_W,BTN_H,PANEL);
         panel_button(396,BTN_Y,BTN_W,BTN_H,PANEL);
-        draw_text(34,248,TEXT,"F2 Create");
+        panel_button(VIEW_X,BTN_Y,VIEW_W,BTN_H,PANEL);
+        draw_text(VIEW_X+4,248,TEXT,grid ? "F6 List" : "F6 Grid");
+        draw_text(34,248,TEXT,grid ? "F2 Add" : "F2 Create");
         draw_text(220,248,TEXT,"Enter Open");
         draw_text(406,248,TEXT,"Del Remove");
     }
@@ -214,7 +259,8 @@ int DiskAction(int scan, int shift)
     }
     else if (scan==SCAN_CODE_F2)
     {
-        if (exists) message = "This disk slot is already in use.";
+        if (grid) GetNewSizeDisk(EDIT_AUTO);
+        else if (exists) message = "This disk slot is already in use.";
         else GetNewSizeDisk(EDIT_SIZE);
     }
     else if (!exists) message = "This disk slot is empty.";
@@ -222,6 +268,31 @@ int DiskAction(int scan, int shift)
     else if (selected==0 && !shift)
         message = "System disk /tmp0/ protected. Hold Shift to remove.";
     else mode = CONFIRM_REMOVE;
+    return 1;
+}
+
+int ToggleView()
+{
+    grid = !grid;
+    message = NULL;
+    return 1;
+}
+
+int MoveSelection(int step)
+{
+    if (!grid)
+    {
+        if (step<-1 || step>1 || selected+step<0 || selected+step>=SLOTS) return 0;
+        selected += step;
+    }
+    else
+    {
+        int i=0;
+        while (i<disk_num && disk_list[i]!=selected) i++;
+        if (i==disk_num || i+step<0 || i+step>=disk_num) return 0;
+        selected = disk_list[i+step];
+    }
+    message = NULL;
     return 1;
 }
 
@@ -253,12 +324,24 @@ int MousePress(dword pos)
     if (y>=ROWS_Y && y<ROWS_Y+SLOTS*ROW_HEIGHT && x>=24 && x<616)
     {
         int row = (y-ROWS_Y)/ROW_HEIGHT;
+        if (grid)
+        {
+            int i=0;
+            for (; i<disk_num; i++)
+            {
+                int dx=x-TileX(i), dy=y-TileY(i);
+                if (dx>=0 && dx<TILE_W && dy>=0 && dy<TILE_H) break;
+            }
+            if (i==disk_num) return 0;
+            row = disk_list[i];
+        }
         message = NULL;
         if (selected==row && (GetDisks() & (1<<row))) OpenTmpDisk();
         selected = row;
         return 1;
     }
     if (y<BTN_Y || y>=BTN_Y+BTN_H) return 0;
+    if (x>=VIEW_X && x<VIEW_X+VIEW_W) return ToggleView();
     if (x>=24 && x<24+BTN_W) return DiskAction(SCAN_CODE_F2,0);
     if (x>=210 && x<210+BTN_W) return DiskAction(SCAN_CODE_ENTER,0);
     if (x>=396 && x<396+BTN_W) return DiskAction(256+SCAN_CODE_DEL,mouse_shift());
@@ -285,14 +368,11 @@ int KeyPress(dword key)
     }
     switch (key_scancode)
     {
-        case 256+SCAN_CODE_UP:
-            if (selected==0) return 0;
-            selected--;
-            break;
-        case 256+SCAN_CODE_DOWN:
-            if (selected+1>=SLOTS) return 0;
-            selected++;
-            break;
+        case 256+SCAN_CODE_UP: return MoveSelection(-1);
+        case 256+SCAN_CODE_DOWN: return MoveSelection(1);
+        case 256+SCAN_CODE_LEFT: return MoveSelection(-GRID_ROWS);
+        case 256+SCAN_CODE_RIGHT: return MoveSelection(GRID_ROWS);
+        case SCAN_CODE_F6: return ToggleView();
         case SCAN_CODE_TAB:
         case 256+SCAN_CODE_INS:
         case SCAN_CODE_F2:
@@ -309,8 +389,6 @@ int KeyPress(dword key)
         default:
             return 0;
     }
-    message = NULL;
-    return 1;
 }
 
 void Main_Window()

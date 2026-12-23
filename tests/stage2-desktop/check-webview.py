@@ -1901,7 +1901,9 @@ def check(art, wheel_only=False, converter_port=None):
                  if ui(f,x,y,'Temporary FAT32 volumes','ade8f4','182532')),None))
             for key in ('f2','3','3','ret'):
                 desktop.key(key)
-            desktop.wait('WebView tmp0 ready',lambda f:ui(f,tx+152,ty+28,'33','e9edf2','365672'))
+            desktop.wait('WebView tmp0 ready',lambda f:
+                         ui(f,tx+38,ty+38,'/tmp0/','222222','ffffff') and
+                         ui(f,tx+38,ty+59,'33','555555','ffffff'))
             desktop.key('esc')
             title('Next page')
             crowded_start = len(peer.seen)

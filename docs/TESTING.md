@@ -263,6 +263,8 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 `python3 -B tests/stage2-desktop/check-cmm-experiments.py --bin-dir build/fasm2` 在临时 FAT32 盘放入输入文件，再从“运行”打开四个程序。检查 ARM 示例的两个寄存器结果、内存分配示例复用四个块、Lisp 的文件及交互求值、异常括号和深度限制。BrainF*ck 用例检查循环跳转、两侧越界、Esc 中止和键盘输入。Shell 还会启动 kernprobe 并检查退出状态，确认未注册的 81 号调用返回 -6。CI 中的任务名为 `cmm-experiments`。
 
+在同一命令末尾加 `--guest` 可验证系统内编译。测试从镜像的 `/KOLIBRIOS/DEVELOP/C--/EXPERIMENTAL` 依次读取这五个程序的源文件，运行系统内的 CMM 编译器并检查退出状态和输出文件头，再对新生成的 `/test.bin` 执行相同检查。CI 任务为 `cmm-experiments-guest`。
+
 `python3 -B tests/stage2-desktop/check-liza.py --bin-dir build/fasm2` 通过 OPEN 关联打开本地 EML，然后在 QEMU 里配置测试账号并收信。宿主机只在回环地址的随机端口启动模拟 POP3 服务，来宾使用 10.0.2.2 连接。用例检查分段响应、点转义、刷新、头部解码、多段正文、翻页和保存后的文件内容。无需外部邮箱。CI 任务名为 `liza`。
 
 `python3 -B tests/stage2-desktop/check-cmm-tools.py --bin-dir build/fasm2` 先翻译 ACPI Install 的路由导出函数，检查 PCI 枚举、无路由、异常游标、写失败和 DEVICES.DAT 的记录布局。随后启动两个隔离的 QEMU 实例，依次验证任务栏固定项翻页、F5 重载、点击启动 OSUPDATE、未选择目录时的更新提示、KolibriNext 主题落盘和 OSUPDATE 本地校验。最后一项选择卷根目录，读取临时 EFI 镜像并计算 SHA-256。测试不访问网络，也不修改发布镜像。
@@ -966,7 +968,7 @@ IPC 测试检查 32 位事件掩码、高位等待事件快照、新旧邮箱同
 
 磁盘面板测试同时挂载 EXT4 和带分段位图的 exFAT 外部卷，检查两者的容量行以及系统盘的容量行。
 
-`python3 tests/stage2-desktop/check-sysmon.py --bin-dir build/fasm2` 在双核 QEMU 中从 System Panel 打开监控器，检查窗口拖动缩放、重新打开后从 APP.INI 恢复布局、空闲周期和系统盘容量、传感器面板切换和进程行右键打开 Thread Info。原生探针比较整机、进程和线程调度计数，并验证 FAT32 分批扫描期间写文件、删除文件和临时盘重建后的空闲量。
+`python3 tests/stage2-desktop/check-sysmon.py --bin-dir build/fasm2` 在双核 QEMU 中从 System Panel 打开监控器，检查窗口拖动缩放、重新打开后从 APP.INI 恢复布局、空闲周期和系统盘容量、传感器面板切换、进程行右键打开 Thread Info、内存数字分组和排序、按 PID 保留选择及鼠标取消终止。原生探针比较整机、进程和线程调度计数，并验证 FAT32 分批扫描期间写文件、删除文件和临时盘重建后的空闲量。
 
 ## Console Board
 
@@ -1981,7 +1983,7 @@ python3 tests/stage2-desktop/check-widgets.py --bin-dir build/fasm2
 
 运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 mgb`，通过文件关联加载 104 字节基准记录，编辑两列注释并复制结果。QEMU 执行全部 15 项，测试从 FAT32 读回保存的分数和注释，再重新打开文件、取消第二次测试并检查截断记录的提示。测试只要求每项完成至少一次，避免把宿主或虚拟机的速度当作固定阈值。`check-dock.py` 另测重新启动后从 KGB 图标打开 MGB。
 
-运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。随机读写使用另外预留 8 MiB 的测试盘。128 MiB 内存启动用例使用发行桌面盘。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用 128 MiB 内存、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
+运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。随机读写使用另外预留 8 MiB 的测试盘。128 MiB 内存启动用例使用发行桌面盘。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率、校准导出值和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用 128 MiB 内存、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
 
 运行 `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2`，从系统面板打开 Appearance，切换 AreaSq 和 Dawn，验证临时壁纸的取消删除、确认删除及默认项保护，拖动屏保滑块至两端，检查 FAT32 配置和壁纸缓存。再次启动后核对拉伸后的桌面像素和屏保时间，再禁用屏保。测试使用独立可写磁盘。
 
@@ -2080,7 +2082,7 @@ View3DS 用例覆盖原版房屋、多对象与截断的 3DS、ASC、二进制 S
 
 `table` 从原版菜单加载一份带公式的 `.TBL`，用像素检查验证重算、循环引用、相对引用粘贴与拖填。宿主直接读取 FAT32，核对原版表格的行高列宽、公式保存和 CSV 的计算结果。用例还检查错误文件加载后原表仍可使用，以及从 Files 打开已保存表格。
 
-`tmpdisk` 从 System 菜单启动，检查自动选择空闲盘号、调整容量和卸载确认，创建两个临时盘，在 Files 中创建文件，用 F6 切盘，并卸载其中一个卷。原生探针另测 33 MiB 和 1 GiB 的容量边界、跨临时盘复制、活动句柄和未提交写入时拒绝卸载，以及卸载后复用编号。
+`tmpdisk` 从 System 菜单启动，检查默认网格、原版磁盘图标、稀疏卷号下的跨列选择、F6 切换槽位列表、自动选择空闲盘号、调整容量和卸载确认，创建两个临时盘，在 Files 中创建文件，用 F6 切盘，并卸载其中一个卷。原生探针另测 33 MiB 和 1 GiB 的容量边界、跨临时盘复制、活动句柄和未提交写入时拒绝卸载，以及卸载后复用编号。
 
 `virtdisk` 构造包含两个 MBR FAT32 分区的 RAW 文件，并打散源文件的簇链。用例通过 Run 的命令参数和 Disk images 窗口分别挂载只读、读写镜像，在 Files 浏览两个分区，检查只读和源文件保护，再从宿主读取镜像核对写入和另一分区的原始内容。用例还同时挂载 GPT 和无分区表的 FAT32 镜像，验证 GPT 扫描跳过 EFI 系统分区，以及卸载其中一个镜像后仍可访问另一个。
 
