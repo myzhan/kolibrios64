@@ -9,7 +9,8 @@ extern long load_bounded(const char *,char *,long);
 extern int get_setting(const char *,const char *,char *,int,char *,int);
 extern int ini_store(char *,const char *,const char *,int,const char *,int);
 extern int install_skin(const char *), wait_result(long), pick_folder(char *);
-extern dword key_event(void), click_event(void);
+extern dword key_event(void);
+extern qword appearance_pointer(void);
 extern void present(int,int), draw_text(int,int,int,const char *), read_button_style(void);
 extern void draw_button(dword *dest,int offset,int width,int color,int height);
 }
@@ -32,6 +33,7 @@ char data[4096], folder_path[PATH], opendir_path[PATH];
 char default_skin[PATH], default_wallp[PATH], previous_skin[PATH], previous_wallp[PATH];
 char ss_available[4097], previous_ss[PATH];
 int bytes, minutes, mode;
+int listed_count, confirm_delete, dragging, drag_offset;
 // ui_elements_preview.h keeps its controls alive while tabs change.
 struct PreviewEdit {
     char text[22];
@@ -159,6 +161,7 @@ void Open_Dir()
     }
     // Keep an out-of-folder selection after the sorted directory entries.
     IF (folder_path[0]) add_filesnames_into_the_list();
+    listed_count=(int)list.count;
     RestoreSelection(previous);
     IF (ESBYTE[previous]=='/') && (!select_list.cur_y) &&
        (strcmpi(list.get(0),previous)) && (list.count<LIMIT) {
@@ -226,30 +229,79 @@ void EventSelectWallpFolder()
     IF (pick_folder(opendir_path)) SelectTab(TAB_WALLPAPERS);
 }
 
-void EventApply()
+int EventApply()
 {
     char kivparam[PATH];
     addr file_name=(addr)list.get(select_list.cur_y);
     notice="Could not save settings.";
     IF (tabs.active_tab==TAB_SKINS) {
         const char *file=list.get(select_list.cur_y);
-        IF (install_skin(file)) { notice="Cannot load skin."; return; }
-        IF (load_settings() && put(style,"skin",file) && commit()) saved();
+        IF (install_skin(file)) { notice="Cannot load skin."; return 0; }
+        IF (load_settings() && put(style,"skin",file) && commit()) { saved(); return 1; }
     }
     IF (tabs.active_tab==TAB_WALLPAPERS) {
         // K64 KIV takes a three-byte argument prefix and saves bg_param.
         strcpy(#kivparam,"\\s ");
-        IF (!strcat(#kivparam,file_name)) { notice="Path too long for KIV."; return; }
+        IF (!strcat(#kivparam,file_name)) { notice="Path too long for KIV."; return 0; }
         IF (mode==1) || (!select_list.cur_y) kivparam[1]='t';
         IF (mode==2) {
             file_name+=strrchr(file_name,'/');
             IF (ESBYTE[file_name]=='T') && (ESBYTE[file_name+1]=='_') kivparam[1]='t';
         }
         int pid=RunProgram("/sys/media/kiv",#kivparam);
-        IF (pid<=0 || wait_result(pid)) notice="Could not apply or save the wallpaper.";
+        int ok=pid>0 && !wait_result(pid);
+        IF (!ok) notice="Could not apply or save the wallpaper.";
         ELSE saved();
         preview();
+        return ok;
     }
+    return 0;
+}
+
+// Only offer deletion for files found by Open_Dir. A saved path appended
+// from SYSTEM.INI is outside that directory and may name an arbitrary file.
+int CanDelete()
+{
+    int row=select_list.cur_y;
+    IF (tabs.active_tab==TAB_SCREENSAVERS) {
+        notice="Screensaver programs are protected.";
+        return 0;
+    }
+    const char *file=list.get(row);
+    const char *name=file;
+    IF (name[0]=='0' && name[1]==':') name+=2;
+    IF (!row || row>=listed_count || !strcmpi(name,list.get(0))) {
+        notice="This file is protected.";
+        return 0;
+    }
+    IF (OS(8,file,record,0,0)<0 || (record[8]&17)) {
+        notice="File is read-only or unavailable.";
+        return 0;
+    }
+    return 1;
+}
+
+void EventDeleteFile()
+{
+    confirm_delete=0;
+    IF (!CanDelete()) return;
+    const char *file=list.get(select_list.cur_y);
+    // The current selection is applied immediately. Persist a fallback
+    // before removing it, so startup never points at a deleted file.
+    Selection previous=select_list;
+    select_list.cur_y=select_list.first=0;
+    IF (!EventApply()) {
+        select_list=previous;
+        notice="Could not apply default. File not deleted.";
+        return;
+    }
+    int failed=DeleteFile(file);
+    // The default wallpaper always uses tiling, regardless of the selected
+    // picture mode. A directory refresh must not turn Auto into Tiled.
+    int picture_mode=mode;
+    SelectTab(tabs.active_tab);
+    mode=picture_mode;
+    notice=failed?"Could not delete file. Default is active.":"File deleted.";
 }
 
 void EventSetWallpMode(dword stretch, tiled, automatic)
@@ -417,7 +469,14 @@ void draw_window() {
         button(292,128,112,"View",0);
         button(420,128,112,"Set",0);
     }
-    draw_text(12,416,INK,notice);
+    IF (confirm_delete) {
+        draw_text(12,416,INK,"Delete selected file?");
+        button(292,409,112,"Delete",0);
+        button(420,409,112,"Cancel",0);
+    } ELSE {
+        draw_text(12,416,INK,notice);
+        IF (tabs.active_tab!=TAB_SCREENSAVERS) draw_text(436,416,INK,"Del - Delete");
+    }
     present(W,H);
 }
 void choose(int index) {
@@ -441,7 +500,24 @@ void FindNext(byte ch)
         IF (first==ch) { choose(i); return; }
     }
 }
+void SetTimeoutPosition(int x)
+{
+    // Preserve the grab point on the 12-pixel thumb. The left edge of
+    // the thumb travels 228 pixels over the 89 one-minute intervals.
+    x-=292+drag_offset;
+    IF (x<0) x=0;
+    IF (x>228) x=228;
+    minutes=1+(x*89+114)/228;
+    notice="";
+}
 void click(dword x,dword y) {
+    IF (confirm_delete) {
+        IF (y>=409 && y<437) {
+            IF (x>=292 && x<404) EventDeleteFile();
+            ELSE IF (x>=420 && x<532) confirm_delete=0;
+        }
+        return;
+    }
     edit_focus=0;
     IF (y>=8 && y<36 && x>=8 && x<554) {SelectTab(TAB_SKINS+(x-8)/182);return;}
     IF (x>=8 && x<268 && y>=51 && y<403) {choose(select_list.first+(y-51)/22);return;}
@@ -459,7 +535,12 @@ void click(dword x,dword y) {
         IF (y>=344 && y<372) EventOpenFile();
     }
     IF (tabs.active_tab==TAB_SCREENSAVERS) {
-        IF (y>=80 && y<110) minutes=1+(x-292)*89/239;
+        IF (y>=80 && y<110) {
+            dragging=1;
+            drag_offset=(int)x-292-(minutes-1)*228/89;
+            IF (drag_offset<0 || drag_offset>=12) drag_offset=6;
+            SetTimeoutPosition(x);
+        }
         IF (y>=128 && y<156) {
             IF (x<404) EventOpenFile();
             IF (x>=420) EventSetSs();
@@ -473,16 +554,26 @@ void main()
     SelectTab(TAB_SKINS);
     loop() {
         draw_window();
-        long e=OS(15,1|2|8|16|2048,-1,0,0);
+        int mask=1|2|8|16|2048|(1<<25);
+        IF (dragging) mask|=1<<26;
+        long e=OS(15,mask,dragging?3:-1,0,0);
+        IF (e&(1<<25)) dragging=0;
         IF (e<0 || (e&16)) return;
         IF (e&1) {
             dword key=key_event(), k=key>>8;
             IF (k&128) continue;
+            dragging=0;
+            IF (confirm_delete) {
+                IF (k==1) confirm_delete=0;
+                IF (k==28) EventDeleteFile();
+                continue;
+            }
             IF (edit_focus && k!=15 && (k<59 || k>61)) {
                 PreviewKey(k,(byte)key);
                 continue;
             }
             IF (k==1) return;
+            IF (k==0x153) { confirm_delete=CanDelete(); continue; }
             IF (k>=59 && k<=61) SelectTab(TAB_SKINS+k-59);
             IF (k==15) SelectTab(tabs.active_tab==TAB_SCREENSAVERS?TAB_SKINS:tabs.active_tab+1);
             IF (k==0x148) choose(select_list.cur_y-1);
@@ -501,13 +592,19 @@ void main()
             IF (k==28 || k==57) EventOpenFile();
             ELSE IF (k<128) FindNext((byte)key);
         }
-        IF (e&2) {
-            dword p=click_event();
-            IF (p!=~0u) click(p&65535,p>>16);
+        IF ((e&2) || dragging) {
+            qword sample=appearance_pointer();
+            dword p=(dword)sample, buttons=sample>>32;
+            IF (p==~0u) dragging=0;
+            ELSE IF (buttons&0x100) {
+                dragging=0;
+                click(p&65535,p>>16);
+            } ELSE IF (!(buttons&1)) dragging=0;
+            ELSE IF (dragging) SetTimeoutPosition(p&65535);
         }
         IF (e&8) {
             long steps=OS(13,50,0,0,0);
-            IF (steps) choose(select_list.cur_y+(steps>0?-1:1));
+            IF (steps && !confirm_delete && !dragging) choose(select_list.cur_y+(steps>0?-1:1));
         }
     }
 }

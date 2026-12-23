@@ -18,7 +18,14 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     disk = work / 'desktop.img'
-    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    # Add a writable copy only to the disposable guest image. Prefer the
+    # suite's captured payload when the manifest is a flattened snapshot.
+    folder = '/KOLIBRIOS/RES/WALLPAPERS'
+    fixture = folder+'/ZZREMOVE.PNG'
+    manifest[fixture] = next((v for k,v in manifest.items() if k.upper()==folder+'/DAWN.PNG'),
+                             'user/appearance/wallpapers/Dawn.png')
+    disk.write_bytes(builder['build_image'](manifest=manifest,
+                                           writable_paths=('/SETTINGS/SYSTEM.INI',fixture))[0])
 
     def expect(x, y, label):
         ui.wait(label, lambda f: MATCH(f, x, y, label, bytes.fromhex('121212'), bytes.fromhex('f0f0f0')))
@@ -56,8 +63,27 @@ def check(work, bin_dir):
         preview(549, 255, 'abc')
         ui.click(300, 188)
         expect(244, 520, 'Settings saved.')
+        ui.key('delete')
+        expect(244, 520, 'File is read-only or unavailable.')
         ui.key('f2')
         expect(524, 346, 'Picture Mode')
+        ui.key('end')
+        selected(13, 'ZZREMOVE')
+        ui.key('delete')
+        expect(244, 520, 'Delete selected file?')
+        ui.key('home')
+        selected(13, 'ZZREMOVE')
+        ui.click(690, 526)
+        ui.move(900, 400)
+        expect(244, 520, 'Settings saved.')
+        assert FAT(disk.read_bytes(), long_names=True).read(fixture)
+        ui.key('delete')
+        expect(244, 520, 'Delete selected file?')
+        ui.key('ret')
+        expect(244, 520, 'File deleted.')
+        selected(0, '[Default]')
+        ui.key('delete')
+        expect(244, 520, 'This file is protected.')
         ui.click(300, 188)
         expect(244, 520, 'Settings saved.')
         ui.key('f3')
@@ -72,12 +98,19 @@ def check(work, bin_dir):
         ui.key('pgdn')
         selected(7, 'cubetext')
         ui.click(300, 210)
-        ui.click(524, 200)
+        ui.key('delete')
+        expect(244, 520, 'Screensaver programs are protected.')
+        ui.drag((524, 199), (763, 199))
+        ui.move(900, 400)
+        expect(718, 160, '90')
+        ui.drag((763, 199), (524, 199))
+        ui.move(900, 400)
         expect(718, 160, '01')
         ui.click(690, 244)
         expect(244, 520, 'Settings saved.')
         ui.key('esc')
     volume = FAT(disk.read_bytes(), long_names=True)
+    assert 'ZZREMOVE.PNG' not in {entry.name.upper() for entry in volume.readdir(folder)}
     ini = volume.read('/SETTINGS/SYSTEM.INI').lower().splitlines()
     for line in (b'skin=/kolibrios/res/skins/areasq.skn', b'program=/sys/demos/spiral',
                  b'timeout=1', b'speed=4'):
@@ -98,7 +131,7 @@ def check(work, bin_dir):
         ui.click(690, 244)
         expect(244, 520, 'Settings saved.')
     assert b'program=' in FAT(disk.read_bytes(), long_names=True).read('/SETTINGS/SYSTEM.INI').splitlines()
-    print('PASS Appearance preview controls, list navigation, skin, wallpaper, screensaver and preserved mouse settings')
+    print('PASS Appearance preview controls, list navigation, skin, wallpaper deletion, screensaver slider and preserved mouse settings')
 
 
 if __name__ == '__main__':

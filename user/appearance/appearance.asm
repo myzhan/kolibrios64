@@ -121,6 +121,17 @@ include '../common/skin-file.inc'
 font = video_font
 frame_w dd CLIENT_W
 frame_h dd CLIENT_H
+; Retain both the queued press and the live button state while dragging.
+appearance_pointer:
+        mov     edi,POLL_CLIENT
+        mov     eax,SYS_POLL
+        syscall
+        mov     eax,eax
+        shl     rdx,32
+        or      rax,rdx
+        ret
+
 cmm_call = native_call
+cmm_call_at = native_call          ; sixth SysV argument remains in r9
 CMM_DATA = kp_decode_end
 include 'core.inc'
