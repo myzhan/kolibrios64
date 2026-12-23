@@ -9,6 +9,8 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+
+from cmm_array_pixels import check_array_pixels
 import socketserver
 import struct
 import threading
@@ -1274,19 +1276,8 @@ void main() {
         expected.extend(['Hello','World','Hello','0','Hello','Kolibri'])
         assert ('\n'.join(expected)+'\n').encode() in log, log[-300:]
         ui.key('esc')
-        def scaled_number(x,y,value):
-            # 0x81 selects the 6x9 face at double size.
-            red,white=bytes.fromhex('ff0000'),bytes.fromhex('ffffff')
-            expected=[b''.join((red if font6[c*9+r]&(1<<bit) else white)*2
-                               for c in value.encode() for bit in range(6))
-                      for r in range(9)]
-            start=3*(1024*y+x)
-            return lambda f: all(f[start+i*3072:start+i*3072+len(row)]==row
-                                 for i,row in enumerate(expected[r//2] for r in range(18)))
         launch('array')
-        for n,(key,value) in enumerate([('9990','345'),('120','222'),('123','Okey')]):
-            for x,v in ((215,key),(295,value)):
-                ui.wait('array lookup '+v,scaled_number(x,234+n*25,v))
+        check_array_pixels(ui)
         ui.click(538,212)
         launch('rgbstate')
         ui.wait('RGB methods',lambda f:f[3*(80*1024+40):3*(80*1024+40)+3]==bytes.fromhex('7f8000'))

@@ -64,15 +64,26 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             return blob
 
         verify('hello.bin')
-        for source in ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c']:
+        for source in ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c',
+                       'cmm_math/math.c','cmm_array/array.c','cmm_collections/collections.c']:
             shutil.copyfile(root/'user'/source,d/'example.c')
-            subprocess.run([d/'host','--cmm','-Iinclude /OPATH=example.bin example.c'],cwd=d,check=True)
+            subprocess.run([d/'host','--cmm','-Werror -Iinclude /OPATH=example.bin example.c'],cwd=d,check=True)
             verify('example.bin')
         (d/'example.c').write_text("""
             // The lexer must leave @, #, loop and comments inside strings intact.
             char sample[] = "@F() #x loop() /*not a comment*/";
             :dword readword(addr p){ RETURN DSWORD[p+1]; }
-            void main(){ byte block[8]; addr p=(addr)#block;
+            void test_forward()
+              collection_int local=0;
+              int i;
+            {
+                local.add(2);
+                { Array local=0; local.init(0); local.set(3,1); }
+                IF (local.get(0)==2) /* chained */ && (!i = local.get(1)) || (false) {
+                    debugln("IF (a) && (b) is not code");
+                }
+            }
+            void main(){ byte block[8]; addr p=#block;
                 DSWORD[p+1]=0x1234; IF(readword(p)!=0x1234) @ExitProcess(); }
         """)
         subprocess.run([d/'host','--cmm','-Iinclude example.c -o example.bin'],cwd=d,check=True)

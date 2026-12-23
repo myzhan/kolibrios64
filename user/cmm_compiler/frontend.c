@@ -62,7 +62,8 @@ static const char *cmm_include(const char *p) {
     if (strncmp(s,"lib/",4)) return p;
     static const char *const supported[]={
         "lib/gui.h","lib/fs.h","lib/kolibri.h","lib/mouse.h","lib/window.h",
-        "lib/keyboard.h","lib/obj/console.h","lib/timers.h",NULL
+        "lib/keyboard.h","lib/obj/console.h","lib/timers.h",
+        "lib/io.h","lib/array.h","lib/collection.h",NULL
     };
     for (int i=0;supported[i];i++) {
         if (strlen(supported[i])==(size_t)(end-s) && !memcmp(s,supported[i],end-s))
@@ -72,7 +73,155 @@ static const char *cmm_include(const char *p) {
     return p;
 }
 
-static const char *cmm_token(CmmOutput *dst,const char *p) {
+static const char *cmm_skip(const char *p) {
+    for (;;) {
+        p=cmm_space(p);
+        if (*p!='\n') return p;
+        p++;
+    }
+}
+
+static const char *cmm_name_end(const char *p) {
+    while(cmm_ident(*p)) p++;
+    return p;
+}
+
+static const char *cmm_skip_literal(const char *p) {
+    int quote=*p++;
+    while (*p && *p!=quote) {
+        if (*p=='\\' && p[1]) p++;
+        p++;
+    }
+    if (!*p) tcc_error("C--: unterminated literal");
+    return p+1;
+}
+
+// Normalize comments once, preserving line numbers for diagnostics. This
+// also lets declaration and condition lookahead ignore commented tokens.
+static void cmm_strip_comments(char *p) {
+    while(*p) {
+        if (*p=='"' || *p=='\'') p=(char *)cmm_skip_literal(p);
+        else if (*p=='/' && p[1]=='/') {
+            while (*p && *p!='\n') *p++=' ';
+        } else if (*p=='/' && p[1]=='*') {
+            *p++=' '; *p++=' ';
+            while (*p && !(*p=='*' && p[1]=='/')) {
+                if (*p!='\n') *p=' ';
+                p++;
+            }
+            if (!*p) tcc_error("C--: unterminated comment");
+            *p++=' '; *p++=' ';
+        } else p++;
+    }
+}
+
+static const char *const cmm_objects[]={
+    "window","Array","Dictionary","collection","collection_int",NULL
+};
+
+static const char *cmm_object_type(const char *p) {
+    for(int i=0;cmm_objects[i];i++)
+        if(cmm_word(p,cmm_objects[i])) return cmm_objects[i];
+    return NULL;
+}
+
+static int cmm_scalar(const char *p) {
+    static const char *const types[]={"void","bool","byte","word","dword","qword","int","char","addr",NULL};
+    for(int i=0;types[i];i++) if(cmm_word(p,types[i])) return 1;
+    return 0;
+}
+
+// A C-- function can declare locals between ')' and '{'. Only move the
+// brace if all intervening statements are well-formed local declarations.
+static const char *cmm_body(const char *p) {
+    const char *q=cmm_skip(p);
+    while(cmm_scalar(q) || cmm_object_type(q)) {
+        q=cmm_skip(cmm_name_end(q));
+        if(!cmm_letter(*q)) return NULL;
+        q=cmm_skip(cmm_name_end(q));
+        if(*q=='=') {
+            q=cmm_skip(q+1);
+            if(!cmm_ident(*q)) return NULL;
+            q=cmm_skip(cmm_name_end(q));
+        }
+        if(*q!=';') return NULL;
+        q=cmm_skip(q+1);
+    }
+    return *q=='{' ? q : NULL;
+}
+
+static void cmm_declarations(CmmOutput *out,char *src) {
+    int depth=0;
+    const char *p=src;
+    while(*(p=cmm_skip(p))) {
+        if(*p=='"' || *p=='\'') { p=cmm_skip_literal(p); continue; }
+        if(*p=='{') { depth++; p++; continue; }
+        if(*p=='}') { depth--; p++; continue; }
+        if(!cmm_letter(*p)) { p++; continue; }
+        const char *type=p;
+        p=cmm_name_end(p);
+        if(depth || !cmm_scalar(type)) continue;
+        const char *name=cmm_skip(p);
+        if(!cmm_letter(*name)) continue;
+        const char *open=cmm_skip(cmm_name_end(name));
+        if(*open!='(') continue;
+        const char *end=cmm_skip(open+1);
+        while(cmm_ident(*end) || *end==',' || *end=='*') end=cmm_skip(end+1);
+        if(*end!=')') continue;
+        const char *body=cmm_body(end+1);
+        if(!body) continue;
+        // Callbacks often precede the definition of the referenced function.
+        if(!cmm_word(name,"main")) {
+            cmm_copy(out,type,end+1-type);
+            cmm_put(out,";\n");
+        }
+        if(body!=cmm_skip(end+1)) {
+            char *first=src+(end+1-src);
+            memmove(first+1,first,body-end-1);
+            *first='{';
+        }
+        p=end+1;
+    }
+}
+
+typedef struct CmmObject {
+    struct CmmObject *prev;
+    const char *type,*name;
+    unsigned len,scope;
+} CmmObject;
+
+static void cmm_pop_objects(CmmObject **list,unsigned scope) {
+    while(*list && (*list)->scope>=scope) {
+        CmmObject *old=*list;
+        *list=old->prev;
+        tcc_free(old);
+    }
+}
+
+// Translate obj.method(args) to Type_method(&obj,args). Leave member
+// accesses (including callback assignments) and ordinary C structs intact.
+static const char *cmm_method(CmmOutput *out,const char *name,const char *dot,
+                              CmmObject *list) {
+    const char *method=cmm_skip(dot+1);
+    const char *end=cmm_name_end(method),*args=cmm_skip(end);
+    if(!cmm_letter(*method) || *args!='(') return NULL;
+    unsigned n=cmm_name_end(name)-name;
+    for(CmmObject *v=list;v;v=v->prev) {
+        if(v->len!=n || memcmp(name,v->name,n)) continue;
+        if(!v->type) return NULL;
+        cmm_put(out,v->type);
+        cmm_put(out,"_");
+        cmm_copy(out,method,end-method);
+        cmm_put(out,"(&");
+        cmm_copy(out,name,n);
+        if(*cmm_skip(args+1)!=')') cmm_put(out,",");
+        return args+1;
+    }
+    return NULL;
+}
+
+static const char *cmm_token(CmmOutput *dst,const char *p,CmmObject **list,
+                             unsigned scope,int *parens) {
     const char *end=p+1;
     while (cmm_ident(*end)) end++;
     const char *q=cmm_space(end);
@@ -86,7 +235,13 @@ static const char *cmm_token(CmmOutput *dst,const char *p) {
         cmm_put(dst,"for(;;)");
         return cmm_space(q+1)+1;
     }
-    if (cmm_word(p,"window") && cmm_letter(*q)) {
+    const char *type=cmm_object_type(p);
+    if (cmm_letter(*q) && (type || (cmm_scalar(p) && *cmm_space(cmm_name_end(q))=='['))) {
+        CmmObject *v=tcc_malloc(sizeof(*v));
+        v->prev=*list; v->name=q; v->type=type;
+        v->len=cmm_name_end(q)-q; v->scope=scope;
+        *list=v;
+        if (!type) { cmm_copy(dst,p,end-p); return end; }
         const char *eq=q;
         while (cmm_ident(*eq)) eq++;
         eq=cmm_space(eq);
@@ -96,9 +251,14 @@ static const char *cmm_token(CmmOutput *dst,const char *p) {
             return cmm_space(eq+1)+1;
         }
     }
+    if (*q=='.') {
+        const char *args=cmm_method(dst,p,q,*list);
+        if(args) { (*parens)++; return args; }
+    }
     if (*q=='.' && ((cmm_word(p,"sc") && cmm_word(q+1,"get")) ||
                      (cmm_word(p,"mouse") && cmm_word(q+1,"get")) ||
-                     (cmm_word(p,"Timer") && cmm_word(q+1,"revise")))) {
+                     (cmm_word(p,"Timer") && cmm_word(q+1,"revise")) ||
+                     (cmm_word(p,"io") && (cmm_word(q+1,"run") || cmm_word(q+1,"read_path"))))) {
         cmm_copy(dst,p,end-p);
         cmm_put(dst,"_");
         return q+1;
@@ -113,9 +273,16 @@ static const char *cmm_token(CmmOutput *dst,const char *p) {
     return end;
 }
 
-static char *cmm_translate(const char *p) {
+static char *cmm_translate(char *src) {
+    const char *p=src;
+    CmmObject *objects=NULL;
+    unsigned scope=0;
+    int depth=0, condition=0, invert=0;
+    cmm_strip_comments(src);
     CmmOutput dst={0};
     cmm_put(&dst,cmm_bindings);
+    cmm_put(&dst,"\n");
+    cmm_declarations(&dst,src);
     cmm_put(&dst,"\n#line 1\n");
     int bol=1, brackets=0;
     char memory[128];
@@ -125,27 +292,55 @@ static char *cmm_translate(const char *p) {
     while (*p) {
         if (*p=='\n') { bol=1; cmm_copy(&dst,p++,1); continue; }
         if (*p==' ' || *p=='\t' || *p=='\r') { cmm_copy(&dst,p++,1); continue; }
-        if (*p=='/' && p[1]=='/') { while (*p && *p!='\n') p++; continue; }
-        if (*p=='/' && p[1]=='*') {
-            p+=2;
-            cmm_put(&dst," ");
-            while (*p && !(*p=='*' && p[1]=='/')) {
-                if (*p=='\n') { cmm_put(&dst,"\n"); bol=1; }
-                p++;
-            }
-            if (!*p) tcc_error("C--: unterminated comment");
-            p+=2;
-            continue;
-        }
         if (*p=='"' || *p=='\'') p=cmm_literal(&dst,p);
         else if (*p=='#' && bol) {
             const char *after=cmm_include(p);
             if (after!=p) p=after;
             else cmm_copy(&dst,p++,1);
-        } else if (*p=='#' && cmm_letter(p[1])) { cmm_put(&dst,"&"); p++; }
+        } else if (*p=='#' && cmm_letter(p[1])) {
+            // A buffer address is a full-width C-- integer. Preserve typed
+            // function pointers for callbacks and ordinary member references.
+            const char *name=p+1,*end=cmm_name_end(name),*tail=cmm_space(end);
+            CmmObject *v=objects;
+            while(v && (v->len!=end-name || memcmp(v->name,name,v->len))) v=v->prev;
+            if(v && !v->type && *tail!='[' && *tail!='.') {
+                cmm_put(&dst,"((addr)&");
+                cmm_copy(&dst,name,end-name);
+                cmm_put(&dst,")");
+                p=end;
+            } else { cmm_put(&dst,"&"); p++; }
+        }
         else if (*p=='@' && cmm_letter(p[1])) p++;
         else if (*p==':' && bol && cmm_letter(p[1])) p++;
-        else if (*p=='[') {
+        else if (*p=='{') {
+            scope++;
+            cmm_copy(&dst,p++,1);
+        } else if (*p=='}') {
+            if(scope) cmm_pop_objects(&objects,scope--);
+            cmm_copy(&dst,p++,1);
+        } else if (*p=='(') {
+            depth++;
+            cmm_copy(&dst,p++,1);
+            if(depth==condition && *cmm_skip(p)=='!') {
+                const char *var=cmm_skip(cmm_skip(p)+1);
+                const char *eq=cmm_skip(cmm_name_end(var));
+                if(cmm_letter(*var) && *eq=='=' && eq[1]!='=') {
+                    cmm_put(&dst,"!(");
+                    p=var; invert=1;
+                }
+            }
+        } else if (*p==')') {
+            if(depth==condition && condition) {
+                if(invert) { cmm_put(&dst,")"); invert=0; }
+                const char *op=cmm_skip(p+1);
+                if(!((*op=='&' || *op=='|') && op[1]==*op && *cmm_skip(op+2)=='(')) {
+                    cmm_put(&dst,")");
+                    condition=0;
+                }
+            }
+            if(depth) depth--;
+            cmm_copy(&dst,p++,1);
+        } else if (*p=='[') {
             if(brackets==128) tcc_error("C--: subscript nesting too deep");
             memory[brackets++]=0;
             cmm_copy(&dst,p++,1);
@@ -156,7 +351,14 @@ static char *cmm_translate(const char *p) {
         } else if (cmm_letter(*p)) {
             int i;
             for(i=0;i<4;i++) if(cmm_word(p,types[i][0])) break;
-            if(i==4) p=cmm_token(&dst,p);
+            // IF (a) && (b) is a single short-circuit expression.
+            if(!condition && (cmm_word(p,"IF") || cmm_word(p,"if") ||
+               cmm_word(p,"WHILE") || cmm_word(p,"while")) &&
+               *cmm_skip(cmm_name_end(p))=='(') {
+                condition=depth+1;
+                p=cmm_token(&dst,p,&objects,scope,&depth);
+                cmm_put(&dst,"(");
+            } else if(i==4) p=cmm_token(&dst,p,&objects,scope,&depth);
             else {
                 p=cmm_space(p+strlen(types[i][0]));
                 if(*p!='[') tcc_error("C--: expected '[' after memory type");
@@ -172,7 +374,8 @@ static char *cmm_translate(const char *p) {
         else cmm_copy(&dst,p++,1);
         bol=0;
     }
-    cmm_put(&dst,"\nint main(int argc,char **argv){cmm_entry();return 0;}\n");
+    cmm_pop_objects(&objects,0);
+    cmm_put(&dst,"\nint main(int argc,char **argv){cmm_args(argc,argv);cmm_entry();return 0;}\n");
     return dst.text;
 }
 

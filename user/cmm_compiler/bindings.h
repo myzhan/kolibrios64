@@ -7,6 +7,10 @@
 extern void exit(int);
 extern void *malloc(unsigned long);
 extern void free(void *);
+extern void *realloc(void *,unsigned long);
+extern void *memcpy(void *,const void *,unsigned long);
+extern void *memset(void *,int,unsigned long);
+extern int strcmp(const char *,const char *);
 extern unsigned long strlen(const char *);
 extern int k64_write(const char *,unsigned long);
 
@@ -15,13 +19,17 @@ typedef unsigned short word;
 typedef unsigned int dword;
 typedef unsigned long qword, addr;
 enum { false=0, true=1 };
+typedef struct { dword pid; int left,top,width,height; } proc_info;
 typedef struct {
     int left,top,width,height;
     dword background;
     const char *caption;
+    int type;
+    void (*onbutton)(word);
+    void (*onkey)(byte);
     void (*ondraw)(void);
+    proc_info Form;
 } window;
-typedef struct { dword pid; int left,top,width,height; } proc_info;
 
 /* The assembly gateway returns both RAX and RDX unchanged. The second
    register carries the scan code, button state or full uptime counter.
@@ -433,4 +441,383 @@ static void con_exit(int close_now) {
     free(cmm_con.cells);
     cmm_con.cells=0;
 }
+
+static char param[4096];
+#define I_Param ((addr)param)
+static void cmm_args(int argc,char **argv) {
+    unsigned n=0;
+    int i;
+    for (i=1;i<argc && n<sizeof(param)-1;i++) {
+        const char *p=argv[i];
+        if (i>1) param[n++]=' ';
+        while (*p && n<sizeof(param)-1) param[n++]=*p++;
+    }
+    param[n]=0;
+}
+
+static addr io_read_path(const char *name) {
+    if (!name || !*name) return 0;
+    CmmResult file=CMM_CALL(10,51,name,0,0);
+    if (file.value<=0) return 0;
+    /* Whole-file load can return exactly a page. Reserve a separate byte
+       for C-- text parsing without touching any adjacent user mapping. */
+    if (file.extra<0 || file.extra>0xffffffffu) { free((void *)file.value); return 0; }
+    char *data=realloc((void *)file.value,file.extra+1);
+    if (!data) { free((void *)file.value); return 0; }
+    data[file.extra]=0;
+    return (addr)data;
+}
+static long io_run(const char *name,const char *args) {
+    if (!name || !*name) return -1;
+    return CMM_CALL(10,26,name,args,0).value;
+}
+static void debugln(const char *text) {
+    if (!text) text="0";
+    while (*text) {
+        unsigned n=0;
+        while (n<1024 && text[n]) ++n;
+        long wrote=CMM_SYSTEM(39,text,n,0);
+        if (wrote<=0 || wrote>n) break;
+        text+=wrote;
+    }
+    CMM_SYSTEM(39,"\n",1,0);
+}
+
+static void window_create(window *w) {
+    if (!w->caption) w->caption="Window";
+    if (!w->width) w->width=350;
+    if (!w->height) w->height=300;
+    if (!w->type) w->type=WINDOW_NORMAL;
+    if (!w->background) w->background=0xded7ce;
+    for (;;) {
+        int event=WaitEvent();
+        if (event==evButton) {
+            word id=GetButtonID();
+            if (w->onbutton) w->onbutton(id);
+            if (id==1) ExitProcess();
+        } else if (event==evKey) {
+            GetKeys();
+            if (w->onkey) w->onkey(key_scancode);
+        } else if (event==evReDraw) {
+            DefineAndDrawWindow(w->left,w->top,w->width,w->height,w->type,
+                                w->background,w->caption,0);
+            GetProcessInfo(&w->Form,SelfInfo);
+            if (w->ondraw) w->ondraw();
+        }
+    }
+}
+
+/* Integer collections grow through zero-filled gaps. String collections
+   own each entry so pop/drop can release just the values being removed. */
+static void *cmm_storage(void *old,qword bytes) {
+    void *data=realloc(old,bytes);
+    if (!data) exit(1);
+    return data;
+}
+static dword cmm_capacity(dword current,dword minimum) {
+    if (!current) current=16;
+    while (current<minimum) {
+        if (current>0x3fffffffu) exit(1);
+        current*=2;
+    }
+    return current;
+}
+typedef struct { dword *items; dword count,capacity; } collection_int;
+static dword collection_int_get(collection_int *a,dword pos) {
+    return pos<a->count ? a->items[pos] : 0;
+}
+static dword collection_int_get_last(collection_int *a) {
+    return collection_int_get(a,a->count-1);
+}
+static dword collection_int_set(collection_int *a,dword pos,dword value) {
+    if (pos==0xffffffffu) exit(1);
+    if (pos>=a->capacity) {
+        a->capacity=cmm_capacity(a->capacity,pos+1);
+        a->items=cmm_storage(a->items,a->capacity*sizeof(dword));
+    }
+    while (a->count<=pos) a->items[a->count++]=0;
+    return a->items[pos]=value;
+}
+static dword collection_int_add(collection_int *a,dword v) {
+    return collection_int_set(a,a->count,v);
+}
+static void collection_int_pop(collection_int *a) {
+    if (a->count) --a->count;
+}
+static void collection_int_swap(collection_int *a,dword i,dword j) {
+    dword v=collection_int_get(a,i);
+    collection_int_set(a,i,collection_int_get(a,j));
+    collection_int_set(a,j,v);
+}
+static dword collection_int_len(collection_int *a,dword i) {
+    return i<a->count && i+1<a->count ? a->items[i+1]-a->items[i] : 0;
+}
+static void collection_int_drop(collection_int *a) {
+    free(a->items);
+    memset(a,0,sizeof(*a));
+}
+
+typedef struct { char **items; dword count,capacity; } collection;
+static char *collection_get(collection *a,dword pos) {
+    return pos<a->count ? a->items[pos] : NULL;
+}
+static char *collection_get_last(collection *a) {
+    return collection_get(a,a->count-1);
+}
+static char *collection_add(collection *a,const char *s) {
+    if (!s) return NULL;
+    if (a->count==a->capacity) {
+        a->capacity=cmm_capacity(a->capacity,a->count+1);
+        a->items=cmm_storage(a->items,a->capacity*sizeof(char *));
+    }
+    qword n=strlen(s)+1;
+    char *copy=cmm_storage(0,n);
+    memcpy(copy,s,n);
+    a->items[a->count++]=copy;
+    return copy;
+}
+static int collection_get_pos_by_name(collection *a,const char *name) {
+    dword i;
+    for (i=0;i<a->count;i++) if (!strcmp(a->items[i],name)) return i;
+    return -1;
+}
+static int collection_pop(collection *a) {
+    if (!a->count) return 0;
+    free(a->items[--a->count]);
+    return 1;
+}
+static void collection_truncate(collection *a,dword n) {
+    while (a->count>n) collection_pop(a);
+}
+static void collection_swap(collection *a,dword i,dword j) {
+    if (i<a->count && j<a->count) {
+        char *s=a->items[i];
+        a->items[i]=a->items[j];
+        a->items[j]=s;
+    }
+}
+static void collection_drop(collection *a) {
+    collection_truncate(a,0);
+    free(a->items);
+    memset(a,0,sizeof(*a));
+}
+
+/* The array and dictionary have separate key domains. A dictionary entry
+   stores a key offset so growing the string pool never invalidates it.
+   Copy keys immediately: itoa() overwrites its scratch area on each call. */
+typedef struct { dword hash,key; addr value; } CmmSlot;
+typedef struct {
+    CmmSlot *slots;
+    dword capacity,count;
+    char *strings;
+    dword used,bytes;
+} Array, Dictionary;
+
+static CmmSlot *cmm_find(Array *a,dword hash,dword key,const char *name) {
+    dword pos=hash&(a->capacity-1);
+    for (;;) {
+        CmmSlot *s=&a->slots[pos];
+        if (!s->hash) return s;
+        if (s->hash==hash && (name ? !strcmp(a->strings+s->key,name) : s->key==key)) return s;
+        pos=(pos+1)&(a->capacity-1);
+    }
+}
+static byte Array_init(Array *a,dword n) {
+    if (a->capacity && n<=a->capacity) return 0;
+    dword old=a->capacity,i;
+    CmmSlot *prev=a->slots;
+    a->capacity=cmm_capacity(256,n);
+    qword size=a->capacity*sizeof(CmmSlot);
+    a->slots=cmm_storage(0,size);
+    memset(a->slots,0,size);
+    for (i=0;i<old;++i) {
+        CmmSlot *s=&prev[i];
+        if (s->hash) {
+            dword pos=s->hash&(a->capacity-1);
+            while (a->slots[pos].hash) pos=(pos+1)&(a->capacity-1);
+            a->slots[pos]=*s;
+        }
+    }
+    free(prev);
+    return 255;
+}
+#define Dictionary_init Array_init
+static dword cmm_map_hash(dword key,const char *name) {
+    dword hash;
+    if (name) {
+        hash=2166136261u;
+        while (*name) hash=(hash^(byte)*name++)*16777619u;
+    } else hash=key*2654435761u;
+    return hash?hash:1;
+}
+static byte cmm_store(Array *a,dword key,const char *name,addr value) {
+    if (a->count>=a->capacity/2) Array_init(a,a->capacity*2);
+    dword hash=cmm_map_hash(key,name);
+    CmmSlot *s=cmm_find(a,hash,key,name);
+    if (!s->hash) {
+        if (name) {
+            qword length=strlen(name)+1;
+            if (length>0xffffffffu-a->used) exit(1);
+            if (a->used+length>a->bytes) {
+                a->bytes=cmm_capacity(a->bytes,a->used+length);
+                a->strings=cmm_storage(a->strings,a->bytes);
+            }
+            key=a->used;
+            memcpy(a->strings+key,name,length);
+            a->used+=length;
+        }
+        s->hash=hash;
+        s->key=key;
+        ++a->count;
+    }
+    s->value=value;
+    return 255;
+}
+#define Array_set(a,key,v) cmm_store((a),(key),NULL,(dword)(v))
+#define Dictionary_set(a,key,v) cmm_store((a),0,(const char *)(key),(addr)(v))
+static dword Array_get(Array *a,dword key) {
+    if (!a->count) return 0;
+    return cmm_find(a,cmm_map_hash(key,NULL),key,NULL)->value;
+}
+static addr Dictionary_get(Dictionary *a,const char *name) {
+    if (!a->count || !name) return 0;
+    return cmm_find(a,cmm_map_hash(0,name),0,name)->value;
+}
+static void Array_drop(Array *a) {
+    free(a->slots);
+    free(a->strings);
+    memset(a,0,sizeof(*a));
+}
+#define Dictionary_drop Array_drop
+
+/* These helpers are provided by the TinyCC runtime linked into this image.
+   SysV passes printf integers and full-width addresses in eight-byte slots. */
+extern void __va_start(void *,void *);
+extern void *__va_arg(void *,int,int,int);
+static void con_printf(const char *fmt,...) {
+    qword ap[3];
+    __va_start(ap,__builtin_frame_address(0));
+    while (fmt && *fmt) {
+        const char *begin=fmt;
+        while (*fmt && *fmt!='%') ++fmt;
+        if (fmt!=begin) con_write_string(begin,fmt-begin);
+        if (!*fmt) break;
+        ++fmt;
+        if (*fmt=='%') { ++fmt; con_write_asciiz("%"); continue; }
+        char pad=*fmt=='0' ? '0' : ' ';
+        unsigned width=0;
+        while (*fmt>='0' && *fmt<='9') {
+            if (width<256) width=width*10+*fmt-'0';
+            ++fmt;
+        }
+        if (width>256) width=256;
+        if (!*fmt) break;
+        char spec=*fmt++,digits[34],*end=digits+sizeof(digits),*p=end;
+        const char *out;
+        unsigned size,negative=0;
+        addr arg=*(addr *)__va_arg(ap,0,8,8);
+        if (spec=='s') {
+            out=arg ? (const char *)arg : "(null)";
+            size=strlen(out);
+            pad=' ';
+        } else {
+            if (spec=='c') *--p=arg;
+            else if (spec=='i'||spec=='d'||spec=='u'||spec=='x'||spec=='X') {
+                unsigned base=(spec=='x'||spec=='X')?16:10;
+                dword value=arg;
+                negative=(spec=='d'||spec=='i') && (int)value<0;
+                if (negative) value=0-value;
+                do {
+                    unsigned digit=value%base;
+                    *--p=digit<10 ? '0'+digit : (spec=='X'?'A':'a')+digit-10;
+                    value/=base;
+                } while (value);
+            } else { *--p=spec; *--p='%'; }
+            out=p;
+            size=end-p;
+        }
+        if (negative && pad=='0') con_write_asciiz("-");
+        if (width>size+negative) {
+            char padding[256];
+            unsigned count=width-size-negative;
+            memset(padding,pad,count);
+            con_write_string(padding,count);
+        }
+        if (negative && pad!='0') con_write_asciiz("-");
+        con_write_string(out,size);
+    }
+}
+
+static int con_getch2(void) {
+    if (cmm_con.attached) {
+        byte ch;
+        unsigned remaining=0,scalar=0,lead=0;
+        for (;;) {
+            if (CMM_CALL(14,0,&ch,1,0).value!=1) {
+                cmm_con.flags|=CON_WINDOW_CLOSED;
+                return 0;
+            }
+            if (remaining && (ch&192)==128) {
+                scalar=(scalar<<6)|(ch&63);
+                if (--remaining) continue;
+                if (lead==4 || (lead==3 && scalar<2048)) return '?';
+                int i;
+                for (i=0;i<128;++i) if (cmm_cp866[i]==scalar) return 128+i;
+                return '?';
+            }
+            if (ch<128) return ch==10 ? 13 : ch;
+            if (ch<194 || ch>244) return '?';
+            lead=ch<224 ? 2 : ch<240 ? 3 : 4;
+            remaining=lead-1;
+            scalar=ch&(63>>remaining);
+        }
+    }
+    for (;;) {
+        int event=WaitEvent();
+        if (event==evButton && GetButtonID()==1) {
+            cmm_con.flags|=CON_WINDOW_CLOSED;
+            return 0;
+        }
+        if (event==evReDraw) cmm_con_paint();
+        if (event==evKey) {
+            int ch=GetKeys(), scan=key_scancode;
+            if (!scan || scan>=128) continue;
+            if (scan==1) ch=27;
+            if (scan==28) ch=13;
+            if (scan==14) ch=8;
+            return (scan<<8)|ch;
+        }
+    }
+}
+static addr cmm_gets(char *buf,dword size) {
+    if (!buf || size<2) return 0;
+    dword used=0;
+    buf[0]=0;
+    for (;;) {
+        int key=con_getch2();
+        if (!key) return 0;
+        char ch=(char)key;
+        if (ch==13) {
+            if (used+1<size) buf[used++]=10;
+            buf[used]=0;
+            con_write_asciiz("\r\n");
+            return (addr)buf;
+        }
+        if (ch==8 || ch==27) {
+            while (used) {
+                buf[--used]=0;
+                con_write_asciiz("\b");
+                if (ch==8) break;
+            }
+        } else if (((byte)ch>=32 || ch==9) && used+1<size) {
+            buf[used++]=ch;
+            buf[used]=0;
+            con_write_string(&ch,1);
+        }
+    }
+}
+#define con_gets(dst,n) cmm_gets((char *)(dst),(n))
+/* C-- permits both numeric addresses and pointers at these call sites. */
+#define WriteText(x,y,style,ink,text) WriteText(x,y,style,ink,(const char *)(text))
+#define free(p) free((void *)(p))
 #endif
