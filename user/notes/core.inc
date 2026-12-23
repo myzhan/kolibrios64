@@ -1082,8 +1082,8 @@ _ZN5NOTES8DrawLineEii:
         call _ZL7DrawBariiiij
         mov edi, dword[r14]
         mov edx, dword[r14 + 8]
-        add edi, 22
-        add edx, -22
+        add edi, 23
+        add edx, -23
         mov esi, r12d
         mov ecx, ebx
         mov r8d, r15d
@@ -1098,7 +1098,7 @@ _ZN5NOTES8DrawLineEii:
         mov r8d, 15265780
         call _ZL7DrawBariiiij
         mov edi, dword[r14]
-        add edi, 21
+        add edi, 22
         mov qword[rbp - 56], r12
         mov esi, r12d
         mov edx, ebx
@@ -1344,11 +1344,11 @@ _ZL9WriteTextiiijPKc:
         push r13
         push r12
         push rbx
-        sub rsp, 72
-        mov dword[rbp - 56], ecx
+        sub rsp, 168
+        mov dword[rbp - 80], ecx
         test r8, r8
         setne cl
-        mov dword[rbp - 52], esi
+        mov qword[rbp - 176], rsi
         cmp esi, dword[frame_h]
         setl sil
         mov eax, dword[frame_w]
@@ -1358,79 +1358,275 @@ _ZL9WriteTextiiijPKc:
         and dil, sil
         and dil, cl
         cmp dil, 1
-        jne cmm_LBB31_12
-        mov r13d, edx
-        and r13d, 15
-        inc r13d
+        jne cmm_LBB31_43
+        mov ecx, edx
+        and ecx, 15
+        mov qword[rbp - 120], rcx
+        lea esi, [rcx + 1]
         and edx, 16
-        mov esi, edx
-        shr esi, 3
-        add esi, 6
+        mov edi, edx
+        shr edi, 3
+        add edi, 6
         test edx, edx
         push 9
         pop rcx
         push 16
         pop rdx
         cmove edx, ecx
-        mov qword[rbp - 72], rdx
         lea rcx, [cmm_font6]
-        lea rdx, [cmm_font8]
-        cmove rdx, rcx
-        mov qword[rbp - 80], rdx
-        mov dword[rbp - 60], esi
-        imul esi, r13d
+        lea r9, [cmm_font8]
+        cmove r9, rcx
+        mov qword[rbp - 168], r9
+        mov rcx, r8
+        mov qword[rbp - 64], rdx
+        imul edx, esi
+        mov dword[rbp - 160], edx
+        mov dword[rbp - 128], edi
         mov dword[rbp - 48], esi
+        imul edi, esi
+        mov dword[rbp - 124], edi
 cmm_LBB31_2:
-        movzx edx, byte[r8]
-        test rdx, rdx
-        je cmm_LBB31_12
+        movzx esi, byte[rcx]
+        test esi, esi
+        je cmm_LBB31_43
         cmp dword[rbp - 44], eax
-        jge cmm_LBB31_12
-        mov rcx, rdx
-        imul rcx, qword[rbp - 72]
-        add rcx, qword[rbp - 80]
-        mov qword[rbp - 88], rcx
-        xor ecx, ecx
-        mov qword[rbp - 96], r8
+        jge cmm_LBB31_43
+        mov rdx, rsi
+        imul edx, dword[rbp - 64]
+        add rdx, qword[rbp - 168]
+        mov qword[rbp - 96], rdx
+        xor eax, eax
+        mov qword[rbp - 112], rcx
 cmm_LBB31_5:
-        cmp rcx, qword[rbp - 72]
-        je cmm_LBB31_13
-        mov rax, qword[rbp - 88]
-        movzx r14d, byte[rax + rcx]
-        mov ebx, r13d
-        mov qword[rbp - 104], rcx
-        imul ebx, ecx
-        add ebx, dword[rbp - 52]
-        xor r15d, r15d
-        mov r12d, dword[rbp - 44]
-cmm_LBB31_7:
-        cmp dword[rbp - 60], r15d
-        je cmm_LBB31_8
-        bt r14d, r15d
-        jae cmm_LBB31_11
-        mov edi, r12d
-        mov esi, ebx
-        mov edx, r13d
-        mov ecx, r13d
-        mov r8d, dword[rbp - 56]
-        call _ZL7DrawBariiiij
-cmm_LBB31_11:
-        inc r15d
-        add r12d, r13d
-        jmp cmm_LBB31_7
-cmm_LBB31_8:
-        mov rcx, qword[rbp - 104]
-        inc rcx
-        mov r8, qword[rbp - 96]
-        jmp cmm_LBB31_5
-cmm_LBB31_13:
-        inc r8
+        cmp rax, qword[rbp - 64]
+        je cmm_LBB31_44
+        mov rdx, rax
+        mov rax, qword[rbp - 96]
+        movzx eax, byte[rax + rdx]
+        mov dword[rbp - 68], eax
         mov eax, dword[rbp - 48]
+        mov esi, eax
+        mov qword[rbp - 104], rdx
+        imul esi, edx
+        mov rax, qword[rbp - 176]
+        mov qword[rbp - 200], rsi
+        add eax, esi
+        mov dword[rbp - 84], eax
+        xor ebx, ebx
+cmm_LBB31_7:
+        cmp ebx, dword[rbp - 128]
+        je cmm_LBB31_8
+        push 1
+        pop rax
+        mov ecx, ebx
+        shl eax, cl
+        mov ecx, eax
+        mov eax, dword[rbp - 68]
+        bt eax, ebx
+        jae cmm_LBB31_12
+        mov edi, ebx
+        mov ecx, dword[rbp - 48]
+        imul edi, ecx
+        add edi, dword[rbp - 44]
+        mov esi, dword[rbp - 84]
+        mov edx, ecx
+        mov r8d, dword[rbp - 80]
+        call _ZL7DrawBariiiij
+        mov rcx, qword[rbp - 112]
+cmm_LBB31_11:
+        inc ebx
+        jmp cmm_LBB31_7
+cmm_LBB31_12:
+        mov dword[rbp - 76], ecx
+        cmp dword[rbp - 120], 0
+        mov rcx, qword[rbp - 112]
+        je cmm_LBB31_11
+        mov eax, ebx
+        imul eax, dword[rbp - 48]
+        add eax, dword[rbp - 44]
+        mov dword[rbp - 136], eax
+        push -1
+        pop rax
+        mov edi, eax
+        mov qword[rbp - 184], rbx
+cmm_LBB31_14:
+        cmp edi, 1
+        jg cmm_LBB31_11
+        lea eax, [rdi + rbx]
+        mov dword[rbp - 72], eax
+        cmp eax, 7
+        ja cmm_LBB31_42
+        push 1
+        pop rax
+        mov ecx, dword[rbp - 72]
+        shl eax, cl
+        mov dword[rbp - 52], eax
+        mov eax, dword[rbp - 68]
+        bt eax, ecx
+        jae cmm_LBB31_42
+        mov ecx, ebx
+        sub ecx, edi
+        push 1
+        pop rax
+        mov dword[rbp - 56], ecx
+        shl eax, cl
+        mov dword[rbp - 132], eax
+        push -1
+        pop rax
+        mov r13d, eax
+        mov qword[rbp - 192], rdi
+cmm_LBB31_18:
+        cmp r13d, 1
+        jg cmm_LBB31_42
+        cmp ebx, 7
+        ja cmm_LBB31_27
+        mov rax, qword[rbp - 104]
+        add eax, r13d
+        cmp eax, dword[rbp - 64]
+        jae cmm_LBB31_27
+        mov eax, eax
+        mov rcx, qword[rbp - 96]
+        movzx eax, byte[rcx + rax]
+        test dword[rbp - 76], eax
+        je cmm_LBB31_27
+        mov rcx, qword[rbp - 104]
+        mov esi, ecx
+        sub esi, r13d
+        mov edx, eax
+        mov ecx, dword[rbp - 72]
+        shr edx, cl
+        cmp esi, dword[rbp - 64]
+        jae cmm_LBB31_45
+        mov ecx, esi
+        mov rsi, qword[rbp - 96]
+        movzx ecx, byte[rsi + rcx]
+        test dl, 1
+        jne cmm_LBB31_24
+        push 1
+        pop rbx
+        test dword[rbp - 52], ecx
+        je cmm_LBB31_34
+        and ecx, dword[rbp - 76]
+        jne cmm_LBB31_34
+        mov rax, qword[rbp - 104]
+        sub eax, r13d
+        sub eax, r13d
+        push 2
+        pop rbx
+        cmp eax, dword[rbp - 64]
+        jae cmm_LBB31_34
+        mov esi, dword[rbp - 56]
+        cmp esi, 8
+        setb dl
+        mov eax, eax
+        mov rcx, qword[rbp - 96]
+        movzx eax, byte[rcx + rax]
+        xor ebx, ebx
+        test dword[rbp - 52], eax
+        sete cl
+        and dl, cl
+        cmp dl, 1
+        jne cmm_LBB31_32
+        bt eax, esi
+        push 2
+        pop rbx
+        sbb ebx, 0
+        jmp cmm_LBB31_34
+cmm_LBB31_45:
+        cmp dword[rbp - 56], 8
+        setb cl
+        push 1
+        pop rbx
+        test dl, cl
+        je cmm_LBB31_34
+cmm_LBB31_26:
+        test dword[rbp - 132], eax
+        jne cmm_LBB31_27
+        jmp cmm_LBB31_34
+cmm_LBB31_24:
+        test dword[rbp - 52], ecx
+        je cmm_LBB31_25
+cmm_LBB31_27:
+        add r13d, 2
+        mov rbx, qword[rbp - 184]
+        jmp cmm_LBB31_18
+cmm_LBB31_25:
+        push 1
+        pop rbx
+        cmp dword[rbp - 56], 7
+        jbe cmm_LBB31_26
+        jmp cmm_LBB31_34
+cmm_LBB31_32:
+        mov bl, cl
+        inc ebx
+cmm_LBB31_34:
+        xor r15d, r15d
+        mov rax, qword[rbp - 120]
+        mov r14d, eax
+        xor ecx, ecx
+        mov dword[rbp - 140], ebx
+cmm_LBB31_35:
+        mov rax, qword[rbp - 120]
+        mov r12d, eax
+        sub r12d, ecx
+        je cmm_LBB31_27
+        mov dword[rbp - 144], ecx
+        mov ecx, dword[rbp - 48]
+        sub ecx, r12d
+        test edi, edi
+        mov eax, 0
+        cmovs ecx, eax
+        add ecx, dword[rbp - 136]
+        mov dword[rbp - 156], ecx
+        mov dword[rbp - 148], r14d
+        mov dword[rbp - 152], r15d
+cmm_LBB31_37:
+        sub ebx, 1
+        jb cmm_LBB31_38
+        test r13d, r13d
+        mov esi, r14d
+        cmovs esi, r15d
+        mov rax, qword[rbp - 200]
+        add eax, esi
+        cmp eax, dword[rbp - 160]
+        jae cmm_LBB31_41
+        add esi, dword[rbp - 84]
+        mov edi, dword[rbp - 156]
+        mov edx, r12d
+        push 1
+        pop rcx
+        mov r8d, dword[rbp - 80]
+        call _ZL7DrawBariiiij
+cmm_LBB31_41:
+        inc r15d
+        dec r14d
+        jmp cmm_LBB31_37
+cmm_LBB31_38:
+        mov ecx, dword[rbp - 144]
+        inc ecx
+        mov ebx, dword[rbp - 140]
+        mov r15d, dword[rbp - 152]
+        add r15d, ebx
+        mov r14d, dword[rbp - 148]
+        sub r14d, ebx
+        mov rdi, qword[rbp - 192]
+        jmp cmm_LBB31_35
+cmm_LBB31_42:
+        add edi, 2
+        mov rcx, qword[rbp - 112]
+        jmp cmm_LBB31_14
+cmm_LBB31_8:
+        mov rax, qword[rbp - 104]
+        inc rax
+        jmp cmm_LBB31_5
+cmm_LBB31_44:
+        inc rcx
+        mov eax, dword[rbp - 124]
         add dword[rbp - 44], eax
         mov eax, dword[frame_w]
         jmp cmm_LBB31_2
-cmm_LBB31_12:
-        add rsp, 72
+cmm_LBB31_43:
+        add rsp, 168
         pop rbx
         pop r12
         pop r13
@@ -1923,32 +2119,119 @@ _Z21EventDrawDeleteButtonv:
 _Z15DrawCloseButtonjjjj:
         push rbp
         mov rbp, rsp
+        push r15
         push r14
+        push r13
+        push r12
         push rbx
+        push rax
+        mov r12d, ecx
+        mov r15d, edx
         mov ebx, esi
         mov r14d, edi
+        lea edx, [r15 - 1]
+        lea ecx, [r12 - 1]
         mov r8d, 13199410
+        mov r9d, 13199410
+        call _ZL15DrawRectangle3Diiiijj
+        lea edi, [r14 + 1]
+        lea r13d, [rbx + 1]
+        lea edx, [r15 - 3]
+        add r12d, -3
+        mov esi, r13d
+        mov ecx, r12d
+        mov r8d, 15115135
+        mov r9d, 14517330
+        call _ZL15DrawRectangle3Diiiijj
+        lea edi, [r15 + r14]
+        dec edi
+        push 1
+        pop rcx
+        mov esi, r13d
+        mov edx, ecx
+        mov r8d, 14715998
         call _ZL7DrawBariiiij
-        add r14d, 5
+        lea edi, [r14 + 5]
         add ebx, 4
-        lea r8, [cmm_L_str_11]
+        lea r15, [cmm_L_str_11]
+        mov esi, ebx
+        mov edx, 128
+        mov ecx, 16777215
+        mov r8, r15
+        call _ZL9WriteTextiiijPKc
+        add r14d, 6
         mov edi, r14d
         mov esi, ebx
         mov edx, 128
         mov ecx, 16777215
+        mov r8, r15
+        add rsp, 8
         pop rbx
+        pop r12
+        pop r13
         pop r14
+        pop r15
         pop rbp
         jmp _ZL9WriteTextiiijPKc
+_ZL15DrawRectangle3Diiiijj:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov dword[rbp - 48], r9d
+        mov dword[rbp - 44], r8d
+        mov r14d, ecx
+        mov r15d, edx
+        mov r12d, esi
+        mov r13d, edi
+        lea edx, [r15 + 1]
+        push 1
+        pop rcx
+        call _ZL7DrawBariiiij
+        lea ebx, [r12 + 1]
+        lea ecx, [r14 - 1]
+        mov edi, r13d
+        mov esi, ebx
+        push 1
+        pop rdx
+        mov r8d, dword[rbp - 44]
+        call _ZL7DrawBariiiij
+        lea edi, [r15 + r13]
+        mov esi, ebx
+        push 1
+        pop rdx
+        mov ecx, r14d
+        mov ebx, dword[rbp - 48]
+        mov r8d, ebx
+        call _ZL7DrawBariiiij
+        add r14d, r12d
+        mov edi, r13d
+        mov esi, r14d
+        mov edx, r15d
+        push 1
+        pop rcx
+        mov r8d, ebx
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp _ZL7DrawBariiiij
 _Z15EventListRedrawv:
         push rbp
         mov rbp, rsp
         lea rdi, [notes]
         call _ZN5NOTES8DrawListEv
         cmp byte[delete_active], 1
-        jne cmm_LBB43_2
+        jne cmm_LBB44_2
         call _Z21EventDrawDeleteButtonv
-cmm_LBB43_2:
+cmm_LBB44_2:
         pop rbp
         jmp cmm_present
 _Z11draw_windowv:
@@ -1956,35 +2239,74 @@ _Z11draw_windowv:
         mov rbp, rsp
         push r15
         push r14
+        push r13
+        push r12
         push rbx
         push rax
+        xor r15d, r15d
         xor edi, edi
         xor esi, esi
         mov edx, 270
         mov ecx, 320
         mov r8d, 12303291
         call _ZL7DrawBariiiij
+        push 23
+        pop rcx
+        xor edi, edi
+        xor esi, esi
+        mov edx, 269
+        mov r8d, 12281141
+        mov r9d, 13463355
+        call _ZL15DrawRectangle3Diiiijj
         push 1
         pop rbx
-        push 22
+        push 21
         pop rcx
         mov edi, ebx
         mov esi, ebx
-        mov edx, 268
+        mov edx, 267
+        mov r8d, 15712164
+        mov r9d, 14517330
+        call _ZL15DrawRectangle3Diiiijj
+        push 2
+        pop rdi
+        push 20
+        pop rcx
+        mov esi, edi
+        mov edx, 266
         mov r8d, 14715998
         call _ZL7DrawBariiiij
         lea rax, [cmm_L_str_13]
         cmp byte[notes+5847], 0
         lea rcx, [cmm_L_str_14]
         cmovne rcx, rax
-        lea r8, [cmm_L_str_12]
+        lea r13, [cmm_L_str_12]
         cmp byte[notes+5846], 0
-        cmove r8, rcx
+        cmove r13, rcx
+        push 9
+        pop rdi
+        push 6
+        pop r12
+        mov esi, r12d
+        mov edx, 144
+        mov ecx, 11100474
+        mov r8, r13
+        call _ZL9WriteTextiiijPKc
+        push 7
+        pop rdi
+        push 5
+        pop r14
+        mov esi, r14d
+        mov edx, 144
+        mov ecx, 16777215
+        mov r8, r13
+        call _ZL9WriteTextiiijPKc
         push 8
         pop rdi
-        mov esi, edi
-        mov edx, 128
+        mov esi, r14d
+        mov edx, 144
         mov ecx, 16777215
+        mov r8, r13
         call _ZL9WriteTextiiijPKc
         push 4
         pop rsi
@@ -1996,21 +2318,45 @@ _Z11draw_windowv:
         lea r8, [_ZL4edge]
         push 24
         pop r14
-        push 6
-        pop r15
         mov edi, ebx
         mov esi, r14d
         mov edx, 292
-        mov ecx, r15d
+        mov ecx, r12d
         call _ZL8PutImageiiiim
         mov edi, 269
         mov esi, r14d
         mov edx, ebx
-        mov ecx, r15d
+        mov ecx, r12d
         mov r8d, 12303291
         call _ZL7DrawBariiiij
+        push 28
+        pop rsi
+        push 23
+        pop rdi
+        mov edx, ebx
+        push 2
+        pop rcx
+        mov r8d, 15976905
+        call _ZL7DrawBariiiij
+        mov r14d, 319
+        lea r12, [cmm_L__const__Z11draw_windowv_lists]
+cmm_LBB45_1:
+        cmp r15, 16
+        je cmm_LBB45_3
+        mov r8d, dword[r15 + r12]
+        mov edi, ebx
+        mov esi, r14d
+        mov edx, 269
+        mov ecx, ebx
+        call _ZL7DrawBariiiij
+        dec r14d
+        add r15, 4
+        jmp cmm_LBB45_1
+cmm_LBB45_3:
         add rsp, 8
         pop rbx
+        pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
@@ -2041,46 +2387,49 @@ _Z10EventMousev:
         sete dil
         and dil, sil
         cmp dil, 1
-        jne cmm_LBB45_5
+        jne cmm_LBB46_5
         test cl, 1
-        jne cmm_LBB45_3
+        jne cmm_LBB46_3
         and eax, -257
         mov dword[notebox+56], eax
         mov bl, 1
-        jmp cmm_LBB45_27
-cmm_LBB45_5:
-        test cx, 768
-        sete al
-        mov esi, ecx
-        shr esi, 8
-        and esi, 1
-        cmp edx, 22
-        setb bl
-        lea edi, [r15 - 247]
-        cmp edi, 16
-        setb dil
-        and bl, sil
-        and bl, dil
-        or al, bl
-        je cmm_LBB45_7
-        xor bl, 1
-        jmp cmm_LBB45_27
-cmm_LBB45_3:
+        jmp cmm_LBB46_31
+cmm_LBB46_5:
+        mov eax, ecx
+        shr eax, 8
+        cmp edx, 24
+        setb sil
+        and sil, al
+        cmp sil, 1
+        jne cmm_LBB46_10
+        lea eax, [r15 - 247]
+        cmp eax, 16
+        setb al
+        lea ecx, [rdx - 4]
+        cmp ecx, 16
+        setb cl
+        test al, cl
+        je cmm_LBB46_8
+        xor ebx, ebx
+        jmp cmm_LBB46_31
+cmm_LBB46_3:
         mov bl, 1
         cmp r14d, r15d
-        je cmm_LBB45_27
+        je cmm_LBB46_31
         call _ZL14edit_box_mousem
         call _Z15EventListRedrawv
-        jmp cmm_LBB45_27
-cmm_LBB45_7:
-        mov esi, dword[notes+4]
+        jmp cmm_LBB46_31
+cmm_LBB46_10:
         mov bl, 1
+        test cx, 768
+        je cmm_LBB46_31
+        mov esi, dword[notes+4]
         mov eax, edx
         sub eax, esi
-        jl cmm_LBB45_27
+        jl cmm_LBB46_31
         add esi, dword[notes+12]
         cmp edx, esi
-        jge cmm_LBB45_27
+        jge cmm_LBB46_31
         cdq
         idiv dword[notes+16]
         mov r14d, eax
@@ -2089,59 +2438,68 @@ cmm_LBB45_7:
         mov al, byte[delete_active]
         and dl, al
         cmp dl, 1
-        jne cmm_LBB45_14
+        jne cmm_LBB46_18
         bt ecx, 8
-        jae cmm_LBB45_14
+        jae cmm_LBB46_18
         cmp r14d, dword[notes+44]
-        jne cmm_LBB45_14
+        jne cmm_LBB46_18
         cmp r15d, 218
-        jl cmm_LBB45_14
+        jl cmm_LBB46_18
         call _Z22EventDeleteCurrentNodev
-        jmp cmm_LBB45_26
-cmm_LBB45_14:
+        jmp cmm_LBB46_30
+cmm_LBB46_8:
+        mov bl, 1
+        cmp r15d, 230
+        ja cmm_LBB46_31
+        mov dword[grab_x], r15d
+        add edx, 24
+        mov dword[grab_y], edx
+        mov byte[dragging], 1
+        jmp cmm_LBB46_31
+cmm_LBB46_18:
         bt ecx, 9
-        jb cmm_LBB45_15
+        jb cmm_LBB46_19
         lea ecx, [r15 - 17]
         cmp ecx, 11
-        ja cmm_LBB45_19
+        ja cmm_LBB46_23
         mov edi, r14d
         call _Z17EventActivateLinei
         mov edi, r14d
         call _Z18EventCheckBoxClicki
-        jmp cmm_LBB45_26
-cmm_LBB45_15:
+        jmp cmm_LBB46_30
+cmm_LBB46_19:
         mov edi, r14d
         call _Z17EventActivateLinei
         cmp byte[notes+5846], 0
-        jne cmm_LBB45_26
+        jne cmm_LBB46_30
         mov byte[delete_active], 1
-        jmp cmm_LBB45_26
-cmm_LBB45_19:
+        jmp cmm_LBB46_30
+cmm_LBB46_23:
         cmp r14d, dword[notes+44]
         setne cl
         or cl, al
         test cl, 1
-        je cmm_LBB45_21
+        je cmm_LBB46_25
         mov edi, r14d
         call _Z17EventActivateLinei
         and dword[notebox+64], 0
-cmm_LBB45_21:
+cmm_LBB46_25:
         mov eax, dword[notebox+8]
         mov dword[_ZL5mouse.1], eax
         mov eax, dword[notebox+4]
         cmp r15d, eax
-        jge cmm_LBB45_23
+        jge cmm_LBB46_27
         mov dword[_ZL5mouse.0], eax
-cmm_LBB45_23:
+cmm_LBB46_27:
         add eax, dword[notebox]
         cmp r15d, eax
-        jle cmm_LBB45_25
+        jle cmm_LBB46_29
         mov dword[_ZL5mouse.0], eax
-cmm_LBB45_25:
+cmm_LBB46_29:
         call _ZL14edit_box_mousem
-cmm_LBB45_26:
+cmm_LBB46_30:
         call _Z11draw_windowv
-cmm_LBB45_27:
+cmm_LBB46_31:
         mov eax, ebx
         add rsp, 8
         pop rbx
@@ -2174,22 +2532,22 @@ _Z8EditLinev:
         call _ZL16cmm_string_write9CmmOutputmbm
         call _ZL12edit_box_keym
         mov rax, qword[notebox+40]
-cmm_LBB47_1:
+cmm_LBB48_1:
         cmp ebx, 128
-        je cmm_LBB47_6
+        je cmm_LBB48_6
         mov cl, byte[rax + rbx]
         mov dl, byte[rbp + rbx - 144]
         cmp dl, cl
-        jne cmm_LBB47_4
+        jne cmm_LBB48_4
         inc rbx
         test dl, dl
-        jne cmm_LBB47_1
-cmm_LBB47_4:
+        jne cmm_LBB48_1
+cmm_LBB48_4:
         cmp dl, cl
-        je cmm_LBB47_6
+        je cmm_LBB48_6
         lea rdi, [notes]
         call _ZN5NOTES7SaveTxtEv
-cmm_LBB47_6:
+cmm_LBB48_6:
         add rsp, 136
         pop rbx
         pop rbp
@@ -2209,17 +2567,17 @@ _ZL12edit_box_keym:
         shr r15d, 8
         mov r14d, r15d
         and r14d, 255
-        je cmm_LBB48_1
+        je cmm_LBB49_1
         xor r12d, r12d
         xor edi, edi
         mov esi, ebx
         call _ZL17cmm_key_characterhh
         cmp al, r15b
         cmove r14d, r12d
-        jmp cmm_LBB48_3
-cmm_LBB48_1:
+        jmp cmm_LBB49_3
+cmm_LBB49_1:
         xor r14d, r14d
-cmm_LBB48_3:
+cmm_LBB49_3:
         call _ZL11edit_canvasm
         mov rax, qword[_ZL7cmm_key]
         shr rax, 40
@@ -2231,28 +2589,28 @@ cmm_LBB48_3:
         test rdx, rdx
         sete sil
         or sil, cl
-        jne cmm_LBB48_35
+        jne cmm_LBB49_35
         mov ecx, dword[notebox+56]
         mov esi, ecx
         and esi, 2050
         cmp esi, 2
-        jne cmm_LBB48_35
+        jne cmm_LBB49_35
         lea esi, [rbx - 45]
         cmp esi, 1
-        ja cmm_LBB48_14
+        ja cmm_LBB49_14
         test cl, 4
-        je cmm_LBB48_34
+        je cmm_LBB49_34
         mov eax, dword[notebox+64]
         movzx ecx, word[notebox+76]
         cmp eax, ecx
-        je cmm_LBB48_34
+        je cmm_LBB49_34
         mov esi, dword[notebox+60]
         cmp esi, ecx
-        jb cmm_LBB48_34
+        jb cmm_LBB49_34
         cmp eax, esi
-        ja cmm_LBB48_34
+        ja cmm_LBB49_34
         cmp esi, dword[notebox+32]
-        ja cmm_LBB48_34
+        ja cmm_LBB49_34
         mov esi, eax
         sub esi, ecx
         mov edi, ecx
@@ -2267,9 +2625,9 @@ cmm_LBB48_3:
         mov esi, 131
         call cmm_call
         cmp ebx, 45
-        jne cmm_LBB48_34
+        jne cmm_LBB49_34
         test rax, rax
-        jne cmm_LBB48_34
+        jne cmm_LBB49_34
         mov rax, qword[_ZL7cmm_box+24]
         lea rdi, [notebox]
         lea rsi, [_ZZL10cmm_canvasvE6canvas]
@@ -2283,16 +2641,16 @@ cmm_LBB48_3:
         pop r15
         pop rbp
         jmp rax
-cmm_LBB48_14:
+cmm_LBB49_14:
         cmp ebx, 47
-        jne cmm_LBB48_35
+        jne cmm_LBB49_35
         lea rdi, [rbp - 56]
         call cmm_clip_count
         test rax, rax
-        jle cmm_LBB48_34
+        jle cmm_LBB49_34
         mov r12, rax
         sub r12d, 1
-        jb cmm_LBB48_34
+        jb cmm_LBB49_34
         mov rcx, qword[rbp - 56]
         lea r8, [rbp - 48]
         mov edi, r12d
@@ -2302,15 +2660,15 @@ cmm_LBB48_14:
         mov r15, rax
         add rax, -8388609
         cmp rax, -8388608
-        jb cmm_LBB48_34
+        jb cmm_LBB49_34
         cmp r15, 196605
-        ja cmm_LBB48_34
+        ja cmm_LBB49_34
         cmp dword[rbp - 48], 0
-        jne cmm_LBB48_34
+        jne cmm_LBB49_34
         lea rdi, [r15 + 13]
         call _ZL16cmm_try_allocatem
         test rax, rax
-        je cmm_LBB48_34
+        je cmm_LBB49_34
         mov rbx, rax
         mov r14, rax
         add r14, 12
@@ -2321,7 +2679,7 @@ cmm_LBB48_14:
         mov rdx, r15
         call cmm_clip_read
         cmp rax, r15
-        jne cmm_LBB48_33
+        jne cmm_LBB49_33
         lea eax, [r15 + 12]
         mov dword[rbx], eax
         mov eax, dword[rbp - 48]
@@ -2332,20 +2690,20 @@ cmm_LBB48_14:
         test eax, eax
         cmove ecx, eax
         mov dword[rbx + 4], ecx
-        jne cmm_LBB48_24
+        jne cmm_LBB49_24
         mov eax, dword[rbp - 44]
         mov dword[rbx + 8], eax
-cmm_LBB48_24:
+cmm_LBB49_24:
         mov byte[rbx + r15 + 12], 0
         mov ecx, dword[rbx]
         mov eax, ecx
         add eax, -12
-        je cmm_LBB48_25
+        je cmm_LBB49_25
         add ecx, -13
         cmp byte[r14 + rcx], 0
         cmove eax, ecx
-        jmp cmm_LBB48_27
-cmm_LBB48_35:
+        jmp cmm_LBB49_27
+cmm_LBB49_35:
         movzx r8d, al
         mov rax, qword[_ZL7cmm_box+32]
         lea rdi, [notebox]
@@ -2360,19 +2718,19 @@ cmm_LBB48_35:
         pop r15
         pop rbp
         jmp rax
-cmm_LBB48_25:
+cmm_LBB49_25:
         xor eax, eax
-cmm_LBB48_27:
+cmm_LBB49_27:
         mov r15d, eax
         test eax, eax
-        je cmm_LBB48_31
+        je cmm_LBB49_31
         mov r13d, dword[rbx + 8]
         cmp r13d, 1
-        je cmm_LBB48_31
+        je cmm_LBB49_31
         mov rdi, r15
         call _ZL16cmm_try_allocatem
         test rax, rax
-        je cmm_LBB48_33
+        je cmm_LBB49_33
         mov r12, rax
         mov rdi, r14
         mov rsi, rax
@@ -2385,21 +2743,21 @@ cmm_LBB48_27:
         mov rdx, qword[rcx + 8*rax]
         mov qword[r12], rdx
         mov qword[rcx + 8*rax], r12
-cmm_LBB48_31:
+cmm_LBB49_31:
         test r15, r15
-        jle cmm_LBB48_33
+        jle cmm_LBB49_33
         lea rdi, [notebox]
         lea rsi, [_ZZL10cmm_canvasvE6canvas]
         mov rdx, r14
         mov ecx, r15d
         call qword[_ZL7cmm_box+24]
-cmm_LBB48_33:
+cmm_LBB49_33:
         mov eax, dword[rbx - 16]
         lea rcx, [_ZL8cmm_bins]
         mov rdx, qword[rcx + 8*rax]
         mov qword[rbx], rdx
         mov qword[rcx + 8*rax], rbx
-cmm_LBB48_34:
+cmm_LBB49_34:
         add rsp, 24
         pop rbx
         pop r12
@@ -2478,67 +2836,67 @@ _Z8EventKeyv:
         mov dword[_ZL11key_editbox], ecx
         mov bl, 1
         test r13b, r13b
-        js cmm_LBB49_11
+        js cmm_LBB50_11
         mov byte[delete_active], 0
         lea ecx, [r14 - 71]
         cmp ecx, 12
-        ja cmm_LBB49_4
+        ja cmm_LBB50_4
         add al, -32
         cmp al, 94
-        ja cmm_LBB49_4
+        ja cmm_LBB50_4
         mov dword[_ZL11key_editbox], r12d
         xor r14d, r14d
-cmm_LBB49_4:
+cmm_LBB50_4:
         cmp r14d, 57
-        jne cmm_LBB49_7
+        jne cmm_LBB50_7
         mov eax, r15d
         and eax, 12
-        je cmm_LBB49_7
+        je cmm_LBB50_7
         mov edi, dword[notes+44]
         call _Z18EventCheckBoxClicki
-        jmp cmm_LBB49_10
-cmm_LBB49_7:
+        jmp cmm_LBB50_10
+cmm_LBB50_7:
         lea eax, [r14 - 71]
         cmp eax, 9
-        ja cmm_LBB49_16
+        ja cmm_LBB50_16
         mov ecx, 337
         bt ecx, eax
-        jae cmm_LBB49_12
-cmm_LBB49_9:
+        jae cmm_LBB50_12
+cmm_LBB50_9:
         call _ZL12edit_box_keym
-        jmp cmm_LBB49_10
-cmm_LBB49_12:
+        jmp cmm_LBB50_10
+cmm_LBB50_12:
         cmp eax, 1
-        je cmm_LBB49_22
+        je cmm_LBB50_22
         cmp eax, 9
-        jne cmm_LBB49_16
+        jne cmm_LBB50_16
         mov edi, dword[notes+44]
         inc edi
-        jmp cmm_LBB49_15
-cmm_LBB49_16:
+        jmp cmm_LBB50_15
+cmm_LBB50_16:
         cmp r14d, 1
-        jne cmm_LBB49_18
+        jne cmm_LBB50_18
         xor ebx, ebx
-        jmp cmm_LBB49_11
-cmm_LBB49_18:
+        jmp cmm_LBB50_11
+cmm_LBB50_18:
         cmp byte[notes+5846], 0
-        je cmm_LBB49_23
+        je cmm_LBB50_23
         test r15b, 12
-        je cmm_LBB49_10
+        je cmm_LBB50_10
         cmp r14b, 46
-        je cmm_LBB49_9
+        je cmm_LBB50_9
         movzx eax, r14b
         cmp eax, 30
-        je cmm_LBB49_9
-        jmp cmm_LBB49_10
-cmm_LBB49_22:
+        je cmm_LBB50_9
+        jmp cmm_LBB50_10
+cmm_LBB50_22:
         mov edi, dword[notes+44]
         dec edi
-cmm_LBB49_15:
+cmm_LBB50_15:
         call _Z17EventActivateLinei
-cmm_LBB49_10:
+cmm_LBB50_10:
         call _Z11draw_windowv
-cmm_LBB49_11:
+cmm_LBB50_11:
         mov eax, ebx
         add rsp, 8
         pop rbx
@@ -2548,12 +2906,39 @@ cmm_LBB49_11:
         pop r15
         pop rbp
         ret
-cmm_LBB49_23:
+cmm_LBB50_23:
         call _Z8EditLinev
-        jmp cmm_LBB49_10
+        jmp cmm_LBB50_10
+_Z13LimitPositionii:
+        push rbp
+        mov rbp, rsp
+        cmp edi, esi
+        mov ecx, esi
+        cmovl ecx, edi
+        xor eax, eax
+        or esi, edi
+        cmovns eax, ecx
+        pop rbp
+        ret
 _Z15EventDragWindowv:
         push rbp
         mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov edi, 20971790
+        call NotesPointer
+        test rax, rax
+        js cmm_LBB52_1
+        mov r14, rax
+        mov r15, rax
+        shr r15, 32
+        jne cmm_LBB52_4
+        mov byte[dragging], 0
+cmm_LBB52_4:
         push 13
         pop rdi
         push 40
@@ -2563,50 +2948,145 @@ _Z15EventDragWindowv:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB50_4
-        mov rcx, rax
-        shr rcx, 16
-        cmp ecx, 24
-        jl cmm_LBB50_4
-        movzx eax, ax
-        add ecx, -24
-        cmp dword[Form+4], eax
-        jne cmm_LBB50_5
-        cmp dword[Form+8], ecx
-        jne cmm_LBB50_5
-cmm_LBB50_4:
+        js cmm_LBB52_17
+        mov rbx, rax
+        movzx ecx, bx
+        shr rbx, 16
+        add ebx, -24
+        cmp byte[dragging], 1
+        jne cmm_LBB52_9
+        mov r12d, r14d
+        shr r12d, 16
+        sub r12d, dword[grab_x]
+        mov dword[rbp - 44], ecx
+        call _ZL14GetScreenWidthv
+        add eax, -269
+        cmp r12d, eax
+        mov r13d, eax
+        cmovl r13d, r12d
+        xor ecx, ecx
+        or eax, r12d
+        cmovs r13d, ecx
+        movzx r12d, r14w
+        sub r12d, dword[grab_y]
+        call _ZL15GetScreenHeightv
+        mov ecx, dword[rbp - 44]
+        add eax, -343
+        cmp r12d, eax
+        mov r14d, eax
+        cmovl r14d, r12d
+        or eax, r12d
+        mov eax, 0
+        cmovs r14d, eax
+        cmp ecx, r13d
+        jne cmm_LBB52_8
+        cmp ebx, r14d
+        je cmm_LBB52_9
+cmm_LBB52_8:
+        mov eax, r14d
+        shl eax, 16
+        or eax, r13d
+        movsxd rcx, eax
+        push 13
+        pop rdi
+        push 31
+        pop rsi
+        mov edx, 20971790
+        xor r8d, r8d
+        call cmm_call
+        mov ebx, r14d
+        mov ecx, r13d
+        test rax, rax
+        js cmm_LBB52_17
+cmm_LBB52_9:
+        test ebx, ebx
+        js cmm_LBB52_13
+        cmp dword[Form+4], ecx
+        jne cmm_LBB52_12
+        cmp dword[Form+8], ebx
+        je cmm_LBB52_13
+cmm_LBB52_12:
+        mov dword[Form+4], ecx
+        mov dword[Form+8], ebx
+        mov byte[position_dirty], 1
+cmm_LBB52_13:
+        test r15, r15
+        jne cmm_LBB52_17
+        cmp byte[position_dirty], 0
+        je cmm_LBB52_17
+        call _Z15SaveIniSettingsv
+        lea rax, [position_dirty]
+        jmp cmm_LBB52_16
+cmm_LBB52_1:
+        lea rax, [dragging]
+cmm_LBB52_16:
+        mov byte[rax], 0
+cmm_LBB52_17:
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
         pop rbp
         ret
-cmm_LBB50_5:
-        mov dword[Form+4], eax
-        mov dword[Form+8], ecx
+_ZL14GetScreenWidthv:
+        push rbp
+        mov rbp, rsp
+        push 13
+        pop rdi
+        push 9
+        pop rsi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call cmm_call
+        movzx eax, ax
+        dec eax
         pop rbp
-        jmp _Z15SaveIniSettingsv
+        ret
+_ZL15GetScreenHeightv:
+        push rbp
+        mov rbp, rsp
+        push 13
+        pop rdi
+        push 9
+        pop rsi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call cmm_call
+        shr eax, 16
+        dec eax
+        pop rbp
+        ret
 cmm_entry:
         push rbp
         mov rbp, rsp
         push r15
         push r14
+        push r13
         push r12
         push rbx
+        push rax
         test rdi, rdi
-        je cmm_LBB51_5
+        je cmm_LBB55_5
         xor eax, eax
         lea rcx, [_ZL5param]
-cmm_LBB51_2:
+cmm_LBB55_2:
         cmp eax, 4095
-        je cmm_LBB51_3
+        je cmm_LBB55_3
         mov dl, byte[rdi + rax]
         test dl, dl
-        je cmm_LBB51_4
+        je cmm_LBB55_4
         mov byte[rax + rcx], dl
         inc rax
-        jmp cmm_LBB51_2
-cmm_LBB51_3:
+        jmp cmm_LBB55_2
+cmm_LBB55_3:
         mov eax, 4095
-cmm_LBB51_4:
+cmm_LBB55_4:
         mov byte[rax + rcx], 0
-cmm_LBB51_5:
+cmm_LBB55_5:
         cmp byte[_ZL5param], 0
         lea rax, [_ZL5param]
         lea rsi, [cmm_L_str_15]
@@ -2614,21 +3094,39 @@ cmm_LBB51_5:
         lea rdi, [notes]
         call _ZN5NOTES7OpenTxtEm
         call _Z15LoadIniSettingsv
-        cmp dword[cmm_frame_pixels], 86399
-        jbe cmm_LBB51_6
         mov ebx, dword[Form+4]
-        mov r14d, dword[Form+8]
+        call _ZL14GetScreenWidthv
+        add eax, -269
+        cmp ebx, eax
+        mov ecx, eax
+        cmovl ecx, ebx
+        xor r14d, r14d
+        or eax, ebx
+        cmovs ecx, r14d
+        mov dword[Form+4], ecx
+        mov r15d, dword[Form+8]
+        call _ZL15GetScreenHeightv
+        add eax, -343
+        cmp r15d, eax
+        mov ebx, eax
+        cmovl ebx, r15d
+        or eax, r15d
+        cmovs ebx, r14d
+        mov dword[Form+8], ebx
+        cmp dword[cmm_frame_pixels], 86399
+        jbe cmm_LBB55_6
+        mov r14d, dword[Form+4]
         cmp dword[frame_w], 270
-        jne cmm_LBB51_13
+        jne cmm_LBB55_13
         cmp dword[frame_h], 320
-        jne cmm_LBB51_13
-        cmp dword[_ZL8cmm_left], ebx
-        jne cmm_LBB51_13
-        cmp dword[_ZL7cmm_top], r14d
-        je cmm_LBB51_15
-cmm_LBB51_13:
-        movzx eax, bx
-        mov ecx, r14d
+        jne cmm_LBB55_13
+        cmp dword[_ZL8cmm_left], r14d
+        jne cmm_LBB55_13
+        cmp dword[_ZL7cmm_top], ebx
+        je cmm_LBB55_15
+cmm_LBB55_13:
+        movzx eax, r14w
+        mov ecx, ebx
         shl ecx, 16
         or ecx, eax
         push 13
@@ -2639,12 +3137,12 @@ cmm_LBB51_13:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB51_6
-        mov dword[_ZL8cmm_left], ebx
-        mov dword[_ZL7cmm_top], r14d
+        js cmm_LBB55_6
+        mov dword[_ZL8cmm_left], r14d
+        mov dword[_ZL7cmm_top], ebx
         mov dword[frame_w], 270
         mov dword[frame_h], 320
-cmm_LBB51_15:
+cmm_LBB55_15:
         lea rdx, [cmm_L_str_14]
         push 13
         pop rdi
@@ -2675,58 +3173,72 @@ cmm_LBB51_15:
         call _Z11draw_windowv
         push 2
         pop r14
-        push 25
-        pop r15
         push 15
         pop rbx
-cmm_LBB51_16:
-        mov r12d, dword[notebox+56]
-        shr r12d, 8
-        and r12d, 1
-        mov rdx, r15
-        cmovne rdx, r14
-        mov esi, r12d
-        shl esi, 26
-        or rsi, 7
+        push 25
+        pop r12
+cmm_LBB55_16:
+        cmp byte[dragging], 0
+        jne cmm_LBB55_19
+        test byte[notebox+57], 1
+        jne cmm_LBB55_19
+        xor r13d, r13d
+        mov rdx, r12
+        push 7
+        pop rsi
+        jmp cmm_LBB55_20
+cmm_LBB55_19:
+        mov esi, 67108871
+        mov r13b, 1
+        mov rdx, r14
+cmm_LBB55_20:
         mov rdi, rbx
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
-        test r12d, r12d
-        mov r12, rax
-        cmovne r12, r14
         test rax, rax
-        cmovne r12, rax
+        mov r15, rax
+        cmove r15, r14
+        test r13b, r13b
+        cmove r15, rax
         call _Z15EventDragWindowv
-        test r12d, 67108870
-        je cmm_LBB51_18
+        test r15d, 67108870
+        je cmm_LBB55_22
         call _Z10EventMousev
         test al, al
-        je cmm_LBB51_20
-cmm_LBB51_18:
-        test r12b, 1
-        je cmm_LBB51_16
+        je cmm_LBB55_24
+cmm_LBB55_22:
+        test r15b, 1
+        je cmm_LBB55_16
         call _Z8EventKeyv
         test al, al
-        jne cmm_LBB51_16
-cmm_LBB51_20:
+        jne cmm_LBB55_16
+cmm_LBB55_24:
+        cmp byte[position_dirty], 1
+        jne cmm_LBB55_26
+        call _Z15SaveIniSettingsv
+cmm_LBB55_26:
         cmp byte[notes+5847], 1
-        jne cmm_LBB51_21
+        jne cmm_LBB55_27
         lea rdi, [notes]
+        add rsp, 8
         pop rbx
         pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
         jmp _ZN5NOTES7SaveTxtEv
-cmm_LBB51_21:
+cmm_LBB55_27:
+        add rsp, 8
         pop rbx
         pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
         ret
-cmm_LBB51_6:
+cmm_LBB55_6:
         call _ZL11ExitProcessv
 _ZL11edit_canvasm:
         push rbp
@@ -2734,7 +3246,7 @@ _ZL11edit_canvasm:
         push rbx
         push rax
         cmp qword[_ZL7cmm_box], 0
-        jne cmm_LBB52_10
+        jne cmm_LBB56_10
         lea rdx, [cmm_L_str_16]
         push 10
         pop rdi
@@ -2744,7 +3256,7 @@ _ZL11edit_canvasm:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB52_12
+        js cmm_LBB56_12
         mov rbx, rax
         lea rcx, [cmm_L_str_17]
         push 10
@@ -2755,7 +3267,7 @@ _ZL11edit_canvasm:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB52_11
+        jle cmm_LBB56_11
         mov qword[_ZL7cmm_box+8], rax
         lea rcx, [cmm_L_str_18]
         push 10
@@ -2766,7 +3278,7 @@ _ZL11edit_canvasm:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB52_11
+        jle cmm_LBB56_11
         mov qword[_ZL7cmm_box+16], rax
         lea rcx, [cmm_L_str_19]
         push 10
@@ -2777,7 +3289,7 @@ _ZL11edit_canvasm:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB52_11
+        jle cmm_LBB56_11
         mov qword[_ZL7cmm_box+24], rax
         lea rcx, [cmm_L_str_20]
         push 10
@@ -2788,7 +3300,7 @@ _ZL11edit_canvasm:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB52_11
+        jle cmm_LBB56_11
         mov qword[_ZL7cmm_box+32], rax
         lea rcx, [cmm_L_str_21]
         push 10
@@ -2799,27 +3311,27 @@ _ZL11edit_canvasm:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB52_11
+        jle cmm_LBB56_11
         mov qword[_ZL7cmm_box+40], rax
         lea rsi, [cmm_L_str_22]
         lea rdx, [_ZL7cmm_box+48]
         mov rdi, rbx
         call _ZL10cmm_importIPFvPN9NativeBox12progress_barEPKNS0_9BoxCanvasEEEblPKcRT_
         test al, al
-        je cmm_LBB52_11
+        je cmm_LBB56_11
         lea rsi, [cmm_L_str_23]
         lea rdx, [_ZL7cmm_box+56]
         mov rdi, rbx
         call _ZL10cmm_importIPFvPN9NativeBox12progress_barEPKNS0_9BoxCanvasEEEblPKcRT_
         test al, al
-        je cmm_LBB52_11
+        je cmm_LBB56_11
         mov qword[_ZL7cmm_box], rbx
-cmm_LBB52_10:
+cmm_LBB56_10:
         add rsp, 8
         pop rbx
         pop rbp
         ret
-cmm_LBB52_11:
+cmm_LBB56_11:
         push 10
         pop rdi
         push 25
@@ -2828,7 +3340,7 @@ cmm_LBB52_11:
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
-cmm_LBB52_12:
+cmm_LBB56_12:
         call _ZL11ExitProcessv
 _ZL11ExitProcessv:
         push rbp
@@ -2854,9 +3366,9 @@ _ZL10cmm_importIPFvPN9NativeBox12progress_barEPKNS0_9BoxCanvasEEEblPKcRT_:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB54_2
+        jle cmm_LBB58_2
         mov qword[rbx], rax
-cmm_LBB54_2:
+cmm_LBB58_2:
         test rax, rax
         setg al
         add rsp, 8
@@ -2868,64 +3380,64 @@ _ZL17cmm_key_characterhh:
         mov rbp, rsp
         mov eax, edi
         test edi, edi
-        je cmm_LBB55_1
-cmm_LBB55_22:
+        je cmm_LBB59_1
+cmm_LBB59_22:
         pop rbp
         ret
-cmm_LBB55_1:
+cmm_LBB59_1:
         cmp sil, 71
-        je cmm_LBB55_15
+        je cmm_LBB59_15
         movzx eax, sil
         cmp eax, 72
-        je cmm_LBB55_13
+        je cmm_LBB59_13
         cmp eax, 73
-        je cmm_LBB55_17
+        je cmm_LBB59_17
         cmp eax, 75
-        je cmm_LBB55_5
+        je cmm_LBB59_5
         cmp eax, 83
-        je cmm_LBB55_19
+        je cmm_LBB59_19
         cmp eax, 79
-        je cmm_LBB55_16
+        je cmm_LBB59_16
         cmp eax, 80
-        je cmm_LBB55_14
+        je cmm_LBB59_14
         cmp eax, 81
-        je cmm_LBB55_18
+        je cmm_LBB59_18
         cmp eax, 82
-        je cmm_LBB55_20
+        je cmm_LBB59_20
         cmp eax, 77
-        jne cmm_LBB55_21
+        jne cmm_LBB59_21
         mov al, -77
-        jmp cmm_LBB55_22
-cmm_LBB55_14:
+        jmp cmm_LBB59_22
+cmm_LBB59_14:
         mov al, -79
-        jmp cmm_LBB55_22
-cmm_LBB55_13:
+        jmp cmm_LBB59_22
+cmm_LBB59_13:
         mov al, -78
-        jmp cmm_LBB55_22
-cmm_LBB55_20:
+        jmp cmm_LBB59_22
+cmm_LBB59_20:
         mov al, -71
-        jmp cmm_LBB55_22
-cmm_LBB55_18:
+        jmp cmm_LBB59_22
+cmm_LBB59_18:
         mov al, -73
-        jmp cmm_LBB55_22
-cmm_LBB55_5:
+        jmp cmm_LBB59_22
+cmm_LBB59_5:
         mov al, -80
-        jmp cmm_LBB55_22
-cmm_LBB55_21:
+        jmp cmm_LBB59_22
+cmm_LBB59_21:
         xor eax, eax
-        jmp cmm_LBB55_22
-cmm_LBB55_16:
+        jmp cmm_LBB59_22
+cmm_LBB59_16:
         mov al, -75
-        jmp cmm_LBB55_22
-cmm_LBB55_19:
+        jmp cmm_LBB59_22
+cmm_LBB59_19:
         mov al, -74
-        jmp cmm_LBB55_22
-cmm_LBB55_15:
+        jmp cmm_LBB59_22
+cmm_LBB59_15:
         mov al, -76
-        jmp cmm_LBB55_22
-cmm_LBB55_17:
+        jmp cmm_LBB59_22
+cmm_LBB59_17:
         mov al, -72
-        jmp cmm_LBB55_22
+        jmp cmm_LBB59_22
 _ZL16cmm_try_allocatem:
         push rbp
         mov rbp, rsp
@@ -2936,28 +3448,28 @@ _ZL16cmm_try_allocatem:
         pop rcx
         lea rdx, [_ZL8cmm_bins]
         xor ebx, ebx
-cmm_LBB56_1:
+cmm_LBB60_1:
         cmp rcx, rdi
-        jae cmm_LBB56_4
+        jae cmm_LBB60_4
         cmp ebx, 22
-        je cmm_LBB56_11
+        je cmm_LBB60_11
         inc ebx
         add rcx, rcx
         add rdx, 8
-        jmp cmm_LBB56_1
-cmm_LBB56_4:
+        jmp cmm_LBB60_1
+cmm_LBB60_4:
         mov rax, qword[rdx]
         test rax, rax
-        je cmm_LBB56_6
+        je cmm_LBB60_6
         mov rcx, qword[rax]
         mov qword[rdx], rcx
-        jmp cmm_LBB56_11
-cmm_LBB56_6:
+        jmp cmm_LBB60_11
+cmm_LBB60_6:
         mov rdx, qword[_ZZL16cmm_try_allocatemE4used]
         lea r14, [rcx + rdx]
         add r14, 16
         cmp r14, qword[_ZZL16cmm_try_allocatemE6mapped]
-        jbe cmm_LBB56_7
+        jbe cmm_LBB60_7
         lea rdx, [r14 + 65535]
         and rdx, -65536
         mov qword[_ZZL16cmm_try_allocatemE6mapped], rdx
@@ -2969,27 +3481,27 @@ cmm_LBB56_6:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB56_12
+        js cmm_LBB60_12
         mov qword[_ZZL16cmm_try_allocatemE4base], rax
         mov rdx, qword[_ZZL16cmm_try_allocatemE4used]
-        jmp cmm_LBB56_10
-cmm_LBB56_7:
+        jmp cmm_LBB60_10
+cmm_LBB60_7:
         mov rax, qword[_ZZL16cmm_try_allocatemE4base]
-cmm_LBB56_10:
+cmm_LBB60_10:
         add rax, rdx
         add rax, 16
         mov dword[rax - 16], ebx
         mov qword[_ZZL16cmm_try_allocatemE4used], r14
-cmm_LBB56_11:
+cmm_LBB60_11:
         pop rbx
         pop r14
         pop rbp
         ret
-cmm_LBB56_12:
+cmm_LBB60_12:
         mov rax, qword[_ZZL16cmm_try_allocatemE4used]
         mov qword[_ZZL16cmm_try_allocatemE6mapped], rax
         xor eax, eax
-        jmp cmm_LBB56_11
+        jmp cmm_LBB60_11
 cmm_L_str:
         db 110,111,116,101,115,0
 cmm_L_str_1:
@@ -3026,6 +3538,12 @@ cmm_L_str_14:
         align 16
 _ZL4edge:
         db 255,255,255,255,255,255,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,244,244,244,227,227,227,219,219,219,211,211,211,203,203,203,196,196,196,189,189,189,189,189,189,196,196,196,227,227,227,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,244,244,244,211,211,211,196,196,196,189,189,189,196,196,196,189,189,189,235,235,235,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,244,244,244,235,235,235,235,235,235,244,244,244,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,227,227,227,196,196,196,196,196,196,227,227,227,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,219,219,219,196,196,196,196,196,196,211,211,211,235,235,235,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,244,244,244,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,235,235,235,219,219,219,211,211,211,211,211,211,219,219,219,250,250,250,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,227,227,227,227,227,227,244,244,244,255,255,255,255,255,255,254,254,254,189,189,189,211,211,211,203,203,203,189,189,189,219,219,219,250,250,250,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,235,235,235,235,235,235,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,244,244,244,255,255,255,219,219,219,189,189,189,219,219,219,255,255,255,255,255,255,244,244,244,227,227,227,219,219,219,211,211,211,219,219,219,227,227,227,244,244,244,254,254,254,235,235,235,219,219,219,211,211,211,235,235,235,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,244,244,244,227,227,227,219,219,219,203,203,203,189,189,189,203,203,203,227,227,227,250,250,250,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,235,235,235,227,227,227,211,211,211,203,203,203,189,189,189,196,196,196,203,203,203,219,219,219,227,227,227,235,235,235,235,235,235,244,244,244,244,244,244,235,235,235,211,211,211,203,203,203,227,227,227,235,235,235,244,244,244,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,219,219,219,196,196,196,203,203,203,219,219,219,235,235,235,244,244,244,244,244,244,227,227,227,211,211,211,255,255,255,244,244,244,219,219,219,211,211,211,211,211,211,219,219,219,227,227,227,235,235,235,244,244,244,250,250,250,255,255,255,255,255,255,255,255,255,227,227,227,203,203,203,219,219,219,235,235,235,250,250,250,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,235,235,235,219,219,219,196,196,196,189,189,189,196,196,196,203,203,203,203,203,203,196,196,196,189,189,189,203,203,203,211,211,211,227,227,227,244,244,244,244,244,244,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,244,244,244,235,235,235,250,250,250,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,244,244,244,227,227,227,211,211,211,196,196,196,189,189,189,189,189,189,211,211,211,227,227,227,244,244,244,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,219,219,219,189,189,189,196,196,196,219,219,219,255,255,255,255,255,255,219,219,219,196,196,196,235,235,235,235,235,235,211,211,211,189,189,189,227,227,227,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,250,250,250,219,219,219,189,189,189,211,211,211,235,235,235,244,244,244,227,227,227,196,196,196,203,203,203,235,235,235,250,250,250,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,235,235,235,203,203,203,196,196,196,189,189,189,219,219,219,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,244,244,244,235,235,235,219,219,219,203,203,203,189,189,189,203,203,203,211,211,211,219,219,219,227,227,227,211,211,211,189,189,189,211,211,211,244,244,244,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,227,227,227,189,189,189,211,211,211,211,211,211,196,196,196,211,211,211,235,235,235,227,227,227,203,203,203,244,244,244,244,244,244,244,244,244,211,211,211,189,189,189,219,219,219,244,244,244,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,235,235,235,203,203,203,203,203,203,203,203,203,189,189,189,227,227,227,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,244,244,244,244,244,244,235,235,235,227,227,227,211,211,211,203,203,203,196,196,196,189,189,189,196,196,196,219,219,219,211,211,211,244,244,244,196,196,196,203,203,203,189,189,189,196,196,196,203,203,203,219,219,219,227,227,227,219,219,219,203,203,203,196,196,196,189,189,189,203,203,203,219,219,219,227,227,227,203,203,203,189,189,189,219,219,219,244,244,244,255,255,255,244,244,244,227,227,227,211,211,211,196,196,196,196,196,196,203,203,203,219,219,219,235,235,235,244,244,244,227,227,227,211,211,211,189,189,189,211,211,211,227,227,227,244,244,244,227,227,227,227,227,227,219,219,219,211,211,211,203,203,203,196,196,196,189,189,189,203,203,203,211,211,211,219,219,219,235,235,235,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,235,235,235,211,211,211,203,203,203,196,196,196,189,189,189,189,189,189,203,203,203,203,203,203,211,211,211,219,219,219,227,227,227,235,235,235,244,244,244,244,244,244,235,235,235,219,219,219,203,203,203,196,196,196,211,211,211,235,235,235,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,203,203,203,203,203,203,196,196,196,219,219,219,227,227,227,219,219,219,211,211,211,211,211,211,203,203,203,196,196,196,189,189,189,189,189,189,189,189,189,189,189,189,211,211,211,235,235,235,219,219,219,203,203,203,189,189,189,196,196,196,211,211,211,203,203,203,196,196,196,189,189,189,203,203,203,219,219,219,235,235,235,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,235,235,235,227,227,227,211,211,211,203,203,203,196,196,196,189,189,189,203,203,203,235,235,235,219,219,219,189,189,189,196,196,196,203,203,203,189,189,189,203,203,203,227,227,227,235,235,235,227,227,227,211,211,211,203,203,203,189,189,189,203,203,203,211,211,211,227,227,227,235,235,235,244,244,244,244,244,244,227,227,227,211,211,211,196,196,196,196,196,196,211,211,211,227,227,227,219,219,219,211,211,211,203,203,203,196,196,196,189,189,189,219,219,219,244,244,244,244,244,244,203,203,203,203,203,203,219,219,219,196,196,196,244,244,244,250,250,250,250,250,250,250,250,250,235,235,235,203,203,203,189,189,189,196,196,196,203,203,203,203,203,203,211,211,211,211,211,211,227,227,227,203,203,203,189,189,189,211,211,211,235,235,235,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,227,227,227,203,203,203,189,189,189,203,203,203,219,219,219,244,244,244,255,255,255,227,227,227,203,203,203,203,203,203,227,227,227,244,244,244,244,244,244,211,211,211,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,196,196,196,203,203,203,219,219,219,227,227,227,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,219,219,219,196,196,196,189,189,189,211,211,211,235,235,235,255,255,255,227,227,227,196,196,196,219,219,219,244,244,244,255,255,255,255,255,255,219,219,219,196,196,196,203,203,203,235,235,235,244,244,244,250,250,250,244,244,244,227,227,227,203,203,203,189,189,189,235,235,235,250,250,250,254,254,254,250,250,250,250,250,250,244,244,244,211,211,211,196,196,196,189,189,189,211,211,211,227,227,227,219,219,219,196,196,196,196,196,196,227,227,227,244,244,244,244,244,244,235,235,235,203,203,203,189,189,189,189,189,189,189,189,189,203,203,203,211,211,211,219,219,219,227,227,227,235,235,235,244,244,244,255,255,255,255,255,255,255,255,255,250,250,250,244,244,244,244,244,244,235,235,235,227,227,227,227,227,227,219,219,219,211,211,211,211,211,211,211,211,211,203,203,203,203,203,203,196,196,196,189,189,189,189,189,189,189,189,189,196,196,196,196,196,196,203,203,203,211,211,211,219,219,219,227,227,227,235,235,235,244,244,244,244,244,244,203,203,203,244,244,244,250,250,250,244,244,244,227,227,227,244,244,244,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,250,250,250,250,250,250,244,244,244,244,244,244,219,219,219,196,196,196,189,189,189,196,196,196,211,211,211,227,227,227,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,227,227,227,211,211,211,196,196,196,211,211,211,211,211,211,219,219,219,219,219,219,227,227,227,235,235,235,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,244,244,244,235,235,235,227,227,227,219,219,219,219,219,219,211,211,211,203,203,203,196,196,196,196,196,196,203,203,203,219,219,219,227,227,227,244,244,244,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,255,255,255,255,255,255,254,254,254,244,244,244,227,227,227,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,235,235,235,219,219,219,227,227,227,235,235,235,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,227,227,227,203,203,203,211,211,211,244,244,244,244,244,244,244,244,244,244,244,244,227,227,227,211,211,211,203,203,203,211,211,211,219,219,219,235,235,235,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,235,235,235,219,219,219,211,211,211,219,219,219,219,219,219,235,235,235,235,235,235,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,227,227,227,219,219,219,244,244,244,250,250,250,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,244,244,244,244,244,244,235,235,235,227,227,227,219,219,219,219,219,219,211,211,211,227,227,227,244,244,244,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,244,244,244,244,244,244,227,227,227,211,211,211,196,196,196,203,203,203,196,196,196,227,227,227,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,244,244,244,244,244,244,219,219,219,203,203,203,189,189,189,203,203,203,235,235,235,219,219,219,211,211,211,244,244,244,211,211,211,203,203,203,235,235,235,250,250,250,250,250,250,254,254,254,254,254,254,250,250,250,250,250,250,244,244,244,250,250,250,250,250,250,254,254,254,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,244,244,244,244,244,244,227,227,227,211,211,211,219,219,219,235,235,235,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,235,235,235,227,227,227,219,219,219,211,211,211,203,203,203,196,196,196,189,189,189,189,189,189,189,189,189,196,196,196,196,196,196,196,196,196,203,203,203,211,211,211,211,211,211,219,219,219,219,219,219,219,219,219,227,227,227,235,235,235,235,235,235,235,235,235,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,250,250,250,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,254,254,254,250,250,250,254,254,254,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,254,254,254,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,244,244,244,227,227,227,235,235,235,250,250,250,250,250,250,254,254,254,255,255,255,254,254,254,254,254,254,250,250,250,254,254,254,250,250,250,254,254,254,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,219,219,219,196,196,196,211,211,211,244,244,244,250,250,250,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,254,254,254,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,244,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,250,250,250,254,254,254,254,254,254,254,254,254,250,250,250,244,244,244,250,250,250,250,250,250,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,250,250,250,250,250,250,250,250,250,250,250,250,254,254,254,250,250,250,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,254,254,254,254,254,254,254,254,254,254,254,254,254
+        align 16
+cmm_L__const__Z11draw_windowv_lists:
+        dd 15395562
+        dd 13487565
+        dd 15790320
+        dd 14211288
 cmm_L_str_15:
         db 47,83,89,83,47,78,79,84,69,83,46,84,88,84,0
         align 8
@@ -3087,6 +3605,16 @@ Form:
         rb 20
 delete_active:
         db 0
+dragging:
+        db 0
+position_dirty:
+        db 0
+        align 4
+grab_x:
+        dd 0
+        align 4
+grab_y:
+        dd 0
         align 8
 notes:
         rb 5848

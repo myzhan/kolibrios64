@@ -1,6 +1,9 @@
 ; python3 tools/cmm64.py user/clipview/clipview.cmm --emit asm -o user/clipview/core.inc
 use64
 TEXT_UNICODE_UTF8 = 1
+TEXT_DYNAMIC_STRIDE = 1
+TEXT_FRAME_POINTER = 1
+FRAME_POINTER = 1
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
@@ -19,7 +22,10 @@ include '../common/volumes.inc'
 include '../common/screen.inc'
 
 virtual at 0x100600000
-frame rd CLIENT_W * CLIENT_H
+frame rq 1
+frame_w rd 1
+frame_h rd 1
+align 16
 CMM_DATA = $
 end virtual
 
@@ -115,12 +121,6 @@ spawn_editor:
         syscall
         ret
 
-wait_input:
-        mov     edi,EVENT_MASK or EVENT_CLIPBOARD
-        mov     rsi,EVENT_FOREVER
-        mov     eax,SYS_WAIT_EVENT
-        syscall
-        ret
 read_scan:
         mov     eax,SYS_READ_KEY
         syscall
@@ -155,5 +155,10 @@ to_utf8:
 
 include '../common/clipboard-text.inc'
 include '../common/clipboard-snapshot.inc'
-include '../common/canvas.inc'
+include '../common/decimal.inc'
+include '../common/native-calls.inc'
+include '../common/text.inc'
+font = video_font
+cmm_call = native_call
+cmm_ticks = clock_ticks
 include 'core.inc'

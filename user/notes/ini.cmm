@@ -39,7 +39,7 @@ int WritePosition(int out, int add_section)
     return out;
 }
 
-// Copy unrelated keys, comments and line endings unchanged on every move.
+// Copy unrelated keys, comments and line endings unchanged on save.
 void Geometry(int write)
 {
     int size=load_bounded((addr)INI_PATH,#settings,8192);

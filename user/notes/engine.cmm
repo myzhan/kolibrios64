@@ -98,9 +98,9 @@ void NOTES::DrawLine(int line_n, draw_h)
     if (line_n==cur_y) COL_BG=COL_BG_ACTIVE;
     else COL_BG=COL_BG_INACTIVE;
     DrawBar(x,row_y,RED_LINE_X,draw_h-1,COL_BG_INACTIVE);
-    DrawBar(x+RED_LINE_X,row_y,w-RED_LINE_X,draw_h-1,COL_BG);
+    DrawBar(x+RED_LINE_X+1,row_y,w-RED_LINE_X-1,draw_h-1,COL_BG);
     DrawBar(x,row_y+draw_h-1,w,1,COL_BOTTOM_LINE);
-    DrawBar(x+RED_LINE_X-1,row_y,1,draw_h,COL_RED_LINE);
+    DrawBar(x+RED_LINE_X,row_y,1,draw_h,COL_RED_LINE);
 
     PutImage(RED_LINE_X-CHBOX/2+x,drawy,CHBOX,CHBOX,
              lines[line_n].state*CHBOX*CHBOX*3+#checkbox);

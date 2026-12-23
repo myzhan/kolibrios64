@@ -35,6 +35,9 @@ def check(art,disk):
     before=rows()
     launch()
     d.wait('original checked notebook',lambda f:checkbox(f,167,109,True))
+    d.wait('original Notes bevels and stacked paper',lambda f:
+           h['pixels'](f,[(151,75),(388,96),(398,79),(365,393),(365,390)])==
+           ((239,191,164),(221,132,82),(230,163,127),(234,234,234),(216,216,216)))
     d.click(172,114);d.move(820,545)
     d.wait('unchecked first row',lambda f:checkbox(f,167,109,False))
     d.key('end');d.key('x')
@@ -77,7 +80,19 @@ def check(art,disk):
     assert b'[Notes]' in ini and b'WinX=185' in ini and b'WinY=70' in ini,ini
     d.key('ret')
     d.wait('stored coordinates on relaunch',lambda f:checkbox(f,202,129,False))
-    print('PASS: Notes stored window position and stock APP+ entry and checkbox art, drag and Shift selection, cut/copy/paste, overwrite, Ctrl+Space, FAT32 persistence, reopen and delete')
+    # The original orange caption is a drag handle within the client.
+    # Keep its pointer offset, then close via the orange X and relaunch.
+    d.drag((285,106),(353,150))
+    d.move(820,545)
+    d.wait('notebook moved by stock caption',lambda f:checkbox(f,270,173,False))
+    d.click(508,150)
+    d.wait('stock close button',lambda f:not checkbox(f,270,173,False))
+    after=fat(disk.read_bytes()).read('/SETTINGS/APP.INI')
+    assert after==ini.replace(b'WinX=185',b'WinX=253').replace(b'WinY=70',b'WinY=114'),after
+    d.key('ret')
+    d.wait('saved stock caption position',lambda f:checkbox(f,270,173,False))
+    assert rows()[0]=='- ' and rows()[1:]==saved[1:]
+    print('PASS: Notes stock title and close button, native and client dragging, stored window position and stock APP+ entry and checkbox art, drag and Shift selection, cut/copy/paste, overwrite, Ctrl+Space, FAT32 persistence, reopen and delete')
 
 
 if __name__=='__main__':

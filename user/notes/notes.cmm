@@ -21,7 +21,9 @@
 
 byte edge = FROM "edge.bgr";
 proc_info Form;
-bool delete_active;
+bool delete_active, dragging, position_dirty;
+int grab_x, grab_y;
+extern "C" long NotesPointer(dword size);
 
 // K64 bounded reads distinguish a missing file from a truncated one.
 extern "C" int load_bounded(addr path, addr buffer, dword capacity);
@@ -91,8 +93,11 @@ void EventDrawDeleteButton()
 
 void DrawCloseButton(dword x,y,w,h)
 {
-    DrawBar(x,y,w,h,0xC96832);
+    DrawRectangle(x,y,w-1,h-1,0xC96832);
+    DrawRectangle3D(x+1,y+1,w-3,h-3,0xE6A37F,0xDD8452);
+    DrawBar(x+w-1,y+1,1,1,0xE08C5E);
     WriteText(x+5,y+4,0x80,0xFFFFFF,"x");
+    WriteText(x+6,y+4,0x80,0xFFFFFF,"x");
 }
 
 void EventListRedraw()
@@ -105,12 +110,22 @@ void EventListRedraw()
 void draw_window()
 {
     DrawBar(0,0,WIN_W,WIN_H,0xBBBBBB);
-    DrawBar(1,1,WIN_W-2,TITLE_H-2,0xE08C5E);
-    WriteText(8,8,0x80,0xFFFFFF,notes.locked ? "Invalid notes file" :
-              notes.save_failed ? "Could not save notes" : WINDOW_CAPTION);
+    // Original Notes 1.1 bevels, shadow and stacked paper. The K64
+    // rectangle helpers use inclusive final coordinates.
+    DrawRectangle3D(0,0,WIN_W-1,TITLE_H-1,0xBB6535,0xCD6F3B);
+    DrawRectangle3D(1,1,WIN_W-3,TITLE_H-3,0xEFBFA4,0xDD8452);
+    DrawBar(2,2,WIN_W-4,TITLE_H-4,0xE08C5E);
+    const char *caption=notes.locked ? "Invalid notes file" :
+                        notes.save_failed ? "Could not save notes" : WINDOW_CAPTION;
+    WriteText(9,6,0x90,0xA9613A,caption);
+    WriteText(7,5,0x90,0xFFFFFF,caption);
+    WriteText(8,5,0x90,0xFFFFFF,caption);
     DrawCloseButton(WIN_W-23,4,16,16);
     PutImage(1,TITLE_H,292,EDGE_H,#edge);
     DrawBar(WIN_W-1,TITLE_H,1,EDGE_H,0xBBBBBB);
+    DrawBar(RED_LINE_X+1,HEADER_HEIGHT-2,1,2,COL_RED_LINE);
+    dword lists[]={0xEAEAEA,0xCDCDCD,0xF0F0F0,0xD8D8D8};
+    for (int i=0; i<4; i++) DrawBar(1,WIN_H-i-1,WIN_W-1,1,lists[i]);
     EventListRedraw();
 }
 
@@ -133,7 +148,17 @@ bool EventMouse()
         EventListRedraw();
         return true;
     }
-    if (buttons&256) && (y>=0) && (y<22) && (x>=WIN_W-23) && (x<WIN_W-7) return false;
+    if (buttons&256) && (y>=0) && (y<TITLE_H)
+    {
+        if (x>=WIN_W-23 && x<WIN_W-7 && y>=4 && y<20) return false;
+        if (x>=0 && x<WIN_W-39)
+        {
+            grab_x=x;
+            grab_y=y+TITLE_H;
+            dragging=true;
+        }
+        return true;
+    }
     if (!(buttons&768)) || (y<notes.y) || (y>=notes.y+notes.h) return true;
 
     int row=(y-notes.y)/notes.item_h;
@@ -210,15 +235,47 @@ bool EventKey()
     return true;
 }
 
+int LimitPosition(int value, limit)
+{
+    if (value<0 || limit<0) return 0;
+    if (value>limit) return limit;
+    return value;
+}
+
 void EventDragWindow()
 {
+    long pointer=NotesPointer(WIN_W|(WIN_H<<16));
+    if (pointer<0) {dragging=false;return;}
+    bool held=(pointer>>32)!=0;
+    if (!held) dragging=false;
     long position=cmm_call(13,40,0,0,0);
     if (position<0) return;
     int x=(word)position, y=(int)(position>>16)-TITLE_H;
-    if (y<0) || (Form.left==x && Form.top==y) return;
-    Form.left=x;
-    Form.top=y;
-    SaveIniSettings();
+    if (dragging)
+    {
+        // The press is in client coordinates. Use the absolute pointer
+        // while dragging, including motion outside the old frame.
+        int left=LimitPosition((int)(word)(pointer>>16)-grab_x,GetScreenWidth()+1-WIN_W);
+        int top=LimitPosition((int)(word)pointer-grab_y,GetScreenHeight()+1-WIN_H-TITLE_H);
+        if (x!=left || y!=top)
+        {
+            if (cmm_call(13,31,WIN_W|(WIN_H<<16),left|(top<<16),0)<0) return;
+            x=left;
+            y=top;
+        }
+    }
+    if (y>=0 && (Form.left!=x || Form.top!=y))
+    {
+        Form.left=x;
+        Form.top=y;
+        position_dirty=true;
+    }
+    // Both the original orange grip and the native frame use APP.INI.
+    if (!held && position_dirty)
+    {
+        SaveIniSettings();
+        position_dirty=false;
+    }
 }
 
 void main()
@@ -226,6 +283,8 @@ void main()
     if (param[0]) notes.OpenTxt(#param);
     else notes.OpenTxt((addr)"/SYS/NOTES.TXT");
     LoadIniSettings();
+    Form.left=LimitPosition(Form.left,GetScreenWidth()+1-WIN_W);
+    Form.top=LimitPosition(Form.top,GetScreenHeight()+1-WIN_H-TITLE_H);
     DefineAndDrawWindow(Form.left,Form.top,WIN_W,WIN_H,0,0xBBBBBB,WINDOW_CAPTION,0);
     notes.SetSizes(1,HEADER_HEIGHT,WIN_W-2,RED_LINE_X*LINES_COUNT,RED_LINE_X);
     EventActivateLine(0);
@@ -234,12 +293,13 @@ void main()
     {
         // Press events alone miss motion and release during text selection.
         dword mask=7;
-        if (notebox.flags&ed_mouse_on) mask|=CMM_POINTER_MOVE;
+        if (dragging || (notebox.flags&ed_mouse_on)) mask|=CMM_POINTER_MOVE;
         long events=cmm_call(15,mask,mask==7 ? 25 : 2,0,0);
         if (!events && mask!=7) events=2;
         EventDragWindow();
         if (events&(6|CMM_POINTER_MOVE)) && (!EventMouse()) break;
         if (events&1) && (!EventKey()) break;
     }
+    if (position_dirty) SaveIniSettings();
     if (notes.save_failed) notes.SaveTxt();
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the two stock ClipView actions on a second page in a fresh guest."""
+"""Check ClipView pagination, resize and per-slot TEXT and HEX actions."""
 import argparse
 from functools import lru_cache
 from pathlib import Path
@@ -60,6 +60,32 @@ def check(art):
             and text(f, 424, 278, '423') and text(f, 724, 238, '2', TITLE)
             and text(f, 704, 278, 'TEXT', TITLE) and text(f, 760, 278, 'HEX', TITLE))
 
+    # With four slots per page, slot 10 moves to the third row on page 3.
+    # Clicking the preview must still open that slot rather than slot 2.
+    ui.drag((827,539),(700,360))
+    ui.move(970,670)
+    ui.wait('minimum size, page 3 of 3', lambda f: text(f,654,238,'3',TITLE)
+            and text(f,702,238,'3',TITLE) and text(f,216,318,'10')
+            and text(f,424,318,'423') and text(f,634,318,'TEXT',TITLE)
+            and text(f,690,318,'HEX',TITLE))
+    ui.click(435,322)
+    ui.move(970,670)
+    ui.wait('resized text preview',lambda f:text(f,216,291,'423'))
+    ui.key('tab')
+    ui.wait('resized hex preview',lambda f:text(f,216,291,'34 32 33'))
+    ui.click(726,212)
+    ui.wait('maximized hex preview',lambda f:text(f,24,91,'34 32 33'))
+    ui.key('esc')
+    ui.wait('all slots in the maximized client',lambda f:
+            text(f,24,78,'0') and text(f,24,278,'10') and text(f,232,278,'423')
+            and text(f,896,278,'TEXT',TITLE) and text(f,952,278,'HEX',TITLE))
+    ui.click(988,12)
+    ui.wait('restore returns to page 3',lambda f:text(f,424,318,'423'))
+    ui.drag((757,419),(827,539))
+    ui.move(970,670)
+    ui.wait('slot 10 follows the original page size',lambda f:
+            text(f,424,278,'423') and text(f,724,238,'2',TITLE))
+
     # Heed receives the complete C-- slot. Check 0x0f bytes, text type,
     # UTF-8 encoding and the three payload bytes. Avoid the caret at x+104.
     def hex_record(frame):
@@ -89,7 +115,7 @@ def check(art):
         desktop['pixels'](f, [(199+8*i+c, 171+r)])[0] == tuple(bytes.fromhex(
             'cfd0d1' if FONT[ord(ch)*16+r] & (1 << c) else '25282d'))
         for i, ch in enumerate('423') for r in range(16) for c in range(8)))
-    print('PASS: empty ClipView, page count, second-page TEXT in CEdit and HEX container in Heed')
+    print('PASS ClipView empty state, resize, retained page, TEXT in CEdit and HEX container in Heed')
 
 
 if __name__ == '__main__':
