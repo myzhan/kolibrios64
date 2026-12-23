@@ -269,7 +269,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 `python3 -B tests/stage2-desktop/check-osupdate-local.py` 在宿主机模拟文件系统，用 hashlib 校验更新程序传入的数据块，覆盖短读、损坏的 EFI 分区、校验文件格式和摘要不匹配。
 
-`python3 -B tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在两个目录放置同名文件，检查 Ctrl+F 只返回当前目录树下的结果。还检查 F1 属性时间、复制名称和 Ctrl+Enter 打开新窗口。单栏、双栏的快捷键和文件操作还可分别用 `python3 -B user/eolite/check.py` 和 `python3 -B user/kfm2/check.py` 在宿主机检查。
+`python3 -B tests/stage2-desktop/check-eolite.py --bin-dir build/fasm2` 在两个目录放置同名文件，检查 Ctrl+F 只返回当前目录树下的结果。还检查另一窗口改名后目录条目总数不变时选中项的位置、F1 属性时间、复制名称和 Ctrl+Enter 打开新窗口。单栏、双栏的快捷键和文件操作还可分别用 `python3 -B user/eolite/check.py` 和 `python3 -B user/kfm2/check.py` 在宿主机检查。
 
 `python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 the_bus numbers numbers-ru mblocks clicks mine flood` 使用已构建的测试桌面。The Bus 从游戏中心启动，检查菜单首尾循环、暂停、继续及 Esc 返回菜单。FindNumbers 检查英文与俄文标签、完整排列、错误点击、顺序消除和重新开局。
 
@@ -627,7 +627,7 @@ INCLUDE=../fasm2/include python3 tests/stage2-desktop/check-acpinfo.py \
 
 ## QEMU 系统面板
 
-检查器核对 29 项配置的路径均存在于编译后的面板程序，且对应 FAT32 文件都有原生程序头。随后验证原版桌面快捷方式、开始菜单，以及面板中的 Ghost Monitor、AMDtemp、Network Speed、PCI Devices 和 CPU Info。无网卡虚拟机核对默认测速地址和模式。测试还会核对原版图标、滚动行为和 CPUID 页面中的厂商、特性、缓存数据。通过 `/SYS/@OPEN` 打开 Tahoma.kf，独立解码字形核对样句、粗体、平滑、色彩和字符表，另测缺失字体。
+检查器核对 29 项配置的路径均存在于编译后的面板程序，且对应 FAT32 文件都有原生程序头。随后验证原版桌面快捷方式、开始菜单，以及面板中的 Ghost Monitor、AMDtemp、Network Speed、PCI Devices 和 CPU Info。无网卡虚拟机核对默认测速地址和模式。测试还会核对原版图标、滚动行为和 CPUID 页面中的厂商、特性、缓存数据。通过 `/SYS/@OPEN` 打开 Tahoma.kf，另测解压后字形偏移超过 536576 字节的 KPCK 字体和损坏的压缩头，独立解码字形核对样句、粗体、平滑、色彩和字符表，另测缺失字体。
 
 ```sh
 OUTDIR=build/test-panel/bin ./build_fasm2.sh
@@ -1692,7 +1692,7 @@ WebView 表格用例按实际像素位置核对自动列、固定像素列、百
 
 同一用例核对 Windows-1252 的重音字母、欧元符号和省略号，验证本地及 HTTP 页面能在独立的标签页显示源码、浏览历史恢复显示模式、相对 iframe 链接、带 BOM 的 Internet Shortcut 以及快捷方式循环的退出条件。
 
-链接操作和剪贴板用例一起跑可用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 3 webview clipboard dl`。WebView 用例在 `RADIO.HTM` 检查方向键跳过禁用项、首尾循环、无名单选框相互独立、图片标签切换复选框。另检查表单控件、文字标签和折叠标题的手形指针，以及文字和图片链接悬停时原版手形光标的像素、`alink` 颜色、底栏地址及移开后的恢复。再操作右键菜单、键盘选择和图片中键，确认剪贴板中的实际路径、独立窗口与标签页、跨页面锚点及 Downloader 在 FAT32 上写入的内容。
+WebView 的图片链接夹具检查 Tab 聚焦后自动滚动、Ctrl+Enter 新标签、Ctrl+单击和 Shift+中键新窗口。链接操作和剪贴板用例一起跑可用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 3 webview clipboard dl`。WebView 用例在 `RADIO.HTM` 检查方向键跳过禁用项、首尾循环、无名单选框相互独立、图片标签切换复选框。另检查表单控件、文字标签和折叠标题的手形指针，以及文字和图片链接悬停时原版手形光标的像素、`alink` 颜色、底栏地址及移开后的恢复。再操作右键菜单、键盘选择和图片中键，确认剪贴板中的实际路径、独立窗口与标签页、跨页面锚点及 Downloader 在 FAT32 上写入的内容。
 
 用 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 3 webview cedit dl` 验证浏览器与编辑器、下载管理器的联动。WebView 用例确认 Ctrl+N 和 Ctrl+J 打开相应窗口，F2 直接打开本地文件，两次编辑同一个 HTTP 页面会留下两个与服务器响应正文逐字节一致的 FAT32 副本。F11 隐藏图片时保留替代文本，测试服务记录到的只有页面请求，再按 F11 会恢复图片。
 
@@ -2070,6 +2070,8 @@ View3DS 用例覆盖原版房屋、多对象与截断的 3DS、ASC、二进制 S
 
 `fb2read` 从桌面打开书籍，使用原版 Tahoma 文件计算期望笔画与平滑色，再核对目录、注释超链接、返回、搜索、文件选择和损坏 XML。
 
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 fb2read fb2-config` 同时验证默认和自定义阅读器配置。后者替换默认字体为无效数据，改从 INI 指定的 KPCK 文件加载字体。测试核对五种日间颜色，移除 18 号字形后检查 16 和 20 号之间双向缩放。
+
 `graph` 覆盖菜单启动、Files 双击、文件名插删、Tinypad 编辑以及函数和折线坐标。QEMU 像素与 Python 独立计算的曲线逐列抽样比较。
 
 运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 gears graph` 可同时检查两个 Gears 和两个 Graph 入口。Graph 用例还会通过运行框启动 `/kolibrios/utils/graph`，核对同屏公式与乱序点列、插值边界、对数和三角函数、带符号的幂、语法错误位置、重新加载及帮助窗口。
@@ -2190,7 +2192,7 @@ python3 tests/stage2-desktop/check-network.py /tmp/kolibri-net --bin-dir build/f
 
 `cedit` 从 DocPack 向 CEdit 和 Quark 分块发送完整系统调用手册，检查 CEdit 的另存为提示、全文行数、Quark 的首尾内容和返回菜单后再次打开 INI 文档。还核对原版工具栏、字形、跳行、搜索替换、多标签编辑、剪贴板、撤销与重做和 FAT32 保存。
 
-`dl` 同时启动两个下载进程，让后启动的进程先完成，逐字节检查两个文件。首个响应先发送 32 字节后等待，测试逐像素检查进度条的已下载宽度、剩余空白和边框，也核对空闲、完成和失败状态。另测隐藏模式、显式目标、截断响应、非法附件名和 ZIP 自动解压。`check-stream-media.py` 使用临时 RAM 盘和只读 USB 盘，验证跨设备复制文件与目录、移动拒绝及暂存文件改名提交。结束后自动删除测试镜像。
+`dl` 检查 F2 另存为、取消目录选择、下载中切换自动关闭、完成后在 Eolite 定位和按关联打开。并发用例同时启动两个下载进程，让后启动的进程先完成，逐字节检查两个文件。首个响应先发送 32 字节后等待，测试逐像素检查进度条的已下载宽度、剩余空白和边框，也核对空闲、完成和失败状态。另测隐藏模式、显式目标、截断响应、非法附件名和 ZIP 自动解压。`check-stream-media.py` 使用临时 RAM 盘和只读 USB 盘，验证跨设备复制文件与目录、移动拒绝及暂存文件改名提交。结束后自动删除测试镜像。
 
 ```sh
 python3 tests/stage2-desktop/run-app-checks.py --jobs 2 dl httpget

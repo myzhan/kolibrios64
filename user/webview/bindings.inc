@@ -94,6 +94,9 @@ wv_bind wv_clear_hover, clear_hover, WV_CHANGED
 wv_bind wv_refresh_hover, refresh_hover, WV_CHANGED
 wv_bind wv_context_hover, context_hover, WV_CHANGED
 wv_bind wv_selection_poll, selection_poll, WV_PAIR
+wv_bind wv_link_at, find_page_link, WV_NATIVE
+wv_bind wv_image_link_y, image_link_y, WV_NATIVE
+wv_bind wv_open_alternate, open_alternate, WV_PAIR
 wv_bind wv_box_drag, box_drag, WV_DRAG
 wv_bind wv_scrollbar_poll, scrollbar_poll, WV_DRAG
 wv_bind wv_set_scroll, set_scroll, WV_FIRST
@@ -154,6 +157,14 @@ read_side:
         syscall
         and     eax,edx
         and     eax,POINTER_BUTTON_SIDE or POINTER_BUTTON_EXTRA
+        ret
+
+; Focus changes can keep a key release in a different window.
+read_click_modifiers:
+        mov     edi,SYSTEM_INPUT_ACTIVITY
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     eax,edx
         ret
 
 read_pointer:

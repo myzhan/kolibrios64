@@ -84,8 +84,6 @@ auxiliary_click:
         pop     rcx
         pop     rdi
         pop     rdx
-        test    edx,POLL_MIDDLE_PRESS
-        jnz     open_target_tab
         push    rdi
         push    rcx
         call    link_http_scheme
@@ -123,6 +121,47 @@ auxiliary_click:
         ret
 .invalid:
         add     rsp,24
+        ret
+
+; EAX one-based link id, EDX context action (0 tab, 1 window).
+; Share the context menu's absolute URL, Guide action checks, tab limit
+; and full-length URL fallback with pointer and keyboard shortcuts.
+open_alternate:
+        push    rdx
+        call    read_link_reference
+        jc      .invalid
+        call    resolve_link_target
+        jc      .invalid
+        lea     rdi,[link_menu_target]
+        mov     ecx,URL_MAX
+        call    copy_bounded_text
+        mov     [link_menu_length],eax
+        mov     byte [context_kind],CONTEXT_LINK
+        pop     rax
+        jmp     link_menu_action
+.invalid:
+        pop     rdx
+        ret
+
+; A linked image can be the entire anchor and have no text record.
+image_link_y:
+        lea     rsi,[images]
+        mov     ecx,[img_count]
+.next:
+        test    ecx,ecx
+        jz      .missing
+        cmp     [rsi+img_link],edi
+        jne     .skip
+        cmp     dword [rsi+img_view_h],0
+        je      .skip
+        mov     eax,[rsi+img_y]
+        ret
+.skip:
+        add     rsi,IMG_BYTES
+        dec     ecx
+        jmp     .next
+.missing:
+        mov     eax,-1
         ret
 
 open_target_tab:

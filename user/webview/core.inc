@@ -1106,43 +1106,83 @@ EventScrollUpAndDown:
         pop rbx
         pop rbp
         jmp page_scroll
+EventClickLink:
+        push rbp
+        mov rbp, rsp
+        test edi, edi
+        je cmm_LBB28_3
+        test esi, esi
+        je cmm_LBB28_4
+        xor eax, eax
+        cmp esi, 2
+        sete al
+        mov esi, eax
+        pop rbp
+        jmp wv_open_alternate
+cmm_LBB28_3:
+        pop rbp
+        ret
+cmm_LBB28_4:
+        pop rbp
+        jmp wv_open_link
+LinkTarget:
+        push rbp
+        mov rbp, rsp
+        mov eax, edi
+        and eax, 4
+        xor ecx, ecx
+        or eax, esi
+        setne cl
+        test dil, 3
+        push 2
+        pop rax
+        cmove eax, ecx
+        pop rbp
+        ret
 FocusNextLink:
         push rbp
         mov rbp, rsp
         lea rax, [link_count]
         mov eax, dword[rax]
         test eax, eax
-        je cmm_LBB28_5
+        je cmm_LBB30_7
         lea rcx, [focus_link]
         mov edx, dword[rcx]
         inc edx
         cmp edx, eax
         push 1
-        pop rax
-        cmovbe eax, edx
-        mov dword[rcx], eax
-        lea rcx, [total_glyphs]
-        mov edx, dword[rcx]
-        lea rcx, [records]
-        mov rcx, qword[rcx]
-        imul rdx, rdx, 20
-        add rdx, 20
-        xor esi, esi
-cmm_LBB28_2:
-        lea rdi, [rsi + 20]
-        cmp rdx, rdi
-        je cmm_LBB28_5
-        mov r8d, esi
+        pop rdi
+        cmovbe edi, edx
+        mov dword[rcx], edi
+        lea rax, [total_glyphs]
+        mov ecx, dword[rax]
+        lea rax, [records]
+        mov rax, qword[rax]
+        imul rcx, rcx, 20
+        add rcx, 20
+        xor edx, edx
+cmm_LBB30_2:
+        lea rsi, [rdx + 20]
+        cmp rcx, rsi
+        je cmm_LBB30_6
+        mov r8d, edx
         and r8d, -4
-        movzx r9d, word[rcx + r8 + 18]
-        mov rsi, rdi
-        cmp eax, r9d
-        jne cmm_LBB28_2
-        mov edi, dword[rcx + r8 + 4]
+        movzx r9d, word[rax + r8 + 18]
+        mov rdx, rsi
+        cmp edi, r9d
+        jne cmm_LBB30_2
+        mov edi, dword[rax + r8 + 4]
+        jmp cmm_LBB30_5
+cmm_LBB30_6:
+        call wv_image_link_y
+        mov edi, eax
+        test eax, eax
+        js cmm_LBB30_7
+cmm_LBB30_5:
         add edi, -20
         pop rbp
         jmp wv_set_scroll
-cmm_LBB28_5:
+cmm_LBB30_7:
         pop rbp
         ret
 ProcessKeyEvent:
@@ -1153,36 +1193,37 @@ ProcessKeyEvent:
         push r13
         push r12
         push rbx
-        push rax
+        sub rsp, 24
         mov rcx, rdi
         shr rcx, 32
-        mov rdx, rdi
-        shr rdx, 48
+        mov r12, rdi
+        shr r12, 48
         mov rax, rdi
         shr rax, 50
         and al, 1
-        lea r13, [control_down]
-        mov byte[r13], al
+        lea r15, [control_down]
+        mov byte[r15], al
         mov rax, rdi
         shr rax, 51
         and al, 1
-        lea r12, [alt_down]
-        mov byte[r12], al
-        and edx, 3
-        lea r15, [shift_down]
-        mov dword[r15], edx
+        lea r9, [alt_down]
+        mov byte[r9], al
+        mov r13d, r12d
+        and r13d, 3
+        lea r14, [shift_down]
+        mov dword[r14], r13d
         test cl, cl
-        js cmm_LBB29_170
+        js cmm_LBB31_171
         mov rbx, rdi
-        movzx r14d, cl
-        cmp r14d, 56
-        ja cmm_LBB29_3
-        mov edx, r14d
+        movzx r8d, cl
+        cmp r8d, 56
+        ja cmm_LBB31_3
+        mov edx, r8d
         mov rsi, 90076391130791936
         bt rsi, rdx
-        jae cmm_LBB29_3
-cmm_LBB29_170:
-        add rsp, 8
+        jae cmm_LBB31_3
+cmm_LBB31_171:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1190,23 +1231,23 @@ cmm_LBB29_170:
         pop r15
         pop rbp
         ret
-cmm_LBB29_3:
+cmm_LBB31_3:
         lea rdx, [drag_kind]
         cmp byte[rdx], 3
-        jne cmm_LBB29_5
+        jne cmm_LBB31_5
         mov byte[rdx], 0
-cmm_LBB29_5:
+cmm_LBB31_5:
         movzx esi, cx
         lea rdx, [key_fallback]
         mov byte[rdx], 0
         lea rdx, [popup]
         movzx edx, byte[rdx]
         cmp edx, 3
-        je cmm_LBB29_8
+        je cmm_LBB31_8
         cmp edx, 4
-        jne cmm_LBB29_9
+        jne cmm_LBB31_9
         mov edi, ebx
-        add rsp, 8
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1214,32 +1255,35 @@ cmm_LBB29_5:
         pop r15
         pop rbp
         jmp wv_selection_menu_key
-cmm_LBB29_8:
+cmm_LBB31_8:
         mov edi, ebx
         mov dword[rbp - 44], esi
+        mov qword[rbp - 56], r8
         call wv_link_menu_key
-cmm_LBB29_23:
+cmm_LBB31_23:
+        lea r9, [alt_down]
+        mov r8, qword[rbp - 56]
         lea rax, [key_fallback]
         cmp byte[rax], 0
-        je cmm_LBB29_170
-cmm_LBB29_24:
-        mov edi, dword[r15]
+        je cmm_LBB31_171
+cmm_LBB31_24:
+        mov edi, dword[r14]
         test edi, edi
         sete al
-        cmp r14d, 15
+        cmp r8d, 15
         setne cl
         or cl, al
-        jne cmm_LBB29_29
+        jne cmm_LBB31_29
         lea rax, [tab_index]
         mov edi, dword[rax]
         test edi, edi
-        jne cmm_LBB29_27
+        jne cmm_LBB31_27
         lea rax, [tab_total]
         mov edi, dword[rax]
-cmm_LBB29_27:
+cmm_LBB31_27:
         dec edi
-cmm_LBB29_28:
-        add rsp, 8
+cmm_LBB31_28:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1247,22 +1291,22 @@ cmm_LBB29_28:
         pop r15
         pop rbp
         jmp wv_switch_tab
-cmm_LBB29_9:
+cmm_LBB31_9:
         cmp cx, 306
-        je cmm_LBB29_140
+        je cmm_LBB31_140
         movzx ecx, cx
         cmp ecx, 357
-        je cmm_LBB29_119
+        je cmm_LBB31_119
         cmp ecx, 359
-        je cmm_LBB29_149
+        je cmm_LBB31_149
         cmp ecx, 360
-        je cmm_LBB29_16
+        je cmm_LBB31_16
         cmp ecx, 361
-        je cmm_LBB29_139
+        je cmm_LBB31_139
         cmp ecx, 362
-        jne cmm_LBB29_18
-cmm_LBB29_15:
-        add rsp, 8
+        jne cmm_LBB31_18
+cmm_LBB31_15:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1270,10 +1314,10 @@ cmm_LBB29_15:
         pop r15
         pop rbp
         jmp wv_history_back
-cmm_LBB29_29:
-        cmp r14d, 1
-        jne cmm_LBB29_30
-        add rsp, 8
+cmm_LBB31_29:
+        cmp r8d, 1
+        jne cmm_LBB31_30
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1281,23 +1325,23 @@ cmm_LBB29_29:
         pop r15
         pop rbp
         jmp EventEscape
-cmm_LBB29_30:
-        cmp byte[r13], 0
+cmm_LBB31_30:
+        cmp byte[r15], 0
         mov esi, dword[rbp - 44]
-        je cmm_LBB29_126
+        je cmm_LBB31_126
         lea rax, [editing]
         movzx eax, byte[rax]
         cmp eax, 1
-        je cmm_LBB29_39
+        je cmm_LBB31_39
         cmp eax, 2
-        jne cmm_LBB29_67
-        cmp r14d, 30
-        je cmm_LBB29_36
-        cmp r14d, 47
-        jne cmm_LBB29_37
-cmm_LBB29_35:
+        jne cmm_LBB31_67
+        cmp r8d, 30
+        je cmm_LBB31_36
+        cmp r8d, 47
+        jne cmm_LBB31_37
+cmm_LBB31_35:
         mov edi, ebx
-        add rsp, 8
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1305,13 +1349,13 @@ cmm_LBB29_35:
         pop r15
         pop rbp
         jmp wv_find_edit
-cmm_LBB29_16:
+cmm_LBB31_16:
         lea rax, [phase]
         mov eax, dword[rax]
         add eax, -5
         cmp eax, -3
-        jb cmm_LBB29_170
-        add rsp, 8
+        jb cmm_LBB31_171
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1319,122 +1363,123 @@ cmm_LBB29_16:
         pop r15
         pop rbp
         jmp StopLoading
-cmm_LBB29_18:
+cmm_LBB31_18:
         mov dword[rbp - 44], esi
         test al, al
-        jne cmm_LBB29_24
+        jne cmm_LBB31_24
         lea rax, [form_focus]
         cmp qword[rax], 0
-        je cmm_LBB29_24
-        cmp r14d, 59
-        jb cmm_LBB29_22
-        cmp r14d, 69
+        je cmm_LBB31_24
+        cmp r8d, 59
+        jb cmm_LBB31_22
+        cmp r8d, 69
         setb al
-        cmp r14d, 87
+        cmp r8d, 87
         sete cl
         or cl, al
-        jne cmm_LBB29_24
-cmm_LBB29_22:
+        jne cmm_LBB31_24
+cmm_LBB31_22:
         mov edi, ebx
         mov esi, dword[rbp - 44]
+        mov qword[rbp - 56], r8
         call wv_form_key
-        jmp cmm_LBB29_23
-cmm_LBB29_39:
-        cmp r14d, 12
-        je cmm_LBB29_123
-        cmp r14d, 13
-        je cmm_LBB29_125
-        cmp r14d, 15
-        je cmm_LBB29_121
-        cmp r14d, 17
-        je cmm_LBB29_118
-        cmp r14d, 18
-        je cmm_LBB29_112
-        cmp r14d, 19
-        je cmm_LBB29_147
-        cmp r14d, 20
-        je cmm_LBB29_114
-        cmp r14d, 22
-        je cmm_LBB29_113
-        cmp r14d, 24
-        je cmm_LBB29_111
-        cmp r14d, 28
-        je cmm_LBB29_117
-        cmp r14d, 78
-        je cmm_LBB29_125
-        cmp r14d, 33
-        je cmm_LBB29_119
-        cmp r14d, 35
-        je cmm_LBB29_120
-        cmp r14d, 36
-        je cmm_LBB29_116
-        cmp r14d, 38
-        je cmm_LBB29_63
-        cmp r14d, 45
-        je cmm_LBB29_65
-        cmp r14d, 46
-        je cmm_LBB29_64
-        cmp r14d, 47
-        je cmm_LBB29_66
-        cmp r14d, 49
-        je cmm_LBB29_115
-        cmp r14d, 63
-        je cmm_LBB29_122
-        cmp r14d, 74
-        je cmm_LBB29_123
-        cmp r14d, 75
-        je cmm_LBB29_15
-        cmp r14d, 77
-        je cmm_LBB29_139
-        cmp r14d, 30
-        jne cmm_LBB29_126
-        jmp cmm_LBB29_63
-cmm_LBB29_67:
-        cmp r14d, 12
-        je cmm_LBB29_123
-        cmp r14d, 13
-        je cmm_LBB29_125
-        cmp r14d, 15
-        je cmm_LBB29_121
-        cmp r14d, 17
-        je cmm_LBB29_118
-        cmp r14d, 18
-        je cmm_LBB29_112
-        cmp r14d, 19
-        je cmm_LBB29_147
-        cmp r14d, 20
-        je cmm_LBB29_114
-        cmp r14d, 22
-        je cmm_LBB29_113
-        cmp r14d, 24
-        je cmm_LBB29_111
-        cmp r14d, 28
-        je cmm_LBB29_170
-        cmp r14d, 78
-        je cmm_LBB29_125
-        cmp r14d, 33
-        je cmm_LBB29_119
-        cmp r14d, 35
-        je cmm_LBB29_120
-        cmp r14d, 36
-        je cmm_LBB29_116
-        cmp r14d, 38
-        je cmm_LBB29_63
-        cmp r14d, 46
-        je cmm_LBB29_90
-        cmp r14d, 49
-        je cmm_LBB29_115
-        cmp r14d, 63
-        je cmm_LBB29_122
-        cmp r14d, 74
-        je cmm_LBB29_123
-        cmp r14d, 75
-        je cmm_LBB29_15
-        cmp r14d, 77
-        je cmm_LBB29_139
-        cmp r14d, 30
-        jne cmm_LBB29_126
-        add rsp, 8
+        jmp cmm_LBB31_23
+cmm_LBB31_39:
+        cmp r8d, 12
+        je cmm_LBB31_123
+        cmp r8d, 13
+        je cmm_LBB31_125
+        cmp r8d, 15
+        je cmm_LBB31_121
+        cmp r8d, 17
+        je cmm_LBB31_118
+        cmp r8d, 18
+        je cmm_LBB31_112
+        cmp r8d, 19
+        je cmm_LBB31_147
+        cmp r8d, 20
+        je cmm_LBB31_114
+        cmp r8d, 22
+        je cmm_LBB31_113
+        cmp r8d, 24
+        je cmm_LBB31_111
+        cmp r8d, 28
+        je cmm_LBB31_117
+        cmp r8d, 78
+        je cmm_LBB31_125
+        cmp r8d, 33
+        je cmm_LBB31_119
+        cmp r8d, 35
+        je cmm_LBB31_120
+        cmp r8d, 36
+        je cmm_LBB31_116
+        cmp r8d, 38
+        je cmm_LBB31_63
+        cmp r8d, 45
+        je cmm_LBB31_65
+        cmp r8d, 46
+        je cmm_LBB31_64
+        cmp r8d, 47
+        je cmm_LBB31_66
+        cmp r8d, 49
+        je cmm_LBB31_115
+        cmp r8d, 63
+        je cmm_LBB31_122
+        cmp r8d, 74
+        je cmm_LBB31_123
+        cmp r8d, 75
+        je cmm_LBB31_15
+        cmp r8d, 77
+        je cmm_LBB31_139
+        cmp r8d, 30
+        jne cmm_LBB31_126
+        jmp cmm_LBB31_63
+cmm_LBB31_67:
+        cmp r8d, 12
+        je cmm_LBB31_123
+        cmp r8d, 13
+        je cmm_LBB31_125
+        cmp r8d, 15
+        je cmm_LBB31_121
+        cmp r8d, 17
+        je cmm_LBB31_118
+        cmp r8d, 18
+        je cmm_LBB31_112
+        cmp r8d, 19
+        je cmm_LBB31_147
+        cmp r8d, 20
+        je cmm_LBB31_114
+        cmp r8d, 22
+        je cmm_LBB31_113
+        cmp r8d, 24
+        je cmm_LBB31_111
+        cmp r8d, 28
+        je cmm_LBB31_170
+        cmp r8d, 78
+        je cmm_LBB31_125
+        cmp r8d, 33
+        je cmm_LBB31_119
+        cmp r8d, 35
+        je cmm_LBB31_120
+        cmp r8d, 36
+        je cmm_LBB31_116
+        cmp r8d, 38
+        je cmm_LBB31_63
+        cmp r8d, 46
+        je cmm_LBB31_90
+        cmp r8d, 49
+        je cmm_LBB31_115
+        cmp r8d, 63
+        je cmm_LBB31_122
+        cmp r8d, 74
+        je cmm_LBB31_123
+        cmp r8d, 75
+        je cmm_LBB31_15
+        cmp r8d, 77
+        je cmm_LBB31_139
+        cmp r8d, 30
+        jne cmm_LBB31_126
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1442,8 +1487,8 @@ cmm_LBB29_67:
         pop r15
         pop rbp
         jmp wv_selection_all
-cmm_LBB29_36:
-        add rsp, 8
+cmm_LBB31_36:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1451,12 +1496,12 @@ cmm_LBB29_36:
         pop r15
         pop rbp
         jmp wv_find_all
-cmm_LBB29_37:
-        lea eax, [r14 - 45]
+cmm_LBB31_37:
+        lea eax, [r8 - 45]
         cmp eax, 1
-        ja cmm_LBB29_91
+        ja cmm_LBB31_91
         mov edi, ebx
-        add rsp, 8
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1464,49 +1509,49 @@ cmm_LBB29_37:
         pop r15
         pop rbp
         jmp wv_find_publish
-cmm_LBB29_91:
-        cmp r14d, 12
-        je cmm_LBB29_123
-        cmp r14d, 13
-        je cmm_LBB29_125
-        cmp r14d, 15
-        je cmm_LBB29_121
-        cmp r14d, 17
-        je cmm_LBB29_118
-        cmp r14d, 18
-        je cmm_LBB29_112
-        cmp r14d, 19
-        je cmm_LBB29_147
-        cmp r14d, 20
-        je cmm_LBB29_114
-        cmp r14d, 22
-        je cmm_LBB29_113
-        cmp r14d, 78
-        je cmm_LBB29_125
-        cmp r14d, 28
-        je cmm_LBB29_170
-        cmp r14d, 33
-        je cmm_LBB29_119
-        cmp r14d, 35
-        je cmm_LBB29_120
-        cmp r14d, 36
-        je cmm_LBB29_116
-        cmp r14d, 38
-        je cmm_LBB29_63
-        cmp r14d, 49
-        je cmm_LBB29_115
-        cmp r14d, 63
-        je cmm_LBB29_122
-        cmp r14d, 74
-        je cmm_LBB29_123
-        cmp r14d, 75
-        je cmm_LBB29_15
-        cmp r14d, 77
-        je cmm_LBB29_139
-        cmp r14d, 24
-        jne cmm_LBB29_126
-cmm_LBB29_111:
-        add rsp, 8
+cmm_LBB31_91:
+        cmp r8d, 12
+        je cmm_LBB31_123
+        cmp r8d, 13
+        je cmm_LBB31_125
+        cmp r8d, 15
+        je cmm_LBB31_121
+        cmp r8d, 17
+        je cmm_LBB31_118
+        cmp r8d, 18
+        je cmm_LBB31_112
+        cmp r8d, 19
+        je cmm_LBB31_147
+        cmp r8d, 20
+        je cmm_LBB31_114
+        cmp r8d, 22
+        je cmm_LBB31_113
+        cmp r8d, 78
+        je cmm_LBB31_125
+        cmp r8d, 28
+        je cmm_LBB31_171
+        cmp r8d, 33
+        je cmm_LBB31_119
+        cmp r8d, 35
+        je cmm_LBB31_120
+        cmp r8d, 36
+        je cmm_LBB31_116
+        cmp r8d, 38
+        je cmm_LBB31_63
+        cmp r8d, 49
+        je cmm_LBB31_115
+        cmp r8d, 63
+        je cmm_LBB31_122
+        cmp r8d, 74
+        je cmm_LBB31_123
+        cmp r8d, 75
+        je cmm_LBB31_15
+        cmp r8d, 77
+        je cmm_LBB31_139
+        cmp r8d, 24
+        jne cmm_LBB31_126
+cmm_LBB31_111:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1514,8 +1559,8 @@ cmm_LBB29_111:
         pop r15
         pop rbp
         jmp EventOpenDialog
-cmm_LBB29_119:
-        add rsp, 8
+cmm_LBB31_119:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1523,28 +1568,28 @@ cmm_LBB29_119:
         pop r15
         pop rbp
         jmp EventFindOpen
-cmm_LBB29_126:
-        cmp byte[r12], 0
-        je cmm_LBB29_141
-        cmp r14d, 60
-        je cmm_LBB29_146
-        cmp r14d, 61
-        je cmm_LBB29_138
-        cmp r14d, 63
-        je cmm_LBB29_147
-        cmp r14d, 64
-        je cmm_LBB29_63
-        cmp r14d, 71
-        je cmm_LBB29_140
-        cmp r14d, 87
-        je cmm_LBB29_148
-        cmp r14d, 77
-        je cmm_LBB29_139
-        cmp r14d, 75
-        je cmm_LBB29_15
-        jmp cmm_LBB29_135
-cmm_LBB29_139:
-        add rsp, 8
+cmm_LBB31_126:
+        cmp byte[r9], 0
+        je cmm_LBB31_141
+        cmp r8d, 60
+        je cmm_LBB31_146
+        cmp r8d, 61
+        je cmm_LBB31_138
+        cmp r8d, 63
+        je cmm_LBB31_147
+        cmp r8d, 64
+        je cmm_LBB31_63
+        cmp r8d, 71
+        je cmm_LBB31_140
+        cmp r8d, 87
+        je cmm_LBB31_148
+        cmp r8d, 77
+        je cmm_LBB31_139
+        cmp r8d, 75
+        je cmm_LBB31_15
+        jmp cmm_LBB31_135
+cmm_LBB31_139:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1552,10 +1597,10 @@ cmm_LBB29_139:
         pop r15
         pop rbp
         jmp wv_history_forward
-cmm_LBB29_140:
+cmm_LBB31_140:
         lea rdi, [home_uri]
         xor esi, esi
-        add rsp, 8
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1563,19 +1608,19 @@ cmm_LBB29_140:
         pop r15
         pop rbp
         jmp wv_navigate_with_mode
-cmm_LBB29_141:
-        cmp r14d, 87
-        je cmm_LBB29_148
-        cmp r14d, 61
-        je cmm_LBB29_138
-        cmp r14d, 63
-        je cmm_LBB29_147
-        cmp r14d, 64
-        je cmm_LBB29_63
-        cmp r14d, 60
-        jne cmm_LBB29_135
-cmm_LBB29_146:
-        add rsp, 8
+cmm_LBB31_141:
+        cmp r8d, 87
+        je cmm_LBB31_148
+        cmp r8d, 61
+        je cmm_LBB31_138
+        cmp r8d, 63
+        je cmm_LBB31_147
+        cmp r8d, 64
+        je cmm_LBB31_63
+        cmp r8d, 60
+        jne cmm_LBB31_135
+cmm_LBB31_146:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1583,8 +1628,8 @@ cmm_LBB29_146:
         pop r15
         pop rbp
         jmp wv_edit_source
-cmm_LBB29_63:
-        add rsp, 8
+cmm_LBB31_63:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1592,8 +1637,8 @@ cmm_LBB29_63:
         pop r15
         pop rbp
         jmp wv_address_focus
-cmm_LBB29_147:
-        add rsp, 8
+cmm_LBB31_147:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1601,17 +1646,17 @@ cmm_LBB29_147:
         pop r15
         pop rbp
         jmp EventRefreshPage
-cmm_LBB29_135:
+cmm_LBB31_135:
         lea rax, [editing]
         movzx eax, byte[rax]
         cmp eax, 1
-        je cmm_LBB29_150
+        je cmm_LBB31_150
         cmp eax, 2
-        jne cmm_LBB29_152
-        cmp r14d, 28
-        jne cmm_LBB29_35
-cmm_LBB29_138:
-        add rsp, 8
+        jne cmm_LBB31_152
+        cmp r8d, 28
+        jne cmm_LBB31_35
+cmm_LBB31_138:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1619,12 +1664,12 @@ cmm_LBB29_138:
         pop r15
         pop rbp
         jmp EventFindNext
-cmm_LBB29_148:
+cmm_LBB31_148:
         lea rax, [images_hidden]
         xor byte[rax], 1
         call wv_cache_clear
-cmm_LBB29_149:
-        add rsp, 8
+cmm_LBB31_149:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1632,14 +1677,14 @@ cmm_LBB29_149:
         pop r15
         pop rbp
         jmp ReloadPage
-cmm_LBB29_123:
+cmm_LBB31_123:
         push 1
         pop rdi
-        jmp cmm_LBB29_124
-cmm_LBB29_125:
+        jmp cmm_LBB31_124
+cmm_LBB31_125:
         xor edi, edi
-cmm_LBB29_124:
-        add rsp, 8
+cmm_LBB31_124:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1647,8 +1692,8 @@ cmm_LBB29_124:
         pop r15
         pop rbp
         jmp EventSetSmallFont
-cmm_LBB29_114:
-        add rsp, 8
+cmm_LBB31_114:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1656,8 +1701,8 @@ cmm_LBB29_114:
         pop r15
         pop rbp
         jmp wv_new_tab
-cmm_LBB29_116:
-        add rsp, 8
+cmm_LBB31_116:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1665,8 +1710,8 @@ cmm_LBB29_116:
         pop r15
         pop rbp
         jmp wv_open_download_manager
-cmm_LBB29_122:
-        add rsp, 8
+cmm_LBB31_122:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1674,8 +1719,8 @@ cmm_LBB29_122:
         pop r15
         pop rbp
         jmp EventClearCache
-cmm_LBB29_120:
-        add rsp, 8
+cmm_LBB31_120:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1683,8 +1728,8 @@ cmm_LBB29_120:
         pop r15
         pop rbp
         jmp wv_show_history
-cmm_LBB29_113:
-        add rsp, 8
+cmm_LBB31_113:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1692,8 +1737,8 @@ cmm_LBB29_113:
         pop r15
         pop rbp
         jmp wv_view_source
-cmm_LBB29_115:
-        add rsp, 8
+cmm_LBB31_115:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1701,8 +1746,8 @@ cmm_LBB29_115:
         pop r15
         pop rbp
         jmp wv_new_browser_window
-cmm_LBB29_112:
-        add rsp, 8
+cmm_LBB31_112:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1710,7 +1755,7 @@ cmm_LBB29_112:
         pop r15
         pop rbp
         jmp wv_open_browser_settings
-cmm_LBB29_121:
+cmm_LBB31_121:
         lea rax, [tab_index]
         mov eax, dword[rax]
         inc eax
@@ -1718,9 +1763,9 @@ cmm_LBB29_121:
         xor edi, edi
         cmp eax, dword[rcx]
         cmovb edi, eax
-        jmp cmm_LBB29_28
-cmm_LBB29_118:
-        add rsp, 8
+        jmp cmm_LBB31_28
+cmm_LBB31_118:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1728,10 +1773,10 @@ cmm_LBB29_118:
         pop r15
         pop rbp
         jmp wv_close_tab
-cmm_LBB29_150:
-        cmp r14d, 28
-        jne cmm_LBB29_151
-        add rsp, 8
+cmm_LBB31_150:
+        cmp r8d, 28
+        jne cmm_LBB31_151
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1739,28 +1784,30 @@ cmm_LBB29_150:
         pop r15
         pop rbp
         jmp EventSubmitOmnibox
-cmm_LBB29_152:
-        cmp r14d, 14
-        je cmm_LBB29_15
-        cmp r14d, 15
-        je cmm_LBB29_168
-        cmp r14d, 28
-        je cmm_LBB29_169
-        cmp r14d, 71
-        je cmm_LBB29_165
-        cmp r14d, 72
-        je cmm_LBB29_161
-        cmp r14d, 73
-        je cmm_LBB29_164
-        cmp r14d, 79
-        je cmm_LBB29_167
-        cmp r14d, 81
-        je cmm_LBB29_162
-        cmp r14d, 80
-        jne cmm_LBB29_170
-cmm_LBB29_161:
-        mov edi, r14d
-        add rsp, 8
+cmm_LBB31_152:
+        cmp r8d, 14
+        je cmm_LBB31_15
+        cmp r8d, 15
+        je cmm_LBB31_168
+        cmp r8d, 28
+        je cmm_LBB31_169
+        cmp r8d, 71
+        je cmm_LBB31_165
+        cmp r8d, 72
+        je cmm_LBB31_161
+        cmp r8d, 73
+        je cmm_LBB31_164
+        mov rax, r8
+        cmp eax, 79
+        je cmm_LBB31_167
+        cmp eax, 81
+        je cmm_LBB31_162
+        mov r8, rax
+        cmp r8d, 80
+        jne cmm_LBB31_171
+cmm_LBB31_161:
+        mov edi, r8d
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1768,8 +1815,8 @@ cmm_LBB29_161:
         pop r15
         pop rbp
         jmp EventScrollUpAndDown
-cmm_LBB29_90:
-        add rsp, 8
+cmm_LBB31_90:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1777,9 +1824,29 @@ cmm_LBB29_90:
         pop r15
         pop rbp
         jmp wv_selection_copy
-cmm_LBB29_151:
+cmm_LBB31_170:
+        test al, al
+        jne cmm_LBB31_171
+cmm_LBB31_169:
+        lea rax, [focus_link]
+        mov edi, dword[rax]
+        shr r12d, 2
+        and r12d, 1
+        test r13d, r13d
+        push 2
+        pop rsi
+        cmove esi, r12d
+        add rsp, 24
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp EventClickLink
+cmm_LBB31_151:
         mov edi, ebx
-        add rsp, 8
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1787,8 +1854,8 @@ cmm_LBB29_151:
         pop r15
         pop rbp
         jmp wv_box_key
-cmm_LBB29_66:
-        add rsp, 8
+cmm_LBB31_66:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1796,8 +1863,8 @@ cmm_LBB29_66:
         pop r15
         pop rbp
         jmp wv_address_paste
-cmm_LBB29_64:
-        add rsp, 8
+cmm_LBB31_64:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1805,8 +1872,8 @@ cmm_LBB29_64:
         pop r15
         pop rbp
         jmp wv_address_copy
-cmm_LBB29_65:
-        add rsp, 8
+cmm_LBB31_65:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1814,8 +1881,8 @@ cmm_LBB29_65:
         pop r15
         pop rbp
         jmp wv_address_cut
-cmm_LBB29_117:
-        add rsp, 8
+cmm_LBB31_117:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1823,19 +1890,19 @@ cmm_LBB29_117:
         pop r15
         pop rbp
         jmp EventSearchWeb
-cmm_LBB29_165:
+cmm_LBB31_165:
         xor edi, edi
-        jmp cmm_LBB29_166
-cmm_LBB29_162:
+        jmp cmm_LBB31_166
+cmm_LBB31_162:
         lea rax, [page_view_h]
         mov edi, dword[rax]
         add edi, -38
-        jmp cmm_LBB29_163
-cmm_LBB29_167:
+        jmp cmm_LBB31_163
+cmm_LBB31_167:
         lea rax, [page_height]
         mov edi, dword[rax]
-cmm_LBB29_166:
-        add rsp, 8
+cmm_LBB31_166:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1843,13 +1910,13 @@ cmm_LBB29_166:
         pop r15
         pop rbp
         jmp wv_set_scroll
-cmm_LBB29_164:
+cmm_LBB31_164:
         lea rax, [page_view_h]
         push 38
         pop rdi
         sub edi, dword[rax]
-cmm_LBB29_163:
-        add rsp, 8
+cmm_LBB31_163:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1857,19 +1924,8 @@ cmm_LBB29_163:
         pop r15
         pop rbp
         jmp page_scroll
-cmm_LBB29_169:
-        lea rax, [focus_link]
-        mov edi, dword[rax]
-        add rsp, 8
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        jmp wv_open_link
-cmm_LBB29_168:
-        add rsp, 8
+cmm_LBB31_168:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -1881,75 +1937,75 @@ ProcessMenuClick:
         push rbp
         mov rbp, rsp
         cmp edi, 23
-        ja cmm_LBB30_2
+        ja cmm_LBB32_2
         pop rbp
         jmp EventOpenDialog
-cmm_LBB30_2:
+cmm_LBB32_2:
         cmp edi, 45
-        ja cmm_LBB30_4
+        ja cmm_LBB32_4
         lea rdi, [home_uri]
         xor esi, esi
         pop rbp
         jmp wv_navigate_with_mode
-cmm_LBB30_4:
+cmm_LBB32_4:
         cmp edi, 67
-        ja cmm_LBB30_6
+        ja cmm_LBB32_6
         pop rbp
         jmp EventFindOpen
-cmm_LBB30_6:
+cmm_LBB32_6:
         cmp edi, 89
-        ja cmm_LBB30_8
+        ja cmm_LBB32_8
         pop rbp
         jmp wv_new_tab
-cmm_LBB30_8:
+cmm_LBB32_8:
         cmp edi, 111
-        ja cmm_LBB30_10
+        ja cmm_LBB32_10
         pop rbp
         jmp wv_view_source
-cmm_LBB30_10:
+cmm_LBB32_10:
         cmp edi, 133
-        ja cmm_LBB30_12
+        ja cmm_LBB32_12
         pop rbp
         jmp wv_edit_source
-cmm_LBB30_12:
+cmm_LBB32_12:
         cmp edi, 155
-        ja cmm_LBB30_14
+        ja cmm_LBB32_14
         pop rbp
         jmp wv_show_history
-cmm_LBB30_14:
+cmm_LBB32_14:
         cmp edi, 177
-        ja cmm_LBB30_16
+        ja cmm_LBB32_16
         pop rbp
         jmp wv_open_browser_settings
-cmm_LBB30_16:
+cmm_LBB32_16:
         cmp edi, 199
-        ja cmm_LBB30_18
+        ja cmm_LBB32_18
         pop rbp
         jmp EventClearCache
-cmm_LBB30_18:
+cmm_LBB32_18:
         cmp edi, 221
-        ja cmm_LBB30_20
+        ja cmm_LBB32_20
         pop rbp
         jmp wv_open_download_manager
-cmm_LBB30_20:
+cmm_LBB32_20:
         cmp edi, 243
-        ja cmm_LBB30_22
+        ja cmm_LBB32_22
         push 1
         pop rdi
-        jmp cmm_LBB30_24
-cmm_LBB30_22:
+        jmp cmm_LBB32_24
+cmm_LBB32_22:
         cmp edi, 265
-        ja cmm_LBB30_25
+        ja cmm_LBB32_25
         xor edi, edi
-cmm_LBB30_24:
+cmm_LBB32_24:
         pop rbp
         jmp EventSetSmallFont
-cmm_LBB30_25:
+cmm_LBB32_25:
         cmp edi, 293
-        ja cmm_LBB30_27
+        ja cmm_LBB32_27
         pop rbp
         jmp wv_open_netsurf
-cmm_LBB30_27:
+cmm_LBB32_27:
         pop rbp
         ret
 EventAllTabsClick:
@@ -1963,26 +2019,26 @@ EventAllTabsClick:
         lea rsi, [tab_total]
         mov esi, dword[rsi]
         cmp eax, esi
-        jae cmm_LBB31_3
+        jae cmm_LBB33_3
         add ecx, -18
         mov edi, eax
         cmp edx, ecx
-        jae cmm_LBB31_2
+        jae cmm_LBB33_2
         pop rbp
         jmp wv_switch_tab
-cmm_LBB31_3:
+cmm_LBB33_3:
         cmp edx, 19
-        ja cmm_LBB31_6
+        ja cmm_LBB33_6
         cmp eax, 4
-        ja cmm_LBB31_6
+        ja cmm_LBB33_6
         cmp eax, esi
-        jne cmm_LBB31_6
+        jne cmm_LBB33_6
         pop rbp
         jmp wv_new_tab
-cmm_LBB31_2:
+cmm_LBB33_2:
         pop rbp
         jmp wv_close_tab_at
-cmm_LBB31_6:
+cmm_LBB33_6:
         pop rbp
         ret
 ProcessButtonClick:
@@ -1993,95 +2049,95 @@ ProcessButtonClick:
         lea rax, [popup]
         movzx ecx, byte[rax]
         test ecx, ecx
-        je cmm_LBB32_8
+        je cmm_LBB34_8
         cmp ecx, 2
-        je cmm_LBB32_6
+        je cmm_LBB34_6
         cmp ecx, 3
-        je cmm_LBB32_5
+        je cmm_LBB34_5
         cmp ecx, 4
-        jne cmm_LBB32_7
+        jne cmm_LBB34_7
         pop rbp
         jmp wv_selection_menu_click
-cmm_LBB32_6:
+cmm_LBB34_6:
         pop rbp
         jmp wv_encoding_menu_click
-cmm_LBB32_5:
+cmm_LBB34_5:
         pop rbp
         jmp wv_link_menu_click
-cmm_LBB32_7:
+cmm_LBB34_7:
         mov byte[rax], 0
         cmp edi, 567
-        jb cmm_LBB32_8
+        jb cmm_LBB34_8
         add esi, -36
         mov edi, esi
         pop rbp
         jmp ProcessMenuClick
-cmm_LBB32_8:
+cmm_LBB34_8:
         cmp esi, 43
-        ja cmm_LBB32_15
+        ja cmm_LBB34_15
         cmp edi, 39
-        ja cmm_LBB32_10
+        ja cmm_LBB34_10
         pop rbp
         jmp wv_history_back
-cmm_LBB32_15:
+cmm_LBB34_15:
         cmp esi, 64
-        ja cmm_LBB32_16
+        ja cmm_LBB34_16
         pop rbp
         jmp EventAllTabsClick
-cmm_LBB32_10:
+cmm_LBB34_10:
         cmp edi, 73
-        ja cmm_LBB32_11
+        ja cmm_LBB34_11
         pop rbp
         jmp wv_history_forward
-cmm_LBB32_16:
+cmm_LBB34_16:
         lea rax, [page_bottom]
         mov eax, dword[rax]
         cmp esi, eax
-        jb cmm_LBB32_18
+        jb cmm_LBB34_18
         lea rcx, [find_visible]
         cmp byte[rcx], 0
-        je cmm_LBB32_18
+        je cmm_LBB34_18
         pop rbp
         jmp EventFindClick
-cmm_LBB32_18:
+cmm_LBB34_18:
         lea rcx, [editing]
         mov byte[rcx], 0
         cmp esi, eax
-        jae cmm_LBB32_29
+        jae cmm_LBB34_29
         cmp edi, 732
-        jb cmm_LBB32_20
+        jb cmm_LBB34_20
         pop rbp
         jmp wv_scrollbar_start
-cmm_LBB32_11:
+cmm_LBB34_11:
         cmp edi, 112
-        ja cmm_LBB32_12
+        ja cmm_LBB34_12
         pop rbp
         jmp EventRefreshPage
-cmm_LBB32_29:
+cmm_LBB34_29:
         pop rbp
         jmp wv_open_encoding_menu
-cmm_LBB32_12:
+cmm_LBB34_12:
         cmp edi, 662
-        ja cmm_LBB32_13
+        ja cmm_LBB34_13
         pop rbp
         jmp wv_address_click
-cmm_LBB32_20:
+cmm_LBB34_20:
         pop rbp
         jmp wv_form_click
-cmm_LBB32_13:
+cmm_LBB34_13:
         cmp edi, 701
-        ja cmm_LBB32_14
+        ja cmm_LBB34_14
         pop rbp
         jmp wv_open_downloads_folder
-cmm_LBB32_14:
+cmm_LBB34_14:
         mov byte[rax], 1
         pop rbp
         ret
 ProcessMouse:
         push rbp
         mov rbp, rsp
+        push r14
         push rbx
-        push rax
         call read_pointer
         mov rdx, rax
         shr rdx, 32
@@ -2092,87 +2148,133 @@ ProcessMouse:
         mov ecx, dword[r8]
         mov dword[r8], eax
         test dx, 1792
-        je cmm_LBB33_3
-        lea rax, [drag_kind]
-        mov byte[rax], 0
+        je cmm_LBB35_5
+        lea r14, [drag_kind]
+        mov byte[r14], 0
         bt edx, 8
-        jb cmm_LBB33_7
-        call wv_auxiliary_click
-        jmp cmm_LBB33_8
-cmm_LBB33_3:
+        jb cmm_LBB35_9
+        bt edx, 10
+        setae cl
+        cmp eax, 4259840
+        setb al
+        or al, cl
+        jne cmm_LBB35_11
+        lea rax, [popup]
+        mov byte[rax], 0
+        lea rax, [page_bottom]
+        cmp esi, dword[rax]
+        setb al
+        cmp edi, 732
+        setb cl
+        and cl, al
+        push 1
+        pop rbx
+        cmp cl, 1
+        jne cmm_LBB35_26
+        call wv_link_at
+        mov r14d, eax
+        call read_click_modifiers
+        and eax, 3
+        cmp eax, 1
+        push 2
+        pop rsi
+        sbb esi, 0
+        mov edi, r14d
+        call EventClickLink
+        jmp cmm_LBB35_26
+cmm_LBB35_5:
         lea r8, [drag_kind]
         movzx r8d, byte[r8]
         test r8d, r8d
-        je cmm_LBB33_10
+        je cmm_LBB35_14
         cmp r8d, 2
-        je cmm_LBB33_9
+        je cmm_LBB35_13
         cmp r8d, 3
-        jne cmm_LBB33_13
+        jne cmm_LBB35_17
         mov edi, eax
         mov esi, edx
-        add rsp, 8
         pop rbx
+        pop r14
         pop rbp
         jmp wv_box_drag
-cmm_LBB33_7:
+cmm_LBB35_9:
         call ProcessButtonClick
-        jmp cmm_LBB33_8
-cmm_LBB33_9:
+        push 1
+        pop rbx
+        cmp byte[r14], 1
+        jne cmm_LBB35_26
+        call read_click_modifiers
+        mov ecx, eax
+        shr ecx, 2
+        and ecx, 1
+        test al, 3
+        push 2
+        pop rax
+        cmove eax, ecx
+        mov dword[pressed_target], eax
+        jmp cmm_LBB35_26
+cmm_LBB35_11:
+        call wv_auxiliary_click
+        jmp cmm_LBB35_12
+cmm_LBB35_13:
         mov edi, eax
         mov esi, edx
-        add rsp, 8
         pop rbx
+        pop r14
         pop rbp
         jmp wv_scrollbar_poll
-cmm_LBB33_10:
+cmm_LBB35_14:
         lea rdx, [popup]
         cmp byte[rdx], 3
-        jne cmm_LBB33_19
+        jne cmm_LBB35_23
         push 2
         pop rbx
         cmp ecx, eax
-        je cmm_LBB33_22
+        je cmm_LBB35_26
         mov edi, eax
         call wv_context_hover
-        jmp cmm_LBB33_20
-cmm_LBB33_13:
+        jmp cmm_LBB35_24
+cmm_LBB35_17:
         test dl, 1
-        je cmm_LBB33_18
+        je cmm_LBB35_22
         lea rcx, [drag_x]
         movzx ecx, word[rcx]
         cmp edi, ecx
-        jne cmm_LBB33_18
+        jne cmm_LBB35_22
         cmp eax, 4259840
-        jb cmm_LBB33_18
+        jb cmm_LBB35_22
         lea rcx, [drag_y]
         cmp esi, dword[rcx]
-        jne cmm_LBB33_18
+        jne cmm_LBB35_22
         xor ebx, ebx
         lea rcx, [page_bottom]
         cmp esi, dword[rcx]
-        jb cmm_LBB33_22
-cmm_LBB33_18:
+        jb cmm_LBB35_26
+cmm_LBB35_22:
         mov edi, eax
         mov esi, edx
         call wv_selection_poll
-cmm_LBB33_8:
+        mov esi, dword[pressed_target]
+        mov edi, eax
+        call EventClickLink
+cmm_LBB35_12:
         push 1
         pop rbx
-cmm_LBB33_22:
+cmm_LBB35_26:
         mov eax, ebx
-        add rsp, 8
         pop rbx
+        pop r14
         pop rbp
         ret
-cmm_LBB33_19:
+cmm_LBB35_23:
         call wv_refresh_hover
         push 2
         pop rbx
-cmm_LBB33_20:
+cmm_LBB35_24:
         test eax, eax
-        je cmm_LBB33_22
+        je cmm_LBB35_26
         call wv_paint
-        jmp cmm_LBB33_22
+        jmp cmm_LBB35_26
 WaitBrowserEvent:
         push rbp
         mov rbp, rsp
@@ -2183,10 +2285,10 @@ WaitBrowserEvent:
         mov edi, 100696079
         push 2
         pop rsi
-        jne cmm_LBB34_3
+        jne cmm_LBB36_3
         lea rax, [dialog_pid]
         cmp qword[rax], 0
-        jne cmm_LBB34_3
+        jne cmm_LBB36_3
         lea rax, [phase]
         mov eax, dword[rax]
         add eax, -5
@@ -2207,104 +2309,104 @@ WaitBrowserEvent:
         movzx edi, al
         shl edi, 16
         or edi, 100696079
-cmm_LBB34_3:
+cmm_LBB36_3:
         call wait_browser
         test rax, rax
-        js cmm_LBB34_12
+        js cmm_LBB36_12
         bt eax, 25
-        jb cmm_LBB34_14
+        jb cmm_LBB36_14
         bt eax, 16
-        jb cmm_LBB34_16
+        jb cmm_LBB36_16
         test al, 1
-        jne cmm_LBB34_18
+        jne cmm_LBB36_18
         test ax, ax
-        js cmm_LBB34_19
+        js cmm_LBB36_19
         test al, 8
-        jne cmm_LBB34_22
+        jne cmm_LBB36_22
         test eax, 67108870
-        jne cmm_LBB34_11
+        jne cmm_LBB36_11
         cmp byte[rbx], 0
-        je cmm_LBB34_13
-cmm_LBB34_11:
+        je cmm_LBB36_13
+cmm_LBB36_11:
         add rsp, 8
         pop rbx
         pop rbp
         jmp ProcessMouse
-cmm_LBB34_12:
+cmm_LBB36_12:
         lea rax, [launch_queue]
         and qword[rax], 0
-cmm_LBB34_13:
+cmm_LBB36_13:
         push 2
-        jmp cmm_LBB34_27
-cmm_LBB34_14:
+        jmp cmm_LBB36_27
+cmm_LBB36_14:
         lea rax, [hover_point]
         or dword[rax], -1
         mov byte[rbx], 0
         lea rax, [popup]
         cmp byte[rax], 0
-        je cmm_LBB34_17
+        je cmm_LBB36_17
         mov byte[rax], 0
-        jmp cmm_LBB34_26
-cmm_LBB34_16:
+        jmp cmm_LBB36_26
+cmm_LBB36_16:
         call wv_receive_launch
-        jmp cmm_LBB34_26
-cmm_LBB34_17:
+        jmp cmm_LBB36_26
+cmm_LBB36_17:
         call wv_clear_hover
         mov ecx, eax
         xor eax, eax
         cmp ecx, 1
         adc eax, 1
-        jmp cmm_LBB34_28
-cmm_LBB34_18:
+        jmp cmm_LBB36_28
+cmm_LBB36_18:
         lea rax, [hover_point]
         or dword[rax], -1
         call read_browser_key
         mov rdi, rax
         call ProcessKeyEvent
-cmm_LBB34_26:
+cmm_LBB36_26:
         push 1
-cmm_LBB34_27:
+cmm_LBB36_27:
         pop rax
-cmm_LBB34_28:
+cmm_LBB36_28:
         add rsp, 8
         pop rbx
         pop rbp
         ret
-cmm_LBB34_19:
+cmm_LBB36_19:
         call read_side
         cmp eax, 16
-        je cmm_LBB34_25
+        je cmm_LBB36_25
         cmp eax, 8
-        jne cmm_LBB34_24
+        jne cmm_LBB36_24
         call wv_history_back
-        jmp cmm_LBB34_26
-cmm_LBB34_22:
+        jmp cmm_LBB36_26
+cmm_LBB36_22:
         call read_wheel
         mov rcx, rax
         shr rcx, 48
         add ecx, -65
         lea rdx, [page_view_h]
         cmp ecx, dword[rdx]
-        jae cmm_LBB34_24
+        jae cmm_LBB36_24
         lea rcx, [popup]
         mov byte[rcx], 0
         imul edi, eax, 48
         call page_scroll
-        jmp cmm_LBB34_26
-cmm_LBB34_24:
+        jmp cmm_LBB36_26
+cmm_LBB36_24:
         xor eax, eax
-        jmp cmm_LBB34_28
-cmm_LBB34_25:
+        jmp cmm_LBB36_28
+cmm_LBB36_25:
         call wv_history_forward
-        jmp cmm_LBB34_26
+        jmp cmm_LBB36_26
 draw_window:
         push rbp
         mov rbp, rsp
         lea rax, [drag_kind]
         cmp byte[rax], 0
-        jne cmm_LBB35_2
+        jne cmm_LBB37_2
         call wv_pump_images
-cmm_LBB35_2:
+cmm_LBB37_2:
         call wv_refresh_hover
         pop rbp
         jmp wv_paint
@@ -2331,69 +2433,69 @@ cmm_entry:
         mov dword[rax], 1
         call wv_history_prepare
         test eax, eax
-        je cmm_LBB36_15
+        je cmm_LBB38_15
         push 4
         pop rdi
         call wv_disk_cache
         test ebx, ebx
-        je cmm_LBB36_3
+        je cmm_LBB38_3
         lea rdi, [home_uri]
         xor esi, esi
         call wv_navigate_with_mode
         lea rax, [address_limit]
         lea rcx, [message]
         mov qword[rcx], rax
-        jmp cmm_LBB36_4
-cmm_LBB36_15:
+        jmp cmm_LBB38_4
+cmm_LBB38_15:
         pop rbx
         pop r12
         pop r14
         pop r15
         pop rbp
         ret
-cmm_LBB36_3:
+cmm_LBB38_3:
         lea rax, [source_mode]
         movzx esi, byte[rax]
         lea rdi, [address]
         call wv_navigate_with_mode
-cmm_LBB36_4:
+cmm_LBB38_4:
         lea r14, [dialog_pid]
         lea r15, [phase]
         lea r12, [asset_mode]
         lea rbx, [dialog_path]
-cmm_LBB36_5:
+cmm_LBB38_5:
         call draw_window
-cmm_LBB36_6:
+cmm_LBB38_6:
         cmp qword[r14], 0
-        je cmm_LBB36_9
+        je cmm_LBB38_9
         call wv_poll_file_dialog
         test eax, eax
-        jne cmm_LBB36_8
-cmm_LBB36_9:
+        jne cmm_LBB38_8
+cmm_LBB38_9:
         call WaitBrowserEvent
         cmp eax, 2
-        je cmm_LBB36_11
+        je cmm_LBB38_11
         cmp eax, 1
-        je cmm_LBB36_5
-        jmp cmm_LBB36_6
-cmm_LBB36_11:
+        je cmm_LBB38_5
+        jmp cmm_LBB38_6
+cmm_LBB38_11:
         mov eax, dword[r15]
         add eax, -5
         cmp eax, -3
-        jb cmm_LBB36_6
+        jb cmm_LBB38_6
         call wv_advance_download
         cmp dword[r15], 5
         mov al, byte[r12]
-        jne cmm_LBB36_5
+        jne cmm_LBB38_5
         test al, al
-        jne cmm_LBB36_5
+        jne cmm_LBB38_5
         call wv_display_document
-        jmp cmm_LBB36_5
-cmm_LBB36_8:
+        jmp cmm_LBB38_5
+cmm_LBB38_8:
         mov rdi, rbx
         xor esi, esi
         call wv_navigate_with_mode
-        jmp cmm_LBB36_5
+        jmp cmm_LBB38_5
 cmm_L_str:
         db 115,101,99,117,114,101,0
 cmm_L_str_1:
@@ -2411,6 +2513,9 @@ align 8
 cmm_constructors:
 cmm_constructors_end:
 virtual at CMM_DATA
+        align 4
+pressed_target:
+        dd 0
 align 16
 cmm_rw:
         rb cmm_initial_end - cmm_initial

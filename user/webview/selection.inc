@@ -28,7 +28,8 @@ selection_start:
         ret
 
 ; EAX packed client coordinates, EDX live buttons. Only poll during
-; a drag. A lost client or a release outside the link cancels the click.
+; a drag. Return the link id only after an unmodified selection gesture
+; ends over the original link. WebView.cmm chooses its destination.
 selection_poll:
         cmp     eax,-1
         je      .stop
@@ -58,7 +59,7 @@ selection_poll:
         jne     .move
         test    dl,1
         jz      .release
-        ret
+        jmp     .done
 .move:
         mov     [drag_x],edi
         mov     [drag_y],esi
@@ -86,10 +87,12 @@ selection_poll:
         je      .done
         call    find_page_link
         cmp     eax,[select_link]
-        je      open_link
+        je      .clicked
 .stop:
         mov     byte [drag_kind],0
 .done:
+        xor     eax,eax
+.clicked:
         ret
 
 selection_copy:

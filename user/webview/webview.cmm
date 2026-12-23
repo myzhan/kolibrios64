@@ -5,7 +5,7 @@
 #include "tabs.cmm"
 
 enum { WIDTH=748, TOP=65, TAB_LIMIT=5, RECORD_BYTES=20,
-       DRAG_BAR=2, DRAG_FIELD=3, RESOLVING=2, RECEIVING_BODY=4, LOADED=5 };
+       DRAG_SELECTION=1, DRAG_BAR=2, DRAG_FIELD=3, RESOLVING=2, RECEIVING_BODY=4, LOADED=5 };
 
 dword HandleParam(addr args)
 {
@@ -154,6 +154,25 @@ void EventScrollUpAndDown(dword direction)
     ELSE page_scroll(d);
 }
 
+// WebView.c EventClickLink. Resolve alternate destinations before switching
+// documents, including relative references and same-document fragments.
+enum { TARGET_SAME_TAB, TARGET_NEW_TAB, TARGET_NEW_WINDOW };
+dword pressed_target;
+
+void EventClickLink(dword id,dword target)
+{
+    IF (!id) RETURN;
+    IF (target==TARGET_SAME_TAB) RETURN wv_open_link(id);
+    wv_open_alternate(id,target==TARGET_NEW_WINDOW);
+}
+
+dword LinkTarget(dword mods,dword middle)
+{
+    IF (mods&3) RETURN TARGET_NEW_WINDOW;
+    IF (middle || (mods&4)) RETURN TARGET_NEW_TAB;
+    RETURN TARGET_SAME_TAB;
+}
+
 void FocusNextLink()
 {
     dword i;
@@ -166,6 +185,8 @@ void FocusNextLink()
             RETURN;
         }
     }
+    int image_y=wv_image_link_y(focus_link);
+    IF (image_y>=0) wv_set_scroll(image_y-20);
 }
 
 void ProcessKeyEvent(qword event)
@@ -224,7 +245,10 @@ void ProcessKeyEvent(qword event)
             CASE SCAN_CODE_KEY_N: RETURN wv_new_browser_window();
             CASE SCAN_CODE_KEY_J: RETURN wv_open_download_manager();
             CASE SCAN_CODE_KEY_R: RETURN EventRefreshPage();
-            CASE SCAN_CODE_ENTER: IF (editing==1) EventSearchWeb(); RETURN;
+            CASE SCAN_CODE_ENTER:
+                IF (editing==1) EventSearchWeb();
+                ELSE IF (!editing) EventClickLink(focus_link,LinkTarget(mods,0));
+                RETURN;
             CASE SCAN_CODE_LEFT: RETURN wv_history_back();
             CASE SCAN_CODE_RIGHT: RETURN wv_history_forward();
             CASE SCAN_CODE_KEY_W: RETURN wv_close_tab();
@@ -265,7 +289,7 @@ void ProcessKeyEvent(qword event)
         CASE SCAN_CODE_END: RETURN wv_set_scroll(page_height);
         CASE SCAN_CODE_BS: RETURN wv_history_back();
         CASE SCAN_CODE_TAB: RETURN FocusNextLink();
-        CASE SCAN_CODE_ENTER: RETURN wv_open_link(focus_link);
+        CASE SCAN_CODE_ENTER: RETURN EventClickLink(focus_link,LinkTarget(mods,0));
     }
 }
 
@@ -335,8 +359,14 @@ dword ProcessMouse()
     hover_point=point;
     IF (buttons&0x700) {
         drag_kind=0;
-        IF (buttons&0x100) ProcessButtonClick(x,y);
-        ELSE wv_auxiliary_click(x,y,buttons);
+        IF (buttons&0x100) {
+            ProcessButtonClick(x,y);
+            IF (drag_kind==DRAG_SELECTION) pressed_target=LinkTarget(read_click_modifiers(),0);
+        } ELSE IF ((buttons&0x400) && y>=TOP) {
+            popup=0;
+            IF (y<page_bottom && x<WIDTH-16)
+                EventClickLink(wv_link_at(x,y),LinkTarget(read_click_modifiers(),1));
+        } ELSE wv_auxiliary_click(x,y,buttons);
         RETURN REDRAW_PAGE;
     }
     IF (drag_kind==DRAG_FIELD) RETURN wv_box_drag(point,buttons);
@@ -344,7 +374,7 @@ dword ProcessMouse()
     IF (drag_kind) {
         IF ((buttons&1) && x==(word)drag_x && y==drag_y && y>=TOP && y<page_bottom)
             RETURN WAIT_MORE;
-        wv_selection_poll(point,buttons);
+        EventClickLink(wv_selection_poll(point,buttons),pressed_target);
         RETURN REDRAW_PAGE;
     }
     IF (popup==3) {

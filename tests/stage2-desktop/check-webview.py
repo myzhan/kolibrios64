@@ -349,6 +349,10 @@ def prepare(disk, converter_port=None):
             'LINKED.HTM': (b'<title>Linked image</title><center>L<a href="child.htm#arrival">'
                            b'<img src="data:image/png;base64,' + base64.b64encode(png.getvalue())
                            + b'"></a>R</center>'),
+            'IMGFOCUS.HTM': (b'<title>Image focus</title>' + b'<br>'*45
+                             + b'<center><a href="child.htm#arrival">'
+                             + b'<img src="data:image/png;base64,' + base64.b64encode(png.getvalue())
+                             + b'"></a></center>' + b'<br>'*40),
             'PAGE.URL': b'\xef\xbb\xbf[InternetShortcut]\r\nURL=/frame.htm\r\n',
             'HISTORY.URL': b'[InternetShortcut]\r\nURL=WebView:history\r\n',
             'LOOP.URL': b'[InternetShortcut]\nURL=/loop.url\n',
@@ -1368,6 +1372,30 @@ def check(art, wheel_only=False, converter_port=None):
     desktop.key('esc')
     title('Frame fixture')
 
+    # A modified click uses the same resolved URL as the link menu.
+    # Keep Ctrl held through the press and release; the next click is plain.
+    desktop.move(frame_x,frame_y)
+    h['runtime']['monitor'](art,'sendkey ctrl 700')
+    time.sleep(.1)
+    desktop.click(frame_x,frame_y)
+    time.sleep(.7)
+    desktop.move(945,670)
+    desktop.wait('Ctrl-click opens a second tab',lambda f:tab_label(f,1,'Frame child'))
+    desktop.key('ctrl-w')
+    title('Frame fixture')
+
+    address('/imgfocus.htm')
+    title('Image focus')
+    desktop.key('tab')
+    desktop.wait('Tab scrolls an image-only anchor into view',lambda f:
+                 hover_url(f,'child.htm#arrival') and
+                 h['pixels'](f,[(X+360,TOP+24)])==(INLINE_PNG_COLOR,))
+    desktop.key('ctrl-ret')
+    desktop.wait('Ctrl+Enter opens focused image in tab at its fragment',
+                 lambda f:tab_label(f,1,'Frame child') and ui(f,X+8,TOP,'Anchor reached'))
+    desktop.key('ctrl-w')
+    title('Image focus')
+
     address('/linked.htm')
     title('Linked image')
     desktop.wait('centered text and linked image share a line',
@@ -1375,6 +1403,15 @@ def check(art, wheel_only=False, converter_port=None):
                  and h['pixels'](f,[(X+328,TOP+9),(X+406,TOP+9)])==(INLINE_PNG_COLOR,)*2)
     desktop.move(X+350,TOP+24)
     desktop.wait('image link hover',lambda f:hover_url(f,'child.htm#arrival') and finger(f,X+350,TOP+24))
+    h['runtime']['monitor'](art,'sendkey shift 700')
+    time.sleep(.1)
+    auxiliary(X+350,TOP+24,4)
+    time.sleep(.7)
+    desktop.move(945,670)
+    desktop.wait('Shift+middle click opens the linked anchor in a new window',
+                 lambda f:tab_label(f,0,'Frame child') and ui(f,X+8,TOP,'Anchor reached'))
+    desktop.key('esc')
+    title('Linked image')
     auxiliary(X+350,TOP+24,4)
     desktop.move(945,670)
     desktop.wait('middle-click on image opens the target anchor',
