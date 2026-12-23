@@ -2070,6 +2070,8 @@ View3DS 用例覆盖原版房屋、多对象与截断的 3DS、ASC、二进制 S
 
 `graph` 覆盖菜单启动、Files 双击、文件名插删、Tinypad 编辑以及函数和折线坐标。QEMU 像素与 Python 独立计算的曲线逐列抽样比较。
 
+运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 gears graph` 可同时检查两个 Gears 和两个 Graph 入口。Graph 用例还会通过运行框启动 `/kolibrios/utils/graph`，核对同屏公式与乱序点列、插值边界、对数和三角函数、带符号的幂、语法错误位置、重新加载及帮助窗口。
+
 `associations` 用 FAT32 测试盘验证 Files 的原版格式文件关联、丢失程序时继续查找、循环配置回到字节预览，以及用 F8 选择程序或用 F4 输入路径。测试从宿主读取盘上的配置，检查默认关联写回及其余配置内容。
 
 `table` 从原版菜单加载一份带公式的 `.TBL`，用像素检查验证重算、循环引用、相对引用粘贴与拖填。宿主直接读取 FAT32，核对原版表格的行高列宽、公式保存和 CSV 的计算结果。用例还检查错误文件加载后原表仍可使用，以及从 Files 打开已保存表格。

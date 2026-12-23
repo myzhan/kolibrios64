@@ -2,7 +2,15 @@ sample_plot:
         mov     dword [point_idx], 0
         xor     r12d, r12d
         lea     r13, [samples]
+if defined TCC_GRAPH
+        imul    eax, [series_count], (PLOT_R-PLOT_L+1)*4
+        add     r13, rax
+end if
 .sample:
+if defined TCC_GRAPH
+        cmp     r12d, PLOT_R-PLOT_L
+        je      .gap
+end if
         cvtsi2sd xmm0, r12d
         divsd   xmm0, [pixels_x]
         mulsd   xmm0, [xrange]
@@ -14,6 +22,16 @@ sample_plot:
         jc      .gap
         jmp     .limit
 .points:
+if defined TCC_GRAPH
+        ; tcc_current only interpolates strictly between the two endpoints.
+        lea     rdi, [points]
+        ucomisd xmm0, [rdi]
+        jbe     .gap
+        mov     eax, [num_points]
+        shl     eax, 4
+        ucomisd xmm0, [rdi+rax-16]
+        jae     .gap
+end if
         call    interpolate
 .limit:
         ucomisd xmm0, [ymin]
@@ -86,8 +104,14 @@ paint:
         cmp     dword [plot_kind], 0
         je      .note
         call    axes
+if defined TCC_GRAPH
+        lea     r13, [samples]
+.series:
+        mov     dword [have_last], 0
+else
         mov     dword [have_last], 0
         lea     r13, [samples]
+end if
         xor     r12d, r12d
 .column:
         mov     edx, [r13+r12*4]
@@ -114,6 +138,11 @@ paint:
         inc     r12d
         cmp     r12d, PLOT_R-PLOT_L+1
         jb      .column
+if defined TCC_GRAPH
+        add     r13, (PLOT_R-PLOT_L+1)*4
+        cmp     r13, [series_end]
+        jb      .series
+end if
         jmp     .input
 .note:
         mov     rcx, [note]
@@ -123,8 +152,8 @@ paint:
         call    draw_text
 .input:
         canvas_text 15,EDIT_Y+4,0,filename_label
-        canvas_box 92,EDIT_Y,CLIENT_W-172,21,0x808080
-        canvas_box 93,EDIT_Y+1,CLIENT_W-174,19,0xffffff
+        canvas_box 92,EDIT_Y,EDIT_WIDTH,21,0x808080
+        canvas_box 93,EDIT_Y+1,EDIT_WIDTH-2,19,0xffffff
         mov     eax, [path_cursor]
         mov     edx, [path_left]
         cmp     edx, eax

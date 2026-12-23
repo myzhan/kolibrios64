@@ -17,14 +17,23 @@ PLOT_R = CLIENT_W-20
 PLOT_T = 20
 PLOT_B = CLIENT_H-70
 EDIT_Y = CLIENT_H-50
-PATH_COLUMNS = (CLIENT_W-180)/8
+if defined TCC_GRAPH
+PATH_MAX = 255
+EDIT_WIDTH = 200
+SERIES_MAX = 128
+else
+PATH_MAX = 127
+EDIT_WIDTH = CLIENT_W-172
+SERIES_MAX = 1
+end if
+PATH_COLUMNS = (EDIT_WIDTH-8)/8
 FILE_MAX = 128*1024
 POINT_MAX = 16384
 OPS_MAX = 2048
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 input rb FILE_MAX+1
-path rb 128
+path rb PATH_MAX+1
 path_len rd 1
 path_cursor rd 1
 path_left rd 1
@@ -51,7 +60,11 @@ file_end rq 1
 line_depth rd 1
 plot_kind rd 1
 sample_x rq 1
-samples rd PLOT_R-PLOT_L+1
+samples rd (PLOT_R-PLOT_L+1)*SERIES_MAX
+if defined TCC_GRAPH
+series_count rd 1
+series_end rq 1
+end if
 point_idx rd 1
 last_x rd 1
 last_y rd 1
@@ -63,12 +76,13 @@ tick_val rq 1
 tick_end rq 1
 major_delta rq 1
 label_buf rb 48
+assert $ <= 0x1007fc000
 end virtual
 start:
         cld
         mov     rsi, rdi
         lea     rdi, [path]
-        mov     ecx, 127
+        mov     ecx, PATH_MAX
         call    copy_bounded_text
         mov     [path_len], eax
         mov     [path_cursor], eax
@@ -85,6 +99,19 @@ start:
         mov     [note], rax
         cmp     dword [path_len], 0
         je      .draw
+if defined TCC_GRAPH
+        cmp     word [path], '-h'
+        jne     .long
+        cmp     byte [path+2], 0
+        je      show_help
+.long:
+        cmp     dword [path], '--he'
+        jne     .load
+        cmp     word [path+4], 'lp'
+        jne     .load
+        cmp     byte [path+6], 0
+        je      show_help
+end if
 .load:
         lea     rdi, [path]
         lea     rsi, [input]
@@ -100,7 +127,9 @@ start:
         mov     [file_end], rdi
         call    load_plot
         jc      .syntax
+if ~ defined TCC_GRAPH
         call    sample_plot
+end if
         mov     qword [note], 0
         lea     rsi, [title_buf]
         mov     dword [rsi], 'Grap'
@@ -109,6 +138,9 @@ start:
         lea     rsi, [path]
         mov     ecx, 55
         call    copy_bounded_text
+if defined TCC_GRAPH
+        call    append_details
+end if
         lea     edx, [rax+8]
         lea     rsi, [title_buf]
         mov     edi, SYSTEM_WINDOW_TITLE
@@ -119,9 +151,17 @@ start:
         lea     rax, [io_error]
         jmp     .error
 .syntax:
+if defined TCC_GRAPH
+        call    syntax_location
+else
         lea     rax, [syntax_error]
+end if
 .error:
         mov     [note], rax
+if defined TCC_GRAPH
+        mov     dword [plot_kind], 0
+        set_native_caption caption
+end if
 .draw:
         call    paint
 .wait:
@@ -145,7 +185,7 @@ start:
         cmp     eax, 50
         jb      .edit
         sub     ecx, 92
-        cmp     ecx, CLIENT_W-172
+        cmp     ecx, EDIT_WIDTH
         jae     .wait
         ; Four pixels between the border and the first character. Round
         ; the click to the nearest insertion boundary.
@@ -159,7 +199,7 @@ start:
         je      .wait
         mov     eax, 10
         xor     edi, edi
-        lea     rsi, [tinypad]
+        lea     rsi, [editor]
         lea     rdx, [path]
         syscall
         test    rax, rax
@@ -220,7 +260,7 @@ start:
         jmp     .position
 .letter:
         mov     edx, [path_len]
-        cmp     edx, 127
+        cmp     edx, PATH_MAX
         jae     .position
         lea     rsi, [path]
         add     rsi, rdx
@@ -287,6 +327,13 @@ load_plot:
         movsd   xmm1, [pixels_y]
         divsd   xmm1, xmm0
         movsd   [ys], xmm1
+if defined TCC_GRAPH
+        jmp     load_series
+.bad:
+        stc
+        ret
+read_series:
+end if
         call    skip_space
         cmp     byte [rsi], '='
         je      .formula
@@ -298,11 +345,13 @@ load_plot:
         jae     .bad
         call    read_coordinate
         jc      .bad
+if ~ defined TCC_GRAPH
         cmp     dword [num_points], 0
         je      .x
         ucomisd xmm0, [r12-16]
         jbe     .bad
 .x:
+end if
         movsd   [r12], xmm0
         call    read_coordinate
         jc      .bad
@@ -314,6 +363,9 @@ load_plot:
 .table:
         cmp     dword [num_points], 0
         je      .bad
+if defined TCC_GRAPH
+        call    sort_points
+end if
         mov     dword [plot_kind], 1
         clc
         ret
@@ -360,6 +412,10 @@ read_coordinate:
 .end:
         cmp     rsi, [file_end]
         jae     .ok
+if defined TCC_GRAPH
+        cmp     byte [rsi], ';'
+        je      .ok
+end if
         cmp     byte [rsi], 32
         ja      load_plot.bad
 .ok:
@@ -425,12 +481,21 @@ include 'plot.inc'
 font6 file '../charsets/fonts/cp866-6x9.raw'
 caption db 'Graph'
 .end:
+if defined TCC_GRAPH
+io_error db "Couldn't open file.",0
+else
 io_error db 'Cannot open file.',0
 syntax_error db 'Invalid graph bounds, coordinate or expression.',0
+end if
 empty_text db 'No function loaded. Type file name and press Enter.',0
 filename_label db 'Filename:',0
 edit_label db 'Edit',0
-tinypad db '/PROGRAMS/TINYPAD.BIN',0
+if defined TCC_GRAPH
+editor db '/SYS/DEVELOP/CEDIT',0
+include 'series.inc'
+else
+editor db '/PROGRAMS/TINYPAD.BIN',0
+end if
 align 8
 one dq 1.0
 ten dq 10.0

@@ -15,6 +15,11 @@ DATA={'POLY.GRF':'-2 2 -3 4\n=x^2-1\n',
       'INVERSE.GRF':'-1 1 -2 3\n=arcsin(x)+arccos(x)/2\n',
       'DOMAIN.GRF':'-2 2 -2 3\n=sqrt(x)+log(exp(x))/4\n',
       'POINTS.CVS':'-3 3 -3 3\r\n-2 -1\r\n0 1,5\r\n2 -0,5\r\n',
+      'MULTI.GRF':'-2 2 -4 4\r\n=x; 1 1.5 -1 2.5 0 2; ;\r\n=-x*x/2-1;\n',
+      'EXTRA.GRF':'0.3 1.3 -4 10\n=sec(x)+cosec(x)/2+sgn(x-1)+arccot(x)-cot(x)/3\n',
+      'LOGS.GRF':'0.3 4 -5 6\n=log2(x)+log3(x)+log10(x)-ln(x)+lb(x)/2-lg(x)\n',
+      'SIGN.GRF':'-2 2 -1 5\n=-x^2\n',
+      'PART.GRF':'-2 2 -4 4\n=x; =sin(;\n',
       'NEG.GRF':'-2 2 -8 8\n=(-x)^3%5\n',
       'BAD.GRF':'-2 2 -3 4\n=sin(x+y\n','ORDER.CVS':'0 5 0 5\n2 3\n1 3\n'}
 
@@ -105,6 +110,44 @@ def check(art):
     d.click(400,393)
     d.click(400,393)
     curve('POLY.GRF',lambda x:x**2-1,open_file=False)
+    d.key('esc')
+    run_command = runpy.run_path(str(Path(__file__).with_name('check-ac97snd.py')))['run_command']
+    run_command(d, '/kolibrios/utils/graph /multi.grf')
+
+    def mixed(frame):
+        # Require all three graphs in one frame, including the middle point series.
+        for col in range(15, 550, 19):
+            x = -2 + col * 4 / 562
+            if abs(x) < 1:
+                values = (x, 2-x/2, -x*x/2-1)
+            else:
+                values = (x, -x*x/2-1)
+                endpoint = 2.5 if x < 0 else 1.5
+                if abs(x-endpoint) > .1 and red(frame, 110+col, 124+round((4-endpoint)*44)):
+                    return False
+            for y in values:
+                row = 124 + round((4-y)*44)
+                if not any(red(frame, 110+col, row+i) for i in (-1, 0, 1)):
+                    return False
+        return True
+
+    d.wait('TCC Graph mixed expressions and points', mixed)
+    curve('EXTRA.GRF',lambda x:1/math.sin(x)+.5/math.cos(x)+(1 if x>=1 else -1)+math.atan(1/x)-1/math.tan(x)/3)
+    curve('LOGS.GRF',lambda x:1.5*math.log2(x)+math.log(x,3)-math.log(x))
+    curve('SIGN.GRF', lambda x:x*x)
+    d.wait('TCC Graph excludes the right endpoint', lambda f:
+           not any(red(f,672,y) for y in range(124,477)))
+    enter('PART.GRF')
+    d.wait('invalid later series clears earlier curves', lambda f:
+           label(f, 170, 300, 'Syntax error in file: at line 2, at byte 10.') and
+           not any(red(f, 250, y) for y in range(124, 477)))
+    enter('MULTI.GRF')
+    d.wait('reload all three series after syntax error', mixed)
+    d.key('esc')
+    run_command(d, '/kolibrios/utils/graph --help')
+    d.wait('Graph help', lambda f: label(f, 116, 128, 'Usage: graph'))
+    d.key('esc')
+    print('PASS: TCC Graph mixed series, sorted points, endpoints, functions, reload and help')
     print('PASS: Graph via Files and menu, cursor editing, source format, axis coordinates, signed decimal interpolation, expression precedence, functions, undefined values, editor and syntax errors')
 
 

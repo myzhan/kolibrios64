@@ -873,6 +873,7 @@
     "/PROGRAMS/HTTPGET.BIN": "build/user-httpget/httpget.bin",
     "/SYS/NETWORK/HTTPGET": "build/user-httpget/httpget.bin",
     "/PROGRAMS/GRAPH.BIN": "build/user-graph/graph.bin",
+    "/KOLIBRIOS/UTILS/GRAPH": "build/user-graph/tcc.bin",
     "/SYS/GRAPH": "build/user-graph/graph.bin",
     "/PROGRAMS/TABLE.BIN": "build/user-table/table.bin",
     "/SYS/TABLE": "build/user-table/table.bin",

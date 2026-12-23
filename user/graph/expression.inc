@@ -19,6 +19,15 @@ OP_ABS = 16
 OP_ATAN = 17
 OP_ASIN = 18
 OP_ACOS = 19
+if defined TCC_GRAPH
+OP_SGN = 20
+OP_ACOT = 21
+OP_SEC = 22
+OP_COSEC = 23
+OP_LOG2 = 24
+OP_LOG10 = 25
+OP_LOG3 = 26
+end if
 parse_expr:
         push    r12
         push    r13
@@ -80,7 +89,12 @@ parse_expr:
 .unary:
         mov     r13d, eax
         inc     rsi
+if defined TCC_GRAPH
+        ; In parser.c level4 consumes a signed level5 operand before '^'.
+        mov     edi, 5
+else
         mov     edi, 4
+end if
         call    parse_expr
         jc      .bad
         cmp     r13b, '+'
@@ -278,8 +292,49 @@ evaluate:
 .discard:
         fstp    st0
         jmp     .bad
+if defined TCC_GRAPH
+; Preserve tcc_current/parser.c semantics, including sgn(0) and the
+; original sec and cosec assignments.
+.sgn:
+        xorpd   xmm0, xmm0
+        ucomisd xmm0, [rdi-8]
+        movsd   xmm0, [one]
+        jbe     .store
+        movsd   xmm0, [negative_one]
+        jmp     .store
+.acot:
+        fld1
+        fdiv    qword [rdi-8]
+        fld1
+        fpatan
+        jmp     .fp
+.sec:
+        fld     qword [rdi-8]
+        fsin
+        jmp     .reciprocal
+.cosec:
+        fld     qword [rdi-8]
+        fcos
+.reciprocal:
+        fstsw   ax
+        test    ah, 4
+        jnz     .discard
+        fld1
+        fdivrp  st1,st0
+        jmp     .fp
+.log2:
+        fld1
+        jmp     .scaled_log
+.log10:
+        fldlg2
+        jmp     .scaled_log
+.log3:
+        fld     qword [log3_of_two]
+        jmp     .scaled_log
+end if
 .log:
         fldln2
+.scaled_log:
         fld     qword [rdi-8]
         fyl2x
         jmp     .fp
@@ -338,9 +393,29 @@ handlers dq evaluate.literal,evaluate.variable,evaluate.add,evaluate.sub,evaluat
          dq evaluate.mod,evaluate.pow,evaluate.neg,evaluate.sin,evaluate.cos,evaluate.tan
          dq evaluate.cot,evaluate.log,evaluate.exp,evaluate.sqrt,evaluate.abs,evaluate.atan
          dq evaluate.asin,evaluate.acos
+if defined TCC_GRAPH
+         dq evaluate.sgn,evaluate.acot,evaluate.sec,evaluate.cosec
+         dq evaluate.log2,evaluate.log10,evaluate.log3
+negative_one dq -1.0
+log3_of_two dq 0.6309297535714574
+end if
 op_chars db '+-*/%^'
 priorities db 1,1,2,2,2,4
 function_names:
+if defined TCC_GRAPH
+        db 6,OP_ACOT,'arcctg'
+        db 6,OP_ACOT,'arccot'
+        db 5,OP_COSEC,'cosec'
+        db 5,OP_LOG10,'log10'
+        db 4,OP_LOG2,'log2'
+        db 4,OP_LOG3,'log3'
+        db 3,OP_COT,'cot'
+        db 3,OP_SGN,'sgn'
+        db 3,OP_SEC,'sec'
+        db 2,OP_LOG2,'lb'
+        db 2,OP_LOG10,'lg'
+        db 2,OP_LOG,'ln'
+end if
         db 6,OP_ASIN,'arcsin'
         db 6,OP_ACOS,'arccos'
         db 6,OP_ATAN,'arctan'
