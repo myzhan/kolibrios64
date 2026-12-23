@@ -56,6 +56,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     first = lib.index('enum __va_arg_type {')
     varargs = lib[first:lib.index('#endif /* __x86_64__ */',first)]
     runtime = (app/'runtime.c').read_text().replace('/* TCC_VARARGS */',varargs)
+    runtime = runtime.replace('/* K64_STREAMS */',(app/'streams.c').read_text())
     (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';')
     if args.check:
         subprocess.run([args.clang, '-DK64_HOST', '-std=gnu11', '-Wno-pointer-sign',
@@ -68,11 +69,14 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             blob = (d/name).read_bytes()
             magic, header, start, flags, entry, data, count = struct.unpack_from('<8sIIQQII',blob)
             assert (magic,header,start,flags)==(b'K64APP01',24,40,1)
-            assert 0x100400090<=entry<0x100400000+data
+            assert 0x1004000a0<=entry<0x100400000+data
             assert data+count==len(blob)
             return blob
 
         verify('hello.bin')
+        shutil.copyfile(root/'tests/stage2-desktop/ktcc-streams.c',d/'streams.c')
+        subprocess.run([d/'host','-Werror -Iinclude streams.c -o streams.bin'],cwd=d,check=True)
+        verify('streams.bin')
         for source in ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c',
                        'cmm_math/math.c','cmm_array/array.c','cmm_collections/collections.c',
                        'cmm_window/window.c','cmm_rgb/rgb.c','cmm_info/info.c',

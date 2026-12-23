@@ -5,6 +5,7 @@ else
         define tool_file 'CMM'
 end if
 include '../common/coff-entry.inc'
+include '../common/volumes.inc'
 
 tool_main:
         mov r12,rdi
@@ -93,3 +94,10 @@ program:
         syscall
         ret
         db 144-($-program) dup 0
+.media_generation:
+        mov eax,SYS_VOLUMES
+        mov edi,VOLUMES_SNAPSHOT
+        syscall
+        mov rax,r9
+        ret
+        db 160-($-program) dup 0

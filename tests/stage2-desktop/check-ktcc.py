@@ -53,7 +53,7 @@ def check(art):
     image = binary()
     magic, hdr, start, flags, entry, data, copied = struct.unpack_from('<8sIIQQII', image)
     assert (magic, hdr, start, flags) == (b'K64APP01', 24, 40, 1)
-    assert 0x100400000+144 <= entry < 0x100400000+data
+    assert 0x100400000+160 <= entry < 0x100400000+data
     assert data+copied == len(image) and copied > 0
     run('term --exec /test.bin guest')
     line('Hello from KolibriOS64')
@@ -69,7 +69,24 @@ def check(art):
     print('PASS TinyCC C preprocessing, native image, launch, argv, heap and failed output preservation')
 
 
+def streams(art):
+    ui, run, line, _ = compiler_session(art)
+    run('tcc -o /stream.bin /streams.c')
+    line('TCC: /stream.bin')
+    line('[Program exited] Status 0')
+    ui.key('esc')
+    run('term --exec /stream.bin')
+    line('stdio OK')
+    line('[Program exited] Status 0')
+    disk = Fat32((art/'disk.img').read_bytes())
+    assert disk.read('/KSTREAM.BIN') == b'file -007 XYZ\n\xff'
+    assert all(e.name.upper()!='KSTREAM.TMP' for e in disk.root())
+    print('PASS guest stdio formatted writes, binary streams, seek, append, EOF, rename and removal')
+
+
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('art', type=Path)
-    check(parser.parse_args().art)
+    parser.add_argument('--streams',action='store_true')
+    args=parser.parse_args()
+    (streams if args.streams else check)(args.art)

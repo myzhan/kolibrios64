@@ -128,7 +128,7 @@ run_qemu_desktop() {
     run_check qrtool python3 tests/stage2-desktop/check-qrtool.py --bin-dir "$bin"
     run_check rainbow python3 tests/stage2-desktop/check-rainbow.py --bin-dir "$bin"
     run_check objconv python3 tests/stage2-desktop/check-objconv.py --bin-dir "$bin"
-    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc cmm-compiler cmm-containers cmm-graphics cmm-helpers
+    run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc ktcc-streams cmm-compiler cmm-containers cmm-graphics cmm-helpers
     run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
     run_check socket-tools python3 tests/stage2-desktop/check-socket-tools.py --bin-dir "$bin"
     run_check launch python3 tests/stage2-desktop/check-launch.py --bin-dir "$bin"
@@ -257,6 +257,7 @@ run_qemu_desktop() {
     run_check gblib python3 tests/stage2-desktop/check-gblib.py --bin-dir "$bin"
     run_check msgbox python3 tests/stage2-desktop/check-msgbox.py --bin-dir "$bin"
     run_check inputbox python3 tests/stage2-desktop/check-inputbox.py --bin-dir "$bin"
+    run_check barscfg python3 tests/stage2-desktop/check-barscfg.py --bin-dir "$bin"
     run_check dock python3 tests/stage2-desktop/check-dock.py --bin-dir "$bin"
     run_check icon-settings python3 tests/stage2-desktop/check-icon-settings.py --bin-dir "$bin"
     run_check desktop-icons python3 tests/stage2-desktop/check-desktop-icons.py --bin-dir "$bin"

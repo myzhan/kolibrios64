@@ -21,6 +21,14 @@ the RX and RW addresses and invokes TinyCC's ELF relocator. `ktcc.asm`
 contains the console entry point and the program startup template.
 `runtime.c` is compiled in the guest alongside the input sources.
 
+## Standard I/O
+
+Use `<stdio.h>` for console I/O and unbuffered files. The runtime supports
+read, write and append modes, update streams, byte offsets with `fseek`
+and `ftell`, and integer and string formatting. Relative paths are anchored
+at open time. Each transfer uses the saved path, so an open stream cannot
+follow a renamed file. Reopen streams after a volume change.
+
 ## C-- examples
 
 The CMM driver translates a subset of SPHINX C-- into C before invoking
@@ -50,7 +58,7 @@ python3 -B tools/gen-ktcc.py --check
 The check compares the Clang output with `core.inc` and runs host probes.
 Use the same Clang release for byte-for-byte comparison. The initial port
 used Apple Clang 21.0.0 (clang-2100.1.1.101). After rebuilding the desktop
-image, run `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc cmm-compiler cmm-containers cmm-graphics cmm-helpers`
+image, run `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc ktcc-streams cmm-compiler cmm-containers cmm-graphics cmm-helpers`
 for the guest test.
 
 ## Sources

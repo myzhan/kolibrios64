@@ -966,7 +966,7 @@ IPC 测试检查 32 位事件掩码、高位等待事件快照、新旧邮箱同
 
 磁盘面板测试同时挂载 EXT4 和带分段位图的 exFAT 外部卷，检查两者的容量行以及系统盘的容量行。
 
-`python3 tests/stage2-desktop/check-sysmon.py --bin-dir build/fasm2` 在双核 QEMU 中从 System Panel 打开监控器，检查空闲周期和系统盘容量、传感器面板切换和进程行右键打开 Thread Info。原生探针比较整机、进程和线程调度计数，并验证 FAT32 分批扫描期间写文件、删除文件和临时盘重建后的空闲量。
+`python3 tests/stage2-desktop/check-sysmon.py --bin-dir build/fasm2` 在双核 QEMU 中从 System Panel 打开监控器，检查窗口拖动缩放、重新打开后从 APP.INI 恢复布局、空闲周期和系统盘容量、传感器面板切换和进程行右键打开 Thread Info。原生探针比较整机、进程和线程调度计数，并验证 FAT32 分批扫描期间写文件、删除文件和临时盘重建后的空闲量。
 
 ## Console Board
 
@@ -2078,7 +2078,7 @@ View3DS 用例覆盖原版房屋、多对象与截断的 3DS、ASC、二进制 S
 
 `table` 从原版菜单加载一份带公式的 `.TBL`，用像素检查验证重算、循环引用、相对引用粘贴与拖填。宿主直接读取 FAT32，核对原版表格的行高列宽、公式保存和 CSV 的计算结果。用例还检查错误文件加载后原表仍可使用，以及从 Files 打开已保存表格。
 
-`tmpdisk` 从 System 菜单创建两个临时盘，在 Files 中创建文件，用 F6 切盘，并卸载其中一个卷。原生探针另测 33 MiB 和 1 GiB 的容量边界、跨临时盘复制、活动句柄和未提交写入时拒绝卸载，以及卸载后复用编号。
+`tmpdisk` 从 System 菜单启动，检查自动选择空闲盘号、调整容量和卸载确认，创建两个临时盘，在 Files 中创建文件，用 F6 切盘，并卸载其中一个卷。原生探针另测 33 MiB 和 1 GiB 的容量边界、跨临时盘复制、活动句柄和未提交写入时拒绝卸载，以及卸载后复用编号。
 
 `virtdisk` 构造包含两个 MBR FAT32 分区的 RAW 文件，并打散源文件的簇链。用例通过 Run 的命令参数和 Disk images 窗口分别挂载只读、读写镜像，在 Files 浏览两个分区，检查只读和源文件保护，再从宿主读取镜像核对写入和另一分区的原始内容。用例还同时挂载 GPT 和无分区表的 FAT32 镜像，验证 GPT 扫描跳过 EFI 系统分区，以及卸载其中一个镜像后仍可访问另一个。
 
@@ -2289,6 +2289,8 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | KTerm 连接串口，对端从 TCP 读取真实字节 | `python3 tests/stage2-desktop/check-serial.py --bin-dir build/fasm2 --kterm`，加 `--usb` 测 FTDI |
 | OBJCONV 转换格式及重定位记录 | `python3 tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2` |
 | TinyCC 在系统内编译、运行、传参及失败保护 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc` |
+| TinyCC 文件流、跨 64 KiB 读写及 FAT32 内容核对 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc-streams` |
+| BarsCfg 方位图、Docky 开关和位置恢复 | `python3 tests/stage2-desktop/check-barscfg.py --bin-dir build/fasm2` |
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
 | 系统内 C-- 数学解释器、集合输出和一万项数组及字典 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-containers` |
 | 系统内 C-- 目录、控件、图像、桌面背景和 ABI 版本 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-graphics` |

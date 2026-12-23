@@ -43,6 +43,7 @@ int k64_write(const char *p,size_t n) {
     }
     return 0;
 }
+/* K64_STREAMS */
 int putchar(int ch) {
     char c=ch;
     return k64_write(&c,1)?-1:ch;
@@ -76,15 +77,23 @@ void abort(void) { exit(1); }
 typedef long intptr_t;
 /* TCC_VARARGS */
 
-int printf(const char *fmt, ...) {
-    __va_list_struct ap;
-    __va_start(&ap, __builtin_frame_address(0));
+static int emit(FILE *file,char *dst,size_t cap,size_t at,const char *s,size_t n) {
+    if(file) return fwrite(s,1,n,file)==n?0:-1;
+    if(at<cap) {
+        if(n>=cap-at) n=cap-at-1;
+        memcpy(dst+at,s,n);
+        dst[at+n]=0;
+    }
+    return 0;
+}
+static int render(FILE *file,char *dst,size_t cap,const char *fmt,__va_list_struct *ap) {
+    if(cap) dst[0]=0;
     int count=0;
     while(*fmt) {
         const char *str=fmt;
         while (*fmt && *fmt!='%') fmt++;
         if (fmt!=str) {
-            if(k64_write(str,fmt-str)) return -1;
+            if(emit(file,dst,cap,count,str,fmt-str)) return -1;
             count+=fmt-str;
         }
         if (!*fmt) break;
@@ -100,7 +109,7 @@ int printf(const char *fmt, ...) {
         char c=*fmt++,buf[32],*end=buf+sizeof(buf);
         int n;
         unsigned long v=0;
-        if(c!='%') v=*(unsigned long*)__va_arg(&ap,__va_gen_reg,8,8);
+        if(c!='%') v=*(unsigned long*)__va_arg(ap,__va_gen_reg,8,8);
         if(c=='s') {
             str=v?(char*)v:"(null)";
             n=strlen(str);
@@ -128,12 +137,32 @@ int printf(const char *fmt, ...) {
             if (neg) *--end='-';
             str=end;n=buf+sizeof(buf)-end;
         }
+        if(pad=='0' && width>n && (c=='d'||c=='i') && *str=='-') {
+            if(emit(file,dst,cap,count++,str++,1)) return -1;
+            --n; --width;
+        }
         while(width-->n) {
-            if(putchar(pad)<0) return -1;
+            if(emit(file,dst,cap,count,&pad,1)) return -1;
             count++;
         }
-        if(k64_write(str,n)) return -1;
+        if(emit(file,dst,cap,count,str,n)) return -1;
         count+=n;
     }
     return count;
+}
+
+int printf(const char *fmt,...) {
+    __va_list_struct ap;
+    __va_start(&ap,__builtin_frame_address(0));
+    return render(stdout,0,0,fmt,&ap);
+}
+int fprintf(FILE *file,const char *fmt,...) {
+    __va_list_struct ap;
+    __va_start(&ap,__builtin_frame_address(0));
+    return render(file,0,0,fmt,&ap);
+}
+int snprintf(char *dst,size_t cap,const char *fmt,...) {
+    __va_list_struct ap;
+    __va_start(&ap,__builtin_frame_address(0));
+    return render(0,dst,cap,fmt,&ap);
 }

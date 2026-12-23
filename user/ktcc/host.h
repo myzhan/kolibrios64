@@ -16,7 +16,7 @@
 #include <sys/time.h>
 
 const unsigned char *startup_template(void) {
-    static const unsigned char image[144]="K64APP01\030\0\0\0\050\0\0\0\001";
+    static const unsigned char image[160]="K64APP01\030\0\0\0\050\0\0\0\001";
     return image;
 }
 static long host_call(long n,long op,long ptr,long len,long unused) {
