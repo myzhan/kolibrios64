@@ -278,7 +278,6 @@ virtual at 0
         task_futex_busy  rq PROCESS_FUTEX_OBJECT_LIMIT / 64
         align 16
         task_threads     rb THREAD_SIZE * APP_THREAD_LIMIT
-        task_surface     rd APP_SURFACE_PIXELS
         align 16
         task_loader_stack rb 16384
         task_loader_top:
@@ -446,6 +445,16 @@ app_task_start_path:
         test    eax, eax
         jnz     .free_root
         mov     [rbp + task_low_pdpt], rdx
+        ; Reserve the initial surface only for live tasks. The same slot
+        ; mapping is resized on window changes and released on removal.
+        mov     edx, APP_SURFACE_PIXELS
+        call    app_window_resize_surface
+        test    eax, eax
+        jnz     .free_pdpt
+        mov     rdi, [rbp + window_pixels]
+        mov     ecx, APP_SURFACE_PIXELS / 2
+        xor     eax, eax
+        rep     stosq
         lea     rdi, [rbp + task_path]
         mov     rsi, r12
         mov     r15, rdi
@@ -514,8 +523,6 @@ app_task_start_path:
         mov     [rcx + thread_user_rsp], rax
         mov     dword [rbp + window_left], APP_BLIT_DST_X
         mov     dword [rbp + window_top], APP_WINDOW_TITLE_Y
-        lea     rax, [rbp + task_surface]
-        mov     [rbp + window_pixels], rax
         mov     dword [rbp + window_width], APP_FB_WIDTH
         mov     dword [rbp + window_height], APP_FB_HEIGHT
         cmp     qword [app_window_front], 0
@@ -541,6 +548,12 @@ app_task_start_path:
 .pid:
         mov     rax, [rbp + task_pid]
         jmp     .out
+.free_pdpt:
+        mov     rcx, [rbp + task_low_pdpt]
+        call    pmm_free_page
+        test    eax, eax
+        jnz     .quarantine_root
+        mov     qword [rbp + task_low_pdpt], 0
 .free_root:
         mov     rcx, [rbp + task_pml4]
         call    pmm_free_page

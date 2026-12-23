@@ -1148,14 +1148,6 @@ app_window_resize_surface:
         add     rcx,rax
         mov     rsi,rcx
         lea     edx,[rdi*4]
-        lea     rax,[app_aux_windows]
-        cmp     rbp,rax
-        jae     .map
-        cmp     edi,APP_SURFACE_PIXELS
-        ja      .map
-        lea     rsi,[rbp+task_surface]
-        xor     edx,edx
-.map:
         call    mm_resize_mapping
         test    eax,eax
         jnz     .out

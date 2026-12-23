@@ -53,6 +53,7 @@ wait_host_slot() {
 run_qemu_desktop() {
     run_check desktop python3 tests/stage2-desktop/check-packaged-desktop.py "$art/desktop" --bin-dir "$bin" --resize
     run_check tanks-rforces-fara python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 tanks rforces fara arcanii
+    run_check almaz-megamaze-phenix python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 almaz megamaze phenix
     run_check lasertank-bomber python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 lasertank bomber
     run_check arkanoid-invaders python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 arkanoid invaders
     run_check notify python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notify thashview marble heliothryx event-apps

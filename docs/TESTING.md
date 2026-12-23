@@ -2280,6 +2280,10 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 tanks rforces fara arcanii` 检查 Tanks 弹道和碰撞、Rocket Forces 鼠标射击、Fara 排行榜持久化以及 Arcanii 操作。每个实例使用独立磁盘。
 
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 almaz megamaze phenix` 验证 Almaz 采集和射击、MegaMaze 各玩法的初始画面和操作、Phoenix 帮助、暂停、弹药及胜利界面。三款程序可在含原版源码的工作区运行各自的 `tools/gen-应用名.py --check`，确认提交的资源与转换结果一致。
+
+`rdsave` 用例在 128 MiB 内存下启动。源盘预置 Docky 配置，避免第一次进入桌面自动写入配置。测试先尝试保存到源盘，再导出到另一块 FAT32 盘，逐字节比较整个镜像，包括空闲扇区。
+
 `python3 tests/stage2-blk/check-image-runs.py` 覆盖 RAM 盘连续和分段访问、跨段写入及导出。配合 `python3 tests/stage2-mm/check.py` 检查 BootInfo 中分段地址的范围、类型、对齐和重叠。
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 arkanoid invaders` 在 QEMU 中检查 Arkanoid 的挡板边界、砖块变化、四次发球、姓名编辑、重开及 FAT32 成绩重载。Invaders 以原版 GIF 像素校验菜单、敌阵、移动、发射和暂停，宿主用例另查八组阵型、计分、关卡切换及榜单编码。
