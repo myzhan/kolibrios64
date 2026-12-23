@@ -2276,6 +2276,8 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 soko freecell solitare codemaster` 可并行复验。Soko 先用宿主 C 编译器检查三种规则、异常输入和全部 66 个关卡集，再用 QEMU 核对原版皮肤、翻页、推箱、重开、输入文件名和 Microban 第一关通关。镜像检查逐字节比对各个数据文件。
 
+`python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 heliothryx marble` 检查两个共用 RS 运行库的游戏。Heliothryx 用例识别菜单高亮条、缩放、生命值和弹药条，覆盖射击、弹药恢复、暂停、继续、退出，并检查 AC97 录音的采样率和波形。
+
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 fridge klavisha` 在宿主检查课件边界、换行、错误和速度统计。QEMU 验证普通及压缩课件、俄语输入、重试和游戏中心启动，并对照原始图片检查 Fridge 的翻转、通关、重开和退出。
 
 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 checkers` 先在宿主交叉检查走法生成和执行，包括开局、连吃、反吃、升王、电脑应手、棋谱分支和 32 局固定种子的随机走子。QEMU 识别 24 枚棋子，验证鼠标走子、电脑合法应手、棋谱前后翻看、旋转、新局、双人模式和 `-ssf` 曲面棋盘。

@@ -74,6 +74,7 @@ NATIVE = {
     '/k/3d/3dsheart': '3DSHEART',
     'setup': 'SETUP',
     'skincfg': 'SKINCFG',
+    '/kg/heliothryx': 'HELIOTHRYX',
     '/kg/marblematch3': 'MARBLE',
     'games/numbers': 'NUMBERS',
     'games/foxhunt': 'FOXHUNT',

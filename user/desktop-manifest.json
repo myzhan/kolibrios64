@@ -648,6 +648,8 @@
     "/KOLIBRIOS/GAMES/FREECELL": "build/user-freecell/classic.bin",
     "/SYS/GAMES/FREECELL": "build/user-freecell/freecell.bin",
     "/KOLIBRIOS/GAMES/MARBLEMATCH3": "build/user-marble/marble.bin",
+    "/PROGRAMS/HELIOTHRYX.BIN": "build/user-heliothryx/heliothryx.bin",
+    "/KOLIBRIOS/GAMES/HELIOTHRYX": "build/user-heliothryx/heliothryx.bin",
     "/PROGRAMS/MARBLE.BIN": "build/user-marble/marble.bin",
     "/PROGRAMS/NSIDER.BIN": "build/user-nsider/nsider.bin",
     "/KOLIBRIOS/GAMES/NSIDER": "build/user-nsider/nsider.bin",
