@@ -53,7 +53,12 @@ void DrawWindow()
         dl_button(189,dir_button);
         dl_button(363,new_button);
     } else if (Downloading()) dl_button(189,cancel_button);
-    else dl_button(189,speed_test ? speed_button : start_button);
+    else if (speed_test) dl_button(189,speed_button);
+    else {
+        dl_button(15,"Save as...  F2");
+        dl_button(189,start_button);
+        dl_button(363,"Folder...  F3");
+    }
 
     if (proxy_address[0] && dl_scheme()==2) dl_text(423,1,0x894300,#proxy_label);
     dl_box(15,137,496,0xffffff,1);
@@ -63,7 +68,7 @@ void DrawWindow()
         dl_text(15,171,0,#speed_keys);
     } else {
         dl_text(15,147,0,#save_label);
-        dl_path(explicit_path[0] ? explicit_path : save_dir);
+        dl_path(phase==COMPLETE ? destination : explicit_path[0] ? explicit_path : save_dir);
         dl_box(15,173,14,0x808080,14);
         dl_box(16,174,12,0xffffff,12);
         if (autoclose) dl_text(18,171,0,#check_text);

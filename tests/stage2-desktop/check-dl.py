@@ -135,10 +135,10 @@ def check(art, disk):
         for c in value:
             desktop.key(keys.get(c,c))
 
-    def label(value):
-        expected = helpers['runtime']['glyph_line'](value,bytes(3),bytes.fromhex('eaeaea'))
+    def label(value, x=195, y=258, ink='000000', bg='eaeaea'):
+        expected = helpers['runtime']['glyph_line'](value,bytes.fromhex(ink),bytes.fromhex(bg))
         size = len(value)*24
-        start = 3*(258*1024+195)
+        start = 3*(y*1024+x)
         desktop.wait(value,lambda f:all(f[start+y*3072:start+y*3072+size] ==
                      expected[y*size:(y+1)*size] for y in range(16)))
 
@@ -148,6 +148,15 @@ def check(art, disk):
         border = bytes.fromhex('808080')
         row = border + bytes.fromhex(color)*width + bytes.fromhex('ffffff')*(494-width) + border
         desktop.wait('progress '+color, lambda f: f[start:start+len(row)] == row)
+
+    def toggle_close(checked):
+        desktop.click(202,364)
+        desktop.move(810,500)
+        # The interior of the checkbox is white except for a black "x".
+        def state(frame):
+            return any(bytes(3) in frame[at:at+36] for y in range(358,370)
+                       for at in [3*(y*1024+196)])
+        desktop.wait('autoclose '+str(checked),lambda f:state(f)==checked)
 
     def command(args):
         desktop.click(32,754)
@@ -193,6 +202,8 @@ def check(art, disk):
             desktop.key('ret')
             assert peer.first_started.wait(10)
             progress('297ffd',32*494//len(payload))
+            toggle_close(True)
+            toggle_close(False)
             # Both transfers stage the same absent name; the second wins.
             command('-i '+url+'/second')
             stored('@/TITLE.BIN',payload[::-1])
@@ -200,6 +211,42 @@ def check(art, disk):
             stored('@/1_TITLE.BIN',payload)
             label('Download completed succesfully.')
             progress('74da00')
+            label('/Downloads/1_title.bin',303,331)
+
+            # Saving under a user-selected name wins over Content-Disposition.
+            desktop.key('n')
+            label('Ready to download ^_^')
+            type_text(url+'/explicit')
+            desktop.key('f2')
+            desktop.wait('Save file picker', lambda f:any(
+                helpers['runtime']['caption_at'](f,'Save file',x,y)
+                for x,y in ((200,204),(328,324),(328,320))))
+            desktop.key('f4')
+            type_text('my dl.txt')
+            desktop.key('ret')
+            label('/my dl.txt',303,331)
+            desktop.key('f3')
+            desktop.wait('Folder picker', lambda f:any(
+                helpers['runtime']['caption_at'](f,'Choose folder',x,y)
+                for x,y in ((200,204),(328,324),(328,320))))
+            desktop.key('esc')
+            label('/my dl.txt',303,331)
+            desktop.key('ret')
+            stored('/my dl.txt',b'explicit')
+            label('Download completed succesfully.')
+            desktop.click(440,297)
+            desktop.move(810,500)
+            desktop.wait('Show in Eolite',lambda f:helpers['runtime']['caption_at'](
+                f,'Eolite File Manager 5.34',108,34))
+            desktop.key('f1')
+            label('/my dl.txt',119,255,'e9edf2','263b4c')
+            desktop.key('esc')
+            desktop.key('esc')
+            label('Download completed succesfully.')
+            desktop.key('ret')
+            label('my dl.txt',158,150,'000000','ffffff')
+            desktop.key('esc')
+            label('Download completed succesfully.')
             command('-i '+url+'/explicit|/fixed.bin')
             stored('/FIXED.BIN',b'explicit')
             command('-i '+url+'/short|/fixed.bin')
@@ -246,7 +293,7 @@ def check(art, disk):
         finally:
             peer.finish_first.set()
             peer.shutdown()
-    print('PASS: Downloader menu, redirect, attachment name, concurrent staged collision, silent explicit output, incomplete response rollback, chunked speed test, retry and ZIP extraction')
+    print('PASS: Downloader menu, Save As, Eolite selection, associated Open, autoclose, redirect, attachment name, concurrent staged collision, silent explicit output, incomplete response rollback, chunked speed test, retry and ZIP extraction')
 
 
 if __name__ == '__main__':

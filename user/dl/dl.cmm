@@ -4,7 +4,8 @@
 #include "timing.cmm"
 #include "storage.cmm"
 
-enum { BTN_EXIT=1, BTN_START, BTN_STOP, BTN_DIR, BTN_RUN, BTN_NEW, BTN_FOLDER };
+enum { BTN_EXIT=1, BTN_START, BTN_STOP, BTN_DIR, BTN_RUN, BTN_NEW, BTN_FOLDER, BTN_SAVE_AS };
+static int choosing_file;
 enum { IDLE=0, RESOLVE=2, RECEIVING=4, COMPLETE=5, FAILED=6 };
 enum { KEY_EVENT=1, POINTER_EVENT=2, PIPE_READ=128, STREAM_READ=2097152 };
 
@@ -146,13 +147,24 @@ void ProcessButtonClick(int id)
             dl_copy(url,http_prefix);
             InitDownload();
             break;
-        case BTN_DIR: dl_folder(); break;
-        case BTN_RUN: dl_open(); break;
+        case BTN_DIR:
+            // Eolite highlights the saved file, including a collision prefix.
+            if (dl_launch("/SYS/File Managers/Eolite",destination)<0) dl_folder();
+            break;
+        case BTN_RUN:
+            // Only user-initiated Open uses the full application dispatcher.
+            if (dl_launch("/SYS/@OPEN",destination)<0) dl_open();
+            break;
+        case BTN_SAVE_AS:
         case BTN_FOLDER:
-            if (phase==IDLE && !speed_test) {
+            if ((phase==IDLE || phase==FAILED) && !speed_test && !dialog_pid) {
                 control_down=0;
-                dl_browse();
-            } else MonitorProgress();
+                choosing_file=id==BTN_SAVE_AS;
+                if ((choosing_file ? dl_save_as() : dl_browse())<0) {
+                    message=(addr)"Cannot open the destination dialog.";
+                    DrawWindow();
+                }
+            }
             break;
     }
 }
@@ -167,6 +179,7 @@ void ProcessKeyPress()
         if (scan==0x1c) ProcessButtonClick(speed_test ? BTN_START : BTN_RUN);
         if (scan==0x31) ProcessButtonClick(BTN_NEW);
     } else if (phase!=IDLE && phase!=FAILED) MonitorProgress();
+    else if (scan==0x3c) ProcessButtonClick(BTN_SAVE_AS);
     else if (scan==0x3d) ProcessButtonClick(BTN_FOLDER);
     else if (scan==0x1c) ProcessButtonClick(BTN_START);
     else {
@@ -193,18 +206,25 @@ void ProcessMouse()
             if (x>=363 && x<512) ProcessButtonClick(BTN_NEW);
             return;
         }
+        if (!speed_test && !Downloading()) {
+            if (x>=15 && x<164) ProcessButtonClick(BTN_SAVE_AS);
+            if (x>=363 && x<512) ProcessButtonClick(BTN_FOLDER);
+        }
         if (x>=189 && x<338) {
             ProcessButtonClick(Downloading() ? BTN_STOP : BTN_START);
             return;
         }
     }
-    if (y>=145 && !speed_test && phase==IDLE) {
-        if (y<168) ProcessButtonClick(BTN_FOLDER);
-        else {
+    if (!speed_test && phase!=COMPLETE && x>=15 && x<511) {
+        if (y>=145 && y<168 && !Downloading()) {
+            ProcessButtonClick(BTN_FOLDER);
+            return;
+        }
+        // Original autoclose.click stays enabled during a transfer.
+        if (y>=168 && y<195) {
             autoclose^=1;
             DrawWindow();
         }
-        return;
     }
     MonitorProgress();
 }
@@ -231,12 +251,19 @@ void main(char *param)
 
     loop() {
         if (dialog_pid && dl_poll_dialog()) {
-            dl_copy(save_dir,dialog_path);
-            explicit_path[0]=0;
+            // Both pickers use the same private pipe. Cancel or malformed
+            // output must leave the previous destination untouched.
+            if (choosing_file) dl_copy(explicit_path,dialog_path);
+            else {
+                dl_copy(save_dir,dialog_path);
+                explicit_path[0]=0;
+            }
+            phase=IDLE;
+            message=#ready_text;
             DrawWindow();
             continue;
         }
-        dword mask=silent ? 0 : KEY_EVENT | POINTER_EVENT;
+        dword mask=(silent || dialog_pid) ? 0 : KEY_EVENT | POINTER_EVENT;
         long timeout=-1;
         if (dialog_pid || Downloading()) {
             timeout=2;

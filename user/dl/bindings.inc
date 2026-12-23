@@ -66,6 +66,7 @@ dl_bind dl_http_error, download_http_error, native
 dl_bind dl_unpack, unpack_zip, native
 dl_bind dl_open, open_result, native
 dl_bind dl_browse, open_folder_dialog, native
+dl_bind dl_save_as, open_save_dialog, native
 dl_bind dl_poll_dialog, poll_file_dialog, native
 dl_bind dl_folder, show_folder, native
 dl_bind dl_place, place_window, native
@@ -81,6 +82,14 @@ dl_bind dl_copy, copy_bounded_text, path
 dl_bind dl_position, http_field_position, column
 dl_bind dl_read_key, http_read_key, key
 dl_bind dl_edit, http_field_key, edit
+
+dl_launch:
+        mov     rdx,rsi
+        mov     rsi,rdi
+        mov     edi,PROCESS_SPAWN_CHECKED
+        mov     eax,10
+        syscall
+        ret
 
 dl_exit:
         xor     eax,eax
