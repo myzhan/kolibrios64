@@ -107,6 +107,14 @@ blit:
         mov     eax,1
         syscall
         ret
+text_to:
+        mov     r9,rdi
+        mov     r10,rcx
+        xor     r8d,r8d
+        mov     edi,159
+        mov     eax,13
+        syscall
+        ret
 
 LibGUIversion:
         mov eax,91025
@@ -133,23 +141,22 @@ DestroyControl:
         xor eax,eax
         ret
 SetControlSizeRequest:
-        mov [rdi+56], esi
-        mov [rdi+60], edx
+        xor eax,eax
         ret
 GetControlSizeX:
-        mov eax, [rdi+56]
+        xor eax,eax
         ret
 GetControlSizeY:
-        mov eax, [rdi+60]
+        xor eax,eax
         ret
 SetControlNewPosition:
         xor eax,eax
         ret
 GetControlPositionX:
-        mov eax, [rdi+48]
+        xor eax,eax
         ret
 GetControlPositionY:
-        mov eax, [rdi+52]
+        xor eax,eax
         ret
 SetFocuse:
         xor eax,eax
@@ -235,7 +242,6 @@ LoadFont:
 FreeFont:
         xor eax,eax
         ret
-
 times ((-($-base)) and 4095) db 0
 image_end:
 assert image_end-base <= LIBRARY_MAX_BYTES

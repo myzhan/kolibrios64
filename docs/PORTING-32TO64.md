@@ -9151,7 +9151,7 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 
 新增 `/LIB/LIBGUI.K64` 和原版 43 个符号的加载入口，供应用迁移阶段解析库路径。窗口和控件行为仍在逐项接入 64 位桌面组件，当前版本不宣称完成 libGUI 的功能等价。
 
-## 64. libmpg123 音频库
+## 1107. libmpg123 音频库
 
 - **32 位做法**：`programs/develop/libraries/libmpg123` 通过 newlib DLL ABI
   链接完整 mpg123 1.15 解码器，并包含 32 位 MMX、3DNow 和 SSE 汇编路径。
@@ -9167,3 +9167,14 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 - **证据文件**：`user/libmpg123/library.c`、`library.asm`、`generate.py`、
   `check.c`、`README.md`；宿主验证使用 `user/minimp3/mono.mp3` 和
   `stereo.mp3`，两组 PCM 均与独立参考解码逐字节匹配。
+
+## 1108. ELIZA 对话程序
+
+- **32 位做法**：`programs/games/eliza/eliza.asm` 使用 32 位控制台库、颜色和
+  光标例程，按关键词表选择 29 组回复，并通过十页回复轮换避免重复。
+- **64 位做法**：`user/eliza` 的生成脚本从原始源自动提取关键词、回复文本和
+  轮换表。`eliza.c` 通过 K64 控制台 ABI 实现首匹配、代词反射、退格编辑、
+  多轮输入和 `bye` 退出，`eliza.asm` 提供 K64APP01 入口。
+- **证据文件**：`user/eliza/generate.py`、`eliza.c`、`eliza.asm`、`check.py`、
+  `README.md`。宿主测试覆盖问候、关键词回复、代词替换、分页轮换、输入编辑
+  和退出，fasm2 汇编产物为 10.8 KiB。

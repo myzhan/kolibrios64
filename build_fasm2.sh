@@ -300,6 +300,8 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         mkdir -p "$root/build/user-sortdir"
         assemble user/sortdir/library.asm "$root/build/user-sortdir/sort.k64"
         assemble user/sortdir/sortdir.asm "$root/build/user-sortdir/sortdir.bin"
+        mkdir -p "$root/build/user-eliza"
+        assemble user/eliza/eliza.asm "$root/build/user-eliza/eliza.bin"
         mkdir -p "$root/build/user-utils"
         assemble user/utils/library.asm "$root/build/user-utils/utils.k64"
         assemble user/utils/utils.asm "$root/build/user-utils/utils.bin"

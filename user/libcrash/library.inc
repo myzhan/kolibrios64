@@ -265,14 +265,9 @@ crash_LBB3_5:
 crash_LBB3_6:
         cmp rax, 8
         je crash_LBB3_10
-        mov cl, byte[r14 + 4*rax + 3]
-        mov byte[rbx + 4*rax], cl
-        mov cl, byte[r14 + 4*rax + 2]
-        mov byte[rbx + 4*rax + 1], cl
-        mov cl, byte[r14 + 4*rax + 1]
-        mov byte[rbx + 4*rax + 2], cl
-        mov cl, byte[r14 + 4*rax]
-        mov byte[rbx + 4*rax + 3], cl
+        mov ecx, dword[r14 + 4*rax]
+        bswap ecx
+        mov dword[rbx + 4*rax], ecx
         inc rax
         jmp crash_LBB3_6
 crash_LBB3_10:
@@ -282,41 +277,57 @@ crash_LBB3_10:
         pop r15
         pop rbp
         ret
-sha256_oneshot:
+sha2_256_init:
         push rbp
         mov rbp, rsp
-        push r15
-        push r14
-        push rbx
-        sub rsp, 40
-        mov r14, rdx
-        mov r15, rsi
-        mov rbx, rdi
-        call sha256_init
-        mov rdi, rbx
-        mov rsi, r15
-        mov rdx, r14
-        call sha256_update
-        lea rsi, [rbp - 64]
-        mov rdi, rbx
-        call sha256_finish
-        xor eax, eax
-crash_LBB4_1:
-        cmp rax, 32
-        je crash_LBB4_2
-        mov cl, byte[rbp + rax - 64]
-        mov byte[rbx + rax], cl
-        inc rax
-        jmp crash_LBB4_1
-crash_LBB4_2:
-        add rsp, 40
-        pop rbx
-        pop r14
-        pop r15
+        pop rbp
+        jmp sha256_init
+sha2_256_update:
+        push rbp
+        mov rbp, rsp
+        pop rbp
+        jmp sha256_update
+sha2_256_finish:
+        push rbp
+        mov rbp, rsp
+        mov rsi, rdi
+        pop rbp
+        jmp sha256_finish
+        align 16
+crash_LCPI7_0:
+        dd 3238371032
+        dd 914150663
+        dd 812702999
+        dd 4144912697
+crash_LCPI7_1:
+        dd 4290775857
+        dd 1750603025
+        dd 1694076839
+        dd 3204075428
+sha2_224_init:
+        push rbp
+        mov rbp, rsp
+        movaps xmm0, dqword[crash_LCPI7_0]
+        movups dqword[rdi], xmm0
+        movaps xmm0, dqword[crash_LCPI7_1]
+        movups dqword[rdi + 16], xmm0
+        and qword[rdi + 32], 0
+        and dword[rdi + 104], 0
         pop rbp
         ret
+sha2_224_update:
+        push rbp
+        mov rbp, rsp
+        pop rbp
+        jmp sha256_update
+sha2_224_finish:
+        push rbp
+        mov rbp, rsp
+        mov rsi, rdi
+        pop rbp
+        jmp sha256_finish
         align 16
-crash_LCPI5_0:
+crash_LCPI10_0:
         dd 1732584193
         dd 4023233417
         dd 2562383102
@@ -324,7 +335,7 @@ crash_LCPI5_0:
 md5_init:
         push rbp
         mov rbp, rsp
-        movaps xmm0, dqword[crash_LCPI5_0]
+        movaps xmm0, dqword[crash_LCPI10_0]
         movups dqword[rdi], xmm0
         and qword[rdi + 16], 0
         and dword[rdi + 88], 0
@@ -347,37 +358,37 @@ md5_update:
         lea r12, [rdi + 24]
         push 64
         pop r13
-crash_LBB6_1:
+crash_LBB11_1:
         test rbx, rbx
-        je crash_LBB6_6
+        je crash_LBB11_6
         mov eax, r13d
         sub eax, dword[r14 + 88]
         cmp rbx, rax
         cmovb rax, rbx
         xor ecx, ecx
-crash_LBB6_3:
+crash_LBB11_3:
         cmp rax, rcx
-        je crash_LBB6_4
+        je crash_LBB11_4
         mov dl, byte[r15 + rcx]
         mov esi, dword[r14 + 88]
         add esi, ecx
         mov byte[r14 + rsi + 24], dl
         inc rcx
-        jmp crash_LBB6_3
-crash_LBB6_4:
+        jmp crash_LBB11_3
+crash_LBB11_4:
         mov ecx, dword[r14 + 88]
         add ecx, eax
         mov dword[r14 + 88], ecx
         add r15, rax
         sub rbx, rax
         cmp ecx, 64
-        jne crash_LBB6_1
+        jne crash_LBB11_1
         mov rdi, r14
         mov rsi, r12
         call md5_x
         and dword[r14 + 88], 0
-        jmp crash_LBB6_1
-crash_LBB6_6:
+        jmp crash_LBB11_1
+crash_LBB11_6:
         add rsp, 8
         pop rbx
         pop r12
@@ -399,14 +410,14 @@ md5_x:
         mov r9d, dword[rdi + 4]
         mov edx, dword[rdi + 12]
         xor eax, eax
-crash_LBB7_1:
+crash_LBB12_1:
         cmp rax, 16
-        je crash_LBB7_2
+        je crash_LBB12_2
         mov ecx, dword[rsi + 4*rax]
         mov dword[rbp + 4*rax - 144], ecx
         inc rax
-        jmp crash_LBB7_1
-crash_LBB7_2:
+        jmp crash_LBB12_1
+crash_LBB12_2:
         mov qword[rbp - 208], rdi
         mov esi, dword[rdi + 8]
         mov eax, esi
@@ -738,10 +749,10 @@ crash_LBB7_2:
         lea r11, [md5_x.md5c3]
         lea rbx, [md5_x.sh3]
         xor r14d, r14d
-crash_LBB7_3:
+crash_LBB12_3:
         mov r9d, r15d
         cmp r14, 16
-        je crash_LBB7_4
+        je crash_LBB12_4
         mov edi, eax
         xor edi, r9d
         xor edi, esi
@@ -764,17 +775,17 @@ crash_LBB7_3:
         mov eax, esi
         mov esi, r8d
         mov r8d, r9d
-        jmp crash_LBB7_3
-crash_LBB7_4:
+        jmp crash_LBB12_3
+crash_LBB12_4:
         xor edx, edx
         lea r10, [md5_x.q4]
         lea r11, [md5_x.md5c4]
         lea rbx, [md5_x.sh4]
         xor r15d, r15d
-crash_LBB7_5:
+crash_LBB12_5:
         mov r14d, r9d
         cmp r15, 16
-        je crash_LBB7_9
+        je crash_LBB12_9
         mov ecx, r14d
         not ecx
         or ecx, esi
@@ -798,8 +809,8 @@ crash_LBB7_5:
         mov eax, esi
         mov esi, edi
         mov r8d, r14d
-        jmp crash_LBB7_5
-crash_LBB7_9:
+        jmp crash_LBB12_5
+crash_LBB12_9:
         add r8d, dword[rbp - 184]
         mov rcx, qword[rbp - 208]
         mov dword[rcx], r8d
@@ -822,128 +833,50 @@ md5_finish:
         mov rbp, rsp
         push r15
         push r14
-        push r12
         push rbx
-        mov rbx, rsi
-        mov r14, rdi
+        push rax
+        mov rbx, rdi
         mov eax, dword[rdi + 88]
-        lea r15, [rdi + 24]
-        mov r12b, -128
-crash_LBB8_1:
+        lea r14, [rdi + 24]
+        mov r15b, -128
+crash_LBB13_1:
         mov ecx, eax
-        mov byte[r15 + rcx], r12b
-        xor r12d, r12d
+        mov byte[r14 + rcx], r15b
+        xor r15d, r15d
         cmp eax, 63
-        je crash_LBB8_11
+        je crash_LBB13_6
         cmp eax, 55
         lea eax, [rax + 1]
-        jne crash_LBB8_1
-        jmp crash_LBB8_3
-crash_LBB8_11:
-        mov rdi, r14
-        mov rsi, r15
+        jne crash_LBB13_1
+        jmp crash_LBB13_3
+crash_LBB13_6:
+        mov rdi, rbx
+        mov rsi, r14
         call md5_x
         xor eax, eax
-        jmp crash_LBB8_1
-crash_LBB8_3:
-        mov rax, qword[r14 + 16]
-        lea rdx, [r14 + 80]
+        jmp crash_LBB13_1
+crash_LBB13_3:
+        mov rax, qword[rbx + 16]
+        lea rdx, [rbx + 80]
         xor ecx, ecx
-crash_LBB8_4:
+crash_LBB13_4:
         cmp rcx, 64
-        je crash_LBB8_5
+        je crash_LBB13_7
         mov rsi, rax
         shr rsi, cl
         mov byte[rdx], sil
         add rcx, 8
         inc rdx
-        jmp crash_LBB8_4
-crash_LBB8_5:
-        mov rdi, r14
-        mov rsi, r15
-        call md5_x
-        xor eax, eax
-crash_LBB8_6:
-        cmp rax, 4
-        je crash_LBB8_13
-        xor ecx, ecx
-        mov rdx, rbx
-crash_LBB8_8:
-        cmp rcx, 32
-        je crash_LBB8_9
-        mov esi, dword[r14 + 4*rax]
-        shr esi, cl
-        mov byte[rdx], sil
-        inc rdx
-        add rcx, 8
-        jmp crash_LBB8_8
-crash_LBB8_9:
-        inc rax
-        add rbx, 4
-        jmp crash_LBB8_6
-crash_LBB8_13:
+        jmp crash_LBB13_4
+crash_LBB13_7:
+        mov rdi, rbx
+        mov rsi, r14
+        add rsp, 8
         pop rbx
-        pop r12
         pop r14
         pop r15
         pop rbp
-        ret
-        align 16
-crash_LCPI9_0:
-        dd 1732584193
-        dd 4023233417
-        dd 2562383102
-        dd 271733878
-md5_oneshot:
-        push rbp
-        mov rbp, rsp
-        push rbx
-        push rax
-        mov rbx, rdi
-        movaps xmm0, dqword[crash_LCPI9_0]
-        movups dqword[rdi], xmm0
-        and qword[rdi + 16], 0
-        and dword[rdi + 88], 0
-        call md5_update
-        mov rdi, rbx
-        mov rsi, rbx
-        add rsp, 8
-        pop rbx
-        pop rbp
-        jmp md5_finish
-crc32_oneshot:
-        push rbp
-        mov rbp, rsp
-        push -1
-        pop rax
-        push 8
-        pop rcx
-crash_LBB10_2:
-        sub rdx, 1
-        jb crash_LBB10_6
-        movzx r8d, byte[rsi]
-        xor eax, r8d
-        mov r8d, ecx
-crash_LBB10_4:
-        sub r8d, 1
-        jb crash_LBB10_1
-        mov r9d, eax
-        shr r9d, 1
-        and eax, 1
-        neg eax
-        and eax, -306674912
-        xor eax, r9d
-        jmp crash_LBB10_4
-crash_LBB10_1:
-        inc rsi
-        jmp crash_LBB10_2
-crash_LBB10_6:
-        not eax
-        mov ecx, eax
-        bswap ecx
-        mov dword[rdi], ecx
-        pop rbp
-        ret
+        jmp md5_x
 crc32_init:
         push rbp
         mov rbp, rsp
@@ -956,26 +889,26 @@ crc32_update:
         mov eax, dword[rdi]
         push 8
         pop rcx
-crash_LBB12_2:
+crash_LBB15_2:
         sub rdx, 1
-        jb crash_LBB12_6
+        jb crash_LBB15_6
         movzx r8d, byte[rsi]
         xor eax, r8d
         mov r8d, ecx
-crash_LBB12_4:
+crash_LBB15_4:
         sub r8d, 1
-        jb crash_LBB12_1
+        jb crash_LBB15_1
         mov r9d, eax
         shr r9d, 1
         and eax, 1
         neg eax
         and eax, -306674912
         xor eax, r9d
-        jmp crash_LBB12_4
-crash_LBB12_1:
+        jmp crash_LBB15_4
+crash_LBB15_1:
         inc rsi
-        jmp crash_LBB12_2
-crash_LBB12_6:
+        jmp crash_LBB15_2
+crash_LBB15_6:
         mov dword[rdi], eax
         pop rbp
         ret
@@ -984,15 +917,97 @@ crc32_finish:
         mov rbp, rsp
         mov eax, dword[rdi]
         not eax
-        mov dword[rsi], eax
+        bswap eax
+        mov dword[rdi], eax
         pop rbp
         ret
-libcrash_stub:
+crc32_oneshot:
         push rbp
         mov rbp, rsp
-        xor eax, eax
+        push rbx
+        push rax
+        mov rbx, rdi
+        or dword[rdi], -1
+        call crc32_update
+        mov eax, dword[rbx]
+        not eax
+        bswap eax
+        mov dword[rbx], eax
+        add rsp, 8
+        pop rbx
         pop rbp
         ret
+        align 16
+crash_LCPI18_0:
+        dd 1732584193
+        dd 4023233417
+        dd 2562383102
+        dd 271733878
+md5_oneshot:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov rbx, rdi
+        movaps xmm0, dqword[crash_LCPI18_0]
+        movups dqword[rdi], xmm0
+        and qword[rdi + 16], 0
+        and dword[rdi + 88], 0
+        call md5_update
+        mov rdi, rbx
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp md5_finish
+sha2_224_oneshot:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        mov rbx, rdx
+        mov r14, rsi
+        mov r15, rdi
+        call sha2_224_init
+        mov rdi, r15
+        mov rsi, r14
+        mov rdx, rbx
+        call sha256_update
+        mov rdi, r15
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        jmp sha2_224_finish
+sha2_256_oneshot:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        mov rbx, rdx
+        mov r14, rsi
+        mov r15, rdi
+        call sha256_init
+        mov rdi, r15
+        mov rsi, r14
+        mov rdx, rbx
+        call sha256_update
+        mov rdi, r15
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        jmp sha2_256_finish
+sha256_oneshot:
+        push rbp
+        mov rbp, rsp
+        pop rbp
+        jmp sha2_256_oneshot
         align 16
 K:
         dd 1116352408
