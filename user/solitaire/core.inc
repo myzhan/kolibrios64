@@ -107,52 +107,59 @@ cmm_LBB1_12:
 restart:
         push rbp
         mov rbp, rsp
+        push r15
         push r14
+        push r12
         push rbx
-        push 1
-        pop rsi
-        lea rdi, [piles]
-        mov r8b, 1
-        xor r9d, r9d
-        lea r10, [counts]
+        mov sil, 1
+        xor edi, edi
+        lea r8, [counts]
         push 13
-        pop r11
-        xor eax, eax
-cmm_LBB2_2:
-        cmp rax, 7
-        je cmm_LBB2_6
-        lea rbx, [rax + 1]
-        mov dword[r10 + 4*rax], ebx
-        mov ecx, r9d
+        pop r9
+        lea r10, [piles]
+        lea r11, [colors]
+        xor ebx, ebx
         xor r14d, r14d
+cmm_LBB2_2:
+        cmp r14, 7
+        je cmm_LBB2_6
+        lea r15, [r14 + 1]
+        mov dword[r8 + 4*r14], r15d
+        mov ecx, edi
+        xor r12d, r12d
 cmm_LBB2_4:
         mov eax, ecx
         xor edx, edx
-        div r11d
-        cmp rsi, r14
+        div r9d
+        cmp r15, r12
         je cmm_LBB2_1
         imul eax, eax, 13
-        mov edx, r8d
+        mov edx, esi
         sub dl, al
         movzx eax, dl
-        add eax, r14d
-        mov byte[rdi + r14], al
-        inc r14
+        add eax, r12d
+        lea rdx, [rbx + r12]
+        mov byte[r10 + rdx], al
+        lea eax, [r14 + r12]
+        and al, 1
+        mov byte[r11 + rdx], al
+        inc r12
         inc ecx
         jmp cmm_LBB2_4
 cmm_LBB2_1:
-        inc rsi
-        add rdi, 6
-        add r8b, 3
-        add r9d, 3
-        mov rax, rbx
+        add rbx, 6
+        add sil, 3
+        add edi, 3
+        mov r14, r15
         jmp cmm_LBB2_2
 cmm_LBB2_6:
         and dword[sel], 0
         and dword[held], 0
         and dword[score], 0
         pop rbx
+        pop r12
         pop r14
+        pop r15
         pop rbp
         ret
 move_card:
@@ -163,31 +170,64 @@ move_card:
         pop rcx
         cdq
         idiv ecx
-        mov eax, dword[held]
-        movsxd rsi, edx
-        lea rdi, [counts]
-        movsxd rdx, dword[rdi + 4*rsi]
-        test eax, eax
-        je cmm_LBB3_3
-        xor ecx, ecx
-        cmp edx, 6
-        jge cmm_LBB3_5
-        lea r8d, [rdx + 1]
-        mov dword[rdi + 4*rsi], r8d
-        imul rsi, rsi, 6
-        lea rdi, [piles]
-        add rdi, rsi
-        mov byte[rdx + rdi], al
-        add dword[score], 5
-        jmp cmm_LBB3_5
-cmm_LBB3_3:
+        mov esi, dword[held]
+        movsxd rax, edx
+        lea rcx, [counts]
+        movsxd rdx, dword[rcx + 4*rax]
+        test esi, esi
+        je cmm_LBB3_1
         test edx, edx
-        je cmm_LBB3_6
-        push 1
-        pop rcx
-cmm_LBB3_5:
-        mov dword[held], ecx
-cmm_LBB3_6:
+        je cmm_LBB3_7
+        imul r9, rax, 6
+        lea rdi, [piles]
+        add rdi, r9
+        movzx r8d, byte[rdx + rdi - 1]
+        lea r10d, [rsi + 1]
+        cmp r10d, r8d
+        jne cmm_LBB3_10
+        lea r10, [rdx - 1]
+        lea r8, [colors]
+        add r8, r9
+        movzx r10d, byte[r10 + r8]
+        mov r9d, dword[held_color]
+        cmp r9d, r10d
+        je cmm_LBB3_10
+        mov byte[rdx + rdi], sil
+        lea esi, [rdx + 1]
+        mov dword[rcx + 4*rax], esi
+        add dword[score], 5
+        mov byte[rdx + r8], r9b
+        jmp cmm_LBB3_9
+cmm_LBB3_1:
+        test edx, edx
+        je cmm_LBB3_10
+        mov rsi, rdx
+        dec rsi
+        imul rdi, rax, 6
+        lea r8, [piles]
+        add r8, rdi
+        movzx r8d, byte[rdx + r8 - 1]
+        mov dword[held], r8d
+        lea r8, [colors]
+        add r8, rdi
+        movzx edx, byte[rdx + r8 - 1]
+        mov dword[held_color], edx
+        mov dword[rcx + 4*rax], esi
+        jmp cmm_LBB3_10
+cmm_LBB3_7:
+        cmp esi, 13
+        jne cmm_LBB3_10
+        imul rdx, rax, 6
+        lea rsi, [piles]
+        mov byte[rdx + rsi], 13
+        mov sil, byte[held_color]
+        mov dword[rcx + 4*rax], 1
+        lea rax, [colors]
+        add dword[score], 5
+        mov byte[rdx + rax], sil
+cmm_LBB3_9:
+        and dword[held], 0
+cmm_LBB3_10:
         pop rbp
         ret
 draw:
@@ -477,6 +517,9 @@ sel:
 held:
         dd 0
         align 4
+held_color:
+        dd 0
+        align 4
 score:
         dd 0
         align 16
@@ -484,6 +527,9 @@ counts:
         rb 28
         align 16
 piles:
+        rb 42
+        align 16
+colors:
         rb 42
         align 4
 cmm_dirty:

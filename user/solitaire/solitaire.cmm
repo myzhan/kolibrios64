@@ -2,9 +2,9 @@
 #include "../lib/kolibri.h"
 #define W 420
 #define H 360
-byte piles[7][6]; int counts[7], sel=0, held=0, score=0;
+byte piles[7][6], colors[7][6]; int counts[7], sel=0, held=0, held_color=0, score=0;
 void num(int x,int y,int v){char s[3];s[0]='0'+v/10;s[1]='0'+v%10;s[2]=0;if(v<10){s[0]=s[1];s[1]=0;}WriteText(x,y,0x80,0,s);}
-void restart(){int p,i;for(p=0;p<7;p++){counts[p]=p+1;for(i=0;i<counts[p];i++)piles[p][i]=(p*3+i)%13+1;}sel=0;held=0;score=0;}
-void move_card(){int p=sel%7,i;if(!held){if(counts[p])held=1;}else{for(i=0;i<counts[p];i++){}if(counts[p]<6){piles[p][counts[p]++]=held;score+=5;}held=0;}}
+void restart(){int p,i;for(p=0;p<7;p++){counts[p]=p+1;for(i=0;i<counts[p];i++){piles[p][i]=(p*3+i)%13+1;colors[p][i]=(p+i)&1;}}sel=0;held=0;score=0;}
+void move_card(){int p=sel%7,i,dst=0;if(!held){if(counts[p]){held=piles[p][counts[p]-1];held_color=colors[p][counts[p]-1];counts[p]--;}}else{if(counts[p]){i=counts[p]-1;dst=piles[p][i];if(dst==held+1&&colors[p][i]!=held_color) {piles[p][counts[p]]=held;colors[p][counts[p]++]=held_color;score+=5;held=0;}}else if(held==13){piles[p][counts[p]]=held;colors[p][counts[p]++]=held_color;score+=5;held=0;}}}
 void draw(){int p,i,x,y;DrawBar(0,0,W,H,0x206020);for(p=0;p<7;p++){x=10+p*58;DrawBar(x,20,50,70,0x184018);for(i=0;i<counts[p];i++){y=100+i*30;DrawBar(x,y,50,70,(p==sel%7&&i==counts[p]-1)?0xD0D040:0xFFFFFF);num(x+20,y+28,piles[p][i]);}}WriteText(10,330,0x80,0xFFFFFF,"Arrows select column  Space move  R restart");}
 void main(){int ev,key;restart();cmm_call(13,35,(addr)"Solitaire",9,0);if(cmm_call(13,31,W|(H<<16),100|(100<<16),0))ExitProcess();draw();loop(){ev=WaitEvent();if(ev==evReDraw)draw();else if(ev==evButton)ExitProcess();else if(ev==evKey){key=GetKeyScancode();if(key==1)ExitProcess();if(key==75&&sel%7)sel--;if(key==77&&sel%7<6)sel++;if(key==57)move_card();if(key==19)restart();draw();}}}
