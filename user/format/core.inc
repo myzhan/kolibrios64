@@ -1263,8 +1263,16 @@ cmm_LBB13_29:
         lea rdx, [_ZL5block]
         je cmm_LBB13_28
 cmm_LBB13_30:
+        xor eax, eax
+cmm_LBB13_31:
+        cmp rax, 65536
+        je cmm_LBB13_32
+        mov byte[rax + rdx], 0
+        inc rax
+        jmp cmm_LBB13_31
+cmm_LBB13_32:
         cmp rbx, qword[rbp - 88]
-        jle cmm_LBB13_31
+        jle cmm_LBB13_33
 cmm_LBB13_100:
         mov ecx, 65536
         push 11
@@ -1282,14 +1290,6 @@ cmm_LBB13_100:
         pop r15
         je cmm_LBB13_18
         jmp cmm_LBB13_101
-cmm_LBB13_31:
-        xor eax, eax
-cmm_LBB13_32:
-        cmp rax, 65536
-        je cmm_LBB13_33
-        mov byte[rax + rdx], 0
-        inc rax
-        jmp cmm_LBB13_32
 cmm_LBB13_33:
         mov r15d, dword[_ZL4disk.0]
         mov eax, dword[_ZL4disk.4]

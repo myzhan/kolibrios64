@@ -105,11 +105,11 @@ static int create_image(const char *path,const char *label) {
     int root=disk.start+RESERVED+2*disk.fat;
     for (int pos=0;pos<end;pos+=CHUNK) {
         if (cancelled(pos,end)) {rc=-1000;break;}
-        // All image sizes are whole MiB. Reuse the zero block after the root.
-        if (pos<=root+CHUNK) {
-            for (int i=0;i<CHUNK*SECTOR;i++) block[i]=0;
+        // Clear every chunk. The chunk containing the root label may not be
+        // reused for later data sectors, or metadata would be repeated.
+        for (int i=0;i<CHUNK*SECTOR;i++) block[i]=0;
+        if (pos<=root+CHUNK)
             for (int i=0;i<CHUNK;i++) sector(block+i*SECTOR,pos+i,label);
-        }
         rc=(int)cmm_call(11,7,(addr)block,CHUNK*SECTOR,0);
         if (rc) break;
     }
