@@ -257,28 +257,28 @@ cmm_LBB4_2:
 ReadIcon:
         push rbp
         mov rbp, rsp
-        push rbx
-        push rax
+        sub rsp, 16
         lea rsi, [cmm_L_str_8]
-        lea rbx, [rbp - 16]
+        lea rdx, [rbp - 8]
         push 8
         pop rcx
-        mov rdx, rbx
         call ReadField
+        xor ecx, ecx
         xor eax, eax
 cmm_LBB5_1:
-        movzx ecx, byte[rbx]
-        lea edx, [rcx - 48]
-        cmp dl, 9
-        ja cmm_LBB5_3
+        cmp rcx, 7
+        je cmm_LBB5_4
+        movzx edx, byte[rbp + rcx - 8]
+        lea esi, [rdx - 48]
+        cmp sil, 9
+        ja cmm_LBB5_4
         imul eax, eax, 10
-        add eax, ecx
+        inc rcx
+        add eax, edx
         add eax, -48
-        inc rbx
         jmp cmm_LBB5_1
-cmm_LBB5_3:
-        add rsp, 8
-        pop rbx
+cmm_LBB5_4:
+        add rsp, 16
         pop rbp
         ret
 DrawPackageIcon:
@@ -403,10 +403,16 @@ process_sections:
         lea ecx, [rsi - 64]
         mov al, 1
         cmp ecx, -63
-        jb cmm_LBB8_4
+        jb cmm_LBB8_7
+        movsxd rax, dword[select_list]
+        cmp rax, 127
+        jle cmm_LBB8_3
+        xor eax, eax
+cmm_LBB8_7:
+        ret
+cmm_LBB8_3:
         push rbp
         mov rbp, rsp
-        movsxd rax, dword[select_list]
         lea ecx, [rax + 1]
         mov dword[select_list], ecx
         mov ecx, esi
@@ -414,21 +420,20 @@ process_sections:
         shl rdx, 6
         xor r8d, r8d
         lea rsi, [ini_sections]
-cmm_LBB8_2:
+cmm_LBB8_4:
         cmp rcx, r8
-        je cmm_LBB8_3
+        je cmm_LBB8_6
         mov r9b, byte[rdi + r8]
         lea r10, [rdx + r8]
         mov byte[rsi + r10], r9b
         inc r8
-        jmp cmm_LBB8_2
-cmm_LBB8_3:
+        jmp cmm_LBB8_4
+cmm_LBB8_6:
         add rsi, rdx
         mov byte[rcx + rsi], 0
         cmp eax, 127
-        setl al
+        setne al
         pop rbp
-cmm_LBB8_4:
         ret
 GetIniData:
         push rbp

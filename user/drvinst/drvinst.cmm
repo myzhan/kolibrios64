@@ -38,6 +38,7 @@ const char *notice;
 byte process_sections(addr sec_name, int len)
 {
     if (len<1) || (len>=64) return 1;
+    if (select_list.count>=128) return 0;
     int row=select_list.count++;
     for (int i=0; i<len; i++) ini_sections[row][i]=((char *)sec_name)[i];
     ini_sections[row][len]=0;

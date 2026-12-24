@@ -71,7 +71,7 @@ int ReadIcon(addr section)
     char digits[8];
     int id=0, i=0;
     ReadField(section,"icon",#digits,sizeof(digits));
-    while (digits[i]>='0') && (digits[i]<='9') id=id*10+digits[i++]-'0';
+    while (i<sizeof(digits)-1) && (digits[i]>='0') && (digits[i]<='9') id=id*10+digits[i++]-'0';
     return id;
 }
 
