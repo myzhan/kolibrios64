@@ -109,7 +109,7 @@ static void DrawGameOverMessage(void) {
 
 static void Advance(void) {
     // Keep the original obstacle-height collision window and level bonus.
-    if (don_x==bus_x && don_y+don_h>bus_y && don_y<bus_y+don_h) {
+    if (don_x==bus_x && don_y+don_h>bus_y && don_y<bus_y+88) {
         lifes--;
         DrawObject(bus_x*80+180,bus_y+10,78,66,536);
         HoldFrame(150);

@@ -59,15 +59,15 @@ cmm_LBB0_18:
         cmp ecx, dword[bus_x]
         jne cmm_LBB0_46
         mov edx, dword[don_h]
-        lea edi, [rdx + rax]
+        add edx, eax
         mov esi, dword[bus_y]
-        cmp edi, esi
-        setg dil
-        add edx, esi
-        cmp eax, edx
-        setl dl
-        and dl, dil
-        cmp dl, 1
+        cmp edx, esi
+        setg dl
+        lea edi, [rsi + 88]
+        cmp eax, edi
+        setl dil
+        and dil, dl
+        cmp dil, 1
         jne cmm_LBB0_46
         dec dword[lifes]
         imul edi, ecx, 80

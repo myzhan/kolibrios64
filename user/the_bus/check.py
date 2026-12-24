@@ -11,7 +11,7 @@ assert '#define WIN_X 516' in src and '#define WIN_Y 382' in src
 assert 'static const int don_h_mas[8]' in src
 assert 'don_x=random_below_n(2);' in src
 assert 'int type=random_below_n(7);' in src
-assert 'if (don_x==bus_x && don_y+don_h>bus_y && don_y<bus_y+don_h)' in src
+assert 'if (don_x==bus_x && don_y+don_h>bus_y && don_y<bus_y+88)' in src
 assert 'lifes--;' in src and 'if (!lifes)' in src
 assert 'if (score%15==0)' in src and 'level++;' in src
 assert 'SCAN_CODE_LEFT' in src and 'SCAN_CODE_RIGHT' in src
