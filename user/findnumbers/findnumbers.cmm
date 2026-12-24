@@ -42,7 +42,7 @@ void main()
         case evReDraw: draw(); break;
         case evButton:
             id=GetButtonID(); if (id==1) ExitProcess();
-            if (id>500 && id<581 && values[id-500]==find) { find++; draw(); }
+            if (id>=500 && id<581 && values[id-500]==find) { find++; draw(); }
             break;
         case evKey: if (GetKeyScancode()==60) { new_game(); draw(); } break;
     }

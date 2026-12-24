@@ -459,8 +459,8 @@ cmm_LBB6_17:
         cmp ax, 1
         je cmm_LBB6_24
         mov ecx, eax
-        add ecx, -501
-        cmp cx, 79
+        add ecx, -500
+        cmp cx, 80
         ja cmm_LBB6_3
         movzx eax, ax
         add eax, -500
