@@ -15,37 +15,47 @@ step:
         mov rbp, rsp
         cmp dword[run], 0
         je cmm_LBB1_10
-        mov eax, dword[vy]
-        test eax, eax
+        mov ecx, dword[vy]
+        xor eax, eax
+        test ecx, ecx
         je cmm_LBB1_4
-        mov ecx, dword[py]
-        add ecx, eax
-        mov dword[py], ecx
-        inc eax
-        mov dword[vy], eax
-        cmp ecx, 180
+        mov edx, dword[py]
+        add edx, ecx
+        mov dword[py], edx
+        inc ecx
+        mov dword[vy], ecx
+        mov eax, ecx
+        cmp edx, 180
         jl cmm_LBB1_4
         mov dword[py], 180
         and dword[vy], 0
+        xor eax, eax
 cmm_LBB1_4:
-        mov ecx, dword[block]
-        lea eax, [rcx - 3]
-        mov dword[block], eax
-        cmp ecx, 2
+        mov edx, dword[block]
+        lea ecx, [rdx - 3]
+        mov dword[block], ecx
+        cmp edx, 2
         jg cmm_LBB1_6
         mov dword[block], 320
         inc dword[score]
-        mov eax, 320
+        mov ecx, 320
 cmm_LBB1_6:
-        mov ecx, dword[px]
-        lea edx, [rcx + 20]
-        cmp eax, edx
-        jge cmm_LBB1_10
-        add ecx, -20
-        cmp eax, ecx
-        jle cmm_LBB1_10
-        cmp dword[py], 151
-        jl cmm_LBB1_10
+        test eax, eax
+        js cmm_LBB1_10
+        mov eax, dword[px]
+        lea edx, [rax + 20]
+        cmp ecx, edx
+        setl dl
+        add ecx, 20
+        cmp ecx, eax
+        setg al
+        and al, dl
+        cmp al, 1
+        jne cmm_LBB1_10
+        mov eax, -155
+        add eax, dword[py]
+        cmp eax, 25
+        ja cmm_LBB1_10
         mov dword[vy], -12
         add dword[score], 5
 cmm_LBB1_10:

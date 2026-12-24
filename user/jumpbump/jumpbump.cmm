@@ -4,6 +4,6 @@
 #define H 240
 int px=30,py=180,vy=0,block=280,score=0,run=0;
 void restart(){px=30;py=180;vy=0;block=280;score=0;run=1;}
-void step(){if(!run)return; if(vy) {py+=vy;vy++;if(py>=180){py=180;vy=0;}} block-=3;if(block<0){block=W;score++;}if(block<px+20&&block>px-20&&py>150){vy=-12;score+=5;}}
+void step(){if(!run)return; if(vy) {py+=vy;vy++;if(py>=180){py=180;vy=0;}} block-=3;if(block<0){block=W;score++;}if(vy>=0&&block<px+20&&block+20>px&&py+25>=180&&py+25<=205){vy=-12;score+=5;}}
 void draw(){DrawBar(0,0,W,H,0xC0E8FF);DrawBar(0,205,W,35,0x70A050);DrawBar(block,180,20,25,0xD05040);DrawBar(px,py,20,25,0x3050D0);WriteText(8,10,0x80,0x203040,"JUMPBUMP  Space jump  R restart");WriteText(240,10,0x80,0x203040,"Score");WriteText(280,10,0x80,0x203040,itoa(score));if(!run)WriteText(115,110,0x80,0x203040,"Press Space");}
 void main(){int ev,key;cmm_call(13,35,(addr)"JumpBump",9,0);if(cmm_call(13,31,W|(H<<16),100|(100<<16),0))ExitProcess();draw();loop(){step();draw();ev=WaitEventTimeout(1);if(ev==evReDraw)draw();else if(ev==evButton)ExitProcess();else if(ev==evKey){key=GetKeyScancode();if(key==1)ExitProcess();if(key==57){if(!run)restart();else if(!vy)vy=-12;}if(key==19)restart();draw();}}}
