@@ -1,31 +1,133 @@
-#include "cities.h"
+// Native terminal adaptation of games/mcities by Alexander Bogomaz.
 extern long console_out(const char *, unsigned long);
-extern long read_key(char *);
-static char used[CITY_COUNT], line[256];
-static unsigned player;
-static unsigned last;
-static unsigned length(const char *s){unsigned n=0;while(s[n])n++;return n;}
-static void out(const char *s){console_out(s,length(s));}
-static int eq(const char *a,const char *b){while(*a&&*a==*b){a++;b++;}return *a==*b;}
-static int utf8_lower(char *s){
- /* Normalize ASCII and Cyrillic uppercase while retaining two-byte UTF-8. */
- for(unsigned i=0;s[i];i++) {
-  if(s[i]>='A'&&s[i]<='Z') { s[i]+=32; continue; }
-  unsigned char a=(unsigned char)s[i], b=(unsigned char)s[i+1];
-  if(a==0xd0 && b>=0x90 && b<=0xaf) { s[i+1]=(char)(b+0x20); i++; continue; }
-  if(a==0xd0 && b==0x81) { s[i]=0xd1; s[i+1]=0x91; i++; continue; }
-  if(a==0xd1 && b>=0x80 && b<=0x8f) { s[i]=0xd1; s[i+1]=(char)(b+0x20); i++; }
- }
- return 0;
+extern long read_key(unsigned char *);
+extern const char *city_table(void);
+enum { CITY_COUNT=10716 };
+static unsigned char used[CITY_COUNT];
+static char line[256];
+static unsigned player, required_letter;
+
+static unsigned city_length(const char *s) {
+    unsigned n=0;
+    while(s[n]) ++n;
+    return n;
 }
-static void trim(char *s){unsigned n=length(s),a=0;while(s[a]==' '||s[a]=='\t'||s[a]=='\r'||s[a]=='\n')a++;while(n>a&&(s[n-1]==' '||s[n-1]=='\t'||s[n-1]=='\r'||s[n-1]=='\n'))n--;unsigned i=0;for(;a<n;i++,a++)s[i]=s[a];s[i]=0;}
-static int find(const char *s){for(unsigned i=0;i<CITY_COUNT;i++)if(eq(s,cities[i]))return (int)i;return -1;}
-static unsigned first_utf8(const char *s){return s[0]&0x80?((unsigned)(unsigned char)s[0]<<8)|(unsigned char)s[1]:(unsigned char)s[0];}
-static unsigned last_utf8(const char *s){unsigned n=length(s);while(n&&((s[n-1]&0xc0)==0x80))n--;return first_utf8(s+n);}
-static void reset(void){for(unsigned i=0;i<CITY_COUNT;i++)used[i]=0;player=0;last=0;}
-static unsigned readline(void){unsigned n=0;for(;;){char c;if(read_key(&c)!=1)return 0;if(c==27)return 0;if(c=='\r'||c=='\n'){line[n]=0;out("\n");return 1;}if(c==8){if(n){n--;out("\b \b");}continue;}if(c>=32&&n<sizeof(line)-4){line[n++]=c;console_out(&c,1);}}}
-int tool_main(const char *args){reset();out("-- mCities 0.1 --\nИгра в города. * новая игра, ! список городов.\n");if(args&&*args){unsigned n=0;while(args[n]&&n<sizeof(line)-1){line[n]=args[n];n++;}line[n]=0;}
- for(;;){char prompt[32]="Игрок 1 > ";prompt[7]=(char)('1'+player);out(prompt);if(!(args&&*args)){if(!readline())return 0;}else{args=0;out(line);out("\n");}
- trim(line);if(!line[0])return 0;if(eq(line,"*")){reset();out("Новая игра.\n");continue;}if(eq(line,"!")){for(unsigned i=0;i<CITY_COUNT;i++)if(used[i]){out(cities[i]);out("  ");}out("\n");continue;}utf8_lower(line);int id=find(line);if(last&&first_utf8(line)!=last){out("Нужно назвать город на нужную букву!\n");continue;}if(id<0){out("Не знаю такого города!\n");continue;}if(used[id]){out("Этот город уже назывался!\n");continue;}used[id]=1;unsigned e=last_utf8(line);/* ы/ь in UTF-8 are D1 8B/D1 8C */
- unsigned n=length(line);if(n>=2&&line[n-2]=='\xd1'&&(line[n-1]=='\x8b'||line[n-1]=='\x8c')){n-=2;while(n&&((line[n-1]&0xc0)==0x80))n--;e=first_utf8(line+n);}last=(unsigned char)e;player^=1;}
+
+static void city_write(const char *s) {
+    unsigned n=city_length(s);
+    while(n) {
+        long wrote=console_out(s,n);
+        if(wrote<=0 || (unsigned long)wrote>n) return;
+        n-=wrote;
+        s+=wrote;
+    }
+}
+
+static void normalize(unsigned char *s) {
+    while(*s) {
+        if(*s>='A' && *s<='Z') *s+='a'-'A';
+        if((*s==0xd0 && s[1]==0x81) || (*s==0xd1 && s[1]==0x91)) {
+            *s=0xd0; s[1]=0xb5; // ё and Ё count as е in the original game
+        } else if(*s==0xd0 && s[1]>=0x90 && s[1]<=0xaf) {
+            if(s[1]<0xa0) s[1]+=32;
+            else { *s=0xd1; s[1]-=32; }
+        }
+        ++s;
+    }
+}
+
+static unsigned letter(const char *s) {
+    unsigned a=(unsigned char)*s;
+    return a<128 ? a : a*256+(unsigned char)s[1];
+}
+
+static unsigned previous(unsigned n) {
+    if(n) --n;
+    while(n && (line[n]&0xc0)==0x80) --n;
+    return n;
+}
+
+static int read_line(void) {
+    unsigned n=0;
+    for(;;) {
+        unsigned char c;
+        if(read_key(&c)!=1 || c==27 || c==4) return 0;
+        if(c=='\r'||c=='\n') {
+            line[n]=0;
+            city_write("\n");
+            return 1;
+        }
+        if(c==8 && n) {
+            n=previous(n);
+            city_write("\b \b");
+        } else if(c>=32 && c!=127 && n<sizeof(line)-1) {
+            line[n++]=c;
+            console_out((const char *)&c,1);
+        }
+    }
+}
+
+static void new_game(void) {
+    for(unsigned i=0;i<CITY_COUNT;i++) used[i]=0;
+    player=required_letter=0;
+}
+
+static void play(void) {
+    char *s=line;
+    while(*s==' ' || *s=='\t') ++s;
+    unsigned n=city_length(s);
+    while(n && (s[n-1]==' ' || s[n-1]=='\t')) --n;
+    for(unsigned i=0;i<n;i++) line[i]=s[i];
+    line[n]=0;
+    if(!n) return;
+    if(n==1 && line[0]=='*') { new_game(); city_write("\n\n"); return; }
+    int list=n==1 && line[0]=='!';
+    normalize((unsigned char *)line);
+    if(!list && required_letter && letter(line)!=required_letter) {
+        char expected[3]={(char)(required_letter>>8),(char)required_letter,0};
+        city_write("Нужно назвать город на букву '");
+        city_write(expected+(required_letter<256));
+        city_write("'!\n");
+        return;
+    }
+    const char *city=city_table();
+    for(unsigned i=0;i<CITY_COUNT;i++) {
+        unsigned len=city_length(city);
+        if(list) {
+            if(used[i]) {city_write(city); city_write("  ");}
+        } else if(len==n) {
+            unsigned j=0;
+            while(j<n && line[j]==city[j]) ++j;
+            if(j==n) {
+                if(used[i]) {city_write("Этот город уже назывался!\n"); return;}
+                used[i]=1;
+                unsigned pos=previous(n);
+                required_letter=letter(line+pos);
+                if(pos && (required_letter==0xd18b || required_letter==0xd18c))
+                    required_letter=letter(line+previous(pos));
+                player^=1;
+                return;
+            }
+        }
+        city+=len+1;
+    }
+    city_write(list?"\n":"Не знаю такого города!\n");
+}
+
+int tool_main(const char *args) {
+    new_game();
+    city_write("mCities - игра в города. Версия 0.1.\nАвтор: Александр Богомаз aka Albom\n\n"
+               "Управление:\nкоманда * - новая игра\nкоманда ! - список названных городов\n\n");
+    for(;;) {
+        city_write(player?"Игрок 2 > ":"Игрок 1 > ");
+        if(args && *args) {
+            unsigned n=city_length(args);
+            if(n>=sizeof(line)) return 1;
+            for(unsigned i=0;i<=n;i++) line[i]=args[i];
+            args=0;
+            city_write(line);
+            city_write("\n");
+        } else if(!read_line() || !line[0]) return 0;
+        play();
+    }
 }

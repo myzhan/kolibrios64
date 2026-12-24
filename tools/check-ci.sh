@@ -379,6 +379,7 @@ run_qemu_storage() {
     run_check piton python3 tests/stage2-desktop/check-piton.py "$art/piton" --bin-dir "$bin"
     run_check mpg123 python3 tests/stage2-desktop/check-mpg123.py --bin-dir "$bin"
     run_check fb2-links python3 tests/stage2-desktop/check-fb2-links.py --bin-dir "$bin"
+    run_check mcities python3 tests/stage2-desktop/check-mcities.py --bin-dir "$bin"
     run_check mcities-host python3 user/mcities/check.py
     run_check cnc-control-host python3 user/cnc_control/check.py
     run_check console15 python3 tests/stage2-desktop/check-console15.py --bin-dir "$bin"
