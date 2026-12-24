@@ -100,7 +100,7 @@ static char peekToken()
 static int hexDigit(char c)
 {
     // Original hexdec2 counts numeric digits down from '9'.
-    IF (c>='0' && c<='9') RETURN '9'-c;
+    IF (c>='0' && c<='9') RETURN c-'0';
     IF (c>='A' && c<='F') RETURN c-'A'+10;
     IF (c>='a' && c<='f') RETURN c-'a'+10;
     RETURN -1;

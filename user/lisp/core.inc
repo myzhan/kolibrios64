@@ -2243,27 +2243,26 @@ cmm_LBB23_20:
 _ZL8hexDigitc:
         push rbp
         mov rbp, rsp
-        lea eax, [rdi - 48]
-        cmp al, 9
+        mov eax, edi
+        lea ecx, [rax - 48]
+        cmp cl, 9
         ja cmm_LBB24_2
-        push 57
-        pop rax
-        sub eax, edi
+        add eax, -48
         jmp cmm_LBB24_5
 cmm_LBB24_2:
-        lea eax, [rdi - 65]
-        cmp al, 5
+        lea ecx, [rax - 65]
+        cmp cl, 5
         ja cmm_LBB24_4
-        add edi, -55
-        mov eax, edi
+        add eax, -55
         jmp cmm_LBB24_5
 cmm_LBB24_4:
-        lea eax, [rdi - 97]
-        add edi, -87
-        cmp al, 6
+        lea ecx, [rax - 97]
+        add eax, -87
+        cmp cl, 6
         push -1
-        pop rax
-        cmovb eax, edi
+        pop rcx
+        cmovb ecx, eax
+        mov eax, ecx
 cmm_LBB24_5:
         pop rbp
         ret
