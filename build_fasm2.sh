@@ -367,6 +367,9 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         assemble user/boxlib/library.asm "$root/build/user-boxlib/boxlib.k64"
         mkdir -p "$root/build/user-libhttp"
         assemble user/libhttp/library.asm "$root/build/user-libhttp/http.k64"
+        mkdir -p "$root/build/user-httpdeflate"
+        assemble user/httpdeflate/httpdeflate.asm "$root/build/user-httpdeflate/httpdeflate.bin"
+        assemble user/httpdeflate/get.asm "$root/build/user-httpdeflate/httpdl.bin"
         mkdir -p "$root/build/user-httppost"
         assemble user/httppost/httppost.asm "$root/build/user-httppost/httppost.bin"
         mkdir -p "$root/build/user-libini"
@@ -388,6 +391,7 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
                 mkdir -p "$root/build/user-$app"
                 assemble "user/$app/$app.asm" "$root/build/user-$app/$app.bin"
         done
+        assemble user/plasma/effect.asm "$root/build/user-plasma/effect.bin"
         assemble user/tinfo/classic.asm "$root/build/user-tinfo/classic.bin"
         mkdir -p "$root/build/user-codemaster"
         for game in binary hang puzzle; do

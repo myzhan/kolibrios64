@@ -1,6 +1,6 @@
         db 'K64APP01'
         dd PROCESS_IMAGE_IMPORT_HEADER,entry-APP_BASE
-        dq PROCESS_IMAGE_IMPORTS
+        dq PROCESS_IMAGE_IMPORTS or PROCESS_IMAGE_LONG_ARGUMENTS
         dd 1,5,import_end-APP_BASE,0
         dd module_path-APP_BASE
         dd slot_prepare-APP_BASE,0,name_prepare-APP_BASE

@@ -112,7 +112,7 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
             f'\nvirtual at {bss_base}\n' + '\n'.join(bss) + '\nend virtual\n')
 
 
-def app_imports(modules, aliases=None):
+def app_imports(modules, aliases=None, *, long_arguments=False):
     """Emit the K64APP01 static import table and a callable stub per symbol."""
     paths = ['module_path' if not i else f'module_path_{i}' for i in range(len(modules))]
     entries = [(i, n) for i, (_, symbols) in enumerate(modules) for n in symbols.split()]
@@ -120,10 +120,11 @@ def app_imports(modules, aliases=None):
     if len(set(names)) != len(names):
         raise ValueError("Duplicate import stub name")
     lines = ["        db 'K64APP01'"]
+    args_flag = 'PROCESS_IMAGE_LONG_ARGUMENTS' if long_arguments else '0'
     if not names:
-        return '\n'.join(lines+['        dd 24,entry-APP_BASE', '        dq 0'])+'\n'
+        return '\n'.join(lines+['        dd 24,entry-APP_BASE', f'        dq {args_flag}'])+'\n'
     lines += ['        dd PROCESS_IMAGE_IMPORT_HEADER,entry-APP_BASE',
-              '        dq PROCESS_IMAGE_IMPORTS',
+              '        dq PROCESS_IMAGE_IMPORTS' + (' or '+args_flag if long_arguments else ''),
               f'        dd {len(paths)},{len(names)},import_end-APP_BASE,0']
     lines += [f'        dd {path}-APP_BASE' for path in paths]
     lines += [f'        dd slot_{n}-APP_BASE,{i},name_{n}-APP_BASE' for i,n in entries]

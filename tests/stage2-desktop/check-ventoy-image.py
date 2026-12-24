@@ -149,6 +149,10 @@ def check_programs(desktop):
                            ('/KOLIBRIOS/DEMOS/3DETX60B', '3DETX60B'),
                            ('/SYS/TE_SYNTAX', 'TE_SYNTAX'),
                            ('/KOLIBRIOS/UTILS/TEDIT/TE_SYNTAX', 'TE_SYNTAX'),
+                           ('/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/DEFLATE', 'HTTPDEFLATE'),
+                           ('/KOLIBRIOS/DEMOS/PLASMAEFFECT', 'PLASMAEFFECT'),
+                           ('/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/GET', 'HTTPDL'),
+                           ('/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/POST', 'HTTPPOST'),
                            ('/KOLIBRIOS/DEVELOP/MEFORTH/MEFORTH', 'MEFORTH'),
                            ('/KOLIBRIOS/DEVELOP/KOL_F_EDIT/KOL_F_EDIT', 'KOL_F_EDIT')]:
         assert installed[alias] == installed[f'/PROGRAMS/{command}.BIN'], alias
