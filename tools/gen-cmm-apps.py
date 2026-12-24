@@ -26,7 +26,7 @@ SOURCES = {
         'pixie rb reshare scc search syspanel sysmon taskbar the_bus tmpdisk unimg webview').split()},
     'dlcmm': 'dlcmm.c',
     'lisp': 'lisp.cmm', 'liza': 'liza.cmm', 'kernprobe': 'kernprobe.cmm',
-    'allocdemo': 'allocdemo.cmm',
+    'allocdemo': 'allocdemo.cmm', 'pyexample': 'pyexample.cmm',
 }
 
 
