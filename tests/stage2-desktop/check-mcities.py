@@ -33,7 +33,9 @@ def check(work,bin_dir):
         ui.wait('mCities title',title)
         first = ui.wait('first prompt',lambda f: next((i for i in range(1,13) if prompt(i,1)(f)),None))
         ui.key('alt-2')
-        for key in ('v','j','c','r','d','z','backspace','f','ret'):
+        # Clear a draft, replace я with с in the middle, then fix the last letter.
+        for key in ('z','esc','v','j','z','r','d','z','home','right','right',
+                    'delete','c','end','backspace','f','left','ret'):
             ui.key(key)
         ui.wait('Москва after correction',prompt(first+1,2))
         for key in 'f,frfy':

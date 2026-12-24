@@ -47,23 +47,87 @@ static unsigned previous(unsigned n) {
     return n;
 }
 
+static unsigned following(unsigned pos) {
+    ++pos;
+    while((line[pos]&0xc0)==0x80) ++pos;
+    return pos;
+}
+
+enum { MAX_INPUT=31 }; // con_gets(name,32) counted CP866 characters.
+
+// TERM erases one complete scalar per backspace. Highlight the character
+// under the insertion point while editing away from the end of the line.
+static void repaint(unsigned old_count,unsigned pos) {
+    char out[MAX_INPUT*5+9];
+    unsigned i=0;
+    while(i<old_count) out[i++]='\b';
+    for(unsigned j=0;line[j];) {
+        if(j==pos) {
+            out[i++]=27; out[i++]='['; out[i++]='7'; out[i++]='m';
+            unsigned end=following(pos);
+            while(j<end) out[i++]=line[j++];
+            out[i++]=27; out[i++]='['; out[i++]='0'; out[i++]='m';
+        } else out[i++]=line[j++];
+    }
+    out[i]=0;
+    city_write(out);
+}
+
 static int read_line(void) {
-    unsigned n=0;
+    unsigned n=0,pos=0,count=0,have=0,need=0;
+    unsigned char key[4];
+    line[0]=0;
     for(;;) {
         unsigned char c;
-        if(read_key(&c)!=1 || c==27 || c==4) return 0;
+        if(read_key(&c)!=1 || c==4) return 0;
+        unsigned old_count=count;
+        if((c&0xc0)!=0x80) have=0;
         if(c=='\r'||c=='\n') {
-            line[n]=0;
+            if(pos!=n) repaint(count,n);
             city_write("\n");
             return 1;
         }
-        if(c==8 && n) {
-            n=previous(n);
-            city_write("\b \b");
-        } else if(c>=32 && c!=127 && n<sizeof(line)-1) {
-            line[n++]=c;
-            console_out((const char *)&c,1);
-        }
+        if(c==27) {
+            n=pos=count=0;
+            line[0]=0;
+        } else if(c==1) pos=0;
+        else if(c==2) pos=previous(pos);
+        else if(c==5) pos=n;
+        else if(c==6 && pos<n) pos=following(pos);
+        else if(c==8 || c==127) {
+            if(c==8) {
+                if(!pos) continue;
+                pos=previous(pos);
+            } else if(pos==n) continue;
+            unsigned end=following(pos);
+            for(unsigned i=end;i<=n;i++) line[pos+i-end]=line[i];
+            n-=end-pos;
+            --count;
+        } else if(c>=32 && count<MAX_INPUT) {
+            if(!have) {
+                if(c>=128 && (c<0xc2 || c>0xf4)) continue;
+                need=c<128?1:c<0xe0?2:c<0xf0?3:4;
+            } else if(have==1 && ((key[0]==0xe0 && c<0xa0) ||
+                                  (key[0]==0xed && c>=0xa0) ||
+                                  (key[0]==0xf0 && c<0x90) ||
+                                  (key[0]==0xf4 && c>=0x90))) {
+                have=0;
+                continue;
+            }
+            key[have++]=c;
+            if(have<need) continue;
+            have=0;
+            for(unsigned i=n+1;i>pos;i--) line[i+need-1]=line[i-1];
+            for(unsigned i=0;i<need;i++) line[pos+i]=key[i];
+            n+=need;
+            pos+=need;
+            ++count;
+            if(pos==n) {
+                city_write(line+pos-need);
+                continue;
+            }
+        } else continue;
+        repaint(old_count,pos);
     }
 }
 
@@ -116,7 +180,7 @@ static void play(void) {
 
 int tool_main(const char *args) {
     new_game();
-    city_write("mCities - игра в города. Версия 0.1.\nАвтор: Александр Богомаз aka Albom\n\n"
+    city_write("mCities - игра в города. Версия 0.1.\nАвтор: Александр Богомаз aka Albom (albom85@yandex.ru)\n\n"
                "Управление:\nкоманда * - новая игра\nкоманда ! - список названных городов\n\n");
     for(;;) {
         city_write(player?"Игрок 2 > ":"Игрок 1 > ");

@@ -59,6 +59,34 @@ def check(work, bin_dir):
             return all(frame[pos+y*3072:pos+y*3072+36] == rgb[y*36:y*36+36] for y in range(9))
 
         ui.wait('original folder and text tiles', lambda f: icon(f, 2, 0) and icon(f, 6, 2))
+
+        def color_at(f, x, y):
+            i = ((140+y)*1024+160+x)*3
+            return f[i:i+3]
+
+        def menu(index, row):
+            x = 6+56*index
+            ui.click(160+x+24, 140+14)
+            ui.wait('menu header and first item', lambda f:
+                    color_at(f,x+2,8)==blue and color_at(f,x+2,32)==blue)
+            ui.click(160+x+28, 140+38+20*row)
+            ui.move(850,600)
+
+        # Navigation must not leak arrow keys through to the file list.
+        for key in ('f10','right','down','ret'):
+            ui.key(key)
+        ui.wait('keyboard View / Ext. sort', lambda f: icon(f,6,1) and color_at(f,300,56)==blue)
+        menu(1,0)
+        ui.wait('mouse View / Name sort', lambda f: icon(f,6,2))
+        menu(2,1)
+        ui.wait('About overlay', lambda f: color_at(f,90,130)==blue and
+                color_at(f,92,133)==bytes.fromhex('ffffff'))
+        ui.key('esc')
+        ui.wait('About dismissed', lambda f: color_at(f,90,130)!=blue)
+        menu(0,3)
+        ui.wait('unavailable Delete keeps menu open', lambda f: color_at(f,8,32)==blue)
+        ui.click(160+280,140+60)
+        ui.wait('outside click dismissed without opening DST',lambda f: icon(f,2,0) and icon(f,6,2))
         ui.click(160+118, 140+38)
         ui.wait('extension header', lambda f: icon(f, 6, 1))
         ui.click(160+37, 140+38)
@@ -125,8 +153,20 @@ def check(work, bin_dir):
         pick('o', ['ret', 'down', 'ret'])
         pick('s', ['f4', 'n', 'e', 'w', 'dot', 't', 'x', 't', 'ret'])
         pick('d', ['ret', 'f4'])
+        run(ui, 'sysxtree /browse')
+        ui.wait('menu copy source', lambda f: icon(f,2,0) and icon(f,3,1))
+        ui.key('down')
+        menu(0,1)  # Copy A.ZZZ
+        ui.key('home')
+        menu(0,0)  # Open DST
+        ui.wait('menu Open', lambda f: icon(f,6,0))
+        menu(0,2)  # Paste
+        ui.wait('menu Paste', lambda f: icon(f,3,0) and icon(f,6,1))
+        menu(0,5)
+        ui.wait('menu Exit', lambda f: f.count(blue)<9000)
     model = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))
     fs = model['Fat32'](disk.read_bytes(), long_names=True)
+    assert fs.read('/BROWSE/DST/A.ZZZ') == b'wrong order'
     assert fs.read('/BROWSE/DST/LONG NAME.TXT') == payload.read_bytes()
     assert fs.read('/OPEN.RES') == b'/BROWSE/LONG NAME.TXT\0'
     assert fs.read('/SAVE.RES') == b'/new.txt\0'
@@ -134,7 +174,7 @@ def check(work, bin_dir):
     assert all(e.name.upper() != 'NEW.TXT' for e in fs.readdir('/'))
     target = model['Fat32'](second.read_bytes(), long_names=True)
     assert target.read('/LONG NAME.TXT') == payload.read_bytes()
-    print('PASS System X-Tree path editing, scrollbar, keyboard navigation, extension sorting and cross-process KLF1 paste, original icons, two volumes and three dialog modes')
+    print('PASS System X-Tree browser menus, path editing, scrollbar, keyboard navigation, extension sorting and cross-process KLF1 paste, original icons, two volumes and three dialog modes')
 
 
 if __name__ == '__main__':

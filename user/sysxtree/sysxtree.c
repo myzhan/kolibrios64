@@ -314,20 +314,60 @@ static void edit_key(unsigned scan,unsigned key) {
         edit[cursor++]=key;
     }
 }
+// sysxtree.asm browser menus. The original dialogs omit the menu bar.
+enum { FILE_MENU=1, VIEW_MENU, INFO_MENU, MENU_X=6, MENU_W=56, POP_W=120,
+       POP_Y=27, ITEM_H=20, PATH_X=MENU_X+3*MENU_W };
+static unsigned menu,highlight;
+static const unsigned menu_count[]={0,6,4,2};
+static const char menu_names[][5]={"","File","View","Info"};
+static const char menu_items[][6][12]={
+    {""},
+    {"Open","Copy","Paste","Delete","Tinypad","Exit"},
+    {"Name sort","Ext. sort","Size sort","Date sort"},
+    {"Help","About"}
+};
+static const unsigned sort_modes[]={0,2,6,4};
+static int disabled(unsigned m,unsigned row) {
+    // Original delete_file is a stub. Never dispatch it as a file operation.
+    return m==FILE_MENU && (row==3 || (!total && (row==0 || row==1 || row==4)));
+}
+static unsigned menu_x(unsigned m) {
+    return MENU_X+(m-1)*MENU_W;
+}
+static void draw_menus(void) {
+    for(unsigned i=FILE_MENU;i<=INFO_MENU;i++) {
+        unsigned x=menu_x(i);
+        box(x,5,MENU_W-2,22,menu==i?BLUE:0xf1f1f1);
+        text(x+11,8,menu_names[i],menu==i?0xffffff:0,4);
+    }
+    if(!menu) return;
+    unsigned x=menu_x(menu);
+    box(x,POP_Y,POP_W,2+ITEM_H*menu_count[menu],0x224422);
+    for(unsigned i=0;i<menu_count[menu];i++) {
+        unsigned y=POP_Y+1+i*ITEM_H;
+        int active=highlight==i;
+        unsigned ink=disabled(menu,i)?0x888888:active?0xffffff:0;
+        box(x+1,y,POP_W-2,ITEM_H,active?BLUE:0xffffff);
+        if(menu==VIEW_MENU && mode==sort_modes[i]) text(x+5,y+2,"*",ink,1);
+        text(x+18,y+2,menu_items[menu][i],ink,11);
+    }
+}
 static void draw(void) {
     if(selected<top) top=selected;
     if(selected>=top+ROWS) top=selected-ROWS+1;
     box(0,0,WIDTH,HEIGHT,0xd4d0c8);
-    box(6,5,628,22,0xffffff);
+    unsigned left=dialog || editing?6:PATH_X;
+    unsigned cells=(634-left-8)/8;
+    box(left,5,634-left,22,0xffffff);
     const char *url=editing?edit:path;
     unsigned off=editing?cursor:length(url);
-    off=off>75?off-75:0;
+    off=off>=cells?off-cells+1:0;
     while((url[off]&192)==128) off++;
-    text(10,8,url+off,editing?0x990000:0,76);
+    text(left+4,8,url+off,editing?0x990000:0,cells);
     if(editing && editing!=CONFIRM) {
-        unsigned cells=0;
-        for(unsigned i=off;i<cursor;i++) if((edit[i]&192)!=128) cells++;
-        box(9+8*cells,7,1,17,0x990000);
+        unsigned col=0;
+        for(unsigned i=off;i<cursor;i++) if((edit[i]&192)!=128) col++;
+        box(left+3+8*col,7,1,17,0x990000);
     }
     text(10,32,mode==0?"[Name]":"Name",0,8);
     text(100,32,mode==2?"[Extension]":"Extension",0,11);
@@ -364,14 +404,21 @@ static void draw(void) {
          dialog==OPEN_FILE?"Enter Open   Esc Cancel":
          dialog==PICK_DIR?"Enter Browse   F4 Choose current folder   Esc Cancel":
          "F1 Help  F2 Sort  F3 View  F5 Copy  F6 Paste  F7 Disk  F12 Refresh  Tab Path",0,78);
+    if(!dialog && !editing) draw_menus();
     if(help) {
         box(90,130,460,148,BLUE);
         box(92,132,456,144,0xffffff);
         image(108,148,51,51,TOOLS+9*TOOL_SIZE);
         text(178,148,"SYSTEM X-TREE   Pavlushin Evgeni",BLUE,42);
-        text(178,173,"Enter open    Backspace parent    Tab path",0,44);
-        text(178,194,"F2 sort   F3 view   F5 copy   F6 paste",0,44);
-        text(178,215,"F7 next volume  F11 edit path  F12 refresh",0,44);
+        if(help==2) {
+            text(178,173,"System X-Tree 84 for KolibriOS",0,44);
+            text(178,194,"Original browser by Pavlushin Evgeni",0,44);
+            text(178,215,"Native x86-64 port",0,44);
+        } else {
+            text(178,173,"Enter open    Backspace parent    Tab path",0,44);
+            text(178,194,"F2 sort   F3 view   F5 copy   F6 paste",0,44);
+            text(178,215,"F7 next volume  F11 edit path  F12 refresh",0,44);
+        }
         text(178,245,"Press any key or click to return",BLUE,44);
     }
 }
@@ -463,6 +510,49 @@ static void action(unsigned scan) {
         }
     }
 }
+static void show_menu(unsigned m) {
+    menu=m;
+    highlight=0;
+    while(menu && disabled(menu,highlight)) highlight++;
+}
+static void choose_item(unsigned row) {
+    unsigned m=menu;
+    if(row>=menu_count[m] || disabled(m,row)) return;
+    menu=0;
+    if(m==FILE_MENU) {
+        static const unsigned scans[]={28,0x3f,0x40,0,0x3d};
+        if(row==5) done=1;
+        else action(scans[row]);
+    } else if(m==VIEW_MENU) {
+        mode=sort_modes[row];
+        sort();
+    } else help=row+1;
+}
+static int menu_click(unsigned x,unsigned y) {
+    if(dialog || editing) return 0;
+    if(y>=5 && y<POP_Y && x>=MENU_X && x<PATH_X) {
+        unsigned m=1+(x-MENU_X)/MENU_W;
+        show_menu(menu==m?0:m);
+        return 1;
+    }
+    if(!menu) return 0;
+    if(x-menu_x(menu)<POP_W && y>POP_Y && y<=POP_Y+ITEM_H*menu_count[menu])
+        choose_item((y-POP_Y-1)/ITEM_H);
+    else menu=0; // Consume outside clicks so no file opens under the popup.
+    return 1;
+}
+static void menu_key(unsigned scan) {
+    if(scan==1 || scan==0x44) menu=0;
+    else if(scan==28) choose_item(highlight);
+    else if(scan==0x14b) show_menu(menu==FILE_MENU?INFO_MENU:menu-1);
+    else if(scan==0x14d) show_menu(menu==INFO_MENU?FILE_MENU:menu+1);
+    else if(scan==0x148 || scan==0x150) {
+        unsigned count=menu_count[menu];
+        do {
+            highlight=(highlight+(scan==0x148?count-1:1))%count;
+        } while(disabled(menu,highlight));
+    }
+}
 int xtree_main(const char *args) {
     long h=OS(10,23,"/LIB/FS.K64",0,0);
     if(h<=0) return 1;
@@ -485,11 +575,11 @@ int xtree_main(const char *args) {
         long events=OS(15,1|2|8|16|2048|(1<<25),dragging?1:-1,0,0);
         if(events<0 || events&16) break;
         dirty=events!=0;
-        if(events&(1<<25)) dragging=0;
+        if(events&(1<<25)) { dragging=0; menu=0; }
         if(events&8) {
             Reply wheel=CALL(13,50,0,0,0,0);
             unsigned x=wheel.extra&65535,y=(wheel.extra>>16)&65535;
-            if(!editing && !help && x>=6 && x<634 && y>=BAR_Y && y<BAR_Y+BAR_H)
+            if(!editing && !help && !menu && x>=6 && x<634 && y>=BAR_Y && y<BAR_Y+BAR_H)
                 scroll_to((long)top+3L*(int)wheel.status);
         }
         if((events&2) || dragging) {
@@ -504,6 +594,7 @@ int xtree_main(const char *args) {
             }
             if(p.extra&256) {
                 if(help) help=0;
+                else if(menu_click(x,y)) continue;
                 else if(!editing && y>=425 && dialog) action(dialog==OPEN_FILE?28:0x3e);
                 else if(!editing && y>=398 && y<419) {
                     if(x>=8 && x<206) {
@@ -536,6 +627,8 @@ int xtree_main(const char *args) {
             if(scan&128) continue;
             dragging=0;
             if(help) help=0;
+            else if(menu) menu_key(scan);
+            else if(!dialog && !editing && scan==0x44) show_menu(FILE_MENU);
             else if(editing) {
                 if(scan==1) { editing=0; message=0; }
                 else if(scan==28 && editing!=LOCATION) save_selection(editing==CONFIRM);

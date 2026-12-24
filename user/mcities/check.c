@@ -52,5 +52,15 @@ int main(void) {
     assert(player==1 && required_letter==0xd0bb);
     run("Шахты","\n");
     assert(player==1 && required_letter==0xd182);
+    run(NULL,"Яя\033мохквя\001\002\b\006\006\177с\005\006\177\bа\002\nАбакан\004");
+    assert(!*input && player==1 && required_letter==0xd0b0);
+    assert(strstr(transcript,"мо\033[7mх\033[0mквя"));
+    assert(strstr(transcript,"москва\nИгрок 2 > Абакан"));
+    run(NULL,"М🗺осква\001\006\177\n");
+    assert(player==1 && required_letter==0xd0b0);
+    run(NULL,"\xd0М\x80о\xed\xa0\x80сква\n");
+    assert(player==1 && required_letter==0xd0b0);
+    run(NULL,"123456789012345678901234567890Яю\004");
+    assert(!strcmp(line,"123456789012345678901234567890Я"));
     puts("PASS mCities dictionary, UTF-8 editing, city chain, repeats, list, reset and short writes");
 }
