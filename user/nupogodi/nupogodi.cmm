@@ -1,0 +1,55 @@
+// Native AMD64 Nu Pogodi core. Catch falling eggs with the wolf's basket.
+#include "../lib/kolibri.h"
+
+#define W 320
+#define H 360
+int wolf=135, egg_x=40, egg_y=35, egg_lane=0, score=0, lives=3, running=0, tick=0;
+void new_egg()
+{
+    egg_lane=(egg_lane+1)%4; egg_x=35+egg_lane*80; egg_y=35;
+}
+void draw()
+{
+    int i;
+    DrawBar(0,0,W,H,0xB8E8FF);
+    DrawBar(0,300,W,60,0x70A040);
+    DrawBar(0,300,W,2,0x406020);
+    DrawBar(wolf,270,50,30,0xD08040);
+    DrawBar(wolf+8,260,34,18,0xB06030);
+    DrawBar(egg_x,egg_y,12,16,0xFFFFFF);
+    for (i=0;i<lives;i++) DrawBar(10+i*14,10,10,10,0xD02020);
+    WriteText(220,12,0x80,0x203040,"NU POGODI");
+    if (!running) WriteText(105,180,0x80,0x203040,"Space: start");
+}
+void step()
+{
+    if (!running) return;
+    tick++; egg_y+=3;
+    if (egg_y>=260) {
+        if (egg_x+12>=wolf && egg_x<=wolf+50) score++;
+        else lives--;
+        new_egg();
+        if (lives<=0) running=0;
+    }
+}
+void main()
+{
+    int ev,key;
+    cmm_call(13,35,(addr)"Nu Pogodi",9,0);
+    if (cmm_call(13,31,W|(H<<16),100|(100<<16),0)) ExitProcess();
+    draw();
+    loop() {
+        step(); draw();
+        ev=WaitEventTimeout(1);
+        if (ev==evReDraw) draw();
+        else if (ev==evButton) ExitProcess();
+        else if (ev==evKey) {
+            key=GetKeyScancode();
+            if (key==1) ExitProcess();
+            if (key==75) { wolf-=12; if (wolf<0) wolf=0; }
+            if (key==77) { wolf+=12; if (wolf>W-50) wolf=W-50; }
+            if (key==57) { running=1; lives=3; score=0; new_egg(); }
+            draw();
+        }
+    }
+}
