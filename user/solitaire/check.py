@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+from pathlib import Path
+root=Path(__file__).parent
+src=(root/'solitaire.cmm').read_text(); core=(root/'core.inc').read_text()
+for token in ('restart()', 'move_card()', 'piles[7][6]', 'GetKeyScancode'):
+    assert token in src
+assert 'cmm_entry:' in core and (root/'README.md').exists()
+print('PASS: Solitaire native source, README and generated entry')
