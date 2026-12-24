@@ -41,26 +41,35 @@ cmm_LBB1_4:
 number:
         push rbp
         mov rbp, rsp
-        mov eax, ecx
-        xor ecx, ecx
+        mov r8d, edx
+        xor r9d, r9d
+        push 10
+        pop r10
 cmm_LBB2_1:
-        movzx r8d, byte[rdi]
-        test r8d, r8d
+        mov al, byte[rdi]
+        test al, al
         je cmm_LBB2_4
-        lea r9d, [r8 - 58]
-        cmp r9b, -10
+        lea edx, [rax - 58]
+        cmp dl, -10
         jb cmm_LBB2_5
-        imul ecx, ecx, 10
         inc rdi
-        add ecx, r8d
-        add ecx, -48
-        cmp ecx, edx
+        add al, -48
+        movzx r11d, al
+        mov eax, r8d
+        sub eax, r11d
+        cdq
+        idiv r10d
+        imul edx, r9d, 10
+        add edx, r11d
+        cmp r9d, eax
+        mov r9d, edx
         jle cmm_LBB2_1
         jmp cmm_LBB2_5
 cmm_LBB2_4:
-        cmp ecx, esi
-        cmovge eax, ecx
+        cmp r9d, esi
+        cmovge ecx, r9d
 cmm_LBB2_5:
+        mov eax, ecx
         pop rbp
         ret
 load_ini_config:

@@ -75,8 +75,9 @@ int number(const char *p, int low, int high, int fallback)
     int n = 0;
     while (*p) {
         if (*p < '0' || *p > '9') return fallback;
-        n = n * 10 + *p++ - '0';
-        if (n > high) return fallback;
+        int digit=*p++-'0';
+        if (n > (high-digit)/10) return fallback;
+        n = n * 10 + digit;
     }
     if (n < low) return fallback;
     return n;
