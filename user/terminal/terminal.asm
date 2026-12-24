@@ -257,10 +257,19 @@ start:
         je      .editing
         mov     ecx,127
         cmp     edx,0x153              ; Delete
-        jne     .text
+        jne     .arrow_history
 .editing:
         mov     eax,ecx
         jmp     .queue
+.arrow_history:
+        cmp     byte [program_mode],0
+        je      .text
+        mov     ecx,16                  ; Up -> Ctrl-P
+        cmp     edx,0x148
+        je      .editing
+        mov     ecx,14                  ; Down -> Ctrl-N
+        cmp     edx,0x150
+        je      .editing
 .text:
         cmp     edx, 0x1c
         je      .enter
