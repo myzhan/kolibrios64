@@ -80,7 +80,7 @@ void Geometry(int write)
     }
     if (!write) return;
     if (!seen) out=WritePosition(out,true);
-    ReplaceFile((addr)INI_PATH,#updated,out);
+    ReplaceFile((addr)INI_PATH,#updated,out,false);
 }
 
 void LoadIniSettings()

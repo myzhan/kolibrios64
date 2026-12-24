@@ -21,7 +21,7 @@ struct NOTES : llist
     addr txt_path;
     char txt_data[4097];
     NOTE_LINE lines[LINES_COUNT];
-    bool locked, save_failed;
+    bool locked, save_failed, new_file;
 
     int OpenTxt(addr file_path);
     void SaveTxt();
@@ -35,7 +35,7 @@ int NOTES::OpenTxt(addr file_path)
     count = LINES_COUNT;
     txt_path = file_path;
     int size = load_bounded(txt_path, #txt_data, 4096);
-    if (size == -3) return 0;
+    if (size == -3) { new_file=true; return 0; }
 
     // Keep a malformed or oversized notebook read-only.
     locked = true;
@@ -79,7 +79,9 @@ void NOTES::SaveTxt()
         else strcat(#txt_data, "\n+ ");
         strcat(#txt_data, lines[i].data);
     }
-    save_failed = !ReplaceFile(txt_path, #txt_data, strlen(#txt_data));
+    // Do not replace a file created by another instance since OpenTxt.
+    save_failed = !ReplaceFile(txt_path, #txt_data, strlen(#txt_data), new_file);
+    if (!save_failed) new_file=false;
 }
 
 void NOTES::DrawList()

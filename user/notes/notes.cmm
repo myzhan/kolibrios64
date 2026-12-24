@@ -35,9 +35,9 @@ bool Equals(addr p, int n, const char *key)
     return i==n && !key[i];
 }
 
-bool ReplaceFile(addr path, buffer, dword size)
+bool ReplaceFile(addr path, addr buffer, dword size, bool create_only)
 {
-    if (cmm_call(11,6,path,0,0)<0) return false;
+    if (cmm_call(11,6,path,create_only,0)<0) return false;
     if (cmm_call(11,7,buffer,size,0)>=0) && (cmm_call(11,8,0,0,0)>=0) return true;
     cmm_call(11,9,0,0,0);
     return false;
@@ -285,6 +285,9 @@ void main()
     LoadIniSettings();
     Form.left=LimitPosition(Form.left,GetScreenWidth()+1-WIN_W);
     Form.top=LimitPosition(Form.top,GetScreenHeight()+1-WIN_H-TITLE_H);
+    // Route the system close button through the same save path as Esc and
+    // the orange title button, including for an untouched new notebook.
+    cmm_call(13,72,1,0,0);
     DefineAndDrawWindow(Form.left,Form.top,WIN_W,WIN_H,0,0xBBBBBB,WINDOW_CAPTION,0);
     notes.SetSizes(1,HEADER_HEIGHT,WIN_W-2,RED_LINE_X*LINES_COUNT,RED_LINE_X);
     EventActivateLine(0);
@@ -292,14 +295,19 @@ void main()
     loop()
     {
         // Press events alone miss motion and release during text selection.
-        dword mask=7;
-        if (dragging || (notebox.flags&ed_mouse_on)) mask|=CMM_POINTER_MOVE;
-        long events=cmm_call(15,mask,mask==7 ? 25 : 2,0,0);
-        if (!events && mask!=7) events=2;
+        dword mask=7|16|2048;
+        bool tracking=dragging || (notebox.flags&ed_mouse_on);
+        if (tracking) mask|=CMM_POINTER_MOVE;
+        long events=cmm_call(15,mask,tracking ? 2 : 25,0,0);
+        if (events<0) break;
+        if (!events && tracking) events=2;
         EventDragWindow();
+        if (events&16) break;
+        if (events&2048) draw_window();
         if (events&(6|CMM_POINTER_MOVE)) && (!EventMouse()) break;
         if (events&1) && (!EventKey()) break;
     }
     if (position_dirty) SaveIniSettings();
-    if (notes.save_failed) notes.SaveTxt();
+    // Existing unchanged notebooks may have been edited by another process.
+    if (notes.new_file || notes.save_failed) notes.SaveTxt();
 }

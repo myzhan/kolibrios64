@@ -92,7 +92,38 @@ def check(art,disk):
     d.key('ret')
     d.wait('saved stock caption position',lambda f:checkbox(f,270,173,False))
     assert rows()[0]=='- ' and rows()[1:]==saved[1:]
-    print('PASS: Notes stock title and close button, native and client dragging, stored window position and stock APP+ entry and checkbox art, drag and Shift selection, cut/copy/paste, overwrite, Ctrl+Space, FAT32 persistence, reopen and delete')
+    d.key('esc')
+    d.wait('default notebook closed', lambda f:not checkbox(f,270,173,False))
+    run=runpy.run_path(str(Path(__file__).with_name('check-ac97snd.py')))['run_command']
+
+    def open_blank():
+        run(d,'notes /blank.txt')
+        d.move(820,545)
+        d.wait('blank notebook',lambda f:checkbox(f,270,173,False))
+
+    def close_frame():
+        d.click(511,125)
+        d.move(820,545)
+        d.wait('native close button',lambda f:not checkbox(f,270,173,False))
+
+    # EventExitApp creates a new notebook even without an edit. Closing
+    # the native frame must reach the same code as pressing Esc.
+    open_blank()
+    close_frame()
+    assert fat(disk.read_bytes()).read('/BLANK.TXT')==b'notes'+b'\n- '*13
+    open_blank()
+    d.key('a');d.key('ctrl-spc')
+    close_frame()
+    assert fat(disk.read_bytes()).read('/BLANK.TXT')==b'notes\n+ a'+b'\n- '*12
+    # A malformed custom notebook stays locked even on native close.
+    config=fat(disk.read_bytes()).read('/SETTINGS/APP.INI')
+    run(d,'notes /settings/app.ini')
+    d.wait('read-only notebook',lambda f:checkbox(f,270,173,False))
+    d.key('z');d.key('ctrl-spc')
+    close_frame()
+    assert fat(disk.read_bytes()).read('/SETTINGS/APP.INI')==config
+    assert rows()[0]=='- ' and rows()[1:]==saved[1:]
+    print('PASS: Notes new notebooks, native frame close, invalid file protection, stock title and close button, native and client dragging, stored window position and stock APP+ entry and checkbox art, drag and Shift selection, cut/copy/paste, overwrite, Ctrl+Space, FAT32 persistence, reopen and delete')
 
 
 if __name__=='__main__':
