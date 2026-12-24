@@ -10,6 +10,10 @@ void draw()
     DrawBar(35,py,25,25,0xF0A040); DrawBar(42,py-8,12,10,0xF0A040);
     DrawBar(enemy,145,20,25,0xB03030);
     WriteText(8,10,0x80,0x203040,"PIG RUN");
+    WriteText(190,10,0x80,0x203040,"Score");
+    WriteText(240,10,0x80,0x203040,itoa(score));
+    WriteText(190,28,0x80,0x203040,"Lives");
+    WriteText(240,28,0x80,0x203040,itoa(lives));
     if (!running) WriteText(105,90,0x80,0x203040,"Space: start / jump");
 }
 void step()
@@ -17,7 +21,7 @@ void step()
     if (!running) return;
     if (vy) { py+=vy; vy++; if (py>=140) { py=140; vy=0; } }
     enemy-=4; if (enemy<0) { enemy=W; score++; }
-    if (enemy<60 && enemy>25 && py>115) { lives--; enemy=W; if (lives<=0) running=0; }
+    if (enemy<60 && enemy+20>35 && py>115) { lives--; enemy=W; if (lives<=0) running=0; }
 }
 void main()
 {
