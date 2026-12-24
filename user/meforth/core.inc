@@ -186,7 +186,7 @@ cmm_LBB0_27:
 cmm_LBB0_50:
         cmp byte[_ZL9con_state+72], 1
         jne cmm_LBB0_52
-        lea rdi, [cmm_L_str_68]
+        lea rdi, [cmm_L_str_69]
         push 4
         pop rsi
         call _ZL8con_sendPKhj
@@ -216,7 +216,7 @@ cmm_LBB0_29:
         mov al, byte[_ZL4quit]
 cmm_LBB0_30:
         lea rbx, [_ZZ9cmm_entryE4line]
-        lea r14, [cmm_L_str_27]
+        lea r14, [cmm_L_str_28]
 cmm_LBB0_31:
         test al, 1
         jne cmm_LBB0_50
@@ -290,7 +290,7 @@ cmm_LBB0_39:
 cmm_LBB0_41:
         mov eax, r12d
         mov byte[rax + rbx], 0
-        lea rdi, [cmm_L_str_21]
+        lea rdi, [cmm_L_str_22]
         call _ZL16con_write_asciizPKc
         mov dword[_ZL6budget], 1000000
         mov dword[_ZL10outputLeft], 65536
@@ -345,11 +345,11 @@ _ZL6reportv:
         call _ZL13consoleWindowv
         cmp qword[_ZL7problem], 0
         je cmm_LBB3_4
-        lea rdi, [cmm_L_str_18]
+        lea rdi, [cmm_L_str_19]
         call _ZL16con_write_asciizPKc
         mov rdi, qword[_ZL7problem]
         call _ZL16con_write_asciizPKc
-        lea rdi, [cmm_L_str_19]
+        lea rdi, [cmm_L_str_20]
         call _ZL16con_write_asciizPKc
         lea rdi, [_ZL5token]
         call _ZL16con_write_asciizPKc
@@ -379,10 +379,10 @@ cmm_LBB3_4:
         jne cmm_LBB3_7
         test byte[_ZL8comments], 1
         jne cmm_LBB3_7
-        lea rdi, [cmm_L_str_20]
+        lea rdi, [cmm_L_str_21]
         call _ZL16con_write_asciizPKc
 cmm_LBB3_7:
-        lea rdi, [cmm_L_str_21]
+        lea rdi, [cmm_L_str_22]
         pop rbp
         jmp _ZL16con_write_asciizPKc
 _ZL13includeSourcePKcb:
@@ -395,7 +395,7 @@ _ZL13includeSourcePKcb:
         jne cmm_LBB4_3
         cmp qword[_ZL7problem], 0
         jne cmm_LBB4_33
-        lea rax, [cmm_L_str_22]
+        lea rax, [cmm_L_str_23]
 cmm_LBB4_32:
         mov qword[_ZL7problem], rax
         jmp cmm_LBB4_33
@@ -426,7 +426,7 @@ cmm_LBB4_8:
         jbe cmm_LBB4_10
         cmp qword[_ZL7problem], 0
         jne cmm_LBB4_33
-        lea rax, [cmm_L_str_23]
+        lea rax, [cmm_L_str_24]
         jmp cmm_LBB4_32
 cmm_LBB4_10:
         lea r8, [_ZL8pathname]
@@ -469,7 +469,7 @@ cmm_LBB4_15:
         jbe cmm_LBB4_17
         cmp qword[_ZL7problem], 0
         jne cmm_LBB4_33
-        lea rax, [cmm_L_str_24]
+        lea rax, [cmm_L_str_25]
         jmp cmm_LBB4_32
 cmm_LBB4_17:
         xor ecx, ecx
@@ -481,7 +481,7 @@ cmm_LBB4_18:
         jne cmm_LBB4_18
         cmp qword[_ZL7problem], 0
         jne cmm_LBB4_33
-        lea rax, [cmm_L_str_25]
+        lea rax, [cmm_L_str_26]
         jmp cmm_LBB4_32
 cmm_LBB4_28:
         mov byte[r14 + rax], 0
@@ -505,7 +505,7 @@ cmm_LBB4_29:
         je cmm_LBB4_33
         cmp qword[_ZL7problem], 0
         jne cmm_LBB4_33
-        lea rax, [cmm_L_str_26]
+        lea rax, [cmm_L_str_27]
         jmp cmm_LBB4_32
 _ZL16con_write_asciizPKc:
         push rbp
@@ -577,7 +577,7 @@ cmm_LBB6_11:
         mov dword[_ZL9savedHere], eax
         movsxd rcx, dword[_ZL4used]
         mov dword[_ZL9savedUsed], ecx
-        lea rdi, [cmm_L_str_31]
+        lea rdi, [cmm_L_str_32]
         lea rax, [_ZL5token]
         cmove rdi, rax
         xor ebx, ebx
@@ -642,7 +642,7 @@ cmm_LBB6_25:
         xor ebx, ebx
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_2
-        lea rax, [cmm_L_str_32]
+        lea rax, [cmm_L_str_33]
         jmp cmm_LBB6_45
 cmm_LBB6_27:
         lea ecx, [r13 - 111]
@@ -740,7 +740,7 @@ cmm_LBB6_43:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_2
 cmm_LBB6_44:
-        lea rax, [cmm_L_str_29]
+        lea rax, [cmm_L_str_30]
 cmm_LBB6_45:
         mov qword[_ZL7problem], rax
         xor ebx, ebx
@@ -828,7 +828,7 @@ cmm_LBB6_68:
         cmp dword[rbx + 52], 0
         je cmm_LBB6_90
 cmm_LBB6_70:
-        lea rax, [cmm_L_str_33]
+        lea rax, [cmm_L_str_34]
         jmp cmm_LBB6_45
 cmm_LBB6_71:
         lea rax, [rdi + r12]
@@ -849,13 +849,13 @@ cmm_LBB6_75:
         xor ebx, ebx
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_2
-        lea rax, [cmm_L_str_40]
+        lea rax, [cmm_L_str_41]
         jmp cmm_LBB6_45
 cmm_LBB6_77:
         xor ebx, ebx
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_2
-        lea rax, [cmm_L_str_43]
+        lea rax, [cmm_L_str_44]
         jmp cmm_LBB6_45
 cmm_LBB6_79:
         cmp r13d, 118
@@ -868,7 +868,7 @@ cmm_LBB6_79:
         xor ebx, ebx
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_2
-        lea rax, [cmm_L_str_41]
+        lea rax, [cmm_L_str_42]
         jmp cmm_LBB6_45
 cmm_LBB6_82:
         push -1
@@ -1221,10 +1221,10 @@ cmm_LBB6_158:
 cmm_LBB6_168:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_57]
+        lea rax, [cmm_L_str_58]
         jmp cmm_LBB6_170
 cmm_LBB6_171:
-        lea rax, [cmm_L_str_43]
+        lea rax, [cmm_L_str_44]
         mov qword[_ZL7problem], rax
         jmp cmm_LBB6_590
 cmm_LBB6_172:
@@ -1247,7 +1247,7 @@ cmm_LBB6_175:
         mov esi, r13d
         jmp cmm_LBB6_178
 cmm_LBB6_176:
-        lea rax, [cmm_L_str_34]
+        lea rax, [cmm_L_str_35]
         mov qword[_ZL7problem], rax
 cmm_LBB6_177:
         xor r14d, r14d
@@ -1260,7 +1260,7 @@ cmm_LBB6_179:
         lea rdi, [_ZL10dictionary]
         mov esi, ebx
         jne cmm_LBB6_591
-        lea rax, [cmm_L_str_48]
+        lea rax, [cmm_L_str_49]
         mov qword[_ZL7problem], rax
         jmp cmm_LBB6_591
 cmm_LBB6_181:
@@ -1483,7 +1483,7 @@ cmm_LBB6_270:
         xor r14d, r14d
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_274
-        lea rax, [cmm_L_str_51]
+        lea rax, [cmm_L_str_52]
         mov qword[_ZL7problem], rax
         jmp cmm_LBB6_274
 cmm_LBB6_273:
@@ -1512,7 +1512,7 @@ cmm_LBB6_276:
         jne cmm_LBB6_327
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_58]
+        lea rax, [cmm_L_str_59]
         jmp cmm_LBB6_170
 cmm_LBB6_279:
         cmp byte[_ZL8graphics], 0
@@ -1705,10 +1705,10 @@ cmm_LBB6_327:
         jne cmm_LBB6_331
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_59]
+        lea rax, [cmm_L_str_60]
         jmp cmm_LBB6_170
 cmm_LBB6_330:
-        lea rax, [cmm_L_str_61]
+        lea rax, [cmm_L_str_62]
 cmm_LBB6_170:
         mov qword[_ZL7problem], rax
         jmp cmm_LBB6_588
@@ -1717,7 +1717,7 @@ cmm_LBB6_331:
         mov edi, r14d
         mov esi, ebx
         mov edx, eax
-        lea rcx, [cmm_L_str_60]
+        lea rcx, [cmm_L_str_61]
         call _ZL19DefineAndDrawWindowiiiiijPKci
         mov byte[_ZL8graphics], 1
         jmp cmm_LBB6_588
@@ -1863,7 +1863,7 @@ cmm_LBB6_358:
         jae cmm_LBB6_563
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_64]
+        lea rax, [cmm_L_str_65]
         jmp cmm_LBB6_170
 cmm_LBB6_363:
         call _ZL3popv
@@ -1962,7 +1962,7 @@ cmm_LBB6_378:
 cmm_LBB6_380:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_62]
+        lea rax, [cmm_L_str_63]
         jmp cmm_LBB6_170
 cmm_LBB6_382:
         lea rax, [_ZL4data]
@@ -1986,7 +1986,7 @@ cmm_LBB6_384:
         mov dword[_ZL2lp], eax
         jmp cmm_LBB6_588
 cmm_LBB6_386:
-        lea rax, [cmm_L_str_52]
+        lea rax, [cmm_L_str_53]
         jmp cmm_LBB6_170
 cmm_LBB6_387:
         call _ZL3popv
@@ -2104,7 +2104,7 @@ cmm_LBB6_408:
         movsxd rbx, dword[_ZL2rp]
         cmp rbx, 1024
         jne cmm_LBB6_536
-        lea rax, [cmm_L_str_53]
+        lea rax, [cmm_L_str_54]
         jmp cmm_LBB6_170
 cmm_LBB6_410:
         call _ZL3popv
@@ -2316,7 +2316,7 @@ cmm_LBB6_465:
         jne cmm_LBB6_587
         jmp cmm_LBB6_588
 cmm_LBB6_466:
-        lea rdi, [cmm_L_str_21]
+        lea rdi, [cmm_L_str_22]
 cmm_LBB6_467:
         call _ZL5putsFPKc
         jmp cmm_LBB6_588
@@ -2410,7 +2410,7 @@ cmm_LBB6_480:
 cmm_LBB6_483:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_34]
+        lea rax, [cmm_L_str_35]
         jmp cmm_LBB6_170
 cmm_LBB6_485:
         xor esi, esi
@@ -2614,14 +2614,14 @@ cmm_LBB6_339:
         call _ZL3addPKciim
         jmp cmm_LBB6_588
 cmm_LBB6_533:
-        lea rax, [cmm_L_str_54]
+        lea rax, [cmm_L_str_55]
         jmp cmm_LBB6_170
 cmm_LBB6_534:
         lea rax, [_ZL8pathname]
         mov byte[rdx + rax - 1], 0
         cmp rdx, 1
         jne cmm_LBB6_562
-        lea rax, [cmm_L_str_56]
+        lea rax, [cmm_L_str_57]
         jmp cmm_LBB6_170
 cmm_LBB6_536:
         call _ZL3popv
@@ -2641,10 +2641,10 @@ cmm_LBB6_537:
         jne cmm_LBB6_566
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_65]
+        lea rax, [cmm_L_str_66]
         jmp cmm_LBB6_170
 cmm_LBB6_540:
-        lea rax, [cmm_L_str_23]
+        lea rax, [cmm_L_str_24]
         jmp cmm_LBB6_170
 cmm_LBB6_541:
         mov byte[rbp + r15 - 256], 0
@@ -2726,7 +2726,7 @@ cmm_LBB6_553:
 cmm_LBB6_554:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_29]
+        lea rax, [cmm_L_str_30]
         jmp cmm_LBB6_170
 cmm_LBB6_556:
         mov byte[_ZZL16WaitEventTimeoutlE7started], 1
@@ -2798,7 +2798,7 @@ cmm_LBB6_571:
 cmm_LBB6_572:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_55]
+        lea rax, [cmm_L_str_56]
         jmp cmm_LBB6_170
 cmm_LBB6_574:
         push 2
@@ -2829,12 +2829,12 @@ cmm_LBB6_575:
         jne cmm_LBB6_605
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_67]
+        lea rax, [cmm_L_str_68]
         jmp cmm_LBB6_170
 cmm_LBB6_579:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_588
-        lea rax, [cmm_L_str_66]
+        lea rax, [cmm_L_str_67]
         jmp cmm_LBB6_170
 cmm_LBB6_581:
         cmp r13, r14
@@ -3015,7 +3015,7 @@ cmm_LBB6_618:
         call _ZL6emitOpim
         jmp cmm_LBB6_2
 cmm_LBB6_619:
-        lea rax, [cmm_L_str_34]
+        lea rax, [cmm_L_str_35]
         jmp cmm_LBB6_45
 cmm_LBB6_620:
         cmp r13d, 129
@@ -3044,13 +3044,13 @@ cmm_LBB6_623:
         xor ebx, ebx
         jmp cmm_LBB6_2
 cmm_LBB6_625:
-        lea rax, [cmm_L_str_28]
+        lea rax, [cmm_L_str_29]
         jmp cmm_LBB6_634
 cmm_LBB6_626:
-        lea rax, [cmm_L_str_48]
+        lea rax, [cmm_L_str_49]
         jmp cmm_LBB6_634
 cmm_LBB6_627:
-        lea rax, [cmm_L_str_34]
+        lea rax, [cmm_L_str_35]
         mov r8d, r14d
         jmp cmm_LBB6_634
 cmm_LBB6_628:
@@ -3076,11 +3076,11 @@ cmm_LBB6_631:
         xor ebx, ebx
         jmp cmm_LBB6_2
 cmm_LBB6_632:
-        lea rax, [cmm_L_str_47]
+        lea rax, [cmm_L_str_48]
         jmp cmm_LBB6_634
 cmm_LBB6_633:
         cmp qword[_ZL7problem], 0
-        lea rax, [cmm_L_str_49]
+        lea rax, [cmm_L_str_50]
         mov r8d, r14d
         jne cmm_LBB6_635
 cmm_LBB6_634:
@@ -3160,7 +3160,7 @@ cmm_LBB6_644:
         xor ebx, ebx
         jmp cmm_LBB6_2
 cmm_LBB6_647:
-        lea rax, [cmm_L_str_50]
+        lea rax, [cmm_L_str_51]
         jmp cmm_LBB6_634
 cmm_LBB6_648:
         cmp r13d, 139
@@ -3188,16 +3188,16 @@ cmm_LBB6_654:
         xor ebx, ebx
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_2
-        lea rax, [cmm_L_str_45]
+        lea rax, [cmm_L_str_46]
         jmp cmm_LBB6_45
 cmm_LBB6_656:
-        lea rax, [cmm_L_str_52]
+        lea rax, [cmm_L_str_53]
         jmp cmm_LBB6_634
 cmm_LBB6_657:
         xor ebx, ebx
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_2
-        lea rax, [cmm_L_str_44]
+        lea rax, [cmm_L_str_45]
         jmp cmm_LBB6_45
 cmm_LBB6_659:
         movsxd rsi, dword[rcx]
@@ -3212,12 +3212,12 @@ cmm_LBB6_660:
 cmm_LBB6_661:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_666
-        lea rax, [cmm_L_str_28]
+        lea rax, [cmm_L_str_29]
         jmp cmm_LBB6_665
 cmm_LBB6_663:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB6_666
-        lea rax, [cmm_L_str_30]
+        lea rax, [cmm_L_str_31]
 cmm_LBB6_665:
         mov qword[_ZL7problem], rax
 cmm_LBB6_666:
@@ -3825,14 +3825,22 @@ _ZL5namedPKc:
 cmm_LBB20_1:
         mov dl, byte[rdi + rax]
         test dl, dl
-        je cmm_LBB20_3
+        je cmm_LBB20_4
+        cmp rax, 47
+        je cmm_LBB20_5
         mov byte[rax + rcx], dl
         inc rax
         jmp cmm_LBB20_1
-cmm_LBB20_3:
+cmm_LBB20_4:
         mov byte[rax + rcx], 0
         pop rbp
         jmp _ZL6lookupv
+cmm_LBB20_5:
+        lea rax, [cmm_L_str_18]
+        mov qword[_ZL7problem], rax
+        xor eax, eax
+        pop rbp
+        ret
 _ZL6lookupv:
         push rbp
         mov rbp, rsp
@@ -4265,7 +4273,7 @@ cmm_LBB23_20:
 cmm_LBB23_17:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB23_2
-        lea rax, [cmm_L_str_35]
+        lea rax, [cmm_L_str_36]
         mov qword[_ZL7problem], rax
 cmm_LBB23_2:
         xor eax, eax
@@ -4295,7 +4303,7 @@ _ZL11requireNamev:
         jne cmm_LBB25_3
         cmp qword[_ZL7problem], 0
         jne cmm_LBB25_3
-        lea rax, [cmm_L_str_38]
+        lea rax, [cmm_L_str_39]
         mov qword[_ZL7problem], rax
 cmm_LBB25_3:
         pop rbp
@@ -4308,7 +4316,7 @@ _ZL6emitOpim:
         jne cmm_LBB26_3
         cmp qword[_ZL7problem], 0
         jne cmm_LBB26_4
-        lea rax, [cmm_L_str_39]
+        lea rax, [cmm_L_str_40]
         mov qword[_ZL7problem], rax
         jmp cmm_LBB26_4
 cmm_LBB26_3:
@@ -4335,7 +4343,7 @@ _ZL3popv:
 cmm_LBB27_1:
         cmp qword[_ZL7problem], 0
         jne cmm_LBB27_2
-        lea rax, [cmm_L_str_34]
+        lea rax, [cmm_L_str_35]
         mov qword[_ZL7problem], rax
 cmm_LBB27_2:
         xor eax, eax
@@ -4360,7 +4368,7 @@ _ZL5radixv:
         pop rax
         cmp qword[_ZL7problem], 0
         jne cmm_LBB28_3
-        lea rcx, [cmm_L_str_36]
+        lea rcx, [cmm_L_str_37]
         mov qword[_ZL7problem], rcx
 cmm_LBB28_3:
         pop rbp
@@ -4405,7 +4413,7 @@ _ZL4pushm:
         jne cmm_LBB30_3
         cmp qword[_ZL7problem], 0
         jne cmm_LBB30_4
-        lea rax, [cmm_L_str_37]
+        lea rax, [cmm_L_str_38]
         mov qword[_ZL7problem], rax
         jmp cmm_LBB30_4
 cmm_LBB30_3:
@@ -4427,7 +4435,7 @@ _ZL5allotm:
         xor eax, eax
         cmp qword[_ZL7problem], 0
         jne cmm_LBB31_4
-        lea rcx, [cmm_L_str_42]
+        lea rcx, [cmm_L_str_43]
         mov qword[_ZL7problem], rcx
         jmp cmm_LBB31_4
 cmm_LBB31_3:
@@ -4444,7 +4452,7 @@ _ZL4markii:
         jne cmm_LBB32_3
         cmp qword[_ZL7problem], 0
         jne cmm_LBB32_4
-        lea rax, [cmm_L_str_46]
+        lea rax, [cmm_L_str_47]
         mov qword[_ZL7problem], rax
         jmp cmm_LBB32_4
 cmm_LBB32_3:
@@ -4492,7 +4500,7 @@ _ZL4showmib:
         mov rsi, 283467841536
         push 66
         pop r8
-        lea r11, [cmm_L_str_63]
+        lea r11, [cmm_L_str_64]
         mov rbx, -4294967296
 cmm_LBB34_1:
         mov rax, rcx
@@ -5156,24 +5164,26 @@ cmm_L_str_16:
 cmm_L_str_17:
         db 58,32,109,97,107,101,112,97,116,104,32,68,85,80,32,49,43,32,67,64,32,91,67,72,65,82,93,32,47,32,61,32,73,70,32,83,87,65,80,32,68,82,79,80,32,69,76,83,69,32,115,116,114,99,97,116,32,84,72,69,78,32,97,100,100,47,32,59,32,58,32,99,100,32,66,76,32,87,79,82,68,32,68,85,80,32,67,64,32,79,86,69,82,32,49,43,32,67,64,32,91,67,72,65,82,93,32,47,32,60,62,32,73,70,32,119,100,32,67,64,32,43,32,84,72,69,78,32,50,53,52,32,62,32,73,70,32,68,82,79,80,32,46,34,32,112,97,116,104,32,116,111,111,32,108,111,110,103,34,32,69,88,73,84,32,84,72,69,78,32,119,100,32,83,87,65,80,32,109,97,107,101,112,97,116,104,32,115,101,116,119,100,32,59,0
 cmm_L_str_18:
-        db 69,114,114,111,114,58,32,0
+        db 119,111,114,100,32,110,97,109,101,32,116,111,111,32,108,111,110,103,0
 cmm_L_str_19:
-        db 32,32,0
+        db 69,114,114,111,114,58,32,0
 cmm_L_str_20:
-        db 32,111,107,0
+        db 32,32,0
 cmm_L_str_21:
-        db 13,10,0
+        db 32,111,107,0
 cmm_L_str_22:
-        db 115,111,117,114,99,101,32,110,101,115,116,105,110,103,32,108,105,109,105,116,0
+        db 13,10,0
 cmm_L_str_23:
-        db 112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 115,111,117,114,99,101,32,110,101,115,116,105,110,103,32,108,105,109,105,116,0
 cmm_L_str_24:
-        db 99,97,110,110,111,116,32,114,101,97,100,32,115,111,117,114,99,101,32,40,54,52,32,75,105,66,32,109,97,120,41,0
+        db 112,97,116,104,32,116,111,111,32,108,111,110,103,0
 cmm_L_str_25:
-        db 98,105,110,97,114,121,32,115,111,117,114,99,101,0
+        db 99,97,110,110,111,116,32,114,101,97,100,32,115,111,117,114,99,101,32,40,54,52,32,75,105,66,32,109,97,120,41,0
 cmm_L_str_26:
-        db 117,110,102,105,110,105,115,104,101,100,32,115,111,117,114,99,101,0
+        db 98,105,110,97,114,121,32,115,111,117,114,99,101,0
 cmm_L_str_27:
+        db 117,110,102,105,110,105,115,104,101,100,32,115,111,117,114,99,101,0
+cmm_L_str_28:
         db 8,0
         align 16
 _ZL11con_palette:
@@ -5193,87 +5203,87 @@ _ZL11con_palette:
         dd 16711935
         dd 16776960
         dd 16777215
-cmm_L_str_28:
-        db 101,120,101,99,117,116,105,111,110,32,108,105,109,105,116,0
 cmm_L_str_29:
-        db 117,110,107,110,111,119,110,32,119,111,114,100,0
+        db 101,120,101,99,117,116,105,111,110,32,108,105,109,105,116,0
 cmm_L_str_30:
-        db 110,101,115,116,101,100,32,100,101,102,105,110,105,116,105,111,110,0
+        db 117,110,107,110,111,119,110,32,119,111,114,100,0
 cmm_L_str_31:
-        db 1 dup 0
+        db 110,101,115,116,101,100,32,100,101,102,105,110,105,116,105,111,110,0
 cmm_L_str_32:
-        db 110,111,32,100,101,102,105,110,105,116,105,111,110,0
+        db 1 dup 0
 cmm_L_str_33:
-        db 110,111,116,32,97,32,118,97,108,117,101,0
+        db 110,111,32,100,101,102,105,110,105,116,105,111,110,0
 cmm_L_str_34:
-        db 115,116,97,99,107,32,117,110,100,101,114,102,108,111,119,0
+        db 110,111,116,32,97,32,118,97,108,117,101,0
 cmm_L_str_35:
-        db 110,97,109,101,32,116,111,111,32,108,111,110,103,0
+        db 115,116,97,99,107,32,117,110,100,101,114,102,108,111,119,0
 cmm_L_str_36:
-        db 105,110,118,97,108,105,100,32,98,97,115,101,0
+        db 110,97,109,101,32,116,111,111,32,108,111,110,103,0
 cmm_L_str_37:
-        db 115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
+        db 105,110,118,97,108,105,100,32,98,97,115,101,0
 cmm_L_str_38:
-        db 101,120,112,101,99,116,101,100,32,97,32,110,97,109,101,0
+        db 115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
 cmm_L_str_39:
-        db 99,111,100,101,32,115,112,97,99,101,32,102,117,108,108,0
+        db 101,120,112,101,99,116,101,100,32,97,32,110,97,109,101,0
 cmm_L_str_40:
-        db 109,105,115,115,105,110,103,32,113,117,111,116,101,0
+        db 99,111,100,101,32,115,112,97,99,101,32,102,117,108,108,0
 cmm_L_str_41:
-        db 115,116,114,105,110,103,32,116,111,111,32,108,111,110,103,0
+        db 109,105,115,115,105,110,103,32,113,117,111,116,101,0
 cmm_L_str_42:
-        db 100,97,116,97,32,115,112,97,99,101,32,102,117,108,108,0
+        db 115,116,114,105,110,103,32,116,111,111,32,108,111,110,103,0
 cmm_L_str_43:
-        db 99,111,109,112,105,108,101,45,111,110,108,121,32,119,111,114,100,0
+        db 100,97,116,97,32,115,112,97,99,101,32,102,117,108,108,0
 cmm_L_str_44:
-        db 76,69,65,86,69,32,119,105,116,104,111,117,116,32,108,111,111,112,0
+        db 99,111,109,112,105,108,101,45,111,110,108,121,32,119,111,114,100,0
 cmm_L_str_45:
-        db 117,110,98,97,108,97,110,99,101,100,32,99,111,110,116,114,111,108,32,102,108,111,119,0
+        db 76,69,65,86,69,32,119,105,116,104,111,117,116,32,108,111,111,112,0
 cmm_L_str_46:
-        db 99,111,110,116,114,111,108,32,115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
+        db 117,110,98,97,108,97,110,99,101,100,32,99,111,110,116,114,111,108,32,102,108,111,119,0
 cmm_L_str_47:
-        db 98,97,100,32,100,101,102,105,110,105,116,105,111,110,0
+        db 99,111,110,116,114,111,108,32,115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
 cmm_L_str_48:
-        db 105,110,118,97,108,105,100,32,116,111,107,101,110,0
+        db 98,97,100,32,100,101,102,105,110,105,116,105,111,110,0
 cmm_L_str_49:
-        db 99,97,108,108,32,115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
+        db 105,110,118,97,108,105,100,32,116,111,107,101,110,0
 cmm_L_str_50:
-        db 68,79,69,83,62,32,110,101,101,100,115,32,67,82,69,65,84,69,0
+        db 99,97,108,108,32,115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
 cmm_L_str_51:
-        db 108,111,111,112,32,115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
+        db 68,79,69,83,62,32,110,101,101,100,115,32,67,82,69,65,84,69,0
 cmm_L_str_52:
-        db 110,111,32,97,99,116,105,118,101,32,108,111,111,112,0
+        db 108,111,111,112,32,115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
 cmm_L_str_53:
-        db 114,101,116,117,114,110,32,115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
+        db 110,111,32,97,99,116,105,118,101,32,108,111,111,112,0
 cmm_L_str_54:
-        db 114,101,116,117,114,110,32,115,116,97,99,107,32,117,110,100,101,114,102,108,111,119,0
+        db 114,101,116,117,114,110,32,115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
 cmm_L_str_55:
-        db 119,111,114,100,32,116,111,111,32,108,111,110,103,0
+        db 114,101,116,117,114,110,32,115,116,97,99,107,32,117,110,100,101,114,102,108,111,119,0
 cmm_L_str_56:
-        db 101,120,112,101,99,116,101,100,32,102,105,108,101,0
+        db 119,111,114,100,32,116,111,111,32,108,111,110,103,0
 cmm_L_str_57:
-        db 105,110,118,97,108,105,100,32,110,111,116,101,0
+        db 101,120,112,101,99,116,101,100,32,102,105,108,101,0
 cmm_L_str_58:
-        db 100,101,115,107,116,111,112,32,99,111,110,115,111,108,101,32,114,101,113,117,105,114,101,100,0
+        db 105,110,118,97,108,105,100,32,110,111,116,101,0
 cmm_L_str_59:
-        db 105,110,118,97,108,105,100,32,119,105,110,100,111,119,32,115,105,122,101,0
+        db 100,101,115,107,116,111,112,32,99,111,110,115,111,108,101,32,114,101,113,117,105,114,101,100,0
 cmm_L_str_60:
-        db 109,101,70,111,114,116,104,0
+        db 105,110,118,97,108,105,100,32,119,105,110,100,111,119,32,115,105,122,101,0
 cmm_L_str_61:
-        db 110,111,32,103,114,97,112,104,105,99,115,32,119,105,110,100,111,119,0
+        db 109,101,70,111,114,116,104,0
 cmm_L_str_62:
-        db 105,110,118,97,108,105,100,32,98,117,116,116,111,110,0
+        db 110,111,32,103,114,97,112,104,105,99,115,32,119,105,110,100,111,119,0
 cmm_L_str_63:
-        db 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,0
+        db 105,110,118,97,108,105,100,32,98,117,116,116,111,110,0
 cmm_L_str_64:
-        db 98,97,100,32,112,97,116,104,0
+        db 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,0
 cmm_L_str_65:
-        db 115,111,117,114,99,101,32,108,105,109,105,116,0
+        db 98,97,100,32,112,97,116,104,0
 cmm_L_str_66:
-        db 100,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,0
+        db 115,111,117,114,99,101,32,108,105,109,105,116,0
 cmm_L_str_67:
-        db 100,105,118,105,115,105,111,110,32,111,118,101,114,102,108,111,119,0
+        db 100,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,0
 cmm_L_str_68:
+        db 100,105,118,105,115,105,111,110,32,111,118,101,114,102,108,111,119,0
+cmm_L_str_69:
         db 27,91,48,109,0
 align 16
 cmm_initial:
