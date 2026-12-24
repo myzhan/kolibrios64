@@ -561,6 +561,9 @@ case ${1:-} in
         run_check whowtbam-host python3 user/whowtbam/check.py
         run_check mario2-host python3 user/mario2/check.py
         run_check goexample-host python3 user/goexample/check.py
+        run_check search-native python3 -B user/search/check.py
+        run_check mousecfg-native python3 -B user/mousecfg/check.py
+        run_check clipview-native python3 -B user/clipview/check.py
         run_check chip8_model python3 tests/stage2-app/chip8_model.py
         run_check image-runs python3 tests/stage2-blk/check-image-runs.py
         run_check native-fasm python3 tests/stage2-app/check-native-fasm.py
