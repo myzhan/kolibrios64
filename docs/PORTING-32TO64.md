@@ -9616,3 +9616,7 @@ Dicty 的换行结果和语音缓冲区现在限制在固定数组范围内，�
 ## 1199. QEMU UEFI 启动核验
 
 使用生成的 Ventoy 镜像、EDK II x86-64 固件和 2 个虚拟 CPU 直接启动 QEMU。串口依次报告 `K64-BOOT-OK`、`K64-GUI-OK`、`K64-INPUT-OK`、`K64-DESKTOP-OK`、`K64-FS-OK`、`K64-APP-OK`、`K64-SMP-APP-OK` 以及 `K64-FOUNDATION-OK`。本轮确认了 UEFI 启动、桌面、输入、FAT32、应用装载和双核 SMP 路径。
+
+## 1200. 回归夹具阶段和构建清理
+
+宿主回归已通过应用宿主检查、菜单、GUI、CPU、USB、音频、网络库、块设备、输入、IRQ、MM、FS 和 FSYS 阶段。剩余应用生命周期突变夹具会为每个变体重新组装内核，本轮因构建时间过长主动停止，不能据此宣称完整宿主回归全部通过。已删除 `build/ci`、一次性 `build/user-*` 和其他可再生中间目录，仅保留 `build/fasm2` 和 `build/fs-v1` 的启动与 FAT32 镜像。
