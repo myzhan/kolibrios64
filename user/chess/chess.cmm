@@ -20,7 +20,7 @@ int basic_move(int from,int to)
     if(kind==3)return adx==ady&&clear_path(fx,fy,tx,ty);
     if(kind==4)return (dx==0||dy==0)&&clear_path(fx,fy,tx,ty);
     if(kind==5)return (adx==ady||dx==0||dy==0)&&clear_path(fx,fy,tx,ty);
-    if(kind==6&&ady==0&&adx==2&&!moved[from]&&((side&&fy==7)||(!side&&fy==0))){int rook=dx>0?from+3:from-4;return board[rook]==(side?4:10)&&!moved[rook]&&clear_path(fx,fy,tx,ty);}
+    if(kind==6&&fx==4&&ady==0&&adx==2&&!moved[from]&&((side&&fy==7)||(!side&&fy==0))){int rook=dx>0?from+3:from-4;return board[rook]==(side?4:10)&&!moved[rook]&&clear_path(fx,fy,rook%8,ty);}
     return adx<=1&&ady<=1;
 }
 int attacked(int sq,int byside)
@@ -43,27 +43,113 @@ int legal_move(int from,int to)
 {
     int p,q,side,king,i,ok,captured;
     if(!basic_move(from,to))return 0;
-    p=board[from]; q=board[to]; side=p<=6; if((p==6||p==12)&&from/8==to/8&&abs_i(to%8-from%8)==2&&attacked(from/8*8+(from%8+to%8)/2,!side))return 0; captured=-1; if((p==1||p==7)&&to==ep)captured=from/8*8+to%8; board[from]=0; if(captured>=0)board[captured]=0; board[to]=p; king=-1;
-    for(i=0;i<64;i++)if(board[i]==(side?6:12)){king=i;break;}
-    ok=king>=0&&!attacked(king,!side); board[from]=p; board[to]=q; if(captured>=0)board[captured]=side?7:1; return ok;
+    p=board[from]; q=board[to]; side=p<=6;
+    if((p==6 || p==12) && abs_i(to-from)==2) {
+        if(attacked(from,!side) || attacked((from+to)/2,!side)) return 0;
+    }
+    captured=-1;
+    if((p==1 || p==7) && to==ep) captured=from/8*8+to%8;
+    board[from]=0;
+    if(captured>=0) board[captured]=0;
+    board[to]=p;
+    king=-1;
+    for(i=0;i<64;i++) if(board[i]==(side?6:12)){king=i;break;}
+    ok=king>=0 && !attacked(king,!side);
+    board[from]=p; board[to]=q;
+    if(captured>=0) board[captured]=side?7:1;
+    return ok;
 }
 
+int finished=0, check_now=0;
 void reset_board()
 {
-    int i; for(i=0;i<64;i++){board[i]=0;moved[i]=0;}
-    board[0]=4; board[1]=2; board[2]=3; board[3]=5; board[4]=6; board[5]=3; board[6]=2; board[7]=4;
-    for(i=8;i<16;i++) board[i]=1; for(i=48;i<56;i++) board[i]=7; board[56]=10; board[57]=8; board[58]=9; board[59]=11; board[60]=12; board[61]=9; board[62]=8; board[63]=10;
-    sel=0; held=-1; turn=1; ep=-1;
+    int i;
+    for(i=0;i<64;i++){board[i]=0;moved[i]=0;}
+    board[0]=10; board[1]=8; board[2]=9; board[3]=11;
+    board[4]=12; board[5]=9; board[6]=8; board[7]=10;
+    for(i=0;i<8;i++){
+        board[8+i]=7; board[48+i]=1; board[56+i]=board[i]-6;
+    }
+    sel=52; held=-1; turn=1; ep=-1; finished=0; check_now=0;
+}
+void evaluate_position()
+{
+    int i,j;
+    for(i=0;i<64;i++) if(board[i]==(turn?6:12)) check_now=attacked(i,!turn);
+    for(i=0;i<64;i++) if(board[i] && (board[i]<=6)==turn)
+        for(j=0;j<64;j++) if(legal_move(i,j)) return;
+    finished=1;
+}
+void choose(int sq)
+{
+    int n,rook,dest;
+    if(finished) return;
+    sel=sq;
+    if(board[sel] && (board[sel]<=6)==turn) {
+        held=held==sel?-1:sel;
+        return;
+    }
+    if(held<0 || !legal_move(held,sel)) return;
+    n=board[held];
+    board[held]=0;
+    if((n==1 || n==7) && sel==ep) board[held/8*8+sel%8]=0;
+    ep=-1;
+    if((n==1 || n==7) && abs_i(held-sel)==16) ep=(held+sel)/2;
+    board[sel]=n; moved[sel]=1;
+    if((n==1 && sel<8) || (n==7 && sel>=56)) board[sel]=turn?5:11;
+    if((n==6 || n==12) && abs_i(sel-held)==2){
+        rook=sel>held?held+3:held-4;
+        dest=(held+sel)/2;
+        board[dest]=board[rook]; moved[dest]=1; board[rook]=0;
+    }
+    held=-1; turn=!turn;
+    evaluate_position();
 }
 void draw()
 {
-    int x,y,p,c; char s[2];
-    for(y=0;y<8;y++) for(x=0;x<8;x++) { c=((x+y)&1)?0xB58863:0xF0D9B5; if(y*8+x==sel)c=0xD0D040; DrawBar(x*CELL,y*CELL,CELL-1,CELL-1,c); p=board[y*8+x]; if(p){ s[0]=(p<=6?'P'+p:'p'+p-7); s[1]=0; WriteText(x*CELL+12,y*CELL+12,0x80,p<=6?0:0xFFFFFF,s); } }
-    WriteText(8,300,0x80,0xFFFFFF,"Arrows select   Space pick/place   R restart");
+    int x,y,i,p,c; char s[2]; char *labels=" PNBRQKpnbrqk";
+    DrawBar(0,0,W,H,0x203040);
+    for(i=0;i<64;i++){
+        x=i%8; y=i/8; p=board[i];
+        c=((x+y)&1)?0xB58863:0xF0D9B5;
+        if(i==sel)c=0xD0D040;
+        if(i==held)c=0x72BC90;
+        DrawBar(x*CELL,y*CELL,CELL-1,CELL-1,c);
+        DefineHiddenButton(x*CELL,y*CELL,CELL,CELL,500+i);
+        if(p){
+            s[0]=labels[p]; s[1]=0;
+            WriteText(x*CELL+10,y*CELL+2,0x91,0x202020,s);
+        }
+    }
+    if(finished) WriteText(8,300,0x80,0xFFFFFF,check_now?(turn?"Black wins by checkmate":"White wins by checkmate"):"Stalemate");
+    else {
+        WriteText(8,300,0x80,0xFFFFFF,turn?"White to move":"Black to move");
+        if(check_now) WriteText(130,300,0x80,0xFF8080,"Check");
+    }
+    WriteText(8,324,0x80,0xFFFFFF,"Click or arrows + Space   R restart");
 }
 void main()
 {
-    int ev,key,x,y,n; reset_board(); cmm_call(13,35,(addr)"Chess",5,0);
-    if(cmm_call(13,31,W|(H<<16),100|(100<<16),0)) ExitProcess(); draw();
-    loop(){ ev=WaitEvent(); if(ev==evReDraw)draw(); else if(ev==evButton)ExitProcess(); else if(ev==evKey){ key=GetKeyScancode(); if(key==1)ExitProcess(); x=sel%8;y=sel/8; if(key==75&&x)x--; if(key==77&&x<7)x++; if(key==72&&y)y--; if(key==80&&y<7)y++; sel=y*8+x; if(key==19)reset_board(); if(key==57){ if(held<0&&board[sel]&&((board[sel]<=6)==(turn!=0)))held=sel; else if(held>=0&&legal_move(held,sel)){n=board[held]; board[held]=0; if(n==1||n==7){if(sel==ep)board[held/8*8+sel%8]=0; ep=-1; if(held/8-sel/8==2||held/8-sel/8==-2)ep=((held+sel)/2);} else ep=-1; board[sel]=n; moved[sel]=1; if((n==1&&sel/8==0)||(n==7&&sel/8==7))board[sel]=n<=6?5:11; if((n==6||n==12)&&sel%8-held%8==2){board[held/8*8+5]=n<=6?4:10;moved[held/8*8+5]=1;board[held/8*8+7]=0;} if((n==6||n==12)&&sel%8-held%8==-2){board[held/8*8+3]=n<=6?4:10;moved[held/8*8+3]=1;board[held/8*8]=0;} held=-1; turn=!turn;} } draw(); } }
+    int ev,key,id;
+    reset_board(); cmm_call(13,35,(addr)"Chess",5,0);
+    if(cmm_call(13,31,W|(H<<16),100|(100<<16),0)) ExitProcess();
+    draw();
+    loop(){
+        ev=WaitEvent();
+        if(ev==evButton){
+            id=GetButtonID();
+            if(id==1) ExitProcess();
+            if(id>=500 && id<564) choose(id-500);
+        } else if(ev==evKey){
+            key=GetKeyScancode();
+            if(key==1) ExitProcess();
+            if(key==75 && sel%8) sel--;
+            if(key==77 && sel%8<7) sel++;
+            if(key==72 && sel>=8) sel-=8;
+            if(key==80 && sel<56) sel+=8;
+            if(key==19) reset_board();
+            if(key==57) choose(sel);
+        } else if(ev!=evReDraw) continue;
+        draw();
+    }
 }

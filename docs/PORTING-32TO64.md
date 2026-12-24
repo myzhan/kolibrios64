@@ -9620,3 +9620,11 @@ Dicty 的换行结果和语音缓冲区现在限制在固定数组范围内，�
 ## 1200. 回归夹具阶段和构建清理
 
 宿主回归已通过应用宿主检查、菜单、GUI、CPU、USB、音频、网络库、块设备、输入、IRQ、MM、FS 和 FSYS 阶段。剩余应用生命周期突变夹具会为每个变体重新组装内核，本轮因构建时间过长主动停止，不能据此宣称完整宿主回归全部通过。已删除 `build/ci`、一次性 `build/user-*` 和其他可再生中间目录，仅保留 `build/fasm2` 和 `build/fs-v1` 的启动与 FAT32 镜像。
+
+## 1201. 游戏中心入口和国际象棋规则
+
+游戏中心 56 个条目中，49 个能解析到原生程序。新增 JumpBump、LRL、Knight 和 Chess 四个入口。JumpBump 和 LRL 仍是简化版本。MarbleMatch 保留复用上游源码的 MARBLE.BIN，另提供 MARBLEMATCH3.BIN。FindNumbers、Solitaire、Arcanoid Mini 和 NuPogodi 也可从 /PROGRAMS 启动。
+
+Chess 修正初始摆位及长易位路径，支持鼠标选子、取消、将军、将死与逼和提示。兵自动升后。Knight 可点击蓝色格子走马。宿主机执行 Chess 规则，检查开局 20 种走法、两回合将死、吃过路兵、易位、逼和和升后。
+
+本批同步修复 DL 通知缓冲区覆盖和保存路径显示、Sysmon 窄屏布局和计数回退、RB 菜单工作区采样。以现有桌面盘为底，在临时 FAT32 盘中逐字节读回 26 个路径，检查了游戏中心 49 个目标的 K64APP01 文件头。未更新发布镜像，未验证本批 QEMU 交互。
