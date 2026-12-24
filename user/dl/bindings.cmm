@@ -7,6 +7,8 @@ extern byte control_down, select_all;
 extern dword phase, relay_kind, cursor;
 extern qword total_read, start_ticks, dialog_pid, relay_reader;
 extern addr message;
+extern char completed[];
+extern void dl_notice(const char *text, dword icon);
 
 extern long dl_wait(dword mask, long timeout, qword reader);
 extern int dl_press(void);

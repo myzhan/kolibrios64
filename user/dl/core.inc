@@ -889,7 +889,7 @@ CompleteDownload:
         cmp eax, 1
         sete dl
         or dl, cl
-        jne cmm_LBB18_8
+        jne cmm_LBB18_10
         cmp eax, 2
         sete cl
         lea rax, [image_action]
@@ -914,15 +914,23 @@ cmm_LBB18_4:
         je cmm_LBB18_7
         call dl_open
 cmm_LBB18_7:
+        lea rax, [silent]
+        cmp byte[rax], 0
+        jne cmm_LBB18_9
+        lea rdi, [completed]
+        push 10
+        pop rsi
+        call dl_notice
+cmm_LBB18_9:
         lea rax, [autoclose]
         cmp byte[rax], 0
-        je cmm_LBB18_8
+        je cmm_LBB18_10
         xor edi, edi
         add rsp, 8
         pop rbx
         pop rbp
         jmp DlExit
-cmm_LBB18_8:
+cmm_LBB18_10:
         add rsp, 8
         pop rbx
         pop rbp

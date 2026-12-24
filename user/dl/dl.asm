@@ -10,6 +10,7 @@ WINDOW_CLIENT_HEIGHT = 195
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
+include '../common/notify.inc'
 include '../common/network.inc'
 include '../common/screen.inc'
 FILE_DIALOG_LONG = 1
@@ -144,3 +145,5 @@ disk_full db 'Could not write to disk.',0
 dns_error db 'Host name lookup failed.',0
 
 argument_error db 'Download address or destination is too long.',0
+
+include 'notify.inc'
