@@ -89,16 +89,48 @@ draw:
         push 8
         pop rdi
         push 10
+        pop rbx
+        mov esi, ebx
+        call WriteText
+        lea rdx, [cmm_L_str_1]
+        mov edi, 240
+        mov esi, ebx
+        call WriteText
+        mov edi, dword[score]
+        mov esi, edi
+        neg esi
+        cmovs esi, edi
+        lea rcx, [itoa.buf+10]
+cmm_LBB2_1:
+        mov eax, esi
+        xor edx, edx
+        div ebx
+        or dl, 48
+        mov byte[rcx], dl
+        dec rcx
+        cmp esi, 9
+        mov esi, eax
+        ja cmm_LBB2_1
+        test edi, edi
+        js cmm_LBB2_4
+        inc rcx
+        jmp cmm_LBB2_5
+cmm_LBB2_4:
+        mov byte[rcx], 45
+cmm_LBB2_5:
+        push 10
         pop rsi
+        mov edi, 280
+        mov rdx, rcx
         call WriteText
         cmp dword[run], 0
-        je cmm_LBB2_2
+        je cmm_LBB2_7
         pop rbx
         pop r14
         pop rbp
         ret
-cmm_LBB2_2:
-        lea rdx, [cmm_L_str_1]
+cmm_LBB2_7:
+        lea rdx, [cmm_L_str_2]
         push 115
         pop rdi
         push 110
@@ -240,7 +272,7 @@ cmm_entry:
         push r12
         push rbx
         push rax
-        lea rdx, [cmm_L_str_2]
+        lea rdx, [cmm_L_str_3]
         push 13
         pop rbx
         push 35
@@ -350,8 +382,10 @@ ExitProcess:
 cmm_L_str:
         db 74,85,77,80,66,85,77,80,32,32,83,112,97,99,101,32,106,117,109,112,32,32,82,32,114,101,115,116,97,114,116,0
 cmm_L_str_1:
-        db 80,114,101,115,115,32,83,112,97,99,101,0
+        db 83,99,111,114,101,0
 cmm_L_str_2:
+        db 80,114,101,115,115,32,83,112,97,99,101,0
+cmm_L_str_3:
         db 74,117,109,112,66,117,109,112,0
 align 16
 cmm_initial:
@@ -381,6 +415,9 @@ run:
         align 4
 cmm_dirty:
         rb 1
+        align 1
+itoa.buf:
+        rb 12
         align 4
 WaitEventTimeout.started:
         rb 1
