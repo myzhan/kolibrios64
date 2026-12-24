@@ -208,7 +208,8 @@ draw_window:
         push r14
         push rbx
         push rax
-        xor ebx, ebx
+        xor r14d, r14d
+        mov ebx, 300
         xor edi, edi
         xor esi, esi
         mov edx, 300
@@ -227,12 +228,14 @@ draw_window:
         pop rcx
         cdq
         idiv ecx
+        cmp eax, ebx
+        cmovl ebx, eax
         push 2
         pop rsi
         push 4
         pop rcx
         xor edi, edi
-        mov edx, eax
+        mov edx, ebx
         mov r8d, 16639
         call DrawBar
         push 95
@@ -243,15 +246,15 @@ draw_window:
         mov edx, ecx
         mov r8d, 10526880
         call DrawBar
-        lea r14, [bullet_side]
+        lea rbx, [bullet_side]
         lea r15, [bullet_pos]
 cmm_LBB4_1:
-        cmp rbx, 16
+        cmp r14, 16
         je cmm_LBB4_3
-        mov edi, dword[rbx + r14]
-        mov esi, dword[rbx + r15]
+        mov edi, dword[r14 + rbx]
+        mov esi, dword[r14 + r15]
         call draw_bullet
-        add rbx, 4
+        add r14, 4
         jmp cmm_LBB4_1
 cmm_LBB4_3:
         mov edi, dword[shield]

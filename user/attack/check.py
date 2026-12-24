@@ -21,6 +21,7 @@ def check() -> None:
     for fragment in required:
         assert fragment in SOURCE, fragment
     assert 'DrawBar(0,0,W,H' in SOURCE
+    assert 'if (health_bar>W) health_bar=W;' in SOURCE
     assert (ROOT / 'core.inc').stat().st_size > 4096
 
 
