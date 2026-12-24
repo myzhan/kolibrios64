@@ -45,6 +45,8 @@ void draw()
         if (y*N+x==sel) DrawBar(x*CELL+1,y*CELL+1,CELL-2,2,0xFFFFFF);
     }
     WriteText(10,300,0x80,0xFFFFFF,"Arrows select   Space swap   R restart");
+    WriteText(220,300,0x80,0xFFFFFF,"Score");
+    WriteText(265,300,0x80,0xFFFFFF,itoa(score));
 }
 void main()
 {
