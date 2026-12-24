@@ -787,34 +787,41 @@ cmm_LBB16_5:
 _Z10GetCpuLoad5Clockm:
         push rbp
         mov rbp, rsp
-        lea rdx, [rbp + 16]
-        mov rcx, qword[rdx + 32]
+        lea rax, [rbp + 16]
+        mov rcx, qword[rax + 32]
         test rcx, rcx
-        je cmm_LBB17_3
+        je cmm_LBB17_5
+        mov rdx, qword[rax + 24]
         mov rax, rcx
-        sub rax, qword[rdx + 24]
-        cmp rax, rcx
-        jae cmm_LBB17_2
+        sub rax, rdx
+        jb cmm_LBB17_2
+        test rdx, rdx
+        je cmm_LBB17_4
+        mov rdi, rcx
+        jmp cmm_LBB17_8
+cmm_LBB17_5:
+        mov rax, qword[rax + 8]
+        sub rax, qword[clock_before+8]
+        setb cl
+        test rdi, rdi
+        sete dl
+        or dl, cl
+        je cmm_LBB17_6
+cmm_LBB17_2:
+        xor eax, eax
+        jmp cmm_LBB17_9
 cmm_LBB17_6:
+        cmp rax, rdi
+        jae cmm_LBB17_4
+cmm_LBB17_8:
         imul rax, rax, 100
         xor edx, edx
-        div rcx
-        jmp cmm_LBB17_7
-cmm_LBB17_3:
-        test rdi, rdi
-        je cmm_LBB17_4
-        mov rax, qword[rdx + 8]
-        sub rax, qword[clock_before+8]
-        mov rcx, rdi
-        cmp rax, rdi
-        jb cmm_LBB17_6
-cmm_LBB17_2:
+        div rdi
+        jmp cmm_LBB17_9
+cmm_LBB17_4:
         push 100
         pop rax
-        jmp cmm_LBB17_7
-cmm_LBB17_4:
-        xor eax, eax
-cmm_LBB17_7:
+cmm_LBB17_9:
         pop rbp
         ret
 _Z9SampleCpuv:
@@ -830,14 +837,15 @@ _Z9SampleCpuv:
         mov rdi, rbx
         call monitor_snapshot
         cmp rax, 11
-        ja cmm_LBB18_14
+        ja cmm_LBB18_16
         mov r8, rax
         mov dword[count], r8d
         mov rcx, qword[rbp - 64]
+        xor eax, eax
         sub rcx, qword[clock_before]
+        cmovb rcx, rax
         mov rdx, qword[rbp - 48]
         imul rcx, rdx
-        xor eax, eax
         cmp rdx, qword[clock_before+16]
         mov esi, 0
         cmove rsi, rcx
@@ -845,28 +853,31 @@ _Z9SampleCpuv:
         cmove rsi, rdx
         mov rdi, qword[rbp - 32]
         test rdi, rdi
+        je cmm_LBB18_5
+        mov r9, qword[rbp - 40]
+        mov rdx, rdi
+        sub rdx, r9
+        jb cmm_LBB18_9
+        test r9, r9
         je cmm_LBB18_4
-        mov rax, rdi
-        sub rax, qword[rbp - 40]
-        cmp rax, rdi
-        jae cmm_LBB18_3
-cmm_LBB18_6:
-        imul rax, rax, 100
+cmm_LBB18_8:
+        imul rax, rdx, 100
         xor edx, edx
         div rdi
-        jmp cmm_LBB18_7
-cmm_LBB18_4:
+        jmp cmm_LBB18_9
+cmm_LBB18_5:
+        mov rdx, qword[rbp - 56]
+        sub rdx, qword[clock_before+8]
+        jb cmm_LBB18_9
         test rsi, rsi
-        je cmm_LBB18_7
-        mov rax, qword[rbp - 56]
-        sub rax, qword[clock_before+8]
+        je cmm_LBB18_9
         mov rdi, rcx
-        cmp rax, rsi
-        jb cmm_LBB18_6
-cmm_LBB18_3:
+        cmp rdx, rsi
+        jb cmm_LBB18_8
+cmm_LBB18_4:
         push 100
         pop rax
-cmm_LBB18_7:
+cmm_LBB18_9:
         mov dword[graph_load], eax
         mov edx, dword[pos]
         lea edi, [rdx + 1]
@@ -874,71 +885,71 @@ cmm_LBB18_7:
         lea r9, [cpu_stack]
         mov byte[rdx + r9], al
         cmp edi, 2048
-        jb cmm_LBB18_9
+        jb cmm_LBB18_11
         and dword[pos], 0
-cmm_LBB18_9:
+cmm_LBB18_11:
         mov edi, dword[old_count]
         shl rdi, 6
         add rdi, 64
         xor r10d, r10d
         lea r11, [usage]
         lea r9, [previous]
-cmm_LBB18_10:
+cmm_LBB18_12:
         cmp r10, r8
-        je cmm_LBB18_11
+        je cmm_LBB18_13
         mov byte[r10 + r11], 0
         mov rax, r10
         shl rax, 6
         add rax, rbx
         xor r14d, r14d
-cmm_LBB18_16:
+cmm_LBB18_18:
         lea rdx, [r14 + 64]
         cmp rdi, rdx
-        je cmm_LBB18_23
+        je cmm_LBB18_25
         mov r15, qword[rax]
         cmp r15, qword[r14 + r9]
         mov r14, rdx
-        jne cmm_LBB18_16
+        jne cmm_LBB18_18
         test rsi, rsi
-        je cmm_LBB18_19
+        je cmm_LBB18_21
         mov r14, qword[rax + 56]
         sub r14, qword[rdx + r9 - 8]
         mov al, 100
         cmp r14, rsi
-        jae cmm_LBB18_22
+        jae cmm_LBB18_24
         imul rax, r14, 100
         xor edx, edx
         div rcx
-        jmp cmm_LBB18_22
-cmm_LBB18_19:
+        jmp cmm_LBB18_24
+cmm_LBB18_21:
         xor eax, eax
-cmm_LBB18_22:
+cmm_LBB18_24:
         mov byte[r10 + r11], al
-cmm_LBB18_23:
+cmm_LBB18_25:
         inc r10
-        jmp cmm_LBB18_10
-cmm_LBB18_11:
+        jmp cmm_LBB18_12
+cmm_LBB18_13:
         xor edx, edx
         push 64
         pop rax
         mov r10, r8
-cmm_LBB18_12:
+cmm_LBB18_14:
         sub r10, 1
-        jb cmm_LBB18_13
+        jb cmm_LBB18_15
         lea rsi, [rbx + rdx]
         lea rdi, [r9 + rdx]
         mov rcx, rax
         rep movsb
         add rdx, 64
-        jmp cmm_LBB18_12
-cmm_LBB18_13:
+        jmp cmm_LBB18_14
+cmm_LBB18_15:
         mov dword[old_count], r8d
         lea rdi, [clock_before]
         push 40
         pop rcx
         lea rsi, [rbp - 64]
         rep movsb
-cmm_LBB18_14:
+cmm_LBB18_16:
         add rsp, 40
         pop rbx
         pop r14

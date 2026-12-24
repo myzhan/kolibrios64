@@ -246,8 +246,12 @@ dword percent(qword used, total)
 // Total load includes kernel work. Per-process deltas cover app slices.
 dword GetCpuLoad(struct Clock snapshot, qword budget)
 {
-    IF (snapshot.budget) return percent(snapshot.budget - snapshot.idle, snapshot.budget);
-    return percent(snapshot.cycles - clock_before.cycles, budget);
+    IF (snapshot.budget) {
+        IF (snapshot.idle>snapshot.budget) RETURN 0;
+        RETURN percent(snapshot.budget - snapshot.idle, snapshot.budget);
+    }
+    IF (snapshot.cycles<clock_before.cycles) RETURN 0;
+    RETURN percent(snapshot.cycles - clock_before.cycles, budget);
 }
 
 void SampleCpu()
@@ -256,7 +260,7 @@ void SampleCpu()
     long n = monitor_snapshot(#rows, sizeof(rows), #snapshot);
     if (n < 0 || n > MAX_PROCESS_COUNT) return;
     count = (dword)n;
-    qword interval = snapshot.now - clock_before.now;
+    qword interval = snapshot.now>=clock_before.now ? snapshot.now-clock_before.now : 0;
     qword budget = snapshot.cpus && snapshot.cpus == clock_before.cpus ? interval * snapshot.cpus : 0;
     graph_load = GetCpuLoad(snapshot, budget);
     // Advance only on a timed sample, never on mouse or keyboard redraw.
