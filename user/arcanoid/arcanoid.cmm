@@ -1,0 +1,76 @@
+// Self-contained native AMD64 Arkanoid core.
+#include "../lib/kolibri.h"
+
+#define W 400
+#define H 480
+#define ROWS 6
+#define COLS 10
+int paddle=170, ball_x=196, ball_y=430, vx=2, vy=-3;
+int running=0, lives=3, score=0, bricks=ROWS*COLS;
+byte map[ROWS*COLS];
+
+void reset_level()
+{
+    int i; for (i=0;i<ROWS*COLS;i++) map[i]=1;
+    bricks=ROWS*COLS; ball_x=196; ball_y=430; vx=2; vy=-3;
+}
+void draw()
+{
+    int r,c,x,y;
+    DrawBar(0,0,W,H,0x101828);
+    for (r=0;r<ROWS;r++) for (c=0;c<COLS;c++) if (map[r*COLS+c]) {
+        x=10+c*38; y=25+r*20;
+        DrawBar(x,y,35,16,0x3070D0+(r*0x1800));
+    }
+    DrawBar(paddle,455,60,8,0xE0E0E0);
+    DrawBar(ball_x,ball_y,8,8,0xFFFF40);
+    WriteText(10,470,0x80,0xFFFFFF,"Arrows move   Space launch   Esc exit");
+    if (!running) WriteText(150,250,0x80,0xFFFFFF,"Press Space to start");
+}
+void step()
+{
+    int row,col,idx;
+    if (!running) return;
+    ball_x+=vx; ball_y+=vy;
+    if (ball_x<3 || ball_x>W-11) { vx=-vx; ball_x+=vx; }
+    if (ball_y<18) { vy=-vy; ball_y+=vy; }
+    if (ball_y+8>=455 && ball_y<=463 && ball_x+8>=paddle && ball_x<=paddle+60) {
+        vy=-3; vx=((ball_x-paddle)/15)-2; if (!vx) vx=1;
+    }
+    if (ball_y<150 && ball_y>=25) {
+        row=(ball_y-25)/20; col=(ball_x-10)/38;
+        if (row>=0 && row<ROWS && col>=0 && col<COLS) {
+            idx=row*COLS+col;
+            if (map[idx]) { map[idx]=0; bricks--; score+=10; vy=-vy; }
+        }
+    }
+    if (ball_y>H) {
+        lives--; ball_x=196; ball_y=430; vx=2; vy=-3;
+        if (lives<=0) { running=0; lives=3; score=0; reset_level(); }
+    }
+    if (!bricks) { reset_level(); }
+}
+void main()
+{
+    int ev,key;
+    reset_level();
+    cmm_call(13,35,(addr)"Arkanoid",8,0);
+    if (cmm_call(13,31,W|(H<<16),100|(80<<16),0)) ExitProcess();
+    draw();
+    loop() {
+        step(); draw();
+        // One millisecond timeout keeps the ball moving while still
+        // servicing redraw, keyboard and close events.
+        ev=WaitEventTimeout(1);
+        if (ev==evReDraw) draw();
+        else if (ev==evButton) ExitProcess();
+        else if (ev==evKey) {
+            key=GetKeyScancode();
+            if (key==1) ExitProcess();
+            if (key==75) { paddle-=15; if (paddle<0) paddle=0; }
+            if (key==77) { paddle+=15; if (paddle>W-60) paddle=W-60; }
+            if (key==57) running=1;
+            draw();
+        }
+    }
+}
