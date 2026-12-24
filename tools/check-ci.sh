@@ -341,6 +341,7 @@ run_qemu_desktop() {
     run_check hunter python3 tests/stage2-desktop/check-hunter.py --bin-dir "$bin"
     run_check cnc-control python3 tests/stage2-desktop/check-cnc-control.py --bin-dir "$bin"
     run_check console15 python3 tests/stage2-desktop/check-console15.py --bin-dir "$bin"
+    run_check stock-games python3 tests/stage2-desktop/check-stock-games.py --bin-dir "$bin"
     run_check goexample python3 tests/stage2-desktop/check-goexample.py --bin-dir "$bin"
 }
 
@@ -557,6 +558,7 @@ case ${1:-} in
         run_check pyexample-host python3 user/pyexample/check.py
         run_check hunter-host python3 user/hunter/check.py
         run_check cnc-control-host python3 user/cnc_control/check.py
+        run_check whowtbam-host python3 user/whowtbam/check.py
         run_check goexample-host python3 user/goexample/check.py
         run_check chip8_model python3 tests/stage2-app/chip8_model.py
         run_check image-runs python3 tests/stage2-blk/check-image-runs.py

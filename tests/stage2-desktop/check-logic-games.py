@@ -21,7 +21,9 @@ def open_game(d, left):
 
 
 def lights(d):
-    open_game(d, 4)
+    # Stock Game Center uses the separate 4x4 SQ_GAME variant.
+    runpy.run_path(str(Path(__file__).with_name('check-ac97snd.py')))['run_command'](d,'lights')
+    d.move(680,495)
     points = [(165+35*x, 190+35*y) for y in range(5) for x in range(5)]
     off, on = (0, 0, 248), (255, 255, 0)
     state = set()

@@ -48,7 +48,7 @@ NATIVE = {
     'games/sudoku': 'SUDOKU',
     'games/freecell': 'FREECELL',
     'games/lines': 'LINES',
-    'games/lights': 'LIGHTS',
+    'games/lights': 'SQ_GAME',
     'games/mblocks': 'MBLOCKS',
     '/kg/2048': '2048',
     'games/rsquare': 'RSQUARE',
@@ -89,6 +89,8 @@ NATIVE = {
     'games/numbers': 'NUMBERS',
     'games/foxhunt': 'FOXHUNT',
     '/kg/the_bus/the_bus': 'THE_BUS',
+    '/kg/sstartrek/sstartrek': 'SSTARTREK',
+    '/kg/whowtbam/whowtbam': 'WHOWTBAM',
 }
 PANEL_TARGETS = {
     **NATIVE,
