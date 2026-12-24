@@ -4,6 +4,24 @@
 #define H 360
 #define CELL 36
 byte board[64]; int sel=0, held=-1, turn=1;
+int abs_i(int v){return v<0?-v:v;}
+int clear_path(int fx,int fy,int tx,int ty)
+{
+    int sx=tx>fx?1:(tx<fx?-1:0), sy=ty>fy?1:(ty<fy?-1:0), x=fx+sx, y=fy+sy;
+    while(x!=tx || y!=ty){if(board[y*8+x])return 0;x+=sx;y+=sy;} return 1;
+}
+int legal_move(int from,int to)
+{
+    int p=board[from], q=board[to], fx=from%8, fy=from/8, tx=to%8, ty=to/8;
+    int side=p<=6, kind=p<=6?p:p-6, dx=tx-fx, dy=ty-fy, adx=abs_i(dx), ady=abs_i(dy);
+    if(!p || (side!=(turn!=0)) || (q && (q<=6)==side) || from==to)return 0;
+    if(kind==1){int dir=side?-1:1; if(dx==0&&!q&&dy==dir)return 1; if(dx==0&&!q&&dy==2*dir&&((side&&fy==6)||(!side&&fy==1))&&!board[(fy+dir)*8+fx])return 1; return adx==1&&dy==dir&&q;}
+    if(kind==2)return (adx==1&&ady==2)||(adx==2&&ady==1);
+    if(kind==3)return adx==ady&&clear_path(fx,fy,tx,ty);
+    if(kind==4)return (dx==0||dy==0)&&clear_path(fx,fy,tx,ty);
+    if(kind==5)return (adx==ady||dx==0||dy==0)&&clear_path(fx,fy,tx,ty);
+    return adx<=1&&ady<=1;
+}
 void reset_board()
 {
     int i; for(i=0;i<64;i++) board[i]=0;
@@ -21,5 +39,5 @@ void main()
 {
     int ev,key,x,y,n; reset_board(); cmm_call(13,35,(addr)"Chess",5,0);
     if(cmm_call(13,31,W|(H<<16),100|(100<<16),0)) ExitProcess(); draw();
-    loop(){ ev=WaitEvent(); if(ev==evReDraw)draw(); else if(ev==evButton)ExitProcess(); else if(ev==evKey){ key=GetKeyScancode(); if(key==1)ExitProcess(); x=sel%8;y=sel/8; if(key==75&&x)x--; if(key==77&&x<7)x++; if(key==72&&y)y--; if(key==80&&y<7)y++; sel=y*8+x; if(key==19)reset_board(); if(key==57){ if(held<0&&board[sel])held=sel; else if(held>=0){n=board[held]; board[held]=0; board[sel]=n; held=-1;} } draw(); } }
+    loop(){ ev=WaitEvent(); if(ev==evReDraw)draw(); else if(ev==evButton)ExitProcess(); else if(ev==evKey){ key=GetKeyScancode(); if(key==1)ExitProcess(); x=sel%8;y=sel/8; if(key==75&&x)x--; if(key==77&&x<7)x++; if(key==72&&y)y--; if(key==80&&y<7)y++; sel=y*8+x; if(key==19)reset_board(); if(key==57){ if(held<0&&board[sel]&&((board[sel]<=6)==(turn!=0)))held=sel; else if(held>=0&&legal_move(held,sel)){n=board[held]; board[held]=0; board[sel]=n; held=-1; turn=!turn;} } draw(); } }
 }

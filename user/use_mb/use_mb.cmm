@@ -1,0 +1,5 @@
+// Self-contained native message-box demo.
+#include "../lib/kolibri.h"
+int message=0;
+void draw(){DrawBar(0,0,200,170,0xFFFFD0);WriteText(50,15,0x80,0x203040,"Message boxes");DefineHiddenButton(30,40,140,20,3);WriteText(50,46,0x80,0,"Simple");DefineHiddenButton(30,70,140,20,4);WriteText(50,76,0x80,0,"Three buttons");DefineHiddenButton(30,100,140,20,5);WriteText(50,106,0x80,0,"Custom message");if(message)WriteText(20,140,0x80,0x204080,message==1?"Hello!":message==2?"One  Two  Three":"Native dialog");}
+void main(){int ev,id;cmm_call(13,35,(addr)"MessageBox demo",15,0);if(cmm_call(13,31,200|(170<<16),100|(100<<16),0))ExitProcess();draw();loop(){ev=WaitEvent();if(ev==evReDraw)draw();else if(ev==evButton){id=GetButtonID();if(id==1)ExitProcess();if(id>=3){message=id-2;draw();}}else if(ev==evKey){if(GetKeyScancode()==1)ExitProcess();}}}
