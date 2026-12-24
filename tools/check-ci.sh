@@ -566,6 +566,7 @@ case ${1:-} in
         run_check clipview-native python3 -B user/clipview/check.py
         run_check webview-history-native python3 -B user/webview/check.py
         run_check sysmon-native python3 -B user/sysmon/check.py
+        run_check tmpdisk-native python3 -B user/tmpdisk/check.py
         run_check chip8_model python3 tests/stage2-app/chip8_model.py
         run_check image-runs python3 tests/stage2-blk/check-image-runs.py
         run_check native-fasm python3 tests/stage2-app/check-native-fasm.py

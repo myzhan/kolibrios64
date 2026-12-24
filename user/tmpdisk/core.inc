@@ -1330,40 +1330,47 @@ cmm_LBB21_5:
         test al, al
         je cmm_LBB21_18
         add rdi, 4
-        xor edx, edx
+        mov si, 10
+        xor ecx, ecx
 cmm_LBB21_15:
         test al, al
         je cmm_LBB21_8
-        lea ecx, [rax - 58]
-        cmp cl, -10
+        lea edx, [rax - 58]
+        cmp dl, -10
         jb cmm_LBB21_18
-        movzx eax, al
-        imul edx, edx, 10
-        add edx, eax
-        cmp edx, 1072
+        add al, -48
+        movzx r8d, al
+        mov eax, 1024
+        sub eax, r8d
+        xor edx, edx
+        div si
+        movzx eax, ax
+        cmp ecx, eax
         jg cmm_LBB21_18
-        add edx, -48
+        imul ecx, ecx, 10
+        add ecx, r8d
         mov al, byte[rdi]
         inc rdi
         jmp cmm_LBB21_15
 cmm_LBB21_6:
         call free_bytes
-        mov rcx, rax
-        mov esi, 5242880
+        mov rsi, rax
+        mov ecx, 5242880
         xor edx, edx
-        div rsi
-        shr rcx, 20
-        mov edx, 1024
-        cmp rcx, 5124
+        div rcx
+        shr rsi, 20
+        mov ecx, 1024
+        cmp rsi, 5124
         ja cmm_LBB21_9
-        mov edx, eax
+        mov ecx, eax
 cmm_LBB21_8:
-        cmp edx, 33
+        cmp ecx, 33
         jl cmm_LBB21_18
 cmm_LBB21_9:
         push 2
         pop rdi
         mov esi, r14d
+        mov edx, ecx
 cmm_LBB21_10:
         call disk_call
         xor ebx, ebx

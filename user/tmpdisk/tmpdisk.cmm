@@ -426,8 +426,9 @@ int Console_Work(const char *args)
         if ((*args++|32)!='s' || !*args) return 2;
         while (*args) {
             if (*args<'0' || *args>'9') return 2;
-            size=size*10+*args++-'0';
-            if (size>1024) return 2;
+            int digit=*args++-'0';
+            if (size>(1024-digit)/10) return 2;
+            size=size*10+digit;
         }
     }
     if (size<33) return 2;
