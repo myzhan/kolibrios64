@@ -1,9 +1,15 @@
 # HTTP POST example
 
-Native x86-64 port of the original HTTP library POST example. It performs a
-GET to receive a session cookie, sends the fixed form body as a POST, follows
-the redirect target, and displays the result in a K64 window. The program uses
-`/LIB/HTTP.K64` and is installed as `/PROGRAMS/HTTPPOST.BIN`.
+Run `httppost http://host/path` to GET a session cookie and POST the original
+sample form to that endpoint. With no argument the sample uses
+`http://paste.kolibrios.org/`. The program shows the resolved 302 Location
+in a desktop notification and exits without fetching the target. If the URL
+exceeds 120 bytes or the notification cannot be posted, press Space to cycle
+through the result in the window and Esc to exit.
 
-`python3 tests/stage2-desktop/check-httppost.py --bin-dir build/fasm2` uses a
-local HTTP peer to verify the cookie, exact form body and 302 redirect.
+The native executable `/PROGRAMS/HTTPPOST.BIN` imports `/LIB/HTTP.K64`.
+Regenerate the assembly with `python3 user/httppost/generate.py`.
+
+`python3 tests/stage2-desktop/check-httppost.py --bin-dir build/fasm2` runs a
+loopback HTTP server to check the cookie, exact form body, redirect, rejected
+session and long URL paging.

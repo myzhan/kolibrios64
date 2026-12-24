@@ -9160,6 +9160,18 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 
 `piton` 使用原版 C 逻辑与 AZ3/AZ4 字模。空格开始、暂停或继续，方向键转向，Esc 返回标题。修正增长时的尾部保留和生成食物时的占用检查，空位很少时遍历棋盘，满盘结束。
 
+## 1112. HTTP POST 示例
+
+`httppost` 复用原版 HTTP 库示例的会话流程，先 GET 获取 cookie，再发送固定的 form-urlencoded POST，并通过系统通知显示 302 的目标地址。通知不可用或网址超过 120 字节时，结果窗口支持空格翻页和 Esc 退出。原生程序依赖 `/LIB/HTTP.K64`，QEMU 用本地 HTTP peer 验证 cookie、请求头、正文和重定向。
+
+## 1113. Almaz、Blocks 与 Arcanii 应用补全
+
+Almaz 使用原版地图、精灵和关卡逻辑，修正末关完成后回到第一关时地图、敌人和随机种子没有完整复位的问题。Blocks 继续使用 TinyGL 原生实现，窗口拖动后按新尺寸重建颜色、深度缓冲和显示列表，并在内存不足时回退。Arcanii 保持原版五关、鼠标和快捷键流程，安装路径与 K64 产物已接入清单。
+
+## 1114. HTTP POST 与应用回归
+
+HTTP POST 示例在 QEMU 中使用 user-mode virtio 网卡连接本地 HTTP peer，验证 GET cookie、固定 form-urlencoded 正文、302 通知、403 拒绝后不发送 POST 以及长网址分页。ELIZA、PITON、LIBMPG123 和 HTTPPOST 的 QEMU 检查已加入 `tools/check-ci.sh`，测试均以原生 K64 产物为输入。
+
 ---
 
 ## 附：待核实事项
@@ -9192,15 +9204,3 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 （10/10）与审查修复复验（6/6 大项，任务 142）通过之后（§11，
 已随提交 31d342c 入库）。后续
 每个里程碑收口时，由变更史官增补对应小节并更新提交锚点表。*
-
-## 1112. HTTP POST 示例
-
-`httppost` 复用原版 HTTP 库示例的会话流程，先 GET 获取 cookie，再发送固定的 form-urlencoded POST，并显示 302 的 Location。原生程序依赖 `/LIB/HTTP.K64`，QEMU 用本地 HTTP peer 验证 cookie、请求头、正文和重定向。
-
-## 1113. Almaz、Blocks 与 Arcanii 应用补全
-
-Almaz 使用原版地图、精灵和关卡逻辑，修正末关完成后回到第一关时地图、敌人和随机种子没有完整复位的问题。Blocks 继续使用 TinyGL 原生实现，窗口拖动后按新尺寸重建颜色、深度缓冲和显示列表，并在内存不足时回退。Arcanii 保持原版五关、鼠标和快捷键流程，安装路径与 K64 产物已接入清单。
-
-## 1114. HTTP POST 与应用回归
-
-HTTP POST 示例在 QEMU 中使用 user-mode virtio 网卡连接本地 HTTP peer，验证 GET cookie、固定 form-urlencoded 正文和 302 Location。ELIZA、PITON、LIBMPG123 和 HTTPPOST 的 QEMU 检查已加入 `tools/check-ci.sh`，测试均以原生 K64 产物为输入。

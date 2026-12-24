@@ -14,7 +14,7 @@ root = setup['ROOT']
 class Peer(BaseHTTPRequestHandler):
     def do_GET(self):
         self.server.seen.append(('GET', self.path))
-        self.send_response(200)
+        self.send_response(403 if self.path == '/denied' else 200)
         self.send_header('sEt-CoOkIe', 'test=alpha; Path=/; HttpOnly')
         self.send_header('Content-Length', '0')
         self.end_headers()
@@ -24,7 +24,7 @@ class Peer(BaseHTTPRequestHandler):
         self.server.seen.append(('POST', self.path, self.headers.get('Cookie'),
                                  self.headers.get('Content-Type'), data))
         self.send_response(302)
-        self.send_header('Location', '/paste/123')
+        self.send_header('Location', '/paste/123' if self.path == '/form' else '/'+('a'*132)+'tail')
         self.send_header('Content-Length', '0')
         self.end_headers()
 
@@ -51,34 +51,49 @@ def check(work, bin_dir):
                                         'virtio-net-pci-non-transitional,netdev=knet')):
                 ui = setup['DESKTOP']['Desktop'](art)
                 ui.wait('boot', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
-                ui.click(32,754)
-                ui.click(100,699)
-                ui.wait('Run', lambda f: any(setup['MATCH'](f,x,y,'Open a program',
-                    bytes.fromhex('ade8f4'),bytes.fromhex('182532')) for x,y in [(214,252),(342,372)]))
-                for ch in 'httppost '+url+'/form':
-                    ui.key({' ':'spc',':':'shift-semicolon','/':'slash','.':'dot'}.get(ch,ch))
-                ui.key('ret')
-                ui.move(930,700)
-                font = (root/'kernel/desktop/assets/classic-font.raw').read_bytes()
-                expected = (url+'/paste/123').encode('ascii')
-                fg, bg = bytes.fromhex('d0d0d0'), bytes.fromhex('222222')
-                rows = [b''.join(fg if font[ch*9+y] & (1<<x) else bg
-                                 for ch in expected for x in range(6)) for y in range(9)]
+                def launch(path):
+                    ui.click(32,754)
+                    ui.click(100,699)
+                    ui.wait('Run', lambda f: any(setup['MATCH'](f,x,y,'Open a program',
+                        bytes.fromhex('ade8f4'),bytes.fromhex('182532')) for x,y in [(214,252),(342,372)]))
+                    for ch in 'httppost '+url+path:
+                        ui.key({' ':'spc',':':'shift-semicolon','/':'slash','.':'dot'}.get(ch,ch))
+                    ui.key('ret')
+                    ui.move(930,700)
 
-                def result(frame):
-                    # Notify cards are right aligned with a 25 character minimum.
-                    start = (27*1024+1000-6*max(25,len(expected)))*3
-                    return all(frame[pos:pos+len(row)] == row for i,row in enumerate(rows)
-                               for pos in [start+i*3072])
+                def match(text, x, y, ink, background, font_path):
+                    font = (root/font_path).read_bytes()
+                    fg, bg = bytes.fromhex(ink), bytes.fromhex(background)
+                    rows = [b''.join(fg if font[ch*9+r] & (1<<bit) else bg
+                                     for ch in text.encode('ascii') for bit in range(6)) for r in range(9)]
+                    start = (y*1024+x)*3
+                    return lambda frame: all(frame[pos:pos+len(row)] == row for i,row in enumerate(rows)
+                                             for pos in [start+i*3072])
 
-                ui.wait('POST redirect', result, timeout=35)
-                ui.click(990,24)
+                for path, message in [('/form',url+'/paste/123'),('/denied','Paste failed!')]:
+                    launch(path)
+                    card = match(message,1000-6*max(25,len(message)),27,'d0d0d0','222222',
+                                 'kernel/desktop/assets/classic-font.raw')
+                    ui.wait('Notify '+message,card)
+                    ui.click(990,24)
+                    ui.wait('dismiss',lambda frame: not card(frame))
+
+                launch('/long')
+                target = url+'/'+('a'*132)+'tail'
+                for page in (target[:82],target[82:],target[:82]):
+                    ui.wait('long redirect page', match(page,62,148,'66ddaa','182532',
+                                                       'user/charsets/fonts/cp866-6x9.raw'))
+                    ui.key('spc')
+                ui.key('esc')
         finally:
             server.shutdown()
             thread.join()
-        assert server.seen == [('GET','/form'),('POST','/form','test=alpha',
-            'application/x-www-form-urlencoded',b'code=test+from+KolibriOS+2%0D%0A&language=text&webpage=')],server.seen
-    print('PASS HTTP POST session cookie, exact form and 302 result')
+        def post(path):
+            return ('POST',path,'test=alpha','application/x-www-form-urlencoded',
+                    b'code=test+from+KolibriOS+2%0D%0A&language=text&webpage=')
+        assert server.seen == [('GET','/form'),post('/form'),('GET','/denied'),
+                               ('GET','/long'),post('/long')],server.seen
+    print('PASS HTTP POST cookie, form, 302 notice, denied session and long URL paging')
 
 
 if __name__ == '__main__':

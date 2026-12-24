@@ -63,10 +63,13 @@ if __name__ == '__main__':
         with tempfile.TemporaryDirectory(prefix='k64-almaz-',dir='/tmp') as folder:
             work = Path(folder)
             probe = work/'probe.bin'
-            subprocess.run([fork/'fasm2',HERE/'almaz-levels.asm',probe],check=True)
-            files['/PROGRAMS/ALMAZ.BIN'] = probe
+            assembler = os.environ.get('FASMG')
+            command = [assembler, "-iInclude 'fasm2.inc'"] if assembler else [fork/'fasm2']
+            subprocess.run([*command,HERE/'almaz-levels.asm',probe],check=True,
+                           env=dict(os.environ, INCLUDE=str(fork/'include')))
+            files = {'/PROGRAMS/RUN.BIN': files['/PROGRAMS/RUN.BIN'], '/PROGRAMS/ALMAZ.BIN': probe}
             disk = work/'disk.img'
-            disk.write_bytes(builder['build_image'](manifest=files)[0])
+            disk.write_bytes(builder['build_image'](manifest=files,include_roms=False)[0])
             with machine(work/'vm',args.bin_dir.resolve(),disk) as ui:
                 check(ui)
             print('PASS Almaz level thresholds, last map and restart')
