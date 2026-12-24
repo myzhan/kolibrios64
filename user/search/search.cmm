@@ -59,6 +59,7 @@ struct PathBlock {
 };
 PathBlock *paths;
 const char *save_path(const char *s,unsigned length) {
+    if (!length || length>65536-16) return NULL;
     if (!paths || length>sizeof(paths->data)-paths->used) {
         long base=cmm_call(10,48,sizeof(PathBlock),0,0);
         if (base<=0) return NULL;

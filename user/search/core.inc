@@ -13,17 +13,23 @@ _Z9save_pathPKcj:
         push rbx
         push rax
         mov ebx, esi
+        lea eax, [rbx - 65521]
+        cmp eax, -65520
+        jae cmm_LBB1_2
+        xor r15d, r15d
+        jmp cmm_LBB1_7
+cmm_LBB1_2:
         mov r14, rdi
         mov rax, qword[paths]
         test rax, rax
-        je cmm_LBB1_2
+        je cmm_LBB1_4
         mov ecx, ebx
         mov r15d, dword[rax + 8]
         mov edx, 65520
         sub rdx, r15
         cmp rdx, rcx
-        jae cmm_LBB1_4
-cmm_LBB1_2:
+        jae cmm_LBB1_6
+cmm_LBB1_4:
         xor r15d, r15d
         push 10
         pop rdi
@@ -34,12 +40,12 @@ cmm_LBB1_2:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB1_5
+        jle cmm_LBB1_7
         mov rcx, qword[paths]
         mov qword[rax], rcx
         and dword[rax + 8], 0
         mov qword[paths], rax
-cmm_LBB1_4:
+cmm_LBB1_6:
         mov ecx, r15d
         lea r15, [rax + rcx]
         add r15, 12
@@ -49,7 +55,7 @@ cmm_LBB1_4:
         call _ZL6memmovmmj
         mov rax, qword[paths]
         add dword[rax + 8], ebx
-cmm_LBB1_5:
+cmm_LBB1_7:
         mov rax, r15
         add rsp, 8
         pop rbx
