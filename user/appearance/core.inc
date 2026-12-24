@@ -1411,10 +1411,10 @@ cmm_LBB28_5:
         pop rsi
         mov rdi, r14
         call _ZL11cmm_strrchrPKhh
-        lea ecx, [rax - 2]
+        lea ecx, [rax - 1]
         cmp ecx, 29
         ja cmm_LBB28_7
-        dec eax
+        mov eax, eax
         mov byte[rbp + rax - 64], 0
 cmm_LBB28_7:
         test r12d, r12d

@@ -353,7 +353,7 @@ void SelectList_DrawLine(int i)
     IF (ESBYTE[filename]=='T') && (ESBYTE[filename+1]=='_') filename+=2;
     strncpy(#filename_buf,filename,30);
     dword extension=strrchr(filename,'.');
-    IF (extension>1 && extension<=31) filename_buf[extension-1]=0;
+    IF (extension>0 && extension<31) filename_buf[extension]=0;
     IF (!i_abs) {
         IF (tabs.active_tab==TAB_SCREENSAVERS) strcpy(#filename_buf,"[Disable]");
         ELSE strcpy(#filename_buf,"[Default]");
