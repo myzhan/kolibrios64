@@ -60,8 +60,10 @@ static bool verify(const char *path) {
     char expected[65];
     byte digest[32], sector[512];
     qword ctx[16];
-    CmmFileInfo info;
-    if (ReadFile(0,65,expected,checksum) || (expected[64]!=' ' && expected[64]!=10 && expected[64]!=13)) return false;
+    CmmFileInfo info, sum;
+    if (GetFileInfo(checksum,&sum) || sum.size<65 ||
+        ReadFile(0,65,expected,checksum) ||
+        (expected[64]!=' ' && expected[64]!=10 && expected[64]!=13)) return false;
     if (GetFileInfo(path,&info) || info.size<33554432 || info.size>0xffffffffUL ||
         ReadFile(0,512,sector,path) || sector[450]!=0xef || sector[510]!=0x55 || sector[511]!=0xaa) return false;
     qword start=DSDWORD[(addr)sector+454], sectors=DSDWORD[(addr)sector+458];
