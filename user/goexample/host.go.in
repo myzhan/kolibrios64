@@ -1,0 +1,85 @@
+package main
+
+var frame [height][width]int
+var opened, logged bool
+var labels, step int
+var positions = []int{
+	160, 160, 160, 128, 96, 64, 32, 0, -32, -64, -96, -128,
+	-96, -64, -32, 0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320,
+	352, 384, 416, 448, 416,
+}
+
+func debugTime() { logged = true }
+
+func openWindow(x, y, w, h int, title string) {
+	if !logged || x != 500 || y != 250 || w != 420 || h != 200 || title != "Example GoLang" {
+		panic("invalid window")
+	}
+	opened = true
+}
+
+func rectangle(x, y, w, h, ink int) {
+	if !opened || w <= 0 || h <= 0 {
+		panic("invalid rectangle")
+	}
+	for j := y; j < y+h; j++ {
+		for i := x; i < x+w; i++ {
+			frame[j][i] = ink
+		}
+	}
+}
+
+func writeText(x, y, ink int, label string) {
+	if y != 128 || ink != White ||
+		!(x == 32 && label == " <- " || x == 310 && label == " -> ") {
+		panic("invalid label")
+	}
+	labels++
+}
+
+func present() {
+	if labels != 2 {
+		panic("missing button label")
+	}
+	labels = 0
+	pos := positions[step]
+	for y := range frame {
+		for x, pixel := range frame[y] {
+			want := White
+			switch {
+			case y == 80 && x >= 32 && x <= 150:
+				want = Green
+			case y >= 90 && y < 120 && x >= pos && x < pos+100:
+				want = Red
+			case y >= 128 && y < 158 && (x >= 32 && x < 92 || x >= 310 && x < 370):
+				want = Blue
+			}
+			if pixel != want {
+				panic("unexpected pixel")
+			}
+		}
+	}
+}
+
+func event() int {
+	step++
+	switch {
+	case step == len(positions):
+		return -1
+	case step == 1:
+		return 92 | 128<<16
+	case step == 2:
+		return 310 | 158<<16
+	case positions[step] < positions[step-1]:
+		return 32 | 128<<16
+	default:
+		return 369 | 157<<16
+	}
+}
+
+func main() {
+	Main()
+	if step != len(positions) {
+		panic("premature exit")
+	}
+}

@@ -333,6 +333,15 @@ run_qemu_desktop() {
     run_check dl python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" dl
     run_check webview python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 webview
     run_check console-examples python3 tests/stage2-desktop/check-console-examples.py --bin-dir "$bin"
+    run_check mcities python3 tests/stage2-desktop/check-mcities.py --bin-dir "$bin"
+    run_check sstartrek python3 tests/stage2-desktop/check-sstartrek.py --bin-dir "$bin"
+    run_check min-windows python3 tests/stage2-desktop/check-min.py --bin-dir "$bin"
+    run_check kox-square python3 tests/stage2-desktop/check-kox-square.py --bin-dir "$bin"
+    run_check bnc python3 tests/stage2-desktop/check-bnc.py --bin-dir "$bin"
+    run_check hunter python3 tests/stage2-desktop/check-hunter.py --bin-dir "$bin"
+    run_check cnc-control python3 tests/stage2-desktop/check-cnc-control.py --bin-dir "$bin"
+    run_check console15 python3 tests/stage2-desktop/check-console15.py --bin-dir "$bin"
+    run_check goexample python3 tests/stage2-desktop/check-goexample.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
@@ -379,19 +388,6 @@ run_qemu_storage() {
     run_check piton python3 tests/stage2-desktop/check-piton.py "$art/piton" --bin-dir "$bin"
     run_check mpg123 python3 tests/stage2-desktop/check-mpg123.py --bin-dir "$bin"
     run_check fb2-links python3 tests/stage2-desktop/check-fb2-links.py --bin-dir "$bin"
-    run_check mcities python3 tests/stage2-desktop/check-mcities.py --bin-dir "$bin"
-    run_check mcities-host python3 user/mcities/check.py
-    run_check sstartrek-host python3 user/sstartrek/check.py
-    run_check sstartrek python3 tests/stage2-desktop/check-sstartrek.py --bin-dir "$bin"
-    run_check min-windows python3 tests/stage2-desktop/check-min.py --bin-dir "$bin"
-    run_check kox-square python3 tests/stage2-desktop/check-kox-square.py --bin-dir "$bin"
-    run_check bnc python3 tests/stage2-desktop/check-bnc.py --bin-dir "$bin"
-    run_check pyexample-host python3 user/pyexample/check.py
-    run_check hunter-host python3 user/hunter/check.py
-    run_check hunter python3 tests/stage2-desktop/check-hunter.py --bin-dir "$bin"
-    run_check cnc-control python3 tests/stage2-desktop/check-cnc-control.py --bin-dir "$bin"
-    run_check cnc-control-host python3 user/cnc_control/check.py
-    run_check console15 python3 tests/stage2-desktop/check-console15.py --bin-dir "$bin"
     run_check plasmaeffect python3 tests/stage2-desktop/check-plasmaeffect.py --bin-dir "$bin"
     run_check httpdeflate python3 tests/stage2-desktop/check-httpdeflate.py --bin-dir "$bin"
     run_check httppost python3 tests/stage2-desktop/check-httppost.py --bin-dir "$bin"
@@ -556,6 +552,12 @@ run_qemu_network() {
 
 case ${1:-} in
     host)
+        run_check mcities-host python3 user/mcities/check.py
+        run_check sstartrek-host python3 user/sstartrek/check.py
+        run_check pyexample-host python3 user/pyexample/check.py
+        run_check hunter-host python3 user/hunter/check.py
+        run_check cnc-control-host python3 user/cnc_control/check.py
+        run_check goexample-host python3 user/goexample/check.py
         run_check chip8_model python3 tests/stage2-app/chip8_model.py
         run_check image-runs python3 tests/stage2-blk/check-image-runs.py
         run_check native-fasm python3 tests/stage2-app/check-native-fasm.py

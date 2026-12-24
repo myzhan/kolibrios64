@@ -1174,6 +1174,8 @@
     "/PROGRAMS/BNC.BIN": "build/user-bnc/bnc.bin",
     "/PROGRAMS/MIN.BIN": "build/user-min/min.bin",
     "/SYS/MIN": "build/user-min/min.bin",
+    "/PROGRAMS/GOEXAMPLE.BIN": "build/user-goexample/goexample.bin",
+    "/KOLIBRIOS/DEVELOP/GOLANG/EXAMPLE/EXAMPLE.KEX": "build/user-goexample/goexample.bin",
     "/KOLIBRIOS/GAMES/BNC": "build/user-bnc/bnc.bin",
     "/PROGRAMS/PYEXAMPLE.BIN": "build/user-pyexample/pyexample.bin",
     "/KOLIBRIOS/DEVELOP/C--/EXAMPLES/PYEXAMPLE": "build/user-pyexample/pyexample.bin",
