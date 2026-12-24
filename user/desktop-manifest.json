@@ -1215,6 +1215,8 @@
     "/SYS/GAMES/CLICKS": "build/user-clicks/clicks.bin",
     "/PROGRAMS/GOMOKU.BIN": "build/user-gomoku/gomoku.bin",
     "/SYS/GAMES/GOMOKU": "build/user-gomoku/gomoku.bin",
+    "/PROGRAMS/MARIO2.BIN": "build/user-mario2/mario2.bin",
+    "/SYS/GAMES/MARIO2": "build/user-mario2/mario2.bin",
     "/PROGRAMS/PONG.BIN": "build/user-pong/pong.bin",
     "/SYS/GAMES/PONG": "build/user-pong/pong.bin",
     "/PROGRAMS/PONG3.BIN": "build/user-pong3/pong3.bin",

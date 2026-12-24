@@ -88,6 +88,7 @@ NATIVE = {
     '/kg/marblematch3': 'MARBLE',
     'games/numbers': 'NUMBERS',
     'games/foxhunt': 'FOXHUNT',
+    'games/mario2': 'MARIO2',
     '/kg/the_bus/the_bus': 'THE_BUS',
     '/kg/sstartrek/sstartrek': 'SSTARTREK',
     '/kg/whowtbam/whowtbam': 'WHOWTBAM',

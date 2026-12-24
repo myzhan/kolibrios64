@@ -1,0 +1,102 @@
+// Native x86-64 Mario2 port.  The original game is a tiny 12x9 platform
+// demo.  Keep its controls and collision model while drawing the board with
+// the native window primitives.
+#include "../lib/kolibri.h"
+
+#define TITLE "SUPER MARIO - USE ARROW KEYS"
+#define TILE 40
+#define COLS 12
+#define ROWS 9
+#define WIN_W (COLS*TILE+1)
+// K64 window sizes are client-only.  The classic 32-bit frame added its
+// caption height separately, so keep the playfield at exactly 9 tiles.
+#define WIN_H (ROWS*TILE)
+
+int mario_x=300, mario_y=270, velocity=0xff, direction=1;
+int mario_below=5;
+char field[ROWS*COLS] = {
+    '1',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ','1',
+    '1',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ','1',
+    '1','1','1',' ',' ',' ',' ',' ',' ','1','1','1',
+    '1',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ','1',
+    '1',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ','1',
+    '1',' ','1','1','1','1','1','1',' ',' ',' ','1',
+    '1',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ','1',
+    '1',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ','1',
+    '2','2','2','2','2','2','2','2','2','2','2','2'
+};
+
+void draw_mario(int x,int y)
+{
+    // The original sprite is intentionally kept blocky at the same 50x70
+    // footprint.  These rectangles use the same red/skin/blue palette.
+    DrawBar(x+12,y+2,26,10,0xD83B20);
+    DrawBar(x+7,y+12,37,16,0xD83B20);
+    DrawBar(x+12,y+28,28,20,0xF0B080);
+    DrawBar(x+7,y+47,37,13,0x2850B0);
+    DrawBar(x+2,y+60,20,10,0x2850B0);
+    DrawBar(x+28,y+60,20,10,0x2850B0);
+}
+
+void draw_window()
+{
+    int i,j,x,y;
+    DrawBar(0,0,WIN_W,WIN_H,0x00500f);
+    for (i=0;i<ROWS;i++) for (j=0;j<COLS;j++) {
+        x=j*TILE; y=i*TILE;
+        if (field[i*COLS+j]=='1') DrawBar(x,y,TILE-1,TILE-1,0xB46B38);
+        else if (field[i*COLS+j]=='2') DrawBar(x,y,TILE-1,TILE-1,0x3B72D1);
+        else DrawBar(x,y,TILE-1,TILE-1,0x00500f);
+    }
+    draw_mario(mario_x,mario_y);
+}
+
+int cell_at(int x,int y)
+{
+    int col=(x+20)/TILE, row=(y+40)/TILE;
+    if (col<0 || col>=COLS || row<0 || row>=ROWS) return '1';
+    return field[row*COLS+col];
+}
+
+void advance_mario()
+{
+    int nx, floor_y;
+    if (direction==1) {
+        nx=mario_x-6;
+        if (cell_at(nx,mario_y)==' ') mario_x=nx; else direction=2;
+    } else if (direction==4) {
+        nx=mario_x+6;
+        if (cell_at(nx+30,mario_y)==' ') mario_x=nx; else direction=3;
+    }
+    if (velocity>0x100) {
+        velocity--;
+        mario_y-=0x101-velocity;
+    } else {
+        floor_y=((mario_y+40)/TILE)*TILE-40;
+        if (cell_at(mario_x,mario_y+70)!=' ') { velocity=0xff; mario_y=floor_y; }
+        else { velocity--; mario_y+=1; }
+    }
+    if (mario_x<4) mario_x=4;
+    if (mario_x>WIN_W-50) mario_x=WIN_W-50;
+}
+
+void main()
+{
+    cmm_call(13,35,(addr)TITLE,sizeof(TITLE)-1,0);
+    if (cmm_call(13,31,WIN_W|(WIN_H<<16),80|(20<<16),0)) ExitProcess();
+    draw_window();
+    loop() switch (WaitEvent()) {
+        case evReDraw: draw_window(); break;
+        case evButton: ExitProcess(); break;
+        case evKey: {
+            int key=GetKeyScancode();
+            if (key==1) ExitProcess();
+            if (key==75) direction=1;
+            if (key==77) direction=4;
+            if (key==80) direction=(direction==1 ? 2 : (direction==4 ? 3 : direction));
+            if (key==72 && velocity==0xff) velocity=0x110;
+            advance_mario();
+            draw_window();
+        }
+    }
+}
