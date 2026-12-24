@@ -27,7 +27,6 @@ SOURCES = {
     'dlcmm': 'dlcmm.c',
     'lisp': 'lisp.cmm', 'liza': 'liza.cmm', 'kernprobe': 'kernprobe.cmm',
     'allocdemo': 'allocdemo.cmm', 'pyexample': 'pyexample.cmm',
-    'mario2': 'mario2.cmm',
 }
 
 
