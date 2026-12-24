@@ -43,7 +43,7 @@ int legal_move(int from,int to)
 {
     int p,q,side,king,i,ok,captured;
     if(!basic_move(from,to))return 0;
-    p=board[from]; q=board[to]; side=p<=6; captured=-1; if((p==1||p==7)&&to==ep)captured=from/8*8+to%8; board[from]=0; if(captured>=0)board[captured]=0; board[to]=p; king=-1;
+    p=board[from]; q=board[to]; side=p<=6; if((p==6||p==12)&&from/8==to/8&&abs_i(to%8-from%8)==2&&attacked(from/8*8+(from%8+to%8)/2,!side))return 0; captured=-1; if((p==1||p==7)&&to==ep)captured=from/8*8+to%8; board[from]=0; if(captured>=0)board[captured]=0; board[to]=p; king=-1;
     for(i=0;i<64;i++)if(board[i]==(side?6:12)){king=i;break;}
     ok=king>=0&&!attacked(king,!side); board[from]=p; board[to]=q; if(captured>=0)board[captured]=side?7:1; return ok;
 }

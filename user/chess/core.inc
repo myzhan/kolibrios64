@@ -483,95 +483,152 @@ legal_move:
         push r12
         push rbx
         sub rsp, 24
-        mov ebx, esi
-        mov r14d, edi
+        mov r14d, esi
+        mov r12d, edi
         call basic_move
+        xor ebx, ebx
         test eax, eax
-        je cmm_LBB4_1
+        je cmm_LBB4_23
+        movsxd rsi, r12d
+        lea r13, [board]
+        movzx r15d, byte[rsi + r13]
         movsxd r8, r14d
-        lea r15, [board]
-        movzx r12d, byte[r8 + r15]
-        movsxd r11, ebx
-        mov r9b, byte[r11 + r15]
-        cmp r12d, 7
-        je cmm_LBB4_4
-        cmp r12d, 1
-        jne cmm_LBB4_5
-cmm_LBB4_4:
-        cmp ebx, dword[ep]
-        jne cmm_LBB4_5
+        mov r9b, byte[r8 + r13]
         push 8
-        pop rsi
+        pop rdi
+        cmp r15d, 1
+        je cmm_LBB4_11
+        cmp r15d, 12
+        je cmm_LBB4_5
+        cmp r15d, 7
+        je cmm_LBB4_11
+        cmp r15d, 6
+        jne cmm_LBB4_10
+cmm_LBB4_5:
+        mov eax, r12d
+        cdq
+        idiv edi
+        mov r10d, eax
         mov eax, r14d
         cdq
-        idiv esi
-        mov ecx, eax
-        shl ecx, 3
-        mov eax, ebx
+        idiv edi
+        cmp r10d, eax
+        jne cmm_LBB4_8
+        mov eax, r14d
         cdq
-        idiv esi
-        add edx, ecx
-        mov byte[r8 + r15], 0
-        js cmm_LBB4_7
+        idiv edi
+        mov ecx, edx
+        mov eax, r12d
+        cdq
+        idiv edi
+        mov eax, ecx
+        sub eax, edx
+        add eax, 2
+        test eax, -5
+        jne cmm_LBB4_8
+        mov qword[rbp - 56], rsi
+        xor esi, esi
+        cmp r15b, 7
+        setae sil
+        add ecx, edx
+        movsx eax, cl
+        mov cl, 2
+        idiv cl
+        movsx eax, al
+        lea edi, [rax + 8*r10]
+        mov r12, r8
+        mov byte[rbp - 44], r9b
+        mov qword[rbp - 64], r10
+        call attacked
+        mov r10, qword[rbp - 64]
+        push 8
+        pop rdi
+        mov r9b, byte[rbp - 44]
+        mov r8, r12
+        mov rsi, qword[rbp - 56]
+        test eax, eax
+        jne cmm_LBB4_23
+cmm_LBB4_8:
+        cmp r15b, 7
+        jne cmm_LBB4_10
+        cmp r14d, dword[ep]
+        je cmm_LBB4_13
+        jmp cmm_LBB4_10
+cmm_LBB4_11:
+        cmp r14d, dword[ep]
+        jne cmm_LBB4_10
+        mov eax, r12d
+        cdq
+        idiv edi
+        mov r10d, eax
+cmm_LBB4_13:
+        shl r10d, 3
+        mov eax, r14d
+        cdq
+        idiv edi
+        add edx, r10d
+        mov byte[rsi + r13], 0
+        js cmm_LBB4_14
         mov eax, edx
-        mov byte[rax + r15], 0
-        mov r13b, 1
-        jmp cmm_LBB4_9
-cmm_LBB4_5:
-        mov byte[r8 + r15], 0
+        mov byte[rax + r13], 0
+        mov r10b, 1
+        jmp cmm_LBB4_16
+cmm_LBB4_10:
+        mov byte[rsi + r13], 0
         push -1
         pop rdx
-cmm_LBB4_7:
-        xor r13d, r13d
-cmm_LBB4_9:
-        cmp r12b, 7
-        mov byte[r11 + r15], r12b
+cmm_LBB4_14:
+        xor r10d, r10d
+cmm_LBB4_16:
+        cmp r15b, 7
+        mov byte[r8 + r13], r15b
         push 12
-        pop rax
-        push 6
         pop rcx
-        cmovae ecx, eax
-        xor eax, eax
+        push 6
+        pop rax
+        cmovae eax, ecx
+        xor ebx, ebx
         xor edi, edi
-cmm_LBB4_10:
+cmm_LBB4_17:
         cmp rdi, 64
-        je cmm_LBB4_14
-        movzx esi, byte[rdi + r15]
-        cmp ecx, esi
-        je cmm_LBB4_13
+        je cmm_LBB4_21
+        movzx ecx, byte[rdi + r13]
+        cmp eax, ecx
+        je cmm_LBB4_20
         inc rdi
-        jmp cmm_LBB4_10
-cmm_LBB4_1:
-        xor eax, eax
-        jmp cmm_LBB4_16
-cmm_LBB4_13:
-        mov dword[rbp - 44], edx
+        jmp cmm_LBB4_17
+cmm_LBB4_20:
+        mov qword[rbp - 56], rsi
         xor esi, esi
-        cmp r12b, 7
+        cmp r15b, 7
         setae sil
-        mov qword[rbp - 56], r8
+        mov r12, r8
         mov r14d, r9d
-        mov rbx, r11
+        mov dword[rbp - 44], edx
+        mov ebx, r10d
         call attacked
-        mov r11, rbx
+        mov r10d, ebx
         mov edx, dword[rbp - 44]
         mov r9d, r14d
-        mov r8, qword[rbp - 56]
-        xor eax, 1
-cmm_LBB4_14:
-        mov byte[r8 + r15], r12b
-        mov byte[r11 + r15], r9b
-        test r13b, r13b
-        je cmm_LBB4_16
-        cmp r12b, 7
+        mov r8, r12
+        mov rsi, qword[rbp - 56]
+        mov ebx, eax
+        xor ebx, 1
+cmm_LBB4_21:
+        mov byte[rsi + r13], r15b
+        mov byte[r8 + r13], r9b
+        test r10b, r10b
+        je cmm_LBB4_23
+        cmp r15b, 7
         push 1
-        pop rcx
+        pop rax
         push 7
-        pop rsi
-        cmovae esi, ecx
-        mov ecx, edx
-        mov byte[rcx + r15], sil
-cmm_LBB4_16:
+        pop rcx
+        cmovae ecx, eax
+        mov eax, edx
+        mov byte[rax + r13], cl
+cmm_LBB4_23:
+        mov eax, ebx
         add rsp, 24
         pop rbx
         pop r12

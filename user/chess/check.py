@@ -6,6 +6,7 @@ for token in ('reset_board()', 'board[64]', 'moved[64]', 'GetKeyScancode', 'held
     assert token in src
 assert 'cmm_entry:' in core and (root/'README.md').exists()
 assert 'q==6 || q==12' in src
+assert 'attacked(from/8*8+(from%8+to%8)/2,!side)' in src
 assert 'moved[rook]' in src and 'board[held/8*8+5]' in src and 'board[fy*8+tx]' in src
 assert 'board[held/8*8+5]' in src and 'board[held/8*8+3]' in src
 print('PASS: Chess native source, README and generated entry')
