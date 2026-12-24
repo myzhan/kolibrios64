@@ -715,6 +715,7 @@
     "/KOLIBRIOS/DEVELOP/SCC/EXAMPLE/KLIB.H": "user/scc/example/klib.h",
     "/KOLIBRIOS/DEVELOP/SCC/NOTICE.H": "user/scc/NOTICE.H",
     "/KOLIBRIOS/DEVELOP/SCC/README.TXT": "user/scc/README.TXT",
+    "/KOLIBRIOS/DEVELOP/TINYPY/CLICKER.PY": "user/tinypy/clicker.py",
     "/KOLIBRIOS/DEVELOP/TINYPY/HELLO.PY": "user/tinypy/hello.py",
     "/KOLIBRIOS/DEVELOP/TINYPY/LICENSE.TXT": "user/tinypy/LICENSE.txt",
     "/PROGRAMS/MEFORTH.BIN": "build/user-meforth/meforth.bin",

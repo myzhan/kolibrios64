@@ -1,4 +1,5 @@
 ; TinyPy, from KolibriOS programs/develop/tinypy. See LICENSE.txt.
+TOOL_GUI_OPTION = 1
 define tool_file 'TINYPY'
 include '../common/coff-entry.inc'
 tool_main:
@@ -9,12 +10,15 @@ tool_main:
         rep movsb
         mov rdi,r12
         jmp tinypy_main
+py_pair:
 native_call:
         mov rax,rdi
         mov rdi,rsi
         mov rsi,rdx
         mov rdx,rcx
         mov r10,r8
+        xor r8d,r8d
+        xor r9d,r9d
         syscall
         ret
 memcpy:

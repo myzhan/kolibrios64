@@ -22849,34 +22849,34 @@ pyt_LBB265_28:
         call math_init
         mov rdi, rbx
         call random_init
-        lea rdi, [rbp - 80]
+        lea rdi, [rbp - 112]
         call time
         mov edi, eax
         call init_genrand
         mov dword[_gRandom+2500], 1
         mov rdi, rbx
         call re_init
-        lea r14, [rbp - 144]
-        mov rdi, r14
+        lea r15, [rbp - 104]
+        mov rdi, r15
         mov rsi, rbx
         call tp_dict
-        lea r12, [pyt_L_str_228]
+        lea r12, [pyt_L_str_269]
         mov rdi, r12
         call strlen
         push 2
         pop r13
-        lea r15, [rbp - 112]
-        mov qword[r15], r13
-        and qword[r15 + 8], 0
-        mov qword[r15 + 16], r12
-        mov dword[r15 + 24], eax
-        and dword[r15 + 28], 0
-        movups xmm0, dqword[r14]
-        movups xmm1, dqword[r14 + 16]
-        movups dqword[rsp + 80], xmm1
-        movups dqword[rsp + 64], xmm0
+        lea r14, [rbp - 144]
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
         movups xmm0, dqword[r15]
         movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
         movups dqword[rsp + 48], xmm1
         movups dqword[rsp + 32], xmm0
         movups xmm0, dqword[rbx + 32]
@@ -22885,42 +22885,440 @@ pyt_LBB265_28:
         movups dqword[rsp], xmm0
         mov rdi, rbx
         call tp_set
-        lea r12, [pyt_L_str_229]
+        lea r12, [pyt_L_str_101]
         mov rdi, r12
         call strlen
-        mov qword[r15], r13
-        and qword[r15 + 8], 0
-        mov qword[r15 + 16], r12
-        mov dword[r15 + 24], eax
-        and dword[r15 + 28], 0
-        lea r12, [tinypy_main.directory]
-        mov rdi, r12
+        mov qword[r14], r13
+        mov r15, r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea r13, [pyt_L_str_270]
+        mov rdi, r13
         call strlen
-        mov qword[rbp - 72], r13
-        and qword[rbp - 64], 0
-        mov qword[rbp - 56], r12
-        mov dword[rbp - 48], eax
-        and dword[rbp - 44], 0
-        movups xmm0, dqword[rbp - 72]
-        movups xmm1, dqword[rbp - 56]
+        lea r12, [rbp - 72]
+        mov qword[r12], r15
+        and qword[r12 + 8], 0
+        mov qword[r12 + 16], r13
+        mov dword[r12 + 24], eax
+        and dword[r12 + 28], 0
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
         movups dqword[rsp + 80], xmm1
         movups dqword[rsp + 64], xmm0
-        movups xmm0, dqword[r15]
-        movups xmm1, dqword[r15 + 16]
-        movups dqword[rsp + 48], xmm1
-        movups dqword[rsp + 32], xmm0
         movups xmm0, dqword[r14]
         movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        lea rax, [rbp - 104]
+        movups xmm0, dqword[rax]
+        movups xmm1, dqword[rax + 16]
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
         mov rdi, rbx
         call tp_set
+        lea r13, [pyt_L_str_174]
+        mov rdi, r13
+        call strlen
+        mov qword[r14], r15
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r13
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea r13, [pyt_L_str_271]
+        mov rdi, r13
+        call strlen
+        mov qword[r12], r15
+        and qword[r12 + 8], 0
+        mov qword[r12 + 16], r13
+        mov dword[r12 + 24], eax
+        and dword[r12 + 28], 0
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
         movups xmm0, dqword[r14]
         movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        lea rax, [rbp - 104]
+        movups xmm0, dqword[rax]
+        movups xmm1, dqword[rax + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r13, [pyt_L_str_177]
+        mov rdi, r13
+        call strlen
+        mov qword[r14], r15
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r13
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea r13, [pyt_L_str_272]
+        mov rdi, r13
+        call strlen
+        mov qword[r12], r15
+        and qword[r12 + 8], 0
+        mov qword[r12 + 16], r13
+        mov dword[r12 + 24], eax
+        and dword[r12 + 28], 0
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        lea rax, [rbp - 104]
+        movups xmm0, dqword[rax]
+        movups xmm1, dqword[rax + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r13, [pyt_L_str_273]
+        mov rdi, r13
+        call strlen
+        mov qword[r14], r15
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r13
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_debug_print]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        lea r15, [rbp - 104]
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_274]
+        mov rdi, r12
+        call strlen
+        push 2
+        pop r13
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_start_draw]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_275]
+        mov rdi, r12
+        call strlen
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_end_draw]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_276]
+        mov rdi, r12
+        call strlen
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_create_window]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_277]
+        mov rdi, r12
+        call strlen
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_create_button]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_278]
+        mov rdi, r12
+        call strlen
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_draw_text]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_279]
+        mov rdi, r12
+        call strlen
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_get_event]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_280]
+        mov rdi, r12
+        call strlen
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_get_key]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_281]
+        mov rdi, r12
+        call strlen
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_get_button]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r12, [pyt_L_str_282]
+        mov rdi, r12
+        call strlen
+        mov qword[r14], r13
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r12
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea rdx, [py_get_sys_colors]
+        lea r12, [rbp - 72]
+        mov rdi, r12
+        mov rsi, rbx
+        call tp_fnc
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        mov rdi, r15
+        mov rsi, rbx
+        call tp_dict
+        lea r13, [pyt_L_str_228]
+        mov rdi, r13
+        call strlen
+        push 2
+        pop rcx
+        mov qword[r14], rcx
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r13
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rbx + 32]
+        movups xmm1, dqword[rbx + 48]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        lea r13, [pyt_L_str_229]
+        mov rdi, r13
+        call strlen
+        push 2
+        pop rcx
+        mov qword[r14], rcx
+        and qword[r14 + 8], 0
+        mov qword[r14 + 16], r13
+        mov dword[r14 + 24], eax
+        and dword[r14 + 28], 0
+        lea r13, [tinypy_main.directory]
+        mov rdi, r13
+        call strlen
+        push 2
+        pop rcx
+        mov qword[r12], rcx
+        and qword[r12 + 8], 0
+        mov qword[r12 + 16], r13
+        mov dword[r12 + 24], eax
+        and dword[r12 + 28], 0
+        movups xmm0, dqword[r12]
+        movups xmm1, dqword[r12 + 16]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
         lea rdx, [bootstrap]
-        mov rdi, r15
+        mov rdi, r14
         mov rsi, rbx
         call tp_eval
         movups xmm0, dqword[tp_None+16]
@@ -22929,7 +23327,7 @@ pyt_LBB265_28:
         movups dqword[rsp], xmm0
         lea rdx, [pyt_L_str_99]
         lea rcx, [pyt_L_str_224]
-        lea rdi, [rbp - 112]
+        lea rdi, [rbp - 144]
         mov rsi, rbx
         call tp_ez_call
         mov rdi, rbx
@@ -24629,6 +25027,1085 @@ pyt_LBB289_17:
         pop r15
         pop rbp
         ret
+py_debug_print:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 152
+        mov rbx, rsi
+        mov qword[rbp - 56], rdi
+        movups xmm0, dqword[tp_None+16]
+        movups dqword[rsp + 48], xmm0
+        movups xmm0, dqword[tp_None]
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rsi + 51296]
+        movups xmm1, dqword[rsi + 51312]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        lea r15, [rbp - 88]
+        mov rdi, r15
+        call tp_get
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        lea r15, [rbp - 120]
+        push 2
+        pop rdx
+        mov rdi, r15
+        mov qword[rbp - 48], rbx
+        mov rsi, rbx
+        call tp_type
+        mov r14d, dword[r15 + 24]
+        xor ebx, ebx
+        mov r15, qword[r15 + 16]
+        mov r12d, 1024
+pyt_LBB290_1:
+        mov eax, r14d
+        sub eax, ebx
+        jle pyt_LBB290_5
+        cmp eax, r12d
+        cmovge eax, r12d
+        movsxd rdx, ebx
+        add rdx, r15
+        movsxd r13, eax
+        push 13
+        pop rdi
+        push 39
+        pop rsi
+        mov rcx, r13
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jle pyt_LBB290_4
+        add ebx, eax
+        cmp rax, r13
+        jle pyt_LBB290_1
+pyt_LBB290_4:
+        lea r14, [pyt_L_str_283]
+        mov rdi, r14
+        call strlen
+        mov qword[rbp - 88], 2
+        and qword[rbp - 80], 0
+        mov qword[rbp - 72], r14
+        mov dword[rbp - 64], eax
+        and dword[rbp - 60], 0
+        movups xmm0, dqword[rbp - 88]
+        movups xmm1, dqword[rbp - 72]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, qword[rbp - 48]
+        call _tp_raise
+pyt_LBB290_5:
+        movups xmm0, dqword[tp_None+16]
+        mov rax, qword[rbp - 56]
+        movups dqword[rax + 16], xmm0
+        movups xmm0, dqword[tp_None]
+        movups dqword[rax], xmm0
+        add rsp, 152
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+py_start_draw:
+        push rbp
+        mov rbp, rsp
+        mov rax, rdi
+        and dword[target_count], 0
+        movups xmm0, dqword[tp_None+16]
+        movups dqword[rdi + 16], xmm0
+        movups xmm0, dqword[tp_None]
+        movups dqword[rdi], xmm0
+        pop rbp
+        ret
+py_end_draw:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov rbx, rdi
+        push 13
+        pop rdi
+        push 72
+        pop rsi
+        push 1
+        pop rdx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        movups xmm0, dqword[tp_None]
+        movups dqword[rbx], xmm0
+        movups xmm0, dqword[tp_None+16]
+        movups dqword[rbx + 16], xmm0
+        mov rax, rbx
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
+py_create_window:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 168
+        mov rbx, rsi
+        mov qword[rbp - 104], rdi
+        mov rdi, rsi
+        call gui_integer
+        mov r12, rax
+        mov rdi, rbx
+        call gui_integer
+        mov r13, rax
+        mov rdi, rbx
+        call gui_integer
+        mov r14, rax
+        mov rdi, rbx
+        call gui_integer
+        mov qword[rbp - 48], rax
+        movups xmm0, dqword[tp_None+16]
+        movups dqword[rsp + 48], xmm0
+        movups xmm0, dqword[tp_None]
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rbx + 51296]
+        movups xmm1, dqword[rbx + 51312]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        lea r15, [rbp - 80]
+        mov rdi, r15
+        mov rsi, rbx
+        call tp_get
+        movups xmm0, dqword[r15]
+        movups xmm1, dqword[r15 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        lea rdi, [rbp - 136]
+        push 2
+        pop rdx
+        mov rsi, rbx
+        call tp_type
+        mov rdi, rbx
+        call gui_integer
+        mov qword[rbp - 96], rax
+        mov rdi, rbx
+        call gui_integer
+        cmp r12, 65535
+        ja pyt_LBB293_5
+        cmp r13, 65535
+        ja pyt_LBB293_5
+        mov rax, -65536
+        lea rcx, [r14 + rax]
+        cmp rcx, -65408
+        jb pyt_LBB293_5
+        add rax, qword[rbp - 48]
+        cmp rax, -65535
+        jb pyt_LBB293_5
+        mov r15d, dword[rbp - 112]
+        cmp r15d, 64
+        jge pyt_LBB293_5
+        mov rax, r14
+        mov rcx, qword[rbp - 48]
+        mov r14d, ecx
+        shl r14d, 16
+        mov qword[rbp - 88], rax
+        or r14d, eax
+        shl r13d, 16
+        or r13d, r12d
+        cmp r14d, dword[gui_size]
+        jne pyt_LBB293_9
+        cmp r13d, dword[gui_pos]
+        je pyt_LBB293_12
+pyt_LBB293_9:
+        mov edx, r14d
+        mov ecx, r13d
+        push 13
+        pop rdi
+        push 31
+        pop rsi
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js pyt_LBB293_10
+        mov dword[gui_size], r14d
+        mov dword[gui_pos], r13d
+pyt_LBB293_12:
+        movsxd rcx, r15d
+        mov rdx, qword[rbp - 120]
+        push 13
+        pop rdi
+        push 35
+        pop rsi
+        xor r8d, r8d
+        call native_call
+        xor edi, edi
+        xor esi, esi
+        mov rdx, qword[rbp - 88]
+        mov rcx, qword[rbp - 48]
+        mov r8, qword[rbp - 96]
+        call py_rect
+        movups xmm0, dqword[tp_None+16]
+        mov rax, qword[rbp - 104]
+        movups dqword[rax + 16], xmm0
+        movups xmm0, dqword[tp_None]
+        movups dqword[rax], xmm0
+        add rsp, 168
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+pyt_LBB293_5:
+        lea r14, [pyt_L_str_284]
+        jmp pyt_LBB293_6
+pyt_LBB293_10:
+        lea r14, [pyt_L_str_285]
+pyt_LBB293_6:
+        mov rdi, r14
+        call strlen
+        mov qword[rbp - 80], 2
+        and qword[rbp - 72], 0
+        mov qword[rbp - 64], r14
+        mov dword[rbp - 56], eax
+        and dword[rbp - 52], 0
+        movups xmm0, dqword[rbp - 80]
+        movups xmm1, dqword[rbp - 64]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call _tp_raise
+py_create_button:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 104
+        mov r12, rsi
+        mov qword[rbp - 72], rdi
+        mov rdi, rsi
+        call gui_integer
+        mov qword[rbp - 80], rax
+        mov rdi, r12
+        call gui_integer
+        mov r14, rax
+        mov rdi, r12
+        call gui_integer
+        mov r15, rax
+        mov qword[rbp - 48], rax
+        mov rdi, r12
+        call gui_integer
+        mov r13, rax
+        mov qword[rbp - 56], rax
+        mov rdi, r12
+        call gui_integer
+        mov rbx, rax
+        mov rdi, r12
+        call gui_integer
+        mov r10, rbx
+        mov rsi, r14
+        mov r14, qword[rbp - 80]
+        mov edx, r10d
+        and edx, 16777215
+        movsxd rcx, dword[target_count]
+        xor edi, edi
+        test ecx, ecx
+        mov r9d, 0
+        cmovg r9d, ecx
+        lea r8, [targets]
+pyt_LBB294_1:
+        cmp r9, rdi
+        je pyt_LBB294_9
+        cmp dword[r8 + 16], edx
+        je pyt_LBB294_4
+        inc rdi
+        add r8, 20
+        jmp pyt_LBB294_1
+pyt_LBB294_9:
+        test r10d, r10d
+        jns pyt_LBB294_10
+        jmp pyt_LBB294_22
+pyt_LBB294_4:
+        test r10d, r10d
+        js pyt_LBB294_6
+        mov r9d, edi
+pyt_LBB294_10:
+        cmp r9d, 256
+        je pyt_LBB294_23
+        test r14, r14
+        js pyt_LBB294_23
+        test rsi, rsi
+        js pyt_LBB294_23
+        test r13, r13
+        jle pyt_LBB294_23
+        test r15, r15
+        jle pyt_LBB294_23
+        add r13, r14
+        mov edi, dword[gui_size]
+        movzx r8d, di
+        cmp r13, r8
+        jg pyt_LBB294_23
+        add r15, rsi
+        shr edi, 16
+        cmp r15, rdi
+        jg pyt_LBB294_23
+        cmp r9d, ecx
+        jne pyt_LBB294_19
+        inc ecx
+        mov dword[target_count], ecx
+pyt_LBB294_19:
+        mov ecx, r9d
+        imul rcx, rcx, 20
+        lea rdi, [targets]
+        mov dword[rcx + rdi], r14d
+        mov dword[rcx + rdi + 4], esi
+        mov r8, qword[rbp - 56]
+        mov dword[rcx + rdi + 8], r8d
+        mov r8, qword[rbp - 48]
+        mov dword[rcx + rdi + 12], r8d
+        mov dword[rcx + rdi + 16], edx
+        cmp r10d, 1073741823
+        ja pyt_LBB294_22
+        mov edi, r14d
+        mov rdx, qword[rbp - 56]
+        mov rcx, qword[rbp - 48]
+        mov r8d, eax
+        mov rbx, rsi
+        mov r12, r10
+        call py_rect
+        cmp r12d, 536870911
+        ja pyt_LBB294_22
+        mov rsi, rbx
+        push 1
+        pop rcx
+        mov edi, r14d
+        mov rbx, qword[rbp - 56]
+        mov edx, ebx
+        mov r8d, 16777215
+        mov r12, rsi
+        mov qword[rbp - 64], rsi
+        call py_rect
+        mov edi, r14d
+        mov esi, r12d
+        push 1
+        pop rdx
+        mov r12, qword[rbp - 48]
+        mov ecx, r12d
+        mov r8d, 16777215
+        call py_rect
+        dec r15d
+        mov edi, r14d
+        mov esi, r15d
+        mov edx, ebx
+        push 1
+        pop rbx
+        mov ecx, ebx
+        mov r8d, 8421504
+        call py_rect
+        dec r13d
+        mov edi, r13d
+        mov rsi, qword[rbp - 64]
+        mov edx, ebx
+        mov ecx, r12d
+        mov r8d, 8421504
+        call py_rect
+pyt_LBB294_22:
+        movups xmm0, dqword[tp_None+16]
+        mov rax, qword[rbp - 72]
+        movups dqword[rax + 16], xmm0
+        movups xmm0, dqword[tp_None]
+        movups dqword[rax], xmm0
+        add rsp, 104
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+pyt_LBB294_6:
+        dec rcx
+        mov dword[target_count], ecx
+pyt_LBB294_7:
+        cmp rdi, rcx
+        jge pyt_LBB294_22
+        inc rdi
+        mov eax, dword[r8 + 36]
+        mov dword[r8 + 16], eax
+        movups xmm0, dqword[r8 + 20]
+        movups dqword[r8], xmm0
+        add r8, 20
+        jmp pyt_LBB294_7
+pyt_LBB294_23:
+        lea r14, [pyt_L_str_287]
+        mov rdi, r14
+        call strlen
+        mov qword[rbp - 112], 2
+        and qword[rbp - 104], 0
+        mov qword[rbp - 96], r14
+        mov dword[rbp - 88], eax
+        and dword[rbp - 84], 0
+        movups xmm0, dqword[rbp - 112]
+        movups xmm1, dqword[rbp - 96]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r12
+        call _tp_raise
+py_draw_text:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 1144
+        mov r14, rsi
+        mov qword[rbp - 48], rdi
+        movups xmm0, dqword[tp_None+16]
+        movups dqword[rsp + 48], xmm0
+        movups xmm0, dqword[tp_None]
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rsi + 51296]
+        movups xmm1, dqword[rsi + 51312]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        lea rbx, [rbp - 1120]
+        mov rdi, rbx
+        call tp_get
+        movups xmm0, dqword[rbx]
+        movups xmm1, dqword[rbx + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        lea rdi, [rbp - 80]
+        push 2
+        pop rdx
+        mov rsi, r14
+        call tp_type
+        mov rdi, r14
+        call gui_integer
+        mov r15, rax
+        mov rdi, r14
+        call gui_integer
+        mov r13, rax
+        mov rdi, r14
+        call gui_integer
+        mov rbx, rax
+        mov rdi, r14
+        call gui_integer
+        mov r12, rax
+        test r12d, r12d
+        lea rax, [rbp - 80]
+        movsxd rax, dword[rax + 24]
+        cmovs rbx, rax
+        test rbx, rbx
+        js pyt_LBB295_8
+        cmp rbx, rax
+        jg pyt_LBB295_8
+        cmp rbx, 1024
+        ja pyt_LBB295_8
+        test r15, r15
+        js pyt_LBB295_8
+        test r13, r13
+        js pyt_LBB295_8
+        cmp r15, 65535
+        jg pyt_LBB295_8
+        cmp r13, 65536
+        jge pyt_LBB295_8
+        mov rsi, qword[rbp - 64]
+        lea r14, [rbp - 1120]
+        mov rdi, r14
+        mov rdx, rbx
+        call memcpy
+        lea rdi, [rbx + rbp]
+        add rdi, -1120
+        push 4
+        pop rdx
+        xor esi, esi
+        call memset
+        shl r15, 16
+        or r15, r13
+        and r12d, 2013265919
+        bts r12, 31
+        push 13
+        pop rdi
+        mov esi, 159
+        mov rdx, r15
+        mov rcx, r12
+        mov r8, r14
+        call native_call
+        movups xmm0, dqword[tp_None]
+        mov rax, qword[rbp - 48]
+        movups dqword[rax], xmm0
+        movups xmm0, dqword[tp_None+16]
+        movups dqword[rax + 16], xmm0
+        add rsp, 1144
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+pyt_LBB295_8:
+        lea rbx, [pyt_L_str_288]
+        mov rdi, rbx
+        call strlen
+        mov qword[rbp - 1120], 2
+        and qword[rbp - 1112], 0
+        mov qword[rbp - 1104], rbx
+        mov dword[rbp - 1096], eax
+        and dword[rbp - 1092], 0
+        movups xmm0, dqword[rbp - 1120]
+        movups xmm1, dqword[rbp - 1104]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r14
+        call _tp_raise
+        align 8
+pyt_LCPI296_0:
+        dq 0x3ff0000000000000
+pyt_LCPI296_1:
+        dq 0x4008000000000000
+pyt_LCPI296_2:
+        dq 0x4000000000000000
+py_get_event:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 72
+        mov rbx, rdi
+        cmp byte[gui_started], 1
+        jne pyt_LBB296_20
+        mov qword[rbp - 48], rsi
+        push 15
+        pop r15
+        push -1
+        pop r12
+        push 3
+        pop r13
+        lea r14, [targets]
+pyt_LBB296_2:
+        mov esi, 2067
+        mov rdi, r15
+        mov rdx, r12
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js pyt_LBB296_21
+        test al, 16
+        jne pyt_LBB296_4
+        bt eax, 11
+        jb pyt_LBB296_6
+        test al, 1
+        jne pyt_LBB296_8
+        test al, 2
+        je pyt_LBB296_2
+        mov esi, 1129074260
+        mov rdi, r13
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call py_pair
+        bt edx, 8
+        jae pyt_LBB296_2
+        movsx ecx, ax
+        sar eax, 16
+        mov edx, dword[target_count]
+pyt_LBB296_12:
+        dec rdx
+        test edx, edx
+        js pyt_LBB296_2
+        mov esi, edx
+        and esi, 2147483647
+        imul rsi, rsi, 20
+        mov edi, dword[rsi + r14]
+        cmp ecx, edi
+        jl pyt_LBB296_12
+        add rsi, r14
+        add edi, dword[rsi + 8]
+        cmp ecx, edi
+        jge pyt_LBB296_12
+        mov edi, dword[rsi + 4]
+        cmp eax, edi
+        jl pyt_LBB296_12
+        add edi, dword[rsi + 12]
+        cmp eax, edi
+        jge pyt_LBB296_12
+        mov eax, dword[rsi + 16]
+        mov dword[last_button], eax
+        jmp pyt_LBB296_18
+pyt_LBB296_20:
+        mov byte[gui_started], 1
+        push 13
+        pop rdi
+        push 72
+        pop rsi
+        push 1
+        pop rdx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+pyt_LBB296_6:
+        movsd xmm1, qword[pyt_LCPI296_0]
+        jmp pyt_LBB296_19
+pyt_LBB296_4:
+        mov dword[last_button], 1
+pyt_LBB296_18:
+        movsd xmm1, qword[pyt_LCPI296_1]
+        jmp pyt_LBB296_19
+pyt_LBB296_8:
+        push 2
+        pop rdi
+        xor esi, esi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call py_pair
+        shl eax, 8
+        movzx eax, ax
+        shl edx, 16
+        or edx, eax
+        mov dword[key_value], edx
+        movsd xmm1, qword[pyt_LCPI296_2]
+pyt_LBB296_19:
+        movups xmm0, dqword[pyt_L__const_tp_number_val]
+        movups dqword[rbx], xmm0
+        movups xmm0, dqword[pyt_L__const_tp_number_val+16]
+        movups dqword[rbx + 16], xmm0
+        movsd qword[rbx + 8], xmm1
+        mov rax, rbx
+        add rsp, 72
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+pyt_LBB296_21:
+        lea rbx, [pyt_L_str_289]
+        mov rdi, rbx
+        call strlen
+        mov qword[rbp - 80], 2
+        and qword[rbp - 72], 0
+        mov qword[rbp - 64], rbx
+        mov dword[rbp - 56], eax
+        and dword[rbp - 52], 0
+        movups xmm0, dqword[rbp - 80]
+        movups xmm1, dqword[rbp - 64]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, qword[rbp - 48]
+        call _tp_raise
+py_get_key:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        sub rsp, 160
+        mov r14, rsi
+        mov rbx, rdi
+        call tp_dict
+        lea r15, [pyt_L_str_290]
+        mov rdi, r15
+        call strlen
+        push 2
+        pop r12
+        mov qword[rbp - 64], r12
+        and qword[rbp - 56], 0
+        mov qword[rbp - 48], r15
+        mov dword[rbp - 40], eax
+        and dword[rbp - 36], 0
+        movzx eax, byte[key_value+1]
+        cvtsi2sd xmm0, eax
+        movups xmm1, dqword[pyt_L__const_tp_number_val]
+        movaps dqword[rbp - 96], xmm1
+        movups xmm1, dqword[pyt_L__const_tp_number_val+16]
+        movaps dqword[rbp - 80], xmm1
+        movsd qword[rbp - 88], xmm0
+        movaps xmm0, dqword[rbp - 96]
+        movaps xmm1, dqword[rbp - 80]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[rbp - 64]
+        movups xmm1, dqword[rbp - 48]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rbx]
+        movups xmm1, dqword[rbx + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r14
+        call tp_set
+        lea r15, [pyt_L_str_291]
+        mov rdi, r15
+        call strlen
+        mov qword[rbp - 64], r12
+        and qword[rbp - 56], 0
+        mov qword[rbp - 48], r15
+        mov dword[rbp - 40], eax
+        and dword[rbp - 36], 0
+        movzx eax, word[key_value+2]
+        cvtsi2sd xmm0, eax
+        movups xmm1, dqword[pyt_L__const_tp_number_val]
+        movaps dqword[rbp - 96], xmm1
+        movups xmm1, dqword[pyt_L__const_tp_number_val+16]
+        movaps dqword[rbp - 80], xmm1
+        movsd qword[rbp - 88], xmm0
+        movaps xmm0, dqword[rbp - 96]
+        movaps xmm1, dqword[rbp - 80]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[rbp - 64]
+        movups xmm1, dqword[rbp - 48]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rbx]
+        movups xmm1, dqword[rbx + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r14
+        call tp_set
+        lea r15, [pyt_L_str_292]
+        mov rdi, r15
+        call strlen
+        mov qword[rbp - 64], r12
+        and qword[rbp - 56], 0
+        mov qword[rbp - 48], r15
+        mov dword[rbp - 40], eax
+        and dword[rbp - 36], 0
+        movzx eax, byte[key_value]
+        cvtsi2sd xmm0, eax
+        movups xmm1, dqword[pyt_L__const_tp_number_val]
+        movaps dqword[rbp - 96], xmm1
+        movups xmm1, dqword[pyt_L__const_tp_number_val+16]
+        movaps dqword[rbp - 80], xmm1
+        movsd qword[rbp - 88], xmm0
+        movaps xmm0, dqword[rbp - 96]
+        movaps xmm1, dqword[rbp - 80]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[rbp - 64]
+        movups xmm1, dqword[rbp - 48]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rbx]
+        movups xmm1, dqword[rbx + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r14
+        call tp_set
+        lea r15, [pyt_L_str_293]
+        mov rdi, r15
+        call strlen
+        mov qword[rbp - 64], r12
+        and qword[rbp - 56], 0
+        mov qword[rbp - 48], r15
+        mov dword[rbp - 40], eax
+        and dword[rbp - 36], 0
+        mov eax, dword[key_value]
+        cvtsi2sd xmm0, rax
+        movups xmm1, dqword[pyt_L__const_tp_number_val]
+        movaps dqword[rbp - 96], xmm1
+        movups xmm1, dqword[pyt_L__const_tp_number_val+16]
+        movaps dqword[rbp - 80], xmm1
+        movsd qword[rbp - 88], xmm0
+        movaps xmm0, dqword[rbp - 96]
+        movaps xmm1, dqword[rbp - 80]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[rbp - 64]
+        movups xmm1, dqword[rbp - 48]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rbx]
+        movups xmm1, dqword[rbx + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r14
+        call tp_set
+        mov dword[key_value], 1
+        mov rax, rbx
+        add rsp, 160
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        ret
+py_get_button:
+        push rbp
+        mov rbp, rsp
+        cvtsi2sd xmm0, dword[last_button]
+        and dword[last_button], 0
+        mov rax, rdi
+        movups xmm1, dqword[pyt_L__const_tp_number_val]
+        movups dqword[rdi], xmm1
+        movups xmm1, dqword[pyt_L__const_tp_number_val+16]
+        movups dqword[rdi + 16], xmm1
+        movsd qword[rdi + 8], xmm0
+        pop rbp
+        ret
+py_get_sys_colors:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 216
+        mov r12, rsi
+        mov r14, rdi
+        push 13
+        pop rdi
+        push 120
+        pop rsi
+        lea r15, [rbp - 160]
+        push 40
+        pop rcx
+        mov rdx, r15
+        xor r8d, r8d
+        call native_call
+        cmp rax, 40
+        jne pyt_LBB299_4
+        mov rdi, r14
+        mov rsi, r12
+        call tp_dict
+        xor r13d, r13d
+pyt_LBB299_2:
+        cmp r13, 80
+        je pyt_LBB299_5
+        mov rbx, r12
+        lea rax, [py_get_sys_colors.names]
+        mov r12, qword[r13 + rax]
+        mov rdi, r12
+        call strlen
+        mov qword[rbp - 72], 2
+        and qword[rbp - 64], 0
+        mov qword[rbp - 56], r12
+        mov r12, rbx
+        mov dword[rbp - 48], eax
+        and dword[rbp - 44], 0
+        mov eax, dword[r15]
+        cvtsi2sd xmm0, rax
+        movups xmm1, dqword[pyt_L__const_tp_number_val]
+        movaps dqword[rbp - 112], xmm1
+        movups xmm1, dqword[pyt_L__const_tp_number_val+16]
+        movaps dqword[rbp - 96], xmm1
+        movsd qword[rbp - 104], xmm0
+        movaps xmm0, dqword[rbp - 112]
+        movaps xmm1, dqword[rbp - 96]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[rbp - 72]
+        movups xmm1, dqword[rbp - 56]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call tp_set
+        add r13, 8
+        add r15, 4
+        jmp pyt_LBB299_2
+pyt_LBB299_5:
+        lea r15, [pyt_L_str_305]
+        mov rdi, r15
+        call strlen
+        push 2
+        pop rbx
+        mov qword[rbp - 72], rbx
+        and qword[rbp - 64], 0
+        mov qword[rbp - 56], r15
+        mov dword[rbp - 48], eax
+        and dword[rbp - 44], 0
+        mov eax, dword[rbp - 152]
+        cvtsi2sd xmm0, rax
+        movups xmm1, dqword[pyt_L__const_tp_number_val]
+        movaps dqword[rbp - 112], xmm1
+        movups xmm1, dqword[pyt_L__const_tp_number_val+16]
+        movaps dqword[rbp - 96], xmm1
+        movsd qword[rbp - 104], xmm0
+        movaps xmm0, dqword[rbp - 112]
+        movaps xmm1, dqword[rbp - 96]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[rbp - 72]
+        movups xmm1, dqword[rbp - 56]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r12
+        call tp_set
+        lea r15, [pyt_L_str_306]
+        mov rdi, r15
+        call strlen
+        mov qword[rbp - 72], rbx
+        and qword[rbp - 64], 0
+        mov qword[rbp - 56], r15
+        mov dword[rbp - 48], eax
+        and dword[rbp - 44], 0
+        mov eax, dword[rbp - 148]
+        cvtsi2sd xmm0, rax
+        movups xmm1, dqword[pyt_L__const_tp_number_val]
+        movaps dqword[rbp - 112], xmm1
+        movups xmm1, dqword[pyt_L__const_tp_number_val+16]
+        movaps dqword[rbp - 96], xmm1
+        movsd qword[rbp - 104], xmm0
+        movaps xmm0, dqword[rbp - 112]
+        movaps xmm1, dqword[rbp - 96]
+        movups dqword[rsp + 80], xmm1
+        movups dqword[rsp + 64], xmm0
+        movups xmm0, dqword[rbp - 72]
+        movups xmm1, dqword[rbp - 56]
+        movups dqword[rsp + 48], xmm1
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[r14]
+        movups xmm1, dqword[r14 + 16]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r12
+        call tp_set
+        mov rax, r14
+        add rsp, 216
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+pyt_LBB299_4:
+        lea r14, [pyt_L_str_304]
+        mov rdi, r14
+        call strlen
+        mov qword[rbp - 72], 2
+        and qword[rbp - 64], 0
+        mov qword[rbp - 56], r14
+        mov dword[rbp - 48], eax
+        and dword[rbp - 44], 0
+        movups xmm0, dqword[rbp - 72]
+        movups xmm1, dqword[rbp - 56]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, r12
+        call _tp_raise
+        align 8
+pyt_LCPI300_0:
+        dq 0xc1e0000000000000
+pyt_LCPI300_1:
+        dq 0x41efffffffe00000
+gui_integer:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        sub rsp, 128
+        mov rbx, rdi
+        movups xmm0, dqword[tp_None+16]
+        movups dqword[rsp + 48], xmm0
+        movups xmm0, dqword[tp_None]
+        movups dqword[rsp + 32], xmm0
+        movups xmm0, dqword[rdi + 51296]
+        movups xmm1, dqword[rdi + 51312]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        lea r14, [rbp - 80]
+        mov rdi, r14
+        mov rsi, rbx
+        call tp_get
+        movups xmm0, dqword[r14]
+        movupd xmm1, dqword[r14 + 16]
+        movupd dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        lea r14, [rbp - 48]
+        push 1
+        pop rdx
+        mov rdi, r14
+        mov rsi, rbx
+        call tp_type
+        movsd xmm0, qword[r14 + 8]
+        ucomisd xmm0, qword[pyt_LCPI300_0]
+        jb pyt_LBB300_3
+        movsd xmm1, qword[pyt_LCPI300_1]
+        ucomisd xmm1, xmm0
+        jb pyt_LBB300_3
+        cvttsd2si rax, xmm0
+        add rsp, 128
+        pop rbx
+        pop r14
+        pop rbp
+        ret
+pyt_LBB300_3:
+        lea r14, [pyt_L_str_286]
+        mov rdi, r14
+        call strlen
+        mov qword[rbp - 48], 2
+        and qword[rbp - 40], 0
+        mov qword[rbp - 32], r14
+        mov dword[rbp - 24], eax
+        and dword[rbp - 20], 0
+        movups xmm0, dqword[rbp - 48]
+        movups xmm1, dqword[rbp - 32]
+        movups dqword[rsp + 16], xmm1
+        movups dqword[rsp], xmm0
+        mov rdi, rbx
+        call _tp_raise
+py_rect:
+        push rbp
+        mov rbp, rsp
+        mov eax, esi
+        mov r9d, edi
+        test edx, edx
+        setle sil
+        test ecx, ecx
+        setle dil
+        or dil, sil
+        jne pyt_LBB301_1
+        mov esi, 65535
+        and edx, esi
+        shl r9d, 16
+        or r9d, edx
+        and ecx, esi
+        shl eax, 16
+        or eax, ecx
+        and r8d, 16777215
+        push 13
+        pop rdi
+        mov esi, 157
+        mov rdx, r9
+        mov rcx, rax
+        pop rbp
+        jmp native_call
+pyt_LBB301_1:
+        pop rbp
+        ret
 pyt_L_str:
         db 84,105,110,121,80,121,58,32,105,110,116,101,114,110,97,108,32,101,114,114,111,114,10,0
 pyt_L_str_1:
@@ -25291,6 +26768,94 @@ pyt_L_str_267:
         db 114,101,103,101,120,32,109,97,116,99,104,32,101,114,114,111,114,0
 pyt_L_str_268:
         db 105,110,118,97,108,105,100,32,109,97,116,99,104,32,115,117,98,106,101,99,116,0
+pyt_L_str_269:
+        db 107,115,121,115,0
+pyt_L_str_270:
+        db 107,111,108,105,98,114,105,0
+pyt_L_str_271:
+        db 75,111,108,105,98,114,105,79,83,32,115,121,115,116,101,109,32,115,112,101,99,105,102,105,99,32,102,117,110,99,116,105,111,110,115,46,0
+pyt_L_str_272:
+        db 107,115,121,115,46,99,0
+pyt_L_str_273:
+        db 100,101,98,117,103,95,112,114,105,110,116,0
+pyt_L_str_274:
+        db 115,116,97,114,116,95,100,114,97,119,0
+pyt_L_str_275:
+        db 101,110,100,95,100,114,97,119,0
+pyt_L_str_276:
+        db 99,114,101,97,116,101,95,119,105,110,100,111,119,0
+pyt_L_str_277:
+        db 99,114,101,97,116,101,95,98,117,116,116,111,110,0
+pyt_L_str_278:
+        db 100,114,97,119,95,116,101,120,116,0
+pyt_L_str_279:
+        db 103,101,116,95,101,118,101,110,116,0
+pyt_L_str_280:
+        db 103,101,116,95,107,101,121,0
+pyt_L_str_281:
+        db 103,101,116,95,98,117,116,116,111,110,0
+pyt_L_str_282:
+        db 103,101,116,95,115,121,115,95,99,111,108,111,114,115,0
+pyt_L_str_283:
+        db 107,115,121,115,58,32,98,111,97,114,100,32,119,114,105,116,101,32,102,97,105,108,101,100,0
+pyt_L_str_284:
+        db 107,115,121,115,58,32,105,110,118,97,108,105,100,32,119,105,110,100,111,119,32,103,101,111,109,101,116,114,121,32,111,114,32,116,105,116,108,101,0
+pyt_L_str_285:
+        db 107,115,121,115,58,32,117,115,101,32,116,105,110,121,112,121,32,45,45,103,117,105,32,102,114,111,109,32,82,117,110,32,97,110,100,32,99,104,101,99,107,32,119,105,110,100,111,119,32,98,111,117,110,100,115,0
+pyt_L_str_286:
+        db 107,115,121,115,58,32,105,110,116,101,103,101,114,32,111,117,116,32,111,102,32,114,97,110,103,101,0
+pyt_L_str_287:
+        db 107,115,121,115,58,32,105,110,118,97,108,105,100,32,98,117,116,116,111,110,32,111,114,32,116,111,111,32,109,97,110,121,32,98,117,116,116,111,110,115,0
+pyt_L_str_288:
+        db 107,115,121,115,58,32,105,110,118,97,108,105,100,32,116,101,120,116,32,114,97,110,103,101,0
+pyt_L_str_289:
+        db 107,115,121,115,58,32,101,118,101,110,116,32,119,97,105,116,32,102,97,105,108,101,100,0
+pyt_L_str_290:
+        db 99,111,100,101,0
+pyt_L_str_291:
+        db 99,116,114,108,95,107,101,121,0
+pyt_L_str_292:
+        db 115,116,97,116,101,0
+pyt_L_str_293:
+        db 118,97,108,0
+        align 16
+py_get_sys_colors.names:
+        dq pyt_L_str_294
+        dq pyt_L_str_295
+        dq pyt_L_str_296
+        dq pyt_L_str_297
+        dq pyt_L_str_298
+        dq pyt_L_str_299
+        dq pyt_L_str_300
+        dq pyt_L_str_301
+        dq pyt_L_str_302
+        dq pyt_L_str_303
+pyt_L_str_294:
+        db 102,114,97,109,101,95,97,114,101,97,0
+pyt_L_str_295:
+        db 103,114,97,98,95,98,97,114,0
+pyt_L_str_296:
+        db 103,114,97,98,95,98,97,114,95,98,117,116,116,111,110,0
+pyt_L_str_297:
+        db 103,114,97,98,95,98,117,116,116,111,110,95,116,101,120,116,0
+pyt_L_str_298:
+        db 103,114,97,98,95,116,101,120,116,0
+pyt_L_str_299:
+        db 119,111,114,107,95,97,114,101,97,0
+pyt_L_str_300:
+        db 119,111,114,107,95,98,117,116,116,111,110,0
+pyt_L_str_301:
+        db 119,111,114,107,95,98,117,116,116,111,110,95,116,101,120,116,0
+pyt_L_str_302:
+        db 119,111,114,107,95,116,101,120,116,0
+pyt_L_str_303:
+        db 119,111,114,107,95,103,114,97,112,104,0
+pyt_L_str_304:
+        db 107,115,121,115,58,32,99,97,110,110,111,116,32,114,101,97,100,32,116,104,101,109,101,0
+pyt_L_str_305:
+        db 103,114,97,98,95,98,97,114,95,98,117,116,116,111,110,41,0
+pyt_L_str_306:
+        db 103,114,97,98,95,98,117,116,116,111,110,95,116,101,120,116,41,0
 align 16
 pyt_initial:
 pyt_initial_end:
@@ -25367,6 +26932,27 @@ tinypy_main.directory:
         align 4
 _gRandom:
         rb 2504
+        align 4
+target_count:
+        rb 4
+        align 4
+gui_size:
+        rb 4
+        align 4
+gui_pos:
+        rb 4
+        align 16
+targets:
+        rb 5120
+        align 4
+gui_started:
+        rb 1
+        align 4
+last_button:
+        rb 4
+        align 4
+key_value:
+        rb 4
 align 16
 pyt_rw:
         rb pyt_initial_end - pyt_initial

@@ -46,6 +46,7 @@ static double pow(double a,double b) {
 #include "vm.c"
 #include "math.c"
 #include "modules.h"
+#include "ksys.c"
 
 int tinypy_main(const char *args) {
     static char cmd[4096],directory[4096];
@@ -82,6 +83,7 @@ int tinypy_main(const char *args) {
     init_genrand(&_gRandom,(uint32_t)time(&now));
     _gRandom.has_seed=1;
     re_init(tp);
+    ksys_init(tp);
     tp_obj globals=tp_dict(tp);
     tp_set(tp,tp->modules,tp_string("k64"),globals);
     tp_set(tp,globals,tp_string("script_dir"),tp_string(directory));

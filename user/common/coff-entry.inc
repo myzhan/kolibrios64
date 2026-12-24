@@ -24,7 +24,20 @@ start:
         mov     eax,SYS_CONSOLE
         syscall
         cmp     eax,CONSOLE_ATTACHED
+if defined TOOL_GUI_OPTION
+        je      .run
+        ; A window needs its own task. Dispatch "--gui " before opening TERM.
+        test    r12,r12
+        jz      open_terminal
+        cmp     dword [r12],'--gu'
         jne     open_terminal
+        cmp     word [r12+4],'i '
+        jne     open_terminal
+        add     r12,6
+.run:
+else
+        jne     open_terminal
+end if
 
         and     rsp,-16
         mov     rdi,r12

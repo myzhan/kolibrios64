@@ -10,7 +10,19 @@
 
 本版复用 KolibriOS 的 `programs/develop/tinypy/tinypy/tinypy.c` 和 `bc.c`。四份原始字节码分别实现 tokenize、parse、encode 和 py2bc。移植修改包括 64 位数值及列表边界处理、异常恢复、文件读写、内存分配和数学函数。解释器与数学测试的授权见 [LICENSE.txt](LICENSE.txt)。内嵌的 TinyPy 脚本实现了 bitwise 的无符号 32 位运算接口。
 
-已包含 `sys`、`math`、`bitwise`、`file`、`random` 和 `re`。文件支持打开、读写和关闭，单次加载最多 1 MiB。暂未移植 ksys、pygame 和 socket。
+已包含 `sys`、`math`、`bitwise`、`file`、`random`、`re` 和 `ksys`。文件支持打开、读写和关闭，单次加载最多 1 MiB。暂未移植 pygame 和 socket。
+
+## 图形脚本
+
+从桌面“运行”启动原版 Clicker 示例。点击按钮增加数字，点击标题栏关闭按钮退出。
+
+```text
+/programs/tinypy.bin --gui /kolibrios/develop/tinypy/clicker.py
+```
+
+`--gui` 让脚本直接拥有窗口。TERM 下的子进程无法创建独立窗口。图形模式下请用 `ksys.debug_print` 向调试板输出信息。窗口使用桌面装饰，尺寸按客户区计算。原版 `create_button(x, y, height, width, id, color)` 的高度在宽度之前。一次重绘最多注册 256 个按钮，`get_event()` 返回 1 表示重绘、2 表示按键、3 表示按钮。关闭按钮编号为 1。
+
+## 随机数与正则表达式
 
 `random` 沿用上游 MT19937、分布函数和 625 项状态向量，支持 seed、setstate、jumpahead 和 shuffle。`re` 默认采用 Emacs 语法，也可在编译时选择其他语法。模式长度上限为 4096 字节，每次匹配或批量检索最多执行 1000 万条正则指令。
 

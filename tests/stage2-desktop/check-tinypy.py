@@ -63,6 +63,34 @@ MODULE = b"""def fact(n):
 """
 
 
+def check_clicker(ui, run):
+    # Stock script draws a triple-size counter at client (15,100).
+    # A set bit fills a 3x3 cell. Diagonal smoothing fills partial cells.
+    def counter(digit):
+        mask = SESSION['session']['runtime']['glyph_line'](digit, b'1', b'0')
+
+        def visible(frame):
+            for i, bit in enumerate(mask):
+                x = 25 + (i % 8) * 3
+                y = 164 + (i // 8) * 3
+                start = (y * 1024 + x) * 3
+                filled = all(frame[pos:pos+9] == bytes(9)
+                             for pos in (start, start+3072, start+6144))
+                if filled != (bit == ord("1")):
+                    return False
+            return True
+        return visible
+
+    run('/programs/tinypy.bin --gui /kolibrios/develop/tinypy/clicker.py')
+    ui.wait('TinyPy counter 0', counter('0'))
+    for digit, x in [('1', 235), ('2', 215)]:
+        ui.click(x, 183)
+        ui.wait('TinyPy counter ' + digit, counter(digit))
+    ui.click(400, 52)
+    two = counter('2')
+    ui.wait('TinyPy window closed', lambda frame: not two(frame))
+
+
 def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
@@ -79,6 +107,7 @@ def check(work, bin_dir):
     art = work/'vm'
     with SETUP['machine'](art, bin_dir, disk):
         ui, run, line, _ = SESSION['compiler_session'](art,disk)
+        check_clicker(ui, run)
         run('/programs/tinypy.bin /py/extra.py')
         for text in ['random boundaries OK', 'regex boundaries OK', 'random suite OK',
                      '#OK: re tests passed', 'retained match OK', '[Program exited] Status 0']:
@@ -98,7 +127,7 @@ def check(work, bin_dir):
         line('guest error')
         line('[Program exited] Status 1')
         ui.key('esc')
-    print('PASS TinyPy native compiler, imports, math, bitwise, random, re, classes, recursion, files, exceptions and argv')
+    print('PASS TinyPy ksys Clicker, native compiler, imports, math, bitwise, random, re, classes, recursion, files, exceptions and argv')
 
 
 if __name__ == '__main__':

@@ -353,7 +353,7 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 | `mfar` | 双栏排序、跨列移动、复制、同名冲突、移动、建目录、取消与确认删除、启动 Calc+ |
 | `clip` | @CLIP 的 100000 字节分片读写、短缓冲、删除、跨窗口交换、热键粘贴和服务重启 |
 | `archer` | ZIP 与 SFX 成员、TAR、GZIP、TGZ、裸流偏移、坏 CRC 保留旧文件及 PNG 像素 |
-| `tinypy` | 解释器、文件、异常、上游数学、随机数和正则测试，另查状态恢复和空匹配 |
+| `tinypy` | 原版 Clicker 窗口、按钮计数与关闭、解释器、文件、异常、上游数学、随机数和正则测试，另查状态恢复和空匹配 |
 | `rb` | 独立启动、桌面右键入口、菜单导航和屏幕边缘定位 |
 | `sb` | WAV 文件选择、播放、循环、定位、无效文件和录音采样 |
 | `sb-mixer` | 分别追加 `--device sb16`、`--device ac97`、`--device hda` 检查主音量、双声道和 CD 控件可用性 |
