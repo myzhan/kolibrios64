@@ -12,7 +12,7 @@ enum { WIDTH=640, HEIGHT=460, ROWS=19, CAP=4096, DIR=16, BLUE=0x244f88 };
 static char path[CAP], target[CAP], edit[CAP];
 static const char *message;
 static Dirent *items,**order;
-static unsigned total,selected,top,mode,editing;
+static unsigned total,selected,top,mode,editing,cursor;
 extern U64 media_generation(void);
 static U64 generation;
 static __typeof__(&fs_get_entries_count) count_entries;
@@ -245,17 +245,92 @@ static void toolbar(void) {
     if(volume_count>VISIBLE) text(613,401,">",0,1);
     if(*disk_label) text(200,32,disk_label,0x446666,22);
 }
+// Original scrolltest and Draw Scroll Box, adapted to 18-pixel rows.
+enum { BAR_X=625, BAR_Y=52, BAR_W=8, BAR_H=ROWS*18, ARROW=9, TRACK=BAR_H-2*ARROW };
+static int dragging,grab;
+static unsigned thumb_height(void) {
+    unsigned h=TRACK*ROWS/total;
+    return h<5?5:h;
+}
+static unsigned thumb_y(void) {
+    return BAR_Y+ARROW+top*(TRACK-thumb_height())/(total-ROWS);
+}
+static void draw_scrollbar(void) {
+    box(BAR_X,BAR_Y,BAR_W,BAR_H,0x778877);
+    box(BAR_X,BAR_Y,BAR_W,ARROW,0x224422);
+    box(BAR_X,BAR_Y+BAR_H-ARROW,BAR_W,ARROW,0x224422);
+    for(int i=0;i<4;i++) {
+        box(BAR_X+3-i,BAR_Y+2+i,1+i*2,1,0xffffff);
+        box(BAR_X+3-i,BAR_Y+BAR_H-3-i,1+i*2,1,0xffffff);
+    }
+    box(BAR_X,thumb_y(),BAR_W,thumb_height(),0x335533);
+}
+static void scroll_to(long first) {
+    if(total<=ROWS) return;
+    if(first<0) first=0;
+    if(first>total-ROWS) first=total-ROWS;
+    selected=first+(selected-top);
+    top=first;
+}
+static void drag_scroll(int y) {
+    int travel=TRACK-thumb_height();
+    int pos=y-BAR_Y-ARROW-grab;
+    scroll_to(((long)pos*(total-ROWS)+travel/2)/travel);
+}
+static void press_scroll(int y) {
+    if(y<BAR_Y+ARROW) scroll_to((long)top-1);
+    else if(y>=BAR_Y+BAR_H-ARROW) scroll_to(top+1);
+    else {
+        int h=thumb_height();
+        grab=y-(int)thumb_y();
+        if(grab<0 || grab>=h) {
+            grab=h/2;
+            drag_scroll(y);
+        }
+        dragging=1;
+    }
+}
+
+static unsigned previous_char(unsigned pos) {
+    if(pos) do { pos--; } while(pos && (edit[pos]&192)==128);
+    return pos;
+}
+static unsigned next_char(unsigned pos) {
+    if(edit[pos]) do { pos++; } while((edit[pos]&192)==128);
+    return pos;
+}
+static void edit_key(unsigned scan,unsigned key) {
+    unsigned n=length(edit);
+    if(scan==0x14b) cursor=previous_char(cursor);
+    else if(scan==0x14d) cursor=next_char(cursor);
+    else if(scan==0x147) cursor=0;
+    else if(scan==0x14f) cursor=n;
+    else if(scan==14 || scan==0x153) {
+        unsigned end=scan==14?cursor:next_char(cursor);
+        if(scan==14) cursor=previous_char(cursor);
+        for(unsigned i=cursor;end<=n;i++,end++) edit[i]=edit[end];
+    } else if(key>=32 && key<127 && n<CAP-1) {
+        for(unsigned i=n+1;i>cursor;i--) edit[i]=edit[i-1];
+        edit[cursor++]=key;
+    }
+}
 static void draw(void) {
     if(selected<top) top=selected;
     if(selected>=top+ROWS) top=selected-ROWS+1;
     box(0,0,WIDTH,HEIGHT,0xd4d0c8);
     box(6,5,628,22,0xffffff);
     const char *url=editing?edit:path;
-    unsigned off=length(url);
+    unsigned off=editing?cursor:length(url);
     off=off>75?off-75:0;
     while((url[off]&192)==128) off++;
     text(10,8,url+off,editing?0x990000:0,76);
-    text(10,32,mode==0?"[Name]":mode==2?"[Extension]":"Name",0,24);
+    if(editing && editing!=CONFIRM) {
+        unsigned cells=0;
+        for(unsigned i=off;i<cursor;i++) if((edit[i]&192)!=128) cells++;
+        box(9+8*cells,7,1,17,0x990000);
+    }
+    text(10,32,mode==0?"[Name]":"Name",0,8);
+    text(100,32,mode==2?"[Extension]":"Extension",0,11);
     text(404,32,mode==6?"[Size]":"Size",0,10);
     text(535,32,mode==4?"[Date]":"Date",0,10);
     box(6,52,628,ROWS*18,0xffffff);
@@ -280,7 +355,7 @@ static void draw(void) {
             value(602,y+1,d&31,ink);
         }
     }
-    if(total>ROWS) box(625,52+324*top/(total-ROWS),8,18,0x808080);
+    if(total>ROWS) draw_scrollbar();
     toolbar();
     text(8,431,editing==CONFIRM?"Existing file. Enter to confirm replacement, Esc to cancel":
          editing==FILENAME?(message?message:"Enter filename above, then Enter to select or Esc to cancel"):
@@ -296,7 +371,7 @@ static void draw(void) {
         text(178,148,"SYSTEM X-TREE   Pavlushin Evgeni",BLUE,42);
         text(178,173,"Enter open    Backspace parent    Tab path",0,44);
         text(178,194,"F2 sort   F3 view   F5 copy   F6 paste",0,44);
-        text(178,215,"F7 next volume    F12 refresh",0,44);
+        text(178,215,"F7 next volume  F11 edit path  F12 refresh",0,44);
         text(178,245,"Press any key or click to return",BLUE,44);
     }
 }
@@ -338,7 +413,7 @@ static void save_selection(int confirm) {
 static void action(unsigned scan) {
     if(dialog && (scan==0x3f || scan==0x40)) return;
     if(scan==0x3e && dialog==SAVE_FILE) {
-        editing=FILENAME; edit[0]=0; message=0; return;
+        editing=FILENAME; cursor=0; edit[0]=0; message=0; return;
     }
     if(scan==0x3e && dialog==PICK_DIR) { choose(path); return; }
     if(scan==0x3b) help=1;
@@ -350,7 +425,7 @@ static void action(unsigned scan) {
         sort();
     } else if(scan==0x58) { if(!read_folder(path)) discover(); }
     else if(scan==14) up();
-    else if(scan==15) { join(edit,path,""); editing=LOCATION; }
+    else if(scan==15 || scan==0x57) { join(edit,path,""); cursor=length(edit); editing=LOCATION; }
     else if(scan==0x40) {
         const char *result=ft_snapshot(media_generation());
         if(!result && transfer->op!=FT_COPY) result="F6 accepts copied files only";
@@ -381,7 +456,7 @@ static void action(unsigned scan) {
             else if(e->attr&DIR) read_folder(target);
             else if(scan==28 && dialog==OPEN_FILE) choose(target);
             else if(scan==28 && dialog==SAVE_FILE) {
-                join(edit,e->name,""); save_selection(0);
+                join(edit,e->name,""); cursor=length(edit); save_selection(0);
             }
             else if((scan==0x3d?OS(10,26,"/PROGRAMS/TINYPAD.BIN",target,0):open_path(target))<0)
                 message="Cannot open file";
@@ -404,13 +479,29 @@ int xtree_main(const char *args) {
                       "SYSTEM X-TREE - Save as":dialog==PICK_DIR?"SYSTEM X-TREE - Folder":
                       "SYSTEM X-TREE FILE BROWSER";
     OS(13,35,title,length(title),0);
+    int dirty=1;
     while(!done) {
-        draw();
-        long events=OS(15,1|2|16|2048,-1,0,0);
+        if(dirty) draw();
+        long events=OS(15,1|2|8|16|2048|(1<<25),dragging?1:-1,0,0);
         if(events<0 || events&16) break;
-        if(events&2) {
+        dirty=events!=0;
+        if(events&(1<<25)) dragging=0;
+        if(events&8) {
+            Reply wheel=CALL(13,50,0,0,0,0);
+            unsigned x=wheel.extra&65535,y=(wheel.extra>>16)&65535;
+            if(!editing && !help && x>=6 && x<634 && y>=BAR_Y && y<BAR_Y+BAR_H)
+                scroll_to((long)top+3L*(int)wheel.status);
+        }
+        if((events&2) || dragging) {
             Reply p=CALL(3,0x434c4e54,0,0,0,0);
             unsigned x=p.status&65535,y=(p.status>>16)&65535;
+            if(dragging) {
+                if((p.extra&257)==1) {
+                    unsigned before=top;
+                    drag_scroll((short)y);
+                    if(top!=before) dirty=1;
+                } else dragging=0;
+            }
             if(p.extra&256) {
                 if(help) help=0;
                 else if(!editing && y>=425 && dialog) action(dialog==OPEN_FILE?28:0x3e);
@@ -423,7 +514,13 @@ int xtree_main(const char *args) {
                     else if(x>=605 && volume_count>VISIBLE)
                         volume_start=volume_start+VISIBLE<volume_count?volume_start+VISIBLE:0;
                 } else if(!editing && y<28) action(15);
-                else if(!editing && y<52) { mode=x<385?0:x<505?6:4; sort(); }
+                else if(!editing && y<52) {
+                    if(x<195 || x>=385) {
+                        mode=x<95?0:x<195?2:x<505?6:4;
+                        sort();
+                    }
+                } else if(!editing && total>ROWS && x>=BAR_X && x<BAR_X+BAR_W && y<BAR_Y+BAR_H)
+                    press_scroll(y);
                 else if(!editing && y<394) {
                     unsigned row=top+(y-52)/18;
                     if(row<total) {
@@ -436,19 +533,17 @@ int xtree_main(const char *args) {
         if(events&1) {
             Reply k=CALL(2,0,0,0,0,0);
             unsigned scan=k.extra,key=k.status&255;
+            if(scan&128) continue;
+            dragging=0;
             if(help) help=0;
             else if(editing) {
-                unsigned n=length(edit);
                 if(scan==1) { editing=0; message=0; }
                 else if(scan==28 && editing!=LOCATION) save_selection(editing==CONFIRM);
                 else if(editing==CONFIRM) continue;
                 else if(scan==28) {
-                    trim_path(edit);
+                    trim_path(edit); cursor=length(edit);
                     if((*edit=='/' || physical(edit)) && read_folder(edit)) editing=0;
-                } else if(scan==14 && n>0) {
-                    do { n--; } while(n && (edit[n]&192)==128);
-                    edit[n]=0;
-                } else if(key>=32 && key<127 && n<CAP-1) { edit[n]=key; edit[n+1]=0; }
+                } else edit_key(scan,key);
             } else if(scan==1) break;
             else action(scan);
         }

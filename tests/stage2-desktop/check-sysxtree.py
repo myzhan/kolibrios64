@@ -32,6 +32,9 @@ def check(work, bin_dir):
     manifest['/BROWSE/LONG NAME.TXT'] = payload
     manifest['/BROWSE/DST/TEST'] = payload
     disk, serial = work / 'desktop.img', work / 'serial.log'
+    for i in range(38):
+        ext = {0:'TXT', 1:'ASM', 3:'GIF', 19:'BIN', 37:'LOG'}.get(i,'DAT')
+        manifest[f'/BROWSE2/N{i:02d}.{ext}'] = payload
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     second = work / 'second.img'
     second.write_bytes(builder['build_image'](manifest={'/MARKER': payload}, include_roms=False)[0])
@@ -56,6 +59,43 @@ def check(work, bin_dir):
             return all(frame[pos+y*3072:pos+y*3072+36] == rgb[y*36:y*36+36] for y in range(9))
 
         ui.wait('original folder and text tiles', lambda f: icon(f, 2, 0) and icon(f, 6, 2))
+        ui.click(160+118, 140+38)
+        ui.wait('extension header', lambda f: icon(f, 6, 1))
+        ui.click(160+37, 140+38)
+        ui.wait('name header', lambda f: icon(f, 6, 2))
+        # Edit /browse into /browse2 by removing the middle x.
+        for key in ('f11', 'x', '2', 'left', 'backspace', 'ret'):
+            ui.key(key)
+
+        def thumb(f, first):
+            # With 38 entries and 19 visible rows, half of the 324px track
+            # is the thumb. Validate every row after each scroll.
+            start = first*162//19
+            pos = ((140+52+9)*1024+160+626)*3
+            track = bytes.fromhex('778877')
+            bar = bytes.fromhex('335533')
+            return all(f[pos+3072*y:pos+3072*y+3] ==
+                       (bar if start<=y<start+162 else track) for y in range(324))
+
+        ui.wait('F11 path insertion and proportional thumb',lambda f: icon(f,6,0) and thumb(f,0))
+        ui.click(789,529)
+        ui.move(850,600)
+        ui.wait('down button scrolls one row',lambda f: icon(f,7,0) and thumb(f,1))
+        ui.click(789,196)
+        ui.move(850,600)
+        ui.wait('up button scrolls one row',lambda f: icon(f,6,0) and thumb(f,0))
+        ui.move(500,300)
+        HW['runtime']['monitor'](ui.art, 'mouse_move 0 0 -1')
+        ui.wait('wheel down',lambda f: icon(f,5,0) and thumb(f,3))
+        ui.drag((789,260),(789,480))
+        ui.move(850,600)
+        ui.wait('thumb tracks drag to last page',lambda f: icon(f,8,0) and icon(f,6,18) and thumb(f,19))
+        ui.click(789,206)
+        ui.move(850,600)
+        ui.wait('track click returns to start',lambda f: icon(f,6,0) and thumb(f,0))
+        for key in ('f11','home','right','end','left','delete','ret'):
+            ui.key(key)
+        ui.wait('path delete returns to original folder',lambda f: icon(f,2,0) and icon(f,6,2))
         for key in ('f2', 'down', 'f5', 'esc'):
             ui.key(key)
             if key == 'f5':
@@ -94,7 +134,7 @@ def check(work, bin_dir):
     assert all(e.name.upper() != 'NEW.TXT' for e in fs.readdir('/'))
     target = model['Fat32'](second.read_bytes(), long_names=True)
     assert target.read('/LONG NAME.TXT') == payload.read_bytes()
-    print('PASS System X-Tree keyboard navigation, extension sorting and cross-process KLF1 paste, original icons, two volumes and three dialog modes')
+    print('PASS System X-Tree path editing, scrollbar, keyboard navigation, extension sorting and cross-process KLF1 paste, original icons, two volumes and three dialog modes')
 
 
 if __name__ == '__main__':
