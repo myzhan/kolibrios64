@@ -1,0 +1,63 @@
+// Self-contained native Match-3 game core inspired by MarbleMatch3.
+#include "../lib/kolibri.h"
+
+#define W 320
+#define H 360
+#define N 8
+#define CELL 36
+byte board[N*N];
+int sel=0, score=0, running=1;
+void seed_board()
+{
+    int i; for (i=0;i<N*N;i++) board[i]=(i*17+i/N*7+3)%5;
+}
+void refill()
+{
+    int x,y; for (y=0;y<N;y++) for (x=0;x<N;x++)
+        if (!board[y*N+x]) board[y*N+x]=(x*11+y*13+score)%5+1;
+}
+int clear_matches()
+{
+    int x,y,n=0;
+    for (y=0;y<N;y++) for (x=0;x<N-2;x++)
+        if (board[y*N+x] && board[y*N+x]==board[y*N+x+1] && board[y*N+x]==board[y*N+x+2])
+            { board[y*N+x]=0; board[y*N+x+1]=0; board[y*N+x+2]=0; n+=3; }
+    for (x=0;x<N;x++) for (y=0;y<N-2;y++)
+        if (board[y*N+x] && board[y*N+x]==board[(y+1)*N+x] && board[y*N+x]==board[(y+2)*N+x])
+            { board[y*N+x]=0; board[(y+1)*N+x]=0; board[(y+2)*N+x]=0; n+=3; }
+    if (n) { score+=n*10; refill(); }
+    return n;
+}
+void swap_sel(int dx,int dy)
+{
+    int x=sel%N,y=sel/N,nx=x+dx,ny=y+dy,t;
+    if (nx<0||nx>=N||ny<0||ny>=N) return;
+    t=board[y*N+x]; board[y*N+x]=board[ny*N+nx]; board[ny*N+nx]=t;
+    if (!clear_matches()) { t=board[y*N+x]; board[y*N+x]=board[ny*N+nx]; board[ny*N+nx]=t; }
+}
+void draw()
+{
+    int x,y,v,c;
+    DrawBar(0,0,W,H,0x182030);
+    for (y=0;y<N;y++) for (x=0;x<N;x++) {
+        v=board[y*N+x]; c=v==1?0xE04040:v==2?0x40A0E0:v==3?0x50C060:v==4?0xD0A040:0xA060D0;
+        DrawBar(x*CELL+2,y*CELL+2,CELL-4,CELL-4,c);
+        if (y*N+x==sel) DrawBar(x*CELL+1,y*CELL+1,CELL-2,2,0xFFFFFF);
+    }
+    WriteText(10,300,0x80,0xFFFFFF,"Arrows select   Space swap   R restart");
+}
+void main()
+{
+    int ev,key; seed_board();
+    cmm_call(13,35,(addr)"Marble Match 3",14,0);
+    if (cmm_call(13,31,W|(H<<16),100|(100<<16),0)) ExitProcess();
+    draw();
+    loop() { ev=WaitEvent();
+        if (ev==evReDraw) draw(); else if (ev==evButton) ExitProcess();
+        else if (ev==evKey) { key=GetKeyScancode(); if (key==1) ExitProcess();
+            if (key==75) swap_sel(-1,0); if (key==77) swap_sel(1,0);
+            if (key==72) swap_sel(0,-1); if (key==80) swap_sel(0,1);
+            if (key==57) swap_sel(1,0); if (key==19) { score=0; seed_board(); }
+            draw(); }
+    }
+}
