@@ -69,7 +69,10 @@ int parse(addr s)
             byte ch = DSBYTE[s++];
             if (!quoted) && (ch==' ' || ch=='\t') break;
             if (ch=='"') quoted = !quoted;
-            else ESBYTE[p++] = ch;
+            else {
+                if (p>=#args+PATH_CAP-1) return -1;
+                ESBYTE[p++] = ch;
+            }
         }
         if (quoted) || (p == av[n-1]) return -1;
         ESBYTE[p++] = 0;

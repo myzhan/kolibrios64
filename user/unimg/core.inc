@@ -94,100 +94,103 @@ parse:
         push rbp
         mov rbp, rsp
         sub rsp, 32
-        lea rdx, [args]
+        lea rsi, [args]
         xor ecx, ecx
         push -1
         pop rax
+        lea rdx, [args+4095]
 cmm_LBB4_1:
         test rdi, rdi
-        je cmm_LBB4_20
-        movzx r8d, byte[rdi]
-        cmp r8d, 9
-        je cmm_LBB4_30
-        cmp r8d, 32
+        je cmm_LBB4_21
+        movzx r9d, byte[rdi]
+        cmp r9d, 9
+        je cmm_LBB4_31
+        cmp r9d, 32
         jne cmm_LBB4_4
-cmm_LBB4_30:
+cmm_LBB4_31:
         inc rdi
         jmp cmm_LBB4_1
 cmm_LBB4_4:
-        test r8d, r8d
-        je cmm_LBB4_20
+        test r9d, r9d
+        je cmm_LBB4_21
         cmp rcx, 3
-        je cmm_LBB4_29
-        mov qword[rbp + 8*rcx - 32], rdx
+        je cmm_LBB4_30
+        mov qword[rbp + 8*rcx - 32], rsi
         inc rcx
-        xor r9d, r9d
-        mov rsi, rdx
+        xor r10d, r10d
+        mov r8, rsi
 cmm_LBB4_7:
-        test r8b, r8b
-        je cmm_LBB4_16
-        test r9d, r9d
+        test r9b, r9b
+        je cmm_LBB4_17
+        test r10d, r10d
         je cmm_LBB4_9
-        cmp r8b, 34
+        cmp r9b, 34
         jne cmm_LBB4_12
-        jmp cmm_LBB4_14
-cmm_LBB4_9:
-        cmp r8b, 34
-        je cmm_LBB4_14
-        movzx r10d, r8b
-        cmp r10d, 9
-        je cmm_LBB4_17
-        cmp r10d, 32
-        je cmm_LBB4_17
-cmm_LBB4_12:
-        mov byte[rsi], r8b
-        inc rsi
         jmp cmm_LBB4_15
-cmm_LBB4_14:
-        xor r9d, 1
+cmm_LBB4_9:
+        cmp r9b, 34
+        je cmm_LBB4_15
+        movzx r11d, r9b
+        cmp r11d, 9
+        je cmm_LBB4_18
+        cmp r11d, 32
+        je cmm_LBB4_18
+cmm_LBB4_12:
+        cmp r8, rdx
+        jae cmm_LBB4_30
+        mov byte[r8], r9b
+        inc r8
+        jmp cmm_LBB4_16
 cmm_LBB4_15:
-        inc rdi
-        mov r8b, byte[rdi]
-        jmp cmm_LBB4_7
+        xor r10d, 1
 cmm_LBB4_16:
-        test r9d, r9d
-        jne cmm_LBB4_29
-        jmp cmm_LBB4_18
-cmm_LBB4_17:
         inc rdi
+        mov r9b, byte[rdi]
+        jmp cmm_LBB4_7
+cmm_LBB4_17:
+        test r10d, r10d
+        jne cmm_LBB4_30
+        jmp cmm_LBB4_19
 cmm_LBB4_18:
-        cmp rsi, rdx
-        je cmm_LBB4_29
-        mov byte[rsi], 0
-        inc rsi
-        mov rdx, rsi
+        inc rdi
+cmm_LBB4_19:
+        cmp r8, rsi
+        je cmm_LBB4_30
+        mov byte[r8], 0
+        inc r8
+        mov rsi, r8
         jmp cmm_LBB4_1
-cmm_LBB4_20:
+cmm_LBB4_21:
         xor edx, edx
         cmp rcx, 2
-        jb cmm_LBB4_24
+        jb cmm_LBB4_25
         lea esi, [rcx - 1]
         mov rdi, qword[rbp + 8*rsi - 32]
         cmp byte[rdi], 45
-        jne cmm_LBB4_24
+        jne cmm_LBB4_25
         cmp byte[rdi + 1], 101
-        jne cmm_LBB4_24
+        jne cmm_LBB4_25
         xor edx, edx
         cmp byte[rdi + 2], 0
         sete dl
         cmovne esi, ecx
         mov ecx, esi
-cmm_LBB4_24:
+cmm_LBB4_25:
         lea esi, [rcx - 3]
         cmp esi, -2
-        jb cmm_LBB4_29
+        jb cmm_LBB4_30
         mov rax, qword[rbp - 32]
         mov qword[input], rax
         cmp ecx, 2
-        jne cmm_LBB4_26
+        jne cmm_LBB4_27
         mov rax, qword[rbp - 24]
-        jmp cmm_LBB4_28
-cmm_LBB4_26:
+        jmp cmm_LBB4_29
+cmm_LBB4_27:
         xor eax, eax
-cmm_LBB4_28:
+cmm_LBB4_29:
         mov qword[destination], rax
         mov eax, edx
-cmm_LBB4_29:
+cmm_LBB4_30:
         add rsp, 32
         pop rbp
         ret
