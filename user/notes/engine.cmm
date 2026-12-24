@@ -35,7 +35,7 @@ int NOTES::OpenTxt(addr file_path)
     count = LINES_COUNT;
     txt_path = file_path;
     int size = load_bounded(txt_path, #txt_data, 4096);
-    if (size <= 0 && size != -10)
+    if (size == -3 || size == 0)
     {
         // Create a complete blank notebook immediately. This also covers
         // kernels that report a missing path as a zero-byte read.
@@ -43,6 +43,14 @@ int NOTES::OpenTxt(addr file_path)
         locked=false;
         SaveTxt();
         return 1;
+    }
+
+    // Preserve the read-only invalid state for I/O and overflow errors. Do
+    // not replace an existing notes file merely because it could not be read.
+    if (size < 0) {
+        new_file=false;
+        locked=true;
+        return 0;
     }
 
     // Keep a malformed or oversized notebook read-only.
