@@ -10,11 +10,11 @@ int clear_path(int fx,int fy,int tx,int ty)
     int sx=tx>fx?1:(tx<fx?-1:0), sy=ty>fy?1:(ty<fy?-1:0), x=fx+sx, y=fy+sy;
     while(x!=tx || y!=ty){if(board[y*8+x])return 0;x+=sx;y+=sy;} return 1;
 }
-int legal_move(int from,int to)
+int basic_move(int from,int to)
 {
     int p=board[from], q=board[to], fx=from%8, fy=from/8, tx=to%8, ty=to/8;
     int side=p<=6, kind=p<=6?p:p-6, dx=tx-fx, dy=ty-fy, adx=abs_i(dx), ady=abs_i(dy);
-    if(!p || (side!=(turn!=0)) || (q && (q<=6)==side) || from==to)return 0;
+    if(!p || (side!=(turn!=0)) || (q && (q<=6)==side) || q==6 || q==12 || from==to)return 0;
     if(kind==1){int dir=side?-1:1; if(dx==0&&!q&&dy==dir)return 1; if(dx==0&&!q&&dy==2*dir&&((side&&fy==6)||(!side&&fy==1))&&!board[(fy+dir)*8+fx])return 1; if(adx==1&&dy==dir&&q)return 1; return adx==1&&dy==dir&&!q&&to==ep&&board[fy*8+tx]==(side?7:1);}
     if(kind==2)return (adx==1&&ady==2)||(adx==2&&ady==1);
     if(kind==3)return adx==ady&&clear_path(fx,fy,tx,ty);
@@ -23,6 +23,31 @@ int legal_move(int from,int to)
     if(kind==6&&ady==0&&adx==2&&!moved[from]&&((side&&fy==7)||(!side&&fy==0))){int rook=dx>0?from+3:from-4;return board[rook]==(side?4:10)&&!moved[rook]&&clear_path(fx,fy,tx,ty);}
     return adx<=1&&ady<=1;
 }
+int attacked(int sq,int byside)
+{
+    int i,p,fx,fy,tx,ty,dx,dy,adx,ady,kind;
+    tx=sq%8; ty=sq/8;
+    for(i=0;i<64;i++){
+        p=board[i]; if(!p || ((p<=6)!=byside))continue;
+        fx=i%8; fy=i/8; dx=tx-fx; dy=ty-fy; adx=abs_i(dx); ady=abs_i(dy); kind=p<=6?p:p-6;
+        if(kind==1&&adx==1&&dy==(byside?-1:1))return 1;
+        if(kind==2&&((adx==1&&ady==2)||(adx==2&&ady==1)))return 1;
+        if(kind==3&&adx==ady&&clear_path(fx,fy,tx,ty))return 1;
+        if(kind==4&&(dx==0||dy==0)&&clear_path(fx,fy,tx,ty))return 1;
+        if(kind==5&&(adx==ady||dx==0||dy==0)&&clear_path(fx,fy,tx,ty))return 1;
+        if(kind==6&&adx<=1&&ady<=1)return 1;
+    }
+    return 0;
+}
+int legal_move(int from,int to)
+{
+    int p,q,side,king,i,ok,captured;
+    if(!basic_move(from,to))return 0;
+    p=board[from]; q=board[to]; side=p<=6; captured=-1; if((p==1||p==7)&&to==ep)captured=from/8*8+to%8; board[from]=0; if(captured>=0)board[captured]=0; board[to]=p; king=-1;
+    for(i=0;i<64;i++)if(board[i]==(side?6:12)){king=i;break;}
+    ok=king>=0&&!attacked(king,!side); board[from]=p; board[to]=q; if(captured>=0)board[captured]=side?7:1; return ok;
+}
+
 void reset_board()
 {
     int i; for(i=0;i<64;i++){board[i]=0;moved[i]=0;}
