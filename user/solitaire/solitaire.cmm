@@ -3,7 +3,7 @@
 #define W 420
 #define H 360
 #define CELL_W 58
-byte tableau[7][13], tcolor[7][13], stock[24], stock_suit[24], waste[24], foundation[4];
+byte tableau[7][13], tcolor[7][13], stock[52], stock_suit[52], waste[52], foundation[4];
 int counts[7], stock_count=0, waste_count=0, stock_pos=0, sel=0, held=0, held_suit=0, held_source=-1, score=0;
 int card_rank(byte c){return ((int)c%13)+1;}
 int card_suit(byte c){return (int)c/13;}

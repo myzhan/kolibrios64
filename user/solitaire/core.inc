@@ -834,10 +834,10 @@ score:
         dd 0
         align 16
 stock:
-        rb 24
+        rb 52
         align 16
 stock_suit:
-        rb 24
+        rb 52
         align 16
 counts:
         rb 28
@@ -851,7 +851,7 @@ foundation:
         rb 4
         align 16
 waste:
-        rb 24
+        rb 52
         align 4
 cmm_dirty:
         rb 1
