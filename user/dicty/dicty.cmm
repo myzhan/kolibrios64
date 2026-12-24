@@ -54,16 +54,23 @@ static void set_label(byte *dest,const char *s) {
 static void wrap(void) {
     int i=0;
     lines=scroll=0;
-    while(translate_result[i]) {
+    while(translate_result[i] && lines<RESULT-1) {
         int n=0,space=0;
         while(n<COLS && translate_result[i+n]) {
             if(translate_result[i+n]==' ') space=n;
             n++;
         }
         if(translate_result[i+n] && space) n=space;
+        if(n<=0) break;
         row_start[lines]=i;row_size[lines++]=n;
         i+=n;
         while(translate_result[i]==' ') i++;
+    }
+    /* Keep a visible terminator row when a pathological result is clipped. */
+    if(translate_result[i] && lines==RESULT-1) {
+        row_start[lines-1]=i;
+        row_size[lines-1]=length_of(translate_result)-i;
+        if(row_size[lines-1]>COLS) row_size[lines-1]=COLS;
     }
 }
 
@@ -126,7 +133,9 @@ static void pronounce(void) {
     if(playing) {stop_voice();return;}
     if(!found || active_dict) return;
     if(voice_size<=0) voice_size=(int)load_bounded(VOICE_PATH,mem->bank,BANK_CAP);
-    for(int i=0,n=length_of(translate_result);i<=n;i++) mem->spoken[i]=translate_result[i];
+    int n=length_of(translate_result);
+    if(n>=RESULT) n=RESULT-1;
+    for(int i=0;i<=n;i++) mem->spoken[i]=translate_result[i];
     playing=voice_size>0 && voice_start(&voice,mem->bank,voice_size,mem->spoken);
     problem=playing?0:(ru?"\215\245\342 \244\240\255\255\353\345 \244\253\357 \256\247\242\343\347\250\242\240\255\250\357":"Speech data unavailable");
 }

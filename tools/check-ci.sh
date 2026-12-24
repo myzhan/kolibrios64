@@ -576,6 +576,12 @@ case ${1:-} in
         run_check scc-native python3 -B user/scc/check.py
         run_check bbench-native python3 -B user/bbench/check.py
         run_check reshare-native python3 -B user/reshare/check.py
+        run_check armdemo-native python3 -B user/armdemo/check.py
+        run_check dicty-native python3 -B user/dicty/check.py
+        run_check kernprobe-native python3 -B user/kernprobe/check.py
+        run_check quark-native python3 -B user/quark/check.py
+        run_check rb-native python3 -B user/rb/check.py
+        run_check sdkhello-native python3 -B user/sdkhello/check.py
         run_check chip8_model python3 tests/stage2-app/chip8_model.py
         run_check image-runs python3 tests/stage2-blk/check-image-runs.py
         run_check native-fasm python3 tests/stage2-app/check-native-fasm.py

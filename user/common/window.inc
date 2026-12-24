@@ -7,6 +7,8 @@ POLL_CLIENT = 0x434C4E54
 POLL_PRESS = 0x100
 POLL_RIGHT_PRESS = 0x200
 POLL_MIDDLE_PRESS = 0x400
+; Mouse-button release is the next event bit in the native poll ABI.
+POLL_RELEASE = 0x800
 CLIENT_X = 192
 CLIENT_Y = 224
 if defined WINDOW_CLIENT_WIDTH

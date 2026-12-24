@@ -353,6 +353,10 @@ cmm_LBB4_5:
 wrap:
         push rbp
         mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
         and dword[scroll], 0
         and dword[lines], 0
         mov eax, dword[client_width]
@@ -361,60 +365,86 @@ wrap:
         pop rcx
         cdq
         idiv ecx
+        mov ebx, eax
         xor edi, edi
         test eax, eax
-        cmovle eax, edi
+        mov eax, 0
+        cmovg eax, ebx
         lea rcx, [translate_result]
         lea rdx, [row_start]
         lea rsi, [row_size]
-        xor r8d, r8d
+        xor r14d, r14d
 cmm_LBB5_1:
-        movsxd r8, r8d
-        cmp byte[r8 + rcx], 0
-        je cmm_LBB5_12
-        xor r10d, r10d
+        mov r8d, r14d
+        mov r8b, byte[r8 + rcx]
+        test r8b, r8b
+        je cmm_LBB5_14
+        cmp rdi, 4094
+        ja cmm_LBB5_14
+        movsxd r10, r14d
+        xor r11d, r11d
         xor r9d, r9d
-cmm_LBB5_3:
-        cmp rax, r10
-        je cmm_LBB5_4
-        lea r11, [r8 + r10]
-        movzx r11d, byte[rcx + r11]
-        cmp r11d, 32
-        je cmm_LBB5_10
-        test r11d, r11d
-        je cmm_LBB5_5
-        jmp cmm_LBB5_11
-cmm_LBB5_10:
-        mov r9d, r10d
-cmm_LBB5_11:
-        inc r10
-        jmp cmm_LBB5_3
 cmm_LBB5_4:
-        mov r10d, eax
+        cmp rax, r11
+        je cmm_LBB5_5
+        lea r15, [r10 + r11]
+        movzx r15d, byte[rcx + r15]
+        cmp r15d, 32
+        je cmm_LBB5_12
+        test r15d, r15d
+        je cmm_LBB5_6
+        jmp cmm_LBB5_13
+cmm_LBB5_12:
+        mov r9d, r11d
+cmm_LBB5_13:
+        inc r11
+        jmp cmm_LBB5_4
 cmm_LBB5_5:
-        movsxd r10, r10d
-        lea r11, [r10 + r8]
-        test r9d, r9d
-        cmove r9d, r10d
-        cmp byte[rcx + r11], 0
-        cmove r9d, r10d
-        mov dword[rdx + 4*rdi], r8d
-        lea r10, [rdi + 1]
-        mov dword[lines], r10d
-        mov dword[rsi + 4*rdi], r9d
-        lea edi, [r9 + r8]
-        movsxd rdi, edi
-        add r8d, r9d
-        dec r8d
-        add rdi, rcx
+        mov r11d, eax
 cmm_LBB5_6:
-        inc r8d
+        movsxd r11, r11d
+        add r10, r11
+        test r9d, r9d
+        cmove r9d, r11d
+        cmp byte[rcx + r10], 0
+        cmove r9d, r11d
+        test r9d, r9d
+        je cmm_LBB5_14
+        mov dword[rdx + 4*rdi], r14d
+        lea r8, [rdi + 1]
+        mov dword[lines], r8d
+        mov dword[rsi + 4*rdi], r9d
+        lea edi, [r9 + r14]
+        add r14d, r9d
+        dec r14d
+        add rdi, rcx
+cmm_LBB5_8:
+        inc r14d
         cmp byte[rdi], 32
         lea rdi, [rdi + 1]
-        je cmm_LBB5_6
-        mov rdi, r10
+        je cmm_LBB5_8
+        mov rdi, r8
         jmp cmm_LBB5_1
-cmm_LBB5_12:
+cmm_LBB5_14:
+        test r8b, r8b
+        setne al
+        cmp edi, 4095
+        sete cl
+        and cl, al
+        cmp cl, 1
+        jne cmm_LBB5_16
+        mov dword[row_start+16376], r14d
+        lea rdi, [translate_result]
+        call length_of
+        sub eax, r14d
+        cmp eax, ebx
+        cmovge eax, ebx
+        mov dword[row_size+16376], eax
+cmm_LBB5_16:
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
         pop rbp
         ret
 DrawLangButtons:
@@ -2125,14 +2155,21 @@ cmm_LBB18_5:
         call length_of
         mov rdx, qword[mem]
         lea rcx, [rdx + 11316040]
-        cdqe
-        xor esi, esi
+        test eax, eax
+        push -1
+        pop rsi
+        cmovns esi, eax
+        mov eax, 4095
+        cmp esi, eax
+        cmovge esi, eax
+        inc esi
+        xor eax, eax
 cmm_LBB18_6:
         cmp rsi, rax
-        jg cmm_LBB18_7
-        mov dil, byte[rsi + r14]
-        mov byte[rcx + rsi], dil
-        inc rsi
+        je cmm_LBB18_7
+        mov dil, byte[rax + r14]
+        mov byte[rcx + rax], dil
+        inc rax
         jmp cmm_LBB18_6
 cmm_LBB18_7:
         test ebx, ebx
