@@ -1,0 +1,9 @@
+// Self-contained LRL-style level runner core.
+#include "../lib/kolibri.h"
+#define W 320
+#define H 240
+int px=20,py=180,vx=0,vy=0,goal=280,score=0,level=1,run=1;
+void restart(){px=20;py=180;vx=0;vy=0;goal=280;score=0;level=1;run=1;}
+void step(){if(!run)return;px+=vx;py+=vy;vy++;if(py>180){py=180;vy=0;}if(px<0)px=0;if(px>W-20)px=W-20;if(px>=goal){score+=level*100;level++;goal=280-(level%4)*40;px=20;}}
+void draw(){DrawBar(0,0,W,H,0x182038);DrawBar(0,205,W,35,0x304060);DrawBar(goal,180,20,25,0xD0B030);DrawBar(px,py,20,25,0xD04040);WriteText(8,10,0x80,0xFFFFFF,"LRL  arrows move  Space jump  R restart");}
+void main(){int ev,key;cmm_call(13,35,(addr)"LRL",3,0);if(cmm_call(13,31,W|(H<<16),100|(100<<16),0))ExitProcess();draw();loop(){step();draw();ev=WaitEventTimeout(1);if(ev==evReDraw)draw();else if(ev==evButton)ExitProcess();else if(ev==evKey){key=GetKeyScancode();if(key==1)ExitProcess();if(key==75)vx=-3;if(key==77)vx=3;if(key==72&&!vy)vy=-12;if(key==19)restart();draw();}}}
