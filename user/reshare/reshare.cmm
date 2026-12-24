@@ -46,7 +46,10 @@ static void *create_region(const char *name,int bytes)
 {
     dword actual;
     long base=memopen(name,bytes,&actual);
-    if (base<0) fail();
+    if (base<0 || actual!=(dword)bytes) {
+        if (base>=0) memclose(base);
+        fail();
+    }
     return (void *)base;
 }
 

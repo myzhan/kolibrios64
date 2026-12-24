@@ -314,15 +314,25 @@ cmm_LBB2_4:
 create_region:
         push rbp
         mov rbp, rsp
-        sub rsp, 16
-        lea rdx, [rbp - 4]
+        push rbx
+        push rax
+        mov ebx, esi
+        lea rdx, [rbp - 12]
         call memopen
         test rax, rax
         js cmm_LBB3_2
-        add rsp, 16
+        cmp dword[rbp - 12], ebx
+        jne cmm_LBB3_2
+        add rsp, 8
+        pop rbx
         pop rbp
         ret
 cmm_LBB3_2:
+        test rax, rax
+        js cmm_LBB3_4
+        mov rdi, rax
+        call memclose
+cmm_LBB3_4:
         call fail
 fail:
         push rbp
@@ -334,36 +344,6 @@ fail:
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
-service_state:
-        push rbp
-        mov rbp, rsp
-        push rbx
-        push rax
-        lea rdi, [cmm_L_str]
-        xor ebx, ebx
-        lea rdx, [rbp - 12]
-        xor esi, esi
-        call memopen
-        test rax, rax
-        js cmm_LBB5_1
-        cmp dword[rbp - 12], 40
-        jne cmm_LBB5_4
-        xor ebx, ebx
-        cmp dword[rax + 36], 0
-        setne bl
-cmm_LBB5_4:
-        mov rdi, rax
-        call memclose
-        jmp cmm_LBB5_5
-cmm_LBB5_1:
-        push -1
-        pop rbx
-cmm_LBB5_5:
-        mov eax, ebx
-        add rsp, 8
-        pop rbx
-        pop rbp
-        ret
 memclose:
         push rbp
         mov rbp, rsp
@@ -376,6 +356,36 @@ memclose:
         xor r8d, r8d
         pop rbp
         jmp cmm_call
+service_state:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        lea rdi, [cmm_L_str]
+        xor ebx, ebx
+        lea rdx, [rbp - 12]
+        xor esi, esi
+        call memopen
+        test rax, rax
+        js cmm_LBB6_1
+        cmp dword[rbp - 12], 40
+        jne cmm_LBB6_4
+        xor ebx, ebx
+        cmp dword[rax + 36], 0
+        setne bl
+cmm_LBB6_4:
+        mov rdi, rax
+        call memclose
+        jmp cmm_LBB6_5
+cmm_LBB6_1:
+        push -1
+        pop rbx
+cmm_LBB6_5:
+        mov eax, ebx
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
 draw_tabs:
         push rbp
         mov rbp, rsp
