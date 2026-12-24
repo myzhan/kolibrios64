@@ -301,20 +301,20 @@ cmm_entry:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jne cmm_LBB6_28
+        jne cmm_LBB6_40
         push 15
         pop rbx
         push -1
         pop r14
         push 3
-        pop r13
+        pop r12
         push 1
-        pop r15
+        pop r13
 cmm_LBB6_2:
         call draw
 cmm_LBB6_3:
         cmp byte[WaitEventTimeout.started], 0
-        je cmm_LBB6_18
+        je cmm_LBB6_22
         cmp byte[cmm_dirty], 1
         jne cmm_LBB6_6
         call cmm_present
@@ -327,74 +327,104 @@ cmm_LBB6_6:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        js cmm_LBB6_28
-        mov r12, rax
-        test r12b, 16
-        jne cmm_LBB6_28
-        bt r12d, 11
+        js cmm_LBB6_40
+        mov r15, rax
+        test r15b, 16
+        jne cmm_LBB6_40
+        bt r15d, 11
         jb cmm_LBB6_2
-        test r12b, 2
+        test r15b, 2
         je cmm_LBB6_11
-        mov edi, r13d
+        mov edi, r12d
         call cmm_read_input
 cmm_LBB6_11:
-        test r12b, 1
+        test r15b, 1
         je cmm_LBB6_3
         call cmm_box_event
         mov rdx, rax
         shr rdx, 32
         movzx ecx, dl
         test al, al
-        cmp dl, 19
-        je cmm_LBB6_27
+        cmp dl, 16
+        je cmm_LBB6_34
+        cmp ecx, 18
+        je cmm_LBB6_31
+        cmp ecx, 19
+        je cmm_LBB6_32
+        cmp ecx, 44
+        je cmm_LBB6_33
+        cmp ecx, 46
+        je cmm_LBB6_37
         cmp ecx, 72
-        je cmm_LBB6_20
-        cmp ecx, 75
         je cmm_LBB6_23
+        cmp ecx, 75
+        je cmm_LBB6_27
         cmp ecx, 77
-        je cmm_LBB6_24
+        je cmm_LBB6_28
         cmp ecx, 80
-        je cmm_LBB6_19
+        je cmm_LBB6_24
         cmp ecx, 1
         jne cmm_LBB6_2
-        jmp cmm_LBB6_28
-cmm_LBB6_18:
+        jmp cmm_LBB6_40
+cmm_LBB6_22:
         mov byte[WaitEventTimeout.started], 1
         push 13
         pop rdi
         push 72
         pop rsi
-        mov rdx, r15
+        mov rdx, r13
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
         jmp cmm_LBB6_2
-cmm_LBB6_19:
-        push -1
-        jmp cmm_LBB6_21
-cmm_LBB6_20:
-        push 1
-cmm_LBB6_21:
-        pop rdi
-        push 2
-        pop rsi
-        call move_knight
-        jmp cmm_LBB6_2
 cmm_LBB6_23:
-        push -2
+        push 1
         jmp cmm_LBB6_25
 cmm_LBB6_24:
-        push 2
+        push -1
 cmm_LBB6_25:
         pop rdi
-        push 1
+        push 2
         pop rsi
         call move_knight
         jmp cmm_LBB6_2
 cmm_LBB6_27:
+        push -2
+        jmp cmm_LBB6_29
+cmm_LBB6_28:
+        push 2
+cmm_LBB6_29:
+        pop rdi
+        push 1
+        pop rsi
+        call move_knight
+        jmp cmm_LBB6_2
+cmm_LBB6_31:
+        push 2
+        jmp cmm_LBB6_35
+cmm_LBB6_32:
         call restart
         jmp cmm_LBB6_2
-cmm_LBB6_28:
+cmm_LBB6_33:
+        push -1
+        jmp cmm_LBB6_38
+cmm_LBB6_34:
+        push -2
+cmm_LBB6_35:
+        pop rdi
+        push -1
+        pop rsi
+        call move_knight
+        jmp cmm_LBB6_2
+cmm_LBB6_37:
+        push 1
+cmm_LBB6_38:
+        pop rdi
+        push -2
+        pop rsi
+        call move_knight
+        jmp cmm_LBB6_2
+cmm_LBB6_40:
         call ExitProcess
 ExitProcess:
         push rbp
@@ -406,7 +436,7 @@ ExitProcess:
         xor r8d, r8d
         call cmm_call
 cmm_L_str:
-        db 65,114,114,111,119,115,32,109,111,118,101,32,107,110,105,103,104,116,32,32,32,82,32,114,101,115,116,97,114,116,0
+        db 65,114,114,111,119,115,32,112,108,117,115,32,81,47,69,47,90,47,67,32,109,111,118,101,32,32,32,82,32,114,101,115,116,97,114,116,0
 cmm_L_str_1:
         db 84,111,117,114,32,99,111,109,112,108,101,116,101,33,0
 cmm_L_str_2:

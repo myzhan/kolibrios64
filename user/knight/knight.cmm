@@ -12,12 +12,12 @@ void draw()
     int x,y,c; DrawBar(0,0,W,H,0x204020);
     for(y=0;y<8;y++) for(x=0;x<8;x++) { c=((x+y)&1)?0x70A050:0xD0E0B0; if(seen[y*8+x]) c=0xA08040; DrawBar(x*CELL,y*CELL,CELL-1,CELL-1,c); }
     DrawBar(kx*CELL+8,ky*CELL+8,20,20,0x3030D0);
-    WriteText(8,300,0x80,0xFFFFFF,"Arrows move knight   R restart");
+    WriteText(8,300,0x80,0xFFFFFF,"Arrows plus Q/E/Z/C move   R restart");
     if(!running) WriteText(105,320,0x80,0xFFFFFF,"Tour complete!");
 }
 void main()
 {
     int ev,key; restart(); cmm_call(13,35,(addr)"Knight's Tour",12,0);
     if(cmm_call(13,31,W|(H<<16),100|(100<<16),0)) ExitProcess(); draw();
-    loop(){ ev=WaitEvent(); if(ev==evReDraw) draw(); else if(ev==evButton) ExitProcess(); else if(ev==evKey){ key=GetKeyScancode(); if(key==1) ExitProcess(); if(key==75) move_knight(-2,1); if(key==77) move_knight(2,1); if(key==72) move_knight(1,2); if(key==80) move_knight(-1,2); if(key==19) restart(); draw(); } }
+    loop(){ ev=WaitEvent(); if(ev==evReDraw) draw(); else if(ev==evButton) ExitProcess(); else if(ev==evKey){ key=GetKeyScancode(); if(key==1) ExitProcess(); if(key==75) move_knight(-2,1); if(key==77) move_knight(2,1); if(key==72) move_knight(1,2); if(key==80) move_knight(-1,2); if(key==16) move_knight(-2,-1); if(key==18) move_knight(2,-1); if(key==44) move_knight(-1,-2); if(key==46) move_knight(1,-2); if(key==19) restart(); draw(); } }
 }
