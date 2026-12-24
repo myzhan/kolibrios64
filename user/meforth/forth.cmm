@@ -625,7 +625,11 @@ static void initForth() {
 
 static int named(const char *name) {
     int i=0;
-    while (name[i]) {token[i]=name[i];i++;}
+    while (name[i]) {
+        if (i>=MaxName) {problem="word name too long";return 0;}
+        token[i]=name[i];
+        i++;
+    }
     token[i]=0;
     return lookup();
 }
