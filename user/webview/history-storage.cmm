@@ -23,8 +23,11 @@ struct collection {
     int count, capacity;
     char *get(int i) { RETURN i>=0 && i<count ? data[i].url : nullptr; }
     bool reserve(int n) {
+        IF (n<0 || n>(0x10000000/sizeof(Visit))) RETURN false;
         IF (n<=capacity) RETURN true;
         int next=capacity ? capacity*2 : 2;
+        IF (next<n) next=n;
+        IF (next<=capacity || next>(0x10000000/sizeof(Visit))) RETURN false;
         long base=history_resize(data, next*sizeof(Visit));
         IF (base<=0) RETURN false;
         data=(Visit *)base;
