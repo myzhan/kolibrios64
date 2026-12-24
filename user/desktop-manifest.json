@@ -504,6 +504,8 @@
     "/KOLIBRIOS/GAMES/CONSOLE15": "build/user-console15/console15.bin",
     "/PROGRAMS/HUNTER.BIN": "build/user-hunter/hunter.bin",
     "/KOLIBRIOS/GAMES/HUNTER": "build/user-hunter/hunter.bin",
+    "/PROGRAMS/SSTARTREK.BIN": "build/user-sstartrek/sstartrek.bin",
+    "/KOLIBRIOS/GAMES/SSTARTREK/SSTARTREK": "build/user-sstartrek/sstartrek.bin",
     "/PROGRAMS/PLASMAEFFECT.BIN": "build/user-plasma/effect.bin",
     "/KOLIBRIOS/DEMOS/PLASMAEFFECT": "build/user-plasma/effect.bin",
     "/PROGRAMS/PLASMA.BIN": "build/user-plasma/plasma.bin",

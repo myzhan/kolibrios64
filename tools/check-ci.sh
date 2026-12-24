@@ -381,6 +381,8 @@ run_qemu_storage() {
     run_check fb2-links python3 tests/stage2-desktop/check-fb2-links.py --bin-dir "$bin"
     run_check mcities python3 tests/stage2-desktop/check-mcities.py --bin-dir "$bin"
     run_check mcities-host python3 user/mcities/check.py
+    run_check sstartrek-host python3 user/sstartrek/check.py
+    run_check sstartrek python3 tests/stage2-desktop/check-sstartrek.py --bin-dir "$bin"
     run_check hunter-host python3 user/hunter/check.py
     run_check hunter python3 tests/stage2-desktop/check-hunter.py --bin-dir "$bin"
     run_check cnc-control python3 tests/stage2-desktop/check-cnc-control.py --bin-dir "$bin"
