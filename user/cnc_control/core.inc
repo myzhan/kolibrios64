@@ -42,7 +42,7 @@ control_main:
         push r13
         push r12
         push rbx
-        sub rsp, 216
+        sub rsp, 232
         mov rbx, rdi
         push 13
         pop rdi
@@ -53,9 +53,9 @@ control_main:
         xor r8d, r8d
         call native_call
         push 1
-        pop r14
+        pop r13
         test rax, rax
-        jle control_LBB0_143
+        jle control_LBB0_164
         mov qword[mem], rax
         push 13
         pop rdi
@@ -66,7 +66,7 @@ control_main:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js control_LBB0_143
+        js control_LBB0_164
         push 13
         pop r14
         push 72
@@ -97,9 +97,9 @@ control_LBB0_5:
         push 15
         pop rbx
         push 18
-        pop r12
-        push 10
         pop r13
+        push 10
+        pop r14
 control_LBB0_6:
         xor edi, edi
         xor esi, esi
@@ -109,18 +109,18 @@ control_LBB0_6:
         call rect
         mov edi, ebx
         push 13
-        pop r14
-        mov esi, r14d
+        pop r15
+        mov esi, r15d
         lea rdx, [control_L_str_6]
         push 20
-        pop r15
-        mov ecx, r15d
+        pop r12
+        mov ecx, r12d
         xor r8d, r8d
         call text
         mov edi, 424
-        mov esi, r14d
+        mov esi, r15d
         lea rdx, [control_L_str_7]
-        mov ecx, r15d
+        mov ecx, r12d
         xor r8d, r8d
         call text
         mov edi, ebx
@@ -132,38 +132,38 @@ control_LBB0_6:
         call rect
         cmp dword[total], 0
         je control_LBB0_42
-        mov r8, qword[mem]
+        mov rbx, qword[mem]
         movsd xmm2, qword[pany]
         movhpd xmm2, qword[panx]
         addpd xmm2, dqword[control_LCPI0_0]
         movapd xmm1, dqword[low]
         movapd xmm3, dqword[span]
         mulpd xmm3, dqword[control_LCPI0_1]
-        mov r9d, dword[printed]
+        mov r8d, dword[printed]
         movsd xmm4, qword[scale]
         unpcklpd xmm4, xmm4
         movsd xmm5, qword[zoom]
         unpcklpd xmm5, xmm5
-        lea r10, [r8 + 48]
+        lea r9, [rbx + 48]
         xorpd xmm0, xmm0
         mov al, 1
-        xor r14d, r14d
         xor r15d, r15d
+        xor r10d, r10d
 control_LBB0_8:
-        mov ecx, dword[r8 + 8]
+        mov ecx, dword[rbx + 8]
         movsxd rdx, ecx
 control_LBB0_9:
-        mov rdi, r14
-        mov rsi, r14
+        mov rdi, r15
+        mov rsi, r15
         shl rsi, 6
-        add rsi, r10
+        add rsi, r9
 control_LBB0_10:
         cmp rdi, rdx
         jge control_LBB0_23
-        mov r14, rdi
+        mov r15, rdi
         cmp dword[rsi + 16], 0
         jne control_LBB0_15
-        lea rdi, [r14 + 1]
+        lea rdi, [r15 + 1]
         cmp rcx, rdi
         je control_LBB0_14
         cmp dword[rsi + 80], 0
@@ -171,31 +171,32 @@ control_LBB0_10:
         mov al, 1
         jne control_LBB0_10
 control_LBB0_14:
-        inc r15d
-        inc r14
+        inc r10d
+        inc r15
         mov al, 1
         jmp control_LBB0_9
 control_LBB0_15:
-        mov qword[rbp - 48], r8
-        mov dword[rbp - 60], r9d
-        cmp r15d, r9d
-        mov r12d, 128
+        mov qword[rbp - 184], rbx
+        mov dword[rbp - 72], r8d
+        mov ebx, r10d
+        cmp r10d, r8d
+        mov r13d, 128
         mov ecx, 16711680
-        cmovl r12d, ecx
+        cmovl r13d, ecx
         test al, 1
-        cmovne r12d, ecx
+        cmovne r13d, ecx
         and qword[rbp - 128], 0
         mov rcx, 4607182418800017408
-        mov qword[rbp - 56], rcx
+        mov qword[rbp - 80], rcx
         movupd xmm6, dqword[rsi]
-        movapd dqword[rbp - 80], xmm1
+        movapd dqword[rbp - 144], xmm1
         subpd xmm6, xmm1
-        movapd dqword[rbp - 176], xmm3
+        movapd dqword[rbp - 64], xmm3
         subpd xmm6, xmm3
-        movapd dqword[rbp - 256], xmm4
+        movapd dqword[rbp - 272], xmm4
         mulpd xmm6, xmm4
         shufpd xmm6, xmm6, 1
-        movapd dqword[rbp - 240], xmm5
+        movapd dqword[rbp - 256], xmm5
         mulpd xmm6, xmm5
         movapd xmm1, xmm2
         subpd xmm1, xmm6
@@ -211,60 +212,60 @@ control_LBB0_15:
         andpd xmm1, xmm2
         andnpd xmm2, xmm0
         orpd xmm2, xmm1
-        movapd dqword[rbp - 224], xmm6
+        movapd dqword[rbp - 240], xmm6
         subpd xmm6, xmm2
-        movapd dqword[rbp - 144], xmm6
+        movapd dqword[rbp - 160], xmm6
         movapd xmm0, xmm6
         unpckhpd xmm0, xmm6
-        movapd dqword[rbp - 208], xmm0
+        movapd dqword[rbp - 224], xmm0
         xorpd xmm0, dqword[control_LCPI0_2]
-        movapd dqword[rbp - 160], xmm2
+        movapd dqword[rbp - 176], xmm2
         pshufd xmm1, xmm2, 238
-        movdqa dqword[rbp - 192], xmm1
+        movdqa dqword[rbp - 208], xmm1
         lea rdi, [rbp - 128]
-        lea rsi, [rbp - 56]
-        mov rbx, r10
+        lea rsi, [rbp - 80]
+        mov r12, r9
         call clip
-        mov r10, rbx
+        mov r9, r12
         test eax, eax
         je control_LBB0_22
         movsd xmm1, qword[control_LCPI0_5]
-        subsd xmm1, qword[rbp - 192]
-        movapd xmm0, dqword[rbp - 208]
+        subsd xmm1, qword[rbp - 208]
+        movapd xmm0, dqword[rbp - 224]
         lea rdi, [rbp - 128]
-        lea rsi, [rbp - 56]
+        lea rsi, [rbp - 80]
         call clip
-        mov r10, rbx
+        mov r9, r12
         test eax, eax
         je control_LBB0_22
-        movapd xmm0, dqword[rbp - 144]
+        movapd xmm0, dqword[rbp - 160]
         xorpd xmm0, dqword[control_LCPI0_2]
-        movdqa xmm1, dqword[rbp - 160]
+        movdqa xmm1, dqword[rbp - 176]
         lea rdi, [rbp - 128]
-        lea rsi, [rbp - 56]
+        lea rsi, [rbp - 80]
         call clip
-        mov r10, rbx
+        mov r9, r12
         test eax, eax
         je control_LBB0_22
         movsd xmm1, qword[control_LCPI0_6]
-        subsd xmm1, qword[rbp - 160]
-        movapd xmm0, dqword[rbp - 144]
+        subsd xmm1, qword[rbp - 176]
+        movapd xmm0, dqword[rbp - 160]
         lea rdi, [rbp - 128]
-        lea rsi, [rbp - 56]
+        lea rsi, [rbp - 80]
         call clip
-        mov r10, rbx
+        mov r9, r12
         test eax, eax
         je control_LBB0_22
         movsd xmm0, qword[rbp - 128]
         unpcklpd xmm0, xmm0
-        movapd xmm4, dqword[rbp - 144]
+        movapd xmm4, dqword[rbp - 160]
         mulpd xmm0, xmm4
-        movapd xmm3, dqword[rbp - 160]
+        movapd xmm3, dqword[rbp - 176]
         addpd xmm0, xmm3
         movapd xmm2, dqword[control_LCPI0_1]
         addpd xmm0, xmm2
         cvttpd2dq xmm0, xmm0
-        movsd xmm1, qword[rbp - 56]
+        movsd xmm1, qword[rbp - 80]
         unpcklpd xmm1, xmm1
         mulpd xmm1, xmm4
         addpd xmm1, xmm3
@@ -292,7 +293,7 @@ control_LBB0_20:
         add edi, 38765
         movsxd rdi, edi
         lea r8, [frame]
-        mov dword[r8 + 4*rdi], r12d
+        mov dword[r8 + 4*rdi], r13d
         movdqa xmm3, xmm0
         pcmpeqd xmm3, xmm1
         pshufd xmm3, xmm3, 80
@@ -323,31 +324,32 @@ control_LBB0_20:
         add edx, edi
         jmp control_LBB0_20
 control_LBB0_22:
-        inc r15d
-        inc r14
+        mov r10d, ebx
+        inc r10d
+        inc r15
         xor eax, eax
         push 18
-        pop r12
-        mov r8, qword[rbp - 48]
+        pop r13
+        mov rbx, qword[rbp - 184]
         movapd xmm2, dqword[rbp - 96]
-        movapd xmm1, dqword[rbp - 80]
-        movapd xmm3, dqword[rbp - 176]
-        mov r9d, dword[rbp - 60]
-        movapd xmm4, dqword[rbp - 256]
-        movapd xmm5, dqword[rbp - 240]
-        push 15
-        pop rbx
-        movapd xmm0, dqword[rbp - 224]
+        movapd xmm1, dqword[rbp - 144]
+        movapd xmm3, dqword[rbp - 64]
+        mov r8d, dword[rbp - 72]
+        movapd xmm4, dqword[rbp - 272]
+        movapd xmm5, dqword[rbp - 256]
+        movapd xmm0, dqword[rbp - 240]
         jmp control_LBB0_8
 control_LBB0_23:
-        xor r15d, r15d
+        xor r12d, r12d
+        push 15
+        pop rbx
 control_LBB0_24:
-        cmp r15, 4
+        cmp r12, 4
         je control_LBB0_42
-        mov rax, r15
+        mov rax, r12
         sub rax, 2
         lea rcx, [low]
-        lea rcx, [rcx + 8*r15]
+        lea rcx, [rcx + 8*r12]
         lea rdx, [span]
         lea rax, [rdx + 8*rax]
         cmovb rax, rcx
@@ -373,25 +375,25 @@ control_LBB0_29:
         cqo
         idiv rsi
         cmp rax, 9
-        jle control_LBB0_31
+        jle control_LBB0_32
         imul rsi, rsi, 10
         jmp control_LBB0_29
-control_LBB0_39:
+control_LBB0_31:
         mov rax, rsi
         cqo
-        idiv r13
+        idiv r14
         mov rsi, rax
-control_LBB0_31:
+control_LBB0_32:
         cmp rsi, 100000
-        je control_LBB0_36
+        je control_LBB0_34
         test rsi, rsi
-        je control_LBB0_33
-        jmp control_LBB0_37
-control_LBB0_36:
+        je control_LBB0_37
+        jmp control_LBB0_35
+control_LBB0_34:
         movsxd rax, edi
         inc edi
         mov byte[rbp + rax - 128], 46
-control_LBB0_37:
+control_LBB0_35:
         mov rax, rcx
         cqo
         idiv rsi
@@ -401,46 +403,46 @@ control_LBB0_37:
         mov byte[rbp + rcx - 128], al
         mov rcx, rdx
         cmp rsi, 1000000
-        jg control_LBB0_39
+        jg control_LBB0_31
         test rcx, rcx
-        jne control_LBB0_39
-control_LBB0_33:
+        jne control_LBB0_31
+control_LBB0_37:
         movsxd rax, edi
         mov byte[rbp + rax - 128], 0
         lea rdx, [control_L_str_15]
-        test r15d, r15d
+        test r12d, r12d
         je control_LBB0_41
-        cmp r15d, 1
-        jne control_LBB0_35
+        cmp r12d, 1
+        jne control_LBB0_40
         lea rdx, [control_L_str_16]
         jmp control_LBB0_41
-control_LBB0_35:
-        cmp r15, 2
+control_LBB0_40:
+        cmp r12, 2
         lea rdx, [control_L_str_18]
         lea rax, [control_L_str_17]
         cmove rdx, rax
 control_LBB0_41:
-        imul r14d, r15d, 10
-        add r14d, 53
-        mov edi, r12d
-        mov esi, r14d
+        imul r15d, r12d, 10
+        add r15d, 53
+        mov edi, r13d
+        mov esi, r15d
         push 8
         pop rcx
         xor r8d, r8d
         call text
-        cmp r15, 2
+        cmp r12, 2
         push 66
         pop rdi
         push 60
         pop rax
         cmovb edi, eax
-        mov esi, r14d
+        mov esi, r15d
         lea rdx, [rbp - 128]
         push 24
         pop rcx
         xor r8d, r8d
         call text
-        inc r15
+        inc r12
         jmp control_LBB0_24
 control_LBB0_42:
         mov edi, ebx
@@ -462,11 +464,11 @@ control_LBB0_42:
         mov r8d, 4219253
         call rect
         push 51
-        pop r14
-        mov edi, r14d
-        push 31
         pop r15
-        mov esi, r15d
+        mov edi, r15d
+        push 31
+        pop r12
+        mov esi, r12d
         mov edx, 348
         mov ecx, ebx
         mov r8d, 13160660
@@ -477,30 +479,30 @@ control_LBB0_42:
         imul eax, dword[printed], 348
         cdq
         idiv ecx
-        mov edi, r14d
-        mov esi, r15d
+        mov edi, r15d
+        mov esi, r12d
         mov edx, eax
         mov ecx, ebx
         mov r8d, 7518187
         call rect
 control_LBB0_44:
         cmp dword[port], 0
-        lea r15, [control_L_str_8]
-        mov r8, r15
+        lea r12, [control_L_str_8]
+        mov r8, r12
         lea rax, [control_L_str_9]
         cmove r8, rax
         mov edi, 433
         push 27
-        pop r14
-        mov esi, r14d
+        pop r15
+        mov esi, r15d
         push 95
         pop rdx
         push -1
-        pop r12
-        mov ecx, r12d
+        pop r13
+        mov ecx, r13d
         call button
         mov edi, 538
-        mov esi, r14d
+        mov esi, r15d
         push 20
         pop rbx
         mov edx, ebx
@@ -509,7 +511,7 @@ control_LBB0_44:
         xor r8d, r8d
         call button
         mov edi, 563
-        mov esi, r14d
+        mov esi, r15d
         mov edx, ebx
         push 3
         pop rcx
@@ -539,7 +541,7 @@ control_LBB0_44:
         mov esi, 378
         push 86
         pop rdx
-        mov ecx, r12d
+        mov ecx, r13d
         lea r8, [control_L_str_12]
         call button
         mov edi, 616
@@ -558,7 +560,7 @@ control_LBB0_44:
         call text
         cmp byte[menu], 1
         push 93
-        pop r12
+        pop r13
         jne control_LBB0_50
         mov edi, 433
         push 47
@@ -572,39 +574,39 @@ control_LBB0_44:
         xor ebx, ebx
         push 53
         pop rax
-        mov r14d, eax
+        mov r15d, eax
 control_LBB0_46:
         cmp ebx, 2
         je control_LBB0_50
         mov r8d, 13887217
-        cmp ebx, dword[port]
+        cmp ebx, dword[port_choice]
         je control_LBB0_49
         mov r8d, 16777215
 control_LBB0_49:
-        lea esi, [r14 - 5]
+        lea esi, [r15 - 5]
         mov edi, 434
-        mov edx, r12d
+        mov edx, r13d
         push 18
         pop rcx
         call rect
         test ebx, ebx
-        mov rdx, r15
+        mov rdx, r12
         lea rax, [control_L_str_14]
         cmove rdx, rax
         mov edi, 438
-        mov esi, r14d
+        mov esi, r15d
         push 14
         pop rcx
         xor r8d, r8d
         call text
         inc ebx
-        add r14d, 18
+        add r15d, 18
         jmp control_LBB0_46
 control_LBB0_50:
         mov edi, 775
         mov esi, 420
         call present
-        xor r14d, r14d
+        xor r13d, r13d
         lea rbx, [dialog_pid]
         cmp qword[rbx], 1
         mov edx, 0
@@ -620,10 +622,10 @@ control_LBB0_50:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        mov r15, rax
+        mov r12, rax
         mov rax, -9223372036854775792
-        test r15, rax
-        jne control_LBB0_143
+        test r12, rax
+        jne control_LBB0_164
         cmp qword[rbx], 0
         je control_LBB0_54
         call poll_file_dialog
@@ -632,52 +634,52 @@ control_LBB0_50:
         lea rdi, [dialog_path]
         call cnc_load_file
 control_LBB0_54:
-        test r15b, 1
+        test r12b, 1
         push 15
         pop rbx
-        je control_LBB0_96
+        je control_LBB0_59
         call key_event
-        mov ecx, eax
-        test cx, cx
-        js control_LBB0_96
-        mov r12d, ecx
-        shr r12d, 8
+        mov r15d, eax
+        test r15w, r15w
+        js control_LBB0_59
+        mov ecx, r15d
+        shr ecx, 8
         mov eax, 255
-        and r12d, eax
+        and ecx, eax
         mov al, byte[menu]
-        cmp r12d, 1
-        jne control_LBB0_59
+        cmp ecx, 1
+        jne control_LBB0_82
         test al, 1
-        je control_LBB0_143
+        je control_LBB0_164
 control_LBB0_58:
         mov byte[menu], 0
-control_LBB0_96:
-        test r15b, 8
+control_LBB0_59:
+        test r12b, 8
+        jne control_LBB0_65
+control_LBB0_60:
+        test r12b, 2
         push 18
-        pop r12
-        jne control_LBB0_97
-control_LBB0_111:
-        test r15b, 2
-        jne control_LBB0_113
+        pop r13
+        jne control_LBB0_62
         test byte[dragging], 1
         je control_LBB0_6
-control_LBB0_113:
+control_LBB0_62:
         call pointer
         movzx edi, ax
-        mov r15d, eax
-        shr r15d, 16
-        mov r14, rax
-        shr r14, 32
-        bt r14d, 8
-        jb control_LBB0_114
-control_LBB0_136:
+        mov r12d, eax
+        shr r12d, 16
+        mov r15, rax
+        shr r15, 32
+        bt r15d, 8
+        jb control_LBB0_79
+control_LBB0_63:
         cmp byte[dragging], 1
         jne control_LBB0_6
-        lea eax, [r15 - 400]
+        lea eax, [r12 - 400]
         cmp eax, -350
         setb al
-        jmp control_LBB0_119
-control_LBB0_97:
+        jmp control_LBB0_98
+control_LBB0_65:
         call scroll_sample
         movsd xmm6, qword[control_LCPI0_10]
         movsd xmm5, qword[control_LCPI0_9]
@@ -686,14 +688,14 @@ control_LBB0_97:
         movzx ecx, cx
         lea edx, [rcx - 15]
         cmp edx, 383
-        ja control_LBB0_111
+        ja control_LBB0_60
         mov rdx, rax
         shr rdx, 48
         lea esi, [rdx - 50]
         cmp esi, 349
-        ja control_LBB0_111
+        ja control_LBB0_60
         cmp dword[total], 0
-        je control_LBB0_111
+        je control_LBB0_60
         movsd xmm2, qword[zoom]
         movd xmm0, edx
         movd xmm1, ecx
@@ -703,22 +705,22 @@ control_LBB0_97:
         movsd xmm1, qword[panx]
         movhpd xmm1, qword[pany]
         xor ecx, ecx
-control_LBB0_101:
+control_LBB0_69:
         cmp ecx, 31
-        ja control_LBB0_111
+        ja control_LBB0_60
         test eax, eax
-        je control_LBB0_111
+        je control_LBB0_60
         movapd xmm3, xmm2
-        js control_LBB0_104
+        js control_LBB0_73
         divsd xmm3, xmm5
-        jmp control_LBB0_106
-control_LBB0_104:
+        jmp control_LBB0_74
+control_LBB0_73:
         mulsd xmm3, xmm5
-control_LBB0_106:
+control_LBB0_74:
         ucomisd xmm6, xmm3
-        jae control_LBB0_107
+        jae control_LBB0_77
         ucomisd xmm3, qword[control_LCPI0_11]
-        ja control_LBB0_111
+        ja control_LBB0_60
         movapd xmm4, xmm3
         divsd xmm4, xmm2
         movapd xmm2, xmm6
@@ -731,15 +733,15 @@ control_LBB0_106:
         movlpd qword[panx], xmm1
         movhpd qword[pany], xmm1
         movsd qword[zoom], xmm3
-        jmp control_LBB0_110
-control_LBB0_107:
+        jmp control_LBB0_78
+control_LBB0_77:
         and qword[pany], 0
         and qword[panx], 0
         mov rdx, 4607182418800017408
         mov qword[zoom], rdx
         xorpd xmm1, xmm1
         movapd xmm3, xmm6
-control_LBB0_110:
+control_LBB0_78:
         inc ecx
         xor edx, edx
         test eax, eax
@@ -747,227 +749,308 @@ control_LBB0_110:
         lea eax, [rax + 2*rdx]
         dec eax
         movapd xmm2, xmm3
-        jmp control_LBB0_101
-control_LBB0_114:
+        jmp control_LBB0_69
+control_LBB0_79:
         cmp byte[menu], 1
-        jne control_LBB0_117
+        jne control_LBB0_87
         mov byte[menu], 0
         lea eax, [rdi - 433]
         cmp eax, 95
         setb cl
-        lea eax, [r15 - 48]
+        lea eax, [r12 - 48]
         cmp eax, 36
         setb dl
         and dl, cl
         cmp dl, 1
-        jne control_LBB0_136
+        jne control_LBB0_63
         xor ecx, ecx
         cmp eax, 18
         setae cl
         mov dword[port], ecx
-        jmp control_LBB0_136
-control_LBB0_59:
+        jmp control_LBB0_63
+control_LBB0_82:
         test al, 1
-        je control_LBB0_64
-        cmp r12d, 28
-        je control_LBB0_58
-        cmp r12d, 80
-        je control_LBB0_63
-        cmp r12d, 72
-        jne control_LBB0_96
-control_LBB0_63:
+        je control_LBB0_91
+        cmp ecx, 28
+        je control_LBB0_105
+        cmp ecx, 80
+        je control_LBB0_86
+        cmp ecx, 72
+        jne control_LBB0_59
+control_LBB0_86:
         xor eax, eax
-        cmp dword[port], 0
+        cmp dword[port_choice], 0
         sete al
-        mov dword[port], eax
-        jmp control_LBB0_96
-control_LBB0_117:
+        mov dword[port_choice], eax
+        jmp control_LBB0_59
+control_LBB0_87:
         lea ecx, [rdi - 15]
         cmp ecx, 384
         setae dl
-        lea esi, [r15 - 400]
+        lea esi, [r12 - 400]
         cmp esi, -350
         setb sil
         or sil, dl
-        je control_LBB0_118
-        lea edx, [r15 - 27]
+        je control_LBB0_97
+        lea edx, [r12 - 27]
         cmp edx, 19
         mov esi, 720
-        ja control_LBB0_130
-        cmp ecx, 19
         ja control_LBB0_126
+        cmp ecx, 19
+        ja control_LBB0_106
         and qword[pany], 0
         mov rcx, 4607182418800017408
         mov qword[zoom], rcx
         and qword[panx], 0
-        jmp control_LBB0_130
-control_LBB0_64:
-        mov dword[rbp - 96], ecx
-        cmp r12d, 24
-        jne control_LBB0_67
-        call modifiers
-        test al, 4
-        jne control_LBB0_66
-control_LBB0_67:
-        mov r14d, dword[focus]
-        imul rcx, r14, 4104
+        jmp control_LBB0_126
+control_LBB0_91:
+        mov qword[rbp - 96], rcx
+        mov eax, dword[focus]
+        imul r13, rax, 4104
         lea rax, [fields]
-        mov qword[rbp - 80], rcx
-        lea rdi, [rax + rcx]
-        mov qword[rbp - 48], rdi
+        lea rdi, [rax + r13]
+        mov qword[rbp - 64], rdi
         call length
-        cmp r12d, 15
-        jne control_LBB0_69
-        xor eax, eax
-        test r14, r14
-        sete al
-        mov dword[focus], eax
-        jmp control_LBB0_96
-control_LBB0_118:
+        mov dword[rbp - 144], eax
+        mov qword[rbp - 72], r13
+        lea rax, [fields]
+        mov r13d, dword[r13 + rax + 4096]
+        call modifiers
+        mov esi, dword[rbp - 144]
+        movsxd r8, esi
+        test al, 4
+        jne control_LBB0_102
+        cmp dword[selected], 0
+        mov rdx, qword[rbp - 96]
+        je control_LBB0_95
+        cmp edx, 83
+        je control_LBB0_113
+        cmp edx, 14
+        je control_LBB0_113
+control_LBB0_95:
+        mov eax, r15d
+        mov ecx, 255
+        and eax, ecx
+        add eax, -32
+        cmp eax, 94
+        ja control_LBB0_118
+        mov byte[rbp - 128], r15b
+        mov rdi, qword[rbp - 64]
+        lea rsi, [rbp - 128]
+        push 1
+        pop rdx
+        jmp control_LBB0_114
+control_LBB0_97:
         mov byte[dragging], 1
         mov dword[dx], edi
-        mov dword[dy], r15d
+        mov dword[dy], r12d
         xor eax, eax
-control_LBB0_119:
+control_LBB0_98:
         lea ecx, [rdi - 399]
         cmp ecx, -384
         setb cl
         or cl, al
         test cl, 1
-        jne control_LBB0_121
+        jne control_LBB0_100
         mov eax, edi
         sub eax, dword[dx]
         cvtsi2sd xmm0, eax
         addsd xmm0, qword[panx]
-        mov eax, r15d
+        mov eax, r12d
         sub eax, dword[dy]
         cvtsi2sd xmm1, eax
         addsd xmm1, qword[pany]
         movsd qword[panx], xmm0
         movsd qword[pany], xmm1
         mov dword[dx], edi
-        mov dword[dy], r15d
-control_LBB0_121:
-        test r14b, 1
+        mov dword[dy], r12d
+control_LBB0_100:
+        test r15b, 1
         jne control_LBB0_6
         mov byte[dragging], 0
         jmp control_LBB0_6
-control_LBB0_69:
-        mov ecx, r12d
-        xor ecx, 28
-        or ecx, r14d
-        sete cl
-        test eax, eax
-        setne dl
-        and dl, cl
-        cmp dl, 1
-        jne control_LBB0_71
-        mov rdi, qword[rbp - 48]
-        call cnc_load_file
-        jmp control_LBB0_96
-control_LBB0_66:
+control_LBB0_102:
+        mov rcx, qword[rbp - 96]
+        cmp ecx, 30
+        je control_LBB0_108
+        cmp ecx, 24
+        jne control_LBB0_109
+        mov r15, r8
         call choose_file
-        jmp control_LBB0_96
-control_LBB0_126:
+        mov r8, r15
+        mov rcx, qword[rbp - 96]
+        jmp control_LBB0_109
+control_LBB0_105:
+        mov eax, dword[port_choice]
+        mov dword[port], eax
+        jmp control_LBB0_58
+control_LBB0_106:
         lea ecx, [rdi - 433]
         cmp ecx, 94
-        ja control_LBB0_128
+        ja control_LBB0_124
         mov byte[menu], 1
-        jmp control_LBB0_130
-control_LBB0_71:
-        cmp r12d, 79
-        je control_LBB0_95
-        cmp r12d, 71
-        jne control_LBB0_74
-        mov rax, qword[rbp - 48]
-        and dword[rax + 4096], 0
-        jmp control_LBB0_96
-control_LBB0_128:
+        mov ecx, dword[port]
+        mov dword[port_choice], ecx
+        jmp control_LBB0_126
+control_LBB0_108:
+        xor eax, eax
+        test esi, esi
+        setne al
+        mov dword[selected], eax
+        mov rax, qword[rbp - 64]
+        mov dword[rax + 4096], esi
+control_LBB0_109:
+        lea eax, [rcx - 45]
+        cmp eax, 1
+        ja control_LBB0_115
+        cmp dword[selected], 0
+        je control_LBB0_115
+        push 13
+        pop rdi
+        push 6
+        pop rsi
+        mov rdx, qword[rbp - 64]
+        mov rcx, r8
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js control_LBB0_138
+        cmp dword[rbp - 96], 45
+        jne control_LBB0_59
+control_LBB0_113:
+        mov rdi, qword[rbp - 64]
+        lea rsi, [control_L_str_1]
+        xor edx, edx
+control_LBB0_114:
+        call insert_text
+        jmp control_LBB0_59
+control_LBB0_115:
+        cmp ecx, 47
+        jne control_LBB0_59
+        lea r15, [paste]
+        mov rdi, r15
+        call latest_text
+        mov edx, -4097
+        lea ecx, [rax + rdx]
+        cmp ecx, edx
+        ja control_LBB0_143
+        lea rax, [control_L_str_20]
+        jmp control_LBB0_139
+control_LBB0_118:
+        cmp edx, 54
+        ja control_LBB0_120
+        mov eax, edx
+        mov rcx, 18018797092864000
+        bt rcx, rax
+        jb control_LBB0_122
+control_LBB0_120:
+        and dword[selected], 0
+        cmp edx, 15
+        jne control_LBB0_122
+        xor eax, eax
+        cmp dword[focus], 0
+        sete al
+        mov dword[focus], eax
+        jmp control_LBB0_59
+control_LBB0_122:
+        mov eax, edx
+        xor eax, 28
+        or eax, dword[focus]
+        sete al
+        test esi, esi
+        setne cl
+        and cl, al
+        cmp cl, 1
+        jne control_LBB0_140
+        mov rdi, qword[rbp - 64]
+        call cnc_load_file
+        jmp control_LBB0_59
+control_LBB0_124:
         lea ecx, [rdi - 538]
         cmp ecx, 44
-        ja control_LBB0_130
+        ja control_LBB0_126
         lea rcx, [control_L_str_4]
         mov qword[message], rcx
-control_LBB0_130:
+control_LBB0_126:
         lea ecx, [rdi - 731]
         cmp ecx, 20
         setb cl
-        lea edx, [r15 - 75]
+        lea edx, [r12 - 75]
         cmp edx, 20
         setb dl
         test cl, dl
-        mov qword[rbp - 48], rdi
-        je control_LBB0_131
+        mov qword[rbp - 96], rdi
+        je control_LBB0_128
         call choose_file
-        mov rdi, qword[rbp - 48]
-        jmp control_LBB0_136
-control_LBB0_131:
-        mov qword[rbp - 80], r14
+        mov rdi, qword[rbp - 96]
+        jmp control_LBB0_63
+control_LBB0_128:
+        mov qword[rbp - 64], r15
         add eax, -451
-        mov r8, r15
         xor r15d, r15d
         xor edx, edx
         mov cx, 6
         div cx
         movzx eax, ax
-        mov dword[rbp - 96], eax
-        mov qword[rbp - 176], r8
-        mov r12d, r8d
+        mov dword[rbp - 144], eax
+        mov qword[rbp - 72], r12
+        mov r13d, r12d
         push 96
         pop rbx
-        lea r14, [fields]
-control_LBB0_132:
+        lea r12, [fields]
+control_LBB0_129:
         cmp rbx, 182
-        je control_LBB0_133
+        je control_LBB0_135
         cmp edi, 433
-        jb control_LBB0_142
+        jb control_LBB0_134
         cmp rbx, 96
         mov eax, 600
         cmove eax, esi
         cmp edi, eax
         setb al
         lea rcx, [rbx - 32]
-        cmp rcx, r12
+        cmp rcx, r13
         setbe cl
-        cmp rbx, r12
+        cmp rbx, r13
         seta dl
         and dl, cl
         and dl, al
         cmp dl, 1
-        jne control_LBB0_142
-        lea rax, [rbx - 18]
+        jne control_LBB0_134
         cmp edi, 454
-        setae cl
+        setae al
+        and dword[selected], 0
+        lea rcx, [rbx - 18]
         mov dword[focus], r15d
-        cmp rax, r12
-        setbe al
-        and al, cl
-        cmp al, 1
-        jne control_LBB0_142
-        mov rdi, r14
+        cmp rcx, r13
+        setbe cl
+        and cl, al
+        cmp cl, 1
+        jne control_LBB0_134
+        mov rdi, r12
         call length
-        mov rdi, qword[rbp - 48]
+        mov rdi, qword[rbp - 96]
         mov esi, 720
-        mov ecx, dword[r14 + 4100]
-        add ecx, dword[rbp - 96]
+        mov ecx, dword[r12 + 4100]
+        add ecx, dword[rbp - 144]
         cmp ecx, eax
         cmovge ecx, eax
-        mov dword[r14 + 4096], ecx
-control_LBB0_142:
-        add r14, 4104
+        mov dword[r12 + 4096], ecx
+control_LBB0_134:
+        add r12, 4104
         inc r15d
         add rbx, 43
-        jmp control_LBB0_132
-control_LBB0_133:
-        mov r15, qword[rbp - 176]
-        lea eax, [r15 - 378]
+        jmp control_LBB0_129
+control_LBB0_135:
+        mov r12, qword[rbp - 72]
+        lea eax, [r12 - 378]
         cmp eax, 20
         push 15
         pop rbx
         push 18
-        pop r12
-        mov r14, qword[rbp - 80]
-        jae control_LBB0_136
+        pop r13
+        mov r15, qword[rbp - 64]
+        jae control_LBB0_63
         lea eax, [rdi - 437]
         cmp eax, 86
         setae cl
@@ -975,100 +1058,99 @@ control_LBB0_133:
         cmp eax, 136
         setae dl
         test cl, dl
-        jne control_LBB0_136
+        jne control_LBB0_63
         cmp eax, 136
         lea rax, [control_L_str_1]
         lea rcx, [control_L_str_4]
         cmovb rax, rcx
         mov qword[message], rax
-        jmp control_LBB0_136
-control_LBB0_95:
-        mov rcx, qword[rbp - 48]
-        mov dword[rcx + 4096], eax
-        jmp control_LBB0_96
-control_LBB0_74:
-        lea rcx, [fields]
-        mov r9, qword[rbp - 80]
-        mov ecx, dword[r9 + rcx + 4096]
-        cmp r12d, 75
-        jne control_LBB0_78
-        test ecx, ecx
-        je control_LBB0_78
-        dec ecx
-        jmp control_LBB0_77
-control_LBB0_78:
-        cmp r12d, 77
-        jne control_LBB0_81
-        cmp ecx, eax
-        jge control_LBB0_81
-        inc ecx
-control_LBB0_77:
-        mov rax, qword[rbp - 48]
-        mov dword[rax + 4096], ecx
-        jmp control_LBB0_96
-control_LBB0_81:
-        cmp r12d, 14
-        jne control_LBB0_83
-        test ecx, ecx
-        je control_LBB0_83
-        dec ecx
-        mov rdx, qword[rbp - 48]
-        mov dword[rdx + 4096], ecx
-        jmp control_LBB0_91
-control_LBB0_83:
-        cmp r12d, 83
-        jne control_LBB0_85
-        cmp ecx, eax
-        jge control_LBB0_85
-control_LBB0_91:
-        movsxd rcx, ecx
-        cdqe
-        lea rdx, [fields]
-        add rdx, r9
-        inc rdx
-control_LBB0_92:
-        cmp rcx, rax
-        jge control_LBB0_96
-        mov sil, byte[rdx + rcx]
-        mov byte[rdx + rcx - 1], sil
-        inc rcx
-        jmp control_LBB0_92
-control_LBB0_85:
-        mov r8d, dword[rbp - 96]
-        mov esi, r8d
-        mov edx, 255
-        and esi, edx
-        add esi, -32
-        test r14, r14
-        mov edx, 511
-        mov edi, 4095
-        cmove edx, edi
-        cmp esi, 94
-        ja control_LBB0_96
-        cmp eax, edx
-        jge control_LBB0_96
-        movsxd rcx, ecx
-        cdqe
-        lea rdx, [fields]
-        add rdx, r9
-        inc rdx
-control_LBB0_88:
-        cmp rax, rcx
-        jl control_LBB0_89
-        mov sil, byte[rdx + rax - 1]
-        mov byte[rdx + rax], sil
-        dec rax
-        jmp control_LBB0_88
-control_LBB0_89:
-        mov rdx, qword[rbp - 48]
-        movsxd rax, dword[rdx + 4096]
-        lea ecx, [rax + 1]
-        mov dword[rdx + 4096], ecx
-        mov byte[rdx + rax], r8b
-        jmp control_LBB0_96
+        jmp control_LBB0_63
+control_LBB0_138:
+        lea rax, [control_L_str_19]
+        jmp control_LBB0_139
+control_LBB0_140:
+        cmp edx, 79
+        je control_LBB0_149
+        cmp edx, 71
+        jne control_LBB0_150
+        mov rax, qword[rbp - 64]
+        and dword[rax + 4096], 0
+        jmp control_LBB0_59
 control_LBB0_143:
-        mov eax, r14d
-        add rsp, 216
+        lea ecx, [rax - 1]
+        cmp byte[rcx + r15], 0
+        cmove eax, ecx
+        xor ecx, ecx
+control_LBB0_144:
+        cmp rax, rcx
+        je control_LBB0_147
+        mov dl, byte[rcx + r15]
+        add dl, -127
+        inc rcx
+        cmp dl, -96
+        ja control_LBB0_144
+        lea rax, [control_L_str_21]
+control_LBB0_139:
+        mov qword[message], rax
+        jmp control_LBB0_59
+control_LBB0_147:
+        test rax, rax
+        je control_LBB0_59
+        mov rdi, qword[rbp - 64]
+        lea rsi, [paste]
+        mov edx, eax
+        jmp control_LBB0_114
+control_LBB0_149:
+        mov rax, qword[rbp - 64]
+        mov dword[rax + 4096], esi
+        jmp control_LBB0_59
+control_LBB0_150:
+        cmp edx, 75
+        jne control_LBB0_153
+        test r13d, r13d
+        je control_LBB0_153
+        mov rax, qword[rbp - 64]
+        dec dword[rax + 4096]
+        jmp control_LBB0_59
+control_LBB0_153:
+        cmp edx, 77
+        jne control_LBB0_156
+        cmp r13d, esi
+        jge control_LBB0_156
+        mov rax, qword[rbp - 64]
+        inc dword[rax + 4096]
+        jmp control_LBB0_59
+control_LBB0_156:
+        cmp edx, 14
+        jne control_LBB0_159
+        test r13d, r13d
+        je control_LBB0_159
+        mov rax, qword[rbp - 64]
+        mov r13d, dword[rax + 4096]
+        dec r13d
+        mov dword[rax + 4096], r13d
+        jmp control_LBB0_161
+control_LBB0_159:
+        cmp edx, 83
+        jne control_LBB0_59
+        cmp r13d, esi
+        jge control_LBB0_59
+control_LBB0_161:
+        movsxd rcx, r13d
+        lea rax, [fields]
+        mov rdx, qword[rbp - 72]
+        add rax, rdx
+        inc rax
+control_LBB0_162:
+        cmp rcx, r8
+        jge control_LBB0_59
+        mov dl, byte[rax + rcx]
+        mov byte[rax + rcx - 1], dl
+        inc rcx
+        jmp control_LBB0_162
+control_LBB0_164:
+        mov eax, r13d
+        add rsp, 232
         pop rbx
         pop r12
         pop r13
@@ -1123,6 +1205,7 @@ control_LBB1_3:
         inc rcx
         jmp control_LBB1_3
 control_LBB1_4:
+        and dword[selected], 0
         mov dword[rbp - 52], eax
         mov dword[fields+4096], eax
         mov esi, 2097168
@@ -1795,14 +1878,14 @@ field:
         push rbx
         sub rsp, 24
         mov qword[rbp - 48], rcx
-        mov r15d, edx
+        mov r12d, edx
         mov ebx, esi
         mov r14d, edi
         mov eax, edi
         imul rcx, rax, 4104
         lea rsi, [fields]
-        lea r12, [rsi + rcx]
-        lea eax, [r15 - 8]
+        lea r15, [rsi + rcx]
+        lea eax, [r12 - 8]
         mov di, 6
         xor edx, edx
         div di
@@ -1822,7 +1905,7 @@ control_LBB6_2:
         sub esi, edi
         cmp eax, edx
         cmovg ecx, esi
-        mov dword[r12 + 4100], ecx
+        mov dword[r15 + 4100], ecx
 control_LBB6_3:
         mov qword[rbp - 56], rdi
         lea esi, [rbx - 14]
@@ -1857,7 +1940,8 @@ control_LBB6_5:
         mov rdx, qword[rbp - 48]
         xor r8d, r8d
         call text
-        cmp dword[focus], r14d
+        mov r13d, dword[focus]
+        cmp r13d, r14d
         mov eax, 4219253
         mov r8d, 11189196
         cmove r8d, eax
@@ -1865,27 +1949,41 @@ control_LBB6_5:
         pop rcx
         mov edi, 450
         mov esi, ebx
-        mov edx, r15d
+        mov edx, r12d
         call rect
         lea esi, [rbx + 1]
-        add r15d, -2
+        add r12d, -2
         push 16
         pop rcx
         mov edi, 451
-        mov edx, r15d
+        mov edx, r12d
         mov r8d, 16777215
         call rect
+        cmp r13d, r14d
+        jne control_LBB6_8
+        cmp dword[selected], 0
+        je control_LBB6_8
+        lea esi, [rbx + 3]
+        mov eax, dword[r15 + 4096]
+        sub eax, dword[r15 + 4100]
+        imul edx, eax, 6
+        push 12
+        pop rcx
+        mov edi, 454
+        mov r8d, 11785215
+        call rect
+control_LBB6_8:
         lea esi, [rbx + 5]
-        movsxd rdx, dword[r12 + 4100]
-        add rdx, r12
+        movsxd rdx, dword[r15 + 4100]
+        add rdx, r15
         mov edi, 454
         mov rcx, qword[rbp - 56]
         xor r8d, r8d
         call text
         cmp dword[focus], r14d
-        jne control_LBB6_6
-        mov eax, dword[r12 + 4096]
-        sub eax, dword[r12 + 4100]
+        jne control_LBB6_9
+        mov eax, dword[r15 + 4096]
+        sub eax, dword[r15 + 4100]
         imul edi, eax, 6
         add edi, 454
         add ebx, 3
@@ -1903,7 +2001,7 @@ control_LBB6_5:
         pop r15
         pop rbp
         jmp rect
-control_LBB6_6:
+control_LBB6_9:
         add rsp, 24
         pop rbx
         pop r12
@@ -1958,12 +2056,79 @@ choose_file:
         mov rbp, rsp
         and dword[focus], 0
         mov byte[menu], 0
+        and dword[selected], 0
         call open_file_dialog
         test rax, rax
         jns control_LBB8_2
-        lea rax, [control_L_str_19]
+        lea rax, [control_L_str_22]
         mov qword[message], rax
 control_LBB8_2:
+        pop rbp
+        ret
+insert_text:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        mov ebx, edx
+        mov r15, rsi
+        mov r14, rdi
+        mov r12d, dword[selected]
+        xor eax, eax
+        mov ecx, 0
+        test r12d, r12d
+        jne control_LBB9_2
+        mov rdi, r14
+        call length
+        mov ecx, dword[r14 + 4096]
+control_LBB9_2:
+        cmp dword[focus], 0
+        mov edx, 4095
+        mov esi, 511
+        cmove esi, edx
+        sub esi, eax
+        cmp ebx, esi
+        jle control_LBB9_4
+        lea rax, [control_L_str_23]
+        mov qword[message], rax
+        jmp control_LBB9_11
+control_LBB9_4:
+        test r12d, r12d
+        je control_LBB9_6
+        mov byte[r14], 0
+control_LBB9_6:
+        movsxd rsi, eax
+        movsxd rax, ecx
+        mov edx, ebx
+        lea rdi, [r14 + rdx]
+control_LBB9_7:
+        cmp rsi, rax
+        jl control_LBB9_8
+        mov r8b, byte[r14 + rsi]
+        mov byte[rdi + rsi], r8b
+        dec rsi
+        jmp control_LBB9_7
+control_LBB9_8:
+        add rax, r14
+        xor esi, esi
+control_LBB9_9:
+        cmp rdx, rsi
+        je control_LBB9_10
+        mov dil, byte[r15 + rsi]
+        mov byte[rax + rsi], dil
+        inc rsi
+        jmp control_LBB9_9
+control_LBB9_10:
+        add ecx, ebx
+        mov dword[r14 + 4096], ecx
+        and dword[selected], 0
+control_LBB9_11:
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
         pop rbp
         ret
 control_L_str:
@@ -2005,7 +2170,15 @@ control_L_str_17:
 control_L_str_18:
         db 115,105,122,101,32,121,58,32,0
 control_L_str_19:
+        db 67,111,112,121,32,102,97,105,108,101,100,0
+control_L_str_20:
+        db 67,97,110,110,111,116,32,112,97,115,116,101,32,116,101,120,116,0
+control_L_str_21:
+        db 69,120,112,101,99,116,101,100,32,115,105,110,103,108,101,45,108,105,110,101,32,65,83,67,73,73,32,116,101,120,116,0
+control_L_str_22:
         db 67,97,110,110,111,116,32,111,112,101,110,32,70,105,108,101,115,0
+control_L_str_23:
+        db 84,101,120,116,32,116,111,111,32,108,111,110,103,0
 virtual at app_data
         align 8
 mem:
@@ -2035,6 +2208,9 @@ frame:
 fields:
         rb 8208
         align 4
+selected:
+        rb 4
+        align 4
 total:
         rb 4
         align 4
@@ -2059,7 +2235,13 @@ port:
 menu:
         rb 1
         align 4
+port_choice:
+        rb 4
+        align 4
 focus:
         rb 4
+        align 16
+paste:
+        rb 4096
 assert $ <= 0x1007ef000
 end virtual

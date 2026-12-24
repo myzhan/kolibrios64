@@ -8,6 +8,7 @@ include '../common/window.inc'
 include '../common/screen.inc'
 include '../common/events.inc'
 include '../common/system.inc'
+include '../common/clipboard.inc'
 FILE_DIALOG_FILTERED = 1
 virtual at 0x100600000
         include '../common/dialog-storage.inc'
@@ -25,6 +26,38 @@ include '../common/native-calls.inc'
 include '../common/fileio.inc'
 include '../common/decimal.inc'
 include '../common/open-dialog.inc'
+include '../common/clipboard-snapshot.inc'
+; Find the newest text item without mixing history revisions.
+latest_text:
+        push rbx
+        push r12
+        push r13
+        mov rbx,rdi
+        mov edi,SYSTEM_CLIP_COUNT
+        mov eax,SYS_SYSTEM
+        syscall
+        mov r12,rax
+        mov r13,rdx
+.next:
+        dec r12
+        js .empty
+        mov rsi,r12
+        mov rdx,rbx
+        mov r8,r13
+        mov r10d,4096
+        call clipboard_read_snapshot
+        test rax,rax
+        js .done
+        cmp edx,CLIPBOARD_TEXT
+        jne .next
+        jmp .done
+.empty:
+        xor eax,eax
+.done:
+        pop r13
+        pop r12
+        pop rbx
+        ret
 pointer:
         mov edi,POLL_CLIENT
         mov eax,SYS_POLL
