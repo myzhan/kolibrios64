@@ -63,80 +63,141 @@ cmm_LBB1_8:
         pop rbp
         ret
 clear_matches:
-        push rbp
-        mov rbp, rsp
-        push rbx
-        push rax
-        xor eax, eax
-        lea rcx, [board]
-        push 2
-        pop rdx
-        xor ebx, ebx
+        xor ecx, ecx
+        lea rax, [matched]
 cmm_LBB2_1:
-        cmp rax, 8
+        cmp rcx, 64
         je cmm_LBB2_2
-        mov rsi, rdx
-cmm_LBB2_12:
-        cmp rsi, 8
-        je cmm_LBB2_18
-        mov dil, byte[rcx + rsi - 2]
-        test dil, dil
-        je cmm_LBB2_17
-        cmp dil, byte[rcx + rsi - 1]
-        jne cmm_LBB2_17
-        cmp dil, byte[rcx + rsi]
-        jne cmm_LBB2_17
-        and word[rcx + rsi - 2], 0
-        mov byte[rcx + rsi], 0
-        add ebx, 3
-cmm_LBB2_17:
-        inc rsi
-        jmp cmm_LBB2_12
-cmm_LBB2_18:
-        inc rax
-        add rcx, 8
+        mov byte[rcx + rax], 0
+        inc rcx
         jmp cmm_LBB2_1
 cmm_LBB2_2:
-        lea rax, [board]
-        xor ecx, ecx
-        push 2
-        pop rdx
-        xor esi, esi
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        xor edx, edx
+        lea rcx, [board]
+        push 1
+        pop rsi
+        xor edi, edi
 cmm_LBB2_3:
-        cmp rsi, 8
-        je cmm_LBB2_20
-        mov rdi, rdx
-cmm_LBB2_5:
-        cmp rdi, 8
-        je cmm_LBB2_19
-        mov r8b, byte[rax + 8*rdi - 16]
-        test r8b, r8b
-        je cmm_LBB2_10
-        cmp r8b, byte[rax + 8*rdi - 8]
-        jne cmm_LBB2_10
-        cmp r8b, byte[rax + 8*rdi]
-        jne cmm_LBB2_10
-        mov byte[rax + 8*rdi - 16], cl
-        mov byte[rax + 8*rdi - 8], cl
-        mov byte[rax + 8*rdi], cl
-        add ebx, 3
-cmm_LBB2_10:
-        inc rdi
-        jmp cmm_LBB2_5
-cmm_LBB2_19:
-        inc rsi
-        inc rax
-        jmp cmm_LBB2_3
+        cmp edi, 8
+        je cmm_LBB2_4
+        lea r8d, [8*rdi]
+        xor r9d, r9d
+cmm_LBB2_12:
+        cmp r9d, 7
+        ja cmm_LBB2_22
+        mov ebx, r9d
+        lea r10d, [rdx + r9]
+        or r9d, r8d
+        mov r14b, byte[r9 + rcx]
+        mov r11, rsi
+cmm_LBB2_14:
+        lea r9, [rbx + r11]
+        cmp r9, 7
+        ja cmm_LBB2_18
+        test r14b, r14b
+        je cmm_LBB2_18
+        lea r15, [r10 + r11]
+        cmp byte[rcx + r15], r14b
+        jne cmm_LBB2_18
+        inc r11
+        jmp cmm_LBB2_14
+cmm_LBB2_18:
+        test r14b, r14b
+        setne bl
+        cmp r11, 3
+        setae r14b
+        test bl, r14b
+        je cmm_LBB2_12
+        xor ebx, ebx
 cmm_LBB2_20:
+        cmp r11, rbx
+        je cmm_LBB2_12
+        lea r14, [r10 + rbx]
+        mov byte[rax + r14], 1
+        inc rbx
+        jmp cmm_LBB2_20
+cmm_LBB2_22:
+        inc edi
+        add edx, 8
+        jmp cmm_LBB2_3
+cmm_LBB2_4:
+        lea rdx, [board+8]
+        xor esi, esi
+        push 1
+        pop rdi
+cmm_LBB2_5:
+        cmp rsi, 8
+        je cmm_LBB2_6
+        xor r8d, r8d
+cmm_LBB2_24:
+        cmp r8d, 7
+        ja cmm_LBB2_34
+        lea r9d, [8*r8]
+        lea r10d, [rsi + 8*r8]
+        mov r11b, byte[r10 + rcx]
+        mov ebx, r8d
+        lea r14, [rdx + 8*rbx]
+        mov r10, rdi
+cmm_LBB2_26:
+        lea r8, [rbx + r10]
+        cmp r8, 7
+        ja cmm_LBB2_30
+        test r11b, r11b
+        je cmm_LBB2_30
+        cmp byte[r14 + 8*r10 - 8], r11b
+        jne cmm_LBB2_30
+        inc r10
+        jmp cmm_LBB2_26
+cmm_LBB2_30:
+        test r11b, r11b
+        setne r11b
+        cmp r10, 3
+        setae bl
+        test r11b, bl
+        je cmm_LBB2_24
+        add r9d, esi
+cmm_LBB2_32:
+        sub r10, 1
+        jb cmm_LBB2_24
+        mov r11d, r9d
+        mov byte[r11 + rax], 1
+        add r9d, 8
+        jmp cmm_LBB2_32
+cmm_LBB2_34:
+        inc rsi
+        inc rdx
+        jmp cmm_LBB2_5
+cmm_LBB2_6:
+        xor edx, edx
+        xor ebx, ebx
+cmm_LBB2_7:
+        cmp rdx, 64
+        je cmm_LBB2_35
+        cmp byte[rdx + rax], 0
+        je cmm_LBB2_10
+        mov byte[rdx + rcx], 0
+        inc ebx
+cmm_LBB2_10:
+        inc rdx
+        jmp cmm_LBB2_7
+cmm_LBB2_35:
         test ebx, ebx
-        je cmm_LBB2_22
+        je cmm_LBB2_37
         imul eax, ebx, 10
         add dword[score], eax
         call refill
-cmm_LBB2_22:
+cmm_LBB2_37:
         mov eax, ebx
         add rsp, 8
         pop rbx
+        pop r14
+        pop r15
         pop rbp
         ret
 swap_sel:
@@ -586,6 +647,9 @@ score:
         dd 0
         align 16
 board:
+        rb 64
+        align 16
+matched:
         rb 64
         align 4
 cmm_dirty:
