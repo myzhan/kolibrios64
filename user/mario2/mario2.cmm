@@ -85,18 +85,19 @@ void main()
     cmm_call(13,35,(addr)TITLE,sizeof(TITLE)-1,0);
     if (cmm_call(13,31,WIN_W|(WIN_H<<16),80|(20<<16),0)) ExitProcess();
     draw_window();
-    loop() switch (WaitEvent()) {
-        case evReDraw: draw_window(); break;
-        case evButton: ExitProcess(); break;
-        case evKey: {
+    loop() {
+        int ev=WaitEventTimeout(1);
+        if (ev==evReDraw) draw_window();
+        else if (ev==evButton) ExitProcess();
+        else if (ev==evKey) {
             int key=GetKeyScancode();
             if (key==1) ExitProcess();
             if (key==75) direction=1;
             if (key==77) direction=4;
             if (key==80) direction=(direction==1 ? 2 : (direction==4 ? 3 : direction));
             if (key==72 && velocity==0xff) velocity=0x110;
-            advance_mario();
-            draw_window();
         }
+        advance_mario();
+        draw_window();
     }
 }

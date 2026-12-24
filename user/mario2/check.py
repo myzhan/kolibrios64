@@ -17,3 +17,7 @@ for _ in range(0x110-0xff):
 assert y > 270 and velocity == 0xff
 assert min(FIELD[-1].count('2'), COLS) == COLS
 print('PASS Mario2 field dimensions, palette rows, jump and gravity invariants')
+
+source = open('user/mario2/mario2.cmm').read()
+assert 'WaitEventTimeout(1)' in source
+assert 'advance_mario();' in source

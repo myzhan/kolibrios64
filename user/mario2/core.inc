@@ -330,22 +330,21 @@ cmm_entry:
         jne cmm_LBB5_24
         push 15
         pop rbx
-        push -1
-        pop r14
-        push 3
-        pop r15
         push 1
+        pop r14
+        push 13
         pop r12
+        push 72
+        pop r13
 cmm_LBB5_2:
         call draw_window
-cmm_LBB5_3:
         cmp byte[WaitEventTimeout.started], 0
-        je cmm_LBB5_4
+        je cmm_LBB5_3
         cmp byte[cmm_dirty], 1
-        jne cmm_LBB5_7
+        jne cmm_LBB5_8
         call cmm_present
         mov byte[cmm_dirty], 0
-cmm_LBB5_7:
+cmm_LBB5_8:
         mov esi, 2065
         mov rdi, rbx
         mov rdx, r14
@@ -354,18 +353,19 @@ cmm_LBB5_7:
         call cmm_call
         test rax, rax
         js cmm_LBB5_24
-        mov r13, rax
-        test r13b, 16
+        mov r15, rax
+        test r15b, 16
         jne cmm_LBB5_24
-        bt r13d, 11
-        jb cmm_LBB5_2
-        test r13b, 2
-        je cmm_LBB5_12
-        mov edi, r15d
+        bt r15d, 11
+        jb cmm_LBB5_4
+        test r15b, 2
+        je cmm_LBB5_13
+        push 3
+        pop rdi
         call cmm_read_input
-cmm_LBB5_12:
-        test r13b, 1
-        je cmm_LBB5_3
+cmm_LBB5_13:
+        test r15b, 1
+        je cmm_LBB5_5
         call cmm_box_event
         mov rsi, rax
         shr rsi, 32
@@ -374,52 +374,54 @@ cmm_LBB5_12:
         pop rdx
         test al, al
         cmp sil, 75
-        je cmm_LBB5_17
+        je cmm_LBB5_18
         cmp ecx, 77
         je cmm_LBB5_22
         cmp ecx, 80
-        je cmm_LBB5_16
+        je cmm_LBB5_17
         cmp ecx, 1
         je cmm_LBB5_24
-        jmp cmm_LBB5_18
-cmm_LBB5_4:
+        jmp cmm_LBB5_19
+cmm_LBB5_3:
         mov byte[WaitEventTimeout.started], 1
-        push 13
-        pop rdi
-        push 72
-        pop rsi
-        mov rdx, r12
+        mov rdi, r12
+        mov rsi, r13
+        mov rdx, r14
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
+cmm_LBB5_4:
+        call draw_window
+cmm_LBB5_5:
+        call advance_mario
         jmp cmm_LBB5_2
-cmm_LBB5_16:
+cmm_LBB5_17:
         mov ecx, dword[direction]
         cmp ecx, 4
         mov edx, ecx
-        cmove edx, r15d
+        push 3
+        pop rsi
+        cmove edx, esi
         cmp ecx, 1
         push 2
         pop rcx
         cmove edx, ecx
-        jmp cmm_LBB5_17
+        jmp cmm_LBB5_18
 cmm_LBB5_22:
         push 4
         pop rdx
-cmm_LBB5_17:
-        mov dword[direction], edx
 cmm_LBB5_18:
+        mov dword[direction], edx
+cmm_LBB5_19:
         mov rcx, 1095216660480
         and rax, rcx
         mov rcx, 309237645312
         cmp rax, rcx
-        jne cmm_LBB5_21
+        jne cmm_LBB5_5
         cmp dword[velocity], 255
-        jne cmm_LBB5_21
+        jne cmm_LBB5_5
         mov dword[velocity], 272
-cmm_LBB5_21:
-        call advance_mario
-        jmp cmm_LBB5_2
+        jmp cmm_LBB5_5
 cmm_LBB5_24:
         call ExitProcess
 ExitProcess:
