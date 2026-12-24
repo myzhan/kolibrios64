@@ -264,6 +264,32 @@ cmm_LBB5_7:
 collect:
         push rbp
         mov rbp, rsp
+        mov eax, dword[held]
+        test eax, eax
+        je cmm_LBB6_5
+        movzx eax, al
+        mov cl, 13
+        div cl
+        movzx ecx, ah
+        inc cl
+        movzx esi, cl
+        movzx eax, al
+        lea rdx, [foundation]
+        movzx edi, byte[rax + rdx]
+        inc edi
+        cmp edi, esi
+        jne cmm_LBB6_9
+        mov byte[rax + rdx], cl
+        movsxd rax, dword[held_source]
+        test rax, rax
+        js cmm_LBB6_4
+        lea rcx, [counts]
+        dec dword[rcx + 4*rax]
+cmm_LBB6_4:
+        and dword[held], 0
+        or dword[held_source], -1
+        jmp cmm_LBB6_8
+cmm_LBB6_5:
         mov eax, dword[sel]
         push 7
         pop rcx
@@ -273,7 +299,7 @@ collect:
         lea rdx, [counts]
         movsxd rsi, dword[rdx + 4*rcx]
         test rsi, rsi
-        je cmm_LBB6_3
+        je cmm_LBB6_9
         imul rax, rcx, 13
         lea rdi, [tableau]
         add rdi, rax
@@ -288,12 +314,13 @@ collect:
         movzx r10d, byte[rax + r8]
         inc r10d
         cmp r10d, r9d
-        jne cmm_LBB6_3
+        jne cmm_LBB6_9
         dec rsi
         mov byte[rax + r8], dil
         mov dword[rdx + 4*rcx], esi
+cmm_LBB6_8:
         add dword[score], 10
-cmm_LBB6_3:
+cmm_LBB6_9:
         pop rbp
         ret
 draw:
