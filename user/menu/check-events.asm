@@ -87,12 +87,15 @@ simulated_kernel:
 .wait:
         mov     rcx, [events]
         cmp     byte [rcx], 0xff
-        je      .unexpected
+        je      .focus_lost
         cmp     byte [rcx], 0xfe
         jne     .keyboard
         inc     [token]
         inc     [events]
         jmp     .ok
+.focus_lost:
+        mov     eax, EVENT_FOCUS_LOST
+        ret
 .keyboard:
         mov     eax, EVENT_KEY
         ret
