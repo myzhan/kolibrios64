@@ -771,16 +771,20 @@ _ZN5NOTES7OpenTxtEm:
         mov rsi, r14
         mov edx, 4096
         call load_bounded
-        cmp eax, -3
+        mov r15d, eax
+        test eax, eax
+        setns al
+        cmp r15d, -10
+        sete cl
+        or cl, al
         jne cmm_LBB23_2
         mov byte[rbx + 5848], 1
         xor r12d, r12d
         jmp cmm_LBB23_35
 cmm_LBB23_2:
-        mov r15d, eax
         mov byte[rbx + 5846], 1
         xor r12d, r12d
-        cmp eax, 5
+        cmp r15d, 5
         jl cmm_LBB23_35
         lea rdx, [cmm_L_str]
         push 5

@@ -35,7 +35,7 @@ int NOTES::OpenTxt(addr file_path)
     count = LINES_COUNT;
     txt_path = file_path;
     int size = load_bounded(txt_path, #txt_data, 4096);
-    if (size == -3) { new_file=true; return 0; }
+    if (size < 0 && size != -10) { new_file=true; return 0; }
 
     // Keep a malformed or oversized notebook read-only.
     locked = true;

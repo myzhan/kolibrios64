@@ -93,6 +93,7 @@ void CompleteDownload()
         dl_unpack();
         if (open_after) dl_open();
     }
+    if (!silent) dl_notice(completed, 10);
     if (autoclose) DlExit(0);
 }
 
