@@ -1,0 +1,62 @@
+// Notify 3 accepts CP866. Keep the final name and extension visible even
+// when the full UTF-8 destination exceeds the notification's line width.
+typedef struct {
+    dword length, icon, flags, current, maximum;
+    byte text[256];
+} DownloadNotice;
+extern void dl_post_notice(const DownloadNotice *request);
+extern const word clip_cp866_map[128];
+
+static byte NoticeChar(const char **path)
+{
+    const byte *p=(const byte *)*path;
+    dword c=*p++;
+    *path=(const char *)p;
+    if (c<128) return c<32 || c==127 ? '?' : (byte)c;
+    if (c<194 || c>244) return '?';
+    int more=c<224 ? 1 : c<240 ? 2 : 3;
+    c&=63>>more;
+    while (more--) {
+        if ((*p&192)!=128) return '?';
+        c=(c<<6)|(*p++&63);
+    }
+    *path=(const char *)p;
+    for (int i=0; i<128; i++)
+        if (clip_cp866_map[i]==c) return (byte)(128+i);
+    return '?';
+}
+
+static int notified_phase;
+
+void NotifyResult()
+{
+    if (silent || speed_test || relay_kind || image_action) return;
+    if (phase!=FAILED && phase!=COMPLETE) { notified_phase=0; return; }
+    if (notified_phase==phase) return;
+    notified_phase=phase;
+    DownloadNotice request;
+    request.icon=phase==COMPLETE ? 10 : 2;
+    request.flags=4;
+    request.current=request.maximum=0;
+    const char *title="Download manager\n";
+    dword n=0;
+    while (*title) request.text[n++]=*title++;
+    dword limit=n+120;
+    const char *body=(const char *)message;
+    if (phase==COMPLETE) {
+        const char *prefix="File saved as ";
+        while (*prefix) request.text[n++]=*prefix++;
+        body=destination;
+        dword chars=0;
+        for (const char *p=body; *p; p++) if (((byte)*p&192)!=128) chars++;
+        if (chars>limit-n) {
+            for (int i=0;i<3;i++) request.text[n++]='.';
+            while (*body && chars>limit-n)
+                if (((byte)*body++&192)!=128) chars--;
+            while (((byte)*body&192)==128) body++;
+        }
+    }
+    while (*body && n<limit) request.text[n++]=NoticeChar(&body);
+    request.length=n;
+    dl_post_notice(&request);
+}

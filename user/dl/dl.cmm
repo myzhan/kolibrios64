@@ -60,6 +60,7 @@ int Downloading()
 }
 
 #include "view.cmm"
+#include "notify.cmm"
 
 void InitDownload()
 {
@@ -93,13 +94,13 @@ void CompleteDownload()
         dl_unpack();
         if (open_after) dl_open();
     }
-    if (!silent) dl_notice(completed, 10);
     if (autoclose) DlExit(0);
 }
 
 void DownloadResult()
 {
     if (phase==FAILED && silent) DlExit(1);
+    NotifyResult();
     if (phase==COMPLETE) CompleteDownload();
     DrawWindow();
 }

@@ -845,6 +845,209 @@ cmm_LBB14_8:
         call dl_button
         lea rsi, [cmm_L_str_8]
         jmp cmm_LBB14_9
+NotifyResult:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 280
+        lea rax, [silent]
+        cmp byte[rax], 0
+        jne cmm_LBB15_49
+        lea rax, [speed_test]
+        cmp byte[rax], 0
+        jne cmm_LBB15_49
+        lea rax, [relay_kind]
+        cmp dword[rax], 0
+        jne cmm_LBB15_49
+        lea rax, [image_action]
+        cmp byte[rax], 0
+        jne cmm_LBB15_49
+        lea rax, [phase]
+        mov eax, dword[rax]
+        lea ecx, [rax - 7]
+        cmp ecx, -3
+        ja cmm_LBB15_6
+        and dword[notified_phase], 0
+        jmp cmm_LBB15_49
+cmm_LBB15_6:
+        cmp dword[notified_phase], eax
+        je cmm_LBB15_49
+        xor ecx, ecx
+        cmp eax, 5
+        sete cl
+        lea ecx, [8*rcx + 2]
+        mov dword[rbp - 312], ecx
+        mov qword[rbp - 308], 4
+        and dword[rbp - 300], 0
+        mov dword[notified_phase], eax
+        xor ecx, ecx
+        lea rdx, [cmm_L_str_9]
+cmm_LBB15_8:
+        cmp rcx, 17
+        je cmm_LBB15_10
+        mov sil, byte[rcx + rdx]
+        mov byte[rbp + rcx - 296], sil
+        inc rcx
+        jmp cmm_LBB15_8
+cmm_LBB15_10:
+        cmp eax, 5
+        jne cmm_LBB15_14
+        xor eax, eax
+        lea rcx, [cmm_L_str_10]
+cmm_LBB15_12:
+        cmp rax, 14
+        je cmm_LBB15_15
+        mov dl, byte[rax + rcx]
+        mov byte[rbp + rax - 279], dl
+        inc rax
+        jmp cmm_LBB15_12
+cmm_LBB15_14:
+        lea rax, [message]
+        mov r10, qword[rax]
+        push 17
+        jmp cmm_LBB15_30
+cmm_LBB15_15:
+        lea rcx, [destination]
+        xor eax, eax
+cmm_LBB15_16:
+        mov dl, byte[rcx]
+        test dl, dl
+        je cmm_LBB15_18
+        xor esi, esi
+        cmp dl, -64
+        setge sil
+        add eax, esi
+        inc rcx
+        jmp cmm_LBB15_16
+cmm_LBB15_18:
+        cmp eax, 107
+        jb cmm_LBB15_22
+        push -3
+        pop rcx
+cmm_LBB15_20:
+        test rcx, rcx
+        je cmm_LBB15_23
+        mov byte[rbp + rcx - 262], 46
+        inc rcx
+        jmp cmm_LBB15_20
+cmm_LBB15_22:
+        lea r10, [destination]
+        push 31
+        jmp cmm_LBB15_30
+cmm_LBB15_23:
+        lea r10, [destination]
+cmm_LBB15_24:
+        mov cl, byte[r10]
+        test cl, cl
+        je cmm_LBB15_28
+        cmp eax, 103
+        jbe cmm_LBB15_28
+        inc r10
+        xor edx, edx
+        cmp cl, -64
+        setge dl
+        sub eax, edx
+        jmp cmm_LBB15_24
+cmm_LBB15_27:
+        mov cl, byte[r10 + 1]
+        inc r10
+cmm_LBB15_28:
+        cmp cl, -65
+        jle cmm_LBB15_27
+        push 34
+cmm_LBB15_30:
+        pop rax
+        push 63
+        pop rdx
+        push 3
+        pop rsi
+        push 1
+        pop rdi
+        push -128
+        pop r8
+        lea r9, [clip_cp866_map]
+cmm_LBB15_32:
+        movzx r15d, byte[r10]
+        test r15d, r15d
+        je cmm_LBB15_48
+        cmp rax, 136
+        ja cmm_LBB15_48
+        lea rbx, [r10 + 1]
+        test r15b, r15b
+        js cmm_LBB15_36
+        cmp r15d, 127
+        mov r11d, r15d
+        cmove r11d, edx
+        cmp r15b, 32
+        cmovb r11d, edx
+        jmp cmm_LBB15_47
+cmm_LBB15_36:
+        lea ecx, [r15 + 11]
+        mov r11b, 63
+        cmp cl, -51
+        jb cmm_LBB15_47
+        cmp r15b, -16
+        mov ecx, esi
+        sbb ecx, 0
+        cmp r15b, -32
+        cmovb ecx, edi
+        mov r14d, edx
+        shr r14d, cl
+        and r14d, r15d
+        add r10, rcx
+        inc r10
+        xor r15d, r15d
+cmm_LBB15_38:
+        cmp ecx, r15d
+        je cmm_LBB15_41
+        movzx r12d, byte[rbx + r15]
+        mov r13d, r12d
+        and r13d, -64
+        cmp r13d, 128
+        jne cmm_LBB15_47
+        shl r14d, 6
+        and r12d, 63
+        or r14d, r12d
+        inc r15
+        jmp cmm_LBB15_38
+cmm_LBB15_41:
+        mov rcx, r8
+cmm_LBB15_42:
+        test rcx, rcx
+        je cmm_LBB15_45
+        movzx ebx, word[r9 + 2*rcx + 256]
+        cmp r14d, ebx
+        je cmm_LBB15_46
+        inc rcx
+        jmp cmm_LBB15_42
+cmm_LBB15_45:
+        mov rbx, r10
+        jmp cmm_LBB15_47
+cmm_LBB15_46:
+        mov rbx, r10
+        mov r11d, ecx
+cmm_LBB15_47:
+        mov byte[rbp + rax - 296], r11b
+        inc rax
+        mov r10, rbx
+        jmp cmm_LBB15_32
+cmm_LBB15_48:
+        lea rdi, [rbp - 316]
+        mov dword[rdi], eax
+        call dl_post_notice
+cmm_LBB15_49:
+        add rsp, 280
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
 InitDownload:
         push rbp
         mov rbp, rsp
@@ -889,7 +1092,7 @@ CompleteDownload:
         cmp eax, 1
         sete dl
         or dl, cl
-        jne cmm_LBB18_10
+        jne cmm_LBB19_8
         cmp eax, 2
         sete cl
         lea rax, [image_action]
@@ -898,39 +1101,31 @@ CompleteDownload:
         sete dl
         or dl, cl
         cmp dl, 1
-        jne cmm_LBB18_4
+        jne cmm_LBB19_4
         call dl_view_image
         cmp dword[rbx], 2
-        jne cmm_LBB18_7
+        jne cmm_LBB19_7
         xor edi, edi
         call DlExit
-        jmp cmm_LBB18_7
-cmm_LBB18_4:
+        jmp cmm_LBB19_7
+cmm_LBB19_4:
         test al, al
-        jne cmm_LBB18_7
+        jne cmm_LBB19_7
         call dl_unpack
         lea rax, [open_after]
         cmp byte[rax], 0
-        je cmm_LBB18_7
+        je cmm_LBB19_7
         call dl_open
-cmm_LBB18_7:
-        lea rax, [silent]
-        cmp byte[rax], 0
-        jne cmm_LBB18_9
-        lea rdi, [completed]
-        push 10
-        pop rsi
-        call dl_notice
-cmm_LBB18_9:
+cmm_LBB19_7:
         lea rax, [autoclose]
         cmp byte[rax], 0
-        je cmm_LBB18_10
+        je cmm_LBB19_8
         xor edi, edi
         add rsp, 8
         pop rbx
         pop rbp
         jmp DlExit
-cmm_LBB18_10:
+cmm_LBB19_8:
         add rsp, 8
         pop rbx
         pop rbp
@@ -941,21 +1136,20 @@ DownloadResult:
         push rbx
         push rax
         lea rbx, [phase]
-        mov eax, dword[rbx]
-        cmp eax, 6
-        jne cmm_LBB19_3
-        lea rcx, [silent]
-        cmp byte[rcx], 0
-        je cmm_LBB19_3
+        cmp dword[rbx], 6
+        jne cmm_LBB20_3
+        lea rax, [silent]
+        cmp byte[rax], 0
+        je cmm_LBB20_3
         push 1
         pop rdi
         call DlExit
-        mov eax, dword[rbx]
-cmm_LBB19_3:
-        cmp eax, 5
-        jne cmm_LBB19_5
+cmm_LBB20_3:
+        call NotifyResult
+        cmp dword[rbx], 5
+        jne cmm_LBB20_5
         call CompleteDownload
-cmm_LBB19_5:
+cmm_LBB20_5:
         add rsp, 8
         pop rbx
         pop rbp
@@ -965,14 +1159,14 @@ StartDownloading:
         mov eax, dword[rax]
         add eax, -5
         cmp eax, -4
-        ja cmm_LBB20_8
+        ja cmm_LBB21_8
         push rbp
         mov rbp, rsp
         lea rax, [relay_kind]
         and dword[rax], 0
         call dl_parse_url
         test eax, eax
-        je cmm_LBB20_3
+        je cmm_LBB21_3
         call dl_refresh_deadline
         lea rcx, [start_ticks]
         mov qword[rcx], rax
@@ -980,25 +1174,25 @@ StartDownloading:
         mov qword[speed_time], rax
         and qword[speed], 0
         call dl_begin
-        jmp cmm_LBB20_7
-cmm_LBB20_8:
+        jmp cmm_LBB21_7
+cmm_LBB21_8:
         ret
-cmm_LBB20_3:
+cmm_LBB21_3:
         call dl_scheme
         cmp eax, 2
-        jne cmm_LBB20_6
+        jne cmm_LBB21_6
         lea rax, [proxy_address]
         cmp byte[rax], 0
-        je cmm_LBB20_5
-cmm_LBB20_6:
+        je cmm_LBB21_5
+cmm_LBB21_6:
         call dl_http_error
-cmm_LBB20_7:
+cmm_LBB21_7:
         pop rbp
         jmp DownloadResult
-cmm_LBB20_5:
+cmm_LBB21_5:
         lea rdi, [proxy_missing]
         call dl_fail
-        jmp cmm_LBB20_7
+        jmp cmm_LBB21_7
 MonitorProgress:
         push rbp
         mov rbp, rsp
@@ -1012,7 +1206,7 @@ MonitorProgress:
         mov eax, dword[r14]
         add eax, -5
         cmp eax, -3
-        jae cmm_LBB21_1
+        jae cmm_LBB22_1
         add rsp, 8
         pop rbx
         pop r12
@@ -1021,12 +1215,12 @@ MonitorProgress:
         pop r15
         pop rbp
         ret
-cmm_LBB21_1:
+cmm_LBB22_1:
         lea rax, [relay_reader]
         cmp qword[rax], 0
-        je cmm_LBB21_2
+        je cmm_LBB22_2
         call dl_relay_pump
-cmm_LBB21_8:
+cmm_LBB22_8:
         add rsp, 8
         pop rbx
         pop r12
@@ -1035,50 +1229,50 @@ cmm_LBB21_8:
         pop r15
         pop rbp
         jmp DownloadResult
-cmm_LBB21_2:
+cmm_LBB22_2:
         push 33
         pop r15
         lea r12, [total_read]
         push 1
         pop rbx
-cmm_LBB21_3:
+cmm_LBB22_3:
         dec r15d
-        je cmm_LBB21_8
+        je cmm_LBB22_8
         call InvisibleTimedOut
         test eax, eax
-        je cmm_LBB21_6
+        je cmm_LBB22_6
         mov edi, ebx
         call DlExit
-cmm_LBB21_6:
+cmm_LBB22_6:
         mov r13, qword[r12]
         call dl_advance
         cmp dword[r14], 4
-        jne cmm_LBB21_8
+        jne cmm_LBB22_8
         cmp qword[r12], r13
-        jne cmm_LBB21_3
-        jmp cmm_LBB21_8
+        jne cmm_LBB22_3
+        jmp cmm_LBB22_8
 ProcessButtonClick:
         push rbp
         mov rbp, rsp
         lea eax, [rdi - 7]
         cmp eax, 2
-        jb cmm_LBB22_8
+        jb cmm_LBB23_8
         cmp edi, 6
-        je cmm_LBB22_20
+        je cmm_LBB23_20
         cmp edi, 2
-        je cmm_LBB22_19
+        je cmm_LBB23_19
         cmp edi, 3
-        je cmm_LBB22_13
+        je cmm_LBB23_13
         cmp edi, 4
-        je cmm_LBB22_17
+        je cmm_LBB23_17
         cmp edi, 5
-        je cmm_LBB22_15
+        je cmm_LBB23_15
         cmp edi, 1
-        jne cmm_LBB22_23
+        jne cmm_LBB23_23
         xor edi, edi
         pop rbp
         jmp DlExit
-cmm_LBB22_8:
+cmm_LBB23_8:
         lea rax, [phase]
         mov eax, dword[rax]
         test eax, eax
@@ -1086,63 +1280,63 @@ cmm_LBB22_8:
         cmp eax, 6
         setne al
         test cl, al
-        jne cmm_LBB22_23
+        jne cmm_LBB23_23
         lea rax, [speed_test]
         cmp byte[rax], 0
-        jne cmm_LBB22_23
+        jne cmm_LBB23_23
         lea rax, [dialog_pid]
         cmp qword[rax], 0
-        jne cmm_LBB22_23
+        jne cmm_LBB23_23
         lea rax, [control_down]
         mov byte[rax], 0
         xor eax, eax
         cmp edi, 8
         sete al
         mov dword[choosing_file], eax
-        jne cmm_LBB22_21
+        jne cmm_LBB23_21
         call dl_save_as
-        jmp cmm_LBB22_22
-cmm_LBB22_13:
+        jmp cmm_LBB23_22
+cmm_LBB23_13:
         call StopDownloading
-        jmp cmm_LBB22_14
-cmm_LBB22_15:
-        lea rdi, [cmm_L_str_10]
+        jmp cmm_LBB23_14
+cmm_LBB23_15:
+        lea rdi, [cmm_L_str_12]
         lea rsi, [destination]
         call dl_launch
         test rax, rax
-        jns cmm_LBB22_23
+        jns cmm_LBB23_23
         pop rbp
         jmp dl_open
-cmm_LBB22_17:
-        lea rdi, [cmm_L_str_9]
+cmm_LBB23_17:
+        lea rdi, [cmm_L_str_11]
         lea rsi, [destination]
         call dl_launch
         test rax, rax
-        jns cmm_LBB22_23
+        jns cmm_LBB23_23
         pop rbp
         jmp dl_folder
-cmm_LBB22_19:
+cmm_LBB23_19:
         pop rbp
         jmp StartDownloading
-cmm_LBB22_20:
+cmm_LBB23_20:
         lea rax, [explicit_path]
         mov byte[rax], 0
         lea rdi, [url]
         lea rsi, [http_prefix]
         call dl_copy
-cmm_LBB22_14:
+cmm_LBB23_14:
         pop rbp
         jmp InitDownload
-cmm_LBB22_21:
+cmm_LBB23_21:
         call dl_browse
-cmm_LBB22_22:
+cmm_LBB23_22:
         test rax, rax
-        js cmm_LBB22_24
-cmm_LBB22_23:
+        js cmm_LBB23_24
+cmm_LBB23_23:
         pop rbp
         ret
-cmm_LBB22_24:
-        lea rax, [cmm_L_str_11]
+cmm_LBB23_24:
+        lea rax, [cmm_L_str_13]
         lea rcx, [message]
         mov qword[rcx], rax
         pop rbp
@@ -1159,68 +1353,68 @@ ProcessKeyPress:
         cmp ecx, 29
         setne sil
         test dl, sil
-        jne cmm_LBB23_2
-cmm_LBB23_1:
+        jne cmm_LBB24_2
+cmm_LBB24_1:
         pop rbp
         jmp MonitorProgress
-cmm_LBB23_2:
+cmm_LBB24_2:
         lea rdx, [phase]
         mov esi, dword[rdx]
         cmp ecx, 1
-        jne cmm_LBB23_4
+        jne cmm_LBB24_4
         add esi, -5
         xor eax, eax
         cmp esi, -3
         setae al
         lea edi, [2*rax + 1]
-        jmp cmm_LBB23_19
-cmm_LBB23_4:
+        jmp cmm_LBB24_19
+cmm_LBB24_4:
         test esi, esi
-        je cmm_LBB23_10
+        je cmm_LBB24_10
         cmp esi, 6
-        je cmm_LBB23_10
+        je cmm_LBB24_10
         cmp esi, 5
-        jne cmm_LBB23_1
+        jne cmm_LBB24_1
         cmp ecx, 49
-        je cmm_LBB23_17
+        je cmm_LBB24_17
         cmp ecx, 28
-        jne cmm_LBB23_20
+        jne cmm_LBB24_20
         lea rax, [speed_test]
         xor ecx, ecx
         cmp byte[rax], 0
         sete cl
         lea edi, [rcx + 2*rcx]
         add edi, 2
-        jmp cmm_LBB23_19
-cmm_LBB23_10:
+        jmp cmm_LBB24_19
+cmm_LBB24_10:
         cmp ecx, 28
-        je cmm_LBB23_15
+        je cmm_LBB24_15
         cmp ecx, 61
-        je cmm_LBB23_14
+        je cmm_LBB24_14
         cmp ecx, 60
-        jne cmm_LBB23_16
+        jne cmm_LBB24_16
         push 8
-        jmp cmm_LBB23_18
-cmm_LBB23_14:
+        jmp cmm_LBB24_18
+cmm_LBB24_14:
         push 7
-        jmp cmm_LBB23_18
-cmm_LBB23_15:
+        jmp cmm_LBB24_18
+cmm_LBB24_15:
         pop rbp
         jmp StartDownloading
-cmm_LBB23_16:
+cmm_LBB24_16:
         and dword[rdx], 0
         mov rdi, rax
         call dl_edit
         pop rbp
         jmp DrawWindow
-cmm_LBB23_17:
+cmm_LBB24_17:
         push 6
-cmm_LBB23_18:
+cmm_LBB24_18:
         pop rdi
-cmm_LBB23_19:
+cmm_LBB24_19:
         pop rbp
         jmp ProcessButtonClick
-cmm_LBB23_20:
+cmm_LBB24_20:
         pop rbp
         ret
 ProcessMouse:
@@ -1247,7 +1441,7 @@ ProcessMouse:
         and dil, dl
         and dil, sil
         cmp dil, 1
-        jne cmm_LBB24_2
+        jne cmm_LBB25_2
         shr r14d, 3
         mov edi, r14d
         call dl_position
@@ -1261,10 +1455,10 @@ ProcessMouse:
         pop r15
         pop rbp
         jmp DrawWindow
-cmm_LBB24_2:
+cmm_LBB25_2:
         lea edx, [rbx - 102]
         cmp edx, 24
-        ja cmm_LBB24_17
+        ja cmm_LBB25_17
         cmp ecx, 5
         setne sil
         lea rdx, [speed_test]
@@ -1272,49 +1466,49 @@ cmm_LBB24_2:
         test dl, dl
         setne dil
         or dil, sil
-        je cmm_LBB24_7
+        je cmm_LBB25_7
         test dl, dl
         setne dl
         lea esi, [rcx - 2]
         cmp esi, 3
         setb sil
         or sil, dl
-        je cmm_LBB24_9
-cmm_LBB24_5:
+        je cmm_LBB25_9
+cmm_LBB25_5:
         add eax, -189
         cmp eax, 148
-        ja cmm_LBB24_17
+        ja cmm_LBB25_17
         add ecx, -5
         cmp ecx, -3
         push 3
         pop rdi
         sbb edi, 0
-        jmp cmm_LBB24_27
-cmm_LBB24_7:
+        jmp cmm_LBB25_27
+cmm_LBB25_7:
         cmp r14d, 148
-        ja cmm_LBB24_11
+        ja cmm_LBB25_11
         push 5
-        jmp cmm_LBB24_26
-cmm_LBB24_9:
+        jmp cmm_LBB25_26
+cmm_LBB25_9:
         cmp r14d, 149
-        jae cmm_LBB24_13
+        jae cmm_LBB25_13
         push 8
-        jmp cmm_LBB24_15
-cmm_LBB24_11:
+        jmp cmm_LBB25_15
+cmm_LBB25_11:
         lea ecx, [rax - 189]
         cmp ecx, 148
-        ja cmm_LBB24_24
+        ja cmm_LBB25_24
         push 4
-        jmp cmm_LBB24_26
-cmm_LBB24_13:
+        jmp cmm_LBB25_26
+cmm_LBB25_13:
         lea edx, [rax - 363]
         cmp edx, 149
-        jae cmm_LBB24_5
+        jae cmm_LBB25_5
         push 7
-cmm_LBB24_15:
+cmm_LBB25_15:
         pop rdi
         call ProcessButtonClick
-cmm_LBB24_17:
+cmm_LBB25_17:
         cmp r14d, 496
         setb cl
         lea rax, [speed_test]
@@ -1326,44 +1520,44 @@ cmm_LBB24_17:
         and sil, dl
         and sil, cl
         cmp sil, 1
-        jne cmm_LBB24_23
+        jne cmm_LBB25_23
         lea ecx, [rbx - 145]
         cmp ecx, 22
-        ja cmm_LBB24_21
+        ja cmm_LBB25_21
         add eax, -5
         cmp eax, -4
-        ja cmm_LBB24_23
+        ja cmm_LBB25_23
         push 7
-        jmp cmm_LBB24_26
-cmm_LBB24_21:
+        jmp cmm_LBB25_26
+cmm_LBB25_21:
         add ebx, -168
         cmp ebx, 26
-        ja cmm_LBB24_23
+        ja cmm_LBB25_23
         lea rax, [autoclose]
         xor byte[rax], 1
         call DrawWindow
-cmm_LBB24_23:
+cmm_LBB25_23:
         add rsp, 8
         pop rbx
         pop r14
         pop r15
         pop rbp
         jmp MonitorProgress
-cmm_LBB24_24:
+cmm_LBB25_24:
         add eax, -363
         cmp eax, 148
-        ja cmm_LBB24_28
+        ja cmm_LBB25_28
         push 6
-cmm_LBB24_26:
+cmm_LBB25_26:
         pop rdi
-cmm_LBB24_27:
+cmm_LBB25_27:
         add rsp, 8
         pop rbx
         pop r14
         pop r15
         pop rbp
         jmp ProcessButtonClick
-cmm_LBB24_28:
+cmm_LBB25_28:
         add rsp, 8
         pop rbx
         pop r14
@@ -1389,10 +1583,10 @@ cmm_entry:
         mov ebx, eax
         call dl_place
         test ebx, ebx
-        je cmm_LBB25_3
+        je cmm_LBB26_3
         lea rax, [relay_reader]
         cmp qword[rax], 0
-        je cmm_LBB25_4
+        je cmm_LBB26_4
         call dl_relay_begin
         lea rcx, [start_ticks]
         mov qword[rcx], rax
@@ -1400,8 +1594,8 @@ cmm_entry:
         mov qword[speed_time], rax
         and qword[speed], 0
         call DrawWindow
-        jmp cmm_LBB25_7
-cmm_LBB25_3:
+        jmp cmm_LBB26_7
+cmm_LBB26_3:
         lea rax, [explicit_path]
         xor ecx, ecx
         mov byte[rax], cl
@@ -1413,67 +1607,67 @@ cmm_LBB25_3:
         lea rax, [phase]
         mov dword[rax], 6
         call DownloadResult
-        jmp cmm_LBB25_7
-cmm_LBB25_4:
+        jmp cmm_LBB26_7
+cmm_LBB26_4:
         lea rax, [url]
         cmp byte[rax], 0
-        je cmm_LBB25_6
+        je cmm_LBB26_6
         call dl_sync_field
         call StartDownloading
-        jmp cmm_LBB25_7
-cmm_LBB25_6:
+        jmp cmm_LBB26_7
+cmm_LBB26_6:
         push 6
         pop rdi
         call ProcessButtonClick
-cmm_LBB25_7:
+cmm_LBB26_7:
         lea r12, [dialog_pid]
         lea r13, [silent]
         xor ebx, ebx
         lea r14, [relay_reader]
         lea r15, [phase]
-cmm_LBB25_8:
+cmm_LBB26_8:
         cmp qword[r12], 0
-        je cmm_LBB25_12
+        je cmm_LBB26_12
         call dl_poll_dialog
         test eax, eax
-        je cmm_LBB25_13
+        je cmm_LBB26_13
         cmp dword[choosing_file], 0
-        je cmm_LBB25_26
+        je cmm_LBB26_26
         lea rdi, [explicit_path]
         lea rsi, [dialog_path]
         call dl_copy
-        jmp cmm_LBB25_27
-cmm_LBB25_12:
+        jmp cmm_LBB26_27
+cmm_LBB26_12:
         xor eax, eax
-        jmp cmm_LBB25_14
-cmm_LBB25_13:
+        jmp cmm_LBB26_14
+cmm_LBB26_13:
         cmp qword[r12], 0
         setne al
-cmm_LBB25_14:
+cmm_LBB26_14:
         xor ecx, ecx
         cmp byte[r13], 0
         sete cl
         lea edi, [rcx + 2*rcx]
         test al, al
         cmovne edi, ebx
-        jne cmm_LBB25_17
+        jne cmm_LBB26_17
         mov eax, dword[r15]
         add eax, -5
         cmp eax, -4
-        ja cmm_LBB25_17
+        ja cmm_LBB26_17
         mov rdx, qword[r14]
         push -1
-        jmp cmm_LBB25_19
-cmm_LBB25_17:
+        jmp cmm_LBB26_19
+cmm_LBB26_17:
         mov rdx, qword[r14]
         test rdx, rdx
-        je cmm_LBB25_20
+        je cmm_LBB26_20
         or edi, 128
         push 2
-cmm_LBB25_19:
+cmm_LBB26_19:
         pop rsi
-        jmp cmm_LBB25_21
-cmm_LBB25_20:
+        jmp cmm_LBB26_21
+cmm_LBB26_20:
         lea eax, [rdi + 2097152]
         cmp dword[r15], 4
         cmovne eax, edi
@@ -1481,36 +1675,36 @@ cmm_LBB25_20:
         push 2
         pop rsi
         mov edi, eax
-cmm_LBB25_21:
+cmm_LBB26_21:
         call dl_wait
         test rax, rax
-        js cmm_LBB25_24
+        js cmm_LBB26_24
         test al, 1
-        jne cmm_LBB25_25
+        jne cmm_LBB26_25
         test al, 2
-        jne cmm_LBB25_28
-cmm_LBB25_24:
+        jne cmm_LBB26_28
+cmm_LBB26_24:
         call MonitorProgress
-        jmp cmm_LBB25_8
-cmm_LBB25_25:
+        jmp cmm_LBB26_8
+cmm_LBB26_25:
         call ProcessKeyPress
-        jmp cmm_LBB25_8
-cmm_LBB25_26:
+        jmp cmm_LBB26_8
+cmm_LBB26_26:
         lea rdi, [save_dir]
         lea rsi, [dialog_path]
         call dl_copy
         lea rax, [explicit_path]
         mov byte[rax], 0
-cmm_LBB25_27:
+cmm_LBB26_27:
         and dword[r15], 0
         lea rax, [ready_text]
         lea rcx, [message]
         mov qword[rcx], rax
         call DrawWindow
-        jmp cmm_LBB25_8
-cmm_LBB25_28:
+        jmp cmm_LBB26_8
+cmm_LBB26_28:
         call ProcessMouse
-        jmp cmm_LBB25_8
+        jmp cmm_LBB26_8
 cmm_L_str:
         db 45,116,101,115,116,0
 cmm_L_str_1:
@@ -1530,10 +1724,14 @@ cmm_L_str_7:
 cmm_L_str_8:
         db 70,111,108,100,101,114,46,46,46,32,32,70,51,0
 cmm_L_str_9:
-        db 47,83,89,83,47,70,105,108,101,32,77,97,110,97,103,101,114,115,47,69,111,108,105,116,101,0
+        db 68,111,119,110,108,111,97,100,32,109,97,110,97,103,101,114,10,0
 cmm_L_str_10:
-        db 47,83,89,83,47,64,79,80,69,78,0
+        db 70,105,108,101,32,115,97,118,101,100,32,97,115,32,0
 cmm_L_str_11:
+        db 47,83,89,83,47,70,105,108,101,32,77,97,110,97,103,101,114,115,47,69,111,108,105,116,101,0
+cmm_L_str_12:
+        db 47,83,89,83,47,64,79,80,69,78,0
+cmm_L_str_13:
         db 67,97,110,110,111,116,32,111,112,101,110,32,116,104,101,32,100,101,115,116,105,110,97,116,105,111,110,32,100,105,97,108,111,103,46,0
 align 16
 cmm_initial:
@@ -1551,6 +1749,9 @@ netdata_received:
         align 8
 speed:
         dq 0
+        align 4
+notified_phase:
+        rb 4
         align 4
 choosing_file:
         rb 4

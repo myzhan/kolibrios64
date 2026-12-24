@@ -20,7 +20,7 @@ dword phase, relay_kind, attempt;
 qword total_read, start_ticks, speed_ticks, expected, relay_reader;
 addr message;
 char url[4096], explicit_path[4096], save_dir[4096], destination[4096], leaf_name[766];
-char speed_url[1], proxy_address[1], downloading[1], speed_done[1], progress_text[1], completed[1];
+char speed_url[1], proxy_address[1], downloading[1], speed_done[1], progress_text[1];
 char proxy_label[1], open_button[1], dir_button[1], new_button[1], cancel_button[1];
 char speed_button[1], start_button[1], speed_hint[1], speed_keys[1], save_label[1];
 char check_text[1], auto_label[1];
@@ -52,7 +52,15 @@ void dl_button(int x,const char *label) {}
 void dl_path(const char *p) {}
 void dl_text(int x,int y,dword c,addr text) {}
 void dl_format_progress(qword rate,const char *prefix) { displayed=rate; }
-void dl_notice(const char *text,dword icon) {}
+const word clip_cp866_map[128]={[0]=0x410};
+static DownloadNotice posted;
+static int notices;
+void dl_post_notice(const DownloadNotice *request) {
+    assert(request->flags==4 && request->length<=137);
+    memcpy(&posted,request,20+request->length);
+    posted.text[posted.length]=0;
+    notices++;
+}
 
 int main(void) {
     assert(!HandleParam("-i |file"));
@@ -102,6 +110,32 @@ int main(void) {
     total_read=32768;
     DrawStatus();
     assert(displayed==8);
+
+    NotifyResult();
+    assert(!notices);
+    speed_test=0;
+    strcpy(destination,"/Downloads/1_А中.txt");
+    NotifyResult();
+    assert(notices==1 && posted.icon==10);
+    assert(!strcmp((char *)posted.text,"Download manager\nFile saved as /Downloads/1_\200?.txt"));
+    memset(destination,'x',4000);
+    strcpy(destination+4000,".zip");
+    NotifyResult();
+    assert(posted.length<256);
+    phase=FAILED;
+    message=(addr)"Disk full.";
+    NotifyResult();
+    assert(notices==2 && posted.icon==2);
+    assert(!strcmp((char *)posted.text,"Download manager\nDisk full."));
+    silent=1;
+    NotifyResult();
+    silent=0;
+    relay_kind=1;
+    NotifyResult();
+    relay_kind=0;
+    image_action='i';
+    NotifyResult();
+    assert(notices==2);
     return 0;
 }
 '''
@@ -120,7 +154,7 @@ def main():
         subprocess.run(['clang', '-O2', '-ffunction-sections', strip, source, '-o', probe],
                        check=True)
         subprocess.run([probe], check=True)
-    print('PASS: DL hidden deadline, commit guard, rolling speed and final average')
+    print('PASS: DL hidden deadline, commit guard, rolling speed, final average and download notices')
 
 
 if __name__ == '__main__':
