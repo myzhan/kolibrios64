@@ -20,7 +20,7 @@ int legal_move(int from,int to)
     if(kind==3)return adx==ady&&clear_path(fx,fy,tx,ty);
     if(kind==4)return (dx==0||dy==0)&&clear_path(fx,fy,tx,ty);
     if(kind==5)return (adx==ady||dx==0||dy==0)&&clear_path(fx,fy,tx,ty);
-    if(kind==6&&ady==0&&adx==2&&!moved[from]&&((side&&fy==7)||(!side&&fy==0))){int rook=dx>0?from+3:from-4;return board[rook]==(side?4:10)&&!moved[rook]&&clear_path(fx,fy,tx,ty);}
+    if(kind==6&&ady==0&&adx==2&&!q&&!moved[from]&&((side&&fy==7)||(!side&&fy==0))){int rook=dx>0?from+3:from-4;return board[rook]==(side?4:10)&&!moved[rook]&&clear_path(fx,fy,tx,ty);}
     return adx<=1&&ady<=1;
 }
 void reset_board()
