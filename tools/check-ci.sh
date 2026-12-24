@@ -574,6 +574,7 @@ case ${1:-} in
         run_check liza-native python3 -B user/liza/check.py
         run_check notes-native python3 -B user/notes/check.py
         run_check scc-native python3 -B user/scc/check.py
+        run_check bbench-native python3 -B user/bbench/check.py
         run_check chip8_model python3 tests/stage2-app/chip8_model.py
         run_check image-runs python3 tests/stage2-blk/check-image-runs.py
         run_check native-fasm python3 tests/stage2-app/check-native-fasm.py

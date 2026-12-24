@@ -61,6 +61,7 @@ int t_count;
 #define RegisterTest(sect,name,unit,ref,fn) RegisterMetric(sect,name,unit,ref,fn,# ref)
 void RegisterMetric(dword sect, const char *name, const char *unit, dword ref, addr fn, const char *symbol)
 {
+    if (t_count>=N) return;
     t_ref_name[t_count] = symbol;
 	t_sect [t_count] = sect;
 	t_name [t_count] = name;
@@ -141,7 +142,7 @@ void RunOne(int i)
     qword raw = ((qword (*)(void))t_fn[i])();
     t_raw[i] = raw;
     t_done[i] = raw ? 1 : 2;
-    t_score[i] = raw*1000/t_ref[i];
+    t_score[i] = t_ref[i] ? raw*1000/t_ref[i] : 0;
 }
 
 // Preserve K64's integer floor of the geometric mean.

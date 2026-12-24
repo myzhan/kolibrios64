@@ -3,6 +3,8 @@ RegisterMetric:
         push rbp
         mov rbp, rsp
         movsxd rax, dword[t_count]
+        cmp rax, 16
+        jg cmm_LBB0_2
         lea r10, [t_ref_name]
         mov qword[r10 + 8*rax], r9
         lea r9, [t_sect]
@@ -23,6 +25,7 @@ RegisterMetric:
         mov byte[rax + rcx], 0
         inc eax
         mov dword[t_count], eax
+cmm_LBB0_2:
         pop rbp
         ret
 SectionRan:
@@ -1508,18 +1511,23 @@ RunOne:
         movsxd rbx, edi
         lea rax, [t_fn]
         call qword[rax + 8*rbx]
-        lea rcx, [t_raw]
-        xor edx, edx
-        cmp rax, 1
+        mov rcx, rax
+        lea rax, [t_raw]
+        mov qword[rax + 8*rbx], rcx
+        xor eax, eax
+        cmp rcx, 1
+        mov edx, 0
         adc dl, 1
-        mov qword[rcx + 8*rbx], rax
-        lea rcx, [t_done]
-        mov byte[rbx + rcx], dl
-        imul rax, rax, 1000
-        lea rcx, [t_ref]
-        mov ecx, dword[rcx + 4*rbx]
+        lea rsi, [t_done]
+        mov byte[rbx + rsi], dl
+        lea rdx, [t_ref]
+        mov esi, dword[rdx + 4*rbx]
+        test rsi, rsi
+        je cmm_LBB39_2
+        imul rax, rcx, 1000
         xor edx, edx
-        div rcx
+        div rsi
+cmm_LBB39_2:
         lea rcx, [t_score]
         mov qword[rcx + 8*rbx], rax
         add rsp, 8
@@ -3450,12 +3458,12 @@ align 8
 cmm_constructors:
 cmm_constructors_end:
 virtual at CMM_DATA
-        align 16
-t_ref_name:
-        rb 136
         align 4
 t_count:
         dd 0
+        align 16
+t_ref_name:
+        rb 136
         align 16
 t_sect:
         rb 68
