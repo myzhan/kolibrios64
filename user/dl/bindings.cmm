@@ -7,6 +7,7 @@ extern byte control_down, select_all;
 extern dword phase, relay_kind, cursor;
 extern qword total_read, start_ticks, dialog_pid, relay_reader;
 extern addr message;
+extern char completed[];
 
 extern long dl_wait(dword mask, long timeout, qword reader);
 extern int dl_press(void);
@@ -40,4 +41,5 @@ extern dword dl_position(int column);
 extern qword dl_read_key(void);
 extern void dl_edit(qword key);
 extern qword dl_ticks(void);
+extern void dl_notice(const char *text, dword icon);
 extern qword dl_scale(qword value, qword factor, qword divisor);

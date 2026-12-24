@@ -100,6 +100,7 @@ void CompleteDownload()
 void DownloadResult()
 {
     if (phase==FAILED && silent) DlExit(1);
+    if (phase==FAILED && !silent) dl_notice((const char *)message, 2);
     if (phase==COMPLETE) CompleteDownload();
     DrawWindow();
 }
