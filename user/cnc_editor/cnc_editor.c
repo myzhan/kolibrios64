@@ -9,7 +9,8 @@ enum { L=209,T=35,MAX_IMAGE=4096 };
 #define PH (H-T-6)
 #define ROWS ((PH-32)/16)
 extern long native_call(long,long,long,long,long),load_bounded(const char *,void *,long);
-extern unsigned long block_pointer(void);
+extern unsigned long block_pointer(void),scroll_sample(void);
+extern int latest_text(char *);
 extern int key_event(void),modifiers(void),encode_png(U *,int,int);
 extern void present(int,int);
 extern const Byte *glyphs(void);
@@ -19,11 +20,12 @@ extern double sine(double);
 typedef struct {
     NcDocument doc; NcRow clipboard[1024];
     int index[NC_MAX_ROWS+1];
-    char source[NC_MAX_BYTES],scratch[NC_MAX_BYTES],clip[4096];
+    char source[NC_MAX_BYTES],scratch[NC_MAX_BYTES],clip[4097];
 } Memory;
 static Memory *m;
 static NcDocument *doc;
 #include "../common/resize.h"
+static int pending=-1,quit_requested;
 static int overview,groups,cnc_group,top,used,numbers=1,active=-1,dirty;
 static double cnc_scale,cnc_cx,cnc_cy,lo[2],hi[2],density=11.81102362204724;
 static const char *notice="";
@@ -282,6 +284,7 @@ static void optimize(void) {
     }
 }
 static void erase(void) {
+    if(selected()==cnc_end()-first()) {notice="Keep at least one point";return;}
     int n=first(),last=cnc_end();
     for(int i=n;i<doc->count;i++)
         if(i>=last || !doc->row[i].selected) doc->row[n++]=doc->row[i];
@@ -306,7 +309,9 @@ static void copy(void) {
     if(n) notice=native_call(13,6,(long)m->clip,n,0)<0?"Copy failed":"Copied";
 }
 static void insert(const char *p,int len) {
-    if(len<=0 || len>4096) return;
+    if(len<=0) {notice="No clipboard text";return;}
+    if(len>4096) {notice="Clipboard text too large";return;}
+    if(!p[len-1]) len--;
     // Validate the entire clipboard before moving any existing points.
     NcRow *rows=m->clipboard;
     int count=0;
@@ -325,7 +330,6 @@ static void insert(const char *p,int len) {
         notice="No room for points";return;
     }
     int at=cnc_end();
-    for(int i=first();i<cnc_end();i++) if(doc->row[i].selected) at=i+1;
     select_all(0);
     for(int i=doc->count;i>at;i--) doc->row[i+count-1]=doc->row[i-1];
     for(int i=0;i<count;i++) {
@@ -440,7 +444,15 @@ static void draw(void) {
     }
     if(dirty && W>=580) text(W-68,11,"Modified",0x882211);
     tree();view();
-    if(dialog) {
+    if(pending>=0) {
+        int x=form_x(),y=(H-74)/2;
+        box(x-5,y,258,74,0x34455e);
+        box(x-4,y+1,256,72,0xeeeeee);
+        text(x+8,y+12,"Save changes before continuing?",0);
+        button(x,y+37,72,"Save",1);
+        button(x+80,y+37,78,"Discard",0);
+        button(x+166,y+37,82,"Cancel",0);
+    } else if(dialog) {
         int x=form_x(),y=form_y(),rows=form_rows(),first_row=form_start();
         int bottom=y+30+23*rows+6;
         box(x-8,y-2,264,bottom-y+26,0x34455e);
@@ -464,7 +476,7 @@ static void draw(void) {
     draw_grip();
     present(W,H);
 }
-static void tool(int id) {
+static void perform(int id) {
     notice="";
     if(overview && id>=4 && id<=16) {notice="Choose a command in the tree";return;}
     switch(id) {
@@ -478,20 +490,59 @@ static void tool(int id) {
     case 9: case 10: case 11: case 12: align_points(id);break;
     case 13: optimize();break;
     case 14: copy();break;
-    case 15: insert(m->clip,native_call(13,5,native_call(13,4,0,0,0)-1,(long)m->clip,4096));break;
+    case 15: insert(m->clip,latest_text(m->clip));break;
     case 16: erase();break;
     case 17: fit();break;
     case 18: export_png();break;
     case 19: prompt(4);break;
+    case 20: quit_requested=1;break;
     }
 }
-static void zoom(int in) {
-    if(in && cnc_scale<10000) cnc_scale*=1.25;
-    if(!in && cnc_scale>0.00001) cnc_scale*=0.8;
+static void tool(int id) {
+    if(dirty && (id==0 || id==1 || id==20)) {
+        pending=id;
+        notice="";
+    } else perform(id);
+}
+static void confirm(int choice) {
+    int id=pending;
+    pending=-1;
+    if(choice==2) return;
+    if(!choice) {
+        save();
+        if(dirty) return;
+    }
+    // Opening/creating may still be cancelled. Only a successful replacement
+    // should discard the existing document or change its dirty flag.
+    perform(id);
+}
+static void zoom(int in,int x,int y) {
+    double old=cnc_scale;
+    if(in && cnc_scale<10000) cnc_scale*=1.25992105;
+    if(!in && cnc_scale>0.00001) cnc_scale/=1.25992105;
+    double delta=1/old-1/cnc_scale;
+    cnc_cx+=(x-PW/2)*delta;
+    cnc_cy-=(y-PH/2)*delta;
+}
+static void wheel(void) {
+    unsigned long sample=scroll_sample();
+    int n=(int)sample,x=(sample>>32)&65535,y=sample>>48;
+    if(dialog || pending>=0 || !n) return;
+    if(x>=9 && x<205 && y>=T && y<T+PH) {
+        top=clamp(top+n,groups>ROWS?groups-ROWS:0);
+    } else if(x>=L && x<L+PW && y>=T && y<T+PH) {
+        for(int i=0;i<32 && n;i++,n+=n<0?1:-1) zoom(n<0,x-L,y-T);
+    }
 }
 static int keyboard(void) {
     int key=key_event(),scan=(key>>8)&255,ch=key&255;
     notice="";
+    if(pending>=0) {
+        if(scan==1) confirm(2);
+        else if(scan==28 || scan==31) confirm(0);
+        else if(scan==32) confirm(1);
+        return 1;
+    }
     if(dialog) {
         char *s=cnc_input[field];
         int n=0;
@@ -513,7 +564,7 @@ static int keyboard(void) {
         if(scan==30 && !overview) select_all(1);
         if(scan==46) tool(14);
         if(scan==47) tool(15);
-    } else if(scan==1) return 0;
+    } else if(scan==1) tool(20);
     else if(scan==60) tool(2);
     else if(scan==61) tool(1);
     else if(scan==28) tool(6);
@@ -522,7 +573,7 @@ static int keyboard(void) {
     else if(scan==73 || scan==81) focus((overview?-1:cnc_group)+(scan==73?-1:1));
     else if(!overview && (scan==72 || scan==75)) select_one(active<0?cnc_end()-1:active-1);
     else if(!overview && (scan==77 || scan==80)) select_one(active<0?first():active+1);
-    else if(scan==12 || scan==13) zoom(scan==13);
+    else if(scan==12 || scan==13) zoom(scan==13,PW/2,PH/2);
     return 1;
 }
 static int dragging,sx,sy;
@@ -534,10 +585,8 @@ static int pointer(void) {
     if(dragging && !(flags&768)) {
         if(dragging==2) {
             cnc_cx-=(x-sx)/cnc_scale;cnc_cy+=(y-sy)/cnc_scale;sx=x;sy=y;
-            if(!(flags&2)) dragging=0;
-        } else {
+        } else if(dragging==1) {
             if(flags&1) return 0;
-            dragging=0;
             for(int i=first();i<cnc_end();i++) {
                 double a=px(i)+L,b=py(i)+T;
                 if(a>=(sx<x?sx:x)-3 && a<=(sx>x?sx:x)+3 &&
@@ -545,12 +594,23 @@ static int pointer(void) {
                     doc->row[i].selected^=1;active=i;
                 }
             }
+        } else if(groups>ROWS) {
+            top=clamp((y-T-24)*(groups-ROWS)/(PH-48),groups-ROWS);
         }
+        if(!(flags&1)) dragging=0;
         return 1;
     }
     if(!(flags&768)) return 0;
     notice="";dragging=0;
-    if(dialog) {
+    if((flags&512) && (pending>=0 || dialog || x<L || y<T)) return 0;
+    if(pending>=0) {
+        x-=form_x();y-=(H-74)/2;
+        if(y>=37 && y<58 && x>=0 && x<248) {
+            if(x<72) confirm(0);
+            else if(x>=80 && x<158) confirm(1);
+            else if(x>=166) confirm(2);
+        }
+    } else if(dialog) {
         x-=form_x();y-=form_y();
         int bottom=36+23*form_rows();
         if(dialog<=2 && y>=0 && y<21 && x>=0 && x<248) prompt(x<121?1:2);
@@ -566,15 +626,29 @@ static int pointer(void) {
             if(x>=toolx(i) && x<toolx(i)+21) {tool(i);break;}
     } else if(x>=189 && x<205 && y>=T && groups>ROWS) {
         int n=groups-ROWS;
-        top=clamp(y<T+16?top-1:y>T+PH-16?top+1:(y-T-16)*n/(PH-32),n);
+        if(y<T+16 || y>=T+PH-16) top=clamp(top+(y<T+16?-1:1),n);
+        else {top=clamp((y-T-24)*n/(PH-48),n);dragging=3;}
     } else if(x>=9 && x<189 && y>=T+16 && y<T+32) {
         focus(-1);
     } else if(x>=9 && x<189 && y>=T+32 && y<T+PH) {
         int g=top+(y-T-32)/16;
         if(g<groups && g<top+ROWS) focus(g);
     } else if(x>=L && x<L+PW && y>=T && y<T+PH) {
-        sx=x;sy=y;dragging=(flags&512) || overview?2:1;
-        if(dragging==1 && !(modifiers()&7)) select_all(0);
+        if(flags&256) {
+            sx=x;sy=y;
+            int keys=modifiers();
+            dragging=!overview && (keys&4)?1:2;
+            if(dragging==1 && !(keys&3)) select_all(0);
+        }
+        else if(!overview) {
+            if(!(modifiers()&3)) select_all(0);
+            for(int i=first();i<cnc_end();i++) {
+                if(absval(px(i)+L-x)+absval(py(i)+T-y)<=7) {
+                    doc->row[i].selected^=1;
+                    active=i;
+                }
+            }
+        }
     }
     return 1;
 }
@@ -584,10 +658,11 @@ void cnc_main(const char *arg) {
     m=(Memory *)base;doc=&m->doc;
     nc_parse(doc,m->source,0);
     rebuild(-1);cnc_load(arg);
+    native_call(13,72,1,0,0);
     int refresh=1;
-    for(;;) {
+    while(!quit_requested) {
         if(refresh) draw();
-        long event=native_call(15,15|(retry_resize?0:RESIZE_EVENT),dragging?1:retry_resize?25:-1,0,0);
+        long event=native_call(15,31|(retry_resize?0:RESIZE_EVENT),dragging?1:retry_resize?25:-1,0,0);
         if(event<0) break;
         refresh=event&9;
         if(((event&RESIZE_EVENT) || retry_resize) && resize_canvas()) {
@@ -598,10 +673,13 @@ void cnc_main(const char *arg) {
             refresh=1;
         }
         if((event&1) && !keyboard()) break;
-        if(event&8) {
-            int wheel=native_call(13,50,0,0,0);
-            if(!dialog) zoom(wheel<0);
+        if(event&16) {
+            dragging=dialog=0;
+            tool(20);
+            refresh=1;
+            continue;
         }
+        if(event&8) wheel();
         if((event&6) || dragging) refresh|=pointer();
     }
 }

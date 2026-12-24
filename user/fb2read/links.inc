@@ -119,11 +119,13 @@ read_attributes:
         lea     rdi, [stack_kind]
         cmp     dword [rdi+rax*4], TAG_LINK
         jne     .next
+        lea     rdi,[stack_link]
+        cmp     dword [rdi+rax*4],0      ; one href per anchor
+        jne     .bad
         mov     ecx, [link_count]
         cmp     ecx, MAX_LINKS
         jae     .next
         inc     dword [link_count]
-        lea     rdi, [stack_link]
         lea     edx, [rcx+1]
         mov     [rdi+rax*4], edx
         imul    ecx, 24
@@ -255,17 +257,41 @@ follow_link:
         dec     edx
         jmp     .anchor
 .found:
-        call    mark_visited
+        call    visit_target
         mov     eax, [r13+12]
         jmp     jump_offset
 .done:
+        ret
+
+; Like DOM.setVisited, update every reference to the same destination.
+; Compare exact bounded href spans and keep local and web targets separate.
+visit_target:
+        mov     r8,r12
+        mov     r9d,[link_count]
+        lea     r12,[links]
+.next:
+        mov     al,[r8+22]
+        cmp     al,[r12+22]
+        jne     .skip
+        mov     ecx,[r8+8]
+        cmp     ecx,[r12+8]
+        jne     .skip
+        mov     rsi,[r8]
+        mov     rdi,[r12]
+        repe cmpsb
+        jne     .skip
+        call    mark_visited
+.skip:
+        add     r12,24
+        dec     r9d
+        jnz     .next
         ret
 
 mark_visited:
         mov     eax, [r12+12]
         mov     ecx, [r12+16]
         sub     ecx, eax
-        jz      .done
+        jbe     .done
         mov     rdi, [style_ptr]
         add     rdi, rax
 .mark:
@@ -315,6 +341,6 @@ open_browser:
         lea     rdx,[browser_url]
         syscall
         test    rax,rax
-        jg      mark_visited
+        jg      visit_target
 .done:
         ret

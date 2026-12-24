@@ -9,6 +9,7 @@ include '../common/window.inc'
 include '../common/events.inc'
 include '../common/screen.inc'
 include '../common/system.inc'
+include '../common/clipboard.inc'
 FILE_DIALOG_LONG = 1
 FILE_DIALOG_FILTERED = 1
 include '../common/image-record.inc'
@@ -68,6 +69,50 @@ block_pointer:
         mov     eax,eax
         shl     rdx,32
         or      rax,rdx
+        ret
+scroll_sample:
+        mov     edi,SYSTEM_POINTER_SCROLL
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     eax,eax
+        shl     rdx,32
+        or      rax,rdx
+        ret
+
+; Walk one clipboard revision backwards, skipping images and file lists.
+; Read one extra byte so a truncated text slot can never be pasted.
+latest_text:
+        push    rbx
+        push    r12
+        push    r13
+        mov     rbx,rdi
+        mov     edi,SYSTEM_CLIP_COUNT
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     r12,rax
+        mov     r13,rdx
+.next:
+        dec     r12
+        js      .empty
+        mov     edi,SYSTEM_CLIP_SNAPSHOT
+        mov     rsi,r12
+        mov     rdx,rbx
+        mov     r10d,4097
+        mov     r8,r13
+        xor     r9d,r9d
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      .out
+        cmp     edx,CLIPBOARD_TEXT
+        jne     .next
+        jmp     .out
+.empty:
+        xor     eax,eax
+.out:
+        pop     r13
+        pop     r12
+        pop     rbx
         ret
 choose_model:
         push    rbx

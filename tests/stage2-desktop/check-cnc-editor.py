@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import runpy
 import sys
+import time
 from PIL import Image
 
 h=runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
@@ -67,9 +68,40 @@ d.key('ret')
 d.wait('coordinates',lambda f:pixel(f,402,110)==(32,88,173))
 d.key('2')
 d.key('ret')
+d.key('esc')
+d.wait('confirm unsaved edits',lambda f:pixel(f,177,195)==(179,211,255))
+d.key('esc')
+d.wait('cancel close',lambda f:plot(f).count(blue)>900)
 d.key('f2')
 raw=save('draw.nc')
 assert b'G1 F100 Z0\r\nX2 Y0\r\nX10 Y0\r\nX10 Y10\r\nX0 Y10\r\nX0 Y0\r\n' in raw,raw
+# Paste always appends to the end of the active contour. Deleting the
+# appended point must restore the original edited path exactly.
+d.key('ctrl-c')
+d.key('ctrl-v')
+d.key('ctrl-a')
+d.key('delete')
+d.key('f2')
+pasted=save('paste.nc')
+assert pasted==raw.replace(b'X0 Y0\r\nG0 M5',b'X0 Y0\r\nX2 Y0\r\nG0 M5') and pasted!=raw,pasted
+d.key('left')
+d.key('delete')
+d.key('f2')
+assert save('undo.nc')==raw
+# Right-click selects the edited first point. Left drag pans without
+# changing that selection. Home restores the fitted world coordinates.
+d.move(349,449)
+for state in (2,0):
+    h['runtime']['monitor'](d.art,f'mouse_button {state}')
+    time.sleep(.15)
+d.move(970,675)
+red=(255,34,0)
+d.wait('right-click point',lambda f:pixel(f,304,370)==red)
+d.drag((435,277),(469,245))
+d.move(970,675)
+d.wait('left drag pan',lambda f:pixel(f,338,338)==red)
+d.key('home')
+d.wait('recenter selected point',lambda f:pixel(f,304,370)==red)
 d.drag((638,460),(838,560))
 d.move(970,675)
 d.wait('expanded plot and grip',lambda f:
@@ -95,4 +127,4 @@ d.wait('return to object',lambda f:plot(f).count(navy)>1000)
 d.key('f2')
 assert save('copy.nc')==(h['ROOT']/'user/cnc_editor/kolibri.NC').read_bytes()
 d.key('esc')
-print('PASS CNC editor, resize, rectangle, coordinate edit, PNG export and stock NC round trip')
+print('PASS CNC editor, resize, coordinate edit, close guard, paste, deletion, mouse pan/selection, PNG and NC round trip')

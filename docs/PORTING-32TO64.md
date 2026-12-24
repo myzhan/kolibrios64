@@ -5463,7 +5463,7 @@ APP+ 的 Guide 使用原版 [俄文手册](../../kolibrios/data/ru_RU/docs/guide
 
 ## 532. CNC_editor 轨迹编辑器
 
-APP+ 的 CncEditor 和 Files 的 .NC 关联都启动原生 64 位程序。窗口使用 [原版](../../kolibrios/programs/other/cnc_editor/) 的工具栏和树节点图标，随程序安装示例 `/KOLIBRIOS/UTILS/CNC_EDITOR/KOLIBRI.NC`。打开文件时显示整体轮廓，点左侧蓝色节点切换到单段，点击 CNC 返回全图。滚轮缩放，右键拖动平移，Home 重新居中。
+APP+ 的 CncEditor 和 Files 的 .NC 关联都启动原生 64 位程序。窗口使用 [原版](../../kolibrios/programs/other/cnc_editor/) 的工具栏和树节点图标，随程序安装示例 `/KOLIBRIOS/UTILS/CNC_EDITOR/KOLIBRI.NC`。打开文件时显示整体轮廓，点左侧蓝色节点切换到单段，点击 CNC 返回全图。左键拖动平移，右键选点，Shift+右键多选，Ctrl+左键框选，滚轮以指针为中心缩放，Home 重新居中。
 
 单段模式支持框选、方向键逐点选择、Enter 编辑坐标、对齐、调整顺序、选中近似共线点和 Delete 删除。Ctrl+N 创建圆形或矩形，Ctrl+O 打开，Ctrl+S 另存为。PNG 按整幅图的边界及每毫米像素数输出，使用与 KIV 共用的编码器。参数窗口在客户区内显示。
 
@@ -9171,6 +9171,12 @@ Almaz 使用原版地图、精灵和关卡逻辑，修正末关完成后回到�
 ## 1114. HTTP POST 与应用回归
 
 HTTP POST 示例在 QEMU 中使用 user-mode virtio 网卡连接本地 HTTP peer，验证 GET cookie、固定 form-urlencoded 正文、302 通知、403 拒绝后不发送 POST 以及长网址分页。ELIZA、PITON、LIBMPG123 和 HTTPPOST 的 QEMU 检查已加入 `tools/check-ci.sh`，测试均以原生 K64 产物为输入。
+
+## 1115. FB2 Reader 与 CNC Editor
+
+FB2 Reader 支持通过配置的浏览器打开 HTTP 和 HTTPS 链接，解码 XML 查询参数，拒绝本地文件和含控制字符的网址。同一目标的链接共享访问状态。QEMU 通过测试浏览器检查收到的参数，覆盖滚轮、缩放定位和重开后的历史记录。浏览器联网能力另行验证。
+
+CNC Editor 的鼠标操作见第 532 节。粘贴将坐标追加到当前段末尾，每段至少保留一个点。新建、打开或关闭前可保存、放弃或取消。定向测试覆盖剪贴板、鼠标定位、取消关闭、PNG 导出与 NC 文件保存后重读。
 
 ---
 
