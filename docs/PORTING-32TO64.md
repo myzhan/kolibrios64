@@ -9608,3 +9608,11 @@ Dicty 的换行结果和语音缓冲区现在限制在固定数组范围内，�
 ## 1197. C-- 应用核心同步
 
 重新运行无组装的 C-- 应用生成流程。除 KolibriN10 安装器核心因生成器输出变化而刷新外，其余已移植应用核心均保持不变。该流程没有启动 fasm2 组装、镜像构建或 QEMU。
+
+## 1198. 全量 fasm2 组装和 Ventoy 镜像
+
+全量运行 `./build_fasm2.sh --no-image` 成功完成所有应用、库、驱动、UEFI 启动器和内核的 fasm2 组装。随后使用 `tools/build-ventoy-image.py` 生成 `build/fasm2/KolibriOS64.img`，镜像大小约 91 MiB。
+
+## 1199. QEMU UEFI 启动核验
+
+使用生成的 Ventoy 镜像、EDK II x86-64 固件和 2 个虚拟 CPU 直接启动 QEMU。串口依次报告 `K64-BOOT-OK`、`K64-GUI-OK`、`K64-INPUT-OK`、`K64-DESKTOP-OK`、`K64-FS-OK`、`K64-APP-OK`、`K64-SMP-APP-OK` 以及 `K64-FOUNDATION-OK`。本轮确认了 UEFI 启动、桌面、输入、FAT32、应用装载和双核 SMP 路径。
