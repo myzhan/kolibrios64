@@ -18,7 +18,7 @@ static struct {
     ZipMember *table;
     ZipRow rows[ZIP_MAX];
     unsigned count,used,at,top,prefix,confirm,pending,index,done,changed;
-    unsigned locked,checking,retry,entered,chars;
+    unsigned locked,checking,retry,entered,chars,mask_mode;
     char secret[PATH_LIMIT];
     long bytes;
     char path[PATH_LIMIT];
@@ -105,7 +105,7 @@ static void zip_open_selected(void) {
     dialog=ZIP_BROWSER;
     arc.count=count;
     arc.path[0]=0;
-    arc.prefix=arc.pending=arc.confirm=arc.changed=arc.done=0;
+    arc.prefix=arc.pending=arc.mask_mode=arc.confirm=arc.changed=arc.done=0;
     zip_list();
     status=0;
 }
@@ -179,6 +179,18 @@ static void zip_key(unsigned raw,unsigned mods,unsigned ch) {
         return;
     }
     status=0;
+    if (arc.mask_mode) {
+        if (raw==1) arc.mask_mode=0;
+        else if (raw==0x1c || raw==0x11c) {
+            for (unsigned i=0;i<arc.used;i++) {
+                ZipRow *row=arc.rows+i;
+                if (match_mask_range(zip_leaf(*row),row->len,prompt))
+                    row->mark=arc.mask_mode==SELECT_MASK;
+            }
+            arc.mask_mode=0;
+        } else edit_mask(raw,ch,mods);
+        return;
+    }
     if (arc.confirm) {
         if (raw==1) {zip_forget();arc.confirm=0;return;}
         if (raw==0x1c || raw==0x11c) {
@@ -204,10 +216,19 @@ static void zip_key(unsigned raw,unsigned mods,unsigned ch) {
     if (raw==1 || raw==0x44) {zip_leave();return;}
     if (raw==0x0e) {
         if (!arc.prefix) {zip_leave();return;}
-        --arc.prefix;
+        unsigned end=--arc.prefix;
         while (arc.prefix && arc.path[arc.prefix-1]!='/') --arc.prefix;
-        arc.path[arc.prefix]=0;
         zip_list();
+        // Match the directory just left before truncating its path.
+        for (unsigned i=0;i<arc.used;i++) {
+            ZipRow row=arc.rows[i];
+            if (row.dir && row.len==end-arc.prefix &&
+                zip_prefix(zip_leaf(row),arc.path+arc.prefix,row.len)) {
+                zip_move(i);
+                break;
+            }
+        }
+        arc.path[arc.prefix]=0;
         return;
     }
     if (!arc.used) return;
@@ -222,12 +243,15 @@ static void zip_key(unsigned raw,unsigned mods,unsigned ch) {
         arc.path[arc.prefix++]='/';arc.path[arc.prefix]=0;
         zip_list();
     } else if (raw==0x152 || raw==0x52) {r->mark^=1;zip_move(1);}
-    else if (raw==0x37 || ((mods&CTRL) && raw==0x1e)) {
-        for (unsigned i=0;i<arc.used;i++) arc.rows[i].mark=raw==0x37?!arc.rows[i].mark:1;
+    else if (raw==0x4e || raw==0x4a) {
+        begin_edit("*",0);
+        arc.mask_mode=raw==0x4e?SELECT_MASK:UNSELECT_MASK;
+    } else if (raw==0x37 || raw==0x137 || ((mods&CTRL) && raw==0x1e)) {
+        for (unsigned i=0;i<arc.used;i++) arc.rows[i].mark=(raw&255)==0x37?!arc.rows[i].mark:1;
     } else if (raw==0x3f || raw==0x1c || raw==0x11c) zip_select();
 }
 static void zip_click(int packed) {
-    if (packed<0 || arc.confirm || arc.pending) return;
+    if (packed<0 || arc.mask_mode || arc.confirm || arc.pending) return;
     unsigned x=packed&65535,y=(unsigned)packed>>16;
     if (y>=FOOTER_Y) {zip_key(x<WIDTH/2?0x3f:1,0,0);return;}
     if ((x>=WIDTH/2)!=active) return;
@@ -266,9 +290,10 @@ static void paint_archive(void) {
     if (arc.pending) {
         ft_append(ft_number(label,arc.done)," extracted. Esc stops after the current member.");
         kfm_text(8,HEIGHT-35,YELLOW,arc.checking?"Checking encrypted entries. Esc cancels.":label);
-    } else kfm_text(8,HEIGHT-35,YELLOW,status?status:"Enter Open   Backspace Parent   Ins Mark   Ctrl+A All");
+    } else kfm_text(8,HEIGHT-35,YELLOW,status?status:"Enter Open  Backspace Parent  Ins Mark  +/- Mask  Ctrl+A All");
     kfm_text(8,FOOTER_Y,CYAN,"F5 Extract to other panel");
     kfm_text(WIDTH/2,FOOTER_Y,CYAN,"Esc Close ZIP");
+    if (arc.mask_mode) paint_mask(label,arc.mask_mode);
     if (arc.confirm) {
         kfm_box(dialog_x(),dialog_y(),DIALOG_W,DIALOG_H,PANEL);
         dialog_text(16,20,TITLE,"Extract selected paths, keeping ZIP subdirectories?");

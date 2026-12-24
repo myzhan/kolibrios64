@@ -103,6 +103,18 @@ static void panel(unsigned side) {
     kfm_text(x+22,HEIGHT-52,marked?YELLOW:CYAN,line);
 }
 
+static void paint_mask(char *line,unsigned mode) {
+    kfm_box(dialog_x(),dialog_y(),DIALOG_W,DIALOG_H,PANEL);
+    dialog_text(16,16,TITLE,mode==SELECT_MASK?"Select by mask":"Deselect by mask");
+    paint_far_field(line);
+    dialog_text(16,90,MUTED,"Example: *.asm,*.inc|template.asm;test[0-9].inc");
+    dialog_text(16,130,MUTED,edit_error?edit_error:"Enter confirms. Esc cancels.");
+}
+static void edit_mask(unsigned raw,unsigned ch,unsigned mods) {
+    if ((mods&CTRL) && name_shortcut(raw)) return;
+    if ((mods&SHIFT) && move_editor(raw,1)) return;
+    edit_name(raw,ch);
+}
 #include "archive.h"
 #include "quick-find.h"
 #include "find-files.h"
@@ -154,11 +166,7 @@ static void far_paint(void) {
             for (unsigned i=0;i<sizeof far_help/sizeof *far_help;i++)
                 dialog_text(14,16+i*21,TEXT,far_help[i]);
         } else if (dialog==SELECT_MASK || dialog==UNSELECT_MASK) {
-            kfm_box(dialog_x(),dialog_y(),DIALOG_W,DIALOG_H,PANEL);
-            dialog_text(16,16,TITLE,dialog==SELECT_MASK?"Select by mask":"Deselect by mask");
-            paint_far_field(line);
-            dialog_text(16,90,MUTED,"Example: *.asm,*.inc|template.asm;test[0-9].inc");
-            dialog_text(16,130,MUTED,edit_error?edit_error:"Enter confirms. Esc cancels.");
+            paint_mask(line,dialog);
         } else if (dialog==FILE_ACTIONS) paint_actions();
         else if (dialog==FIND_FILES) paint_query();
         else paint_dialog();
@@ -194,9 +202,7 @@ static int panel_key(unsigned raw,unsigned ch,unsigned mods) {
         else if (raw==0x1c || raw==0x11c) {
             apply_mask(p,prompt,dialog==SELECT_MASK);
             dialog=BROWSE;
-        } else if ((mods&CTRL) && name_shortcut(raw)) return 0;
-        else if ((mods&SHIFT) && move_editor(raw,1)) return 0;
-        else edit_name(raw,ch);
+        } else edit_mask(raw,ch,mods);
         return 0;
     }
     if (dialog!=BROWSE) return on_key(raw,ch,mods);

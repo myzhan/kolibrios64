@@ -46,7 +46,7 @@ static int quick_find(int step) {
     return 0;
 }
 static int quick_key(unsigned raw,unsigned ch,unsigned mods) {
-    if (dialog!=BROWSE && (dialog!=ZIP_BROWSER || arc.confirm || arc.pending)) return 0;
+    if (dialog!=BROWSE && (dialog!=ZIP_BROWSER || arc.mask_mode || arc.confirm || arc.pending)) return 0;
     if (quick_active) {
         unsigned code=raw&127;
         if (code==0x1d || code==0x38 || code==0x2a || code==0x36) return 1;

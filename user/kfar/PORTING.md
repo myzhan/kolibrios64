@@ -46,7 +46,7 @@ Before replacing the original, the editor compares its current bytes with the sa
 
 ## ZIP browser
 
-Select a ZIP and press Enter to browse it in the active panel. The opposite panel is the extraction destination. Enter opens a folder, Backspace goes up, and Esc closes the archive. Insert marks one row, Ctrl+A marks all rows in the current folder and keypad * inverts marks. F5 shows the extraction destination. Confirm with Enter. Folder selection includes all descendants, with paths preserved from the archive root.
+Select a ZIP and press Enter to browse it in the active panel. The opposite panel is the extraction destination. Enter opens a folder, Backspace returns to the parent with the folder highlighted, and Esc closes the archive. Insert marks one row, Ctrl+A marks all rows in the current folder and keypad * inverts marks. Keypad + and - apply the regular panel masks to names in this folder, including implicit subdirectories. F5 shows the extraction destination. Confirm with Enter. Folder selection includes all descendants, with paths preserved from the archive root.
 
 This ports the ZIP browsing and extraction workflow from [KFar_Arc](../../../kolibrios/programs/fs/kfar/kfar_arc/kfar_arc.asm) using [Unz](../unz/unz.asm) for stored and DEFLATE members. The limits are 2048 entries and 32-bit archive offsets and sizes, including ZIP64 records. Extraction keeps existing files and verifies each new file's size and CRC before publishing it. Esc stops between members. Completed files and created directories stay on disk. Closing the ZIP refreshes the destination panel.
 

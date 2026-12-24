@@ -410,6 +410,15 @@ static void check_archive(void) {
     assert(dialog==BROWSE && arc_closed==1 && frame==canvas && client_prefix==prefix);
     zip_error=0;
     key(0x1c);assert(dialog==ZIP_BROWSER && arc.used==3 && arc.count==5);
+    key(0x4e);assert(arc.mask_mode==SELECT_MASK);
+    for (const char *s="SRC*,*.txt|src2";*s;s++) type_char(*s);
+    far_paint();key(0x1c);
+    assert(!arc.mask_mode && arc.rows[0].mark && !arc.rows[1].mark && arc.rows[2].mark);
+    key(0x4a);key(1);assert(arc.rows[0].mark && !arc.mask_mode);
+    key(0x4a);key(0x1c);assert(!arc.rows[0].mark && !arc.rows[2].mark);
+    key(0x150);key(0x1c);assert(!strcmp(arc.path,"src2/"));
+    key(0x0e);assert(!arc.prefix && arc.at==1);
+    key(0x147);
     far_paint();
     assert(!far_key(0x1f,'S',ALT) && !arc.at && quick_active);
     assert(!far_key(0x1c,0,CTRL) && arc.at==1);

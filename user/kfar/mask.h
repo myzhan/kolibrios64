@@ -60,9 +60,8 @@ static int single_mask(const char *name,const char *end,const char *start,const 
     while (m>start && m[-1]=='*') --m;
     return m==start;
 }
-static int match_mask(const char *name,const char *mask) {
-    const char *end=name;
-    while (*end) ++end;
+static int match_mask_range(const char *name,unsigned len,const char *mask) {
+    const char *end=name+len;
     int hit=0,exclude=0;
     for (;;) {
         const char *start=mask;
@@ -78,4 +77,9 @@ static int match_mask(const char *name,const char *mask) {
         }
         ++mask;
     }
+}
+static int match_mask(const char *name,const char *mask) {
+    unsigned len=0;
+    while (name[len]) ++len;
+    return match_mask_range(name,len,mask);
 }
