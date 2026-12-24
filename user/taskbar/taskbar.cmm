@@ -48,6 +48,7 @@ int ReadAttached(char *value,char *key,char *section,char *file)
 
 int ReadIcon(char *value,char *key,char *section,char *file)
 {
+    if (icon_count>=MAX_ICONS) return 0;
     dword n=cmm_length(key);
     if (!n || n>=sizeof(icon_names[0]) || !*value) return 1;
     int id=0;

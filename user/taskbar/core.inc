@@ -133,8 +133,14 @@ _Z12ReadAttachedPcS_S_S_:
 _Z8ReadIconPcS_S_S_:
         push rbp
         mov rbp, rsp
+        push r15
         push r14
         push rbx
+        push rax
+        movsxd r15, dword[icon_count]
+        xor ecx, ecx
+        cmp r15, 255
+        jg cmm_LBB5_11
         mov rbx, rsi
         mov r14, rdi
         mov rdi, rsi
@@ -143,54 +149,55 @@ _Z8ReadIconPcS_S_S_:
         push 1
         pop rcx
         cmp edx, -31
-        jb cmm_LBB5_10
+        jb cmm_LBB5_11
         mov sil, byte[r14]
         test sil, sil
-        je cmm_LBB5_10
+        je cmm_LBB5_11
         inc r14
         xor edx, edx
-cmm_LBB5_4:
+cmm_LBB5_5:
         test sil, sil
-        je cmm_LBB5_5
+        je cmm_LBB5_6
         lea edi, [rsi - 58]
         cmp dil, -10
-        jb cmm_LBB5_10
+        jb cmm_LBB5_11
         imul edi, edx, 10
         add sil, -48
         movzx edx, sil
         add edx, edi
         cmp edx, 65535
-        jg cmm_LBB5_10
+        jg cmm_LBB5_11
         mov sil, byte[r14]
         inc r14
-        jmp cmm_LBB5_4
-cmm_LBB5_5:
-        movsxd rsi, dword[icon_count]
-        inc eax
-        mov rcx, rsi
-        shl rcx, 5
-        xor edi, edi
-        lea r8, [icon_names]
+        jmp cmm_LBB5_5
 cmm_LBB5_6:
-        cmp rax, rdi
-        je cmm_LBB5_7
-        mov r9b, byte[rbx + rdi]
-        lea r10, [rcx + rdi]
-        mov byte[r8 + r10], r9b
-        inc rdi
-        jmp cmm_LBB5_6
+        inc eax
+        mov rcx, r15
+        shl rcx, 5
+        xor esi, esi
+        lea rdi, [icon_names]
 cmm_LBB5_7:
-        lea eax, [rsi + 1]
+        cmp rax, rsi
+        je cmm_LBB5_8
+        mov r8b, byte[rbx + rsi]
+        lea r9, [rcx + rsi]
+        mov byte[rdi + r9], r8b
+        inc rsi
+        jmp cmm_LBB5_7
+cmm_LBB5_8:
+        lea eax, [r15 + 1]
         mov dword[icon_count], eax
         lea rax, [icon_ids]
-        mov dword[rax + 4*rsi], edx
+        mov dword[rax + 4*r15], edx
         xor ecx, ecx
-        cmp esi, 255
-        setl cl
-cmm_LBB5_10:
+        cmp r15d, 255
+        setne cl
+cmm_LBB5_11:
         mov eax, ecx
+        add rsp, 8
         pop rbx
         pop r14
+        pop r15
         pop rbp
         ret
 _Z16GetAttachedItemsv:
