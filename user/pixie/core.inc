@@ -809,11 +809,14 @@ AddEntry:
         push r14
         push r12
         push rbx
+        xor r15d, r15d
+        cmp esi, 983
+        ja cmm_LBB29_6
         mov ebx, esi
         mov r14, rdi
         mov ecx, dword[list]
         cmp ecx, dword[AddEntry.slots]
-        jne cmm_LBB29_1
+        jne cmm_LBB29_2
         lea eax, [rcx + rcx]
         mov edx, 2000
         cmp eax, edx
@@ -832,14 +835,14 @@ AddEntry:
         xor r8d, r8d
         call cmm_call
         test rax, rax
-        jle cmm_LBB29_5
+        jle cmm_LBB29_6
         mov qword[buf], rax
         mov dword[AddEntry.slots], r12d
         mov ecx, dword[list]
-        jmp cmm_LBB29_4
-cmm_LBB29_1:
+        jmp cmm_LBB29_5
+cmm_LBB29_2:
         mov rax, qword[buf]
-cmm_LBB29_4:
+cmm_LBB29_5:
         mov edx, ecx
         lea rsi, [files_mas]
         mov word[rsi + 2*rdx], cx
@@ -853,7 +856,7 @@ cmm_LBB29_4:
         inc dword[list]
         push 1
         pop r15
-cmm_LBB29_5:
+cmm_LBB29_6:
         mov eax, r15d
         pop rbx
         pop r12

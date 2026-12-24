@@ -2,6 +2,7 @@
 int AddEntry(addr name, dword size)
 {
     static dword slots;
+    IF (size>=NAME_BYTES) return 0;
     IF (list.count == slots) {
         dword next = slots ? slots * 2 : 32;
         IF (next > CAPACITY) next = CAPACITY;
