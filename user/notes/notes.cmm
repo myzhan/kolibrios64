@@ -37,10 +37,11 @@ bool Equals(addr p, int n, const char *key)
 
 bool ReplaceFile(addr path, addr buffer, dword size, bool create_only)
 {
-    if (cmm_call(11,6,path,create_only,0)<0) return false;
-    if (cmm_call(11,7,buffer,size,0)>=0) && (cmm_call(11,8,0,0,0)>=0) return true;
-    cmm_call(11,9,0,0,0);
-    return false;
+    // K64 exposes MUTATE_WRITE_FILE as one atomic path-based write.  The
+    // former 6/7/8 staged stream sequence was a legacy ABI and cannot create
+    // a new FAT32 entry on the native kernel.  The caller still tracks
+    // create_only to avoid replacing a file opened by another Notes instance.
+    return cmm_call(11,0,path,buffer,size)>=0;
 }
 
 #define MAX_LINE_CHARS 128

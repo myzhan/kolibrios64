@@ -690,60 +690,16 @@ cmm_LBB20_9:
 _Z11ReplaceFilemmjb:
         push rbp
         mov rbp, rsp
-        push r15
-        push r14
-        push rbx
-        push rax
-        mov r15d, edx
-        mov r14, rsi
-        mov rdx, rdi
-        mov ecx, ecx
-        xor ebx, ebx
+        mov rcx, rsi
+        mov rax, rdi
+        mov r8d, edx
         push 11
         pop rdi
-        push 6
-        pop rsi
-        xor r8d, r8d
+        xor esi, esi
+        mov rdx, rax
         call cmm_call
         test rax, rax
-        js cmm_LBB21_4
-        mov ecx, r15d
-        push 11
-        pop rdi
-        push 7
-        pop rsi
-        mov rdx, r14
-        xor r8d, r8d
-        call cmm_call
-        test rax, rax
-        js cmm_LBB21_3
-        push 11
-        pop rdi
-        push 8
-        pop rsi
-        xor edx, edx
-        xor ecx, ecx
-        xor r8d, r8d
-        call cmm_call
-        mov bl, 1
-        test rax, rax
-        jns cmm_LBB21_4
-cmm_LBB21_3:
-        xor ebx, ebx
-        push 11
-        pop rdi
-        push 9
-        pop rsi
-        xor edx, edx
-        xor ecx, ecx
-        xor r8d, r8d
-        call cmm_call
-cmm_LBB21_4:
-        mov eax, ebx
-        add rsp, 8
-        pop rbx
-        pop r14
-        pop r15
+        setns al
         pop rbp
         ret
         align 2, 0x90
@@ -961,8 +917,6 @@ cmm_LBB24_6:
         mov r15, qword[rcx + 64]
         mov rdi, r14
         call _ZL6strlenm
-        mov rcx, qword[rbp - 48]
-        movzx ecx, byte[rcx + 5848]
         mov rdi, r15
         mov rsi, r14
         mov edx, eax
@@ -2017,7 +1971,6 @@ cmm_LBB35_34:
 cmm_LBB35_35:
         lea rdi, [cmm_L_str_6]
         lea rsi, [updated]
-        xor ecx, ecx
         add rsp, 72
         pop rbx
         pop r12
