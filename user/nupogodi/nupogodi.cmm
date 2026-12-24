@@ -19,6 +19,8 @@ void draw()
     DrawBar(egg_x,egg_y,12,16,0xFFFFFF);
     for (i=0;i<lives;i++) DrawBar(10+i*14,10,10,10,0xD02020);
     WriteText(220,12,0x80,0x203040,"NU POGODI");
+    WriteText(220,30,0x80,0x203040,"Score");
+    WriteText(265,30,0x80,0x203040,itoa(score));
     if (!running) WriteText(105,180,0x80,0x203040,"Space: start");
 }
 void step()

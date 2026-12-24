@@ -89,16 +89,50 @@ cmm_LBB1_3:
         pop rsi
         mov edi, 220
         call WriteText
+        lea rdx, [cmm_L_str_1]
+        push 30
+        pop rsi
+        mov edi, 220
+        call WriteText
+        mov edi, dword[score]
+        mov esi, edi
+        neg esi
+        cmovs esi, edi
+        lea rcx, [itoa.buf+10]
+        push 10
+        pop r8
+cmm_LBB1_4:
+        mov eax, esi
+        xor edx, edx
+        div r8d
+        or dl, 48
+        mov byte[rcx], dl
+        dec rcx
+        cmp esi, 9
+        mov esi, eax
+        ja cmm_LBB1_4
+        test edi, edi
+        js cmm_LBB1_7
+        inc rcx
+        jmp cmm_LBB1_8
+cmm_LBB1_7:
+        mov byte[rcx], 45
+cmm_LBB1_8:
+        push 30
+        pop rsi
+        mov edi, 265
+        mov rdx, rcx
+        call WriteText
         cmp dword[running], 0
-        je cmm_LBB1_5
+        je cmm_LBB1_10
         add rsp, 8
         pop rbx
         pop r14
         pop r15
         pop rbp
         ret
-cmm_LBB1_5:
-        lea rdx, [cmm_L_str_1]
+cmm_LBB1_10:
+        lea rdx, [cmm_L_str_2]
         push 105
         pop rdi
         mov esi, 180
@@ -277,7 +311,7 @@ cmm_entry:
         push r12
         push rbx
         push rax
-        lea rdx, [cmm_L_str_2]
+        lea rdx, [cmm_L_str_3]
         push 13
         pop rbx
         push 35
@@ -397,8 +431,10 @@ ExitProcess:
 cmm_L_str:
         db 78,85,32,80,79,71,79,68,73,0
 cmm_L_str_1:
-        db 83,112,97,99,101,58,32,115,116,97,114,116,0
+        db 83,99,111,114,101,0
 cmm_L_str_2:
+        db 83,112,97,99,101,58,32,115,116,97,114,116,0
+cmm_L_str_3:
         db 78,117,32,80,111,103,111,100,105,0
 align 16
 cmm_initial:
@@ -434,6 +470,9 @@ tick:
         align 4
 cmm_dirty:
         rb 1
+        align 1
+itoa.buf:
+        rb 12
         align 4
 WaitEventTimeout.started:
         rb 1
