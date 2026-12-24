@@ -28,6 +28,10 @@ probe:
         jmp     start
 
 simulated_kernel:
+        cmp     eax, SYS_PROCESS
+        je      .spawn
+        cmp     eax, SYS_POLL
+        je      .poll
         cmp     eax, SYS_EXIT
         je      .exit
         cmp     eax, 4
@@ -54,6 +58,13 @@ simulated_kernel:
         ud2
 .not_found:
         mov     rax, -3
+        ret
+.spawn:
+        mov     rax, -1
+        ret
+.poll:
+        xor     eax, eax
+        mov     edx, POLL_RELEASE
         ret
 .draw:
         inc     [draws]
