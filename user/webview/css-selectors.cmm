@@ -111,7 +111,8 @@ static int sel_has_table(Span s) {
             sel_lower(s.p[3])=='l' && sel_lower(s.p[4])=='e') RETURN 1;
     RETURN 0;
 }
-enum { INLINE_STYLE=1, LIVE=2, CHECKED=4, EMPTY_NODE=8 };
+enum { INLINE_STYLE=1, LIVE=2, CHECKED=4, EMPTY_NODE=8,
+       IN_DISABLED_SET=16, DISABLED_SET=32, DISABLED_GROUP=64 };
 void wv_record_tag(Tree *tree,const byte *raw,const byte *attrs,const byte *end,int close) {
     IF (tree->count>=8192) RETURN;
     Span name={attrs,attrs};
@@ -187,6 +188,15 @@ void wv_record_tag(Tree *tree,const byte *raw,const byte *attrs,const byte *end,
     }
     n->group=group;
     n->position=++tree->nodes[group].group_size;
+    // The first direct legend only exempts its own fieldset. An outer
+    // disabled fieldset still applies through all nested legends.
+    int flags=tree->nodes[parent].flags;
+    IF ((flags&IN_DISABLED_SET) || ((flags&DISABLED_SET) &&
+        !(n->position==1 && IS(name,"legend")))) n->flags|=IN_DISABLED_SET;
+    IF (IS(name,"fieldset") && sel_attr((Span){attrs,end},WORD("disabled")).p)
+        n->flags|=DISABLED_SET;
+    IF (IS(name,"optgroup") && sel_attr((Span){attrs,end},WORD("disabled")).p)
+        n->flags|=DISABLED_GROUP;
     IF ((end>attrs && end[-1]=='/') || IS(name,"img") || IS(name,"br") || IS(name,"hr") ||
         IS(name,"input") || IS(name,"link") || IS(name,"meta") || IS(name,"base") ||
         IS(name,"area") || IS(name,"embed") || IS(name,"col") || IS(name,"param") ||
@@ -207,6 +217,17 @@ static Node *sel_index(Tree *tree,dword offset) {
         ELSE hi=mid-1;
     }
     RETURN 0;
+}
+// Shared by CSS and the form layout pass. Direct disabled attributes
+// remain available even when the document exceeds the tree capacity.
+static int sel_inactive(const Tree *tree,const Node *n,Span name) {
+    IF (!n) RETURN 0;
+    IF (IS(name,"option")) RETURN !!(tree->nodes[n->parent].flags&DISABLED_GROUP);
+    RETURN !IS(name,"optgroup") && !!(n->flags&IN_DISABLED_SET);
+}
+int wv_inactive(Tree *tree,const byte *raw,const byte *attrs) {
+    Node *n=sel_index(tree,attrs-raw);
+    RETURN n && sel_inactive(tree,n,sel_tag(raw,n));
 }
 // State 2 restores the attribute default. [checked] always tests the markup.
 void wv_checked(Tree *tree,dword offset,dword state) {
@@ -303,7 +324,23 @@ static int css_match_attr(Span value,int op,Span test,int fold) {
     RETURN 0;
 }
 
-enum {TAG,CLASS,ID,ATTRIBUTE,FORWARD,REVERSE,ONLY,LINK,ROOT,TOGGLED,EMPTY};
+// Walk source parents, including elements omitted from the layout stack.
+// An explicit empty language stops inheritance. A sibling gets its own chain.
+static Span sel_language(Path *path,int i,Cache *c) {
+    Span html=sel_html(path,i);
+    const Node *n=c->node;
+    loop() {
+        Span lang=sel_attr(html,WORD("xml:lang"));
+        IF (!lang.p) lang=sel_attr(html,WORD("lang"));
+        IF (lang.p || !n || !n->parent) RETURN lang;
+        IF (!*path->budget) RETURN (Span){0,0};
+        --*path->budget;
+        n=path->tree->nodes+n->parent;
+        html=(Span){path->raw+n->offset,path->raw+n->end};
+    }
+}
+
+enum {TAG,CLASS,ID,ATTRIBUTE,LANGUAGE,ACTIVE,FORWARD,REVERSE,ONLY,LINK,ROOT,TOGGLED,EMPTY};
 static int sel_complex(Span *,Path *,Mask *,dword);
 static int sel_group(Span *s,Path *path,Mask *result,dword depth,int invert) {
     IF (!depth) RETURN -1;
@@ -336,6 +373,17 @@ static int sel_complex(Span *s,Path *path,Mask *result,dword depth) {
             IF (sel_take(s,':')) {
                 key=sel_name(s);
                 IF (sel_take(s,'(')) {
+                    IF (IS(key,"lang")) {
+                        sel_space(s);
+                        IF (sel_peek(*s)==0x27 || sel_peek(*s)=='"') test=sel_quoted(s);
+                        ELSE test=sel_name(s);
+                        IF (!test.p || test.p==test.end) RETURN -1;
+                        sel_space(s);
+                        IF (!sel_take(s,')')) RETURN -1;
+                        kind=LANGUAGE;
+                        rank+=256;
+                        goto evaluate;
+                    }
                     typed=IS(key,"nth-of-type") || IS(key,"nth-last-of-type");
                     IF (typed || IS(key,"nth-child") || IS(key,"nth-last-child")) {
                         kind=(IS(key,"nth-child") || IS(key,"nth-of-type")) ? FORWARD : REVERSE;
@@ -361,7 +409,7 @@ static int sel_complex(Span *s,Path *path,Mask *result,dword depth) {
                 ELSE IF (IS(key,"root")) kind=ROOT;
                 ELSE IF (IS(key,"empty")) kind=EMPTY;
                 ELSE IF (IS(key,"checked")) kind=TOGGLED;
-                ELSE IF (IS(key,"disabled")) kind=ATTRIBUTE;
+                ELSE IF (IS(key,"disabled") || IS(key,"enabled")) kind=ACTIVE;
                 ELSE RETURN -1;
                 rank+=256;
             } ELSE IF (sel_take(s,'[')) {
@@ -405,6 +453,21 @@ evaluate:
                 IF (kind==TAG) hit=sel_equal(c->tag,key,1);
                 ELSE IF (kind==CLASS) hit=css_match_attr(c->classes,'~',key,0);
                 ELSE IF (kind==ID) hit=sel_equal(c->id,key,0);
+                ELSE IF (kind==ACTIVE) {
+                    Span tag=c->tag;
+                    hit=IS(tag,"input") || IS(tag,"button") || IS(tag,"select") ||
+                        IS(tag,"textarea") || IS(tag,"fieldset") || IS(tag,"option") || IS(tag,"optgroup");
+                    IF (hit) {
+                        int off=sel_inactive(path->tree,c->node,tag) ||
+                            sel_attr(sel_html(path,i),WORD("disabled")).p;
+                        hit=off==IS(key,"disabled");
+                    }
+                }
+                ELSE IF (kind==LANGUAGE) {
+                    Span lang=sel_language(path,i,c);
+                    IF (!*path->budget) RETURN -1;
+                    hit=css_match_attr(lang,'|',test,1);
+                }
                 ELSE IF (kind==LINK) hit=IS(c->tag,"a") && sel_attr(sel_html(path,i),WORD("href")).p;
                 ELSE IF (kind==FORWARD || kind==REVERSE || kind==ONLY) {
                     const Node *n=c->node;

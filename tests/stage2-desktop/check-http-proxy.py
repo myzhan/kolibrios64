@@ -1453,6 +1453,17 @@ def check(assembler):
         assert siblings('b:empty + i','<b><!--only comment--></b><i>A</i>B')=='B'
         assert siblings('b:empty + i','<b>X</b><i>A</i>B')=='XAB'
         assert siblings('b:empty + i','<b><span></span></b><i>A</i>B')=='AB'
+        controls='<fieldset disabled><input><i>A</i></fieldset><input><i>B</i>'
+        assert siblings('input:disabled + i',controls)=='B'
+        assert siblings('input:enabled + i',controls)=='A'
+        assert siblings('i:disabled','<i disabled>A</i>')=='A'
+        languages=('<div lang="pt-BR"><i>A</i><i lang="ptx">B</i>'
+                   '<i lang="">C</i><b xml:lang="ru"><i>D</i></b></div>')
+        assert siblings('i:lang(PT)',languages)=='BCD'
+        assert siblings('i:lang( "ru" )',languages)=='ABC'
+        assert siblings('i:not(:lang(pt-br))',languages)=='A'
+        assert siblings('i:lang(pt) + i',languages)=='ACD'
+        assert siblings('i:lang()',languages)=='ABCD'
         for zero in ('0','0fr','0px'):
             assert disclosure('<style>#box{grid-template-rows:'+zero+'}</style>'
                               '<div id=box>A</div>B')=='B'
@@ -2143,6 +2154,13 @@ def check(assembler):
         target = '/find?'+body
         assert run(base, get) == (f'http://host.test{target}\n/find\nhost.test:80\n'
                                   f'GET {target} HTTP/1.1\r\nHost: host.test\r\nConnection: close\r\n\r\n').encode()
+        disabled=('<form action="/states"><fieldset disabled><span></span>'
+                  '<legend><input name=a value=1></legend><input name=b value=2>'
+                  '<legend><input name=c value=3></legend><fieldset disabled>'
+                  '<legend><input name=d value=4></legend></fieldset></fieldset>'
+                  '<select name=e><optgroup disabled><option selected>X</option></optgroup>'
+                  '<option>Y</option></select><input name=f value=6></form>')
+        assert b'GET /states?a=1&e=Y&f=6 HTTP/1.1' in run(base,disabled)
         def labelled(html):
             return run(base,html,'',('', '85')).rstrip(b'\0')
         assert labelled('<label for=a>Text</label><input id=A name=no><input id=a name=yes>') == b'yes'

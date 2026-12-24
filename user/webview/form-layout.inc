@@ -1,6 +1,24 @@
 include 'form-associations.inc'
 include 'form-style.inc'
 
+; Return nonzero for either explicit or inherited disabled state.
+form_disabled:
+        lea     rsi,[fc_disabled_key]
+        call    attribute
+        mov     eax,1
+        jnc     .done
+        mov     rdi,[sheet_tree]
+        mov     rsi,[raw]
+        mov     rdx,[attrs]
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        call    wv_inactive
+        mov     rsp,rbp
+        pop     rbp
+.done:
+        ret
+
 form_tag:
         cmp     r14d,T_LABEL
         je      form_label_tag
@@ -87,9 +105,8 @@ form_tag:
         call    form_input_kind
         mov     [r12+fc_kind],eax
 .state:
-        lea     rsi,[fc_disabled_key]
-        call    attribute
-        setnc   [r12+fc_disabled]
+        call    form_disabled
+        mov     [r12+fc_disabled],al
         lea     rsi,[fc_readonly_key]
         call    attribute
         setnc   [r12+fc_readonly]
@@ -331,9 +348,9 @@ form_option:
         mov     r12,[form_select]
         test    r12,r12
         jz      .out
-        lea     rsi,[fc_disabled_key]
-        call    attribute
-        jnc     .out
+        call    form_disabled
+        test    eax,eax
+        jnz     .out
         inc     dword [r12+fc_options]
         mov     eax,[r12+fc_desired]
         test    eax,eax
