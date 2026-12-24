@@ -253,7 +253,7 @@ move_card:
         mov esi, ebx
         call legal_move
         test eax, eax
-        je cmm_LBB5_9
+        je cmm_LBB5_11
         lea rax, [counts]
         test r14d, r14d
         js cmm_LBB5_8
@@ -261,12 +261,46 @@ move_card:
         mov edx, ecx
         dec edx
         mov dword[rax + 4*r14], edx
-        je cmm_LBB5_8
+        je cmm_LBB5_10
         imul rdx, r14, 13
         lea rsi, [faceup]
         add rsi, rdx
         mov byte[rcx + rsi - 2], 1
+        jmp cmm_LBB5_10
+cmm_LBB5_1:
+        movsxd rcx, ebx
+        lea rax, [counts]
+        movsxd rax, dword[rax + 4*rcx]
+        test rax, rax
+        je cmm_LBB5_11
+        imul rcx, rcx, 13
+        lea rdx, [faceup]
+        add rdx, rcx
+        cmp byte[rax + rdx - 1], 0
+        je cmm_LBB5_11
+        dec rax
+        lea rdx, [tableau]
+        add rdx, rcx
+        movzx edx, byte[rax + rdx]
+        mov dword[held], edx
+        lea rdx, [tcolor]
+        add rdx, rcx
+        movzx eax, byte[rax + rdx]
+        mov dword[held_suit], eax
+        mov dword[held_source], ebx
+        jmp cmm_LBB5_11
 cmm_LBB5_8:
+        cmp r14d, -2
+        sete dl
+        mov ecx, dword[waste_count]
+        test ecx, ecx
+        setne sil
+        and sil, dl
+        cmp sil, 1
+        jne cmm_LBB5_10
+        dec ecx
+        mov dword[waste_count], ecx
+cmm_LBB5_10:
         movsxd rcx, ebx
         movsxd rdx, dword[rax + 4*rcx]
         imul rsi, rcx, 13
@@ -285,29 +319,7 @@ cmm_LBB5_8:
         or dword[held_source], -1
         mov byte[rdx + rax], 1
         add dword[score], 5
-        jmp cmm_LBB5_9
-cmm_LBB5_1:
-        movsxd rcx, ebx
-        lea rax, [counts]
-        movsxd rax, dword[rax + 4*rcx]
-        test rax, rax
-        je cmm_LBB5_9
-        imul rcx, rcx, 13
-        lea rdx, [faceup]
-        add rdx, rcx
-        cmp byte[rax + rdx - 1], 0
-        je cmm_LBB5_9
-        dec rax
-        lea rdx, [tableau]
-        add rdx, rcx
-        movzx edx, byte[rax + rdx]
-        mov dword[held], edx
-        lea rdx, [tcolor]
-        add rdx, rcx
-        movzx eax, byte[rax + rdx]
-        mov dword[held_suit], eax
-        mov dword[held_source], ebx
-cmm_LBB5_9:
+cmm_LBB5_11:
         add rsp, 8
         pop rbx
         pop r14
@@ -320,7 +332,7 @@ collect:
         push rbx
         mov eax, dword[held]
         test eax, eax
-        je cmm_LBB6_6
+        je cmm_LBB6_8
         movzx eax, al
         mov cl, 13
         div cl
@@ -332,7 +344,7 @@ collect:
         movzx edi, byte[rax + rdx]
         inc edi
         cmp edi, esi
-        jne cmm_LBB6_12
+        jne cmm_LBB6_14
         mov byte[rax + rdx], cl
         movsxd rax, dword[held_source]
         test rax, rax
@@ -342,18 +354,13 @@ collect:
         mov esi, ecx
         dec esi
         mov dword[rdx + 4*rax], esi
-        je cmm_LBB6_5
+        je cmm_LBB6_7
         imul rax, rax, 13
         lea rdx, [faceup]
         add rdx, rax
         mov byte[rcx + rdx - 2], 1
-cmm_LBB6_5:
-        and dword[held], 0
-        or dword[held_source], -1
-cmm_LBB6_11:
-        add dword[score], 10
-        jmp cmm_LBB6_12
-cmm_LBB6_6:
+        jmp cmm_LBB6_7
+cmm_LBB6_8:
         mov eax, dword[sel]
         push 7
         pop rcx
@@ -363,12 +370,12 @@ cmm_LBB6_6:
         lea rsi, [counts]
         movsxd rcx, dword[rsi + 4*rdx]
         test rcx, rcx
-        je cmm_LBB6_12
+        je cmm_LBB6_14
         imul rax, rdx, 13
         lea rdi, [faceup]
         add rdi, rax
         cmp byte[rcx + rdi - 1], 0
-        je cmm_LBB6_12
+        je cmm_LBB6_14
         lea r8, [rcx - 1]
         lea r9, [tableau]
         add r9, rax
@@ -383,14 +390,30 @@ cmm_LBB6_6:
         movzx r11d, byte[rax + r9]
         inc r11d
         cmp r11d, r10d
-        jne cmm_LBB6_12
+        jne cmm_LBB6_14
         mov byte[rax + r9], bl
         mov dword[rsi + 4*rdx], r8d
         test r8d, r8d
-        je cmm_LBB6_11
+        je cmm_LBB6_13
         mov byte[rcx + rdi - 2], 1
-        jmp cmm_LBB6_11
-cmm_LBB6_12:
+        jmp cmm_LBB6_13
+cmm_LBB6_5:
+        cmp eax, -2
+        sete cl
+        mov eax, dword[waste_count]
+        test eax, eax
+        setne dl
+        and dl, cl
+        cmp dl, 1
+        jne cmm_LBB6_7
+        dec eax
+        mov dword[waste_count], eax
+cmm_LBB6_7:
+        and dword[held], 0
+        or dword[held_source], -1
+cmm_LBB6_13:
+        add dword[score], 10
+cmm_LBB6_14:
         pop rbx
         pop rbp
         ret
