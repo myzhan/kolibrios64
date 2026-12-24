@@ -12,6 +12,9 @@ assert "snapshot.idle>snapshot.budget" in src
 assert "snapshot.cycles<clock_before.cycles" in src
 assert "snapshot.now>=clock_before.now" in src
 assert "cmm_reserve_canvas(after)" in src
+assert "right-left < MIN_W" in src
+assert "n < 0 || n > MAX_PROCESS_COUNT" in src
+assert "rows[i].cycles >= previous[j].cycles" in src
 assert "include 'core.inc'" in asm
 assert "cmm_entry:" in core
 print("PASS: Sysmon CPU counter, resize and native entry checks")

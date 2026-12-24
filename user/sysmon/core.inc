@@ -123,107 +123,123 @@ _Z5placev:
         push r13
         push r12
         push rbx
-        push rax
+        sub rsp, 24
         call monitor_workarea
         mov edx, eax
         shr edx, 16
+        mov r8d, 65535
+        mov esi, eax
+        and esi, r8d
+        inc esi
+        mov edi, esi
+        sub edi, edx
+        xor ebx, ebx
+        cmp edi, 320
+        jl cmm_LBB4_18
         mov rcx, rax
         shr rcx, 48
-        mov edi, 65535
-        mov esi, eax
-        and esi, edi
-        inc esi
         shr rax, 32
-        and eax, edi
+        and eax, r8d
         inc eax
-        cmp dword[show_sensors], 0
-        je cmm_LBB4_1
-        mov edi, dword[expanded_width]
-        mov r8d, esi
-        sub r8d, edx
-        cmp edi, r8d
-        mov r10d, r8d
-        cmovl r10d, edi
+        mov r12d, eax
+        sub r12d, ecx
+        cmp r12d, 420
+        jl cmm_LBB4_18
+        mov r8d, dword[show_sensors]
+        test r8d, r8d
+        sete r9b
+        cmp edi, 684
+        setae r10b
+        or r10b, r9b
+        jne cmm_LBB4_5
+        cmp dword[ready], 0
+        jne cmm_LBB4_18
+        and dword[show_sensors], 0
+        jmp cmm_LBB4_6
+cmm_LBB4_5:
+        test r8d, r8d
+        je cmm_LBB4_6
+        mov r8d, dword[expanded_width]
+        cmp r8d, edi
+        mov r10d, edi
+        cmovl r10d, r8d
         mov r9d, 684
-        cmp edi, r9d
-        cmovl r10d, r9d
         cmp r8d, r9d
         cmovl r10d, r9d
-        jmp cmm_LBB4_3
-cmm_LBB4_1:
-        mov r10d, 320
-cmm_LBB4_3:
-        mov edi, dword[normal_height]
-        mov r8d, eax
-        sub r8d, ecx
-        lea r13d, [r8 - 24]
-        cmp edi, r13d
-        cmovl r13d, edi
-        mov r9d, 396
         cmp edi, r9d
-        cmovl r13d, r9d
-        cmp r8d, 420
-        cmovl r13d, r9d
+        cmovb r10d, r9d
+        jmp cmm_LBB4_8
+cmm_LBB4_6:
+        mov r10d, 320
+cmm_LBB4_8:
+        add r12d, -24
+        mov edi, dword[normal_height]
+        cmp edi, r12d
+        cmovl r12d, edi
+        mov r8d, 396
+        cmp edi, r8d
+        cmovl r12d, r8d
         mov edi, dword[config+4]
         sub esi, r10d
         cmp edi, esi
-        mov r15d, esi
-        cmovl r15d, edi
+        mov r13d, esi
+        cmovl r13d, edi
         cmp edi, edx
-        cmovl r15d, edx
+        cmovl r13d, edx
         cmp esi, edx
-        cmovl r15d, edx
+        cmovl r13d, edx
         mov edx, dword[config+8]
-        sub eax, r13d
+        sub eax, r12d
         add eax, -24
         cmp edx, eax
-        mov r12d, eax
-        cmovl r12d, edx
+        mov r14d, eax
+        cmovl r14d, edx
         cmp eax, ecx
-        cmovl r12d, ecx
+        cmovl r14d, ecx
         cmp edx, ecx
-        cmovl r12d, ecx
+        cmovl r14d, ecx
         mov eax, dword[frame_w]
-        movsxd rbx, dword[frame_h]
-        imul rbx, rax
+        movsxd rcx, dword[frame_h]
+        imul rcx, rax
         movsxd rax, r10d
-        movsxd r14, r13d
-        imul r14, rax
-        cmp r14, rbx
-        jle cmm_LBB4_6
-        mov rdi, r14
+        movsxd r15, r12d
+        imul r15, rax
+        mov qword[rbp - 56], rcx
+        cmp r15, rcx
+        jle cmm_LBB4_10
+        mov rdi, r15
         mov dword[rbp - 44], r10d
         call _ZL18cmm_reserve_canvasl
         mov r10d, dword[rbp - 44]
         test eax, eax
-        je cmm_LBB4_5
-cmm_LBB4_6:
-        mov eax, r13d
+        je cmm_LBB4_18
+cmm_LBB4_10:
+        mov eax, r12d
         shl eax, 16
         or eax, r10d
         movsxd rdx, eax
-        shl r12d, 16
-        or r12d, r15d
-        movsxd rcx, r12d
-        xor r15d, r15d
+        shl r14d, 16
+        or r14d, r13d
+        movsxd rcx, r14d
+        xor ebx, ebx
         push 13
         pop rdi
         push 31
         pop rsi
         xor r8d, r8d
-        mov r12d, r10d
+        mov r14d, r10d
         call cmm_call
         test rax, rax
-        js cmm_LBB4_7
-        mov dword[frame_w], r12d
-        mov dword[frame_h], r13d
-        cmp r14, rbx
-        jge cmm_LBB4_11
-        mov rdi, r14
+        js cmm_LBB4_11
+        mov dword[frame_w], r14d
+        mov dword[frame_h], r12d
+        cmp r15, qword[rbp - 56]
+        jge cmm_LBB4_15
+        mov rdi, r15
         call _ZL18cmm_reserve_canvasl
-cmm_LBB4_11:
+cmm_LBB4_15:
         cmp dword[show_sensors], 0
-        je cmm_LBB4_13
+        je cmm_LBB4_17
         xor eax, eax
         cmp byte[_ZL12cmm_min_size], 0
         mov r8d, 25952940
@@ -236,22 +252,19 @@ cmm_LBB4_11:
         pop rdx
         xor ecx, ecx
         call cmm_call
-cmm_LBB4_13:
+cmm_LBB4_17:
         mov dword[ready], 1
         push 1
-        pop r15
-        jmp cmm_LBB4_14
-cmm_LBB4_7:
-        cmp r14, rbx
-        jle cmm_LBB4_14
-        mov rdi, rbx
+        pop rbx
+        jmp cmm_LBB4_18
+cmm_LBB4_11:
+        mov rdi, qword[rbp - 56]
+        cmp r15, rdi
+        jle cmm_LBB4_18
         call _ZL18cmm_reserve_canvasl
-        jmp cmm_LBB4_14
-cmm_LBB4_5:
-        xor r15d, r15d
-cmm_LBB4_14:
-        mov eax, r15d
-        add rsp, 8
+cmm_LBB4_18:
+        mov eax, ebx
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -901,31 +914,32 @@ cmm_LBB18_12:
         mov rax, r10
         shl rax, 6
         add rax, rbx
-        xor r14d, r14d
+        xor edx, edx
 cmm_LBB18_18:
-        lea rdx, [r14 + 64]
-        cmp rdi, rdx
-        je cmm_LBB18_25
+        lea r14, [rdx + 64]
+        cmp rdi, r14
+        je cmm_LBB18_26
         mov r15, qword[rax]
-        cmp r15, qword[r14 + r9]
-        mov r14, rdx
+        cmp r15, qword[rdx + r9]
+        mov rdx, r14
         jne cmm_LBB18_18
+        mov rdx, qword[rax + 56]
+        sub rdx, qword[r14 + r9 - 8]
+        jb cmm_LBB18_26
         test rsi, rsi
-        je cmm_LBB18_21
-        mov r14, qword[rax + 56]
-        sub r14, qword[rdx + r9 - 8]
+        je cmm_LBB18_22
         mov al, 100
-        cmp r14, rsi
-        jae cmm_LBB18_24
-        imul rax, r14, 100
+        cmp rdx, rsi
+        jae cmm_LBB18_25
+        imul rax, rdx, 100
         xor edx, edx
         div rcx
-        jmp cmm_LBB18_24
-cmm_LBB18_21:
+        jmp cmm_LBB18_25
+cmm_LBB18_22:
         xor eax, eax
-cmm_LBB18_24:
-        mov byte[r10 + r11], al
 cmm_LBB18_25:
+        mov byte[r10 + r11], al
+cmm_LBB18_26:
         inc r10
         jmp cmm_LBB18_12
 cmm_LBB18_13:

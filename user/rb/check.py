@@ -9,5 +9,6 @@ assert 'enum { ROWS=6' in src
 assert 'if (index>=0 && index<ROWS' in src
 assert 'key_scancode==72' in src and 'key_scancode==80' in src
 assert 'if (sw<client || bottom-top<HEIGHT' in src
+assert src.count('cmm_workarea()') == 1
 assert 'include \'core.inc\'' in asm and 'cmm_entry:' in core
 print('PASS: RB menu bounds, navigation and native entry')

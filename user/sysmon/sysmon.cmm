@@ -111,6 +111,13 @@ int place()
     qword area=monitor_workarea();
     int left=(word)(area>>16), top=(word)(area>>48);
     int right=(word)area+1, bottom=(word)(area>>32)+1;
+    // Keep the process list available on narrow displays. At startup
+    // fall back to compact mode. Later expansion requests can be declined.
+    if (right-left < NARROW || bottom-top-CAPTION < MIN_H) return 0;
+    if (show_sensors && right-left < MIN_W) {
+        if (ready) return 0;
+        show_sensors=0;
+    }
     int w=show_sensors ? bounded(expanded_width,MIN_W,right-left) : NARROW;
     int h=bounded(normal_height,MIN_H,bottom-top-CAPTION);
     int x=bounded(config.x,left,right-w);
@@ -270,7 +277,10 @@ void SampleCpu()
         usage[i] = 0;
         for (dword j = 0; j < old_count; ++j) {
             if (rows[i].pid != previous[j].pid) continue;
-            usage[i] = (byte)percent(rows[i].cycles - previous[j].cycles, budget);
+            // A process restart or counter reset can make the delta wrap.
+            // Treat that sample as zero usage instead of showing 100%.
+            if (rows[i].cycles >= previous[j].cycles)
+                usage[i] = (byte)percent(rows[i].cycles - previous[j].cycles, budget);
             break;
         }
     }

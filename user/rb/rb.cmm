@@ -55,7 +55,9 @@ static int anchor(int pos,int extent,int lo,int hi) {
 }
 static bool place(int x,int y) {
     int sw=(word)cmm_call(13,9,0,0,0);
-    int top=GetClientTop(), bottom=GetClientHeight()+1, caption=GetSkinHeight();
+    // Read the client bounds and caption together during a skin change.
+    qword area=cmm_workarea();
+    int top=(word)(area>>16), bottom=(word)area+1, caption=(int)(area>>32);
     if (top<caption) top=caption;
     width=lang==RUSSIAN ? 133 : 105;
     int client=width<128 ? 128 : width;
