@@ -773,19 +773,24 @@ _ZN5NOTES7OpenTxtEm:
         call load_bounded
         mov r15d, eax
         test eax, eax
-        setns al
+        setg al
         cmp r15d, -10
         sete cl
         or cl, al
         jne cmm_LBB23_2
         mov byte[rbx + 5848], 1
-        xor r12d, r12d
-        jmp cmm_LBB23_35
+        mov byte[rbx + 5846], 0
+        mov rdi, rbx
+        call _ZN5NOTES7SaveTxtEv
+cmm_LBB23_35:
+        push 1
+        pop r12
+        jmp cmm_LBB23_36
 cmm_LBB23_2:
         mov byte[rbx + 5846], 1
         xor r12d, r12d
         cmp r15d, 5
-        jl cmm_LBB23_35
+        jl cmm_LBB23_36
         lea rdx, [cmm_L_str]
         push 5
         pop r13
@@ -793,7 +798,7 @@ cmm_LBB23_2:
         mov esi, r13d
         call _Z6EqualsmiPKc
         test al, al
-        je cmm_LBB23_35
+        je cmm_LBB23_36
         movsxd rcx, dword[rbx + 24]
         lea rdx, [rbx + 4169]
         lea rsi, [rbx + 4170]
@@ -811,25 +816,25 @@ cmm_LBB23_5:
         add r8d, r9d
         xor r12d, r12d
         cmp r8d, r15d
-        je cmm_LBB23_35
+        je cmm_LBB23_36
         movsxd r10, r8d
         cmp byte[r14 + r10], 10
-        jne cmm_LBB23_35
+        jne cmm_LBB23_36
         lea r9, [r10 + 1]
         cmp r9d, r15d
         je cmm_LBB23_15
         lea r8, [r10 + 3]
         cmp r8d, r15d
-        jg cmm_LBB23_35
+        jg cmm_LBB23_36
         cmp byte[r10 + r14 + 2], 32
-        jne cmm_LBB23_35
+        jne cmm_LBB23_36
         movzx r9d, byte[r14 + r9]
         xor r12d, r12d
         mov r10d, 0
         cmp r9d, 45
         je cmm_LBB23_21
         cmp r9d, 43
-        jne cmm_LBB23_35
+        jne cmm_LBB23_36
         mov r10b, 1
 cmm_LBB23_21:
         imul r9, rdi, 129
@@ -846,9 +851,9 @@ cmm_LBB23_22:
         cmp r11d, 13
         je cmm_LBB23_29
         cmp r9, 126
-        ja cmm_LBB23_35
+        ja cmm_LBB23_36
         test r11b, r11b
-        je cmm_LBB23_35
+        je cmm_LBB23_36
         mov byte[rsi + r9], r11b
         inc r9
         jmp cmm_LBB23_22
@@ -884,17 +889,16 @@ cmm_LBB23_31:
         add r15d, -2
         xor r12d, r12d
         cmp r15d, r8d
-        jne cmm_LBB23_35
+        jne cmm_LBB23_36
         cmp sil, 45
-        jne cmm_LBB23_35
+        jne cmm_LBB23_36
         sar rcx, 32
         cmp byte[r14 + rcx], 32
-        jne cmm_LBB23_35
+        jne cmm_LBB23_36
 cmm_LBB23_34:
         mov byte[rbx + 5846], 0
-        push 1
-        pop r12
-cmm_LBB23_35:
+        jmp cmm_LBB23_35
+cmm_LBB23_36:
         mov eax, r12d
         add rsp, 8
         pop rbx

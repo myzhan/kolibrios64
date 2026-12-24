@@ -20,7 +20,7 @@ dword phase, relay_kind, attempt;
 qword total_read, start_ticks, speed_ticks, expected, relay_reader;
 addr message;
 char url[4096], explicit_path[4096], save_dir[4096], destination[4096], leaf_name[766];
-char speed_url[1], proxy_address[1], downloading[1], speed_done[1], progress_text[1];
+char speed_url[1], proxy_address[1], downloading[1], speed_done[1], progress_text[1], completed[1];
 char proxy_label[1], open_button[1], dir_button[1], new_button[1], cancel_button[1];
 char speed_button[1], start_button[1], speed_hint[1], speed_keys[1], save_label[1];
 char check_text[1], auto_label[1];
@@ -52,6 +52,7 @@ void dl_button(int x,const char *label) {}
 void dl_path(const char *p) {}
 void dl_text(int x,int y,dword c,addr text) {}
 void dl_format_progress(qword rate,const char *prefix) { displayed=rate; }
+void dl_notice(const char *text,dword icon) {}
 
 int main(void) {
     assert(!HandleParam("-i |file"));
