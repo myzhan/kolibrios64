@@ -81,11 +81,39 @@ read_attributes:
         jne     .next
         cmp     dword [r8], 'href'
         jne     .next
+        ; Only web URLs may leave the reader. File paths and arbitrary
+        ; commands from a document never reach the process loader.
+        xor     ebx,ebx
         cmp     byte [r10], '#'
+        je      .local
+        cmp     r11d,8
+        jb      .next
+        mov     eax,[r10]
+        or      eax,0x20202020
+        cmp     eax,'http'
         jne     .next
+        lea     rdi,[r10+4]
+        mov     al,[rdi]
+        or      al,32
+        cmp     al,'s'
+        jne     .scheme
+        cmp     r11d,9
+        jb      .next
+        inc     rdi
+.scheme:
+        cmp     byte [rdi],':'
+        jne     .next
+        cmp     word [rdi+1],'//'
+        jne     .next
+        cmp     byte [rdi+3],'/'
+        je      .next
+        mov     ebx,1
+        jmp     .target
+.local:
         inc     r10
         dec     r11
         jz      .next
+.target:
         mov     eax, [depth]
         dec     eax
         lea     rdi, [stack_kind]
@@ -101,6 +129,21 @@ read_attributes:
         imul    ecx, 24
         lea     rdi, [links]
         add     rdi, rcx
+        ; Keep existing FBH1 internal-link indices. External links use
+        ; the opposite end of the same bitmap, in document order.
+        mov     eax,[external_count]
+        test    ebx,ebx
+        jz      .internal
+        inc     dword [external_count]
+        xor     eax,MAX_LINKS-1
+        jmp     .index
+.internal:
+        neg     eax
+        add     eax,[link_count]
+        dec     eax
+.index:
+        mov     [rdi+20],ax
+        mov     [rdi+22],bl
 .store:
         mov     [rdi], r10
         mov     [rdi+8], r11d
@@ -193,6 +236,8 @@ follow_link:
         dec     edx
         jmp     .link
 .find_id:
+        cmp     byte [r12+22],0
+        jne     open_browser
         lea     r13, [anchors]
         mov     edx, [anchor_count]
 .anchor:
@@ -227,5 +272,49 @@ mark_visited:
         or      byte [rdi], VISITED
         inc     rdi
         loop    .mark
+.done:
+        ret
+
+; Pass a single bounded URL argument to the configured browser. Decode
+; XML escapes in query strings, keeping raw UTF-8 and percent escapes.
+open_browser:
+        cmp     byte [browser_path],0
+        je      .done
+        mov     rsi,[r12]
+        mov     r15d,[r12+8]
+        add     r15,rsi
+        lea     rdi,[browser_url]
+        lea     r14,[browser_url+PROCESS_ARGUMENT_BYTES-1]
+.copy:
+        cmp     rsi,r15
+        jae     .launch
+        cmp     rdi,r14
+        jae     .done
+        lodsb
+        cmp     al,'&'
+        jne     .check
+        dec     rsi
+        push    rdi
+        call    entity
+        pop     rdi
+        jc      .done
+        cmp     eax,127
+        jae     .done
+.check:
+        cmp     al,33
+        jb      .done
+        cmp     al,127
+        je      .done
+        stosb
+        jmp     .copy
+.launch:
+        mov     byte [rdi],0
+        mov     eax,10
+        mov     edi,PROCESS_SPAWN_CHECKED
+        lea     rsi,[browser_path]
+        lea     rdx,[browser_url]
+        syscall
+        test    rax,rax
+        jg      mark_visited
 .done:
         ret

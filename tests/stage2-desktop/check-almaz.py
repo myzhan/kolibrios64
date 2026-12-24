@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Exercise RU095's Almaz maze, bullets, movement and diamond pickup."""
 import argparse
+import os
+import subprocess
+import tempfile
+from fixture_manifest import fixture_manifest
 from pathlib import Path
 import runpy
 from zlib import crc32
@@ -19,8 +23,7 @@ def tile(frame,col,row):
     return crc32(area(frame,col*32,row*32,32,32))
 
 
-def check(art):
-    ui = helpers['Desktop'](art)
+def check(ui):
     ui.move(920,685)
     desktop = ui.wait('desktop',lambda f: area(f,0,0,128,32))
     run_command(ui,'almaz')
@@ -48,5 +51,26 @@ def check(art):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('art',type=Path)
-    check(parser.parse_args().art.resolve())
+    parser.add_argument('art',type=Path,nargs='?')
+    parser.add_argument('--bin-dir',type=Path)
+    args = parser.parse_args()
+    if args.bin_dir:
+        root = helpers['ROOT']
+        fork = Path(os.environ.get('FASM2_DIR',root.parent/'fasm2')).resolve()
+        builder = runpy.run_path(str(root/'tools/build-fat32-image.py'))
+        files = fixture_manifest(builder,root/'user/desktop-manifest.json')
+        machine = runpy.run_path(str(HERE/'check-volume.py'))['machine']
+        with tempfile.TemporaryDirectory(prefix='k64-almaz-',dir='/tmp') as folder:
+            work = Path(folder)
+            probe = work/'probe.bin'
+            subprocess.run([fork/'fasm2',HERE/'almaz-levels.asm',probe],check=True)
+            files['/PROGRAMS/ALMAZ.BIN'] = probe
+            disk = work/'disk.img'
+            disk.write_bytes(builder['build_image'](manifest=files)[0])
+            with machine(work/'vm',args.bin_dir.resolve(),disk) as ui:
+                check(ui)
+            print('PASS Almaz level thresholds, last map and restart')
+    elif args.art:
+        check(helpers['Desktop'](args.art.resolve()))
+    else:
+        parser.error('supply the session path or --bin-dir')

@@ -14,3 +14,8 @@ opens straight into the conversation.
 Run `python3 -B user/eliza/generate.py` from the repository root to rebuild
 the checked-in rules and assembly with the adjacent KolibriOS checkout.
 Run `python3 user/eliza/check.py` for the host conversation tests.
+
+Run `python3 -B tests/stage2-desktop/check-eliza.py` after building the
+desktop. The QEMU test launches ELIZA from Run, checks the rendered terminal
+responses, edits a line with Backspace and checks the exit status after
+`bye`. It then launches `eliza hello` and checks the single reply and exit.

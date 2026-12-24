@@ -37,12 +37,7 @@ start:
         cld
         and rsp,-16
         lea rbp,[state]
-        mov rdi,rbp
-        lea rsi,[initial]
-        mov ecx,initial_end-initial
-        rep movsb
-        mov dword [rbp+hiro_lab],225
-        mov dword [seed],0x12344321
+        call reset_game
         mov edi,SYSTEM_WINDOW_TITLE
         lea rsi,[title]
         mov edx,title_end-title
@@ -100,6 +95,17 @@ quit:
         xor edi,edi
         mov eax,SYS_EXIT
         syscall
+
+; Restore the opening map and its fixed enemy after completing the last
+; level. The first reload map differs from the original opening layout.
+reset_game:
+        mov rdi,rbp
+        lea rsi,[initial]
+        mov ecx,initial_end-initial
+        rep movsb
+        mov dword [rbp+hiro_lab],225
+        mov dword [seed],0x12344321
+        ret
 
 check_gems:
         cmp dword [rbp+numer_level],9

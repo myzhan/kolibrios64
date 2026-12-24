@@ -102,7 +102,8 @@ history_restore:
 .links:
         cmp     r13d,[link_count]
         jae     .done
-        bt      [r15+544],r13d
+        movzx   eax,word [r12+20]
+        bt      [r15+544],eax
         jnc     .next
         call    mark_visited
 .next:
@@ -176,7 +177,8 @@ history_save:
         jae     .next
         test    byte [rdi+rax],VISITED
         jz      .next
-        bts     [rbx+544],ecx
+        movzx   eax,word [rsi+20]
+        bts     [rbx+544],eax
 .next:
         inc     ecx
         add     rsi,24

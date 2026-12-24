@@ -74,6 +74,9 @@ stack_kind rd MAX_DEPTH
 stack_link rd MAX_DEPTH
 anchor_count rd 1
 link_count rd 1
+external_count rd 1
+browser_path rb PROCESS_PATH_BYTES
+browser_url rb PROCESS_ARGUMENT_BYTES
 hit_count rd 1
 anchors rb MAX_LINKS*16               ; raw name pointer, byte length, document offset
 links rb MAX_LINKS*24                 ; raw target pointer, byte length, text start/end
@@ -247,7 +250,7 @@ start:
         call    copy_bounded_text
         jmp     .load
 .event:
-        mov     edi, EVENT_MASK or EVENT_WINDOW_CLOSE
+        mov     edi, EVENT_MASK or EVENT_WINDOW_CLOSE or EVENT_SCROLL
         mov     rsi, EVENT_FOREVER
         cmp     qword [dialog_pid], 0
         mov     ecx, 5
@@ -260,6 +263,16 @@ start:
         jnz     quit
         test    eax, EVENT_KEY
         jnz     .key
+        test    eax, EVENT_SCROLL
+        jz      .click
+        mov     edi, SYSTEM_POINTER_SCROLL
+        mov     eax, SYS_SYSTEM
+        syscall
+        cmp     dword [page], PAGE_BOOK
+        jne     .wait
+        lea     ecx, [rax+rax*2]
+        jmp     .delta
+.click:
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
@@ -453,6 +466,15 @@ start:
         ; complete record before changing glyph state, so skip absent sizes.
         cmp     dword [font_height],0
         je      .wait
+        ; A line number changes meaning after wrapping at another size.
+        xor     eax,eax
+        cmp     dword [line_count],0
+        je      .anchor
+        mov     eax,[first_line]
+        mov     rsi,[lines_ptr]
+        mov     eax,[rsi+rax*4]
+.anchor:
+        mov     [resume_offset],eax
         mov     eax,[font_size]
         push    rax
         push    rcx
@@ -478,7 +500,8 @@ start:
         call    reflow
         test    eax, eax
         jz      .invalid
-        mov     eax, [first_line]
+        mov     eax, [resume_offset]
+        call    line_for_offset
         jmp     .set_line
 .section:
         cmp     eax, [section_count]

@@ -152,7 +152,7 @@ def check_programs(desktop):
                            ('/KOLIBRIOS/DEVELOP/MEFORTH/MEFORTH', 'MEFORTH'),
                            ('/KOLIBRIOS/DEVELOP/KOL_F_EDIT/KOL_F_EDIT', 'KOL_F_EDIT')]:
         assert installed[alias] == installed[f'/PROGRAMS/{command}.BIN'], alias
-    for upstream, command in [('BUDDHABROT', 'BUDHBROT'), ('ENTROPYVIEW', 'ENTROPYV'),
+    for upstream, command in [('ATTACK', 'ATAKA'), ('BUDDHABROT', 'BUDHBROT'), ('ENTROPYVIEW', 'ENTROPYV'),
                               ('DRV_VIEW', 'SERVICES'), ('COLOR_DIALOG', 'COLRDIAL')]:
         assert installed[f'/PROGRAMS/{upstream}.BIN'] == installed[f'/PROGRAMS/{command}.BIN']
     for classic, command in [('/SYS/DEVELOP/MENU', 'MENU'), ('/SYS/TINFO', 'TINFO'),

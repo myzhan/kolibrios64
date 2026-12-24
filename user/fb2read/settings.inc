@@ -1,6 +1,10 @@
 ; Read the original FB2 Reader INI before raw_ptr is reused for the book.
 ; Keep the loaded KF allocation for the lifetime of this reader instance.
 load_reader_settings:
+        lea     rsi,[browser_default]
+        lea     rdi,[browser_path]
+        mov     ecx,browser_default.end-browser_default
+        rep movsb
         lea     rsi,[history_default]
         lea     rdi,[history_path]
         mov     ecx,history_default.end-history_default
@@ -33,6 +37,19 @@ load_reader_settings:
         inc     r13d
         cmp     r13d,5
         jb      .colors
+        mov     rdi,[raw_ptr]
+        mov     ecx,r12d
+        lea     rsi,[paths_section]
+        lea     rdx,[browser_key]
+        call    ini_value
+        jc      .history
+        mov     byte [browser_path],0
+        cmp     ecx,PROCESS_PATH_BYTES
+        jae     .history
+        lea     rdi,[browser_path]
+        rep movsb
+        mov     byte [rdi],0
+.history:
         mov     rdi,[raw_ptr]
         mov     ecx,r12d
         lea     rsi,[paths_section]
@@ -156,6 +173,9 @@ colors_section db 'Colors',0
 paths_section db 'Paths',0
 font_key db 'font',0
 ini_path db '/SYS/SETTINGS/FB2READ.INI',0
+browser_key db 'browser',0
+browser_default db '/SYS/NETWORK/WEBVIEW',0
+.end:
 history_key db 'history',0
 history_default db '/SYS/SETTINGS/FB2_HIST.DAT',0
 .end:

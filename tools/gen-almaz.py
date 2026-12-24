@@ -100,7 +100,11 @@ def convert(source):
                 'jne next_s':'jne end_hiro' if out[-1].strip() == 'cmp eax, 0' else line,
                 'mov byte [Lab], 1':'mov dword [Lab],0'}.get(line,line)
         if line == 'mov [numer_level], ax':
-            out += ['        cmp ax,10', '        jb @f', '        xor eax,eax', '@@:']
+            # A normal level load uses the zero-based level index as the
+            # enemy count. On wrap it would leave the first map empty.
+            out += ['        cmp ax,10', '        jb @f', '        call splash',
+                    '        call present', '        call reset_game',
+                    '        mov esi,100', '        jmp delay', '@@:']
         out.append('        '+line.replace('[','[rbp+'))
     return ('\n'.join(out)+'\n').encode()
 

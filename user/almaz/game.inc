@@ -1378,7 +1378,11 @@ proverka_gold:
         add ax, 1
         cmp ax,10
         jb @f
-        xor eax,eax
+        call splash
+        call present
+        call reset_game
+        mov esi,100
+        jmp delay
 @@:
         mov [rbp+numer_level], ax
         mov [rbp+demon_kolvo], ax

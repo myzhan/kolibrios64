@@ -10,6 +10,7 @@ parse_book:
         mov     [toc_index], eax
         mov     [anchor_count], eax
         mov     [link_count], eax
+        mov     [external_count], eax
         mov     [description_len], eax
         mov     [have_root], eax
         mov     [have_body], eax

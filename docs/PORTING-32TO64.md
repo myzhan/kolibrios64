@@ -9148,12 +9148,9 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
   `README.md`。宿主测试覆盖问候、关键词回复、代词替换、分页轮换、输入编辑
   和退出，fasm2 汇编产物为 10.8 KiB。
 
-## 1109. ATTACK 小型游戏
+## 1109. ATTACK 启动路径
 
-- **32 位做法**：`programs/games/attack/attack.asm` 通过旧窗口、位图和系统调用 ABI 绘制子弹与护盾。
-- **64 位做法**：`user/attack/attack.asm` 保留攻击、护盾数量、命中和退出状态机，使用 K64 CMD 控制台 ABI 输入 `A/S/Q`。构建产物安装到 `/PROGRAMS/ATTACK.BIN` 与 `/SYS/ATTACK`。
-- **证据文件**：`user/attack/check.py` 检查状态分支和按键提示，fasm2 汇编产物为 569 字节。
-
+原版源码目录名 attack 与标题 ATAKA 对应同一款游戏，详见第 115 节。`/PROGRAMS/ATTACK.BIN` 和 `/SYS/ATTACK` 复用已有图形版 ATAKA，KPM 按构建文件去重。
 
 ## 1110. Unicode 控制台示例
 
@@ -9195,3 +9192,15 @@ Run 输入 `sdltest audio` 可查看左右声道波形，`sdltest wav /music/tes
 （10/10）与审查修复复验（6/6 大项，任务 142）通过之后（§11，
 已随提交 31d342c 入库）。后续
 每个里程碑收口时，由变更史官增补对应小节并更新提交锚点表。*
+
+## 1112. HTTP POST 示例
+
+`httppost` 复用原版 HTTP 库示例的会话流程，先 GET 获取 cookie，再发送固定的 form-urlencoded POST，并显示 302 的 Location。原生程序依赖 `/LIB/HTTP.K64`，QEMU 用本地 HTTP peer 验证 cookie、请求头、正文和重定向。
+
+## 1113. Almaz、Blocks 与 Arcanii 应用补全
+
+Almaz 使用原版地图、精灵和关卡逻辑，修正末关完成后回到第一关时地图、敌人和随机种子没有完整复位的问题。Blocks 继续使用 TinyGL 原生实现，窗口拖动后按新尺寸重建颜色、深度缓冲和显示列表，并在内存不足时回退。Arcanii 保持原版五关、鼠标和快捷键流程，安装路径与 K64 产物已接入清单。
+
+## 1114. HTTP POST 与应用回归
+
+HTTP POST 示例在 QEMU 中使用 user-mode virtio 网卡连接本地 HTTP peer，验证 GET cookie、固定 form-urlencoded 正文和 302 Location。ELIZA、PITON、LIBMPG123 和 HTTPPOST 的 QEMU 检查已加入 `tools/check-ci.sh`，测试均以原生 K64 产物为输入。

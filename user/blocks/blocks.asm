@@ -8,7 +8,8 @@ include '../common/system.inc'
 FILE_DIALOG_LONG = 1
 FILE_DIALOG_FILTERED = 1
 virtual at 0x100600000
-frame rd 640*480
+FRAME_POINTER = 1
+fallback_frame rd 640*480
 dialog_pid rq 1
 dialog_reader rq 1
 dialog_path rb 4096

@@ -13,6 +13,7 @@ parser.add_argument('--tinygl', type=Path, default=root.parent/'kolibrios/progra
 parser.add_argument('--clang', default='clang')
 parser.add_argument('--info3ds', action='store_true', help='Only regenerate Info3DS')
 parser.add_argument('--vox-tgl', action='store_true', help='Only regenerate the native voxel viewer')
+parser.add_argument('--blocks',action='store_true',help='Only regenerate the Blocks model viewer')
 parser.add_argument('--cubetext',action='store_true',help='Only regenerate the textured cube')
 args = parser.parse_args()
 lib = root/'user/tinygl'
@@ -130,11 +131,12 @@ float powf(float,float);
 #define M_PI 3.14159265358979323846
 ''')
     (wd/'include/GL/glx.h').write_text('/* Native window instead of X11. */\n')
-    if args.cubetext:
+    if args.blocks or args.cubetext:
+        app = 'blocks' if args.blocks else 'cubetext'
         names = re.findall(r'^name_(\w+) db ', (lib/'exports.inc').read_text(), re.M)
-        unit = wd/'cubetext.c'
-        shutil.copyfile(root/'user/cubetext/cubetext.c',unit)
-        generate(unit, 'demo', root/'user/cubetext/core.inc', names)
+        unit = wd/f'{app}.c'
+        shutil.copyfile(root/'user'/app/unit.name,unit)
+        generate(unit, 'demo', root/'user'/app/'core.inc', names)
         raise SystemExit
     if args.vox_tgl or args.info3ds:
         names = re.findall(r'^name_(\w+) db ', (lib/'exports.inc').read_text(), re.M)

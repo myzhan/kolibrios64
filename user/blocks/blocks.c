@@ -7,14 +7,16 @@ typedef unsigned char Byte;
 typedef struct { const char *name; float *v,*n; U count,list; } Block;
 typedef struct { Block *block; U color,step,level; float xyz[6]; } Piece;
 typedef struct { const char *name; U len,rgb; } Color;
-enum { W=640,H=480,TOP=29, GEOM=4*1024*1024, ARENA=12*1024*1024 };
+enum { INITIAL_W=640,INITIAL_H=480,MIN_W=450,MIN_H=109,RESIZE=4096,TOP=29, GEOM=4*1024*1024, ARENA=12*1024*1024 };
 extern long native_call(long,long,long,long,long),load_bounded(const char *,void *,long);
 extern unsigned long block_pointer(void);
 extern int key_event(void);
 extern void present(int,int),tgl_open(U *,int,int,void *,size_t);
 extern const Byte *glyphs(void);
 extern const char *choose_model(void);
-extern __attribute__((visibility("hidden"))) U frame[];
+extern __attribute__((visibility("hidden"))) U fallback_frame[];
+U *frame;
+static int W,H,retry_resize;
 static Block blocks[128];
 static Piece scene[2][2048];
 static char source[131073];
@@ -268,6 +270,11 @@ static void render(void) {
     }
     glPopMatrix();
     panel();
+    for(int y=0;y<3;y++) for(int x=0;x<3-y;x++) {
+        int pos=(H-3-3*y)*W+W-3-3*x;
+        frame[pos]=0x788690;
+        frame[pos-1]=0xc0c8cf;
+    }
     present(W,H);
 }
 static void zoom(int direction) {
@@ -306,29 +313,66 @@ static int pointer(void) {
     }
     return 0;
 }
-void blocks_main(const char *arg) {
-    long mem=native_call(13,57,GEOM+ARENA,0,0);
-    if(mem<0 || !geometry((Byte *)mem)) {
-        error="Cannot read block.bin";
-        panel();
-        present(W,H);
-        while(native_call(15,1,-1,0,0)>0 && ((key_event()>>8)&255)!=1) {}
-        return;
-    }
-    tgl_open(frame+W*TOP,W,H-TOP,(void *)(mem+GEOM),ARENA);
+// Layout: persistent geometry, BGRX frame, and a fresh TinyGL arena
+// including a 16-bit depth buffer for each pixel below the toolbar.
+static long frame_bytes(int w,int h) {return (4L*w*h+15)&~15L;}
+static long heap_bytes(int w,int h) {
+    return GEOM+frame_bytes(w,h)+ARENA+2L*w*(h-TOP);
+}
+static void viewport(void) {
+    long bytes=frame_bytes(W,H);
+    for(U i=0;i<nblocks;i++) blocks[i].list=0;
+    tgl_open(frame+W*TOP,W,H-TOP,(Byte *)frame+bytes,ARENA+2L*W*(H-TOP));
     glViewport(0,0,W,H-TOP);
     glEnable(GL_DEPTH_TEST);
     glClearColor(.2f,.2f,.2f,0);
     glEnable(GL_NORMALIZE);
     light();
+}
+static int resize(void) {
+    long target=native_call(13,99,8,0,0);
+    retry_resize=0;
+    if(target<=0) return 0;
+    int w=target&65535,h=(target>>16)&65535;
+    if(w<MIN_W || h<MIN_H) return 0;
+    long before=heap_bytes(W,H),after=heap_bytes(w,h);
+    if(after>before && native_call(13,57,after,0,0)<0) {
+        retry_resize=1;
+        return 0;
+    }
+    // The pointer may have moved again while the heap was growing.
+    if(native_call(13,99,8,0,target)!=target) {
+        if(after>before) native_call(13,57,before,0,0);
+        retry_resize=1;
+        return 0;
+    }
+    if(after<before) native_call(13,57,after,0,0);
+    W=w;H=h;drag=0;
+    viewport();
+    return 1;
+}
+void blocks_main(const char *arg) {
+    W=INITIAL_W;H=INITIAL_H;
+    long mem=native_call(13,57,heap_bytes(W,H),0,0);
+    frame=mem<0?fallback_frame:(U *)(mem+GEOM);
+    if(mem<0 || !geometry((Byte *)mem)) {
+        error=mem<0?"Cannot allocate renderer":"Cannot read block.bin";
+        panel();
+        present(W,H);
+        while(native_call(15,1,-1,0,0)>0 && ((key_event()>>8)&255)!=1) {}
+        return;
+    }
+    viewport();
+    native_call(13,99,7,0,MIN_W|(MIN_H<<16));
     angle_x=135;scale=.1f;
     open_model(arg);
     int dirty=1;
     for(;;) {
         if(dirty) render();
         dirty=0;
-        long e=native_call(15,11,drag?1:-1,0,0);
+        long e=native_call(15,11|(retry_resize?0:RESIZE),drag?1:retry_resize?25:-1,0,0);
         if(e<0) break;
+        if((e&RESIZE)||retry_resize) dirty|=resize();
         if(e&1) {
             int k=key_event(),scan=(k>>8)&255;
             if(scan==1) break;
