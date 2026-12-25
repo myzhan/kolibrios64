@@ -23,16 +23,26 @@ def check(work, bin_dir):
     manifest['/F.C'] = files['/KOLIBRIOS/DEVELOP/TCC/FUTEX.C']
     manifest['/M.C'] = files['/KOLIBRIOS/DEVELOP/TCC/MULTITHREAD_IO.C']
     manifest['/S.C'] = HERE/'ktcc-thread-stack.c'
+    manifest['/A.C'] = files['/KOLIBRIOS/DEVELOP/TCC/ATEXIT_TEST.C']
+    manifest['/B.C'] = files['/KOLIBRIOS/DEVELOP/TCC/ASSERT_TEST.C']
+    manifest['/E.C'] = HERE/'ktcc-exit.c'
     disk = work/'disk.img'
     disk.write_bytes(builder['build_image'](manifest=manifest,include_roms=False)[0])
     art = work/'vm'
     with setup['machine'](art,bin_dir,disk,pcie=True):
         ui,run,line,_ = ktcc['compiler_session'](art,disk)
-        for app in ('f','m','s','w'):
+        for app in ('f','m','s','w','a','b','e'):
             run(f'tcc -o /{app}.bin /{app}.c')
             line(f'TCC: /{app}.bin')
             line('[Program exited] Status 0')
             ui.key('esc')
+        for app,expected,status in [('a','exit #3',0),('b','assertion failed: a == b',1),
+                                    ('e','exit order OK',7)]:
+            run(f'term --exec /{app}.bin')
+            line(expected)
+            line(f'[Program exited] Status {status}')
+            ui.key('esc')
+            print('PASS',expected,status)
         for app,expected in [('f','Futex test OK'),('m','=== Done === 15')]:
             run(f'term --exec /{app}.bin')
             line(expected)

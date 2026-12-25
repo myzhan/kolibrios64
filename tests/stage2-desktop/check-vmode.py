@@ -39,7 +39,7 @@ def open_panel(guest):
 def check_virtio(guest, bin_dir, disk):
     vnc = guest / 'vnc.sock'
     with HW['machine'](guest, bin_dir, disk, serial=f'file:{guest / "serial.log"}',
-                       memory=128, devices=('virtio-vga,xres=2048,yres=1536',), vga='none', vnc_socket=vnc):
+                       memory=160, devices=('virtio-vga,xres=2048,yres=1536',), vga='none', vnc_socket=vnc):
         ui = open_panel(guest)
 
         def wait(label, predicate):

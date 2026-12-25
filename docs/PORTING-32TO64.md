@@ -9726,3 +9726,15 @@ QEMU 中 check-ktcc.py --streams 通过，验证标题变更和恢复、键盘�
 生成器修正 TinyCC 对 64 位常量地址的读写，以及内联汇编中全局和静态变量的 RIP 相对寻址。带立即数的指令按整条指令末尾计算位移。测试覆盖原版 lock incl、静态变量和尾随立即数。
 
 生成器 --check、四核 QEMU 的 check-mutex.py 和 check-bcc-lib.py 通过。双核 check-ktcc-thread.py 在系统内编译并运行四个用例，覆盖 futex、多线程输出、栈边界与复用、嵌套窗口和主窗口提前关闭。未更新发布镜像，未在本地跑全量回归。
+
+## 1216. KTCC 程序退出与断言
+
+引入原版 libc.obj 的 atexit.c 注册逻辑、atexit_test.c 和 assert_test.c。正常返回及 exit 按逆序执行回调，调用前先将节点出栈，允许回调继续注册。_Exit、_exit 和 abort 跳过回调。assert 报告表达式、文件、行号和函数，支持重新包含头文件切换 NDEBUG。多线程并发注册尚未验证。
+
+生成器自检和双核 QEMU 的 check-ktcc-thread.py 通过，系统内编译后分别确认三次回调、断言故意失败返回 1、嵌套注册及 exit(7) 保留状态码。原有线程与多窗口用例通过。
+
+## 1217. 回归环境与桌面盘容量
+
+CI 的 61 MiB 桌面盘在 128 MiB 虚拟机中出现 EFI_OUT_OF_RESOURCES。硬件测试默认给超过 50 MiB 的 RAM 盘配置 160 MiB，其余仍用 128 MiB，显式指定优先。该调整没有降低系统本身的内存需求。160 MiB 的低内存专项仍能验证 4K 申请失败后回退到 1920×1080。Video Mode 预览、取消、超时恢复和宿主调整通过。
+
+RDInfo 和 RDsave 共用 Docky 配置预置，避免首次写入改变预期空闲簇。OSUPDATE 本地测试补校验文件的 stat 和失败分支。两项本地检查（RDInfo、OSUPDATE）通过。补充 C-- 编译器可能生成的内存操作、Linux 编译器兼容处理及 OEM 键盘入口检查。未跑本地全量回归。

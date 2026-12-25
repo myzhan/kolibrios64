@@ -80,7 +80,7 @@ static void init_fonts(void) {
             f->id=loaded+4;
             selection[loaded++]=i;
         }
-        else OS(10,49,file.result,0,0);
+        else (void)OS(10,49,file.result,0,0);
     }
 }
 static int glyph(const Font *f,Byte c) {
@@ -139,7 +139,7 @@ static void text(const Font *f,const char *s,int x,int y,unsigned color,int free
     }
 }
 static void pixel_text(const char *s,int x,int y,unsigned color) {
-    OS(13,159,(x<<16)|y,0x90000000U|color,s);
+    (void)OS(13,159,(x<<16)|y,0x90000000U|color,s);
 }
 static void help_text(void) {
     const char *p="HOT KEYS:\0Space - font list/this message/demo;\0"
@@ -199,7 +199,7 @@ static void display(void) {
     char title[29];
     for(int i=0;i<29;i++) title[i]="BGIFONT.INC demo - FONT font"[i];
     if(page==2 && loaded) for(int i=0;i<4;i++) title[19+i]=fonts[current].path[11+i];
-    OS(13,35,title,page==2 && loaded?28:16,0);
+    (void)OS(13,35,title,page==2 && loaded?28:16,0);
 }
 static void reset(void) {
     current=selection[0];
@@ -246,7 +246,7 @@ int demo_main(void) {
     if((long)frame<=0 || !ctx || !bind(ctx,frame,W,H)) return 1;
     init_fonts();
     reset();
-    OS(13,72,1,0,0);
+    (void)OS(13,72,1,0,0);
     if(OS(13,31,W|(H<<16),10|(100<<16),0)<0) return 1;
     unsigned long deadline=CALL(13,164,0,0,0,0).second+300;
     for(;;) {
@@ -268,6 +268,6 @@ int demo_main(void) {
         }
     }
     close(ctx);
-    OS(10,25,h,0,0);
+    (void)OS(10,25,h,0,0);
     return 0;
 }

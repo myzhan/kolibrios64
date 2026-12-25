@@ -1,12 +1,15 @@
 /* This source is compiled by the guest compiler together with the inputs. */
 typedef unsigned long size_t;
 long k64_call(long,long,long,long,long);
-void exit(int status) { k64_call(0,status,0,0,0); for (;;) {} }
+void _Exit(int status) { k64_call(0,status,0,0,0); for (;;) {} }
+void _exit(int status) { _Exit(status); }
 void *malloc(size_t n) {
     long p=k64_call(10,48,n,0,0);
     return p>0?(void *)p:0;
 }
 void free(void *p) { if (p) k64_call(10,49,(long)p,0,0); }
+/* K64_ATEXIT */
+void exit(int status) { __run_atexit(); _Exit(status); }
 void *realloc(void *p,size_t n) {
     long v=k64_call(10,50,(long)p,n,0);
     return v>0?(void *)v:0;
@@ -70,10 +73,12 @@ int __k64_start(char *args) {
         *d=0;
     }
     argv[argc]=0;
-    return main(argc,argv);
+    int status=main(argc,argv);
+    __run_atexit();
+    return status;
 }
 
-void abort(void) { exit(1); }
+void abort(void) { _Exit(1); }
 typedef long intptr_t;
 /* TCC_VARARGS */
 
@@ -208,4 +213,9 @@ int _ksys_work_driver(ksys_ioctl_t *io) {
     if(!io) return -1;
     Transfer r=k64_call6(13,146,(long)io,0,0,0,0);
     return r.status || r.bytes!=io->out_data_size ? -1 : 0;
+}
+
+void __assert_fail(const char *expr,const char *file,int line,const char *func) {
+    fprintf(stderr,"assertion failed: %s\n%s:%d in %s\n",expr,file,line,func);
+    abort();
 }

@@ -37,7 +37,7 @@ def stop_qemu(proc, timeout=15):
 
 @contextmanager
 def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
-            devices=(), drives=(), chardevs=(), memory=128, vga='std', trace=(), nodefaults=False,
+            devices=(), drives=(), chardevs=(), memory=None, vga='std', trace=(), nodefaults=False,
             cpus=1, x2apic=False, qmp=False, speaker_audio=None, vnc_socket=None, acpi_tables=(), netdevs=()):
     art.mkdir(parents=True, exist_ok=True)
     esp = Path(launcher['make_esp'](str(art), str(bin_dir)))
@@ -46,6 +46,10 @@ def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
         shutil.copyfile(ramdisk, payload)
     else:
         payload.unlink(missing_ok=True)
+    # Preserve the 128 MiB budget for small fixtures. Full desktop disks
+    # grew from 50 to 61 MiB and exhausted OVMF pages before kernel entry.
+    if memory is None:
+        memory = 160 if ramdisk and payload.stat().st_size > (50 << 20) else 128
     cpu = 'qemu64,+popcnt'
     if x2apic or cpus > 255:
         cpu += ',+x2apic,enforce=on'

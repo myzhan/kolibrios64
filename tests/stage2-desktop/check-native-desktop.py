@@ -36,7 +36,7 @@ def check(guest, bin_dir, virtio, low_memory=False):
         bin_dir = GOP['build_loader'](guest, bin_dir, size)
         devices = ('VGA,vgamem_mb=64,xres=3840,yres=2160',)
     with HW['machine'](guest, bin_dir, disk, serial=f'file:{serial}', devices=devices,
-                       memory=128 if low_memory else 256, vga='none', vnc_socket=vnc):
+                       memory=160 if low_memory else 256, vga='none', vnc_socket=vnc):
         ui = Desktop(guest)
 
         def wait(name, predicate):

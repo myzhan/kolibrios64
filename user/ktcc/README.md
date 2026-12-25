@@ -244,3 +244,10 @@ line input. Line editing handles Backspace on individual bytes. Extended
 BIOS scan codes and console.obj cursor positioning are still unsupported.
 The terminal accepts OSC 0 and 2 captions up to 63 bytes and restores its
 own title when the child exits.
+
+## Program termination
+
+Returning from main or calling exit runs atexit callbacks in reverse order.
+_Exit, _exit and abort skip callbacks. The original atexit_test.c prints
+three lines. The original assert_test.c deliberately fails its second
+assertion and exits with status 1. Define NDEBUG to disable assertions.

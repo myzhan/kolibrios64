@@ -37,6 +37,10 @@ static bool dir_exists(const char *path) {
     return !fail("directory");
 }
 static int GetFileInfo(const char *path, CmmFileInfo *info) {
+    if (!strcmp(path, sum_path)) {
+        info->size = strlen(sidecar);
+        return fail("sumstat");
+    }
     assert(!strcmp(path, image_path));
     info->size = fail("oversize") ? 1ULL << 32 : length;
     return fail("stat");
@@ -182,7 +186,7 @@ def exercise(check):
     for bad in (b'', digest[:63] + b'\n', digest, digest + b'\tfile',
                 b'g' + line[1:], digest[:-1] + (b'1' if digest.endswith(b'0') else b'0') + b'\n'):
         case(bad)
-    for fault in b'empty directory checksum stat oversize mbr boot allocate open read eof'.split():
+    for fault in b'empty directory sumstat checksum stat oversize mbr boot allocate open read eof'.split():
         case(fault=fault)
     case(size=SIZE-1024)
     # Recompute the sidecar so a digest mismatch cannot mask a bad header.

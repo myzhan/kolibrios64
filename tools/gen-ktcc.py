@@ -126,6 +126,19 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         code = (src.parent/'libc.obj/source'/name).read_text()
         return re.sub(r'^#include .*$', '', code, flags=re.M) + '\n'
 
+    # Pop before invoking: a callback can register another callback.
+    handlers = libc_source('stdlib/atexit.c').replace('NULL','0')
+    handlers = handlers[:handlers.index('void __run_atexit()')] + """
+void __run_atexit(void) {
+    while (__last_atexit_node) {
+        struct atexit_n *n = __last_atexit_node;
+        __last_atexit_node = n->last;
+        n->func();
+        free(n);
+    }
+}
+"""
+    runtime = runtime.replace('/* K64_ATEXIT */',handlers)
     runtime += '\ntypedef unsigned long uint64_t;\n' + libc_source('ctype/is.c')
     runtime += (app/'libc.c').read_text()
     runtime += (app/'scan.c').read_text()

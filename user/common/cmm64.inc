@@ -8,6 +8,24 @@ org APP_BASE
 include 'system.inc'
 include 'screen.inc'
 include 'shared-memory.inc'
+; Clang may lower aggregate initialization and swaps to libcalls even
+; with freestanding compilation. SysV size_t uses all 64 bits of RDX.
+if used memset
+memset:
+        mov     r8,rdi
+        mov     eax,esi
+        mov     rcx,rdx
+        rep stosb
+        mov     rax,r8
+        ret
+end if
+if used memcpy
+memcpy:
+        mov     rax,rdi
+        mov     rcx,rdx
+        rep movsb
+        ret
+end if
 if used cmm_spectrum_row
 ; SysV RDI = output, RSI = bitmap, EDX = row, ECX = FLASH phase.
 cmm_spectrum_row:

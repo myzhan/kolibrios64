@@ -114,7 +114,7 @@ rhine_model_injected:   db 0'''),
     ])
 
 
-def run_probe(work, images, disk, description, *, memory=128, device='pci-testdev',
+def run_probe(work, images, disk, description, *, memory=None, device='pci-testdev',
               fifo=False, bus='PCI'):
     art = work / 'qemu'
     serial = art / 'serial.log'

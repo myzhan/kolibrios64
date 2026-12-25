@@ -2,7 +2,7 @@
 """Run desktop application checks against one build, with a fresh temporary VM per case."""
 import argparse
 import os
-from fixture_manifest import snapshot_manifest
+from fixture_manifest import snapshot_manifest, seed_dock
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
@@ -10,7 +10,6 @@ import runpy
 import shutil
 import subprocess
 import sys
-import struct
 import tempfile
 import time
 from types import SimpleNamespace
@@ -50,13 +49,8 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
             if name == 'appplus-volume':
                 files['/KOLIBRIOS/media/zsea/zsea'] = builder['load_manifest'](manifest)['/PROGRAMS/EXAMPLE.BIN']
             else:
-                # First boot creates a Docky record on the live volume. Seed a
-                # valid one so every sector can be compared with the source.
-                dock = art/'dock.cfg'
-                dock.write_bytes(struct.pack('<4sIII40x128s128s', b'KDK1', 0, 0, 1,
-                                              b'/PROGRAMS/RUN.BIN', b'').ljust(4752, b'\0'))
                 source = builder['load_manifest'](manifest)
-                source['/SETTINGS/DOCKY64.CFG'] = dock
+                seed_dock(source, art)
                 base_disk = art/'source.img'
                 base_disk.write_bytes(builder['build_image'](manifest=source)[0])
             # RDsave exports the complete current boot disk, including free sectors.

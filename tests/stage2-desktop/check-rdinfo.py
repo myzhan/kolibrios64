@@ -6,7 +6,7 @@ import runpy
 import struct
 import tempfile
 
-from fixture_manifest import fixture_manifest
+from fixture_manifest import fixture_manifest, seed_dock
 
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
@@ -36,7 +36,9 @@ def check(work, bin_dir):
     desktop = runpy.run_path(str(HERE / 'demo-session.py'))['Desktop']
     font = (ROOT / 'kernel/desktop/assets/classic-font.raw').read_bytes()
     disk, wide, serial = work / 'desktop.img', work / 'wide.img', work / 'serial.log'
-    blob, ram = FAT['build_image'](manifest=fixture_manifest(FAT, ROOT / 'user/desktop-manifest.json'))
+    files = fixture_manifest(FAT, ROOT / 'user/desktop-manifest.json')
+    seed_dock(files, work)
+    blob, ram = FAT['build_image'](manifest=files)
     disk.write_bytes(blob)
     start = ram['fat_start'] + 8
     entries = struct.iter_unpack('<I', blob[start:start + 4 * ram['clusters']])

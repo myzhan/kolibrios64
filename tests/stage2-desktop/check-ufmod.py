@@ -28,7 +28,7 @@ def host(work):
     (work/'stdckdint.h').write_text(''.join(
         f'#define ckd_{op}(p,a,b) __builtin_{op}_overflow(a,b,p)\n' for op in ('add','sub','mul')))
     (work/'stdbit.h').write_text('#define stdc_count_ones(n) __builtin_popcount(n)\n')
-    subprocess.run([clang,'-std=c2x','-O2','-I',work,'-I',base,'-I',base/'freestanding',
+    subprocess.run([clang,'-std=c2x','-Dconstexpr=const','-O2','-I',work,'-I',base,'-I',base/'freestanding',
                     '-c',app/'library.c','-o',work/'library.o'],check=True)
     subprocess.run([clang,'-O2',app/'check-api.c',work/'library.o','-lm','-o',work/'check-api'],check=True)
     subprocess.run([work/'check-api'],cwd=app,check=True)

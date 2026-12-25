@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import struct
 
 
 def fixture_manifest(builder, default):
@@ -28,3 +29,12 @@ def snapshot_manifest(image, dest, root):
     target=dest/'manifest.json'
     target.write_text(json.dumps(paths))
     return target
+
+
+def seed_dock(source, art):
+    # First boot creates a Docky record on the live volume. Seed a
+    # valid one so every sector can be compared with the source.
+    dock = art/'dock.cfg'
+    dock.write_bytes(struct.pack('<4sIII40x128s128s', b'KDK1', 0, 0, 1,
+                                  b'/PROGRAMS/RUN.BIN', b'').ljust(4752, b'\0'))
+    source['/SETTINGS/DOCKY64.CFG'] = dock

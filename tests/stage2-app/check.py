@@ -2142,7 +2142,7 @@ def check_sources(rep, root):
                'app_task_yield', 'app_task_record_start', 'app_window_poll_client', 'app_region_release',
                'app_shared_release_all', 'app_library_release', 'app_link_executable',
                'app_sized_region_release_all', 'app_ring_release_all', 'app_block_release_all',
-               'app_block_resolve', 'input_text_codepoint', 'app_native_layout',
+               'app_block_resolve', 'input_text_codepoint', 'input_text_codepoint.oem', 'app_native_layout',
                'app_kpck_image', 'app_release_all_stacks'}
     stray = []
     text = (root / 'kernel' / 'app' / 'app.inc').read_text(encoding='utf-8')
