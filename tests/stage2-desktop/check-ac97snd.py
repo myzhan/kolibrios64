@@ -19,7 +19,7 @@ mp3info = runpy.run_path(str(HERE / 'check-mp3info.py'))
 ROOT = volume['root']
 
 
-def xm_tones(stripped=False):
+def xm_tones(stripped=False, *, strong_square=False):
     module = bytearray(b'Extended Module: ' + b'Two tones'.ljust(20, b' ') + b'\x1a'
                        + b'KolibriOS fixture'.ljust(20, b' ') + struct.pack('<H', 0x0104))
     module += struct.pack('<I8H', 22 if stripped else 276, 2, 0, 1, 2, 2, 1, 6, 125)
@@ -41,8 +41,14 @@ def xm_tones(stripped=False):
     sample_header = struct.pack('<IIIBbBBbB22s', 32, 0, 32, 64, 0, 1, 128, 0, 0xAD, b'Square')
     module += sample_header[:sample_header_size]
     # The table codes hold, +40 and -80. The low nibble comes first.
-    module += bytes([0, 40, 176]) + bytes(13)
-    module += bytes([1]) + bytes(7) + bytes([2]) + bytes(7)
+    if strong_square:
+        # uFMOD's mixer attenuates a single channel. Use +96, then two
+        # -96 steps so the loop reaches both peaks without int8 overflow.
+        module += bytes([0, 96, 160]) + bytes(13)
+        module += bytes([1]) + bytes(7) + bytes([0x22]) + bytes(7)
+    else:
+        module += bytes([0, 40, 176]) + bytes(13)
+        module += bytes([1]) + bytes(7) + bytes([2]) + bytes(7)
     return module
 
 

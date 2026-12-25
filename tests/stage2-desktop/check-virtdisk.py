@@ -85,13 +85,14 @@ def prepare(disk):
 
 
 class ImageDesktop(desktop['Desktop']):
-    def text(self, label, x, y, content, fg='e9edf2', bg='182532'):
+    def text(self, label, x, y, content, fg='e9edf2', bg='182532', *, alternate=()):
         glyph_line = desktop['runtime']['glyph_line']
         expected = glyph_line(content, bytes.fromhex(fg), bytes.fromhex(bg))
         width = len(content)*24
-        start = (1024*y+x)*3
-        self.wait(label, lambda rgb: all(rgb[start+i*3072:start+i*3072+width] ==
-                                         expected[i*width:(i+1)*width] for i in range(16)))
+        starts = [(1024*py+px)*3 for px, py in ((x, y), *alternate)]
+        self.wait(label, lambda rgb: any(
+            all(rgb[start+i*3072:start+i*3072+width] == expected[i*width:(i+1)*width]
+                for i in range(16)) for start in starts))
 
     def keys(self, *values):
         for key in values:

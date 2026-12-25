@@ -274,7 +274,7 @@ def check_bitmap_scan(art, bin_dir):
         ui = image_test['ImageDesktop'](guest)
         ui.wait('bitmap test boot', lambda _: serial.exists() and b'K64-FOUNDATION-OK' in serial.read_bytes())
         ui.keys('meta_l-r')
-        ui.text('Run dialog', 214, 252, 'Open a program', 'ade8f4')
+        ui.text('Run dialog', 214, 252, 'Open a program', 'ade8f4', alternate=((342, 372),))
         ui.type_line('exfatp')
         ui.keys('ret')
 

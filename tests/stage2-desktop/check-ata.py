@@ -464,6 +464,8 @@ def check_ebr(directory, ahci):
             hw['wait_frame'](art, 'boot',
                              lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
             assert marker in serial.read_text()
+            # The serial marker precedes desktop initialization on IDE.
+            hw['wait_desktop'](art)
             usb['open_tinypad'](art)
             for index, char in enumerate('ab'):
                 usb['keys'](art, char, 'f4', str(index), 'shift-semicolon', 'slash',

@@ -40,7 +40,7 @@ def fixture(work):
     names=('/PROGRAMS/RUN.BIN','/PROGRAMS/UFMOD.BIN','/PROGRAMS/UFMINI.BIN','/LIB/UFMOD.K64')
     manifest={path:files[path] for path in names}
     track=work/'track.xm'
-    track.write_bytes(audio['xm_tones']())
+    track.write_bytes(audio['xm_tones'](strong_square=True))
     bad=work/'bad.xm'
     bad.write_bytes((app/'BLITZXMK.XM').read_bytes()[:105])
     manifest.update({'/TRACK.XM':track,'/BAD.XM':bad})
@@ -91,12 +91,26 @@ def controls(ui,wav):
     run('ufmod --paused /track.xm')
     wait('Two tones',8,372)
     wait('Resume',108,348)
+    baseline = audio['matching_audio_blocks'](wav)
     ui.key('spc')
     wait('Pause',112,348)
-    segment()
+    # QEMU's WAV output can lag the UI on a busy TCG worker. Require
+    # five actual 50 ms blocks of each tone before seeking or stopping.
+    def tone(index):
+        deadline = time.monotonic()+10
+        while True:
+            time.sleep(.2)
+            counts = audio['matching_audio_blocks'](wav)
+            if counts[index] >= baseline[index]+5:
+                return
+            if time.monotonic() >= deadline:
+                raise AssertionError((index, baseline, counts))
+
+    tone(2)
+    baseline = audio['matching_audio_blocks'](wav)
     ui.key('right')
     wait('Order 001',8,390)
-    segment()
+    tone(3)
     ui.key('esc')
     run('ufmod /bad.xm')
     wait('Error',10,375)

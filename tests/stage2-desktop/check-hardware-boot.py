@@ -180,9 +180,7 @@ def text(art, name, x, y, label, ink, background, rows=16):
     wait_frame(art, name, lambda ppm: crop(ppm, x, y, len(label) * 8, rows) == expected)
 
 
-def check(art, bin_dir):
-    image = REPO / 'build/fs-v1/disk-desktop.img'
-    good = art / 'ramdisk'
+def wait_desktop(art, name='desktop'):
     wallpaper = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
 
     def desktop(ppm):
@@ -193,8 +191,14 @@ def check(art, bin_dir):
                 return False
         return True
 
+    wait_frame(art, name, desktop)
+
+
+def check(art, bin_dir):
+    image = REPO / 'build/fs-v1/disk-desktop.img'
+    good = art / 'ramdisk'
     with machine(good, bin_dir, image) as payload:
-        wait_frame(good, 'desktop', desktop)
+        wait_desktop(good)
         print('PASS: GOP desktop boot from RAM disk with COM1 and VirtIO absent')
 
         def key(*names):
@@ -225,12 +229,12 @@ def check(art, bin_dir):
             *'ramtest', 'dot', *'txt', 'ret')
         text(good, 'saved', 204, 499, 'Saved.', 'ade8f4', '182532')
         key('esc')
-        wait_frame(good, 'closed', desktop)
+        wait_desktop(good, 'closed')
         open_tinypad('new-process')
         key('f3', *'ramtest', 'dot', *'txt', 'ret')
         text(good, 'reopened', 206, 269, 'volatile', 'e9edf2', '263b4c', rows=14)
         key('esc')
-        wait_frame(good, 'done-editing', desktop)
+        wait_desktop(good, 'done-editing')
         open_icon(854, 160)
 
         def shell_text(name, label):

@@ -10,6 +10,10 @@ include '../../user/common/window.inc'
 APP_BASE = 0x100400000
 WIDTH = 1800
 HEIGHT = 960
+SMALL_WIDTH = 300
+SMALL_HEIGHT = 160
+LARGE_BYTES = ((WIDTH*HEIGHT*4+4095) and -4096)
+SMALL_BYTES = ((SMALL_WIDTH*SMALL_HEIGHT*4+4095) and -4096)
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
@@ -182,7 +186,7 @@ start:
         mov     eax,SYS_SYSTEM
         syscall
         mov     r12,rdx
-        mov     esi,300 or (160 shl 16)
+        mov     esi,SMALL_WIDTH or (SMALL_HEIGHT shl 16)
         xor     edx,edx
         call    place
         test    rax,rax
@@ -191,7 +195,8 @@ start:
         mov     eax,SYS_SYSTEM
         syscall
         sub     rdx,r12
-        cmp     rdx,WIDTH*HEIGHT*4
+        ; mm_resize_mapping retains the page-rounded smaller surface.
+        cmp     rdx,LARGE_BYTES-SMALL_BYTES
         jl      fail
         call    large
         paint 0,0,WIDTH,8,0x8c24de

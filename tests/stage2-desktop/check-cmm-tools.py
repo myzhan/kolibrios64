@@ -68,7 +68,13 @@ def check_local_image(work, bin_dir):
         ui.wait('root selected', lambda f: setup['DESKTOP']['pixels'](
             f, [(229,256),(228,258),(227,260),(226,262)]) == ((51,51,51),)*4)
         ui.click(581, 381)
-        label(ui, 'Checksum matched. Boot KolibriOS64.img via Ventoy.', 225, 319, timeout=180)
+        # Poll the 450-pixel progress bar in quarters. A slow TCG runner
+        # can take over three minutes, but a stalled read must time out.
+        for offset in (112, 224, 336):
+            ui.wait(f'local verification at {offset}/450', lambda frame:
+                    setup['DESKTOP']['pixels'](frame, [(225+offset, 294)]) == ((0,146,216),),
+                    timeout=90, interval=.5)
+        label(ui, 'Checksum matched. Boot KolibriOS64.img via Ventoy.', 225, 319, timeout=90)
     print('PASS OSUpdate local UEFI disk and SHA-256 verification')
 
 
