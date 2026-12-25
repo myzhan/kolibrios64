@@ -10,6 +10,33 @@ tool_main:
         rep movsb
         mov rdi,r12
         jmp tinypy_main
+py_blit:
+        mov r10,rcx
+        add esi,192
+        add edx,224
+        mov eax,1
+        syscall
+        ret
+py_key:
+        mov eax,13
+        mov edi,204
+        syscall
+        ; Preserve the event's modifier snapshot above the Set 1 code.
+        shl r9,16
+        or rdx,r9
+        ret
+; System-call adapter with operation in RDI and five syscall arguments.
+; It is used by UDP where the handle occupies R9.
+py_call6:
+        mov eax,13
+        mov r10,rcx
+        syscall
+        ret
+py_wait_socket:
+        mov eax,15
+        mov r10,rcx
+        syscall
+        ret
 py_pair:
 native_call:
         mov rax,rdi

@@ -36,6 +36,9 @@ def adapt(vm):
     vm = vm.replace('void *codes, int len','const void *codes, int len')
     vm = vm.replace('{"system",tp_system}', '{"raw_input",read_line}')
     vm = vm.replace('0x%x>', '0x%p>')
+    vm = vm.replace("if (strchr(s,'.'))", """const char *digits=s+(*s=='-' || *s=='+');
+        if (strchr(s,'.') || (!ord && !(digits[0]=='0' && (digits[1]=='x' || digits[1]=='X'))
+            && (strchr(s,'e') || strchr(s,'E'))))""")
     # Negative integer literals pass through number() in the Python encoder.
     # Converting unsigned -1 to a double first would round it up to 2**64.
     vm = vm.replace('tp_number(strtoul(s,0,ord))',
@@ -99,6 +102,8 @@ def build(src, clang):
         modules += '\n'+random_module(src.parent/'std_modules/random')
         modules += '\n'+regex_module(src.parent/'std_modules/re')
         (d/'modules.h').write_text(modules)
+        pygame = (src.parent/'std_modules/pygame/init.c').read_text()
+        (d/'pygame-init.h').write_text(pygame[pygame.index('#define PYGAME_LOCALS'):])
         asm = compile_c(d/'main.c',clang,extra_flags=(
             '-I'+str(app),'-I'+str(app.parent/'ktcc'),'-std=gnu11',
             '-fno-strict-aliasing','-fwrapv','-fvisibility=hidden'))

@@ -11,7 +11,7 @@ typedef void *tp_jmp_buf[5];
 #define longjmp(env,n) __builtin_longjmp(env,n)
 typedef long clock_t;
 #define CLOCKS_PER_SEC 100
-static clock_t clock(void) { return call(13,3,0,0,0); }
+static clock_t clock(void) { return call(13,164,0,0,0)/10000000; }
 #define fabs(x) __builtin_fabs((double)(x))
 #define atof(s) strtod(s,NULL)
 long fwrite(const void *p,size_t size,size_t n,FILE *f) {
@@ -47,6 +47,9 @@ static double pow(double a,double b) {
 #include "math.c"
 #include "modules.h"
 #include "ksys.c"
+#include "pygame.c"
+#include "socket.c"
+#include "pygame-init.h"
 
 int tinypy_main(const char *args) {
     static char cmd[4096],directory[4096];
@@ -84,6 +87,8 @@ int tinypy_main(const char *args) {
     _gRandom.has_seed=1;
     re_init(tp);
     ksys_init(tp);
+    pygame_init(tp);
+    socket_init(tp);
     tp_obj globals=tp_dict(tp);
     tp_set(tp,tp->modules,tp_string("k64"),globals);
     tp_set(tp,globals,tp_string("script_dir"),tp_string(directory));
