@@ -1,4 +1,4 @@
-/* On-demand KTCC window services. All units share the same event queue. */
+/* On-demand KTCC window services. One window and event queue per GUI thread. */
 typedef struct { long value,extra; } Result;
 extern Result k64_call(long,long,long,long,long);
 extern Result k64_call6(long,long,long,long,long,long,long);
@@ -12,12 +12,68 @@ static ksys_pos_t position(unsigned p) {
     xy.val=pair(p,p>>16);
     return xy;
 }
-static unsigned mask=7,button,mouse_state;
-static int started,painting,placed,mouse_valid;
-static ksys_pos_t pointer;
-static unsigned left,top,width,height;
-static struct Button { unsigned x,y,w,h,id; } buttons[256];
-static unsigned count;
+extern void k64_worker(void);
+extern void *memset(void *,int,unsigned long);
+struct Button { unsigned x,y,w,h,id; };
+typedef struct {
+    long tid;
+    unsigned mask,button,mouse_state;
+    int started,painting,placed,mouse_valid,attached;
+    ksys_pos_t pointer;
+    unsigned left,top,width,height,count;
+    struct Button buttons[256];
+} Window;
+static Window windows[16]; /* PROCESS_THREAD_LIMIT */
+
+long _ksys_get_tid(void) { return k64_call(10,33,0,0,0).value; }
+int _ksys_get_thread_slot(long tid) { return k64_call(10,69,tid,0,0).value; }
+void _ksys_thread_yield(void) { k64_call(10,4,0,0,0); }
+void _ksys_debug_puts(const char *s) {
+    if(!s) return;
+    unsigned long n=strlen(s);
+    while(n) {
+        long done=SYS(39,s,n>1024?1024:n,0).value;
+        if(done<=0) break;
+        s+=done; n-=done;
+    }
+}
+long _ksys_create_thread(void *entry,void *stack_top) {
+    if((unsigned long)entry<0x1004000e0UL || (unsigned long)entry>=0x100400000UL+*(const unsigned *)0x100400020UL) return -1;
+    long tid=k64_call6(10,55,(long)k64_worker,(long)entry,stack_top?-1:0,(long)stack_top,0).value;
+    return tid<0?-1:tid;
+}
+void _ksys_exit(void) {
+    Result self=k64_call(10,1,0,0,0);
+    if(self.extra) {
+        for(;;) { k64_call(10,3,0,0,0); _ksys_thread_yield(); }
+    }
+    SYS(82,0,0,0);
+    while(k64_call(10,37,self.value,-1,0).value>0) k64_call(10,4,2,0,0);
+    exit(0);
+}
+static Window *current_window(void) {
+    Result self=k64_call(10,33,0,0,0);
+    Window *v=&windows[self.extra];
+    if(v->tid!=self.value) {
+        /* A new lifetime may reuse a slot after normal return or termination. */
+        memset(v,0,sizeof(*v));
+        v->tid=self.value;
+        v->mask=7;
+        v->attached=!self.extra;
+    }
+    return v;
+}
+
+/* Reading thread information or setting a mask must not create a window.
+   Console workers cannot own a desktop window. */
+static Window *attach_window(void) {
+    Window *v=current_window();
+    if(!v->attached) {
+        if(SYS(99,14,0,0).value<0) _ksys_exit();
+        v->attached=1;
+    }
+    return v;
+}
 
 /* Layout from common/thread-info.inc. Native addresses must remain 64-bit. */
 typedef struct {
@@ -26,7 +82,6 @@ typedef struct {
     int id,state,window,order,events,x,y,w,h,cx,cy,cw,ch,priority;
 } ThreadInfo;
 typedef char check_info_size[sizeof(ThreadInfo)==120?1:-1];
-extern void *memset(void *,int,unsigned long);
 int _ksys_thread_info(ksys_thread_t *p,int slot) {
     ThreadInfo t;
     if(!p) return -1;
@@ -47,7 +102,7 @@ int _ksys_thread_info(ksys_thread_t *p,int slot) {
     p->clientx=t.cx-t.x; p->clienty=t.cy-t.y;
     p->clientwidth=t.cw; p->clientheight=t.ch;
     p->window_state=t.window==4?4:t.window==3?0:t.window;
-    p->event_mask=slot==-1?mask:((t.events&1)<<1)|((t.events&2048)>>11)|
+    p->event_mask=slot==-1?current_window()->mask:((t.events&1)<<1)|((t.events&2048)>>11)|
         ((t.events&2)?4:0)|((t.events&(2|4|8|512|(1<<26)))?32:0);
     return r.value;
 }
@@ -78,24 +133,30 @@ static int place(unsigned x,unsigned y,unsigned w,unsigned h) {
     return SYS(31,pair(h,w),pair(y,x),0).value>=0;
 }
 void _ksys_change_window(int x,int y,int w,int h) {
+    Window *v=attach_window();
     Result g=SYS(40,0,0,0);
     if(g.value<0) return;
     if(x==-1) x=(unsigned short)g.value;
     if(y==-1) y=(unsigned short)(g.value>>16)-24;
     if(w==-1) w=(unsigned short)g.extra;
     if(h==-1) h=(unsigned short)(g.extra>>16);
-    if(place(x,y,w,h)) { left=x; top=y; width=w; height=h; placed=1; }
+    if(place(x,y,w,h)) { v->left=x; v->top=y; v->width=w; v->height=h; v->placed=1; }
 }
-void _ksys_start_draw(void) { painting=1; }
-void _ksys_end_draw(void) { painting=0; }
+void _ksys_start_draw(void) {
+    current_window()->painting=1;
+}
+void _ksys_end_draw(void) {
+    current_window()->painting=0;
+}
 void _ksys_create_window(unsigned x,unsigned y,unsigned w,unsigned h,const char *s,
                          unsigned bg,unsigned style) {
+    Window *v=attach_window();
     /* Repaints with unchanged requested geometry must not undo dragging. */
-    if(!placed || x!=left || y!=top || w!=width || h!=height) {
-        if(!place(x,y,w,h)) { if(!placed) exit(1); return; }
-        left=x; top=y; width=w; height=h; placed=1;
+    if(!v->placed || x!=v->left || y!=v->top || w!=v->width || h!=v->height) {
+        if(!place(x,y,w,h)) { if(!v->placed) _ksys_exit(); return; }
+        v->left=x; v->top=y; v->width=w; v->height=h; v->placed=1;
     }
-    if(painting) count=0;
+    if(v->painting) v->count=0;
     if(s) _ksys_set_window_title(s);
     _ksys_draw_bar(0,0,w<128?128:w,h,bg&0xffffff);
 }
@@ -110,15 +171,17 @@ void _ksys_draw_text(const char *s,unsigned x,unsigned y,unsigned n,unsigned col
     if(s) k64_call6(13,159,pair(x,y),color,(long)s,n,0);
 }
 void _ksys_delete_button(unsigned id) {
-    for(unsigned i=0;i<count;i++) if(buttons[i].id==(id&0xffffff)) {
-        for(--count;i<count;i++) buttons[i]=buttons[i+1];
+    Window *v=current_window();
+    for(unsigned i=0;i<v->count;i++) if(v->buttons[i].id==(id&0xffffff)) {
+        for(--v->count;i<v->count;i++) v->buttons[i]=v->buttons[i+1];
         break;
     }
 }
 void _ksys_define_button(unsigned x,unsigned y,unsigned w,unsigned h,unsigned id,unsigned color) {
+    Window *v=current_window();
     _ksys_delete_button(id);
-    if((id&0x80000000u) || !w || !h || count==256) return;
-    struct Button *b=&buttons[count++];
+    if((id&0x80000000u) || !w || !h || v->count==256) return;
+    struct Button *b=&v->buttons[v->count++];
     b->x=x; b->y=y; b->w=w; b->h=h; b->id=id&0xffffff;
     if(id&0x40000000) return;
     _ksys_draw_bar(x,y,w,h,color);
@@ -129,8 +192,12 @@ void _ksys_define_button(unsigned x,unsigned y,unsigned w,unsigned h,unsigned id
         _ksys_draw_bar(x,y+h-1,w,1,0x808080);
     }
 }
-unsigned _ksys_get_button(void) { unsigned id=button; button=0; return id; }
-unsigned _ksys_set_event_mask(unsigned m) { unsigned old=mask; mask=m; return old; }
+unsigned _ksys_get_button(void) {
+    Window *v=current_window();
+    unsigned id=v->button; v->button=0; return id; }
+unsigned _ksys_set_event_mask(unsigned m) {
+    Window *v=current_window();
+    unsigned old=v->mask; v->mask=m; return old; }
 ksys_oskey_t _ksys_get_key(void) {
     Result key=k64_call(2,0,0,0,0);
     ksys_oskey_t k;
@@ -138,7 +205,8 @@ ksys_oskey_t _ksys_get_key(void) {
     return k;
 }
 ksys_pos_t _ksys_get_mouse_pos(int origin) {
-    if(origin==KSYS_MOUSE_WINDOW_POS && mouse_valid) return pointer;
+    Window *v=current_window();
+    if(origin==KSYS_MOUSE_WINDOW_POS && v->mouse_valid) return v->pointer;
     if(origin==KSYS_MOUSE_WINDOW_POS) {
         ksys_pos_t p;
         p.val=SYS(180,0,0,0).value;
@@ -146,24 +214,29 @@ ksys_pos_t _ksys_get_mouse_pos(int origin) {
     }
     return position(SYS(11,0,0,0).value);
 }
-int _ksys_center_mouse(void) { mouse_valid=0; return SYS(165,0,0,0).value; }
+int _ksys_center_mouse(void) {
+    Window *v=current_window();
+    v->mouse_valid=0; return SYS(165,0,0,0).value; }
 unsigned _ksys_get_mouse_buttons(void) { return SYS(181,0,0,0).extra; }
-unsigned _ksys_get_mouse_eventstate(void) { return mouse_valid?mouse_state:SYS(181,0,0,0).value; }
+unsigned _ksys_get_mouse_eventstate(void) {
+    Window *v=current_window();
+    return v->mouse_valid?v->mouse_state:SYS(181,0,0,0).value; }
 unsigned _ksys_get_mouse_wheels(void) { return SYS(182,0,0,0).value; }
 void _ksys_delay(unsigned ticks) { k64_call(10,4,ticks,0,0); }
 static unsigned next_event(long timeout) {
-    if(!started) {
-        started=1;
+    Window *v=attach_window();
+    if(!v->started) {
+        v->started=1;
         SYS(72,1,0,0);
-        if(!placed && (mask&1)) return KSYS_EVENT_REDRAW;
+        if(!v->placed && (v->mask&1)) return KSYS_EVENT_REDRAW;
     }
     unsigned bits=16;
-    if(mask&1) bits|=2048;
-    if(mask&2) bits|=1;
-    if((mask&4) && count) bits|=2;
-    if(mask&32) bits|=2|4|8|512|(1<<26);
+    if(v->mask&1) bits|=2048;
+    if(v->mask&2) bits|=1;
+    if((v->mask&4) && v->count) bits|=2;
+    if(v->mask&32) bits|=2|4|8|512|(1<<26);
     unsigned long begin=clock();
-    mouse_valid=0;
+    v->mouse_valid=0;
     for(;;) {
         long wait=timeout;
         if(timeout>0) {
@@ -171,31 +244,31 @@ static unsigned next_event(long timeout) {
             if(elapsed>=(unsigned long)timeout) return 0;
             wait-=elapsed;
         }
-        if((mask&32) && (mouse_state&7) && (wait<0 || wait>1)) wait=1;
+        if((v->mask&32) && (v->mouse_state&7) && (wait<0 || wait>1)) wait=1;
         long e=k64_call(15,bits,wait,0,0).value;
-        if(e<0) exit(1);
-        if(e&16) { if(!(mask&4)) exit(0); button=1; return KSYS_EVENT_BUTTON; }
+        if(e<0) _ksys_exit();
+        if(e&16) { if(!(v->mask&4)) _ksys_exit(); v->button=1; return KSYS_EVENT_BUTTON; }
         if(e&2048) return KSYS_EVENT_REDRAW;
         if(e&1) return KSYS_EVENT_KEY;
-        if(!e && !((mask&32) && (mouse_state&7))) return 0;
+        if(!e && !((v->mask&32) && (v->mouse_state&7))) return 0;
         Result sample=k64_call(3,0x434c4e54,0,0,0);
-        pointer=position(sample.value);
-        mouse_valid=1;
+        v->pointer=position(sample.value);
+        v->mouse_valid=1;
         unsigned held=(sample.extra&7)|((sample.extra>>8)&7);
-        unsigned released=(mouse_state&7)&~held;
-        mouse_state=held|(sample.extra&0x700)|(released<<16);
-        mouse_state|=SYS(181,0,0,0).value&0x018080f8;
+        unsigned released=(v->mouse_state&7)&~held;
+        v->mouse_state=held|(sample.extra&0x700)|(released<<16);
+        v->mouse_state|=SYS(181,0,0,0).value&0x018080f8;
         if(e&512) SYS(102,0,0,0);
         if(e&8) SYS(50,0,0,0);
-        if((mask&4) && (sample.extra&256)) {
-            for(unsigned i=count;i;i--) {
-                struct Button *b=&buttons[i-1];
-                if(pointer.x-b->x<b->w && pointer.y-b->y<b->h) {
-                    button=b->id; return KSYS_EVENT_BUTTON;
+        if((v->mask&4) && (sample.extra&256)) {
+            for(unsigned i=v->count;i;i--) {
+                struct Button *b=&v->buttons[i-1];
+                if(v->pointer.x-b->x<b->w && v->pointer.y-b->y<b->h) {
+                    v->button=b->id; return KSYS_EVENT_BUTTON;
                 }
             }
         }
-        if((mask&32) && (e || released)) return KSYS_EVENT_MOUSE;
+        if((v->mask&32) && (e || released)) return KSYS_EVENT_MOUSE;
         if(!timeout) return 0;
     }
 }

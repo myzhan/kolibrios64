@@ -45,11 +45,11 @@ PROCESS_IMAGE_IMPORT_HEADER = 40
 ; Slot 0 is the initial thread. Default stacks are private 16 KiB
 ; mappings. Only slots 0..3 reside in the original data segment.
 PROCESS_THREAD_LIMIT = 16
-PROCESS_THREAD_SELF = 33        ; RAX = caller TID
+PROCESS_THREAD_SELF = 33        ; RAX = caller TID, RDX = local index
 PROCESS_THREAD_SEND = 34        ; RSI TID, RDX payload, R10 length (1..128)
 PROCESS_THREAD_RECEIVE = 35     ; RSI destination, RDX capacity -> RAX size, RDX sender TID
 PROCESS_THREAD_OWNER = 36       ; RSI TID -> RAX PID, RDX thread index, -3 if gone
-PROCESS_THREAD_LOOKUP = 37      ; RSI PID, RDX thread index -> RAX TID
+PROCESS_THREAD_LOOKUP = 37      ; RSI PID, RDX index -> RAX TID, index -1 counts live workers
 PROCESS_THREAD_TAG = 62         ; bit number in positive 64-bit TIDs
 
 ; Same inputs and loader validation as PROCESS_SPAWN_CHECKED.
@@ -152,7 +152,8 @@ PROCESS_HOTKEY_QUEUE = 120
 ; CREATE returns a thread slot and uses the built-in stack. IDENTIFIED
 ; returns RAX = lifetime TID and RDX = slot, with R10 = private block
 ; base, R8 = initial RSP (zero uses block end). Both zero use the built-in
-; stack. A custom stack needs at least one page below its 8-byte-aligned
+; stack. R10 = -1 resolves the block containing R8-1 from the exclusive
+; stack top supplied by a C program. A custom stack needs at least one page below its 8-byte-aligned
 ; RSP. Its contents are preserved. The block remains caller-owned, and
 ; cannot be resized, freed or registered for IPC until the thread exits.
 ; At entry RDI = argument, RSI = PID, RDX = slot. Exit with THREAD_EXIT.

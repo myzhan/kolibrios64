@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/gui.h>
+#include <sys/futex.h>
 
 /* Native equivalent of KTCC libc.obj/include/sys/ksys.h driver services.
  * The six fields follow user/common/drivers.inc, including 64-bit sizes. */

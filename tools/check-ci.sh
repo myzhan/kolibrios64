@@ -343,6 +343,7 @@ run_qemu_desktop() {
     run_check console15 python3 tests/stage2-desktop/check-console15.py --bin-dir "$bin"
     run_check stock-games python3 tests/stage2-desktop/check-stock-games.py --bin-dir "$bin"
     run_check goexample python3 tests/stage2-desktop/check-goexample.py --bin-dir "$bin"
+    run_check ktcc-thread python3 tests/stage2-desktop/check-ktcc-thread.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

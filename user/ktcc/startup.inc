@@ -78,3 +78,14 @@ end if
         mov [rdi+4],r9d
         ret
         db 208-($-program) dup 0
+.worker:
+        ; Kernel enters with RDI = C callback and no return address.
+        and rsp,-16
+        call rdi
+        push 3
+        pop rdi
+        push 10
+        pop rax
+        syscall
+        ud2
+        db 224-($-program) dup 0

@@ -9716,3 +9716,13 @@ QEMU 中 check-ktcc.py --streams 通过，验证标题变更和恢复、键盘�
 `user/ktcc/basic_gui.c` 来自原版 libc.obj 示例，使用客户区尺寸并限制文本截断下标，收到键盘事件后取走按键。系统内可执行 `tcc -o /gui.bin /kolibrios/develop/tcc/basic_gui.c`，从运行对话框启动 `/gui.bin`。
 
 `python3 -B tools/gen-ktcc.py --check` 通过，空程序仅引入 ksys.h 时产物逐字节不变。QEMU 临时 FAT32 盘的 `check-bcc-lib.py` 验证了系统内编译、按键后两枚按钮响应、双击第二行的状态栏、关闭窗口和两个时钟的 BCD 图案与走时。系统内重编 BinClock 与预装版 38208 字节逐字节一致。TinyPy 专项复跑通过。未更新发布镜像，未跑全量回归。
+
+## 1215. KTCC 原生线程、独立窗口和内联汇编寻址
+
+移植原版 libc.obj 的 thread_work.c、futex.c 和 multithread_io.c。每进程最多 16 个线程，控制台示例使用 15 个工作线程。每个线程按需申请窗口，事件和按钮按线程槽及 TID 隔离。先关闭主窗口时，主线程等最后一个工作线程退出。
+
+创建线程时可以传 NULL 选择内核栈管理，也可以只传私有分配块的栈顶。55 号操作在 R10 为 -1 时从 R8 指向的栈顶反查分配块，再检查边界和占用。33 号操作同时返回本地线程索引，37 号操作在 RDX 为 -1 时统计存活的工作线程。启动模板增至 224 字节，新增线程入口处理栈对齐和函数正常返回。
+
+生成器修正 TinyCC 对 64 位常量地址的读写，以及内联汇编中全局和静态变量的 RIP 相对寻址。带立即数的指令按整条指令末尾计算位移。测试覆盖原版 lock incl、静态变量和尾随立即数。
+
+生成器 --check、四核 QEMU 的 check-mutex.py 和 check-bcc-lib.py 通过。双核 check-ktcc-thread.py 在系统内编译并运行四个用例，覆盖 futex、多线程输出、栈边界与复用、嵌套窗口和主窗口提前关闭。未更新发布镜像，未在本地跑全量回归。

@@ -6,22 +6,9 @@
 #ifndef K64_MUTEX_H
 #define K64_MUTEX_H
 
-#define K64_FUTEX_OBJECT_LIMIT 1024
-
 extern long native_call(long, long, long, long, long);
-
-static inline long _ksys_futex_create(volatile int *word) {
-    return native_call(10, 63, (long)word, 0, 0);
-}
-static inline int _ksys_futex_destroy(long id) {
-    return (int)native_call(10, 64, id, 0, 0);
-}
-static inline int _ksys_futex_wait(long id, unsigned expected, unsigned timeout) {
-    return (int)native_call(10, 65, id, expected, timeout);
-}
-static inline int _ksys_futex_wake(long id, unsigned maximum) {
-    return (int)native_call(10, 66, id, maximum, 0);
-}
+#define K64_FUTEX_CALL native_call
+#include "../ktcc/include/sys/futex.h"
 
 #define MUTEX_FREE 1
 #define MUTEX_LOCKED 0

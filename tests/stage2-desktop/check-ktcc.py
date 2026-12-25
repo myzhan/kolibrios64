@@ -55,7 +55,7 @@ def check(art):
     image = binary()
     magic, hdr, start, flags, entry, data, copied = struct.unpack_from('<8sIIQQII', image)
     assert (magic, hdr, start, flags) == (b'K64APP01', 24, 40, 1)
-    assert 0x100400000+160 <= entry < 0x100400000+data
+    assert 0x100400000+224 <= entry < 0x100400000+data
     assert data+copied == len(image) and copied > 0
     run('term --exec /test.bin guest')
     line('Hello from KolibriOS64')

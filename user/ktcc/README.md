@@ -27,7 +27,7 @@ Run `python3 -B tools/gen-ktcc.py` from the repository root to regenerate
 TinyCC and the bundled DRV_TEST, Backy and BinClock applications. The host build of TinyCC
 compiles `user/drv_test/drv_test.c` from the original driver examples.
 The generator keeps the relocated code and data in `user/drv_test/core.inc`.
-The fasm2 wrapper supplies the 208-byte startup, with the CMDIPC64 marker
+The fasm2 wrapper supplies the 224-byte startup, with the CMDIPC64 marker
 at offset 24 and a direct call to the linked entry point. Run `drv_test`
 in CMD and press 1 for asm_drv or 2 for c_drv.dll.
 
@@ -40,12 +40,13 @@ unsupported.
 
 ## Graphical C programs
 
-Compile either example in the guest terminal, then launch the resulting
+Compile an example in the guest terminal, then launch the resulting
 program from Run.
 
 ```text
 tcc -o /clock.bin /kolibrios/develop/tcc/binclock.c
 tcc -o /gui.bin /kolibrios/develop/tcc/basic_gui.c
+tcc -o /threads.bin /kolibrios/develop/tcc/thread_work.c
 ```
 
 The first example uses the original newlib BinClock drawing code with
@@ -58,10 +59,40 @@ Click either button or double-click a line to change the status text.
 adds the window implementation once if any input needs it. Coordinates
 within a window are relative to the client. The frame adds a 24-pixel
 title bar and the minimum client width is 128. The runtime handles up to
-256 buttons per process. It supports one window per program and a subset
+256 buttons per window. It supports one window per thread and a subset
 of the original styles and event masks. Thread records retain 64-bit
 addresses and report accumulated runtime cycles in `cpu_usage`.
 `debug_printf` writes up to 1024 bytes per call to the system debug log.
+
+## C worker threads
+
+The original thread_work example opens a new window at the click location.
+Each worker can create another worker. Closing the primary window withdraws
+it until the last worker exits. The native limit is 16 threads per process,
+including the primary. Worker windows also use a shared system pool.
+
+`_ksys_create_thread(entry, NULL)` selects a kernel-managed 16 KiB stack.
+Alternatively, pass the 8-byte aligned top of a private malloc allocation
+with at least 4096 bytes below it. The caller owns this allocation and can
+release it after `_ksys_get_thread_slot(tid)` returns zero. Store the return
+value in a signed 64-bit long. Failure returns -1. Use `_ksys_exit()` or
+return from a worker to finish it. Returning from the primary main function
+or calling standard C exit ends the process.
+
+The other two thread examples run in a terminal.
+
+```text
+tcc -o /f.bin /kolibrios/develop/tcc/futex.c
+/f.bin
+tcc -o /m.bin /kolibrios/develop/tcc/multithread_io.c
+/m.bin
+```
+
+The futex sample checks a mismatched word, a timed wait, refusal to destroy
+a busy handle, and waking a worker. Timeouts are in 10 ms ticks and zero
+waits indefinitely. The console sample uses 15 workers plus the main thread.
+Each worker prints 16 times and updates a shared counter with the original
+atomic increment. Output from different workers may interleave.
 
 ## Dates and backups
 

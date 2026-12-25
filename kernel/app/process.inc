@@ -211,6 +211,27 @@ app_h_process:
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_THREAD_CREATE_IDENTIFIED
         jne     .default_stack
         mov     r15,[r12+CPU_FRAME_R10]
+        cmp     r15,-1
+        jne     .stack_base
+        ; Original 51.1 supplies just the exclusive top. Find the last
+        ; block head at or below top-1, then apply all normal checks.
+        mov     rcx,[r12+CPU_FRAME_R8]
+        dec     rcx
+        mov     r15,MM_NATIVE_BLOCK_BASE
+        sub     rcx,r15
+        cmp     rcx,MM_NATIVE_BLOCK_BYTES
+        jae     .invalid
+        shr     rcx,MM_PAGE_SHIFT
+.find_stack:
+        cmp     word [rbp+task_block_sizes+rcx*2],0
+        jne     .stack_found
+        dec     ecx
+        jns     .find_stack
+        jmp     .missing
+.stack_found:
+        shl     rcx,MM_PAGE_SHIFT
+        add     r15,rcx
+.stack_base:
         test    r15,r15
         jnz     .custom_stack
         cmp     qword [r12+CPU_FRAME_R8],0
@@ -466,6 +487,8 @@ app_h_process:
         mov     qword [rax], 0
         jmp     .ok
 .thread_self:
+        mov     ecx,[app_thread_id]
+        mov     [r12+CPU_FRAME_RDX],rcx
         mov     rax, [app_thread_running]
         mov     rax, [rax + thread_tid]
         jmp     .out
@@ -475,6 +498,20 @@ app_h_process:
         test    rax,rax
         jz      .missing
         mov     rdx, [r12 + CPU_FRAME_RDX]
+        cmp     rdx,-1
+        jne     .lookup_index
+        ; One BSP snapshot, even when workers create more workers.
+        lea     rcx,[rax+task_threads+THREAD_SIZE]
+        mov     edx,APP_THREAD_LIMIT-1
+        xor     eax,eax
+.count_workers:
+        cmp     byte [rcx+thread_live],1
+        sbb     eax,-1
+        add     rcx,THREAD_SIZE
+        dec     edx
+        jnz     .count_workers
+        jmp     .out
+.lookup_index:
         cmp     rdx, APP_THREAD_LIMIT
         jae     .invalid
         imul    edx, THREAD_SIZE

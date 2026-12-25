@@ -5714,8 +5714,8 @@ ktcc_LBB60_273:
         jne ktcc_LBB60_272
         mov rdi, qword[symtab_section]
         mov r14, 4299161600
-        lea rsi, [r14 + 104]
-        lea rax, [ktcc_L_str_474]
+        lea rsi, [r14 + 208]
+        lea rax, [ktcc_L_str_480]
         mov qword[rsp], rax
         push 18
         pop rbx
@@ -5725,8 +5725,17 @@ ktcc_LBB60_273:
         mov r9d, 65521
         call add_elf_sym
         mov rdi, qword[symtab_section]
+        lea rsi, [r14 + 104]
+        lea rax, [ktcc_L_str_481]
+        mov qword[rsp], rax
+        xor edx, edx
+        mov ecx, ebx
+        xor r8d, r8d
+        mov r9d, 65521
+        call add_elf_sym
+        mov rdi, qword[symtab_section]
         lea rsi, [r14 + 118]
-        lea rax, [ktcc_L_str_475]
+        lea rax, [ktcc_L_str_482]
         mov qword[rsp], rax
         xor edx, edx
         mov ecx, ebx
@@ -5735,7 +5744,7 @@ ktcc_LBB60_273:
         call add_elf_sym
         mov rdi, qword[symtab_section]
         lea rsi, [r14 + 144]
-        lea rax, [ktcc_L_str_476]
+        lea rax, [ktcc_L_str_483]
         mov qword[rsp], rax
         xor edx, edx
         mov ecx, ebx
@@ -5746,7 +5755,7 @@ ktcc_LBB60_273:
         je ktcc_LBB60_276
         mov rdi, qword[symtab_section]
         lea rsi, [r14 + 160]
-        lea rax, [ktcc_L_str_477]
+        lea rax, [ktcc_L_str_484]
         mov qword[rsp], rax
         push 18
         pop rcx
@@ -5886,7 +5895,7 @@ ktcc_LBB60_304:
         cmp qword[r13 + 3016], 0
         jne ktcc_LBB60_307
         mov rdi, r13
-        lea rsi, [ktcc_L_str_490]
+        lea rsi, [ktcc_L_str_497]
         push 1
         pop rdx
         push 6
@@ -6079,7 +6088,7 @@ ktcc_LBB60_332:
         jmp ktcc_LBB60_292
 ktcc_LBB60_333:
         xor r8d, r8d
-        mov ebx, 208
+        mov ebx, 224
         add rax, 2097152
         push 1
         pop rcx
@@ -6207,7 +6216,7 @@ ktcc_LBB60_354:
         jmp ktcc_LBB60_361
 ktcc_LBB60_357:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_491]
+        lea rsi, [ktcc_L_str_498]
         call strcmp
         test eax, eax
         je ktcc_LBB60_361
@@ -6218,7 +6227,7 @@ ktcc_LBB60_357:
         and qword[r15 + 8], 0
         jmp ktcc_LBB60_361
 ktcc_LBB60_360:
-        lea rdi, [ktcc_L_str_492]
+        lea rdi, [ktcc_L_str_499]
         mov rsi, r13
         xor eax, eax
         call tcc_error_noabort
@@ -6232,7 +6241,7 @@ ktcc_LBB60_362:
 ktcc_LBB60_363:
         cmp dword[r13 + 264], 0
         jne ktcc_LBB60_439
-        lea rsi, [ktcc_L_str_482]
+        lea rsi, [ktcc_L_str_489]
         mov rdi, r12
         call find_elf_sym
         test eax, eax
@@ -6254,7 +6263,7 @@ ktcc_LBB60_363:
         call tcc_mallocz
         mov r12, rax
         call startup_template
-        mov edx, 208
+        mov edx, 224
         mov rdi, r12
         mov rsi, rax
         call memcpy
@@ -6515,7 +6524,7 @@ ktcc_LBB60_413:
         xor r8d, r8d
         call native_call
 ktcc_LBB60_414:
-        lea rdi, [ktcc_L_str_484]
+        lea rdi, [ktcc_L_str_491]
         mov rsi, qword[rbp - 128]
         jmp ktcc_LBB60_432
 ktcc_LBB60_415:
@@ -6530,10 +6539,10 @@ ktcc_LBB60_415:
         test rax, rax
         jne ktcc_LBB60_413
         cmp dword[rbp - 180], 0
-        lea rax, [ktcc_L_str_487]
-        lea rsi, [ktcc_L_str_486]
+        lea rax, [ktcc_L_str_494]
+        lea rsi, [ktcc_L_str_493]
         cmove rsi, rax
-        lea rdi, [ktcc_L_str_485]
+        lea rdi, [ktcc_L_str_492]
         mov rdx, qword[rbp - 128]
         mov rcx, qword[rbp - 104]
         xor eax, eax
@@ -6571,14 +6580,14 @@ ktcc_LBB60_426:
         lea rdi, [ktcc_L_str_20]
         jmp ktcc_LBB60_423
 ktcc_LBB60_427:
-        lea rdi, [ktcc_L_str_479]
+        lea rdi, [ktcc_L_str_486]
         jmp ktcc_LBB60_423
 ktcc_LBB60_428:
-        lea rdi, [ktcc_L_str_480]
+        lea rdi, [ktcc_L_str_487]
         jmp ktcc_LBB60_423
 ktcc_LBB60_429:
         add rsi, 120
-        lea rdi, [ktcc_L_str_478]
+        lea rdi, [ktcc_L_str_485]
         jmp ktcc_LBB60_432
 ktcc_LBB60_430:
         lea rdi, [ktcc_L_str_22]
@@ -6600,10 +6609,10 @@ ktcc_LBB60_436:
         lea rdi, [ktcc_L_str_364]
         jmp ktcc_LBB60_423
 ktcc_LBB60_437:
-        lea rdi, [ktcc_L_str_493]
+        lea rdi, [ktcc_L_str_500]
         jmp ktcc_LBB60_423
 ktcc_LBB60_438:
-        lea rdi, [ktcc_L_str_483]
+        lea rdi, [ktcc_L_str_490]
         jmp ktcc_LBB60_423
 ktcc_LBB60_439:
         push 1
@@ -6613,7 +6622,7 @@ ktcc_LBB60_440:
         lea rdi, [ktcc_L_str_29]
         jmp ktcc_LBB60_431
 ktcc_LBB60_441:
-        lea rdi, [ktcc_L_str_481]
+        lea rdi, [ktcc_L_str_488]
         jmp ktcc_LBB60_423
 tcc_undefine_symbol:
         push rbp
@@ -23840,7 +23849,7 @@ tcc_assemble_internal:
         push r13
         push r12
         push rbx
-        sub rsp, 600
+        sub rsp, 616
         mov rbx, rdi
         mov rax, qword[kt_file]
         mov rax, qword[rax]
@@ -23854,16 +23863,16 @@ tcc_assemble_internal:
         mov dword[parse_flags], eax
         call next
         lea rax, [rbx + 3072]
-        mov qword[rbp - 72], rax
+        mov qword[rbp - 80], rax
 ktcc_LBB232_1:
         push 1
         pop r13
-        lea r15, [rbp - 640]
+        lea r15, [rbp - 656]
         push 10
         pop r14
         mov r12d, dword[tok]
         cmp r12d, -1
-        je ktcc_LBB232_354
+        je ktcc_LBB232_366
         or byte[parse_flags], 4
 ktcc_LBB232_3:
         cmp r12d, 35
@@ -23874,13 +23883,13 @@ ktcc_LBB232_3:
         cmp r12d, 190
         jne ktcc_LBB232_8
         mov rdi, qword[tokc+8]
-        mov qword[rbp - 640], rdi
+        mov qword[rbp - 656], rdi
         mov rsi, r15
         mov edx, r14d
         call strtoul
-        mov rcx, qword[rbp - 640]
+        mov rcx, qword[rbp - 656]
         cmp byte[rcx], 0
-        jne ktcc_LBB232_362
+        jne ktcc_LBB232_374
         mov edi, eax
         call asm_get_local_label_name
         mov rdi, rbx
@@ -23894,7 +23903,7 @@ ktcc_LBB232_3:
         jmp ktcc_LBB232_13
 ktcc_LBB232_8:
         cmp r12d, 256
-        jl ktcc_LBB232_250
+        jl ktcc_LBB232_361
         call next
         mov eax, dword[tok]
         cmp eax, 61
@@ -23925,7 +23934,7 @@ ktcc_LBB232_14:
         pop rax
 ktcc_LBB232_15:
         cmp eax, 10
-        je ktcc_LBB232_250
+        je ktcc_LBB232_361
         call next
         mov eax, dword[tok]
         jmp ktcc_LBB232_15
@@ -23973,9 +23982,9 @@ ktcc_LBB232_17:
         cmp r12d, 425
         je ktcc_LBB232_147
         cmp r12d, 428
-        jne ktcc_LBB232_383
+        jne ktcc_LBB232_395
         call next
-        mov byte[rbp - 640], 0
+        mov byte[rbp - 656], 0
 ktcc_LBB232_37:
         mov edi, dword[tok]
         cmp edi, 185
@@ -24005,7 +24014,7 @@ ktcc_LBB232_44:
         call label_find
         test rax, rax
         jne ktcc_LBB232_46
-        mov rdi, qword[rbp - 72]
+        mov rdi, qword[rbp - 80]
         mov esi, r14d
         xor edx, edx
         call label_push
@@ -24029,13 +24038,13 @@ ktcc_LBB232_51:
         mov r15d, dword[tok]
         cmp r15d, 44
         je ktcc_LBB232_44
-        jmp ktcc_LBB232_251
+        jmp ktcc_LBB232_362
 ktcc_LBB232_52:
         call next
         mov r15d, dword[tok]
 ktcc_LBB232_53:
         cmp r15d, 185
-        jne ktcc_LBB232_363
+        jne ktcc_LBB232_375
         cmp r12d, 406
         sete al
         mov r14, qword[tokc+8]
@@ -24062,21 +24071,21 @@ ktcc_LBB232_57:
         cmp r15d, 185
         je ktcc_LBB232_53
         cmp r15d, 44
-        jne ktcc_LBB232_251
-        jmp ktcc_LBB232_52
+        je ktcc_LBB232_52
+        jmp ktcc_LBB232_362
 ktcc_LBB232_59:
         call next
         mov rdi, qword[tokc+8]
-        mov qword[rbp - 640], rdi
+        mov qword[rbp - 656], rdi
         cmp dword[tok], 190
-        jne ktcc_LBB232_366
-        lea rsi, [rbp - 640]
+        jne ktcc_LBB232_378
+        lea rsi, [rbp - 656]
         xor edx, edx
         call strtoul
         mov r15, rax
-        mov rax, qword[rbp - 640]
+        mov rax, qword[rbp - 656]
         cmp byte[rax], 0
-        jne ktcc_LBB232_366
+        jne ktcc_LBB232_378
         call next
         cmp dword[r14 + 32], 8
         jne ktcc_LBB232_63
@@ -24092,7 +24101,7 @@ ktcc_LBB232_64:
         mov r15d, dword[tok]
         cmp r15d, 44
         je ktcc_LBB232_59
-        jmp ktcc_LBB232_251
+        jmp ktcc_LBB232_362
 ktcc_LBB232_65:
         lea eax, [r12 - 987]
         cmp eax, 8
@@ -24111,7 +24120,7 @@ ktcc_LBB232_68:
         cmp eax, 59
         je ktcc_LBB232_78
         cmp r13d, 4
-        je ktcc_LBB232_365
+        je ktcc_LBB232_377
         mov rdi, rbx
         mov rsi, r14
         call parse_operand
@@ -24119,9 +24128,9 @@ ktcc_LBB232_68:
         cmp eax, 58
         jne ktcc_LBB232_76
         cmp dword[r14], 512
-        jne ktcc_LBB232_370
+        jne ktcc_LBB232_382
         cmp dword[rbp - 52], 0
-        jne ktcc_LBB232_370
+        jne ktcc_LBB232_382
         movsx rax, byte[r14 + 4]
         movzx eax, byte[rax + r15]
         mov dword[rbp - 52], eax
@@ -24130,7 +24139,7 @@ ktcc_LBB232_68:
         mov rsi, r14
         call parse_operand
         test byte[r14 + 3], 64
-        je ktcc_LBB232_369
+        je ktcc_LBB232_381
         mov eax, dword[tok]
 ktcc_LBB232_76:
         cmp eax, 44
@@ -24213,7 +24222,7 @@ ktcc_LBB232_94:
         movzx eax, byte[r15 + 6]
         cmp r13d, eax
         jne ktcc_LBB232_114
-        lea rax, [rbp - 640]
+        lea rax, [rbp - 656]
         xor edx, edx
 ktcc_LBB232_96:
         cmp rsi, rdx
@@ -24254,7 +24263,7 @@ ktcc_LBB232_108:
         or ecx, 1073741824
         test r8b, r8b
         cmovns ecx, r9d
-        mov dword[rbp + 4*rdx - 112], ecx
+        mov dword[rbp + 4*rdx - 128], ecx
         inc rdx
         test dword[rax], ecx
         lea rax, [rax + 24]
@@ -24301,7 +24310,7 @@ ktcc_LBB232_115:
         mov r8d, edi
         cmp edi, 4
         jne ktcc_LBB232_140
-        lea rax, [rbp - 640]
+        lea rax, [rbp - 656]
         xor ecx, ecx
         push 4
         pop r8
@@ -24315,7 +24324,7 @@ ktcc_LBB232_117:
         pop r8
         and rdx, 15
         je ktcc_LBB232_122
-        test byte[rbp + 4*rcx - 110], 12
+        test byte[rbp + 4*rcx - 126], 12
         jne ktcc_LBB232_122
         movzx r8d, byte[rdx + r11]
 ktcc_LBB232_122:
@@ -24331,17 +24340,17 @@ ktcc_LBB232_123:
         cmp r12d, 401
         jne ktcc_LBB232_153
         cmp eax, 31
-        jae ktcc_LBB232_378
+        jae ktcc_LBB232_390
         mov ecx, eax
         push 1
         pop rax
         shl eax, cl
 ktcc_LBB232_127:
         test eax, eax
-        js ktcc_LBB232_373
+        js ktcc_LBB232_385
         lea ecx, [rax - 1]
         and ecx, eax
-        jne ktcc_LBB232_373
+        jne ktcc_LBB232_385
         mov ecx, dword[ind]
         lea edx, [rax + rcx]
         dec edx
@@ -24382,10 +24391,10 @@ ktcc_LBB232_135:
         cmp r12d, 659
         je ktcc_LBB232_138
         cmp r12d, 655
-        jne ktcc_LBB232_375
+        jne ktcc_LBB232_387
 ktcc_LBB232_138:
-        test byte[rbp - 639], -46
-        je ktcc_LBB232_375
+        test byte[rbp - 655], -46
+        je ktcc_LBB232_387
         bt dword[rbp - 48], 8
         push 102
         pop rdi
@@ -24415,7 +24424,7 @@ ktcc_LBB232_140:
         cmp r12d, 655
         jne ktcc_LBB232_157
 ktcc_LBB232_145:
-        test byte[rbp - 640], 8
+        test byte[rbp - 656], 8
         push 72
         pop rdi
         push 3
@@ -24447,7 +24456,7 @@ ktcc_LBB232_148:
 ktcc_LBB232_149:
         lea eax, [r12 - 953]
         cmp eax, 88
-        ja ktcc_LBB232_376
+        ja ktcc_LBB232_388
         mov eax, eax
         lea rcx, [op0_codes]
         movzx r14d, word[rcx + 2*rax]
@@ -24459,7 +24468,7 @@ ktcc_LBB232_149:
 ktcc_LBB232_152:
         mov edi, r14d
         call g
-        jmp ktcc_LBB232_250
+        jmp ktcc_LBB232_361
 ktcc_LBB232_153:
         mov r15d, eax
 ktcc_LBB232_154:
@@ -24498,42 +24507,42 @@ ktcc_LBB232_162:
         and dl, al
         cmp dl, 1
         jne ktcc_LBB232_164
-        lea rdx, [rbp - 592]
+        lea rdx, [rbp - 608]
         mov rax, qword[rdx - 8]
         mov qword[rdx + 16], rax
         movups xmm0, dqword[rdx - 24]
         movups dqword[rdx], xmm0
-        mov eax, dword[rbp - 108]
-        mov dword[rbp - 104], eax
+        mov eax, dword[rbp - 124]
+        mov dword[rbp - 120], eax
         push 3
         pop rdx
         mov eax, ecx
         mov r8, qword[rbp - 64]
-        jmp ktcc_LBB232_262
+        jmp ktcc_LBB232_258
 ktcc_LBB232_164:
         xor edx, edx
         cmp ecx, 205
         mov r8, qword[rbp - 64]
         jne ktcc_LBB232_167
-        cmp dword[rbp - 632], 3
+        cmp dword[rbp - 648], 3
         jne ktcc_LBB232_167
         mov eax, 204
-        cmp qword[rbp - 624], 0
-        je ktcc_LBB232_262
+        cmp qword[rbp - 640], 0
+        je ktcc_LBB232_258
 ktcc_LBB232_167:
         mov eax, ecx
         and eax, -2
         cmp ax, 6
         jne ktcc_LBB232_220
-        movsx esi, byte[rbp - 636]
+        movsx esi, byte[rbp - 652]
         lea eax, [8*rsi]
         cmp esi, 4
         jl ktcc_LBB232_237
         add eax, ecx
         add eax, 3962
-        jmp ktcc_LBB232_262
+        jmp ktcc_LBB232_258
 ktcc_LBB232_170:
-        mov byte[rbp - 640], 0
+        mov byte[rbp - 656], 0
         call next
         mov edi, dword[tok]
         cmp edi, 185
@@ -24563,9 +24572,9 @@ ktcc_LBB232_177:
         call gen_expr32
         jmp ktcc_LBB232_183
 ktcc_LBB232_179:
-        cmp qword[rbp - 632], 0
-        jne ktcc_LBB232_368
-        mov edi, dword[rbp - 640]
+        cmp qword[rbp - 648], 0
+        jne ktcc_LBB232_380
+        mov edi, dword[rbp - 656]
         cmp byte[rbp - 48], 0
         je ktcc_LBB232_182
         call g
@@ -24575,54 +24584,54 @@ ktcc_LBB232_182:
 ktcc_LBB232_183:
         mov r15d, dword[tok]
         cmp r15d, 44
-        jne ktcc_LBB232_251
+        jne ktcc_LBB232_362
         call next
-        lea r15, [rbp - 640]
+        lea r15, [rbp - 656]
         jmp ktcc_LBB232_175
 ktcc_LBB232_185:
         call next
         mov rdi, rbx
         call asm_int_expr
         test eax, eax
-        js ktcc_LBB232_380
+        js ktcc_LBB232_392
         mov r14d, eax
         xor r12d, r12d
         cmp dword[tok], 44
         push 1
         pop r15
         mov eax, 0
-        jne ktcc_LBB232_255
+        jne ktcc_LBB232_251
         call next
         mov rdi, rbx
         call asm_int_expr
         test eax, eax
-        js ktcc_LBB232_386
+        js ktcc_LBB232_398
         mov r15d, eax
         cmp eax, 8
         push 8
         pop rax
         cmovae r15d, eax
         cmp dword[tok], 44
-        jne ktcc_LBB232_254
+        jne ktcc_LBB232_250
         call next
         mov rdi, rbx
         call asm_int_expr
-        jmp ktcc_LBB232_255
+        jmp ktcc_LBB232_251
 ktcc_LBB232_190:
         call next
         mov rdi, rbx
         call asm_int_expr
         mov r14d, eax
         xorps xmm0, xmm0
-        movups dqword[rbp - 640], xmm0
-        or dword[rbp - 624], -1
+        movups dqword[rbp - 656], xmm0
+        or dword[rbp - 640], -1
 ktcc_LBB232_191:
         call next
         mov eax, dword[tok]
         cmp eax, 421
         je ktcc_LBB232_216
         cmp eax, -1
-        je ktcc_LBB232_371
+        je ktcc_LBB232_383
         mov rdi, r15
         call tok_str_add_tok
         jmp ktcc_LBB232_191
@@ -24634,7 +24643,7 @@ ktcc_LBB232_194:
         mov r14, rax
         test rax, rax
         jne ktcc_LBB232_196
-        mov rdi, qword[rbp - 72]
+        mov rdi, qword[rbp - 80]
         mov esi, r15d
         xor edx, edx
         call label_push
@@ -24660,7 +24669,7 @@ ktcc_LBB232_200:
         call asm_int_expr
         mov r15d, eax
         sub r15d, dword[ind]
-        jb ktcc_LBB232_379
+        jb ktcc_LBB232_391
         xor r12d, r12d
 ktcc_LBB232_202:
         cmp dword[r14 + 32], 8
@@ -24680,12 +24689,12 @@ ktcc_LBB232_202:
 ktcc_LBB232_204:
         add eax, r15d
         mov dword[ind], eax
-        jmp ktcc_LBB232_250
+        jmp ktcc_LBB232_361
 ktcc_LBB232_205:
         call next
         mov rax, qword[last_text_section]
         test rax, rax
-        je ktcc_LBB232_381
+        je ktcc_LBB232_393
         mov rcx, qword[cur_text_section]
         movsxd rdx, dword[ind]
         mov qword[rcx], rdx
@@ -24693,9 +24702,9 @@ ktcc_LBB232_205:
         mov eax, dword[rax]
         mov dword[ind], eax
         mov qword[last_text_section], rcx
-        jmp ktcc_LBB232_250
+        jmp ktcc_LBB232_361
 ktcc_LBB232_207:
-        mov byte[rbp - 640], 0
+        mov byte[rbp - 656], 0
         call next
         mov edi, dword[tok]
         cmp edi, 185
@@ -24708,7 +24717,7 @@ ktcc_LBB232_209:
         mov edi, r14d
         call label_find
         test rax, rax
-        je ktcc_LBB232_382
+        je ktcc_LBB232_394
         cmp dword[rbx + 92], 0
         je ktcc_LBB232_212
         mov edi, r14d
@@ -24726,9 +24735,9 @@ ktcc_LBB232_212:
 ktcc_LBB232_213:
         mov r15d, dword[tok]
         cmp r15d, -1
-        je ktcc_LBB232_251
+        je ktcc_LBB232_362
         cmp r15d, 10
-        je ktcc_LBB232_251
+        je ktcc_LBB232_362
         call next
         jmp ktcc_LBB232_213
 ktcc_LBB232_216:
@@ -24746,14 +24755,14 @@ ktcc_LBB232_216:
         mov rcx, r15
         mov r15d, dword[tok]
         movaps xmm0, dqword[tokc]
-        movaps dqword[rbp - 112], xmm0
+        movaps dqword[rbp - 128], xmm0
         movaps xmm0, dqword[tokc+16]
-        movaps dqword[rbp - 96], xmm0
-        mov byte[rbp - 600], 0
+        movaps dqword[rbp - 112], xmm0
+        mov byte[rbp - 616], 0
         mov rax, qword[macro_stack]
-        mov qword[rbp - 616], rax
-        mov qword[rbp - 608], r13
-        mov rax, qword[rbp - 640]
+        mov qword[rbp - 632], rax
+        mov qword[rbp - 624], r13
+        mov rax, qword[rbp - 656]
         mov qword[macro_ptr], rax
         mov qword[macro_stack], rcx
 ktcc_LBB232_217:
@@ -24764,7 +24773,7 @@ ktcc_LBB232_217:
         and esi, 1
         mov rdi, rbx
         call tcc_assemble_internal
-        mov rax, qword[rbp - 640]
+        mov rax, qword[rbp - 656]
         mov qword[macro_ptr], rax
         jmp ktcc_LBB232_217
 ktcc_LBB232_219:
@@ -24773,11 +24782,11 @@ ktcc_LBB232_219:
         mov dword[rax + 32], r12d
         mov qword[macro_ptr], r13
         mov dword[tok], r15d
-        movaps xmm0, dqword[rbp - 112]
-        movaps xmm1, dqword[rbp - 96]
+        movaps xmm0, dqword[rbp - 128]
+        movaps xmm1, dqword[rbp - 112]
         movaps dqword[tokc], xmm0
         movaps dqword[tokc+16], xmm1
-        jmp ktcc_LBB232_251
+        jmp ktcc_LBB232_362
 ktcc_LBB232_220:
         cmp cx, 5
         ja ktcc_LBB232_238
@@ -24850,15 +24859,15 @@ ktcc_LBB232_235:
         call tcc_warning
 ktcc_LBB232_236:
         call next
-        jmp ktcc_LBB232_250
+        jmp ktcc_LBB232_361
 ktcc_LBB232_237:
         or eax, ecx
-        jmp ktcc_LBB232_262
+        jmp ktcc_LBB232_258
 ktcc_LBB232_238:
         mov eax, r14d
         and eax, 2064
         cmp ax, 2048
-        jne ktcc_LBB232_261
+        jne ktcc_LBB232_257
         mov eax, r12d
         sub eax, r8d
         cdq
@@ -24868,11 +24877,11 @@ ktcc_LBB232_240:
         idiv esi
         lea eax, [rcx + 8*rax]
         mov edx, r13d
-        jmp ktcc_LBB232_262
+        jmp ktcc_LBB232_258
 ktcc_LBB232_242:
         call next
         cmp dword[tok], 185
-        jne ktcc_LBB232_363
+        jne ktcc_LBB232_375
         call next
         cmp dword[tok], 44
         jne ktcc_LBB232_248
@@ -24893,66 +24902,56 @@ ktcc_LBB232_249:
         mov rdi, rbx
         mov rsi, r15
         call use_section
+        jmp ktcc_LBB232_361
 ktcc_LBB232_250:
-        mov r15d, dword[tok]
-ktcc_LBB232_251:
-        cmp r15d, 10
-        je ktcc_LBB232_253
-        cmp r15d, 59
-        jne ktcc_LBB232_367
-ktcc_LBB232_253:
-        and byte[parse_flags], -5
-        call next
-        jmp ktcc_LBB232_1
-ktcc_LBB232_254:
         xor eax, eax
-ktcc_LBB232_255:
-        mov byte[rbp - 640], al
-        mov byte[rbp - 639], ah
+ktcc_LBB232_251:
+        mov byte[rbp - 656], al
+        mov byte[rbp - 655], ah
         mov ecx, eax
         shr ecx, 16
-        mov byte[rbp - 638], cl
+        mov byte[rbp - 654], cl
         shr eax, 24
-        mov byte[rbp - 637], al
-        and dword[rbp - 636], 0
+        mov byte[rbp - 653], al
+        and dword[rbp - 652], 0
         mov r15d, r15d
-ktcc_LBB232_256:
+ktcc_LBB232_252:
         cmp r12d, r14d
-        je ktcc_LBB232_250
+        je ktcc_LBB232_361
         xor r13d, r13d
-ktcc_LBB232_258:
+ktcc_LBB232_254:
         cmp r15, r13
-        je ktcc_LBB232_260
-        movzx edi, byte[rbp + r13 - 640]
+        je ktcc_LBB232_256
+        movzx edi, byte[rbp + r13 - 656]
         call g
         inc r13
-        jmp ktcc_LBB232_258
-ktcc_LBB232_260:
+        jmp ktcc_LBB232_254
+ktcc_LBB232_256:
         inc r12d
-        jmp ktcc_LBB232_256
-ktcc_LBB232_261:
+        jmp ktcc_LBB232_252
+ktcc_LBB232_257:
         mov edx, r13d
         mov eax, ecx
-ktcc_LBB232_262:
+ktcc_LBB232_258:
         mov r13d, edx
         test r14b, 8
-        jne ktcc_LBB232_264
+        jne ktcc_LBB232_260
         mov esi, dword[rbp - 44]
-        jmp ktcc_LBB232_269
-ktcc_LBB232_264:
-        lea rdx, [rbp - 660]
+        jmp ktcc_LBB232_265
+ktcc_LBB232_260:
+        lea rdx, [rbp - 676]
         xor esi, esi
-ktcc_LBB232_265:
+ktcc_LBB232_261:
         cmp r13, rsi
-        je ktcc_LBB232_268
-        movzx edi, word[rbp + 4*rsi - 112]
+        je ktcc_LBB232_264
+        movzx edi, word[rbp + 4*rsi - 128]
         inc rsi
         add rdx, 24
         test di, 1039
-        je ktcc_LBB232_265
+        je ktcc_LBB232_261
         movsx edx, byte[rdx]
         add eax, edx
-ktcc_LBB232_268:
+ktcc_LBB232_264:
         lea edx, [rax + 7]
         cmp ecx, 176
         cmovne edx, eax
@@ -24960,7 +24959,7 @@ ktcc_LBB232_268:
         test esi, esi
         cmovle edx, eax
         mov eax, edx
-ktcc_LBB232_269:
+ktcc_LBB232_265:
         mov ecx, r14d
         and ecx, 2
         shr ecx, 1
@@ -24970,68 +24969,68 @@ ktcc_LBB232_269:
         movzx edi, dl
         add edi, eax
         test r14b, 64
-        je ktcc_LBB232_271
+        je ktcc_LBB232_267
         mov eax, r12d
         sub eax, r8d
         cdqe
         lea rcx, [test_bits]
         movzx eax, byte[rax + rcx]
         add edi, eax
-ktcc_LBB232_271:
+ktcc_LBB232_267:
         mov al, 1
         mov dword[rbp - 52], eax
         bt r14d, 10
-        jae ktcc_LBB232_280
-        mov rax, qword[rbp - 624]
+        jae ktcc_LBB232_276
+        mov rax, qword[rbp - 640]
         test rax, rax
-        je ktcc_LBB232_276
+        je ktcc_LBB232_272
         mov rcx, qword[cur_text_section]
         movsxd rcx, dword[rcx + 28]
         cmp qword[rax + 8], rcx
-        jne ktcc_LBB232_276
-        mov ecx, dword[rbp - 632]
+        jne ktcc_LBB232_272
+        mov ecx, dword[rbp - 648]
         add ecx, dword[rax + 40]
         sub ecx, dword[ind]
         lea eax, [rcx + 126]
         cmp eax, 255
-        ja ktcc_LBB232_276
+        ja ktcc_LBB232_272
         add ecx, -2
-        mov dword[rbp - 632], ecx
+        mov dword[rbp - 648], ecx
         mov dword[rbp - 52], 0
-        jmp ktcc_LBB232_280
-ktcc_LBB232_276:
+        jmp ktcc_LBB232_276
+ktcc_LBB232_272:
         test r14b, 1
-        je ktcc_LBB232_374
+        je ktcc_LBB232_386
         mov al, 1
         mov dword[rbp - 52], eax
         cmp edi, 235
-        jne ktcc_LBB232_279
+        jne ktcc_LBB232_275
         mov r15, r8
         mov edi, 233
-        jmp ktcc_LBB232_282
-ktcc_LBB232_279:
+        jmp ktcc_LBB232_278
+ktcc_LBB232_275:
         add edi, 3856
-ktcc_LBB232_280:
+ktcc_LBB232_276:
         mov r15, r8
         cmp edi, 256
-        jb ktcc_LBB232_282
+        jb ktcc_LBB232_278
         mov r14d, edi
         sar edi, 8
         call g
         mov edi, r14d
         mov r14d, dword[rbp - 48]
-ktcc_LBB232_282:
+ktcc_LBB232_278:
         call g
         test r14b, r14b
-        js ktcc_LBB232_286
+        js ktcc_LBB232_282
         bt r14d, 9
-        jb ktcc_LBB232_287
+        jb ktcc_LBB232_283
         bt r14d, 11
-        jb ktcc_LBB232_288
+        jb ktcc_LBB232_284
         mov eax, r14d
         shr eax, 13
-        jmp ktcc_LBB232_291
-ktcc_LBB232_286:
+        jmp ktcc_LBB232_287
+ktcc_LBB232_282:
         sub r12d, r15d
         mov eax, r12d
         cdq
@@ -25043,98 +25042,131 @@ ktcc_LBB232_286:
         push 7
         pop rcx
         cmovb eax, ecx
-        jmp ktcc_LBB232_291
-ktcc_LBB232_287:
+        jmp ktcc_LBB232_287
+ktcc_LBB232_283:
         sub r12d, r15d
         mov eax, r12d
         cdq
         push 5
-        jmp ktcc_LBB232_289
-ktcc_LBB232_288:
+        jmp ktcc_LBB232_285
+ktcc_LBB232_284:
         sub r12d, r15d
         mov eax, r12d
         cdq
         push 6
-ktcc_LBB232_289:
+ktcc_LBB232_285:
         pop rcx
         idiv ecx
-ktcc_LBB232_291:
+ktcc_LBB232_287:
         test r14b, 16
+        jne ktcc_LBB232_289
+        mov dword[rbp - 64], 0
         mov r14d, dword[rbp - 44]
-        je ktcc_LBB232_327
+        jmp ktcc_LBB232_330
+ktcc_LBB232_289:
         xor ecx, ecx
-ktcc_LBB232_293:
+        mov r14d, dword[rbp - 44]
+ktcc_LBB232_290:
         cmp r13, rcx
-        je ktcc_LBB232_296
-        test byte[rbp + 4*rcx - 109], 64
-        jne ktcc_LBB232_301
+        je ktcc_LBB232_293
+        test byte[rbp + 4*rcx - 125], 64
+        jne ktcc_LBB232_298
         inc rcx
-        jmp ktcc_LBB232_293
-ktcc_LBB232_296:
+        jmp ktcc_LBB232_290
+ktcc_LBB232_293:
         xor ecx, ecx
-ktcc_LBB232_297:
+ktcc_LBB232_294:
         cmp r13d, ecx
-        je ktcc_LBB232_300
-        test dword[rbp + 4*rcx - 112], 2097215
-        jne ktcc_LBB232_301
+        je ktcc_LBB232_297
+        test dword[rbp + 4*rcx - 128], 2097215
+        jne ktcc_LBB232_298
         inc rcx
-        jmp ktcc_LBB232_297
-ktcc_LBB232_300:
+        jmp ktcc_LBB232_294
+ktcc_LBB232_297:
         mov ecx, r13d
-ktcc_LBB232_301:
+ktcc_LBB232_298:
         mov ecx, ecx
-        lea rdx, [rbp - 636]
+        lea rdx, [rbp - 652]
         xor esi, esi
-ktcc_LBB232_302:
+ktcc_LBB232_299:
         cmp r13, rsi
-        je ktcc_LBB232_307
+        je ktcc_LBB232_304
         cmp rcx, rsi
-        je ktcc_LBB232_305
-        movzx edi, word[rbp + 4*rsi - 112]
+        je ktcc_LBB232_302
+        movzx edi, word[rbp + 4*rsi - 128]
         test di, 1023
-        jne ktcc_LBB232_306
-ktcc_LBB232_305:
+        jne ktcc_LBB232_303
+ktcc_LBB232_302:
         inc rsi
         add rdx, 24
-        jmp ktcc_LBB232_302
-ktcc_LBB232_306:
+        jmp ktcc_LBB232_299
+ktcc_LBB232_303:
         movsx eax, byte[rdx]
-ktcc_LBB232_307:
+ktcc_LBB232_304:
         movsxd rcx, ecx
         imul rcx, rcx, 24
         lea r15, [rcx + rbp]
-        add r15, -640
+        add r15, -656
         test byte[r15], 63
-        je ktcc_LBB232_309
+        je ktcc_LBB232_306
+        mov dword[rbp - 64], 0
         movsx ecx, byte[r15 + 4]
         lea edi, [rcx + 8*rax]
         add edi, 192
-        jmp ktcc_LBB232_324
-ktcc_LBB232_309:
+        jmp ktcc_LBB232_327
+ktcc_LBB232_306:
         movsx edi, byte[r15 + 4]
         cmp edi, -1
-        je ktcc_LBB232_313
+        je ktcc_LBB232_310
         mov ecx, dword[r15 + 8]
         test ecx, ecx
-        je ktcc_LBB232_315
+        je ktcc_LBB232_319
         movsx edx, cl
         cmp edx, ecx
-        jne ktcc_LBB232_317
+        jne ktcc_LBB232_321
         mov rdx, qword[r15 + 16]
-        jmp ktcc_LBB232_316
-ktcc_LBB232_313:
+        jmp ktcc_LBB232_320
+ktcc_LBB232_310:
         xor r8d, r8d
         cmp byte[r15 + 5], -1
+        push 5
+        pop rcx
+        mov r9d, ecx
         mov esi, 0
         mov ecx, 0
-        push 5
-        pop rdx
-        mov r9d, edx
-        jne ktcc_LBB232_320
-        lea edi, [8*rax + 5]
+        jne ktcc_LBB232_323
+        mov r12, qword[r15 + 16]
+        add r15, 8
+        shl eax, 3
+        test r12, r12
+        je ktcc_LBB232_365
+        or eax, 5
+        mov edi, eax
         call g
-        jmp ktcc_LBB232_326
-ktcc_LBB232_315:
+        cmp qword[r12 + 8], 0
+        jne ktcc_LBB232_318
+        mov edi, dword[r12]
+        lea eax, [rdi - 256]
+        cmp eax, 268435199
+        ja ktcc_LBB232_318
+        call sym_find
+        test rax, rax
+        je ktcc_LBB232_318
+        test byte[rax + 25], 1
+        je ktcc_LBB232_318
+        test byte[rax + 9], 2
+        je ktcc_LBB232_318
+        cmp qword[rax + 16], 0
+        cmovne r12, rax
+ktcc_LBB232_318:
+        mov edx, dword[r15]
+        mov edi, 512
+        mov rsi, r12
+        call gen_addrpc32
+        mov eax, dword[ind]
+        mov dword[rbp - 64], eax
+        jmp ktcc_LBB232_330
+ktcc_LBB232_319:
         mov rdx, qword[r15 + 16]
         test rdx, rdx
         setne cl
@@ -25142,40 +25174,41 @@ ktcc_LBB232_315:
         sete sil
         xor r8d, r8d
         or sil, cl
+        mov r9d, edi
         mov esi, 0
         mov ecx, 0
-        mov r9d, edi
-        je ktcc_LBB232_320
-ktcc_LBB232_316:
+        je ktcc_LBB232_323
+ktcc_LBB232_320:
         test rdx, rdx
-        je ktcc_LBB232_318
-ktcc_LBB232_317:
+        je ktcc_LBB232_322
+ktcc_LBB232_321:
         mov ecx, 128
         mov sil, 1
         xor r8d, r8d
-        jmp ktcc_LBB232_319
-ktcc_LBB232_318:
+        mov r9d, edi
+        jmp ktcc_LBB232_323
+ktcc_LBB232_322:
         mov r8b, 1
         xor esi, esi
+        mov r9d, edi
         push 64
         pop rcx
-ktcc_LBB232_319:
-        mov r9d, edi
-ktcc_LBB232_320:
-        mov qword[rbp - 120], r9
-        mov dword[rbp - 76], esi
-        mov dword[rbp - 64], r8d
+ktcc_LBB232_323:
+        mov qword[rbp - 136], r9
+        mov dword[rbp - 84], esi
+        mov dword[rbp - 72], r8d
+        mov dword[rbp - 64], 0
         mov r12b, byte[r15 + 5]
         cmp r12b, -1
         push 4
         pop r14
-        mov dword[rbp - 80], edi
+        mov dword[rbp - 88], edi
         cmove r14d, edi
         lea edi, [rcx + 8*rax]
         add edi, r14d
         call g
         cmp r14b, 4
-        jne ktcc_LBB232_322
+        jne ktcc_LBB232_325
         cmp r12b, -1
         movzx eax, r12b
         push 4
@@ -25184,30 +25217,30 @@ ktcc_LBB232_320:
         movsx eax, al
         movzx ecx, byte[r15 + 6]
         shl ecx, 6
-        mov rdx, qword[rbp - 120]
+        mov rdx, qword[rbp - 136]
         lea edi, [rdx + 8*rax]
         add edi, ecx
         call g
-ktcc_LBB232_322:
-        cmp byte[rbp - 64], 0
+ktcc_LBB232_325:
+        cmp byte[rbp - 72], 0
         mov r14d, dword[rbp - 44]
-        je ktcc_LBB232_325
+        je ktcc_LBB232_328
         mov edi, dword[r15 + 8]
-ktcc_LBB232_324:
-        call g
 ktcc_LBB232_327:
+        call g
+ktcc_LBB232_330:
         test r14d, r14d
         mov r12d, 8192
         mov eax, 2048
         cmove r12d, eax
-        lea r15, [rbp - 632]
+        lea r15, [rbp - 648]
         xor r14d, r14d
-ktcc_LBB232_328:
+ktcc_LBB232_331:
         cmp r13, r14
-        je ktcc_LBB232_250
-        mov ecx, dword[rbp + 4*r14 - 112]
+        je ktcc_LBB232_357
+        mov ecx, dword[rbp + 4*r14 - 128]
         test ecx, 1112064
-        je ktcc_LBB232_333
+        je ktcc_LBB232_336
         mov edx, ecx
         and edx, -34817
         xor eax, eax
@@ -25222,118 +25255,152 @@ ktcc_LBB232_328:
         cmp edx, 24576
         cmovne eax, ecx
         test ax, 6144
-        je ktcc_LBB232_338
+        je ktcc_LBB232_341
         cmp qword[r15 + 8], 0
-        jne ktcc_LBB232_364
-ktcc_LBB232_332:
+        jne ktcc_LBB232_376
+ktcc_LBB232_335:
         mov edi, dword[r15]
-        jmp ktcc_LBB232_336
-ktcc_LBB232_333:
+        jmp ktcc_LBB232_339
+ktcc_LBB232_336:
         test word[rbp - 48], 1025
-        je ktcc_LBB232_337
+        je ktcc_LBB232_340
         and ecx, 12
-        je ktcc_LBB232_337
+        je ktcc_LBB232_340
         movsx edi, byte[r15 - 4]
         add edi, 224
-ktcc_LBB232_336:
+ktcc_LBB232_339:
         call g
-ktcc_LBB232_337:
+ktcc_LBB232_340:
         inc r14
         add r15, 24
-        jmp ktcc_LBB232_328
-ktcc_LBB232_338:
+        jmp ktcc_LBB232_331
+ktcc_LBB232_341:
         bt eax, 13
-        jb ktcc_LBB232_344
+        jb ktcc_LBB232_347
         test word[rbp - 48], 1025
-        je ktcc_LBB232_346
+        je ktcc_LBB232_349
         cmp byte[rbp - 52], 0
-        je ktcc_LBB232_332
+        je ktcc_LBB232_335
         mov rsi, qword[r15 + 8]
         test rsi, rsi
-        je ktcc_LBB232_353
+        je ktcc_LBB232_356
         mov rax, qword[cur_text_section]
         movsxd rax, dword[rax + 28]
         cmp qword[rsi + 8], rax
-        jne ktcc_LBB232_351
+        jne ktcc_LBB232_354
         mov edi, dword[r15]
         add edi, dword[rsi + 40]
         sub edi, dword[ind]
         add edi, -4
         call gen_le32
-        jmp ktcc_LBB232_337
-ktcc_LBB232_344:
+        jmp ktcc_LBB232_340
+ktcc_LBB232_347:
         cmp qword[r15 + 8], 0
-        jne ktcc_LBB232_364
+        jne ktcc_LBB232_376
         mov edi, dword[r15]
         call gen_le16
-        jmp ktcc_LBB232_337
-ktcc_LBB232_346:
+        jmp ktcc_LBB232_340
+ktcc_LBB232_349:
         test ax, ax
-        js ktcc_LBB232_348
+        js ktcc_LBB232_351
         mov rdi, r15
         call gen_expr32
-        jmp ktcc_LBB232_337
-ktcc_LBB232_348:
+        jmp ktcc_LBB232_340
+ktcc_LBB232_351:
         mov rsi, qword[r15 + 8]
         mov edi, dword[r15]
         test rsi, rsi
-        je ktcc_LBB232_350
-        mov qword[rbp - 64], rdi
+        je ktcc_LBB232_353
+        mov qword[rbp - 72], rdi
         mov rdi, qword[cur_text_section]
         movsxd rdx, dword[ind]
         push 1
         pop rcx
         call greloc
-        mov rdi, qword[rbp - 64]
-ktcc_LBB232_350:
+        mov rdi, qword[rbp - 72]
+ktcc_LBB232_353:
         call gen_le64
-        jmp ktcc_LBB232_337
-ktcc_LBB232_351:
+        jmp ktcc_LBB232_340
+ktcc_LBB232_354:
         cmp dword[rsi + 24], 3
-        jne ktcc_LBB232_353
+        jne ktcc_LBB232_356
         mov dword[rsi + 24], 6
         and qword[rsi + 32], 0
-ktcc_LBB232_353:
+ktcc_LBB232_356:
         mov edx, dword[r15]
         mov edi, 512
         call gen_addrpc32
-        jmp ktcc_LBB232_337
-ktcc_LBB232_325:
-        cmp byte[rbp - 80], -1
+        jmp ktcc_LBB232_340
+ktcc_LBB232_357:
+        mov edx, dword[rbp - 64]
+        test edx, edx
+        je ktcc_LBB232_361
+        mov eax, edx
+        sub eax, dword[ind]
+        jge ktcc_LBB232_361
+        test byte[nocode_wanted], 1
+        jne ktcc_LBB232_361
+        mov rcx, qword[cur_text_section]
+        mov rcx, qword[rcx + 8]
+        movsxd rdx, edx
+        add dword[rcx + rdx - 4], eax
+ktcc_LBB232_361:
+        mov r15d, dword[tok]
+ktcc_LBB232_362:
+        cmp r15d, 10
+        je ktcc_LBB232_364
+        cmp r15d, 59
+        jne ktcc_LBB232_379
+ktcc_LBB232_364:
+        and byte[parse_flags], -5
+        call next
+        jmp ktcc_LBB232_1
+ktcc_LBB232_328:
+        cmp byte[rbp - 88], -1
         setne al
-        mov ecx, dword[rbp - 76]
+        mov ecx, dword[rbp - 84]
         xor cl, 1
         test al, cl
-        jne ktcc_LBB232_327
-ktcc_LBB232_326:
+        jne ktcc_LBB232_330
         add r15, 8
         mov rdi, r15
         call gen_expr32
-        jmp ktcc_LBB232_327
-ktcc_LBB232_354:
+        jmp ktcc_LBB232_330
+ktcc_LBB232_365:
+        or eax, 4
+        mov edi, eax
+        call g
+        push 37
+        pop rdi
+        call g
+        mov rdi, r15
+        call gen_expr32
+        mov dword[rbp - 64], 0
+        jmp ktcc_LBB232_330
+ktcc_LBB232_366:
         mov r14, qword[rbx + 3072]
         push 1
         pop r15
         mov r12d, -256
-ktcc_LBB232_355:
+ktcc_LBB232_367:
         test r14, r14
-        je ktcc_LBB232_361
+        je ktcc_LBB232_373
         mov rax, qword[r14 + 8]
         mov r13, qword[r14 + 48]
         test rax, rax
-        je ktcc_LBB232_360
+        je ktcc_LBB232_372
         mov rsi, r15
         cmp rax, 65521
-        je ktcc_LBB232_359
+        je ktcc_LBB232_371
         mov rcx, qword[rbx + 2976]
         mov rsi, qword[rcx + 8*rax]
-ktcc_LBB232_359:
+ktcc_LBB232_371:
         mov rdx, qword[r14 + 40]
         mov rdi, r14
         xor ecx, ecx
         xor r8d, r8d
         call put_extern_sym2
-ktcc_LBB232_360:
+ktcc_LBB232_372:
         mov rax, qword[table_ident]
         mov ecx, dword[r14]
         add ecx, r12d
@@ -25344,11 +25411,11 @@ ktcc_LBB232_360:
         mov qword[r14 + 40], rax
         mov qword[sym_free_first], r14
         mov r14, r13
-        jmp ktcc_LBB232_355
-ktcc_LBB232_361:
-        mov rax, qword[rbp - 72]
+        jmp ktcc_LBB232_367
+ktcc_LBB232_373:
+        mov rax, qword[rbp - 80]
         and qword[rax], 0
-        add rsp, 600
+        add rsp, 616
         pop rbx
         pop r12
         pop r13
@@ -25356,88 +25423,88 @@ ktcc_LBB232_361:
         pop r15
         pop rbp
         ret
-ktcc_LBB232_362:
+ktcc_LBB232_374:
         lea rdi, [ktcc_L_str_218]
         call expect
-ktcc_LBB232_363:
+ktcc_LBB232_375:
         lea rdi, [ktcc_L_str_216]
         call expect
-ktcc_LBB232_364:
+ktcc_LBB232_376:
         lea rdi, [ktcc_L_str_251]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_365:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_377:
         lea rdi, [ktcc_L_str_244]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_366:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_378:
         lea rdi, [ktcc_L_str_221]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_367:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_379:
         lea rdi, [ktcc_L_str_219]
         call expect
-ktcc_LBB232_368:
+ktcc_LBB232_380:
         lea rdi, [ktcc_L_str_222]
         call expect
-ktcc_LBB232_369:
+ktcc_LBB232_381:
         lea rdi, [ktcc_L_str_246]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_370:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_382:
         lea rdi, [ktcc_L_str_245]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_371:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_383:
         lea rdi, [ktcc_L_str_225]
-ktcc_LBB232_372:
+ktcc_LBB232_384:
         xor eax, eax
         call tcc_error
-ktcc_LBB232_373:
+ktcc_LBB232_385:
         lea rdi, [ktcc_L_str_188]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_374:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_386:
         lea rdi, [ktcc_L_str_250]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_375:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_387:
         lea rdi, [ktcc_L_str_249]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_376:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_388:
         mov edi, r12d
         xor esi, esi
         call get_tok_str
         cmp r12d, 1165
-        ja ktcc_LBB232_384
+        ja ktcc_LBB232_396
         lea rdi, [ktcc_L_str_247]
-        jmp ktcc_LBB232_385
-ktcc_LBB232_378:
+        jmp ktcc_LBB232_397
+ktcc_LBB232_390:
         lea rdi, [ktcc_L_str_220]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_379:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_391:
         lea rdi, [ktcc_L_str_226]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_380:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_392:
         lea rdi, [ktcc_L_str_223]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_381:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_393:
         lea rdi, [ktcc_L_str_235]
-        jmp ktcc_LBB232_372
-ktcc_LBB232_382:
+        jmp ktcc_LBB232_384
+ktcc_LBB232_394:
         mov edi, r14d
         xor esi, esi
         call get_tok_str
         lea rdi, [ktcc_L_str_230]
-        jmp ktcc_LBB232_385
-ktcc_LBB232_383:
+        jmp ktcc_LBB232_397
+ktcc_LBB232_395:
         mov edi, r12d
         xor esi, esi
         call get_tok_str
         lea rdi, [ktcc_L_str_236]
-        jmp ktcc_LBB232_385
-ktcc_LBB232_384:
+        jmp ktcc_LBB232_397
+ktcc_LBB232_396:
         lea rdi, [ktcc_L_str_248]
-ktcc_LBB232_385:
+ktcc_LBB232_397:
         mov rsi, rax
         xor eax, eax
         call tcc_error
-ktcc_LBB232_386:
+ktcc_LBB232_398:
         lea rdi, [ktcc_L_str_224]
-        jmp ktcc_LBB232_372
+        jmp ktcc_LBB232_384
 asm_new_label:
         push rbp
         mov rbp, rsp
@@ -27166,29 +27233,62 @@ kt_load:
         mov ebx, edi
         movzx r15d, word[rsi + 16]
         mov r14d, dword[rsi]
-        mov rdx, qword[rsi + 32]
+        mov eax, r15d
+        and eax, 831
+        cmp eax, 304
+        jne ktcc_LBB262_1
+        mov eax, r14d
+        and eax, 15
+        mov r15d, ebx
+        cmp eax, 15
+        ja ktcc_LBB262_5
+        mov ecx, 34560
+        bt ecx, eax
+        mov r15d, ebx
+        jae ktcc_LBB262_5
+        push 1
+        pop rdi
+        call get_reg
+        mov r15d, eax
+ktcc_LBB262_5:
+        mov ecx, r15d
+        and ecx, 7
+        or ecx, 184
+        push 1
+        pop rdi
+        xor r13d, r13d
+        mov esi, r15d
+        xor edx, edx
+        call orex
+        mov rdi, qword[r12 + 32]
+        call gen_le64
+        or r15d, 256
+        jmp ktcc_LBB262_6
+ktcc_LBB262_1:
+        mov r13d, dword[r12 + 32]
+ktcc_LBB262_6:
         mov eax, r15d
         and eax, 831
         cmp eax, 816
-        mov qword[rbp - 48], rdx
-        jne ktcc_LBB262_7
+        mov dword[rbp - 44], r13d
+        jne ktcc_LBB262_13
         mov rcx, qword[r12 + 64]
         test byte[rcx + 25], 1
-        jne ktcc_LBB262_7
+        jne ktcc_LBB262_13
         mov eax, r14d
         and eax, 15
         cmp eax, 15
-        ja ktcc_LBB262_3
+        ja ktcc_LBB262_9
         mov edx, 34560
         bt edx, eax
         mov r13d, ebx
-        jae ktcc_LBB262_6
+        jae ktcc_LBB262_12
         push 1
         pop rdi
         call get_reg
         mov r13d, eax
         mov rcx, qword[r12 + 64]
-ktcc_LBB262_6:
+ktcc_LBB262_12:
         mov esi, r13d
         or esi, 32
         mov edi, 139
@@ -27197,28 +27297,28 @@ ktcc_LBB262_6:
         call gen_modrm64
         or r13d, 288
         mov r15d, r13d
-ktcc_LBB262_7:
+ktcc_LBB262_13:
         mov r13d, r14d
         and r13d, -14337
         mov edx, r15d
         and edx, 63
         bt r15d, 8
-        jb ktcc_LBB262_8
+        jb ktcc_LBB262_14
         cmp edx, 51
-        je ktcc_LBB262_42
+        je ktcc_LBB262_48
         cmp edx, 50
-        je ktcc_LBB262_40
+        je ktcc_LBB262_46
         cmp edx, 48
-        jne ktcc_LBB262_45
+        jne ktcc_LBB262_51
         bt r15d, 9
-        jb ktcc_LBB262_36
+        jb ktcc_LBB262_42
         mov edi, r13d
         call is64_type
         mov ecx, ebx
         and ecx, 7
         or ecx, 184
         test eax, eax
-        je ktcc_LBB262_39
+        je ktcc_LBB262_45
         push 1
         pop rdi
         mov esi, ebx
@@ -27233,38 +27333,38 @@ ktcc_LBB262_7:
         pop r15
         pop rbp
         jmp gen_le64
-ktcc_LBB262_8:
+ktcc_LBB262_14:
         cmp edx, 49
-        jne ktcc_LBB262_12
+        jne ktcc_LBB262_18
         mov dword[rbp - 128], 4
         mov word[rbp - 112], 306
-        movsxd rax, dword[rbp - 48]
+        movsxd rax, dword[rbp - 44]
         mov qword[rbp - 96], rax
         mov eax, 33552376
         bt rax, rbx
         mov r15d, ebx
-        jae ktcc_LBB262_11
+        jae ktcc_LBB262_17
         push 1
         pop rdi
         call get_reg
         mov r15d, eax
-ktcc_LBB262_11:
+ktcc_LBB262_17:
         lea rsi, [rbp - 128]
         mov edi, r15d
         call kt_load
-ktcc_LBB262_12:
+ktcc_LBB262_18:
         mov eax, r14d
         and eax, 15
         cmp eax, 10
-        je ktcc_LBB262_13
+        je ktcc_LBB262_19
         cmp eax, 9
-        je ktcc_LBB262_17
+        je ktcc_LBB262_23
         cmp eax, 8
-        jne ktcc_LBB262_18
+        jne ktcc_LBB262_24
         and ebx, 7
         mov ecx, 7212902
-        jmp ktcc_LBB262_19
-ktcc_LBB262_40:
+        jmp ktcc_LBB262_25
+ktcc_LBB262_46:
         push 1
         pop rdi
         xor esi, esi
@@ -27275,19 +27375,19 @@ ktcc_LBB262_40:
         push 50
         pop rsi
         mov edi, ebx
-        mov rcx, qword[rbp - 48]
-        jmp ktcc_LBB262_41
-ktcc_LBB262_17:
+        mov ecx, dword[rbp - 44]
+        jmp ktcc_LBB262_47
+ktcc_LBB262_23:
         and ebx, 7
         mov ecx, 8261619
-        jmp ktcc_LBB262_19
-ktcc_LBB262_42:
+        jmp ktcc_LBB262_25
+ktcc_LBB262_48:
         xor edi, edi
         mov esi, ebx
         xor edx, edx
         xor ecx, ecx
         call orex
-        mov r12, qword[rbp - 48]
+        mov r12d, dword[rbp - 44]
         mov r14d, r12d
         and r14d, -257
         xor esi, esi
@@ -27298,14 +27398,14 @@ ktcc_LBB262_42:
         lea edi, [r15 + 184]
         call oad
         bt r12d, 8
-        jae ktcc_LBB262_44
+        jae ktcc_LBB262_50
         mov edi, ebx
         and edi, 8
         shl edi, 5
         add edi, 890
         call o
         mov r12d, r14d
-ktcc_LBB262_44:
+ktcc_LBB262_50:
         push 15
         pop rcx
         xor edi, edi
@@ -27316,7 +27416,7 @@ ktcc_LBB262_44:
         call o
         or r15d, 192
         mov edi, r15d
-ktcc_LBB262_56:
+ktcc_LBB262_62:
         add rsp, 88
         pop rbx
         pop r12
@@ -27325,12 +27425,12 @@ ktcc_LBB262_56:
         pop r15
         pop rbp
         jmp o
-ktcc_LBB262_13:
+ktcc_LBB262_19:
         push 5
         pop rbx
         mov ecx, 219
-ktcc_LBB262_19:
-        mov r14, qword[rbp - 48]
+ktcc_LBB262_25:
+        mov r14d, dword[rbp - 44]
         xor edi, edi
         mov esi, r15d
         mov edx, ebx
@@ -27339,7 +27439,7 @@ ktcc_LBB262_19:
         mov edi, ebx
         mov esi, r15d
         mov ecx, r14d
-ktcc_LBB262_41:
+ktcc_LBB262_47:
         add rsp, 88
         pop rbx
         pop r12
@@ -27348,11 +27448,11 @@ ktcc_LBB262_41:
         pop r15
         pop rbp
         jmp gen_modrm
-ktcc_LBB262_45:
+ktcc_LBB262_51:
         mov eax, r15d
         and eax, 62
         cmp eax, 52
-        jne ktcc_LBB262_46
+        jne ktcc_LBB262_52
         and r15d, 1
         xor edi, edi
         mov esi, ebx
@@ -27370,7 +27470,7 @@ ktcc_LBB262_45:
         shl edi, 5
         add edi, 1515
         call o
-        mov rdi, qword[rbp - 48]
+        mov edi, dword[rbp - 44]
         call gsym
         xor edi, edi
         mov esi, ebx
@@ -27388,22 +27488,22 @@ ktcc_LBB262_45:
         pop r15
         pop rbp
         jmp oad
-ktcc_LBB262_18:
+ktcc_LBB262_24:
         and r14d, -1703809
         mov ecx, 48655
         cmp r14d, 1
-        je ktcc_LBB262_19
-        cmp r14d, 2
         je ktcc_LBB262_25
+        cmp r14d, 2
+        je ktcc_LBB262_31
         cmp r14d, 11
-        je ktcc_LBB262_19
+        je ktcc_LBB262_25
         cmp r14d, 18
-        je ktcc_LBB262_26
+        je ktcc_LBB262_32
         cmp r14d, 17
-        jne ktcc_LBB262_27
+        jne ktcc_LBB262_33
         mov ecx, 46607
-        jmp ktcc_LBB262_19
-ktcc_LBB262_36:
+        jmp ktcc_LBB262_25
+ktcc_LBB262_42:
         mov rax, qword[r12 + 64]
         mov ecx, ebx
         and ecx, 7
@@ -27411,7 +27511,7 @@ ktcc_LBB262_36:
         lea r13d, [8*rcx + 5]
         push 1
         pop rdi
-        jne ktcc_LBB262_63
+        jne ktcc_LBB262_69
         xor esi, esi
         mov edx, ebx
         mov ecx, 139
@@ -27420,7 +27520,7 @@ ktcc_LBB262_36:
         call o
         mov rsi, qword[r12 + 64]
         mov edi, ebx
-        mov rdx, qword[rbp - 48]
+        mov edx, dword[rbp - 44]
         add rsp, 88
         pop rbx
         pop r12
@@ -27429,9 +27529,9 @@ ktcc_LBB262_36:
         pop r15
         pop rbp
         jmp gen_gotpcrel
-ktcc_LBB262_46:
+ktcc_LBB262_52:
         cmp edx, ebx
-        jne ktcc_LBB262_47
+        jne ktcc_LBB262_53
         add rsp, 88
         pop rbx
         pop r12
@@ -27440,7 +27540,7 @@ ktcc_LBB262_46:
         pop r15
         pop rbp
         ret
-ktcc_LBB262_63:
+ktcc_LBB262_69:
         xor esi, esi
         mov edx, ebx
         mov ecx, 141
@@ -27449,7 +27549,7 @@ ktcc_LBB262_63:
         call o
         mov rsi, qword[r12 + 64]
         mov edi, r15d
-        mov rdx, qword[rbp - 48]
+        mov edx, dword[rbp - 44]
         add rsp, 88
         pop rbx
         pop r12
@@ -27458,13 +27558,13 @@ ktcc_LBB262_63:
         pop r15
         pop rbp
         jmp gen_addrpc32
-ktcc_LBB262_47:
+ktcc_LBB262_53:
         mov eax, ebx
         and eax, -8
         cmp eax, 16
-        jne ktcc_LBB262_57
+        jne ktcc_LBB262_63
         cmp edx, 24
-        jne ktcc_LBB262_50
+        jne ktcc_LBB262_56
         mov edi, -266052387
         call o
         mov edi, 1052658
@@ -27473,16 +27573,16 @@ ktcc_LBB262_47:
         lea edi, [8*rbx + 68]
         call o
         mov edi, 61476
-        jmp ktcc_LBB262_56
-ktcc_LBB262_3:
+        jmp ktcc_LBB262_62
+ktcc_LBB262_9:
         mov r13d, ebx
-        jmp ktcc_LBB262_6
-ktcc_LBB262_39:
+        jmp ktcc_LBB262_12
+ktcc_LBB262_45:
         xor edi, edi
         mov esi, ebx
         xor edx, edx
         call orex
-        mov rdi, qword[rbp - 48]
+        mov edi, dword[rbp - 44]
         add rsp, 88
         pop rbx
         pop r12
@@ -27491,27 +27591,27 @@ ktcc_LBB262_39:
         pop r15
         pop rbp
         jmp gen_le32
-ktcc_LBB262_25:
+ktcc_LBB262_31:
         mov ecx, 48911
-        jmp ktcc_LBB262_19
-ktcc_LBB262_26:
+        jmp ktcc_LBB262_25
+ktcc_LBB262_32:
         mov ecx, 46863
-        jmp ktcc_LBB262_19
-ktcc_LBB262_27:
+        jmp ktcc_LBB262_25
+ktcc_LBB262_33:
         cmp eax, 12
-        ja ktcc_LBB262_62
+        ja ktcc_LBB262_68
         mov ecx, 4209
         bt ecx, eax
-        jae ktcc_LBB262_62
+        jae ktcc_LBB262_68
         mov edi, r13d
         call is64_type
         test eax, eax
-        je ktcc_LBB262_30
+        je ktcc_LBB262_36
         mov rcx, qword[r12 + 64]
         mov edi, 139
         mov esi, ebx
         mov edx, r15d
-        mov r8, qword[rbp - 48]
+        mov r8d, dword[rbp - 44]
         add rsp, 88
         pop rbx
         pop r12
@@ -27520,12 +27620,12 @@ ktcc_LBB262_27:
         pop r15
         pop rbp
         jmp gen_modrm64
-ktcc_LBB262_57:
+ktcc_LBB262_63:
         cmp ebx, 24
-        jne ktcc_LBB262_60
+        jne ktcc_LBB262_66
         and r15d, 56
         cmp r15d, 16
-        jne ktcc_LBB262_62
+        jne ktcc_LBB262_68
         mov edi, 1118194
         call o
         push 68
@@ -27534,25 +27634,25 @@ ktcc_LBB262_57:
         mov edi, 61476
         call o
         mov edi, -266058531
-        jmp ktcc_LBB262_56
-ktcc_LBB262_50:
+        jmp ktcc_LBB262_62
+ktcc_LBB262_56:
         mov eax, r15d
         and eax, 56
         cmp eax, 16
-        jne ktcc_LBB262_62
+        jne ktcc_LBB262_68
         and r14d, 15
         mov edi, 1052659
         cmp r14d, 8
-        je ktcc_LBB262_54
+        je ktcc_LBB262_60
         cmp r14d, 9
-        jne ktcc_LBB262_62
+        jne ktcc_LBB262_68
         mov edi, 1052658
-ktcc_LBB262_54:
+ktcc_LBB262_60:
         call o
         and r15d, 7
         lea edi, [r15 + 8*rbx]
-        jmp ktcc_LBB262_55
-ktcc_LBB262_60:
+        jmp ktcc_LBB262_61
+ktcc_LBB262_66:
         push 1
         pop rdi
         mov esi, ebx
@@ -27561,13 +27661,13 @@ ktcc_LBB262_60:
         and ebx, 7
         and r15d, 31
         lea edi, [rbx + 8*r15]
-ktcc_LBB262_55:
+ktcc_LBB262_61:
         or edi, 192
-        jmp ktcc_LBB262_56
-ktcc_LBB262_30:
+        jmp ktcc_LBB262_62
+ktcc_LBB262_36:
         mov ecx, 139
-        jmp ktcc_LBB262_19
-ktcc_LBB262_62:
+        jmp ktcc_LBB262_25
+ktcc_LBB262_68:
         call abort
 get_reg:
         push rbp
@@ -27767,13 +27867,35 @@ kt_store:
         mov r13d, dword[rsi]
         mov eax, dword[rsi + 32]
         mov dword[rbp - 44], eax
-        movzx ebx, word[rsi + 16]
+        movzx eax, word[rsi + 16]
+        mov ebx, eax
+        and ebx, 63
         and r13d, 15
-        mov eax, ebx
-        and eax, 575
-        xor r12d, r12d
-        cmp eax, 560
+        mov ecx, eax
+        and ecx, 575
+        cmp ecx, 48
         jne ktcc_LBB266_2
+        push 1
+        pop rdi
+        push 11
+        pop rsi
+        xor edx, edx
+        mov ecx, 187
+        call orex
+        mov rdi, qword[r15 + 32]
+        call gen_le64
+        mov edi, r13d
+        call is64_type
+        lea r12d, [8*rax + 65]
+        movzx eax, word[r15 + 16]
+        jmp ktcc_LBB266_3
+ktcc_LBB266_2:
+        xor r12d, r12d
+        cmp ebx, 48
+        jne ktcc_LBB266_5
+ktcc_LBB266_3:
+        bt eax, 9
+        jae ktcc_LBB266_5
         mov edi, 1936204
         call o
         mov rsi, qword[r15 + 64]
@@ -27784,24 +27906,23 @@ kt_store:
         mov edi, r13d
         call is64_type
         lea r12d, [8*rax + 65]
-ktcc_LBB266_2:
-        and ebx, 63
+ktcc_LBB266_5:
         cmp r13d, 2
-        je ktcc_LBB266_13
+        je ktcc_LBB266_16
         cmp r13d, 10
-        je ktcc_LBB266_9
+        je ktcc_LBB266_12
         cmp r13d, 9
-        je ktcc_LBB266_8
+        je ktcc_LBB266_11
         cmp r13d, 8
-        jne ktcc_LBB266_10
+        jne ktcc_LBB266_13
         push 102
         pop rdi
         call o
         mov edi, r12d
         call o
         mov edi, 32271
-        jmp ktcc_LBB266_7
-ktcc_LBB266_9:
+        jmp ktcc_LBB266_10
+ktcc_LBB266_12:
         mov edi, 49369
         call o
         mov edi, r12d
@@ -27810,59 +27931,59 @@ ktcc_LBB266_9:
         call o
         push 7
         pop r14
-        jmp ktcc_LBB266_17
-ktcc_LBB266_8:
+        jmp ktcc_LBB266_20
+ktcc_LBB266_11:
         push 102
         pop rdi
         call o
         mov edi, r12d
         call o
         mov edi, 54799
-ktcc_LBB266_7:
+ktcc_LBB266_10:
         call o
         and r14d, 7
-        jmp ktcc_LBB266_17
-ktcc_LBB266_13:
+        jmp ktcc_LBB266_20
+ktcc_LBB266_16:
         push 102
         pop rdi
         call o
         mov edi, r12d
         call o
-        jmp ktcc_LBB266_14
-ktcc_LBB266_10:
+        jmp ktcc_LBB266_17
+ktcc_LBB266_13:
         mov edi, r12d
         call o
         cmp r13d, 11
-        je ktcc_LBB266_12
-        cmp r13d, 1
-        jne ktcc_LBB266_14
-ktcc_LBB266_12:
-        xor edi, edi
-        xor esi, esi
-        mov edx, r14d
-        mov ecx, 136
-        jmp ktcc_LBB266_16
-ktcc_LBB266_14:
-        mov edi, r13d
-        call is64_type
-        test eax, eax
         je ktcc_LBB266_15
-        test r12d, r12d
-        je ktcc_LBB266_24
-        mov edi, 137
-        call o
-        jmp ktcc_LBB266_23
+        cmp r13d, 1
+        jne ktcc_LBB266_17
 ktcc_LBB266_15:
         xor edi, edi
         xor esi, esi
         mov edx, r14d
-        mov ecx, 137
-ktcc_LBB266_16:
-        call orex
+        mov ecx, 136
+        jmp ktcc_LBB266_19
 ktcc_LBB266_17:
-        test r12d, r12d
+        mov edi, r13d
+        call is64_type
+        test eax, eax
         je ktcc_LBB266_18
-ktcc_LBB266_23:
+        test r12d, r12d
+        je ktcc_LBB266_27
+        mov edi, 137
+        call o
+        jmp ktcc_LBB266_26
+ktcc_LBB266_18:
+        xor edi, edi
+        xor esi, esi
+        mov edx, r14d
+        mov ecx, 137
+ktcc_LBB266_19:
+        call orex
+ktcc_LBB266_20:
+        test r12d, r12d
+        je ktcc_LBB266_21
+ktcc_LBB266_26:
         lea edi, [8*r14 + 3]
         add rsp, 8
         pop rbx
@@ -27872,16 +27993,16 @@ ktcc_LBB266_23:
         pop r15
         pop rbp
         jmp o
-ktcc_LBB266_18:
+ktcc_LBB266_21:
         mov eax, ebx
         or eax, 2
         cmp eax, 50
-        je ktcc_LBB266_20
+        je ktcc_LBB266_23
         test byte[r15 + 17], 1
-        jne ktcc_LBB266_20
-ktcc_LBB266_26:
+        jne ktcc_LBB266_23
+ktcc_LBB266_29:
         cmp ebx, r14d
-        jne ktcc_LBB266_29
+        jne ktcc_LBB266_32
         add rsp, 8
         pop rbx
         pop r12
@@ -27890,7 +28011,7 @@ ktcc_LBB266_26:
         pop r15
         pop rbp
         ret
-ktcc_LBB266_20:
+ktcc_LBB266_23:
         movzx esi, word[r15 + 16]
         mov rdx, qword[r15 + 64]
         mov edi, r14d
@@ -27903,14 +28024,14 @@ ktcc_LBB266_20:
         pop r15
         pop rbp
         jmp gen_modrm
-ktcc_LBB266_24:
+ktcc_LBB266_27:
         mov eax, ebx
         or eax, 2
         cmp eax, 50
-        je ktcc_LBB266_28
+        je ktcc_LBB266_31
         test byte[r15 + 17], 1
-        je ktcc_LBB266_26
-ktcc_LBB266_28:
+        je ktcc_LBB266_29
+ktcc_LBB266_31:
         movzx edx, word[r15 + 16]
         mov rcx, qword[r15 + 64]
         mov edi, 137
@@ -27924,7 +28045,7 @@ ktcc_LBB266_28:
         pop r15
         pop rbp
         jmp gen_modrm64
-ktcc_LBB266_29:
+ktcc_LBB266_32:
         call abort
 parse_asm_operands:
         push rbp
@@ -30752,7 +30873,7 @@ build_got:
         push rbx
         push rax
         mov rbx, rdi
-        lea rsi, [ktcc_L_str_488]
+        lea rsi, [ktcc_L_str_495]
         push 1
         pop rdx
         push 3
@@ -30763,7 +30884,7 @@ build_got:
         mov rdi, qword[symtab_section]
         mov rax, qword[rbx + 3008]
         mov r9d, dword[rax + 28]
-        lea rax, [ktcc_L_str_489]
+        lea rax, [ktcc_L_str_496]
         mov qword[rsp], rax
         push 4
         pop rdx
@@ -30892,12 +31013,12 @@ gui_symbols:
         dq ktcc_L_str_451
         dq ktcc_L_str_452
         dq ktcc_L_str_453
-        dq ktcc_L_str_453
         dq ktcc_L_str_454
         dq ktcc_L_str_455
         dq ktcc_L_str_456
         dq ktcc_L_str_457
         dq ktcc_L_str_458
+        dq ktcc_L_str_459
         dq ktcc_L_str_459
         dq ktcc_L_str_460
         dq ktcc_L_str_461
@@ -30913,10 +31034,16 @@ gui_symbols:
         dq ktcc_L_str_471
         dq ktcc_L_str_472
         dq ktcc_L_str_473
+        dq ktcc_L_str_474
+        dq ktcc_L_str_475
+        dq ktcc_L_str_476
+        dq ktcc_L_str_477
+        dq ktcc_L_str_478
+        dq ktcc_L_str_479
         dq 0
         align 16
 gui_source:
-        db 35,105,102,110,100,101,102,32,75,54,52,95,83,89,83,95,71,85,73,95,72,10,35,100,101,102,105,110,101,32,75,54,52,95,83,89,83,95,71,85,73,95,72,10,47,42,32,83,111,117,114,99,101,45,99,111,109,112,97,116,105,98,108,101,32,115,117,98,115,101,116,32,111,102,32,108,105,98,99,46,111,98,106,47,105,110,99,108,117,100,101,47,115,121,115,47,107,115,121,115,46,104,46,32,42,47,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,107,115,121,115,95,99,111,108,111,114,95,116,59,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,118,97,108,59,10,32,32,32,32,115,116,114,117,99,116,32,123,32,115,104,111,114,116,32,121,44,120,59,32,125,59,10,125,32,107,115,121,115,95,112,111,115,95,116,59,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,107,115,121,115,95,111,115,107,101,121,95,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,118,97,108,59,10,32,32,32,32,115,116,114,117,99,116,32,123,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,115,116,97,116,101,44,99,111,100,101,44,99,116,114,108,95,107,101,121,59,32,125,59,10,125,32,107,115,121,115,95,111,115,107,101,121,95,116,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,107,115,121,115,95,99,111,108,111,114,95,116,32,102,114,97,109,101,95,97,114,101,97,44,32,103,114,97,98,95,98,97,114,44,32,103,114,97,98,95,98,97,114,95,98,117,116,116,111,110,44,32,103,114,97,98,95,98,117,116,116,111,110,95,116,101,120,116,59,10,32,32,32,32,107,115,121,115,95,99,111,108,111,114,95,116,32,103,114,97,98,95,116,101,120,116,44,32,119,111,114,107,95,97,114,101,97,44,32,119,111,114,107,95,98,117,116,116,111,110,44,32,119,111,114,107,95,98,117,116,116,111,110,95,116,101,120,116,44,32,119,111,114,107,95,116,101,120,116,44,32,119,111,114,107,95,103,114,97,112,104,59,10,125,32,107,115,121,115,95,99,111,108,111,114,115,95,116,97,98,108,101,95,116,59,10,101,110,117,109,32,75,83,89,83,95,77,79,85,83,69,95,80,79,83,32,123,32,75,83,89,83,95,77,79,85,83,69,95,83,67,82,69,69,78,95,80,79,83,61,48,44,32,75,83,89,83,95,77,79,85,83,69,95,87,73,78,68,79,87,95,80,79,83,61,49,32,125,59,10,101,110,117,109,32,75,83,89,83,95,77,79,85,83,69,95,66,85,84,84,79,78,32,123,10,32,32,32,32,75,83,89,83,95,77,79,85,83,69,95,76,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,49,44,32,75,83,89,83,95,77,79,85,83,69,95,82,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,50,44,10,32,32,32,32,75,83,89,83,95,77,79,85,83,69,95,77,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,52,44,32,75,83,89,83,95,77,79,85,83,69,95,52,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,56,44,32,75,83,89,83,95,77,79,85,83,69,95,53,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,49,54,10,125,59,10,101,110,117,109,32,75,83,89,83,95,69,86,69,78,84,95,77,65,83,75,32,123,10,32,32,32,32,75,83,89,83,95,69,86,77,95,82,69,68,82,65,87,61,49,44,32,75,83,89,83,95,69,86,77,95,75,69,89,61,50,44,32,75,83,89,83,95,69,86,77,95,66,85,84,84,79,78,61,52,44,32,75,83,89,83,95,69,86,77,95,77,79,85,83,69,61,51,50,44,10,32,32,32,32,75,83,89,83,95,69,86,77,95,77,79,85,83,69,95,70,73,76,84,69,82,61,48,120,56,48,48,48,48,48,48,48,117,44,32,75,83,89,83,95,69,86,77,95,67,85,82,83,79,82,95,70,73,76,84,69,82,61,48,120,52,48,48,48,48,48,48,48,10,125,59,10,101,110,117,109,32,75,83,89,83,95,69,86,69,78,84,32,123,10,32,32,32,32,75,83,89,83,95,69,86,69,78,84,95,78,79,78,69,61,48,44,32,75,83,89,83,95,69,86,69,78,84,95,82,69,68,82,65,87,61,49,44,32,75,83,89,83,95,69,86,69,78,84,95,75,69,89,61,50,44,10,32,32,32,32,75,83,89,83,95,69,86,69,78,84,95,66,85,84,84,79,78,61,51,44,32,75,83,89,83,95,69,86,69,78,84,95,77,79,85,83,69,61,54,10,125,59,10,35,100,101,102,105,110,101,32,75,83,89,83,95,84,72,73,83,95,83,76,79,84,32,40,45,49,41,10,35,100,101,102,105,110,101,32,75,83,89,83,95,84,72,82,69,65,68,95,73,78,70,79,95,83,73,90,69,32,49,48,50,52,10,101,110,117,109,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,83,32,123,10,32,32,32,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,82,85,78,78,73,78,71,61,48,44,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,83,85,83,80,69,78,68,69,68,61,49,44,10,32,32,32,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,83,85,83,80,69,78,68,69,68,95,87,65,73,84,95,69,86,69,78,84,61,50,44,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,78,79,82,77,65,76,95,84,69,82,77,61,51,44,10,32,32,32,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,69,88,67,69,80,84,95,84,69,82,77,61,52,44,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,87,65,73,84,95,69,86,69,78,84,61,53,44,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,70,82,69,69,61,57,10,125,59,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,115,116,114,117,99,116,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,99,112,117,95,117,115,97,103,101,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,112,111,115,95,105,110,95,119,105,110,100,111,119,95,115,116,97,99,107,44,115,108,111,116,95,110,117,109,95,119,105,110,100,111,119,95,115,116,97,99,107,44,95,95,114,101,115,101,114,118,101,100,49,59,10,32,32,32,32,32,32,32,32,99,104,97,114,32,110,97,109,101,91,49,50,93,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,101,109,115,116,97,114,116,44,109,101,109,117,115,101,100,59,10,32,32,32,32,32,32,32,32,105,110,116,32,112,105,100,44,119,105,110,120,95,115,116,97,114,116,44,119,105,110,121,95,115,116,97,114,116,44,119,105,110,120,95,115,105,122,101,44,119,105,110,121,95,115,105,122,101,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,115,108,111,116,95,115,116,97,116,101,44,95,95,114,101,115,101,114,118,101,100,50,59,10,32,32,32,32,32,32,32,32,105,110,116,32,99,108,105,101,110,116,120,44,99,108,105,101,110,116,121,44,99,108,105,101,110,116,119,105,100,116,104,44,99,108,105,101,110,116,104,101,105,103,104,116,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,119,105,110,100,111,119,95,115,116,97,116,101,44,101,118,101,110,116,95,109,97,115,107,44,107,101,121,95,105,110,112,117,116,95,109,111,100,101,59,10,32,32,32,32,125,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,95,95,114,101,115,101,114,118,101,100,51,91,75,83,89,83,95,84,72,82,69,65,68,95,73,78,70,79,95,83,73,90,69,93,59,10,125,32,107,115,121,115,95,116,104,114,101,97,100,95,116,59,10,105,110,116,32,95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,40,107,115,121,115,95,116,104,114,101,97,100,95,116,32,42,44,105,110,116,41,59,10,105,110,116,32,95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,40,105,110,116,44,105,110,116,44,105,110,116,44,105,110,116,44,117,110,115,105,103,110,101,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,40,117,110,115,105,103,110,101,100,44,105,110,116,44,105,110,116,44,105,110,116,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,101,110,100,95,100,114,97,119,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,40,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,99,111,110,115,116,32,99,104,97,114,32,42,44,107,115,121,115,95,99,111,108,111,114,95,116,44,117,110,115,105,103,110,101,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,40,105,110,116,44,105,110,116,44,105,110,116,44,105,110,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,40,99,111,110,115,116,32,99,104,97,114,32,42,41,59,10,35,100,101,102,105,110,101,32,95,107,115,121,115,95,99,108,101,97,114,95,119,105,110,100,111,119,95,116,105,116,108,101,40,41,32,95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,40,40,118,111,105,100,32,42,41,48,41,10,118,111,105,100,32,95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,40,107,115,121,115,95,99,111,108,111,114,115,95,116,97,98,108,101,95,116,32,42,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,40,118,111,105,100,41,59,10,107,115,121,115,95,112,111,115,95,116,32,95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,40,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,40,105,110,116,44,105,110,116,44,105,110,116,44,105,110,116,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,40,99,111,110,115,116,32,99,104,97,114,32,42,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,40,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,40,117,110,115,105,103,110,101,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,40,118,111,105,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,40,117,110,115,105,103,110,101,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,40,117,110,115,105,103,110,101,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,40,118,111,105,100,41,59,10,35,100,101,102,105,110,101,32,95,107,115,121,115,95,103,101,116,95,101,118,101,110,116,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,40,118,111,105,100,41,59,10,107,115,121,115,95,111,115,107,101,121,95,116,32,95,107,115,121,115,95,103,101,116,95,107,101,121,40,118,111,105,100,41,59,10,107,115,121,115,95,112,111,115,95,116,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,40,105,110,116,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,40,118,111,105,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,40,118,111,105,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,101,108,97,121,40,117,110,115,105,103,110,101,100,41,59,10,35,101,110,100,105,102,10,10,47,42,32,79,110,45,100,101,109,97,110,100,32,75,84,67,67,32,119,105,110,100,111,119,32,115,101,114,118,105,99,101,115,46,32,65,108,108,32,117,110,105,116,115,32,115,104,97,114,101,32,116,104,101,32,115,97,109,101,32,101,118,101,110,116,32,113,117,101,117,101,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,32,108,111,110,103,32,118,97,108,117,101,44,101,120,116,114,97,59,32,125,32,82,101,115,117,108,116,59,10,101,120,116,101,114,110,32,82,101,115,117,108,116,32,107,54,52,95,99,97,108,108,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41,59,10,101,120,116,101,114,110,32,82,101,115,117,108,116,32,107,54,52,95,99,97,108,108,54,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41,59,10,101,120,116,101,114,110,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,115,116,114,108,101,110,40,99,111,110,115,116,32,99,104,97,114,32,42,41,59,10,101,120,116,101,114,110,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,99,108,111,99,107,40,118,111,105,100,41,59,10,101,120,116,101,114,110,32,118,111,105,100,32,101,120,105,116,40,105,110,116,41,59,10,35,100,101,102,105,110,101,32,83,89,83,40,111,112,44,97,44,98,44,99,41,32,107,54,52,95,99,97,108,108,40,49,51,44,111,112,44,40,108,111,110,103,41,40,97,41,44,40,108,111,110,103,41,40,98,41,44,40,108,111,110,103,41,40,99,41,41,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,112,97,105,114,40,117,110,115,105,103,110,101,100,32,104,105,44,117,110,115,105,103,110,101,100,32,108,111,41,32,123,32,114,101,116,117,114,110,32,104,105,60,60,49,54,32,124,32,40,108,111,38,54,53,53,51,53,41,59,32,125,10,115,116,97,116,105,99,32,107,115,121,115,95,112,111,115,95,116,32,112,111,115,105,116,105,111,110,40,117,110,115,105,103,110,101,100,32,112,41,32,123,10,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,120,121,59,10,32,32,32,32,120,121,46,118,97,108,61,112,97,105,114,40,112,44,112,62,62,49,54,41,59,10,32,32,32,32,114,101,116,117,114,110,32,120,121,59,10,125,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,109,97,115,107,61,55,44,98,117,116,116,111,110,44,109,111,117,115,101,95,115,116,97,116,101,59,10,115,116,97,116,105,99,32,105,110,116,32,115,116,97,114,116,101,100,44,112,97,105,110,116,105,110,103,44,112,108,97,99,101,100,44,109,111,117,115,101,95,118,97,108,105,100,59,10,115,116,97,116,105,99,32,107,115,121,115,95,112,111,115,95,116,32,112,111,105,110,116,101,114,59,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,108,101,102,116,44,116,111,112,44,119,105,100,116,104,44,104,101,105,103,104,116,59,10,115,116,97,116,105,99,32,115,116,114,117,99,116,32,66,117,116,116,111,110,32,123,32,117,110,115,105,103,110,101,100,32,120,44,121,44,119,44,104,44,105,100,59,32,125,32,98,117,116,116,111,110,115,91,50,53,54,93,59,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,99,111,117,110,116,59,10,10,47,42,32,76,97,121,111,117,116,32,102,114,111,109,32,99,111,109,109,111,110,47,116,104,114,101,97,100,45,105,110,102,111,46,105,110,99,46,32,78,97,116,105,118,101,32,97,100,100,114,101,115,115,101,115,32,109,117,115,116,32,114,101,109,97,105,110,32,54,52,45,98,105,116,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,112,105,100,44,99,121,99,108,101,115,44,107,105,98,44,99,111,100,101,59,10,32,32,32,32,99,104,97,114,32,110,97,109,101,91,51,50,93,59,10,32,32,32,32,105,110,116,32,105,100,44,115,116,97,116,101,44,119,105,110,100,111,119,44,111,114,100,101,114,44,101,118,101,110,116,115,44,120,44,121,44,119,44,104,44,99,120,44,99,121,44,99,119,44,99,104,44,112,114,105,111,114,105,116,121,59,10,125,32,84,104,114,101,97,100,73,110,102,111,59,10,116,121,112,101,100,101,102,32,99,104,97,114,32,99,104,101,99,107,95,105,110,102,111,95,115,105,122,101,91,115,105,122,101,111,102,40,84,104,114,101,97,100,73,110,102,111,41,61,61,49,50,48,63,49,58,45,49,93,59,10,101,120,116,101,114,110,32,118,111,105,100,32,42,109,101,109,115,101,116,40,118,111,105,100,32,42,44,105,110,116,44,117,110,115,105,103,110,101,100,32,108,111,110,103,41,59,10,105,110,116,32,95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,40,107,115,121,115,95,116,104,114,101,97,100,95,116,32,42,112,44,105,110,116,32,115,108,111,116,41,32,123,10,32,32,32,32,84,104,114,101,97,100,73,110,102,111,32,116,59,10,32,32,32,32,105,102,40,33,112,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,82,101,115,117,108,116,32,114,61,107,54,52,95,99,97,108,108,40,49,48,44,55,48,44,115,108,111,116,44,48,44,40,108,111,110,103,41,38,116,41,59,10,32,32,32,32,105,102,40,114,46,118,97,108,117,101,60,48,41,32,114,101,116,117,114,110,32,114,46,118,97,108,117,101,59,10,32,32,32,32,109,101,109,115,101,116,40,112,44,48,44,115,105,122,101,111,102,40,42,112,41,41,59,10,32,32,32,32,105,102,40,33,114,46,101,120,116,114,97,41,32,123,32,112,45,62,115,108,111,116,95,115,116,97,116,101,61,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,70,82,69,69,59,32,114,101,116,117,114,110,32,114,46,118,97,108,117,101,59,32,125,10,32,32,32,32,112,45,62,115,108,111,116,95,110,117,109,95,119,105,110,100,111,119,95,115,116,97,99,107,61,115,108,111,116,61,61,45,49,63,107,54,52,95,99,97,108,108,40,49,48,44,54,57,44,45,49,44,48,44,48,41,46,118,97,108,117,101,58,115,108,111,116,59,10,32,32,32,32,112,45,62,112,111,115,95,105,110,95,119,105,110,100,111,119,95,115,116,97,99,107,61,116,46,111,114,100,101,114,59,10,32,32,32,32,112,45,62,112,105,100,61,114,46,101,120,116,114,97,59,10,32,32,32,32,112,45,62,109,101,109,115,116,97,114,116,61,116,46,99,111,100,101,59,10,32,32,32,32,112,45,62,109,101,109,117,115,101,100,61,116,46,107,105,98,63,116,46,107,105,98,42,49,48,50,52,45,49,58,48,59,10,32,32,32,32,112,45,62,99,112,117,95,117,115,97,103,101,61,116,46,99,121,99,108,101,115,59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,49,50,32,38,38,32,116,46,110,97,109,101,91,105,93,59,105,43,43,41,32,112,45,62,110,97,109,101,91,105,93,61,116,46,110,97,109,101,91,105,93,59,10,32,32,32,32,112,45,62,115,108,111,116,95,115,116,97,116,101,61,116,46,115,116,97,116,101,61,61,56,63,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,83,85,83,80,69,78,68,69,68,58,10,32,32,32,32,32,32,32,32,116,46,115,116,97,116,101,61,61,55,63,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,78,79,82,77,65,76,95,84,69,82,77,58,116,46,115,116,97,116,101,62,61,50,63,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,87,65,73,84,95,69,86,69,78,84,58,48,59,10,32,32,32,32,112,45,62,119,105,110,120,95,115,116,97,114,116,61,116,46,120,59,32,112,45,62,119,105,110,121,95,115,116,97,114,116,61,116,46,121,59,32,112,45,62,119,105,110,120,95,115,105,122,101,61,116,46,119,59,32,112,45,62,119,105,110,121,95,115,105,122,101,61,116,46,104,59,10,32,32,32,32,112,45,62,99,108,105,101,110,116,120,61,116,46,99,120,45,116,46,120,59,32,112,45,62,99,108,105,101,110,116,121,61,116,46,99,121,45,116,46,121,59,10,32,32,32,32,112,45,62,99,108,105,101,110,116,119,105,100,116,104,61,116,46,99,119,59,32,112,45,62,99,108,105,101,110,116,104,101,105,103,104,116,61,116,46,99,104,59,10,32,32,32,32,112,45,62,119,105,110,100,111,119,95,115,116,97,116,101,61,116,46,119,105,110,100,111,119,61,61,52,63,52,58,116,46,119,105,110,100,111,119,61,61,51,63,48,58,116,46,119,105,110,100,111,119,59,10,32,32,32,32,112,45,62,101,118,101,110,116,95,109,97,115,107,61,115,108,111,116,61,61,45,49,63,109,97,115,107,58,40,40,116,46,101,118,101,110,116,115,38,49,41,60,60,49,41,124,40,40,116,46,101,118,101,110,116,115,38,50,48,52,56,41,62,62,49,49,41,124,10,32,32,32,32,32,32,32,32,40,40,116,46,101,118,101,110,116,115,38,50,41,63,52,58,48,41,124,40,40,116,46,101,118,101,110,116,115,38,40,50,124,52,124,56,124,53,49,50,124,40,49,60,60,50,54,41,41,41,63,51,50,58,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,46,118,97,108,117,101,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,40,117,110,115,105,103,110,101,100,32,110,44,105,110,116,32,120,44,105,110,116,32,121,44,105,110,116,32,108,101,110,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,44,117,110,115,105,103,110,101,100,32,98,103,41,32,123,10,32,32,32,32,107,54,52,95,99,97,108,108,54,40,49,51,44,49,54,48,44,112,97,105,114,40,120,44,121,41,44,99,111,108,111,114,44,110,44,48,120,56,48,48,48,48,48,48,48,117,124,40,40,117,110,115,105,103,110,101,100,41,108,101,110,60,60,49,54,41,44,98,103,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,40,105,110,116,32,110,44,105,110,116,32,120,44,105,110,116,32,121,44,105,110,116,32,108,101,110,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,40,110,44,120,44,121,44,108,101,110,44,99,111,108,111,114,44,48,41,59,10,125,10,107,115,121,115,95,112,111,115,95,116,32,95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,40,118,111,105,100,41,32,123,10,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,120,121,61,112,111,115,105,116,105,111,110,40,83,89,83,40,57,44,48,44,48,44,48,41,46,118,97,108,117,101,41,59,10,32,32,32,32,120,121,46,120,45,45,59,32,120,121,46,121,45,45,59,10,32,32,32,32,114,101,116,117,114,110,32,120,121,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,40,107,115,121,115,95,99,111,108,111,114,115,95,116,97,98,108,101,95,116,32,42,112,41,32,123,32,83,89,83,40,49,50,48,44,112,44,115,105,122,101,111,102,40,42,112,41,44,48,41,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,50,52,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,110,61,115,63,115,116,114,108,101,110,40,115,41,58,48,59,10,32,32,32,32,83,89,83,40,51,53,44,115,44,110,62,54,51,63,54,51,58,110,44,48,41,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,112,108,97,99,101,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,119,44,117,110,115,105,103,110,101,100,32,104,41,32,123,10,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,115,105,122,101,61,95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,40,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,119,61,115,105,122,101,46,120,43,49,44,115,104,61,115,105,122,101,46,121,43,49,59,10,32,32,32,32,105,102,40,119,60,49,50,56,41,32,119,61,49,50,56,59,10,32,32,32,32,105,102,40,119,62,115,119,32,124,124,32,33,104,32,124,124,32,115,104,60,61,50,52,32,124,124,32,104,62,115,104,45,50,52,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,120,62,115,119,45,119,41,32,120,61,115,119,45,119,59,10,32,32,32,32,105,102,40,121,62,115,104,45,104,45,50,52,41,32,121,61,115,104,45,104,45,50,52,59,10,32,32,32,32,114,101,116,117,114,110,32,83,89,83,40,51,49,44,112,97,105,114,40,104,44,119,41,44,112,97,105,114,40,121,44,120,41,44,48,41,46,118,97,108,117,101,62,61,48,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,40,105,110,116,32,120,44,105,110,116,32,121,44,105,110,116,32,119,44,105,110,116,32,104,41,32,123,10,32,32,32,32,82,101,115,117,108,116,32,103,61,83,89,83,40,52,48,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,103,46,118,97,108,117,101,60,48,41,32,114,101,116,117,114,110,59,10,32,32,32,32,105,102,40,120,61,61,45,49,41,32,120,61,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,103,46,118,97,108,117,101,59,10,32,32,32,32,105,102,40,121,61,61,45,49,41,32,121,61,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,40,103,46,118,97,108,117,101,62,62,49,54,41,45,50,52,59,10,32,32,32,32,105,102,40,119,61,61,45,49,41,32,119,61,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,103,46,101,120,116,114,97,59,10,32,32,32,32,105,102,40,104,61,61,45,49,41,32,104,61,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,40,103,46,101,120,116,114,97,62,62,49,54,41,59,10,32,32,32,32,105,102,40,112,108,97,99,101,40,120,44,121,44,119,44,104,41,41,32,123,32,108,101,102,116,61,120,59,32,116,111,112,61,121,59,32,119,105,100,116,104,61,119,59,32,104,101,105,103,104,116,61,104,59,32,112,108,97,99,101,100,61,49,59,32,125,10,125,10,118,111,105,100,32,95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,40,118,111,105,100,41,32,123,32,112,97,105,110,116,105,110,103,61,49,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,101,110,100,95,100,114,97,119,40,118,111,105,100,41,32,123,32,112,97,105,110,116,105,110,103,61,48,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,119,44,117,110,115,105,103,110,101,100,32,104,44,99,111,110,115,116,32,99,104,97,114,32,42,115,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,98,103,44,117,110,115,105,103,110,101,100,32,115,116,121,108,101,41,32,123,10,32,32,32,32,47,42,32,82,101,112,97,105,110,116,115,32,119,105,116,104,32,117,110,99,104,97,110,103,101,100,32,114,101,113,117,101,115,116,101,100,32,103,101,111,109,101,116,114,121,32,109,117,115,116,32,110,111,116,32,117,110,100,111,32,100,114,97,103,103,105,110,103,46,32,42,47,10,32,32,32,32,105,102,40,33,112,108,97,99,101,100,32,124,124,32,120,33,61,108,101,102,116,32,124,124,32,121,33,61,116,111,112,32,124,124,32,119,33,61,119,105,100,116,104,32,124,124,32,104,33,61,104,101,105,103,104,116,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,112,108,97,99,101,40,120,44,121,44,119,44,104,41,41,32,123,32,105,102,40,33,112,108,97,99,101,100,41,32,101,120,105,116,40,49,41,59,32,114,101,116,117,114,110,59,32,125,10,32,32,32,32,32,32,32,32,108,101,102,116,61,120,59,32,116,111,112,61,121,59,32,119,105,100,116,104,61,119,59,32,104,101,105,103,104,116,61,104,59,32,112,108,97,99,101,100,61,49,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,112,97,105,110,116,105,110,103,41,32,99,111,117,110,116,61,48,59,10,32,32,32,32,105,102,40,115,41,32,95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,40,115,41,59,10,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,48,44,48,44,119,60,49,50,56,63,49,50,56,58,119,44,104,44,98,103,38,48,120,102,102,102,102,102,102,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,32,83,89,83,40,49,53,54,44,120,44,121,44,99,111,108,111,114,41,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,119,44,117,110,115,105,103,110,101,100,32,104,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,105,102,40,119,32,38,38,32,104,41,32,83,89,83,40,49,53,55,44,112,97,105,114,40,120,44,119,41,44,112,97,105,114,40,121,44,104,41,44,99,111,108,111,114,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,40,105,110,116,32,120,44,105,110,116,32,121,44,105,110,116,32,120,50,44,105,110,116,32,121,50,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,83,89,83,40,49,53,56,44,112,97,105,114,40,120,44,120,50,41,44,112,97,105,114,40,121,44,121,50,41,44,99,111,108,111,114,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,110,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,105,102,40,115,41,32,107,54,52,95,99,97,108,108,54,40,49,51,44,49,53,57,44,112,97,105,114,40,120,44,121,41,44,99,111,108,111,114,44,40,108,111,110,103,41,115,44,110,44,48,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,40,117,110,115,105,103,110,101,100,32,105,100,41,32,123,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,99,111,117,110,116,59,105,43,43,41,32,105,102,40,98,117,116,116,111,110,115,91,105,93,46,105,100,61,61,40,105,100,38,48,120,102,102,102,102,102,102,41,41,32,123,10,32,32,32,32,32,32,32,32,102,111,114,40,45,45,99,111,117,110,116,59,105,60,99,111,117,110,116,59,105,43,43,41,32,98,117,116,116,111,110,115,91,105,93,61,98,117,116,116,111,110,115,91,105,43,49,93,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,125,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,119,44,117,110,115,105,103,110,101,100,32,104,44,117,110,115,105,103,110,101,100,32,105,100,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,40,105,100,41,59,10,32,32,32,32,105,102,40,40,105,100,38,48,120,56,48,48,48,48,48,48,48,117,41,32,124,124,32,33,119,32,124,124,32,33,104,32,124,124,32,99,111,117,110,116,61,61,50,53,54,41,32,114,101,116,117,114,110,59,10,32,32,32,32,115,116,114,117,99,116,32,66,117,116,116,111,110,32,42,98,61,38,98,117,116,116,111,110,115,91,99,111,117,110,116,43,43,93,59,10,32,32,32,32,98,45,62,120,61,120,59,32,98,45,62,121,61,121,59,32,98,45,62,119,61,119,59,32,98,45,62,104,61,104,59,32,98,45,62,105,100,61,105,100,38,48,120,102,102,102,102,102,102,59,10,32,32,32,32,105,102,40,105,100,38,48,120,52,48,48,48,48,48,48,48,41,32,114,101,116,117,114,110,59,10,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,44,121,44,119,44,104,44,99,111,108,111,114,41,59,10,32,32,32,32,105,102,40,33,40,105,100,38,48,120,50,48,48,48,48,48,48,48,41,41,32,123,10,32,32,32,32,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,44,121,44,119,44,49,44,48,120,102,102,102,102,102,102,41,59,10,32,32,32,32,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,44,121,44,49,44,104,44,48,120,102,102,102,102,102,102,41,59,10,32,32,32,32,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,43,119,45,49,44,121,44,49,44,104,44,48,120,56,48,56,48,56,48,41,59,10,32,32,32,32,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,44,121,43,104,45,49,44,119,44,49,44,48,120,56,48,56,48,56,48,41,59,10,32,32,32,32,125,10,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,40,118,111,105,100,41,32,123,32,117,110,115,105,103,110,101,100,32,105,100,61,98,117,116,116,111,110,59,32,98,117,116,116,111,110,61,48,59,32,114,101,116,117,114,110,32,105,100,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,40,117,110,115,105,103,110,101,100,32,109,41,32,123,32,117,110,115,105,103,110,101,100,32,111,108,100,61,109,97,115,107,59,32,109,97,115,107,61,109,59,32,114,101,116,117,114,110,32,111,108,100,59,32,125,10,107,115,121,115,95,111,115,107,101,121,95,116,32,95,107,115,121,115,95,103,101,116,95,107,101,121,40,118,111,105,100,41,32,123,10,32,32,32,32,82,101,115,117,108,116,32,107,101,121,61,107,54,52,95,99,97,108,108,40,50,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,107,115,121,115,95,111,115,107,101,121,95,116,32,107,59,10,32,32,32,32,107,46,118,97,108,61,107,101,121,46,101,120,116,114,97,32,63,32,40,40,107,101,121,46,118,97,108,117,101,38,50,53,53,41,60,60,56,41,124,40,40,107,101,121,46,101,120,116,114,97,38,50,53,53,41,60,60,49,54,41,32,58,32,49,59,10,32,32,32,32,114,101,116,117,114,110,32,107,59,10,125,10,107,115,121,115,95,112,111,115,95,116,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,40,105,110,116,32,111,114,105,103,105,110,41,32,123,10,32,32,32,32,105,102,40,111,114,105,103,105,110,61,61,75,83,89,83,95,77,79,85,83,69,95,87,73,78,68,79,87,95,80,79,83,32,38,38,32,109,111,117,115,101,95,118,97,108,105,100,41,32,114,101,116,117,114,110,32,112,111,105,110,116,101,114,59,10,32,32,32,32,105,102,40,111,114,105,103,105,110,61,61,75,83,89,83,95,77,79,85,83,69,95,87,73,78,68,79,87,95,80,79,83,41,32,123,10,32,32,32,32,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,112,59,10,32,32,32,32,32,32,32,32,112,46,118,97,108,61,83,89,83,40,49,56,48,44,48,44,48,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,112,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,112,111,115,105,116,105,111,110,40,83,89,83,40,49,49,44,48,44,48,44,48,41,46,118,97,108,117,101,41,59,10,125,10,105,110,116,32,95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,40,118,111,105,100,41,32,123,32,109,111,117,115,101,95,118,97,108,105,100,61,48,59,32,114,101,116,117,114,110,32,83,89,83,40,49,54,53,44,48,44,48,44,48,41,46,118,97,108,117,101,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,83,89,83,40,49,56,49,44,48,44,48,44,48,41,46,101,120,116,114,97,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,109,111,117,115,101,95,118,97,108,105,100,63,109,111,117,115,101,95,115,116,97,116,101,58,83,89,83,40,49,56,49,44,48,44,48,44,48,41,46,118,97,108,117,101,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,83,89,83,40,49,56,50,44,48,44,48,44,48,41,46,118,97,108,117,101,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,100,101,108,97,121,40,117,110,115,105,103,110,101,100,32,116,105,99,107,115,41,32,123,32,107,54,52,95,99,97,108,108,40,49,48,44,52,44,116,105,99,107,115,44,48,44,48,41,59,32,125,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,110,101,120,116,95,101,118,101,110,116,40,108,111,110,103,32,116,105,109,101,111,117,116,41,32,123,10,32,32,32,32,105,102,40,33,115,116,97,114,116,101,100,41,32,123,10,32,32,32,32,32,32,32,32,115,116,97,114,116,101,100,61,49,59,10,32,32,32,32,32,32,32,32,83,89,83,40,55,50,44,49,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,33,112,108,97,99,101,100,32,38,38,32,40,109,97,115,107,38,49,41,41,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,82,69,68,82,65,87,59,10,32,32,32,32,125,10,32,32,32,32,117,110,115,105,103,110,101,100,32,98,105,116,115,61,49,54,59,10,32,32,32,32,105,102,40,109,97,115,107,38,49,41,32,98,105,116,115,124,61,50,48,52,56,59,10,32,32,32,32,105,102,40,109,97,115,107,38,50,41,32,98,105,116,115,124,61,49,59,10,32,32,32,32,105,102,40,40,109,97,115,107,38,52,41,32,38,38,32,99,111,117,110,116,41,32,98,105,116,115,124,61,50,59,10,32,32,32,32,105,102,40,109,97,115,107,38,51,50,41,32,98,105,116,115,124,61,50,124,52,124,56,124,53,49,50,124,40,49,60,60,50,54,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,98,101,103,105,110,61,99,108,111,99,107,40,41,59,10,32,32,32,32,109,111,117,115,101,95,118,97,108,105,100,61,48,59,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,119,97,105,116,61,116,105,109,101,111,117,116,59,10,32,32,32,32,32,32,32,32,105,102,40,116,105,109,101,111,117,116,62,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,101,108,97,112,115,101,100,61,99,108,111,99,107,40,41,45,98,101,103,105,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,108,97,112,115,101,100,62,61,40,117,110,115,105,103,110,101,100,32,108,111,110,103,41,116,105,109,101,111,117,116,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,97,105,116,45,61,101,108,97,112,115,101,100,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,40,109,97,115,107,38,51,50,41,32,38,38,32,40,109,111,117,115,101,95,115,116,97,116,101,38,55,41,32,38,38,32,40,119,97,105,116,60,48,32,124,124,32,119,97,105,116,62,49,41,41,32,119,97,105,116,61,49,59,10,32,32,32,32,32,32,32,32,108,111,110,103,32,101,61,107,54,52,95,99,97,108,108,40,49,53,44,98,105,116,115,44,119,97,105,116,44,48,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,101,60,48,41,32,101,120,105,116,40,49,41,59,10,32,32,32,32,32,32,32,32,105,102,40,101,38,49,54,41,32,123,32,105,102,40,33,40,109,97,115,107,38,52,41,41,32,101,120,105,116,40,48,41,59,32,98,117,116,116,111,110,61,49,59,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,66,85,84,84,79,78,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,101,38,50,48,52,56,41,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,82,69,68,82,65,87,59,10,32,32,32,32,32,32,32,32,105,102,40,101,38,49,41,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,75,69,89,59,10,32,32,32,32,32,32,32,32,105,102,40,33,101,32,38,38,32,33,40,40,109,97,115,107,38,51,50,41,32,38,38,32,40,109,111,117,115,101,95,115,116,97,116,101,38,55,41,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,82,101,115,117,108,116,32,115,97,109,112,108,101,61,107,54,52,95,99,97,108,108,40,51,44,48,120,52,51,52,99,52,101,53,52,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,112,111,105,110,116,101,114,61,112,111,115,105,116,105,111,110,40,115,97,109,112,108,101,46,118,97,108,117,101,41,59,10,32,32,32,32,32,32,32,32,109,111,117,115,101,95,118,97,108,105,100,61,49,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,104,101,108,100,61,40,115,97,109,112,108,101,46,101,120,116,114,97,38,55,41,124,40,40,115,97,109,112,108,101,46,101,120,116,114,97,62,62,56,41,38,55,41,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,114,101,108,101,97,115,101,100,61,40,109,111,117,115,101,95,115,116,97,116,101,38,55,41,38,126,104,101,108,100,59,10,32,32,32,32,32,32,32,32,109,111,117,115,101,95,115,116,97,116,101,61,104,101,108,100,124,40,115,97,109,112,108,101,46,101,120,116,114,97,38,48,120,55,48,48,41,124,40,114,101,108,101,97,115,101,100,60,60,49,54,41,59,10,32,32,32,32,32,32,32,32,109,111,117,115,101,95,115,116,97,116,101,124,61,83,89,83,40,49,56,49,44,48,44,48,44,48,41,46,118,97,108,117,101,38,48,120,48,49,56,48,56,48,102,56,59,10,32,32,32,32,32,32,32,32,105,102,40,101,38,53,49,50,41,32,83,89,83,40,49,48,50,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,101,38,56,41,32,83,89,83,40,53,48,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,40,109,97,115,107,38,52,41,32,38,38,32,40,115,97,109,112,108,101,46,101,120,116,114,97,38,50,53,54,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,99,111,117,110,116,59,105,59,105,45,45,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,115,116,114,117,99,116,32,66,117,116,116,111,110,32,42,98,61,38,98,117,116,116,111,110,115,91,105,45,49,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,111,105,110,116,101,114,46,120,45,98,45,62,120,60,98,45,62,119,32,38,38,32,112,111,105,110,116,101,114,46,121,45,98,45,62,121,60,98,45,62,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,98,117,116,116,111,110,61,98,45,62,105,100,59,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,66,85,84,84,79,78,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,40,109,97,115,107,38,51,50,41,32,38,38,32,40,101,32,124,124,32,114,101,108,101,97,115,101,100,41,41,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,77,79,85,83,69,59,10,32,32,32,32,32,32,32,32,105,102,40,33,116,105,109,101,111,117,116,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,40,117,110,115,105,103,110,101,100,32,116,105,99,107,115,41,32,123,32,114,101,116,117,114,110,32,110,101,120,116,95,101,118,101,110,116,40,116,105,99,107,115,41,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,110,101,120,116,95,101,118,101,110,116,40,48,41,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,110,101,120,116,95,101,118,101,110,116,40,45,49,41,59,32,125,10,0
+        db 35,105,102,110,100,101,102,32,75,54,52,95,83,89,83,95,71,85,73,95,72,10,35,100,101,102,105,110,101,32,75,54,52,95,83,89,83,95,71,85,73,95,72,10,47,42,32,83,111,117,114,99,101,45,99,111,109,112,97,116,105,98,108,101,32,115,117,98,115,101,116,32,111,102,32,108,105,98,99,46,111,98,106,47,105,110,99,108,117,100,101,47,115,121,115,47,107,115,121,115,46,104,46,32,42,47,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,107,115,121,115,95,99,111,108,111,114,95,116,59,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,118,97,108,59,10,32,32,32,32,115,116,114,117,99,116,32,123,32,115,104,111,114,116,32,121,44,120,59,32,125,59,10,125,32,107,115,121,115,95,112,111,115,95,116,59,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,107,115,121,115,95,111,115,107,101,121,95,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,118,97,108,59,10,32,32,32,32,115,116,114,117,99,116,32,123,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,115,116,97,116,101,44,99,111,100,101,44,99,116,114,108,95,107,101,121,59,32,125,59,10,125,32,107,115,121,115,95,111,115,107,101,121,95,116,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,107,115,121,115,95,99,111,108,111,114,95,116,32,102,114,97,109,101,95,97,114,101,97,44,32,103,114,97,98,95,98,97,114,44,32,103,114,97,98,95,98,97,114,95,98,117,116,116,111,110,44,32,103,114,97,98,95,98,117,116,116,111,110,95,116,101,120,116,59,10,32,32,32,32,107,115,121,115,95,99,111,108,111,114,95,116,32,103,114,97,98,95,116,101,120,116,44,32,119,111,114,107,95,97,114,101,97,44,32,119,111,114,107,95,98,117,116,116,111,110,44,32,119,111,114,107,95,98,117,116,116,111,110,95,116,101,120,116,44,32,119,111,114,107,95,116,101,120,116,44,32,119,111,114,107,95,103,114,97,112,104,59,10,125,32,107,115,121,115,95,99,111,108,111,114,115,95,116,97,98,108,101,95,116,59,10,101,110,117,109,32,75,83,89,83,95,77,79,85,83,69,95,80,79,83,32,123,32,75,83,89,83,95,77,79,85,83,69,95,83,67,82,69,69,78,95,80,79,83,61,48,44,32,75,83,89,83,95,77,79,85,83,69,95,87,73,78,68,79,87,95,80,79,83,61,49,32,125,59,10,101,110,117,109,32,75,83,89,83,95,77,79,85,83,69,95,66,85,84,84,79,78,32,123,10,32,32,32,32,75,83,89,83,95,77,79,85,83,69,95,76,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,49,44,32,75,83,89,83,95,77,79,85,83,69,95,82,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,50,44,10,32,32,32,32,75,83,89,83,95,77,79,85,83,69,95,77,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,52,44,32,75,83,89,83,95,77,79,85,83,69,95,52,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,56,44,32,75,83,89,83,95,77,79,85,83,69,95,53,66,85,84,84,79,78,95,80,82,69,83,83,69,68,61,49,54,10,125,59,10,101,110,117,109,32,75,83,89,83,95,69,86,69,78,84,95,77,65,83,75,32,123,10,32,32,32,32,75,83,89,83,95,69,86,77,95,82,69,68,82,65,87,61,49,44,32,75,83,89,83,95,69,86,77,95,75,69,89,61,50,44,32,75,83,89,83,95,69,86,77,95,66,85,84,84,79,78,61,52,44,32,75,83,89,83,95,69,86,77,95,77,79,85,83,69,61,51,50,44,10,32,32,32,32,75,83,89,83,95,69,86,77,95,77,79,85,83,69,95,70,73,76,84,69,82,61,48,120,56,48,48,48,48,48,48,48,117,44,32,75,83,89,83,95,69,86,77,95,67,85,82,83,79,82,95,70,73,76,84,69,82,61,48,120,52,48,48,48,48,48,48,48,10,125,59,10,101,110,117,109,32,75,83,89,83,95,69,86,69,78,84,32,123,10,32,32,32,32,75,83,89,83,95,69,86,69,78,84,95,78,79,78,69,61,48,44,32,75,83,89,83,95,69,86,69,78,84,95,82,69,68,82,65,87,61,49,44,32,75,83,89,83,95,69,86,69,78,84,95,75,69,89,61,50,44,10,32,32,32,32,75,83,89,83,95,69,86,69,78,84,95,66,85,84,84,79,78,61,51,44,32,75,83,89,83,95,69,86,69,78,84,95,77,79,85,83,69,61,54,10,125,59,10,35,100,101,102,105,110,101,32,75,83,89,83,95,84,72,73,83,95,83,76,79,84,32,40,45,49,41,10,35,100,101,102,105,110,101,32,75,83,89,83,95,84,72,82,69,65,68,95,73,78,70,79,95,83,73,90,69,32,49,48,50,52,10,101,110,117,109,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,83,32,123,10,32,32,32,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,82,85,78,78,73,78,71,61,48,44,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,83,85,83,80,69,78,68,69,68,61,49,44,10,32,32,32,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,83,85,83,80,69,78,68,69,68,95,87,65,73,84,95,69,86,69,78,84,61,50,44,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,78,79,82,77,65,76,95,84,69,82,77,61,51,44,10,32,32,32,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,69,88,67,69,80,84,95,84,69,82,77,61,52,44,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,87,65,73,84,95,69,86,69,78,84,61,53,44,32,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,70,82,69,69,61,57,10,125,59,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,115,116,114,117,99,116,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,99,112,117,95,117,115,97,103,101,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,112,111,115,95,105,110,95,119,105,110,100,111,119,95,115,116,97,99,107,44,115,108,111,116,95,110,117,109,95,119,105,110,100,111,119,95,115,116,97,99,107,44,95,95,114,101,115,101,114,118,101,100,49,59,10,32,32,32,32,32,32,32,32,99,104,97,114,32,110,97,109,101,91,49,50,93,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,101,109,115,116,97,114,116,44,109,101,109,117,115,101,100,59,10,32,32,32,32,32,32,32,32,108,111,110,103,32,112,105,100,59,10,32,32,32,32,32,32,32,32,105,110,116,32,119,105,110,120,95,115,116,97,114,116,44,119,105,110,121,95,115,116,97,114,116,44,119,105,110,120,95,115,105,122,101,44,119,105,110,121,95,115,105,122,101,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,115,108,111,116,95,115,116,97,116,101,44,95,95,114,101,115,101,114,118,101,100,50,59,10,32,32,32,32,32,32,32,32,105,110,116,32,99,108,105,101,110,116,120,44,99,108,105,101,110,116,121,44,99,108,105,101,110,116,119,105,100,116,104,44,99,108,105,101,110,116,104,101,105,103,104,116,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,119,105,110,100,111,119,95,115,116,97,116,101,44,101,118,101,110,116,95,109,97,115,107,44,107,101,121,95,105,110,112,117,116,95,109,111,100,101,59,10,32,32,32,32,125,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,95,95,114,101,115,101,114,118,101,100,51,91,75,83,89,83,95,84,72,82,69,65,68,95,73,78,70,79,95,83,73,90,69,93,59,10,125,32,107,115,121,115,95,116,104,114,101,97,100,95,116,59,10,108,111,110,103,32,95,107,115,121,115,95,99,114,101,97,116,101,95,116,104,114,101,97,100,40,118,111,105,100,32,42,101,110,116,114,121,44,118,111,105,100,32,42,115,116,97,99,107,95,116,111,112,41,59,10,108,111,110,103,32,95,107,115,121,115,95,103,101,116,95,116,105,100,40,118,111,105,100,41,59,10,105,110,116,32,95,107,115,121,115,95,103,101,116,95,116,104,114,101,97,100,95,115,108,111,116,40,108,111,110,103,41,59,10,118,111,105,100,32,95,107,115,121,115,95,116,104,114,101,97,100,95,121,105,101,108,100,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,101,120,105,116,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,101,98,117,103,95,112,117,116,115,40,99,111,110,115,116,32,99,104,97,114,32,42,41,59,10,105,110,116,32,95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,40,107,115,121,115,95,116,104,114,101,97,100,95,116,32,42,44,105,110,116,41,59,10,105,110,116,32,95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,40,105,110,116,44,105,110,116,44,105,110,116,44,105,110,116,44,117,110,115,105,103,110,101,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,40,117,110,115,105,103,110,101,100,44,105,110,116,44,105,110,116,44,105,110,116,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,101,110,100,95,100,114,97,119,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,40,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,99,111,110,115,116,32,99,104,97,114,32,42,44,107,115,121,115,95,99,111,108,111,114,95,116,44,117,110,115,105,103,110,101,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,40,105,110,116,44,105,110,116,44,105,110,116,44,105,110,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,40,99,111,110,115,116,32,99,104,97,114,32,42,41,59,10,35,100,101,102,105,110,101,32,95,107,115,121,115,95,99,108,101,97,114,95,119,105,110,100,111,119,95,116,105,116,108,101,40,41,32,95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,40,40,118,111,105,100,32,42,41,48,41,10,118,111,105,100,32,95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,40,107,115,121,115,95,99,111,108,111,114,115,95,116,97,98,108,101,95,116,32,42,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,40,118,111,105,100,41,59,10,107,115,121,115,95,112,111,115,95,116,32,95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,40,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,40,105,110,116,44,105,110,116,44,105,110,116,44,105,110,116,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,40,99,111,110,115,116,32,99,104,97,114,32,42,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,40,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,117,110,115,105,103,110,101,100,44,107,115,121,115,95,99,111,108,111,114,95,116,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,40,117,110,115,105,103,110,101,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,40,118,111,105,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,40,117,110,115,105,103,110,101,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,40,117,110,115,105,103,110,101,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,40,118,111,105,100,41,59,10,35,100,101,102,105,110,101,32,95,107,115,121,115,95,103,101,116,95,101,118,101,110,116,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,40,118,111,105,100,41,59,10,107,115,121,115,95,111,115,107,101,121,95,116,32,95,107,115,121,115,95,103,101,116,95,107,101,121,40,118,111,105,100,41,59,10,107,115,121,115,95,112,111,115,95,116,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,40,105,110,116,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,40,118,111,105,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,40,118,111,105,100,41,59,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,40,118,111,105,100,41,59,10,118,111,105,100,32,95,107,115,121,115,95,100,101,108,97,121,40,117,110,115,105,103,110,101,100,41,59,10,35,101,110,100,105,102,10,10,47,42,32,79,110,45,100,101,109,97,110,100,32,75,84,67,67,32,119,105,110,100,111,119,32,115,101,114,118,105,99,101,115,46,32,79,110,101,32,119,105,110,100,111,119,32,97,110,100,32,101,118,101,110,116,32,113,117,101,117,101,32,112,101,114,32,71,85,73,32,116,104,114,101,97,100,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,32,108,111,110,103,32,118,97,108,117,101,44,101,120,116,114,97,59,32,125,32,82,101,115,117,108,116,59,10,101,120,116,101,114,110,32,82,101,115,117,108,116,32,107,54,52,95,99,97,108,108,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41,59,10,101,120,116,101,114,110,32,82,101,115,117,108,116,32,107,54,52,95,99,97,108,108,54,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41,59,10,101,120,116,101,114,110,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,115,116,114,108,101,110,40,99,111,110,115,116,32,99,104,97,114,32,42,41,59,10,101,120,116,101,114,110,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,99,108,111,99,107,40,118,111,105,100,41,59,10,101,120,116,101,114,110,32,118,111,105,100,32,101,120,105,116,40,105,110,116,41,59,10,35,100,101,102,105,110,101,32,83,89,83,40,111,112,44,97,44,98,44,99,41,32,107,54,52,95,99,97,108,108,40,49,51,44,111,112,44,40,108,111,110,103,41,40,97,41,44,40,108,111,110,103,41,40,98,41,44,40,108,111,110,103,41,40,99,41,41,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,112,97,105,114,40,117,110,115,105,103,110,101,100,32,104,105,44,117,110,115,105,103,110,101,100,32,108,111,41,32,123,32,114,101,116,117,114,110,32,104,105,60,60,49,54,32,124,32,40,108,111,38,54,53,53,51,53,41,59,32,125,10,115,116,97,116,105,99,32,107,115,121,115,95,112,111,115,95,116,32,112,111,115,105,116,105,111,110,40,117,110,115,105,103,110,101,100,32,112,41,32,123,10,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,120,121,59,10,32,32,32,32,120,121,46,118,97,108,61,112,97,105,114,40,112,44,112,62,62,49,54,41,59,10,32,32,32,32,114,101,116,117,114,110,32,120,121,59,10,125,10,101,120,116,101,114,110,32,118,111,105,100,32,107,54,52,95,119,111,114,107,101,114,40,118,111,105,100,41,59,10,101,120,116,101,114,110,32,118,111,105,100,32,42,109,101,109,115,101,116,40,118,111,105,100,32,42,44,105,110,116,44,117,110,115,105,103,110,101,100,32,108,111,110,103,41,59,10,115,116,114,117,99,116,32,66,117,116,116,111,110,32,123,32,117,110,115,105,103,110,101,100,32,120,44,121,44,119,44,104,44,105,100,59,32,125,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,108,111,110,103,32,116,105,100,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,109,97,115,107,44,98,117,116,116,111,110,44,109,111,117,115,101,95,115,116,97,116,101,59,10,32,32,32,32,105,110,116,32,115,116,97,114,116,101,100,44,112,97,105,110,116,105,110,103,44,112,108,97,99,101,100,44,109,111,117,115,101,95,118,97,108,105,100,44,97,116,116,97,99,104,101,100,59,10,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,112,111,105,110,116,101,114,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,101,102,116,44,116,111,112,44,119,105,100,116,104,44,104,101,105,103,104,116,44,99,111,117,110,116,59,10,32,32,32,32,115,116,114,117,99,116,32,66,117,116,116,111,110,32,98,117,116,116,111,110,115,91,50,53,54,93,59,10,125,32,87,105,110,100,111,119,59,10,115,116,97,116,105,99,32,87,105,110,100,111,119,32,119,105,110,100,111,119,115,91,49,54,93,59,32,47,42,32,80,82,79,67,69,83,83,95,84,72,82,69,65,68,95,76,73,77,73,84,32,42,47,10,10,108,111,110,103,32,95,107,115,121,115,95,103,101,116,95,116,105,100,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,40,49,48,44,51,51,44,48,44,48,44,48,41,46,118,97,108,117,101,59,32,125,10,105,110,116,32,95,107,115,121,115,95,103,101,116,95,116,104,114,101,97,100,95,115,108,111,116,40,108,111,110,103,32,116,105,100,41,32,123,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,40,49,48,44,54,57,44,116,105,100,44,48,44,48,41,46,118,97,108,117,101,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,116,104,114,101,97,100,95,121,105,101,108,100,40,118,111,105,100,41,32,123,32,107,54,52,95,99,97,108,108,40,49,48,44,52,44,48,44,48,44,48,41,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,100,101,98,117,103,95,112,117,116,115,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,110,61,115,116,114,108,101,110,40,115,41,59,10,32,32,32,32,119,104,105,108,101,40,110,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,100,111,110,101,61,83,89,83,40,51,57,44,115,44,110,62,49,48,50,52,63,49,48,50,52,58,110,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,100,111,110,101,60,61,48,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,115,43,61,100,111,110,101,59,32,110,45,61,100,111,110,101,59,10,32,32,32,32,125,10,125,10,108,111,110,103,32,95,107,115,121,115,95,99,114,101,97,116,101,95,116,104,114,101,97,100,40,118,111,105,100,32,42,101,110,116,114,121,44,118,111,105,100,32,42,115,116,97,99,107,95,116,111,112,41,32,123,10,32,32,32,32,105,102,40,40,117,110,115,105,103,110,101,100,32,108,111,110,103,41,101,110,116,114,121,60,48,120,49,48,48,52,48,48,48,101,48,85,76,32,124,124,32,40,117,110,115,105,103,110,101,100,32,108,111,110,103,41,101,110,116,114,121,62,61,48,120,49,48,48,52,48,48,48,48,48,85,76,43,42,40,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,42,41,48,120,49,48,48,52,48,48,48,50,48,85,76,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,116,105,100,61,107,54,52,95,99,97,108,108,54,40,49,48,44,53,53,44,40,108,111,110,103,41,107,54,52,95,119,111,114,107,101,114,44,40,108,111,110,103,41,101,110,116,114,121,44,115,116,97,99,107,95,116,111,112,63,45,49,58,48,44,40,108,111,110,103,41,115,116,97,99,107,95,116,111,112,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,114,101,116,117,114,110,32,116,105,100,60,48,63,45,49,58,116,105,100,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,101,120,105,116,40,118,111,105,100,41,32,123,10,32,32,32,32,82,101,115,117,108,116,32,115,101,108,102,61,107,54,52,95,99,97,108,108,40,49,48,44,49,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,115,101,108,102,46,101,120,116,114,97,41,32,123,10,32,32,32,32,32,32,32,32,102,111,114,40,59,59,41,32,123,32,107,54,52,95,99,97,108,108,40,49,48,44,51,44,48,44,48,44,48,41,59,32,95,107,115,121,115,95,116,104,114,101,97,100,95,121,105,101,108,100,40,41,59,32,125,10,32,32,32,32,125,10,32,32,32,32,83,89,83,40,56,50,44,48,44,48,44,48,41,59,10,32,32,32,32,119,104,105,108,101,40,107,54,52,95,99,97,108,108,40,49,48,44,51,55,44,115,101,108,102,46,118,97,108,117,101,44,45,49,44,48,41,46,118,97,108,117,101,62,48,41,32,107,54,52,95,99,97,108,108,40,49,48,44,52,44,50,44,48,44,48,41,59,10,32,32,32,32,101,120,105,116,40,48,41,59,10,125,10,115,116,97,116,105,99,32,87,105,110,100,111,119,32,42,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,118,111,105,100,41,32,123,10,32,32,32,32,82,101,115,117,108,116,32,115,101,108,102,61,107,54,52,95,99,97,108,108,40,49,48,44,51,51,44,48,44,48,44,48,41,59,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,38,119,105,110,100,111,119,115,91,115,101,108,102,46,101,120,116,114,97,93,59,10,32,32,32,32,105,102,40,118,45,62,116,105,100,33,61,115,101,108,102,46,118,97,108,117,101,41,32,123,10,32,32,32,32,32,32,32,32,47,42,32,65,32,110,101,119,32,108,105,102,101,116,105,109,101,32,109,97,121,32,114,101,117,115,101,32,97,32,115,108,111,116,32,97,102,116,101,114,32,110,111,114,109,97,108,32,114,101,116,117,114,110,32,111,114,32,116,101,114,109,105,110,97,116,105,111,110,46,32,42,47,10,32,32,32,32,32,32,32,32,109,101,109,115,101,116,40,118,44,48,44,115,105,122,101,111,102,40,42,118,41,41,59,10,32,32,32,32,32,32,32,32,118,45,62,116,105,100,61,115,101,108,102,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,118,45,62,109,97,115,107,61,55,59,10,32,32,32,32,32,32,32,32,118,45,62,97,116,116,97,99,104,101,100,61,33,115,101,108,102,46,101,120,116,114,97,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,118,59,10,125,10,10,47,42,32,82,101,97,100,105,110,103,32,116,104,114,101,97,100,32,105,110,102,111,114,109,97,116,105,111,110,32,111,114,32,115,101,116,116,105,110,103,32,97,32,109,97,115,107,32,109,117,115,116,32,110,111,116,32,99,114,101,97,116,101,32,97,32,119,105,110,100,111,119,46,10,32,32,32,67,111,110,115,111,108,101,32,119,111,114,107,101,114,115,32,99,97,110,110,111,116,32,111,119,110,32,97,32,100,101,115,107,116,111,112,32,119,105,110,100,111,119,46,32,42,47,10,115,116,97,116,105,99,32,87,105,110,100,111,119,32,42,97,116,116,97,99,104,95,119,105,110,100,111,119,40,118,111,105,100,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,105,102,40,33,118,45,62,97,116,116,97,99,104,101,100,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,83,89,83,40,57,57,44,49,52,44,48,44,48,41,46,118,97,108,117,101,60,48,41,32,95,107,115,121,115,95,101,120,105,116,40,41,59,10,32,32,32,32,32,32,32,32,118,45,62,97,116,116,97,99,104,101,100,61,49,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,118,59,10,125,10,10,47,42,32,76,97,121,111,117,116,32,102,114,111,109,32,99,111,109,109,111,110,47,116,104,114,101,97,100,45,105,110,102,111,46,105,110,99,46,32,78,97,116,105,118,101,32,97,100,100,114,101,115,115,101,115,32,109,117,115,116,32,114,101,109,97,105,110,32,54,52,45,98,105,116,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,112,105,100,44,99,121,99,108,101,115,44,107,105,98,44,99,111,100,101,59,10,32,32,32,32,99,104,97,114,32,110,97,109,101,91,51,50,93,59,10,32,32,32,32,105,110,116,32,105,100,44,115,116,97,116,101,44,119,105,110,100,111,119,44,111,114,100,101,114,44,101,118,101,110,116,115,44,120,44,121,44,119,44,104,44,99,120,44,99,121,44,99,119,44,99,104,44,112,114,105,111,114,105,116,121,59,10,125,32,84,104,114,101,97,100,73,110,102,111,59,10,116,121,112,101,100,101,102,32,99,104,97,114,32,99,104,101,99,107,95,105,110,102,111,95,115,105,122,101,91,115,105,122,101,111,102,40,84,104,114,101,97,100,73,110,102,111,41,61,61,49,50,48,63,49,58,45,49,93,59,10,105,110,116,32,95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,40,107,115,121,115,95,116,104,114,101,97,100,95,116,32,42,112,44,105,110,116,32,115,108,111,116,41,32,123,10,32,32,32,32,84,104,114,101,97,100,73,110,102,111,32,116,59,10,32,32,32,32,105,102,40,33,112,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,82,101,115,117,108,116,32,114,61,107,54,52,95,99,97,108,108,40,49,48,44,55,48,44,115,108,111,116,44,48,44,40,108,111,110,103,41,38,116,41,59,10,32,32,32,32,105,102,40,114,46,118,97,108,117,101,60,48,41,32,114,101,116,117,114,110,32,114,46,118,97,108,117,101,59,10,32,32,32,32,109,101,109,115,101,116,40,112,44,48,44,115,105,122,101,111,102,40,42,112,41,41,59,10,32,32,32,32,105,102,40,33,114,46,101,120,116,114,97,41,32,123,32,112,45,62,115,108,111,116,95,115,116,97,116,101,61,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,70,82,69,69,59,32,114,101,116,117,114,110,32,114,46,118,97,108,117,101,59,32,125,10,32,32,32,32,112,45,62,115,108,111,116,95,110,117,109,95,119,105,110,100,111,119,95,115,116,97,99,107,61,115,108,111,116,61,61,45,49,63,107,54,52,95,99,97,108,108,40,49,48,44,54,57,44,45,49,44,48,44,48,41,46,118,97,108,117,101,58,115,108,111,116,59,10,32,32,32,32,112,45,62,112,111,115,95,105,110,95,119,105,110,100,111,119,95,115,116,97,99,107,61,116,46,111,114,100,101,114,59,10,32,32,32,32,112,45,62,112,105,100,61,114,46,101,120,116,114,97,59,10,32,32,32,32,112,45,62,109,101,109,115,116,97,114,116,61,116,46,99,111,100,101,59,10,32,32,32,32,112,45,62,109,101,109,117,115,101,100,61,116,46,107,105,98,63,116,46,107,105,98,42,49,48,50,52,45,49,58,48,59,10,32,32,32,32,112,45,62,99,112,117,95,117,115,97,103,101,61,116,46,99,121,99,108,101,115,59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,49,50,32,38,38,32,116,46,110,97,109,101,91,105,93,59,105,43,43,41,32,112,45,62,110,97,109,101,91,105,93,61,116,46,110,97,109,101,91,105,93,59,10,32,32,32,32,112,45,62,115,108,111,116,95,115,116,97,116,101,61,116,46,115,116,97,116,101,61,61,56,63,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,83,85,83,80,69,78,68,69,68,58,10,32,32,32,32,32,32,32,32,116,46,115,116,97,116,101,61,61,55,63,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,78,79,82,77,65,76,95,84,69,82,77,58,116,46,115,116,97,116,101,62,61,50,63,75,83,89,83,95,83,76,79,84,95,83,84,65,84,69,95,87,65,73,84,95,69,86,69,78,84,58,48,59,10,32,32,32,32,112,45,62,119,105,110,120,95,115,116,97,114,116,61,116,46,120,59,32,112,45,62,119,105,110,121,95,115,116,97,114,116,61,116,46,121,59,32,112,45,62,119,105,110,120,95,115,105,122,101,61,116,46,119,59,32,112,45,62,119,105,110,121,95,115,105,122,101,61,116,46,104,59,10,32,32,32,32,112,45,62,99,108,105,101,110,116,120,61,116,46,99,120,45,116,46,120,59,32,112,45,62,99,108,105,101,110,116,121,61,116,46,99,121,45,116,46,121,59,10,32,32,32,32,112,45,62,99,108,105,101,110,116,119,105,100,116,104,61,116,46,99,119,59,32,112,45,62,99,108,105,101,110,116,104,101,105,103,104,116,61,116,46,99,104,59,10,32,32,32,32,112,45,62,119,105,110,100,111,119,95,115,116,97,116,101,61,116,46,119,105,110,100,111,119,61,61,52,63,52,58,116,46,119,105,110,100,111,119,61,61,51,63,48,58,116,46,119,105,110,100,111,119,59,10,32,32,32,32,112,45,62,101,118,101,110,116,95,109,97,115,107,61,115,108,111,116,61,61,45,49,63,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,45,62,109,97,115,107,58,40,40,116,46,101,118,101,110,116,115,38,49,41,60,60,49,41,124,40,40,116,46,101,118,101,110,116,115,38,50,48,52,56,41,62,62,49,49,41,124,10,32,32,32,32,32,32,32,32,40,40,116,46,101,118,101,110,116,115,38,50,41,63,52,58,48,41,124,40,40,116,46,101,118,101,110,116,115,38,40,50,124,52,124,56,124,53,49,50,124,40,49,60,60,50,54,41,41,41,63,51,50,58,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,46,118,97,108,117,101,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,40,117,110,115,105,103,110,101,100,32,110,44,105,110,116,32,120,44,105,110,116,32,121,44,105,110,116,32,108,101,110,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,44,117,110,115,105,103,110,101,100,32,98,103,41,32,123,10,32,32,32,32,107,54,52,95,99,97,108,108,54,40,49,51,44,49,54,48,44,112,97,105,114,40,120,44,121,41,44,99,111,108,111,114,44,110,44,48,120,56,48,48,48,48,48,48,48,117,124,40,40,117,110,115,105,103,110,101,100,41,108,101,110,60,60,49,54,41,44,98,103,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,40,105,110,116,32,110,44,105,110,116,32,120,44,105,110,116,32,121,44,105,110,116,32,108,101,110,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,40,110,44,120,44,121,44,108,101,110,44,99,111,108,111,114,44,48,41,59,10,125,10,107,115,121,115,95,112,111,115,95,116,32,95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,40,118,111,105,100,41,32,123,10,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,120,121,61,112,111,115,105,116,105,111,110,40,83,89,83,40,57,44,48,44,48,44,48,41,46,118,97,108,117,101,41,59,10,32,32,32,32,120,121,46,120,45,45,59,32,120,121,46,121,45,45,59,10,32,32,32,32,114,101,116,117,114,110,32,120,121,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,40,107,115,121,115,95,99,111,108,111,114,115,95,116,97,98,108,101,95,116,32,42,112,41,32,123,32,83,89,83,40,49,50,48,44,112,44,115,105,122,101,111,102,40,42,112,41,44,48,41,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,50,52,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,110,61,115,63,115,116,114,108,101,110,40,115,41,58,48,59,10,32,32,32,32,83,89,83,40,51,53,44,115,44,110,62,54,51,63,54,51,58,110,44,48,41,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,112,108,97,99,101,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,119,44,117,110,115,105,103,110,101,100,32,104,41,32,123,10,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,115,105,122,101,61,95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,40,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,119,61,115,105,122,101,46,120,43,49,44,115,104,61,115,105,122,101,46,121,43,49,59,10,32,32,32,32,105,102,40,119,60,49,50,56,41,32,119,61,49,50,56,59,10,32,32,32,32,105,102,40,119,62,115,119,32,124,124,32,33,104,32,124,124,32,115,104,60,61,50,52,32,124,124,32,104,62,115,104,45,50,52,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,120,62,115,119,45,119,41,32,120,61,115,119,45,119,59,10,32,32,32,32,105,102,40,121,62,115,104,45,104,45,50,52,41,32,121,61,115,104,45,104,45,50,52,59,10,32,32,32,32,114,101,116,117,114,110,32,83,89,83,40,51,49,44,112,97,105,114,40,104,44,119,41,44,112,97,105,114,40,121,44,120,41,44,48,41,46,118,97,108,117,101,62,61,48,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,40,105,110,116,32,120,44,105,110,116,32,121,44,105,110,116,32,119,44,105,110,116,32,104,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,97,116,116,97,99,104,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,82,101,115,117,108,116,32,103,61,83,89,83,40,52,48,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,103,46,118,97,108,117,101,60,48,41,32,114,101,116,117,114,110,59,10,32,32,32,32,105,102,40,120,61,61,45,49,41,32,120,61,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,103,46,118,97,108,117,101,59,10,32,32,32,32,105,102,40,121,61,61,45,49,41,32,121,61,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,40,103,46,118,97,108,117,101,62,62,49,54,41,45,50,52,59,10,32,32,32,32,105,102,40,119,61,61,45,49,41,32,119,61,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,103,46,101,120,116,114,97,59,10,32,32,32,32,105,102,40,104,61,61,45,49,41,32,104,61,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,40,103,46,101,120,116,114,97,62,62,49,54,41,59,10,32,32,32,32,105,102,40,112,108,97,99,101,40,120,44,121,44,119,44,104,41,41,32,123,32,118,45,62,108,101,102,116,61,120,59,32,118,45,62,116,111,112,61,121,59,32,118,45,62,119,105,100,116,104,61,119,59,32,118,45,62,104,101,105,103,104,116,61,104,59,32,118,45,62,112,108,97,99,101,100,61,49,59,32,125,10,125,10,118,111,105,100,32,95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,40,118,111,105,100,41,32,123,10,32,32,32,32,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,45,62,112,97,105,110,116,105,110,103,61,49,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,101,110,100,95,100,114,97,119,40,118,111,105,100,41,32,123,10,32,32,32,32,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,45,62,112,97,105,110,116,105,110,103,61,48,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,119,44,117,110,115,105,103,110,101,100,32,104,44,99,111,110,115,116,32,99,104,97,114,32,42,115,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,98,103,44,117,110,115,105,103,110,101,100,32,115,116,121,108,101,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,97,116,116,97,99,104,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,47,42,32,82,101,112,97,105,110,116,115,32,119,105,116,104,32,117,110,99,104,97,110,103,101,100,32,114,101,113,117,101,115,116,101,100,32,103,101,111,109,101,116,114,121,32,109,117,115,116,32,110,111,116,32,117,110,100,111,32,100,114,97,103,103,105,110,103,46,32,42,47,10,32,32,32,32,105,102,40,33,118,45,62,112,108,97,99,101,100,32,124,124,32,120,33,61,118,45,62,108,101,102,116,32,124,124,32,121,33,61,118,45,62,116,111,112,32,124,124,32,119,33,61,118,45,62,119,105,100,116,104,32,124,124,32,104,33,61,118,45,62,104,101,105,103,104,116,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,112,108,97,99,101,40,120,44,121,44,119,44,104,41,41,32,123,32,105,102,40,33,118,45,62,112,108,97,99,101,100,41,32,95,107,115,121,115,95,101,120,105,116,40,41,59,32,114,101,116,117,114,110,59,32,125,10,32,32,32,32,32,32,32,32,118,45,62,108,101,102,116,61,120,59,32,118,45,62,116,111,112,61,121,59,32,118,45,62,119,105,100,116,104,61,119,59,32,118,45,62,104,101,105,103,104,116,61,104,59,32,118,45,62,112,108,97,99,101,100,61,49,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,118,45,62,112,97,105,110,116,105,110,103,41,32,118,45,62,99,111,117,110,116,61,48,59,10,32,32,32,32,105,102,40,115,41,32,95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,40,115,41,59,10,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,48,44,48,44,119,60,49,50,56,63,49,50,56,58,119,44,104,44,98,103,38,48,120,102,102,102,102,102,102,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,32,83,89,83,40,49,53,54,44,120,44,121,44,99,111,108,111,114,41,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,119,44,117,110,115,105,103,110,101,100,32,104,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,105,102,40,119,32,38,38,32,104,41,32,83,89,83,40,49,53,55,44,112,97,105,114,40,120,44,119,41,44,112,97,105,114,40,121,44,104,41,44,99,111,108,111,114,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,40,105,110,116,32,120,44,105,110,116,32,121,44,105,110,116,32,120,50,44,105,110,116,32,121,50,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,83,89,83,40,49,53,56,44,112,97,105,114,40,120,44,120,50,41,44,112,97,105,114,40,121,44,121,50,41,44,99,111,108,111,114,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,110,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,105,102,40,115,41,32,107,54,52,95,99,97,108,108,54,40,49,51,44,49,53,57,44,112,97,105,114,40,120,44,121,41,44,99,111,108,111,114,44,40,108,111,110,103,41,115,44,110,44,48,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,40,117,110,115,105,103,110,101,100,32,105,100,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,118,45,62,99,111,117,110,116,59,105,43,43,41,32,105,102,40,118,45,62,98,117,116,116,111,110,115,91,105,93,46,105,100,61,61,40,105,100,38,48,120,102,102,102,102,102,102,41,41,32,123,10,32,32,32,32,32,32,32,32,102,111,114,40,45,45,118,45,62,99,111,117,110,116,59,105,60,118,45,62,99,111,117,110,116,59,105,43,43,41,32,118,45,62,98,117,116,116,111,110,115,91,105,93,61,118,45,62,98,117,116,116,111,110,115,91,105,43,49,93,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,125,10,125,10,118,111,105,100,32,95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,40,117,110,115,105,103,110,101,100,32,120,44,117,110,115,105,103,110,101,100,32,121,44,117,110,115,105,103,110,101,100,32,119,44,117,110,115,105,103,110,101,100,32,104,44,117,110,115,105,103,110,101,100,32,105,100,44,117,110,115,105,103,110,101,100,32,99,111,108,111,114,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,40,105,100,41,59,10,32,32,32,32,105,102,40,40,105,100,38,48,120,56,48,48,48,48,48,48,48,117,41,32,124,124,32,33,119,32,124,124,32,33,104,32,124,124,32,118,45,62,99,111,117,110,116,61,61,50,53,54,41,32,114,101,116,117,114,110,59,10,32,32,32,32,115,116,114,117,99,116,32,66,117,116,116,111,110,32,42,98,61,38,118,45,62,98,117,116,116,111,110,115,91,118,45,62,99,111,117,110,116,43,43,93,59,10,32,32,32,32,98,45,62,120,61,120,59,32,98,45,62,121,61,121,59,32,98,45,62,119,61,119,59,32,98,45,62,104,61,104,59,32,98,45,62,105,100,61,105,100,38,48,120,102,102,102,102,102,102,59,10,32,32,32,32,105,102,40,105,100,38,48,120,52,48,48,48,48,48,48,48,41,32,114,101,116,117,114,110,59,10,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,44,121,44,119,44,104,44,99,111,108,111,114,41,59,10,32,32,32,32,105,102,40,33,40,105,100,38,48,120,50,48,48,48,48,48,48,48,41,41,32,123,10,32,32,32,32,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,44,121,44,119,44,49,44,48,120,102,102,102,102,102,102,41,59,10,32,32,32,32,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,44,121,44,49,44,104,44,48,120,102,102,102,102,102,102,41,59,10,32,32,32,32,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,43,119,45,49,44,121,44,49,44,104,44,48,120,56,48,56,48,56,48,41,59,10,32,32,32,32,32,32,32,32,95,107,115,121,115,95,100,114,97,119,95,98,97,114,40,120,44,121,43,104,45,49,44,119,44,49,44,48,120,56,48,56,48,56,48,41,59,10,32,32,32,32,125,10,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,40,118,111,105,100,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,105,100,61,118,45,62,98,117,116,116,111,110,59,32,118,45,62,98,117,116,116,111,110,61,48,59,32,114,101,116,117,114,110,32,105,100,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,40,117,110,115,105,103,110,101,100,32,109,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,111,108,100,61,118,45,62,109,97,115,107,59,32,118,45,62,109,97,115,107,61,109,59,32,114,101,116,117,114,110,32,111,108,100,59,32,125,10,107,115,121,115,95,111,115,107,101,121,95,116,32,95,107,115,121,115,95,103,101,116,95,107,101,121,40,118,111,105,100,41,32,123,10,32,32,32,32,82,101,115,117,108,116,32,107,101,121,61,107,54,52,95,99,97,108,108,40,50,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,107,115,121,115,95,111,115,107,101,121,95,116,32,107,59,10,32,32,32,32,107,46,118,97,108,61,107,101,121,46,101,120,116,114,97,32,63,32,40,40,107,101,121,46,118,97,108,117,101,38,50,53,53,41,60,60,56,41,124,40,40,107,101,121,46,101,120,116,114,97,38,50,53,53,41,60,60,49,54,41,32,58,32,49,59,10,32,32,32,32,114,101,116,117,114,110,32,107,59,10,125,10,107,115,121,115,95,112,111,115,95,116,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,40,105,110,116,32,111,114,105,103,105,110,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,105,102,40,111,114,105,103,105,110,61,61,75,83,89,83,95,77,79,85,83,69,95,87,73,78,68,79,87,95,80,79,83,32,38,38,32,118,45,62,109,111,117,115,101,95,118,97,108,105,100,41,32,114,101,116,117,114,110,32,118,45,62,112,111,105,110,116,101,114,59,10,32,32,32,32,105,102,40,111,114,105,103,105,110,61,61,75,83,89,83,95,77,79,85,83,69,95,87,73,78,68,79,87,95,80,79,83,41,32,123,10,32,32,32,32,32,32,32,32,107,115,121,115,95,112,111,115,95,116,32,112,59,10,32,32,32,32,32,32,32,32,112,46,118,97,108,61,83,89,83,40,49,56,48,44,48,44,48,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,112,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,112,111,115,105,116,105,111,110,40,83,89,83,40,49,49,44,48,44,48,44,48,41,46,118,97,108,117,101,41,59,10,125,10,105,110,116,32,95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,40,118,111,105,100,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,118,45,62,109,111,117,115,101,95,118,97,108,105,100,61,48,59,32,114,101,116,117,114,110,32,83,89,83,40,49,54,53,44,48,44,48,44,48,41,46,118,97,108,117,101,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,83,89,83,40,49,56,49,44,48,44,48,44,48,41,46,101,120,116,114,97,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,40,118,111,105,100,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,99,117,114,114,101,110,116,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,45,62,109,111,117,115,101,95,118,97,108,105,100,63,118,45,62,109,111,117,115,101,95,115,116,97,116,101,58,83,89,83,40,49,56,49,44,48,44,48,44,48,41,46,118,97,108,117,101,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,83,89,83,40,49,56,50,44,48,44,48,44,48,41,46,118,97,108,117,101,59,32,125,10,118,111,105,100,32,95,107,115,121,115,95,100,101,108,97,121,40,117,110,115,105,103,110,101,100,32,116,105,99,107,115,41,32,123,32,107,54,52,95,99,97,108,108,40,49,48,44,52,44,116,105,99,107,115,44,48,44,48,41,59,32,125,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,110,101,120,116,95,101,118,101,110,116,40,108,111,110,103,32,116,105,109,101,111,117,116,41,32,123,10,32,32,32,32,87,105,110,100,111,119,32,42,118,61,97,116,116,97,99,104,95,119,105,110,100,111,119,40,41,59,10,32,32,32,32,105,102,40,33,118,45,62,115,116,97,114,116,101,100,41,32,123,10,32,32,32,32,32,32,32,32,118,45,62,115,116,97,114,116,101,100,61,49,59,10,32,32,32,32,32,32,32,32,83,89,83,40,55,50,44,49,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,33,118,45,62,112,108,97,99,101,100,32,38,38,32,40,118,45,62,109,97,115,107,38,49,41,41,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,82,69,68,82,65,87,59,10,32,32,32,32,125,10,32,32,32,32,117,110,115,105,103,110,101,100,32,98,105,116,115,61,49,54,59,10,32,32,32,32,105,102,40,118,45,62,109,97,115,107,38,49,41,32,98,105,116,115,124,61,50,48,52,56,59,10,32,32,32,32,105,102,40,118,45,62,109,97,115,107,38,50,41,32,98,105,116,115,124,61,49,59,10,32,32,32,32,105,102,40,40,118,45,62,109,97,115,107,38,52,41,32,38,38,32,118,45,62,99,111,117,110,116,41,32,98,105,116,115,124,61,50,59,10,32,32,32,32,105,102,40,118,45,62,109,97,115,107,38,51,50,41,32,98,105,116,115,124,61,50,124,52,124,56,124,53,49,50,124,40,49,60,60,50,54,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,98,101,103,105,110,61,99,108,111,99,107,40,41,59,10,32,32,32,32,118,45,62,109,111,117,115,101,95,118,97,108,105,100,61,48,59,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,119,97,105,116,61,116,105,109,101,111,117,116,59,10,32,32,32,32,32,32,32,32,105,102,40,116,105,109,101,111,117,116,62,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,101,108,97,112,115,101,100,61,99,108,111,99,107,40,41,45,98,101,103,105,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,108,97,112,115,101,100,62,61,40,117,110,115,105,103,110,101,100,32,108,111,110,103,41,116,105,109,101,111,117,116,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,97,105,116,45,61,101,108,97,112,115,101,100,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,40,118,45,62,109,97,115,107,38,51,50,41,32,38,38,32,40,118,45,62,109,111,117,115,101,95,115,116,97,116,101,38,55,41,32,38,38,32,40,119,97,105,116,60,48,32,124,124,32,119,97,105,116,62,49,41,41,32,119,97,105,116,61,49,59,10,32,32,32,32,32,32,32,32,108,111,110,103,32,101,61,107,54,52,95,99,97,108,108,40,49,53,44,98,105,116,115,44,119,97,105,116,44,48,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,101,60,48,41,32,95,107,115,121,115,95,101,120,105,116,40,41,59,10,32,32,32,32,32,32,32,32,105,102,40,101,38,49,54,41,32,123,32,105,102,40,33,40,118,45,62,109,97,115,107,38,52,41,41,32,95,107,115,121,115,95,101,120,105,116,40,41,59,32,118,45,62,98,117,116,116,111,110,61,49,59,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,66,85,84,84,79,78,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,101,38,50,48,52,56,41,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,82,69,68,82,65,87,59,10,32,32,32,32,32,32,32,32,105,102,40,101,38,49,41,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,75,69,89,59,10,32,32,32,32,32,32,32,32,105,102,40,33,101,32,38,38,32,33,40,40,118,45,62,109,97,115,107,38,51,50,41,32,38,38,32,40,118,45,62,109,111,117,115,101,95,115,116,97,116,101,38,55,41,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,82,101,115,117,108,116,32,115,97,109,112,108,101,61,107,54,52,95,99,97,108,108,40,51,44,48,120,52,51,52,99,52,101,53,52,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,118,45,62,112,111,105,110,116,101,114,61,112,111,115,105,116,105,111,110,40,115,97,109,112,108,101,46,118,97,108,117,101,41,59,10,32,32,32,32,32,32,32,32,118,45,62,109,111,117,115,101,95,118,97,108,105,100,61,49,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,104,101,108,100,61,40,115,97,109,112,108,101,46,101,120,116,114,97,38,55,41,124,40,40,115,97,109,112,108,101,46,101,120,116,114,97,62,62,56,41,38,55,41,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,114,101,108,101,97,115,101,100,61,40,118,45,62,109,111,117,115,101,95,115,116,97,116,101,38,55,41,38,126,104,101,108,100,59,10,32,32,32,32,32,32,32,32,118,45,62,109,111,117,115,101,95,115,116,97,116,101,61,104,101,108,100,124,40,115,97,109,112,108,101,46,101,120,116,114,97,38,48,120,55,48,48,41,124,40,114,101,108,101,97,115,101,100,60,60,49,54,41,59,10,32,32,32,32,32,32,32,32,118,45,62,109,111,117,115,101,95,115,116,97,116,101,124,61,83,89,83,40,49,56,49,44,48,44,48,44,48,41,46,118,97,108,117,101,38,48,120,48,49,56,48,56,48,102,56,59,10,32,32,32,32,32,32,32,32,105,102,40,101,38,53,49,50,41,32,83,89,83,40,49,48,50,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,101,38,56,41,32,83,89,83,40,53,48,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,40,118,45,62,109,97,115,107,38,52,41,32,38,38,32,40,115,97,109,112,108,101,46,101,120,116,114,97,38,50,53,54,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,118,45,62,99,111,117,110,116,59,105,59,105,45,45,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,115,116,114,117,99,116,32,66,117,116,116,111,110,32,42,98,61,38,118,45,62,98,117,116,116,111,110,115,91,105,45,49,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,118,45,62,112,111,105,110,116,101,114,46,120,45,98,45,62,120,60,98,45,62,119,32,38,38,32,118,45,62,112,111,105,110,116,101,114,46,121,45,98,45,62,121,60,98,45,62,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,118,45,62,98,117,116,116,111,110,61,98,45,62,105,100,59,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,66,85,84,84,79,78,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,40,118,45,62,109,97,115,107,38,51,50,41,32,38,38,32,40,101,32,124,124,32,114,101,108,101,97,115,101,100,41,41,32,114,101,116,117,114,110,32,75,83,89,83,95,69,86,69,78,84,95,77,79,85,83,69,59,10,32,32,32,32,32,32,32,32,105,102,40,33,116,105,109,101,111,117,116,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,40,117,110,115,105,103,110,101,100,32,116,105,99,107,115,41,32,123,32,114,101,116,117,114,110,32,110,101,120,116,95,101,118,101,110,116,40,116,105,99,107,115,41,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,110,101,120,116,95,101,118,101,110,116,40,48,41,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,110,101,120,116,95,101,118,101,110,116,40,45,49,41,59,32,125,10,0
 ktcc_L_str_42:
         db 117,110,107,110,111,119,110,32,101,115,99,97,112,101,32,115,101,113,117,101,110,99,101,58,32,39,92,37,99,39,0
 ktcc_L_str_43:
@@ -33469,102 +33596,116 @@ ktcc_L_str_443:
 ktcc_L_str_444:
         db 60,115,116,114,105,110,103,62,0
 ktcc_L_str_445:
-        db 95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,0
+        db 95,107,115,121,115,95,99,114,101,97,116,101,95,116,104,114,101,97,100,0
 ktcc_L_str_446:
-        db 95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,0
+        db 95,107,115,121,115,95,103,101,116,95,116,105,100,0
 ktcc_L_str_447:
-        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,0
+        db 95,107,115,121,115,95,103,101,116,95,116,104,114,101,97,100,95,115,108,111,116,0
 ktcc_L_str_448:
-        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,0
+        db 95,107,115,121,115,95,116,104,114,101,97,100,95,121,105,101,108,100,0
 ktcc_L_str_449:
-        db 95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,0
+        db 95,107,115,121,115,95,101,120,105,116,0
 ktcc_L_str_450:
-        db 95,107,115,121,115,95,101,110,100,95,100,114,97,119,0
+        db 95,107,115,121,115,95,100,101,98,117,103,95,112,117,116,115,0
 ktcc_L_str_451:
-        db 95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,0
+        db 95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,0
 ktcc_L_str_452:
-        db 95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,0
+        db 95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,0
 ktcc_L_str_453:
-        db 95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,0
+        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,0
 ktcc_L_str_454:
-        db 95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,0
+        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,0
 ktcc_L_str_455:
-        db 95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,0
+        db 95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,0
 ktcc_L_str_456:
-        db 95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,0
+        db 95,107,115,121,115,95,101,110,100,95,100,114,97,119,0
 ktcc_L_str_457:
-        db 95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,0
+        db 95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,0
 ktcc_L_str_458:
-        db 95,107,115,121,115,95,100,114,97,119,95,98,97,114,0
+        db 95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,0
 ktcc_L_str_459:
-        db 95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,0
+        db 95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,0
 ktcc_L_str_460:
-        db 95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,0
+        db 95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,0
 ktcc_L_str_461:
-        db 95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,0
 ktcc_L_str_462:
-        db 95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,0
 ktcc_L_str_463:
-        db 95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,0
 ktcc_L_str_464:
-        db 95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,0
+        db 95,107,115,121,115,95,100,114,97,119,95,98,97,114,0
 ktcc_L_str_465:
-        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,0
+        db 95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,0
 ktcc_L_str_466:
-        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,0
+        db 95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,0
 ktcc_L_str_467:
-        db 95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,0
+        db 95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,0
 ktcc_L_str_468:
-        db 95,107,115,121,115,95,103,101,116,95,107,101,121,0
+        db 95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,0
 ktcc_L_str_469:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,0
+        db 95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,0
 ktcc_L_str_470:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,0
+        db 95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,0
 ktcc_L_str_471:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,0
+        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,0
 ktcc_L_str_472:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,0
+        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,0
 ktcc_L_str_473:
-        db 95,107,115,121,115,95,100,101,108,97,121,0
+        db 95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,0
 ktcc_L_str_474:
-        db 107,54,52,95,99,97,108,108,0
+        db 95,107,115,121,115,95,103,101,116,95,107,101,121,0
 ktcc_L_str_475:
-        db 107,54,52,95,99,97,108,108,54,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,0
 ktcc_L_str_476:
-        db 107,54,52,95,103,101,110,101,114,97,116,105,111,110,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,0
 ktcc_L_str_477:
-        db 99,109,109,95,99,108,105,112,95,114,101,97,100,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,0
 ktcc_L_str_478:
-        db 119,114,105,116,97,98,108,101,32,101,120,101,99,117,116,97,98,108,101,32,115,101,99,116,105,111,110,32,39,37,115,39,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,0
 ktcc_L_str_479:
-        db 98,97,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,0
+        db 95,107,115,121,115,95,100,101,108,97,121,0
 ktcc_L_str_480:
-        db 105,109,97,103,101,32,116,111,111,32,108,97,114,103,101,32,102,111,114,32,75,54,52,65,80,80,48,49,0
+        db 107,54,52,95,119,111,114,107,101,114,0
 ktcc_L_str_481:
-        db 105,110,105,116,105,97,108,105,122,101,100,32,100,97,116,97,32,101,120,99,101,101,100,115,32,102,105,108,101,32,105,109,97,103,101,0
+        db 107,54,52,95,99,97,108,108,0
 ktcc_L_str_482:
-        db 95,95,107,54,52,95,115,116,97,114,116,0
+        db 107,54,52,95,99,97,108,108,54,0
 ktcc_L_str_483:
-        db 98,97,100,32,101,110,116,114,121,32,112,111,105,110,116,0
+        db 107,54,52,95,103,101,110,101,114,97,116,105,111,110,0
 ktcc_L_str_484:
-        db 99,97,110,110,111,116,32,115,97,118,101,32,39,37,115,39,0
+        db 99,109,109,95,99,108,105,112,95,114,101,97,100,0
 ktcc_L_str_485:
-        db 37,115,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
+        db 119,114,105,116,97,98,108,101,32,101,120,101,99,117,116,97,98,108,101,32,115,101,99,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_486:
-        db 67,45,45,0
+        db 98,97,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_487:
-        db 84,67,67,0
+        db 105,109,97,103,101,32,116,111,111,32,108,97,114,103,101,32,102,111,114,32,75,54,52,65,80,80,48,49,0
 ktcc_L_str_488:
-        db 46,103,111,116,0
+        db 105,110,105,116,105,97,108,105,122,101,100,32,100,97,116,97,32,101,120,99,101,101,100,115,32,102,105,108,101,32,105,109,97,103,101,0
 ktcc_L_str_489:
-        db 95,71,76,79,66,65,76,95,79,70,70,83,69,84,95,84,65,66,76,69,95,0
+        db 95,95,107,54,52,95,115,116,97,114,116,0
 ktcc_L_str_490:
-        db 46,112,108,116,0
+        db 98,97,100,32,101,110,116,114,121,32,112,111,105,110,116,0
 ktcc_L_str_491:
-        db 95,102,112,95,104,119,0
+        db 99,97,110,110,111,116,32,115,97,118,101,32,39,37,115,39,0
 ktcc_L_str_492:
-        db 117,110,100,101,102,105,110,101,100,32,115,121,109,98,111,108,32,39,37,115,39,0
+        db 37,115,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
 ktcc_L_str_493:
+        db 67,45,45,0
+ktcc_L_str_494:
+        db 84,67,67,0
+ktcc_L_str_495:
+        db 46,103,111,116,0
+ktcc_L_str_496:
+        db 95,71,76,79,66,65,76,95,79,70,70,83,69,84,95,84,65,66,76,69,95,0
+ktcc_L_str_497:
+        db 46,112,108,116,0
+ktcc_L_str_498:
+        db 95,102,112,95,104,119,0
+ktcc_L_str_499:
+        db 117,110,100,101,102,105,110,101,100,32,115,121,109,98,111,108,32,39,37,115,39,0
+ktcc_L_str_500:
         db 105,110,116,101,114,110,97,108,32,101,114,114,111,114,58,32,114,101,108,111,99,97,116,105,111,110,32,102,97,105,108,101,100,0
 align 16
 ktcc_initial:

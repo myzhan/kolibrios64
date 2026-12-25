@@ -986,6 +986,8 @@ KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行�
 
 ## 线程通信与 Thread Info
 
+`python3 -B tests/stage2-desktop/check-ktcc-thread.py --bin-dir build/fasm2` 启动双核 QEMU，在临时 FAT32 盘内用 KTCC 编译三个原版 C 示例的移植和一个栈测试。终端检查 futex 等待和唤醒、15 个写线程完成计数、自定义栈边界与退出复用。桌面检查对同一程序的多个窗口分别定位标题，点击按钮创建第三层线程，先关闭主窗口，再由子窗口继续创建并关闭线程。需要已组装的内核、RUN、TERM 和 KTCC。此项纳入 qemu-desktop 分组。
+
 - `check-thread-shm.py --bin-dir build/fasm2 --cpus 4` 验证重复打开和关闭、工作线程退出与外部强制终止时的引用回收。CI 另跑单核。
 - `check-tinfo.py --bin-dir build/fasm2 --cpus 4` 增加全局应用线程槽、空槽、旧 TID、跨页错误和按槽查看的界面检查。
 
