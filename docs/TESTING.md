@@ -2981,3 +2981,7 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 `python3 tests/stage2-desktop/check-unicode.py --bin-dir build/fasm2` 在 QEMU 中检查 UNICODE.K64 三组原版 UTF-8 样本的 codepoint 和 grapheme 输出。`clang -Wall -Wextra -Werror -fsanitize=address,undefined tests/stage2-libgui/host-controls.c -o /tmp/libgui-host && /tmp/libgui-host` 检查 libGUI 控件树、几何、回调和边界。
 
 `python3 tests/stage2-desktop/check-libgui.py --bin-dir build/fasm2` 在 QEMU 中启动 LIBGUI_DEMO，验证窗口、进度条、按钮点击和进度脉冲。
+
+### KTCC 目录与标准库示例
+
+运行 `python3 -B tests/stage2-desktop/check-ktcc-dir.py --bin-dir build/fasm2`。需要已组装的内核、RUN、TERM 和 KTCC。脚本在双核 QEMU 和临时 FAT32 盘上编译运行目录示例、字符串复制、时间格式化和 abort，检查终端文字及退出状态。额外的 ktcc-dir.c 检查小缓冲区、相对路径、空目录、长短文件名、跨批读取、目录定位、重复打开和删除。该脚本已加入 qemu-desktop。

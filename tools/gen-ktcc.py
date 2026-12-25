@@ -165,12 +165,27 @@ size_t strlen(const char *);
 int sprintf(char *,const char *,...);
 """ + calendar[calendar.index('typedef long time_t'):calendar.index('#endif')]
            + fmt + (app/'timefmt.c').read_text())
+    # Keep directory snapshots and the original libc error table out of
+    # executables that need neither. Host and guest use identical headers.
+    directory = '#define NULL ((void *)0)\n'
+    for header in ('errno.h','sys/dir.h','sys/dirent.h'):
+        directory += re.sub(r'^#include .*$', '', (app/'include'/header).read_text(), flags=re.M)
+    native = (app.parent/'common/dirent.h').read_text()
+    directory += native[native.index('typedef struct'):native.index('_Static_assert')]
+    directory += native[native.index('static void alias_name'):]
+    directory += (app/'directory.c').read_text()
+    for unit in ('readdir','closedir','telldir','seekdir','rewinddir'):
+        directory += libc_source('sys/'+unit+'.c')
+    directory += libc_source('string/strerror.c').replace('int __errno;', '').replace(
+        'default:', 'case EEXIST: return "File exists"; case EBUSY: return "Resource busy"; '
+        'case EOVERFLOW: return "Value too large"; default:')
     gui_header = (app/'include/sys/gui.h').read_text()
     names = re.findall(r'\b(_ksys_\w+)\(', gui_header)
     names.remove('_ksys_clear_window_title') # macro
     gui = gui_header + '\n' + (app/'gui.c').read_text()
     (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
+                                 'static const char directory_source[] = '+json.dumps(directory)+';\n'
                                  'static const char gui_source[] = '+json.dumps(gui)+';\n'
                                  'static const char *const gui_symbols[] = {'+
                                  ','.join(map(json.dumps,names))+',0};')
@@ -216,6 +231,13 @@ int sprintf(char *,const char *,...);
         shutil.copyfile(app/'multithread_io.c',d/'multi.c')
         subprocess.run([d/'host','-Werror -Iinclude multi.c -o multi.bin'],cwd=d,check=True)
         verify('multi.bin')
+        for sample in ('abort_test','string_test','strftime_test'):
+            shutil.copyfile(app/(sample+'.c'),d/'sample.c')
+            subprocess.run([d/'host','-Werror -Iinclude sample.c -o sample.bin'],cwd=d,check=True)
+            assert b'File exists' not in verify('sample.bin')
+        shutil.copyfile(app/'dir_example.c',d/'dir.c')
+        subprocess.run([d/'host','-Werror -Iinclude dir.c -o dir.bin'],cwd=d,check=True)
+        assert b'File exists' in verify('dir.bin')
         shutil.copyfile(app/'futex.c',d/'futex.c')
         subprocess.run([d/'host','-Werror -Iinclude futex.c -o futex.bin'],cwd=d,check=True)
         verify('futex.bin')

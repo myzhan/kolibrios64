@@ -9738,3 +9738,11 @@ QEMU 中 check-ktcc.py --streams 通过，验证标题变更和恢复、键盘�
 CI 的 61 MiB 桌面盘在 128 MiB 虚拟机中出现 EFI_OUT_OF_RESOURCES。硬件测试默认给超过 50 MiB 的 RAM 盘配置 160 MiB，其余仍用 128 MiB，显式指定优先。该调整没有降低系统本身的内存需求。160 MiB 的低内存专项仍能验证 4K 申请失败后回退到 1920×1080。Video Mode 预览、取消、超时恢复和宿主调整通过。
 
 RDInfo 和 RDsave 共用 Docky 配置预置，避免首次写入改变预期空闲簇。OSUPDATE 本地测试补校验文件的 stat 和失败分支。两项本地检查（RDInfo、OSUPDATE）通过。补充 C-- 编译器可能生成的内存操作、Linux 编译器兼容处理及 OEM 键盘入口检查。未跑本地全量回归。
+
+## 1218. C-- 公共入口与 KTCC 目录快照
+
+前一版的公共 memset 与 OSUPDATE 自带的同名实现冲突，导致 CI 在组装阶段退出。删除重复实现后，本地用 fasm2 完成全部 58 个引用 cmm64.inc 的入口组装。上一轮 C-- 系统内专项也已通过。
+
+KTCC 新增 sys/dir.h、sys/dirent.h 和 stdbool.h。使用内核工作目录和文件描述符接口，按批读取 1024 字节 UTF-8 记录，兼容短文件名。保留原版 DIR 内存快照，生成器复用 libc.obj 的读取、定位、关闭和 strerror 源码，按需链接。目录项约 4 KiB，大目录仍受进程私有内存限制，errno 仍为进程共享。
+
+移植 dir_example、string_test、strftime_test、abort_test。目录示例修正字符数组和资源释放，字符串示例纠正 memcpy 的源和目的并复制结尾零字节。时间用例汇总失败数并在失败时返回非零。生成器自检及双核 QEMU 的 check-ktcc-dir.py 通过，覆盖 32 次目录重开、50 条时间格式和截断、字符串复制及 abort 状态。未重打发布镜像，未跑本地全量回归。

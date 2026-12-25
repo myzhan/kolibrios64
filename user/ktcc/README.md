@@ -251,3 +251,22 @@ Returning from main or calling exit runs atexit callbacks in reverse order.
 _Exit, _exit and abort skip callbacks. The original atexit_test.c prints
 three lines. The original assert_test.c deliberately fails its second
 assertion and exits with status 1. Define NDEBUG to disable assertions.
+
+## Directory and libc samples
+
+Compile the original directory example in a writable working directory.
+
+```text
+tcc -o /dir.bin /kolibrios/develop/tcc/dir_example.c
+/dir.bin
+```
+
+It creates a test folder, lists the current directory and switches to
+/sys/develop. Include <sys/dir.h> for getcwd, setcwd, chdir, mkdir and
+rmdir. Include <sys/dirent.h> for opendir, readdir, telldir, seekdir,
+rewinddir and closedir. Each open snapshots the visible entries in memory.
+Reopen to see changes. The original layout costs about 4 KiB per entry.
+The error variable errno is shared across threads.
+
+The same folder includes strftime_test.c, string_test.c and abort_test.c.
+The last example deliberately terminates with status 1.

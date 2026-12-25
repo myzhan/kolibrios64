@@ -221,7 +221,10 @@ int compiler_main(const char *cmd,int cmm) {
     /* Link optional libc units only when the input has an unresolved
        reference. Keep the formatter out of small C and C-- executables. */
     static const char *const date_symbols[]={"strftime","asctime","asctime_r","ctime","ctime_r",0};
-    if(link_optional(s,date_symbols,timefmt_source) ||
+    static const char *const dir_symbols[]={"getcwd","setcwd","chdir","mkdir","rmdir",
+        "opendir","readdir","closedir","telldir","seekdir","rewinddir","strerror",0};
+    if(link_optional(s,dir_symbols,directory_source) ||
+       link_optional(s,date_symbols,timefmt_source) ||
        link_optional(s,gui_symbols,gui_source)) return 1;
     emit_native(s,dest,cmm);
     return 0;
