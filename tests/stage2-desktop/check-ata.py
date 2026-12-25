@@ -466,15 +466,30 @@ def check_ebr(directory, ahci):
             assert marker in serial.read_text()
             # The serial marker precedes desktop initialization on IDE.
             hw['wait_desktop'](art)
-            usb['open_tinypad'](art)
+            # Do not couple partition persistence to the host's double-click
+            # timing. The classic desktop test covers launching via the icon.
+            usb['keys'](art, 'meta_l-r')
+            prompt = hw['glyph_line']('Open a program', bytes.fromhex('ade8f4'),
+                                      bytes.fromhex('182532'))
+            hw['wait_frame'](art, 'run', lambda ppm: any(
+                hw['crop'](ppm, x, y, 112, 16) == prompt
+                for x, y in ((214, 252), (342, 372))))
+            usb['keys'](art, *'tinypad', 'ret')
+            def editor_text(name, x, y, value, fg='ade8f4', bg='182532', rows=16):
+                expected = hw['glyph_line'](value, bytes.fromhex(fg), bytes.fromhex(bg))
+                hw['wait_frame'](art, name, lambda ppm: any(
+                    hw['crop'](ppm, x+dx, y+dy, len(value)*8, rows) == expected[:len(value)*24*rows]
+                    for dx, dy in ((0, 0), (128, 120))))
+
+            editor_text('tinypad', 204, 234, 'Untitled')
             for index, char in enumerate('ab'):
                 usb['keys'](art, char, 'f4', str(index), 'shift-semicolon', 'slash',
                             *'logical', 'dot', *'txt', 'ret')
-                usb['status'](art, f'save-logical-{index}', 'Saved.')
+                editor_text(f'save-logical-{index}', 204, 499, 'Saved.')
             usb['keys'](art, 'f3', '0', 'shift-semicolon', 'slash', *'logical', 'dot', *'txt', 'ret')
-            usb['contents'](art, 'read-first-logical', 'a')
+            editor_text('read-first-logical', 206, 269, 'a', 'e9edf2', '263b4c', 14)
             usb['keys'](art, 'f3', '2', 'shift-semicolon', 'slash', *'readme', 'dot', *'txt', 'ret')
-            usb['status'](art, 'no-third-logical', 'Could not open as a text file (64 KiB maximum).')
+            editor_text('no-third-logical', 204, 499, 'Could not open as a text file (64 KiB maximum).')
         with disk.open('rb') as image:
             for lba, record in zip((0, *table_lbas), records):
                 image.seek(lba * 512)
