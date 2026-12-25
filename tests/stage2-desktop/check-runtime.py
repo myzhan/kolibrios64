@@ -51,7 +51,7 @@ def logical_capture(art, name):
     return b'P6\n1024 768\n255\n' + logical
 
 
-def wait_classic_desktop(art, name, asset):
+def wait_classic_desktop(art, name, asset, *, verify=None):
     # The display reaches its final resolution before the first desktop repaint.
     deadline = time.monotonic() + 30
     while True:
@@ -61,6 +61,8 @@ def wait_classic_desktop(art, name, asset):
                 i = (1024 * y + x) * 4
                 if crop(frame, x, y, 1, 1) != asset[i:i+3][::-1]:
                     raise ValueError(f'classic desktop asset differs at {x},{y}')
+            if verify is not None:
+                verify(frame)
             return frame
         except (OSError, ValueError):
             if time.monotonic() >= deadline:

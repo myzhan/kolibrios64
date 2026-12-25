@@ -49,7 +49,10 @@ def check(art):
         ui.move(970, 650)
 
     points = [(420, 150), (600, 150), (420, 600), (600, 600)]
-    baseline = ui.wait('desktop', lambda image: PIXELS(image, points))
+    asset = (ROOT/'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    runtime = DESKTOP['runtime']
+    initial = runtime['wait_classic_desktop'](art, 'scrv-boot.ppm', asset)
+    baseline = PIXELS(runtime['parse_ppm'](initial)[2], points)
 
     def locate_screen(image):
         for y in range(24, 60):

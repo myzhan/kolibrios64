@@ -49,10 +49,7 @@ def check_stock_runs(asset):
         raise ValueError('reconstructed desktop differs from stock frame')
 
 
-def check(art, disk):
-    asset = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
-    check_stock_runs(asset)
-    frame = runtime['wait_classic_desktop'](art, 'classic-boot.ppm', asset)
+def verify_icons(frame):
     # Reference CRCs of original icon.ini entries composited on T_Home.png.
     for x,y,crc in ((906,614,0x88d8606e),(974,682,0xe2e55dfb),(906,682,0xc7cb0ab8),
                     (974,614,0x0b17ec56),(838,682,0xc445ff56),(974,546,0x6d3a95de),
@@ -61,6 +58,12 @@ def check(art, disk):
                     (154,614,0xd047064b),(838,614,0x315eed7b)):
         if zlib.crc32(crop(frame,x,y,32,32)) != crc:
             raise ValueError(f'original game icon differs at {x},{y}')
+
+
+def check(art, disk):
+    asset = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    check_stock_runs(asset)
+    runtime['wait_classic_desktop'](art, 'classic-boot.ppm', asset, verify=verify_icons)
     print('PASS: boot wallpaper, desktop icons and bottom taskbar match the classic assets')
 
     mouse_x, mouse_y = 517, 387
