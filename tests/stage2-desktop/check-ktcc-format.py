@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Compile and exercise the original stdio sample and LP64 formatting."""
+import argparse
+from pathlib import Path
+import runpy
+import subprocess
+import os
+import tempfile
+
+from fixture_manifest import fixture_manifest
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+setup = runpy.run_path(str(HERE/'check-setup.py'))
+ktcc = runpy.run_path(str(HERE/'check-ktcc.py'))
+builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
+
+
+def host(work):
+    base=ROOT/'user/ktcc'
+    code=(base/'format-print.c').read_text()
+    code=code[code.index('#define bool'):].replace(
+        '/* K64_FORMAT_NUMBER */',(base/'format-number.c').read_text())
+    (work/'formatter.h').write_text(code)
+    subprocess.run([os.environ.get('CLANG','clang'),'-std=c11','-O2','-I',work,
+                    HERE/'ktcc-format-host.c','-o',work/'host'],check=True)
+    subprocess.run([work/'host'],check=True)
+
+
+def check(work, bin_dir):
+    host(work)
+    files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
+    manifest = {p: f for p, f in files.items() if '/TCC/INCLUDE/' in p
+                or p in ('/PROGRAMS/RUN.BIN','/PROGRAMS/TERM.BIN','/PROGRAMS/TCC.BIN')}
+    sample='/KOLIBRIOS/DEVELOP/TCC/SAMPLES/STDIO_TEST.C'
+    manifest[sample]=manifest['/I.C']=files[sample]
+    manifest['/P.C']=HERE/'ktcc-format.c'
+    disk = work/'disk.img'
+    disk.write_bytes(builder['build_image'](manifest=manifest,include_roms=False)[0])
+    art = work/'vm'
+    with setup['machine'](art,bin_dir,disk,pcie=True):
+        ui,run,line,_ = ktcc['compiler_session'](art,disk)
+        for stem in ('p','i'):
+            run(f'tcc -o /{stem}.bin /{stem}.c')
+            line(f'TCC: /{stem}.bin')
+            line('[Program exited] Status 0')
+            ui.key('esc')
+            run(f'term --exec /{stem}.bin')
+            if stem=='p':
+                line('format OK')
+                line('[Program exited] Status 0')
+                assert ktcc['Fat32'](disk.read_bytes()).read('/FMT.OUT')==b'0'*512+b'7\x001.250'
+                print('PASS binary64 rounding, register spills, LP64 and binary file output')
+            else:
+                line('Tests passed: 2/3')
+                for key in 'abcd':
+                    ui.key(key)
+                    ui.key('ret')
+                line('Tests passed: 3/3')
+                line('[Program exited] Status 0')
+                print('PASS original stdio_test.c reads its own source and four input lines')
+            ui.key('esc')
+
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir',type=Path,default=ROOT/'build/fasm2')
+    args=parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='k64-ktfmt.',dir='/tmp') as tmp:
+        check(Path(tmp),args.bin_dir.resolve())

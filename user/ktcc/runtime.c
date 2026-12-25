@@ -82,78 +82,29 @@ void abort(void) { _Exit(1); }
 typedef long intptr_t;
 /* TCC_VARARGS */
 
-static int emit(FILE *file,char *dst,size_t cap,size_t at,const char *s,size_t n) {
-    if(file) return fwrite(s,1,n,file)==n?0:-1;
-    if(at<cap) {
-        if(n>=cap-at) n=cap-at-1;
-        memcpy(dst+at,s,n);
-        dst[at+n]=0;
-    }
-    return 0;
+/* K64_FORMAT_PRINT */
+
+/* The original formatter emits one byte at a time. Batch file and terminal
+   writes, retaining embedded NULs and reporting short writes to the caller. */
+struct print_stream { FILE *file; int used,failed; char bytes[512]; };
+static void flush_print(struct print_stream *s) {
+    if(!s->failed && s->used && fwrite(s->bytes,1,s->used,s->file)!=s->used)
+        s->failed=1;
+    s->used=0;
+}
+static void put_print(char c,void *opaque,size_t idx,size_t maxlen) {
+    struct print_stream *s=opaque;
+    s->bytes[s->used++]=c;
+    if(s->used==sizeof(s->bytes)) flush_print(s);
 }
 static int render(FILE *file,char *dst,size_t cap,const char *fmt,__va_list_struct *ap) {
-    if(cap) dst[0]=0;
-    int count=0;
-    while(*fmt) {
-        const char *str=fmt;
-        while (*fmt && *fmt!='%') fmt++;
-        if (fmt!=str) {
-            if(emit(file,dst,cap,count,str,fmt-str)) return -1;
-            count+=fmt-str;
-        }
-        if (!*fmt) break;
-        fmt++;
-        char pad=*fmt=='0'?'0':' ';
-        int width=0,wide=0;
-        while(*fmt>='0'&&*fmt<='9') {
-            width=width*10+*fmt++-'0';
-            if (width>4096) return -1;
-        }
-        while(*fmt=='l'||*fmt=='z') {wide=1;fmt++;}
-        if(!*fmt) return -1;
-        char c=*fmt++,buf[32],*end=buf+sizeof(buf);
-        int n;
-        unsigned long v=0;
-        if(c!='%') v=*(unsigned long*)__va_arg(ap,__va_gen_reg,8,8);
-        if(c=='s') {
-            str=v?(char*)v:"(null)";
-            n=strlen(str);
-        } else if(c=='%'||c=='c') {
-            *--end=c=='%'?'%':v;
-            str=end;n=1;
-        } else {
-            int neg=0;
-            unsigned base=10;
-            if (c=='d'||c=='i') {
-                long signed_value=wide?(long)v:(int)v;
-                neg=signed_value<0;
-                v=neg?0UL-(unsigned long)signed_value:(unsigned long)signed_value;
-            } else {
-                if (c=='p') wide=1;
-                if (!wide) v=(unsigned)v;
-                if (c=='x'||c=='X'||c=='p') base=16;
-                else if (c=='o') base=8;
-                else if (c!='u') return -1;
-            }
-            do {
-                *--end=(c=='X'?"0123456789ABCDEF":"0123456789abcdef")[v%base];
-                v/=base;
-            } while(v);
-            if (neg) *--end='-';
-            str=end;n=buf+sizeof(buf)-end;
-        }
-        if(pad=='0' && width>n && (c=='d'||c=='i') && *str=='-') {
-            if(emit(file,dst,cap,count++,str++,1)) return -1;
-            --n; --width;
-        }
-        while(width-->n) {
-            if(emit(file,dst,cap,count,&pad,1)) return -1;
-            count++;
-        }
-        if(emit(file,dst,cap,count,str,n)) return -1;
-        count+=n;
-    }
-    return count;
+    if(!file) return _vsnprintf(_out_buffer,dst,cap,fmt,ap);
+    struct print_stream s;
+    s.file=file;
+    s.used=s.failed=0;
+    int n=_vsnprintf(put_print,(char *)&s,0,fmt,ap);
+    flush_print(&s);
+    return s.failed?-1:n;
 }
 
 void debug_printf(const char *fmt,...) {

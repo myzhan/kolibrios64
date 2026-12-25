@@ -9746,3 +9746,9 @@ RDInfo 和 RDsave 共用 Docky 配置预置，避免首次写入改变预期空�
 KTCC 新增 sys/dir.h、sys/dirent.h 和 stdbool.h。使用内核工作目录和文件描述符接口，按批读取 1024 字节 UTF-8 记录，兼容短文件名。保留原版 DIR 内存快照，生成器复用 libc.obj 的读取、定位、关闭和 strerror 源码，按需链接。目录项约 4 KiB，大目录仍受进程私有内存限制，errno 仍为进程共享。
 
 移植 dir_example、string_test、strftime_test、abort_test。目录示例修正字符数组和资源释放，字符串示例纠正 memcpy 的源和目的并复制结尾零字节。时间用例汇总失败数并在失败时返回非零。生成器自检及双核 QEMU 的 check-ktcc-dir.py 通过，覆盖 32 次目录重开、50 条时间格式和截断、字符串复制及 abort 状态。未重打发布镜像，未跑本地全量回归。
+
+## 1219. KTCC 的 LP64 格式化输出与原版 stdio 示例
+
+沿用原版 libc.obj 的 format_print.c 解析器，按 x86-64 SysV 约定提取可变参数。新增 binary64 十进制转换，支持 f、e、g 及大写形式，恰好居中时向偶数舍入。宽度上限 4096，精度上限 1074。终端和文件分批输出，每批最多 512 字节，保留内嵌零。移入 limits.h 和 stdio_test.c。KTCC 与 C-- 编译器各 255032 字节，共用运行库使小程序约增加 11 KiB。
+
+生成器自检、宿主 12000 组有限浮点对比及 QEMU 格式化、原版 stdio 交互、线程、目录和基础编译专项通过。文件流用例在复用基础测试的虚拟机时超时，按用例要求独立启动临时 FAT32 虚拟机后通过。未重打发布镜像，未运行本地全量回归。上一版 CI 51791206127 的 large-window、ufmod、exfat、cmm-tools、ebr 仍需排查。

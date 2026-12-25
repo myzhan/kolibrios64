@@ -12,8 +12,16 @@ The compiler accepts C source files, include paths (`-I`), macro definitions
 into a native x86-64 K64APP01 executable. The target uses 64-bit pointers
 and longs. Its header set and C runtime cover a subset of the C library.
 See `include/` for the available calls. The runtime formats integers,
-characters, pointers and strings. Floating-point formatting, external
-libraries and the original 32-bit KX format are unsupported.
+characters, pointers, strings and binary64 values (`%f`, `%e`, `%g` and
+their uppercase variants). Field widths above 4096 and precisions above
+1074 return an error. External libraries and the original 32-bit KX format
+are unsupported.
+
+Compile the original stdio sample with
+`tcc -o /io.bin /kolibrios/develop/tcc/samples/stdio_test.c`.
+Run `term --exec /io.bin`. After printing its own source, it reads four
+lines. Enter one letter followed by Enter at each prompt. Expect
+`Tests passed: 3/3`.
 
 The compiler runs entirely inside the guest. `platform.c` hosts the original
 compiler using native file, memory and console services. `main.c` assigns
@@ -134,7 +142,7 @@ expects the same ordering and returns a matching record or a null pointer.
 
 Use `<stdio.h>` for console I/O and unbuffered files. The runtime supports
 read, write and append modes, update streams, byte offsets with `fseek`
-and `ftell`, and integer and string formatting. Relative paths are anchored
+and `ftell`, and integer, floating-point and string formatting. Relative paths are anchored
 at open time. Each transfer uses the saved path, so an open stream cannot
 follow a renamed file. Reopen streams after a volume change.
 

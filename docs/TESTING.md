@@ -2985,3 +2985,7 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 ### KTCC 目录与标准库示例
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-dir.py --bin-dir build/fasm2`。需要已组装的内核、RUN、TERM 和 KTCC。脚本在双核 QEMU 和临时 FAT32 盘上编译运行目录示例、字符串复制、时间格式化和 abort，检查终端文字及退出状态。额外的 ktcc-dir.c 检查小缓冲区、相对路径、空目录、长短文件名、跨批读取、目录定位、重复打开和删除。该脚本已加入 qemu-desktop。
+
+### KTCC 格式化输出
+
+运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子的 12000 个有限浮点数与系统 snprintf 逐字节对比。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译两个程序。一个检查参数传递、舍入、截断及含零字节的文件输出，另一个运行原版 stdio_test.c 并自动输入四行。该项已加入 qemu-desktop。

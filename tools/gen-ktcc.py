@@ -126,6 +126,11 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         code = (src.parent/'libc.obj/source'/name).read_text()
         return re.sub(r'^#include .*$', '', code, flags=re.M) + '\n'
 
+    # Reuse the original printf parser and integer conversion. Supply
+    # x86-64 varargs, uncapped field padding and exact binary64 conversion.
+    printer = (app/'format-print.c').read_text().replace(
+        '/* K64_FORMAT_NUMBER */',(app/'format-number.c').read_text())
+    runtime = runtime.replace('/* K64_FORMAT_PRINT */',printer+'\n#undef va_arg\n#undef bool\n#undef true\n#undef false\n')
     # Pop before invoking: a callback can register another callback.
     handlers = libc_source('stdlib/atexit.c').replace('NULL','0')
     handlers = handlers[:handlers.index('void __run_atexit()')] + """
@@ -231,10 +236,10 @@ int sprintf(char *,const char *,...);
         shutil.copyfile(app/'multithread_io.c',d/'multi.c')
         subprocess.run([d/'host','-Werror -Iinclude multi.c -o multi.bin'],cwd=d,check=True)
         verify('multi.bin')
-        for sample in ('abort_test','string_test','strftime_test'):
+        for sample in ('stdio_test','abort_test','string_test','strftime_test'):
             shutil.copyfile(app/(sample+'.c'),d/'sample.c')
             subprocess.run([d/'host','-Werror -Iinclude sample.c -o sample.bin'],cwd=d,check=True)
-            assert b'File exists' not in verify('sample.bin')
+            assert (b'File exists' in verify('sample.bin')) == (sample=='stdio_test')
         shutil.copyfile(app/'dir_example.c',d/'dir.c')
         subprocess.run([d/'host','-Werror -Iinclude dir.c -o dir.bin'],cwd=d,check=True)
         assert b'File exists' in verify('dir.bin')

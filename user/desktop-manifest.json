@@ -123,6 +123,8 @@
     "/KOLIBRIOS/DEVELOP/TCC/ABORT_TEST.C": "user/ktcc/abort_test.c",
     "/KOLIBRIOS/DEVELOP/TCC/STRING_TEST.C": "user/ktcc/string_test.c",
     "/KOLIBRIOS/DEVELOP/TCC/STRFTIME_TEST.C": "user/ktcc/strftime_test.c",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/LIMITS.H": "user/ktcc/include/limits.h",
+    "/KOLIBRIOS/DEVELOP/TCC/SAMPLES/STDIO_TEST.C": "user/ktcc/stdio_test.c",
     "/KOLIBRIOS/DEVELOP/TCC/DIR_EXAMPLE.C": "user/ktcc/dir_example.c",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/DIR.H": "user/ktcc/include/sys/dir.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/DIRENT.H": "user/ktcc/include/sys/dirent.h",
