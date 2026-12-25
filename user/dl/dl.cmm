@@ -108,6 +108,8 @@ void DownloadResult()
 void StartDownloading()
 {
     if (Downloading()) return;
+    // A malformed URL can fail before entering RESOLVE, even on retry.
+    notified_phase=0;
     relay_kind=0;
     if (dl_parse_url()) {
         start_ticks=dl_refresh_deadline();
@@ -186,6 +188,7 @@ void ProcessKeyPress()
     else if (scan==0x1c) ProcessButtonClick(BTN_START);
     else {
         phase=IDLE;
+        message=#ready_text;
         dl_edit(key);
         DrawWindow();
     }
@@ -195,8 +198,11 @@ void ProcessMouse()
 {
     int point=dl_press();
     int x=point & 65535, y=point>>16;
-    if (y>=19 && y<=44 && phase<RESOLVE && x>=15 && x<511) {
-        cursor=dl_position((x-15)/8);
+    if (y>=19 && y<=44 && (phase==IDLE || phase==FAILED) && x>=15 && x<511) {
+        // Restore edit-box focus after errors, as in EditBox_UpdateText.
+        phase=IDLE;
+        message=#ready_text;
+        cursor=dl_position(x<20 ? 0 : (x-20)/8);
         select_all=0;
         DrawWindow();
         return;

@@ -13,6 +13,7 @@ include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/events.inc'
 include '../common/disk.inc'
+include '../common/shared-memory.inc'
 include '../common/decimal.inc'
 
 virtual at 0x100600000
@@ -60,6 +61,25 @@ monitor_snapshot:
         mov     [r10+24],r8
         mov     [r10+32],r9
         pop     rax
+        ret
+
+; Sysmon only consumes the shared 18x18 work-area icons.
+cmm_icon_region:
+        push    rsi
+        mov     rsi,'ICONS18W'
+        xor     edx,edx
+        xor     r10d,r10d
+        mov     edi,PROCESS_REGION_OPEN
+        mov     eax,10
+        syscall
+        pop     rsi
+        test    rax,rax
+        js      .missing
+        cmp     rdx,rsi
+        jae     .done
+.missing:
+        xor     eax,eax
+.done:
         ret
 
 monitor_volume:

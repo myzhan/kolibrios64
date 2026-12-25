@@ -61,7 +61,7 @@ dl_bind dl_release, release_download, native
 dl_bind dl_relay_close, relay_close, native
 dl_bind dl_relay_pump, relay_pump, native
 dl_bind dl_begin, begin_download, native
-dl_bind dl_advance, advance_download, native
+dl_bind dl_advance, advance_with_status, native
 dl_bind dl_http_error, download_http_error, native
 dl_bind dl_unpack, unpack_zip, native
 dl_bind dl_open, open_result, native
@@ -170,3 +170,17 @@ show_folder:
         jmp     spawn
 .done:
         ret
+
+; follow_redirect in the shared HTTP client rejects the fifth Location.
+; Translate just that failure while the counter belongs to this request.
+advance_with_status:
+        call    advance_download
+        cmp     dword [phase],FAILED
+        jne     .done
+        cmp     dword [redirects],5
+        jb      .done
+        lea     rax,[redirect_limit]
+        mov     [message],rax
+.done:
+        ret
+redirect_limit db 'Too many redirects.',0
