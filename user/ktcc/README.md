@@ -18,8 +18,71 @@ libraries and the original 32-bit KX format are unsupported.
 The compiler runs entirely inside the guest. `platform.c` hosts the original
 compiler using native file, memory and console services. `main.c` assigns
 the RX and RW addresses and invokes TinyCC's ELF relocator. `ktcc.asm`
-contains the console entry point and the program startup template.
+contains the console entry point and includes the shared startup.inc template.
 `runtime.c` is compiled in the guest alongside the input sources.
+
+## Building the original driver example
+
+Run `python3 -B tools/gen-ktcc.py` from the repository root to regenerate
+TinyCC and the bundled DRV_TEST, Backy and BinClock applications. The host build of TinyCC
+compiles `user/drv_test/drv_test.c` from the original driver examples.
+The generator keeps the relocated code and data in `user/drv_test/core.inc`.
+The fasm2 wrapper supplies the 208-byte startup, with the CMDIPC64 marker
+at offset 24 and a direct call to the linked entry point. Run `drv_test`
+in CMD and press 1 for asm_drv or 2 for c_drv.dll.
+
+`<sys/ksys.h>` provides native driver handles and a six-field, 48-byte
+IOCTL descriptor. `<stdarg.h>` uses the x86-64 SysV calling convention.
+The runtime supports one byte of pushback, fgetpos/fsetpos, variadic
+printf wrappers and sscanf/vsscanf for integers, pointers, byte strings,
+characters and scansets. Floating-point and wide-character scans are
+unsupported.
+
+## Graphical C programs
+
+Compile either example in the guest terminal, then launch the resulting
+program from Run.
+
+```text
+tcc -o /clock.bin /kolibrios/develop/tcc/binclock.c
+tcc -o /gui.bin /kolibrios/develop/tcc/basic_gui.c
+```
+
+The first example uses the original newlib BinClock drawing code with
+`_ksys_get_time()` for packed BCD. The second comes from
+`programs/develop/ktcc/libc.obj/samples/basic_gui.c`. It uses the native
+client width and height, bounds the line buffer and consumes queued keys.
+Click either button or double-click a line to change the status text.
+
+`<sys/ksys.h>` includes the declarations in `<sys/gui.h>`. The linker
+adds the window implementation once if any input needs it. Coordinates
+within a window are relative to the client. The frame adds a 24-pixel
+title bar and the minimum client width is 128. The runtime handles up to
+256 buttons per process. It supports one window per program and a subset
+of the original styles and event masks. Thread records retain 64-bit
+addresses and report accumulated runtime cycles in `cpu_usage`.
+`debug_printf` writes up to 1024 bytes per call to the system debug log.
+
+## Dates and backups
+
+The guest treats the hardware clock as UTC. `<time.h>` provides a signed
+64-bit `time_t`, `time`, `mktime`, `difftime`, `gmtime`, `localtime` and
+their reentrant conversion variants. There are no timezone or daylight
+saving adjustments. For the original packed BCD layout use
+`_ksys_get_time()` and `_ksys_get_date()` from `<sys/ksys.h>`.
+
+The linker pulls in the original libc.obj C-locale `strftime` when
+the program references it, `asctime`, `ctime` or their reentrant variants.
+As in the original build, `%z`, `%Z` and `%s` remain literal. For elapsed
+time, `clock()` counts 100 Hz system ticks since boot. The native SDK
+also provides `_ksys_get_tick_count()` (low 32 bits) and
+`_ksys_get_ns_count()` (64-bit elapsed nanoseconds).
+
+Build the C port of Backy in the guest with
+`tcc -o /backup.bin /kolibrios/develop/tcc/backy.c`.
+Run `/backup.bin /sample.txt -o /archive` with an existing source and
+directory. The timestamped copy uses exclusive creation. A name collision
+returns status 13 and preserves the existing file.
 
 ## Strings and numbers
 
@@ -28,6 +91,13 @@ and tokenization. `<ctype.h>` classifies ASCII bytes. Use `strtol` or
 `strtoul` from `<stdlib.h>` to parse 64-bit numbers. Set `errno` to zero
 before parsing and check for `ERANGE` on overflow. Only integer conversions
 currently set `errno`.
+
+## Sorting and searching
+
+Use `qsort` and `bsearch` from `<stdlib.h>` with a comparator taking two
+`const void *` arguments. Both use 64-bit element counts and widths.
+The in-place heap sort needs no allocation and is unstable. Binary search
+expects the same ordering and returns a matching record or a null pointer.
 
 ## Standard I/O
 
@@ -131,3 +201,15 @@ the Free Software Foundation, 59 Temple Place - Suite 330,
 Boston, MA 02111-1307, USA.
 */
 ```
+
+## Console programs
+
+With a terminal attached, `<conio.h>` supplies `con_init`,
+`con_init_console_dll`, `con_printf`, `con_write_string`,
+`con_write_asciiz`, `con_cls`, `con_getch`, `con_gets` and
+`con_set_title`. Launch a compiled console program with
+`term --exec /test.bin`. Enter returns CR for single-key input and LF for
+line input. Line editing handles Backspace on individual bytes. Extended
+BIOS scan codes and console.obj cursor positioning are still unsupported.
+The terminal accepts OSC 0 and 2 captions up to 63 bytes and restores its
+own title when the child exits.

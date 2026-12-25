@@ -39,6 +39,8 @@ shell_bg        rd 1
 shell_bold      db 1
 shell_inverse   db 1
 shell_escape    db 1
+shell_osc_size  db 1
+shell_osc       rb WINDOW_TITLE_MAX+2
 shell_sgr_index db 1
 shell_sgr       rd 16
 row_bytes       rd 1
@@ -475,6 +477,8 @@ read_output:
         jne     start.exit
 .show_exit:
         mov     r14, rdx
+        call    shell_restore_caption
+        mov     byte [shell_escape],0
         mov     byte [finished], 1
         lea     rsi, [exit_prefix]
         lea     rax, [program_exit]

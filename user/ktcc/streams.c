@@ -2,10 +2,11 @@
    File reads/writes go directly to SYS_MUTATE. No user buffer needs a flush. */
 typedef struct K64File {
     unsigned flags;
-    int eof, error;
+    int eof, error, pushed; /* zero when empty, otherwise unsigned byte + 1 */
     long pos, generation;
     char path[];
 } FILE;
+typedef long fpos_t;
 enum { RD=1, WR=2, APP=4, CON=8 };
 static FILE console_in={RD|CON}, console_out={WR|CON}, console_err={WR|CON};
 FILE *stdin=&console_in, *stdout=&console_out, *stderr=&console_err;
@@ -52,7 +53,7 @@ FILE *fopen(const char *name,const char *mode) {
     memcpy(f->path+prefix,name,n+1);
     f->generation=k64_generation();
     f->flags=plus?(RD|WR):(m=='r'?RD:WR);
-    f->error=f->eof=0;
+    f->error=f->eof=f->pushed=0;
     f->pos=0;
     if(m=='w') {
         if(file_call(f,exclusive?5:36,"",0).status) goto failed;
@@ -83,15 +84,36 @@ int feof(FILE *f) { return f->eof; }
 int ferror(FILE *f) { return f->error; }
 void clearerr(FILE *f) { f->error=f->eof=0; }
 long ftell(FILE *f) { return f->flags&CON?-1:f->pos; }
+int fgetpos(FILE *f,fpos_t *pos) {
+    if(!f || !pos || (f->flags&CON)) return -1;
+    *pos=f->pos;
+    return 0;
+}
 int fseek(FILE *f,long delta,int whence) {
     if((f->flags&CON) || whence<0 || whence>2) return -1;
     long base=whence==0?0:whence==1?f->pos:file_size(f);
     if(base<0 || delta < -base || delta>0x7fffffffffffffffL-base) return -1;
     f->pos=base+delta;
-    f->eof=0;
+    f->eof=f->pushed=0;
     return 0;
 }
+int fsetpos(FILE *f,const fpos_t *pos) {
+    return f && pos ? fseek(f,*pos,0) : -1;
+}
 void rewind(FILE *f) { fseek(f,0,0); clearerr(f); }
+
+/* Like KTCC libc.obj, keep one virtual byte. The position always names
+   the next logical byte, including for ftell and SEEK_CUR. */
+int ungetc(int c,FILE *f) {
+    if(!f || !(f->flags&RD) || c==-1 || f->pushed) return -1;
+    if(!(f->flags&CON)) {
+        if(!f->pos) return -1;
+        --f->pos;
+    }
+    f->pushed=(unsigned char)c+1;
+    f->eof=0;
+    return (unsigned char)c;
+}
 
 static size_t transfer(FILE *f,void *buf,size_t size,size_t count,int writing) {
     if(!size || !count) return 0;
@@ -101,6 +123,14 @@ static size_t transfer(FILE *f,void *buf,size_t size,size_t count,int writing) {
     }
     if(!writing && f->eof) return 0;
     size_t done=0,bytes=size*count;
+    if(f->pushed) {
+        if(!writing) {
+            *(unsigned char *)buf=f->pushed-1;
+            if(!(f->flags&CON)) ++f->pos;
+            ++done;
+        }
+        f->pushed=0;
+    }
     while(done<bytes) {
         char *p=(char *)buf+done;
         size_t want=bytes-done;
@@ -131,7 +161,7 @@ static size_t transfer(FILE *f,void *buf,size_t size,size_t count,int writing) {
         if(r.bytes>want) { f->error=1; break; }
         done+=r.bytes;
         f->pos+=r.bytes;
-        if(!writing && r.status==1) { f->eof=1; break; }
+        if(!writing && r.status==1) { f->eof=done<bytes; break; }
         if(r.status || !r.bytes) { f->error=1; break; }
     }
     return done/size;

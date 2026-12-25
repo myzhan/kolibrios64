@@ -8969,7 +8969,7 @@ DL 支持 F2 另存为、F3 选择文件夹和传输中切换自动关闭。完�
 
 ## 1077. TinyPy 与 Small C
 
-- `tinypy /kolibrios/develop/tinypy/hello.py` 使用原版 VM 和四个编译器字节码模块。可导入本地源码，支持 sys、math、bitwise 和 file。单次加载上限 1 MiB，random、re、ksys、pygame 与 socket 尚未移植。重建方法见 `user/tinypy/README.md`。
+- `tinypy /kolibrios/develop/tinypy/hello.py` 使用原版 VM 和四个编译器字节码模块。可导入本地源码，支持 sys、math、bitwise、file、random、re、ksys、pygame 和 socket。图形示例、TCP、UDP 与窗口事件使用 K64 原生服务。IPv6 和网络实机回归仍待完成。重建方法见 `user/tinypy/README.md`。
 - `scc` 无参数时启动图形工作区，F5 编译，F6 运行。也可以在终端执行 `scc -o /demo.bin /kolibrios/develop/scc/example/example.c`。支持 K&R 函数定义及原示例的启动、结束标记。前端适配后交给系统内的 TinyCC 生成 K64APP01，其他内嵌汇编会报错。
 
 ## 1078. FAT32 格式化和 NetSurf 安装
@@ -9634,3 +9634,85 @@ Chess 修正初始摆位及长易位路径，支持鼠标选子、取消、将�
 按原版 std_modules/ksys 注册 10 个函数，覆盖调试板、系统配色、窗口、按钮、文字和输入。桌面“运行”中输入 `/programs/tinypy.bin --gui /kolibrios/develop/tinypy/clicker.py` 可启动上游示例。图形脚本直接拥有窗口，普通脚本仍由 TERM 承载。窗口装饰由桌面决定，绘制直接更新客户区，未模拟原版全部样式和绘制批处理。
 
 使用已有桌面盘快照和本批 TinyPy 生成临时 FAT32 测试盘。QEMU 的 check-tinypy.py 已验证示例计数 0、1、2 和窗口关闭，终端脚本的数学、随机数、正则、参数、异常和文件读写检查通过。按键字典与调试板输出尚未单独断言。未更新发布镜像。
+
+## 1203. TinyPy pygame 与图形示例
+
+TinyPy 现在提供原版 `pygame` 模块的 64 位原生子集。`pygame.init()`、`display.set_mode`、`display.flip`、`display.update`、`Surface.set_at`、`event.get`、`mouse.get_pos` 和 `time.get_ticks` 使用 K64 的窗口、BLIT、事件和单调时间服务。画布使用连续的 BGRX 缓冲，局部更新会裁剪到画布边界，像素坐标支持浮点输入并按整数截断。键盘事件映射为 SDL1 常量，鼠标按钮和窗口关闭事件也会转换为原版字典格式。
+
+随盘安装原版 `julia.py`、`vines.py` 和 `asteroid.py` 示例。Julia 和 Vines 以 `--gui` 启动后分别验证了分形绘制、逐段刷新、鼠标事件、方向键事件和关闭窗口。TinyPy 分词器增加了科学计数法扫描，保留十六进制字面量行为，因此 Vines 的 `1e-4` 条件与上游源码一致。
+
+专项命令如下：
+
+```sh
+python3 tests/stage2-desktop/check-tinypy.py --bin-dir build/fasm2
+```
+
+TinyPy 的 QEMU 专项通过，包括 Clicker、pygame、Julia、Vines、TCP 和 UDP 回环、脚本编译、导入、异常和文件操作。本次没有重建发布镜像，也没有运行全量内核回归。
+
+## 1204. Sysmon 资源显示和配置兼容
+
+对照原版 `programs/cmm/sysmon/sysmon.c` 和 `lib/gui/sensor.h`，恢复内存和磁盘已用比例的蓝色进度条、居中百分比和 CPU、内存、磁盘图标，修正可见磁盘数量。图标靠右放置以保留已有文字位置，资源不可用时显示纯文本。配置沿用原版 INI 写入，仅在缺少配置时读取旧的 `/SETTINGS/SYSMON.DAT`。单应用组装及 36 组比例检查通过。
+
+## 1205. TinyPy socket 模块
+
+TinyPy 已接入原版 `socket` 模块的 IPv4 TCP 子集。`socket.socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)` 返回带有 `connect`、`send`、`recv`、`status` 和 `close` 方法的对象，底层使用 K64 独立 TCP 流服务，避免复用下载器的进程默认连接。发送和接收保留短写入及二进制字符串语义，IPv4 文本地址在进入系统调用前校验四个十进制字节。IPv6 仍待继续补齐，当前没有在无网络设备的 QEMU 中宣称联网回归通过。
+
+socket 现在还支持 `SOCK_DGRAM` 的独立 UDP 端点、`sendto`、`recv` 和 `close`，以及 TCP `bind`、`listen` 和非阻塞 `accept`。UDP 的句柄通过额外的 64 位系统调用网关传入 R9，避免截断 K64 的网络 ABI。
+
+## 1206. TinyPy 专项夹具使用桌面镜像快照
+
+独立运行时从 `build/fs-v1/disk-desktop.img` 提取 FAT32 快照，按桌面清单覆盖 TinyPy 程序和示例。指定 `K64_TEST_DESKTOP_MANIFEST` 时直接使用套件固定的快照。清理无关应用中间文件后可以单独运行此测试。
+
+## 1207. TinyPy 导入和本机网络回环
+
+上游编码器将属性节点的点号当成模块名，导致 `import pygame.locals` 试图读取 `..py`。启动脚本在编译时将该导入绑定到已注册的 pygame 父模块，为脚本和导入模块提供指向自身的 `__dict__`。专项同时验证了 `from pygame.locals import K_UP`。
+
+修正 IPv4 解析重复消耗参数、TCP 状态和关闭时的 R10 传参，以及接收数据引用已释放内存的问题。使用内核事件等待 TCP 连接、监听和接收，UDP 支持连接指定对端及直接发送。QEMU 临时盘中已验证 127.0.0.1 上双端 TCP 和 UDP 传送带零字节的字符串。尚未验证外部联网或 IPv6。
+
+## 1208. DL 重定向和失败重试
+
+C-- 下载器在第 5 次重定向时报告 Too many redirects。失败后点击地址可继续编辑，重试清除旧错误，同一原因再次失败会重新通知。已通过单程序组装和宿主定向检查。
+
+## 1209. KTCC 标准库排序和二分查找
+
+原版 KTCC 的 qsort 使用全局比较器及 int 宽度。64 位运行库采用原地堆排序，比较器和 size_t 宽度保存在当前调用栈内，支持回调中嵌套排序。新增 bsearch，并在 stdlib.h 声明两项接口。
+
+生成器检查通过。宿主额外检查了 0 至 257 个三字节记录的排序、嵌套回调、首尾保护和查找。QEMU 使用临时桌面盘，在系统内以新 TCC 编译 ktcc-streams.c 并执行，64 位整数、重复值、命中、未命中、空数组和原有文件流断言通过。未更新发布镜像。
+
+## 1210. KTCC 运行库与原版 C 驱动示例
+
+新增 SysV x86-64 可变参数头文件、printf 系列包装、sscanf/vsscanf、单字节 ungetc 和 fgetpos/fsetpos。扫描支持整数、指针、字符、字符串、扫描集、字段宽度和跳过赋值，尚未覆盖浮点和宽字符。sys/ksys.h 使用 48 字节 IOCTL 描述符对接系统服务 144 至 146。
+
+DRV_TEST 恢复使用 drivers/examples/test/drv_test.c，除行尾空白外保留上游源码。tools/gen-ktcc.py 用宿主版 TinyCC 生成已重定位的 x86-64 代码和数据。fasm2 负责组装共用的 208 字节启动代码。预装 CMD 客户端在偏移 24 保留 CMDIPC64 标记并直接调用入口，普通 TCC 产物仍在此处存放入口地址。
+
+生成器 --check 通过。QEMU 临时盘内用新版 TCC 编译运行 ktcc-streams.c 通过。check-drv-test.py 验证 CMD 下无效选择、按名称加载 asm_drv、按路径加载 c_drv.dll 和重复加载，两种驱动都返回 43 + 532 = 575。本轮仅做定向验证，未更新发布镜像。
+
+## 1211. KTCC 时间接口与 Backy 的 C 移植
+
+time.h 使用有符号 64 位 time_t。新增 time、mktime、difftime、gmtime、localtime 和后两者的可重入版本。系统时钟按 UTC 解释，暂不区分时区和夏令时。sys/ksys.h 另提供原版 _ksys_get_time 和 _ksys_get_date 的 BCD 字段布局。
+
+Backy 从手写汇编迁回 C。保留原作者信息、英文帮助、-o 选项和时间戳文件名。参数处理改用受限长度的路径拼接，原 Backy_lib.h 的 int 0x40 整文件读取和保存改为 64 位 MUTATE_COPY_NEW，避免覆盖同名文件。源码随 TCC 安装到 /KOLIBRIOS/DEVELOP/TCC/BACKY.C。
+
+生成器 --check 通过。宿主以模拟 RTC 检查 BCD 输出和 1900 至 2399 年逐日往返转换。QEMU 内新版 TCC 编译运行 ktcc-streams.c 通过，覆盖纪元前一秒、2000 年闰日、2100 年平年、跨月归一化和越界时间。check-socket-tools.py 读回 FAT32，检查两种路径的备份时间戳与实际内容，check-drv-test.py 的两种驱动调用也通过。未跑全量回归或刷新发布镜像。
+
+## 1212. KTCC 日期格式化与 Tiny BASIC 联合验证
+
+生成器复用原版 libc.obj/source/time/strftime.c 的 C 区域设置实现，修正转换结果与结尾零字节刚好占满缓冲区时的判断。链接器只在程序引用 strftime、asctime、ctime 或对应可重入接口时编译此单元。原版未启用的 %z、%Z、%s 保留字面文本。clock 使用开机后 100 Hz 计数，同时提供原版 32 位 tick 和 64 位纳秒查询。
+
+Backy 使用 strftime 命名，QEMU 回读日期和备份内容通过。生成器检查验证了按需链接，系统内 KTCC 通过了跨年 ISO 周、闰日英文名称、时间戳字符串、缓冲区边界和计时测试。check-tinybas.py 新增系统内 Tiny BASIC 生成 C、KTCC 编译、终端运行和交互断言。测试输入 7 得到 100% RESULT 42，原有解释器与独立程序用例也通过。
+
+## 1213. 在 64 位系统内编译未修改的原版 TinyBasic.c
+
+KTCC 的 conio.h 已接入附属终端，支持初始化检查、标题、定长和零结尾文本输出、格式化输出、清屏、单键和带退格的行输入。终端识别 OSC 0 和 OSC 2 的标题指令，子进程结束后恢复 Terminal 标题。暂未覆盖 BIOS 扩展键、光标定位和全部 console.obj 功能。
+
+QEMU 中 check-ktcc.py --streams 通过，验证标题变更和恢复、键盘输入、退格、时间接口及 FAT32 文件内容。新增独立测试 python3 -B tests/stage2-desktop/check-ktcc-basic.py，默认读取相邻 kolibrios 仓库的 programs/develop/tinybasic/TinyBasic.c，可通过 --original 指定原版源文件。临时盘仅安装编译器、头文件、运行器、终端和测试输入。系统内编译原始 C 后执行脚本，逗号按列对齐输出 42，随后交互输入 print 8*9 得到 72。此测试未替换发行版的 TinyBasic，后者仍保留文件关联、越界检查和记录功能。
+
+## 1214. KTCC 按需链接图形接口，运行原版 C 时钟和窗口示例
+
+`tools/gen-ktcc.py` 使用原版 TinyCC 编译 BinClock，`user/ktcc/startup.inc` 提供与系统内编译器一致的 208 字节启动代码。原版 newlib_example 中的 32 位时钟中断改为 `_ksys_get_time()`，保留 BCD 拆分和绘制逻辑。MenuetLibC 示例独立保留在 `user/bcc_lib/menuet_clock.c`，仍由 `user/bcc_lib/generate.py` 生成。
+
+`<sys/ksys.h>` 通过 `<sys/gui.h>` 提供窗口、文字、数字、像素、矩形、线段、按钮、事件等待和鼠标接口。程序有未解析的图形函数时才链接 gui.c。线程信息取自 64 位系统的 PROCESS_SLOT_INFO，保留 64 位地址。cpu_usage 是累计周期数，和原版每秒周期数有差异。每个程序支持一个窗口、最多 256 个按钮，尚未覆盖所有窗口样式和事件过滤标志。
+
+`user/ktcc/basic_gui.c` 来自原版 libc.obj 示例，使用客户区尺寸并限制文本截断下标，收到键盘事件后取走按键。系统内可执行 `tcc -o /gui.bin /kolibrios/develop/tcc/basic_gui.c`，从运行对话框启动 `/gui.bin`。
+
+`python3 -B tools/gen-ktcc.py --check` 通过，空程序仅引入 ksys.h 时产物逐字节不变。QEMU 临时 FAT32 盘的 `check-bcc-lib.py` 验证了系统内编译、按键后两枚按钮响应、双击第二行的状态栏、关闭窗口和两个时钟的 BCD 图案与走时。系统内重编 BinClock 与预装版 38208 字节逐字节一致。TinyPy 专项复跑通过。未更新发布镜像，未跑全量回归。

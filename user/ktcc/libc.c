@@ -158,3 +158,49 @@ unsigned long long strtoull(const char *s,char **end,int base) {return strtoul(s
 int atoi(const char *s) {return strtol(s,0,10);}
 long atol(const char *s) {return strtol(s,0,10);}
 long long atoll(const char *s) {return strtol(s,0,10);}
+
+/* Keep comparator and record width on the stack so callbacks may sort
+ * another array. Byte swaps work for packed and unaligned records. */
+typedef int (*k64_compare)(const void *,const void *);
+static void swap_record(unsigned char *a,unsigned char *b,size_t width) {
+    while(width--) {
+        unsigned char c=*a;
+        *a++=*b;
+        *b++=c;
+    }
+}
+static void sift_down(unsigned char *base,size_t root,size_t count,
+                      size_t width,k64_compare compare) {
+    while(root<count/2) {
+        size_t child=root*2+1;
+        if(child+1<count && compare(base+child*width,base+(child+1)*width)<0)
+            child++;
+        if(compare(base+root*width,base+child*width)>=0) break;
+        swap_record(base+root*width,base+child*width,width);
+        root=child;
+    }
+}
+void qsort(void *data,size_t count,size_t width,k64_compare compare) {
+    unsigned char *base=data;
+    if(count<2 || !width || count>(size_t)-1/width) return;
+    for(size_t i=count/2;i>0;i--) sift_down(base,i-1,count,width,compare);
+    while(count>1) {
+        --count;
+        swap_record(base,base+count*width,width);
+        sift_down(base,0,count,width,compare);
+    }
+}
+void *bsearch(const void *key,const void *data,size_t count,size_t width,k64_compare compare) {
+    const unsigned char *base=data;
+    if(!width || count>(size_t)-1/width) return 0;
+    size_t lo=0,hi=count;
+    while(lo<hi) {
+        size_t mid=lo+(hi-lo)/2;
+        const void *record=base+mid*width;
+        int order=compare(key,record);
+        if(!order) return (void *)record;
+        if(order<0) hi=mid;
+        else lo=mid+1;
+    }
+    return 0;
+}

@@ -1,5 +1,6 @@
 """Check Backy on a writable volume and compare socket rows to a native probe."""
 import argparse
+from datetime import datetime
 import os
 from pathlib import Path
 import re
@@ -57,6 +58,8 @@ def check(art, bin_dir):
             backups = [e.name for e in fs.readdir(directory) if re.fullmatch(
                 re.escape(name)+r'_\d{4}\.\d\d\.\d\d_\d\d\.\d\d\.\d\d\.bak', e.name, re.I)]
             assert len(backups) == 1, (directory,backups)
+            # Reject malformed calendar fields even if the layout matches.
+            datetime.strptime(backups[0][len(name)+1:-4], '%Y.%m.%d_%H.%M.%S')
             assert fs.read(directory.rstrip('/')+'/'+backups[0]) == source.read_bytes()
         rows = list(struct.iter_unpack('<IBBHQ',fs.read('/observed.bin')))
         assert len(rows) == 2 and rows[0][-1] == rows[1][-1] > 0

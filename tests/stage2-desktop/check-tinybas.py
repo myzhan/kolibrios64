@@ -54,6 +54,8 @@ def check(work, bin_dir):
     disk, serial = work / 'desktop.img', work / 'serial.log'
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TINYBAS.BIN', '/PROGRAMS/TERM.BIN')}
+    manifest.update({p: v for p, v in files.items()
+                     if p == '/PROGRAMS/TCC.BIN' or '/TCC/INCLUDE/' in p})
     source = (b'10 PRINT "NUMBER?"\r\n20 INPUT A\r\n30 LET A=A*6\r\n40 GOSUB 100\r\n'
               b'50 END\r\n100 IF A>0 THEN PRINT "100% RESULT ",A\r\n110 RETURN')
     for name, data in (('A.BAS', source), ('B.BAS', b'10 PRINT 1/0\n20 END\n')):
@@ -92,6 +94,18 @@ def check(work, bin_dir):
             line(ui, 'Saved /a.bas.' + suffix)
             line(ui, '[Program exited] Status 0')
             ui.key('esc')
+        # Verify the C output using the guest compiler and its own stdio,
+        # independently of both host clang and Tiny BASIC's native emitter.
+        run(ui, '-o /fromc.bin /a.bas.c', program='tcc ')
+        line(ui, 'TCC: /fromc.bin')
+        line(ui, '[Program exited] Status 0')
+        ui.key('esc')
+        run(ui, '/fromc.bin', program='term --exec ')
+        line(ui, 'NUMBER?')
+        answer(ui, '7')
+        line(ui, '100% RESULT 42')
+        line(ui, '[Program exited] Status 0')
+        ui.key('esc')
         run(ui, '/b.bas')
         line(ui, 'Runtime error: Divide by zero, line label 10')
         line(ui, '[Program exited] Status 14')

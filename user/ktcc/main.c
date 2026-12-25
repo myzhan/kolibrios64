@@ -136,6 +136,15 @@ static const char *canonical(const char *src,char *dst) {
     return dst;
 }
 
+static int link_optional(TCCState *s,const char *const *names,const char *source) {
+    for(;*names;names++) {
+        int index=find_elf_sym(symtab_section,*names);
+        if(index && ((ElfW(Sym)*)symtab_section->data)[index].st_shndx==SHN_UNDEF)
+            return tcc_compile_string(s,source);
+    }
+    return 0;
+}
+
 int compiler_main(const char *cmd,int cmm) {
     TCCState *s=tcc_new();
     s->output_type=TCC_OUTPUT_OBJ;
@@ -207,6 +216,11 @@ int compiler_main(const char *cmd,int cmm) {
         tcc_close();
     }
     if(tcc_compile_string(s,runtime_source)) return 1;
+    /* Link optional libc units only when the input has an unresolved
+       reference. Keep the formatter out of small C and C-- executables. */
+    static const char *const date_symbols[]={"strftime","asctime","asctime_r","ctime","ctime_r",0};
+    if(link_optional(s,date_symbols,timefmt_source) ||
+       link_optional(s,gui_symbols,gui_source)) return 1;
     emit_native(s,dest,cmm);
     return 0;
 }

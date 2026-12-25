@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import tempfile
+import time
 from types import SimpleNamespace
 
 from fixture_manifest import fixture_manifest
@@ -84,13 +85,55 @@ def clock(ui, name):
     print('PASS',name,'RTC bits, decimal digits, heading and clock ticks')
 
 
+def basic_gui(ui, compile_command, line):
+    compile_command('tcc -o /gui.bin /demo.c')
+    line('TCC: /gui.bin')
+    line('[Program exited] Status 0')
+    ui.key('esc')
+    run(ui,'/gui.bin')
+
+    def status(frame, text):
+        # Sample the gradient separately on each row of the status bar.
+        for row in range(9):
+            start=3*((40+24+385+row)*1024+20)
+            bg=frame[start-6:start-3]
+            for i,c in enumerate(text):
+                bits=font[9*ord(c)+row]
+                for col in range(6):
+                    p=start+3*(6*i+col)
+                    if (frame[p:p+3]!=bg)!=bool(bits&(1<<col)):
+                        return False
+        return True
+
+    ui.wait('initial status',lambda f:status(f,'Program running'))
+    ui.key('a')
+    ui.click(45,104)
+    ui.wait('button 10',lambda f:status(f,'POP pressed'))
+    ui.click(145,104)
+    ui.wait('button 11',lambda f:status(f,'UNLOCK pressed'))
+    ui.move(62,143)
+    for state in (1,0,1,0):
+        setup['DESKTOP']['runtime']['monitor'](ui.art,f'mouse_button {state}')
+        time.sleep(.08)
+    text='click on str(1), clip slot(8)'
+    ui.wait('double click on second line',lambda f:status(f,text))
+    ui.click(596,52)
+    ui.wait('close GUI',lambda f:not status(f,text))
+    print('PASS KTCC basic_gui thread geometry, keyboard, buttons and double click')
+
+
 def check(work,bin_dir):
     builder=runpy.run_path(str(root/'tools/build-fat32-image.py'))
     files=fixture_manifest(builder,root/'user/desktop-manifest.json')
     apps=('RUN','TERM','KOLIBRIOS_LIB','BCC_HELLO','BINCLOCK','MENUET_CLOCK')
     names=[f'/PROGRAMS/{app}.BIN' for app in apps]
+    names.append('/PROGRAMS/TCC.BIN')
+    names.extend(p for p in files if '/TCC/INCLUDE/' in p)
+    names.append('/KOLIBRIOS/DEVELOP/TCC/BINCLOCK.C')
     disk=work/'desktop.img'
-    disk.write_bytes(builder['build_image'](manifest={p:files[p] for p in names},include_roms=False)[0])
+    manifest={p:files[p] for p in names}
+    manifest['/DEMO.C']=files['/KOLIBRIOS/DEVELOP/TCC/BASIC_GUI.C']
+    disk.write_bytes(builder['build_image'](manifest=manifest,include_roms=False)[0])
     runner=setup['RUNNER']
     esp=runner['make_esp'](str(work),str(bin_dir))
     opts=SimpleNamespace(qemu='qemu-system-x86_64',mem=128,cpu='qemu64,+popcnt',
@@ -98,10 +141,19 @@ def check(work,bin_dir):
     argv=runner['qemu_argv'](opts,str(work),esp)
     with subprocess.Popen(argv,cwd=work) as proc:
         try:
-            ui=setup['DESKTOP']['Desktop'](work)
+            compiler=runpy.run_path(str(HERE/'check-ktcc.py'))
+            ui,compile_command,line,binary=compiler['compiler_session'](work,disk)
             ui.wait('boot',lambda _:'K64-FOUNDATION-OK' in (work/'serial.log').read_text())
+            basic_gui(ui,compile_command,line)
             clock(ui,'binclock')
             clock(ui,'menuet_clock')
+            compile_command('tcc -o /test.bin /kolibrios/develop/tcc/binclock.c')
+            line('TCC: /test.bin')
+            line('[Program exited] Status 0')
+            ui.key('esc')
+            # Host and guest link the same units at the same virtual addresses.
+            assert binary()==(root/files['/PROGRAMS/BINCLOCK.BIN']).read_bytes()
+            clock(ui,'/test.bin')
             lib_example(ui)
             hello(ui)
         finally:

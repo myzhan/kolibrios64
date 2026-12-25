@@ -1,85 +1,85 @@
-// Shared clock from programs/develop/libraries/{newlib_example,menuetlibc_example}/main.c.
-// The MenuetLibC sample labels the client and polls after a delay. The newlib
-// version uses the title bar and a timed event wait.
-extern long native_call(long,long,long,long,long);
-extern long key_event(void);
-extern void present(int,int);
-extern const unsigned char *glyphs(void);
-extern unsigned frame[] __attribute__((visibility("hidden")));
-#define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
-enum { B_SZ=10, WIDTH=128, HEIGHT=30+(B_SZ+2)*4+16 };
+// programs/develop/libraries/newlib_example/main.c with native RTC access.
+#include <sys/ksys.h>
 
-static void bar(int x,int y,int w,int h,unsigned color) {
-    for (int j=y;j<y+h;j++)
-        for (int i=x;i<x+w;i++) frame[j*WIDTH+i]=color;
+#define B_SZ  10
+
+static char* title = "BinClock";
+
+static void draw_small_box(int x, int y, int is_on)
+{
+   _ksys_draw_bar(x, y, B_SZ, B_SZ, is_on ? 0xFF0000 : 0x103000);
 }
 
-static void write_text(int x,int y,const char *s) {
-    const unsigned char *font=glyphs();
-    while (*s) {
-        const unsigned char *g=font+9*(unsigned char)*s++;
-        for (int j=0;j<9;j++)
-            for (int i=0;i<6;i++)
-                if (g[j]&(1<<i)) frame[(y+j)*WIDTH+x+i]=0xffffff;
-        x+=6;
+static void draw_box_group(int x, int y, int num)
+{
+    int i, j;
+    char buf[2];
+    buf[0] = (num&(1+2+4+8))+'0';
+    buf[1] = '\0';
+    for(i = 0; i < 4; i++) {
+        j = (B_SZ+2)*i;
+        draw_small_box(x,y+((B_SZ+2)*i),num & (1<<(3-i)) ? 1 : 0);
     }
+    _ksys_draw_bar(x, y+((B_SZ+2)*4),B_SZ,B_SZ, 0x800000);
+    _ksys_draw_text(buf, x+2, y+((B_SZ+2)*4)+3, 1, 0xFFFFFF);
 }
 
-static void draw_small_box(int x,int y,int is_on) {
-    bar(x,y,B_SZ,B_SZ,is_on?0xff0000:0x103000);
+static void draw_bcd_num(int x,int y,int num)
+{
+    int v1, v2;
+    v1 = (num>>4)&(1+2+4+8);
+    v2 = num&(1+2+4+8);
+    draw_box_group(x, y, v1);
+    draw_box_group(x+B_SZ+2, y ,v2);
 }
 
-static void draw_box_group(int x,int y,int num) {
-    char buf[2]={(char)('0'+num),0};
-    for (int i=0;i<4;i++) draw_small_box(x,y+(B_SZ+2)*i,num&(1<<(3-i)));
-    bar(x,y+(B_SZ+2)*4,B_SZ,B_SZ,0x800000);
-    write_text(x+2,y+(B_SZ+2)*4+3,buf);
-}
-
-static void draw_bcd_num(int x,int y,unsigned num) {
-    draw_box_group(x,y,(num>>4)&15);
-    draw_box_group(x+B_SZ+2,y,num&15);
-}
-
-static unsigned bcd(unsigned binary) {
-    return (binary/10)*16+binary%10;
-}
-
-static void draw_hms(int x,int y) {
-    // SYSTEM_TIME returns binary HH:MM:SS, replacing int 0x40's packed BCD.
-    long t=OS(13,3,0,0,0);
-    if (t<0) return;
-    draw_bcd_num(x,y,bcd((t>>16)&255));
+static void draw_hms(int x,int y)
+{
+    unsigned t;
+    int h, m, s;
+    t = _ksys_get_time().val;
+    s = (t & 0x00FF0000)>>16;
+    m = (t & 0x0000FF00)>>8;
+    h = (t & 0x000000FF);
+    draw_bcd_num(x,y,h);
     x+=((B_SZ+2)<<1)+2;
-    draw_bcd_num(x,y,bcd((t>>8)&255));
+    draw_bcd_num(x,y,m);
     x+=((B_SZ+2)<<1)+2;
-    draw_bcd_num(x,y,bcd(t&255));
+    draw_bcd_num(x,y,s);
 }
 
-static void paint(void) {
-    bar(0,0,WIDTH,HEIGHT,0x80);
-#ifdef MENUETLIBC
-    write_text(3,3,"BinClock");
-#endif
-    bar(20,26,(B_SZ+2)*6+4+2,4+(B_SZ+1)*4+2,0);
+static void draw_h(void)
+{
+    draw_hms(22, 28);
 }
 
-int example_main(void) {
-    if (OS(13,31,WIDTH|(HEIGHT<<16),100|(100<<16),0)<0) return 1;
-    OS(13,35,"BinClock",8,0);
-    OS(13,72,1,0,0);
+static void paint(void)
+{
+    _ksys_start_draw();
+    _ksys_create_window(100, 100, 40+((B_SZ+2)*6)+4,30+((B_SZ+2)*4)+16, title, 0x80, 0x13);
+    _ksys_draw_bar(20, 26, ((B_SZ+2)*6)+4+2,4+((B_SZ+1)*4)+2, 0);
+    draw_h();
+    _ksys_end_draw();
+}
+
+int main(void)
+{
+    int i;
     paint();
-    for (;;) {
-        draw_hms(22,28);
-        present(WIDTH,HEIGHT);
-#ifdef MENUETLIBC
-        OS(10,4,20,0,0);
-        long event=OS(15,1|16|2048,0,0,0);
-#else
-        long event=OS(15,1|16|2048,20,0,0);
-#endif
-        if (event<0 || (event&16)) return 0;
-        if (event&1) key_event();
-        if (event&2048) paint();
+
+    for(;;) {
+        i = _ksys_wait_event_timeout(20);
+        draw_h();
+        switch(i) {
+            case 1:
+                paint();
+                continue;
+            case 2:
+                _ksys_get_key();
+                continue;
+            case 3:
+                if (_ksys_get_button() == 1) return 0;
+                continue;
+        }
     }
 }

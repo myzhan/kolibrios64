@@ -78,8 +78,17 @@ def streams(art):
     line('[Program exited] Status 0')
     ui.key('esc')
     run('term --exec /stream.bin')
+    line('input now')
+    def caption(title):
+        ui.wait(title, lambda frame: any(
+            session['runtime']['caption_at'](frame,title,x-4,y-30)
+            for x,y in ((204,234),(332,354),(332,350))))
+    caption('KTCC Console')
+    for key in ('7','a','x','backspace','b','ret'):
+        ui.key(key)
     line('stdio OK')
     line('[Program exited] Status 0')
+    caption('Terminal')
     disk = Fat32((art/'disk.img').read_bytes())
     assert disk.read('/KSTREAM.BIN') == b'file -007 XYZ\n\xff'
     assert all(e.name.upper()!='KSTREAM.TMP' for e in disk.root())

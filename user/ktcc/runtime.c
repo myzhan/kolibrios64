@@ -151,6 +151,13 @@ static int render(FILE *file,char *dst,size_t cap,const char *fmt,__va_list_stru
     return count;
 }
 
+void debug_printf(const char *fmt,...) {
+    char text[1025];
+    __va_list_struct ap;
+    __va_start(&ap,__builtin_frame_address(0));
+    int n=render(0,text,sizeof(text),fmt,&ap);
+    if(n>0) k64_call(13,39,(long)text,n>1024?1024:n,0);
+}
 int printf(const char *fmt,...) {
     __va_list_struct ap;
     __va_start(&ap,__builtin_frame_address(0));
@@ -165,4 +172,40 @@ int snprintf(char *dst,size_t cap,const char *fmt,...) {
     __va_list_struct ap;
     __va_start(&ap,__builtin_frame_address(0));
     return render(0,dst,cap,fmt,&ap);
+}
+
+int vprintf(const char *fmt,__va_list_struct *ap) {
+    return render(stdout,0,0,fmt,ap);
+}
+int vfprintf(FILE *file,const char *fmt,__va_list_struct *ap) {
+    return render(file,0,0,fmt,ap);
+}
+int vsnprintf(char *dst,size_t cap,const char *fmt,__va_list_struct *ap) {
+    return render(0,dst,cap,fmt,ap);
+}
+int vsprintf(char *dst,const char *fmt,__va_list_struct *ap) {
+    return render(0,dst,(size_t)-1,fmt,ap);
+}
+int sprintf(char *dst,const char *fmt,...) {
+    __va_list_struct ap;
+    __va_start(&ap,__builtin_frame_address(0));
+    return vsprintf(dst,fmt,&ap);
+}
+
+/* K64_DRIVER_TYPES */
+ksys_drv_hand_t _ksys_load_driver(const char *name) {
+    long id=k64_call(13,144,(long)name,0,0);
+    return id>0?id:0;
+}
+ksys_drv_hand_t _ksys_load_driver_opt(const char *path,const char *args) {
+    long id=k64_call(13,145,(long)path,(long)args,0);
+    return id>0?id:0;
+}
+int _ksys_driver_control(ksys_ioctl_t *io) {
+    return k64_call6(13,146,(long)io,0,0,0,0).status;
+}
+int _ksys_work_driver(ksys_ioctl_t *io) {
+    if(!io) return -1;
+    Transfer r=k64_call6(13,146,(long)io,0,0,0,0);
+    return r.status || r.bytes!=io->out_data_size ? -1 : 0;
 }

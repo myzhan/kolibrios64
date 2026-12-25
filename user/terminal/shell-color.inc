@@ -66,11 +66,25 @@ shell_escape_byte:
         xor     eax,eax
         rep stosd
         ret
+; Accept complete OSC 0/2 captions terminated with BEL or ESC backslash.
+; Discard an overlong or malformed command through its terminator.
 .osc:
         cmp     al,7
         je      .osc_finish
         cmp     al,27
-        jne     .done
+        je      .osc_escape
+        cmp     al,32
+        jb      .osc_drop
+        cmp     al,127
+        je      .osc_drop
+        movzx   ecx,byte [shell_osc_size]
+        cmp     ecx,WINDOW_TITLE_MAX+2
+        jae     .osc_drop
+        lea     rdi,[shell_osc]
+        mov     [rdi+rcx],al
+        inc     byte [shell_osc_size]
+        ret
+.osc_escape:
         mov     byte [shell_escape],SHELL_OSC_END
         ret
 .osc_end:
@@ -78,11 +92,31 @@ shell_escape_byte:
         je      .osc_finish
         cmp     al,7
         je      .osc_finish
+.osc_drop:
+        mov     byte [shell_osc_size],255
+        jmp     .osc_wait
 .osc_start:
+        mov     byte [shell_osc_size],0
+.osc_wait:
         mov     byte [shell_escape],SHELL_OSC
         ret
 .osc_finish:
         mov     byte [shell_escape],0
+        movzx   edx,byte [shell_osc_size]
+        sub     edx,2
+        cmp     edx,WINDOW_TITLE_MAX
+        ja      .done
+        cmp     word [shell_osc],'0;'
+        je      .caption
+        cmp     word [shell_osc],'2;'
+        jne     .done
+.caption:
+        push    rsi
+        lea     rsi,[shell_osc+2]
+        mov     edi,SYSTEM_WINDOW_TITLE
+        mov     eax,SYS_SYSTEM
+        syscall
+        pop     rsi
         ret
 .final:
         mov     byte [shell_escape],0
@@ -228,3 +262,7 @@ shell_escape_byte:
         je      .fg
         jmp     .bg
 .levels db 0,95,135,175,215,255
+
+shell_restore_caption:
+        set_native_caption terminal_caption
+        ret
