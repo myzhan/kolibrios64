@@ -123,6 +123,12 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     (d/'bindings.inc').write_text('static const char cmm_bindings[] = '+json.dumps(bindings)+';')
     # Use the matching x86-64 va_list layout from this exact compiler revision.
     lib = (src/'lib/libtcc1.c').read_text(encoding='latin1')
+    # The x86-64 backend emits these calls for unsigned 64-bit conversions.
+    conversions=lib[lib.index('typedef int Wtype;'):lib.index("/* XXX: we don't support several builtin")]
+    first=lib.index('float __floatundisf(')
+    conversions+=lib[first:lib.index('long long __fixsfdi',first)]
+    conversion_names=re.findall(r' (__floatundi\w+|__fixuns\w+) *\(',conversions)
+    assert len(conversion_names)==6
     first = lib.index('enum __va_arg_type {')
     varargs = lib[first:lib.index('#endif /* __x86_64__ */',first)]
     runtime = (app/'runtime.c').read_text().replace('/* TCC_VARARGS */',varargs)
@@ -242,6 +248,9 @@ int sprintf(char *,const char *,...);
     (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
                                  'static const char directory_source[] = '+json.dumps(directory)+';\n'
+                                 'static const char conversion_source[] = '+json.dumps(conversions)+';\n'
+                                 'static const char *const conversion_symbols[] = {'+
+                                 ','.join(map(json.dumps,conversion_names))+',0};\n'
                                  'static const char pipe_source[] = '+json.dumps(pipe_source)+';\n'
                                  'static const char *const pipe_symbols[] = {'+
                                  ','.join(map(json.dumps,pipe_names))+',0};\n'
@@ -293,7 +302,7 @@ int sprintf(char *,const char *,...);
         shutil.copyfile(app/'multithread_io.c',d/'multi.c')
         subprocess.run([d/'host','-Werror -Iinclude multi.c -o multi.bin'],cwd=d,check=True)
         verify('multi.bin')
-        for sample in ('pipe','consoleio','math_test','libc_test','stdio_test','abort_test','string_test','strftime_test'):
+        for sample in ('defgen','shell_test','file_io','pipe','consoleio','math_test','libc_test','stdio_test','abort_test','string_test','strftime_test'):
             shutil.copyfile(app/(sample+'.c'),d/'sample.c')
             subprocess.run([d/'host','-Werror -Iinclude sample.c -o sample.bin'],cwd=d,check=True)
             assert (b'File exists' in verify('sample.bin')) == (sample=='stdio_test')

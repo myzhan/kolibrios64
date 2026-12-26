@@ -110,6 +110,8 @@ app_h_console:
         call    app_task_yield
         jmp     .resolve
 .attached:
+        mov     rdx, [r13 + task_pid]
+        mov     [r12 + CPU_FRAME_RDX], rdx
         mov     eax, CONSOLE_ATTACHED
         jmp     .out
 .owner:

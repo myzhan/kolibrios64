@@ -5,6 +5,18 @@
 #define CLOSE(a,b) assert(fabs((a)-(b))<1e-12)
 typedef union { double d; unsigned long bits; } Number;
 int main(void) {
+    volatile unsigned long long u=0x8000000000000800ULL;
+    volatile float f=(float)u;
+    volatile double d=(double)u;
+    volatile long double x=(long double)u;
+    assert((unsigned long long)f==0x8000000000000000ULL);
+    assert((unsigned long long)d==u && (unsigned long long)x==u);
+    u=~0ULL;
+    x=(long double)u;
+    assert((unsigned long long)x==u);
+    f=1.75f; d=1234.875; x=.5L;
+    assert((unsigned long long)f==1 && (unsigned long long)d==1234 &&
+           (unsigned long long)x==0);
     Number tiny,inf,nan,z;
     tiny.bits=1;
     inf.bits=0x7ff0000000000000UL;

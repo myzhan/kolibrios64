@@ -300,3 +300,28 @@ _ksys_posix_read on fd[0] and _ksys_posix_write on fd[1]. Check for
 short transfers and close each end with _ksys_posix_close. Errors
 return -1. Only zero flags are supported. See pipe.c for a threaded
 example and consoleio.c for ANSI terminal colors.
+
+## Shell and file I/O
+
+Compile shell_test.c from /kolibrios/develop/tcc/samples and run it with
+`term --exec`. Enter a line, then press a key. The public shell_api.h
+calls use the native console channel. shell_get_pid returns the terminal
+owner's PID, or zero when detached. shell_exit flushes output. Returning
+from main releases the channel.
+
+The file_io.c sample accepts a directory (default /). It creates
+testfile.txt and large_test_file.bin exclusively and removes its own files
+on normal exit. The default block test writes 131585 bytes. The optional
+second argument --5g requests the upstream 5 GiB workload. FAT32 cannot
+store a file that large and the test can exhaust free space.
+
+## Native libraries
+
+Include <sys/ksys.h> and open a native K64LIB module with _ksys_dlopen.
+The returned ksys_dll_t array lists named exports in ordinal order and
+ends with a null name. Cast _ksys_dlsym's result to the export's native
+function signature. Call _ksys_dlclose once all threads have finished
+using the addresses and names. The table belongs to the caller until then.
+
+Compile samples/defgen.c and run it with two arguments, for example
+`/lib/unicode.k64 /unicode.def`. The destination must be a new file.

@@ -34,6 +34,11 @@ def check(work, bin_dir):
                 or p in ('/PROGRAMS/RUN.BIN','/PROGRAMS/TERM.BIN','/PROGRAMS/TCC.BIN')}
     sample='/KOLIBRIOS/DEVELOP/TCC/SAMPLES/STDIO_TEST.C'
     manifest[sample]=manifest['/I.C']=files[sample]
+    manifest['/LIB/UNICODE.K64']=files['/LIB/UNICODE.K64']
+    manifest['/D.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/DEFGEN.C']
+    manifest['/U.C']=HERE/'ktcc-dll.c'
+    manifest['/H.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/SHELL_TEST.C']
+    manifest['/F.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/FILE_IO.C']
     manifest['/L.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/LIBC_TEST.C']
     manifest['/S.C']=HERE/'ktcc-scan.c'
     manifest['/M.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/MATH_TEST.C']
@@ -44,13 +49,43 @@ def check(work, bin_dir):
     art = work/'vm'
     with setup['machine'](art,bin_dir,disk,pcie=True):
         ui,run,line,_ = ktcc['compiler_session'](art,disk)
-        for stem in ('x','m','l','s','p','i'):
+        for stem in ('u','d','h','f','x','m','l','s','p','i'):
             run(f'tcc -o /{stem}.bin /{stem}.c')
             line(f'TCC: /{stem}.bin')
             line('[Program exited] Status 0')
             ui.key('esc')
-            run(f'term --exec /{stem}.bin')
-            if stem=='x':
+            args=' /lib/unicode.k64 /u.def' if stem=='d' else ''
+            run(f'term --exec /{stem}.bin'+args)
+            if stem=='u':
+                line('DLL OK')
+                line('[Program exited] Status 0')
+                print('PASS native module lookup, indirect calls and repeated close')
+            elif stem=='d':
+                line('[Program exited] Status 0')
+                expected=(b'LIBRARY unicode.k64\n\nEXPORTS\nutf8.count_codepoints\n'
+                          b'utf8.count_graphemes\nutf8.is_valid_char\nutf8.validate\n')
+                assert ktcc['Fat32'](disk.read_bytes()).read('/U.DEF')==expected
+                print('PASS original defgen.c export order and names')
+            elif stem=='h':
+                line('SHELL PID=')
+                line('Type a string')
+                for key in ('a','b','backspace','c','ret'):
+                    ui.key(key)
+                line('You typed: ac')
+                line('Press any key')
+                ui.key('k')
+                line('You pressed: k')
+                line('[Program exited] Status 0')
+                print('PASS original shell_test.c with foreground PID and edited input')
+            elif stem=='f':
+                line('[Program exited] Status 0')
+                line('TEST: OK!')
+                line('Read string: LIBC_LARGE_FILE_TEST_PASSED')
+                line('=== TEST SUCCESSFUL!')
+                entries=ktcc['Fat32'](disk.read_bytes(),long_names=True).readdir()
+                assert not {'testfile.txt','large_test_file.bin'} & {e.name.lower() for e in entries}
+                print('PASS original file_io.c with append, block transfers, seek and cleanup')
+            elif stem=='x':
                 line('math OK')
                 line('[Program exited] Status 0')
                 print('PASS all 31 math functions, x87 control word and binary64 edge cases')

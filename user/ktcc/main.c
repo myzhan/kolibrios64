@@ -254,7 +254,8 @@ int compiler_main(const char *cmd,int cmm) {
        link_optional(s,date_symbols,timefmt_source) ||
        link_optional(s,pipe_symbols,pipe_source) ||
        link_optional(s,math_symbols,math_source) ||
-       link_optional(s,gui_symbols,gui_source)) return 1;
+       link_optional(s,gui_symbols,gui_source) ||
+       link_optional(s,conversion_symbols,conversion_source)) return 1;
     emit_native(s,dest,cmm);
     return 0;
 }

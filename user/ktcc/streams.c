@@ -14,6 +14,11 @@ typedef struct { long status; size_t bytes; } Transfer;
 extern Transfer k64_call6(long,long,long,long,long,long,long);
 extern long k64_generation(void);
 
+unsigned shell_get_pid(void) {
+    Transfer info=k64_call6(14,2,0,0,0,0,0);
+    return info.status==1 && info.bytes<=0xffffffffUL?(unsigned)info.bytes:0;
+}
+
 static Transfer file_call(FILE *f,long op,const void *buf,size_t length) {
     /* R9 is a byte offset only for positioned I/O. GET_BDFE uses it
        for filename encoding and rejects a current position above 3. */

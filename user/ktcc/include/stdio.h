@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdarg.h>
 typedef long fpos_t;
+#define FILENAME_MAX 4096
 #define EOF (-1)
 #define SEEK_SET 0
 #define SEEK_CUR 1
