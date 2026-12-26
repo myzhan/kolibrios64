@@ -287,3 +287,16 @@ The error variable errno is shared across threads.
 
 The same folder includes strftime_test.c, string_test.c and abort_test.c.
 The last example deliberately terminates with status 1.
+
+## Math and pipes
+
+Include <math.h> for the 31 math functions used by math_test.c and the
+math regression suite. KTCC links the implementation on demand. Very
+large trigonometric arguments can lose precision with x87. Full errno
+and floating-point environment handling are still incomplete.
+
+Include <sys/ksys.h> and call _ksys_posix_pipe2(fd, 0). Use
+_ksys_posix_read on fd[0] and _ksys_posix_write on fd[1]. Check for
+short transfers and close each end with _ksys_posix_close. Errors
+return -1. Only zero flags are supported. See pipe.c for a threaded
+example and consoleio.c for ANSI terminal colors.

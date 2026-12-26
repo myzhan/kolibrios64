@@ -986,7 +986,7 @@ KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行�
 
 ## 线程通信与 Thread Info
 
-`python3 -B tests/stage2-desktop/check-ktcc-thread.py --bin-dir build/fasm2` 启动双核 QEMU，在临时 FAT32 盘内用 KTCC 编译五个原版 C 示例和两个专项用例。检查正常返回、exit 逆序执行及回调内新注册、NDEBUG 禁止求值、断言失败信息与退出状态。终端检查 futex 等待和唤醒、15 个写线程完成计数、自定义栈边界与退出复用。桌面检查对同一程序的多个窗口分别定位标题，点击按钮创建第三层线程，先关闭主窗口，再由子窗口继续创建并关闭线程。需要已组装的内核、RUN、TERM 和 KTCC。此项纳入 qemu-desktop 分组。
+`python3 -B tests/stage2-desktop/check-ktcc-thread.py --bin-dir build/fasm2` 启动双核 QEMU，在临时 FAT32 盘内用 KTCC 编译七个原版 C 示例和三个专项用例。pipe.c 和 consoleio.c 检查线程间通信和终端颜色。ktcc-pipe.c 循环 32 次检查短写、环回、方向错误、重复关闭和断管。检查正常返回、exit 逆序执行及回调内新注册、NDEBUG 禁止求值、断言失败信息与退出状态。终端检查 futex 等待和唤醒、15 个写线程完成计数、自定义栈边界与退出复用。桌面检查对同一程序的多个窗口分别定位标题，点击按钮创建第三层线程，先关闭主窗口，再由子窗口继续创建并关闭线程。需要已组装的内核、RUN、TERM 和 KTCC。此项纳入 qemu-desktop 分组。
 
 - `check-thread-shm.py --bin-dir build/fasm2 --cpus 4` 验证重复打开和关闭、工作线程退出与外部强制终止时的引用回收。CI 另跑单核。
 - `check-tinfo.py --bin-dir build/fasm2 --cpus 4` 增加全局应用线程槽、空槽、旧 TID、跨页错误和按槽查看的界面检查。
@@ -2988,4 +2988,4 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 
 ### KTCC 格式化输出
 
-运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子的 12000 个有限浮点数与系统 snprintf 逐字节对比。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译四个程序。libc_test.c 和 ktcc-scan.c 覆盖十进制浮点输入、字段宽度、指数、x87 常量、整数极值与 LP64 除法。ktcc-format.c 检查参数传递、舍入、截断及含零字节的文件输出，stdio_test.c 自动输入四行。该项已加入 qemu-desktop。
+运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子的 12000 个有限浮点数与系统 snprintf 逐字节对比。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译六个程序。math_test.c 和 ktcc-math.c 覆盖 31 个数学函数、x87 控制字恢复、次正规数、带符号零、无穷和 NaN。libc_test.c 和 ktcc-scan.c 覆盖十进制浮点输入、字段宽度、指数、x87 常量、整数极值与 LP64 除法。ktcc-format.c 检查参数传递、舍入、截断及含零字节的文件输出，stdio_test.c 自动输入四行。该项已加入 qemu-desktop。

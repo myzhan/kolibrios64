@@ -202,6 +202,39 @@ int sprintf(char *,const char *,...);
     directory += libc_source('string/strerror.c').replace('int __errno;', '').replace(
         'default:', 'case EEXIST: return "File exists"; case EBUSY: return "Resource busy"; '
         'case EOVERFLOW: return "Value too large"; default:')
+    # Translate the original single-argument x87 bodies to memory operands.
+    math_header=(app/'include/math.h').read_text()
+    math_names=re.findall(r'^(?:long )?double (\w+)\(',math_header,re.M)
+    unary=[]
+    for name in ('atan','fabs','sqrt','log','log2'):
+        body=libc_source('math/'+name+'.s').split(name+':',1)[1].split('ret',1)[0]
+        body='; '.join(line.strip().replace('4(%esp)','%1') for line in body.splitlines() if line.strip())
+        assert body.count('%1')==1 and '%esp' not in body
+        unary.append('double '+name+'(double x){ double y; __asm__("'+body+
+                     '; fstpl %0":"=m"(y):"m"(x)); return y; }')
+    math_source=math_header.replace('#include <stddef.h>','')+'\n'
+    math_source+=libc_source('math/frexp.c').replace('double frexp(', 'static double normalized_frexp(')
+    math_source+=(app/'math.c').read_text().replace('/* K64_X87_UNARY */','\n'.join(unary))
+    for name in ('round','hypot','sinh','cosh','tanh','asinh','acosh','atanh'):
+        body=libc_source('math/'+name+'.c').split('#ifdef TEST')[0]
+        if name=='hypot':
+            body=body.replace('    double ratio;', '''    double ratio;
+    if(math_inf(abig)) return abig;
+    if(math_inf(asmall)) return asmall;
+    if(x!=x || y!=y) return x+y;''')
+        if name in ('sinh','tanh','asinh','atanh'):
+            body=body.replace('{','{\n    if(fabs(x)<1e-8) return x;',1)
+        if name in ('asinh','acosh'):
+            body=body.replace('{','{\n    if(x>1e150) return log(x)+M_LN2;',1)
+        if name=='asinh':
+            body=body.replace('{','{\n    if(x< -1e150) return -log(-x)-M_LN2;',1)
+        if name in ('cosh','sinh'):
+            body=body.replace('{','{\n    if(fabs(x)>709) return '+
+                ('math_signed(exp(fabs(x)-M_LN2),x);' if name=='sinh' else 'exp(fabs(x)-M_LN2);'),1)
+        math_source+=body
+    pipe_source=(app/'posix-pipe.c').read_text()
+    pipe_names=re.findall(r'^int (_ksys_posix_\w+)\(',driver_header,re.M)
+    assert len(pipe_names)==4
     gui_header = (app/'include/sys/gui.h').read_text()
     names = re.findall(r'\b(_ksys_\w+)\(', gui_header)
     names.remove('_ksys_clear_window_title') # macro
@@ -209,6 +242,12 @@ int sprintf(char *,const char *,...);
     (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
                                  'static const char directory_source[] = '+json.dumps(directory)+';\n'
+                                 'static const char pipe_source[] = '+json.dumps(pipe_source)+';\n'
+                                 'static const char *const pipe_symbols[] = {'+
+                                 ','.join(map(json.dumps,pipe_names))+',0};\n'
+                                 'static const char math_source[] = '+json.dumps(math_source)+';\n'
+                                 'static const char *const math_symbols[] = {'+
+                                 ','.join(map(json.dumps,math_names))+',0};\n'
                                  'static const char gui_source[] = '+json.dumps(gui)+';\n'
                                  'static const char *const gui_symbols[] = {'+
                                  ','.join(map(json.dumps,names))+',0};')
@@ -254,10 +293,13 @@ int sprintf(char *,const char *,...);
         shutil.copyfile(app/'multithread_io.c',d/'multi.c')
         subprocess.run([d/'host','-Werror -Iinclude multi.c -o multi.bin'],cwd=d,check=True)
         verify('multi.bin')
-        for sample in ('libc_test','stdio_test','abort_test','string_test','strftime_test'):
+        for sample in ('pipe','consoleio','math_test','libc_test','stdio_test','abort_test','string_test','strftime_test'):
             shutil.copyfile(app/(sample+'.c'),d/'sample.c')
             subprocess.run([d/'host','-Werror -Iinclude sample.c -o sample.bin'],cwd=d,check=True)
             assert (b'File exists' in verify('sample.bin')) == (sample=='stdio_test')
+        shutil.copyfile(root/'tests/stage2-desktop/ktcc-math.c',d/'mathcheck.c')
+        subprocess.run([d/'host','-Werror -Iinclude mathcheck.c -o mathcheck.bin'],cwd=d,check=True)
+        assert b'math OK' in verify('mathcheck.bin')
         shutil.copyfile(app/'dir_example.c',d/'dir.c')
         subprocess.run([d/'host','-Werror -Iinclude dir.c -o dir.bin'],cwd=d,check=True)
         assert b'File exists' in verify('dir.bin')
@@ -275,7 +317,7 @@ int sprintf(char *,const char *,...);
         # The date formatter should appear only for consumers of that unit.
         assert b'Wednesday\0' not in verify('hello.bin')
         # Including GUI declarations alone must not pull in the window runtime.
-        for prefix in ('', '#include <sys/ksys.h>\n'):
+        for prefix in ('', '#include <math.h>\n', '#include <sys/ksys.h>\n'):
             (d/'plain.c').write_text(prefix+'int main(void){return 0;}')
             subprocess.run([d/'host','-Werror -Iinclude plain.c -o plain.bin'],cwd=d,check=True)
             if not prefix:

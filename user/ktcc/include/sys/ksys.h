@@ -34,5 +34,9 @@ ksys_drv_hand_t _ksys_load_driver(const char *);
 ksys_drv_hand_t _ksys_load_driver_opt(const char *,const char *);
 int _ksys_driver_control(ksys_ioctl_t *);
 int _ksys_work_driver(ksys_ioctl_t *);
+int _ksys_posix_read(int,void *,int);
+int _ksys_posix_write(int,const void *,int);
+int _ksys_posix_pipe2(int [2],int);
+int _ksys_posix_close(int);
 #define _ksys_load_pe_driver _ksys_load_driver_opt
 #endif

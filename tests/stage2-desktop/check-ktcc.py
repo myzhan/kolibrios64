@@ -24,9 +24,9 @@ def compiler_session(art, disk=None):
         ui.key('ret')
         ui.move(930, 710)
 
-    def line(text):
+    def line(text, fg='e9edf2', bg='10171f'):
         glyphs = session['runtime']['glyph_line'](
-            text, bytes.fromhex('e9edf2'), bytes.fromhex('10171f'))
+            text, bytes.fromhex(fg), bytes.fromhex(bg))
         w = len(text)*24
 
         def visible(rgb):

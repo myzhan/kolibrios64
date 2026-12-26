@@ -36,19 +36,32 @@ def check(work, bin_dir):
     manifest[sample]=manifest['/I.C']=files[sample]
     manifest['/L.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/LIBC_TEST.C']
     manifest['/S.C']=HERE/'ktcc-scan.c'
+    manifest['/M.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/MATH_TEST.C']
+    manifest['/X.C']=HERE/'ktcc-math.c'
     manifest['/P.C']=HERE/'ktcc-format.c'
     disk = work/'disk.img'
     disk.write_bytes(builder['build_image'](manifest=manifest,include_roms=False)[0])
     art = work/'vm'
     with setup['machine'](art,bin_dir,disk,pcie=True):
         ui,run,line,_ = ktcc['compiler_session'](art,disk)
-        for stem in ('l','s','p','i'):
+        for stem in ('x','m','l','s','p','i'):
             run(f'tcc -o /{stem}.bin /{stem}.c')
             line(f'TCC: /{stem}.bin')
             line('[Program exited] Status 0')
             ui.key('esc')
             run(f'term --exec /{stem}.bin')
-            if stem in ('l','s'):
+            if stem=='x':
+                line('math OK')
+                line('[Program exited] Status 0')
+                print('PASS all 31 math functions, x87 control word and binary64 edge cases')
+            elif stem=='m':
+                line('[Program exited] Status 0')
+                for expected in ('fmod of 5.3 / 2 is 1.300000','fmod of 18.5 / 4.2 is 1.700000',
+                                 '3.141593 = 3.000000 + 0.141593','0.950000 * 2^4 = 15.200000',
+                                 '8.000000 = 0.500000 * 2^4','50.000000 = 0.781250 * 2^6'):
+                    line(expected)
+                print('PASS original math_test.c')
+            elif stem in ('l','s'):
                 line('End testing.' if stem=='l' else 'scan OK')
                 line('[Program exited] Status 0')
                 print('PASS', 'original libc_test.c' if stem=='l' else 'float fields and LP64 limits')

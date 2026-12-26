@@ -19,6 +19,9 @@ def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     manifest = {p: f for p, f in files.items() if '/TCC/INCLUDE/' in p
                 or p in ('/PROGRAMS/RUN.BIN','/PROGRAMS/TERM.BIN','/PROGRAMS/TCC.BIN')}
+    manifest['/P.C'] = files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/PIPE.C']
+    manifest['/C.C'] = files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/CONSOLEIO.C']
+    manifest['/D.C'] = HERE/'ktcc-pipe.c'
     manifest['/W.C'] = files['/KOLIBRIOS/DEVELOP/TCC/THREAD_WORK.C']
     manifest['/F.C'] = files['/KOLIBRIOS/DEVELOP/TCC/FUTEX.C']
     manifest['/M.C'] = files['/KOLIBRIOS/DEVELOP/TCC/MULTITHREAD_IO.C']
@@ -31,6 +34,23 @@ def check(work, bin_dir):
     art = work/'vm'
     with setup['machine'](art,bin_dir,disk,pcie=True):
         ui,run,line,_ = ktcc['compiler_session'](art,disk)
+        for app in ('p','d','c'):
+            run(f'tcc -o /{app}.bin /{app}.c')
+            line(f'TCC: /{app}.bin')
+            line('[Program exited] Status 0')
+            ui.key('esc')
+            run(f'term --exec /{app}.bin')
+            line('[Program exited] Status 0')
+            if app=='p':
+                line('RECV: HELLO PIPE!')
+                line('Successful pipe test')
+            elif app=='d':
+                line('pipe limits OK')
+            else:
+                line('Color 0x24: Text sample.',fg='00aaaa')
+                line('Color 0x29: Text sample.',bg='aa0000')
+            ui.key('esc')
+            print('PASS',app,'pipe and console samples')
         for app in ('f','m','s','w','a','b','e'):
             run(f'tcc -o /{app}.bin /{app}.c')
             line(f'TCC: /{app}.bin')
