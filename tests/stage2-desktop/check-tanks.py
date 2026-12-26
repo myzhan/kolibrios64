@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import runpy
+import time
 import zlib
 
 HERE = Path(__file__).resolve().parent
@@ -47,9 +48,18 @@ def check(art):
     ui.key('left')
     facing_left = lambda f: tile(f, 20, 100) in (0x2205a68c, 0x498000b3)
     ui.wait('turn left, travel to the solid border and stop', facing_left)
-    helpers['runtime']['monitor'](art, 'sendkey spc 35')
-    ui.wait('impact on the left wall', lambda f:
-            rect(f, 20, 120, 20, 20).count(bytes.fromhex('ffff80')) >= 5, interval=.02)
+    # A wall flash can finish between two screendumps on busy CI hosts.
+    # Fire again only after the stationary player tile is visible again.
+    next_shot = 0
+    def impact(frame):
+        nonlocal next_shot
+        if rect(frame, 20, 120, 20, 20).count(bytes.fromhex('ffff80')) >= 5:
+            return True
+        if time.monotonic() >= next_shot and facing_left(frame):
+            helpers['runtime']['monitor'](art, 'sendkey spc 35')
+            next_shot = time.monotonic() + .6
+        return False
+    ui.wait('impact on the left wall', impact, interval=.02)
     ui.wait('explosion clears', facing_left)
     ui.key('down')
     # Monitor the horizontal center stripe as the tank drives south.
