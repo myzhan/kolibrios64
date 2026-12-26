@@ -986,6 +986,8 @@ KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行�
 
 ## 线程通信与 Thread Info
 
+`python3 -B tests/stage2-desktop/check-ktcc-clayer.py --bin-dir build/fasm2` 在双核 QEMU 内编译 MsgBox、RasterWorks 原版 C 示例及回调测试。依次点击确认、切换按钮、按回车、重开后取消，检查回调结果及正负行偏移的调色板位图。比较客机编译版与预编译版的完整 768×256 画布。两者共享同一字体库，字形和样式另由 `check-rasterworks.py` 验证。需要 RUN、TERM、TCC、RASTERWORKS 和两个图形库 MSGBOX.K64、RASTERWORKS.K64。
+
 `python3 -B tests/stage2-desktop/check-ktcc-thread.py --bin-dir build/fasm2` 启动双核 QEMU，在临时 FAT32 盘内用 KTCC 编译七个原版 C 示例和三个专项用例。pipe.c 和 consoleio.c 检查线程间通信和终端颜色。ktcc-pipe.c 循环 32 次检查短写、环回、方向错误、重复关闭和断管。检查正常返回、exit 逆序执行及回调内新注册、NDEBUG 禁止求值、断言失败信息与退出状态。终端检查 futex 等待和唤醒、15 个写线程完成计数、自定义栈边界与退出复用。桌面检查对同一程序的多个窗口分别定位标题，点击按钮创建第三层线程，先关闭主窗口，再由子窗口继续创建并关闭线程。需要已组装的内核、RUN、TERM 和 KTCC。此项纳入 qemu-desktop 分组。
 
 - `check-thread-shm.py --bin-dir build/fasm2 --cpus 4` 验证重复打开和关闭、工作线程退出与外部强制终止时的引用回收。CI 另跑单核。

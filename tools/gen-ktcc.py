@@ -27,6 +27,11 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             s = f.read_text(encoding='latin1')
             s = re.sub(r'^\s*#\s*include\s*<[^>]+>', '', s, flags=re.M)
             s = s.replace('sscanf(TCC_VERSION, "%d.%d.%d", &a, &b, &c);','a = 0; b = 9; c = 26;')
+            if f.name=='x86_64-asm.h':
+                # Native thread trampolines use SYSCALL directly.
+                marker='DEF_ASM_OP0(ud2, 0x0f0b)'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'\n     DEF_ASM_OP0(syscall, 0x0f05)')
             if f.name=='i386-asm.c':
                 # In long mode ModRM 00/101 is RIP-relative. Symbolic operands
                 # use PC32, numeric disp32 uses a no-base SIB. RIP points past
@@ -302,10 +307,13 @@ int sprintf(char *,const char *,...);
         shutil.copyfile(app/'multithread_io.c',d/'multi.c')
         subprocess.run([d/'host','-Werror -Iinclude multi.c -o multi.bin'],cwd=d,check=True)
         verify('multi.bin')
-        for sample in ('defgen','shell_test','file_io','pipe','consoleio','math_test','libc_test','stdio_test','abort_test','string_test','strftime_test'):
+        for sample in ('clayer/msgbox','clayer/rasterworks','defgen','shell_test','file_io','pipe','consoleio','math_test','libc_test','stdio_test','abort_test','string_test','strftime_test'):
             shutil.copyfile(app/(sample+'.c'),d/'sample.c')
             subprocess.run([d/'host','-Werror -Iinclude sample.c -o sample.bin'],cwd=d,check=True)
             assert (b'File exists' in verify('sample.bin')) == (sample=='stdio_test')
+        shutil.copyfile(root/'tests/stage2-desktop/ktcc-msgbox.c',d/'msgcheck.c')
+        subprocess.run([d/'host','-Werror -Iinclude msgcheck.c -o msgcheck.bin'],cwd=d,check=True)
+        assert b'\x0f\x05\x0f\x0b' in verify('msgcheck.bin')
         shutil.copyfile(root/'tests/stage2-desktop/ktcc-math.c',d/'mathcheck.c')
         subprocess.run([d/'host','-Werror -Iinclude mathcheck.c -o mathcheck.bin'],cwd=d,check=True)
         assert b'math OK' in verify('mathcheck.bin')

@@ -39,5 +39,17 @@ int _ksys_posix_read(int,void *,int);
 int _ksys_posix_write(int,const void *,int);
 int _ksys_posix_pipe2(int [2],int);
 int _ksys_posix_close(int);
+/* Original functions 65 and 7. The high half of R9 carries the signed
+   row adjustment. Reject values that would wrap in the packed fields. */
+static inline void ksys_draw_bitmap_palette(void *pixels,int x,int y,int w,int h,
+                                            int depth,void *palette,int offset) {
+    if(!pixels || (unsigned)x>65535 || (unsigned)y>65535 ||
+       w<=0 || w>65535 || h<=0 || h>65535) return;
+    k64_call6(13,154,(long)pixels,((unsigned)w<<16)|h,((unsigned)x<<16)|y,
+              (long)palette,((unsigned long)(unsigned)offset<<32)|(unsigned)depth);
+}
+static inline void _ksys_draw_bitmap(void *pixels,int x,int y,int w,int h) {
+    ksys_draw_bitmap_palette(pixels,x,y,w,h,24,NULL,0);
+}
 #define _ksys_load_pe_driver _ksys_load_driver_opt
 #endif

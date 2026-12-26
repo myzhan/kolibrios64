@@ -160,11 +160,12 @@ static void worker(void *unused) {
         release();
     }
 }
-long mb_create(Byte *data,Entry entry,unsigned size) {
-    if(!entry) return -1;
+long mb_create_with_callbacks(Byte *data,Entry entry,unsigned size,
+                              const Action *actions,unsigned count) {
+    if(!entry || count>MB_MAX_BUT || (!actions && count)) return -1;
     acquire();
     if(live() || !layout(&state.view,data,size)) { release(); return -1; }
-    for(unsigned i=0;i<MB_MAX_BUT;i++) state.callbacks[i]=0;
+    for(unsigned i=0;i<MB_MAX_BUT;i++) state.callbacks[i]=i<count?actions[i]:0;
     state.closing=0;
     state.generation=1;
     state.run=worker;
@@ -172,6 +173,9 @@ long mb_create(Byte *data,Entry entry,unsigned size) {
     state.tid=tid;
     release();
     return tid;
+}
+long mb_create(Byte *data,Entry entry,unsigned size) {
+    return mb_create_with_callbacks(data,entry,size,0,0);
 }
 int mb_setfunctions(const Action *actions,unsigned count) {
     if(count>MB_MAX_BUT || (!actions && count)) return -1;

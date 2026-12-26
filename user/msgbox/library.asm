@@ -4,10 +4,12 @@ include '../common/library.inc'
 base = 0x100400000
 org base
         dq LIBRARY_V2_MAGIC
-        dd image_end-base,3,image_end-base,image_end-base+4096,0,code_start-base
+        dd image_end-base,4,image_end-base,image_end-base+4096,0,code_start-base
         dd mb_create-base,create_name-base
         dd mb_reinit-base,reinit_name-base
         dd mb_setfunctions-base,callbacks_name-base
+        dd mb_create_with_callbacks-base,combined_name-base
+combined_name db 'mb_create_with_callbacks',0
 create_name db 'mb_create',0
 reinit_name db 'mb_reinit',0
 callbacks_name db 'mb_setfunctions',0

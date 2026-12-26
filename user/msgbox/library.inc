@@ -1,40 +1,58 @@
 ; Generated native x86-64 assembly.
-mb_create:
+mb_create_with_callbacks:
         push rbp
         mov rbp, rsp
         push r15
         push r14
+        push r13
         push r12
         push rbx
+        push rax
+        mov r14, rcx
         test rsi, rsi
-        je mb_LBB0_1
-        mov r15d, edx
+        sete al
+        cmp r8d, 9
+        setae cl
+        or cl, al
+        push -1
+        pop r12
+        jne mb_LBB0_8
+        mov r15d, r8d
+        test r14, r14
+        sete al
+        test r8d, r8d
+        setne cl
+        test al, cl
+        jne mb_LBB0_8
         mov rbx, rsi
-        mov r12, rdi
+        mov r13, rdi
+        mov dword[rbp - 44], edx
         call acquire
         call live
-        push -1
-        pop r14
         test eax, eax
         jne mb_LBB0_7
         lea rdi, [state+8]
-        mov rsi, r12
-        mov edx, r15d
+        mov rsi, r13
+        mov edx, dword[rbp - 44]
         call layout
         test eax, eax
         je mb_LBB0_7
-        xor eax, eax
-        lea rcx, [state]
+        mov eax, r15d
+        xor ecx, ecx
+        lea rdx, [state]
 mb_LBB0_5:
-        cmp rax, 8
+        cmp rcx, 8
         je mb_LBB0_6
-        and qword[rcx + 8*rax + 120], 0
-        inc rax
+        cmp rcx, rax
+        jae mb_LBB0_10
+        mov rsi, qword[r14 + 8*rcx]
+        jmp mb_LBB0_12
+mb_LBB0_10:
+        xor esi, esi
+mb_LBB0_12:
+        mov qword[rdx + 8*rcx + 120], rsi
+        inc rcx
         jmp mb_LBB0_5
-mb_LBB0_1:
-        push -1
-        pop r14
-        jmp mb_LBB0_8
 mb_LBB0_6:
         and dword[state+200], 0
         lea rcx, [state]
@@ -48,14 +66,16 @@ mb_LBB0_6:
         mov rdx, rbx
         xor r8d, r8d
         call native_call
-        mov r14, rax
+        mov r12, rax
         mov qword[state+192], rax
 mb_LBB0_7:
         mov dword[state+204], 0
 mb_LBB0_8:
-        mov rax, r14
+        mov rax, r12
+        add rsp, 8
         pop rbx
         pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
@@ -535,11 +555,18 @@ mb_LBB4_41:
         pop r15
         pop rbp
         ret
+mb_create:
+        push rbp
+        mov rbp, rsp
+        xor ecx, ecx
+        xor r8d, r8d
+        pop rbp
+        jmp mb_create_with_callbacks
 mb_setfunctions:
         push -1
         pop rax
         cmp esi, 8
-        ja mb_LBB5_12
+        ja mb_LBB6_12
         push rbp
         mov rbp, rsp
         push r14
@@ -551,40 +578,40 @@ mb_setfunctions:
         test esi, esi
         setne dl
         test cl, dl
-        jne mb_LBB5_11
+        jne mb_LBB6_11
         call acquire
         call live
         mov ecx, eax
         push -1
         pop rax
         test ecx, ecx
-        je mb_LBB5_10
+        je mb_LBB6_10
         cmp dword[state+200], 0
-        jne mb_LBB5_10
+        jne mb_LBB6_10
         mov ecx, r14d
         xor eax, eax
         lea rdx, [state]
         xor esi, esi
-mb_LBB5_5:
+mb_LBB6_5:
         cmp rsi, 8
-        je mb_LBB5_10
+        je mb_LBB6_10
         cmp rsi, rcx
-        jae mb_LBB5_7
+        jae mb_LBB6_7
         mov rdi, qword[rbx + 8*rsi]
-        jmp mb_LBB5_9
-mb_LBB5_7:
+        jmp mb_LBB6_9
+mb_LBB6_7:
         xor edi, edi
-mb_LBB5_9:
+mb_LBB6_9:
         mov qword[rdx + 8*rsi + 120], rdi
         inc rsi
-        jmp mb_LBB5_5
-mb_LBB5_10:
+        jmp mb_LBB6_5
+mb_LBB6_10:
         mov dword[state+204], 0
-mb_LBB5_11:
+mb_LBB6_11:
         pop rbx
         pop r14
         pop rbp
-mb_LBB5_12:
+mb_LBB6_12:
         ret
 mb_reinit:
         push rbp
@@ -595,16 +622,16 @@ mb_reinit:
         lea rdi, [rbp - 112]
         call layout
         test eax, eax
-        je mb_LBB6_1
+        je mb_LBB7_1
         call acquire
         call live
         mov ecx, eax
         push -1
         pop rax
         test ecx, ecx
-        je mb_LBB6_5
+        je mb_LBB7_5
         cmp dword[state+200], 0
-        jne mb_LBB6_5
+        jne mb_LBB7_5
         lea rdi, [state+8]
         push 112
         pop rcx
@@ -612,13 +639,13 @@ mb_reinit:
         rep movsb
         inc dword[state+184]
         xor eax, eax
-mb_LBB6_5:
+mb_LBB7_5:
         mov dword[state+204], 0
-        jmp mb_LBB6_6
-mb_LBB6_1:
+        jmp mb_LBB7_6
+mb_LBB7_1:
         push -1
         pop rax
-mb_LBB6_6:
+mb_LBB7_6:
         add rsp, 112
         pop rbp
         ret
@@ -637,16 +664,16 @@ take:
         mov esi, r12d
         call ft_length
         cmp eax, r12d
-        jne mb_LBB7_2
+        jne mb_LBB8_2
         xor ebx, ebx
-        jmp mb_LBB7_3
-mb_LBB7_2:
+        jmp mb_LBB8_3
+mb_LBB8_2:
         inc eax
         sub r12d, eax
         mov dword[r15], r12d
         add rax, rbx
         mov qword[r14], rax
-mb_LBB7_3:
+mb_LBB8_3:
         mov rax, rbx
         pop rbx
         pop r12
@@ -659,16 +686,16 @@ ft_length:
         mov rbp, rsp
         mov ecx, esi
         xor eax, eax
-mb_LBB8_1:
+mb_LBB9_1:
         cmp rcx, rax
-        je mb_LBB8_4
+        je mb_LBB9_4
         cmp byte[rdi + rax], 0
-        je mb_LBB8_5
+        je mb_LBB9_5
         inc rax
-        jmp mb_LBB8_1
-mb_LBB8_4:
+        jmp mb_LBB9_1
+mb_LBB9_4:
         mov eax, ecx
-mb_LBB8_5:
+mb_LBB9_5:
         pop rbp
         ret
 draw:
@@ -690,7 +717,7 @@ draw:
         xor r8d, r8d
         call native_call
         cmp rax, 40
-        jne mb_LBB9_15
+        jne mb_LBB10_15
         mov edx, dword[state+108]
         mov ecx, dword[state+112]
         mov r8d, dword[rbp - 60]
@@ -702,23 +729,23 @@ draw:
         mov r13, qword[state+24]
         lea rbx, [rbp - 352]
         mov r14d, r12d
-mb_LBB9_2:
+mb_LBB10_2:
         mov cl, byte[r13]
         test cl, cl
-        je mb_LBB9_12
+        je mb_LBB10_12
         xor eax, eax
         mov r15d, r12d
-mb_LBB9_4:
+mb_LBB10_4:
         mov edx, eax
         test cl, cl
-        je mb_LBB9_9
+        je mb_LBB10_9
         movzx esi, cl
         cmp esi, 13
-        je mb_LBB9_9
+        je mb_LBB10_9
         inc eax
         mov byte[rbp + rdx - 352], cl
         cmp eax, 256
-        jne mb_LBB9_8
+        jne mb_LBB10_8
         mov byte[rbp - 96], 0
         mov ecx, dword[rbp - 48]
         mov edi, r15d
@@ -727,33 +754,33 @@ mb_LBB9_4:
         call mb_text
         add r15d, 1536
         xor eax, eax
-mb_LBB9_8:
+mb_LBB10_8:
         inc r13
         mov cl, byte[r13]
-        jmp mb_LBB9_4
-mb_LBB9_9:
+        jmp mb_LBB10_4
+mb_LBB10_9:
         mov byte[rbp + rdx - 352], 0
         test eax, eax
-        je mb_LBB9_11
+        je mb_LBB10_11
         mov ecx, dword[rbp - 48]
         mov edi, r15d
         mov esi, r14d
         mov rdx, rbx
         call mb_text
-mb_LBB9_11:
+mb_LBB10_11:
         cmp byte[r13], 1
         sbb r13, -1
         add r14d, 10
-        jmp mb_LBB9_2
-mb_LBB9_12:
+        jmp mb_LBB10_2
+mb_LBB10_12:
         mov ebx, dword[state+108]
         sub ebx, dword[state+116]
         shr ebx, 1
         xor r13d, r13d
-mb_LBB9_13:
+mb_LBB10_13:
         mov eax, dword[state+96]
         cmp r13, rax
-        jae mb_LBB9_15
+        jae mb_LBB10_15
         mov r12d, dword[state+100]
         lea r14, [r13 + 1]
         lea edi, [r14 - 1]
@@ -782,8 +809,8 @@ mb_LBB9_13:
         add ebx, r15d
         add ebx, 5
         mov r13, r14
-        jmp mb_LBB9_13
-mb_LBB9_15:
+        jmp mb_LBB10_13
+mb_LBB10_15:
         add rsp, 312
         pop rbx
         pop r12
@@ -800,7 +827,7 @@ rect:
         test ecx, ecx
         setle r9b
         or r9b, al
-        jne mb_LBB10_1
+        jne mb_LBB11_1
         shl edi, 16
         mov eax, 65535
         and edx, eax
@@ -814,7 +841,7 @@ rect:
         mov esi, 157
         pop rbp
         jmp native_call
-mb_LBB10_1:
+mb_LBB11_1:
         pop rbp
         ret
 mb_text:

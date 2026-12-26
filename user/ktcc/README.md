@@ -325,3 +325,24 @@ using the addresses and names. The table belongs to the caller until then.
 
 Compile samples/defgen.c and run it with two arguments, for example
 `/lib/unicode.k64 /unicode.def`. The destination must be a new file.
+
+## Graphics libraries
+
+Compile the original clayer examples inside the guest.
+
+```text
+tcc -o /msg.bin /kolibrios/develop/tcc/samples/clayer/msgbox.c
+tcc -o /font.bin /kolibrios/develop/tcc/samples/clayer/rasterworks.c
+```
+
+Launch the resulting binaries from Run. Both need desktop windows.
+For MsgBox, end the button list and callback array with NULL. Use one
+to eight buttons. A default of zero selects the close action. A positive
+return from kolibri_start_msgbox is a worker ID. Keep the record alive
+until kolibri_wait_msgbox returns the selected button or zero for cancel.
+A negative result indicates an error. Callbacks run on the worker.
+
+RasterWorks uses a canvas with two 32-bit dimensions followed by BGR
+pixels. The first call loads /LIB/RASTERWORKS.K64. The module stays
+mapped for the process lifetime. Use _ksys_draw_bitmap for packed BGR
+or ksys_draw_bitmap_palette for indexed images and signed row padding.
