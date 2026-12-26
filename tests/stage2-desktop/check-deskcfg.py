@@ -30,8 +30,9 @@ def check(art, bin_dir):
                          and b'K64-FOUNDATION-OK' in serial.read_bytes())
         ui = dock['DESKTOP'](guest)
         ui.key('meta_l-r')
-        HW['wait_frame'](guest, 'Run', lambda frame: dock['text'](
-            frame, 214, 252, 'Open a program', 'ade8f4', '182532'))
+        HW['wait_frame'](guest, 'Run', lambda frame: any(
+            dock['text'](frame, x, y, 'Open a program', 'ade8f4', '182532')
+            for x,y in ((214,252),(342,372))))
         for char in command:
             ui.key('slash' if char == '/' else char)
         ui.key('ret')

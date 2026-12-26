@@ -802,7 +802,11 @@ void main() {
         ui.click(372+dx,235+dy)  # Cancel
         ui.wait('C-- DL reset after cancellation',lambda f:not receiving(f))
         server.finish_cancel.set()
-        ui.click(624+dx,112+dy)
+        # A second instance can otherwise match the cancelled window's
+        # address field. Wait for cancellation to finish before closing.
+        ui.wait('DL idle after cancel',text(125+dx,198+dy,'Ready to download',bg='ddd7cf'))
+        ui.key('esc')
+        ui.wait('DL closed after cancel',lambda f:not download_manager(f))
         v=fat['Fat32'](disk.read_bytes(),long_names=True)
         assert 'cancel.bin' not in {e.name.lower() for e in v.readdir('/Downloads')}
         assert [r[1] for r in server.requests]==['/chunk.bin','/cancel.bin']

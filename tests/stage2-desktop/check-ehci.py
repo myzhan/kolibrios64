@@ -14,6 +14,19 @@ ROOT = HW['REPO']
 MARKER = 'FAT32 read through USB BOT'
 
 
+def disk_at_zero(art):
+    # Two controllers can finish enumeration in either order. Determine
+    # identity once, then require stable slots through the unplug cycle.
+    lines = {HW['glyph_line'](label,bytes.fromhex('e9edf2'),bytes.fromhex('10171f')):label
+             for label in (MARKER, 'USB second drive')}
+    def identify(frame):
+        for expected,label in lines.items():
+            if any(HW['crop'](frame,204,234+16*row,len(label)*8,16)==expected
+                   for row in range(17)):
+                return label
+    return HW['wait_frame'](art,'usb-read',identify)
+
+
 def shell_line(art, name, label):
     expected = HW['glyph_line'](label, bytes.fromhex('e9edf2'), bytes.fromhex('10171f'))
     HW['wait_frame'](art, name, lambda frame: any(
@@ -117,22 +130,23 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
             command('clear')
 
         command('cat /usbhd0/1/usbtest.txt')
-        shell_line(art, 'usb-read', MARKER)
+        first_label=disk_at_zero(art)
+        original,sibling_slot=(0,1) if first_label==MARKER else (1,0)
         command('cat /usbhd1/1/usbtest.txt')
-        shell_line(art, 'usb-peer', 'USB second drive')
-        command('echo independent > /usbhd1/1/peer.txt')
-        command('echo forbidden > /usbhd0/1/write.txt')
+        shell_line(art, 'usb-peer', 'USB second drive' if original==0 else MARKER)
+        command(f'echo independent > /usbhd{sibling_slot}/1/peer.txt')
+        command(f'echo forbidden > /usbhd{original}/1/write.txt')
         shell_line(art, 'usb-protected', 'Operation failed.')
         for action in ('device_del original',
                        f'device_add usb-storage,id=second,bus=host.0,port={first},drive=nextdisk'):
             change(action)
             time.sleep(1.2 if hub else 0.6)
-        command('cat /usbhd0/1/usbtest.txt')
+        command(f'cat /usbhd{original}/1/usbtest.txt')
         shell_line(art, 'usb-replug', 'USB replacement medium')
-        command('cat /usbhd1/1/peer.txt')
+        command(f'cat /usbhd{sibling_slot}/1/peer.txt')
         shell_line(art, 'usb-survivor', 'independent')
-        command('echo persistent > /usbhd0/1/write.txt')
-        command('cat /usbhd0/1/write.txt')
+        command(f'echo persistent > /usbhd{original}/1/write.txt')
+        command(f'cat /usbhd{original}/1/write.txt')
         shell_line(art, 'usb-written', 'persistent')
         if hub and hotplug:
             # Disconnect the intermediate hub while its disk is still
@@ -140,14 +154,14 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
             command('clear')
             change('device_del inner')
             time.sleep(1)
-            command('echo stale > /usbhd1/1/absent.txt')
+            command(f'echo stale > /usbhd{sibling_slot}/1/absent.txt')
             shell_line(art, 'hub-gone', 'Operation failed.')
-            command('cat /usbhd0/1/write.txt')
+            command(f'cat /usbhd{original}/1/write.txt')
             shell_line(art, 'hub-survivor', 'persistent')
             change('device_add usb-hub,id=inner2,bus=host.0,port=1.2,ports=2,port-power=on')
             change('device_add usb-storage,id=peer2,bus=host.0,port=1.2.1,drive=backdrive')
             time.sleep(1.6)
-            command('cat /usbhd1/1/usbtest.txt')
+            command(f'cat /usbhd{sibling_slot}/1/usbtest.txt')
             shell_line(art, 'hub-back', 'USB restored branch')
     fat = USB['volumes']['Fat32']
     assert fat(replacement.read_bytes()).read('/WRITE.TXT') == b'persistent\n\r'

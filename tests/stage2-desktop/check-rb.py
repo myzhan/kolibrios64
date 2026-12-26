@@ -43,7 +43,8 @@ def check(work,bin_dir):
     with setup['machine'](work/'guest',bin_dir,disk) as ui:
         def launch(args='@400,280'):
             ui.key('meta_l-r')
-            tools['label'](ui,'Open a program',214,252,'ade8f4','182532')
+            ui.wait('Run',lambda f:any(setup['MATCH'](f,x,y,'Open a program',
+                bytes.fromhex('ade8f4'),bytes.fromhex('182532')) for x,y in ((214,252),(342,372))))
             for c in 'rb '+args:
                 ui.key({' ':'spc','@':'shift-2',',':'comma'}.get(c,c))
             ui.key('ret')
@@ -56,7 +57,10 @@ def check(work,bin_dir):
 
         # Exercise the actual desktop hook. The built-in menu has different
         # geometry and text, so a missing executable cannot silently pass.
+        setup['RUNTIME']['wait_classic_desktop'](
+            ui.art,'rb-ready.ppm',(ROOT/'kernel/desktop/assets/classic-base.bgrx').read_bytes())
         icons['popup'](ui,400,280)
+        ui.wait('desktop RB opened',first)
         ui.move(950,658)
         for i,value in enumerate(labels):
             ui.wait(value,matches(405,300+15*i,value))

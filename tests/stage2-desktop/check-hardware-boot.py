@@ -140,8 +140,9 @@ def wait_frame(art, name, probe):
         except (OSError, ValueError):
             time.sleep(0.15)
             continue
-        if probe(ppm):
-            return
+        result = probe(ppm)
+        if result:
+            return result
         time.sleep(0.15)
     failure_dir = os.environ.get('K64_TEST_FAILURE_DIR')
     if failure_dir:

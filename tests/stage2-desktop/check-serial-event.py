@@ -64,6 +64,7 @@ def check(work, bin_dir, usb):
                            drives=(f'if=none,id=desktop,format=raw,file={disk}',)):
             with listener.accept()[0] as peer:
                 HW['wait_frame'](guest, 'boot', booted)
+                HW['wait_desktop'](guest)
                 Desktop(guest).key('meta_l-r')
                 for label in (b'A', b'B', b'C', b'D'):
                     stage(label)
