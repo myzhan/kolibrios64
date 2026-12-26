@@ -53,7 +53,10 @@ def paused(f):
 
 def check(art):
     ui = helpers['Desktop'](art)
-    desktop = ui.wait('desktop', lambda f: span(f, 0, 190, 384))
+    runtime = helpers['runtime']
+    asset = (helpers['ROOT']/'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    frame = runtime['wait_classic_desktop'](art, 'laser-boot.ppm', asset)
+    desktop = span(runtime['parse_ppm'](frame)[2], 0, 190, 384)
     run_command(ui, 'lasertank')
     ui.wait('Game and Exit', menu)
 
