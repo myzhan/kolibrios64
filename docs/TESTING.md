@@ -2988,4 +2988,4 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 
 ### KTCC 格式化输出
 
-运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子的 12000 个有限浮点数与系统 snprintf 逐字节对比。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译两个程序。一个检查参数传递、舍入、截断及含零字节的文件输出，另一个运行原版 stdio_test.c 并自动输入四行。该项已加入 qemu-desktop。
+运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子的 12000 个有限浮点数与系统 snprintf 逐字节对比。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译四个程序。libc_test.c 和 ktcc-scan.c 覆盖十进制浮点输入、字段宽度、指数、x87 常量、整数极值与 LP64 除法。ktcc-format.c 检查参数传递、舍入、截断及含零字节的文件输出，stdio_test.c 自动输入四行。该项已加入 qemu-desktop。

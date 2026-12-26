@@ -5,6 +5,33 @@
 #else
 #include "platform.c"
 #endif
+/* TinyCC emits 16-byte SysV slots containing 80-bit x87 constants.
+ * Apple Silicon hosts use binary64 long double. Never copy the trailing
+ * bytes of CValue or host ABI padding into an executable. */
+static void store_x87(void *out,long double value) {
+    memset(out,0,16);
+#if __LDBL_MANT_DIG__ == 64
+    memcpy(out,&value,10);
+#elif __LDBL_MANT_DIG__ == 53
+    unsigned long bits;
+    memcpy(&bits,&value,8);
+    unsigned short se=(bits>>48)&0x8000;
+    int exponent=(bits>>52)&2047;
+    unsigned long mantissa=(bits&0xfffffffffffffUL)<<11;
+    if(exponent==2047) se|=0x7fff;
+    else if(exponent) se|=exponent+16383-1023;
+    else if(mantissa) {
+        int shift=__builtin_clzl(mantissa);
+        mantissa<<=shift;
+        se|=16383-1022-shift;
+    }
+    if(exponent) mantissa|=1UL<<63;
+    memcpy(out,&mantissa,8);
+    memcpy((char *)out+8,&se,2);
+#else
+#error Unsupported host long double representation
+#endif
+}
 #include "libtcc.c"
 #include "runtime.inc"
 #include "frontend.c"

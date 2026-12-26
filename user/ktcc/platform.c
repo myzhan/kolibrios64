@@ -218,21 +218,8 @@ static long double scaled(long double x,long double base,int exp) {
     return x;
 }
 double ldexp(double x,int exp) {return scaled(x,2,exp);}
-long double strtold(const char *s,char **end) {
-    long double v=0;int neg=*s=='-',dec=0,exp=0;
-    if (*s=='+'||neg) s++;
-    while(*s) {
-        if (*s=='.'&&!dec) {s++;dec=1;continue;}
-        if ((unsigned)(*s-'0')>=10) break;
-        v=10*v+(*s++-'0');exp-=dec;
-    }
-    if (*s=='e'||*s=='E') {
-        char *tail; long e=strtoll(s+1,&tail,10);
-        s=tail;exp+=e>65536?65536:e< -65536?-65536:(int)e;
-    }
-    if (end) *end=(char*)s;
-    return scaled(neg?-v:v,10,exp);
-}
+#include "strntold.c"
+long double strtold(const char *s,char **end) {return strntold(s,end,(size_t)-1);}
 double strtod(const char *s,char **end) {return strtold(s,end);}
 float strtof(const char *s,char **end) {return strtold(s,end);}
 time_t time(time_t *t) {return *t=call(13,3,0,0,0);}

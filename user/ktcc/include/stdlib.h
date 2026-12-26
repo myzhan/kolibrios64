@@ -3,6 +3,45 @@
 #include <stddef.h>
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 1
+#define min(a, b) ((a) < (b) ? (a) : (b))
+#define max(a, b) ((a) > (b) ? (a) : (b))
+
+typedef struct {
+    int quot;
+    int rem;
+} div_t;
+
+typedef struct {
+    long quot;
+    long rem;
+} ldiv_t;
+
+typedef struct {
+    long long quot;
+    long long rem;
+} lldiv_t;
+
+static inline div_t div(int num, int den)
+{
+    return (div_t) { num / den, num % den };
+}
+
+static inline ldiv_t ldiv(long num, long den)
+{
+    return (ldiv_t) { num / den, num % den };
+}
+
+static inline lldiv_t lldiv(long long num, long long den)
+{
+    return (lldiv_t) { num / den, num % den };
+}
+
+void itoa(int,char *);
+long double strntold(const char *,char **,size_t);
+long double strtold(const char *,char **);
+double strtod(const char *,char **);
+float strtof(const char *,char **);
+double atof(const char *);
 void *malloc(size_t);
 void *realloc(void *,size_t);
 void free(void *);

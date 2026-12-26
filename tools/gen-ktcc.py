@@ -86,6 +86,16 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 """ + store_marker)
             if f.name=='tccgen.c':
+                # Both expression constants and static initializers need
+                # target x87 encoding even on binary64 long double hosts.
+                first=s.index('            /* XXX: not portable yet */',s.index('/* CPUs usually cannot'))
+                last=s.index('            sym = get_sym_ref',first)
+                s=s[:first]+"""            ptr = section_ptr_add(data_section, size);
+            if (size == LDOUBLE_SIZE) store_x87(ptr,vtop->c.ld);
+            else memcpy(ptr,&vtop->c,size);
+            size >>= 2;
+"""+s[last:]
+                s=s.replace('*(long double *)ptr = vtop->c.ld;', 'store_x87(ptr,vtop->c.ld);')
                 # force_charshort_cast shifts in the source register width.
                 # A 32-bit shift pair leaves bits 16..31 of a long intact.
                 old='bits = 32 - bits;'
@@ -101,7 +111,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 #define LIBTCCAPI static
 #define PUB_FUNC static
 ''')
-    for f in ('platform.h','platform.c','main.c','host.h'):
+    for f in ('platform.h','platform.c','main.c','host.h','strntold.c'):
         shutil.copyfile(app/f,d/f)
     frontend = root/'user/cmm_compiler'
     shutil.copyfile(frontend/'frontend.c',d/'frontend.c')
@@ -146,6 +156,14 @@ void __run_atexit(void) {
     runtime = runtime.replace('/* K64_ATEXIT */',handlers)
     runtime += '\ntypedef unsigned long uint64_t;\n' + libc_source('ctype/is.c')
     runtime += (app/'libc.c').read_text()
+    # Original itoa needs an unsigned magnitude for INT_MIN.
+    itoa = libc_source('stdlib/itoa.c').replace('NULL','0')
+    itoa = itoa.replace('void itoa(int n, char s[])','void itoa(int input, char s[])')
+    itoa = itoa.replace('int i, sign;', 'int i, sign; unsigned n=input;').replace('sign = n','sign = input')
+    runtime += itoa + (app/'strntold.c').read_text()
+    for unit in ('strtold','strtod','strtof','atof'):
+        runtime += re.sub(r'^#include.*$', '', libc_source('stdlib/'+unit+'.c'),
+                          flags=re.M).replace('UINT_MAX','(size_t)-1')
     runtime += (app/'scan.c').read_text()
     calendar = (app/'include/time.h').read_text()
     runtime += calendar[calendar.index('typedef long time_t'):calendar.index('#endif')]
@@ -236,7 +254,7 @@ int sprintf(char *,const char *,...);
         shutil.copyfile(app/'multithread_io.c',d/'multi.c')
         subprocess.run([d/'host','-Werror -Iinclude multi.c -o multi.bin'],cwd=d,check=True)
         verify('multi.bin')
-        for sample in ('stdio_test','abort_test','string_test','strftime_test'):
+        for sample in ('libc_test','stdio_test','abort_test','string_test','strftime_test'):
             shutil.copyfile(app/(sample+'.c'),d/'sample.c')
             subprocess.run([d/'host','-Werror -Iinclude sample.c -o sample.bin'],cwd=d,check=True)
             assert (b'File exists' in verify('sample.bin')) == (sample=='stdio_test')

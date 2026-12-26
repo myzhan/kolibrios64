@@ -129,6 +129,23 @@ int vsscanf(const char *buffer,const char *format,__va_list_struct *ap) {
             }
             continue;
         }
+        if(ch=='f' || ch=='F' || ch=='e' || ch=='E' || ch=='g' || ch=='G') {
+            q=skipspace(q);
+            if(!*q) goto input_failure;
+            char *tail;
+            long double v=strntold(q,&tail,width);
+            if(tail==q) break;
+            q=tail;
+            if(!suppress) {
+                void *dst=scan_arg(ap);
+                if(rank==rank_int) *(float *)dst=v;
+                else if(rank==rank_long) *(double *)dst=v;
+                else if(rank==rank_longlong) *(long double *)dst=v;
+                else break;
+                ++converted;
+            }
+            continue;
+        }
         int base;
         switch(ch) {
         case 'p': case 'P': rank=rank_ptr; base=16; break;
