@@ -26,11 +26,8 @@ PATH_MAX = 4096
 COMMAND_MAX = PROCESS_ARGUMENT_BYTES-1+PATH_MAX+8
 DIR_ATTRIBUTE = 0x10
 READ_CHUNK = 512
-HISTORY_LIMIT = 10
 SCRIPT_DEPTH = 6
-ALIAS_LIMIT = 256
-ALIAS_FIELD_BYTES = 256
-ALIAS_ENTRY_BYTES = ALIAS_FIELD_BYTES*2
+assert COMMAND_MAX + 1 = 8200
 
 virtual at 0
 script_fd       rd 1
@@ -50,16 +47,8 @@ file_info       rb 64
 data            rb UTF8_DIRENT_LONG_SIZE
 line            rb UTF8_DIRENT_LONG_SIZE
 decimal         rb 21
-used            rd 1
-command_overflow db 1
 list_stride     rd 1
 list_column     rd 1
-history_count   rd 1
-history_head    rd 1
-history_age     rd 1
-key_sequence    db 1
-history_lines   rb HISTORY_LIMIT*(COMMAND_MAX+1)
-history_sizes   rd HISTORY_LIMIT
 active_scripts  rd 1
 last_pid        rq 1
 script_frames   rb (SCRIPT_DEPTH+1)*SCRIPT_FRAME_BYTES
@@ -67,9 +56,7 @@ process_details rb SYSTEM_MAX_PROCESSES*SYSTEM_PROCESS_DETAILS_SIZE
 driver_details  rb DRIVER_RECORD_LIMIT*DRIVER_RECORD_SIZE
 ram_info        rq RAM_INFO_SIZE/8
 task_switches   rq 1
-alias_count     rd 1
-alias_input     rb COMMAND_MAX+1
-aliases         rb ALIAS_LIMIT*ALIAS_ENTRY_BYTES
+shell_common_end = $
 end virtual
 
 start:
@@ -95,174 +82,78 @@ end if
         movzx   edi, al
         jmp     shell_exit
 .attached:
-        mov     byte [current_path], '/'
+        and     rsp,-16
+        mov     rdi,r12
+        xor     esi,esi
 if defined CLASSIC_CMD
-        cmp     byte [r12],0
-        jne     .initial
-        lea     rsi,[classic_auto]
-        call    try_script
-        jmp     .prompt
-.initial:
-else
-        lea     rsi,[welcome]
-        call    write_z
+        inc     esi
 end if
-        cmp     byte [r12],0
-        je      .profile
-        mov     rsi,r12
-        lea     rdi,[command]
-        call    copy_string           ; process launch capacity fits command
-        call    execute_line
-        jmp     .prompt
-.profile:
-        call    load_profile
-.prompt:
-        mov     dword [used], 0
-        mov     byte [command_overflow],0
-        mov     dword [history_age],-1
-        mov     byte [key_sequence],0
-        mov     byte [command], 0
-if defined CLASSIC_CMD
-        lea     rsi,[classic_prompt]
-else
-        call    write_prompt_path
-        lea     rsi, [prompt_text]
-end if
-        call    write_z
-.key:
-        mov     edi, CONSOLE_READ
-        lea     rsi, [input_byte]
-        mov     edx, 1
-        xor     r10d, r10d
-        mov     eax, SYS_CONSOLE
-        syscall
-        cmp     rax, 1
-        jne     disconnected
-        mov     al,[input_byte]
-        call    history_key
-        jc      .key
-        cmp     al, 10
-        je      .dispatch
-        cmp     al, 8
-        je      .erase
-        cmp     al,9
-        je      .store
-        cmp     al,32
-        jb      .key
-        cmp     al,127
-        je      .key
-.store:
-        mov     ecx,[used]
-        cmp     ecx,COMMAND_MAX
-        jae     .overflow
-        lea     rdi, [command]
-        mov     [rdi + rcx], al
-        inc     ecx
-        mov     [used], ecx
-        mov     byte [rdi + rcx], 0
-        lea     rsi, [input_byte]
-        mov     edx, 1
-        call    write_bytes
-        jmp     .key
-.overflow:
-        mov     byte [command_overflow],1
-        jmp     .key
-.erase:
-        mov     ecx,[used]
-        test    ecx,ecx
-        jz      .key
-        lea     rdi,[command]
-.previous:
-        dec     ecx
-        jz      .remove
-        mov     al,[rdi+rcx]
-        and     al,0xc0
-        cmp     al,0x80
-        je      .previous
-.remove:
-        mov     [used],ecx
-        mov     byte [rdi+rcx],0
-        lea     rsi, [backspace]
-        call    write_z
-        jmp     .key
-.dispatch:
-        call    newline
-        cmp     byte [command_overflow],0
-        jne     .too_long
-        call    save_history
-        call    execute_line
-        jmp     .prompt
-.too_long:
-        lea     rsi,[long_command_error]
-        call    write_z
-        jmp     .prompt
+        call    shell_main
+        jmp     disconnected
 
-; The line buffer can be reused as soon as a command has accepted its
-; arguments. A script frame retains its input cursor independently.
+; Bridge between the C command interpreter and the existing native
+; handlers. Scripts reenter execute_line with their own cursor on the stack.
+shell_invoke:
+        push    rbp
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        mov     r13,rsi
+        mov     r12,rdx
+        mov     rsi,rdx
+        call    rdi
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        pop     rbp
+        ret
+
+shell_read:
+        mov     rsi,rdi
+        mov     edi,CONSOLE_READ
+        mov     edx,1
+        xor     r10d,r10d
+        mov     eax,SYS_CONSOLE
+        syscall
+        ret
+
+shell_write:
+        mov     edx,esi
+        mov     rsi,rdi
+        jmp     write_bytes
+
+macro call_shell_c target
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        call    target
+        mov     rsp,rbp
+        pop     rbp
+end macro
+
 execute_line:
 if defined CLASSIC_CMD
         jmp     classic_line
+else
+        call_shell_c shell_execute
+        ret
 end if
-        xor     r14d,r14d
-.parse:
-        cmp     dword [alias_count],0
-        je      .token
-        lea     rsi,[command]
-        lea     rdi,[alias_input]
-        call    copy_string
-.token:
-        lea     rsi,[command]
-        call    next_arg
-        test    rax,rax
-        jz      .done
-        cmp     byte [rax],'#'
-        je      .done
-        mov     r12,rsi
-        mov     r13,rax
-        call    builtin_lookup
-        test    rax,rax
-        jz      .alias
-        mov     rsi,r12
-        jmp     rax
-.alias:
-        cmp     dword [alias_count],0
-        je      run_named_command
-        lea     rsi,[alias_input]
-        call    trim_command_text
-        call    alias_lookup
-        test    rax,rax
-        jz      run_named_command
-        inc     r14d
-        cmp     r14d,[alias_count]
-        ja      alias_cycle
-        lea     rsi,[rax+ALIAS_FIELD_BYTES]
-        lea     rdi,[command]
-        call    copy_string
-        jmp     .parse
-.done:
-        ret
 
-; R13 = name, RAX = builtin handler or zero.
-builtin_lookup:
-        lea     r15,[commands]
-.next:
-        mov     rdi,[r15]
-        test    rdi,rdi
-        jz      .missing
-        mov     rsi,r13
-.compare:
-        lodsb
-        scasb
-        jne     .advance
-        test    al,al
-        jnz     .compare
-        mov     rax,[r15+8]
+cmd_alias:
+        mov     rdi,rsi
+        call_shell_c shell_alias
         ret
-.advance:
-        add     r15,24
-        jmp     .next
-.missing:
-        xor     eax,eax
+cmd_history:
+        call_shell_c shell_history
+        ret
+builtin_lookup:
+        mov     rdi,r13
+        call_shell_c shell_builtin
+        mov     r15,rax
         ret
 
 include 'help.inc'
@@ -271,17 +162,6 @@ cmd_pwd:
         lea     rsi,[current_path]
         call    write_z
         jmp     newline
-
-write_prompt_path:
-        cmp     byte [current_path], '/'
-        jne     .path
-        lea     rsi,[default_volume_label]
-        call    write_z
-.path:
-        lea     rsi, [current_path]
-        jmp     write_z
-
-default_volume_label db '0:',0
 
 include 'echo.inc'
 
@@ -589,269 +469,24 @@ newline:
         lea     rsi, [lf]
         jmp     write_z
 
-; Extract one optional quoted command argument in-place.
-; RAX = argument or zero, RSI = remaining text.
+; Keep the native calling convention for CMD, scripts and file commands.
+; RAX = argument, RSI = remaining text. RDI and RCX can contain command state.
 next_arg:
-.space:
-        cmp     byte [rsi],9
-        je      .space_next
-        cmp     byte [rsi], ' '
-        jne     .start
-.space_next:
-        inc     rsi
-        jmp     .space
-.start:
-        mov     eax, 0
-        cmp     byte [rsi], 0
-        je      .out
-        mov     dl, ' '
-        cmp     byte [rsi], '"'
-        jne     .scan_start
-        inc     rsi
-        mov     dl, '"'
-.scan_start:
-        mov     rax, rsi
-.scan:
-        mov     dh, [rsi]
-        test    dh, dh
-        jz      .terminal
-        cmp     dh,dl
-        je      .split
-        cmp     dl,' '
-        jne     .scan_next
-        cmp     dh,9
-        je      .split
-.scan_next:
-        inc     rsi
-        jmp     .scan
-.terminal:
-        cmp     dl, '"'
-        jne     .out
-        xor     eax, eax
-        ret
-.split:
-        mov     byte [rsi], 0
-        inc     rsi
-.more:
-        cmp     byte [rsi],9
-        je      .more_next
-        cmp     byte [rsi], ' '
-        jne     .out
-.more_next:
-        inc     rsi
-        jmp     .more
-.out:
+        push    rdi
+        push    rcx
+        mov     rdi,rsi
+        call_shell_c shell_argument
+        mov     rsi,rdx
+        pop     rcx
+        pop     rdi
         ret
 
-; Normalize a path. Relative paths use the current directory.
-; Absolute paths use the current volume. Device and distribution aliases are global.
-; A default-volume path can use the entire path budget without a qualifier.
-; RSI source, RDI writable PATH_MAX destination. Carry denotes overflow
-; or a malformed prefix. Keep the command's saved argument registers.
+; RSI source, RDI output. Set carry for malformed or oversized paths.
 canonical_path:
-        lea     r9, [rdi + PATH_MAX - 1]
-        lea     r10, [current_path]
-        cmp     byte [rsi], 0
-        je      .error
-        cmp     byte [rsi + 1], ':'
-        jne     .relative
-        cmp     byte [rsi + 2], '/'
-        jne     .error
-        mov     ax, [rsi]
-        mov     [rdi], ax
-        add     rsi, 3
-        add     rdi, 2
-        jmp     .root
-.relative:
-        xor     eax,eax
-        cmp     byte [r10+1],':'
-        jne     .volume_ready
-        mov     ax,[r10]
-.volume_ready:
-        cmp     byte [rsi],'/'
-        jne     .prefix
-        cmp     ax,'0:'
-        jne     .aliases
-        xor     eax,eax
-.aliases:
-        mov     cl,[rsi+1]
-        or      cl,20h
-        cmp     cl,'k'
-        jne     .physical
-        cmp     byte [rsi+2],'/'
-        je      .short_alias
-        cmp     byte [rsi+2],0
-        je      .short_alias
-        mov     ecx,[rsi+1]
-        or      ecx,20202020h
-        cmp     ecx,'koli'
-        jne     .physical
-        mov     ecx,[rsi+5]
-        or      ecx,20202020h
-        cmp     ecx,'brio'
-        jne     .physical
-        mov     cl,[rsi+9]
-        or      cl,20h
-        cmp     cl,'s'
-        jne     .physical
-        cmp     byte [rsi+10],'/'
-        je      .long_alias
-        cmp     byte [rsi+10],0
-        jne     .physical
-.long_alias:
-        add     rsi,8
-.short_alias:
-        add     rsi,2
-        cmp     byte [rsi],'/'
-        jne     .alias_root
-        inc     rsi
-.alias_root:
-        mov     word [rdi],'k:'
-        add     rdi,2
-        jmp     .root
-.physical:
-        mov     ecx,[rsi]
-        or      ecx,00202000h
-        and     ecx,00ffffffh
-        cmp     ecx,'/rd'
-        jne     .disk_prefix
-        cmp     byte [rsi+3],0
-        je      .device_prefix
-        cmp     byte [rsi+3],'/'
-        jne     .prefix
-        jmp     .device_prefix
-.disk_prefix:
-        cmp     ecx,'/hd'
-        je      .disk_number
-        cmp     ecx,'/sd'
-        je      .disk_number
-        cmp     ecx,'/vd'
-        je      .short_volume_alias
-        cmp     ecx,'/cd'
-        je      .short_volume_alias
-        cmp     ecx,'/sr'
-        je      .short_volume_alias
-        cmp     ecx,'/tm'
-        je      .tmp_alias
-        cmp     ecx,'/us'
-        jne     .prefix
-        mov     ecx,[rsi+2]
-        or      ecx,20202020h
-        cmp     ecx,'sbhd'
-        jne     .prefix
-        movzx   ecx,byte [rsi+6]
-        jmp     .check_number
-.disk_number:
-        movzx   ecx,byte [rsi+3]
-.check_number:
-        sub     ecx,'0'
-        cmp     ecx,9
-        ja      .prefix
-        jmp     .device_prefix
-.short_volume_alias:
-        lea     r8,[rsi+3]
-        jmp     .alias_number
-.tmp_alias:
-        mov     cl,[rsi+3]
-        or      cl,20h
-        cmp     cl,'p'
-        jne     .prefix
-        lea     r8,[rsi+4]
-.alias_number:
-        movzx   ecx,byte [r8]
-        sub     ecx,'0'
-        cmp     ecx,9
-        ja      .prefix
-        cmp     byte [r8+1],0
-        je      .device_prefix
-        cmp     byte [r8+1],'/'
-        jne     .prefix
-.device_prefix:
-        xor     eax,eax
-.prefix:
-        test    ax,ax
-        jz      .prefix_done
-        mov     [rdi], ax
-        add     rdi, 2
-.prefix_done:
-        cmp     byte [rsi], '/'
-        jne     .copy_cwd
-        inc     rsi
-.root:
-        mov     byte [rdi], '/'
-        inc     rdi
-        mov     r11,rdi
-        jmp     .scan
-.copy_cwd:
-        cmp     byte [r10+1],':'
-        jne     .cwd_root
-        add     r10,2
-.cwd_root:
-        lea     r11,[rdi+1]
-.parent:
-        mov     al, [r10]
-        test    al, al
-        jz      .scan
-        stosb
-        inc     r10
-        jmp     .parent
-.scan:
-        cmp     byte [rsi], '/'
-        jne     .start
-        inc     rsi
-        jmp     .scan
-.start:
-        cmp     byte [rsi], 0
-        je      .done
-        xor     ecx, ecx
-.component:
-        mov     al, [rsi + rcx]
-        test    al, al
-        jz      .length
-        cmp     al, '/'
-        je      .length
-        inc     ecx
-        jmp     .component
-.length:
-        cmp     byte [rsi], '.'
-        jne     .append
-        cmp     ecx, 1
-        je      .skip
-        cmp     ecx, 2
-        jne     .append
-        cmp     byte [rsi + 1], '.'
-        jne     .append
-.up:
-        cmp     rdi, r11
-        jbe     .skip
-        dec     rdi
-        cmp     byte [rdi - 1], '/'
-        jne     .up
-        cmp     rdi, r11
-        je      .skip
-        dec     rdi
-.skip:
-        add     rsi, rcx
-        jmp     .scan
-.append:
-        cmp     byte [rdi - 1], '/'
-        je      .copy_component
-        cmp     rdi, r9
-        jae     .error
-        mov     byte [rdi], '/'
-        inc     rdi
-.copy_component:
-        lea     rax, [rdi + rcx]
-        cmp     rax, r9
-        ja      .error
-        rep     movsb
-        jmp     .scan
-.done:
-        mov     byte [rdi], 0
-        clc
-        ret
-.error:
-        stc
+        lea     rdx,[current_path]
+        call_shell_c shell_path
+        mov     rdi,rax                 ; destination terminator for cp/mv
+        cmp     rax,1
         ret
 
 copy_string:
@@ -978,13 +613,11 @@ long_command_error db 'Command exceeds the input limit.',10,0
 operation_error db 'Operation failed.', 10, 0
 exit_status     db 'Exit status: ', 0
 minus           db '-', 0
-backspace       db 8, 0
+name_alias      db 'alias',0
 formfeed        db 12, 0
 lf              db 10, 0
 
 include '../common/decimal.inc'
-
-include 'history.inc'
 
 include 'script.inc'
 include '../common/utf8.inc'
@@ -992,7 +625,7 @@ include '../common/utf8.inc'
 include 'system-commands.inc'
 include 'machine-commands.inc'
 include 'process-commands.inc'
-include 'aliases.inc'
+include 'native.inc'
 
 if defined CLASSIC_CMD
         include '../cmd/classic.inc'

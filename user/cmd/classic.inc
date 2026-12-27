@@ -1,6 +1,6 @@
 ; programs/other/outdated/cmd/cmd.asm (Chemist).
 ; Keep CMD's grammar separate from the standard Shell command line.
-virtual at aliases+ALIAS_LIMIT*ALIAS_ENTRY_BYTES
+virtual at shell_common_end
 classic_stop rb 1
 classic_child rb 1
 end virtual
@@ -258,10 +258,8 @@ classic_clear db 'cls',0
 classic_delete db 'del',0
 classic_wait db 'pause',0
 classic_ends db 'ends',0
-classic_auto db '/AUTOEXEC.CMD',0
 classic_prefix db '--exec+ /PROGRAMS/CMD.BIN '
 .end:
-classic_prompt db 'CMD>>',0
 classic_press db 'Press any key to continue (ESC - Cancel)...',0
 classic_nested db 'Cannot start another CMD script from a script.',10,0
 classic_version db 'Command Line Interpreter version 0.26',10,0

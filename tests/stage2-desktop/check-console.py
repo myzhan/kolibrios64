@@ -276,7 +276,7 @@ def check(art, disk):
     assert volume.read('/README.TXT') == volume.read('/BOX/KEPT.TXT')
     print('PASS: recursive mkdir, touch timestamps without data changes, ren, and directory-only rmdir')
     inbox = {entry.name for entry in volume.readdir('/box/inbox')} - {'.', '..'}
-    assert inbox == {'Report with spaces.txt', 'Журнал.txt', 'Move Name.txt'}
+    assert inbox == {'Report with spaces.txt', 'Журнал.txt', 'Move Name.txt'}, inbox
     assert volume.read('/box/inbox/Report with spaces.txt') == b'long-path-contents\n'
     assert volume.read('/box/inbox/Журнал.txt') == b'long-path-contents\n'
     assert volume.read('/box/inbox/Move Name.txt') == b'moved\n\r'
@@ -492,8 +492,10 @@ def check(art, disk):
     key('ret')
     terminal_text('restart', '0:/> ')
     processes()
-    wait_frame('console-task', lambda frame: text_at(frame, 'Console', 855, 439,
-                                                      TEXT, b'\x18\x25\x32'))
+    wait_frame('console-task', lambda frame: any(
+        text_at(frame, 'SHELL.BIN', 500, y, TEXT, b'\x18\x25\x32') and
+        text_at(frame, 'Console', 855, y, TEXT, b'\x18\x25\x32')
+        for y in range(421, 600, 18)))
     key('esc')
     key('esc')                         # close while Shell is blocked in read
     processes()
@@ -505,13 +507,24 @@ def check(art, disk):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('disk', type=Path)
+    parser.add_argument('disk', type=Path, nargs='?')
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--prepare', action='store_true')
     action.add_argument('--art-dir', type=Path)
+    action.add_argument('--bin-dir', type=Path, help='boot and check a private test disk')
     args = parser.parse_args()
+    if (args.disk is None) != (args.bin_dir is not None):
+        parser.error('supply a disk only with --prepare or --art-dir')
     try:
-        if args.prepare:
+        if args.bin_dir:
+            setup = runpy.run_path(str(Path(__file__).with_name('check-setup.py')))
+            with tempfile.TemporaryDirectory(prefix='k64-console.', dir='/tmp') as td:
+                art = Path(td) / 'vm'
+                disk = Path(td) / 'disk.img'
+                prepare(disk)
+                with setup['machine'](art, args.bin_dir.resolve(), disk, pcie=True, memory=192):
+                    check(art, disk)
+        elif args.prepare:
             prepare(args.disk)
         else:
             check(args.art_dir.resolve(), args.disk.resolve())
