@@ -109,30 +109,108 @@ static void reference(const byte *r,uint64_t offset,unsigned start,int valid) {
     else refs[k]=(unsigned)(r-object);
 }
 
+// Standard COFF uses 18-byte symbols. BigObj widens the section
+// number, moving the storage class and auxiliary count two bytes later.
+static unsigned coff_stride,coff_head;
+static unsigned coff_index(const byte *sym) {
+    return coff_stride==20?u32(sym+12):u16(sym+12);
+}
 static const byte *coff_section(const byte *sym) {
-    unsigned index=u16(sym+12);
+    unsigned index=coff_index(sym);
     if(!index || index>sections) return 0;
-    const byte *sec=object+20+40*(index-1);
+    const byte *sec=section_headers+40*(index-1);
     unsigned offset=u32(sec+20);
-    if(offset<20+40*sections || !fits(offset,u32(sec+16))) return 0;
+    if(offset<coff_head || !fits(offset,u32(sec+16))) return 0;
     return sec;
 }
+
+// Prevent data, line records, relocations and symbol/string tables from
+// aliasing each other. One bit per byte bounds work for overlapping inputs.
+static int claim(byte *map,unsigned pos,unsigned n) {
+    if(!n) return 1;
+    if(!fits(pos,n)) return 0;
+    while(n) {
+        unsigned bits=8-(pos&7);
+        if(bits>n) bits=n;
+        byte mask=((1u<<bits)-1)<<(pos&7);
+        if(map[pos/8]&mask) return 0;
+        map[pos/8]|=mask;
+        pos+=bits;
+        n-=bits;
+    }
+    return 1;
+}
+
+static int big_layout(byte *map,unsigned start,unsigned span) {
+    if(!claim(map,0,coff_head) || !claim(map,start,span)) return 0;
+    for(unsigned i=0;i<sections;i++) {
+        const byte *s=section_headers+40*i;
+        unsigned flags=u32(s+36),bytes=u32(s+16),raw=u32(s+20),rel,nr;
+        if(!raw && bytes && !(flags&128)) return 0;
+        if(raw && !claim(map,raw,bytes)) return 0;
+        if(!relocation_table(object,file_size,s,coff_head,&rel,&nr)) return 0;
+        unsigned marker=!!(flags&RELOC_OVERFLOW);
+        if(!claim(map,rel-marker*10,(nr+marker)*10)) return 0;
+        for(unsigned j=0;j<nr;j++) {
+            const byte *r=object+rel+10*j;
+            unsigned index=u32(r+4),type=u16(r+8);
+            if(!type) continue; // ABSOLUTE is padding.
+            if(type==15) {      // PAIR follows SREL32 and has no symbol.
+                if(!j || u16(r-2)!=14) return 0;
+                continue;
+            }
+            unsigned width=type==1?8:type==10?2:type==12?1:4;
+            if(type>16 || index>=count || !primary[index] ||
+               (uint64_t)u32(r)+width>bytes) return 0;
+        }
+        if(!claim(map,u32(s+28),6*u16(s+34))) return 0;
+    }
+    return 1;
+}
+
 static int coff_table(void) {
-    if(file_size<20 || u16(object+16)) return 0;
-    unsigned machine=u16(object);
-    if(machine!=I386 && machine!=AMD64) return 0;
-    sections=u16(object+2);
-    unsigned start=u32(object+8);
-    count=u32(object+12);
-    if(start<20+40*sections || count>LIMIT/18 || !fits(start,18*count+4)) return 0;
+    static const byte uuid[]={0xc7,0xa1,0xba,0xd1,0xee,0xba,0xa9,0x4b,
+                              0xaf,0x20,0xfa,0xf6,0x6a,0xa4,0xdc,0xb8};
+    if(file_size<20) return 0;
+    int big=u32(object)==0xffff0000u;
+    unsigned machine,header,start;
+    if(big) {
+        // Version zero uses the same signature for short import records.
+        if(file_size<56 || u16(object+4)<2 || u16(object+6)!=AMD64) return 0;
+        for(unsigned i=0;i<sizeof uuid;i++) if(object[12+i]!=uuid[i]) return 0;
+        if(u32(object+28) || u32(object+32) || u32(object+36) || u32(object+40)) return 0;
+        machine=AMD64;
+        header=56;
+        coff_stride=20;
+        sections=u32(object+44);
+        start=u32(object+48);
+        count=u32(object+52);
+    } else {
+        machine=u16(object);
+        if((machine!=I386 && machine!=AMD64) || u16(object+16)) return 0;
+        header=20;
+        coff_stride=18;
+        sections=u16(object+2);
+        start=u32(object+8);
+        count=u32(object+12);
+    }
+    if(!sections || sections>(file_size-header)/40) return 0;
+    section_headers=object+header;
+    coff_head=header+40*sections;
+    if(start<coff_head || count>LIMIT/coff_stride || !fits(start,coff_stride*count+4)) return 0;
     symbols=object+start;
-    const byte *strings=symbols+18*count,*table=0;
+    const byte *strings=symbols+coff_stride*count,*table=0;
     unsigned bytes=u32(strings);
-    if(bytes<4 || !fits(start+18*count,bytes) || (bytes>4 && strings[bytes-1])) return 0;
+    if(bytes<4 || !fits(start+coff_stride*count,bytes) || (bytes>4 && strings[bytes-1])) return 0;
     for(unsigned i=0;i<count;) {
-        const byte *sym=symbols+18*i,*name=sym;
-        unsigned n=8,aux=sym[17];
-        if(aux>=count-i) return 0;
+        const byte *sym=symbols+coff_stride*i,*name=sym;
+        unsigned n=8,aux=sym[coff_stride-1],index=coff_index(sym);
+        if(aux>=count-i || (big && index>sections && index<0xfffffffeu)) return 0;
+        if(big && aux==1 && sym[18]==3 && sym[34]==5) {
+            // Associative COMDAT stores the high half after Selection.
+            unsigned parent=u16(sym+32)|(u16(sym+36)<<16);
+            if(!parent || parent>sections || parent==index) return 0;
+        }
         primary[i++]=1;
         while(aux--) primary[i++]=0;
         if(!u32(sym)) {
@@ -141,16 +219,23 @@ static int coff_table(void) {
             name=strings+off;
             n=bytes-off;
         }
-        if(u16(sym+12) && is_table(name,n)) {
+        if(index && is_table(name,n)) {
             if(table) return 0;
             table=sym;
         }
     }
     if(!table) return 0;
+    if(big) {
+        long p=object_reserve((file_size+7)/8);
+        if(p<=0) return 0;
+        int ok=big_layout((byte *)p,start,coff_stride*count+bytes);
+        object_free(p);
+        if(!ok) return 0;
+    }
     const byte *sec=coff_section(table);
     if(!sec) return 0;
     unsigned pos=u32(table+8),len=u32(sec+16),rel,nr;
-    if(pos>=len || !relocation_table(object,file_size,sec,20+40*sections,&rel,&nr)) return 0;
+    if(pos>=len || !relocation_table(object,file_size,sec,coff_head,&rel,&nr)) return 0;
     if(!begin_table(object+u32(sec+20)+pos,len-pos,machine==I386?4:8)) return 0;
     for(unsigned i=0;i<nr;i++) {
         const byte *r=object+rel+i*10;
@@ -285,7 +370,7 @@ static int export_rows(int elf) {
             base=u64(sym+8);
             add=u64(r+16);
         } else {
-            const byte *sym=symbols+18*u32(r+4),*sec=coff_section(sym);
+            const byte *sym=symbols+coff_stride*u32(r+4),*sec=coff_section(sym);
             if(!sec) return 0;
             data=object+u32(sec+20);
             limit=u32(sec+16);

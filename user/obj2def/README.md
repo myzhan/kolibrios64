@@ -24,6 +24,11 @@ words are quoted. Quoted command-line paths may contain spaces.
   only. A runnable client still requires a compatible native implementation.
 - AMD64 COFF uses ADDR64 references and 64-bit pairs. Both COFF formats
   support auxiliary symbol records and extended relocation counts.
+  AMD64 BigObj v2 also supports 32-bit section numbers and 20-byte symbol
+  records. Name and table references can cross the 65,535-section boundary.
+  The reader checks the BigObj identifier and file ranges, including
+  relocation overflow markers. Short imports and anonymous metadata are
+  unsupported.
 - KTCC and Clang ELF64 x86-64 relocatables use R_X86_64_64 with explicit
   RELA addends. The converter accepts extended section counts and
   section-name table indices. It resolves SHN_XINDEX on both the table
@@ -49,6 +54,7 @@ mkdir -p build/user-obj2def
 INCLUDE=../fasm2/include ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64 "-iInclude 'fasm2.inc'" user/obj2def/obj2def.asm build/user-obj2def/obj2def.bin
 python3 -B tests/stage2-desktop/check-obj2def-objects.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-obj2def-xindex.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-obj2def-bigobj.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-obj2def.py --bin-dir build/fasm2
 ```
 
@@ -62,3 +68,8 @@ The extended-index test runs in a 256 MiB guest. It reads a Clang
 object and a KTCC partial link with EXPORTS above section 65,535.
 Clients linked with both definitions call the installed Unicode module.
 Malformed index tables must leave writable definitions intact.
+
+The BigObj test uses a Clang-generated AMD64 object, a table in section
+65,536 and a separate 65,536-relocation object on a 128 MiB guest.
+It links and runs two KTCC clients and checks that malformed inputs
+preserve the preceding successful conversion.
