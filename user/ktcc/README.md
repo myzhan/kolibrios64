@@ -1165,3 +1165,23 @@ Use the public wrappers when porting the original C applications.
 - `_ksys_shutdown` requests poweroff or reboot through the foreground
   power service. Pending file writes can block it. The i386 RAM disk
   kernel reload request (`KSYS_SHD_RESTART_KRN`) is unsupported and ignored.
+- `_ksys_allow_HD` toggles the legacy LBA status bit. Direct LBA reads
+  were removed upstream. `_ksys_allow_PCI` applies to enumeration and
+  configuration access. Both setters use only the low bit.
+- `_ksys_set_draw_limits(w,h)` changes the foreground desktop canvas and
+  visible bounds together. Each dimension must fit the physical output
+  and the supported canvas range (800×480 through 4096×3072).
+- The original `ksys_blitter_params_t.depth` holds a source address.
+  Use `.bitmap = pixels` or assign the full `uintptr_t` value to `.depth`.
+  The pixels are BGRX and pitch is a signed byte distance stored in a
+  32-bit field. Bit 29 selects client-relative positioning.
+- `_ksys_set_kernel_dir` accepts a single pair of NUL-terminated 64-byte
+  fields. The key is UTF-8 and a path without an encoding tag uses CP866.
+  The SearchAP key `kolibrios` can rebind `/kolibrios` while `/k` and
+  `k:/` retain their previous target. A numeric path selects a physical
+  volume directly. Success returns zero and failures return native status.
+- `_ksys_save_ramdisk_hd("1:/rd.img")` exports the complete firmware RAM
+  disk to a separate writable FAT32 volume. Check the destination first.
+  A successful export replaces any existing file. The copy uses a 32 KiB
+  buffer and checks the source write generation and destination media
+  generation. Floppy export (function 16) is still unavailable.

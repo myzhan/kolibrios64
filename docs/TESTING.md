@@ -3360,3 +3360,17 @@ python3 -B tests/stage2-desktop/check-ktcc-bootstrap.py --bin-dir build/fasm2
 背景和键盘各检查默认链接及显式链接 `libc.a`。鼠标专项在启动器完成移动后定位，按逻辑分辨率对比 32×32 的文件、内存、原始像素光标及恢复后的箭头，再验证 USB 左键与模拟按键共存、物理 Esc 取消和键盘权限隔离。SynergyC 专项复测显式输入会话。
 
 RTC 专项覆盖 BCD、闰日、世纪保留和非法值。任务专项检查调用者主线程保护、工作线程退出、槽位复用、跨进程关闭和失效标识。电源专项先在前台申请重启，再从同一临时卷启动并关机，检查两次 UEFI ResetSystem 记录、第二次内核启动标记及 QEMU 关机状态。该测试不覆盖原版从 RAM 盘重载内核。
+
+### KTCC 设备开关、显示、系统目录和 RAM 盘导出
+
+```sh
+for name in sysheaders access drawlimits blitter dirkey ramdisk; do
+    python3 -B "tests/stage2-desktop/check-ktcc-$name.py" --bin-dir build/fasm2 || exit 1
+done
+python3 -B tests/stage2-desktop/check-directory-alias.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-blitter.py --bin-dir build/fasm2
+```
+
+头文件专项按清单分别生成 C 源文件，依次包含目标头、主头和目标头，在客机中以 `-Werror` 编译。设备专项只读取模拟 PCI 主桥，核对访问开关与无关设置。显示专项在 2048×1536 输出上切换到 853×537，检查实际黑边、指针、逻辑尺寸和超范围拒绝。位图专项比较整个 320×200 客户区，覆盖 4 GiB 以上源地址和反向行距。
+
+目录专项使用两次独立启动，验证 63 字节字段、跨进程目录读写、SearchAP 绑定与原生保留名。导出专项先编译客机程序，再将程序作为启动 RAM 盘上的 Run，另挂一个临时 FAT32 卷。验证拒绝写入自身、父目录缺失、覆盖旧文件和整个镜像的内容。客机逐块核对源版本，宿主机从目标卷取回文件，与包含末尾空闲扇区标记的源镜像逐字节比较。
