@@ -5,7 +5,10 @@ hda_input_adc_caps dd 0
 hda_input_adc_index db 0
 hda_input_mic db 0
 hda_input_prefer_jack db 0
-align 4
+hda_input_unsensed db 0             ; fixed or detector-less fallback exists
+hda_input_sense_left db 0           ; busy measurement budget for this START
+align 8
+hda_input_empty dq 0,0              ; confirmed empty pins, shared across ADCs
 hda_input_seen rb 128
 hda_input_path rb HDA_INPUT_LIMIT * HDA_INPUT_STEP
 ; Per stage: at most 16 stereo mixer inputs and one stereo output.

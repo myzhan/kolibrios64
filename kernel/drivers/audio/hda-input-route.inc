@@ -256,23 +256,33 @@ hda_capture_pin_match:
 .match:
         cmp     eax,edx
         jne     .next
-        cmp     r13,PCM_CAPTURE_MIC
-        jne     .accept
         test    edi,4
         jz      .unsensed
         test    ebx,100h               ; firmware jack-detect override
         jnz     .unsensed
         shr     ebx,30
-        cmp     ebx,2                  ; fixed microphone
+        cmp     ebx,2                  ; fixed input
         je      .unsensed
         cmp     byte [hda_input_prefer_jack],0
-        je      .next
+        je      .fallback
+        bt      [hda_input_empty],rsi
+        jc      .next
         call    hda_input_sense
         jc      .io
         test    eax,eax
-        jns     .next
+        js      .accept
+        bts     [hda_input_empty],rsi
+        jmp     .next
+.fallback:
+        cmp     r13,PCM_CAPTURE_LINE
+        jne     .next
+        cmp     byte [hda_input_unsensed],0
+        jne     .next
+        bt      [hda_input_empty],rsi
+        jnc     .next
         jmp     .accept
 .unsensed:
+        mov     byte [hda_input_unsensed],1
         cmp     byte [hda_input_prefer_jack],0
         jne     .next
 .accept:
@@ -313,6 +323,30 @@ hda_input_sense:
         setnz   dl
         call    hda_pin_sense
         jc      .restore
+        ; Only trigger + impedance pins define this busy field. Keep
+        ; the pin awake and repeat GET without restarting the measurement.
+        ; Bound the additional wait across the whole capture search.
+        mov     edx,edi
+        and     edx,3
+        cmp     edx,3
+        jne     .sample
+.check:
+        mov     edx,eax
+        and     edx,7fffffffh
+        cmp     edx,7fffffffh
+        jne     .sample
+        cmp     byte [hda_input_sense_left],0
+        je      .restore
+        dec     byte [hda_input_sense_left]
+        mov     eax,1000
+        call    pcm_io_delay
+        jc      .restore
+        mov     ecx,esi
+        mov     edx,HDA_GET_PIN_SENSE
+        call    hda_verb
+        jc      .restore
+        jmp     .check
+.sample:
         mov     ebx,eax
 .restore:
         lea     rcx,[rsp+32]

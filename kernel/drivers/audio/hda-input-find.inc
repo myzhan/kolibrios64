@@ -2,10 +2,14 @@
 ; Inspect all capabilities before changing pin control or amplifier gain.
 hda_capture_find:
         app_enter
-        ; Search across all ADCs for a connected microphone before
-        ; accepting a fixed pin or one without reliable jack detection.
-        cmp     r13,PCM_CAPTURE_MIC
-        sete    [hda_input_prefer_jack]
+        ; Prefer a connected jack of the requested type across all ADCs.
+        ; An input can be reachable along several routes. Trigger it only
+        ; once per START and never carry an old presence result into START.
+        mov     byte [hda_input_prefer_jack],1
+        mov     byte [hda_input_unsensed],0
+        mov     byte [hda_input_sense_left],10
+        mov     qword [hda_input_empty],0
+        mov     qword [hda_input_empty+8],0
 .scan:
         mov     ebx,[hda_first_node]
 .adc:
@@ -42,7 +46,15 @@ hda_capture_find:
         cmp     byte [hda_input_prefer_jack],0
         je      .missing
         mov     byte [hda_input_prefer_jack],0
-        jmp     .scan
+        cmp     byte [hda_input_unsensed],0
+        jne     .scan
+        ; Keep Line In usable for clients that start before connecting
+        ; the cable. Never substitute an empty microphone for a live one.
+        cmp     r13,PCM_CAPTURE_LINE
+        jne     .missing
+        mov     rax,[hda_input_empty]
+        or      rax,[hda_input_empty+8]
+        jnz     .scan
 .missing:
         mov     eax,APP_ENOENT
         jmp     .out

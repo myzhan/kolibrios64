@@ -256,6 +256,7 @@ start:
         cmp     byte [triggers],4
         jne     failed
         call    sleeping_jack
+        call    input_detection_cases
         mov     r13d,PCM_CAPTURE_LINE
         call    hda_capture_find
         cmp     eax,APP_ENOENT
@@ -741,6 +742,7 @@ find:
         jmp     hda_capture_route
 
 include 'hda-input-power-model.inc'
+include 'hda-input-detect-model.inc'
 
 hda_output_settle:
         cmp     byte [delay_error],0
@@ -755,7 +757,8 @@ pcm_io_delay:
         cmp     eax,1000
         jne     failed
         inc     dword [power_delays]
-        clc
+        cmp     byte [sense_delay_error],1
+        cmc
         ret
 
 hda_verb:
@@ -921,23 +924,29 @@ hda_verb:
         mov     eax,[pin5_default]
         jmp     .ok
 .trigger:
-        cmp     byte [requests+5],0
+        cmp     byte [requests+rcx],0
         jne     failed
-        cmp     ecx,5
+        cmp     byte [armed4+rcx-4],0
         jne     failed
-        inc     byte [triggers]
-        mov     byte [armed],1
+        inc     byte [triggers4+rcx-4]
+        mov     byte [armed4+rcx-4],1
         xor     ecx,ecx
         jmp     .ok
 .sense:
-        cmp     byte [requests+5],0
+        cmp     byte [requests+rcx],0
         jne     failed
-        cmp     ecx,5
+        cmp     byte [armed4+rcx-4],1
         jne     failed
-        cmp     byte [armed],1
-        jne     failed
-        mov     byte [armed],0
-        mov     eax,[presence]
+        cmp     byte [pending4+rcx-4],0
+        je      .ready
+        dec     byte [pending4+rcx-4]
+        mov     eax,-1
+        jnz     .ok
+        shr     eax,1
+        jmp     .ok
+.ready:
+        mov     byte [armed4+rcx-4],0
+        mov     eax,[presence4+4*rcx-16]
         jmp     .ok
 .pin_amp:
         cmp     byte [forbid_pin],0
@@ -1312,6 +1321,12 @@ pin_gain dw 8384h
 pin_caps dd 3220h
 pin4_default dd 0a00000h
 pin5_default dd 0800000h
+presence4 dd 0
 presence dd 0
+triggers4 db 0
 triggers db 0
+armed4 db 0
 armed db 0
+pending4 db 0
+pending5 db 0
+sense_delay_error db 0

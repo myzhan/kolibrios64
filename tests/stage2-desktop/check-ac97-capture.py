@@ -20,7 +20,7 @@ launcher = serial['launcher']
 def check(work, bin_dir, hda=False):
     if hda:
         serial["check_serial_fixture"](work / "model", "hda-input-model.asm",
-                                       "HDA pin direction and bias, ADC format and stream/channel readback, multi-stage routing, shared and indexed live gain, caps, stereo readback, cycles, power, mixer isolation, shared playback and rollback")
+                                       "HDA line and mic jack selection, bounded impedance sampling, pin direction and bias, ADC format and stream/channel readback, multi-stage routing, shared and indexed live gain, caps, stereo readback, cycles, power, mixer isolation, shared playback and rollback")
         for index, codec in enumerate(('hda-duplex', 'hda-micro', 'hda-output'), 1):
             (work / codec).mkdir()
             run_probe(work / codec, bin_dir, index, codec)
