@@ -12,12 +12,9 @@ from native_fasm import compile_c, fasm_source
 
 def generate(clang):
     # Reuse KPack's two branch filters, header decoding and staged writes.
-    kpack = (APP.parent/'kpack/kpack.c').read_text()
-    helpers = kpack[:kpack.index('static unsigned filter(')]
-    helpers += kpack[kpack.index('static int restore('):kpack.index('static const char *unpack_file(')]
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp)/'app.c'
-        source.write_text(helpers+'\n#include "editor.c"\n')
+        source.write_text('#include "../kpack/io.h"\n#include "editor.c"\n')
         native = compile_c(source, clang, extra_flags=('-I'+str(APP),))
         asm = fasm_source(native, 'tese', 'syn_bss', read_only_tables=True)
         return asm.replace('end virtual\n', 'kp_decode_bss = $\nend virtual\n')

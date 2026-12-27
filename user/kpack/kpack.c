@@ -1,93 +1,21 @@
-/* Native KPack file operations. File data is staged before replacing the
- * selected output. Each compression pass reads the same original bytes. */
-typedef unsigned char Byte;
-extern long native_call(long,long,long,long,long);
-extern void lzma_set_dict_size(unsigned);
-extern unsigned lzma_compress(const void *,void *,unsigned,void *);
-extern int decode_kp(Byte *,unsigned,const Byte *,unsigned);
-extern void *memcpy(void *,const void *,unsigned long);
-#define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
-#define HEAP_LIMIT (64UL*1024*1024)
-#include "filters.h"
-static int save(const char *path,const Byte *bytes,unsigned length) {
-    if(OS(11,6,path,0,0)<0) return 0;
-    while(length) {
-        unsigned chunk=length>32768?32768:length;
-        if(OS(11,7,bytes,chunk,0)<0) break;
-        bytes+=chunk; length-=chunk;
-    }
-    if(!length && OS(11,8,0,0,0)==0) return 1;
-    OS(11,9,0,0,0); return 0;
-}
+/* KPack desktop front end. */
+#include "pack.h"
 static const char *unpack_file(Byte *in,unsigned bytes,const char *dest) {
     if(bytes<16 || load32(in)!=0x4b43504b) return "File is not packed.";
     unsigned size=load32(in+4),method=load32(in+8);
     if(!size || (method!=1 && method!=65 && method!=129)) return "Unknown packing method.";
     unsigned footer=method==1?0:5;
     if(bytes<16+footer) return "File is damaged.";
-    unsigned long space=(unsigned long)align16(bytes)+size;
-    if(space>HEAP_LIMIT || OS(13,57,space,0,0)<0) return "Not enough memory.";
-    Byte *out=in+align16(bytes);
+    if(size>FILE_LIMIT) return "Unpacked file too large.";
+    Byte *out=workspace(size);
+    if(!out) return "Not enough memory.";
     store32(in+12,__builtin_bswap32(load32(in+12)));
     if(!decode_kp(out,size,in+11,bytes-11-footer)) return "File is damaged.";
     if(footer && !restore(out,size,method==129,load32(in+bytes-5),in[bytes-1])) return "File is damaged.";
     return save(dest,out,size)?"Unpacked successful":"Cannot save output file.";
 }
-static char ratio_message[38];
-static const char *pack_file(Byte *src,unsigned bytes,const char *dest) {
-    if(bytes<17) return "Packed file would be larger.";
-    unsigned dict=4096,logdict=12;
-    while(dict<bytes && dict<(1u<<20)) { dict*=2; ++logdict; }
-    unsigned srcstep=align16(bytes), cap=align16(bytes+bytes/8+1024);
-    unsigned long required=2UL*srcstep+2UL*cap+0x509000+dict*19UL/2;
-    if(required>HEAP_LIMIT || OS(13,57,required,0,0)<0) return "Not enough memory.";
-    Byte *tmp=src+srcstep,*best=tmp+srcstep,*candidate=best+cap,*work=candidate+cap;
-    lzma_set_dict_size(logdict);
-    unsigned best_size=0,best_method=0;
-    for(int pass=0;pass<3;++pass) {
-        Byte tag=0; unsigned count=0;
-        if(pass && !(count=filter(src,tmp,bytes,pass==2,&tag))) continue;
-        unsigned n=lzma_compress(pass?tmp:src,candidate+11,bytes,work)+11;
-        store32(candidate+12,__builtin_bswap32(load32(candidate+12)));
-        if(pass) { store32(candidate+n,count); candidate[n+4]=tag; n+=5; }
-        if(!best_size || n<best_size) {
-            Byte *swap=best; best=candidate; candidate=swap;
-            best_size=n; best_method=pass==1?65:(pass==2?129:1);
-        }
-    }
-    if(best_size>=bytes) return "Packed file would be larger.";
-    store32(best,0x4b43504b); store32(best+4,bytes); store32(best+8,best_method);
-    if(!save(dest,best,best_size)) return "Cannot save output file.";
-    const char *prefix="OK! Compression ratio: ";
-    int i=0; while(prefix[i]) { ratio_message[i]=prefix[i]; ++i; }
-    unsigned percent=(unsigned)(100UL*best_size/bytes);
-    ratio_message[i++]='0'+percent/10; ratio_message[i++]='0'+percent%10;
-    ratio_message[i++]='%'; ratio_message[i]=0; return ratio_message;
-}
 const char *kpack_file(const char *input,const char *dest,int decompress) {
-    long fd=OS(4,input,0,0,0);
-    if(fd<0) return "Cannot open input file.";
-    long size=OS(7,fd,0,2,0);
-    const char *message="Cannot read input file.";
-    if(size>0 && (unsigned long)size<HEAP_LIMIT && OS(7,fd,0,0,0)==0) {
-        long addr=OS(13,57,align16(size),0,0);
-        if(addr<0) message="Not enough memory.";
-        else {
-            Byte *src=(Byte *)addr;
-            unsigned read=0;
-            while(read<(unsigned)size) {
-                unsigned n=size-read;
-                long got=OS(5,fd,src+read,n>32768?32768:n,0);
-                if(got<=0) break;
-                read+=got;
-            }
-            OS(6,fd,0,0,0); fd=-1;
-            if(read==size) message=decompress?unpack_file(src,size,dest):pack_file(src,size,dest);
-        }
-    }
-    if(fd>=0) OS(6,fd,0,0,0);
-    OS(13,57,0,0,0);
-    return message;
+    return process_file(input,dest,decompress?unpack_file:pack_file);
 }
 
 extern const char *pick_result(void);

@@ -10,11 +10,11 @@ ROOT=Path(__file__).resolve().parents[1]
 APP=ROOT/'user/kpack'
 
 
-def emit(tmp, name, source, base, clang):
+def emit(tmp, name, source, base, clang, app=APP):
     path=tmp/(name+'.c'); path.write_text(source)
-    code=fasm_source(compile_c(path,clang),'kp_'+name,base,initialized_data=True)
+    code=fasm_source(compile_c(path,clang,extra_flags=("-I"+str(app),)),'kp_'+name,base,initialized_data=True)
     code=code.replace('\nend virtual\n',f'\nkp_{name}_end = $\nend virtual\n')
-    (APP/(name+'.inc')).write_text(code)
+    (app/(name+'.inc')).write_text(code)
 
 
 def generate(src,clang,tmp):
@@ -44,8 +44,9 @@ extern long native_call(long,long,long,long,long);
     s=(decoder/'LzmaDec.c').read_text().replace('#include "Precomp.h"','')
     s=s.replace('#include <string.h>','').replace('#include <stdio.h>', '#define printf(...) ((void)0)')
     emit(tmp,'decode',declarations+s+'\n'+(APP/'decoder.c').read_text(),'kp_decode_bss',clang)
-    client=(APP/'kpack.c').read_text().replace('#include "filters.h"', (APP/'filters.h').read_text())
-    emit(tmp,'client',client,'kp_decode_end',clang)
+    emit(tmp,'client',(APP/'kpack.c').read_text(),'kp_decode_end',clang)
+    cli=APP.parent/'kpackl'
+    emit(tmp,'cli',(cli/'kpackl.c').read_text(),'kp_encode_end',clang,cli)
 
 
 if __name__=='__main__':

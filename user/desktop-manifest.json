@@ -1396,6 +1396,8 @@
     "/SYS/MHC": "build/user-mhc/mhc.bin",
     "/PROGRAMS/KPACK.BIN": "build/user-kpack/kpack.bin",
     "/SYS/KPACK": "build/user-kpack/kpack.bin",
+    "/PROGRAMS/KPACKL.BIN": "build/user-kpackl/kpackl.bin",
+    "/SYS/DEVELOP/KPACKL": "build/user-kpackl/kpackl.bin",
     "/PROGRAMS/KOSILKA.BIN": "build/user-kosilka/kosilka.bin",
     "/SYS/GAMES/KOSILKA": "build/user-kosilka/kosilka.bin",
     "/PROGRAMS/XONIX.BIN": "build/user-xonix/xonix.bin",
