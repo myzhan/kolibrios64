@@ -475,7 +475,7 @@ It accepts both GNU and BSD extended member names. It extracts ELF64
 objects for unresolved references and rescans for dependencies. An
 archive without an index contributes all its members. The sample
 `tiny_libmaker.c` truncates member names to 15 bytes. Use the installed
-`ar` for long names. Thin archives and Mach-O objects are unsupported.
+`ar` for long names. GNU thin archives require accessible members. Mach-O objects are unsupported.
 
 The SDK installs native ELF64 archives in that directory. Link with
 `-lgb` for the eight packed BGR drawing and blit functions in

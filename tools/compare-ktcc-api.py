@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Compare named KTCC sys/ksys.h entry points with the installed K64 SDK.
+
+This source inventory counts declarations, inline definitions and function-like
+macros. It deliberately excludes plain aliases. It does not verify signatures,
+preprocessor conditions, linking, or runtime behavior.
+"""
+import argparse
+import json
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+INCLUDE = '/KOLIBRIOS/DEVELOP/TCC/INCLUDE/'
+# Both SDKs put return types and names on one line. Match the start of
+# declarations, not references to APIs in the bodies of other functions.
+ENTRY = re.compile(
+    r'^(?:#define[ \t]+|(?:\w+[ \t*]+)+)(_ksys_\w+)[ \t]*\(', re.M)
+
+
+def entries(path):
+    text = re.sub(r'/\*.*?\*/|//[^\n]*', '', path.read_text(), flags=re.S)
+    return set(ENTRY.findall(text))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--upstream', type=Path, default=ROOT.parent / 'kolibrios')
+    parser.add_argument('--unmatched', action='store_true', help='list missing names')
+    args = parser.parse_args()
+    original = entries(args.upstream / 'programs/develop/ktcc/libc.obj/include/sys/ksys.h')
+    manifest = json.loads((ROOT / 'user/desktop-manifest.json').read_text())
+    headers = {ROOT / path for name, path in manifest.items()
+               if name.upper().startswith(INCLUDE) and name.upper().endswith('.H')}
+    if not original or ROOT / 'user/ktcc/include/sys/ksys.h' not in headers:
+        parser.error('missing original definitions or installed sys/ksys.h')
+    native = set().union(*(entries(path) for path in headers))
+    missing = original - native
+    print(f'Original sys/ksys.h: {len(original)} named entries')
+    print(f'Installed K64 headers: {len(original & native)} matching names, '
+          f'{len(missing)} unmatched')
+    if args.unmatched:
+        for entry in sorted(missing):
+            print(entry)
+
+
+if __name__ == '__main__':
+    main()
