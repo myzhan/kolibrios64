@@ -66,6 +66,7 @@ run_qemu_desktop() {
     run_check fridge-klavisha python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 fridge klavisha
     run_check freecell-soko python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 freecell soko solitare codemaster 21days checkers
     run_check gears-graph python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 gears graph
+    run_check gears-4k python3 -B tests/stage2-desktop/check-gears-4k.py --bin-dir "$bin"
     run_check flatwav python3 tests/stage2-desktop/check-flatwav.py --bin-dir "$bin"
     run_check fire python3 tests/stage2-desktop/check-fire.py --bin-dir "$bin"
     run_check flag python3 tests/stage2-desktop/check-flag.py --bin-dir "$bin"
