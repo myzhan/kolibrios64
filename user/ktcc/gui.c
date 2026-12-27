@@ -19,6 +19,7 @@ typedef struct {
     long tid;
     unsigned mask,button,mouse_state;
     int started,painting,placed,mouse_valid,attached;
+    unsigned key_mode,strict_ascii,pending_key,continuation;
     ksys_pos_t pointer;
     unsigned left,top,width,height,count;
     struct Button buttons[256];
@@ -104,6 +105,8 @@ int _ksys_thread_info(ksys_thread_t *p,int slot) {
     p->window_state=t.window==4?4:t.window==3?0:t.window;
     p->event_mask=slot==-1?current_window()->mask:((t.events&1)<<1)|((t.events&2048)>>11)|
         ((t.events&2)?4:0)|((t.events&(2|4|8|512|(1<<26)))?32:0);
+    for(unsigned i=0;i<16;i++) if(windows[i].tid==r.extra)
+        p->key_input_mode=windows[i].key_mode;
     return r.value;
 }
 void _ksys_draw_number_bg(unsigned n,int x,int y,int len,unsigned color,unsigned bg) {
@@ -198,10 +201,45 @@ unsigned _ksys_get_button(void) {
 unsigned _ksys_set_event_mask(unsigned m) {
     Window *v=current_window();
     unsigned old=v->mask; v->mask=m; return old; }
+void _ksys_set_key_input_mode(ksys_key_input_mode_t mode) {
+    Window *v=current_window();
+    if(mode!=KSYS_KEY_INPUT_MODE_ASCII && mode!=KSYS_KEY_INPUT_MODE_SCANC) return;
+    v->key_mode=mode;
+    /* Existing K64 clients (including XD Pascal) use the high byte of
+       ordinary events for raw key releases until they select a mode. */
+    v->strict_ascii=mode==KSYS_KEY_INPUT_MODE_ASCII;
+}
+ksys_key_input_mode_t _ksys_get_key_input_mode(void) { return current_window()->key_mode; }
+
+static unsigned read_key(Window *v) {
+    long code,scan;
+    unsigned mods;
+    for(;;) {
+        /* SYS_READ_KEY writes R8 only for a hotkey. A sentinel distinguishes
+           a normal table entry of 2, even for unmodified hotkeys. KTCC's
+           inline assembler needs explicit encodings for mov $-1,%r8d and
+           mov %r8d,%ecx (as in the SDL input bridge). */
+        __asm__ volatile("mov $2, %%eax; .byte 0x41,0xb8,255,255,255,255; syscall; .byte 0x44,0x89,0xc1"
+                         : "=a"(code), "=d"(scan), "=c"(mods) : : "memory");
+        if(code==2 && mods!=~0u) return 2|((scan&255)<<8)|((mods&65535)<<16);
+        if(!scan) return 1;
+        if(v->key_mode==KSYS_KEY_INPUT_MODE_SCANC) {
+            /* Native input packs the Set 1 E0 prefix into bit 8. */
+            if(scan&256) { v->pending_key=(scan&255)<<8; return 0xe0<<8; }
+            return (scan&255)<<8;
+        }
+        if(!v->strict_ascii || code) return ((code&255)<<8)|((scan&255)<<16);
+    }
+}
 ksys_oskey_t _ksys_get_key(void) {
-    Result key=k64_call(2,0,0,0,0);
+    Window *v=current_window();
     ksys_oskey_t k;
-    k.val=key.extra ? ((key.value&255)<<8)|((key.extra&255)<<16) : 1;
+    if(v->pending_key) {
+        k.val=v->pending_key;
+        v->pending_key=v->continuation;
+        v->continuation=0;
+    }
+    else k.val=read_key(v);
     return k;
 }
 ksys_pos_t _ksys_get_mouse_pos(int origin) {
@@ -238,6 +276,7 @@ static unsigned next_event(long timeout) {
     unsigned long begin=clock();
     v->mouse_valid=0;
     for(;;) {
+        if(v->pending_key && (v->mask&2)) return KSYS_EVENT_KEY;
         long wait=timeout;
         if(timeout>0) {
             unsigned long elapsed=clock()-begin;
@@ -249,7 +288,19 @@ static unsigned next_event(long timeout) {
         if(e<0) _ksys_exit();
         if(e&16) { if(!(v->mask&4)) _ksys_exit(); v->button=1; return KSYS_EVENT_BUTTON; }
         if(e&2048) return KSYS_EVENT_REDRAW;
-        if(e&1) return KSYS_EVENT_KEY;
+        if(e&1) {
+            /* A focus change wakes readers even without a key to release.
+               Peek before reporting a key and retain both bytes of E0
+               scans for repeated CheckEvent calls until GetKey. */
+            unsigned key=read_key(v);
+            if(key!=1) {
+                v->continuation=v->pending_key;
+                v->pending_key=key;
+                return KSYS_EVENT_KEY;
+            }
+            e&=~1;
+            if(!e) continue;
+        }
         if(!e && !((v->mask&32) && (v->mouse_state&7))) return 0;
         Result sample=k64_call(3,0x434c4e54,0,0,0);
         v->pointer=position(sample.value);

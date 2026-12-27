@@ -175,5 +175,6 @@ static inline void _ksys_draw_bitmap(void *pixels,int x,int y,int w,int h) {
 #include <sys/clipboard.h>
 #include <sys/file.h>
 #include <sys/background.h>
+#include <sys/keyboard.h>
 #define _ksys_load_pe_driver _ksys_load_driver_opt
 #endif

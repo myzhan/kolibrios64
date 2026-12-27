@@ -10,6 +10,9 @@ typedef union ksys_oskey_t {
     unsigned val;
     struct { unsigned char state,code,ctrl_key; };
 } ksys_oskey_t;
+typedef enum KSYS_KEY_INPUT_MODE {
+    KSYS_KEY_INPUT_MODE_ASCII=0, KSYS_KEY_INPUT_MODE_SCANC=1
+} ksys_key_input_mode_t;
 typedef struct {
     ksys_color_t frame_area, grab_bar, grab_bar_button, grab_button_text;
     ksys_color_t grab_text, work_area, work_button, work_button_text, work_text, work_graph;
@@ -80,6 +83,8 @@ unsigned _ksys_wait_event(void);
 #define _ksys_get_event _ksys_wait_event
 unsigned _ksys_check_event(void);
 ksys_oskey_t _ksys_get_key(void);
+void _ksys_set_key_input_mode(ksys_key_input_mode_t);
+ksys_key_input_mode_t _ksys_get_key_input_mode(void);
 ksys_pos_t _ksys_get_mouse_pos(int);
 unsigned _ksys_get_mouse_buttons(void);
 unsigned _ksys_get_mouse_eventstate(void);
