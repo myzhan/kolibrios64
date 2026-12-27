@@ -51,6 +51,7 @@ typedef struct {
 } ArHdr;
 typedef struct {
     const char *name;
+    char field[17];
     char *data;
     size_t size;
     Sym *symbols;
@@ -145,10 +146,8 @@ static void header(char *dst, const char *name, unsigned bytes) {
     ArHdr *h=(ArHdr *)dst;
     char decimal[16];
     size_t n=strlen(name);
-    if(n>15) n=15;
     memset(h,' ',sizeof(*h));
     memcpy(h->name,name,n);
-    h->name[n]='/';
     h->date[0]=h->uid[0]=h->gid[0]='0';
     memcpy(h->mode,"100666",6);
     sprintf(decimal,"%u",bytes);
@@ -202,7 +201,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     int total=argc-first, status=2;
-    size_t count=0, names=0, bytes=0;
+    size_t count=0, names=0, bytes=0, longnames=0;
     Member *members=calloc(total,sizeof(Member));
     if(!members) return 2;
     for(int i=0;i<total;i++) {
@@ -212,23 +211,50 @@ int main(int argc, char **argv) {
             fprintf(stderr,"Invalid object: %s\n",path);
             goto done;
         }
+        size_t n=strlen(m->name);
+        if(!n || strchr(m->name,'\n') || strchr(m->name,'\r')) goto done;
+        /* An inline name must fit with its trailing slash. Escape BSD
+         * metadata names even when they are short enough to fit. */
+        if(n>15 || !strcmp(m->name,"#1") || !strcmp(m->name,"__.SYMDEF") ||
+           !strcmp(m->name,"__.SYMDEF_64")) {
+            sprintf(m->field,"/%u",(unsigned)longnames);
+            longnames+=n+2;
+        } else {
+            memcpy(m->field,m->name,n);
+            m->field[n]='/';
+        }
         bytes+=sizeof(ArHdr)+m->size+(m->size&1);
-        if(bytes>LIMIT) goto done;
+        if(bytes+longnames>LIMIT) goto done;
     }
     size_t index=4*(count+1)+names;
     size_t pos=8+sizeof(ArHdr)+index+(index&1);
+    size_t strings_at=pos;
+    if(longnames) pos+=sizeof(ArHdr)+longnames+(longnames&1);
     bytes+=pos;
     if(bytes>LIMIT) goto done;
     size_t prefix=pos;
     char *archive=malloc(prefix);
     if(!archive) goto done;
     memcpy(archive,"!<arch>\n",8);
-    header(archive+8,"",index);
+    header(archive+8,"/",index);
     char *offsets=archive+8+sizeof(ArHdr);
     put_be32(offsets,count);
     offsets+=4;
     char *strings=offsets+4*count;
-    if(index&1) archive[pos-1]='\n';
+    if(index&1) archive[strings_at-1]='\n';
+    if(longnames) {
+        header(archive+strings_at,"//",longnames);
+        char *entry=archive+strings_at+sizeof(ArHdr);
+        for(int i=0;i<total;i++) {
+            Member *m=members+i;
+            if(m->field[0]!='/') continue;
+            size_t n=strlen(m->name);
+            memcpy(entry,m->name,n);
+            memcpy(entry+n,"/\n",2);
+            entry+=n+2;
+        }
+        if(longnames&1) *entry='\n';
+    }
     for(int i=0;i<total;i++) {
         Member *m=members+i;
         for(size_t j=1;j<m->count;j++) {
@@ -247,7 +273,7 @@ int main(int argc, char **argv) {
         for(int i=0;ok && i<total;i++) {
             Member *m=members+i;
             char h[sizeof(ArHdr)];
-            header(h,m->name,m->size);
+            header(h,m->field,m->size);
             ok=append(h,sizeof h) && append(m->data,m->size) &&
                (!(m->size&1) || append("\n",1));
         }
