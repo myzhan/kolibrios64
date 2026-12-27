@@ -433,6 +433,12 @@ int sprintf(char *,const char *,...);
     names = re.findall(r'\b(_ksys_\w+)\(', gui_header)
     names.remove('_ksys_clear_window_title') # macro
     gui = gui_header + '\n' + (app/'gui.c').read_text()
+    # The background map is shared by all C translation units in a
+    # process. Link one implementation with the on-demand GUI runtime.
+    background_header = (app/'include/sys/background.h').read_text()
+    names.extend(re.findall(r'\b(_ksys_bg_\w+)\(', background_header))
+    background = background_header + '\n' + (app/'background.c').read_text()
+    gui += '\n' + re.sub(r'^#include .*$', '', background, flags=re.M)
     (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';\n'
                                  'static const char crtmain_source[] = '+json.dumps(crtmain)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
@@ -637,7 +643,7 @@ include 'startup.inc'
     # Original libc.def includes the console interfaces. Keep this as its
     # own member so programs already using -lconsole do not load it twice.
     # A freestanding TINY.O entry can call libc without supplying main.
-    sdk_library('c',{'crt':runtime,'crtmain':crtmain,'dlfcn':loader,
+    sdk_library('c',{'crt':runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
                      'console':(app/'console.c').read_text()})
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):

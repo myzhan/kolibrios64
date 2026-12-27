@@ -204,6 +204,7 @@ run_qemu_desktop() {
     run_check ktcc-window python3 -B tests/stage2-desktop/check-ktcc-window.py --bin-dir "$bin"
     run_check ktcc-clipboard python3 -B tests/stage2-desktop/check-ktcc-clipboard.py --bin-dir "$bin"
     run_check ktcc-file python3 -B tests/stage2-desktop/check-ktcc-file.py --bin-dir "$bin"
+    run_check ktcc-background python3 -B tests/stage2-desktop/check-ktcc-background.py --bin-dir "$bin"
     run_check ktcc-shm python3 -B tests/stage2-desktop/check-ktcc-shm.py --bin-dir "$bin"
     run_check ktcc-memory64 python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir "$bin"
     run_check ktcc-impdef python3 -B tests/stage2-desktop/check-ktcc-impdef.py --bin-dir "$bin"
