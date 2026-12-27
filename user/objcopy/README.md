@@ -231,8 +231,13 @@ the directory and prevents subsequent linking.
 
 The output keeps the input's directory type. System V supports `/` and
 `/SYM64/` with big-endian member offsets. BSD and Darwin support inline
-names and `#1/length` fields with optional NUL padding. Their little-endian
-`__.SYMDEF` and `__.SYMDEF_64` tables can also carry the ` SORTED` suffix.
+names and `#1/length` fields with optional NUL padding. Both little-endian
+and big-endian `__.SYMDEF` and `__.SYMDEF_64` tables can carry the
+` SORTED` suffix. Both commands preserve the directory byte order,
+independently of the x86-64 object format. Since ranlib tables have no
+byte-order tag, the tools check all lengths, names and member offsets
+before choosing an interpretation. Like KTCC they prefer little endian
+if both are valid, including empty all-zero directories.
 Sorted directories order definitions by the final symbol spelling and
 retain member order for ties. The tools write classic inline BSD names
 as aligned `#1/length` records so LLVM recognizes the directory and
@@ -304,7 +309,7 @@ An I/O error on a later output leaves earlier completed dumps in place.
   Target-specific BFD extensions are outside this implementation.
 - An archive may have up to 4096 ordinary members with names up to 255
   bytes. The 64 MiB limit applies to the complete archive. Thin archives,
-  path components, big-endian BSD directories and editing Mach-O objects
+  path components and editing Mach-O objects
   are unsupported. Extract individual members before using
   `--dump-section` or `-O binary`.
 - Rewriting supports x86-64 ELF relocatable files with ordinary section
@@ -317,11 +322,12 @@ An I/O error on a later output leaves earlier completed dumps in place.
   use file order with alignment padding. No linking occurs during extraction.
   Native K64APP01 executables and K64LIB02 modules have their own layouts.
 
-Regenerate the C core after editing `objcopy.c`. The normal build assembles
-both entry points with fasm2.
+Regenerate the C core after editing `objcopy.c`. Use Clang 18 for a
+byte-for-byte comparison with the checked-in include. The normal build
+assembles both entry points with fasm2.
 
 ```sh
-python3 -B tools/gen-objcopy.py
+python3 -B tools/gen-objcopy.py --clang clang-18
 ./build_fasm2.sh
 python3 -B tests/stage2-desktop/check-objcopy.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
@@ -334,7 +340,9 @@ python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
 ```
 
 The BSD test links and executes programs with KTCC using rewritten
-archives. It also checks the guest output with `llvm-ar` and `llvm-nm`
+archives in both byte orders. An independent parser checks the big-endian
+maps and their member offsets against the little-endian results. It also
+checks little-endian BSD and GNU output with `llvm-ar` and `llvm-nm`
 when available. Set `LLVM_BIN` to their directory and pass
 `--require-llvm` to require this comparison. The Clang and group tests
 accept the same option for `llvm-readelf` and `llvm-dwarfdump`. The group

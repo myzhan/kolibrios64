@@ -1423,7 +1423,7 @@ typedef struct {
     const byte *directory,*longs;
     unsigned directory_size,long_bytes,count;
     unsigned word,map_extra,gnu_word;
-    int sorted,bsd,darwin;
+    int sorted,bsd,darwin,little;
     ArMember members[AR_MEMBERS];
 } Archive;
 static Archive archive;
@@ -1436,12 +1436,20 @@ static U32 ar_word(const byte *p) {
 static void ar_put(byte *p,U32 n) {
     p[0]=n>>24; p[1]=n>>16; p[2]=n>>8; p[3]=n;
 }
-static unsigned gnu_read(const byte *p,unsigned w) {
+// GNU maps always use big-endian words. BSD ranlib uses target order.
+// A nonzero high half cannot address a member in the bounded archive.
+static unsigned ar_read(const byte *p,unsigned w,int little) {
+    if(little) return w==8 && u32(p+4)?~0u:u32(p);
     return w==8 && ar_word(p)?~0u:ar_word(p+w-4);
 }
-static void gnu_put(byte *p,unsigned w,unsigned n) {
-    if(w==8) ar_put(p,0);
-    ar_put(p+w-4,n);
+static void ar_store(byte *p,unsigned w,int little,unsigned n) {
+    if(little) {
+        put32(p,n);
+        if(w==8) put32(p+4,0);
+    } else {
+        if(w==8) ar_put(p,0);
+        ar_put(p+w-4,n);
+    }
 }
 static int ar_number(const byte *s,unsigned n,unsigned radix,unsigned *out) {
     // Special members can have blank metadata, but the size is mandatory.
@@ -1492,42 +1500,42 @@ static int ar_target(Archive *a,unsigned pos) {
     return 1;
 }
 
-// BSD ranlib tables use the target's byte order. Every value, even in a
-// Darwin 64-bit directory, must fit within our bounded x86-64 archive.
-static unsigned bsd_read(const byte *p,unsigned w) {
-    return w==8 && u32(p+4)?~0u:u32(p);
-}
-static void bsd_put(byte *p,unsigned w,unsigned value) {
-    put32(p,value);
-    if(w==8) put32(p+4,0);
-}
-static int bsd_check_map(Archive *a) {
+static int bsd_check_map(Archive *a,int little) {
     const byte *p=a->directory;
     unsigned n=a->directory_size,w=a->word;
     if(n<2*w) return 0;
-    unsigned bytes=bsd_read(p,w);
+    unsigned bytes=ar_read(p,w,little);
     if(bytes>n-2*w || bytes%(2*w)) return 0;
-    unsigned len=bsd_read(p+w+bytes,w);
+    unsigned len=ar_read(p+w+bytes,w,little);
     const byte *strings=p+2*w+bytes;
     unsigned space=n-2*w-bytes;
     if(len>space || space-len>7 || (len && strings[len-1])) return 0;
     for(unsigned i=len;i<space;i++) if(strings[i]) return 0;
     for(unsigned i=0;i<bytes;i+=2*w) {
-        unsigned at=bsd_read(p+w+i,w);
+        unsigned at=ar_read(p+w+i,w,little);
         if(at>=len || !strings[at] || (at && strings[at-1]) ||
-           !ar_target(a,bsd_read(p+2*w+i,w))) return 0;
+           !ar_target(a,ar_read(p+2*w+i,w,little))) return 0;
     }
     return 1;
 }
 static int ar_check_map(Archive *a) {
     const byte *data=a->directory;
     if(!data) return 1;
-    if(a->word) return bsd_check_map(a);
+    if(a->word) {
+        // BSD has no endian tag. A plausible length is insufficient:
+        // validate every pair, preferring native order as KTCC does.
+        if(bsd_check_map(a,1)) { a->little=1; return 1; }
+        // The failed interpretation may have marked a plain data member.
+        for(unsigned i=0;i<a->count;i++) a->members[i].indexed=0;
+        return bsd_check_map(a,0);
+    }
     unsigned n=a->directory_size,w=a->gnu_word;
-    if(n<w || gnu_read(data,w)>(n-w)/w) return 0;
-    unsigned count=gnu_read(data,w),p=w+w*count;
+    if(n<w) return 0;
+    unsigned count=ar_read(data,w,0);
+    if(count>(n-w)/w) return 0;
+    unsigned p=w+w*count;
     for(unsigned i=0;i<count;i++) {
-        if(p>=n || !data[p] || !ar_target(a,gnu_read(data+w+w*i,w))) return 0;
+        if(p>=n || !data[p] || !ar_target(a,ar_read(data+w+w*i,w,0))) return 0;
         while(p<n && data[p]) p++;
         if(p==n) return 0;
         p++;
@@ -1588,7 +1596,7 @@ static int ar_parse(Archive *a,const byte *file,unsigned size) {
     a->count=a->long_bytes=0;
     a->word=a->map_extra=a->sorted=0;
     a->gnu_word=4;
-    a->bsd=0;
+    a->bsd=a->little=0;
     a->darwin=1;
     for(unsigned pos=8;pos<size;) {
         const byte *h=file+pos;
@@ -1717,20 +1725,20 @@ static int ar_finish(Archive *a,unsigned body,byte *scratch) {
         ar_header(h,w?h:0,size);
         if(a->sorted) ar_sort(exports,n,scratch);
         if(w) {
-            bsd_put(map,w,2*w*n);
-            bsd_put(map+table-w,w,bytes);
+            ar_store(map,w,a->little,2*w*n);
+            ar_store(map+table-w,w,a->little,bytes);
         } else {
             if(g==8) memcpy(h,"/SYM64/",7);
-            gnu_put(map,g,n);
+            ar_store(map,g,0,n);
         }
         unsigned next_name=0;
         for(unsigned i=0;i<n;i++) {
             unsigned pos=exports[i].member+start;
             if(w) {
                 byte *p=map+w+2*w*i;
-                bsd_put(p,w,next_name);
-                bsd_put(p+w,w,pos);
-            } else gnu_put(map+g+g*i,g,pos);
+                ar_store(p,w,a->little,next_name);
+                ar_store(p+w,w,a->little,pos);
+            } else ar_store(map+g+g*i,g,0,pos);
             // Emit names in directory order too. LLVM's Darwin64 reader
             // iterates strings sequentially when enumerating the armap.
             const byte *name=scratch+exports[i].name;

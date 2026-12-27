@@ -68,6 +68,21 @@ start:
         check objcopy,'-Lalpha -Wvisible --redefine-sym hidden=zz /gnu64.a /go64.a',0
         check strip,'-S /go64.a',0
         check objcopy,'/badgnu.a /safe',1
+        check objcopy,'-Lalpha -Wvisible --redefine-sym hidden=zz /be32.a /b32.a',0
+        check objcopy,'-Lalpha -Wvisible --redefine-sym hidden=zz /be64.a /b64.a',0
+        check objcopy,'-Lalpha -Wvisible --redefine-sym hidden=zz /bes32.a /bs32.a',0
+        check objcopy,'-Lalpha -Wvisible --redefine-sym hidden=zz /bes64.a /bs64.a',0
+        ; Alternate endianness within one strip invocation.
+        check strip,'-S /b32.a /co.a /bs64.a /so64.a /b64.a /bs32.a',0
+        check strip,'-s -o /benone.a /bes64.a',0
+        check objcopy,'/dual.a /retry.a',0
+        check strip,'-s /badhigh.a',1
+        check objcopy,'/highname.a /safe',1
+        check objcopy,'/highsize.a /safe',1
+        check objcopy,'/highstr.a /safe',1
+        check objcopy,'/midstr.a /safe',1
+        check objcopy,'/swapped.a /safe',1
+        check objcopy,'/badpos.a /safe',1
 if defined LINK_TEST
         check tcc,'/main.c /bclean.a -o /runme.bin',0
         check app,'',0
@@ -76,6 +91,10 @@ if defined LINK_TEST
         check tcc,'/other.c /so64.a -o /runme.bin',0
         check app,'',0
         check tcc,'/other.c /go64.a -o /runme.bin',0
+        check app,'',0
+        check tcc,'/other.c /b32.a -o /runme.bin',0
+        check app,'',0
+        check tcc,'/other.c /bs64.a -o /runme.bin',0
         check app,'',0
 end if
         xor     edi,edi

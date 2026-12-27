@@ -40,12 +40,12 @@ def extended(name, data, pos, aligned=True):
     return member('#1/'+str(len(label)), label+data)
 
 
-def archive(entries, label='__.SYMDEF', darwin=False, classic=False):
+def archive(entries, label='__.SYMDEF', darwin=False, classic=False, order='<'):
     # A stale but structurally valid directory tests rebuilding directly
     # from definitions. Darwin can count terminal zeros in the string size.
     def directory(target):
         kind = 'Q' if '_64' in label else 'I'
-        payload = struct.pack('<'+kind*4, 16 if kind == 'Q' else 8, 0, target, 8)+b'old\0\0\0\0\0'
+        payload = struct.pack(order+kind*4, 16 if kind == 'Q' else 8, 0, target, 8)+b'old\0\0\0\0\0'
         return member(label, payload) if classic else extended(label, payload, 8)
 
     body = b''
@@ -57,6 +57,25 @@ def archive(entries, label='__.SYMDEF', darwin=False, classic=False):
             target = start+len(body)
         body += extended(name, data, start+len(body), aligned=not classic)
     return MAGIC+(directory(target) if label else b'')+body
+
+
+def dual_length():
+    # Both size fields are byte palindromes. The first LE target is a
+    # real plain data member. Only the second name offset disambiguates
+    # the table. That failed LE attempt must not leave 'memo' indexed.
+    size = 0x10100
+    target = 0x30800
+    swapped, = struct.unpack('<I', struct.pack('>I', target))
+    records = struct.pack('>II', 0, target) + struct.pack('>II', 2, target)*(size//8-1)
+    field = struct.pack('>I', size)
+    table = field + records + field + b'a\0b\0'.ljust(size, b'\0')
+    data = MAGIC + extended('__.SYMDEF', table, 8)
+    data += member('start', bytes(target-len(data)-60))
+    assert len(data) == target
+    data += extended(LONG, OBJ, target)
+    data += member('gap', bytes(swapped-len(data)-60))
+    assert len(data) == swapped
+    return data + member('memo', b'not an object')
 
 
 def mixed(work, tools, kind):
@@ -73,7 +92,7 @@ def mixed(work, tools, kind):
     return result.read_bytes()
 
 
-def parse(data, darwin=False):
+def parse(data, darwin=False, order='<'):
     """Resolve each ranlib offset to the exact physical record independently."""
     assert data.startswith(MAGIC)
     pos, records, positions, label, table = 8, [], {}, None, None
@@ -103,7 +122,7 @@ def parse(data, darwin=False):
     assert pos == len(data)
     if label is None:
         return records, None, None
-    field = struct.Struct('<Q' if '_64' in label else '<I')
+    field = struct.Struct(order + ('Q' if '_64' in label else 'I'))
     w = field.size
     size, = field.unpack_from(table)
     assert size % (2*w) == 0
@@ -149,14 +168,27 @@ def check(work, bin_dir, tools, link):
     empty = extended('__.SYMDEF', bytes(8), 8)
     gnu64 = MAGIC+member('/SYM64/', struct.pack('>QQ', 1, 88)+b'old\0')+member('test.o/', OBJ)
 
-    def damaged(image, offset, value):
+    def damaged(image, offset, value, order='<'):
         start = 8+60+int(image[11:24])+offset
-        return image[:start]+struct.pack('<I', value)+image[start+4:]
+        return image[:start]+struct.pack(order+'I', value)+image[start+4:]
+
+    big = archive(pair, '__.SYMDEF SORTED', order='>')
+    big64 = archive(pair, '__.SYMDEF_64 SORTED', order='>')
 
     sources = {
         '/BSD.A': mixed(work, tools, 'bsd'), '/DARWIN.A': mixed(work, tools, 'darwin'),
         '/SORT.A': narrow, '/SORT64.A': wide, '/WIDE.A': archive(pair, '__.SYMDEF_64'),
         '/CLASSIC.A': archive(pair, classic=True),
+        '/BE32.A': archive(pair, classic=True, order='>'),
+        '/BE64.A': archive(pair, '__.SYMDEF_64', order='>'),
+        '/BES32.A': big, '/BES64.A': big64, '/DUAL.A': dual_length(),
+        '/BADHIGH.A': damaged(big64, 16, 1, '>'),
+        '/HIGHNAME.A': damaged(big64, 8, 1, '>'),
+        '/HIGHSIZE.A': damaged(big64, 0, 1, '>'),
+        '/HIGHSTR.A': damaged(big64, 24, 1, '>'),
+        '/MIDSTR.A': damaged(big, 4, 1, '>'),
+        '/SWAPPED.A': damaged(big, 12, 8),  # only the string size is little endian
+        '/BADPOS.A': damaged(big, 8, 10, '>'),
         '/GNU64.A': gnu64,
         '/BADGNU.A': gnu64[:76]+struct.pack('>I', 1)+gnu64[80:],
         '/MAIN.C': b'''extern long very_visible, very_A;
@@ -189,7 +221,7 @@ int main(void) { return zz!=(long)&visible; }
         manifest[name] = path
     disk = work / 'disk.img'
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False,
-                                            writable_paths=('/SAFE', '/BADOFF.A'))[0])
+                                            writable_paths=('/SAFE', '/BADOFF.A', '/BADHIGH.A'))[0])
     art = work / 'vm'
     with setup['machine'](art, bin_dir, disk, pcie=True):
         _, run, line, _ = ktcc['compiler_session'](art, disk, timeout=65)
@@ -237,7 +269,16 @@ int main(void) { return zz!=(long)&visible; }
             index.sort(key=lambda item: item[0])
         assert entries == index, (path, entries, index)
         verify_tools(work, tools, path, data, records, entries)
+        other = {'CO.A': 'B32.A', 'WO.A': 'B64.A', 'SO.A': 'BS32.A', 'SO64.A': 'BS64.A'}[path]
+        # LLVM's ranlib reader on a little-endian host does not serve as
+        # an endian-independent oracle. Decode each guest offset ourselves.
+        assert parse(read('/'+other), order='>') == (records, label, entries), other
     print('PASS classic, sorted and 64-bit ranlib maps, stable duplicates, bad inputs and write protection')
+    records, label, entries = parse(read('/RETRY.A'), order='>')
+    assert label == '__.SYMDEF' and records[3] == ('memo', b'not an object')
+    assert entries and {index for _, index in entries} == {1}
+    assert parse(read('/BENONE.A'))[1] is None
+    print('PASS big-endian BSD32/64 sorted and unsorted, ambiguous lengths and malformed map protection')
     data = read('/GO64.A')
     assert data[8:24].rstrip() == b'/SYM64/'
     length = int(data[56:66])
@@ -252,7 +293,7 @@ int main(void) { return zz!=(long)&visible; }
     print('PASS 64-bit GNU archive offsets and preserved map format')
     if link:
         assert read('/RUNME.BIN').startswith(b'K64APP01')
-        print('PASS KTCC linked and ran relocated BSD, Darwin, sorted 64-bit and GNU64 members')
+        print('PASS KTCC linked and ran relocated little/big-endian BSD, Darwin, sorted 64-bit and GNU64 members')
     if tools:
         print(f'PASS llvm-ar member lists and llvm-nm --print-armap ({tools})')
 
