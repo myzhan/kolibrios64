@@ -201,6 +201,7 @@ run_qemu_desktop() {
     run_check ktcc-mbedtls python3 tests/stage2-desktop/check-ktcc-mbedtls.py --bin-dir "$bin"
     run_check fat-stream python3 -B tests/stage2-desktop/check-fat-stream.py --bin-dir "$bin"
     run_check ktcc-segments python3 -B tests/stage2-desktop/check-ktcc-segments.py --bin-dir "$bin"
+    run_check ktcc-shm python3 -B tests/stage2-desktop/check-ktcc-shm.py --bin-dir "$bin"
     run_check ktcc-memory64 python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir "$bin"
     run_check ktcc-impdef python3 -B tests/stage2-desktop/check-ktcc-impdef.py --bin-dir "$bin"
     run_check objcopy-patterns python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir "$bin"

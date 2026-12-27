@@ -6,6 +6,29 @@
 #include <sys/futex.h>
 #include <sys/dll.h>
 
+/* Original 18.16/17 return KiB. K64 counts all managed physical pools. */
+size_t _ksys_get_ram_size(void);
+static inline size_t _ksys_get_full_ram(void) {
+    return (size_t)k64_call(13,85,0,0,0) >> 10;
+}
+
+/* Private blocks from 68.12/13/20/26. All file loads below return
+ * the same kind of block. A successful unmap retains the address. */
+static inline void *_ksys_alloc(size_t size) {
+    long p=k64_call(10,48,size,0,0);
+    return p>0?(void *)p:0;
+}
+static inline int _ksys_free(void *mem) {
+    return mem && !k64_call(10,49,(long)mem,0,0);
+}
+static inline void *_ksys_realloc(void *mem,size_t size) {
+    long p=k64_call(10,50,(long)mem,size,0);
+    return p>0?(void *)p:0;
+}
+static inline int *_ksys_unmap(void *base,size_t offset,size_t size) {
+    return k64_discard(base,offset,size)?0:(int *)base;
+}
+
 /* Original services 68.22/23. Each successful open is owned by the
  * calling thread. A new area returns zero, an existing area returns
  * its page-rounded size. Errors leave *area null. */
@@ -40,6 +63,9 @@ static inline void _ksys_wait_signal(ksys_signal_info_t *signal) {
 /* Native equivalent of KTCC libc.obj/include/sys/ksys.h driver services.
  * The six fields follow user/common/drivers.inc, including 64-bit sizes. */
 typedef unsigned long ksys_drv_hand_t;
+typedef struct { void *data; size_t size; } ksys_ufile_t;
+ksys_ufile_t _ksys_load_file(const char *path);
+ksys_ufile_t _ksys_load_file_enc(const char *path,unsigned file_encoding);
 typedef struct {
     ksys_drv_hand_t handler;
     unsigned long func_num;

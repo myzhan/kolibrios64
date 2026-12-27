@@ -42,6 +42,42 @@ int main(void) {
 #endif
 }
 #else
+static int private_blocks(void) {
+    static const unsigned short wide[]={'/','p','x','.','d','a','t',0};
+    size_t available=_ksys_get_ram_size();
+    CHECK(available==free_bytes(85)/1024 && available>0);
+    CHECK(_ksys_get_full_ram()==k64_call(13,85,0,0,0)/1024);
+    CHECK(_ksys_get_full_ram()>available);
+    CHECK(!_ksys_free(0));
+    char *ptr=_ksys_alloc(8192);
+    CHECK(ptr && !ptr[0] && !ptr[8191]);
+    ptr[0]=31;
+    ptr[8191]=47;
+    CHECK(!_ksys_free(ptr+1));
+    ptr=_ksys_realloc(ptr,12288);
+    CHECK(ptr && ptr[0]==31 && ptr[8191]==47 && !ptr[12287]);
+    ptr[8192]=51;
+    CHECK(!_ksys_unmap(ptr,12288,4096));
+    CHECK(_ksys_unmap(ptr,4097,1));
+    CHECK(ptr[0]==31 && !ptr[8191] && ptr[8192]==51);
+    CHECK(_ksys_free(ptr));
+    ksys_ufile_t f=_ksys_load_file("/unknown.dat");
+    CHECK(!f.data && !f.size);
+    f=_ksys_load_file_enc("/px.dat",99);
+    CHECK(!f.data && !f.size);
+    ksys_ufile_t plain=_ksys_load_file("/px.dat");
+    CHECK(plain.data && plain.size==17);
+    CHECK(*(unsigned *)plain.data==0x11223344 && ((char *)plain.data)[16]==13);
+    for(unsigned enc=1;enc<=3;enc++) {
+        f=_ksys_load_file_enc(enc==2?(const char *)wide:"/px.dat",enc);
+        CHECK(f.data && f.data!=plain.data && f.size==plain.size);
+        CHECK(!memcmp(f.data,plain.data,f.size) && _ksys_free(f.data));
+    }
+    CHECK(_ksys_free(plain.data));
+    CHECK(_ksys_get_ram_size()==available);
+    puts("private blocks and encoded file loads OK");
+    return 0;
+}
 static int pressure(int full) {
     char *p;
     long baseline=free_bytes(85);
@@ -93,7 +129,6 @@ int main(int argc,char **argv) {
     CHECK(run_child("/fault.bin")==-9 && s[BYTES+12]==17);
     /* Use a direct kernel read of a buffer spanning the last two pages. */
     CHECK(!k64_call(11,0,(long)"/px.dat",(long)(p+BYTES-4),17));
-long step3=free_bytes(85);
     _ksys_shm_close(NAME);
     _ksys_shm_close(SECRET);
     long left=free_bytes(85),left_high=free_bytes(221);
@@ -118,6 +153,8 @@ long step3=free_bytes(85);
     CHECK(!k64_call(10,28,mid,0,0));
     CHECK(!k64_call(10,28,small,0,0));
     CHECK(free_bytes(85)==before);
+    int status=private_blocks();
+    if(status) return status;
     puts("4K frame, private view, peer update and release OK");
     return 0;
 }

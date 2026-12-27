@@ -194,6 +194,23 @@ void _ksys_shm_close(const char *name) {
 }
 
 /* K64_DRIVER_TYPES */
+size_t _ksys_get_ram_size(void) {
+    return k64_call6(13,85,0,0,0,0,0).bytes >> 10;
+}
+static ksys_ufile_t ksys_file_block(Transfer r) {
+    ksys_ufile_t file={0,0};
+    if(r.status>0) {
+        file.data=(void *)r.status;
+        file.size=r.bytes;
+    }
+    return file;
+}
+ksys_ufile_t _ksys_load_file(const char *path) {
+    return ksys_file_block(k64_call6(10,51,(long)path,0,0,0,0));
+}
+ksys_ufile_t _ksys_load_file_enc(const char *path,unsigned encoding) {
+    return ksys_file_block(k64_call6(10,73,(long)path,encoding,0,0,0));
+}
 ksys_drv_hand_t _ksys_load_driver(const char *name) {
     long id=k64_call(13,144,(long)name,0,0);
     return id>0?id:0;

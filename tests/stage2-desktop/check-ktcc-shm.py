@@ -37,7 +37,7 @@ def check(work, bin_dir, memory, full):
     for cmd, (status, out) in zip(commands, results, strict=True):
         assert status == 0, (memory, cmd, status, out[:512], results[:3])
         if cmd == '!/owner.bin':
-            assert b'4K frame' in out, out
+            assert b'4K frame' in out and b'private blocks and encoded file loads OK' in out, out
         if cmd.endswith(' pressure'):
             assert b'allocation rollback OK' in out
         if cmd.endswith(' full'):

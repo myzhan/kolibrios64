@@ -1090,3 +1090,24 @@ are under include/cryptal. This port is for legacy compatibility.
 tcc /kolibrios/develop/tcc/cryptal/selftest.c -lcryptal -o /ctest.bin
 term --exec /ctest.bin
 ```
+
+## Private blocks, file loads and shared memory
+
+Include `<sys/ksys.h>`. Both `_ksys_get_ram_size()` (free) and
+`_ksys_get_full_ram()` (total) report managed memory in KiB, including
+physical pages above 4 GiB. The block functions use byte counts.
+`_ksys_alloc` and `_ksys_realloc` return a pointer or null. Release an
+exact base with `_ksys_free` (1 on success). A successful `_ksys_unmap`
+returns the base, retaining the address range. The next access to each
+discarded page provides zeroed memory.
+
+`_ksys_load_file` and `_ksys_load_file_enc` return a `ksys_ufile_t`.
+Check `data` for failure, then use `size` bytes and release `data` with
+`_ksys_free`. An empty file still owns a block. The explicit pathname
+encoding selector takes 1 for CP866, 2 for UTF-16LE or 3 for UTF-8.
+
+`_ksys_shm_open(name, mode, size, &area)` returns zero for creation
+and the page-rounded byte count for an existing object. A null area
+signals an error. Match each successful open with `_ksys_shm_close(name)`
+on the same thread. Up to 1 GiB can be requested per object. Creation
+commits the backing pages immediately and can fail under memory pressure.

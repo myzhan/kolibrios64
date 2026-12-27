@@ -3316,3 +3316,15 @@ python3 -B tests/stage2-desktop/check-obj2def-objects.py --bin-dir build/fasm2 -
 ```
 
 Clink 探针构造超过 65535 节的 AMD64 BigObj 和超过 65535 个符号的 COFF 文件，检查重定位、局部符号、弱引用和归档目录。Obj2Def 探针生成 ELF64 和 COFF 导出表，检查输出、非法输入时的原文件保护，以及 KTCC 使用导出定义链接和执行。
+
+### 64 位共享帧和 KTCC 内存接口
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-shm.py --bin-dir build/fasm2 --full
+python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
+```
+
+共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
+
+FASM 用例对照宿主 fasm2 生成的 ELF64，并经 KTCC 链接运行。Objconv 用例验证 65,536 条重定位的 COFF 与 ELF64 往返、BigObj 输入和出错时的文件保护。
