@@ -77,9 +77,10 @@ def check(work, bin_dir, source):
             ui.wait('desktop', lambda _: 'K64-FOUNDATION-OK' in
                     (work / 'serial.log').read_text())
             open_shell()
-            prompt = contains('Inner waiting for z')
+            prompt = contains('Inner waiting for Up and z')
             command('run -c /programs/conprobe.bin')
             ui.wait('nested input prompt in the original Terminal', prompt)
+            ui.key('up')
             ui.key('z')
             ui.wait('outer foreground restored', contains('Outer console restored'))
             ui.wait('Shell received exit status', contains('Exit status: 7'))

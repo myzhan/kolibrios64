@@ -57,6 +57,20 @@ inner:
         lea     rsi, [prompt]
         mov     edx, prompt.end - prompt
         call    write
+        ; Terminal sends Up as a three-byte paste, then z as a key event.
+        ; Read each pasted byte with its scan code to check both queues.
+        lea     rbx, [sequence]
+.next:
+        mov     edi, CONSOLE_READ_KEY
+        xor     r10d, r10d
+        mov     eax, SYS_CONSOLE
+        syscall
+        movzx   edx, byte [rbx]
+        cmp     rax, rdx
+        jne     fail
+        inc     rbx
+        cmp     byte [rbx], 0
+        jne     .next
         mov     edi, CONSOLE_READ
         lea     rsi, [input_byte]
         mov     edx, 1
@@ -122,7 +136,7 @@ exit:
 
 outer_text db 'Outer process entered', 10
 .end:
-prompt db 'Inner waiting for z', 10
+prompt db 'Inner waiting for Up and z', 10
 .end:
 restored db 'Outer console restored', 10
 .end:
@@ -130,3 +144,4 @@ clean db 'Previous foreground processes closed', 10
 .end:
 path db '/PROGRAMS/CONPROBE.BIN', 0
 inner_arg db 'inner', 0
+sequence db 27, '[A', 0

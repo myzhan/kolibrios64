@@ -101,9 +101,9 @@ app_h_console:
         ; Paste and byte-stream frontends supply no physical scan codes.
         lea     rdi, [r13 + task_console_scans]
         add     rdi, [r15 + console_used]
-        mov     rcx, [rsp + 32]
         xor     eax, eax
         rep     stosb
+        mov     rcx, [rsp + 32]         ; copy the bytes after clearing their scan codes
         jmp     .write
 .output:
         mov     qword [r13 + task_console_state], CONSOLE_BUSY
@@ -182,6 +182,7 @@ app_h_console:
         mov     al, [r15 + console_data]
         mov     [rsp + 32], rax
         mov     eax, 1
+        lea     rsi, [r15 + console_data + 1] ; compact the unread bytes with their scans
         jmp     .consume
 .write_key:
         mov     rcx, [r15 + console_used]
