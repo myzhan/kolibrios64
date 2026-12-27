@@ -166,11 +166,18 @@ python3 tests/stage2-desktop/check-native.py --near-full "$art" "$art/disk.img"
 
 主探针还检查父进程把管道写端移交给子进程、阻塞收发、缓冲回卷、读完后 EOF、断管和坏地址拒绝。它从测试镜像装载两页的 `K64LIB01` 模块，调用导出函数，验证非法模块及序号拒绝、卸载和过期句柄。
 
-原生库边界用例将零初始化状态放到 64 KiB 槽位的最后 8 字节，同时拒绝声明跨度为 65537 字节的模块。探针保留一份旧版库，再在两个不同槽位分别加载 `/LIB/TINYGL.K64`。两个实例各自初始化 16×16 画布并设置不同清屏颜色。先调用第二份库绘制蓝色并卸载，再调用第一份库绘制红色，逐项检查两块画布。该阶段的失败标记为 `g`。
+原生库边界用例将零初始化状态放到 64 KiB 映射的最后 8 字节，同时拒绝声明跨度为 64 MiB 加 1 字节的模块。探针保留一份旧版库，再在两个不同槽位分别加载 `/LIB/TINYGL.K64`。两个实例各自初始化 16×16 画布并设置不同清屏颜色。先调用第二份库绘制蓝色并卸载，再调用第一份库绘制红色，逐项检查两块画布。该阶段的失败标记为 `g`。
 
 同一用例装载 `K64LIB02`，验证按名称和序号调用、代码指针与数据指针的重定位、独立实例的数据及零填充页、进程退出释放和地址复用。探针还检查文件读入只能写进数据页，并让子进程尝试执行零填充页，确认内核报告执行权限错误并保留父进程的数据。
 
 `K64LIB03` 用例装载两个分支依赖同一个 `K64LIB02` 底层库的四模块依赖图。通过两次调用的返回值确认分支共用同一份底层状态。再装载四个库占满八个槽位，检查第九次装载返回 ENOMEM。用例还检查循环依赖、缺失导出后的槽位回收，以及关闭后重新打开时状态复位。失败阶段为 `K`。
+
+大模块测试使用 256 MiB 客机，从文件和内存分别装入原始模块以及压缩后小于和大于 64 KiB 的 KPCK 模块。每份模块的文件和解压结果各限 8 MiB，包含零填充区的映射最多 64 MiB。检查八层依赖、私有代码页执行、重定位、末尾写入、内存不足后的页面回收和重新装载。共享缓存只接收前 16 页中满足共享条件的只读代码页。
+
+```sh
+python3 -B tests/stage2-desktop/check-library-large.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-shared.py --bin-dir build/fasm2
+```
 
 可执行文件导入用例通过 `PROCESS_SPAWN_CHECKED` 启动带导入表的 `K64APP01`。子程序从第二页的导入槽调用库函数并读写库的 BSS，连续启动两次都须读到全零的初始数据。缺失导出返回 `-3`，磁盘映像中已写入非零值的导入槽返回 `-1`，两种情况均在进入用户态前被拒绝。失败阶段为 `!`。
 
@@ -436,11 +443,17 @@ python3 tests/stage2-desktop/check-classic.py "$art" "$art/disk-desktop.img"
 
 ## QEMU Shell 与 Terminal
 
-修改 Shell 的 C 源码后，用 `python3 -B user/shell/build-native.py` 生成 `native.inc`，再运行 `./build_fasm2.sh`。仓库内生成文件使用 LLVM 18，可用 `--check` 逐字节比较。Shell 和 CMD 共用 C 版路径处理和脚本读取代码。Shell 支持 echo 重定向，CMD 保留独立的 echo 语法。
+修改 Shell 的 C 源码后，用 `python3 -B user/shell/build-native.py` 生成 `native.inc`，再运行 `./build_fasm2.sh`。仓库内生成文件使用 LLVM 18，可用 `--check` 逐字节比较。Shell 和 CMD 共用 C 版路径处理、脚本读取、文件操作和系统命令。Shell 支持 echo 重定向，CMD 保留独立的 echo 语法。
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/shell-path.c -o build/shell-path
 build/shell-path
+linker=-Wl,--gc-sections
+if [ "$(uname -s)" = Darwin ]; then linker=-Wl,-dead_strip; fi
+for name in shell-list shell-files; do
+    cc -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections "$linker" \
+        "tests/stage2-desktop/$name.c" -o "build/$name" && "build/$name"
+done
 python3 tests/stage2-desktop/check-console.py --bin-dir build/fasm2
 python3 tests/stage2-desktop/check-cmd.py --bin-dir build/fasm2
 ```
@@ -448,6 +461,7 @@ python3 tests/stage2-desktop/check-cmd.py --bin-dir build/fasm2
 `--bin-dir` 使用独立临时盘自动启动和关闭 QEMU。以下手动流程适合保留现场。
 
 用例生成大文本夹具，验证 Shell 的路径、文件操作和退出状态，以及 Terminal 的流式输出、滚动、会话重启和关闭时回收阻塞的 Shell。
+宿主用例检查 70,000 个目录项、缓存分配失败后的回退、短读、文件时间和无效路径。客机用例在工作目录和 `/sys` 之间查找相对命令，检查绝对路径查找失败时不会执行同名程序。父 Shell 在脚本中切换目录，子 Shell 用相对路径写入文件，宿主从 FAT32 盘读取文件确认目录继承。
 文件维护脚本覆盖递归 `mkdir`、`touch` 创建空文件与原地更新日期、`ren` 长文件名和 `rmdir` 空目录删除。`cp` 和 `mv` 覆盖已有目录及卷根目标、带空格与 UTF-8 的文件名、目录移动和多余参数。宿主读取测试盘核对目录结构、文件内容和 FAT32 日期字段。
 覆盖脚本核对 `cp` 和 `mv` 替换 FAT32 同名文件后的内容、移动后源文件消失、自身复制拒绝，以及只读文件和被拒绝的移动源仍保持原样。
 进程控制用例覆盖后台启动、等待最近的 PID、按名称结束多个进程和 PID 溢出。
