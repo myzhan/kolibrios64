@@ -3328,3 +3328,18 @@ python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
 
 FASM 用例对照宿主 fasm2 生成的 ELF64，并经 KTCC 链接运行。Objconv 用例验证 65,536 条重定位的 COFF 与 ELF64 往返、BigObj 输入和出错时的文件保护。
+
+### KTCC 文件、窗口、剪贴板及系统诊断
+
+```sh
+python3 -B tools/compare-ktcc-api.py --unmatched
+python3 -B tools/gen-ktcc.py --check
+python3 -B tests/stage2-desktop/check-ktcc-file.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-ktcc-clipboard.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-ktcc-window.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir build/fasm2
+```
+
+原版源码放在 `../kolibrios` 时，文件专项直接编译原版 KTCC 的 `rename.c`、`remove.c` 和 `sys/dir.c`，剪贴板专项提取原版 PasswordGen 的复制函数。没有原版树时，可去掉两条客机命令的 `--require-upstream` 运行本地用例。文件测试检查跨 4 GiB 偏移不回绕、短读字节数、目录记录编码、工作目录截断和子进程参数。测试盘使用 FAT32，不能据此证明超过 4 GiB 的单文件可写。
+
+窗口专项检查两个线程窗口重叠处的颜色和键盘焦点，同时验证失效线程标识。内存专项在 5121 MiB 客机中核对内存页、内核堆、缺页计数、版本记录及包含零字节的诊断输出，再测试稀疏内存和大目标文件。

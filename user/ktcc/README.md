@@ -1111,3 +1111,38 @@ and the page-rounded byte count for an existing object. A null area
 signals an error. Match each successful open with `_ksys_shm_close(name)`
 on the same thread. Up to 1 GiB can be requested per object. Creation
 commits the backing pages immediately and can fail under memory pressure.
+
+## Function 70, window controls and diagnostics
+
+The native `<sys/ksys.h>` includes file, clipboard and window interfaces.
+Use the public wrappers when porting the original C applications.
+
+- Function 70 treats an unmarked pathname as CP866. Prefix a UTF-8 pathname
+  with byte 3, for example `"\3/work/data.txt"`. For a relative rename,
+  the destination is resolved from the source directory. An absolute
+  destination starts at the root of the source partition. Native stdio
+  continues to accept UTF-8 directly.
+- `_ksys_file_read` and `_ksys_file_write` take a 64-bit offset.
+  Always inspect both `status` and `rw_bytes`. EOF is 6 and may include
+  a valid prefix. FAT32 retains its on-disk size limit.
+- Allocate 32 bytes plus 304 bytes per CP866 entry or 560 bytes per
+  UTF-8/UTF-16LE entry for `_ksys_read_dir`. Use those strides to advance
+  from the first record. The 40-byte `ksys_bdfe_t` holds its fixed fields.
+  The raw timestamp bytes follow the original BDFE order. A zero record
+  count queries the folder header. Function 30.2 returns the byte count
+  actually copied, including the terminator.
+- `ksys70_t` is a native C request. For raw subfunction 7 requests,
+  zero-initialize it and set `args` to the argument string. The original
+  32-bit `p08dw` cannot hold a native pointer. `_ksys_exec` does this
+  automatically and returns a full-width PID or a negative error.
+- For `_ksys_clip_get`, check for the two sentinel pointers 1 and -1
+  before accessing the private copy. Release a successful copy with
+  `_ksys_free`. Native history publication leaves no application-owned
+  lock to recover, so `_ksys_clip_unlock` returns -1.
+- Keep the full `long` PID or TID for remote window operations. Slot
+  numbers can be reused. Restoring a window leaves focus unchanged.
+- `_ksys_get_memory_info` returns the total page count or -1. Its record
+  has nine 64-bit counters (72 bytes). Heap amounts use bytes and RAM
+  amounts use 4 KiB pages. `_ksys_get_kernel_version` returns the native
+  ABI in a 16-byte record. `_ksys_debug_putc` accepts every byte, including
+  zero.
