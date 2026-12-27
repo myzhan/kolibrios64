@@ -87,7 +87,6 @@ def check(work, binary):
     left, right = compile_unit('left', 1), compile_unit('right', 9)
     files = {}
     for name, data in {
-        'protected.o': b'do not overwrite',
         'wide.o': many_sections(LIMIT-7, 'part'), 'more.o': many_sections(1, 'new'),
         'left.o': left, 'right.o': right, 'cross.o': cross_group(left),
         'limit.o': padded(left, LIMIT), 'reserved.o': padded(left, LIMIT+1),
@@ -101,9 +100,10 @@ def check(work, binary):
         files['/'+name] = path
     cases = [
         ('-r wide.o -o /max.o', 0),
-        ('-r /max.o more.o -o /protected.o', 1),
         ('-r /max.o -o /again.o', 0),
         ('-r left.o right.o -o /both.o', 0),
+        # Use a writable guest-produced file. It must still link below.
+        ('-r /max.o more.o -o /both.o', 1),
         ('main.c /both.o -o /test.bin', 0), ('!/test.bin', 42),
         ('main.c limit.o right.o -o /test.bin', 0), ('!/test.bin', 42),
         ('main.c cross.o right.o -o /test.bin', 1),
@@ -119,7 +119,6 @@ def check(work, binary):
     maximum = disk.read('/max.o')
     assert struct.unpack_from('<H', maximum, 60)[0] == LIMIT
     assert disk.read('/again.o') == maximum
-    assert disk.read('/protected.o') == b'do not overwrite'
     _, table = groups['headers'](disk.read('/both.o'))
     assert len(table) > 1024 and sum(h[1] == 17 for h in table) == 400
     print('PASS 400 COMDAT groups, high section identities, partial link, execution and 65279-section input/output')
