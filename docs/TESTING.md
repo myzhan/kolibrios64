@@ -1023,6 +1023,8 @@ python3 tests/stage2-desktop/check-koldbg.py --bin-dir build/fasm2
 
 受控进程探针覆盖首次进入用户态前修改寄存器、RIP 和 RSP 的页面权限、RFLAGS 特权位保护、等待中的系统调用拒绝写入及取消跟踪。还检查单步后的 RIP 和 TF、非法步数、无效线程槽及跨进程权限。KolDbg 界面用例用一段固定指令检查 `s 2`、F7 跨系统调用、下一条 NOP、子寄存器赋值、F8 跨函数调用、连续步过 LOOP、运行到地址和恢复执行，还检查加载符号、寄存器表达式、暂停目标的内存翻页和指令显示。桌面图标用例还验证双击 DEBUG 启动 MTDBG，并从 Development 菜单启动 KolDbg。
 
+MTDBG 的宿主机测试加载 70,000 个符号，模拟内存分配失败并确认原符号表仍可用。分段 K64APP01 样本覆盖 9 MiB 文件、256 MiB BSS 边界和异常程序头。KolDbg 的客机测试载入 20,001 个符号，检查换表失败后的寄存器和符号查询。分段样本在 `0x400000031` 命中断点，分别检查暂停时的内存和退出后从文件还原的初值及零填充区。
+
 MTDBG 的宿主机测试填满两页命令历史，模拟下一页分配失败，再跨页回到最早的记录并检查草稿光标。KolDbg 在 QEMU 中输入部分命令，按 ↑ 调出上一条，再按 ↓ 恢复、补全并执行。
 
 KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行用法的命令、未知主题和 Shift+PgUp/PgDn 日志翻页。随后在同一会话中用 PgUp/PgDn 翻看内存，验证两套操作互不干扰。
@@ -3226,6 +3228,7 @@ python3 -B tests/stage2-desktop/check-ktcc-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-libmaker.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ar-xindex.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-liboptions.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
@@ -3238,6 +3241,7 @@ python3 -B tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
 - [tiny_libmaker](../tests/stage2-desktop/check-ktcc-libmaker.py)分别在宿主和客机编译原 C 工具，比较超过 4 MiB 的归档、符号索引及错误输入后的文件内容。再核对前 15 字节相同的两个长文件名、填充字节与最终链接。
 - [ar 扩展编号](../tests/stage2-desktop/check-ar-xindex.py)检查来自 Clang 和 KTCC 的目标，核对 GNU 索引、特殊符号、损坏输入和客机执行结果。LLVM 复核成员和符号。
 - [COFF 大节表](../tests/stage2-desktop/check-objcopy-coff.py)在 128 MiB 客机中验证普通 COFF、BigObj v2、PE32 与 PE32+、混合归档和坏表处理，使用 llvm-readobj 核对重定位和关联节。两项带 `--require-llvm` 的命令均可省略该选项来允许跳过不可用的 LLVM 检查。
+- [扩展节编号改写](../tests/stage2-desktop/check-objcopy-xindex.py)检查 objcopy 和 strip 改写 ELF64 节表、重排局部与全局符号、压缩高编号 COMDAT 组并处理混合归档。检查损坏输入的输出保护，使用 KTCC 链接执行。加 `--require-llvm` 可强制用 llvm-readelf 复核。
 - [大节表改写](../tests/stage2-desktop/check-objcopy-sections.py)验证 objcopy 和 strip 在 ELF64 普通编号上限附近新增、删除和重排节，检查符号、重定位和组成员映射。用 KTCC 链接并执行结果，再处理大小不同的归档成员。
 - [嵌入式编译](../tests/stage2-desktop/check-ktcc-liboptions.py)用命令行和库接口构建同一份 C 程序。比较映像、调试文件、依赖清单及退出值。依赖清单仅替换输出目标名。另检查选项重置、延迟解析库、动态库导出和错误保护。用目录占用最终输出路径，验证调试、模块定义和依赖文件回滚。
 - [归档改写](../tests/stage2-desktop/check-objcopy-bsd.py)在 QEMU 里运行 C 版 objcopy 与 strip，并用 KTCC 链接结果。可将 `LLVM_BIN` 指向含 llvm-ar、llvm-nm 的目录，添加 `--require-llvm` 强制启用宿主复核。这里验证的是归档容器及其中的 ELF64 和 AMD64 COFF 成员，未验证 Mach-O。
@@ -3256,6 +3260,7 @@ python3 -B tests/stage2-desktop/check-ktcc-sdk-exports.py --bin-dir build/fasm2
 ```sh
 python3 -B tools/gen-ktcc.py --check
 python3 -B tools/gen-ktcc-mbedtls.py --check
+python3 -B tests/stage2-desktop/check-ktcc-debug.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-mbedtls.py --bin-dir build/fasm2
@@ -3263,6 +3268,7 @@ python3 -B tests/stage2-desktop/check-ktcc-network.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-packaged-desktop.py build/test-tls --bin-dir build/fasm2 --ktcc-mbedtls
 ```
 
+- `check-ktcc-debug.py` 核对 65,540 个全局变量、入口和源码行标签，检查写入失败后保留已有文件。KolDbg 自动加载调试文件后，按函数和行号设置断点并读取变量。
 - `check-ar-bsd.py` 检查成员名、两种字节序的 32 位和 64 位索引、MRI 合并，以及遇到损坏归档时保留原文件。大端样本用 Python 独立解析，并交给客机 KTCC 链接执行。
 - `check-objcopy-clang.py` 检查 Clang 可重定位对象、独立调试文件、调试文件名填充和校验值。KTCC 直接链接、部分链接和归档链接后都运行测试程序。
 - `check-ktcc-mbedtls.py` 在开启和关闭 RDRAND 的虚拟 CPU 上执行 C 程序。检查用户区间、只读页、长度上限、七个兼容回调、原版自测、证书解析、48 KiB 文件和内存中双端 TLS 1.2 通信。关闭 RDRAND 时要求随机数读取失败，检查目标缓冲区保持原值。
@@ -3391,6 +3397,8 @@ python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 ```
 
 共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
+
+FASM 命令行测试逐项核对 18,002 个标签的名称和 64 位地址，覆盖多遍汇编与失败后保留原输出。测试还检查超过 9 MiB 的文件嵌入。
 
 FASM 用例对照宿主 fasm2 生成的 ELF64，并经 KTCC 链接运行。Objconv 用例验证 65,536 条重定位的 COFF 与 ELF64 往返、BigObj 输入和出错时的文件保护。
 
