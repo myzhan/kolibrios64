@@ -265,3 +265,5 @@ void shell_main(char *args, int classic)
 #include "program.c"
 
 #include "files.c"
+
+#include "system.c"
