@@ -22,7 +22,7 @@ builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
 fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
 
 
-def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=128):
+def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=128, disk_mib=None):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TCC.BIN', SDK+'LIB/LIBM.A',
             SDK+'LIB/LIBTCC1.A', SDK+'LIB/SETJMP.O')
@@ -36,7 +36,7 @@ def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=12
                    env=dict(os.environ, INCLUDE=str(fork/'include')), cwd=work, check=True)
     manifest['/B.BIN'] = work/'batch.bin'
     disk = work/'disk.img'
-    disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
+    disk.write_bytes(builder['build_image'](size_mib=disk_mib, manifest=manifest, include_roms=False)[0])
     art = work/'vm'
     results = []
     offset = 0

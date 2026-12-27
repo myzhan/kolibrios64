@@ -1,7 +1,7 @@
 /* ELF64 ET_REL interchange for the freestanding KTCC driver. Use TinyCC's
  * symbol resolution and relocation machinery. The guest only has sequential
  * input and transactional output, so work on a bounded snapshot per file. */
-enum { OBJECT_LIMIT=KT_OBJECT_LIMIT, OBJECT_SECTIONS=SHN_LORESERVE-1 };
+enum { OBJECT_LIMIT=KT_OBJECT_LIMIT, OBJECT_SECTIONS=KT_OBJECT_LIMIT/sizeof(Elf64_Shdr) };
 
 /* Merge tentative definitions from C and ET_REL the same way. A real
  * definition wins in either input order. Two COMMON declarations reserve
@@ -40,11 +40,24 @@ static int relocation_width(unsigned type) {
 }
 
 static unsigned char *object_image(TCCState *s,unsigned *length) {
+    /* Sorting changes symbol indices. Generate the parallel word array
+       only after sorting, and only if at least one symbol needs it. */
+    sort_syms(s,symtab_section);
+    LinkSymbol *syms=(LinkSymbol *)symtab_section->data;
+    size_t nsyms=symtab_section->data_offset/sizeof(*syms);
+    Section *extended=NULL;
+    for(size_t i=1;i<nsyms;i++) {
+        unsigned index=syms[i].st_shndx;
+        if(index>=FILE_RESERVED && index<SHN_LORESERVE) {
+            extended=new_section(s,".symtab_shndx",SHT_SYMTAB_SHNDX,0);
+            extended->link=symtab_section;
+            extended->sh_addralign=extended->sh_entsize=4;
+            break;
+        }
+    }
     Section *names=new_section(s,".shstrtab",SHT_STRTAB,0);
     int count=s->nb_sections;
-    if(count>OBJECT_SECTIONS) tcc_error("too many ELF sections");
     put_elf_str(names,"");
-    sort_syms(s,symtab_section);
     Elf64_Shdr *table=tcc_mallocz(count*sizeof(*table));
     size_t pos=sizeof(Elf64_Ehdr);
     for(int i=1;i<count;i++) {
@@ -64,7 +77,11 @@ static unsigned char *object_image(TCCState *s,unsigned *length) {
         pos=(pos+align-1)&-align;
         sh->sh_offset=pos;
         sh->sh_size=sec->data_offset;
-        if(sec->sh_type!=SHT_NOBITS) pos+=sec->data_offset;
+        if(sec==symtab_section) {
+            sh->sh_entsize=sizeof(FileSymbol);
+            sh->sh_size=nsyms*sizeof(FileSymbol);
+        } else if(sec==extended) sh->sh_size=4*nsyms;
+        if(sec->sh_type!=SHT_NOBITS) pos+=sh->sh_size;
         if(pos>OBJECT_LIMIT||sec->data_offset>OBJECT_LIMIT) tcc_error("object too large");
     }
     pos=(pos+7)&~7UL;
@@ -79,10 +96,32 @@ static unsigned char *object_image(TCCState *s,unsigned *length) {
     eh->e_ehsize=sizeof(*eh);
     eh->e_shoff=pos;
     eh->e_shentsize=sizeof(*table);
-    eh->e_shnum=count;
-    eh->e_shstrndx=names->sh_num;
+    if(count>=FILE_RESERVED) table[0].sh_size=count;
+    else eh->e_shnum=count;
+    if(names->sh_num>=FILE_RESERVED) {
+        eh->e_shstrndx=SHN_XINDEX;
+        table[0].sh_link=names->sh_num;
+    } else eh->e_shstrndx=names->sh_num;
     memcpy(buf+pos,table,count*sizeof(*table));
+    FileSymbol *out=(FileSymbol *)(buf+table[symtab_section->sh_num].sh_offset);
+    for(size_t i=0;i<nsyms;i++) {
+        unsigned index=syms[i].st_shndx;
+        out[i].st_name=syms[i].st_name;
+        out[i].st_info=syms[i].st_info;
+        out[i].st_other=syms[i].st_other;
+        out[i].st_value=syms[i].st_value;
+        out[i].st_size=syms[i].st_size;
+        if(index==SHN_ABS) index=FILE_ABS;
+        else if(index==SHN_COMMON) index=FILE_COMMON;
+        else if(index>=FILE_RESERVED) {
+            if(!extended || index>=count) tcc_error("bad symbol section index");
+            write32le(buf+table[extended->sh_num].sh_offset+4*i,index);
+            index=SHN_XINDEX;
+        }
+        out[i].st_shndx=index;
+    }
     for(int i=1;i<count;i++) {
+        if(s->sections[i]==symtab_section || s->sections[i]==extended) continue;
         Elf64_Shdr *sh=table+i;
         if(sh->sh_type!=SHT_NOBITS && sh->sh_size)
             memcpy(buf+sh->sh_offset,s->sections[i]->data,sh->sh_size);
@@ -155,7 +194,7 @@ static SectionKey *section_keys(TCCState *s,unsigned count,unsigned *mask) {
  * the entire record and adjust surviving CIE distances and relocations.
  * Copy the payload before writing, even if ELF file ranges overlap. */
 static int trim_frames(unsigned char *data,size_t *length,Elf64_Rela *rel,size_t *nr,
-                       Elf64_Sym *sym,unsigned char *discarded,unsigned count) {
+                       const unsigned *sections,unsigned char *discarded,unsigned count) {
     size_t src=0,dst=0,ri=0,wi=0,cie=0,new_cie=0;
     int have_cie=0;
     while(src<*length) {
@@ -172,7 +211,7 @@ static int trim_frames(unsigned char *data,size_t *length,Elf64_Rela *rel,size_t
         int drop=0;
         while(ri<*nr && rel[ri].r_offset<end) {
             if(rel[ri].r_offset<src+8) return 0;
-            unsigned index=sym[ELF64_R_SYM(rel[ri].r_info)].st_shndx;
+            unsigned index=sections[ELF64_R_SYM(rel[ri].r_info)];
             if(index<count && discarded[index]==2) {
                 if(!id || rel[ri].r_offset!=src+8) return 0;
                 drop=1;
@@ -209,20 +248,31 @@ static int trim_frames(unsigned char *data,size_t *length,Elf64_Rela *rel,size_t
 static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t size) {
     if(size<sizeof(Elf64_Ehdr)) goto invalid;
     Elf64_Ehdr *eh=(Elf64_Ehdr *)buf;
-    unsigned count=eh->e_shnum;
+    unsigned count=eh->e_shnum,names_index=eh->e_shstrndx;
     if(memcmp(eh->e_ident,"\177ELF\2\1\1",7)||eh->e_type!=ET_REL||
        eh->e_machine!=EM_X86_64||eh->e_version!=EV_CURRENT||
        eh->e_ehsize!=sizeof(*eh)||eh->e_shentsize!=sizeof(Elf64_Shdr)||
-       count<2||count>OBJECT_SECTIONS||eh->e_shstrndx>=count||
-       (eh->e_shoff&7)||eh->e_shoff>size||count*sizeof(Elf64_Shdr)>size-eh->e_shoff)
+       count>=FILE_RESERVED || (eh->e_shoff&7) || eh->e_shoff>size ||
+       sizeof(Elf64_Shdr)>size-eh->e_shoff) goto invalid;
+    /* Check the complete 64-bit count before narrowing or allocating. */
+    Elf64_Shdr *zero=(Elf64_Shdr *)(buf+eh->e_shoff);
+    if(!count) {
+        if(zero->sh_size<FILE_RESERVED || zero->sh_size>OBJECT_SECTIONS) goto invalid;
+        count=zero->sh_size;
+    } else if(zero->sh_size) goto invalid;
+    if(names_index==SHN_XINDEX) {
+        if(zero->sh_link<FILE_RESERVED) goto invalid;
+        names_index=zero->sh_link;
+    } else if(names_index>=FILE_RESERVED || zero->sh_link) goto invalid;
+    if(count<2 || names_index>=count || count*sizeof(Elf64_Shdr)>size-eh->e_shoff)
         goto invalid;
     Elf64_Shdr *table=tcc_malloc(count*sizeof(*table));
     memcpy(table,buf+eh->e_shoff,count*sizeof(*table));
-    unsigned short *owner=tcc_mallocz(count*sizeof(*owner));
+    unsigned *owner=tcc_mallocz(count*sizeof(*owner));
     unsigned frame_index=0;
     unsigned char *frame_data=NULL;
     Elf64_Rela *frame_relocs=NULL;
-    Elf64_Shdr *names=table+eh->e_shstrndx,*symbols=NULL;
+    Elf64_Shdr *names=table+names_index,*symbols=NULL,*extended=NULL;
     if(table->sh_type!=SHT_NULL||names->sh_type!=SHT_STRTAB) goto invalid;
     unsigned char *discarded=tcc_mallocz(count);
     if(!names->sh_size || names->sh_offset>size || names->sh_size>size-names->sh_offset ||
@@ -249,10 +299,14 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
             sh->sh_type=SHT_PROGBITS;
         if(sh->sh_type==SHT_STRTAB) {
             if(!sh->sh_size||buf[sh->sh_offset+sh->sh_size-1]) goto invalid;
+        } else if(sh->sh_type==SHT_SYMTAB_SHNDX) {
+            if(extended || sh->sh_flags || sh->sh_info || sh->sh_entsize!=4 ||
+               (sh->sh_offset&3)) goto invalid;
+            extended=sh;
         } else if(sh->sh_type==SHT_SYMTAB) {
             if(symbols||sh->sh_link>=count||table[sh->sh_link].sh_type!=SHT_STRTAB||
-               !sh->sh_size||sh->sh_entsize!=sizeof(Elf64_Sym)||
-               sh->sh_size%sizeof(Elf64_Sym)||(sh->sh_offset&7)) goto invalid;
+               !sh->sh_size||sh->sh_entsize!=sizeof(FileSymbol)||
+               sh->sh_size%sizeof(FileSymbol)||(sh->sh_offset&7)) goto invalid;
             symbols=sh;
         } else if(sh->sh_type!=SHT_PROGBITS && sh->sh_type!=SHT_NOBITS &&
                   sh->sh_type!=SHT_RELA && sh->sh_type!=SHT_GROUP) goto invalid;
@@ -260,8 +314,28 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
     if(!symbols) goto invalid;
     SectionMergeInfo *map=tcc_mallocz(count*sizeof(*map));
     Elf64_Shdr *strings=table+symbols->sh_link;
-    Elf64_Sym *sym=(Elf64_Sym *)(buf+symbols->sh_offset);
+    FileSymbol *sym=(FileSymbol *)(buf+symbols->sh_offset);
     unsigned nsyms=symbols->sh_size/sizeof(*sym);
+    if(extended && (extended->sh_link!=symbols-table || extended->sh_size!=4UL*nsyms))
+        goto invalid;
+    /* Distinguish actual section 0xfff1 from an absolute symbol before
+       processing frame records, discarded groups or relocation targets. */
+    unsigned *sections=tcc_malloc(nsyms*sizeof(*sections));
+    for(unsigned i=0;i<nsyms;i++) {
+        unsigned index=sym[i].st_shndx;
+        unsigned extra=extended?read32le(buf+extended->sh_offset+4UL*i):0;
+        if(index==SHN_XINDEX) {
+            if(extra<FILE_RESERVED || extra>=count) goto invalid;
+            index=extra;
+        } else {
+            if(extra) goto invalid;
+            if(index==FILE_ABS) index=SHN_ABS;
+            else if(index==FILE_COMMON) index=SHN_COMMON;
+            else if(index>=FILE_RESERVED || index>=count) goto invalid;
+        }
+        if(!i && index) goto invalid;
+        sections[i]=index;
+    }
     char *str=(char *)buf+strings->sh_offset;
     unsigned char *used=tcc_mallocz(nsyms);
     unsigned mask;
@@ -326,7 +400,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
             memcpy(frame_data,buf+table[target].sh_offset,table[target].sh_size);
             memcpy(frame_relocs,r,sh->sh_size);
             size_t len=table[target].sh_size;
-            if(!trim_frames(frame_data,&len,frame_relocs,&nr,sym,discarded,count)) goto invalid;
+            if(!trim_frames(frame_data,&len,frame_relocs,&nr,sections,discarded,count)) goto invalid;
             frame_index=i;
             table[target].sh_size=len;
             sh->sh_size=nr*sizeof(*r);
@@ -375,7 +449,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
     tcc_free(keys);
     int *indices=tcc_mallocz(nsyms*sizeof(int));
     for(unsigned i=1;i<nsyms;i++) {
-        unsigned index=sym[i].st_shndx;
+        unsigned index=sections[i];
         size_t value=sym[i].st_value;
         if(sym[i].st_name>=strings->sh_size) goto invalid;
         char *name=(char *)buf+strings->sh_offset+sym[i].st_name;
@@ -434,8 +508,8 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
                r->r_offset>table[target].sh_size-width) goto invalid;
             /* A non-allocated coverage record is not a usable runtime
                address, even when it defines a weak symbol. */
-            if((map[target].s->sh_flags&SHF_ALLOC) && sym[index].st_shndx<count &&
-               map[sym[index].st_shndx].s && !(map[sym[index].st_shndx].s->sh_flags&SHF_ALLOC))
+            if((map[target].s->sh_flags&SHF_ALLOC) && sections[index]<count &&
+               map[sections[index]].s && !(map[sections[index]].s->sh_flags&SHF_ALLOC))
                 goto invalid;
             size_t offset=map[target].offset+r->r_offset;
             /* TinyCC's GOTPCREL calculation already includes -4. */
@@ -472,6 +546,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         }
         if(g->data_offset==4) goto invalid;
     }
+    tcc_free(sections);
     tcc_free(owner);
     tcc_free(discarded);
     tcc_free(frame_data);

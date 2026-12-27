@@ -140,11 +140,11 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 """ + store_marker)
             if f.name=='libtcc.c':
-                # Reserve the ELF special indices before sh_num can enter
-                # a 16-bit symbol field, including sections added by -r.
+                # Even an empty section needs a header in the file. Keep
+                # section counts bounded before growing the pointer array.
                 marker='        sec->sh_num = s1->nb_sections;'
                 assert s.count(marker)==1
-                s=s.replace(marker,'''        if (s1->nb_sections >= SHN_LORESERVE - 1)
+                s=s.replace(marker,'''        if (s1->nb_sections >= KT_OBJECT_LIMIT / sizeof(Elf64_Shdr))
             tcc_error("too many ELF sections");
 '''+marker)
             if f.name=='tccelf.c':

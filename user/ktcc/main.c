@@ -39,6 +39,27 @@ struct Sym;
 static void k64_put_common(struct Sym *sym,int align,int size);
 static int k64_debug_lines;
 static void k64_debug_line(void);
+/* TinyCC stores working symbols in the same type as disk symbols. Keep
+ * the 24-byte ELF format at the file boundary, but allow every section
+ * number in memory, including 0xfff1 and 0xfff2. Reserve special values
+ * above the maximum number of section headers in any input or output. */
+#include "elf.h"
+typedef Elf64_Sym FileSymbol;
+enum { FILE_RESERVED=SHN_LORESERVE, FILE_ABS=SHN_ABS, FILE_COMMON=SHN_COMMON };
+typedef struct {
+    Elf64_Word st_name;
+    unsigned char st_info,st_other;
+    unsigned st_shndx;
+    Elf64_Addr st_value;
+    Elf64_Xword st_size;
+} LinkSymbol;
+#define Elf64_Sym LinkSymbol
+#undef SHN_LORESERVE
+#undef SHN_ABS
+#undef SHN_COMMON
+#define SHN_LORESERVE 0x7fff0000
+#define SHN_ABS (SHN_LORESERVE+FILE_ABS)
+#define SHN_COMMON (SHN_LORESERVE+FILE_COMMON)
 #include "libtcc.c"
 #include "runtime.inc"
 enum { DRIVER_TCC, DRIVER_CMM, DRIVER_XDPK };

@@ -327,10 +327,15 @@ Mergeable constants are concatenated. The linker keeps .eh_frame data,
 drops non-allocated .debug_* sections and ignores Clang address
 significance metadata. A freestanding Clang build can use
 `-target x86_64-unknown-linux-gnu -fPIC -ffreestanding -c` with the K64
-ABI and headers. The compiler accepts relocatable objects up to 64 MiB with at
-most 65,279 sections (the ordinary ELF index range). Partial links must
-also fit this limit after adding symbol, relocation and string tables.
-Extended indices via SHN_XINDEX are unsupported. Small K64APP01 programs keep the compact layout (2 MiB
+ABI and headers. KTCC and libtcc accept relocatable objects up to 64 MiB,
+including headers and tables. Extended ELF64 numbering uses section zero
+for counts from 0xff00 and for high section-name table indices. Symbols
+in high sections use SHN_XINDEX with a linked SHT_SYMTAB_SHNDX array.
+Partial links rebuild the array in output symbol order. The linker keeps
+32-bit section numbers in memory, so actual section numbers 0xfff1 and
+0xfff2 can coexist with absolute and COMMON symbols.
+
+Small K64APP01 programs keep the compact layout (2 MiB
 image and 0x1ef000 writable bytes). When either limit is exceeded, KTCC
 automatically selects a 48-byte header with flag 4, except when a fixed
 compact address is requested with `-Ttext`. The segmented format allows

@@ -69,10 +69,28 @@ static unsigned class_for(size_t total) {
 }
 #ifdef K64_EMBEDDED
 /* Also reclaim blocks left by a failed compiler pass or link. */
-static void *compiler_pages[2048];
-static unsigned compiler_count;
+static void **compiler_pages;
+static unsigned compiler_count,compiler_capacity;
+static size_t next_slab[16];
+/* A single section table can require thousands of source pages. Track
+ * the live blocks with native allocations outside the compiler pool so
+ * growing the registry never calls back into the allocator. */
+static int reserve_compiler_page(void) {
+    if(compiler_count<compiler_capacity) return 1;
+    unsigned capacity=compiler_capacity?2*compiler_capacity:512;
+    size_t bytes=capacity*sizeof(*compiler_pages);
+    long addr=compiler_pages?call(10,50,compiler_pages,bytes,0):call(10,48,bytes,0,0);
+    if(addr<=0) return 0;
+    compiler_pages=(void **)addr;
+    compiler_capacity=capacity;
+    return 1;
+}
 static void release_compiler_pages(void) {
     while(compiler_count) call(10,49,compiler_pages[--compiler_count],0,0);
+    if(compiler_pages) call(10,49,compiler_pages,0,0);
+    compiler_pages=NULL;
+    compiler_capacity=0;
+    memset(next_slab,0,sizeof(next_slab));
     memset(bins,0,sizeof(bins));
 }
 #define malloc kt_alloc
@@ -89,12 +107,14 @@ KT_PRIVATE void *malloc(size_t n) {
     if (!k || !bins[k]) {
         size_t bytes=size<4096?4096:size;
 #ifdef K64_EMBEDDED
-        if(compiler_count==sizeof(compiler_pages)/sizeof(*compiler_pages)) return NULL;
+        if(!reserve_compiler_page()) return NULL;
+        if(k && next_slab[k]>bytes) bytes=next_slab[k];
 #endif
         long address=call(10,48,bytes,0,0);
         if (address<=0) return NULL;
 #ifdef K64_EMBEDDED
         compiler_pages[compiler_count++]=(void *)address;
+        if(k && bytes<65536) next_slab[k]=2*bytes;
 #endif
         if (!k) {
             Block *b=(Block *)address;
