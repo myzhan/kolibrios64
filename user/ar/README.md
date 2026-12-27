@@ -1,0 +1,280 @@
+# ar for KolibriOS64
+
+The original KolibriOS tree ships the console version of `ar` in
+`programs/develop/binutils/bin`. Its README identifies a separate binutils-kex
+fork as the source of those binaries. This native implementation covers the
+archive operations needed by the x86-64 toolchain. It creates System V
+archives, supports GNU thin archives and can edit existing BSD and Darwin archives.
+
+## Guest commands
+
+Run `ar` from Run or a terminal. The desktop image installs
+`/PROGRAMS/AR.BIN` and `/SYS/DEVELOP/AR`.
+
+```text
+tcc -c /seed.c /very_long_answer_name.c
+ar rcs /lib/libproof.a /seed.o /very_long_answer_name.o
+ar tv /lib/libproof.a
+tcc /main.c -L/lib -lproof -o /test.bin
+term --exec /test.bin
+```
+
+The operation may start with a dash. Combine modifiers with it or use
+separate dashed options before the archive name. Use double quotes for
+paths with spaces.
+
+| Operation | Effect |
+| --- | --- |
+| `r` | Replace members in place by basename, appending new names. |
+| `q` | Append every input, including duplicate names. |
+| `m` | Move existing members to the end in command-line order. |
+| `d` | Delete the requested occurrences. Missing members cancel the update. |
+| `t` | List names in archive order. The verbose listing adds byte counts. |
+| `p` | Write the selected members' bytes to the attached console. |
+| `x` | Extract by basename into the working directory, replacing existing files. |
+| `s` | Rebuild the symbol map from the object members. |
+
+For `t`, `p` and `x`, omitting names selects every member. Each explicit
+name selects the first remaining occurrence with that exact spelling.
+Repeated names select successive occurrences. The modifiers are `v` for
+verbose output, `c` for quiet creation, `s` for indexing, `S` to omit the
+index on write and `D` for deterministic headers. Updates rebuild the map
+by default. Timestamps and owner IDs are zero and the mode is 100644.
+
+## Response files
+
+Use `@file` anywhere in the argument list to expand options and filenames
+before parsing the operation. For example, the command `ar @/build.rsp`
+can read the following text.
+
+```text
+rcs /lib/app.a
+"/src/first module.o" /src/second.o
+@/more.rsp
+```
+
+Separate words with whitespace. Single and double quotes group words,
+and a backslash escapes the next byte. Nested files are resolved from
+the working directory. As in GNU ar, an absent file leaves `@name` as
+a literal operand. Cycles, unmatched quotes, dangling escapes, embedded
+NUL bytes and empty arguments are errors. Archive writes, extractions
+and MRI listings cannot replace a loaded response file.
+
+The expanded command may contain 2048 arguments, each up to 4095 bytes.
+Response files share a 1 MiB input limit, with up to 1999 expansions
+and 32 levels of nesting. This allows lists larger than the guest
+command-line buffer without a second shell or a generated script.
+
+## Member order and duplicates
+
+With `m` or `r`, give the position member before the archive path. Use
+`a` to place operands after that member and `b` or `i` to place them
+before it. This also moves an existing member during replacement.
+
+```text
+ar mb seed.o /lib/libproof.a very_long_answer_name.o
+ar ra seed.o /lib/libproof.a /more.o /last.o
+ar m /lib/libproof.a seed.o
+```
+
+Like the GNU binutils source in the original tree, each step looks up
+the first matching position again. In the second command, `last.o`
+ends up directly after `seed.o`, followed by `more.o`. The `b` and `i`
+modifiers preserve argument order. A missing position means append. A missing
+member to move or unreadable replacement cancels the entire update.
+
+For `x` or `d`, the `N` modifier takes a positive decimal occurrence
+number before the archive path. Provide one or more names. Each name
+counts from one among its remaining matches in archive order. Repeating
+the name with `N 2` selects the original second and third copies.
+
+```text
+ar q /notes.a /alt/info.txt /doc/info.txt
+ar xN 2 /notes.a info.txt
+ar dN 2 /notes.a info.txt
+```
+
+The tool checks every requested occurrence before extracting or deleting.
+An invalid count, absent occurrence or conflicting position modifier
+leaves the archive and extraction targets unchanged.
+
+## GNU thin archives
+
+Use `T` or `--thin` with `r` or `q` to create or update a thin archive.
+As in the original binutils tree, switching formats on a nonempty archive
+with these operations is an error. Other operations detect the format.
+
+```text
+ar rcsT lib/rel.a unit.o seed.o
+ar t lib/rel.a
+ar s lib/rel.a
+ar rcs /normal.a /unit.o /seed.o
+ar rcsT /nested.a /normal.a
+```
+
+- A thin archive stores a GNU directory, a `//` reference table and a
+  header for each external member. `S` omits the directory. Relative
+  arguments are rebased to the archive's directory, so the first example
+  stores `../unit.o` and `../seed.o`. Absolute paths stay absolute.
+- Adding a regular archive records each member's header offset in a
+  `/nameOffset:headerOffset` proxy. Adding an existing thin archive
+  flattens and rebases its references. Keep the original files and
+  containing archives available. Rebuild the thin archive if a containing
+  archive changes its member offsets. Use `s` to refresh the sizes and
+  symbols of updated external objects.
+- Member selection normally matches basenames. `P` matches full stored
+  paths, e.g. `ar dP lib/rel.a ../unit.o`. `p` reads external bytes.
+  Both `x` and MRI `EXTRACT` reject thin inputs. MRI `ADDLIB` copies
+  the referenced bytes into ordinary members by basename. As in
+  binutils `arsup.c`, `OPEN` followed by `SAVE` materializes a thin
+  archive as a regular archive.
+- Paths in the reference table are limited to 255 bytes and use forward
+  slashes. The archive must not refer to itself. Missing inputs, invalid
+  paths or invalid nested offsets abort the operation before commit.
+  External member snapshots and temporary names share a 64 MiB
+  staging area, including duplicates and replaced members.
+
+## MRI librarian scripts
+
+Run `ar -M` for an interactive console. Run `ar -M /build.mri` or
+`ar -M </build.mri` to read a file directly. Commands are case
+insensitive. Use spaces or commas to separate names, double quotes
+around paths containing spaces, and a trailing `+` to continue a line.
+An unquoted `*` or `;` starts a comment.
+
+```text
+CREATE /lib/app.a
+ADDMOD /seed.o, /very_long_answer_name.o
+ADDLIB /lib/support.a (helper.o, worker.o)
+LIST
+SAVE
+OPEN /lib/app.a
+REPLACE /alt/seed.o
+DELETE helper.o
+SAVE
+DIRECTORY /lib/app.a /members.txt
+END
+```
+
+- `CREATE` starts an empty archive and `OPEN` loads an existing one.
+  `CLEAR` removes all staged members. `SAVE` builds the index, commits
+  the archive and closes it. Another `OPEN` or `CREATE`, `END`, Esc and
+  end of input discard any pending edits.
+- `ADDMOD` prepends its files in the order written. A whole-library
+  `ADDLIB` prepends each member in turn, reversing archive order. With a
+  parenthesized list it prepends groups in the order written, reversing
+  duplicate copies within each group.
+- `DELETE` removes all matching copies. `REPLACE` updates every match
+  by basename and appends a file when no match exists. `EXTRACT`
+  writes the first matching member to the working directory.
+- `LIST` shows the current staged archive and turns on verbose listing.
+  `VERBOSE` toggles byte counts. `DIRECTORY archive [(members)] [file]`
+  lists a saved archive on the console or writes the listing immediately.
+  Selected groups are listed in reverse argument order, as in GNU MRI.
+- The script and each archive are limited to 64 MiB each.
+  A logical command line is limited to 4095 bytes. On error the process
+  exits with status 1. Earlier saves, extractions and directory files
+  remain in place.
+
+## Format and limits
+
+- Ordinary System V archives use two-byte member alignment, GNU long
+  names in `//` and a big-endian 32-bit symbol directory in `/`.
+  Editing a GNU archive with a 64-bit `/SYM64/` directory preserves its width.
+- BSD and Darwin archives can have inline names or extended `#1/length`
+  names. Updates write extended names with zero padding so each payload
+  starts on an eight-byte boundary. The little-endian `__.SYMDEF` and
+  `__.SYMDEF_64` directories retain their width and optional `SORTED`
+  suffix. Sorted maps use bytewise symbol order and keep duplicates in
+  archive order. The four directory names are reserved on BSD and Darwin.
+- Darwin and BSD share an archive signature. When every record has an
+  extended name and its payload starts and ends on an eight-byte boundary,
+  the writer assumes Darwin. This includes some naturally aligned BSD
+  archives. Darwin counts trailing newline padding as member data, so
+  extracted bytes can include up to seven extra line feeds.
+- MRI `OPEN` preserves the destination format, including across `CLEAR`.
+  `ADDLIB` takes members from any supported format. `CREATE` starts a new
+  System V archive. Removing an index with `S` also removes its width
+  and sort information. Reindexing then uses an unsorted 32-bit map.
+  An empty unindexed archive has no format marker beyond the signature
+  and defaults to System V.
+- Indexing accepts x86-64 ELF64 relocatable objects with ordinary section
+  numbers, AMD64 COFF, BigObj and AMD64 short import objects. They can share an
+  archive. The map contains defined external, weak, absolute and COMMON
+  symbols. Local names, undefined references, unresolved weak aliases and
+  auxiliary records are omitted. This follows the original GNU BFD rule
+  for undefined `SEARCH_ALIAS` weak externals. LLVM 18 also indexes
+  the alias itself. Plain data members contribute no symbols.
+- Standard COFF uses a 20-byte header and 18-byte records. BigObj v2
+  uses a 56-byte header, 20-byte records and 32-bit section numbers.
+  The reader validates the BigObj class ID, section ranges, long names,
+  relocation targets, overflow counts and weak fallback chains.
+- Short imports contribute `__imp_name` to the archive map. Code
+  and constant imports also contribute `name`. The public spelling is
+  preserved for ordinal, name, no-prefix, undecorate and EXPORTAS
+  records. Reindexing does not change the DLL name or export metadata.
+- PE executables, anonymous objects with additional metadata, ELF32,
+  Microsoft dual-index libraries, big-endian BSD maps
+  and Mach-O symbol indexing are outside this implementation.
+- KTCC can selectively load ELF64 members from a mixed indexed archive.
+  Keep its required symbols in ELF64 members and avoid `--whole-archive`
+  on mixed input. Extract individual COFF objects before using Clink.
+- The complete archive, including its index and headers, may be up to
+  64 MiB, matching KTCC's object input limit. An archive can contain 4096
+  members with basenames up to 255 bytes. A large member can participate
+  in a partial link with `tcc -r`. The K64APP01 executable limits still
+  apply to final links.
+- The writer reserves a sparse layout for headers, symbol and name tables
+  and padding. It streams member bytes directly from input snapshots
+  into a single filesystem transaction. The destination volume needs
+  free space for the new archive until commit. Inputs are read as raw
+  bytes, including files with the KPCK signature.
+- The reader checks member lengths, padding, long-name references, symbol
+  strings and index targets before extraction or editing. An invalid map
+  causes an error even with `s`. Extractable members require basenames. Updating a library stages the complete replacement before commit.
+  Extraction commits each output separately and rejects an output with
+  the archive's own basename.
+
+## Build and check
+
+`ar.c` is the source of the archive operations. `tools/gen-ar.py` uses
+Clang and the shared native C conversion tool to produce `core.inc`.
+The fasm2 build assembles it together with the console entry and syscall
+adapter in `ar.asm`. Regenerate the include after editing C, then run the
+normal desktop build before the guest regression.
+
+```sh
+python3 -B tools/gen-ar.py
+python3 -B tools/gen-ar.py --check
+python3.12 -Bu tests/stage2-desktop/check-ar.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-large.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-mri.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-thin.py --bin-dir build/fasm2
+```
+
+The regression compiles two dependent objects inside the guest, builds an
+unindexed library, generates its index and runs a KTCC program linked with
+`-L` and `-l`. It also checks relative moves and replacements, physical
+header offsets in the updated symbol map, numbered extraction and
+deletion, and protection of existing files on invalid input.
+The large-object regression archives a KTCC object over 9 MiB via
+nested response files, checks the guest's partial link, runs a program
+linked to another member, and compares the extracted bytes in the
+guest and on the host. It also checks that an oversized update leaves
+the prior archive intact.
+The COFF regression also builds fasm2 objects and runs Clink and KTCC
+in the guest. It covers 65,536 BigObj sections and all five short import
+name modes. Set `K64_COFF_CLANG`, `K64_COFF_DLLTOOL`, `K64_COFF_AR`
+or `K64_COFF_LLD` to the corresponding Clang, llvm-dlltool, llvm-ar
+or lld-link executable for additional interoperability checks on the host.
+
+The BSD regression runs the guest tools against mixed ELF and COFF archives,
+checks every rebuilt directory entry and links an MRI result with KTCC.
+It uses `llvm-ar` and `llvm-nm` when available. Set `LLVM_BIN` to their
+directory and pass `--require-llvm` to require host interoperability checks,
+or pass `--no-llvm` to use synthetic fixtures alone.
+The thin regression accepts the same LLVM options and checks proxy offsets,
+external file changes, cross-archive MRI operations, invalid inputs and
+preservation of existing outputs.
