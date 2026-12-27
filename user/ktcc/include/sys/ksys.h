@@ -143,5 +143,6 @@ static inline void _ksys_draw_bitmap(void *pixels,int x,int y,int w,int h) {
     ksys_draw_bitmap_palette(pixels,x,y,w,h,24,NULL,0);
 }
 #include <sys/window.h>
+#include <sys/clipboard.h>
 #define _ksys_load_pe_driver _ksys_load_driver_opt
 #endif
