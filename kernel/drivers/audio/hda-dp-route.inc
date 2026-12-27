@@ -351,8 +351,46 @@ hda_dp_program:
         stc
         ret
 
-; Read-only, including the DIP cursor. Check the device before any
-; entry-scoped control. A fixed connection has no readable mux.
+; The DIP data GET advances the byte index. Read the entire frame with
+; one auto-incrementing burst, then restore and verify the caller's index.
+; A lost reply may still have advanced the hardware cursor. Do not retry
+; a GET at an unknown position or touch the transmitter on a healthy link.
+; ESI = checked byte offset in packet zero.
+hda_dp_verify_packet:
+        sub     rsp,40
+        mov     [rsp+32],esi
+        mov     dword [rsp+36],1
+        test    esi,esi
+        jz      .start
+        mov     ebx,DP_INDEX
+        xor     esi,esi
+        call    hda_dp_write
+        jc      .restore
+.start:
+        mov     ebx,DP_DATA
+.next:
+        mov     ecx,[hda_dp_pin]
+        mov     edx,[hda_dp_get+DP_DATA*4]
+        call    hda_verb
+        jc      .restore
+        cmp     al,[hda_dp_pcm_values+rbx-DP_FORMAT]
+        jne     .restore
+        inc     ebx
+        cmp     ebx,DP_ROUTE_FIELDS
+        jb      .next
+        mov     dword [rsp+36],0
+.restore:
+        mov     ebx,DP_INDEX
+        mov     esi,[rsp+32]
+        call    hda_dp_write
+        jc      .out
+        bt      dword [rsp+36],0
+.out:
+        lea     rsp,[rsp+40]
+        ret
+
+; Check the device before any entry-scoped control. A fixed connection
+; has no readable mux.
 hda_dp_verify:
         sub     rsp,40
         cmp     byte [hda_dp_multi],0
@@ -376,12 +414,15 @@ hda_dp_verify:
         jc      .bad
         test    al,0xe0
         jnz     .bad
+        mov     esi,eax
         mov     ecx,[hda_dp_pin]
         mov     edx,[hda_dp_get+DP_XMIT*4]
         call    hda_verb
         jc      .bad
         cmp     al,DP_XMIT_BEST
         jne     .bad
+        call    hda_dp_verify_packet
+        jc      .bad
         mov     ebx,DP_SELECT
         movzx   esi,byte [hda_dp_select]
         cmp     esi,0xff
@@ -405,7 +446,7 @@ hda_dp_verify:
         jnz     .bad
 .next:
         ; Include both stereo channels and all six disabled slots.
-        ; Stop before DIP data, whose GET would move the cursor.
+        ; The DIP data was already checked in one contiguous burst.
         inc     ebx
         cmp     ebx,DP_DATA
         je      .amp

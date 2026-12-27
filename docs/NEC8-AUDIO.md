@@ -18,9 +18,9 @@
 
 Linux v6.6 [检查发送模式和完整帧，并在更新时写入整帧](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L597-L628)。[索引高三位选择数据包，低五位选择包内字节](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L408-L429)。[发送方式](https://github.com/torvalds/linux/blob/v6.6/include/sound/hda_verbs.h#L395-L402)包含关闭、单次和尽力重复发送。原版 KolibriOS 的 `../kolibrios/drivers/audio/intel_hda/CODEC_H.INC` 也列出 `GET_HDMI_DIP_INDEX` 和 `GET_HDMI_DIP_XMIT` 命令。
 
-[DP 路由](../kernel/drivers/audio/hda-dp-route.inc)在建立连接时逐字节写入并回读 14 字节音频信息帧，保留原快照供回滚。开针后和每次到期的路由复查增加两次只读查询，先确认当前选中包 0，再核对发送方式 `0xc0`。同一包内的字节偏移不影响判断。若已切换到其他包，不查询该包的发送方式。失配、超时和无效应答沿用释放、退避和重新连接流程。轮询不移动游标，也不读取会推进游标的载荷，故无法单独发现播放中仅载荷发生的变化。
+[DP 路由](../kernel/drivers/audio/hda-dp-route.inc)在建立连接时逐字节写入并回读 14 字节音频信息帧，保留原快照供回滚。开针后和每次到期的路由复查先确认当前选中包 0，再核对发送方式 `0xc0`。若已切换到其他包，不查询该包的发送方式。确认包号后保存字节偏移，必要时将偏移调到 0，通过连续 14 次读取核对整帧。正常、失配和读取超时都尝试恢复并核对原偏移。复查期间只写索引，不改动信息帧和发送方式。帧失配、读取失败或无法恢复偏移时沿用释放、退避和重新连接流程。
 
-在仓库根目录运行 `python3.12 -B tests/stage2-desktop/check-intel-cfl.py`。[路由模型](../tests/stage2-desktop/intel-dp-route-fixture.inc)模拟配置前整帧匹配、改变通道数时重置帧内容，并检查开针后读超时、全 1 应答、播放中单次发送、包选择变化、包内偏移保持和模拟镜像连续性。[纯数字播放模型](../tests/stage2-desktop/intel-dp-pcm-fixture.inc)只关闭信息帧发送，第 24 个节拍查询仍可用，第 25 个节拍写入返回忙，验证尚未复制样本、DMA 已停止，退避后恢复发送并接受下一次写入。这些是故障注入结果，尚未在 NEC8 实机确认会发生此类复位或测量附加命令的时延。
+在仓库根目录运行 `python3.12 -B tests/stage2-desktop/check-intel-cfl.py`。[路由模型](../tests/stage2-desktop/intel-dp-route-fixture.inc)模拟配置前整帧匹配、改变通道数时重置帧内容，并检查开针后读超时、全 1 应答、播放中单次发送、包选择变化、包内偏移保持和模拟镜像连续性。另对 14 个字节分别注入单字节错误，并检查末字节读取超时及恢复索引的应答丢失。[纯数字播放模型](../tests/stage2-desktop/intel-dp-pcm-fixture.inc)只关闭信息帧发送，第 24 个节拍查询仍可用，第 25 个节拍写入返回忙，验证尚未复制样本、DMA 已停止，退避后恢复发送并接受下一次写入。这些是故障注入结果，尚未在 NEC8 实机确认会发生此类复位或测量附加命令的时延。
 
 ### 立体声通道槽配置与失配恢复
 

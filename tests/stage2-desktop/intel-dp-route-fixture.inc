@@ -381,14 +381,14 @@ fixture_dp_route_faults:
         cmp     byte [fixture_hits],0       ; no periodic reprogramming
         jne     .bad
         ; A harmless nonzero byte offset in packet zero must survive a
-        ; periodic check. Neither a SET_INDEX nor a data GET is needed.
+        ; periodic check. Count all data GETs, including the last reserved byte.
         mov     byte [fixture_index],13
-        mov     dword [fixture_fail_verb],0x73000
+        mov     dword [fixture_fail_verb],0xf3100
         add     qword [fixture_time],IRQ_TICK_HZ/4
         call    fixture_dp_poll
         cmp     byte [hda_dp_state],DP_ON
         jne     .bad
-        cmp     byte [fixture_hits],0
+        cmp     byte [fixture_hits],14
         jne     .bad
         cmp     byte [fixture_index],13
         jne     .bad
@@ -562,6 +562,25 @@ fixture_dp_live:
         je      .lost_index
         cmp     al,0xf9
         je      .lost_xmit
+        cmp     al,0xf8
+        je      .lost_payload
+        cmp     al,0xf7
+        je      .lost_restore
+        cmp     al,0x80
+        jb      .other
+        ; Only the data changes. Keep the slot map, pin and XMIT intact.
+        sub     eax,0x80
+        xor     byte [fixture_packet+rax],1
+        jmp     .check
+.lost_payload:
+        mov     dword [fixture_fail_verb],0xf3100
+        mov     byte [fixture_fail_skip],13
+        jmp     .inject
+.lost_restore:
+        mov     byte [fixture_index],13
+        mov     dword [fixture_fail_verb],0x7300d
+        jmp     .inject
+.other:
         cmp     al,fixture_slots-fixture_controls
         jb      .control
         ; Disconnect active slots or route the left channel to an unused one.
@@ -674,4 +693,7 @@ fixture_dp_live:
         repeat 8
                 db fixture_slots-fixture_controls+%-1
         end repeat
-        db 0xff,0xfe,0xfd,0xfc,0xfb,0xfa,0xf9,0
+        repeat 14
+                db 0x80+%-1
+        end repeat
+        db 0xff,0xfe,0xfd,0xfc,0xfb,0xfa,0xf9,0xf8,0xf7,0
