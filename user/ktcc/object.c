@@ -30,7 +30,8 @@ static void k64_put_common(Sym *sym,int align,int size) {
 
 static int relocation_width(unsigned type) {
     switch(type) {
-    case R_X86_64_64: case R_X86_64_PC64: return 8;
+    case R_X86_64_64: case R_X86_64_PC64: case R_X86_64_SIZE64: return 8;
+    case R_X86_64_SIZE32:
     case R_X86_64_32: case R_X86_64_32S:
     case R_X86_64_PC32: case R_X86_64_PLT32:
     case R_X86_64_GOTPCREL: return 4;

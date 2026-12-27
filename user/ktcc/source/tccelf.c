@@ -894,6 +894,19 @@ ST_FUNC void relocate_section(TCCState *s1, Section *s)
                 type, (unsigned)addr, ptr, (unsigned)val);
             break;
 #elif defined(TCC_TARGET_X86_64)
+        case R_X86_64_SIZE32:
+        case R_X86_64_SIZE64:
+            /* Z + A. The final definition may have superseded an
+               earlier tentative declaration during archive extraction. */
+            val = sym->st_size + rel->r_addend;
+            if (type == R_X86_64_SIZE64) {
+                write64le(ptr, val);
+            } else {
+                if (val != (unsigned)val)
+                    tcc_error("symbol size relocation exceeds 32 bits");
+                write32le(ptr, val);
+            }
+            break;
         case R_X86_64_PC64:
             write64le(ptr, read64le(ptr) + val - addr);
             break;

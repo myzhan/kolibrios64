@@ -315,7 +315,11 @@ Use x86-64 ELF relocatable objects with SysV AMD64 calling conventions.
 For fasm2, select `format ELF64` and explicitly declare code sections
 executable and data sections writable. Supported sections contain code,
 initialized data, BSS, strings, symbols and RELA relocations. The linker
-accepts 64, 32, 32S, PC32, PC64, PLT32 and GOTPCREL relocations. It resolves
+accepts 64, 32, 32S, PC32, PC64, PLT32, SIZE32, SIZE64 and GOTPCREL
+relocations. A partial link retains size references. Executables and
+native modules use the final symbol size plus the signed RELA addend.
+SIZE32 must fit an unsigned 32-bit field. A native import definition
+does not carry a size, so a size reference to it is rejected. KTCC resolves
 GOTPCRELX and REX_GOTPCRELX via the GOT without instruction relaxation.
 Mergeable constants are concatenated. The linker keeps .eh_frame data,
 drops non-allocated .debug_* sections and ignores Clang address

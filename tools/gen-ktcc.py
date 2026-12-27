@@ -150,7 +150,20 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 # x86-64 instrumentation records use signed PC-relative
                 # 64-bit offsets between data sections.
                 pos=s.index('        case R_X86_64_64:',s.index('ST_FUNC void relocate_section('))
-                s=s[:pos]+'''        case R_X86_64_PC64:
+                s=s[:pos]+'''        case R_X86_64_SIZE32:
+        case R_X86_64_SIZE64:
+            /* Z + A. The final definition may have superseded an
+               earlier tentative declaration during archive extraction. */
+            val = sym->st_size + rel->r_addend;
+            if (type == R_X86_64_SIZE64) {
+                write64le(ptr, val);
+            } else {
+                if (val != (unsigned)val)
+                    tcc_error("symbol size relocation exceeds 32 bits");
+                write32le(ptr, val);
+            }
+            break;
+        case R_X86_64_PC64:
             write64le(ptr, read64le(ptr) + val - addr);
             break;
 '''+s[pos:]

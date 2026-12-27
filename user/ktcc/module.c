@@ -67,6 +67,10 @@ static NativeImports *native_imports(TCCState *s,DefTable *defs,int shared) {
         for_each_elem(rel,0,r,Elf64_Rela) {
             unsigned idx=ELF64_R_SYM(r->r_info);
             sym=(Elf64_Sym *)symtab_section->data+idx;
+            if(sym->st_shndx==m->stubs->sh_num &&
+               (ELF64_R_TYPE(r->r_info)==R_X86_64_SIZE32 ||
+                ELF64_R_TYPE(r->r_info)==R_X86_64_SIZE64))
+                tcc_error("unknown imported symbol size '%s'",native_symbol_name(sym));
             if(sym->st_shndx!=m->stubs->sh_num || ELF64_ST_TYPE(sym->st_info)!=STT_OBJECT) {
                 *keep++=*r;
                 continue;
@@ -146,6 +150,7 @@ static unsigned module_fixups(TCCState *s,unsigned char *image,unsigned at,unsig
             Elf64_Sym *sym=(Elf64_Sym *)symtab_section->data+ELF64_R_SYM(r->r_info);
             int local=sym->st_shndx!=SHN_ABS && sym->st_shndx!=SHN_UNDEF;
             switch(ELF64_R_TYPE(r->r_info)) {
+            case R_X86_64_SIZE32: case R_X86_64_SIZE64:
             case R_X86_64_GOTPCREL: continue;
             case R_X86_64_PC32: case R_X86_64_PC64:
                 if(!local) tcc_error("non-relative module reference");
