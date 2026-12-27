@@ -178,5 +178,6 @@ static inline void _ksys_draw_bitmap(void *pixels,int x,int y,int w,int h) {
 #include <sys/keyboard.h>
 #include <sys/mouse.h>
 #include <sys/rtc.h>
+#include <sys/terminate.h>
 #define _ksys_load_pe_driver _ksys_load_driver_opt
 #endif
