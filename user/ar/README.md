@@ -31,15 +31,45 @@ paths with spaces.
 | `d` | Delete the requested occurrences. Missing members cancel the update. |
 | `t` | List names in archive order. The verbose listing adds byte counts. |
 | `p` | Write the selected members' bytes to the attached console. |
-| `x` | Extract by basename into the working directory, replacing existing files. |
+| `x` | Extract to stored relative names below the working directory. |
 | `s` | Rebuild the symbol map from the object members. |
 
 For `t`, `p` and `x`, omitting names selects every member. Each explicit
-name selects the first remaining occurrence with that exact spelling.
+name selects the first remaining occurrence by basename, or full name with `P`.
 Repeated names select successive occurrences. The modifiers are `v` for
 verbose output, `c` for quiet creation, `s` for indexing, `S` to omit the
 index on write and `D` for deterministic headers. Updates rebuild the map
 by default. Timestamps and owner IDs are zero and the mode is 100644.
+
+## Full member paths
+
+By default, `r` and `q` store basenames. Add `P` to keep the supplied path
+and compare the complete spelling, including case and any `./` components.
+The modifier also applies to selection, occurrence counting and position
+anchors. For example, these commands keep two distinct objects called
+`unit.o` and move the second one ahead of the first.
+
+```text
+ar rPc lib.a a/unit.o b/unit.o
+ar mPb a/unit.o lib.a b/unit.o
+ar tP lib.a b/unit.o
+ar xP lib.a a/unit.o
+```
+
+GNU archives use the `//` table for all paths, even short ones. BSD and
+Darwin updates use extended names. Replacing a path member without `P`
+stores the new input's basename. Ordinary archives can store absolute
+paths for listing, printing and linking. Volume prefixes, backslashes,
+empty components and parent references are rejected.
+
+Both `x` and MRI `EXTRACT` use the stored name even when selected by
+basename. Parent directories must already exist. Before writing any
+selected member, the tool checks for absolute paths, root device and
+system aliases, symbolic links, missing directories and conflicting
+names after ASCII case folding and dot removal. Repeated identical names
+retain the usual extraction order. Use `xNP` to select an occurrence.
+An extraction can replace an existing regular file. Choose a separate
+working directory to keep the original inputs.
 
 ## Response files
 
@@ -166,7 +196,7 @@ END
   duplicate copies within each group.
 - `DELETE` removes all matching copies. `REPLACE` updates every match
   by basename and appends a file when no match exists. `EXTRACT`
-  writes the first matching member to the working directory.
+  writes the first matching member under its stored relative name.
 - `LIST` shows the current staged archive and turns on verbose listing.
   `VERBOSE` toggles byte counts. `DIRECTORY archive [(members)] [file]`
   lists a saved archive on the console or writes the listing immediately.
@@ -226,7 +256,7 @@ END
   on mixed input. Extract individual COFF objects before using Clink.
 - The complete archive, including its index and headers, may be up to
   64 MiB, matching KTCC's object input limit. An archive can contain 4096
-  members with basenames up to 255 bytes. A large member can participate
+  members with stored names up to 255 bytes including directory components. A large member can participate
   in a partial link with `tcc -r`. The K64APP01 executable limits still
   apply to final links.
 - The writer reserves a sparse layout for headers, symbol and name tables
@@ -236,7 +266,8 @@ END
   bytes, including files with the KPCK signature.
 - The reader checks member lengths, padding, long-name references, symbol
   strings and index targets before extraction or editing. An invalid map
-  causes an error even with `s`. Extractable members require basenames. Updating a library stages the complete replacement before commit.
+  causes an error even with `s`. Updating a library stages the complete
+  replacement before commit.
   Extraction commits each output separately and rejects an output with
   the archive's own basename.
 
@@ -257,6 +288,7 @@ python3.12 -Bu tests/stage2-desktop/check-ar-mri.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-thin.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-paths.py --bin-dir build/fasm2
 ```
 
 The regression compiles two dependent objects inside the guest, builds an

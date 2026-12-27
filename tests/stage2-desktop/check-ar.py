@@ -45,7 +45,7 @@ def inspect(image):
                 offset = int(name[1:])
                 assert not offset or strings[offset-1] == 10
                 name = strings[offset:strings.index(b'/\n', offset)].decode()
-                assert len(name) > 15
+                assert len(name) > 15 or '/' in name
             else:
                 assert name.endswith('/')
                 name = name[:-1]
@@ -56,7 +56,7 @@ def inspect(image):
             assert image[pos:pos+1] == b'\n'
             pos += 1
     assert pos == len(image)
-    assert bool(strings) == any(len(name) > 15 for name, _ in entries)
+    assert bool(strings) == any(len(name) > 15 or '/' in name for name, _ in entries)
     if index is None:
         return entries, None
     n, = struct.unpack_from('>I', index)

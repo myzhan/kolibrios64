@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Exercise full member paths and safe extraction in native ar on an isolated disk."""
+import argparse
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+
+from fixture_manifest import fixture_manifest
+
+HERE = Path(__file__).resolve().parent
+suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
+bsd = runpy.run_path(str(HERE/'check-ar-bsd.py'))
+thin = runpy.run_path(str(HERE/'check-ar-thin.py'))['thin']
+ROOT, MAGIC, member, inspect = (bsd[k] for k in ('ROOT', 'MAGIC', 'member', 'inspect'))
+AR = '!/programs/ar.bin '
+
+
+def regular(entries):
+    table = body = b''
+    for name, content in entries:
+        body += member('/'+str(len(table)), content)
+        table += name.encode()+b'/\n'
+    return MAGIC+member('//', table)+body
+
+
+def check(work, bin_dir, tools):
+    manifest = fixture_manifest(suite['builder'], ROOT/'user/desktop-manifest.json')
+    extra = {'/PROGRAMS/AR.BIN': manifest['/PROGRAMS/AR.BIN']}
+    # The seed archive gives the guest writable copies, so a refusal cannot
+    # merely be a consequence of the read-only fixture attribute.
+    seed = b''.join(member(name+'/', content) for name, content in (
+        ('bsd.a', bsd['big_archive']([('src/old', b'old')], '__.SYMDEF_64 SORTED')),
+        ('inline.a', MAGIC+member('a/note/', b'inline')),
+        ('victim', b'original'),
+    ))
+    files = {
+        '/seed.a': MAGIC+seed,
+        '/one.c': b'int one(void) { return 17; }\n',
+        '/two.c': b'int two(void) { return 25; }\n',
+        '/main.c': b'int one(void),two(void); int main(void){return one()+two()!=42;}\n',
+        '/a/in': b'left', '/b/in': b'right', '/a/long input name': b'long',
+        '/a/args.rsp': b'xP /rsp.a',
+        '/a/job.mri': b'OPEN /script.a\nEXTRACT job.mri\nEND\n',
+        '/ok.mri': b'OPEN /out.a\nEXTRACT leaf\nEND\n',
+        '/rsp.a': regular([('a/args.rsp', b'bad')]),
+        '/script.a': regular([('a/job.mri', b'bad')]),
+        '/a/self.a': regular([('a/self.a', b'bad')]),
+        '/out.a': regular([('a/same', b'left'), ('b/same', b'right'),
+                           ('a/./leaf', b'leaf'), ('./b/only', b'only'),
+                           ('a/repeat', b'first'), ('a/repeat', b'second')]),
+        '/conflict.a': regular([('victim', b'bad'), ('a/note', b'a'), ('./A/NOTE', b'b')]),
+        '/mixed.a': regular([('victim', b'bad'), ('/victim', b'bad')]),
+        '/bad.mri': b'OPEN /absolute.a\nEXTRACT victim\nEND\n',
+    }
+    unsafe = ['../victim', 'a/../victim', 'a//name', 'a/', 'a/..', 'a\\bad',
+              '1:/victim', 'k:/victim', 'a/0:/victim', 'x'*256, 'a/./.']
+    protected = ['./rd/1/f', 'HD0/1/f', 'vblk0/1/f', 'tmp0/f', 'usbhd0/1/f',
+                 'nvme0/1/f', 'vd0/f', 'k/f', 'kolibrios/f', 'absent/sub/file', 'a/in/file']
+    for i, name in enumerate(unsafe+protected):
+        files[f'/bad{i}.a'] = regular([('victim', b'bad'), (name, b'bad')])
+    for i, (name, data) in enumerate(files.items()):
+        path = work/f'input-{i}'
+        path.write_bytes(data)
+        extra[name] = path
+    cases = [
+        ('-c /one.c -o /a/unit.o', 0), ('-c /two.c -o /b/unit.o', 0),
+        (AR+'x /seed.a', 0),
+        (AR+'rPc /lib.a a/unit.o b/unit.o', 0),
+        (AR+'tP /lib.a unit.o', 1),
+        (AR+'tP /lib.a A/unit.o', 1),
+        (AR+'t /lib.a unit.o', 0),
+        (AR+'rP /lib.a b/unit.o', 0),
+        (AR+'mPb a/unit.o /lib.a b/unit.o', 0),
+        (AR+'qP /lib.a b/unit.o', 0),
+        (AR+'dNP 2 /lib.a b/unit.o', 0),
+        (AR+'s /lib.a', 0),
+        (AR+'t /lib.a', 0),
+        ('/main.c /lib.a -o /go.bin', 0), ('!/go.bin', 0),
+        (AR+'qc /plain.a a/in b/in', 0),
+        (AR+'qPc /full.a a/in b/in "a/long input name"', 0),
+        (AR+'pP /full.a b/in', 0),
+        (AR+'p /full.a b/in', 0),
+        (AR+'dP /full.a a/in', 0),
+        (AR+'r /full.a a/in', 0),
+        (AR+'rPc /absolute.a /victim', 0),
+        (AR+'pP /absolute.a /victim', 0),
+        (AR+'x /absolute.a', 1),
+        (AR+'-M /bad.mri', 1),
+        (AR+'qP /absolute.a ./absolute.a', 1),
+        (AR+'rP /absolute.a a/../victim', 1),
+        (AR+'qP /absolute.a 0:/victim', 1),
+        (AR+'rP /bsd.a a/unit.o b/unit.o', 0),
+        (AR+'dP /bsd.a src/old', 0),
+        (AR+'s /inline.a', 0), (AR+'x /inline.a note', 0),
+        (AR+'rcTP /thin.a a/unit.o b/unit.o', 0),
+        (AR+'rTP /thin.a b/unit.o', 0),
+        (AR+'dP /thin.a a/unit.o', 0),
+        (AR+'xP /thin.a b/unit.o', 1),
+        (AR+'xP /out.a a/same b/same ./b/only', 0),
+        (AR+'xPN 2 /out.a a/repeat', 0),
+        (AR+'-M /ok.mri', 0),
+        (AR+'x /mixed.a', 1),
+        (AR+'xP /conflict.a', 1),
+        (AR+'xP /a/self.a', 1),
+        (AR+'@/a/args.rsp', 1),
+        (AR+'-M /a/job.mri', 1),
+        *((AR+f'xP /bad{i}.a', 1) for i in range(len(unsafe+protected))),
+    ]
+    results = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in cases])
+    output = {}
+    for (cmd, expected), (status, out) in zip(cases, results, strict=True):
+        assert status == expected, (cmd, expected, status, out[:512])
+        output[cmd.removeprefix(AR)] = out
+    assert output['t /lib.a unit.o'].splitlines() == [b'a/unit.o']
+    assert output['t /lib.a'].splitlines() == [b'b/unit.o', b'a/unit.o']
+    assert output['pP /full.a b/in'] == b'right'
+    assert output['p /full.a b/in'] == b'left'
+    assert output['pP /absolute.a /victim'] == b'original'
+    assert b'conflicting outputs' in output['xP /conflict.a']
+    assert b'would replace archive' in output['xP /a/self.a']
+    assert b'would replace response' in output['@/a/args.rsp']
+    assert b'would replace script' in output['-M /a/job.mri']
+    read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
+    for name, data in files.items():
+        assert read(name) == data, name
+    a, b = read('/a/unit.o'), read('/b/unit.o')
+    assert read('/go.bin').startswith(b'K64APP01')
+    assert inspect(read('/lib.a')) == ([('b/unit.o', b), ('a/unit.o', a)],
+                                        [('two', 'b/unit.o'), ('one', 'a/unit.o')])
+    assert inspect(read('/plain.a')) == ([('in', b'left'), ('in', b'right')], [])
+    assert inspect(read('/full.a')) == ([('in', b'left'), ('a/long input name', b'long')], [])
+    assert inspect(read('/absolute.a')) == ([('/victim', b'original')], [])
+    assert inspect(read('/inline.a')) == ([('a/note', b'inline')], [])
+    assert bsd['parse_big'](read('/bsd.a'), '__.SYMDEF_64 SORTED') == (
+        [('a/unit.o', a), ('b/unit.o', b)], '__.SYMDEF_64 SORTED', [('one', 0), ('two', 1)])
+    assert thin(read('/thin.a')) == ([('b/unit.o', 0, len(b))], [('two', 0)])
+    assert read('/a/note') == b'inline' and read('/victim') == b'original'
+    assert read('/a/same') == b'left' and read('/b/same') == b'right'
+    assert read('/a/leaf') == b'leaf' and read('/b/only') == b'only'
+    assert read('/a/repeat') == b'second'
+    print(f'PASS {len(cases)} guest commands, GNU/BSD/thin paths, KTCC link and safe extraction')
+    if tools:
+        (work/'lib.a').write_bytes(read('/lib.a'))
+        listing = subprocess.check_output([tools/'llvm-ar', 't', 'lib.a'], cwd=work, text=True)
+        assert listing.splitlines() == ['b/unit.o', 'a/unit.o'], listing
+        table = subprocess.check_output([tools/'llvm-nm', '--print-armap', 'lib.a'], cwd=work, text=True)
+        assert 'two in b/unit.o' in table and 'one in a/unit.o' in table, table
+        print(f'PASS GNU path table and symbol offsets via llvm-ar and llvm-nm ({tools})')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--require-llvm', action='store_true')
+    group.add_argument('--no-llvm', action='store_true')
+    args = parser.parse_args()
+    tools = None if args.no_llvm else bsd['llvm_tools']()
+    if args.require_llvm and not tools:
+        parser.error('Set LLVM_BIN to a directory containing llvm-ar and llvm-nm')
+    with tempfile.TemporaryDirectory(prefix='k64-ar-paths.', dir='/tmp') as tmp:
+        check(Path(tmp), args.bin_dir.resolve(), tools)

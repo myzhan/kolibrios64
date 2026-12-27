@@ -252,9 +252,9 @@ static int check_index(const byte *data,unsigned size,const Member *list,unsigne
     return at==size || (at+1==size && !data[at]);
 }
 
-/* Only thin members may name external files. Keep path validation
-   separate from the basename-only rule for extractable entries. */
-static int valid_ref(const char *path,unsigned n) {
+/* A stored name is metadata until extraction. Only thin references
+   may go up to another directory relative to the archive itself. */
+static int valid_member(const char *path,unsigned n,int thin) {
     if(!n || n>255 || path[n-1]=='/') return 0;
     unsigned i=path[0]=='/';
     while(i<n) {
@@ -262,7 +262,7 @@ static int valid_ref(const char *path,unsigned n) {
         while(i<n && path[i]!='/') i++;
         unsigned len=i-at;
         if(!(i<n && ((len==1 && path[at]=='.') ||
-           (len==2 && path[at]=='.' && path[at+1]=='.'))) && !safe_name(path+at,len)) return 0;
+           (thin && len==2 && path[at]=='.' && path[at+1]=='.'))) && !safe_name(path+at,len)) return 0;
         i++;
     }
     return 1;
@@ -289,14 +289,14 @@ static int append_path(char *out,unsigned n,const char *path) {
     return 1;
 }
 
-/* Canonicalize relative CLI arguments against cwd. Relative references
+/* Canonicalize relative CLI arguments against the working directory. Relative references
    stored in // are instead interpreted beside the containing archive. */
+static char working_dir[4096];
 static int absolute_path(const char *path,const char *parent,char *out) {
-    static char cwd[4096];
     unsigned n=0;
     if(path[0]!='/') {
-        if(!cwd[0] && ar_getcwd(cwd,sizeof cwd)<0) return 0;
-        const char *dir=parent?parent:cwd;
+        if(!working_dir[0] && (ar_getcwd(working_dir,sizeof working_dir)<0 || !working_dir[0])) return 0;
+        const char *dir=parent?parent:working_dir;
         n=parent?(unsigned)(base(dir)-dir):length(dir);
         if(n && dir[n-1]=='/') n--;
         copy(out,dir,n);
@@ -459,8 +459,7 @@ static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],u
                 unsigned start=k;
                 while(k<n && data[k]!='\n') k++;
                 if(k>=n || k==start || data[k-1]!='/' ||
-                   !(f.thin?valid_ref((const char *)data+start,k-start-1):
-                     safe_name((const char *)data+start,k-start-1))) return 0;
+                   !valid_member((const char *)data+start,k-start-1,f.thin)) return 0;
                 k++;
             }
         } else {
@@ -493,7 +492,7 @@ static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],u
                 if(h[len-1]=='/') len--;
                 else if(!index && !strings) f.bsd=1;  /* classic unindexed BSD */
             }
-            if(!(proxy?valid_ref(name,len):safe_name(name,len))) return 0;
+            if(!valid_member(name,len,proxy)) return 0;
             if(h[0]!='/' && bsd_index(name,len,&f)) {
                 if(pos!=8) return 0;
                 index=data+extra; index_size=n-extra;
@@ -942,9 +941,10 @@ static void bsd_header(byte *h,const char *name,unsigned extra,unsigned size) {
 }
 
 /* A GNU inline name is followed by '/'. Escape literals that would
-   otherwise resemble a BSD directory or an extended-name prefix. */
+   otherwise resemble a BSD directory or an extended-name prefix.
+   Store even short paths in // so a reader cannot split at the first '/'. */
 static int gnu_long(const char *name,unsigned n) {
-    return n>15 || (n==2 && name[0]=='#' && name[1]=='1') || bsd_index(name,n,0);
+    return n>15 || base(name)!=name || (n==2 && name[0]=='#' && name[1]=='1') || bsd_index(name,n,0);
 }
 
 /* The sparse layout contains only the directory, name table, headers
@@ -1186,7 +1186,7 @@ static int update(int first,int argc,char op,const char *anchor,int after) {
             if(verbose) action('m',name);
             continue;
         }
-        if(!safe_name(name,length(name)) || folded(paths[i],target))
+        if(!valid_member(name,length(name),0) || same_path(paths[i],target))
             return error("invalid input name",paths[i]);
         if(at<0 && count==MAX_MEMBERS) return error("too many members",0);
         unsigned slot=at<0?count++:(unsigned)at;
@@ -1209,17 +1209,99 @@ static int output(const byte *p,unsigned n) {
     return 1;
 }
 
+/* These first components are volume selectors when the working directory is the root.
+   0:/ bypasses system directory aliases but not physical disk selectors. */
+static int volume_name(char *s) {
+    if(folded(s,"rd") || folded(s,"k") || folded(s,"kolibrios")) return 1;
+    unsigned n=length(s),end=n;
+    while(n && s[n-1]>='0' && s[n-1]<='9') n--;
+    if(n==end) return 0;
+    char digit=s[n];
+    s[n]=0;
+    int disk=folded(s,"hd") || folded(s,"sd") || folded(s,"vblk") ||
+             folded(s,"nvme") || folded(s,"mmc") || folded(s,"usbhd") ||
+             folded(s,"tmp") || folded(s,"vd") || folded(s,"cd") || folded(s,"sr");
+    s[n]=digit;
+    return disk;
+}
+
+/* The stored spelling, not the command-line selector, determines where
+   GNU ar extracts. Resolve dot components before checking the first name.
+   Pin / to volume zero so a user-defined system alias cannot redirect it. */
+static const char *extract_path(const char *name,int check) {
+    static char buf[4098];
+    char *path=buf+2;
+    if(*name=='/' || !absolute_path(name,0,path)) return 0;
+    int root=same(working_dir,"/") || same(working_dir,"0:/");
+    if(same(working_dir,"/")) {
+        path=buf;
+        path[0]='0'; path[1]=':';
+    }
+    if(!check) return path;
+    if(length(path)>=4096) return 0;
+    char *part=path+length(path);
+    /* Ignore the trusted working directory, including an explicit mounted volume. */
+    unsigned prefix=length(working_dir);
+    if(working_dir[prefix-1]!='/') prefix++;
+    if(same(working_dir,"/")) prefix+=2;
+    char *first=path+prefix;
+    for(char *p=first;p<=part;p++) if(*p=='/' || !*p) {
+        char next=*p;
+        *p=0;
+        if(root && volume_name(first)) return 0;
+        root=0;
+        if(ar_mutate(19,path,0,0)>=0) return 0;  /* do not follow symbolic links */
+        uint64_t info[5];
+        long status=ar_mutate(34,path,(long)info,sizeof(info));
+        if(next) {
+            if(status || !(info[0]&16)) return 0;
+        } else if(status!=-3 && (status || (info[0]&16))) return 0;
+        *p=next;
+    }
+    return path;
+}
+
+/* Resolve every selection before the first write. Repeated identical
+   names retain the normal last-write behaviour. Reject distinct archive
+   names that would overwrite each other after case folding or ./ removal. */
+static unsigned extraction[MAX_MEMBERS];
+static int extract(unsigned total,const char *script) {
+    static unsigned hash[MAX_MEMBERS];
+    for(unsigned i=0;i<total;i++) {
+        const char *name=members[extraction[i]].name;
+        if(folded(base(name),base(target))) return error("would replace archive",name);
+        if(script && folded(base(name),base(script))) return error("would replace script",name);
+        if(response_alias(name)) return error("would replace response file",name);
+        const char *path=extract_path(name,1);
+        if(!path) return error("unsafe extraction",name);
+        unsigned key=0;
+        for(;*path;path++) key=key*31+(*path>='a' && *path<='z'?*path-32:*path);
+        hash[i]=key;
+        for(unsigned j=0;j<i;j++) {
+            if(key!=hash[j]) continue;
+            const char *other=members[extraction[j]].name;
+            if(!same(name,other) && same_path(name,other)) return error("conflicting outputs",name);
+        }
+    }
+    for(unsigned i=0;i<total;i++) {
+        Member *m=members+extraction[i];
+        const char *path=extract_path(m->name,0);
+        if(!path || !publish(path,m->data,m->size,0)) return error("cannot extract",m->name);
+        if(verbose) action('x',m->name);
+    }
+    return 0;
+}
+
 static int selected_members(int first,int argc,char op,unsigned occurrence) {
     for(int i=first;i<argc;i++) {
         int at=locate(paths[i],occurrence);
         if(at<0) return error("no such member",paths[i]);
         members[at].selected=1;
     }
-    if(op=='x') for(unsigned i=0;i<count;i++) {
-        Member *m=members+i;
-        if(first!=argc && !m->selected) continue;
-        if(folded(m->name,base(target))) return error("would replace archive",m->name);
-        if(response_alias(m->name)) return error("would replace response file",m->name);
+    if(op=='x') {
+        unsigned n=0;
+        for(unsigned i=0;i<count;i++) if(first==argc || members[i].selected) extraction[n++]=i;
+        return extract(n,0);
     }
     unsigned kept=0;
     for(unsigned i=0;i<count;i++) {
@@ -1242,9 +1324,6 @@ static int selected_members(int first,int argc,char op,unsigned occurrence) {
         } else if(op=='p') {
             if(verbose) action('p',m->name);
             if(!output(m->data,m->size)) return error("console write failed",m->name);
-        } else if(op=='x') {
-            if(!publish(m->name,m->data,m->size,0)) return error("cannot extract",m->name);
-            if(verbose) action('x',m->name);
         } else if(verbose) action('d',m->name);
     }
     if(op=='d') count=kept;
@@ -1378,7 +1457,7 @@ static int mri_module(const char *path,int replace) {
         if(stage_member(name,data,size)) return 1;
     } else {
         int found=0;
-        for(unsigned i=0;i<count;i++) if(same(members[i].name,name)) {
+        for(unsigned i=0;i<count;i++) if(matches(members[i].name,name)) {
             members[i].size=0;
             found=1;
         }
@@ -1387,7 +1466,7 @@ static int mri_module(const char *path,int replace) {
         if(!p) return error("cannot stage member",name);
         if(!found) mri_set(count++,name,p,size);
         else for(unsigned i=0;i<count;i++)
-            if(same(members[i].name,name)) mri_set(i,name,p,size);
+            if(matches(members[i].name,name)) mri_set(i,name,p,size);
     }
     release(data);
     allocated-=size;
@@ -1398,7 +1477,7 @@ static int mri_delete(const char *name) {
     unsigned kept=0;
     for(unsigned i=0;i<count;i++) {
         Member *m=members+i;
-        if(!same(name,m->name)) {
+        if(!matches(name,m->name)) {
             if(i!=kept) exchange(i,kept);
             kept++;
         }
@@ -1554,18 +1633,14 @@ static int mri_command(void) {
     if(argc<2) goto syntax;
     if(folded(cmd,"EXTRACT")) {
         if(opened_thin) return error("cannot extract from a thin archive",target);
-        for(int i=1;i<argc;i++) {
-            const char *name=base(paths[i]);
-            if(locate(name,1)<0) return error("no such member",name);
-            if(same_output(name,target) || same_output(name,script_name) || response_alias(name))
-                return error("unsafe extraction",name);
-        }
+        unsigned n=0;
         for(int i=argc-1;i>0;i--) {
-            Member *m=members+locate(base(paths[i]),1);
-            if(!publish(m->name,m->data,m->size,0)) return error("cannot extract",m->name);
-            if(verbose) action('x',m->name);
+            const char *name=base(paths[i]);
+            int at=locate(name,1);
+            if(at<0) return error("no such member",name);
+            extraction[n++]=at;
         }
-        return 0;
+        return extract(n,script_name);
     }
     int replace=folded(cmd,"REPLACE"),del=folded(cmd,"DELETE");
     if(!replace && !del && !folded(cmd,"ADDMOD")) goto syntax;
@@ -1650,7 +1725,7 @@ static int usage(void) {
           " r replace  q append  m move  d delete  t list  x extract  p print\r\n"
           " r/m: a after pos, b/i before pos   d/x: N instance count\r\n"
           " s index  S omit index  c quiet create  v verbose  D deterministic\r\n"
-          " T or --thin: external members   P: match full stored paths\r\n"
+          " T or --thin: external members   P: store and match full paths\r\n"
           " @file: read arguments from a response file\r\n"
           " ar -M [script]   MRI librarian commands from a file or stdin\r\n");
     return 1;
@@ -1704,7 +1779,7 @@ int tool_main(const char *args) {
         if((op!='m' && op!='r') || i+2>=argc) return usage();
         anchor=paths[i++];
         if(!full_path) anchor=base(anchor);
-        if(!valid_ref(anchor,length(anchor))) return error("invalid position",anchor);
+        if(!valid_member(anchor,length(anchor),1)) return error("invalid position",anchor);
     }
     if(numbered) {
         if((op!='x' && op!='d') || i+2>=argc) return usage();
@@ -1729,8 +1804,6 @@ int tool_main(const char *args) {
         if(!count && thin!=ar_format.thin) ar_format=(Format){.thin=thin};
     }
     if(ar_format.thin && op=='x') return error("cannot extract from a thin archive",target);
-    if(full_path && !ar_format.thin && (op=='r' || op=='q'))
-        return error("full input paths require a thin archive",target);
     if(!found && op!='r' && op!='q') return error("cannot open",target);
     if(op=='r' || op=='q' || op=='m') {
         if(op=='m' && i==argc && !force) return 0;

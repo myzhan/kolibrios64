@@ -152,6 +152,7 @@ run_qemu_desktop() {
     run_check ar-mri python3 tests/stage2-desktop/check-ar-mri.py --bin-dir "$bin"
     run_check ar-coff python3 tests/stage2-desktop/check-ar-coff.py --bin-dir "$bin"
     run_check ar-bsd python3 tests/stage2-desktop/check-ar-bsd.py --bin-dir "$bin"
+    run_check ar-paths python3 tests/stage2-desktop/check-ar-paths.py --bin-dir "$bin"
     run_check ar-thin python3 tests/stage2-desktop/check-ar-thin.py --bin-dir "$bin"
     run_check objcopy python3 tests/stage2-desktop/check-objcopy.py --bin-dir "$bin"
     run_check objcopy-large python3 tests/stage2-desktop/check-objcopy-large.py --bin-dir "$bin"
