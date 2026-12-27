@@ -428,7 +428,24 @@ python3 tests/stage2-desktop/check-classic.py "$art" "$art/disk-desktop.img"
 
 经典桌面素材已随仓库提供。需要从同级目录的原版源码重新生成时，可运行 `python3 tools/gen-classic-desktop.py`，生成器需要 Pillow。
 
+## Small C 编译器与工作台
+
+用 `python3 -B user/scc/check.py` 校验源码和已生成的 `core.inc`。安装 LLVM 18 后运行 `python3 -B user/scc/build-native.py --check` 可重新编译并逐字节比较。修改 C 源码后去掉 `--check` 生成新版，再运行 `./build_fasm2.sh`。
+
+`python3 tests/stage2-desktop/check-scc.py --bin-dir build/fasm2` 在客机验证 K&R 函数、指针、宏、参数、错误保护、原版 EXAMPLE.C 和工作台编译运行。SCC 使用 KTCC 生成应用，不接受旧的内联 i386 汇编块。
+
 ## QEMU Shell 与 Terminal
+
+修改 Shell 的 C 源码后，用 `python3 -B user/shell/build-native.py` 生成 `native.inc`，再运行 `./build_fasm2.sh`。仓库内生成文件使用 LLVM 18，可用 `--check` 逐字节比较。Shell 和 CMD 共用 C 版路径处理和脚本读取代码。Shell 支持 echo 重定向，CMD 保留独立的 echo 语法。
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/shell-path.c -o build/shell-path
+build/shell-path
+python3 tests/stage2-desktop/check-console.py --bin-dir build/fasm2
+python3 tests/stage2-desktop/check-cmd.py --bin-dir build/fasm2
+```
+
+`--bin-dir` 使用独立临时盘自动启动和关闭 QEMU。以下手动流程适合保留现场。
 
 用例生成大文本夹具，验证 Shell 的路径、文件操作和退出状态，以及 Terminal 的流式输出、滚动、会话重启和关闭时回收阻塞的 Shell。
 文件维护脚本覆盖递归 `mkdir`、`touch` 创建空文件与原地更新日期、`ren` 长文件名和 `rmdir` 空目录删除。`cp` 和 `mv` 覆盖已有目录及卷根目标、带空格与 UTF-8 的文件名、目录移动和多余参数。宿主读取测试盘核对目录结构、文件内容和 FAT32 日期字段。
@@ -458,7 +475,7 @@ Shell 用例也检查 `about`、`ver cpu`、`ver kernel` 和 `kfetch` 的六个�
 
 电源回归还要求串口出现 `K64-POWER-EFI-RESET` 且没有 `K64-POWER-EFI-RETURNED`，以区分 UEFI `ResetSystem` 和原有的 QEMU ACPI 回退。真机关机无效时，请保留这两条标记（若存在）和固件版本。
 
-用 `python3 tests/stage2-desktop/check-console-foreground.py --bin-dir build/fasm2` 在双核 QEMU 验证 `run -c`。探针通过同一个 Terminal 读写，核对嵌套子进程接收键盘输入、等待期间父进程的输入隔离、返回退出状态、装载失败后恢复 Shell，以及关闭 Terminal 后回收子进程。
+用 `python3 tests/stage2-desktop/check-console-foreground.py --bin-dir build/fasm2` 在双核 QEMU 验证 `run -c`。Terminal 将方向键转为三个字节，紧接着发送带扫描码的普通键。探针逐个核对方向键的字节值和零扫描码，再通过字节流读取普通键。用例还核对嵌套子进程接收键盘输入、等待期间父进程的输入隔离、返回退出状态、装载失败后恢复 Shell，以及关闭 Terminal 后回收子进程。
 
 ### wrap_open 启动包装程序
 
@@ -757,6 +774,8 @@ python3 tools/run-qemu-debug.py --desktop --disk "$art/disk.img" --art-dir "$art
 关闭 QEMU 后，用同一可写磁盘副本启动新会话。`check-palitra.py <新工件目录> --restored-disk <磁盘副本>` 会从 FAT32 读取背景记录并比对启动画面。追加 `--reference-frame <前次会话的 palitra-hidden-noise.ppm>` 可核对重启前后的实际像素。给包含损坏背景记录的独立磁盘副本启动，再用 `--fallback` 检查内置墙纸。在块设备以只读方式挂载的会话用 `--read-only-save` 验证保存失败提示及当前会话的背景。
 
 ## QEMU Gears
+
+运行 `python3 tests/stage2-desktop/check-gears-4k.py --bin-dir build/fasm2` 在独立的 4K GOP 会话下检查 GCC 版。测试用 fasm2 组装临时加载器，验证全屏、旋转、恢复窗口和退出。
 
 运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 gears`。用例先从菜单打开 TinyGL 版，检查暂停、视角、缩放和恢复动画。退出后从运行框打开 `/kolibrios/3d/gears`，检查窗口边界、三个齿轮的轮廓变化、F 切换全屏并恢复，以及再次全屏后按 Esc 返回桌面。
 
