@@ -150,8 +150,8 @@ hda_mute_gain rw 128               ; muted SET_AMP payload, zero if unsupported
 hda_pin_muted rq 2                 ; per-NID jack policy, independent of master mute
 hda_jack_active db 0
 hda_jack_sense_caps db 0
-hda_jack_unsol db 0
-hda_jack_pending db 0
+hda_jack_unsol db 0                ; latched headphone / line notification tags
+hda_jack_pending db 0              ; coalesced events, both bits on ring overrun
 hda_jack_retry db 0
 hda_jack_candidate db 0            ; output mask awaiting a second sample
 hda_sense_nid db 0                 ; triggered measurement awaiting GET

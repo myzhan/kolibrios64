@@ -578,12 +578,23 @@ hda_jack_service:
         cmp     byte [hda_jack_candidate],0
         jne     .periodic
         mov     edx,HDA_JACK_INTERVAL
-        cmp     byte [hda_jack_unsol],0
-        je      .periodic
+        mov     al,[hda_jack_unsol]
+        test    al,al
+        jz      .periodic
         cmp     byte [hda_jack_pending],0
         jne     hda_jack_poll
+        ; Every detector must have latched its own tag before relaxing
+        ; the fallback timer. Events still work in a mixed configuration.
+        cmp     dword [hda_jack_ctl],0
+        je      .line
+        test    al,HDA_JACK_TAG
+        jz      .periodic
+.line:
         cmp     byte [hda_line_detect],0
-        jne     .periodic
+        je      .watchdog
+        test    al,HDA_LINE_TAG
+        jz      .periodic
+.watchdog:
         mov     edx,HDA_JACK_WATCHDOG   ; a latched tag can still lose an event
         jmp     .periodic
 .retry:
@@ -765,8 +776,8 @@ hda_jack_poll:
         mov     dl,[hda_line_sense_caps]
         call    hda_jack_sense
         jc      .out
-        ; An HP event interleaved with the line reply invalidates the
-        ; earlier HP absence. Do not briefly release the speaker mute.
+        ; Either tag interleaved with the line reply invalidates the
+        ; composite sample. Do not briefly release the speaker mute.
         cmp     byte [hda_jack_pending],0
         jne     .stale
         mov     ebx,1

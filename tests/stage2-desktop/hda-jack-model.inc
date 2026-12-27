@@ -69,6 +69,8 @@ hda_model_verb:
         je      .connection
         cmp     edx,070881h
         je      .subscribe
+        cmp     edx,070882h
+        je      .line_subscribe
         cmp     edx,0f0800h
         je      .subscription
         cmp     edx,HDA_GET_PIN_DEFAULT
@@ -241,7 +243,18 @@ hda_model_verb:
         jne     .ok
         mov     [hda_model_latch],dl
         jmp     .ok
+.line_subscribe:
+        cmp     ecx,6
+        jne     .error
+        inc     byte [hda_line_sets]
+        cmp     byte [hda_line_ignore],0
+        jne     .ok
+        mov     [hda_line_latch],dl
+        jmp     .ok
 .subscription:
+        movzx   eax,byte [hda_line_latch]
+        cmp     ecx,6
+        je      .reply
         cmp     ecx,5
         jne     .error
         movzx   eax,[hda_model_latch]
@@ -823,6 +836,9 @@ hda_model_probe:
         test    eax,eax
         jnz     .fail
         call    hda_model_stable_test
+        test    eax,eax
+        jnz     .fail
+        call    hda_model_line_events
         test    eax,eax
         jnz     .fail
         lea     rsi,[hda_model_ok]

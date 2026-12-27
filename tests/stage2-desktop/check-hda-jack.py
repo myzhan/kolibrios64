@@ -24,6 +24,7 @@ def check(bin_dir, work_dir='/tmp'):
         model += (HERE / 'hda-pin-mute-model.inc').read_text()
         model += (HERE / 'hda-pin-rollback-model.inc').read_text()
         model += (HERE / 'hda-rirb-model.inc').read_text()
+        model += (HERE / 'hda-line-events-model.inc').read_text()
         model += (HERE / 'hda-jack-stable-model.inc').read_text()
         model += (HERE / 'hda-power-model.inc').read_text()
         fixture = hardware['fixture_kernel'](work / 'fixture', bin_dir, [
@@ -106,6 +107,10 @@ hda_model_pin_source db 0
 hda_model_fail_disable db 0
 hda_model_unsol db 0
 hda_model_latch db 0
+hda_line_latch db 0
+hda_line_ignore db 0
+hda_line_sets db 0
+hda_line_stream db 0
 hda_model_submit_enabled db 0
 hda_model_interleave db 0
 hda_model_vendor dd 0
@@ -165,6 +170,8 @@ hda_model_done db 0'''),
           'partial SET, cleanup faults, shared route and muted reprobe')
     print('PASS HDA deferred headphone and line measurements, contact bounce, lost events, '
           'WALLCLK wrap, interleaved headphone insertion and bounded retry')
+    print('PASS independent line and headphone events, DP response interleave, '
+          'shared DAC, mixed polling, line-only detector and lost line event recovery')
 
 
 if __name__ == '__main__':

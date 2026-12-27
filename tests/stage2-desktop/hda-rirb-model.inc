@@ -6,6 +6,8 @@ hda_model_submit:
         je      .done
         mov     r9,[hda_dma]
         mov     eax,[r9+rcx*4]
+        cmp     eax,300f0000h             ; root vendor query to DP codec 3
+        je      hda_model_dp_reply
         mov     edx,eax
         and     edx,0fffffh
         shr     eax,20
