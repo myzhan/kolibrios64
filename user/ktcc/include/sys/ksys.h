@@ -6,6 +6,35 @@
 #include <sys/futex.h>
 #include <sys/dll.h>
 
+/* Original 18.13. The version record identifies the native executable ABI. */
+typedef struct {
+    uint8_t a,b,c,d,debug_label,ABI_low;
+    uint16_t ABI_high;
+    uint32_t commit_id;
+    uint16_t reserved,commit_count;
+} ksys_kernel_version_t;
+static inline int _ksys_get_kernel_version(ksys_kernel_version_t *info) {
+    return k64_call(13,173,(long)info,sizeof(*info),0)<0?-1:0;
+}
+
+/* Function 18.20 in the original field order. Keep the full native
+ * counters so the fault count and heap sizes cannot wrap at 4 GiB. */
+typedef struct {
+    uint64_t total_ram_pages,free_ram_pages,page_faults;
+    uint64_t kernel_heap_size,kernel_heap_free;
+    uint64_t kernel_heap_total_blocks,kernel_heap_free_blocks;
+    uint64_t kernel_heap_largest_free_block,kernel_heap_largest_alloc_block;
+} ksys_memory_info_t;
+static inline long _ksys_get_memory_info(ksys_memory_info_t *info) {
+    long n=k64_call(13,142,(long)info,sizeof(*info),0);
+    return n<0?-1:n;
+}
+
+/* Function 63.1 also accepts a literal NUL byte. */
+static inline void _ksys_debug_putc(char c) {
+    k64_call(13,176,1,(unsigned char)c,0);
+}
+
 /* Original 18.4/5 expose low 32 bits of the last complete one-second
  * idle sample and boot-calibrated TSC rate, respectively. */
 static inline uint32_t _ksys_get_idle(void) {

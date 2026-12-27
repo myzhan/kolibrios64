@@ -1,18 +1,51 @@
 /* Run twice to catch lost task state after exit with an outstanding range. */
-#include <kolibri.h>
+#include <sys/ksys.h>
 #include <stdio.h>
 #include <stdlib.h>
 #define MIB (1024UL*1024)
 #define FOUR (4096UL*MIB)
 #define REQUIRE(test) do { if (!(test)) { printf("failed at %d\n",__LINE__); return 1; } } while (0)
 
+static int diagnostics(void) {
+    static unsigned char board[8192*2];
+    ksys_kernel_version_t v;
+    ksys_memory_info_t m;
+    REQUIRE(sizeof(v)==16 && sizeof(m)==72);
+    REQUIRE(_ksys_get_kernel_version(NULL)==-1 && _ksys_get_memory_info(NULL)==-1);
+    REQUIRE(!_ksys_get_kernel_version(&v));
+    REQUIRE(v.ABI_high==1 && !v.ABI_low && !v.reserved);
+    long pages=_ksys_get_memory_info(&m);
+    REQUIRE(pages>0 && pages==m.total_ram_pages && pages*4096UL>FOUR);
+    REQUIRE(m.total_ram_pages*4==_ksys_get_full_ram() && m.free_ram_pages*4==_ksys_get_ram_size());
+    REQUIRE(m.kernel_heap_free<=m.kernel_heap_size);
+    REQUIRE(m.kernel_heap_largest_free_block<=m.kernel_heap_free);
+    REQUIRE(m.kernel_heap_largest_alloc_block<=m.kernel_heap_size);
+    REQUIRE(m.kernel_heap_free_blocks<=m.kernel_heap_total_blocks);
+    _ksys_debug_putc('K');
+    _ksys_debug_putc(0);
+    _ksys_debug_putc((char)0xfe);
+    long n=k64_call(13,38,(long)board,sizeof(board),0);
+    for(long i=0;i+2<n;i++) {
+        unsigned char *p=board+i*2;
+        if(p[0]==1 && p[1]=='K' && p[2]==1 && p[3]==0 && p[4]==1 && p[5]==0xfe) {
+            puts("diagnostic counters and debug bytes OK");
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int main(void) {
+    REQUIRE(!diagnostics());
+    ksys_memory_info_t before,after;
+    REQUIRE(_ksys_get_memory_info(&before)>0);
     size_t capacity=k64_block_capacity();
     REQUIRE(sizeof(size_t)==8 && capacity>=2*FOUR);
     REQUIRE(!k64_reserve(0) && !k64_reserve(capacity+1) && !malloc(~0UL));
     unsigned char *p=k64_reserve(FOUR+3*4096);
     REQUIRE(p && (unsigned long)p>FOUR);
     REQUIRE(!p[0] && !p[FOUR] && !p[FOUR-1]);
+    REQUIRE(_ksys_get_memory_info(&after)>0 && after.page_faults>=before.page_faults+3);
     p[0]=13; p[FOUR]=37; p[FOUR-1]=21; p[FOUR+8192]=42;
     REQUIRE(p[0]==13 && p[FOUR-1]==21 && p[FOUR]==37);
     REQUIRE(!k64_discard(p,FOUR+5,1) && !p[FOUR] && p[0]==13);

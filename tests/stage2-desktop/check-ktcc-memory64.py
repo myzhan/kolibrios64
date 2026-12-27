@@ -23,6 +23,7 @@ def check(work, bin_dir):
     for cmd, (code, out) in zip(commands, results):
         assert code == 0, (cmd, code, out[:500])
         if cmd.startswith('!'):
+            assert b'diagnostic counters and debug bytes OK' in out, out
             assert b'64-bit blocks OK' in out, out
     print('PASS two runs with a 4 GiB + 12 KiB sparse range and 272 MiB committed malloc')
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
