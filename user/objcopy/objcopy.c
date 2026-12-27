@@ -1,0 +1,1897 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Native C port of the objcopy/strip operations used by KolibriOS builds.
+// Reference: contrib/toolchain/binutils/binutils/objcopy.c. Work directly on
+// the guest's ELF64 records, with a bounded snapshot and atomic publication.
+#include "coff-tools.h"
+
+typedef uint64_t U64;
+typedef uint32_t U32;
+typedef uint16_t U16;
+enum { LIMIT=64*1024*1024, MAXSEC=512, MAXOPT=128, MAP_BYTES=64*1024 };
+enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
+       INIT_ARRAY=14, FINI_ARRAY=15, PREINIT_ARRAY=16, GROUP=17,
+       LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
+       WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200,
+       GRP_COMDAT=1, ABS=0xfff1, COMMON=0xfff2 };
+enum { AUTO, RAW, ELF, COFF };
+enum { STB_LOCAL=0, STB_GLOBAL=1, STB_WEAK=2, STT_SECTION=3, STT_FILE=4 };
+typedef struct {
+    byte ident[16];
+    U16 type, machine;
+    U32 version;
+    U64 entry, programs, sections;
+    U32 flags;
+    U16 header_size, program_size, program_count, section_size, count, names;
+} Header;
+typedef struct {
+    U32 name, type;
+    U64 flags, address, offset, size;
+    U32 link, info;
+    U64 alignment, entsize;
+} Section;
+// Objects within a System V archive start on a two-byte boundary.
+typedef struct __attribute__((packed)) {
+    U32 name; byte info, other; U16 index; U64 value, size;
+} Symbol;
+typedef struct __attribute__((packed)) { U64 offset, info, addend; } Reloc;
+_Static_assert(sizeof(Header)==64 && sizeof(Section)==64 && sizeof(Symbol)==24 && sizeof(Reloc)==24,"ELF64 layout");
+
+extern long object_call(long,long,long,long,long);
+#define os(n,a,b,c,d) object_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
+static byte *source_bytes,*result_bytes,*section_bytes;
+static unsigned input_size,used;
+
+void *memcpy(void *dst,const void *src,unsigned long n) {
+    for(unsigned long i=0;i<n;i++) ((byte *)dst)[i]=((const byte *)src)[i];
+    return dst;
+}
+void *memset(void *dst,int c,unsigned long n) {
+    for(unsigned long i=0;i<n;i++) ((byte *)dst)[i]=c;
+    return dst;
+}
+static int fits(U64 pos,U64 n) { return pos<=input_size && n<=input_size-pos; }
+static int power2(U64 x) { return x && !(x&(x-1)); }
+static int starts(const char *word,const char *part) {
+    while(*part && *word==*part) { part++; word++; }
+    return !*part;
+}
+static char *split(char *s,char sep) {
+    while(*s && *s!=sep) s++;
+    if(!*s) return 0;
+    *s++=0;
+    return s;
+}
+// READ checks the full destination range before returning short at EOF.
+// Size the syscall to the actual file, so a tiny input cannot fault in
+// a 64 MiB reservation. load_bounded also catches concurrent growth.
+static long snapshot(const char *path,byte *data,unsigned limit) {
+    U64 info[5];
+    if(os(11,34,path,info,sizeof info) || (info[0]&16) || info[4]>limit) return -1;
+    long size=info[4];
+    return load_bounded(path,data,size)==size?size:-1;
+}
+
+// PROCESS_BLOCK_RESERVE leaves untouched pages unbacked. The process
+// releases all regions together at exit, including on parse failures.
+static byte *workspace(unsigned bytes) {
+    long base=os(10,92,bytes,0,0);
+    return base>0?(byte *)base:0;
+}
+
+static int publish(const char *path,const byte *data,unsigned size) {
+    if(os(11,6,path,0,0)) return 0;
+    for(unsigned i=0;i<size;) {
+        unsigned n=size-i;
+        if(n>16384) n=16384;
+        if(os(11,7,data+i,n,0)) goto fail;
+        i+=n;
+    }
+    if(!os(11,8,0,0,0)) return 1;
+fail:
+    os(11,9,0,0,0);
+    return 0;
+}
+
+enum { ONLY, REMOVE, RENAME, FLAGS, DROP, KEEP, REDEFINE,
+       LOCALIZE, GLOBALIZE, KEEP_GLOBAL, WEAKEN, DROP_UNUSED, ADD, UPDATE, DUMP };
+typedef struct {
+    int action;
+    char *name,*to;
+    int flags;
+    const byte *dump;
+    unsigned size;
+    byte matched,occupied,debuglink;
+} Rule;
+static Rule rules[MAXOPT];
+static int rule_count,input_format,output_format,only,all,debug,unused,locals,temporary,verbose,keep;
+static char *files[2048],*output_path;
+enum { NORMAL_DWARF, STRIP_DWO, EXTRACT_DWO };
+static int file_count,editing,dumps,deterministic,debug_only,dwo;
+static int elf_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
+static char map_text[MAP_BYTES+MAXOPT],*map_files[MAXOPT];
+static unsigned map_count,map_size,prefix_len;
+static const char *symbol_prefix,*option_error;
+static char *name_buffer;
+static int renaming,name_conflict;
+
+static int flag_list(char *s) {
+    int flags=0,write=0;
+    do {
+        char *next=split(s,',');
+        if(same(s,"alloc")) flags|=ALLOC;
+        else if(same(s,"code")) flags|=EXEC;
+        else if(same(s,"data")) write|=1;
+        else if(same(s,"readonly")) write|=2;
+        else if(!same(s,"contents") && !same(s,"load")) return -1;
+        s=next;
+    } while(s);
+    return flags|(write==1?WRITE:0);
+}
+// Like redefine_list_append, check the entire set, including pairs loaded
+// from other files. Lookups use the original spelling exactly once.
+static int rename_pair(char *from,char *to) {
+    if(!from || !*from || !to || !*to) return 0;
+    if(rule_count==MAXOPT) { option_error="too many symbol rules"; return 0; }
+    for(int i=0;i<rule_count;i++) {
+        Rule *r=rules+i;
+        if(r->action!=REDEFINE) continue;
+        if(same(from,r->name)) {
+            option_error="multiple redefinitions of one symbol";
+            return 0;
+        }
+        if(same(to,r->to)) {
+            option_error="duplicate symbol rename target";
+            return 0;
+        }
+    }
+    rules[rule_count++]=(Rule){.action=REDEFINE,.name=from,.to=to};
+    renaming=1;
+    return 1;
+}
+static char *map_field(char **line) {
+    char *p=*line;
+    while(*p && (byte)*p<=32) p++;
+    char *start=p;
+    while((byte)*p>32) p++;
+    if(*p) *p++=0;
+    *line=p;
+    return start;
+}
+static int symbol_action(int action) {
+    return action==KEEP || action==DROP || (action>=LOCALIZE && action<=DROP_UNUSED);
+}
+static int rule(int action,char *s) {
+    if(!s || !*s) return 0;
+    if(action==ONLY || action==REMOVE) {
+        for(int i=0;i<rule_count;i++)
+            if(rules[i].action==(action==ONLY?REMOVE:ONLY) && same(s,rules[i].name)) {
+                option_error="section both copied and removed";
+                return 0;
+            }
+    }
+    if(symbol_action(action))
+        for(int i=0;i<rule_count;i++)
+            if(rules[i].action==action && same(s,rules[i].name)) return 1;
+    if(rule_count==MAXOPT) return 0;
+    if(action==REDEFINE) return rename_pair(s,split(s,'='));
+    Rule *r=rules+rule_count++;
+    r->name=s;
+    r->action=action;
+    r->flags=-1;
+    if(action==RENAME || action==FLAGS || action>=ADD) {
+        char *v=split(s,'=');
+        if(!*s || !v || !*v) return 0;
+        r->to=v;
+        char *bits=action==FLAGS?v:action==RENAME?split(v,','):0;
+        if(!*v || (bits && (r->flags=flag_list(bits))<0)) return 0;
+    }
+    if(action==DUMP) dumps++;
+    if(action==ADD || action==UPDATE) {
+        editing=1;
+        for(int i=0;i<rule_count-1;i++)
+            if((rules[i].action==ADD || rules[i].action==UPDATE) && same(s,rules[i].name)) return 0;
+    }
+    if(action==ONLY) only=1;
+    if(action==KEEP) keep=1;
+    if(action==KEEP_GLOBAL) keep_global=1;
+    if(action>=LOCALIZE && action<=DROP_UNUSED) elf_rules=1;
+    return 1;
+}
+static int symbol_file(int action,char *path) {
+    if(map_count==MAXOPT) return 0;
+    char *p=map_text+map_size+map_count;
+    long n=load_bounded(path,(byte *)p,MAP_BYTES-map_size);
+    if(n<0 || (!n && action!=REDEFINE)) {
+        option_error=action==REDEFINE?"cannot read rename file or map too large":
+                                      "empty, oversized or unreadable symbol list";
+        return 0;
+    }
+    map_files[map_count++]=path;
+    map_size+=n;
+    char *end=p+n;
+    *end=0;
+    option_error=action==REDEFINE?"expected two names per rename line":"invalid symbol list";
+    for(char *q=p;q<end;q++) if(!*q) return 0;
+    if(n>=3 && starts(p,"\xef\xbb\xbf")) p+=3;
+    for(unsigned row=1;p<end;row++) {
+        char *line=p;
+        while(p<end && *p!='\r' && *p!='\n') p++;
+        if(p<end) {
+            char eol=*p;
+            *p++=0;
+            if(p<end && *p==(eol=='\r'?'\n':'\r')) p++;
+        }
+        split(line,'#');
+        char *from=map_field(&line);
+        if(!*from) continue;
+        char *to=map_field(&line);
+        if(action==REDEFINE) {
+            if(*map_field(&line) || !rename_pair(from,to)) return 0;
+        } else {
+            if(*to) {
+                char digits[12],*num=digits+sizeof digits;
+                unsigned pos=row;
+                *--num=0;
+                do { *--num='0'+pos%10; } while((pos/=10));
+                print("objcopy: "); print(path); print(":"); print(num);
+                print(": ignoring extra text in symbol list\r\n");
+            }
+            if(!rule(action,from)) { option_error="too many symbol rules"; return 0; }
+        }
+    }
+    option_error=0;
+    return 1;
+}
+
+// libiberty-style fnmatch(pattern, name, 0). Match one byte or bracket
+// expression at a time. A star retries from its next input position, so a
+// long pattern never consumes recursive stack frames.
+static int pattern_byte(const char **pattern,byte c) {
+    const char *p=*pattern;
+    if(!*p) return 0;
+    if(*p!='[') {
+        if(*p!='?') {
+            if(*p=='\\') p++;
+            if((byte)*p!=c) return 0;
+        }
+        *pattern=p+1;
+        return 1;
+    }
+    p++;
+    int invert=*p=='!' || *p=='^',hit=0;
+    if(invert) p++;
+    do {
+        if(*p=='\\') p++;
+        if(!*p) return 0;
+        byte lo=*p++,hi=lo;
+        if(*p=='-' && p[1]!=']') {
+            p++;
+            if(*p=='\\') p++;
+            if(!*p) return 0;
+            hi=*p++;
+        }
+        if(c>=lo && c<=hi) hit=1;
+    } while(*p!=']');
+    *pattern=p+1;
+    return hit!=invert;
+}
+static int pattern_match(const char *p,const char *s) {
+    const char *star=0,*retry=0;
+    while(*s) {
+        if(*p=='*') {
+            do { p++; } while(*p=='*');
+            if(!*p) return 1;
+            star=p;
+            retry=s;
+        } else if(pattern_byte(&p,(byte)*s)) s++;
+        else if(star) { p=star; s=++retry; }
+        else return 0;
+    }
+    while(*p=='*') p++;
+    return !*p;
+}
+static Rule *find_rule(int action,const char *s) {
+    int section=action==ONLY || action==REMOVE || action==FLAGS;
+    int symbol=wildcard && symbol_action(action);
+    Rule *hit=0;
+    for(int i=rule_count-1;i>=0;i--) {
+        Rule *r=rules+i;
+        if(r->action!=action) continue;
+        const char *p=r->name;
+        if(symbol) {
+            // A negation vetoes every inclusion in this option's own list.
+            if(*p=='!') {
+                if(pattern_match(p+1,s)) return 0;
+            } else if(!hit && pattern_match(p,s)) hit=r;
+        } else if(section?pattern_match(p,s):same(p,s)) return r;
+    }
+    return hit;
+}
+static int format_code(const char *s) {
+    if(same(s,"binary")) return RAW;
+    if(same(s,"elf64-x86-64")) return ELF;
+    if(same(s,"pe-x86-64") || same(s,"pei-x86-64")) return COFF;
+    return -1;
+}
+static int options(int count,int strip) {
+    enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_DEBUGLINK, OPT_LIST };
+    int end=0;
+    for(int i=0;i<count;i++) {
+        char *p=paths[i],*value=0;
+        if(end || *p!='-') { files[file_count++]=p; continue; }
+        if(same(p,"--")) { end=1; continue; }
+        if(same(p,"--help") || same(p,"-h")) return 2;
+        if(same(p,"--version") || same(p,"-V")) return 3;
+        if(same(p,"--wildcard")) { wildcard=1; continue; }
+        if(same(p,"--verbose")) { verbose=1; continue; }
+        if(same(p,"--enable-deterministic-archives")) { deterministic=1; continue; }
+        if(same(p,"--disable-deterministic-archives")) { deterministic=0; continue; }
+        if(same(p,"--strip-dwo") || (!strip && same(p,"--extract-dwo"))) {
+            dwo=same(p,"--strip-dwo")?STRIP_DWO:EXTRACT_DWO;
+            debug_only=all=debug=unused=0;
+            continue;
+        }
+        if(same(p,"--only-keep-debug")) { dwo=NORMAL_DWARF; debug_only=1; all=debug=unused=0; continue; }
+        if(same(p,"--strip-all")) { all=1; dwo=debug_only=0; continue; }
+        if(same(p,"--strip-debug")) { debug=1; dwo=debug_only=0; continue; }
+        if(same(p,"--strip-unneeded")) { unused=1; dwo=debug_only=0; continue; }
+        if(same(p,"--keep-file-symbols")) { keep_files=keep=1; continue; }
+        if(!strip && same(p,"--weaken")) { weaken_all=elf_rules=1; continue; }
+        if(!strip && same(p,"--localize-hidden")) { localize_hidden=elf_rules=1; continue; }
+        if(same(p,"--discard-all")) { locals=1; continue; }
+        if(same(p,"--discard-locals")) { temporary=1; continue; }
+        int op=0;
+        if(p[1]=='-') {
+            value=split(p,'=');
+            if(same(p,"--remove-section")) op='R';
+            else if(same(p,"--strip-symbol")) op='N';
+            else if(same(p,"--keep-symbol")) op='K';
+            else if(same(p,"--only-section")) op='j';
+            else if(same(p,"--input-target")) op='I';
+            else if(same(p,"--output-target")) op='O';
+            else if(same(p,"--binary-architecture")) op='B';
+            else if(same(p,"--rename-section")) op='r';
+            else if(same(p,"--set-section-flags")) op='f';
+            else if(same(p,"--redefine-sym")) op='n';
+            else if(!strip && same(p,"--redefine-syms")) op=OPT_LIST+REDEFINE;
+            else if(!strip && same(p,"--strip-symbols")) op=OPT_LIST+DROP;
+            else if(!strip && same(p,"--keep-symbols")) op=OPT_LIST+KEEP;
+            else if(!strip && same(p,"--strip-unneeded-symbols")) op=OPT_LIST+DROP_UNUSED;
+            else if(!strip && same(p,"--localize-symbols")) op=OPT_LIST+LOCALIZE;
+            else if(!strip && same(p,"--globalize-symbols")) op=OPT_LIST+GLOBALIZE;
+            else if(!strip && same(p,"--keep-global-symbols")) op=OPT_LIST+KEEP_GLOBAL;
+            else if(!strip && same(p,"--weaken-symbols")) op=OPT_LIST+WEAKEN;
+            else if(!strip && same(p,"--prefix-symbols")) op=OPT_PREFIX;
+            else if(!strip && same(p,"--localize-symbol")) op='L';
+            else if(!strip && same(p,"--globalize-symbol")) op=OPT_GLOBALIZE;
+            else if(!strip && same(p,"--keep-global-symbol")) op='G';
+            else if(!strip && same(p,"--weaken-symbol")) op='W';
+            else if(!strip && same(p,"--strip-unneeded-symbol")) op=OPT_DROP_UNUSED;
+            else if(!strip && same(p,"--add-section")) op='a';
+            else if(!strip && same(p,"--add-gnu-debuglink")) op=OPT_DEBUGLINK;
+            else if(!strip && same(p,"--update-section")) op='u';
+            else if(!strip && same(p,"--dump-section")) op='p';
+            else return 0;
+        } else {
+            if(!p[1]) return 0;
+            for(p++;*p;p++) {
+                if(*p=='v') verbose=1;
+                else if(*p=='w') wildcard=1;
+                else if(*p=='D') deterministic=1;
+                else if(*p=='U') deterministic=0;
+                else if(*p=='x') locals=1;
+                else if(*p=='X') temporary=1;
+                else if(*p=='S') { dwo=debug_only=0; if(strip) debug=1; else all=1; }
+                else if(*p=='s' && strip) { all=1; dwo=debug_only=0; }
+                else if(*p=='g' || *p=='d') { debug=1; dwo=debug_only=0; }
+                else if(*p=='I'||*p=='O'||*p=='B'||*p=='j'||*p=='R'||*p=='K'||*p=='N'||*p=='o'||
+                        (!strip && (*p=='L'||*p=='G'||*p=='W'))) {
+                    op=*p;
+                    if(p[1]) value=p+1;
+                    break;
+                } else return 0;
+            }
+            if(!op) continue;
+        }
+        if(!value && ++i<count) value=paths[i];
+        if(!value || !*value) return 0;
+        if(op=='I') input_format=format_code(value);
+        else if(op=='O') output_format=format_code(value);
+        else if(op>=OPT_LIST) { if(!symbol_file(op-OPT_LIST,value)) return 0; }
+        else if(op==OPT_PREFIX) { symbol_prefix=value; prefix_len=length(value); }
+        else if(op==OPT_DEBUGLINK) {
+            if(rule_count==MAXOPT || find_rule(ADD,".gnu_debuglink") ||
+               find_rule(UPDATE,".gnu_debuglink")) return 0;
+            rules[rule_count++]=(Rule){.action=ADD,.name=".gnu_debuglink",.to=value,
+                                       .flags=-1,.debuglink=1};
+            editing=1;
+        }
+        else if(op=='B') {
+            if(!same(value,"i386:x86-64") && !same(value,"x86-64")) return 0;
+        } else if(op=='o') {
+            if(!strip || output_path) return 0;
+            output_path=value;
+        } else {
+            int action;
+            switch(op) {
+            case 'R': action=REMOVE; break;
+            case 'K': action=KEEP; break;
+            case 'N': action=DROP; break;
+            case 'j': action=ONLY; break;
+            case 'r': action=RENAME; break;
+            case 'f': action=FLAGS; break;
+            case 'n': action=REDEFINE; break;
+            case 'L': action=LOCALIZE; break;
+            case OPT_GLOBALIZE: action=GLOBALIZE; break;
+            case 'G': action=KEEP_GLOBAL; break;
+            case 'W': action=WEAKEN; break;
+            case OPT_DROP_UNUSED: action=DROP_UNUSED; break;
+            case 'a': action=ADD; break;
+            case 'u': action=UPDATE; break;
+            case 'p': action=DUMP; break;
+            default: return 0;
+            }
+            if(!rule(action,value)) return 0;
+        }
+        if(input_format<0 || output_format<0) return 0;
+    }
+    if(!file_count || (strip && output_path && file_count>1)) return 0;
+    if(strip) {
+        // As in strip_main, only a specific -N removal, a discard mode
+        // or an explicit strip policy suppresses the strip-all default.
+        int specific=0;
+        for(int j=0;j<rule_count;j++) if(rules[j].action==DROP) specific=1;
+        if(!dwo && !debug_only && !debug && !unused && !locals && !temporary && !specific) all=1;
+    } else if(file_count==2) output_path=files[--file_count];
+    else if(file_count>2) return 0;
+    if(all || unused) debug=1;
+    return 1;
+}
+
+static Header hdr;
+static Section sections[MAXSEC],new_sections[MAXSEC];
+static const char *names[MAXSEC];
+static const byte *payload[MAXSEC];
+static U16 new_index[MAXSEC],group_of[MAXSEC],symtab,strtab;
+static unsigned symcount;
+static Symbol *new_symbols;
+static U32 *sym_index;
+static byte *required;
+static unsigned original_count;
+static U64 prior_size[MAXSEC];
+static byte updated[MAXSEC];
+
+static int dump_only(void) {
+    return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !all && !debug && !unused && !locals &&
+           !temporary && !dwo && !debug_only && output_format!=RAW && output_format!=COFF;
+}
+
+static int strings(unsigned idx) {
+    if(idx>=hdr.count) return 0;
+    Section *s=sections+idx;
+    return s->type==STRTAB && s->size && !payload[idx][0] && !payload[idx][s->size-1];
+}
+static unsigned reloc_width(U32 type);
+// Clang records address-significant symbols as ULEB128 symbol indices.
+// A 64 MiB object may have more than 2^21 ELF64 symbol records.
+static unsigned addrsig_next(const byte **cursor,const byte *end) {
+    unsigned value=0;
+    for(unsigned shift=0;shift<=21 && *cursor<end;shift+=7) {
+        unsigned b=*(*cursor)++;
+        value|=(b&127)<<shift;
+        if(!(b&128)) return value;
+    }
+    return 0;
+}
+static int pointer_array(unsigned type) {
+    return type==INIT_ARRAY || type==FINI_ARRAY || type==PREINIT_ARRAY;
+}
+
+// A group describes sections by index, never by name. Clang frequently
+// emits several .group headers and several members with identical names.
+// Check ownership before any removal, including --strip-all.
+static int read_groups(void) {
+    for(unsigned i=1;i<hdr.count;i++) {
+        const Section *s=sections+i;
+        if(s->type!=GROUP) continue;
+        if(!symtab || s->link!=symtab || !s->info || s->info>=symcount ||
+           s->size<8 || s->size>4u*hdr.count || s->size%4 || s->entsize!=4 ||
+           s->alignment!=4 || (s->offset&3) || s->flags ||
+           (u32(payload[i]) & ~GRP_COMDAT)) return 0;
+        const Symbol *signature=(const Symbol *)payload[symtab]+s->info;
+        unsigned k=signature->index;
+        if((signature->info&15)==STT_FILE ||
+           (k<hdr.count && k!=i && sections[k].type==GROUP)) return 0;
+        if(!payload[strtab][signature->name] &&
+           ((signature->info&15)!=STT_SECTION || !k || k>=hdr.count || !*names[k])) return 0;
+        for(unsigned j=4;j<s->size;j+=4) {
+            unsigned member=u32(payload[i]+j);
+            if(member<=i || member>=hdr.count || group_of[member]) return 0;
+            unsigned type=sections[member].type;
+            if(type==GROUP || type==SYMTAB || type==STRTAB || type==LLVM_ADDRSIG) return 0;
+            group_of[member]=i;
+        }
+    }
+    for(unsigned i=1;i<hdr.count;i++) {
+        const Section *s=sections+i;
+        if(!!(s->flags&SHF_GROUP)!=!!group_of[i]) return 0;
+        if(s->type==RELA && group_of[i]!=group_of[s->info]) return 0;
+    }
+    return 1;
+}
+
+static int elf_read(void) {
+    if(input_size<64) return 0;
+    memcpy(&hdr,source_bytes,64);
+    if(!starts((char*)hdr.ident,"\177ELF\2\1\1") || hdr.machine!=62 || hdr.version!=1 ||
+       hdr.header_size!=64 || hdr.section_size!=64 || hdr.count<2 || hdr.count>MAXSEC ||
+       hdr.sections<64 || !fits(hdr.sections,hdr.count*64) ||
+       (hdr.type!=1 && ((!dump_only() && output_format!=RAW) ||
+                        (hdr.type!=2 && hdr.type!=3)))) return 0;
+    memcpy(sections,source_bytes+hdr.sections,hdr.count*64);
+    if(sections[0].type || !hdr.names) return 0;
+    for(unsigned i=1;i<hdr.count;i++) {
+        Section *s=sections+i;
+        if(s->link>=hdr.count || (s->alignment && !power2(s->alignment))) return 0;
+        if(s->type!=NOBITS && !fits(s->offset,s->size)) return 0;
+        payload[i]=s->type==NOBITS?0:source_bytes+s->offset;
+    }
+    if(!strings(hdr.names)) return 0;
+    for(unsigned i=1;i<hdr.count;i++) {
+        Section *s=sections+i;
+        if(s->name>=sections[hdr.names].size) return 0;
+        names[i]=(const char *)payload[hdr.names]+s->name;
+        if(output_format==RAW || hdr.type!=1) continue;
+        if((s->flags&MERGE) && (!s->entsize || s->size%s->entsize)) return 0;
+        if(s->type==SYMTAB) {
+            if(symtab || !strings(s->link) || !s->size ||
+               s->entsize!=24 || s->size%24 || s->info>s->size/24 || (s->offset&7)) return 0;
+            symtab=i;
+            symcount=s->size/24;
+            strtab=s->link;
+        } else if(s->type==RELA) {
+            if(!s->info || s->info>=hdr.count || s->entsize!=24 || s->size%24 || (s->offset&7)) return 0;
+        } else if(s->type==X86_64_UNWIND) {
+            if(!same(names[i],".eh_frame") || s->link || s->info || (s->flags&(WRITE|EXEC))) return 0;
+        } else if(s->type==LLVM_ADDRSIG) {
+            if(!same(names[i],".llvm_addrsig") || s->info || s->entsize ||
+               (s->flags&(ALLOC|WRITE|EXEC))) return 0;
+        } else if(pointer_array(s->type)) {
+            if(s->size%8 || (s->entsize && s->entsize!=8)) return 0;
+        } else if(s->type!=PROGBITS && s->type!=NOBITS && s->type!=NOTE &&
+                  s->type!=STRTAB && s->type!=GROUP) return 0;
+    }
+    if(output_format==RAW || hdr.type!=1) return 1;
+    if(hdr.program_count || hdr.programs) return 0;
+    if(symtab) {
+        const Symbol *tab=(const Symbol *)payload[symtab];
+        for(unsigned i=0;i<symcount;i++) {
+            unsigned k=tab[i].index;
+            if(tab[i].name>=sections[strtab].size ||
+               (k>=hdr.count && k!=ABS && k!=COMMON)) return 0;
+        }
+    }
+    if(!read_groups()) return 0;
+    // Validate references even when stripping the entire relocation table.
+    for(unsigned i=1;i<hdr.count;i++) {
+        Section *s=sections+i;
+        if(s->type==LLVM_ADDRSIG) {
+            if(!symtab || s->link!=symtab) return 0;
+            const byte *p=payload[i],*end=p+s->size;
+            while(p<end) {
+                unsigned k=addrsig_next(&p,end);
+                if(!k || k>=symcount) return 0;
+            }
+        }
+        if(s->type!=RELA) continue;
+        unsigned type=sections[s->info].type;
+        if(!symtab || s->link!=symtab ||
+           (type!=PROGBITS && type!=X86_64_UNWIND && type!=NOBITS && !pointer_array(type))) return 0;
+        U64 size=sections[s->info].size;
+        const Reloc *r=(const Reloc *)payload[i];
+        for(unsigned j=0;j<s->size/24;j++) {
+            unsigned width=reloc_width((U32)r[j].info);
+            if(r[j].info>>32>=symcount || r[j].offset>size ||
+               (width<=LIMIT && width>size-r[j].offset)) return 0;
+        }
+    }
+    return 1;
+}
+
+// Build an ELF64 object containing a resource with the GNU binary symbols.
+static const char *resource_name[4];
+static Symbol resource_sym[4];
+static char resource_keys[3][4120];
+static void raw_read(const char *path) {
+    memset(&hdr,0,sizeof hdr);
+    memcpy(hdr.ident,"\177ELF\2\1\1",7);
+    hdr.type=1; hdr.machine=62; hdr.version=1;
+    hdr.header_size=hdr.section_size=64;
+    hdr.count=5; hdr.names=4;
+    symtab=2; strtab=3; symcount=4;
+    sections[1]=(Section){.type=PROGBITS,.size=input_size,.alignment=1,.flags=WRITE|ALLOC};
+    sections[2]=(Section){.type=SYMTAB,.link=3,.info=1,.alignment=8,.entsize=24,.size=96};
+    sections[3]=sections[4]=(Section){.type=STRTAB,.alignment=1};
+    names[1]=".data"; names[2]=".symtab"; names[3]=".strtab"; names[4]=".shstrtab";
+    payload[1]=source_bytes;
+    payload[2]=(byte *)resource_sym;
+    resource_name[0]="";
+    for(int i=0;i<3;i++) {
+        char *p=resource_keys[i];
+        memcpy(p,"_binary_",8);
+        p+=8;
+        for(const char *s=path;*s;s++)
+            *p++=(*s>='0' && *s<='9') || (*s>='A' && *s<='Z') || (*s>='a' && *s<='z') ? *s : '_';
+        const char *suffix=i==0?"_start":i==1?"_end":"_size";
+        memcpy(p,suffix,length(suffix)+1);
+        resource_name[i+1]=resource_keys[i];
+        resource_sym[i+1]=(Symbol){.info=16,.index=i==2?ABS:1,.value=i?input_size:0};
+    }
+}
+
+// Linked PE and relocatable COFF inputs can be flattened without interpreting
+// the symbol layout. Use the virtual size for a PE's final padded section.
+static char coff_names[MAXSEC][9];
+static int coff_read(void) {
+    int pe=fits(0,64) && u16(source_bytes)==0x5a4d;
+    unsigned pos=0;
+    if(pe) {
+        pos=u32(source_bytes+60);
+        if(!fits(pos,24) || u32(source_bytes+pos)!=0x4550) return 0;
+        pos+=4;
+    }
+    if(!fits(pos,20)) return 0;
+    const byte *h=source_bytes+pos;
+    unsigned cpu=u16(h),n=u16(h+2),optional=u16(h+16);
+    if((cpu!=0x8664 && cpu!=0x14c) || !n || n>=MAXSEC || !fits(pos+20,optional+40*n)) return 0;
+    if(pe && (optional<2 || u16(h+20)!=(cpu==0x8664?0x20b:0x10b))) return 0;
+    hdr.count=n+1;
+    hdr.type=pe?2:1;
+    hdr.names=0;
+    for(unsigned i=1;i<=n;i++) {
+        const byte *s=h+20+optional+40*(i-1);
+        unsigned size=u32(s+16),off=u32(s+20),flags=u32(s+36);
+        if(off && !fits(off,size)) return 0;
+        if(size && !off && !(flags&128)) return 0;
+        if(pe && u32(s+8) && u32(s+8)<size) size=u32(s+8);
+        memcpy(coff_names[i],s,8);
+        names[i]=coff_names[i];
+        if(*s=='/') {
+            unsigned offset=0;
+            for(unsigned k=1;k<8 && s[k];k++) {
+                if(s[k]<'0'||s[k]>'9') return 0;
+                offset=offset*10+s[k]-'0';
+            }
+            U64 base=u32(h+8)+(U64)18*u32(h+12);
+            if(!fits(base,4)) return 0;
+            unsigned len=u32(source_bytes+base);
+            if(offset<4 || offset>=len || !fits(base,len) || source_bytes[base+len-1]) return 0;
+            names[i]=(const char *)source_bytes+base+offset;
+        }
+        unsigned a=(flags>>20)&15;
+        sections[i]=(Section){.type=off?PROGBITS:NOBITS,.size=size,.address=u32(s+12),
+            .flags=((flags&0x60) && !(flags&0xa00))?ALLOC:0,.alignment=a?1u<<(a-1):1};
+        payload[i]=source_bytes+off;
+    }
+    return 1;
+}
+
+static int selected(const char *s) {
+    if(find_rule(REMOVE,s) || (only && !find_rule(ONLY,s))) return 0;
+    int debugging=starts(s,".debug") || starts(s,".zdebug") || starts(s,".stab") ||
+                  same(s,".gdb_index") || same(s,".line");
+    if(dwo) {
+        unsigned len=length(s);
+        int split=len>=4 && same(s+len-4,".dwo");
+        // GNU is_dwo_section tests the suffix. Stripping additionally
+        // requires SEC_DEBUGGING, so a custom data.dwo stays intact.
+        return dwo==EXTRACT_DWO?split:!(split && debugging);
+    }
+    return !debug || !debugging;
+}
+
+// Compare the paths before opening any output. The boot volume accepts
+// relative paths and ASCII case aliases, including an explicit 0: prefix.
+static char obj_cwd[4096],path_a[4096],path_b[4096];
+static int normalize(const char *name,char *out) {
+    unsigned n=0;
+    if(name[0] && name[1]==':') {
+        if(name[0]!='0') { out[n++]=name[0]; out[n++]=':'; }
+        name+=2;
+    } else if(*name!='/') {
+        if(!*obj_cwd && os(10,75,obj_cwd,sizeof obj_cwd,0)<=0) return 0;
+        const char *p=starts(obj_cwd,"0:")?obj_cwd+2:obj_cwd;
+        n=length(p);
+        memcpy(out,p,n);
+        while(n && out[n-1]=='/') n--;
+    }
+    while(*name) {
+        if(*name=='/') { name++; continue; }
+        const char *p=name;
+        while(*name && *name!='/') name++;
+        unsigned len=name-p;
+        if(len==1 && *p=='.') continue;
+        if(len==2 && p[0]=='.' && p[1]=='.') {
+            while(n && out[n-1]!='/' && out[n-1]!=':') n--;
+            if(n && out[n-1]=='/') n--;
+            continue;
+        }
+        if(n+len+1>=4096) return 0;
+        out[n++]='/';
+        memcpy(out+n,p,len);
+        n+=len;
+    }
+    for(unsigned i=0;i<n;i++) if(out[i]>='a' && out[i]<='z') out[i]-=32;
+    out[n]=0;
+    return n!=0;
+}
+static int distinct(const char *path) {
+    return normalize(path,path_b) && !same(path_a,path_b);
+}
+static int writable(const char *path) {
+    // MUTATE_STAT_PATH. A new file has no attributes yet. The transaction
+    // still checks the directory, media and access rights at commit time.
+    U64 stat[8];
+    long status=os(11,38,path,stat,0);
+    return status==-3 || (!status && !(stat[1]&17));
+}
+static int safe_outputs(const char *src,const char *dst,int write_object) {
+    if(write_object && !writable(dst)) return 0;
+    if(write_object && map_count) {
+        if(!normalize(dst,path_a)) return 0;
+        for(unsigned j=0;j<map_count;j++) if(!distinct(map_files[j])) return 0;
+    }
+    for(int i=0;i<rule_count;i++) {
+        const Rule *r=rules+i;
+        if(r->action<ADD) continue;
+        if(!normalize(r->to,path_a) || (write_object && !distinct(dst))) return 0;
+        if(r->action!=DUMP) continue;
+        if(!distinct(src) || !writable(r->to)) return 0;
+        for(unsigned j=0;j<map_count;j++) if(!distinct(map_files[j])) return 0;
+        for(int j=0;j<rule_count;j++)
+            if((rules[j].action==ADD || rules[j].action==UPDATE ||
+                (rules[j].action==DUMP && j<i)) && !distinct(rules[j].to)) return 0;
+    }
+    return 1;
+}
+
+// BFD's .gnu_debuglink contains only the basename, NUL padding to four
+// bytes and a little-endian CRC32 over the complete separate debug file.
+static void put32(byte *p,unsigned v);
+static long make_debuglink(const char *path,byte *out,unsigned limit) {
+    const char *base=path;
+    for(const char *p=path;*p;p++)
+        if(*p=='/' || *p=='\\' || *p==':') base=p+1;
+    unsigned len=length(base),offset=(len+4)&~3u;
+    if(!len || offset+4>limit) return -1;
+    long n=snapshot(path,result_bytes,LIMIT);
+    if(n<0) return -1;
+    U32 crc=~0u;
+    for(long i=0;i<n;i++) {
+        crc^=result_bytes[i];
+        for(unsigned j=0;j<8;j++) crc=(crc>>1)^((0u-(crc&1))&0xedb88320u);
+    }
+    memcpy(out,base,len);
+    memset(out+len,0,offset-len);
+    put32(out+offset,~crc);
+    return offset+4;
+}
+
+// Take one snapshot of each payload for the entire archive.
+static int load_sections(void) {
+    unsigned consumed=0;
+    for(int k=0;k<rule_count;k++) {
+        Rule *r=rules+k;
+        if(r->action!=ADD && r->action!=UPDATE) continue;
+        long n=r->debuglink?make_debuglink(r->to,section_bytes+consumed,LIMIT-consumed):
+                            snapshot(r->to,section_bytes+consumed,LIMIT-consumed);
+        if(n<0) return 0;
+        r->dump=section_bytes+consumed;
+        r->size=n;
+        consumed+=n;
+    }
+    return 1;
+}
+
+// Names for updates and dumps refer to the input. Keep dumped views in
+// the immutable snapshot even when the same section is also replaced.
+static const char *section_files(void) {
+    for(int k=0;k<rule_count;k++) {
+        Rule *r=rules+k;
+        if(r->action<ADD) continue;
+        unsigned idx=0;
+        if(r->action!=ADD) {
+            for(unsigned i=1;i<original_count;i++) if(same(names[i],r->name)) {
+                if(idx) return "ambiguous section name";
+                idx=i;
+            }
+            if(!idx) return "section not found";
+            if(sections[idx].type!=PROGBITS && sections[idx].type!=NOTE &&
+               sections[idx].type!=X86_64_UNWIND)
+                return "section has no editable contents";
+            if(r->action==DUMP) {
+                r->size=updated[idx]?prior_size[idx]:sections[idx].size;
+                if(!r->size) return "cannot dump an empty section";
+                r->dump=updated[idx]?source_bytes+sections[idx].offset:payload[idx];
+                continue;
+            }
+            if(!selected(r->name)) return "cannot update an excluded section";
+            updated[idx]=1;
+            prior_size[idx]=sections[idx].size;
+        } else {
+            if(hdr.count==MAXSEC) return "too many sections";
+            idx=hdr.count++;
+            names[idx]=r->name;
+            sections[idx]=(Section){.type=PROGBITS,.alignment=r->debuglink?4:1};
+        }
+        if(sections[idx].entsize && r->size%sections[idx].entsize) return "partial section entry";
+        sections[idx].size=r->size;
+        payload[idx]=r->dump;
+    }
+    return 0;
+}
+static int raw_part(unsigned i) {
+    Section *s=sections+i;
+    return s->type!=NOBITS && s->size && (only || (s->flags&ALLOC)) &&
+           i!=hdr.names && i!=symtab && i!=strtab && selected(names[i]);
+}
+static int flatten(void) {
+    U64 base=~(U64)0;
+    for(unsigned i=1;i<hdr.count;i++)
+        if(raw_part(i) && sections[i].address<base) base=sections[i].address;
+    if(base==~(U64)0) return 0;
+    for(unsigned i=1;i<hdr.count;i++) {
+        Section *s=sections+i;
+        if(!raw_part(i)) continue;
+        U64 pos=s->address-base;
+        if(hdr.type==1) {
+            U64 a=s->alignment?s->alignment:1;
+            if(a>LIMIT) return 0;
+            pos=(used+a-1)&-a;
+        }
+        if(pos>LIMIT || s->size>LIMIT-pos) return 0;
+        if(pos>used) memset(result_bytes+used,0,pos-used);
+        memcpy(result_bytes+pos,payload[i],s->size);
+        if(pos+s->size>used) used=pos+s->size;
+    }
+    return 1;
+}
+
+// A relocation must fit in its entirety after an update. For instance,
+// an R_X86_64_PC32 still needs four bytes even if its first byte survives.
+static unsigned reloc_width(U32 type) {
+    switch(type) {
+    case 0: case 35: return 0;
+    case 14: case 15: return 1;
+    case 12: case 13: return 2;
+    case 2: case 3: case 4: case 9: case 10: case 11:
+    case 19: case 20: case 21: case 22: case 23: case 26:
+    case 32: case 34: case 41: case 42: case 43: return 4;
+    case 1: case 6: case 7: case 8: case 16: case 17: case 18:
+    case 24: case 25: case 27: case 28: case 29: case 30: case 31:
+    case 33: case 37: case 38: return 8;
+    case 36: return 16;
+    default: return LIMIT+1;
+    }
+}
+static int select_groups(void);
+static int layout(void) {
+    // Select data first, then its relocations. Preserve ordering even if
+    // .rela.* precedes its target section in the source table.
+    int any=0;
+    for(unsigned i=1;i<hdr.count;i++) {
+        Section *s=sections+i;
+        if(s->type==RELA || s->type==GROUP || (s->type==LLVM_ADDRSIG && all)) continue;
+        if(i==hdr.names) new_index[i]=1;
+        else if(i==symtab || i==strtab) new_index[i]=dwo!=EXTRACT_DWO && (!all || keep);
+        else if(i>=original_count || selected(names[i])) {
+            new_index[i]=1;
+            any=1;
+        }
+    }
+    if(only && !any) return 0;
+    for(unsigned i=1;i<hdr.count;i++) {
+        Section *s=sections+i;
+        if(s->type==RELA && dwo!=EXTRACT_DWO && !all && new_index[s->info] && !find_rule(REMOVE,names[i]))
+            new_index[i]=1;
+    }
+    // Split DWARF is self-contained. As in BFD, do not carry the
+    // original relocations, COMDAT signatures or symbols into the DWO.
+    if(dwo!=EXTRACT_DWO && !select_groups()) return 0;
+    unsigned n=1;
+    for(unsigned i=1;i<hdr.count;i++) if(new_index[i]) new_index[i]=n++;
+    for(unsigned i=1;i<hdr.count;i++) {
+        if(!new_index[i]) continue;
+        Section *out=new_sections+new_index[i];
+        *out=sections[i];
+        if(out->link && !(out->link=new_index[out->link])) return 0;
+        if(out->type==GROUP) {
+            out->size=4;
+            for(unsigned j=4;j<sections[i].size;j+=4)
+                if(new_index[u32(payload[i]+j)]) out->size+=4;
+        }
+        if(out->type==RELA) {
+            unsigned target=out->info;
+            U64 size=sections[target].size;
+            out->info=new_index[target];
+            const Reloc *r=(const Reloc *)payload[i];
+            for(unsigned j=0;j<out->size/24;j++) {
+                U64 index=r[j].info>>32;
+                U64 offset=r[j].offset;
+                if(index>=symcount || offset>=size) return 0;
+                if(updated[target]) {
+                    unsigned width=reloc_width((U32)r[j].info);
+                    if(offset>=prior_size[target] || width>size-offset ||
+                       width>prior_size[target]-offset) return 0;
+                }
+                required[index]=1;
+            }
+        }
+        const Rule *rename=i<original_count?find_rule(RENAME,names[i]):0;
+        const Rule *flags=find_rule(FLAGS,names[i]);
+        if(rename || flags) {
+            if(out->type!=PROGBITS && out->type!=NOBITS &&
+               (out->type!=GROUP || flags || rename->flags>=0)) return 0;
+            if(rename) {
+                names[i]=rename->to;
+                if(rename->flags>=0) out->flags=rename->flags;
+            }
+            if(flags) out->flags=flags->flags;
+        }
+        // Match BFD's group fixup. Removing a group keeps its live members
+        // as ordinary sections. Flag edits cannot invent or lose ownership.
+        if(group_of[i]) {
+            if(new_index[group_of[i]]) out->flags|=SHF_GROUP;
+            else out->flags&=~(U64)SHF_GROUP;
+        }
+        // A separate debug object retains all section identities, sizes,
+        // symbols and relocation records, but does not duplicate loadable
+        // bytes. Allocated notes (including build IDs) retain contents.
+        if(debug_only && !flags && (out->flags&ALLOC) &&
+           (out->type==PROGBITS || out->type==X86_64_UNWIND || pointer_array(out->type)))
+            out->type=NOBITS;
+    }
+    return n;
+}
+
+static int reserve(U64 n,U64 align) {
+    if(!align) align=1;
+    if(align>LIMIT) return -1;
+    unsigned pos=(used+align-1)&-align;
+    if(pos>LIMIT || n>LIMIT-pos) return -1;
+    memset(result_bytes+used,0,pos-used);
+    used=pos+n;
+    return pos;
+}
+static int add_string(const char *s) {
+    unsigned n=length(s)+1;
+    int p=reserve(n,1);
+    if(p>=0) memcpy(result_bytes+p,s,n);
+    return p;
+}
+// GNU filter_symbols applies the prefix after renaming, then compares
+// selection and binding rules with the resulting name. A null spelling
+// belongs to a nameless record and must keep string index zero.
+static const char *output_name(const char *name) {
+    if(!name || !*name) return name;
+    const Rule *change=find_rule(REDEFINE,name);
+    if(change) name=change->to;
+    if(!symbol_prefix) return name;
+    unsigned n=length(name)+1;
+    if(n>LIMIT-prefix_len) return 0;
+    memcpy(name_buffer+prefix_len,name,n);
+    return name_buffer;
+}
+
+// Reject a new collision with a retained, unchanged name. A simultaneous
+// swap is valid because neither original name remains occupied. A common
+// prefix preserves equality, so compare spellings before adding it.
+static int reserve_name(const char *original) {
+    if(!renaming || !*original) return 1;
+    Rule *r=find_rule(REDEFINE,original);
+    if(r) {
+        r->matched=1;
+        name_conflict=r->occupied;
+    } else for(int i=0;i<rule_count;i++) {
+        r=rules+i;
+        if(r->action==REDEFINE && same(r->to,original)) {
+            r->occupied=1;
+            name_conflict=r->matched;
+            break;
+        }
+    }
+    return !name_conflict;
+}
+static const char *symbol_name(const Symbol *tab,unsigned i) {
+    return input_format==RAW ? resource_name[i] :
+           (const char *)payload[strtab]+tab[i].name;
+}
+
+// GNU objcopy drops empty groups and groups whose signature is explicitly
+// stripped. Otherwise the signature is needed even for a local symbol with
+// no relocation references. A local signature can be defined in .group.
+static int select_groups(void) {
+    const Symbol *tab=(const Symbol *)payload[symtab];
+    for(unsigned i=1;i<original_count;i++) {
+        const Section *s=sections+i;
+        if(s->type!=GROUP || !selected(names[i])) continue;
+        unsigned k=tab[s->info].index;
+        if(k && k<hdr.count && k!=i && !new_index[k]) continue;
+        const char *name=output_name(symbol_name(tab,s->info));
+        if(!name) return 0;
+        if(find_rule(DROP,name) || (all && !find_rule(KEEP,name))) continue;
+        for(unsigned j=4;j<s->size;j+=4) {
+            if(!new_index[u32(payload[i]+j)]) continue;
+            new_index[i]=1;
+            required[s->info]=1;
+            break;
+        }
+    }
+    return 1;
+}
+
+static unsigned symbol_binding(const Symbol *s,const char *name) {
+    unsigned binding=s->info>>4,type=s->info&15,visibility=s->other&3;
+    // The BFD ELF reader does not mark undefined or COMMON references
+    // as BSF_GLOBAL. File and section entries stay local.
+    if(!s->index || s->index==COMMON || type==STT_FILE || type==STT_SECTION)
+        return binding;
+    if(binding==STB_LOCAL)
+        return find_rule(GLOBALIZE,name)?STB_GLOBAL:STB_LOCAL;
+    if(binding==STB_GLOBAL || binding==STB_WEAK) {
+        if(find_rule(LOCALIZE,name) || (keep_global && !find_rule(KEEP_GLOBAL,name)) ||
+           (localize_hidden && (visibility==1 || visibility==2))) return STB_LOCAL;
+        if(weaken_all || find_rule(WEAKEN,name)) return STB_WEAK;
+    }
+    return binding;
+}
+
+static int assign_symbols(void) {
+    if(!symtab || !new_index[symtab]) return 1;
+    Section *syms=new_sections+new_index[symtab],*str=new_sections+new_index[strtab];
+    const Symbol *table=(const Symbol *)payload[symtab];
+    unsigned first=1;
+    sym_index[0]=0;
+    memset(new_symbols,0,sizeof(Symbol));
+    str->offset=used;
+    if(add_string("")<0) return 0;
+
+    // First filter by original binding and section liveness. Use the index
+    // vector to remember the requested binding plus one, or zero if dropped.
+    for(unsigned i=1;i<symcount;i++) {
+        const Symbol *s=table+i;
+        const char *original=symbol_name(table,i);
+        const char *name=output_name(original);
+        if(!name) return 0;
+        int local=(s->info>>4)==STB_LOCAL,file=(s->info&15)==STT_FILE;
+        int discard=all || (local && locals) || (unused && (local || !s->index)) ||
+            (local && temporary && (starts(name,".L") || starts(name,"L$"))) ||
+            (debug && (file || (local && starts(name,".k64.line.")))) ||
+            find_rule(DROP_UNUSED,name);
+        if(required[i]) discard=0;
+        if(find_rule(DROP,name)) {
+            if(required[i]) return 0;
+            discard=1;
+        }
+        if((keep_files && file) || find_rule(KEEP,name)) discard=0;
+        if(s->index && s->index!=ABS && s->index!=COMMON &&
+           !new_index[s->index]) discard=1;
+        if(discard && required[i]) return 0;
+        if(!discard && !reserve_name(original)) return 0;
+        sym_index[i]=discard?0:1+symbol_binding(s,name);
+        if(sym_index[i]==1+STB_LOCAL) first++;
+    }
+
+    // Stable partition. sh_info is the index of the first non-local symbol,
+    // even when every retained definition has become local. Only after this
+    // pass may emit_elf use sym_index to rewrite the high half of r_info.
+    unsigned local=1,external=first;
+    for(unsigned i=1;i<symcount;i++) {
+        if(!sym_index[i]) continue;
+        Symbol v=table[i];
+        unsigned binding=sym_index[i]-1;
+        v.info=(binding<<4)|(v.info&15);
+        if(v.index<hdr.count) v.index=new_index[v.index];
+        const char *name=output_name(symbol_name(table,i));
+        if(!name) return 0;
+        int off=*name?add_string(name):(int)str->offset;
+        if(off<0) return 0;
+        v.name=off-str->offset;
+        unsigned pos=binding==STB_LOCAL?local++:external++;
+        new_symbols[pos]=v;
+        sym_index[i]=pos;
+    }
+    str->size=used-str->offset;
+    syms->size=external*24;
+    syms->info=first;
+    payload[symtab]=(const byte *)new_symbols;
+    return 1;
+}
+
+static int emit_elf(void) {
+    int n=layout();
+    if(!n || reserve(64,1)<0 || !assign_symbols()) return 0;
+    Section *shstr=new_sections+new_index[hdr.names];
+    // fasm2 shares a single string table between the symbols and the
+    // section names. Append to its existing strings before writing data.
+    if(hdr.names!=strtab || !new_index[symtab]) {
+        shstr->offset=used;
+        if(add_string("")<0) return 0;
+    }
+    for(unsigned i=1;i<hdr.count;i++) {
+        unsigned k=new_index[i];
+        if(!k) continue;
+        int p;
+        if(sections[i].type==RELA && find_rule(RENAME,(const char *)payload[hdr.names]+sections[sections[i].info].name)) {
+            p=reserve(5,1);
+            if(p<0) return 0;
+            memcpy(result_bytes+p,".rela",5);
+            if(add_string(names[sections[i].info])<0) return 0;
+        } else p=add_string(names[i]);
+        if(p<0) return 0;
+        // Additions follow input sections. Compare their final names,
+        // including rebuilt .rela.* labels and prior additions.
+        if(i>=original_count) for(unsigned j=1;j<k;j++)
+            if(same(names[i],(char *)result_bytes+shstr->offset+new_sections[j].name))
+                return 0;
+        new_sections[k].name=p-shstr->offset;
+    }
+    shstr->size=used-shstr->offset;
+    for(unsigned i=1;i<hdr.count;i++) {
+        unsigned k=new_index[i];
+        if(!k || i==strtab || i==hdr.names) continue;
+        Section *s=new_sections+k;
+        int pos=reserve(s->type==NOBITS || s->type==LLVM_ADDRSIG?0:s->size,s->alignment);
+        if(pos<0) return 0;
+        s->offset=pos;
+        byte *data=result_bytes+pos;
+        if(s->type==RELA) {
+            const Reloc *r=(const Reloc *)payload[i];
+            for(unsigned j=0;j<s->size/24;j++) {
+                Reloc v=r[j];
+                v.info=((U64)sym_index[v.info>>32]<<32)|(U32)v.info;
+                memcpy(data+24*j,&v,24);
+            }
+        } else if(s->type==GROUP) {
+            // sh_link follows the section map. sh_info instead names the
+            // signature in the reordered symbol table.
+            s->info=sym_index[s->info];
+            if(!s->info) return 0;
+            memcpy(data,payload[i],4);
+            unsigned offset=4;
+            for(unsigned j=4;j<sections[i].size;j+=4) {
+                unsigned member=new_index[u32(payload[i]+j)];
+                if(!member) continue;
+                put32(data+offset,member);
+                offset+=4;
+            }
+            if(offset!=s->size) return 0;
+        } else if(s->type==LLVM_ADDRSIG) {
+            // Local/global reordering and stripping can change both the
+            // index and its encoded length. Omit discarded symbols.
+            const byte *p=payload[i],*end=p+s->size;
+            while(p<end) {
+                unsigned k=sym_index[addrsig_next(&p,end)];
+                while(k) {
+                    int at=reserve(1,1);
+                    if(at<0) return 0;
+                    result_bytes[at]=(k&127)|(k>=128?128:0);
+                    k>>=7;
+                }
+            }
+            s->size=used-pos;
+        } else if(s->type!=NOBITS) memcpy(data,payload[i],s->size);
+    }
+    int pos=reserve(n*64,8);
+    if(pos<0) return 0;
+    hdr.sections=pos;
+    hdr.names=new_index[hdr.names];
+    hdr.count=n;
+    memcpy(result_bytes,&hdr,64);
+    memcpy(result_bytes+pos,new_sections,n*64);
+    return 1;
+}
+
+// Rebuild MS64 COFF records instead of copying obsolete file offsets.
+// Keep section symbols used by relocations, including their auxiliary
+// section definitions. Reject unsupported auxiliary records before commit.
+static void put16(byte *p,unsigned v) { p[0]=v; p[1]=v>>8; }
+static void put32(byte *p,unsigned v) { put16(p,v); put16(p+2,v>>16); }
+static byte *coff_section(unsigned i) { return result_bytes+20+40*(new_index[i]-1); }
+static const char *coff_symbol(const byte *sym,const byte *strings,unsigned size,char *short_name) {
+    if(u32(sym)) {
+        memcpy(short_name,sym,8);
+        short_name[8]=0;
+        return short_name;
+    }
+    unsigned off=u32(sym+4);
+    if(off<4 || off>=size) return 0;
+    return (const char *)strings+off;
+}
+static int coff_put_name(byte *field,const char *name,unsigned base,int sec) {
+    unsigned n=length(name);
+    memset(field,0,8);
+    if(n<=8) memcpy(field,name,n);
+    else {
+        int p=add_string(name);
+        if(p<0) return 0;
+        unsigned offset=p-base;
+        if(sec) {
+            unsigned digits=1;
+            for(unsigned i=offset;i>=10;i/=10) digits++;
+            if(digits>7) return 0;
+            *field='/';
+            while(digits) { field[digits--]='0'+offset%10; offset/=10; }
+        } else put32(field+4,offset);
+    }
+    return 1;
+}
+static int emit_coff(void) {
+    if(hdr.type!=1 || u16(source_bytes+16) || u16(source_bytes)!=0x8664) return 0;
+    unsigned head=20+40*(hdr.count-1);
+    unsigned off=u32(source_bytes+8),count=u32(source_bytes+12),len=0;
+    if(count>LIMIT/18 || (!off && count)) return 0;
+    if(!fits(off,18*count)) return 0;
+    const byte *table=source_bytes+off,*strings=table+18*count;
+    if(off) {
+        if(off<head || !fits(off,18*count+4)) return 0;
+        len=u32(strings);
+        if(len<4 || !fits(off+18*count,len) || (len>4 && strings[len-1])) return 0;
+    }
+    memset(required,0,count);
+    memset(sym_index,255,4*count);
+    unsigned selected_count=0;
+    for(unsigned i=1;i<hdr.count;i++) {
+        if(!selected(names[i])) continue;
+        if(find_rule(FLAGS,names[i])) return 0;
+        const Rule *r=find_rule(RENAME,names[i]);
+        if(r) {
+            if(r->flags>=0) return 0;
+            names[i]=r->to;
+        }
+        new_index[i]=++selected_count;
+    }
+    if(!selected_count || reserve(20+40*selected_count,1)<0) return 0;
+    memcpy(result_bytes,source_bytes,20);
+    put16(result_bytes+2,selected_count);
+    for(unsigned i=1;i<hdr.count;i++) {
+        if(!new_index[i]) continue;
+        const byte *s=source_bytes+20+40*(i-1);
+        unsigned flags=u32(s+36),nr,rel;
+        if(u16(s+34) || !relocation_table(source_bytes,input_size,s,head,&rel,&nr)) return 0;
+        byte *out=coff_section(i);
+        memcpy(out,s,40);
+        memset(out+20,0,16);
+        if(!(flags&128) && sections[i].size) {
+            if(u32(s+20)<head) return 0;
+            int p=reserve(sections[i].size,4);
+            if(p<0) return 0;
+            put32(out+20,p);
+            memcpy(result_bytes+p,payload[i],sections[i].size);
+        }
+        if(all || !nr) {
+            put32(out+36,flags&~RELOC_OVERFLOW);
+            continue;
+        }
+        if(flags&128) return 0;
+        unsigned extra=!!(flags&RELOC_OVERFLOW);
+        int p=reserve(10ull*(nr+extra),2);
+        if(p<0) return 0;
+        memcpy(result_bytes+p,source_bytes+rel-10*extra,10*(nr+extra));
+        put32(out+24,p);
+        put16(out+32,u16(s+32));
+        for(unsigned j=0;j<nr;j++) {
+            const byte *r=source_bytes+rel+10*j;
+            unsigned k=u32(r+4);
+            if(k>=count || u32(r)>=sections[i].size) return 0;
+            required[k]=1;
+        }
+    }
+    unsigned kept=0;
+    for(unsigned i=0;i<count;) {
+        const byte *s=table+18*i;
+        unsigned sec=u16(s+12),storage=s[16],aux=s[17];
+        if(aux>=count-i || (sec>=hdr.count && sec<0xfffe)) return 0;
+        char buf[9];
+        const char *original=coff_symbol(s,strings,len,buf);
+        if(!original) return 0;
+        const char *name=output_name(original);
+        if(!name) return 0;
+        int local=storage!=2 && storage!=105;
+        int discard=all || (debug && (storage==103 || sec==0xfffe)) ||
+                    (local && (locals || unused || (temporary && starts(name,".L")))) ||
+                    (unused && !sec && !u32(s+8));
+        if(required[i]) discard=0;
+        if(find_rule(DROP,name)) {
+            if(required[i]) return 0;
+            discard=1;
+        }
+        if((keep_files && storage==103) || find_rule(KEEP,name)) discard=0;
+        if(sec && sec<hdr.count && !new_index[sec]) discard=1;
+        if(discard && required[i]) return 0;
+        if(!discard) {
+            if(!reserve_name(original)) return 0;
+            // IMAGE_AUX_SYMBOL section definition or FILE records.
+            if(aux && storage!=103 && !(storage==3 && aux==1 && sec && sec<hdr.count)) return 0;
+            sym_index[i]=kept;
+            kept+=1+aux;
+        }
+        i+=1+aux;
+    }
+    int pos=reserve(18*kept+4,4);
+    if(pos<0) return 0;
+    put32(result_bytes+8,pos);
+    put32(result_bytes+12,kept);
+    unsigned base=pos+18*kept;
+    for(unsigned i=1;i<hdr.count;i++) {
+        if(!new_index[i]) continue;
+        byte *s=coff_section(i);
+        if(!coff_put_name(s,names[i],base,1)) return 0;
+        unsigned rel,nr;
+        if(!relocation_table(result_bytes,used,s,20+40*selected_count,&rel,&nr)) return 0;
+        for(unsigned j=0;j<nr;j++) {
+            byte *k=result_bytes+rel+j*10+4;
+            unsigned id=sym_index[u32(k)];
+            if(id>=kept) return 0;
+            put32(k,id);
+        }
+    }
+    for(unsigned i=0;i<count;) {
+        const byte *s=table+18*i;
+        unsigned sec=u16(s+12),aux=s[17];
+        if(sym_index[i]<kept) {
+            byte *out=result_bytes+pos+18*sym_index[i];
+            memcpy(out,s,18*(1+aux));
+            char buf[9];
+            const char *name=output_name(coff_symbol(s,strings,len,buf));
+            if(!name || !coff_put_name(out,name,base,0)) return 0;
+            if(sec && sec<hdr.count) {
+                put16(out+12,new_index[sec]);
+                if(aux && s[16]==3) {
+                    put16(out+22,u16(coff_section(sec)+32));
+                    if(out[32]==5) {
+                        unsigned assoc=u16(out+30);
+                        if(assoc>=hdr.count || !new_index[assoc]) return 0;
+                        put16(out+30,new_index[assoc]);
+                    }
+                }
+            }
+        }
+        i+=1+aux;
+    }
+    put32(result_bytes+base,used-base);
+    return 1;
+}
+
+static const char *rewrite_object(const char *src) {
+    for(int i=0;i<rule_count;i++) rules[i].matched=rules[i].occupied=0;
+    used=symcount=symtab=strtab=0;
+    memset(new_index,0,sizeof new_index);
+    memset(group_of,0,sizeof group_of);
+    memset(updated,0,sizeof updated);
+    int is_elf=fits(0,4) && u32(source_bytes)==0x464c457f;
+    int coff=0;
+    if(input_format==RAW) raw_read(src);
+    else if(input_format==ELF || (input_format==AUTO && is_elf)) {
+        if(!elf_read()) return "invalid or unsupported ELF64 input";
+    } else {
+        if(!coff_read()) return "unsupported input format";
+        coff=1;
+    }
+    if(elf_rules && (coff || output_format==RAW || output_format==COFF))
+        return "symbol binding requires ELF64 output";
+    if(dwo && (coff || input_format==RAW || output_format==RAW || output_format==COFF))
+        return "split DWARF requires ELF64 input and output";
+    if(debug_only && (coff || output_format==RAW || output_format==COFF))
+        return "separate debug information requires ELF64 output";
+    if(only) {
+        for(unsigned i=1;i<hdr.count;i++)
+            if(find_rule(ONLY,names[i]) && find_rule(REMOVE,names[i]))
+                return "section matches both remove and copy options";
+    }
+    original_count=hdr.count;
+    if(editing || dumps) {
+        if(coff || output_format==COFF || (editing && output_format==RAW))
+            return "section files require ELF64 objects";
+        const char *error=section_files();
+        if(error) return error;
+    }
+    if(dump_only() && input_format!=RAW) {
+        used=input_size;
+    } else if(output_format==RAW) {
+        if(!flatten()) return "cannot extract selected sections";
+    } else if(coff) {
+        if(output_format==ELF) return "use objconv for COFF to ELF conversion";
+        if(!emit_coff()) return "invalid or unsupported COFF object";
+    } else {
+        if(output_format==COFF) return "use objconv for ELF to COFF conversion";
+        memset(required,0,symcount);
+        if(!emit_elf()) return "invalid section, required symbol or output too large";
+    }
+    return 0;
+}
+
+// GNU/System V and BSD archives. Headers and long-name references stay in
+// physical order, including duplicate names. Never extract to the filesystem.
+enum { AR_HEADER=60, AR_MEMBERS=4096 };
+typedef struct {
+    unsigned input,size,output,extra,name_len;
+    unsigned symbols,count,strings;
+    byte coff,indexed;
+} ArMember;
+typedef struct {
+    const byte *directory,*longs;
+    unsigned directory_size,long_bytes,count;
+    unsigned word,map_extra,gnu_word;
+    int sorted,bsd,darwin;
+    ArMember members[AR_MEMBERS];
+} Archive;
+static Archive archive;
+static byte *ar_stage;
+
+static unsigned ar_even(unsigned n) { return n+(n&1); }
+static U32 ar_word(const byte *p) {
+    return (U32)p[0]<<24 | p[1]<<16 | p[2]<<8 | p[3];
+}
+static void ar_put(byte *p,U32 n) {
+    p[0]=n>>24; p[1]=n>>16; p[2]=n>>8; p[3]=n;
+}
+static unsigned gnu_read(const byte *p,unsigned w) {
+    return w==8 && ar_word(p)?~0u:ar_word(p+w-4);
+}
+static void gnu_put(byte *p,unsigned w,unsigned n) {
+    if(w==8) ar_put(p,0);
+    ar_put(p+w-4,n);
+}
+static int ar_number(const byte *s,unsigned n,unsigned radix,unsigned *out) {
+    // Special members can have blank metadata, but the size is mandatory.
+    unsigned i=0;
+    U64 v=0;
+    while(i<n && (unsigned)(s[i]-'0')<radix) v=v*radix+s[i++]-'0';
+    if(out) {
+        if(!i || v>LIMIT) return 0;
+        *out=v;
+    }
+    while(i<n) if(s[i++]!=' ') return 0;
+    return 1;
+}
+static void ar_decimal(byte *p,unsigned n) {
+    unsigned digits=1;
+    for(unsigned k=n;k>=10;k/=10) digits++;
+    while(digits) { p[--digits]='0'+n%10; n/=10; }
+}
+static void ar_header(byte *h,const byte *original,unsigned n) {
+    if(!original) { memset(h,' ',48); h[0]='/'; }
+    else if(h!=original) memcpy(h,original,48);
+    if(!original || deterministic) {
+        memset(h+16,' ',32);
+        h[16]=h[28]=h[34]='0';
+        memcpy(h+40,"100644",6);
+    }
+    memset(h+48,' ',10);
+    h[58]=96; h[59]='\n';
+    if(n&1) h[AR_HEADER+n]='\n';
+    ar_decimal(h+48,n);
+}
+static int ar_name(const byte *s,unsigned n) {
+    if(!n || n>255 || s[n-1]=='.' || s[n-1]==' ') return 0;
+    for(unsigned i=0;i<n;i++)
+        if(s[i]<32 || s[i]==127 || s[i]=='/' || s[i]=='\\' || s[i]==':') return 0;
+    return 1;
+}
+
+static int ar_target(Archive *a,unsigned pos) {
+    unsigned lo=0,hi=a->count;
+    while(lo<hi) {
+        unsigned mid=(lo+hi)/2;
+        if(a->members[mid].input<pos) lo=mid+1;
+        else hi=mid;
+    }
+    if(lo==a->count || a->members[lo].input!=pos) return 0;
+    a->members[lo].indexed=1;
+    return 1;
+}
+
+// BSD ranlib tables use the target's byte order. Every value, even in a
+// Darwin 64-bit directory, must fit within our bounded x86-64 archive.
+static unsigned bsd_read(const byte *p,unsigned w) {
+    return w==8 && u32(p+4)?~0u:u32(p);
+}
+static void bsd_put(byte *p,unsigned w,unsigned value) {
+    put32(p,value);
+    if(w==8) put32(p+4,0);
+}
+static int bsd_check_map(Archive *a) {
+    const byte *p=a->directory;
+    unsigned n=a->directory_size,w=a->word;
+    if(n<2*w) return 0;
+    unsigned bytes=bsd_read(p,w);
+    if(bytes>n-2*w || bytes%(2*w)) return 0;
+    unsigned len=bsd_read(p+w+bytes,w);
+    const byte *strings=p+2*w+bytes;
+    unsigned space=n-2*w-bytes;
+    if(len>space || space-len>7 || (len && strings[len-1])) return 0;
+    for(unsigned i=len;i<space;i++) if(strings[i]) return 0;
+    for(unsigned i=0;i<bytes;i+=2*w) {
+        unsigned at=bsd_read(p+w+i,w);
+        if(at>=len || !strings[at] || (at && strings[at-1]) ||
+           !ar_target(a,bsd_read(p+2*w+i,w))) return 0;
+    }
+    return 1;
+}
+static int ar_check_map(Archive *a) {
+    const byte *data=a->directory;
+    if(!data) return 1;
+    if(a->word) return bsd_check_map(a);
+    unsigned n=a->directory_size,w=a->gnu_word;
+    if(n<w || gnu_read(data,w)>(n-w)/w) return 0;
+    unsigned count=gnu_read(data,w),p=w+w*count;
+    for(unsigned i=0;i<count;i++) {
+        if(p>=n || !data[p] || !ar_target(a,gnu_read(data+w+w*i,w))) return 0;
+        while(p<n && data[p]) p++;
+        if(p==n) return 0;
+        p++;
+    }
+    // GNU ar may count a final NUL alignment byte in the member size.
+    return p==n || (p+1==n && !data[p]);
+}
+
+static int ar_label(const byte *s,unsigned n,const char *text) {
+    return n==length(text) && starts((const char *)s,text);
+}
+
+// #1/len includes the entire name field in the member size. BSD may
+// store exactly len name bytes. LLVM and Darwin pad them with NULs.
+static int ar_member(Archive *a,const byte *h,unsigned pos,unsigned len,unsigned n) {
+    const byte *name=h;
+    unsigned extra=0;
+    if(len>=3 && starts((const char *)h,"#1/")) {
+        if(a->longs || (a->directory && !a->word) ||
+           !ar_number(h+3,len-3,10,&extra) || !extra || extra>n || extra>272) return 0;
+        name=h+AR_HEADER;
+        len=extra;
+        while(len && !name[len-1]) len--;
+        a->bsd=1;
+        if(((pos+AR_HEADER+extra)|(pos+AR_HEADER+n))&7) a->darwin=0;
+    } else {
+        a->darwin=0;
+        if(h[len-1]=='/') len--;
+    }
+    if(h[0]=='/') {
+        unsigned at;
+        if(!ar_number(h+1,len-1,10,&at) || at>=a->long_bytes ||
+           (at && a->longs[at-1]!='\n') || a->longs[at]=='\n') return 0;
+    } else {
+        if(!ar_name(name,len)) return 0;
+        int sorted=ar_label(name,len,"__.SYMDEF SORTED");
+        int wide_sorted=ar_label(name,len,"__.SYMDEF_64 SORTED");
+        int wide=wide_sorted || ar_label(name,len,"__.SYMDEF_64");
+        if(wide || sorted || ar_label(name,len,"__.SYMDEF")) {
+            if(pos!=8) return 0;
+            a->directory=h+AR_HEADER+extra;
+            a->directory_size=n-extra;
+            a->word=wide?8:4;
+            a->bsd=1;
+            a->map_extra=extra;
+            a->sorted=sorted || wide_sorted;
+            return 1;
+        }
+    }
+    if(a->count==AR_MEMBERS) return 0;
+    ArMember *m=a->members+a->count++;
+    *m=(ArMember){.input=pos,.size=n-extra,.extra=extra,.name_len=len};
+    return 1;
+}
+
+static int ar_parse(Archive *a,const byte *file,unsigned size) {
+    a->directory=a->longs=0;
+    a->count=a->long_bytes=0;
+    a->word=a->map_extra=a->sorted=0;
+    a->gnu_word=4;
+    a->bsd=0;
+    a->darwin=1;
+    for(unsigned pos=8;pos<size;) {
+        const byte *h=file+pos;
+        unsigned n;
+        if(size-pos<AR_HEADER || h[58]!=96 || h[59]!='\n' ||
+           !ar_number(h+16,12,10,0) || !ar_number(h+28,6,10,0) ||
+           !ar_number(h+34,6,10,0) || !ar_number(h+40,8,8,0) ||
+           !ar_number(h+48,10,10,&n) || ar_even(n)>size-pos-AR_HEADER) return 0;
+        const byte *data=h+AR_HEADER;
+        if((n&1) && data[n]!='\n') return 0;
+        unsigned len=16;
+        while(len && h[len-1]==' ') len--;
+        if(!len) return 0;
+        if((len==1 && h[0]=='/') || ar_label(h,len,"/SYM64/")) {
+            if(pos!=8) return 0;
+            if(len>1) a->gnu_word=8;
+            a->directory=data;
+            a->directory_size=n;
+        } else if(len==2 && h[0]=='/' && h[1]=='/') {
+            if(a->longs || a->count || a->word) return 0;
+            a->longs=data;
+            a->long_bytes=n;
+            for(unsigned i=0;i<n;) {
+                if(i+1==n && data[i]=='\n') break;
+                unsigned start=i;
+                while(i<n && data[i]!='\n') i++;
+                if(i==n || i==start || data[i-1]!='/' ||
+                   !ar_name(data+start,i-start-1)) return 0;
+                i++;
+            }
+        } else if(!ar_member(a,h,pos,len,n)) return 0;
+        pos+=AR_HEADER+ar_even(n);
+    }
+    return ar_check_map(a);
+}
+
+// Keep equal names in physical member order. The offset into the string
+// table breaks ties even when several definitions share a member.
+typedef struct { unsigned name,member; } ArExport;
+static int ar_less(ArExport x,ArExport y,const byte *names) {
+    const byte *p=names+x.name,*q=names+y.name;
+    while(*p && *p==*q) { p++; q++; }
+    return *p==*q?x.name<y.name:*p<*q;
+}
+static void ar_sift(ArExport *v,unsigned k,unsigned n,const byte *names) {
+    ArExport x=v[k];
+    while(2*k+1<n) {
+        unsigned j=2*k+1;
+        if(j+1<n && ar_less(v[j],v[j+1],names)) j++;
+        if(!ar_less(x,v[j],names)) break;
+        v[k]=v[j];
+        k=j;
+    }
+    v[k]=x;
+}
+static void ar_sort(ArExport *v,unsigned n,const byte *names) {
+    for(unsigned k=n/2;k;k--) ar_sift(v,k-1,n,names);
+    while(n>1) {
+        ArExport x=v[0];
+        v[0]=v[--n]; v[n]=x;
+        ar_sift(v,0,n,names);
+    }
+}
+
+// The rewritten data is in ar_stage. The original input snapshot is no
+// longer needed, so use it as scratch for the directory strings. Rebase
+// header offsets only after the final directory length is known.
+static int ar_finish(Archive *a,unsigned body,byte *scratch) {
+    unsigned start=8;
+    memcpy(result_bytes,"!<arch>\n",8);
+    if(a->directory && !all && dwo!=EXTRACT_DWO) {
+        unsigned w=a->word,g=a->gnu_word;
+        byte *h=result_bytes+8;
+        if(w) memcpy(h,scratch+8,AR_HEADER+a->map_extra);
+        // LLVM treats a classic inline __.SYMDEF header as an ordinary
+        // file. Emit the #1/20 form also accepted by GNU BFD's BSD reader.
+        if(w && ((AR_HEADER+a->map_extra)&7)) {
+            const byte *label=scratch+8+(a->map_extra?AR_HEADER:0);
+            unsigned len=a->map_extra?a->map_extra:16;
+            while(len && (!label[len-1] || label[len-1]==' ' || label[len-1]=='/')) len--;
+            if(len>20) return 0;
+            a->map_extra=20;
+            memset(h+AR_HEADER,0,20);
+            memcpy(h+AR_HEADER,label,len);
+            memcpy(h,"#1/20           ",16);
+        }
+        byte *map=h+AR_HEADER+a->map_extra;
+        // Reuse the object symbol workspace after the last object.
+        ArExport *exports=(ArExport *)new_symbols;
+        unsigned n=0,bytes=0;
+        for(unsigned i=0;i<a->count;i++) {
+            ArMember *m=a->members+i;
+            const byte *data=ar_stage+m->output+AR_HEADER+m->extra;
+            const byte *table=data+m->symbols,*strings=data+m->strings;
+            for(unsigned j=0;j<m->count;) {
+                const char *name;
+                char buf[9];
+                if(m->coff) {
+                    const byte *s=table+18*j;
+                    j+=1+s[17];
+                    // External definitions, absolute symbols and COMMON.
+                    unsigned sec=u16(s+12);
+                    if(s[16]!=2 || sec==0xfffe || (!sec && !u32(s+8))) continue;
+                    name=coff_symbol(s,strings,u32(strings),buf);
+                    if(!name) return 0;
+                } else {
+                    const Symbol *s=(const Symbol *)table+j++;
+                    unsigned binding=s->info>>4,type=s->info&15;
+                    if(!s->index || type==STT_SECTION || type==STT_FILE ||
+                       (binding!=STB_GLOBAL && binding!=STB_WEAK && binding!=10)) continue;
+                    name=(const char *)strings+s->name;
+                }
+                if(!*name) continue;
+                unsigned len=length(name)+1;
+                if(bytes+len>LIMIT || n==LIMIT/sizeof(*exports)) return 0;
+                exports[n++]=(ArExport){bytes,m->output};
+                memcpy(scratch+bytes,name,len);
+                bytes+=len;
+            }
+        }
+        unsigned table=w?2*w*(n+1):g*(n+1);
+        unsigned size=a->map_extra+table+bytes;
+        if(w) size+=(0u-AR_HEADER-size)&7;
+        start+=AR_HEADER+ar_even(size);
+        if(start>LIMIT || body>LIMIT-start) return 0;
+        ar_header(h,w?h:0,size);
+        if(a->sorted) ar_sort(exports,n,scratch);
+        if(w) {
+            bsd_put(map,w,2*w*n);
+            bsd_put(map+table-w,w,bytes);
+        } else {
+            if(g==8) memcpy(h,"/SYM64/",7);
+            gnu_put(map,g,n);
+        }
+        unsigned next_name=0;
+        for(unsigned i=0;i<n;i++) {
+            unsigned pos=exports[i].member+start;
+            if(w) {
+                byte *p=map+w+2*w*i;
+                bsd_put(p,w,next_name);
+                bsd_put(p+w,w,pos);
+            } else gnu_put(map+g+g*i,g,pos);
+            // Emit names in directory order too. LLVM's Darwin64 reader
+            // iterates strings sequentially when enumerating the armap.
+            const byte *name=scratch+exports[i].name;
+            unsigned len=length((const char *)name)+1;
+            memcpy(map+table+next_name,name,len);
+            next_name+=len;
+        }
+        memset(map+table+bytes,0,size-a->map_extra-table-bytes);
+    }
+    if(body>LIMIT-start) return 0;
+    memcpy(result_bytes+start,ar_stage,body);
+    used=start+body;
+    return 1;
+}
+
+static const char *rewrite_archive(byte *file,unsigned size) {
+    if(dumps) return "cannot dump a section from an archive";
+    if(output_format==RAW) return "cannot flatten an archive";
+    Archive *a=&archive;
+    if(!ar_parse(a,file,size)) return "invalid System V or BSD archive";
+    if(!ar_stage) ar_stage=workspace(LIMIT);
+    if(!ar_stage) return "not enough memory for archive";
+    unsigned body=0;
+    if(a->longs) {
+        ar_header(ar_stage,a->longs-AR_HEADER,a->long_bytes);
+        memcpy(ar_stage+AR_HEADER,a->longs,a->long_bytes);
+        body=AR_HEADER+ar_even(a->long_bytes);
+    }
+    for(unsigned i=0;i<a->count;i++) {
+        ArMember *m=a->members+i;
+        const byte *h=file+m->input;
+        source_bytes=file+m->input+AR_HEADER+m->extra;
+        input_size=m->size;
+        int elf=input_size>=4 && u32(source_bytes)==0x464c457f;
+        int coff=input_size>=2 && u16(source_bytes)==0x8664;
+        const byte *content=source_bytes;
+        unsigned n=m->size;
+        if(elf || coff) {
+            if((elf && input_format==COFF) || (coff && input_format==ELF))
+                return "unexpected archive member format";
+            const char *error=rewrite_object(0);
+            if(error) return error;
+            content=result_bytes;
+            n=used;
+            if(coff) {
+                m->coff=1;
+                m->symbols=u32(content+8);
+                m->count=u32(content+12);
+                m->strings=m->symbols+18*m->count;
+            } else if(symtab && new_index[symtab]) {
+                Section *s=new_sections+new_index[symtab];
+                m->symbols=s->offset;
+                m->count=s->size/24;
+                m->strings=new_sections[s->link].offset;
+            }
+        } else if(m->indexed) return "unrecognized indexed archive member";
+        // LLVM BSD aligns payload starts with NUL name padding. Darwin
+        // also counts trailing newline padding in object member sizes.
+        // Opaque data already includes any original internal padding.
+        unsigned pad=a->darwin && (elf || coff)?(-n&7):0;
+        const byte *label=m->extra?h+AR_HEADER:h;
+        if(a->bsd)
+            m->extra=m->name_len+((0u-body-AR_HEADER-m->name_len)&7);
+        unsigned size=m->extra+n+pad;
+        if(AR_HEADER+ar_even(size)>LIMIT-body) return "archive too large";
+        m->output=body;
+        byte *out=ar_stage+body;
+        ar_header(out,h,size);
+        if(m->extra) {
+            memcpy(out,"#1/",3);
+            memset(out+3,' ',13);
+            ar_decimal(out+3,m->extra);
+            memcpy(out+AR_HEADER,label,m->name_len);
+            memset(out+AR_HEADER+m->name_len,0,m->extra-m->name_len);
+        }
+        memcpy(out+AR_HEADER+m->extra,content,n);
+        memset(out+AR_HEADER+m->extra+n,'\n',pad);
+        body+=AR_HEADER+ar_even(size);
+    }
+    if(!ar_finish(a,body,file)) return "archive or symbol index too large";
+    return 0;
+}
+
+static const char *convert(const char *src,const char *dst) {
+    name_conflict=0;
+    long bytes=snapshot(src,source_bytes,LIMIT);
+    if(bytes<0) return "cannot read input or file too large";
+    input_size=bytes;
+    int write_object=!dump_only() || output_path;
+    if((editing || dumps || map_count) && !safe_outputs(src,dst,write_object))
+        return "conflicting or protected output path";
+    if(editing && !load_sections()) return "cannot read section file or payload too large";
+    if(verbose) { print("copy "); print(src); print(" -> "); print(dst); print("\r\n"); }
+    const char *error;
+    if(input_format!=RAW && input_size>=8 && starts((const char *)source_bytes,"!<arch>\n")) {
+        byte *file=source_bytes;
+        error=rewrite_archive(file,input_size);
+        source_bytes=file;
+    } else error=rewrite_object(src);
+    if(error) return error;
+    const byte *output=dump_only() && input_format!=RAW?source_bytes:result_bytes;
+    for(int i=0;i<rule_count;i++) {
+        const Rule *r=rules+i;
+        if(r->action==DUMP && !publish(r->to,r->dump,r->size))
+            return "cannot save section dump";
+    }
+    if(write_object && !publish(dst,output,used)) return "cannot save output";
+    return 0;
+}
+
+int object_main(const char *args,int strip) {
+    int count=split_args(args);
+    int action=count<0?0:options(count,strip);
+    const char *tool=strip?"strip":"objcopy";
+    if(option_error) {
+        print(tool); print(": "); print(option_error); print("\r\n");
+        return 1;
+    }
+    if(action==3) { print(tool); print(" (KolibriOS64 ELF64)\r\n"); return 0; }
+    if(action!=1) {
+        print(strip?"strip [-s|-S|--strip-unneeded] [-o file] object...\r\n":
+              "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
+              "  -j section   --rename-section old=new[,flags]   --redefine-sym old=new\r\n"
+              "  --redefine-syms file   --prefix-symbols prefix\r\n"
+              "  -L --localize-symbol name   --globalize-symbol name   --localize-hidden\r\n"
+              "  -G --keep-global-symbol name   -W --weaken-symbol name   --weaken\r\n"
+              "  --strip-unneeded-symbol name\r\n"
+              "  --strip-symbols|--keep-symbols|--strip-unneeded-symbols file\r\n"
+              "  --localize-symbols|--globalize-symbols|--keep-global-symbols|--weaken-symbols file\r\n"
+              "  --add-section name=file   --update-section name=file\r\n"
+              "  --extract-dwo  (retain split DWARF sections only)\r\n"
+              "  --add-gnu-debuglink file\r\n"
+              "  --dump-section name=file   --set-section-flags name=flags\r\n");
+        print("  -g  -x  -X  -R section  -N symbol  -K symbol  --keep-file-symbols  -v\r\n"
+              "  -w  --wildcard  (enable symbol patterns, ! excludes matches)\r\n"
+              "  --strip-dwo  (remove split DWARF sections)\r\n"
+              "  --only-keep-debug  (write a separate ELF64 debug object)\r\n"
+              "  -D  -U  (enable or disable deterministic archive headers)\r\n");
+        return action==2 || count==0?0:1;
+    }
+    // Keep immutable source bytes separate from the rebuilt symbol table.
+    unsigned bytes=(3+editing+!!symbol_prefix)*LIMIT+(LIMIT/18)*5;
+    source_bytes=workspace(bytes);
+    if(!source_bytes) { print("Not enough memory\r\n"); return 1; }
+    result_bytes=source_bytes+LIMIT;
+    new_symbols=(Symbol *)(result_bytes+LIMIT);
+    sym_index=(U32 *)(source_bytes+3*LIMIT);
+    required=(byte *)(sym_index+LIMIT/18);
+    section_bytes=required+LIMIT/18;
+    if(symbol_prefix) {
+        name_buffer=(char *)section_bytes+editing*LIMIT;
+        memcpy(name_buffer,symbol_prefix,prefix_len);
+    }
+    int status=0;
+    for(int i=0;i<file_count;i++) {
+        const char *error=convert(files[i],output_path?output_path:files[i]);
+        if(name_conflict) error="rename target already in use";
+        if(error) {
+            print(tool); print(": "); print(files[i]); print(": "); print(error); print("\r\n");
+            status=1;
+        }
+    }
+    return status;
+}

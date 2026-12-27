@@ -1,0 +1,352 @@
+# Native objcopy and strip
+
+The 32-bit distribution ships the console tools in
+`programs/develop/binutils/bin`. Its README identifies the binutils-kex
+fork. The C implementation here follows the option and section handling
+in `contrib/toolchain/binutils/binutils/objcopy.c` for the native object
+formats. It uses the KolibriOS64 console, demand-paged memory and transactional file API.
+Both commands share one C core. The fasm2 entry files select the command.
+
+## Use in the guest
+
+Enter these commands in Run on a writable disk. Given a file `/asset`,
+the first command creates an ELF64 relocatable object. The next two
+commands change its section name and extract the bytes again.
+
+```text
+objcopy -I binary -O elf64-x86-64 /asset /asset.o
+objcopy --rename-section .data=.rodata,alloc,load,readonly,data /asset.o /const.o
+objcopy -O binary -j .rodata /const.o /out
+```
+
+The binary input path becomes part of the symbol name. Each character
+outside the ASCII alphanumeric set becomes an underscore. Link `/asset.o`
+with a C source file using `tcc /main.c /asset.o -o /main.bin`.
+
+```c
+extern const unsigned char _binary__asset_start[], _binary__asset_end[];
+int main(void) {
+    return _binary__asset_end == &_binary__asset_start[0];
+}
+```
+
+The exported absolute symbol `_binary__asset_size` also holds the size.
+When the input path is relative, the leading slash and its corresponding
+underscore are absent.
+
+## Section files
+
+These objcopy commands attach a resource to an object, save the old
+contents while replacing them, then extract the new bytes.
+
+```text
+objcopy --add-section .extra=/asset --set-section-flags .extra=alloc,readonly /main.o /packed.o
+objcopy --dump-section .extra=/old --update-section .extra=/patch /packed.o
+objcopy --dump-section=.extra=/new /packed.o
+```
+
+Use the source section name for updates and dumps, including when using
+`--rename-section`. A dump reads the unmodified input, even if the same
+command updates or removes that section. With only dumps and no object
+destination the input is left untouched. An explicit destination gets
+a byte-for-byte copy in this case. Multiple dumps may use distinct paths.
+
+New sections default to non-allocated, read-only PROGBITS with byte
+alignment. Use `alloc` for sections you plan to link with KTCC. Updates
+preserve section identity, alignment, symbols and retained relocations.
+They do not recalculate symbol sizes, offsets or addends. A replacement
+must still cover each retained relocation field.
+
+## Symbol names
+
+For an ELF64 or AMD64 COFF object, rename definitions and external
+references together. For example, save these two lines in `/names`.
+
+```text
+total     entry      # function defined in this object
+external  dependency
+```
+
+```text
+objcopy --redefine-syms /names --redefine-sym slot=value --prefix-symbols p_ /unit.o /named.o
+```
+
+The resulting names include `p_entry`, `p_dependency` and `p_value`.
+The prefix applies to every nonempty symbol name after the rename step
+and before binding or strip rules. Relocations still point to the original
+records. Anonymous records keep their zero string index in ELF.
+
+Use two whitespace-separated names per line. Blank lines, `#` comments,
+LF or CRLF line endings, a UTF-8 BOM and an unterminated final line are
+accepted. Multiple map files may total up to 64 KiB. File and command
+line pairs share the 128-rule limit. They apply simultaneously, so two
+names can be swapped. Duplicate source names, duplicate targets and a
+new name already held by a retained unchanged symbol cause an error.
+An object or section dump cannot overwrite a map file.
+
+## Pattern matching and symbol files
+
+Section selectors `-j`, `-R` and `--set-section-flags` take patterns.
+The last applicable flag rule wins. Copying and removing the same
+section is an error, including when different patterns overlap.
+Section renames, updates, dumps and symbol renames use literal names.
+
+Symbol selectors use literal names by default. Add `-w` or `--wildcard`
+to enable patterns throughout the command, including symbol files.
+A leading `!` excludes a match from that selector regardless of order.
+For example, these guest commands keep all exports except private
+definitions, then remove unneeded temporary symbols outside the API.
+
+```text
+objcopy -w -G * -G !private_* /unit.o /exports.o
+objcopy -w --strip-unneeded-symbols /temps /exports.o /lean.o
+strip -w -N scratch_? -o /done.o /lean.o
+```
+
+A sample `/temps` file could contain
+
+```text
+tmp_*       # candidate names
+!tmp_api_*  # preserve the public subset
+```
+
+Patterns match the entire name, case sensitively, one byte at a time.
+`*` matches zero or more bytes, `?` matches one, and `[a-z]` matches
+a range. Use `[!0-9]` or `[^0-9]` to invert a set and a backslash to
+escape a special character. Bracket expressions use byte ranges with
+no locale-specific classes.
+
+Objcopy accepts `--strip-symbols`, `--keep-symbols`,
+`--strip-unneeded-symbols`, `--keep-global-symbols`,
+`--globalize-symbols`, `--localize-symbols` and `--weaken-symbols`.
+Each takes a file containing one name per line. Blank lines and
+`#` comments are ignored. Extra fields on a line produce a warning.
+These files and rename maps share the 64 KiB total and output path
+protection. The 128-rule limit includes command-line rules.
+
+## Symbol binding
+
+Use objcopy to change which definitions the linker can resolve from
+other objects. This example exports a local symbol, makes a helper
+private and provides a weak default that a strong definition can override.
+
+```text
+objcopy --globalize-symbol slot -L helper -W fallback /unit.o /bind.o
+strip --strip-unneeded -o /lean.o /bind.o
+```
+
+For ELF64, symbol rules match the final output name.
+For example, `--redefine-sym fallback=choice -W choice` makes `choice`
+weak. Stripping checks references and the original binding first.
+Localization takes precedence over weakening. Globalization applies
+only to input locals. Undefined and COMMON references, file records
+and section records retain their original binding.
+
+The rebuilt ELF symbol table places all locals before nonlocals, retaining
+the input order within each group. Its `sh_info` points to the first
+nonlocal entry. Each retained RELA reference follows its target symbol.
+
+## Split DWARF
+
+For an ELF64 object built with Clang `-g -gsplit-dwarf=single`, extract
+the self-contained DWARF sections and keep the skeleton in the object.
+
+```
+objcopy --extract-dwo /unit.o /unit.dwo
+strip --strip-dwo -o /outline.o /unit.o
+```
+
+Extraction copies sections ending in `.dwo` without the original symbols
+or relocations. Stripping removes only debug sections with that suffix.
+On archives the same rules apply to each ELF64 object. Stripping rebuilds
+an existing symbol index. The extracted archive has no index.
+
+## Clang and separate debug information
+
+For a freestanding, position-independent x86-64 ELF object, save its
+debug information before stripping. The `/dbg` directory must already
+exist.
+
+```text
+objcopy --only-keep-debug /unit.o /dbg/unit.dbg
+objcopy --strip-debug --add-gnu-debuglink=/dbg/unit.dbg /unit.o /lean.o
+tcc /main.c /lean.o -o /go.bin
+```
+
+`strip --only-keep-debug -o /dbg/unit.dbg /unit.o` also produces the
+separate debug object. It preserves DWARF, symbols, notes and relocation
+records. Allocated code, data and unwind sections become NOBITS
+placeholders of their original sizes. Link the stripped object.
+Its `.gnu_debuglink` stores the basename, NUL padding to a four-byte
+boundary and the little-endian CRC32 of the complete debug file.
+
+Clang's `.eh_frame` keeps its original x86-64 unwind type and PC-relative
+relocations when stripping debug information. GOTPCRELX and REX_GOTPCRELX
+references retain their types and addends. The tools decode and rebuild
+LLVM's ULEB128 address-significance table after symbol reordering or
+removal. Stripping the entire symbol table also removes that metadata.
+
+## ELF section groups
+
+Both commands preserve ordinary SHT_GROUP records and COMDAT groups
+in x86-64 relocatable objects. Each group tracks its signature through
+symbol renaming, binding changes and stripping. Members are tracked by
+index so repeated section names stay distinct. A group signature is
+retained even when it is a local symbol with no relocation references.
+
+```text
+strip --strip-unneeded -o /small.o /unit.o
+objcopy --only-keep-debug /unit.o /unit.dbg
+objcopy -R .group /unit.o /flat.o
+```
+
+The first two commands keep the group records. Removing a member
+shortens its group. Removing the last member, deleting the signature
+or removing the group itself clears SHF_GROUP on any surviving
+members. A relocation to a discarded symbol still prevents the write.
+The third command turns all members of sections named `.group` into
+ordinary sections. This loses linker deduplication, so use it only when
+one definition is needed. It does not supply a profiling runtime or
+resolve duplicate definitions across objects.
+
+## Static libraries
+
+Both commands accept ordinary System V, BSD and Darwin archives. For example, if
+`/in.a` provides `answer` and refers to it from other members, the first
+command changes the definition and all those references. The second
+command keeps enough information for the linker.
+
+```text
+objcopy --redefine-sym answer=calculate /in.a /edit.a
+strip --strip-unneeded -o /lib/libproof.a /edit.a
+tcc /main.c -L/lib -lproof -o /go.bin
+```
+
+The tools apply the options independently to each ELF64 or AMD64 COFF
+object. Member order, duplicate names, GNU and BSD long names and plain data
+members are preserved. Existing symbol directories are rebuilt using
+the final definitions and member offsets. An unindexed library stays
+unindexed. Use `ar s` to add a directory. Stripping all symbols removes
+the directory and prevents subsequent linking.
+
+The output keeps the input's directory type. System V supports `/` and
+`/SYM64/` with big-endian member offsets. BSD and Darwin support inline
+names and `#1/length` fields with optional NUL padding. Their little-endian
+`__.SYMDEF` and `__.SYMDEF_64` tables can also carry the ` SORTED` suffix.
+Sorted directories order definitions by the final symbol spelling and
+retain member order for ties. The tools write classic inline BSD names
+as aligned `#1/length` records so LLVM recognizes the directory and
+can read each object. When all extended names and data boundaries are
+eight-byte aligned, rewritten objects also receive Darwin newline padding.
+Plain data retains all bytes counted in the member size.
+
+Use `-D` or `--enable-deterministic-archives` to zero member timestamps,
+UIDs and GIDs and normalize modes to 100644. The default `-U` or
+`--disable-deterministic-archives` preserves member metadata. The
+archive is written only after every member has been processed.
+
+## Operations
+
+| Option | Effect |
+| --- | --- |
+| `-I binary`, `-O binary` | Embed bytes in an ELF64 object or extract initialized sections. |
+| `-j name`, `-R name` | Select or remove sections by pattern. Repeat for additional patterns. |
+| `--add-section name=file` | Append the file as a new ELF section. The final name must be unused. |
+| `--update-section name=file` | Replace one retained input section, including growing or shrinking it. |
+| `--dump-section name=file` | Write a nonempty input section verbatim, without applying relocations. |
+| `--extract-dwo` | Copy only split DWARF sections with objcopy. |
+| `--strip-dwo` | Remove split DWARF with objcopy or strip. |
+| `--only-keep-debug` | Save a separate ELF64 debug object with objcopy or strip. |
+| `--add-gnu-debuglink file` | Attach the separate file's basename and checksum using objcopy. |
+| `--rename-section old=new` | Rename a section. ELF also accepts a comma-separated flag list. |
+| `--set-section-flags name=flags` | Set ELF allocation, write and execute bits using alloc, data, readonly and code. The contents and load markers are accepted. |
+| `--redefine-sym old=new` | Rename a symbol. The relocation targets follow the rebuilt symbol table. |
+| `--redefine-syms file` | Read pairs of old and new names from a file. |
+| `--prefix-symbols prefix` | Prepend the prefix to all named symbols after renaming. |
+| `-L name`, `--localize-symbol name` | Make a global or weak ELF definition local. |
+| `--globalize-symbol name` | Export a local ELF definition. |
+| `-G name`, `--keep-global-symbol name` | Localize global and weak ELF definitions outside the listed names. Repeat for multiple exports. |
+| `--localize-hidden` | Localize ELF definitions with hidden or internal visibility. |
+| `-W name`, `--weaken-symbol name`, `--weaken` | Mark named or all global ELF definitions weak. |
+| `--strip-unneeded-symbol name` | Remove the named ELF symbol only if no retained relocation uses it. |
+| `--keep-file-symbols` | Retain file records during stripping. Available with both objcopy and strip. |
+| `-w`, `--wildcard` | Enable patterns for symbol selection in both tools. |
+| `-N name`, `-K name` | Remove or retain a symbol. Removal fails if a retained relocation requires it. |
+| `-x`, `-X` | Drop unreferenced local symbols or temporary local labels. |
+| `-g`, `--strip-debug` | Remove debug sections, file symbols and KTCC source line labels. |
+| `--strip-unneeded` | Also drop unused locals and unreferenced undefined symbols. |
+
+`strip -S` removes debug information. A bare `strip`, `strip -s` or
+`objcopy -S` removes the symbol and relocation tables. This discards
+link information. Use `strip -S -o /lean.o /debug.o` to keep the original
+and produce an object for a subsequent KTCC link.
+
+With no destination, each input is replaced after processing succeeds.
+`strip` can process multiple files. The commit boundary is one file.
+A failed transformation or write leaves the previous destination intact.
+Section-file operations validate the transformation and check for
+conflicting output paths before writing. Paths are compared with ASCII
+case folding and dot-component removal. Avoid filesystem aliases such
+as a long filename and its short FAT name. Commits are atomic per file.
+An I/O error on a later output leaves earlier completed dumps in place.
+
+## Limits and checks
+
+- The file limit is 64 MiB, with 512 section table slots and 128 rules.
+  Workspaces use demand-paged memory. Small jobs use only the pages
+  touched. For large inputs, allow RAM for the source, rebuilt object,
+  archive staging and enough disk space for atomic replacement.
+  Added and updated payloads share a separate 64 MiB limit. Use these
+  options with ELF64 relocatables, including binary imports. Dumps also
+  accept linked ELF64 inputs. Section edits and dumps target PROGBITS,
+  NOTE and x86-64 unwind contents. NOBITS and ELF bookkeeping tables are
+  excluded. Separate debug objects and debug links require ELF64 output.
+  Target-specific BFD extensions are outside this implementation.
+- An archive may have up to 4096 ordinary members with names up to 255
+  bytes. The 64 MiB limit applies to the complete archive. Thin archives,
+  path components, big-endian BSD directories and editing Mach-O objects
+  are unsupported. Extract individual members before using
+  `--dump-section` or `-O binary`.
+- Rewriting supports x86-64 ELF relocatable files with ordinary section
+  indices, one optional symbol table and RELA relocations, and ordinary
+  AMD64 COFF objects with section or file auxiliaries. Group records
+  support flag words zero and GRP_COMDAT. Use Objconv
+  for conversions between ELF64 and COFF64.
+- Binary extraction also accepts linked x86-64 ELF and x86 PE/COFF data.
+  Linked sections use their virtual addresses. Relocatable sections
+  use file order with alignment padding. No linking occurs during extraction.
+  Native K64APP01 executables and K64LIB02 modules have their own layouts.
+
+Regenerate the C core after editing `objcopy.c`. The normal build assembles
+both entry points with fasm2.
+
+```sh
+python3 -B tools/gen-objcopy.py
+./build_fasm2.sh
+python3 -B tests/stage2-desktop/check-objcopy.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
+```
+
+The BSD test links and executes programs with KTCC using rewritten
+archives. It also checks the guest output with `llvm-ar` and `llvm-nm`
+when available. Set `LLVM_BIN` to their directory and pass
+`--require-llvm` to require this comparison. The Clang and group tests
+accept the same option for `llvm-readelf` and `llvm-dwarfdump`. The group
+test uses C coverage mapping and sanitizer coverage instrumentation
+to generate COMDAT groups, grouped relocation tables and initialization
+arrays. It also keeps groups through a KTCC partial link, renames their
+signatures and executes the final linked program. This link omits profile
+metadata requiring R_X86_64_PC64. Use `CLANG` to select the host compiler
+that produces the test inputs.
+
+The large-file test runs on a 128 MiB guest. It checks a Clang object
+and a GNU archive larger than 9 MiB, compares the retained sections and
+the extracted DWARF with their source bytes, then links and runs a small
+client after removing the large resource. Use `--require-llvm` to require
+independent verification of the extracted file with `llvm-dwarfdump`.
