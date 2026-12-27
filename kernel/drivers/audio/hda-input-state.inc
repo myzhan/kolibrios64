@@ -20,3 +20,20 @@ hda_input_undo rd HDA_INPUT_LIMIT * 34 + 3
 hda_input_converter dq 0
 hda_input_power db 0,HDA_INPUT_LIMIT + 1
                 rw HDA_INPUT_LIMIT + 1
+
+; One active capture descriptor. Only its last stage may change live.
+align 8
+hda_hot_stage dq 0
+hda_hot_mark dd 0
+hda_hot_time dd 0
+hda_hot_wcaps rd 16
+hda_hot_caps rd 16
+hda_hot_watch dw 0                    ; bit per expanded connection
+hda_hot_fixed db 0ffh
+hda_hot_prev db 0ffh
+hda_hot_index db 0
+hda_hot_waking db 0
+hda_hot_busy db 0
+hda_hot_drop db 0
+hda_hot_power db 0,1
+              dw 0

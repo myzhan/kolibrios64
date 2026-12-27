@@ -34,6 +34,20 @@ hda_capture_control:
         jnz     .out
         test    byte [r15+3],18h
         jnz     .fault
+        mov     eax,[r14+30h]
+        call    hda_hot_poll
+        test    eax,eax
+        js      .fault
+        jz      .read
+        ; A mux change (including rollback) can leave samples from
+        ; intermediate inputs in the ring. Skip to the current page,
+        ; then discard that page as soon as the DMA engine leaves it.
+        mov     byte [hda_hot_drop],1
+        mov     ebp,[r14+30h]
+        mov     ebx,[r15+4]
+        and     ebx,HDA_RING_BYTES-1
+        jmp     .resync
+.read:
         mov     ebp,[r14+30h]
         mov     ebx,[r15+4]            ; LPIB excludes the DMA-owned page
         and     ebx,HDA_RING_BYTES-1
@@ -53,6 +67,8 @@ hda_capture_control:
         jb      .empty
         cmp     eax,HDA_RING_BYTES-HDA_BUF_BYTES
         jae     .overrun
+        cmp     byte [hda_hot_drop],0
+        jne     .skip
         mov     eax,esi
         shr     eax,12
         mov     rdx,[hda_capture_samples+rax*8]
@@ -66,6 +82,12 @@ hda_capture_control:
         sub     eax,ebp
         cmp     eax,HDA_BUF_BYTES*125
         jae     .fault
+        mov     eax,HDA_BUF_BYTES
+        jmp     .advance
+.skip:
+        mov     byte [hda_hot_drop],0
+        xor     eax,eax
+.advance:
         add     esi,HDA_BUF_BYTES
         and     esi,HDA_RING_BYTES-1
         sub     ebx,esi
@@ -73,11 +95,12 @@ hda_capture_control:
         mov     [hda_capture_unread],ebx
         mov     [hda_capture_next],esi
         mov     [hda_capture_time],ebp
-        mov     eax,HDA_BUF_BYTES
         jmp     .out
 .overrun:
         ; A slow consumer can lose a lap. Drop stale data and resume at
         ; the current DMA page, waiting until it is complete.
+        mov     byte [hda_hot_drop],0
+.resync:
         mov     eax,ebx
         and     eax,HDA_BUF_BYTES-1
         mov     [hda_capture_unread],eax
@@ -135,6 +158,7 @@ hda_capture_control:
         call    hda_capture_connect
         test    eax,eax
         jnz     .fault
+        call    hda_hot_prepare
         mov     rdx,r15
         mov     byte [rdx+2],HDA_IN_TAG shl 4
         mov     rax,[hda_dma]
@@ -144,6 +168,7 @@ hda_capture_control:
         mov     dword [hda_capture_unread],0
         mov     eax,[r14+30h]
         mov     [hda_capture_time],eax
+        mov     [hda_hot_time],eax
         mfence
         mov     byte [r15],2
         test    byte [r15],2
@@ -183,6 +208,7 @@ include 'hda-input-route.inc'
 include 'hda-input-apply.inc'
 include 'hda-input-gain.inc'
 include 'hda-input-pin.inc'
+include 'hda-input-hot.inc'
 
 hda_capture_release:
         test    rcx,rcx

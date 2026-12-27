@@ -226,9 +226,11 @@ hda_input_connections:
         app_leave
         ret
 
-; ESI analog pin, EBP widget caps. Match only the requested source.
-hda_capture_pin_match:
-        app_enter
+; ESI analog pin, R13 requested source. EDI receives the pin caps.
+; Return 0 for unsuitable, 1 for a fixed input, 2 for a detectable jack.
+hda_input_classify:
+        push    rbx
+        sub     rsp,32
         mov     ecx,esi
         mov     edx,HDA_GET_PARAMETER+0ch
         call    hda_verb
@@ -262,6 +264,29 @@ hda_capture_pin_match:
         jnz     .unsensed
         shr     ebx,30
         cmp     ebx,2                  ; fixed input
+        je      .unsensed
+        mov     eax,2
+        jmp     .out
+.unsensed:
+        mov     eax,1
+        jmp     .out
+.io:
+        mov     eax,FS_EIO
+        jmp     .out
+.next:
+        xor     eax,eax
+.out:
+        add     rsp,32
+        pop     rbx
+        ret
+
+; ESI analog pin, EBP widget caps. Match only the requested source.
+hda_capture_pin_match:
+        app_enter
+        call    hda_input_classify
+        test    eax,eax
+        jle     .out
+        cmp     eax,1
         je      .unsensed
         cmp     byte [hda_input_prefer_jack],0
         je      .fallback

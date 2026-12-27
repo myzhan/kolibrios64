@@ -21,17 +21,17 @@ HDA_SET_PIN_SENSE = 070900h
 HDA_SET_FORMAT = 020000h
 HDA_SET_TAG = 070600h
 HDA_FORMAT = 11h
-HDA_IN_TAG = 2
+HDA_MMIO equ capture_regs
+HDA_BDL = 3072
+HDA_SLOTS = 32
+HDA_BUF_BYTES = PCM_CAPTURE_BYTES
+HDA_RING_BYTES = HDA_SLOTS*HDA_BUF_BYTES
+FS_EBUSY = -10
 HDA_SET_POWER = 070500h
 include '../../kernel/drivers/audio/hda-converter.inc'
 include '../../kernel/drivers/audio/hda-power.inc'
 include '../../kernel/drivers/audio/hda-pin-sense.inc'
-include '../../kernel/drivers/audio/hda-input-find.inc'
-include '../../kernel/drivers/audio/hda-input-route.inc'
-include '../../kernel/drivers/audio/hda-input-apply.inc'
-include '../../kernel/drivers/audio/capture-api.inc'
-include '../../kernel/drivers/audio/hda-input-gain.inc'
-include '../../kernel/drivers/audio/hda-input-pin.inc'
+include '../../kernel/drivers/audio/hda-capture.inc'
 
 start:
         sub     rsp,40
@@ -257,6 +257,7 @@ start:
         jne     failed
         call    sleeping_jack
         call    input_detection_cases
+        call    input_hot_cases
         mov     r13d,PCM_CAPTURE_LINE
         call    hda_capture_find
         cmp     eax,APP_ENOENT
@@ -743,6 +744,7 @@ find:
 
 include 'hda-input-power-model.inc'
 include 'hda-input-detect-model.inc'
+include 'hda-input-hot-model.inc'
 
 hda_output_settle:
         cmp     byte [delay_error],0
@@ -821,6 +823,14 @@ hda_verb:
         stc
         ret
 .sleep:
+        cmp     byte [hot_test],0
+        je      .not_live
+        cmp     ecx,5
+        jne     failed
+        cmp     byte [pin5_ctl],21h
+        jne     failed
+        jmp     .save
+.not_live:
         cmp     byte [tag],53h
         jne     failed
         cmp     word [adc_format],4011h
@@ -887,6 +897,12 @@ hda_verb:
         cmp     ecx,5
         ja      failed
         movzx   eax,byte [power_test]
+        cmp     byte [hot_test],0
+        je      .pin_caps
+        cmp     ecx,5
+        je      .pin_caps
+        xor     eax,eax
+.pin_caps:
         shl     eax,10
         or      eax,040000bh
         cmp     edx,HDA_GET_PARAMETER+9
@@ -908,6 +924,12 @@ hda_verb:
         cmp     eax,HDA_SET_AMP+4000h
         je      .pin_amp
         mov     eax,[pin_caps]
+        cmp     byte [hot_test],0
+        je      .pin_parameter
+        cmp     ecx,5
+        jne     .pin_parameter
+        or      eax,200h             ; supports its own 50% bias
+.pin_parameter:
         cmp     edx,HDA_GET_PARAMETER+0ch
         je      .ok
         cmp     edx,0f0700h
@@ -961,6 +983,12 @@ hda_verb:
         jmp     .ok
 .read_control:
         movzx   eax,[pin_ctl]
+        cmp     byte [hot_test],0
+        je      .read_fault
+        cmp     ecx,5
+        jne     .read_fault
+        movzx   eax,[pin5_ctl]
+.read_fault:
         cmp     byte [bad_pin_read],0
         je      .ok
         mov     eax,-1
@@ -969,6 +997,17 @@ hda_verb:
         stc
         ret
 .control:
+        cmp     byte [hot_test],0
+        je      .generic
+        cmp     ecx,5
+        jne     .generic
+        mov     [pin5_ctl],dl
+        cmp     byte [pin5_lost],0
+        je      .ok
+        dec     byte [pin5_lost]
+        stc
+        ret
+.generic:
         cmp     byte [forbid_pin],0
         jne     failed
         cmp     byte [ignore_pin],0
@@ -1006,13 +1045,13 @@ hda_verb:
 .mux:
         movzx   eax,byte [power_test]
         shl     eax,10
-        or      eax,030010eh
+        or      eax,[mux_caps]
         cmp     edx,HDA_GET_PARAMETER+9
         je      .ok
         mov     eax,2
         cmp     edx,HDA_GET_PARAMETER+0eh
         je      .ok
-        mov     eax,0703h
+        movzx   eax,word [mux_inputs]
         cmp     edx,HDA_GET_CONNECTION
         je      .ok
         mov     eax,6
@@ -1057,7 +1096,7 @@ hda_verb:
         je      .ok
         movzx   eax,[mix_source]
         shl     eax,8
-        or      eax,6
+        mov     al,[mix_first]
         cmp     edx,HDA_GET_CONNECTION
         je      .ok
         mov     eax,8000000ch
@@ -1252,6 +1291,26 @@ hda_verb:
 
 section '.data' data readable writeable
 include '../../kernel/drivers/audio/hda-input-state.inc'
+capture_regs dw 0100h
+        rb 254
+hda_capture_owner dq 0
+hda_capture_dead db 0
+hda_dp_only db 0
+hda_capture_next dd 0
+hda_capture_unread dd 0
+hda_capture_time dd 0
+hda_capture_samples rq HDA_SLOTS
+hda_dma dq 0
+hot_test db 0
+hot_pages dd 0
+hot_copies dd 0
+pin5_lost db 0
+pin5_ctl db 21h
+mix_first db 6
+mux_caps dd 030010eh
+mux_inputs dw 0703h
+hot_bdl rb 4096
+hot_pcm rb HDA_RING_BYTES
 hda_first_node dd 2
 hda_end_node dd 6
 hda_group dd 1

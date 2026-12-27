@@ -19,10 +19,31 @@ hda_input_restore:
         lea     rdi,[hda_input_converter]
         call    hda_converter_restore
         mov     r13d,eax
+        xor     edx,edx
+        call    hda_input_restore_controls
+        test    eax,eax
+        cmovnz  r13d,eax
+        lea     rcx,[hda_hot_power]
+        call    hda_power_restore
+        test    eax,eax
+        cmovnz  r13d,eax
+        lea     rcx,[hda_input_power]
+        call    hda_power_restore
+        test    eax,eax
+        cmovz   eax,r13d
+        app_leave
+        ret
+
+; EDX undo watermark. A live change unwinds only the last selector
+; (or mixer or ADC input) and its pin. Never detach a running ADC.
+hda_input_restore_controls:
+        app_enter
+        mov     r15d,edx
+        xor     r13d,r13d
 .next:
         mov     eax,[hda_input_pending]
-        test    eax,eax
-        jz      .power
+        cmp     eax,r15d
+        jbe     .done
         dec     eax
         mov     [hda_input_pending],eax
         mov     esi,[hda_input_undo+rax*4]
@@ -50,13 +71,16 @@ hda_input_restore:
         jnc     .next
         mov     r13d,FS_EIO
         jmp     .next
-.power:
-        lea     rcx,[hda_input_power]
-        call    hda_power_restore
-        test    eax,eax
-        cmovz   eax,r13d
+.done:
+        mov     eax,r13d
         app_leave
         ret
+
+hda_input_apply_last:
+        app_enter
+        mov     r12,[hda_hot_stage]
+        mov     r15d,1
+        jmp     hda_input_apply.stage
 
 hda_input_apply:
         app_enter
@@ -65,6 +89,12 @@ hda_input_apply:
         test    r15d,r15d
         jz      .io
 .stage:
+        cmp     r15d,1
+        jne     .program
+        mov     [hda_hot_stage],r12
+        mov     eax,[hda_input_pending]
+        mov     [hda_hot_mark],eax
+.program:
         movzx   ebx,byte [r12+IN_NID]
         mov     ebp,[r12+IN_CAPS]
         cmp     byte [r12+IN_COUNT],1
