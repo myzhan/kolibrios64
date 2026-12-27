@@ -90,7 +90,7 @@ app_region_release:
 app_region_release_library:
         app_enter
         xor     r12d,r12d
-        mov     ebx,[rsi+APP_LIBRARY_RX_PAGES-APP_LIBRARY_PAGES]
+        mov     ebx,[rsi+APP_LIBRARY_SHARED_PAGES-APP_LIBRARY_PAGES]
 
 app_region_release_frames:
 .next:

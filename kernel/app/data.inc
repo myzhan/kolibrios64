@@ -228,9 +228,10 @@ app_sized_regions:   db MM_NATIVE_REGION_SLOTS * APP_SIZED_REGION_BYTES dup 0
 app_pipe_next:     dq 2          ; first pair is 4/5, reserve stdio 0..2
 app_pipe_buckets:  dq APP_ENDPOINT_BUCKETS dup 0
 app_library_next:  dq 0
+app_library_stages: dq MM_NATIVE_LIBRARY_SLOTS * 2 dup 0
 app_library_cache: rb APP_LIBRARY_CACHE_LIMIT * APP_LIBRARY_CACHE_BYTES - 1
                    db 0
-app_library_images: rb MM_NATIVE_LIBRARY_SLOTS * LIBRARY_MAX_BYTES - 1
+app_library_images: rb MM_NATIVE_LIBRARY_SLOTS * APP_LIBRARY_INLINE - 1
                     db 0
 app_library_paths: db MM_NATIVE_LIBRARY_SLOTS * FS_PATH_MAX dup 0
 app_library_tx_mask: dd 0

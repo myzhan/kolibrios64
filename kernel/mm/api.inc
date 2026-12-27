@@ -140,21 +140,16 @@ if defined K64_RUNTIME
         MM_NATIVE_RING_PDPT = MM_USER_PDPT_INDEX + 1
         MM_NATIVE_SHARED_SLOTS = 16
         MM_NATIVE_SHARED_LIMIT = MM_NATIVE_SHARED_BASE + MM_NATIVE_SHARED_SLOTS * MM_PAGE_SIZE
-        MM_NATIVE_LIBRARY_BASE = (MM_NATIVE_SHARED_LIMIT + 0x1fffff) and -0x200000
-        MM_NATIVE_LIBRARY_SLOTS = 8
-        MM_NATIVE_LIBRARY_SLOT_SHIFT = 16
-        MM_NATIVE_LIBRARY_SLOT_BYTES = 1 shl MM_NATIVE_LIBRARY_SLOT_SHIFT
-        MM_NATIVE_LIBRARY_LIMIT = MM_NATIVE_LIBRARY_BASE + MM_NATIVE_LIBRARY_SLOTS * MM_NATIVE_LIBRARY_SLOT_BYTES
-        ; Reserve the alignment gap after libraries for per-worker stacks.
-        ; The first page in every stride is an unmapped guard.
-        MM_NATIVE_STACK_BASE = MM_NATIVE_LIBRARY_LIMIT
+        ; Keep worker stacks and compact shared regions at their original
+        ; addresses. The former eight 64 KiB module slots stay unmapped.
+        MM_NATIVE_STACK_BASE = ((MM_NATIVE_SHARED_LIMIT + 0x1fffff) and -0x200000) + 0x80000
         MM_NATIVE_STACK_STRIDE = MM_PAGE_SIZE + MM_USER_STACK_SIZE
         MM_NATIVE_STACK_SLOTS = 12
         MM_NATIVE_STACK_LIMIT = MM_NATIVE_STACK_BASE + MM_NATIVE_STACK_SLOTS * MM_NATIVE_STACK_STRIDE
         MM_NATIVE_REGION_LOG2 = 20
         MM_NATIVE_REGION_BYTES = 1 shl MM_NATIVE_REGION_LOG2
         MM_NATIVE_REGION_SLOTS = 16
-        MM_NATIVE_REGION_BASE = (MM_NATIVE_LIBRARY_LIMIT + 0x1fffff) and -0x200000
+        MM_NATIVE_REGION_BASE = (MM_NATIVE_STACK_BASE + 0x1fffff) and -0x200000
         assert MM_NATIVE_STACK_LIMIT < MM_NATIVE_REGION_BASE
         MM_NATIVE_REGION_LIMIT = MM_NATIVE_REGION_BASE + MM_NATIVE_REGION_SLOTS * MM_NATIVE_REGION_BYTES
         ; Every ring reserves room for its primary view and one mirror.
@@ -185,7 +180,16 @@ if defined K64_RUNTIME
         MM_LARGE_REGION_BYTES = 1 shl 30
         MM_LARGE_REGION_SHIFT = 31
         MM_LARGE_REGION_LIMIT = MM_LARGE_REGION_BASE + (MM_NATIVE_REGION_SLOTS shl MM_LARGE_REGION_SHIFT)
-        assert MM_GLOBAL_END < MM_LARGE_REGION_BASE
+        ; Relocatable modules have a separate PDPT entry. The second
+        ; half of each stride stays unmapped, even for a full-size BSS.
+        MM_NATIVE_LIBRARY_BASE = 0x440000000
+        MM_NATIVE_LIBRARY_SLOTS = 8
+        MM_NATIVE_LIBRARY_SLOT_SHIFT = 27
+        MM_NATIVE_LIBRARY_SLOT_BYTES = 1 shl MM_NATIVE_LIBRARY_SLOT_SHIFT
+        MM_NATIVE_LIBRARY_LIMIT = MM_NATIVE_LIBRARY_BASE + MM_NATIVE_LIBRARY_SLOTS * MM_NATIVE_LIBRARY_SLOT_BYTES
+        assert MM_GLOBAL_END < MM_NATIVE_LIBRARY_BASE
+        assert MM_NATIVE_LIBRARY_LIMIT < MM_LARGE_REGION_BASE
+        assert (MM_NATIVE_LIBRARY_BASE and (MM_NATIVE_LIBRARY_SLOT_BYTES-1)) = 0
         assert (MM_LARGE_REGION_BASE and ((1 shl MM_LARGE_REGION_SHIFT)-1)) = 0
         assert MM_LARGE_REGION_BYTES*2 = 1 shl MM_LARGE_REGION_SHIFT
         MM_NATIVE_LAST_PDPT = (MM_LARGE_REGION_LIMIT-1) shr 30
@@ -219,6 +223,10 @@ macro mm_native_range_limit cursor
                 mov     r10,MM_GLOBAL_BASE
                 cmp     cursor,r10
                 mov     r10,MM_GLOBAL_END
+                cmovae  rax,r10
+                mov     r10,MM_NATIVE_LIBRARY_BASE
+                cmp     cursor,r10
+                mov     r10,MM_NATIVE_LIBRARY_LIMIT
                 cmovae  rax,r10
                 mov     r10,MM_LARGE_REGION_BASE
                 cmp     cursor,r10

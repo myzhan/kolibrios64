@@ -2075,7 +2075,7 @@ def check_sources(rep, root):
     zero_buffers = {
         'app_task_slots': 'APP_TASK_SIZE * APP_PROCESS_LIMIT',
         'app_library_cache': 'APP_LIBRARY_CACHE_LIMIT * APP_LIBRARY_CACHE_BYTES',
-        'app_library_images': 'MM_NATIVE_LIBRARY_SLOTS * LIBRARY_MAX_BYTES',
+        'app_library_images': 'MM_NATIVE_LIBRARY_SLOTS * APP_LIBRARY_INLINE',
     }
     checked_data = data
     for name, size in zero_buffers.items():

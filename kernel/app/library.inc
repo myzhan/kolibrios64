@@ -1,15 +1,19 @@
-; Small native modules, loaded from a path or caller buffer. A kernel scratch
+; Native modules, loaded from a path or caller buffer. A kernel scratch
 ; image is only used within a syscall; no file or writable alias is
 ; exposed to user code.
 APP_LIBRARY_SLOT_BYTES = 24
 APP_LIBRARY_PAGES = 0
-APP_LIBRARY_RX_PAGES = 4
+APP_LIBRARY_SHARED_PAGES = 4
 APP_LIBRARY_HANDLE = 8
 APP_LIBRARY_STATE = 16
 APP_LIBRARY_GRAPH = 20
 APP_LIBRARY_LOADING = 1
 APP_LIBRARY_READY = 2
 APP_LIBRARY_SLOT_SHIFT = MM_NATIVE_LIBRARY_SLOT_SHIFT
+; Small modules use embedded scratch and share identical RX pages. Bound
+; cache metadata independently of the maximum module size.
+APP_LIBRARY_INLINE = 65536
+include 'library-stage.inc'
 
 app_library_open_memory:
         xor     ecx, ecx                ; anonymous root of a new transaction
@@ -53,41 +57,13 @@ app_library_open:
         mov     rax, r15
         jmp     app_h_process.out
 
-; The syscall gate serializes skin and module loading. The decoder
-; consumes this private input before any recursive import is attempted.
-; R15 retains the per-slot output until linking finishes. Return its
-; decoded length in EDX without touching the caller's user allocations.
-assert LIBRARY_MAX_BYTES <= SKIN_MAX_BYTES
-app_library_unpack:
-        app_enter
-        mov     r13, r14
-        mov     r14, r15
-        call    app_kpck_header
-        test    eax, eax
-        jnz     .out
-        mov     eax, APP_EINVAL
-        cmp     ebx, LIBRARY_HEADER_BYTES
-        jbe     .out
-        cmp     ebx, LIBRARY_MAX_BYTES
-        ja      .out
-        lea     r14, [app_skin_input]
-        mov     rsi, r15
-        mov     rdi, r14
-        mov     ecx, r13d
-        cld
-        rep     movsb
-        call    app_kpck_decode
-        mov     edx, ebx
-.out:
-        app_leave
-        ret
-
 ; RCX = kernel path, or NULL with the syscall frame in R12 for an
 ; anonymous root. Return a mapped base or a signed error. Only modules
 ; reserved by this open participate in dependency reuse and cycle detection.
 app_library_load:
         app_enter
-        sub     rsp, 32
+        sub     rsp, 48
+        mov     qword [rsp + 64], 0     ; staging descriptor, if reserved
         mov     [rsp + 56], r12
         mov     r12, rcx
         lea     r13, [rbp + task_libraries]
@@ -121,7 +97,7 @@ app_library_load:
         jmp     .out
 .next:
         add     r13, APP_LIBRARY_SLOT_BYTES
-        add     rdi, LIBRARY_MAX_BYTES
+        add     rdi, MM_NATIVE_LIBRARY_SLOT_BYTES
         add     rbx, FS_PATH_MAX
         inc     r14d
         cmp     r14d, MM_NATIVE_LIBRARY_SLOTS
@@ -133,12 +109,28 @@ app_library_load:
         imul    edx, ecx, APP_LIBRARY_SLOT_BYTES
         lea     r13, [rbp + task_libraries + rdx]
         mov     dword [r13 + APP_LIBRARY_STATE], APP_LIBRARY_LOADING
-        imul    edx, ecx, LIBRARY_MAX_BYTES
+        imul    edx, ecx, MM_NATIVE_LIBRARY_SLOT_BYTES
         mov     rdi, MM_NATIVE_LIBRARY_BASE
         add     rdi, rdx
+        imul    edx, ecx, 2*LIBRARY_MAX_BYTES
+        mov     rax, APP_LIBRARY_STAGE_BASE
+        add     rax, rdx
+        imul    edx, ecx, 16
+        lea     r8, [app_library_stages + rdx]
+        mov     [r8], rax
+        mov     [rsp + 64], r8
+        imul    edx, ecx, APP_LIBRARY_INLINE
         lea     r15, [app_library_images + rdx]
         imul    edx, ecx, FS_PATH_MAX
         lea     rbx, [app_library_paths + rdx]
+        ; Finish a previously interrupted shootdown before reusing this VA.
+        cmp     qword [r8 + 8], 0
+        je      .staging_ready
+        mov     rcx, r8
+        call    app_library_stage_release
+        test    eax, eax
+        jnz     .signed
+.staging_ready:
         test    r12, r12
         jnz     .path
         mov     byte [rbx], 0          ; no absolute import path can alias it
@@ -155,6 +147,11 @@ app_library_load:
         call    fsys_check_range
         test    eax, eax
         jnz     .signed
+        mov     rcx, [rsp + 64]
+        call    app_library_stage_input
+        test    eax, eax
+        jnz     .signed
+        mov     r15, rdx
         ; All validation, including the size field, uses the private copy.
         push    rdi
         mov     rdi, r15
@@ -181,6 +178,11 @@ app_library_load:
         jbe     .invalid
         cmp     r14, LIBRARY_MAX_BYTES
         ja      .invalid
+        mov     rcx, [rsp + 64]
+        call    app_library_stage_input
+        test    eax, eax
+        jnz     .signed
+        mov     r15, rdx
         mov     rcx, r12
         xor     edx, edx
         call    fs_open
@@ -204,10 +206,12 @@ app_library_load:
         ; source. Finish unpacking before reusing scratch for an import.
         cmp     dword [r15], 'KPCK'
         jne     .header
+        mov     rcx, [rsp + 64]
         call    app_library_unpack
         test    eax, eax
         jnz     .signed
         mov     r14d, edx
+        mov     r15, rcx
 .header:
         mov     rsi, r15
         cmp     [rsi + 8], r14d
@@ -264,7 +268,10 @@ app_library_load:
         mov     [rsp + 44], edx         ; span including zero-filled data
         lea     eax, [rcx + MM_PAGE_SIZE - 1]
         shr     eax, MM_PAGE_SHIFT
-        mov     [r13 + APP_LIBRARY_RX_PAGES], eax
+        mov     edx, APP_LIBRARY_INLINE / MM_PAGE_SIZE
+        cmp     eax, edx
+        cmova   eax, edx
+        mov     [r13 + APP_LIBRARY_SHARED_PAGES], eax
         ; Canonicalize the last disk page before hashing or copying it.
         push    rdi
         lea     rdi, [r15 + r14]
@@ -278,6 +285,8 @@ app_library_load:
         xor     ebx, ebx
 .map:
         cmp     ebx, [rsp + 40]
+        jae     .private
+        cmp     ebx, APP_LIBRARY_INLINE
         jae     .private
         lea     rcx, [r15 + rbx]
         call    app_library_cache_acquire
@@ -301,6 +310,9 @@ app_library_load:
         rep     movsq
         mov     rdi, r11
 .data_flags:
+        mov     r8d, MM_MAP_US
+        cmp     ebx, [rsp + 40]
+        jb      .install               ; private spillover code is still RX
         mov     r8, MM_MAP_US or MM_MAP_RW or MM_MAP_NX
 .install:
         lea     rcx, [rdi + rbx]
@@ -324,6 +336,8 @@ app_library_load:
         mov     rcx, [rsp + 48]
         cmp     ebx, [rsp + 40]
         jae     .free_private
+        cmp     ebx, APP_LIBRARY_INLINE
+        jae     .free_private
         call    app_library_cache_release
         jmp     .rollback
 .free_private:
@@ -340,7 +354,21 @@ app_library_load:
 .signed:
         cdqe
 .out:
-        add     rsp, 32
+        mov     rcx, [rsp + 64]
+        test    rcx, rcx
+        jz      .unstaged
+        cmp     qword [rcx + 8], 0
+        je      .unstaged
+        mov     rbx, rax
+        call    app_library_stage_release
+        test    eax, eax
+        jnz     .stage_error
+        mov     rax, rbx
+        jmp     .unstaged
+.stage_error:
+        mov     rax, APP_EIO
+.unstaged:
+        add     rsp, 48
         app_leave
         ret
 
@@ -364,7 +392,7 @@ app_library_find:
         cmp     [r13 + APP_LIBRARY_HANDLE], rdx
         je      .found
         add     r13, APP_LIBRARY_SLOT_BYTES
-        add     rdi, LIBRARY_MAX_BYTES
+        add     rdi, MM_NATIVE_LIBRARY_SLOT_BYTES
         mov     rax, MM_NATIVE_LIBRARY_LIMIT
         cmp     rdi, rax
         jb      .next
@@ -420,9 +448,9 @@ app_library_release_graph:
         app_leave
         ret
 
-if LIBRARY_MAX_BYTES <> MM_NATIVE_LIBRARY_SLOT_BYTES | LIBRARY_MAX_BYTES <> 1 shl APP_LIBRARY_SLOT_SHIFT
-        err 'library format and address slot sizes differ'
-end if
+assert LIBRARY_MAX_SPAN * 2 = MM_NATIVE_LIBRARY_SLOT_BYTES
+assert LIBRARY_MAX_BYTES <= LIBRARY_MAX_SPAN
+assert MM_NATIVE_LIBRARY_SLOTS * MM_NATIVE_LIBRARY_SLOT_BYTES <= 1 shl 32
 
 include 'library-v2.inc'
 include 'library-link.inc'

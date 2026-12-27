@@ -31,7 +31,7 @@ app_task_private_kib:
         mov     ecx,MM_NATIVE_LIBRARY_SLOTS
 .library:
         mov     edx,[rsi+APP_LIBRARY_PAGES]
-        sub     edx,[rsi+APP_LIBRARY_RX_PAGES]
+        sub     edx,[rsi+APP_LIBRARY_SHARED_PAGES]
         jbe     .next_library
         add     eax,edx
 .next_library:

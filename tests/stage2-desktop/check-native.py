@@ -555,7 +555,7 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
         print('PASS: an incomplete directory copy is hidden and its detached chains are freed')
     else:
         print('PASS: checked spawn, process and thread capacity, reaping, sparse block relocation and zero-fill, NX faults, preemption, x87/SSE, IPC, private and shared futexes, shared pages and read-only multi-page regions, pipes, local socket pairs, native libraries, clipboard and system snapshot validation')
-        print('PASS: K64LIB02 named exports, relocations, 64 KiB limit, private data, slot reuse and W^X')
+        print('PASS: K64LIB02 named exports, relocations, 64 KiB boundary and oversized span rejection, private data, slot reuse and W^X')
         print('PASS: two relocated TinyGL instances retain distinct clear colors across unload')
         print('PASS: K64LIB03 recursive imports, shared dependencies, cycle rejection and rollback')
         print('PASS: executable startup links functions and BSS, rejects bad imports and starts with fresh BSS')

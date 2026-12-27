@@ -118,7 +118,10 @@ virtual at 0
         align 16
         thread_fx:
                          rb APP_TASK_FX_SIZE
-        thread_stack     rb APP_SYSCALL_STACK
+        ; The deepest dependency can enter the KPCK decoder with seven
+        ; loader and linker pairs live. Keep FXSAVE and the LZMA call
+        ; chain inside the per-thread stack, above thread_fx.
+        thread_stack     rb 8192
         THREAD_SIZE = $
 end virtual
 

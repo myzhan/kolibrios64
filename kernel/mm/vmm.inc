@@ -621,6 +621,16 @@ if defined K64_RUNTIME
         jc      .invalid
         jmp     .shared_data
 .below_large:
+        mov     rax,MM_NATIVE_LIBRARY_BASE
+        cmp     r15,rax
+        jb      .below_library
+        bt      r15,MM_NATIVE_LIBRARY_SLOT_SHIFT-1
+        jc      .invalid
+        mov     rax, MM_MAP_US or MM_MAP_NX
+        cmp     r13, rax
+        je      .invalid
+        jmp     .verify_frame          ; RX or RW/NX
+.below_library:
         mov     rax,MM_IMAGE_BASE
         cmp     r15,rax
         jb      .legacy_region
@@ -656,9 +666,9 @@ if defined K64_RUNTIME
         mov     rax,MM_NATIVE_SHARED_BASE
         cmp     r15,rax
         jb      .invalid
-        mov     rax,MM_NATIVE_LIBRARY_BASE
+        mov     rax,MM_NATIVE_STACK_BASE
         cmp     r15,rax
-        jae     .library
+        jae     .worker_stack
         mov     rax,MM_NATIVE_SHARED_LIMIT
         cmp     r15,rax
         jae     .invalid
@@ -666,11 +676,7 @@ if defined K64_RUNTIME
         test    r13,MM_MAP_RW
         jz      .invalid
         jmp     .verify_frame
-.library:
-        ; Modules may use RX or RW/NX pages. Worker stacks require RW/NX.
-        mov     rax, MM_NATIVE_STACK_BASE
-        cmp     r15, rax
-        jb      .verify_frame
+.worker_stack:
         mov     rcx, MM_NATIVE_STACK_LIMIT
         cmp     r15, rcx
         jae     .invalid

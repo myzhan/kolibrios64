@@ -15,7 +15,7 @@ app_library_layout_v2:
         mov     r12d, [rsi + 20]
         cmp     r12d, r14d
         jb      .invalid
-        cmp     r12d, LIBRARY_MAX_BYTES
+        cmp     r12d, LIBRARY_MAX_SPAN
         ja      .invalid
         mov     r13d, [rsi + 28]
         cmp     r13d, ebx

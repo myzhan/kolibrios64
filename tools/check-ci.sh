@@ -498,6 +498,7 @@ run_qemu_storage() {
     run_check current-dir python3 tests/stage2-desktop/check-current-dir.py --bin-dir "$bin"
     run_check readlink python3 tests/stage2-desktop/check-readlink.py --bin-dir "$bin"
     run_check directory-alias python3 tests/stage2-desktop/check-directory-alias.py --bin-dir "$bin"
+    run_check library-large python3 -B tests/stage2-desktop/check-library-large.py --bin-dir "$bin"
     run_check kpck-exec python3 tests/stage2-desktop/check-kpck-exec.py --bin-dir "$bin"
     run_check long-paths python3 tests/stage2-desktop/check-long-paths.py --bin-dir "$bin"
     run_check volume python3 tests/stage2-desktop/check-volume.py "$art/volume" --bin-dir "$bin"

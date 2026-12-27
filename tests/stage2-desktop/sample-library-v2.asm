@@ -37,7 +37,7 @@ file_end:
 ; Exercise the last writable qword in a full 64 KiB mapping.
 zero_state = 65536 - 8
 if defined LIBRARY_OVERSIZE
-        memory_end = 65537
+        memory_end = LIBRARY_MAX_SPAN + 1
 else
         memory_end = zero_state + 8
 end if

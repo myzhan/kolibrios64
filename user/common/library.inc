@@ -26,7 +26,10 @@ PROCESS_LIBRARY_EXPORT_NAME = 32
 LIBRARY_MAGIC = 'K64LIB01'
 LIBRARY_HEADER_BYTES = 16
 LIBRARY_MAX_EXPORTS = 256
-LIBRARY_MAX_BYTES = 65536
+; Initialized bytes and the total address span (including BSS) have
+; independent bounds. The loader commits only pages in the actual span.
+LIBRARY_MAX_BYTES = 8 shl 20
+LIBRARY_MAX_SPAN = 64 shl 20
 
 ; K64LIB02 adds a page-separated writable data/BSS tail. The on-disk
 ; little-endian fields after the original 16 bytes are:
