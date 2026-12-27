@@ -53,6 +53,7 @@ def prepare(disk):
                  + b'inner.shs\r\nmkdir made\necho batch-line > batch.txt\necho script-finished'),
             '/JOBS/INNER.SHS': b'#SHS\necho nested-script\n',
             '/JOBS/LOOP.SHS': b'#SHS\nloop.shs\n',
+            '/SYS/TOOLS/PROBE.SHS': b'#SHS\necho relative-system-search\n',
             '/JOBS/BOOT.SHS': b'#SHS\necho launched-from-command-line\n',
             '/JOBS/BAD.SHS': b'#SHS\nmkdir rejected\x00\necho invalid',
             '/JOBS/FILES.SHS': (
@@ -248,6 +249,13 @@ def check(art, disk):
     click(854, 160)
     terminal_text('prompt', '0:/> ')
     terminal_text('startup-profile', 'profile-start')
+    command('tools/probe.shs')
+    terminal_text('system-subdirectory', 'relative-system-search')
+    command('/tools/probe.shs')
+    terminal_text('absolute-missing', 'Unknown command. Type help.')
+    command('exit 256')
+    terminal_text('invalid-exit-status', 'Invalid or missing arguments.')
+    print('PASS: relative command lookup under /sys, absolute isolation and exit range')
     command('mkdir box')
     command('cd box')
     command('pwd')

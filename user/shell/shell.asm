@@ -135,18 +135,14 @@ cmd_alias:
 cmd_history:
         call_shell_c shell_history
         ret
-builtin_lookup:
-        mov     rdi,r13
-        call_shell_c shell_builtin
-        mov     r15,rax
-        ret
-
 include 'help.inc'
-
+cmd_help:
+        mov     rdi,rsi
+        call_shell_c shell_help
+        ret
 cmd_pwd:
-        lea     rsi,[current_path]
-        call    write_z
-        jmp     newline
+        call_shell_c shell_pwd
+        ret
 
 cmd_echo:
         mov     rdi,rsi
@@ -165,28 +161,14 @@ shell_error:
         jmp     file_error
 
 cmd_clear:
-        lea     rsi, [formfeed]
-        jmp     write_z
-
+        call_shell_c shell_clear
+        ret
 cmd_exit:
-        call    next_arg
-        xor     edi, edi
-        test    rax, rax
-        jz      shell_exit
-        mov     rsi, rax
-.digit:
-        lodsb
-        test    al, al
-        jz      shell_exit
-        movzx   eax, al
-        sub     eax, '0'
-        cmp     eax, 9
-        ja      command_usage
-        imul    edi, edi, 10
-        add     edi, eax
-        cmp     edi, 255
-        jbe     .digit
-        jmp     command_usage
+        mov     rdi,rsi
+        call_shell_c shell_exit_command
+        ret
+shell_quit:
+        jmp     shell_exit
 
 disconnected:
         xor     edi, edi
@@ -361,83 +343,13 @@ apply_mutation:
 include 'file-commands.inc'
 
 cmd_run:
-        call    next_arg
-        test    rax,rax
-        jz      command_usage
-        cmp     word [rax],'-c'
-        jne     .background_option
-        cmp     byte [rax+2],0
-        je      .console
-.background_option:
-        cmp     word [rax],'-b'
-        jne     .foreground
-        cmp     byte [rax+2],0
-        jne     .foreground
-        call    first_argument
-        jc      command_usage
-        lea     rsi,[first_path]
-        mov     rdx,r12
-        jmp     shell_start_background
-.foreground:
-        call    first_argument.resolve
-        jc      command_usage
-        lea     rsi,[first_path]
-        call    try_script
-        jc      .done
-        xor     r14d,r14d
-        lea     rsi,[first_path]
-        mov     rdx,r12
-        jmp     shell_run_child
-.done:
+        mov     rdi,rsi
+        call_shell_c shell_run
         ret
-.console:
-        call    first_argument
-        jc      command_usage
-        lea     rsi,[first_path]
-        mov     rdx,r12
-        xor     r14d,r14d
-        mov     edi, PROC_SPAWN_FOREGROUND
-        jmp     shell_spawn_and_wait
-
 cmd_notify:
-        mov     r14d,1
-        mov     rdx,rsi
-        lea     rsi,[notify_path]
-shell_run_child:
-        mov     edi, PROC_SPAWN
-shell_spawn_and_wait:
-        mov     eax, SYS_PROCESS
-        syscall
-        test    rax, rax
-        js      file_error
-        mov     rsi, rax
-        mov     edi, PROC_WAIT_BLOCK
-        mov     eax, SYS_PROCESS
-        syscall
-        test    rax, rax
-        jnz     file_error
-        mov     r13, rdx
-        lea     rsi, [exit_status]
-        test    r14d,r14d
-        jz      .report
-        test    r13,r13
-        jle     .report
-        lea     rsi,[notify_handle]
-.report:
-        call    write_z
-        mov     rax, r13
-        test    rax, rax
-        jns     .status
-        lea     rsi, [minus]
-        call    write_z
-        mov     rax, r13
-        neg     rax
-.status:
-        lea     rdi, [decimal]
-        call    format_decimal
-        lea     rsi, [decimal]
-        call    write_z
-        jmp     newline
+        mov     rdi,rsi
+        call_shell_c shell_notify
+        ret
 
 first_argument:
         call    next_arg
@@ -528,6 +440,8 @@ write_bytes:
         pop     r12
         ret
 
+align 4
+shell_visible_count dd (commands_visible_end - commands) / 24
 align 8
 commands:
         dq name_help, cmd_help, help_help
@@ -603,17 +517,13 @@ name_exit       db 'exit', 0
 terminal_path   db '/PROGRAMS/TERM.BIN', 0
 name_notify     db '@notify', 0
 notify_path     db '/sys/@notify', 0
-notify_handle   db 'Notification ID: ', 0
 welcome         db 'KolibriOS64 Shell', 10, 'Type help for commands.', 10, 0
 prompt_text     db '> ', 0
 unknown         db 'Unknown command. Type help.', 10, 0
 usage           db 'Invalid or missing arguments. Type help.', 10, 0
 long_command_error db 'Command exceeds the input limit.',10,0
 operation_error db 'Operation failed.', 10, 0
-exit_status     db 'Exit status: ', 0
-minus           db '-', 0
 name_alias      db 'alias',0
-formfeed        db 12, 0
 lf              db 10, 0
 
 include '../common/decimal.inc'

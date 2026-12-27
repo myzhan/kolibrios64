@@ -14,11 +14,15 @@ typedef struct { char name[256], value[256]; } Alias;
 extern const Builtin commands[];
 extern char command[COMMAND_BYTES], current_path[4096];
 extern const char welcome[], prompt_text[], long_command_error[], usage[];
-extern void execute_line(void), try_script(void), load_profile(void), run_named_command(void);
+extern void execute_line(void);
 extern void shell_invoke(Handler target, char *name, char *args);
 extern long shell_read(unsigned char *byte);
 extern void shell_write(const char *text, unsigned count);
 #pragma GCC visibility pop
+
+static void shell_named(char *name, char *args);
+static void shell_profile(void);
+int shell_script(const char *path, int classic);
 
 static Alias shortcuts[ALIAS_COUNT];
 static unsigned shortcut_count;
@@ -128,7 +132,8 @@ void shell_execute(void)
         const Builtin *b = shell_builtin(a.word);
         const char *expansion = !b && shortcut_count ? alias_search(trim(saved_line)) : 0;
         if (!expansion) {
-            shell_invoke(b ? b->run : run_named_command, a.word, a.rest);
+            if (b) shell_invoke(b->run, a.word, a.rest);
+            else shell_named(a.word, a.rest);
             return;
         }
         if (hops >= shortcut_count) { print("Alias expansion loop.\n"); return; }
@@ -231,9 +236,9 @@ void shell_main(char *args, int classic)
         copy(command, args);
         shell_invoke(execute_line, 0, command);
     } else if (classic) {
-        shell_invoke(try_script, 0, "/AUTOEXEC.CMD");
+        shell_script("/AUTOEXEC.CMD", 1);
     } else {
-        shell_invoke(load_profile, 0, 0);
+        shell_profile();
     }
     for (;;) {
         if (classic) print("CMD>>");
@@ -255,3 +260,5 @@ void shell_main(char *args, int classic)
 #include "process.c"
 
 #include "list.c"
+
+#include "program.c"

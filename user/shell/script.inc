@@ -1,124 +1,39 @@
-load_profile:
-        lea     rsi,[local_profile]
-        call    try_script
-        jc      .done
-        lea     rsi,[root_local_profile]
-        call    try_script
-        jc      .done
-        lea     rsi,[system_profile]
-        call    try_script
-        jc      .done
-        lea     rsi,[root_system_profile]
-        jmp     try_script
-.done:
-        ret
-
-local_profile       db '/k/PROGRAMS/.shell',0
-root_local_profile  db '/PROGRAMS/.shell',0
-system_profile      db '/k/SETTINGS/.shell',0
-root_system_profile db '/SETTINGS/.shell',0
-
-; A bare command resolves in the current directory, then the system directory.
-; An explicit path has no directory fallback.
+; Classic CMD retains its separate IPC launch convention.
+if defined CLASSIC_CMD
 run_named_command:
-        mov     rsi,r13
-        lea     rdi,[first_path]
-        call    canonical_path
-        jc      .unknown
-        call    .exists
-        jnc     .run
-        mov     rsi,r13
-        xor     ecx,ecx
-.bare:
-        mov     al,[rsi+rcx]
-        test    al,al
-        jz      .system
-        cmp     al,'/'
-        je      .unknown
-        cmp     al,':'
-        je      .unknown
-        inc     ecx
-        cmp     ecx,PATH_MAX-5
-        jae     .unknown
-        jmp     .bare
-.system:
-        lea     rdi,[first_path]
-        mov     eax,'/sys'
-        stosd
-        mov     al,'/'
-        stosb
-        call    copy_string
-        call    .exists
-        jnc     .run
-        mov     rsi,r13
-        xor     ecx,ecx
-.program_name:
-        cmp     byte [rsi+rcx],0
-        je      .programs
-        inc     ecx
-        cmp     ecx,PATH_MAX-12
-        jae     .unknown
-        jmp     .program_name
-.programs:
-        lea     rdi,[first_path]
-        mov     rax,'/k/PROGR'
-        stosq
-        mov     eax,'AMS/'
-        stosd
-        call    copy_string
-        call    .exists
-        jnc     .run
-        mov     rsi,r13
-        lea     rdi,[first_path]
-        mov     rax,'/PROGRAM'
-        stosq
-        mov     ax,'S/'
-        stosw
-        call    copy_string
-        call    .exists
-if defined CLASSIC_CMD
-        jnc     .run
-        lea     rdi,[first_path]
-        add     rdi,10
-        mov     rsi,r13
-        call    copy_string
-        lea     rax,[first_path+PATH_MAX-4]
-        cmp     rdi,rax
-        ja      .unknown
-        mov     dword [rdi-1],'.bin'
-        mov     byte [rdi+3],0
-        call    .exists
-end if
-        jc      .unknown
-.run:
-if defined CLASSIC_CMD
-        jmp     classic_launch
-else
-        lea     rsi,[first_path]
-        call    try_script
-        jc      .done
-end if
-        lea     rsi,[first_path]
-        mov     rdx,r12
-        jmp     shell_start_background
-.unknown:
+        mov     rdi,r13
+        mov     esi,1
+        call_shell_c shell_find_program
+        test    eax,eax
+        jnz     classic_launch
         lea     rsi,[unknown]
         jmp     write_z
-.done:
-        ret
-.exists:
-        lea     rdi,[first_path]
-        lea     rsi,[file_info]
+end if
+
+shell_stat:
         mov     eax,SYS_STAT
         syscall
-        test    rax,rax
-        jnz     .no
-        test    byte [file_info+8],DIR_ATTRIBUTE
-        jnz     .no
-        clc
         ret
-.no:
-        stc
+
+; Return the K64 wait result as a SysV pair in RAX and RDX.
+shell_spawn_wait:
+        mov     eax,edx
+        mov     rdx,rsi
+        mov     rsi,rdi
+        mov     edi,PROC_SPAWN
+        test    eax,eax
+        jz      .spawn
+        mov     edi,PROC_SPAWN_FOREGROUND
+.spawn:
+        mov     eax,SYS_PROCESS
+        syscall
+        test    rax,rax
+        js      .done
+        mov     rsi,rax
+        mov     edi,PROC_WAIT_BLOCK
+        mov     eax,SYS_PROCESS
+        syscall
+.done:
         ret
 
 ; Carry distinguishes a handled script from a native program.
