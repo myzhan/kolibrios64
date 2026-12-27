@@ -2,6 +2,7 @@
 // Compile for x86-64 (clang -arch x86_64 on Apple Silicon).
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include "mtdbg.c"
@@ -11,6 +12,10 @@ int evaluate(const char *s,const Symbol *table,Word *value) { return parse(s,tab
 static Byte heap[LIMIT*2];
 static HistoryEntry blocks[2][HISTORY_PER_PAGE];
 static int allocated;
+static const char *file_data;
+static long file_size,file_pos;
+static char large_map[2500000];
+static int fail_alloc;
 unsigned pixels[W*H];
 void draw_text(int x,int y,unsigned ink,const char *s) {
     (void)ink;
@@ -20,6 +25,31 @@ void present(int w,int h) { assert(w==W && h==H); }
 unsigned key_event(void) { return 0x100; }
 long native_call(long n,long a,long b,long c,long d) {
     (void)b; (void)c; (void)d;
+    if (n==4) {
+        if (equal((const char *)a,"map")) file_data=".text\n  0x100400018 main\r\n.debug\n0x52 skipped\n.data\n0x100400100 data\n";
+        else if (equal((const char *)a,"wide")) file_data=large_map;
+        else if (equal((const char *)a,"binary")) file_data="0x7 part\0broken";
+        else if (equal((const char *)a,"empty")) file_data=".debug\n0x1 ignored\n";
+        else return -3;
+        file_size=equal((const char *)a,"binary")?15:strlen(file_data);
+        file_pos=0;
+        return 3;
+    }
+    if (n==7) return file_pos=c==2?file_size:0;
+    if (n==5) {
+        long chunk=file_size-file_pos;
+        if (chunk>32768) chunk=32768;
+        assert(chunk<=c);
+        memcpy((void *)b,file_data+file_pos,chunk);
+        file_pos+=chunk;
+        return chunk;
+    }
+    if (n==6) return 0;
+    if (n==10 && a==49) { free((void *)b); return 0; }
+    if (n==10 && a==48 && b!=4096) {
+        if (fail_alloc && !--fail_alloc) return -2;
+        return (long)malloc(b);
+    }
     if (n==13 && a==57) return (long)heap;
     if (n==10 && a==48) {
         assert(b==4096);
@@ -31,8 +61,7 @@ long native_call(long n,long a,long b,long c,long d) {
 long load_bounded(const char *name,void *dst,Word capacity) {
     const Byte sample[]="K64APP01\x18\0\0\0\x18\0\0\0\0\0\0\0\0\0\0\0"
         "\x48\x83\xe4\xf0\xb8\x01\0\0\0\x0f\x05\xc3";
-    const char names[]=".text\n  0x100400018 main\r\n.debug\n0x52 skipped\n.data\n0x100400100 data\n";
-    assert(capacity>sizeof sample && capacity>sizeof names);
+    assert(capacity>sizeof sample);
     if (equal(name,"bad_flags")) {
         memcpy(dst,sample,sizeof sample);
         ((Byte *)dst)[16]=4;
@@ -43,7 +72,6 @@ long load_bounded(const char *name,void *dst,Word capacity) {
         memcpy(dst,sample,sizeof sample-1);
         return 400;
     }
-    if (equal(name,"map")) { memcpy(dst,names,sizeof names); return sizeof names-1; }
     if (equal(name,"image") || equal(name,"bad")) {
         memcpy(dst,sample,sizeof sample);
         return equal(name,"image") ? sizeof sample-1 : 24;
@@ -82,6 +110,17 @@ int main(int argc,char **argv) {
     assert(evaluate("(((((((((((((((((((((((((((((((((1",symbols,&n)==1);
     assert(evaluate("1+",symbols,&n)==1);
     assert(evaluate("10+()",symbols,&n)==1);
+    char *dest=large_map;
+    for (int i=0;i<70000;++i) dest+=snprintf(dest,large_map+sizeof large_map-dest,"0x%lx sym%d\r\n",0x400000000UL+i,i);
+    run("load-symbols wide");
+    assert(map_end==70004);
+    result("sym69999",0x400000000UL+69999);
+    run("load-symbols missing");
+    run("load-symbols binary");
+    run("load-symbols empty");
+    fail_alloc=2;
+    run("load-symbols map");
+    result("sym69999-sym0",69999);
     run("load-symbols map");
     result("main+4",entry+4);
     result("data-main",0xe8);

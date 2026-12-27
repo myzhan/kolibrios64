@@ -63,7 +63,11 @@ def check(work, bin_dir):
                                     'e2fe 90 31ff 31c0 0f05 49ffc4 c3'))
     manifest['/PROGRAMS/STEP.BIN'] = probe
     sidecar = work / 'scancode.map'
-    sidecar.write_bytes(b'.text\r\n  0x100400018 myentry\r\n')
+    # The last name must still resolve after exceeding the old byte and
+    # entry limits. Keep all register expressions available as well.
+    sidecar.write_bytes(b'.text\r\n'+b''.join(
+        f'0x100400018 generated_label_{i}\r\n'.encode() for i in range(20000))
+        + b'  0x100400018 myentry\r\n')
     manifest['/PROGRAMS/SCANCODE.MAP'] = sidecar
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     with HW['machine'](work, bin_dir, disk, serial=f'file:{serial}'):
@@ -111,6 +115,10 @@ def check(work, bin_dir):
         check_memory(ui, command)
         command('? myentry')
         ui.wait('automatic symbol file', lambda f: log(f, '= 0000000100400018h'))
+        command('load-symbols /missing.map')
+        ui.wait('failed replacement', lambda f: log(f, 'Cannot load map'))
+        command('? myentry-rip')
+        ui.wait('retained map and register aliases', lambda f: log(f, '= 0000000000000000h'))
         command('r rip')
         ui.wait('initial RIP', lambda f: log(f, 'rip = 0000000100400018'))
         command('g')

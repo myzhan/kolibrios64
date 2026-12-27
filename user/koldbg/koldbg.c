@@ -26,8 +26,9 @@ static const struct { const char *name; Byte index,bits,shift; } aliases[]={
     {"eip",0,32,0}
 };
 #define ALIASES (sizeof aliases/sizeof *aliases)
+_Static_assert(18+ALIASES<=REG_ROOM,"register symbol space");
 static Word child, regs[18], last[18];
-static int state, valid, changed, restarting, map_end;
+static int state, valid, changed, restarting;
 static char executable[4096], args[4096], sidecar[4101];
 
 static Byte memory[128];
@@ -165,11 +166,9 @@ static void snapshot(void) {
         return;
     }
     valid=1;
-    map_end=4;
-    while (symbols[map_end].name) ++map_end;
     int end=map_end;
-    for (int i=0;i<18 && end<SYMBOLS;i++) symbols[end++]=(Symbol){names[i],regs[i]};
-    for (unsigned i=0;i<ALIASES && end<SYMBOLS;i++) {
+    for (int i=0;i<18;i++) symbols[end++]=(Symbol){names[i],regs[i]};
+    for (unsigned i=0;i<ALIASES;i++) {
         Word mask=(1ul<<aliases[i].bits)-1;
         Word v=regs[aliases[i].index]>>aliases[i].shift;
         symbols[end++]=(Symbol){aliases[i].name,v&mask};

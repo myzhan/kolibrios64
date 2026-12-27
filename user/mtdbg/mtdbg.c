@@ -20,15 +20,17 @@ enum { W=768,H=464,BG=0x1d272f,LINE=0x00b9a0,INK=0xffffff,
 #else
        LOG=11,
 #endif
-       LIMIT=8*1024*1024, SYMBOLS=2048 };
+       LIMIT=8*1024*1024, MAP_BYTES=64*1024*1024, REG_ROOM=64 };
 typedef struct {
     Word pid;
     char name[32];
     unsigned threads, mode;
 } Task;
 _Static_assert(sizeof(Task)==48 && sizeof(Word)==8, "K64 process layout");
-static Symbol symbols[SYMBOLS+1];
-static char map[131073],path[4096],input[COLS+1];
+// Always leave room for a stopped child's registers and aliases.
+static Symbol basic[4+REG_ROOM+1],*symbols;
+static int map_end;
+static char *map,path[4096],input[COLS+1];
 static char messages[LOG][COLS+1],line[COLS+1];
 static int len,caret,logged,pos,code;
 static Word base,size,entry,offset,following,previous[64];
@@ -64,7 +66,49 @@ static Word little(const Byte *p,int n) {
     while (n) value=(value<<8)|p[--n];
     return value;
 }
+static void release(void *ptr) {
+    if (ptr) native_call(10,49,(long)ptr,0,0);
+}
+
+// Keep the old view alive until a complete replacement has been validated.
+// One open descriptor covers sizing, reads and the EOF check.
+static Byte *read_owned(const char *name,Word limit,Word *length) {
+    long fd=native_call(4,(long)name,0,0,0);
+    if (fd<0) return 0;
+    long n=native_call(7,fd,0,2,0);
+    Byte *data=0;
+    if (n<=0 || (Word)n>limit || native_call(7,fd,0,0,0)) goto done;
+    long storage=native_call(10,48,n+1,0,0);
+    if (storage<=0) goto done;
+    data=(Byte *)storage;
+    long used=0;
+    for (;;) {
+        long got=native_call(5,fd,(long)(data+used),n+1-used,0);
+        if (got<0 || got>n-used || (!got && used<n)) {
+            release(data);
+            data=0;
+            break;
+        }
+        if (!got) {
+            data[n]=0;
+            *length=n;
+            break;
+        }
+        used+=got;
+    }
+done:
+    native_call(6,fd,0,0,0);
+    return data;
+}
+
 static void builtins(void) {
+    if (map) {
+        release(map);
+        release(symbols);
+        map=0;
+    }
+    symbols=basic;
+    map_end=4;
     symbols[0]=(Symbol){"base",base};
     symbols[1]=(Symbol){"entry",entry};
     symbols[2]=(Symbol){"size",size};
@@ -104,12 +148,24 @@ static void load_image(const char *name) {
 }
 static char *spaces(char *s) { while (*s==' ' || *s=='\t') ++s; return s; }
 static void load_map(const char *name) {
-    symbols[4].name=0;
-    long n=load_bounded(name,map,sizeof map-1);
-    if (n<=0) { log_line("Cannot load map (limit 128 KiB)."); return; }
-    map[n]=0;
+    Word n;
+    char *text=(char *)read_owned(name,MAP_BYTES,&n);
+    if (!text) { log_line("Cannot load map (limit 64 MiB)."); return; }
+    // Count candidate rows before inserting terminators. An embedded NUL
+    // would otherwise silently truncate a binary or damaged map.
+    Word rows=0;
+    for (char *p=text;p<text+n;) {
+        char *s=spaces(p);
+        if (s[0]=='0' && s[1]=='x') ++rows;
+        while (*p && *p!='\n' && *p!='\r') ++p;
+        if (p<text+n && !*p) { release(text); log_line("Invalid map file."); return; }
+        ++p;
+    }
+    long storage=native_call(10,48,(rows+4+REG_ROOM+1)*sizeof(Symbol),0,0);
+    if (storage<=0) { release(text); log_line("Insufficient memory for symbols."); return; }
+    Symbol *next=(Symbol *)storage;
     int section=1,count=4;
-    for (char *p=map; *p && count<SYMBOLS;) {
+    for (char *p=text; *p;) {
         char *s=spaces(p);
         while (*p && *p!='\n' && *p!='\r') p++;
         if (*p) *p++=0;
@@ -134,9 +190,20 @@ static void load_map(const char *name) {
             char *q=s;
             while (*q && *q!=' ' && *q!='\t') ++q;
             *q=0;
-            if (*s) symbols[count++]=(Symbol){s,v};
+            if (*s) next[count++]=(Symbol){s,v};
         }
     }
+    if (count==4) {
+        release(next);
+        release(text);
+        log_line("No symbols found.");
+        return;
+    }
+    builtins();
+    for (int i=0;i<4;i++) next[i]=basic[i];
+    map=text;
+    symbols=next;
+    map_end=count;
     symbols[count].name=0;
     begin("Symbols loaded: "); number(count-4); log_line(line);
 }
