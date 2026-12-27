@@ -47,3 +47,21 @@ memset:
         ret
 include '../kpack/encode.inc'
 include 'cli.inc'
+
+; Patch locations travel with the loader. No instruction offsets are
+; duplicated in the C encoder and none of the loader executes in K64.
+align 4
+kernel_loader:
+        dd classic.loader_size
+        dd classic.loader_patch1+1-classic.loader_start
+        dd classic.loader_patch1+6-classic.loader_start
+        dd classic.loader_patch2+4-classic.loader_start
+        dd classic.loader_patch3+2-classic.loader_start
+        dd classic.loader_patch4+1-classic.loader_start
+        dd classic.loader_patch5-1-classic.loader_start
+namespace classic
+use32
+org 0x280000
+include 'loader.inc'
+end namespace
+use64

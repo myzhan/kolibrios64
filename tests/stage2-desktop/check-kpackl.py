@@ -32,8 +32,8 @@ static int copy(const char *source,const char *output) {
 int main(void) {
 '''
     for i, (name, data) in enumerate(inputs.items()):
-        key = f'/s{i}.dat'
-        path = work/key[1:]
+        key = str(Path(name).parent/f's{i}.dat')
+        path = work/Path(key).name
         path.write_bytes(data)
         files[key] = path
         code += f'    if(copy("{key}","{name}")) return {i+1};\n'
