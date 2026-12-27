@@ -29,10 +29,14 @@ start:
         syscall
         ud2
 
-; C output contains backend/flags, host size and preview ticks.
+; Both queries return the primary result in RAX and three extra words.
+query_dp_link:
+        mov     esi,DISPLAY_DP_LINK
+        jmp     display_request
 query_display:
+        mov     esi,DISPLAY_QUERY
+display_request:
         mov     r10,rdi
-        xor     esi,esi
         mov     edi,SYSTEM_DISPLAY_MODE
         mov     eax,SYS_SYSTEM
         syscall

@@ -55,6 +55,7 @@ include 'canvas.inc'
 include 'scanout.inc'
 include 'gop-update.inc'
 include '../drivers/video/virtio-gpu.inc'
+include '../drivers/video/intel-cfl.inc'
 include 'display-mode.inc'
 end if
 include 'data.inc'

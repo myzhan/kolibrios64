@@ -51,6 +51,8 @@ video_display_mode:
         mov     rax,[r12+CPU_FRAME_RSI]
         test    rax,rax
         jz      .query
+        cmp     rax,DISPLAY_DP_LINK
+        je      .link
         cmp     rax,DISPLAY_LIMIT_GET
         je      .limits
         cmp     rax,DISPLAY_LIMIT_SET
@@ -269,6 +271,9 @@ video_display_mode:
         jz      .notready
         mov     ecx,[video_gop_height]
         mov     edx,DISPLAY_GOP
+        cmp     byte [cfl_active],0
+        je      .result
+        or      edx,DISPLAY_INTEL_DP
 .result:
         cmp     dword [video_follow_output],0
         je      .packed
@@ -279,6 +284,24 @@ video_display_mode:
         mov     [r12+CPU_FRAME_RDX],rdx
         mov     [r12+CPU_FRAME_R8],r8
         mov     [r12+CPU_FRAME_R9],r9
+        jmp     .out
+.link:
+        call    cfl_frame
+        test    eax,eax
+        jz      .unsupported
+        shl     rdx,32
+        movzx   eax,byte [cfl_recovered]
+        shl     eax,3
+        or      al,[cfl_phase]
+        shl     eax,3
+        or      eax,[cfl_sink]
+        or      rdx,rax
+        mov     [r12+CPU_FRAME_R9],rdx
+        mov     edx,[cfl_port]
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     edx,[cfl_clock]
+        mov     [r12+CPU_FRAME_R8],rdx
+        mov     eax,[cfl_refresh]
         jmp     .out
 .unsupported:
         mov     eax,VIDEO_ENOTSUP

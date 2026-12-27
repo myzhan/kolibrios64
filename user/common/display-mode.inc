@@ -22,6 +22,14 @@ DISPLAY_LIMIT_SET = 5
 ; axis, 0xffff preserves it. Read the result with SYSTEM_SCREEN_INFO.
 DISPLAY_LOGICAL_SET = 6
 DISPLAY_LOGICAL_FOLLOW = 7     ; RDX zero, follow effective scanout until next SET
+; Coffee Lake SST. RAX millihertz, RDX bytes port/lanes/bpc/pipe,
+; R8 symbol clock kHz, R9 bytes link flags/rev/max rate/max lanes
+; and live frame counter in bits 63:32. Link flags 1 caps, 2 matching
+; rate and lane count, 4 all lanes locked and aligned. Bits 3..5 are
+; 0 monitoring, 1 unplugged, 2 checking, 3 clock recovery, 4 channel
+; equalization, 5 verification, 6 error. Bit 6 indicates retraining success.
+DISPLAY_DP_LINK = 8
+DISPLAY_INTEL_DP = 0x1000
 DISPLAY_FOLLOWING = 0x800
 DISPLAY_LOGICAL_MIN_WIDTH = 800
 DISPLAY_LOGICAL_MIN_HEIGHT = 480

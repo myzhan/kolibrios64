@@ -19,7 +19,7 @@ CANVAS_WIDTH, CANVAS_HEIGHT = 1024, 768
 
 
 def build_loader(art, bin_dir, preferred=None, rgbx=False, reject_4k=False,
-                 bad_edid=False, discovered=False):
+                 bad_edid=False, discovered=False, cta=None, masks=False):
     tree = art / 'source'
     shutil.copytree(REPO / 'kernel', tree, dirs_exist_ok=True)
     boot = tree / 'boot/bootx64.asm'
@@ -32,6 +32,16 @@ def build_loader(art, bin_dir, preferred=None, rgbx=False, reject_4k=False,
         edid[56], edid[58] = width & 255, (width >> 8) << 4
         edid[59], edid[61] = height & 255, (height >> 8) << 4
         edid[-1] = (-sum(edid) + int(bad_edid)) & 255
+        if cta:
+            edid[54:72] = bytes(18)
+            edid[126] = 1
+            edid[127] = -sum(edid[:127]) & 255
+            extension = bytearray(128)
+            extension[:6] = bytes((2, 3, 6, 0, 0x41, 97))
+            if cta == 'overrun':
+                extension[4] = 0x5f
+            extension[127] = (-sum(extension) + int(cta == 'corrupt')) & 255
+            edid.extend(extension[:64] if cta == 'short' else extension)
         fixture = 'fixture_edid: db ' + ','.join(str(value) for value in edid)
         if discovered:
             original = '''        fstcall qword [r10 + EFI_BOOT_SERVICES.HandleProtocol], \\
@@ -44,14 +54,34 @@ def build_loader(art, bin_dir, preferred=None, rgbx=False, reject_4k=False,
         mov     [gop_edid_interface], rax
         xor     eax, eax
 .fixture_edid_status:'''
-            fixture += '\nalign 8\nfixture_edid_interface: dd 128, 0\n                        dq fixture_edid'
+            fixture += f'\nalign 8\nfixture_edid_interface: dd {len(edid)}, 0\n                        dq fixture_edid'
         else:
             original = '        fstcall gop_read_preferred'
-            replacement = '        lea     rcx, [fixture_edid]\n        call    gop_parse_edid'
+            replacement = f'        lea     rcx, [fixture_edid]\n        mov     edx,{len(edid)}\n        call    gop_parse_edid'
         if source.count(original) != 1:
             raise ValueError('missing EDID fixture anchor')
         source = source.replace(original, replacement)
         source = source.replace('gop_edid_guid:', fixture + '\ngop_edid_guid:')
+    if masks:
+        # Supply a private copy, without changing firmware-owned mode tables.
+        original = 'proc gop_pixel_format\n'
+        assert source.count(original) == 1
+        source = source.replace(original, original + """        push    rcx
+        sub     rsp,40
+        mov     rcx,rsp
+        mov     dword [rcx+EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelFormat],2
+        lea     rax,[rcx+EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelInformation]
+        mov     dword [rax],0xff0000
+        mov     dword [rax+4],0xff00
+        mov     dword [rax+8],0xff
+        mov     dword [rax+12],0xff000000
+        call    test_pixel_format
+        add     rsp,40
+        pop     rcx
+        ret
+endp
+proc test_pixel_format
+""")
     if rgbx:
         original = '        mov     [gop_format], eax'
         if source.count(original) != 1:
@@ -101,6 +131,13 @@ def compare(ppm, wallpaper, size, rgbx, policy='fit'):
     right_margin = bytes((width - left - fit_width) * 3)
     black_row = bytes(width * 3)
     source_columns = [column * CANVAS_WIDTH // fit_width for column in range(fit_width)]
+    # The CPU load changes between frames. Check both colours and the
+    # fill direction while accepting any transition at a logical row.
+    meter_left = left + (973 * fit_width + 1023) // 1024
+    meter_right = left + (980 * fit_width + 1023) // 1024
+    meter = [bytes.fromhex(c) for c in ('b02326', '3cb05c')]
+    meter = [(c[::-1] if rgbx else c) * (meter_right - meter_left) for c in meter]
+    busy = False
     # Ignore moving clock digits and the cursor sprite. Both are layered
     # onto the source canvas and have independent desktop checks.
     for row in range(height):
@@ -113,9 +150,18 @@ def compare(ppm, wallpaper, size, rgbx, policy='fit'):
         if (screen_row[:left * 3] != left_margin
                 or screen_row[(left + fit_width) * 3:] != right_margin):
             return False
+        if 743 <= source_y < 765:
+            stripe = screen_row[3*meter_left:3*meter_right]
+            if not busy and stripe == meter[1]:
+                if (row - top - 1) * CANVAS_HEIGHT // fit_height == source_y:
+                    return False
+                busy = True
+            if stripe != meter[int(busy)]:
+                return False
         texture_row = source_y * CANVAS_WIDTH * 4
         for column, source_x in enumerate(source_columns, left):
-            if (750 <= source_y <= 758 and 987 <= source_x < 1017
+            if (743 <= source_y < 765 and 973 <= source_x < 980
+                    or 750 <= source_y <= 758 and 987 <= source_x < 1017
                     or 387 <= source_y < 405 and 517 <= source_x < 529):
                 continue
             start = texture_row + source_x * 4
@@ -285,11 +331,11 @@ def check(art, bin_dir):
     wide = wide_desktop(wallpaper)
     ramdisk = REPO / 'build/fs-v1/disk-desktop.img'
     def verify(label, size, *, preferred=None, rgbx=False, firmware_mode=None,
-               reject_4k=False, bad_edid=False, discovered=False, firmware_edid=True):
+               reject_4k=False, bad_edid=False, discovered=False, firmware_edid=True, cta=None, masks=False):
         case = art/label
         loader = bin_dir
         if preferred or rgbx or reject_4k:
-            loader = build_loader(case, bin_dir, preferred, rgbx, reject_4k, bad_edid, discovered)
+            loader = build_loader(case, bin_dir, preferred, rgbx, reject_4k, bad_edid, discovered, cta, masks)
         options = {}
         if firmware_mode:
             width, height = firmware_mode
@@ -319,6 +365,11 @@ def check(art, bin_dir):
             workers.submit(verify, 'wide-rgbx-handover', (1920, 1080), preferred=(1920, 1080), rgbx=True),
             workers.submit(verify, 'uhd-edid', (3840, 2160),
                            preferred=(3840, 2160), firmware_mode=(3840, 2160)),
+            workers.submit(verify, 'cta-uhd-masks', (3840, 2160), preferred=(3840, 2160),
+                           firmware_mode=(1920, 1080), cta='valid', masks=True),
+            *(workers.submit(verify, 'cta-' + kind, (2048, 1536), preferred=(3840, 2160),
+                             firmware_mode=(2048, 1536), cta=kind)
+              for kind in ('short', 'corrupt', 'overrun')),
             workers.submit(verify, 'tall-edid', (3200, 2400),
                            preferred=(3200, 2400), firmware_mode=(3840, 2160)),
             workers.submit(verify, 'setmode-fallback', (2048, 1536), preferred=(3840, 2160),

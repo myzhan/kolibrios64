@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Exercise Coffee Lake DP via a simulated register file and a real 4K GOP."""
+import argparse
+import array
+import io
+import struct
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+from types import SimpleNamespace
+import wave
+
+from fixture_manifest import fixture_manifest
+
+HERE = Path(__file__).resolve().parent
+nec = runpy.run_path(str(HERE / 'check-nec8-image.py'))
+hw = nec['HW']
+ROOT = hw['REPO']
+DRIVER = 'drivers/video/intel-cfl.inc'
+builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
+
+
+def edid_fixtures():
+    def block(*data):
+        return bytes(data).ljust(127, b'\0') + bytes([-sum(data) & 255])
+
+    def base(count):
+        return block(0, *([255] * 6), 0, *([0] * 10), 1, 4, *([0] * 106), count)
+
+    def emit(name, *blocks):
+        return name + ':\n' + ''.join('        db ' + ','.join(map(str, b)) + '\n'
+                                      for b in blocks)
+
+    def displayid(version, payload, *, bad_sum=False):
+        section = bytes([version, len(payload), 3, 0]) + payload
+        assert len(payload) <= 121
+        # Always fix the outer EDID checksum, even for a bad inner checksum.
+        return block(0x70, *section, (-sum(section) + bad_sum) & 255)
+
+    embedded = bytes([0x81, 0, 4, 0x23, 9, 4, 1])
+    bad_sections = (
+        displayid(0x20, embedded, bad_sum=True),
+        displayid(0x30, embedded),                           # unknown version
+        displayid(0x13, bytes([0x7f, 0, 4, 0x23, 9, 4, 1])),  # unrelated block
+        displayid(0x20, bytes([0x81, 0, 4, 0x23, 9, 2, 1])),  # 44.1 kHz only
+        displayid(0x20, embedded + bytes([0x81, 0])),        # partial header
+        displayid(0x20, embedded + bytes([0x7f, 0, 1])),     # exceeds section
+        displayid(0x13, embedded + bytes([0x81, 0, 1, 0x41])),  # CTA overrun
+        displayid(0x20, bytes([0x81, 0, 3, 0x23, 9, 4, 1, 0, 0])),
+        block(0x70, 0x20, 122, 3, 0, *embedded),            # no inner sum space
+    )
+    # End the last SAD exactly before the inner checksum at offset 126.
+    full = bytes([0x7f, 0, 106]) + bytes(106) + bytes([0x81, 0, 2, 0x41, 16]) + embedded
+    stereo = block(2, 3, 8, 0, 0x23, 9, 4, 1)
+    corrupt = bytearray(stereo)
+    corrupt[-1] ^= 1
+    return (
+        emit('fixture_single', base(1), stereo)
+        + emit('fixture_displayid13', base(1), displayid(0x13, embedded))
+        + emit('fixture_displayid_bad', base(len(bad_sections)), *bad_sections)
+        + emit('fixture_displayid20', base(2), bad_sections[0], displayid(0x20, full))
+        + emit('fixture_empty', base(0))
+        + emit('fixture_basic', base(1), block(2, 3, 0, 0x40))
+        + emit('fixture_multi', base(7),
+               block(0xf0, 2, 2, 2, 2, 2, 2),               # block map
+               block(2, 3, 14, 0, 0x29, 8, 4, 1, 9, 2, 1, 9, 4, 2),
+               corrupt,                                      # checksum failure
+               block(2, 3, 9, 0x40, 0x23, 9, 4, 1, 0x42),  # overrun after LPCM
+               block(2, 3, 9, 0, 0x24, 9, 4, 1, 0),         # partial second SAD
+               block(2, 3, 13, 0, 0x41, 16, 0x26, 17, 4, 1, 15, 7, 7),
+               stereo)
+        + emit('fixture_invalid', base(5),
+               block(2, 3, 128, 0x40), block(2, 3, 3, 0x40),
+               block(2, 3, 8, 0, 0x23, 0x89, 4, 1),
+               block(2, 3, 8, 0, 0x23, 9, 0x84, 1),
+               block(2, 3, 8, 0, 0x23, 9, 4, 0x81))
+        + emit('fixture_max', base(255))
+        + '        repeat 255\n        db 0x70, 126 dup 0, 0x90\n        end repeat\n'
+    )
+
+
+@contextmanager
+def machine(art, output, disk):
+    # Use the common USB-only launcher for both FIFO and socket monitors.
+    launcher = hw['launcher']
+    esp = launcher['make_esp'](str(art), str(output))
+    shutil.copyfile(disk, Path(esp) / 'EFI/RAMDISK.IMG')
+    cfg = SimpleNamespace(qemu='qemu-system-x86_64', cpu='qemu64,+popcnt', mem=256,
+                          smp=4, disk=None, desktop=True, display='none', hold_power=True, pcm_device='hda',
+                          pcm_audio=f'wav,path={art / "stereo.wav"},out.frequency=48000')
+    cmd = launcher['qemu_argv'](cfg, str(art), esp, machine='q35')
+    cmd[cmd.index('virtio-vga,xres=2048,yres=1536')] = 'VGA,vgamem_mb=64,xres=3840,yres=2160'
+    with (art / 'qemu.log').open('w') as log:
+        proc = subprocess.Popen(cmd, cwd=art, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            yield
+        finally:
+            hw['stop_qemu'](proc)
+
+
+def check(work, bin_dir):
+    driver = (ROOT / 'kernel' / DRIVER).read_text()
+    audio_path = 'drivers/audio/hda-dp.inc'
+    audio = (ROOT / 'kernel' / audio_path).read_text()
+    hda_path = 'drivers/audio/hda.inc'
+    hda = (ROOT / 'kernel' / hda_path).read_text()
+    simulated = driver.replace('call    pci_cfg_read', 'call    fixture_cfl_cfg')
+    edits = [
+        (audio_path, audio, audio.replace('[irq_tick_count]', '[fixture_time]')),
+        (DRIVER, driver, simulated),
+        (DRIVER, 'call    vmm_map_mmio', 'call    fixture_cfl_map'),
+        (DRIVER, 'call    vmm_unmap_page', 'dec     dword [fixture_mapped]'),
+        (DRIVER, 'call    cfl_match_pipe', 'lea     r14, [fixture_regs]\n        call    cfl_match_pipe'),
+        (DRIVER, 'mov     [rsi], r13d', 'call    fixture_cfl_aux'),
+        ('drivers/video/intel-cfl-link.inc', 'mov     rax, [irq_tick_count]\n        cmp',
+         'mov     rax, [fixture_time]\n        cmp'),
+        ('drivers/video/intel-cfl-link.inc', 'mov     [rdi + CFL_TP], eax\n        mov     eax, [rdi + CFL_TP]\n        mov     ebp, 16',
+         'mov     [rdi + CFL_TP], eax\n        or      dword [rdi], 0x80\n        mov     ebp, 16'),
+        # Use RAM for WALLCLK and W1C only during early register tests.
+        # Afterwards drive QEMU's HDA DMA with the unmodified VMODE binary.
+        (hda_path, hda, hda.replace('mov     rax,HDA_MMIO', '''mov     rax,HDA_MMIO
+        cmp     byte [fixture_in_test],0
+        je      @f
+        lea     rax,[fixture_regs]
+@@:''')),
+        (hda_path, 'mov     byte [rdx+3],1ch', '''mov     byte [rdx+3],1ch
+        cmp     byte [fixture_in_test],0
+        je      @f
+        mov     byte [rdx+3],0
+@@:'''),
+        ('drivers/audio/volume.inc', 'call    app_copy_from_user', 'call    fixture_dp_copy'),
+        # cfl_init runs before desktop_start_timer. Check the delay request
+        # in the codec model without relying on the inactive LAPIC timer.
+        ('drivers/audio/hda-output.inc', 'jmp     pcm_io_delay', 'jmp     fixture_dp_settle'),
+        ('drivers/audio/hda-codec.inc', 'hda_verb:', '''hda_verb:
+        cmp     byte [fixture_in_test],0
+        jne     fixture_dp_verb'''),
+        (DRIVER, 'cfl_init:', (HERE / 'intel-dp-route-fixture.inc').read_text()
+         + (HERE / 'intel-dp-audio-fixture.inc').read_text()
+         + (HERE / 'intel-dp-pcm-fixture.inc').read_text()
+         + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
+        ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
+fixture_in_test db 0
+fixture_requests db 0
+fixture_controls:
+fixture_vendor db 0x10
+fixture_index db 0x22
+fixture_ctl db 0x45
+fixture_xmit db 0xc0
+fixture_mux db 0
+fixture_tag db 0x52
+fixture_format dw 0x4011
+fixture_channels db 5
+fixture_digital db 0xa1
+fixture_slots db 0x70,0x60,0x50,0x40,0x30,0x20,0x10,0
+fixture_packet db 1,2,3,4,5,6,7,8,9,10,11,12,13,14
+fixture_original rb 32
+fixture_fail_verb dd 0
+fixture_fail_skip db 0
+fixture_fail_mode db 0
+fixture_hits db 0
+fixture_fixed db 0
+fixture_bind_writes dd 0
+fixture_settled db 0
+fixture_bad_format db 0
+fixture_dp_wcap dd 0x40060d
+fixture_dp_gain dw 0x8582
+fixture_dp_fault db 0
+fixture_dp_sets db 0
+fixture_dp_power dq 0
+fixture_dp_power_order dd 0
+fixture_dp_power_fault db 0
+fixture_analog_fail db 0
+fixture_analog_tag db 0
+fixture_copies dd 0
+fixture_sample dd 0x76541234
+fixture_pin db 5
+fixture_cvt db 2
+fixture_sel db 1
+fixture_mot db 0
+fixture_segment db 0
+fixture_nack db 0
+fixture_segments dd 0
+fixture_aborts dd 0
+fixture_reads dd 0
+fixture_short dd -1
+fixture_offset dd 0
+fixture_data dq fixture_single
+''' + edid_fixtures() + '''
+fixture_mapped dd 0
+fixture_fail_at dd 0
+fixture_lock dd 0
+align 4096
+fixture_time dq 0
+fixture_error dd 0
+fixture_writes dd 0
+fixture_reject db 0
+fixture_pattern db 0
+fixture_regs rb 0xc5000'''),
+        ('desktop/desktop.inc', 'call    cfl_init', 'call    fixture_cfl'),
+        ('drivers/video/gop-framebuffer.inc', '        jmp     video_gop_present\n.out:',
+         '        cmp     byte [fixture_in_test], 0\n        je      video_gop_present\n.out:'),
+    ]
+    output = hw['fixture_kernel'](work, bin_dir, edits)
+    fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
+    assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
+    subprocess.run([assembler, "-iInclude 'fasm2.inc'", '-iK64_GOP_4K = 1',
+                    ROOT / 'kernel/boot/bootx64.asm', output / 'BOOTX64.EFI'],
+                   env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
+    files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    manifest = {f'/PROGRAMS/{p}.BIN': files[f'/PROGRAMS/{p}.BIN']
+                for p in ('LAUNCHER', 'TERM', 'HWPROBE', 'VMODE')}
+    auto = work / 'autorun.dat'
+    auto.write_text('/PROGRAMS/TERM.BIN "--exec /programs/hwprobe.bin --audio" 0\n')
+    manifest['/SETTINGS/AUTORUN.DAT'] = auto
+    disk = work / 'desktop.img'
+    disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
+    art = work / 'guest'
+    serial = art / 'serial.log'
+    report = nec['report_probe']([
+        (0, 'HWPROBE  CPU 4/4 online'),
+        (1, 'Output   3840x2160  32bpp BGRX  pitch 15360 B  GOP  DP-B 60.000Hz'),
+        (2, 'Desktop  1024x768  32bpp BGRX  pitch 4096 B  540MHz x4 RESTORED VMODE F8'),
+        (4, 'HDA codec 1AF4:0012 CAD=0 OUT=03 HP=00 LINE=00 AUTO=00 DP 48k stereo'),
+    ])
+    with machine(art, output, disk):
+        def probe(ppm):
+            log = serial.read_bytes() if serial.exists() else b''
+            if b'CFL-REGISTERS-FAIL' in log:
+                raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
+            return b'CFL-REGISTERS-OK' in log and report(ppm)
+        hw['wait_frame'](art, 'report', probe)
+    auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')
+    disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
+    panel = nec['viewport_probe']([
+        (138, 'Intel DP-B   Pipe A   8 bpc', '326684', 'f0f0f0'),
+        (164, 'Refresh: 60.000 Hz', '121212', 'f0f0f0'),
+        (190, 'Link: 540 MHz x4', '121212', 'f0f0f0'),
+        (216, 'Link retrained and locked', '326684', 'f0f0f0'),
+        (242, 'Frame counter: 0', '121212', 'f0f0f0'),
+        (268, 'F7 DP audio: off', '121212', 'f0f0f0'),
+    ], [(196, 132)])
+    art = work / 'panel'
+    with machine(art, output, disk):
+        # The physical Intel codec is unavailable in QEMU. Seed just the
+        # ready indication for VMODE, then verify the stereo DMA output.
+        ready = nec['viewport_probe']([
+            (268, 'F7 DP audio: stereo 48 kHz', '326684', 'f0f0f0'),
+        ], [(196, 132)])
+        hw['wait_frame'](art, 'vmode', ready)
+        hw['monitor'](art, 'sendkey f8 40')
+        done = nec['viewport_probe']([
+            (293, 'F8  Repeat left / right test', '121212', 'e2e4e8'),
+        ], [(204, 132)])
+        hw['wait_frame'](art, 'played', done)
+        hw['monitor'](art, 'sendkey f7 40')
+        hw['wait_frame'](art, 'disabled', panel)
+        # The modeled codec exists only during the register tests. The
+        # live VM has no physical CNP HDA, so F7 must report and recover.
+        hw['monitor'](art, 'sendkey f7 40')
+        unavailable = nec['viewport_probe']([
+            (268, 'F7 DP audio: HDA unavailable', 'b63a47', 'f0f0f0'),
+        ], [(196, 132)])
+        hw['wait_frame'](art, 'audio-unavailable', unavailable)
+        hw['monitor'](art, 'sendkey f7 40')
+        hw['wait_frame'](art, 'audio-off', panel)
+    # On monitor shutdown QEMU may leave the RIFF length fields unset.
+    payload = bytearray((art / 'stereo.wav').read_bytes())
+    if payload[:8] == b'RIFF\0\0\0\0' and payload[36:44] == b'data\0\0\0\0':
+        struct.pack_into('<I', payload, 4, len(payload)-8)
+        struct.pack_into('<I', payload, 40, len(payload)-44)
+    with wave.open(io.BytesIO(payload), 'rb') as capture:
+        assert (capture.getnchannels(), capture.getframerate(), capture.getsampwidth()) == (2, 48000, 2)
+        raw = array.array('h', capture.readframes(capture.getnframes()))
+    end = -1
+    for side in range(2):
+        samples = raw[side::2]
+        # System gain applies before DMA. Measure duration relative to
+        # the captured peak, independently of the gain curve.
+        peak = max(map(abs, samples), default=0)
+        assert peak >= 100, (side, peak)
+        active = [i for i, value in enumerate(samples) if abs(value) > peak // 16]
+        assert len(active) > 13500 and active[0] > end, (side, len(active), active[:1], end)
+        end = active[-1]
+        crossings = [i for i in range(active[0], end) if samples[i] <= 0 < samples[i+1]]
+        assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
+    print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
+    print('PASS simulated Coffee Lake DP, fallback, AUX, hotplug, retraining, multi-block EDID, '
+          'DDC segments, malformed CTA, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
+          'DP route, format, packet, '
+          'amp readback and restore, lost responses, '
+          'analog priority, DP-only PCM, '
+          'first sample, disconnect, capture rejection, rollback and route changes, '
+          'frame pacing and 4K HWPROBE and VMODE pixels')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    parser.add_argument('--work-dir', type=Path, default=Path('/tmp'))
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='k64-cfl.', dir=args.work_dir.resolve()) as tmp:
+        check(Path(tmp), args.bin_dir.resolve())

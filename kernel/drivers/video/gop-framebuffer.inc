@@ -171,7 +171,8 @@ end if
         mov     r11d, dword [r12 + VIDEO_BOOTINFO.gop_pixel_format]
 
 if defined K64_RUNTIME
-        mov     eax, dword [r12 + VIDEO_BOOTINFO.gop_framebuffer_addr]
+        mov     rax, [r12 + VIDEO_BOOTINFO.gop_framebuffer_addr]
+        mov     [video_gop_pa], rax
         and     eax, VIDEO_PAGE_SIZE-1
         mov     rcx, VIDEO_GOP_VA
         add     rax, rcx
@@ -234,9 +235,25 @@ video_gop_pump:
         jne     .out
         cmp     byte [video_gpu_dirty], 0
         je      .out
+        ; A new hardware frame lets us present early. Keep the timer
+        ; deadline for a stalled frame counter or an unsupported route.
+        cmp     byte [cfl_active], 0
+        je      .timer
+        sub     rsp, 40
+        call    cfl_frame
+        add     rsp, 40
+        test    eax, eax
+        jz      .timer
+        cmp     edx, [cfl_last_frame]
+        je      .timer
+        mov     [cfl_last_frame], edx
+        mov     rax, [irq_tick_count]
+        jmp     .present
+.timer:
         mov     rax, [irq_tick_count]
         cmp     rax, [video_gop_next_frame]
         jb      .out
+.present:
         add     rax, 3
         mov     [video_gop_next_frame], rax
         mov     byte [video_gpu_dirty], 0

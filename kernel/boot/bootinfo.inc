@@ -55,7 +55,11 @@ K64BOOTINFO_FLAG_RAMDISK_SPLIT = 0x40 ; reserved qwords hold tail extent address
 K64BOOTINFO_FLAG_KNOWN       = 0x7F
 K64_RAMDISK_SPLIT_BYTES      = 36 * 1024 * 1024
 K64_RAMDISK_CHUNK_BYTES = 4 * 1024 * 1024
-K64_BOOT_RAMDISK_MAX         = 0x4000000
+; Image size selects the tail layout without changing BootInfo v1.
+; All previously valid split disks keep their 4 MiB boundaries.
+K64_RAMDISK_SMALL_LIMIT = 64 * 1024 * 1024
+K64_RAMDISK_LARGE_CHUNK = 8 * 1024 * 1024
+K64_BOOT_RAMDISK_MAX         = 92 * 1024 * 1024
 
 ; Size of the UEFI EFI_MEMORY_DESCRIPTOR that memmap_addr points to:
 ; Type(4) Pad(4) PhysicalStart(8) VirtualStart(8) NumberOfPages(8)
@@ -96,7 +100,7 @@ struct K64BOOTINFO
         initramfs_size       dq ? ; optional size in bytes
 
         efi_reset_system     dq ? ; optional runtime entry, never a boot service
-        reserved             rq 7 ; up to seven 4 MiB tail extents with RAMDISK_SPLIT, unused slots zero
+        reserved             rq 7 ; up to seven 4 or 8 MiB tail extents with RAMDISK_SPLIT, unused slots zero
 ends
 
 ; the layout above must stay 8-byte aligned and stable within the version

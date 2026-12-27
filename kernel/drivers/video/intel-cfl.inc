@@ -1,0 +1,477 @@
+; Coffee Lake display engine, external DisplayPort SST. Adopt the running
+; Gen9 pipe only when its linear primary plane is the EFI framebuffer.
+; BAR0 is the register window, BAR2 the CPU aperture into the GGTT.
+; Retain firmware timing, DPLL, power requests, translation tables and GGTT.
+CFL_MMIO = 0xffffc0002c000000
+assert VIDEO_GOP_LIMIT <= CFL_MMIO
+assert CFL_MMIO + 0xc5000 <= GPU_PIXELS_VA
+CFL_IGD = 0x80001000                    ; 00:02.0
+CFL_PW = 0x45404                        ; HSW_PWR_WELL_CTL2 state bits
+CFL_DPLL1 = 0x6c058
+CFL_DPLL2 = 0x6c05c
+CFL_DPLL_STATUS = 0x6c060
+CFL_DDI_BUF = 0x64000
+CFL_AUX = CFL_DDI_BUF + 0x10
+CFL_WELLS = (1 shl 28) or (1 shl 30)     ; PW1 and PW2
+
+; Only pages containing the hardware state consumed below.
+cfl_pages db 0x45,0x60,0x61,0x62,0x64,0x65,0x6c,0x70,0x71,0x72,0xc4
+CFL_PAGE_COUNT = $ - cfl_pages
+; Coffee Lake S/H/U, including desktop GT2 on the 9100T.
+cfl_ids dw 0x3e90,0x3e91,0x3e92,0x3e93,0x3e94,0x3e96,0x3e98,0x3e99
+        dw 0x3e9a,0x3e9b,0x3e9c,0x3ea5,0x3ea6,0x3ea7,0x3ea8,0x3ea9
+CFL_IDS = ($ - cfl_ids) / 2
+cfl_clock_khz dd 540000,270000,162000,324000,216000,432000
+cfl_bpc db 8,10,6,12
+
+cfl_init:
+        video_enter
+        cmp     byte [video_gpu_online], 0
+        jne     .out
+        cmp     dword [video_gop_width], 0
+        je      .out
+        mov     ecx, CFL_IGD
+        call    pci_cfg_read
+        cmp     ax, 0x8086
+        jne     .out
+        shr     eax, 16
+        lea     rdi, [cfl_ids]
+        mov     ecx, CFL_IDS
+        cld
+        repne scasw
+        jne     .out
+        mov     ecx, CFL_IGD + 8
+        call    pci_cfg_read
+        shr     eax, 16
+        cmp     eax, 0x0300
+        jne     .out
+        mov     ecx, CFL_IGD + 4
+        call    pci_cfg_read
+        test    al, 2                  ; firmware must already have memory decode on
+        jz      .out
+        mov     ecx, CFL_IGD + 0x10
+        call    cfl_bar
+        jc      .out
+        mov     r12, rax
+        mov     ecx, CFL_IGD + 0x18
+        call    cfl_bar
+        jc      .out
+        mov     rdx, [video_gop_pa]
+        sub     rdx, rax
+        jc      .out
+        cmp     rdx, 0x10000000        ; low 256 MiB of the graphics aperture
+        jae     .out
+        mov     [cfl_surface], edx
+        mov     eax, [video_gop_pitch]
+        mov     ecx, [video_gop_height]
+        imul    rax, rcx
+        lea     rax, [rdx + rax*4]
+        cmp     rax, 0x10000000
+        ja      .out
+        mov     r14, CFL_MMIO
+        lea     rsi, [cfl_pages]
+        xor     ebx, ebx
+.map:
+        movzx   eax, byte [rsi + rbx]
+        shl     eax, 12
+        lea     rcx, [r14 + rax]
+        lea     rdx, [r12 + rax]
+        call    vmm_map_mmio
+        test    eax, eax
+        jnz     .unmap
+        inc     ebx
+        cmp     ebx, CFL_PAGE_COUNT
+        jb      .map
+        call    cfl_match_pipe
+        test    eax, eax
+        jz      .unmap
+        mov     [cfl_refresh], eax
+        mov     [cfl_regs], r14
+        call    cfl_monitor_start
+        jmp     .out
+.unmap:
+        test    ebx, ebx
+        jz      .out
+        dec     ebx
+        movzx   eax, byte [rsi + rbx]
+        shl     eax, 12
+        lea     rcx, [r14 + rax]
+        call    vmm_unmap_page
+        jmp     .unmap
+.out:
+        video_leave
+        ret
+
+; Only accept aligned 64-bit memory BARs. Never size a live display BAR
+; by disabling decode or writing the configuration registers.
+cfl_bar:
+        sub     rsp, 40
+        call    pci_cfg_read
+        mov     r8d, eax
+        and     eax, 7
+        cmp     eax, 4
+        jne     .bad
+        and     r8d, -16
+        test    r8d, 0xffffff
+        jnz     .bad
+        add     ecx, 4
+        call    pci_cfg_read
+        cmp     eax, 0x100000
+        jae     .bad
+        shl     rax, 32
+        or      rax, r8
+        jz      .bad
+        clc
+        jmp     .out
+.bad:
+        stc
+.out:
+        lea     rsp, [rsp + 40]
+        ret
+
+; R14 points at display MMIO. Check the live plane, transcoder and DDI
+; together before selecting a pipe. Return nominal refresh in millihertz.
+cfl_match_pipe:
+        video_enter
+        mov     r15d, [r14 + CFL_PW]
+        cmp     r15d, -1
+        je      .missing
+        mov     eax, r15d
+        and     eax, CFL_WELLS
+        cmp     eax, CFL_WELLS
+        jne     .missing
+        xor     ebx, ebx
+.pipe:
+        lea     rsi, [r14 + rbx + 0x70000]
+        mov     eax, [rsi + 8]
+        and     eax, 0xc0e00000        ; enabled, running, progressive
+        cmp     eax, 0xc0000000
+        jne     .next
+        mov     eax, [rsi + 0x180]
+        and     eax, 0x8f009d03        ; linear XRGB8888, no rotation/reflection/CCS
+        cmp     eax, 0x84000000
+        jne     .next
+        mov     eax, [rsi + 0x180]
+        shr     eax, 20
+        and     eax, 1
+        xor     eax, 1                 ; RGBX in memory when ORDER_RGBX set
+        cmp     eax, [video_gop_format]
+        jne     .next
+        mov     eax, [rsi + 0x188]
+        and     eax, 0xfff
+        shl     eax, 4                 ; 64-byte linear stride, four bytes/pixel
+        cmp     eax, [video_gop_pitch]
+        jne     .next
+        mov     eax, [rsi + 0x19c]
+        test    eax, 4                 ; protected content
+        jnz     .next
+        and     eax, -4096
+        mov     ecx, [rsi + 0x1a4]
+        movzx   edx, cx
+        shr     ecx, 16
+        imul    ecx, [video_gop_pitch]
+        add     ecx, edx
+        lea     eax, [rax + rcx*4]
+        cmp     eax, [cfl_surface]
+        jne     .next
+        mov     eax, [rsi + 0x190]
+        movzx   ecx, ax
+        inc     ecx
+        cmp     ecx, [video_gop_width]
+        jne     .next
+        shr     eax, 16
+        inc     eax
+        cmp     eax, [video_gop_height]
+        jne     .next
+        lea     rdi, [r14 + rbx + 0x60000]
+        mov     eax, [rdi + 0x400]
+        mov     ebp, eax
+        and     eax, 0x87000000
+        cmp     eax, 0x82000000        ; DP SST
+        jne     .next
+        mov     r12d, ebp
+        shr     r12d, 28
+        and     r12d, 7
+        lea     eax, [r12 - 1]
+        cmp     eax, 2                 ; external B, C or D
+        ja      .next
+        lea     ecx, [r12*2 + 2]
+        bt      r15d, ecx              ; DDI I/O power well
+        jnc     .next
+        mov     ecx, r12d
+        shl     ecx, 8
+        mov     eax, [r14 + rcx + CFL_DDI_BUF]
+        test    eax, eax
+        jns     .next
+        test    al, 0x80               ; idle
+        jnz     .next
+        xor     eax, ebp
+        test    eax, 14                ; both ends must agree on lane count
+        jnz     .next
+        mov     r13d, ebp
+        shr     r13d, 1
+        and     r13d, 7
+        inc     r13d
+        cmp     r13d, 4
+        ja      .next
+        cmp     r13d, 3
+        je      .next
+        shr     ebp, 20
+        and     ebp, 7
+        cmp     ebp, 3
+        ja      .next
+        lea     rax, [cfl_bpc]
+        movzx   ebp, byte [rax + rbp]
+        mov     eax, [r14 + CFL_DPLL2]
+        lea     ecx, [r12 + 15]
+        bt      eax, ecx
+        jc      .next
+        lea     ecx, [r12 + r12*2 + 1]
+        shr     eax, cl
+        and     eax, 3
+        lea     ecx, [rax*8]
+        bt      dword [r14 + CFL_DPLL_STATUS], ecx
+        jnc     .next
+        imul    ecx, eax, 6
+        mov     eax, [r14 + CFL_DPLL1]
+        shr     eax, cl
+        test    eax, 0x20              ; HDMI PLL
+        jnz     .next
+        shr     eax, 1
+        and     eax, 7
+        cmp     eax, 5
+        ja      .next
+        lea     rcx, [cfl_clock_khz]
+        mov     r8d, [rcx + rax*4]
+        mov     eax, [rdi]
+        movzx   ecx, ax
+        inc     ecx
+        cmp     ecx, [video_gop_width]
+        jne     .next
+        shr     eax, 16
+        inc     eax
+        cmp     eax, ecx
+        jbe     .next
+        mov     r9d, eax
+        mov     eax, [rdi + 12]
+        movzx   ecx, ax
+        inc     ecx
+        cmp     ecx, [video_gop_height]
+        jne     .next
+        shr     eax, 16
+        inc     eax
+        cmp     eax, ecx
+        jbe     .next
+        imul    r9, rax
+        mov     ecx, [rdi + 0x44]      ; LINK_N
+        and     ecx, 0xffffff
+        jz      .next
+        imul    r9, rcx
+        mov     eax, [rdi + 0x40]      ; LINK_M
+        and     eax, 0xffffff
+        imul    rax, r8
+        imul    rax, rax, 1000000
+        mov     rcx, r9
+        shr     rcx, 1
+        add     rax, rcx
+        xor     edx, edx
+        div     r9
+        cmp     rax, 20000
+        jb      .next
+        cmp     rax, 240000
+        ja      .next
+        mov     [cfl_clock], r8d
+        mov     [cfl_port], r12b
+        mov     [cfl_lanes], r13b
+        mov     [cfl_depth], bpl
+        shr     ebx, 12
+        mov     [cfl_pipe], bl
+        mov     [cfl_pipe_base], rsi
+        mov     ecx, [rsi + 0x40]
+        mov     [cfl_last_frame], ecx
+        jmp     .out
+.next:
+        add     ebx, 4096
+        cmp     ebx, 3*4096
+        jb      .pipe
+.missing:
+        xor     eax, eax
+.out:
+        video_leave
+        ret
+
+; Native DPCD and EDID transactions. EAX is the wire header, MSB first.
+; EDID reads collect the remaining bytes from DATA2..5 after ACK. Read
+; 1..3 bytes or write 1..5 bytes (EDX then R8B in little endian order).
+; Return the payload, zero on write ACK or -1. Never overwrite busy AUX.
+CFL_AUX_ACK = 0x52000000                ; DONE, TIME_OUT_ERROR, RECEIVE_ERROR (W1C)
+CFL_AUX_READ = 0x80000000 or CFL_AUX_ACK or (3 shl 26) or (4 shl 20) or (17 shl 5) or 31
+cfl_aux_read:
+        xor     edx, edx
+cfl_aux_write:
+        video_enter
+        mov     ebx, eax
+        mov     r13d, CFL_AUX_READ
+        mov     r12d, edx
+        bswap   r12d
+        mov     r15d, r8d
+        shl     r15d, 24
+        test    ebx, 0x10000000
+        jnz     .start
+        movzx   ecx, bl
+        inc     ecx
+        shl     ecx, 20
+        add     r13d, ecx
+.start:
+        mov     edi, 4
+.retry:
+        test    dword [rsi], 0x80000000
+        jnz     .bad
+        mov     [rsi + 4], ebx
+        test    ebx, 0x10000000
+        jnz     .issue
+        mov     [rsi + 8], r12d
+        cmp     bl, 4
+        jb      .issue
+        mov     [rsi + 12], r15d
+.issue:
+        mov     [rsi], r13d
+        mov     ebp, 24
+.wait:
+        mov     edx, [rsi]
+        test    edx, edx
+        jns     .ready
+        mov     ecx, 100
+        call    platform_delay_us
+        jc      .bad
+        dec     ebp
+        jnz     .wait
+        jmp     .bad
+.ready:
+        mov     eax, [rsi + 4]
+        mov     dword [rsi], CFL_AUX_ACK
+        mov     ecx, edx
+        and     ecx, CFL_AUX_ACK
+        cmp     ecx, 0x40000000
+        jne     .bad
+        shr     edx, 20
+        and     edx, 31
+        jz      .bad
+        bswap   eax
+        cmp     al, 0x20               ; AUX_DEFER
+        je      .defer
+        cmp     al, 0x80               ; I2C_DEFER
+        je      .defer
+        test    al, al                 ; AUX_ACK
+        jnz     .bad
+        test    ebx, 0x10000000
+        jnz     .data
+        cmp     edx, 1
+        jne     .bad
+        xor     eax, eax
+        jmp     .out
+.data:
+        movzx   ecx, bl
+        add     ecx, 2                 ; payload plus response byte
+        cmp     ecx, edx
+        jne     .bad
+        shr     eax, 8
+        jmp     .out
+.defer:
+        dec     edi
+        jz      .bad
+        mov     ecx, 400
+        call    platform_delay_us
+        jnc     .retry
+.bad:
+        mov     eax, -1
+.out:
+        video_leave
+        ret
+
+cfl_probe_sink:
+        video_enter
+        mov     dword [cfl_sink], 0
+        movzx   esi, byte [cfl_port]
+        shl     esi, 8
+        lea     rsi, [r14 + rsi + CFL_AUX]
+        mov     eax, 0x90000002        ; DPCD_REV, MAX_LINK_RATE, MAX_LANE_COUNT
+        call    cfl_aux_read
+        cmp     eax, -1
+        je      .out
+        cmp     al, 0x10
+        jb      .out
+        mov     ecx, eax
+        shr     ecx, 16
+        mov     [cfl_caps], cl
+        and     eax, 0x1fffff
+        shl     eax, 8
+        or      al, 1
+        mov     [cfl_sink], eax
+        mov     eax, 0x90010001        ; LINK_BW_SET, LANE_COUNT_SET
+        call    cfl_aux_read
+        cmp     eax, -1
+        je      .out
+        mov     ebx, eax
+        and     ah, 31
+        cmp     ah, [cfl_lanes]
+        jne     .out
+        movzx   eax, al
+        imul    eax, eax, 27000
+        cmp     eax, [cfl_clock]
+        jne     .out
+        cmp     word [cfl_link_config], 0
+        je      .initial
+        cmp     bx, [cfl_link_config]
+        jne     .out
+.initial:
+        or      byte [cfl_sink], 2
+        mov     eax, 0x90020202        ; LANE0_1_STATUS through LANE_ALIGN_STATUS_UPDATED
+        call    cfl_aux_read
+        cmp     eax, -1
+        je      .out
+        call    cfl_lane_status
+        cmp     eax, 2
+        jne     .out
+        or      byte [cfl_sink], 4
+.out:
+        video_leave
+        ret
+
+; EAX = valid, EDX = wrapping frame counter. Stop using the hardware
+; snapshot when firmware gates the well or disables this pipe or port.
+cfl_frame:
+        xor     eax, eax
+        cmp     byte [cfl_active], 0
+        je      .out
+        mov     r8, [cfl_regs]
+        mov     edx, [r8 + CFL_PW]
+        cmp     edx, -1
+        je      .lost
+        movzx   ecx, byte [cfl_port]
+        lea     ecx, [rcx*2 + 2]
+        bt      edx, ecx
+        jnc     .lost
+        and     edx, CFL_WELLS
+        cmp     edx, CFL_WELLS
+        jne     .lost
+        movzx   ecx, byte [cfl_port]
+        shl     ecx, 8
+        mov     edx, [r8 + rcx + CFL_DDI_BUF]
+        and     edx, 0x80000080
+        cmp     edx, 0x80000000
+        jne     .lost
+        mov     rcx, [cfl_pipe_base]
+        mov     edx, [rcx + 8]
+        and     edx, 0xc0e00000
+        cmp     edx, 0xc0000000
+        jne     .lost
+        mov     edx, [rcx + 0x40]
+        inc     eax
+.out:
+        ret
+.lost:
+        mov     byte [cfl_active], 0
+        ret
+
+include 'intel-cfl-link.inc'

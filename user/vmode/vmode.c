@@ -8,11 +8,13 @@ extern unsigned pixels[] __attribute__((visibility("hidden")));
 
 struct Display { uint64_t flags, host, ticks; };
 extern long query_display(struct Display *);
+struct DpLink { uint64_t path, clock_khz, status; };
+extern long query_dp_link(struct DpLink *);
 
 enum { WIDTH = 570, HEIGHT = 342, SYS_SYSTEM = 13, SYS_WAIT = 15,
-       KEY = 1, CLICK = 2, CLOSE = 16, SCREEN_INFO = 9, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, DISPLAY_MODE = 94 };
+       KEY = 1, CLICK = 2, CLOSE = 16, SCREEN_INFO = 9, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, DISPLAY_MODE = 94, HDA_DP = 220 };
 enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_SET = 6, LOGICAL_FOLLOW = 7, VIRTIO = 1, GOP = 2, MANUAL = 0x100,
-       PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800 };
+       PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800, INTEL_DP = 0x1000 };
 enum { PAPER = 0xf0f0f0, INK = 0x121212, GREY = 0xe2e4e8, WHITE = 0xffffff,
        BLUE = 0xdaeefa, ACCENT = 0x326684, RED = 0xb63a47 };
 
@@ -60,6 +62,141 @@ static void button(unsigned x, unsigned y, unsigned width, unsigned color, const
     draw_text(x+8, y+4, INK, text);
 }
 
+/* Submit short blocks through the regular mixer. Keep the master gain,
+   mute setting and any other process's queued audio untouched. */
+enum { PCM_WRITE = 61, PCM_PENDING = 62, PCM_VOLUME = 80, PCM_STOP = 81,
+       UPTIME = 164, DP_ON = 3, SIDE = 24, SOUND = 20, FRAMES = 1024 };
+static int16_t samples[FRAMES*2];
+static unsigned sent;
+static long test_deadline;
+static const char *test_label;
+
+static void stop_test(const char *message)
+{
+    if (test_deadline && sent) OS(SYS_SYSTEM, PCM_STOP, 0, 0, 0);
+    test_deadline = 0;
+    test_label = message;
+}
+
+static void start_test(void)
+{
+    if (test_deadline) {
+        stop_test(0);
+        return;
+    }
+    long volume = OS(SYS_SYSTEM, PCM_VOLUME, 0, 0, 0);
+    if (volume <= 0 || volume >> 32) {
+        test_label = "F8  Unmute or raise volume first";
+        return;
+    }
+    long state = OS(SYS_SYSTEM, HDA_DP, 0, 0, 0);
+    if (state > DP_ON) OS(SYS_SYSTEM, HDA_DP, 2, 0, 0);
+    if (state != DP_ON && OS(SYS_SYSTEM, HDA_DP, 1, 0, 0) < 0) {
+        test_label = "F8  DP unavailable";
+        return;
+    }
+    sent = 0;
+    test_deadline = OS(SYS_SYSTEM, UPTIME, 0, 0, 0) + 6000000000L;
+    test_label = "F8  Waiting for DP (cancel)";
+}
+
+static void test_step(void)
+{
+    if (!test_deadline) return;
+    long state = OS(SYS_SYSTEM, HDA_DP, 0, 0, 0);
+    if (state <= 0 || state > DP_ON || (sent && state != DP_ON) ||
+        OS(SYS_SYSTEM, UPTIME, 0, 0, 0) >= test_deadline) {
+        stop_test("F8  Check DP audio and retry");
+        return;
+    }
+    if (state != DP_ON) return;
+    long pending = OS(SYS_SYSTEM, PCM_PENDING, 0, 0, 0);
+    if (pending < 0 || (!sent && pending)) {
+        stop_test("F8  Audio busy or unavailable");
+        return;
+    }
+    if (sent == SIDE*2 && !pending) {
+        test_deadline = 0;
+        test_label = "F8  Repeat left / right test";
+        return;
+    }
+    while (pending < 4 && sent < SIDE*2) {
+        /* 750 Hz, peak 1/8 full scale. Fade each end over 256 frames. */
+        static const int16_t wave[] = {
+            0,799,1567,2276,2896,3406,3784,4017,4096,4017,3784,3406,2896,2276,1567,799,
+            0,-799,-1567,-2276,-2896,-3406,-3784,-4017,-4096,-4017,-3784,-3406,-2896,-2276,-1567,-799
+        };
+        unsigned right = sent >= SIDE, block = sent - right*SIDE;
+        for (unsigned i = 0; i < FRAMES; i++) {
+            int gain = block < SOUND ? 256 : 0;
+            if (!block && i < 256) gain = i;
+            if (block == SOUND-1 && i >= FRAMES-256) gain = FRAMES-1-i;
+            samples[2*i+right] = wave[(i>>1)&31]*gain/256;
+            samples[2*i+1-right] = 0;
+        }
+        if (OS(SYS_SYSTEM, PCM_WRITE, samples, sizeof samples, 2) != sizeof samples) {
+            stop_test("F8  Playback failed");
+            return;
+        }
+        ++pending;
+        ++sent;
+    }
+    test_label = sent - pending < SIDE ? "F8  Left (cancel)" : "F8  Right (cancel)";
+}
+
+static void draw_dp_link(void)
+{
+    struct DpLink link;
+    long refresh_millihz = query_dp_link(&link);
+    if (refresh_millihz < 0) return;
+    unsigned port = link.path & 255, lanes = (link.path >> 8) & 255;
+    unsigned bpc = (link.path >> 16) & 255, pipe = (link.path >> 24) & 255;
+    char text[48], *p = append(text, "Intel DP-");
+    *p++ = port >= 1 && port <= 3 ? 'A' + port : '?';
+    p = append(p, "   Pipe ");
+    *p++ = pipe < 26 ? 'A' + pipe : '?';
+    append(number(append(p, "   "), bpc), " bpc");
+    draw_text(16, 138, ACCENT, text);
+
+    p = number(append(text, "Refresh: "), refresh_millihz / 1000);
+    *p++ = '.';
+    *p++ = '0' + refresh_millihz / 100 % 10;
+    *p++ = '0' + refresh_millihz / 10 % 10;
+    *p++ = '0' + refresh_millihz % 10;
+    append(p, " Hz");
+    draw_text(16, 164, INK, text);
+
+    p = number(append(text, "Link: "), link.clock_khz / 1000);
+    number(append(p, " MHz x"), lanes);
+    draw_text(16, 190, INK, text);
+
+    unsigned state = link.status & 7, phase = (link.status >> 3) & 7;
+    const char *message = phase == 1 ? "DisplayPort disconnected" :
+                          phase == 2 ? "Checking receiver" :
+                          phase == 3 ? "Recovering link clock" :
+                          phase == 4 ? "Equalizing lanes" :
+                          phase == 5 ? "Verifying link" :
+                          phase == 6 ? "Link recovery failed" :
+                          !(state & 1) ? "Receiver not responding" :
+                          !(state & 2) ? "Link configuration mismatch" :
+                          !(state & 4) ? "Lanes unlocked or misaligned" :
+                          link.status & 64 ? "Link retrained and locked" :
+                                             "Link matched and locked";
+    draw_text(16, 216, !phase && state == 7 ? ACCENT : phase > 1 && phase < 6 ? INK : RED, message);
+    number(append(text, "Frame counter: "), link.status >> 32);
+    draw_text(16, 242, INK, text);
+    long audio = OS(SYS_SYSTEM, HDA_DP, 0, 0, 0);
+    const char *route = audio == 0 ? "F7 DP audio: off" :
+                        audio == 1 ? "F7 DP audio: waiting for link" :
+                        audio == 2 ? "F7 DP audio: syncing" :
+                        audio == 3 ? "F7 DP audio: stereo 48 kHz" :
+                        audio == 4 ? "F7 DP audio: no PCM in EDID" :
+                                     "F7 DP audio: HDA unavailable";
+    draw_text(16, 268, audio == 3 ? ACCENT : audio >= 4 ? RED : INK, route);
+    button(16, 289, 320, test_deadline ? BLUE : GREY,
+           test_label ? test_label : "F8  Test speakers: left then right");
+}
+
 static void draw(void)
 {
     char text[48];
@@ -74,6 +211,7 @@ static void draw(void)
     if (backend == GOP && scanout > 0) {
         draw_text(16, 78, INK, "Firmware selects the output mode at boot.");
         draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
+        if (display_info.flags & INTEL_DP) draw_dp_link();
     } else if (backend == VIRTIO && scanout > 0) {
         draw_text(296, 16, ACCENT, display_info.flags & MANUAL ? "Manual size" : "Follow host");
         if (display_info.host) {
@@ -166,6 +304,10 @@ static void secondary(void)
 static void click(unsigned xy)
 {
     unsigned x = xy & 65535, y = xy >> 16;
+    if ((display_info.flags & INTEL_DP) && x >= 16 && x < 336 && y >= 289 && y < 313) {
+        start_test();
+        return;
+    }
     if (y >= 316 && y < 340 && x >= 16 && x < 336 && !(display_info.flags & PENDING)) {
         match_output();
         return;
@@ -206,6 +348,16 @@ static int key(unsigned event, unsigned backend)
         change(REVERT, 0);
         return 1;
     }
+    if (scan == 0x42 && (display_info.flags & INTEL_DP)) {
+        start_test();
+        return 1;
+    }
+    if (scan == 0x41 && (display_info.flags & INTEL_DP)) {
+        stop_test(0);
+        long state = OS(SYS_SYSTEM, HDA_DP, 0, 0, 0);
+        OS(SYS_SYSTEM, HDA_DP, state ? 2 : 1, 0, 0);
+        return 1;
+    }
     if (scan == 0x40 && !(display_info.flags & PENDING)) {
         match_output();
         return 1;
@@ -243,15 +395,20 @@ int vmode_main(void)
     dimensions[0] = scanout > 0 ? scanout & 65535 : 1024;
     dimensions[1] = scanout > 0 ? (unsigned)scanout >> 16 : 768;
     replace_field = 1;
+    int redraw = 1;
     for (;;) {
-        draw();
-        long events = OS(SYS_WAIT, KEY | CLICK | CLOSE, 40, 0, 0);
+        const char *previous = test_label;
+        test_step();
+        if (redraw || previous != test_label) draw();
+        long events = OS(SYS_WAIT, KEY | CLICK | CLOSE, test_deadline ? 1 : 40, 0, 0);
+        redraw = events || !test_deadline;
         scanout = query_display(&display_info);
         if (events < 0 || (events & CLOSE)) break;
         unsigned backend = display_info.flags & 255;
         if (events & KEY) { if (!key(key_event(), backend)) break; }
         if (events & CLICK) click(click_event());
     }
+    stop_test(0);
     if (display_info.flags & OWN_PREVIEW) change(REVERT, 0);
     return 0;
 }

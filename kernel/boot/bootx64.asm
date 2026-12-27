@@ -66,7 +66,7 @@ MEMORY_MAP_MAX_PAGES     = 64
 EXIT_BOOT_SERVICES_RETRIES = 4
 
 ; Bound the walk both by MaxMode and by the size of the local score table.
-GOP_MAX_MODES     = 64
+GOP_MAX_MODES     = 256
 
 ; COM1 is the only console that survives ExitBootServices, so the loader
 ; drives the UART itself once the first exit attempt was made. Every wait is
@@ -416,6 +416,10 @@ if ~ defined K64_SMOKE_TEST
         mov     [lf_buffer], rax
         add     r13, 8
         mov     eax, K64_RAMDISK_CHUNK_BYTES
+        cmp     qword [ramdisk_size], K64_RAMDISK_SMALL_LIMIT
+        jbe     .chunk_read_size
+        mov     eax, K64_RAMDISK_LARGE_CHUNK
+.chunk_read_size:
         cmp     r14, rax
         cmovb   rax, r14
         mov     [lf_expected], rax
@@ -768,6 +772,11 @@ if ~ defined K64_SMOKE_TEST
         jz      .no_framebuffer
         cmp     dword [gop_preferred_width], 0
         jne     .enumerate
+if defined K64_GOP_4K
+        ; No usable EDID on this output. Keep the usual fallback ranking
+        ; for every candidate except the explicitly requested UHD mode.
+        mov     byte [gop_try_uhd],1
+end if
         cmp     qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.SizeOfInfo], sizeof.EFI_GRAPHICS_OUTPUT_MODE_INFORMATION
         jb      .enumerate
         mov     rcx, qword [r11 + EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE.Info]
@@ -916,7 +925,10 @@ end if
         mov     [gop_width], eax
         mov     eax, dword [r13 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.VerticalResolution]
         mov     [gop_height], eax
-        mov     eax, dword [r13 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelFormat]
+        mov     rcx,r13
+        call    gop_pixel_format
+        cmp     eax,1
+        ja      .unusable_mode
         mov     [gop_format], eax
         mov     eax, dword [r13 + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelsPerScanLine]
         mov     [gop_ppl], eax
@@ -953,7 +965,37 @@ endp
 
 ; RCX: validated-size GOP mode information. Return zero for an unusable
 ; mode, otherwise EAX is its preference and RDX is the visible byte span.
+; Normalize only exact four-byte RGBX/BGRX layouts. The kernel writes
+; 32-bit pixels, so a 24-bit packed mask cannot use this fast path.
+proc gop_pixel_format
+        mov     eax,[rcx+EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelFormat]
+        cmp     eax,EFI_GRAPHICS_PIXEL_FORMAT.PixelBitMask
+        jne     .done
+        lea     rdx,[rcx+EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelInformation]
+        cmp     dword [rdx+EFI_PIXEL_BITMASK.ReservedMask],0xff000000
+        jne     .done
+        cmp     dword [rdx+EFI_PIXEL_BITMASK.GreenMask],0xff00
+        jne     .done
+        cmp     dword [rdx+EFI_PIXEL_BITMASK.RedMask],0xff
+        jne     .blue
+        cmp     dword [rdx+EFI_PIXEL_BITMASK.BlueMask],0xff0000
+        jne     .done
+        xor     eax,eax
+        ret
+.blue:
+        cmp     dword [rdx+EFI_PIXEL_BITMASK.RedMask],0xff0000
+        jne     .done
+        cmp     dword [rdx+EFI_PIXEL_BITMASK.BlueMask],0xff
+        jne     .done
+        mov     eax,1
+.done:
+        ret
+endp
+
 proc gop_mode_score
+        call    gop_pixel_format
+        cmp     eax,1
+        ja      .reject
         mov     eax, dword [rcx + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.HorizontalResolution]
         mov     edx, dword [rcx + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.VerticalResolution]
 if defined K64_SMOKE_TEST
@@ -964,8 +1006,6 @@ if defined K64_SMOKE_TEST
         mov     eax, 1
         ret
 else
-        cmp     dword [rcx + EFI_GRAPHICS_OUTPUT_MODE_INFORMATION.PixelFormat], EFI_GRAPHICS_PIXEL_FORMAT.PixelBlueGreenRedReserved8BitPerColor
-        ja      .reject
         cmp     eax, GOP_MIN_WIDTH
         jb      .reject
         cmp     edx, GOP_MIN_HEIGHT
@@ -983,6 +1023,17 @@ else
         ; fits its native dimensions. If only larger modes are offered,
         ; try the smallest one first. Without a preference, favor integer
         ; scaling of the standard desktop and then the largest usable area.
+if defined K64_GOP_4K
+        cmp     byte [gop_try_uhd],1
+        jne     .normal
+        cmp     eax,3840
+        jne     .normal
+        cmp     edx,2160
+        jne     .normal
+        mov     eax,1 shl 27
+        jmp     .ready
+.normal:
+end if
         mov     r9d, eax
         imul    eax, edx
         cmp     dword [gop_preferred_width], 0
@@ -1066,7 +1117,8 @@ proc gop_read_preferred uses rbx r12 r13
         mov     r10, [gop_edid_interface]
         test    r10, r10
         jz      .retry_edid
-        cmp     dword [r10], 128         ; SizeOfEdid
+        mov     edx,[r10]               ; SizeOfEdid
+        cmp     edx,128
         jb      .retry_edid
         mov     rcx, qword [r10 + 8]    ; Edid
         call    gop_parse_edid
@@ -1086,40 +1138,127 @@ proc gop_read_preferred uses rbx r12 r13
         ret
 endp
 
-; RCX: at least one EDID base block. Its first detailed timing, when
-; present, describes the preferred active width and height.
+; RCX = EDID buffer, EDX = actual byte count supplied by the firmware.
+; Prefer the base timing. When absent, use a native CTA DTD or the
+; first recognized progressive format in the video data block.
 proc gop_parse_edid
-        test    rcx, rcx
+        test    rcx,rcx
         jz      .done
-        mov     rax, 0x00FFFFFFFFFFFF00
-        cmp     [rcx], rax
+        shr     edx,7
+        jz      .done
+        dec     edx
+        movzx   r8d,byte [rcx+126]
+        cmp     r8d,edx
+        cmova   r8d,edx
+        mov     rax,0x00ffffffffffff00
+        cmp     [rcx],rax
         jne     .done
-        xor     eax, eax
-        xor     edx, edx
-.checksum:
-        add     al, [rcx + rdx]
-        inc     edx
-        cmp     edx, 128
-        jb      .checksum
-        test    al, al
+        call    gop_edid_checksum
         jnz     .done
-        cmp     word [rcx + 54], 0       ; first descriptor has a pixel clock
-        je      .done
-        movzx   eax, byte [rcx + 58]
-        and     eax, 0xf0
-        shl     eax, 4
-        mov     al, [rcx + 56]
-        cmp     eax, GOP_MIN_WIDTH
-        jb      .done
-        movzx   edx, byte [rcx + 61]
-        and     edx, 0xf0
-        shl     edx, 4
-        mov     dl, [rcx + 59]
-        cmp     edx, GOP_MIN_HEIGHT
-        jb      .done
-        mov     [gop_preferred_width], eax
-        mov     [gop_preferred_height], edx
+        lea     r9,[rcx+54]
+        call    gop_edid_timing
+        jnc     .set
+.next_block:
+        test    r8d,r8d
+        jz      .done
+        dec     r8d
+        add     rcx,128
+        cmp     byte [rcx],2
+        jne     .next_block
+        call    gop_edid_checksum
+        jnz     .next_block
+        movzx   r10d,byte [rcx+2]
+        cmp     r10d,4
+        jb      .next_block
+        cmp     r10d,127
+        ja      .next_block
+        lea     r9,[rcx+r10]
+        test    byte [rcx+3],15
+        jz      .video
+        cmp     r10d,109
+        ja      .next_block
+        call    gop_edid_timing
+        jnc     .set
+.video:
+        cmp     byte [rcx+1],3
+        jb      .next_block
+        mov     r9d,4
+.data:
+        cmp     r9d,r10d
+        jae     .next_block
+        movzx   eax,byte [rcx+r9]
+        inc     r9d
+        mov     r11d,eax
+        and     r11d,31
+        add     r11d,r9d
+        cmp     r11d,r10d
+        ja      .next_block
+        shr     eax,5
+        cmp     eax,2
+        je      .svd
+        mov     r9d,r11d
+        jmp     .data
+.svd:
+        cmp     r9d,r11d
+        jae     .data
+        movzx   eax,byte [rcx+r9]
+        inc     r9d
+        cmp     eax,192                ; VICs above 192 are not native flags
+        ja      .svd
+        and     eax,127
+        cmp     eax,16
+        je      .fhd
+        cmp     eax,31
+        je      .fhd
+        sub     eax,93
+        cmp     eax,9
+        ja      .svd
+        cmp     eax,5
+        mov     eax,3840
+        mov     edx,4096
+        cmovae  eax,edx
+        mov     edx,2160
+        jmp     .set
+.fhd:
+        mov     eax,1920
+        mov     edx,1080
+.set:
+        mov     [gop_preferred_width],eax
+        mov     [gop_preferred_height],edx
 .done:
+        ret
+endp
+
+proc gop_edid_checksum
+        xor     eax,eax
+        mov     edx,128
+.sum:
+        add     al,[rcx+rdx-1]
+        dec     edx
+        jnz     .sum
+        test    al,al
+        ret
+endp
+
+proc gop_edid_timing
+        cmp     word [r9],0
+        je      .invalid
+        test    byte [r9+17],0x80
+        jnz     .invalid
+        movzx   eax,byte [r9+4]
+        and     eax,0xf0
+        shl     eax,4
+        mov     al,[r9+2]
+        cmp     eax,GOP_MIN_WIDTH
+        jb      .invalid
+        movzx   edx,byte [r9+7]
+        and     edx,0xf0
+        shl     edx,4
+        mov     dl,[r9+5]
+        cmp     edx,GOP_MIN_HEIGHT
+        ret
+.invalid:
+        stc
         ret
 endp
 end if
@@ -1784,6 +1923,10 @@ proc load_boot_ramdisk uses r12 r13 r14
         mov     rax, IDENTITY_MAP_LIMIT - 1
         mov     [r13], rax
         mov     r14d, K64_RAMDISK_CHUNK_BYTES / PAGE_SIZE
+        cmp     qword [ramdisk_size], K64_RAMDISK_SMALL_LIMIT
+        jbe     .chunk_pages
+        mov     r14d, K64_RAMDISK_LARGE_CHUNK / PAGE_SIZE
+.chunk_pages:
         cmp     r12, r14
         cmovb   r14, r12
         mov     r10, [efi_table]
@@ -1843,7 +1986,7 @@ fid_guid        db EFI_FILE_INFO_ID
 
 if ~ defined K64_SMOKE_TEST
 ramdisk_path du '\EFI\RAMDISK.IMG', 0
-msg_ramdisk_invalid du 'RAMDISK.IMG must be sector-aligned and at most 64 MiB', 0
+msg_ramdisk_invalid du 'RAMDISK.IMG must be sector-aligned and at most 92 MiB', 0
 end if
 
 kernel_file_path du '\EFI\KERNEL64.BIN', 0
@@ -1962,6 +2105,10 @@ gop_ppl                 dd ?
 gop_match               db ? ; 1 when the score table supplied a candidate
 align 4
 gop_scores              rd GOP_MAX_MODES
+if defined K64_GOP_4K
+gop_try_uhd             db ?
+align 8
+end if
 
 ; the staging byte above must not drag the 8 byte aligned variables that
 ; follow it (lf_*, kernel_*, and especially bootinfo, whose physical address
