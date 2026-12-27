@@ -22,6 +22,7 @@ extern void shell_write(const char *text, unsigned count);
 
 static void shell_named(char *name, char *args);
 static void shell_profile(void);
+static void shell_initial_directory(void);
 int shell_script(const char *path, int classic);
 
 static Alias shortcuts[ALIAS_COUNT];
@@ -230,7 +231,7 @@ static int command_get(void)
 
 void shell_main(char *args, int classic)
 {
-    current_path[0] = '/';
+    shell_initial_directory();
     if (!classic) print(welcome);
     if (*args) {
         copy(command, args);
@@ -262,3 +263,5 @@ void shell_main(char *args, int classic)
 #include "list.c"
 
 #include "program.c"
+
+#include "files.c"

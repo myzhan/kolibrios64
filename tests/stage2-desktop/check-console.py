@@ -54,7 +54,7 @@ def prepare(disk):
             '/JOBS/INNER.SHS': b'#SHS\necho nested-script\n',
             '/JOBS/LOOP.SHS': b'#SHS\nloop.shs\n',
             '/SYS/TOOLS/PROBE.SHS': b'#SHS\necho relative-system-search\n',
-            '/JOBS/BOOT.SHS': b'#SHS\necho launched-from-command-line\n',
+            '/JOBS/BOOT.SHS': b'#SHS\necho child-cwd > child.txt\necho launched-from-command-line\n',
             '/JOBS/BAD.SHS': b'#SHS\nmkdir rejected\x00\necho invalid',
             '/JOBS/FILES.SHS': (
                 '#SHS\nmkdir /tree\\one/two\nmkdir /tree/one/two\n'
@@ -466,6 +466,9 @@ def check(art, disk):
         for x,y in ((204,234),(332,354)) for row in range(17)))
     key('esc')
     terminal_text('parent-shell-resumed','0:/jobs> ')
+    volume = native['Fat32'](disk.read_bytes())
+    assert volume.read('/JOBS/CHILD.TXT') == b'child-cwd\n\r'
+    print('PASS: child Shell inherits the script directory across program and terminal launches')
     print('PASS: #SHS startup, mixed line endings, nested scripts, EOF, malformed lines and launch argument')
 
     command('clear')
