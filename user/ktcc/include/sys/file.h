@@ -1,6 +1,9 @@
+/* Load the common definitions before setting the file guard. When this
+ * is the first include, ksys.h imports the file types in its normal order
+ * before the cursor and other clients that use the encoding helper. */
+#include <sys/ksys.h>
 #ifndef K64_SYS_FILE_H
 #define K64_SYS_FILE_H
-#include <sys/ksys.h>
 
 /* KTCC libc.obj sys/ksys.h, functions 30 and 70. The request is a C
  * object with native pointers. Directory records retain the disk ABI. */
