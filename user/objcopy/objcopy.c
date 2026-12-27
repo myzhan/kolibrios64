@@ -57,6 +57,10 @@ static int starts(const char *word,const char *part) {
     while(*part && *word==*part) { part++; word++; }
     return !*part;
 }
+static int ends(const char *word,const char *part) {
+    unsigned n=length(word),m=length(part);
+    return n>=m && same(word+n-m,part);
+}
 static char *split(char *s,char sep) {
     while(*s && *s!=sep) s++;
     if(!*s) return 0;
@@ -112,7 +116,7 @@ static int file_count,editing,dumps,deterministic,debug_only,dwo;
 static int elf_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
 static char map_text[MAP_BYTES+MAXOPT],*map_files[MAXOPT];
 static unsigned map_count,map_size,prefix_len;
-static const char *symbol_prefix,*option_error;
+static const char *symbol_prefix,*section_prefix,*alloc_prefix,*option_error;
 static char *name_buffer;
 static int renaming,name_conflict;
 
@@ -316,7 +320,8 @@ static int format_code(const char *s) {
     return -1;
 }
 static int options(int count,int strip) {
-    enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_DEBUGLINK, OPT_LIST };
+    enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
+           OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_LIST };
     int end=0;
     for(int i=0;i<count;i++) {
         char *p=paths[i],*value=0;
@@ -364,6 +369,8 @@ static int options(int count,int strip) {
             else if(!strip && same(p,"--keep-global-symbols")) op=OPT_LIST+KEEP_GLOBAL;
             else if(!strip && same(p,"--weaken-symbols")) op=OPT_LIST+WEAKEN;
             else if(!strip && same(p,"--prefix-symbols")) op=OPT_PREFIX;
+            else if(!strip && same(p,"--prefix-sections")) op=OPT_SECTIONS;
+            else if(!strip && same(p,"--prefix-alloc-sections")) op=OPT_ALLOC_SECTIONS;
             else if(!strip && same(p,"--localize-symbol")) op='L';
             else if(!strip && same(p,"--globalize-symbol")) op=OPT_GLOBALIZE;
             else if(!strip && same(p,"--keep-global-symbol")) op='G';
@@ -396,11 +403,13 @@ static int options(int count,int strip) {
             if(!op) continue;
         }
         if(!value && ++i<count) value=paths[i];
-        if(!value || !*value) return 0;
+        if(!value || (!*value && op!=OPT_SECTIONS && op!=OPT_ALLOC_SECTIONS)) return 0;
         if(op=='I') input_format=format_code(value);
         else if(op=='O') output_format=format_code(value);
         else if(op>=OPT_LIST) { if(!symbol_file(op-OPT_LIST,value)) return 0; }
         else if(op==OPT_PREFIX) { symbol_prefix=value; prefix_len=length(value); }
+        else if(op==OPT_SECTIONS) section_prefix=value;
+        else if(op==OPT_ALLOC_SECTIONS) alloc_prefix=value;
         else if(op==OPT_DEBUGLINK) {
             if(rule_count==MAXOPT || find_rule(ADD,".gnu_debuglink") ||
                find_rule(UPDATE,".gnu_debuglink")) return 0;
@@ -489,7 +498,8 @@ static void section_tables(void) {
 }
 
 static int dump_only(void) {
-    return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !all && !debug && !unused && !locals &&
+    return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
+           !all && !debug && !unused && !locals &&
            !temporary && !dwo && !debug_only && output_format!=RAW && output_format!=COFF;
 }
 
@@ -580,9 +590,9 @@ static int elf_read(void) {
         } else if(s->type==RELA) {
             if(!s->info || s->info>=hdr.count || s->entsize!=24 || s->size%24 || (s->offset&7)) return 0;
         } else if(s->type==X86_64_UNWIND) {
-            if(!same(names[i],".eh_frame") || s->link || s->info || (s->flags&(WRITE|EXEC))) return 0;
+            if(!ends(names[i],".eh_frame") || s->link || s->info || (s->flags&(WRITE|EXEC))) return 0;
         } else if(s->type==LLVM_ADDRSIG) {
-            if(!same(names[i],".llvm_addrsig") || s->info || s->entsize ||
+            if(!ends(names[i],".llvm_addrsig") || s->info || s->entsize ||
                (s->flags&(ALLOC|WRITE|EXEC))) return 0;
         } else if(pointer_array(s->type)) {
             if(s->size%8 || (s->entsize && s->entsize!=8)) return 0;
@@ -661,6 +671,7 @@ static void raw_read(const char *path) {
 // Linked PE and relocatable COFF inputs can be flattened without interpreting
 // the symbol layout. Use the virtual size for a PE's final padded section.
 static char coff_names[COFF_SLOTS][9];
+static const char *coff_original[COFF_SLOTS];
 static int coff_read(void) {
     int pe=fits(0,64) && u16(source_bytes)==0x5a4d;
     unsigned pos=0;
@@ -699,8 +710,18 @@ static int coff_read(void) {
             names[i]=(const char *)source_bytes+base+offset;
         }
         unsigned a=(flags>>20)&15;
+        coff_original[i]=names[i];
+        int alloc=(flags&0x60) && !(flags&0xa00);
+        if(alloc_prefix && output_format!=RAW) {
+            // PE styp_to_sec_flags also allocates uninitialized data.
+            // Initialized debug sections are metadata even with CNT_DATA.
+            const char *name=names[i];
+            int dbg=starts(name,".debug") || starts(name,".zdebug") || starts(name,".stab") ||
+                    starts(name,".gnu.linkonce.wi.") || starts(name,".gnu.linkonce.wt.");
+            alloc=(flags&0xa0) || ((flags&0x40) && !dbg);
+        }
         sections[i]=(Section){.type=off?PROGBITS:NOBITS,.size=size,.address=u32(s+12),
-            .flags=((flags&0x60) && !(flags&0xa00))?ALLOC:0,.alignment=a?1u<<(a-1):1};
+            .flags=alloc?ALLOC:0,.alignment=a?1u<<(a-1):1};
         payload[i]=source_bytes+off;
     }
     return 1;
@@ -711,8 +732,7 @@ static int selected(const char *s) {
     int debugging=starts(s,".debug") || starts(s,".zdebug") || starts(s,".stab") ||
                   same(s,".gdb_index") || same(s,".line");
     if(dwo) {
-        unsigned len=length(s);
-        int split=len>=4 && same(s+len-4,".dwo");
+        int split=ends(s,".dwo");
         // GNU is_dwo_section tests the suffix. Stripping additionally
         // requires SEC_DEBUGGING, so a custom data.dwo stays intact.
         return dwo==EXTRACT_DWO?split:!(split && debugging);
@@ -999,6 +1019,21 @@ static int add_string(const char *s) {
     if(p>=0) memcpy(result_bytes+p,s,n);
     return p;
 }
+// BFD setup_section tests input allocation, even if the user changes
+// flags or renames the output. The specific prefix replaces the general
+// one, including an explicitly empty --prefix-alloc-sections=.
+static const char *prefix_for(unsigned i) {
+    if(i>=original_count || i==hdr.names || i==symtab || i==strtab) return 0;
+    return alloc_prefix && (sections[i].flags&ALLOC)?alloc_prefix:section_prefix;
+}
+static int add_prefixed(const char *prefix,const char *name) {
+    if(!prefix || !*prefix) return add_string(name);
+    unsigned n=length(prefix);
+    int pos=reserve(n,1);
+    if(pos<0 || add_string(name)<0) return -1;
+    memcpy(result_bytes+pos,prefix,n);
+    return pos;
+}
 // GNU filter_symbols applies the prefix after renaming, then compares
 // selection and binding rules with the resulting name. A null spelling
 // belongs to a nameless record and must keep string index zero.
@@ -1151,13 +1186,18 @@ static int emit_elf(void) {
     for(unsigned i=1;i<hdr.count;i++) {
         unsigned k=new_index[i];
         if(!k) continue;
+        // BFD synthesizes RELA names from the final target name. The
+        // relocation table itself usually lacks the target's ALLOC bit.
+        unsigned target=sections[i].type==RELA?sections[i].info:i;
+        const char *prefix=prefix_for(target);
         int p;
-        if(sections[i].type==RELA && find_rule(RENAME,(const char *)payload[hdr.names]+sections[sections[i].info].name)) {
+        if(target!=i && ((prefix && *prefix) ||
+           find_rule(RENAME,(const char *)payload[hdr.names]+sections[target].name))) {
             p=reserve(5,1);
             if(p<0) return 0;
             memcpy(result_bytes+p,".rela",5);
-            if(add_string(names[sections[i].info])<0) return 0;
-        } else p=add_string(names[i]);
+            if(add_prefixed(prefix,names[target])<0) return 0;
+        } else p=add_prefixed(prefix,names[i]);
         if(p<0) return 0;
         // Additions follow input sections. Compare their final names,
         // including rebuilt .rela.* labels and prior additions.
@@ -1238,12 +1278,15 @@ static const char *coff_symbol(const byte *sym,const byte *strings,unsigned size
     if(off<4 || off>=size) return 0;
     return (const char *)strings+off;
 }
-static int coff_put_name(byte *field,const char *name,unsigned base,int sec) {
-    unsigned n=length(name);
+static int coff_put_name(byte *field,const char *prefix,const char *name,unsigned base,int sec) {
+    unsigned pre=prefix?length(prefix):0,n=length(name);
     memset(field,0,8);
-    if(n<=8) memcpy(field,name,n);
-    else {
-        int p=add_string(name);
+    // A leading slash in a section header denotes a string table offset.
+    if(pre+n<=8 && (!sec || (pre?*prefix:*name)!='/')) {
+        if(pre) memcpy(field,prefix,pre);
+        memcpy(field+pre,name,n);
+    } else {
+        int p=add_prefixed(prefix,name);
         if(p<0) return 0;
         unsigned offset=p-base;
         if(sec) {
@@ -1356,7 +1399,7 @@ static int emit_coff(void) {
     for(unsigned i=1;i<hdr.count;i++) {
         if(!new_index[i]) continue;
         byte *s=coff_section(i);
-        if(!coff_put_name(s,names[i],base,1)) return 0;
+        if(!coff_put_name(s,prefix_for(i),names[i],base,1)) return 0;
         unsigned rel,nr;
         if(!relocation_table(result_bytes,used,s,20+40*selected_count,&rel,&nr)) return 0;
         for(unsigned j=0;j<nr;j++) {
@@ -1373,8 +1416,17 @@ static int emit_coff(void) {
             byte *out=result_bytes+pos+18*sym_index[i];
             memcpy(out,s,18*(1+aux));
             char buf[9];
-            const char *name=output_name(coff_symbol(s,strings,len,buf));
-            if(!name || !coff_put_name(out,name,base,0)) return 0;
+            const char *original=coff_symbol(s,strings,len,buf);
+            const char *name=output_name(original),*prefix=0;
+            // Keep the static section definition with its header. External
+            // symbols with the same spelling stay independent. Explicit
+            // symbol name rules override the implicit section spelling.
+            if(aux && s[16]==3 && !symbol_prefix && !find_rule(REDEFINE,original) &&
+               same(original,coff_original[sec])) {
+                name=names[sec];
+                prefix=prefix_for(sec);
+            }
+            if(!name || !coff_put_name(out,prefix,name,base,0)) return 0;
             if(sec && sec<hdr.count) {
                 put16(out+12,new_index[sec]);
                 if(aux && s[16]==3) {
@@ -1890,6 +1942,7 @@ int object_main(const char *args,int strip) {
               "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
               "  -j section   --rename-section old=new[,flags]   --redefine-sym old=new\r\n"
               "  --redefine-syms file   --prefix-symbols prefix\r\n"
+              "  --prefix-sections prefix   --prefix-alloc-sections prefix\r\n"
               "  -L --localize-symbol name   --globalize-symbol name   --localize-hidden\r\n"
               "  -G --keep-global-symbol name   -W --weaken-symbol name   --weaken\r\n"
               "  --strip-unneeded-symbol name\r\n"

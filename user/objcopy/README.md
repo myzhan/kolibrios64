@@ -57,6 +57,28 @@ preserve section identity, alignment, symbols and retained relocations.
 They do not recalculate symbol sizes, offsets or addends. A replacement
 must still cover each retained relocation field.
 
+## Section name prefixes
+
+Use `--prefix-sections` for the general prefix and `--prefix-alloc-sections`
+to give allocated input sections their own prefix. For example, with
+ELF64 input, this command emits `.run.code`, `.rela.run.code`,
+`.run.bss` and `.meta.debug_info` if the corresponding sections exist.
+
+```text
+objcopy --prefix-sections=.meta --prefix-alloc-sections=.run --rename-section .text=.code /main.o /out.o
+```
+
+Selection, dumps and allocation checks use the input name and flags.
+The prefix goes before the renamed section. An explicit empty
+`--prefix-alloc-sections=` leaves allocated names alone. ELF symbol
+and name tables retain their names, and an added section keeps the
+name supplied to `--add-section`. ELF group membership, relocations
+and symbols follow section indices even when names repeat. AMD64 COFF
+static section definitions follow their headers unless the command
+explicitly renames their symbols. Use `--prefix-symbols` separately
+to change external names. Both section prefix options apply to
+archive members and are exclusive to objcopy.
+
 ## Symbol names
 
 For an ELF64 or AMD64 COFF object, rename definitions and external
@@ -264,6 +286,8 @@ archive is written only after every member has been processed.
 | `--only-keep-debug` | Save a separate ELF64 debug object with objcopy or strip. |
 | `--add-gnu-debuglink file` | Attach the separate file's basename and checksum using objcopy. |
 | `--rename-section old=new` | Rename a section. ELF also accepts a comma-separated flag list. |
+| `--prefix-sections prefix` | Prefix input section names after renaming. |
+| `--prefix-alloc-sections prefix` | Override the general prefix for allocated input sections. |
 | `--set-section-flags name=flags` | Set ELF allocation, write and execute bits using alloc, data, readonly and code. The contents and load markers are accepted. |
 | `--redefine-sym old=new` | Rename a symbol. The relocation targets follow the rebuilt symbol table. |
 | `--redefine-syms file` | Read pairs of old and new names from a file. |
@@ -341,6 +365,7 @@ python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 ```
 
@@ -356,7 +381,10 @@ to generate COMDAT groups, grouped relocation tables and initialization
 arrays. It also keeps groups through a KTCC partial link, renames their
 signatures and executes the final linked program. This link omits profile
 metadata requiring R_X86_64_PC64. Use `CLANG` to select the host compiler
-that produces the test inputs.
+that produces the test inputs. The prefix test compares allocated
+section names with `llvm-objcopy` and checks group and relocation
+tables with `llvm-readelf` when available. Pass `--require-llvm` to
+require both checks.
 
 The section-count test uses Clang function and data sections, moves 400
 COMDAT groups into high-numbered slots, fills the last ordinary slot, and
