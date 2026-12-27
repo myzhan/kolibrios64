@@ -502,11 +502,33 @@ static int ar_member(unsigned char *p,size_t available,ArchiveMember *m) {
     return 1;
 }
 
-static size_t ar_word(unsigned char *p,int width,int bsd) {
-    if(bsd) return width==4?read32le(p):read64le(p);
+static size_t ar_word(unsigned char *p,int width,int little) {
+    if(little) return width==4?read32le(p):read64le(p);
     size_t n=0;
     for(int i=0;i<width;i++) n=(n<<8)|p[i];
     return n;
+}
+
+/* The BSD magic has no byte-order tag. Even the first length can be
+ * plausible in both orders (e.g. 256 and 65536). Validate one complete
+ * interpretation before resolving any names, including unused records.
+ * Prefer native order if both interpretations describe a valid table. */
+static int ar_bsd_index(ArchiveMember *dir,int little,unsigned char *state,size_t size) {
+    size_t w=dir->width;
+    if(dir->length<2*w) return 0;
+    size_t bytes=ar_word(dir->data,w,little);
+    if(bytes>dir->length-2*w || bytes%(2*w)) return 0;
+    unsigned char *records=dir->data+w,*strings=records+bytes+w;
+    size_t length=ar_word(records+bytes,w,little);
+    if(length>dir->length-2*w-bytes) return 0;
+    for(size_t i=0;i<bytes;i+=2*w) {
+        size_t off=ar_word(records+i,w,little),pos=ar_word(records+i+w,w,little);
+        if(pos>=size || (pos&1) || !state[pos/2] ||
+           off>=length || (off && strings[off-1]) || !strings[off]) return 0;
+        while(off<length && strings[off]) off++;
+        if(off==length) return 0;
+    }
+    return 1;
 }
 
 static void merge_member(TCCState *s,const char *path,ArchiveMember *m) {
@@ -627,13 +649,13 @@ static void merge_archive(TCCState *s,const char *path,unsigned char *buf,size_t
         size_t w=dir.width;
         if(dir.length<w) goto invalid;
         unsigned char *records=dir.data+w,*end=dir.data+dir.length;
-        size_t count=ar_word(dir.data,w,dir.bsd);
+        int little=dir.bsd && ar_bsd_index(&dir,1,state,size);
+        if(dir.bsd && !little && !ar_bsd_index(&dir,0,state,size)) goto invalid;
+        size_t count=ar_word(dir.data,w,little);
         unsigned char *strings;
         if(dir.bsd) {
-            if(dir.length<2*w || count>dir.length-2*w || count%(2*w)) goto invalid;
-            size_t length=ar_word(records+count,w,1);
+            size_t length=ar_word(records+count,w,little);
             strings=records+count+w;
-            if(length>(size_t)(end-strings)) goto invalid;
             end=strings+length;
             count/=2*w;
         } else {
@@ -648,12 +670,11 @@ static void merge_archive(TCCState *s,const char *path,unsigned char *buf,size_t
             unsigned char *name=strings,*row=records;
             for(size_t i=0;i<count;i++) {
                 if(dir.bsd) {
-                    size_t off=ar_word(row,w,1);
+                    size_t off=ar_word(row,w,little);
                     row+=w;
-                    if(off>=(size_t)(end-strings) || (off && strings[off-1])) goto invalid;
                     name=strings+off;
                 }
-                size_t pos=ar_word(row,w,dir.bsd);
+                size_t pos=ar_word(row,w,little);
                 row+=w;
                 if(pos>=size || (pos&1) || !state[pos/2]) goto invalid;
                 unsigned char *start=name;

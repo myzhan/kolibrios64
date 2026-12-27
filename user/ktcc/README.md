@@ -473,7 +473,11 @@ Place the archive after its callers. Use a direct path or pass `-L dir`
 and `-l name` for `dir/libname.a`. The last search directory is
 `/kolibrios/develop/tcc/lib`. Each archive has the same size limit as
 one object. The linker reads 32-bit and 64-bit GNU symbol directories
-and little-endian BSD and Darwin ranlib tables, including sorted tables.
+and both byte orders of 32-bit and 64-bit BSD and Darwin ranlib tables,
+including sorted tables. KTCC checks string boundaries and member header
+offsets across the entire BSD directory before choosing its byte order.
+If both interpretations are valid it uses little-endian order. The
+indexed object files must still target x86-64.
 It accepts both GNU and BSD extended member names. It extracts ELF64
 objects for unresolved references and rescans for dependencies. An
 archive without an index contributes all its members. The sample

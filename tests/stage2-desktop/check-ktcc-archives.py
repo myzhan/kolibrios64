@@ -38,10 +38,10 @@ def member(label, content):
     return h+content+b'\n'*(len(content)%2)
 
 
-def indexed(objects, label):
+def indexed(objects, label, order="<", repeated=1):
     # Put base before external, forcing a second symbol directory scan.
     bsd = label.startswith('__')
-    word = struct.Struct('<Q' if bsd else '>Q').pack
+    word = struct.Struct(order+('Q' if '_64' in label else 'I') if bsd else '>Q').pack
     def entry(name, body):
         if not bsd:
             return member(name, body)
@@ -52,6 +52,7 @@ def indexed(objects, label):
         targets = [offsets[0], offsets[1], offsets[0], offsets[2]]
         if bsd:
             records = b''.join(word(i)+word(t) for i,t in zip((0,5,14,20),targets))
+            records *= repeated
             body = word(len(records))+records+word(len(names))+names
         else:
             body = word(4)+b''.join(map(word,targets))+names
@@ -94,6 +95,14 @@ def check(work,bin_dir):
     add('bsd64.a',wide)
     add('gnu64.a',gnu)
     archives=['bsd64','gnu64']
+    for name,label in [('be32','__.SYMDEF'), ('be64','__.SYMDEF_64'),
+                       ('sort32','__.SYMDEF SORTED'), ('sort64','__.SYMDEF_64 SORTED')]:
+        add(name+'.a',indexed(objects,label,'>'))
+        archives.append(name)
+    # A 65536-byte table reads as 256 when byte-swapped. Both lengths
+    # fit, so a decoder that only checks the first word fails this case.
+    add('ambig.a',indexed(objects,'__.SYMDEF','>',2048))
+    archives.append('ambig')
     tool=os.environ.get('LLVM_AR') or shutil.which('llvm-ar')
     if not tool:
         tool=next(Path('/opt/homebrew/opt').glob('llvm*/bin/llvm-ar'),None)
@@ -118,6 +127,11 @@ def check(work,bin_dir):
                                   (wide,off+64,8,'<Q'),(wide,off+72,2**63,'<Q'),
                                   (gnu,68,2**32+4,'>Q'),(gnu,100,2**32+8,'>Q')):
         bad.append(content[:pos]+struct.pack(fmt,value)+content[pos+8:])
+    big=indexed(objects,'__.SYMDEF_64 SORTED','>')
+    for pos,value in [(off,65),(off+8,1),(off+64,8),(off+72,2**63)]:
+        bad.append(big[:pos]+struct.pack('>Q',value)+big[pos+8:])
+    # One otherwise valid record in the opposite order is not a new index.
+    bad.append(big[:off+64]+wide[off+64:off+72]+big[off+72:])
     for i,content in enumerate(bad):
         name=f'bad{i}.a'
         add(name,content)
