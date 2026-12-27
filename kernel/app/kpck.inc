@@ -1,9 +1,15 @@
 ; R14 = private file block, R13 = bytes. The syscall gate excludes APs
 ; during decode, keeping both buffers private and the scratch table serial.
 app_kpck_unpack:
+        ; 68.27 eagerly decodes untrusted file headers with a 32-bit
+        ; codec. Do not size its scratch/output budget from the VA arena.
+        cmp     r13,KPCK_FILE_MAX
+        ja      .too_large
         call    app_kpck_header
         test    eax,eax
         jnz     .error
+        cmp     ebx,KPCK_FILE_MAX
+        ja      .too_large
         xor     ecx,ecx
         mov     edx,ebx
         call    app_block_request
@@ -30,6 +36,8 @@ app_kpck_unpack:
         call    app_block_request
         mov     eax,[rsp+32]
         jmp     .error
+.too_large:
+        mov     eax,APP_ENOMEM
 .error:
         mov     r15d,eax
         jmp     app_block_load_file.release
@@ -150,6 +158,10 @@ app_kpck_decode:
 ; Both direct and KPCK launches use the same workspace floor.
 app_native_layout:
         mov     [rbp+task_image_bytes],eax
+        mov     [rbp+task_rx_bytes],eax
+        mov     rcx,APP_USER_CODE_BASE
+        mov     [rbp+task_image_base],rcx
+        mov     dword [rbp+task_launch_tables],APP_TABLE_BUDGET
         add     eax,MM_PAGE_SIZE-1
         shr     eax,MM_PAGE_SHIFT
         mov     [rbp+task_code_pages],eax
@@ -178,7 +190,7 @@ app_kpck_image:
         jnz     .out
         cmp     ebx,APP_EXEC_HEADER_SIZE
         jb      .invalid
-        cmp     ebx,APP_NATIVE_CODE_SIZE
+        cmp     ebx,MM_IMAGE_BYTES
         ja      .invalid
         mov     r12d,[rbp+task_code_pages]
         shl     r12d,MM_PAGE_SHIFT
@@ -193,13 +205,15 @@ app_kpck_image:
         xor     r12d,r12d
         cld
 .input:
-        mov     rsi,[rbp+task_pages+r12*8]
+        app_frame_slot rsi,rbp,r12,rax
+        mov     rsi,[rsi]
         mov     ecx,MM_PAGE_SIZE/8
         rep movsq
         ; A shorter decoded image can turn a packed code page into
         ; the first data page. Clear the old bytes before reusing it.
         mov     rdx,rdi
-        mov     rdi,[rbp+task_pages+r12*8]
+        app_frame_slot rdi,rbp,r12,rax
+        mov     rdi,[rdi]
         mov     ecx,MM_PAGE_SIZE/8
         xor     eax,eax
         rep stosq
@@ -219,27 +233,25 @@ app_kpck_image:
         cmp     r12d,r14d
         je      .copy
         ja      .shrink
-        call    pmm_alloc_page
+        call    app_image_allocate
         test    eax,eax
         jnz     .nomem
-        mov     [rbp+task_pages+r12*8],rdx
         inc     r12d
         mov     [app_pages_held],r12
         jmp     .resize
 .shrink:
         dec     r12d
-        mov     rcx,[rbp+task_pages+r12*8]
-        call    pmm_free_page
+        call    app_image_free
         test    eax,eax
         jnz     .io
-        mov     qword [rbp+task_pages+r12*8],0
         mov     [app_pages_held],r12
         jmp     .resize
 .copy:
         mov     rsi,r15
         xor     r12d,r12d
 .output:
-        mov     rdi,[rbp+task_pages+r12*8]
+        app_frame_slot rdi,rbp,r12,rax
+        mov     rdi,[rdi]
         mov     ecx,MM_PAGE_SIZE
         cmp     ebx,ecx
         cmovb   ecx,ebx
@@ -255,8 +267,7 @@ app_kpck_image:
         ; The packed image's temporary subtree must be gone before the
         ; normal three-table code/data mapping budget is measured.
         mov     rcx,[rbp+task_low_pdpt]
-        cmp     qword [rcx+MM_USER_PDPT_INDEX*8],0
-        jne     .io
+        mm_check_private_empty rcx, .io
         mov     rcx,[mm_vmm_state+MM_VMM_STATE.table_allocs]
         mov     [app_table_base],rcx
         xor     eax,eax

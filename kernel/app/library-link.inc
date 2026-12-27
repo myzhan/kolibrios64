@@ -31,7 +31,7 @@ app_link_executable:
         cmp     r10d, [rcx + 12]       ; metadata ends before the entry point
         ja      .invalid
         mov     r11d, [app_image_size]
-        mov     edx, PROCESS_IMAGE_IMPORT_HEADER
+        mov     edx, [rcx + 8]             ; validated header length
         mov     dword [app_library_tx_mask], 0
         mov     eax, 1
         jmp     app_link_imports
@@ -45,7 +45,9 @@ app_link_executable:
 ; The caller bounds metadata and owns rollback of the reserved modules.
 app_link_imports:
         app_enter
-        sub     rsp, 64
+        ; Each level owns its dependency addresses while a nested DLL
+        ; is being loaded. Keep them separate from the patch cursors.
+        sub     rsp, 64 + MM_NATIVE_LIBRARY_SLOTS*8
         mov     [rsp + 80], eax
         mov     r12, rcx
         lea     r13d, [r11 - 8]        ; last initialized patch location
@@ -76,7 +78,7 @@ app_link_imports:
         test    rax, rax
         js      .out
         mov     edx, [rsp + 32]
-        mov     [rsp + 40 + rdx*8], rax
+        mov     [rsp + 96 + rdx*8], rax
         inc     dword [rsp + 32]
         add     ebx, LIBRARY_DEPENDENCY_BYTES
         jmp     .dependencies
@@ -99,7 +101,8 @@ app_link_imports:
         je      .patch_address
         mov     ecx, ebx
         shr     ecx, MM_PAGE_SHIFT
-        mov     rcx, [rbp + task_pages + rcx*8]
+        app_frame_slot rax,rbp,rcx,rsi
+        mov     rcx,[rax]
         mov     eax, ebx
         and     eax, MM_PAGE_SIZE - 1
         add     rcx, rax
@@ -110,7 +113,7 @@ app_link_imports:
         mov     eax, [rdx + 4]
         cmp     eax, r14d
         jae     .invalid
-        mov     rdi, [rsp + 40 + rax*8]
+        mov     rdi, [rsp + 96 + rax*8]
         mov     eax, [rdx + 8]
         btr     eax,31
         jc      .ordinal
@@ -145,7 +148,7 @@ app_link_imports:
 .done:
         xor     eax, eax
 .out:
-        add     rsp, 64
+        add     rsp, 64 + MM_NATIVE_LIBRARY_SLOTS*8
         app_leave
         ret
 

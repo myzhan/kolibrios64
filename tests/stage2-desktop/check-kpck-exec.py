@@ -31,9 +31,6 @@ def pack(raw, method=1, target=0x12000):
 def check(work, bin_dir):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
-    for name, flags in [('probe', []), ('child', ['-iCHILD_TEST = 1'])]:
-        subprocess.run([assembler, "-iInclude 'fasm2.inc'", *flags, HERE / 'kpck-exec-probe.asm',
-                        work / name], env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     for name, source, flags in [('leaf', 'sample-library-v2.asm', []),
                                 ('module', 'library-link-fixture.asm', ['-iLINK_CASE = 1'])]:
         subprocess.run([assembler, "-iInclude 'fasm2.inc'", *flags, HERE / source,
@@ -41,6 +38,13 @@ def check(work, bin_dir):
     leaf = pack((work / 'leaf').read_bytes())
     module = (work / 'module').read_bytes()
     assert module.count(b'SAMPLE2.K64') == 1
+    root = pack(module)
+    bad_dep = pack(module.replace(b'SAMPLE2.K64', b'CORRUPT.K64'))
+    (work / 'packed-module.bin').write_bytes(root)
+    (work / 'packed-bad-dep.bin').write_bytes(bad_dep)
+    for name, flags in [('probe', []), ('child', ['-iCHILD_TEST = 1'])]:
+        subprocess.run([assembler, "-iInclude 'fasm2.inc'", *flags, HERE / 'kpck-exec-probe.asm',
+                        work / name], cwd=work, env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     plain = (work / 'child').read_bytes()
     packed = pack(plain)
     # An incompressible middle section expands the file past a page
@@ -50,12 +54,12 @@ def check(work, bin_dir):
     shorter += random.Random(711).randbytes(0x13000-len(plain))
     assert len(packed) < 4096 and len(pack(shorter)) > 0x13000
     files = {
-        'Тест': pack(module), 'Пуск': packed,
-        'BADDEP': pack(module.replace(b'SAMPLE2.K64', b'CORRUPT.K64')),
+        'Тест': root, 'Пуск': packed,
+        'BADDEP': bad_dep,
         'PROGRAMS/RUN': pack((work / 'probe').read_bytes()),
         'PLAIN': plain, 'ONE': packed, 'JUMP': pack(plain, 65), 'JCC': pack(plain, 129),
         'SHRINK': pack(shorter), 'LEGACY': pack(b'MENUET01'+bytes(40)),
-        'OVERSIZE': packed[:4] + struct.pack('<I', 0x200001) + packed[8:],
+        'OVERSIZE': packed[:4] + struct.pack('<I', 0x4000001) + packed[8:],
         'BROKEN': packed[:14], 'ENTRY': pack(plain[:12]+struct.pack('<I', len(plain))+plain[16:]),
         'METHOD': packed[:8]+struct.pack('<I', 2)+packed[12:], 'FILTER': pack(plain, 65, len(plain)),
     }
@@ -90,6 +94,7 @@ def check(work, bin_dir):
         paths['Desktop'](guest).key('meta_l-r')
         HW['wait_frame'](guest, 'kpck-launch', done)
     print('PASS 70.7/80.7 encoded spawn, KPCK 1/65/129, suspend, page growth/shrink, corrupt and foreign images')
+    print('PASS memory KPCK root, corrupt stream, decoded size, nested imports and slot rollback')
     print('PASS 68.18/19 CP866, UTF-16LE, UTF-8, packed K64LIB03 + K64LIB02, import rollback')
 
 

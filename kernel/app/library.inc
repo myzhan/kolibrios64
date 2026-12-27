@@ -1,4 +1,4 @@
-; Small native modules, loaded from a filesystem path. A kernel scratch
+; Small native modules, loaded from a path or caller buffer. A kernel scratch
 ; image is only used within a syscall; no file or writable alias is
 ; exposed to user code.
 APP_LIBRARY_SLOT_BYTES = 24
@@ -11,6 +11,9 @@ APP_LIBRARY_LOADING = 1
 APP_LIBRARY_READY = 2
 APP_LIBRARY_SLOT_SHIFT = MM_NATIVE_LIBRARY_SLOT_SHIFT
 
+app_library_open_memory:
+        xor     ecx, ecx                ; anonymous root of a new transaction
+        jmp     app_library_open.load
 app_library_open_encoded:
         mov     rdx, [r12 + CPU_FRAME_RDX]
         cmp     rdx, FILE_PATH_UTF8
@@ -23,8 +26,9 @@ app_library_open:
         call    fsys_expand_input
         test    eax, eax
         jnz     app_h_process.signed
-        mov     dword [app_library_tx_mask], 0
         lea     rcx, [fsys_path_buf]
+.load:
+        mov     dword [app_library_tx_mask], 0
         call    app_library_load
         test    rax, rax
         js      .rollback
@@ -78,11 +82,13 @@ app_library_unpack:
         app_leave
         ret
 
-; RCX = kernel path. Return a mapped base or a signed error. Only modules
+; RCX = kernel path, or NULL with the syscall frame in R12 for an
+; anonymous root. Return a mapped base or a signed error. Only modules
 ; reserved by this open participate in dependency reuse and cycle detection.
 app_library_load:
         app_enter
         sub     rsp, 32
+        mov     [rsp + 56], r12
         mov     r12, rcx
         lea     r13, [rbp + task_libraries]
         mov     rdi, MM_NATIVE_LIBRARY_BASE
@@ -99,6 +105,8 @@ app_library_load:
         mov     [rsp + 32], r14d
         jmp     .next
 .same_transaction:
+        test    r12, r12
+        jz      .next
         xor     ecx, ecx
 .compare:
         mov     al, [r12 + rcx]
@@ -131,6 +139,31 @@ app_library_load:
         lea     r15, [app_library_images + rdx]
         imul    edx, ecx, FS_PATH_MAX
         lea     rbx, [app_library_paths + rdx]
+        test    r12, r12
+        jnz     .path
+        mov     byte [rbx], 0          ; no absolute import path can alias it
+        mov     rax, [rsp + 56]
+        mov     r14, [rax + CPU_FRAME_RDX]
+        cmp     r14, LIBRARY_HEADER_BYTES
+        jbe     .invalid
+        cmp     r14, LIBRARY_MAX_BYTES
+        ja      .invalid
+        mov     rsi, [rax + CPU_FRAME_RSI]
+        mov     rcx, rsi
+        mov     rdx, r14
+        xor     r8d, r8d
+        call    fsys_check_range
+        test    eax, eax
+        jnz     .signed
+        ; All validation, including the size field, uses the private copy.
+        push    rdi
+        mov     rdi, r15
+        mov     ecx, r14d
+        cld
+        rep     movsb
+        pop     rdi
+        jmp     .decode
+.path:
         xor     ecx, ecx
 .save_path:
         mov     al, [r12 + rcx]
@@ -166,6 +199,9 @@ app_library_load:
         call    fs_close
         test    eax, eax
         jnz     .signed
+.decode:
+        ; File and anonymous roots now have the same private, bounded
+        ; source. Finish unpacking before reusing scratch for an import.
         cmp     dword [r15], 'KPCK'
         jne     .header
         call    app_library_unpack
@@ -251,14 +287,14 @@ app_library_load:
         mov     r8d, MM_MAP_US
         jmp     .install
 .private:
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax, eax
         jnz     .rollback
-        mov     [rsp + 48], rdx
+        mov     [rsp + 48], rcx
         cmp     rbx, r14
         jae     .data_flags            ; PMM already zeroed the page
         mov     r11, rdi
-        mov     rdi, [rsp + 48]
+        mov     rdi, rdx               ; supervisor alias for initialization
         lea     rsi, [r15 + rbx]
         mov     ecx, MM_PAGE_SIZE / 8
         cld
@@ -291,7 +327,7 @@ app_library_load:
         call    app_library_cache_release
         jmp     .rollback
 .free_private:
-        call    pmm_free_page
+        call    pmm_free_user
 .rollback:
         test    eax, eax
         jnz     .signed

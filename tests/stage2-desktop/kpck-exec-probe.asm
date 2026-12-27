@@ -136,6 +136,15 @@ start:
         library 'K',wide,FILE_PATH_UTF16LE,20
         library 'L',utf8,FILE_PATH_UTF8,20
         library 'M',tagged,-1,20,PROCESS_LIBRARY_OPEN
+        ; Compressed bytes reside in the read-only probe image. Verify
+        ; rejection before mapping, then recursive rollback and reuse.
+        library 'a',big_stream,packed_module-big_stream,-1,PROCESS_LIBRARY_OPEN_MEMORY
+        library 'b',packed_module,20,-9,PROCESS_LIBRARY_OPEN_MEMORY
+        repeat 9
+                library 'c',bad_graph,end_graph-bad_graph,-9,PROCESS_LIBRARY_OPEN_MEMORY
+        end repeat
+        library 'd',packed_module,bad_graph-packed_module,20,PROCESS_LIBRARY_OPEN_MEMORY
+        library 'e',utf8,FILE_PATH_UTF8,20
         launch 'N',run_oem,PROCESS_SPAWN_ENCODED,17,FILE_PATH_CP866
         launch 'O',run_wide,PROCESS_SPAWN_ENCODED,17,FILE_PATH_UTF16LE,SPAWN_DEBUG
         launch 'P',run_utf8,PROCESS_SPAWN_ENCODED,17,FILE_PATH_UTF8
@@ -179,6 +188,15 @@ utf8 db '/Тест.BIN',0
 wide dw '/',0x422,0x435,0x441,0x442,'.','B','I','N',0
 tagged db FILE_PATH_CP866
 cp866 db '/',0x92,0xa5,0xe1,0xe2,'.BIN',0
+big_stream:
+        db 'KPCK'
+        dd LIBRARY_MAX_BYTES+1,1
+        dq 0
+packed_module:
+        file 'packed-module.bin'
+bad_graph:
+        file 'packed-bad-dep.bin'
+end_graph:
 end if
 exit:
         xor     eax,eax

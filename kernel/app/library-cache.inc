@@ -27,6 +27,11 @@ app_library_cache_acquire:
         jz      .empty
         cmp     [rbx+APP_LIBRARY_CACHE_HASH],r14d
         jne     .advance
+        mov     rcx,rdi
+        call    mm_user_alias
+        test    rcx,rcx
+        jz      .invalid
+        mov     rdi,rcx
         mov     rsi,r13
         mov     ecx,MM_PAGE_SIZE/8
         repe    cmpsq
@@ -44,16 +49,20 @@ app_library_cache_acquire:
         jb      .scan
         test    r12,r12
         jz      .nomem
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax,eax
         jnz     .out
         mov     rdi,rdx
+        mov     rdx,rcx
         mov     rsi,r13
         mov     ecx,MM_PAGE_SIZE/8
         rep     movsq
         mov     [r12+APP_LIBRARY_CACHE_HASH],r14d
         mov     dword [r12+APP_LIBRARY_CACHE_REFS],1
         mov     [r12+APP_LIBRARY_CACHE_PHYS],rdx
+        jmp     .out
+.invalid:
+        mov     eax,APP_EIO
         jmp     .out
 .nomem:
         mov     eax,APP_ENOMEM
@@ -77,7 +86,7 @@ app_library_cache_release:
         dec     dword [rdx+APP_LIBRARY_CACHE_REFS]
         jnz     .referenced
         mov     qword [rdx+APP_LIBRARY_CACHE_PHYS],0
-        jmp     pmm_free_page
+        jmp     pmm_free_user
 .referenced:
         xor     eax,eax
         ret

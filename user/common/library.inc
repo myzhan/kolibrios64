@@ -3,6 +3,10 @@
 ; OPEN accepts optional path tags and ignores RDX. OPEN_ENCODED uses
 ; RDX = 0 (auto), FILE_PATH_CP866, FILE_PATH_UTF16LE or FILE_PATH_UTF8.
 ; Imported dependency names inside a module always retain their own encoding.
+; OPEN_MEMORY copies RDX bytes from RSI, unpacks KPCK if present and
+; links file dependencies. The caller retains its buffer. Both input and
+; decoded module must fit LIBRARY_MAX_BYTES.
+PROCESS_LIBRARY_OPEN_MEMORY = 90
 PROCESS_LIBRARY_OPEN_ENCODED = 76
 PROCESS_LIBRARY_OPEN = 23       ; RSI = path, RAX = opaque handle or error
 PROCESS_LIBRARY_RESOLVE = 24    ; RSI = handle, RDX = zero-based ordinal, RAX = symbol VA

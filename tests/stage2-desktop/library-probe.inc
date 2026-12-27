@@ -1,4 +1,5 @@
 check_library:
+        call    check_memory_library
         mov     r14b, 'L'
         mov     edi, PROCESS_LIBRARY_OPEN
         lea     rsi, [invalid_image]
@@ -430,13 +431,26 @@ check_library_link:
         call    process
         cmp     rax, -3
         jne     failure
-        call    open_link_fixture      ; rollback must have freed all four slots
+        call    open_link_fixture      ; diamond graph uses four slots
         mov     r12, rax
+        ; Fill the other four. A leaked slot from either failed load
+        ; must prevent at least one of these independent opens.
+        repeat 4
+                call    open_sample_library
+                push    rax
+        end repeat
         mov     edi, PROCESS_LIBRARY_OPEN
         lea     rsi, [sample_library]
         call    process
         cmp     rax, -2
         jne     failure
+        repeat 4
+                pop     rsi
+                mov     edi, PROCESS_LIBRARY_CLOSE
+                call    process
+                test    rax, rax
+                jnz     failure
+        end repeat
         mov     edi, PROCESS_LIBRARY_RESOLVE_NAME
         mov     rsi, r12
         lea     rdx, [link_export_name]
@@ -597,3 +611,72 @@ unicode_validate_span    db 'utf8.validate', 0
 unicode_text db 'AB', 0xcc, 0x81, 0xe2, 0x80, 0x8d, 0xf0, 0x9f, 0x98, 0x80, 0
 unicode_text_end:
 unicode_invalid db 0xed, 0xa0, 0x80
+
+; An anonymous module must not retain a writable alias of its code.
+check_memory_library:
+        mov     r14b, 'm'
+        mov     edi, PROCESS_LIBRARY_OPEN_MEMORY
+        xor     esi, esi
+        mov     edx, .end_image - .image
+        call    process
+        cmp     rax, -11
+        jne     failure
+        mov     edi, PROCESS_LIBRARY_OPEN_MEMORY
+        lea     rsi, [.image]
+        mov     edx, LIBRARY_MAX_BYTES + 1
+        call    process
+        cmp     rax, -1
+        jne     failure
+        ; Repeated failed transactions must not exhaust the module slots.
+        mov     ebx, 16
+.retry:
+        mov     edi, PROCESS_LIBRARY_OPEN_MEMORY
+        lea     rsi, [.image]
+        mov     edx, .end_image - .image - 1
+        call    process
+        cmp     rax, -1
+        jne     failure
+        dec     ebx
+        jnz     .retry
+        lea     rsi, [.image]
+        lea     rdi, [clipboard_data]
+        mov     ecx, .end_image - .image
+        cld
+        rep     movsb
+        mov     edi, PROCESS_LIBRARY_OPEN_MEMORY
+        lea     rsi, [clipboard_data]
+        mov     edx, .end_image - .image
+        call    process
+        test    rax, rax
+        jle     failure
+        mov     r12, rax
+        lea     rdi, [clipboard_data]
+        mov     ecx, .end_image - .image
+        xor     eax, eax
+        rep     stosb
+        mov     edi, PROCESS_LIBRARY_RESOLVE_NAME
+        mov     rsi, r12
+        lea     rdx, [.name]
+        call    process
+        test    rax, rax
+        jle     failure
+        call    rax
+        cmp     eax, 2026
+        jne     failure
+        mov     edi, PROCESS_LIBRARY_CLOSE
+        mov     rsi, r12
+        call    process
+        test    rax, rax
+        jnz     failure
+        ret
+.image:
+        dq LIBRARY_V3_MAGIC
+        dd .end_image - .image, 1, 4096, 4096, 0, .code - .image
+        dd 0, 0
+        dd .code - .image, .name - .image
+.name   db 'answer', 0
+.code:
+        mov     eax, 2026
+        ret
+        times 4096 - ($ - .image) db 0
+.end_image:
