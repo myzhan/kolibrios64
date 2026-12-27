@@ -3343,3 +3343,20 @@ python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir build/fasm2
 原版源码放在 `../kolibrios` 时，文件专项直接编译原版 KTCC 的 `rename.c`、`remove.c` 和 `sys/dir.c`，剪贴板专项提取原版 PasswordGen 的复制函数。没有原版树时，可去掉两条客机命令的 `--require-upstream` 运行本地用例。文件测试检查跨 4 GiB 偏移不回绕、短读字节数、目录记录编码、工作目录截断和子进程参数。测试盘使用 FAT32，不能据此证明超过 4 GiB 的单文件可写。
 
 窗口专项检查两个线程窗口重叠处的颜色和键盘焦点，同时验证失效线程标识。内存专项在 5121 MiB 客机中核对内存页、内核堆、缺页计数、版本记录及包含零字节的诊断输出，再测试稀疏内存和大目标文件。
+
+### KTCC 背景、USB 输入、时钟、任务和电源
+
+以下脚本使用临时 FAT 卷和 QEMU 客机。日期、时间、任务终止和电源操作均在客机内执行。
+
+```sh
+for name in background keyboard mouse rtc terminate power; do
+    python3 -B "tests/stage2-desktop/check-ktcc-$name.py" --bin-dir build/fasm2 || exit 1
+done
+python3 -B tests/stage2-desktop/check-cursor-load.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-synergyc.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-bootstrap.py --bin-dir build/fasm2
+```
+
+背景和键盘各检查默认链接及显式链接 `libc.a`。鼠标专项在启动器完成移动后定位，按逻辑分辨率对比 32×32 的文件、内存、原始像素光标及恢复后的箭头，再验证 USB 左键与模拟按键共存、物理 Esc 取消和键盘权限隔离。SynergyC 专项复测显式输入会话。
+
+RTC 专项覆盖 BCD、闰日、世纪保留和非法值。任务专项检查调用者主线程保护、工作线程退出、槽位复用、跨进程关闭和失效标识。电源专项先在前台申请重启，再从同一临时卷启动并关机，检查两次 UEFI ResetSystem 记录、第二次内核启动标记及 QEMU 关机状态。该测试不覆盖原版从 RAM 盘重载内核。

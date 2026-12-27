@@ -1146,3 +1146,22 @@ Use the public wrappers when porting the original C applications.
   amounts use 4 KiB pages. `_ksys_get_kernel_version` returns the native
   ABI in a 16-byte record. `_ksys_debug_putc` accepts every byte, including
   zero.
+- Include `sys/ksys.h` to use the GUI runtime through normal linking or
+  explicit `-nostdlib /crt.o ... -lc`. The background map is a writable,
+  tightly packed BGR24 snapshot. Only its owner thread may close it. A
+  resize by a different process invalidates it. Close or redraw to publish.
+- To filter release events, select `KSYS_KEY_INPUT_MODE_ASCII` explicitly.
+  The default preserves native key releases for existing XD Pascal clients.
+  Scan mode emits the E0 prefix separately. Hotkeys belong to the process.
+- Cursor handles are process-local. Use a 32x32 CUR file, a complete CUR
+  buffer or 1024 indirect ARGB pixels. Memory inputs are copied on load.
+  In indirect mode bits 24..31 encode hot X and bits 16..23 encode hot Y.
+  The foreground caller can hold a synthetic button mask. Release it with
+  `KSYS_MOUSE_SIM_STATE` and zero. Physical Escape and exit also release it.
+- RTC setters accept packed BCD. The date setter retains the current
+  century. K64 maps RTC I/O failure to `KSYS_SET_TIME_CMOS`.
+- Pass the full native ID to `_ksys_kill_by_pid`. Process close requests
+  are asynchronous. A thread slot is resolved to a lifetime ID before use.
+- `_ksys_shutdown` requests poweroff or reboot through the foreground
+  power service. Pending file writes can block it. The i386 RAM disk
+  kernel reload request (`KSYS_SHD_RESTART_KRN`) is unsupported and ignored.
