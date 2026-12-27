@@ -3375,6 +3375,19 @@ python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2 --r
 装载用例使用 5121 MiB 客机，检查普通及压缩文件、错误头、页保护、导入数据、工作线程和重复启动。顺序读用例在计时区间外校验全部字节，另查跨簇短读、文件尾、定位失败和描述符复用。比较性能时单独运行同一用例，记录三次客机 TSC 计数的中位数。归档用例比较解包前后的字节，检查符号目录并用 KTCC 链接和执行。
 
 
+## KPack 与 KPACKL
+
+```sh
+python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 kpack
+python3 -B tests/stage2-desktop/check-te-syntax.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-kpackl.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-kernpack.py --bin-dir build/fasm2
+```
+
+桌面版检查原版压缩字体、两种分支过滤、文件往返与失败保护。命令行版在 K64 中原地压缩 12 MiB 的分段程序并执行，宿主机使用独立 LZMA 实现核对内容。语法编辑器回归检查共享读写代码。
+
+KERNPACK 测试把 K64 生成的两份自解压样本分别交给 BIOS 虚拟机启动，检查有无相对分支两种情况下的完整内存转储。若已安装 mtools 并有含未压缩内核的原版调试软盘，可给最后一条命令加 `--classic-image /path/to/kolibri.img`。该用例在临时副本替换内核，通过 0xe9 调试端口检查面板、图标和自动运行脚本。
+
 ## Clink 与 Obj2Def
 
 在原版源码与本仓库并列放置时，可以运行以下命令。最后一项检查 `../kolibrios/data/common/lib` 中的四个原版对象，移除 `--require-upstream` 可单独运行本地夹具。
@@ -3384,7 +3397,11 @@ python3 -B tools/gen-coff-tools.py --check
 python3 -B tests/stage2-desktop/check-clink.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-obj2def.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-obj2def-objects.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-obj2def-xindex.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-obj2def-bigobj.py --bin-dir build/fasm2
 ```
+
+Obj2Def 的两个大对象专项覆盖 ELF64 扩展节编号、AMD64 BigObj v2、65,536 条 ADDR64 重定位与坏表保护。两组都用 KTCC 链接生成的定义，运行 Unicode 客户端并检查返回值。
 
 Clink 探针构造超过 65535 节的 AMD64 BigObj 和超过 65535 个符号的 COFF 文件，检查重定位、局部符号、弱引用和归档目录。Obj2Def 探针生成 ELF64 和 COFF 导出表，检查输出、非法输入时的原文件保护，以及 KTCC 使用导出定义链接和执行。
 
