@@ -7,7 +7,6 @@ extern int evaluate(const char *, const Symbol *, Word *);
 extern long native_call(long,long,long,long,long);
 extern unsigned key_event(void);
 extern void draw_text(int,int,unsigned,const char *), present(int,int);
-extern long load_bounded(const char *,void *,Word);
 extern unsigned pixels[] __attribute__((visibility("hidden")));
 
 #ifndef IMAGE_ROWS
@@ -20,7 +19,8 @@ enum { W=768,H=464,BG=0x1d272f,LINE=0x00b9a0,INK=0xffffff,
 #else
        LOG=11,
 #endif
-       LIMIT=8*1024*1024, MAP_BYTES=64*1024*1024, REG_ROOM=64 };
+       LIMIT=64*1024*1024, MAP_BYTES=64*1024*1024, REG_ROOM=64,
+       GLOBAL_OFFSET=0x8000000, GLOBAL_LIMIT=256*1024*1024 };
 typedef struct {
     Word pid;
     char name[32];
@@ -35,7 +35,8 @@ static char messages[LOG][COLS+1],line[COLS+1];
 static int len,caret,logged,pos,code;
 static Word base,size,entry,offset,following,previous[64];
 static int pages;
-static Byte *image,*scratch;
+static Byte *image;
+static Word rx_bytes,global_bytes;
 
 static void put(char c) {
     if (pos<COLS) line[pos++]=c;
@@ -117,34 +118,54 @@ static void builtins(void) {
 }
 static void load_image(const char *name) {
     if (!*name) { log_line("Provide a file path."); return; }
-    // Loading into the alternate buffer keeps the previous view intact
-    // if a reload fails partway through a file.
-    if (!scratch) {
-        long storage=native_call(13,57,LIMIT*2,0,0);
-        if (storage<=0) { log_line("Insufficient heap memory for image buffers."); return; }
-        image=(Byte *)storage;
-        scratch=image+LIMIT;
-    }
-    long n=load_bounded(name,scratch,LIMIT);
-    if (n<=0) { log_line("Cannot read image (empty, missing or larger than 8 MiB)."); return; }
-    Word start=0, address=0;
-    if (n>=8 && little(scratch,8)==0x313050504134364bUL) { // K64APP01
-        // Same flags and import-header sizes as kernel/app/app.inc.
-        Word flags=n<24 ? ~0UL : little(scratch+16,8);
-        Word header=(flags&2) ? 40 : 24;
-        if (flags>3 || little(scratch+8,4)!=header ||
-            (start=little(scratch+12,4))<header || start>=(Word)n) {
-            log_line("Invalid K64APP01 header or entry offset.");
-            return;
-        }
+    Word n;
+    Byte *data=read_owned(name,LIMIT,&n);
+    if (!data) { log_line("Cannot read image (empty, missing or larger than 64 MiB)."); return; }
+    Word start=0,address=0,rx=0,rw=0;
+    if (n>=8 && little(data,8)==0x313050504134364bUL) { // K64APP01
+        if (n<24) goto invalid;
+        Word flags=little(data+16,8);
+        Word header=(flags&4)?48:(flags&2)?40:24;
+        start=little(data+12,4);
+        if (flags>7 || little(data+8,4)!=header || start<header || start>=n) goto invalid;
         address=0x100400000UL;
+        if (flags&4) {
+            // Mirror app_image_segments before exposing either region.
+            if (!(flags&2) && (little(data+24,8) || little(data+32,8))) goto invalid;
+            rx=little(data+40,4);
+            rw=little(data+44,4);
+            if ((rx&4095) || start>=rx || rx>n || n-rx>rw || rw>GLOBAL_LIMIT) goto invalid;
+            address=0x400000000UL;
+        } else if (n>2*1024*1024) goto invalid;
     }
-    Byte *old=image; image=scratch; scratch=old;
+    release(image);
+    image=data;
+    rx_bytes=rx;
+    global_bytes=rw;
     pages=0;
     base=address; size=n; entry=address+start; offset=start; code=address!=0;
     if (path!=name) copy(path,name,sizeof path-1);
     builtins();
     begin("Loaded "); append(path); log_line(line);
+    return;
+invalid:
+    release(data);
+    log_line("Invalid K64APP01 header or entry offset.");
+}
+
+// The file includes the immutable initializer at base+rx_bytes. Its
+// writable alias starts at 0x408000000, followed by zero-filled BSS.
+// Reconstruct one row at a time without allocating the entire BSS.
+static Word view_end(void) {
+    return offset>=GLOBAL_OFFSET ? GLOBAL_OFFSET+global_bytes : size;
+}
+static const Byte *image_row(Word at) {
+    static Byte row[16];
+    if (at<size) return image+at;
+    Word index=at-GLOBAL_OFFSET;
+    for (unsigned i=0;i<sizeof row;i++)
+        row[i]=index+i<size-rx_bytes ? image[rx_bytes+index+i] : 0;
+    return row;
 }
 static char *spaces(char *s) { while (*s==' ' || *s=='\t') ++s; return s; }
 static void load_map(const char *name) {
@@ -260,7 +281,7 @@ static int command(char *cmd) {
         if (!size) { log_line("No image loaded."); return 0; }
         if (*arg) {
             if (!expression(arg,&n)) return 0;
-            if (n>=base && n-base<size) offset=n-base;
+            if (n>=base && (n-base<size || n-base-GLOBAL_OFFSET<global_bytes)) offset=n-base;
             else if (n<size) offset=n;
             else { log_line("Address outside image."); return 0; }
         }
@@ -341,9 +362,9 @@ static void render(void) {
     draw_text(8,6,VALUE,line);
     following=offset;
     if (!size) draw_text(8,36,NAME,"Use load <path> to inspect a native K64APP01 or raw file.");
-    for (int row=0; row<IMAGE_ROWS && following<size; row++) {
-        Word left=size-following;
-        const Byte *p=image+following;
+    for (int row=0; row<IMAGE_ROWS && following<view_end(); row++) {
+        Word left=view_end()-following;
+        const Byte *p=image_row(following);
         int y=36+row*17;
         begin(""); hex(base+following,16);
         draw_text(8,y,row?LINE:VALUE,line);
@@ -431,7 +452,7 @@ static int key(unsigned event) {
         input[len=caret=0]=0;
     } else if (sc==0x48 || sc==0x50) {
         recall_command(sc==0x48);
-    } else if (sc==0x51 && following<size) {
+    } else if (sc==0x51 && following<view_end()) {
         if (pages==64) {
             for (int i=1;i<64;i++) previous[i-1]=previous[i];
             --pages;
@@ -441,6 +462,8 @@ static int key(unsigned event) {
     } else if (sc==0x49) {
         // Preserve instruction boundaries when reversing a previous page.
         if (pages) offset=previous[--pages];
+        else if (offset>=GLOBAL_OFFSET)
+            offset=offset-GLOBAL_OFFSET>IMAGE_ROWS*16 ? offset-IMAGE_ROWS*16 : GLOBAL_OFFSET;
         else if (!code) offset=offset>IMAGE_ROWS*16 ? offset-IMAGE_ROWS*16 : 0;
         else offset=offset>entry-base ? entry-base : 0;
     } else if (sc==0x4b && caret) caret--;

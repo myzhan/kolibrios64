@@ -52,7 +52,6 @@ set_register:
 caption db 'KolDbg - SunSys Debugger 0.01+'
 .end:
 include '../common/native-calls.inc'
-include '../common/fileio.inc'
 include '../common/text.inc'
 font = video_font
 include '../mtdbg/parser.inc'

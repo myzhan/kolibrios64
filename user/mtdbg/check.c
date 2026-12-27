@@ -9,7 +9,8 @@
 
 static int (*parse)(const char *,const Symbol *,Word *);
 int evaluate(const char *s,const Symbol *table,Word *value) { return parse(s,table,value); }
-static Byte heap[LIMIT*2];
+static Byte sample_file[9*1024*1024+16];
+static long sample_length(const char *name);
 static HistoryEntry blocks[2][HISTORY_PER_PAGE];
 static int allocated;
 static const char *file_data;
@@ -30,7 +31,12 @@ long native_call(long n,long a,long b,long c,long d) {
         else if (equal((const char *)a,"wide")) file_data=large_map;
         else if (equal((const char *)a,"binary")) file_data="0x7 part\0broken";
         else if (equal((const char *)a,"empty")) file_data=".debug\n0x1 ignored\n";
-        else return -3;
+        else {
+            file_data=(const char *)sample_file;
+            file_pos=0;
+            file_size=sample_length((const char *)a);
+            return file_size<0?-3:3;
+        }
         file_size=equal((const char *)a,"binary")?15:strlen(file_data);
         file_pos=0;
         return 3;
@@ -50,7 +56,6 @@ long native_call(long n,long a,long b,long c,long d) {
         if (fail_alloc && !--fail_alloc) return -2;
         return (long)malloc(b);
     }
-    if (n==13 && a==57) return (long)heap;
     if (n==10 && a==48) {
         assert(b==4096);
         return allocated<2 ? (long)blocks[allocated++] : -1;
@@ -58,10 +63,25 @@ long native_call(long n,long a,long b,long c,long d) {
     if (n==15) return 1;
     return -1;
 }
-long load_bounded(const char *name,void *dst,Word capacity) {
+static long sample_length(const char *name) {
+    Byte *dst=sample_file;
     const Byte sample[]="K64APP01\x18\0\0\0\x18\0\0\0\0\0\0\0\0\0\0\0"
         "\x48\x83\xe4\xf0\xb8\x01\0\0\0\x0f\x05\xc3";
-    assert(capacity>sizeof sample);
+    if (equal(name,"segment") || equal(name,"bad_entry") || equal(name,"bad_rx") ||
+        equal(name,"bad_rw") || equal(name,"bad_imports") || equal(name,"bad_bss")) {
+        unsigned rx=9*1024*1024;
+        unsigned h[]={48,64,5,0,0,0,0,0,rx,GLOBAL_LIMIT};
+        if (equal(name,"bad_entry")) h[1]=rx;
+        if (equal(name,"bad_rx")) h[8]--;
+        if (equal(name,"bad_rw")) h[9]=3;
+        if (equal(name,"bad_imports")) h[4]=1;
+        if (equal(name,"bad_bss")) h[9]++;
+        memcpy(dst,"K64APP01",8);
+        memcpy(dst+8,h,sizeof h);
+        dst[64]=0xc3;
+        memcpy(dst+rx,"INIT",4);
+        return rx+4;
+    }
     if (equal(name,"bad_flags")) {
         memcpy(dst,sample,sizeof sample);
         ((Byte *)dst)[16]=4;
@@ -137,6 +157,21 @@ int main(int argc,char **argv) {
         const Byte byte=op;
         begin(""); assert(instruction(&byte,1,0)==1);
     }
+    run("load segment");
+    assert(size==9*1024*1024+4 && entry==0x400000040UL && base==0x400000000UL);
+    run("d 408000000"); render();
+    assert(offset==GLOBAL_OFFSET && following==offset+IMAGE_ROWS*16);
+    assert(!memcmp(image_row(offset),"INIT\0\0\0\0",8));
+    key(0x4900); assert(offset==GLOBAL_OFFSET);
+    key(0x5100); render(); assert(offset==GLOBAL_OFFSET+IMAGE_ROWS*16);
+    key(0x4900); assert(offset==GLOBAL_OFFSET);
+    run("d 417ffffff"); render(); assert(following==GLOBAL_OFFSET+GLOBAL_LIMIT);
+    assert(*image_row(offset)==0);
+    run("d 418000000"); assert(offset==GLOBAL_OFFSET+GLOBAL_LIMIT-1);
+    run("u entry"); render(); result("$",0x400000040UL);
+    run("load bad_entry"); run("load bad_rx"); run("load bad_rw");
+    run("load bad_imports"); run("load bad_bss");
+    assert(offset==64 && code && base==0x400000000UL && global_bytes==GLOBAL_LIMIT);
     run("load longfile"); render(); key(0x5100);
     assert(offset==44);
     render(); key(0x4900); assert(offset==24);

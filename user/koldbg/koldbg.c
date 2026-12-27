@@ -205,7 +205,7 @@ static void launch(void) {
     child=pid;
     state=STOPPED;
     changed=0;
-    base=entry=size=offset=pages=0;
+    base=entry=size=offset=rx_bytes=global_bytes=pages=0;
     builtins();
     load_image(executable);
     auto_symbols();
@@ -502,9 +502,9 @@ static void render(void) {
         draw_text(208,135,SILVER,line);
     }
     following=offset;
-    Word left=live_bytes ? live_bytes : size-offset;
+    Word left=live_bytes ? live_bytes : view_end()-offset;
     for (int row=0;row<IMAGE_ROWS && left;++row) {
-        const Byte *p=live_bytes ? memory+(following-offset) : image+following;
+        const Byte *p=live_bytes ? memory+(following-offset) : image_row(following);
         int y=157+16*row;
         begin(""); hex(base+following,16);
         draw_text(8,y,valid && regs[0]==base+following?YELLOW:CYAN,line);

@@ -41,7 +41,6 @@ start:
 caption db 'MTDBG - x86-64 image viewer'
 .end:
 include '../common/native-calls.inc'
-include '../common/fileio.inc'
 include '../common/text.inc'
 font = video_font
 include 'parser.inc'

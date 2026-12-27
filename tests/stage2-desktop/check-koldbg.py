@@ -62,6 +62,10 @@ def check(work, bin_dir):
                       bytes.fromhex('b80a000000 bf01000000 0f05 90 e80e000000 b903000000 '
                                     'e2fe 90 31ff 31c0 0f05 49ffc4 c3'))
     manifest['/PROGRAMS/STEP.BIN'] = probe
+    segmented = work / 'segmented.bin'
+    header = struct.pack('<8sIIQQQII', b'K64APP01', 48, 48, 5, 0, 0, 4096, 8192)
+    segmented.write_bytes((header+bytes.fromhex('90 31ff 31c0 0f05')).ljust(4096, b'\0')+b'GLOBAL')
+    manifest['/SEG.BIN'] = segmented
     sidecar = work / 'scancode.map'
     # The last name must still resolve after exceeding the old byte and
     # entry limits. Keep all register expressions available as well.
@@ -133,6 +137,22 @@ def check(work, bin_dir):
         ui.wait('reloaded at entry', loaded)
         command('terminate')
         ui.wait('terminated', lambda f: status(f, 'No program loaded') and log(f, 'Program terminated.'))
+        command('load /seg.bin')
+        ui.wait('segmented child', lambda f: status(f, 'Suspended') and
+                matches(f, 128, 111, '0000000400000030', SILVER, BACK))
+        command('? entry')
+        ui.wait('high entry symbol', lambda f: log(f, '= 0000000400000030h'))
+        command('d 408000000')
+        ui.wait('live globals', lambda f: matches(f, 600, 239, 'GLOBAL....', WHITE, BACK))
+        command('bp 400000031')
+        command('g')
+        ui.wait('high address breakpoint', lambda f: log(f, 'Hit BP 00 at 0000000400000031'))
+        command('g')
+        ui.wait('segmented exit', lambda f: status(f, 'No program loaded'))
+        command('d 408000000')
+        ui.wait('offline globals', lambda f: matches(f, 600, 239, 'GLOBAL....', WHITE, BACK) and
+                matches(f, 64, 217, 'IMAGE   DATA', bytes.fromhex('00ff00'), BACK))
+        print('PASS segmented K64APP01, high entry and breakpoint, live and offline global data')
         command('load /programs/step.bin')
         ui.wait('step probe', loaded)
 
