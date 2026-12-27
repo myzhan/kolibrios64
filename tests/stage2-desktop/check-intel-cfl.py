@@ -293,7 +293,7 @@ fixture_regs rb 0xc5000'''),
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
     print('PASS simulated Coffee Lake DP, fallback, AUX, hotplug, retraining, multi-block EDID, '
           'DDC segments, malformed CTA, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
-          'DP route, format, packet, '
+          'DP route, PCM IEC coding type, format, packet, '
           'amp reprogramming, live mute detection and restore, lost responses, '
           'analog priority, DP-only PCM, '
           'first sample, disconnect, capture rejection, rollback and route changes, '

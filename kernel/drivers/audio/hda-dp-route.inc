@@ -16,6 +16,7 @@ DP_DATA = DP_SLOT + 8
 DP_ROUTE_FIELDS = DP_DATA + 14
 DP_CVT_MASK = (1 shl DP_SLOT) - (1 shl DP_TAG)
 DP_GLOBAL_MASK = (1 shl DP_VENDOR) or (1 shl DP_DEVICE)
+DP_DIG3_ICT = 0x0f
 assert DP_ROUTE_FIELDS <= 32
 
 hda_dp_get:
@@ -85,6 +86,7 @@ hda_dp_read:
         jc      .bad
         cmp     eax,-1
         je      .bad
+        mov     edx,eax                     ; full response, including DIG3
         cmp     ebx,DP_FORMAT
         jne     .byte
         movzx   eax,ax
@@ -263,10 +265,53 @@ hda_dp_snapshot:
         stc
         ret
 
+; Intel HSW+ hdmi_setup_stream: PCM needs IEC Coding Type 0 before
+; binding the stream. GET_DIGI_CONVERT_1 returns all three bytes, but
+; SET_DIGI_CONVERT_3 has its own verb. Own only the low nibble of DIG3.
+; ESI = 0 for setup, saved nonzero ICT for rollback.
+hda_dp_set_ict:
+        sub     rsp,40
+        mov     ebx,DP_DIGITAL
+        mov     ebp,2                       ; retry a mismatching restore once
+        test    esi,esi
+        jnz     .read
+        dec     ebp
+.read:
+        call    hda_dp_read
+        jc      .bad
+        shr     edx,16
+        mov     eax,edx
+        and     eax,DP_DIG3_ICT
+        cmp     eax,esi
+        je      .ok
+        dec     ebp
+        js      .bad
+        test    esi,esi
+        jnz     .write
+        mov     [hda_dp_ict],al             ; SET may succeed and lose its reply
+.write:
+        and     edx,0xf0                    ; preserve current KAE and reserved bits
+        or      edx,esi
+        or      edx,0x73e00
+        mov     ecx,[hda_dp_cvt]
+        call    hda_verb
+        jnc     .read
+.bad:
+        add     rsp,40
+        stc
+        ret
+.ok:
+        add     rsp,40
+        clc
+        ret
+
 ; Match CODEC.INC hda_codec_setup_stream: tag/channel before format.
 ; Check the converter and selector again after opening the pin.
 hda_dp_program:
         sub     rsp,40
+        xor     esi,esi
+        call    hda_dp_set_ict
+        jc      .bad
         call    hda_output_tag
         mov     esi,eax
         mov     ebx,DP_TAG
@@ -334,6 +379,8 @@ hda_dp_verify:
         movzx   esi,byte [hda_dp_pcm_values+rbx-DP_FORMAT]
         cmp     ebx,DP_DIGITAL
         jbe     .verify
+        test    edx,DP_DIG3_ICT shl 16      ; same GET as the enable byte
+        jnz     .bad
         ; A pin can lose one channel while the converter remains bound.
         ; Check after opening and on the same deadline as the stream.
         movzx   ebp,byte [hda_dp_amp_channels]
@@ -415,6 +462,14 @@ hda_dp_restore:
         dec     ebx
         cmp     ebx,DP_SELECT
         jne     .continue
+        ; DIG3 belongs to the converter even if the pin is unreachable.
+        movzx   esi,byte [hda_dp_ict]
+        test    esi,esi
+        jz      .amp
+        call    hda_dp_set_ict
+        mov     byte [hda_dp_ict],0
+        mov     ebx,DP_SELECT
+.amp:
         ; Restore gain before reconnecting the old source or enabling it.
         call    hda_dp_restore_amp
 .continue:

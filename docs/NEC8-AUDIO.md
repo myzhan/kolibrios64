@@ -12,6 +12,14 @@
 
 ## 外接 DP 数字引脚
 
+### PCM 播放前清除残留的 IEC 编码类型
+
+Intel `8086:280b` 使用 Linux v6.6 的 [Haswell 系列处理路径](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L4322)。[hdmi_setup_stream](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L902-L920) 在绑定流之前为高码率非 PCM 音频（HBR）设置 IEC Coding Type（ICT）为 1，其他格式清零。原先本驱动只写数字转换器控制的第一字节，若第三字节留有 HBR 设置，转换器的编码类型就与本机的 48 kHz 立体声 PCM 不符。
+
+[DP 路由](../kernel/drivers/audio/hda-dp-route.inc)在绑定前用 `GET_DIGI_CONVERT_1`（`0xf0d`）读取位 16–19。非零时先记录原值，再用 [`SET_DIGI_CONVERT_3`（`0x73e`）](https://github.com/torvalds/linux/blob/v6.6/include/sound/hda_verbs.h#L93-L95) 清除第三字节的低四位并回读，保留[包括 KAE 在内的高四位](https://github.com/torvalds/linux/blob/v6.6/include/sound/hda_verbs.h#L363-L364)。开针后及播放中复用第一字节的回读检查 ICT，无需增加轮询命令。失配时沿用数字路由释放和退避逻辑。恢复时重新读取高四位，只还原本次改过的 ICT，即使引脚设备条目无法重选也会尝试。若读取失败则跳过该项，避免覆盖其他位。
+
+`check-intel-cfl.py` 的[路由模型](../tests/stage2-desktop/intel-dp-route-fixture.inc)要求在绑定前把第三字节从 `0x81` 改为 `0x80`，检查已为 PCM 时免写、忽略写入、应答丢失、无效回读、恢复重试及播放中 ICT 位 3 改变。[纯数字播放模型](../tests/stage2-desktop/intel-dp-pcm-fixture.inc)单独改变 KAE 后仍能播放，再置 ICT 为 1，检查下一次到期写入没有复制样本、DMA 停止、退避后恢复播放及 F7 关闭时保留最新 KAE。模型不能证明 NEC8 启动时存在 HBR 残值。实机应对比冷启动和播放过 HBR 后热重启的转换器读数，检查 F7 状态并用 F8 试听左右声道。
+
 ### 显示链路正常时恢复丢失的音频路由
 
 在 Coffee Lake 的 `8086:280b` 上，HPD、音频使能和 Maud/Naud 都正常时，原先的 `DP_ON` 路径无法发现引脚选源或转换器流绑定已经改变。Linux v6.6 [将该 codec 归入 Haswell 系列处理路径](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L4322)，其 [Intel 引脚修正](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L2733-L2748)先选择设备条目，再[核对选源](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L981-L994)。命令和流标签编码另见原版 KolibriOS 的 `../kolibrios/drivers/audio/intel_hda/CODEC_H.INC` 与 `CODEC.INC` 中的 `hda_codec_setup_stream`。
@@ -70,7 +78,7 @@ SST 使用引脚的设备条目 0，与显示管线编号和连接表索引无�
 
 4K QEMU 的 [DP 音频模型](../tests/stage2-desktop/intel-dp-audio-fixture.inc)由 `check-intel-cfl.py` 运行。对只有静音开关且初值已解除静音的引脚，检查首次连接和重试各发一次双声道 `0x3b000`，正常轮询不重写。另覆盖第 24 和 25 个节拍的右侧静音、单声道增益变化、无放大器、非零 0 dB 档和命令失败回滚。[PCM 模型](../tests/stage2-desktop/intel-dp-pcm-fixture.inc)在播放中只置右侧静音位，检查查询停止 DMA、写入未复制样本、退避后恢复双声道并重新接收样本。尚未在 NEC8 上复现静音，真机需在显示器休眠唤醒和拔插后用 F8 分别试听左右声道。
 
-[路由故障模型](../tests/stage2-desktop/intel-dp-route-fixture.inc)从设备条目 2、流及通道 `0x52`、格式 `0x4011`、已开启的插针和非零旧信息帧开始。31 组故障逐字节比对恢复结果，覆盖初读失败、设备索引越界、忽略设置、写后丢失应答、开针时掉线或 Naud 改变、恢复应答丢失、一次或连续忽略恢复。模型拒绝在错误条目上访问连接和信息帧，并检查单条目免选、固定连接、流和格式免写、模拟播放所有权及旧地址清理。电源模型要求 D0 前已经使能厂商位，并模拟上电丢失使能位及功能组唤醒应答丢失。模型在桌面定时器启动前运行，只核对写格式前的 1 ms 延时请求。实机仍须验证实际时序、厂商配置、槽映射、信息帧回读、静音与声道顺序。
+[路由故障模型](../tests/stage2-desktop/intel-dp-route-fixture.inc)从设备条目 2、流及通道 `0x52`、格式 `0x4011`、已开启的插针和非零旧信息帧开始。36 组故障逐字节比对恢复结果，覆盖初读失败、设备索引越界、忽略设置、写后丢失应答、开针时掉线或 Naud 改变、恢复应答丢失、一次或连续忽略恢复。模型拒绝在错误条目上访问连接和信息帧，并检查单条目免选、固定连接、流和格式免写、模拟播放所有权及旧地址清理。电源模型要求 D0 前已经使能厂商位，并模拟上电丢失使能位及功能组唤醒应答丢失。模型在桌面定时器启动前运行，只核对写格式前的 1 ms 延时请求。实机仍须验证实际时序、厂商配置、槽映射、信息帧回读、静音与声道顺序。
 
 ## 输出与录音
 
@@ -198,14 +206,23 @@ term --exec /level.bin mic
 在仓库根目录复用已有的引导器、用户程序与桌面镜像。以下为本次 macOS 环境的命令，管道模式适用于无法绑定 Unix 监控套接字的环境。
 
 ```sh
+(
+set -e
 export INCLUDE="$PWD/../fasm2/include"
 export FASMG="$PWD/../fasm2/build/fasm2-bootstrap/fasmg-macos-x64"
 export K64_QEMU_MONITOR_PIPE=1 PYTHONDONTWRITEBYTECODE=1
-export K64_TEST_DESKTOP_MANIFEST="$PWD/build/xpunits/last/manifest.json"
-out="$PWD/build/hda-input-power"
+out="$(mktemp -d /private/tmp/k64-audio.XXXXXXXX)"
+trap 'rm -r "$out"' EXIT
 t=tests/stage2-desktop
-mkdir -p "$out"
 export TMPDIR="$out"
+export K64_TEST_DESKTOP_MANIFEST="$out/apps/manifest.json"
+python3.12 -B - "$out" <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, 'tests/stage2-desktop')
+from fixture_manifest import snapshot_manifest
+snapshot_manifest(Path('build/fs-v1/disk-desktop.img'), Path(sys.argv[1])/'apps', Path.cwd())
+PY
 cp build/fasm2/BOOTX64.EFI "$out/"
 "$FASMG" "-iInclude 'fasm2.inc'" kernel/kernel64.asm "$out/KERNEL64.BIN"
 python3.12 -B "$t/check-hda-pci.py" "$FASMG"
@@ -227,6 +244,7 @@ with tempfile.TemporaryDirectory(dir=sys.argv[1]) as tmp:
         suite['run_case'](case, 'qemu-system-x86_64', 1, boot, None, esp,
                           Path(os.environ['K64_TEST_DESKTOP_MANIFEST']))
 PY
+)
 ```
 
 PCI 测试在 x86-64 或 Rosetta 下执行生产汇编，用配置空间模型检查匹配、D3hot、BAR、时钟门控及回滚。插孔测试在隔离内核中模拟 verb 响应。EFI 输入模型覆盖两个 ADC、外接与固定麦克风、触发测量、连接表填充和范围。另模拟多输入 ADC 经单声道选择器、立体声混音器连接到两种音源，检查纯环路、有出口的回边、共享播放节点、超深路径改走较短分支、展开索引越界、上电失败、增益写入后超时和恢复中途报错。QEMU 的 hda-duplex、hda-micro、hda-output 检查录放音接口与缺失输入，ICH6、ICH9 的 PlayNote 用例检查实际输出 WAV。QEMU 录音源为静音，不能验证真实麦克风电平。

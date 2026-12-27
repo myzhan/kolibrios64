@@ -1,9 +1,13 @@
 ; Firmware last selected entry two. SST controls belong to entry zero.
 fixture_device db 2
+fixture_dig3 db 0x81                     ; KAE plus a stale HBR coding type
+fixture_dig3_sets db 0
 
 ; Independent byte-addressed codec image. Preserve ECX for the power
 ; model, which checks the whole image before every power-down verb.
 fixture_dp_original:
+        cmp     byte [fixture_dig3],0x81
+        jne     .out
         cmp     byte [fixture_device],2
         jne     .out
         push    rcx
@@ -20,6 +24,8 @@ fixture_dp_original:
         ret
 
 fixture_dp_active:
+        cmp     byte [fixture_dig3],0x80
+        jne     .out
         cmp     byte [fixture_device],0
         jne     .out
         cmp     dword [fixture_controls],0xc0400013
@@ -125,6 +131,10 @@ fixture_dp_control_verb:
         lea     r8,[fixture_channels]
         cmp     eax,0x72d00
         je      .cvt
+        cmp     edx,0xf0d00
+        je      .digital
+        cmp     eax,0x73e00
+        je      .dig3
         lea     r8,[fixture_digital]
         cmp     eax,0x70d00
         je      .cvt
@@ -190,9 +200,35 @@ fixture_dp_control_verb:
         jne     .reply
         xor     al,[fixture_bad_format]
         jmp     .reply
+.digital:
+        cmp     cl,[fixture_cvt]
+        jne     .bad
+        movzx   eax,byte [fixture_dig3]
+        shl     eax,16
+        mov     ah,0x5a                    ; unrelated second byte
+        mov     al,[fixture_digital]
+        jmp     .reply
+.dig3:
+        test    edx,0x80000                ; no separate DIG3 GET
+        jnz     .bad
+        mov     al,[fixture_dig3]
+        xor     al,dl
+        test    al,0xf0
+        jnz     .bad
+        inc     byte [fixture_dig3_sets]
+        lea     r8,[fixture_dig3]
+        jmp     .cvt
 .tag:
         test    edx,0x80000
         jnz     .cvt
+        cmp     dl,0x10
+        je      .pcm
+        cmp     dl,0x30
+        jne     .binding
+.pcm:
+        test    byte [fixture_dig3],0x0f
+        jnz     .bad
+.binding:
         mov     byte [fixture_settled],0
         inc     dword [fixture_bind_writes]
 .cvt:
@@ -259,6 +295,8 @@ fixture_dp_route_faults:
         jne     .bad
         cmp     dword [hda_dp_dirty],0
         jne     .bad
+        cmp     byte [hda_dp_ict],0
+        jne     .bad
         cmp     byte [hda_dp_enabling],0
         jne     .bad
         cmp     byte [hda_dp_busy],0
@@ -289,6 +327,8 @@ fixture_dp_route_faults:
         mov     byte [fixture_fixed],1
         mov     byte [fixture_device],0
         mov     byte [fixture_tag],16
+        mov     byte [fixture_dig3],0x80
+        mov     byte [fixture_dig3_sets],0
         mov     word [fixture_format],HDA_FORMAT
         mov     dword [fixture_bind_writes],0
         mov     ecx,1
@@ -304,6 +344,9 @@ fixture_dp_route_faults:
         call    hda_dp_control
         cmp     dword [fixture_bind_writes],0
         jne     .bad
+        cmp     byte [fixture_dig3_sets],0
+        jne     .bad
+        mov     byte [fixture_dig3],0x81
         cmp     dword [fixture_error],0
         jne     .bad
         mov     byte [fixture_fixed],0
@@ -386,6 +429,16 @@ fixture_dp_route_faults:
         db 0,1,DP_ON,1
         dd 0x70745
         db 0,2,DP_ON,2
+        dd 0x73e80                         ; SET applied but reply lost
+        db 0,1,DP_NO_HDA,1
+        dd 0x73e80                         ; ignored SET, no stream binding
+        db 0,2,DP_NO_HDA,1
+        dd 0xf0d00                         ; invalid DIG3 readback, then rollback
+        db 2,3,DP_NO_HDA,3
+        dd 0x73e81
+        db 0,2,DP_ON,2
+        dd 0x73e81
+        db 0,1,DP_ON,1
         dd 0
 
 ; HPD, scanout, audio presence and clocks stay intact throughout. The
@@ -420,7 +473,12 @@ fixture_dp_live:
         je      .timeout
         cmp     al,0xfe
         je      .device
+        cmp     al,0xfd
+        je      .ict
         xor     byte [fixture_controls+rax],1
+        jmp     .check
+.ict:
+        or      byte [fixture_dig3],8      ; all four ICT bits matter
         jmp     .check
 .timeout:
         mov     dword [fixture_fail_verb],0xa0000
@@ -476,6 +534,8 @@ fixture_dp_live:
         jne     .bad
         cmp     byte [fixture_vendor],0x10
         jne     .bad
+        cmp     byte [fixture_dig3],0x81
+        jne     .bad
         cmp     byte [fixture_tag],0x52
         jne     .bad
         cmp     dword [fixture_format],0xa1054011
@@ -501,4 +561,4 @@ fixture_dp_live:
         db fixture_ctl-fixture_controls,fixture_mux-fixture_controls
         db fixture_tag-fixture_controls,fixture_format-fixture_controls+1
         db fixture_channels-fixture_controls,fixture_digital-fixture_controls
-        db 0xff,0xfe,0
+        db 0xff,0xfe,0xfd,0

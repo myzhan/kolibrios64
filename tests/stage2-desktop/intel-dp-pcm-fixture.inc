@@ -426,8 +426,48 @@ fixture_dp_pcm:
         jne     .bad
         cmp     dword [fixture_copies],5
         jne     .bad
+
+        ; A KAE change alone is harmless. If ICT then changes without
+        ; disturbing DIG1, stop before copying and keep the new KAE bit.
+        mov     ebp,101
+        cmp     byte [fixture_dig3],0x80
+        jne     .bad
+        mov     byte [fixture_dig3],0
+        add     qword [fixture_time],25
+        call    pcm_pending
+        cmp     eax,1
+        jne     .bad
+        cmp     byte [fixture_dig3],0
+        jne     .bad
+        mov     byte [fixture_dig3],1
+        add     qword [fixture_time],25
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     dword [fixture_copies],5
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        cmp     byte [fixture_dig3],1
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [fixture_dig3],0
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     dword [fixture_copies],6
+        jne     .bad
+        mov     byte [fixture_dig3],0x80   ; KAE changed again before F7 off
         mov     ecx,2
         call    hda_dp_control
+        call    fixture_dp_original
+        jne     .bad
         call    fixture_dp_poll
         call    fixture_dp_write
         cmp     eax,APP_ENOENT
@@ -481,7 +521,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EIO
         jne     .bad
-        cmp     dword [fixture_copies],5
+        cmp     dword [fixture_copies],6
         jne     .bad
 
         ; A fresh single-CAD sink can play. Suppressing audio presence
@@ -498,7 +538,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EBUSY               ; right still muted, preserve first sample
         jne     .bad
-        cmp     dword [fixture_copies],5
+        cmp     dword [fixture_copies],6
         jne     .bad
         cmp     qword [hda_owner],0
         jne     .bad
@@ -535,7 +575,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EIO
         jne     .bad
-        cmp     dword [fixture_copies],6
+        cmp     dword [fixture_copies],7
         jne     .bad
         cmp     dword [fixture_error],0
         jne     .bad

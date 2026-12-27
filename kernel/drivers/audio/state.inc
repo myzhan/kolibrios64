@@ -117,6 +117,7 @@ hda_dp_amp_target dw 0              ; unmuted 0 dB, duplicated for mono reads
 hda_dp_enabling db 0                ; final XMIT / pin SETs attempted
 hda_dp_select db 0                  ; 0xff for a fixed connection
 hda_dp_multi db 0                   ; nonzero when SST needs device entry 0
+hda_dp_ict db 0                     ; nonzero IEC coding type to restore
 align 4
 hda_dp_dirty dd 0
 hda_dp_old rw DP_ROUTE_FIELDS
