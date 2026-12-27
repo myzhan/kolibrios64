@@ -1,0 +1,202 @@
+﻿(*
+    BSD 2-Clause License
+
+    Copyright (c) 2020-2021, Anton Krotov
+    All rights reserved.
+*)
+
+MODULE In;
+
+IMPORT SYSTEM, API;
+
+
+CONST
+
+    MAX_LEN = 10240;
+    maxint = ROR(-2, 1);
+    minint = ROR(1, 1);
+
+
+VAR
+
+    Done*: BOOLEAN;
+    s: ARRAY MAX_LEN OF CHAR;
+    afterCR, eof: BOOLEAN;
+
+
+PROCEDURE String* (VAR str: ARRAY OF CHAR);
+VAR
+    n: INTEGER;
+    c: CHAR;
+    stop: BOOLEAN;
+
+BEGIN
+    n := 0;
+    Done := FALSE;
+    stop := FALSE;
+    WHILE ~stop & ~eof DO
+        IF (API.Sys(14, 0, SYSTEM.ADR(c), 1, 0) # 1) OR (c = 4X) THEN
+            eof := TRUE;
+            Done := n > 0
+        ELSIF afterCR & (c = 0AX) THEN
+            afterCR := FALSE
+        ELSE
+            afterCR := c = 0DX;
+            IF afterCR OR (c = 0AX) THEN
+                API.OutChar(0DX);
+                API.OutChar(0AX);
+                Done := TRUE;
+                stop := TRUE
+            ELSIF (c = 8X) OR (c = 7FX) THEN
+                IF n > 0 THEN
+                    DEC(n);
+                    API.OutChar(8X);
+                    API.OutChar(" ");
+                    API.OutChar(8X)
+                END
+            ELSIF (c # 0X) & (n < LEN(str) - 1) THEN
+                str[n] := c;
+                INC(n);
+                API.OutChar(c)
+            END
+        END
+    END;
+    IF LEN(str) > 0 THEN str[n] := 0X END
+END String;
+
+
+PROCEDURE Digit (c: CHAR): BOOLEAN;
+    RETURN (c >= "0") & (c <= "9")
+END Digit;
+
+
+PROCEDURE Number (VAR i: INTEGER; VAR negative: BOOLEAN);
+BEGIN
+    REPEAT
+        String(s);
+        i := 0;
+        WHILE (s[i] # 0X) & (s[i] <= 20X) DO INC(i) END
+    UNTIL ~Done OR (s[i] # 0X);
+    negative := s[i] = "-";
+    IF negative OR (s[i] = "+") THEN INC(i) END
+END Number;
+
+
+PROCEDURE Int* (VAR x: INTEGER);
+VAR
+    i, digit, value: INTEGER;
+    negative: BOOLEAN;
+
+BEGIN
+    Number(i, negative);
+    Done := Done & Digit(s[i]);
+    value := 0;
+    WHILE Done & Digit(s[i]) DO
+        digit := ORD(s[i]) - ORD("0");
+        IF (value < 0) OR (value > maxint DIV 10) THEN
+            Done := FALSE
+        ELSIF (value = maxint DIV 10) & (digit > maxint MOD 10) THEN
+            IF negative & (digit = maxint MOD 10 + 1) THEN
+                value := minint
+            ELSE
+                Done := FALSE
+            END
+        ELSE
+            value := value * 10 + digit
+        END;
+        INC(i)
+    END;
+    Done := Done & (s[i] <= 20X);
+    IF Done THEN
+        IF negative & (value # minint) THEN value := -value END;
+        x := value
+    END
+END Int;
+
+
+PROCEDURE Real* (VAR x: REAL);
+VAR
+    i, exponent, places, digits: INTEGER;
+    negative, point, minus, seen: BOOLEAN;
+    value: REAL;
+
+BEGIN
+    Number(i, negative);
+    point := FALSE;
+    seen := FALSE;
+    value := 0.0;
+    digits := 0;
+    places := 0;
+    WHILE Digit(s[i]) OR (~point & (s[i] = ".")) DO
+        IF s[i] = "." THEN
+            point := TRUE
+        ELSE
+            seen := TRUE;
+            IF point THEN DEC(places) END;
+            IF digits < 17 THEN
+                value := value * 10.0 + FLT(ORD(s[i]) - ORD("0"));
+                IF value # 0.0 THEN INC(digits) END
+            ELSE
+                INC(places)
+            END
+        END;
+        INC(i)
+    END;
+    Done := Done & seen;
+    IF (s[i] = "E") OR (s[i] = "D") OR (s[i] = "e") OR (s[i] = "d") THEN
+        INC(i);
+        minus := s[i] = "-";
+        IF minus OR (s[i] = "+") THEN INC(i) END;
+        exponent := 0;
+        Done := Done & Digit(s[i]);
+        WHILE Digit(s[i]) DO
+            IF exponent < MAX_LEN + 400 THEN
+                exponent := exponent * 10 + ORD(s[i]) - ORD("0")
+            END;
+            INC(i)
+        END;
+        IF minus THEN DEC(places, exponent) ELSE INC(places, exponent) END
+    END;
+    Done := Done & (s[i] <= 20X);
+    IF Done & (value # 0.0) THEN
+        IF places > 308 THEN
+            Done := FALSE
+        ELSIF places < -340 THEN
+            value := 0.0
+        ELSE
+            WHILE places < 0 DO value := value / 10.0; INC(places) END;
+            WHILE places > 0 DO value := value * 10.0; DEC(places) END;
+            Done := value < SYSTEM.INF()
+        END
+    END;
+    IF Done THEN
+        IF negative THEN value := -value END;
+        x := value
+    END
+END Real;
+
+
+PROCEDURE Char* (VAR x: CHAR);
+BEGIN
+    String(s);
+    x := s[0]
+END Char;
+
+
+PROCEDURE Ln*;
+BEGIN
+    String(s)
+END Ln;
+
+
+PROCEDURE Open*;
+BEGIN
+    Done := TRUE;
+    afterCR := FALSE;
+    eof := FALSE
+END Open;
+
+
+BEGIN
+    Open
+END In.

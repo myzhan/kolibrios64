@@ -1,0 +1,281 @@
+﻿(*
+    BSD 2-Clause License
+
+    Copyright (c) 2019-2022, Anton Krotov
+    All rights reserved.
+
+    KolibriOS64 compiler host. Floating-point conversion from lib/Linux.
+*)
+
+MODULE HOST;
+
+IMPORT SYSTEM, API, File;
+
+
+CONST
+
+    slash* = "/";
+    eol* = 0DX + 0AX;
+
+    bit_depth* = (ORD(LSL(1, 31) > 0) + 1) * 32;
+    maxint* = ROR(-2, 1);
+    minint* = ROR(1, 1);
+
+    installed = "/KOLIBRIOS/DEVELOP/OBERON07/COMPILER.KEX";
+    probe = "lib/K64/API.ob07";
+
+
+VAR
+
+    maxreal*, inf*: REAL;
+    argc*: INTEGER;
+    writing: BOOLEAN;
+
+
+PROCEDURE ExitProcess* (code: INTEGER);
+BEGIN
+    API.exit(code)
+END ExitProcess;
+
+
+PROCEDURE GetArg* (n: INTEGER; VAR s: ARRAY OF CHAR);
+VAR
+    path: ARRAY 4096 OF CHAR;
+    suffix: ARRAY 32 OF CHAR;
+    i, j, fd: INTEGER;
+
+BEGIN
+    API.GetArg(n, s);
+    IF n = 0 THEN
+        (* Compiler derives the library directory from argv[0]. Prefer a
+           sibling SDK, then handle the /PROGRAMS alias and new seeds. *)
+        i := LENGTH(s);
+        WHILE (i > 0) & (s[i - 1] # slash) DO DEC(i) END;
+        fd := -1;
+        COPY(probe, suffix);
+        IF i + LENGTH(suffix) < LEN(path) THEN
+            FOR j := 0 TO i - 1 DO path[j] := s[j] END;
+            FOR j := 0 TO LENGTH(suffix) DO path[i + j] := suffix[j] END;
+            fd := API.Sys(4, SYSTEM.ADR(path[0]), 0, 0, 0)
+        END;
+        IF fd >= 0 THEN
+            fd := API.Sys(6, fd, 0, 0, 0)
+        ELSE
+            COPY(installed, s)
+        END
+    END
+END GetArg;
+
+
+PROCEDURE GetCurrentDirectory* (VAR path: ARRAY OF CHAR);
+VAR
+    n: INTEGER;
+
+BEGIN
+    (* PROCESS_GET_CWD includes the trailing NUL in its result. *)
+    n := API.Sys(10, 75, SYSTEM.ADR(path[0]), LEN(path), 0);
+    IF n <= 1 THEN
+        COPY("/", path)
+    ELSIF (path[n - 2] # slash) & (n < LEN(path)) THEN
+        path[n - 1] := slash;
+        path[n] := 0X
+    END
+END GetCurrentDirectory;
+
+
+PROCEDURE isRelative* (path: ARRAY OF CHAR): BOOLEAN;
+    RETURN (path[0] # slash) & ((path[0] = 0X) OR (path[1] # ":"))
+END isRelative;
+
+
+(* Import chains can exceed the eight native file descriptors.
+   File keeps a path and byte offset, so even suspended input streams
+   need no kernel handle. Reserve 1 for the output transaction. *)
+PROCEDURE FileOpen* (FName: ARRAY OF CHAR): INTEGER;
+VAR
+    stream: File.FS;
+    handle: INTEGER;
+
+BEGIN
+    stream := File.OpenMode(FName, File.OPEN_R);
+    SYSTEM.GET(SYSTEM.ADR(stream), handle)
+    RETURN handle
+END FileOpen;
+
+
+PROCEDURE FileRead* (F: INTEGER; VAR Buffer: ARRAY OF CHAR; bytes: INTEGER): INTEGER;
+VAR
+    stream: File.FS;
+    done: INTEGER;
+
+BEGIN
+    done := 0;
+    IF (F > 1) & (bytes > 0) & (LEN(Buffer) > 0) THEN
+        SYSTEM.GET(SYSTEM.ADR(F), stream);
+        done := File.Read(stream, SYSTEM.ADR(Buffer[0]), MIN(bytes, LEN(Buffer)))
+    END;
+    IF done = 0 THEN done := -1 END
+    RETURN done
+END FileRead;
+
+
+PROCEDURE FileCreate* (FName: ARRAY OF CHAR): INTEGER;
+VAR
+    result: INTEGER;
+
+BEGIN
+    result := 0;
+    IF ~writing & (API.Sys(11, 6, SYSTEM.ADR(FName[0]), 0, 0) = 0) THEN
+        writing := TRUE;
+        result := 1
+    END
+    RETURN result
+END FileCreate;
+
+
+PROCEDURE OutputError;
+VAR
+    status: INTEGER;
+
+BEGIN
+    status := API.Sys(11, 9, 0, 0, 0);
+    writing := FALSE;
+    (* FILES.close has no result. A failed flush must not report success. *)
+    API.exit(1)
+END OutputError;
+
+
+PROCEDURE FileWrite* (F: INTEGER; Buffer: ARRAY OF BYTE; bytes: INTEGER): INTEGER;
+VAR
+    done, n: INTEGER;
+
+BEGIN
+    done := -1;
+    IF (F = 1) & writing THEN
+        IF (bytes < 0) OR (bytes > LEN(Buffer)) THEN OutputError END;
+        done := 0;
+        WHILE done < bytes DO
+            n := MIN(16384, bytes - done);
+            IF API.Sys(11, 7, SYSTEM.ADR(Buffer[done]), n, 0) # 0 THEN OutputError END;
+            INC(done, n)
+        END
+    END
+    RETURN done
+END FileWrite;
+
+
+PROCEDURE FileClose* (F: INTEGER);
+VAR
+    stream: File.FS;
+
+BEGIN
+    IF (F = 1) & writing THEN
+        IF API.Sys(11, 8, 0, 0, 0) # 0 THEN OutputError END;
+        writing := FALSE
+    ELSIF F > 1 THEN
+        SYSTEM.GET(SYSTEM.ADR(F), stream);
+        File.Close(stream)
+    END
+END FileClose;
+
+
+PROCEDURE chmod* (FName: ARRAY OF CHAR);
+    (* K64 executables are identified by their image header. *)
+END chmod;
+
+
+PROCEDURE OutChar* (c: CHAR);
+BEGIN
+    API.OutChar(c)
+END OutChar;
+
+
+PROCEDURE GetTickCount* (): INTEGER;
+    RETURN API.Sys(13, 164, 0, 0, 0) DIV 10000000
+END GetTickCount;
+
+
+PROCEDURE UnixTime* (): INTEGER;
+VAR
+    date, time, year, month, day, days, n: INTEGER;
+
+BEGIN
+    n := 3;
+    REPEAT
+        date := API.Sys(13, 0, 0, 0, 0);
+        time := API.Sys(13, 3, 0, 0, 0);
+        DEC(n)
+    UNTIL (date = API.Sys(13, 0, 0, 0, 0)) OR (n = 0);
+    IF (date <= 0) OR (time < 0) THEN
+        time := -1
+    ELSE
+        year := date DIV 65536;
+        month := date DIV 256 MOD 256;
+        day := date MOD 256;
+        (* March-based Gregorian year, epoch 1970-01-01. *)
+        IF month < 3 THEN DEC(year); INC(month, 12) END;
+        days := year * 365 + year DIV 4 - year DIV 100 + year DIV 400 +
+                (153 * (month - 3) + 2) DIV 5 + day - 719469;
+        time := days * 86400 + time DIV 65536 * 3600 +
+                time DIV 256 MOD 256 * 60 + time MOD 256
+    END
+    RETURN time
+END UnixTime;
+
+
+PROCEDURE splitf* (x: REAL; VAR a, b: INTEGER): INTEGER;
+VAR
+    res: INTEGER;
+
+BEGIN
+    a := 0;
+    b := 0;
+    SYSTEM.GET32(SYSTEM.ADR(x), a);
+    SYSTEM.GET32(SYSTEM.ADR(x) + 4, b);
+    SYSTEM.GET(SYSTEM.ADR(x), res)
+    RETURN res
+END splitf;
+
+
+PROCEDURE d2s* (x: REAL): INTEGER;
+VAR
+    h, l, s, e: INTEGER;
+
+BEGIN
+    e := splitf(x, l, h);
+
+    s := ASR(h, 31) MOD 2;
+    e := (h DIV 100000H) MOD 2048;
+    IF e <= 896 THEN
+        h := (h MOD 100000H) * 8 + (l DIV 20000000H) MOD 8 + 800000H;
+        REPEAT
+            h := h DIV 2;
+            INC(e)
+        UNTIL e = 897;
+        e := 896;
+        l := (h MOD 8) * 20000000H;
+        h := h DIV 8
+    ELSIF (1151 <= e) & (e < 2047) THEN
+        e := 1151;
+        h := 0;
+        l := 0
+    ELSIF e = 2047 THEN
+        e := 1151;
+        IF (h MOD 100000H # 0) OR (BITS(l) * {0..31} # {}) THEN
+            h := 80000H;
+            l := 0
+        END
+    END;
+    DEC(e, 896)
+
+    RETURN LSL(s, 31) + LSL(e, 23) + (h MOD 100000H) * 8 + (l DIV 20000000H) MOD 8
+END d2s;
+
+
+BEGIN
+    inf := SYSTEM.INF();
+    maxreal := 1.9;
+    PACK(maxreal, 1023);
+    writing := FALSE;
+    argc := API.argc
+END HOST.

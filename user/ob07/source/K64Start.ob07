@@ -1,0 +1,39 @@
+(* Generated from entry.asm by fasm2. *)
+MODULE K64Start;
+IMPORT WR := WRITER;
+PROCEDURE emit*;
+BEGIN
+    WR.WriteByte(252);
+    WR.WriteByte(87);
+    WR.WriteByte(72);
+    WR.WriteByte(141);
+    WR.WriteByte(53);
+    WR.WriteByte(215);
+    WR.WriteByte(255);
+    WR.WriteByte(255);
+    WR.WriteByte(255);
+    WR.WriteByte(139);
+    WR.WriteByte(70);
+    WR.WriteByte(24);
+    WR.WriteByte(139);
+    WR.WriteByte(78);
+    WR.WriteByte(28);
+    WR.WriteByte(72);
+    WR.WriteByte(141);
+    WR.WriteByte(190);
+    WR.WriteByte(0);
+    WR.WriteByte(0);
+    WR.WriteByte(32);
+    WR.WriteByte(0);
+    WR.WriteByte(72);
+    WR.WriteByte(1);
+    WR.WriteByte(198);
+    WR.WriteByte(243);
+    WR.WriteByte(164);
+    WR.WriteByte(95);
+    WR.WriteByte(144);
+    WR.WriteByte(144);
+    WR.WriteByte(144);
+    WR.WriteByte(144);
+END emit;
+END K64Start.

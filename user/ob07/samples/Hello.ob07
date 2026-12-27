@@ -1,0 +1,18 @@
+MODULE Hello;
+IMPORT Args, Out;
+
+VAR
+    i: INTEGER;
+    text: ARRAY 256 OF CHAR;
+
+BEGIN
+    Out.String("Hello from Oberon-07!");
+    Out.Ln;
+    FOR i := 0 TO Args.argc - 1 DO
+        Args.GetArg(i, text);
+        Out.Int(i, 0);
+        Out.String(" = ");
+        Out.String(text);
+        Out.Ln
+    END
+END Hello.

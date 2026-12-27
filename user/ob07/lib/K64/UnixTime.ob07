@@ -1,0 +1,22 @@
+﻿(*
+    BSD 2-Clause License
+
+    Copyright (c) 2018-2019, Anton Krotov
+    All rights reserved.
+*)
+
+MODULE UnixTime;
+
+
+PROCEDURE time* (year, month, day, hour, min, sec: INTEGER): INTEGER;
+VAR days: INTEGER;
+BEGIN
+    (* Start the year in March so the leap day comes last. *)
+    IF month < 3 THEN DEC(year); INC(month, 12) END;
+    days := year * 365 + year DIV 4 - year DIV 100 + year DIV 400 +
+            (153 * (month - 3) + 2) DIV 5 + day - 719469
+    RETURN days * 86400 + hour * 3600 + min * 60 + sec
+END time;
+
+
+END UnixTime.

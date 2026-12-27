@@ -1,0 +1,56 @@
+MODULE Memory;
+IMPORT SYSTEM, API, Out;
+
+TYPE
+    Node = POINTER TO RECORD
+        value: INTEGER;
+        next: Node
+    END;
+
+VAR
+    head, temp: Node;
+    i, sum: INTEGER;
+    a, b, c, first, x: INTEGER;
+
+BEGIN
+    (* Reclaim adjacent blocks and reuse a zeroed portion of the range. *)
+    a := API._NEW(48);
+    b := API._NEW(48);
+    c := API._NEW(48);
+    ASSERT((a # 0) & (b # 0) & (c # 0));
+    first := a;
+    SYSTEM.PUT(a, 42);
+    SYSTEM.PUT(c, 73);
+    a := API._DISPOSE(a);
+    b := API._DISPOSE(b);
+    a := API._NEW(96);
+    ASSERT(a = first);
+    SYSTEM.GET(a, x);
+    ASSERT(x = 0);
+    SYSTEM.GET(c, x);
+    ASSERT(x = 73);
+    c := API._DISPOSE(c);
+    a := API._DISPOSE(a);
+
+    (* Grow the heap, then walk and dispose a typed linked list. *)
+    head := NIL;
+    FOR i := 1 TO 4096 DO
+        NEW(temp);
+        ASSERT((temp # NIL) & (temp.value = 0) & (temp.next = NIL));
+        temp.value := i;
+        temp.next := head;
+        head := temp
+    END;
+    sum := 0;
+    WHILE head # NIL DO
+        temp := head;
+        head := head.next;
+        INC(sum, temp.value);
+        DISPOSE(temp);
+        ASSERT(temp = NIL)
+    END;
+    ASSERT(sum = 8390656);
+    Out.String("Oberon heap sum = ");
+    Out.Int(sum, 0);
+    Out.Ln
+END Memory.

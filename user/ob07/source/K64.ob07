@@ -1,0 +1,44 @@
+MODULE K64;
+
+IMPORT BIN, CHL := CHUNKLISTS, PE32, WR := WRITER, ERRORS, K64Start;
+
+CONST
+    Header = 64;
+    DataBase = 200000H;
+    (* Four initial stacks and the long argument page follow globals. *)
+    DataLimit = 1EF000H;
+
+PROCEDURE write* (program: BIN.PROGRAM; file: ARRAY OF CHAR);
+VAR
+    addresses: PE32.VIRTUAL_ADDR;
+    dataOffset, dataSize, i: INTEGER;
+    magic: ARRAY 9 OF CHAR;
+BEGIN
+    dataOffset := WR.align(Header + CHL.Length(program.code), 16);
+    dataSize := CHL.Length(program.data);
+    IF dataOffset + dataSize > DataBase THEN ERRORS.Error(203) END;
+    addresses.Code := Header;
+    addresses.Data := DataBase;
+    addresses.Bss := WR.align(DataBase + dataSize, 16);
+    addresses.Import := 0;
+    IF addresses.Bss - DataBase + program.bss > DataLimit THEN ERRORS.Error(204) END;
+    (* The AMD64 generator emits PC-relative label, data and BSS references. *)
+    PE32.fixup(program, addresses, TRUE);
+    WR.Create(file);
+    magic := "K64APP01";
+    FOR i := 0 TO 7 DO WR.WriteByte(ORD(magic[i])) END;
+    WR.Write32LE(24);
+    WR.Write32LE(32);
+    WR.Write64LE(1);
+    WR.Write32LE(dataOffset);
+    WR.Write32LE(dataSize);
+    K64Start.emit;
+    ASSERT(WR.counter = Header);
+    CHL.WriteToFile(program.code);
+    WR.Padding(16);
+    ASSERT(WR.counter = dataOffset);
+    CHL.WriteToFile(program.data);
+    WR.Close
+END write;
+
+END K64.

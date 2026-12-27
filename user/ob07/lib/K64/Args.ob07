@@ -1,0 +1,33 @@
+﻿(*
+    BSD 2-Clause License
+
+    Copyright (c) 2020, Anton Krotov
+    All rights reserved.
+*)
+
+MODULE Args;
+
+IMPORT API;
+
+
+VAR
+    argc*, envc*: INTEGER;
+
+
+PROCEDURE GetArg* (n: INTEGER; VAR s: ARRAY OF CHAR);
+BEGIN
+    API.GetArg(n, s)
+END GetArg;
+
+
+PROCEDURE GetEnv* (n: INTEGER; VAR s: ARRAY OF CHAR);
+BEGIN
+    (* K64APP01 has no environment vector. *)
+    IF LEN(s) > 0 THEN s[0] := 0X END
+END GetEnv;
+
+
+BEGIN
+    argc := API.argc;
+    envc := 0
+END Args.

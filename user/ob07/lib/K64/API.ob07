@@ -1,0 +1,386 @@
+﻿(*
+    BSD 2-Clause License
+
+    Copyright (c) 2019-2021, 2023, 2025, Anton Krotov
+    All rights reserved.
+*)
+
+MODULE API;
+
+IMPORT SYSTEM;
+
+
+CONST
+    OS* = "K64";
+    eol* = 0DX + 0AX;
+    BIT_DEPTH* = 64;
+
+    MaxHeap = 1024 * 1024 * 1024;
+    Growth = 65536;
+    Header = 16;
+    MinBlock = 32;
+    NumBins = 26;
+
+
+TYPE
+    SOFINI = PROCEDURE;
+    Trap = PROCEDURE (ModNum, ModNamePtr, line, error: INTEGER);
+
+
+VAR
+    MainParam*, base*, argc*: INTEGER;
+    path, parameters: ARRAY 4096 OF CHAR;
+    argv: ARRAY 2049 OF INTEGER;
+
+    heap, capacity, used, lastSize: INTEGER;
+    bins: ARRAY NumBins OF INTEGER;
+
+    fini: SOFINI;
+    trap*: Trap;
+
+
+(* The AMD64 Oberon ABI places the first argument at RBP + 16. *)
+PROCEDURE [oberon-] Sys* (n, a, b, c, d: INTEGER): INTEGER;
+BEGIN
+    SYSTEM.CODE(
+    048H, 08BH, 045H, 010H,    (* mov rax, [rbp+16] *)
+    048H, 08BH, 07DH, 018H,    (* mov rdi, [rbp+24] *)
+    048H, 08BH, 075H, 020H,    (* mov rsi, [rbp+32] *)
+    048H, 08BH, 055H, 028H,    (* mov rdx, [rbp+40] *)
+    04CH, 08BH, 055H, 030H,    (* mov r10, [rbp+48] *)
+    045H, 031H, 0C0H,          (* xor r8d, r8d *)
+    045H, 031H, 0C9H,          (* xor r9d, r9d *)
+    00FH, 005H,                (* syscall *)
+    05DH,                      (* pop rbp *)
+    0C2H, 028H, 000H           (* ret 40 *)
+    )
+    RETURN 0
+END Sys;
+
+
+(* SYS_MUTATE READ_AT and WRITE_AT take a full 64-bit offset. RDX
+   reports the bytes transferred even on EOF or a short write. *)
+PROCEDURE [oberon-] Transfer* (op, path, buf, count, offset: INTEGER; VAR done: INTEGER): INTEGER;
+BEGIN
+    SYSTEM.CODE(
+    0B8H, 00BH, 000H, 000H, 000H,    (* mov eax, 11 *)
+    048H, 08BH, 07DH, 010H,          (* mov rdi, [rbp+16] *)
+    048H, 08BH, 075H, 018H,          (* mov rsi, [rbp+24] *)
+    048H, 08BH, 055H, 020H,          (* mov rdx, [rbp+32] *)
+    04CH, 08BH, 055H, 028H,          (* mov r10, [rbp+40] *)
+    045H, 031H, 0C0H,                (* xor r8d, r8d *)
+    04CH, 08BH, 04DH, 030H,          (* mov r9, [rbp+48] *)
+    00FH, 005H,                      (* syscall *)
+    048H, 08BH, 04DH, 038H,          (* mov rcx, [rbp+56] *)
+    048H, 089H, 011H,                (* mov [rcx], rdx *)
+    05DH,                            (* pop rbp *)
+    0C2H, 030H, 000H                 (* ret 48 *)
+    )
+    RETURN 0
+END Transfer;
+
+
+PROCEDURE [oberon] Clear (address, words: INTEGER);
+BEGIN
+    SYSTEM.CODE(
+    057H,                       (* push rdi *)
+    048H, 08BH, 07DH, 010H,     (* mov rdi, [rbp+16] *)
+    048H, 08BH, 04DH, 018H,     (* mov rcx, [rbp+24] *)
+    031H, 0C0H,                 (* xor eax, eax *)
+    0FCH,                       (* cld *)
+    0F3H, 048H, 0ABH,           (* rep stosq *)
+    05FH                        (* pop rdi *)
+    )
+END Clear;
+
+
+(* A block starts with its signed total length and the previous block's
+   length. A negative length marks a free block. Only free blocks use
+   the first two payload words as links, so live objects stay aligned. *)
+PROCEDURE Bin (n: INTEGER): INTEGER;
+VAR i: INTEGER;
+BEGIN
+    i := 0;
+    WHILE n > MinBlock DO
+        n := (n + 1) DIV 2;
+        INC(i)
+    END
+    RETURN i
+END Bin;
+
+
+PROCEDURE Insert (p, n: INTEGER);
+VAR i, head: INTEGER;
+BEGIN
+    i := Bin(n);
+    head := bins[i];
+    SYSTEM.PUT(p, -n);
+    SYSTEM.PUT(p + 16, head);
+    SYSTEM.PUT(p + 24, 0);
+    IF head # 0 THEN SYSTEM.PUT(head + 24, p) END;
+    bins[i] := p
+END Insert;
+
+
+PROCEDURE Unlink (p, n: INTEGER);
+VAR next, prev: INTEGER;
+BEGIN
+    SYSTEM.GET(p + 16, next);
+    SYSTEM.GET(p + 24, prev);
+    IF prev = 0 THEN bins[Bin(n)] := next
+    ELSE SYSTEM.PUT(prev + 16, next)
+    END;
+    IF next # 0 THEN SYSTEM.PUT(next + 24, prev) END
+END Unlink;
+
+
+PROCEDURE Reuse (need: INTEGER): INTEGER;
+VAR i, p, n, rest: INTEGER;
+BEGIN
+    i := Bin(need);
+    p := 0;
+    WHILE (i < NumBins) & (p = 0) DO
+        p := bins[i];
+        n := 0;
+        WHILE (p # 0) & (n < need) DO
+            SYSTEM.GET(p, n);
+            n := -n;
+            IF n >= need THEN
+                Unlink(p, n);
+                rest := n - need;
+                IF rest >= MinBlock THEN
+                    SYSTEM.PUT(p + need + 8, need);
+                    Insert(p + need, rest);
+                    SYSTEM.PUT(p + n + 8, rest);
+                    n := need
+                END;
+                SYSTEM.PUT(p, n)
+            ELSE
+                SYSTEM.GET(p + 16, p)
+            END
+        END;
+        INC(i)
+    END
+    RETURN p
+END Reuse;
+
+
+PROCEDURE Extend (n: INTEGER): INTEGER;
+VAR want, address, p: INTEGER;
+BEGIN
+    p := 0;
+    IF n <= MaxHeap - used THEN
+        IF used + n > capacity THEN
+            want := (used + n + Growth - 1) DIV Growth * Growth;
+            address := Sys(13, 57, want, 0, 0);
+            IF address > 0 THEN
+                heap := address;
+                capacity := want
+            END
+        END;
+        IF used + n <= capacity THEN
+            p := heap + used;
+            SYSTEM.PUT(p, n);
+            SYSTEM.PUT(p + 8, lastSize);
+            INC(used, n);
+            lastSize := n
+        END
+    END
+    RETURN p
+END Extend;
+
+
+PROCEDURE _NEW* (size: INTEGER): INTEGER;
+VAR p, n: INTEGER;
+BEGIN
+    p := 0;
+    IF (size >= 0) & (size <= MaxHeap - Header - 16) THEN
+        (* RTL._new advances the returned pointer by 16 bytes. The
+           compiler's stack allocation needs size usable bytes beyond it. *)
+        n := (size + 15) DIV 16 * 16 + Header + 16;
+        p := Reuse(n);
+        IF p = 0 THEN p := Extend(n) END;
+        IF p # 0 THEN
+            INC(p, Header);
+            Clear(p, (n - Header) DIV 8)
+        END
+    END
+    RETURN p
+END _NEW;
+
+
+PROCEDURE _DISPOSE* (p: INTEGER): INTEGER;
+VAR n, prev, adj: INTEGER;
+BEGIN
+    IF (p >= heap + Header) & (p < heap + used) & (p MOD 16 = 0) THEN
+        DEC(p, Header);
+        SYSTEM.GET(p, n);
+        IF (n >= MinBlock) & (n <= heap + used - p) THEN
+            SYSTEM.GET(p + 8, prev);
+            IF prev > 0 THEN
+                SYSTEM.GET(p - prev, adj);
+                IF adj = -prev THEN
+                    DEC(p, prev);
+                    Unlink(p, prev);
+                    INC(n, prev);
+                    SYSTEM.GET(p + 8, prev)
+                END
+            END;
+            IF p + n < heap + used THEN
+                SYSTEM.GET(p + n, adj);
+                IF adj < 0 THEN
+                    Unlink(p + n, -adj);
+                    DEC(n, adj)
+                END
+            END;
+            IF p + n = heap + used THEN
+                DEC(used, n);
+                lastSize := prev
+            ELSE
+                SYSTEM.PUT(p + n + 8, n);
+                Insert(p, n)
+            END
+        END
+    END
+    RETURN 0
+END _DISPOSE;
+
+
+PROCEDURE OutChar* (c: CHAR);
+VAR result: INTEGER;
+BEGIN
+    result := Sys(14, 1, SYSTEM.ADR(c), 1, 0)
+END OutChar;
+
+
+PROCEDURE Print (p: INTEGER);
+VAR c: CHAR;
+BEGIN
+    IF p # 0 THEN
+        SYSTEM.GET(p, c);
+        WHILE c # 0X DO
+            OutChar(c);
+            INC(p);
+            SYSTEM.GET(p, c)
+        END;
+        OutChar(0DX); OutChar(0AX)
+    END
+END Print;
+
+
+PROCEDURE DebugMsg* (lpText, lpCaption: INTEGER);
+BEGIN
+    Print(lpCaption);
+    Print(lpText)
+END DebugMsg;
+
+
+PROCEDURE exit* (code: INTEGER);
+VAR result: INTEGER;
+BEGIN
+    result := Sys(0, code MOD 100000000H, 0, 0, 0)
+END exit;
+
+
+PROCEDURE exit_thread* (code: INTEGER);
+BEGIN
+    exit(code)
+END exit_thread;
+
+
+PROCEDURE ReadArgs (sp: INTEGER);
+VAR i, j: INTEGER;
+    c: CHAR;
+    quoted, word: BOOLEAN;
+BEGIN
+    IF Sys(10, 31, SYSTEM.ADR(path[0]), LEN(path), 0) < 0 THEN path[0] := 0X END;
+    argc := 1;
+    argv[0] := SYSTEM.ADR(path[0]);
+    i := 0; j := 0;
+    quoted := FALSE; word := FALSE;
+    IF sp # 0 THEN
+        SYSTEM.GET(sp, c);
+        WHILE (i < LEN(parameters) - 1) & (c # 0X) DO
+            IF ~quoted & (c <= 20X) THEN
+                IF word THEN
+                    parameters[j] := 0X;
+                    INC(j);
+                    word := FALSE
+                END
+            ELSE
+                IF ~word THEN
+                    argv[argc] := SYSTEM.ADR(parameters[j]);
+                    INC(argc);
+                    word := TRUE
+                END;
+                IF c = 22X THEN quoted := ~quoted
+                ELSE parameters[j] := c; INC(j)
+                END
+            END;
+            INC(i);
+            SYSTEM.GET(sp + i, c)
+        END
+    END;
+    parameters[j] := 0X
+END ReadArgs;
+
+
+PROCEDURE GetArg* (n: INTEGER; VAR s: ARRAY OF CHAR);
+VAR i, p: INTEGER;
+    c: CHAR;
+BEGIN
+    IF LEN(s) > 0 THEN
+        i := 0;
+        IF (n >= 0) & (n < argc) THEN
+            p := argv[n];
+            SYSTEM.GET(p, c);
+            WHILE (i < LEN(s) - 1) & (c # 0X) DO
+                s[i] := c;
+                INC(i); INC(p);
+                SYSTEM.GET(p, c)
+            END
+        END;
+        s[i] := 0X
+    END
+END GetArg;
+
+
+PROCEDURE init* (sp, code: INTEGER);
+BEGIN
+    MainParam := sp;
+    base := code;
+    heap := 0;
+    capacity := 0;
+    used := 0;
+    lastSize := 0;
+    Clear(SYSTEM.ADR(bins[0]), NumBins);
+    fini := NIL;
+    trap := NIL;
+    ReadArgs(sp)
+END init;
+
+
+PROCEDURE dllentry* (hinstDLL, fdwReason, lpvReserved: INTEGER): INTEGER;
+    RETURN 0
+END dllentry;
+
+
+PROCEDURE sofinit*;
+BEGIN
+    IF fini # NIL THEN fini END
+END sofinit;
+
+
+PROCEDURE SetFini* (ProcFini: SOFINI);
+BEGIN
+    fini := ProcFini
+END SetFini;
+
+
+PROCEDURE SetTrap* (_trap: Trap);
+BEGIN
+    trap := _trap
+END SetTrap;
+
+
+END API.

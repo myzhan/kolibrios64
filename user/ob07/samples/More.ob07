@@ -1,0 +1,31 @@
+MODULE More;
+IMPORT UnixTime, DateTime, Vector, Out;
+
+VAR
+    y, m, d, h, min, s, ms: INTEGER;
+    t: REAL;
+    v: Vector.VECTOR;
+    p, q: Vector.ANYPTR;
+
+BEGIN
+    ASSERT(UnixTime.time(1970, 1, 1, 0, 0, 0) = 0);
+    ASSERT(UnixTime.time(2000, 3, 1, 0, 0, 0) = 951868800);
+    ASSERT(UnixTime.time(2100, 3, 1, 0, 0, 0) = 4107542400);
+    DateTime.Now(y, m, d, h, min, s, ms);
+    ASSERT(DateTime.Encode(y, m, d, h, min, s) # DateTime.ERR);
+    t := DateTime.Encode(2024, 2, 29, 12, 34, 56);
+    ASSERT(DateTime.Decode(t, y, m, d, h, min, s));
+    ASSERT((y = 2024) & (m = 2) & (d = 29) & (h = 12) & (min = 34) & (s = 56));
+
+    (* Force a reallocation and check that both pointers survive. *)
+    v := Vector.create(1);
+    NEW(p);
+    NEW(q);
+    ASSERT((v # NIL) & (p # NIL) & (q # NIL));
+    Vector.push(v, p);
+    Vector.push(v, q);
+    ASSERT((Vector.count(v) = 2) & (Vector.get(v, 0) = p) & (Vector.get(v, 1) = q));
+    Vector.destroy(v, NIL);
+    Out.String("Calendar and vector OK");
+    Out.Ln
+END More.

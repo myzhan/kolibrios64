@@ -1,0 +1,42 @@
+MODULE Units;
+IMPORT SYSTEM, API, File, Read, Write, In, Out, Math;
+
+CONST
+    dir = "/OB07UNIT";
+    name = "/OB07UNIT/NUMBERS.DAT";
+
+VAR
+    f: File.FS;
+    x, p, n: INTEGER;
+    r: REAL;
+
+BEGIN
+    (* Never overwrite an existing file or directory. *)
+    ASSERT(File.CreateDir(dir));
+    ASSERT(File.DirExists(dir));
+    f := File.Create(name);
+    ASSERT(f # NIL);
+    ASSERT(Write.Int(f, 123));
+    ASSERT(Write.Real(f, 4.0));
+    File.Close(f);
+
+    f := File.Open(name);
+    ASSERT(f # NIL);
+    ASSERT(File.Seek(f, -8, File.SEEK_END) = 8);
+    ASSERT(Read.Real(f, r) & (r = 4.0));
+    ASSERT(File.Seek(f, 0, File.SEEK_BEG) = 0);
+    ASSERT(Read.Int(f, x) & (x = 123));
+    File.Close(f);
+    p := File.Load(name, n);
+    ASSERT((p # 0) & (n = 16));
+    SYSTEM.GET(p, x);
+    ASSERT(x = 123);
+    p := API._DISPOSE(p);
+    ASSERT(File.Delete(name));
+    ASSERT(File.DeleteDir(dir));
+
+    In.Open;
+    Out.Int(x, 0);
+    Out.FixReal(Math.sqrt(r), 5, 2);
+    Out.Ln
+END Units.

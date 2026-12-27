@@ -1,0 +1,253 @@
+﻿(*
+    Copyright 2016, 2018, 2021 Anton Krotov
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Lesser General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Lesser General Public License for more details.
+
+    You should have received a copy of the GNU Lesser General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*)
+
+MODULE File;
+
+IMPORT sys := SYSTEM, API;
+
+
+CONST
+
+    OPEN_R* = "rb"; OPEN_W* = "wb"; OPEN_RW* = "r+b";
+    SEEK_BEG* = 0; SEEK_CUR* = 1; SEEK_END* = 2;
+
+
+TYPE
+
+    FNAME* = ARRAY 4096 OF CHAR;
+
+    FS* = POINTER TO rFS;
+
+    rFS* = RECORD
+        subfunc*, pos*, hpos*, bytes*, buffer*: INTEGER;
+        readable, writable: BOOLEAN;
+        name*: FNAME
+    END;
+
+    FD* = POINTER TO rFD;
+
+    rFD* = RECORD
+        attr*: INTEGER;
+        ntyp*: CHAR;
+        reserved: ARRAY 3 OF CHAR;
+        time_create*, date_create*,
+        time_access*, date_access*,
+        time_modif*,  date_modif*,
+        size*, hsize*: INTEGER;
+        name*: FNAME
+    END;
+
+
+PROCEDURE GetFileInfo* (FName: ARRAY OF CHAR; VAR Info: rFD): BOOLEAN;
+VAR
+    data: ARRAY 5 OF INTEGER;
+    ok: BOOLEAN;
+
+BEGIN
+    (* The BDFE prefix is ten dwords even on a 64-bit host. *)
+    ok := API.Sys(11, 34, sys.ADR(FName[0]), sys.ADR(data[0]), 40) = 0;
+    IF ok THEN
+        Info.attr := data[0] MOD 100000000H;
+        Info.ntyp := CHR(LSR(data[0], 32) MOD 256);
+        Info.time_create := data[1] MOD 100000000H;
+        Info.date_create := LSR(data[1], 32);
+        Info.time_access := data[2] MOD 100000000H;
+        Info.date_access := LSR(data[2], 32);
+        Info.time_modif := data[3] MOD 100000000H;
+        Info.date_modif := LSR(data[3], 32);
+        Info.size := data[4];
+        Info.hsize := LSR(data[4], 32);
+        COPY(FName, Info.name)
+    END
+    RETURN ok
+END GetFileInfo;
+
+
+PROCEDURE FileSize* (FName: ARRAY OF CHAR): INTEGER;
+VAR
+    info: rFD;
+    res: INTEGER;
+
+BEGIN
+    res := -1;
+    IF GetFileInfo(FName, info) & ~(4 IN BITS(info.attr)) THEN
+        res := info.size
+    END
+    RETURN res
+END FileSize;
+
+
+PROCEDURE Exists* (FName: ARRAY OF CHAR): BOOLEAN;
+    RETURN FileSize(FName) >= 0
+END Exists;
+
+
+PROCEDURE DirExists* (FName: ARRAY OF CHAR): BOOLEAN;
+VAR
+    info: rFD;
+    RETURN GetFileInfo(FName, info) & (4 IN BITS(info.attr))
+END DirExists;
+
+
+PROCEDURE Close* (VAR F: FS);
+BEGIN
+    IF F # NIL THEN DISPOSE(F); F := NIL END
+END Close;
+
+
+PROCEDURE OpenMode* (FName, Mode: ARRAY OF CHAR): FS;
+VAR
+    F: FS;
+    create: BOOLEAN;
+
+BEGIN
+    F := NIL;
+    create := Mode = OPEN_W;
+    IF (LENGTH(FName) < 4096) &
+       (create OR (((Mode = OPEN_R) OR (Mode = OPEN_RW)) & Exists(FName))) THEN
+        NEW(F);
+        IF F # NIL THEN
+            F.subfunc := 0;
+            F.pos := 0;
+            F.hpos := 0;
+            F.bytes := 0;
+            F.buffer := 0;
+            F.readable := ~create;
+            F.writable := Mode # OPEN_R;
+            COPY(FName, F.name);
+            IF create THEN
+                F.subfunc := 2;
+                IF API.Sys(11, 36, sys.ADR(F.name[0]), 0, 0) # 0 THEN Close(F) END
+            END
+        END
+    END
+    RETURN F
+END OpenMode;
+
+
+PROCEDURE Open* (FName: ARRAY OF CHAR): FS;
+    RETURN OpenMode(FName, OPEN_RW)
+END Open;
+
+
+PROCEDURE Create* (FName: ARRAY OF CHAR): FS;
+VAR
+    F: FS;
+
+BEGIN
+    F := OpenMode(FName, OPEN_W);
+    IF F # NIL THEN F.readable := TRUE END
+    RETURN F
+END Create;
+
+
+PROCEDURE Delete* (FName: ARRAY OF CHAR): BOOLEAN;
+    RETURN Exists(FName) & (API.Sys(11, 2, sys.ADR(FName[0]), 0, 0) = 0)
+END Delete;
+
+
+PROCEDURE CreateDir* (DirName: ARRAY OF CHAR): BOOLEAN;
+    RETURN API.Sys(11, 1, sys.ADR(DirName[0]), 0, 0) = 0
+END CreateDir;
+
+
+PROCEDURE DeleteDir* (DirName: ARRAY OF CHAR): BOOLEAN;
+    RETURN API.Sys(11, 15, sys.ADR(DirName[0]), 0, 0) = 0
+END DeleteDir;
+
+
+PROCEDURE Seek* (F: FS; Offset, Origin: INTEGER): INTEGER;
+VAR
+    base, result: INTEGER;
+
+BEGIN
+    result := -1;
+    base := -1;
+    IF F # NIL THEN
+        IF Origin = SEEK_BEG THEN base := 0
+        ELSIF Origin = SEEK_CUR THEN base := F.pos
+        ELSIF Origin = SEEK_END THEN base := FileSize(F.name)
+        END;
+        IF (base >= 0) & (Offset >= -base) & (Offset <= ROR(-2, 1) - base) THEN
+            result := base + Offset;
+            F.pos := result;
+            F.hpos := LSR(result, 32)
+        END
+    END
+    RETURN result
+END Seek;
+
+
+PROCEDURE Transfer (F: FS; Buffer, Count, op: INTEGER): INTEGER;
+VAR
+    status, done, chunk, transferred: INTEGER;
+
+BEGIN
+    done := 0;
+    IF (F # NIL) & (Count > 0) & (F.pos >= 0) & (Count <= ROR(-2, 1) - F.pos) &
+       (((op = 31) & F.readable) OR ((op = 18) & F.writable)) THEN
+        F.subfunc := 3 * ORD(op = 18);
+        F.bytes := Count;
+        F.buffer := Buffer;
+        REPEAT
+            chunk := MIN(65536, Count - done);
+            status := API.Transfer(op, sys.ADR(F.name[0]), Buffer + done, chunk, F.pos, transferred);
+            IF (transferred < 0) OR (transferred > chunk) THEN transferred := 0 END;
+            INC(done, transferred);
+            INC(F.pos, transferred)
+        UNTIL (status # 0) OR (transferred < chunk) OR (done = Count);
+        F.hpos := LSR(F.pos, 32)
+    END
+    RETURN done
+END Transfer;
+
+
+PROCEDURE Read* (F: FS; Buffer, Count: INTEGER): INTEGER;
+    RETURN Transfer(F, Buffer, Count, 31)
+END Read;
+
+
+PROCEDURE Write* (F: FS; Buffer, Count: INTEGER): INTEGER;
+    RETURN Transfer(F, Buffer, Count, 18)
+END Write;
+
+
+PROCEDURE Load* (FName: ARRAY OF CHAR; VAR Size: INTEGER): INTEGER;
+VAR
+    F: FS;
+    p: INTEGER;
+
+BEGIN
+    Size := 0;
+    p := 0;
+    F := Open(FName);
+    IF F # NIL THEN
+        Size := FileSize(FName);
+        IF Size >= 0 THEN p := API._NEW(Size) END;
+        IF p = 0 THEN
+            Size := 0
+        ELSIF Read(F, p, Size) # Size THEN
+            p := API._DISPOSE(p);
+            Size := 0
+        END;
+        Close(F)
+    END
+    RETURN p
+END Load;
+
+
+END File.
