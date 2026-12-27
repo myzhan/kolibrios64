@@ -9,7 +9,7 @@ typedef uint32_t U32;
 typedef uint16_t U16;
 // ELF reserves e_shnum values starting at SHN_LORESERVE (0xff00).
 // The ordinary count includes the mandatory null header at index zero.
-enum { LIMIT=64*1024*1024, MAXSEC=0xfeff, COFF_SLOTS=512, MAXOPT=128, MAP_BYTES=64*1024 };
+enum { LIMIT=64*1024*1024, MAXSEC=0xfeff, COFF_MAXSEC=0xfeff, MAXOPT=128, MAP_BYTES=64*1024 };
 enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
        INIT_ARRAY=14, FINI_ARRAY=15, PREINIT_ARRAY=16, GROUP=17,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
@@ -460,7 +460,7 @@ static int options(int count,int strip) {
 }
 
 static Header hdr;
-static Section *sections,*new_sections;
+static Section *sections,*new_sections,*section_storage;
 static const char **names;
 static const byte **payload;
 static U16 *new_index,*group_of,symtab,strtab;
@@ -478,6 +478,7 @@ static byte *updated;
 enum { SECTION_BYTES=2*sizeof(Section)+sizeof(*names)+sizeof(*payload)+
                      sizeof(*prior_size)+2*sizeof(U16)+sizeof(byte) };
 static void section_tables(void) {
+    sections=section_storage;
     unsigned n=hdr.count;
     if(editing) {
         n+=rule_count;
@@ -670,32 +671,79 @@ static void raw_read(const char *path) {
 
 // Linked PE and relocatable COFF inputs can be flattened without interpreting
 // the symbol layout. Use the virtual size for a PE's final padded section.
-static char coff_names[COFF_SLOTS][9];
-static const char *coff_original[COFF_SLOTS];
+// COFF reuses the ELF reservation with its own columns. BigObj has
+// 32-bit section numbers and 20-byte symbols. For unusually large tables
+// reserve extra virtual space once and touch only the populated rows.
+static char (*coff_names)[9];
+static const char **coff_original;
+static U32 *coff_index;
+static unsigned coff_width,coff_header;
+enum { COFF_SLOT=sizeof(Section)+sizeof(*names)+sizeof(*payload)+
+                 sizeof(*coff_original)+sizeof(U32)+sizeof(*coff_names) };
+
+static int coff_tables(unsigned n) {
+    static Section *large;
+    sections=section_storage;
+    if(n>MAXSEC*SECTION_BYTES/COFF_SLOT) {
+        if(!large) large=(Section *)workspace((LIMIT/40+1)*COFF_SLOT);
+        if(!large) return 0;
+        sections=large;
+    }
+    names=(const char **)(sections+n);
+    payload=(const byte **)(names+n);
+    coff_original=(const char **)(payload+n);
+    coff_index=(U32 *)(coff_original+n);
+    coff_names=(char (*)[9])(coff_index+n);
+    memset(coff_index,0,n*sizeof(*coff_index));
+    return 1;
+}
+
+// Anonymous short import records share the signature but have version 0.
+static int big_object(void) {
+    return fits(0,6) && u32(source_bytes)==0xffff0000u && u16(source_bytes+4)>=2;
+}
+
 static int coff_read(void) {
+    static const byte uuid[]={0xc7,0xa1,0xba,0xd1,0xee,0xba,0xa9,0x4b,
+                              0xaf,0x20,0xfa,0xf6,0x6a,0xa4,0xdc,0xb8};
     int pe=fits(0,64) && u16(source_bytes)==0x5a4d;
+    int big=big_object();
     unsigned pos=0;
     if(pe) {
         pos=u32(source_bytes+60);
         if(!fits(pos,24) || u32(source_bytes+pos)!=0x4550) return 0;
         pos+=4;
     }
-    if(!fits(pos,20)) return 0;
+    coff_header=big?56:20;
+    coff_width=big?20:18;
+    if(!fits(pos,coff_header)) return 0;
     const byte *h=source_bytes+pos;
-    unsigned cpu=u16(h),n=u16(h+2),optional=u16(h+16);
-    if((cpu!=0x8664 && cpu!=0x14c) || !n || n>=COFF_SLOTS || !fits(pos+20,optional+40*n)) return 0;
+    unsigned cpu=u16(h+(big?6:0)),n=big?u32(h+44):u16(h+2);
+    unsigned optional=big?0:u16(h+16);
+    if((cpu!=0x8664 && cpu!=0x14c) || !n) return 0;
+    if(big) {
+        for(unsigned i=0;i<sizeof uuid;i++) if(h[12+i]!=uuid[i]) return 0;
+        // Anonymous-object payload, flags and metadata are unsupported.
+        if(u32(h+28) || u32(h+32) || u32(h+36) || u32(h+40)) return 0;
+    } else if(!pe && n>COFF_MAXSEC) return 0;
+    unsigned start=pos+coff_header+optional;
+    if(!fits(start,40ull*n)) return 0;
     if(pe && (optional<2 || u16(h+20)!=(cpu==0x8664?0x20b:0x10b))) return 0;
-    hdr.count=n+1;
-    section_tables();
-    hdr.type=pe?2:1;
-    hdr.names=0;
+    // A synthetic zero slot is useful internally. The PE count can be
+    // 65535 and BigObj can exceed that, so never store it in ELF e_shnum.
+    original_count=n+1;
+    if(!coff_tables(original_count)) return 0;
+    hdr=(Header){.type=pe?2:1,.machine=cpu};
+    const byte *directory=h+(big?48:8);
+    U64 base=u32(directory)+(U64)coff_width*u32(directory+4);
     for(unsigned i=1;i<=n;i++) {
-        const byte *s=h+20+optional+40*(i-1);
+        const byte *s=source_bytes+start+40*(i-1);
         unsigned size=u32(s+16),off=u32(s+20),flags=u32(s+36);
-        if(off && !fits(off,size)) return 0;
+        if(off && (!fits(off,size) || (size && off<start+40*n))) return 0;
         if(size && !off && !(flags&128)) return 0;
         if(pe && u32(s+8) && u32(s+8)<size) size=u32(s+8);
         memcpy(coff_names[i],s,8);
+        coff_names[i][8]=0;
         names[i]=coff_names[i];
         if(*s=='/') {
             unsigned offset=0;
@@ -703,7 +751,6 @@ static int coff_read(void) {
                 if(s[k]<'0'||s[k]>'9') return 0;
                 offset=offset*10+s[k]-'0';
             }
-            U64 base=u32(h+8)+(U64)18*u32(h+12);
             if(!fits(base,4)) return 0;
             unsigned len=u32(source_bytes+base);
             if(offset<4 || offset>=len || !fits(base,len) || source_bytes[base+len-1]) return 0;
@@ -887,10 +934,10 @@ static int raw_part(unsigned i) {
 }
 static int flatten(void) {
     U64 base=~(U64)0;
-    for(unsigned i=1;i<hdr.count;i++)
+    for(unsigned i=1;i<original_count;i++)
         if(raw_part(i) && sections[i].address<base) base=sections[i].address;
     if(base==~(U64)0) return 0;
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<original_count;i++) {
         Section *s=sections+i;
         if(!raw_part(i)) continue;
         U64 pos=s->address-base;
@@ -1267,7 +1314,7 @@ static int emit_elf(void) {
 // section definitions. Reject unsupported auxiliary records before commit.
 static void put16(byte *p,unsigned v) { p[0]=v; p[1]=v>>8; }
 static void put32(byte *p,unsigned v) { put16(p,v); put16(p+2,v>>16); }
-static byte *coff_section(unsigned i) { return result_bytes+20+40*(new_index[i]-1); }
+static byte *coff_section(unsigned i) { return result_bytes+coff_header+40*(coff_index[i]-1); }
 static const char *coff_symbol(const byte *sym,const byte *strings,unsigned size,char *short_name) {
     if(u32(sym)) {
         memcpy(short_name,sym,8);
@@ -1299,22 +1346,26 @@ static int coff_put_name(byte *field,const char *prefix,const char *name,unsigne
     }
     return 1;
 }
+static unsigned coff_sec(const byte *s,unsigned width) {
+    return width==20?u32(s+12):u16(s+12);
+}
 static int emit_coff(void) {
-    if(hdr.type!=1 || u16(source_bytes+16) || u16(source_bytes)!=0x8664) return 0;
-    unsigned head=20+40*(hdr.count-1);
-    unsigned off=u32(source_bytes+8),count=u32(source_bytes+12),len=0;
-    if(count>LIMIT/18 || (!off && count)) return 0;
-    if(!fits(off,18*count)) return 0;
-    const byte *table=source_bytes+off,*strings=table+18*count;
+    unsigned width=coff_width;
+    int big=width==20;
+    if(hdr.type!=1 || hdr.machine!=0x8664 || (!big && u16(source_bytes+16))) return 0;
+    unsigned head=coff_header+40*(original_count-1),directory=big?48:8;
+    unsigned off=u32(source_bytes+directory),count=u32(source_bytes+directory+4),len=0;
+    if(count>LIMIT/width || (!off && count) || !fits(off,width*count)) return 0;
+    const byte *table=source_bytes+off,*strings=table+width*count;
     if(off) {
-        if(off<head || !fits(off,18*count+4)) return 0;
+        if(off<head || !fits(off,width*count+4)) return 0;
         len=u32(strings);
-        if(len<4 || !fits(off+18*count,len) || (len>4 && strings[len-1])) return 0;
+        if(len<4 || !fits(off+width*count,len) || (len>4 && strings[len-1])) return 0;
     }
     memset(required,0,count);
     memset(sym_index,255,4*count);
     unsigned selected_count=0;
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<original_count;i++) {
         if(!selected(names[i])) continue;
         if(find_rule(FLAGS,names[i])) return 0;
         const Rule *r=find_rule(RENAME,names[i]);
@@ -1322,14 +1373,15 @@ static int emit_coff(void) {
             if(r->flags>=0) return 0;
             names[i]=r->to;
         }
-        new_index[i]=++selected_count;
+        coff_index[i]=++selected_count;
     }
-    if(!selected_count || reserve(20+40*selected_count,1)<0) return 0;
-    memcpy(result_bytes,source_bytes,20);
-    put16(result_bytes+2,selected_count);
-    for(unsigned i=1;i<hdr.count;i++) {
-        if(!new_index[i]) continue;
-        const byte *s=source_bytes+20+40*(i-1);
+    if(!selected_count || reserve(coff_header+40*selected_count,1)<0) return 0;
+    memcpy(result_bytes,source_bytes,coff_header);
+    if(big) put32(result_bytes+44,selected_count);
+    else put16(result_bytes+2,selected_count);
+    for(unsigned i=1;i<original_count;i++) {
+        if(!coff_index[i]) continue;
+        const byte *s=source_bytes+coff_header+40*(i-1);
         unsigned flags=u32(s+36),nr,rel;
         if(u16(s+34) || !relocation_table(source_bytes,input_size,s,head,&rel,&nr)) return 0;
         byte *out=coff_section(i);
@@ -1355,23 +1407,42 @@ static int emit_coff(void) {
         put16(out+32,u16(s+32));
         for(unsigned j=0;j<nr;j++) {
             const byte *r=source_bytes+rel+10*j;
-            unsigned k=u32(r+4);
-            if(k>=count || u32(r)>=sections[i].size) return 0;
+            unsigned k=u32(r+4),type=u16(r+8);
+            if(!type) continue; // ABSOLUTE pads relocation records.
+            if(type==15) {      // PAIR contains a displacement, not an index.
+                if(!j || u16(r-2)!=14) return 0;
+                continue;
+            }
+            unsigned bytes=type==1?8:type==10?2:type==12?1:4;
+            if(k>=count || type>16 || (U64)u32(r)+bytes>sections[i].size) return 0;
             required[k]=1;
         }
     }
+    unsigned dbg=big?0xfffffffeu:0xfffe;
+    // Weak undefined symbols may refer to an earlier fallback. Mark it
+    // before filtering and apply the final symbol map in the copy pass.
+    for(unsigned i=0;i<count;) {
+        const byte *s=table+width*i;
+        unsigned sec=coff_sec(s,width),aux=s[width-1];
+        if(aux>=count-i || (sec>=original_count && sec<dbg)) return 0;
+        if(s[width-2]==105 && !sec && !u32(s+8)) {
+            const byte *a=s+width;
+            if(aux!=1 || u32(a)>=count || u32(a)==i || !u32(a+4) || u32(a+4)>4) return 0;
+            if(!all) required[u32(a)]=1;
+        }
+        i+=1+aux;
+    }
     unsigned kept=0;
     for(unsigned i=0;i<count;) {
-        const byte *s=table+18*i;
-        unsigned sec=u16(s+12),storage=s[16],aux=s[17];
-        if(aux>=count-i || (sec>=hdr.count && sec<0xfffe)) return 0;
+        const byte *s=table+width*i;
+        unsigned sec=coff_sec(s,width),storage=s[width-2],aux=s[width-1];
         char buf[9];
         const char *original=coff_symbol(s,strings,len,buf);
         if(!original) return 0;
         const char *name=output_name(original);
         if(!name) return 0;
         int local=storage!=2 && storage!=105;
-        int discard=all || (debug && (storage==103 || sec==0xfffe)) ||
+        int discard=all || (debug && (storage==103 || sec==dbg)) ||
                     (local && (locals || unused || (temporary && starts(name,".L")))) ||
                     (unused && !sec && !u32(s+8));
         if(required[i]) discard=0;
@@ -1380,61 +1451,74 @@ static int emit_coff(void) {
             discard=1;
         }
         if((keep_files && storage==103) || find_rule(KEEP,name)) discard=0;
-        if(sec && sec<hdr.count && !new_index[sec]) discard=1;
+        if(sec && sec<original_count && !coff_index[sec]) discard=1;
         if(discard && required[i]) return 0;
         if(!discard) {
             if(!reserve_name(original)) return 0;
-            // IMAGE_AUX_SYMBOL section definition or FILE records.
-            if(aux && storage!=103 && !(storage==3 && aux==1 && sec && sec<hdr.count)) return 0;
+            if(aux && storage!=103 && !(storage==3 && aux==1 && sec && sec<original_count) &&
+               !(storage==105 && !sec && !u32(s+8))) return 0;
             sym_index[i]=kept;
             kept+=1+aux;
         }
         i+=1+aux;
     }
-    int pos=reserve(18*kept+4,4);
+    int pos=reserve(width*kept+4,4);
     if(pos<0) return 0;
-    put32(result_bytes+8,pos);
-    put32(result_bytes+12,kept);
-    unsigned base=pos+18*kept;
-    for(unsigned i=1;i<hdr.count;i++) {
-        if(!new_index[i]) continue;
+    put32(result_bytes+directory,pos);
+    put32(result_bytes+directory+4,kept);
+    unsigned base=pos+width*kept;
+    for(unsigned i=1;i<original_count;i++) {
+        if(!coff_index[i]) continue;
         byte *s=coff_section(i);
         if(!coff_put_name(s,prefix_for(i),names[i],base,1)) return 0;
         unsigned rel,nr;
-        if(!relocation_table(result_bytes,used,s,20+40*selected_count,&rel,&nr)) return 0;
+        if(!relocation_table(result_bytes,used,s,coff_header+40*selected_count,&rel,&nr)) return 0;
         for(unsigned j=0;j<nr;j++) {
             byte *k=result_bytes+rel+j*10+4;
+            if(!u16(k+4) || u16(k+4)==15) continue;
             unsigned id=sym_index[u32(k)];
             if(id>=kept) return 0;
             put32(k,id);
         }
     }
     for(unsigned i=0;i<count;) {
-        const byte *s=table+18*i;
-        unsigned sec=u16(s+12),aux=s[17];
+        const byte *s=table+width*i;
+        unsigned sec=coff_sec(s,width),aux=s[width-1],storage=s[width-2];
         if(sym_index[i]<kept) {
-            byte *out=result_bytes+pos+18*sym_index[i];
-            memcpy(out,s,18*(1+aux));
+            byte *out=result_bytes+pos+width*sym_index[i];
+            memcpy(out,s,width*(1+aux));
             char buf[9];
             const char *original=coff_symbol(s,strings,len,buf);
             const char *name=output_name(original),*prefix=0;
             // Keep the static section definition with its header. External
             // symbols with the same spelling stay independent. Explicit
             // symbol name rules override the implicit section spelling.
-            if(aux && s[16]==3 && !symbol_prefix && !find_rule(REDEFINE,original) &&
+            if(aux && storage==3 && !symbol_prefix && !find_rule(REDEFINE,original) &&
                same(original,coff_original[sec])) {
                 name=names[sec];
                 prefix=prefix_for(sec);
             }
             if(!name || !coff_put_name(out,prefix,name,base,0)) return 0;
-            if(sec && sec<hdr.count) {
-                put16(out+12,new_index[sec]);
-                if(aux && s[16]==3) {
-                    put16(out+22,u16(coff_section(sec)+32));
-                    if(out[32]==5) {
-                        unsigned assoc=u16(out+30);
-                        if(assoc>=hdr.count || !new_index[assoc]) return 0;
-                        put16(out+30,new_index[assoc]);
+            byte *a=out+width;
+            if(aux && storage==105) {
+                unsigned fallback=sym_index[u32(a)];
+                if(fallback>=kept) return 0;
+                put32(a,fallback);
+            }
+            if(sec && sec<original_count) {
+                if(big) put32(out+12,coff_index[sec]);
+                else put16(out+12,coff_index[sec]);
+                if(aux && storage==3) {
+                    put16(a+4,u16(coff_section(sec)+32));
+                    unsigned parent=u16(a+12);
+                    if(big) parent|=u16(a+16)<<16;
+                    // Associative COMDATs refer to their parent. LLVM
+                    // also writes a section's own number on other records.
+                    if(a[14]==5 || parent==sec) {
+                        if(!parent || parent>=original_count || !coff_index[parent] ||
+                           (a[14]==5 && parent==sec)) return 0;
+                        put16(a+12,coff_index[parent]);
+                        if(big) put16(a+16,coff_index[parent]>>16);
                     }
                 }
             }
@@ -1463,12 +1547,12 @@ static const char *rewrite_object(const char *src) {
         return "split DWARF requires ELF64 input and output";
     if(debug_only && (coff || output_format==RAW || output_format==COFF))
         return "separate debug information requires ELF64 output";
+    if(!coff) original_count=hdr.count;
     if(only) {
-        for(unsigned i=1;i<hdr.count;i++)
+        for(unsigned i=1;i<original_count;i++)
             if(find_rule(ONLY,names[i]) && find_rule(REMOVE,names[i]))
                 return "section matches both remove and copy options";
     }
-    original_count=hdr.count;
     if(editing || dumps) {
         if(coff || output_format==COFF || (editing && output_format==RAW))
             return "section files require ELF64 objects";
@@ -1496,7 +1580,7 @@ enum { AR_HEADER=60, AR_MEMBERS=4096 };
 typedef struct {
     unsigned input,size,output,extra,name_len;
     unsigned symbols,count,strings;
-    byte coff,indexed;
+    byte coff_stride,indexed;
 } ArMember;
 typedef struct {
     const byte *directory,*longs;
@@ -1773,12 +1857,14 @@ static int ar_finish(Archive *a,unsigned body,byte *scratch) {
             for(unsigned j=0;j<m->count;) {
                 const char *name;
                 char buf[9];
-                if(m->coff) {
-                    const byte *s=table+18*j;
-                    j+=1+s[17];
+                if(m->coff_stride) {
+                    unsigned width=m->coff_stride;
+                    const byte *s=table+width*j;
+                    j+=1+s[width-1];
                     // External definitions, absolute symbols and COMMON.
-                    unsigned sec=u16(s+12);
-                    if(s[16]!=2 || sec==0xfffe || (!sec && !u32(s+8))) continue;
+                    unsigned sec=coff_sec(s,width);
+                    if(s[width-2]!=2 || sec==(width==20?0xfffffffeu:0xfffe) ||
+                       (!sec && !u32(s+8))) continue;
                     name=coff_symbol(s,strings,u32(strings),buf);
                     if(!name) return 0;
                 } else {
@@ -1852,7 +1938,7 @@ static const char *rewrite_archive(byte *file,unsigned size) {
         source_bytes=file+m->input+AR_HEADER+m->extra;
         input_size=m->size;
         int elf=input_size>=4 && u32(source_bytes)==0x464c457f;
-        int coff=input_size>=2 && u16(source_bytes)==0x8664;
+        int coff=(input_size>=2 && u16(source_bytes)==0x8664) || big_object();
         const byte *content=source_bytes;
         unsigned n=m->size;
         if(elf || coff) {
@@ -1863,10 +1949,11 @@ static const char *rewrite_archive(byte *file,unsigned size) {
             content=result_bytes;
             n=used;
             if(coff) {
-                m->coff=1;
-                m->symbols=u32(content+8);
-                m->count=u32(content+12);
-                m->strings=m->symbols+18*m->count;
+                m->coff_stride=coff_width;
+                unsigned directory=coff_width==20?48:8;
+                m->symbols=u32(content+directory);
+                m->count=u32(content+directory+4);
+                m->strings=m->symbols+coff_width*m->count;
             } else if(symtab && new_index[symtab]) {
                 Section *s=new_sections+new_index[symtab];
                 m->symbols=s->offset;
@@ -1964,7 +2051,7 @@ int object_main(const char *args,int strip) {
     bytes=(bytes+7)&~7u;
     source_bytes=workspace(bytes+MAXSEC*SECTION_BYTES);
     if(!source_bytes) { print("Not enough memory\r\n"); return 1; }
-    sections=(Section *)(source_bytes+bytes);
+    section_storage=(Section *)(source_bytes+bytes);
     result_bytes=source_bytes+LIMIT;
     new_symbols=(Symbol *)(result_bytes+LIMIT);
     sym_index=(U32 *)(source_bytes+3*LIMIT);

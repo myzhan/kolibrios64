@@ -324,10 +324,11 @@ An I/O error on a later output leaves earlier completed dumps in place.
 - The file limit is 64 MiB, with up to 128 rules. ELF64 supports the
   ordinary section count through 65,279 (0xfeff), including section zero
   and additions. Counts and indices using extended numbering are unsupported.
-  COFF and PE retain a limit of 511 sections.
-  The demand-paged section workspace uses 157 bytes per table slot, with
-  room for edits, and is reused across files and archive members. At the
-  ELF limit this requires under 10 MiB. For large inputs, allow RAM for the source, rebuilt object,
+  The demand-paged section workspace uses 157 bytes per ELF slot and
+  101 bytes per COFF or PE slot. The tools reuse it across files and
+  archive members. At the ELF limit this requires under 10 MiB. Larger
+  BigObj tables use a separate demand-paged reservation. For large inputs,
+  allow RAM for the active section table, source, rebuilt object,
   archive staging and enough disk space for atomic replacement.
   Added and updated payloads share a separate 64 MiB limit. Use these
   options with ELF64 relocatables, including binary imports. Dumps also
@@ -342,10 +343,19 @@ An I/O error on a later output leaves earlier completed dumps in place.
   `--dump-section` or `-O binary`.
 - Rewriting supports x86-64 ELF relocatable files with ordinary section
   indices, one optional symbol table and RELA relocations, and ordinary
-  AMD64 COFF objects with section or file auxiliaries. Group records
+  AMD64 COFF objects up to [65,279 addressable sections](https://learn.microsoft.com/en-us/cpp/build/reference/bigobj-increase-number-of-sections-in-dot-obj-file).
+  BigObj v2 also supports 32-bit section numbers and 20-byte symbols
+  within the file and memory limits. Rewrites preserve the input format,
+  including in mixed archives. Section definitions, associative COMDAT
+  parents, weak external fallbacks and relocations follow the new indices.
+  Section, file and weak external auxiliaries are supported. Anonymous
+  metadata and short import objects cannot be rewritten. ELF group records
   support flag words zero and GRP_COMDAT. Use Objconv
   for conversions between ELF64 and COFF64.
 - Binary extraction also accepts linked x86-64 ELF and x86 PE/COFF data.
+  PE32 and PE32+ extraction reads all 16 bits of the section count.
+  The [Windows loader limit](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#coff-file-header-object-and-image)
+  of 96 sections applies to loading images. Extraction only reads data.
   Linked sections use their virtual addresses. Relocatable sections
   use file order with alignment padding. No linking occurs during extraction.
   Native K64APP01 executables and K64LIB02 modules have their own layouts.
@@ -367,6 +377,7 @@ python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
 ```
 
 The BSD test links and executes programs with KTCC using rewritten
@@ -386,7 +397,13 @@ section names with `llvm-objcopy` and checks group and relocation
 tables with `llvm-readelf` when available. Pass `--require-llvm` to
 require both checks.
 
-The section-count test uses Clang function and data sections, moves 400
+The COFF test uses a real Clang object, a 65,279-section object, a
+104,865-section BigObj and PE32/PE32+ inputs. It verifies section and
+symbol renumbering, mixed archives and rejection of malformed tables
+on a 128 MiB guest. Pass `--require-llvm` for an additional check of the
+output with `llvm-readobj`.
+
+The ELF section-count test uses Clang function and data sections, moves 400
 COMDAT groups into high-numbered slots, fills the last ordinary slot, and
 links and runs the compacted objects with KTCC. It also checks malformed
 indices, output protection and mixed-size archive members on a 128 MiB guest.
