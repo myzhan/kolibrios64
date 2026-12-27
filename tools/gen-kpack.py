@@ -35,8 +35,10 @@ extern long native_call(long,long,long,long,long);
         # End the translation unit's private macros before appending the encoder.
         if name=='MatchFinder':
             s+='\n'+'\n'.join('#undef '+m for m in re.findall(r'^#define\s+(\w+)',s,re.M))
+        # CodeOneBlock reports progress every ~4 KiB. Yield every sixteen
+        # reports so the scheduler delay is paid once per ~64 KiB.
         s=s.replace('(unsigned)workpos & 3','(size_t)workpos & 3').replace('while (CodeOneBlock()) ;',
-                     'while (CodeOneBlock()) native_call(15,0,1,0,0);')
+                     'unsigned blocks=0; while (CodeOneBlock()) if(!(++blocks&15)) native_call(15,0,1,0,0);')
         pieces.append(s)
     emit(tmp,'encode',declarations+'\n'.join(pieces),'kp_bss',clang)
     for name in ('LzmaDec.h','7zTypes.h'):

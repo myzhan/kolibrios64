@@ -1017,17 +1017,23 @@ kp_encode_LBB26_27:
         mov rax, qword[rbp - 272]
         mov qword[curout], rax
         call MatchFinder_Init
+        xor eax, eax
+        mov dword[rbp - 204], 0
         lea rbx, [_repDistances]
 kp_encode_LBB26_28:
+        test al, 1
+        jne kp_encode_LBB26_234
         mov byte[_finished], 1
-        mov rax, qword[nowPos64]
-        mov qword[rbp - 120], rax
-        mov qword[rbp - 344], rax
-        test rax, rax
-        jne kp_encode_LBB26_31
+        mov r15, qword[nowPos64]
         mov eax, dword[pack_length]
-        cmp eax, dword[pack_pos]
-        je kp_encode_LBB26_230
+        mov ecx, dword[pack_pos]
+        test r15, r15
+        je kp_encode_LBB26_31
+        mov qword[rbp - 120], r15
+        jmp kp_encode_LBB26_33
+kp_encode_LBB26_31:
+        cmp eax, ecx
+        je kp_encode_LBB26_233
         call ReadMatchDistances
         movzx ebx, byte[_state]
         mov edi, ebx
@@ -1054,30 +1060,32 @@ kp_encode_LBB26_28:
         mov dword[_additionalOffset], r14d
         lea rbx, [_repDistances]
         mov qword[nowPos64], 1
-        push 1
-        pop rax
-        mov qword[rbp - 120], rax
-kp_encode_LBB26_31:
         mov eax, dword[pack_length]
-        cmp eax, dword[pack_pos]
-        je kp_encode_LBB26_230
-        mov r14d, dword[_optimumEndIndex]
-        mov esi, dword[_optimumCurrentIndex]
+        mov ecx, dword[pack_pos]
+        push 1
+        pop rdx
+        mov qword[rbp - 120], rdx
 kp_encode_LBB26_33:
+        cmp eax, ecx
+        je kp_encode_LBB26_233
+        mov eax, dword[_optimumEndIndex]
+        mov qword[rbp - 72], rax
+        mov esi, dword[_optimumCurrentIndex]
+        mov qword[rbp - 352], r15
+kp_encode_LBB26_35:
         mov rax, qword[rbp - 120]
         and eax, 3
         mov dword[rbp - 128], eax
-        cmp r14d, esi
-        jne kp_encode_LBB26_34
+        cmp dword[rbp - 72], esi
+        jne kp_encode_LBB26_36
         and dword[_optimumEndIndex], 0
         and dword[_optimumCurrentIndex], 0
         cmp byte[_longestMatchWasFound], 0
-        je kp_encode_LBB26_36
+        je kp_encode_LBB26_38
         mov eax, dword[_longestMatchLength]
         mov byte[_longestMatchWasFound], 0
-        jmp kp_encode_LBB26_38
-kp_encode_LBB26_34:
-        mov qword[rbp - 56], r14
+        jmp kp_encode_LBB26_40
+kp_encode_LBB26_36:
         mov eax, esi
         imul rax, rax, 40
         lea rdx, [_optimum]
@@ -1086,16 +1094,16 @@ kp_encode_LBB26_34:
         mov edx, ecx
         sub edx, esi
         mov dword[_optimumCurrentIndex], ecx
-        jmp kp_encode_LBB26_190
-kp_encode_LBB26_36:
-        call ReadMatchDistances
+        jmp kp_encode_LBB26_192
 kp_encode_LBB26_38:
+        call ReadMatchDistances
+kp_encode_LBB26_40:
         mov qword[rbp - 104], rax
         xor r14d, r14d
-kp_encode_LBB26_39:
+kp_encode_LBB26_41:
         movsxd r15, r12d
         cmp r14, 4
-        je kp_encode_LBB26_44
+        je kp_encode_LBB26_46
         mov esi, dword[rbx]
         mov dword[rbp + 4*r14 - 224], esi
         push -1
@@ -1104,23 +1112,23 @@ kp_encode_LBB26_39:
         call GetMatchLen
         mov dword[rbp + 4*r14 - 304], eax
         test r14, r14
-        je kp_encode_LBB26_42
+        je kp_encode_LBB26_44
         cmp eax, dword[rbp + 4*r15 - 304]
-        jle kp_encode_LBB26_43
-kp_encode_LBB26_42:
+        jle kp_encode_LBB26_45
+kp_encode_LBB26_44:
         mov r12d, r14d
-kp_encode_LBB26_43:
+kp_encode_LBB26_45:
         inc r14
         add rbx, 4
-        jmp kp_encode_LBB26_39
-kp_encode_LBB26_44:
+        jmp kp_encode_LBB26_41
+kp_encode_LBB26_46:
         mov eax, dword[rbp + 4*r15 - 304]
         cmp eax, 128
-        mov qword[rbp - 64], rax
-        jae kp_encode_LBB26_45
+        mov qword[rbp - 56], rax
+        jae kp_encode_LBB26_47
         mov r15, qword[rbp - 104]
         cmp r15d, 128
-        jae kp_encode_LBB26_47
+        jae kp_encode_LBB26_49
         mov rax, qword[curin]
         mov ecx, dword[pack_pos]
         lea edx, [rcx - 1]
@@ -1146,7 +1154,7 @@ kp_encode_LBB26_44:
         lea rcx, [PriceTable]
         mov ebx, dword[rax + rcx]
         movzx esi, byte[_previousByte]
-        mov byte[rbp - 56], r8b
+        mov byte[rbp - 72], r8b
         movzx r8d, r8b
         movzx ecx, r12b
         call CLiteralEncoder_GetPrice
@@ -1157,30 +1165,30 @@ kp_encode_LBB26_44:
         mov qword[_optimum+56], rax
         xor eax, eax
         lea rdx, [_optimum]
-kp_encode_LBB26_49:
+kp_encode_LBB26_51:
         cmp rax, 4
-        je kp_encode_LBB26_51
+        je kp_encode_LBB26_53
         mov ecx, dword[rbp + 4*rax - 224]
         mov dword[rdx + 4*rax + 24], ecx
         inc rax
-        jmp kp_encode_LBB26_49
-kp_encode_LBB26_45:
+        jmp kp_encode_LBB26_51
+kp_encode_LBB26_47:
         lea edi, [rax - 1]
         call MovePos
-        mov rdx, qword[rbp - 64]
+        mov rdx, qword[rbp - 56]
         xor ecx, ecx
-        mov qword[rbp - 56], 0
-        jmp kp_encode_LBB26_190
-kp_encode_LBB26_47:
+        mov qword[rbp - 72], 0
+        jmp kp_encode_LBB26_192
+kp_encode_LBB26_49:
         mov r12d, dword[_matchDistances+512]
         add r12d, 4
         lea edi, [r15 - 1]
         call MovePos
         xor ecx, ecx
-        mov qword[rbp - 56], 0
+        mov qword[rbp - 72], 0
         mov edx, r15d
-        jmp kp_encode_LBB26_190
-kp_encode_LBB26_51:
+        jmp kp_encode_LBB26_192
+kp_encode_LBB26_53:
         mov eax, 2048
         sub eax, r14d
         and eax, -4
@@ -1196,32 +1204,32 @@ kp_encode_LBB26_51:
         mov ebx, esi
         add eax, esi
         mov dword[rbp - 152], eax
-        cmp r12b, byte[rbp - 56]
-        jne kp_encode_LBB26_54
+        cmp r12b, byte[rbp - 72]
+        jne kp_encode_LBB26_56
         mov rdi, qword[rbp - 80]
         mov esi, dword[rbp - 128]
         call GetRepLen1Price
         add eax, dword[rbp - 152]
         cmp eax, dword[_optimum+52]
-        jae kp_encode_LBB26_54
+        jae kp_encode_LBB26_56
         mov dword[_optimum+52], eax
         and dword[_optimum+60], 0
         mov byte[_optimum+41], 0
-kp_encode_LBB26_54:
+kp_encode_LBB26_56:
         cmp r15d, 1
-        jg kp_encode_LBB26_56
+        jg kp_encode_LBB26_58
         xor ecx, ecx
         mov r12d, dword[_optimum+60]
-        mov qword[rbp - 56], 0
+        mov qword[rbp - 72], 0
         push 1
         pop rax
         mov edx, eax
-        jmp kp_encode_LBB26_190
-kp_encode_LBB26_56:
+        jmp kp_encode_LBB26_192
+kp_encode_LBB26_58:
         and r14d, -4
         lea rax, [PriceTable]
         add ebx, dword[r14 + rax]
-        mov r9, qword[rbp - 64]
+        mov r9, qword[rbp - 56]
         cmp r15d, r9d
         mov eax, 0
         cmovle r15d, eax
@@ -1229,9 +1237,9 @@ kp_encode_LBB26_56:
         lea r13, [_optimum+100]
         push 2
         pop r12
-kp_encode_LBB26_57:
+kp_encode_LBB26_59:
         cmp r12, r15
-        ja kp_encode_LBB26_59
+        ja kp_encode_LBB26_61
         and dword[r13 - 4], 0
         lea rax, [_matchDistances]
         mov edi, dword[rax + 4*r12]
@@ -1240,36 +1248,36 @@ kp_encode_LBB26_57:
         mov esi, r12d
         mov edx, dword[rbp - 128]
         call GetPosLenPrice
-        mov r9, qword[rbp - 64]
+        mov r9, qword[rbp - 56]
         add eax, ebx
         mov dword[r13 - 8], eax
         mov byte[r13 - 19], 0
         inc r12
         add r13, 40
         add r14, 40
-        jmp kp_encode_LBB26_57
-kp_encode_LBB26_59:
+        jmp kp_encode_LBB26_59
+kp_encode_LBB26_61:
         cmp r15d, r9d
         cmovg r9d, r15d
-kp_encode_LBB26_60:
+kp_encode_LBB26_62:
         cmp r12, r9
-        ja kp_encode_LBB26_61
+        ja kp_encode_LBB26_63
         mov dword[r14], 268435455
         inc r12
         add r14, 40
-        jmp kp_encode_LBB26_60
-kp_encode_LBB26_61:
+        jmp kp_encode_LBB26_62
+kp_encode_LBB26_63:
         xor r14d, r14d
-kp_encode_LBB26_62:
+kp_encode_LBB26_64:
         cmp r14, 4
-        je kp_encode_LBB26_63
+        je kp_encode_LBB26_65
         movsxd r13, dword[rbp + 4*r14 - 304]
         lea rbx, [_optimum+100]
         push 2
         pop r12
-kp_encode_LBB26_65:
+kp_encode_LBB26_67:
         cmp r12, r13
-        jg kp_encode_LBB26_69
+        jg kp_encode_LBB26_71
         mov r15, r9
         mov edi, r14d
         mov esi, r12d
@@ -1278,25 +1286,25 @@ kp_encode_LBB26_65:
         call GetRepPrice
         add eax, dword[rbp - 152]
         cmp eax, dword[rbx - 8]
-        jae kp_encode_LBB26_68
+        jae kp_encode_LBB26_70
         mov dword[rbx - 8], eax
         and dword[rbx - 4], 0
         mov dword[rbx], r14d
         mov byte[rbx - 19], 0
-kp_encode_LBB26_68:
+kp_encode_LBB26_70:
         inc r12
         add rbx, 40
         mov r9, r15
-        jmp kp_encode_LBB26_65
-kp_encode_LBB26_69:
+        jmp kp_encode_LBB26_67
+kp_encode_LBB26_71:
         inc r14
-        jmp kp_encode_LBB26_62
-kp_encode_LBB26_63:
+        jmp kp_encode_LBB26_64
+kp_encode_LBB26_65:
         xor edi, edi
         mov rax, qword[rbp - 120]
         mov qword[rbp - 144], rax
         lea r13, [_isMatch]
-kp_encode_LBB26_160:
+kp_encode_LBB26_162:
         movsxd rdi, edi
         movsxd rax, r9d
         mov qword[rbp - 184], rax
@@ -1308,13 +1316,13 @@ kp_encode_LBB26_160:
         lea r12, [rdx + rsi]
         add r12, 64
         mov r14, rdi
-        mov qword[rbp - 64], r9
-kp_encode_LBB26_70:
+        mov qword[rbp - 56], r9
+kp_encode_LBB26_72:
         mov rdx, qword[rbp - 144]
         mov r10, r14
         inc r14
         cmp r14, qword[rbp - 184]
-        je kp_encode_LBB26_71
+        je kp_encode_LBB26_73
         mov r11d, edx
         mov edx, eax
         mov eax, ecx
@@ -1326,11 +1334,11 @@ kp_encode_LBB26_70:
         mov ecx, dword[rax + rsi + 16]
         movsxd rdx, ecx
         cmp byte[rax + rsi + 1], 0
-        je kp_encode_LBB26_81
+        je kp_encode_LBB26_83
         dec rdx
         cmp byte[r15 + 2], 0
         lea r8, [kRepNextStates]
-        je kp_encode_LBB26_76
+        je kp_encode_LBB26_78
         mov ecx, dword[r15 + 4]
         mov eax, dword[r15 + 8]
         mov rbx, rsi
@@ -1343,42 +1351,42 @@ kp_encode_LBB26_70:
         lea rdi, [kLiteralNextStates]
         mov sil, byte[rsi + rdi]
         cmp edx, r10d
-        je kp_encode_LBB26_77
+        je kp_encode_LBB26_79
         movzx edx, sil
-        jmp kp_encode_LBB26_83
-kp_encode_LBB26_81:
+        jmp kp_encode_LBB26_85
+kp_encode_LBB26_83:
         imul rax, rdx, 40
         mov sil, byte[rax + rsi]
         cmp edx, r10d
         lea r8, [kRepNextStates]
-        jne kp_encode_LBB26_82
-kp_encode_LBB26_77:
+        jne kp_encode_LBB26_84
+kp_encode_LBB26_79:
         cmp dword[r15 + 20], 0
         movzx eax, sil
         lea rcx, [kLiteralNextStates]
         lea rdx, [kShortRepNextStates]
         cmove rcx, rdx
         mov r13b, byte[rcx + rax]
-kp_encode_LBB26_78:
+kp_encode_LBB26_80:
         lea eax, [r11 + 1]
         mov qword[rbp - 144], rax
         mov byte[r15], r13b
         xor eax, eax
-kp_encode_LBB26_79:
+kp_encode_LBB26_81:
         cmp rax, 4
-        je kp_encode_LBB26_94
+        je kp_encode_LBB26_96
         mov ecx, dword[rbp + 4*rax - 224]
         mov dword[r12 + 4*rax], ecx
         inc rax
-        jmp kp_encode_LBB26_79
-kp_encode_LBB26_94:
+        jmp kp_encode_LBB26_81
+kp_encode_LBB26_96:
         mov qword[rbp - 136], r11
         mov qword[rbp - 176], r10
         call ReadMatchDistances
         cmp eax, 128
-        jae kp_encode_LBB26_95
+        jae kp_encode_LBB26_97
         mov dword[rbp - 260], eax
-        mov qword[rbp - 56], r14
+        mov qword[rbp - 72], r14
         mov r8d, dword[r15 + 12]
         mov r9, qword[curin]
         mov esi, dword[pack_pos]
@@ -1425,14 +1433,14 @@ kp_encode_LBB26_94:
         mov ebx, dword[rax + rbx + 12]
         mov edi, ebx
         cmp r11d, ebx
-        jae kp_encode_LBB26_101
+        jae kp_encode_LBB26_103
         mov dword[r13 + 12], r11d
-        mov rax, qword[rbp - 56]
+        mov rax, qword[rbp - 72]
         mov dword[r13 + 16], eax
         or dword[r13 + 20], -1
         mov byte[r13 + 1], 0
         mov edi, r11d
-kp_encode_LBB26_101:
+kp_encode_LBB26_103:
         mov eax, 2048
         sub eax, r15d
         and eax, -4
@@ -1443,7 +1451,7 @@ kp_encode_LBB26_101:
         mov rdx, qword[rbp - 80]
         mov edx, dword[rax + 4*rdx]
         mov eax, 2048
-        mov qword[rbp - 352], rdx
+        mov qword[rbp - 344], rdx
         sub eax, edx
         and eax, -4
         mov eax, dword[rax + rcx]
@@ -1451,15 +1459,15 @@ kp_encode_LBB26_101:
         add eax, esi
         mov dword[rbp - 104], eax
         cmp byte[rbp - 96], r14b
-        mov r14, qword[rbp - 56]
-        mov r9, qword[rbp - 64]
-        jne kp_encode_LBB26_106
+        mov r14, qword[rbp - 72]
+        mov r9, qword[rbp - 56]
+        jne kp_encode_LBB26_108
         cmp dword[r13 + 16], r14d
-        jae kp_encode_LBB26_104
+        jae kp_encode_LBB26_106
         cmp dword[r13 + 20], 0
-        je kp_encode_LBB26_106
-kp_encode_LBB26_104:
-        mov dword[rbp - 68], ebx
+        je kp_encode_LBB26_108
+kp_encode_LBB26_106:
+        mov dword[rbp - 60], ebx
         mov ebx, edi
         mov rdi, qword[rbp - 80]
         mov rsi, qword[rbp - 152]
@@ -1468,16 +1476,16 @@ kp_encode_LBB26_104:
         call GetRepLen1Price
         mov r11d, dword[rbp - 96]
         mov r10, r15
-        mov r9, qword[rbp - 64]
+        mov r9, qword[rbp - 56]
         add eax, dword[rbp - 104]
         cmp eax, ebx
-        mov ebx, dword[rbp - 68]
-        ja kp_encode_LBB26_106
+        mov ebx, dword[rbp - 60]
+        ja kp_encode_LBB26_108
         mov dword[r13 + 12], eax
         mov dword[r13 + 16], r14d
         and dword[r13 + 20], 0
         mov byte[r13 + 1], 0
-kp_encode_LBB26_106:
+kp_encode_LBB26_108:
         mov r8d, dword[pack_length]
         mov r15d, r8d
         mov rdi, qword[rbp - 232]
@@ -1494,35 +1502,35 @@ kp_encode_LBB26_106:
         add r12, 40
         cmp esi, 2
         lea r13, [_isMatch]
-        jl kp_encode_LBB26_70
-        jmp kp_encode_LBB26_107
-kp_encode_LBB26_76:
+        jl kp_encode_LBB26_72
+        jmp kp_encode_LBB26_109
+kp_encode_LBB26_78:
         imul rax, rdx, 40
         movzx eax, byte[rax + rsi]
         lea rcx, [kLiteralNextStates]
         mov sil, byte[rax + rcx]
         mov ecx, edx
         cmp edx, r10d
-        je kp_encode_LBB26_77
-kp_encode_LBB26_82:
+        je kp_encode_LBB26_79
+kp_encode_LBB26_84:
         mov eax, dword[r15 + 20]
         movzx edx, sil
         cmp eax, 3
-        jg kp_encode_LBB26_84
-kp_encode_LBB26_83:
+        jg kp_encode_LBB26_86
+kp_encode_LBB26_85:
         add rdx, r8
-        jmp kp_encode_LBB26_85
-kp_encode_LBB26_84:
+        jmp kp_encode_LBB26_87
+kp_encode_LBB26_86:
         lea rsi, [kMatchNextStates]
         add rdx, rsi
-kp_encode_LBB26_85:
+kp_encode_LBB26_87:
         lea rsi, [_optimum]
         mov r13b, byte[rdx]
         movsxd rcx, ecx
         imul rdx, rcx, 40
         lea rcx, [rsi + rdx]
         cmp eax, 3
-        jg kp_encode_LBB26_91
+        jg kp_encode_LBB26_93
         movsxd rsi, eax
         mov esi, dword[rcx + 4*rsi + 24]
         mov dword[rbp - 224], esi
@@ -1530,36 +1538,36 @@ kp_encode_LBB26_85:
         mov esi, 0
         cmovle eax, esi
         xor esi, esi
-kp_encode_LBB26_87:
+kp_encode_LBB26_89:
         cmp rax, rsi
-        je kp_encode_LBB26_88
+        je kp_encode_LBB26_90
         mov edi, dword[rcx + 4*rsi + 24]
         mov dword[rbp + 4*rsi - 220], edi
         inc rsi
-        jmp kp_encode_LBB26_87
-kp_encode_LBB26_91:
+        jmp kp_encode_LBB26_89
+kp_encode_LBB26_93:
         add eax, -4
         mov dword[rbp - 224], eax
         xor eax, eax
-kp_encode_LBB26_92:
+kp_encode_LBB26_94:
         cmp rax, 3
-        je kp_encode_LBB26_78
+        je kp_encode_LBB26_80
         mov edx, dword[rcx + 4*rax + 24]
         mov dword[rbp + 4*rax - 220], edx
         inc rax
-        jmp kp_encode_LBB26_92
-kp_encode_LBB26_88:
+        jmp kp_encode_LBB26_94
+kp_encode_LBB26_90:
         lea rcx, [_optimum]
         add rcx, rdx
         add rcx, 28
-kp_encode_LBB26_89:
+kp_encode_LBB26_91:
         cmp rax, 3
-        je kp_encode_LBB26_78
+        je kp_encode_LBB26_80
         mov edx, dword[rcx + 4*rax]
         mov dword[rbp + 4*rax - 220], edx
         inc rax
-        jmp kp_encode_LBB26_89
-kp_encode_LBB26_107:
+        jmp kp_encode_LBB26_91
+kp_encode_LBB26_109:
         mov rax, qword[rbp - 88]
         add rax, rdi
         dec rax
@@ -1576,13 +1584,13 @@ kp_encode_LBB26_107:
         cmovb eax, r15d
         mov qword[rbp - 160], rax
         cmp r11d, ebx
-        mov dword[rbp - 68], esi
+        mov dword[rbp - 60], esi
         mov qword[rbp - 312], r8
-        jb kp_encode_LBB26_108
+        jb kp_encode_LBB26_110
         cmp esi, 2
         mov rdx, 4294967296
         mov r12, qword[rbp - 112]
-        je kp_encode_LBB26_110
+        je kp_encode_LBB26_112
         mov r14, qword[rbp - 168]
         neg r14d
         mov eax, r8d
@@ -1597,9 +1605,9 @@ kp_encode_LBB26_107:
         push 1
         pop rcx
         mov rsi, qword[rbp - 88]
-kp_encode_LBB26_112:
+kp_encode_LBB26_114:
         cmp rax, rcx
-        je kp_encode_LBB26_113
+        je kp_encode_LBB26_115
         mov dl, byte[r12 + rcx - 1]
         lea esi, [r14 + rcx]
         dec esi
@@ -1607,26 +1615,26 @@ kp_encode_LBB26_112:
         mov rdi, qword[rbp - 88]
         cmp dl, byte[rdi + rsi]
         mov rsi, qword[rbp - 88]
-        jne kp_encode_LBB26_116
+        jne kp_encode_LBB26_118
         inc rcx
         mov rdx, 4294967296
-        jmp kp_encode_LBB26_112
-kp_encode_LBB26_113:
+        jmp kp_encode_LBB26_114
+kp_encode_LBB26_115:
         mov r14, qword[rbp - 160]
         mov rcx, r14
-        jmp kp_encode_LBB26_117
+        jmp kp_encode_LBB26_119
+kp_encode_LBB26_112:
+        mov r14d, r9d
+        jmp kp_encode_LBB26_128
 kp_encode_LBB26_110:
         mov r14d, r9d
-        jmp kp_encode_LBB26_126
-kp_encode_LBB26_108:
-        mov r14d, r9d
-        jmp kp_encode_LBB26_125
-kp_encode_LBB26_116:
+        jmp kp_encode_LBB26_127
+kp_encode_LBB26_118:
         mov r14d, ecx
         mov rdx, 4294967296
-kp_encode_LBB26_117:
+kp_encode_LBB26_119:
         cmp rcx, 3
-        jb kp_encode_LBB26_118
+        jb kp_encode_LBB26_120
         lea esi, [r14 - 1]
         lea rax, [kLiteralNextStates]
         mov rcx, qword[rbp - 80]
@@ -1655,19 +1663,19 @@ kp_encode_LBB26_117:
         add rdx, rdi
         add rdx, 52
         mov edi, r9d
-kp_encode_LBB26_120:
+kp_encode_LBB26_122:
         cmp r13d, edi
-        jle kp_encode_LBB26_122
+        jle kp_encode_LBB26_124
         mov dword[rdx], 268435455
         add rdx, 40
         inc edi
-        jmp kp_encode_LBB26_120
-kp_encode_LBB26_118:
+        jmp kp_encode_LBB26_122
+kp_encode_LBB26_120:
         mov r14d, r9d
-        jmp kp_encode_LBB26_127
-kp_encode_LBB26_122:
+        jmp kp_encode_LBB26_129
+kp_encode_LBB26_124:
         mov qword[rbp - 96], r10
-        add r14d, dword[rbp - 56]
+        add r14d, dword[rbp - 72]
         cmp r9d, r14d
         cmovg r14d, r9d
         add r12d, r11d
@@ -1680,25 +1688,25 @@ kp_encode_LBB26_122:
         imul rcx, rcx, 40
         lea rdx, [_optimum]
         cmp eax, dword[rcx + rdx + 12]
-        jae kp_encode_LBB26_124
+        jae kp_encode_LBB26_126
         add rcx, rdx
         mov dword[rcx + 12], eax
         mov rax, qword[rbp - 96]
         mov dword[rcx + 16], eax
         and dword[rcx + 20], 0
         mov word[rcx + 1], 1
-kp_encode_LBB26_124:
+kp_encode_LBB26_126:
         lea r13, [_isMatch]
-kp_encode_LBB26_125:
+kp_encode_LBB26_127:
         mov rdx, 4294967296
         mov r12, qword[rbp - 112]
-kp_encode_LBB26_126:
+kp_encode_LBB26_128:
         mov rsi, qword[rbp - 88]
-kp_encode_LBB26_127:
+kp_encode_LBB26_129:
         mov rax, qword[rbp - 176]
         add eax, 2
         mov qword[rbp - 176], rax
-        movsxd rax, dword[rbp - 56]
+        movsxd rax, dword[rbp - 72]
         mov qword[rbp - 184], rax
         mov rcx, qword[rbp - 160]
         cmp rcx, 3
@@ -1711,19 +1719,19 @@ kp_encode_LBB26_127:
         mov r8b, byte[rsi]
         xor edi, edi
         mov r9d, r14d
-        mov r14d, dword[rbp - 68]
+        mov r14d, dword[rbp - 60]
         mov byte[rbp - 41], r8b
-kp_encode_LBB26_128:
+kp_encode_LBB26_130:
         cmp rdi, 4
-        je kp_encode_LBB26_157
+        je kp_encode_LBB26_159
         movsxd r10, dword[rbp + 4*rdi - 224]
         mov rax, r10
         not rax
         cmp r8b, byte[rsi + rax]
-        jne kp_encode_LBB26_156
+        jne kp_encode_LBB26_158
         mov cl, byte[r12]
         cmp cl, byte[rax + r12]
-        jne kp_encode_LBB26_156
+        jne kp_encode_LBB26_158
         inc r10d
         movsxd rcx, r10d
         mov rax, r12
@@ -1733,22 +1741,22 @@ kp_encode_LBB26_128:
         pop rbx
         mov rsi, qword[rbp - 280]
         mov qword[rbp - 336], r10
-kp_encode_LBB26_132:
+kp_encode_LBB26_134:
         lea r13, [rbx - 1]
         cmp r13, rsi
-        jae kp_encode_LBB26_133
+        jae kp_encode_LBB26_135
         mov cl, byte[r12 + rbx - 2]
         cmp cl, byte[rax + rbx - 2]
-        jne kp_encode_LBB26_134
+        jne kp_encode_LBB26_136
         inc rbx
-        jmp kp_encode_LBB26_132
-kp_encode_LBB26_133:
+        jmp kp_encode_LBB26_134
+kp_encode_LBB26_135:
         mov r13, qword[rbp - 320]
-kp_encode_LBB26_134:
+kp_encode_LBB26_136:
         mov qword[rbp - 136], r13
         lea rsi, [_optimum]
         mov qword[rbp - 96], rdi
-kp_encode_LBB26_135:
+kp_encode_LBB26_137:
         mov rax, qword[rbp - 184]
         lea r12, [rax + r13]
         mov eax, r9d
@@ -1758,19 +1766,19 @@ kp_encode_LBB26_135:
         mov r14d, r9d
         mov rsi, rax
         shl rax, 32
-kp_encode_LBB26_136:
+kp_encode_LBB26_138:
         mov rcx, rax
         sar rcx, 32
         cmp rcx, r12
-        jge kp_encode_LBB26_140
+        jge kp_encode_LBB26_142
         inc rsi
         mov dword[r15], 268435455
         add r15, 40
         add rax, rdx
         inc r14d
-        jmp kp_encode_LBB26_136
-kp_encode_LBB26_140:
-        mov qword[rbp - 64], rsi
+        jmp kp_encode_LBB26_138
+kp_encode_LBB26_142:
+        mov qword[rbp - 56], rsi
         mov esi, r13d
         mov rdx, qword[rbp - 80]
         mov rcx, qword[rbp - 152]
@@ -1780,24 +1788,24 @@ kp_encode_LBB26_140:
         imul rcx, r12, 40
         lea rsi, [_optimum]
         cmp eax, dword[rcx + rsi + 12]
-        jae kp_encode_LBB26_142
+        jae kp_encode_LBB26_144
         add rcx, rsi
         mov dword[rcx + 12], eax
-        mov rax, qword[rbp - 56]
+        mov rax, qword[rbp - 72]
         mov dword[rcx + 16], eax
         mov dword[rcx + 20], edi
         mov byte[rcx + 1], 0
-kp_encode_LBB26_142:
+kp_encode_LBB26_144:
         cmp r13, 2
         lea r13, [r13 - 1]
         mov rdx, 4294967296
-        mov r9, qword[rbp - 64]
-        jg kp_encode_LBB26_135
+        mov r9, qword[rbp - 56]
+        jg kp_encode_LBB26_137
         mov rax, qword[rbp - 136]
         mov r8d, eax
         not r8d
         lea r13d, [rax + 129]
-        mov eax, dword[rbp - 68]
+        mov eax, dword[rbp - 60]
         cmp r13d, eax
         cmovl eax, r13d
         cdqe
@@ -1809,22 +1817,22 @@ kp_encode_LBB26_142:
         mov rsi, qword[rbp - 88]
         mov rcx, rsi
         sub rcx, qword[rbp - 168]
-kp_encode_LBB26_144:
+kp_encode_LBB26_146:
         cmp rbx, rax
-        jge kp_encode_LBB26_147
+        jge kp_encode_LBB26_149
         mov dl, byte[rsi + rbx]
         cmp dl, byte[rcx + rbx]
-        jne kp_encode_LBB26_146
+        jne kp_encode_LBB26_148
         inc rbx
         mov rdx, 4294967296
-        jmp kp_encode_LBB26_144
-kp_encode_LBB26_146:
+        jmp kp_encode_LBB26_146
+kp_encode_LBB26_148:
         mov r13, rbx
         mov rdx, 4294967296
-kp_encode_LBB26_147:
+kp_encode_LBB26_149:
         add r8d, r13d
         cmp r8d, 1
-        jle kp_encode_LBB26_148
+        jle kp_encode_LBB26_150
         lea rax, [kRepNextStates]
         mov rdx, qword[rbp - 80]
         movzx eax, byte[rdx + rax]
@@ -1861,7 +1869,7 @@ kp_encode_LBB26_147:
         push 1
         pop rdx
         call CLiteralEncoder_GetPrice
-        mov r9, qword[rbp - 64]
+        mov r9, qword[rbp - 56]
         lea rcx, [kLiteralNextStates]
         mov rdx, qword[rbp - 168]
         movzx edx, byte[rdx + rcx]
@@ -1883,20 +1891,20 @@ kp_encode_LBB26_147:
         and r8d, -4
         mov edi, dword[r8 + rbx]
         mov esi, dword[rbp - 256]
-        add r13d, dword[rbp - 56]
-kp_encode_LBB26_150:
+        add r13d, dword[rbp - 72]
+kp_encode_LBB26_152:
         cmp r13d, r14d
-        jle kp_encode_LBB26_152
+        jle kp_encode_LBB26_154
         mov dword[r15], 268435455
         add r15, 40
         inc r14d
-        jmp kp_encode_LBB26_150
-kp_encode_LBB26_148:
+        jmp kp_encode_LBB26_152
+kp_encode_LBB26_150:
         lea r13, [_isMatch]
         mov r12, qword[rbp - 112]
-        mov r14d, dword[rbp - 68]
-        jmp kp_encode_LBB26_155
-kp_encode_LBB26_152:
+        mov r14d, dword[rbp - 60]
+        jmp kp_encode_LBB26_157
+kp_encode_LBB26_154:
         cmp r9d, r13d
         cmovle r9d, r13d
         mov r14, r9
@@ -1914,7 +1922,7 @@ kp_encode_LBB26_152:
         imul rcx, rcx, 40
         lea rdx, [_optimum]
         cmp eax, dword[rcx + rdx + 12]
-        jae kp_encode_LBB26_153
+        jae kp_encode_LBB26_155
         add rcx, rdx
         mov dword[rcx + 12], eax
         mov rax, qword[rbp - 176]
@@ -1923,7 +1931,7 @@ kp_encode_LBB26_152:
         mov dword[rcx + 16], eax
         and dword[rcx + 20], 0
         mov word[rcx + 1], 257
-        mov rax, qword[rbp - 56]
+        mov rax, qword[rbp - 72]
         mov dword[rcx + 4], eax
         mov rdi, qword[rbp - 96]
         mov dword[rcx + 8], edi
@@ -1931,38 +1939,38 @@ kp_encode_LBB26_152:
         mov rdx, 4294967296
         mov r9, r14
         mov r12, qword[rbp - 112]
-        mov r14d, dword[rbp - 68]
+        mov r14d, dword[rbp - 60]
         mov rsi, qword[rbp - 88]
-kp_encode_LBB26_155:
+kp_encode_LBB26_157:
         mov r8b, byte[rbp - 41]
-        jmp kp_encode_LBB26_156
-kp_encode_LBB26_153:
+        jmp kp_encode_LBB26_158
+kp_encode_LBB26_155:
         lea r13, [_isMatch]
         mov rdx, 4294967296
         mov r9, r14
         mov r12, qword[rbp - 112]
-        mov r14d, dword[rbp - 68]
+        mov r14d, dword[rbp - 60]
         mov rsi, qword[rbp - 88]
         mov r8b, byte[rbp - 41]
         mov rdi, qword[rbp - 96]
-kp_encode_LBB26_156:
+kp_encode_LBB26_158:
         inc rdi
-        jmp kp_encode_LBB26_128
-kp_encode_LBB26_157:
+        jmp kp_encode_LBB26_130
+kp_encode_LBB26_159:
         mov esi, dword[rbp - 260]
         mov rax, qword[rbp - 280]
         cmp esi, eax
         cmovl eax, esi
         cmp eax, 2
-        mov rdi, qword[rbp - 56]
+        mov rdi, qword[rbp - 72]
         mov r15, qword[rbp - 160]
-        jl kp_encode_LBB26_160
+        jl kp_encode_LBB26_162
         mov r8, rax
-        jne kp_encode_LBB26_161
+        jne kp_encode_LBB26_163
         cmp dword[_matchDistances+8], 128
-        jae kp_encode_LBB26_160
-kp_encode_LBB26_161:
-        mov rcx, qword[rbp - 352]
+        jae kp_encode_LBB26_162
+kp_encode_LBB26_163:
+        mov rcx, qword[rbp - 344]
         and ecx, -4
         lea rax, [PriceTable]
         mov eax, dword[rcx + rax]
@@ -1974,18 +1982,18 @@ kp_encode_LBB26_161:
         add rcx, rdx
         add rcx, 52
         mov edx, r9d
-kp_encode_LBB26_162:
+kp_encode_LBB26_164:
         cmp eax, edx
-        jle kp_encode_LBB26_163
+        jle kp_encode_LBB26_165
         mov dword[rcx], 268435455
         add rcx, 40
         inc edx
-        jmp kp_encode_LBB26_162
-kp_encode_LBB26_163:
+        jmp kp_encode_LBB26_164
+kp_encode_LBB26_165:
         cmp esi, r15d
         mov eax, r15d
         cmovl eax, esi
-        add eax, dword[rbp - 56]
+        add eax, dword[rbp - 72]
         cmp r9d, eax
         cmovg eax, r9d
         mov ecx, dword[rbp - 136]
@@ -2017,10 +2025,10 @@ kp_encode_LBB26_163:
         mov ecx, r8d
         mov qword[rbp - 200], rcx
         mov r9d, eax
-kp_encode_LBB26_164:
+kp_encode_LBB26_166:
         cmp r15, 2
-        jl kp_encode_LBB26_165
-        mov qword[rbp - 64], r9
+        jl kp_encode_LBB26_167
+        mov qword[rbp - 56], r9
         lea rax, [_matchDistances]
         mov r13d, dword[rax + 4*r15]
         mov edi, r13d
@@ -2034,24 +2042,24 @@ kp_encode_LBB26_164:
         imul rax, rax, 40
         lea rcx, [_optimum]
         cmp r8d, dword[rax + rcx + 12]
-        jae kp_encode_LBB26_168
+        jae kp_encode_LBB26_170
         add rax, rcx
         mov dword[rax + 12], r8d
-        mov rcx, qword[rbp - 56]
+        mov rcx, qword[rbp - 72]
         mov dword[rax + 16], ecx
         lea ecx, [r13 + 4]
         mov dword[rax + 20], ecx
         mov byte[rax + 1], 0
-kp_encode_LBB26_168:
+kp_encode_LBB26_170:
         cmp r15, qword[rbp - 200]
-        mov rdi, qword[rbp - 64]
-        je kp_encode_LBB26_171
+        mov rdi, qword[rbp - 56]
+        je kp_encode_LBB26_173
         lea rax, [_matchDistances]
         cmp r13d, dword[rax + 4*r15 + 4]
-        jne kp_encode_LBB26_171
+        jne kp_encode_LBB26_173
         mov r13d, edi
-        jmp kp_encode_LBB26_184
-kp_encode_LBB26_171:
+        jmp kp_encode_LBB26_186
+kp_encode_LBB26_173:
         lea rax, [r15 + 1]
         lea edx, [r13 + 1]
         sub eax, -128
@@ -2062,19 +2070,19 @@ kp_encode_LBB26_171:
         mov rdx, r12
         sub rdx, rax
         xor r14d, r14d
-kp_encode_LBB26_172:
+kp_encode_LBB26_174:
         lea rsi, [r15 + r14]
         inc rsi
         cmp rsi, rcx
-        jge kp_encode_LBB26_175
+        jge kp_encode_LBB26_177
         mov sil, byte[r12 + r14]
         cmp sil, byte[rdx + r14]
-        jne kp_encode_LBB26_175
+        jne kp_encode_LBB26_177
         inc r14
-        jmp kp_encode_LBB26_172
-kp_encode_LBB26_175:
+        jmp kp_encode_LBB26_174
+kp_encode_LBB26_177:
         cmp r14d, 2
-        jl kp_encode_LBB26_176
+        jl kp_encode_LBB26_178
         mov dword[rbp - 192], r8d
         mov qword[rbp - 232], r13
         mov qword[rbp - 112], r12
@@ -2106,7 +2114,7 @@ kp_encode_LBB26_175:
         push 1
         pop rdx
         call CLiteralEncoder_GetPrice
-        mov r10, qword[rbp - 64]
+        mov r10, qword[rbp - 56]
         lea rcx, [kLiteralNextStates]
         movzx edx, byte[rbx + rcx]
         lea rbx, [_optimum]
@@ -2135,17 +2143,17 @@ kp_encode_LBB26_175:
         add r8, rbx
         add r8, 52
         mov r9d, r10d
-kp_encode_LBB26_178:
+kp_encode_LBB26_180:
         cmp r15d, r9d
-        jle kp_encode_LBB26_180
+        jle kp_encode_LBB26_182
         mov dword[r8], 268435455
         add r8, 40
         inc r9d
-        jmp kp_encode_LBB26_178
-kp_encode_LBB26_176:
+        jmp kp_encode_LBB26_180
+kp_encode_LBB26_178:
         mov r13d, edi
-        jmp kp_encode_LBB26_183
-kp_encode_LBB26_180:
+        jmp kp_encode_LBB26_185
+kp_encode_LBB26_182:
         mov r13, qword[rbp - 240]
         cmp r10d, r13d
         cmovg r13d, r10d
@@ -2162,7 +2170,7 @@ kp_encode_LBB26_180:
         imul rcx, rcx, 40
         lea rdx, [_optimum]
         cmp eax, dword[rcx + rdx + 12]
-        jae kp_encode_LBB26_181
+        jae kp_encode_LBB26_183
         add rcx, rdx
         mov dword[rcx + 12], eax
         mov rax, qword[rbp - 176]
@@ -2171,38 +2179,38 @@ kp_encode_LBB26_180:
         mov dword[rcx + 16], eax
         and dword[rcx + 20], 0
         mov word[rcx + 1], 257
-        mov rax, qword[rbp - 56]
+        mov rax, qword[rbp - 72]
         mov dword[rcx + 4], eax
         mov rax, qword[rbp - 232]
         add eax, 4
         mov dword[rcx + 8], eax
         mov r12, qword[rbp - 112]
+kp_encode_LBB26_185:
+        mov r14d, dword[rbp - 60]
+        jmp kp_encode_LBB26_186
 kp_encode_LBB26_183:
-        mov r14d, dword[rbp - 68]
-        jmp kp_encode_LBB26_184
-kp_encode_LBB26_181:
         mov r12, qword[rbp - 112]
-        mov r14d, dword[rbp - 68]
+        mov r14d, dword[rbp - 60]
         mov r15, qword[rbp - 160]
-kp_encode_LBB26_184:
+kp_encode_LBB26_186:
         dec r15
         dec qword[rbp - 104]
         dec qword[rbp - 96]
         dec r12
         mov r9d, r13d
-        jmp kp_encode_LBB26_164
-kp_encode_LBB26_165:
+        jmp kp_encode_LBB26_166
+kp_encode_LBB26_167:
         lea r13, [_isMatch]
-        mov rdi, qword[rbp - 56]
-        jmp kp_encode_LBB26_160
-kp_encode_LBB26_71:
+        mov rdi, qword[rbp - 72]
+        jmp kp_encode_LBB26_162
+kp_encode_LBB26_73:
         mov r14d, r9d
-        jmp kp_encode_LBB26_96
-kp_encode_LBB26_95:
+        jmp kp_encode_LBB26_98
+kp_encode_LBB26_97:
         mov dword[_longestMatchLength], eax
         mov byte[_longestMatchWasFound], 1
         lea r13, [_isMatch]
-kp_encode_LBB26_96:
+kp_encode_LBB26_98:
         lea rcx, [_optimum]
         mov dword[_optimumEndIndex], r14d
         mov eax, r14d
@@ -2210,7 +2218,7 @@ kp_encode_LBB26_96:
         mov esi, dword[rax + rcx + 16]
         mov eax, dword[rax + rcx + 20]
         mov ecx, r14d
-kp_encode_LBB26_97:
+kp_encode_LBB26_99:
         mov edx, ecx
         mov ecx, esi
         mov esi, edx
@@ -2220,36 +2228,36 @@ kp_encode_LBB26_97:
         lea r11, [_optimum]
         add rdi, r11
         cmp byte[r8 + r11 + 1], 0
-        je kp_encode_LBB26_98
+        je kp_encode_LBB26_100
         add r8, r11
         mov byte[rdi + 1], 0
         lea esi, [rcx - 1]
         cmp byte[r8 + 2], 0
-        je kp_encode_LBB26_187
+        je kp_encode_LBB26_189
         mov r9d, esi
         imul r9, r9, 40
         mov byte[r9 + r11 + 1], 0
         mov r8, qword[r8 + 4]
         mov qword[r9 + r11 + 16], r8
-kp_encode_LBB26_187:
+kp_encode_LBB26_189:
         push -1
         pop r8
-        jmp kp_encode_LBB26_188
-kp_encode_LBB26_98:
+        jmp kp_encode_LBB26_190
+kp_encode_LBB26_100:
         mov esi, dword[rdi + 16]
         mov r8d, dword[rdi + 20]
-kp_encode_LBB26_188:
+kp_encode_LBB26_190:
         mov dword[rdi + 20], eax
         mov dword[rdi + 16], edx
         mov eax, r8d
         test ecx, ecx
-        jne kp_encode_LBB26_97
-        mov qword[rbp - 56], r14
+        jne kp_encode_LBB26_99
+        mov qword[rbp - 72], r14
         mov r12d, dword[_optimum+20]
         mov ecx, dword[_optimum+16]
         mov dword[_optimumCurrentIndex], ecx
         mov edx, ecx
-kp_encode_LBB26_190:
+kp_encode_LBB26_192:
         mov dword[rbp - 96], ecx
         movzx eax, byte[_state]
         mov r14, qword[rbp - 120]
@@ -2259,11 +2267,11 @@ kp_encode_LBB26_190:
         add rax, r13
         mov ecx, r14d
         lea rdi, [rax + 4*rcx]
-        mov qword[rbp - 64], rdx
+        mov qword[rbp - 56], rdx
         cmp edx, 1
-        jne kp_encode_LBB26_201
+        jne kp_encode_LBB26_203
         cmp r12d, -1
-        jne kp_encode_LBB26_201
+        jne kp_encode_LBB26_203
         xor esi, esi
         call CMyBitEncoder_Encode
         mov eax, dword[_additionalOffset]
@@ -2279,22 +2287,21 @@ kp_encode_LBB26_190:
         call CLiteralEncoder_GetSubCoder
         mov rdi, rax
         cmp byte[rbp - 104], 7
-        jae kp_encode_LBB26_193
+        jae kp_encode_LBB26_195
         mov esi, r15d
         call CLiteralEncoder2_Encode
-kp_encode_LBB26_200:
+kp_encode_LBB26_202:
         lea rax, [kLiteralNextStates]
         mov rcx, qword[rbp - 104]
         mov al, byte[rcx + rax]
         mov byte[_state], al
         lea rbx, [_repDistances]
         lea r13, [_isMatch]
-        mov r14, qword[rbp - 56]
-        mov rsi, qword[rbp - 64]
+        mov rsi, qword[rbp - 56]
         mov r15d, dword[rbp - 184]
         mov al, byte[rbp - 144]
-        jmp kp_encode_LBB26_224
-kp_encode_LBB26_201:
+        jmp kp_encode_LBB26_226
+kp_encode_LBB26_203:
         push 1
         pop rbx
         mov esi, ebx
@@ -2303,28 +2310,28 @@ kp_encode_LBB26_201:
         mov r15, qword[rbp - 104]
         lea rdi, [rax + 4*r15]
         cmp r12d, 3
-        ja kp_encode_LBB26_214
+        ja kp_encode_LBB26_216
         mov esi, ebx
         call CMyBitEncoder_Encode
         lea rax, [_isRepG0]
         lea rdi, [rax + 4*r15]
         test r12d, r12d
-        je kp_encode_LBB26_203
+        je kp_encode_LBB26_205
         mov esi, ebx
         call CMyBitEncoder_Encode
         lea rax, [_isRepG1]
         lea rdi, [rax + 4*r15]
         cmp r12d, 1
-        jne kp_encode_LBB26_206
+        jne kp_encode_LBB26_208
         xor esi, esi
-        jmp kp_encode_LBB26_207
-kp_encode_LBB26_214:
+        jmp kp_encode_LBB26_209
+kp_encode_LBB26_216:
         xor esi, esi
         call CMyBitEncoder_Encode
         lea rax, [kMatchNextStates]
         mov al, byte[r15 + rax]
         mov byte[_state], al
-        mov rbx, qword[rbp - 64]
+        mov rbx, qword[rbp - 56]
         lea esi, [rbx - 2]
         lea rdi, [_lenEncoder]
         mov edx, dword[rbp - 128]
@@ -2344,7 +2351,7 @@ kp_encode_LBB26_214:
         mov esi, r14d
         call CBitTreeEncoder_Encode
         cmp r14d, 4
-        jb kp_encode_LBB26_219
+        jb kp_encode_LBB26_221
         mov esi, r14d
         shr esi, 1
         lea ecx, [rsi - 1]
@@ -2355,7 +2362,7 @@ kp_encode_LBB26_214:
         mov r15d, r12d
         sub r15d, eax
         cmp r14d, 13
-        ja kp_encode_LBB26_217
+        ja kp_encode_LBB26_219
         mov eax, eax
         lea rdx, [_posEncoders]
         lea rdi, [rdx + 4*rax]
@@ -2365,8 +2372,8 @@ kp_encode_LBB26_214:
         mov esi, ecx
         mov edx, r15d
         call ReverseBitTreeEncode
-        jmp kp_encode_LBB26_219
-kp_encode_LBB26_193:
+        jmp kp_encode_LBB26_221
+kp_encode_LBB26_195:
         mov dword[rbp - 80], r15d
         mov eax, dword[_repDistances]
         not eax
@@ -2381,11 +2388,11 @@ kp_encode_LBB26_193:
         pop rcx
         mov r13d, ecx
         mov qword[rbp - 128], rdi
-kp_encode_LBB26_194:
+kp_encode_LBB26_196:
         mov r12d, eax
         test r14d, r14d
         mov eax, dword[rbp - 80]
-        je kp_encode_LBB26_200
+        je kp_encode_LBB26_202
         dec r14d
         xor r15d, r15d
         bt eax, r14d
@@ -2405,11 +2412,11 @@ kp_encode_LBB26_194:
         lea r13d, [r15 + 2*r13]
         lea eax, [r12 - 1]
         cmp ebx, r15d
-        je kp_encode_LBB26_194
+        je kp_encode_LBB26_196
         mov ebx, dword[rbp - 80]
-kp_encode_LBB26_197:
+kp_encode_LBB26_199:
         cmp r12d, -1
-        je kp_encode_LBB26_200
+        je kp_encode_LBB26_202
         xor r15d, r15d
         bt ebx, r12d
         setb r15b
@@ -2420,8 +2427,8 @@ kp_encode_LBB26_197:
         call CMyBitEncoder_Encode
         lea r13d, [r15 + 2*r13]
         dec r12d
-        jmp kp_encode_LBB26_197
-kp_encode_LBB26_203:
+        jmp kp_encode_LBB26_199
+kp_encode_LBB26_205:
         xor esi, esi
         call CMyBitEncoder_Encode
         mov eax, r15d
@@ -2430,54 +2437,52 @@ kp_encode_LBB26_203:
         add rax, rcx
         lea rdi, [rax + 4*r14]
         xor esi, esi
-        mov r15, qword[rbp - 64]
-        cmp r15d, 1
+        mov r14, qword[rbp - 56]
+        cmp r14d, 1
         setne sil
         call CMyBitEncoder_Encode
         lea rbx, [_repDistances]
-        mov r14, qword[rbp - 56]
-        jmp kp_encode_LBB26_208
-kp_encode_LBB26_206:
+        jmp kp_encode_LBB26_210
+kp_encode_LBB26_208:
         mov esi, ebx
         call CMyBitEncoder_Encode
         lea rax, [_isRepG2]
         lea rdi, [rax + 4*r15]
         lea esi, [r12 - 2]
-kp_encode_LBB26_207:
+kp_encode_LBB26_209:
         call CMyBitEncoder_Encode
         lea rbx, [_repDistances]
         mov r14, qword[rbp - 56]
-        mov r15, qword[rbp - 64]
-kp_encode_LBB26_208:
+kp_encode_LBB26_210:
         lea rax, [kShortRepNextStates]
-        cmp r15d, 1
-        mov rsi, r15
-        je kp_encode_LBB26_210
+        cmp r14d, 1
+        mov rsi, r14
+        je kp_encode_LBB26_212
         add esi, -2
         lea rdi, [_repMatchLenEncoder]
         mov edx, dword[rbp - 128]
         call CPriceTableEncoder_Encode
-        mov rsi, qword[rbp - 64]
+        mov rsi, qword[rbp - 56]
         lea rax, [kRepNextStates]
-kp_encode_LBB26_210:
+kp_encode_LBB26_212:
         mov rcx, qword[rbp - 104]
         mov al, byte[rax + rcx]
         mov byte[_state], al
         test r12d, r12d
-        je kp_encode_LBB26_223
+        je kp_encode_LBB26_225
         mov eax, r12d
         lea rcx, [rbx + 4*rax]
         mov r12d, dword[rcx]
-kp_encode_LBB26_212:
+kp_encode_LBB26_214:
         dec rax
         cmp rax, -1
-        je kp_encode_LBB26_222
+        je kp_encode_LBB26_224
         mov edx, eax
         mov edx, dword[rbx + 4*rdx]
         mov dword[rcx], edx
         add rcx, -4
-        jmp kp_encode_LBB26_212
-kp_encode_LBB26_217:
+        jmp kp_encode_LBB26_214
+kp_encode_LBB26_219:
         mov edi, r15d
         shr edi, 4
         add esi, -5
@@ -2487,25 +2492,24 @@ kp_encode_LBB26_217:
         mov esi, r15d
         call CBitTreeEncoder_ReverseEncode
         dec dword[_alignPriceCount]
-        jne kp_encode_LBB26_219
+        jne kp_encode_LBB26_221
         call FillAlignPrices
-kp_encode_LBB26_219:
+kp_encode_LBB26_221:
         push 2
         pop rax
         lea rbx, [_repDistances]
-        mov r14, qword[rbp - 56]
-        mov rsi, qword[rbp - 64]
-kp_encode_LBB26_220:
+        mov rsi, qword[rbp - 56]
+kp_encode_LBB26_222:
         cmp rax, -1
-        je kp_encode_LBB26_222
+        je kp_encode_LBB26_224
         mov ecx, eax
         mov ecx, dword[rbx + 4*rcx]
         mov dword[rbx + 4*rax + 4], ecx
         dec rax
-        jmp kp_encode_LBB26_220
-kp_encode_LBB26_222:
+        jmp kp_encode_LBB26_222
+kp_encode_LBB26_224:
         mov dword[_repDistances], r12d
-kp_encode_LBB26_223:
+kp_encode_LBB26_225:
         mov r15d, dword[_additionalOffset]
         mov eax, r15d
         not eax
@@ -2513,7 +2517,7 @@ kp_encode_LBB26_223:
         mov rcx, qword[curin]
         add eax, dword[pack_pos]
         mov al, byte[rcx + rax]
-kp_encode_LBB26_224:
+kp_encode_LBB26_226:
         mov byte[_previousByte], al
         mov eax, r15d
         sub eax, esi
@@ -2526,24 +2530,31 @@ kp_encode_LBB26_224:
         mov rax, rcx
         sub rax, qword[lastPosSlotFillingPos]
         cmp rax, 512
-        jb kp_encode_LBB26_226
+        mov r14, qword[rbp - 352]
+        jb kp_encode_LBB26_228
         call FillPosSlotPrices
         call FillDistancesPrices
-        mov rsi, qword[rbp - 64]
+        mov rsi, qword[rbp - 56]
         mov rax, qword[rbp - 120]
         mov qword[lastPosSlotFillingPos], rax
-kp_encode_LBB26_226:
+kp_encode_LBB26_228:
         cmp r15d, esi
         mov esi, dword[rbp - 96]
-        jne kp_encode_LBB26_33
+        jne kp_encode_LBB26_35
         mov eax, dword[pack_length]
         cmp eax, dword[pack_pos]
-        je kp_encode_LBB26_230
+        je kp_encode_LBB26_233
         mov rax, qword[rbp - 120]
-        sub rax, qword[rbp - 344]
+        sub rax, r14
         cmp rax, 4096
-        jb kp_encode_LBB26_33
+        jb kp_encode_LBB26_35
         mov byte[_finished], 0
+        mov ecx, dword[rbp - 204]
+        inc ecx
+        xor eax, eax
+        mov dword[rbp - 204], ecx
+        test cl, 15
+        jne kp_encode_LBB26_28
         push 15
         pop rdi
         xor esi, esi
@@ -2552,12 +2563,11 @@ kp_encode_LBB26_226:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        cmp byte[_finished], 0
-        je kp_encode_LBB26_28
-        jmp kp_encode_LBB26_231
-kp_encode_LBB26_230:
+        mov al, byte[_finished]
+        jmp kp_encode_LBB26_28
+kp_encode_LBB26_233:
         call RangeEncoder_FlushData
-kp_encode_LBB26_231:
+kp_encode_LBB26_234:
         mov eax, dword[curout]
         sub eax, dword[rbp - 272]
         add rsp, 312

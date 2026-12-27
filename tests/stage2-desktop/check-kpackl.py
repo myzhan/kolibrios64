@@ -18,23 +18,25 @@ def run(work, bin_dir, inputs, commands, expected, *, disk_mib=40):
     paths = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     files = {TOOL: paths[TOOL], '/PROGRAMS/KPACKL.BIN': paths['/PROGRAMS/KPACKL.BIN']}
     # Manifest entries are read-only. Create the editable copies inside K64.
-    code = '''#include <stdio.h>
+    code = '''#include <kolibri.h>
 static unsigned char buf[32768];
+static int copy(const char *source,const char *output) {
+    long fd=k64_call(4,(long)source,0,0,0);
+    if(fd<0 || k64_call(11,6,(long)output,0,0)) return 1;
+    long n;
+    while((n=k64_call(5,fd,(long)buf,sizeof buf,0))>0)
+        if(k64_call(11,7,(long)buf,n,0)) return 2;
+    if(n<0 || k64_call(6,fd,0,0,0) || k64_call(11,8,0,0,0)) return 3;
+    return 0;
+}
 int main(void) {
-    FILE *src, *dst;
-    size_t n;
 '''
     for i, (name, data) in enumerate(inputs.items()):
         key = f'/s{i}.dat'
         path = work/key[1:]
         path.write_bytes(data)
         files[key] = path
-        code += f'''
-    src=fopen("{key}","rb"); dst=fopen("{name}","wb");
-    if(!src || !dst) return 1;
-    while((n=fread(buf,1,sizeof buf,src))) if(fwrite(buf,1,n,dst)!=n) return 2;
-    if(ferror(src) || fclose(src) || fclose(dst)) return 3;
-'''
+        code += f'    if(copy("{key}","{name}")) return {i+1};\n'
     program = work/'copy.c'
     program.write_text(code+'    return 0;\n}\n')
     files['/copy.c'] = program
@@ -56,7 +58,7 @@ def check(work, bin_dir):
               '/kernel.mnt': b'not a kernel'*500, '/skip': b'x'*4096}
     commands = [PACK+'far.bin', '!/far.bin', '!/PROGRAMS/KPACKL.BIN "/my file.dat"',
                 PACK+'/tiny', PACK+'/kernel.mnt', PACK+'/skip extra', PACK+'"/skip',
-                PACK+'/s0.dat', PACK+'/missing', PACK.rstrip()]
+                PACK+'/s1.dat', PACK+'/missing', PACK.rstrip()]
     read = run(work, bin_dir, inputs, commands, [0, 42]+[0]*(len(commands)-2))
     for path in ('/far.bin', '/my file.dat'):
         blob = read(path)
@@ -68,7 +70,7 @@ def check(work, bin_dir):
         assert decoder.decompress(stream, max_length=len(inputs[path])) == inputs[path]
     for path in ('/tiny', '/kernel.mnt', '/skip'):
         assert read(path) == inputs[path]
-    assert read('/s0.dat') == raw
+    assert read('/s1.dat') == inputs['/my file.dat']
     print('PASS silent in-place KPACKL, 12 MiB segmented executable returned 42, independent LZMA')
     print('PASS spaces, relative name, ignored invalid commands, non-kernel and read-only protection')
 
