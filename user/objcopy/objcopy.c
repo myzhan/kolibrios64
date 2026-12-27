@@ -7,7 +7,9 @@
 typedef uint64_t U64;
 typedef uint32_t U32;
 typedef uint16_t U16;
-enum { LIMIT=64*1024*1024, MAXSEC=512, MAXOPT=128, MAP_BYTES=64*1024 };
+// ELF reserves e_shnum values starting at SHN_LORESERVE (0xff00).
+// The ordinary count includes the mandatory null header at index zero.
+enum { LIMIT=64*1024*1024, MAXSEC=0xfeff, COFF_SLOTS=512, MAXOPT=128, MAP_BYTES=64*1024 };
 enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
        INIT_ARRAY=14, FINI_ARRAY=15, PREINIT_ARRAY=16, GROUP=17,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
@@ -449,17 +451,42 @@ static int options(int count,int strip) {
 }
 
 static Header hdr;
-static Section sections[MAXSEC],new_sections[MAXSEC];
-static const char *names[MAXSEC];
-static const byte *payload[MAXSEC];
-static U16 new_index[MAXSEC],group_of[MAXSEC],symtab,strtab;
+static Section *sections,*new_sections;
+static const char **names;
+static const byte **payload;
+static U16 *new_index,*group_of,symtab,strtab;
 static unsigned symcount;
 static Symbol *new_symbols;
 static U32 *sym_index;
 static byte *required;
 static unsigned original_count;
-static U64 prior_size[MAXSEC];
-static byte updated[MAXSEC];
+static U64 *prior_size;
+static byte *updated;
+
+// Pack the active columns of one object into a demand-paged reservation.
+// Keep 8-byte columns first. Repartition for each archive member, including
+// any room needed for --add-section before remapping the output indices.
+enum { SECTION_BYTES=2*sizeof(Section)+sizeof(*names)+sizeof(*payload)+
+                     sizeof(*prior_size)+2*sizeof(U16)+sizeof(byte) };
+static void section_tables(void) {
+    unsigned n=hdr.count;
+    if(editing) {
+        n+=rule_count;
+        if(n>MAXSEC) n=MAXSEC;
+    }
+    new_sections=sections+n;
+    names=(const char **)(new_sections+n);
+    payload=(const byte **)(names+n);
+    prior_size=(U64 *)(payload+n);
+    new_index=(U16 *)(prior_size+n);
+    group_of=new_index+n;
+    updated=(byte *)(group_of+n);
+    // Another member may have used these bytes for a different column.
+    // Only the null header and the selection/ownership flags need clearing.
+    memset(new_sections,0,sizeof(*new_sections));
+    memset(new_index,0,n*(2*sizeof(U16)+sizeof(byte)));
+    payload[0]=0;
+}
 
 static int dump_only(void) {
     return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !all && !debug && !unused && !locals &&
@@ -528,6 +555,7 @@ static int elf_read(void) {
        hdr.sections<64 || !fits(hdr.sections,hdr.count*64) ||
        (hdr.type!=1 && ((!dump_only() && output_format!=RAW) ||
                         (hdr.type!=2 && hdr.type!=3)))) return 0;
+    section_tables();
     memcpy(sections,source_bytes+hdr.sections,hdr.count*64);
     if(sections[0].type || !hdr.names) return 0;
     for(unsigned i=1;i<hdr.count;i++) {
@@ -608,6 +636,7 @@ static void raw_read(const char *path) {
     hdr.type=1; hdr.machine=62; hdr.version=1;
     hdr.header_size=hdr.section_size=64;
     hdr.count=5; hdr.names=4;
+    section_tables();
     symtab=2; strtab=3; symcount=4;
     sections[1]=(Section){.type=PROGBITS,.size=input_size,.alignment=1,.flags=WRITE|ALLOC};
     sections[2]=(Section){.type=SYMTAB,.link=3,.info=1,.alignment=8,.entsize=24,.size=96};
@@ -631,7 +660,7 @@ static void raw_read(const char *path) {
 
 // Linked PE and relocatable COFF inputs can be flattened without interpreting
 // the symbol layout. Use the virtual size for a PE's final padded section.
-static char coff_names[MAXSEC][9];
+static char coff_names[COFF_SLOTS][9];
 static int coff_read(void) {
     int pe=fits(0,64) && u16(source_bytes)==0x5a4d;
     unsigned pos=0;
@@ -643,9 +672,10 @@ static int coff_read(void) {
     if(!fits(pos,20)) return 0;
     const byte *h=source_bytes+pos;
     unsigned cpu=u16(h),n=u16(h+2),optional=u16(h+16);
-    if((cpu!=0x8664 && cpu!=0x14c) || !n || n>=MAXSEC || !fits(pos+20,optional+40*n)) return 0;
+    if((cpu!=0x8664 && cpu!=0x14c) || !n || n>=COFF_SLOTS || !fits(pos+20,optional+40*n)) return 0;
     if(pe && (optional<2 || u16(h+20)!=(cpu==0x8664?0x20b:0x10b))) return 0;
     hdr.count=n+1;
+    section_tables();
     hdr.type=pe?2:1;
     hdr.names=0;
     for(unsigned i=1;i<=n;i++) {
@@ -1366,9 +1396,6 @@ static int emit_coff(void) {
 static const char *rewrite_object(const char *src) {
     for(int i=0;i<rule_count;i++) rules[i].matched=rules[i].occupied=0;
     used=symcount=symtab=strtab=0;
-    memset(new_index,0,sizeof new_index);
-    memset(group_of,0,sizeof group_of);
-    memset(updated,0,sizeof updated);
     int is_elf=fits(0,4) && u32(source_bytes)==0x464c457f;
     int coff=0;
     if(input_format==RAW) raw_read(src);
@@ -1881,8 +1908,10 @@ int object_main(const char *args,int strip) {
     }
     // Keep immutable source bytes separate from the rebuilt symbol table.
     unsigned bytes=(3+editing+!!symbol_prefix)*LIMIT+(LIMIT/18)*5;
-    source_bytes=workspace(bytes);
+    bytes=(bytes+7)&~7u;
+    source_bytes=workspace(bytes+MAXSEC*SECTION_BYTES);
     if(!source_bytes) { print("Not enough memory\r\n"); return 1; }
+    sections=(Section *)(source_bytes+bytes);
     result_bytes=source_bytes+LIMIT;
     new_symbols=(Symbol *)(result_bytes+LIMIT);
     sym_index=(U32 *)(source_bytes+3*LIMIT);

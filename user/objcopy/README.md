@@ -297,9 +297,13 @@ An I/O error on a later output leaves earlier completed dumps in place.
 
 ## Limits and checks
 
-- The file limit is 64 MiB, with 512 section table slots and 128 rules.
-  Workspaces use demand-paged memory. Small jobs use only the pages
-  touched. For large inputs, allow RAM for the source, rebuilt object,
+- The file limit is 64 MiB, with up to 128 rules. ELF64 supports the
+  ordinary section count through 65,279 (0xfeff), including section zero
+  and additions. Counts and indices using extended numbering are unsupported.
+  COFF and PE retain a limit of 511 sections.
+  The demand-paged section workspace uses 157 bytes per table slot, with
+  room for edits, and is reused across files and archive members. At the
+  ELF limit this requires under 10 MiB. For large inputs, allow RAM for the source, rebuilt object,
   archive staging and enough disk space for atomic replacement.
   Added and updated payloads share a separate 64 MiB limit. Use these
   options with ELF64 relocatables, including binary imports. Dumps also
@@ -337,6 +341,7 @@ python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 ```
 
 The BSD test links and executes programs with KTCC using rewritten
@@ -352,6 +357,11 @@ arrays. It also keeps groups through a KTCC partial link, renames their
 signatures and executes the final linked program. This link omits profile
 metadata requiring R_X86_64_PC64. Use `CLANG` to select the host compiler
 that produces the test inputs.
+
+The section-count test uses Clang function and data sections, moves 400
+COMDAT groups into high-numbered slots, fills the last ordinary slot, and
+links and runs the compacted objects with KTCC. It also checks malformed
+indices, output protection and mixed-size archive members on a 128 MiB guest.
 
 The large-file test runs on a 128 MiB guest. It checks a Clang object
 and a GNU archive larger than 9 MiB, compares the retained sections and
