@@ -19,6 +19,8 @@ fs_device_prefix:
         je      .disk
         cmp     eax,'/vb'
         je      .virtio
+        cmp     eax,'/nv'
+        je      .nvme
         cmp     eax,'/mm'
         je      .mmc
         cmp     eax,'/us'
@@ -29,6 +31,14 @@ fs_device_prefix:
         jne     .ordinary
         mov     r8d,FS_DEVICE_USB
         add     r9,3
+        jmp     .disk
+.nvme:
+        mov     ax,[r9+3]
+        or      ax,2020h
+        cmp     ax,'me'
+        jne     .ordinary
+        mov     r8d,FS_DEVICE_NVME
+        add     r9,2
         jmp     .disk
 .virtio:
         mov     ax,[r9+3]
@@ -210,6 +220,9 @@ fs_device_root_next:
         je      .emit
         mov     r13d,'mmc'
         cmp     eax,FS_DEVICE_MMC
+        je      .emit
+        mov     r13d,'nvme'
+        cmp     eax,FS_DEVICE_NVME
         je      .emit
         jmp     .next
 .optical:

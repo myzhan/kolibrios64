@@ -32,6 +32,11 @@ def check():
         del image, disk
 
         manifest.update({f'/B{i}': source for i in range(24)})
+        assert builder['BOOT_LIMIT_MIB'] == 92
+        assert 64*MIB < len(build(manifest=manifest)[0]) < 92*MIB
+        manifest.update({f'/B{i}': source for i in range(24,44)})
+        assert len(build(manifest=manifest)[0]) == 92*MIB
+        manifest['/OVER'] = source
         try:
             build(manifest=manifest)
         except builder['BuildError'] as exc:
@@ -43,7 +48,7 @@ def check():
         disk = Fat32(image, long_names=True)
         free = sum(disk.fat_entry(c) == 0 for c in range(2, disk.clusters+2))
         assert free * disk.cluster_bytes >= 9*MIB
-        assert len(image) > 64*MIB
+        assert len(image) > 92*MIB
         for args in ({'data_reserve_bytes': -1}, {'data_reserve_bytes': 0, 'size_mib': 34}):
             try:
                 build(**args)

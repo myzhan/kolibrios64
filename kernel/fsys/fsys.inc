@@ -172,8 +172,8 @@ end if
 ; out
 ; eax = 0 or FSYS_EFAULT; the caller validated the range first, a
 ;       fault here means the tables changed under us and is refused
-; the leaf pages of the user domain are pmm frames below 4 GiB, so
-; the identity map reaches them directly
+; Runtime copies resolve each physical frame to its supervisor alias.
+; The standalone probe uses the low identity map.
 ; ------------------------------------------------------------------
 
 fsys_copy_to_user:

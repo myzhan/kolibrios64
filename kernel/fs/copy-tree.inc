@@ -35,7 +35,7 @@ fs_stream_move_check:
         cmp     byte [fs_write_failed],0
         jne     .out
         mov     eax,FS_EINVAL
-        cmp     qword [r14+FS_FD_IN_USE],1
+        cmp     dword [r14+FS_FD_IN_USE],1
         jne     .out
         cmp     qword [r14+FS_FD_IS_DIR],0
         jne     .out

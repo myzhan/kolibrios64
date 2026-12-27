@@ -1,23 +1,20 @@
 ; Runtime FAT32 temporary disks use independent, stable volume slots.
-TMPDISK_MIN_MIB = 33
-TMPDISK_MAX_MIB = 1024
+include '../../user/common/tmpdisk.inc'
 TMPDISK_RESERVED = 32
-TMPDISK_SECTORS_MIB = 2048
 
-; ECX = ID, EDX = logical size in MiB. Called only within the serialized kernel.
+; ECX = ID, EDX = sector count. Called only within the serialized kernel.
 fs_tmpdisk_create:
         fs_enter
         mov     r12d, ecx
         cmp     r12d, TMPDISK_COUNT
         jae     .invalid
-        cmp     edx, TMPDISK_MIN_MIB
+        cmp     edx, TMPDISK_MIN_SECTORS
         jb      .invalid
-        cmp     edx, TMPDISK_MAX_MIB
+        cmp     edx, TMPDISK_MAX_MIB*TMPDISK_SECTORS_MIB
         ja      .invalid
         bt      dword [tmpdisk_present], r12d
         jc      .exists
         mov     r14d, edx
-        shl     r14d, 11
         call    pmm_alloc_page
         test    eax, eax
         jnz     .out

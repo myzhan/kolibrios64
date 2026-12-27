@@ -821,7 +821,7 @@ end if
 ; out
 ; eax = FS_OK with edx = the clamped byte count (0 at or past EOF),
 ;       or a negative status
-; the cluster chain is walked from the file start to fd.pos, then the
+; the cluster chain is walked to fd.pos from the last read or file start, then the
 ; payload is copied sector by sector through the single sector cache;
 ; a chain shorter than the directory size is EIO, never a short read
 ; ------------------------------------------------------------------
@@ -934,6 +934,20 @@ end if
         test    rsi, rsi
         cmovz   rsi, [fs_root_cluster]
         xor     edi, edi                ; file offset of the cluster base
+if defined K64_RUNTIME
+        ; A pinned regular file cannot change its chain. Keep the cursor
+        ; local to this open descriptor, including across process switches.
+        ; At a cluster boundary, .adv still checks the next FAT link.
+        mov     eax,[rbx+FS_FD_LAST_CLUSTER]
+        test    eax,eax
+        jz      .check_cluster
+        mov     rsi,rax
+        mov     rdi,r15
+        neg     rdi
+        lea     rax,[r13-1]
+        and     rdi,rax
+.check_cluster:
+end if
         cmp     rsi, 2
         jb      .eio
         mov     rax, [fs_clusters]
@@ -999,7 +1013,15 @@ end if
         add     r13, r9
         sub     r12, r9
         test    r12, r12
+if defined K64_RUNTIME
+        jnz     .more
+        ; Publish together with FS_FD_POS. Errors retain the old pair.
+        mov     [rbx+FS_FD_LAST_CLUSTER],esi
+        jmp     .done
+.more:
+else
         jz      .done
+end if
         mov     rax, r13
         sub     rax, rdi
         cmp     rax, r15
@@ -1092,6 +1114,9 @@ end if
 .store:
         test    rax, rax
         js      .einval
+if defined K64_RUNTIME
+        mov     dword [rbx+FS_FD_LAST_CLUSTER],0
+end if
         mov     [rbx + FS_FD_POS], rax
         mov     rdx, rax
         xor     eax, eax

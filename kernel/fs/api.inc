@@ -166,6 +166,12 @@ FS_COMP_MAX  = 12               ; one 8.3 component: 8 + '.' + 3
 
 ; fd slot field offsets inside one FS_FD_SIZE slot
 FS_FD_IN_USE   = 0
+if defined K64_RUNTIME
+; The low dword is the live flag. For an open FAT file, the high
+; dword caches the cluster of the last byte returned by fs_read.
+; Whole-qword open and close stores also invalidate this cursor.
+FS_FD_LAST_CLUSTER = FS_FD_IN_USE + 4
+end if
 FS_FD_IS_DIR   = 8
 FS_FD_CLUSTER  = 16
 FS_FD_SIZE_OFF = 24
