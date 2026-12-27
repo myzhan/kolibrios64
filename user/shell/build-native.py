@@ -14,11 +14,11 @@ from native_fasm import compile_c, fasm_source
 def generate(clang):
     with tempfile.TemporaryDirectory(prefix='k64-shell.') as directory:
         work = Path(directory)
-        for name in ('shell.c', 'path.c', 'echo.c'):
+        for name in ('shell.c', 'path.c', 'echo.c', 'script.c'):
             (work/name).write_bytes((HERE/name).read_bytes())
         asm = compile_c(work/'shell.c', clang, extra_flags=('-Wall', '-Wextra', '-Werror'))
-    # The two CMD flags occupy the first bytes after the common workspace.
-    source = fasm_source(asm, 'shell', '(shell_common_end + 17) and -16')
+    # The CMD child flag occupies the first byte after the common workspace.
+    source = fasm_source(asm, 'shell', '(shell_common_end + 16) and -16')
     return source.removesuffix('end virtual\n') + 'assert $ <= 0x1007fc000\nend virtual\n'
 
 

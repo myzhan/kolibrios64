@@ -26,16 +26,7 @@ PATH_MAX = 4096
 COMMAND_MAX = PROCESS_ARGUMENT_BYTES-1+PATH_MAX+8
 DIR_ATTRIBUTE = 0x10
 READ_CHUNK = 512
-SCRIPT_DEPTH = 6
 assert COMMAND_MAX + 1 = 8200
-
-virtual at 0
-script_fd       rd 1
-script_offset   rd 1
-script_limit    rd 1
-script_buffer   rb READ_CHUNK
-SCRIPT_FRAME_BYTES = $
-end virtual
 
 virtual at 0x100600000
 current_path    rb PATH_MAX
@@ -49,9 +40,7 @@ line            rb UTF8_DIRENT_LONG_SIZE
 decimal         rb 21
 list_stride     rd 1
 list_column     rd 1
-active_scripts  rd 1
 last_pid        rq 1
-script_frames   rb (SCRIPT_DEPTH+1)*SCRIPT_FRAME_BYTES
 process_details rb SYSTEM_MAX_PROCESSES*SYSTEM_PROCESS_DETAILS_SIZE
 driver_details  rb DRIVER_RECORD_LIMIT*DRIVER_RECORD_SIZE
 ram_info        rq RAM_INFO_SIZE/8

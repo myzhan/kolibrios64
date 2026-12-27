@@ -249,3 +249,5 @@ void shell_main(char *args, int classic)
 }
 
 #include "echo.c"
+
+#include "script.c"

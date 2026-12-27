@@ -1322,14 +1322,162 @@ shell_LBB18_22:
         pop r15
         pop rbp
         ret
+shell_script:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 536
+        mov ebx, esi
+        call shell_open
+        mov qword[rbp - 568], rax
+        test rax, rax
+        js shell_LBB19_1
+        and qword[rbp - 560], 0
+        test ebx, ebx
+        je shell_LBB19_6
+        mov byte[classic_stop], 0
+shell_LBB19_4:
+        mov eax, dword[active_scripts]
+        cmp eax, 6
+        jb shell_LBB19_22
+        lea rdi, [shell_L_str_26]
+        jmp shell_LBB19_21
+shell_LBB19_1:
+        xor r14d, r14d
+        jmp shell_LBB19_32
+shell_LBB19_6:
+        lea rdi, [rbp - 568]
+        call script_byte
+        cmp eax, 239
+        jne shell_LBB19_10
+        lea rdi, [rbp - 568]
+        call script_byte
+        xor r14d, r14d
+        cmp eax, 187
+        jne shell_LBB19_31
+        lea rdi, [rbp - 568]
+        call script_byte
+        cmp eax, 191
+        jne shell_LBB19_31
+        lea rdi, [rbp - 568]
+        call script_byte
+shell_LBB19_10:
+        xor r14d, r14d
+        cmp eax, 35
+        jne shell_LBB19_31
+        lea rdi, [rbp - 568]
+        call script_byte
+        cmp eax, 83
+        jne shell_LBB19_31
+        lea rdi, [rbp - 568]
+        call script_byte
+        cmp eax, 72
+        jne shell_LBB19_31
+        lea rdi, [rbp - 568]
+        call script_byte
+        cmp eax, 83
+        jne shell_LBB19_31
+        lea r14, [rbp - 568]
+shell_LBB19_15:
+        mov rdi, r14
+        call script_byte
+        cmp eax, 9
+        je shell_LBB19_15
+        cmp eax, 32
+        je shell_LBB19_15
+        cmp eax, -1
+        je shell_LBB19_30
+        cmp eax, 10
+        je shell_LBB19_4
+        cmp eax, 13
+        je shell_LBB19_4
+        lea rdi, [shell_L_str_25]
+        jmp shell_LBB19_21
+shell_LBB19_22:
+        inc eax
+        mov dword[active_scripts], eax
+        xor r12d, r12d
+        lea r14, [rbp - 568]
+        lea r15, [command]
+shell_LBB19_23:
+        mov rdi, r14
+        call script_byte
+        mov r13d, eax
+        lea eax, [r13 + 1]
+        mov esi, r12d
+        cmp eax, 14
+        ja shell_LBB19_33
+        mov ecx, 18433
+        bt ecx, eax
+        jae shell_LBB19_33
+        mov byte[rsi + r15], 0
+        mov rdi, r15
+        call shell_utf8
+        test eax, eax
+        jne shell_LBB19_37
+        lea rdi, [execute_line]
+        xor esi, esi
+        mov rdx, r15
+        call shell_invoke
+        cmp r13d, -1
+        je shell_LBB19_29
+        mov r12d, 0
+        test ebx, ebx
+        je shell_LBB19_23
+        cmp byte[classic_stop], 0
+        mov r12d, 0
+        je shell_LBB19_23
+        jmp shell_LBB19_29
+shell_LBB19_33:
+        cmp r13d, 32
+        setl al
+        cmp r13d, 9
+        setne cl
+        cmp r13d, 127
+        je shell_LBB19_37
+        and al, cl
+        jne shell_LBB19_37
+        cmp r12d, 8199
+        je shell_LBB19_37
+        inc r12d
+        mov byte[rsi + r15], r13b
+        jmp shell_LBB19_23
+shell_LBB19_29:
+        dec dword[active_scripts]
+        jmp shell_LBB19_30
+shell_LBB19_37:
+        dec dword[active_scripts]
+        lea rdi, [shell_L_str_27]
+shell_LBB19_21:
+        call print
+shell_LBB19_30:
+        push 1
+        pop r14
+shell_LBB19_31:
+        mov rdi, qword[rbp - 568]
+        call shell_close
+shell_LBB19_32:
+        mov eax, r14d
+        add rsp, 536
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
 path_prefix:
         push rbp
         mov rbp, rsp
         mov rax, rdi
-shell_LBB19_1:
+shell_LBB20_1:
         mov cl, byte[rsi]
         test cl, cl
-        je shell_LBB19_4
+        je shell_LBB20_4
         movzx edx, byte[rax]
         inc rax
         lea edi, [rdx - 65]
@@ -1340,9 +1488,46 @@ shell_LBB19_1:
         cmovae edi, edx
         inc rsi
         cmp dil, cl
-        je shell_LBB19_1
+        je shell_LBB20_1
         xor eax, eax
-shell_LBB19_4:
+shell_LBB20_4:
+        pop rbp
+        ret
+script_byte:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov rbx, rdi
+        mov eax, dword[rdi + 8]
+        cmp eax, dword[rdi + 12]
+        jne shell_LBB21_7
+        mov rdi, qword[rbx]
+        lea rsi, [rbx + 16]
+        mov edx, 512
+        call shell_read_file
+        test rax, rax
+        je shell_LBB21_4
+        cmp rax, 512
+        jbe shell_LBB21_6
+        push -2
+        jmp shell_LBB21_5
+shell_LBB21_4:
+        push -1
+shell_LBB21_5:
+        pop rax
+        jmp shell_LBB21_8
+shell_LBB21_6:
+        mov dword[rbx + 12], eax
+        xor eax, eax
+shell_LBB21_7:
+        lea ecx, [rax + 1]
+        mov dword[rbx + 8], ecx
+        mov eax, eax
+        movzx eax, byte[rbx + rax + 16]
+shell_LBB21_8:
+        add rsp, 8
+        pop rbx
         pop rbp
         ret
 shell_L_str:
@@ -1395,7 +1580,13 @@ shell_L_str_23:
         db 109,109,99,0
 shell_L_str_24:
         db 8,0
-virtual at (shell_common_end + 17) and -16
+shell_L_str_25:
+        db 73,110,118,97,108,105,100,32,35,83,72,83,32,104,101,97,100,101,114,46,10,0
+shell_L_str_26:
+        db 83,104,101,108,108,32,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,108,105,109,105,116,32,114,101,97,99,104,101,100,46,10,0
+shell_L_str_27:
+        db 67,97,110,110,111,116,32,114,101,97,100,32,115,99,114,105,112,116,32,108,105,110,101,46,32,67,104,101,99,107,32,105,116,115,32,108,101,110,103,116,104,32,97,110,100,32,85,84,70,45,56,32,101,110,99,111,100,105,110,103,46,10,0
+virtual at (shell_common_end + 16) and -16
         align 4
 shortcut_count:
         rb 4
@@ -1408,6 +1599,11 @@ saved_line:
         align 4
 stored:
         rb 4
+        align 4
+active_scripts:
+        dd 0
+classic_stop:
+        db 0
         align 16
 history:
         rb 82000

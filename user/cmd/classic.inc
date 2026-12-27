@@ -1,7 +1,6 @@
 ; programs/other/outdated/cmd/cmd.asm (Chemist).
 ; Keep CMD's grammar separate from the standard Shell command line.
 virtual at shell_common_end
-classic_stop rb 1
 classic_child rb 1
 end virtual
 
