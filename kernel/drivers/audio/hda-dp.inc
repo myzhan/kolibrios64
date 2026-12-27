@@ -702,6 +702,8 @@ hda_dp_attach:
         jc      .bad
         mov     ebp,eax
         mov     r12d,eax
+        test    eax,0x400
+        setnz   byte [hda_dp_pin_power]
         and     eax,0xf00200
         cmp     eax,0x400200
         jne     .bad
@@ -750,6 +752,8 @@ hda_dp_attach:
         call    hda_verb
         jc      .bad
         mov     ebp,eax
+        test    eax,0x400
+        setnz   byte [hda_dp_cvt_power]
         and     eax,0xf00201
         cmp     eax,0x201
         jne     .bad

@@ -343,6 +343,8 @@ fixture_dp_route_faults:
 
         ; A fixed route needs no SELECT, matching stream fields no SET.
         mov     dword [fixture_fail_verb],0
+        call    fixture_dp_live_power
+        jc      .bad
         call    fixture_dp_live
         jc      .bad
         mov     byte [fixture_fixed],1
@@ -519,6 +521,115 @@ fixture_dp_route_faults:
         dd 0xf3200
         db 3,3,DP_NO_HDA,3
         dd 0
+
+; All nodes originally requested D0, so none is in the wake/restore log.
+; Only inject a fault after enabling the pin. Record the actual queries
+; to prove that missing WCAP_POWER and unrelated high bits are harmless.
+fixture_dp_live_power:
+        sub     rsp,40
+        mov     ebp,130
+        lea     rdi,[.cases]
+.next:
+        and     dword [fixture_dp_wcap],not 0x400
+        and     dword [fixture_dp_cvt_wcap],not 0x400
+        test    byte [rdi+1],1
+        jz      .cvt
+        or      dword [fixture_dp_wcap],0x400
+.cvt:
+        test    byte [rdi+1],2
+        jz      .begin
+        or      dword [fixture_dp_cvt_wcap],0x400
+.begin:
+        mov     dword [fixture_dp_power_order],0
+        mov     dword [fixture_power_reads],0
+        mov     eax,[rdi+4]
+        mov     [fixture_power_reply],eax
+        mov     eax,[rdi]
+        cmp     byte [rdi+2],0
+        je      .arm
+        xor     eax,eax
+.arm:
+        mov     [fixture_power_nid],al
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [rdi+2],0
+        je      .check
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        mov     al,[rdi]
+        mov     [fixture_power_nid],al
+        mov     dword [fixture_power_reads],0
+        add     qword [fixture_time],23
+        call    fixture_dp_poll
+        cmp     dword [fixture_power_reads],0
+        jne     .bad
+        call    fixture_dp_poll
+.check:
+        mov     eax,[rdi+8]
+        cmp     [fixture_power_reads],eax
+        jne     .bad
+        mov     al,[rdi+3]
+        cmp     [hda_dp_state],al
+        jne     .bad
+        cmp     byte [hda_dp_power],0
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        call    fixture_dp_original
+        jne     .bad
+        cmp     dword [fixture_dp_power_order],0
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        cmp     byte [hda_dp_busy],0
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        add     rdi,12
+        inc     ebp
+        cmp     byte [rdi],0
+        jne     .next
+        mov     byte [fixture_power_nid],0
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+.cases:
+        ; Fault NID, pin/cvt capabilities, live poll, expected state,
+        ; GET response (-2 = timeout), observed power query sequence.
+        db 1,3,0,DP_NO_HDA
+        dd -2,1
+        db 5,3,0,DP_NO_HDA
+        dd 0x30,0x15
+        db 2,3,0,DP_NO_HDA
+        dd -1,0x152
+        db 1,3,1,DP_NO_HDA
+        dd 0x100,1
+        db 5,3,1,DP_NO_HDA
+        dd 2,0x15
+        db 2,3,1,DP_NO_HDA
+        dd 0x10,0x152
+        db 5,0,1,DP_ON
+        dd -2,1
+        db 2,1,1,DP_ON
+        dd -2,0x15
+        db 5,2,1,DP_ON
+        dd -2,0x12
+        db 1,3,1,DP_ON
+        dd 0x200,0x152
+        db 0
 
 ; HPD, scanout, audio presence and clocks stay intact throughout. The
 ; analog descriptor must keep running across every mirror failure.

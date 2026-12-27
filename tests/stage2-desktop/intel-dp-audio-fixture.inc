@@ -157,6 +157,17 @@ fixture_dp_verb:
 .id:    mov     eax,0x8086280b
         jmp     .ok
 .power_get:
+        cmp     byte [fixture_ctl],0x40   ; inject only after opening the pin
+        jne     .actual
+        shl     dword [fixture_power_reads],4
+        or      [fixture_power_reads],ecx
+        cmp     cl,[fixture_power_nid]
+        jne     .actual
+        mov     eax,[fixture_power_reply]
+        cmp     eax,-2
+        je      .reject
+        jmp     .ok
+.actual:
         movzx   eax,byte [fixture_dp_power+rcx]
         jmp     .ok
 .power_set:
@@ -195,7 +206,7 @@ fixture_dp_verb:
         mov     eax,[fixture_dp_wcap]
         cmp     cl,[fixture_pin]
         je      .ok
-        mov     eax,0x611
+        mov     eax,[fixture_dp_cvt_wcap]
         jmp     .ok
 .pcm:   mov     eax,0x20040
         jmp     .ok

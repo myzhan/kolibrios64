@@ -12,6 +12,14 @@
 
 ## 外接 DP 数字引脚
 
+### 播放中检查音频部件的电源状态
+
+原先只在连接前确认音频功能组、插针和转换器已进入 D0。播放期间，如果某个部件转入低功耗状态而其他寄存器保留原值，驱动仍会报告就绪。原本就处于 D0 的部件不会出现在电源恢复记录里，单独检查这份记录会漏掉它们。
+
+[连接时](../kernel/drivers/audio/hda-dp.inc)分别记录插针和转换器是否支持电源控制。[开针后和每次到期复查](../kernel/drivers/audio/hda-dp-route.inc)先读功能组，再读支持电源控制的插针与转换器，共增加一至三条 `GET_POWER_STATE`。能力位和状态字段见 32 位 `../kolibrios/drivers/audio/intel_hda/CODEC_H.INC` 中的 `AC_WCAP_POWER`、`AC_PWRST_SETTING` 和 `AC_PWRST_ACTUAL`。沿用[上电路径](../kernel/drivers/audio/hda-power.inc)的判断，要求请求和实际状态均为 D0，且第 8 位错误标志为零。读取超时或状态不符时释放数字路由，按已有退避策略重新连接。正常复查不写电源寄存器，也不在样本提交时等待唤醒。
+
+`check-intel-cfl.py` 的[路由模型](../tests/stage2-desktop/intel-dp-route-fixture.inc)注入超时、全 1、错误标志和单独的请求或实际状态变化，核对四种部件能力组合、查询顺序和模拟镜像播放连续性。[纯 DP 模型](../tests/stage2-desktop/intel-dp-pcm-fixture.inc)仅将转换器改成 D3。第 24 个节拍仍能查询播放队列，第 25 个节拍写入返回忙且未复制样本，DMA 停止。重连时只唤醒转换器，重新写入后 DMA 恢复，F7 关闭时还原重连前的 D3 请求。模型不能确认 NEC8 实机是否会发生这种状态变化，也未测量新增命令的时延。实机需在显示器休眠和唤醒前后检查 F7、F8 及连续播放。
+
 ### 音频信息帧和发送中断恢复
 
 选择音源和设置通道数前保存的音频信息帧可能与配置后的内容不同。此前驱动会跳过快照中已匹配的字节，开针后也没有检查信息帧是否仍在发送。如果只有发送模式被关闭，显示链路和转换器正常，F7 仍会显示立体声就绪。
@@ -44,7 +52,7 @@ Intel `8086:280b` 使用 Linux v6.6 的 [Haswell 系列处理路径](https://git
 
 在 Coffee Lake 的 `8086:280b` 上，HPD、音频使能和 Maud/Naud 都正常时，原先的 `DP_ON` 路径无法发现引脚选源或转换器流绑定已经改变。Linux v6.6 [将该 codec 归入 Haswell 系列处理路径](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L4322)，其 [Intel 引脚修正](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L2733-L2748)先选择设备条目，再[核对选源](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L981-L994)。命令和流标签编码另见原版 KolibriOS 的 `../kolibrios/drivers/audio/intel_hda/CODEC_H.INC` 与 `CODEC.INC` 中的 `hda_codec_setup_stream`。
 
-[驱动](../kernel/drivers/audio/hda-dp.inc)在开针后和运行中复用[路由核验](../kernel/drivers/audio/hda-dp-route.inc)。多条目引脚先确认仍选中 SST 条目 0，再读引脚控制、多连接选源、流标签和起始通道、格式、通道数及数字控制首字节。正常检查只读，不移动信息帧游标。桌面轮询与纯数字播放的查询、写入共用一个检查期限。250 ms 是本驱动选取的最小间隔，期间仍逐次检查显示链路，codec 故障可能到下次检查才会发现。
+[驱动](../kernel/drivers/audio/hda-dp.inc)在开针后和运行中复用[路由核验](../kernel/drivers/audio/hda-dp-route.inc)。电源检查通过后，多条目引脚先确认仍选中 SST 条目 0，再核对引脚控制、信息帧、多连接选源、流标签和起始通道、格式、通道数及数字控制首字节。正常检查结束时恢复原信息帧游标。桌面轮询与纯数字播放的查询、写入共用一个检查期限。250 ms 是本驱动选取的最小间隔，期间仍逐次检查显示链路，codec 故障可能到下次检查才会发现。
 
 超时、无效读数或失配时释放数字路由，沿用一秒退避和同一链路的三次失败上限。模拟镜像继续播放。纯数字播放停止 DMA，发现故障的写入在复制样本前返回忙或错误。释放时若设备条目变化，先重新选择并确认条目 0。若无法确认，跳过引脚、增益、通道槽和信息帧恢复，避免写错条目，继续尝试恢复转换器、原设备选择、厂商配置与电源。此时原引脚可能仍保留播放设置。
 

@@ -389,10 +389,26 @@ hda_dp_verify_packet:
         lea     rsp,[rsp+40]
         ret
 
-; Check the device before any entry-scoped control. A fixed connection
-; has no readable mux.
+; Registers can retain the programmed values after leaving D0. Check the
+; AFG first, then power-capable widgets, before any entry-scoped control.
+; The restore log omits nodes that were already awake at attachment.
 hda_dp_verify:
         sub     rsp,40
+        mov     ecx,1
+        call    .powered
+        jc      .bad
+        cmp     byte [hda_dp_pin_power],0
+        je      .converter
+        mov     ecx,[hda_dp_pin]
+        call    .powered
+        jc      .bad
+.converter:
+        cmp     byte [hda_dp_cvt_power],0
+        je      .device
+        mov     ecx,[hda_dp_cvt]
+        call    .powered
+        jc      .bad
+.device:
         cmp     byte [hda_dp_multi],0
         je      .pin
         mov     ebx,DP_DEVICE
@@ -472,6 +488,19 @@ hda_dp_verify:
 .bad:
         add     rsp,40
         stc
+        ret
+.powered:
+        ; Same PS-Set / PS-Act and error checks as hda_power_wake,
+        ; without a SET or a blocking wait on the PCM submission path.
+        sub     rsp,40
+        mov     edx,HDA_GET_POWER
+        call    hda_verb
+        lea     rsp,[rsp+40]
+        jc      .out
+        test    eax,HDA_POWER_ERROR or 0xff
+        jz      .out
+        stc
+.out:
         ret
 
 ; Close only outputs we tried to open. A zero original value is already

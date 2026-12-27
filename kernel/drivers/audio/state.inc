@@ -118,6 +118,8 @@ hda_dp_enabling db 0                ; final XMIT / pin SETs attempted
 hda_dp_select db 0                  ; 0xff for a fixed connection
 hda_dp_multi db 0                   ; nonzero when SST needs device entry 0
 hda_dp_ict db 0                     ; nonzero IEC coding type to restore
+hda_dp_pin_power db 0               ; WCAP_POWER, even when already in D0
+hda_dp_cvt_power db 0
 align 4
 hda_dp_dirty dd 0
 hda_dp_old rw DP_ROUTE_FIELDS
