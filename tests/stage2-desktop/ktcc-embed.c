@@ -50,6 +50,16 @@ int main(void) {
        tcc_compile_string(s,"extern int part(void); int main(int n,char **v){return v[1][0]=='o'?part()+n:0;}") ||
        tcc_run(s,2,argv)!=42) return 10;
     tcc_delete(s);
+    s=tcc_new();
+    if(!s || tcc_set_output_type(s,TCC_OUTPUT_MEMORY) ||
+       tcc_compile_string(s,"unsigned char init[70000]={42}; unsigned char area[2100000];"
+           "unsigned char *end=area+2099999;"
+           "int step(void){return init[0]+init[69999]+(*end)++;}") ||
+       tcc_relocate(s,NULL)<2170000 || tcc_relocate(s,TCC_RELOCATE_AUTO)) return 11;
+    int (*large)(void)=tcc_get_symbol(s,"step");
+    unsigned char *area=tcc_get_symbol(s,"area");
+    if(!large || !area || large()!=42 || large()!=43 || area[2099999]!=2) return 12;
+    tcc_delete(s);
     puts("embedded KTCC OK");
     return 0;
 }

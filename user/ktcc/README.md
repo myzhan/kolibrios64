@@ -45,8 +45,7 @@ Choose the output type before submitting source code.
   `tcc_add_file` or `tcc_compile_string` call. Use `-P` to omit line markers.
 - `TCC_OUTPUT_MEMORY` loads the code into the caller's process.
 
-Memory output uses SYS_PROCESS 90 and the standard 64 KiB
-module limit. The kernel assigns the base and separates RX from RW/NX.
+Memory output uses SYS_PROCESS 90 and the same size limits as file modules. The kernel assigns the base and separates RX from RW/NX.
 A NULL relocation argument reports the memory span. Caller-supplied
 addresses are unsupported. Memory code runs in the calling process and
 can use its full privileges. Only compile trusted inputs.
@@ -401,7 +400,11 @@ An export such as `utf8.count_codepoints` gains a C alias named
 Declare matching LP64 types in the client. An initialized pointer to
 imported data must be eight-byte aligned and have zero offset.
 
-Each module fits in 64 KiB including metadata, alignment and BSS.
+A module can hold up to 8 MiB of initialized bytes, including metadata
+and padding. Its full memory span including zero-filled BSS can reach
+64 MiB. The kernel maps only the pages covered by the span, with a
+64 MiB guard after each slot. Code is RX and data is RW/NX. Identical
+RX pages within the first 64 KiB can be shared across processes.
 The loader supports eight distinct modules per process including indirect
 dependencies. An image can have up to 256 import patches and a module
 up to 256 exports. Application import metadata must fit in the first

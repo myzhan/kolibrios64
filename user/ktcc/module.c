@@ -1,7 +1,7 @@
 /* Native KTCC imports and shared output. Keep the ELF symbol indices stable
  * until after build_got_entries, which may grow both symbol and string tables.
  * The kernel loader consumes only RVAs, names and zero-filled import slots. */
-enum { MODULE_SLOTS=8, MODULE_BYTES=65536, MODULE_SYMBOLS=256 };
+enum { MODULE_SLOTS=8, MODULE_BYTES=8<<20, MODULE_SPAN=64<<20, MODULE_SYMBOLS=256 };
 typedef struct {
     const char *path[MODULE_SLOTS];
     unsigned deps, count, strings;
@@ -137,7 +137,7 @@ static void native_write_imports(NativeImports *m,unsigned char *image,unsigned 
 static unsigned module_fixups(TCCState *s,unsigned char *image,unsigned at,unsigned file,
                               unsigned span) {
     unsigned count=0;
-    unsigned char *used=image?tcc_mallocz(MODULE_BYTES/8):NULL;
+    unsigned char *used=image?tcc_mallocz(file/8):NULL;
     for(int i=1;i<s->nb_sections;i++) {
         Section *sec=s->sections[i];
         if(!sec->reloc || !(sec->sh_flags&SHF_ALLOC)) continue;
@@ -216,15 +216,17 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
             if(part && (sec->sh_flags&SHF_EXECINSTR)) tcc_error("writable module code");
             size_t align=sec->sh_addralign;
             if(align<16) align=16;
-            if(align>MODULE_BYTES || (align&(align-1))) tcc_error("bad module alignment");
+            if(align>MODULE_SPAN || (align&(align-1))) tcc_error("bad module alignment");
             pos=(pos+align-1)&-align;
+            if(pos>MODULE_SPAN || sec->data_offset>MODULE_SPAN-pos)
+                tcc_error("module memory exceeds 64 MiB");
             sec->sh_addr=pos;
             pos+=sec->data_offset;
         }
         if(part==0 && pos==metadata) pos++; /* data-only module */
         if(part==1) file=pos;
     }
-    if(pos>MODULE_BYTES) tcc_error("module exceeds 64 KiB");
+    if(file>MODULE_BYTES) tcc_error("module file exceeds 8 MiB");
     relocate_syms(s,0);
     if(s->nb_errors) tcc_error(NULL);
     unsigned char *buf=tcc_mallocz(file);
