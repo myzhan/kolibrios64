@@ -225,7 +225,7 @@ app_button_count:    dq 0
 app_shared_slots:    db MM_NATIVE_SHARED_SLOTS * APP_SHARED_SLOT_BYTES dup 0
         align 8
 app_sized_regions:   db MM_NATIVE_REGION_SLOTS * APP_SIZED_REGION_BYTES dup 0
-app_pipe_next:     dq 0
+app_pipe_next:     dq 2          ; first pair is 4/5, reserve stdio 0..2
 app_pipe_buckets:  dq APP_ENDPOINT_BUCKETS dup 0
 app_library_next:  dq 0
 app_library_cache: rb APP_LIBRARY_CACHE_LIMIT * APP_LIBRARY_CACHE_BYTES - 1

@@ -86,6 +86,7 @@ app_h_process:
         je      .delegate
         mov     [rbp + task_console_active], rax
         mov     qword [rbp + task_console_input + console_used], 0
+        mov     qword [rbp + task_console_state], CONSOLE_BUSY
         jmp     .out
 .delegate:
         ; Both processes share the frontend queues. Preserve unread output
@@ -176,10 +177,11 @@ app_h_process:
         jmp     .out
 .thread_create:
         mov     r13, [r12 + CPU_FRAME_RSI]
-        mov     rax, APP_USER_CODE_BASE
+        mov     rax, [rbp+task_image_base]
         cmp     r13, rax
         jb      .invalid
-        add     rax, [app_image_size]
+        mov     edx,[rbp+task_rx_bytes]
+        add     rax,rdx
         cmp     r13, rax
         jae     .invalid
         lea     r14, [rbp + task_threads + THREAD_SIZE]
@@ -219,11 +221,13 @@ app_h_process:
         dec     rcx
         mov     r15,MM_NATIVE_BLOCK_BASE
         sub     rcx,r15
-        cmp     rcx,MM_NATIVE_BLOCK_BYTES
+        mov     rax,MM_NATIVE_BLOCK_BYTES
+        cmp     rcx,rax
         jae     .invalid
         shr     rcx,MM_PAGE_SHIFT
 .find_stack:
-        cmp     word [rbp+task_block_sizes+rcx*2],0
+        call    app_block_lookup
+        test    eax,eax
         jne     .stack_found
         dec     ecx
         jns     .find_stack
@@ -267,23 +271,27 @@ app_h_process:
         mov     rax,MM_NATIVE_BLOCK_BASE
         mov     rcx,r15
         sub     rcx,rax
-        cmp     rcx,MM_NATIVE_BLOCK_BYTES
+        mov     rax,MM_NATIVE_BLOCK_BYTES
+        cmp     rcx,rax
         jae     .invalid
         test    ecx,MM_PAGE_SIZE-1
         jnz     .invalid
-        shr     ecx,MM_PAGE_SHIFT
-        movzx   edx,word [rbp+task_block_sizes+rcx*2]
+        shr     rcx,MM_PAGE_SHIFT
+        call    app_block_lookup
+        mov     edx,eax
         test    edx,edx
         jz      .missing
         ; An explicit stack must be fully backed before publication.
-        lea     r8d,[rcx+rdx]
+        lea     r9d,[rcx+rdx]
+        mov     r10d,edx
 .stack_reservation:
-        bt      [rbp+task_block_reserved],ecx
+        call    app_block_lookup
         jc      .invalid
         inc     ecx
-        cmp     ecx,r8d
+        cmp     ecx,r9d
         jb      .stack_reservation
-        shl     edx,MM_PAGE_SHIFT
+        mov     edx,r10d
+        shl     rdx,MM_PAGE_SHIFT
         add     rdx,r15
         mov     rax,[r12+CPU_FRAME_R8]
         test    rax,rax
@@ -922,8 +930,17 @@ assert ($ - app_process_ops) / 8 = PROCESS_IPC_REGISTER_PID
         dq app_ipc_register
 assert ($ - app_process_ops) / 8 = PROCESS_IPC_JOIN
         dq app_ipc_join
+assert ($ - app_process_ops) / 8 = PROCESS_PIPE_MODE
+        dq app_pipe_mode
+assert ($ - app_process_ops) / 8 = PROCESS_LIBRARY_OPEN_MEMORY
+        dq app_library_open_memory
+assert ($ - app_process_ops) / 8 = PROCESS_RANDOM_BYTES
+        dq app_random_bytes
+assert ($ - app_process_ops) / 8 = PROCESS_BLOCK_RESERVE
+        dq app_block_reserve
 APP_PROCESS_OP_COUNT = ($ - app_process_ops) / 8
 
+include 'random.inc'
 include 'current-dir.inc'
 
 include 'child-context.inc'

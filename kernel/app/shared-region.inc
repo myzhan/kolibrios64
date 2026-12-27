@@ -6,10 +6,15 @@ APP_SIZED_REGION_LENGTH = 16
 APP_SIZED_REGION_REFS = 20
 APP_SIZED_REGION_NAME = 24
 APP_SIZED_REGION_FLAGS = APP_SIZED_REGION_NAME + PROCESS_NAMED_REGION_NAME_BYTES
-APP_SIZED_REGION_FRAMES = APP_SIZED_REGION_FLAGS + 8
-APP_SIZED_REGION_BYTES = APP_SIZED_REGION_FRAMES + (MM_NATIVE_REGION_BYTES / MM_PAGE_SIZE) * 8
+; One low, identity-mapped index page per 2 MiB of actual backing.
+; Its 512 entries are full 64-bit PAs, including frames above 4 GiB.
+; Only the low index pointers are dwords. The fixed record stays 2112 B.
+APP_SIZED_REGION_LEAVES = APP_SIZED_REGION_FLAGS + 8
+APP_SIZED_REGION_DIR_COUNT = MM_LARGE_REGION_BYTES shr 21
+APP_SIZED_REGION_BYTES = APP_SIZED_REGION_LEAVES + APP_SIZED_REGION_DIR_COUNT * 4
+assert APP_SIZED_REGION_BYTES = 2112
 
-if PROCESS_REGION_MAX_BYTES <> MM_NATIVE_REGION_BYTES
+if PROCESS_REGION_MAX_BYTES <> MM_LARGE_REGION_BYTES
         err 'shared region syscall maximum must match its aperture'
 end if
 
@@ -51,7 +56,7 @@ app_sized_region_open:
         cmp     rdi, PROCESS_REGION_CREATE or PROCESS_REGION_WRITE
         ja      app_h_process.invalid
         mov     rax, [r12 + CPU_FRAME_R10]
-        cmp     rax, MM_NATIVE_REGION_BYTES
+        cmp     rax, MM_LARGE_REGION_BYTES
         ja      app_h_process.invalid
         test    edi, PROCESS_REGION_CREATE
         jz      .find_start
@@ -98,7 +103,7 @@ app_sized_region_open:
         jz      app_h_process.missing
         mov     rax, [r12 + CPU_FRAME_R10]
         dec     rax
-        cmp     rax, MM_NATIVE_REGION_BYTES
+        cmp     rax, MM_LARGE_REGION_BYTES
         jae     app_h_process.invalid
         mov     edi, PROCESS_REGION_CREATE or PROCESS_REGION_WRITE
 .create:
@@ -110,6 +115,7 @@ app_sized_region_open:
         call    app_sized_region_slot
         mov     eax, [r12 + CPU_FRAME_R10]
         mov     [r13 + APP_SIZED_REGION_LENGTH], eax
+        call    app_sized_region_address
         jmp     .map_start
 .named_existing:
         mov     ecx, ebx
@@ -162,13 +168,32 @@ app_sized_region_open:
         xor     r15d, r15d
 .map:
         test    edi, PROCESS_REGION_CREATE
-        jz      .frame
+        jz      .existing_frame
+        test    r15d,511
+        jnz     .allocate
         call    pmm_alloc_page
-        test    eax, eax
+        test    eax,eax
         jnz     .rollback
-        mov     [r13 + r15*8 + APP_SIZED_REGION_FRAMES], rdx
-.frame:
-        mov     rdx, [r13 + r15*8 + APP_SIZED_REGION_FRAMES]
+        mov     ecx,r15d
+        shr     ecx,9
+        mov     [r13+APP_SIZED_REGION_LEAVES+rcx*4],edx
+.allocate:
+        call    pmm_alloc_user
+        test    eax,eax
+        jnz     .rollback
+.existing_frame:
+        mov     ecx,r15d
+        shr     ecx,9
+        mov     r8d,[r13+APP_SIZED_REGION_LEAVES+rcx*4]
+        mov     ecx,r15d
+        and     ecx,511
+        test    edi,PROCESS_REGION_CREATE
+        jz      .reuse
+        mov     [r8+rcx*8],rdx
+        jmp     .install_frame
+.reuse:
+        mov     rdx,[r8+rcx*8]
+.install_frame:
         mov     ecx, r15d
         shl     rcx, MM_PAGE_SHIFT
         add     rcx, r14
@@ -249,7 +274,18 @@ app_sized_region_open:
         jmp     app_h_process.signed
 
 app_sized_region_close:
-        mov     rcx, [r12 + CPU_FRAME_RSI]
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     rax,MM_LARGE_REGION_BASE
+        cmp     rcx,rax
+        jb      .compact
+        sub     rcx,rax
+        test    ecx,(1 shl MM_LARGE_REGION_SHIFT)-1
+        jnz     app_h_process.invalid
+        shr     rcx,MM_LARGE_REGION_SHIFT
+        cmp     rcx,MM_NATIVE_REGION_SLOTS
+        jae     app_h_process.invalid
+        jmp     .address
+.compact:
         mov     rax, MM_NATIVE_REGION_BASE
         sub     rcx, rax
         cmp     rcx, MM_NATIVE_REGION_SLOTS * MM_NATIVE_REGION_BYTES
@@ -257,6 +293,15 @@ app_sized_region_close:
         test    ecx, MM_NATIVE_REGION_BYTES - 1
         jnz     app_h_process.invalid
         shr     ecx, MM_NATIVE_REGION_LOG2
+.address:
+        ; A stale compact base may name a slot that now holds a large
+        ; object, or vice versa. Never drop a reference via the wrong VA.
+        bt      dword [rbp+task_shared_regions],ecx
+        jnc     app_h_process.missing
+        mov     ebx,ecx
+        call    app_sized_region_slot
+        cmp     r14,[r12+CPU_FRAME_RSI]
+        jne     app_h_process.invalid
 .by_index:
         mov     ebx,ecx
         cmp     qword [r12+CPU_FRAME_RDI],PROCESS_THREAD_REGION_CLOSE
@@ -383,6 +428,15 @@ app_sized_region_unmap:
 app_sized_region_slot:
         imul    eax, ebx, APP_SIZED_REGION_BYTES
         lea     r13, [app_sized_regions + rax]
+app_sized_region_address:
+        cmp     dword [r13+APP_SIZED_REGION_LENGTH],MM_NATIVE_REGION_BYTES
+        jbe     .compact
+        mov     r14,MM_LARGE_REGION_BASE
+        mov     eax,ebx
+        shl     rax,MM_LARGE_REGION_SHIFT
+        add     r14,rax
+        ret
+.compact:
         mov     r14, MM_NATIVE_REGION_BASE
         mov     eax, ebx
         shl     eax, MM_NATIVE_REGION_LOG2
@@ -416,28 +470,41 @@ app_sized_region_remove_pages:
         add     rsp, 40
         ret
 
-; Release the frames owned by R13, including a partially created object.
+; Only a contiguous prefix can exist. A zeroed leaf also records the
+; last frame allocated before a mapping failed. Do not scan the requested
+; size on rollback, which can be much larger than the available pool.
 app_sized_region_free_frames:
-        sub     rsp, 40
-        mov     r15d, [r13 + APP_SIZED_REGION_LENGTH]
-        add     r15d, MM_PAGE_SIZE - 1
-        shr     r15d, MM_PAGE_SHIFT
-.next:
-        dec     r15d
-        js      .done
-        mov     rcx, [r13 + r15*8 + APP_SIZED_REGION_FRAMES]
-        test    rcx, rcx
-        jz      .next
-        call    pmm_free_page
-        test    eax, eax
+        app_enter
+        xor     ebx,ebx
+.leaf:
+        mov     r14d,[r13+APP_SIZED_REGION_LEAVES+rbx*4]
+        test    r14d,r14d
+        jz      .done
+        xor     r15d,r15d
+.frame:
+        mov     rcx,[r14+r15*8]
+        test    rcx,rcx
+        jz      .drop
+        call    pmm_free_user
+        test    eax,eax
         jnz     .out
-        mov     qword [r13 + r15*8 + APP_SIZED_REGION_FRAMES], 0
-        jmp     .next
+        inc     r15d
+        cmp     r15d,512
+        jb      .frame
+.drop:
+        mov     rcx,r14
+        call    pmm_free_page
+        test    eax,eax
+        jnz     .out
+        mov     dword [r13+APP_SIZED_REGION_LEAVES+rbx*4],0
+        inc     ebx
+        cmp     ebx,APP_SIZED_REGION_DIR_COUNT
+        jb      .leaf
 .done:
-        mov     qword [r13 + APP_SIZED_REGION_KEY], 0
-        mov     qword [r13 + APP_SIZED_REGION_OWNER], 0
-        mov     dword [r13 + APP_SIZED_REGION_LENGTH], 0
-        xor     eax, eax
+        mov     qword [r13+APP_SIZED_REGION_KEY],0
+        mov     qword [r13+APP_SIZED_REGION_OWNER],0
+        mov     dword [r13+APP_SIZED_REGION_LENGTH],0
+        xor     eax,eax
 .out:
-        add     rsp, 40
+        app_leave
         ret

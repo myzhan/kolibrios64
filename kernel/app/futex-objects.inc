@@ -39,7 +39,7 @@ app_futex_create:
         mov     rdx,[rbp+task_futex_pages+rbx*8]
         test    rdx,rdx
         jnz     .publish
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax,eax
         jnz     app_h_process.ok
         mov     [rbp+task_futex_pages+rbx*8],rdx
@@ -96,7 +96,7 @@ app_futex_trim:
         or      rcx,[rbp+task_futex_busy+rax*8+8]
         jnz     .done
         xchg    rcx,[rbp+task_futex_pages+rdx*8]
-        jmp     pmm_free_page
+        jmp     pmm_free_alias
 .done:
         ret
 
@@ -143,7 +143,7 @@ app_futex_revoke:
         mov     qword [rdi+8],0
         mov     qword [rbp+task_futex_pages+rbx*8],0
         mov     rcx,rsi
-        call    pmm_free_page
+        call    pmm_free_alias
 .next:
         inc     ebx
         cmp     ebx,FUTEX_PAGE_COUNT

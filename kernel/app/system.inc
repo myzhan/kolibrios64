@@ -73,6 +73,8 @@ app_h_system:
         je      app_h_read_key.text
         cmp     rax,SYSTEM_READ_KEY_EVENT
         je      app_h_read_key.event
+        cmp     rax,SYSTEM_USB_HOST_STATUS
+        je      .usb_host
         lea     rdx,[rax-SYSTEM_PPPOE_OPEN]
         cmp     rdx,SYSTEM_PPPOE_CLOSE-SYSTEM_PPPOE_OPEN
         ja      .not_pppoe
@@ -106,12 +108,19 @@ app_h_system:
         je      .check_peer
         cmp     rax, SYSTEM_NET_TCP_CONNECT
         je      .check_peer
+        cmp     rax, SYSTEM_NET_STREAM_CONNECT
+        je      .check_peer
         cmp     rax, SYSTEM_NET_STREAM_OPEN
         jne     .dispatch
 .check_peer:
         cmp     byte [r12 + CPU_FRAME_RSI], 127
         jne     .network_unavailable
 .dispatch:
+        lea     rdx,[rax-SYSTEM_NET_STREAM_BIND]
+        cmp     rdx,SYSTEM_NET_STREAM_ENDPOINT-SYSTEM_NET_STREAM_BIND
+        jbe     .tcp
+        cmp     rax,SYSTEM_NET_DGRAM_BIND
+        je      .udp
         cmp     rax,SYSTEM_NET_TCP_TRANSFER
         je      .tcp
         cmp     rax,SYSTEM_NET_DGRAM_TTL
@@ -304,6 +313,8 @@ app_h_system:
         je      .mad_mouse
         cmp     rax,SYSTEM_THREAD_INFO
         je      .thread_info
+        cmp     rax,SYSTEM_DRIVER_POLL
+        je      .service
         lea     rdx,[rax-SYSTEM_DRIVER_LOAD]
         cmp     rdx,SYSTEM_DRIVER_INFO-SYSTEM_DRIVER_LOAD
         jbe     .service
@@ -311,6 +322,8 @@ app_h_system:
         je      .switches
         cmp     rax,SYSTEM_RAM_INFO
         je      .ram_info
+        cmp     rax,SYSTEM_HIGH_MEMORY
+        je      .high_memory
         cmp     rax,SYSTEM_MEMORY
         je      .memory
         cmp     rax,SYSTEM_UPTIME
@@ -369,6 +382,8 @@ app_h_system:
         je      .battery
         cmp     rax, SYSTEM_ATA_DIAG
         je      .ata_diag
+        cmp     rax,SYSTEM_NVME_HEALTH
+        je      .nvme_health
         cmp     rax, SYSTEM_READDIR_UTF8
         je      .readdir
         cmp     rax, SYSTEM_READDIR_UTF8_LONG
@@ -407,8 +422,14 @@ app_h_system:
         je      .pcm_capture
         cmp     rax,SYSTEM_PCM_WRITE
         je      .pcm_write
+        cmp     rax,SYSTEM_HDA_DP
+        je      .hda_dp
+        cmp     rax,SYSTEM_HDA_INFO
+        je      .hda_info
         cmp     rax,SYSTEM_PCM_PENDING
         je      .pcm_pending
+        cmp     rax,SYSTEM_PCM_POSITION
+        je      .pcm_position
         cmp     rax,SYSTEM_PCM_STOP
         je      .pcm_stop
         cmp     rax,SYSTEM_PCM_VOLUME
@@ -459,6 +480,20 @@ app_h_system:
         je      .network
         cmp     rax, SYSTEM_NET_TRACE
         je      .network
+        cmp     rax, SYSTEM_CONTROL_KEYS
+        jne     .activity
+        call    input_side_modifiers
+        mov     edx,eax
+        and     eax,63
+        and     edx,INPUT_SIDE_LWIN or INPUT_SIDE_RWIN
+        shl     edx,3
+        or      eax,edx
+        mov     edx,[input_kbd_mods]
+        and     edx,INPUT_ACTIVITY_LOCKS
+        shl     edx,2
+        or      eax,edx
+        jmp     .out
+.activity:
         cmp     rax, SYSTEM_INPUT_ACTIVITY
         jne     .not_activity
         mov     rdx, [input_kbd_mods]
@@ -993,6 +1028,31 @@ app_h_system:
         mov     r9, [r12 + CPU_FRAME_R10]
         call    mpu401_control
         jmp     .out
+.pcm_position:
+        call    pcm_prepare
+        test    eax,eax
+        jnz     .signed
+        call    pcm_position
+        jmp     .signed
+.hda_dp:
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        call    hda_dp_control
+        jmp     .signed
+.hda_info:
+        cmp     byte [pcm_backend],PCM_HDA
+        jne     .missing
+        movzx   edx,byte [hda_jack_active]
+        shl     edx,8
+        or      dl,byte [hda_line_pin]
+        shl     edx,8
+        or      dl,byte [hda_headphone]
+        shl     edx,8
+        or      dl,byte [hda_speaker]
+        mov     [r12+CPU_FRAME_RDX],rdx
+        mov     edx,[hda_codec]
+        mov     [r12+CPU_FRAME_R8],rdx
+        mov     eax,[hda_codec_id]
+        jmp     .out
 .pcm_pending:
         call    pcm_prepare
         test    eax,eax
@@ -1000,12 +1060,22 @@ app_h_system:
         call    pcm_pending
         test    eax,eax
         js      .signed
-        jz      .out
+        jz      .pcm_depth
         mov     rcx,[app_task_running]
         cmp     rdx,[rcx+task_pid]
-        je      .out
+        je      .pcm_depth
         mov     eax,FS_EBUSY
         jmp     .signed
+.pcm_depth:
+        ; HDA advances a continuous DMA cursor, even across empty slots.
+        ; Allow a longer lead there than on the two-period adapters.
+        mov     edx,2
+        cmp     byte [pcm_backend],PCM_HDA
+        jne     .pcm_limit
+        mov     edx,4
+.pcm_limit:
+        mov     [r12+CPU_FRAME_RDX],rdx
+        jmp     .out
 .pcm_volume:
         mov     rcx, [r12 + CPU_FRAME_RSI]
         mov     rdx, [r12 + CPU_FRAME_RDX]
@@ -1220,6 +1290,10 @@ app_h_system:
         mov     rcx,r12
         call    platform_battery_read
         jmp     .signed
+.nvme_health:
+        mov     rcx,r12
+        call    app_h_nvme_health
+        jmp     .signed
 .ata_diag:
         mov     rcx,r12
         call    app_h_ata_diag
@@ -1405,8 +1479,10 @@ app_h_system:
         sub     rsp,32+((RAM_INFO_SIZE+15) and -16)
         lea     rdx,[rsp+32]
         mov     r13,[mm_pmm_state+MM_PMM_STATE.total_pages]
+        add     r13,[mm_high_total]
         mov     [rdx+RAM_INFO_TOTAL_PAGES],r13
         mov     rax,[mm_pmm_state+MM_PMM_STATE.free_pages]
+        add     rax,[mm_high_free]
         mov     [rdx+RAM_INFO_FREE_PAGES],rax
         mov     rax,[app_user_page_faults]
         mov     [rdx+RAM_INFO_FAULTS],rax
@@ -1432,12 +1508,19 @@ app_h_system:
         jnz     .signed
         mov     rax,r13
         jmp     .out
+.high_memory:
+        mov     rax,[mm_high_total]
+        mov     rdx,[mm_high_free]
+        jmp     .memory_bytes
 .memory:
         ; Fast allocator counters, sampled together on the BSP.
         cmp     qword [mm_pmm_state+MM_PMM_STATE.ready],0
         je      .memory_not_ready
         mov     rax,[mm_pmm_state+MM_PMM_STATE.total_pages]
+        add     rax,[mm_high_total]
         mov     rdx,[mm_pmm_state+MM_PMM_STATE.free_pages]
+        add     rdx,[mm_high_free]
+.memory_bytes:
         shl     rax,MM_PAGE_SHIFT
         shl     rdx,MM_PAGE_SHIFT
         mov     [r12+CPU_FRAME_RDX],rdx
@@ -1587,12 +1670,20 @@ app_h_system:
         jae     .invalid
         cmp     rax, TMPDISK_INFO
         je      .tmpdisk_info
+        cmp     rax, TMPDISK_INFO_SECTORS
+        je      .tmpdisk_info
         cmp     rax, TMPDISK_REMOVE
         je      .tmpdisk_remove
+        mov     rdx, [r12 + CPU_FRAME_R10]
+        cmp     rax, TMPDISK_CREATE_SECTORS
+        je      .tmpdisk_sectors
         cmp     rax, TMPDISK_CREATE
         jne     .invalid
-        mov     rdx, [r12 + CPU_FRAME_R10]
         cmp     rdx, TMPDISK_MAX_MIB
+        ja      .invalid
+        imul    edx, TMPDISK_SECTORS_MIB
+.tmpdisk_sectors:
+        cmp     rdx, TMPDISK_MAX_MIB*TMPDISK_SECTORS_MIB
         ja      .invalid
         call    fs_tmpdisk_create
         jmp     .signed
@@ -1605,6 +1696,8 @@ app_h_system:
         add     ecx, BLK_MAX_MEDIA
         imul    ecx, BLK_MEDIUM_BYTES
         mov     rax, [blk_media + rcx + BLK_MEDIUM_CAPACITY]
+        cmp     qword [r12 + CPU_FRAME_RSI], TMPDISK_INFO_SECTORS
+        je      .out
         shr     rax, 11
         jmp     .out
 .tmpdisk_list:
@@ -1619,6 +1712,20 @@ app_h_system:
         je      .denied
         mov     byte [rax + window_close], 1
         xor     eax, eax
+        jmp     .out
+.usb_host:
+        mov     rax,[r12 + CPU_FRAME_RSI]
+        cmp     rax,1
+        ja      .invalid
+        je      .secondary
+        call    xhci_status_snapshot
+        jmp     .host_status
+.secondary:
+        call    xhci2.xhci_status_snapshot
+.host_status:
+        test    al,al
+        jz      .missing
+        mov     [r12 + CPU_FRAME_RDX],rdx
         jmp     .out
 .invalid:
         mov     eax,APP_EINVAL
@@ -1652,6 +1759,7 @@ include '../drivers/audio/pc-speaker.inc'
 include '../drivers/audio/mpu401.inc'
 include '../drivers/audio/ac97.inc'
 include '../drivers/audio/hda.inc'
+include '../drivers/audio/hda-dp.inc'
 include '../drivers/audio/pcm-delay.inc'
 include '../drivers/audio/pcm-resample.inc'
 include '../drivers/audio/sb16.inc'

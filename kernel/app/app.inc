@@ -19,8 +19,8 @@
 ;;
 ;; While the program runs the desktop cursor drawing is suspended by
 ;; construction: POLL calls desktop_cursor_sync, which only mirrors the
-;; evidence counters when the coordinates did not move (no mouse event
-;; can arrive with the RTEs masked on the IBM leg), and the BLIT
+;; evidence counters when the coordinates did not move (the IBM leg
+;; skips the debugger mailbox), and the BLIT
 ;; rectangle covers the frozen cursor position, so nothing ever
 ;; save/restores over the program's direct framebuffer writes.
 ;;
@@ -89,7 +89,7 @@ end if
 
 ; ------------------------------------------------------------------
 ; copy user bytes into a kernel buffer, page by page through the
-; identity map; the caller validated the range first
+; kernel alias. The caller validated the range first.
 ; in
 ; rcx = user source VA, rdx = kernel destination VA, r8 = byte count
 ; out
@@ -122,7 +122,7 @@ end if
         and     edi, 0xFFF              ; offset inside the page
         mov     rbx, 0x1000
         sub     rbx, rdi                ; room left in the page
-        ; rec+48 already carries the page offset: the full identity
+        ; rec+48 already carries the page offset and the full kernel
         ; address of the source byte, never add the offset twice
         mov     rsi, [app_resolve_rec + 48]
         cmp     rbx, r14
@@ -471,16 +471,9 @@ end if
 
 ; ------------------------------------------------------------------
 ; syscall 3, POLL: sync the cursor first (the frozen semantics), then
-; Park for real input in the regular kernel. The diagnostic IBM leg
-; uses a bounded pause window with IF = 0, the GUI frame
-; precedent, because a gdbstub write cannot wake HLT. Interactive leg
-; (task 141 W1): the same bounded pause-spin shape inside the single
-; sti...cli window, LVT timer masked first, both device RTEs live only
-; inside the window and re-masked right after, so irq_test_ticks stays
-; frozen at 11. HLT is gone: a gdbstub key injection cannot wake it,
-; and with the LVT masked there is no other wake source. The spin
-; keeps the CPU runnable for the debugger while real keyboard/mouse
-; IRQs still land inside the bounded STI window (no resident window).
+; Runtime tasks yield. Smoke POLL uses a bounded pause because a
+; debugger write cannot wake HLT. Interactive POLL consumes one
+; monitor pointer event with interrupts disabled before the snapshot.
 ; rax = mouse_x | mouse_y<<16, rdx = buttons, r8d = tick snapshot
 ; In regular mode rdi = APP_POLL_CLIENT selects client coordinates,
 ; -1 outside the client, and APP_POLL_PRESS for a sampled left press.
@@ -511,12 +504,6 @@ if defined K64_RUNTIME
 else
         mov     dword [rax + APP_LAPIC_LVT_TIMER], APP_LVT_MASK
 end if
-        mov     ecx, APP_IOAPIC_IDX_KBD_LO
-        mov     edx, APP_RTE_KBD_LIVE
-        call    input_ioapic_write
-        mov     ecx, APP_IOAPIC_IDX_MOUSE_LO
-        mov     edx, APP_RTE_MOUSE_LIVE
-        call    input_ioapic_write
         sti
         mov     ecx, APP_IPOLL_CHUNK
 .ispin:
@@ -524,12 +511,7 @@ end if
         dec     ecx
         jnz     .ispin
         cli
-        mov     ecx, APP_IOAPIC_IDX_KBD_LO
-        mov     edx, APP_RTE_KBD_MASKED
-        call    input_ioapic_write
-        mov     ecx, APP_IOAPIC_IDX_MOUSE_LO
-        mov     edx, APP_RTE_MOUSE_MASKED
-        call    input_ioapic_write
+        call    input_test_pointer_poll
 end if
 .snapshot:
 if defined K64_RUNTIME
@@ -575,7 +557,7 @@ if defined K64_RUNTIME
         mov     rax, -1
         xor     edx, edx
 else
-        mov     rdx, [input_mouse_b1]
+        mov     rdx, [input_mouse_buttons]
         and     rdx, 7
         mov     r8, [irq_test_ticks]
 end if
@@ -751,7 +733,7 @@ end if
         test    rax, rax
         jz      .early_eio
 if defined K64_RUNTIME
-        cmp     rax, APP_NATIVE_CODE_SIZE
+        cmp     rax, MM_IMAGE_BYTES
         ja      .early_eio
 else
         cmp     rax, APP_USER_CODE_SIZE
@@ -761,16 +743,19 @@ end if
         ; Allocate only the image's pages plus the data domain. Preserve
         ; the original workspace base for all existing small programs.
 if defined K64_RUNTIME
+        mov     dword [rbp+task_image_mapped],0
         call    app_native_layout
 end if
         xor     r12d, r12d
 .alloc:
+if defined K64_RUNTIME
+        call    app_image_allocate
+        test    eax,eax
+        jnz     .enomem
+else
         call    pmm_alloc_page
         test    eax, eax
         jnz     .enomem
-if defined K64_RUNTIME
-        mov     [rbp + task_pages + r12*8], rdx
-else
         mov     [app_pages + r12*8], rdx
 end if
         inc     r12d
@@ -781,10 +766,8 @@ else
 end if
         jb      .alloc
         mov     [app_pages_held], r12
-        ; read the program straight into the code frames: the leaf
-        ; frames are pmm pages below 4 GiB, the identity address of a
-        ; frame IS its physical address, the fs core never sees a
-        ; user pointer
+        ; Read straight into the frames using supervisor aliases.
+        ; No user mapping has been published yet.
 if defined K64_RUNTIME
         lea     rcx, [rbp + task_path]
 else
@@ -808,7 +791,28 @@ end if
 .read_chunk:
         mov     ecx, r13d
 if defined K64_RUNTIME
-        mov     rdx, [rbp + task_pages + r12*8]
+        app_frame_slot rdx,rbp,r12,rax
+        mov     rdx,[rdx]
+        ; Batch adjacent kernel aliases, stopping at any physical
+        ; gap, a change of pool or EOF.
+        mov     r9,[app_image_size]
+        sub     r9,r14
+.read_run:
+        cmp     rbx,r9
+        jae     .read_ready
+        cmp     ebx,1024*1024
+        jae     .read_ready
+        lea     r10,[r12+1]
+        app_frame_slot r11,rbp,r10,rax
+        lea     rax,[rdx+rbx]
+        cmp     [r11],rax
+        jne     .read_ready
+        inc     r12d
+        add     ebx,MM_PAGE_SIZE
+        cmp     rbx,r9
+        cmova   rbx,r9
+        jmp     .read_run
+.read_ready:
 else
         mov     rdx, [app_pages + r12*8]
 end if
@@ -835,6 +839,8 @@ if defined K64_RUNTIME
         mov     rdx, [rbp + task_pages]
         cmp     byte [rbp + task_legacy], 0
         je      .check_packed
+        cmp     qword [app_image_size],APP_NATIVE_CODE_SIZE
+        ja      .bad_image
         ; Only the frozen diagnostic CHIP-8 image has no header. A native
         ; program installed at the same path still needs full validation.
         mov     rcx, APP_EXEC_MAGIC
@@ -854,8 +860,16 @@ if defined K64_RUNTIME
         mov     rcx, APP_EXEC_MAGIC
         cmp     [rdx], rcx
         jne     .bad_image
-        test    qword [rdx + 16], not (APP_EXEC_LONG_ARGUMENTS or PROCESS_IMAGE_IMPORTS)
+        test    qword [rdx + 16], not (APP_EXEC_LONG_ARGUMENTS or PROCESS_IMAGE_IMPORTS or PROCESS_IMAGE_SEGMENTS)
         jnz     .bad_image
+        test    byte [rdx+16],PROCESS_IMAGE_SEGMENTS
+        jz      .small_header
+        call    app_image_segments
+        jc      .bad_image
+        jmp     .argument_limit
+.small_header:
+        cmp     qword [app_image_size],APP_NATIVE_CODE_SIZE
+        ja      .bad_image
         mov     ecx, APP_EXEC_HEADER_SIZE
         test    byte [rdx + 16], PROCESS_IMAGE_IMPORTS
         jz      .header_size
@@ -869,6 +883,7 @@ if defined K64_RUNTIME
         cmp     rcx, [app_image_size]
         jae     .bad_image
         add     rax, rcx
+.argument_limit:
         test    byte [rdx + 16],APP_EXEC_LONG_ARGUMENTS
         jnz     .save_entry
 .short_argument:
@@ -883,21 +898,36 @@ if defined K64_RUNTIME
 end if
         xor     r12d, r12d
 .code_loop:
+if defined K64_RUNTIME
+        mov     rcx,[rbp+task_image_base]
+else
         mov     rcx, APP_USER_CODE_BASE
+end if
         mov     eax, r12d
         shl     rax, 12
         add     rcx, rax
 if defined K64_RUNTIME
-        mov     rdx, [rbp + task_pages + r12*8]
+        app_frame_slot rdx,rbp,r12,rax
+        mov     rdx,[rdx]
 else
         mov     rdx, [app_pages + r12*8]
 end if
         mov     r8, MM_MAP_US
+if defined K64_RUNTIME
+        app_frame_physical rdx
+        mov     eax,r12d
+        shl     eax,MM_PAGE_SHIFT
+        cmp     eax,[rbp+task_rx_bytes]
+        jb      .map_image
+        bts     r8,63
+.map_image:
+end if
         call    vmm_map_user_page
         test    eax, eax
         jnz     .fail
         inc     r12d
 if defined K64_RUNTIME
+        mov     [rbp+task_image_mapped],r12d
         cmp     r12d,r13d
 else
         cmp     r12d,APP_LOAD_CODE_PAGES
@@ -914,7 +944,9 @@ end if
         add     rcx, rax
 if defined K64_RUNTIME
         lea     eax,[r13+r12]
-        mov     rdx,[rbp+task_pages+rax*8]
+        app_frame_slot rdx,rbp,rax,r8
+        mov     rdx,[rdx]
+        app_frame_physical rdx
 else
         mov     rdx, [app_pages + APP_CODE_PAGES*8 + r12*8]
 end if
@@ -923,22 +955,38 @@ end if
         test    eax, eax
         jnz     .fail
         inc     r12d
+if defined K64_RUNTIME
+        lea     eax,[r13+r12]
+        mov     [rbp+task_image_mapped],eax
+end if
         cmp     r12d, APP_DATA_PAGES
         jb      .data_loop
-        ; the frozen budget: exactly one PD and two PTs were published
+        ; Compact images use one PD and two PTs. Segmented images
+        ; additionally account for each group of 512 image pages.
         mov     rax, [mm_vmm_state + MM_VMM_STATE.table_allocs]
         sub     rax, [app_table_base]
         mov     [app_table_delta], rax
+if defined K64_RUNTIME
+        cmp     eax,[rbp+task_launch_tables]
+else
         cmp     rax, APP_TABLE_BUDGET
+end if
         jne     .fail_eio
 if defined K64_RUNTIME
         cmp     byte [rbp + task_legacy], 0
         jne     .linked
         mov     rcx, [rbp + task_pages]
         test    byte [rcx + 16], PROCESS_IMAGE_IMPORTS
-        jz      .linked
+        jz      .globals
         call    app_link_executable
         test    eax, eax
+        jnz     .fail
+.globals:
+        mov     rcx,[rbp+task_pages]
+        test    byte [rcx+16],PROCESS_IMAGE_SEGMENTS
+        jz      .linked
+        call    app_image_globals
+        test    eax,eax
         jnz     .fail
 .linked:
 end if
@@ -1172,6 +1220,12 @@ if defined K64_RUNTIME
         call    app_block_release_all
         test    eax, eax
         jnz     .teardown_eio
+        lea     rsi,[rbp+task_global_pages]
+        mov     rdi,MM_GLOBAL_BASE
+        xor     ecx,ecx
+        call    app_region_release
+        test    eax,eax
+        jnz     .teardown_eio
         ; Other tasks can allocate and free tables between this task's
         ; launch and exit. Check the attached subtree in isolation.
         ; The optional heap has its own PTs. Shrink it first, then account
@@ -1191,12 +1245,11 @@ if defined K64_RUNTIME
         test    eax, eax
         jnz     .teardown_eio
 end if
-        ; release every leaf mapping; ENOENT is tolerated so the
-        ; partial allocation and partial map failure paths share the
-        ; same loop, exactly the fsys W3 discipline
+        ; A rejected header has no valid base yet. Only walk the prefix
+        ; actually installed by the code and data loops.
 if defined K64_RUNTIME
         mov     r13d,[rbp+task_code_pages]
-        lea     r14d,[r13+APP_DATA_PAGES]
+        mov     r14d,[rbp+task_image_mapped]
 end if
         xor     r12d, r12d
 .unmap_loop:
@@ -1224,7 +1277,11 @@ end if
         add     rcx, rax
         jmp     .unmap_call
 .code_va:
+if defined K64_RUNTIME
+        mov     rcx,[rbp+task_image_base]
+else
         mov     rcx, APP_USER_CODE_BASE
+end if
         mov     eax, r12d
         shl     rax, 12
         add     rcx, rax
@@ -1240,8 +1297,7 @@ end if
 .unmapped:
 if defined K64_RUNTIME
         mov     rax, [rbp + task_low_pdpt]
-        cmp     qword [rax + MM_USER_PDPT_INDEX * 8], 0
-        jne     .teardown_eio
+        mm_check_private_empty rax, .teardown_eio
 else
         ; the net table count must be back at the snapshot baseline
         mov     rax, [mm_vmm_state + MM_VMM_STATE.table_allocs]
@@ -1257,7 +1313,7 @@ end if
 if defined K64_RUNTIME
         test    r15d, r15d
         jnz     .free_frames
-        cmp     rax, APP_TABLE_BUDGET
+        cmp     eax,[rbp+task_launch_tables]
         je      .free_frames
         mov     r15d, APP_EIO
 .free_frames:
@@ -1268,21 +1324,24 @@ end if
         cmp     r12, [app_pages_held]
         jae     .freed
 if defined K64_RUNTIME
-        mov     rcx, [rbp + task_pages + r12*8]
+        call    app_image_free
+        test    eax,eax
+        jnz     .teardown_eio
 else
         mov     rcx, [app_pages + r12*8]
-end if
         call    pmm_free_page
         test    eax, eax
         jnz     .teardown_eio
-if defined K64_RUNTIME
-        mov     qword [rbp + task_pages + r12*8], 0
-else
         mov     qword [app_pages + r12*8], 0
 end if
         inc     r12d
         jmp     .free_loop
 .freed:
+if defined K64_RUNTIME
+        call    app_image_drop_index
+        test    eax,eax
+        jnz     .teardown_eio
+end if
         mov     qword [app_pages_held], 0
         ; restore the desktop base, echo and cursor
 if ~ defined K64_RUNTIME

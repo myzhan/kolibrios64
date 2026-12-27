@@ -30,19 +30,14 @@
 ;; The module calls the fs kernel API, mm_vmm_resolve/vmm_map_user_page/
 ;; vmm_unmap_user_page/pmm_alloc_page/pmm_free_page, the cpu syscall and
 ;; fault registration plus cpu_set_rsp0, the video primitives,
-;; desktop_cursor_sync/desktop_cursor_place and input_ioapic_write, and
+;; desktop_cursor_sync/desktop_cursor_place, and
 ;; reads the public input/irq/desktop/video evidence labels. It never
 ;; panics and never changes the fs/blk/desktop internals. The frozen
 ;; fs/blk sector counters are snapshotted and restored exactly like the
 ;; fsys probe, so the QEMU judge keeps reading the M1/M2 finals.
 ;;
-;; STI ownership: the IBM leg (app_interactive = 0) parks POLL in a
-;; bounded pause window with IF = 0, the GUI frame precedent, because a
-;; gdbstub memory write cannot wake HLT. Only the interactive leg
-;; (after the Enter make) executes the frozen "one sti;hlt;cli" POLL
-;; semantics, always with the LAPIC LVT timer masked first and the two
-;; device RTEs re-masked right after, so irq_test_ticks stays 11.
-;;
+;; The smoke debugger can write a pointer request while POLL spins.
+;; Both diagnostic paths leave the LAPIC timer masked.
 
 ; ------------------------------------------------------------------
 ; syscall numbers, frozen APP-v1 set (user/chip8/api.inc mirror)
@@ -145,7 +140,7 @@ APP_POLL_CHUNK = 0x2000000
 ; wake source). 0x40000 pauses ~= 12 ms nominal round on real hardware
 ; (~140 cycles/pause at 3 GHz), so the user fixed budget of
 ; IPS_PER_TICK = 5 instructions per wake runs at ~417 ips, the ~500
-; ips order. The LVT/RTE caliber and irq_test_ticks = 11 are untouched.
+; ips order. The LVT mask and irq_test_ticks = 11 are untouched.
 APP_IPOLL_CHUNK = 0x40000
 
 ; ------------------------------------------------------------------
@@ -155,12 +150,6 @@ APP_IPOLL_CHUNK = 0x40000
 APP_LAPIC_VA        = 0xFFFFC00002000000
 APP_LAPIC_LVT_TIMER = 0x320
 APP_LVT_MASK        = 0x10000
-APP_IOAPIC_IDX_KBD_LO   = 0x12
-APP_IOAPIC_IDX_MOUSE_LO = 0x28
-APP_RTE_KBD_MASKED   = 0x10021
-APP_RTE_MOUSE_MASKED = 0x1002C
-APP_RTE_KBD_LIVE     = 0x21
-APP_RTE_MOUSE_LIVE   = 0x2C
 
 ; the echo first line save rectangle: (16,64) origin, the full 1008
 ; pixel text width, one 16 pixel font row; the launch gate refuses a

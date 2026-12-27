@@ -34,7 +34,7 @@ app_ring_alloc:
         mov     [r13], edi
         xor     esi, esi
 .next:
-        call    pmm_alloc_page
+        call    pmm_alloc_user
         test    eax, eax
         jnz     .rollback
         mov     r15, rdx
@@ -59,7 +59,7 @@ app_ring_alloc:
         jmp     app_h_process.out
 .unused:
         mov     rcx, r15
-        call    pmm_free_page
+        call    pmm_free_user
 .rollback:
         call    app_ring_release
         test    eax, eax
@@ -111,7 +111,7 @@ app_ring_release:
         test    r12b, 1
         jnz     .next
         mov     rcx, r15
-        call    pmm_free_page
+        call    pmm_free_user
         test    eax, eax
         jz      .next
 .io:

@@ -32,7 +32,7 @@ app_shared_open:
         test    rdi, rdi
         jz      .nomem
         mov     r13, rdi
-        call    pmm_alloc_page
+        call    pmm_alloc_user
         test    eax, eax
         jnz     .nomem
         mov     [r13 + APP_SHARED_PHYS], rdx
@@ -61,7 +61,7 @@ app_shared_open:
         cmp     qword [r13 + APP_SHARED_KEY], 0
         jne     .status
         mov     rcx, [r13 + APP_SHARED_PHYS]
-        call    pmm_free_page
+        call    pmm_free_user
         test    eax, eax
         jnz     app_h_process.signed
 .status:
@@ -107,7 +107,7 @@ app_shared_unmap:
         mov     qword [r13 + APP_SHARED_KEY], 0
         mov     rcx, [r13 + APP_SHARED_PHYS]
         mov     qword [r13 + APP_SHARED_PHYS], 0
-        call    pmm_free_page
+        call    pmm_free_user
         jmp     .out
 .ok:
         xor     eax, eax

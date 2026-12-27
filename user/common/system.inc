@@ -1,5 +1,16 @@
 ; K64 native system services.
 SYS_SYSTEM = 13
+; RSI = xHCI controller index (0 or 1). RDX = device:vendor.
+; RAX bytes low to high = init stage, online, root ports, powered,
+; connected, overcurrent, HID mask (keyboard 1, pointer 2).
+SYSTEM_USB_HOST_STATUS = 217
+; Snapshot after PCM initialization. EAX codec vendor:device, EDX bytes
+; primary pin, headphone pin, additional line pin, automatic route mask.
+; R8 codec address. No widgets are queried or reset by this operation.
+SYSTEM_HDA_INFO = 219
+; RSI 0 query, 1 mirror PCM to DisplayPort, 2 stop mirroring.
+; EAX 0 off, 1 waiting, 2 syncing, 3 on, 4 incompatible EDID, 5 codec error.
+SYSTEM_HDA_DP = 220
 SYSTEM_DATE = 0
 SYSTEM_PROCESSES = 1
 SYSTEM_TERMINATE = 2
@@ -8,7 +19,7 @@ SYSTEM_WORKSPACE = 36            ; RSI = minimum bytes, RAX = private RW/NX base
 WORKSPACE_MAX_BYTES = 0x1f0000  ; upper limit, reduced for executables larger than 64 KiB
 
 SYSTEM_HEAP_RESIZE = 57        ; RSI bytes (0 releases), returns stable private RW/NX base
-HEAP_MAX_BYTES = 64 * 1024 * 1024
+HEAP_MAX_BYTES = 1024 * 1024 * 1024
 
 SYSTEM_POWER = 43              ; RSI = POWER_OFF or POWER_RESTART
 POWER_OFF = 2
@@ -60,6 +71,8 @@ PCM_CAPTURE_BYTES = 4096
 SYSTEM_PCM_WRITE = 61          ; 48 kHz signed LE16, RSI=buffer, RDX=bytes, R10=1 or 2 channels
 SYSTEM_NOTIFY = 63             ; RSI: 1..120 single-line CP866 bytes, RDX: length, R10: icon 0..11
 SYSTEM_PCM_PENDING = 62        ; unconsumed buffers, ENOENT without hardware, EBUSY for other owner
+                                ; RDX on success = recommended queue depth in 1024-frame blocks
+SYSTEM_PCM_POSITION = 215      ; completed stereo frames in current DMA block, 0 when idle
 
 SYSTEM_CPU_TCTL = 64           ; RAX = AMD node 0 Tctl in millidegrees, ENOENT if unavailable
 ; RSI = index below SYSTEM_CPU_ONLINE's discovered count. RDX = APIC ID.
@@ -83,6 +96,7 @@ RAM_INFO_LARGEST_FREE = 56
 RAM_INFO_LARGEST_ALLOC = 64
 RAM_INFO_SIZE = 72
 SYSTEM_TASK_SWITCHES = 143     ; RAX = BSP and AP thread dispatches since boot (68.0)
+SYSTEM_HIGH_MEMORY = 221       ; RAX/RDX managed/free bytes backed by physical frames >= 4 GiB
 SYSTEM_MEMORY = 85             ; RAX = managed physical bytes, RDX = free bytes
 SYSTEM_PROCESS_DETAILS = 86    ; like SYSTEM_PROCESSES, using extended records
 SYSTEM_PROCESS_RUNTIME = 91    ; records plus RDX clock, R8 total scheduler cycles, R9 online CPUs

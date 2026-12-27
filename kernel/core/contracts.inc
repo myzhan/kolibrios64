@@ -419,7 +419,16 @@ end if
 if K64_RAMDISK_CHUNK_BYTES <> MM_RAMDISK_CHUNK_BYTES | BLK_RAMDISK_CHUNK_BYTES <> MM_RAMDISK_CHUNK_BYTES
         err 'RAM disk chunk sizes must agree across EFI, MM and BLK'
 end if
-if K64_RAMDISK_SPLIT_BYTES + MM_BOOTINFO_RESERVED_QWORDS*K64_RAMDISK_CHUNK_BYTES <> K64_BOOT_RAMDISK_MAX
+if K64_RAMDISK_SMALL_LIMIT <> MM_RAMDISK_SMALL_LIMIT | K64_RAMDISK_SMALL_LIMIT <> BLK_RAMDISK_SMALL_LIMIT
+        err 'RAM disk tail layout threshold differs between loader and kernel'
+end if
+if K64_RAMDISK_LARGE_CHUNK <> MM_RAMDISK_LARGE_CHUNK | K64_RAMDISK_LARGE_CHUNK <> BLK_RAMDISK_LARGE_CHUNK
+        err 'Large RAM disk chunk sizes must agree across EFI, MM and BLK'
+end if
+if K64_RAMDISK_SPLIT_BYTES + MM_BOOTINFO_RESERVED_QWORDS*K64_RAMDISK_CHUNK_BYTES <> K64_RAMDISK_SMALL_LIMIT
+        err 'RAM disk legacy split layout has the wrong capacity'
+end if
+if K64_RAMDISK_SPLIT_BYTES + MM_BOOTINFO_RESERVED_QWORDS*K64_RAMDISK_LARGE_CHUNK <> K64_BOOT_RAMDISK_MAX
         err 'RAM disk tail table must cover the full loader limit'
 end if
 if K64_RAMDISK_SPLIT_BYTES <> MM_RAMDISK_SPLIT_BYTES | BLK_RAMDISK_SPLIT_BYTES <> MM_RAMDISK_SPLIT_BYTES | BLK_BOOTINFO_INITRAMFS_TAIL_ADDR <> MM_BOOTINFO.initramfs_tail_addr
@@ -741,113 +750,26 @@ if K64_VIDEO_ST_RECT_X <> (K64_VIDEO_ST_WIDTH - K64_VIDEO_ST_RECT_W) / 2 | K64_V
 end if
 
 ; ------------------------------------------------------------------
-; IRQ-v2: the shared K64_* spelling of the input layer contract and
-; the three copy comparison against the private IRQ_*/INPUT_*/MM_*
-; values. Appended by task 89; every assertion above stays untouched.
-; Pure constant math, zero bytes emitted.
-;
-; The input stage runs AFTER core_selftest (like the GUI stage), so
-; the IOAPIC page table never enters the leg 7 baseline and
-; K64_CORE_ACCOUNT_TABLES stays frozen at three.
-;
-; Handler contract: irq_dispatch calls input_keyboard_irq /
-; input_mouse_irq with RCX = frame; both are leaves (IF = 0, caller
-; saved registers only, no heap, no serial, no unbounded wait) and
-; never write the LAPIC EOI: the dispatch .input_eoi site owns it.
-; The input module contains zero STI instructions; its self test
-; windows go through the exported irq_sti_wait.
-; ------------------------------------------------------------------
-
-K64_IRQ_VEC_KEYBOARD = 0x21
-K64_IRQ_VEC_MOUSE    = 0x2C
+; Shared input layout, platform mapping and diagnostic events.
 K64_MMIO_IOAPIC_VA   = 0xFFFFC00003000000
 K64_IOAPIC_PA        = 0xFEC00000
 
-K64_INPUT_RTE_KBD_MASKED   = 0x10021
-K64_INPUT_RTE_MOUSE_MASKED = 0x1002C
-K64_INPUT_IOAPIC_IDX_KBD_LO   = 0x10 + 2 * 1
-K64_INPUT_IOAPIC_IDX_KBD_HI   = 0x10 + 2 * 1 + 1
-K64_INPUT_IOAPIC_IDX_MOUSE_LO = 0x10 + 2 * 12
-K64_INPUT_IOAPIC_IDX_MOUSE_HI = 0x10 + 2 * 12 + 1
-K64_INPUT_CCB_SET          = 0x43
-K64_INPUT_CCB_CLEAR        = 0x30
 K64_INPUT_KBD_CAP          = 120
-K64_INPUT_ACK_RETRY        = 5
 K64_INPUT_STAGE_DONE       = 6
 K64_INPUT_ST_KBD_FINAL     = 2
 K64_INPUT_ST_MOUSE_FINAL   = 3
-; ticks final is DETERMINISTIC, not observed: the IRQ-v1 exit value 10
-; plus exactly one tick of the masked-oneshot leg. Under either QEMU
-; masked-expiry behavior the count is exact: (a) expiry discarded ->
-; unmask + re-arm delivers one tick; (b) expiry latched in IRR -> the
-; unmask delivers the phantom as tick 11, the mode-0 wait exits within
-; a few instructions and masks the LVT long before the re-armed 10 ms
-; countdown could deliver a 12th. kbd = 2 is the make+break of sendkey
-; a (sendkey b is fully drained under the mask); mouse = 3 is move +
-; press + release with the release gated on mouse_count >= 2 so QEMU
-; cannot coalesce press+release.
 K64_INPUT_TICKS_BASE       = 10
 K64_INPUT_TICKS_FINAL      = 11
-
-; the mouse packet facts and the DERIVED move byte 1: sync plus the
-; sign bit of every negative delta (QEMU sets bit 5 for the negative
-; PS/2 Y, measured 0x28 for mouse_move 5 3 in the task 89 experiment)
-K64_INPUT_MOUSE_SYNC   = 0x08
-K64_INPUT_MOUSE_SIGN_X = 0x10
-K64_INPUT_MOUSE_SIGN_Y = 0x20
 K64_INPUT_ST_MOUSE_DX  = 5
 K64_INPUT_ST_MOUSE_DY  = -3
-K64_INPUT_ST_MOUSE_B1 = K64_INPUT_MOUSE_SYNC
-if K64_INPUT_ST_MOUSE_DX < 0
-        K64_INPUT_ST_MOUSE_B1 = K64_INPUT_ST_MOUSE_B1 or K64_INPUT_MOUSE_SIGN_X
-end if
-if K64_INPUT_ST_MOUSE_DY < 0
-        K64_INPUT_ST_MOUSE_B1 = K64_INPUT_ST_MOUSE_B1 or K64_INPUT_MOUSE_SIGN_Y
-end if
-
-; frozen release-packet verdict semantics: the last-packet assertion
-; masks the two byte-1 sign bits out (0xFFFFCF keeps sync/buttons and
-; both delta bytes exact). A sign bit on a zero delta carries no
-; information and must not fail the leg; the mask must never be
-; widened, dropping sync/button/delta bits would weaken the gate.
-K64_INPUT_MOUSE_B1_MASK = 0xFF and not (K64_INPUT_MOUSE_SIGN_X or K64_INPUT_MOUSE_SIGN_Y)
-K64_INPUT_ST_MOUSE_LAST_MASK = (0xFF shl 16) or (0xFF shl 8) or K64_INPUT_MOUSE_B1_MASK
-
-if K64_IRQ_VEC_KEYBOARD <> IRQ_VEC_KEYBOARD | K64_IRQ_VEC_KEYBOARD <> INPUT_VEC_KEYBOARD
-        err 'keyboard vector disagrees with the IRQ/INPUT copies'
-end if
-if K64_IRQ_VEC_MOUSE <> IRQ_VEC_MOUSE | K64_IRQ_VEC_MOUSE <> INPUT_VEC_MOUSE
-        err 'mouse vector disagrees with the IRQ/INPUT copies'
-end if
 if K64_MMIO_IOAPIC_VA <> MM_MMIO_IOAPIC_VA | K64_MMIO_IOAPIC_VA <> INPUT_IOAPIC_VA
         err 'IOAPIC MMIO VA disagrees with the MM/INPUT copies'
 end if
 if K64_IOAPIC_PA <> INPUT_IOAPIC_PA
         err 'IOAPIC physical base disagrees with the INPUT copy'
 end if
-if K64_INPUT_RTE_KBD_MASKED <> INPUT_RTE_KBD_MASKED | K64_INPUT_RTE_MOUSE_MASKED <> INPUT_RTE_MOUSE_MASKED
-        err 'masked RTE values disagree with the INPUT copy'
-end if
-if K64_INPUT_RTE_KBD_MASKED <> (K64_IRQ_LVT_MASK or K64_IRQ_VEC_KEYBOARD)
-        err 'the keyboard RTE is the shared mask bit plus the frozen vector'
-end if
-if K64_INPUT_RTE_MOUSE_MASKED <> (K64_IRQ_LVT_MASK or K64_IRQ_VEC_MOUSE)
-        err 'the mouse RTE is the shared mask bit plus the frozen vector'
-end if
-if K64_INPUT_IOAPIC_IDX_KBD_LO <> INPUT_IOAPIC_IDX_KBD_LO | K64_INPUT_IOAPIC_IDX_KBD_HI <> INPUT_IOAPIC_IDX_KBD_HI
-        err 'pin 1 RTE indices disagree with the INPUT copy'
-end if
-if K64_INPUT_IOAPIC_IDX_MOUSE_LO <> INPUT_IOAPIC_IDX_MOUSE_LO | K64_INPUT_IOAPIC_IDX_MOUSE_HI <> INPUT_IOAPIC_IDX_MOUSE_HI
-        err 'pin 12 RTE indices disagree with the INPUT copy'
-end if
-if K64_INPUT_IOAPIC_IDX_KBD_LO <> 0x12 | K64_INPUT_IOAPIC_IDX_MOUSE_LO <> 0x28
-        err 'the RTE indices derive from the pins: 0x10+2*1 and 0x10+2*12'
-end if
-if K64_INPUT_CCB_SET <> INPUT_CCB_SET | K64_INPUT_CCB_CLEAR <> INPUT_CCB_CLEAR
-        err 'CCB bring-up bits disagree with the INPUT copy'
-end if
-if K64_INPUT_KBD_CAP <> INPUT_KBD_CAP | K64_INPUT_ACK_RETRY <> INPUT_ACK_RETRY
-        err 'buffer cap / resend cap disagree with the INPUT copy'
+if K64_INPUT_KBD_CAP <> INPUT_KBD_CAP
+        err 'key queue capacity mismatch'
 end if
 if K64_INPUT_STAGE_DONE <> INPUT_STAGE_DONE
         err 'handshake end stage disagrees with the INPUT copy'
@@ -855,23 +777,8 @@ end if
 if K64_INPUT_ST_KBD_FINAL <> INPUT_ST_KBD_FINAL | K64_INPUT_ST_MOUSE_FINAL <> INPUT_ST_MOUSE_FINAL
         err 'frozen final counts disagree with the INPUT copy'
 end if
-if K64_INPUT_MOUSE_SYNC <> INPUT_MOUSE_SYNC | K64_INPUT_MOUSE_SIGN_X <> INPUT_MOUSE_SIGN_X | K64_INPUT_MOUSE_SIGN_Y <> INPUT_MOUSE_SIGN_Y
-        err 'mouse packet bit facts disagree with the INPUT copy'
-end if
 if K64_INPUT_ST_MOUSE_DX <> INPUT_ST_MOUSE_DX | K64_INPUT_ST_MOUSE_DY <> INPUT_ST_MOUSE_DY
         err 'the frozen injection deltas disagree with the INPUT copy'
-end if
-if K64_INPUT_ST_MOUSE_B1 <> INPUT_ST_MOUSE_B1
-        err 'the derived move byte 1 disagrees with the INPUT copy'
-end if
-if K64_INPUT_ST_MOUSE_B1 <> 0x28
-        err 'the derived move byte 1 must match the measured QEMU packet'
-end if
-if K64_INPUT_MOUSE_B1_MASK <> INPUT_MOUSE_B1_MASK | K64_INPUT_ST_MOUSE_LAST_MASK <> INPUT_ST_MOUSE_LAST_MASK
-        err 'the release packet masks disagree with the INPUT copy'
-end if
-if K64_INPUT_MOUSE_B1_MASK <> 0xCF | K64_INPUT_ST_MOUSE_LAST_MASK <> 0xFFFFCF
-        err 'the release mask keeps sync/buttons/deltas, drops only the sign bits'
 end if
 if K64_INPUT_TICKS_BASE <> IRQ_ST_FINAL_N | K64_INPUT_TICKS_BASE <> INPUT_IRQ_TICKS_BASE
         err 'the input timer leg starts from the frozen IRQ-v1 exit count'
@@ -893,9 +800,6 @@ if INPUT_PAGE_SIZE <> K64_PAGE_SIZE | INPUT_DATA_ALIGN <> K64_DATA_ALIGN
 end if
 if INPUT_PUTS_MAX <> CPU_PUTS_MAX | INPUT_PUTHEX_DIGITS <> CPU_PUTHEX_DIGITS
         err 'input console caps disagree with the CPU copy'
-end if
-if INPUT_VEC_KEYBOARD < CPU_IRQ_VECTOR_MIN | INPUT_VEC_MOUSE < CPU_IRQ_VECTOR_MIN
-        err 'the input vectors must sit inside the CPU asynchronous window'
 end if
 if INPUT_LAPIC_VA <> K64_MMIO_LAPIC_VA | INPUT_LAPIC_LVT_TIMER <> K64_LAPIC_LVT_TIMER
         err 'the input private LAPIC copies disagree with the shared contract'
@@ -1144,18 +1048,6 @@ end if
 ; the private IRQ/INPUT copies the shell consumes
 if DESKTOP_LAPIC_VA <> K64_MMIO_LAPIC_VA | DESKTOP_LAPIC_LVT_TIMER <> K64_LAPIC_LVT_TIMER | DESKTOP_LVT_MASK <> K64_IRQ_LVT_MASK
         err 'the desktop private LAPIC copies disagree with the shared contract'
-end if
-if DESKTOP_IOAPIC_IDX_KBD_LO <> K64_INPUT_IOAPIC_IDX_KBD_LO | DESKTOP_IOAPIC_IDX_MOUSE_LO <> K64_INPUT_IOAPIC_IDX_MOUSE_LO
-        err 'the desktop RTE indices disagree with the shared input contract'
-end if
-if DESKTOP_VEC_KEYBOARD <> K64_IRQ_VEC_KEYBOARD | DESKTOP_VEC_MOUSE <> K64_IRQ_VEC_MOUSE
-        err 'the desktop vectors disagree with the shared IRQ contract'
-end if
-if DESKTOP_RTE_KBD_MASKED <> K64_INPUT_RTE_KBD_MASKED | DESKTOP_RTE_MOUSE_MASKED <> K64_INPUT_RTE_MOUSE_MASKED
-        err 'the desktop masked RTEs disagree with the shared input contract'
-end if
-if DESKTOP_RTE_KBD_LIVE <> K64_IRQ_VEC_KEYBOARD | DESKTOP_RTE_MOUSE_LIVE <> K64_IRQ_VEC_MOUSE
-        err 'the live RTEs are the frozen vectors'
 end if
 if DESKTOP_SCREEN_W <> K64_VIDEO_ST_WIDTH | DESKTOP_SCREEN_H <> K64_VIDEO_ST_HEIGHT
         err 'the desktop geometry is the frozen video reference'
@@ -2023,13 +1915,11 @@ end if
 
 ; ---------------- task 115 adjudications, frozen semantics ----------------
 ;
-; A1 POLL wake split: the IBM leg (app_interactive = 0) parks POLL in a
-; bounded pause window with IF = 0, the GUI frame precedent, because a
-; gdbstub memory write cannot wake HLT. Only the interactive leg (after
-; the Enter make) executes the frozen "one sti;hlt;cli" POLL semantics,
-; always LAPIC LVT timer masked first and both device RTEs re-masked
-; right after, so irq_test_ticks stays 11 and the 13 marker counters
-; keep their frozen finals. The app never unmasks the LVT timer.
+; A1 POLL wake split
+; The IBM diagnostic spins with IF = 0 for APP_POLL_CHUNK iterations.
+; Interactive diagnostics open the bounded interrupt window in A8 and
+; then poll for pointer input. Both keep the LAPIC timer masked and
+; irq_test_ticks at 11. Runtime POLL yields to the task scheduler.
 ;
 ; A2 exit handshake: the host screendumps the game frame at IBM_READY
 ; (first successful BLIT), then writes EXIT_REQ. When the key queue is
@@ -2081,12 +1971,7 @@ end if
 ; pause spin of APP_IPOLL_CHUNK iterations inside the single sti...cli
 ; window, replacing sti;hlt;cli. A gdbstub key injection cannot wake
 ; HLT and the masked LVT leaves no other wake source; the spin keeps
-; the CPU runnable for the debugger while real keyboard/mouse IRQs
-; still land inside the bounded window. The A1 IRQ caliber is
-; untouched: LVT timer masked first, both device RTEs live only inside
-; the window and re-masked right after, irq_test_ticks stays 11, the
-; 13 marker counters keep their frozen finals, and there is still
-; exactly one STI owner in the module (no resident interrupt window).
+; the CPU runnable for the debugger. The LAPIC timer remains masked.
 ; The IBM leg park stays the IF = 0 APP_POLL_CHUNK pause window.
 
 K64_APP_IPOLL_CHUNK     = 0x40000

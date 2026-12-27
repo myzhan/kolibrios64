@@ -178,7 +178,7 @@ app_clipboard_push_encoded:
         lea     r15,[rbp+clip_page]     ; location to publish the next link
         mov     qword [r15],0
 .page:
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax,eax
         jnz     .exhausted
         mov     [r15],rdx
@@ -345,7 +345,7 @@ app_clip_free_chain:
         test    rcx,rcx
         jz      .out
         mov     rbx,[rcx]
-        call    pmm_free_page
+        call    pmm_free_alias
         test    eax,eax
         jnz     .out
         mov     rcx,rbx

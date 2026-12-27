@@ -36,7 +36,7 @@ app_h_workspace:
         mov     r14d,[rsi]
         cmp     r14d,r12d
         jae     .success
-        call    pmm_alloc_page
+        call    pmm_alloc_user
         test    eax,eax
         jnz     .rollback
         mov     r15,rdx
@@ -51,7 +51,7 @@ app_h_workspace:
         jmp     .grow
 .free:
         mov     rcx,r15
-        call    pmm_free_page
+        call    pmm_free_user
 .rollback:
         mov     ecx,r13d
         call    app_region_release
@@ -115,7 +115,7 @@ app_region_release_frames:
         call    app_library_cache_release
         jmp     .released
 .free_private:
-        call    pmm_free_page
+        call    pmm_free_user
 .released:
         test    eax,eax
         jnz     .out

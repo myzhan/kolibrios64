@@ -196,7 +196,7 @@ assert $-.offsets = CHILD_CONTEXT_BYTES/8
 
 ; The owner check in child_control has already excluded detached tasks.
 ; Supervised tasks execute locally. Their mappings cannot change while
-; stopped. Read through the identity map only after checking effective U/S.
+; stopped. Read through the supervisor alias only after checking effective U/S.
 app_child_read:
         cmp     byte [rax+task_debug_state],APP_DEBUG_STOPPED
         jne     app_h_process.busy
@@ -231,10 +231,11 @@ app_child_read:
         jne     .end
         cmp     qword [app_resolve_rec+24],1
         jne     .end
-        mov     rsi,[app_resolve_rec+48]
-        mov     rax,MM_PHYS_LIMIT
-        cmp     rsi,rax
-        jae     .end
+        mov     rcx,[app_resolve_rec+48]
+        call    mm_user_alias
+        mov     rsi,rcx
+        test    rsi,rsi
+        jz      .end
         mov     ecx,r14d
         and     ecx,MM_PAGE_SIZE-1
         mov     eax,MM_PAGE_SIZE

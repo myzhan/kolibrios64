@@ -40,6 +40,16 @@ PROCESS_ARGUMENT_BYTES = 4096
 PROCESS_IMAGE_IMPORTS = 2
 PROCESS_IMAGE_IMPORT_HEADER = 40
 
+; Extended K64APP01 header. Keep +24..+39 for imports (zero without
+; imports). At +40, +44 store u32 page-aligned RX bytes and total RW
+; bytes including BSS. Entry and patch offsets are file-relative.
+; The file tail after RX is immutable NX initialization data. The loader
+; copies it into the zeroed writable region after resolving imports.
+PROCESS_IMAGE_SEGMENTS = 4
+PROCESS_IMAGE_SEGMENT_HEADER = 48
+PROCESS_IMAGE_RX_BASE = 0x400000000
+PROCESS_IMAGE_RW_BASE = 0x408000000
+
 ; Native thread mailboxes are independent of process operations 6 and 7.
 ; TIDs identify one lifetime, including when the same stack slot is reused.
 ; Slot 0 is the initial thread. Default stacks are private 16 KiB
@@ -111,6 +121,10 @@ PROCESS_RING_MAX_BYTES = 64 * 1024 * 1024
 ; of SYSTEM_HEAP_RESIZE. ALLOC and RESIZE return a page-aligned RW/NX
 ; base or a negative error. Failed growth retains the old allocation.
 PROCESS_HEAP_INIT = 47
+; Reserve a private range without backing frames. Data access or a
+; syscall buffer touch commits zero pages. FREE and RESIZE use the same
+; exact base as ALLOC. A later fault can fail under memory pressure.
+PROCESS_BLOCK_RESERVE = 92      ; RSI = nonzero bytes
 PROCESS_BLOCK_ALLOC = 48        ; RSI = nonzero bytes
 PROCESS_BLOCK_FREE = 49         ; RSI = exact block base, returns 0 on success
 ; Original 68.26. RSI = block base, RDX = offset rounded down to a page,
@@ -123,7 +137,9 @@ PROCESS_BLOCK_RESIZE = 50       ; RSI = base (0 allocates), RDX = bytes (0 frees
 ; RAX = private block, RDX = file bytes. Free with PROCESS_BLOCK_FREE.
 ; Empty files return a freeable block with size zero. KPCK methods 1, 65
 ; and 129 return the unpacked bytes. Both packed and unpacked blocks must
-; fit during decoding. All errors return RAX < 0 and RDX = 0.
+; fit during decoding, each at most KPCK_FILE_MAX. All errors return
+; RAX < 0 and RDX = 0.
+KPCK_FILE_MAX = 256 * 1024 * 1024
 PROCESS_LOAD_FILE = 51
 ; Original 68.28. Same result and ownership. RDX = 0 for default path
 ; tags or FILE_PATH_CP866, FILE_PATH_UTF16LE, FILE_PATH_UTF8 from
@@ -261,3 +277,7 @@ PROCESS_CHILD_STATUS = 80
 CHILD_STOPPED = 1
 CHILD_RUNNING = 2
 CHILD_STEPPING = 3
+
+; SYS_PROCESS 91. RSI writable destination, RDX byte count 0..256.
+; RAX count, -6 CPU lacks RDRAND, -7 retry limit, -1 size, -11 range.
+PROCESS_RANDOM_BYTES = 91

@@ -70,6 +70,17 @@ app_pipe_lookup:
         jne     .missing
         ret
 
+; Report the access mode without reading, writing or waiting. Ownership
+; is checked exactly as for I/O, including after a transfer to a child.
+app_pipe_mode:
+        call    app_pipe_find
+        jc      app_h_process.missing
+        mov     eax, 3
+        cmp     dword [r13 + pipe_duplex], 0
+        jne     app_h_process.out
+        lea     eax, [rdi + 1]
+        jmp     app_h_process.out
+
 app_pipe_read:
         xor     ebx, ebx
         jmp     app_pipe_io

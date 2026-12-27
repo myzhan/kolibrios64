@@ -862,14 +862,15 @@ def mm_bootmap_build(chk, mem, state, ip, runtime_disk=False):
     split = bool(flags & BOOTINFO_FLAG_RAMDISK_SPLIT)
     if runtime_disk and flags & BOOTINFO_FLAG_INITRAMFS:
         total = mem.q(b + 136)
-        if total == 0 or total > 64 << 20 or total % 512:
+        if total == 0 or total > 92 << 20 or total % 512:
             return EINVAL
         head = (36 << 20) if split else total
         if split and total <= head:
             return EINVAL
         extents.append((mem.q(b + 128), head))
-        for i, start in enumerate(range(head, total, 4 << 20)):
-            extents.append((mem.q(b + 152 + 8*i), min(4 << 20, total - start)))
+        chunk = (4 if total <= 64 << 20 else 8) << 20
+        for i, start in enumerate(range(head, total, chunk)):
+            extents.append((mem.q(b + 152 + 8*i), min(chunk, total - start)))
     elif split or mem.q(b + 128) or mem.q(b + 136):
         return EINVAL
     if not flags & BOOTINFO_FLAG_FRAMEBUFFER:
@@ -1041,7 +1042,8 @@ def check_ramdisk(chk, image, man):
     chk.ok(80*mib//PAGE_SIZE not in state.pinned, 'leave pages past the first tail alone')
     disk(40*mib, tails[:1], OK, 'one full chunk needs no extra slot')
     disk(36*mib, [], EINVAL, 'split image needs a tail')
-    disk(64*mib+512, tails, EINVAL, 'excess capacity')
+    disk(92*mib+512, tails, EINVAL, 'excess capacity')
+    disk(64*mib+512, tails, EINVAL, 'large disk rejects old overlapping extents')
     disk(40*mib+1, tails[:2], EINVAL, 'short sector')
     disk(40*mib, tails[:2], EINVAL, 'unused reserved address')
     disk(40*mib, tails[:1], EINVAL, 'tail requires split flag', split=False)
@@ -1052,6 +1054,22 @@ def check_ramdisk(chk, image, man):
     disk(40*mib, [tails[0]+1], EINVAL, 'unaligned tail')
     disk(40*mib, [94*mib], EINVAL, 'tail crosses LoaderData end')
     disk(40*mib, [PHYS_LIMIT-4096], EINVAL, 'tail crosses physical limit')
+    # Grow the LoaderData descriptor to [16,128) MiB. The head still
+    # ends at 76 MiB and all seven 8 MiB tails are out of physical order.
+    mem.setq(mmap+24, 112*mib//PAGE_SIZE)
+    large = [n*mib for n in (76, 16, 32, 84, 24, 92, 100)]
+    state = disk(92*mib, large, OK, 'all large tail slots in nonphysical order')
+    chk.eq(len([p for p in state.pinned if p >= 16*mib//PAGE_SIZE]), 92*mib//PAGE_SIZE,
+           'all pages pinned at the new maximum')
+    state = disk(64*mib+512, large[:4], OK, 'one sector above legacy size')
+    chk.ok((88*mib)//PAGE_SIZE in state.pinned, 'last sector of partial 8 MiB chunk')
+    chk.ok((88*mib)//PAGE_SIZE+1 not in state.pinned, 'partial chunk does not overpin')
+    disk(65*mib, large[:5], EINVAL, 'large disk unused tail slot')
+    disk(92*mib, large[:-1], EINVAL, 'missing large tail')
+    disk(92*mib, [], EINVAL, 'contiguous image crosses LoaderData end', split=False)
+    head = 36*mib  # The contiguous image ends exactly at the 128 MiB boundary.
+    disk(92*mib, [], OK, 'large contiguous image', split=False)
+    disk(92*mib+512, [], EINVAL, 'contiguous image exceeds limit', split=False)
     mem.setq(mmap+40, 7)
     disk(36*mib+512, [PHYS_LIMIT-4096], EINVAL, 'conventional memory is not LoaderData')
 

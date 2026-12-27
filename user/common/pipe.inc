@@ -13,6 +13,9 @@ PROCESS_PIPE_TRANSFER = 22      ; RSI handle, RDX direct child PID, moves owners
 ; AGAIN on an empty live stream or zero at EOF.
 PROCESS_SOCKET_PAIR = 83
 PROCESS_SOCKET_PEEK = 84
+; RSI endpoint, RAX access bits (1 read, 2 write, 3 duplex) or -3
+; for a closed, foreign or unknown endpoint. No data is consumed.
+PROCESS_PIPE_MODE = 89
 PROCESS_SOCKET_BYTES = 4096 * 32
 
 PROCESS_PIPE_NONBLOCK = 1

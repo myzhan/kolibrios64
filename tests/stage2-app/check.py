@@ -14,7 +14,7 @@ addresses. This script then
   * decodes the emitted bytes: the full register frames, the full-range
     user pointer validation, the four handlers 0..3 (EXIT park, BLIT
     geometry + bounce rows, READ_KEY queue/fabricated ESC, POLL wake
-    split with the single sti pause-spin window and the RTE re-mask), the launch
+    split with one bounded interrupt window followed by pointer sampling), the launch
     gates, the FS read of /PROGRAMS/CHIP8.BIN (never an embedded
     image), the 516 page footprint with the +3 table budget, the iretq
     frame, the handler registration/unregistration shape, the fd sweep,
@@ -36,7 +36,7 @@ addresses. This script then
     syscall stack inside;
   * checks the module links at the kernel base with identical bytes
     except the absolute-address immediates, which shift by the base;
-  * assembles the whole kernel to prove the contract copies and the
+  * assembles the whole smoke kernel to prove the contract copies and the
     core closing assertions still agree;
   * re-runs the whole pipeline on purpose-broken copies of the sources
     and requires every one of them to fail.
@@ -111,9 +111,6 @@ IPOLL_CHUNK = 0x40000
 LAPIC_VA = 0xFFFFC00002000000
 LAPIC_LVT_TIMER = 0x320
 LVT_MASK = 0x10000
-IOAPIC_IDX_KBD_LO, IOAPIC_IDX_MOUSE_LO = 0x12, 0x28
-RTE_KBD_MASKED, RTE_MOUSE_MASKED = 0x10021, 0x1002C
-RTE_KBD_LIVE, RTE_MOUSE_LIVE = 0x21, 0x2C
 
 ECHO_SAVE_X, ECHO_SAVE_Y = 16, 64
 ECHO_SAVE_W, ECHO_SAVE_H = 1008, 16
@@ -194,7 +191,7 @@ M = [
     'desktop_state', 'desktop_echo_row', 'desktop_cursor_x',
     'desktop_cursor_y',
     'input_kbd_buf', 'input_kbd_used', 'input_mouse_x', 'input_mouse_y',
-    'input_mouse_b1', 'input_ioapic_write',
+    'input_mouse_buttons', 'input_test_pointer_poll',
     'irq_test_ticks', 'fsys_ready', 'fs_ready',
     'sys_exit', 'sys_blit', 'sys_read_key', 'sys_poll',
     'ok', 'einval', 'enomem', 'enoent', 'eperm', 'enotsup', 'enotready',
@@ -209,9 +206,7 @@ M = [
     'stage_idle', 'stage_ibm_ready', 'stage_exit_req', 'stage_done',
     'sc_esc', 'sc_enter', 'ascii_esc',
     'poll_chunk', 'ipoll_chunk',
-    'lapic_va', 'lapic_lvt_timer', 'lvt_mask', 'ioapic_idx_kbd_lo',
-    'ioapic_idx_mouse_lo', 'rte_kbd_masked', 'rte_mouse_masked',
-    'rte_kbd_live', 'rte_mouse_live',
+    'lapic_va', 'lapic_lvt_timer', 'lvt_mask',
     'echo_save_x', 'echo_save_y', 'echo_save_w', 'echo_save_h',
     'echo_save_bytes',
     'bounce_row', 'program_path_max',
@@ -249,10 +244,7 @@ CONSTANTS = {
     'sc_esc': SC_ESC, 'sc_enter': SC_ENTER, 'ascii_esc': ASCII_ESC,
     'poll_chunk': POLL_CHUNK, 'ipoll_chunk': IPOLL_CHUNK,
     'lapic_va': LAPIC_VA, 'lapic_lvt_timer': LAPIC_LVT_TIMER,
-    'lvt_mask': LVT_MASK, 'ioapic_idx_kbd_lo': IOAPIC_IDX_KBD_LO,
-    'ioapic_idx_mouse_lo': IOAPIC_IDX_MOUSE_LO,
-    'rte_kbd_masked': RTE_KBD_MASKED, 'rte_mouse_masked': RTE_MOUSE_MASKED,
-    'rte_kbd_live': RTE_KBD_LIVE, 'rte_mouse_live': RTE_MOUSE_LIVE,
+    'lvt_mask': LVT_MASK,
     'echo_save_x': ECHO_SAVE_X, 'echo_save_y': ECHO_SAVE_Y,
     'echo_save_w': ECHO_SAVE_W, 'echo_save_h': ECHO_SAVE_H,
     'echo_save_bytes': ECHO_SAVE_BYTES,
@@ -416,10 +408,12 @@ class Assembler:
         self.fasmg = Path(fasmg)
         self.fasm2_dir = Path(fasm2_dir)
 
-    def run(self, source, output, org=None):
+    def run(self, source, output, org=None, *, smoke=False):
         env = dict(os.environ)
         env['INCLUDE'] = str(self.fasm2_dir / 'include')
         cmd = [str(self.fasmg), '-e100', '-i', "Include 'fasm2.inc'"]
+        if smoke:
+            cmd += ['-i', 'K64_SMOKE_TEST = 1']
         if org is not None:
             cmd += ['-i', 'APP_PROBE_ORG=%#x' % org]
         cmd += [str(source), str(output)]
@@ -486,8 +480,8 @@ def region(img, start, stop):
 def check_manifest(rep, img):
     rep.check('manifest.magic', True, MAGIC.decode())
     rep.equal('manifest.version', img['version'], MANIFEST_VERSION)
-    rep.equal('manifest.entry_count', len(M), 182)
-    rep.equal('manifest.count_field', img['count'], 182)
+    rep.equal('manifest.entry_count', len(M), 176)
+    rep.equal('manifest.count_field', img['count'], 176)
     for name, want in CONSTANTS.items():
         rep.equal('manifest.%s' % name, img[name], want & 0xFFFFFFFFFFFFFFFF)
 
@@ -838,11 +832,10 @@ def check_poll(rep, img):
     at, end = region(img, 'h_poll', 'init')
     d = img.data
     body = d[at:end]
-    calls = [t for _, t in call_sites(img, at, end)]
-    rep.equal('poll.call_chain', calls,
-              [img.at('desktop_cursor_sync')] +
-              [img.at('input_ioapic_write')] * 4,
-              'cursor sync first, then the four RTE writes')
+    calls = call_sites(img, at, end)
+    rep.equal('poll.call_chain', [target for _, target in calls],
+              [img.at('desktop_cursor_sync'), img.at('input_test_pointer_poll')],
+              'cursor sync followed by interactive pointer sampling')
     rep.equal('poll.counts_every_call',
               len(rip_refs(img, at, end, b'\x48\xFF', 0x05, 0,
                            'poll_count')), 1)
@@ -869,34 +862,25 @@ def check_poll(rep, img):
     window = find_all(body, spin)
     rep.equal('poll.one_sti_spin_cli', len(window), 1,
               'the task 141 interactive POLL semantics')
-    live_kbd = b'\xBA' + struct.pack('<I', RTE_KBD_LIVE)
-    live_mouse = b'\xBA' + struct.pack('<I', RTE_MOUSE_LIVE)
-    masked_kbd = b'\xBA' + struct.pack('<I', RTE_KBD_MASKED)
-    masked_mouse = b'\xBA' + struct.pack('<I', RTE_MOUSE_MASKED)
-    rep.check('poll.rtes_live_inside_window',
-              live_kbd in body and live_mouse in body and
-              bool(window) and
-              body.find(live_kbd) < window[0] and
-              body.find(live_mouse) < window[0])
-    rep.check('poll.rtes_remasked_after_window',
-              masked_kbd in body and masked_mouse in body and
-              bool(window) and
-              body.find(masked_kbd) > window[0] and
-              body.find(masked_mouse) > window[0],
-              'irq_test_ticks stays frozen at 11')
-    rep.check('poll.ioapic_indices',
-              (b'\xB9' + struct.pack('<I', IOAPIC_IDX_KBD_LO)) in body and
-              (b'\xB9' + struct.pack('<I', IOAPIC_IDX_MOUSE_LO)) in body)
+    # The smoke monitor publishes one pointer request at a time. Process
+    # it with interrupts masked before loading any of the snapshot fields.
+    x_loads = rip_refs(img, at, end, b'\x48\x8B', 0x05, 0, 'input_mouse_x')
+    rep.check('poll.sample_after_cli',
+              len(window) == 1 and len(calls) == 2 and
+              calls[1][0] == at + window[0] + len(spin) and
+              x_loads == [calls[1][0] + 5],
+              'cli, call input_test_pointer_poll, mov rax, [input_mouse_x]')
     # the snapshot: x | y<<16, buttons & 7, ticks verbatim
-    rep.equal('poll.mouse_x_load',
-              len(rip_refs(img, at, end, b'\x48\x8B', 0x05, 0,
-                           'input_mouse_x')), 1)
+    rep.equal('poll.mouse_x_load', len(x_loads), 1)
     rep.equal('poll.mouse_y_load',
               len(rip_refs(img, at, end, b'\x48\x8B', 0x15, 0,
                            'input_mouse_y')), 1)
     rep.check('poll.snapshot_packing',
               bytes.fromhex('48 C1 E2 10 48 09 D0') in body,
               'shl rdx, 16; or rax, rdx')
+    rep.equal('poll.buttons_load',
+              len(rip_refs(img, at, end, b'\x48\x8B', 0x15, 0,
+                           'input_mouse_buttons')), 1)
     rep.check('poll.buttons_masked',
               bytes.fromhex('48 83 E2 07') in body, 'and rdx, 7')
     rep.equal('poll.ticks_snapshot',
@@ -1420,7 +1404,7 @@ def check_module_hygiene(rep, img):
         img.at('desktop_cursor_x'), img.at('desktop_cursor_y'),
         img.at('input_kbd_buf'), img.at('input_kbd_used'),
         img.at('input_mouse_x'), img.at('input_mouse_y'),
-        img.at('input_mouse_b1'), img.at('irq_test_ticks'),
+        img.at('input_mouse_buttons'), img.at('irq_test_ticks'),
         img.at('fsys_ready'), img.at('fs_ready')}
     stray = []
     bad_writes = []
@@ -1928,7 +1912,7 @@ def check_sources(rep, root):
               'format binary' in asm_text)
     order = re.findall(r"^include\s+'([^']+)'", asm_text, re.M)
     rep.equal('source.include_order', order,
-              ['api.inc', 'app.inc', '../../user/common/system.inc', '../../user/common/thread-info.inc',
+              ['api.inc', 'image-segments.inc', 'app.inc', '../../user/common/system.inc', '../../user/common/thread-info.inc',
                '../../user/common/amd-thermal.inc', '../../user/common/notify.inc',
                '../../user/common/console.inc', '../../user/common/events.inc',
                '../../user/common/clipboard.inc', '../../user/common/screen.inc',
@@ -1937,7 +1921,7 @@ def check_sources(rep, root):
                '../../user/common/pci.inc', '../../user/common/drivers.inc',
                '../../user/common/acpi-info.inc', '../../user/common/disk.inc',
                '../../user/common/battery.inc',
-               '../../user/common/tmpdisk.inc', '../../user/common/virtdisk.inc',
+               '../../user/common/virtdisk.inc',
                '../../user/common/library.inc', '../../user/common/process.inc', '../../user/common/serial.inc',
                '../../user/common/futex.inc', 'tasks.inc', 'smp-sched.inc', 'events.inc',
                'clipboard.inc', 'screen.inc', 'fullscreen.inc', 'disk.inc', 'keypanel.inc', 'input-session.inc', 'system.inc',
@@ -2138,12 +2122,13 @@ def check_sources(rep, root):
                'video_fill_rect', 'video_blit_rect', 'video_readback_rect',
                'video_puts', 'desktop_cursor_sync', 'desktop_cursor_place',
                'desktop_repaint_base',
-               'input_ioapic_write', 'app_window_present',
+               'input_test_pointer_poll', 'app_window_present',
                'app_task_yield', 'app_task_record_start', 'app_window_poll_client', 'app_region_release',
                'app_shared_release_all', 'app_library_release', 'app_link_executable',
                'app_sized_region_release_all', 'app_ring_release_all', 'app_block_release_all',
                'app_block_resolve', 'input_text_codepoint', 'input_text_codepoint.oem', 'app_native_layout',
-               'app_kpck_image', 'app_release_all_stacks'}
+               'app_kpck_image', 'app_release_all_stacks', 'app_image_allocate',
+               'app_image_segments', 'app_image_globals', 'app_image_free', 'app_image_drop_index'}
     stray = []
     text = (root / 'kernel' / 'app' / 'app.inc').read_text(encoding='utf-8')
     poll_start = text.index('app_h_poll:')
@@ -2246,7 +2231,9 @@ def check_sources(rep, root):
 
 def check_integration(rep, asm_, root, out):
     path = out / 'kernel64.bin'
-    ok, text = asm_.run(root / 'kernel' / 'kernel64.asm', path)
+    # The runtime POLL handler yields to the desktop scheduler. Only the
+    # smoke kernel links the bounded wake loop and diagnostic input path.
+    ok, text = asm_.run(root / 'kernel' / 'kernel64.asm', path, smoke=True)
     if not rep.check('integration.kernel_assembles', ok, text.strip()[-400:]):
         return
     rep.check('integration.kernel_bytes', path.stat().st_size > 0,
@@ -2422,18 +2409,15 @@ FIXTURES = [
      '        inc     qword [app_fd_swept]\n',
      '        mov     ecx, r12d\n        inc     qword [app_fd_swept]\n',
      'check'),
-    # defect class: the RTEs must be re-masked right after the wake
-    # window, or irq_test_ticks drifts past the frozen 11
-    ('poll-remask-removed', 'kernel/app/app.inc',
-     '        sti\n        mov     ecx, APP_IPOLL_CHUNK\n'
-     '.ispin:\n        pause\n        dec     ecx\n        jnz     .ispin\n'
-     '        cli\n'
-     '        mov     ecx, APP_IOAPIC_IDX_KBD_LO\n'
-     '        mov     edx, APP_RTE_KBD_MASKED\n'
-     '        call    input_ioapic_write\n',
-     '        sti\n        mov     ecx, APP_IPOLL_CHUNK\n'
-     '.ispin:\n        pause\n        dec     ecx\n        jnz     .ispin\n'
-     '        cli\n', 'check'),
+    # The smoke path samples the pointer only after closing the IRQ window.
+    ('poll-sample-before-cli', 'kernel/app/app.inc',
+     '        cli\n        call    input_test_pointer_poll\n',
+     '        call    input_test_pointer_poll\n        cli\n',
+     'check:poll.sample_after_cli'),
+    ('poll-wrong-button-source', 'kernel/app/app.inc',
+     '        mov     rdx, [input_mouse_buttons]\n        and     rdx, 7\n',
+     '        mov     rdx, [input_mouse_y]\n        and     rdx, 7\n',
+     'check:poll.buttons_load'),
     # defect class: task 141 W1 regression. Going back to sti;hlt;cli
     # deadlocks under a gdbstub key injection (HLT cannot be woken by a
     # debugger write and the masked LVT leaves no other wake source)

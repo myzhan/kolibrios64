@@ -8,6 +8,7 @@ app_task_private_kib:
         add     eax,APP_DATA_PAGES
         add     eax,[rbp+task_workspace_pages]
         add     eax,[rbp+task_heap_pages]
+        add     eax,[rbp+task_global_pages]
         add     eax,[rbp+task_block_pages]
         sub     eax,[rbp+task_block_holes]
         lea     rsi,[rbp+task_stack_pages]
@@ -209,7 +210,7 @@ app_thread_info:
         mov     [r15+THREAD_INFO_PRIVATE_KIB],rax
         cmp     byte [rbp+task_started],0
         je      .runtime
-        mov     rax,APP_USER_CODE_BASE
+        mov     rax,[rbp+task_image_base]
         mov     [r15+THREAD_INFO_CODE],rax
 .runtime:
         mov     r8,[r13+thread_runtime_tsc]

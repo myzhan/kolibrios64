@@ -2,12 +2,19 @@
 ; are zero. A first-fit scan always skips whole live blocks, so an interior
 ; address cannot be freed and adjacent released spans coalesce implicitly.
 assert MM_NATIVE_BLOCK_PAGES > 0
-assert MM_NATIVE_BLOCK_PAGES <= 65535
+include 'block-index.inc'
 
 app_block_capacity:
-        mov     eax,MM_NATIVE_BLOCK_BYTES
+        mov     rax,MM_NATIVE_BLOCK_BYTES
         jmp     app_h_process.out
 
+app_block_reserve:
+        mov     rax,[r12+CPU_FRAME_RSI]
+        test    rax,rax
+        jz      app_h_process.invalid
+        xor     r14d,r14d
+        mov     dword [rsp+36],1
+        jmp     app_block_resize.size
 app_block_alloc:
         xor     r14d,r14d
         mov     rax,[r12+CPU_FRAME_RSI]
@@ -32,21 +39,26 @@ app_block_resize:
         mov     r14,[r12+CPU_FRAME_RSI]
         mov     rax,[r12+CPU_FRAME_RDX]
 .request:
-        cmp     rax,MM_NATIVE_BLOCK_BYTES
+        mov     dword [rsp+36],0
+.size:
+        mov     rcx,MM_NATIVE_BLOCK_BYTES
+        cmp     rax,rcx
         ja      .nomem
-        lea     r12d,[rax+MM_PAGE_SIZE-1]
-        shr     r12d,MM_PAGE_SHIFT
+        lea     r12,[rax+MM_PAGE_SIZE-1]
+        shr     r12,MM_PAGE_SHIFT
         test    r14,r14
         jz      .find
         mov     rax,MM_NATIVE_BLOCK_BASE
         mov     r15,r14
         sub     r15,rax
-        cmp     r15,MM_NATIVE_BLOCK_BYTES
+        cmp     r15,rcx
         jae     app_h_process.invalid
         test    r15d,MM_PAGE_SIZE-1
         jnz     app_h_process.invalid
         shr     r15,MM_PAGE_SHIFT
-        movzx   r13d,word [rbp+task_block_sizes+r15*2]
+        mov     ecx,r15d
+        call    app_block_lookup
+        mov     r13d,eax
         test    r13d,r13d
         jz      app_h_process.missing
         ; The entry stack may still be in use on a sibling CPU. Do
@@ -58,15 +70,16 @@ app_block_resize:
 
         ; The old block ends at a known boundary. Any nonzero head in
         ; its proposed extension forces a move instead of in-place growth.
-        lea     eax,[r15+r12]
-        cmp     eax,MM_NATIVE_BLOCK_PAGES
+        lea     r9d,[r15+r12]
+        cmp     r9d,MM_NATIVE_BLOCK_PAGES
         ja      .find
         lea     ecx,[r15+r13]
 .check:
-        cmp     word [rbp+task_block_sizes+rcx*2],0
+        call    app_block_lookup
+        test    eax,eax
         jne     .find
         inc     ecx
-        cmp     ecx,eax
+        cmp     ecx,r9d
         jb      .check
         mov     ebx,r15d
         mov     rdi,r14
@@ -75,18 +88,28 @@ app_block_resize:
 .find:
         test    r12d,r12d
         jz      app_h_process.ok
+        mov     eax,MM_NATIVE_BLOCK_PAGES
+        sub     eax,[rbp+task_block_pages]
+        cmp     eax,r12d
+        jb      .nomem
         xor     ebx,ebx
         xor     ecx,ecx
 .scan:
         cmp     ecx,MM_NATIVE_BLOCK_PAGES
         jae     .nomem
-        movzx   eax,word [rbp+task_block_sizes+rcx*2]
+        call    app_block_lookup
         test    eax,eax
         jz      .hole
         add     ecx,eax
         mov     ebx,ecx
         jmp     .scan
 .hole:
+        ; Missing leaves contain no heads. A live span from an earlier
+        ; leaf has already been skipped in its entirety.
+        test    edx,edx
+        jnz     .step
+        or      ecx,511
+.step:
         inc     ecx
         mov     eax,ecx
         sub     eax,ebx
@@ -94,11 +117,17 @@ app_block_resize:
         jb      .scan
         mov     rdi,MM_NATIVE_BLOCK_BASE
         mov     eax,ebx
-        shl     eax,MM_PAGE_SHIFT
+        shl     rax,MM_PAGE_SHIFT
         add     rdi,rax
         mov     dword [rsp+32],0
 .map:
+        mov     ecx,ebx
+        call    app_block_prepare
+        test    eax,eax
+        jnz     .nomem
         lea     rsi,[rsp+32]
+        cmp     dword [rsp+36],0
+        jne     .reserve
         mov     ecx,r12d
         test    r14,r14
         jz      .dense
@@ -127,11 +156,30 @@ app_block_resize:
         mov     r12,rdi
         mov     rsi,r14
         mov     ecx,r13d
-        shl     ecx,MM_PAGE_SHIFT-3
+        shl     rcx,MM_PAGE_SHIFT-3
         cld
         rep     movsq
         xor     ecx,ecx
         jmp     .release
+.reserve:
+        mov     eax,[rsi]
+        cmp     eax,r12d
+        jae     .reserved
+        lea     ecx,[rbx+rax]
+        call    app_block_mark
+        test    eax,eax
+        jnz     .rollback
+        inc     dword [rsi]
+        jmp     .reserve
+.reserved:
+        mov     rax,rdi
+        call    app_block_account
+        jmp     app_h_process.out
+.rollback:
+        xor     ecx,ecx
+        call    app_block_trim
+        call    app_block_account
+        jmp     .nomem
 .trim:
         mov     ecx,r12d
         test    ecx,ecx
@@ -154,11 +202,31 @@ app_block_resize:
 ; Publish the number actually installed, including a partial rollback.
 ; EBX = block head, RSI = page counter. Preserve the mapper's RAX.
 app_block_account:
-        movzx   edx,word [rbp+task_block_sizes+rbx*2]
-        sub     [rbp+task_block_pages],edx
-        mov     edx,[rsi]
-        add     [rbp+task_block_pages],edx
-        mov     [rbp+task_block_sizes+rbx*2],dx
+        push    rax
+        mov     ecx,ebx
+        call    app_block_lookup
+        ; Rollback of a sparse mapping may already have released the
+        ; last hole and with it the destination's unpublished leaf.
+        test    edx,edx
+        jz      .done
+        sub     [rbp+task_block_pages],eax
+        test    eax,eax
+        jz      .new
+        dec     dword [rdx+BLOCK_REFS]
+.new:
+        mov     eax,[rsi]
+        mov     [rdx+r8*4],eax
+        add     [rbp+task_block_pages],eax
+        test    eax,eax
+        jz      .reap
+        inc     dword [rdx+BLOCK_REFS]
+        jmp     .done
+.reap:
+        sub     rsp,32
+        call    app_block_reap
+        add     rsp,32
+.done:
+        pop     rax
         ret
 
 app_block_release_all:
@@ -170,13 +238,19 @@ app_block_release_all:
         je      .done
         cmp     ebx,MM_NATIVE_BLOCK_PAGES
         jae     .io
-        movzx   eax,word [rbp+task_block_sizes+rbx*2]
+        mov     ecx,ebx
+        call    app_block_lookup
+        test    edx,edx
+        jnz     .present
+        or      ebx,511
+        jmp     .advance
+.present:
         test    eax,eax
         jz      .advance
         mov     [rsi],eax
         mov     rdi,MM_NATIVE_BLOCK_BASE
         mov     eax,ebx
-        shl     eax,MM_PAGE_SHIFT
+        shl     rax,MM_PAGE_SHIFT
         add     rdi,rax
         xor     ecx,ecx
         call    app_block_trim

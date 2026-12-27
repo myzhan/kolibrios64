@@ -6,12 +6,15 @@ app_block_decommit:
         mov     rax,MM_NATIVE_BLOCK_BASE
         mov     r15,r14
         sub     r15,rax
-        cmp     r15,MM_NATIVE_BLOCK_BYTES
+        mov     rax,MM_NATIVE_BLOCK_BYTES
+        cmp     r15,rax
         jae     app_h_process.invalid
         test    r15d,MM_PAGE_SIZE-1
         jnz     app_h_process.invalid
         shr     r15,MM_PAGE_SHIFT
-        movzx   ebx,word [rbp+task_block_sizes+r15*2]
+        mov     ecx,r15d
+        call    app_block_lookup
+        mov     ebx,eax
         test    ebx,ebx
         jz      app_h_process.missing
         mov     rsi,[r12+CPU_FRAME_RDX]
@@ -19,14 +22,14 @@ app_block_decommit:
         cmp     rsi,rbx
         jae     app_h_process.invalid
         sub     ebx,esi
-        shl     ebx,MM_PAGE_SHIFT
+        shl     rbx,MM_PAGE_SHIFT
         mov     rdi,[r12+CPU_FRAME_R10]
         test    rdi,rdi
         jz      app_h_process.invalid
         cmp     rdi,rbx
         ja      app_h_process.invalid
-        add     edi,MM_PAGE_SIZE-1
-        shr     edi,MM_PAGE_SHIFT
+        add     rdi,MM_PAGE_SIZE-1
+        shr     rdi,MM_PAGE_SHIFT
         add     esi,r15d
         call    app_block_pinned
         jc      app_h_process.busy
@@ -64,24 +67,50 @@ app_block_pinned:
 app_block_discard:
         app_enter
         mov     ebx,ecx
+        call    app_block_lookup
+        jc      .ok
+        mov     ecx,ebx
+        call    app_block_prepare
+        test    eax,eax
+        jnz     .nomem
+        call    app_block_unmap
+        test    eax,eax
+        jnz     .failed
+        mov     ecx,ebx
+        call    app_block_mark
+.ok:
         xor     eax,eax
-        bt      [rbp+task_block_reserved],ebx
-        jc      .out
-        shl     ecx,MM_PAGE_SHIFT
+        jmp     .out
+.failed:
+        mov     r12d,eax
+        mov     ecx,ebx
+        call    app_block_lookup
+        call    app_block_reap
+        mov     eax,r12d
+        jmp     .out
+.nomem:
+        mov     eax,APP_ENOMEM
+.out:
+        app_leave
+        ret
+
+; EBX = backed page to revoke. A trim must never need a fresh leaf.
+app_block_unmap:
+        app_enter
+        mov     ecx,ebx
+        shl     rcx,MM_PAGE_SHIFT
         mov     r14,MM_NATIVE_BLOCK_BASE
         add     r14,rcx
         mov     rcx,r14
         call    vmm_unmap_user_page
         test    eax,eax
         jnz     .out
-        bts     [rbp+task_block_reserved],ebx
-        inc     dword [rbp+task_block_holes]
         mov     r15,rdx
         mov     rdx,r14
         call    app_futex_cancel_page
         call    app_ipc_cancel_page
         mov     rcx,r15
-        call    pmm_free_page
+        call    pmm_free_user
 .out:
         app_leave
         ret
@@ -103,11 +132,15 @@ app_block_trim:
         jbe     .ok
         lea     ebx,[r13+rbx-1]
         mov     ecx,ebx
-        call    app_block_discard
+        call    app_block_lookup
+        jc      .hole
+        call    app_block_unmap
+        jmp     .removed
+.hole:
+        call    app_block_clear
+.removed:
         test    eax,eax
         jnz     .out
-        btr     [rbp+task_block_reserved],ebx
-        dec     dword [rbp+task_block_holes]
         dec     dword [rsi]
         jmp     .next
 .ok:
@@ -121,7 +154,8 @@ app_block_restore:
         app_enter
         mov     rdi,MM_NATIVE_BLOCK_BASE
         sub     rcx,rdi
-        cmp     rcx,MM_NATIVE_BLOCK_BYTES
+        mov     rax,MM_NATIVE_BLOCK_BYTES
+        cmp     rcx,rax
         jae     .miss
         mov     rbp,[app_task_running]
         test    rbp,rbp
@@ -129,13 +163,14 @@ app_block_restore:
         mov     rax,cr3
         cmp     rax,[rbp+task_pml4]
         jne     .miss
-        mov     ebx,ecx
-        shr     ebx,MM_PAGE_SHIFT
-        bt      [rbp+task_block_reserved],ebx
-        jnc     .miss
-        and     ecx,-MM_PAGE_SIZE
+        mov     rbx,rcx
+        and     rcx,-MM_PAGE_SIZE
         add     rdi,rcx
-        call    pmm_alloc_page
+        shr     rbx,MM_PAGE_SHIFT
+        mov     ecx,ebx
+        call    app_block_lookup
+        jnc     .miss
+        call    pmm_alloc_user
         test    eax,eax
         jnz     .miss
         mov     rsi,rdx
@@ -144,12 +179,12 @@ app_block_restore:
         call    vmm_map_user_page
         test    eax,eax
         jnz     .free
-        btr     [rbp+task_block_reserved],ebx
-        dec     dword [rbp+task_block_holes]
+        mov     ecx,ebx
+        call    app_block_clear
         jmp     .out
 .free:
         mov     rcx,rsi
-        call    pmm_free_page
+        call    pmm_free_user
 .miss:
         mov     eax,MM_ENOENT
 .out:
@@ -175,6 +210,18 @@ app_block_resolve:
         mov     rdx,rdi
         call    mm_vmm_resolve
 .out:
+        ; User-copy and IPC callers need a permanent kernel address even
+        ; after a domain switch. Keep mm_vmm_resolve itself physical.
+        test    eax,eax
+        jnz     .return
+        mov     rcx,[rdi+48]
+        call    mm_user_alias
+        mov     [rdi+48],rcx
+        xor     eax,eax
+        test    rcx,rcx
+        jnz     .return
+        mov     eax,MM_ENOENT
+.return:
         add     rsp,40
         pop     rdi
         pop     rsi
@@ -191,11 +238,13 @@ app_block_clone:
         cmp     eax,r13d
         jae     .tail
         lea     ecx,[r15+rax]
-        bt      [rbp+task_block_reserved],ecx
+        call    app_block_lookup
+        mov     eax,[rsi]
         jnc     .run
-        add     eax,ebx
-        bts     [rbp+task_block_reserved],eax
-        inc     dword [rbp+task_block_holes]
+        lea     ecx,[rbx+rax]
+        call    app_block_mark
+        test    eax,eax
+        jnz     .nomem
         inc     dword [rsi]
         jmp     .next
 .run:
@@ -205,7 +254,9 @@ app_block_clone:
         cmp     eax,r13d
         jae     .map
         lea     ecx,[r15+rax]
-        bt      [rbp+task_block_reserved],ecx
+        mov     r9d,eax
+        call    app_block_lookup
+        mov     eax,r9d
         jnc     .scan
 .map:
         mov     ecx,eax
@@ -215,8 +266,8 @@ app_block_clone:
         mov     eax,[rsp+32]
         mov     ecx,[rsi]
         sub     ecx,eax
-        shl     ecx,MM_PAGE_SHIFT-3
-        shl     eax,MM_PAGE_SHIFT
+        shl     rcx,MM_PAGE_SHIFT-3
+        shl     rax,MM_PAGE_SHIFT
         push    rsi
         push    rdi
         lea     rsi,[r14+rax]
@@ -231,6 +282,8 @@ app_block_clone:
         call    app_region_grow
         test    rax,rax
         jns     .out
+.nomem:
+        mov     rax,APP_ENOMEM
 .undo:
         mov     r12,rax
         xor     ecx,ecx

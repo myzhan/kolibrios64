@@ -6,10 +6,11 @@ app_exception_handler:
         mov     r15,[r12+CPU_FRAME_R10]
         test    r13,r13
         jz      .remove
-        mov     rax,APP_USER_CODE_BASE
+        mov     rax,[rbp+task_image_base]
         cmp     r13,rax
         jb      app_h_process.invalid
-        add     rax,[app_image_size]
+        mov     edx,[rbp+task_rx_bytes]
+        add     rax,rdx
         cmp     r13,rax
         jae     app_h_process.invalid
         mov     eax,r14d

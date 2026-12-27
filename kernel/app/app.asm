@@ -40,6 +40,9 @@ end if
 
 include 'api.inc'
 
+if defined K64_RUNTIME
+include 'image-segments.inc'
+end if
 include 'app.inc'
 if defined K64_RUNTIME
 include '../../user/common/system.inc'
@@ -58,7 +61,6 @@ include '../../user/common/drivers.inc'
 include '../../user/common/acpi-info.inc'
 include '../../user/common/disk.inc'
 include '../../user/common/battery.inc'
-include '../../user/common/tmpdisk.inc'
 include '../../user/common/virtdisk.inc'
 include '../../user/common/library.inc'
 include '../../user/common/process.inc'

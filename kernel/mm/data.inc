@@ -46,6 +46,12 @@ mm_heap_allocs:         dq 0
 mm_heap_grows:          dq 0
 if defined K64_RUNTIME
 mm_heap_largest_alloc:  dq 0
+mm_high_total           dq 0
+mm_high_free            dq 0
+mm_high_fb              dq 0
+mm_high_fb_end          dq 0
+mm_high_hint            dd MM_PFN_COUNT / 64, 0
+mm_high_banks           dq MM_HIGH_BANKS dup 0
 end if
 
 ; boot information cached from INIT_PARAMS and BootInfo

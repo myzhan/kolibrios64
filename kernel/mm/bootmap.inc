@@ -645,9 +645,13 @@ if defined K64_RUNTIME
         jz      .reserved_loop
         mov     eax, [rdi + MM_BOOTINFO.initramfs_size]
         sub     eax, MM_RAMDISK_SPLIT_BYTES
-        add     eax, MM_RAMDISK_CHUNK_BYTES - 1
-        xor     edx, edx
         mov     ecx, MM_RAMDISK_CHUNK_BYTES
+        cmp     qword [rdi + MM_BOOTINFO.initramfs_size], MM_RAMDISK_SMALL_LIMIT
+        jbe     .count_tail_slots
+        mov     ecx, MM_RAMDISK_LARGE_CHUNK
+.count_tail_slots:
+        lea     eax, [rax + rcx - 1]
+        xor     edx, edx
         div     ecx
         cmp     eax, MM_BOOTINFO_RESERVED_QWORDS
         ja      .invalid
@@ -772,6 +776,11 @@ if defined K64_RUNTIME
         xor     esi, esi                ; bytes still to validate in the tail
         test    qword [rdi + MM_BOOTINFO.flags], MM_BOOTINFO_FLAG_RAMDISK_SPLIT
         jz      .check_extent
+        mov     r15d, MM_RAMDISK_CHUNK_BYTES
+        cmp     r9, MM_RAMDISK_SMALL_LIMIT
+        jbe     .check_split
+        mov     r15d, MM_RAMDISK_LARGE_CHUNK
+.check_split:
         mov     esi, r9d
         sub     esi, MM_RAMDISK_SPLIT_BYTES
         mov     r9d, MM_RAMDISK_SPLIT_BYTES
@@ -802,7 +811,7 @@ if defined K64_RUNTIME
         cmp     ecx, r13d
         jae     .check_kernel_overlap
         mov     r10, [rdi + MM_BOOTINFO.initramfs_tail_addr + rcx*8 - 8]
-        lea     r11, [r10 + MM_RAMDISK_CHUNK_BYTES]
+        lea     r11, [r10 + r15]
         jmp     .check_prior
 .check_kernel_overlap:
         cmp     r8, [mm_boot_state + MM_BOOT_STATE.kernel_end]
@@ -849,7 +858,7 @@ if defined K64_RUNTIME
         jz      .mark_memory
         mov     r8, [rdi + MM_BOOTINFO.initramfs_tail_addr + r13*8]
         inc     r13d
-        mov     r9d, MM_RAMDISK_CHUNK_BYTES
+        mov     r9d, r15d
         cmp     esi, r9d
         cmovb   r9d, esi
         sub     esi, r9d
@@ -888,6 +897,11 @@ if defined K64_RUNTIME
         mov     rdx, [rdi + MM_BOOTINFO.initramfs_size]
         test    qword [rdi + MM_BOOTINFO.flags], MM_BOOTINFO_FLAG_RAMDISK_SPLIT
         jz      .pin_last_extent
+        mov     r15d, MM_RAMDISK_CHUNK_BYTES
+        cmp     rdx, MM_RAMDISK_SMALL_LIMIT
+        jbe     .pin_split
+        mov     r15d, MM_RAMDISK_LARGE_CHUNK
+.pin_split:
         mov     esi, edx
         sub     esi, MM_RAMDISK_SPLIT_BYTES
         xor     r13d, r13d
@@ -897,10 +911,10 @@ if defined K64_RUNTIME
         mov     rcx, [rdi + MM_BOOTINFO.initramfs_tail_addr + r13*8]
         inc     r13d
         mov     edx, esi
-        cmp     esi, MM_RAMDISK_CHUNK_BYTES
+        cmp     esi, r15d
         jbe     .pin_last_extent
-        sub     esi, MM_RAMDISK_CHUNK_BYTES
-        lea     rdx, [rcx + MM_RAMDISK_CHUNK_BYTES]
+        sub     esi, r15d
+        lea     rdx, [rcx + r15]
         jmp     .pin_next_extent
 .pin_last_extent:
         add     rdx, rcx

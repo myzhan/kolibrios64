@@ -371,6 +371,8 @@ app_h_wait_event:
         mov     r13,[app_thread_running]
         test    rax,rax
         jz      .missing
+        cmp     byte [rax+tcp_state],TCP_BOUND
+        je      .invalid
         test    r14d,EVENT_STREAM_WRITE
         jz      .store
         cmp     byte [rax+tcp_state],TCP_LISTEN

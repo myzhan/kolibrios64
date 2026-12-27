@@ -39,6 +39,9 @@ include 'api.inc'
 
 include 'pmm.inc'
 include 'bootmap.inc'
+if defined K64_RUNTIME
+include 'highmem.inc'
+end if
 include 'vmm.inc'
 include 'resize.inc'
 include 'heap.inc'

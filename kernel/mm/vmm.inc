@@ -556,8 +556,7 @@ vmm_map_page:
 ; loader built that entry supervisor only. The identity PDPT/PD entries
 ; below stay supervisor, so the low 4 GiB identity keeps its
 ; supervisor-only effective access; refusals never touch it. Ownership
-; rules are identical: the physical page must come from pmm_alloc_page
-; and must not be pinned.
+; checks require a live, unpinned frame from a managed pool.
 vmm_map_user_page:
         mm_enter
         cld
@@ -615,34 +614,63 @@ end if
         jne     .invalid
 .flags_ok:
 if defined K64_RUNTIME
+        mov     rax,MM_LARGE_REGION_BASE
+        cmp     r15,rax
+        jb      .below_large
+        bt      r15,MM_LARGE_REGION_SHIFT-1
+        jc      .invalid
+        jmp     .shared_data
+.below_large:
+        mov     rax,MM_IMAGE_BASE
+        cmp     r15,rax
+        jb      .legacy_region
+        mov     rax,MM_GLOBAL_BASE
+        cmp     r15,rax
+        jae     .user_data
+        ; Image pages are immutable in ring 3. Only text gets execute.
+        test    r13,MM_MAP_RW
+        jnz     .invalid
+        jmp     .verify_frame
+.legacy_region:
         mov     rax, MM_NATIVE_REGION_BASE
         cmp     r15, rax
         jb      .smaller
+.shared_data:
         mov     rax, MM_MAP_NX
         test    r13, rax
         jz      .invalid
-        jmp     .owned_frame
+        jmp     .verify_frame
 .smaller:
         mov     rax, MM_MAP_US or MM_MAP_NX
         cmp     r13, rax
         je      .invalid
+        mov     rax,MM_USER_DATA_BASE
+        cmp     r15,rax
+        jb      .verify_frame          ; compact code and writable workspace
         mov     rax,MM_NATIVE_HEAP_BASE
         cmp     r15,rax
-        jb      .owned_frame
+        jb      .user_data
+        mov     rax,MM_NATIVE_HEAP_LIMIT
+        cmp     r15,rax
+        jb      .user_data
+        mov     rax,MM_NATIVE_SHARED_BASE
+        cmp     r15,rax
+        jb      .invalid
         mov     rax,MM_NATIVE_LIBRARY_BASE
         cmp     r15,rax
         jae     .library
         mov     rax,MM_NATIVE_SHARED_LIMIT
         cmp     r15,rax
         jae     .invalid
+.user_data:
         test    r13,MM_MAP_RW
         jz      .invalid
-        jmp     .owned_frame
+        jmp     .verify_frame
 .library:
         ; Modules may use RX or RW/NX pages. Worker stacks require RW/NX.
         mov     rax, MM_NATIVE_STACK_BASE
         cmp     r15, rax
-        jb      .owned_frame
+        jb      .verify_frame
         mov     rcx, MM_NATIVE_STACK_LIMIT
         cmp     r15, rcx
         jae     .invalid
@@ -655,7 +683,19 @@ if defined K64_RUNTIME
         div     ecx
         test    edx, edx
         jz      .invalid                 ; guard page
-.owned_frame:
+        ; Permissions come from the virtual region above. Both pools may
+        ; supply RX images/libraries, RO/NX shared pages and RW/NX data.
+.verify_frame:
+        mov     rax,MM_PHYS_LIMIT
+        cmp     r14,rax
+        jb      .low_frame
+        mov     rcx,r14
+        call    mm_high_lookup
+        jnc     .permitted
+        bt      qword [rdx+MM_HIGH_HALF],r8
+        jnc     .permitted
+        jmp     .owned_high
+.low_frame:
 end if
 
         ; ownership: allocated by the public allocator and not pinned
@@ -668,6 +708,9 @@ end if
         bt      qword [mm_bitmap_pinned], rbx
         jc      .permitted
 
+if defined K64_RUNTIME
+.owned_high:
+end if
         ; the address must also fit the CPU physical width
         mov     rax, qword [mm_vmm_state + MM_VMM_STATE.pa_mask]
         not     rax
@@ -900,7 +943,7 @@ end if
 ;   effective US clear EPERM, vmm not ready ENOTREADY
 ; - the leaf is cleared and invlpg'd first; then, bottom up: an all
 ;   zero PT is unlinked from its PD and dropped, an all zero PD is
-;   unlinked from PDPT[MM_USER_PDPT_INDEX] and dropped. Each drop
+;   unlinked from its private PDPT slot and dropped. Each drop
 ;   goes through mm_pmm_drop_table and increments table_drops here
 ;   (the helper does not count); the net allocs-drops invariant of
 ;   the +3 budget therefore returns to the pre-map baseline.
@@ -1081,7 +1124,16 @@ vmm_map_mmio:
         mov     rbx, r14
         shr     rbx, MM_PAGE_SHIFT
         cmp     rbx, MM_PFN_COUNT
+if defined K64_RUNTIME
+        jb      .low_mmio
+        mov     rcx,r14
+        call    mm_high_lookup
+        jc      .permitted
+        jmp     .mmio_ok
+.low_mmio:
+else
         jae     .mmio_ok
+end if
         bt      qword [mm_bitmap_eligible], rbx
         jc      .permitted
 .mmio_ok:

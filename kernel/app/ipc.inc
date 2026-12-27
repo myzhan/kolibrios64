@@ -42,8 +42,10 @@ app_ipc_join:
         xor     edx,edx
         mov     r15d,r14d
 .page:
-        mov     rsi,[rbp+task_pages+rdx*8]
-        mov     rdi,[rbx+task_pages+rdx*8]
+        app_frame_slot rsi,rbp,rdx,rax
+        mov     rsi,[rsi]
+        app_frame_slot rdi,rbx,rdx,rax
+        mov     rdi,[rdi]
         mov     ecx,MM_PAGE_SIZE
         cmp     r15d,ecx
         cmovb   ecx,r15d
@@ -113,6 +115,12 @@ app_ipc_register:
         cmp     r14,rax
         jb      app_h_process.invalid
         mov     rax,MM_NATIVE_BLOCK_LIMIT
+        cmp     rbx,rax
+        jbe     .private
+        mov     rax,MM_GLOBAL_BASE
+        cmp     r14,rax
+        jb      app_h_process.invalid
+        mov     rax,MM_GLOBAL_END
         cmp     rbx,rax
         ja      app_h_process.invalid
 .private:

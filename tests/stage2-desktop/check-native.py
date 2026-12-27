@@ -235,7 +235,7 @@ def check_copied_root_metadata(volume):
             raise ValueError(f'{name!r}: FAT32 directory metadata differs from the fixture')
 
 
-def check_library_ptes(art):
+def check_library_ptes(art, high_memory):
     """Read the real QEMU page tables of both ring-3 probe processes."""
     markers = (0x4c494201, 0x4c494202)
     registers = {}
@@ -246,9 +246,9 @@ def check_library_ptes(art):
             if 'CPL=3' not in block:
                 continue
             snapshot = {key: int(value, 16) for key, value in re.findall(
-                r'\b(R12|R13|R14|R15|CR3)=([0-9a-fA-F]+)', block)}
+                r'\b(R12|R13|R14|R15|RBP|RSP|RIP|CR3)=([0-9a-fA-F]+)', block)}
             marker = snapshot.get('R15')
-            if marker in markers and len(snapshot) == 5:
+            if marker in markers and len(snapshot) == 8:
                 registers[marker] = snapshot
         if len(registers) == 2:
             break
@@ -276,18 +276,28 @@ def check_library_ptes(art):
     if parent['CR3'] == child['CR3'] or parent['R12'] == child['R12']:
         raise ValueError('sharing probes did not use different address spaces and slots')
     mask = 2 | (1 << 63)
-    for register, flags, shared in (('R12', 0, True), ('R13', mask, False), ('R14', 0, False)):
+    # RBP holds a shared synchronization page. Sample the active code,
+    # fixed data and user stack in the same two address spaces.
+    for snapshot in (parent, child):
+        snapshot['data'] = 0x100600000
+    for register, flags, shared in (('R12', 0, True), ('R13', mask, False), ('R14', 0, False),
+                                    ('RBP', mask, True), ('RSP', mask, False),
+                                    ('RIP', 0, False), ('data', mask, False)):
         first = leaf(parent['CR3'], parent[register])
         second = leaf(child['CR3'], child[register])
+        if high_memory and min(first & frame_mask, second & frame_mask) < 1 << 32:
+            raise ValueError(f'expected high physical frames for {register}: {first:#x}, {second:#x}')
         if first & mask != flags or second & mask != flags:
             raise ValueError(f'unexpected library page permissions for {register}')
         if ((first & frame_mask) == (second & frame_mask)) != shared:
             raise ValueError(f'unexpected physical frame sharing for {register}')
+    if high_memory:
+        print('PASS: both processes use physical memory above 4 GiB for image, data, stack, shared page and libraries')
     print('PASS: distinct process slots share identical RX pages, with private RW/NX and relocated RX frames')
 
 
 def check_native(art, disk, near_full=False, long_names=False, rename_fault=False,
-                 directory_move=False, directory_copy=False, smp_parallel=False, library_sharing=False):
+                 directory_move=False, directory_copy=False, smp_parallel=False, library_sharing=False, high_memory=False):
     original_clusters = allocated(Fat32(disk.read_bytes())) if directory_copy else set()
     before = Fat32(disk.read_bytes()) if near_full or (rename_fault and not directory_move) else None
     serial = art / 'serial.log'
@@ -350,7 +360,7 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
     keys('ret', delay=0.25)
 
     if library_sharing:
-        check_library_ptes(art)
+        check_library_ptes(art, high_memory)
         keys('spc')
 
     if smp_parallel:
@@ -662,6 +672,7 @@ if __name__ == '__main__':
     parser.add_argument('--boot-bin-dir', type=Path,
                         help='boot this build with a disposable native test disk')
     parser.add_argument('--cpus', type=int, default=1)
+    parser.add_argument('--memory-mib', type=int, help='RAM size for a fresh native guest')
     args = parser.parse_args()
     if args.boot_bin_dir and (args.rename_fault_bin or args.directory_move_fault_bin
                               or args.directory_parent_fault_bin):
@@ -677,13 +688,14 @@ if __name__ == '__main__':
             hardware = runpy.run_path(str(Path(__file__).with_name('check-hardware-boot.py')))
             art, disk = args.artifact_dir.resolve(), args.disk.resolve()
             machine = 'q35' if args.cpus > 255 else 'pc'
-            with hardware['machine'](art, args.boot_bin_dir.resolve(), machine=machine,
+            with hardware['machine'](art, args.boot_bin_dir.resolve(), machine=machine, memory=args.memory_mib,
                                      serial=f'file:{art / "serial.log"}', cpus=args.cpus,
                                      drives=(f'if=none,id=blk0,file={disk},format=raw',),
                                      devices=('virtio-blk-pci-transitional,drive=blk0',)):
                 check_native(art, disk, near_full=args.near_full, long_names=args.long_names,
                              directory_move=args.directory_move, directory_copy=args.directory_copy,
-                             smp_parallel=args.smp_parallel, library_sharing=args.library_sharing)
+                             smp_parallel=args.smp_parallel, library_sharing=args.library_sharing,
+                             high_memory=(args.memory_mib or 0) > 4096)
         elif args.rename_fault_bin:
             check_rename_fault(args.artifact_dir.resolve(), args.disk.resolve(),
                                args.rename_fault_bin.resolve())

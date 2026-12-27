@@ -10,8 +10,8 @@
 ;; This file is a test harness, not part of the kernel. It assembles
 ;; kernel/app/app.asm exactly as the kernel will include it: behind
 ;; cpu.asm (frame layout, syscall/fault registration, RSP0), mm.asm
-;; (resolve, user mapper, allocator), irq/input (the public evidence
-;; labels, the IOAPIC helper), video/desktop (the draw primitives, the
+;; (resolve, user mapper, allocator), irq/input (timer, keyboard queue
+;; and pointer sampling), video/desktop (the draw primitives, the
 ;; cursor coordination), blk/fs (the frozen file calls) and fsys (the
 ;; resident file syscall adapters). Nothing here is executed and no
 ;; machine is started.
@@ -152,8 +152,8 @@ app_probe_manifest:
         dq      input_kbd_used
         dq      input_mouse_x
         dq      input_mouse_y
-        dq      input_mouse_b1
-        dq      input_ioapic_write
+        dq      input_mouse_buttons
+        dq      input_test_pointer_poll
         dq      irq_test_ticks
         dq      fsys_ready
         dq      fs_ready
@@ -205,12 +205,6 @@ app_probe_manifest:
         dq      APP_LAPIC_VA
         dq      APP_LAPIC_LVT_TIMER
         dq      APP_LVT_MASK
-        dq      APP_IOAPIC_IDX_KBD_LO
-        dq      APP_IOAPIC_IDX_MOUSE_LO
-        dq      APP_RTE_KBD_MASKED
-        dq      APP_RTE_MOUSE_MASKED
-        dq      APP_RTE_KBD_LIVE
-        dq      APP_RTE_MOUSE_LIVE
         dq      APP_ECHO_SAVE_X
         dq      APP_ECHO_SAVE_Y
         dq      APP_ECHO_SAVE_W
@@ -253,6 +247,6 @@ app_probe_manifest:
         dq      desktop_kbd_consumed
 app_probe_manifest_end:
 
-if (app_probe_manifest_end - app_probe_manifest) <> 182 * 8
+if (app_probe_manifest_end - app_probe_manifest) <> 176 * 8
         err 'the manifest must keep its fixed entry count'
 end if

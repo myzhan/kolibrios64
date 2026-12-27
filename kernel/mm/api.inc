@@ -128,16 +128,20 @@ MM_USER_PML4_SLOT    = 0                ; shared with the identity map
 MM_USER_PDPT_INDEX   = 4                ; empty slot of the identity PDPT
 MM_USER_TABLE_BUDGET = 3                ; 1 PD + 2 PT, frozen
 ; A native process may also request RW/NX pages above its fixed stack.
-; Leave a full 2 MiB guard between the legacy layout and the heap. The
-; scheduler continues to switch one PDPT slot for the whole private space.
+; Leave a full 2 MiB guard between the legacy layout and the heap.
+; Private PDPT entries belong to the same per-process root.
 if defined K64_RUNTIME
         MM_NATIVE_HEAP_BASE = MM_USER_VA_LIMIT + 0x200000
-        MM_NATIVE_HEAP_LIMIT = MM_NATIVE_HEAP_BASE + 64*1024*1024
-        MM_NATIVE_SHARED_BASE = MM_NATIVE_HEAP_LIMIT
+        ; Retain the heap base and extend into the next private PDPT
+        ; entry. Leave a guard before shared mappings. Other regions
+        ; move up by exactly 1 GiB and retain their slot counts.
+        MM_NATIVE_HEAP_LIMIT = MM_NATIVE_HEAP_BASE + (1 shl 30)
+        MM_NATIVE_SHARED_BASE = MM_NATIVE_HEAP_LIMIT + 64*1024*1024
+        MM_NATIVE_RING_PDPT = MM_USER_PDPT_INDEX + 1
         MM_NATIVE_SHARED_SLOTS = 16
         MM_NATIVE_SHARED_LIMIT = MM_NATIVE_SHARED_BASE + MM_NATIVE_SHARED_SLOTS * MM_PAGE_SIZE
         MM_NATIVE_LIBRARY_BASE = (MM_NATIVE_SHARED_LIMIT + 0x1fffff) and -0x200000
-        MM_NATIVE_LIBRARY_SLOTS = 4
+        MM_NATIVE_LIBRARY_SLOTS = 8
         MM_NATIVE_LIBRARY_SLOT_SHIFT = 16
         MM_NATIVE_LIBRARY_SLOT_BYTES = 1 shl MM_NATIVE_LIBRARY_SLOT_SHIFT
         MM_NATIVE_LIBRARY_LIMIT = MM_NATIVE_LIBRARY_BASE + MM_NATIVE_LIBRARY_SLOTS * MM_NATIVE_LIBRARY_SLOT_BYTES
@@ -158,18 +162,48 @@ if defined K64_RUNTIME
         MM_NATIVE_RING_BASE = MM_NATIVE_REGION_LIMIT
         MM_NATIVE_RING_SHIFT = 27
         MM_NATIVE_RING_STRIDE = 1 shl MM_NATIVE_RING_SHIFT
-        MM_NATIVE_RING_SLOTS = (((MM_USER_PDPT_INDEX+1) shl 30) - MM_NATIVE_RING_BASE) / MM_NATIVE_RING_STRIDE
+        MM_NATIVE_RING_SLOTS = (((MM_NATIVE_RING_PDPT+1) shl 30) - MM_NATIVE_RING_BASE) / MM_NATIVE_RING_STRIDE
         MM_NATIVE_RING_LIMIT = MM_NATIVE_RING_BASE + MM_NATIVE_RING_SLOTS * MM_NATIVE_RING_STRIDE
-        ; The remaining fraction of the private PDPT slot holds individually
-        ; managed allocations, separate from the existing contiguous heap.
+        ; Keep the original arena base. Private blocks may span multiple
+        ; PDs, independent of the contiguous heap and mirrored rings.
         MM_NATIVE_BLOCK_BASE = MM_NATIVE_RING_LIMIT
-        MM_NATIVE_BLOCK_LIMIT = (MM_USER_PDPT_INDEX+1) shl 30
-        MM_NATIVE_BLOCK_BYTES = MM_NATIVE_BLOCK_LIMIT - MM_NATIVE_BLOCK_BASE
+        MM_NATIVE_BLOCK_BYTES = 8 shl 30
+        MM_NATIVE_BLOCK_LIMIT = MM_NATIVE_BLOCK_BASE + MM_NATIVE_BLOCK_BYTES
+        ; Extended executable layout. No mapping is permitted in the
+        ; guard ranges between the arena, image and writable globals.
+        MM_IMAGE_BASE = 0x400000000
+        MM_IMAGE_BYTES = 64 shl 20
+        MM_IMAGE_END = MM_IMAGE_BASE+MM_IMAGE_BYTES
+        MM_GLOBAL_BASE = 0x408000000
+        MM_GLOBAL_BYTES = 256 shl 20
+        MM_GLOBAL_END = MM_GLOBAL_BASE+MM_GLOBAL_BYTES
+        assert MM_NATIVE_BLOCK_LIMIT < MM_IMAGE_BASE
+        assert MM_IMAGE_END < MM_GLOBAL_BASE
+        ; Shared objects larger than the compact aperture have a 1 GiB
+        ; view and a 1 GiB unmapped guard. Keep compact VAs unchanged.
+        MM_LARGE_REGION_BASE = 0x500000000
+        MM_LARGE_REGION_BYTES = 1 shl 30
+        MM_LARGE_REGION_SHIFT = 31
+        MM_LARGE_REGION_LIMIT = MM_LARGE_REGION_BASE + (MM_NATIVE_REGION_SLOTS shl MM_LARGE_REGION_SHIFT)
+        assert MM_GLOBAL_END < MM_LARGE_REGION_BASE
+        assert (MM_LARGE_REGION_BASE and ((1 shl MM_LARGE_REGION_SHIFT)-1)) = 0
+        assert MM_LARGE_REGION_BYTES*2 = 1 shl MM_LARGE_REGION_SHIFT
+        MM_NATIVE_LAST_PDPT = (MM_LARGE_REGION_LIMIT-1) shr 30
+        assert MM_NATIVE_LAST_PDPT < 512
         MM_NATIVE_BLOCK_PAGES = MM_NATIVE_BLOCK_BYTES / MM_PAGE_SIZE
-        if ((MM_NATIVE_RING_LIMIT-1) shr 30) <> MM_USER_PDPT_INDEX
+        if ((MM_NATIVE_RING_LIMIT-1) shr 30) <> MM_NATIVE_RING_PDPT
                 err 'native extensions cross the private PDPT slot'
         end if
 end if
+
+; A task may leave entries in any of its private PDPT slots. Check the
+; full interval before reusing a root or taking a table-count baseline.
+macro mm_check_private_empty table, failure
+        repeat MM_NATIVE_LAST_PDPT-MM_USER_PDPT_INDEX+1
+                cmp qword [table+(MM_USER_PDPT_INDEX+%-1)*8],0
+                jne failure
+        end repeat
+end macro
 
 ; RAX initially holds the end of the fixed user domain, R10 is scratch.
 macro mm_native_range_limit cursor
@@ -177,6 +211,18 @@ macro mm_native_range_limit cursor
                 mov     r10,MM_NATIVE_HEAP_BASE
                 cmp     cursor,r10
                 mov     r10,MM_NATIVE_BLOCK_LIMIT
+                cmovae  rax,r10
+                mov     r10,MM_IMAGE_BASE
+                cmp     cursor,r10
+                mov     r10,MM_IMAGE_END
+                cmovae  rax,r10
+                mov     r10,MM_GLOBAL_BASE
+                cmp     cursor,r10
+                mov     r10,MM_GLOBAL_END
+                cmovae  rax,r10
+                mov     r10,MM_LARGE_REGION_BASE
+                cmp     cursor,r10
+                mov     r10,MM_LARGE_REGION_LIMIT
                 cmovae  rax,r10
         end if
 end macro
@@ -401,6 +447,10 @@ MM_BOOTINFO_FLAG_ABIT_BOARD  = 32
 MM_BOOTINFO_FLAG_RAMDISK_SPLIT = 0x40
 MM_RAMDISK_SPLIT_BYTES       = 36 * 1024 * 1024
 MM_RAMDISK_CHUNK_BYTES = 4 * 1024 * 1024
+; Image size selects the tail layout without changing BootInfo v1.
+; All previously valid split disks keep their 4 MiB boundaries.
+MM_RAMDISK_SMALL_LIMIT = 64 * 1024 * 1024
+MM_RAMDISK_LARGE_CHUNK = 8 * 1024 * 1024
 MM_BOOTINFO_FLAG_KNOWN       = 0x7F
 MM_BOOTINFO_RESERVED_QWORDS = 7
 

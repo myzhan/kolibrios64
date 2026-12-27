@@ -27,14 +27,14 @@ app_endpoint_create:
         mov     rbx, [app_pipe_next]
         add     rbx, 2
         js      app_pipe_create.full
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax, eax
         jnz     app_pipe_create.full
         test    edi, edi
         jnz     .publish
         ; Reserve the entire atomic write capacity before returning handles.
         mov     r13, rdx
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax, eax
         jnz     .discard
         mov     [r13 + pipe_buffer], rdx
@@ -74,7 +74,7 @@ app_endpoint_create:
 
 .discard:
         mov     rcx, r13
-        call    pmm_free_page
+        call    pmm_free_alias
         jmp     app_pipe_create.full
 
 ; RAX pair and RDX handle from app_pipe_lookup. Preserve R10 event bits.
@@ -156,7 +156,7 @@ app_socket_io:
         jnz     .copy
         ; Only written ranges can be read. Allocate on first write.
         mov     [rsp + 32], r9
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax, eax
         jnz     .short
         mov     r9, [rsp + 32]
@@ -217,7 +217,7 @@ app_endpoint_collect:
         cmp     dword [r13 + pipe_duplex], 0
         jne     .duplex
         mov     rcx, [r13 + pipe_buffer]
-        call    pmm_free_page
+        call    pmm_free_alias
         jmp     .metadata
 .duplex:
         lea     rsi, [r13 + pair_rings]
@@ -228,7 +228,7 @@ app_endpoint_collect:
         mov     rcx, [rsi + pair_pages + rdi*8]
         test    rcx, rcx
         jz      .advance
-        call    pmm_free_page
+        call    pmm_free_alias
 .advance:
         inc     edi
         cmp     edi, PAIR_PAGES
@@ -238,7 +238,7 @@ app_endpoint_collect:
         jnz     .ring
 .metadata:
         mov     rcx, r13
-        call    pmm_free_page
+        call    pmm_free_alias
         app_leave
 .done:
         ret

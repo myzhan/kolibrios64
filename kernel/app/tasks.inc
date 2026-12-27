@@ -130,6 +130,9 @@ virtual at 0
         task_console_active dq ?       ; frontend's current foreground task
         task_console_input rb CONSOLE_QUEUE_SIZE
         task_console_output rb CONSOLE_QUEUE_SIZE
+        task_console_scans rb CONSOLE_CAPACITY
+        task_console_state dq ?        ; snapshot published by terminal
+        task_console_key_mode dq ?     ; belongs to the current child, not its parent
         task_status      db ?
         task_legacy      db ?
         task_focus_lost  db ?
@@ -203,6 +206,10 @@ virtual at 0
         task_stack_pages rd MM_NATIVE_STACK_SLOTS
         align 8
         task_workspace_base dq ?
+        task_image_base  dq ?
+        task_rx_bytes    dd ?
+        task_global_pages dd ?
+        task_launch_tables dd ?
         task_code_pages  dd ?
         task_workspace_pages dd ?
         task_heap_pages  dd ?
@@ -210,13 +217,15 @@ virtual at 0
         task_shared_pages dd ?
         task_shared_regions dd ?        ; installed mappings
         task_process_regions dd ?       ; references from process-wide opens
-        task_image_bytes dd ?           ; exact unpacked RX length for IPC_JOIN
+        task_image_mapped dd ?          ; installed image and data pages
+        task_image_bytes dd ?           ; immutable file length for IPC_JOIN
         align 8
         task_rings       rq MM_NATIVE_RING_SLOTS ; span and installed leaf count
         task_block_pages dd ?           ; reserved + backed private block pages
         task_block_holes dd ?
-        task_block_reserved rd (MM_NATIVE_BLOCK_PAGES+31)/32
-        task_block_sizes rw MM_NATIVE_BLOCK_PAGES ; length at each block head
+        ; 32-bit physical addresses of low, identity-mapped metadata.
+        ; Each entry is absent until a head or hole needs that 2 MiB span.
+        task_block_leaves rd MM_NATIVE_BLOCK_PAGES/512
         align 8
         task_libraries   rb MM_NATIVE_LIBRARY_SLOTS * APP_LIBRARY_SLOT_BYTES
         ; Handle, packed shape, inline BGRA. The task slot is cleared on
@@ -250,6 +259,8 @@ virtual at 0
         task_tree_path   rb FS_PATH_MAX
         align 8
         task_pages       rq APP_LOAD_PAGES
+        ; Additional kernel aliases for large image and stack frames.
+        task_image_leaves rq APP_IMAGE_LEAVES
         align 16
         ; One outstanding ICMP echo or UDP trace per process. These
         ; links are live only until result collection or process exit.
@@ -301,8 +312,7 @@ app_runtime_init:
         mov     rax, [mm_vmm_state + MM_VMM_STATE.root_phys]
         mov     rax, [rax]
         and     rax, [mm_vmm_state + MM_VMM_STATE.pa_mask]
-        cmp     qword [rax + MM_USER_PDPT_INDEX * 8], 0
-        jne     .out
+        mm_check_private_empty rax, .out
         lea     r12, [app_runtime_handlers]
         xor     ebx, ebx
 .install:
@@ -867,8 +877,7 @@ app_task_run:
         cmp     byte [rbp + task_status], APP_TASK_EMPTY
         jne     .restore_stack
         mov     rcx, [rbp + task_low_pdpt]
-        cmp     qword [rcx + MM_USER_PDPT_INDEX * 8], 0
-        jne     .root_release_failed
+        mm_check_private_empty rcx, .root_release_failed
         call    pmm_free_page
         test    eax, eax
         jnz     .root_release_failed

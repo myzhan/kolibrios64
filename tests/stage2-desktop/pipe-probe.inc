@@ -10,6 +10,18 @@ check_pipe:
         jle     failure
         mov     r12, rax
         mov     r13, rdx
+        cmp     r12, 3                     ; 0, 1 and 2 belong to stdio
+        jl      failure
+        mov     edi, PROCESS_PIPE_MODE
+        mov     rsi, r12
+        call    process
+        cmp     rax, 1
+        jne     failure
+        mov     edi, PROCESS_PIPE_MODE
+        mov     rsi, r13
+        call    process
+        cmp     rax, 2
+        jne     failure
         mov     edi, EVENT_PIPE_READ
         xor     esi, esi
         mov     rdx, r13                   ; the write end cannot be watched for reads
@@ -64,6 +76,11 @@ check_pipe:
         call    process
         test    rax, rax
         jnz     failure
+        mov     edi, PROCESS_PIPE_MODE     ; ownership moved to the child
+        mov     rsi, r13
+        call    process
+        cmp     rax, -3
+        jne     failure
         mov     edi, PROCESS_PIPE_CLOSE
         mov     rsi, r13
         call    process
@@ -199,6 +216,20 @@ check_pipe_many:
         cmp     rdx, rax
         jne     failure
         mov     rsi, rdx
+        cmp     ebx, 64
+        jne     .write
+        mov     edi, PROCESS_PIPE_MODE
+        call    process
+        cmp     rax, 3
+        jne     failure
+        mov     rsi, [r13 + rbx*8]
+        mov     edi, PROCESS_PIPE_MODE
+        call    process
+        cmp     rax, 3
+        jne     failure
+        mov     rsi, [r13 + rbx*8]
+        inc     rsi
+.write:
         mov     edi, PROCESS_PIPE_WRITE
         lea     rdx, [r13 + rbx*8]
         mov     r10d, 8
